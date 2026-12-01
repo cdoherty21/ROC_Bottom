@@ -16,6 +16,10 @@ def status():
     return json.loads(p.read_text()) if p.exists() else None
 
 def acquire(progress=lambda *a:None):
+    with store.exclusive_build():
+        return _acquire(progress)
+
+def _acquire(progress):
     dest=store.ROOT/'reference';dest.mkdir(parents=True,exist_ok=True)
     query=urlencode({'where':"NAME = 'Monroe'",'outFields':'*','returnGeometry':'false','f':'json'})
     with urlopen(request(OVERVIEW+'?'+query),timeout=30) as res:

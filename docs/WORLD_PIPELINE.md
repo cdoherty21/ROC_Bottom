@@ -8,6 +8,7 @@
 - A snapshot is activated only after completion and database integrity validation. Old versions remain addressable. Per-chunk hashes identify changes and removed cells. Current reconstruction rebuilds the lightweight database from the extract, rather than selectively reprocessing the PBF; the hashes provide the foundation for incremental asset generation. Generated assets and custom content should live separately, keyed by stable source IDs.
 - Studio starts the acquisition on a worker thread and polls progress. Pause/cancel are cooperative at download/reconstruction checkpoints, so boundary parsing or a pending network read can delay control. Restarting a failed processing run starts reconstruction again. Downloads are resumable. Never remove snapshots used by active sessions.
 - Gameplay requests only local localhost chunk endpoints. It prioritizes nearby and forward chunks, caps parallel fetches and approximates memory usage. Unloaded cells are impassable until loaded. Empty cells are valid if within the county boundary. A missing or corrupt chunk remains unavailable. GPU budgets and multiple mesh LODs have yet to be implemented in this 2D prototype.
+- Optional chunk staging export: `py -3 export_world.py --chunk 256:0:0`. Geometry is assigned one canonical owner (first vertex) and other intersected cells record dependencies. This supplies a future World Partition import contract, with placeholder OBJ and road CSV. Unreal import and dependency handling have not been validated.
 
 ## Source coverage and rights
 

@@ -4,6 +4,7 @@ import json
 import csv
 from pathlib import Path
 import roc_engine as e
+import world_store as store
 
 def export(world, target):
     target.mkdir(parents=True,exist_ok=True)
@@ -55,10 +56,31 @@ def export(world, target):
     (target/"manifest.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
     return manifest
 
+def export_chunk(snapshot, cid, target):
+    meta=store.manifest(snapshot)
+    data=store.read_chunk(snapshot,cid)
+    if data is None: raise ValueError('Unknown chunk')
+    owned=[]; dependencies={}
+    for feature in data['features']:
+        owner=store.chunk_id(*feature['points'][0],meta['size'])
+        if owner==cid:owned.append(feature)
+        else:dependencies.setdefault(owner,[]).append(feature['id'])
+    manifest=export({'features':owned,'source':'OpenStreetMap','source_url':meta['source'].get('url'),'license':meta['source'].get('license'),'projection':meta['crs'],'center':meta['origin_lon_lat']},target)
+    manifest.update({'snapshot':snapshot,'chunk':cid,'chunk_sha256':data['hash'],'dependencies':dependencies,'canonical_owner':'first geometry vertex; retain dependency metadata at import','asset_keys':{f['id']:f.get('asset_key',f['id']) for f in owned},'meters_to_unreal_centimeters':100})
+    (target/'manifest.json').write_text(json.dumps(manifest,indent=2),encoding='utf-8')
+    return manifest
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--region",choices=e.REGIONS,default="park")
+    parser.add_argument("--chunk",help="Export one permanent snapshot chunk, e.g. 256:0:0")
+    parser.add_argument("--snapshot",help="Optional immutable snapshot ID")
     args=parser.parse_args()
+    if args.chunk:
+        snapshot=args.snapshot or store.active()
+        if not snapshot:parser.error("Build a county snapshot first")
+        dest=e.ROOT/"exports"/snapshot/args.chunk.replace(":","_")
+        print(json.dumps(export_chunk(snapshot,args.chunk,dest),indent=2));return
     world=e.load(args.region)
     if not world:
         parser.error("Import this region in ROC Studio first.")

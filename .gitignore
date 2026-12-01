@@ -104,3 +104,11 @@ node_modules/
 *.laz
 *.tif
 *.tiff
+*.zip
+*.pbf
+*.idx
+*.gpkg
+*.shp
+*.shx
+*.dbf
+*.gdb/

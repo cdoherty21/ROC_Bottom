@@ -1,7 +1,7 @@
 # ROC Bottom
 **It's all downhill from here.**
 
-A planned photorealistic, 1:1 open-world recreation of Rochester, NY and Monroe County, with original satirical humor. This repository currently contains **ROC Studio v0.3**, a lightweight geographic development prototype with a playable top-down street test. This is not the finished 3D game.
+A planned photorealistic, 1:1 open-world recreation of Rochester, NY and Monroe County, with original satirical humor. This repository currently contains **ROC Studio v0.4**, a lightweight geographic development prototype with a playable top-down street test. This is not the finished 3D game.
 
 ## Run on Windows
 Install Python 3.10+ and Git if needed. Open PowerShell and run:
@@ -14,7 +14,7 @@ powershell -ExecutionPolicy Bypass -File .\INSTALL.ps1
 .\START-ROCBOTTOM.cmd
 ```
 
-The application opens at http://127.0.0.1:8765. Select Park Avenue, Downtown or High Falls, then click **Import Rochester pilot** to request one small map area. Internet is required for the first import; the successful map is cached locally and can be reopened offline. Use mouse drag, wheel zoom, 2D / 3D preview and click a building to inspect its data. The tilted preview is an extrusion illustration, not photogrammetry or true 3D gameplay. Click **Load NYS footprint layer** for a separate state GIS comparison layer (cyan outlines); source-specific redistribution rights still require review. Click **Play street test** after a successful OSM import to drive or walk on that area's cached geometry. WASD or arrows move/steer, E exits or reenters the car, Space brakes, R restarts. Complete yellow checkpoint errands to earn fictional money. Radio headlines are original satire.
+The application opens at http://127.0.0.1:8765. The primary workflow is **Build / update county** in the Permanent world panel. For the legacy pilot workflow, expand Legacy pilot tools, select Park Avenue, Downtown or High Falls, then click **Import legacy pilot** to request one small map area. Internet is required for the first import; the successful map is cached locally and can be reopened offline. Use mouse drag, wheel zoom, 2D / 3D preview and click a building to inspect its data. The tilted preview is an extrusion illustration, not photogrammetry or true 3D gameplay. Click **Load NYS footprint layer** for a separate state GIS comparison layer (cyan outlines); source-specific redistribution rights still require review. Click **Play street test** after a successful OSM import to drive or walk on that area's cached geometry. WASD or arrows move/steer, E exits or reenters the car, Space brakes, R restarts. Complete yellow checkpoint errands to earn fictional money. Radio headlines are original satire.
 
 The default starter import requests only a few blocks through a separate public read-only Overpass provider (Private.coffee). Select Full neighborhood only after the starter succeeds. If the source is unavailable, the app shows an error and preserves any existing cache; it does not substitute fictional data or automatically retry. Follow the displayed cooldown. For large-scale import, use authorized regional extracts rather than public Overpass services. The map does not auto-refresh. Stop with Ctrl+C in the console window. Restart using START-ROCBOTTOM.cmd.
 
@@ -51,4 +51,14 @@ $env:ROC_DISK_GIB = '30'
 .\START-ROCBOTTOM.cmd
 ```
 
-For persistent storage settings, use Windows user environment variables; close and relaunch Studio after changes. Each snapshot is a separate SQLite database for rollback. Allow roughly 5–20 GiB initially for the extract, processing index, temporary database and multiple retained snapshots. This is an estimate pending county-wide benchmarking. Set the budget before acquiring. Do not run overlapping CLI and Studio builds. See [world pipeline details](docs/WORLD_PIPELINE.md).
+For persistent storage settings, use Windows user environment variables; close and relaunch Studio after changes. Each snapshot is a separate SQLite database for rollback. Allow roughly 5–20 GiB initially for the extract, processing index, temporary database and multiple retained snapshots. This is an estimate pending county-wide benchmarking. Set the budget before acquiring. Concurrent processing is protected by a local build lock. See [world pipeline details](docs/WORLD_PIPELINE.md).
+
+Optional unattended updates (disabled by default). To enable an idle-only daily Windows task at 3 AM while logged in:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\SCHEDULE-WORLD.ps1 -Hour 3
+# Disable the scheduled task:
+powershell -ExecutionPolicy Bypass -File .\SCHEDULE-WORLD.ps1 -Remove
+```
+
+Use `UPDATE-WORLD.ps1` for a manual background acquisition without opening the Studio interface. Scheduled updates use the Windows user environment's storage configuration. If the machine is off, asleep, or unable to run an idle task, updates may wait until it is available. The task is optional; availability depends on Windows Task Scheduler policies.

@@ -7,12 +7,13 @@ import shutil
 import sqlite3
 import uuid
 import zlib
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(os.environ.get('ROC_WORLD_ROOT', Path(__file__).parent / 'data' / 'world')).resolve()
 SIZE = 256
+PIPELINE_VERSION = 1
 CRS = 'EPSG:32618'
 ORIGIN = (-77.596, 43.153)
 BUDGET = int(os.environ.get('ROC_DISK_GIB', '20')) * 1024**3
@@ -47,6 +48,29 @@ def ensure_space(extra=0):
     ROOT.mkdir(parents=True, exist_ok=True)
     if used()+extra > BUDGET or shutil.disk_usage(ROOT).free < extra + 100*1024**2:
         raise ValueError('World storage budget or free disk space exceeded')
+
+@contextmanager
+def exclusive_build():
+    ROOT.mkdir(parents=True,exist_ok=True)
+    path=ROOT/'build.lock'
+    with path.open('a+b') as lock:
+        if lock.tell()==0: lock.write(b'0');lock.flush()
+        lock.seek(0)
+        try:
+            if os.name=='nt':
+                import msvcrt
+                msvcrt.locking(lock.fileno(),msvcrt.LK_NBLCK,1)
+            else:
+                import fcntl
+                fcntl.flock(lock.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except OSError as exc:
+            raise ValueError('Another local world operation is running') from exc
+        try:
+            yield
+        finally:
+            if os.name=='nt':
+                lock.seek(0);msvcrt.locking(lock.fileno(),msvcrt.LK_UNLCK,1)
+            else: fcntl.flock(lock.fileno(),fcntl.LOCK_UN)
 
 def active():
     p = ROOT/'active.json'
@@ -96,6 +120,8 @@ def build(features, source, size=SIZE, progress=lambda *a:None, coverage=None):
             from shapely.geometry import box, shape, LineString, Polygon, Point
             from shapely.prepared import prep
             region=prep(coverage) if coverage is not None else None
+            envelope=coverage.buffer(12) if coverage is not None else None
+            envelope_prepared=prep(envelope) if envelope is not None else None
             for f in features:
                 points=f['points']
                 if not points: skipped+=1; continue
@@ -108,10 +134,12 @@ def build(features, source, size=SIZE, progress=lambda *a:None, coverage=None):
                     if existing[0]!=digest: raise ValueError('Conflicting feature ID '+f['id'])
                     continue
                 db.execute('INSERT INTO features VALUES (?,?,?,?)',(f['id'],zlib.compress(raw),digest,f['kind']))
-                a,b,c,d=geom.bounds
+                membership_geom=geom.intersection(envelope) if envelope is not None and not envelope_prepared.covers(geom) else geom
+                if membership_geom.is_empty: continue
+                a,b,c,d=membership_geom.bounds
                 for x in range(math.floor((a-12)/size),math.floor((c+12)/size)+1):
                     for y in range(math.floor((b-12)/size),math.floor((d+12)/size)+1):
-                        if geom.intersects(box(x*size-12,y*size-12,(x+1)*size+12,(y+1)*size+12)):
+                        if membership_geom.intersects(box(x*size-12,y*size-12,(x+1)*size+12,(y+1)*size+12)):
                             db.execute('INSERT INTO membership VALUES (?,?)',(f'{size}:{x}:{y}',f['id']))
                 if f['kind']=='road' and f.get('tags',{}).get('highway') in ('residential','secondary','tertiary','primary','unclassified'):
                     p,q=points[0],points[1]; candidate=[(p[0]+q[0])/2,(p[1]+q[1])/2]
@@ -119,6 +147,7 @@ def build(features, source, size=SIZE, progress=lambda *a:None, coverage=None):
                 count+=1
                 if count%5000==0:
                     db.commit(); ensure_space(); progress('reconstructing',count)
+            progress('validating features',count)
             if spawn is None: raise ValueError('No playable road data; previous snapshot retained')
             ids={row[0] for row in db.execute('SELECT DISTINCT chunk FROM membership')}
             if coverage is not None:
@@ -130,17 +159,19 @@ def build(features, source, size=SIZE, progress=lambda *a:None, coverage=None):
             if previous:
                 with closing(database(previous)) as prior: old=dict(prior.execute('SELECT id,hash FROM chunks'))
             changed=0
-            for cid in sorted(ids):
+            for index,cid in enumerate(sorted(ids),1):
                 _,x,y=map(int,cid.split(':'))
                 hashes=[r[0] for r in db.execute('SELECT f.hash FROM membership m JOIN features f ON f.id=m.feature WHERE m.chunk=? ORDER BY f.id',(cid,))]
                 digest=hashlib.sha256(encode(hashes)).hexdigest()
                 db.execute('INSERT INTO chunks VALUES (?,?,?,?,?)',(cid,x,y,len(hashes),digest))
                 changed+=old.get(cid)!=digest
-            meta={'id':sid,'created_at':now(),'source':source,'size':size,'crs':CRS,'origin_lon_lat':ORIGIN,'units':'meters; Unreal centimeters = meters * 100','spawn':spawn,'feature_count':count,'skipped_geometry':skipped,'chunk_count':len(ids),'changed_chunks':changed,'removed_chunks':len(old.keys()-ids),'coverage':'county boundary' if coverage is not None else 'partial','appearance':'placeholder; verified imagery unavailable','asset_registry':'separate assets keyed by stable asset_key; not generated by snapshot job'}
+                if index%1000==0:progress('indexing chunks',index,len(ids))
+            meta={'id':sid,'pipeline_version':PIPELINE_VERSION,'created_at':now(),'source':source,'size':size,'crs':CRS,'origin_lon_lat':ORIGIN,'units':'meters; Unreal centimeters = meters * 100','spawn':spawn,'feature_count':count,'skipped_geometry':skipped,'chunk_count':len(ids),'changed_chunks':changed,'removed_chunks':len(old.keys()-ids),'coverage':'county boundary' if coverage is not None else 'partial','appearance':'placeholder; verified imagery unavailable','asset_registry':'separate assets keyed by stable asset_key; not generated by snapshot job'}
             db.executemany('INSERT INTO metadata VALUES (?,?)',[(k,json.dumps(v)) for k,v in meta.items()])
             db.commit()
             if db.execute('PRAGMA quick_check').fetchone()[0]!='ok': raise ValueError('Invalid snapshot database')
         ensure_space()
+        progress('activating snapshot',count)
         stage.rename(stage.with_name(sid)); activate(sid)
         return meta
     except BaseException:

@@ -120,7 +120,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_data(dict(JOB),202)
         try:
             if route == "/api/snapshot/activate":
-                store.activate(body.get("snapshot")); return self.send_data({"world":store.manifest()})
+                with store.exclusive_build(): store.activate(body.get("snapshot"))
+                return self.send_data({"world":store.manifest()})
             region = body.get("region","park")
             if route == "/api/nys/import":
                 return self.send_data({"reference":nys.download(region, force=body.get("refresh") is True)})

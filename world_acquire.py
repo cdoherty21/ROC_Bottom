@@ -38,6 +38,7 @@ def acquire(progress=lambda *a:None):
     offset=part.stat().st_size if part.exists() else 0
     if offset>total: part.unlink(); offset=0
     store.ensure_space(total-offset)
+    progress('checking download size',offset,total)
     if offset<total:
         headers={'Range':f'bytes={offset}-'} if offset else {}
         if offset and etag: headers['If-Range']=etag
@@ -66,13 +67,15 @@ def geometry_project(geom):
 def county_boundary(path, index_storage="sparse_file_array"):
     import osmium
     from shapely import wkb
+    from shapely.geometry import Point
     factory=osmium.geom.WKBFactory()
     # Limit area assembly to the named administrative boundary.
     processor=osmium.FileProcessor(str(path)).with_locations(index_storage).with_areas(osmium.filter.TagFilter(('name','Monroe County')))
     processor.with_filter(osmium.filter.EntityFilter(osmium.osm.AREA)).with_filter(osmium.filter.TagFilter(('name','Monroe County')))
     for area in processor:
         if area.tags.get('boundary')=='administrative' and area.tags.get('admin_level')=='6':
-            return geometry_project(wkb.loads(factory.create_multipolygon(area),hex=True))
+            raw=wkb.loads(factory.create_multipolygon(area),hex=True)
+            if raw.covers(Point(*store.ORIGIN)): return geometry_project(raw)
     raise ValueError('Monroe County administrative boundary missing from extract')
 
 def extract(path, boundary, progress=lambda *a:None, index_storage="sparse_file_array"):
@@ -81,6 +84,14 @@ def extract(path, boundary, progress=lambda *a:None, index_storage="sparse_file_
     from shapely.geometry import LineString, Point, mapping
     from shapely.prepared import prep
     county=prep(boundary)
+    from shapely import transform
+    from pyproj.enums import TransformDirection
+    import numpy as np
+    converter,origin=store.projection()
+    def inverse(points):
+        x,y=converter.transform(points[:,0]+origin[0],points[:,1]+origin[1],direction=TransformDirection.INVERSE)
+        return np.column_stack((x,y))
+    west,south,east,north=transform(boundary,inverse).bounds
     factory=osmium.geom.WKBFactory()
     keys=('building','highway','waterway','natural','landuse','leisure','railway','amenity','man_made')
     processor=osmium.FileProcessor(str(path)).with_locations(index_storage).with_areas(osmium.filter.KeyFilter(*keys))
@@ -104,7 +115,7 @@ def extract(path, boundary, progress=lambda *a:None, index_storage="sparse_file_
                 raw=Point(obj.lon,obj.lat); oid='node-'+str(obj.id)
             else: continue
             a,b,c,d=raw.bounds
-            if c < -78.1 or a > -77.25 or d < 42.85 or b > 43.75: continue
+            if c < west or a > east or d < south or b > north: continue
             geom=geometry_project(raw)
             if not county.intersects(geom): continue
             parts=list(geom.geoms) if geom.geom_type=='MultiPolygon' else [geom]
@@ -117,11 +128,15 @@ def extract(path, boundary, progress=lambda *a:None, index_storage="sparse_file_
         if seen and seen%5000==0: progress('extracting',seen)
 
 def run(path=None,size=store.SIZE,progress=lambda *a:None):
+    with store.exclusive_build():
+        return _run(path,size,progress)
+
+def _run(path,size,progress):
     if path:
         path=Path(path); source={'url':str(path),'license':LICENSE,'source_date':None,'sha256':hash_file(path),'acquired_at':store.now()}
     else: path,source=acquire(progress)
     previous=store.manifest()
-    if previous and previous['source'].get('sha256')==source['sha256'] and previous['size']==size:
+    if previous and previous['source'].get('sha256')==source['sha256'] and previous['size']==size and previous.get('pipeline_version')==store.PIPELINE_VERSION:
         progress('already current',previous['feature_count']);return previous
     store.ensure_space(path.stat().st_size*4)
     with tempfile.TemporaryDirectory(prefix='index-',dir=store.ROOT) as tmp:
