@@ -21,3 +21,4 @@ jobs:
       - run: python -m py_compile roc_engine.py studio.py nys_reference.py export_world.py world_store.py world_acquire.py
       - run: node --check play.js && node --check world.js && node --check world_panel.js
 
+      - run: node tests/test_stream.js

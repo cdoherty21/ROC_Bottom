@@ -1,4 +1,8 @@
 import tempfile
+import hashlib
+import io
+import json
+from urllib.error import URLError
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -40,6 +44,28 @@ class WorldTests(unittest.TestCase):
         self.assertIsNone(store.active())
     def test_projection(self):
         self.assertEqual(store.project(*store.ORIGIN),[0,0]); self.assertAlmostEqual(store.project(-77.596,43.154)[1],111,delta=1)
+    def test_download_resume_and_integrity(self):
+        data=b'0123456789'; url='https://example.test/new-york-261130.osm.pbf'
+        class Response(io.BytesIO):
+            def __init__(self, data, headers=None, status=200):
+                super().__init__(data); self.headers=headers or {}; self.status=status
+            def geturl(self): return url
+        (self.root/'raw').mkdir(); part=self.root/'raw'/'new-york-261130.osm.pbf.part';part.write_bytes(data[:4])
+        checksum=hashlib.md5(data).hexdigest().encode()
+        def response(req,timeout):
+            if req.get_method()=='HEAD':return Response(b'',{'Content-Length':'10','ETag':'test'})
+            if req.full_url.endswith('.md5'):return Response(checksum)
+            self.assertEqual(req.get_header('Range'),'bytes=4-')
+            return Response(data[4:],{'Content-Range':'bytes 4-9/10'},206)
+        with patch.object(acquire,'urlopen',side_effect=response):
+            final,source=acquire.acquire()
+        self.assertEqual(final.read_bytes(),data); self.assertFalse(part.exists())
+        self.assertEqual(source['sha256'],hashlib.sha256(data).hexdigest())
+    def test_failed_source_retains_active(self):
+        a=store.build([ROAD],{})
+        with patch.object(acquire,'urlopen',side_effect=URLError('offline')):
+            with self.assertRaises(URLError):acquire.run()
+        self.assertEqual(store.active(),a['id'])
     def test_parser_fixture(self):
         p=self.root/'fixture.osm'
         p.write_text('''<osm version="0.6" generator="test"><node id="1" lat="43.15" lon="-77.60"/><node id="2" lat="43.15" lon="-77.59"/><node id="3" lat="43.16" lon="-77.59"/><node id="4" lat="43.16" lon="-77.60"/><way id="10"><nd ref="1"/><nd ref="2"/><nd ref="3"/><nd ref="4"/><nd ref="1"/></way><way id="11"><nd ref="1"/><nd ref="2"/><tag k="highway" v="residential"/></way><relation id="20"><member type="way" ref="10" role="outer"/><tag k="type" v="boundary"/><tag k="boundary" v="administrative"/><tag k="name" v="Monroe County"/><tag k="admin_level" v="6"/></relation></osm>''')

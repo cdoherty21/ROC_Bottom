@@ -5,6 +5,7 @@ import json
 import os
 import re
 import time
+import tempfile
 from pathlib import Path
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
@@ -54,28 +55,35 @@ def acquire(progress=lambda *a:None):
     return final, {'url':url,'license':LICENSE,'source_date':date,'sha256':hash_file(final),'acquired_at':store.now()}
 
 def geometry_project(geom):
-    from shapely.ops import transform
-    return transform(lambda x,y,z=None: store.project(x,y),geom)
+    from shapely import transform
+    import numpy as np
+    converter, origin=store.projection()
+    def coordinates(points):
+        x,y=converter.transform(points[:,0],points[:,1])
+        return np.round(np.column_stack((x-origin[0],y-origin[1])),3)
+    return transform(geom,coordinates)
 
-def county_boundary(path):
+def county_boundary(path, index_storage="sparse_file_array"):
     import osmium
     from shapely import wkb
     factory=osmium.geom.WKBFactory()
     # Limit area assembly to the named administrative boundary.
-    processor=osmium.FileProcessor(str(path)).with_locations('sparse_file_array').with_areas(osmium.filter.TagFilter(('name','Monroe County')))
+    processor=osmium.FileProcessor(str(path)).with_locations(index_storage).with_areas(osmium.filter.TagFilter(('name','Monroe County')))
     processor.with_filter(osmium.filter.EntityFilter(osmium.osm.AREA)).with_filter(osmium.filter.TagFilter(('name','Monroe County')))
     for area in processor:
         if area.tags.get('boundary')=='administrative' and area.tags.get('admin_level')=='6':
             return geometry_project(wkb.loads(factory.create_multipolygon(area),hex=True))
     raise ValueError('Monroe County administrative boundary missing from extract')
 
-def extract(path, boundary, progress=lambda *a:None):
+def extract(path, boundary, progress=lambda *a:None, index_storage="sparse_file_array"):
     import osmium
     from shapely import wkb
     from shapely.geometry import LineString, Point, mapping
+    from shapely.prepared import prep
+    county=prep(boundary)
     factory=osmium.geom.WKBFactory()
     keys=('building','highway','waterway','natural','landuse','leisure','railway','amenity','man_made')
-    processor=osmium.FileProcessor(str(path)).with_locations('sparse_file_array').with_areas(osmium.filter.KeyFilter(*keys))
+    processor=osmium.FileProcessor(str(path)).with_locations(index_storage).with_areas(osmium.filter.KeyFilter(*keys))
     processor.with_filter(osmium.filter.KeyFilter(*keys))
     # Conservative geographic envelope prefilter; precise intersection in SQLite builder.
     seen=0
@@ -98,7 +106,7 @@ def extract(path, boundary, progress=lambda *a:None):
             a,b,c,d=raw.bounds
             if c < -78.1 or a > -77.25 or d < 42.85 or b > 43.75: continue
             geom=geometry_project(raw)
-            if not boundary.intersects(geom): continue
+            if not county.intersects(geom): continue
             parts=list(geom.geoms) if geom.geom_type=='MultiPolygon' else [geom]
             for i,part in enumerate(parts):
                 points=list(part.exterior.coords) if part.geom_type=='Polygon' else list(part.coords)
@@ -112,9 +120,17 @@ def run(path=None,size=store.SIZE,progress=lambda *a:None):
     if path:
         path=Path(path); source={'url':str(path),'license':LICENSE,'source_date':None,'sha256':hash_file(path),'acquired_at':store.now()}
     else: path,source=acquire(progress)
-    progress('finding county boundary',0)
-    boundary=county_boundary(path)
-    return store.build(extract(path,boundary,progress),source,size,progress,boundary)
+    previous=store.manifest()
+    if previous and previous['source'].get('sha256')==source['sha256'] and previous['size']==size:
+        progress('already current',previous['feature_count']);return previous
+    store.ensure_space(path.stat().st_size*4)
+    with tempfile.TemporaryDirectory(prefix='index-',dir=store.ROOT) as tmp:
+        index=Path(tmp)/'boundary.idx'
+        progress('finding county boundary',0)
+        boundary=county_boundary(path,'sparse_file_array,'+str(index))
+        index.unlink(missing_ok=True)
+        progress('extracting',0)
+        return store.build(extract(path,boundary,progress,'sparse_file_array,'+str(Path(tmp)/'features.idx')),source,size,progress,boundary)
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(); p.add_argument('--pbf',type=Path); p.add_argument('--chunk-size',type=int,default=store.SIZE)

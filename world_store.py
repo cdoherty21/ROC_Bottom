@@ -27,14 +27,18 @@ def now():
 def chunk_id(x, y, size=SIZE):
     return f'{size}:{math.floor(x/size)}:{math.floor(y/size)}'
 
-def project(lon, lat):
+def projection():
     from pyproj import Transformer
     global _transform, _origin
     if '_transform' not in globals():
         _transform = Transformer.from_crs('EPSG:4326', CRS, always_xy=True)
         _origin = _transform.transform(*ORIGIN)
-    x, y = _transform.transform(lon, lat)
-    return [round(x-_origin[0], 3), round(y-_origin[1], 3)]
+    return _transform, _origin
+
+def project(lon, lat):
+    transform, origin=projection()
+    x,y=transform.transform(lon,lat)
+    return [round(x-origin[0], 3), round(y-origin[1], 3)]
 
 def used():
     return sum(p.stat().st_size for p in ROOT.rglob('*') if p.is_file()) if ROOT.exists() else 0

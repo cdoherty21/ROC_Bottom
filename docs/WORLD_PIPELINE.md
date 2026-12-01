@@ -14,7 +14,7 @@
 | Source | Current handling |
 |---|---|
 | Geofabrik OSM New York | Bulk acquisition and extraction, ODbL attribution |
-| NYS GIS building footprints | Existing bounded reference layer, separate provenance; no automatic licensing assumption |
+| NYS GIS building footprints | Existing bounded reference layer and county ZIP acquisition using NYS overview metadata; separate provenance, no automatic licensing assumption |
 | Monroe County GIS | Candidate for boundary/road/parcel comparisons; rights and bulk endpoints need verification |
 | NYS orthophotos and LiDAR, USGS 3DEP | Candidate for terrain and roof evidence; validate dataset terms and dates |
 | Authorized street imagery and original photos | Candidate only; no imagery acquisition implemented |
