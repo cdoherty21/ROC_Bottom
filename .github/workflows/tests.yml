@@ -22,3 +22,4 @@ jobs:
       - run: node --check play.js && node --check world.js && node --check world_panel.js
 
       - run: node tests/test_stream.js
+      - run: node tests/test_play.js

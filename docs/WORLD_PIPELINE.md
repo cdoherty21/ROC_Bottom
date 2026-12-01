@@ -15,8 +15,8 @@
 |---|---|
 | Geofabrik OSM New York | Bulk acquisition and extraction, ODbL attribution |
 | NYS GIS building footprints | Existing bounded reference layer and county ZIP acquisition using NYS overview metadata; separate provenance, no automatic licensing assumption |
-| Monroe County GIS | Candidate for boundary/road/parcel comparisons; rights and bulk endpoints need verification |
-| NYS orthophotos and LiDAR, USGS 3DEP | Candidate for terrain and roof evidence; validate dataset terms and dates |
+| Monroe County GIS | Candidate for boundary/road/parcel comparisons. County footprint service is documented at https://maps.monroecounty.gov/server/rest/services/BaseLayers/Base_Layers/MapServer/5; rights and bulk endpoints need verification |
+| NYS orthophotos and LiDAR, USGS 3DEP | Candidate for terrain and roof evidence; NYS documents a bulk FTP archive at https://gis.ny.gov/lidar. Validate dataset terms and dates |
 | Authorized street imagery and original photos | Candidate only; no imagery acquisition implemented |
 
 The pipeline retains reported heights and tags, separates estimated height from mapped footprint, and explicitly marks facade, roof, terrain and textures unknown. Source data may be stale or inconsistent. Building parts, address reconciliation, bridge elevation, exact relation-member deduplication, verified height/facade/material research and licensing review are future work.

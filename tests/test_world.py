@@ -1,6 +1,11 @@
 import tempfile
 import hashlib
 import io
+import sqlite3
+import threading
+from http.server import ThreadingHTTPServer
+from urllib.request import urlopen
+import studio
 import json
 from urllib.error import URLError
 import unittest
@@ -66,6 +71,20 @@ class WorldTests(unittest.TestCase):
         with patch.object(acquire,'urlopen',side_effect=URLError('offline')):
             with self.assertRaises(URLError):acquire.run()
         self.assertEqual(store.active(),a['id'])
+    def test_corrupt_membership_is_rejected(self):
+        a=store.build([ROAD,BUILDING],{})
+        path=self.root/'snapshots'/a['id']/'world.sqlite'
+        with sqlite3.connect(path) as db: db.execute('DELETE FROM membership WHERE chunk=?',('256:1:0',))
+        with self.assertRaisesRegex(ValueError,'integrity'):store.read_chunk(a['id'],'256:1:0')
+    def test_local_snapshot_http_and_pinned_version(self):
+        a=store.build([ROAD,BUILDING],{}); b=store.build([ROAD],{})
+        with ThreadingHTTPServer(('127.0.0.1',0),studio.Handler) as server:
+            thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+            try:
+                base=f'http://127.0.0.1:{server.server_port}'
+                with urlopen(base+'/api/snapshot') as response: self.assertEqual(json.load(response)['world']['id'],b['id'])
+                with urlopen(base+'/api/chunk?snapshot='+a['id']+'&id=256%3A1%3A0') as response: self.assertEqual(len(json.load(response)['features']),2)
+            finally:server.shutdown();thread.join()
     def test_parser_fixture(self):
         p=self.root/'fixture.osm'
         p.write_text('''<osm version="0.6" generator="test"><node id="1" lat="43.15" lon="-77.60"/><node id="2" lat="43.15" lon="-77.59"/><node id="3" lat="43.16" lon="-77.59"/><node id="4" lat="43.16" lon="-77.60"/><way id="10"><nd ref="1"/><nd ref="2"/><nd ref="3"/><nd ref="4"/><nd ref="1"/></way><way id="11"><nd ref="1"/><nd ref="2"/><tag k="highway" v="residential"/></way><relation id="20"><member type="way" ref="10" role="outer"/><tag k="type" v="boundary"/><tag k="boundary" v="administrative"/><tag k="name" v="Monroe County"/><tag k="admin_level" v="6"/></relation></osm>''')
