@@ -7,6 +7,7 @@ import webbrowser
 import argparse
 from urllib.parse import urlsplit, parse_qs
 import roc_engine as engine
+import nys_reference as nys
 
 ROOT = Path(__file__).resolve().parent
 LOCK = threading.Lock()
@@ -35,6 +36,9 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/world":
                 region = parse_qs(urlsplit(self.path).query).get("region", ["park"])[0]
                 return self.send_data({"world":engine.load(region)})
+            if path == "/api/nys":
+                region = parse_qs(urlsplit(self.path).query).get("region", ["park"])[0]
+                return self.send_data({"reference":nys.load(region)})
             if path == "/api/regions":
                 return self.send_data({"regions":[{"id":k,"label":v[0]} for k,v in engine.REGIONS.items()]})
             if path == "/api/health":
@@ -49,7 +53,8 @@ class Handler(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin")
         if host not in (f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}") or (origin and origin != "http://"+host):
             return self.send_data({"error":"Local origin required"}, 403)
-        if urlsplit(self.path).path != "/api/import" or self.headers.get("Content-Type") != "application/json":
+        route = urlsplit(self.path).path
+        if route not in ("/api/import","/api/nys/import") or self.headers.get("Content-Type") != "application/json":
             return self.send_data({"error":"Unsupported request"}, 400)
         try:
             length=int(self.headers.get("Content-Length","0"))
@@ -63,7 +68,10 @@ class Handler(BaseHTTPRequestHandler):
         if not LOCK.acquire(blocking=False):
             return self.send_data({"error":"Import already in progress"},409)
         try:
-            return self.send_data({"world":engine.download(force=body.get("refresh") is True, region=body.get("region","park"))})
+            region = body.get("region","park")
+            if route == "/api/nys/import":
+                return self.send_data({"reference":nys.download(region, force=body.get("refresh") is True)})
+            return self.send_data({"world":engine.download(force=body.get("refresh") is True, region=region)})
         except Exception as e:
             return self.send_data({"error":str(e)},502)
         finally:
