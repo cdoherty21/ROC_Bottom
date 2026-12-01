@@ -66,7 +66,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/snapshot":
                 query=parse_qs(urlsplit(self.path).query)
                 unchanged=query.get("known",[None])[0]==store.active() and store.active() is not None
-                return self.send_data({"unchanged":unchanged,"world":None if unchanged else store.manifest(), "snapshots":store.snapshots(), "profiles":store.PROFILES, "used":store.used(), "budget":store.BUDGET, "free":shutil.disk_usage(store.ROOT.parent if not store.ROOT.exists() else store.ROOT).free if store.ROOT.parent.exists() else None, "reference":reference.status(), "job":dict(JOB)})
+                return self.send_data({"unchanged":unchanged,"world":None if unchanged else store.manifest(), "snapshots":store.snapshots(), "profiles":store.PROFILES,"hardware":store.hardware(), "used":store.used(), "budget":store.BUDGET, "free":shutil.disk_usage(store.ROOT.parent if not store.ROOT.exists() else store.ROOT).free if store.ROOT.parent.exists() else None, "reference":reference.status(), "job":dict(JOB)})
             if path == "/api/chunk":
                 query=parse_qs(urlsplit(self.path).query)
                 data=store.read_chunk(query.get("snapshot",[None])[0],query.get("id",[""])[0])

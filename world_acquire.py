@@ -6,6 +6,7 @@ import os
 import re
 import time
 import tempfile
+import shutil
 from pathlib import Path
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
@@ -97,8 +98,10 @@ def extract(path, boundary, progress=lambda *a:None, index_storage="sparse_file_
     processor=osmium.FileProcessor(str(path)).with_locations(index_storage).with_areas(osmium.filter.KeyFilter(*keys))
     processor.with_filter(osmium.filter.KeyFilter(*keys))
     # Conservative geographic envelope prefilter; precise intersection in SQLite builder.
-    seen=0
+    seen=0;scanned=0
     for obj in processor:
+        scanned+=1
+        if scanned%100000==0:progress('scanning New York extract',scanned)
         tags=dict(obj.tags)
         kind='building' if 'building' in tags else 'road' if 'highway' in tags else 'water' if 'waterway' in tags or tags.get('natural')=='water' else 'vegetation' if tags.get('natural') in ('tree','wood','scrub') or tags.get('landuse')=='forest' else 'infrastructure'
         try:
@@ -138,6 +141,8 @@ def _run(path,size,progress):
     previous=store.manifest()
     if previous and previous['source'].get('sha256')==source['sha256'] and previous['size']==size and previous.get('pipeline_version')==store.PIPELINE_VERSION:
         progress('already current',previous['feature_count']);return previous
+    for abandoned in store.ROOT.glob('index-*'):
+        if abandoned.is_dir():shutil.rmtree(abandoned)
     store.ensure_space(path.stat().st_size*4)
     with tempfile.TemporaryDirectory(prefix='index-',dir=store.ROOT) as tmp:
         index=Path(tmp)/'boundary.idx'

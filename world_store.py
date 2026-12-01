@@ -5,6 +5,8 @@ import math
 import os
 import shutil
 import sqlite3
+import subprocess
+from functools import lru_cache
 import uuid
 import zlib
 from contextlib import closing, contextmanager
@@ -18,6 +20,26 @@ CRS = 'EPSG:32618'
 ORIGIN = (-77.596, 43.153)
 BUDGET = int(os.environ.get('ROC_DISK_GIB', '20')) * 1024**3
 PROFILES = {'Laptop': {'radius': 2, 'max_chunks': 36, 'ram_mb': 128}, 'Workstation': {'radius': 4, 'max_chunks': 100, 'ram_mb': 512}, 'Custom': {'radius': 2, 'max_chunks': 36, 'ram_mb': 128}}
+
+@lru_cache(maxsize=1)
+def hardware():
+    ram=0; vram=0
+    try:
+        if os.name=='nt':
+            import ctypes
+            class MemoryStatus(ctypes.Structure):
+                _fields_=[('length',ctypes.c_ulong),('load',ctypes.c_ulong),('total',ctypes.c_ulonglong),('available',ctypes.c_ulonglong),('total_page',ctypes.c_ulonglong),('available_page',ctypes.c_ulonglong),('total_virtual',ctypes.c_ulonglong),('available_virtual',ctypes.c_ulonglong),('extended_virtual',ctypes.c_ulonglong)]
+            status=MemoryStatus();status.length=ctypes.sizeof(status)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):ram=status.total
+        else: ram=os.sysconf('SC_PHYS_PAGES')*os.sysconf('SC_PAGE_SIZE')
+    except (OSError,ValueError,AttributeError):pass
+    try:
+        if shutil.which('nvidia-smi'):
+            result=subprocess.run(['nvidia-smi','--query-gpu=memory.total','--format=csv,noheader,nounits'],capture_output=True,text=True,timeout=3,check=True)
+            vram=max((int(line.strip()) for line in result.stdout.splitlines()),default=0)
+    except (OSError,ValueError,subprocess.SubprocessError):pass
+    recommended='Workstation' if ram>=30*1024**3 and vram>=12000 else 'Laptop'
+    return {'ram_gib':round(ram/1024**3,1),'nvidia_vram_mib':vram,'recommended':recommended}
 
 def encode(value):
     return json.dumps(value, sort_keys=True, separators=(',', ':'), allow_nan=False).encode()
@@ -101,9 +123,17 @@ def build(features, source, size=SIZE, progress=lambda *a:None, coverage=None):
         raise ValueError('Chunk size must be between 64 and 2048 meters')
     ensure_space(64*1024)
     sid=uuid.uuid4().hex
-    stage=ROOT/'snapshots'/('.'+sid)
-    stage.mkdir(parents=True)
+    resume_key=hashlib.sha256(encode([source['sha256'],size,PIPELINE_VERSION])).hexdigest()[:32] if source.get('sha256') else None
+    stage=ROOT/'snapshots'/('.resume-'+resume_key if resume_key else '.'+sid)
+    stage.mkdir(parents=True,exist_ok=True)
     path=stage/'world.sqlite'
+    if resume_key and path.exists():
+        try:
+            with closing(sqlite3.connect(path)) as checkpoint_db:
+                valid=checkpoint_db.execute('PRAGMA quick_check').fetchone()[0]=='ok'
+        except sqlite3.DatabaseError:valid=False
+        if not valid:
+            shutil.rmtree(stage);stage.mkdir(parents=True)
     count=0
     skipped=0
     spawn=None
@@ -111,42 +141,50 @@ def build(features, source, size=SIZE, progress=lambda *a:None, coverage=None):
         with closing(sqlite3.connect(path)) as db:
             available=min(BUDGET-used(),shutil.disk_usage(ROOT).free-100*1024**2)
             page_size=db.execute("PRAGMA page_size").fetchone()[0]
-            db.execute(f"PRAGMA max_page_count={max(1,available//page_size)}")
-            db.executescript('''CREATE TABLE features(id TEXT PRIMARY KEY, payload BLOB, hash TEXT, kind TEXT);
-            CREATE TABLE membership(chunk TEXT, feature TEXT, PRIMARY KEY(chunk,feature)) WITHOUT ROWID;
-            CREATE TABLE chunks(id TEXT PRIMARY KEY, x INTEGER,y INTEGER, count INTEGER, hash TEXT);
-            CREATE TABLE metadata(key TEXT PRIMARY KEY,value TEXT);
+            db.execute(f"PRAGMA max_page_count={max(1,path.stat().st_size//page_size+available//page_size)}")
+            db.executescript('''CREATE TABLE IF NOT EXISTS features(id TEXT PRIMARY KEY, payload BLOB, hash TEXT, kind TEXT);
+            CREATE TABLE IF NOT EXISTS membership(chunk TEXT, feature TEXT, PRIMARY KEY(chunk,feature)) WITHOUT ROWID;
+            CREATE TABLE IF NOT EXISTS chunks(id TEXT PRIMARY KEY, x INTEGER,y INTEGER, count INTEGER, hash TEXT);
+            CREATE TABLE IF NOT EXISTS metadata(key TEXT PRIMARY KEY,value TEXT);
             ''')
+            count=db.execute('SELECT count(*) FROM features').fetchone()[0]
+            checkpoint=db.execute("SELECT value FROM metadata WHERE key IN ('checkpoint_spawn','spawn') ORDER BY key LIMIT 1").fetchone()
+            if checkpoint: spawn=json.loads(checkpoint[0])
+            if count:progress('resuming committed features',count)
+            db.execute('DELETE FROM chunks');db.commit()
             from shapely.geometry import box, shape, LineString, Polygon, Point
             from shapely.prepared import prep
             region=prep(coverage) if coverage is not None else None
             envelope=coverage.buffer(12) if coverage is not None else None
             envelope_prepared=prep(envelope) if envelope is not None else None
             for f in features:
-                points=f['points']
-                if not points: skipped+=1; continue
-                geom=shape(f['geometry']) if f.get('geometry') else (Polygon(points) if f['kind']=='building' else LineString(points) if len(points)>1 else Point(points[0]))
-                if geom.is_empty or not geom.is_valid: skipped+=1; continue
-                if region is not None and not region.intersects(geom): continue
                 raw=encode(f); digest=hashlib.sha256(raw).hexdigest()
                 existing=db.execute('SELECT hash FROM features WHERE id=?',(f['id'],)).fetchone()
                 if existing:
                     if existing[0]!=digest: raise ValueError('Conflicting feature ID '+f['id'])
                     continue
+                points=f['points']
+                if not points: skipped+=1; continue
+                geom=shape(f['geometry']) if f.get('geometry') else (Polygon(points) if f['kind']=='building' else LineString(points) if len(points)>1 else Point(points[0]))
+                if geom.is_empty or not geom.is_valid: skipped+=1; continue
+                if region is not None and not region.intersects(geom): continue
                 db.execute('INSERT INTO features VALUES (?,?,?,?)',(f['id'],zlib.compress(raw),digest,f['kind']))
                 membership_geom=geom.intersection(envelope) if envelope is not None and not envelope_prepared.covers(geom) else geom
                 if membership_geom.is_empty: continue
                 a,b,c,d=membership_geom.bounds
+                membership_prepared=prep(membership_geom)
                 for x in range(math.floor((a-12)/size),math.floor((c+12)/size)+1):
                     for y in range(math.floor((b-12)/size),math.floor((d+12)/size)+1):
-                        if membership_geom.intersects(box(x*size-12,y*size-12,(x+1)*size+12,(y+1)*size+12)):
+                        if membership_prepared.intersects(box(x*size-12,y*size-12,(x+1)*size+12,(y+1)*size+12)):
                             db.execute('INSERT INTO membership VALUES (?,?)',(f'{size}:{x}:{y}',f['id']))
                 if f['kind']=='road' and f.get('tags',{}).get('highway') in ('residential','secondary','tertiary','primary','unclassified'):
                     p,q=points[0],points[1]; candidate=[(p[0]+q[0])/2,(p[1]+q[1])/2]
                     if spawn is None or math.hypot(*candidate)<math.hypot(*spawn): spawn=candidate
                 count+=1
                 if count%5000==0:
+                    db.execute("INSERT OR REPLACE INTO metadata VALUES ('checkpoint_spawn',?)",(json.dumps(spawn),))
                     db.commit(); ensure_space(); progress('reconstructing',count)
+            db.execute("INSERT OR REPLACE INTO metadata VALUES ('checkpoint_spawn',?)",(json.dumps(spawn),));db.commit()
             progress('validating features',count)
             if spawn is None: raise ValueError('No playable road data; previous snapshot retained')
             ids={row[0] for row in db.execute('SELECT DISTINCT chunk FROM membership')}
@@ -167,6 +205,7 @@ def build(features, source, size=SIZE, progress=lambda *a:None, coverage=None):
                 changed+=old.get(cid)!=digest
                 if index%1000==0:progress('indexing chunks',index,len(ids))
             meta={'id':sid,'pipeline_version':PIPELINE_VERSION,'created_at':now(),'source':source,'size':size,'crs':CRS,'origin_lon_lat':ORIGIN,'units':'meters; Unreal centimeters = meters * 100','spawn':spawn,'feature_count':count,'skipped_geometry':skipped,'chunk_count':len(ids),'changed_chunks':changed,'removed_chunks':len(old.keys()-ids),'coverage':'county boundary' if coverage is not None else 'partial','appearance':'placeholder; verified imagery unavailable','asset_registry':'separate assets keyed by stable asset_key; not generated by snapshot job'}
+            db.execute('DELETE FROM metadata')
             db.executemany('INSERT INTO metadata VALUES (?,?)',[(k,json.dumps(v)) for k,v in meta.items()])
             db.commit()
             if db.execute('PRAGMA quick_check').fetchone()[0]!='ok': raise ValueError('Invalid snapshot database')
@@ -175,7 +214,7 @@ def build(features, source, size=SIZE, progress=lambda *a:None, coverage=None):
         stage.rename(stage.with_name(sid)); activate(sid)
         return meta
     except BaseException:
-        shutil.rmtree(stage,ignore_errors=True)
+        if not resume_key:shutil.rmtree(stage,ignore_errors=True)
         raise
 
 def manifest(snapshot=None):

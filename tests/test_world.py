@@ -97,6 +97,14 @@ class WorldTests(unittest.TestCase):
         a=store.build([huge],{},coverage=box(-100,-100,100,100))
         self.assertLess(a['chunk_count'],20)
         self.assertIsNone(store.read_chunk(a['id'],'256:100:0'))
+    def test_resume_source_checkpoint(self):
+        source={'sha256':'test'}
+        def interrupt(*args):
+            if args[0]=='validating features':raise RuntimeError('interrupted')
+        with self.assertRaises(RuntimeError):store.build([ROAD],source,progress=interrupt)
+        resumed=store.build([ROAD,BUILDING],source)
+        self.assertEqual(resumed['feature_count'],2)
+        self.assertEqual(len(store.snapshots()),1)
     def test_process_lock(self):
         with store.exclusive_build():
             with self.assertRaisesRegex(ValueError,'Another local'):
