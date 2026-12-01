@@ -79,3 +79,4 @@ def download(region, force=False):
     tmp.write_bytes(out)
     os.replace(tmp,p)
     return data
+

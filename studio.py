@@ -2,12 +2,34 @@
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import json
+import shutil
 import threading
 import webbrowser
 import argparse
 from urllib.parse import urlsplit, parse_qs
 import roc_engine as engine
 import nys_reference as nys
+import world_store as store
+import world_acquire as acquisition
+
+JOB = {"state": "idle"}
+JOB_CANCEL = threading.Event()
+JOB_PAUSE = threading.Event()
+
+def progress(*args):
+    if JOB_CANCEL.is_set(): raise ValueError("Cancelled; previous snapshot retained")
+    while JOB_PAUSE.is_set():
+        if JOB_CANCEL.wait(.2): raise ValueError("Cancelled; previous snapshot retained")
+    JOB.update(state="running", phase=args[0], current=args[1:], error=None)
+
+def worker():
+    try:
+        result=acquisition.run(progress=progress)
+        JOB.update(state="complete", snapshot=result["id"])
+    except Exception as exc:
+        JOB.update(state="failed", error=str(exc))
+    finally:
+        LOCK.release()
 
 ROOT = Path(__file__).resolve().parent
 LOCK = threading.Lock()
@@ -33,6 +55,18 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_data((ROOT/"play.html").read_bytes(), mime="text/html; charset=utf-8")
             if path == "/play.js":
                 return self.send_data((ROOT/"play.js").read_bytes(), mime="application/javascript; charset=utf-8")
+            if path == "/world_panel.js":
+                return self.send_data((ROOT/"world_panel.js").read_bytes(), mime="application/javascript; charset=utf-8")
+            if path == "/world.js":
+                return self.send_data((ROOT/"world.js").read_bytes(), mime="application/javascript; charset=utf-8")
+            if path == "/api/snapshot":
+                query=parse_qs(urlsplit(self.path).query)
+                unchanged=query.get("known",[None])[0]==store.active() and store.active() is not None
+                return self.send_data({"unchanged":unchanged,"world":None if unchanged else store.manifest(), "snapshots":store.snapshots(), "profiles":store.PROFILES, "used":store.used(), "budget":store.BUDGET, "free":shutil.disk_usage(store.ROOT.parent if not store.ROOT.exists() else store.ROOT).free if store.ROOT.parent.exists() else None, "job":dict(JOB)})
+            if path == "/api/chunk":
+                query=parse_qs(urlsplit(self.path).query)
+                data=store.read_chunk(query.get("snapshot",[None])[0],query.get("id",[""])[0])
+                return self.send_data(data if data else {"error":"Missing chunk"},200 if data else 404)
             if path == "/api/world":
                 region = parse_qs(urlsplit(self.path).query).get("region", ["park"])[0]
                 return self.send_data({"world":engine.load(region)})
@@ -54,7 +88,7 @@ class Handler(BaseHTTPRequestHandler):
         if host not in (f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}") or (origin and origin != "http://"+host):
             return self.send_data({"error":"Local origin required"}, 403)
         route = urlsplit(self.path).path
-        if route not in ("/api/import","/api/nys/import") or self.headers.get("Content-Type") != "application/json":
+        if route not in ("/api/import","/api/nys/import","/api/snapshot/build","/api/snapshot/control","/api/snapshot/activate") or self.headers.get("Content-Type") != "application/json":
             return self.send_data({"error":"Unsupported request"}, 400)
         try:
             length=int(self.headers.get("Content-Length","0"))
@@ -65,9 +99,24 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_data({"error":"Expected object"},400)
         except (ValueError, TypeError):
             return self.send_data({"error":"Invalid JSON"},400)
+        if route == "/api/snapshot/control":
+            action=body.get("action")
+            if JOB.get("state") not in ("running","paused","cancelling"):
+                return self.send_data({"error":"No active build"},409)
+            if action=="pause": JOB_PAUSE.set(); JOB.update(state="paused")
+            elif action=="resume": JOB_PAUSE.clear(); JOB.update(state="running")
+            elif action=="cancel": JOB_CANCEL.set(); JOB_PAUSE.clear(); JOB.update(state="cancelling")
+            else: return self.send_data({"error":"Unknown action"},400)
+            return self.send_data(dict(JOB))
         if not LOCK.acquire(blocking=False):
             return self.send_data({"error":"Import already in progress"},409)
+        if route == "/api/snapshot/build":
+            JOB_CANCEL.clear(); JOB_PAUSE.clear(); JOB.clear(); JOB.update(state="running",phase="starting")
+            threading.Thread(target=worker,daemon=True).start()
+            return self.send_data(dict(JOB),202)
         try:
+            if route == "/api/snapshot/activate":
+                store.activate(body.get("snapshot")); return self.send_data({"world":store.manifest()})
             region = body.get("region","park")
             if route == "/api/nys/import":
                 return self.send_data({"reference":nys.download(region, force=body.get("refresh") is True)})
@@ -95,3 +144,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

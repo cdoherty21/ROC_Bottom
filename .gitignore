@@ -96,3 +96,11 @@ __pycache__/
 *.py[cod]
 .venv/
 node_modules/
+
+
+*.osm.pbf
+*.pbf.part
+*.las
+*.laz
+*.tif
+*.tiff

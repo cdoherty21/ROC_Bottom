@@ -1,0 +1,50 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+from shapely.geometry import box
+import world_store as store
+import world_acquire as acquire
+
+ROAD={'id':'road1','kind':'road','points':[[-100,10],[300,10]],'tags':{'highway':'residential'}}
+BUILDING={'id':'building1','kind':'building','points':[[250,50],[270,50],[270,70],[250,70],[250,50]],'tags':{},'height_m':6}
+
+class WorldTests(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory(); self.addCleanup(self.temp.cleanup)
+        self.root=Path(self.temp.name); self.patch=patch.object(store,'ROOT',self.root); self.patch.start(); self.addCleanup(self.patch.stop)
+    def test_crossing_and_dedup(self):
+        meta=store.build([ROAD,BUILDING,ROAD],{'source_date':'fixture'},coverage=box(-200,-100,400,100))
+        self.assertEqual(meta['feature_count'],2)
+        for cid in ['256:0:0','256:1:0']:
+            data=store.read_chunk(meta['id'],cid)
+            self.assertEqual({f['id'] for f in data['features']},{'road1','building1'})
+        self.assertIsNone(store.read_chunk(meta['id'],'256:9:9'))
+    def test_update_and_rollback(self):
+        a=store.build([ROAD,BUILDING],{}); b=store.build([ROAD,BUILDING],{})
+        self.assertEqual(b['changed_chunks'],0)
+        c=store.build([ROAD],{})
+        self.assertGreater(c['changed_chunks'],0)
+        self.assertEqual(store.active(),c['id']); store.activate(a['id']); self.assertEqual(store.active(),a['id'])
+        self.assertEqual(store.read_chunk(a['id'],'256:1:0')['features'][0]['id'],'building1')
+    def test_interrupted_preserves_active(self):
+        a=store.build([ROAD],{})
+        def fail():
+            yield ROAD
+            raise RuntimeError('interrupted')
+        with self.assertRaises(RuntimeError): store.build(fail(),{})
+        self.assertEqual(store.active(),a['id']); self.assertEqual(len(store.snapshots()),1)
+    def test_budget(self):
+        with patch.object(store,'BUDGET',1):
+            with self.assertRaises(ValueError): store.build([ROAD],{})
+        self.assertIsNone(store.active())
+    def test_projection(self):
+        self.assertEqual(store.project(*store.ORIGIN),[0,0]); self.assertAlmostEqual(store.project(-77.596,43.154)[1],111,delta=1)
+    def test_parser_fixture(self):
+        p=self.root/'fixture.osm'
+        p.write_text('''<osm version="0.6" generator="test"><node id="1" lat="43.15" lon="-77.60"/><node id="2" lat="43.15" lon="-77.59"/><node id="3" lat="43.16" lon="-77.59"/><node id="4" lat="43.16" lon="-77.60"/><way id="10"><nd ref="1"/><nd ref="2"/><nd ref="3"/><nd ref="4"/><nd ref="1"/></way><way id="11"><nd ref="1"/><nd ref="2"/><tag k="highway" v="residential"/></way><relation id="20"><member type="way" ref="10" role="outer"/><tag k="type" v="boundary"/><tag k="boundary" v="administrative"/><tag k="name" v="Monroe County"/><tag k="admin_level" v="6"/></relation></osm>''')
+        b=acquire.county_boundary(p); self.assertTrue(b.is_valid)
+        features=list(acquire.extract(p,b)); self.assertEqual([f['id'] for f in features],['osm-way-11'])
+        result=acquire.run(p); self.assertEqual(result['feature_count'],1)
+
+if __name__=='__main__': unittest.main()

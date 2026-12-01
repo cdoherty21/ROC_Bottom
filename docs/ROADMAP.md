@@ -56,3 +56,4 @@ HP Spectre, 16 GB RAM, integrated graphics. Keep pilot lightweight and processin
 - Monroe County GIS: https://www.monroecounty.gov/gis-files
 
 The later sources above are research candidates, not yet integrated or cleared for commercial redistribution.
+

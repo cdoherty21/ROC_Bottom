@@ -9,3 +9,4 @@ goto finish
 python studio.py
 :finish
 if errorlevel 1 pause
+

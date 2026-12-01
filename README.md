@@ -31,3 +31,24 @@ Close the app, run `powershell -ExecutionPolicy Bypass -File .\UPDATE.ps1`, and 
 - Optional local staging export: `py -3 export_world.py --region park` (or `downtown` / `highfalls`). Outputs an OBJ of placeholder extrusions, road coordinate CSV and provenance manifest in the ignored `exports/` folder. Not a validated Unreal import; no NYS geometry or real textures exported.
 
 Read [creative bible](docs/CREATIVE_BIBLE.md), [development roadmap](docs/ROADMAP.md) and [agent handoff](AGENTS.md). All map data is local; do not commit private assets or credentials. Map data © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). Check all source rights before distributing derived assets. The game will have original characters, content and local satire; no copied Rockstar assets.
+
+
+## Permanent world snapshots (v0.4)
+
+Run UPDATE.ps1 (or INSTALL.ps1 on a new checkout), launch ROC Studio and select **Build / update county**. This downloads one dated Geofabrik New York extract, validates its size and provider MD5, stores a SHA-256, finds the Monroe County administrative boundary from OSM, and stores projected features in an immutable SQLite snapshot. A partial download is retained for retry; the existing active snapshot stays playable while a build runs. The county boundary and all features are OSM-derived. The old pilot importer is retained for existing caches and reference-only testing.
+
+The county overview shows generated cells. Select a cell to inspect its feature count and hash. Launch ROC Bottom from the world panel to stream local chunks. Use the version selector to restore a previous snapshot. The current game is still top-down, and its scenery is simplified. The runtime pins a snapshot ID for each game session. No network mapping requests run during play.
+
+Optional command-line acquisition (same storage as Studio):
+
+```powershell
+py -3 world_acquire.py
+# Use an already downloaded authorized extract:
+py -3 world_acquire.py --pbf D:\Maps\new-york-latest.osm.pbf
+# Separate local SSD and storage cap, set before starting Studio or acquisition:
+$env:ROC_WORLD_ROOT = 'D:\ROCBottomWorld'
+$env:ROC_DISK_GIB = '30'
+.\START-ROCBOTTOM.cmd
+```
+
+For persistent storage settings, use Windows user environment variables; close and relaunch Studio after changes. Each snapshot is a separate SQLite database for rollback. Allow roughly 5–20 GiB initially for the extract, processing index, temporary database and multiple retained snapshots. This is an estimate pending county-wide benchmarking. Set the budget before acquiring. Do not run overlapping CLI and Studio builds. See [world pipeline details](docs/WORLD_PIPELINE.md).
