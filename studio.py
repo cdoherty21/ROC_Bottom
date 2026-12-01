@@ -5,7 +5,7 @@ import json
 import threading
 import webbrowser
 import argparse
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, parse_qs
 import roc_engine as engine
 
 ROOT = Path(__file__).resolve().parent
@@ -33,7 +33,10 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/play.js":
                 return self.send_data((ROOT/"play.js").read_bytes(), mime="application/javascript; charset=utf-8")
             if path == "/api/world":
-                return self.send_data({"world":engine.load()})
+                region = parse_qs(urlsplit(self.path).query).get("region", ["park"])[0]
+                return self.send_data({"world":engine.load(region)})
+            if path == "/api/regions":
+                return self.send_data({"regions":[{"id":k,"label":v[0]} for k,v in engine.REGIONS.items()]})
             if path == "/api/health":
                 return self.send_data({"status":"ok","version":"0.2","local_only":True})
             return self.send_data({"error":"Not found"}, 404)
@@ -60,7 +63,7 @@ class Handler(BaseHTTPRequestHandler):
         if not LOCK.acquire(blocking=False):
             return self.send_data({"error":"Import already in progress"},409)
         try:
-            return self.send_data({"world":engine.download(force=body.get("refresh") is True)})
+            return self.send_data({"world":engine.download(force=body.get("refresh") is True, region=body.get("region","park"))})
         except Exception as e:
             return self.send_data({"error":str(e)},502)
         finally:
