@@ -1,7 +1,7 @@
 # ROC Bottom
 **It's all downhill from here.**
 
-A planned photorealistic, 1:1 open-world recreation of Rochester, NY and Monroe County, with original satirical humor. This repository currently contains **ROC Studio v0.1**, a lightweight geographic development prototype, not a playable game.
+A planned photorealistic, 1:1 open-world recreation of Rochester, NY and Monroe County, with original satirical humor. This repository currently contains **ROC Studio v0.2**, a lightweight geographic development prototype with a playable top-down street test. This is not the finished 3D game.
 
 ## Run on Windows
 Install Python 3.10+ and Git if needed. Open PowerShell and run:
@@ -14,7 +14,7 @@ powershell -ExecutionPolicy Bypass -File .\INSTALL.ps1
 .\START-ROCBOTTOM.cmd
 ```
 
-The application opens at http://127.0.0.1:8765. Click **Import Rochester pilot** to request a small Park Avenue-area map. Internet is required for the first import; the successful map is cached locally and can be reopened offline. Use mouse drag, wheel zoom, 2D / 3D preview and click a building to inspect its data. The tilted preview is an extrusion illustration, not photogrammetry or true 3D gameplay.
+The application opens at http://127.0.0.1:8765. Select Park Avenue, Downtown or High Falls, then click **Import Rochester pilot** to request one small map area. Internet is required for the first import; the successful map is cached locally and can be reopened offline. Use mouse drag, wheel zoom, 2D / 3D preview and click a building to inspect its data. The tilted preview is an extrusion illustration, not photogrammetry or true 3D gameplay. Click **Load NYS footprint layer** for a separate state GIS comparison layer (cyan outlines); source-specific redistribution rights still require review. Click **Play street test** after a successful OSM import to drive or walk on that area's cached geometry. WASD or arrows move/steer, E exits or reenters the car, Space brakes, R restarts. Complete yellow checkpoint errands to earn fictional money. Radio headlines are original satire.
 
 If the source is unavailable, the app shows an error; it does not substitute fictional data. Try later. The map does not auto-refresh. Stop with Ctrl+C in the console window. Restart using START-ROCBOTTOM.cmd.
 
@@ -24,9 +24,10 @@ Close the app, run `powershell -ExecutionPolicy Bypass -File .\UPDATE.ps1`, and 
 ## Current scope
 - Python standard-library local server and HTML Canvas interface (no pip installs).
 - Small bounded OSM ways import, roads/building footprints, estimated heights, provenance and appearance status.
-- Local atomic cache, 20 MiB response cap, 250 MiB pilot cache budget, 15-minute refresh cooldown.
+- Local atomic cache, 20 MiB response cap, 250 MiB pilot cache budget, 15-minute per-provider cooldown between network requests, including failures.
 - Unit tests: `python -m unittest discover -s tests -v`.
 - CI runs lightweight tests only. No automatic paid services or county-wide requests.
-- NYS GIS, terrain, real facade imagery, photogrammetry, Unreal Engine, player movement, traffic, missions and commercial packaging are future phases.
+- NYS GIS reference overlay (not fused), top-down driving/walking with approximate building collision, simple checkpoint errands, and original radio text. Terrain, verified facade imagery, photogrammetry, true 3D Unreal Engine gameplay, traffic and commercial packaging remain future phases.
+- Optional local staging export: `py -3 export_world.py --region park` (or `downtown` / `highfalls`). Outputs an OBJ of placeholder extrusions, road coordinate CSV and provenance manifest in the ignored `exports/` folder. Not a validated Unreal import; no NYS geometry or real textures exported.
 
-Read [development roadmap](docs/ROADMAP.md) and [agent handoff](AGENTS.md). All map data is local; do not commit private assets or credentials. Map data © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). Check all source rights before distributing derived assets. The game will have original characters, content and local satire; no copied Rockstar assets.
+Read [creative bible](docs/CREATIVE_BIBLE.md), [development roadmap](docs/ROADMAP.md) and [agent handoff](AGENTS.md). All map data is local; do not commit private assets or credentials. Map data © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). Check all source rights before distributing derived assets. The game will have original characters, content and local satire; no copied Rockstar assets.
