@@ -6,6 +6,8 @@ import time
 from pathlib import Path
 from urllib.request import Request, urlopen
 from urllib.parse import urlencode
+from urllib.error import HTTPError, URLError
+from email.utils import parsedate_to_datetime
 from datetime import datetime, timezone
 
 ROOT = Path(__file__).resolve().parent
@@ -29,7 +31,10 @@ def cache_path(region):
     return CACHE if region == "park" else DATA / ("world-"+region+".json")
 MAX_BYTES = 20 * 1024 * 1024
 CACHE_LIMIT = 250 * 1024 * 1024
-ENDPOINT = "https://overpass-api.de/api/interpreter"
+ENDPOINT = "https://overpass.private.coffee/api/interpreter"
+# One bounded, user-triggered request; no automatic retry or provider rotation.
+FAIL_COOLDOWN = 120
+SUCCESS_COOLDOWN = 900
 
 def project(lat, lon):
     """Local tangent-plane approximation in meters, appropriate for pilot only."""
@@ -100,29 +105,77 @@ def save(world, region="park"):
     tmp.write_bytes(raw)
     os.replace(tmp,path)
 
-def download(force=False, region="park"):
+def starter_area(area):
+    south, west, north, east = area
+    lat, lon = (south+north)/2, (west+east)/2
+    return tuple(round(v,7) for v in (lat-.0015,lon-.002,lat+.0015,lon+.002))
+
+def retry_delay(value):
+    try:
+        return max(SUCCESS_COOLDOWN, int(value))
+    except (TypeError, ValueError):
+        try:
+            return max(SUCCESS_COOLDOWN, int(parsedate_to_datetime(value).timestamp()-time.time()))
+        except (TypeError, ValueError, OverflowError):
+            return SUCCESS_COOLDOWN
+
+def cooldown_path():
+    return DATA / "osm_request_state.json"
+
+def write_cooldown(seconds):
+    path = cooldown_path()
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"retry_at":time.time()+seconds}),encoding="utf-8")
+    os.replace(tmp,path)
+
+def download(force=False, region="park", quick=True):
     label, area = region_info(region)
     existing = load(region)
     if existing is not None and not force:
         return existing
     DATA.mkdir(exist_ok=True)
-    stamp = DATA / "last_request.stamp"
-    if stamp.exists() and time.time()-stamp.stat().st_mtime < 900:
-        raise ValueError("Provider cooldown: wait 15 minutes between network requests; cached areas remain available")
-    stamp.touch()
+    state = cooldown_path()
+    if state.exists():
+        until = float(json.loads(state.read_text(encoding="utf-8"))["retry_at"])
+        remaining = math.ceil(until-time.time())
+        if remaining > 0:
+            raise ValueError(f"Provider cooldown: {remaining} seconds remaining. Cached maps are unaffected.")
+    # Previous versions had no distinction between a failure and a success.
+    # Keep a short conservative delay after a legacy request, without deleting its stamp.
+    else:
+        legacy = DATA / "last_request.stamp"
+        if legacy.exists() and time.time()-legacy.stat().st_mtime < FAIL_COOLDOWN:
+            raise ValueError(f"Previous request cooldown: {math.ceil(FAIL_COOLDOWN-(time.time()-legacy.stat().st_mtime))} seconds remaining.")
+    if quick:
+        area = starter_area(area)
+    write_cooldown(FAIL_COOLDOWN)
     bbox = ",".join(map(str,area))
-    q = f"[out:json][timeout:45];(way[building]({bbox});way[highway]({bbox}););out geom;"
-    req = Request(ENDPOINT, data=urlencode({"data":q}).encode(),
-                  headers={"User-Agent":"ROCBottom/0.1 small geographic pilot","Accept":"application/json"})
-    with urlopen(req, timeout=65) as res:
-        raw = res.read(MAX_BYTES+1)
+    q = f"[out:json][timeout:30];(way[building]({bbox});way[highway]({bbox}););out geom;"
+    req = Request(ENDPOINT+"?"+urlencode({"data":q}),
+                  headers={"User-Agent":"ROCBottom/0.3 manual small geographic pilot","Accept":"application/json"})
+    try:
+        with urlopen(req, timeout=45) as res:
+            raw = res.read(MAX_BYTES+1)
+    except HTTPError as exc:
+        if exc.code in (429,503):
+            delay = retry_delay(exc.headers.get("Retry-After"))
+            write_cooldown(delay)
+            raise ValueError(f"Map provider busy (HTTP {exc.code}); retry in {delay} seconds. No automatic retries.") from exc
+        raise ValueError(f"Map provider HTTP {exc.code}; retry in {FAIL_COOLDOWN} seconds.") from exc
+    except (TimeoutError, URLError, OSError) as exc:
+        raise ValueError(f"Map connection failed or timed out: {exc}. Retry after a {FAIL_COOLDOWN}-second backoff; no automatic retries.") from exc
     if len(raw) > MAX_BYTES:
         raise ValueError("Import exceeded response limit")
     payload = json.loads(raw)
     if payload.get("remark"):
         raise ValueError("Provider returned an incomplete response: "+str(payload["remark"])[:200])
     world = convert(payload, region)
-    if not world["features"]:
-        raise ValueError("No usable geometry returned; cache unchanged")
+    if not world["features"] or not any(f["kind"]=="road" for f in world["features"]):
+        raise ValueError("No usable road geometry returned; cache unchanged")
+    world["bbox"] = area
+    world["region_label"] = label + (" — starter blocks" if quick else " — full pilot")
+    world["coverage"] = "starter" if quick else "full"
+    world["provider"] = ENDPOINT
     save(world, region)
+    write_cooldown(SUCCESS_COOLDOWN)
     return world
