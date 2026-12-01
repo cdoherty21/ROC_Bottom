@@ -42,7 +42,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/regions":
                 return self.send_data({"regions":[{"id":k,"label":v[0]} for k,v in engine.REGIONS.items()]})
             if path == "/api/health":
-                return self.send_data({"status":"ok","version":"0.2","local_only":True})
+                return self.send_data({"status":"ok","version":"0.3","local_only":True})
             return self.send_data({"error":"Not found"}, 404)
         except Exception as e:
             return self.send_data({"error":str(e)}, 500)
@@ -71,7 +71,7 @@ class Handler(BaseHTTPRequestHandler):
             region = body.get("region","park")
             if route == "/api/nys/import":
                 return self.send_data({"reference":nys.download(region, force=body.get("refresh") is True)})
-            return self.send_data({"world":engine.download(force=body.get("refresh") is True, region=region)})
+            return self.send_data({"world":engine.download(force=body.get("refresh") is True, region=region, quick=body.get("quick") is not False)})
         except Exception as e:
             return self.send_data({"error":str(e)},502)
         finally:
