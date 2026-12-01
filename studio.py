@@ -28,10 +28,14 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == "/":
                 return self.send_data((ROOT/"studio.html").read_bytes(), mime="text/html; charset=utf-8")
+            if path == "/play":
+                return self.send_data((ROOT/"play.html").read_bytes(), mime="text/html; charset=utf-8")
+            if path == "/play.js":
+                return self.send_data((ROOT/"play.js").read_bytes(), mime="application/javascript; charset=utf-8")
             if path == "/api/world":
                 return self.send_data({"world":engine.load()})
             if path == "/api/health":
-                return self.send_data({"status":"ok","version":"0.1","local_only":True})
+                return self.send_data({"status":"ok","version":"0.2","local_only":True})
             return self.send_data({"error":"Not found"}, 404)
         except Exception as e:
             return self.send_data({"error":str(e)}, 500)
