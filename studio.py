@@ -1,0 +1,82 @@
+"""Local-only ROC Studio HTTP server. Python 3.10+, no pip packages."""
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+import json
+import threading
+import webbrowser
+import argparse
+from urllib.parse import urlsplit
+import roc_engine as engine
+
+ROOT = Path(__file__).resolve().parent
+LOCK = threading.Lock()
+
+class Handler(BaseHTTPRequestHandler):
+    def send_data(self, payload, status=200, mime="application/json; charset=utf-8"):
+        data = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        path = urlsplit(self.path).path
+        try:
+            if path == "/":
+                return self.send_data((ROOT/"studio.html").read_bytes(), mime="text/html; charset=utf-8")
+            if path == "/api/world":
+                return self.send_data({"world":engine.load()})
+            if path == "/api/health":
+                return self.send_data({"status":"ok","version":"0.1","local_only":True})
+            return self.send_data({"error":"Not found"}, 404)
+        except Exception as e:
+            return self.send_data({"error":str(e)}, 500)
+
+    def do_POST(self):
+        # Require browser same-origin JSON request; no CORS or remote control.
+        host = self.headers.get("Host","")
+        origin = self.headers.get("Origin")
+        if host not in (f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}") or (origin and origin != "http://"+host):
+            return self.send_data({"error":"Local origin required"}, 403)
+        if urlsplit(self.path).path != "/api/import" or self.headers.get("Content-Type") != "application/json":
+            return self.send_data({"error":"Unsupported request"}, 400)
+        try:
+            length=int(self.headers.get("Content-Length","0"))
+            if not 0 <= length <= 1024:
+                return self.send_data({"error":"Request too large"},413)
+            body=json.loads(self.rfile.read(length) or b"{}")
+            if not isinstance(body,dict):
+                return self.send_data({"error":"Expected object"},400)
+        except (ValueError, TypeError):
+            return self.send_data({"error":"Invalid JSON"},400)
+        if not LOCK.acquire(blocking=False):
+            return self.send_data({"error":"Import already in progress"},409)
+        try:
+            return self.send_data({"world":engine.download(force=body.get("refresh") is True)})
+        except Exception as e:
+            return self.send_data({"error":str(e)},502)
+        finally:
+            LOCK.release()
+
+def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--port",type=int,default=8765)
+    parser.add_argument("--no-browser",action="store_true")
+    args=parser.parse_args()
+    with ThreadingHTTPServer(("127.0.0.1",args.port),Handler) as server:
+        address=f"http://127.0.0.1:{server.server_port}"
+        print("ROC Studio — It's all downhill from here.")
+        print(address+" | Ctrl+C to stop.")
+        if not args.no_browser:
+            threading.Timer(0.4,lambda:webbrowser.open(address)).start()
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+
+if __name__ == "__main__":
+    main()
