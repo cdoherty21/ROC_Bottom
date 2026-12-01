@@ -14,6 +14,19 @@ CACHE = DATA / "world.json"
 # Park Avenue / Alexander Street pilot, approximate bounding box.
 BBOX = (43.1490, -77.6020, 43.1570, -77.5900)
 CENTER = (43.1530, -77.5960)
+# One small area per explicit request; common origin for future stitching.
+REGIONS = {"park": ("Park Avenue area", BBOX),
+           "downtown": ("Downtown / Genesee River", (43.1515,-77.6175,43.1595,-77.6055)),
+           "highfalls": ("High Falls area", (43.1590,-77.6220,43.1670,-77.6100))}
+
+def region_info(region):
+    if region not in REGIONS:
+        raise ValueError("Unknown pilot region")
+    return REGIONS[region]
+
+def cache_path(region):
+    region_info(region)
+    return CACHE if region == "park" else DATA / ("world-"+region+".json")
 MAX_BYTES = 20 * 1024 * 1024
 CACHE_LIMIT = 250 * 1024 * 1024
 ENDPOINT = "https://overpass-api.de/api/interpreter"
@@ -38,7 +51,8 @@ def height(tags):
         pass
     return 6.0, "placeholder estimate"
 
-def convert(payload):
+def convert(payload, region="park"):
+    label, bbox = region_info(region)
     features = []
     for e in payload.get("elements", []):
         if e.get("type") != "way":
@@ -63,34 +77,40 @@ def convert(payload):
                                      "facade":"unverified", "roof":"unverified", "texture":"unverified"}})
     return {"schema":1,"source":"OpenStreetMap","source_url":"https://www.openstreetmap.org/copyright",
             "license":"ODbL 1.0; attribution required", "fetched_at":datetime.now(timezone.utc).isoformat(),
-            "center":CENTER,"bbox":BBOX,"projection":"local approximate meters; pilot only",
+            "center":CENTER,"bbox":bbox,"region":region,"region_label":label,"projection":"local approximate meters; pilot only",
             "features":features,"limitations":["Way geometry only; relations omitted","No survey verification",
             "No imagery or terrain imported", "Heights and colors may be estimated or absent"]}
 
-def load():
-    if not CACHE.exists():
+def load(region="park"):
+    path = cache_path(region)
+    if not path.exists():
         return None
-    if CACHE.stat().st_size > MAX_BYTES:
+    if path.stat().st_size > MAX_BYTES:
         raise ValueError("Cache exceeds pilot limit")
-    return json.loads(CACHE.read_text(encoding="utf-8"))
+    return json.loads(path.read_text(encoding="utf-8"))
 
-def save(world):
+def save(world, region="park"):
+    path = cache_path(region)
     DATA.mkdir(exist_ok=True)
     raw = json.dumps(world, separators=(",",":"), allow_nan=False).encode()
     used = sum(p.stat().st_size for p in DATA.rglob("*") if p.is_file())
     if len(raw) > MAX_BYTES or used + len(raw) > CACHE_LIMIT:
         raise ValueError("Local pilot storage cap exceeded; old cache preserved")
-    tmp = CACHE.with_suffix(".tmp")
+    tmp = path.with_suffix(".tmp")
     tmp.write_bytes(raw)
-    os.replace(tmp,CACHE)
+    os.replace(tmp,path)
 
-def download(force=False):
-    existing = load()
+def download(force=False, region="park"):
+    label, area = region_info(region)
+    existing = load(region)
     if existing is not None and not force:
         return existing
-    if CACHE.exists() and time.time()-CACHE.stat().st_mtime < 900:
-        raise ValueError("Refresh cooldown: wait 15 minutes; cached data remains available")
-    bbox = ",".join(map(str,BBOX))
+    DATA.mkdir(exist_ok=True)
+    stamp = DATA / "last_request.stamp"
+    if stamp.exists() and time.time()-stamp.stat().st_mtime < 900:
+        raise ValueError("Provider cooldown: wait 15 minutes between network requests; cached areas remain available")
+    stamp.touch()
+    bbox = ",".join(map(str,area))
     q = f"[out:json][timeout:45];(way[building]({bbox});way[highway]({bbox}););out geom;"
     req = Request(ENDPOINT, data=urlencode({"data":q}).encode(),
                   headers={"User-Agent":"ROCBottom/0.1 small geographic pilot","Accept":"application/json"})
@@ -101,8 +121,8 @@ def download(force=False):
     payload = json.loads(raw)
     if payload.get("remark"):
         raise ValueError("Provider returned an incomplete response: "+str(payload["remark"])[:200])
-    world = convert(payload)
+    world = convert(payload, region)
     if not world["features"]:
         raise ValueError("No usable geometry returned; cache unchanged")
-    save(world)
+    save(world, region)
     return world
