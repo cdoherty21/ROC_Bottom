@@ -74,3 +74,25 @@ Plugins/**/Intermediate/*
 
 # Cache files for the editor to use
 DerivedDataCache/*
+
+# ROC Bottom: local-only data and commercial content
+/data/
+/assets/
+/private/
+/exports/
+/builds/
+/game/Content/
+*.uasset
+*.umap
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.sqlite*
+*.log
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
