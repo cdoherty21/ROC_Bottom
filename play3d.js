@@ -45,14 +45,14 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(viewDistance + 200, 32, 16),
 sky.renderOrder = -1;
 scene.add(sky);
 
-scene.add(new THREE.HemisphereLight(0xd6e6ff, 0x6d6152, 1.1));
-const sun = new THREE.DirectionalLight(0xfff1dc, 2.6);
+scene.add(new THREE.HemisphereLight(0xf2f3f0, 0x9b9383, 1.7));
+const sun = new THREE.DirectionalLight(0xfff5e6, 2.2);
 const SUN_DIR = new THREE.Vector3(-0.45, 0.8, 0.4).normalize(); // afternoon sun from the south-west
 sun.castShadow = true;
 sun.shadow.mapSize.set(QUALITY.shadow, QUALITY.shadow);
 const sc = sun.shadow.camera;
 sc.left = sc.bottom = -QUALITY.shadowSpan; sc.right = sc.top = QUALITY.shadowSpan; sc.near = 1; sc.far = 900;
-sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.12;
 scene.add(sun, sun.target);
 
 function resize() {
@@ -70,8 +70,8 @@ function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = Math.imul(s ^ (
 function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h >>> 0; }
 
 function facadeTexture(style) {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const g = c.getContext('2d'), r = rng(hash(style));
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d'), r = rng(hash(style)); g.scale(2, 2);
   const fill = (col, x, y, w, h) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
   const noise = (base, amp, n = 900) => { for (let i = 0; i < n; i++) { const v = (r() - 0.5) * amp; g.fillStyle = `rgba(${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${Math.abs(v)})`; g.fillRect(r() * 128, r() * 128, 2, 2); } };
   if (style === 'glass') {
@@ -89,6 +89,18 @@ function facadeTexture(style) {
     fill('#d9d4c7', 0, 0, 128, 128); for (let y = 0; y < 128; y += 9) fill('rgba(0,0,0,0.09)', 0, y, 128, 2);
     fill('#f2efe8', 36, 30, 56, 62); fill('#36414a', 42, 36, 44, 50); fill('#f2efe8', 62, 36, 4, 50);
   }
+  // Recessed glass, frame highlights and subtle interior reflections, shared by every bay.
+  const windows = {concrete: [16, 34, 96, 58], stone: [32, 30, 64, 72], brick: [36, 32, 56, 64], house: [44, 38, 40, 46]};
+  if (windows[style]) {
+    const [x,y,w,h] = windows[style];
+    const glass = g.createLinearGradient(x,y,x+w,y+h);
+    glass.addColorStop(0, '#81939d'); glass.addColorStop(0.45, '#43545c'); glass.addColorStop(1, '#26313a');
+    fill(glass,x,y,w,h);
+    fill('rgba(220,230,228,.22)',x+2,y+2,w-4,2);
+    fill('rgba(15,22,27,.55)',x+w/2-1,y,3,h);
+    fill('rgba(15,22,27,.45)',x,y+h*.65,w,2);
+    fill('rgba(255,255,255,.21)',x-3,y+h+2,w+6,3);
+  }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy;
   return t;
@@ -99,12 +111,27 @@ const FACADE = Object.fromEntries(STYLES.map(s => [s, new THREE.MeshStandardMate
   map: facadeTexture(s), vertexColors: true, roughness: s === 'glass' ? 0.25 : 0.9, metalness: s === 'glass' ? 0.35 : 0.0})]));
 const ROOF_PLAIN = new THREE.MeshStandardMaterial({color: 0x77736c, roughness: 0.95});
 const GROUND_PLAIN = new THREE.MeshStandardMaterial({color: 0x6f7d5d, roughness: 1});
-const ROAD = new THREE.MeshStandardMaterial({color: 0x4a4d50, roughness: 0.95});
+function pavementTexture(base, seed) {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d'), r = rng(seed);
+  g.fillStyle = base; g.fillRect(0,0,128,128);
+  for (let i=0;i<6500;i++) {
+    g.fillStyle = r() < .5 ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.16)';
+    g.fillRect(r()*128,r()*128,1+r()*1.5,1+r()*1.5);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy;
+  return t;
+}
+const ROAD = new THREE.MeshStandardMaterial({map: pavementTexture('#555451', 81), roughness: 1});
+const WALK = new THREE.MeshStandardMaterial({map: pavementTexture('#b7b2a7', 82), roughness: 1});
+const CENTER_LINE = new THREE.MeshStandardMaterial({color: 0xdbb250, roughness: .85});
+const EDGE_LINE = new THREE.MeshStandardMaterial({color: 0xe1ddd3, roughness: .85});
 const WATER = new THREE.MeshStandardMaterial({color: 0x3d6378, roughness: 0.2, metalness: 0.1});
 const PARK = new THREE.MeshStandardMaterial({color: 0x587a46, roughness: 1});
 const TRUNK = new THREE.MeshStandardMaterial({color: 0x5a4632, roughness: 1});
-const CROWN = new THREE.MeshStandardMaterial({color: 0xffffff, roughness: 0.95, flatShading: true});
-const crownGeo = new THREE.IcosahedronGeometry(1, QUALITY.treeDetail), trunkGeo = new THREE.CylinderGeometry(0.12, 0.18, 1, 6);
+const CROWN = new THREE.MeshStandardMaterial({color: 0xffffff, roughness: 0.95, flatShading: false});
+const crownGeo = new THREE.IcosahedronGeometry(1, Math.max(1, QUALITY.treeDetail)), trunkGeo = new THREE.CylinderGeometry(0.12, 0.18, 1, 6);
 trunkGeo.translate(0, 0.5, 0);
 
 function styleFor(f, height) {
@@ -232,24 +259,72 @@ function buildChunk(id, features, d) {
     const b = new Builder(), up = [0, 1, 0], h = fallbackGround;
     b.tri(V(x0, y0, h), V(x1, y0, h), V(x1, y1, h), up, [0, 0], [1, 0], [1, 1]); b.tri(V(x0, y0, h), V(x1, y1, h), V(x0, y1, h), up, [0, 0], [1, 1], [0, 1]);
     add(b.geometry(), photo || GROUND_PLAIN, false, true);
-    // Without aerial photos, draw roads, water and parks so the ground reads as a city.
-    const roads = new Builder(), water = new Builder(), parks = new Builder();
-    for (const f of features) {
-      if (f.kind === 'road' && f.points.length > 1) {
-        const hw = f.tags?.highway, w = ['motorway', 'trunk', 'primary'].includes(hw) ? 7 : ['secondary', 'tertiary'].includes(hw) ? 5.5 : ['footway', 'path', 'cycleway', 'steps'].includes(hw) ? 1.6 : 3.5;
-        for (let i = 1; i < f.points.length; i++) {
-          const [ax, ay] = f.points[i - 1], [bx, by] = f.points[i], mx = (ax + bx) / 2, my = (ay + by) / 2;
-          if (mx < x0 || mx >= x1 || my < y0 || my >= y1) continue;
-          const L = Math.hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / L * w, ny = (bx - ax) / L * w, z = h + 0.04;
-          roads.tri(V(ax + nx, ay + ny, z), V(ax - nx, ay - ny, z), V(bx - nx, by - ny, z), up, [0, 0], [1, 0], [1, 1]);
-          roads.tri(V(ax + nx, ay + ny, z), V(bx - nx, by - ny, z), V(bx + nx, by + ny, z), up, [0, 0], [1, 1], [0, 1]);
+  }
+  // Always draw reconstructed street surfaces, even over the local aerial reference.
+  // Dimensions and markings are estimates unless supplied by OSM tags.
+  const roads = new Builder(), walks = new Builder(), yellow = new Builder(), white = new Builder();
+  const up = [0,1,0];
+  const meshHeight = (x,y) => {
+    // Match the actual rendered terrain triangles rather than the finer collision grid.
+    if (!terrain) return fallbackGround;
+    const step=QUALITY.terrainStep, grid=terrain.grid*step;
+    const i=Math.min(Math.floor((terrain.n-1)/step)-1,Math.max(0,Math.floor((x-x0)/grid)));
+    const j=Math.min(Math.floor((terrain.n-1)/step)-1,Math.max(0,Math.floor((y-y0)/grid)));
+    const u=Math.max(0,Math.min(1,(x-x0)/grid-i)), v=Math.max(0,Math.min(1,(y-y0)/grid-j));
+    const n=terrain.n,H=terrain.h,k=j*step*n+i*step;
+    const a=H[k],b=H[k+step],c=H[k+step*n],d=H[k+step*n+step];
+    return u>=v ? a+(b-a)*u+(d-b)*v : a+(d-c)*u+(c-a)*v;
+  };
+  const strip = (builder, ax,ay,bx,by,nx,ny,lo,hi,lift) => {
+    const polygon=clipRing([[ax+nx*hi,ay+ny*hi],[ax+nx*lo,ay+ny*lo],[bx+nx*lo,by+ny*lo],[bx+nx*hi,by+ny*hi]],x0,y0,x1,y1);
+    if (polygon.length<3) return;
+    const p=polygon.map(([x,y])=>V(x,y,meshHeight(x,y)+lift));
+    const uv=polygon.map(([x,y])=>[x/4,y/4]);
+    for(let k=1;k<p.length-1;k++) builder.tri(p[0],p[k],p[k+1],up,uv[0],uv[k],uv[k+1]);
+  };
+  for (const f of features) {
+    if(f.kind!=='road') continue;
+    const tags=f.tags||{}, hw=tags.highway;
+    if(tags.bridge==='yes'||tags.tunnel==='yes'||['steps','construction','proposed'].includes(hw)) continue;
+    const path=['footway','path','cycleway','pedestrian'].includes(hw);
+    const major=['motorway','trunk','primary','secondary','tertiary'].includes(hw);
+    const taggedWidth=Number(tags.width), lanes=Number(tags.lanes);
+    const half=taggedWidth>0&&taggedWidth<40 ? taggedWidth/2 : path ? 1 : lanes>0&&lanes<=10 ? lanes*1.65 : major ? 5 : 3.2;
+    const sidewalk=!path&&tags.sidewalk!=='no'&&tags.sidewalk!=='none'&&['primary','secondary','tertiary','residential','living_street','unclassified'].includes(hw);
+    let run=0;
+    for(let i=1;i<f.points.length;i++){
+      const [ax,ay]=f.points[i-1],[bx,by]=f.points[i], dx=bx-ax,dy=by-ay,L=Math.hypot(dx,dy);
+      if(L<.01) continue;
+      const nx=-dy/L,ny=dx/L, margin=half+3;
+      if(Math.max(ax,bx)+margin<x0||Math.min(ax,bx)-margin>x1||Math.max(ay,by)+margin<y0||Math.min(ay,by)-margin>y1){run+=L;continue;}
+      const count=Math.ceil(L/2);
+      for(let j=0;j<count;j++){
+        const t=j/count,q=(j+1)/count,x=ax+dx*t,y=ay+dy*t,X=ax+dx*q,Y=ay+dy*q;
+        if(Math.max(x,X)+margin<x0||Math.min(x,X)-margin>x1||Math.max(y,Y)+margin<y0||Math.min(y,Y)-margin>y1) continue;
+        if(sidewalk){
+          if(tags.sidewalk!=='right') strip(walks,x,y,X,Y,nx,ny,half,half+1.8,.08);
+          if(tags.sidewalk!=='left') strip(walks,x,y,X,Y,nx,ny,-half-1.8,-half,.08);
         }
-      } else if ((f.kind === 'water' || f.kind === 'vegetation') && f.geometry?.type === 'Polygon') {
-        const target = f.kind === 'water' ? water : parks, rs = rings(f).map(r => clipRing(r, x0, y0, x1, y1)).filter(r => r.length >= 3);
-        if (rs.length) fillPolygon(target, rs, h + (f.kind === 'water' ? 0.02 : 0.03), () => [0, 0]);
+        strip(path?walks:roads,x,y,X,Y,nx,ny,-half,half,path ? .08 : .16);
+        if(!path&&major){
+          if(tags.oneway!=='yes'&&tags.oneway!=='-1'&&(run+L*t)%10<5) strip(yellow,x,y,X,Y,nx,ny,-.075,.075,.19);
+          strip(white,x,y,X,Y,nx,ny,half-.25,half-.15,.19);
+          strip(white,x,y,X,Y,nx,ny,-half+.15,-half+.25,.19);
+        }
       }
+      run+=L;
     }
-    add(roads.geometry(), ROAD, false, true); add(water.geometry(), WATER, false, true); add(parks.geometry(), PARK, false, true);
+  }
+  add(walks.geometry(),WALK,false,true); add(roads.geometry(),ROAD,false,true);
+  add(yellow.geometry(),CENTER_LINE,false,true); add(white.geometry(),EDGE_LINE,false,true);
+  if(!terrain&&!photo){
+    const water=new Builder(),parks=new Builder();
+    for(const f of features){
+      if(!['water','vegetation'].includes(f.kind)||f.geometry?.type!=='Polygon') continue;
+      const rs=rings(f).map(r=>clipRing(r,x0,y0,x1,y1)).filter(r=>r.length>=3);
+      if(rs.length) fillPolygon(f.kind==='water'?water:parks,rs,fallbackGround+.02,()=>[0,0]);
+    }
+    add(water.geometry(),WATER,false,true); add(parks.geometry(),PARK,false,true);
   }
   // Buildings: walls owned by the chunk containing each edge midpoint; roofs clipped to the chunk square.
   const walls = Object.fromEntries(STYLES.map(s => [s, new Builder()])), roofs = new Builder(), colliders = [];
@@ -284,12 +359,16 @@ function buildChunk(id, features, d) {
   // Trees from LiDAR canopy (positions approximate, species unknown).
   const trees = QUALITY.trees ? (d.data?.trees || []) : [];
   if (trees.length) {
-    const crowns = new THREE.InstancedMesh(crownGeo, CROWN, trees.length), trunks = new THREE.InstancedMesh(trunkGeo, TRUNK, trees.length);
+    const crowns = new THREE.InstancedMesh(crownGeo, CROWN, trees.length * 3), trunks = new THREE.InstancedMesh(trunkGeo, TRUNK, trees.length);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
     trees.forEach(([x, y, h, r], i) => {
       const g = groundAt(x, y), crownH = Math.max(2, h * 0.55), rr = rng(hash(id + i));
-      p.set(x, g + h - crownH / 2, -y); s.set(r, crownH / 2, r); m.compose(p, q, s); crowns.setMatrixAt(i, m);
-      c.setHSL(0.24 + rr() * 0.08, 0.35 + rr() * 0.2, 0.22 + rr() * 0.1); crowns.setColorAt(i, c);
+      for(let j=0;j<3;j++){
+        const angle=j*2.4+rr()*.5, offset=j===0?0:r*.42;
+        p.set(x+Math.cos(angle)*offset,g+h-crownH*.55+(j===0?crownH*.12:0),-y+Math.sin(angle)*offset);
+        s.set(r*.72,crownH*.48,r*.72); m.compose(p,q,s); crowns.setMatrixAt(i*3+j,m);
+        c.setHSL(.23+rr()*.09,.38+rr()*.2,.24+rr()*.13); crowns.setColorAt(i*3+j,c);
+      }
       p.set(x, g, -y); s.set(1, h - crownH * 0.8, 1); m.compose(p, q, s); trunks.setMatrixAt(i, m);
     });
     crowns.castShadow = trunks.castShadow = true; crowns.receiveShadow = true;
@@ -504,7 +583,7 @@ function loop(now) {
     hudTime = 0;
     const built = [...chunks.values()].filter(c => c.group);
     $('where').textContent = regionMap ? `${nearestRoad()} · ${regionMap.describe(me.x, me.y)}` : nearestRoad();
-    $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR + photos · ${me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
+    $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR · streets v0.9 · ${me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
     fpsFrames = 0; fpsTime = 0;
   }
   mapTime += dt; if (mapTime > 0.25) { mapTime = 0; drawMinimap(); }
@@ -520,7 +599,7 @@ async function start() {
   spawnPoint = d.spawn3d || world.spawn;
   if (detail?.stats?.ground_median != null) fallbackGround = detail.stats.ground_median - detail.elev_ref;
   $('sources').textContent = detail
-    ? `Geometry © OpenStreetMap contributors (ODbL) · Heights & terrain: USGS 3DEP LiDAR ${detail.lidar.year} (public domain) · Aerial photos: ${detail.ortho.credit} (local reference copy) · Facades are placeholders`
+    ? `Geometry © OpenStreetMap contributors (ODbL) · Heights & terrain: USGS 3DEP LiDAR ${detail.lidar.year} (public domain) · Aerial photos: ${detail.ortho.credit} (local reference copy) · Facades and street markings are estimates`
     : 'Geometry © OpenStreetMap contributors (ODbL) · Download downtown 3D detail in ROC Studio for LiDAR heights, terrain and aerial photos · Facades are placeholders';
   if (!detail) offerDetail();
   fetch('/api/world-regions').then(r => r.ok ? r.json() : null).then(data => { if (data && window.RegionMap) {regionMap = new window.RegionMap(data);gps.map=regionMap;} else $('minimap').hidden = true; }).catch(() => { $('minimap').hidden = true; });
