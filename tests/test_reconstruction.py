@@ -56,5 +56,52 @@ class ReconstructionTests(unittest.TestCase):
             recon.approve("not-an-id",False)
 
 
+    def test_rectification_density_matches_wall_axes(self):
+        import numpy as np
+        from PIL import Image
+        meta={"camera_type":"perspective","exif_orientation":1,
+              "camera_parameters":[.5,0,0],"computed_rotation":[math.pi/2,0,0]}
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"input.jpg"
+            Image.fromarray(np.zeros((600,800,3),dtype=np.uint8)).save(path)
+            with patch.object(recon,"wall_enu",return_value=[(-4,10),(4,10)]):
+                _,dims=recon.rectify(path,[0,0,8,0],(0,0),2,meta)
+                self.assertEqual(dims,[320,80])
+
+    def test_photo_window_advances_and_retry_considers_later_sources(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(recon,"folder",return_value=Path(tmp)/"drafts"), patch.object(recon,"MAX_IMAGES",2):
+            p={"area_revision":"test","saved_ids":["a","b","c","d","e"]}
+            self.assertEqual(recon.source_window(p),["a","b"])
+            recon.advance_sources(p)
+            self.assertEqual(recon.source_window(p),["c","d"])
+            recon.advance_sources(p)
+            self.assertEqual(recon.source_window(p),["e","a"])
+            self.assertEqual(recon.source_window(dict(p,retry_target=["chunk","building",0])),p["saved_ids"])
+
+    def test_incomplete_geometry_not_counted_as_complete(self):
+        import json
+        with tempfile.TemporaryDirectory() as tmp, patch.object(recon.store,"ROOT",Path(tmp)):
+            root=Path(tmp)/"exports"/"downtown"
+            (root/"ue5").mkdir(parents=True)
+            (root/"blender").mkdir()
+            (root/"ue5"/"manifest.json").write_text(json.dumps({"snapshot":"snap"}))
+            (root/"blender"/"input.json").write_text(json.dumps({"chunks":[{"id":"256:0:0","buildings":[{"asset":{"id":"a"}}]}]}))
+            with self.assertRaisesRegex(ValueError,"lack matching geometry"):
+                recon.geometry({"snapshot":"snap","chunks":["256:0:0","256:1:0"]})
+
+    def test_rejected_source_is_wall_specific(self):
+        records=[{"chunk":"c","building":"b","wall":0,"image_id":"a","status":"rejected"},
+                 {"chunk":"c","building":"b","wall":1,"image_id":"b","status":"rejected"}]
+        self.assertEqual(recon.rejected_sources(records,("c","b",0)),{"a"})
+
+    def test_quality_rejects_blank(self):
+        import io
+        from PIL import Image
+        out=io.BytesIO()
+        Image.new("RGB",(80,80),(255,255,255)).save(out,format="JPEG")
+        with self.assertRaises(ValueError):
+            recon.quality(out.getvalue())
+
+
 if __name__=="__main__":
     unittest.main()
