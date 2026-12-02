@@ -38,6 +38,41 @@ def owner(poly, size, candidates):
     return cid if cid in candidates else sorted(candidates)[0]
 
 
+def score_wall_references(poly, point, image):
+    """Score street-reference candidates by camera bearing and wall orientation.
+    A bearing match is a research lead; it cannot establish visibility or accuracy.
+    """
+    heading=image.get("computed_compass_angle", image.get("compass_angle"))
+    try:
+        angle=float(heading)
+    except (TypeError,ValueError):
+        return []
+    if not math.isfinite(angle):
+        return []
+    choices=[]
+    pts=list(poly.exterior.coords)[:-1]
+    wall=0
+    for i,a in enumerate(pts):
+        b=pts[(i+1)%len(pts)]
+        dx,dy=b[0]-a[0],b[1]-a[1]
+        length=math.hypot(dx,dy)
+        if length<=.01:
+            continue
+        cx,cy=(a[0]+b[0])/2,(a[1]+b[1])/2
+        vx,vy=point.x-cx,point.y-cy
+        distance=math.hypot(vx,vy)
+        # CCW outer ring: right-hand normal is the outside of the building.
+        if 3<distance<=80 and length>=1:
+            facing=(vx*dy-vy*dx)/(length*distance)
+            bearing=math.degrees(math.atan2(-vx,-vy))%360
+            error=abs((bearing-angle+180)%360-180)
+            if facing>.28 and error<50:
+                score=facing*max(0,1-error/65)/(1+distance/35)
+                choices.append((score,wall,distance,error))
+        wall+=1
+    return choices
+
+
 def scene_catalog(pkg, progress):
     """Store each building once; query bounded Mapillary metadata per chunk, cached on disk."""
     from pyproj.enums import TransformDirection
@@ -139,12 +174,31 @@ def scene_catalog(pkg, progress):
         tree = STRtree([p for p, _ in values])
         for fid, record in records.items():
             poly = pkg["solids"][fid]["poly"]
-            indices = tree.query(poly.buffer(35))
-            adjacent = sorted(((poly.distance(values[int(i)][0]), values[int(i)][1]) for i in indices), key=lambda item: item[0])
-            record["references"] = [{"image_id": str(img["id"]), "url": "https://www.mapillary.com/app/?pKey=" + str(img["id"]),
-                                     "captured_at": img.get("captured_at"), "distance_m": round(distance, 1),
-                                     "status": "nearby candidate; view and attribution must be reviewed"}
-                                    for distance, img in adjacent[:5] if distance <= 35]
+            indices = tree.query(poly.buffer(60))
+            adjacent = sorted(((poly.distance(values[int(i)][0]), *values[int(i)]) for i in indices), key=lambda item: item[0])
+            candidates=[]
+            for distance, point, img in adjacent:
+                scores=score_wall_references(poly,point,img)
+                if not scores:
+                    continue
+                score, wall, wall_dist, error=max(scores)
+                candidates.append((score, {"image_id":str(img["id"]),"url":"https://www.mapillary.com/app/?pKey="+str(img["id"]),
+                    "captured_at":img.get("captured_at"),"distance_m":round(wall_dist,1),"wall_index":wall,
+                    "bearing_error_deg":round(error,1),"status":"camera bearing candidate; verify view and attribution"}))
+            ranked=sorted(candidates,key=lambda item:item[0],reverse=True)
+            # Keep the best candidate for each wall before filling remaining slots.
+            best={}
+            for score,item in ranked: best.setdefault(item["wall_index"],item)
+            record["references"]=list(best.values())[:12]
+            used={r["image_id"] for r in record["references"]}
+            for score,item in ranked:
+                if len(record["references"])>=16: break
+                if item["image_id"] not in used:
+                    record["references"].append(item);used.add(item["image_id"])
+            if not record["references"]:
+                record["references"]=[{"image_id":str(img["id"]),"url":"https://www.mapillary.com/app/?pKey="+str(img["id"]),
+                    "captured_at":img.get("captured_at"),"distance_m":round(distance,1),
+                    "status":"nearby candidate; view and attribution must be reviewed"} for distance,point,img in adjacent[:5] if distance<=35]
     catalog = {"version": VERSION, "snapshot": pkg["snapshot"], "area": "downtown",
                "counts": {"buildings": len(records), "landmarks": sum(bool(r["landmark"]) for r in records.values()),
                           "with_reference_candidates": sum(bool(r["references"]) for r in records.values()),
