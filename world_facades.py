@@ -1,5 +1,6 @@
 """Local reviewed façade photographs associated with individual downtown building walls."""
 import base64
+import hashlib
 import json
 import math
 import re
@@ -33,6 +34,22 @@ def entries(snapshot, cid):
     return [dict(item, key=key) for key,item in index().items()
             if item["snapshot"] == snapshot and item["chunk"] == cid and image_path(key).is_file()]
 
+def matches(item, snapshot, cid, b, wall_index):
+    return (item.get("snapshot") == snapshot and item.get("chunk") == cid
+            and item.get("id") == b["id"] and item.get("wall") == b["walls"][wall_index][:4]
+            and item.get("base") == b["base"] and item.get("top") == b["top"])
+
+
+def wall_key(snapshot, cid, b, wall_index, records):
+    """Keep matching legacy assets accessible; isolate all new wall identities."""
+    legacy = f'{b["id"]}-{wall_index}'
+    if matches(records.get(legacy, {}), snapshot, cid, b, wall_index):
+        return legacy
+    identity = [snapshot, cid, b["id"], wall_index,
+                b["walls"][wall_index][:4], b["base"], b["top"]]
+    return "wall-" + hashlib.sha256(store.encode(identity)).hexdigest()
+
+
 def save(snapshot, cid, b, wall_index, encoded, source):
     fid = b["id"]
     if not ID.fullmatch(fid) or not isinstance(wall_index, int) or not 0 <= wall_index < len(b["walls"]):
@@ -45,9 +62,9 @@ def save(snapshot, cid, b, wall_index, encoded, source):
         raise ValueError("Select a valid JPEG facade image.") from None
     if len(data)>4*1024*1024 or not data.startswith(b'\xff\xd8\xff') or not data.endswith(b'\xff\xd9'):
         raise ValueError("Select a JPEG smaller than 4 MB.")
-    key=f"{fid}-{wall_index}"
     root().mkdir(parents=True,exist_ok=True)
     records=index()
+    key=wall_key(snapshot,cid,b,wall_index,records)
     item={"snapshot":snapshot,"chunk":cid,"id":fid,"wall":b["walls"][wall_index][:4],
           "base":b["base"],"top":b["top"],"source":source.strip(),
           "status":"user-reviewed, local reference photo"}

@@ -42,6 +42,30 @@ class PhotoAssetTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 world_facades.save('snap','256:0:0',b,1,jpeg,'Original photograph')
 
+    def test_reviewed_wall_survives_new_snapshot_and_geometry(self):
+        import json
+        with tempfile.TemporaryDirectory() as folder, patch.object(world_store,'ROOT',Path(folder)):
+            b={'id':'osm-way-1','walls':[[1,2,3,4,0]],'base':2,'top':12}
+            raw=b'\xff\xd8\xffold\xff\xd9'
+            legacy='osm-way-1-0'
+            root=world_facades.root()
+            root.mkdir()
+            (root/(legacy+'.jpg')).write_bytes(raw)
+            record={'snapshot':'old','chunk':'256:0:0','id':b['id'],'wall':b['walls'][0][:4],
+                    'base':2,'top':12,'source':'Legacy original'}
+            (root/'index.json').write_text(json.dumps({legacy:record}),encoding='utf-8')
+            self.assertEqual(world_facades.wall_key('old','256:0:0',b,0,world_facades.index()),legacy)
+            new=b'\xff\xd8\xffnew\xff\xd9'
+            world_facades.save('new','256:0:0',b,0,base64.b64encode(new).decode(),'New original')
+            key=world_facades.wall_key('new','256:0:0',b,0,world_facades.index())
+            self.assertNotEqual(key,legacy)
+            self.assertEqual(world_facades.image_path(key).read_bytes(),new)
+            self.assertEqual(world_facades.image_path(legacy).read_bytes(),raw)
+            self.assertEqual(len(world_facades.entries('old','256:0:0')),1)
+            self.assertEqual(len(world_facades.entries('new','256:0:0')),1)
+            moved=dict(b,top=14)
+            self.assertNotEqual(world_facades.wall_key('new','256:0:0',moved,0,world_facades.index()),key)
+
     def test_scan_alignment(self):
         _,error=world_scans.solve([{'scan':[0,0,0],'world':[10,20,3]},
             {'scan':[1,0,0],'world':[10,22,3]},{'scan':[0,1,0],'world':[8,20,3]},

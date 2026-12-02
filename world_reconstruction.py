@@ -372,7 +372,7 @@ def prepare(p, rows):
         visited+=1
         size,cx,cy=map(int,cid.split(":"))
         origin=(cx*size,cy*size)
-        key=b["id"]+"-"+str(wi)
+        key=facades.wall_key(p["snapshot"],cid,b,wi,approved)
         target=(cid,b["id"],wi)
         if key in approved or facades.image_path(key).exists() or target in existing:
             continue
@@ -509,7 +509,9 @@ def approve(key,confirmed):
         wi=d["wall"]
         if not b or not 0<=wi<len(b["walls"]) or b["walls"][wi]!=d["wall_geometry"] or b["base"]!=d["base"] or b["top"]!=d["top"]:
             raise ValueError("Geometry changed. Prepare a new draft.")
-        if facades.index().get(b["id"]+"-"+str(wi)) or facades.image_path(b["id"]+"-"+str(wi)).exists():
+        approved=facades.index()
+        wall_id=facades.wall_key(p["snapshot"],d["chunk"],b,wi,approved)
+        if wall_id in approved or facades.image_path(wall_id).exists():
             raise ValueError("A reviewed texture already exists. It will not be overwritten.")
         source=photos.cached(d["image_id"],None)
         if not source or source["sha256"]!=d["source_sha256"] or digest_file(image_path(key))!=d["sha256"]:
@@ -563,10 +565,10 @@ def coverage():
     valid=set()
     for cid,b in rows:
         for wi,w in enumerate(b["walls"]):
-            k=b["id"]+"-"+str(wi)
+            k=facades.wall_key(p["snapshot"],cid,b,wi,approved)
             a=approved.get(k,{})
             f=facades.image_path(k)
-            if a.get("snapshot")==p["snapshot"] and a.get("chunk")==cid and a.get("id")==b["id"] and a.get("wall")==w[:4] and a.get("base")==b["base"] and a.get("top")==b["top"] and f and f.is_file():
+            if facades.matches(a,p["snapshot"],cid,b,wi) and f and f.is_file():
                 valid.add((cid,b["id"],wi))
     actual={(cid,b["id"],wi):(w,b["base"],b["top"]) for cid,b in rows for wi,w in enumerate(b["walls"])}
     current_records=[d for d in records if actual.get(wall_key(d))==(d.get("wall_geometry"),d.get("base"),d.get("top"))]
