@@ -58,7 +58,18 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/":
                 page = (ROOT/"studio.html").read_text(encoding="utf-8")
                 result = parse_qs(urlsplit(self.path).query).get("asset_settings", [""])[0]
-                if result == "invalid":
+                test_messages = {
+                    "test_ok": "Mapillary access verified. Downtown Rochester imagery metadata is available.",
+                    "test_empty": "Mapillary access verified. No imagery returned for the test area.",
+                    "test_missing": "Save your Mapillary token before testing access.",
+                    "test_denied": "Mapillary denied access. Check your client access token.",
+                    "test_rate": "Mapillary rate limit reached. Try again later.",
+                    "test_network": "Could not reach Mapillary from this computer. Check your internet connection.",
+                    "test_error": "Mapillary rejected the test request. Check your token and application permissions.",
+                }
+                if result in test_messages:
+                    message = test_messages[result]
+                elif result == "invalid":
                     message = "Token was not saved. Copy the complete client access token beginning with MLY| from the developer dashboard."
                 elif result == "error":
                     message = "Could not save the token locally."
@@ -180,7 +191,7 @@ class Handler(BaseHTTPRequestHandler):
         if host not in (f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}") or (origin and origin != "http://"+host):
             return self.send_data({"error":"Local origin required"}, 403)
         route = urlsplit(self.path).path
-        if route == "/settings/save":
+        if route in ("/settings/save", "/settings/test"):
             # A normal same-origin HTML form works even when a browser blocks AJAX.
             if origin != "http://" + host:
                 return self.send_data({"error": "Local origin required"}, 403)
@@ -191,8 +202,11 @@ class Handler(BaseHTTPRequestHandler):
                 if not 0 <= length <= 4096:
                     return self.send_data({"error": "Request too large"}, 413)
                 fields = parse_qs(self.rfile.read(length).decode("utf-8"), max_num_fields=4)
-                asset_sources.save_mapillary_token(fields.get("token", [""])[0])
-                result = "saved"
+                if route == "/settings/test":
+                    result = asset_sources.test_mapillary_access()
+                else:
+                    asset_sources.save_mapillary_token(fields.get("token", [""])[0])
+                    result = "saved"
             except (ValueError, UnicodeError):
                 result = "invalid"
             except OSError:
