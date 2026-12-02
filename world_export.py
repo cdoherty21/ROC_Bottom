@@ -30,6 +30,7 @@ import downloader
 import world_detail as detail
 import world_regions as regions
 import world_store as store
+import world_streets as streets
 
 APP = Path(__file__).resolve().parent
 MAX_CHUNKS = 400
@@ -42,7 +43,7 @@ VERSION = 1
 # areas
 
 def areas():
-    out = [{'id': 'downtown', 'label': 'Downtown Rochester (LiDAR heights + aerial photos)', 'detail': True}]
+    out = [{'id': 'park', 'label': 'Park Avenue streetscape pilot', 'detail': False}, {'id': 'downtown', 'label': 'Downtown Rochester (LiDAR heights + aerial photos)', 'detail': True}]
     data = regions.load()
     if data:
         for c in data['centers']:
@@ -70,6 +71,11 @@ def _center_chunks(center, size=store.SIZE):
 
 
 def area_chunks(area):
+    if area == 'park':
+        corners = [store.project(lon, lat) for lon in (-77.595, -77.580) for lat in (43.144, 43.153)]
+        xs, ys = zip(*corners)
+        return [f'{store.SIZE}:{x}:{y}' for x in range(math.floor(min(xs)/store.SIZE), math.floor(max(xs)/store.SIZE)+1)
+                for y in range(math.floor(min(ys)/store.SIZE), math.floor(max(ys)/store.SIZE)+1)], 'Park Avenue, Rochester'
     if area == 'downtown':
         return detail.area_chunks('downtown'), 'Downtown Rochester'
     data = regions.load() or {}
@@ -173,7 +179,7 @@ def collect(area, progress=lambda *a: None):
     for i, cid in enumerate(chunks, 1):
         data = store.read_chunk(snapshot, cid) or {'features': []}
         d = json.loads(detail.read_chunk(cid)) if cid in detail_set and detail.read_chunk(cid) else None
-        per_chunk[cid] = {'features': [f['id'] for f in data['features']], 'detail': d}
+        per_chunk[cid] = {'hash': data.get('hash'), 'features': [f['id'] for f in data['features']], 'detail': d}
         for f in data['features']:
             features.setdefault(f['id'], f)
         if i % 20 == 0:
@@ -384,6 +390,8 @@ def blender_input(pkg, ortho, textures, path):
             if walls or roofs:
                 entry['buildings'].append({'id': fid, 'base': round(s['base'], 2), 'top': round(s['base'] + s['height'], 2),
                                            'style': s['style'], 'walls': walls, 'roofs': roofs})
+        entry['streets'] = streets.cached(pkg['snapshot'], {'id': cid, 'hash': info['hash'],
+            'features': [pkg['features'][fid] for fid in info['features']]}) if info['hash'] else []
         out['chunks'].append(entry)
     downloader.atomic_write(path, json.dumps(out, separators=(',', ':')).encode())
     return out
@@ -482,6 +490,7 @@ def _export(area, progress):
                        'heights_terrain_trees': 'USGS 3DEP LiDAR 2018 (public domain); estimates, not survey-verified' if pkg['detail'] else 'OpenStreetMap estimates',
                        'aerial_photos': 'NYS ITS Geospatial Services orthoimagery; local reference only, redistribution rights not reviewed - do not ship in a game build' if ortho else None,
                        'planning_area': 'U.S. Census Bureau 2024 boundaries (public domain)',
+                       'streets': 'OSM centerlines and tagged parking geometry; inferred widths, sidewalks and markings; bridges/tunnels omitted',
                        'facades': 'Procedural placeholders, not real building facades'},
         'seconds': round(time.time() - started, 1)}
     downloader.atomic_write(root / 'ue5' / 'manifest.json', json.dumps(manifest, indent=1).encode())

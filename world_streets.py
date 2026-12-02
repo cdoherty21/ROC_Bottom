@@ -1,0 +1,131 @@
+"""Chunk-local streetscape surfaces from canonical OSM geometry."""
+import math
+
+from shapely.geometry import LineString, Polygon, box, shape
+from shapely.ops import unary_union
+
+VERSION = 1
+CLASSES = ('parking', 'sidewalk', 'road', 'yellow', 'white')
+PATHS = {'footway', 'path', 'cycleway', 'pedestrian'}
+MAIN = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary'}
+LOCAL = {'residential', 'living_street', 'unclassified'}
+
+
+def number(value, default, maximum):
+    try:
+        n = float(value)
+        return n if 0 < n <= maximum else default
+    except (TypeError, ValueError):
+        return default
+
+
+def polygons(geom):
+    if geom.geom_type == 'Polygon':
+        if geom.area > 0.0001:
+            yield geom
+    elif hasattr(geom, 'geoms'):
+        for part in geom.geoms:
+            yield from polygons(part)
+
+
+def generate(cid, features):
+    """Build deterministic clipped polygons, in meters relative to the chunk origin."""
+    size, cx, cy = map(int, cid.split(':'))
+    x0, y0 = cx * size, cy * size
+    cell = box(x0, y0, x0 + size, y0 + size)
+    layers = {k: [] for k in CLASSES}
+    junctions = {}
+    for f in features:
+        tags = f.get('tags') or {}
+        hw = tags.get('highway')
+        points = f.get('points', [])
+        if tags.get('bridge') not in (None, 'no') or tags.get('tunnel') not in (None, 'no'):
+            continue
+        if tags.get('amenity') == 'parking' and tags.get('parking') not in ('underground', 'multi-storey'):
+            geom = shape(f['geometry']) if f.get('geometry') else Polygon(points) if len(points) >= 3 else None
+            if geom is not None and geom.geom_type in ('Polygon', 'MultiPolygon') and geom.is_valid:
+                layers['parking'].extend(polygons(geom.intersection(cell)))
+        if f.get('kind') != 'road' or len(points) < 2 or hw in ('steps', 'construction', 'proposed'):
+            continue
+        line = LineString(points)
+        if not line.intersects(cell.buffer(12)):
+            continue
+        if line.length < .01:
+            continue
+        path = hw in PATHS
+        lanes = number(tags.get('lanes'), 2, 10)
+        default = 2 if path else 3 if tags.get('service') in ('driveway', 'parking_aisle') else lanes * 3.3
+        width = number(tags.get('width'), default, 20)
+        half = width / 2
+        surface = line.buffer(half, cap_style=1, join_style=1)
+        layers['sidewalk' if path else 'road'].extend(polygons(surface.intersection(cell)))
+        if path:
+            continue
+        sides = tags.get('sidewalk')
+        if hw in MAIN | LOCAL or sides in ('both', 'left', 'right', 'yes'):
+            if sides not in ('no', 'none', 'separate'):
+                for sign, side in ((1, 'left'), (-1, 'right')):
+                    if sides in ('left', 'right') and sides != side:
+                        continue
+                    if tags.get('sidewalk:' + side) in ('no', 'separate'):
+                        continue
+                    walk = line.buffer(sign * (half + 1.8), single_sided=True, join_style=1)
+                    layers['sidewalk'].extend(polygons(walk.difference(surface).intersection(cell)))
+        if hw not in MAIN | LOCAL:
+            continue
+        for p in set(map(tuple, points)):
+            junctions.setdefault((p[0], p[1]), []).append(half)
+        if hw not in MAIN:
+            continue
+        oneway = tags.get('oneway') in ('yes', '1', '-1', 'true') or tags.get('junction') == 'roundabout'
+        # Preserve dash phase along the full source line regardless of chunk.
+        if not oneway:
+            from shapely.ops import substring
+            for start in range(0, math.ceil(line.length), 10):
+                segment = substring(line, start, min(start + 5, line.length))
+                if segment.geom_type == 'LineString':
+                    layers['yellow'].extend(polygons(segment.buffer(.075, cap_style=2).intersection(cell)))
+        for sign in (-1, 1):
+            edge = line.offset_curve(sign * max(.15, half - .2))
+            layers['white'].extend(polygons(edge.buffer(.06, cap_style=2).intersection(cell)))
+    road = unary_union(layers['road'])
+    if layers['sidewalk']:
+        layers['sidewalk'] = [unary_union(layers['sidewalk']).difference(road)]
+    # Suppress stripes where independent mapped road ways meet.
+    from shapely.geometry import Point
+    crossings = unary_union([Point(p).buffer(max(widths) + 1) for p, widths in junctions.items() if len(widths) > 1])
+    result = []
+    for kind, pieces in layers.items():
+        if not pieces:
+            continue
+        geom = unary_union(pieces)
+        if kind in ('white', 'yellow'):
+            geom = geom.difference(crossings).intersection(road)
+        if kind == 'parking':
+            geom = geom.difference(road)
+        for poly in polygons(geom):
+            rings = [[[round(x-x0, 4), round(y-y0, 4)] for x,y in list(r.coords)[:-1]]
+                     for r in (poly.exterior, *poly.interiors)]
+            result.append({'kind': kind, 'rings': rings})
+    return result
+
+def cached(snapshot, data):
+    """Cache geometry against the immutable feature hash; play stays offline."""
+    import json
+    import world_store as store
+    import downloader
+    folder = store.ROOT / 'streets' / str(VERSION) / snapshot
+    path = folder / (data['id'].replace(':', '_') + '-' + data['hash'] + '.json')
+    try:
+        return json.loads(path.read_bytes())
+    except (OSError, ValueError):
+        pass
+    result = generate(data['id'], data['features'])
+    payload = json.dumps(result, separators=(',', ':')).encode()
+    try:
+        store.ensure_space(len(payload))
+        folder.mkdir(parents=True, exist_ok=True)
+        downloader.atomic_write(path, payload)
+    except (OSError, ValueError):
+        pass  # an exhausted cache budget must not prevent offline play
+    return result

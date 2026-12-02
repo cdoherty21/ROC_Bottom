@@ -25,6 +25,7 @@ import subprocess
 import sys
 import time
 import world_gps as gps
+import world_streets as streets
 
 ROOT = Path(__file__).resolve().parent
 LOCK = threading.Lock()
@@ -149,7 +150,12 @@ class Handler(BaseHTTPRequestHandler):
                 if not re.fullmatch(r"\d{2,4}:-?\d{1,6}:-?\d{1,6}",cid):
                     return self.send_data({"error":"Invalid chunk ID"},400)
                 try:
-                    data=store.read_chunk(query.get("snapshot",[None])[0],cid,render=True)
+                    snapshot=query.get("snapshot",[None])[0] or store.active()
+                    with_streets=query.get("streets",["0"])[0]=="1"
+                    data=store.read_chunk(snapshot,cid,render=not with_streets)
+                    if data and with_streets:
+                        data["streets"]=streets.cached(snapshot,data)
+                        data["features"]=list(store.render_features(data["features"],cid))
                 except ValueError as e:
                     return self.send_data({"error":str(e)},404)
                 return self.send_data(data if data else {"error":"Missing chunk"},200 if data else 404)

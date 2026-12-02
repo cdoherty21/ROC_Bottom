@@ -26,12 +26,13 @@ class ChunkStream {
   async fetch(id){
     this.pending.add(id);
     try{
-      const res=await fetch(`/api/chunk?snapshot=${this.meta.id}&id=${encodeURIComponent(id)}`);if(!res.ok)throw Error('Chunk unavailable');
+      const res=await fetch(`/api/chunk?snapshot=${this.meta.id}&id=${encodeURIComponent(id)}${this.profile.streets?"&streets=1":""}`);if(!res.ok)throw Error('Chunk unavailable');
       const text=await res.text(),bytes=text.length*6; // conservative JS object overhead estimate
       if(!this.target.has(id))return;
       if(this.bytes+bytes>this.profile.ram_mb*1024**2){this.failed.set(id,Date.now()+5000);return;}
       if(this.cache.size>=this.profile.max_chunks)return;
-      this.cache.set(id,{features:JSON.parse(text).features,bytes});this.bytes+=bytes;this.publish();
+      const data=JSON.parse(text);
+      this.cache.set(id,{features:data.features,streets:data.streets,bytes});this.bytes+=bytes;this.publish();
       this.loads++;
     }catch(e){this.errors++;this.failed.set(id,Date.now()+3000);}finally{this.pending.delete(id);}
   }

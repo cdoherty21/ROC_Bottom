@@ -234,7 +234,7 @@ async function detailFor(id) {
   return {data, texture};
 }
 
-function buildChunk(id, features, d) {
+function buildChunk(id, features, d, streets) {
   const [size, cx, cy] = id.split(':').map(Number), x0 = cx * size, y0 = cy * size, x1 = x0 + size, y1 = y0 + size;
   const group = new THREE.Group(); group.name = id;
   const disposables = [];
@@ -282,7 +282,30 @@ function buildChunk(id, features, d) {
     const uv=polygon.map(([x,y])=>[x/4,y/4]);
     for(let k=1;k<p.length-1;k++) builder.tri(p[0],p[k],p[k+1],up,uv[0],uv[k],uv[k+1]);
   };
-  for (const f of features) {
+  if (streets) {
+    const parking = new Builder();
+    const builders = {parking, sidewalk:walks, road:roads, white, yellow};
+    const lift = {parking:.12, sidewalk:.10, road:.16, white:.19, yellow:.19};
+    for (const surface of streets) {
+      const rs = surface.rings.map(r=>r.map(([x,y])=>[x+x0,y+y0]));
+      const pts = rs.flat();
+      const triangles = THREE.ShapeUtils.triangulateShape(rs[0].map(p=>new THREE.Vector2(...p)),
+        rs.slice(1).map(r=>r.map(p=>new THREE.Vector2(...p))));
+      const draw = (a,b,c) => {
+        const d1=Math.hypot(a[0]-b[0],a[1]-b[1]), d2=Math.hypot(b[0]-c[0],b[1]-c[1]), d3=Math.hypot(c[0]-a[0],c[1]-a[1]);
+        if(terrain && Math.max(d1,d2,d3)>4){
+          if(d2>d1&&d2>=d3) return draw(b,c,a);
+          if(d3>d1&&d3>d2) return draw(c,a,b);
+          const m=[(a[0]+b[0])/2,(a[1]+b[1])/2]; draw(a,m,c); draw(m,b,c); return;
+        }
+        if((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])<0) [b,c]=[c,b];
+        const xyz=pt=>V(...pt,meshHeight(...pt)+lift[surface.kind]), uv=pt=>pt.map(v=>v/4);
+        builders[surface.kind].tri(xyz(a),xyz(b),xyz(c),up,uv(a),uv(b),uv(c));
+      };
+      for(const tri of triangles) draw(...tri.map(i=>pts[i]));
+    }
+    add(parking.geometry(),ROAD,false,true);
+  } else for (const f of features) {
     if(f.kind!=='road') continue;
     const tags=f.tags||{}, hw=tags.highway;
     if(tags.bridge==='yes'||tags.tunnel==='yes'||['steps','construction','proposed'].includes(hw)) continue;
@@ -407,7 +430,7 @@ function syncChunks() {
     building++;
     detailFor(id).then(d => {
       if (!stream.cache.has(id)) { chunks.delete(id); if (d.texture) d.texture.dispose(); return; }
-      chunks.set(id, buildChunk(id, data.features, d));
+      chunks.set(id, buildChunk(id, data.features, d, data.streets));
     }).catch(e => { console.error(e); chunks.delete(id); }).finally(() => { building--; });
   }
 }
@@ -603,7 +626,7 @@ async function start() {
     : 'Geometry © OpenStreetMap contributors (ODbL) · Download downtown 3D detail in ROC Studio for LiDAR heights, terrain and aerial photos · Facades are placeholders';
   if (!detail) offerDetail();
   fetch('/api/world-regions').then(r => r.ok ? r.json() : null).then(data => { if (data && window.RegionMap) {regionMap = new window.RegionMap(data);gps.map=regionMap;} else $('minimap').hidden = true; }).catch(() => { $('minimap').hidden = true; });
-  stream = new ChunkStream(world, {radius: QUALITY.radius, max_chunks: QUALITY.max_chunks, ram_mb: QUALITY.ram_mb, publish_ms: 200}, () => {});
+  stream = new ChunkStream(world, {radius: QUALITY.radius, max_chunks: QUALITY.max_chunks, ram_mb: QUALITY.ram_mb, publish_ms: 200, streets: true}, () => {});
   resize();
   requestAnimationFrame(loop);
 }

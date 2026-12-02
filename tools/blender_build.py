@@ -118,6 +118,26 @@ def build_buildings(chunk, size, styles, bay):
     return bm
 
 
+def build_streets(chunk, ground, styles):
+    bm = bmesh.new()
+    offsets = {'parking': .12, 'sidewalk': .10, 'road': .16, 'yellow': .19, 'white': .19}
+    for surface in chunk.get('streets', []):
+        kind = surface['kind']
+        rings = [[Vector((x, y, 0)) for x, y in r] for r in surface['rings']]
+        flat = [p for r in rings for p in r]
+        verts = [bm.verts.new((p.x, p.y, ground(p.x, p.y) + offsets[kind])) for p in flat]
+        for triangle in tessellate_polygon(rings):
+            a, b, c = (verts[i] if isinstance(i, int) else verts[flat.index(i)] for i in triangle)
+            if (b.co-a.co).cross(c.co-a.co).z < 0:
+                b, c = c, b
+            try:
+                face = bm.faces.new((a, b, c))
+                face.material_index = styles.index(kind)
+            except ValueError:
+                continue
+    return bm
+
+
 def build_trees(chunk, ground):
     bm = bmesh.new()
     for x, y, h, r in chunk['trees']:
@@ -145,6 +165,9 @@ def main():
     ground = material('M_ROC_Ground', (0.36, 0.42, 0.29), roughness=1.0)
     roof_plain = material('M_ROC_Roof', (0.42, 0.41, 0.38))
     trees_mat = material('M_ROC_Tree', (0.18, 0.32, 0.14), roughness=0.95)
+    street_styles = ['parking', 'sidewalk', 'road', 'yellow', 'white']
+    street_colors = [(0.18, 0.18, 0.17), (0.62, 0.59, 0.54), (0.10, 0.10, 0.10), (0.9, 0.65, 0.12), (0.9, 0.9, 0.85)]
+    street_mats = [material('M_ROC_' + kind, color) for kind, color in zip(street_styles, street_colors)]
     root_col = bpy.data.collections.new(a.name)
     scene.collection.children.link(root_col)
     roots, counts = [], {'buildings': 0, 'trees': 0, 'triangles': 0}
@@ -165,6 +188,8 @@ def main():
             i, j = min(n - 1, max(0, round(x / g))), min(n - 1, max(0, round(y / g)))
             return h[j * n + i]
         mesh_object(f'SM_ROC_Terrain_{ch["name"]}', build_terrain(ch, size, photo), empty, [photo or ground], col)
+        if ch.get('streets'):
+            mesh_object(f'SM_ROC_Streets_{ch["name"]}', build_streets(ch, ground_at, street_styles), empty, street_mats, col)
         if ch['buildings']:
             mesh_object(f'SM_ROC_Buildings_{ch["name"]}', build_buildings(ch, size, styles, data['bay']), empty, facades + [photo or roof_plain], col)
             counts['buildings'] += len(ch['buildings'])
