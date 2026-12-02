@@ -21,6 +21,8 @@ import updater
 import devtools
 import world_materials
 import world_facades
+import studio_audit
+import studio_inventory
 from tools import asset_sources
 import world_export as exporter
 import subprocess
@@ -157,6 +159,15 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/world-regions":
                 data=ensure_regions()
                 return self.send_data(data,mime="application/json; charset=utf-8") if data else self.send_data({"error":"Planning-area map unavailable: "+(REGION_ERROR[0] or "not prepared")+". It is created automatically when the internet is available."},503)
+            if path == "/workbench":
+                return self.send_data((ROOT/"studio_workbench.html").read_bytes(), mime="text/html; charset=utf-8")
+            if path == "/studio_workbench.js":
+                return self.send_data((ROOT/"studio_workbench.js").read_bytes(), mime="application/javascript; charset=utf-8")
+            if path == "/api/studio/inventory":
+                focus = parse_qs(urlsplit(self.path).query).get("scope",["spawn"])[0] != "downtown"
+                return self.send_data(studio_inventory.inventory(focus))
+            if path == "/api/studio/audit":
+                return self.send_data(studio_audit.status())
             if path == "/facades":
                 return self.send_data((ROOT/"facades.html").read_bytes(), mime="text/html; charset=utf-8")
             if path == "/api/facades/catalog":
@@ -263,6 +274,13 @@ class Handler(BaseHTTPRequestHandler):
         if host not in (f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}") or (origin and origin != "http://"+host):
             return self.send_data({"error":"Local origin required"}, 403)
         route = urlsplit(self.path).path
+        if route == "/api/studio/audit":
+            if origin != "http://" + host or self.headers.get("Content-Type") != "application/json":
+                return self.send_data({"error":"Local origin required"},403)
+            if jobs.worker_alive():
+                return self.send_data({"error":"Finish or cancel the active world job before auditing."},409)
+            studio_audit.start()
+            return self.send_data(studio_audit.status(),202)
         if route == "/api/facades/save":
             if origin != "http://" + host or self.headers.get("Content-Type") != "application/json":
                 return self.send_data({"error":"Local origin required"},403)
