@@ -13,18 +13,25 @@ async function snapshotPost(route,body={}){
 }
 
 let regionMap=null,lastOutdated=null;
+const FOCUS_RADIUS=160; // metres; workspace framing, not a verified reconstruction boundary
+function fullWorld(){return el('workspace-full').checked;}
+function focusChunks(world,spawn,radius=FOCUS_RADIUS){
+  if(!world||!Array.isArray(spawn)||spawn.length!==2||!spawn.every(Number.isFinite))return [];
+  const [x,y]=spawn,size=world.size;
+  return world.chunks.filter(c=>c.x*size<=x+radius&&(c.x+1)*size>=x-radius&&c.y*size<=y+radius&&(c.y+1)*size>=y-radius);
+}
 let regionsTried=0;
 async function loadRegions(){
-  if(regionMap||Date.now()-regionsTried<30000)return;regionsTried=Date.now();
+  if(!fullWorld()||regionMap||Date.now()-regionsTried<30000)return;regionsTried=Date.now();
   const note=el('map-note');
   try{const r=await fetch('/api/world-regions');const body=await r.json().catch(()=>({}));
-    if(r.ok&&typeof RegionMap!=='undefined'){regionMap=new RegionMap(body);note.hidden=true;el('map-legend').hidden=false;if(snapshotData?.world)fitSnapshot();else draw();return;}
+    if(r.ok&&typeof RegionMap!=='undefined'){regionMap=new RegionMap(body);note.hidden=true;el('map-legend').hidden=false;if(fullWorld()&&snapshotData?.world)fitSnapshot();else draw();return;}
     note.textContent='Town map not loaded: '+(body.error||('HTTP '+r.status))+' Retrying every 30 seconds.';note.hidden=false;
   }catch(e){note.textContent='Town map not loaded: '+e.message;note.hidden=false;}
 }
 setInterval(()=>{if(!regionMap)loadRegions();},30000);
 // Hover: name the town, city or village under the mouse at any zoom.
-canvas.addEventListener('mousemove',e=>{const tip=el('map-tip');if(!regionMap||down){tip.hidden=true;return;}
+canvas.addEventListener('mousemove',e=>{const tip=el('map-tip');if(!fullWorld()||!regionMap||down){tip.hidden=true;return;}
   const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left-width/2-ox)/zoom,y=-(e.clientY-r.top-height/2-oy)/zoom,l=regionMap.locate(x,y);
   if(!l.town){tip.hidden=true;return;}
   tip.textContent=(l.center&&l.center!==l.town?RegionMap.title(l.center)+' · ':'')+RegionMap.title(l.town)+(l.county?' · '+l.county+' County':'');
@@ -33,35 +40,52 @@ canvas.addEventListener('mouseleave',()=>{el('map-tip').hidden=true;});
 function drawChunks(){
   if(!snapshotData?.world)return;
   const m=snapshotData.world;ctx.save();
-  const grid=el('chunk-overlay').checked;
+  const grid=el('chunk-overlay').checked,wide=fullWorld(),overview=wide&&regionMap;
+  const visible=wide?m.chunks:focusChunks(m,snapshotData.spawn3d);
   // Overview styled like the GTC planning-area reference map; individual 256 m chunks only once they are big enough to see.
-  if(regionMap)regionMap.draw(ctx,width,height,p=>screen(p),zoom,{countyLabels:zoom<0.03,centerLabels:true,townLabels:true});
+  if(overview)regionMap.draw(ctx,width,height,p=>screen(p),zoom,{countyLabels:zoom<0.03,centerLabels:true,townLabels:true});
   const cellPx=m.size*zoom;
-  if(!regionMap||cellPx>=6)for(const c of m.chunks){
+  if(!overview||cellPx>=6)for(const c of visible){
     const a=screen([c.x*m.size,(c.y+1)*m.size]),b=screen([(c.x+1)*m.size,c.y*m.size]);
     if(b[0]<0||a[0]>width||b[1]<0||a[1]>height)continue;
-    if(regionMap){if(c.id===selectedChunk){ctx.fillStyle='rgba(240,206,112,0.55)';ctx.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);}
+    if(overview){if(c.id===selectedChunk){ctx.fillStyle='rgba(240,206,112,0.55)';ctx.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);}
       if(grid){ctx.strokeStyle=c.count?'rgba(60,90,80,0.35)':'rgba(60,90,80,0.12)';ctx.lineWidth=.6;ctx.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);}continue;}
     ctx.fillStyle=c.id===selectedChunk?'#f0ce70':c.count?'#547c6a':'#33484a';ctx.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);
     if(grid&&b[0]-a[0]>3){ctx.strokeStyle='#111b20';ctx.lineWidth=.6;ctx.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);}
   }
-  if(regionMap&&selectedChunk&&cellPx<6){const [size,x,y]=selectedChunk.split(':').map(Number),a=screen([x*size,(y+1)*size]);ctx.strokeStyle='#d6332b';ctx.lineWidth=2;ctx.strokeRect(a[0]-4,a[1]-4,8,8);}
+  if(overview&&selectedChunk&&cellPx<6){const [size,x,y]=selectedChunk.split(':').map(Number),a=screen([x*size,(y+1)*size]);ctx.strokeStyle='#d6332b';ctx.lineWidth=2;ctx.strokeRect(a[0]-4,a[1]-4,8,8);}
   if(zoom>=.08)for(const f of selectedFeatures){
     const points=f.points.map(p=>screen(p));
     if(f.kind==='building'){polygon(points,'#c0c8ae','#27382e');}
     else if(points.length>1){path(points);ctx.strokeStyle=f.kind==='road'?'#ccd0ca':f.kind==='water'?'#619eb6':'#6e9b75';ctx.lineWidth=Math.max(1,zoom*3);ctx.stroke();}
   }
   if(el('reference-overlay').checked&&zoom>.08){ctx.strokeStyle='#48d5e8';ctx.lineWidth=1.2;for(const f of stateFeatures)for(const ring of f.rings){path(ring.map(p=>screen(p)));ctx.closePath();ctx.stroke();}}
+  if(!wide&&Array.isArray(snapshotData.spawn3d)){
+    const [x,y]=snapshotData.spawn3d,r=FOCUS_RADIUS,a=screen([x-r,y+r]),b=screen([x+r,y-r]),p=screen([x,y]);
+    ctx.strokeStyle='#b3db7a';ctx.lineWidth=2;ctx.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);
+    ctx.beginPath();ctx.arc(p[0],p[1],6,0,Math.PI*2);ctx.fillStyle='#b3db7a';ctx.fill();ctx.strokeStyle='#111922';ctx.stroke();
+    ctx.font='bold 12px system-ui';ctx.fillStyle='#e4e9ed';ctx.fillText('Liberty Pole · Spawn',p[0]+12,p[1]-10);
+  }
   ctx.restore();
 }
 const originalDraw=draw;draw=function(){originalDraw();drawChunks();};
 
-function fitSnapshot(){
+function fitSnapshot(){if(fullWorld())return fitWorld();return fitFocus();}
+function fitWorld(){
   const m=snapshotData?.world;if(!m||!m.chunks.length)return;
   let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity;
   if(regionMap?.data?.bounds)[a,b,c,d]=regionMap.data.bounds;
   else for(const t of m.chunks){a=Math.min(a,t.x*m.size);b=Math.min(b,t.y*m.size);c=Math.max(c,(t.x+1)*m.size);d=Math.max(d,(t.y+1)*m.size);}
   zoom=Math.min((width-30)/(c-a),(height-30)/(d-b));ox=-(a+c)/2*zoom;oy=(b+d)/2*zoom;el('empty').hidden=true;draw();
+}
+
+function fitFocus(){
+  const m=snapshotData?.world,p=snapshotData?.spawn3d;
+  if(!m||!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite))return;
+  zoom=Math.max(.01,Math.min((width-80)/(FOCUS_RADIUS*2),(height-80)/(FOCUS_RADIUS*2)));
+  ox=-p[0]*zoom;oy=p[1]*zoom;el('empty').hidden=true;draw();
+  const id=`${m.size}:${Math.floor(p[0]/m.size)}:${Math.floor(p[1]/m.size)}`;
+  if(selectedChunk!==id)selectChunk(m.chunks.find(c=>c.id===id),p[0],p[1]);
 }
 
 // ---- formatting helpers (exported for tests) ----
@@ -129,15 +153,15 @@ async function refreshSnapshot(){
     const opts=d.snapshots.map(id=>id.slice(0,12)+(id===m?.id?' (active)':''));
     if([...versions.options].map(o=>o.value+' '+o.text).join()!==d.snapshots.map((id,i)=>id+' '+opts[i]).join()){versions.replaceChildren(...d.snapshots.map((id,i)=>new Option(opts[i],id)));versions.value=d.snapshots.includes(previous)&&old===m?.id?previous:m?.id||d.snapshots[0]||'';}
     el('activate').disabled=controlBusy||!versions.value||versions.value===m?.id||ACTIVE.includes(v.state);
-    el('county-fit').disabled=!m;
+    el('county-fit').disabled=!m;el('focus-spawn').disabled=!m||!Array.isArray(d.spawn3d);
     el('chunk-zoom').disabled=!selectedChunk||!m;
     el('launch-world').disabled=!m;el('launch-3d').disabled=!m;el('play-3d').disabled=!m;
     const dt=d.detail;el('detail-status').textContent=dt?`${dt.label}: ${dt.stats.measured.toLocaleString()} of ${dt.stats.buildings.toLocaleString()} buildings measured by LiDAR (${dt.lidar.year}) · ${dt.stats.trees.toLocaleString()} trees · ${dt.stats.roof_profiles||0} fitted roofs · ${dt.chunks.length} aerial photo tiles`:'3D detail not downloaded — the 3D view will use OpenStreetMap shapes and estimated heights.';
     el('detail-download').textContent=dt?(dt.version<2?'Fit LiDAR roof geometry (reuse downloads)':'Re-measure downtown 3D detail'):'Download downtown 3D detail';
-    if(!m){el('empty').hidden=false;el('status').textContent='No county snapshot · Open Jobs to build the world';if(old){selectedChunk=null;selectedFeatures=[];stateFeatures=[];draw();}}
+    if(!m){el('empty').hidden=false;el('status').textContent='No saved world · Enable Full world tools to build or restore it';if(old){selectedChunk=null;selectedFeatures=[];stateFeatures=[];draw();}}
     if(!regionMap)loadRegions();
     const outdated=!!m&&d.pipeline_version!=null&&m.pipeline_version!==d.pipeline_version;
-    if(m&&(m.id!==old||outdated!==lastOutdated)){lastOutdated=outdated;document.getElementById('status').textContent=outdated?'⚠ This saved world is the old Monroe County build, which included Lake Ontario. Open Jobs and press Build / update world to rebuild it for the Rochester planning area (Quick: about 2 minutes, no new download). It stays playable until then.':'Local world snapshot · '+m.created_at+' · OSM geometry; appearance unverified';document.getElementById('status').classList.toggle('warn',outdated);selectedChunk=null;selectedFeatures=[];stateFeatures=[];el('chunk-zoom').disabled=true;el('chunk-info').textContent='Select a chunk on the map.';el('details').textContent='Zoom to a selected chunk and click a building to inspect its source.';fitSnapshot();}
+    if(m&&(m.id!==old||outdated!==lastOutdated)){lastOutdated=outdated;document.getElementById('status').textContent=outdated?'⚠ This saved world is the old Monroe County build, which included Lake Ontario. Open Jobs and press Build / update world to rebuild it for the Rochester planning area (Quick: about 2 minutes, no new download). It stays playable until then.':(fullWorld()?'Local world snapshot':'Liberty Pole workspace')+' · OSM geometry; appearance unverified';document.getElementById('status').classList.toggle('warn',outdated);selectedChunk=null;selectedFeatures=[];stateFeatures=[];el('chunk-zoom').disabled=true;el('chunk-info').textContent='Select a chunk on the map.';el('details').textContent='Zoom to a selected chunk and click a building to inspect its source.';fitSnapshot();}
   }catch(e){el('snapshot-status').textContent='Cannot reach ROC Studio server: '+e.message+'. Is the console window still open?';el('job-indicator').textContent='Studio server unavailable';}
   finally{schedule(active);}
 }
@@ -152,7 +176,15 @@ el('job-resume').onclick=action(()=>snapshotPost('control',{action:'resume'}));
 el('job-cancel').onclick=action(async()=>{if(!confirm('Cancel the world job? Downloaded data and completed work are kept, and the current world stays playable.'))return;await snapshotPost('control',{action:'cancel'});});
 el('activate').onclick=action(async()=>{await snapshotPost('activate',{snapshot:el('versions').value});});
 el('chunk-overlay').onchange=draw;
-el('county-fit').onclick=fitSnapshot;
+el('county-fit').onclick=fitWorld;
+el('focus-spawn').onclick=()=>{el('workspace-full').checked=false;switchWorkspace();};
+function switchWorkspace(){
+  selectedChunk=null;selectedFeatures=[];stateFeatures=[];el('chunk-zoom').disabled=true;
+  el('chunk-info').textContent='Select a chunk on the map.';el('details').textContent='Select a building to inspect its source.';
+  if(fullWorld())loadRegions();else el('map-tip').hidden=true;
+  populateExportAreas();fitSnapshot();draw();
+}
+el('workspace-full').onchange=switchWorkspace;
 el('versions').onchange=()=>{el('activate').disabled=controlBusy||!el('versions').value||el('versions').value===snapshotData?.world?.id||ACTIVE.includes(snapshotData?.job?.state);};
 el('launch-world').onclick=()=>{const qs=new URLSearchParams({profile:el('performance').value,radius:el('custom-radius').value,ram:el('custom-ram').value});location.href='/play?'+qs;};
 el('performance').onchange=()=>el('custom-settings').hidden=el('performance').value!=='Custom';
@@ -161,12 +193,17 @@ canvas.addEventListener('click',async e=>{
   if(typeof mapDragged!=='undefined'&&mapDragged)return;
   const m=snapshotData.world,r=canvas.getBoundingClientRect(),x=(e.clientX-r.left-width/2-ox)/zoom,y=-(e.clientY-r.top-height/2-oy)/zoom;
   const clicked=`${m.size}:${Math.floor(x/m.size)}:${Math.floor(y/m.size)}`;
+  if(!fullWorld()&&!focusChunks(m,snapshotData.spawn3d).some(c=>c.id===clicked))return;
   if(clicked===selectedChunk&&zoom>.08){const building=selectedFeatures.find(f=>f.kind==='building'&&inside([x,y],f.points));if(building){el('details').textContent=[building.name||building.id,'Source: OSM · '+(m.source.source_date||'date unknown'),'Height: '+building.height_m+' m ('+building.height_status+')','Footprint: '+building.accuracy.footprint,'Facade, roof, texture: unknown'].join('\n');return;}}
-  const c=m.chunks.find(c=>c.id===clicked);selectedChunk=c?.id||null;el('chunk-zoom').disabled=!c;el('details').textContent='Zoom to a selected chunk and click a building to inspect its source.';
-  const place=regionMap?regionMap.describe(x,y):'';
+  await selectChunk(m.chunks.find(c=>c.id===clicked),x,y);
+});
+async function selectChunk(c,x,y){
+  const m=snapshotData?.world;if(!m)return;
+  selectedChunk=c?.id||null;el('chunk-zoom').disabled=!c;el('details').textContent='Zoom to a selected chunk and click a building to inspect its source.';
+  const place=fullWorld()&&regionMap?regionMap.describe(x,y):'Liberty Pole workspace';
   el('chunk-info').textContent=c?`${place?place+' · ':''}${c.id} · ${c.count} features · ${c.hash.slice(0,12)}`:(place&&place!=='Outside the planning area'?place+' · no chunk':'Outside the planning area');selectedFeatures=[];stateFeatures=[];draw();
   if(c){const id=c.id;try{const result=await fetch(`/api/chunk?snapshot=${m.id}&id=${encodeURIComponent(id)}`);if(!result.ok)throw Error('Chunk unavailable');const data=await result.json();if(selectedChunk===id&&snapshotData?.world?.id===m.id){selectedFeatures=data.features;const totals={};for(const f of selectedFeatures)totals[f.kind]=(totals[f.kind]||0)+1;el('chunk-info').textContent+=` · ${Object.entries(totals).map(([kind,count])=>`${count} ${kind}`).join(', ')}`;draw();if(el('reference-overlay').checked)loadStateReference();}}catch(err){if(selectedChunk===id&&snapshotData?.world?.id===m.id)el('chunk-info').textContent=err.message;}}
-});
+}
 el('chunk-zoom').onclick=()=>{if(!selectedChunk||!snapshotData?.world)return;const [size,x,y]=selectedChunk.split(':').map(Number);zoom=Math.min((width-40)/size,(height-40)/size);ox=-(x+.5)*size*zoom;oy=(y+.5)*size*zoom;draw();};
 async function loadStateReference(){const cid=selectedChunk,version=snapshotData?.world?.id;if(!cid)return;try{const r=await fetch('/api/reference/chunk?id='+encodeURIComponent(cid));const data=await r.json();if(!r.ok)throw Error(data.error||'Reference unavailable');if(cid!==selectedChunk||version!==snapshotData?.world?.id)return;stateFeatures=data.reference?.features||[];el('reference-status').textContent=data.reference?`NYS selected chunk: ${stateFeatures.length} footprint parts · reference only`:'NYS archive not downloaded — press Download NYS reference';draw();}catch(e){el('reference-status').textContent=e.message;}}
 el('reference-overlay').onchange=()=>{if(el('reference-overlay').checked)loadStateReference();else draw();};
@@ -186,9 +223,10 @@ function describeExport(a){
 async function loadTools(refresh=false){try{toolsInfo=(await fetch('/api/tools'+(refresh?'?refresh=1':'')).then(r=>r.json())).tools;el('tools-status').textContent=describeTools(toolsInfo);}catch(e){el('tools-status').textContent='Could not detect tools: '+e.message;}}
 async function loadExportAreas(){
   try{const d=await fetch('/api/export/areas').then(r=>r.json());exportAreas=d.areas||[];
-    const sel=el('export-area'),keep=sel.value;sel.replaceChildren(...exportAreas.map(a=>new Option(a.label,a.id)));if(keep&&exportAreas.some(a=>a.id===keep))sel.value=keep;renderExport();}
+    populateExportAreas();}
   catch(e){el('export-status').textContent='Could not list export areas: '+e.message;}
 }
+function populateExportAreas(){const sel=el('export-area'),keep=sel.value;const visible=fullWorld()?exportAreas:exportAreas.filter(a=>a.id==='downtown');sel.replaceChildren(...visible.map(a=>new Option(a.label,a.id)));if(keep&&visible.some(a=>a.id===keep))sel.value=keep;else if(visible.some(a=>a.id==='downtown'))sel.value='downtown';renderExport();}
 function renderExport(){const a=exportAreas.find(x=>x.id===el('export-area').value);el('export-status').textContent=describeExport(a);el('export-open').disabled=!a?.last;el('export-run').disabled=controlBusy||!canBuildNow||!exportAreas.length;el('downtown-assets').disabled=controlBusy||!canBuildNow||!exportAreas.some(a=>a.id==='downtown');}
 el('export-area').onchange=renderExport;
 el('export-run').onclick=action(()=>snapshotPost('export',{area:el('export-area').value}));
@@ -242,5 +280,5 @@ el('update-check').onclick=()=>{el('update-status').textContent='Checking GitHub
 el('update-apply').onclick=el('update-btn').onclick=applyUpdate;
 checkUpdates(true);setInterval(()=>checkUpdates(false),15*60*1000);
 refreshSnapshot();loadRegions();
-if(typeof module!=='undefined')module.exports={describeJob,fmtBytes,fmtDuration,describeUpdate,describeTools,describeExport};
+if(typeof module!=='undefined')module.exports={describeJob,fmtBytes,fmtDuration,describeUpdate,describeTools,describeExport,focusChunks};
 
