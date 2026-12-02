@@ -72,3 +72,12 @@ assert.match(activity.describe({development:{state:'review_required'}})[0].text,
 assert.match(activity.describe({photos:{state:'needs_attention',errors:[{}]}})[0].text,/Needs attention.*1 errors/);
 assert.equal(activity.describe({}).length,0);
 console.log('Shared Studio activity status tests passed');
+
+// Bounded local commands, not arbitrary AI editing.
+const wb=fs.readFileSync('studio_workbench.js','utf8'), wbHtml=fs.readFileSync('studio_workbench.html','utf8');
+const parseEdit=vm.runInNewContext(wb.slice(wb.indexOf('function editorCommand('),wb.indexOf('function editorSay('))+';editorCommand');
+assert.equal(parseEdit('preview').action,'preview');assert.equal(parseEdit('undo preview').action,'undo');assert.equal(parseEdit('try another photo; blurry').reason,'blur');assert.equal(parseEdit('Remove that tree').action,'unsupported');assert.equal(parseEdit('regenerate; wrong building').reason,'wrong_building');
+const wbIds=[...wbHtml.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);
+assert.equal(wbIds.length,new Set(wbIds).size);
+for(const m of wb.matchAll(/\$\('([^']+)'\)/g))assert.ok(wbIds.includes(m[1]),m[1]);
+console.log('Interactive editor controls and command tests passed');

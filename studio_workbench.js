@@ -1,6 +1,7 @@
 import * as THREE from '/vendor/three.module.min.js';
 const $=id=>document.getElementById(id);
 let data={buildings:[],images:[],references:[],chunks:[]}, refLimit=48, loadId=0, previewId=0;
+let editorBuilding=null,editorGeometry=null,editorRows=[],editorOverlay=null,editorVersion=0,editorRequest=0,editorBusy=false,editorJob=false,down=null;
 let scene,renderer,camera,group,center=new THREE.Vector3(),distance=50,theta=.8,phi=.95,drag=null;
 const canvas=$('viewer'), loader=new THREE.TextureLoader();
 const query=new URLSearchParams(location.search);
@@ -45,7 +46,7 @@ function refs(){
   $('more-refs').hidden=rows.length<=refLimit;
 }
 function clearModel(){
-  previewId++;
+  previewId++;editorReset();
   if(!group)return;
   for(const mesh of [...group.children]){mesh.geometry?.dispose();const mats=Array.isArray(mesh.material)?mesh.material:[mesh.material];for(const mat of mats){mat?.map?.dispose();mat?.dispose();}group.remove(mesh);}
   if(renderer)render();
@@ -89,11 +90,123 @@ function fit(){
   const box=new THREE.Box3().setFromObject(group);if(box.isEmpty())return;
   box.getCenter(center);const size=box.getSize(new THREE.Vector3());distance=Math.max(5,size.length()*1.2);theta=.8;phi=.95;render();
 }
-canvas.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);});
+canvas.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];down=drag.slice();canvas.setPointerCapture(e.pointerId);});
 canvas.addEventListener('pointermove',e=>{if(!drag)return;theta-=(e.clientX-drag[0])*.008;phi=Math.max(.1,Math.min(3.05,phi+(e.clientY-drag[1])*.008));drag=[e.clientX,e.clientY];render();});
-for(const event of ['pointerup','pointercancel'])canvas.addEventListener(event,()=>{drag=null;});
+canvas.addEventListener('pointerup',e=>{if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<5)editorPick(e);drag=null;down=null;});
+canvas.addEventListener('pointercancel',()=>{drag=null;down=null;});
 canvas.addEventListener('wheel',e=>{e.preventDefault();distance=Math.max(1,Math.min(5000,distance*Math.exp(e.deltaY*.001)));render();},{passive:false});
 $('reset-camera').onclick=fit;
+function editorCommand(value){
+  const s=value.trim().toLowerCase();
+  if(/^(undo|reset|restore)( the)?( preview)?[.!]?$/.test(s))return {action:'undo'};
+  if(/^(preview|show)( it| draft| texture| on model)?[.!]?$/.test(s))return {action:'preview'};
+  if(/^(try another (photo|photograph)|regenerate|retry|find a better photo|improve with another photo)([.!,:; ]|$)/.test(s)){
+    const reason=/wrong building/.test(s)?'wrong_building':/blur|sharp|resolution/.test(s)?'blur':/align|perspective/.test(s)?'alignment':/color|colour|light/.test(s)?'color':/obstruction|tree|car|vegetation/.test(s)?'obstruction':/detail|window|door/.test(s)?'details':'alternative';
+    return {action:'retry',reason};
+  }
+  return {action:'unsupported'};
+}
+function editorSay(who,message){const p=document.createElement('p');p.textContent=who+': '+message;$('editor-chat').append(p);while($('editor-chat').children.length>80)$('editor-chat').firstElementChild.remove();$('editor-chat').scrollTop=$('editor-chat').scrollHeight;}
+function editorDraft(){return editorRows.find(x=>x.key===$('editor-draft').value);}
+function editorControls(){
+  const x=editorDraft(),busy=editorBusy||editorJob,selected=!!editorGeometry&&$('editor-wall').value!=='';
+  $('editor-wall').disabled=!editorGeometry||busy;$('editor-draft').disabled=!x||busy;
+  $('editor-input').disabled=$('editor-send').disabled=!selected||busy;
+  $('editor-preview').disabled=!x||busy;$('editor-undo').disabled=!editorOverlay;
+  $('editor-approve').disabled=!x||busy||x.status==='rejected'||x.status==='user-reviewed wall photo'||data.snapshot!==data.active_snapshot;
+}
+function editorClear(){
+  editorVersion++;
+  if(editorOverlay){group.remove(editorOverlay);editorOverlay.geometry.dispose();editorOverlay.material.map?.dispose();editorOverlay.material.dispose();editorOverlay=null;render();}
+}
+function editorReset(){
+  editorClear();editorRequest++;editorBuilding=null;editorGeometry=null;editorRows=[];
+  $('editor-wall').replaceChildren();$('editor-draft').replaceChildren();
+  $('editor-source').hidden=$('editor-texture').hidden=true;
+  $('editor-source').removeAttribute('src');$('editor-texture').removeAttribute('src');
+  $('editor-info').textContent='Select a building first.';editorControls();
+}
+function editorShow(){
+  editorClear();const x=editorDraft();$('editor-source').hidden=$('editor-texture').hidden=!x;
+  if(x){
+    $('editor-source').src='/api/studio/source-photo?id='+encodeURIComponent(x.image_id);
+    $('editor-texture').src='/api/studio/draft-image?id='+encodeURIComponent(x.key);
+    $('editor-info').textContent=x.status+' · '+x.creator+' / Mapillary · '+x.license+' · '+x.dimensions.join(' × ')+' px';
+  }else{
+    $('editor-source').removeAttribute('src');$('editor-texture').removeAttribute('src');
+    $('editor-info').textContent='No saved proposal for this wall. Run Develop area to prepare photo drafts.';
+  }
+  editorControls();
+}
+function editorSelect(index){
+  if(!editorGeometry||index<0||index>=editorGeometry.walls.length)return;
+  $('editor-wall').value=String(index);
+  for(const m of group.children)if(Number.isInteger(m.userData.wallIndex)&&m.material.emissive)m.material.emissive.setHex(m.userData.wallIndex===index?0x38421c:0);
+  const rows=editorRows.filter(x=>x.wall===index).sort((a,b)=>Number(a.status==='rejected')-Number(b.status==='rejected')||b.score-a.score);
+  $('editor-draft').replaceChildren(...rows.map(x=>new Option(x.status+' · '+x.image_id,x.key)));
+  editorShow();render();
+}
+function editorPick(e){
+  if(!editorGeometry||!camera||editorBusy||editorJob)return;const r=canvas.getBoundingClientRect();if(!r.width||!r.height)return;
+  const ray=new THREE.Raycaster();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);
+  const hit=ray.intersectObjects(group.children.filter(m=>Number.isInteger(m.userData.wallIndex)),false)[0];if(hit)editorSelect(hit.object.userData.wallIndex);
+}
+async function editorReload(){
+  if(!editorBuilding)return;const b=editorBuilding,request=++editorRequest;
+  const d=await json('/api/studio/drafts');if(request!==editorRequest||b!==editorBuilding)return;
+  editorRows=(d.drafts||[]).filter(x=>x.snapshot===data.snapshot&&x.building===b.id&&x.chunk===b.owner_chunk);
+  editorSelect(Number($('editor-wall').value||0));
+}
+async function editorPreview(){
+  const x=editorDraft(),b=editorBuilding,g=editorGeometry;if(!x||!g)return false;
+  editorClear();const ticket=editorVersion;$('editor-info').textContent='Loading preview…';
+  try{
+    if(JSON.stringify(x.wall_geometry)!==JSON.stringify(g.walls[x.wall])||x.base!==g.base||x.top!==g.top)throw Error('Draft geometry no longer matches this building.');
+    const texture=await loader.loadAsync('/api/studio/draft-image?id='+encodeURIComponent(x.key));
+    if(ticket!==editorVersion||b!==editorBuilding||g!==editorGeometry){texture.dispose();return false;}
+    texture.colorSpace=THREE.SRGBColorSpace;
+    editorOverlay=new THREE.Mesh(wallGeometry(x.wall_geometry,x.base,x.top),new THREE.MeshStandardMaterial({map:texture,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-5}));
+    group.add(editorOverlay);render();$('editor-info').textContent='Preview only — not saved to game. Undo or review and approve.';editorControls();return true;
+  }catch(e){if(ticket===editorVersion)$('editor-info').textContent='Preview failed: '+e.message;return false;}
+}
+async function editorMonitor(){
+  try{
+    const d=await json('/api/studio/reconstruction');
+    $('editor-job').textContent=d.state.replaceAll('_',' ')+' · '+d.stage+' · '+(d.created||0)+' new drafts'+(d.warnings?.length?' · '+d.warnings.join('; '):'');
+    if(d.state==='running'){setTimeout(editorMonitor,1000);return;}
+    editorJob=false;editorControls();
+    try{await editorReload();}catch(e){$('editor-info').textContent='Draft refresh failed: '+e.message;}
+    editorSay('Studio',d.created?'New proposal ready. Select it and preview before approving.':'No new proposal confirmed. Previous draft history remains saved.');
+  }catch(e){$('editor-job').textContent='Connection lost — checking operation: '+e.message;setTimeout(editorMonitor,1500);}
+}
+$('editor-wall').onchange=()=>editorSelect(Number($('editor-wall').value));
+$('editor-draft').onchange=editorShow;$('editor-preview').onclick=editorPreview;$('editor-undo').onclick=editorShow;
+$('editor-approve').onclick=async()=>{
+  const x=editorDraft(),b=editorBuilding;if(!x||editorBusy||editorJob)return;
+  if(!confirm('I checked building identity, wall, alignment, obstructions and permission to use this photograph. Apply to game?'))return;
+  editorBusy=true;editorControls();$('editor-info').textContent='Saving approved texture…';
+  try{
+    await json('/api/studio/reconstruction/approve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:x.key,confirmed:true})});
+    editorSay('Studio','Approved and saved. Relaunch the game to see it.');editorBusy=false;if(b===editorBuilding)await model();
+  }catch(e){$('editor-info').textContent='Approval or refresh failed: '+e.message;}finally{editorBusy=false;editorControls();}
+};
+$('editor-form').onsubmit=async e=>{
+  e.preventDefault();if(editorBusy||editorJob||!editorGeometry)return;
+  const text=$('editor-input').value.trim();if(!text)return;
+  $('editor-input').value='';editorSay('You',text);
+  const cmd=editorCommand(text),x=editorDraft();
+  if(cmd.action==='undo'){editorShow();editorSay('Studio','Preview cleared. Saved assets unchanged.');return;}
+  if(cmd.action==='preview'){editorSay('Studio',x&&await editorPreview()?'Draft applied to preview only.':'No preview available. Select a usable draft.');return;}
+  if(cmd.action!=='retry'){editorSay('Studio','That edit is not supported. This is not a generative AI editor. Try “try another photo” with an explanation, “preview” or “undo preview”.');return;}
+  if(!x||x.status==='user-reviewed wall photo'){editorSay('Studio','Select an unapproved proposal first. Approved assets are protected.');return;}
+  if(!confirm('Reject this proposal and try another cached photograph for this wall? The prior draft remains in history.')){editorSay('Studio','Cancelled; nothing changed.');return;}
+  editorBusy=true;editorControls();$('editor-job').textContent='Submitting alternative photo request…';
+  try{
+    await json('/api/studio/reconstruction/retry',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:x.key,reason:cmd.reason,comment:text,mode:'improve'})});
+    editorJob=true;editorClear();editorSay('Studio','Searching cached photographs, not AI-retouching the image.');editorMonitor();
+  }catch(e){$('editor-job').textContent='Request not confirmed: '+e.message;editorSay('Studio','Check Studio activity before retrying.');}
+  finally{editorBusy=false;editorControls();}
+};
 function color(style){return ({brick:0xa27865,stone:0xb0a99d,glass:0x58788c,concrete:0x92969a,house:0xc5b8a7})[style]||0x9ba4aa;}
 function wallGeometry(w,base,top){
   const [ax,ay,bx,by]=w,g=new THREE.BufferGeometry();
@@ -113,7 +226,7 @@ async function model(){
     if(id!==previewId)return;
     const found=rows.find(x=>x.id===b.id);
     if(!found)throw Error('No matching exported geometry. Prepare the downtown building assets first.');
-    for(const wall of found.walls){const g=wallGeometry(wall,found.base,found.top);group.add(new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:color(found.style),side:THREE.DoubleSide,roughness:.85})));}
+    for(const [index,wall] of found.walls.entries()){const g=wallGeometry(wall,found.base,found.top),mesh=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:color(found.style),side:THREE.DoubleSide,roughness:.85}));mesh.userData.wallIndex=index;group.add(mesh);}
     let count=0;
     for(const p of photos.filter(p=>p.id===b.id)){
       try{const t=await loader.loadAsync('/api/facade/photo?key='+encodeURIComponent(p.key));
@@ -122,7 +235,9 @@ async function model(){
         group.add(new THREE.Mesh(wallGeometry(p.wall,p.base,p.top),new THREE.MeshStandardMaterial({map:t,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})));count++;
       }catch{}
     }
-    if(id!==previewId)return;fit();$('viewer-status').textContent='Drag to orbit · Scroll to zoom · '+count+' reviewed wall photos loaded. Roofs and fine geometry are not represented in this individual preview.';
+    if(id!==previewId)return;fit();$('viewer-status').textContent='Drag to orbit · Scroll to zoom · Click to select wall · '+count+' of '+photos.filter(p=>p.id===b.id).length+' reviewed wall photos loaded. Roofs and fine geometry are not represented in this individual preview.';
+    editorBuilding=b;editorGeometry=found;$('editor-wall').replaceChildren(...found.walls.map((w,i)=>new Option('Wall '+(i+1),String(i))));editorControls();
+    try{await editorReload();}catch(e){if(id===previewId)$('editor-info').textContent='Draft inventory unavailable: '+e.message;}
   }catch(e){if(id===previewId)$('viewer-status').textContent=e.message;}
 }
 $('building-list').onchange=model;
