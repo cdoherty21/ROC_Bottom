@@ -28,6 +28,8 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
+renderer.shadowMap.autoUpdate = profileName==='Workstation';
+renderer.shadowMap.needsUpdate = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
@@ -524,6 +526,7 @@ function buildChunk(id, features, d, streets) {
     disposables.push(mat,f.texture);
   }
   scene.add(group);
+  renderer.shadowMap.needsUpdate = true;
   return {group, colliders, disposables, detail: !!d.data, photo: !!d.texture, exported: exportedIds.size};
 }
 
@@ -543,6 +546,7 @@ function disposeChunk(id) {
   const c = chunks.get(id); if (!c) return;
   if (c.group) { scene.remove(c.group); c.group.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); for (const d of c.disposables) d.dispose(); }
   terrains.delete(id); chunks.delete(id);
+  renderer.shadowMap.needsUpdate = true;
 }
 
 let building = 0;
@@ -726,6 +730,7 @@ function drawMinimap() {
   gps.drawRoute(g,p=>[w/2+(p[0]-me.x)*scale,h/2-(p[1]-me.y)*scale]);
 }
 let fpsFrames = 0, fpsTime = 0, hudTime = 0, newsTime = 0, newsIndex = 0, last = performance.now();
+let lastShadow = 0, qualitySince = 0, currentPixelRatio=renderer.getPixelRatio();
 function nearestRoad() {
   let best = null;
   for (const c of stream.cache.values()) for (const f of c.features) if (f.kind === 'road' && f.name) for (const [x, y] of f.points) { const d = Math.hypot(x - me.x, y - me.y); if (!best || d < best[0]) best = [d, f.name]; }
@@ -740,11 +745,18 @@ function loop(now) {
   if(!paused)for (let left = dt; left > 1e-4; left -= 1 / 30) update(Math.min(left, 1 / 30)); // fixed sub-steps: real-time speed even at low fps
   input?.end();
   if (me.ready) placeCamera();
+  if(!renderer.shadowMap.autoUpdate&&me.ready&&(me.speed>.1||!me.grounded)&&now-lastShadow>140){renderer.shadowMap.needsUpdate=true;lastShadow=now;}
   renderer.render(scene, camera);
   fpsFrames++; fpsTime += dt; hudTime += dt; newsTime += dt;
   if (hudTime > 0.5 && me.ready) {
     hudTime = 0;
     const built = [...chunks.values()].filter(c => c.group);
+    const measuredFps = fpsFrames/Math.max(fpsTime,.001);
+    if(profileName==='Laptop'&&now-qualitySince>3000&&built.length>=Math.min(9,QUALITY.max_chunks)){
+      const cap=Math.min(devicePixelRatio||1,QUALITY.pixelRatio);
+      const next=measuredFps<20?Math.max(.70,currentPixelRatio-.1):measuredFps>34?Math.min(cap,currentPixelRatio+.05):currentPixelRatio;
+      if(Math.abs(next-currentPixelRatio)>.001){currentPixelRatio=next;renderer.setPixelRatio(next);resize();qualitySince=now;}
+    }
     $('where').textContent = regionMap ? `${nearestRoad()} · ${regionMap.describe(me.x, me.y)}` : nearestRoad();
     $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR · Blender assets ${built.reduce((n,c)=>n+(c.exported||0),0)} · photo materials ${photographicMaterials}/6${environmentReady?' · HDR lighting':''} · ${me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
     fpsFrames = 0; fpsTime = 0;
