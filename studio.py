@@ -25,6 +25,7 @@ import studio_audit
 import studio_inventory
 import world_photo_cache
 import world_development
+import world_reconstruction
 from tools import asset_sources
 import world_export as exporter
 import subprocess
@@ -170,6 +171,20 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_data(studio_inventory.inventory(focus))
             if path == "/api/studio/development":
                 return self.send_data(world_development.current())
+            if path == "/api/studio/reconstruction":
+                return self.send_data(world_reconstruction.status())
+            if path == "/api/studio/drafts":
+                area = world_development.current()
+                active = area.get("active")
+                return self.send_data({"drafts":world_reconstruction.drafts({"snapshot":area["snapshot"],"chunks":active["chunks"]}) if active else []})
+            if path == "/api/studio/draft-image":
+                key = parse_qs(urlsplit(self.path).query).get("id",[""])[0]
+                if not world_reconstruction.DRAFT_ID.fullmatch(key):
+                    return self.send_data({"error":"Unknown draft"},404)
+                file = world_reconstruction.image_path(key)
+                if file.is_file() and world_reconstruction.record_path(key).is_file():
+                    return self.send_data(file.read_bytes(),mime="image/jpeg")
+                return self.send_data({"error":"Draft unavailable"},404)
             if path == "/api/studio/photo-plan":
                 try:
                     return self.send_data(world_photo_cache.plan())
@@ -294,6 +309,28 @@ class Handler(BaseHTTPRequestHandler):
         if host not in (f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}") or (origin and origin != "http://"+host):
             return self.send_data({"error":"Local origin required"}, 403)
         route = urlsplit(self.path).path
+        if route in ("/api/studio/reconstruction/start", "/api/studio/reconstruction/approve"):
+            if origin != "http://" + host or self.headers.get("Content-Type") != "application/json":
+                return self.send_data({"error":"Local origin required"},403)
+            if jobs.worker_alive() or studio_audit.status()["state"] == "running" or world_photo_cache.status()["state"] == "running":
+                return self.send_data({"error":"Finish active jobs before preparing or reviewing textures."},409)
+            try:
+                length = int(self.headers.get("Content-Length","0"))
+                if not 0 < length <= 2048:
+                    return self.send_data({"error":"Invalid reconstruction request"},400)
+                data = json.loads(self.rfile.read(length))
+                if not isinstance(data,dict):
+                    raise ValueError("Expected a request object")
+                if route.endswith("/start") and set(data)=={"plan_id"}:
+                    return self.send_data(world_reconstruction.start(data["plan_id"]),202)
+                if route.endswith("/approve") and set(data)=={"id","confirmed"}:
+                    with LOCK:
+                        return self.send_data({"saved":world_reconstruction.approve(data["id"],data["confirmed"])})
+                raise ValueError("Invalid reconstruction action")
+            except (ValueError,TypeError,KeyError,OSError) as exc:
+                return self.send_data({"error":str(exc) if isinstance(exc,ValueError) else "Reconstruction data unavailable."},409)
+        if world_reconstruction.status()["state"] == "running" and route not in ("/api/studio/development/preview",):
+            return self.send_data({"error":"Finish the development pass before changing world data or starting another job."},409)
         if route in ("/api/studio/development/preview", "/api/studio/development/save"):
             if origin != "http://" + host or self.headers.get("Content-Type") != "application/json":
                 return self.send_data({"error":"Local origin required"},403)
