@@ -131,8 +131,26 @@ const EDGE_LINE = new THREE.MeshStandardMaterial({color: 0xe1ddd3, roughness: .8
 const WATER = new THREE.MeshStandardMaterial({color: 0x3d6378, roughness: 0.2, metalness: 0.1});
 const PARK = new THREE.MeshStandardMaterial({color: 0x587a46, roughness: 1});
 const TRUNK = new THREE.MeshStandardMaterial({color: 0x5a4632, roughness: 1});
-const CROWN = new THREE.MeshStandardMaterial({color: 0xffffff, roughness: 0.95, flatShading: false});
-const crownGeo = new THREE.IcosahedronGeometry(1, Math.max(1, QUALITY.treeDetail)), trunkGeo = new THREE.CylinderGeometry(0.12, 0.18, 1, 6);
+// Alpha-tested foliage clusters replace solid spheres. A shared atlas and instanced cards
+// keep this affordable on the integrated GPU, while LiDAR supplies individual tree size.
+function foliageTexture() {
+  const canvas=document.createElement('canvas'); canvas.width=canvas.height=256;
+  const g=canvas.getContext('2d'), random=rng(831);
+  for(let i=0;i<420;i++){
+    const a=random()*Math.PI*2, r=Math.sqrt(random())*112;
+    const x=128+Math.cos(a)*r, y=128+Math.sin(a)*r;
+    const size=3+random()*8, rotation=random()*Math.PI;
+    g.save();g.translate(x,y);g.rotate(rotation);
+    g.fillStyle=`hsl(${75+random()*35},${38+random()*32}%,${23+random()*25}%)`;
+    g.beginPath();g.ellipse(0,0,size,size*.46,0,0,Math.PI*2);g.fill();
+    g.strokeStyle='rgba(165,187,104,.35)';g.lineWidth=.6;
+    g.beginPath();g.moveTo(-size*.8,0);g.lineTo(size*.8,0);g.stroke();g.restore();
+  }
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+  texture.anisotropy=anisotropy;return texture;
+}
+const CROWN = new THREE.MeshStandardMaterial({map:foliageTexture(),color:0xffffff,roughness:.92,alphaTest:.45,side:THREE.DoubleSide});
+const crownGeo = new THREE.PlaneGeometry(2,2), trunkGeo = new THREE.CylinderGeometry(0.12, 0.18, 1, 8);
 trunkGeo.translate(0, 0.5, 0);
 
 function styleFor(f, height) {
@@ -234,9 +252,9 @@ async function loadPhotographicMaterials() {
     } catch { return null; }
   }
   await Promise.all([
-    ...[['road',ROAD],['walk',WALK]].map(async ([role,mat])=>{
+    ...[['road',ROAD],['walk',WALK],['bark',TRUNK]].map(async ([role,mat])=>{
       const [color,normal,rough] = await Promise.all(['color','normal','rough'].map(ch=>get(role,ch)));
-      if(color){mat.map.dispose();mat.map=color;photographicMaterials++;}
+      if(color){mat.map?.dispose();mat.map=color;mat.color.set(0xffffff);photographicMaterials++;}
       if(normal){mat.normalMap=normal;mat.normalScale.set(.55,.55);}
       if(rough)mat.roughnessMap=rough;
       mat.needsUpdate=true;
@@ -414,17 +432,22 @@ function buildChunk(id, features, d, streets) {
   // Trees from LiDAR canopy (positions approximate, species unknown).
   const trees = QUALITY.trees ? (d.data?.trees || []) : [];
   if (trees.length) {
-    const crowns = new THREE.InstancedMesh(crownGeo, CROWN, trees.length * 3), trunks = new THREE.InstancedMesh(trunkGeo, TRUNK, trees.length);
+    const cards = QUALITY.treeDetail ? 26 : 15;
+    const crowns = new THREE.InstancedMesh(crownGeo, CROWN, trees.length * cards), trunks = new THREE.InstancedMesh(trunkGeo, TRUNK, trees.length);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
     trees.forEach(([x, y, h, r], i) => {
       const g = groundAt(x, y), crownH = Math.max(2, h * 0.55), rr = rng(hash(id + i));
-      for(let j=0;j<3;j++){
-        const angle=j*2.4+rr()*.5, offset=j===0?0:r*.42;
-        p.set(x+Math.cos(angle)*offset,g+h-crownH*.55+(j===0?crownH*.12:0),-y+Math.sin(angle)*offset);
-        s.set(r*.72,crownH*.48,r*.72); m.compose(p,q,s); crowns.setMatrixAt(i*3+j,m);
-        c.setHSL(.23+rr()*.09,.38+rr()*.2,.24+rr()*.13); crowns.setColorAt(i*3+j,c);
+      const euler = new THREE.Euler();
+      for(let j=0;j<cards;j++){
+        const angle=j*2.39996, vertical=(j+.5)/cards*2-1, radial=Math.sqrt(1-vertical*vertical);
+        const offset=r*.55*radial;
+        p.set(x+Math.cos(angle)*offset,g+h-crownH*.5+vertical*crownH*.35,-y+Math.sin(angle)*offset);
+        euler.set((rr()-.5)*1.8,angle,(rr()-.5)*.8);
+        q.setFromEuler(euler);s.set(r*.56,crownH*.33,1);
+        m.compose(p,q,s); crowns.setMatrixAt(i*cards+j,m);
+        c.setHSL(.20+rr()*.06,.12+rr()*.14,.65+rr()*.32); crowns.setColorAt(i*cards+j,c);
       }
-      p.set(x, g, -y); s.set(1, h - crownH * 0.8, 1); m.compose(p, q, s); trunks.setMatrixAt(i, m);
+      p.set(x, g, -y); q.identity(); s.set(Math.max(.8,r*.35), h - crownH*.4, Math.max(.8,r*.35)); m.compose(p, q, s); trunks.setMatrixAt(i, m);
     });
     crowns.castShadow = trunks.castShadow = true; crowns.receiveShadow = true;
     crowns.computeBoundingSphere(); trunks.computeBoundingSphere();
@@ -650,7 +673,7 @@ function loop(now) {
     hudTime = 0;
     const built = [...chunks.values()].filter(c => c.group);
     $('where').textContent = regionMap ? `${nearestRoad()} · ${regionMap.describe(me.x, me.y)}` : nearestRoad();
-    $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR · Blender assets ${built.reduce((n,c)=>n+(c.exported||0),0)} · photo materials ${photographicMaterials}/5 · ${me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
+    $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR · Blender assets ${built.reduce((n,c)=>n+(c.exported||0),0)} · photo materials ${photographicMaterials}/6 · ${me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
     fpsFrames = 0; fpsTime = 0;
   }
   mapTime += dt; if (mapTime > 0.25) { mapTime = 0; drawMinimap(); }
