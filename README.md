@@ -85,3 +85,20 @@ Use `UPDATE-WORLD.ps1` for a manual background acquisition without opening the S
 | Checksum failed twice | Corrupt data from a mirror or proxy (antivirus HTTPS scanning can cause this). Another mirror is tried automatically. |
 | Disk is full / storage budget | Free space, raise `ROC_DISK_GIB`, or set `ROC_WORLD_ROOT` to a larger drive, then press Resume. |
 | Interrupted | Studio or Windows was closed mid-job. Press Resume or simply restart Studio. |
+
+
+## Controller controls
+
+In the street test, press **Options** or click **Settings** to open Controls. Classic and provisional Modern presets are selectable. Walking and driving have independent movement, camera, trigger and vibration preferences. Choose an action and press its new controller input (including a stick direction); conflicting assignments are rejected. Settings persist in the browser profile. D-pad navigates the menu, Cross selects, Circle returns, and Escape is the keyboard fallback. The menu includes restart and return to ROC Studio.
+
+| Action | Classic | Modern |
+|---|---|---|
+| Walk / steer | Left stick | Left stick |
+| Accelerate / reverse | R2 / L2 | R2 / L2 |
+| Brake | R1 | Cross |
+| Enter / exit car | Triangle | Triangle |
+| Sprint | Cross | L3 |
+| Pan / recenter camera | Right stick / R3 | Right stick / R3 |
+| Settings / restart | Options / Create | Options / Create |
+
+Keyboard controls remain available. Drag the canvas to pan the camera and double-click to recenter. Connect the DualSense by USB or Bluetooth, focus the game browser and press a controller button. For Sunshine/Moonlight, pair the controller with the laptop, iPhone or vSeeBox and stream the host desktop running the local browser; the host must receive a standard-mapped gamepad (native, Steam Input or virtual Xbox). If it is not detected, check client controller support, host controller forwarding and browser focus. The game uses PlayStation labels for standard-mapped virtual Xbox input as well. Vibration is best-effort when the host browser exposes a rumble actuator; adaptive trigger resistance is unavailable through the current browser backend. Actual controller and streaming hardware need hands-on validation. Modern is an adjustable provisional layout, not a claim about confirmed GTA VI controls.

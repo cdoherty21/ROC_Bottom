@@ -38,8 +38,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_data((ROOT/"studio.html").read_bytes(), mime="text/html; charset=utf-8")
             if path == "/play":
                 return self.send_data((ROOT/"play.html").read_bytes(), mime="text/html; charset=utf-8")
-            if path == "/play.js":
-                return self.send_data((ROOT/"play.js").read_bytes(), mime="application/javascript; charset=utf-8")
+            if path in ("/play.js", "/controls.js", "/controls-menu.js"):
+                return self.send_data((ROOT/path[1:]).read_bytes(), mime="application/javascript; charset=utf-8")
             if path == "/world_panel.js":
                 return self.send_data((ROOT/"world_panel.js").read_bytes(), mime="application/javascript; charset=utf-8")
             if path == "/world.js":
@@ -166,4 +166,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
