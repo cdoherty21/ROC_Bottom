@@ -40,6 +40,28 @@ STATIC = {"/play3d":("play3d.html","text/html; charset=utf-8"),"/play3d.js":("pl
           "/gps.js":("gps.js","application/javascript; charset=utf-8"),
           "/gps.css":("gps.css","text/css; charset=utf-8")}
 
+BUILDING_LOCK = threading.Lock()
+BUILDING_CACHE = {}
+
+def building_detail(snapshot, cid):
+    root = exporter.export_root("downtown")
+    manifest = root / "ue5" / "manifest.json"
+    source = root / "blender" / "input.json"
+    if not manifest.is_file() or not source.is_file():
+        return []
+    if json.loads(manifest.read_text(encoding="utf-8")).get("snapshot") != snapshot:
+        return []
+    key = (source, source.stat().st_mtime_ns, snapshot)
+    with BUILDING_LOCK:
+        if key not in BUILDING_CACHE:
+            chunks = json.loads(source.read_text(encoding="utf-8"))["chunks"]
+            index = {c["id"]: [{k:b[k] for k in ("walls","base","top","style")} |
+                               {"landmark": (b["asset"].get("landmark") or {}).get("name")}
+                               for b in c["buildings"] if b.get("asset")] for c in chunks}
+            BUILDING_CACHE.clear()
+            BUILDING_CACHE[key] = index
+        return BUILDING_CACHE[key].get(cid, [])
+
 class Handler(BaseHTTPRequestHandler):
     def send_data(self, payload, status=200, mime="application/json; charset=utf-8"):
         data = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
@@ -132,6 +154,9 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/world-regions":
                 data=ensure_regions()
                 return self.send_data(data,mime="application/json; charset=utf-8") if data else self.send_data({"error":"Planning-area map unavailable: "+(REGION_ERROR[0] or "not prepared")+". It is created automatically when the internet is available."},503)
+            if path == "/api/building-detail":
+                q = parse_qs(urlsplit(self.path).query)
+                return self.send_data(building_detail(q.get("snapshot", [""])[0], q.get("id", [""])[0]))
             if path == "/api/detail/chunk":
                 cid=parse_qs(urlsplit(self.path).query).get("id",[""])[0]
                 if not CHUNK_RE.fullmatch(cid): return self.send_data({"error":"Invalid chunk ID"},400)
