@@ -822,7 +822,7 @@ def _curl_fetch(remote, partial, ctl, policy, timeout):
 
 _BITS_SCRIPT = r'''
 $ErrorActionPreference = 'Stop'
-$name = $args[0]; $url = $args[1]; $dest = $args[2]
+$name = $env:ROC_BITS_NAME; $url = $env:ROC_BITS_URL; $dest = $env:ROC_BITS_DEST
 $job = Get-BitsTransfer -Name $name -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $job) { $job = Start-BitsTransfer -Source $url -Destination $dest -DisplayName $name -Asynchronous -Priority Foreground -RetryInterval 60 -RetryTimeout 86400 }
 elseif ($job.JobState -eq 'Suspended') { Resume-BitsTransfer -BitsJob $job -Asynchronous | Out-Null }
@@ -842,9 +842,11 @@ def _bits_fetch(remote, partial, ctl, policy):
     """Let Windows BITS download the whole file (it survives reboots by itself)."""
     name = 'ROCBottom-' + hashlib.sha1((remote.url + str(remote.size)).encode()).hexdigest()[:12]
     target = partial.dest.with_name(partial.dest.name + '.bits')
-    cmd = ['powershell', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', _BITS_SCRIPT, name,
-           remote.final_url or remote.url, str(target)]
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, creationflags=subprocess.CREATE_NO_WINDOW)
+    cmd = ['powershell', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', _BITS_SCRIPT]
+    # Values go through the environment: PowerShell -Command does not pass trailing arguments as $args.
+    env = dict(os.environ, ROC_BITS_NAME=name, ROC_BITS_URL=remote.final_url or remote.url, ROC_BITS_DEST=str(target))
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env,
+                            creationflags=subprocess.CREATE_NO_WINDOW)
     base = ctl.status.done
     last = 0
     reader_lines = []
@@ -880,11 +882,22 @@ def _bits_fetch(remote, partial, ctl, policy):
     finally:
         if proc.poll() is None:
             proc.terminate()
+            try:
+                proc.wait(10)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+        t.join(5)
+        errors = ''
+        if proc.stderr:
+            errors = proc.stderr.read() or ''
+            proc.stderr.close()
+        if proc.stdout:
+            proc.stdout.close()
     if paused:
         ctl.status.done = base
         raise _PauseRequested()
-    if proc.returncode not in (0, None):
-        raise DownloadError('Windows BITS helper failed: ' + (proc.stderr.read() or '')[:200], 'Retrying with another method.', retryable=True)
+    if proc.returncode not in (0, None) or errors.strip():
+        raise DownloadError('Windows BITS helper failed: ' + errors.strip()[:300], 'Retrying with another method.', retryable=True)
     if not target.exists() or target.stat().st_size != remote.size:
         raise DownloadError('Windows BITS result is incomplete', 'Retrying.', retryable=True)
     # Hand the complete file to the normal verification path.

@@ -142,10 +142,14 @@ def county_boundary(path, index_storage="sparse_file_array"):
     # Limit area assembly to the named administrative boundary.
     processor=osmium.FileProcessor(str(path)).with_locations(index_storage).with_areas(osmium.filter.TagFilter(('name','Monroe County')))
     processor.with_filter(osmium.filter.EntityFilter(osmium.osm.AREA)).with_filter(osmium.filter.TagFilter(('name','Monroe County')))
+    found=None
     for area in processor:
         if area.tags.get('boundary')=='administrative' and area.tags.get('admin_level')=='6':
             raw=wkb.loads(factory.create_multipolygon(area),hex=True)
-            if raw.covers(Point(*store.ORIGIN)): return geometry_project(raw)
+            if raw.covers(Point(*store.ORIGIN)):
+                found=raw;break
+    del processor  # close the reader and its on-disk index before the caller deletes it (Windows)
+    if found is not None: return geometry_project(found)
     raise ValueError('Monroe County administrative boundary missing from extract')
 
 def extract(path, boundary, progress=lambda *a:None, index_storage="sparse_file_array"):
@@ -274,11 +278,18 @@ def reconstruct(path,source,size,progress):
     for abandoned in store.ROOT.glob('index-*'):
         if abandoned.is_dir():shutil.rmtree(abandoned,ignore_errors=True)
     store.ensure_space(path.stat().st_size*4)
-    with tempfile.TemporaryDirectory(prefix='index-',dir=store.ROOT) as tmp:
+    # Not TemporaryDirectory: on Windows osmium can still hold its node-location index open
+    # when the block exits, and a failed cleanup must never fail a finished build.
+    tmp=Path(tempfile.mkdtemp(prefix='index-',dir=store.ROOT))
+    try:
         progress('finding county boundary',0)
         boundary=boundary_for(path,source['sha256'],tmp)
         progress('extracting',0)
-        return store.build(extract(path,boundary,progress,'sparse_file_array,'+str(Path(tmp)/'features.idx')),source,size,progress,boundary)
+        return store.build(extract(path,boundary,progress,'sparse_file_array,'+str(tmp/'features.idx')),source,size,progress,boundary)
+    finally:
+        import gc
+        gc.collect()  # release osmium readers/index handles before deleting their files
+        shutil.rmtree(tmp,ignore_errors=True)
 
 
 def prune_raw(keep):

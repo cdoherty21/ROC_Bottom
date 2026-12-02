@@ -31,6 +31,7 @@ Real data, real providers. `download.geofabrik.de` reset every connection from t
 |---|---|
 | Quick build, Finger Lakes extract (36,685,100 B, MD5 `6e3f567f…`) | 174,035 features, 55,171 chunks; 76 s end to end; peak RSS 272 MiB |
 | Accurate build, OSM France statewide extract (540,562,475 B, MD5 `3b12b0ab…`, data 2026-12-01T01:49Z) | 174,048 features, 55,180 chunks; boundary 3,579.46 km² |
+| Statewide reconstruction from local file (`--pbf`) | 403 s; peak RSS 2.6 GiB (includes memory-mapped osmium index pages); peak temporary disk 1.9 GiB; final snapshot 108 MiB |
 | Statewide vs regional | Identical county boundary; all 174,035 shared features byte-identical; regional missing 12 parts of relation 6518914 (Genesee Valley Greenway) and way 969552289 (flowline) |
 | Codex v0.4 reference (Geofabrik 2026-11-30) | 174,049 features, 55,216 chunks |
 | SIGKILL during statewide download at 158 MB | `.part` had 7,894 uncommitted bytes, truncated; resumed at exactly the committed byte 159,383,552; MD5 verified |

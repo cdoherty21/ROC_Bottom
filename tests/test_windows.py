@@ -41,12 +41,13 @@ class WindowsTests(unittest.TestCase):
                 self.assertTrue(store.lock_held())
             self.assertFalse(store.lock_held())
 
-    def test_atomic_write_replaces_open_for_read_file(self):
+    def test_atomic_write_retries_while_a_reader_holds_the_file(self):
+        import threading
         target = self.tmp / 'job.json'
         downloader.atomic_write(target, b'{"a":1}')
-        with open(target, 'rb'):
-            # Python opens files with FILE_SHARE_DELETE on Windows, so replacing a file being read works.
-            downloader.atomic_write(target, b'{"a":2}')
+        reader = open(target, 'rb')  # Windows refuses replace while this handle is open
+        threading.Timer(0.5, reader.close).start()
+        downloader.atomic_write(target, b'{"a":2}')  # succeeds via retries once the reader closes
         self.assertEqual(target.read_bytes(), b'{"a":2}')
 
     def test_bits_method_against_local_server(self):
@@ -58,7 +59,10 @@ class WindowsTests(unittest.TestCase):
             result = downloader.download(server.base + '/file.osm.pbf', dest, md5=MD5,
                                          policy=fast_policy(methods=('bits',), give_up_after=60, sleep=__import__('time').sleep))
         except downloader.DownloadError as exc:
-            self.skipTest(f'BITS unavailable in this session: {exc}')
+            # BITS refuses jobs from non-interactive service sessions without a logged-on user.
+            if any(code in str(exc) for code in ('0x800704DD', 'logged on', '0x80200010')):
+                self.skipTest(f'BITS unavailable in this session: {exc}')
+            raise
         self.assertEqual(result['method'], 'bits')
         self.assertEqual(dest.read_bytes(), DATA)
 

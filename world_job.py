@@ -123,6 +123,7 @@ def describe(job):
 # status as seen by Studio
 
 def status():
+    _reap()  # collect finished worker handles (avoids zombie processes on Linux/macOS)
     job = read_job()
     if not job:
         return {'state': 'idle'}

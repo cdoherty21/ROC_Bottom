@@ -84,7 +84,9 @@ class WorldTests(unittest.TestCase):
     def test_corrupt_membership_is_rejected(self):
         a=store.build([ROAD,BUILDING],{})
         path=self.root/'snapshots'/a['id']/'world.sqlite'
-        with sqlite3.connect(path) as db: db.execute('DELETE FROM membership WHERE chunk=?',('256:1:0',))
+        from contextlib import closing
+        with closing(sqlite3.connect(path)) as db:
+            db.execute('DELETE FROM membership WHERE chunk=?',('256:1:0',));db.commit()
         with self.assertRaisesRegex(ValueError,'integrity'):store.read_chunk(a['id'],'256:1:0')
     def test_local_snapshot_http_and_pinned_version(self):
         a=store.build([ROAD,BUILDING],{}); b=store.build([ROAD],{})
