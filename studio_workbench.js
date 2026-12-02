@@ -157,6 +157,8 @@ async function pollAudit(){
     if(r.state==='running')timer=setTimeout(pollAudit,1000);
   }catch(e){$('audit-summary').textContent=e.message;$('run-audit').disabled=false;}finally{auditInFlight=false;}
 }
-$('run-audit').onclick=async()=>{if($('run-audit').disabled)return;$('run-audit').disabled=true;$('audit-summary').textContent='Starting audit…';try{await json('/api/studio/audit',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});pollAudit();}catch(e){$('audit-summary').textContent=e.message;$('run-audit').disabled=false;}};
+async function runAudit(){if($('run-audit').disabled)return;$('run-audit').disabled=true;$('audit-summary').textContent='Starting audit…';try{await json('/api/studio/audit',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});pollAudit();}catch(e){$('audit-summary').textContent=e.message;$('run-audit').disabled=false;}}
+$('run-audit').onclick=runAudit;
 tab(['models','images','audit'].includes(query.get('tab'))?query.get('tab'):'models');
 refresh();
+if(query.get('tab')==='audit'&&query.get('run')==='1')runAudit();
