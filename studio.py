@@ -52,8 +52,8 @@ class Handler(BaseHTTPRequestHandler):
                 name,mime=STATIC[path]
                 return self.send_data((ROOT/name).read_bytes(), mime=mime)
             if path == "/api/world-regions":
-                data=(regions.folder()/"regions.json")
-                return self.send_data(data.read_bytes(),mime="application/json; charset=utf-8") if data.is_file() else self.send_data({"error":"Planning area not prepared; build the world first"},404)
+                data=ensure_regions()
+                return self.send_data(data,mime="application/json; charset=utf-8") if data else self.send_data({"error":"Planning-area map unavailable: "+(REGION_ERROR[0] or "not prepared")+". It is created automatically when the internet is available."},503)
             if path == "/api/detail/chunk":
                 cid=parse_qs(urlsplit(self.path).query).get("id",[""])[0]
                 if not CHUNK_RE.fullmatch(cid): return self.send_data({"error":"Invalid chunk ID"},400)
@@ -69,7 +69,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/snapshot":
                 query=parse_qs(urlsplit(self.path).query)
                 unchanged=query.get("known",[None])[0]==store.active() and store.active() is not None
-                return self.send_data({"unchanged":unchanged,"world":None if unchanged else store.manifest(), "snapshots":store.snapshots(), "profiles":store.PROFILES,"hardware":store.hardware(), "used":store.used(), "budget":store.BUDGET, "free":free_space(), "root":str(store.ROOT), "reference":reference.status(), "detail":detail.manifest(), "spawn3d":store.project(*detail.SPAWN) if store.active() else None, "job":jobs.status(), "sources":[{"id":s["id"],"label":s["label"],"quick":bool(s.get("quick"))} for s in acquisition.SOURCES]})
+                return self.send_data({"unchanged":unchanged,"world":None if unchanged else store.manifest(), "snapshots":store.snapshots(), "profiles":store.PROFILES,"hardware":store.hardware(), "used":store.used(), "budget":store.BUDGET, "free":free_space(), "root":str(store.ROOT), "reference":reference.status(), "detail":detail.manifest(), "spawn3d":store.project(*detail.SPAWN) if store.active() else None, "pipeline_version":store.PIPELINE_VERSION, "job":jobs.status(), "sources":[{"id":s["id"],"label":s["label"],"quick":bool(s.get("quick"))} for s in acquisition.SOURCES]})
             if path == "/api/job":
                 return self.send_data({"job":jobs.status()})
             if path == "/api/reference/chunk":
@@ -155,6 +155,26 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_data({"error":str(e)},502)
         finally:
             LOCK.release()
+
+REGION_LOCK = threading.Lock()
+REGION_ERROR = [None]
+
+def ensure_regions():
+    """Planning-area map layers. Prepared on first use (about 1.3 MB of public-domain Census files),
+    so the map is correct even before the world is rebuilt for the new area."""
+    path=regions.folder()/"regions.json"
+    current=regions.load()
+    if current and current.get("version")==regions.VERSION: return path.read_bytes()
+    with REGION_LOCK:
+        current=regions.load()
+        if not (current and current.get("version")==regions.VERSION):
+            try:
+                regions.prepare(policy=__import__("downloader").Policy(give_up_after=20,backoff_max=5))
+                REGION_ERROR[0]=None
+            except Exception as e:  # offline: keep any older layers rather than nothing
+                REGION_ERROR[0]=str(e)
+                return path.read_bytes() if path.is_file() else None
+    return path.read_bytes()
 
 def free_space():
     folder=store.ROOT

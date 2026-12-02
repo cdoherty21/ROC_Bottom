@@ -12,8 +12,9 @@ async function snapshotPost(route,body={}){
   return d;
 }
 
-let regionMap=null;
-async function loadRegions(){try{const r=await fetch('/api/world-regions');if(r.ok&&typeof RegionMap!=='undefined'){regionMap=new RegionMap(await r.json());if(snapshotData?.world)fitSnapshot();else draw();}}catch(e){}}
+let regionMap=null,lastOutdated=null;
+let regionsTried=0;
+async function loadRegions(){if(regionMap||Date.now()-regionsTried<30000)return;regionsTried=Date.now();try{const r=await fetch('/api/world-regions');if(r.ok&&typeof RegionMap!=='undefined'){regionMap=new RegionMap(await r.json());if(snapshotData?.world)fitSnapshot();else draw();}}catch(e){}}
 function drawChunks(){
   if(!snapshotData?.world)return;
   const m=snapshotData.world;ctx.save();
@@ -117,8 +118,9 @@ async function refreshSnapshot(){
     const dt=d.detail;el('detail-status').textContent=dt?`${dt.label}: ${dt.stats.measured.toLocaleString()} of ${dt.stats.buildings.toLocaleString()} buildings measured by LiDAR (${dt.lidar.year}) · ${dt.stats.trees.toLocaleString()} trees · ${dt.chunks.length} aerial photo tiles`:'3D detail not downloaded — the 3D view will use OpenStreetMap shapes and estimated heights.';
     el('detail-download').textContent=dt?'Re-measure downtown 3D detail':'Download downtown 3D detail';
     if(!m){el('empty').hidden=false;el('status').textContent='No county snapshot · Open Jobs to build the world';if(old){selectedChunk=null;selectedFeatures=[];stateFeatures=[];draw();}}
-    if(m&&m.id!==old&&!regionMap)loadRegions();
-    if(m&&m.id!==old){document.getElementById('status').textContent='Local world snapshot · '+m.created_at+' · OSM geometry; appearance unverified';selectedChunk=null;selectedFeatures=[];stateFeatures=[];el('chunk-zoom').disabled=true;el('chunk-info').textContent='Select a chunk on the map.';el('details').textContent='Zoom to a selected chunk and click a building to inspect its source.';fitSnapshot();}
+    if(!regionMap)loadRegions();
+    const outdated=!!m&&d.pipeline_version!=null&&m.pipeline_version!==d.pipeline_version;
+    if(m&&(m.id!==old||outdated!==lastOutdated)){lastOutdated=outdated;document.getElementById('status').textContent=outdated?'⚠ This saved world is the old Monroe County build, which included Lake Ontario. Open Jobs and press Build / update world to rebuild it for the Rochester planning area (Quick: about 2 minutes, no new download). It stays playable until then.':'Local world snapshot · '+m.created_at+' · OSM geometry; appearance unverified';document.getElementById('status').classList.toggle('warn',outdated);selectedChunk=null;selectedFeatures=[];stateFeatures=[];el('chunk-zoom').disabled=true;el('chunk-info').textContent='Select a chunk on the map.';el('details').textContent='Zoom to a selected chunk and click a building to inspect its source.';fitSnapshot();}
   }catch(e){el('snapshot-status').textContent='Cannot reach ROC Studio server: '+e.message+'. Is the console window still open?';el('job-indicator').textContent='Studio server unavailable';}
   finally{schedule(active);}
 }
