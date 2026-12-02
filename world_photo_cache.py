@@ -203,8 +203,17 @@ BASE_FIELDS = ("id","geometry","computed_geometry","captured_at","compass_angle"
 def camera_metadata(key, spawn, token, current=None):
     """Fetch pose fields separately from image bytes; preserve valid cached JPEGs."""
     fields = BASE_FIELDS + CAMERA_FIELDS
-    entity = asset_sources.request_json("https://graph.mapillary.com/" + key,
-        {"fields": ",".join(fields + (() if current else ("thumb_2048_url",)))}, token=token)
+    endpoint = "https://graph.mapillary.com/" + key
+    try:
+        entity = asset_sources.request_json(endpoint,
+            {"fields": ",".join(fields + (() if current else ("thumb_2048_url",)))}, token=token)
+    except HTTPError as exc:
+        # A provider field can be unavailable for a particular API version. Keep
+        # source collection usable, but do not fabricate calibration for projection.
+        if exc.code != 400:
+            raise
+        entity = asset_sources.request_json(endpoint,
+            {"fields": ",".join(BASE_FIELDS + (() if current else ("thumb_2048_url",)))}, token=token)
     if str(entity.get("id")) != key or not inside(entity, spawn):
         raise ValueError("Camera outside approved development boundary or location unavailable")
     return entity
@@ -215,7 +224,7 @@ def enrich(key, spawn, token):
     if not meta or meta.get("camera_metadata_checked"):
         return meta
     entity = camera_metadata(key, spawn, token, current=meta)
-    meta.update({k:entity[k] for k in CAMERA_FIELDS if k in entity})
+    meta.update({k:entity[k] for k in CAMERA_FIELDS + ("geometry","computed_geometry","compass_angle","computed_compass_angle") if k in entity})
     meta["camera_metadata_checked"] = True
     _, sidecar = paths(key)
     atomic_write(sidecar, json.dumps(meta,indent=1).encode("utf-8"))
