@@ -36,6 +36,7 @@ import world_streets as streets
 
 ROOT = Path(__file__).resolve().parent
 LOCK = threading.Lock()
+POST_LOCK = threading.Lock()  # serialize mutation admission
 VERSION = "0.8"
 STARTED_AT = time.time()
 SERVER = [None]
@@ -305,6 +306,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_data({"error":str(e)}, 500)
 
     def do_POST(self):
+        if not POST_LOCK.acquire(blocking=False):
+            return self.send_data({"error":"Another Studio request is in progress. Try again."},409)
+        try:
+            return self._do_POST()
+        finally:
+            POST_LOCK.release()
+
+    def _do_POST(self):
         # Require browser same-origin JSON request; no CORS or remote control.
         host = self.headers.get("Host","")
         origin = self.headers.get("Origin")
@@ -333,6 +342,8 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("Invalid reconstruction action")
             except (ValueError,TypeError,KeyError,OSError) as exc:
                 return self.send_data({"error":str(exc) if isinstance(exc,ValueError) else "Reconstruction data unavailable."},409)
+        if world_photo_cache.status()["state"] == "running" and route not in ("/api/studio/development/preview",):
+            return self.send_data({"error":"Finish the photo operation before changing world data or starting another job."},409)
         if world_reconstruction.status()["state"] == "running" and route not in ("/api/studio/development/preview",):
             return self.send_data({"error":"Finish the development pass before changing world data or starting another job."},409)
         if route in ("/api/studio/development/preview", "/api/studio/development/save"):
@@ -481,6 +492,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_data({"error":"Could not open the folder: "+str(e),"folder":str(folder)},500)
             return self.send_data({"opened":str(folder)})
         if route == "/api/system/update":
+            if world_photo_cache.status()["state"] == "running" or studio_audit.status()["state"] == "running":
+                return self.send_data({"error":"Finish the photo operation or audit before restarting Studio."},409)
             info=updater.check(updater.APP,fetch=False)
             if not info["available"]:
                 return self.send_data({"error":info["error"]},409)
