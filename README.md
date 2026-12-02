@@ -39,6 +39,21 @@ In ROC Studio, an **Update and restart** button appears at the top when a new ve
 Read [creative bible](docs/CREATIVE_BIBLE.md), [development roadmap](docs/ROADMAP.md) and [agent handoff](AGENTS.md). All map data is local; do not commit private assets or credentials. Map data © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). Check all source rights before distributing derived assets. The game will have original characters, content and local satire; no copied Rockstar assets.
 
 
+## World area (v0.7)
+
+The game world is the **Rochester Metropolitan Planning Area**: all of Monroe County plus the neighbouring Wayne, Ontario and Livingston County towns shown on the Genesee Transportation Council's planning-area map (39 towns, about 3,400 km² of land). Boundaries come from public-domain U.S. Census files clipped to the Lake Ontario shoreline, so the lake is not part of the playable grid. ROC Studio's overview and the in-game map follow that reference map: towns in white with their names, the 22 cities and villages (the centres to develop first) in yellow with bold outlines, county lines in black, lakes in blue, a legend, and the place name under the mouse. The 3D view shows a minimap, names your current town or village, and opens the full map with **M**. After updating from an older version, press **Jobs → Build / update world** once (Studio shows a banner until you do; Quick source: about 2 minutes).
+
+## Blender, QGIS and Unreal Engine 5 (v0.8)
+
+ROC Studio finds Blender and QGIS automatically (standard Windows installs, OSGeo4W, or set `ROC_BLENDER` / `ROC_QGIS`). In **Assets → Blender · QGIS · Unreal Engine 5**, pick downtown or any city or village and press **Export to Blender, QGIS and UE5**. It runs in the background like other jobs, then **Open export folder** shows:
+
+- `qgis/ROC_<area>.qgz` — styled QGIS project: aerial photos, terrain hillshade, buildings coloured by measured height, roads by class, trees, towns and city/village outlines, chunk grid. Data in `gis/world.gpkg` (EPSG:32618).
+- `terrain/dem.tif`, `hillshade.tif` (made by QGIS/GDAL) and `heightmap_r16.png` for a UE5 Landscape (scale and location values are in `ue5/manifest.json`).
+- `blender/ROC_<area>.blend` — one collection per 256 m chunk: LiDAR terrain with the aerial photo, buildings with facade materials and photo roofs, trees.
+- `ue5/*.fbx` per chunk (set `ROC_EXPORT_GLB=1` for `.glb` copies too; they embed textures, ~4 MB each) plus `ue5/roc_import_ue5.py`. In Unreal: enable the **Python Editor Script Plugin**, then **Tools → Execute Python Script** and choose that file. It imports every chunk with Nanite and complex collision and places each one at its real position (1 m = 100 units, north = −Y). The script has not yet been run inside Unreal; report anything it logs.
+
+Downtown has LiDAR heights, terrain and aerial photos; other areas currently export flat terrain with OpenStreetMap height estimates. The aerial photos are a local reference copy: do not ship them in a game build until their rights are reviewed. Facades are procedural placeholders.
+
 ## 3D downtown (v0.6)
 
 In ROC Studio's Assets tab, press **Download downtown 3D detail** once (about 70 MB, a few minutes; resumable like every other job), then **Launch 3D downtown**. You walk a basic third-person character around downtown Rochester, starting at the Liberty Pole:

@@ -51,6 +51,23 @@ Real data, real providers. `download.geofabrik.de` reset every connection from t
 
 Not yet validated: the user's own laptop (home network, Windows Defender, a signed-in desktop session), RunOnce after an actual reboot, and GPU profiling on the RTX 3090 workstation.
 
+## World area: Rochester planning area (v0.7)
+
+Why the old overview "glitched" over the lake: the OSM Monroe County relation follows the legal boundary to the international border in Lake Ontario, so ~45% of the 55,171 chunks were open water, and Studio drew every 256 m chunk as its own rectangle, which aliases into a moiré pattern at county zoom.
+
+`world_regions.py` downloads Census 2024 cartographic boundary files (county subdivisions and places, 1:500k, shoreline-clipped; ~1.3 MB) and TIGER 2024 area-water for counties 055/117/069/051. It keeps the 39 planning-area towns and the incorporated cities and villages at least 25% inside them (22, no CDPs), writes simplified layers to `regions.json` (~130 KiB) and the exact union to `area.wkb`. The world build clips to that union (3,406.9 km² of land) and validates that every town has roads. Real build (OSM France Finger Lakes extract, 2026-12-01): 273,940 features, 52,678 chunks, 113 s, peak RSS 268 MiB; rebuilding an old Monroe-only world reused the cached extract (101 s).
+
+## Blender / QGIS / UE5 export (v0.8)
+
+`devtools.py` detects Blender (`blender --version`) and QGIS (`qgis_process --version`, plus a PyQGIS interpreter: `python-qgis[-ltr].bat` on Windows, a system `python3.x` that imports `qgis.core` on Linux). `world_export.py` (job kind `export`, area = `downtown` or a planning-area centre ≤ 400 chunks):
+
+1. **ROC Engine:** GeoPackage via pyogrio; DEM as ESRI ASCII grid (2 m, absolute metres); UE5 heightmap PNG (16-bit, sizes 127…8129; Z scale = span_cm × 128 / 65535; location maps 0 to the lowest ground); aerial tiles + `.jgw`; procedural facade PNGs; `blender/input.json` with roofs clipped to each chunk (shapely) and each wall assigned to the chunk containing its midpoint.
+2. **QGIS (`qgis_process`, headless):** `gdal:translate` DEM → GeoTIFF, `gdal:hillshade`, `gdal:buildvirtualraster` + `gdal:translate` photo mosaic, then `tools/qgis_project.py` (PyQGIS) writes a styled `.qgz`. Steps are independent; failures become warnings.
+3. **Blender (`--background --factory-startup`):** `tools/blender_build.py` builds per-chunk terrain, buildings (5 facade materials + photo roof) and trees, saves the `.blend`, exports each chunk to FBX (`apply_scale_options=FBX_SCALE_UNITS`) with the chunk empty at the origin; GLB with `ROC_EXPORT_GLB=1`.
+4. **Unreal:** `tools/roc_import_ue5.py` imports with `FbxImportUI` (`build_nanite`), sets complex-as-simple collision, spawns actors at X = east×100, Y = −north×100. **Not yet run inside Unreal.**
+
+Validated December 2, 2026 with Blender 4.5.9 LTS and QGIS 3.34.4 (Linux): downtown export as a Studio job — 90 chunks, 1,950 buildings (1,846 LiDAR), 39,054 trees, 4.4 M triangles, `.blend`, 90 FBX, DEM/hillshade/mosaic GeoTIFFs and `.qgz`, 367 s; renders of the `.blend` (Eevee) and `.qgz` (PyQGIS) inspected. Village of Pittsford (43 chunks, OSM heights, flat) in 5 s.
+
 ## Downtown 3D detail (v0.6)
 
 `world_detail.py`, job kind `detail` (same persistent job machinery: pause, resume, cancel and restart recovery). Area `AREAS['downtown']` = lon -77.6230…-77.5950, lat 43.1480…43.1650 → 90 chunks of 256 m.
