@@ -211,11 +211,24 @@ el('mapillary-save').onclick = async () => {
   if (!input.value.trim()) { status.textContent = 'Paste your Mapillary client access token first.'; return; }
   button.disabled = true;
   try {
-    const r = await fetch('/api/mapillary/settings', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({token:input.value.trim()})});
-    const d = await r.json();
-    if (!r.ok) throw Error(d.error || 'Could not save token.');
+    const body = JSON.stringify({token:input.value.trim()});
+    // Retrying is safe: a save replaces the same local token atomically.
+    let r;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        r = await fetch('/api/mapillary/settings', {method:'POST', headers:{'Content-Type':'application/json'}, body, cache:'no-store'});
+        break;
+      } catch (error) {
+        if (attempt === 2) throw Error('ROC Studio could not be reached. Keep this tab open, start START-ROCBOTTOM.cmd, then press Save again.');
+        status.textContent = 'Waiting for ROC Studio to reconnect…';
+        await new Promise(resolve => setTimeout(resolve, 1000));
+      }
+    }
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw Error(d.error || ('Could not save token (HTTP ' + r.status + ').'));
+    if (d.configured !== true) throw Error('The running Studio version did not confirm the save. Update and restart Studio.');
     input.value = '';
-    status.textContent = 'Token saved locally. Ready for Mapillary research.';
+    status.textContent = 'Token saved locally. Mapillary access has not been tested yet.';
   } catch (e) {
     status.textContent = e.message;
   } finally {
