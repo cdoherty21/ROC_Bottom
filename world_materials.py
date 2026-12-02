@@ -10,12 +10,14 @@ ASSETS = {"road": "asphalt_02", "walk": "concrete_pavement_02",
 MAPS = {"color": "diff", "normal": "nor_gl", "rough": "rough"}
 
 def path_for(role, channel):
+    if role == "lighting" and channel == "hdr":
+        return store.ROOT / "materials" / "urban-lighting.hdr"
     if role not in ASSETS or channel not in MAPS:
         return None
     return store.ROOT / "materials" / (role + "-" + channel + ".jpg")
 
 def acquire(progress):
-    total = len(ASSETS) * len(MAPS)
+    total = len(ASSETS) * len(MAPS) + 1
     done = 0
     for role, asset in ASSETS.items():
         progress("downloading photographic materials", done, total)
@@ -32,4 +34,10 @@ def acquire(progress):
                 downloader.download(entry["url"], target, md5=entry.get("md5"), control=progress.control)
             done += 1
             progress("downloading photographic materials", done, total)
-    return {"material_maps": done, "provider": "Poly Haven", "license": "CC0"}
+    target=path_for("lighting","hdr")
+    if not target.is_file():
+        files=asset_sources.poly_haven("urban_street_01")
+        entry=files["hdri"]["1k"]["hdr"]
+        downloader.download(entry["url"],target,md5=entry.get("md5"),control=progress.control)
+    progress("downloading photographic materials",total,total)
+    return {"material_maps": done, "environment": "urban_street_01", "provider": "Poly Haven", "license": "CC0"}
