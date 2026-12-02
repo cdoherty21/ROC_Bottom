@@ -143,3 +143,18 @@ Keyboard controls remain available. Drag the canvas to pan the camera and double
 ## In-game world map and GPS
 
 Press **M**, click Map, or press **L1** on the controller (remappable under General controls). The GTA-inspired navigation interface uses the locally saved Rochester Metropolitan Planning Area boundaries and OpenStreetMap road graph. Towns, cities, villages and counties are labeled; zoom in for streets. Drag to pan, scroll to zoom, search for a town or street, or click a point to route to the nearest playable road. On controller, use the left stick to pan, right stick to zoom, Cross to set a waypoint at the center, Square to clear and Circle to close. The route appears in the street test and 3D minimap, with remaining distance, estimated travel time and automatic rerouting. Routes use connected public road segments and directional OSM tags, including one-way streets. Unavailable road coverage and disconnected destinations produce an explicit error. The initial graph is built on demand from the pinned local snapshot and cached in RAM. The prototype does not yet incorporate OSM turn-restriction relations, live traffic, or address-level geocoding. No external directions service is used.
+
+## Asset research sources
+
+ROC Studio → Assets → Asset research & materials opens downtown Mapillary imagery, Poly Haven, ambientCG and the official BlenderGIS installation resources. The first three are web services; BlenderGIS is an optional Blender add-on. Install its release ZIP from Blender Preferences → Add-ons → Install from Disk and enable it (check compatibility with your Blender version).
+
+For automated reference and material discovery, run these commands from the ROC Bottom checkout:
+
+```powershell
+py -3 tools/asset_sources.py polyhaven
+py -3 tools/asset_sources.py polyhaven --asset <asset-id>
+py -3 tools/asset_sources.py ambientcg brick
+py -3 tools/asset_sources.py mapillary -77.610 43.155 -77.607 43.158
+````
+
+Mapillary requires a developer client access token in the local `ROC_MAPILLARY_TOKEN` environment variable. Never commit or share the token. The command returns one small area's image metadata and does not download or redistribute the photos. Preserve image IDs, attribution, capture date and rights before creating building references. Poly Haven and ambientCG provide CC0 materials; reuse those materials across unique building models. Source tools are optional and don't change offline play or the existing Blender/QGIS export. Keep downloaded assets and research in the ignored `data/` folder.
