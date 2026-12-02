@@ -69,21 +69,22 @@ new ResizeObserver(resize).observe(canvas);
 function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909)) >>> 0) / 4294967296; }
 function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h >>> 0; }
 
-function facadeTexture(style) {
-  const c = document.createElement('canvas'); c.width = c.height = 256;
-  const g = c.getContext('2d'), r = rng(hash(style)); g.scale(2, 2);
+function facadeTexture(style, masonry = null) {
+  const c = document.createElement('canvas'); c.width = c.height = masonry ? 1024 : 256;
+  const g = c.getContext('2d'), r = rng(hash(style)); g.scale(c.width/128, c.height/128);
+  const background = color => { g.fillStyle=color; g.fillRect(0,0,128,128); if(masonry) g.drawImage(masonry,0,0,128,128); };
   const fill = (col, x, y, w, h) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
   const noise = (base, amp, n = 900) => { for (let i = 0; i < n; i++) { const v = (r() - 0.5) * amp; g.fillStyle = `rgba(${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${Math.abs(v)})`; g.fillRect(r() * 128, r() * 128, 2, 2); } };
   if (style === 'glass') {
     const grd = g.createLinearGradient(0, 0, 0, 128); grd.addColorStop(0, '#7f97ad'); grd.addColorStop(1, '#4b6175');
     fill(grd, 0, 0, 128, 128); fill('#a9b6bf', 0, 0, 128, 6); fill('#a9b6bf', 0, 0, 5, 128); fill('#6b7c88', 62, 0, 3, 128);
   } else if (style === 'concrete') {
-    fill('#b9b5ab', 0, 0, 128, 128); noise('#000', 0.08); fill('#3b4652', 14, 30, 100, 64); fill('#8b949b', 14, 30, 100, 4); fill('#a8a49a', 0, 108, 128, 20);
+    background('#b9b5ab'); if(!masonry) noise('#000', 0.08); fill('#3b4652', 14, 30, 100, 64); fill('#8b949b', 14, 30, 100, 4); fill('#a8a49a', 0, 108, 128, 20);
   } else if (style === 'stone') {
-    fill('#cdbb98', 0, 0, 128, 128); noise('#000', 0.1); fill('#e2d6bc', 22, 18, 84, 8); fill('#2f3a44', 30, 26, 68, 78); fill('#e2d6bc', 30, 26, 68, 4); fill('#e2d6bc', 62, 26, 4, 78);
+    background('#cdbb98'); if(!masonry) noise('#000', 0.1); fill('#e2d6bc', 22, 18, 84, 8); fill('#2f3a44', 30, 26, 68, 78); fill('#e2d6bc', 30, 26, 68, 4); fill('#e2d6bc', 62, 26, 4, 78);
   } else if (style === 'brick') {
-    fill('#8e4a36', 0, 0, 128, 128);
-    for (let y = 0; y < 128; y += 8) for (let x = (y / 8) % 2 ? -8 : 0; x < 128; x += 16) { g.fillStyle = `hsl(${12 + r() * 8},${38 + r() * 12}%,${30 + r() * 10}%)`; g.fillRect(x + 1, y + 1, 14, 6); }
+    background('#8e4a36');
+    if(!masonry) for (let y = 0; y < 128; y += 8) for (let x = (y / 8) % 2 ? -8 : 0; x < 128; x += 16) { g.fillStyle = `hsl(${12 + r() * 8},${38 + r() * 12}%,${30 + r() * 10}%)`; g.fillRect(x + 1, y + 1, 14, 6); }
     fill('#d8cfc0', 30, 22, 68, 6); fill('#2c3237', 34, 28, 60, 72); fill('#d8cfc0', 34, 28, 60, 4); fill('#d8cfc0', 62, 28, 4, 72); fill('#cfc4b2', 28, 100, 72, 6);
   } else { // house siding
     fill('#d9d4c7', 0, 0, 128, 128); for (let y = 0; y < 128; y += 9) fill('rgba(0,0,0,0.09)', 0, y, 128, 2);
@@ -222,6 +223,32 @@ function groundAt(x, y) {
 // Chunk meshes
 
 const loader = new THREE.TextureLoader();
+let photographicMaterials = 0;
+async function loadPhotographicMaterials() {
+  async function get(role, channel) {
+    try {
+      const t = await loader.loadAsync('/api/material?role='+role+'&channel='+channel);
+      t.colorSpace = channel==='color' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=anisotropy;
+      return t;
+    } catch { return null; }
+  }
+  await Promise.all([
+    ...[['road',ROAD],['walk',WALK]].map(async ([role,mat])=>{
+      const [color,normal,rough] = await Promise.all(['color','normal','rough'].map(ch=>get(role,ch)));
+      if(color){mat.map.dispose();mat.map=color;photographicMaterials++;}
+      if(normal){mat.normalMap=normal;mat.normalScale.set(.55,.55);}
+      if(rough)mat.roughnessMap=rough;
+      mat.needsUpdate=true;
+    }),
+    ...['brick','concrete','stone'].map(async role=>{
+      const photo=await get(role,'color');
+      if(!photo)return;
+      FACADE[role].map.dispose();FACADE[role].map=facadeTexture(role,photo.image);photo.dispose();
+      FACADE[role].needsUpdate=true;photographicMaterials++;
+    })
+  ]);
+}
 const chunks = new Map(); // id -> {group, colliders, ready}
 let world = null, stream = null, detail = null, detailSet = new Set();
 
@@ -623,7 +650,7 @@ function loop(now) {
     hudTime = 0;
     const built = [...chunks.values()].filter(c => c.group);
     $('where').textContent = regionMap ? `${nearestRoad()} · ${regionMap.describe(me.x, me.y)}` : nearestRoad();
-    $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR · Blender assets ${built.reduce((n,c)=>n+(c.exported||0),0)} · ${me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
+    $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR · Blender assets ${built.reduce((n,c)=>n+(c.exported||0),0)} · photo materials ${photographicMaterials}/5 · ${me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
     fpsFrames = 0; fpsTime = 0;
   }
   mapTime += dt; if (mapTime > 0.25) { mapTime = 0; drawMinimap(); }
@@ -639,10 +666,11 @@ async function start() {
   spawnPoint = d.spawn3d || world.spawn;
   if (detail?.stats?.ground_median != null) fallbackGround = detail.stats.ground_median - detail.elev_ref;
   $('sources').textContent = detail
-    ? `Geometry © OpenStreetMap contributors (ODbL) · Heights & terrain: USGS 3DEP LiDAR ${detail.lidar.year} (public domain) · Aerial photos: ${detail.ortho.credit} (local reference copy) · Facades and street markings are estimates`
+    ? `Geometry © OpenStreetMap contributors (ODbL) · Heights & terrain: USGS 3DEP LiDAR ${detail.lidar.year} (public domain) · Aerial photos: ${detail.ortho.credit} (local reference copy) · Facades and street markings are estimates · Powered by Poly Haven (CC0 materials)`
     : 'Geometry © OpenStreetMap contributors (ODbL) · Download downtown 3D detail in ROC Studio for LiDAR heights, terrain and aerial photos · Facades are placeholders';
   if (!detail) offerDetail();
   fetch('/api/world-regions').then(r => r.ok ? r.json() : null).then(data => { if (data && window.RegionMap) {regionMap = new window.RegionMap(data);gps.map=regionMap;} else $('minimap').hidden = true; }).catch(() => { $('minimap').hidden = true; });
+  await loadPhotographicMaterials();
   stream = new ChunkStream(world, {radius: QUALITY.radius, max_chunks: QUALITY.max_chunks, ram_mb: QUALITY.ram_mb, publish_ms: 200, streets: true}, () => {});
   resize();
   requestAnimationFrame(loop);
