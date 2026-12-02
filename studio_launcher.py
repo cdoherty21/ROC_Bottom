@@ -58,7 +58,8 @@ def start(root, port=PORT, timeout=90, clock=time.monotonic, sleep=time.sleep):
     while True:
         if not update_pending(root):
             if healthy(port):
-                webbrowser.open(f'http://127.0.0.1:{port}/')
+                if not webbrowser.open(f'http://127.0.0.1:{port}/'):
+                    raise RuntimeError(f'Studio is running, but the browser could not be opened. Open http://127.0.0.1:{port}/ manually.')
                 return
             if child is not None and child.poll() is not None:
                 # A competing launcher may have won the bind. Check health
