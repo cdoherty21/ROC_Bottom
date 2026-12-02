@@ -132,8 +132,8 @@ async function refreshSnapshot(){
     el('county-fit').disabled=!m;
     el('chunk-zoom').disabled=!selectedChunk||!m;
     el('launch-world').disabled=!m;el('launch-3d').disabled=!m;el('play-3d').disabled=!m;
-    const dt=d.detail;el('detail-status').textContent=dt?`${dt.label}: ${dt.stats.measured.toLocaleString()} of ${dt.stats.buildings.toLocaleString()} buildings measured by LiDAR (${dt.lidar.year}) · ${dt.stats.trees.toLocaleString()} trees · ${dt.chunks.length} aerial photo tiles`:'3D detail not downloaded — the 3D view will use OpenStreetMap shapes and estimated heights.';
-    el('detail-download').textContent=dt?'Re-measure downtown 3D detail':'Download downtown 3D detail';
+    const dt=d.detail;el('detail-status').textContent=dt?`${dt.label}: ${dt.stats.measured.toLocaleString()} of ${dt.stats.buildings.toLocaleString()} buildings measured by LiDAR (${dt.lidar.year}) · ${dt.stats.trees.toLocaleString()} trees · ${dt.stats.roof_profiles||0} fitted roofs · ${dt.chunks.length} aerial photo tiles`:'3D detail not downloaded — the 3D view will use OpenStreetMap shapes and estimated heights.';
+    el('detail-download').textContent=dt?(dt.version<2?'Fit LiDAR roof geometry (reuse downloads)':'Re-measure downtown 3D detail'):'Download downtown 3D detail';
     if(!m){el('empty').hidden=false;el('status').textContent='No county snapshot · Open Jobs to build the world';if(old){selectedChunk=null;selectedFeatures=[];stateFeatures=[];draw();}}
     if(!regionMap)loadRegions();
     const outdated=!!m&&d.pipeline_version!=null&&m.pipeline_version!==d.pipeline_version;
