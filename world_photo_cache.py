@@ -96,6 +96,26 @@ def discovered(cid):
     return None
 
 
+def batch_cursor(revision):
+    return root() / "batch-cursors" / (hashlib.sha256(revision.encode()).hexdigest() + ".json")
+
+
+def select_batch(ordered, missing, revision):
+    """Rotate over the stable candidate order, including already cached IDs."""
+    try:
+        last = json.loads(batch_cursor(revision).read_text(encoding="utf-8"))["last"]
+        offset = ordered.index(last) + 1
+    except (OSError, ValueError, KeyError, TypeError):
+        offset = 0
+    remaining = set(missing)
+    return [key for key in ordered[offset:] + ordered[:offset] if key in remaining][:LIMIT]
+
+
+def advance_batch(p, key):
+    """Record an attempted image so unavailable candidates cannot starve later ones."""
+    atomic_write(batch_cursor(p["area_revision"]), json.dumps({"last": key}).encode("utf-8"))
+
+
 def plan():
     d, spawn = scope()
     area, snapshot = d["active"], d["snapshot"]
@@ -151,8 +171,8 @@ def plan():
         else:
             missing.append(key)
     # Prefer images associated with more buildings, then stable IDs; no duplicate downloads.
-    missing.sort(key=lambda key: (-len(candidates[key]), key))
-    batch = missing[:LIMIT]
+    ordered = sorted(eligible, key=lambda key: (-len(candidates[key]), key))
+    batch = select_batch(ordered, missing, d["revision"])
     payload = {"snapshot": snapshot, "target": area["name"], "mode": area["mode"], "area_revision": d["revision"],
                "radius_m": RADIUS if area["mode"] == "spawn" else None,
                "spawn_lonlat": list(detail.SPAWN), "chunks": area["chunks"], "undiscovered_chunks": undiscovered,
@@ -263,6 +283,8 @@ def status():
 
 def work(p):
     try:
+        if not p["batch"]:
+            return
         token = asset_sources.mapillary_token()
         if not token:
             raise ValueError("Save the existing Mapillary token first")
@@ -290,6 +312,7 @@ def work(p):
                 STATE["done"] += 1
             if stop:
                 break
+            advance_batch(p, key)
     except Exception:
         with LOCK:
             STATE["errors"].append({"id": "", "reason": "Acquisition stopped; verify token, active snapshot and local storage."})

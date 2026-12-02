@@ -441,8 +441,11 @@ def work(p):
                 note("Mapillary image "+key+": HTTP "+str(e.code))
                 if e.code in (401,403,429):
                     break
-            except (ValueError,OSError,URLError):
+            except (ValueError,OSError,URLError) as e:
                 note("Image "+key+" unavailable or storage/coverage rejected.")
+                if (isinstance(e,ValueError) and "budget" in str(e).lower()) or (isinstance(e,OSError) and not isinstance(e,URLError)):
+                    break
+            photos.advance_batch(p,key)
             stage("Collecting missing images",i,len(p["batch"]))
         original_revision=p["area_revision"]
         p=photos.plan()

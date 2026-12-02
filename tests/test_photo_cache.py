@@ -69,6 +69,24 @@ class PhotoScopeTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 photos.plan()
 
+    def test_failed_batch_does_not_starve_later_images(self):
+        ordered = ["a", "b", "c", "d", "e"]
+        with patch.object(photos, "LIMIT", 2):
+            self.assertEqual(photos.select_batch(ordered, ordered, "area"), ["a", "b"])
+            photos.advance_batch({"area_revision": "area"}, "b")
+            self.assertEqual(photos.select_batch(ordered, ordered, "area"), ["c", "d"])
+            self.assertEqual(photos.select_batch(ordered, ["a", "d", "e"], "area"), ["d", "e"])
+            photos.advance_batch({"area_revision": "area"}, "e")
+            self.assertEqual(photos.select_batch(ordered, ["a", "d"], "area"), ["a", "d"])
+            self.assertEqual(photos.select_batch(ordered, ordered, "other"), ["a", "b"])
+
+    def test_empty_download_requires_no_token(self):
+        with patch.object(photos, "STATE", {"state":"running","errors":[],"done":0,"total":0}), \
+             patch.object(photos.asset_sources, "mapillary_token", return_value=None) as token:
+            photos.work({"batch":[]})
+            self.assertEqual(photos.STATE["state"], "complete")
+            token.assert_not_called()
+
     def test_cdn_host_allowlist(self):
         self.assertTrue(photos.safe_url("https://example.fbcdn.net/photo"))
         self.assertFalse(photos.safe_url("http://example.fbcdn.net/photo"))
