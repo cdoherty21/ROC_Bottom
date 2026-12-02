@@ -40,7 +40,8 @@ STATIC = {"/play3d":("play3d.html","text/html; charset=utf-8"),"/play3d.js":("pl
           "/vendor/three.module.min.js":("vendor/three.module.min.js","application/javascript; charset=utf-8"),
           "/region_map.js":("region_map.js","application/javascript; charset=utf-8"),
           "/gps.js":("gps.js","application/javascript; charset=utf-8"),
-          "/gps.css":("gps.css","text/css; charset=utf-8")}
+          "/gps.css":("gps.css","text/css; charset=utf-8"),
+          "/roc_hdr.js":("roc_hdr.js","application/javascript; charset=utf-8")}
 
 BUILDING_LOCK = threading.Lock()
 BUILDING_CACHE = {}
@@ -174,7 +175,7 @@ class Handler(BaseHTTPRequestHandler):
                 query = parse_qs(urlsplit(self.path).query)
                 file = world_materials.path_for(query.get("role", [""])[0], query.get("channel", [""])[0])
                 if file and file.is_file():
-                    return self.send_data(file.read_bytes(), mime="image/jpeg")
+                    return self.send_data(file.read_bytes(), mime="application/octet-stream" if file.suffix==".hdr" else "image/jpeg")
                 return self.send_data({"error":"Material not downloaded"}, 404)
             if path == "/api/game-buildings":
                 q = parse_qs(urlsplit(self.path).query)
