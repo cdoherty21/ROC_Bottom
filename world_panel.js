@@ -226,8 +226,25 @@ async function loadExportAreas(){
     populateExportAreas();}
   catch(e){el('export-status').textContent='Could not list export areas: '+e.message;}
 }
-function populateExportAreas(){const sel=el('export-area'),keep=sel.value;const visible=fullWorld()?exportAreas:exportAreas.filter(a=>a.id==='downtown');sel.replaceChildren(...visible.map(a=>new Option(a.label,a.id)));if(keep&&visible.some(a=>a.id===keep))sel.value=keep;else if(visible.some(a=>a.id==='downtown'))sel.value='downtown';renderExport();}
-function renderExport(){const a=exportAreas.find(x=>x.id===el('export-area').value);el('export-status').textContent=describeExport(a);el('export-open').disabled=!a?.last;el('export-run').disabled=controlBusy||!canBuildNow||!exportAreas.length;el('downtown-assets').disabled=controlBusy||!canBuildNow||!exportAreas.some(a=>a.id==='downtown');}
+function groupedExportAreas(areas,wide){
+  const local=areas.filter(a=>a.id==='downtown'||a.id==='park'||a.group==='rochester');
+  const regional=areas.filter(a=>!local.includes(a));
+  const ordered=[...local.filter(a=>a.id==='downtown'),...local.filter(a=>a.id!=='downtown')];
+  if(!wide)return [{label:'City of Rochester',areas:ordered.filter(a=>a.id==='downtown')}];
+  return [{label:'City of Rochester',areas:ordered},{label:'Surrounding towns and villages',areas:regional}];
+}
+function populateExportAreas(){
+  const sel=el('export-area'),keep=sel.value,groups=groupedExportAreas(exportAreas,fullWorld());
+  const visible=groups.flatMap(g=>g.areas);
+  sel.replaceChildren(...groups.filter(g=>g.areas.length).map(g=>{
+    const group=document.createElement('optgroup');group.label=g.label;
+    group.append(...g.areas.map(a=>new Option(a.label,a.id)));return group;
+  }));
+  if(keep&&visible.some(a=>a.id===keep))sel.value=keep;
+  else if(visible.some(a=>a.id==='downtown'))sel.value='downtown';
+  renderExport();
+}
+function renderExport(){const a=exportAreas.find(x=>x.id===el('export-area').value);el('export-status').textContent=describeExport(a);el('export-open').disabled=!a?.last;el('export-run').disabled=controlBusy||!canBuildNow||!a;el('downtown-assets').disabled=controlBusy||!canBuildNow||!exportAreas.some(a=>a.id==='downtown');}
 el('export-area').onchange=renderExport;
 el('export-run').onclick=action(()=>snapshotPost('export',{area:el('export-area').value}));
 el('refresh-research').onclick=action(()=>{showPane('jobs');return snapshotPost('research');});
@@ -280,5 +297,5 @@ el('update-check').onclick=()=>{el('update-status').textContent='Checking GitHub
 el('update-apply').onclick=el('update-btn').onclick=applyUpdate;
 checkUpdates(true);setInterval(()=>checkUpdates(false),15*60*1000);
 refreshSnapshot();loadRegions();
-if(typeof module!=='undefined')module.exports={describeJob,fmtBytes,fmtDuration,describeUpdate,describeTools,describeExport,focusChunks};
+if(typeof module!=='undefined')module.exports={describeJob,fmtBytes,fmtDuration,describeUpdate,describeTools,describeExport,focusChunks,groupedExportAreas};
 
