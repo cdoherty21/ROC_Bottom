@@ -65,6 +65,19 @@ class WorldTests(unittest.TestCase):
         with patch.object(acquire,'resolve',return_value=info),patch.object(acquire,'fetch',side_effect=AssertionError('downloaded')):
             result=acquire.run()
         self.assertTrue(result['reused']);self.assertEqual(result['id'],a['id'])
+    def test_fallback_mirror_with_older_data_never_downgrades(self):
+        a=store.build([ROAD],{'md5':'a'*32,'source_date':'2026-12-01T21:20:00Z'})
+        def resolve(source,*args):
+            if source['id']=='geofabrik-new-york':raise downloader.DownloadError('Provider is busy (HTTP 429)','wait')
+            return {'remote':None,'md5':'b'*32,'local':'f','url':'u','source_date':'2026-12-01T01:49:10Z','size':1}
+        with patch.object(acquire,'resolve',side_effect=resolve),patch.object(acquire,'fetch',side_effect=AssertionError('downloaded older data')):
+            result=acquire.run()
+        self.assertTrue(result['reused']);self.assertEqual(store.active(),a['id'])
+    def test_quick_world_upgrades_to_statewide_with_same_date(self):
+        store.build([ROAD],{'md5':'a'*32,'source_date':'2026-12-01T01:49:10Z','caveat':'regional'})
+        info={'remote':None,'md5':'b'*32,'local':'f','url':'u','source_date':'2026-12-01T01:49:10Z','size':1}
+        with patch.object(acquire,'resolve',return_value=info),patch.object(acquire,'fetch',return_value=(self.root/'f.pbf',{'sha256':'c','md5':'b'*32})),patch.object(acquire,'reconstruct',return_value={'id':'upgraded'}),patch.object(acquire,'prune_raw'):
+            self.assertEqual(acquire.run()['id'],'upgraded')
     def test_mirror_fallback_after_incomplete_boundary(self):
         calls=[]
         def resolve(source,*a):

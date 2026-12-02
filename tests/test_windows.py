@@ -21,18 +21,27 @@ class WindowsTests(unittest.TestCase):
 
     def test_runonce_logon_resume_entry(self):
         import winreg
-        with patch.object(store, 'ROOT', self.tmp), patch.dict(os.environ, {'ROC_NO_LOGON_RESUME': ''}):
-            self.assertTrue(jobs.register_runonce('county', 'osmfr-new-york'))
-            try:
-                with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Windows\CurrentVersion\RunOnce') as key:
+        path = r'Software\Microsoft\Windows\CurrentVersion\RunOnce'
+        try:  # INSTALL.ps1 runs these tests: keep a real pending resume entry intact
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, path) as key:
+                existing = winreg.QueryValueEx(key, jobs.RUNONCE_NAME)[0]
+        except OSError:
+            existing = None
+        try:
+            with patch.object(store, 'ROOT', self.tmp), patch.dict(os.environ, {'ROC_NO_LOGON_RESUME': ''}):
+                self.assertTrue(jobs.register_runonce('county', 'osmfr-new-york'))
+                with winreg.OpenKey(winreg.HKEY_CURRENT_USER, path) as key:
                     value, _ = winreg.QueryValueEx(key, jobs.RUNONCE_NAME)
                 self.assertIn('world_acquire.py', value)
                 self.assertIn('--job county', value)
                 self.assertIn('--source osmfr-new-york', value)
                 self.assertIn(str(self.tmp), value)
-            finally:
                 self.assertTrue(jobs.unregister_runonce())
-            self.assertFalse(jobs.unregister_runonce())
+                self.assertFalse(jobs.unregister_runonce())
+        finally:
+            if existing is not None:
+                with winreg.CreateKey(winreg.HKEY_CURRENT_USER, path) as key:
+                    winreg.SetValueEx(key, jobs.RUNONCE_NAME, 0, winreg.REG_SZ, existing)
 
     def test_lock_is_exclusive_across_handles(self):
         with patch.object(store, 'ROOT', self.tmp):

@@ -33,7 +33,8 @@ LICENSE='ODbL 1.0; © OpenStreetMap contributors; https://www.openstreetmap.org/
 # ("Quick" in Studio) or as the last resort when every statewide mirror fails.
 SOURCES=[
     {'id':'geofabrik-new-york','label':'Geofabrik New York State extract',
-     'url':'https://download.geofabrik.de/north-america/us/new-york-latest.osm.pbf','dated':r'new-york-\d{6}\.osm\.pbf$'},
+     'url':'https://download.geofabrik.de/north-america/us/new-york-latest.osm.pbf','dated':r'new-york-\d{6}\.osm\.pbf$',
+     'state':'https://download.geofabrik.de/north-america/us/new-york-updates/state.txt'},
     {'id':'osmfr-new-york','label':'OpenStreetMap France New York State extract',
      'url':'https://download.openstreetmap.fr/extracts/north-america/us-northeast/new-york.osm.pbf',
      'state':'https://download.openstreetmap.fr/extracts/north-america/us-northeast/new-york.state.txt'},
@@ -238,6 +239,31 @@ def _current(previous, size, md5=None, sha256=None):
     return bool((md5 and src.get('md5')==md5) or (sha256 and src.get('sha256')==sha256))
 
 
+def _data_time(value):
+    """OSM data timestamp (ISO from state.txt, or an HTTP date) as aware UTC datetime."""
+    from datetime import datetime,timezone
+    from email.utils import parsedate_to_datetime
+    if not value: return None
+    try: return datetime.fromisoformat(str(value).replace('Z','+00:00')).astimezone(timezone.utc)
+    except ValueError: pass
+    try: return parsedate_to_datetime(value).astimezone(timezone.utc)
+    except (TypeError,ValueError,IndexError): return None
+
+
+def _not_newer(previous, info, candidate):
+    """True when this candidate would not improve the saved world, so it must not replace it.
+
+    Prevents a fallback mirror with older data (used while the preferred mirror is
+    unreachable or rate limiting) from downgrading a newer snapshot.  Upgrading a
+    Quick regional world to a statewide one is always allowed.
+    """
+    if not previous or previous.get('size')!=store.SIZE or previous.get('pipeline_version')!=store.PIPELINE_VERSION: return False
+    src=previous.get('source',{})
+    if src.get('caveat') and not candidate.get('quick'): return False
+    new,old=_data_time(info.get('source_date')),_data_time(src.get('source_date'))
+    return bool(new and old and new<=old)
+
+
 def _run(path,size,progress,control,on_status,source_id):
     previous=store.manifest()
     if path:
@@ -252,7 +278,7 @@ def _run(path,size,progress,control,on_status,source_id):
         try:
             progress('checking source',0)
             info=resolve(candidate,None,control,on_status)
-            if _current(previous,size,md5=info['md5']):
+            if _current(previous,size,md5=info['md5']) or (size==store.SIZE and _not_newer(previous,info,candidate)):
                 progress('already current',previous['feature_count']);return {**previous,'reused':True}
             file,source=fetch(info,candidate,progress,control,on_status)
             if _current(previous,size,sha256=source['sha256']):

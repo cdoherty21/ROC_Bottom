@@ -35,6 +35,12 @@ def main():
     def log(*a):
         print(time.strftime('%H:%M:%S'), *a, flush=True)
 
+    def fail(message):
+        log_file = jobs.log_path()
+        if log_file.exists():
+            print('--- worker log tail ---\n' + log_file.read_text(encoding='utf-8', errors='replace')[-6000:], flush=True)
+        raise SystemExit(message)
+
     def wait(pred, timeout, what):
         end = time.time() + timeout
         while time.time() < end:
@@ -42,9 +48,9 @@ def main():
             if pred(st):
                 return st
             if st.get('state') == 'failed':
-                raise SystemExit('job failed: ' + json.dumps(st))
+                fail('job failed: ' + json.dumps(st))
             time.sleep(0.5)
-        raise SystemExit(f'timeout waiting for {what}: ' + json.dumps(jobs.status()))
+        fail(f'timeout waiting for {what}: ' + json.dumps(jobs.status()))
 
     log('root', root)
     t0 = time.time()
@@ -69,7 +75,8 @@ def main():
     # Second build must reuse the saved world without downloading.
     jobs.spawn('county', args.source)
     st = wait(lambda s: s.get('state') == 'complete', 600, 'reuse')
-    assert st['result']['reused'] is True, st
+    if st['result']['reused'] is not True:
+        fail('second build did not reuse the saved world: ' + json.dumps(st))
     assert store.active() == meta['id']
     log('second build reused the saved world')
     # Studio API serves chunks from disk.
