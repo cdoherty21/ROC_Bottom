@@ -6,7 +6,7 @@ import world_store as store
 from tools import asset_sources
 
 ASSETS = {"road": "asphalt_02", "walk": "concrete_pavement_02",
-          "brick": "red_brick", "concrete": "concrete_wall_009", "stone": "concrete_brick_wall_001"}
+          "brick": "red_brick", "concrete": "concrete_wall_009", "stone": "concrete_brick_wall_001", "bark": "tree_bark_03"}
 MAPS = {"color": "diff", "normal": "nor_gl", "rough": "rough"}
 
 def path_for(role, channel):
