@@ -18,6 +18,7 @@ import world_job as jobs
 import world_detail as detail
 import world_regions as regions
 import updater
+import studio_launcher
 import devtools
 import world_materials
 import world_facades
@@ -325,6 +326,8 @@ class Handler(BaseHTTPRequestHandler):
         if host not in (f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}") or (origin and origin != "http://"+host):
             return self.send_data({"error":"Local origin required"}, 403)
         route = urlsplit(self.path).path
+        if studio_launcher.update_pending(store.ROOT):
+            return self.send_data({"error":"Studio is updating and restarting. Wait for it to reconnect before starting another operation."},409)
         if route in ("/api/studio/reconstruction/start", "/api/studio/reconstruction/approve", "/api/studio/reconstruction/retry"):
             if origin != "http://" + host or self.headers.get("Content-Type") != "application/json":
                 return self.send_data({"error":"Local origin required"},403)
@@ -505,8 +508,18 @@ class Handler(BaseHTTPRequestHandler):
             cmd=[sys.executable,str(updater.APP/"updater.py"),"--port",str(self.server.server_port),"--root",str(store.ROOT)]
             if jobs.worker_alive(): cmd.append("--no-install")  # never replace packages a running world job has loaded
             flags=(subprocess.DETACHED_PROCESS|subprocess.CREATE_NEW_PROCESS_GROUP|subprocess.CREATE_NO_WINDOW) if os.name=="nt" else 0
-            subprocess.Popen(cmd,cwd=str(updater.APP),stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
-                             creationflags=flags,start_new_session=(os.name!="nt"))
+            marker=store.ROOT/studio_launcher.UPDATE_MARKER
+            if studio_launcher.update_pending(store.ROOT):
+                return self.send_data({"error":"An update is already in progress."},409)
+            try:
+                marker.parent.mkdir(parents=True,exist_ok=True)
+                marker.touch()
+                subprocess.Popen(cmd,cwd=str(updater.APP),stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
+                                 creationflags=flags,start_new_session=(os.name!="nt"))
+            except OSError as exc:
+                try: marker.unlink(missing_ok=True)
+                except OSError: pass
+                return self.send_data({"error":"Could not start the updater: "+str(exc)},500)
             if SERVER[0] is not None: threading.Timer(0.8,SERVER[0].shutdown).start()
             return self.send_data({"restarting":True,"started_at":STARTED_AT},202)
         if route == "/api/snapshot/detail":
@@ -623,6 +636,12 @@ def main():
         if updated: print("Update: "+(updated.get("error") or " ".join(updated.get("messages",[])) or "done"))
         resumed=jobs.resume_interrupted()
         if resumed: print("Resuming the unfinished world job from its saved progress.")
+        if os.name=="nt" and not os.environ.get("CI") and args.port==studio_launcher.PORT:
+            try:
+                if not studio_launcher.install_shortcut(store.ROOT,args.port):
+                    print("Desktop shortcut was not created; use the manual launcher if needed.")
+            except (OSError, subprocess.SubprocessError) as exc:
+                print("Desktop shortcut setup failed: "+str(exc))
         if not args.no_browser:
             threading.Timer(0.4,lambda:webbrowser.open(address)).start()
         try:
