@@ -1,6 +1,7 @@
 // ROC Bottom 3D street test: streamed county chunks + downtown LiDAR/aerial detail, third-person character.
 // World coordinates are metres east (x) / north (y) of the ROC origin; Three.js uses x east, y up, z south.
 import * as THREE from '/vendor/three.module.min.js';
+import {decodeHDR} from '/roc_hdr.js';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -45,7 +46,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(viewDistance + 200, 32, 16),
 sky.renderOrder = -1;
 scene.add(sky);
 
-scene.add(new THREE.HemisphereLight(0xf2f3f0, 0x9b9383, 1.7));
+const ambientLight=new THREE.HemisphereLight(0xf2f3f0, 0x9b9383, 1.7); scene.add(ambientLight);
 const sun = new THREE.DirectionalLight(0xfff5e6, 2.2);
 const SUN_DIR = new THREE.Vector3(-0.45, 0.8, 0.4).normalize(); // afternoon sun from the south-west
 sun.castShadow = true;
@@ -241,7 +242,24 @@ function groundAt(x, y) {
 // Chunk meshes
 
 const loader = new THREE.TextureLoader();
-let photographicMaterials = 0;
+let photographicMaterials = 0, environmentReady = false;
+async function loadUrbanLighting(){
+  try{
+    const response=await fetch('/api/material?role=lighting&channel=hdr');
+    if(!response.ok)return;
+    const {width,height,rgba}=decodeHDR(await response.arrayBuffer());
+    const half=Uint16Array.from(rgba,THREE.DataUtils.toHalfFloat);
+    const source=new THREE.DataTexture(half,width,height,THREE.RGBAFormat,THREE.HalfFloatType);
+    source.colorSpace=THREE.LinearSRGBColorSpace;
+    source.mapping=THREE.EquirectangularReflectionMapping;
+    source.needsUpdate=true;
+    const generator=new THREE.PMREMGenerator(renderer);
+    const environment=generator.fromEquirectangular(source);
+    scene.environment=environment.texture;
+    scene.environmentIntensity=.75;ambientLight.intensity=.8;sun.intensity=1.7;
+    source.dispose();generator.dispose();environmentReady=true;
+  }catch(error){console.warn('Local lighting environment unavailable',error);}
+}
 async function loadPhotographicMaterials() {
   async function get(role, channel) {
     try {
@@ -684,7 +702,7 @@ function loop(now) {
     hudTime = 0;
     const built = [...chunks.values()].filter(c => c.group);
     $('where').textContent = regionMap ? `${nearestRoad()} · ${regionMap.describe(me.x, me.y)}` : nearestRoad();
-    $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR · Blender assets ${built.reduce((n,c)=>n+(c.exported||0),0)} · photo materials ${photographicMaterials}/6 · ${me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
+    $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR · Blender assets ${built.reduce((n,c)=>n+(c.exported||0),0)} · photo materials ${photographicMaterials}/6${environmentReady?' · HDR lighting':''} · ${me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
     fpsFrames = 0; fpsTime = 0;
   }
   mapTime += dt; if (mapTime > 0.25) { mapTime = 0; drawMinimap(); }
@@ -704,7 +722,7 @@ async function start() {
     : 'Geometry © OpenStreetMap contributors (ODbL) · Download downtown 3D detail in ROC Studio for LiDAR heights, terrain and aerial photos · Facades are placeholders';
   if (!detail) offerDetail();
   fetch('/api/world-regions').then(r => r.ok ? r.json() : null).then(data => { if (data && window.RegionMap) {regionMap = new window.RegionMap(data);gps.map=regionMap;} else $('minimap').hidden = true; }).catch(() => { $('minimap').hidden = true; });
-  await loadPhotographicMaterials();
+  await Promise.all([loadPhotographicMaterials(),loadUrbanLighting()]);
   stream = new ChunkStream(world, {radius: QUALITY.radius, max_chunks: QUALITY.max_chunks, ram_mb: QUALITY.ram_mb, publish_ms: 200, streets: true}, () => {});
   resize();
   requestAnimationFrame(loop);
