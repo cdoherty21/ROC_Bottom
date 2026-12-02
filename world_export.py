@@ -189,9 +189,11 @@ def collect(area, progress=lambda *a: None):
         if i % 20 == 0:
             progress('collecting world data', i, len(chunks))
     heights = {}
+    roof_profiles = {}
     for c in per_chunk.values():
         if c['detail']:
             heights.update(c['detail']['heights'])
+            roof_profiles.update(c['detail'].get('roof_profiles',{}))
     # Building solids (exact geometry, oriented: outer CCW / holes CW).
     solids = {}
     for fid, f in features.items():
@@ -207,7 +209,7 @@ def collect(area, progress=lambda *a: None):
         h = float(m[0]) if m and m[0] is not None else float(f.get('height_m') or 6)
         base = float(m[1]) if m else 0.0
         solids[fid] = {'poly': orient(poly, 1.0), 'height': h, 'base': base, 'src': 'lidar' if m and m[2] == 'lidar' else 'osm',
-                       'style': style_for(f, h), 'name': f.get('name'), 'feature': f}
+                       'style': style_for(f, h), 'name': f.get('name'), 'feature': f, 'roof_profile': roof_profiles.get(fid)}
     return {'area': area, 'label': label, 'snapshot': snapshot, 'size': size, 'chunks': chunks, 'features': features,
             'per_chunk': per_chunk, 'solids': solids, 'detail': det}
 
@@ -399,7 +401,18 @@ def blender_input(pkg, ortho, textures, path):
                     run += L
             roofs = []
             piece = poly if record else poly.intersection(cell)
-            for p in regions._polygons(piece):
+            profile=s.get('roof_profile')
+            roof_pieces=[piece]
+            if profile and profile.get('hinge'):
+                from shapely.geometry import LineString
+                from shapely.ops import split
+                ox,oy=profile['origin']; nx,ny,ridge,_=profile['hinge']
+                rx,ry=ox+nx*ridge,oy+ny*ridge
+                extent=max(poly.bounds[2]-poly.bounds[0],poly.bounds[3]-poly.bounds[1])*4+10
+                line=LineString([(rx-ny*extent,ry+nx*extent),(rx+ny*extent,ry-nx*extent)])
+                if piece.geom_type=='Polygon':
+                    roof_pieces=list(split(piece,line).geoms)
+            for p in (p for roof_piece in roof_pieces for p in regions._polygons(roof_piece)):
                 if p.area < 0.05:
                     continue
                 from shapely.geometry.polygon import orient
@@ -408,6 +421,7 @@ def blender_input(pkg, ortho, textures, path):
             if walls or roofs:
                 entry['buildings'].append({'id': fid, 'base': round(s['base'], 2), 'top': round(s['base'] + s['height'], 2),
                                            'style': s['style'], 'walls': walls, 'roofs': roofs, 'asset': record,
+                                           'roof_profile': dict(profile,origin=[profile['origin'][0]-x0,profile['origin'][1]-y0]) if profile else None,
                                            'reviewed_facades': reviewed.get(fid, []) if record else [],
                                            'scan': scans.get(fid) if record and scans.get(fid,{}).get('snapshot')==pkg['snapshot'] else None})
         entry['streets'] = streets.cached(pkg['snapshot'], {'id': cid, 'hash': info['hash'],
@@ -508,7 +522,7 @@ def _export(area, progress):
         'terrain': terrain, 'gpkg_layers': layers, 'tools': steps,
         'building_assets': pkg.get('building_catalog', {}).get('counts'),
         'counts': {'chunks': len(pkg['chunks']), 'buildings': len(pkg['solids']),
-                   'lidar_buildings': sum(1 for s in pkg['solids'].values() if s['src'] == 'lidar'), 'aerial_tiles': len(ortho), 'scans': steps.get('blender',{}).get('scans',0)},
+                   'lidar_buildings': sum(1 for s in pkg['solids'].values() if s['src'] == 'lidar'), 'aerial_tiles': len(ortho), 'scans': steps.get('blender',{}).get('scans',0), 'roof_profiles': sum(bool(s.get('roof_profile')) for s in pkg['solids'].values())},
         'provenance': {'geometry': 'OpenStreetMap contributors, ODbL 1.0 (attribution and share-alike apply to derived databases)',
                        'heights_terrain_trees': 'USGS 3DEP LiDAR 2018 (public domain); estimates, not survey-verified' if pkg['detail'] else 'OpenStreetMap estimates',
                        'aerial_photos': 'NYS ITS Geospatial Services orthoimagery; local reference only, redistribution rights not reviewed - do not ship in a game build' if ortho else None,
