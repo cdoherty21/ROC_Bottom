@@ -508,7 +508,7 @@ def _export(area, progress):
         'terrain': terrain, 'gpkg_layers': layers, 'tools': steps,
         'building_assets': pkg.get('building_catalog', {}).get('counts'),
         'counts': {'chunks': len(pkg['chunks']), 'buildings': len(pkg['solids']),
-                   'lidar_buildings': sum(1 for s in pkg['solids'].values() if s['src'] == 'lidar'), 'aerial_tiles': len(ortho)},
+                   'lidar_buildings': sum(1 for s in pkg['solids'].values() if s['src'] == 'lidar'), 'aerial_tiles': len(ortho), 'scans': steps.get('blender',{}).get('scans',0)},
         'provenance': {'geometry': 'OpenStreetMap contributors, ODbL 1.0 (attribution and share-alike apply to derived databases)',
                        'heights_terrain_trees': 'USGS 3DEP LiDAR 2018 (public domain); estimates, not survey-verified' if pkg['detail'] else 'OpenStreetMap estimates',
                        'aerial_photos': 'NYS ITS Geospatial Services orthoimagery; local reference only, redistribution rights not reviewed - do not ship in a game build' if ortho else None,
