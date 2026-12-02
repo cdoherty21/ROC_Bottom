@@ -55,3 +55,20 @@ def save(snapshot, cid, b, wall_index, encoded, source):
     records[key]=item
     downloader.atomic_write(root()/"index.json",json.dumps(records,indent=1).encode())
     return item
+
+
+def spawn_candidates(buildings, spawn, radius=160):
+    """Review workspace filter, not a claim of facade visibility or reconstruction coverage."""
+    x, y = spawn
+    result = []
+    for building in buildings:
+        try:
+            size, cx, cy = map(int, building["owner_chunk"].split(":"))
+            if size <= 0:
+                continue
+        except (KeyError, TypeError, ValueError, AttributeError):
+            continue
+        if (cx * size <= x + radius and (cx + 1) * size >= x - radius
+                and cy * size <= y + radius and (cy + 1) * size >= y - radius):
+            result.append(building)
+    return result
