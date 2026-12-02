@@ -226,55 +226,17 @@ const chunks = new Map(); // id -> {group, colliders, ready}
 let world = null, stream = null, detail = null, detailSet = new Set();
 
 async function detailFor(id) {
-  const buildings = await fetch('/api/building-detail?snapshot='+encodeURIComponent(world.id)+'&id='+encodeURIComponent(id)).then(r=>r.ok?r.json():[]).catch(()=>[]);
-  if (!detailSet.has(id)) return {data: null, texture: null, buildings};
+  const game = await fetch('/api/game-buildings?snapshot='+encodeURIComponent(world.id)+'&id='+encodeURIComponent(id)).then(r=>r.ok?r.json():null).catch(()=>null);
+  if (!detailSet.has(id)) return {data: null, texture: null, game};
   const [data, texture] = await Promise.all([
     fetch('/api/detail/chunk?id=' + encodeURIComponent(id)).then(r => r.ok ? r.json() : null).catch(() => null),
     loader.loadAsync('/api/detail/ortho?id=' + encodeURIComponent(id)).catch(() => null)]);
   if (texture) { texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = anisotropy; texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping; }
-  return {data, texture, buildings};
+  return {data, texture, game};
 }
 
 const trimMaterial = new THREE.MeshStandardMaterial({color:0xaaa599,roughness:.65});
 const glassMaterial = new THREE.MeshStandardMaterial({color:0x405461,roughness:.24});
-const detailBox = new THREE.BoxGeometry(1,1,1);
-function addExportDetails(group, buildings, x0, y0) {
-  const batches = [[], []], transform = new THREE.Object3D();
-  for (const b of buildings) {
-    const [bay, floor] = BAY[b.style] || BAY.concrete;
-    for(const [ax,ay,bx,by] of b.walls){
-      const dx=bx-ax, dy=by-ay, length=Math.hypot(dx,dy);
-      if(length<.8) continue;
-      const tx=dx/length, ty=dy/length;
-      function panel(batch,u,width,z,height,depth){
-        if(width<=0 || height<=0) return;
-        transform.position.set(x0+ax+tx*u+ty*depth/2,z,-(y0+ay+ty*u-tx*depth/2));
-        transform.rotation.y=Math.atan2(dy,dx);
-        transform.scale.set(width,height,depth);
-        transform.updateMatrix(); batches[batch].push(transform.matrix.clone());
-      }
-      panel(0,length/2,length,b.top-.125,.25,.14);
-      const n=Math.min(100,Math.max(1,Math.round(length/bay))), pitch=length/n;
-      for(let i=0;i<n;i++){
-        const u=(i+.5)*pitch, width=pitch*.64;
-        for(let j=0;j<Math.min(3,Math.floor((b.top-b.base)/floor));j++){
-          const z=b.base+j*floor+floor/2+.05, h=floor-1.2;
-          panel(0,u,width,z,h,.12);
-          panel(1,u,width-.18,z,h-.18,.14);
-        }
-        if(['the metropolitan','xerox tower'].includes(b.landmark))
-          panel(0,i*pitch+.085,.17,(b.base+b.top)/2,b.top-b.base,.32);
-      }
-    }
-  }
-  batches.forEach((matrices,i)=>{
-    if(!matrices.length)return;
-    const mesh=new THREE.InstancedMesh(detailBox,i?glassMaterial:trimMaterial,matrices.length);
-    matrices.forEach((m,n)=>mesh.setMatrixAt(n,m));
-    mesh.receiveShadow=true; group.add(mesh);
-  });
-}
-
 function buildChunk(id, features, d, streets) {
   const [size, cx, cy] = id.split(':').map(Number), x0 = cx * size, y0 = cy * size, x1 = x0 + size, y1 = y0 + size;
   const group = new THREE.Group(); group.name = id;
@@ -393,12 +355,14 @@ function buildChunk(id, features, d, streets) {
   // Buildings: walls owned by the chunk containing each edge midpoint; roofs clipped to the chunk square.
   const walls = Object.fromEntries(STYLES.map(s => [s, new Builder()])), roofs = new Builder(), colliders = [];
   const heights = d.data?.heights || {};
+  const exportedIds = new Set(d.game?.ids || []);
   for (const f of features) {
     if (f.kind !== 'building') continue;
     const rs = rings(f); if (!rs.length) continue;
     const m = heights[f.id];
     const height = m?.[0] ?? f.height_m ?? 6;
     const base = m ? m[1] : groundAt(rs[0][0][0], rs[0][0][1]);
+    if (exportedIds.has(f.id)) { colliders.push({f,rings:rs,box:bbox(rs[0]),top:base+height,base}); continue; }
     const top = base + height, bottom = base - 4; // walls continue below grade so slopes never show a gap
     const style = styleFor(f, height), [bw, bh] = BAY[style], col = tint(f), wb = walls[style];
     for (const r of rs) {
@@ -439,9 +403,20 @@ function buildChunk(id, features, d, streets) {
     crowns.computeBoundingSphere(); trunks.computeBoundingSphere();
     group.add(crowns, trunks);
   }
-  addExportDetails(group, d.buildings || [], x0, y0);
+  for (const batch of d.game?.materials || []) {
+    const read = s => { const bytes = Uint8Array.from(atob(s), c=>c.charCodeAt(0)); return new Float32Array(bytes.buffer); };
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(read(batch.positions),3));
+    geometry.setAttribute('uv', new THREE.BufferAttribute(read(batch.uv),2));
+    geometry.computeVertexNormals();
+    const style = batch.name.replace('M_ROC_Facade_','');
+    const mat = FACADE[style] ? FACADE[style].clone() : batch.name.includes('Glazing') ? glassMaterial : batch.name.includes('Trim') ? trimMaterial : ROOF_PLAIN;
+    if (FACADE[style]) { mat.vertexColors=false; disposables.push(mat); }
+    const mesh = add(geometry,mat);
+    mesh.position.set(x0,0,-y0);
+  }
   scene.add(group);
-  return {group, colliders, disposables, detail: !!d.data, photo: !!d.texture};
+  return {group, colliders, disposables, detail: !!d.data, photo: !!d.texture, exported: exportedIds.size};
 }
 
 function fillPolygon(builder, rs, h, uvOf) {
@@ -648,7 +623,7 @@ function loop(now) {
     hudTime = 0;
     const built = [...chunks.values()].filter(c => c.group);
     $('where').textContent = regionMap ? `${nearestRoad()} · ${regionMap.describe(me.x, me.y)}` : nearestRoad();
-    $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR · streets v0.9 · ${me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
+    $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR · Blender assets ${built.reduce((n,c)=>n+(c.exported||0),0)} · ${me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
     fpsFrames = 0; fpsTime = 0;
   }
   mapTime += dt; if (mapTime > 0.25) { mapTime = 0; drawMinimap(); }
