@@ -19,6 +19,7 @@ import world_detail as detail
 import world_regions as regions
 import updater
 import devtools
+import world_materials
 from tools import asset_sources
 import world_export as exporter
 import subprocess
@@ -154,6 +155,12 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/world-regions":
                 data=ensure_regions()
                 return self.send_data(data,mime="application/json; charset=utf-8") if data else self.send_data({"error":"Planning-area map unavailable: "+(REGION_ERROR[0] or "not prepared")+". It is created automatically when the internet is available."},503)
+            if path == "/api/material":
+                query = parse_qs(urlsplit(self.path).query)
+                file = world_materials.path_for(query.get("role", [""])[0], query.get("channel", [""])[0])
+                if file and file.is_file():
+                    return self.send_data(file.read_bytes(), mime="image/jpeg")
+                return self.send_data({"error":"Material not downloaded"}, 404)
             if path == "/api/game-buildings":
                 q = parse_qs(urlsplit(self.path).query)
                 cid = q.get("id", [""])[0]
@@ -254,7 +261,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
-        if route not in ("/api/import","/api/nys/import","/api/snapshot/build","/api/snapshot/reference","/api/snapshot/detail","/api/snapshot/control","/api/system/update","/api/snapshot/export","/api/system/open-folder","/api/snapshot/activate","/api/mapillary/settings") or self.headers.get("Content-Type") != "application/json":
+        if route not in ("/api/import","/api/nys/import","/api/snapshot/build","/api/snapshot/reference","/api/snapshot/detail","/api/snapshot/control","/api/system/update","/api/snapshot/export","/api/system/open-folder","/api/snapshot/activate","/api/mapillary/settings","/api/snapshot/materials") or self.headers.get("Content-Type") != "application/json":
             return self.send_data({"error":"Unsupported request"}, 400)
         try:
             length=int(self.headers.get("Content-Length","0"))
@@ -278,6 +285,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_data({"job":jobs.control(body.get("action"))})
             except ValueError as e:
                 return self.send_data({"error":str(e)},409)
+        if route == "/api/snapshot/materials":
+            try:
+                jobs.spawn("materials")
+            except ValueError as error:
+                return self.send_data({"error":str(error)},409)
+            return self.send_data({"job":jobs.status()},202)
         if route == "/api/snapshot/export":
             area=str(body.get("area") or "downtown")
             if area not in [a["id"] for a in exporter.areas()]:
