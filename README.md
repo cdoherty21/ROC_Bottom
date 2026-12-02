@@ -72,7 +72,7 @@ The LiDAR is U.S. public domain. The state imagery is offered at no cost, but it
 
 Run UPDATE.ps1 (or INSTALL.ps1 on a new checkout), launch ROC Studio and select **Build / update county**. ROC Engine downloads one OpenStreetMap extract, verifies its size and the provider MD5, records a SHA-256, finds the Monroe County administrative boundary, and stores projected features in an immutable SQLite snapshot that the game streams from disk. The existing active snapshot stays playable while a build runs, and nothing is downloaded during play.
 
-**Map source.** *Accurate* (default) uses a statewide New York extract (~500 MB) from Geofabrik, falling back to the OpenStreetMap France mirror. *Quick* uses the OpenStreetMap France Finger Lakes regional extract (35 MB), which contains all of Monroe County but can miss a few features that cross the region's edge (13 of 174,048 on 2026-12-01); the snapshot records that caveat. If the provider checksum is unchanged, the saved world is reused without downloading again.
+**Map source.** ROC Engine downloads one file: the OpenStreetMap France Finger Lakes regional extract (about 35 MB), which contains every town in the planning area. (Earlier versions offered a ~500 MB statewide file; it was removed in v0.8 because the world fits inside the Finger Lakes region.) Relations that cross the region's edge, such as the Genesee Valley Greenway protected area, can be partly missing. If the source is unchanged, the saved world is reused without downloading again.
 
 **Reliable, resumable downloads.** Downloads use small HTTP range requests, write to a `.part` file that is flushed to disk every few MiB (or every 2 seconds on slow links), and never have an overall time limit. Timeouts, dropped Wi-Fi, provider 429/503 responses and stalled connections are retried automatically with exponential back-off; after repeated failures the downloader switches to the native `curl.exe`, and then Windows BITS. A mirror that cannot be reached for ~90 seconds is skipped. Studio shows percentage, MiB done, speed, estimated time remaining, retry count, the current method and a plain-language explanation of any problem.
 
@@ -82,7 +82,6 @@ Command-line equivalents (same storage and job state as Studio):
 
 ```powershell
 py -3 world_acquire.py                      # build/update in this window (resumes automatically)
-py -3 world_acquire.py --source osmfr-finger-lakes   # quick regional extract
 py -3 world_acquire.py --status             # show progress, speed, ETA, last error
 py -3 world_acquire.py --pause
 py -3 world_acquire.py --resume
@@ -107,7 +106,7 @@ powershell -ExecutionPolicy Bypass -File .\SCHEDULE-WORLD.ps1 -Hour 3
 powershell -ExecutionPolicy Bypass -File .\SCHEDULE-WORLD.ps1 -Remove
 ```
 
-Use `UPDATE-WORLD.ps1` for a manual background acquisition without opening the Studio interface (`-Source osmfr-finger-lakes` for the quick extract). Scheduled updates use the Windows user environment's storage configuration. Set `ROC_NO_LOGON_RESUME=1` to disable the automatic resume after a Windows restart.
+Use `UPDATE-WORLD.ps1` for a manual background acquisition without opening the Studio interface . Scheduled updates use the Windows user environment's storage configuration. Set `ROC_NO_LOGON_RESUME=1` to disable the automatic resume after a Windows restart.
 
 ### Troubleshooting downloads
 

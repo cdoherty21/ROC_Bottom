@@ -29,12 +29,12 @@ class WindowsTests(unittest.TestCase):
             existing = None
         try:
             with patch.object(store, 'ROOT', self.tmp), patch.dict(os.environ, {'ROC_NO_LOGON_RESUME': ''}):
-                self.assertTrue(jobs.register_runonce('county', 'osmfr-new-york'))
+                self.assertTrue(jobs.register_runonce('county', 'osmfr-finger-lakes'))
                 with winreg.OpenKey(winreg.HKEY_CURRENT_USER, path) as key:
                     value, _ = winreg.QueryValueEx(key, jobs.RUNONCE_NAME)
                 self.assertIn('world_acquire.py', value)
                 self.assertIn('--job county', value)
-                self.assertIn('--source osmfr-new-york', value)
+                self.assertIn('--source osmfr-finger-lakes', value)
                 self.assertIn(str(self.tmp), value)
                 self.assertTrue(jobs.unregister_runonce())
                 self.assertFalse(jobs.unregister_runonce())

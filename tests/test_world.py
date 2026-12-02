@@ -67,31 +67,22 @@ class WorldTests(unittest.TestCase):
         with patch.object(acquire,'resolve',return_value=info),patch.object(acquire,'fetch',side_effect=AssertionError('downloaded')):
             result=acquire.run()
         self.assertTrue(result['reused']);self.assertEqual(result['id'],a['id'])
-    def test_fallback_mirror_with_older_data_never_downgrades(self):
+    def test_older_mirror_data_never_replaces_a_newer_world(self):
         a=store.build([ROAD],{'md5':'a'*32,'source_date':'2026-12-01T21:20:00Z'})
-        def resolve(source,*args):
-            if source['id']=='geofabrik-new-york':raise downloader.DownloadError('Provider is busy (HTTP 429)','wait')
-            return {'remote':None,'md5':'b'*32,'local':'f','url':'u','source_date':'2026-12-01T01:49:10Z','size':1}
-        with patch.object(acquire,'resolve',side_effect=resolve),patch.object(acquire,'fetch',side_effect=AssertionError('downloaded older data')):
+        info={'remote':None,'md5':'b'*32,'local':'f','url':'u','source_date':'2026-12-01T01:49:10Z','size':1}
+        with patch.object(acquire,'resolve',return_value=info),patch.object(acquire,'fetch',side_effect=AssertionError('downloaded older data')):
             result=acquire.run()
         self.assertTrue(result['reused']);self.assertEqual(store.active(),a['id'])
-    def test_quick_world_upgrades_to_statewide_with_same_date(self):
-        store.build([ROAD],{'md5':'a'*32,'source_date':'2026-12-01T01:49:10Z','caveat':'regional'})
-        info={'remote':None,'md5':'b'*32,'local':'f','url':'u','source_date':'2026-12-01T01:49:10Z','size':1}
-        with patch.object(acquire,'resolve',return_value=info),patch.object(acquire,'fetch',return_value=(self.root/'f.pbf',{'sha256':'c','md5':'b'*32})),patch.object(acquire,'reconstruct',return_value={'id':'upgraded'}),patch.object(acquire,'prune_raw'):
-            self.assertEqual(acquire.run()['id'],'upgraded')
-    def test_mirror_fallback_after_incomplete_boundary(self):
-        calls=[]
-        def resolve(source,*a):
-            calls.append(source['id']);return {'remote':None,'md5':source['id'][:1]*32,'local':'f','url':'u','source_date':None,'size':1}
-        def fetch(info,source,*a):
-            return self.root/'f.pbf',{'sha256':source['id'],'md5':info['md5']}
-        def reconstruct(path,source,size,progress,coverage=None):
-            if source['sha256']=='geofabrik-new-york':raise acquire.BoundaryError('incomplete')
-            return {'id':'built','source':source}
-        with patch.object(acquire,'resolve',side_effect=resolve),patch.object(acquire,'fetch',side_effect=fetch),patch.object(acquire,'reconstruct',side_effect=reconstruct),patch.object(acquire,'prune_raw'):
-            result=acquire.run()
-        self.assertEqual(result['id'],'built');self.assertEqual(calls,['geofabrik-new-york','osmfr-new-york'])
+    def test_only_the_finger_lakes_extract_is_used(self):
+        self.assertEqual([s['id'] for s in acquire.SOURCES],['osmfr-finger-lakes'])
+        for old in ('geofabrik-new-york','osmfr-new-york',None):  # saved jobs from older versions still work
+            self.assertEqual([s['id'] for s in acquire.ordered_sources(old)],['osmfr-finger-lakes'])
+    def test_incomplete_extract_is_reported_for_retry(self):
+        info={'remote':None,'md5':'c'*32,'local':'f','url':'u','source_date':None,'size':1}
+        with patch.object(acquire,'resolve',return_value=info),patch.object(acquire,'fetch',return_value=(self.root/'f.pbf',{'sha256':'x','md5':'c'*32})),\
+             patch.object(acquire,'reconstruct',side_effect=acquire.BoundaryError('incomplete')):
+            with self.assertRaises(downloader.DownloadError) as ctx: acquire.run()
+        self.assertTrue(ctx.exception.retryable);self.assertIn('incomplete',str(ctx.exception))
     def test_missing_active_snapshot_is_ignored(self):
         (self.root/'active.json').write_text('{"id":"'+'0'*32+'"}')
         self.assertIsNone(store.active());self.assertIsNone(store.manifest())

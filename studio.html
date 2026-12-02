@@ -51,15 +51,14 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 360px;min-height:calc(100v
     </section>
     <section class="pane" id="pane-jobs" role="tabpanel" aria-labelledby="tab-jobs" hidden>
       <h2>World jobs</h2><p class="muted">Downloads and reconstruction resume from saved progress.</p>
-      <label class="field">Map source<select id="source-mode"><option value="">Accurate · New York State (~500 MB)</option><option value="osmfr-finger-lakes">Quick · Finger Lakes (~35 MB)</option></select></label>
       <button class="primary wide" id="build-snapshot" disabled>Build / update world</button>
       <div id="job-box" class="card"><h3>Current job</h3><p id="snapshot-status" role="status">Checking status…</p><div id="job-steps" class="muted"></div><progress id="job-meter" max="100" hidden></progress><div id="job-numbers"></div><div id="job-error" hidden></div><div class="actions"><button id="job-pause" disabled>Pause</button><button id="job-resume" disabled>Resume</button><button id="job-cancel" disabled>Cancel</button></div></div>
-      <p class="muted">Quick mode may omit a few features crossing the regional extract boundary.</p>
+      <p class="muted">Map data: OpenStreetMap Finger Lakes regional extract (about 35 MB), which covers every town in the planning area.</p>
     </section>
     <section class="pane" id="pane-play" role="tabpanel" aria-labelledby="tab-play" hidden>
       <h2>Play tests</h2>
-      <div class="card"><h3>3D downtown</h3><p class="muted">Third-person walking test with optional LiDAR and aerial detail.</p><button id="play-3d" class="primary wide" disabled>Launch 3D downtown</button></div>
-      <div class="card"><h3>Street test</h3><p class="muted">Top-down driving, walking and checkpoint errands.</p><button id="launch-world" class="wide" disabled>Launch street test</button></div>
+      <div class="card"><h3>3D downtown</h3><p class="muted">Third-person walking test in downtown Rochester with real LiDAR building heights, terrain, trees and aerial photos (offers the one-time download if needed).</p><button id="play-3d" class="primary wide" disabled>Launch 3D downtown</button></div>
+      <div class="card"><h3>Classic 2D street test (old top-down view)</h3><p class="muted">The original flat top-down prototype for driving and errands. For the new 3D look use Launch 3D downtown.</p><button id="launch-world" class="wide" disabled>Open classic 2D test</button></div>
     </section>
     <section class="pane" id="pane-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
       <h2>Settings</h2>

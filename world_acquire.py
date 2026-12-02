@@ -25,25 +25,19 @@ import world_regions as regions
 from downloader import Cancelled, DownloadError, Policy, hash_file
 
 LICENSE='ODbL 1.0; © OpenStreetMap contributors; https://www.openstreetmap.org/copyright'
-# Ordered mirror list.  All are free public OpenStreetMap extracts (ODbL).
-# Statewide extracts are the accurate default.  The Finger Lakes regional
-# extract is ~15x smaller and contains all of Monroe County, but relations and
-# ways that cross the region's edge are incomplete there: on 2026-12-01 it was
-# missing 13 of 174,048 county features (12 parts of the Genesee Valley Greenway
-# protected-area relation and one flowline).  It is used only when chosen
-# ("Quick" in Studio) or as the last resort when every statewide mirror fails.
+# The world (Rochester planning area: Monroe plus nearby Wayne, Ontario and Livingston
+# towns) lies entirely inside the NYS Finger Lakes region, so ROC Engine downloads only that
+# regional OpenStreetMap extract (~35 MB, ODbL).  Statewide extracts (~500 MB) were removed at
+# the user's request in v0.8.  If the mirror is unreachable the job waits and retries; the
+# saved world stays playable.  Advanced: ROC_WORLD_SOURCE_URL or --pbf for another extract.
+# Known limitation: relations that cross the region's edge (for example the Genesee Valley
+# Greenway protected area, which runs south out of the region) can be partly missing.
 SOURCES=[
-    {'id':'geofabrik-new-york','label':'Geofabrik New York State extract',
-     'url':'https://download.geofabrik.de/north-america/us/new-york-latest.osm.pbf','dated':r'new-york-\d{6}\.osm\.pbf$',
-     'state':'https://download.geofabrik.de/north-america/us/new-york-updates/state.txt'},
-    {'id':'osmfr-new-york','label':'OpenStreetMap France New York State extract',
-     'url':'https://download.openstreetmap.fr/extracts/north-america/us-northeast/new-york.osm.pbf',
-     'state':'https://download.openstreetmap.fr/extracts/north-america/us-northeast/new-york.state.txt'},
-    {'id':'osmfr-finger-lakes','label':'OpenStreetMap France regional extract (NYS Finger Lakes region)','quick':True,
+    {'id':'osmfr-finger-lakes','label':'OpenStreetMap France regional extract (NYS Finger Lakes region)',
      'url':'https://download.openstreetmap.fr/extracts/north-america/us-northeast/new-york/finger_lakes.osm.pbf',
-     'state':'https://download.openstreetmap.fr/extracts/north-america/us-northeast/new-york/finger_lakes.state.txt',
-     'caveat':'Regional extract: a few features crossing the Finger Lakes region boundary can be missing or incomplete (13 of 174,048 when validated on 2026-12-01). Rebuild with a statewide source for full accuracy.'},
+     'state':'https://download.openstreetmap.fr/extracts/north-america/us-northeast/new-york/finger_lakes.state.txt'},
 ]
+RETIRED_SOURCES=('geofabrik-new-york','osmfr-new-york')  # may still appear in saved jobs / logon resume entries
 URL=SOURCES[0]['url']  # legacy name kept for older scripts
 # Monroe County, NY: 1,366 sq mi (3,538 km2) total incl. Lake Ontario waters (US Census).
 COUNTY_AREA_KM2=(3000,4200)
@@ -68,11 +62,9 @@ def ordered_sources(source_id=None):
         # Advanced/testing: a mirror you trust that serves FILE and FILE.md5 (ODbL OSM extract).
         return [{'id':'custom','label':'Custom mirror '+custom,'url':custom}]
     chosen=source_id or os.environ.get('ROC_WORLD_SOURCE')
-    if chosen:
-        picked=[s for s in SOURCES if s['id']==chosen]
-        if not picked: raise ValueError('Unknown source '+chosen+'; choose one of '+', '.join(s['id'] for s in SOURCES))
-        # A chosen mirror still falls back to the others if it cannot be used.
-        return picked+[s for s in SOURCES if s['id']!=chosen and not s.get('quick')]
+    if chosen in RETIRED_SOURCES: chosen=None
+    if chosen and chosen not in [s['id'] for s in SOURCES]:
+        raise ValueError('Unknown source '+chosen+'; choose one of '+', '.join(s['id'] for s in SOURCES))
     return list(SOURCES)
 
 
@@ -260,7 +252,6 @@ def _not_newer(previous, info, candidate):
     """
     if not previous or previous.get('size')!=store.SIZE or previous.get('pipeline_version')!=store.PIPELINE_VERSION: return False
     src=previous.get('source',{})
-    if src.get('caveat') and not candidate.get('quick'): return False
     new,old=_data_time(info.get('source_date')),_data_time(src.get('source_date'))
     return bool(new and old and new<=old)
 
@@ -361,7 +352,7 @@ def main(argv=None):
     p=argparse.ArgumentParser(description='ROC Engine county snapshot builder')
     p.add_argument('--pbf',type=Path,help='use an already downloaded .osm.pbf extract')
     p.add_argument('--chunk-size',type=int,default=store.SIZE)
-    p.add_argument('--source',choices=[s['id'] for s in SOURCES],help='force one mirror')
+    p.add_argument('--source',choices=[s['id'] for s in SOURCES]+list(RETIRED_SOURCES),help='map source (only the Finger Lakes extract is used)')
     p.add_argument('--area',help='export area id (job export)')
     p.add_argument('--job',choices=['county','reference','detail','export'],help='run as a background worker')
     p.add_argument('--root',help='world storage folder (default ROC_WORLD_ROOT or data/world)')

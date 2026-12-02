@@ -9,7 +9,7 @@ Read [docs/WORLD_PIPELINE.md](docs/WORLD_PIPELINE.md) first: *Download reliabili
 Module map:
 - `downloader.py` — standard-library transport: `.part` + `.part.json` sidecar with fsync'd committed byte count, bounded `Range` requests with `If-Range`, `read1()` reads, adaptive idle timeout, stall detector, exponential back-off with `Retry-After`, method rotation python → curl → BITS, MD5/SHA-256 verification, `classify()` turns any exception into a `DownloadError` with a user hint. `Policy` holds every tunable; tests inject a fast policy.
 - `world_job.py` — persistent jobs. Worker process (`world_acquire.py --job county|reference`) owns the build lock; `job.json` (status, written only by the worker) and `job-control.json` (desired run/pause/cancel). `spawn`, `control`, `status`, `resume_interrupted` (called by Studio at startup), Windows `RunOnce` logon resume.
-- `world_acquire.py` — `SOURCES` (Geofabrik NY → OSM France NY → OSM France Finger Lakes "quick" with caveat), `resolve` (HEAD + .md5, 90 s patience), `_current` (reuse saved world when MD5/SHA-256 unchanged, before downloading), `boundary_for` (cached, area sanity 3,000–4,200 km²), `reconstruct`, `prune_raw`, CLI.
+- `world_acquire.py` — `SOURCES` = OSM France Finger Lakes regional extract only (statewide Geofabrik/OSM France files removed at the user's request in v0.8; `RETIRED_SOURCES` ids from old jobs map to it), `resolve` (HEAD + .md5, 90 s patience), `_current` (reuse saved world when MD5/SHA-256 unchanged, before downloading), `boundary_for` (cached, area sanity 3,000–4,200 km²), `reconstruct`, `prune_raw`, CLI.
 - `world_store.py` — snapshots, `exclusive_build(wait)`, `lock_held()`, Windows-safe `_replace`, stage pruning.
 - `studio.py` / `world_panel.js` — job panel (percent, bytes, speed, ETA, retries, method, error + "what happens next"), Pause/Resume/Cancel enabled per state, self-scheduling poll (1 s while active, 4 s idle).
 - `world.js` — chunk stream; publish is coalesced (`profile.publish_ms`, default 80 ms) because gameplay rebuilds collision grids on each publish.
@@ -20,6 +20,10 @@ Validated on real data in a Linux container (see the validation table): quick an
 
 Next priorities: confirm v0.5 on the Windows laptop; bbox pre-filter so statewide reconstruction avoids assembling every polygon in New York; rights-aware NYS/OSM geometry reconciliation; verified terrain/elevation; UE5 3D reconstruction and import validation. Preserve checkpoint recovery, source provenance, local-only gameplay, the NYS reference overlay and the creative bible. Do not commit raw databases, extracts or other geographic assets (`data/` is ignored).
 
+
+## Source and 3D defaults (v0.8 follow-up)
+
+Only the Finger Lakes extract is downloaded; do not re-add statewide sources unless the user asks (the planning area lies inside the Finger Lakes region). The 3D view (`play3d`) offers the downtown LiDAR/photo download itself when detail is missing ("Download now" overlay with job progress, reloads when done) because without it the scene is plain grey blocks; the 2D street test is labelled as the classic old view.
 
 ## 3D downtown — v0.6 (December 2, 2026)
 

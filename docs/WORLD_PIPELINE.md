@@ -51,6 +51,10 @@ Real data, real providers. `download.geofabrik.de` reset every connection from t
 
 Not yet validated: the user's own laptop (home network, Windows Defender, a signed-in desktop session), RunOnce after an actual reboot, and GPU profiling on the RTX 3090 workstation.
 
+## Single source (v0.8 follow-up)
+
+`world_acquire.SOURCES` now contains only the OSM France Finger Lakes extract (the whole planning area is inside the region); the statewide Geofabrik and OSM France mirrors were removed at the user's request. Retired source ids in saved jobs or Windows logon-resume entries map to it. Validation from December 1 still applies: compared with a statewide build, the regional file had identical shared features but lacked 12 parts of the Genesee Valley Greenway relation and one flowline that cross the region's edge. With one mirror, an outage means the job waits and retries (the saved world stays playable); `--pbf` or `ROC_WORLD_SOURCE_URL` can supply another extract.
+
 ## World area: Rochester planning area (v0.7)
 
 Why the old overview "glitched" over the lake: the OSM Monroe County relation follows the legal boundary to the international border in Lake Ontario, so ~45% of the 55,171 chunks were open water, and Studio drew every 256 m chunk as its own rectangle, which aliases into a moiré pattern at county zoom.

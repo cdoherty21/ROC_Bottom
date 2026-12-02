@@ -124,7 +124,7 @@ async function refreshSnapshot(){
     el('storage').textContent=`${(d.used/1024**3).toFixed(2)} / ${(d.budget/1024**3).toFixed(0)} GiB · ${d.free==null?'?':(d.free/1024**3).toFixed(1)} GiB free`;
     el('storage').title=d.root||'';
     el('reference-status').textContent=d.reference?`NYS archive: ${d.reference.source_date} · ${d.reference.feature_count?.toLocaleString()||'?'} footprints${stateFeatures.length&&el('reference-overlay').checked?' · '+stateFeatures.length+' selected parts':''} · reference only`:'NYS reference archive not downloaded';
-    el('snapshot-summary').textContent=m?`${m.chunk_count.toLocaleString()} chunks · ${m.feature_count.toLocaleString()} features · ${m.changed_chunks.toLocaleString()} changed · ${m.coverage}\nSource: ${m.source.source_label||m.source.url||'OSM'} · ${m.source.source_date||'date unknown'} · OSM / ODbL${m.source.caveat?'\n⚠ '+m.source.caveat:''}\nSaved locally — plays offline.`:'No world snapshot yet. Press Build / update county.';
+    el('snapshot-summary').textContent=m?`${m.chunk_count.toLocaleString()} chunks · ${m.feature_count.toLocaleString()} features · ${m.changed_chunks.toLocaleString()} changed · ${m.coverage}\nSource: ${m.source.source_label||m.source.url||'OSM'} · ${m.source.source_date||'date unknown'} · OSM / ODbL\nSaved locally — plays offline.`:'No world snapshot yet. Press Build / update county.';
     const versions=el('versions'),previous=versions.value;
     const opts=d.snapshots.map(id=>id.slice(0,12)+(id===m?.id?' (active)':''));
     if([...versions.options].map(o=>o.value+' '+o.text).join()!==d.snapshots.map((id,i)=>id+' '+opts[i]).join()){versions.replaceChildren(...d.snapshots.map((id,i)=>new Option(opts[i],id)));versions.value=d.snapshots.includes(previous)&&old===m?.id?previous:m?.id||d.snapshots[0]||'';}
@@ -146,7 +146,7 @@ function action(fn){return async()=>{if(controlBusy)return;actionError=null;cont
 el('reference-bulk').onclick=action(()=>{showPane('jobs');return snapshotPost('reference');});
 el('detail-download').onclick=action(()=>{showPane('jobs');return snapshotPost('detail');});
 el('play-3d').onclick=el('launch-3d').onclick=()=>{location.href='/play3d?'+new URLSearchParams({profile:el('performance').value==='Workstation'?'Workstation':'Laptop'});};
-el('build-snapshot').onclick=action(()=>snapshotPost('build',{source:el('source-mode').value||null}));
+el('build-snapshot').onclick=action(()=>snapshotPost('build',{}));
 el('job-pause').onclick=action(()=>snapshotPost('control',{action:'pause'}));
 el('job-resume').onclick=action(()=>snapshotPost('control',{action:'resume'}));
 el('job-cancel').onclick=action(async()=>{if(!confirm('Cancel the world job? Downloaded data and completed work are kept, and the current world stays playable.'))return;await snapshotPost('control',{action:'cancel'});});

@@ -522,11 +522,34 @@ async function start() {
   $('sources').textContent = detail
     ? `Geometry © OpenStreetMap contributors (ODbL) · Heights & terrain: USGS 3DEP LiDAR ${detail.lidar.year} (public domain) · Aerial photos: ${detail.ortho.credit} (local reference copy) · Facades are placeholders`
     : 'Geometry © OpenStreetMap contributors (ODbL) · Download downtown 3D detail in ROC Studio for LiDAR heights, terrain and aerial photos · Facades are placeholders';
-  if (!detail) $('detailHint').hidden = false;
+  if (!detail) offerDetail();
   fetch('/api/world-regions').then(r => r.ok ? r.json() : null).then(data => { if (data && window.RegionMap) {regionMap = new window.RegionMap(data);gps.map=regionMap;} else $('minimap').hidden = true; }).catch(() => { $('minimap').hidden = true; });
   stream = new ChunkStream(world, {radius: QUALITY.radius, max_chunks: QUALITY.max_chunks, ram_mb: QUALITY.ram_mb, publish_ms: 200}, () => {});
   resize();
   requestAnimationFrame(loop);
+}
+// No LiDAR/photo detail yet: offer a one-click download here instead of a hint in a corner.
+function offerDetail() {
+  const box = $('detailHint'); box.hidden = false;
+  $('dhSkip').onclick = () => { box.hidden = true; };
+  $('dhDownload').onclick = async () => {
+    $('dhDownload').disabled = true;
+    try {
+      const r = await fetch('/api/snapshot/detail', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
+      if (!r.ok && r.status !== 409) throw Error((await r.json().catch(() => ({}))).error || 'Could not start the download');
+    } catch (e) { $('dhProgress').textContent = e.message; $('dhDownload').disabled = false; return; }
+    const poll = async () => {
+      try {
+        const j = (await fetch('/api/job').then(r => r.json())).job || {};
+        if (j.kind === 'detail' && j.state === 'complete') { $('dhProgress').textContent = 'Done — loading the real downtown…'; setTimeout(() => location.reload(), 800); return; }
+        if (j.state === 'failed') { $('dhProgress').textContent = 'Stopped: ' + (j.error || 'unknown error') + ' ' + (j.hint || ''); $('dhDownload').disabled = false; return; }
+        const step = j.steps && j.step != null ? `Step ${j.step + 1} of ${j.steps.length}: ${j.steps[j.step]}` : (j.phase || 'Starting');
+        $('dhProgress').textContent = `${step}${j.percent != null ? ' · ' + Number(j.percent).toFixed(0) + '%' : ''}${j.kind && j.kind !== 'detail' ? ' (waiting for another world job to finish)' : ''}`;
+      } catch (e) { /* keep polling */ }
+      setTimeout(poll, 1500);
+    };
+    poll();
+  };
 }
 window.roc3d = {me, cam, keys, step: update, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, colliderHit, QUALITY};
 start().catch(e => { $('loading').innerHTML = '<h2>3D view failed to start</h2><p>' + String(e.message || e) + '</p>'; console.error(e); });

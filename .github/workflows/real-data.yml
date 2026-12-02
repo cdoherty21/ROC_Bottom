@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       source:
-        description: 'Mirror id (osmfr-finger-lakes, osmfr-new-york, geofabrik-new-york)'
+        description: 'Mirror id (osmfr-finger-lakes)'
         default: 'osmfr-finger-lakes'
 permissions:
   contents: read
