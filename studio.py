@@ -23,6 +23,7 @@ import world_materials
 import world_facades
 import studio_audit
 import studio_inventory
+import world_photo_cache
 from tools import asset_sources
 import world_export as exporter
 import subprocess
@@ -166,6 +167,22 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/studio/inventory":
                 focus = parse_qs(urlsplit(self.path).query).get("scope",["spawn"])[0] != "downtown"
                 return self.send_data(studio_inventory.inventory(focus))
+            if path == "/api/studio/photo-plan":
+                try:
+                    return self.send_data(world_photo_cache.plan())
+                except ValueError as exc:
+                    return self.send_data({"error":str(exc)},409)
+            if path == "/api/studio/photo-status":
+                return self.send_data(world_photo_cache.status())
+            if path == "/api/studio/source-photo":
+                key = parse_qs(urlsplit(self.path).query).get("id",[""])[0]
+                if not world_photo_cache.ID.fullmatch(key):
+                    return self.send_data({"error":"Unknown photo"},404)
+                meta = world_photo_cache.cached(key,store.project(*detail.SPAWN))
+                if meta:
+                    file,_ = world_photo_cache.paths(key)
+                    return self.send_data(file.read_bytes(),mime="image/jpeg")
+                return self.send_data({"error":"Photo unavailable"},404)
             if path == "/api/studio/audit":
                 return self.send_data(studio_audit.status())
             if path == "/facades":
@@ -274,11 +291,26 @@ class Handler(BaseHTTPRequestHandler):
         if host not in (f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}") or (origin and origin != "http://"+host):
             return self.send_data({"error":"Local origin required"}, 403)
         route = urlsplit(self.path).path
+        if route == "/api/studio/photos":
+            if origin != "http://" + host or self.headers.get("Content-Type") != "application/json":
+                return self.send_data({"error":"Local origin required"},403)
+            if jobs.worker_alive() or studio_audit.status()["state"] == "running":
+                return self.send_data({"error":"Finish the active world job or audit before collecting photos."},409)
+            try:
+                length = int(self.headers.get("Content-Length","0"))
+                if not 0 < length <= 2048:
+                    return self.send_data({"error":"Invalid plan request"},400)
+                body = json.loads(self.rfile.read(length))
+                if not isinstance(body,dict) or set(body) != {"plan_id"}:
+                    return self.send_data({"error":"Only a server-generated Liberty Pole plan is accepted"},400)
+                return self.send_data(world_photo_cache.start(body["plan_id"]),202)
+            except (ValueError,TypeError) as exc:
+                return self.send_data({"error":str(exc)},409)
         if route == "/api/studio/audit":
             if origin != "http://" + host or self.headers.get("Content-Type") != "application/json":
                 return self.send_data({"error":"Local origin required"},403)
-            if jobs.worker_alive():
-                return self.send_data({"error":"Finish or cancel the active world job before auditing."},409)
+            if jobs.worker_alive() or world_photo_cache.status()["state"] == "running":
+                return self.send_data({"error":"Finish the active world job or photo download before auditing."},409)
             studio_audit.start()
             return self.send_data(studio_audit.status(),202)
         if route == "/api/facades/save":
