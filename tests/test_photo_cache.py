@@ -54,6 +54,7 @@ class PhotoScopeTests(unittest.TestCase):
             "far": {"id": "far", "owner_chunk": "256:100:100",
                     "references": [{"image_id": "999"}]}}}
         with patch.object(photos.store, "active", return_value="s"), \
+             patch.object(photos.development, "current", return_value={"active":{"mode":"spawn","name":"Liberty Pole","chunks":["256:0:0"]},"snapshot":"s","revision":"r"}), \
              patch.object(photos.facades, "catalog", return_value=catalog), \
              patch.object(photos.store, "project", return_value=(0, 0)):
             p = photos.plan()
@@ -72,6 +73,16 @@ class PhotoScopeTests(unittest.TestCase):
         self.assertTrue(photos.safe_url("https://example.fbcdn.net/photo"))
         self.assertFalse(photos.safe_url("http://example.fbcdn.net/photo"))
         self.assertFalse(photos.safe_url("https://fbcdn.net.example.com/photo"))
+
+    def test_custom_scope_camera_inside_exact_selected_chunks(self):
+        selected = {"chunks":["256:1:0"]}
+        self.assertTrue(photos.inside({"geometry":{"coordinates":[26,1]}}, selected))
+        self.assertFalse(photos.inside({"geometry":{"coordinates":[1,1]}}, selected))
+        self.assertFalse(photos.inside({"geometry":{"coordinates":[52,1]}}, selected))
+        with patch.object(photos.asset_sources,"request_json",return_value={"id":"123","geometry":{"coordinates":[1,1]}}), patch.object(photos,"download_bytes") as fetch:
+            with self.assertRaises(ValueError):
+                photos.fetch_one("123",selected,"fake")
+            fetch.assert_not_called()
 
 
 if __name__ == "__main__":
