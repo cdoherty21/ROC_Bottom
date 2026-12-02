@@ -245,7 +245,7 @@ function groundAt(x, y) {
 // Chunk meshes
 
 const loader = new THREE.TextureLoader();
-let photographicMaterials = 0, environmentReady = false;
+let genericMaterials = 0, environmentReady = false;
 async function loadUrbanLighting(){
   try{
     const response=await fetch('/api/material?role=lighting&channel=hdr');
@@ -275,7 +275,7 @@ async function loadPhotographicMaterials() {
   await Promise.all([
     ...[['road',ROAD],['walk',WALK],['bark',TRUNK]].map(async ([role,mat])=>{
       const [color,normal,rough] = await Promise.all(['color','normal','rough'].map(ch=>get(role,ch)));
-      if(color){mat.map?.dispose();mat.map=color;mat.color.set(0xffffff);photographicMaterials++;}
+      if(color){mat.map?.dispose();mat.map=color;mat.color.set(0xffffff);genericMaterials++;}
       if(normal){mat.normalMap=normal;mat.normalScale.set(.55,.55);}
       if(rough)mat.roughnessMap=rough;
       mat.needsUpdate=true;
@@ -284,7 +284,7 @@ async function loadPhotographicMaterials() {
       const photo=await get(role,'color');
       if(!photo)return;
       FACADE[role].map.dispose();FACADE[role].map=facadeTexture(role,photo.image);photo.dispose();
-      FACADE[role].needsUpdate=true;photographicMaterials++;
+      FACADE[role].needsUpdate=true;genericMaterials++;
     })
   ]);
 }
@@ -779,7 +779,7 @@ function loop(now) {
       if(Math.abs(next-currentPixelRatio)>.001){currentPixelRatio=next;renderer.setPixelRatio(next);resize();qualitySince=now;}
     }
     $('where').textContent = regionMap ? `${nearestRoad()} · ${regionMap.describe(me.x, me.y)}` : nearestRoad();
-    $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR · Blender assets ${built.reduce((n,c)=>n+(c.exported||0),0)} · scanned ${built.reduce((n,c)=>n+(c.scans||0),0)} · reviewed facades ${built.reduce((n,c)=>n+(c.reviewed||0),0)} · photo materials ${photographicMaterials}/6${environmentReady?' · HDR lighting':''} · ${me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
+    $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR · Blender assets ${built.reduce((n,c)=>n+(c.exported||0),0)} · scanned ${built.reduce((n,c)=>n+(c.scans||0),0)} · reviewed facades ${built.reduce((n,c)=>n+(c.reviewed||0),0)} · generic materials (unverified) ${genericMaterials}/6${environmentReady?' · HDR lighting':''} · ${me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
     fpsFrames = 0; fpsTime = 0;
   }
   mapTime += dt; if (mapTime > 0.25) { mapTime = 0; drawMinimap(); }

@@ -84,7 +84,14 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def local_host(self):
+        # Reject DNS-rebinding requests: a foreign site resolving to 127.0.0.1 still sends its own Host.
+        host = self.headers.get("Host", "")
+        return host if host in (f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}") else None
+
     def do_GET(self):
+        if not self.local_host():
+            return self.send_data({"error":"Local origin required"}, 403)
         path = urlsplit(self.path).path
         try:
             if path == "/":
@@ -321,9 +328,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def _do_POST(self):
         # Require browser same-origin JSON request; no CORS or remote control.
-        host = self.headers.get("Host","")
+        host = self.local_host() or ""
         origin = self.headers.get("Origin")
-        if host not in (f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}") or (origin and origin != "http://"+host):
+        if not host or (origin and origin != "http://"+host):
             return self.send_data({"error":"Local origin required"}, 403)
         route = urlsplit(self.path).path
         if studio_launcher.update_pending(store.ROOT):

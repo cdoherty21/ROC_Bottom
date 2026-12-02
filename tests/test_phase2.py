@@ -63,6 +63,13 @@ class PhaseTwoTests(unittest.TestCase):
                 req=Request(base+"/api/import",data=b"{}",headers={"Content-Type":"application/json","Origin":"https://unrelated.example"})
                 with self.assertRaises(HTTPError) as exc: urlopen(req,timeout=3)
                 self.assertEqual(exc.exception.code,403)
+                # DNS rebinding: a foreign hostname resolving to 127.0.0.1 must not read local data.
+                for path in ("/api/health","/api/snapshot","/api/studio/source-photo?id=1"):
+                    req=Request(base+path,headers={"Host":f"attacker.example:{server.server_port}"})
+                    with self.assertRaises(HTTPError) as exc: urlopen(req,timeout=3)
+                    self.assertEqual(exc.exception.code,403)
+                with urlopen(Request(base+"/api/health",headers={"Host":f"localhost:{server.server_port}"}),timeout=3) as res:
+                    self.assertTrue(json.load(res)["local_only"])
             finally:
                 server.shutdown()
                 t.join(timeout=3)
