@@ -41,6 +41,7 @@ jobs:
       - run: node --check world_panel.js
       - run: node tests/test_stream.js
       - run: node tests/test_controls.js
+      - run: node tests/test_controls_menu.js
       - run: node tests/test_play.js
       - run: node tests/test_panel.js
 
