@@ -1,0 +1,27 @@
+'use strict';
+// Studio job panel: state labels, numbers and which controls are enabled.
+const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict');
+const elements=new Map();
+function element(id){if(!elements.has(id))elements.set(id,{id,hidden:false,disabled:false,textContent:'',value:'',checked:false,options:[],style:{},replaceChildren(){},append(){},addEventListener(){}});return elements.get(id);}
+const ctx=new Proxy({},{get:()=>()=>{}});
+const context=vm.createContext({console,document:{getElementById:element,createElement:()=>({style:{}}),activeElement:null},canvas:{addEventListener(){},getBoundingClientRect:()=>({left:0,top:0})},ctx,draw(){},screen:p=>p,polygon(){},path(){},inside(){return false},width:800,height:600,zoom:1,ox:0,oy:0,tilt:false,features:[],reference:null,
+  fetch:async()=>({ok:true,json:async()=>({job:{state:'idle'},snapshots:[],used:0,budget:1,free:1,hardware:{},world:null})}),setTimeout:()=>0,clearTimeout(){},confirm:()=>true,URLSearchParams,location:{},Option:class{constructor(t,v){this.text=t;this.value=v}}});
+vm.runInContext(fs.readFileSync('world_panel.js','utf8')+';globalThis.__p={describeJob,fmtBytes,fmtDuration,renderJob};',context);
+const {describeJob,fmtBytes,fmtDuration,renderJob}=context.__p;
+assert.equal(fmtBytes(18.0*1024**2),'18.0 MiB');assert.equal(fmtBytes(476.4*1024**2),'476.4 MiB');assert.equal(fmtDuration(3725),'1h 2m');assert.equal(fmtDuration(65),'1m 05s');
+const steps=['Check source','Download extract','Verify integrity','Find county boundary','Reconstruct features','Index chunks','Validate and activate'];
+let v=describeJob({state:'running',alive:true,phase:'downloading',step:1,steps,unit:'bytes',done:18.0*1024**2,total:476.4*1024**2,percent:3.78,speed_bps:2*1024**2,eta_s:220,retries:2,method:'python'});
+assert.equal(v.step,'Step 2 of 7: Download extract');assert.match(v.numbers,/18\.0 MiB \/ 476\.4 MiB · 3\.8% · 2\.0 MiB\/s · ETA 3m 40s · Retries 2 · via python/);
+assert.deepEqual([v.canBuild,v.canPause,v.canResume,v.canCancel],[false,true,false,true]);
+v=describeJob({state:'paused',alive:true,unit:'bytes',done:1,total:2});assert.deepEqual([v.canBuild,v.canPause,v.canResume,v.canCancel],[false,false,true,true]);
+v=describeJob({state:'waiting to retry',alive:true,next_retry_at:100,error:'The connection timed out while waiting for data',hint:'retrying'},90);
+assert.match(v.numbers,/next try in 10s/);assert.equal(v.canPause,true);
+v=describeJob({state:'interrupted',alive:false,unit:'bytes',done:5,total:10,percent:50});assert.deepEqual([v.canBuild,v.canPause,v.canResume,v.canCancel],[false,false,true,true]);
+v=describeJob({state:'failed',alive:false,error:'x',hint:'y'});assert.deepEqual([v.canBuild,v.canPause,v.canResume,v.canCancel],[true,false,true,false]);
+v=describeJob({state:'complete',alive:false,result:{reused:true}});assert.match(v.numbers,/Saved world reused/);assert.equal(v.canBuild,true);assert.equal(v.canResume,false);
+v=describeJob({state:'running',alive:true,phase:'reconstructing',unit:'items',done:150500});assert.match(v.numbers,/150,500 processed/);assert.doesNotMatch(v.numbers,/MiB/);
+renderJob({state:'running',alive:true,phase:'downloading',unit:'bytes',done:50,total:100,percent:50,steps,step:1});
+assert.equal(element('job-meter').hidden,false);assert.equal(element('job-meter').value,50);assert.equal(element('job-pause').disabled,false);assert.equal(element('job-resume').disabled,true);assert.equal(element('build-snapshot').disabled,true);
+renderJob({state:'failed',alive:false,error:'Downloaded file failed the provider checksum twice',hint:'ROC Engine will try another mirror.'});
+assert.equal(element('job-error').hidden,false);assert.equal(element('job-resume').disabled,false);assert.equal(element('job-cancel').disabled,true);
+console.log('Studio job panel tests passed: progress text, ETA, retries, button states, error display');

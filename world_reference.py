@@ -3,10 +3,11 @@ import json
 import os
 import zipfile
 from pathlib import Path
-from urllib.request import Request,urlopen
+import threading
 from urllib.parse import urlencode
+import downloader
 import world_store as store
-from world_acquire import hash_file, request
+from downloader import DownloadError, Policy, hash_file
 
 OVERVIEW='https://nysgeohub.ny.gov/arcgis/rest/services/Basemap/NYS_Building_Footprints/FeatureServer/0/query'
 EXPECTED='https://gisdata.ny.gov/GISData/State/Building_Footprints/Monroe_Building_Footprints.zip'
@@ -26,52 +27,69 @@ def status():
     p=store.ROOT/'reference'/'nys-footprints.json'
     return json.loads(p.read_text()) if p.exists() else None
 
-def acquire(progress=lambda *a:None):
-    with store.exclusive_build():
-        return _acquire(progress)
+def acquire(progress=lambda *a:None, control=None, on_status=None, lock=True, policy=None):
+    if lock:
+        with store.exclusive_build():
+            return _acquire(progress,control,on_status,policy)
+    return _acquire(progress,control,on_status,policy)
 
-def _acquire(progress):
+def _acquire(progress,control=None,on_status=None,policy=None):
     dest=store.ROOT/'reference';dest.mkdir(parents=True,exist_ok=True)
+    policy=policy or Policy(give_up_after=6*3600)
+    progress('checking source',0)
     query=urlencode({'where':"NAME = 'Monroe'",'outFields':'*','returnGeometry':'false','f':'json'})
-    with urlopen(request(OVERVIEW+'?'+query),timeout=30) as res:
-        items=json.loads(res.read(128*1024))['features']
-    info=items[0]['attributes'];url=info['DirectDownload']
+    text=downloader.fetch_text(OVERVIEW+'?'+query,policy,control,on_status,limit=512*1024)
+    try:
+        info=json.loads(text)['features'][0]['attributes']
+    except (ValueError,KeyError,IndexError,TypeError) as exc:
+        raise DownloadError('NYS metadata service returned an unexpected response','The state GIS service may be under maintenance; press Resume later.',retryable=True) from exc
+    url=info['DirectDownload']
     if url!=EXPECTED: raise ValueError('NYS changed download endpoint; source review required')
-    with urlopen(Request(url,method='HEAD'),timeout=60) as res:
-        size=int(res.headers['Content-Length']);etag=res.headers.get('ETag');modified=res.headers.get('Last-Modified')
+    remote=downloader.probe(url,policy,control,on_status)
     old=status();final=dest/'Monroe_Building_Footprints.zip'
-    if old and old.get('etag')==etag and final.exists() and hash_file(final)==old.get('sha256'):
+    if old and old.get('etag')==remote.etag and old.get('size',remote.size)==remote.size and final.exists() and hash_file(final)==old.get('sha256'):
         if 'feature_count' not in old:
-            old.update(inspect_archive(final));tmp=dest/'nys-footprints.tmp';tmp.write_bytes(store.encode(old));os.replace(tmp,dest/'nys-footprints.json')
+            old.update(inspect_archive(final));downloader.atomic_write(dest/'nys-footprints.json',store.encode(old))
         return old
-    part=dest/'Monroe_Building_Footprints.zip.part'; stamp=dest/'nys-part.json'
-    if not stamp.exists() or json.loads(stamp.read_text()).get('etag')!=etag or not etag:
-        part.unlink(missing_ok=True)
-    stamp.write_bytes(store.encode({'etag':etag})); offset=part.stat().st_size if part.exists() else 0
-    if offset>size: part.unlink();offset=0
-    store.ensure_space(size-offset)
-    if offset<size:
-        headers={'Range':f'bytes={offset}-','If-Range':etag} if offset else {}
-        with urlopen(request(url,**headers),timeout=90) as res:
-            if offset and (res.status!=206 or not res.headers.get('Content-Range','').startswith(f'bytes {offset}-')): raise ValueError('NYS refused resume range; partial retained')
-            with part.open('ab' if offset else 'wb') as out:
-                for block in iter(lambda:res.read(1024*1024),b''):
-                    if offset+len(block)>size: raise ValueError('NYS response exceeded expected length')
-                    out.write(block);offset+=len(block);progress('NYS reference download',offset,size)
-    if part.stat().st_size!=size:raise ValueError('Incomplete NYS reference download')
-    with zipfile.ZipFile(part) as archive:
-        if archive.testzip() is not None: raise ValueError('NYS ZIP integrity failure')
-        contents=archive.namelist()
-    record={'url':url,'source_date':info.get('LastUpdate'),'capture_range':info.get('Footprints_Date_Range'),'source':info.get('Source'),'etag':etag,'last_modified':modified,'sha256':hash_file(part),'size':size,'acquired_at':store.now(),'rights_status':'Reference archive only; source-specific use and redistribution rights require review','files':contents}
+    # v0.4 left an ETag stamp file; the downloader's own sidecar replaces it.
+    (dest/'nys-part.json').unlink(missing_ok=True)
+    staged=dest/'Monroe_Building_Footprints.download.zip'
+    part=staged.with_name(staged.name+'.part')
+    store.ensure_space(max(0,remote.size-(part.stat().st_size if part.exists() else 0)))
+    callback=on_status or (lambda st: progress('NYS reference download',st.done,st.total))
+    result=downloader.download(url,staged,remote=remote,policy=policy,control=control,progress=callback)
+    progress('verifying NYS archive',0)
+    try:
+        with zipfile.ZipFile(staged) as archive:
+            if archive.testzip() is not None: raise ValueError('NYS ZIP integrity failure')
+            contents=archive.namelist()
+    except (zipfile.BadZipFile,ValueError) as exc:
+        staged.unlink(missing_ok=True)
+        raise DownloadError('NYS archive failed its ZIP integrity check','The corrupt copy was removed; press Resume to download it again.',retryable=True) from exc
+    record={'url':url,'source_date':info.get('LastUpdate'),'capture_range':info.get('Footprints_Date_Range'),'source':info.get('Source'),'etag':remote.etag,'last_modified':remote.last_modified,'sha256':result['sha256'],'size':remote.size,'acquired_at':store.now(),'rights_status':'Reference archive only; source-specific use and redistribution rights require review','files':contents}
     # GDAL validates the FileGDB structure after ZIP CRC checks.
-    record.update(inspect_archive(part)); os.replace(part,final); tmp=dest/'nys-footprints.tmp';tmp.write_bytes(store.encode(record));os.replace(tmp,dest/'nys-footprints.json');stamp.unlink(missing_ok=True)
+    record.update(inspect_archive(staged)); downloader._replace(staged,final); downloader.atomic_write(dest/'nys-footprints.json',store.encode(record))
+    _transformers.cache_clear()
     return record
+
+
+_local=threading.local()
+
+
+def _transformers(source_crs):
+    """Per-thread cached transformers (Studio serves requests on several threads)."""
+    cache=getattr(_local,'cache',None)
+    if cache is None: cache=_local.cache={}
+    if source_crs not in cache:
+        from pyproj import Transformer
+        cache[source_crs]=(Transformer.from_crs(store.CRS,source_crs,always_xy=True),Transformer.from_crs(source_crs,store.CRS,always_xy=True))
+    return cache[source_crs]
+_transformers.cache_clear=lambda: None
 
 
 def query_chunk(cid):
     """Read a local NYS FileGDB spatial subset, without contacting its provider."""
     from pyogrio.raw import read
-    from pyproj import Transformer
     from shapely import from_wkb,force_2d,transform
     from shapely.geometry import box
     import numpy as np
@@ -81,8 +99,7 @@ def query_chunk(cid):
     if not info or not archive_path().exists():return None
     source_crs=info.get('crs') or inspect_archive(archive_path())['crs']
     _,origin=store.projection()
-    to_source=Transformer.from_crs(store.CRS,source_crs,always_xy=True)
-    to_world=Transformer.from_crs(source_crs,store.CRS,always_xy=True)
+    to_source,to_world=_transformers(source_crs)
     corners=[(x*size,y*size),((x+1)*size,y*size),(x*size,(y+1)*size),((x+1)*size,(y+1)*size)]
     converted=[to_source.transform(a+origin[0],b+origin[1]) for a,b in corners]
     a=min(p[0] for p in converted);b=min(p[1] for p in converted);c=max(p[0] for p in converted);d=max(p[1] for p in converted)

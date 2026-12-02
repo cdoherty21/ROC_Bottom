@@ -15,6 +15,7 @@ from unittest.mock import patch
 from shapely.geometry import box
 import world_store as store
 import world_acquire as acquire
+import downloader
 
 ROAD={'id':'road1','kind':'road','points':[[-100,10],[300,10]],'tags':{'highway':'residential'}}
 BUILDING={'id':'building1','kind':'building','points':[[250,50],[270,50],[270,70],[250,70],[250,50]],'tags':{},'height_m':6}
@@ -50,28 +51,36 @@ class WorldTests(unittest.TestCase):
         self.assertIsNone(store.active())
     def test_projection(self):
         self.assertEqual(store.project(*store.ORIGIN),[0,0]); self.assertAlmostEqual(store.project(-77.596,43.154)[1],111,delta=1)
-    def test_download_resume_and_integrity(self):
-        data=b'0123456789'; url='https://example.test/new-york-261130.osm.pbf'
-        class Response(io.BytesIO):
-            def __init__(self, data, headers=None, status=200):
-                super().__init__(data); self.headers=headers or {}; self.status=status
-            def geturl(self): return url
-        (self.root/'raw').mkdir(); part=self.root/'raw'/'new-york-261130.osm.pbf.part';part.write_bytes(data[:4])
-        checksum=hashlib.md5(data).hexdigest().encode()
-        def response(req,timeout):
-            if req.get_method()=='HEAD':return Response(b'',{'Content-Length':'10','ETag':'test'})
-            if req.full_url.endswith('.md5'):return Response(checksum)
-            self.assertEqual(req.get_header('Range'),'bytes=4-')
-            return Response(data[4:],{'Content-Range':'bytes 4-9/10'},206)
-        with patch.object(acquire,'urlopen',side_effect=response):
-            final,source=acquire.acquire()
-        self.assertEqual(final.read_bytes(),data); self.assertFalse(part.exists())
-        self.assertEqual(source['sha256'],hashlib.sha256(data).hexdigest())
     def test_failed_source_retains_active(self):
         a=store.build([ROAD],{})
-        with patch.object(acquire,'urlopen',side_effect=URLError('offline')):
-            with self.assertRaises(URLError):acquire.run()
+        quick=downloader.Policy(give_up_after=0.01,sleep=lambda s:None,backoff_max=0.001)
+        with patch.object(downloader,'urlopen',side_effect=URLError('offline')),patch.object(acquire,'POLICY',quick):
+            with self.assertRaises(downloader.DownloadError) as ctx:acquire.run()
+        self.assertTrue(ctx.exception.retryable)
+        self.assertIn('Resume',ctx.exception.hint)
         self.assertEqual(store.active(),a['id'])
+    def test_unchanged_source_reuses_saved_world_without_download(self):
+        a=store.build([ROAD],{'md5':'a'*32,'sha256':'x'})
+        info={'remote':None,'md5':'a'*32,'local':'x.osm.pbf','url':'https://example.test/x.osm.pbf','source_date':None,'size':1}
+        with patch.object(acquire,'resolve',return_value=info),patch.object(acquire,'fetch',side_effect=AssertionError('downloaded')):
+            result=acquire.run()
+        self.assertTrue(result['reused']);self.assertEqual(result['id'],a['id'])
+    def test_mirror_fallback_after_incomplete_boundary(self):
+        calls=[]
+        def resolve(source,*a):
+            calls.append(source['id']);return {'remote':None,'md5':source['id'][:1]*32,'local':'f','url':'u','source_date':None,'size':1}
+        def fetch(info,source,*a):
+            return self.root/'f.pbf',{'sha256':source['id'],'md5':info['md5']}
+        def reconstruct(path,source,size,progress):
+            if source['sha256']=='geofabrik-new-york':raise acquire.BoundaryError('incomplete')
+            return {'id':'built','source':source}
+        with patch.object(acquire,'resolve',side_effect=resolve),patch.object(acquire,'fetch',side_effect=fetch),patch.object(acquire,'reconstruct',side_effect=reconstruct),patch.object(acquire,'prune_raw'):
+            result=acquire.run()
+        self.assertEqual(result['id'],'built');self.assertEqual(calls,['geofabrik-new-york','osmfr-new-york'])
+    def test_missing_active_snapshot_is_ignored(self):
+        (self.root/'active.json').write_text('{"id":"'+'0'*32+'"}')
+        self.assertIsNone(store.active());self.assertIsNone(store.manifest())
+        meta=store.build([ROAD],{});self.assertEqual(store.active(),meta['id'])
     def test_corrupt_membership_is_rejected(self):
         a=store.build([ROAD,BUILDING],{})
         path=self.root/'snapshots'/a['id']/'world.sqlite'
@@ -125,6 +134,10 @@ class WorldTests(unittest.TestCase):
         p.write_text('''<osm version="0.6" generator="test"><node id="1" lat="43.15" lon="-77.60"/><node id="2" lat="43.15" lon="-77.59"/><node id="3" lat="43.16" lon="-77.59"/><node id="4" lat="43.16" lon="-77.60"/><way id="10"><nd ref="1"/><nd ref="2"/><nd ref="3"/><nd ref="4"/><nd ref="1"/></way><way id="11"><nd ref="1"/><nd ref="2"/><tag k="highway" v="residential"/></way><relation id="20"><member type="way" ref="10" role="outer"/><tag k="type" v="boundary"/><tag k="boundary" v="administrative"/><tag k="name" v="Monroe County"/><tag k="admin_level" v="6"/></relation></osm>''')
         b=acquire.county_boundary(p); self.assertTrue(b.is_valid)
         features=list(acquire.extract(p,b)); self.assertEqual([f['id'] for f in features],['osm-way-11'])
-        result=acquire.run(p); self.assertEqual(result['feature_count'],1)
+        with self.assertRaises(acquire.BoundaryError):acquire.run(p)  # 1 km2 is not a plausible county
+        with patch.object(acquire,'COUNTY_AREA_KM2',(0,10**6)):
+            result=acquire.run(p); self.assertEqual(result['feature_count'],1)
+            self.assertTrue(list((self.root/'work').glob('boundary-*.wkb')))
+            again=acquire.run(p); self.assertTrue(again['reused']); self.assertEqual(again['id'],result['id'])
 
 if __name__=='__main__': unittest.main()

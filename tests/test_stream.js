@@ -5,12 +5,12 @@ const meta={id:'test',size:256,chunks:Array.from({length:9},(_,i)=>({id:`256:${i
 let rendered=[],calls=[];
 global.fetch=async url=>{calls.push(url);return {ok:true,text:async()=>JSON.stringify({features:[{id:'crossing-road'},{id:url}]})};};
 (async()=>{
-    const stream=new ChunkStream(meta,{radius:1,max_chunks:3,ram_mb:1},features=>rendered=features);
+    const stream=new ChunkStream(meta,{radius:1,max_chunks:3,ram_mb:1,publish_ms:0},features=>rendered=features);
     stream.tick(250,1,20,0); await new Promise(r=>setImmediate(r));
     assert(stream.ready(250,1)); assert(stream.ready(260,1)); assert.equal(rendered.filter(f=>f.id==='crossing-road').length,1);
     assert(calls.every(x=>x.startsWith('/api/chunk?snapshot=test')));
     stream.tick(1030,1,20,0); await new Promise(r=>setImmediate(r));
     assert(!stream.ready(250,1)); assert(stream.ready(1030,1)); assert(stream.cache.size<=3);
-    const small=new ChunkStream(meta,{radius:1,max_chunks:3,ram_mb:0},()=>{}); small.tick(5,1);await new Promise(r=>setImmediate(r));assert.equal(small.cache.size,0);
+    const small=new ChunkStream(meta,{radius:1,max_chunks:3,ram_mb:0,publish_ms:0},()=>{}); small.tick(5,1);await new Promise(r=>setImmediate(r));assert.equal(small.cache.size,0);
     console.log('Chunk streaming tests passed: local requests, prefetch, deduplication, eviction, memory cap');
 })().catch(e=>{console.error(e);process.exitCode=1;});

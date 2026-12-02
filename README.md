@@ -1,7 +1,7 @@
 # ROC Bottom
 **It's all downhill from here.**
 
-A planned photorealistic, 1:1 open-world recreation of Rochester, NY and Monroe County, with original satirical humor. This repository currently contains **ROC Studio v0.4**, a lightweight geographic development prototype with a playable top-down street test. This is not the finished 3D game.
+A planned photorealistic, 1:1 open-world recreation of Rochester, NY and Monroe County, with original satirical humor. This repository currently contains **ROC Studio v0.5**, a lightweight geographic development prototype with a playable top-down street test. This is not the finished 3D game.
 
 ## Run on Windows
 Install Python 3.10+ and Git if needed. Open PowerShell and run:
@@ -33,17 +33,26 @@ Close the app, run `powershell -ExecutionPolicy Bypass -File .\UPDATE.ps1`, and 
 Read [creative bible](docs/CREATIVE_BIBLE.md), [development roadmap](docs/ROADMAP.md) and [agent handoff](AGENTS.md). All map data is local; do not commit private assets or credentials. Map data © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). Check all source rights before distributing derived assets. The game will have original characters, content and local satire; no copied Rockstar assets.
 
 
-## Permanent world snapshots (v0.4)
+## Permanent world snapshots (v0.5)
 
-Run UPDATE.ps1 (or INSTALL.ps1 on a new checkout), launch ROC Studio and select **Build / update county**. This downloads one dated Geofabrik New York extract, validates its size and provider MD5, stores a SHA-256, finds the Monroe County administrative boundary from OSM, and stores projected features in an immutable SQLite snapshot. A partial download is retained for retry; the existing active snapshot stays playable while a build runs. The county boundary and all features are OSM-derived. The old pilot importer is retained for existing caches and reference-only testing.
+Run UPDATE.ps1 (or INSTALL.ps1 on a new checkout), launch ROC Studio and select **Build / update county**. ROC Engine downloads one OpenStreetMap extract, verifies its size and the provider MD5, records a SHA-256, finds the Monroe County administrative boundary, and stores projected features in an immutable SQLite snapshot that the game streams from disk. The existing active snapshot stays playable while a build runs, and nothing is downloaded during play.
 
-The county overview shows generated cells. Select a cell to inspect its feature count and hash. Launch ROC Bottom from the world panel to stream local chunks. Use the version selector to restore a previous snapshot. The current game is still top-down, and its scenery is simplified. The runtime pins a snapshot ID for each game session. No network mapping requests run during play.
+**Map source.** *Accurate* (default) uses a statewide New York extract (~500 MB) from Geofabrik, falling back to the OpenStreetMap France mirror. *Quick* uses the OpenStreetMap France Finger Lakes regional extract (35 MB), which contains all of Monroe County but can miss a few features that cross the region's edge (13 of 174,048 on 2026-12-01); the snapshot records that caveat. If the provider checksum is unchanged, the saved world is reused without downloading again.
 
-Optional command-line acquisition (same storage as Studio):
+**Reliable, resumable downloads.** Downloads use small HTTP range requests, write to a `.part` file that is flushed to disk every few MiB (or every 2 seconds on slow links), and never have an overall time limit. Timeouts, dropped Wi-Fi, provider 429/503 responses and stalled connections are retried automatically with exponential back-off; after repeated failures the downloader switches to the native `curl.exe`, and then Windows BITS. A mirror that cannot be reached for ~90 seconds is skipped. Studio shows percentage, MiB done, speed, estimated time remaining, retry count, the current method and a plain-language explanation of any problem.
+
+**Pause, Resume, Cancel and restarts.** Jobs run in a separate background process, so the Studio window can be closed without stopping them. Pause stops network traffic immediately; Resume continues from the saved byte; Cancel stops the job but keeps downloaded data and completed reconstruction work. If Studio is closed or crashes, the job resumes the next time Studio starts. If Windows restarts mid-job, it resumes automatically (hidden) at your next sign-in, through a per-user `RunOnce` entry that is removed when the job finishes or is cancelled. Reconstruction checkpoints every 5,000 features and resumes from the last checkpoint.
+
+Command-line equivalents (same storage and job state as Studio):
 
 ```powershell
-py -3 world_acquire.py
-# Use an already downloaded authorized extract:
+py -3 world_acquire.py                      # build/update in this window (resumes automatically)
+py -3 world_acquire.py --source osmfr-finger-lakes   # quick regional extract
+py -3 world_acquire.py --status             # show progress, speed, ETA, last error
+py -3 world_acquire.py --pause
+py -3 world_acquire.py --resume
+py -3 world_acquire.py --cancel
+# Use an extract you already downloaded (e.g. in a browser):
 py -3 world_acquire.py --pbf D:\Maps\new-york-latest.osm.pbf
 # Separate local SSD and storage cap, set before starting Studio or acquisition:
 $env:ROC_WORLD_ROOT = 'D:\ROCBottomWorld'
@@ -51,7 +60,9 @@ $env:ROC_DISK_GIB = '30'
 .\START-ROCBOTTOM.cmd
 ```
 
-For persistent storage settings, use Windows user environment variables; close and relaunch Studio after changes. Each snapshot is a separate SQLite database for rollback. Allow roughly 5–20 GiB initially for the extract, processing index, temporary database and multiple retained snapshots. This is an estimate pending county-wide benchmarking. Set the budget before acquiring. Concurrent processing is protected by a local build lock. See [world pipeline details](docs/WORLD_PIPELINE.md).
+Logs are written to `logs\world-job.log` inside the world folder (`data\world` by default). For persistent storage settings, use Windows user environment variables and relaunch Studio. Each snapshot is a separate SQLite database for rollback; use the version selector to restore an older one. Measured use (December 2026): a statewide build peaks at about 1.5 GiB of disk and well under 1 GiB of RAM; a finished snapshot is about 110 MiB. Superseded extracts are removed after a successful build; the extract behind the active snapshot is kept. Concurrent processing is protected by a local build lock. See [world pipeline details](docs/WORLD_PIPELINE.md).
+
+The county overview shows generated cells. Select a cell to inspect its feature count and hash. Launch ROC Bottom from the world panel to stream local chunks. The current game is still top-down, and its scenery is simplified. The runtime pins a snapshot ID for each game session.
 
 Optional unattended updates (disabled by default). To enable an idle-only daily Windows task at 3 AM while logged in:
 
@@ -61,4 +72,16 @@ powershell -ExecutionPolicy Bypass -File .\SCHEDULE-WORLD.ps1 -Hour 3
 powershell -ExecutionPolicy Bypass -File .\SCHEDULE-WORLD.ps1 -Remove
 ```
 
-Use `UPDATE-WORLD.ps1` for a manual background acquisition without opening the Studio interface. Scheduled updates use the Windows user environment's storage configuration. If the machine is off, asleep, or unable to run an idle task, updates may wait until it is available. The task is optional; availability depends on Windows Task Scheduler policies.
+Use `UPDATE-WORLD.ps1` for a manual background acquisition without opening the Studio interface (`-Source osmfr-finger-lakes` for the quick extract). Scheduled updates use the Windows user environment's storage configuration. Set `ROC_NO_LOGON_RESUME=1` to disable the automatic resume after a Windows restart.
+
+### Troubleshooting downloads
+
+| Studio shows | Meaning / what to do |
+|---|---|
+| Waiting to retry · connection timed out | Slow or unstable network. Nothing to do; it retries with longer timeouts and keeps all bytes. |
+| Provider is busy or rate limiting (HTTP 429/503) | The mirror asked us to slow down. It waits at least a minute (or the provider's Retry-After). |
+| No internet connection | Name lookup failed. It resumes when the network is back. |
+| Provider refused access (HTTP 401/403) | A firewall, VPN, proxy or provider block. Try another network, or download the extract in a browser and run `py -3 world_acquire.py --pbf <file>`. |
+| Checksum failed twice | Corrupt data from a mirror or proxy (antivirus HTTPS scanning can cause this). Another mirror is tried automatically. |
+| Disk is full / storage budget | Free space, raise `ROC_DISK_GIB`, or set `ROC_WORLD_ROOT` to a larger drive, then press Resume. |
+| Interrupted | Studio or Windows was closed mid-job. Press Resume or simply restart Studio. |

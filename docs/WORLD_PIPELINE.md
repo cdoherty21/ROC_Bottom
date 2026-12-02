@@ -2,13 +2,47 @@
 
 ## Architecture
 
-- Geofabrik dated New York PBF; OSM copyright and ODbL provenance; provider checksum and local SHA-256. Downloads are resumed only if server honors the requested byte range. Interrupted or unsuccessful builds preserve the previous active snapshot.
+- OpenStreetMap extracts (ODbL) from an ordered mirror list in `world_acquire.SOURCES`: Geofabrik New York (dated file behind `-latest`), OpenStreetMap France New York, and the optional OpenStreetMap France Finger Lakes regional extract ("Quick"). Provider MD5 plus local SHA-256 and size are stored in the snapshot's `source` metadata. Interrupted or unsuccessful builds preserve the previous active snapshot. See *Download reliability and jobs* below.
 - Monroe County administrative polygon assembled from OSM multipolygon relations. UTM 18N (WGS84), with fixed local origin at longitude -77.596, latitude 43.153. World coordinates in meters; conversion to Unreal centimeters uses a factor of 100. Chunk IDs are `size:x:y`, using floor division, including negative coordinates.
 - Canonical features compressed once in SQLite, with stable OSM identifiers and indexed chunk membership. The original feature is referenced by every intersecting cell plus a 12-meter overlap for road widths and collision. Clients deduplicate by ID. Polygon geometries store rings and multipart pieces. The existing game renderer still uses exterior rings and placeholder appearance.
 - A snapshot is activated only after completion and database integrity validation. Old versions remain addressable. Per-chunk hashes identify changes and removed cells. Current reconstruction rebuilds the lightweight database from the extract, rather than selectively reprocessing the PBF; the hashes provide the foundation for incremental asset generation. Generated assets and custom content should live separately, keyed by stable source IDs.
-- Studio starts the acquisition on a worker thread and polls progress. Pause/cancel are cooperative at download/reconstruction checkpoints, so boundary parsing or a pending network read can delay control. Restarting a failed source-specific processing run reopens its committed SQLite checkpoint and skips identical feature hashes after rescanning the extract. Downloads are resumable. Never remove snapshots used by active sessions.
+- Studio starts each job as a separate worker process (`world_acquire.py --job county|reference`) and polls `job.json`. Pause/cancel are written to `job-control.json` and honoured within a second during downloads (the connection is closed while paused) and at reconstruction checkpoints (every 500 features; the county-boundary pass on a statewide extract can delay control by a minute or two). A worker that does not honour Cancel within 25 s is terminated, which is safe because all progress is checkpointed. Restarting a source-specific processing run reopens its committed SQLite checkpoint, reuses the cached county boundary (`work/boundary-<sha>.wkb`) and skips committed features after rescanning the extract. Never remove snapshots used by active sessions.
 - Gameplay requests only local localhost chunk endpoints. It prioritizes nearby and forward chunks, caps parallel fetches and approximates memory usage. Unloaded cells are impassable until loaded. Empty cells are valid if within the county boundary. A missing or corrupt chunk remains unavailable. GPU budgets and multiple mesh LODs have yet to be implemented in this 2D prototype.
 - Optional chunk staging export: `py -3 export_world.py --chunk 256:0:0`. Geometry is assigned one canonical owner (first vertex) and other intersected cells record dependencies. This supplies a future World Partition import contract, with placeholder OBJ and road CSV. Unreal import and dependency handling have not been validated.
+
+## Download reliability and jobs (v0.5)
+
+Implemented in `downloader.py` (transport), `world_job.py` (persistent jobs) and `world_acquire.py` (sources, reconstruction). Standard library only.
+
+- **Partial files.** Data goes to `raw/<name>.part`; `raw/<name>.part.json` records URL, size, ETag/Last-Modified, provider MD5 and the *committed* byte count. A block is committed (flush + fsync + atomic sidecar write) every 4 MiB or 2 s. On restart the `.part` file is truncated to the committed count, so bytes written just before a crash or power cut are never trusted. A v0.4 `.part` without a sidecar is adopted (the final MD5 still verifies it).
+- **Requests.** One connection at a time per provider. Each request asks for a bounded range (8 MiB initially; doubles after clean blocks up to 32 MiB, halves after failures down to 1 MiB), sends `If-Range`, validates `Content-Range` and the total size, and reads with `read1()` so progress and pause react to every packet. A 200 response to a range request is accepted only from byte 0 with the same validator; otherwise the source is treated as changed and the partial is discarded and the source re-resolved.
+- **Timeouts and retries.** No overall time limit. Socket idle timeout starts at 45 s and grows 1.5× after timeouts up to 180 s; a stall detector aborts a connection delivering under 64 KiB in 90 s. Retryable failures (timeouts, resets, DNS failure, TLS errors, HTTP 5xx, 429/503) back off exponentially with jitter (2 s doubling, capped at 5 min) and honour `Retry-After` (minimum 60 s for 429/503). The failure counter resets whenever bytes arrive. After 4 consecutive failures the method switches python → curl → BITS (Windows) → python. 401/403/404/410, disk full and a repeated checksum mismatch are not retried on that source.
+- **Mirrors.** Contacting a mirror (HEAD + `.md5`) gives up after 90 s; a download with no progress for 15 min moves to the next mirror; partials of every mirror are kept for later resumption. When every mirror fails with retryable errors, the worker waits (back-off up to 10 min, shown as "Waiting to retry" with a countdown) and starts another round, for up to 7 days, until the user cancels.
+- **Integrity.** Final size + provider MD5 (and SHA-256 for provenance) in one pass. A mismatch discards the partial and re-downloads once; a second mismatch fails the source with an actionable message. `_current()` compares the provider MD5/SHA-256 with the active snapshot *before* downloading, so an unchanged source reuses the saved world with no transfer.
+- **Fallback methods.** `curl` (bundled as `curl.exe` on Windows 10 1803+) resumes the same `.part` with `--continue-at`, `--speed-limit/--speed-time`; the Python side polls the file size for progress and kills curl on pause/cancel. BITS (`Start-BitsTransfer -Asynchronous`, named `ROCBottom-<hash>`) downloads to `<name>.bits`, survives reboots on its own, and is verified by the same MD5 path. BITS and the RunOnce entry are covered by `tests/test_windows.py`, which runs only on the `windows-latest` CI job.
+- **Jobs.** `job.json` is written only by the worker (phase, step, bytes, percent, speed, ETA, retries, method, error + hint, next retry time). The worker owns the build lock for its lifetime, so `store.lock_held()` is the liveness test (no PID checks, which are unsafe on Windows). Studio shows a dead unfinished job as *Interrupted* and restarts it at startup (`resume_interrupted`) unless the user paused or cancelled it. On Windows the worker registers `HKCU\Software\Microsoft\Windows\CurrentVersion\RunOnce\ROCBottomWorldResume` (pythonw, hidden) while unfinished and removes it on completion, failure or cancel; `ROC_NO_LOGON_RESUME=1` disables this. Worker output and tracebacks go to `logs/world-job.log` (2 MiB rotation).
+- **Configuration.** `ROC_WORLD_ROOT`, `ROC_DISK_GIB`, `ROC_WORLD_SOURCE` (preferred mirror id), `ROC_WORLD_SOURCE_URL` (custom mirror serving FILE and FILE.md5; used by tests), `ROC_NO_LOGON_RESUME`.
+
+## Validation — December 2, 2026 (Linux cloud container; Windows not available)
+
+Real data, real providers. `download.geofabrik.de` reset every connection from this container (other hosts worked), which exercised the mirror fallback: the job showed the error and countdown, skipped Geofabrik after ~90 s and continued with OpenStreetMap France.
+
+| Check | Result |
+|---|---|
+| Quick build, Finger Lakes extract (36,685,100 B, MD5 `6e3f567f…`) | 174,035 features, 55,171 chunks; 76 s end to end; peak RSS 272 MiB |
+| Accurate build, OSM France statewide extract (540,562,475 B, MD5 `3b12b0ab…`, data 2026-12-01T01:49Z) | 174,048 features, 55,180 chunks; boundary 3,579.46 km² |
+| Statewide vs regional | Identical county boundary; all 174,035 shared features byte-identical; regional missing 12 parts of relation 6518914 (Genesee Valley Greenway) and way 969552289 (flowline) |
+| Codex v0.4 reference (Geofabrik 2026-11-30) | 174,049 features, 55,216 chunks |
+| SIGKILL during statewide download at 158 MB | `.part` had 7,894 uncommitted bytes, truncated; resumed at exactly the committed byte 159,383,552; MD5 verified |
+| Pause during real download | 0 bytes transferred in 4 s paused; resume continued |
+| SIGKILL during reconstruction at 147,500 features | 145,000 committed; resumed in 43 s; all 55,171 chunk hashes identical to an uninterrupted build |
+| Rebuild with unchanged source | Saved world reused, no download (job result `reused: true`) |
+| Headless Chromium: Studio + play, all non-local requests blocked | Snapshot loads, 25 chunks / 19 MB streamed, 60 fps (headless, software rendering), 0 external requests, 0 page errors |
+| Streaming soak: 25 jumps across ~6 km | 0 chunk errors, ≤ 9 cached chunks / 6.8 MB, JS heap flat 10–11 MB |
+| Studio restart with the internet disabled | Same snapshot reused and playable offline |
+| UI during throttled download | "3.2 MiB / 35.0 MiB · 9.3% · 1.4 MiB/s · ETA 23s · via python"; Pause/Resume/Cancel enabled per state |
+
+Not yet validated: the Windows laptop itself (Geofabrik from the user's network, BITS on a signed-in desktop, RunOnce after an actual reboot, Windows Defender interaction), and true GPU profiling on the RTX 3090 workstation.
 
 ## Source coverage and rights
 
@@ -24,7 +58,7 @@ The pipeline retains reported heights and tags, separates estimated height from 
 
 ## Next milestones
 
-1. Complete and benchmark the full public NY extract on the user's Windows laptop. Verify actual county geometry, disk and memory use, and offline driving over several boundaries.
+1. Run the v0.5 downloader on the user's Windows laptop (Geofabrik and OSM France), confirm resume after a real reboot, and record Windows timings. Consider a bbox pre-filter (two-pass node/way selection) so statewide reconstruction does not assemble every building polygon in New York.
 2. Add resumable county clipping/checkpoint processing and incremental content-addressed asset generation, including persistent custom overrides. Verify relation/member deduplication on real data.
 3. Acquire verified bulk state and county source files, create a source-specific provenance registry and compare their geometry to OSM. Add terrain and elevation samples with source dates.
 4. Add true 3D rendering, Unreal World Partition cell export, mesh LOD and VRAM budgets; validate on a workstation.

@@ -5,6 +5,7 @@ class ChunkStream {
     this.meta=meta; this.profile=profile; this.changed=changed;
     this.index=new Set(meta.chunks.map(c=>c.id)); this.cache=new Map(); this.pending=new Set();
     this.failed=new Map(); this.target=new Set(); this.bytes=0;
+    this.publishDelay=profile.publish_ms??80; this.publishTimer=null; this.loads=0; this.errors=0;
   }
   id(x,y) {const s=this.meta.size;return `${s}:${Math.floor(x/s)}:${Math.floor(y/s)}`;}
   ready(x,y) {return this.cache.has(this.id(x,y));}
@@ -17,6 +18,7 @@ class ChunkStream {
     ids.sort((a,b)=>a.dist-b.dist);const current=this.id(x,y);ids.sort((a,b)=>Number(b.id===current)-Number(a.id===current));
     this.target=new Set(ids.slice(0,this.profile.max_chunks).map(o=>o.id));
     let dirty=false;
+    const now=Date.now();for(const [id,until] of this.failed)if(until<now)this.failed.delete(id); // bounded retry map
     for(const [id,data] of this.cache){if(!this.target.has(id)){this.cache.delete(id);this.bytes-=data.bytes;dirty=true;}}
     if(dirty)this.publish();
     for(const id of this.target){if(this.pending.size>=3)break;if(!this.cache.has(id)&&!this.pending.has(id)&&(this.failed.get(id)||0)<Date.now())this.fetch(id);}
@@ -30,8 +32,11 @@ class ChunkStream {
       if(this.bytes+bytes>this.profile.ram_mb*1024**2){this.failed.set(id,Date.now()+5000);return;}
       if(this.cache.size>=this.profile.max_chunks)return;
       this.cache.set(id,{features:JSON.parse(text).features,bytes});this.bytes+=bytes;this.publish();
-    }catch(e){this.failed.set(id,Date.now()+3000);}finally{this.pending.delete(id);}
+      this.loads++;
+    }catch(e){this.errors++;this.failed.set(id,Date.now()+3000);}finally{this.pending.delete(id);}
   }
-  publish(){const unique=new Map();for(const c of this.cache.values())for(const f of c.features)unique.set(f.id,f);this.changed([...unique.values()]);}
+  // Coalesce bursts of chunk arrivals: gameplay rebuilds collision grids on each publish.
+  publish(){if(this.publishTimer)return;const run=()=>{this.publishTimer=null;this.flush();};this.publishTimer=this.publishDelay>0?setTimeout(run,this.publishDelay):(queueMicrotask(run),1);}
+  flush(){const unique=new Map();for(const c of this.cache.values())for(const f of c.features)unique.set(f.id,f);this.changed([...unique.values()]);}
 }
 if(typeof module!=='undefined')module.exports=ChunkStream;

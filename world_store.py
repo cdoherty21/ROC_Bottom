@@ -6,6 +6,7 @@ import os
 import shutil
 import sqlite3
 import subprocess
+import time
 from functools import lru_cache
 import uuid
 import zlib
@@ -18,7 +19,13 @@ SIZE = 256
 PIPELINE_VERSION = 1
 CRS = 'EPSG:32618'
 ORIGIN = (-77.596, 43.153)
-BUDGET = int(os.environ.get('ROC_DISK_GIB', '20')) * 1024**3
+def _budget():
+    try:
+        value=float(os.environ.get('ROC_DISK_GIB','20'))
+        return int(max(1.0,value)*1024**3)
+    except ValueError:
+        return 20*1024**3
+BUDGET = _budget()
 PROFILES = {'Laptop': {'radius': 2, 'max_chunks': 36, 'ram_mb': 128}, 'Workstation': {'radius': 4, 'max_chunks': 100, 'ram_mb': 512}, 'Custom': {'radius': 2, 'max_chunks': 36, 'ram_mb': 128}}
 
 @lru_cache(maxsize=1)
@@ -64,39 +71,101 @@ def project(lon, lat):
     return [round(x-origin[0], 3), round(y-origin[1], 3)]
 
 def used():
-    return sum(p.stat().st_size for p in ROOT.rglob('*') if p.is_file()) if ROOT.exists() else 0
+    """Bytes used under ROOT.  Tolerates files that disappear while walking (other process)."""
+    total=0
+    for folder,_,files in os.walk(ROOT):
+        for name in files:
+            try: total+=os.stat(os.path.join(folder,name)).st_size
+            except OSError: pass
+    return total
 
 def ensure_space(extra=0):
     ROOT.mkdir(parents=True, exist_ok=True)
     if used()+extra > BUDGET or shutil.disk_usage(ROOT).free < extra + 100*1024**2:
         raise ValueError('World storage budget or free disk space exceeded')
 
-@contextmanager
-def exclusive_build():
+class BuildLocked(ValueError):
+    """Another process (or Studio activation) holds the world build lock."""
+
+
+def _try_lock(handle):
+    try:
+        if os.name=='nt':
+            import msvcrt
+            handle.seek(0); msvcrt.locking(handle.fileno(),msvcrt.LK_NBLCK,1)
+        else:
+            import fcntl
+            fcntl.flock(handle.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)
+        return True
+    except OSError:
+        return False
+
+
+def _unlock(handle):
+    try:
+        if os.name=='nt':
+            import msvcrt
+            handle.seek(0); msvcrt.locking(handle.fileno(),msvcrt.LK_UNLCK,1)
+        else:
+            import fcntl
+            fcntl.flock(handle.fileno(),fcntl.LOCK_UN)
+    except OSError:
+        pass
+
+
+def _lock_file():
     ROOT.mkdir(parents=True,exist_ok=True)
-    path=ROOT/'build.lock'
-    with path.open('a+b') as lock:
-        if lock.tell()==0: lock.write(b'0');lock.flush()
-        lock.seek(0)
-        try:
-            if os.name=='nt':
-                import msvcrt
-                msvcrt.locking(lock.fileno(),msvcrt.LK_NBLCK,1)
-            else:
-                import fcntl
-                fcntl.flock(lock.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)
-        except OSError as exc:
-            raise ValueError('Another local world operation is running') from exc
+    handle=(ROOT/'build.lock').open('a+b')
+    if handle.tell()==0: handle.write(b'0');handle.flush()
+    return handle
+
+
+@contextmanager
+def exclusive_build(wait=0.0):
+    """Process-wide exclusive lock; released automatically by the OS if the process dies."""
+    handle=_lock_file()
+    try:
+        deadline=time.monotonic()+wait
+        while not _try_lock(handle):
+            if time.monotonic()>=deadline:
+                raise BuildLocked('Another local world operation is running')
+            time.sleep(0.1)
         try:
             yield
         finally:
-            if os.name=='nt':
-                lock.seek(0);msvcrt.locking(lock.fileno(),msvcrt.LK_UNLCK,1)
-            else: fcntl.flock(lock.fileno(),fcntl.LOCK_UN)
+            _unlock(handle)
+    finally:
+        handle.close()
+
+
+def lock_held():
+    """True if another holder owns the build lock.  Never blocks."""
+    if not (ROOT/'build.lock').exists(): return False
+    handle=_lock_file()
+    try:
+        if _try_lock(handle):
+            _unlock(handle); return False
+        return True
+    finally:
+        handle.close()
+
+
+def _replace(src,dst,attempts=40):
+    """os.replace with retries for transient Windows sharing violations (antivirus, indexer)."""
+    for i in range(attempts):
+        try:
+            os.replace(src,dst); return
+        except PermissionError:
+            if i==attempts-1: raise
+            time.sleep(0.05*(i+1))
 
 def active():
     p = ROOT/'active.json'
-    return json.loads(p.read_text())['id'] if p.exists() else None
+    try:
+        value=json.loads(p.read_text())['id']
+    except (OSError,ValueError,KeyError,TypeError):
+        return None
+    return value if isinstance(value,str) and (ROOT/'snapshots'/value/'world.sqlite').is_file() else None
 
 def database(snapshot):
     if not snapshot or not isinstance(snapshot,str) or len(snapshot)!=32 or any(c not in '0123456789abcdef' for c in snapshot):
@@ -111,8 +180,8 @@ def activate(snapshot):
         if db.execute('PRAGMA quick_check').fetchone()[0] != 'ok':
             raise ValueError('Snapshot integrity check failed')
     tmp=ROOT/'active.tmp'
-    tmp.write_bytes(encode({'id':snapshot}))
-    os.replace(tmp,ROOT/'active.json')
+    tmp.write_bytes(encode({'id':snapshot,'activated_at':now()}))
+    _replace(tmp,ROOT/'active.json')
 
 def snapshots():
     return sorted(p.parent.name for p in (ROOT/'snapshots').glob('*/world.sqlite') if len(p.parent.name)==32)
@@ -181,6 +250,7 @@ def build(features, source, size=SIZE, progress=lambda *a:None, coverage=None):
                     p,q=points[0],points[1]; candidate=[(p[0]+q[0])/2,(p[1]+q[1])/2]
                     if spawn is None or math.hypot(*candidate)<math.hypot(*spawn): spawn=candidate
                 count+=1
+                if count%500==0 and count%5000: progress('reconstructing',count)
                 if count%5000==0:
                     db.execute("INSERT OR REPLACE INTO metadata VALUES ('checkpoint_spawn',?)",(json.dumps(spawn),))
                     db.commit(); ensure_space(); progress('reconstructing',count)
@@ -211,11 +281,21 @@ def build(features, source, size=SIZE, progress=lambda *a:None, coverage=None):
             if db.execute('PRAGMA quick_check').fetchone()[0]!='ok': raise ValueError('Invalid snapshot database')
         ensure_space()
         progress('activating snapshot',count)
-        stage.rename(stage.with_name(sid)); activate(sid)
+        _replace(stage,stage.with_name(sid)); activate(sid)
+        _prune_stages()
         return meta
     except BaseException:
         if not resume_key:shutil.rmtree(stage,ignore_errors=True)
         raise
+
+def _prune_stages():
+    """Remove checkpoints of other (abandoned) sources; the build lock is held by the caller."""
+    for stale in (ROOT/'snapshots').glob('.*'):
+        if stale.is_dir(): shutil.rmtree(stale,ignore_errors=True)
+    for stale in (ROOT/'work').glob('boundary-*.wkb'):
+        try:
+            if time.time()-stale.stat().st_mtime>30*86400: stale.unlink()
+        except OSError: pass
 
 def manifest(snapshot=None):
     snapshot=snapshot or active()

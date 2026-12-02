@@ -1,25 +1,135 @@
 'use strict';
+// Permanent-world panel for ROC Studio: snapshot overview, chunk inspector and job control.
 const panel=document.getElementById('snapshot-panel');
-let profileInitialized=false,snapshotData=null, selectedChunk=null, selectedFeatures=[], stateFeatures=[], snapshotView=true;
-async function snapshotPost(route,body={}){const r=await fetch('/api/snapshot/'+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),d=await r.json();if(!r.ok)throw Error(d.error);return d;}
-function drawChunks(){if(!snapshotView||!snapshotData?.world)return;const m=snapshotData.world;ctx.save();for(const c of m.chunks){const a=screen([c.x*m.size,(c.y+1)*m.size]),b=screen([(c.x+1)*m.size,c.y*m.size]);if(b[0]<0||a[0]>width||b[1]<0||a[1]>height)continue;ctx.fillStyle=c.id===selectedChunk?'#f0ce70':c.count?'#547c6a':'#33484a';ctx.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);if(document.getElementById('chunk-overlay').checked){ctx.strokeStyle='#111b20';ctx.lineWidth=.6;ctx.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);}}for(const f of selectedFeatures){if(zoom<.08)break;const points=f.points.map(p=>screen(p));if(f.kind==='building'){polygon(points,'#c0c8ae','#27382e');}else if(points.length>1){path(points);ctx.strokeStyle=f.kind==='road'?'#ccd0ca':f.kind==='water'?'#619eb6':'#6e9b75';ctx.lineWidth=Math.max(1,zoom*3);ctx.stroke();}}if(document.getElementById('reference-overlay').checked&&zoom>.08){ctx.strokeStyle='#48d5e8';ctx.lineWidth=1.2;for(const f of stateFeatures)for(const ring of f.rings){path(ring.map(p=>screen(p)));ctx.closePath();ctx.stroke();}}ctx.restore();}
+const el=id=>document.getElementById(id);
+let profileInitialized=false,snapshotData=null,selectedChunk=null,selectedFeatures=[],stateFeatures=[],snapshotView=true;
+let pollTimer=null,lastJobState=null,controlBusy=false;
+const ACTIVE=['starting','running','paused','waiting to retry'];
+
+async function snapshotPost(route,body={}){
+  const r=await fetch('/api/snapshot/'+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  let d={};try{d=await r.json();}catch(e){}
+  if(!r.ok)throw Error(d.error||('Request failed (HTTP '+r.status+')'));
+  return d;
+}
+
+function drawChunks(){
+  if(!snapshotView||!snapshotData?.world)return;
+  const m=snapshotData.world;ctx.save();
+  const grid=el('chunk-overlay').checked;
+  for(const c of m.chunks){
+    const a=screen([c.x*m.size,(c.y+1)*m.size]),b=screen([(c.x+1)*m.size,c.y*m.size]);
+    if(b[0]<0||a[0]>width||b[1]<0||a[1]>height)continue;
+    ctx.fillStyle=c.id===selectedChunk?'#f0ce70':c.count?'#547c6a':'#33484a';ctx.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);
+    if(grid&&b[0]-a[0]>3){ctx.strokeStyle='#111b20';ctx.lineWidth=.6;ctx.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);}
+  }
+  if(zoom>=.08)for(const f of selectedFeatures){
+    const points=f.points.map(p=>screen(p));
+    if(f.kind==='building'){polygon(points,'#c0c8ae','#27382e');}
+    else if(points.length>1){path(points);ctx.strokeStyle=f.kind==='road'?'#ccd0ca':f.kind==='water'?'#619eb6':'#6e9b75';ctx.lineWidth=Math.max(1,zoom*3);ctx.stroke();}
+  }
+  if(el('reference-overlay').checked&&zoom>.08){ctx.strokeStyle='#48d5e8';ctx.lineWidth=1.2;for(const f of stateFeatures)for(const ring of f.rings){path(ring.map(p=>screen(p)));ctx.closePath();ctx.stroke();}}
+  ctx.restore();
+}
 const originalDraw=draw;draw=function(){originalDraw();drawChunks();};
-function fitSnapshot(){const m=snapshotData?.world;if(!m)return;tilt=false;let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity;for(const t of m.chunks){a=Math.min(a,t.x*m.size);b=Math.min(b,t.y*m.size);c=Math.max(c,(t.x+1)*m.size);d=Math.max(d,(t.y+1)*m.size);}zoom=Math.min((width-30)/(c-a),(height-30)/(d-b));ox=-(a+c)/2*zoom;oy=(b+d)/2*zoom;features=[];reference=null;document.getElementById('empty').hidden=true;draw();}
-async function refreshSnapshot(){try{const d=await fetch('/api/snapshot?known='+encodeURIComponent(snapshotData?.world?.id||'')).then(r=>r.json());const old=snapshotData?.world?.id;if(d.unchanged)d.world=snapshotData.world;snapshotData=d;const m=d.world;if(!profileInitialized){profileInitialized=true;document.getElementById('performance').value=d.hardware?.recommended||'Laptop';document.getElementById('hardware').textContent=`Recommended for ${d.hardware?.ram_gib||'?'} GiB RAM: ${d.hardware?.recommended||'Laptop'}`;}const job=d.job,values=job.current||[],bytePhase=['downloading','checking download size','NYS reference download'].includes(job.phase);const progressText=bytePhase&&values.length===2?`${(values[0]/1024**2).toFixed(1)} / ${(values[1]/1024**2).toFixed(1)} MiB`:values.join(' / ');document.getElementById('snapshot-status').textContent=`${job.state} ${job.phase||''} ${progressText} ${job.error||''}`;const meter=document.getElementById('job-meter');meter.hidden=!(values.length===2&&['running','paused'].includes(job.state));if(!meter.hidden){meter.max=values[1];meter.value=values[0];}document.getElementById('storage').textContent=`${(d.used/1024**3).toFixed(2)} / ${(d.budget/1024**3).toFixed(0)} GiB · ${d.free==null?'?':(d.free/1024**3).toFixed(1)} GiB free`;document.getElementById('reference-status').textContent=d.reference?`NYS archive: ${d.reference.source_date} · ${d.reference.feature_count?.toLocaleString()||'?'} footprints${stateFeatures.length&&document.getElementById('reference-overlay').checked?' · '+stateFeatures.length+' selected parts':''} · reference only`:'NYS reference archive unavailable';document.getElementById('snapshot-summary').textContent=m?`${m.chunk_count.toLocaleString()} chunks · ${m.feature_count.toLocaleString()} features · ${m.changed_chunks.toLocaleString()} changed · ${m.coverage}\nSource: ${m.source.source_date||'date unknown'} · OSM / ODbL`:'No world snapshot yet';const versions=document.getElementById('versions');if([...versions.options].map(o=>o.value).join()!==d.snapshots.join()){versions.replaceChildren(...d.snapshots.map(id=>new Option(id.slice(0,12),id)));versions.value=m?.id||'';}if(m&&m.id!==old){document.getElementById('status').textContent='Local county snapshot · '+m.created_at+' · OSM geometry; appearance unverified';snapshotView=true;selectedChunk=null;selectedFeatures=[];stateFeatures=[];fitSnapshot();}document.getElementById('build-snapshot').disabled=['running','paused','cancelling'].includes(d.job.state);}catch(e){document.getElementById('snapshot-status').textContent=e.message;}}
-function action(fn){return async()=>{try{await fn();await refreshSnapshot();}catch(e){document.getElementById('snapshot-status').textContent=e.message;}};}
-document.getElementById('reference-bulk').onclick=action(()=>snapshotPost('reference'));
-document.getElementById('build-snapshot').onclick=action(()=>snapshotPost('build'));
-for(const a of ['pause','resume','cancel'])document.getElementById('job-'+a).onclick=action(()=>snapshotPost('control',{action:a}));
-document.getElementById('activate').onclick=action(()=>snapshotPost('activate',{snapshot:document.getElementById('versions').value}));
-document.getElementById('chunk-overlay').onchange=draw;
-document.getElementById('county-fit').onclick=()=>{snapshotView=true;fitSnapshot();};
-document.getElementById('launch-world').onclick=()=>{const qs=new URLSearchParams({profile:document.getElementById('performance').value,radius:document.getElementById('custom-radius').value,ram:document.getElementById('custom-ram').value});location.href='/play?'+qs;};
-document.getElementById('performance').onchange=()=>document.getElementById('custom-settings').hidden=document.getElementById('performance').value!=='Custom';
-canvas.addEventListener('click',async e=>{if(!snapshotView||!snapshotData?.world)return;const m=snapshotData.world,r=canvas.getBoundingClientRect(),x=(e.clientX-r.left-width/2-ox)/zoom,y=-(e.clientY-r.top-height/2-oy)/zoom;const clicked=`${m.size}:${Math.floor(x/m.size)}:${Math.floor(y/m.size)}`;if(clicked===selectedChunk&&zoom>.08){const building=selectedFeatures.find(f=>f.kind==='building'&&inside([x,y],f.points));if(building){document.getElementById('details').textContent=[building.name||building.id,'Source: OSM · '+(m.source.source_date||'date unknown'),'Height: '+building.height_m+' m ('+building.height_status+')','Footprint: '+building.accuracy.footprint,'Facade, roof, texture: unknown'].join('\n');return;}}selectedChunk=clicked;const c=m.chunks.find(c=>c.id===selectedChunk);document.getElementById('chunk-info').textContent=c?`${c.id} · ${c.count} features · ${c.hash.slice(0,12)}`:'Missing chunk';selectedFeatures=[];stateFeatures=[];draw();if(c){const id=c.id;try{const result=await fetch(`/api/chunk?snapshot=${m.id}&id=${encodeURIComponent(id)}`);if(!result.ok)throw Error('Chunk unavailable');const data=await result.json();if(selectedChunk===id){selectedFeatures=data.features;const totals={};for(const f of selectedFeatures)totals[f.kind]=(totals[f.kind]||0)+1;document.getElementById('chunk-info').textContent+=` · ${Object.entries(totals).map(([kind,count])=>`${count} ${kind}`).join(', ')}`;draw();if(document.getElementById('reference-overlay').checked)loadStateReference();}}catch(e){document.getElementById('chunk-info').textContent=e.message;}}});
-for(const id of ['region','import','nys','mode'])document.getElementById(id).addEventListener(id==='region'?'change':'click',()=>{snapshotView=false;draw();});
-refreshSnapshot();setInterval(refreshSnapshot,2000);
 
-document.getElementById('chunk-zoom').onclick=()=>{if(!selectedChunk||!snapshotData?.world)return;const [size,x,y]=selectedChunk.split(':').map(Number);zoom=Math.min((width-40)/size,(height-40)/size);ox=-(x+.5)*size*zoom;oy=(y+.5)*size*zoom;draw();};
+function fitSnapshot(){
+  const m=snapshotData?.world;if(!m||!m.chunks.length)return;tilt=false;
+  let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity;
+  for(const t of m.chunks){a=Math.min(a,t.x*m.size);b=Math.min(b,t.y*m.size);c=Math.max(c,(t.x+1)*m.size);d=Math.max(d,(t.y+1)*m.size);}
+  zoom=Math.min((width-30)/(c-a),(height-30)/(d-b));ox=-(a+c)/2*zoom;oy=(b+d)/2*zoom;features=[];reference=null;el('empty').hidden=true;draw();
+}
 
-async function loadStateReference(){const cid=selectedChunk;if(!cid)return;try{const data=await fetch('/api/reference/chunk?id='+encodeURIComponent(cid)).then(r=>r.json());if(cid!==selectedChunk)return;stateFeatures=data.reference?.features||[];document.getElementById('reference-status').textContent=data.reference?`NYS selected chunk: ${stateFeatures.length} footprint parts · reference only`:'NYS archive unavailable';draw();}catch(e){document.getElementById('reference-status').textContent=e.message;}}
-document.getElementById('reference-overlay').onchange=()=>{if(document.getElementById('reference-overlay').checked)loadStateReference();else draw();};
+// ---- formatting helpers (exported for tests) ----
+function fmtBytes(n){if(n==null)return '?';const u=['B','KiB','MiB','GiB','TiB'];let i=0;n=Number(n);while(n>=1024&&i<u.length-1){n/=1024;i++;}return (i?n.toFixed(1):String(Math.round(n)))+' '+u[i];}
+function fmtDuration(s){if(s==null||!isFinite(s))return '—';s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),sec=s%60;return h?`${h}h ${m}m`:m?`${m}m ${String(sec).padStart(2,'0')}s`:`${sec}s`;}
+function describeJob(job,now=Date.now()/1000){
+  const state=job.state||'idle',steps=job.steps||[];
+  const label={idle:'No world job running',starting:'Starting…',running:'Working',paused:'Paused','waiting to retry':'Waiting to retry',interrupted:'Interrupted',complete:'Complete',failed:'Stopped — needs attention',cancelled:'Cancelled'}[state]||state;
+  const step=job.step!=null&&steps.length?`Step ${job.step+1} of ${steps.length}: ${steps[job.step]}`:'';
+  const title=`${label}${job.phase&&!['idle'].includes(state)?' · '+job.phase:''}`;
+  const parts=[];
+  const bytes=(job.unit||'bytes')==='bytes';
+  if(job.total){parts.push(bytes?`${fmtBytes(job.done)} / ${fmtBytes(job.total)}`:`${Number(job.done||0).toLocaleString()} / ${Number(job.total).toLocaleString()}`);if(job.percent!=null)parts.push(`${Number(job.percent).toFixed(1)}%`);}
+  else if(job.done)parts.push(`${Number(job.done).toLocaleString()} processed`);
+  if(job.speed_bps>0&&ACTIVE.includes(state))parts.push(fmtBytes(job.speed_bps)+'/s');
+  if(job.eta_s!=null&&ACTIVE.includes(state)&&state!=='paused')parts.push('ETA '+fmtDuration(job.eta_s));
+  if(job.next_retry_at&&state==='waiting to retry')parts.push('next try in '+fmtDuration(job.next_retry_at-now));
+  if(job.retries)parts.push(`Retries ${job.retries}`);
+  if(job.method&&bytes&&job.total&&ACTIVE.includes(state))parts.push('via '+job.method);
+  if(state==='complete'&&job.result){const r=job.result;parts.push(r.reused?'Saved world reused (source unchanged)':`${(r.feature_count||0).toLocaleString()} features · ${(r.chunk_count||0).toLocaleString()} chunks`);}
+  const percent=job.total?(job.percent??(100*job.done/job.total)):null;
+  return {state,title,step,numbers:parts.join(' · '),percent,error:job.error,hint:job.hint,
+    canBuild:!job.alive&&!ACTIVE.includes(state)&&state!=='interrupted',
+    canPause:!!job.alive&&['starting','running','waiting to retry'].includes(state),
+    canResume:(state==='paused')||(!job.alive&&['interrupted','failed','cancelled'].includes(state)),
+    canCancel:!!job.alive||['paused','interrupted'].includes(state)};
+}
+
+function renderJob(job){
+  const v=describeJob(job||{state:'idle'});
+  el('snapshot-status').textContent=v.title;
+  el('job-steps').textContent=v.step;
+  const meter=el('job-meter');
+  meter.hidden=!(v.percent!=null&&(ACTIVE.includes(v.state)||v.state==='interrupted'));
+  if(!meter.hidden){meter.value=v.percent;meter.max=100;}
+  el('job-numbers').textContent=v.numbers;
+  const box=el('job-error');
+  const showError=v.error||(v.hint&&['failed','interrupted','cancelled','waiting to retry','paused'].includes(v.state));
+  box.hidden=!showError;
+  if(showError){box.replaceChildren();if(v.error){const s=document.createElement('strong');s.textContent='Problem: ';box.append(s,v.error);} if(v.hint){if(v.error)box.append('\n');const s=document.createElement('strong');s.textContent='What happens next: ';s.style.color='#b3db7a';box.append(s,v.hint);}}
+  if(!controlBusy){el('job-pause').disabled=!v.canPause;el('job-resume').disabled=!v.canResume;el('job-cancel').disabled=!v.canCancel;el('build-snapshot').disabled=!v.canBuild;el('reference-bulk').disabled=!v.canBuild;}
+  return v;
+}
+
+function schedule(active){clearTimeout(pollTimer);pollTimer=setTimeout(refreshSnapshot,active?1000:4000);}
+
+async function refreshSnapshot(){
+  let active=false;
+  try{
+    const r=await fetch('/api/snapshot?known='+encodeURIComponent(snapshotData?.world?.id||''));
+    const d=await r.json();if(!r.ok)throw Error(d.error||'Studio server error');
+    const old=snapshotData?.world?.id;if(d.unchanged)d.world=snapshotData.world;snapshotData=d;const m=d.world;
+    if(!profileInitialized){profileInitialized=true;el('performance').value=d.hardware?.recommended||'Laptop';el('hardware').textContent=`Detected ${d.hardware?.ram_gib||'?'} GiB RAM${d.hardware?.nvidia_vram_mib?`, ${Math.round(d.hardware.nvidia_vram_mib/1024)} GiB NVIDIA VRAM`:''}: ${d.hardware?.recommended||'Laptop'} profile recommended`;}
+    const v=renderJob(d.job);active=ACTIVE.includes(v.state);
+    if(lastJobState&&lastJobState!==v.state&&v.state==='complete')document.getElementById('status').textContent='World job finished. '+v.numbers;
+    lastJobState=v.state;
+    el('storage').textContent=`${(d.used/1024**3).toFixed(2)} / ${(d.budget/1024**3).toFixed(0)} GiB · ${d.free==null?'?':(d.free/1024**3).toFixed(1)} GiB free`;
+    el('storage').title=d.root||'';
+    el('reference-status').textContent=d.reference?`NYS archive: ${d.reference.source_date} · ${d.reference.feature_count?.toLocaleString()||'?'} footprints${stateFeatures.length&&el('reference-overlay').checked?' · '+stateFeatures.length+' selected parts':''} · reference only`:'NYS reference archive not downloaded';
+    el('snapshot-summary').textContent=m?`${m.chunk_count.toLocaleString()} chunks · ${m.feature_count.toLocaleString()} features · ${m.changed_chunks.toLocaleString()} changed · ${m.coverage}\nSource: ${m.source.source_label||m.source.url||'OSM'} · ${m.source.source_date||'date unknown'} · OSM / ODbL${m.source.caveat?'\n⚠ '+m.source.caveat:''}\nSaved locally — plays offline.`:'No world snapshot yet. Press Build / update county.';
+    const versions=el('versions');
+    if([...versions.options].map(o=>o.value).join()!==d.snapshots.join()){versions.replaceChildren(...d.snapshots.map(id=>new Option(id.slice(0,12)+(id===m?.id?' (active)':''),id)));}
+    if(m&&document.activeElement!==versions)versions.value=m.id;
+    el('launch-world').disabled=!m;
+    if(m&&m.id!==old){document.getElementById('status').textContent='Local county snapshot · '+m.created_at+' · OSM geometry; appearance unverified';snapshotView=true;selectedChunk=null;selectedFeatures=[];stateFeatures=[];fitSnapshot();}
+  }catch(e){el('snapshot-status').textContent='Cannot reach ROC Studio server: '+e.message+'. Is the console window still open?';}
+  finally{schedule(active);}
+}
+
+function action(fn){return async()=>{controlBusy=true;for(const id of ['job-pause','job-resume','job-cancel','build-snapshot'])el(id).disabled=true;try{await fn();}catch(e){el('job-error').hidden=false;el('job-error').textContent=e.message;}finally{controlBusy=false;await refreshSnapshot();}};}
+el('reference-bulk').onclick=action(()=>snapshotPost('reference'));
+el('build-snapshot').onclick=action(()=>snapshotPost('build',{source:el('source-mode').value||null}));
+el('job-pause').onclick=action(()=>snapshotPost('control',{action:'pause'}));
+el('job-resume').onclick=action(()=>snapshotPost('control',{action:'resume'}));
+el('job-cancel').onclick=action(async()=>{if(!confirm('Cancel the world job? Downloaded data and completed work are kept, and the current world stays playable.'))return;await snapshotPost('control',{action:'cancel'});});
+el('activate').onclick=action(async()=>{await snapshotPost('activate',{snapshot:el('versions').value});});
+el('chunk-overlay').onchange=draw;
+el('county-fit').onclick=()=>{snapshotView=true;fitSnapshot();};
+el('launch-world').onclick=()=>{const qs=new URLSearchParams({profile:el('performance').value,radius:el('custom-radius').value,ram:el('custom-ram').value});location.href='/play?'+qs;};
+el('performance').onchange=()=>el('custom-settings').hidden=el('performance').value!=='Custom';
+canvas.addEventListener('click',async e=>{
+  if(!snapshotView||!snapshotData?.world)return;
+  const m=snapshotData.world,r=canvas.getBoundingClientRect(),x=(e.clientX-r.left-width/2-ox)/zoom,y=-(e.clientY-r.top-height/2-oy)/zoom;
+  const clicked=`${m.size}:${Math.floor(x/m.size)}:${Math.floor(y/m.size)}`;
+  if(clicked===selectedChunk&&zoom>.08){const building=selectedFeatures.find(f=>f.kind==='building'&&inside([x,y],f.points));if(building){el('details').textContent=[building.name||building.id,'Source: OSM · '+(m.source.source_date||'date unknown'),'Height: '+building.height_m+' m ('+building.height_status+')','Footprint: '+building.accuracy.footprint,'Facade, roof, texture: unknown'].join('\n');return;}}
+  selectedChunk=clicked;const c=m.chunks.find(c=>c.id===selectedChunk);
+  el('chunk-info').textContent=c?`${c.id} · ${c.count} features · ${c.hash.slice(0,12)}`:'Outside the county snapshot';selectedFeatures=[];stateFeatures=[];draw();
+  if(c){const id=c.id;try{const result=await fetch(`/api/chunk?snapshot=${m.id}&id=${encodeURIComponent(id)}`);if(!result.ok)throw Error('Chunk unavailable');const data=await result.json();if(selectedChunk===id){selectedFeatures=data.features;const totals={};for(const f of selectedFeatures)totals[f.kind]=(totals[f.kind]||0)+1;el('chunk-info').textContent+=` · ${Object.entries(totals).map(([kind,count])=>`${count} ${kind}`).join(', ')}`;draw();if(el('reference-overlay').checked)loadStateReference();}}catch(err){el('chunk-info').textContent=err.message;}}
+});
+for(const id of ['region','import','nys','mode'])el(id).addEventListener(id==='region'?'change':'click',()=>{snapshotView=false;draw();});
+el('chunk-zoom').onclick=()=>{if(!selectedChunk||!snapshotData?.world)return;const [size,x,y]=selectedChunk.split(':').map(Number);zoom=Math.min((width-40)/size,(height-40)/size);ox=-(x+.5)*size*zoom;oy=(y+.5)*size*zoom;draw();};
+async function loadStateReference(){const cid=selectedChunk;if(!cid)return;try{const r=await fetch('/api/reference/chunk?id='+encodeURIComponent(cid));const data=await r.json();if(!r.ok)throw Error(data.error||'Reference unavailable');if(cid!==selectedChunk)return;stateFeatures=data.reference?.features||[];el('reference-status').textContent=data.reference?`NYS selected chunk: ${stateFeatures.length} footprint parts · reference only`:'NYS archive not downloaded — press Download NYS reference';draw();}catch(e){el('reference-status').textContent=e.message;}}
+el('reference-overlay').onchange=()=>{if(el('reference-overlay').checked)loadStateReference();else draw();};
+refreshSnapshot();
+if(typeof module!=='undefined')module.exports={describeJob,fmtBytes,fmtDuration};

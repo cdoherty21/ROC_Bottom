@@ -7,7 +7,7 @@ const ids=[];for(let x=-2;x<5;x++)for(let y=-2;y<=2;y++)ids.push({id:`256:${x}:$
 const road={id:'road',kind:'road',points:[[-300,0],[100,0],[300,0],[1000,0]],tags:{highway:'residential'},name:'Test Road'};
 const building={id:'building',kind:'building',points:[[260,30],[280,30],[280,50],[260,50],[260,30]]};
 const requests=[];
-const context=vm.createContext({console,document:{getElementById:element,querySelectorAll:()=>[]},window:{addEventListener:()=>{}},devicePixelRatio:1,location:{search:''},URLSearchParams,ResizeObserver:class{observe(){}},requestAnimationFrame:()=>{},fetch:async url=>{requests.push(url);return url==='/api/snapshot'?{json:async()=>({world:{id:'fixture',size:256,spawn:[0,0],chunks:ids},profiles:{Laptop:{radius:2,max_chunks:25,ram_mb:128}}})}:{ok:true,text:async()=>JSON.stringify({features:[road,building]})};}});
+const context=vm.createContext({console,setTimeout,clearTimeout,queueMicrotask,document:{getElementById:element,querySelectorAll:()=>[]},window:{addEventListener:()=>{}},devicePixelRatio:1,location:{search:''},URLSearchParams,ResizeObserver:class{observe(){}},requestAnimationFrame:()=>{},fetch:async url=>{requests.push(url);return url==='/api/snapshot'?{json:async()=>({world:{id:'fixture',size:256,spawn:[0,0],chunks:ids},profiles:{Laptop:{radius:2,max_chunks:25,ram_mb:128,publish_ms:0}}})}:{ok:true,text:async()=>JSON.stringify({features:[road,building]})};}});
 const evaluate=s=>vm.runInContext(s,context);const settle=()=>new Promise(r=>setImmediate(r));
 (async()=>{
   evaluate(fs.readFileSync('world.js','utf8'));evaluate(fs.readFileSync('play.js','utf8'));await settle();

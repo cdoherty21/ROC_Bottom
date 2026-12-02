@@ -2,6 +2,7 @@
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import json
+import re
 import shutil
 import threading
 import webbrowser
@@ -12,31 +13,11 @@ import nys_reference as nys
 import world_store as store
 import world_acquire as acquisition
 import world_reference as reference
-
-JOB = {"state": "idle"}
-JOB_CANCEL = threading.Event()
-JOB_PAUSE = threading.Event()
-
-def progress(*args):
-    if JOB_CANCEL.is_set(): raise ValueError("Cancelled; previous snapshot retained")
-    while JOB_PAUSE.is_set():
-        if JOB_CANCEL.wait(.2): raise ValueError("Cancelled; previous snapshot retained")
-    JOB.update(state="running", phase=args[0], current=args[1:], error=None)
-
-def worker(reference_only=False):
-    try:
-        if reference_only:
-            reference.acquire(progress); JOB.update(state="complete",phase="NYS reference ready")
-        else:
-            result=acquisition.run(progress=progress)
-            JOB.update(state="complete", snapshot=result["id"])
-    except Exception as exc:
-        JOB.update(state="failed", error=str(exc))
-    finally:
-        LOCK.release()
+import world_job as jobs
 
 ROOT = Path(__file__).resolve().parent
 LOCK = threading.Lock()
+VERSION = "0.5"
 
 class Handler(BaseHTTPRequestHandler):
     def send_data(self, payload, status=200, mime="application/json; charset=utf-8"):
@@ -66,13 +47,23 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/snapshot":
                 query=parse_qs(urlsplit(self.path).query)
                 unchanged=query.get("known",[None])[0]==store.active() and store.active() is not None
-                return self.send_data({"unchanged":unchanged,"world":None if unchanged else store.manifest(), "snapshots":store.snapshots(), "profiles":store.PROFILES,"hardware":store.hardware(), "used":store.used(), "budget":store.BUDGET, "free":shutil.disk_usage(store.ROOT.parent if not store.ROOT.exists() else store.ROOT).free if store.ROOT.parent.exists() else None, "reference":reference.status(), "job":dict(JOB)})
+                return self.send_data({"unchanged":unchanged,"world":None if unchanged else store.manifest(), "snapshots":store.snapshots(), "profiles":store.PROFILES,"hardware":store.hardware(), "used":store.used(), "budget":store.BUDGET, "free":free_space(), "root":str(store.ROOT), "reference":reference.status(), "job":jobs.status(), "sources":[{"id":s["id"],"label":s["label"],"quick":bool(s.get("quick"))} for s in acquisition.SOURCES]})
+            if path == "/api/job":
+                return self.send_data({"job":jobs.status()})
             if path == "/api/reference/chunk":
                 cid=parse_qs(urlsplit(self.path).query).get("id",[""])[0]
+                if not re.fullmatch(r"\d{2,4}:-?\d{1,6}:-?\d{1,6}",cid):
+                    return self.send_data({"error":"Invalid chunk ID"},400)
                 return self.send_data({"reference":reference.query_chunk(cid)})
             if path == "/api/chunk":
                 query=parse_qs(urlsplit(self.path).query)
-                data=store.read_chunk(query.get("snapshot",[None])[0],query.get("id",[""])[0],render=True)
+                cid=query.get("id",[""])[0]
+                if not re.fullmatch(r"\d{2,4}:-?\d{1,6}:-?\d{1,6}",cid):
+                    return self.send_data({"error":"Invalid chunk ID"},400)
+                try:
+                    data=store.read_chunk(query.get("snapshot",[None])[0],cid,render=True)
+                except ValueError as e:
+                    return self.send_data({"error":str(e)},404)
                 return self.send_data(data if data else {"error":"Missing chunk"},200 if data else 404)
             if path == "/api/world":
                 region = parse_qs(urlsplit(self.path).query).get("region", ["park"])[0]
@@ -83,7 +74,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/regions":
                 return self.send_data({"regions":[{"id":k,"label":v[0]} for k,v in engine.REGIONS.items()]})
             if path == "/api/health":
-                return self.send_data({"status":"ok","version":"0.3","local_only":True})
+                return self.send_data({"status":"ok","version":VERSION,"local_only":True})
             return self.send_data({"error":"Not found"}, 404)
         except Exception as e:
             return self.send_data({"error":str(e)}, 500)
@@ -107,42 +98,65 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, TypeError):
             return self.send_data({"error":"Invalid JSON"},400)
         if route == "/api/snapshot/control":
-            action=body.get("action")
-            if JOB.get("state") not in ("running","paused","cancelling"):
-                return self.send_data({"error":"No active build"},409)
-            if action=="pause": JOB_PAUSE.set(); JOB.update(state="paused")
-            elif action=="resume": JOB_PAUSE.clear(); JOB.update(state="running")
-            elif action=="cancel": JOB_CANCEL.set(); JOB_PAUSE.clear(); JOB.update(state="cancelling")
-            else: return self.send_data({"error":"Unknown action"},400)
-            return self.send_data(dict(JOB))
+            try:
+                return self.send_data({"job":jobs.control(body.get("action"))})
+            except ValueError as e:
+                return self.send_data({"error":str(e)},409)
+        if route in ("/api/snapshot/build","/api/snapshot/reference"):
+            try:
+                source=body.get("source")
+                if source is not None and source not in [s["id"] for s in acquisition.SOURCES]:
+                    return self.send_data({"error":"Unknown map source"},400)
+                jobs.spawn("reference" if route.endswith("reference") else "county", None if route.endswith("reference") else source)
+            except ValueError as e:
+                return self.send_data({"error":str(e)+". Use Pause, Resume or Cancel."},409)
+            return self.send_data({"job":jobs.status()},202)
         if not LOCK.acquire(blocking=False):
             return self.send_data({"error":"Import already in progress"},409)
-        if route in ("/api/snapshot/build","/api/snapshot/reference"):
-            JOB_CANCEL.clear(); JOB_PAUSE.clear(); JOB.clear(); JOB.update(state="running",phase="starting")
-            threading.Thread(target=worker,args=(route.endswith("reference"),),daemon=True).start()
-            return self.send_data(dict(JOB),202)
         try:
             if route == "/api/snapshot/activate":
-                with store.exclusive_build(): store.activate(body.get("snapshot"))
+                with store.exclusive_build(wait=2): store.activate(body.get("snapshot"))
                 return self.send_data({"world":store.manifest()})
             region = body.get("region","park")
             if route == "/api/nys/import":
                 return self.send_data({"reference":nys.download(region, force=body.get("refresh") is True)})
             return self.send_data({"world":engine.download(force=body.get("refresh") is True, region=region, quick=body.get("quick") is not False)})
+        except store.BuildLocked:
+            return self.send_data({"error":"A world job is running. Pause or cancel it before switching snapshots."},409)
         except Exception as e:
             return self.send_data({"error":str(e)},502)
         finally:
             LOCK.release()
+
+def free_space():
+    folder=store.ROOT
+    while not folder.exists() and folder.parent!=folder: folder=folder.parent
+    try: return shutil.disk_usage(folder).free
+    except OSError: return None
+
+def log_message_quiet(self, fmt, *args):
+    pass
 
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--port",type=int,default=8765)
     parser.add_argument("--no-browser",action="store_true")
     args=parser.parse_args()
-    with ThreadingHTTPServer(("127.0.0.1",args.port),Handler) as server:
+    Handler.log_message=log_message_quiet  # keep the console readable; errors are returned to the UI
+    ThreadingHTTPServer.daemon_threads=True
+    try:
+        server=ThreadingHTTPServer(("127.0.0.1",args.port),Handler)
+    except OSError:
+        print(f"Port {args.port} is busy. ROC Studio may already be running: open http://127.0.0.1:{args.port}")
+        if not args.no_browser: webbrowser.open(f"http://127.0.0.1:{args.port}")
+        return
+    with server:
         address=f"http://127.0.0.1:{server.server_port}"
-        print("ROC Studio — It's all downhill from here.")
-        print(address+" | Ctrl+C to stop.")
+        print("ROC Studio "+VERSION+" — It's all downhill from here.")
+        print("World storage: "+str(store.ROOT))
+        print(address+" | Ctrl+C to stop. Background world jobs keep running and resume automatically.")
+        resumed=jobs.resume_interrupted()
+        if resumed: print("Resuming the unfinished world job from its saved progress.")
         if not args.no_browser:
             threading.Timer(0.4,lambda:webbrowser.open(address)).start()
         try:
