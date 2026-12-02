@@ -316,14 +316,14 @@ $('photo-discover').onclick=()=>beginPhotoJob('/api/studio/photo-discovery');
 $('tab-images').addEventListener('click',()=>{pollPhotos();if(!photoBusy)checkPhotos();});
 
 let developPlan=null,developTimer=null,developBusy=false,developCoverage=null,developStartError='';
-function developDisabled(){return developBusy||!developPlan||!!developPlan.undiscovered_chunks?.length||developCoverage?.status==='reviewed_facades'||developCoverage?.status==='unavailable';}
+function developDisabled(){return developBusy||!developPlan||(developPlan.mode!=='spawn'&&!!developPlan.undiscovered_chunks?.length)||developCoverage?.status==='reviewed_facades'||developCoverage?.status==='unavailable';}
 async function refreshCoverage(){try{const c=await json('/api/studio/reconstruction/coverage');developCoverage=c;$('develop-coverage').textContent=c.status.replaceAll('_',' ')+(c.total!=null?' · '+c.approved+'/'+c.total+' reviewed walls · '+c.pending+' awaiting review · '+c.rejected+' rejected walls · '+c.remaining+' without approved or pending texture':'')+'. '+c.detail;$('develop-run').disabled=developDisabled();}catch(e){developCoverage={status:'unavailable'};$('develop-coverage').textContent=e.message;$('develop-run').disabled=true;}}
 async function previewDevelop(){
   busyButton('develop-plan','Checking area…',true);developPlan=null;$('develop-run').disabled=true;
   $('develop-summary').textContent='Checking active development area and saved photo coverage…';
   try{
     const p=await json('/api/studio/photo-plan');developPlan=p;
-    $('develop-summary').textContent=p.target+' · '+p.chunks.length+' approved chunks · '+p.buildings+' building records · '+p.saved+' saved photos · '+p.batch_count+' missing photos in next batch · maximum '+mib(p.max_batch_bytes)+'. '+(p.undiscovered_chunks?.length?'Find references for the new chunks in Collected images before developing.':'Draft generation requires compatible camera calibration and saved downtown geometry.');
+    $('develop-summary').textContent=p.target+' · '+p.chunks.length+' approved chunks · '+p.buildings+' building records · '+p.saved+' saved photos · '+p.batch_count+' missing photos in next batch · maximum '+mib(p.max_batch_bytes)+'. '+(p.undiscovered_chunks?.length?(p.mode==='spawn'?'Develop area will search Mapillary in the approved Liberty Pole chunks, then download up to 64 photos.':'Find references for the new chunks in Collected images before developing.'):'Draft generation requires compatible camera calibration and saved downtown geometry.');
     await refreshCoverage();$('develop-run').disabled=developDisabled();
   }catch(e){$('develop-summary').textContent='Development preview failed: '+e.message;}finally{busyButton('develop-plan','',false);$('develop-plan').disabled=developBusy;}
 }
@@ -397,3 +397,4 @@ tab(['models','images','develop','audit'].includes(query.get('tab'))?query.get('
 if(query.get('tab')==='images'){pollPhotos();checkPhotos();}
 refresh();
 if(query.get('tab')==='audit'&&query.get('run')==='1')runAudit();
+

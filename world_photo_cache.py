@@ -85,8 +85,11 @@ def discovery_path(cid):
     return root() / "discovery" / (cid.replace(":", "_") + ".json")
 
 
-def discovered(cid):
-    for p in (discovery_path(cid), store.ROOT / "building-assets" / "downtown" / "references" / (cid.replace(":", "_") + ".json")):
+def discovered(cid, include_legacy=True):
+    paths = [discovery_path(cid)]
+    if include_legacy:
+        paths.append(store.ROOT / "building-assets" / "downtown" / "references" / (cid.replace(":", "_") + ".json"))
+    for p in paths:
         try:
             data = json.loads(p.read_text(encoding="utf-8"))
             if isinstance(data, list):
@@ -146,19 +149,25 @@ def plan():
         except (OSError, ValueError):
             continue
     undiscovered = []
-    if area["mode"] == "custom":
-        for cid in area["chunks"]:
-            rows = discovered(cid)
-            if rows is None:
-                undiscovered.append(cid)
+    for cid in area["chunks"]:
+        # A legacy empty reference catalog is not proof that Mapillary has no
+        # images. Use the dedicated discovery cache for the spawn fallback.
+        rows = discovered(cid, include_legacy=area["mode"] == "custom")
+        if rows is None:
+            undiscovered.append(cid)
+            continue
+        for item in rows:
+            if not isinstance(item, dict):
                 continue
-            for item in rows:
-                if not isinstance(item, dict):
-                    continue
-                key = str(item.get("id", ""))
-                if ID.fullmatch(key) and inside(item, spawn):
-                    candidates.setdefault(key, set())
-                    known[key] = item
+            key = str(item.get("id", ""))
+            if ID.fullmatch(key) and inside(item, spawn):
+                candidates.setdefault(key, set())
+                known[key] = item
+    # Recover previously saved photos even if the building catalog no longer
+    # references their IDs. Scope and provenance are checked by cached().
+    for sidecar in root().glob("*.json"):
+        if ID.fullmatch(sidecar.stem) and cached(sidecar.stem, spawn):
+            candidates.setdefault(sidecar.stem, set())
     outside = [key for key in candidates if key in known and not inside(known[key], spawn)]
     excluded = set(outside)
     eligible = sorted(set(candidates) - excluded)
@@ -173,6 +182,8 @@ def plan():
     # Prefer images associated with more buildings, then stable IDs; no duplicate downloads.
     ordered = sorted(eligible, key=lambda key: (-len(candidates[key]), key))
     batch = select_batch(ordered, missing, d["revision"])
+    if area["mode"] == "spawn" and (batch or saved):
+        undiscovered = []
     payload = {"snapshot": snapshot, "target": area["name"], "mode": area["mode"], "area_revision": d["revision"],
                "radius_m": RADIUS if area["mode"] == "spawn" else None,
                "spawn_lonlat": list(detail.SPAWN), "chunks": area["chunks"], "undiscovered_chunks": undiscovered,
@@ -180,11 +191,11 @@ def plan():
                "saved": len(saved), "saved_bytes": sum(m["bytes"] for m in saved.values()),
                "missing": len(missing), "excluded_outside": len(outside),
                "coordinates_unverified": sum(key not in known for key in batch),
-               "batch_count": len(batch), "max_batch_bytes": len(batch)*MAX_BYTES,
+               "batch_count": len(batch), "max_batch_bytes": (LIMIT if undiscovered and area["mode"] == "spawn" else len(batch))*MAX_BYTES,
                "free_bytes": shutil.disk_usage(store.ROOT).free,
                "budget_remaining_bytes": max(0, store.BUDGET-store.used()),
-               "batch": batch, "saved_ids": sorted(saved), "coverage": "Existing catalog candidates only; not all possible Mapillary images or verified wall coverage." if area["mode"] == "spawn" else "Chunk reference search is limited to one provider page per chunk; these photos are not assigned to verified building walls."}
-    fingerprint = [snapshot, d["revision"], sorted(candidates), eligible, batch]
+               "batch": batch, "saved_ids": sorted(saved), "coverage": "Catalog, cached photos and bounded chunk discovery; not verified wall coverage." if area["mode"] == "spawn" else "Chunk reference search is limited to one provider page per chunk; these photos are not assigned to verified building walls."}
+    fingerprint = [snapshot, d["revision"], sorted(candidates), eligible, batch, undiscovered]
     payload["plan_id"] = hashlib.sha256(json.dumps(fingerprint, sort_keys=True).encode()).hexdigest()
     return payload
 
@@ -359,7 +370,7 @@ def discovery_work(p):
             if development.current().get("revision") != p["area_revision"]:
                 raise ValueError("Development area changed; stopped safely")
             try:
-                if discovered(cid) is None:
+                if discovered(cid, include_legacy=p["mode"] == "custom") is None:
                     discover_chunk(cid)
                 with LOCK:
                     STATE["done"] += 1
@@ -384,8 +395,8 @@ def start_discovery(plan_id):
         if STATE["state"] == "running":
             raise ValueError("Photo operation already running")
         p = plan()
-        if p["plan_id"] != plan_id or p["mode"] != "custom":
-            raise ValueError("Preview the selected custom area first.")
+        if p["plan_id"] != plan_id:
+            raise ValueError("Preview the selected area first.")
         if not p["undiscovered_chunks"]:
             raise ValueError("All selected chunks have an existing reference search.")
         if not asset_sources.token_configured():
@@ -395,3 +406,4 @@ def start_discovery(plan_id):
                      done=0,downloaded=0,reused=0,bytes=0,errors=[])
     threading.Thread(target=discovery_work,args=(p,),daemon=True,name="roc-chunk-discovery").start()
     return status()
+

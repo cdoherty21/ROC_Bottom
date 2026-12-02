@@ -427,6 +427,27 @@ def work(p):
         # Only the previewed batch is fetched. Never silently expand to another chunk.
         d,scope=photos.scope()
         token=asset_sources.mapillary_token()
+        if p.get("undiscovered_chunks") and p["mode"] == "spawn":
+            if not token:
+                raise ValueError("Save a Mapillary token before searching for Liberty Pole photographs.")
+            chunks = p["undiscovered_chunks"]
+            stage("Finding Liberty Pole photographs", 0, len(chunks))
+            for i, cid in enumerate(chunks, 1):
+                require_scope(p)
+                try:
+                    photos.discover_chunk(cid)
+                except HTTPError as exc:
+                    raise ValueError("Mapillary reference search failed: HTTP " + str(exc.code)) from None
+                except (OSError, ValueError, TypeError):
+                    raise ValueError("Mapillary reference search failed; check access or network.") from None
+                stage("Finding Liberty Pole photographs", i, len(chunks))
+            revision = p["area_revision"]
+            p = photos.plan()
+            if p["area_revision"] != revision:
+                raise ValueError("Development area changed; stopped safely.")
+            require_scope(p)
+        if not p["batch"] and not p["saved_ids"]:
+            raise ValueError("No in-scope Mapillary photos found. Check imagery coverage or add local reference photos.")
         if p["batch"] and not token:
             raise ValueError("Save a Mapillary token before collecting missing source images.")
         stage("Collecting missing images",0,len(p["batch"]))
@@ -484,7 +505,7 @@ def start(plan_id):
         p=photos.plan()
         if p["plan_id"]!=plan_id:
             raise ValueError("Check coverage again; the plan changed")
-        if p.get("undiscovered_chunks"):
+        if p.get("undiscovered_chunks") and p["mode"] != "spawn":
             raise ValueError("Find references in the new chunks first.")
         STATE.clear()
         STATE.update(state="running",target=p["target"],stage="Starting",done=0,total=0,created=0,
@@ -578,3 +599,4 @@ def coverage():
     state="reviewed_facades" if total and len(valid)==total else "needs_review" if pending else "partially_developed" if valid or rejected else "not_developed"
     return {"status":state,"total":total,"approved":len(valid),"pending":len(pending),"rejected":len(rejected),
             "remaining":max(0,total-len(valid)-len(pending)),"detail":"Mapped facade coverage only; not a photorealism or entire-area completion certificate."}
+

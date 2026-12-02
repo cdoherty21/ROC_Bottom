@@ -69,6 +69,26 @@ class PhotoScopeTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 photos.plan()
 
+    def test_empty_spawn_catalog_discovers_and_reuses_reference_ids(self):
+        area = {"active":{"mode":"spawn","name":"Liberty Pole","chunks":["256:0:0"]},
+                "snapshot":"s","revision":"r"}
+        catalog = {"snapshot":"s","buildings":{"near":{"id":"near","owner_chunk":"256:0:0"}}}
+        legacy = self.root / "building-assets" / "downtown" / "references" / "256_0_0.json"
+        legacy.parent.mkdir(parents=True)
+        legacy.write_text("[]")
+        with patch.object(photos.development, "current", return_value=area), \
+             patch.object(photos.facades, "catalog", return_value=catalog), \
+             patch.object(photos.store, "project", return_value=(0,0)):
+            p = photos.plan()
+            self.assertEqual(p["undiscovered_chunks"], ["256:0:0"])
+            self.assertEqual(p["max_batch_bytes"], photos.LIMIT * photos.MAX_BYTES)
+            discovery = photos.discovery_path("256:0:0")
+            discovery.parent.mkdir(parents=True)
+            discovery.write_text('[{"id":"123","geometry":{"coordinates":[1,1]}}]')
+            p = photos.plan()
+            self.assertEqual(p["batch"], ["123"])
+            self.assertEqual(p["undiscovered_chunks"], [])
+
     def test_failed_batch_does_not_starve_later_images(self):
         ordered = ["a", "b", "c", "d", "e"]
         with patch.object(photos, "LIMIT", 2):
@@ -105,3 +125,4 @@ class PhotoScopeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

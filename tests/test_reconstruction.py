@@ -8,6 +8,28 @@ import world_reconstruction as recon
 
 
 class ReconstructionTests(unittest.TestCase):
+    def test_develop_searches_empty_spawn_before_downloading(self):
+        before = {"area_revision":"r","mode":"spawn","undiscovered_chunks":["256:0:0"],
+                  "batch":[],"saved_ids":[]}
+        after = dict(before, undiscovered_chunks=[], batch=["123"])
+        saved = dict(after, batch=[], saved_ids=["123"])
+        state = {"warnings":[],"downloaded":0,"bytes":0,"created":0}
+        with patch.object(recon,"STATE",state), patch.object(recon,"require_scope"), \
+             patch.object(recon,"geometry",return_value=[]), \
+             patch.object(recon.photos,"scope",return_value=({"revision":"r"},(0,0))), \
+             patch.object(recon.asset_sources,"mapillary_token",return_value="fake"), \
+             patch.object(recon.photos,"discover_chunk") as discover, \
+             patch.object(recon.photos,"plan",side_effect=[after,saved]), \
+             patch.object(recon.photos,"fetch_one",return_value=123) as fetch, \
+             patch.object(recon.photos,"advance_batch"), patch.object(recon.photos,"enrich"), \
+             patch.object(recon,"source_window",return_value=["123"]), \
+             patch.object(recon,"prepare") as prepare, patch.object(recon,"advance_sources"):
+            recon.work(before)
+            discover.assert_called_once_with("256:0:0")
+            fetch.assert_called_once_with("123",(0,0),"fake")
+            prepare.assert_called_once_with(saved,[])
+            self.assertEqual(state["downloaded"],1)
+
     def test_camera_projection(self):
         import numpy as np
         meta={"camera_type":"perspective","exif_orientation":1,
@@ -105,3 +127,4 @@ class ReconstructionTests(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+
