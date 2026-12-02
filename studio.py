@@ -171,6 +171,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_data(studio_inventory.inventory(focus))
             if path == "/api/studio/development":
                 return self.send_data(world_development.current())
+            if path == "/api/studio/reconstruction/coverage":
+                return self.send_data(world_reconstruction.coverage())
             if path == "/api/studio/reconstruction":
                 return self.send_data(world_reconstruction.status())
             if path == "/api/studio/drafts":
@@ -309,7 +311,7 @@ class Handler(BaseHTTPRequestHandler):
         if host not in (f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}") or (origin and origin != "http://"+host):
             return self.send_data({"error":"Local origin required"}, 403)
         route = urlsplit(self.path).path
-        if route in ("/api/studio/reconstruction/start", "/api/studio/reconstruction/approve"):
+        if route in ("/api/studio/reconstruction/start", "/api/studio/reconstruction/approve", "/api/studio/reconstruction/retry"):
             if origin != "http://" + host or self.headers.get("Content-Type") != "application/json":
                 return self.send_data({"error":"Local origin required"},403)
             if jobs.worker_alive() or studio_audit.status()["state"] == "running" or world_photo_cache.status()["state"] == "running":
@@ -323,6 +325,8 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Expected a request object")
                 if route.endswith("/start") and set(data)=={"plan_id"}:
                     return self.send_data(world_reconstruction.start(data["plan_id"]),202)
+                if route.endswith("/retry") and set(data)=={"id","reason","comment","mode"}:
+                    return self.send_data(world_reconstruction.retry(data["id"],data["reason"],data["comment"],data["mode"]),202)
                 if route.endswith("/approve") and set(data)=={"id","confirmed"}:
                     with LOCK:
                         return self.send_data({"saved":world_reconstruction.approve(data["id"],data["confirmed"])})
