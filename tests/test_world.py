@@ -22,7 +22,7 @@ BUILDING={'id':'building1','kind':'building','points':[[250,50],[270,50],[270,70
 
 class WorldTests(unittest.TestCase):
     def setUp(self):
-        self.temp=tempfile.TemporaryDirectory(); self.addCleanup(self.temp.cleanup)
+        self.temp=tempfile.TemporaryDirectory(ignore_cleanup_errors=True); self.addCleanup(self.temp.cleanup)  # osmium may hold index files on Windows
         self.root=Path(self.temp.name); self.patch=patch.object(store,'ROOT',self.root); self.patch.start(); self.addCleanup(self.patch.stop)
     def test_crossing_and_dedup(self):
         meta=store.build([ROAD,BUILDING,ROAD],{'source_date':'fixture'},coverage=box(-200,-100,400,100))

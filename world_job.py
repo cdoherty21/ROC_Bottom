@@ -361,12 +361,23 @@ def worker_command(kind, extra=()):
     return [str(exe), str(APP / 'world_acquire.py'), '--job', kind, *extra]
 
 
+def cleanup_temporary():
+    """Delete osmium index folders left by a worker that exited (can exceed 1 GB statewide)."""
+    if worker_alive():
+        return
+    import shutil
+    for leftover in store.ROOT.glob('index-*'):
+        if leftover.is_dir():
+            shutil.rmtree(leftover, ignore_errors=True)
+
+
 def spawn(kind, source=None, pbf=None):
     """Start a hidden worker.  Raises ValueError if one is already running."""
     extra = (('--source', source) if source else ()) + (('--pbf', str(pbf)) if pbf else ())
     with _spawn_lock:
         if worker_alive():
             raise ValueError('A world job is already running')
+        cleanup_temporary()
         set_desired('run')
         store.ROOT.mkdir(parents=True, exist_ok=True)
         job = read_job() or {}
@@ -468,6 +479,7 @@ def _kill_pid(pid):
 
 def resume_interrupted():
     """Called once at Studio startup.  Restarts an unfinished job unless the user paused or cancelled it."""
+    cleanup_temporary()
     job = read_job()
     if not job or job.get('state') in FINAL_STATES or worker_alive():
         return None

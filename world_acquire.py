@@ -146,9 +146,9 @@ def county_boundary(path, index_storage="sparse_file_array"):
     for area in processor:
         if area.tags.get('boundary')=='administrative' and area.tags.get('admin_level')=='6':
             raw=wkb.loads(factory.create_multipolygon(area),hex=True)
-            if raw.covers(Point(*store.ORIGIN)):
-                found=raw;break
-    del processor  # close the reader and its on-disk index before the caller deletes it (Windows)
+            if found is None and raw.covers(Point(*store.ORIGIN)):
+                found=raw  # no early break: finishing the iteration lets osmium close its index file (Windows)
+    del processor
     if found is not None: return geometry_project(found)
     raise ValueError('Monroe County administrative boundary missing from extract')
 
