@@ -11,13 +11,14 @@ async function json(url,options){
   return d;
 }
 function tab(name){
-  for(const key of ['models','images','audit']){
+  for(const key of ['models','images','develop','audit']){
     $(key).hidden=key!==name;$('tab-'+key).setAttribute('aria-pressed',String(key===name));
   }
   if(name==='models'&&renderer)render();
   if(name==='audit')pollAudit();
+  if(name==='develop'){previewDevelop();pollDevelop();loadDrafts();}
 }
-for(const name of ['models','images','audit'])$('tab-'+name).onclick=()=>tab(name);
+for(const name of ['models','images','develop','audit'])$('tab-'+name).onclick=()=>tab(name);
 function label(b){return b.name||Object.values(b.address||{}).join(' ')||b.id}
 function buildingList(){
   const q=$('search').value.toLowerCase(),rows=data.buildings.filter(b=>(label(b)+' '+b.id+' '+Object.values(b.address||{}).join(' ')).toLowerCase().includes(q));
@@ -193,7 +194,66 @@ async function beginPhotoJob(route){
 $('photo-start').onclick=()=>beginPhotoJob('/api/studio/photos');
 $('photo-discover').onclick=()=>beginPhotoJob('/api/studio/photo-discovery');
 $('tab-images').addEventListener('click',()=>{pollPhotos();if(!photoBusy)checkPhotos();});
-tab(['models','images','audit'].includes(query.get('tab'))?query.get('tab'):'models');
+
+let developPlan=null,developTimer=null,developBusy=false;
+async function previewDevelop(){
+  developPlan=null;$('develop-run').disabled=true;
+  $('develop-summary').textContent='Checking active development area and saved photo coverage…';
+  try{
+    const p=await json('/api/studio/photo-plan');developPlan=p;
+    $('develop-summary').textContent=p.target+' · '+p.chunks.length+' approved chunks · '+p.buildings+' building records · '+p.saved+' saved photos · '+p.batch_count+' missing photos in next batch · maximum '+mib(p.max_batch_bytes)+'. '+(p.undiscovered_chunks?.length?'Find references for the new chunks in Collected images before developing.':'Draft generation requires compatible camera calibration and saved downtown geometry.');
+    $('develop-run').disabled=developBusy||!!p.undiscovered_chunks?.length;
+  }catch(e){$('develop-summary').textContent=e.message;}
+}
+function photoPreview(src,title){
+  const wrap=document.createElement('div'),im=document.createElement('img'),caption=document.createElement('small');
+  im.src=src;im.alt=title;im.loading='lazy';caption.textContent=title;wrap.append(im,caption);return wrap;
+}
+async function loadDrafts(){
+  try{
+    const d=await json('/api/studio/drafts');const rows=d.drafts||[];
+    $('draft-count').textContent=rows.length+' saved drafts · '+rows.filter(x=>x.status==='user-reviewed wall photo').length+' approved';
+    const gallery=$('draft-gallery');gallery.style.gridTemplateColumns='repeat(auto-fill,minmax(300px,1fr))';
+    gallery.replaceChildren(...rows.map(x=>{
+      const card=document.createElement('article');card.className='tile';
+      const title=document.createElement('h3');title.textContent=x.name+' · Wall '+(x.wall+1);
+      const pair=document.createElement('div');pair.style.display='grid';pair.style.gridTemplateColumns='1fr 1fr';pair.style.gap='8px';
+      pair.append(photoPreview('/api/studio/source-photo?id='+encodeURIComponent(x.image_id),'Original source'),photoPreview('/api/studio/draft-image?id='+encodeURIComponent(x.key),'Proposed wall texture'));
+      const info=document.createElement('p');info.textContent=x.status+' · '+x.dimensions.join(' × ')+' px · '+x.creator+' / Mapillary · '+x.license;
+      const link=document.createElement('a');link.href=x.source;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Original source and attribution';
+      const button=document.createElement('button');button.textContent=x.status==='user-reviewed wall photo'?'Approved':'Approve wall texture';button.disabled=developBusy||x.status==='user-reviewed wall photo';
+      button.onclick=async()=>{
+        if(!confirm('I checked the correct building and wall, alignment, visible obstructions, and permission to use this photo. Apply this draft to the game?'))return;
+        button.disabled=true;
+        try{await json('/api/studio/reconstruction/approve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:x.key,confirmed:true})});await loadDrafts();}
+        catch(e){button.disabled=false;info.textContent=e.message;}
+      };
+      const actions=document.createElement('div');actions.className='actions';actions.append(link,button);
+      card.append(title,pair,info,actions);return card;
+    }));
+  }catch(e){$('draft-count').textContent=e.message;}
+}
+async function pollDevelop(){
+  clearTimeout(developTimer);
+  try{
+    const d=await json('/api/studio/reconstruction'),was=developBusy;developBusy=d.state==='running';
+    $('develop-progress').hidden=d.state==='idle';$('develop-progress').value=d.total?100*d.done/d.total:0;
+    $('develop-state').textContent=d.state==='idle'?'':d.state.replaceAll('_',' ')+' · '+d.stage+' · '+d.done+'/'+d.total+' · '+(d.downloaded||0)+' photos downloaded · '+(d.created||0)+' drafts created'+(d.total_walls!=null?' · '+d.walls_checked+'/'+d.total_walls+' walls checked, '+d.unproposed+' without a usable proposal':'');
+    $('develop-warnings').replaceChildren(...(d.warnings||[]).map(w=>{const e=document.createElement('div');e.className='check warn';e.textContent=w;return e;}));
+    $('develop-plan').disabled=developBusy;$('develop-run').disabled=developBusy||!developPlan||!!developPlan.undiscovered_chunks?.length;
+    if(developBusy)developTimer=setTimeout(pollDevelop,1000);
+    else if(was){await previewDevelop();await loadDrafts();await refresh();}
+  }catch(e){$('develop-state').textContent=e.message;$('develop-plan').disabled=false;}
+}
+$('develop-plan').onclick=previewDevelop;
+$('develop-run').onclick=async()=>{
+  if(!developPlan||developBusy)return;
+  if(!confirm('Run a bounded development pass for '+developPlan.target+' only? Existing reviewed walls will not be replaced.'))return;
+  developBusy=true;$('develop-run').disabled=true;$('develop-plan').disabled=true;
+  try{await json('/api/studio/reconstruction/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({plan_id:developPlan.plan_id})});await pollDevelop();}
+  catch(e){developBusy=false;$('develop-state').textContent=e.message;$('develop-plan').disabled=false;await previewDevelop();}
+};
+tab(['models','images','develop','audit'].includes(query.get('tab'))?query.get('tab'):'models');
 if(query.get('tab')==='images'){pollPhotos();checkPhotos();}
 refresh();
 if(query.get('tab')==='audit'&&query.get('run')==='1')runAudit();
