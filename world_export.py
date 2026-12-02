@@ -32,6 +32,8 @@ import world_regions as regions
 import world_store as store
 import world_streets as streets
 import world_buildings as buildings
+import world_materials
+import world_facades
 
 APP = Path(__file__).resolve().parent
 MAX_CHUNKS = 400
@@ -349,8 +351,17 @@ def blender_input(pkg, ortho, textures, path):
     size = pkg['size']
     ortho_map = dict(ortho)
     out = {'version': VERSION, 'area': pkg['area'], 'label': pkg['label'], 'size': size, 'chunks': [],
-           'textures': {s: str(textures / f'T_ROC_Facade_{s}.png') for s in STYLES}, 'bay': BAY}
+           'textures': {s: str(textures / f'T_ROC_Facade_{s}.png') for s in STYLES}, 'bay': BAY,
+           'photographic_materials': {role: {channel: str(world_materials.path_for(role, channel))
+                                            for channel in world_materials.MAPS if world_materials.path_for(role, channel).is_file()}
+                                      for role in world_materials.ASSETS} if pkg['area']=='downtown' else {}}
     catalog = pkg.get('building_catalog', {}).get('buildings', {})
+    reviewed = {}
+    if pkg['area'] == 'downtown':
+        for key, item in world_facades.index().items():
+            image = world_facades.image_path(key)
+            if item['snapshot'] == pkg['snapshot'] and image and image.is_file():
+                reviewed.setdefault(item['id'], []).append(dict(item, image=str(image)))
     for cid in pkg['chunks']:
         _, cx, cy = map(int, cid.split(':'))
         x0, y0 = cx * size, cy * size
@@ -394,7 +405,8 @@ def blender_input(pkg, ortho, textures, path):
                 roofs.append([[[round(x - x0, 3), round(y - y0, 3)] for x, y in list(r.coords)[:-1]] for r in [p.exterior, *p.interiors]])
             if walls or roofs:
                 entry['buildings'].append({'id': fid, 'base': round(s['base'], 2), 'top': round(s['base'] + s['height'], 2),
-                                           'style': s['style'], 'walls': walls, 'roofs': roofs, 'asset': record})
+                                           'style': s['style'], 'walls': walls, 'roofs': roofs, 'asset': record,
+                                           'reviewed_facades': reviewed.get(fid, []) if record else []})
         entry['streets'] = streets.cached(pkg['snapshot'], {'id': cid, 'hash': info['hash'],
             'features': [pkg['features'][fid] for fid in info['features']]}) if info['hash'] else []
         out['chunks'].append(entry)
