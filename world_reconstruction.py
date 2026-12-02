@@ -224,6 +224,36 @@ def drafts(p=None):
     return sorted(out,key=lambda d:(d["building"],d["wall"],-d["score"]))
 
 
+def mapped_wall_segments(rows):
+    """Spatial index of mapped walls for geometric occlusion rejection."""
+    from shapely.geometry import LineString
+    from shapely.strtree import STRtree
+    keys, lines = [], []
+    for cid,b in rows:
+        size,x,y = map(int,cid.split(":"))
+        for i,w in enumerate(b["walls"]):
+            a=(w[0]+x*size,w[1]+y*size); z=(w[2]+x*size,w[3]+y*size)
+            if a!=z:
+                keys.append((cid,b["id"],i));lines.append(LineString([a,z]))
+    return keys,lines,STRtree(lines)
+
+
+def blocked_view(wall,origin,meta,segments,target):
+    """Reject rays crossing another mapped wall; cannot detect trees/cars or unknown objects."""
+    from shapely.geometry import LineString
+    keys,lines,tree=segments
+    x,y=camera_xy(meta)
+    for u in (.12,.5,.88):
+        ax=origin[0]+wall[0]+(wall[2]-wall[0])*u
+        ay=origin[1]+wall[1]+(wall[3]-wall[1])*u
+        # Stop just before target; avoid touching the target/shared corner.
+        ray=LineString([(x,y),(x+(ax-x)*.985,y+(ay-y)*.985)])
+        for i in tree.query(ray,predicate="intersects"):
+            if keys[int(i)]!=target and ray.crosses(lines[int(i)]):
+                return True
+    return False
+
+
 def prepare(p, rows):
     d, scope = photos.scope()
     if d["revision"] != p["area_revision"]:
@@ -237,6 +267,7 @@ def prepare(p, rows):
         note("No valid cached source photographs. Collect images before preparing textures.")
     approved=facades.index()
     existing={(d["building"],d["wall"]) for d in drafts(p)}
+    segments = mapped_wall_segments(rows)
     total=sum(len(b["walls"]) for _,b in rows)
     stage("Ranking photos and rectifying walls",0,min(MAX_WALLS,total))
     done=created=uncovered=0
@@ -249,7 +280,7 @@ def prepare(p, rows):
                 break
             done+=1
             key=b["id"]+"-"+str(wi)
-            if approved.get(key,{}).get("snapshot")==p["snapshot"] or (b["id"],wi) in existing:
+            if key in approved or facades.image_path(key).exists() or (b["id"],wi) in existing:
                 stage("Ranking photos and rectifying walls",done,min(MAX_WALLS,total));continue
             ranked=sorted(((rank(wall,origin,m),m["id"],m) for m in saved),key=lambda t:(-t[0],t[1]))
             made=False
@@ -257,6 +288,8 @@ def prepare(p, rows):
                 if score<=0:
                     break
                 try:
+                    if blocked_view(wall,origin,meta,segments,(cid,b["id"],wi)):
+                        continue
                     raw,dimensions=rectify(photos.paths(meta["id"])[0],wall,origin,b["top"]-b["base"],meta)
                 except (ValueError,TypeError,KeyError,IndexError,OSError,ArithmeticError):
                     continue
@@ -268,8 +301,8 @@ def prepare(p, rows):
                      "image_id":meta["id"],"source":meta["source"],"creator":meta["creator"],"license":meta["license"],
                      "captured_at":meta.get("captured_at"),"source_sha256":meta["sha256"],
                      "sha256":hashlib.sha256(raw).hexdigest(),"dimensions":dimensions,
-                     "status":"draft — unverified camera height, alignment and occlusions",
-                     "method":"perspective/radial projection; camera height assumed 2m above wall base"}
+                     "status":"draft — unverified camera height, alignment and non-mapped occlusions",
+                     "method":"perspective/radial projection with mapped-wall occlusion check; camera height assumed 2m above wall base"}
                 atomic_write(image_path(draft),raw)
                 atomic_write(record_path(draft),json.dumps(rec,indent=1).encode())
                 existing.add((b["id"],wi));created+=1;made=True
@@ -312,7 +345,10 @@ def work(p):
             except (ValueError,OSError,URLError):
                 note("Image "+key+" unavailable or storage/coverage rejected.")
             stage("Collecting missing images",i,len(p["batch"]))
+        original_revision=p["area_revision"]
         p=photos.plan()
+        if p["area_revision"]!=original_revision:
+            raise ValueError("Development area changed; stopped safely.")
         require_scope(p)
         stage("Checking camera calibration",0,min(MAX_IMAGES,len(p["saved_ids"])))
         for i,key in enumerate(p["saved_ids"][:MAX_IMAGES],1):
@@ -367,7 +403,7 @@ def approve(key,confirmed):
         wi=d["wall"]
         if not b or not 0<=wi<len(b["walls"]) or b["walls"][wi]!=d["wall_geometry"] or b["base"]!=d["base"] or b["top"]!=d["top"]:
             raise ValueError("Geometry changed. Prepare a new draft.")
-        if facades.index().get(b["id"]+"-"+str(wi),{}).get("snapshot")==p["snapshot"]:
+        if facades.index().get(b["id"]+"-"+str(wi)) or facades.image_path(b["id"]+"-"+str(wi)).exists():
             raise ValueError("A reviewed texture already exists. It will not be overwritten.")
         source=photos.cached(d["image_id"],None)
         if not source or source["sha256"]!=d["source_sha256"] or digest_file(image_path(key))!=d["sha256"]:
