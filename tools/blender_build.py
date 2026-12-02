@@ -35,7 +35,7 @@ def args():
     return p.parse_args(argv)
 
 
-def material(name, color=(0.5, 0.5, 0.5), image=None, roughness=0.9, metallic=0.0):
+def material(name, color=(0.5, 0.5, 0.5), image=None, roughness=0.9, metallic=0.0, maps=None):
     mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
     mat.use_nodes = True
     nodes, links = mat.node_tree.nodes, mat.node_tree.links
@@ -47,7 +47,46 @@ def material(name, color=(0.5, 0.5, 0.5), image=None, roughness=0.9, metallic=0.
         tex = nodes.new('ShaderNodeTexImage')
         tex.image = bpy.data.images.load(image, check_existing=True)
         links.new(tex.outputs['Color'], bsdf.inputs['Base Color'])
+    for role, socket in [('rough','Roughness'),('normal','Normal')]:
+        path = (maps or {}).get(role)
+        if not path or not os.path.isfile(path):
+            continue
+        tex = nodes.new('ShaderNodeTexImage')
+        tex.image = bpy.data.images.load(path, check_existing=True)
+        tex.image.colorspace_settings.name = 'Non-Color'
+        if role == 'normal':
+            normal = nodes.new('ShaderNodeNormalMap')
+            links.new(tex.outputs['Color'], normal.inputs['Color'])
+            links.new(normal.outputs['Normal'], bsdf.inputs[socket])
+        else:
+            links.new(tex.outputs['Color'], bsdf.inputs[socket])
     return mat
+
+
+def photo_facade(base, source, style, folder):
+    """Bake a photo-derived masonry background into the existing estimated window-bay tile."""
+    if not source or not os.path.isfile(source) or not os.path.isfile(base):
+        return base
+    import numpy as np
+    dimension = 1024
+    original = bpy.data.images.load(base, check_existing=False)
+    photo = bpy.data.images.load(source, check_existing=False)
+    original.scale(dimension, dimension)
+    photo.scale(dimension, dimension)
+    a = np.empty(dimension*dimension*4, dtype=np.float32)
+    p = np.empty_like(a)
+    original.pixels.foreach_get(a)
+    photo.pixels.foreach_get(p)
+    a = a.reshape((-1,4)); p = p.reshape((-1,4))
+    # Preserve dark glazing; masonry fills the remainder of the estimated facade.
+    dark = a[:,:3].mean(axis=1) < .10
+    a[~dark,:3] = p[~dark,:3]
+    result = bpy.data.images.new('ROC_photographic_'+style,width=dimension,height=dimension,alpha=False)
+    result.pixels.foreach_set(a.ravel())
+    path = os.path.join(folder,'T_ROC_Photographic_'+style+'.png')
+    result.filepath_raw=path;result.file_format='PNG';result.save()
+    bpy.data.images.remove(original);bpy.data.images.remove(photo);bpy.data.images.remove(result)
+    return path
 
 
 def mesh_object(name, bm, parent, mats, collection):
@@ -171,6 +210,7 @@ def add_building_detail(bm, building, bay, trim_index, glass_index):
 
 def build_streets(chunk, ground, styles):
     bm = bmesh.new()
+    uv = bm.loops.layers.uv.new('UVMap')
     offsets = {'parking': .12, 'sidewalk': .10, 'road': .16, 'yellow': .19, 'white': .19}
     for surface in chunk.get('streets', []):
         kind = surface['kind']
@@ -184,6 +224,8 @@ def build_streets(chunk, ground, styles):
             try:
                 face = bm.faces.new((a, b, c))
                 face.material_index = styles.index(kind)
+                for loop in face.loops:
+                    loop[uv].uv = ((loop.vert.co.x+chunk['origin'][0])/4, (loop.vert.co.y+chunk['origin'][1])/4)
             except ValueError:
                 continue
     return bm
@@ -202,6 +244,25 @@ def build_trees(chunk, ground):
     return bm
 
 
+def add_reviewed_facades(bm, building, materials):
+    """Local-only photo planes aligned to reviewed building walls."""
+    uv = bm.loops.layers.uv.active
+    for item in building.get('reviewed_facades', []):
+        ax,ay,bx,by = item['wall']
+        length = math.hypot(bx-ax,by-ay)
+        if length<.1 or item['top']<=item['base'] or not os.path.isfile(item['image']):
+            continue
+        nx,ny=(by-ay)/length*.36,-(bx-ax)/length*.36
+        base,top=item['base'],item['top']
+        coords=[(ax+nx,ay+ny,base),(bx+nx,by+ny,base),(bx+nx,by+ny,top),(ax+nx,ay+ny,top)]
+        face=bm.faces.new([bm.verts.new(p) for p in coords])
+        face.material_index=len(materials)
+        for loop,coord in zip(face.loops,[(0,0),(1,0),(1,1),(0,1)]):
+            loop[uv].uv=coord
+        materials.append(material('M_ROC_Reviewed_'+os.path.basename(item['image']),image=item['image']))
+    return materials
+
+
 def write_game_meshes(chunk, objects, size, folder):
     """Batch exported Blender triangle positions and UVs by material for local gameplay."""
     batches, ids = {}, []
@@ -218,6 +279,8 @@ def write_game_meshes(chunk, objects, size, folder):
         ids.append(fid)
         for tri in mesh.loop_triangles:
             name = mesh.materials[tri.material_index].name
+            if name.startswith('M_ROC_Reviewed_'):
+                continue  # browser projects the reviewed photo separately from its local registry
             pos, tex = batches.setdefault(name, (array('f'), array('f')))
             for vertex, loop in zip(tri.vertices, tri.loops):
                 x,y,z = mesh.vertices[vertex].co
@@ -247,7 +310,8 @@ def main():
     scene.unit_settings.system = 'METRIC'
     scene.unit_settings.scale_length = 1.0
     styles = list(data['textures'].keys())
-    facades = [material(f'M_ROC_Facade_{s}', image=data['textures'][s], roughness=0.3 if s == 'glass' else 0.85, metallic=0.3 if s == 'glass' else 0.0) for s in styles]
+    photo_maps = data.get('photographic_materials', {})
+    facades = [material(f'M_ROC_Facade_{s}', image=photo_facade(data['textures'][s], photo_maps.get(s,{}).get('color'), s, os.path.dirname(data['textures'][s])), roughness=0.3 if s == 'glass' else 0.85, metallic=0.3 if s == 'glass' else 0.0) for s in styles]
     ground = material('M_ROC_Ground', (0.36, 0.42, 0.29), roughness=1.0)
     roof_plain = material('M_ROC_Roof', (0.42, 0.41, 0.38))
     trim = material('M_ROC_Architectural_Trim', (0.58, 0.56, 0.52), roughness=.62)
@@ -255,7 +319,10 @@ def main():
     trees_mat = material('M_ROC_Tree', (0.18, 0.32, 0.14), roughness=0.95)
     street_styles = ['parking', 'sidewalk', 'road', 'yellow', 'white']
     street_colors = [(0.18, 0.18, 0.17), (0.62, 0.59, 0.54), (0.10, 0.10, 0.10), (0.9, 0.65, 0.12), (0.9, 0.9, 0.85)]
-    street_mats = [material('M_ROC_' + kind, color) for kind, color in zip(street_styles, street_colors)]
+    street_mats = []
+    for kind, color in zip(street_styles, street_colors):
+        maps = photo_maps.get('walk' if kind=='sidewalk' else 'road' if kind in ('parking','road') else kind,{})
+        street_mats.append(material('M_ROC_'+kind,color,image=maps.get('color'),maps=maps))
     root_col = bpy.data.collections.new(a.name)
     scene.collection.children.link(root_col)
     roots, counts = [], {'buildings': 0, 'trees': 0, 'triangles': 0}
@@ -287,7 +354,8 @@ def main():
                 bm = build_buildings({'buildings': [b]}, size, styles, data['bay'])
                 add_building_detail(bm, b, data['bay'], len(styles)+1, len(styles)+2)
                 record = b['asset']
-                obj = mesh_object(record['asset_id'], bm, empty, facades + [roof_plain, trim, glazing], col)
+                materials = add_reviewed_facades(bm, b, facades + [roof_plain, trim, glazing])
+                obj = mesh_object(record['asset_id'], bm, empty, materials, col)
                 obj['roc_building_id'] = record['id']
                 obj['roc_name'] = record.get('name') or ''
                 obj['roc_facade_status'] = record['facade_status']
