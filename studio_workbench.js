@@ -39,8 +39,8 @@ function gallery(){
 }
 function refs(){
   const q=$('ref-search').value.trim().toLowerCase(),rows=data.references.filter(r=>(r.id+' '+r.buildings.join(' ')).toLowerCase().includes(q));
-  $('ref-count').textContent=rows.length+' unique reference IDs · photo files not downloaded by the current Mapillary workflow';
-  $('ref-gallery').replaceChildren(...rows.slice(0,refLimit).map(r=>tile('Mapillary '+r.id,(r.captured_at?new Date(r.captured_at).toLocaleDateString():'Capture date unavailable')+' · '+r.buildings.join(', '),r.url)));
+  $('ref-count').textContent=rows.length+' unique reference IDs · '+rows.filter(r=>r.downloaded).length+' saved locally';
+  $('ref-gallery').replaceChildren(...rows.slice(0,refLimit).map(r=>tile('Mapillary '+r.id,(r.downloaded?'Saved locally':'Reference only')+' · '+(r.captured_at?new Date(r.captured_at).toLocaleDateString():'Capture date unavailable')+' · '+r.buildings.join(', '),r.url)));
   $('more-refs').hidden=rows.length<=refLimit;
 }
 function clearModel(){
@@ -159,6 +159,39 @@ async function pollAudit(){
 }
 async function runAudit(){if($('run-audit').disabled)return;$('run-audit').disabled=true;$('audit-summary').textContent='Starting audit…';try{await json('/api/studio/audit',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});pollAudit();}catch(e){$('audit-summary').textContent=e.message;$('run-audit').disabled=false;}}
 $('run-audit').onclick=runAudit;
+
+let photoPlan=null,photoTimer=null,photoBusy=false;
+function mib(n){return (n/1048576).toFixed(1)+' MiB';}
+async function checkPhotos(){
+  photoPlan=null;$('photo-start').disabled=true;$('photo-summary').textContent='Checking saved references and files…';$('photo-chunks').textContent='';
+  try{
+    const p=await json('/api/studio/photo-plan');photoPlan=p;
+    $('photo-summary').textContent=p.target+' · '+p.buildings+' nearby building records · '+p.saved+' saved ('+mib(p.saved_bytes)+') · '+p.missing+' missing candidates · '+p.excluded_outside+' known outside boundary excluded. Next batch: '+p.batch_count+' images, at most '+mib(p.max_batch_bytes)+'. Available budget: '+mib(p.budget_remaining_bytes)+'; free disk: '+mib(p.free_bytes)+'. '+p.coordinates_unverified+' candidate locations need provider verification.';
+    $('photo-chunks').textContent='Building owner chunks: '+(p.chunks.join(', ')||'none')+'. '+p.coverage;
+    $('photo-start').disabled=photoBusy||!p.batch_count;
+  }catch(e){$('photo-summary').textContent=e.message;}
+}
+async function pollPhotos(){
+  clearTimeout(photoTimer);
+  try{
+    const p=await json('/api/studio/photo-status');photoBusy=p.state==='running';
+    $('photo-progress').hidden=p.state==='idle';$('photo-progress').value=p.total?100*p.done/p.total:0;
+    $('photo-state').textContent=p.state==='idle'?'':p.state.replaceAll('_',' ')+' · '+p.done+'/'+p.total+' checked · '+p.downloaded+' newly saved · '+p.reused+' reused · '+mib(p.bytes)+' downloaded';
+    $('photo-errors').replaceChildren(...(p.errors||[]).map(e=>{const item=document.createElement('div');item.className='check warn';item.textContent=(e.id?e.id+' · ':'')+e.reason;return item;}));
+    $('photo-plan').disabled=photoBusy;$('photo-start').disabled=photoBusy||!photoPlan?.batch_count;
+    if(photoBusy)photoTimer=setTimeout(pollPhotos,1000);
+    else if(p.state!=='idle'){await checkPhotos();await refresh();}
+  }catch(e){$('photo-state').textContent=e.message;$('photo-plan').disabled=false;}
+}
+$('photo-plan').onclick=checkPhotos;
+$('photo-start').onclick=async()=>{
+  if(!photoPlan||photoBusy)return;
+  $('photo-start').disabled=true;$('photo-plan').disabled=true;photoBusy=true;
+  try{await json('/api/studio/photos',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({plan_id:photoPlan.plan_id})});pollPhotos();}
+  catch(e){photoBusy=false;$('photo-state').textContent=e.message;$('photo-plan').disabled=false;$('photo-start').disabled=true;}
+};
+$('tab-images').addEventListener('click',()=>{pollPhotos();if(!photoBusy)checkPhotos();});
 tab(['models','images','audit'].includes(query.get('tab'))?query.get('tab'):'models');
+if(query.get('tab')==='images'){pollPhotos();checkPhotos();}
 refresh();
 if(query.get('tab')==='audit'&&query.get('run')==='1')runAudit();
