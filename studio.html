@@ -52,8 +52,9 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 360px;min-height:calc(100v
         <p><a href="https://www.mapillary.com/app/?lat=43.1566&amp;lng=-77.6088&amp;z=16" target="_blank" rel="noopener noreferrer">Mapillary — downtown Rochester street imagery</a><br><small>Reference photos. Keep image IDs, dates and contributor credits with each building.</small></p>
         <form method="post" action="/settings/save">
         <label class="field">Mapillary client access token
-          <input id="mapillary-token" name="token" type="password" required autocomplete="off" spellcheck="false" maxlength="800" placeholder="Paste your access token">
+          <input id="mapillary-token" name="token" type="password" required autocomplete="off" spellcheck="false" maxlength="800" placeholder="MLY|…|…">
         </label>
+        <p class="muted">Copy the complete client access token beginning with MLY|.</p>
         <button id="mapillary-save" class="wide" type="submit">Save Mapillary token</button>
         </form>
         <p id="mapillary-status" class="muted" role="status">Checking token…</p>
