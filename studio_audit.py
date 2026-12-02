@@ -68,14 +68,14 @@ def _audit():
                     f"Missing IDs: {sorted(missing)}; duplicate IDs: {sorted(duplicates)}"
                     if missing or duplicates else f"{len(ids)} unique Studio controls.")
             _run("Studio backend import", [sys.executable, "-c", "import studio; print('Backend imports OK')"], env)
-            _run("Photo migration regression tests", [sys.executable, "-m", "unittest", "discover",
-                 "-s", "tests", "-p", "test_photo_migration.py", "-v"], env)
-            _run("Liberty Pole photo scope and cache tests", [sys.executable, "-m", "unittest", "discover",
-                 "-s", "tests", "-p", "test_photo_cache.py", "-v"], env)
-            _run("Development scope persistence and safety tests", [sys.executable, "-m", "unittest", "discover",
-                 "-s", "tests", "-p", "test_development.py", "-v"], env)
-            _run("Photographic reconstruction safety and projection tests", [sys.executable, "-m", "unittest", "discover",
-                 "-s", "tests", "-p", "test_reconstruction.py", "-v"], env)
+            workbench=(APP / "studio_workbench.html").read_text(encoding="utf-8")
+            workbench_js=(APP / "studio_workbench.js").read_text(encoding="utf-8")
+            wb_ids=re.findall(r'\bid="([^"]+)"',workbench)
+            wb_missing=set(re.findall(r"\$\('([^']+)'\)",workbench_js))-set(wb_ids)
+            wb_duplicates={i for i in wb_ids if wb_ids.count(i)>1}
+            _record("Asset workbench control wiring","fail" if wb_missing or wb_duplicates else "pass",
+                    f"Missing IDs: {sorted(wb_missing)}; duplicate IDs: {sorted(wb_duplicates)}" if wb_missing or wb_duplicates else f"{len(wb_ids)} unique workbench controls.")
+            _run("Full Python regression suite", [sys.executable,"-m","unittest","discover","-s","tests","-v"],env,timeout=240)
             node = shutil.which("node")
             if node:
                 for name in ("world_panel.js", "world.js", "controls.js", "play.js", "play3d.js", "studio_workbench.js"):
