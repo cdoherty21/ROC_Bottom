@@ -16,10 +16,19 @@ def inventory(focus=True):
     catalog = facades.catalog()
     records = list(catalog.get("buildings", {}).values())
     active = store.active()
+    area_state = photos.development.current() if active else {}
+    area = area_state.get("active")
     if focus:
-        records = facades.spawn_candidates(records, store.project(*detail.SPAWN)) if active else []
+        if not area:
+            records = []
+        elif area["mode"] == "spawn":
+            records = facades.spawn_candidates(records, store.project(*detail.SPAWN))
+        else:
+            records = [b for b in records if b.get("owner_chunk") in area["chunks"]]
+        if catalog.get("snapshot") != active:
+            records = []
     ids = {b["id"] for b in records}
-    chunks = sorted({b["owner_chunk"] for b in records if b.get("owner_chunk")})
+    chunks = area["chunks"] if focus and area else sorted({b["owner_chunk"] for b in records if b.get("owner_chunk")})
     images = []
     for key, item in facades.index().items():
         if focus and item.get("id") not in ids:
@@ -51,16 +60,24 @@ def inventory(focus=True):
                     "url": "https://www.mapillary.com/app/?pKey=" + key, "buildings": []})
                 if building["id"] not in entry["buildings"]:
                     entry["buildings"].append(building["id"])
-    spawn = store.project(*detail.SPAWN) if active else None
+    if focus and area and area["mode"] == "custom":
+        for cid in area["chunks"]:
+            for item in photos.discovered(cid) or []:
+                if not isinstance(item,dict):
+                    continue
+                key = str(item.get("id",""))
+                if photos.ID.fullmatch(key) and photos.inside(item, {"chunks":area["chunks"]}):
+                    candidates.setdefault(key, {"id":key,"captured_at":item.get("captured_at"),
+                        "url":"https://www.mapillary.com/app/?pKey="+key,"buildings":[]})
     for key, entry in candidates.items():
-        meta = photos.cached(key, spawn) if spawn else None
+        meta = photos.cached(key, None)
         entry["downloaded"] = bool(meta)
         if meta:
             images.append({"name": "Mapillary " + key, "kind": "Mapillary source photo",
                            "url": url("/api/studio/source-photo", id=key), "bytes": meta["bytes"],
                            "credit": meta["creator"] + " / Mapillary · " + meta["license"],
                            "source": meta["source"], "buildings": entry["buildings"]})
-    return {"scope": "spawn" if focus else "downtown", "snapshot": catalog.get("snapshot"),
+    return {"scope": "spawn" if focus else "downtown", "area_name": area["name"] if focus and area else "All downtown", "snapshot": catalog.get("snapshot"),
             "active_snapshot": active, "buildings": records, "chunks": chunks,
             "images": images, "references": list(candidates.values()),
             "note": "Downloaded Mapillary source photos are separate from reviewed wall photos and materials."}
