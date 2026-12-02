@@ -385,7 +385,9 @@ function loaded(x, y) { const s = world.size; const c = chunks.get(`${s}:${Math.
 // Input: keyboard + mouse (pointer lock) + standard gamepad via ROCControls
 
 const keys = new Set();
-addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (['w', 'a', 's', 'd', ' ', 'shift', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); keys.add(k); } if (k === 'r' && !e.repeat) respawn(); if (k === 'h' && !e.repeat) $('help').hidden = !$('help').hidden; if (k === 'm' && !e.repeat) toggleBigMap(); });
+const gps=new window.GPS(()=>me.ready?me:null,()=>world,()=>{keys.clear();if(document.pointerLockElement)document.exitPointerLock?.();});
+$('open-map').onclick=e=>{e.preventDefault();gps.toggle();};
+addEventListener('keydown', e => { const k = e.key.toLowerCase(); if((k==='m'&&!e.repeat&&e.target?.tagName!=='INPUT')||(k==='escape'&&gps.opened)){e.preventDefault();gps.toggle();return;}if(gps.opened)return; if (['w', 'a', 's', 'd', ' ', 'shift', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); keys.add(k); } if (k === 'r' && !e.repeat) respawn(); if (k === 'h' && !e.repeat) $('help').hidden = !$('help').hidden; });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
 addEventListener('blur', () => keys.clear());
 const cam = {yaw: Math.PI, pitch: 0.28, dist: 7};
@@ -396,7 +398,6 @@ const input = ROCControls ? new ROCControls.Input(window.localStorage) : null;
 
 function update(dt) {
   if (!me.ready) return;
-  input?.poll(navigator.getGamepads?.(), 'walk');
   const pad = name => input ? input.value('walk', name) : 0;
   cam.yaw -= (pad('cameraRight') - pad('cameraLeft')) * dt * 2.4;
   cam.pitch = Math.max(-0.35, Math.min(1.35, cam.pitch + (pad('cameraDown') - pad('cameraUp')) * dt * 1.6));
@@ -480,15 +481,8 @@ function drawMinimap() {
   const c = $('minimap'), g = c.getContext('2d'), w = c.width, h = c.height, scale = 0.13; // pixels per metre (~1.7 km across)
   regionMap.draw(g, w, h, p => [w / 2 + (p[0] - me.x) * scale, h / 2 - (p[1] - me.y) * scale], scale,
     {roads: visibleRoads(me.x, me.y, w / scale), player: {x: me.x, y: me.y, heading: me.heading}, centerLabels: true});
+  gps.drawRoute(g,p=>[w/2+(p[0]-me.x)*scale,h/2-(p[1]-me.y)*scale]);
 }
-function toggleBigMap() {
-  const box = $('bigmap'); box.hidden = !box.hidden; if (box.hidden || !regionMap) return;
-  const c = $('bigmapCanvas'), r = c.getBoundingClientRect(); c.width = r.width; c.height = r.height;
-  const [a, b, cc, d] = regionMap.data.bounds, s = Math.min((r.width - 40) / (cc - a), (r.height - 70) / (d - b)), mx = (a + cc) / 2, my = (b + d) / 2;
-  regionMap.draw(c.getContext('2d'), r.width, r.height, p => [r.width / 2 + (p[0] - mx) * s, r.height / 2 + 15 - (p[1] - my) * s], s,
-    {player: {x: me.x, y: me.y, heading: me.heading}, centerLabels: true, countyLabels: true});
-}
-
 let fpsFrames = 0, fpsTime = 0, hudTime = 0, newsTime = 0, newsIndex = 0, last = performance.now();
 function nearestRoad() {
   let best = null;
@@ -499,7 +493,10 @@ function loop(now) {
   const dt = Math.min(0.25, (now - last) / 1000); last = now;
   if (stream) { stream.tick(me.ready ? me.x : spawnPoint[0], me.ready ? me.y : spawnPoint[1]); syncChunks(); }
   if (!me.ready && stream && [...chunks.values()].filter(c => c.group).length >= 3 && respawn()) $('loading').hidden = true;
-  for (let left = dt; left > 1e-4; left -= 1 / 30) update(Math.min(left, 1 / 30)); // fixed sub-steps: real-time speed even at low fps
+  input?.poll(navigator.getGamepads?.(),'walk');
+  const paused=gps.tick(input,now,dt);if(paused)keys.clear();
+  if(!paused)for (let left = dt; left > 1e-4; left -= 1 / 30) update(Math.min(left, 1 / 30)); // fixed sub-steps: real-time speed even at low fps
+  input?.end();
   if (me.ready) placeCamera();
   renderer.render(scene, camera);
   fpsFrames++; fpsTime += dt; hudTime += dt; newsTime += dt;
@@ -526,10 +523,11 @@ async function start() {
     ? `Geometry © OpenStreetMap contributors (ODbL) · Heights & terrain: USGS 3DEP LiDAR ${detail.lidar.year} (public domain) · Aerial photos: ${detail.ortho.credit} (local reference copy) · Facades are placeholders`
     : 'Geometry © OpenStreetMap contributors (ODbL) · Download downtown 3D detail in ROC Studio for LiDAR heights, terrain and aerial photos · Facades are placeholders';
   if (!detail) $('detailHint').hidden = false;
-  fetch('/api/world-regions').then(r => r.ok ? r.json() : null).then(data => { if (data && window.RegionMap) regionMap = new window.RegionMap(data); else $('minimap').hidden = true; }).catch(() => { $('minimap').hidden = true; });
+  fetch('/api/world-regions').then(r => r.ok ? r.json() : null).then(data => { if (data && window.RegionMap) {regionMap = new window.RegionMap(data);gps.map=regionMap;} else $('minimap').hidden = true; }).catch(() => { $('minimap').hidden = true; });
   stream = new ChunkStream(world, {radius: QUALITY.radius, max_chunks: QUALITY.max_chunks, ram_mb: QUALITY.ram_mb, publish_ms: 200}, () => {});
   resize();
   requestAnimationFrame(loop);
 }
 window.roc3d = {me, cam, keys, step: update, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, colliderHit, QUALITY};
 start().catch(e => { $('loading').innerHTML = '<h2>3D view failed to start</h2><p>' + String(e.message || e) + '</p>'; console.error(e); });
+

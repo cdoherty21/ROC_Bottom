@@ -3,7 +3,7 @@ function createControlsMenu(input, onRestart) {
   const dialog=document.getElementById('controls'), rows=document.getElementById('controlRows'), status=document.getElementById('controllerStatus');
   const feedback=document.getElementById('controlFeedback'), toggle=document.getElementById('settings');
   let section='walk',capture=null,opened=false,repeatAt=0,lastStatus='';
-  const titles={left:'Left',right:'Right',forward:'Forward / accelerate',backward:'Backward / reverse',brake:'Brake',interact:'Enter / exit vehicle',sprint:'Sprint',cameraLeft:'Camera left',cameraRight:'Camera right',cameraUp:'Camera up',cameraDown:'Camera down',cameraCenter:'Recenter camera',up:'Navigate up',down:'Navigate down',confirm:'Confirm',back:'Back',settings:'Open settings',restart:'Restart street test'};
+  const titles={left:'Left',right:'Right',forward:'Forward / accelerate',backward:'Backward / reverse',brake:'Brake',interact:'Enter / exit vehicle',sprint:'Sprint',cameraLeft:'Camera left',cameraRight:'Camera right',cameraUp:'Camera up',cameraDown:'Camera down',cameraCenter:'Recenter camera',up:'Navigate up',down:'Navigate down',confirm:'Confirm',back:'Back',map:'Open world map',settings:'Open settings',restart:'Restart street test'};
   function button(text,click){const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=click;return b;}
   function row(label,control){const r=document.createElement('div');r.className='control-row';const l=document.createElement('span');l.textContent=label;r.append(l,control);rows.append(r);}
   function render(){
@@ -41,7 +41,7 @@ function createControlsMenu(input, onRestart) {
   for(const tab of dialog.querySelectorAll('[data-section]'))tab.onclick=()=>{section=tab.dataset.section;render();};
   for(const b of dialog.querySelectorAll('[data-preset]'))b.onclick=()=>{input.preset(b.dataset.preset);render();feedback.textContent='Preset applied. Sensitivity settings retained.';};
   function cancelCapture(){if(capture){capture.button.textContent=ROCControls.label(input.settings.bindings[section][capture.action]);capture=null;feedback.textContent='Remapping cancelled.';return true;}return false;}
-  window.addEventListener('keydown',e=>{if(opened&&e.key==='Tab'){e.preventDefault();navigate(e.shiftKey?-1:1);return;}if(e.key==='Escape'){e.preventDefault();if(!cancelCapture()){if(opened)close();else open();}}});
+  window.addEventListener('keydown',e=>{if(document.getElementById('gps-map')?.hidden===false)return;if(opened&&e.key==='Tab'){e.preventDefault();navigate(e.shiftKey?-1:1);return;}if(e.key==='Escape'){e.preventDefault();if(!cancelCapture()){if(opened)close();else open();}}});
   function navigate(direction){
     const items=Array.from(dialog.querySelectorAll('button:not(:disabled),input:not(:disabled)'));
     const i=items.indexOf(document.activeElement);
@@ -65,3 +65,4 @@ function createControlsMenu(input, onRestart) {
   }
   return {tick,get opened(){return opened;}};
 }
+

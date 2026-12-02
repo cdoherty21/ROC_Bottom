@@ -7,8 +7,8 @@ const ROCControls = (() => {
   const camera = {cameraLeft:'a4',cameraRight:'a5',cameraUp:'a6',cameraDown:'a7',cameraCenter:'b11'};
   const menus = {up:'b12',down:'b13',left:'b14',right:'b15',confirm:'b0',back:'b1'};
   const presets = {
-    Classic:{walk:{left:'a0',right:'a1',forward:'a2',backward:'a3',interact:'b3',sprint:'b0',...camera},drive:{left:'a0',right:'a1',forward:'b7',backward:'b6',brake:'b5',interact:'b3',...camera},menu:menus,global:{settings:'b9',restart:'b8'}},
-    Modern:{walk:{left:'a0',right:'a1',forward:'a2',backward:'a3',interact:'b3',sprint:'b10',...camera},drive:{left:'a0',right:'a1',forward:'b7',backward:'b6',brake:'b0',interact:'b3',...camera},menu:menus,global:{settings:'b9',restart:'b8'}}
+    Classic:{walk:{left:'a0',right:'a1',forward:'a2',backward:'a3',interact:'b3',sprint:'b0',...camera},drive:{left:'a0',right:'a1',forward:'b7',backward:'b6',brake:'b5',interact:'b3',...camera},menu:menus,global:{settings:'b9',restart:'b8',map:'b4'}},
+    Modern:{walk:{left:'a0',right:'a1',forward:'a2',backward:'a3',interact:'b3',sprint:'b10',...camera},drive:{left:'a0',right:'a1',forward:'b7',backward:'b6',brake:'b0',interact:'b3',...camera},menu:menus,global:{settings:'b9',restart:'b8',map:'b4'}}
   };
   const defaults = {stickSensitivity:1,deadzone:.15,cameraSensitivity:1, cameraDeadzone:.15,triggerSensitivity:1,invertX:false,invertY:false,vibration:true,vibrationStrength:.7,adaptiveTriggers:false};
   const ranges = {stickSensitivity:[.25,2],deadzone:[0,.5],cameraSensitivity:[.25,2],cameraDeadzone:[0,.5],triggerSensitivity:[.25,2],vibrationStrength:[0,1]};
@@ -25,6 +25,10 @@ const ROCControls = (() => {
     for(const group of Object.keys(s.bindings)) for(const action of Object.keys(s.bindings[group])) {
       const value=saved?.bindings?.[group]?.[action];
       if(tokens.includes(value))s.bindings[group][action]=value;
+    }
+    if(!saved?.bindings?.global?.map&&conflicts(s.bindings,'global','map',s.bindings.global.map).length){
+      const free=tokens.find(token=>token.startsWith('b')&&!conflicts(s.bindings,'global','map',token).length);
+      if(free)s.bindings.global.map=free;
     }
     for(const group of Object.keys(s.bindings)) for(const [action,token] of Object.entries(s.bindings[group]))
       if(conflicts(s.bindings,group,action,token).length) return fresh(s.preset);
@@ -79,3 +83,4 @@ const ROCControls = (() => {
 })();
 if(typeof module!=='undefined')module.exports=ROCControls;
 if(typeof window!=='undefined')window.ROCControls=ROCControls; // for ES-module pages (play3d.js)
+

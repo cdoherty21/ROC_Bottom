@@ -1,0 +1,33 @@
+import unittest
+from world_gps import RoadGraph, point
+
+def road(points,name='Test Road',**tags):
+    return {'points':points,'name':name,'tags':{'highway':'residential',**tags}}
+
+class GPSTests(unittest.TestCase):
+    def test_route_follows_segments_and_snap(self):
+        graph=RoadGraph([road([(0,0),(100,0),(100,100)]),road([(100,100),(200,100)],'Main Street')])
+        route=graph.route((20,3),(180,103))
+        self.assertEqual(route['points'],[(20,0),(100,0),(100,100),(180,100)])
+        self.assertEqual(route['distance_m'],260)
+        self.assertEqual(route['destination_name'],'Main Street')
+        self.assertEqual(graph.search('main')[0]['name'],'Main Street')
+        self.assertTrue(graph.map([-10,-10,210,110],False))
+    def test_one_way(self):
+        graph=RoadGraph([road([(0,0),(100,0)],oneway='yes')])
+        self.assertEqual(graph.route((20,0),(80,0))['distance_m'],60)
+        with self.assertRaises(ValueError):graph.route((80,0),(20,0))
+    def test_respects_connectivity_and_access(self):
+        graph=RoadGraph([road([(0,0),(100,0)]),road([(100,0),(200,0)],access='private'),road([(200,0),(300,0)])])
+        with self.assertRaises(ValueError):graph.route((20,0),(280,0))
+        with self.assertRaises(ValueError):graph.route((20,0),(30000,0))
+    def test_coverage(self):
+        graph=RoadGraph([road([(0,0),(100,0),(200,0)])],covered=lambda p:p[0]<=100)
+        self.assertEqual(len(graph.edges),1)
+        self.assertEqual(point([1,2]),(1,2))
+        with self.assertRaises(ValueError):point([float('nan'),0])
+    def test_shortest_route(self):
+        graph=RoadGraph([road([(0,0),(100,0),(200,0)]),road([(0,0),(0,100),(200,100),(200,0)])])
+        self.assertEqual(graph.route((0,0),(200,0))['distance_m'],200)
+
+if __name__=='__main__':unittest.main()

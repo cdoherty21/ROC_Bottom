@@ -16,6 +16,7 @@ import world_reference as reference
 import world_job as jobs
 import world_detail as detail
 import world_regions as regions
+import world_gps as gps
 
 ROOT = Path(__file__).resolve().parent
 LOCK = threading.Lock()
@@ -23,7 +24,9 @@ VERSION = "0.6"
 CHUNK_RE = re.compile(r"\d{2,4}:-?\d{1,6}:-?\d{1,6}")
 STATIC = {"/play3d":("play3d.html","text/html; charset=utf-8"),"/play3d.js":("play3d.js","application/javascript; charset=utf-8"),
           "/vendor/three.module.min.js":("vendor/three.module.min.js","application/javascript; charset=utf-8"),
-          "/region_map.js":("region_map.js","application/javascript; charset=utf-8")}
+          "/region_map.js":("region_map.js","application/javascript; charset=utf-8"),
+          "/gps.js":("gps.js","application/javascript; charset=utf-8"),
+          "/gps.css":("gps.css","text/css; charset=utf-8")}
 
 class Handler(BaseHTTPRequestHandler):
     def send_data(self, payload, status=200, mime="application/json; charset=utf-8"):
@@ -51,6 +54,25 @@ class Handler(BaseHTTPRequestHandler):
             if path in STATIC:
                 name,mime=STATIC[path]
                 return self.send_data((ROOT/name).read_bytes(), mime=mime)
+            if path in ("/api/gps/route", "/api/gps/roads", "/api/gps/search"):
+                query=parse_qs(urlsplit(self.path).query)
+                try:
+                    snapshot=query.get("snapshot",[None])[0] or store.active()
+                    if not snapshot: raise ValueError("Build a county snapshot first")
+                    graph=gps.graph(snapshot)
+                    if path.endswith("/route"):
+                        data=graph.route(gps.point(json.loads(query.get("start",["null"])[0])),gps.point(json.loads(query.get("end",["null"])[0])))
+                    elif path.endswith("/search"):
+                        data=graph.search(query.get("q",[""])[0][:100])
+                    else:
+                        bounds=json.loads(query.get("bounds",["null"])[0])
+                        if not isinstance(bounds,list) or len(bounds)!=4: raise ValueError("Invalid map bounds")
+                        bounds=(*gps.point(bounds[:2]),*gps.point(bounds[2:]))
+                        if bounds[0]>bounds[2] or bounds[1]>bounds[3]: raise ValueError("Invalid map bounds")
+                        data=graph.map(bounds,query.get("major",["1"])[0]=="1")
+                    return self.send_data(data)
+                except (ValueError,TypeError) as e:
+                    return self.send_data({"error":str(e)},400)
             if path == "/api/world-regions":
                 data=ensure_regions()
                 return self.send_data(data,mime="application/json; charset=utf-8") if data else self.send_data({"error":"Planning-area map unavailable: "+(REGION_ERROR[0] or "not prepared")+". It is created automatically when the internet is available."},503)
@@ -214,5 +236,6 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
 

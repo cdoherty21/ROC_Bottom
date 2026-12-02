@@ -34,3 +34,9 @@ Read `controls.js` (standard Gamepad API action maps, settings validation, shapi
 ## ROC Studio workspace
 
 The Studio interface is organized into World, Assets, Jobs, Play and Settings sections in `studio.html`. Keep all existing county pipeline, NYS reference and 3D detail jobs connected through `world_panel.js`. The legacy pilot import, tilted extrusion view and obsolete pilot coverage and planned-stage panels have been removed from the interface. Preserve the existing cache and backend compatibility. Snapshot selection must survive background polling until activation; dragging the map should never select a chunk. Run `node tests/test_panel.js` after Studio changes.
+
+
+
+## World map and navigation
+
+`world_gps.py` builds a spatially indexed directed graph from the pinned snapshot's canonical road features and computes A* routes between projected road points. `gps.js` is the shared in-game map and guidance interface for both play modes, with `region_map.js` rendering Census planning-area labels. Keep road data and routes local, honor snapshot coverage and explicit unavailable destinations, and preserve existing settings when adding controls. Run `python -m unittest discover -s tests -p test_gps.py -v` and the JavaScript gameplay/controller suites. Turn restriction relations, real traffic ETA and address-level geocoding are future work.

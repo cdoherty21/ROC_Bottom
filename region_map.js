@@ -59,13 +59,14 @@ class RegionMap {
         if (box === null) return;
         placed.push(box); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.strokeText(name, px, py); ctx.fillStyle = color; ctx.fillText(name, px, py);
       };
+      if(opts.countyLabels) for(const it of this.water) if(it.name&&/Ontario/.test(it.name)){const box=it.boxes[0];label(it.name,[(box[0]+box[2])/2,(box[1]+box[3])/2],'italic 600 14px system-ui,sans-serif','#286e91');}
       if (opts.countyLabels) for (const it of this.counties) {
         const t = this.towns.filter(x => x.county === it.name); if (!t.length) continue;
         const inner = t.reduce((best, x) => x.area_km2 > best.area_km2 ? x : best); // largest town keeps the county name inside the county
         label(it.name.toUpperCase(), [inner.label_at[0], inner.label_at[1] - 30 / scale], '800 15px system-ui,sans-serif', '#111');
       }
       if (scale > 1 / 120 || opts.centerLabels) for (const it of this.centers) label(it.name, [it.label_at[0], it.label_at[1] + 500 * (scale < 1 / 60 ? 1 : 0)], 'italic 600 11px system-ui,sans-serif', '#4b3409');
-      if (scale > 1 / 180) for (const it of this.towns) if (it.kind !== 'city') label(it.name, it.label_at, '600 12px system-ui,sans-serif', '#262626');
+      if (scale > 1 / 180 || opts.townLabels) for (const it of this.towns) if (it.kind !== 'city') label(it.name, it.label_at, '600 12px system-ui,sans-serif', '#262626');
     }
     if (opts.player) {
       const [px, py] = project([opts.player.x, opts.player.y]), a = opts.player.heading || 0;
@@ -77,3 +78,4 @@ class RegionMap {
 }
 if (typeof module !== 'undefined') module.exports = RegionMap;
 if (typeof window !== 'undefined') window.RegionMap = RegionMap;
+
