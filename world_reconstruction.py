@@ -316,63 +316,73 @@ def prepare(p, rows):
     records=drafts(p)
     existing={wall_key(d) for d in records if d["status"]!="rejected"}
     segments = mapped_wall_segments(rows)
-    total=1 if p.get("retry_target") else sum(len(b["walls"]) for _,b in rows)
+    walls=[(cid,b,wi,w) for cid,b in rows for wi,w in enumerate(b["walls"])]
+    walls.sort(key=lambda item:(item[0],item[1]["id"],item[2]))
+    if p.get("retry_target"):
+        walls=[item for item in walls if [item[0],item[1]["id"],item[2]]==p["retry_target"]]
+    total=len(walls)
+    cursor_path=folder().parent / "cursors" / (p["area_revision"]+".json")
+    cursor=0
+    if not p.get("retry_target") and total:
+        try:
+            cursor=int(json.loads(cursor_path.read_text(encoding="utf-8"))["next"])%total
+        except (OSError,ValueError,KeyError,TypeError):
+            pass
     stage("Ranking photos and rectifying walls",0,min(MAX_WALLS,total))
-    done=created=uncovered=0
-    for cid,b in rows:
-        require_scope(p)
-        size,cx,cy=map(int,cid.split(":"))
-        origin=(cx*size,cy*size)
-        for wi,wall in enumerate(b["walls"]):
-            if done>=MAX_WALLS or created>=MAX_DRAFTS:
-                break
-            key=b["id"]+"-"+str(wi)
-            target=(cid,b["id"],wi)
-            if p.get("retry_target") and list(target)!=p["retry_target"]:
-                continue
-            done+=1
-            if key in approved or facades.image_path(key).exists() or target in existing:
-                stage("Ranking photos and rectifying walls",done,min(MAX_WALLS,total));continue
-            rejected=rejected_sources(records,target)
-            ranked=sorted(((rank(wall,origin,m),m["id"],m) for m in saved if m["id"] not in rejected),key=lambda t:(-t[0],t[1]))
-            made=False
-            for score,_,meta in ranked[:MAX_ALTERNATIVES]:
-                if score<=0:
-                    break
-                try:
-                    if blocked_view(wall,origin,meta,segments,(cid,b["id"],wi)):
-                        continue
-                    raw,dimensions=rectify(photos.paths(meta["id"])[0],wall,origin,b["top"]-b["base"],meta)
-                    metrics=quality(raw)
-                except (ValueError,TypeError,KeyError,IndexError,OSError,ArithmeticError):
-                    continue
-                draft=key_for(p,cid,b,wi,meta)
-                store.ensure_space(len(raw)+8192)
-                rec={"key":draft,"snapshot":p["snapshot"],"chunk":cid,"building":b["id"],
-                     "name":b.get("asset",{}).get("name") or b["id"],"wall":wi,
-                     "wall_geometry":wall,"base":b["base"],"top":b["top"],"score":round(score,4),
-                     "image_id":meta["id"],"source":meta["source"],"creator":meta["creator"],"license":meta["license"],
-                     "captured_at":meta.get("captured_at"),"source_sha256":meta["sha256"],
-                     "sha256":hashlib.sha256(raw).hexdigest(),"dimensions":dimensions,"quality":metrics,
-                     "status":"draft — unverified camera height, alignment and non-mapped occlusions",
-                     "method":"perspective/radial projection with mapped-wall occlusion check; camera height assumed 2m above wall base"}
-                atomic_write(image_path(draft),raw)
-                atomic_write(record_path(draft),json.dumps(rec,indent=1).encode())
-                existing.add(target);created+=1;made=True
-                break
-            if not made:
-                uncovered+=1
-                if p.get("retry_target"):
-                    note("No usable alternative among cached photographs. Collect missing images or provide a better source; rejected draft preserved.")
-            stage("Ranking photos and rectifying walls",done,min(MAX_WALLS,total))
+    done=created=uncovered=visited=0
+    for offset in range(total):
         if done>=MAX_WALLS or created>=MAX_DRAFTS:
             break
+        require_scope(p)
+        cid,b,wi,wall=walls[(cursor+offset)%total]
+        visited+=1
+        size,cx,cy=map(int,cid.split(":"))
+        origin=(cx*size,cy*size)
+        key=b["id"]+"-"+str(wi)
+        target=(cid,b["id"],wi)
+        if key in approved or facades.image_path(key).exists() or target in existing:
+            continue
+        done+=1
+        rejected=rejected_sources(records,target)
+        ranked=sorted(((rank(wall,origin,m),m["id"],m) for m in saved if m["id"] not in rejected),key=lambda t:(-t[0],t[1]))
+        made=False
+        for score,_,meta in ranked[:MAX_ALTERNATIVES]:
+            if score<=0:
+                break
+            try:
+                if blocked_view(wall,origin,meta,segments,(cid,b["id"],wi)):
+                    continue
+                raw,dimensions=rectify(photos.paths(meta["id"])[0],wall,origin,b["top"]-b["base"],meta)
+                metrics=quality(raw)
+            except (ValueError,TypeError,KeyError,IndexError,OSError,ArithmeticError):
+                continue
+            draft=key_for(p,cid,b,wi,meta)
+            store.ensure_space(len(raw)+8192)
+            rec={"key":draft,"snapshot":p["snapshot"],"chunk":cid,"building":b["id"],
+                 "name":b.get("asset",{}).get("name") or b["id"],"wall":wi,
+                 "wall_geometry":wall,"base":b["base"],"top":b["top"],"score":round(score,4),
+                 "image_id":meta["id"],"source":meta["source"],"creator":meta["creator"],"license":meta["license"],
+                 "captured_at":meta.get("captured_at"),"source_sha256":meta["sha256"],
+                 "sha256":hashlib.sha256(raw).hexdigest(),"dimensions":dimensions,"quality":metrics,
+                 "status":"draft — unverified camera height, alignment and non-mapped occlusions",
+                 "method":"perspective/radial projection with mapped-wall occlusion check; camera height assumed 2m above wall base"}
+            atomic_write(image_path(draft),raw)
+            atomic_write(record_path(draft),json.dumps(rec,indent=1).encode())
+            existing.add(target);created+=1;made=True
+            break
+        if not made:
+            uncovered+=1
+            if p.get("retry_target"):
+                note("No usable alternative among cached photographs. Collect missing images or provide a better source; rejected draft preserved.")
+        stage("Ranking photos and rectifying walls",done,min(MAX_WALLS,total))
+    if total and not p.get("retry_target"):
+        atomic_write(cursor_path,json.dumps({"next":(cursor+visited)%total}).encode())
     with LOCK:
         STATE.update(created=created, unproposed=uncovered, walls_checked=done, total_walls=total)
     if uncovered:
         note("Some walls had no usable full-wall projection; use manual facade review or collect better views.")
-    if done<total:
-        note("Bounded pass stopped before all walls were examined. Run another pass after reviewing drafts.")
+    if visited<total:
+        note("Bounded pass saved its position. Next pass will continue through the remaining walls.")
 
 
 def work(p):
