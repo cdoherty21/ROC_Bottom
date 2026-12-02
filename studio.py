@@ -326,6 +326,8 @@ class Handler(BaseHTTPRequestHandler):
         if host not in (f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}") or (origin and origin != "http://"+host):
             return self.send_data({"error":"Local origin required"}, 403)
         route = urlsplit(self.path).path
+        if studio_launcher.update_pending(store.ROOT):
+            return self.send_data({"error":"Studio is updating and restarting. Wait for it to reconnect before starting another operation."},409)
         if route in ("/api/studio/reconstruction/start", "/api/studio/reconstruction/approve", "/api/studio/reconstruction/retry"):
             if origin != "http://" + host or self.headers.get("Content-Type") != "application/json":
                 return self.send_data({"error":"Local origin required"},403)
