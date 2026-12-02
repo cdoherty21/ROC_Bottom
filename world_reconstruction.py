@@ -194,7 +194,8 @@ def rectify(source,wall,origin,height,meta):
         raise ValueError("Too few source pixels across wall")
     # Cap texture resolution, and never upscale beyond the smallest opposite
     # projected side. Radial distortion is applied for each output pixel.
-    density=min(48, min(edges[0],edges[2])/length, min(edges[1],edges[3])/height,1024/max(length,height))
+    # With the rolled corner order, edges 0/2 are vertical and 1/3 horizontal.
+    density=min(48, min(edges[1],edges[3])/length, min(edges[0],edges[2])/height,1024/max(length,height))
     tw,th=int(length*density),int(height*density)
     if min(tw,th)<32:
         raise ValueError("Insufficient wall pixel density")
