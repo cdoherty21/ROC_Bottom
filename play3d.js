@@ -271,13 +271,15 @@ const chunks = new Map(); // id -> {group, colliders, ready}
 let world = null, stream = null, detail = null, detailSet = new Set();
 
 async function detailFor(id) {
+  const facades = await fetch('/api/facades?snapshot='+encodeURIComponent(world.id)+'&id='+encodeURIComponent(id)).then(r=>r.ok?r.json():[]).catch(()=>[]);
+  const reviewed = await Promise.all(facades.map(async f=>{try{const texture=await loader.loadAsync('/api/facade/photo?key='+encodeURIComponent(f.key));texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=anisotropy;return {...f,texture};}catch{return null;}}));
   const game = await fetch('/api/game-buildings?snapshot='+encodeURIComponent(world.id)+'&id='+encodeURIComponent(id)).then(r=>r.ok?r.json():null).catch(()=>null);
-  if (!detailSet.has(id)) return {data: null, texture: null, game};
+  if (!detailSet.has(id)) return {data: null, texture: null, game, reviewed};
   const [data, texture] = await Promise.all([
     fetch('/api/detail/chunk?id=' + encodeURIComponent(id)).then(r => r.ok ? r.json() : null).catch(() => null),
     loader.loadAsync('/api/detail/ortho?id=' + encodeURIComponent(id)).catch(() => null)]);
   if (texture) { texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = anisotropy; texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping; }
-  return {data, texture, game};
+  return {data, texture, game, reviewed};
 }
 
 const trimMaterial = new THREE.MeshStandardMaterial({color:0xaaa599,roughness:.65});
@@ -465,6 +467,15 @@ function buildChunk(id, features, d, streets) {
     const mesh = add(geometry,mat);
     mesh.position.set(x0,0,-y0);
   }
+  for(const f of (d.reviewed||[]).filter(Boolean)){
+    const [ax,ay,bx,by]=f.wall, dx=bx-ax,dy=by-ay,L=Math.hypot(dx,dy),height=f.top-f.base;
+    if(L<.1||height<.1){f.texture.dispose();continue;}
+    const mat=new THREE.MeshStandardMaterial({map:f.texture,roughness:.85,side:THREE.DoubleSide});
+    const mesh=add(new THREE.PlaneGeometry(L,height),mat,false,true);
+    mesh.position.set(x0+(ax+bx)/2+dy/L*.36,(f.base+f.top)/2,-(y0+(ay+by)/2-dx/L*.36));
+    mesh.rotation.y=Math.atan2(dy,dx);
+    disposables.push(mat,f.texture);
+  }
   scene.add(group);
   return {group, colliders, disposables, detail: !!d.data, photo: !!d.texture, exported: exportedIds.size};
 }
@@ -496,7 +507,7 @@ function syncChunks() {
     chunks.set(id, {pending: true});
     building++;
     detailFor(id).then(d => {
-      if (!stream.cache.has(id)) { chunks.delete(id); if (d.texture) d.texture.dispose(); return; }
+      if (!stream.cache.has(id)) { chunks.delete(id); if (d.texture) d.texture.dispose(); for(const f of d.reviewed||[])f?.texture.dispose(); return; }
       chunks.set(id, buildChunk(id, data.features, d, data.streets));
     }).catch(e => { console.error(e); chunks.delete(id); }).finally(() => { building--; });
   }
