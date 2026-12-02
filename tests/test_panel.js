@@ -36,3 +36,15 @@ assert.match(describeUpdate({available:true,behind:3,latest_message:'Add GPS',di
 assert.match(describeUpdate({available:true,behind:0,current:'abc1234',current_message:'x',dirty:[]}),/Up to date · abc1234/);
 assert.match(describeUpdate({available:false,error:'not installed with git'}),/not installed with git/);
 console.log('Update panel wording tests passed');
+
+const focus=vm.runInContext('focusChunks',context);
+const focusWorld={size:256,chunks:[{id:'left',x:-1,y:0},{id:'center',x:0,y:0},{id:'right',x:1,y:0},{id:'far',x:9,y:9}]};
+assert.deepEqual(Array.from(focus(focusWorld,[20,128]).map(c=>c.id)),['left','center']);
+assert.deepEqual(Array.from(focus(focusWorld,[250,128]).map(c=>c.id)),['center','right']);
+assert.equal(focus(focusWorld,null).length,0);
+assert.equal(focus(focusWorld,[NaN,0]).length,0);
+assert.match(html,/id="workspace-full" type="checkbox"/);
+assert.match(html,/id="focus-spawn"/);
+assert.match(html,/href="\/facades\?focus=spawn"/);
+assert.match(html,/advanced-only/);
+console.log('Liberty Pole workspace tests passed: bounded chunks, preserved opt-in world controls');
