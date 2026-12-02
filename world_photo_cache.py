@@ -150,6 +150,8 @@ def plan():
             saved[key] = meta
         else:
             missing.append(key)
+    # Prefer images associated with more buildings, then stable IDs; no duplicate downloads.
+    missing.sort(key=lambda key: (-len(candidates[key]), key))
     batch = missing[:LIMIT]
     payload = {"snapshot": snapshot, "target": area["name"], "mode": area["mode"], "area_revision": d["revision"],
                "radius_m": RADIUS if area["mode"] == "spawn" else None,
@@ -161,7 +163,7 @@ def plan():
                "batch_count": len(batch), "max_batch_bytes": len(batch)*MAX_BYTES,
                "free_bytes": shutil.disk_usage(store.ROOT).free,
                "budget_remaining_bytes": max(0, store.BUDGET-store.used()),
-               "batch": batch, "coverage": "Existing catalog candidates only; not all possible Mapillary images or verified wall coverage." if area["mode"] == "spawn" else "Chunk reference search is limited to one provider page per chunk; these photos are not assigned to verified building walls."}
+               "batch": batch, "saved_ids": sorted(saved), "coverage": "Existing catalog candidates only; not all possible Mapillary images or verified wall coverage." if area["mode"] == "spawn" else "Chunk reference search is limited to one provider page per chunk; these photos are not assigned to verified building walls."}
     fingerprint = [snapshot, d["revision"], sorted(candidates), eligible, batch]
     payload["plan_id"] = hashlib.sha256(json.dumps(fingerprint, sort_keys=True).encode()).hexdigest()
     return payload
@@ -194,13 +196,36 @@ def download_bytes(url):
     return data
 
 
+CAMERA_FIELDS = ("camera_type","camera_parameters","computed_rotation","exif_orientation","width","height","computed_altitude","quality_score")
+BASE_FIELDS = ("id","geometry","computed_geometry","captured_at","compass_angle","computed_compass_angle","creator")
+
+
+def camera_metadata(key, spawn, token, current=None):
+    """Fetch pose fields separately from image bytes; preserve valid cached JPEGs."""
+    fields = BASE_FIELDS + CAMERA_FIELDS
+    entity = asset_sources.request_json("https://graph.mapillary.com/" + key,
+        {"fields": ",".join(fields + (() if current else ("thumb_2048_url",)))}, token=token)
+    if str(entity.get("id")) != key or not inside(entity, spawn):
+        raise ValueError("Camera outside approved development boundary or location unavailable")
+    return entity
+
+
+def enrich(key, spawn, token):
+    meta = cached(key, spawn)
+    if not meta or meta.get("camera_metadata_checked"):
+        return meta
+    entity = camera_metadata(key, spawn, token, current=meta)
+    meta.update({k:entity[k] for k in CAMERA_FIELDS if k in entity})
+    meta["camera_metadata_checked"] = True
+    _, sidecar = paths(key)
+    atomic_write(sidecar, json.dumps(meta,indent=1).encode("utf-8"))
+    return meta
+
+
 def fetch_one(key, spawn, token):
     if cached(key, spawn):
         return 0
-    entity = asset_sources.request_json("https://graph.mapillary.com/" + key,
-        {"fields": "id,geometry,computed_geometry,captured_at,compass_angle,computed_compass_angle,creator,thumb_2048_url"}, token=token)
-    if str(entity.get("id")) != key or not inside(entity, spawn):
-        raise ValueError("Camera outside approved development boundary or location unavailable")
+    entity = camera_metadata(key, spawn, token)
     creator = entity.get("creator") or {}
     if not isinstance(creator, dict) or not creator.get("username"):
         raise ValueError("Contributor attribution unavailable")
@@ -212,7 +237,8 @@ def fetch_one(key, spawn, token):
     image, sidecar = paths(key)
     meta = {k: entity[k] for k in ("geometry", "computed_geometry", "captured_at",
                                      "compass_angle", "computed_compass_angle") if k in entity}
-    meta.update(id=key, creator=creator["username"], license="CC BY-SA 4.0",
+    meta.update({k:entity[k] for k in CAMERA_FIELDS if k in entity})
+    meta.update(camera_metadata_checked=True, id=key, creator=creator["username"], license="CC BY-SA 4.0",
                 source="https://www.mapillary.com/app/?pKey=" + key,
                 bytes=len(data), sha256=hashlib.sha256(data).hexdigest(),
                 status="unreviewed reference image; not a game texture")
