@@ -8,6 +8,8 @@ import json
 import os
 import re
 import sys
+import tempfile
+from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, quote
 from urllib.request import Request, urlopen
@@ -36,15 +38,54 @@ def ambient_cg(query):
                         {"q": query, "type": "material", "include": "downloads"})
 
 
+def token_path():
+    default = Path(__file__).resolve().parent.parent / "data" / "world"
+    return Path(os.environ.get("ROC_WORLD_ROOT", default)) / "mapillary-token"
+
+
+def mapillary_token():
+    """Studio-saved token takes precedence over the legacy environment variable."""
+    try:
+        return token_path().read_text(encoding="utf-8").strip()
+    except FileNotFoundError:
+        return os.environ.get("ROC_MAPILLARY_TOKEN", "").strip()
+
+
+def token_configured():
+    token = mapillary_token()
+    return bool(token and token != "YOUR_TOKEN")
+
+
+def save_mapillary_token(value):
+    if not isinstance(value, str):
+        raise ValueError("Paste your Mapillary client access token")
+    token = value.strip()
+    if not token or token == "YOUR_TOKEN" or len(token) > 800 or any(ord(c) < 33 or ord(c) > 126 for c in token):
+        raise ValueError("Paste a valid Mapillary client access token")
+    path = token_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # Private local file, written atomically so interrupted saves preserve the old token.
+    fd, name = tempfile.mkstemp(prefix=".mapillary-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(token)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(name, path)
+    finally:
+        if os.path.exists(name):
+            os.unlink(name)
+
+
 def mapillary(bounds):
     west, south, east, north = bounds
     if not (-180 <= west < east <= 180 and -90 <= south < north <= 90):
         raise ValueError("Provide west south east north in decimal degrees")
     if east - west > 0.01 or north - south > 0.01:
         raise ValueError("Select a single building or small block (maximum 0.01 degrees per side)")
-    token = os.environ.get("ROC_MAPILLARY_TOKEN")
-    if not token:
-        raise ValueError("Set ROC_MAPILLARY_TOKEN to your Mapillary client access token first")
+    token = mapillary_token()
+    if not token or token == "YOUR_TOKEN":
+        raise ValueError("Save your Mapillary client access token in ROC Studio → Assets first")
     result = request_json("https://graph.mapillary.com/images", {
         "bbox": ",".join(map(str, bounds)),
         "fields": "id,geometry,captured_at,compass_angle",
