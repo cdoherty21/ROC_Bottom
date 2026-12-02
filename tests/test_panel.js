@@ -48,3 +48,10 @@ assert.match(html,/id="focus-spawn"/);
 assert.match(html,/href="\/facades\?focus=spawn"/);
 assert.match(html,/advanced-only/);
 console.log('Liberty Pole workspace tests passed: bounded chunks, preserved opt-in world controls');
+
+const groupAreas=vm.runInContext('groupedExportAreas',context);
+const presets=[{id:'park',group:'rochester'},{id:'fairport',group:'regional'},{id:'downtown',group:'rochester'},{id:'city',group:'rochester'}];
+assert.equal(JSON.stringify(groupAreas(presets,false).map(g=>g.areas.map(a=>a.id))),JSON.stringify([['downtown']]));
+assert.equal(JSON.stringify(groupAreas(presets,true).map(g=>g.areas.map(a=>a.id))),JSON.stringify([['downtown','park','city'],['fairport']]));
+assert.match(html,/One continuous world/);
+console.log('Single-world export grouping tests passed');
