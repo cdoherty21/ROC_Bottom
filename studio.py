@@ -177,6 +177,14 @@ class Handler(BaseHTTPRequestHandler):
                 if file and file.is_file():
                     return self.send_data(file.read_bytes(), mime="application/octet-stream" if file.suffix==".hdr" else "image/jpeg")
                 return self.send_data({"error":"Material not downloaded"}, 404)
+            if path == "/api/game-texture":
+                name = parse_qs(urlsplit(self.path).query).get("name", [""])[0]
+                if not re.fullmatch(r"[a-f0-9]{64}\.(?:jpg|jpeg|png)",name):
+                    return self.send_data({"error":"Unknown texture"},404)
+                file = exporter.export_root("downtown") / "game" / "textures" / name
+                if file.is_file():
+                    return self.send_data(file.read_bytes(),mime="image/png" if name.endswith(".png") else "image/jpeg")
+                return self.send_data({"error":"Texture unavailable"},404)
             if path == "/api/game-buildings":
                 q = parse_qs(urlsplit(self.path).query)
                 cid = q.get("id", [""])[0]
