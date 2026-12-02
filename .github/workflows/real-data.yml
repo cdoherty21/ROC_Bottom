@@ -1,0 +1,25 @@
+name: Real data validation
+# Manual only: downloads a real OpenStreetMap extract (35 MB by default) from a public mirror.
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: 'Mirror id (osmfr-finger-lakes, osmfr-new-york, geofabrik-new-york)'
+        default: 'osmfr-finger-lakes'
+permissions:
+  contents: read
+jobs:
+  real-data:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-world.txt
+      - run: python tools/validate_real_world.py --source ${{ inputs.source }}
