@@ -59,9 +59,16 @@ def token_configured():
 def save_mapillary_token(value):
     if not isinstance(value, str):
         raise ValueError("Paste your Mapillary client access token")
-    token = value.strip()
+    # Accept a copied token even if the clipboard includes the token label, quotes,
+    # invisible formatting characters or spaces around the separators.
+    cleaned = re.sub(r"[\u200b-\u200f\u202a-\u202e\u2060\ufeff]", "", value).strip()
+    match = re.search(r"MLY\s*\|\s*(\d+)\s*\|\s*([a-fA-F0-9]+)", cleaned)
+    if match:
+        token = "MLY|" + match.group(1) + "|" + match.group(2)
+    else:
+        token = cleaned.strip("\"' `")
     if not token or token == "YOUR_TOKEN" or len(token) > 800 or any(ord(c) < 33 or ord(c) > 126 for c in token):
-        raise ValueError("Paste a valid Mapillary client access token")
+        raise ValueError("Paste your client token beginning with MLY| from Mapillary.")
     path = token_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     # Private local file, written atomically so interrupted saves preserve the old token.
