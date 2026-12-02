@@ -1,0 +1,162 @@
+import * as THREE from '/vendor/three.module.min.js';
+const $=id=>document.getElementById(id);
+let data={buildings:[],images:[],references:[],chunks:[]}, refLimit=48, loadId=0, previewId=0;
+let scene,renderer,camera,group,center=new THREE.Vector3(),distance=50,theta=.8,phi=.95,drag=null;
+const canvas=$('viewer'), loader=new THREE.TextureLoader();
+const query=new URLSearchParams(location.search);
+$('all-downtown').checked=query.get('scope')==='downtown';
+async function json(url,options){
+  const r=await fetch(url,options),d=await r.json();
+  if(!r.ok)throw Error(d.error||'Request failed (HTTP '+r.status+')');
+  return d;
+}
+function tab(name){
+  for(const key of ['models','images','audit']){
+    $(key).hidden=key!==name;$('tab-'+key).setAttribute('aria-pressed',String(key===name));
+  }
+  if(name==='models'&&renderer)render();
+  if(name==='audit')pollAudit();
+}
+for(const name of ['models','images','audit'])$('tab-'+name).onclick=()=>tab(name);
+function label(b){return b.name||Object.values(b.address||{}).join(' ')||b.id}
+function buildingList(){
+  const q=$('search').value.toLowerCase(),rows=data.buildings.filter(b=>(label(b)+' '+b.id+' '+Object.values(b.address||{}).join(' ')).toLowerCase().includes(q));
+  $('building-list').replaceChildren(...rows.map(b=>new Option(label(b)+' · '+b.id,b.id)));
+  $('building-count').textContent=rows.length+' catalog records · appearance not automatically verified';
+}
+function tile(title,detail,link,image){
+  const div=document.createElement('article');div.className='tile';
+  if(image){const img=document.createElement('img');img.loading='lazy';img.src=image;img.alt=title;div.append(img);}
+  const h=document.createElement('p');h.textContent=title;div.append(h);
+  const p=document.createElement('small');p.textContent=detail;div.append(p);
+  if(link){const row=document.createElement('p'),a=document.createElement('a');a.href=link;a.target='_blank';a.rel='noopener noreferrer';a.textContent=image?'Open image':'Open source photo';row.append(a);div.append(row);}
+  return div;
+}
+function gallery(){
+  const kind=$('image-kind').value,items=data.images.filter(i=>!kind||i.kind===kind);
+  $('image-count').textContent=items.length+' saved images';
+  $('image-gallery').replaceChildren(...items.map(i=>tile(i.name,i.kind+' · '+(i.bytes/1024).toFixed(0)+' KiB · '+i.credit+(i.current===false?' · older snapshot':''),i.url,i.url)));
+}
+function refs(){
+  const q=$('ref-search').value.trim().toLowerCase(),rows=data.references.filter(r=>(r.id+' '+r.buildings.join(' ')).toLowerCase().includes(q));
+  $('ref-count').textContent=rows.length+' unique reference IDs · photo files not downloaded by the current Mapillary workflow';
+  $('ref-gallery').replaceChildren(...rows.slice(0,refLimit).map(r=>tile('Mapillary '+r.id,(r.captured_at?new Date(r.captured_at).toLocaleDateString():'Capture date unavailable')+' · '+r.buildings.join(', '),r.url)));
+  $('more-refs').hidden=rows.length<=refLimit;
+}
+function clearModel(){
+  previewId++;
+  if(!group)return;
+  for(const mesh of [...group.children]){mesh.geometry?.dispose();const mats=Array.isArray(mesh.material)?mesh.material:[mesh.material];for(const mat of mats){mat?.map?.dispose();mat?.dispose();}group.remove(mesh);}
+  if(renderer)render();
+}
+async function refresh(){
+  const id=++loadId;clearModel();
+  $('inventory-status').textContent='Reading saved data…';
+  $('model-title').textContent='Select a building';
+  try{
+    const result=await json('/api/studio/inventory?scope='+($('all-downtown').checked?'downtown':'spawn'));
+    if(id!==loadId)return;data=result;
+    $('inventory-status').textContent=(data.scope==='spawn'?'Liberty Pole nearby chunks':'All downtown')+' · '+data.buildings.length+' buildings · '+data.images.length+' saved images · '+data.references.length+' Mapillary reference IDs'+(data.snapshot!==data.active_snapshot?' · catalog not aligned with active world':'');
+    $('chunk-list').replaceChildren(...data.chunks.map(c=>new Option(c,c)));
+    $('view-chunk').disabled=!data.chunks.length;
+    $('edit-facades').href=data.scope==='spawn'?'/facades?focus=spawn':'/facades';
+    buildingList();gallery();refs();
+  }catch(e){if(id===loadId)$('inventory-status').textContent='Inventory unavailable: '+e.message;}
+}
+$('refresh').onclick=refresh;$('all-downtown').onchange=refresh;
+$('search').oninput=buildingList;$('image-kind').onchange=gallery;$('ref-search').oninput=()=>{refLimit=48;refs();};$('more-refs').onclick=()=>{refLimit+=48;refs();};
+function initViewer(){
+  if(renderer)return;
+  renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false});
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;
+  scene=new THREE.Scene();scene.background=new THREE.Color(0x111922);
+  camera=new THREE.PerspectiveCamera(45,1,.05,10000);
+  scene.add(new THREE.HemisphereLight(0xffffff,0x46505b,2.2));
+  const sun=new THREE.DirectionalLight(0xfff3df,2);sun.position.set(10,30,15);scene.add(sun);
+  group=new THREE.Group();scene.add(group);
+  new ResizeObserver(render).observe(canvas);
+}
+function render(){
+  if(!renderer||canvas.clientWidth<1||canvas.clientHeight<1)return;
+  const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);
+  camera.aspect=w/h;camera.updateProjectionMatrix();
+  camera.position.set(center.x+distance*Math.sin(phi)*Math.cos(theta),center.y+distance*Math.cos(phi),center.z+distance*Math.sin(phi)*Math.sin(theta));
+  camera.lookAt(center);renderer.render(scene,camera);
+}
+function fit(){
+  if(!group?.children.length)return;
+  const box=new THREE.Box3().setFromObject(group);if(box.isEmpty())return;
+  box.getCenter(center);const size=box.getSize(new THREE.Vector3());distance=Math.max(5,size.length()*1.2);theta=.8;phi=.95;render();
+}
+canvas.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId);});
+canvas.addEventListener('pointermove',e=>{if(!drag)return;theta-=(e.clientX-drag[0])*.008;phi=Math.max(.1,Math.min(3.05,phi+(e.clientY-drag[1])*.008));drag=[e.clientX,e.clientY];render();});
+for(const event of ['pointerup','pointercancel'])canvas.addEventListener(event,()=>{drag=null;});
+canvas.addEventListener('wheel',e=>{e.preventDefault();distance=Math.max(1,Math.min(5000,distance*Math.exp(e.deltaY*.001)));render();},{passive:false});
+$('reset-camera').onclick=fit;
+function color(style){return ({brick:0xa27865,stone:0xb0a99d,glass:0x58788c,concrete:0x92969a,house:0xc5b8a7})[style]||0x9ba4aa;}
+function wallGeometry(w,base,top){
+  const [ax,ay,bx,by]=w,g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute([ax,base,-ay,bx,base,-by,bx,top,-by,ax,base,-ay,bx,top,-by,ax,top,-ay],3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,1,1,0,0,1,1,0,1],2));
+  g.computeVertexNormals();return g;
+}
+async function model(){
+  const b=data.buildings.find(x=>x.id===$('building-list').value);
+  if(!b)return;clearModel();const id=previewId;
+  $('model-title').textContent=label(b);$('asset-meta').textContent=b.id+' · '+Math.round(b.height_m)+' m ('+b.height_source+') · '+(b.facade_status||'unverified')+' · wall geometry preview, not full Blender mesh';
+  $('viewer-status').textContent='Loading saved geometry…';
+  try{
+    initViewer();
+    const args=new URLSearchParams({snapshot:data.snapshot,id:b.owner_chunk});
+    const [rows,photos]=await Promise.all([json('/api/building-detail?'+args),json('/api/facades?'+args)]);
+    if(id!==previewId)return;
+    const found=rows.find(x=>x.id===b.id);
+    if(!found)throw Error('No matching exported geometry. Prepare the downtown building assets first.');
+    for(const wall of found.walls){const g=wallGeometry(wall,found.base,found.top);group.add(new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:color(found.style),side:THREE.DoubleSide,roughness:.85})));}
+    let count=0;
+    for(const p of photos.filter(p=>p.id===b.id)){
+      try{const t=await loader.loadAsync('/api/facade/photo?key='+encodeURIComponent(p.key));
+        if(id!==previewId){t.dispose();return;}
+        t.colorSpace=THREE.SRGBColorSpace;
+        group.add(new THREE.Mesh(wallGeometry(p.wall,p.base,p.top),new THREE.MeshStandardMaterial({map:t,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})));count++;
+      }catch{}
+    }
+    if(id!==previewId)return;fit();$('viewer-status').textContent='Drag to orbit · Scroll to zoom · '+count+' reviewed wall photos loaded. Roofs and fine geometry are not represented in this individual preview.';
+  }catch(e){if(id===previewId)$('viewer-status').textContent=e.message;}
+}
+$('building-list').onchange=model;
+function floats(s){const bytes=Uint8Array.from(atob(s),c=>c.charCodeAt(0));return new Float32Array(bytes.buffer);}
+async function chunk(){
+  const cid=$('chunk-list').value;if(!cid)return;clearModel();const id=previewId;
+  $('model-title').textContent='Exported chunk '+cid;$('asset-meta').textContent='Actual saved Blender gameplay mesh batches; estimated surfaces may still be present.';
+  $('viewer-status').textContent='Loading exported chunk…';
+  try{
+    initViewer();const d=await json('/api/game-buildings?'+new URLSearchParams({snapshot:data.snapshot,id:cid}));
+    if(id!==previewId)return;if(!d.materials?.length)throw Error('No exported gameplay mesh for this snapshot and chunk.');
+    let textures=0;
+    for(const b of d.materials){
+      if(id!==previewId)return;
+      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(floats(b.positions),3));g.setAttribute('uv',new THREE.BufferAttribute(floats(b.uv),2));g.computeVertexNormals();
+      let t=null;
+      if(b.texture){try{t=await loader.loadAsync('/api/game-texture?name='+encodeURIComponent(b.texture));t.colorSpace=THREE.SRGBColorSpace;textures++;}catch{}}
+      if(id!==previewId){g.dispose();t?.dispose();return;}
+      const style=b.name.replace('M_ROC_Facade_','');group.add(new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:t?0xffffff:color(style),map:t,roughness:.85,side:THREE.DoubleSide})));
+    }
+    fit();$('viewer-status').textContent=(d.ids?.length||0)+' exported buildings · '+(d.scans?.length||0)+' aligned scans · '+textures+' texture batches loaded. Generic material colors here are preview approximations; inspect the game for final appearance.';
+  }catch(e){if(id===previewId)$('viewer-status').textContent=e.message;}
+}
+$('view-chunk').onclick=chunk;
+let timer=null,auditInFlight=false;
+async function pollAudit(){
+  if(auditInFlight)return;clearTimeout(timer);auditInFlight=true;
+  try{
+    const r=await json('/api/studio/audit');const checks=r.checks||[],n=state=>checks.filter(c=>c.state===state).length;
+    $('run-audit').disabled=r.state==='running';
+    $('audit-summary').textContent=r.state==='idle'?'No audit run yet.':(r.state==='running'?'Running…':'Finished')+' · '+n('pass')+' passed · '+n('fail')+' failed · '+n('warn')+' warnings · '+n('skip')+' skipped';
+    $('audit-checks').replaceChildren(...checks.map(c=>{const div=document.createElement('div');div.className='check';const h=document.createElement('strong');h.className=c.state;h.textContent=c.state.toUpperCase()+' · '+c.name;div.append(h,document.createTextNode(c.detail));return div;}));
+    if(r.state==='running')timer=setTimeout(pollAudit,1000);
+  }catch(e){$('audit-summary').textContent=e.message;$('run-audit').disabled=false;}finally{auditInFlight=false;}
+}
+$('run-audit').onclick=async()=>{if($('run-audit').disabled)return;$('run-audit').disabled=true;$('audit-summary').textContent='Starting audit…';try{await json('/api/studio/audit',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});pollAudit();}catch(e){$('audit-summary').textContent=e.message;$('run-audit').disabled=false;}};
+tab(['models','images','audit'].includes(query.get('tab'))?query.get('tab'):'models');
+refresh();
