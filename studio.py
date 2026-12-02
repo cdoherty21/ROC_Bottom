@@ -167,6 +167,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_data((ROOT/"studio_workbench.html").read_bytes(), mime="text/html; charset=utf-8")
             if path == "/studio_workbench.js":
                 return self.send_data((ROOT/"studio_workbench.js").read_bytes(), mime="application/javascript; charset=utf-8")
+            if path == "/studio_activity.js":
+                return self.send_data((ROOT/"studio_activity.js").read_bytes(), mime="application/javascript; charset=utf-8")
+            if path == "/api/studio/activity":
+                return self.send_data({"world":jobs.status(),"photos":world_photo_cache.status(),
+                                       "development":world_reconstruction.status(),"audit":studio_audit.status()})
             if path == "/api/studio/inventory":
                 focus = parse_qs(urlsplit(self.path).query).get("scope",["spawn"])[0] != "downtown"
                 return self.send_data(studio_inventory.inventory(focus))

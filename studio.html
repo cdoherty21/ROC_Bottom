@@ -35,6 +35,9 @@ body:has(#workspace-full:checked) .focus-only{display:none!important}
   <div><div class="brand-line">ROC BOTTOM · DEVELOPMENT STUDIO</div><h1>ROC STUDIO</h1><small>It's all downhill from here.</small></div>
   <div class="header-actions"><label class="workspace-toggle"><input id="workspace-full" type="checkbox"> Full world tools</label><a class="studio-link" href="/workbench?tab=audit&amp;run=1">Run audit</a><button id="update-btn" hidden>Update and restart</button> <button class="primary" id="launch-3d" disabled>Play from Liberty Pole</button></div>
 </header>
+<section id="studio-activity" aria-label="Studio activity" style="position:sticky;top:0;z-index:10;background:#182127;border-bottom:1px solid #40535e;padding:10px 20px">
+<strong>Studio activity</strong><div id="activity-lines" role="status" aria-live="polite">Connecting to Studio…</div><progress id="activity-progress" max="100" style="width:100%;margin-top:6px" hidden></progress><small id="activity-hint" style="color:#c7d0d8"></small>
+</section>
 <div id="status" role="status">Loading local world…</div>
 <main>
   <div class="map">
@@ -123,5 +126,6 @@ for(const tab of tabs){tab.onclick=()=>showPane(tab.dataset.pane);tab.addEventLi
 $('job-indicator').onclick=()=>showPane('jobs');$('focus-assets').onclick=()=>showPane('assets');$('focus-jobs').onclick=()=>showPane('jobs');showPane(new URLSearchParams(location.search).has('asset_settings')?'assets':'world');new ResizeObserver(resize).observe(canvas);resize();
 </script>
 <script src="/region_map.js"></script>
+<script src="/studio_activity.js"></script>
 <script src="/world_panel.js"></script>
 </body></html>

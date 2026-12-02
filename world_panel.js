@@ -225,8 +225,8 @@ function renderJob(job){
   el('job-indicator').textContent=v.title+(v.percent!=null&&ACTIVE.includes(v.state)?' · '+v.percent.toFixed(1)+'%':'');
   el('job-steps').textContent=v.step;
   const meter=el('job-meter');
-  meter.hidden=!(v.percent!=null&&(ACTIVE.includes(v.state)||v.state==='interrupted'));
-  if(!meter.hidden){meter.value=v.percent;meter.max=100;}
+  meter.hidden=!(ACTIVE.includes(v.state)||v.state==='interrupted');
+  if(!meter.hidden){if(v.percent!=null){meter.value=v.percent;meter.max=100;}else meter.removeAttribute?.('value');}
   el('job-numbers').textContent=v.numbers;
   const box=el('job-error');
   const showError=actionError||v.error||(v.hint&&['failed','interrupted','cancelled','waiting to retry','paused'].includes(v.state));
@@ -271,7 +271,7 @@ async function refreshSnapshot(){
   finally{schedule(active);}
 }
 
-function action(fn){return async()=>{if(controlBusy)return;actionError=null;controlBusy=true;clearTimeout(pollTimer);for(const id of ['job-pause','job-resume','job-cancel','build-snapshot','reference-bulk','detail-download','activate','export-run','downtown-assets','download-materials','refresh-research'])el(id).disabled=true;try{await fn();}catch(e){actionError=e.message;showPane('jobs');}finally{controlBusy=false;await refreshSnapshot();}};}
+function action(fn){return async(event)=>{if(controlBusy)return;actionError=null;controlBusy=true;const button=event?.currentTarget;globalThis.rocButtonBusy?.(button,'Submitting…',true);clearTimeout(pollTimer);for(const id of ['job-pause','job-resume','job-cancel','build-snapshot','reference-bulk','detail-download','activate','export-run','downtown-assets','download-materials','refresh-research'])el(id).disabled=true;try{await fn();}catch(e){actionError=e.message;showPane('jobs');}finally{controlBusy=false;globalThis.rocButtonBusy?.(button,'',false);await refreshSnapshot();}};}
 el('reference-bulk').onclick=action(()=>{showPane('jobs');return snapshotPost('reference');});
 el('detail-download').onclick=action(()=>{showPane('jobs');return snapshotPost('detail');});
 el('play-3d').onclick=el('launch-3d').onclick=()=>{location.href='/play3d?'+new URLSearchParams({profile:el('performance').value==='Workstation'?'Workstation':'Laptop'});};
@@ -391,13 +391,14 @@ function renderUpdate(){
   }
 }
 async function applyUpdate(){
+  if(globalThis.rocActivity && (!globalThis.rocActivity.known||globalThis.rocActivity.busy)){alert('A job is active or its status is unknown. Check Studio activity before restarting.');return;}
   if(!confirm('Update ROC Studio now? It downloads the latest version, restarts Studio and reloads this page. Your saved world and downloads are kept.'))return;
   const before=updateInfo?.started_at;el('update-overlay').hidden=false;
   try{const r=await fetch('/api/system/update',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Update could not start');}
   catch(e){el('update-overlay').hidden=true;alert(e.message);return;}
-  const started=Date.now(),steps=['Downloading the update from GitHub…','Installing and checking the new version…','Restarting ROC Studio…'];
+  const started=Date.now();
   const poll=async()=>{
-    const s=Math.floor((Date.now()-started)/8000);el('update-progress').textContent=steps[Math.min(steps.length-1,s)];
+    el('update-progress').textContent='Update in progress · '+fmtDuration((Date.now()-started)/1000)+' elapsed · waiting for Studio to reconnect.';
     try{const h=await fetch('/api/health',{cache:'no-store'}).then(r=>r.json());if(h.started_at&&h.started_at!==before){location.reload();return;}}catch(e){}
     if(Date.now()-started>8*60*1000){el('update-progress').textContent='ROC Studio did not come back. Double-click START-ROCBOTTOM.cmd, and see logs\\update.log in the world folder.';return;}
     setTimeout(poll,1500);

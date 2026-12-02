@@ -63,3 +63,12 @@ assert.equal(JSON.stringify(shapes(cells,[128,128],[260,128],'circle').map(c=>c.
 assert.match(html,/id="development-mode"/);
 assert.match(html,/id="development-save"/);
 console.log('Development rectangle and circle selection tests passed');
+
+const activity=require('../studio_activity.js');
+let rows=activity.describe({world:{state:'running',phase:'Indexing',done:25,total:100},photos:{state:'running',done:0,total:0},audit:{state:'complete',checks:[{state:'fail'}]}});
+assert.equal(rows[0].percent,25);assert.equal(rows[1].percent,null);assert.equal(rows[1].active,true);
+assert.match(rows[2].text,/failed checks/);assert.equal(rows[2].active,false);
+assert.match(activity.describe({development:{state:'review_required'}})[0].text,/review required/);
+assert.match(activity.describe({photos:{state:'needs_attention',errors:[{}]}})[0].text,/Needs attention.*1 errors/);
+assert.equal(activity.describe({}).length,0);
+console.log('Shared Studio activity status tests passed');
