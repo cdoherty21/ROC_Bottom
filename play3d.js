@@ -226,12 +226,53 @@ const chunks = new Map(); // id -> {group, colliders, ready}
 let world = null, stream = null, detail = null, detailSet = new Set();
 
 async function detailFor(id) {
-  if (!detailSet.has(id)) return {data: null, texture: null};
+  const buildings = await fetch('/api/building-detail?snapshot='+encodeURIComponent(world.id)+'&id='+encodeURIComponent(id)).then(r=>r.ok?r.json():[]).catch(()=>[]);
+  if (!detailSet.has(id)) return {data: null, texture: null, buildings};
   const [data, texture] = await Promise.all([
     fetch('/api/detail/chunk?id=' + encodeURIComponent(id)).then(r => r.ok ? r.json() : null).catch(() => null),
     loader.loadAsync('/api/detail/ortho?id=' + encodeURIComponent(id)).catch(() => null)]);
   if (texture) { texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = anisotropy; texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping; }
-  return {data, texture};
+  return {data, texture, buildings};
+}
+
+const trimMaterial = new THREE.MeshStandardMaterial({color:0xaaa599,roughness:.65});
+const glassMaterial = new THREE.MeshStandardMaterial({color:0x405461,roughness:.24});
+const detailBox = new THREE.BoxGeometry(1,1,1);
+function addExportDetails(group, buildings, x0, y0) {
+  const batches = [[], []], transform = new THREE.Object3D();
+  for (const b of buildings) {
+    const [bay, floor] = BAY[b.style] || BAY.concrete;
+    for(const [ax,ay,bx,by] of b.walls){
+      const dx=bx-ax, dy=by-ay, length=Math.hypot(dx,dy);
+      if(length<.8) continue;
+      const tx=dx/length, ty=dy/length;
+      function panel(batch,u,width,z,height,depth){
+        if(width<=0 || height<=0) return;
+        transform.position.set(x0+ax+tx*u+ty*depth/2,z,-(y0+ay+ty*u-tx*depth/2));
+        transform.rotation.y=Math.atan2(dy,dx);
+        transform.scale.set(width,height,depth);
+        transform.updateMatrix(); batches[batch].push(transform.matrix.clone());
+      }
+      panel(0,length/2,length,b.top-.125,.25,.14);
+      const n=Math.min(100,Math.max(1,Math.round(length/bay))), pitch=length/n;
+      for(let i=0;i<n;i++){
+        const u=(i+.5)*pitch, width=pitch*.64;
+        for(let j=0;j<Math.min(3,Math.floor((b.top-b.base)/floor));j++){
+          const z=b.base+j*floor+floor/2+.05, h=floor-1.2;
+          panel(0,u,width,z,h,.12);
+          panel(1,u,width-.18,z,h-.18,.14);
+        }
+        if(['the metropolitan','xerox tower'].includes(b.landmark))
+          panel(0,i*pitch+.085,.17,(b.base+b.top)/2,b.top-b.base,.32);
+      }
+    }
+  }
+  batches.forEach((matrices,i)=>{
+    if(!matrices.length)return;
+    const mesh=new THREE.InstancedMesh(detailBox,i?glassMaterial:trimMaterial,matrices.length);
+    matrices.forEach((m,n)=>mesh.setMatrixAt(n,m));
+    mesh.receiveShadow=true; group.add(mesh);
+  });
 }
 
 function buildChunk(id, features, d, streets) {
@@ -398,6 +439,7 @@ function buildChunk(id, features, d, streets) {
     crowns.computeBoundingSphere(); trunks.computeBoundingSphere();
     group.add(crowns, trunks);
   }
+  addExportDetails(group, d.buildings || [], x0, y0);
   scene.add(group);
   return {group, colliders, disposables, detail: !!d.data, photo: !!d.texture};
 }
