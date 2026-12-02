@@ -195,48 +195,6 @@ el('export-run').onclick=action(()=>snapshotPost('export',{area:el('export-area'
 el('export-open').onclick=async()=>{try{const r=await fetch('/api/system/open-folder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({area:el('export-area').value})});const d=await r.json();el('export-status').textContent=r.ok?'Opened '+d.opened:d.error;}catch(e){el('export-status').textContent=e.message;}};
 loadTools();loadExportAreas();
 
-// ---- Mapillary local credentials ----
-async function loadMapillarySettings() {
-  try {
-    const r = await fetch('/api/mapillary/settings');
-    if (!r.ok) throw Error('Could not check token');
-    const d = await r.json();
-    el('mapillary-status').textContent = d.configured ? 'Token saved locally. Paste a new token to replace it.' : 'No token saved.';
-  } catch (e) {
-    el('mapillary-status').textContent = 'Could not check token status.';
-  }
-}
-el('mapillary-save').onclick = async () => {
-  const input = el('mapillary-token'), status = el('mapillary-status'), button = el('mapillary-save');
-  if (!input.value.trim()) { status.textContent = 'Paste your Mapillary client access token first.'; return; }
-  button.disabled = true;
-  try {
-    const body = JSON.stringify({token:input.value.trim()});
-    // Retrying is safe: a save replaces the same local token atomically.
-    let r;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      try {
-        r = await fetch('/api/mapillary/settings', {method:'POST', headers:{'Content-Type':'application/json'}, body, cache:'no-store'});
-        break;
-      } catch (error) {
-        if (attempt === 2) throw Error('ROC Studio could not be reached. Keep this tab open, start START-ROCBOTTOM.cmd, then press Save again.');
-        status.textContent = 'Waiting for ROC Studio to reconnect…';
-        await new Promise(resolve => setTimeout(resolve, 1000));
-      }
-    }
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw Error(d.error || ('Could not save token (HTTP ' + r.status + ').'));
-    if (d.configured !== true) throw Error('The running Studio version did not confirm the save. Update and restart Studio.');
-    input.value = '';
-    status.textContent = 'Token saved locally. Mapillary access has not been tested yet.';
-  } catch (e) {
-    status.textContent = e.message;
-  } finally {
-    button.disabled = false;
-  }
-};
-loadMapillarySettings();
-
 // ---- Update and restart ----
 let updateInfo=null;
 async function checkUpdates(remote=true){
