@@ -47,7 +47,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'")
+        self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'")
         self.end_headers()
         self.wfile.write(data)
 
@@ -55,7 +55,20 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         try:
             if path == "/":
-                return self.send_data((ROOT/"studio.html").read_bytes(), mime="text/html; charset=utf-8")
+                page = (ROOT/"studio.html").read_text(encoding="utf-8")
+                result = parse_qs(urlsplit(self.path).query).get("asset_settings", [""])[0]
+                if result == "invalid":
+                    message = "Paste a valid Mapillary client access token."
+                elif result == "error":
+                    message = "Could not save the token locally."
+                else:
+                    try:
+                        message = ("Token saved locally. Access has not been tested yet."
+                                   if asset_sources.token_configured() else "No token saved.")
+                    except OSError:
+                        message = "Could not read local token settings."
+                page = page.replace("Checking token…", message)
+                return self.send_data(page.encode("utf-8"), mime="text/html; charset=utf-8")
             if path == "/play":
                 return self.send_data((ROOT/"play.html").read_bytes(), mime="text/html; charset=utf-8")
             if path in ("/play.js", "/controls.js", "/controls-menu.js"):
@@ -161,6 +174,29 @@ class Handler(BaseHTTPRequestHandler):
         if host not in (f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}") or (origin and origin != "http://"+host):
             return self.send_data({"error":"Local origin required"}, 403)
         route = urlsplit(self.path).path
+        if route == "/settings/save":
+            # A normal same-origin HTML form works even when a browser blocks AJAX.
+            if origin != "http://" + host:
+                return self.send_data({"error": "Local origin required"}, 403)
+            if self.headers.get("Content-Type") != "application/x-www-form-urlencoded":
+                return self.send_data({"error": "Unsupported request"}, 400)
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 0 <= length <= 4096:
+                    return self.send_data({"error": "Request too large"}, 413)
+                fields = parse_qs(self.rfile.read(length).decode("utf-8"), max_num_fields=4)
+                asset_sources.save_mapillary_token(fields.get("token", [""])[0])
+                result = "saved"
+            except (ValueError, UnicodeError):
+                result = "invalid"
+            except OSError:
+                result = "error"
+            self.send_response(303)
+            self.send_header("Location", "/?asset_settings=" + result)
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         if route not in ("/api/import","/api/nys/import","/api/snapshot/build","/api/snapshot/reference","/api/snapshot/detail","/api/snapshot/control","/api/system/update","/api/snapshot/export","/api/system/open-folder","/api/snapshot/activate","/api/mapillary/settings") or self.headers.get("Content-Type") != "application/json":
             return self.send_data({"error":"Unsupported request"}, 400)
         try:
