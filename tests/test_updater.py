@@ -62,6 +62,29 @@ class UpdaterTests(unittest.TestCase):
         self.assertFalse(r['ok']); self.assertIn('rolled back', r['error'])
         self.assertEqual((self.user / 'app.py').read_text(), 'VALUE = 1\n')
 
+    def test_smoke_failure_preserves_edits_made_during_update(self):
+        self.publish({'app.py': 'VALUE = 2\n'}, 'New version')
+        smoke = ['-c', "from pathlib import Path; Path('app.py').write_text('VALUE = 99'); raise SystemExit(1)"]
+        r = updater.apply(self.user, sys.executable, smoke)
+        self.assertFalse(r['ok'])
+        self.assertIn('not rolled back', r['error'])
+        self.assertEqual((self.user / 'app.py').read_text(), 'VALUE = 99')
+
+    def test_busy_port_cancels_update_without_touching_checkout(self):
+        import json
+        from unittest.mock import patch
+        root = self.tmp / 'world'
+        with patch.object(updater, 'port_free', return_value=False), \
+             patch.object(updater.time, 'monotonic', side_effect=[0, 61]), \
+             patch.object(updater, 'apply') as apply, \
+             patch.object(updater, 'relaunch') as relaunch:
+            self.assertEqual(updater.main(['--root', str(root)]), 1)
+            apply.assert_not_called()
+            relaunch.assert_not_called()
+        result = json.loads((root / 'update-status.json').read_text())
+        self.assertFalse(result['ok'])
+        self.assertIn('did not release its port', result['error'])
+
     def test_not_a_git_install(self):
         plain = self.tmp / 'zip'; plain.mkdir()
         info = updater.check(plain)

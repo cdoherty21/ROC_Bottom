@@ -113,11 +113,18 @@ def apply(app=APP, python=sys.executable, smoke=SMOKE, install=True, log=print):
     code, out, err = _run([python, *smoke], app, 180)
     if code:
         problem = (err or out).splitlines()[-1][:240] if (err or out) else 'unknown error'
-        if clean:
-            git(app, 'reset', '--hard', '--quiet', old)
-            result.update(updated=False, after=old[:7], error=f'The new version failed to start ({problem}); ROC Studio rolled back to the previous version.')
+        # A clean tree before pulling is not proof that it is still clean after
+        # a potentially long installation or smoke test. Never force a reset.
+        head_code, head, _ = git(app, 'rev-parse', 'HEAD')
+        status_code, dirty, _ = git(app, 'status', '--porcelain', '--untracked-files=no')
+        if clean and head_code == 0 and head == new and status_code == 0 and not dirty:
+            rollback_code, _, rollback_error = git(app, 'reset', '--keep', '--quiet', old)
+            if rollback_code == 0:
+                result.update(updated=False, after=old[:7], error=f'The new version failed to start ({problem}); ROC Studio rolled back to the previous version.')
+            else:
+                result['error'] = f'The new version failed to start ({problem}); rollback failed or was unsafe ({rollback_error[:160]}). Check the local checkout.'
         else:
-            result['error'] = f'The new version failed its start-up check ({problem}). Your local edits were kept, so it was not rolled back.'
+            result['error'] = f'The new version failed its start-up check ({problem}). The checkout changed or could not be verified, so it was not rolled back.'
         return result
     result['ok'] = True
     result['messages'].insert(0, f'Updated {old[:7]} → {new[:7]} ({len(changed)} files).')
@@ -169,8 +176,16 @@ def main(argv=None):
         with open(logfile, 'a', encoding='utf-8') as f:
             f.write(time.strftime('%Y-%m-%d %H:%M:%S ') + msg + '\n')
     log('update requested')
-    deadline = time.time() + 60
-    while not port_free(args.port) and time.time() < deadline:
+    deadline = time.monotonic() + 60
+    while not port_free(args.port):
+        if time.monotonic() >= deadline:
+            result = {'ok': False, 'updated': False, 'messages': [], 'at': time.time(),
+                      'error': 'Studio did not release its port. Update cancelled without changing files. Reopen Studio or check the running process before retrying.'}
+            log('result: ' + json.dumps(result))
+            tmp = root / 'update-status.json.tmp'
+            tmp.write_text(json.dumps(result), encoding='utf-8')
+            os.replace(tmp, root / 'update-status.json')
+            return 1
         time.sleep(0.25)
     try:
         result = apply(APP, args.python, install=not args.no_install, log=log)
