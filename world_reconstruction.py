@@ -305,12 +305,37 @@ def blocked_view(wall,origin,meta,segments,target):
     return False
 
 
+def source_window(p):
+    keys=p.get("saved_ids",[])
+    if not keys:
+        return []
+    if p.get("retry_target"):
+        # A single wall can rank all saved candidates without loading image pixels.
+        return keys
+    path=folder().parent / "cursors" / (p["area_revision"]+"-photos.json")
+    try:
+        offset=int(json.loads(path.read_text(encoding="utf-8"))["next"])%len(keys)
+    except (OSError,ValueError,KeyError,TypeError):
+        offset=0
+    return (keys[offset:]+keys[:offset])[:MAX_IMAGES]
+
+
+def advance_sources(p):
+    keys=p.get("saved_ids",[])
+    if not keys or p.get("retry_target"):
+        return
+    chosen=source_window(p)
+    offset=(keys.index(chosen[0])+len(chosen))%len(keys)
+    path=folder().parent / "cursors" / (p["area_revision"]+"-photos.json")
+    atomic_write(path,json.dumps({"next":offset}).encode())
+
+
 def prepare(p, rows):
     d, scope = photos.scope()
     if d["revision"] != p["area_revision"]:
         raise ValueError("Area changed.")
     saved=[]
-    for key in p.get("saved_ids",[])[:MAX_IMAGES]:
+    for key in source_window(p):
         meta=photos.cached(key,scope)
         if meta:
             saved.append(meta)
@@ -423,8 +448,9 @@ def work(p):
         if p["area_revision"]!=original_revision:
             raise ValueError("Development area changed; stopped safely.")
         require_scope(p)
-        stage("Checking camera calibration",0,min(MAX_IMAGES,len(p["saved_ids"])))
-        for i,key in enumerate(p["saved_ids"][:MAX_IMAGES],1):
+        keys=source_window(p)
+        stage("Checking camera calibration",0,len(keys))
+        for i,key in enumerate(keys,1):
             require_scope(p)
             if token:
                 try:
@@ -435,9 +461,10 @@ def work(p):
                         break
                 except (ValueError,OSError,URLError):
                     note("Calibration metadata unavailable for "+key)
-            stage("Checking camera calibration",i,min(MAX_IMAGES,len(p["saved_ids"])))
+            stage("Checking camera calibration",i,len(keys))
         require_scope(p)
         prepare(p,rows)
+        advance_sources(p)
         with LOCK:
             STATE["state"]="review_required" if STATE["created"] else "needs_attention"
     except Exception as e:
