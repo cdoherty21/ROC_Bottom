@@ -10,6 +10,8 @@ the chunk; ue5/roc_import_ue5.py places the chunks in Unreal.  Tested with Blend
 uses only APIs that exist in Blender 4.2+.
 """
 import argparse
+import base64
+from array import array
 import json
 import math
 import os
@@ -200,6 +202,41 @@ def build_trees(chunk, ground):
     return bm
 
 
+def write_game_meshes(chunk, objects, size, folder):
+    """Batch exported Blender triangle positions and UVs by material for local gameplay."""
+    batches, ids = {}, []
+    for obj in objects:
+        fid = obj.get('roc_building_id')
+        if not fid:
+            continue
+        mesh = obj.data
+        # Keep crossing buildings on the streamed footprint renderer until ownership is shared.
+        if any(v.co.x < -.001 or v.co.y < -.001 or v.co.x > size+.001 or v.co.y > size+.001 for v in mesh.vertices):
+            continue
+        mesh.calc_loop_triangles()
+        uv = mesh.uv_layers.active
+        ids.append(fid)
+        for tri in mesh.loop_triangles:
+            name = mesh.materials[tri.material_index].name
+            pos, tex = batches.setdefault(name, (array('f'), array('f')))
+            for vertex, loop in zip(tri.vertices, tri.loops):
+                x,y,z = mesh.vertices[vertex].co
+                pos.extend((x,z,-y))
+                tex.extend(uv.data[loop].uv if uv else (0,0))
+    if sys.byteorder != 'little':
+        for pair in batches.values():
+            for values in pair:
+                values.byteswap()
+    payload = {'ids': ids, 'materials': [
+        {'name': name, 'positions': base64.b64encode(pos.tobytes()).decode(),
+         'uv': base64.b64encode(tex.tobytes()).decode()} for name,(pos,tex) in batches.items()]}
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, chunk['name']+'.json')
+    with open(path+'.tmp','w',encoding='utf-8') as fp:
+        json.dump(payload, fp, separators=(',', ':'))
+    os.replace(path+'.tmp', path)
+
+
 def main():
     a = args()
     started = time.time()
@@ -260,6 +297,8 @@ def main():
         if ch['trees']:
             mesh_object(f'SM_ROC_Trees_{ch["name"]}', build_trees(ch, ground_at), empty, [trees_mat], col)
             counts['trees'] += len(ch['trees'])
+        if data.get('area') == 'downtown':
+            write_game_meshes(ch, col.objects, size, os.path.join(a.out,'game'))
         roots.append((empty, col, ch))
     for obj in bpy.data.objects:
         if obj.type == 'MESH':
