@@ -70,6 +70,8 @@ def _audit():
             _run("Studio backend import", [sys.executable, "-c", "import studio; print('Backend imports OK')"], env)
             _run("Photo migration regression tests", [sys.executable, "-m", "unittest", "discover",
                  "-s", "tests", "-p", "test_photo_migration.py", "-v"], env)
+            _run("Liberty Pole photo scope and cache tests", [sys.executable, "-m", "unittest", "discover",
+                 "-s", "tests", "-p", "test_photo_cache.py", "-v"], env)
             node = shutil.which("node")
             if node:
                 for name in ("world_panel.js", "world.js", "controls.js", "play.js", "play3d.js", "studio_workbench.js"):
