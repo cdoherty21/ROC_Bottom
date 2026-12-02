@@ -201,7 +201,9 @@ class Reporter:
     def __call__(self, phase, *values, **info):
         """Legacy-compatible ``progress(phase, current, total)`` plus download status dicts."""
         self.check()
-        step = DETAIL_STEP.get(phase) if self.kind == 'detail' else EXPORT_STEP.get(phase) if self.kind == 'export' else STEP_OF.get(phase)
+        step = (DETAIL_STEP.get(phase) if self.kind == 'detail' else EXPORT_STEP.get(phase) if self.kind == 'export' else
+                {'collecting world data':0,'researching downtown buildings':1}.get(phase) if self.kind == 'research' else
+                0 if self.kind == 'materials' else STEP_OF.get(phase))
         update = {'phase': phase, 'state': 'running', 'current': list(values), 'speed_bps': 0, 'eta_s': None,
                   'error': None, 'hint': None, 'next_retry_at': None}
         if step is not None:
@@ -241,7 +243,7 @@ class Reporter:
         self._write(force=True)
 
 
-STEPS = {'materials': ['Download photographic material maps'], 'county': ['Check source', 'Download extract', 'Verify integrity', 'Find county boundary', 'Reconstruct features',
+STEPS = {'research': ['Collect downtown buildings', 'Rank street references'], 'materials': ['Download photographic material maps'], 'county': ['Check source', 'Download extract', 'Verify integrity', 'Find county boundary', 'Reconstruct features',
                     'Index chunks', 'Validate and activate'],
          'reference': ['Check source', 'Download archive', 'Verify archive'],
          'export': ['Collect world data', 'Write GeoPackage', 'Terrain and textures', 'QGIS processing', 'Blender build and UE5 export', 'Write manifest'],
@@ -291,7 +293,11 @@ def _worker(kind, pbf, source, area=None):
     try:
         while True:
             try:
-                if kind == 'materials':
+                if kind == 'research':
+                    import world_export, world_buildings
+                    meta = world_buildings.scene_catalog(world_export.collect('downtown',reporter),reporter)
+                    reporter.finish('complete',phase='downtown research ready',result=meta['counts'])
+                elif kind == 'materials':
                     import world_materials
                     result = world_materials.acquire(reporter)
                     reporter.finish('complete', phase='photographic materials ready', result=result)
