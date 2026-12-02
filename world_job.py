@@ -249,7 +249,7 @@ STEPS = {'county': ['Check source', 'Download extract', 'Verify integrity', 'Fin
 BYTE_PHASES = ('downloading', 'NYS reference download', 'verifying download')
 DETAIL_STEP = {'listing LiDAR tiles': 0, 'downloading LiDAR': 1, 'downloading aerial photos': 2, 'measuring terrain and buildings': 3,
                'filling terrain gaps': 3, 'measuring buildings': 3, 'detail ready': 4}
-EXPORT_STEP = {'collecting world data': 0, 'writing GeoPackage': 1, 'writing terrain and textures': 2, 'QGIS: terrain GeoTIFF': 3,
+EXPORT_STEP = {'collecting world data': 0, 'researching downtown buildings': 0, 'writing GeoPackage': 1, 'writing terrain and textures': 2, 'QGIS: terrain GeoTIFF': 3,
                'QGIS: aerial photo mosaic': 3, 'QGIS: building project': 3, 'Blender: building meshes and exporting': 4, 'export ready': 5}
 STEP_OF = {'checking source': 0, 'contacting provider': 0, 'downloading': 1, 'waiting to retry': 1, 'verifying download': 2,
            'download verified': 2, 'finding county boundary': 3, 'extracting': 4, 'scanning extract': 4, 'resuming committed features': 4,
