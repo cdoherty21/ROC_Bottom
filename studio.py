@@ -181,7 +181,7 @@ class Handler(BaseHTTPRequestHandler):
                 key = parse_qs(urlsplit(self.path).query).get("id",[""])[0]
                 if not world_photo_cache.ID.fullmatch(key):
                     return self.send_data({"error":"Unknown photo"},404)
-                meta = world_photo_cache.cached(key,store.project(*detail.SPAWN))
+                meta = world_photo_cache.cached(key,None)
                 if meta:
                     file,_ = world_photo_cache.paths(key)
                     return self.send_data(file.read_bytes(),mime="image/jpeg")
@@ -312,7 +312,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_data(world_development.save(*args, data.get("revision")))
             except (ValueError,TypeError,KeyError) as exc:
                 return self.send_data({"error":str(exc)},409)
-        if route == "/api/studio/photos":
+        if route in ("/api/studio/photos", "/api/studio/photo-discovery"):
             if origin != "http://" + host or self.headers.get("Content-Type") != "application/json":
                 return self.send_data({"error":"Local origin required"},403)
             if jobs.worker_alive() or studio_audit.status()["state"] == "running":
@@ -323,8 +323,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_data({"error":"Invalid plan request"},400)
                 body = json.loads(self.rfile.read(length))
                 if not isinstance(body,dict) or set(body) != {"plan_id"}:
-                    return self.send_data({"error":"Only a server-generated Liberty Pole plan is accepted"},400)
-                return self.send_data(world_photo_cache.start(body["plan_id"]),202)
+                    return self.send_data({"error":"Only a server-generated development area plan is accepted"},400)
+                start = world_photo_cache.start_discovery if route.endswith("photo-discovery") else world_photo_cache.start
+                return self.send_data(start(body["plan_id"]),202)
             except (ValueError,TypeError) as exc:
                 return self.send_data({"error":str(exc)},409)
         if route == "/api/studio/audit":
