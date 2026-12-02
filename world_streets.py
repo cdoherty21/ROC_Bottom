@@ -62,7 +62,7 @@ def generate(cid, features):
         if path:
             continue
         sides = tags.get('sidewalk')
-        if hw in MAIN | LOCAL or sides in ('both', 'left', 'right', 'yes'):
+        if hw in (MAIN - {'motorway', 'trunk'}) | LOCAL or sides in ('both', 'left', 'right', 'yes'):
             if sides not in ('no', 'none', 'separate'):
                 for sign, side in ((1, 'left'), (-1, 'right')):
                     if sides in ('left', 'right') and sides != side:
@@ -81,10 +81,20 @@ def generate(cid, features):
         # Preserve dash phase along the full source line regardless of chunk.
         if not oneway:
             from shapely.ops import substring
-            for start in range(0, math.ceil(line.length), 10):
-                segment = substring(line, start, min(start + 5, line.length))
-                if segment.geom_type == 'LineString':
-                    layers['yellow'].extend(polygons(segment.buffer(.075, cap_style=2).intersection(cell)))
+            run = 0.0
+            for a, b in zip(points, points[1:]):
+                segment = LineString((a, b))
+                length = segment.length
+                if length and segment.intersects(cell.buffer(.1)):
+                    start = math.floor(run / 10) * 10
+                    while start < run + length:
+                        lo = max(0, start - run)
+                        hi = min(length, start + 5 - run)
+                        if hi > lo:
+                            dash = substring(segment, lo, hi)
+                            layers['yellow'].extend(polygons(dash.buffer(.075, cap_style=2).intersection(cell)))
+                        start += 10
+                run += length
         for sign in (-1, 1):
             edge = line.offset_curve(sign * max(.15, half - .2))
             layers['white'].extend(polygons(edge.buffer(.06, cap_style=2).intersection(cell)))

@@ -158,3 +158,12 @@ py -3 tools/asset_sources.py mapillary -77.610 43.155 -77.607 43.158
 ````
 
 Mapillary requires a developer client access token. Paste it into ROC Studio → Assets → Asset research & materials and press **Save Mapillary token**. It is saved in the local world data folder and used automatically by the research CLI. The legacy `ROC_MAPILLARY_TOKEN` environment variable is used if no token has been saved through Studio. Never commit or share the token. The command returns one small area's image metadata and does not download or redistribute the photos. Preserve image IDs, attribution, capture date and rights before creating building references. Poly Haven and ambientCG provide CC0 materials; reuse those materials across unique building models. Source tools are optional and don't change offline play or the existing Blender/QGIS export. Keep downloaded assets and research in the ignored `data/` folder.
+
+
+## Automated streetscape pilot
+
+Download or reuse the existing regional world snapshot. Open **Play → 3D** to generate and stream road surfaces, connected intersections, sidewalks, marked main roads, mapped driveways and parking areas. Generated surface polygons persist locally by snapshot and chunk hash. The GPS graph still follows the same canonical OSM roads.
+
+For the Park Avenue neighborhood, open **Assets → Blender · QGIS · Unreal Engine 5**, choose **Park Avenue streetscape pilot**, and run the export. The chunk polygons used by gameplay are included in the Blender scene and UE5 FBX files. Parking areas are taken from mapped polygons. Road widths, inferred sidewalks and markings are estimates unless explicitly tagged; bridges and tunnels need separate elevation-aware reconstruction. Building facades remain procedural, and terrain outside LiDAR coverage remains approximate.
+
+The real-data validation workflow checks the Park Avenue chunk geometry and cache reuse against the regional extract. No geographic assets are committed.

@@ -1,6 +1,11 @@
 name: Real data validation
-# Manual only: downloads a real OpenStreetMap extract (35 MB by default) from a public mirror.
+# Downloads a real regional extract to validate streetscape generation.
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'world_streets.py'
+      - 'tools/validate_real_world.py'
   workflow_dispatch:
     inputs:
       source:
@@ -22,4 +27,4 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements-world.txt
-      - run: python tools/validate_real_world.py --source ${{ inputs.source }}
+      - run: python tools/validate_real_world.py --source ${{ inputs.source || 'osmfr-finger-lakes' }}

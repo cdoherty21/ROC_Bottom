@@ -90,6 +90,22 @@ def main():
             with urlopen(f'{base}/api/chunk?snapshot={meta["id"]}&id={cid.replace(":", "%3A")}') as r:
                 data = json.load(r)
             counts[cid] = len(data['features'])
+        from world_export import area_chunks
+        pilot, label = area_chunks('park')
+        street_counts = {}
+        from urllib.parse import urlencode
+        for cid in pilot:
+            url = base + '/api/chunk?' + urlencode({'snapshot': meta['id'], 'id': cid, 'streets': 1})
+            with urlopen(url) as response:
+                data = json.load(response)
+            for surface in data['streets']:
+                street_counts[surface['kind']] = street_counts.get(surface['kind'], 0) + 1
+                assert all(0 <= x <= store.SIZE and 0 <= y <= store.SIZE
+                           for ring in surface['rings'] for x, y in ring), cid
+            with urlopen(url) as response:
+                assert json.load(response)['streets'] == data['streets'], cid
+        assert all(street_counts.get(k, 0) > 0 for k in ('road', 'sidewalk', 'parking', 'white', 'yellow')), street_counts
+        log(label, 'streetscape surface counts', street_counts)
         log('downtown chunk feature counts', counts)
         assert all(v > 50 for v in counts.values()), counts
     finally:
