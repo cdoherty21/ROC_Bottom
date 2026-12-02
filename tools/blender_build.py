@@ -104,7 +104,7 @@ def build_buildings(chunk, size, styles, bay):
             tris = tessellate_polygon(pts)
             verts = [bm.verts.new(p) for p in flat]
             for tri in tris:
-                a, c, d = (verts[i] for i in tri)
+                a, c, d = (verts[i] if isinstance(i, int) else verts[flat.index(i)] for i in tri)
                 if (c.co - a.co).cross(d.co - a.co).z < 0:
                     c, d = d, c
                 try:
@@ -116,6 +116,55 @@ def build_buildings(chunk, size, styles, bay):
                     loop[uv].uv = (loop.vert.co.x / size, loop.vert.co.y / size)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0005)
     return bm
+
+
+def add_building_detail(bm, building, bay, trim_index, glass_index):
+    """Estimated architectural detail on the unique building mesh; no fake photo evidence."""
+    base, top = building['base'], building['top']
+    height = top - base
+    bw, bh = bay[building['style']]
+    landmark = building['asset'].get('landmark')
+
+    def box(ax, ay, tx, ty, nx, ny, start, end, z0, z1, depth, mat):
+        if end <= start or z1 <= z0:
+            return
+        points = [(ax + tx * u + nx * d, ay + ty * u + ny * d, z)
+                  for d in (0.015, depth) for u, z in ((start,z0),(end,z0),(end,z1),(start,z1))]
+        vertices = [bm.verts.new(p) for p in points]
+        for face in ((0,3,2,1),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)):
+            bm.faces.new([vertices[i] for i in face]).material_index = mat
+
+    for ax, ay, bx, by, _ in building['walls']:
+        length = math.hypot(bx - ax, by - ay)
+        if length < .8:
+            continue
+        tx, ty = (bx - ax) / length, (by - ay) / length
+        nx, ny = ty, -tx
+        # Roof cap and base course follow every footprint edge.
+        box(ax, ay, tx, ty, nx, ny, 0, length, max(base, top-.25), top, .14, trim_index)
+        box(ax, ay, tx, ty, nx, ny, 0, length, base, min(top,base+.26), .09, trim_index)
+        columns = max(1, min(100, round(length / bw)))
+        pitch = length / columns
+        floors = min(3, max(0, int(height / bh)))
+        for floor in range(floors):
+            z0 = base + floor * bh + .65
+            z1 = min(top-.4, base + (floor+1) * bh - .55)
+            if z1 <= z0:
+                continue
+            for col in range(columns):
+                left = (col+.18)*pitch
+                right = (col+.82)*pitch
+                frame = min(.10, (right-left)*.15)
+                box(ax, ay, tx, ty, nx, ny, left, right, z0, z1, .045, glass_index)
+                for u0, u1 in ((left,left+frame),(right-frame,right)):
+                    box(ax, ay, tx, ty, nx, ny, u0, u1, z0, z1, .12, trim_index)
+                for low, high in ((z0,z0+frame),(z1-frame,z1)):
+                    box(ax, ay, tx, ty, nx, ny, left, right, low, high, .12, trim_index)
+        if landmark and landmark['name'] in ('xerox tower', 'the metropolitan'):
+            for col in range(columns + 1):
+                u = min(length-.12, max(0, col*pitch-.06))
+                box(ax, ay, tx, ty, nx, ny, u, min(length,u+.17), base, top, .32, trim_index)
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
 
 
 def build_streets(chunk, ground, styles):
@@ -164,6 +213,8 @@ def main():
     facades = [material(f'M_ROC_Facade_{s}', image=data['textures'][s], roughness=0.3 if s == 'glass' else 0.85, metallic=0.3 if s == 'glass' else 0.0) for s in styles]
     ground = material('M_ROC_Ground', (0.36, 0.42, 0.29), roughness=1.0)
     roof_plain = material('M_ROC_Roof', (0.42, 0.41, 0.38))
+    trim = material('M_ROC_Architectural_Trim', (0.58, 0.56, 0.52), roughness=.62)
+    glazing = material('M_ROC_Recessed_Glazing', (0.12, 0.19, 0.24), roughness=.22, metallic=.45)
     trees_mat = material('M_ROC_Tree', (0.18, 0.32, 0.14), roughness=0.95)
     street_styles = ['parking', 'sidewalk', 'road', 'yellow', 'white']
     street_colors = [(0.18, 0.18, 0.17), (0.62, 0.59, 0.54), (0.10, 0.10, 0.10), (0.9, 0.65, 0.12), (0.9, 0.9, 0.85)]
@@ -191,7 +242,20 @@ def main():
         if ch.get('streets'):
             mesh_object(f'SM_ROC_Streets_{ch["name"]}', build_streets(ch, ground_at, street_styles), empty, street_mats, col)
         if ch['buildings']:
-            mesh_object(f'SM_ROC_Buildings_{ch["name"]}', build_buildings(ch, size, styles, data['bay']), empty, facades + [photo or roof_plain], col)
+            unique = [b for b in ch['buildings'] if b.get('asset')]
+            legacy = [b for b in ch['buildings'] if not b.get('asset')]
+            if legacy:
+                mesh_object(f'SM_ROC_Buildings_{ch["name"]}', build_buildings({'buildings': legacy}, size, styles, data['bay']), empty, facades + [photo or roof_plain], col)
+            for b in unique:
+                bm = build_buildings({'buildings': [b]}, size, styles, data['bay'])
+                add_building_detail(bm, b, data['bay'], len(styles)+1, len(styles)+2)
+                record = b['asset']
+                obj = mesh_object(record['asset_id'], bm, empty, facades + [roof_plain, trim, glazing], col)
+                obj['roc_building_id'] = record['id']
+                obj['roc_name'] = record.get('name') or ''
+                obj['roc_facade_status'] = record['facade_status']
+                obj['roc_reference_candidates'] = len(record['references'])
+                obj['roc_height_source'] = record['height_source']
             counts['buildings'] += len(ch['buildings'])
         if ch['trees']:
             mesh_object(f'SM_ROC_Trees_{ch["name"]}', build_trees(ch, ground_at), empty, [trees_mat], col)
