@@ -9,7 +9,7 @@ Flow (Studio stays responsive until it hands over):
    working tree was clean, it rolls back to the previous commit, so Studio always comes
    back up.  Local edits are never discarded.
 4. It records the result in ``ROOT/update-status.json`` and relaunches Studio
-   (a new console window on Windows); the open browser tab reloads itself.
+   silently, with output saved to logs/studio.log; the open browser tab reloads itself.
 5. On startup Studio reads the status; if the saved world predates the new pipeline it
    starts the rebuild automatically ("rebuild_if_outdated").
 
@@ -139,11 +139,19 @@ def relaunch(app, python, port, root):
     env = dict(os.environ)
     if root:
         env['ROC_WORLD_ROOT'] = root
-    cmd = [python, str(Path(app) / 'studio.py'), '--no-browser', '--port', str(port)]
-    if os.name == 'nt':
-        return subprocess.Popen(cmd, cwd=str(app), env=env, creationflags=subprocess.CREATE_NEW_CONSOLE)
-    log = open(Path(root or app) / 'logs' / 'studio.log', 'ab') if root else subprocess.DEVNULL
-    return subprocess.Popen(cmd, cwd=str(app), env=env, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
+    cmd = [python, '-u', str(Path(app) / 'studio.py'), '--no-browser', '--port', str(port)]
+    log_dir = Path(root or (Path(app) / 'data' / 'world')) / 'logs'
+    log_dir.mkdir(parents=True, exist_ok=True)
+    # CREATE_NO_WINDOW runs the console Python executable without a visible console.
+    # Keep the standard streams usable, and close our copy of the log handle after
+    # launching; the child retains its own redirected handle.
+    options = {'creationflags': NO_WINDOW} if os.name == 'nt' else {'start_new_session': True}
+    env['PYTHONIOENCODING'] = 'utf-8'
+    with (log_dir / 'studio.log').open('ab') as log:
+        log.write(('\n--- Studio restart ' + time.strftime('%Y-%m-%d %H:%M:%S') + ' ---\n').encode('utf-8'))
+        log.flush()
+        return subprocess.Popen(cmd, cwd=str(app), env=env, stdout=log,
+                                stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, **options)
 
 
 def main(argv=None):

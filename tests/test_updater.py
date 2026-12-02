@@ -1,4 +1,5 @@
 """Update and restart: real temporary git repositories (origin + user checkout)."""
+import os
 import shutil
 import subprocess
 import sys
@@ -65,6 +66,37 @@ class UpdaterTests(unittest.TestCase):
         plain = self.tmp / 'zip'; plain.mkdir()
         info = updater.check(plain)
         self.assertFalse(info['available']); self.assertIn('git', info['error'])
+
+    def test_relaunch_is_logged_and_console_free(self):
+        from unittest.mock import patch
+        app = self.tmp / 'launch'
+        app.mkdir()
+        root = self.tmp / 'world'
+        (app / 'studio.py').write_text(
+            "import os, sys\n"
+            "print('Studio ready', os.environ.get('ROC_WORLD_ROOT'), sys.argv[1:])\n"
+            "print('diagnostic error', file=sys.stderr)\n", encoding='utf-8')
+        with patch.object(updater.subprocess, 'Popen', wraps=subprocess.Popen) as launch:
+            child = updater.relaunch(app, sys.executable, 8765, str(root))
+            try:
+                self.assertEqual(child.wait(timeout=15), 0)
+            finally:
+                if child.poll() is None:
+                    child.kill()
+                    child.wait()
+            options = launch.call_args.kwargs
+            self.assertEqual(options['stdin'], subprocess.DEVNULL)
+            self.assertEqual(options['stderr'], subprocess.STDOUT)
+            self.assertTrue(options['stdout'].closed)
+            if os.name == 'nt':
+                self.assertEqual(options['creationflags'], subprocess.CREATE_NO_WINDOW)
+            else:
+                self.assertTrue(options['start_new_session'])
+        log = (root / 'logs' / 'studio.log').read_text(encoding='utf-8')
+        self.assertIn('Studio ready', log)
+        self.assertIn(str(root), log)
+        self.assertIn('--no-browser', log)
+        self.assertIn('diagnostic error', log)
 
     def test_port_free(self):
         import socket
