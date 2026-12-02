@@ -14,7 +14,7 @@ async function snapshotPost(route,body={}){
 
 let regionMap=null,lastOutdated=null;
 const FOCUS_RADIUS=160; // metres; workspace framing, not a verified reconstruction boundary
-function fullWorld(){return el('workspace-full').checked;}
+function fullWorld(){return developmentEditing||el('workspace-full').checked;}
 function focusChunks(world,spawn,radius=FOCUS_RADIUS){
   if(!world||!Array.isArray(spawn)||spawn.length!==2||!spawn.every(Number.isFinite))return [];
   const [x,y]=spawn,size=world.size;
@@ -57,13 +57,13 @@ function editDevelopment(){
   el('development-name').value=development?.active?.name||'Liberty Pole';
   el('development-history').replaceChildren(new Option('Choose saved area',''),...(development?.history||[]).map((a,i)=>new Option(a.name+' · '+a.chunks.length+' chunks',String(i))));
   el('development-editor').hidden=false;el('development-mode').hidden=false;el('development-mode').value='click';
-  el('development-edit').textContent='Close area editor';el('workspace-full').checked=true;showPane('world');loadRegions();invalidateDevelopment();
+  el('development-edit').textContent='Close area editor';el('workspace-full').checked=true;el('workspace-full').disabled=true;showPane('world');loadRegions();invalidateDevelopment();
 }
 function closeDevelopment(){
   if(developmentBusy)return;
   developmentEditing=false;developmentDrag=null;developmentPreview=null;
   el('development-editor').hidden=true;el('development-mode').hidden=true;el('development-edit').textContent='Edit development area';
-  el('workspace-full').checked=false;fitSnapshot();draw();
+  el('workspace-full').checked=false;el('workspace-full').disabled=false;fitSnapshot();draw();
 }
 function worldPoint(e){const r=canvas.getBoundingClientRect();return [(e.clientX-r.left-width/2-ox)/zoom,-(e.clientY-r.top-height/2-oy)/zoom];}
 function shapeChunks(world,a,b,mode){
@@ -110,7 +110,7 @@ el('development-history').onchange=()=>{const a=development?.history?.[Number(el
 el('development-name').oninput=()=>{developmentMode='custom';invalidateDevelopment();};
 el('development-preview-btn').onclick=async()=>{
   if(developmentBusy)return;developmentBusy=true;invalidateDevelopment();
-  try{const p=await developmentRequest('/preview',developmentPayload());if(JSON.stringify(developmentPayload())!==JSON.stringify({name:p.area.name,chunks:[...developmentDraft],mode:p.area.mode})&&developmentMode==='custom'&&el('development-name').value.trim()!==p.area.name)throw Error('Selection changed; preview again.');
+  try{const request=developmentPayload();const p=await developmentRequest('/preview',request);if(JSON.stringify(request)!==JSON.stringify(developmentPayload()))throw Error('Selection changed; preview again.');
     developmentPreview=p;el('development-preview').textContent=p.area.name+' · '+p.area.chunks.length+' chunks · '+p.new_chunks+' added, '+p.removed_chunks+' removed from active scope · '+p.feature_memberships.toLocaleString()+' feature memberships. '+p.note;el('development-save').disabled=false;
   }catch(e){el('development-preview').textContent=e.message;}finally{developmentBusy=false;}
 };
@@ -258,7 +258,7 @@ async function refreshSnapshot(){
     const opts=d.snapshots.map(id=>id.slice(0,12)+(id===m?.id?' (active)':''));
     if([...versions.options].map(o=>o.value+' '+o.text).join()!==d.snapshots.map((id,i)=>id+' '+opts[i]).join()){versions.replaceChildren(...d.snapshots.map((id,i)=>new Option(opts[i],id)));versions.value=d.snapshots.includes(previous)&&old===m?.id?previous:m?.id||d.snapshots[0]||'';}
     el('activate').disabled=controlBusy||!versions.value||versions.value===m?.id||ACTIVE.includes(v.state);
-    el('county-fit').disabled=!m;el('focus-spawn').disabled=!m||!Array.isArray(d.spawn3d);renderDevelopment();if(m&&m.id!==old)loadDevelopment();
+    el('county-fit').disabled=!m;el('focus-spawn').disabled=!m||!Array.isArray(d.spawn3d);if(m&&m.id!==old){development=null;loadDevelopment();}renderDevelopment();
     el('chunk-zoom').disabled=!selectedChunk||!m;
     el('launch-world').disabled=!m;el('launch-3d').disabled=!m;el('play-3d').disabled=!m;
     const dt=d.detail;el('detail-status').textContent=dt?`${dt.label}: ${dt.stats.measured.toLocaleString()} of ${dt.stats.buildings.toLocaleString()} buildings measured by LiDAR (${dt.lidar.year}) · ${dt.stats.trees.toLocaleString()} trees · ${dt.stats.roof_profiles||0} fitted roofs · ${dt.chunks.length} aerial photo tiles`:'3D detail not downloaded — the 3D view will use OpenStreetMap shapes and estimated heights.';
