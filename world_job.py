@@ -201,7 +201,7 @@ class Reporter:
     def __call__(self, phase, *values, **info):
         """Legacy-compatible ``progress(phase, current, total)`` plus download status dicts."""
         self.check()
-        step = DETAIL_STEP.get(phase) if self.kind == 'detail' else STEP_OF.get(phase)
+        step = DETAIL_STEP.get(phase) if self.kind == 'detail' else EXPORT_STEP.get(phase) if self.kind == 'export' else STEP_OF.get(phase)
         update = {'phase': phase, 'state': 'running', 'current': list(values), 'speed_bps': 0, 'eta_s': None,
                   'error': None, 'hint': None, 'next_retry_at': None}
         if step is not None:
@@ -244,17 +244,20 @@ class Reporter:
 STEPS = {'county': ['Check source', 'Download extract', 'Verify integrity', 'Find county boundary', 'Reconstruct features',
                     'Index chunks', 'Validate and activate'],
          'reference': ['Check source', 'Download archive', 'Verify archive'],
+         'export': ['Collect world data', 'Write GeoPackage', 'Terrain and textures', 'QGIS processing', 'Blender build and UE5 export', 'Write manifest'],
          'detail': ['List LiDAR tiles', 'Download LiDAR', 'Download aerial photos', 'Measure terrain and buildings', 'Save 3D detail']}
 BYTE_PHASES = ('downloading', 'NYS reference download', 'verifying download')
 DETAIL_STEP = {'listing LiDAR tiles': 0, 'downloading LiDAR': 1, 'downloading aerial photos': 2, 'measuring terrain and buildings': 3,
                'filling terrain gaps': 3, 'measuring buildings': 3, 'detail ready': 4}
+EXPORT_STEP = {'collecting world data': 0, 'writing GeoPackage': 1, 'writing terrain and textures': 2, 'QGIS: terrain GeoTIFF': 3,
+               'QGIS: aerial photo mosaic': 3, 'QGIS: building project': 3, 'Blender: building meshes and exporting': 4, 'export ready': 5}
 STEP_OF = {'checking source': 0, 'contacting provider': 0, 'downloading': 1, 'waiting to retry': 1, 'verifying download': 2,
            'download verified': 2, 'finding county boundary': 3, 'extracting': 4, 'scanning extract': 4, 'resuming committed features': 4,
            'reconstructing': 4, 'validating features': 5, 'indexing chunks': 5, 'activating snapshot': 6, 'already current': 6,
            'NYS reference download': 1, 'verifying NYS archive': 2}
 
 
-def run_worker(kind, pbf=None, source=None):
+def run_worker(kind, pbf=None, source=None, area=None):
     """Entry point of a worker process.  Returns a process exit code.
 
     The worker owns the build lock for its whole life.  Retryable failures
@@ -264,13 +267,13 @@ def run_worker(kind, pbf=None, source=None):
     store.ROOT.mkdir(parents=True, exist_ok=True)
     try:
         with store.exclusive_build(wait=10):
-            return _worker(kind, pbf, source)
+            return _worker(kind, pbf, source, area)
     except store.BuildLocked:
         print('Another ROC world job is already running; this request was ignored.', flush=True)
         return 3
 
 
-def _worker(kind, pbf, source):
+def _worker(kind, pbf, source, area=None):
     import world_acquire as acquisition
     import world_reference as reference
     import world_detail as detail
@@ -280,14 +283,22 @@ def _worker(kind, pbf, source):
     reporter = Reporter(kind)
     reporter.job['source'] = source or reporter.job.get('source')
     reporter.job['pbf'] = str(pbf) if pbf else None
+    reporter.job['area'] = area or reporter.job.get('area')
     log(f'worker start kind={kind} source={source} pid={os.getpid()} resumed={reporter.job.get("resumed")} root={store.ROOT}')
-    register_runonce(kind, source, pbf)
+    register_runonce(kind, source, pbf, area)
     rounds = 0
     first_failure = None
     try:
         while True:
             try:
-                if kind == 'detail':
+                if kind == 'export':
+                    import world_export
+                    meta = world_export.export(area or 'downtown', reporter, control=reporter.control, lock=False)
+                    reporter.finish('complete', phase='export ready', error=None, hint=None,
+                                    result={'area': meta['area'], 'label': meta['label'], 'counts': meta['counts'],
+                                            'tools': {k: v.get('status') for k, v in meta['tools'].items()},
+                                            'folder': str(world_export.export_root(meta['area']))})
+                elif kind == 'detail':
                     meta = detail.acquire(reporter, control=reporter.control, on_status=reporter.download_status, lock=False)
                     reporter.finish('complete', phase='3D detail ready', error=None, hint=None,
                                     result={'measured': meta['stats']['measured'], 'buildings': meta['stats']['buildings'],
@@ -380,9 +391,9 @@ def cleanup_temporary():
             shutil.rmtree(leftover, ignore_errors=True)
 
 
-def spawn(kind, source=None, pbf=None):
+def spawn(kind, source=None, pbf=None, area=None):
     """Start a hidden worker.  Raises ValueError if one is already running."""
-    extra = (('--source', source) if source else ()) + (('--pbf', str(pbf)) if pbf else ())
+    extra = (('--source', source) if source else ()) + (('--pbf', str(pbf)) if pbf else ()) + (('--area', area) if area else ())
     with _spawn_lock:
         if worker_alive():
             raise ValueError('A world job is already running')
@@ -392,7 +403,7 @@ def spawn(kind, source=None, pbf=None):
         job = read_job() or {}
         if job.get('kind') != kind or job.get('state') in FINAL_STATES:
             write_job({'id': uuid.uuid4().hex, 'kind': kind, 'state': 'starting', 'phase': 'starting', 'started_at': time.time(),
-                       'steps': STEPS.get(kind, []), 'source': source, 'pbf': str(pbf) if pbf else None})
+                       'steps': STEPS.get(kind, []), 'source': source, 'pbf': str(pbf) if pbf else None, 'area': area})
         else:
             job.update(state='starting', error=None, hint='Resuming from saved progress', base_retries=job.get('retries', 0), resuming=True)
             write_job(job)
@@ -435,7 +446,7 @@ def control(action):
         if not alive:
             if job.get('state') == 'complete':
                 raise ValueError('The job already finished')
-            spawn(job.get('kind', 'county'), job.get('source'), job.get('pbf'))
+            spawn(job.get('kind', 'county'), job.get('source'), job.get('pbf'), job.get('area'))
     elif action == 'cancel':
         set_desired('cancel')
         if alive:
@@ -496,7 +507,7 @@ def resume_interrupted():
         return None
     log('studio auto-resume of interrupted job')
     try:
-        return spawn(job.get('kind', 'county'), job.get('source'), job.get('pbf'))
+        return spawn(job.get('kind', 'county'), job.get('source'), job.get('pbf'), job.get('area'))
     except ValueError:
         return None
 
@@ -509,22 +520,22 @@ def shutdown_children():
 # ---------------------------------------------------------------------------
 # Windows logon resume
 
-def _runonce_command(kind, source=None, pbf=None):
+def _runonce_command(kind, source=None, pbf=None, area=None):
     exe = Path(sys.executable)
     windowless = exe.with_name('pythonw.exe')
     if windowless.exists():
         exe = windowless
-    extra = (f' --source {source}' if source else '') + (f' --pbf "{pbf}"' if pbf else '')
+    extra = (f' --source {source}' if source else '') + (f' --pbf "{pbf}"' if pbf else '') + (f' --area {area}' if area else '')
     return f'"{exe}" "{APP / "world_acquire.py"}" --job {kind} --root "{store.ROOT}"{extra}'
 
 
-def register_runonce(kind, source=None, pbf=None):
+def register_runonce(kind, source=None, pbf=None, area=None):
     if os.name != 'nt' or os.environ.get('ROC_NO_LOGON_RESUME'):
         return False
     try:
         import winreg
         with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Windows\CurrentVersion\RunOnce') as key:
-            winreg.SetValueEx(key, RUNONCE_NAME, 0, winreg.REG_SZ, _runonce_command(kind, source, pbf))
+            winreg.SetValueEx(key, RUNONCE_NAME, 0, winreg.REG_SZ, _runonce_command(kind, source, pbf, area))
         return True
     except OSError:
         return False

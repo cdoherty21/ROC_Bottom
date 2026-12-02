@@ -1,0 +1,510 @@
+"""Blender, QGIS and Unreal Engine 5 export pipeline (job kind "export").
+
+For one area (downtown or any planning-area city/village) this writes, under
+``ROOT/exports/<area>/`` (local only; it can contain the NYS imagery cache):
+
+gis/world.gpkg            buildings, roads, water, vegetation, trees, chunks, towns, centres (EPSG:32618)
+terrain/dem.asc|.tif      LiDAR terrain (absolute metres) - .tif and hillshade.tif made by QGIS
+terrain/heightmap_r16.png UE5 Landscape heightmap (16-bit) + scale values in ue5/manifest.json
+textures/                 aerial photo per chunk (+ world files), ortho.tif mosaic (QGIS), facade textures
+qgis/ROC_<area>.qgz       styled QGIS project (towns white, centres yellow, water blue, buildings by height)
+blender/ROC_<area>.blend  terrain, buildings and trees per chunk collection
+ue5/<chunk>.fbx           per-chunk meshes for Unreal (metres -> centimetres via FBX unit scale); .glb too with ROC_EXPORT_GLB=1
+ue5/roc_import_ue5.py     run inside Unreal Editor to import with Nanite + complex collision and place chunks
+ue5/manifest.json         coordinates, chunk origins, landscape scale, provenance and rights
+
+Each external tool step is optional: without QGIS the GeoPackage, DEM grid and heightmap are still
+written; without Blender the package and instructions are still written.
+"""
+import json
+import math
+import os
+import shutil
+import struct
+import time
+import zlib
+from pathlib import Path
+
+import devtools
+import downloader
+import world_detail as detail
+import world_regions as regions
+import world_store as store
+
+APP = Path(__file__).resolve().parent
+MAX_CHUNKS = 400
+STYLES = ('glass', 'concrete', 'stone', 'brick', 'house')
+BAY = {'glass': (3.0, 3.8), 'concrete': (4.0, 3.8), 'stone': (3.6, 4.0), 'brick': (3.4, 3.6), 'house': (4.5, 3.0)}
+VERSION = 1
+
+
+# ---------------------------------------------------------------------------
+# areas
+
+def areas():
+    out = [{'id': 'downtown', 'label': 'Downtown Rochester (LiDAR heights + aerial photos)', 'detail': True}]
+    data = regions.load()
+    if data:
+        for c in data['centers']:
+            n = len(_center_chunks(c))
+            if 0 < n <= MAX_CHUNKS:
+                out.append({'id': c['id'], 'label': f"{regions_title(c['label'])} ({n} chunks)", 'detail': False})
+    return out
+
+
+def regions_title(label):
+    name, _, kind = label.rpartition(' ')
+    return f'{kind.capitalize()} of {name}' if kind in ('city', 'village', 'town') else label
+
+
+def _center_chunks(center, size=store.SIZE):
+    from shapely.geometry import box, shape
+    geom = shape({'type': 'MultiPolygon', 'coordinates': center['polygons']})
+    a, b, c, d = geom.bounds
+    out = []
+    for x in range(math.floor(a / size), math.floor(c / size) + 1):
+        for y in range(math.floor(b / size), math.floor(d / size) + 1):
+            if geom.intersects(box(x * size, y * size, (x + 1) * size, (y + 1) * size)):
+                out.append(f'{size}:{x}:{y}')
+    return out
+
+
+def area_chunks(area):
+    if area == 'downtown':
+        return detail.area_chunks('downtown'), 'Downtown Rochester'
+    data = regions.load() or {}
+    for c in data.get('centers', []):
+        if c['id'] == area:
+            chunks = _center_chunks(c)
+            if len(chunks) > MAX_CHUNKS:
+                raise ValueError(f'{c["label"]} needs {len(chunks)} chunks; exports are limited to {MAX_CHUNKS}.')
+            return chunks, regions_title(c['label'])
+    raise ValueError('Unknown export area ' + str(area))
+
+
+def export_root(area):
+    return store.ROOT / 'exports' / area.replace(':', '_')
+
+
+# ---------------------------------------------------------------------------
+# small binary writers (no extra dependencies)
+
+def write_png(path, array):
+    """16-bit grayscale (2-D uint16) or 8-bit RGB (H x W x 3 uint8) PNG."""
+    import numpy as np
+    a = np.asarray(array)
+    if a.ndim == 2:
+        color, depth, rows = 0, 16, a.astype('>u2')
+    else:
+        color, depth, rows = 2, 8, a.astype('u1')
+    h, w = a.shape[:2]
+    raw = b''.join(b'\x00' + rows[i].tobytes() for i in range(h))
+
+    def chunk(tag, data):
+        return struct.pack('>I', len(data)) + tag + data + struct.pack('>I', zlib.crc32(tag + data) & 0xffffffff)
+    png = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, depth, color, 0, 0, 0)) + \
+        chunk(b'IDAT', zlib.compress(raw, 6)) + chunk(b'IEND', b'')
+    downloader.atomic_write(Path(path), png)
+
+
+def utm_wkt():
+    from pyproj import CRS
+    return CRS.from_epsg(32618).to_wkt('WKT1_ESRI')
+
+
+def facade_texture(style, size=256):
+    """Tileable procedural facade (one window bay x one storey).  Placeholder, not a real facade."""
+    import numpy as np
+    rng = np.random.default_rng(abs(hash(style)) % 2**32)
+    img = np.zeros((size, size, 3), dtype=np.float32)
+    def rect(x0, y0, x1, y1, col):
+        img[int(y0 * size):int(y1 * size), int(x0 * size):int(x1 * size)] = col
+    base = {'glass': (110, 135, 156), 'concrete': (185, 181, 171), 'stone': (205, 187, 152), 'brick': (142, 74, 54), 'house': (217, 212, 199)}[style]
+    img[:] = base
+    if style == 'brick':
+        for r in range(0, size, size // 16):
+            off = (r // (size // 16)) % 2 * (size // 16)
+            img[r:r + 2, :] = (200, 190, 175)
+            for cidx in range(-off, size, size // 8):
+                img[r:r + size // 16, max(0, cidx):max(0, cidx) + 2] = (200, 190, 175)
+    img += rng.normal(0, 6, img.shape)
+    window = {'glass': (0.04, 0.0, 0.96, 1.0), 'concrete': (0.11, 0.23, 0.89, 0.73), 'stone': (0.23, 0.2, 0.77, 0.8),
+              'brick': (0.27, 0.22, 0.73, 0.78), 'house': (0.33, 0.28, 0.67, 0.67)}[style]
+    rect(*window, (47, 58, 68) if style != 'glass' else (75, 97, 117))
+    if style == 'glass':
+        rect(0, 0, 1, 0.05, (169, 182, 191)); rect(0, 0, 0.04, 1, (169, 182, 191))
+    else:
+        x0, y0, x1, y1 = window
+        rect(x0 - 0.03, y1, x1 + 0.03, y1 + 0.05, (216, 207, 192)); rect((x0 + x1) / 2 - 0.015, y0, (x0 + x1) / 2 + 0.015, y1, (216, 207, 192))
+    return np.clip(img, 0, 255).astype('u1')[::-1]  # row 0 = top of the image
+
+
+# ---------------------------------------------------------------------------
+# package
+
+def style_for(f, height):
+    t = f.get('tags') or {}
+    h = sum(ord(c) * (i + 1) for i, c in enumerate(f['id'])) & 0xffff
+    if t.get('building') in ('house', 'detached', 'semidetached_house', 'garage', 'shed', 'residential') and height < 13:
+        return 'house'
+    if height > 45:
+        return 'glass' if h % 3 else 'concrete'
+    if height > 18:
+        return ('stone', 'concrete', 'brick', 'glass')[h % 4]
+    return ('brick', 'brick', 'stone', 'concrete')[h % 4]
+
+
+def collect(area, progress=lambda *a: None):
+    from shapely.geometry import shape, Polygon, box, mapping
+    from shapely.geometry.polygon import orient
+    snapshot = store.active()
+    if not snapshot:
+        raise ValueError('Build the world first (Jobs > Build / update world).')
+    chunks, label = area_chunks(area)
+    meta = store.manifest(snapshot)
+    have = {c['id'] for c in meta['chunks']}
+    chunks = [c for c in chunks if c in have]
+    if not chunks:
+        raise ValueError('The saved world has no chunks in this area; rebuild the world.')
+    size = meta['size']
+    det = detail.manifest()
+    detail_set = set(det['chunks']) if det else set()
+    features, per_chunk = {}, {}
+    for i, cid in enumerate(chunks, 1):
+        data = store.read_chunk(snapshot, cid) or {'features': []}
+        d = json.loads(detail.read_chunk(cid)) if cid in detail_set and detail.read_chunk(cid) else None
+        per_chunk[cid] = {'features': [f['id'] for f in data['features']], 'detail': d}
+        for f in data['features']:
+            features.setdefault(f['id'], f)
+        if i % 20 == 0:
+            progress('collecting world data', i, len(chunks))
+    heights = {}
+    for c in per_chunk.values():
+        if c['detail']:
+            heights.update(c['detail']['heights'])
+    # Building solids (exact geometry, oriented: outer CCW / holes CW).
+    solids = {}
+    for fid, f in features.items():
+        if f['kind'] != 'building':
+            continue
+        try:
+            poly = shape(f['geometry']) if f.get('geometry') else Polygon(f['points'])
+        except Exception:  # noqa: BLE001
+            continue
+        if poly.is_empty or not poly.is_valid or poly.geom_type != 'Polygon':
+            continue
+        m = heights.get(fid)
+        h = float(m[0]) if m and m[0] is not None else float(f.get('height_m') or 6)
+        base = float(m[1]) if m else 0.0
+        solids[fid] = {'poly': orient(poly, 1.0), 'height': h, 'base': base, 'src': 'lidar' if m and m[2] == 'lidar' else 'osm',
+                       'style': style_for(f, h), 'name': f.get('name'), 'feature': f}
+    return {'area': area, 'label': label, 'snapshot': snapshot, 'size': size, 'chunks': chunks, 'features': features,
+            'per_chunk': per_chunk, 'solids': solids, 'detail': det}
+
+
+def write_gpkg(pkg, path):
+    import numpy as np
+    from pyogrio.raw import write
+    from shapely import to_wkb, transform
+    from shapely.geometry import shape, Point, Polygon, LineString, box, MultiPolygon
+    _, origin = store.projection()
+    to_utm = lambda g: transform(g, lambda p: p + np.array(origin))  # noqa: E731
+    path.unlink(missing_ok=True)
+    layers = []
+    rows = [(to_utm(MultiPolygon([s['poly']])), [fid, s['name'] or '', round(s['height'], 2), round(s['base'] + detail.ELEV_REF, 2), s['src'], s['style']])
+            for fid, s in pkg['solids'].items()]
+    layers.append(('buildings', 'MultiPolygon', ['osm_id', 'name', 'height_m', 'base_elev_m', 'height_source', 'facade_style'], rows))
+    for kind, gtype in (('road', 'LineString'), ('water', None), ('vegetation', None), ('infrastructure', None)):
+        rows_l, rows_p = [], []
+        for f in pkg['features'].values():
+            if f['kind'] != kind:
+                continue
+            g = shape(f['geometry']) if f.get('geometry') else (LineString(f['points']) if len(f['points']) > 1 else Point(f['points'][0]))
+            attrs = [f['id'], f.get('name') or '', (f.get('tags') or {}).get('highway' if kind == 'road' else 'natural', '') or '']
+            if g.geom_type in ('Polygon', 'MultiPolygon'):
+                rows_p.append((to_utm(g if g.geom_type == 'MultiPolygon' else MultiPolygon([g])), attrs))
+            elif g.geom_type == 'LineString':
+                rows_l.append((to_utm(g), attrs))
+        name = {'road': 'roads', 'water': 'water', 'vegetation': 'vegetation', 'infrastructure': 'infrastructure'}[kind]
+        if rows_l:
+            layers.append((name if kind == 'road' else name + '_lines', 'LineString', ['osm_id', 'name', 'class'], rows_l))
+        if rows_p:
+            layers.append((name + '_areas' if kind == 'road' else name, 'MultiPolygon', ['osm_id', 'name', 'class'], rows_p))
+    trees = [(to_utm(Point(t[0], t[1])), [t[2], t[3]]) for c in pkg['per_chunk'].values() if c['detail'] for t in c['detail']['trees']]
+    if trees:
+        layers.append(('trees', 'Point', ['height_m', 'crown_radius_m'], trees))
+    size = pkg['size']
+    grid = []
+    for cid in pkg['chunks']:
+        _, x, y = map(int, cid.split(':'))
+        grid.append((to_utm(MultiPolygon([box(x * size, y * size, (x + 1) * size, (y + 1) * size)])), [cid, bool(pkg['per_chunk'][cid]['detail'])]))
+    layers.append(('chunks', 'MultiPolygon', ['chunk_id', 'has_lidar'], grid))
+    reg = regions.load()
+    if reg:
+        for key in ('towns', 'centers'):
+            rows_r = [(to_utm(MultiPolygon([Polygon(p[0], p[1:]) for p in it['polygons']])), [it['label'], it.get('county', ''), it['area_km2']]) for it in reg[key]]
+            layers.append(('planning_' + key, 'MultiPolygon', ['label', 'county', 'area_km2'], rows_r))
+        rows_w = [(to_utm(MultiPolygon([Polygon(p[0], p[1:]) for p in it['polygons']])), [it['name']]) for it in reg['water']]
+        layers.append(('planning_water', 'MultiPolygon', ['name'], rows_w))
+    for name, gtype, fields, data in layers:
+        if not data:
+            continue
+        geoms = np.array([to_wkb(g) for g, _ in data], dtype=object)
+        cols = [np.array([r[1][i] for r in data], dtype=object if isinstance(data[0][1][i], str) else None) for i in range(len(fields))]
+        write(str(path), geoms, cols, fields, layer=name, driver='GPKG', crs='EPSG:32618', geometry_type=gtype,
+              append=path.exists())
+    return [l[0] for l in layers if l[3]]
+
+
+def terrain_grid(pkg):
+    """Mosaic the per-chunk LiDAR grids (shared edges) into one array; None without detail."""
+    import numpy as np
+    import base64
+    tiles = {cid: c['detail'] for cid, c in pkg['per_chunk'].items() if c['detail']}
+    if not tiles:
+        return None
+    size = pkg['size']
+    any_tile = next(iter(tiles.values()))
+    g, n = any_tile['grid'], any_tile['n']
+    per = n - 1
+    xs = [int(c.split(':')[1]) for c in tiles]; ys = [int(c.split(':')[2]) for c in tiles]
+    x0, y0 = min(xs), min(ys)
+    W, H = (max(xs) - x0 + 1) * per + 1, (max(ys) - y0 + 1) * per + 1
+    dem = np.full((H, W), np.nan, dtype=np.float32)  # row 0 = south
+    for cid, d in tiles.items():
+        _, cx, cy = map(int, cid.split(':'))
+        cm = np.frombuffer(base64.b64decode(d['terrain_cm']), dtype='<i2').reshape(n, n).astype(np.float32) / 100 + d['elev_ref']
+        dem[(cy - y0) * per:(cy - y0) * per + n, (cx - x0) * per:(cx - x0) * per + n] = cm
+    fill = float(np.nanmedian(dem))
+    dem = np.where(np.isnan(dem), fill, dem)
+    return {'dem': dem, 'x0': x0 * size, 'y0': y0 * size, 'grid': g, 'fill': fill}
+
+
+def write_terrain(pkg, folder):
+    """ESRI ASCII grid (absolute metres, EPSG:32618) and a UE5 Landscape heightmap."""
+    import numpy as np
+    t = terrain_grid(pkg)
+    if t is None:
+        return None
+    folder.mkdir(parents=True, exist_ok=True)
+    _, origin = store.projection()
+    dem, g = t['dem'], t['grid']
+    H, W = dem.shape
+    with open(folder / 'dem.asc', 'w', encoding='ascii') as f:
+        f.write(f'ncols {W}\nnrows {H}\nxllcenter {origin[0] + t["x0"]:.3f}\nyllcenter {origin[1] + t["y0"]:.3f}\ncellsize {g}\nNODATA_value -9999\n')
+        for row in dem[::-1]:  # ASCII grids start at the north row
+            f.write(' '.join(f'{v:.2f}' for v in row) + '\n')
+    (folder / 'dem.prj').write_text(utm_wkt())
+    # UE5 Landscape: square heightmap at a recommended size, 1 sample per grid cell where possible.
+    sizes = (127, 253, 505, 1009, 2017, 4033, 8129)
+    need = max(H, W)
+    res = next((s for s in sizes if s >= need), sizes[-1])
+    zmin, zmax = float(dem.min()), float(dem.max())
+    span = max(zmax - zmin, 1.0)
+    padded = np.full((res, res), zmin, dtype=np.float32)
+    hh, ww = min(H, res), min(W, res)
+    padded[:hh, :ww] = dem[:hh, :ww]
+    img = np.clip(np.rint((padded - zmin) / span * 65535), 0, 65535).astype(np.uint16)[::-1]  # north at the top row
+    write_png(folder / 'heightmap_r16.png', img)
+    z_scale = span * 100 * 128 / 65535  # UE: height_cm = (value - 32768) / 128 * ZScale + LocationZ
+    return {'cells': [W, H], 'grid_m': g, 'min_m': round(zmin, 2), 'max_m': round(zmax, 2),
+            'landscape': {'heightmap': 'terrain/heightmap_r16.png', 'resolution': res,
+                          'scale_cm': [round(g * 100, 3), round(g * 100, 3), round(z_scale, 5)],
+                          'location_cm': [round(t['x0'] * 100, 1), round(-(t['y0'] + (res - 1) * g) * 100, 1),
+                                          round((zmin - detail.ELEV_REF) * 100 + 256 * z_scale, 2)],
+                          'note': 'Landscape > Import from File. Location/scale align it with the chunk meshes (Y is negated: north = -Y in Unreal).'}}
+
+
+def write_textures(pkg, folder):
+    folder.mkdir(parents=True, exist_ok=True)
+    for s in STYLES:
+        write_png(folder / f'T_ROC_Facade_{s}.png', facade_texture(s))
+    ortho = []
+    _, origin = store.projection()
+    for cid in pkg['chunks']:
+        src = detail.ortho_path(cid)
+        if not src:
+            continue
+        _, x, y = map(int, cid.split(':'))
+        name = f'T_ROC_Ortho_{cid.replace(":", "_").replace("-", "m")}'
+        dest = folder / 'ortho' / f'{name}.jpg'
+        dest.parent.mkdir(exist_ok=True)
+        shutil.copyfile(src, dest)
+        px = pkg['size'] / 1024
+        (dest.with_suffix('.jgw')).write_text(f'{px}\n0\n0\n{-px}\n{origin[0] + x * pkg["size"] + px / 2}\n{origin[1] + (y + 1) * pkg["size"] - px / 2}\n')
+        (dest.with_suffix('.prj')).write_text(utm_wkt())
+        ortho.append((cid, dest))
+    return ortho
+
+
+def blender_input(pkg, ortho, textures, path):
+    from shapely.geometry import box
+    size = pkg['size']
+    ortho_map = dict(ortho)
+    out = {'version': VERSION, 'area': pkg['area'], 'label': pkg['label'], 'size': size, 'chunks': [],
+           'textures': {s: str(textures / f'T_ROC_Facade_{s}.png') for s in STYLES}, 'bay': BAY}
+    for cid in pkg['chunks']:
+        _, cx, cy = map(int, cid.split(':'))
+        x0, y0 = cx * size, cy * size
+        cell = box(x0, y0, x0 + size, y0 + size)
+        info = pkg['per_chunk'][cid]
+        entry = {'id': cid, 'name': cid.replace(':', '_').replace('-', 'm'), 'origin': [x0, y0], 'ortho': str(ortho_map[cid]) if cid in ortho_map else None,
+                 'terrain': None, 'buildings': [], 'trees': []}
+        d = info['detail']
+        if d:
+            import base64
+            import numpy as np
+            cm = np.frombuffer(base64.b64decode(d['terrain_cm']), dtype='<i2')
+            entry['terrain'] = {'n': d['n'], 'grid': d['grid'], 'heights': [round(v / 100, 2) for v in cm.tolist()]}
+            entry['trees'] = [[round(t[0] - x0, 2), round(t[1] - y0, 2), t[2], t[3]] for t in d['trees']]
+        for fid in info['features']:
+            s = pkg['solids'].get(fid)
+            if not s:
+                continue
+            poly = s['poly']
+            walls = []
+            for ring in [poly.exterior, *poly.interiors]:
+                pts = list(ring.coords)[:-1]
+                run = 0.0
+                for i in range(len(pts)):
+                    a, b = pts[i], pts[(i + 1) % len(pts)]
+                    L = math.hypot(b[0] - a[0], b[1] - a[1])
+                    mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+                    if L > 0.01 and x0 <= mx < x0 + size and y0 <= my < y0 + size:
+                        walls.append([round(a[0] - x0, 3), round(a[1] - y0, 3), round(b[0] - x0, 3), round(b[1] - y0, 3), round(run, 3)])
+                    run += L
+            roofs = []
+            piece = poly.intersection(cell)
+            for p in regions._polygons(piece):
+                if p.area < 0.05:
+                    continue
+                from shapely.geometry.polygon import orient
+                p = orient(p, 1.0)
+                roofs.append([[[round(x - x0, 3), round(y - y0, 3)] for x, y in list(r.coords)[:-1]] for r in [p.exterior, *p.interiors]])
+            if walls or roofs:
+                entry['buildings'].append({'id': fid, 'base': round(s['base'], 2), 'top': round(s['base'] + s['height'], 2),
+                                           'style': s['style'], 'walls': walls, 'roofs': roofs})
+        out['chunks'].append(entry)
+    downloader.atomic_write(path, json.dumps(out, separators=(',', ':')).encode())
+    return out
+
+
+def run_qgis(root, pkg, terrain, ortho, progress):
+    """Each QGIS step is independent: a bad photo tile must not block the terrain or the project."""
+    q = devtools.detect()['qgis']
+    if not q:
+        return {'status': 'skipped', 'reason': 'QGIS not found (install from qgis.org or set ROC_QGIS)'}
+    done, warnings = [], []
+
+    def step(label, fn, outputs):
+        progress(label, 0)
+        try:
+            fn()
+            done.extend(outputs)
+        except Exception as exc:  # noqa: BLE001
+            warnings.append(f'{label}: {str(exc)[-300:]}')
+    if terrain:
+        step('QGIS: terrain GeoTIFF', lambda: (
+            devtools.qgis_run('gdal:translate', {'INPUT': root / 'terrain' / 'dem.asc', 'TARGET_CRS': 'EPSG:32618', 'DATA_TYPE': 6,
+                                                 'EXTRA': '-co COMPRESS=DEFLATE -co PREDICTOR=3', 'OUTPUT': root / 'terrain' / 'dem.tif'}),
+            devtools.qgis_run('gdal:hillshade', {'INPUT': root / 'terrain' / 'dem.tif', 'BAND': 1, 'Z_FACTOR': 2, 'AZIMUTH': 315, 'ALTITUDE': 45,
+                                                 'COMPUTE_EDGES': 'true', 'OUTPUT': root / 'terrain' / 'hillshade.tif'})),
+             ['terrain/dem.tif', 'terrain/hillshade.tif'])
+    if ortho:
+        step('QGIS: aerial photo mosaic', lambda: (
+            devtools.qgis_run('gdal:buildvirtualraster', {'INPUT': [str(p) for _, p in ortho], 'RESOLUTION': 1, 'SEPARATE': 'false',
+                                                          'ASSIGN_CRS': 'EPSG:32618', 'OUTPUT': root / 'textures' / 'ortho.vrt'}),
+            devtools.qgis_run('gdal:translate', {'INPUT': root / 'textures' / 'ortho.vrt', 'EXTRA': '-co COMPRESS=JPEG -co TILED=YES -co JPEG_QUALITY=88 -outsize 50% 50%',
+                                                 'OUTPUT': root / 'textures' / 'ortho.tif'})),
+             ['textures/ortho.tif'])
+    if q.get('python'):
+        name = f'ROC_{pkg["area"].replace(":", "_")}'
+        step('QGIS: building project', lambda: devtools.qgis_python(APP / 'tools' / 'qgis_project.py', [root, pkg['label'], name]), [f'qgis/{name}.qgz'])
+    else:
+        warnings.append('PyQGIS not found, so no .qgz project was written; open gis/world.gpkg in QGIS directly.')
+    return {'status': 'ok' if done else 'failed', 'version': q.get('version'), 'outputs': done, 'warnings': warnings}
+
+
+def run_blender(root, pkg, progress):
+    b = devtools.detect()['blender']
+    if not b:
+        return {'status': 'skipped', 'reason': 'Blender not found (install from blender.org or set ROC_BLENDER)'}
+    progress('Blender: building meshes and exporting', 0)
+    name = f'ROC_{pkg["area"].replace(":", "_")}'
+    extra = ['--glb'] if os.environ.get('ROC_EXPORT_GLB') == '1' else []  # FBX is what Unreal uses; GLB embeds textures per chunk
+    text = devtools.blender_run(APP / 'tools' / 'blender_build.py', ['--input', root / 'blender' / 'input.json', '--out', root, '--name', name, *extra])
+    report = next((json.loads(l[len('ROC_REPORT '):]) for l in text.splitlines() if l.startswith('ROC_REPORT ')), {})
+    return {'status': 'ok', 'version': b.get('version'), **report}
+
+
+def export(area='downtown', progress=lambda *a: None, control=None, on_status=None, lock=True):
+    if lock:
+        with store.exclusive_build():
+            return _export(area, progress)
+    return _export(area, progress)
+
+
+def _export(area, progress):
+    started = time.time()
+    progress('collecting world data', 0)
+    pkg = collect(area, progress)
+    root = export_root(area)
+    for sub in ('gis', 'terrain', 'textures', 'blender', 'ue5', 'qgis'):
+        (root / sub).mkdir(parents=True, exist_ok=True)
+    progress('writing GeoPackage', 0)
+    layers = write_gpkg(pkg, root / 'gis' / 'world.gpkg')
+    progress('writing terrain and textures', 0)
+    terrain = write_terrain(pkg, root / 'terrain')
+    ortho = write_textures(pkg, root / 'textures')
+    blender_input(pkg, ortho, root / 'textures', root / 'blender' / 'input.json')
+    steps = {}
+    for key, fn in (('qgis', lambda: run_qgis(root, pkg, terrain, ortho, progress)), ('blender', lambda: run_blender(root, pkg, progress))):
+        try:
+            steps[key] = fn()
+        except Exception as exc:  # noqa: BLE001 - one tool failing must not lose the rest of the package
+            steps[key] = {'status': 'failed', 'error': str(exc)[-600:]}
+    _, origin = store.projection()
+    manifest = {
+        'version': VERSION, 'area': area, 'label': pkg['label'], 'created_at': store.now(), 'snapshot': pkg['snapshot'],
+        'crs': 'EPSG:32618 (WGS 84 / UTM 18N)', 'origin_utm_m': [round(origin[0], 3), round(origin[1], 3)], 'origin_lon_lat': list(store.ORIGIN),
+        'elev_ref_m': detail.ELEV_REF, 'chunk_size_m': pkg['size'],
+        'unreal': {'units': 'centimetres (FBX exported with unit scale; 1 Blender metre = 100 Unreal units)',
+                   'axes': 'Unreal X = east, Unreal -Y = north, Z = up (Blender +Y becomes Unreal -Y)',
+                   'chunk_location_cm': 'X = origin_east_m * 100, Y = -origin_north_m * 100, Z = 0 (meshes include elevation relative to elev_ref_m)',
+                   'import_script': 'ue5/roc_import_ue5.py', 'nanite': True, 'collision': 'complex as simple'},
+        'chunks': [{'id': c, 'fbx': f'{c.replace(":", "_").replace("-", "m")}.fbx', 'glb': f'{c.replace(":", "_").replace("-", "m")}.glb' if os.environ.get('ROC_EXPORT_GLB') == '1' else None,
+                    'origin_m': [int(c.split(':')[1]) * pkg['size'], int(c.split(':')[2]) * pkg['size']],
+                    'lidar': bool(pkg['per_chunk'][c]['detail'])} for c in pkg['chunks']],
+        'terrain': terrain, 'gpkg_layers': layers, 'tools': steps,
+        'counts': {'chunks': len(pkg['chunks']), 'buildings': len(pkg['solids']),
+                   'lidar_buildings': sum(1 for s in pkg['solids'].values() if s['src'] == 'lidar'), 'aerial_tiles': len(ortho)},
+        'provenance': {'geometry': 'OpenStreetMap contributors, ODbL 1.0 (attribution and share-alike apply to derived databases)',
+                       'heights_terrain_trees': 'USGS 3DEP LiDAR 2018 (public domain); estimates, not survey-verified' if pkg['detail'] else 'OpenStreetMap estimates',
+                       'aerial_photos': 'NYS ITS Geospatial Services orthoimagery; local reference only, redistribution rights not reviewed - do not ship in a game build' if ortho else None,
+                       'planning_area': 'U.S. Census Bureau 2024 boundaries (public domain)',
+                       'facades': 'Procedural placeholders, not real building facades'},
+        'seconds': round(time.time() - started, 1)}
+    downloader.atomic_write(root / 'ue5' / 'manifest.json', json.dumps(manifest, indent=1).encode())
+    shutil.copyfile(APP / 'tools' / 'roc_import_ue5.py', root / 'ue5' / 'roc_import_ue5.py')
+    (root / 'README.txt').write_text(README.format(label=pkg['label'], path=root), encoding='utf-8')
+    progress('export ready', len(pkg['chunks']))
+    return manifest
+
+
+README = """ROC Bottom export: {label}
+Folder: {path}
+
+QGIS     qgis/*.qgz opens the styled project (towns, centres, buildings by height, roads,
+         terrain hillshade, aerial mosaic). Data: gis/world.gpkg (EPSG:32618).
+Blender  blender/*.blend - one collection per 256 m chunk (terrain, buildings, trees).
+Unreal   1. Create or open a UE5 project, enable the "Python Editor Script Plugin".
+         2. Tools > Execute Python Script... > ue5/roc_import_ue5.py
+            (imports every chunk FBX into /Game/ROCBottom/<area>, enables Nanite and complex
+            collision, and places each chunk at its real position).
+         Optional terrain-only Landscape: terrain/heightmap_r16.png with the scale/location
+         values in ue5/manifest.json ("terrain" > "landscape").
+
+Rights: OpenStreetMap geometry is ODbL. The aerial photos are a local reference copy;
+do not distribute them or ship them in a game build until their rights are reviewed.
+Facades are procedural placeholders.
+"""

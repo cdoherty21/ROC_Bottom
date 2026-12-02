@@ -47,6 +47,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 360px;min-height:calc(100v
       <h2>World detail</h2>
       <div class="card"><h3>Downtown 3D detail</h3><p class="muted">LiDAR building heights, terrain, trees and aerial photos. Facades are placeholders.</p><p id="detail-status">Checking detail…</p><button id="detail-download" class="wide" disabled>Download downtown 3D detail</button></div>
       <div class="card"><h3>NYS building footprints</h3><p id="reference-status" class="muted"></p><button id="reference-bulk" class="wide" disabled>Download NYS reference</button><p><label><input type="checkbox" id="reference-overlay"> Show reference overlay on selected chunk</label></p></div>
+          <div class="card"><h3>Blender · QGIS · Unreal Engine 5</h3><p class="muted">Exports an area as a QGIS project (styled GIS layers, terrain GeoTIFF, aerial mosaic), a Blender scene (terrain, buildings, trees) and UE5-ready FBX/GLB chunks with an Unreal import script.</p><p id="tools-status" class="muted">Looking for Blender and QGIS…</p><label class="field">Area<select id="export-area"></select></label><button id="export-run" class="primary wide" disabled>Export to Blender, QGIS and UE5</button><p id="export-status" class="muted"></p><button id="export-open" class="wide" disabled>Open export folder</button></div>
     </section>
     <section class="pane" id="pane-jobs" role="tabpanel" aria-labelledby="tab-jobs" hidden>
       <h2>World jobs</h2><p class="muted">Downloads and reconstruction resume from saved progress.</p>

@@ -18,6 +18,8 @@ import world_job as jobs
 import world_detail as detail
 import world_regions as regions
 import updater
+import devtools
+import world_export as exporter
 import subprocess
 import sys
 import time
@@ -88,6 +90,17 @@ class Handler(BaseHTTPRequestHandler):
                 last=(store.ROOT/"update-status.json")
                 return self.send_data({**UPDATE_CACHE["info"],"job_running":jobs.worker_alive(),"version":VERSION,"started_at":STARTED_AT,
                                        "last":json.loads(last.read_text(encoding="utf-8")) if last.is_file() else None})
+            if path == "/api/tools":
+                refresh=parse_qs(urlsplit(self.path).query).get("refresh",["0"])[0]=="1"
+                return self.send_data({"tools":devtools.detect(refresh)})
+            if path == "/api/export/areas":
+                out=[]
+                for a in exporter.areas():
+                    m=exporter.export_root(a["id"])/"ue5"/"manifest.json"
+                    try: last=json.loads(m.read_text(encoding="utf-8")) if m.is_file() else None
+                    except ValueError: last=None
+                    out.append({**a,"last":{k:last.get(k) for k in ("created_at","counts","tools","seconds")} if last else None,"folder":str(exporter.export_root(a["id"]))})
+                return self.send_data({"areas":out})
             if path == "/api/world-regions":
                 data=ensure_regions()
                 return self.send_data(data,mime="application/json; charset=utf-8") if data else self.send_data({"error":"Planning-area map unavailable: "+(REGION_ERROR[0] or "not prepared")+". It is created automatically when the internet is available."},503)
@@ -145,7 +158,7 @@ class Handler(BaseHTTPRequestHandler):
         if host not in (f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}") or (origin and origin != "http://"+host):
             return self.send_data({"error":"Local origin required"}, 403)
         route = urlsplit(self.path).path
-        if route not in ("/api/import","/api/nys/import","/api/snapshot/build","/api/snapshot/reference","/api/snapshot/detail","/api/snapshot/control","/api/system/update","/api/snapshot/activate") or self.headers.get("Content-Type") != "application/json":
+        if route not in ("/api/import","/api/nys/import","/api/snapshot/build","/api/snapshot/reference","/api/snapshot/detail","/api/snapshot/control","/api/system/update","/api/snapshot/export","/api/system/open-folder","/api/snapshot/activate") or self.headers.get("Content-Type") != "application/json":
             return self.send_data({"error":"Unsupported request"}, 400)
         try:
             length=int(self.headers.get("Content-Length","0"))
@@ -161,6 +174,26 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_data({"job":jobs.control(body.get("action"))})
             except ValueError as e:
                 return self.send_data({"error":str(e)},409)
+        if route == "/api/snapshot/export":
+            area=str(body.get("area") or "downtown")
+            if area not in [a["id"] for a in exporter.areas()]:
+                return self.send_data({"error":"Unknown export area"},400)
+            try:
+                jobs.spawn("export",area=area)
+            except ValueError as e:
+                return self.send_data({"error":str(e)+". Use Pause, Resume or Cancel."},409)
+            return self.send_data({"job":jobs.status()},202)
+        if route == "/api/system/open-folder":
+            area=str(body.get("area") or "")
+            folder=exporter.export_root(area).resolve() if area else None
+            if not folder or not folder.is_dir() or (store.ROOT/"exports").resolve() not in folder.parents:
+                return self.send_data({"error":"Export folder not found; run the export first"},404)
+            try:
+                if os.name=="nt": os.startfile(str(folder))  # noqa: S606 - local folder chosen from our own exports
+                else: subprocess.Popen(["xdg-open",str(folder)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            except OSError as e:
+                return self.send_data({"error":"Could not open the folder: "+str(e),"folder":str(folder)},500)
+            return self.send_data({"opened":str(folder)})
         if route == "/api/system/update":
             info=updater.check(updater.APP,fetch=False)
             if not info["available"]:

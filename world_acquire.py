@@ -362,7 +362,8 @@ def main(argv=None):
     p.add_argument('--pbf',type=Path,help='use an already downloaded .osm.pbf extract')
     p.add_argument('--chunk-size',type=int,default=store.SIZE)
     p.add_argument('--source',choices=[s['id'] for s in SOURCES],help='force one mirror')
-    p.add_argument('--job',choices=['county','reference','detail'],help='run as a background worker')
+    p.add_argument('--area',help='export area id (job export)')
+    p.add_argument('--job',choices=['county','reference','detail','export'],help='run as a background worker')
     p.add_argument('--root',help='world storage folder (default ROC_WORLD_ROOT or data/world)')
     g=p.add_mutually_exclusive_group()
     for flag in ('status','pause','resume','cancel'): g.add_argument('--'+flag,action='store_true')
@@ -376,7 +377,7 @@ def main(argv=None):
         action='pause' if args.pause else 'resume' if args.resume else 'cancel'
         print(json.dumps(jobs.control(action),indent=2)); return 0
     if args.job:
-        return jobs.run_worker(args.job,pbf=args.pbf,source=args.source)
+        return jobs.run_worker(args.job,pbf=args.pbf,source=args.source,area=args.area)
     # Foreground: same worker logic, with console echo.
     os.environ.setdefault('ROC_JOB_ECHO','1')
     code=jobs.run_worker('county',pbf=args.pbf,source=args.source)

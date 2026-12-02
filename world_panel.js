@@ -103,7 +103,8 @@ function renderJob(job){
   const showError=actionError||v.error||(v.hint&&['failed','interrupted','cancelled','waiting to retry','paused'].includes(v.state));
   box.hidden=!showError;
   if(showError){box.replaceChildren();if(actionError){box.append(actionError);if(v.error||v.hint)box.append('\n');}if(v.error){const s=document.createElement('strong');s.textContent='Problem: ';box.append(s,v.error);} if(v.hint){if(v.error)box.append('\n');const s=document.createElement('strong');s.textContent='What happens next: ';s.style.color='#b3db7a';box.append(s,v.hint);}}
-  if(!controlBusy){el('job-pause').disabled=!v.canPause;el('job-resume').disabled=!v.canResume;el('job-cancel').disabled=!v.canCancel;el('build-snapshot').disabled=!v.canBuild;el('reference-bulk').disabled=!v.canBuild;el('detail-download').disabled=!v.canBuild||!snapshotData?.world;}
+  if(!controlBusy){el('job-pause').disabled=!v.canPause;el('job-resume').disabled=!v.canResume;el('job-cancel').disabled=!v.canCancel;el('build-snapshot').disabled=!v.canBuild;el('reference-bulk').disabled=!v.canBuild;el('detail-download').disabled=!v.canBuild||!snapshotData?.world;el('export-run').disabled=!v.canBuild||!exportAreas.length;}
+  canBuildNow=v.canBuild;
   return v;
 }
 
@@ -118,6 +119,7 @@ async function refreshSnapshot(){
     if(!profileInitialized){profileInitialized=true;el('performance').value=d.hardware?.recommended||'Laptop';el('hardware').textContent=`Detected ${d.hardware?.ram_gib||'?'} GiB RAM${d.hardware?.nvidia_vram_mib?`, ${Math.round(d.hardware.nvidia_vram_mib/1024)} GiB NVIDIA VRAM`:''}: ${d.hardware?.recommended||'Laptop'} profile recommended`;}
     const v=renderJob(d.job);active=ACTIVE.includes(v.state);
     if(lastJobState&&lastJobState!==v.state&&v.state==='complete')document.getElementById('status').textContent='World job finished. '+v.numbers;
+    if(lastJobState&&lastJobState!==v.state&&v.state==='complete'&&d.job?.kind==='export')loadExportAreas();
     lastJobState=v.state;
     el('storage').textContent=`${(d.used/1024**3).toFixed(2)} / ${(d.budget/1024**3).toFixed(0)} GiB · ${d.free==null?'?':(d.free/1024**3).toFixed(1)} GiB free`;
     el('storage').title=d.root||'';
@@ -168,6 +170,31 @@ canvas.addEventListener('click',async e=>{
 el('chunk-zoom').onclick=()=>{if(!selectedChunk||!snapshotData?.world)return;const [size,x,y]=selectedChunk.split(':').map(Number);zoom=Math.min((width-40)/size,(height-40)/size);ox=-(x+.5)*size*zoom;oy=(y+.5)*size*zoom;draw();};
 async function loadStateReference(){const cid=selectedChunk,version=snapshotData?.world?.id;if(!cid)return;try{const r=await fetch('/api/reference/chunk?id='+encodeURIComponent(cid));const data=await r.json();if(!r.ok)throw Error(data.error||'Reference unavailable');if(cid!==selectedChunk||version!==snapshotData?.world?.id)return;stateFeatures=data.reference?.features||[];el('reference-status').textContent=data.reference?`NYS selected chunk: ${stateFeatures.length} footprint parts · reference only`:'NYS archive not downloaded — press Download NYS reference';draw();}catch(e){el('reference-status').textContent=e.message;}}
 el('reference-overlay').onchange=()=>{if(el('reference-overlay').checked)loadStateReference();else draw();};
+// ---- Blender / QGIS / UE5 export ----
+let exportAreas=[],toolsInfo=null,canBuildNow=false;
+function describeTools(t){
+  if(!t)return 'Looking for Blender and QGIS…';
+  const b=t.blender?`Blender ${t.blender.version||'?'} ✓`:'Blender not found — install from blender.org (or set ROC_BLENDER)';
+  const q=t.qgis?`QGIS ${t.qgis.version||'?'} ✓${t.qgis.pyqgis?'':' (project file needs the full QGIS installer)'}`:'QGIS not found — install from qgis.org (or set ROC_QGIS)';
+  return `${b} · ${q}`;
+}
+function describeExport(a){
+  if(!a?.last)return 'Not exported yet.';
+  const c=a.last.counts||{},t=a.last.tools||{},ok=k=>t[k]?.status==='ok'?'✓':t[k]?.status==='skipped'?'skipped':'failed';
+  return `Last export ${new Date(a.last.created_at).toLocaleString()}: ${c.chunks} chunks, ${c.buildings} buildings (${c.lidar_buildings} LiDAR), ${c.aerial_tiles} photo tiles · QGIS ${ok('qgis')} · Blender/UE5 ${ok('blender')} · ${Math.round(a.last.seconds||0)} s`;
+}
+async function loadTools(refresh=false){try{toolsInfo=(await fetch('/api/tools'+(refresh?'?refresh=1':'')).then(r=>r.json())).tools;el('tools-status').textContent=describeTools(toolsInfo);}catch(e){el('tools-status').textContent='Could not detect tools: '+e.message;}}
+async function loadExportAreas(){
+  try{const d=await fetch('/api/export/areas').then(r=>r.json());exportAreas=d.areas||[];
+    const sel=el('export-area'),keep=sel.value;sel.replaceChildren(...exportAreas.map(a=>new Option(a.label,a.id)));if(keep&&exportAreas.some(a=>a.id===keep))sel.value=keep;renderExport();}
+  catch(e){el('export-status').textContent='Could not list export areas: '+e.message;}
+}
+function renderExport(){const a=exportAreas.find(x=>x.id===el('export-area').value);el('export-status').textContent=describeExport(a);el('export-open').disabled=!a?.last;el('export-run').disabled=!canBuildNow||!exportAreas.length;}
+el('export-area').onchange=renderExport;
+el('export-run').onclick=action(()=>snapshotPost('export',{area:el('export-area').value}));
+el('export-open').onclick=async()=>{try{const r=await fetch('/api/system/open-folder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({area:el('export-area').value})});const d=await r.json();el('export-status').textContent=r.ok?'Opened '+d.opened:d.error;}catch(e){el('export-status').textContent=e.message;}};
+loadTools();loadExportAreas();
+
 // ---- Update and restart ----
 let updateInfo=null;
 async function checkUpdates(remote=true){
@@ -212,5 +239,5 @@ el('update-check').onclick=()=>{el('update-status').textContent='Checking GitHub
 el('update-apply').onclick=el('update-btn').onclick=applyUpdate;
 checkUpdates(true);setInterval(()=>checkUpdates(false),15*60*1000);
 refreshSnapshot();loadRegions();
-if(typeof module!=='undefined')module.exports={describeJob,fmtBytes,fmtDuration,describeUpdate};
+if(typeof module!=='undefined')module.exports={describeJob,fmtBytes,fmtDuration,describeUpdate,describeTools,describeExport};
 
