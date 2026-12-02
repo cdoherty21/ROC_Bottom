@@ -78,7 +78,7 @@ function renderJob(job){
   const showError=v.error||(v.hint&&['failed','interrupted','cancelled','waiting to retry','paused'].includes(v.state));
   box.hidden=!showError;
   if(showError){box.replaceChildren();if(v.error){const s=document.createElement('strong');s.textContent='Problem: ';box.append(s,v.error);} if(v.hint){if(v.error)box.append('\n');const s=document.createElement('strong');s.textContent='What happens next: ';s.style.color='#b3db7a';box.append(s,v.hint);}}
-  if(!controlBusy){el('job-pause').disabled=!v.canPause;el('job-resume').disabled=!v.canResume;el('job-cancel').disabled=!v.canCancel;el('build-snapshot').disabled=!v.canBuild;el('reference-bulk').disabled=!v.canBuild;}
+  if(!controlBusy){el('job-pause').disabled=!v.canPause;el('job-resume').disabled=!v.canResume;el('job-cancel').disabled=!v.canCancel;el('build-snapshot').disabled=!v.canBuild;el('reference-bulk').disabled=!v.canBuild;el('detail-download').disabled=!v.canBuild;}
   return v;
 }
 
@@ -101,7 +101,9 @@ async function refreshSnapshot(){
     const versions=el('versions');
     if([...versions.options].map(o=>o.value).join()!==d.snapshots.join()){versions.replaceChildren(...d.snapshots.map(id=>new Option(id.slice(0,12)+(id===m?.id?' (active)':''),id)));}
     if(m&&document.activeElement!==versions)versions.value=m.id;
-    el('launch-world').disabled=!m;
+    el('launch-world').disabled=!m;el('launch-3d').disabled=!m;
+    const dt=d.detail;el('detail-status').textContent=dt?`${dt.label}: ${dt.stats.measured.toLocaleString()} of ${dt.stats.buildings.toLocaleString()} buildings measured by LiDAR (${dt.lidar.year}) · ${dt.stats.trees.toLocaleString()} trees · ${dt.chunks.length} aerial photo tiles`:'3D detail not downloaded — the 3D view will use OpenStreetMap shapes and estimated heights.';
+    el('detail-download').textContent=dt?'Re-measure downtown 3D detail':'Download downtown 3D detail';
     if(m&&m.id!==old){document.getElementById('status').textContent='Local county snapshot · '+m.created_at+' · OSM geometry; appearance unverified';snapshotView=true;selectedChunk=null;selectedFeatures=[];stateFeatures=[];fitSnapshot();}
   }catch(e){el('snapshot-status').textContent='Cannot reach ROC Studio server: '+e.message+'. Is the console window still open?';}
   finally{schedule(active);}
@@ -109,6 +111,8 @@ async function refreshSnapshot(){
 
 function action(fn){return async()=>{controlBusy=true;for(const id of ['job-pause','job-resume','job-cancel','build-snapshot'])el(id).disabled=true;try{await fn();}catch(e){el('job-error').hidden=false;el('job-error').textContent=e.message;}finally{controlBusy=false;await refreshSnapshot();}};}
 el('reference-bulk').onclick=action(()=>snapshotPost('reference'));
+el('detail-download').onclick=action(()=>snapshotPost('detail'));
+el('launch-3d').onclick=()=>{location.href='/play3d?'+new URLSearchParams({profile:el('performance').value==='Workstation'?'Workstation':'Laptop'});};
 el('build-snapshot').onclick=action(()=>snapshotPost('build',{source:el('source-mode').value||null}));
 el('job-pause').onclick=action(()=>snapshotPost('control',{action:'pause'}));
 el('job-resume').onclick=action(()=>snapshotPost('control',{action:'resume'}));

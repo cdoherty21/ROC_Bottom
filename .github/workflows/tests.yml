@@ -33,7 +33,7 @@ jobs:
           node-version: '20'
       - run: python -m pip install -r requirements-world.txt
       - run: python -m unittest discover -s tests -v
-      - run: python -m py_compile roc_engine.py studio.py nys_reference.py export_world.py world_store.py world_acquire.py downloader.py world_job.py world_reference.py
+      - run: python -m py_compile roc_engine.py studio.py nys_reference.py export_world.py world_store.py world_acquire.py downloader.py world_job.py world_reference.py world_detail.py
       - run: node --check controls.js
       - run: node --check controls-menu.js
       - run: node --check play.js
@@ -44,4 +44,5 @@ jobs:
       - run: node tests/test_controls_menu.js
       - run: node tests/test_play.js
       - run: node tests/test_panel.js
+      - run: node tests/test_play3d_syntax.js
 

@@ -14,10 +14,14 @@ import world_store as store
 import world_acquire as acquisition
 import world_reference as reference
 import world_job as jobs
+import world_detail as detail
 
 ROOT = Path(__file__).resolve().parent
 LOCK = threading.Lock()
-VERSION = "0.5"
+VERSION = "0.6"
+CHUNK_RE = re.compile(r"\d{2,4}:-?\d{1,6}:-?\d{1,6}")
+STATIC = {"/play3d":("play3d.html","text/html; charset=utf-8"),"/play3d.js":("play3d.js","application/javascript; charset=utf-8"),
+          "/vendor/three.module.min.js":("vendor/three.module.min.js","application/javascript; charset=utf-8")}
 
 class Handler(BaseHTTPRequestHandler):
     def send_data(self, payload, status=200, mime="application/json; charset=utf-8"):
@@ -42,12 +46,25 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_data((ROOT/path[1:]).read_bytes(), mime="application/javascript; charset=utf-8")
             if path == "/world_panel.js":
                 return self.send_data((ROOT/"world_panel.js").read_bytes(), mime="application/javascript; charset=utf-8")
+            if path in STATIC:
+                name,mime=STATIC[path]
+                return self.send_data((ROOT/name).read_bytes(), mime=mime)
+            if path == "/api/detail/chunk":
+                cid=parse_qs(urlsplit(self.path).query).get("id",[""])[0]
+                if not CHUNK_RE.fullmatch(cid): return self.send_data({"error":"Invalid chunk ID"},400)
+                data=detail.read_chunk(cid)
+                return self.send_data(data,mime="application/json; charset=utf-8") if data else self.send_data({"error":"No 3D detail for this chunk"},404)
+            if path == "/api/detail/ortho":
+                cid=parse_qs(urlsplit(self.path).query).get("id",[""])[0]
+                if not CHUNK_RE.fullmatch(cid): return self.send_data({"error":"Invalid chunk ID"},400)
+                image=detail.ortho_path(cid)
+                return self.send_data(image.read_bytes(),mime="image/jpeg") if image else self.send_data({"error":"No aerial photo for this chunk"},404)
             if path == "/world.js":
                 return self.send_data((ROOT/"world.js").read_bytes(), mime="application/javascript; charset=utf-8")
             if path == "/api/snapshot":
                 query=parse_qs(urlsplit(self.path).query)
                 unchanged=query.get("known",[None])[0]==store.active() and store.active() is not None
-                return self.send_data({"unchanged":unchanged,"world":None if unchanged else store.manifest(), "snapshots":store.snapshots(), "profiles":store.PROFILES,"hardware":store.hardware(), "used":store.used(), "budget":store.BUDGET, "free":free_space(), "root":str(store.ROOT), "reference":reference.status(), "job":jobs.status(), "sources":[{"id":s["id"],"label":s["label"],"quick":bool(s.get("quick"))} for s in acquisition.SOURCES]})
+                return self.send_data({"unchanged":unchanged,"world":None if unchanged else store.manifest(), "snapshots":store.snapshots(), "profiles":store.PROFILES,"hardware":store.hardware(), "used":store.used(), "budget":store.BUDGET, "free":free_space(), "root":str(store.ROOT), "reference":reference.status(), "detail":detail.manifest(), "spawn3d":store.project(*detail.SPAWN) if store.active() else None, "job":jobs.status(), "sources":[{"id":s["id"],"label":s["label"],"quick":bool(s.get("quick"))} for s in acquisition.SOURCES]})
             if path == "/api/job":
                 return self.send_data({"job":jobs.status()})
             if path == "/api/reference/chunk":
@@ -86,7 +103,7 @@ class Handler(BaseHTTPRequestHandler):
         if host not in (f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}") or (origin and origin != "http://"+host):
             return self.send_data({"error":"Local origin required"}, 403)
         route = urlsplit(self.path).path
-        if route not in ("/api/import","/api/nys/import","/api/snapshot/build","/api/snapshot/reference","/api/snapshot/control","/api/snapshot/activate") or self.headers.get("Content-Type") != "application/json":
+        if route not in ("/api/import","/api/nys/import","/api/snapshot/build","/api/snapshot/reference","/api/snapshot/detail","/api/snapshot/control","/api/snapshot/activate") or self.headers.get("Content-Type") != "application/json":
             return self.send_data({"error":"Unsupported request"}, 400)
         try:
             length=int(self.headers.get("Content-Length","0"))
@@ -102,6 +119,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_data({"job":jobs.control(body.get("action"))})
             except ValueError as e:
                 return self.send_data({"error":str(e)},409)
+        if route == "/api/snapshot/detail":
+            try:
+                jobs.spawn("detail")
+            except ValueError as e:
+                return self.send_data({"error":str(e)+". Use Pause, Resume or Cancel."},409)
+            return self.send_data({"job":jobs.status()},202)
         if route in ("/api/snapshot/build","/api/snapshot/reference"):
             try:
                 source=body.get("source")

@@ -1,7 +1,7 @@
 # ROC Bottom
 **It's all downhill from here.**
 
-A planned photorealistic, 1:1 open-world recreation of Rochester, NY and Monroe County, with original satirical humor. This repository currently contains **ROC Studio v0.5**, a lightweight geographic development prototype with a playable top-down street test. This is not the finished 3D game.
+A planned photorealistic, 1:1 open-world recreation of Rochester, NY and Monroe County, with original satirical humor. This repository currently contains **ROC Studio v0.6**, a lightweight geographic development prototype with a playable top-down street test and a 3D downtown walking test. This is not the finished 3D game.
 
 ## Run on Windows
 Install Python 3.10+ and Git if needed. Open PowerShell and run:
@@ -32,6 +32,20 @@ Close the app, run `powershell -ExecutionPolicy Bypass -File .\UPDATE.ps1`, and 
 
 Read [creative bible](docs/CREATIVE_BIBLE.md), [development roadmap](docs/ROADMAP.md) and [agent handoff](AGENTS.md). All map data is local; do not commit private assets or credentials. Map data © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). Check all source rights before distributing derived assets. The game will have original characters, content and local satire; no copied Rockstar assets.
 
+
+## 3D downtown (v0.6)
+
+In ROC Studio's Permanent world panel, press **Download downtown 3D detail** once (about 70 MB, a few minutes; resumable like every other job), then **Launch 3D downtown**. You walk a basic third-person character around downtown Rochester, starting at the Liberty Pole:
+
+- **Buildings** use OpenStreetMap footprints raised to heights measured from USGS 3DEP LiDAR (2018): 1,846 of 1,950 downtown buildings. Examples: Xerox Tower 133.7 m, Chase Tower ("The Metropolitan") 118.2 m, Legacy Tower 97.2 m. Buildings newer than the 2018 survey keep their OpenStreetMap estimate.
+- **Terrain** is the LiDAR ground surface on a 2 m grid, including the Genesee River gorge.
+- **Ground and roofs** are draped with New York State aerial photos (2022–2025, ~25 cm per pixel).
+- **Trees** stand where LiDAR found canopy (positions approximate).
+- **Facades are placeholders**: procedural brick, stone, concrete, glass and siding, not the real fronts of the buildings. Tall towers lean in aerial photos, so their roof imagery can be slightly offset.
+
+Controls: WASD walk, Shift run, Space jump, click then move the mouse to look, mouse wheel to zoom, R respawn, H hide help. A standard gamepad also works (left stick moves, right stick looks, the sprint button runs). Outside the downtown detail area the 3D view still streams the whole county with OpenStreetMap shapes and estimated heights. The 3D view runs in the browser with a bundled copy of three.js (MIT license, `vendor/`), so no internet is needed to play. The **Laptop** profile uses a 4 m terrain mesh and simpler trees; the **Workstation** profile doubles view distance and detail.
+
+The LiDAR is U.S. public domain. The state imagery is offered at no cost, but its redistribution terms have not been reviewed, so it stays in your local world folder and is never committed or exported. Command line: `py -3 world_acquire.py --job detail`. Set `ROC_LIDAR_DEPTH=11` before downloading for twice the LiDAR density (~220 MB; workstation).
 
 ## Permanent world snapshots (v0.5)
 

@@ -51,6 +51,20 @@ Real data, real providers. `download.geofabrik.de` reset every connection from t
 
 Not yet validated: the user's own laptop (home network, Windows Defender, a signed-in desktop session), RunOnce after an actual reboot, and GPU profiling on the RTX 3090 workstation.
 
+## Downtown 3D detail (v0.6)
+
+`world_detail.py`, job kind `detail` (same persistent job machinery: pause, resume, cancel and restart recovery). Area `AREAS['downtown']` = lon -77.6230…-77.5950, lat 43.1480…43.1650 → 90 chunks of 256 m.
+
+- **LiDAR**: USGS 3DEP `NY_FEMAR2_Central_3_2018` from the public Entwine Point Tile bucket (`s3-us-west-2.amazonaws.com/usgs-lidar-public`), EPSG:3857. Every octree node intersecting the area down to depth 10 (`ROC_LIDAR_DEPTH`, default; ~1.7 m spacing, 187 LAZ files, 5.8 M points, 46 MB). Each file is a resumable `downloader.download` and is verified by point count against the EPT hierarchy. Classes: 1 unclassified (buildings and vegetation together), 2 ground, 7/18 noise, 9 water, 17 bridge deck, 20 ignored ground; there is no building or vegetation class.
+- **Processing** on a 2 m grid in the world's UTM frame. Terrain = mean of ground/water returns, gaps (building interiors) filled by neighbour averaging. Building height = 90th percentile of the unclassified surface minus terrain inside the footprint shrunk by 1 m; base = 10th percentile of terrain under the footprint; fewer than two samples or under 2.5 m → keep the OSM estimate. Trees = tall unclassified returns (4–35 m) outside footprints buffered 2 m where ≥30% of pulses had multiple echoes (foliage; flat roofs missing from OSM return single echoes), thinned to one per 6 m cell.
+- **Aerial photos**: NYS ITS `orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer/export`, one 1024 px JPEG per chunk requested in EPSG:32618 so each image is exactly its chunk square (~25 cm/px). 90 requests, paced at 0.25 s.
+- **Output** `ROOT/detail/`: `detail.json` (sources, dates, counts, accuracy statements), `chunks/<size_x_y>.json` (terrain as base64 int16 centimetres relative to `elev_ref` 150 m, heights keyed by OSM feature ID `[height, base, 'lidar'|'osm']`, trees `[x, y, height, crown radius]`), `ortho/<size_x_y>.jpg`. Keyed by stable feature IDs, so it survives snapshot rebuilds; re-run to measure new buildings. Served by Studio at `/api/detail/chunk` and `/api/detail/ortho` (IDs validated).
+- **Client** `play3d.html` + `play3d.js` (ES module; `vendor/three.module.min.js` is three.js r187 bundled with esbuild). `world.js`'s `ChunkStream` streams chunks. Per chunk: terrain mesh with the photo, walls owned by the chunk containing each edge midpoint (no duplicates across chunks), roofs clipped to the chunk square (Sutherland–Hodgman + earcut) and UV-mapped into that chunk's photo, five procedural facade materials with per-building tint, instanced trees. Sun shadows follow the player. Character collision tests footprint polygons (with holes) at 9 points around a 0.35 m radius; movement uses fixed 1/30 s sub-steps so speed is real-time at low frame rates; the camera pulls in front of walls.
+
+Validated December 2, 2026 (Linux container, real data, headless Chromium with SwiftShader software rendering, so frame rates are not representative of a GPU): detail job 267 s cold, 18 s re-measure from cache; 1,846 / 1,950 buildings measured; 39,054 trees; terrain 117.9–166.4 m. Spot checks against published heights: Xerox Tower 133.7 m (published ~135 m), Chase Tower 118.2 m (~120 m), Legacy Tower 97.2 m (~94 m), Five Star Bank Plaza 89.7 m (~86 m). Browser: spawn on East Main Street, 25 chunks with LiDAR and photos, 446 k triangles and ~180 draw calls on the Laptop profile, 0 external requests, 0 page errors. Deterministic movement test: walk 2.1 m/s, run 6.2 m/s, jump 1.0 m, running 20 s at One East Avenue stops at its wall. Not yet measured: real frame rate on the laptop's integrated GPU or the RTX 3090.
+
+Known limitations: facades are procedural placeholders; the 2018 LiDAR predates newer buildings; aerial photos lean on tall towers and contain baked-in shadows; the ground photo is soft at eye level; flat roofs only (no roof shapes); no interiors, traffic or pedestrians; trees are generic shapes.
+
 ## Source coverage and rights
 
 | Source | Current handling |
@@ -58,7 +72,8 @@ Not yet validated: the user's own laptop (home network, Windows Defender, a sign
 | Geofabrik OSM New York | Bulk acquisition and extraction, ODbL attribution |
 | NYS GIS building footprints | Existing bounded reference layer and county ZIP acquisition using NYS overview metadata; separate provenance, no automatic licensing assumption |
 | Monroe County GIS | Candidate for boundary/road/parcel comparisons. County footprint service is documented at https://maps.monroecounty.gov/server/rest/services/BaseLayers/Base_Layers/MapServer/5; rights and bulk endpoints need verification |
-| NYS orthophotos and LiDAR, USGS 3DEP | Candidate for terrain and roof evidence; NYS documents a bulk FTP archive at https://gis.ny.gov/lidar. Validate dataset terms and dates |
+| USGS 3DEP LiDAR (NY FEMA R2 Central 3, 2018) | Integrated for downtown heights, terrain and trees; public domain |
+| NYS orthoimagery (2022–2025) | Integrated for downtown ground and roof textures as a local reference cache; offered at no cost, redistribution not reviewed, never committed or exported |
 | Authorized street imagery and original photos | Candidate only; no imagery acquisition implemented |
 
 The pipeline retains reported heights and tags, separates estimated height from mapped footprint, and explicitly marks facade, roof, terrain and textures unknown. Source data may be stale or inconsistent. Building parts, address reconciliation, bridge elevation, exact relation-member deduplication, verified height/facade/material research and licensing review are future work.

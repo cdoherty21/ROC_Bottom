@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ROC Bottom | 3D Downtown</title><style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#0d1114;color:#e9ecee;font:14px system-ui,sans-serif;overflow:hidden}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+.panel{position:fixed;background:#11191dcc;border:1px solid #41515a;border-radius:8px;padding:10px 14px;backdrop-filter:blur(4px)}
+#hud{top:12px;left:12px;max-width:360px}#hud h1{margin:0;font-size:18px;letter-spacing:2px}#hud small{color:#a1afb6}#where{color:#d1ed87;font-weight:700;margin-top:6px}#stats{color:#a1afb6;font-size:12px;margin-top:2px;font-variant-numeric:tabular-nums}
+#nav{top:12px;right:12px;display:flex;gap:8px}#nav a{color:#e8ecee;background:#28343c;border:1px solid #40535e;padding:7px 11px;border-radius:6px;text-decoration:none}
+#news{bottom:30px;left:12px;right:12px;padding:8px 12px}#sources{position:fixed;bottom:6px;left:12px;right:12px;font-size:11px;color:#c3ccd2;text-shadow:0 1px 2px #000}
+#help{top:120px;left:12px;font-size:13px;line-height:1.6}#help[hidden],#loading[hidden],#detailHint[hidden]{display:none}
+#loading{inset:0;position:fixed;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0d1114;z-index:3}#loading a{color:#b3db7a}
+#detailHint{top:120px;right:12px;max-width:300px;font-size:13px}kbd{background:#28343c;border:1px solid #40535e;border-radius:4px;padding:0 5px}
+</style></head><body>
+<canvas id="view" aria-label="3D downtown Rochester with a walking character"></canvas>
+<div id="hud" class="panel"><h1>ROC BOTTOM</h1><small>3D downtown test · It's all downhill from here.</small><div id="where">Loading downtown…</div><div id="stats"></div></div>
+<div id="nav" class="panel"><a href="/play">2D street test</a><a href="/">ROC Studio</a></div>
+<div id="help" class="panel"><kbd>WASD</kbd> walk · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump<br>Click, then move the mouse to look · wheel to zoom<br><kbd>R</kbd> respawn · <kbd>H</kbd> hide help · gamepad supported</div>
+<div id="detailHint" class="panel" hidden>Showing OpenStreetMap shapes only. In ROC Studio press <b>Download downtown 3D detail</b> for real LiDAR building heights, terrain, trees and aerial photos.</div>
+<div id="news" class="panel">ROC 585 FM — Downtown is open. Watch for the pothole near the Liberty Pole; it has seniority.</div>
+<div id="sources"></div>
+<div id="loading"><h2>Loading downtown Rochester…</h2><p class="muted">Streaming local chunks — no internet needed.</p></div>
+<script src="/world.js"></script><script src="/controls.js"></script><script type="module" src="/play3d.js"></script>
+</body></html>

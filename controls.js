@@ -78,3 +78,4 @@ const ROCControls = (() => {
   return {Input,label,tokens,names,defaults,ranges,presets,conflicts,shape};
 })();
 if(typeof module!=='undefined')module.exports=ROCControls;
+if(typeof window!=='undefined')window.ROCControls=ROCControls; // for ES-module pages (play3d.js)

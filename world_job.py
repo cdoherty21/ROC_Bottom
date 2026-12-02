@@ -201,7 +201,7 @@ class Reporter:
     def __call__(self, phase, *values, **info):
         """Legacy-compatible ``progress(phase, current, total)`` plus download status dicts."""
         self.check()
-        step = STEP_OF.get(phase)
+        step = DETAIL_STEP.get(phase) if self.kind == 'detail' else STEP_OF.get(phase)
         update = {'phase': phase, 'state': 'running', 'current': list(values), 'speed_bps': 0, 'eta_s': None,
                   'error': None, 'hint': None, 'next_retry_at': None}
         if step is not None:
@@ -243,8 +243,11 @@ class Reporter:
 
 STEPS = {'county': ['Check source', 'Download extract', 'Verify integrity', 'Find county boundary', 'Reconstruct features',
                     'Index chunks', 'Validate and activate'],
-         'reference': ['Check source', 'Download archive', 'Verify archive']}
+         'reference': ['Check source', 'Download archive', 'Verify archive'],
+         'detail': ['List LiDAR tiles', 'Download LiDAR', 'Download aerial photos', 'Measure terrain and buildings', 'Save 3D detail']}
 BYTE_PHASES = ('downloading', 'NYS reference download', 'verifying download')
+DETAIL_STEP = {'listing LiDAR tiles': 0, 'downloading LiDAR': 1, 'downloading aerial photos': 2, 'measuring terrain and buildings': 3,
+               'filling terrain gaps': 3, 'measuring buildings': 3, 'detail ready': 4}
 STEP_OF = {'checking source': 0, 'contacting provider': 0, 'downloading': 1, 'waiting to retry': 1, 'verifying download': 2,
            'download verified': 2, 'finding county boundary': 3, 'extracting': 4, 'scanning extract': 4, 'resuming committed features': 4,
            'reconstructing': 4, 'validating features': 5, 'indexing chunks': 5, 'activating snapshot': 6, 'already current': 6,
@@ -270,6 +273,7 @@ def run_worker(kind, pbf=None, source=None):
 def _worker(kind, pbf, source):
     import world_acquire as acquisition
     import world_reference as reference
+    import world_detail as detail
     from downloader import DownloadError, _backoff, Policy
     if desired() == 'cancel':
         set_desired('run')
@@ -283,7 +287,12 @@ def _worker(kind, pbf, source):
     try:
         while True:
             try:
-                if kind == 'reference':
+                if kind == 'detail':
+                    meta = detail.acquire(reporter, control=reporter.control, on_status=reporter.download_status, lock=False)
+                    reporter.finish('complete', phase='3D detail ready', error=None, hint=None,
+                                    result={'measured': meta['stats']['measured'], 'buildings': meta['stats']['buildings'],
+                                            'trees': meta['stats']['trees']})
+                elif kind == 'reference':
                     record = reference.acquire(reporter, control=reporter.control, on_status=reporter.download_status, lock=False)
                     reporter.finish('complete', phase='NYS reference ready', error=None, hint=None,
                                     result={'feature_count': record.get('feature_count')})

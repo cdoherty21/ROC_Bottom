@@ -1,0 +1,506 @@
+// ROC Bottom 3D street test: streamed county chunks + downtown LiDAR/aerial detail, third-person character.
+// World coordinates are metres east (x) / north (y) of the ROC origin; Three.js uses x east, y up, z south.
+import * as THREE from '/vendor/three.module.min.js';
+
+const $ = id => document.getElementById(id);
+const qs = new URLSearchParams(location.search);
+const ChunkStream = window.ChunkStream, ROCControls = window.ROCControls;
+const NEWS = [
+  'ROC 585 FM — Downtown now available in three dimensions. The potholes are, regrettably, also three dimensional.',
+  'ROC 585 FM — Weather: lake-effect shadows expected between the tall buildings and your plans for the day.',
+  'ROC 585 FM — The Inner Loop would like everyone to know it was filled in, not forgotten.',
+  'ROC 585 FM — Reminder: Main Street is longer on foot than it looked from the parking ramp.',
+  'ROC 585 FM — A pigeon has been elected to the Downtown Revitalization Committee. Turnout was high.'];
+
+// ---------------------------------------------------------------------------
+// Renderer, scene, lighting
+
+const canvas = $('view');
+const profileName = qs.get('profile') || 'Laptop';
+const QUALITY = profileName === 'Workstation'
+  ? {radius: 4, max_chunks: 81, ram_mb: 512, shadow: 4096, pixelRatio: 2, shadowSpan: 220, trees: true, terrainStep: 1, treeDetail: 1}
+  : {radius: 2, max_chunks: 25, ram_mb: 160, shadow: 2048, pixelRatio: 1.5, shadowSpan: 140, trees: true, terrainStep: 2, treeDetail: 0};
+if (qs.get('trees') === '0') QUALITY.trees = false;
+const renderer = new THREE.WebGLRenderer({canvas, antialias: true, powerPreference: 'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, QUALITY.pixelRatio));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+
+const scene = new THREE.Scene();
+const viewDistance = QUALITY.radius * 256 + 160;
+const HAZE = new THREE.Color(0xc9d6e2);
+scene.fog = new THREE.Fog(HAZE, viewDistance * 0.45, viewDistance);
+const camera = new THREE.PerspectiveCamera(60, 1, 0.1, viewDistance + 400);
+
+// Sky dome with a vertical gradient (horizon haze to deep blue).
+const sky = new THREE.Mesh(new THREE.SphereGeometry(viewDistance + 200, 32, 16), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false,
+  uniforms: {top: {value: new THREE.Color(0x4a7fc0)}, bottom: {value: HAZE}},
+  vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: 'uniform vec3 top; uniform vec3 bottom; varying vec3 p; void main(){ float t = clamp(p.y*1.6+0.05,0.0,1.0); gl_FragColor = vec4(mix(bottom, top, pow(t,0.7)),1.0); }'}));
+sky.renderOrder = -1;
+scene.add(sky);
+
+scene.add(new THREE.HemisphereLight(0xd6e6ff, 0x6d6152, 1.1));
+const sun = new THREE.DirectionalLight(0xfff1dc, 2.6);
+const SUN_DIR = new THREE.Vector3(-0.45, 0.8, 0.4).normalize(); // afternoon sun from the south-west
+sun.castShadow = true;
+sun.shadow.mapSize.set(QUALITY.shadow, QUALITY.shadow);
+const sc = sun.shadow.camera;
+sc.left = sc.bottom = -QUALITY.shadowSpan; sc.right = sc.top = QUALITY.shadowSpan; sc.near = 1; sc.far = 900;
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
+scene.add(sun, sun.target);
+
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(canvas);
+
+// ---------------------------------------------------------------------------
+// Procedural facade textures (one window bay x one storey per tile). Placeholders, not real facades.
+
+function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909)) >>> 0) / 4294967296; }
+function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h >>> 0; }
+
+function facadeTexture(style) {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d'), r = rng(hash(style));
+  const fill = (col, x, y, w, h) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  const noise = (base, amp, n = 900) => { for (let i = 0; i < n; i++) { const v = (r() - 0.5) * amp; g.fillStyle = `rgba(${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${Math.abs(v)})`; g.fillRect(r() * 128, r() * 128, 2, 2); } };
+  if (style === 'glass') {
+    const grd = g.createLinearGradient(0, 0, 0, 128); grd.addColorStop(0, '#7f97ad'); grd.addColorStop(1, '#4b6175');
+    fill(grd, 0, 0, 128, 128); fill('#a9b6bf', 0, 0, 128, 6); fill('#a9b6bf', 0, 0, 5, 128); fill('#6b7c88', 62, 0, 3, 128);
+  } else if (style === 'concrete') {
+    fill('#b9b5ab', 0, 0, 128, 128); noise('#000', 0.08); fill('#3b4652', 14, 30, 100, 64); fill('#8b949b', 14, 30, 100, 4); fill('#a8a49a', 0, 108, 128, 20);
+  } else if (style === 'stone') {
+    fill('#cdbb98', 0, 0, 128, 128); noise('#000', 0.1); fill('#e2d6bc', 22, 18, 84, 8); fill('#2f3a44', 30, 26, 68, 78); fill('#e2d6bc', 30, 26, 68, 4); fill('#e2d6bc', 62, 26, 4, 78);
+  } else if (style === 'brick') {
+    fill('#8e4a36', 0, 0, 128, 128);
+    for (let y = 0; y < 128; y += 8) for (let x = (y / 8) % 2 ? -8 : 0; x < 128; x += 16) { g.fillStyle = `hsl(${12 + r() * 8},${38 + r() * 12}%,${30 + r() * 10}%)`; g.fillRect(x + 1, y + 1, 14, 6); }
+    fill('#d8cfc0', 30, 22, 68, 6); fill('#2c3237', 34, 28, 60, 72); fill('#d8cfc0', 34, 28, 60, 4); fill('#d8cfc0', 62, 28, 4, 72); fill('#cfc4b2', 28, 100, 72, 6);
+  } else { // house siding
+    fill('#d9d4c7', 0, 0, 128, 128); for (let y = 0; y < 128; y += 9) fill('rgba(0,0,0,0.09)', 0, y, 128, 2);
+    fill('#f2efe8', 36, 30, 56, 62); fill('#36414a', 42, 36, 44, 50); fill('#f2efe8', 62, 36, 4, 50);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy;
+  return t;
+}
+const STYLES = ['glass', 'concrete', 'stone', 'brick', 'house'];
+const BAY = {glass: [3.0, 3.8], concrete: [4.0, 3.8], stone: [3.6, 4.0], brick: [3.4, 3.6], house: [4.5, 3.0]};
+const FACADE = Object.fromEntries(STYLES.map(s => [s, new THREE.MeshStandardMaterial({
+  map: facadeTexture(s), vertexColors: true, roughness: s === 'glass' ? 0.25 : 0.9, metalness: s === 'glass' ? 0.35 : 0.0})]));
+const ROOF_PLAIN = new THREE.MeshStandardMaterial({color: 0x77736c, roughness: 0.95});
+const GROUND_PLAIN = new THREE.MeshStandardMaterial({color: 0x6f7d5d, roughness: 1});
+const ROAD = new THREE.MeshStandardMaterial({color: 0x4a4d50, roughness: 0.95});
+const WATER = new THREE.MeshStandardMaterial({color: 0x3d6378, roughness: 0.2, metalness: 0.1});
+const PARK = new THREE.MeshStandardMaterial({color: 0x587a46, roughness: 1});
+const TRUNK = new THREE.MeshStandardMaterial({color: 0x5a4632, roughness: 1});
+const CROWN = new THREE.MeshStandardMaterial({color: 0xffffff, roughness: 0.95, flatShading: true});
+const crownGeo = new THREE.IcosahedronGeometry(1, QUALITY.treeDetail), trunkGeo = new THREE.CylinderGeometry(0.12, 0.18, 1, 6);
+trunkGeo.translate(0, 0.5, 0);
+
+function styleFor(f, height) {
+  const t = f.tags || {}, h = hash(f.id);
+  if (['house', 'detached', 'semidetached_house', 'garage', 'shed', 'residential'].includes(t.building) && height < 13) return 'house';
+  if (height > 45) return h % 3 ? 'glass' : 'concrete';
+  if (height > 18) return ['stone', 'concrete', 'brick', 'glass'][h % 4];
+  return ['brick', 'brick', 'stone', 'concrete'][h % 4];
+}
+function tint(f) {
+  const c = new THREE.Color(1, 1, 1);
+  const named = f.tags?.['building:colour'] || f.color;
+  if (named) { try { c.set(named); c.lerp(new THREE.Color(1, 1, 1), 0.35); } catch { /* unknown colour name */ } }
+  const v = 0.86 + (hash(f.id) % 1000) / 1000 * 0.22;
+  return c.multiplyScalar(v);
+}
+
+// ---------------------------------------------------------------------------
+// Geometry helpers
+
+function ringArea(r) { let a = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += (r[j][0] - r[i][0]) * (r[j][1] + r[i][1]); return a / 2; }
+function openRing(r) { const out = r.slice(); if (out.length > 1 && out[0][0] === out.at(-1)[0] && out[0][1] === out.at(-1)[1]) out.pop(); return out; }
+function rings(f) {
+  const g = f.geometry;
+  const raw = g?.type === 'Polygon' ? g.coordinates : [f.points];
+  return raw.map(openRing).filter(r => r.length >= 3).map((r, i) => {
+    const ccw = ringArea(r) > 0; // outer rings counter-clockwise, holes clockwise
+    return (i === 0) === ccw ? r : r.slice().reverse();
+  });
+}
+function clipRing(ring, x0, y0, x1, y1) { // Sutherland–Hodgman against an axis-aligned rectangle
+  let out = ring;
+  const edges = [[p => p[0] >= x0, (a, b) => { const t = (x0 - a[0]) / (b[0] - a[0]); return [x0, a[1] + t * (b[1] - a[1])]; }],
+    [p => p[0] <= x1, (a, b) => { const t = (x1 - a[0]) / (b[0] - a[0]); return [x1, a[1] + t * (b[1] - a[1])]; }],
+    [p => p[1] >= y0, (a, b) => { const t = (y0 - a[1]) / (b[1] - a[1]); return [a[0] + t * (b[0] - a[0]), y0]; }],
+    [p => p[1] <= y1, (a, b) => { const t = (y1 - a[1]) / (b[1] - a[1]); return [a[0] + t * (b[0] - a[0]), y1]; }]];
+  for (const [inside, cut] of edges) {
+    const input = out; out = [];
+    for (let i = 0; i < input.length; i++) {
+      const cur = input[i], prev = input[(i + input.length - 1) % input.length];
+      if (inside(cur)) { if (!inside(prev)) out.push(cut(prev, cur)); out.push(cur); }
+      else if (inside(prev)) out.push(cut(prev, cur));
+    }
+    if (!out.length) break;
+  }
+  return out;
+}
+class Builder { // accumulates non-indexed triangles with normals, uvs and colours
+  constructor() { this.p = []; this.n = []; this.uv = []; this.c = []; }
+  tri(a, b, c, na, uva, uvb, uvc, col) {
+    this.p.push(...a, ...b, ...c); this.n.push(...na, ...na, ...na); this.uv.push(...uva, ...uvb, ...uvc);
+    if (col) this.c.push(col.r, col.g, col.b, col.r, col.g, col.b, col.r, col.g, col.b);
+  }
+  geometry() {
+    if (!this.p.length) return null;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
+    if (this.c.length) g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
+    g.computeBoundingSphere();
+    return g;
+  }
+}
+const V = (x, y, h) => [x, h, -y];
+
+// ---------------------------------------------------------------------------
+// Terrain (LiDAR grid where downtown detail exists, flat elsewhere)
+
+const terrains = new Map(); // chunk id -> {x0,y0,grid,n,h:Float32Array}
+function decodeTerrain(d) {
+  const bin = atob(d.terrain_cm), buf = new ArrayBuffer(bin.length), u8 = new Uint8Array(buf);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  const cm = new Int16Array(buf), h = new Float32Array(cm.length);
+  for (let i = 0; i < cm.length; i++) h[i] = cm[i] / 100;
+  return {x0: d.origin[0], y0: d.origin[1], grid: d.grid, n: d.n, h};
+}
+let fallbackGround = 2; // flat height outside the LiDAR area (metres above ELEV_REF), set from detail data
+function groundAt(x, y) {
+  const s = world.size, t = terrains.get(`${s}:${Math.floor(x / s)}:${Math.floor(y / s)}`);
+  if (!t) return fallbackGround;
+  const fx = Math.min(t.n - 1.001, Math.max(0, (x - t.x0) / t.grid)), fy = Math.min(t.n - 1.001, Math.max(0, (y - t.y0) / t.grid));
+  const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, n = t.n, H = t.h;
+  return (H[j * n + i] * (1 - u) + H[j * n + i + 1] * u) * (1 - v) + (H[(j + 1) * n + i] * (1 - u) + H[(j + 1) * n + i + 1] * u) * v;
+}
+
+// ---------------------------------------------------------------------------
+// Chunk meshes
+
+const loader = new THREE.TextureLoader();
+const chunks = new Map(); // id -> {group, colliders, ready}
+let world = null, stream = null, detail = null, detailSet = new Set();
+
+async function detailFor(id) {
+  if (!detailSet.has(id)) return {data: null, texture: null};
+  const [data, texture] = await Promise.all([
+    fetch('/api/detail/chunk?id=' + encodeURIComponent(id)).then(r => r.ok ? r.json() : null).catch(() => null),
+    loader.loadAsync('/api/detail/ortho?id=' + encodeURIComponent(id)).catch(() => null)]);
+  if (texture) { texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = anisotropy; texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping; }
+  return {data, texture};
+}
+
+function buildChunk(id, features, d) {
+  const [size, cx, cy] = id.split(':').map(Number), x0 = cx * size, y0 = cy * size, x1 = x0 + size, y1 = y0 + size;
+  const group = new THREE.Group(); group.name = id;
+  const disposables = [];
+  const add = (geo, mat, cast = true, receive = true) => { if (!geo) return; const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = receive; group.add(m); disposables.push(geo); return m; };
+  const terrain = d.data ? decodeTerrain(d.data) : null;
+  if (terrain) terrains.set(id, terrain);
+  const photo = d.texture ? new THREE.MeshStandardMaterial({map: d.texture, roughness: 0.92}) : null;
+  if (photo) disposables.push(photo, d.texture);
+  const uvOf = (x, y) => [(x - x0) / size, (y - y0) / size];
+  // Ground
+  if (terrain) {
+    // Laptop: every 2nd LiDAR sample (4 m mesh); collision still uses the full 2 m grid.
+    const step = QUALITY.terrainStep, n = Math.floor((terrain.n - 1) / step) + 1, g = terrain.grid * step, H = terrain.h, N = terrain.n;
+    const pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2), idx = [];
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i, x = x0 + i * g, y = y0 + j * g; pos.set(V(x, y, H[j * step * N + i * step]), k * 3); uv.set(uvOf(x, y), k * 2); }
+    for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; idx.push(a, a + 1, a + n + 1, a, a + n + 1, a + n); }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.setIndex(idx); geo.computeVertexNormals(); geo.computeBoundingSphere();
+    add(geo, photo || GROUND_PLAIN, false, true);
+  } else {
+    const b = new Builder(), up = [0, 1, 0], h = fallbackGround;
+    b.tri(V(x0, y0, h), V(x1, y0, h), V(x1, y1, h), up, [0, 0], [1, 0], [1, 1]); b.tri(V(x0, y0, h), V(x1, y1, h), V(x0, y1, h), up, [0, 0], [1, 1], [0, 1]);
+    add(b.geometry(), photo || GROUND_PLAIN, false, true);
+    // Without aerial photos, draw roads, water and parks so the ground reads as a city.
+    const roads = new Builder(), water = new Builder(), parks = new Builder();
+    for (const f of features) {
+      if (f.kind === 'road' && f.points.length > 1) {
+        const hw = f.tags?.highway, w = ['motorway', 'trunk', 'primary'].includes(hw) ? 7 : ['secondary', 'tertiary'].includes(hw) ? 5.5 : ['footway', 'path', 'cycleway', 'steps'].includes(hw) ? 1.6 : 3.5;
+        for (let i = 1; i < f.points.length; i++) {
+          const [ax, ay] = f.points[i - 1], [bx, by] = f.points[i], mx = (ax + bx) / 2, my = (ay + by) / 2;
+          if (mx < x0 || mx >= x1 || my < y0 || my >= y1) continue;
+          const L = Math.hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / L * w, ny = (bx - ax) / L * w, z = h + 0.04;
+          roads.tri(V(ax + nx, ay + ny, z), V(ax - nx, ay - ny, z), V(bx - nx, by - ny, z), up, [0, 0], [1, 0], [1, 1]);
+          roads.tri(V(ax + nx, ay + ny, z), V(bx - nx, by - ny, z), V(bx + nx, by + ny, z), up, [0, 0], [1, 1], [0, 1]);
+        }
+      } else if ((f.kind === 'water' || f.kind === 'vegetation') && f.geometry?.type === 'Polygon') {
+        const target = f.kind === 'water' ? water : parks, rs = rings(f).map(r => clipRing(r, x0, y0, x1, y1)).filter(r => r.length >= 3);
+        if (rs.length) fillPolygon(target, rs, h + (f.kind === 'water' ? 0.02 : 0.03), () => [0, 0]);
+      }
+    }
+    add(roads.geometry(), ROAD, false, true); add(water.geometry(), WATER, false, true); add(parks.geometry(), PARK, false, true);
+  }
+  // Buildings: walls owned by the chunk containing each edge midpoint; roofs clipped to the chunk square.
+  const walls = Object.fromEntries(STYLES.map(s => [s, new Builder()])), roofs = new Builder(), colliders = [];
+  const heights = d.data?.heights || {};
+  for (const f of features) {
+    if (f.kind !== 'building') continue;
+    const rs = rings(f); if (!rs.length) continue;
+    const m = heights[f.id];
+    const height = m?.[0] ?? f.height_m ?? 6;
+    const base = m ? m[1] : groundAt(rs[0][0][0], rs[0][0][1]);
+    const top = base + height, bottom = base - 4; // walls continue below grade so slopes never show a gap
+    const style = styleFor(f, height), [bw, bh] = BAY[style], col = tint(f), wb = walls[style];
+    for (const r of rs) {
+      let run = 0;
+      for (let i = 0; i < r.length; i++) {
+        const a = r[i], b = r[(i + 1) % r.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+        if (L > 0.01 && mx >= x0 && mx < x1 && my >= y0 && my < y1) {
+          const nrm = [(b[1] - a[1]) / L, 0, (b[0] - a[0]) / L], u0 = run / bw, u1 = (run + L) / bw, v0 = (bottom - base) / bh, v1 = height / bh;
+          wb.tri(V(a[0], a[1], bottom), V(b[0], b[1], bottom), V(b[0], b[1], top), nrm, [u0, v0], [u1, v0], [u1, v1], col);
+          wb.tri(V(a[0], a[1], bottom), V(b[0], b[1], top), V(a[0], a[1], top), nrm, [u0, v0], [u1, v1], [u0, v1], col);
+        }
+        run += L;
+      }
+    }
+    const clipped = rs.map(r => clipRing(r, x0, y0, x1, y1)).filter(r => r.length >= 3);
+    if (clipped.length && ringArea(clipped[0]) > 0.05) fillPolygon(roofs, clipped, top, uvOf);
+    colliders.push({f, rings: rs, box: bbox(rs[0]), top, base});
+  }
+  for (const s of STYLES) add(walls[s].geometry(), FACADE[s], true, true);
+  add(roofs.geometry(), photo || ROOF_PLAIN, true, true);
+  // Trees from LiDAR canopy (positions approximate, species unknown).
+  const trees = QUALITY.trees ? (d.data?.trees || []) : [];
+  if (trees.length) {
+    const crowns = new THREE.InstancedMesh(crownGeo, CROWN, trees.length), trunks = new THREE.InstancedMesh(trunkGeo, TRUNK, trees.length);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
+    trees.forEach(([x, y, h, r], i) => {
+      const g = groundAt(x, y), crownH = Math.max(2, h * 0.55), rr = rng(hash(id + i));
+      p.set(x, g + h - crownH / 2, -y); s.set(r, crownH / 2, r); m.compose(p, q, s); crowns.setMatrixAt(i, m);
+      c.setHSL(0.24 + rr() * 0.08, 0.35 + rr() * 0.2, 0.22 + rr() * 0.1); crowns.setColorAt(i, c);
+      p.set(x, g, -y); s.set(1, h - crownH * 0.8, 1); m.compose(p, q, s); trunks.setMatrixAt(i, m);
+    });
+    crowns.castShadow = trunks.castShadow = true; crowns.receiveShadow = true;
+    crowns.computeBoundingSphere(); trunks.computeBoundingSphere();
+    group.add(crowns, trunks);
+  }
+  scene.add(group);
+  return {group, colliders, disposables, detail: !!d.data, photo: !!d.texture};
+}
+
+function fillPolygon(builder, rs, h, uvOf) {
+  const contour = rs[0].map(p => new THREE.Vector2(p[0], p[1])), holes = rs.slice(1).map(r => r.map(p => new THREE.Vector2(p[0], p[1])));
+  let faces; try { faces = THREE.ShapeUtils.triangulateShape(contour, holes); } catch { return; }
+  const all = [...contour, ...holes.flat()], up = [0, 1, 0];
+  for (let [a, b, c] of faces) {
+    const A = all[a], B = all[b], C = all[c];
+    if ((B.x - A.x) * (C.y - A.y) - (C.x - A.x) * (B.y - A.y) < 0) [b, c] = [c, b]; // counter-clockwise in map view faces up
+    const P = [all[a], all[b], all[c]];
+    builder.tri(V(P[0].x, P[0].y, h), V(P[1].x, P[1].y, h), V(P[2].x, P[2].y, h), up, uvOf(P[0].x, P[0].y), uvOf(P[1].x, P[1].y), uvOf(P[2].x, P[2].y));
+  }
+}
+function bbox(r) { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (const [x, y] of r) { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); } return [a, b, c, d]; }
+function disposeChunk(id) {
+  const c = chunks.get(id); if (!c) return;
+  if (c.group) { scene.remove(c.group); c.group.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); for (const d of c.disposables) d.dispose(); }
+  terrains.delete(id); chunks.delete(id);
+}
+
+let building = 0;
+function syncChunks() {
+  if (!stream) return;
+  for (const id of [...chunks.keys()]) if (!stream.cache.has(id)) disposeChunk(id);
+  for (const [id, data] of stream.cache) {
+    if (chunks.has(id) || building >= 2) continue;
+    chunks.set(id, {pending: true});
+    building++;
+    detailFor(id).then(d => {
+      if (!stream.cache.has(id)) { chunks.delete(id); if (d.texture) d.texture.dispose(); return; }
+      chunks.set(id, buildChunk(id, data.features, d));
+    }).catch(e => { console.error(e); chunks.delete(id); }).finally(() => { building--; });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Character
+
+function makeCharacter() {
+  const skin = new THREE.MeshStandardMaterial({color: 0xc99a78, roughness: 0.8});
+  const shirt = new THREE.MeshStandardMaterial({color: 0x2f6f5e, roughness: 0.85}); // ROC Bottom green
+  const pants = new THREE.MeshStandardMaterial({color: 0x2c3442, roughness: 0.9});
+  const shoe = new THREE.MeshStandardMaterial({color: 0x1d1d1f, roughness: 0.6});
+  const hair = new THREE.MeshStandardMaterial({color: 0x3a2a1d, roughness: 0.9});
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const part = (geo, mat, x, y, z, parent = body) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
+  const limb = (x, y, len, w, mat, footMat) => {
+    const pivot = new THREE.Group(); pivot.position.set(x, y, 0); body.add(pivot);
+    const geo = new THREE.CapsuleGeometry(w, len - 2 * w, 4, 8); geo.translate(0, -len / 2, 0); part(geo, mat, 0, 0, 0, pivot);
+    if (footMat) part(new THREE.BoxGeometry(0.13, 0.08, 0.26), footMat, 0, -len + 0.02, -0.06, pivot);
+    return pivot;
+  };
+  part(new THREE.CapsuleGeometry(0.2, 0.42, 4, 10), shirt, 0, 1.22, 0).scale.set(1.08, 1, 0.68);
+  part(new THREE.CylinderGeometry(0.06, 0.07, 0.1, 8), skin, 0, 1.56, 0);
+  part(new THREE.SphereGeometry(0.12, 16, 12), skin, 0, 1.7, 0);
+  part(new THREE.SphereGeometry(0.125, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), hair, 0, 1.72, 0.01);
+  const legL = limb(-0.1, 0.9, 0.9, 0.075, pants, shoe), legR = limb(0.1, 0.9, 0.9, 0.075, pants, shoe);
+  const armL = limb(-0.29, 1.45, 0.68, 0.055, shirt), armR = limb(0.29, 1.45, 0.68, 0.055, shirt);
+  part(new THREE.SphereGeometry(0.055, 8, 6), skin, 0, -0.68, 0, armL); part(new THREE.SphereGeometry(0.055, 8, 6), skin, 0, -0.68, 0, armR);
+  scene.add(root);
+  return {root, body, legL, legR, armL, armR};
+}
+const hero = makeCharacter();
+const me = {x: 0, y: 0, z: 0, vz: 0, heading: 0, speed: 0, phase: 0, grounded: true, ready: false};
+const RADIUS = 0.35;
+
+function colliderHit(x, y, z) {
+  for (const c of chunks.values()) {
+    if (!c.colliders) continue;
+    for (const b of c.colliders) {
+      const [a, bb, cc, d] = b.box;
+      if (x < a - RADIUS || x > cc + RADIUS || y < bb - RADIUS || y > d + RADIUS || z > b.top - 0.2) continue;
+      for (let k = 0; k < 9; k++) {
+        const px = k ? x + Math.cos(k * Math.PI / 4) * RADIUS : x, py = k ? y + Math.sin(k * Math.PI / 4) * RADIUS : y;
+        if (insideRing(px, py, b.rings[0]) && !b.rings.slice(1).some(r => insideRing(px, py, r))) return true;
+      }
+    }
+  }
+  return false;
+}
+function insideRing(x, y, p) { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[i], b = p[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
+function loaded(x, y) { const s = world.size; const c = chunks.get(`${s}:${Math.floor(x / s)}:${Math.floor(y / s)}`); return !!c?.group; }
+
+// ---------------------------------------------------------------------------
+// Input: keyboard + mouse (pointer lock) + standard gamepad via ROCControls
+
+const keys = new Set();
+addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (['w', 'a', 's', 'd', ' ', 'shift', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); keys.add(k); } if (k === 'r' && !e.repeat) respawn(); if (k === 'h' && !e.repeat) $('help').hidden = !$('help').hidden; });
+addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+addEventListener('blur', () => keys.clear());
+const cam = {yaw: Math.PI, pitch: 0.28, dist: 7};
+canvas.addEventListener('click', () => { if (document.pointerLockElement !== canvas) canvas.requestPointerLock?.(); });
+addEventListener('mousemove', e => { if (document.pointerLockElement === canvas) { cam.yaw -= e.movementX * 0.0028; cam.pitch = Math.max(-0.35, Math.min(1.35, cam.pitch + e.movementY * 0.0024)); } });
+canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(2.5, Math.min(60, cam.dist * Math.exp(e.deltaY * 0.001))); }, {passive: false});
+const input = ROCControls ? new ROCControls.Input(window.localStorage) : null;
+
+function update(dt) {
+  if (!me.ready) return;
+  input?.poll(navigator.getGamepads?.(), 'walk');
+  const pad = name => input ? input.value('walk', name) : 0;
+  cam.yaw -= (pad('cameraRight') - pad('cameraLeft')) * dt * 2.4;
+  cam.pitch = Math.max(-0.35, Math.min(1.35, cam.pitch + (pad('cameraDown') - pad('cameraUp')) * dt * 1.6));
+  let fx = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0) + pad('right') - pad('left');
+  let fy = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0) + pad('forward') - pad('backward');
+  const mag = Math.min(1, Math.hypot(fx, fy));
+  const run = keys.has('shift') || pad('sprint') > 0.5;
+  const target = mag * (run ? 6.2 : 2.1);
+  me.speed += (target - me.speed) * Math.min(1, dt * 8);
+  if (mag > 0.05) {
+    // Camera-relative movement: forward is where the camera looks.
+    const fwd = [-Math.sin(cam.yaw), Math.cos(cam.yaw)], right = [Math.cos(cam.yaw), Math.sin(cam.yaw)];
+    const dx = fwd[0] * fy + right[0] * fx, dy = fwd[1] * fy + right[1] * fx, L = Math.hypot(dx, dy) || 1;
+    const want = Math.atan2(dy / L, dx / L);
+    let diff = want - me.heading; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); me.heading += diff * Math.min(1, dt * 12);
+    const step = me.speed * dt, nx = me.x + dx / L * step, ny = me.y + dy / L * step;
+    if (loaded(nx, me.y) && !colliderHit(nx, me.y, me.z)) me.x = nx;
+    if (loaded(me.x, ny) && !colliderHit(me.x, ny, me.z)) me.y = ny;
+  }
+  if (keys.has(' ') && me.grounded) { me.vz = 4.6; me.grounded = false; }
+  me.vz -= 9.81 * dt; me.z += me.vz * dt;
+  const g = groundAt(me.x, me.y);
+  if (me.z <= g) { me.z = g; me.vz = 0; me.grounded = true; }
+  // Animation: walk cycle scaled by speed.
+  me.phase += dt * me.speed * 2.6;
+  const swing = Math.sin(me.phase) * Math.min(0.9, me.speed * 0.17);
+  hero.legL.rotation.x = swing; hero.legR.rotation.x = -swing; hero.armL.rotation.x = -swing * 0.8; hero.armR.rotation.x = swing * 0.8;
+  hero.body.position.y = Math.abs(Math.cos(me.phase)) * Math.min(0.06, me.speed * 0.012) + (me.speed < 0.1 ? Math.sin(performance.now() / 700) * 0.006 : 0);
+  hero.root.position.set(me.x, me.z, -me.y);
+  hero.root.rotation.y = me.heading - Math.PI / 2;
+}
+
+function placeCamera() {
+  const head = new THREE.Vector3(me.x, me.z + 1.55, -me.y);
+  const dir = new THREE.Vector3(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch));
+  // Pull the camera in front of walls instead of looking through them.
+  let d = cam.dist;
+  for (let t = 0.8; t <= cam.dist; t += 0.5) {
+    const p = head.clone().addScaledVector(dir, t);
+    if (colliderHit(p.x, -p.z, p.y) || p.y < groundAt(p.x, -p.z) + 0.3) { d = Math.max(0.8, t - 0.6); break; }
+  }
+  camera.position.copy(head).addScaledVector(dir, d);
+  camera.lookAt(head);
+  sky.position.copy(camera.position);
+  const focus = new THREE.Vector3(me.x, me.z, -me.y);
+  sun.position.copy(focus).addScaledVector(SUN_DIR, 400); sun.target.position.copy(focus);
+}
+
+// ---------------------------------------------------------------------------
+// Spawn, HUD, loop
+
+let spawnPoint = null;
+function findSpawn() {
+  const [tx, ty] = spawnPoint;
+  let best = null;
+  for (const c of stream.cache.values()) for (const f of c.features) {
+    if (f.kind !== 'road' || ['motorway', 'trunk', 'motorway_link'].includes(f.tags?.highway)) continue;
+    for (const [x, y] of f.points) { const d = Math.hypot(x - tx, y - ty); if ((!best || d < best.d) && !colliderHit(x, y, 0)) best = {x, y, d, name: f.name}; }
+  }
+  return best;
+}
+function respawn() {
+  const s = findSpawn(); if (!s) return false;
+  me.x = s.x; me.y = s.y; me.z = groundAt(s.x, s.y) + 0.5; me.vz = 0; me.ready = true; return true;
+}
+let fpsFrames = 0, fpsTime = 0, hudTime = 0, newsTime = 0, newsIndex = 0, last = performance.now();
+function nearestRoad() {
+  let best = null;
+  for (const c of stream.cache.values()) for (const f of c.features) if (f.kind === 'road' && f.name) for (const [x, y] of f.points) { const d = Math.hypot(x - me.x, y - me.y); if (!best || d < best[0]) best = [d, f.name]; }
+  return best && best[0] < 60 ? best[1] : 'Somewhere downtown';
+}
+function loop(now) {
+  const dt = Math.min(0.25, (now - last) / 1000); last = now;
+  if (stream) { stream.tick(me.ready ? me.x : spawnPoint[0], me.ready ? me.y : spawnPoint[1]); syncChunks(); }
+  if (!me.ready && stream && [...chunks.values()].filter(c => c.group).length >= 3 && respawn()) $('loading').hidden = true;
+  for (let left = dt; left > 1e-4; left -= 1 / 30) update(Math.min(left, 1 / 30)); // fixed sub-steps: real-time speed even at low fps
+  if (me.ready) placeCamera();
+  renderer.render(scene, camera);
+  fpsFrames++; fpsTime += dt; hudTime += dt; newsTime += dt;
+  if (hudTime > 0.5 && me.ready) {
+    hudTime = 0;
+    const built = [...chunks.values()].filter(c => c.group);
+    $('where').textContent = nearestRoad();
+    $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR + photos · ${me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
+    fpsFrames = 0; fpsTime = 0;
+  }
+  if (newsTime > 20) { newsTime = 0; $('news').textContent = NEWS[++newsIndex % NEWS.length]; }
+  requestAnimationFrame(loop);
+}
+
+async function start() {
+  const d = await fetch('/api/snapshot').then(r => r.json());
+  if (!d.world) { $('loading').innerHTML = '<h2>No world yet</h2><p>Build the county in ROC Studio first.</p><a href="/">Open ROC Studio</a>'; return; }
+  world = d.world; detail = d.detail;
+  detailSet = new Set(detail?.chunks || []);
+  spawnPoint = d.spawn3d || world.spawn;
+  if (detail?.stats?.ground_median != null) fallbackGround = detail.stats.ground_median - detail.elev_ref;
+  $('sources').textContent = detail
+    ? `Geometry © OpenStreetMap contributors (ODbL) · Heights & terrain: USGS 3DEP LiDAR ${detail.lidar.year} (public domain) · Aerial photos: ${detail.ortho.credit} (local reference copy) · Facades are placeholders`
+    : 'Geometry © OpenStreetMap contributors (ODbL) · Download downtown 3D detail in ROC Studio for LiDAR heights, terrain and aerial photos · Facades are placeholders';
+  if (!detail) $('detailHint').hidden = false;
+  stream = new ChunkStream(world, {radius: QUALITY.radius, max_chunks: QUALITY.max_chunks, ram_mb: QUALITY.ram_mb, publish_ms: 200}, () => {});
+  resize();
+  requestAnimationFrame(loop);
+}
+window.roc3d = {me, cam, keys, step: update, chunks, stream: () => stream, renderer, scene, respawn, groundAt, colliderHit, QUALITY};
+start().catch(e => { $('loading').innerHTML = '<h2>3D view failed to start</h2><p>' + String(e.message || e) + '</p>'; console.error(e); });

@@ -40,3 +40,4 @@ class ChunkStream {
   flush(){const unique=new Map();for(const c of this.cache.values())for(const f of c.features)unique.set(f.id,f);this.changed([...unique.values()]);}
 }
 if(typeof module!=='undefined')module.exports=ChunkStream;
+if(typeof window!=='undefined')window.ChunkStream=ChunkStream; // for ES-module pages (play3d.js)
