@@ -20,6 +20,7 @@ import world_regions as regions
 import updater
 import devtools
 import world_materials
+import world_facades
 from tools import asset_sources
 import world_export as exporter
 import subprocess
@@ -57,7 +58,7 @@ def building_detail(snapshot, cid):
         if key not in BUILDING_CACHE:
             chunks = json.loads(source.read_text(encoding="utf-8"))["chunks"]
             index = {c["id"]: [{k:b[k] for k in ("walls","base","top","style")} |
-                               {"landmark": (b["asset"].get("landmark") or {}).get("name")}
+                               {"id": b["asset"]["id"], "landmark": (b["asset"].get("landmark") or {}).get("name")}
                                for b in c["buildings"] if b.get("asset")] for c in chunks}
             BUILDING_CACHE.clear()
             BUILDING_CACHE[key] = index
@@ -155,6 +156,20 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/world-regions":
                 data=ensure_regions()
                 return self.send_data(data,mime="application/json; charset=utf-8") if data else self.send_data({"error":"Planning-area map unavailable: "+(REGION_ERROR[0] or "not prepared")+". It is created automatically when the internet is available."},503)
+            if path == "/facades":
+                return self.send_data((ROOT/"facades.html").read_bytes(), mime="text/html; charset=utf-8")
+            if path == "/api/facades/catalog":
+                catalog = world_facades.catalog()
+                return self.send_data({"snapshot":catalog.get("snapshot"), "buildings":list(catalog.get("buildings",{}).values())})
+            if path == "/api/facades":
+                q = parse_qs(urlsplit(self.path).query)
+                return self.send_data(world_facades.entries(q.get("snapshot", [""])[0],q.get("id", [""])[0]))
+            if path == "/api/facade/photo":
+                q = parse_qs(urlsplit(self.path).query)
+                file = world_facades.image_path(q.get("key", [""])[0])
+                if file and file.is_file():
+                    return self.send_data(file.read_bytes(), mime="image/jpeg")
+                return self.send_data({"error":"Photo unavailable"},404)
             if path == "/api/material":
                 query = parse_qs(urlsplit(self.path).query)
                 file = world_materials.path_for(query.get("role", [""])[0], query.get("channel", [""])[0])
@@ -235,6 +250,28 @@ class Handler(BaseHTTPRequestHandler):
         if host not in (f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}") or (origin and origin != "http://"+host):
             return self.send_data({"error":"Local origin required"}, 403)
         route = urlsplit(self.path).path
+        if route == "/api/facades/save":
+            if origin != "http://" + host or self.headers.get("Content-Type") != "application/json":
+                return self.send_data({"error":"Local origin required"},403)
+            try:
+                length = int(self.headers.get("Content-Length","0"))
+                if not 0 < length <= 6*1024*1024:
+                    return self.send_data({"error":"Photo is too large"},413)
+                data = json.loads(self.rfile.read(length))
+                snapshot = store.active()
+                cid = data.get("chunk","")
+                if not CHUNK_RE.fullmatch(cid) or snapshot != data.get("snapshot"):
+                    raise ValueError("Reopen the building catalog for the active snapshot.")
+                building = next((b for b in building_detail(snapshot,cid) if b["id"] == data.get("id")),None)
+                if not building:
+                    raise ValueError("Building missing from the downtown export.")
+                with LOCK:
+                    item = world_facades.save(snapshot,cid,building,data.get("wall"),data.get("jpeg"),data.get("source"))
+                return self.send_data({"saved":True,"facade":item})
+            except (ValueError, TypeError, KeyError):
+                return self.send_data({"error":"Check the selected wall, JPEG and photo source."},400)
+            except OSError:
+                return self.send_data({"error":"Could not save local facade photo."},500)
         if route in ("/settings/save", "/settings/test"):
             # A normal same-origin HTML form works even when a browser blocks AJAX.
             if origin != "http://" + host:
