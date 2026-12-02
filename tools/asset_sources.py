@@ -104,6 +104,27 @@ def mapillary(bounds):
             "reference_url_template": "https://www.mapillary.com/app/?pKey={id}"}
 
 
+def test_mapillary_access():
+    """Check the saved credential against a single downtown block."""
+    if not token_configured():
+        return "test_missing"
+    try:
+        result = mapillary([-77.610, 43.155, -77.607, 43.158])
+        if not isinstance(result.get("data"), list):
+            return "test_error"
+        return "test_ok" if result["data"] else "test_empty"
+    except HTTPError as error:
+        if error.code in (401, 403):
+            return "test_denied"
+        if error.code == 429:
+            return "test_rate"
+        return "test_error"
+    except (URLError, TimeoutError, OSError):
+        return "test_network"
+    except (ValueError, TypeError):
+        return "test_error"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="source", required=True)
