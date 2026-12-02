@@ -225,7 +225,25 @@ def manifest(snapshot=None):
         meta['chunks']=[{'id':i,'x':x,'y':y,'count':n,'hash':h} for i,x,y,n,h in db.execute('SELECT * FROM chunks')]
     return meta
 
-def read_chunk(snapshot, cid):
+def render_features(features,cid):
+    """Split outsized scenery into exact cell-local pieces; keep source geometry canonical."""
+    from shapely.geometry import box,shape,mapping
+    size,x,y=map(int,cid.split(':'))
+    cell=box(x*size,y*size,(x+1)*size,(y+1)*size)
+    for f in features:
+        if f['kind'] not in ('water','vegetation') or not f.get('geometry'):
+            yield f;continue
+        points=f['points']; bounds=(min(p[0] for p in points),min(p[1] for p in points),max(p[0] for p in points),max(p[1] for p in points))
+        if len(points)<2000 and max(bounds[2]-bounds[0],bounds[3]-bounds[1])<size*4:
+            yield f;continue
+        geometry=shape(f['geometry']).intersection(cell)
+        parts=list(geometry.geoms) if hasattr(geometry,'geoms') else [geometry]
+        for i,part in enumerate(parts):
+            if part.is_empty or part.geom_type not in ('Polygon','LineString','Point'):continue
+            pts=list(part.exterior.coords) if part.geom_type=='Polygon' else list(part.coords)
+            yield {**f,'id':f['id']+'@'+cid+':'+str(i),'source_id':f['id'],'points':pts,'geometry':mapping(part)}
+
+def read_chunk(snapshot, cid, render=False):
     with closing(database(snapshot)) as db:
         row=db.execute('SELECT count,hash FROM chunks WHERE id=?',(cid,)).fetchone()
         if row is None: return None
@@ -237,4 +255,4 @@ def read_chunk(snapshot, cid):
             features.append(json.loads(raw)); hashes.append(digest)
         if len(features)!=row[0] or hashlib.sha256(encode(hashes)).hexdigest()!=row[1]:
             raise ValueError('Chunk membership integrity failure')
-        return {'id':cid,'features':features,'hash':row[1]}
+        return {'id':cid,'features':list(render_features(features,cid)) if render else features,'hash':row[1]}

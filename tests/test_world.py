@@ -105,6 +105,17 @@ class WorldTests(unittest.TestCase):
         resumed=store.build([ROAD,BUILDING],source)
         self.assertEqual(resumed['feature_count'],2)
         self.assertEqual(len(store.snapshots()),1)
+    def test_large_scenery_render_fragments(self):
+        from shapely.geometry import mapping
+        water=box(-2000,-2000,2000,2000)
+        f={'id':'water','kind':'water','points':list(water.exterior.coords),'geometry':mapping(water)}
+        result=store.build([ROAD,f],{},coverage=box(-300,-300,400,400))
+        a=store.read_chunk(result['id'],'256:0:0',render=True)
+        b=store.read_chunk(result['id'],'256:1:0',render=True)
+        wa=next(v for v in a['features'] if v['kind']=='water');wb=next(v for v in b['features'] if v['kind']=='water')
+        self.assertNotEqual(wa['id'],wb['id']);self.assertEqual(wa['source_id'],wb['source_id'])
+        self.assertTrue(all(0<=x<=256 and 0<=y<=256 for x,y in wa['points']))
+        self.assertEqual(next(v for v in store.read_chunk(result['id'],'256:0:0')['features'] if v['kind']=='water')['id'],'water')
     def test_process_lock(self):
         with store.exclusive_build():
             with self.assertRaisesRegex(ValueError,'Another local'):

@@ -30,3 +30,21 @@ The pipeline retains reported heights and tags, separates estimated height from 
 4. Add true 3D rendering, Unreal World Partition cell export, mesh LOD and VRAM budgets; validate on a workstation.
 
 The current storage estimate is provisional. A full photogrammetric county can require hundreds of gigabytes to multiple terabytes, depending on texture resolution, coverage, raw source retention and mesh complexity.
+
+## Real county validation — December 1, 2026
+
+A real Geofabrik New York extract (`new-york-261130.osm.pbf`, 499,490,522 bytes) was downloaded and matched the provider MD5. The local SHA-256 was `c3998c3c2721623b402ac2784583f410bc0050d73ab811caa0445140282af788`. Source Last-Modified was December 1, 2026 UTC.
+
+The initial run exposed a large cross-county geometry issue (Lake Ontario). Processing was interrupted after 170,000 committed features, membership was recovered and bounded to the county, and the completed build produced 174,049 canonical features and 55,216 chunks, including substantial lake territory. Zero duplicate canonical feature IDs were found. The database was approximately 110.6 MiB; raw extract plus database and metadata used approximately 587 MiB. Peak observed temporary disk usage was approximately 1.5 GiB. Allow extra space for downloads and versions.
+
+| Feature type | Count |
+|---|---:|
+| Roads | 98,478 |
+| Buildings | 46,514 |
+| Other infrastructure | 21,169 |
+| Water | 4,986 |
+| Vegetation | 2,902 |
+
+A local-data benchmark read 49 downtown chunks, averaging 6.08 ms (maximum 67.19 ms) in the test environment. The largest downtown response was 198.9 KiB. A headless JavaScript simulation ran the real gameplay and chunk-streaming code with real snapshot data, crossed Tracy Street from chunk `256:-1:-1` to `256:0:-1`, and made 26 local API requests and zero external requests. It loaded 25 cells, 1,351 road features and 1,069 buildings, with a roughly 15.4 MiB estimated chunk cache. A subsequent real-source update check reused the same snapshot because the extract checksum was unchanged. Canvas rendering was stubbed for this simulation, so these timings are not a measured browser FPS or Windows hardware benchmark. The installed browser binary was unavailable and browser installation failed.
+
+The source's building coverage is incomplete. The official NYS Monroe building footprint archive initially returned HTTP 503, but a later retry downloaded all 27,088,590 bytes, passed ZIP integrity checks and was read locally with GDAL. It contains 311,824 footprint features (NAD83 UTM 18N, EPSG:26918), last updated March 2025 with captures ranging from 2012–2023. SHA-256: `520d6773182b02fdbafafbdd07218a7b6c7f383ca233c48b622441680eb13643`. A local query for chunk `256:0:-1` returned 71 footprint parts with source attribution. Studio's NYS comparison toggle uses the archive's local spatial index. No state footprints are automatically fused into the OSM playable world pending source-specific rights and geometry reconciliation. Do not interpret either dataset count as a verified building census or appearance measurement.
