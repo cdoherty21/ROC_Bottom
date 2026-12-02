@@ -58,3 +58,6 @@ The Studio interface is organized into World, Assets, Jobs, Play and Settings se
 ## World map and navigation
 
 `world_gps.py` builds a spatially indexed directed graph from the pinned snapshot's canonical road features and computes A* routes between projected road points. `gps.js` is the shared in-game map and guidance interface for both play modes, with `region_map.js` rendering Census planning-area labels. Keep road data and routes local, honor snapshot coverage and explicit unavailable destinations, and preserve existing settings when adding controls. Run `python -m unittest discover -s tests -p test_gps.py -v` and the JavaScript gameplay/controller suites. Turn restriction relations, real traffic ETA and address-level geocoding are future work.
+
+## External systems
+Read [docs/EXTERNAL_SYSTEMS.md](docs/EXTERNAL_SYSTEMS.md) before introducing third-party game systems. SUMO traffic network export is optional; do not claim active traffic or verified lane geometry. Preserve local-only play and run the traffic unit tests.
