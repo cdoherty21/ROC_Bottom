@@ -2,6 +2,7 @@
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import json
+import os
 import re
 import shutil
 import threading
@@ -16,11 +17,18 @@ import world_reference as reference
 import world_job as jobs
 import world_detail as detail
 import world_regions as regions
+import updater
+import subprocess
+import sys
+import time
 import world_gps as gps
 
 ROOT = Path(__file__).resolve().parent
 LOCK = threading.Lock()
-VERSION = "0.6"
+VERSION = "0.8"
+STARTED_AT = time.time()
+SERVER = [None]
+UPDATE_CACHE = {"at":0,"info":None}
 CHUNK_RE = re.compile(r"\d{2,4}:-?\d{1,6}:-?\d{1,6}")
 STATIC = {"/play3d":("play3d.html","text/html; charset=utf-8"),"/play3d.js":("play3d.js","application/javascript; charset=utf-8"),
           "/vendor/three.module.min.js":("vendor/three.module.min.js","application/javascript; charset=utf-8"),
@@ -73,6 +81,13 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_data(data)
                 except (ValueError,TypeError) as e:
                     return self.send_data({"error":str(e)},400)
+            if path == "/api/system/update-check":
+                fetch=parse_qs(urlsplit(self.path).query).get("fetch",["1"])[0]!="0"
+                if fetch or not UPDATE_CACHE["info"] or time.time()-UPDATE_CACHE["at"]>600:
+                    UPDATE_CACHE.update(info=updater.check(updater.APP,fetch=fetch),at=time.time())
+                last=(store.ROOT/"update-status.json")
+                return self.send_data({**UPDATE_CACHE["info"],"job_running":jobs.worker_alive(),"version":VERSION,"started_at":STARTED_AT,
+                                       "last":json.loads(last.read_text(encoding="utf-8")) if last.is_file() else None})
             if path == "/api/world-regions":
                 data=ensure_regions()
                 return self.send_data(data,mime="application/json; charset=utf-8") if data else self.send_data({"error":"Planning-area map unavailable: "+(REGION_ERROR[0] or "not prepared")+". It is created automatically when the internet is available."},503)
@@ -118,7 +133,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/regions":
                 return self.send_data({"regions":[{"id":k,"label":v[0]} for k,v in engine.REGIONS.items()]})
             if path == "/api/health":
-                return self.send_data({"status":"ok","version":VERSION,"local_only":True})
+                return self.send_data({"status":"ok","version":VERSION,"local_only":True,"started_at":STARTED_AT})
             return self.send_data({"error":"Not found"}, 404)
         except Exception as e:
             return self.send_data({"error":str(e)}, 500)
@@ -130,7 +145,7 @@ class Handler(BaseHTTPRequestHandler):
         if host not in (f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}") or (origin and origin != "http://"+host):
             return self.send_data({"error":"Local origin required"}, 403)
         route = urlsplit(self.path).path
-        if route not in ("/api/import","/api/nys/import","/api/snapshot/build","/api/snapshot/reference","/api/snapshot/detail","/api/snapshot/control","/api/snapshot/activate") or self.headers.get("Content-Type") != "application/json":
+        if route not in ("/api/import","/api/nys/import","/api/snapshot/build","/api/snapshot/reference","/api/snapshot/detail","/api/snapshot/control","/api/system/update","/api/snapshot/activate") or self.headers.get("Content-Type") != "application/json":
             return self.send_data({"error":"Unsupported request"}, 400)
         try:
             length=int(self.headers.get("Content-Length","0"))
@@ -146,6 +161,17 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_data({"job":jobs.control(body.get("action"))})
             except ValueError as e:
                 return self.send_data({"error":str(e)},409)
+        if route == "/api/system/update":
+            info=updater.check(updater.APP,fetch=False)
+            if not info["available"]:
+                return self.send_data({"error":info["error"]},409)
+            cmd=[sys.executable,str(updater.APP/"updater.py"),"--port",str(self.server.server_port),"--root",str(store.ROOT)]
+            if jobs.worker_alive(): cmd.append("--no-install")  # never replace packages a running world job has loaded
+            flags=(subprocess.DETACHED_PROCESS|subprocess.CREATE_NEW_PROCESS_GROUP|subprocess.CREATE_NO_WINDOW) if os.name=="nt" else 0
+            subprocess.Popen(cmd,cwd=str(updater.APP),stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
+                             creationflags=flags,start_new_session=(os.name!="nt"))
+            if SERVER[0] is not None: threading.Timer(0.8,SERVER[0].shutdown).start()
+            return self.send_data({"restarting":True,"started_at":STARTED_AT},202)
         if route == "/api/snapshot/detail":
             try:
                 jobs.spawn("detail")
@@ -198,6 +224,23 @@ def ensure_regions():
                 return path.read_bytes() if path.is_file() else None
     return path.read_bytes()
 
+def after_update():
+    """Finish an "Update and restart": rebuild the world automatically if the update changed the pipeline."""
+    path=store.ROOT/"update-status.json"
+    try: status=json.loads(path.read_text(encoding="utf-8"))
+    except (OSError,ValueError): return None
+    if not status.pop("rebuild_if_outdated",False): return status
+    meta=store.manifest() if store.active() else None
+    if meta and meta.get("pipeline_version")!=store.PIPELINE_VERSION and not jobs.worker_alive():
+        try:
+            source=(jobs.read_job() or {}).get("source") or meta.get("source",{}).get("source_id")
+            jobs.spawn("county",source if source in [x["id"] for x in acquisition.SOURCES] else None)  # same map source as last time
+            status["messages"]=status.get("messages",[])+["The saved world was built by an older version, so it is being rebuilt automatically (see Jobs)."]
+        except ValueError as e:
+            status["messages"]=status.get("messages",[])+["Automatic world rebuild could not start: "+str(e)]
+    path.write_text(json.dumps(status),encoding="utf-8")
+    return status
+
 def free_space():
     folder=store.ROOT
     while not folder.exists() and folder.parent!=folder: folder=folder.parent
@@ -220,11 +263,14 @@ def main():
         print(f"Port {args.port} is busy. ROC Studio may already be running: open http://127.0.0.1:{args.port}")
         if not args.no_browser: webbrowser.open(f"http://127.0.0.1:{args.port}")
         return
+    SERVER[0]=server
     with server:
         address=f"http://127.0.0.1:{server.server_port}"
         print("ROC Studio "+VERSION+" — It's all downhill from here.")
         print("World storage: "+str(store.ROOT))
         print(address+" | Ctrl+C to stop. Background world jobs keep running and resume automatically.")
+        updated=after_update()
+        if updated: print("Update: "+(updated.get("error") or " ".join(updated.get("messages",[])) or "done"))
         resumed=jobs.resume_interrupted()
         if resumed: print("Resuming the unfinished world job from its saved progress.")
         if not args.no_browser:
@@ -233,6 +279,7 @@ def main():
             server.serve_forever()
         except KeyboardInterrupt:
             pass
+
 
 if __name__ == "__main__":
     main()

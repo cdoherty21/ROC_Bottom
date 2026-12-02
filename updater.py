@@ -1,0 +1,182 @@
+"""Update ROC Studio from GitHub and restart it.  Used by Studio's "Update and restart".
+
+Flow (Studio stays responsive until it hands over):
+1. Studio checks for updates with ``check()`` (``git fetch`` + commit counts).
+2. On "Update and restart" Studio starts this script detached and shuts itself down.
+3. This script waits for Studio's port to close, then ``apply()``:
+   ``git pull --ff-only``; ``pip install -r requirements-world.txt`` only when that file
+   changed; an import smoke test of the new code.  If the smoke test fails and the
+   working tree was clean, it rolls back to the previous commit, so Studio always comes
+   back up.  Local edits are never discarded.
+4. It records the result in ``ROOT/update-status.json`` and relaunches Studio
+   (a new console window on Windows); the open browser tab reloads itself.
+5. On startup Studio reads the status; if the saved world predates the new pipeline it
+   starts the rebuild automatically ("rebuild_if_outdated").
+
+Background world jobs run in their own processes and are not interrupted.
+"""
+import argparse
+import json
+import os
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+APP = Path(__file__).resolve().parent
+NO_WINDOW = subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0
+SMOKE = ['-c', 'import studio, world_acquire, world_job, world_store, world_regions, world_detail, downloader']
+
+
+def _run(cmd, app, timeout=180):
+    try:
+        r = subprocess.run(cmd, cwd=str(app), capture_output=True, text=True, timeout=timeout, creationflags=NO_WINDOW,
+                           stdin=subprocess.DEVNULL)
+        return r.returncode, (r.stdout or '').strip(), (r.stderr or '').strip()
+    except (OSError, subprocess.SubprocessError) as exc:
+        return 1, '', str(exc)
+
+
+def git(app, *args, timeout=120):
+    return _run(['git', *args], app, timeout)
+
+
+def check(app=APP, fetch=True):
+    """Update availability.  Never raises; ``available`` is False when this copy is not a git checkout."""
+    info = {'available': False, 'behind': 0, 'ahead': 0, 'dirty': [], 'error': None}
+    if not (Path(app) / '.git').exists():
+        info['error'] = 'This copy was not installed with git, so it cannot update itself. Download the latest version from GitHub or reinstall with git clone.'
+        return info
+    code, branch, err = git(app, 'rev-parse', '--abbrev-ref', 'HEAD')
+    if code:
+        info['error'] = 'Git is not available: ' + (err or 'unknown error')[:200] + '. Install Git for Windows and restart Studio.'
+        return info
+    info.update(available=True, branch=branch)
+    info['current'] = git(app, 'rev-parse', '--short', 'HEAD')[1]
+    info['current_message'] = git(app, 'log', '-1', '--format=%s')[1]
+    info['current_date'] = git(app, 'log', '-1', '--format=%cI')[1]
+    if fetch:
+        code, _, err = git(app, 'fetch', '--quiet', 'origin', branch, timeout=90)
+        if code:
+            info['error'] = 'Could not reach GitHub: ' + (err.splitlines()[-1] if err else 'unknown error')[:200]
+    upstream = f'origin/{branch}'
+    code, behind, _ = git(app, 'rev-list', '--count', f'HEAD..{upstream}')
+    if code == 0:
+        info['behind'] = int(behind or 0)
+        info['ahead'] = int(git(app, 'rev-list', '--count', f'{upstream}..HEAD')[1] or 0)
+        if info['behind']:
+            info['latest_message'] = git(app, 'log', '-1', '--format=%s', upstream)[1]
+            info['changes'] = [line for line in git(app, 'log', '--format=%s', '-n', '8', f'HEAD..{upstream}')[1].splitlines()]
+    # porcelain lines are "XY path"; split instead of slicing because _run strips leading spaces
+    info['dirty'] = [line.split(None, 1)[1] for line in git(app, 'status', '--porcelain', '--untracked-files=no')[1].splitlines() if len(line.split(None, 1)) == 2]
+    return info
+
+
+def apply(app=APP, python=sys.executable, smoke=SMOKE, install=True, log=print):
+    """Pull, install changed requirements, smoke-test.  Returns a result dict (never raises)."""
+    result = {'ok': False, 'updated': False, 'messages': [], 'at': time.time()}
+    info = check(app, fetch=True)
+    result['before'] = info.get('current')
+    if not info['available']:
+        result['error'] = info['error']
+        return result
+    if info['error'] and not info['behind']:
+        result['error'] = info['error'] + '. Studio restarted without updating; try again when online.'
+        return result
+    if not info['behind']:
+        result.update(ok=True, after=info.get('current'), messages=['Already up to date.'])
+        return result
+    old = git(app, 'rev-parse', 'HEAD')[1]
+    clean = not info['dirty']
+    log(f'pulling {info["behind"]} update(s) onto {old[:8]}')
+    code, out, err = git(app, 'pull', '--ff-only', '--quiet', 'origin', info['branch'], timeout=300)
+    if code:
+        detail = (err or out).splitlines()[-1] if (err or out) else 'unknown error'
+        hint = ('Files you edited would be overwritten: ' + ', '.join(info['dirty'][:5]) + '. Commit, stash or undo those edits, then try again.'
+                if info['dirty'] else 'Your copy has commits that are not on GitHub, so it cannot fast-forward. Ask Codex or Claude to reconcile it.')
+        result['error'] = f'Update could not be applied ({detail[:160]}). {hint}'
+        return result
+    new = git(app, 'rev-parse', 'HEAD')[1]
+    changed = git(app, 'diff', '--name-only', old, new)[1].splitlines()
+    result.update(updated=True, after=new[:7], changed=len(changed), changes=info.get('changes', []))
+    if 'requirements-world.txt' in changed:
+        if install:
+            log('installing changed Python packages')
+            code, out, err = _run([python, '-m', 'pip', 'install', '--disable-pip-version-check', '-r', 'requirements-world.txt'], app, 1200)
+            if code:
+                result['messages'].append('Package installation failed: ' + (err or out).splitlines()[-1][:200] if (err or out) else 'Package installation failed.')
+            else:
+                result['messages'].append('Installed updated Python packages.')
+        else:
+            result['messages'].append('New Python packages are needed; they install on the next update when no world job is running.')
+    code, out, err = _run([python, *smoke], app, 180)
+    if code:
+        problem = (err or out).splitlines()[-1][:240] if (err or out) else 'unknown error'
+        if clean:
+            git(app, 'reset', '--hard', '--quiet', old)
+            result.update(updated=False, after=old[:7], error=f'The new version failed to start ({problem}); ROC Studio rolled back to the previous version.')
+        else:
+            result['error'] = f'The new version failed its start-up check ({problem}). Your local edits were kept, so it was not rolled back.'
+        return result
+    result['ok'] = True
+    result['messages'].insert(0, f'Updated {old[:7]} → {new[:7]} ({len(changed)} files).')
+    return result
+
+
+def port_free(port):
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        if os.name != 'nt':  # match http.server (allow_reuse_address): lingering TIME_WAIT connections do not block Studio
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            s.bind(('127.0.0.1', port))
+            return True
+        except OSError:
+            return False
+
+
+def relaunch(app, python, port, root):
+    env = dict(os.environ)
+    if root:
+        env['ROC_WORLD_ROOT'] = root
+    cmd = [python, str(Path(app) / 'studio.py'), '--no-browser', '--port', str(port)]
+    if os.name == 'nt':
+        return subprocess.Popen(cmd, cwd=str(app), env=env, creationflags=subprocess.CREATE_NEW_CONSOLE)
+    log = open(Path(root or app) / 'logs' / 'studio.log', 'ab') if root else subprocess.DEVNULL
+    return subprocess.Popen(cmd, cwd=str(app), env=env, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser()
+    p.add_argument('--port', type=int, default=8765)
+    p.add_argument('--root', help='world storage folder (ROC_WORLD_ROOT)')
+    p.add_argument('--python', default=sys.executable)
+    p.add_argument('--no-install', action='store_true', help='defer pip installs (a world job is running)')
+    args = p.parse_args(argv)
+    root = Path(args.root) if args.root else APP / 'data' / 'world'
+    (root / 'logs').mkdir(parents=True, exist_ok=True)
+    logfile = root / 'logs' / 'update.log'
+
+    def log(msg):
+        with open(logfile, 'a', encoding='utf-8') as f:
+            f.write(time.strftime('%Y-%m-%d %H:%M:%S ') + msg + '\n')
+    log('update requested')
+    deadline = time.time() + 60
+    while not port_free(args.port) and time.time() < deadline:
+        time.sleep(0.25)
+    try:
+        result = apply(APP, args.python, install=not args.no_install, log=log)
+    except Exception as exc:  # noqa: BLE001 - Studio must always come back
+        result = {'ok': False, 'updated': False, 'error': f'Unexpected update error: {exc}', 'messages': [], 'at': time.time()}
+    result['rebuild_if_outdated'] = True
+    log('result: ' + json.dumps(result))
+    tmp = root / 'update-status.json.tmp'
+    tmp.write_text(json.dumps(result), encoding='utf-8')
+    os.replace(tmp, root / 'update-status.json')
+    relaunch(APP, args.python, args.port, str(root))
+    log('studio relaunched')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

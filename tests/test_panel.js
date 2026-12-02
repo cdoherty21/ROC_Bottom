@@ -10,8 +10,8 @@ for(const match of fs.readFileSync('world_panel.js','utf8').matchAll(/(?:el|getE
 function element(id){if(!elements.has(id))elements.set(id,{id,hidden:false,disabled:false,textContent:'',value:'',checked:false,options:[],style:{},replaceChildren(){},append(){},addEventListener(){}});return elements.get(id);}
 const ctx=new Proxy({},{get:()=>()=>{}});
 const context=vm.createContext({console,document:{getElementById:element,createElement:()=>({style:{}}),activeElement:null},canvas:{addEventListener(){},getBoundingClientRect:()=>({left:0,top:0})},ctx,draw(){},screen:p=>p,polygon(){},path(){},inside(){return false},width:800,height:600,zoom:1,ox:0,oy:0,tilt:false,features:[],reference:null,
-  fetch:async()=>({ok:true,json:async()=>({job:{state:'idle'},snapshots:[],used:0,budget:1,free:1,hardware:{},world:null})}),setTimeout:()=>0,clearTimeout(){},confirm:()=>true,URLSearchParams,location:{},Option:class{constructor(t,v){this.text=t;this.value=v}}});
-vm.runInContext(fs.readFileSync('world_panel.js','utf8')+';globalThis.__p={describeJob,fmtBytes,fmtDuration,renderJob};',context);
+  fetch:async()=>({ok:true,json:async()=>({job:{state:'idle'},snapshots:[],used:0,budget:1,free:1,hardware:{},world:null})}),setTimeout:()=>0,setInterval:()=>0,localStorage:{getItem:()=>null,setItem(){}},clearTimeout(){},confirm:()=>true,URLSearchParams,location:{},Option:class{constructor(t,v){this.text=t;this.value=v}}});
+vm.runInContext(fs.readFileSync('world_panel.js','utf8')+';globalThis.__u=describeUpdate;globalThis.__p={describeJob,fmtBytes,fmtDuration,renderJob};',context);
 const {describeJob,fmtBytes,fmtDuration,renderJob}=context.__p;
 assert.equal(fmtBytes(18.0*1024**2),'18.0 MiB');assert.equal(fmtBytes(476.4*1024**2),'476.4 MiB');assert.equal(fmtDuration(3725),'1h 2m');assert.equal(fmtDuration(65),'1m 05s');
 const steps=['Check source','Download extract','Verify integrity','Find county boundary','Reconstruct features','Index chunks','Validate and activate'];
@@ -31,3 +31,8 @@ renderJob({state:'failed',alive:false,error:'Downloaded file failed the provider
 assert.equal(element('job-error').hidden,false);assert.equal(element('job-resume').disabled,false);assert.equal(element('job-cancel').disabled,true);
 console.log('Studio job panel tests passed: progress text, ETA, retries, button states, error display');
 
+const describeUpdate=context.__u;
+assert.match(describeUpdate({available:true,behind:3,latest_message:'Add GPS',dirty:[],job_running:true}),/3 updates available — latest: Add GPS.*keeps going/);
+assert.match(describeUpdate({available:true,behind:0,current:'abc1234',current_message:'x',dirty:[]}),/Up to date · abc1234/);
+assert.match(describeUpdate({available:false,error:'not installed with git'}),/not installed with git/);
+console.log('Update panel wording tests passed');

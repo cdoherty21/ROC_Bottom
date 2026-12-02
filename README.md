@@ -25,7 +25,7 @@ The application opens at http://127.0.0.1:8765. ROC Studio has five sections:
 Start in Jobs and select **Build / update county**. Internet is needed for the first build; the saved snapshot can be played offline. Drag to pan, scroll to zoom, select a chunk, zoom to it and click a building to inspect its source. The old pilot importer and tilted extrusion preview have been retired from the Studio interface. Existing local caches and compatibility endpoints are retained. Stop with Ctrl+C in the console window and restart using START-ROCBOTTOM.cmd.
 
 ## Update
-Close the app, run `powershell -ExecutionPolicy Bypass -File .\UPDATE.ps1`, and relaunch. Updates preserve local cached data. If you already have a checkout, do not clone again.
+In ROC Studio, an **Update and restart** button appears at the top when a new version is on GitHub (also under Settings → Updates). It downloads the update, installs any new Python packages, checks that the new version starts (rolling back if not), restarts Studio and reloads the page. If the update changes how the world is built, the world rebuilds automatically with the same map source. Background world jobs keep running. Files you edited yourself are never overwritten; if they conflict, the update stops and says which files. Manual alternative: close the app, run `powershell -ExecutionPolicy Bypass -File .\UPDATE.ps1`, and relaunch. Updates preserve local cached data. If you already have a checkout, do not clone again.
 
 ## Current scope
 - Python standard-library local server and HTML Canvas interface (no pip installs).

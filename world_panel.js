@@ -153,6 +153,49 @@ canvas.addEventListener('click',async e=>{
 el('chunk-zoom').onclick=()=>{if(!selectedChunk||!snapshotData?.world)return;const [size,x,y]=selectedChunk.split(':').map(Number);zoom=Math.min((width-40)/size,(height-40)/size);ox=-(x+.5)*size*zoom;oy=(y+.5)*size*zoom;draw();};
 async function loadStateReference(){const cid=selectedChunk,version=snapshotData?.world?.id;if(!cid)return;try{const r=await fetch('/api/reference/chunk?id='+encodeURIComponent(cid));const data=await r.json();if(!r.ok)throw Error(data.error||'Reference unavailable');if(cid!==selectedChunk||version!==snapshotData?.world?.id)return;stateFeatures=data.reference?.features||[];el('reference-status').textContent=data.reference?`NYS selected chunk: ${stateFeatures.length} footprint parts · reference only`:'NYS archive not downloaded — press Download NYS reference';draw();}catch(e){el('reference-status').textContent=e.message;}}
 el('reference-overlay').onchange=()=>{if(el('reference-overlay').checked)loadStateReference();else draw();};
+// ---- Update and restart ----
+let updateInfo=null;
+async function checkUpdates(remote=true){
+  try{const r=await fetch('/api/system/update-check?fetch='+(remote?1:0));updateInfo=await r.json();renderUpdate();}
+  catch(e){el('update-status').textContent='Could not check for updates: '+e.message;}
+}
+function describeUpdate(u){
+  if(!u)return '';
+  if(!u.available)return u.error||'Updates unavailable';
+  if(u.behind){let t=`${u.behind} update${u.behind>1?'s':''} available — latest: ${u.latest_message}`;
+    if(u.dirty?.length)t+=` · You have edited ${u.dirty.length} file(s); the update stops safely if they conflict.`;
+    if(u.job_running)t+=' · A world job is running; it keeps going during the restart.';return t;}
+  return `Up to date · ${u.current} · ${u.current_message}`+(u.error?` (${u.error})`:'');
+}
+function renderUpdate(){
+  const u=updateInfo;if(!u)return;
+  el('update-status').textContent=describeUpdate(u);
+  el('update-apply').disabled=!(u.available&&u.behind);
+  const hb=el('update-btn');hb.hidden=!(u.available&&u.behind);hb.textContent=`Update and restart (${u.behind})`;
+  const last=u.last,key='roc.update.seen';
+  if(last?.at&&localStorage.getItem(key)!==String(last.at)){
+    localStorage.setItem(key,String(last.at));
+    const s=document.getElementById('status');
+    s.textContent=(last.error?'⚠ Update: '+last.error:'✓ '+(last.messages||[]).join(' '))+(last.changes?.length&&!last.error?' New: '+last.changes.slice(0,3).join('; '):'');
+    s.classList.toggle('warn',!!last.error);s.classList.toggle('good',!last.error);
+  }
+}
+async function applyUpdate(){
+  if(!confirm('Update ROC Studio now? It downloads the latest version, restarts Studio and reloads this page. Your saved world and downloads are kept.'))return;
+  const before=updateInfo?.started_at;el('update-overlay').hidden=false;
+  try{const r=await fetch('/api/system/update',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Update could not start');}
+  catch(e){el('update-overlay').hidden=true;alert(e.message);return;}
+  const started=Date.now(),steps=['Downloading the update from GitHub…','Installing and checking the new version…','Restarting ROC Studio…'];
+  const poll=async()=>{
+    const s=Math.floor((Date.now()-started)/8000);el('update-progress').textContent=steps[Math.min(steps.length-1,s)];
+    try{const h=await fetch('/api/health',{cache:'no-store'}).then(r=>r.json());if(h.started_at&&h.started_at!==before){location.reload();return;}}catch(e){}
+    if(Date.now()-started>8*60*1000){el('update-progress').textContent='ROC Studio did not come back. Double-click START-ROCBOTTOM.cmd, and see logs\\update.log in the world folder.';return;}
+    setTimeout(poll,1500);
+  };setTimeout(poll,2500);
+}
+el('update-check').onclick=()=>{el('update-status').textContent='Checking GitHub…';checkUpdates(true);};
+el('update-apply').onclick=el('update-btn').onclick=applyUpdate;
+checkUpdates(true);setInterval(()=>checkUpdates(false),15*60*1000);
 refreshSnapshot();loadRegions();
-if(typeof module!=='undefined')module.exports={describeJob,fmtBytes,fmtDuration};
+if(typeof module!=='undefined')module.exports={describeJob,fmtBytes,fmtDuration,describeUpdate};
 
