@@ -21,6 +21,7 @@ from pathlib import Path
 import downloader
 import roc_engine as engine
 import world_store as store
+import world_regions as regions
 from downloader import Cancelled, DownloadError, Policy, hash_file
 
 LICENSE='ODbL 1.0; © OpenStreetMap contributors; https://www.openstreetmap.org/copyright'
@@ -266,13 +267,14 @@ def _not_newer(previous, info, candidate):
 
 def _run(path,size,progress,control,on_status,source_id):
     previous=store.manifest()
+    coverage=region_coverage(progress,control,on_status)
     if path:
         path=Path(path)
         progress('verifying download',0)
         source={'url':str(path),'source_id':'local-file','license':LICENSE,'source_date':None,'sha256':hash_file(path),'acquired_at':store.now()}
         if _current(previous,size,sha256=source['sha256']):
             progress('already current',previous['feature_count']);return {**previous,'reused':True}
-        return reconstruct(path,source,size,progress)
+        return reconstruct(path,source,size,progress,coverage)
     failures=[]
     for candidate in ordered_sources(source_id):
         try:
@@ -283,7 +285,7 @@ def _run(path,size,progress,control,on_status,source_id):
             file,source=fetch(info,candidate,progress,control,on_status)
             if _current(previous,size,sha256=source['sha256']):
                 progress('already current',previous['feature_count']);return {**previous,'reused':True}
-            meta=reconstruct(file,source,size,progress)
+            meta=reconstruct(file,source,size,progress,coverage)
             prune_raw(file)
             return meta
         except (Cancelled,KeyboardInterrupt):
@@ -291,7 +293,7 @@ def _run(path,size,progress,control,on_status,source_id):
         except downloader.SourceChanged as exc:
             failures.append(f"{candidate['id']}: {exc}")
             return _run(None,size,progress,control,on_status,candidate['id'])
-        except (DownloadError,BoundaryError) as exc:
+        except (DownloadError,BoundaryError,regions.CoverageError) as exc:
             failures.append(f"{candidate['id']}: {exc}")
             progress('checking source',0)
             continue
@@ -300,7 +302,16 @@ def _run(path,size,progress,control,on_status,source_id):
                         retryable=True)
 
 
-def reconstruct(path,source,size,progress):
+def region_coverage(progress=lambda *a:None, control=None, on_status=None):
+    """Planning-area polygon and layers; ROC_REGION=osm-monroe keeps the legacy OSM Monroe boundary (tests, offline)."""
+    if os.environ.get('ROC_REGION')=='osm-monroe': return None
+    data=regions.load()
+    if not data or data.get('version')!=regions.VERSION or regions.area() is None:
+        data=regions.prepare(progress,control,on_status)
+    return {'polygon':regions.area(),'data':data}
+
+
+def reconstruct(path,source,size,progress,coverage=None):
     for abandoned in store.ROOT.glob('index-*'):
         if abandoned.is_dir():shutil.rmtree(abandoned,ignore_errors=True)
     store.ensure_space(path.stat().st_size*4)
@@ -308,10 +319,14 @@ def reconstruct(path,source,size,progress):
     # when the block exits, and a failed cleanup must never fail a finished build.
     tmp=Path(tempfile.mkdtemp(prefix='index-',dir=store.ROOT))
     try:
-        progress('finding county boundary',0)
-        boundary=boundary_for(path,source['sha256'],tmp)
+        if coverage:
+            boundary=coverage['polygon']; validate=regions.town_check(coverage['data'])
+            label=f"{coverage['data']['label']} ({len(coverage['data']['towns'])} towns, land only)"
+        else:
+            progress('finding county boundary',0)
+            boundary=boundary_for(path,source['sha256'],tmp); validate=None; label=None
         progress('extracting',0)
-        return store.build(extract(path,boundary,progress,'sparse_file_array,'+str(tmp/'features.idx')),source,size,progress,boundary)
+        return store.build(extract(path,boundary,progress,'sparse_file_array,'+str(tmp/'features.idx')),source,size,progress,boundary,validate,label)
     finally:
         import gc
         gc.collect()  # release osmium readers/index handles before deleting their files

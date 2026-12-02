@@ -1,3 +1,5 @@
+import os
+os.environ.setdefault('ROC_REGION', 'osm-monroe')  # unit tests never download Census boundaries
 import tempfile
 import hashlib
 import io
@@ -84,7 +86,7 @@ class WorldTests(unittest.TestCase):
             calls.append(source['id']);return {'remote':None,'md5':source['id'][:1]*32,'local':'f','url':'u','source_date':None,'size':1}
         def fetch(info,source,*a):
             return self.root/'f.pbf',{'sha256':source['id'],'md5':info['md5']}
-        def reconstruct(path,source,size,progress):
+        def reconstruct(path,source,size,progress,coverage=None):
             if source['sha256']=='geofabrik-new-york':raise acquire.BoundaryError('incomplete')
             return {'id':'built','source':source}
         with patch.object(acquire,'resolve',side_effect=resolve),patch.object(acquire,'fetch',side_effect=fetch),patch.object(acquire,'reconstruct',side_effect=reconstruct),patch.object(acquire,'prune_raw'):

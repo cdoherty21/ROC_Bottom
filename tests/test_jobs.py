@@ -102,7 +102,7 @@ class JobTests(unittest.TestCase):
         self.addCleanup(p.stop)
         self.mirror = SlowMirror(self.pbf.read_bytes())
         self.addCleanup(self.mirror.close)
-        env = patch.dict(os.environ, {'ROC_WORLD_SOURCE_URL': self.mirror.url, 'ROC_NO_LOGON_RESUME': '1'})
+        env = patch.dict(os.environ, {'ROC_WORLD_SOURCE_URL': self.mirror.url, 'ROC_NO_LOGON_RESUME': '1', 'ROC_REGION': 'osm-monroe'})
         env.start()
         self.addCleanup(env.stop)
         self.addCleanup(self._stop_workers)

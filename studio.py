@@ -15,13 +15,15 @@ import world_acquire as acquisition
 import world_reference as reference
 import world_job as jobs
 import world_detail as detail
+import world_regions as regions
 
 ROOT = Path(__file__).resolve().parent
 LOCK = threading.Lock()
 VERSION = "0.6"
 CHUNK_RE = re.compile(r"\d{2,4}:-?\d{1,6}:-?\d{1,6}")
 STATIC = {"/play3d":("play3d.html","text/html; charset=utf-8"),"/play3d.js":("play3d.js","application/javascript; charset=utf-8"),
-          "/vendor/three.module.min.js":("vendor/three.module.min.js","application/javascript; charset=utf-8")}
+          "/vendor/three.module.min.js":("vendor/three.module.min.js","application/javascript; charset=utf-8"),
+          "/region_map.js":("region_map.js","application/javascript; charset=utf-8")}
 
 class Handler(BaseHTTPRequestHandler):
     def send_data(self, payload, status=200, mime="application/json; charset=utf-8"):
@@ -49,6 +51,9 @@ class Handler(BaseHTTPRequestHandler):
             if path in STATIC:
                 name,mime=STATIC[path]
                 return self.send_data((ROOT/name).read_bytes(), mime=mime)
+            if path == "/api/world-regions":
+                data=(regions.folder()/"regions.json")
+                return self.send_data(data.read_bytes(),mime="application/json; charset=utf-8") if data.is_file() else self.send_data({"error":"Planning area not prepared; build the world first"},404)
             if path == "/api/detail/chunk":
                 cid=parse_qs(urlsplit(self.path).query).get("id",[""])[0]
                 if not CHUNK_RE.fullmatch(cid): return self.send_data({"error":"Invalid chunk ID"},400)

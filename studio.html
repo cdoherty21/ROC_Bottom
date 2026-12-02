@@ -15,16 +15,16 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 360px;min-height:calc(100v
 </head>
 <body>
 <header>
-  <div><div class="brand-line">ROC BOTTOM · DEVELOPMENT BUILD 0.6</div><h1>ROC STUDIO</h1><small>It's all downhill from here.</small></div>
+  <div><div class="brand-line">ROC BOTTOM · DEVELOPMENT BUILD 0.7</div><h1>ROC STUDIO</h1><small>It's all downhill from here.</small></div>
   <div class="header-actions"><button class="primary" id="launch-3d" disabled>Launch 3D downtown</button></div>
 </header>
 <div id="status" role="status">Loading local world…</div>
 <main>
   <div class="map">
-    <canvas id="map" aria-label="Interactive Monroe County map"></canvas>
-    <div class="map-toolbar"><button id="county-fit" disabled>County view</button><button id="chunk-zoom" disabled>Zoom to chunk</button><label><input id="chunk-overlay" type="checkbox" checked> Grid</label></div>
-    <div id="empty"><strong>Build your world</strong>Open Jobs to download the Monroe County map.</div>
-    <div id="legend">Drag to pan · Scroll to zoom · Select a chunk<br>Green = saved geometry · Gold = selection · Cyan = NYS reference</div>
+    <canvas id="map" aria-label="Interactive Rochester planning area map"></canvas>
+    <div class="map-toolbar"><button id="county-fit" disabled>World view</button><button id="chunk-zoom" disabled>Zoom to chunk</button><label><input id="chunk-overlay" type="checkbox" checked> Grid</label></div>
+    <div id="empty"><strong>Build your world</strong>Open Jobs to build the Rochester planning-area map.</div>
+    <div id="legend">Drag to pan · Scroll to zoom · Select a chunk<br>White = towns · Yellow = cities &amp; villages (develop first) · Cyan = NYS reference</div>
   </div>
   <aside id="snapshot-panel">
     <nav class="tabs" aria-label="Studio sections" role="tablist">
@@ -35,7 +35,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 360px;min-height:calc(100v
       <button id="tab-settings" role="tab" aria-controls="pane-settings" aria-selected="false" data-pane="settings">Settings</button>
     </nav>
     <section class="pane" id="pane-world" role="tabpanel" aria-labelledby="tab-world">
-      <h2>World overview</h2><p class="muted">Monroe County, New York</p>
+      <h2>World overview</h2><p class="muted">Rochester Metropolitan Planning Area: Monroe County plus nearby Wayne, Ontario and Livingston towns (land only)</p>
       <div class="card"><h3>Active snapshot</h3><p id="snapshot-summary">Checking local storage…</p></div>
       <div class="card"><h3>Selected chunk</h3><p id="chunk-info" class="muted">Select a chunk on the map.</p></div>
       <div class="card"><h3>Building inspector</h3><div id="details" class="muted">Zoom to a selected chunk and click a building to inspect its source.</div></div>
@@ -48,7 +48,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 360px;min-height:calc(100v
     <section class="pane" id="pane-jobs" role="tabpanel" aria-labelledby="tab-jobs" hidden>
       <h2>World jobs</h2><p class="muted">Downloads and reconstruction resume from saved progress.</p>
       <label class="field">Map source<select id="source-mode"><option value="">Accurate · New York State (~500 MB)</option><option value="osmfr-finger-lakes">Quick · Finger Lakes (~35 MB)</option></select></label>
-      <button class="primary wide" id="build-snapshot" disabled>Build / update county</button>
+      <button class="primary wide" id="build-snapshot" disabled>Build / update world</button>
       <div id="job-box" class="card"><h3>Current job</h3><p id="snapshot-status" role="status">Checking status…</p><div id="job-steps" class="muted"></div><progress id="job-meter" max="100" hidden></progress><div id="job-numbers"></div><div id="job-error" hidden></div><div class="actions"><button id="job-pause" disabled>Pause</button><button id="job-resume" disabled>Resume</button><button id="job-cancel" disabled>Cancel</button></div></div>
       <p class="muted">Quick mode may omit a few features crossing the regional extract boundary.</p>
     </section>
@@ -85,5 +85,6 @@ function showPane(name){for(const tab of tabs){const active=tab.dataset.pane===n
 for(const tab of tabs){tab.onclick=()=>showPane(tab.dataset.pane);tab.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const i=tabs.indexOf(tab),next=tabs[e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length];showPane(next.dataset.pane);next.focus()})}
 $('job-indicator').onclick=()=>showPane('jobs');showPane('world');new ResizeObserver(resize).observe(canvas);resize();
 </script>
+<script src="/region_map.js"></script>
 <script src="/world_panel.js"></script>
 </body></html>

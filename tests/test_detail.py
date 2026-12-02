@@ -1,3 +1,5 @@
+import os
+os.environ.setdefault('ROC_REGION', 'osm-monroe')  # unit tests never download Census boundaries
 """Downtown 3D detail: LiDAR height/terrain/tree measurement and Studio routes (synthetic data)."""
 import base64
 import json
