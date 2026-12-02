@@ -521,8 +521,9 @@ function buildChunk(id, features, d, streets) {
     geometry.computeVertexNormals();
     const style = batch.name.replace('M_ROC_Facade_','');
     const mat = batch.photo ? new THREE.MeshStandardMaterial({map:batch.photo,roughness:.85}) : FACADE[style] ? FACADE[style].clone() : batch.name.includes('Glazing') ? glassMaterial : batch.name.includes('Trim') ? trimMaterial : ROOF_PLAIN;
-    if(batch.photo)disposables.push(batch.photo,mat);
-    if (FACADE[style]) { mat.vertexColors=false; disposables.push(mat); }
+    if (batch.photo) disposables.push(batch.photo,mat);
+    else if (FACADE[style]) disposables.push(mat);
+    if (FACADE[style]) mat.vertexColors=false;
     const mesh = add(geometry,mat);
     mesh.position.set(x0,0,-y0);
   }
@@ -565,12 +566,22 @@ function syncChunks() {
   for (const id of [...chunks.keys()]) if (!stream.cache.has(id)) disposeChunk(id);
   for (const [id, data] of stream.cache) {
     if (chunks.has(id) || building >= 2) continue;
-    chunks.set(id, {pending: true});
+    const request = {pending: true};
+    chunks.set(id, request);
     building++;
     detailFor(id).then(d => {
-      if (!stream.cache.has(id)) { chunks.delete(id); if (d.texture) d.texture.dispose(); for(const f of d.reviewed||[])f?.texture.dispose(); for(const batch of d.game?.materials||[])batch.photo?.dispose(); return; }
+      if (chunks.get(id) !== request || stream.cache.get(id) !== data) {
+        if (chunks.get(id) === request) chunks.delete(id);
+        d.texture?.dispose();
+        for (const f of d.reviewed || []) f?.texture?.dispose();
+        for (const batch of d.game?.materials || []) batch.photo?.dispose();
+        return;
+      }
       chunks.set(id, buildChunk(id, data.features, d, data.streets));
-    }).catch(e => { console.error(e); chunks.delete(id); }).finally(() => { building--; });
+    }).catch(e => {
+      console.error(e);
+      if (chunks.get(id) === request) chunks.delete(id);
+    }).finally(() => { building--; });
   }
 }
 

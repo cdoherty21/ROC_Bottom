@@ -9,3 +9,40 @@ try{
   if(/https?:\/\//.test(src.replace(/\/\/.*$/gm,'')))throw Error('play3d.js must not reference external URLs (offline play)');
   console.log('3D module syntax and offline-import checks passed');
 }finally{fs.rmSync(dir,{recursive:true,force:true});}
+
+ // Execute the real streaming coordinator with deferred loads, without WebGL.
+ const vm=require('node:vm'),assert=require('node:assert/strict');
+ const source=fs.readFileSync('play3d.js','utf8');
+ const begin=source.indexOf('let building = 0;');
+ const end=source.indexOf('// ---------------------------------------------------------------------------',begin);
+ assert(begin>=0&&end>begin);
+ const settle=()=>new Promise(resolve=>setImmediate(resolve));
+ (async()=>{
+   for(const failOld of [false,true]){
+     const chunks=new Map(),cache=new Map(),requests=[],built=[],errors=[];
+     let disposed=0;
+     const context=vm.createContext({
+       chunks,stream:{cache},console:{error:e=>errors.push(e)},
+       disposeChunk:id=>chunks.delete(id),
+       detailFor:()=>new Promise((resolve,reject)=>requests.push({resolve,reject})),
+       buildChunk:(id,features)=>{built.push(features);return {group:true};}
+     });
+     vm.runInContext(source.slice(begin,end),context);
+     const tick=()=>vm.runInContext('syncChunks()',context);
+     cache.set('c',{features:['old']});tick();
+     cache.delete('c');tick();
+     cache.set('c',{features:['new']});tick();
+     assert.equal(requests.length,2);
+     const latest=chunks.get('c');
+     if(failOld)requests[0].reject(Error('old request failed'));
+     else requests[0].resolve({texture:{dispose:()=>disposed++},reviewed:[null,{texture:{dispose:()=>disposed++}}],game:{materials:[{photo:{dispose:()=>disposed++}}]}});
+     await settle();
+     assert.equal(chunks.get('c'),latest);
+     assert.deepEqual(built,[]);
+     assert.equal(disposed,failOld?0:3);
+     requests[1].resolve({});await settle();
+     assert.deepEqual(built,[['new']]);
+     assert.equal(chunks.get('c').group,true);
+   }
+   console.log('3D stale chunk completion and rejection regression tests passed');
+ })().catch(e=>{console.error(e);process.exitCode=1;});
