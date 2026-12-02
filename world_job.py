@@ -241,7 +241,7 @@ class Reporter:
         self._write(force=True)
 
 
-STEPS = {'county': ['Check source', 'Download extract', 'Verify integrity', 'Find county boundary', 'Reconstruct features',
+STEPS = {'materials': ['Download photographic material maps'], 'county': ['Check source', 'Download extract', 'Verify integrity', 'Find county boundary', 'Reconstruct features',
                     'Index chunks', 'Validate and activate'],
          'reference': ['Check source', 'Download archive', 'Verify archive'],
          'export': ['Collect world data', 'Write GeoPackage', 'Terrain and textures', 'QGIS processing', 'Blender build and UE5 export', 'Write manifest'],
@@ -291,7 +291,11 @@ def _worker(kind, pbf, source, area=None):
     try:
         while True:
             try:
-                if kind == 'export':
+                if kind == 'materials':
+                    import world_materials
+                    result = world_materials.acquire(reporter)
+                    reporter.finish('complete', phase='photographic materials ready', result=result)
+                elif kind == 'export':
                     import world_export
                     meta = world_export.export(area or 'downtown', reporter, control=reporter.control, lock=False)
                     reporter.finish('complete', phase='export ready', error=None, hint=None,
