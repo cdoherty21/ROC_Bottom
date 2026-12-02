@@ -181,7 +181,7 @@ function describeTools(t){
 function describeExport(a){
   if(!a?.last)return 'Not exported yet.';
   const c=a.last.counts||{},t=a.last.tools||{},ok=k=>t[k]?.status==='ok'?'✓':t[k]?.status==='skipped'?'skipped':'failed';
-  return `Last export ${new Date(a.last.created_at).toLocaleString()}: ${c.chunks} chunks, ${c.buildings} buildings (${c.lidar_buildings} LiDAR), ${c.aerial_tiles} photo tiles · QGIS ${ok('qgis')} · Blender/UE5 ${ok('blender')} · ${Math.round(a.last.seconds||0)} s`;
+  return `Last export ${new Date(a.last.created_at).toLocaleString()}: ${c.chunks} chunks, ${c.buildings} buildings (${c.lidar_buildings} LiDAR), ${c.aerial_tiles} photo tiles · ${c.scans||0} aligned scans · QGIS ${ok('qgis')} · Blender/UE5 ${ok('blender')} · ${Math.round(a.last.seconds||0)} s`;
 }
 async function loadTools(refresh=false){try{toolsInfo=(await fetch('/api/tools'+(refresh?'?refresh=1':'')).then(r=>r.json())).tools;el('tools-status').textContent=describeTools(toolsInfo);}catch(e){el('tools-status').textContent='Could not detect tools: '+e.message;}}
 async function loadExportAreas(){
