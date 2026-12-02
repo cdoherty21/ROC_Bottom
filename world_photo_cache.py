@@ -12,6 +12,7 @@ from urllib.request import Request, build_opener, HTTPRedirectHandler
 import world_store as store
 import world_detail as detail
 import world_facades as facades
+import world_development as development
 from tools import asset_sources
 from world_photo_migration import atomic_write, digest_file
 
@@ -41,7 +42,11 @@ def inside(meta, spawn):
         if not (-180 <= lon <= 180 and -90 <= lat <= 90):
             return False
         x, y = store.project(lon, lat)
-        return math.isfinite(x) and math.isfinite(y) and abs(x-spawn[0]) <= RADIUS and abs(y-spawn[1]) <= RADIUS
+        if not math.isfinite(x) or not math.isfinite(y):
+            return False
+        if isinstance(spawn, dict):
+            return store.chunk_id(x, y) in spawn["chunks"]
+        return abs(x-spawn[0]) <= RADIUS and abs(y-spawn[1]) <= RADIUS
     except (KeyError, TypeError, ValueError, IndexError):
         return False
 
@@ -55,7 +60,7 @@ def cached(key, spawn, verify=True):
         size = image.stat().st_size
         if (meta.get("id") != key or not meta.get("creator") or not meta.get("license")
                 or size != meta.get("bytes") or not 5 <= size <= MAX_BYTES
-                or not inside(meta, spawn)):
+                or (spawn is not None and not inside(meta, spawn))):
             return None
         if verify and digest_file(image) != meta.get("sha256"):
             return None
@@ -64,13 +69,44 @@ def cached(key, spawn, verify=True):
         return None
 
 
+def scope():
+    d = development.current()
+    area = d.get("active")
+    if not area:
+        raise ValueError("Select an available development area first.")
+    if area["mode"] == "spawn":
+        return d, store.project(*detail.SPAWN)
+    return d, {"chunks": area["chunks"]}
+
+
+def discovery_path(cid):
+    if not development.CHUNK.fullmatch(cid):
+        raise ValueError("Invalid chunk")
+    return root() / "discovery" / (cid.replace(":", "_") + ".json")
+
+
+def discovered(cid):
+    for p in (discovery_path(cid), store.ROOT / "building-assets" / "downtown" / "references" / (cid.replace(":", "_") + ".json")):
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+            if isinstance(data, list):
+                return data
+        except (OSError, ValueError):
+            pass
+    return None
+
+
 def plan():
-    snapshot = store.active()
+    d, spawn = scope()
+    area, snapshot = d["active"], d["snapshot"]
     catalog = facades.catalog()
-    if not snapshot or catalog.get("snapshot") != snapshot:
-        raise ValueError("A downtown building catalog matching the active world is required. Prepare existing downtown assets first.")
-    spawn = store.project(*detail.SPAWN)
-    records = facades.spawn_candidates(list(catalog.get("buildings", {}).values()), spawn, RADIUS)
+    records = list(catalog.get("buildings", {}).values()) if catalog.get("snapshot") == snapshot else []
+    if area["mode"] == "spawn":
+        if catalog.get("snapshot") != snapshot:
+            raise ValueError("A downtown building catalog matching the active world is required. Prepare existing downtown assets first.")
+        records = facades.spawn_candidates(records, spawn, RADIUS)
+    else:
+        records = [b for b in records if b.get("owner_chunk") in area["chunks"]]
     candidates = {}
     for b in records:
         for ref in b.get("references", []):
@@ -89,6 +125,20 @@ def plan():
                             known[str(item["id"])] = item
         except (OSError, ValueError):
             continue
+    undiscovered = []
+    if area["mode"] == "custom":
+        for cid in area["chunks"]:
+            rows = discovered(cid)
+            if rows is None:
+                undiscovered.append(cid)
+                continue
+            for item in rows:
+                if not isinstance(item, dict):
+                    continue
+                key = str(item.get("id", ""))
+                if ID.fullmatch(key) and inside(item, spawn):
+                    candidates.setdefault(key, set())
+                    known[key] = item
     outside = [key for key in candidates if key in known and not inside(known[key], spawn)]
     excluded = set(outside)
     eligible = sorted(set(candidates) - excluded)
@@ -101,8 +151,9 @@ def plan():
         else:
             missing.append(key)
     batch = missing[:LIMIT]
-    payload = {"snapshot": snapshot, "target": "Liberty Pole", "radius_m": RADIUS,
-               "spawn_lonlat": list(detail.SPAWN), "chunks": sorted({b["owner_chunk"] for b in records}),
+    payload = {"snapshot": snapshot, "target": area["name"], "mode": area["mode"], "area_revision": d["revision"],
+               "radius_m": RADIUS if area["mode"] == "spawn" else None,
+               "spawn_lonlat": list(detail.SPAWN), "chunks": area["chunks"], "undiscovered_chunks": undiscovered,
                "buildings": len(records), "candidate_ids": len(candidates),
                "saved": len(saved), "saved_bytes": sum(m["bytes"] for m in saved.values()),
                "missing": len(missing), "excluded_outside": len(outside),
@@ -110,8 +161,8 @@ def plan():
                "batch_count": len(batch), "max_batch_bytes": len(batch)*MAX_BYTES,
                "free_bytes": shutil.disk_usage(store.ROOT).free,
                "budget_remaining_bytes": max(0, store.BUDGET-store.used()),
-               "batch": batch, "coverage": "Existing catalog candidates only; not all possible Mapillary images or verified wall coverage."}
-    fingerprint = [snapshot, sorted(candidates), eligible, batch, list(detail.SPAWN), RADIUS]
+               "batch": batch, "coverage": "Existing catalog candidates only; not all possible Mapillary images or verified wall coverage." if area["mode"] == "spawn" else "Chunk reference search is limited to one provider page per chunk; these photos are not assigned to verified building walls."}
+    fingerprint = [snapshot, d["revision"], sorted(candidates), eligible, batch]
     payload["plan_id"] = hashlib.sha256(json.dumps(fingerprint, sort_keys=True).encode()).hexdigest()
     return payload
 
@@ -149,7 +200,7 @@ def fetch_one(key, spawn, token):
     entity = asset_sources.request_json("https://graph.mapillary.com/" + key,
         {"fields": "id,geometry,computed_geometry,captured_at,compass_angle,computed_compass_angle,creator,thumb_2048_url"}, token=token)
     if str(entity.get("id")) != key or not inside(entity, spawn):
-        raise ValueError("Camera outside Liberty Pole boundary or location unavailable")
+        raise ValueError("Camera outside approved development boundary or location unavailable")
     creator = entity.get("creator") or {}
     if not isinstance(creator, dict) or not creator.get("username"):
         raise ValueError("Contributor attribution unavailable")
@@ -180,10 +231,10 @@ def work(p):
         token = asset_sources.mapillary_token()
         if not token:
             raise ValueError("Save the existing Mapillary token first")
-        spawn = store.project(*detail.SPAWN)
+        d, spawn = scope()
         for key in p["batch"]:
-            if store.active() != p["snapshot"]:
-                raise ValueError("Active world changed; stopped safely")
+            if store.active() != p["snapshot"] or development.current()["revision"] != p["area_revision"] or d["revision"] != p["area_revision"]:
+                raise ValueError("Active development area changed; stopped safely")
             stop = False
             try:
                 n = fetch_one(key, spawn, token)
@@ -222,7 +273,67 @@ def start(plan_id):
         if p["batch_count"] and not asset_sources.token_configured():
             raise ValueError("Mapillary token is not configured")
         STATE.clear()
-        STATE.update(state="running", target="Liberty Pole", total=len(p["batch"]), done=0,
+        STATE.update(state="running", kind="download", target=p["target"], total=len(p["batch"]), done=0,
                      downloaded=0, reused=p["saved"], bytes=0, errors=[])
     threading.Thread(target=work, args=(p,), daemon=True, name="roc-spawn-photos").start()
+    return status()
+
+def discover_chunk(cid):
+    size, cx, cy = map(int, cid.split(":"))
+    transform, origin = store.projection()
+    corners = [transform.transform(origin[0]+x*size, origin[1]+y*size, direction="INVERSE")
+               for x in (cx,cx+1) for y in (cy,cy+1)]
+    lon, lat = zip(*corners)
+    result = asset_sources.mapillary([min(lon),min(lat),max(lon),max(lat)])
+    rows = result.get("data")
+    if not isinstance(rows,list):
+        raise ValueError("Invalid provider result")
+    filtered = []
+    for item in rows:
+        if isinstance(item,dict) and ID.fullmatch(str(item.get("id",""))) and inside(item, {"chunks":[cid]}):
+            filtered.append({k:item[k] for k in ("id","geometry","computed_geometry","captured_at","compass_angle") if k in item})
+    atomic_write(discovery_path(cid), json.dumps(filtered,indent=1).encode("utf-8"))
+
+
+def discovery_work(p):
+    try:
+        for cid in p["undiscovered_chunks"]:
+            if development.current().get("revision") != p["area_revision"]:
+                raise ValueError("Development area changed; stopped safely")
+            try:
+                if discovered(cid) is None:
+                    discover_chunk(cid)
+                with LOCK:
+                    STATE["done"] += 1
+            except HTTPError as exc:
+                with LOCK:
+                    STATE["errors"].append({"id":cid,"reason":"Provider HTTP " + str(exc.code)})
+                break
+            except (OSError,ValueError,TypeError):
+                with LOCK:
+                    STATE["errors"].append({"id":cid,"reason":"Reference search failed; check access or network."})
+                break
+    except Exception:
+        with LOCK:
+            STATE["errors"].append({"id":"","reason":"Reference search stopped safely."})
+    finally:
+        with LOCK:
+            STATE["state"] = "complete" if not STATE["errors"] and STATE["done"] == STATE["total"] else "needs_attention"
+
+
+def start_discovery(plan_id):
+    with LOCK:
+        if STATE["state"] == "running":
+            raise ValueError("Photo operation already running")
+        p = plan()
+        if p["plan_id"] != plan_id or p["mode"] != "custom":
+            raise ValueError("Preview the selected custom area first.")
+        if not p["undiscovered_chunks"]:
+            raise ValueError("All selected chunks have an existing reference search.")
+        if not asset_sources.token_configured():
+            raise ValueError("Mapillary token is not configured")
+        STATE.clear()
+        STATE.update(state="running",kind="discovery",target=p["target"],total=len(p["undiscovered_chunks"]),
+                     done=0,downloaded=0,reused=0,bytes=0,errors=[])
+    threading.Thread(target=discovery_work,args=(p,),daemon=True,name="roc-chunk-discovery").start()
     return status()
