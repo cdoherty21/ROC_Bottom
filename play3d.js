@@ -295,6 +295,15 @@ async function detailFor(id) {
   const facades = await fetch('/api/facades?snapshot='+encodeURIComponent(world.id)+'&id='+encodeURIComponent(id)).then(r=>r.ok?r.json():[]).catch(()=>[]);
   const reviewed = await Promise.all(facades.map(async f=>{try{const texture=await loader.loadAsync('/api/facade/photo?key='+encodeURIComponent(f.key));texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=anisotropy;return {...f,texture};}catch{return null;}}));
   const game = await fetch('/api/game-buildings?snapshot='+encodeURIComponent(world.id)+'&id='+encodeURIComponent(id)).then(r=>r.ok?r.json():null).catch(()=>null);
+  if(game?.materials){
+    await Promise.all(game.materials.map(async batch=>{
+      if(!batch.texture)return;
+      try{
+        batch.photo=await loader.loadAsync('/api/game-texture?name='+encodeURIComponent(batch.texture));
+        batch.photo.colorSpace=THREE.SRGBColorSpace;batch.photo.anisotropy=anisotropy;
+      }catch{}
+    }));
+  }
   if (!detailSet.has(id)) return {data: null, texture: null, game, reviewed};
   const [data, texture] = await Promise.all([
     fetch('/api/detail/chunk?id=' + encodeURIComponent(id)).then(r => r.ok ? r.json() : null).catch(() => null),
@@ -511,7 +520,8 @@ function buildChunk(id, features, d, streets) {
     geometry.setAttribute('uv', new THREE.BufferAttribute(read(batch.uv),2));
     geometry.computeVertexNormals();
     const style = batch.name.replace('M_ROC_Facade_','');
-    const mat = FACADE[style] ? FACADE[style].clone() : batch.name.includes('Glazing') ? glassMaterial : batch.name.includes('Trim') ? trimMaterial : ROOF_PLAIN;
+    const mat = batch.photo ? new THREE.MeshStandardMaterial({map:batch.photo,roughness:.85}) : FACADE[style] ? FACADE[style].clone() : batch.name.includes('Glazing') ? glassMaterial : batch.name.includes('Trim') ? trimMaterial : ROOF_PLAIN;
+    if(batch.photo)disposables.push(batch.photo,mat);
     if (FACADE[style]) { mat.vertexColors=false; disposables.push(mat); }
     const mesh = add(geometry,mat);
     mesh.position.set(x0,0,-y0);
@@ -558,7 +568,7 @@ function syncChunks() {
     chunks.set(id, {pending: true});
     building++;
     detailFor(id).then(d => {
-      if (!stream.cache.has(id)) { chunks.delete(id); if (d.texture) d.texture.dispose(); for(const f of d.reviewed||[])f?.texture.dispose(); return; }
+      if (!stream.cache.has(id)) { chunks.delete(id); if (d.texture) d.texture.dispose(); for(const f of d.reviewed||[])f?.texture.dispose(); for(const batch of d.game?.materials||[])batch.photo?.dispose(); return; }
       chunks.set(id, buildChunk(id, data.features, d, data.streets));
     }).catch(e => { console.error(e); chunks.delete(id); }).finally(() => { building--; });
   }
