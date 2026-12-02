@@ -50,6 +50,11 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 360px;min-height:calc(100v
       <div class="card"><h3>Asset research &amp; materials</h3>
         <p class="muted">Research real buildings before modeling. Use street references for architecture and CC0 materials for reusable surfaces.</p>
         <p><a href="https://www.mapillary.com/app/?lat=43.1566&amp;lng=-77.6088&amp;z=16" target="_blank" rel="noopener noreferrer">Mapillary — downtown Rochester street imagery</a><br><small>Reference photos. Keep image IDs, dates and contributor credits with each building.</small></p>
+        <label class="field">Mapillary client access token
+          <input id="mapillary-token" type="password" autocomplete="off" spellcheck="false" maxlength="800" placeholder="Paste your access token">
+        </label>
+        <button id="mapillary-save" class="wide">Save Mapillary token</button>
+        <p id="mapillary-status" class="muted" role="status">Checking token…</p>
         <p><a href="https://polyhaven.com/textures" target="_blank" rel="noopener noreferrer">Poly Haven — textures</a> · <a href="https://polyhaven.com/models" target="_blank" rel="noopener noreferrer">models</a> · <a href="https://polyhaven.com/hdris" target="_blank" rel="noopener noreferrer">lighting</a><br><small>CC0 materials and reusable environmental assets. Powered by Poly Haven.</small></p>
         <p><a href="https://ambientcg.com/list?type=material" target="_blank" rel="noopener noreferrer">ambientCG — physically based materials</a><br><small>CC0 asphalt, concrete, brick, stone and other surfaces.</small></p>
         <p><a href="https://github.com/domlysz/BlenderGIS/releases" target="_blank" rel="noopener noreferrer">BlenderGIS — download add-on</a> · <a href="https://github.com/domlysz/BlenderGIS/wiki" target="_blank" rel="noopener noreferrer">installation guide</a><br><small>Install the ZIP in Blender Preferences → Add-ons → Install from Disk, then enable it. Keep using the existing ROC geographic exports.</small></p>
