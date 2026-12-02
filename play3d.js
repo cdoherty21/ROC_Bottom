@@ -127,6 +127,7 @@ function pavementTexture(base, seed) {
 }
 const ROAD = new THREE.MeshStandardMaterial({map: pavementTexture('#555451', 81), roughness: 1});
 const WALK = new THREE.MeshStandardMaterial({map: pavementTexture('#b7b2a7', 82), roughness: 1});
+const CURB = new THREE.MeshStandardMaterial({color:0xa9a69f,roughness:.95,side:THREE.DoubleSide});
 const CENTER_LINE = new THREE.MeshStandardMaterial({color: 0xdbb250, roughness: .85});
 const EDGE_LINE = new THREE.MeshStandardMaterial({color: 0xe1ddd3, roughness: .85});
 const WATER = new THREE.MeshStandardMaterial({color: 0x3d6378, roughness: 0.2, metalness: 0.1});
@@ -310,7 +311,20 @@ function buildChunk(id, features, d, streets) {
   const terrain = d.data ? decodeTerrain(d.data) : null;
   if (terrain) terrains.set(id, terrain);
   const photo = d.texture ? new THREE.MeshStandardMaterial({map: d.texture, roughness: 0.92}) : null;
-  if (photo) disposables.push(photo, d.texture);
+  if (photo) {
+    // Orthophotos contain baked blue shadows. Neutralize the blue cast while retaining
+    // the geographic texture; the live renderer supplies the actual lighting/shadows.
+    photo.onBeforeCompile = shader => {
+      shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+        float blueCast = smoothstep(0.015,0.12,diffuseColor.b - max(diffuseColor.r,diffuseColor.g));
+        float lum = dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
+        vec3 neutral = vec3(lum*1.17,lum*1.12,lum*1.04);
+        diffuseColor.rgb = mix(diffuseColor.rgb,neutral,blueCast*.88);
+      `);
+    };
+    photo.customProgramCacheKey=()=> 'roc-orthophoto-neutral-v1';
+    disposables.push(photo, d.texture);
+  }
   const uvOf = (x, y) => [(x - x0) / size, (y - y0) / size];
   // Ground
   if (terrain) {
@@ -330,7 +344,7 @@ function buildChunk(id, features, d, streets) {
   }
   // Always draw reconstructed street surfaces, even over the local aerial reference.
   // Dimensions and markings are estimates unless supplied by OSM tags.
-  const roads = new Builder(), walks = new Builder(), yellow = new Builder(), white = new Builder();
+  const roads = new Builder(), walks = new Builder(), yellow = new Builder(), white = new Builder(), curbs = new Builder();
   const up = [0,1,0];
   const meshHeight = (x,y) => {
     // Match the actual rendered terrain triangles rather than the finer collision grid.
@@ -353,9 +367,23 @@ function buildChunk(id, features, d, streets) {
   if (streets) {
     const parking = new Builder();
     const builders = {parking, sidewalk:walks, road:roads, white, yellow};
-    const lift = {parking:.12, sidewalk:.10, road:.16, white:.19, yellow:.19};
+    const lift = {parking:.12, sidewalk:.28, road:.16, white:.19, yellow:.19};
     for (const surface of streets) {
       const rs = surface.rings.map(r=>r.map(([x,y])=>[x+x0,y+y0]));
+      if(surface.kind==='sidewalk')for(const ring of rs){
+        for(let i=0;i<ring.length;i++){
+          const a=ring[i],b=ring[(i+1)%ring.length],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);
+          if(len<.04)continue;
+          // Clipped tile edges are not real curb edges.
+          if((Math.abs(a[0]-x0)<.001&&Math.abs(b[0]-x0)<.001)||(Math.abs(a[0]-x1)<.001&&Math.abs(b[0]-x1)<.001)||(Math.abs(a[1]-y0)<.001&&Math.abs(b[1]-y0)<.001)||(Math.abs(a[1]-y1)<.001&&Math.abs(b[1]-y1)<.001))continue;
+          const n=Math.ceil(len/3),normal=[dy/len,0,dx/len];
+          for(let j=0;j<n;j++){
+            const p=[a[0]+dx*j/n,a[1]+dy*j/n],q=[a[0]+dx*(j+1)/n,a[1]+dy*(j+1)/n],ph=meshHeight(...p),qh=meshHeight(...q);
+            const A=V(...p,ph+.02),B=V(...q,qh+.02),C=V(...q,qh+.28),D=V(...p,ph+.28);
+            curbs.tri(A,B,C,normal,[0,0],[1,0],[1,1]);curbs.tri(A,C,D,normal,[0,0],[1,1],[0,1]);
+          }
+        }
+      }
       const pts = rs.flat();
       const triangles = THREE.ShapeUtils.triangulateShape(rs[0].map(p=>new THREE.Vector2(...p)),
         rs.slice(1).map(r=>r.map(p=>new THREE.Vector2(...p))));
@@ -406,6 +434,7 @@ function buildChunk(id, features, d, streets) {
       run+=L;
     }
   }
+  add(curbs.geometry(),CURB,false,true);
   add(walks.geometry(),WALK,false,true); add(roads.geometry(),ROAD,false,true);
   add(yellow.geometry(),CENTER_LINE,false,true); add(white.geometry(),EDGE_LINE,false,true);
   if(!terrain&&!photo){
@@ -594,6 +623,21 @@ addEventListener('mousemove', e => { if (document.pointerLockElement === canvas)
 canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(2.5, Math.min(60, cam.dist * Math.exp(e.deltaY * 0.001))); }, {passive: false});
 const input = ROCControls ? new ROCControls.Input(window.localStorage) : null;
 
+function walkGroundAt(x,y){
+  const h=groundAt(x,y);
+  if(!stream||!world)return h;
+  const size=world.size,cx=Math.floor(x/size),cy=Math.floor(y/size);
+  const local=[x-cx*size,y-cy*size];
+  const surfaces=stream.cache.get(`${size}:${cx}:${cy}`)?.streets||[];
+  let lift=0;
+  for(const surface of surfaces){
+    if(!['sidewalk','road','parking'].includes(surface.kind))continue;
+    const [outer,...holes]=surface.rings;
+    if(insideRing(...local,outer)&&!holes.some(r=>insideRing(...local,r))) lift=Math.max(lift,surface.kind==='sidewalk'?.28:surface.kind==='road'?.16:.12);
+  }
+  return h+lift;
+}
+
 function update(dt) {
   if (!me.ready) return;
   const pad = name => input ? input.value('walk', name) : 0;
@@ -617,7 +661,7 @@ function update(dt) {
   }
   if (keys.has(' ') && me.grounded) { me.vz = 4.6; me.grounded = false; }
   me.vz -= 9.81 * dt; me.z += me.vz * dt;
-  const g = groundAt(me.x, me.y);
+  const g = walkGroundAt(me.x, me.y);
   if (me.z <= g) { me.z = g; me.vz = 0; me.grounded = true; }
   // Animation: walk cycle scaled by speed.
   me.phase += dt * me.speed * 2.6;
@@ -659,7 +703,7 @@ function findSpawn() {
 }
 function respawn() {
   const s = findSpawn(); if (!s) return false;
-  me.x = s.x; me.y = s.y; me.z = groundAt(s.x, s.y) + 0.5; me.vz = 0; me.ready = true; return true;
+  me.x = s.x; me.y = s.y; me.z = walkGroundAt(s.x, s.y) + 0.5; me.vz = 0; me.ready = true; return true;
 }
 // ---------------------------------------------------------------------------
 // Planning-area map (GTC reference layout): location label, minimap and full map (M)
