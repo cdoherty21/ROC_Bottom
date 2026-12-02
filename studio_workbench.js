@@ -56,7 +56,7 @@ async function refresh(){
   try{
     const result=await json('/api/studio/inventory?scope='+($('all-downtown').checked?'downtown':'spawn'));
     if(id!==loadId)return;data=result;
-    $('inventory-status').textContent=(data.scope==='spawn'?'Liberty Pole nearby chunks':'All downtown')+' · '+data.buildings.length+' buildings · '+data.images.length+' saved images · '+data.references.length+' Mapillary reference IDs'+(data.snapshot!==data.active_snapshot?' · catalog not aligned with active world':'');
+    $('inventory-status').textContent=(data.area_name||'Active area')+' · '+data.buildings.length+' buildings · '+data.images.length+' saved images · '+data.references.length+' Mapillary reference IDs'+(data.snapshot!==data.active_snapshot?' · catalog not aligned with active world':'');
     $('chunk-list').replaceChildren(...data.chunks.map(c=>new Option(c,c)));
     $('view-chunk').disabled=!data.chunks.length;
     $('edit-facades').href=data.scope==='spawn'?'/facades?focus=spawn':'/facades';
@@ -163,12 +163,12 @@ $('run-audit').onclick=runAudit;
 let photoPlan=null,photoTimer=null,photoBusy=false;
 function mib(n){return (n/1048576).toFixed(1)+' MiB';}
 async function checkPhotos(){
-  photoPlan=null;$('photo-start').disabled=true;$('photo-summary').textContent='Checking saved references and files…';$('photo-chunks').textContent='';
+  photoPlan=null;$('photo-start').disabled=true;$('photo-discover').disabled=true;$('photo-summary').textContent='Checking saved references and files…';$('photo-chunks').textContent='';
   try{
     const p=await json('/api/studio/photo-plan');photoPlan=p;
-    $('photo-summary').textContent=p.target+' · '+p.buildings+' nearby building records · '+p.saved+' saved ('+mib(p.saved_bytes)+') · '+p.missing+' missing candidates · '+p.excluded_outside+' known outside boundary excluded. Next batch: '+p.batch_count+' images, at most '+mib(p.max_batch_bytes)+'. Available budget: '+mib(p.budget_remaining_bytes)+'; free disk: '+mib(p.free_bytes)+'. '+p.coordinates_unverified+' candidate locations need provider verification.';
-    $('photo-chunks').textContent='Building owner chunks: '+(p.chunks.join(', ')||'none')+'. '+p.coverage;
-    $('photo-start').disabled=photoBusy||!p.batch_count;
+    $('photo-summary').textContent=p.target+' · '+p.buildings+' nearby building records · '+p.saved+' saved ('+mib(p.saved_bytes)+') · '+p.missing+' missing candidates · '+p.excluded_outside+' known outside boundary excluded. Next batch: '+p.batch_count+' images, at most '+mib(p.max_batch_bytes)+'. Available budget: '+mib(p.budget_remaining_bytes)+'; free disk: '+mib(p.free_bytes)+'. '+p.coordinates_unverified+' candidate locations need provider verification. '+(p.undiscovered_chunks?.length||0)+' chunks without a reference search.';
+    $('photo-chunks').textContent='Approved development chunks: '+(p.chunks.join(', ')||'none')+'. '+p.coverage;
+    $('photo-start').disabled=photoBusy||!p.batch_count;$('photo-discover').disabled=photoBusy||!p.undiscovered_chunks?.length;
   }catch(e){$('photo-summary').textContent=e.message;}
 }
 async function pollPhotos(){
@@ -176,20 +176,22 @@ async function pollPhotos(){
   try{
     const p=await json('/api/studio/photo-status');photoBusy=p.state==='running';
     $('photo-progress').hidden=p.state==='idle';$('photo-progress').value=p.total?100*p.done/p.total:0;
-    $('photo-state').textContent=p.state==='idle'?'':p.state.replaceAll('_',' ')+' · '+p.done+'/'+p.total+' checked · '+p.downloaded+' newly saved · '+p.reused+' reused · '+mib(p.bytes)+' downloaded';
+    $('photo-state').textContent=p.state==='idle'?'':(p.kind==='discovery'?'Reference search: ':'Image download: ')+p.state.replaceAll('_',' ')+' · '+p.done+'/'+p.total+' checked · '+p.downloaded+' newly saved · '+p.reused+' reused · '+mib(p.bytes)+' downloaded';
     $('photo-errors').replaceChildren(...(p.errors||[]).map(e=>{const item=document.createElement('div');item.className='check warn';item.textContent=(e.id?e.id+' · ':'')+e.reason;return item;}));
-    $('photo-plan').disabled=photoBusy;$('photo-start').disabled=photoBusy||!photoPlan?.batch_count;
+    $('photo-plan').disabled=photoBusy;$('photo-start').disabled=photoBusy||!photoPlan?.batch_count;$('photo-discover').disabled=photoBusy||!photoPlan?.undiscovered_chunks?.length;
     if(photoBusy)photoTimer=setTimeout(pollPhotos,1000);
     else if(p.state!=='idle'){await checkPhotos();await refresh();}
   }catch(e){$('photo-state').textContent=e.message;$('photo-plan').disabled=false;}
 }
 $('photo-plan').onclick=checkPhotos;
-$('photo-start').onclick=async()=>{
+async function beginPhotoJob(route){
   if(!photoPlan||photoBusy)return;
-  $('photo-start').disabled=true;$('photo-plan').disabled=true;photoBusy=true;
-  try{await json('/api/studio/photos',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({plan_id:photoPlan.plan_id})});pollPhotos();}
+  $('photo-start').disabled=true;$('photo-plan').disabled=true;$('photo-discover').disabled=true;photoBusy=true;
+  try{await json(route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({plan_id:photoPlan.plan_id})});pollPhotos();}
   catch(e){photoBusy=false;$('photo-state').textContent=e.message;$('photo-plan').disabled=false;$('photo-start').disabled=true;}
-};
+}
+$('photo-start').onclick=()=>beginPhotoJob('/api/studio/photos');
+$('photo-discover').onclick=()=>beginPhotoJob('/api/studio/photo-discovery');
 $('tab-images').addEventListener('click',()=>{pollPhotos();if(!photoBusy)checkPhotos();});
 tab(['models','images','audit'].includes(query.get('tab'))?query.get('tab'):'models');
 if(query.get('tab')==='images'){pollPhotos();checkPhotos();}
