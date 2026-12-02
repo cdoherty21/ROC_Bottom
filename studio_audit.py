@@ -74,6 +74,8 @@ def _audit():
                  "-s", "tests", "-p", "test_photo_cache.py", "-v"], env)
             _run("Development scope persistence and safety tests", [sys.executable, "-m", "unittest", "discover",
                  "-s", "tests", "-p", "test_development.py", "-v"], env)
+            _run("Photographic reconstruction safety and projection tests", [sys.executable, "-m", "unittest", "discover",
+                 "-s", "tests", "-p", "test_reconstruction.py", "-v"], env)
             node = shutil.which("node")
             if node:
                 for name in ("world_panel.js", "world.js", "controls.js", "play.js", "play3d.js", "studio_workbench.js"):
