@@ -14,41 +14,55 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 360px;min-height:calc(100v
 #update-btn{background:#d7a531;color:#1b1503;border:0;font-weight:700}#update-overlay{position:fixed;inset:0;z-index:20;background:#0d1114e6;display:flex;align-items:center;justify-content:center;text-align:center}#update-overlay[hidden]{display:none}#update-overlay>div{max-width:520px;padding:24px;border:1px solid #40535e;border-radius:12px;background:#182127}#status.good{background:#203a22;color:#cdeec0;font-weight:600}
 #map-legend{position:absolute;right:12px;top:12px;background:#ffffffee;color:#1b1b1b;border-radius:8px;padding:10px 12px;font-size:12px;display:flex;flex-direction:column;gap:5px;box-shadow:0 2px 10px #0006;pointer-events:none}#map-legend[hidden],#map-note[hidden],#map-tip[hidden]{display:none}#map-legend span{display:flex;align-items:center;gap:7px}#map-legend i{display:inline-block;width:18px;height:12px;border-radius:2px}#map-legend small{color:#555}#map-note{position:absolute;left:50%;top:70px;transform:translateX(-50%);background:#4a3a12;color:#ffe6a6;padding:10px 14px;border-radius:8px;max-width:80%;font-weight:600}#map-tip{position:absolute;pointer-events:none;background:#111b20ee;color:#fff;padding:5px 9px;border-radius:6px;font-size:13px;font-weight:600;white-space:nowrap}
 #status.warn{background:#4a3a12;color:#ffe6a6;font-weight:600}
+/* Downtown-first workspace. Advanced controls remain available without deleting data. */
+:root{--bg:#0c1117;--surface:#151d25;--line:#2b3946;--accent:#b3db7a;--muted:#a4b3c1}
+header{background:#111922;padding:18px 26px;gap:12px}h1{letter-spacing:1px;font-size:25px}
+.workspace-toggle{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12px;border:1px solid var(--line);padding:9px 11px;border-radius:8px;cursor:pointer}
+.workspace-toggle input{margin:0}.header-actions{justify-content:flex-end}
+main{grid-template-columns:minmax(0,1fr) 390px}aside{min-height:0}.map{background:#0e1820}
+.tabs{padding:8px;gap:4px}.tabs button{padding:10px 4px;border-radius:7px}.tabs button[aria-selected=true]{box-shadow:none;background:#293a37}
+.pane{padding:18px 20px}.card{background:#111922;border-radius:11px;padding:14px;margin-top:12px}.card h3{margin:0 0 8px;font-size:15px}.card p{margin:7px 0 12px}.card button.wide+button.wide{margin-top:7px}
+.focus-card{border-color:#475d42;background:linear-gradient(135deg,#203027,#131e26);margin-top:0}.focus-card h2{font-size:24px;letter-spacing:-.5px}.eyebrow{color:var(--accent);font-size:11px;font-weight:700;letter-spacing:1.2px;margin-bottom:8px}.focus-actions{display:grid;gap:8px}.focus-actions a{display:block;padding:9px 12px;border:1px solid #40535e;border-radius:6px;text-decoration:none;text-align:center;color:var(--text);font-weight:600}
+.map-toolbar{max-width:calc(100% - 32px)}.map-toolbar .focus-map-label{font-weight:700;color:var(--accent);padding:0 8px}.map-toolbar button{white-space:nowrap}#job-indicator{margin-top:auto}
+body:not(:has(#workspace-full:checked)) .advanced-only{display:none!important}
+body:has(#workspace-full:checked) .focus-only{display:none!important}
+@media(max-width:800px){main{grid-template-columns:1fr}.header-actions{justify-content:flex-start}.pane{padding:16px}.map-toolbar{top:10px;left:10px;max-width:calc(100% - 20px)}}
 </style>
 </head>
 <body>
 <header>
-  <div><div class="brand-line">ROC BOTTOM · DEVELOPMENT BUILD 0.8</div><h1>ROC STUDIO</h1><small>It's all downhill from here.</small></div>
-  <div class="header-actions"><button id="update-btn" hidden>Update and restart</button> <button class="primary" id="launch-3d" disabled>Launch 3D downtown</button></div>
+  <div><div class="brand-line">ROC BOTTOM · DEVELOPMENT STUDIO</div><h1>ROC STUDIO</h1><small>It's all downhill from here.</small></div>
+  <div class="header-actions"><label class="workspace-toggle"><input id="workspace-full" type="checkbox"> Full world tools</label><button id="update-btn" hidden>Update and restart</button> <button class="primary" id="launch-3d" disabled>Play from Liberty Pole</button></div>
 </header>
 <div id="status" role="status">Loading local world…</div>
 <main>
   <div class="map">
-    <canvas id="map" aria-label="Interactive Rochester planning area map"></canvas>
-    <div class="map-toolbar"><button id="county-fit" disabled>World view</button><button id="chunk-zoom" disabled>Zoom to chunk</button><label><input id="chunk-overlay" type="checkbox" checked> Grid</label></div>
-    <div id="empty"><strong>Build your world</strong>Open Jobs to build the Rochester planning-area map.</div>
-    <div id="map-legend" hidden><b>Rochester planning area</b><span><i style="background:#fbfaf4;border:1px solid #8f969b"></i>Town</span><span><i style="background:#f1c065;border:2px solid #6f4c0e"></i>City / village (centre)</span><span><i style="background:none;border:0;border-top:3px solid #151515;height:0;margin-top:6px"></i>County line</span><span><i style="background:#75d3f2"></i>Lake / water</span><small>Hover over the map to see place names</small></div><div id="map-note" hidden></div><div id="map-tip" hidden></div><div id="legend">Drag to pan · Scroll to zoom · Select a chunk<br>White = towns · Yellow = cities &amp; villages (develop first) · Cyan = NYS reference</div>
+    <canvas id="map" aria-label="Interactive development map"></canvas>
+    <div class="map-toolbar"><span class="focus-map-label focus-only">LIBERTY POLE</span><button id="focus-spawn" disabled>Starting block</button><button id="county-fit" class="advanced-only" disabled>World view</button><button id="chunk-zoom" disabled>Zoom to chunk</button><label><input id="chunk-overlay" type="checkbox" checked> Grid</label></div>
+    <div id="empty"><strong>No saved world yet</strong>Turn on Full world tools and open Jobs to restore or build the map.</div>
+    <div id="map-legend" class="advanced-only" hidden><b>Rochester planning area</b><span><i style="background:#fbfaf4;border:1px solid #8f969b"></i>Town</span><span><i style="background:#f1c065;border:2px solid #6f4c0e"></i>City / village (centre)</span><span><i style="background:none;border:0;border-top:3px solid #151515;height:0;margin-top:6px"></i>County line</span><span><i style="background:#75d3f2"></i>Lake / water</span><small>Hover over the map to see place names</small></div><div id="map-note" hidden></div><div id="map-tip" hidden></div><div id="legend">Drag to pan · Scroll to zoom · Select a chunk<br><span class="focus-only">Green outline = development focus</span><span class="advanced-only">White = towns · Yellow = cities &amp; villages · Cyan = NYS reference</span></div>
   </div>
   <aside id="snapshot-panel">
     <nav class="tabs" aria-label="Studio sections" role="tablist">
-      <button id="tab-world" role="tab" aria-controls="pane-world" aria-selected="true" data-pane="world">World</button>
+      <button id="tab-world" role="tab" aria-controls="pane-world" aria-selected="true" data-pane="world">Overview</button>
       <button id="tab-assets" role="tab" aria-controls="pane-assets" aria-selected="false" data-pane="assets">Assets</button>
       <button id="tab-jobs" role="tab" aria-controls="pane-jobs" aria-selected="false" data-pane="jobs">Jobs</button>
       <button id="tab-play" role="tab" aria-controls="pane-play" aria-selected="false" data-pane="play">Play</button>
       <button id="tab-settings" role="tab" aria-controls="pane-settings" aria-selected="false" data-pane="settings">Settings</button>
     </nav>
     <section class="pane" id="pane-world" role="tabpanel" aria-labelledby="tab-world">
-      <h2>World overview</h2><p class="muted">Rochester Metropolitan Planning Area: Monroe County plus nearby Wayne, Ontario and Livingston towns (land only)</p>
-      <div class="card"><h3>Active snapshot</h3><p id="snapshot-summary">Checking local storage…</p></div>
+      <div class="card focus-card focus-only"><div class="eyebrow">ACTIVE DEVELOPMENT AREA</div><h2>Liberty Pole</h2><p>Downtown Rochester · Main Street &amp; East Avenue</p><p class="muted">Main game starting point. Perfect this block before expanding. Existing regional data stays saved.</p><div class="focus-actions"><button id="focus-assets" class="primary">Work on building appearance</button><button id="focus-jobs">View current job</button></div><p class="muted">Photographic reconstruction is not yet complete. Geometry and generic textures do not count as verified appearance.</p></div>
+      <div class="advanced-only"><h2>World overview</h2><p class="muted">Rochester Metropolitan Planning Area: Monroe County plus nearby Wayne, Ontario and Livingston towns (land only)</p></div>
+      <div class="card advanced-only"><h3>Active snapshot</h3><p id="snapshot-summary">Checking local storage…</p></div>
       <div class="card"><h3>Selected chunk</h3><p id="chunk-info" class="muted">Select a chunk on the map.</p></div>
       <div class="card"><h3>Building inspector</h3><div id="details" class="muted">Zoom to a selected chunk and click a building to inspect its source.</div></div>
     </section>
     <section class="pane" id="pane-assets" role="tabpanel" aria-labelledby="tab-assets" hidden>
-      <h2>World detail</h2>
-      <div class="card"><h3>Downtown 3D detail</h3><p class="muted">LiDAR building heights, terrain, trees and aerial photos. Facades are placeholders.</p><p id="detail-status">Checking detail…</p><button id="detail-download" class="wide" disabled>Download downtown 3D detail</button></div>
-      <div class="card"><h3>NYS building footprints</h3><p id="reference-status" class="muted"></p><button id="reference-bulk" class="wide" disabled>Download NYS reference</button><p><label><input type="checkbox" id="reference-overlay"> Show reference overlay on selected chunk</label></p></div>
-      <div class="card"><h3>Asset research &amp; materials</h3>
-        <p class="muted">Downtown exports create one named Blender mesh per building and a local catalog of Mapillary reference candidates.</p><p class="muted">Research real buildings before modeling. Use street references for architecture and CC0 materials for reusable surfaces.</p>
+      <h2>Building appearance</h2><div class="card focus-card focus-only"><div class="eyebrow">CURRENT PRIORITY</div><h3>Liberty Pole photographic fidelity</h3><p>Use building-specific reference photos, not generic facades. Automatic photo reconstruction is not implemented yet.</p><div class="focus-actions"><a href="/facades" target="_blank" rel="noopener">Open downtown photo review</a><a href="https://www.mapillary.com/app/?lat=43.1573&amp;lng=-77.6047&amp;z=18" target="_blank" rel="noopener noreferrer">View Liberty Pole street imagery</a></div><p class="muted">Photo review currently lists the whole downtown catalog; broader exports are under Full world tools.</p></div>
+      <div class="card advanced-only"><h3>Downtown 3D detail</h3><p class="muted">LiDAR building heights, terrain, trees and aerial photos. Facades are placeholders.</p><p id="detail-status">Checking detail…</p><button id="detail-download" class="wide" disabled>Download downtown 3D detail</button></div>
+      <div class="card advanced-only"><h3>NYS building footprints</h3><p id="reference-status" class="muted"></p><button id="reference-bulk" class="wide" disabled>Download NYS reference</button><p><label><input type="checkbox" id="reference-overlay"> Show reference overlay on selected chunk</label></p></div>
+      <div class="card"><h3>Mapillary connection</h3>
+        <p class="muted">Your saved token is reused. A successful connection confirms access to reference metadata, not completed building textures.</p>
         <p><a href="https://www.mapillary.com/app/?lat=43.1566&amp;lng=-77.6088&amp;z=16" target="_blank" rel="noopener noreferrer">Mapillary — downtown Rochester street imagery</a><br><small>Reference photos. Keep image IDs, dates and contributor credits with each building.</small></p>
         <form method="post" action="/settings/save">
         <label class="field">Mapillary client access token
@@ -59,28 +73,28 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 360px;min-height:calc(100v
         </form>
         <form method="post" action="/settings/test"><button id="mapillary-test" class="wide" type="submit">Test Mapillary access</button></form>
         <p id="mapillary-status" class="muted" role="status">Checking token…</p>
-        <p><a href="https://polyhaven.com/textures" target="_blank" rel="noopener noreferrer">Poly Haven — textures</a> · <a href="https://polyhaven.com/models" target="_blank" rel="noopener noreferrer">models</a> · <a href="https://polyhaven.com/hdris" target="_blank" rel="noopener noreferrer">lighting</a><br><small>CC0 materials and reusable environmental assets. Powered by Poly Haven.</small></p>
+        <div class="advanced-only"><p><a href="https://polyhaven.com/textures" target="_blank" rel="noopener noreferrer">Poly Haven — textures</a> · <a href="https://polyhaven.com/models" target="_blank" rel="noopener noreferrer">models</a> · <a href="https://polyhaven.com/hdris" target="_blank" rel="noopener noreferrer">lighting</a><br><small>CC0 materials and reusable environmental assets. Powered by Poly Haven.</small></p>
         <p><a href="https://ambientcg.com/list?type=material" target="_blank" rel="noopener noreferrer">ambientCG — physically based materials</a><br><small>CC0 asphalt, concrete, brick, stone and other surfaces.</small></p>
-        <p><a href="https://github.com/domlysz/BlenderGIS/releases" target="_blank" rel="noopener noreferrer">BlenderGIS — download add-on</a> · <a href="https://github.com/domlysz/BlenderGIS/wiki" target="_blank" rel="noopener noreferrer">installation guide</a><br><small>Install the ZIP in Blender Preferences → Add-ons → Install from Disk, then enable it. Keep using the existing ROC geographic exports.</small></p>
+        <p><a href="https://github.com/domlysz/BlenderGIS/releases" target="_blank" rel="noopener noreferrer">BlenderGIS — download add-on</a> · <a href="https://github.com/domlysz/BlenderGIS/wiki" target="_blank" rel="noopener noreferrer">installation guide</a><br><small>Install the ZIP in Blender Preferences → Add-ons → Install from Disk, then enable it. Keep using the existing ROC geographic exports.</small></p></div>
       </div>
-          <div class="card"><h3>Blender · QGIS · Unreal Engine 5</h3><p class="muted">Exports an area as a QGIS project (styled GIS layers, terrain GeoTIFF, aerial mosaic), a Blender scene (terrain, buildings, trees) and UE5-ready FBX/GLB chunks with an Unreal import script.</p><p id="tools-status" class="muted">Looking for Blender and QGIS…</p><label class="field">Area<select id="export-area"></select></label><button id="export-run" class="primary wide" disabled>Export to Blender, QGIS and UE5</button><button id="downtown-assets" class="primary wide" disabled>Build downtown building assets</button><button id="refresh-research" class="wide" disabled>Refresh downtown building research</button><p><a href="/facades" target="_blank" rel="noopener">Review and texture individual downtown buildings</a></p><button id="download-materials" class="wide" disabled>Download photographic materials</button><p class="muted">Powered by Poly Haven · CC0 asphalt, sidewalk and masonry materials.</p><p id="export-status" class="muted"></p><button id="export-open" class="wide" disabled>Open export folder</button></div>
+          <div class="card advanced-only"><h3>Blender · QGIS · Unreal Engine 5</h3><p class="muted">Exports an area as a QGIS project (styled GIS layers, terrain GeoTIFF, aerial mosaic), a Blender scene (terrain, buildings, trees) and UE5-ready FBX/GLB chunks with an Unreal import script.</p><p id="tools-status" class="muted">Looking for Blender and QGIS…</p><label class="field">Area<select id="export-area"></select></label><button id="export-run" class="primary wide" disabled>Export to Blender, QGIS and UE5</button><button id="downtown-assets" class="primary wide" disabled>Build downtown building assets</button><button id="refresh-research" class="wide" disabled>Refresh downtown building research</button><p><a href="/facades" target="_blank" rel="noopener">Review and texture individual downtown buildings</a></p><button id="download-materials" class="wide" disabled>Download photographic materials</button><p class="muted">Powered by Poly Haven · CC0 asphalt, sidewalk and masonry materials.</p><p id="export-status" class="muted"></p><button id="export-open" class="wide" disabled>Open export folder</button></div>
     </section>
     <section class="pane" id="pane-jobs" role="tabpanel" aria-labelledby="tab-jobs" hidden>
-      <h2>World jobs</h2><p class="muted">Downloads and reconstruction resume from saved progress.</p>
-      <button class="primary wide" id="build-snapshot" disabled>Build / update world</button>
+      <h2>Activity</h2><p class="muted">Monitor, pause or cancel the current job. Downloads and completed work are preserved.</p>
+      <button class="primary wide advanced-only" id="build-snapshot" disabled>Build / update world</button>
       <div id="job-box" class="card"><h3>Current job</h3><p id="snapshot-status" role="status">Checking status…</p><div id="job-steps" class="muted"></div><progress id="job-meter" max="100" hidden></progress><div id="job-numbers"></div><div id="job-error" hidden></div><div class="actions"><button id="job-pause" disabled>Pause</button><button id="job-resume" disabled>Resume</button><button id="job-cancel" disabled>Cancel</button></div></div>
-      <p class="muted">Map data: OpenStreetMap Finger Lakes regional extract (about 35 MB), which covers every town in the planning area.</p>
+      <p class="muted advanced-only">Map data: OpenStreetMap Finger Lakes regional extract (about 35 MB), which covers every town in the planning area.</p>
     </section>
     <section class="pane" id="pane-play" role="tabpanel" aria-labelledby="tab-play" hidden>
-      <h2>Play tests</h2>
+      <h2>Play &amp; inspect</h2>
       <div class="card"><h3>3D downtown</h3><p class="muted">Third-person walking test in downtown Rochester with real LiDAR building heights, terrain, trees and aerial photos (offers the one-time download if needed).</p><button id="play-3d" class="primary wide" disabled>Launch 3D downtown</button></div>
-      <div class="card"><h3>Classic 2D street test (old top-down view)</h3><p class="muted">The original flat top-down prototype for driving and errands. For the new 3D look use Launch 3D downtown.</p><button id="launch-world" class="wide" disabled>Open classic 2D test</button></div>
+      <div class="card advanced-only"><h3>Classic 2D street test (old top-down view)</h3><p class="muted">The original flat top-down prototype for driving and errands. For the new 3D look use Launch 3D downtown.</p><button id="launch-world" class="wide" disabled>Open classic 2D test</button></div>
     </section>
     <section class="pane" id="pane-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
       <h2>Settings</h2>
       <div class="card"><h3>Performance</h3><p id="hardware" class="muted"></p><label class="field">Profile<select id="performance"><option>Laptop</option><option>Workstation</option><option>Custom</option></select></label><div id="custom-settings" hidden><label class="field">Street test chunk radius<input id="custom-radius" type="number" min="1" max="6" value="2"></label><label class="field">Street test memory budget (MB)<input id="custom-ram" type="number" min="32" max="1024" value="128"></label></div></div>
       <div class="card"><h3>Updates</h3><p id="update-status" class="muted">Checking for updates…</p><button id="update-check" class="wide">Check for updates</button><button id="update-apply" class="primary wide" disabled>Update and restart</button><p class="muted">Downloads the latest ROC Bottom from GitHub, installs any new Python packages, restarts Studio and reloads this page. If an update changes how the world is built, the world rebuilds automatically. Downloaded map data is kept.</p></div>
-      <div class="card"><h3>Local storage</h3><p id="storage" class="muted"></p><label class="field">Saved snapshot<select id="versions"></select></label><button id="activate" class="wide" disabled>Activate snapshot</button></div>
+      <div class="card"><h3>Local storage</h3><p id="storage" class="muted"></p><label class="field advanced-only">Saved snapshot<select id="versions"></select></label><button id="activate" class="wide advanced-only" disabled>Activate snapshot</button></div>
     </section>
     <button id="job-indicator" type="button">Checking job status…</button>
   </aside>
@@ -104,7 +118,7 @@ canvas.addEventListener('wheel',e=>{e.preventDefault();const rect=canvas.getBoun
 const tabs=[...document.querySelectorAll('[data-pane]')];
 function showPane(name){for(const tab of tabs){const active=tab.dataset.pane===name;tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;$('pane-'+tab.dataset.pane).hidden=!active}}
 for(const tab of tabs){tab.onclick=()=>showPane(tab.dataset.pane);tab.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const i=tabs.indexOf(tab),next=tabs[e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length];showPane(next.dataset.pane);next.focus()})}
-$('job-indicator').onclick=()=>showPane('jobs');showPane(new URLSearchParams(location.search).has('asset_settings')?'assets':'world');new ResizeObserver(resize).observe(canvas);resize();
+$('job-indicator').onclick=()=>showPane('jobs');$('focus-assets').onclick=()=>showPane('assets');$('focus-jobs').onclick=()=>showPane('jobs');showPane(new URLSearchParams(location.search).has('asset_settings')?'assets':'world');new ResizeObserver(resize).observe(canvas);resize();
 </script>
 <script src="/region_map.js"></script>
 <script src="/world_panel.js"></script>
