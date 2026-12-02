@@ -11,6 +11,8 @@ uses only APIs that exist in Blender 4.2+.
 """
 import argparse
 import base64
+import hashlib
+import shutil
 from array import array
 import json
 import math
@@ -20,7 +22,7 @@ import time
 
 import bmesh
 import bpy
-from mathutils import Vector
+from mathutils import Vector, Matrix
 from mathutils.geometry import tessellate_polygon
 
 
@@ -263,9 +265,82 @@ def add_reviewed_facades(bm, building, materials):
     return materials
 
 
+def load_scanned_building(building, chunk, parent, collection):
+    scan=building.get('scan')
+    if not scan or not os.path.isfile(scan['mesh']):
+        return None
+    imported=[]
+    before=set(bpy.data.objects)
+    try:
+        bpy.ops.object.select_all(action='DESELECT')
+        bpy.ops.wm.obj_import(filepath=scan['mesh'],forward_axis='NEGATIVE_Z',up_axis='Y')
+        imported=[o for o in bpy.data.objects if o not in before]
+        meshes=[o for o in imported if o.type=='MESH']
+        if not meshes:
+            raise ValueError('OBJ contains no meshes')
+        bpy.ops.object.select_all(action='DESELECT')
+        for obj in meshes: obj.select_set(True)
+        bpy.context.view_layer.objects.active=meshes[0]
+        if len(meshes)>1: bpy.ops.object.join()
+        obj=bpy.context.view_layer.objects.active
+        alignment=Matrix(scan['matrix'])
+        offset=Matrix.Translation(Vector((-chunk['origin'][0],-chunk['origin'][1],0)))
+        obj.data.transform(offset@alignment@obj.matrix_world)
+        obj.matrix_world=Matrix.Identity(4)
+        points=[(w[i],w[i+1]) for w in building['walls'] for i in (0,2)]
+        bounds=(min(p[0] for p in points),min(p[1] for p in points),max(p[0] for p in points),max(p[1] for p in points))
+        coords=[v.co for v in obj.data.vertices]
+        if not coords:
+            raise ValueError('Empty scan')
+        # Reject an unrelated or badly aligned scene rather than placing it across town.
+        if any(v.x<bounds[0]-8 or v.x>bounds[2]+8 or v.y<bounds[1]-8 or v.y>bounds[3]+8 or v.z<building['base']-8 or v.z>building['top']+20 for v in coords):
+            raise ValueError('Scan extends too far outside its building envelope')
+        if collection not in obj.users_collection:
+            collection.objects.link(obj)
+        for col in list(obj.users_collection):
+            if col!=collection: col.objects.unlink(obj)
+        obj.parent=parent;obj.matrix_parent_inverse=Matrix.Identity(4);obj.matrix_basis=Matrix.Identity(4)
+        obj.name=building['asset']['asset_id']
+        if not any(mat and mat.use_nodes and any(n.type=='TEX_IMAGE' and n.image for n in mat.node_tree.nodes) for mat in obj.data.materials):
+            raise ValueError('Scan has no photographic texture')
+        for i,mat in enumerate(obj.data.materials):
+            if mat:
+                copied=mat.copy()
+                copied.name='M_ROC_Scan_'+building['id']+'_'+str(i)
+                obj.data.materials[i]=copied
+        obj['roc_scan_alignment_error_m']=scan['alignment_error_m']
+        return obj
+    except Exception as error:
+        # The estimated asset remains available if a scan cannot be imported.
+        print('ROC scan skipped '+building['id']+': '+str(error),flush=True)
+        for obj in list(bpy.data.objects):
+            if obj not in before: bpy.data.objects.remove(obj,do_unlink=True)
+        return None
+
+
+def game_texture(material, folder):
+    if not material.name.startswith('M_ROC_Scan_') or not material.use_nodes:
+        return None
+    bsdf=next((node for node in material.node_tree.nodes if node.type=='BSDF_PRINCIPLED'),None)
+    links=bsdf.inputs['Base Color'].links if bsdf else []
+    image=links[0].from_node.image if links and links[0].from_node.type=='TEX_IMAGE' else None
+    if image is None:
+        return None
+    path=bpy.path.abspath(image.filepath)
+    ext=os.path.splitext(path)[1].lower()
+    if not os.path.isfile(path) or ext not in ('.jpg','.jpeg','.png'):
+        return None
+    with open(path,'rb') as fp:
+        name=hashlib.file_digest(fp,'sha256').hexdigest()+ext
+    target=os.path.join(folder,'textures',name)
+    os.makedirs(os.path.dirname(target),exist_ok=True)
+    if not os.path.isfile(target): shutil.copyfile(path,target)
+    return name
+
+
 def write_game_meshes(chunk, objects, size, folder):
     """Batch exported Blender triangle positions and UVs by material for local gameplay."""
-    batches, ids = {}, []
+    batches, ids, textures = {}, [], {}
     for obj in objects:
         fid = obj.get('roc_building_id')
         if not fid:
@@ -278,7 +353,10 @@ def write_game_meshes(chunk, objects, size, folder):
         uv = mesh.uv_layers.active
         ids.append(fid)
         for tri in mesh.loop_triangles:
-            name = mesh.materials[tri.material_index].name
+            mat = mesh.materials[tri.material_index]
+            if mat is None: continue
+            name = mat.name
+            if name not in textures: textures[name]=game_texture(mat,folder)
             if name.startswith('M_ROC_Reviewed_'):
                 continue  # browser projects the reviewed photo separately from its local registry
             pos, tex = batches.setdefault(name, (array('f'), array('f')))
@@ -291,7 +369,7 @@ def write_game_meshes(chunk, objects, size, folder):
             for values in pair:
                 values.byteswap()
     payload = {'ids': ids, 'materials': [
-        {'name': name, 'positions': base64.b64encode(pos.tobytes()).decode(),
+        {'name': name, 'texture': textures.get(name), 'positions': base64.b64encode(pos.tobytes()).decode(),
          'uv': base64.b64encode(tex.tobytes()).decode()} for name,(pos,tex) in batches.items()]}
     os.makedirs(folder, exist_ok=True)
     path = os.path.join(folder, chunk['name']+'.json')
@@ -351,11 +429,13 @@ def main():
             if legacy:
                 mesh_object(f'SM_ROC_Buildings_{ch["name"]}', build_buildings({'buildings': legacy}, size, styles, data['bay']), empty, facades + [photo or roof_plain], col)
             for b in unique:
-                bm = build_buildings({'buildings': [b]}, size, styles, data['bay'])
-                add_building_detail(bm, b, data['bay'], len(styles)+1, len(styles)+2)
                 record = b['asset']
-                materials = add_reviewed_facades(bm, b, facades + [roof_plain, trim, glazing])
-                obj = mesh_object(record['asset_id'], bm, empty, materials, col)
+                obj = load_scanned_building(b,ch,empty,col)
+                if obj is None:
+                    bm = build_buildings({'buildings': [b]}, size, styles, data['bay'])
+                    add_building_detail(bm, b, data['bay'], len(styles)+1, len(styles)+2)
+                    materials = add_reviewed_facades(bm, b, facades + [roof_plain, trim, glazing])
+                    obj = mesh_object(record['asset_id'], bm, empty, materials, col)
                 obj['roc_building_id'] = record['id']
                 obj['roc_name'] = record.get('name') or ''
                 obj['roc_facade_status'] = record['facade_status']
