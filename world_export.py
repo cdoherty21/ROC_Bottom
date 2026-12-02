@@ -31,6 +31,7 @@ import world_detail as detail
 import world_regions as regions
 import world_store as store
 import world_streets as streets
+import world_buildings as buildings
 
 APP = Path(__file__).resolve().parent
 MAX_CHUNKS = 400
@@ -349,6 +350,7 @@ def blender_input(pkg, ortho, textures, path):
     ortho_map = dict(ortho)
     out = {'version': VERSION, 'area': pkg['area'], 'label': pkg['label'], 'size': size, 'chunks': [],
            'textures': {s: str(textures / f'T_ROC_Facade_{s}.png') for s in STYLES}, 'bay': BAY}
+    catalog = pkg.get('building_catalog', {}).get('buildings', {})
     for cid in pkg['chunks']:
         _, cx, cy = map(int, cid.split(':'))
         x0, y0 = cx * size, cy * size
@@ -368,6 +370,9 @@ def blender_input(pkg, ortho, textures, path):
             if not s:
                 continue
             poly = s['poly']
+            record = catalog.get(fid)
+            if record and record['owner_chunk'] != cid:
+                continue
             walls = []
             for ring in [poly.exterior, *poly.interiors]:
                 pts = list(ring.coords)[:-1]
@@ -376,11 +381,11 @@ def blender_input(pkg, ortho, textures, path):
                     a, b = pts[i], pts[(i + 1) % len(pts)]
                     L = math.hypot(b[0] - a[0], b[1] - a[1])
                     mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
-                    if L > 0.01 and x0 <= mx < x0 + size and y0 <= my < y0 + size:
+                    if L > 0.01 and (record or (x0 <= mx < x0 + size and y0 <= my < y0 + size)):
                         walls.append([round(a[0] - x0, 3), round(a[1] - y0, 3), round(b[0] - x0, 3), round(b[1] - y0, 3), round(run, 3)])
                     run += L
             roofs = []
-            piece = poly.intersection(cell)
+            piece = poly if record else poly.intersection(cell)
             for p in regions._polygons(piece):
                 if p.area < 0.05:
                     continue
@@ -389,7 +394,7 @@ def blender_input(pkg, ortho, textures, path):
                 roofs.append([[[round(x - x0, 3), round(y - y0, 3)] for x, y in list(r.coords)[:-1]] for r in [p.exterior, *p.interiors]])
             if walls or roofs:
                 entry['buildings'].append({'id': fid, 'base': round(s['base'], 2), 'top': round(s['base'] + s['height'], 2),
-                                           'style': s['style'], 'walls': walls, 'roofs': roofs})
+                                           'style': s['style'], 'walls': walls, 'roofs': roofs, 'asset': record})
         entry['streets'] = streets.cached(pkg['snapshot'], {'id': cid, 'hash': info['hash'],
             'features': [pkg['features'][fid] for fid in info['features']]}) if info['hash'] else []
         out['chunks'].append(entry)
@@ -456,6 +461,8 @@ def _export(area, progress):
     started = time.time()
     progress('collecting world data', 0)
     pkg = collect(area, progress)
+    if area == 'downtown':
+        pkg['building_catalog'] = buildings.scene_catalog(pkg, progress)
     root = export_root(area)
     for sub in ('gis', 'terrain', 'textures', 'blender', 'ue5', 'qgis'):
         (root / sub).mkdir(parents=True, exist_ok=True)
@@ -484,6 +491,7 @@ def _export(area, progress):
                     'origin_m': [int(c.split(':')[1]) * pkg['size'], int(c.split(':')[2]) * pkg['size']],
                     'lidar': bool(pkg['per_chunk'][c]['detail'])} for c in pkg['chunks']],
         'terrain': terrain, 'gpkg_layers': layers, 'tools': steps,
+        'building_assets': pkg.get('building_catalog', {}).get('counts'),
         'counts': {'chunks': len(pkg['chunks']), 'buildings': len(pkg['solids']),
                    'lidar_buildings': sum(1 for s in pkg['solids'].values() if s['src'] == 'lidar'), 'aerial_tiles': len(ortho)},
         'provenance': {'geometry': 'OpenStreetMap contributors, ODbL 1.0 (attribution and share-alike apply to derived databases)',
@@ -491,7 +499,7 @@ def _export(area, progress):
                        'aerial_photos': 'NYS ITS Geospatial Services orthoimagery; local reference only, redistribution rights not reviewed - do not ship in a game build' if ortho else None,
                        'planning_area': 'U.S. Census Bureau 2024 boundaries (public domain)',
                        'streets': 'OSM centerlines and tagged parking geometry; inferred widths, sidewalks and markings; bridges/tunnels omitted',
-                       'facades': 'Procedural placeholders, not real building facades'},
+                       'facades': 'Individual estimated building meshes; landmark source notes and nearby reference candidates in local catalog; facade/storefront geometry requires review' if area == 'downtown' else 'Procedural placeholders, not real building facades'},
         'seconds': round(time.time() - started, 1)}
     downloader.atomic_write(root / 'ue5' / 'manifest.json', json.dumps(manifest, indent=1).encode())
     shutil.copyfile(APP / 'tools' / 'roc_import_ue5.py', root / 'ue5' / 'roc_import_ue5.py')
