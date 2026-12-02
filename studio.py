@@ -154,6 +154,18 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/world-regions":
                 data=ensure_regions()
                 return self.send_data(data,mime="application/json; charset=utf-8") if data else self.send_data({"error":"Planning-area map unavailable: "+(REGION_ERROR[0] or "not prepared")+". It is created automatically when the internet is available."},503)
+            if path == "/api/game-buildings":
+                q = parse_qs(urlsplit(self.path).query)
+                cid = q.get("id", [""])[0]
+                root = exporter.export_root("downtown")
+                manifest = root / "ue5" / "manifest.json"
+                if not CHUNK_RE.fullmatch(cid) or not manifest.is_file():
+                    return self.send_data({"ids": [], "materials": []})
+                meta = json.loads(manifest.read_text(encoding="utf-8"))
+                if meta.get("snapshot") != q.get("snapshot", [""])[0] or meta.get("tools", {}).get("blender", {}).get("status") != "ok":
+                    return self.send_data({"ids": [], "materials": []})
+                file = root / "game" / (cid.replace(":", "_").replace("-", "m") + ".json")
+                return self.send_data(file.read_bytes()) if file.is_file() else self.send_data({"ids": [], "materials": []})
             if path == "/api/building-detail":
                 q = parse_qs(urlsplit(self.path).query)
                 return self.send_data(building_detail(q.get("snapshot", [""])[0], q.get("id", [""])[0]))
