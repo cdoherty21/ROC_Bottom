@@ -12,7 +12,13 @@ import tempfile
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, quote
-from urllib.request import Request, urlopen
+from urllib.request import Request, urlopen, build_opener, HTTPRedirectHandler
+from urllib.parse import urlsplit
+
+
+class NoCredentialRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise HTTPError(req.full_url, code, "Credentialed redirect refused", headers, fp)
 
 
 def request_json(url, params=None, token=None):
@@ -20,8 +26,12 @@ def request_json(url, params=None, token=None):
         url += "?" + urlencode(params)
     headers = {"User-Agent": "ROC-Bottom-Asset-Research/1.0", "Accept": "application/json"}
     if token:
+        parsed=urlsplit(url)
+        if parsed.scheme!="https" or parsed.hostname!="graph.mapillary.com" or parsed.username or parsed.password or parsed.port not in (None,443):
+            raise ValueError("Mapillary credentials require the official HTTPS Graph API")
         headers["Authorization"] = "OAuth " + token
-    with urlopen(Request(url, headers=headers), timeout=30) as response:
+    opener=build_opener(NoCredentialRedirect()).open if token else urlopen
+    with opener(Request(url, headers=headers), timeout=30) as response:
         return json.load(response)
 
 
