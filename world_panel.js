@@ -109,15 +109,15 @@ el('development-reset').onclick=()=>{if(developmentBusy)return;developmentDraft=
 el('development-history').onchange=()=>{const a=development?.history?.[Number(el('development-history').value)];if(el('development-history').value===''||!a||developmentBusy)return;developmentDraft=new Set(a.chunks);developmentMode=a.mode;el('development-name').value=a.name;invalidateDevelopment();};
 el('development-name').oninput=()=>{developmentMode='custom';invalidateDevelopment();};
 el('development-preview-btn').onclick=async()=>{
-  if(developmentBusy)return;developmentBusy=true;invalidateDevelopment();
+  if(developmentBusy)return;developmentBusy=true;invalidateDevelopment();globalThis.rocButtonBusy?.(el('development-preview-btn'),'Checking selection…',true);el('development-preview').textContent='Checking selected chunks…';
   try{const request=developmentPayload();const p=await developmentRequest('/preview',request);if(JSON.stringify(request)!==JSON.stringify(developmentPayload()))throw Error('Selection changed; preview again.');
     developmentPreview=p;el('development-preview').textContent=p.area.name+' · '+p.area.chunks.length+' chunks · '+p.new_chunks+' added, '+p.removed_chunks+' removed from active scope · '+p.feature_memberships.toLocaleString()+' feature memberships. '+p.note;el('development-save').disabled=false;
-  }catch(e){el('development-preview').textContent=e.message;}finally{developmentBusy=false;}
+  }catch(e){el('development-preview').textContent='Preview failed: '+e.message;}finally{developmentBusy=false;globalThis.rocButtonBusy?.(el('development-preview-btn'),'',false);el('development-preview-btn').disabled=false;}
 };
 el('development-save').onclick=async()=>{
-  if(!developmentPreview||developmentBusy)return;developmentBusy=true;el('development-save').disabled=true;
+  if(!developmentPreview||developmentBusy)return;developmentBusy=true;el('development-save').disabled=true;globalThis.rocButtonBusy?.(el('development-save'),'Saving area…',true);el('development-preview').textContent='Saving development area…';
   try{development=await developmentRequest('/save',{...developmentPayload(),revision:developmentPreview.revision});renderDevelopment();developmentBusy=false;closeDevelopment();}
-  catch(e){el('development-preview').textContent=e.message;developmentBusy=false;}
+  catch(e){el('development-preview').textContent='Save failed: '+e.message;developmentBusy=false;el('development-save').disabled=false;}finally{globalThis.rocButtonBusy?.(el('development-save'),'',false);}
 };
 let regionsTried=0;
 async function loadRegions(){
@@ -312,7 +312,7 @@ async function selectChunk(c,x,y){
   selectedChunk=c?.id||null;el('chunk-zoom').disabled=!c;el('details').textContent='Zoom to a selected chunk and click a building to inspect its source.';
   const place=fullWorld()&&regionMap?regionMap.describe(x,y):(development?.active?.name||'Liberty Pole')+' workspace';
   el('chunk-info').textContent=c?`${place?place+' · ':''}${c.id} · ${c.count} features · ${c.hash.slice(0,12)}`:(place&&place!=='Outside the planning area'?place+' · no chunk':'Outside the planning area');selectedFeatures=[];stateFeatures=[];draw();
-  if(c){const id=c.id;try{const result=await fetch(`/api/chunk?snapshot=${m.id}&id=${encodeURIComponent(id)}`);if(!result.ok)throw Error('Chunk unavailable');const data=await result.json();if(selectedChunk===id&&snapshotData?.world?.id===m.id){selectedFeatures=data.features;const totals={};for(const f of selectedFeatures)totals[f.kind]=(totals[f.kind]||0)+1;el('chunk-info').textContent+=` · ${Object.entries(totals).map(([kind,count])=>`${count} ${kind}`).join(', ')}`;draw();if(el('reference-overlay').checked)loadStateReference();}}catch(err){if(selectedChunk===id&&snapshotData?.world?.id===m.id)el('chunk-info').textContent=err.message;}}
+  if(c){const id=c.id;el('chunk-info').textContent+=' · Loading features…';try{const result=await fetch(`/api/chunk?snapshot=${m.id}&id=${encodeURIComponent(id)}`);if(!result.ok)throw Error('Chunk unavailable');const data=await result.json();if(selectedChunk===id&&snapshotData?.world?.id===m.id){selectedFeatures=data.features;const totals={};for(const f of selectedFeatures)totals[f.kind]=(totals[f.kind]||0)+1;el('chunk-info').textContent=el('chunk-info').textContent.replace(' · Loading features…','')+` · ${Object.entries(totals).map(([kind,count])=>`${count} ${kind}`).join(', ')}`;draw();if(el('reference-overlay').checked)loadStateReference();}}catch(err){if(selectedChunk===id&&snapshotData?.world?.id===m.id)el('chunk-info').textContent=err.message;}}
 }
 el('chunk-zoom').onclick=()=>{if(!selectedChunk||!snapshotData?.world)return;const [size,x,y]=selectedChunk.split(':').map(Number);zoom=Math.min((width-40)/size,(height-40)/size);ox=-(x+.5)*size*zoom;oy=(y+.5)*size*zoom;draw();};
 async function loadStateReference(){const cid=selectedChunk,version=snapshotData?.world?.id;if(!cid)return;try{const r=await fetch('/api/reference/chunk?id='+encodeURIComponent(cid));const data=await r.json();if(!r.ok)throw Error(data.error||'Reference unavailable');if(cid!==selectedChunk||version!==snapshotData?.world?.id)return;stateFeatures=data.reference?.features||[];el('reference-status').textContent=data.reference?`NYS selected chunk: ${stateFeatures.length} footprint parts · reference only`:'NYS archive not downloaded — press Download NYS reference';draw();}catch(e){el('reference-status').textContent=e.message;}}
@@ -404,7 +404,7 @@ async function applyUpdate(){
     setTimeout(poll,1500);
   };setTimeout(poll,2500);
 }
-el('update-check').onclick=()=>{el('update-status').textContent='Checking GitHub…';checkUpdates(true);};
+el('update-check').onclick=async()=>{globalThis.rocButtonBusy?.(el('update-check'),'Checking GitHub…',true);el('update-status').textContent='Checking GitHub…';try{await checkUpdates(true);}finally{globalThis.rocButtonBusy?.(el('update-check'),'',false);el('update-check').disabled=false;}};
 el('update-apply').onclick=el('update-btn').onclick=applyUpdate;
 checkUpdates(true);setInterval(()=>checkUpdates(false),15*60*1000);
 refreshSnapshot();loadRegions();

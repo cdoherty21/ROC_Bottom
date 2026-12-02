@@ -51,7 +51,7 @@ function clearModel(){
   if(renderer)render();
 }
 async function refresh(){
-  const id=++loadId;clearModel();
+  const id=++loadId;window.rocButtonBusy?.($('refresh'),'Refreshing inventory…',true);clearModel();
   $('inventory-status').textContent='Reading saved data…';
   $('model-title').textContent='Select a building';
   try{
@@ -62,7 +62,7 @@ async function refresh(){
     $('view-chunk').disabled=!data.chunks.length;
     $('edit-facades').href=data.scope==='spawn'?'/facades?focus=spawn':'/facades';
     buildingList();gallery();refs();
-  }catch(e){if(id===loadId)$('inventory-status').textContent='Inventory unavailable: '+e.message;}
+  }catch(e){if(id===loadId)$('inventory-status').textContent='Inventory unavailable: '+e.message;}finally{if(id===loadId){window.rocButtonBusy?.($('refresh'),'',false);$('refresh').disabled=false;}}
 }
 $('refresh').onclick=refresh;$('all-downtown').onchange=refresh;
 $('search').oninput=buildingList;$('image-kind').onchange=gallery;$('ref-search').oninput=()=>{refLimit=48;refs();};$('more-refs').onclick=()=>{refLimit+=48;refs();};
@@ -146,23 +146,24 @@ async function chunk(){
     fit();$('viewer-status').textContent=(d.ids?.length||0)+' exported buildings · '+(d.scans?.length||0)+' aligned scans · '+textures+' texture batches loaded. Generic material colors here are preview approximations; inspect the game for final appearance.';
   }catch(e){if(id===previewId)$('viewer-status').textContent=e.message;}
 }
-$('view-chunk').onclick=chunk;
+$('view-chunk').onclick=async()=>{window.rocButtonBusy?.($('view-chunk'),'Loading chunk…',true);try{await chunk();}finally{window.rocButtonBusy?.($('view-chunk'),'',false);$('view-chunk').disabled=!data.chunks.length;}};
 const busyButton=(id,label,on)=>window.rocButtonBusy?.($(id),label,on);
-let timer=null,auditInFlight=false;
+let timer=null,auditInFlight=false,auditStartError='';
 async function pollAudit(){
   if(auditInFlight)return;clearTimeout(timer);auditInFlight=true;
   try{
     const r=await json('/api/studio/audit');const checks=r.checks||[],n=state=>checks.filter(c=>c.state===state).length;
     busyButton('run-audit','Running audit…',r.state==='running');$('run-audit').disabled=r.state==='running';
     $('audit-summary').textContent=r.state==='idle'?'No audit run yet.':(r.state==='running'?'Running…':'Finished')+' · '+n('pass')+' passed · '+n('fail')+' failed · '+n('warn')+' warnings · '+n('skip')+' skipped';
+    if(auditStartError)$('audit-summary').textContent+=' · '+auditStartError;
     $('audit-checks').replaceChildren(...checks.map(c=>{const div=document.createElement('div');div.className='check';const h=document.createElement('strong');h.className=c.state;h.textContent=c.state.toUpperCase()+' · '+c.name;div.append(h,document.createTextNode(c.detail));return div;}));
     if(r.state==='running')timer=setTimeout(pollAudit,1000);
   }catch(e){$('audit-summary').textContent='Status unavailable — reconnecting: '+e.message;timer=setTimeout(pollAudit,1500);}finally{auditInFlight=false;}
 }
-async function runAudit(){if($('run-audit').disabled)return;busyButton('run-audit','Starting audit…',true);$('audit-summary').textContent='Starting audit…';try{await json('/api/studio/audit',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});pollAudit();}catch(e){$('audit-summary').textContent='Audit start not confirmed: '+e.message;pollAudit();}}
+async function runAudit(){if($('run-audit').disabled)return;auditStartError='';busyButton('run-audit','Starting audit…',true);$('audit-summary').textContent='Starting audit…';try{await json('/api/studio/audit',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});pollAudit();}catch(e){auditStartError='Audit start not confirmed: '+e.message;$('audit-summary').textContent=auditStartError;pollAudit();}}
 $('run-audit').onclick=runAudit;
 
-let photoPlan=null,photoTimer=null,photoBusy=false;
+let photoPlan=null,photoTimer=null,photoBusy=false,photoStartError='';
 function mib(n){return (n/1048576).toFixed(1)+' MiB';}
 async function checkPhotos(){
   busyButton('photo-plan','Checking coverage…',true);photoPlan=null;$('photo-start').disabled=true;$('photo-discover').disabled=true;$('photo-summary').textContent='Checking saved references and files…';$('photo-chunks').textContent='';
@@ -180,6 +181,7 @@ async function pollPhotos(){
     $('photo-progress').hidden=p.state==='idle';if(p.total)$('photo-progress').value=100*p.done/p.total;else if(photoBusy)$('photo-progress').removeAttribute('value');else $('photo-progress').value=p.state==='complete'?100:0;
     busyButton('photo-start','Downloading images…',photoBusy&&p.kind!=='discovery');busyButton('photo-discover','Searching references…',photoBusy&&p.kind==='discovery');
     $('photo-state').textContent=p.state==='idle'?'':(p.kind==='discovery'?'Reference search: ':'Image download: ')+p.state.replaceAll('_',' ')+' · '+p.done+'/'+p.total+' checked · '+p.downloaded+' newly saved · '+p.reused+' reused · '+mib(p.bytes)+' downloaded';
+    if(photoStartError)$('photo-state').textContent+=(p.state==='idle'?'':' · ')+photoStartError;
     $('photo-errors').replaceChildren(...(p.errors||[]).map(e=>{const item=document.createElement('div');item.className='check warn';item.textContent=(e.id?e.id+' · ':'')+e.reason;return item;}));
     $('photo-plan').disabled=photoBusy;$('photo-start').disabled=photoBusy||!photoPlan?.batch_count;$('photo-discover').disabled=photoBusy||!photoPlan?.undiscovered_chunks?.length;
     if(photoBusy)photoTimer=setTimeout(pollPhotos,1000);
@@ -188,17 +190,17 @@ async function pollPhotos(){
 }
 $('photo-plan').onclick=checkPhotos;
 async function beginPhotoJob(route){
-  if(!photoPlan||photoBusy)return;
+  if(!photoPlan||photoBusy)return;photoStartError='';
   $('photo-start').disabled=true;$('photo-plan').disabled=true;$('photo-discover').disabled=true;photoBusy=true;
   $('photo-state').textContent='Submitting request…';busyButton(route.endsWith('photo-discovery')?'photo-discover':'photo-start','Starting…',true);
   try{await json(route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({plan_id:photoPlan.plan_id})});pollPhotos();}
-  catch(e){$('photo-state').textContent='Start not confirmed: '+e.message;await pollPhotos();}
+  catch(e){photoStartError='Start not confirmed: '+e.message;$('photo-state').textContent=photoStartError;await pollPhotos();}
 }
 $('photo-start').onclick=()=>beginPhotoJob('/api/studio/photos');
 $('photo-discover').onclick=()=>beginPhotoJob('/api/studio/photo-discovery');
 $('tab-images').addEventListener('click',()=>{pollPhotos();if(!photoBusy)checkPhotos();});
 
-let developPlan=null,developTimer=null,developBusy=false,developCoverage=null;
+let developPlan=null,developTimer=null,developBusy=false,developCoverage=null,developStartError='';
 function developDisabled(){return developBusy||!developPlan||!!developPlan.undiscovered_chunks?.length||developCoverage?.status==='reviewed_facades'||developCoverage?.status==='unavailable';}
 async function refreshCoverage(){try{const c=await json('/api/studio/reconstruction/coverage');developCoverage=c;$('develop-coverage').textContent=c.status.replaceAll('_',' ')+(c.total!=null?' · '+c.approved+'/'+c.total+' reviewed walls · '+c.pending+' awaiting review · '+c.rejected+' rejected walls · '+c.remaining+' without approved or pending texture':'')+'. '+c.detail;$('develop-run').disabled=developDisabled();}catch(e){developCoverage={status:'unavailable'};$('develop-coverage').textContent=e.message;$('develop-run').disabled=true;}}
 async function previewDevelop(){
@@ -260,6 +262,7 @@ async function pollDevelop(){
     $('develop-progress').hidden=d.state==='idle';if(d.total)$('develop-progress').value=100*d.done/d.total;else if(developBusy)$('develop-progress').removeAttribute('value');else $('develop-progress').value=0;
     busyButton('develop-run','Developing…',developBusy);
     $('develop-state').textContent=d.state==='idle'?'':d.state.replaceAll('_',' ')+' · '+d.stage+' · '+d.done+'/'+d.total+' · '+(d.downloaded||0)+' photos downloaded · '+(d.created||0)+' drafts created'+(d.total_walls!=null?' · '+d.walls_checked+'/'+d.total_walls+' walls checked, '+d.unproposed+' without a usable proposal':'');
+    if(developStartError)$('develop-state').textContent+=(d.state==='idle'?'':' · ')+developStartError;
     $('develop-warnings').replaceChildren(...(d.warnings||[]).map(w=>{const e=document.createElement('div');e.className='check warn';e.textContent=w;return e;}));
     $('develop-plan').disabled=developBusy;$('develop-run').disabled=developDisabled();
     if(developBusy)developTimer=setTimeout(pollDevelop,1000);
@@ -271,9 +274,9 @@ $('develop-plan').onclick=previewDevelop;
 $('develop-run').onclick=async()=>{
   if(developDisabled())return;
   if(!confirm('Run a bounded development pass for '+developPlan.target+' only? Existing reviewed walls will not be replaced.'))return;
-  developBusy=true;busyButton('develop-run','Starting development…',true);$('develop-plan').disabled=true;$('develop-state').textContent='Submitting development request…';
+  developStartError='';developBusy=true;busyButton('develop-run','Starting development…',true);$('develop-plan').disabled=true;$('develop-state').textContent='Submitting development request…';
   try{await json('/api/studio/reconstruction/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({plan_id:developPlan.plan_id})});await pollDevelop();}
-  catch(e){$('develop-state').textContent='Start not confirmed: '+e.message;await pollDevelop();}
+  catch(e){developStartError='Start not confirmed: '+e.message;$('develop-state').textContent=developStartError;await pollDevelop();}
 };
 tab(['models','images','develop','audit'].includes(query.get('tab'))?query.get('tab'):'models');
 if(query.get('tab')==='images'){pollPhotos();checkPhotos();}
