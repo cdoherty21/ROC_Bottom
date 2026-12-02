@@ -1,9 +1,8 @@
 'use strict';
 // Permanent-world panel for ROC Studio: snapshot overview, chunk inspector and job control.
-const panel=document.getElementById('snapshot-panel');
 const el=id=>document.getElementById(id);
-let profileInitialized=false,snapshotData=null,selectedChunk=null,selectedFeatures=[],stateFeatures=[],snapshotView=true;
-let pollTimer=null,lastJobState=null,controlBusy=false;
+let profileInitialized=false,snapshotData=null,selectedChunk=null,selectedFeatures=[],stateFeatures=[];
+let pollTimer=null,lastJobState=null,controlBusy=false,actionError=null;
 const ACTIVE=['starting','running','paused','waiting to retry'];
 
 async function snapshotPost(route,body={}){
@@ -14,7 +13,7 @@ async function snapshotPost(route,body={}){
 }
 
 function drawChunks(){
-  if(!snapshotView||!snapshotData?.world)return;
+  if(!snapshotData?.world)return;
   const m=snapshotData.world;ctx.save();
   const grid=el('chunk-overlay').checked;
   for(const c of m.chunks){
@@ -34,10 +33,10 @@ function drawChunks(){
 const originalDraw=draw;draw=function(){originalDraw();drawChunks();};
 
 function fitSnapshot(){
-  const m=snapshotData?.world;if(!m||!m.chunks.length)return;tilt=false;
+  const m=snapshotData?.world;if(!m||!m.chunks.length)return;
   let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity;
   for(const t of m.chunks){a=Math.min(a,t.x*m.size);b=Math.min(b,t.y*m.size);c=Math.max(c,(t.x+1)*m.size);d=Math.max(d,(t.y+1)*m.size);}
-  zoom=Math.min((width-30)/(c-a),(height-30)/(d-b));ox=-(a+c)/2*zoom;oy=(b+d)/2*zoom;features=[];reference=null;el('empty').hidden=true;draw();
+  zoom=Math.min((width-30)/(c-a),(height-30)/(d-b));ox=-(a+c)/2*zoom;oy=(b+d)/2*zoom;el('empty').hidden=true;draw();
 }
 
 // ---- formatting helpers (exported for tests) ----
@@ -69,16 +68,17 @@ function describeJob(job,now=Date.now()/1000){
 function renderJob(job){
   const v=describeJob(job||{state:'idle'});
   el('snapshot-status').textContent=v.title;
+  el('job-indicator').textContent=v.title+(v.percent!=null&&ACTIVE.includes(v.state)?' · '+v.percent.toFixed(1)+'%':'');
   el('job-steps').textContent=v.step;
   const meter=el('job-meter');
   meter.hidden=!(v.percent!=null&&(ACTIVE.includes(v.state)||v.state==='interrupted'));
   if(!meter.hidden){meter.value=v.percent;meter.max=100;}
   el('job-numbers').textContent=v.numbers;
   const box=el('job-error');
-  const showError=v.error||(v.hint&&['failed','interrupted','cancelled','waiting to retry','paused'].includes(v.state));
+  const showError=actionError||v.error||(v.hint&&['failed','interrupted','cancelled','waiting to retry','paused'].includes(v.state));
   box.hidden=!showError;
-  if(showError){box.replaceChildren();if(v.error){const s=document.createElement('strong');s.textContent='Problem: ';box.append(s,v.error);} if(v.hint){if(v.error)box.append('\n');const s=document.createElement('strong');s.textContent='What happens next: ';s.style.color='#b3db7a';box.append(s,v.hint);}}
-  if(!controlBusy){el('job-pause').disabled=!v.canPause;el('job-resume').disabled=!v.canResume;el('job-cancel').disabled=!v.canCancel;el('build-snapshot').disabled=!v.canBuild;el('reference-bulk').disabled=!v.canBuild;el('detail-download').disabled=!v.canBuild;}
+  if(showError){box.replaceChildren();if(actionError){box.append(actionError);if(v.error||v.hint)box.append('\n');}if(v.error){const s=document.createElement('strong');s.textContent='Problem: ';box.append(s,v.error);} if(v.hint){if(v.error)box.append('\n');const s=document.createElement('strong');s.textContent='What happens next: ';s.style.color='#b3db7a';box.append(s,v.hint);}}
+  if(!controlBusy){el('job-pause').disabled=!v.canPause;el('job-resume').disabled=!v.canResume;el('job-cancel').disabled=!v.canCancel;el('build-snapshot').disabled=!v.canBuild;el('reference-bulk').disabled=!v.canBuild;el('detail-download').disabled=!v.canBuild||!snapshotData?.world;}
   return v;
 }
 
@@ -98,42 +98,48 @@ async function refreshSnapshot(){
     el('storage').title=d.root||'';
     el('reference-status').textContent=d.reference?`NYS archive: ${d.reference.source_date} · ${d.reference.feature_count?.toLocaleString()||'?'} footprints${stateFeatures.length&&el('reference-overlay').checked?' · '+stateFeatures.length+' selected parts':''} · reference only`:'NYS reference archive not downloaded';
     el('snapshot-summary').textContent=m?`${m.chunk_count.toLocaleString()} chunks · ${m.feature_count.toLocaleString()} features · ${m.changed_chunks.toLocaleString()} changed · ${m.coverage}\nSource: ${m.source.source_label||m.source.url||'OSM'} · ${m.source.source_date||'date unknown'} · OSM / ODbL${m.source.caveat?'\n⚠ '+m.source.caveat:''}\nSaved locally — plays offline.`:'No world snapshot yet. Press Build / update county.';
-    const versions=el('versions');
-    if([...versions.options].map(o=>o.value).join()!==d.snapshots.join()){versions.replaceChildren(...d.snapshots.map(id=>new Option(id.slice(0,12)+(id===m?.id?' (active)':''),id)));}
-    if(m&&document.activeElement!==versions)versions.value=m.id;
-    el('launch-world').disabled=!m;el('launch-3d').disabled=!m;
+    const versions=el('versions'),previous=versions.value;
+    const opts=d.snapshots.map(id=>id.slice(0,12)+(id===m?.id?' (active)':''));
+    if([...versions.options].map(o=>o.value+' '+o.text).join()!==d.snapshots.map((id,i)=>id+' '+opts[i]).join()){versions.replaceChildren(...d.snapshots.map((id,i)=>new Option(opts[i],id)));versions.value=d.snapshots.includes(previous)&&old===m?.id?previous:m?.id||d.snapshots[0]||'';}
+    el('activate').disabled=controlBusy||!versions.value||versions.value===m?.id||ACTIVE.includes(v.state);
+    el('county-fit').disabled=!m;
+    el('chunk-zoom').disabled=!selectedChunk||!m;
+    el('launch-world').disabled=!m;el('launch-3d').disabled=!m;el('play-3d').disabled=!m;
     const dt=d.detail;el('detail-status').textContent=dt?`${dt.label}: ${dt.stats.measured.toLocaleString()} of ${dt.stats.buildings.toLocaleString()} buildings measured by LiDAR (${dt.lidar.year}) · ${dt.stats.trees.toLocaleString()} trees · ${dt.chunks.length} aerial photo tiles`:'3D detail not downloaded — the 3D view will use OpenStreetMap shapes and estimated heights.';
     el('detail-download').textContent=dt?'Re-measure downtown 3D detail':'Download downtown 3D detail';
-    if(m&&m.id!==old){document.getElementById('status').textContent='Local county snapshot · '+m.created_at+' · OSM geometry; appearance unverified';snapshotView=true;selectedChunk=null;selectedFeatures=[];stateFeatures=[];fitSnapshot();}
-  }catch(e){el('snapshot-status').textContent='Cannot reach ROC Studio server: '+e.message+'. Is the console window still open?';}
+    if(!m){el('empty').hidden=false;el('status').textContent='No county snapshot · Open Jobs to build the world';if(old){selectedChunk=null;selectedFeatures=[];stateFeatures=[];draw();}}
+    if(m&&m.id!==old){document.getElementById('status').textContent='Local county snapshot · '+m.created_at+' · OSM geometry; appearance unverified';selectedChunk=null;selectedFeatures=[];stateFeatures=[];el('chunk-zoom').disabled=true;el('chunk-info').textContent='Select a chunk on the map.';el('details').textContent='Zoom to a selected chunk and click a building to inspect its source.';fitSnapshot();}
+  }catch(e){el('snapshot-status').textContent='Cannot reach ROC Studio server: '+e.message+'. Is the console window still open?';el('job-indicator').textContent='Studio server unavailable';}
   finally{schedule(active);}
 }
 
-function action(fn){return async()=>{controlBusy=true;for(const id of ['job-pause','job-resume','job-cancel','build-snapshot'])el(id).disabled=true;try{await fn();}catch(e){el('job-error').hidden=false;el('job-error').textContent=e.message;}finally{controlBusy=false;await refreshSnapshot();}};}
-el('reference-bulk').onclick=action(()=>snapshotPost('reference'));
-el('detail-download').onclick=action(()=>snapshotPost('detail'));
-el('launch-3d').onclick=()=>{location.href='/play3d?'+new URLSearchParams({profile:el('performance').value==='Workstation'?'Workstation':'Laptop'});};
+function action(fn){return async()=>{if(controlBusy)return;actionError=null;controlBusy=true;clearTimeout(pollTimer);for(const id of ['job-pause','job-resume','job-cancel','build-snapshot','reference-bulk','detail-download','activate'])el(id).disabled=true;try{await fn();}catch(e){actionError=e.message;showPane('jobs');}finally{controlBusy=false;await refreshSnapshot();}};}
+el('reference-bulk').onclick=action(()=>{showPane('jobs');return snapshotPost('reference');});
+el('detail-download').onclick=action(()=>{showPane('jobs');return snapshotPost('detail');});
+el('play-3d').onclick=el('launch-3d').onclick=()=>{location.href='/play3d?'+new URLSearchParams({profile:el('performance').value==='Workstation'?'Workstation':'Laptop'});};
 el('build-snapshot').onclick=action(()=>snapshotPost('build',{source:el('source-mode').value||null}));
 el('job-pause').onclick=action(()=>snapshotPost('control',{action:'pause'}));
 el('job-resume').onclick=action(()=>snapshotPost('control',{action:'resume'}));
 el('job-cancel').onclick=action(async()=>{if(!confirm('Cancel the world job? Downloaded data and completed work are kept, and the current world stays playable.'))return;await snapshotPost('control',{action:'cancel'});});
 el('activate').onclick=action(async()=>{await snapshotPost('activate',{snapshot:el('versions').value});});
 el('chunk-overlay').onchange=draw;
-el('county-fit').onclick=()=>{snapshotView=true;fitSnapshot();};
+el('county-fit').onclick=fitSnapshot;
+el('versions').onchange=()=>{el('activate').disabled=controlBusy||!el('versions').value||el('versions').value===snapshotData?.world?.id||ACTIVE.includes(snapshotData?.job?.state);};
 el('launch-world').onclick=()=>{const qs=new URLSearchParams({profile:el('performance').value,radius:el('custom-radius').value,ram:el('custom-ram').value});location.href='/play?'+qs;};
 el('performance').onchange=()=>el('custom-settings').hidden=el('performance').value!=='Custom';
 canvas.addEventListener('click',async e=>{
-  if(!snapshotView||!snapshotData?.world)return;
+  if(!snapshotData?.world)return;
+  if(typeof mapDragged!=='undefined'&&mapDragged)return;
   const m=snapshotData.world,r=canvas.getBoundingClientRect(),x=(e.clientX-r.left-width/2-ox)/zoom,y=-(e.clientY-r.top-height/2-oy)/zoom;
   const clicked=`${m.size}:${Math.floor(x/m.size)}:${Math.floor(y/m.size)}`;
   if(clicked===selectedChunk&&zoom>.08){const building=selectedFeatures.find(f=>f.kind==='building'&&inside([x,y],f.points));if(building){el('details').textContent=[building.name||building.id,'Source: OSM · '+(m.source.source_date||'date unknown'),'Height: '+building.height_m+' m ('+building.height_status+')','Footprint: '+building.accuracy.footprint,'Facade, roof, texture: unknown'].join('\n');return;}}
-  selectedChunk=clicked;const c=m.chunks.find(c=>c.id===selectedChunk);
+  const c=m.chunks.find(c=>c.id===clicked);selectedChunk=c?.id||null;el('chunk-zoom').disabled=!c;el('details').textContent='Zoom to a selected chunk and click a building to inspect its source.';
   el('chunk-info').textContent=c?`${c.id} · ${c.count} features · ${c.hash.slice(0,12)}`:'Outside the county snapshot';selectedFeatures=[];stateFeatures=[];draw();
-  if(c){const id=c.id;try{const result=await fetch(`/api/chunk?snapshot=${m.id}&id=${encodeURIComponent(id)}`);if(!result.ok)throw Error('Chunk unavailable');const data=await result.json();if(selectedChunk===id){selectedFeatures=data.features;const totals={};for(const f of selectedFeatures)totals[f.kind]=(totals[f.kind]||0)+1;el('chunk-info').textContent+=` · ${Object.entries(totals).map(([kind,count])=>`${count} ${kind}`).join(', ')}`;draw();if(el('reference-overlay').checked)loadStateReference();}}catch(err){el('chunk-info').textContent=err.message;}}
+  if(c){const id=c.id;try{const result=await fetch(`/api/chunk?snapshot=${m.id}&id=${encodeURIComponent(id)}`);if(!result.ok)throw Error('Chunk unavailable');const data=await result.json();if(selectedChunk===id&&snapshotData?.world?.id===m.id){selectedFeatures=data.features;const totals={};for(const f of selectedFeatures)totals[f.kind]=(totals[f.kind]||0)+1;el('chunk-info').textContent+=` · ${Object.entries(totals).map(([kind,count])=>`${count} ${kind}`).join(', ')}`;draw();if(el('reference-overlay').checked)loadStateReference();}}catch(err){if(selectedChunk===id&&snapshotData?.world?.id===m.id)el('chunk-info').textContent=err.message;}}
 });
-for(const id of ['region','import','nys','mode'])el(id).addEventListener(id==='region'?'change':'click',()=>{snapshotView=false;draw();});
 el('chunk-zoom').onclick=()=>{if(!selectedChunk||!snapshotData?.world)return;const [size,x,y]=selectedChunk.split(':').map(Number);zoom=Math.min((width-40)/size,(height-40)/size);ox=-(x+.5)*size*zoom;oy=(y+.5)*size*zoom;draw();};
-async function loadStateReference(){const cid=selectedChunk;if(!cid)return;try{const r=await fetch('/api/reference/chunk?id='+encodeURIComponent(cid));const data=await r.json();if(!r.ok)throw Error(data.error||'Reference unavailable');if(cid!==selectedChunk)return;stateFeatures=data.reference?.features||[];el('reference-status').textContent=data.reference?`NYS selected chunk: ${stateFeatures.length} footprint parts · reference only`:'NYS archive not downloaded — press Download NYS reference';draw();}catch(e){el('reference-status').textContent=e.message;}}
+async function loadStateReference(){const cid=selectedChunk,version=snapshotData?.world?.id;if(!cid)return;try{const r=await fetch('/api/reference/chunk?id='+encodeURIComponent(cid));const data=await r.json();if(!r.ok)throw Error(data.error||'Reference unavailable');if(cid!==selectedChunk||version!==snapshotData?.world?.id)return;stateFeatures=data.reference?.features||[];el('reference-status').textContent=data.reference?`NYS selected chunk: ${stateFeatures.length} footprint parts · reference only`:'NYS archive not downloaded — press Download NYS reference';draw();}catch(e){el('reference-status').textContent=e.message;}}
 el('reference-overlay').onchange=()=>{if(el('reference-overlay').checked)loadStateReference();else draw();};
 refreshSnapshot();
 if(typeof module!=='undefined')module.exports={describeJob,fmtBytes,fmtDuration};
+

@@ -4,7 +4,7 @@ Read README.md and docs/ROADMAP.md before changes. Game title ROC Bottom; taglin
 
 ## Current handoff — reliable acquisition v0.5 (December 2, 2026)
 
-Read [docs/WORLD_PIPELINE.md](docs/WORLD_PIPELINE.md) first: *Download reliability and jobs* explains the design and *Validation — December 2, 2026* lists what was actually tested. Main path: mirror list → resumable verified download → cached county boundary → checkpointed SQLite snapshot → indexed chunks → Studio and offline streaming. Legacy pilot tools remain as a fallback.
+Read [docs/WORLD_PIPELINE.md](docs/WORLD_PIPELINE.md) first: *Download reliability and jobs* explains the design and *Validation — December 2, 2026* lists what was actually tested. Main path: mirror list → resumable verified download → cached county boundary → checkpointed SQLite snapshot → indexed chunks → Studio and offline streaming. Legacy pilot APIs and caches remain compatible; the Studio interface uses the permanent county workflow.
 
 Module map:
 - `downloader.py` — standard-library transport: `.part` + `.part.json` sidecar with fsync'd committed byte count, bounded `Range` requests with `If-Range`, `read1()` reads, adaptive idle timeout, stall detector, exponential back-off with `Retry-After`, method rotation python → curl → BITS, MD5/SHA-256 verification, `classify()` turns any exception into a `DownloadError` with a user hint. `Policy` holds every tunable; tests inject a fast policy.
@@ -28,3 +28,9 @@ Read *Downtown 3D detail (v0.6)* in docs/WORLD_PIPELINE.md. `world_detail.py` (j
 ## Controller input and street-test controls
 
 Read `controls.js` (standard Gamepad API action maps, settings validation, shaping, edge detection and vibration) and `controls-menu.js` (settings and focus navigation) before changing gameplay input. `play.js` consumes walking/driving action values and maintains keyboard/mouse fallback. Keep contextual bindings separate, reject conflicts with global actions, and preserve the versioned localStorage settings. Classic and provisional Modern presets are original layouts. Future third-person, aiming, inventory, phone and map systems should add contextual action maps before implementing their gameplay hooks. No new hardware or network dependency is required. Run `node tests/test_controls.js` and `node tests/test_controls_menu.js` alongside existing tests. Adaptive trigger resistance needs a native backend and hardware/streaming validation; the browser menu explicitly exposes its unavailable status.
+
+
+
+## ROC Studio workspace
+
+The Studio interface is organized into World, Assets, Jobs, Play and Settings sections in `studio.html`. Keep all existing county pipeline, NYS reference and 3D detail jobs connected through `world_panel.js`. The legacy pilot import, tilted extrusion view and obsolete pilot coverage and planned-stage panels have been removed from the interface. Preserve the existing cache and backend compatibility. Snapshot selection must survive background polling until activation; dragging the map should never select a chunk. Run `node tests/test_panel.js` after Studio changes.

@@ -2,6 +2,11 @@
 // Studio job panel: state labels, numbers and which controls are enabled.
 const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict');
 const elements=new Map();
+const html=fs.readFileSync('studio.html','utf8');
+const ids=new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]));
+assert(!html.includes('Legacy pilot tools'));
+assert(!html.includes('Reconstruction stages'));
+for(const match of fs.readFileSync('world_panel.js','utf8').matchAll(/(?:el|getElementById)\('([^']+)'\)/g))assert(ids.has(match[1]),'Missing Studio element: '+match[1]);
 function element(id){if(!elements.has(id))elements.set(id,{id,hidden:false,disabled:false,textContent:'',value:'',checked:false,options:[],style:{},replaceChildren(){},append(){},addEventListener(){}});return elements.get(id);}
 const ctx=new Proxy({},{get:()=>()=>{}});
 const context=vm.createContext({console,document:{getElementById:element,createElement:()=>({style:{}}),activeElement:null},canvas:{addEventListener(){},getBoundingClientRect:()=>({left:0,top:0})},ctx,draw(){},screen:p=>p,polygon(){},path(){},inside(){return false},width:800,height:600,zoom:1,ox:0,oy:0,tilt:false,features:[],reference:null,
@@ -25,3 +30,4 @@ assert.equal(element('job-meter').hidden,false);assert.equal(element('job-meter'
 renderJob({state:'failed',alive:false,error:'Downloaded file failed the provider checksum twice',hint:'ROC Engine will try another mirror.'});
 assert.equal(element('job-error').hidden,false);assert.equal(element('job-resume').disabled,false);assert.equal(element('job-cancel').disabled,true);
 console.log('Studio job panel tests passed: progress text, ETA, retries, button states, error display');
+

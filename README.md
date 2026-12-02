@@ -14,9 +14,15 @@ powershell -ExecutionPolicy Bypass -File .\INSTALL.ps1
 .\START-ROCBOTTOM.cmd
 ```
 
-The application opens at http://127.0.0.1:8765. The primary workflow is **Build / update county** in the Permanent world panel. For the legacy pilot workflow, expand Legacy pilot tools, select Park Avenue, Downtown or High Falls, then click **Import legacy pilot** to request one small map area. Internet is required for the first import; the successful map is cached locally and can be reopened offline. Use mouse drag, wheel zoom, 2D / 3D preview and click a building to inspect its data. The tilted preview is an extrusion illustration, not photogrammetry or true 3D gameplay. Click **Load NYS footprint layer** for a separate state GIS comparison layer (cyan outlines); source-specific redistribution rights still require review. Click **Play street test** after a successful OSM import to drive or walk on that area's cached geometry. WASD or arrows move/steer, E exits or reenters the car, Space brakes, R restarts. Complete yellow checkpoint errands to earn fictional money. Radio headlines are original satire.
+The application opens at http://127.0.0.1:8765. ROC Studio has five sections:
 
-The default starter import requests only a few blocks through a separate public read-only Overpass provider (Private.coffee). Select Full neighborhood only after the starter succeeds. If the source is unavailable, the app shows an error and preserves any existing cache; it does not substitute fictional data or automatically retry. Follow the displayed cooldown. For large-scale import, use authorized regional extracts rather than public Overpass services. The map does not auto-refresh. Stop with Ctrl+C in the console window. Restart using START-ROCBOTTOM.cmd.
+- **World:** County map, active snapshot, selected chunk and building inspector.
+- **Assets:** Download downtown 3D detail and the NYS building footprint reference, with a cyan comparison overlay.
+- **Jobs:** Build or update the county, monitor downloads and reconstruction, pause, resume or cancel.
+- **Play:** Launch the 3D downtown walking test or the top-down street test.
+- **Settings:** Performance profiles, storage usage and snapshot activation.
+
+Start in Jobs and select **Build / update county**. Internet is needed for the first build; the saved snapshot can be played offline. Drag to pan, scroll to zoom, select a chunk, zoom to it and click a building to inspect its source. The old pilot importer and tilted extrusion preview have been retired from the Studio interface. Existing local caches and compatibility endpoints are retained. Stop with Ctrl+C in the console window and restart using START-ROCBOTTOM.cmd.
 
 ## Update
 Close the app, run `powershell -ExecutionPolicy Bypass -File .\UPDATE.ps1`, and relaunch. Updates preserve local cached data. If you already have a checkout, do not clone again.
@@ -35,7 +41,7 @@ Read [creative bible](docs/CREATIVE_BIBLE.md), [development roadmap](docs/ROADMA
 
 ## 3D downtown (v0.6)
 
-In ROC Studio's Permanent world panel, press **Download downtown 3D detail** once (about 70 MB, a few minutes; resumable like every other job), then **Launch 3D downtown**. You walk a basic third-person character around downtown Rochester, starting at the Liberty Pole:
+In ROC Studio's Assets tab, press **Download downtown 3D detail** once (about 70 MB, a few minutes; resumable like every other job), then **Launch 3D downtown**. You walk a basic third-person character around downtown Rochester, starting at the Liberty Pole:
 
 - **Buildings** use OpenStreetMap footprints raised to heights measured from USGS 3DEP LiDAR (2018): 1,846 of 1,950 downtown buildings. Examples: Xerox Tower 133.7 m, Chase Tower ("The Metropolitan") 118.2 m, Legacy Tower 97.2 m. Buildings newer than the 2018 survey keep their OpenStreetMap estimate.
 - **Terrain** is the LiDAR ground surface on a 2 m grid, including the Genesee River gorge.
@@ -76,7 +82,7 @@ $env:ROC_DISK_GIB = '30'
 
 Logs are written to `logs\world-job.log` inside the world folder (`data\world` by default). For persistent storage settings, use Windows user environment variables and relaunch Studio. Each snapshot is a separate SQLite database for rollback; use the version selector to restore an older one. Measured use (December 2026, Linux): a statewide build took about 7 minutes after download, peaked at 2.6 GiB of RAM and 1.9 GiB of temporary disk (plus the 0.5 GB extract); the quick regional build took 76 seconds including download and peaked at 0.3 GiB of RAM. A finished snapshot is about 110 MiB. Both fit comfortably on a 16 GB laptop; expect the Windows laptop to be slower than these figures. Superseded extracts are removed after a successful build; the extract behind the active snapshot is kept. Concurrent processing is protected by a local build lock. See [world pipeline details](docs/WORLD_PIPELINE.md).
 
-The county overview shows generated cells. Select a cell to inspect its feature count and hash. Launch ROC Bottom from the world panel to stream local chunks. The current game is still top-down, and its scenery is simplified. The runtime pins a snapshot ID for each game session.
+The county overview shows generated cells. Select a cell to inspect its feature count and hash. Launch the street test from the Play tab to stream local chunks. The 3D downtown test is also available. The runtime pins a snapshot ID for each game session.
 
 Optional unattended updates (disabled by default). To enable an idle-only daily Windows task at 3 AM while logged in:
 
@@ -116,3 +122,4 @@ In the street test, press **Options** or click **Settings** to open Controls. Cl
 | Settings / restart | Options / Create | Options / Create |
 
 Keyboard controls remain available. Drag the canvas to pan the camera and double-click to recenter. Connect the DualSense by USB or Bluetooth, focus the game browser and press a controller button. For Sunshine/Moonlight, pair the controller with the laptop, iPhone or vSeeBox and stream the host desktop running the local browser; the host must receive a standard-mapped gamepad (native, Steam Input or virtual Xbox). If it is not detected, check client controller support, host controller forwarding and browser focus. The game uses PlayStation labels for standard-mapped virtual Xbox input as well. Vibration is best-effort when the host browser exposes a rumble actuator; adaptive trigger resistance is unavailable through the current browser backend. Actual controller and streaming hardware need hands-on validation. Modern is an adjustable provisional layout, not a claim about confirmed GTA VI controls.
+
