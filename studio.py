@@ -59,7 +59,7 @@ class Handler(BaseHTTPRequestHandler):
                 page = (ROOT/"studio.html").read_text(encoding="utf-8")
                 result = parse_qs(urlsplit(self.path).query).get("asset_settings", [""])[0]
                 if result == "invalid":
-                    message = "Paste a valid Mapillary client access token."
+                    message = "Token was not saved. Copy the complete client access token beginning with MLY| from the developer dashboard."
                 elif result == "error":
                     message = "Could not save the token locally."
                 else:
