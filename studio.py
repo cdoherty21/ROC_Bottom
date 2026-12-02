@@ -161,7 +161,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_data((ROOT/"facades.html").read_bytes(), mime="text/html; charset=utf-8")
             if path == "/api/facades/catalog":
                 catalog = world_facades.catalog()
-                return self.send_data({"snapshot":catalog.get("snapshot"), "buildings":list(catalog.get("buildings",{}).values())})
+                records = list(catalog.get("buildings",{}).values())
+                focus = parse_qs(urlsplit(self.path).query).get("focus",[""])[0] == "spawn"
+                if focus:
+                    records = world_facades.spawn_candidates(records, store.project(*detail.SPAWN)) if store.active() else []
+                return self.send_data({"snapshot":catalog.get("snapshot"), "buildings":records, "scope":"spawn" if focus else "downtown"})
             if path == "/api/facades":
                 q = parse_qs(urlsplit(self.path).query)
                 return self.send_data(world_facades.entries(q.get("snapshot", [""])[0],q.get("id", [""])[0]))
