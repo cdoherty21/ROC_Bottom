@@ -47,13 +47,19 @@ VERSION = 1
 # areas
 
 def areas():
-    out = [{'id': 'park', 'label': 'Park Avenue streetscape pilot', 'detail': False}, {'id': 'downtown', 'label': 'Downtown Rochester (LiDAR heights + aerial photos)', 'detail': True}]
+    # These are optional export bounds within one continuous world, not separate maps.
+    out = [{'id': 'downtown', 'label': 'Downtown Rochester — Liberty Pole and surrounding blocks',
+            'detail': True, 'group': 'rochester'},
+           {'id': 'park', 'label': 'Park Avenue (original neighborhood pilot)',
+            'detail': False, 'group': 'rochester'}]
     data = regions.load()
     if data:
         for c in data['centers']:
             n = len(_center_chunks(c))
             if 0 < n <= MAX_CHUNKS:
-                out.append({'id': c['id'], 'label': f"{regions_title(c['label'])} ({n} chunks)", 'detail': False})
+                group = 'rochester' if c['name'].casefold() == 'rochester' else 'regional'
+                out.append({'id': c['id'], 'label': f"{regions_title(c['label'])} ({n} chunks)",
+                            'detail': False, 'group': group})
     return out
 
 
