@@ -75,6 +75,10 @@ def geometry(p):
     if json.loads(meta.read_text(encoding="utf-8")).get("snapshot") != p["snapshot"]:
         raise ValueError("Downtown geometry belongs to another snapshot.")
     data = json.loads(source.read_text(encoding="utf-8"))
+    available={c["id"] for c in data["chunks"]}
+    missing=set(p["chunks"])-available
+    if missing:
+        raise ValueError(f"{len(missing)} selected chunks lack matching geometry. Prepare their assets before developing this area.")
     rows = []
     for chunk in data["chunks"]:
         if chunk["id"] not in p["chunks"]:
@@ -190,7 +194,7 @@ def rectify(source,wall,origin,height,meta):
         raise ValueError("Too few source pixels across wall")
     # Cap texture resolution, and never upscale beyond the smallest opposite
     # projected side. Radial distortion is applied for each output pixel.
-    density=min(48, min(edges[1],edges[3])/length, min(edges[0],edges[2])/height,1024/max(length,height))
+    density=min(48, min(edges[0],edges[2])/length, min(edges[1],edges[3])/height,1024/max(length,height))
     tw,th=int(length*density),int(height*density)
     if min(tw,th)<32:
         raise ValueError("Insufficient wall pixel density")
@@ -314,12 +318,16 @@ def prepare(p, rows):
         note("No valid cached source photographs. Collect images before preparing textures.")
     approved=facades.index()
     records=drafts(p)
+    actual={(cid,b["id"],wi):(w,b["base"],b["top"]) for cid,b in rows for wi,w in enumerate(b["walls"])}
+    records=[d for d in records if actual.get(wall_key(d))==(d.get("wall_geometry"),d.get("base"),d.get("top"))]
     existing={wall_key(d) for d in records if d["status"]!="rejected"}
     segments = mapped_wall_segments(rows)
     walls=[(cid,b,wi,w) for cid,b in rows for wi,w in enumerate(b["walls"])]
     walls.sort(key=lambda item:(item[0],item[1]["id"],item[2]))
     if p.get("retry_target"):
         walls=[item for item in walls if [item[0],item[1]["id"],item[2]]==p["retry_target"]]
+        if not walls:
+            raise ValueError("The selected wall no longer matches the saved geometry.")
     total=len(walls)
     cursor_path=folder().parent / "cursors" / (p["area_revision"]+".json")
     cursor=0
@@ -431,7 +439,7 @@ def work(p):
         require_scope(p)
         prepare(p,rows)
         with LOCK:
-            STATE["state"]="review_required"
+            STATE["state"]="review_required" if STATE["created"] else "needs_attention"
     except Exception as e:
         note(str(e) if isinstance(e,ValueError) else "Reconstruction preparation stopped: "+type(e).__name__)
         with LOCK:
@@ -529,9 +537,11 @@ def coverage():
             f=facades.image_path(k)
             if a.get("snapshot")==p["snapshot"] and a.get("chunk")==cid and a.get("id")==b["id"] and a.get("wall")==w[:4] and a.get("base")==b["base"] and a.get("top")==b["top"] and f and f.is_file():
                 valid.add((cid,b["id"],wi))
-    pending={wall_key(d) for d in records if d["status"] not in ("rejected","user-reviewed wall photo")}-valid
-    rejected={wall_key(d) for d in records if d["status"]=="rejected"}-valid-pending
-    total=sum(len(b["walls"]) for _,b in rows)
+    actual={(cid,b["id"],wi):(w,b["base"],b["top"]) for cid,b in rows for wi,w in enumerate(b["walls"])}
+    current_records=[d for d in records if actual.get(wall_key(d))==(d.get("wall_geometry"),d.get("base"),d.get("top"))]
+    pending={wall_key(d) for d in current_records if d["status"] not in ("rejected","user-reviewed wall photo")}-valid
+    rejected={wall_key(d) for d in current_records if d["status"]=="rejected"}-valid-pending
+    total=len(actual)
     state="reviewed_facades" if total and len(valid)==total else "needs_review" if pending else "partially_developed" if valid or rejected else "not_developed"
     return {"status":state,"total":total,"approved":len(valid),"pending":len(pending),"rejected":len(rejected),
             "remaining":max(0,total-len(valid)-len(pending)),"detail":"Mapped facade coverage only; not a photorealism or entire-area completion certificate."}
