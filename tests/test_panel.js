@@ -55,3 +55,11 @@ assert.equal(JSON.stringify(groupAreas(presets,false).map(g=>g.areas.map(a=>a.id
 assert.equal(JSON.stringify(groupAreas(presets,true).map(g=>g.areas.map(a=>a.id))),JSON.stringify([['downtown','park','city'],['fairport']]));
 assert.match(html,/One continuous world/);
 console.log('Single-world export grouping tests passed');
+
+const shapes=vm.runInContext('shapeChunks',context);
+const cells={size:256,chunks:[{id:'a',x:0,y:0},{id:'b',x:1,y:0},{id:'c',x:0,y:1},{id:'d',x:1,y:1},{id:'far',x:20,y:20}]};
+assert.equal(JSON.stringify(shapes(cells,[40,40],[300,100],'rectangle').map(c=>c.id)),JSON.stringify(['a','b']));
+assert.equal(JSON.stringify(shapes(cells,[128,128],[260,128],'circle').map(c=>c.id)),JSON.stringify(['a','b','c']));
+assert.match(html,/id="development-mode"/);
+assert.match(html,/id="development-save"/);
+console.log('Development rectangle and circle selection tests passed');
