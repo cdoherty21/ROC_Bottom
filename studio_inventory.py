@@ -5,6 +5,7 @@ import world_store as store
 import world_detail as detail
 import world_facades as facades
 import world_materials as materials
+import world_photo_cache as photos
 
 
 def url(path, **params):
@@ -50,8 +51,16 @@ def inventory(focus=True):
                     "url": "https://www.mapillary.com/app/?pKey=" + key, "buildings": []})
                 if building["id"] not in entry["buildings"]:
                     entry["buildings"].append(building["id"])
+    spawn = store.project(*detail.SPAWN) if active else None
+    for key, entry in candidates.items():
+        meta = photos.cached(key, spawn) if spawn else None
+        entry["downloaded"] = bool(meta)
+        if meta:
+            images.append({"name": "Mapillary " + key, "kind": "Mapillary source photo",
+                           "url": url("/api/studio/source-photo", id=key), "bytes": meta["bytes"],
+                           "credit": meta["creator"] + " / Mapillary · " + meta["license"],
+                           "source": meta["source"], "buildings": entry["buildings"]})
     return {"scope": "spawn" if focus else "downtown", "snapshot": catalog.get("snapshot"),
             "active_snapshot": active, "buildings": records, "chunks": chunks,
             "images": images, "references": list(candidates.values()),
-            "note": "Mapillary entries are reference metadata, not downloaded street images. "
-                    "Reviewed local wall photos and reusable materials are listed separately."}
+            "note": "Downloaded Mapillary source photos are separate from reviewed wall photos and materials."}
