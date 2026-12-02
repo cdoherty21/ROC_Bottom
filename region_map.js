@@ -34,7 +34,7 @@ class RegionMap {
     fillItems(this.water.filter(x => /Ontario/.test(x.name)), '#75d3f2', null);
     fillItems(this.towns, '#fbfaf4', '#8f969b', Math.max(0.6, Math.min(1.5, scale * 300)));
     fillItems(this.water.filter(x => !/Ontario/.test(x.name)), '#75d3f2', null);
-    fillItems(this.centers, '#f1c065', '#9a6f1f', 1);
+    fillItems(this.centers, '#f1c065', '#6f4c0e', 1.8); // dark-yellow centres with a clear outline, as on the reference map
     fillItems(this.counties, null, '#151515', Math.max(1.5, Math.min(3, scale * 600)));
     if (opts.roads) {
       for (const f of opts.roads) {
@@ -51,22 +51,26 @@ class RegionMap {
       const label = (name, at, font, color) => {
         const [px, py0] = project(at); if (px < -40 || py0 < -10 || px > w + 40 || py0 > h + 10) return;
         ctx.font = font; const tw = ctx.measureText(name).width + 6, th = parseInt(font.match(/(\d+)px/)[1], 10) + 4;
-        let py = null, box = null;
-        for (const dy of [0, th, -th, 2 * th]) { // nudge before giving up
-          const b2 = [px - tw / 2, py0 + dy - th / 2, px + tw / 2, py0 + dy + th / 2];
-          if (!placed.some(b => b2[0] < b[2] && b2[2] > b[0] && b2[1] < b[3] && b2[3] > b[1])) { py = py0 + dy; box = b2; break; }
+        let py = null, px1 = px, box = null;
+        for (const [dx, dy] of [[0, 0], [0, th], [0, -th], [0, 2 * th], [tw * 0.6, 0], [-tw * 0.6, 0], [tw * 0.5, th], [-tw * 0.5, -th]]) { // nudge before giving up
+          const b2 = [px + dx - tw / 2, py0 + dy - th / 2, px + dx + tw / 2, py0 + dy + th / 2];
+          if (!placed.some(b => b2[0] < b[2] && b2[2] > b[0] && b2[1] < b[3] && b2[3] > b[1])) { py = py0 + dy; px1 = px + dx; box = b2; break; }
         }
         if (box === null) return;
-        placed.push(box); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.strokeText(name, px, py); ctx.fillStyle = color; ctx.fillText(name, px, py);
+        placed.push(box); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.strokeText(name, px1, py); ctx.fillStyle = color; ctx.fillText(name, px1, py);
       };
       if(opts.countyLabels) for(const it of this.water) if(it.name&&/Ontario/.test(it.name)){const box=it.boxes[0];label(it.name,[(box[0]+box[2])/2,(box[1]+box[3])/2],'italic 600 14px system-ui,sans-serif','#286e91');}
       if (opts.countyLabels) for (const it of this.counties) {
         const t = this.towns.filter(x => x.county === it.name); if (!t.length) continue;
         const inner = t.reduce((best, x) => x.area_km2 > best.area_km2 ? x : best); // largest town keeps the county name inside the county
-        label(it.name.toUpperCase(), [inner.label_at[0], inner.label_at[1] - 30 / scale], '800 15px system-ui,sans-serif', '#111');
+        label(it.name.toUpperCase(), [inner.label_at[0], inner.label_at[1] - 30 / scale], '800 17px system-ui,sans-serif', '#111');
       }
-      if (scale > 1 / 120 || opts.centerLabels) for (const it of this.centers) label(it.name, [it.label_at[0], it.label_at[1] + 500 * (scale < 1 / 60 ? 1 : 0)], 'italic 600 11px system-ui,sans-serif', '#4b3409');
-      if (scale > 1 / 180 || opts.townLabels) for (const it of this.towns) if (it.kind !== 'city') label(it.name, it.label_at, '600 12px system-ui,sans-serif', '#262626');
+      // Priority: cities, then every town name (the user's main reference), then villages, which nudge aside.
+      const centerLabel = it => label(it.name, [it.label_at[0], it.label_at[1] + 500 * (scale < 1 / 60 ? 1 : 0)], 'italic 700 12px system-ui,sans-serif', '#4b3409');
+      const showCenters = scale > 1 / 120 || opts.centerLabels;
+      if (showCenters) for (const it of this.centers) if (it.kind === 'city') centerLabel(it);
+      if (scale > 1 / 180 || opts.townLabels) for (const it of this.towns) if (it.kind !== 'city') label(it.name, it.label_at, '700 13px system-ui,sans-serif', '#1d1d1d');
+      if (showCenters) for (const it of this.centers) if (it.kind !== 'city') centerLabel(it);
     }
     if (opts.player) {
       const [px, py] = project([opts.player.x, opts.player.y]), a = opts.player.heading || 0;

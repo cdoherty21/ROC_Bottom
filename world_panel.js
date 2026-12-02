@@ -14,13 +14,28 @@ async function snapshotPost(route,body={}){
 
 let regionMap=null,lastOutdated=null;
 let regionsTried=0;
-async function loadRegions(){if(regionMap||Date.now()-regionsTried<30000)return;regionsTried=Date.now();try{const r=await fetch('/api/world-regions');if(r.ok&&typeof RegionMap!=='undefined'){regionMap=new RegionMap(await r.json());if(snapshotData?.world)fitSnapshot();else draw();}}catch(e){}}
+async function loadRegions(){
+  if(regionMap||Date.now()-regionsTried<30000)return;regionsTried=Date.now();
+  const note=el('map-note');
+  try{const r=await fetch('/api/world-regions');const body=await r.json().catch(()=>({}));
+    if(r.ok&&typeof RegionMap!=='undefined'){regionMap=new RegionMap(body);note.hidden=true;el('map-legend').hidden=false;if(snapshotData?.world)fitSnapshot();else draw();return;}
+    note.textContent='Town map not loaded: '+(body.error||('HTTP '+r.status))+' Retrying every 30 seconds.';note.hidden=false;
+  }catch(e){note.textContent='Town map not loaded: '+e.message;note.hidden=false;}
+}
+setInterval(()=>{if(!regionMap)loadRegions();},30000);
+// Hover: name the town, city or village under the mouse at any zoom.
+canvas.addEventListener('mousemove',e=>{const tip=el('map-tip');if(!regionMap||down){tip.hidden=true;return;}
+  const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left-width/2-ox)/zoom,y=-(e.clientY-r.top-height/2-oy)/zoom,l=regionMap.locate(x,y);
+  if(!l.town){tip.hidden=true;return;}
+  tip.textContent=(l.center&&l.center!==l.town?RegionMap.title(l.center)+' · ':'')+RegionMap.title(l.town)+(l.county?' · '+l.county+' County':'');
+  tip.style.left=(e.clientX-r.left+14)+'px';tip.style.top=(e.clientY-r.top+14)+'px';tip.hidden=false;});
+canvas.addEventListener('mouseleave',()=>{el('map-tip').hidden=true;});
 function drawChunks(){
   if(!snapshotData?.world)return;
   const m=snapshotData.world;ctx.save();
   const grid=el('chunk-overlay').checked;
   // Overview styled like the GTC planning-area reference map; individual 256 m chunks only once they are big enough to see.
-  if(regionMap)regionMap.draw(ctx,width,height,p=>screen(p),zoom,{countyLabels:zoom<0.012,centerLabels:true});
+  if(regionMap)regionMap.draw(ctx,width,height,p=>screen(p),zoom,{countyLabels:zoom<0.03,centerLabels:true,townLabels:true});
   const cellPx=m.size*zoom;
   if(!regionMap||cellPx>=6)for(const c of m.chunks){
     const a=screen([c.x*m.size,(c.y+1)*m.size]),b=screen([(c.x+1)*m.size,c.y*m.size]);

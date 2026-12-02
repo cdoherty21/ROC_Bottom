@@ -12,6 +12,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 360px;min-height:calc(100v
 @media(min-width:1000px){main{height:calc(100vh - 155px);min-height:480px}.pane{overflow:auto;flex:1}.map{height:100%}}
 @media(max-width:800px){header{padding:16px;flex-wrap:wrap}#status{padding:10px 16px}main{grid-template-columns:1fr}.map,canvas{height:55vh;min-height:300px}aside{border-left:0;border-top:1px solid var(--line)}footer{padding:12px 16px}}
 #update-btn{background:#d7a531;color:#1b1503;border:0;font-weight:700}#update-overlay{position:fixed;inset:0;z-index:20;background:#0d1114e6;display:flex;align-items:center;justify-content:center;text-align:center}#update-overlay[hidden]{display:none}#update-overlay>div{max-width:520px;padding:24px;border:1px solid #40535e;border-radius:12px;background:#182127}#status.good{background:#203a22;color:#cdeec0;font-weight:600}
+#map-legend{position:absolute;right:12px;top:12px;background:#ffffffee;color:#1b1b1b;border-radius:8px;padding:10px 12px;font-size:12px;display:flex;flex-direction:column;gap:5px;box-shadow:0 2px 10px #0006;pointer-events:none}#map-legend[hidden],#map-note[hidden],#map-tip[hidden]{display:none}#map-legend span{display:flex;align-items:center;gap:7px}#map-legend i{display:inline-block;width:18px;height:12px;border-radius:2px}#map-legend small{color:#555}#map-note{position:absolute;left:50%;top:70px;transform:translateX(-50%);background:#4a3a12;color:#ffe6a6;padding:10px 14px;border-radius:8px;max-width:80%;font-weight:600}#map-tip{position:absolute;pointer-events:none;background:#111b20ee;color:#fff;padding:5px 9px;border-radius:6px;font-size:13px;font-weight:600;white-space:nowrap}
 #status.warn{background:#4a3a12;color:#ffe6a6;font-weight:600}
 </style>
 </head>
@@ -26,7 +27,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 360px;min-height:calc(100v
     <canvas id="map" aria-label="Interactive Rochester planning area map"></canvas>
     <div class="map-toolbar"><button id="county-fit" disabled>World view</button><button id="chunk-zoom" disabled>Zoom to chunk</button><label><input id="chunk-overlay" type="checkbox" checked> Grid</label></div>
     <div id="empty"><strong>Build your world</strong>Open Jobs to build the Rochester planning-area map.</div>
-    <div id="legend">Drag to pan · Scroll to zoom · Select a chunk<br>White = towns · Yellow = cities &amp; villages (develop first) · Cyan = NYS reference</div>
+    <div id="map-legend" hidden><b>Rochester planning area</b><span><i style="background:#fbfaf4;border:1px solid #8f969b"></i>Town</span><span><i style="background:#f1c065;border:2px solid #6f4c0e"></i>City / village (centre)</span><span><i style="background:none;border:0;border-top:3px solid #151515;height:0;margin-top:6px"></i>County line</span><span><i style="background:#75d3f2"></i>Lake / water</span><small>Hover over the map to see place names</small></div><div id="map-note" hidden></div><div id="map-tip" hidden></div><div id="legend">Drag to pan · Scroll to zoom · Select a chunk<br>White = towns · Yellow = cities &amp; villages (develop first) · Cyan = NYS reference</div>
   </div>
   <aside id="snapshot-panel">
     <nav class="tabs" aria-label="Studio sections" role="tablist">
