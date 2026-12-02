@@ -19,6 +19,7 @@ import world_detail as detail
 import world_regions as regions
 import updater
 import devtools
+from tools import asset_sources
 import world_export as exporter
 import subprocess
 import sys
@@ -90,6 +91,8 @@ class Handler(BaseHTTPRequestHandler):
                 last=(store.ROOT/"update-status.json")
                 return self.send_data({**UPDATE_CACHE["info"],"job_running":jobs.worker_alive(),"version":VERSION,"started_at":STARTED_AT,
                                        "last":json.loads(last.read_text(encoding="utf-8")) if last.is_file() else None})
+            if path == "/api/mapillary/settings":
+                return self.send_data({"configured": asset_sources.token_configured()})
             if path == "/api/tools":
                 refresh=parse_qs(urlsplit(self.path).query).get("refresh",["0"])[0]=="1"
                 return self.send_data({"tools":devtools.detect(refresh)})
@@ -158,7 +161,7 @@ class Handler(BaseHTTPRequestHandler):
         if host not in (f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}") or (origin and origin != "http://"+host):
             return self.send_data({"error":"Local origin required"}, 403)
         route = urlsplit(self.path).path
-        if route not in ("/api/import","/api/nys/import","/api/snapshot/build","/api/snapshot/reference","/api/snapshot/detail","/api/snapshot/control","/api/system/update","/api/snapshot/export","/api/system/open-folder","/api/snapshot/activate") or self.headers.get("Content-Type") != "application/json":
+        if route not in ("/api/import","/api/nys/import","/api/snapshot/build","/api/snapshot/reference","/api/snapshot/detail","/api/snapshot/control","/api/system/update","/api/snapshot/export","/api/system/open-folder","/api/snapshot/activate","/api/mapillary/settings") or self.headers.get("Content-Type") != "application/json":
             return self.send_data({"error":"Unsupported request"}, 400)
         try:
             length=int(self.headers.get("Content-Length","0"))
@@ -169,6 +172,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_data({"error":"Expected object"},400)
         except (ValueError, TypeError):
             return self.send_data({"error":"Invalid JSON"},400)
+        if route == "/api/mapillary/settings":
+            try:
+                asset_sources.save_mapillary_token(body.get("token"))
+            except ValueError as e:
+                return self.send_data({"error": str(e)}, 400)
+            except OSError:
+                return self.send_data({"error": "Could not save the token locally"}, 500)
+            return self.send_data({"configured": True})
         if route == "/api/snapshot/control":
             try:
                 return self.send_data({"job":jobs.control(body.get("action"))})
