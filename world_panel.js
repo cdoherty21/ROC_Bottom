@@ -20,6 +20,105 @@ function focusChunks(world,spawn,radius=FOCUS_RADIUS){
   const [x,y]=spawn,size=world.size;
   return world.chunks.filter(c=>c.x*size<=x+radius&&(c.x+1)*size>=x-radius&&c.y*size<=y+radius&&(c.y+1)*size>=y-radius);
 }
+let development=null,developmentEditing=false,developmentDraft=new Set(),developmentMode='custom',developmentPreview=null,developmentDrag=null,developmentBusy=false;
+function activeChunks(world,spawn){
+  const area=development?.active;
+  return area?.mode==='custom'?world.chunks.filter(c=>area.chunks.includes(c.id)):focusChunks(world,spawn);
+}
+function renderDevelopment(){
+  const a=development?.active,m=snapshotData?.world;
+  el('development-edit').disabled=!m||developmentBusy;
+  el('development-title').textContent=a?.name||'Liberty Pole';
+  el('development-map-label').textContent=(a?.name||'Liberty Pole').toUpperCase();
+  el('development-description').textContent=a?.mode==='custom'?a.chunks.length+' selected chunks · one continuous world':'Downtown Rochester · Main Street & East Avenue';
+  if(development?.warning)el('development-description').textContent=development.warning;
+}
+async function developmentRequest(suffix='',body){
+  const options=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:undefined;
+  const r=await fetch('/api/studio/development'+suffix,options),d=await r.json();
+  if(!r.ok)throw Error(d.error||'Development area unavailable');
+  return d;
+}
+async function loadDevelopment(){
+  try{const d=await developmentRequest();if(d.snapshot===snapshotData?.world?.id){development=d;renderDevelopment();if(!developmentEditing&&!fullWorld())fitFocus();}}
+  catch(e){el('development-description').textContent='Could not load saved area: '+e.message;}
+}
+function invalidateDevelopment(){
+  developmentPreview=null;el('development-save').disabled=true;
+  el('development-count').textContent=developmentDraft.size+' selected chunks · limit '+(development?.max_chunks||36);
+  el('development-preview').textContent='';
+  draw();
+}
+function editDevelopment(){
+  if(!snapshotData?.world||developmentBusy)return;
+  if(developmentEditing){closeDevelopment();return;}
+  developmentEditing=true;developmentDraft=new Set(activeChunks(snapshotData.world,snapshotData.spawn3d).map(c=>c.id));
+  developmentMode=development?.active?.mode||'spawn';
+  el('development-name').value=development?.active?.name||'Liberty Pole';
+  el('development-history').replaceChildren(new Option('Choose saved area',''),...(development?.history||[]).map((a,i)=>new Option(a.name+' · '+a.chunks.length+' chunks',String(i))));
+  el('development-editor').hidden=false;el('development-mode').hidden=false;el('development-mode').value='click';
+  el('development-edit').textContent='Close area editor';el('workspace-full').checked=true;showPane('world');loadRegions();invalidateDevelopment();
+}
+function closeDevelopment(){
+  if(developmentBusy)return;
+  developmentEditing=false;developmentDrag=null;developmentPreview=null;
+  el('development-editor').hidden=true;el('development-mode').hidden=true;el('development-edit').textContent='Edit development area';
+  el('workspace-full').checked=false;fitSnapshot();draw();
+}
+function worldPoint(e){const r=canvas.getBoundingClientRect();return [(e.clientX-r.left-width/2-ox)/zoom,-(e.clientY-r.top-height/2-oy)/zoom];}
+function shapeChunks(world,a,b,mode){
+  const size=world.size,loX=Math.min(a[0],b[0]),hiX=Math.max(a[0],b[0]),loY=Math.min(a[1],b[1]),hiY=Math.max(a[1],b[1]);
+  const radius=Math.hypot(b[0]-a[0],b[1]-a[1]);
+  return world.chunks.filter(c=>{
+    const x=c.x*size,y=c.y*size;
+    if(mode==='circle'){const dx=Math.max(x-a[0],0,a[0]-x-size),dy=Math.max(y-a[1],0,a[1]-y-size);return dx*dx+dy*dy<=radius*radius;}
+    return x<=hiX&&x+size>=loX&&y<=hiY&&y+size>=loY;
+  });
+}
+function changeDraft(ids,replace=false){
+  if(developmentBusy)return;
+  const next=replace?new Set(ids):new Set([...developmentDraft,...ids]);
+  if(next.size>(development?.max_chunks||36)){el('development-preview').textContent='Selection too large. Zoom in and select fewer chunks.';return;}
+  developmentDraft=next;developmentMode='custom';invalidateDevelopment();
+}
+function developmentPointerDown(e){
+  if(!developmentEditing||el('development-mode').value==='click'||!snapshotData?.world)return false;
+  canvas.setPointerCapture(e.pointerId);mapDragged=true;developmentDrag={a:worldPoint(e),b:worldPoint(e),mode:el('development-mode').value};draw();return true;
+}
+function developmentPointerMove(e){if(!developmentDrag)return false;developmentDrag.b=worldPoint(e);draw();return true;}
+function developmentPointerUp(e){
+  if(!developmentDrag)return false;
+  const d=developmentDrag;developmentDrag=null;mapDragged=true;changeDraft(shapeChunks(snapshotData.world,d.a,worldPoint(e),d.mode).map(c=>c.id));draw();return true;
+}
+function developmentPointerCancel(){developmentDrag=null;draw();}
+function drawDevelopment(){
+  if(!snapshotData?.world)return;
+  const ids=developmentEditing?[...developmentDraft]:development?.active?.chunks||[];
+  ctx.save();ctx.strokeStyle='#b3db7a';ctx.lineWidth=2;ctx.fillStyle='rgba(179,219,122,.20)';
+  for(const id of ids){const [size,x,y]=id.split(':').map(Number),a=screen([x*size,(y+1)*size]),b=screen([(x+1)*size,y*size]);ctx.fillRect(a[0],a[1],Math.max(2,b[0]-a[0]),Math.max(2,b[1]-a[1]));ctx.strokeRect(a[0],a[1],Math.max(2,b[0]-a[0]),Math.max(2,b[1]-a[1]));}
+  if(developmentDrag){const a=screen(developmentDrag.a),b=screen(developmentDrag.b);ctx.strokeStyle='#fff';ctx.lineWidth=1.5;
+    if(developmentDrag.mode==='circle'){ctx.beginPath();ctx.arc(a[0],a[1],Math.hypot(b[0]-a[0],b[1]-a[1]),0,Math.PI*2);ctx.stroke();}
+    else ctx.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);}
+  ctx.restore();
+}
+function developmentPayload(){return {name:el('development-name').value,chunks:[...developmentDraft],mode:developmentMode};}
+el('development-edit').onclick=editDevelopment;
+el('development-cancel').onclick=closeDevelopment;
+el('development-clear').onclick=()=>changeDraft([],true);
+el('development-reset').onclick=()=>{if(developmentBusy)return;developmentDraft=new Set(focusChunks(snapshotData.world,snapshotData.spawn3d).map(c=>c.id));developmentMode='spawn';el('development-name').value='Liberty Pole';invalidateDevelopment();};
+el('development-history').onchange=()=>{const a=development?.history?.[Number(el('development-history').value)];if(el('development-history').value===''||!a||developmentBusy)return;developmentDraft=new Set(a.chunks);developmentMode=a.mode;el('development-name').value=a.name;invalidateDevelopment();};
+el('development-name').oninput=()=>{developmentMode='custom';invalidateDevelopment();};
+el('development-preview-btn').onclick=async()=>{
+  if(developmentBusy)return;developmentBusy=true;invalidateDevelopment();
+  try{const p=await developmentRequest('/preview',developmentPayload());if(JSON.stringify(developmentPayload())!==JSON.stringify({name:p.area.name,chunks:[...developmentDraft],mode:p.area.mode})&&developmentMode==='custom'&&el('development-name').value.trim()!==p.area.name)throw Error('Selection changed; preview again.');
+    developmentPreview=p;el('development-preview').textContent=p.area.name+' · '+p.area.chunks.length+' chunks · '+p.new_chunks+' added, '+p.removed_chunks+' removed from active scope · '+p.feature_memberships.toLocaleString()+' feature memberships. '+p.note;el('development-save').disabled=false;
+  }catch(e){el('development-preview').textContent=e.message;}finally{developmentBusy=false;}
+};
+el('development-save').onclick=async()=>{
+  if(!developmentPreview||developmentBusy)return;developmentBusy=true;el('development-save').disabled=true;
+  try{development=await developmentRequest('/save',{...developmentPayload(),revision:developmentPreview.revision});renderDevelopment();developmentBusy=false;closeDevelopment();}
+  catch(e){el('development-preview').textContent=e.message;developmentBusy=false;}
+};
 let regionsTried=0;
 async function loadRegions(){
   if(!fullWorld()||regionMap||Date.now()-regionsTried<30000)return;regionsTried=Date.now();
@@ -41,7 +140,7 @@ function drawChunks(){
   if(!snapshotData?.world)return;
   const m=snapshotData.world;ctx.save();
   const grid=el('chunk-overlay').checked,wide=fullWorld(),overview=wide&&regionMap;
-  const visible=wide?m.chunks:focusChunks(m,snapshotData.spawn3d);
+  const visible=wide?m.chunks:activeChunks(m,snapshotData.spawn3d);
   // Overview styled like the GTC planning-area reference map; individual 256 m chunks only once they are big enough to see.
   if(overview)regionMap.draw(ctx,width,height,p=>screen(p),zoom,{countyLabels:zoom<0.03,centerLabels:true,townLabels:true});
   const cellPx=m.size*zoom;
@@ -60,7 +159,7 @@ function drawChunks(){
     else if(points.length>1){path(points);ctx.strokeStyle=f.kind==='road'?'#ccd0ca':f.kind==='water'?'#619eb6':'#6e9b75';ctx.lineWidth=Math.max(1,zoom*3);ctx.stroke();}
   }
   if(el('reference-overlay').checked&&zoom>.08){ctx.strokeStyle='#48d5e8';ctx.lineWidth=1.2;for(const f of stateFeatures)for(const ring of f.rings){path(ring.map(p=>screen(p)));ctx.closePath();ctx.stroke();}}
-  if(!wide&&Array.isArray(snapshotData.spawn3d)){
+  if(!wide&&development?.active?.mode!=='custom'&&Array.isArray(snapshotData.spawn3d)){
     const [x,y]=snapshotData.spawn3d,r=FOCUS_RADIUS,a=screen([x-r,y+r]),b=screen([x+r,y-r]),p=screen([x,y]);
     ctx.strokeStyle='#b3db7a';ctx.lineWidth=2;ctx.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);
     ctx.beginPath();ctx.arc(p[0],p[1],6,0,Math.PI*2);ctx.fillStyle='#b3db7a';ctx.fill();ctx.strokeStyle='#111922';ctx.stroke();
@@ -68,7 +167,7 @@ function drawChunks(){
   }
   ctx.restore();
 }
-const originalDraw=draw;draw=function(){originalDraw();drawChunks();};
+const originalDraw=draw;draw=function(){originalDraw();drawChunks();drawDevelopment();};
 
 function fitSnapshot(){if(fullWorld())return fitWorld();return fitFocus();}
 function fitWorld(){
@@ -82,6 +181,12 @@ function fitWorld(){
 function fitFocus(){
   const m=snapshotData?.world,p=snapshotData?.spawn3d;
   if(!m||!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite))return;
+  if(development?.active?.mode==='custom'){
+    const chunks=activeChunks(m,p);
+    if(chunks.length){const size=m.size,x0=Math.min(...chunks.map(c=>c.x))*size,y0=Math.min(...chunks.map(c=>c.y))*size,x1=(Math.max(...chunks.map(c=>c.x))+1)*size,y1=(Math.max(...chunks.map(c=>c.y))+1)*size;
+      zoom=Math.max(.0001,Math.min((width-80)/(x1-x0),(height-80)/(y1-y0)));ox=-(x0+x1)/2*zoom;oy=(y0+y1)/2*zoom;el('empty').hidden=true;
+      selectedChunk=null;selectedFeatures=[];stateFeatures=[];draw();return;}
+  }
   zoom=Math.max(.01,Math.min((width-80)/(FOCUS_RADIUS*2),(height-80)/(FOCUS_RADIUS*2)));
   ox=-p[0]*zoom;oy=p[1]*zoom;el('empty').hidden=true;draw();
   const id=`${m.size}:${Math.floor(p[0]/m.size)}:${Math.floor(p[1]/m.size)}`;
@@ -153,7 +258,7 @@ async function refreshSnapshot(){
     const opts=d.snapshots.map(id=>id.slice(0,12)+(id===m?.id?' (active)':''));
     if([...versions.options].map(o=>o.value+' '+o.text).join()!==d.snapshots.map((id,i)=>id+' '+opts[i]).join()){versions.replaceChildren(...d.snapshots.map((id,i)=>new Option(opts[i],id)));versions.value=d.snapshots.includes(previous)&&old===m?.id?previous:m?.id||d.snapshots[0]||'';}
     el('activate').disabled=controlBusy||!versions.value||versions.value===m?.id||ACTIVE.includes(v.state);
-    el('county-fit').disabled=!m;el('focus-spawn').disabled=!m||!Array.isArray(d.spawn3d);
+    el('county-fit').disabled=!m;el('focus-spawn').disabled=!m||!Array.isArray(d.spawn3d);renderDevelopment();if(m&&m.id!==old)loadDevelopment();
     el('chunk-zoom').disabled=!selectedChunk||!m;
     el('launch-world').disabled=!m;el('launch-3d').disabled=!m;el('play-3d').disabled=!m;
     const dt=d.detail;el('detail-status').textContent=dt?`${dt.label}: ${dt.stats.measured.toLocaleString()} of ${dt.stats.buildings.toLocaleString()} buildings measured by LiDAR (${dt.lidar.year}) · ${dt.stats.trees.toLocaleString()} trees · ${dt.stats.roof_profiles||0} fitted roofs · ${dt.chunks.length} aerial photo tiles`:'3D detail not downloaded — the 3D view will use OpenStreetMap shapes and estimated heights.';
@@ -177,7 +282,7 @@ el('job-cancel').onclick=action(async()=>{if(!confirm('Cancel the world job? Dow
 el('activate').onclick=action(async()=>{await snapshotPost('activate',{snapshot:el('versions').value});});
 el('chunk-overlay').onchange=draw;
 el('county-fit').onclick=fitWorld;
-el('focus-spawn').onclick=()=>{el('workspace-full').checked=false;switchWorkspace();};
+el('focus-spawn').onclick=()=>{if(developmentEditing){const a=development?.active;const was=el('workspace-full').checked;el('workspace-full').checked=false;fitFocus();el('workspace-full').checked=was;draw();return;}el('workspace-full').checked=false;switchWorkspace();};
 function switchWorkspace(){
   selectedChunk=null;selectedFeatures=[];stateFeatures=[];el('chunk-zoom').disabled=true;
   el('chunk-info').textContent='Select a chunk on the map.';el('details').textContent='Select a building to inspect its source.';
@@ -193,14 +298,19 @@ canvas.addEventListener('click',async e=>{
   if(typeof mapDragged!=='undefined'&&mapDragged)return;
   const m=snapshotData.world,r=canvas.getBoundingClientRect(),x=(e.clientX-r.left-width/2-ox)/zoom,y=-(e.clientY-r.top-height/2-oy)/zoom;
   const clicked=`${m.size}:${Math.floor(x/m.size)}:${Math.floor(y/m.size)}`;
-  if(!fullWorld()&&!focusChunks(m,snapshotData.spawn3d).some(c=>c.id===clicked))return;
+  if(developmentEditing){
+    if(el('development-mode').value!=='click'||developmentBusy||!m.chunks.some(c=>c.id===clicked))return;
+    if(developmentDraft.has(clicked)){developmentDraft.delete(clicked);developmentMode='custom';invalidateDevelopment();}
+    else changeDraft([clicked]);return;
+  }
+  if(!fullWorld()&&!activeChunks(m,snapshotData.spawn3d).some(c=>c.id===clicked))return;
   if(clicked===selectedChunk&&zoom>.08){const building=selectedFeatures.find(f=>f.kind==='building'&&inside([x,y],f.points));if(building){el('details').textContent=[building.name||building.id,'Source: OSM · '+(m.source.source_date||'date unknown'),'Height: '+building.height_m+' m ('+building.height_status+')','Footprint: '+building.accuracy.footprint,'Facade, roof, texture: unknown'].join('\n');return;}}
   await selectChunk(m.chunks.find(c=>c.id===clicked),x,y);
 });
 async function selectChunk(c,x,y){
   const m=snapshotData?.world;if(!m)return;
   selectedChunk=c?.id||null;el('chunk-zoom').disabled=!c;el('details').textContent='Zoom to a selected chunk and click a building to inspect its source.';
-  const place=fullWorld()&&regionMap?regionMap.describe(x,y):'Liberty Pole workspace';
+  const place=fullWorld()&&regionMap?regionMap.describe(x,y):(development?.active?.name||'Liberty Pole')+' workspace';
   el('chunk-info').textContent=c?`${place?place+' · ':''}${c.id} · ${c.count} features · ${c.hash.slice(0,12)}`:(place&&place!=='Outside the planning area'?place+' · no chunk':'Outside the planning area');selectedFeatures=[];stateFeatures=[];draw();
   if(c){const id=c.id;try{const result=await fetch(`/api/chunk?snapshot=${m.id}&id=${encodeURIComponent(id)}`);if(!result.ok)throw Error('Chunk unavailable');const data=await result.json();if(selectedChunk===id&&snapshotData?.world?.id===m.id){selectedFeatures=data.features;const totals={};for(const f of selectedFeatures)totals[f.kind]=(totals[f.kind]||0)+1;el('chunk-info').textContent+=` · ${Object.entries(totals).map(([kind,count])=>`${count} ${kind}`).join(', ')}`;draw();if(el('reference-overlay').checked)loadStateReference();}}catch(err){if(selectedChunk===id&&snapshotData?.world?.id===m.id)el('chunk-info').textContent=err.message;}}
 }
