@@ -46,7 +46,7 @@ ORTHO = {'label': 'NYS Orthoimagery Latest (2022-2025 composite, ~30 cm)',
 SPAWN = (-77.6047, 43.1573)  # Liberty Pole, Main St & East Ave: 3D street-test start
 GRID = 2.0            # terrain / surface raster spacing in metres
 ELEV_REF = 150.0      # game Y = elevation - ELEV_REF (downtown ground is ~145-165 m)
-VERSION = 1
+VERSION = 2
 
 
 def depth():
@@ -252,6 +252,8 @@ def process(area, files, chunks, progress, size=store.SIZE):
                 buildings[f['id']] = f
     gx = x0 + np.arange(nx) * GRID; gy = y0 + np.arange(ny) * GRID
     heights = {}
+    roof_profiles = {}
+    from world_roofs import fit, evaluate
     footprint_mask = np.zeros((ny, nx), dtype=bool)
     measured = 0
     for n_b, (fid, f) in enumerate(buildings.items(), 1):
@@ -281,6 +283,12 @@ def process(area, files, chunks, progress, size=store.SIZE):
             roof = float(np.percentile(vals, 90))
             heights[fid] = [round(roof, 1), round(base - ELEV_REF, 2), 'lidar']
             measured += 1
+            elevations=dsm[j0:j1+1,i0:i1+1][core]-ELEV_REF
+            profile=fit(XX[core],YY[core],elevations,base-ELEV_REF)
+            if profile:
+                corners=[evaluate(profile,x,y) for x,y in poly.exterior.coords] if poly.geom_type=='Polygon' else []
+                if corners and min(corners)>=base-ELEV_REF+2 and max(corners)<=base-ELEV_REF+roof+3:
+                    roof_profiles[fid]=profile
         else:
             heights[fid] = [None, round(base - ELEV_REF, 2), 'osm']
         if n_b % 500 == 0:
@@ -315,9 +323,9 @@ def process(area, files, chunks, progress, size=store.SIZE):
         owned = {fid: v for fid, v in heights.items() if _owner(buildings[fid], size) == cid}
         payload = {'id': cid, 'version': VERSION, 'grid': GRID, 'n': per + 1, 'origin': [cx * size, cy * size],
                    'elev_ref': ELEV_REF, 'terrain_cm': base64.b64encode(cm.tobytes()).decode(), 'trees': trees_by_chunk.get(cid, []),
-                   'heights': {fid: v for fid, v in heights.items() if _touches(buildings[fid], cid, size)}, 'owned': len(owned)}
+                   'heights': {fid: v for fid, v in heights.items() if _touches(buildings[fid], cid, size)}, 'owned': len(owned), 'roof_profiles': {fid:v for fid,v in roof_profiles.items() if _touches(buildings[fid],cid,size)}}
         downloader.atomic_write(out / f'{chunk_name(cid)}.json', json.dumps(payload, separators=(',', ':')).encode())
-    return {'buildings': len(buildings), 'measured': measured, 'trees': sum(len(v) for v in trees_by_chunk.values()),
+    return {'buildings': len(buildings), 'measured': measured, 'roof_profiles': len(roof_profiles), 'trees': sum(len(v) for v in trees_by_chunk.values()),
             'ground_min': round(float(dem.min()), 2), 'ground_max': round(float(dem.max()), 2),
             'ground_median': round(float(np.median(dem)), 2)}
 
@@ -358,7 +366,7 @@ def _acquire(progress, control, on_status, area):
             'accuracy': {'heights': f"LiDAR-derived (USGS {LIDAR['year']}), 90th percentile of returns inside the OSM footprint; not survey verified; buildings newer than {LIDAR['year']} keep OSM estimates",
                          'terrain': f'LiDAR ground and water returns averaged on a {GRID:g} m grid',
                          'trees': 'Tall LiDAR returns outside building footprints; positions approximate, species unknown',
-                         'roofs': 'Flat roofs at measured height, textured with the aerial photo',
+                         'roofs': 'LiDAR-fitted single planes and gables where the sample fit passes a holdout test; remaining roofs flat estimates',
                          'facades': 'Procedural placeholder; real facades not yet verified'}}
     downloader.atomic_write(detail_root() / 'detail.json', json.dumps(meta, indent=1).encode())
     progress('detail ready', stats['measured'])
