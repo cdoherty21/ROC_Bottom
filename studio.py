@@ -307,7 +307,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
-        if route not in ("/api/import","/api/nys/import","/api/snapshot/build","/api/snapshot/reference","/api/snapshot/detail","/api/snapshot/control","/api/system/update","/api/snapshot/export","/api/system/open-folder","/api/snapshot/activate","/api/mapillary/settings","/api/snapshot/materials") or self.headers.get("Content-Type") != "application/json":
+        if route not in ("/api/import","/api/nys/import","/api/snapshot/build","/api/snapshot/reference","/api/snapshot/detail","/api/snapshot/control","/api/system/update","/api/snapshot/export","/api/system/open-folder","/api/snapshot/activate","/api/mapillary/settings","/api/snapshot/materials","/api/snapshot/research") or self.headers.get("Content-Type") != "application/json":
             return self.send_data({"error":"Unsupported request"}, 400)
         try:
             length=int(self.headers.get("Content-Length","0"))
@@ -331,6 +331,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_data({"job":jobs.control(body.get("action"))})
             except ValueError as e:
                 return self.send_data({"error":str(e)},409)
+        if route == "/api/snapshot/research":
+            try:
+                jobs.spawn("research")
+            except ValueError as error:
+                return self.send_data({"error":str(error)},409)
+            return self.send_data({"job":jobs.status()},202)
         if route == "/api/snapshot/materials":
             try:
                 jobs.spawn("materials")
