@@ -27,6 +27,8 @@ DRAFT_ID = re.compile(r"[0-9a-f]{64}")
 MAX_DRAFTS = 40
 MAX_WALLS = 1200
 MAX_IMAGES = 128
+MAX_ALTERNATIVES = 12
+REASONS = {"alternative", "blur", "alignment", "color", "obstruction", "details", "wrong_building", "other"}
 
 
 def folder():
@@ -224,6 +226,51 @@ def drafts(p=None):
     return sorted(out,key=lambda d:(d["building"],d["wall"],-d["score"]))
 
 
+def wall_key(d):
+    return (d["chunk"],d["building"],d["wall"])
+
+
+def rejected_sources(records, target):
+    return {d["image_id"] for d in records if wall_key(d)==target and d["status"]=="rejected"}
+
+
+def quality(raw):
+    """Conservative pixel checks, not a visual accuracy or occlusion classifier."""
+    import numpy as np
+    from PIL import Image
+    with Image.open(io.BytesIO(raw)) as img:
+        gray=np.asarray(img.convert("L"),dtype=float)
+    if min(gray.shape)<32:
+        raise ValueError("Texture is too small")
+    p05,p95=np.percentile(gray,[5,95])
+    clipped=float(((gray<=5)|(gray>=250)).mean())
+    gradient=float((np.abs(np.diff(gray,axis=0)).mean()+np.abs(np.diff(gray,axis=1)).mean())/2)
+    contrast=float(p95-p05)
+    if clipped>.94 or (contrast<5 and gradient<.6):
+        raise ValueError("Texture is nearly blank or severely clipped")
+    return {"contrast":round(contrast,2),"edge_strength":round(gradient,2),"clipped_fraction":round(clipped,3),
+            "warning":"Low edge strength; inspect blur" if gradient<1.2 else ""}
+
+
+def feedback(key,reason,comment,mode):
+    if reason not in REASONS or mode not in ("regenerate","improve") or not isinstance(comment,str) or len(comment)>500:
+        raise ValueError("Invalid feedback")
+    with LOCK:
+        if STATE["state"]=="running":
+            raise ValueError("Wait for the current pass")
+        d=json.loads(record_path(key).read_text(encoding="utf-8"))
+        current=development.current()
+        area=current.get("active")
+        if not area or d["snapshot"]!=current["snapshot"] or d["chunk"] not in area["chunks"]:
+            raise ValueError("Draft is outside the active area or snapshot")
+        if d["status"]=="user-reviewed wall photo":
+            raise ValueError("Approved textures are protected; use manual facade review for replacements")
+        if d["status"]!="rejected":
+            d.update(status="rejected",feedback={"reason":reason,"comment":comment.strip(),"mode":mode})
+            atomic_write(record_path(key),json.dumps(d,indent=1).encode())
+        return d
+
+
 def mapped_wall_segments(rows):
     """Spatial index of mapped walls for geometric occlusion rejection."""
     from shapely.geometry import LineString
@@ -266,9 +313,10 @@ def prepare(p, rows):
     if not saved:
         note("No valid cached source photographs. Collect images before preparing textures.")
     approved=facades.index()
-    existing={(d["building"],d["wall"]) for d in drafts(p)}
+    records=drafts(p)
+    existing={wall_key(d) for d in records if d["status"]!="rejected"}
     segments = mapped_wall_segments(rows)
-    total=sum(len(b["walls"]) for _,b in rows)
+    total=1 if p.get("retry_target") else sum(len(b["walls"]) for _,b in rows)
     stage("Ranking photos and rectifying walls",0,min(MAX_WALLS,total))
     done=created=uncovered=0
     for cid,b in rows:
@@ -278,19 +326,24 @@ def prepare(p, rows):
         for wi,wall in enumerate(b["walls"]):
             if done>=MAX_WALLS or created>=MAX_DRAFTS:
                 break
-            done+=1
             key=b["id"]+"-"+str(wi)
-            if key in approved or facades.image_path(key).exists() or (b["id"],wi) in existing:
+            target=(cid,b["id"],wi)
+            if p.get("retry_target") and list(target)!=p["retry_target"]:
+                continue
+            done+=1
+            if key in approved or facades.image_path(key).exists() or target in existing:
                 stage("Ranking photos and rectifying walls",done,min(MAX_WALLS,total));continue
-            ranked=sorted(((rank(wall,origin,m),m["id"],m) for m in saved),key=lambda t:(-t[0],t[1]))
+            rejected=rejected_sources(records,target)
+            ranked=sorted(((rank(wall,origin,m),m["id"],m) for m in saved if m["id"] not in rejected),key=lambda t:(-t[0],t[1]))
             made=False
-            for score,_,meta in ranked[:4]:
+            for score,_,meta in ranked[:MAX_ALTERNATIVES]:
                 if score<=0:
                     break
                 try:
                     if blocked_view(wall,origin,meta,segments,(cid,b["id"],wi)):
                         continue
                     raw,dimensions=rectify(photos.paths(meta["id"])[0],wall,origin,b["top"]-b["base"],meta)
+                    metrics=quality(raw)
                 except (ValueError,TypeError,KeyError,IndexError,OSError,ArithmeticError):
                     continue
                 draft=key_for(p,cid,b,wi,meta)
@@ -300,15 +353,17 @@ def prepare(p, rows):
                      "wall_geometry":wall,"base":b["base"],"top":b["top"],"score":round(score,4),
                      "image_id":meta["id"],"source":meta["source"],"creator":meta["creator"],"license":meta["license"],
                      "captured_at":meta.get("captured_at"),"source_sha256":meta["sha256"],
-                     "sha256":hashlib.sha256(raw).hexdigest(),"dimensions":dimensions,
+                     "sha256":hashlib.sha256(raw).hexdigest(),"dimensions":dimensions,"quality":metrics,
                      "status":"draft — unverified camera height, alignment and non-mapped occlusions",
                      "method":"perspective/radial projection with mapped-wall occlusion check; camera height assumed 2m above wall base"}
                 atomic_write(image_path(draft),raw)
                 atomic_write(record_path(draft),json.dumps(rec,indent=1).encode())
-                existing.add((b["id"],wi));created+=1;made=True
+                existing.add(target);created+=1;made=True
                 break
             if not made:
                 uncovered+=1
+                if p.get("retry_target"):
+                    note("No usable alternative among cached photographs. Collect missing images or provide a better source; rejected draft preserved.")
             stage("Ranking photos and rectifying walls",done,min(MAX_WALLS,total))
         if done>=MAX_WALLS or created>=MAX_DRAFTS:
             break
@@ -397,6 +452,8 @@ def approve(key,confirmed):
             raise ValueError("Wait for development pass to finish")
         p=photos.plan()
         d=json.loads(record_path(key).read_text(encoding="utf-8"))
+        if d["status"]=="rejected":
+            raise ValueError("Rejected drafts cannot be approved; generate a replacement first.")
         if d["snapshot"]!=p["snapshot"] or d["chunk"] not in p["chunks"]:
             raise ValueError("Draft is outside the active area or snapshot")
         b=next((b for cid,b in geometry(p) if cid==d["chunk"] and b["id"]==d["building"]),None)
@@ -412,3 +469,59 @@ def approve(key,confirmed):
         result=facades.save(p["snapshot"],d["chunk"],b,wi,base64.b64encode(image_path(key).read_bytes()).decode(),credit)
         d["status"]="user-reviewed wall photo";atomic_write(record_path(key),json.dumps(d,indent=1).encode())
         return result
+
+
+def retry(key,reason,comment,mode):
+    """One wall, saved photos only; never launches a new area-wide download."""
+    with LOCK:
+        if STATE["state"]=="running":
+            raise ValueError("Wait for the current pass")
+        p=photos.plan()
+        d=feedback(key,reason,comment,mode)
+        p["retry_target"]=list(wall_key(d))
+        p["batch"]=[]
+        STATE.clear()
+        STATE.update(state="running",target=p["target"],stage="Trying alternative saved photographs",done=0,total=1,
+                     created=0,downloaded=0,bytes=0,warnings=[])
+    def run():
+        try:
+            require_scope(p)
+            rows=geometry(p)
+            prepare(p,rows)
+            with LOCK:
+                STATE["state"]="review_required" if STATE["created"] else "needs_attention"
+        except Exception as e:
+            note(str(e) if isinstance(e,ValueError) else "Alternative preparation failed: "+type(e).__name__)
+            with LOCK:
+                STATE["state"]="needs_attention"
+    threading.Thread(target=run,daemon=True,name="roc-retry-wall").start()
+    return status()
+
+
+def coverage():
+    """Derived from persistent wall assets and drafts; never call a download completion developed."""
+    current=development.current()
+    area=current.get("active")
+    if not area:
+        return {"status":"unavailable","detail":"No active area"}
+    p={"snapshot":current["snapshot"],"chunks":area["chunks"]}
+    try:
+        rows=geometry(p)
+    except (ValueError,OSError,KeyError,TypeError):
+        return {"status":"unavailable","detail":"Matching building geometry is unavailable"}
+    records=drafts(p)
+    approved=facades.index()
+    valid=set()
+    for cid,b in rows:
+        for wi,w in enumerate(b["walls"]):
+            k=b["id"]+"-"+str(wi)
+            a=approved.get(k,{})
+            f=facades.image_path(k)
+            if a.get("snapshot")==p["snapshot"] and a.get("chunk")==cid and a.get("id")==b["id"] and a.get("wall")==w[:4] and a.get("base")==b["base"] and a.get("top")==b["top"] and f and f.is_file():
+                valid.add((cid,b["id"],wi))
+    pending={wall_key(d) for d in records if d["status"] not in ("rejected","user-reviewed wall photo")}-valid
+    rejected={wall_key(d) for d in records if d["status"]=="rejected"}-valid-pending
+    total=sum(len(b["walls"]) for _,b in rows)
+    state="reviewed_facades" if total and len(valid)==total else "needs_review" if pending else "partially_developed" if valid or rejected else "not_developed"
+    return {"status":state,"total":total,"approved":len(valid),"pending":len(pending),"rejected":len(rejected),
+            "remaining":max(0,total-len(valid)-len(pending)),"detail":"Mapped facade coverage only; not a photorealism or entire-area completion certificate."}
