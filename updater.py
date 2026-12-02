@@ -169,6 +169,18 @@ def main(argv=None):
     p.add_argument('--no-install', action='store_true', help='defer pip installs (a world job is running)')
     args = p.parse_args(argv)
     root = Path(args.root) if args.root else APP / 'data' / 'world'
+    # The parent Studio creates this marker before handing off its port.
+    # Always release it, including failed updates; stale crash markers expire.
+    try:
+        return _main_update(args, root)
+    finally:
+        try:
+            (root / 'studio-update.pending').unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
+def _main_update(args, root):
     (root / 'logs').mkdir(parents=True, exist_ok=True)
     logfile = root / 'logs' / 'update.log'
 
