@@ -340,7 +340,7 @@ def game_texture(material, folder):
 
 def write_game_meshes(chunk, objects, size, folder):
     """Batch exported Blender triangle positions and UVs by material for local gameplay."""
-    batches, ids, textures = {}, [], {}
+    batches, ids, textures, scans = {}, [], {}, []
     for obj in objects:
         fid = obj.get('roc_building_id')
         if not fid:
@@ -352,6 +352,7 @@ def write_game_meshes(chunk, objects, size, folder):
         mesh.calc_loop_triangles()
         uv = mesh.uv_layers.active
         ids.append(fid)
+        if obj.get('roc_scan_alignment_error_m') is not None: scans.append(fid)
         for tri in mesh.loop_triangles:
             mat = mesh.materials[tri.material_index]
             if mat is None: continue
@@ -368,7 +369,7 @@ def write_game_meshes(chunk, objects, size, folder):
         for pair in batches.values():
             for values in pair:
                 values.byteswap()
-    payload = {'ids': ids, 'materials': [
+    payload = {'ids': ids, 'scans': scans, 'materials': [
         {'name': name, 'texture': textures.get(name), 'positions': base64.b64encode(pos.tobytes()).decode(),
          'uv': base64.b64encode(tex.tobytes()).decode()} for name,(pos,tex) in batches.items()]}
     os.makedirs(folder, exist_ok=True)
@@ -403,7 +404,7 @@ def main():
         street_mats.append(material('M_ROC_'+kind,color,image=maps.get('color'),maps=maps))
     root_col = bpy.data.collections.new(a.name)
     scene.collection.children.link(root_col)
-    roots, counts = [], {'buildings': 0, 'trees': 0, 'triangles': 0}
+    roots, counts = [], {'buildings': 0, 'trees': 0, 'triangles': 0, 'scans': 0}
     for ch in data['chunks']:
         col = bpy.data.collections.new(f'ROC_{ch["name"]}')
         root_col.children.link(col)
@@ -431,6 +432,7 @@ def main():
             for b in unique:
                 record = b['asset']
                 obj = load_scanned_building(b,ch,empty,col)
+                if obj is not None: counts['scans'] += 1
                 if obj is None:
                     bm = build_buildings({'buildings': [b]}, size, styles, data['bay'])
                     add_building_detail(bm, b, data['bay'], len(styles)+1, len(styles)+2)
