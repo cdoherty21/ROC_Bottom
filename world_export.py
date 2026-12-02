@@ -34,6 +34,7 @@ import world_streets as streets
 import world_buildings as buildings
 import world_materials
 import world_facades
+import world_scans
 
 APP = Path(__file__).resolve().parent
 MAX_CHUNKS = 400
@@ -356,6 +357,7 @@ def blender_input(pkg, ortho, textures, path):
                                             for channel in world_materials.MAPS if world_materials.path_for(role, channel).is_file()}
                                       for role in world_materials.ASSETS} if pkg['area']=='downtown' else {}}
     catalog = pkg.get('building_catalog', {}).get('buildings', {})
+    scans = world_scans.index() if pkg['area']=='downtown' else {}
     reviewed = {}
     if pkg['area'] == 'downtown':
         for key, item in world_facades.index().items():
@@ -406,7 +408,8 @@ def blender_input(pkg, ortho, textures, path):
             if walls or roofs:
                 entry['buildings'].append({'id': fid, 'base': round(s['base'], 2), 'top': round(s['base'] + s['height'], 2),
                                            'style': s['style'], 'walls': walls, 'roofs': roofs, 'asset': record,
-                                           'reviewed_facades': reviewed.get(fid, []) if record else []})
+                                           'reviewed_facades': reviewed.get(fid, []) if record else [],
+                                           'scan': scans.get(fid) if record and scans.get(fid,{}).get('snapshot')==pkg['snapshot'] else None})
         entry['streets'] = streets.cached(pkg['snapshot'], {'id': cid, 'hash': info['hash'],
             'features': [pkg['features'][fid] for fid in info['features']]}) if info['hash'] else []
         out['chunks'].append(entry)
