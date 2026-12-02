@@ -103,7 +103,7 @@ function renderJob(job){
   const showError=actionError||v.error||(v.hint&&['failed','interrupted','cancelled','waiting to retry','paused'].includes(v.state));
   box.hidden=!showError;
   if(showError){box.replaceChildren();if(actionError){box.append(actionError);if(v.error||v.hint)box.append('\n');}if(v.error){const s=document.createElement('strong');s.textContent='Problem: ';box.append(s,v.error);} if(v.hint){if(v.error)box.append('\n');const s=document.createElement('strong');s.textContent='What happens next: ';s.style.color='#b3db7a';box.append(s,v.hint);}}
-  if(!controlBusy){el('job-pause').disabled=!v.canPause;el('job-resume').disabled=!v.canResume;el('job-cancel').disabled=!v.canCancel;el('build-snapshot').disabled=!v.canBuild;el('reference-bulk').disabled=!v.canBuild;el('detail-download').disabled=!v.canBuild||!snapshotData?.world;el('export-run').disabled=!v.canBuild||!exportAreas.length;el('downtown-assets').disabled=!v.canBuild||!exportAreas.some(a=>a.id==='downtown');}
+  if(!controlBusy){el('job-pause').disabled=!v.canPause;el('job-resume').disabled=!v.canResume;el('job-cancel').disabled=!v.canCancel;el('build-snapshot').disabled=!v.canBuild;el('reference-bulk').disabled=!v.canBuild;el('detail-download').disabled=!v.canBuild||!snapshotData?.world;el('export-run').disabled=!v.canBuild||!exportAreas.length;el('download-materials').disabled=!v.canBuild;el('downtown-assets').disabled=!v.canBuild||!exportAreas.some(a=>a.id==='downtown');}
   canBuildNow=v.canBuild;
   return v;
 }
@@ -142,7 +142,7 @@ async function refreshSnapshot(){
   finally{schedule(active);}
 }
 
-function action(fn){return async()=>{if(controlBusy)return;actionError=null;controlBusy=true;clearTimeout(pollTimer);for(const id of ['job-pause','job-resume','job-cancel','build-snapshot','reference-bulk','detail-download','activate','export-run','downtown-assets'])el(id).disabled=true;try{await fn();}catch(e){actionError=e.message;showPane('jobs');}finally{controlBusy=false;await refreshSnapshot();}};}
+function action(fn){return async()=>{if(controlBusy)return;actionError=null;controlBusy=true;clearTimeout(pollTimer);for(const id of ['job-pause','job-resume','job-cancel','build-snapshot','reference-bulk','detail-download','activate','export-run','downtown-assets','download-materials'])el(id).disabled=true;try{await fn();}catch(e){actionError=e.message;showPane('jobs');}finally{controlBusy=false;await refreshSnapshot();}};}
 el('reference-bulk').onclick=action(()=>{showPane('jobs');return snapshotPost('reference');});
 el('detail-download').onclick=action(()=>{showPane('jobs');return snapshotPost('detail');});
 el('play-3d').onclick=el('launch-3d').onclick=()=>{location.href='/play3d?'+new URLSearchParams({profile:el('performance').value==='Workstation'?'Workstation':'Laptop'});};
@@ -192,6 +192,7 @@ async function loadExportAreas(){
 function renderExport(){const a=exportAreas.find(x=>x.id===el('export-area').value);el('export-status').textContent=describeExport(a);el('export-open').disabled=!a?.last;el('export-run').disabled=controlBusy||!canBuildNow||!exportAreas.length;el('downtown-assets').disabled=controlBusy||!canBuildNow||!exportAreas.some(a=>a.id==='downtown');}
 el('export-area').onchange=renderExport;
 el('export-run').onclick=action(()=>snapshotPost('export',{area:el('export-area').value}));
+el('download-materials').onclick=action(()=>{showPane('jobs');return snapshotPost('materials');});
 el('downtown-assets').onclick=action(()=>{el('export-area').value='downtown';return snapshotPost('export',{area:'downtown'});});
 el('export-open').onclick=async()=>{try{const r=await fetch('/api/system/open-folder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({area:el('export-area').value})});const d=await r.json();el('export-status').textContent=r.ok?'Opened '+d.opened:d.error;}catch(e){el('export-status').textContent=e.message;}};
 loadTools();loadExportAreas();
