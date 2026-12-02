@@ -471,6 +471,19 @@ def main():
         print("ROC Studio "+VERSION+" — It's all downhill from here.")
         print("World storage: "+str(store.ROOT))
         print(address+" | Ctrl+C to stop. Background world jobs keep running and resume automatically.")
+        # Offline migration only; never invalidate or download the existing world.
+        legacy = store.ROOT / "building-assets" / "downtown"
+        if not jobs.worker_alive() and (legacy.is_dir() or (store.ROOT / "facades" / "index.json").is_file()):
+            try:
+                import world_photo_migration
+                photo_cache = world_photo_migration.migrate(store.ROOT)
+                if photo_cache["changed"]:
+                    print("Photographic cache migrated: "
+                          f"{photo_cache['image_metadata']} image references, "
+                          f"{photo_cache['reviewed_wall_photos']} existing wall photos, "
+                          f"{photo_cache['warnings']} warnings; no downloads.")
+            except (OSError, ValueError, TypeError) as e:
+                print("Photographic cache migration needs attention; existing data preserved.")
         updated=after_update()
         if updated: print("Update: "+(updated.get("error") or " ".join(updated.get("messages",[])) or "done"))
         resumed=jobs.resume_interrupted()
