@@ -50,10 +50,12 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 360px;min-height:calc(100v
       <div class="card"><h3>Asset research &amp; materials</h3>
         <p class="muted">Research real buildings before modeling. Use street references for architecture and CC0 materials for reusable surfaces.</p>
         <p><a href="https://www.mapillary.com/app/?lat=43.1566&amp;lng=-77.6088&amp;z=16" target="_blank" rel="noopener noreferrer">Mapillary — downtown Rochester street imagery</a><br><small>Reference photos. Keep image IDs, dates and contributor credits with each building.</small></p>
+        <form method="post" action="/settings/save">
         <label class="field">Mapillary client access token
-          <input id="mapillary-token" type="password" autocomplete="off" spellcheck="false" maxlength="800" placeholder="Paste your access token">
+          <input id="mapillary-token" name="token" type="password" required autocomplete="off" spellcheck="false" maxlength="800" placeholder="Paste your access token">
         </label>
-        <button id="mapillary-save" class="wide">Save Mapillary token</button>
+        <button id="mapillary-save" class="wide" type="submit">Save Mapillary token</button>
+        </form>
         <p id="mapillary-status" class="muted" role="status">Checking token…</p>
         <p><a href="https://polyhaven.com/textures" target="_blank" rel="noopener noreferrer">Poly Haven — textures</a> · <a href="https://polyhaven.com/models" target="_blank" rel="noopener noreferrer">models</a> · <a href="https://polyhaven.com/hdris" target="_blank" rel="noopener noreferrer">lighting</a><br><small>CC0 materials and reusable environmental assets. Powered by Poly Haven.</small></p>
         <p><a href="https://ambientcg.com/list?type=material" target="_blank" rel="noopener noreferrer">ambientCG — physically based materials</a><br><small>CC0 asphalt, concrete, brick, stone and other surfaces.</small></p>
@@ -100,7 +102,7 @@ canvas.addEventListener('wheel',e=>{e.preventDefault();const rect=canvas.getBoun
 const tabs=[...document.querySelectorAll('[data-pane]')];
 function showPane(name){for(const tab of tabs){const active=tab.dataset.pane===name;tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;$('pane-'+tab.dataset.pane).hidden=!active}}
 for(const tab of tabs){tab.onclick=()=>showPane(tab.dataset.pane);tab.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const i=tabs.indexOf(tab),next=tabs[e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length];showPane(next.dataset.pane);next.focus()})}
-$('job-indicator').onclick=()=>showPane('jobs');showPane('world');new ResizeObserver(resize).observe(canvas);resize();
+$('job-indicator').onclick=()=>showPane('jobs');showPane(new URLSearchParams(location.search).has('asset_settings')?'assets':'world');new ResizeObserver(resize).observe(canvas);resize();
 </script>
 <script src="/region_map.js"></script>
 <script src="/world_panel.js"></script>
