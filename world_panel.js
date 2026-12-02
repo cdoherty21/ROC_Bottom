@@ -189,9 +189,10 @@ async function loadExportAreas(){
     const sel=el('export-area'),keep=sel.value;sel.replaceChildren(...exportAreas.map(a=>new Option(a.label,a.id)));if(keep&&exportAreas.some(a=>a.id===keep))sel.value=keep;renderExport();}
   catch(e){el('export-status').textContent='Could not list export areas: '+e.message;}
 }
-function renderExport(){const a=exportAreas.find(x=>x.id===el('export-area').value);el('export-status').textContent=describeExport(a);el('export-open').disabled=!a?.last;el('export-run').disabled=!canBuildNow||!exportAreas.length;}
+function renderExport(){const a=exportAreas.find(x=>x.id===el('export-area').value);el('export-status').textContent=describeExport(a);el('export-open').disabled=!a?.last;el('export-run').disabled=!canBuildNow||!exportAreas.length;el('downtown-assets').disabled=!canBuildNow||!exportAreas.some(a=>a.id==='downtown');}
 el('export-area').onchange=renderExport;
 el('export-run').onclick=action(()=>snapshotPost('export',{area:el('export-area').value}));
+el('downtown-assets').onclick=action(()=>{el('export-area').value='downtown';return snapshotPost('export',{area:'downtown'});});
 el('export-open').onclick=async()=>{try{const r=await fetch('/api/system/open-folder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({area:el('export-area').value})});const d=await r.json();el('export-status').textContent=r.ok?'Opened '+d.opened:d.error;}catch(e){el('export-status').textContent=e.message;}};
 loadTools();loadExportAreas();
 
