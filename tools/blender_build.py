@@ -123,6 +123,27 @@ def build_terrain(chunk, size, mat):
     return bm
 
 
+def roof_height(building,x,y):
+    profile=building.get('roof_profile')
+    if not profile:return building['top']
+    ox,oy=profile['origin'];a,b,c=profile['plane'];dx,dy=x-ox,y-oy
+    z=c+a*dx+b*dy
+    if profile.get('hinge'):
+        nx,ny,ridge,coef=profile['hinge'];z+=coef*abs(dx*nx+dy*ny-ridge)
+    return z
+
+
+def split_roof_wall(building,wall):
+    x1,y1,x2,y2,run=wall
+    profile=building.get('roof_profile') or {}
+    if not profile.get('hinge'):return [wall]
+    ox,oy=profile['origin'];nx,ny,ridge,_=profile['hinge']
+    a=(x1-ox)*nx+(y1-oy)*ny-ridge;b=(x2-ox)*nx+(y2-oy)*ny-ridge
+    if a*b>=0:return [wall]
+    t=a/(a-b);xm,ym=x1+(x2-x1)*t,y1+(y2-y1)*t
+    return [[x1,y1,xm,ym,run],[xm,ym,x2,y2,run+math.hypot(xm-x1,ym-y1)]]
+
+
 def build_buildings(chunk, size, styles, bay):
     """Walls (facade material per style, UV in window bays / storeys) and roofs (aerial photo UVs)."""
     bm = bmesh.new()
@@ -133,16 +154,17 @@ def build_buildings(chunk, size, styles, bay):
         bottom = base - 4.0  # continue below grade so sloped ground never shows a gap
         si = styles.index(b['style'])
         bw, bh = bay[b['style']]
-        for x1, y1, x2, y2, run in b['walls']:
+        for x1, y1, x2, y2, run in (segment for wall in b['walls'] for segment in split_roof_wall(b,wall)):
             L = math.hypot(x2 - x1, y2 - y1)
-            vs = [bm.verts.new(c) for c in ((x1, y1, bottom), (x2, y2, bottom), (x2, y2, top), (x1, y1, top))]
+            t1,t2=roof_height(b,x1,y1),roof_height(b,x2,y2)
+            vs = [bm.verts.new(c) for c in ((x1, y1, bottom), (x2, y2, bottom), (x2, y2, t2), (x1, y1, t1))]
             f = bm.faces.new(vs)
             f.material_index = si
-            uvs = ((run / bw, (bottom - base) / bh), ((run + L) / bw, (bottom - base) / bh), ((run + L) / bw, (top - base) / bh), (run / bw, (top - base) / bh))
+            uvs = ((run / bw, (bottom - base) / bh), ((run + L) / bw, (bottom - base) / bh), ((run + L) / bw, (t2 - base) / bh), (run / bw, (t1 - base) / bh))
             for loop, c in zip(f.loops, uvs):
                 loop[uv].uv = c
         for rings in b['roofs']:
-            pts = [[Vector((x, y, top)) for x, y in r] for r in rings]
+            pts = [[Vector((x, y, roof_height(b,x,y))) for x, y in r] for r in rings]
             flat = [p for r in pts for p in r]
             tris = tessellate_polygon(pts)
             verts = [bm.verts.new(p) for p in flat]
@@ -184,14 +206,16 @@ def add_building_detail(bm, building, bay, trim_index, glass_index):
         tx, ty = (bx - ax) / length, (by - ay) / length
         nx, ny = ty, -tx
         # Roof cap and base course follow every footprint edge.
-        box(ax, ay, tx, ty, nx, ny, 0, length, max(base, top-.25), top, .14, trim_index)
+        edge_top=min(roof_height(building,ax,ay),roof_height(building,bx,by))
+        if not building.get('roof_profile'):
+            box(ax, ay, tx, ty, nx, ny, 0, length, max(base, top-.25), top, .14, trim_index)
         box(ax, ay, tx, ty, nx, ny, 0, length, base, min(top,base+.26), .09, trim_index)
         columns = max(1, min(100, round(length / bw)))
         pitch = length / columns
-        floors = min(3, max(0, int(height / bh)))
+        floors = min(3, max(0, int((edge_top-base) / bh)))
         for floor in range(floors):
             z0 = base + floor * bh + .65
-            z1 = min(top-.4, base + (floor+1) * bh - .55)
+            z1 = min(edge_top-.4, base + (floor+1) * bh - .55)
             if z1 <= z0:
                 continue
             for col in range(columns):
