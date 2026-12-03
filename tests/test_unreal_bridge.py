@@ -54,8 +54,11 @@ class UnrealBridgeTests(unittest.TestCase):
                 old = dict(manifest)
                 old.pop("asset_matching")
                 (stage / "manifest.json").write_text(json.dumps(old))
+                # Both the original stage and its valid retry copy are discoverable.
+                (result / "manifest.json").write_text(json.dumps(old))
                 self.assertIsNone(bridge.retry_source(scope))
                 (stage / "manifest.json").write_text(json.dumps(manifest))
+                (result / "manifest.json").write_text(json.dumps(manifest))
                 self.assertIsNone(bridge.retry_source(dict(scope, snapshot="other")))
                 (stage / "256_m3_1.fbx").unlink()
                 (result / "256_m3_1.fbx").unlink()
