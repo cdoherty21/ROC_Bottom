@@ -47,7 +47,7 @@ If an import fails after Blender completes, use **Retry Unreal import** to reuse
 
 ## 5. Status and troubleshooting
 
-The generated map is under /Game/ROCGenerated. Studio reports actual asset matches and photo-guided matches. The local world directory contains unreal-builds/<build>/ue5/asset-matching.json and unreal.log. A visual match can be based on a rendered preview or base-color texture; it is not proof of correct architecture. The current visual matcher uses lightweight pixel features by default; optional offline OpenCLIP requires a local checkpoint. Automatic generalized modular assembly is not yet a validated feature.
+The generated map is under /Game/ROCGenerated. Studio reports actual asset matches and photo-guided matches. The local world directory contains unreal-builds/<build>/ue5/asset-matching.json and unreal.log. A visual match can be based on a rendered preview or base-color texture; it is not proof of correct architecture. The current visual matcher uses lightweight pixel features by default; optional offline OpenCLIP requires a local checkpoint. Bounded modular facade overlays are supported for orientation-reviewed local panels; automatic generalized modular assembly is not yet a validated feature.
 
 If matching is poor, confirm assets are installed in a recognized content folder, inspect the report and add suitable licensed assets. If photos are unavailable, check the token and cached reference coverage. Set ROC_VISUAL_OFFLINE=1 before launching Studio to skip new photo downloads; set ROC_ASSET_MATCH=0 for a baseline build without matching. On integrated GPUs Studio uses reduced Unreal lighting settings for play; higher visual quality needs suitable hardware.
 

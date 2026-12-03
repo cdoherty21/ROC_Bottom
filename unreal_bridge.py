@@ -343,7 +343,7 @@ def work(project, editor, scope, build_id, source=None):
         except (OSError, ValueError, TypeError):
             counts = {}
         matched = counts.get("prefab_match", 0) + counts.get("material_match", 0)
-        visual = counts.get("photo_prefab_match", 0) + counts.get("photo_material_match", 0)
+        visual = counts.get("photo_prefab_match", 0) + counts.get("photo_material_match", 0) + counts.get("photo_modular_match", 0)
         matched += visual
         message = f"Unreal level built. {matched} asset matches ({visual} photo-guided); visual review pending."
         if not matched:

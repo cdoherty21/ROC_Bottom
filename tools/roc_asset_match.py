@@ -73,6 +73,21 @@ def fit(target, bounds):
     return min(options) if options else None
 
 
+def panel_grid(width, height, module_width, module_height):
+    """Conservative full facade grid; never stretch modules beyond 15%."""
+    if not all(math.isfinite(v) and v>0 for v in (width,height,module_width,module_height)):
+        return None
+    cols=max(1,round(width/module_width))
+    rows=max(1,round(height/module_height))
+    if cols*rows>24:
+        return None
+    sx=width/(cols*module_width)
+    sz=height/(rows*module_height)
+    if not (.85<=sx<=1.15 and .85<=sz<=1.15):
+        return None
+    return cols,rows,sx,sz
+
+
 def protected(record):
     return bool(record.get("protected") or record.get("landmark") or record.get("scan")
                 or record.get("reviewed_facades") or record.get("facade_status") != "estimated")
@@ -96,12 +111,21 @@ class Matcher:
         self.results = {}
         self.materials = {}
         self.prefabs = {}
+        self.panels = {}
+        self.panel_budget = 200
         self.errors = []
         self.cache = {}
         self.visual_cache = {}
         self.visual_budget = 48
         self.visual_root = Path(os.environ.get("ROC_VISUAL_ROOT", str(self.folder / "visual-cache")))
         self.preview_root = Path(os.environ.get("ROC_VISUAL_PROJECT", str(self.folder))) / "Saved" / "ROCAssetPreviews"
+        self.panel_rules = {}
+        try:
+            raw=json.loads((self.preview_root/"facade-modules.json").read_text(encoding="utf-8"))
+            self.panel_rules={k:v for k,v in raw.items() if approved(k) and isinstance(v,dict)
+                              and v.get("front") in ("-Y","+Y") and v.get("style") in STYLES}
+        except (OSError,ValueError,TypeError,AttributeError):
+            pass
         helper = self.folder / "roc_visual_features.py"
         self.compare = runpy.run_path(str(helper))["compare"] if helper.is_file() else None
         try:
@@ -113,6 +137,8 @@ class Matcher:
                     # EditorAssetLibrary resolves the string path across UE versions.
                     data = self.lib.find_asset_data(p)
                     cls = str(data.asset_class_path.asset_name)
+                    if cls == "StaticMesh" and p in self.panel_rules:
+                        self.panels.setdefault(self.panel_rules[p]["style"],[]).append(p)
                     for style in STYLES:
                         if cls in ("Material", "MaterialInstanceConstant") and material_candidates([p], style):
                             self.materials.setdefault(style, []).append(p)
@@ -165,6 +191,16 @@ class Matcher:
                                   asset=picked, visual_score=visual,
                                   references=[e["image_id"] for e in record.get("visual_evidence",[])])
                     return
+            # Opt-in, orientation-reviewed modular panels; the geographic shell stays visible.
+            try:
+                modules=self.place_panels(record)
+            except Exception as exc:
+                modules=[]
+                self.u.log_warning("ROC modular fallback: "+str(exc))
+            if modules:
+                result.update(status="photo_modular_match", asset=modules,
+                              references=[e["image_id"] for e in record.get("visual_evidence",[])])
+                return
             # Preserve exact mapped outline and collision; only the facade slot changes.
             for index in range(component.get_num_materials()):
                 old = component.get_material(index)
@@ -182,6 +218,83 @@ class Matcher:
         except Exception as exc:
             result["error"] = str(exc)[:500]
             self.u.log_warning("ROC asset matching: " + str(exc))
+
+    def place_panels(self, record):
+        # Only rectangular, measured buildings with actual matching photo evidence;
+        # no arbitrary windows, doors, corners, deep meshes or guessed facing axes.
+        walls=record.get("walls_cm",[])
+        if not record.get("rectangle") or not record.get("visual_evidence") or not self.panels:
+            return []
+        actors=self.u.get_editor_subsystem(self.u.EditorActorSubsystem)
+        placed=[]
+        selected=[]
+        try:
+            for wi,wall in enumerate(walls):
+                evidence=[e for e in record["visual_evidence"] if e.get("wall")==wi]
+                if not evidence:
+                    continue
+                ax,ay,bx,by,base,height=wall
+                dx,dy=bx-ax,by-ay
+                length=math.hypot(dx,dy)
+                if length<400 or height<250:
+                    continue
+                # Leave a margin at corners and roofline; only visual overlays.
+                width=length-40
+                height=height-20
+                choices=[]
+                for path in self.panels.get(record["style"],[])[:16]:
+                    mesh=self.load(path)
+                    if not isinstance(mesh,self.u.StaticMesh):
+                        continue
+                    lo,hi=bounds_of(mesh)
+                    w,d,h=(hi[i]-lo[i] for i in range(3))
+                    if not (0<d<=35 and w>=100 and h>=100):
+                        continue
+                    grid=panel_grid(width,height,w,h)
+                    score=self.visual_score(dict(record,visual_evidence=evidence),path)
+                    if grid and score is not None and score<.65 and grid[0]*grid[1]<=self.panel_budget-len(placed):
+                        choices.append((score,path,lo,hi,grid))
+                if not choices:
+                    continue
+                _,path,lo,hi,(cols,rows,sx,sz)=min(choices)
+                # CCW map ring becomes CW after north -> -Y. Exterior is left of
+                # wall direction in UE XY. +Y local aligns with that exterior.
+                yaw=math.degrees(math.atan2(dy,dx))
+                if self.panel_rules[path]["front"]=="-Y":
+                    yaw+=180
+                rad=math.radians(yaw)
+                ux,uy=dx/length,dy/length
+                nx,ny=-uy,ux
+                # Place back of panel 2cm outside the original wall, keeping
+                # original collision and avoiding coplanar surface z-fighting.
+                cy=(lo[1]+hi[1])/2
+                cx=(lo[0]+hi[0])/2*sx
+                depth=(hi[1]-lo[1])/2+2
+                for row in range(rows):
+                    for col in range(cols):
+                        along=20+(col+.5)*width/cols
+                        tx=ax+ux*along+nx*depth
+                        ty=ay+uy*along+ny*depth
+                        tx-=cx*math.cos(rad)-cy*math.sin(rad)
+                        ty-=cx*math.sin(rad)+cy*math.cos(rad)
+                        tz=base+10+row*height/rows-lo[2]*sz
+                        actor=actors.spawn_actor_from_class(self.u.StaticMeshActor,self.u.Vector(tx,ty,tz),
+                                  self.u.Rotator(pitch=0,yaw=yaw,roll=0))
+                        if not actor:
+                            raise RuntimeError("Facade module placement failed")
+                        placed.append(actor)
+                        actor.get_component_by_class(self.u.StaticMeshComponent).set_static_mesh(self.load(path))
+                        actor.set_actor_scale3d(self.u.Vector(sx,1,sz))
+                        actor.set_actor_enable_collision(False)
+                        actor.set_actor_label("ROC_Panel_"+record["asset_id"])
+                        actor.set_folder_path("ROCBottom/Matched")
+                selected.append(path)
+            self.panel_budget-=len(placed)
+            return selected
+        except Exception:
+            for actor in placed:
+                actors.destroy_actor(actor)
+            raise
 
     def image_features(self, path):
         python = os.environ.get("ROC_VISUAL_PYTHON")

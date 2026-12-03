@@ -169,7 +169,7 @@ def enrich(matching, blender_data, scope, progress=lambda *_:None):
         if p.is_file():
             model_stamp=str((p.stat().st_size,p.stat().st_mtime_ns,os.environ.get("ROC_OPENCLIP_ARCH","ViT-B-32")))
     count=0
-    for record in matching["buildings"]:
+    for record in sorted(matching["buildings"],key=lambda r:(not bool(by_id.get(r["id"])),r["id"])):
         if record.get("protected") or count>=MAX_BUILDINGS or record["id"] not in by_id:
             continue
         count+=1

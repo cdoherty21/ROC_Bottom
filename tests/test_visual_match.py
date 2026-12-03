@@ -1,6 +1,7 @@
 import unittest
 from PIL import Image, ImageDraw
 from tools.roc_visual_features import describe, distance, compare
+from tools.roc_asset_match import panel_grid
 
 
 class VisualTests(unittest.TestCase):
@@ -22,3 +23,9 @@ class VisualTests(unittest.TestCase):
         self.assertIsNone(distance({},{}))
         with self.assertRaises(ValueError):
             describe(Image.new("RGB",(80,80),"white"),semantic=False)
+
+    def test_panel_grid_rejects_bad_fit_or_excessive_count(self):
+        self.assertEqual(panel_grid(600,600,300,300),(2,2,1,1))
+        self.assertIsNone(panel_grid(1500,1500,100,100))
+        self.assertIsNone(panel_grid(450,300,300,300))
+        self.assertIsNone(panel_grid(600,600,0,300))

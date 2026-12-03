@@ -51,9 +51,25 @@ this matching process.
 The report distinguishes photo_prefab_match, photo_material_match, prefab_match,
 material_match, preserved_evidence, unidentified_mesh and fallback. Scores
 are heuristic, not confidence percentages or proof of likeness.
-Automatic generalized modular mesh assembly, architectural semantic detection
-and exact color adaptation are not implemented in this revision. Existing
-Blender geometry plus material matching is the safe modular-pack fallback.
+## Bounded modular facade assembly (optional)
+For a library with known facade panels, create Saved/ROCAssetPreviews/facade-modules.json
+inside the Unreal project. Its keys are exact Unreal StaticMesh object paths and
+values have style (brick, stone, concrete, glass, house) and front (+Y or -Y).
+Only add orientation-reviewed complete facade panels, with local X width, Y depth
+and Z height. Example entry:
+
+```json
+{"/Game/ROCAssetLibrary/SM_BrickFacade.SM_BrickFacade":{"style":"brick","front":"-Y"}}
+```
+
+A measured rectangular building with usable wall evidence may receive visually ranked
+panel overlays after a prefab fails. Panel depth must be at most 35 cm, grid scale
+within ±15%, no more than 24 panels per wall and 200 per build. The original shell
+and collision remain. Panels are visual-only and offset from the wall; inspect for
+clipping, door blockage in appearance, and duplicated trim. Missing or unapproved
+module orientations fall back to the original material path. Generalized automatic
+kit assembly, architectural semantic detection and exact color adaptation are
+not implemented. The report includes photo_modular_match for this opt-in path.
 
 ## Validation
 Use the normal native Build after updating, then inspect ue5/asset-matching.json
