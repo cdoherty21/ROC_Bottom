@@ -5,6 +5,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import threading
+import sys
 import uuid
 
 import world_store as store
@@ -25,41 +26,110 @@ def root():
     return store.ROOT / "unreal-builds"
 
 
+def settings():
+    try:
+        value = json.loads((root() / "connection.json").read_text(encoding="utf-8"))
+        return value if isinstance(value, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_connection(kind, value):
+    if kind not in ("project", "editor") or not isinstance(value, str):
+        raise ValueError("Invalid Unreal connection setting.")
+    path = Path(value.strip().strip('"')).expanduser().resolve()
+    if not path.is_file() or (kind == "project" and path.suffix.lower() != ".uproject") or (
+            kind == "editor" and path.name.lower() != "unrealeditor.exe"):
+        raise ValueError("Select an existing .uproject or UnrealEditor.exe file.")
+    with LOCK:
+        if busy() or (PROCESS and PROCESS.poll() is None):
+            raise ValueError("Close Unreal and wait for active builds first.")
+        config = settings()
+        config[kind] = str(path)
+        root().mkdir(parents=True, exist_ok=True)
+        atomic_write(root() / "connection.json", json.dumps(config).encode())
+    return status()
+
+
+def choose_file(kind):
+    if kind not in ("project", "editor"):
+        raise ValueError("Unknown file type.")
+    code = """import sys, tkinter as tk
+from tkinter import filedialog
+root = tk.Tk()
+root.withdraw()
+root.attributes('-topmost', True)
+kind = sys.argv[1]
+path = filedialog.askopenfilename(title='Select Unreal project' if kind == 'project' else 'Select UnrealEditor.exe', filetypes=[('Unreal project','*.uproject')] if kind == 'project' else [('Unreal Editor','UnrealEditor.exe')])
+root.destroy()
+print(path)
+"""
+    interpreter = Path(sys.executable)
+    console = interpreter.with_name("python.exe")
+    if interpreter.name.lower() == "pythonw.exe" and console.is_file():
+        interpreter = console
+    result = subprocess.run([str(interpreter), "-c", code, kind], capture_output=True,
+                            text=True, timeout=180, creationflags=NO_WINDOW)
+    if result.returncode:
+        raise ValueError("File picker unavailable. Paste the full file path into Studio instead.")
+    selected = result.stdout.strip()
+    return save_connection(kind, selected) if selected else status()
+
+
+def windows_registry(hive, key, value):
+    if os.name != "nt":
+        return None
+    import winreg
+    try:
+        with winreg.OpenKey(getattr(winreg, hive), key) as handle:
+            return winreg.QueryValueEx(handle, value)[0]
+    except OSError:
+        return None
+
+
 def project_path():
-    override = os.environ.get("ROC_UNREAL_PROJECT")
+    override = settings().get("project") or os.environ.get("ROC_UNREAL_PROJECT")
+    documents = [Path.home() / "Documents", Path.home() / "OneDrive" / "Documents"]
+    redirected = windows_registry("HKEY_CURRENT_USER",
+        r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders", "Personal")
+    if redirected:
+        documents.insert(0, Path(os.path.expandvars(redirected)))
     candidates = [Path(override)] if override else [
-        Path.home() / "Documents" / "Unreal Projects" / "ROC_Bottom" / "ROC_Bottom.uproject",
-        Path.home() / "OneDrive" / "Documents" / "Unreal Projects" / "ROC_Bottom" / "ROC_Bottom.uproject",
+        folder / "Unreal Projects" / "ROC_Bottom" / "ROC_Bottom.uproject" for folder in documents
     ]
     return next((p.resolve() for p in candidates if p.is_file() and p.suffix.lower() == ".uproject"), None)
 
 
 def editor_path(project):
-    override = os.environ.get("ROC_UNREAL_EDITOR")
+    override = settings().get("editor") or os.environ.get("ROC_UNREAL_EDITOR")
     if override:
         p = Path(override)
-        return p.resolve() if p.is_file() else None
+        return p.resolve() if p.is_file() and p.name.lower() == "unrealeditor.exe" else None
     if not project:
         return None
-    association = json.loads(project.read_text(encoding="utf-8-sig")).get("EngineAssociation", "")
-    if association and not all(c.isdigit() or c == "." for c in association):
+    association = str(json.loads(project.read_text(encoding="utf-8-sig")).get("EngineAssociation", ""))
+    if os.name != "nt":
         return None
-    if os.name == "nt":
-        base = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Epic Games"
-        folders = sorted(base.glob("UE_*"), reverse=True)
-        installed = Path(os.environ.get("ProgramData", r"C:\ProgramData")) / "Epic" / "UnrealEngineLauncher" / "LauncherInstalled.dat"
-        try:
-            entries = json.loads(installed.read_text(encoding="utf-8-sig"))["InstallationList"]
-            folders += [Path(entry["InstallLocation"]) for entry in entries
-                        if entry.get("AppName", "") == "UE_" + association and entry.get("InstallLocation")]
-        except (OSError, ValueError, KeyError, TypeError):
-            pass
-        for folder in folders:
-            if association and folder.name.startswith("UE_") and folder.name.removeprefix("UE_") != ".".join(association.split(".")[:2]):
-                continue
-            exe = folder / "Engine" / "Binaries" / "Win64" / "UnrealEditor.exe"
-            if exe.is_file():
-                return exe
+    base = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Epic Games"
+    version = ".".join(association.split(".")[:2])
+    folders = []
+    registered = windows_registry("HKEY_LOCAL_MACHINE", r"SOFTWARE\EpicGames\Unreal Engine" + "\\" + version, "InstalledDirectory")
+    custom = windows_registry("HKEY_CURRENT_USER", r"Software\Epic Games\Unreal Engine\Builds", association)
+    folders.extend(Path(p) for p in (registered, custom) if p)
+    installed = Path(os.environ.get("ProgramData", r"C:\ProgramData")) / "Epic" / "UnrealEngineLauncher" / "LauncherInstalled.dat"
+    try:
+        entries = json.loads(installed.read_text(encoding="utf-8-sig"))["InstallationList"]
+        folders += [Path(entry["InstallLocation"]) for entry in entries
+                    if entry.get("AppName", "").startswith("UE_") and
+                    (not association or entry["AppName"].removeprefix("UE_") in (association, version)) and entry.get("InstallLocation")]
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    folders += [p for p in sorted(base.glob("UE_*"), reverse=True)
+                if not association or p.name.removeprefix("UE_") in (association, version)]
+    for folder in folders:
+        exe = folder / "Engine" / "Binaries" / "Win64" / "UnrealEditor.exe"
+        if exe.is_file():
+            return exe.resolve()
     return None
 
 
@@ -242,3 +312,4 @@ def start(action):
         else:
             raise ValueError("Unknown Unreal action.")
     return status()
+

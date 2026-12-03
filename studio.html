@@ -96,6 +96,15 @@ body:has(#workspace-full:checked) .focus-only{display:none!important}
         <h3>Unreal Engine · Liberty Pole</h3>
         <p class="muted">Build a local third-person level from approved ROC Engine chunks. Open your saved Cesium visualization separately.</p>
         <p id="unreal-project" class="muted">Finding Unreal…</p>
+        <p id="unreal-editor" class="muted"></p>
+        <details id="unreal-connection"><summary>Connect Unreal files</summary>
+          <label class="field">Project (.uproject)<input type="text" id="unreal-project-path" placeholder="Full path to ROC_Bottom.uproject"></label>
+          <button id="unreal-project-browse" class="wide">Browse for Unreal project</button>
+          <button id="unreal-project-save" class="wide">Save project path</button>
+          <label class="field">Engine executable<input type="text" id="unreal-editor-path" placeholder="Full path to UnrealEditor.exe"></label>
+          <button id="unreal-editor-browse" class="wide">Browse for Unreal editor</button>
+          <button id="unreal-editor-save" class="wide">Save editor path</button>
+        </details>
         <p id="unreal-status" role="status" aria-live="polite"></p>
         <button id="unreal-build" class="primary wide" disabled>Build in Unreal</button>
         <button id="unreal-play" class="primary wide" disabled>Play ROC Bottom (Unreal)</button>
@@ -142,4 +151,5 @@ $('job-indicator').onclick=()=>showPane('jobs');$('focus-assets').onclick=()=>sh
 <script src="/world_panel.js"></script>
 <script src="/unreal_panel.js"></script>
 </body></html>
+
 

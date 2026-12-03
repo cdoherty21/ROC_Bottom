@@ -18,6 +18,22 @@ class UnrealBridgeTests(unittest.TestCase):
                 self.assertEqual(bridge.project_path(), project.resolve())
                 self.assertEqual(bridge.preview_map(project), "/Game/ROC_Bottom")
 
+    def test_save_connection_persists_only_valid_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            project = folder / "ROC_Bottom.uproject"
+            project.write_text("{}")
+            editor = folder / "UnrealEditor.exe"
+            editor.touch()
+            with patch.object(bridge, "root", return_value=folder), patch.object(bridge, "STATE", {"state":"idle"}):
+                bridge.save_connection("project", str(project))
+                bridge.save_connection("editor", str(editor))
+                self.assertEqual(bridge.project_path(), project.resolve())
+                self.assertEqual(bridge.editor_path(project), editor.resolve())
+                with self.assertRaises(ValueError):
+                    bridge.save_connection("editor", str(project))
+                self.assertEqual(bridge.editor_path(project), editor.resolve())
+
     def test_latest_requires_successful_map_on_disk(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
@@ -44,3 +60,4 @@ class UnrealBridgeTests(unittest.TestCase):
             args = launch.call_args.args[0]
             self.assertEqual(args[:3], [str(editor), str(project), "/Game/ROCGenerated/Build_1/LibertyPole"])
             self.assertIn("-game", args)
+

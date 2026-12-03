@@ -342,6 +342,23 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_data({"error":"Studio is updating and restarting. Wait for it to reconnect before starting another operation."},409)
         if unreal_bridge.busy():
             return self.send_data({"error":"Finish the Unreal build before changing world data or restarting Studio."},409)
+        if route == "/api/unreal/connection":
+            if origin != "http://" + host or self.headers.get("Content-Type") != "application/json":
+                return self.send_data({"error":"Local origin required"},403)
+            try:
+                length = int(self.headers.get("Content-Length","0"))
+                if not 0 < length <= 4096:
+                    raise ValueError("Invalid Unreal connection request.")
+                body = json.loads(self.rfile.read(length))
+                if not isinstance(body,dict) or body.get("kind") not in ("project","editor"):
+                    raise ValueError("Invalid Unreal file type.")
+                if set(body) == {"kind","path"}:
+                    return self.send_data(unreal_bridge.save_connection(body["kind"], body["path"]))
+                if set(body) == {"kind"}:
+                    return self.send_data(unreal_bridge.choose_file(body["kind"]))
+                raise ValueError("Invalid Unreal connection request.")
+            except (ValueError,TypeError,OSError,subprocess.SubprocessError) as exc:
+                return self.send_data({"error":str(exc)},409)
         if route == "/api/unreal/action":
             if origin != "http://" + host or self.headers.get("Content-Type") != "application/json":
                 return self.send_data({"error":"Local origin required"},403)
@@ -681,6 +698,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
 
 

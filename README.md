@@ -45,7 +45,7 @@ The game world is the **Rochester Metropolitan Planning Area**: all of Monroe Co
 
 ## Unreal setup from ROC Studio
 
-Save and close Unreal before using **Play → Unreal Engine · Liberty Pole**. Studio looks for `Documents/Unreal Projects/ROC_Bottom/ROC_Bottom.uproject` and the matching Epic Launcher engine. If your installation or project is elsewhere, set the local Windows environment variables `ROC_UNREAL_PROJECT` (full path to the .uproject) and `ROC_UNREAL_EDITOR` (full path to UnrealEditor.exe), then restart Studio. The project needs the enabled Python Editor Script Plugin and imported Third Person content pack. Blender must be installed for the native build.
+Save and close Unreal before using **Play → Unreal Engine · Liberty Pole**. Studio looks for `Documents/Unreal Projects/ROC_Bottom/ROC_Bottom.uproject` and the matching Epic Launcher engine. If either file is missing, expand Connect Unreal files in the Play tab and browse for the .uproject and UnrealEditor.exe. Alternatively set the local Windows environment variables `ROC_UNREAL_PROJECT` (full path to the .uproject) and `ROC_UNREAL_EDITOR` (full path to UnrealEditor.exe), then restart Studio. The project needs the enabled Python Editor Script Plugin and imported Third Person content pack. Blender must be installed for the native build.
 
 - **Build in Unreal** generates only the approved Liberty Pole chunks, uses existing local assets and runs an unattended Unreal Python import. Each build saves a new map under `/Game/ROCGenerated`. The last successful map remains available if a later build fails.
 - **Play ROC Bottom (Unreal)** launches that generated native map in its own Unreal game window. **Open generated level in Unreal** opens it for editing.
@@ -211,5 +211,6 @@ A pass is capped at 128 cached source candidates, 1,200 walls and 40 new drafts,
 
 ### Windows desktop recovery launcher
 After the next normal Studio startup, Windows creates **ROC Studio** on your desktop when pythonw.exe is installed. Right-click the shortcut for Windows' available pinning options. The shortcut silently opens an existing healthy Studio or starts a new local server and waits for its real health response before opening the browser. It preserves your existing world folder, never stops an unrelated process using port 8765, and waits rather than starting a competing server during an in-app update. Startup errors show a Windows message and are logged under the world folder's logs directory. If shortcut creation is unavailable, double-click `studio_launcher.pyw` using Python's windowed interpreter, or use the original diagnostic START-ROCBOTTOM.cmd. The game is still launched from Studio. Taskbar pinning behavior is controlled by Windows and needs local validation.
+
 
 
