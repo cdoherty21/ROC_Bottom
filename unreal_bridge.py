@@ -152,6 +152,58 @@ def preview_map(project):
     return None
 
 
+def retry_source(scope):
+    """Find the newest complete Blender stage newer than the last successful build."""
+    latest_file = root() / "latest.json"
+    cutoff = latest_file.stat().st_mtime if latest_file.is_file() else 0
+    if not scope.get("active") or scope["active"].get("mode") != "spawn":
+        return None
+    for manifest_file in sorted(root().glob("Build_*/ue5/manifest.json"),
+                                key=lambda p: p.stat().st_mtime, reverse=True):
+        try:
+            if manifest_file.stat().st_mtime < cutoff:
+                continue
+            stage = manifest_file.parent
+            if (stage / "unreal-success.json").is_file():
+                continue
+            manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+            if manifest.get("snapshot") != scope["snapshot"] or not manifest.get("playtest_spawn"):
+                continue
+            chunks = manifest["chunks"]
+            if {c["id"] for c in chunks} != set(scope["active"]["chunks"]):
+                continue
+            if all(c["fbx"] == c["id"].replace(":", "_").replace("-", "m") + ".fbx"
+                   and (stage / c["fbx"]).is_file() and (stage / c["fbx"]).stat().st_size > 0 for c in chunks):
+                return stage
+        except (OSError, ValueError, TypeError, KeyError):
+            continue
+    return None
+
+
+def stage_retry(source, folder):
+    """Reuse exported FBX bytes, with current importer scripts and a fresh map."""
+    ue = folder / "ue5"
+    ue.mkdir(parents=True, exist_ok=False)
+    manifest = json.loads((source / "manifest.json").read_text(encoding="utf-8"))
+    for chunk in manifest["chunks"]:
+        name = chunk["fbx"]
+        try:
+            os.link(source / name, ue / name)
+        except OSError:
+            shutil.copy2(source / name, ue / name)
+    atomic_write(ue / "manifest.json", json.dumps(manifest).encode())
+    for script in ("roc_import_ue5.py", "roc_native_playtest.py"):
+        shutil.copyfile(APP / "tools" / script, ue / script)
+    return ue
+
+
+def retry_available():
+    try:
+        return bool(retry_source(development.current()))
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return False
+
+
 def status():
     with LOCK:
         project = project_path()
@@ -164,7 +216,7 @@ def status():
                 "editor": str(editor) if editor else None,
                 "last": latest(project) if project else None,
                 "preview": preview_map(project) if project else None,
-                "process_running": active}
+                "process_running": active, "retry_available": retry_available()}
 
 
 def busy():
@@ -237,7 +289,7 @@ def prepare(scope, folder):
     return ue
 
 
-def work(project, editor, scope, build_id):
+def work(project, editor, scope, build_id, source=None):
     global PROCESS
     folder = root() / build_id
     map_path = "/Game/ROCGenerated/" + build_id + "/LibertyPole"
@@ -246,26 +298,28 @@ def work(project, editor, scope, build_id):
             store.ensure_space(512 * 1024**2)
             if shutil.disk_usage(project.parent).free < 1024**3:
                 raise ValueError("Free at least 1 GB on the Unreal project drive before building.")
-            ue = prepare(scope, folder)
+            ue = stage_retry(source, folder) if source else prepare(scope, folder)
             require_editor_closed()
-            update("Importing into Unreal and saving a new level")
+            update("Opening Unreal Editor to place meshes and save the new level")
             env = dict(os.environ, ROC_UNREAL_INPUT=str(ue), ROC_UNREAL_MAP=map_path,
                        ROC_UNREAL_ASSET_DEST="/Game/ROCGenerated/" + build_id + "/Assets")
             cmd_editor = editor.with_name("UnrealEditor-Cmd.exe")
             if not cmd_editor.is_file():
                 raise ValueError("UnrealEditor-Cmd.exe is missing from the engine installation.")
             log = folder / "unreal.log"
+            engine_log = folder / "engine.log"
             with log.open("wb") as out:
-                process = subprocess.Popen([str(cmd_editor), str(project), "-run=pythonscript",
-                    "-script=" + str(APP / "tools" / "roc_build_unreal.py"), "-unattended",
-                    "-nop4", "-nosplash", "-NullRHI"], env=env,
+                process = subprocess.Popen([str(cmd_editor), str(project),
+                    "-ExecutePythonScript=" + str(APP / "tools" / "roc_build_unreal.py"),
+                    "-unattended", "-nop4", "-nosplash", "-stdout", "-FullStdOutLogOutput",
+                    "-abslog=" + str(engine_log)], env=env,
                     stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, creationflags=NO_WINDOW)
                 with LOCK:
                     PROCESS = process
                 code = process.wait()
             success = ue / "unreal-success.json"
             if code or not success.is_file() or json.loads(success.read_text())["map"] != map_path:
-                raise ValueError("Unreal build failed. Read " + str(log))
+                raise ValueError("Unreal build failed. Read " + str(engine_log if engine_log.is_file() else log))
             if not (project.parent / "Content" / (map_path.removeprefix("/Game/") + ".umap")).is_file():
                 raise ValueError("Unreal did not save the generated map. Read " + str(log))
             atomic_write(root() / "latest.json", json.dumps({"project": str(project), "map": map_path,
@@ -291,13 +345,16 @@ def start(action):
         if not project or not editor:
             raise ValueError("Unreal project or editor not found. See Settings / Unreal setup in the README.")
         require_editor_closed()
-        if action == "build":
+        if action in ("build", "retry"):
             scope = development.current()
             if not scope.get("active") or scope["active"]["mode"] != "spawn":
                 raise ValueError("Select the Liberty Pole development area first.")
-            STATE.update(state="running", message="Preparing approved Liberty Pole chunks")
+            source = retry_source(scope) if action == "retry" else None
+            if action == "retry" and not source:
+                raise ValueError("No matching prepared FBX files to retry. Build in Unreal first.")
+            STATE.update(state="running", message="Reusing completed Blender export" if source else "Preparing approved Liberty Pole chunks")
             build_id = "Build_" + uuid.uuid4().hex[:12]
-            threading.Thread(target=work, args=(project, editor, scope, build_id), daemon=True).start()
+            threading.Thread(target=work, args=(project, editor, scope, build_id, source), daemon=True).start()
         elif action in ("play", "edit", "preview", "play_preview"):
             data = latest(project)
             map_path = preview_map(project) if action in ("preview", "play_preview") else data["map"] if data else None
@@ -312,4 +369,5 @@ def start(action):
         else:
             raise ValueError("Unknown Unreal action.")
     return status()
+
 

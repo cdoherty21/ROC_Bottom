@@ -34,6 +34,26 @@ class UnrealBridgeTests(unittest.TestCase):
                     bridge.save_connection("editor", str(project))
                 self.assertEqual(bridge.editor_path(project), editor.resolve())
 
+    def test_retry_reuses_matching_completed_fbx_stage(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            stage = folder / "Build_123" / "ue5"
+            stage.mkdir(parents=True)
+            manifest = {"snapshot":"snap", "playtest_spawn":{"position_cm":[0,0,0]},
+                        "chunks":[{"id":"256:-3:1","fbx":"256_m3_1.fbx"}]}
+            (stage / "manifest.json").write_text(json.dumps(manifest))
+            (stage / "256_m3_1.fbx").write_bytes(b"fbx")
+            scope = {"snapshot":"snap","active":{"mode":"spawn","chunks":["256:-3:1"]}}
+            with patch.object(bridge, "root", return_value=folder):
+                self.assertEqual(bridge.retry_source(scope), stage)
+                result = bridge.stage_retry(stage, folder / "Build_retry")
+                self.assertEqual((result / "256_m3_1.fbx").read_bytes(), b"fbx")
+                self.assertTrue((result / "roc_import_ue5.py").is_file())
+                self.assertIsNone(bridge.retry_source(dict(scope, snapshot="other")))
+                (stage / "256_m3_1.fbx").unlink()
+                (result / "256_m3_1.fbx").unlink()
+                self.assertIsNone(bridge.retry_source(scope))
+
     def test_latest_requires_successful_map_on_disk(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
@@ -60,4 +80,5 @@ class UnrealBridgeTests(unittest.TestCase):
             args = launch.call_args.args[0]
             self.assertEqual(args[:3], [str(editor), str(project), "/Game/ROCGenerated/Build_1/LibertyPole"])
             self.assertIn("-game", args)
+
 

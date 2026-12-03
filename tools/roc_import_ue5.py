@@ -50,12 +50,21 @@ def import_fbx(path, dest):
 
 
 def spawn(mesh, location):
+    # Explicitly create the actor class, then attach the imported mesh. The
+    # generic object actor factory failed in headless UE 5.8 imports.
+    rotation = unreal.Rotator(0, 0, 0)
     try:
         actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
-        actor = actors.spawn_actor_from_object(mesh, location, unreal.Rotator(0, 0, 0))
+        actor = actors.spawn_actor_from_class(unreal.StaticMeshActor, location, rotation)
     except AttributeError:
-        actor = unreal.EditorLevelLibrary.spawn_actor_from_object(mesh, location, unreal.Rotator(0, 0, 0))
+        actor = unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.StaticMeshActor, location, rotation)
     if actor:
+        component = actor.get_component_by_class(unreal.StaticMeshComponent)
+        if not component:
+            raise RuntimeError("StaticMeshActor has no mesh component.")
+        component.set_static_mesh(mesh)
+        component.set_collision_profile_name("BlockAll")
+        actor.set_actor_enable_collision(True)
         actor.set_actor_label(mesh.get_name())
         actor.set_folder_path(f'ROCBottom/{AREA}')
     return actor
@@ -94,12 +103,15 @@ def main():
                 if spawn(mesh, location):
                     placed += 1
                     count += 1
+                elif strict:
+                    raise RuntimeError(f'Failed to place imported mesh {mesh.get_name()} in {ch["id"]}')
             if strict and not count:
-                raise RuntimeError(f'No meshes imported for {ch["id"]}')
+                raise RuntimeError(f'No static mesh actors placed for {ch["id"]}')
     unreal.log(f'ROC Bottom: placed {placed} meshes for {manifest["label"]} under {DEST}. '
                f'Aerial photos are a local reference copy; do not ship them in a game build.')
 
 
 if __name__ == "__main__":
     main()
+
 

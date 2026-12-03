@@ -107,6 +107,7 @@ body:has(#workspace-full:checked) .focus-only{display:none!important}
         </details>
         <p id="unreal-status" role="status" aria-live="polite"></p>
         <button id="unreal-build" class="primary wide" disabled>Build in Unreal</button>
+        <button id="unreal-retry" class="wide" disabled>Retry Unreal import (reuse Blender files)</button>
         <button id="unreal-play" class="primary wide" disabled>Play ROC Bottom (Unreal)</button>
         <button id="unreal-edit" class="wide" disabled>Open generated level in Unreal</button>
         <button id="unreal-preview" class="wide" disabled>Open Cesium preview</button>
@@ -151,5 +152,6 @@ $('job-indicator').onclick=()=>showPane('jobs');$('focus-assets').onclick=()=>sh
 <script src="/world_panel.js"></script>
 <script src="/unreal_panel.js"></script>
 </body></html>
+
 
 

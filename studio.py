@@ -369,7 +369,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not 0 < length <= 256:
                     raise ValueError("Invalid Unreal action.")
                 body = json.loads(self.rfile.read(length))
-                if not isinstance(body,dict) or set(body) != {"action"} or body["action"] not in ("build","play","edit","preview","play_preview"):
+                if not isinstance(body,dict) or set(body) != {"action"} or body["action"] not in ("build","retry","play","edit","preview","play_preview"):
                     raise ValueError("Invalid Unreal action.")
                 return self.send_data(unreal_bridge.start(body["action"]),202)
             except (ValueError,TypeError,OSError,subprocess.SubprocessError) as exc:
@@ -698,6 +698,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
 
 
