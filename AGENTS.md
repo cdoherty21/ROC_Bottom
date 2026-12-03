@@ -2,6 +2,8 @@
 
 **Current owner direction (December 3, 2026): asset-first Unreal playtest.** Use existing, licensed local Unreal assets to approximate Rochester architecture while retaining mapped roads, footprints, terrain, collision and the Liberty Pole spawn. Prefer evidence and custom landmarks; never describe a heuristic match as a verified photograph. The photographic workflow is optional refinement, not a prerequisite for the approximate native playtest. See [asset matching](docs/UNREAL_ASSET_MATCHING.md).
 
+The root README is the single current operator workflow. Mapillary-guided local preview comparison is the default native matching enhancement; keep all legacy fallback paths. Never call a heuristic match verified. Older README content is archival only.
+
 ## Photographic refinement contract (December 2, 2026; optional when requested)
 
 The owner's explicit direction supersedes older expansion priorities: stop expanding coverage and work ONLY on the initial playable downtown block around the existing 3D spawn (Liberty Pole). Resolve the actual spawn from the active snapshot/runtime and record the bounded block and building IDs; include street-facing buildings visible from the spawn and immediate walk around the block. Do not silently move the spawn, rebuild the county, or require Unreal to validate the existing browser game.

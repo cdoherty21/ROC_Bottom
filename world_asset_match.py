@@ -54,5 +54,9 @@ def manifest(pkg, blender_data, landmark):
             rows.append({"id": fid, "asset_id": asset["asset_id"], "style": style,
                          "style_source": "osm_building_material" if material else "estimated",
                          "facade_status": asset["facade_status"], "protected": protected,
-                         "rectangle": rect})
+                         "rectangle": rect,
+                         "walls_cm": [[(chunk["origin"][0]+v[0])*100, -(chunk["origin"][1]+v[1])*100,
+                                       (chunk["origin"][0]+v[2])*100, -(chunk["origin"][1]+v[3])*100]
+                                      for v in building.get("walls", [])] if rect and "origin" in chunk else [],
+                         "base_cm": solid["base"]*100, "height_cm": solid["height"]*100})
     return {"schema": 1, "buildings": sorted(rows, key=lambda row: row["id"])}

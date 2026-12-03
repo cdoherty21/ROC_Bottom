@@ -14,6 +14,7 @@ import world_export as exporter
 import world_detail as detail
 import world_facades as facades
 import world_asset_match
+import world_visual_match
 from downloader import atomic_write
 
 APP = Path(__file__).resolve().parent
@@ -195,7 +196,8 @@ def stage_retry(source, folder):
         except OSError:
             shutil.copy2(source / name, ue / name)
     atomic_write(ue / "manifest.json", json.dumps(manifest).encode())
-    for script in ("roc_import_ue5.py", "roc_native_playtest.py", "roc_asset_match.py"):
+    for script in ("roc_import_ue5.py", "roc_native_playtest.py", "roc_asset_match.py",
+                   "roc_visual_rank.py", "roc_unreal_previews.py", "roc_visual_features.py"):
         shutil.copyfile(APP / "tools" / script, ue / script)
     return ue
 
@@ -272,6 +274,8 @@ def prepare(scope, folder):
     input_path = folder / "blender" / "input.json"
     blender_data = exporter.blender_input(pkg, ortho, folder / "textures", input_path)
     matching = world_asset_match.manifest(pkg, blender_data, exporter.buildings.landmark)
+    if os.environ.get("ROC_VISUAL_MATCH", "1") != "0":
+        matching["visual_report"] = world_visual_match.attach(scope, blender_data, matching, update)
     report = exporter.run_blender(folder, pkg, lambda name, *_: update(name))
     if report.get("status") != "ok":
         raise ValueError("Blender export failed. Check that Blender is installed.")
@@ -288,7 +292,8 @@ def prepare(scope, folder):
             raise ValueError("Blender did not create FBX for " + cid)
         manifest["chunks"].append({"id": cid, "fbx": fbx, "origin_m": [x * size, y * size]})
     atomic_write(ue / "manifest.json", json.dumps(manifest).encode())
-    for script in ("roc_import_ue5.py", "roc_native_playtest.py", "roc_asset_match.py"):
+    for script in ("roc_import_ue5.py", "roc_native_playtest.py", "roc_asset_match.py",
+                   "roc_visual_rank.py", "roc_unreal_previews.py", "roc_visual_features.py"):
         shutil.copyfile(APP / "tools" / script, ue / script)
     return ue
 
@@ -306,7 +311,19 @@ def work(project, editor, scope, build_id, source=None):
             require_editor_closed()
             update("Opening Unreal Editor to place meshes and save the new level")
             env = dict(os.environ, ROC_UNREAL_INPUT=str(ue), ROC_UNREAL_MAP=map_path,
-                       ROC_UNREAL_ASSET_DEST="/Game/ROCGenerated/" + build_id + "/Assets")
+                       ROC_UNREAL_ASSET_DEST="/Game/ROCGenerated/" + build_id + "/Assets",
+                       ROC_VISUAL_PYTHON=sys.executable,
+                       ROC_VISUAL_CACHE=str(store.ROOT / "visual-matching" / "assets"))
+            import hashlib
+            rev = hashlib.sha256(str(project).encode())
+            for item in sorted((project.parent / "Content").rglob("*.uasset")):
+                if "ROCGenerated" not in item.parts:
+                    try:
+                        stat = item.stat()
+                        rev.update(str((item.relative_to(project.parent), stat.st_size, stat.st_mtime_ns)).encode())
+                    except OSError:
+                        continue
+            env["ROC_VISUAL_PROJECT_REV"] = rev.hexdigest()
             cmd_editor = editor.with_name("UnrealEditor-Cmd.exe")
             if not cmd_editor.is_file():
                 raise ValueError("UnrealEditor-Cmd.exe is missing from the engine installation.")
@@ -315,7 +332,7 @@ def work(project, editor, scope, build_id, source=None):
             with log.open("wb") as out:
                 process = subprocess.Popen([str(cmd_editor), str(project),
                     "-ExecutePythonScript=" + str(APP / "tools" / "roc_build_unreal.py"),
-                    "-unattended", "-nop4", "-nosplash", "-stdout", "-FullStdOutLogOutput",
+                    "-unattended", "-nop4", "-nosplash", "-stdout", "-FullStdOutLogOutput", "-AllowCommandletRendering",
                     "-abslog=" + str(engine_log)], env=env,
                     stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, creationflags=NO_WINDOW)
                 with LOCK:
@@ -331,11 +348,14 @@ def work(project, editor, scope, build_id, source=None):
                          "log": str(log)}).encode())
         report_file = ue / "asset-matching.json"
         try:
-            counts = json.loads(report_file.read_text(encoding="utf-8")).get("counts", {})
+            report = json.loads(report_file.read_text(encoding="utf-8"))
+            counts = report.get("counts", {})
+            guided = sum(row.get("visual_score") is not None for row in report.get("buildings", []))
         except (OSError, ValueError, TypeError):
             counts = {}
-        matched = counts.get("prefab_match", 0) + counts.get("material_match", 0)
-        message = f"Unreal level built. {matched} asset matches; visual review pending."
+            guided = 0
+        matched = counts.get("prefab_match", 0) + counts.get("material_match", 0) + counts.get("modular_match", 0)
+        message = f"Unreal level built. {matched} asset matches ({guided} photo-guided); visual review pending."
         if not matched:
             message += " Add compatible free assets to the project and rebuild."
         with LOCK:

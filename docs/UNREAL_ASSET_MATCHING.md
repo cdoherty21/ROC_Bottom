@@ -1,53 +1,41 @@
-# Asset-first Liberty Pole playtest
+# Unreal asset matching — active native workflow
 
-The owner chose realistic approximations from existing free Unreal assets instead of
-reconstructing every real building. Keep the existing geographic snapshot, spawn,
-roads, terrain, collision and reviewed imagery. No paid services or downloads by code.
+Follow the root README for installation and daily use. Keep Liberty Pole selected.
+Add free licensed assets to the connected Unreal project through Fab/Content Browser.
+Supported folders: CitySample, CitySampleBuildings, Megascans, Quixel and ROCAssetLibrary.
+Never move uassets in File Explorer or commit downloaded content. Record license and source.
 
-## Once per Unreal project
+## Matching
+Existing Mapillary cache and saved credentials are reused. The native build requests
+only a bounded batch of missing authorized images. Camera direction, wall geometry,
+mapped occlusion and the existing calibrated projection are used to select lower-facade
+crops. The image features are cached by photo hash, calibration and wall geometry.
+Only descriptors and source records are passed to Unreal. No automatic photo textures.
 
-In Epic Games Launcher/Fab, claim the free City Sample Buildings pack:
-https://www.fab.com/listings/008fe959-5511-428e-93bd-f99b1179f6d5
-Add it to the connected ROC Bottom Unreal project. If its assets use an unfamiliar
-folder name, migrate or move compatible licensed assets into Content/ROCAssetLibrary
-using the Unreal Content Browser (never move uassets in File Explorer). The matcher
-also recognizes CitySample, CitySampleBuildings, Megascans and Quixel folders.
-The pack contains modules, not necessarily complete building prefabs.
-No assets are bundled by ROC or fetched automatically. Keep source/license records
-and only install assets whose license allows this project.
+Temporary isolated Unreal scene captures render local assets, then the normal ROC
+Python interpreter computes color and edge features. Candidate previews are cached
+by project content fingerprint and optional model checkpoint. The matcher ranks
+visual similarity, retaining the existing dimension constraints, collision and
+protected evidence. If captures are unavailable, the previous matcher remains active.
+By default no additional Python dependencies are required. Optional OpenCLIP:
+install a compatible CPU torch and open_clip_torch in the ROC interpreter and set
+ROC_CLIP_CHECKPOINT to an existing compatible local checkpoint (ROC_CLIP_MODEL
+defaults to ViT-B-32). No model is downloaded by this code.
 
-## Normal workflow
+## Curated modules
+Only static meshes in /Game/ROCAssetLibrary named SM_ROC_FacadePanel_<style>...
+are eligible. Use local X as panel width, Y as thickness (positive Y outward),
+Z up; width 1–12 m, thickness 1–40 cm, height 2–6 m. For simple measured rectangular
+buildings, a photo-ranked panel may be repeated along all four walls with bounded
+scaling. The original shell remains the collision authority. General automated
+assembly of arbitrary modular packs is not implemented; review panel orientation
+and visual overlap in the native map. No verified landmark or photo/scan is overwritten.
 
-1. Update and restart ROC Studio. Keep Liberty Pole selected.
-2. Save and close Unreal. Play → Unreal Engine · Liberty Pole → Build in Unreal.
-3. Play the new generated level. Inspect the spawn and nearby buildings.
-4. For troubleshooting, inspect the local build's ue5/asset-matching.json and unreal.log.
-   The Studio completion message reports actual matches, not photorealism.
-
-The matcher uses local asset registry class/name information and OSM building material
-tags when present. For estimated buildings it tries compatible full-building static
-meshes only for simple rectangular footprints with LiDAR heights, no named landmark,
-no reviewed photos/scans, and no known roof profile. Reject dimensions outside ±15%;
-align pivot, orientation and ground height. Retain the geographic shell as collision.
-If no compatible prefab exists, try an existing facade material on the original mesh.
-If no suitable material exists, retain the original. Verified/reviewed assets are
-preserved. Asset files are never modified. Rebuilds produce new maps, leaving the
-previous playable map intact. Set ROC_ASSET_MATCH=0 before launching Studio to disable
-matching for a troubleshooting build. A legacy retry stage without a matching manifest is
-rebuilt once instead of silently bypassing matching.
-
-Matching is heuristic, not AI vision; existing asset names may be ambiguous, material
-UVs may need manual tuning and a rectangular bounding box does not prove that a
-prefab's silhouette is correct. Modular mesh assembly, color matching from photos,
-automatic asset pack installation, PCG graph generation and vegetation replacement
-are NOT implemented in this change. The report distinguishes prefab matches, material
-matches, preserved evidence, unmatched meshes and fallbacks; all are visually
-unverified until reviewed in the real Unreal playtest. No claim of exact likeness.
-
-## Acceptance
-
-Run Python and JavaScript regression suites; test the connected Unreal project on
-Windows, check report counts against the rendered scene, inspect collision and
-building alignment from street level, and compare appearance to authorized references.
-Do not expand before the owner approves the block. If no suitable asset is available,
-add compatible licensed assets rather than mislabeling the fallback as successful.
+## Safety and review
+Set ROC_VISUAL_MATCH=0 before Studio startup to disable the new visual enhancement;
+ROC_ASSET_MATCH=0 disables all native asset matching. Existing browser play and
+world data are unchanged. Retry reuses a completed stage; fresh build updates photo
+evidence. See ue5/asset-matching.json for source IDs, scores, preview count, errors
+and fallback status. A score is unverified; compare screenshots and collision
+before expansion. The Windows native capture and actual provider access require
+local testing. No paid services or automatic asset pack installation.
