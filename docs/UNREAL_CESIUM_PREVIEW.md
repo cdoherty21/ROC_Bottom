@@ -11,9 +11,9 @@ The existing Cesium Google Photorealistic 3D Tiles level can serve as an online 
 5. In Unreal, choose Tools > Execute Python Script. Browse to the repository's `tools/roc_cesium_preview.py`.
 6. Save the level again. Press Play, click the viewport, then test WASD and mouse or gamepad. Stop with Escape.
 
-The script places the original test deck and Epic template character at ROC Engine's existing Liberty Pole spawn coordinates (-77.6047, 43.1573). The deck is an intentionally elevated 40 m square at a provisional ellipsoid height of 165 m. It supports the player while the visual layer streams. The deck is not a reconstruction of the street. If the character doesn't accept input, check that Auto Possess Player is Player 0 and that the Third Person content pack imported successfully.
+The script places the original test deck and Epic template character at ROC Engine's existing Liberty Pole spawn coordinates (-77.6047, 43.1573). The deck is an intentionally elevated 40 m square at a provisional ellipsoid height of 250 m. It supports the player while the visual layer streams. The deck is not a reconstruction of the street. If the character doesn't accept input, check that Auto Possess Player is Player 0 and that the Third Person content pack imported successfully.
 
-Rerunning the script repositions its two tagged actors rather than duplicating them. It does not change the Cesium origin, token or saved world. It disables collision on the Google tiles actor in this preview so that physics rely on independent geometry.
+Rerunning the script repositions its two tagged actors rather than duplicating them. It does not change the Cesium origin, token or underlying ROC Engine data. Loaded template Landscape and LandscapeStreamingProxy actors are hidden and their collision is disabled in this preview level; they are preserved and can be restored with Undo before saving. The editor-only visibility change is temporary, so rerun the script after reopening if needed. The raised deck is an aerial walking test, and its height can be adjusted by editing DECK_HEIGHT_M in the script. It disables collision on the Google tiles actor in this preview so that physics rely on independent geometry.
 
 ## Next: native streetscape
 

@@ -10,7 +10,7 @@ import unreal
 SPAWN_LON = -77.6047
 SPAWN_LAT = 43.1573
 # An elevated, deliberately independent test deck, NOT surveyed road elevation.
-DECK_HEIGHT_M = 165.0
+DECK_HEIGHT_M = 250.0
 DECK_SIZE_CM = 4000.0
 DECK_LABEL = "ROC Liberty Pole - Preview Deck"
 PAWN_LABEL = "ROC Liberty Pole - Preview Character"
@@ -60,6 +60,21 @@ def place(subsystem, existing, cls, label, location):
     return actor
 
 
+def hide_template_landscape(actors):
+    """Hide the editor template's terrain in this visualization level."""
+    count = 0
+    for actor in actors:
+        if actor.get_class().get_name() in ("Landscape", "LandscapeStreamingProxy"):
+            # Mark persistent actor state for editor undo when exposed by UE.
+            if hasattr(actor, "modify"):
+                actor.modify()
+            actor.set_actor_hidden_in_game(True)
+            actor.set_actor_enable_collision(False)
+            actor.set_is_temporarily_hidden_in_editor(True)
+            count += 1
+    return count
+
+
 def main():
     subsystem = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
     editor = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
@@ -78,12 +93,13 @@ def main():
     cube = unreal.EditorAssetLibrary.load_asset("/Engine/BasicShapes/Cube")
     if not cube:
         raise RuntimeError("The Unreal Engine basic cube asset is unavailable.")
-    # Retain the existing georeference, landscape, tileset and credentials.
+    # Preserve the existing georeference, landscape assets, tileset and credentials.
     ground = geographic_position(georef, DECK_HEIGHT_M)
     deck_location = ground + unreal.Vector(0, 0, -25)
     pawn_location = ground + unreal.Vector(0, 0, 125)
     # Explicit original geometry keeps the spawn supported even during streaming.
     with unreal.ScopedEditorTransaction("ROC Liberty Pole visualization preview"):
+        hidden = hide_template_landscape(actors)
         deck = place(subsystem, deck, unreal.StaticMeshActor, DECK_LABEL, deck_location)
         mesh = deck.get_component_by_class(unreal.StaticMeshComponent)
         mesh.set_static_mesh(cube)
@@ -98,6 +114,7 @@ def main():
             ground + unreal.Vector(-2400, 0, 1400),
             unreal.Rotator(pitch=-28, yaw=0, roll=0),
         )
+    unreal.log(f"ROC Bottom: hid {hidden} loaded template landscape actors. Deck ellipsoid height: {DECK_HEIGHT_M} m.")
     unreal.log("ROC Bottom: Liberty Pole preview ready. Save the level, press Play, and test WASD/mouse or gamepad on the original deck. Street collision and gameplay integration remain pending.")
 
 
