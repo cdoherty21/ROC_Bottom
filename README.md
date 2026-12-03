@@ -45,6 +45,8 @@ The game world is the **Rochester Metropolitan Planning Area**: all of Monroe Co
 
 ## Unreal setup from ROC Studio
 
+The current default native playtest uses local asset matching when compatible assets are installed. See [asset-first workflow](docs/UNREAL_ASSET_MATCHING.md). Exact photographic reconstruction is optional; a successful build is not evidence of visual fidelity.
+
 Save and close Unreal before using **Play → Unreal Engine · Liberty Pole**. Studio looks for `Documents/Unreal Projects/ROC_Bottom/ROC_Bottom.uproject` and the matching Epic Launcher engine. If either file is missing, expand Connect Unreal files in the Play tab and browse for the .uproject and UnrealEditor.exe. Alternatively set the local Windows environment variables `ROC_UNREAL_PROJECT` (full path to the .uproject) and `ROC_UNREAL_EDITOR` (full path to UnrealEditor.exe), then restart Studio. The project needs the enabled Python Editor Script Plugin and imported Third Person content pack. Blender must be installed for the native build.
 
 - **Build in Unreal** generates only the approved Liberty Pole chunks, uses existing local assets and runs an unattended full-editor Unreal Python import. Each build saves a new map under `/Game/ROCGenerated`. The last successful map remains available if a later build fails.

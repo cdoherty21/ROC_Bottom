@@ -11,6 +11,7 @@ EditorLevelLibrary on 5.0.  Not yet validated inside Unreal - check the log for 
 """
 import json
 import os
+import runpy
 
 import unreal
 
@@ -74,6 +75,10 @@ def main():
     chunks = manifest['chunks']
     placed = 0
     strict = bool(os.environ.get("ROC_UNREAL_ASSET_DEST"))
+    matcher = None
+    if strict and manifest.get("asset_matching"):
+        module = runpy.run_path(os.path.join(HERE, "roc_asset_match.py"))
+        matcher = module["Matcher"](unreal, manifest["asset_matching"], HERE)
     with unreal.ScopedSlowTask(len(chunks), f'Importing ROC Bottom: {manifest["label"]}') as slow:
         if not strict:
             slow.make_dialog(True)
@@ -100,13 +105,18 @@ def main():
                 if body:
                     body.set_editor_property('collision_trace_flag', unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
                 assets.save_loaded_asset(mesh)
-                if spawn(mesh, location):
+                actor = spawn(mesh, location)
+                if actor:
+                    if matcher:
+                        matcher.apply(actor, mesh)
                     placed += 1
                     count += 1
                 elif strict:
                     raise RuntimeError(f'Failed to place imported mesh {mesh.get_name()} in {ch["id"]}')
             if strict and not count:
                 raise RuntimeError(f'No static mesh actors placed for {ch["id"]}')
+    if matcher:
+        matcher.finish()
     unreal.log(f'ROC Bottom: placed {placed} meshes for {manifest["label"]} under {DEST}. '
                f'Aerial photos are a local reference copy; do not ship them in a game build.')
 

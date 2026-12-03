@@ -1,4 +1,6 @@
-# Active implementation task: photographic Liberty Pole spawn block
+# Optional refinement task: photographic Liberty Pole spawn block
+
+December 3 owner decision: the [asset-first Unreal playtest](UNREAL_ASSET_MATCHING.md) is now the default; this separate benchmark applies only when photographic refinement is requested.
 
 Status: **OPEN — implementation and real-world validation required.** This document is not evidence that any photographic asset has been generated.
 
@@ -29,4 +31,4 @@ Perform an idempotent, versioned migration of the existing local ROC Studio data
 - Automated tests cover image retrieval and bounded retries with mocked credentials, wall association, invalid/missing data, provenance, storage limits, pause/resume/cancel, fallback status, and runtime loading; run existing Python/JS regression suites. Perform an actual local Mapillary/Blender/game smoke test on authorized hardware; distinguish tests actually run from those pending. Report timing, disk size, frame rate and limitations rather than guessing.
 - Deliver an understandable ROC Studio workflow using Update and restart and a single bounded reconstruction job. Commit code/tests/instructions, not private imagery, credentials, generated heavy assets, or local screenshots containing restricted content.
 
-This is the next priority for Codex and Claude Code. Read AGENTS.md and relevant existing modules before editing. Do not stop after adding infrastructure if the actual visual verification can be performed; if it cannot, report the exact blocker instead of marking this task complete.
+This is the priority only when photographic refinement is explicitly requested. Read AGENTS.md and relevant existing modules before editing. Do not stop after adding infrastructure if the actual visual verification can be performed; if it cannot, report the exact blocker instead of marking this task complete.

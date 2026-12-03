@@ -20,6 +20,7 @@ A geographically faithful open-world action sandbox with original, Rochester-spe
 - Gate: measured positional accuracy and documented source dates, reproducible tiles and explicit unresolved discrepancies.
 
 ## Phase 2 — Building appearance and texture fidelity
+- Active native path: reuse compatible free Unreal assets against saved building footprints and measured heights. Keep photographic reconstruction as an optional later refinement; review the Liberty Pole playtest before expansion. See [asset matching](UNREAL_ASSET_MATCHING.md).
 - Audit usable aerial, oblique and street-level imagery coverage and license for the pilot.
 - Evaluate NYS orthophotos, original photography and properly authorized Mapillary imagery; do not extract imagery from prohibited sources. Personal use does not override licenses.
 - Compare ground photos against footprint and LiDAR geometry; label roof shape, color, facades, windows, materials and dates as verified, estimated or unknown individually.

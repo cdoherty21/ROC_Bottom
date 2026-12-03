@@ -13,6 +13,7 @@ import world_development as development
 import world_export as exporter
 import world_detail as detail
 import world_facades as facades
+import world_asset_match
 from downloader import atomic_write
 
 APP = Path(__file__).resolve().parent
@@ -167,6 +168,8 @@ def retry_source(scope):
             if (stage / "unreal-success.json").is_file():
                 continue
             manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+            if scope.get("revision") and not manifest.get("asset_matching"):
+                continue  # old stages lack the appearance manifest; rebuild once
             if manifest.get("snapshot") != scope["snapshot"] or not manifest.get("playtest_spawn"):
                 continue
             chunks = manifest["chunks"]
@@ -192,7 +195,7 @@ def stage_retry(source, folder):
         except OSError:
             shutil.copy2(source / name, ue / name)
     atomic_write(ue / "manifest.json", json.dumps(manifest).encode())
-    for script in ("roc_import_ue5.py", "roc_native_playtest.py"):
+    for script in ("roc_import_ue5.py", "roc_native_playtest.py", "roc_asset_match.py"):
         shutil.copyfile(APP / "tools" / script, ue / script)
     return ue
 
@@ -267,7 +270,8 @@ def prepare(scope, folder):
         (folder / name).mkdir(parents=True, exist_ok=True)
     ortho = exporter.write_textures(pkg, folder / "textures")
     input_path = folder / "blender" / "input.json"
-    exporter.blender_input(pkg, ortho, folder / "textures", input_path)
+    blender_data = exporter.blender_input(pkg, ortho, folder / "textures", input_path)
+    matching = world_asset_match.manifest(pkg, blender_data, exporter.buildings.landmark)
     report = exporter.run_blender(folder, pkg, lambda name, *_: update(name))
     if report.get("status") != "ok":
         raise ValueError("Blender export failed. Check that Blender is installed.")
@@ -276,7 +280,7 @@ def prepare(scope, folder):
         raise ValueError("The selected chunks do not contain the Liberty Pole spawn.")
     ue = folder / "ue5"
     manifest = {"area": "downtown", "label": "Liberty Pole", "snapshot": pkg["snapshot"],
-                "playtest_spawn": spawn, "chunks": []}
+                "playtest_spawn": spawn, "chunks": [], "asset_matching": matching}
     for cid in chunks:
         size, x, y = map(int, cid.split(":"))
         fbx = cid.replace(":", "_").replace("-", "m") + ".fbx"
@@ -284,7 +288,7 @@ def prepare(scope, folder):
             raise ValueError("Blender did not create FBX for " + cid)
         manifest["chunks"].append({"id": cid, "fbx": fbx, "origin_m": [x * size, y * size]})
     atomic_write(ue / "manifest.json", json.dumps(manifest).encode())
-    for script in ("roc_import_ue5.py", "roc_native_playtest.py"):
+    for script in ("roc_import_ue5.py", "roc_native_playtest.py", "roc_asset_match.py"):
         shutil.copyfile(APP / "tools" / script, ue / script)
     return ue
 
@@ -325,8 +329,14 @@ def work(project, editor, scope, build_id, source=None):
             atomic_write(root() / "latest.json", json.dumps({"project": str(project), "map": map_path,
                          "snapshot": scope["snapshot"], "revision": scope["revision"], "chunks": scope["active"]["chunks"],
                          "log": str(log)}).encode())
+        report_file = ue / "asset-matching.json"
+        counts = json.loads(report_file.read_text(encoding="utf-8")).get("counts", {}) if report_file.is_file() else {}
+        matched = counts.get("prefab_match", 0) + counts.get("material_match", 0)
+        message = f"Unreal level built. {matched} asset matches; visual review pending."
+        if not matched:
+            message += " Add compatible free assets to the project and rebuild."
         with LOCK:
-            STATE.update(state="complete", message="Unreal level built. Ready to play.")
+            STATE.update(state="complete", message=message)
     except Exception as exc:
         with LOCK:
             STATE.update(state="failed", message=str(exc)[:600])
