@@ -104,7 +104,10 @@ class Matcher:
         self.u = unreal
         self.lib = unreal.EditorAssetLibrary
         self.folder = Path(folder)
-        self.records = {r["asset_id"]: r for r in config["buildings"]}
+        self.records = {r["asset_id"]: dict(r) for r in config["buildings"]}
+        if os.environ.get("ROC_VISUAL_MATCH","1")=="0":
+            for record in self.records.values():
+                record.pop("visual_evidence",None)  # includes retry manifests
         self.normalized = {}
         for key in self.records:
             self.normalized.setdefault(re.sub(r"[^a-z0-9]", "", key.lower()), []).append(key)
@@ -381,7 +384,7 @@ class Matcher:
         if path in self.visual_cache:
             return self.visual_cache[path]
         self.visual_cache[path]=[]
-        if self.visual_budget<=0 or not self.compare or os.environ.get("ROC_VISUAL_MATCH","1")=="0":
+        if not self.compare or os.environ.get("ROC_VISUAL_MATCH","1")=="0":
             return []
         # Optional facade-facing render(s), named by SHA256 of the exact object path.
         # Otherwise extract actual base-color texture pixels through Unreal's exporter.
@@ -396,6 +399,8 @@ class Matcher:
         if feature:
             self.visual_cache[path]=[feature]
             return [feature]
+        if self.visual_budget<=0:
+            return []
         try:
             asset=self.load(path)
             mats=[]
@@ -485,6 +490,8 @@ class Matcher:
         ranked=[]
         for index,path in enumerate(paths):
             score=self.visual_score(record,path)
+            if score is None and path not in self.materials.get(record["style"],[]):
+                continue  # no evidence to override the existing style fallback
             ranked.append((score if score is not None else 2.0,index,path))
         return [p for _,_,p in sorted(ranked)]
 
@@ -504,6 +511,8 @@ class Matcher:
                 match = fit(target, tuple(b-a for a,b in zip(lo,hi)))
                 if match:
                     visual = self.visual_score(record, p)
+                    if visual is None and p not in self.prefabs.get(record["style"],[]):
+                        continue  # no evidence to override the existing style fallback
                     # Geometry is a hard gate. Visual evidence ranks only fitting candidates.
                     choices.append((match[0] + (visual if visual is not None else 1.0) if record.get("visual_evidence") else match[0], p, match, lo, hi))
             except Exception:

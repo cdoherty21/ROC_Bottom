@@ -1,7 +1,7 @@
 import unittest
 from PIL import Image, ImageDraw
 from tools.roc_visual_features import describe, distance, compare
-from tools.roc_asset_match import panel_grid
+from tools.roc_asset_match import panel_grid, Matcher
 from tools.roc_unreal_previews import crop_bounds
 
 
@@ -39,3 +39,13 @@ class VisualTests(unittest.TestCase):
         self.assertAlmostEqual((crop[2]-crop[0])/(crop[3]-crop[1]),2)
         self.assertIsNone(crop_bounds(0,100))
         self.assertIsNone(crop_bounds(float("nan"),100))
+
+
+    def test_no_evidence_cannot_switch_material_category(self):
+        matcher=Matcher.__new__(Matcher)
+        matcher.materials={"brick":["brick_asset"],"glass":["glass_asset"]}
+        matcher.visual_score=lambda record,path:None
+        record={"style":"brick","style_source":"estimated","visual_evidence":[{"features":{}}]}
+        self.assertEqual(matcher.rank_materials(record),["brick_asset"])
+        matcher.visual_score=lambda record,path:0.1 if path=="glass_asset" else None
+        self.assertEqual(matcher.rank_materials(record),["glass_asset","brick_asset"])
