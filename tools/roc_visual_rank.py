@@ -18,7 +18,7 @@ def distance(a,b):
 
 
 def score(references,previews):
-    values=[distance(r["descriptor"],p) for r in references for p in previews]
+    values=[distance(r.get("descriptor",{}),p) for r in references for p in previews]
     values=[v for v in values if v is not None]
     return min(values) if values else None
 

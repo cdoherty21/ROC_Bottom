@@ -36,7 +36,10 @@ def preview(u,mesh,material,file):
         cap.set_editor_property("texture_target",target)
         cap.capture_scene()
         u.RenderingLibrary.export_render_target(obj,target,str(file.parent),file.name)
-        return file.is_file() and file.stat().st_size>0
+        if not file.is_file() or not file.stat().st_size:
+            return None
+        span=max(width,height)*1.03
+        return [(1-width/span)/2,(1-height/span)/2,(1+width/span)/2,(1+height/span)/2]
     finally:
         for actor in (cam,obj):
             if actor:
@@ -61,9 +64,16 @@ def build(u,candidates,folder,loader):
         model_key=str(Path(model).stat().st_mtime_ns) if model else ""
     except OSError:
         model_key=""
+    # Keep only this feature cache bounded; never touch installed asset files.
+    try:
+        stale=sorted(root.glob("*.json"),key=lambda p:p.stat().st_mtime,reverse=True)[1000:]
+        for item in stale:
+            item.unlink()
+    except OSError:
+        pass
     for path,kind in candidates[:MAX_PREVIEWS]:
         try:
-            ident=hashlib.sha256(json.dumps([1,path,kind,model_key,os.environ.get("ROC_CLIP_MODEL",""),
+            ident=hashlib.sha256(json.dumps([2,path,kind,model_key,os.environ.get("ROC_CLIP_MODEL",""),
                     os.environ.get("ROC_VISUAL_PROJECT_REV","")]).encode()).hexdigest()
             cache=root/(ident+".json")
             if cache.is_file():
@@ -83,8 +93,9 @@ def build(u,candidates,folder,loader):
                     continue
                 mesh,material=asset,None
             file=folder/(ident+".png")
-            if preview(u,mesh,material,file):
-                requests.append({"id":ident,"file":str(file)})
+            crop=preview(u,mesh,material,file)
+            if crop:
+                requests.append({"id":ident,"file":str(file),"crop":crop})
                 pending[path]=(cache,ident)
         except Exception:
             if len(errors)<8:

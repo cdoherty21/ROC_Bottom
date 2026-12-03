@@ -39,13 +39,18 @@ def fingerprint():
     return [VERSION,"pixels"]
 
 
-def describe(raw):
+def describe(raw,crop=None):
     import numpy as np
     from PIL import Image
     with Image.open(io.BytesIO(raw)) as image:
         if image.width*image.height>24_000_000 or min(image.size)<24:
             raise ValueError("Invalid image size")
         rgb=image.convert("RGB")
+        if crop:
+            x0,y0,x1,y1=crop
+            rgb=rgb.crop((round(x0*rgb.width),round(y0*rgb.height),round(x1*rgb.width),round(y1*rgb.height)))
+            if min(rgb.size)<24:
+                raise ValueError("Preview subject too small")
         hsv=np.asarray(rgb.resize((96,96)).convert("HSV"),dtype=float)/255
         gray=np.asarray(rgb.resize((96,96)).convert("L"),dtype=float)/255
         if gray.std()<.012:
@@ -65,10 +70,13 @@ def describe(raw):
         m=model()
         if m:
             net,prep,torch,ident=m
-            with torch.inference_mode():
-                vec=net.encode_image(prep(rgb).unsqueeze(0)).float()[0]
-                vec/=vec.norm().clamp_min(1e-8)
-            out.update(model=ident,embedding=vec.tolist())
+            try:
+                with torch.inference_mode():
+                    vec=net.encode_image(prep(rgb).unsqueeze(0)).float()[0]
+                    vec/=vec.norm().clamp_min(1e-8)
+                out.update(model=ident,embedding=vec.tolist())
+            except Exception:
+                pass  # pixel features remain available
         return out
 
 
@@ -77,7 +85,7 @@ def main():
     rows={}
     for item in request:
         try:
-            rows[item["id"]]=describe(Path(item["file"]).read_bytes())
+            rows[item["id"]]=describe(Path(item["file"]).read_bytes(),item.get("crop"))
         except Exception:
             continue
     Path(sys.argv[2]).write_text(json.dumps(rows),encoding="utf-8")

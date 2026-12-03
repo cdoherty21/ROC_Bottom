@@ -150,7 +150,8 @@ class Matcher:
         paths=list(groups.get(record["style"],[]))
         if self.visual_rank and record.get("visual_references"):
             # Photo can override an estimated material category, but never dimensions.
-            extra=[p for style in STYLES for p in groups.get(style,[]) if p in self.visual]
+            extra=[p for style in STYLES for p in groups.get(style,[])
+                   if p in self.visual and self.visual_score(record,p) is not None]
             return self.visual_rank["order"](list(dict.fromkeys(paths+extra)),record["visual_references"],self.visual)
         return paths
 

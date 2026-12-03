@@ -1,3 +1,7 @@
+# Historical reference — superseded by the root README
+
+These earlier workflows are retained for troubleshooting only. Follow [the current README](../README.md) for active development. Version statements below are historical.
+
 # ROC Bottom
 **It's all downhill from here.**
 
@@ -36,7 +40,7 @@ In ROC Studio, an **Update and restart** button appears at the top when a new ve
 - NYS GIS reference overlay (not fused), top-down driving/walking with approximate building collision, simple checkpoint errands, and original radio text. Terrain, verified facade imagery, photogrammetry, true 3D Unreal Engine gameplay, traffic and commercial packaging remain future phases.
 - Optional local staging export: `py -3 export_world.py --region park` (or `downtown` / `highfalls`). Outputs an OBJ of placeholder extrusions, road coordinate CSV and provenance manifest in the ignored `exports/` folder. Not a validated Unreal import; no NYS geometry or real textures exported.
 
-Read [creative bible](docs/CREATIVE_BIBLE.md), [development roadmap](docs/ROADMAP.md) and [agent handoff](AGENTS.md). All map data is local; do not commit private assets or credentials. Map data © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). Check all source rights before distributing derived assets. The game will have original characters, content and local satire; no copied Rockstar assets.
+Read [creative bible](CREATIVE_BIBLE.md), [development roadmap](ROADMAP.md) and [agent handoff](../AGENTS.md). All map data is local; do not commit private assets or credentials. Map data © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). Check all source rights before distributing derived assets. The game will have original characters, content and local satire; no copied Rockstar assets.
 
 
 ## World area (v0.7)
@@ -45,7 +49,7 @@ The game world is the **Rochester Metropolitan Planning Area**: all of Monroe Co
 
 ## Unreal setup from ROC Studio
 
-The current default native playtest uses local asset matching when compatible assets are installed. See [asset-first workflow](docs/UNREAL_ASSET_MATCHING.md). Exact photographic reconstruction is optional; a successful build is not evidence of visual fidelity.
+The current default native playtest uses local asset matching when compatible assets are installed. See [asset-first workflow](UNREAL_ASSET_MATCHING.md). Exact photographic reconstruction is optional; a successful build is not evidence of visual fidelity.
 
 Save and close Unreal before using **Play → Unreal Engine · Liberty Pole**. Studio looks for `Documents/Unreal Projects/ROC_Bottom/ROC_Bottom.uproject` and the matching Epic Launcher engine. If either file is missing, expand Connect Unreal files in the Play tab and browse for the .uproject and UnrealEditor.exe. Alternatively set the local Windows environment variables `ROC_UNREAL_PROJECT` (full path to the .uproject) and `ROC_UNREAL_EDITOR` (full path to UnrealEditor.exe), then restart Studio. The project needs the enabled Python Editor Script Plugin and imported Third Person content pack. Blender must be installed for the native build.
 
@@ -59,7 +63,7 @@ The automation is ready for a Windows/Unreal smoke test. It does not certify vis
 
 ## Blender, QGIS and Unreal Engine 5 (v0.8)
 
-For the Cesium-powered downtown visualization and the independently exported native third-person playtest, see [Unreal preview setup](docs/UNREAL_CESIUM_PREVIEW.md).
+For the Cesium-powered downtown visualization and the independently exported native third-person playtest, see [Unreal preview setup](UNREAL_CESIUM_PREVIEW.md).
 
 ROC Studio finds Blender and QGIS automatically (standard Windows installs, OSGeo4W, or set `ROC_BLENDER` / `ROC_QGIS`). In **Assets → Blender · QGIS · Unreal Engine 5**, pick downtown or any city or village and press **Export to Blender, QGIS and UE5**. It runs in the background like other jobs, then **Open export folder** shows:
 
@@ -110,7 +114,7 @@ $env:ROC_DISK_GIB = '30'
 .\START-ROCBOTTOM.cmd
 ```
 
-Logs are written to `logs\world-job.log` inside the world folder (`data\world` by default). For persistent storage settings, use Windows user environment variables and relaunch Studio. Each snapshot is a separate SQLite database for rollback; use the version selector to restore an older one. Measured use (December 2026, Linux): a statewide build took about 7 minutes after download, peaked at 2.6 GiB of RAM and 1.9 GiB of temporary disk (plus the 0.5 GB extract); the quick regional build took 76 seconds including download and peaked at 0.3 GiB of RAM. A finished snapshot is about 110 MiB. Both fit comfortably on a 16 GB laptop; expect the Windows laptop to be slower than these figures. Superseded extracts are removed after a successful build; the extract behind the active snapshot is kept. Concurrent processing is protected by a local build lock. See [world pipeline details](docs/WORLD_PIPELINE.md).
+Logs are written to `logs\world-job.log` inside the world folder (`data\world` by default). For persistent storage settings, use Windows user environment variables and relaunch Studio. Each snapshot is a separate SQLite database for rollback; use the version selector to restore an older one. Measured use (December 2026, Linux): a statewide build took about 7 minutes after download, peaked at 2.6 GiB of RAM and 1.9 GiB of temporary disk (plus the 0.5 GB extract); the quick regional build took 76 seconds including download and peaked at 0.3 GiB of RAM. A finished snapshot is about 110 MiB. Both fit comfortably on a 16 GB laptop; expect the Windows laptop to be slower than these figures. Superseded extracts are removed after a successful build; the extract behind the active snapshot is kept. Concurrent processing is protected by a local build lock. See [world pipeline details](WORLD_PIPELINE.md).
 
 The county overview shows generated cells. Select a cell to inspect its feature count and hash. Launch the street test from the Play tab to stream local chunks. The 3D downtown test is also available. The runtime pins a snapshot ID for each game session.
 

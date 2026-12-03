@@ -274,8 +274,11 @@ def prepare(scope, folder):
     input_path = folder / "blender" / "input.json"
     blender_data = exporter.blender_input(pkg, ortho, folder / "textures", input_path)
     matching = world_asset_match.manifest(pkg, blender_data, exporter.buildings.landmark)
-    if os.environ.get("ROC_VISUAL_MATCH", "1") != "0":
-        matching["visual_report"] = world_visual_match.attach(scope, blender_data, matching, update)
+    if os.environ.get("ROC_VISUAL_MATCH", "1") != "0" and os.environ.get("ROC_ASSET_MATCH", "1") != "0":
+        try:
+            matching["visual_report"] = world_visual_match.attach(scope, blender_data, matching, update)
+        except Exception:
+            matching["visual_report"] = {"guided":0,"errors":["Visual matching unavailable; preserving previous pipeline."]}
     report = exporter.run_blender(folder, pkg, lambda name, *_: update(name))
     if report.get("status") != "ok":
         raise ValueError("Blender export failed. Check that Blender is installed.")

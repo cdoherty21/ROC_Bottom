@@ -45,6 +45,8 @@ def acquire(scope, rows, progress):
     report["cached"]=len(saved)
     if not asset_sources.token_configured():
         return saved,report
+    if not same_scope(scope):
+        return saved,report
     with photos.LOCK:
         if photos.STATE.get("state")=="running":
             report["errors"].append("Another photo job is running; using cache.")

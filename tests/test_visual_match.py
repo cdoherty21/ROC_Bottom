@@ -4,6 +4,8 @@ from PIL import Image, ImageDraw
 from tools.roc_visual_features import describe
 from tools.roc_visual_rank import distance,order
 from unittest.mock import patch
+from tools.roc_asset_match import Matcher
+from tools import roc_visual_rank
 
 
 class VisualMatchTests(unittest.TestCase):
@@ -28,3 +30,16 @@ class VisualMatchTests(unittest.TestCase):
     def test_invalid_descriptors_are_not_matches(self):
         self.assertIsNone(distance({},{}))
         self.assertEqual(order(["b","a"],[],{}),["a","b"])
+
+
+    @patch("tools.roc_visual_features.model",return_value=None)
+    def test_matcher_preserves_legacy_order_without_usable_preview(self,_):
+        m=Matcher.__new__(Matcher)
+        m.visual_rank={"score":roc_visual_rank.score,"order":roc_visual_rank.order}
+        m.visual={}
+        record={"style":"brick","visual_references":[{"descriptor":describe(self.sample((180,50,40)))}]}
+        groups={"brick":["b","a"],"glass":["other"]}
+        # With no scored candidates, keep the prior catalogue rather than switch style.
+        self.assertEqual(m.choices(record,groups),["a","b"])
+        m.visual={"other":[describe(self.sample((180,50,40)))]}
+        self.assertEqual(m.choices(record,groups)[0],"other")
