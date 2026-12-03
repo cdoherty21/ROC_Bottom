@@ -43,7 +43,7 @@ const camera = new THREE.PerspectiveCamera(60, 1, 0.1, viewDistance + 400);
 // Sky dome with a vertical gradient (horizon haze to deep blue).
 const sky = new THREE.Mesh(new THREE.SphereGeometry(viewDistance + 200, 32, 16), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
-  uniforms: {top: {value: new THREE.Color(0x6f9fd6)}, bottom: {value: HAZE}},
+  uniforms: {top: {value: new THREE.Color(0x8db2da)}, bottom: {value: HAZE}},
   vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: 'uniform vec3 top; uniform vec3 bottom; varying vec3 p; void main(){ float t = clamp(p.y*1.6+0.05,0.0,1.0); gl_FragColor = vec4(mix(bottom, top, pow(t,0.7)),1.0); }'}));
 sky.renderOrder = -1;
@@ -148,6 +148,18 @@ const WALK = new THREE.MeshStandardMaterial({map: pavementTexture('#b7b2a7', 82)
 const CURB = new THREE.MeshStandardMaterial({color:0xa9a69f,roughness:.95,side:THREE.DoubleSide});
 const CENTER_LINE = new THREE.MeshStandardMaterial({color: 0xdbb250, roughness: .85});
 const EDGE_LINE = new THREE.MeshStandardMaterial({color: 0xe1ddd3, roughness: .85});
+// Green-painted bike lanes (OSM cycleway=lane) and mown turf for mapped grass areas.
+const BIKE_LANE = new THREE.MeshStandardMaterial({map: pavementTexture('#4f9a52', 83), roughness: .9});
+function grassTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d'), r = rng(84);
+  g.fillStyle = '#4f7a33'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 9000; i++) { g.fillStyle = `hsl(${84 + r() * 24},${30 + r() * 20}%,${22 + r() * 18}%)`; g.fillRect(r() * 256, r() * 256, 1, 2 + r() * 3); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy; return t;
+}
+const PLAZA = new THREE.MeshStandardMaterial({map: pavementTexture('#bdb8ae', 85), roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1});
+const GRASS = new THREE.MeshStandardMaterial({map: grassTexture(), roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2});
+const isGrass = f => f.geometry?.type === 'Polygon' && (f.tags?.landuse === 'grass' || f.tags?.natural === 'grass' || f.tags?.leisure === 'pitch' && f.tags?.surface === 'grass');
 const WATER = new THREE.MeshStandardMaterial({color: 0x3d6378, roughness: 0.2, metalness: 0.1});
 const PARK = new THREE.MeshStandardMaterial({color: 0x587a46, roughness: 1});
 const TRUNK = new THREE.MeshStandardMaterial({color: 0x5a4632, roughness: 1});
@@ -169,7 +181,7 @@ function foliageTexture() {
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
   texture.anisotropy=anisotropy;return texture;
 }
-const LAMP_SPACING = 28, LAMP_METAL = new THREE.MeshStandardMaterial({color: 0x17191b, roughness: .45, metalness: .6});
+const LAMP_SPACING = 32, LAMP_METAL = new THREE.MeshStandardMaterial({color: 0x17191b, roughness: .45, metalness: .6});
 const lampPoleGeo = new THREE.CylinderGeometry(.06, .11, 4.6, 8); lampPoleGeo.translate(0, 2.3, 0);
 const lampHeadGeo = new THREE.CylinderGeometry(.22, .12, .55, 8); lampHeadGeo.translate(0, 4.85, 0);
 const CROWN = new THREE.MeshStandardMaterial({map:foliageTexture(),color:0xffffff,roughness:.92,alphaTest:.45,side:THREE.DoubleSide});
@@ -350,11 +362,15 @@ function buildChunk(id, features, d, streets) {
       shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
         float blueCast = smoothstep(0.015,0.12,diffuseColor.b - max(diffuseColor.r,diffuseColor.g));
         float lum = dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
-        vec3 neutral = vec3(lum*1.17,lum*1.12,lum*1.04);
+        // Baked tower shadows are deep blue in the aerial; lift them to the sunlit pavement tone they hide.
+        vec3 neutral = vec3(.53,.51,.47)*(.78+.7*lum);
         diffuseColor.rgb = mix(diffuseColor.rgb,neutral,blueCast*.88);
+        // Strongly saturated blue is old paint on Parcel 5 / Liberty Pole plaza, not shadow: show it as concrete.
+        float paint = smoothstep(0.16,0.30,diffuseColor.b - max(diffuseColor.r,diffuseColor.g));
+        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.55,.53,.49),paint);
       `);
     };
-    photo.customProgramCacheKey=()=> 'roc-orthophoto-neutral-v1';
+    photo.customProgramCacheKey=()=> 'roc-orthophoto-neutral-v3';
     disposables.push(photo, d.texture);
   }
   const uvOf = (x, y) => [(x - x0) / size, (y - y0) / size];
@@ -398,10 +414,22 @@ function buildChunk(id, features, d, streets) {
   };
   const lamps = [];
   if (streets) {
-    const parking = new Builder();
-    const builders = {parking, sidewalk:walks, road:roads, white, yellow};
-    const lift = {parking:.12, sidewalk:.28, road:.16, white:.19, yellow:.19};
-    for (const surface of streets) {
+    const parking = new Builder(), bike = new Builder(), grass = new Builder();
+    const plaza = new Builder();
+    const builders = {parking, sidewalk:walks, road:roads, white, yellow, bike, grass, plaza};
+    const lift = {parking:.12, sidewalk:.28, road:.16, white:.19, yellow:.19, bike:.18, grass:.07, plaza:.04};
+    const roadRings = streets.filter(s => s.kind === 'road').map(s => s.rings.map(r => r.map(([x, y]) => [x + x0, y + y0])));
+    const onRoad = (x, y) => roadRings.some(([outer, ...holes]) => insideRing(x, y, outer) && !holes.some(h => insideRing(x, y, h)));
+    // Parks whose lawns are mapped separately are paved between the lawns (e.g. Parcel 5); the
+    // stale aerial photo underneath still shows paint that is no longer there.
+    const lawns = features.filter(isGrass);
+    const plazas = features.filter(f => f.tags?.leisure === 'park' && f.geometry?.type === 'Polygon' &&
+      lawns.some(l => { const p = rings(l)[0]?.[0]; return p && insideRing(p[0], p[1], rings(f)[0]); }));
+    const paved = plazas.flatMap(f => rings(f).slice(0, 1).map(r => clipRing(r, x0, y0, x1, y1)))
+      .filter(r => r.length >= 3).map(r => ({kind: 'plaza', rings: [r.map(([x, y]) => [x - x0, y - y0])]}));
+    const turf = lawns.flatMap(f => rings(f).slice(0, 1).map(r => clipRing(r, x0, y0, x1, y1)))
+      .filter(r => r.length >= 3).map(r => ({kind: 'grass', rings: [r.map(([x, y]) => [x - x0, y - y0])]}));
+    for (const surface of [...paved, ...turf, ...streets]) {
       const rs = surface.rings.map(r=>r.map(([x,y])=>[x+x0,y+y0]));
       if(surface.kind==='sidewalk')for(const ring of rs){
         let lampRun=10;
@@ -421,7 +449,7 @@ function buildChunk(id, features, d, streets) {
           for(;t<len;t+=LAMP_SPACING){
             const px=a[0]+dx*t/len,py=a[1]+dy*t/len;
             for(const side of [1,-1]){const qx=px+dy/len*.7*side,qy=py-dx/len*.7*side;
-              if(qx>=x0&&qx<x1&&qy>=y0&&qy<y1&&insideRing(qx,qy,ring)){lamps.push([qx,qy]);break;}}
+              if(qx>=x0&&qx<x1&&qy>=y0&&qy<y1&&insideRing(qx,qy,ring)&&onRoad(px-dy/len*1.2*side,py+dx/len*1.2*side)){lamps.push([qx,qy]);break;}}
           }
           lampRun=t-len;
         }
@@ -438,11 +466,11 @@ function buildChunk(id, features, d, streets) {
         }
         if((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])<0) [b,c]=[c,b];
         const xyz=pt=>V(...pt,meshHeight(...pt)+lift[surface.kind]), uv=pt=>pt.map(v=>v/4);
-        builders[surface.kind].tri(xyz(a),xyz(b),xyz(c),up,uv(a),uv(b),uv(c));
+        builders[surface.kind]?.tri(xyz(a),xyz(b),xyz(c),up,uv(a),uv(b),uv(c));
       };
       for(const tri of triangles) draw(...tri.map(i=>pts[i]));
     }
-    add(parking.geometry(),ROAD,false,true);
+    add(parking.geometry(),ROAD,false,true); add(bike.geometry(),BIKE_LANE,false,true); add(grass.geometry(),GRASS,false,true); add(plaza.geometry(),PLAZA,false,true);
   } else for (const f of features) {
     if(f.kind!=='road') continue;
     const tags=f.tags||{}, hw=tags.highway;
@@ -748,7 +776,17 @@ function update(dt) {
   hero.root.rotation.y = me.heading - Math.PI / 2;
 }
 
+// Fixed street-level camera for matched-view comparisons with reference photos (roc3d.setView).
+let viewOverride = null;
 function placeCamera() {
+  if (viewOverride) {
+    const v = viewOverride, eye = new THREE.Vector3(v.x, groundAt(v.x, v.y) + v.h, -v.y);
+    camera.position.copy(eye);
+    camera.lookAt(eye.clone().add(new THREE.Vector3(-Math.sin(v.yaw) * Math.cos(v.pitch), Math.sin(v.pitch), -Math.cos(v.yaw) * Math.cos(v.pitch))));
+    sky.position.copy(camera.position);
+    sun.position.copy(eye).addScaledVector(SUN_DIR, 400); sun.target.position.copy(eye);
+    return;
+  }
   const head = new THREE.Vector3(me.x, me.z + 1.55, -me.y);
   const dir = new THREE.Vector3(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch));
   // Pull the camera in front of walls instead of looking through them.
@@ -883,23 +921,38 @@ function offerDetail() {
 // hand-matched look with the number keys, then copy the list to commit it.
 
 function signTexture() {
+  // Royal-blue block letters with a red heart and the white city flower in the O, standing on the plinth.
   const c = document.createElement('canvas'); c.width = 1024; c.height = 256;
-  const g = c.getContext('2d');
-  g.font = '900 230px Arial Black, Arial, sans-serif'; g.textBaseline = 'alphabetic';
-  g.fillStyle = '#1f3e9c'; g.fillText('I', 20, 225);
-  g.fillStyle = '#d6232f'; g.font = '900 230px Arial, sans-serif'; g.fillText('\u2665', 120, 225);
-  g.fillStyle = '#1f3e9c'; g.font = '900 230px Arial Black, Arial, sans-serif'; g.fillText('ROC', 360, 225);
+  const g = c.getContext('2d'), blue = '#1d4cc0', font = '900 240px "Arial Black", Arial, sans-serif';
+  g.font = font; g.textBaseline = 'alphabetic';
+  const w = ch => g.measureText(ch).width, heart = 200, gap = 14;
+  const total = w('I') + gap + heart + gap + w('R') + w('O') + w('C');
+  const k = Math.min(1, 1016 / total); g.setTransform(k, 0, 0, 1, 4, 0);
+  let x = 0; const base = 252;
+  g.fillStyle = blue; g.fillText('I', x, base); x += w('I') + gap;
+  g.fillStyle = '#d3202e'; g.beginPath();                                   // heart
+  const hx = x + heart / 2, top = base - 150; g.moveTo(hx, base - 8);
+  g.bezierCurveTo(x - 30, top + 40, x + 20, top - 70, hx, top + 10);
+  g.bezierCurveTo(x + heart - 20, top - 70, x + heart + 30, top + 40, hx, base - 8); g.fill();
+  x += heart + gap;
+  g.fillStyle = blue; g.fillText('R', x, base); x += w('R');
+  const ox = x + w('O') / 2; g.fillText('O', x, base); x += w('O');
+  g.fillText('C', x, base);
+  g.fillStyle = '#ffffff';                                                  // flower emblem in the O
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; g.beginPath(); g.ellipse(ox + Math.cos(a) * 26, base - 88 + Math.sin(a) * 26, 22, 11, a, 0, Math.PI * 2); g.fill(); }
+  g.fillStyle = blue; g.beginPath(); g.arc(ox, base - 88, 14, 0, Math.PI * 2); g.fill();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy; return t;
 }
-let SIGN_MAT = null;
-const PLINTH = new THREE.MeshStandardMaterial({color: 0xc9c5bc, roughness: .9});
+let SIGN_MAT = null, SIGN_SIDE = null;
+const PLINTH = new THREE.MeshStandardMaterial({color: 0xcfcbc2, roughness: .9});
 function makeSign() {
-  SIGN_MAT ||= new THREE.MeshStandardMaterial({map: signTexture(), transparent: false, alphaTest: .5, side: THREE.DoubleSide, roughness: .5});
+  SIGN_MAT ||= new THREE.MeshStandardMaterial({map: signTexture(), alphaTest: .5, side: THREE.DoubleSide, roughness: .45});
+  SIGN_SIDE ||= new THREE.MeshStandardMaterial({map: SIGN_MAT.map, color: 0x9aa6c8, alphaTest: .5, side: THREE.DoubleSide, roughness: .45});
   const g = new THREE.Group();
-  const plinth = new THREE.Mesh(new THREE.BoxGeometry(10, .8, 1.6), PLINTH); plinth.position.y = .4; g.add(plinth);
-  for (let k = 0; k < 7; k++) { // stacked cards give the letters some thickness
-    const letters = new THREE.Mesh(new THREE.PlaneGeometry(9.2, 2.3), SIGN_MAT);
-    letters.position.set(0, .8 + 1.15, -.18 + k * .06); g.add(letters);
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(11, .9, 1.4), PLINTH); plinth.position.y = .45; g.add(plinth);
+  for (let k = 0; k < 9; k++) { // stacked cards give the letters some thickness; the outer two carry the bright faces
+    const letters = new THREE.Mesh(new THREE.PlaneGeometry(10.4, 2.6), k === 0 || k === 8 ? SIGN_MAT : SIGN_SIDE);
+    letters.position.set(0, .9 + 1.3, -.2 + k * .05); g.add(letters);
   }
   g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   return g;
@@ -974,6 +1027,12 @@ addEventListener('keydown', e => {
   }
 });
 
-window.roc3d = {me, cam, keys, step: update, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps};
+function setView(v) {
+  // v = {x, y, h (eye height m), yaw (0 = north, pi/2 = west), pitch, fov}; null returns to the chase camera.
+  viewOverride = v ? {h: 2.5, pitch: 0, ...v} : null;
+  camera.fov = v?.fov || 60; camera.updateProjectionMatrix(); hero.root.visible = !v;
+  if (v) { me.x = v.x; me.y = v.y; }
+}
+window.roc3d = {me, cam, keys, step: update, setView, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps};
 start().catch(e => { $('loading').innerHTML = '<h2>3D view failed to start</h2><p>' + String(e.message || e) + '</p>'; console.error(e); });
 

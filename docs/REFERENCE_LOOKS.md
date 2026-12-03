@@ -7,14 +7,20 @@ or this repository; use them only to look at.
 
 ## What the reference view shows (keep this so future sessions don't start from zero)
 
-| Look (`reference_looks.js`) | Real building in the view | Notes |
-|---|---|---|
-| `brick_arched` | Red brick building, left of Andrew Langston Way | Romanesque; tall round-arched windows with stone surrounds, sandstone sill courses, ground-floor shopfronts |
-| `white_strips` + `lobby` base | White tower in the middle | White stone piers with continuous black vertical window strips; raised on white columns over a dark recessed lobby (~6.5 m) |
-| `tan_brick` | Narrow tan/buff tower behind the white tower | Muted brown-tan masonry, plain windows |
-| `grey_punched` | Big light grey block on the right | Light grey precast with a tight even grid of small windows |
-| `dark_tower` | Tall near-black tower behind it | Dark brown-black with a fine window grid and lighter vertical fins |
-| `glass_podium` | Low glass building at the back of the lawn | Dark green-grey curtain wall with grey spandrel band |
+Reference camera: on Andrew Langston Way at East Main Street, about x -704, y 519 in game metres,
+looking south-south-east toward the Parcel 5 lawn (`roc3d.setView({x: -704, y: 519, h: 2.6, yaw: 3.62,
+pitch: 0.05, fov: 76})` at a 1600 x 625 viewport roughly matches the reference framing).
+
+| Look (`reference_looks.js`) | Real building in the view | OSM key | Notes |
+|---|---|---|---|
+| `brick_arched` | Sibley Triangle Building, 335 E Main St (far left) | `osm-way-127291703` | Romanesque; tall round-arched windows with stone surrounds, sandstone sill courses |
+| `white_strips` + `lobby` base | One East Avenue (white tower, centre left) | `osm-way-608182368` | White stone piers with continuous black window strips; raised on white columns over a dark recessed lobby (~6.5 m) |
+| `mint_glass` | Five Star Bank Plaza (pale glass tower right of One East Avenue) | `osm-way-108282592` | Pale mint-grey ribbon glazing with light horizontal bands |
+| `tan_brick` | Richford Hotel, 65-67 Chestnut St (tan tower behind) | `osm-way-608168471` | Muted brown-tan masonry, plain windows |
+| `grey_punched` | Tower 280 at Midtown, 280 E Broad St (big light grey block across the lawn) | `osm-way-608174740` | Light grey precast with a tight even grid of small windows |
+| `dark_tower` | Xerox Tower, 100 S Clinton Ave (tall near-black tower behind Tower 280) | `osm-way-108356312` | Dark brown-black with a fine window grid and lighter vertical fins |
+| `glass_podium` | Low glass building at the back of the lawn | `osm-way-1341562526` | Dark green-grey curtain wall with grey spandrel band; OSM height missing (6 m default) |
+| `grey_punched` (approximate) | Windstream, right edge of the view | `osm-way-293094659` | Light building with dark windows; only seen small and behind trees |
 
 Street dressing in the view: lawn with the blue **I ♥ ROC** letters (red heart) on a low concrete
 plinth, green-painted bike lane, black lamp posts, young street trees, pale hazy summer sky.
@@ -22,16 +28,28 @@ plinth, green-painted bike lane, black lamp posts, young street trees, pale hazy
 ## How a look gets onto the right building
 
 1. In the 3D downtown game, face a building and press **I**.
-2. Press **1–6** to give it a look (**0** = automatic). It is saved in that browser at once.
+2. Press **1–7** to give it a look (**0** = automatic). It is saved in that browser at once.
 3. Stand where the I ♥ ROC sign is, face the lawn and press **L** to place the sign.
 4. Press **C** and paste the list to Claude, who commits it to `BUILDINGS` / `PROPS` in
    `reference_looks.js` so it is permanent and survives a new browser or PC.
+
+## Street dressing now drawn from map data
+
+- Green bike lanes come from OSM `cycleway=lane` / `cycleway:left|right|both=lane` tags (`world_streets.py`
+  layer `bike`, streets cache version 2). Width and position are estimates (a 1.5 m lane against the edge line).
+- Mapped lawns (`landuse=grass`, `natural=grass`) are drawn as turf. Parks whose lawns are mapped
+  separately (Parcel 5) are paved between them, because the 2018 aerial still shows paint that is gone.
+- The aerial's baked blue tower shadows are lifted to a sunlit pavement tone; strongly saturated
+  blue (old plaza paint) is shown as concrete.
+- Lamp posts are only placed on curbs that face a road (no rows along park paths), every ~32 m.
+  Positions are still estimates, not surveyed.
 
 ## Known gaps
 
 - Looks are repeating tiles: no unique storefronts, signage, cornices or setbacks yet.
 - Over Blender-exported buildings the look wraps 12 cm outside the exported mesh; deep
   exported details may poke through.
-- The green bike lane is not drawn yet. Lamp posts are evenly spaced estimates along every
-  sidewalk, not surveyed positions.
+- Andrew Langston Way has no painted markings (one-way arrows, street name) yet.
+- The I ♥ ROC sign position and orientation are estimated from the reference view, not surveyed.
+- Building heights are LiDAR/OSM; the low glass building has no measured height.
 - The HUD counts these as "hand-matched", separate from "reviewed facades" (photographic).

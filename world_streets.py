@@ -4,8 +4,8 @@ import math
 from shapely.geometry import LineString, Polygon, box, shape
 from shapely.ops import unary_union
 
-VERSION = 1
-CLASSES = ('parking', 'sidewalk', 'road', 'yellow', 'white')
+VERSION = 2
+CLASSES = ('parking', 'sidewalk', 'road', 'yellow', 'white', 'bike')
 PATHS = {'footway', 'path', 'cycleway', 'pedestrian'}
 MAIN = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary'}
 LOCAL = {'residential', 'living_street', 'unclassified'}
@@ -71,6 +71,15 @@ def generate(cid, features):
                         continue
                     walk = line.buffer(sign * (half + 1.8), single_sided=True, join_style=1)
                     layers['sidewalk'].extend(polygons(walk.difference(surface).intersection(cell)))
+        # Painted bike lanes (OSM cycleway=lane), 1.5 m inside the edge line on each tagged side.
+        oneway_road = tags.get('oneway') in ('yes', '1', 'true')
+        for sign, side in ((1, 'left'), (-1, 'right')):
+            value = tags.get('cycleway:' + side) or tags.get('cycleway:both') or tags.get('cycleway')
+            if tags.get('cycleway') == 'lane' and oneway_road and side == 'left' and not tags.get('cycleway:left'):
+                value = None
+            if value == 'lane' and half > 2.5:
+                lane = line.offset_curve(sign * (half - 1.0))
+                layers['bike'].extend(polygons(lane.buffer(.75, cap_style=2).intersection(cell)))
         if hw not in MAIN | LOCAL:
             continue
         for p in set(map(tuple, points)):
@@ -109,7 +118,7 @@ def generate(cid, features):
         if not pieces:
             continue
         geom = unary_union(pieces)
-        if kind in ('white', 'yellow'):
+        if kind in ('white', 'yellow', 'bike'):
             geom = geom.difference(crossings).intersection(road)
         if kind == 'parking':
             geom = geom.difference(road)

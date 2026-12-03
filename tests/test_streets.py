@@ -27,3 +27,18 @@ class StreetsTests(unittest.TestCase):
         for s in result:
             if s['kind'] in ('white','yellow'):
                 self.assertFalse(Polygon(s['rings'][0],s['rings'][1:]).covers(Point(100,100)))
+
+    def test_bike_lanes_follow_cycleway_tags(self):
+        two_way = {'kind':'road','points':[[20,100],[180,100]],'tags':{'highway':'primary','cycleway':'lane','width':'14'}}
+        result = generate('256:0:0',[two_way])
+        lanes = [Polygon(s['rings'][0], s['rings'][1:]) for s in result if s['kind']=='bike']
+        self.assertEqual(len(lanes), 2)                        # both sides, inside the road edges
+        for lane in lanes:
+            self.assertTrue(5.5 <= abs(lane.centroid.y - 100) <= 6.5)
+            self.assertGreater(lane.area, 150)
+        one_way = {'kind':'road','points':[[20,100],[180,100]],'tags':{'highway':'primary','cycleway':'lane','oneway':'yes','width':'10'}}
+        lanes = [Polygon(s['rings'][0]) for s in generate('256:0:0',[one_way]) if s['kind']=='bike']
+        self.assertEqual(len(lanes), 1)
+        self.assertLess(lanes[0].centroid.y, 100)              # right-hand side of travel (east-bound)
+        plain = {'kind':'road','points':[[20,100],[180,100]],'tags':{'highway':'primary','cycleway':'no'}}
+        self.assertNotIn('bike', {s['kind'] for s in generate('256:0:0',[plain])})

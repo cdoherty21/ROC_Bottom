@@ -74,6 +74,14 @@ export const LOOKS = {
       g.fillStyle = '#8e9596'; g.fillRect(0, 100, 128, 28);
       g.fillStyle = '#596263'; g.fillRect(0, 0, 4, 128); g.fillRect(62, 0, 3, 100);
     }},
+  mint_glass: {
+    label: 'Pale mint-grey ribbon glazing with light horizontal spandrel bands', bay: [3.0, 3.7], roughness: .3, metalness: .25,
+    paint(g) {
+      glass(g, 0, 0, 128, 84, '#b4c9c3', '#8ea7a2', '#6f8884');
+      g.fillStyle = '#d5dad6'; g.fillRect(0, 84, 128, 44);                   // spandrel band
+      g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(0, 84, 128, 2);
+      g.fillStyle = '#a3b2ae'; g.fillRect(0, 0, 3, 84); g.fillRect(63, 0, 2, 84);
+    }},
   tan_brick: {
     label: 'Tan/buff brick with plain rectangular windows', bay: [3.0, 3.4], roughness: .92,
     paint(g, r) {
@@ -85,15 +93,25 @@ export const LOOKS = {
 };
 
 // Looks the number keys assign in the inspector (I): 1..7, 0 = back to automatic.
-export const PICKABLE = ['brick_arched', 'white_strips', 'grey_punched', 'dark_tower', 'glass_podium', 'tan_brick'];
+export const PICKABLE = ['brick_arched', 'white_strips', 'grey_punched', 'dark_tower', 'glass_podium', 'tan_brick', 'mint_glass'];
 
 // Committed building assignments: OSM key (e.g. 'osm-way-123456') -> look name.
 // Fill these from the list the in-game inspector copies (I, then C).
 export const BUILDINGS = {
+  'osm-way-127291703': 'brick_arched',   // Sibley Triangle Building, 335 E Main St (far left of the reference view)
+  'osm-way-608182368': 'white_strips',   // One East Avenue (white tower on columns, east side of Andrew Langston Way)
+  'osm-way-608168471': 'tan_brick',      // Richford Hotel, 65-67 Chestnut St (tan tower behind One East Avenue)
+  'osm-way-608174740': 'grey_punched',   // Tower 280 at Midtown, 280 E Broad St (light grey block across the lawn)
+  'osm-way-108356312': 'dark_tower',     // Xerox Tower, 100 S Clinton Ave (near-black tower behind Tower 280)
+  'osm-way-1341562526': 'glass_podium',  // low glass building at the back of the Parcel 5 lawn
+  'osm-way-293094659': 'grey_punched',   // Windstream, low light building with dark windows at the right edge (approximate)
+  'osm-way-108282592': 'mint_glass',     // Five Star Bank Plaza (pale glass tower right of One East Avenue)
 };
 
 // Committed props: {kind: 'i_love_roc', x, y, heading} in game metres (x east, y north).
 export const PROPS = [
+  // I ♥ ROC letters on the Parcel 5 lawn, facing East Main St / Andrew Langston Way (position estimated from the reference view).
+  {kind: 'i_love_roc', x: -700, y: 499, heading: 2.84},
 ];
 
 export const lookKey = f => String(f.asset_key || f.source_id || f.id || '').replace(/@.*$/, '').replace(/-part-\d+$/, '');
