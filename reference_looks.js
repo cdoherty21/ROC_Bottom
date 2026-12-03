@@ -5,9 +5,16 @@
 // nothing here is photographic evidence: the game labels these walls "hand-matched".
 // See docs/REFERENCE_LOOKS.md for what each look is based on and how to assign one.
 //
-// Each look paints one window bay x one storey into a 128 x 128 canvas tile.
-// bay = [width, height] in metres of that tile on the wall.
+// Each look paints one window bay x one storey into a 128 x 128 cell. paintTile() lays out
+// TILE x TILE cells (bays x storeys) with per-window variation (blinds, reflections), so the
+// wall does not repeat every bay.
+// bay = [width, height] in metres of one cell on the wall.
 // base = optional different ground floor (style name + height in metres).
+// top = optional different top band, e.g. a cornice or a glazed top floor (style name + height).
+// blinds = share of windows with a lowered blind (default .3); false = never (lobbies, shopfronts).
+
+export const TILE = 4;
+let cell = {blind: 0, sheen: 0};
 
 const brickCourses = (g, r, base, hue = 10) => {
   g.fillStyle = base; g.fillRect(0, 0, 128, 128);
@@ -16,52 +23,117 @@ const brickCourses = (g, r, base, hue = 10) => {
   }
 };
 const noise = (g, r, n = 700, a = .07) => { for (let i = 0; i < n; i++) { g.fillStyle = r() < .5 ? `rgba(255,255,255,${a})` : `rgba(0,0,0,${a})`; g.fillRect(r() * 128, r() * 128, 2, 2); } };
+const streaks = (g, r, n = 3, a = .05) => { for (let i = 0; i < n; i++) { g.fillStyle = `rgba(70,66,60,${a * (.5 + r())})`; g.fillRect(r() * 128, r() * 40, 1 + r() * 3, 50 + r() * 78); } };
 const glass = (g, x, y, w, h, top = '#7d8f99', mid = '#3c4b54', end = '#1f2930') => {
   const grd = g.createLinearGradient(x, y, x + w, y + h); grd.addColorStop(0, top); grd.addColorStop(.45, mid); grd.addColorStop(1, end);
   g.fillStyle = grd; g.fillRect(x, y, w, h);
+  if (cell.sheen) { g.fillStyle = cell.sheen > 0 ? `rgba(225,232,236,${cell.sheen})` : `rgba(0,0,0,${-cell.sheen})`; g.fillRect(x, y, w, h); }
+  if (cell.blind) { // a partly lowered pale blind inside the window
+    const bh = h * cell.blind; g.fillStyle = 'rgba(214,207,192,.88)'; g.fillRect(x, y, w, bh);
+    g.fillStyle = 'rgba(0,0,0,.07)'; for (let s = y + 3; s < y + bh; s += 3) g.fillRect(x, s, w, .6);
+    g.fillStyle = 'rgba(60,55,48,.35)'; g.fillRect(x, y + bh - 1, w, 1);
+  }
   g.fillStyle = 'rgba(230,236,238,.18)'; g.fillRect(x + 1, y + 1, w - 2, 2);
 };
+
+// Paint TILE x TILE cells of a look; ctx units are 128 per cell.
+export function paintTile(name, g, r) {
+  const look = LOOKS[name];
+  for (let j = 0; j < TILE; j++) for (let i = 0; i < TILE; i++) {
+    const blind = r() < (look.blinds === false ? 0 : look.blinds ?? .3) ? .12 + r() * .6 : 0;
+    cell = {blind, sheen: (r() - .5) * .14};
+    g.save(); g.translate(i * 128, j * 128); g.beginPath(); g.rect(0, 0, 128, 128); g.clip();
+    look.paint(g, r, i, j); g.restore();
+  }
+  cell = {blind: 0, sheen: 0};
+}
 
 export const LOOKS = {
   brick_arched: {
     label: 'Red brick, tall arched windows (Romanesque)', bay: [3.2, 4.3], roughness: .92,
-    paint(g, r) {
+    base: {style: 'brick_shopfront', h: 5.2}, top: {style: 'brick_cornice', h: 2.2},
+    paint(g, r, i, j) {
       brickCourses(g, r, '#7d3626', 9);
+      g.fillStyle = 'rgba(40,12,6,.18)'; g.fillRect(0, 0, 8, 128); g.fillRect(120, 0, 8, 128); // brick piers between arches
+      if (j % 2 === 0) { g.fillStyle = '#b3a489'; g.fillRect(0, 0, 128, 5); g.fillStyle = 'rgba(0,0,0,.15)'; g.fillRect(0, 5, 128, 1.5); } // string course
       g.fillStyle = '#b9ab92'; g.fillRect(0, 118, 128, 6);                 // sandstone sill course
-      g.fillStyle = '#a99a80'; g.beginPath(); g.arc(64, 52, 30, Math.PI, 0); g.lineTo(94, 116); g.lineTo(34, 116); g.closePath(); g.fill(); // stone surround
-      g.save(); g.beginPath(); g.arc(64, 52, 24, Math.PI, 0); g.lineTo(88, 114); g.lineTo(40, 114); g.closePath(); g.clip();
-      glass(g, 40, 28, 48, 86); g.restore();
-      g.fillStyle = '#2a2422'; g.fillRect(62, 28, 4, 86); g.fillRect(40, 70, 48, 3); // mullions
-      for (let i = 0; i < 9; i++) { const a = Math.PI + i * Math.PI / 8; g.fillStyle = '#8f8068'; g.fillRect(64 + Math.cos(a) * 28 - 1, 52 + Math.sin(a) * 28 - 1, 3, 3); } // voussoirs
+      g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, 124, 128, 1.5);
+      g.save(); g.beginPath(); g.arc(64, 52, 24, Math.PI, 0); g.lineTo(88, 116); g.lineTo(40, 116); g.closePath(); g.clip();
+      glass(g, 40, 28, 48, 88); g.restore();
+      g.strokeStyle = '#a99a80'; g.lineWidth = 6; g.beginPath(); g.arc(64, 52, 27, Math.PI, 0); g.stroke(); // stone arch ring
+      g.strokeStyle = 'rgba(70,58,44,.55)'; g.lineWidth = .8;
+      for (let k = 0; k <= 10; k++) { const a = Math.PI + k * Math.PI / 10; g.beginPath(); g.moveTo(64 + Math.cos(a) * 24, 52 + Math.sin(a) * 24); g.lineTo(64 + Math.cos(a) * 30, 52 + Math.sin(a) * 30); g.stroke(); } // voussoir joints
+      g.fillStyle = '#a99a80'; g.fillRect(34, 50, 6, 5); g.fillRect(88, 50, 6, 5); // impost blocks
+      g.fillStyle = '#2a2422'; g.fillRect(62, 28, 4, 88); g.fillRect(40, 72, 48, 3); // mullion and transom
+      g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(41, 75, 20, 40);
+    }},
+  brick_shopfront: {
+    label: 'Ground-floor shopfronts: stone piers, dark sign band, display glass', bay: [3.2, 5.2], roughness: .7, blinds: false,
+    paint(g, r, i) {
+      g.fillStyle = '#4a3a33'; g.fillRect(0, 0, 128, 128);
+      g.fillStyle = '#9c8c74'; g.fillRect(0, 0, 14, 128); noise(g, r, 120, .06);          // stone pier
+      g.fillStyle = '#857660'; g.fillRect(12, 0, 2, 128);
+      g.fillStyle = i % 2 ? '#2f2a2a' : '#3c2c26'; g.fillRect(14, 4, 114, 22);            // sign band
+      if (r() < .5) { g.fillStyle = ['#b45a3c', '#3f6a7c', '#6e5a8c'][Math.floor(r() * 3)]; g.fillRect(30 + r() * 30, 9, 40, 12); } // banner
+      glass(g, 18, 30, 106, 80, '#7b8a90', '#38444a', '#1d2428');                        // display window
+      g.fillStyle = '#231d1b'; g.fillRect(70, 30, 3, 80); g.fillRect(18, 52, 106, 2);
+      g.fillStyle = '#6b5d50'; g.fillRect(14, 110, 114, 18);                              // bulkhead
+    }},
+  brick_cornice: {
+    label: 'Brick corbel table with stone coping', bay: [3.2, 2.2], roughness: .9, blinds: false,
+    paint(g, r) {
+      brickCourses(g, r, '#7a3424', 9);
+      g.fillStyle = '#a99a80'; g.fillRect(0, 0, 128, 20); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, 20, 128, 3); // coping
+      for (let x = 0; x < 128; x += 16) {                                                // small corbel arches
+        g.fillStyle = 'rgba(30,10,5,.35)'; g.beginPath(); g.arc(x + 8, 46, 6, Math.PI, 0); g.lineTo(x + 14, 52); g.lineTo(x + 2, 52); g.fill();
+        g.fillStyle = '#8a3c2a'; g.fillRect(x, 40, 2.5, 18);
+      }
+      g.fillStyle = '#b3a489'; g.fillRect(0, 110, 128, 6);
     }},
   white_strips: {
-    label: 'White stone piers with continuous black window strips', bay: [3.6, 3.6], roughness: .8,
+    label: 'White stone piers with continuous black window strips', bay: [3.6, 3.6], roughness: .8, blinds: .12,
     base: {style: 'lobby', h: 6.5},
     paint(g, r) {
-      g.fillStyle = '#e9e8e3'; g.fillRect(0, 0, 128, 128); noise(g, r, 500, .05);
-      g.fillStyle = 'rgba(0,0,0,.05)'; g.fillRect(44, 0, 1, 128);             // panel joints
+      g.fillStyle = '#e9e8e3'; g.fillRect(0, 0, 128, 128); noise(g, r, 400, .04); streaks(g, r, 2, .05);
+      g.fillStyle = 'rgba(0,0,0,.05)'; g.fillRect(44, 0, 1, 128); g.fillRect(0, 127, 90, 1); // panel joints
       g.fillStyle = '#c9c8c2'; g.fillRect(90, 0, 2, 128); g.fillRect(122, 0, 2, 128);
-      glass(g, 92, 0, 30, 128, '#3a4148', '#15191d', '#0d1013');               // black glazing strip
-      g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(92, 0, 30, 1); g.fillRect(106, 0, 1, 128);
+      glass(g, 92, 0, 30, 96, '#3a4148', '#15191d', '#0d1013');                // black glazing strip
+      g.fillStyle = '#1c2125'; g.fillRect(92, 96, 30, 32);                       // dark spandrel panel in the strip
+      g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(92, 96, 30, 1); g.fillRect(106, 0, 1, 96);
     }},
   lobby: {
-    label: 'Recessed dark lobby behind white columns', bay: [3.6, 6.5], roughness: .5, metalness: .2,
-    paint(g) {
+    label: 'Recessed dark lobby behind white columns', bay: [3.6, 6.5], roughness: .5, metalness: .2, blinds: false,
+    paint(g, r, i) {
       glass(g, 0, 0, 128, 128, '#4a535a', '#262d33', '#14181c');
-      g.fillStyle = '#efeee9'; g.fillRect(0, 0, 18, 128);                     // column
-      g.fillStyle = '#c4c3bd'; g.fillRect(16, 0, 2, 128);
-      g.fillStyle = '#e2e1db'; g.fillRect(0, 0, 128, 10);                     // soffit edge
+      g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, 10, 128, 18);                      // shadow under the soffit
+      g.fillStyle = '#1a1e21'; g.fillRect(40, 30, 2, 98); g.fillRect(86, 30, 2, 98);   // recessed mullions
+      if (i % 2 === 0) {                                                                 // tapered white column
+        g.fillStyle = '#efeee9'; g.beginPath(); g.moveTo(0, 10); g.lineTo(44, 10); g.lineTo(30, 128); g.lineTo(14, 128); g.fill();
+        g.fillStyle = 'rgba(0,0,0,.13)'; g.beginPath(); g.moveTo(22, 10); g.lineTo(44, 10); g.lineTo(30, 128); g.lineTo(22, 128); g.fill();
+      }
+      g.fillStyle = '#e2e1db'; g.fillRect(0, 0, 128, 10);                               // soffit edge
+      g.fillStyle = '#9b9a94'; g.fillRect(0, 122, 128, 6);                              // threshold
     }},
   grey_punched: {
     label: 'Light grey precast with small evenly spaced windows', bay: [1.8, 3.3], roughness: .9,
     paint(g, r) {
-      g.fillStyle = '#c3c7c9'; g.fillRect(0, 0, 128, 128); noise(g, r, 600, .05);
+      g.fillStyle = '#c3c7c9'; g.fillRect(0, 0, 128, 128); noise(g, r, 500, .05); streaks(g, r, 1, .04);
       g.fillStyle = '#d7dadb'; g.fillRect(24, 28, 80, 72);
       glass(g, 30, 34, 68, 60, '#6d7c86', '#34424b', '#1d262d');
       g.fillStyle = '#9fa5a8'; g.fillRect(24, 100, 80, 3);
     }},
+  grey_capped: {
+    label: 'Light grey precast windows with a dark glass top', bay: [1.8, 3.3], roughness: .9,
+    top: {style: 'dark_band', h: 13},
+    paint(g, r, i, j) { LOOKS.grey_punched.paint(g, r, i, j); }},
+  dark_band: {
+    label: 'Dark blue-grey glazed top floors', bay: [3.0, 3.3], roughness: .25, metalness: .35, blinds: false,
+    paint(g) {
+      glass(g, 0, 0, 128, 104, '#5d6f7d', '#33424e', '#1f2a33');
+      g.fillStyle = '#2a343c'; g.fillRect(0, 104, 128, 24); g.fillRect(0, 0, 3, 128); g.fillRect(63, 0, 2, 104);
+    }},
   dark_tower: {
-    label: 'Near-black tower with a tight window grid', bay: [1.6, 3.7], roughness: .55, metalness: .1,
+    label: 'Near-black tower with a tight window grid', bay: [1.6, 3.7], roughness: .55, metalness: .1, blinds: .15,
     paint(g, r) {
       g.fillStyle = '#2b2725'; g.fillRect(0, 0, 128, 128); noise(g, r, 300, .04);
       glass(g, 18, 14, 92, 92, '#4b5459', '#23292e', '#14181b');
@@ -92,8 +164,8 @@ export const LOOKS = {
     }},
 };
 
-// Looks the number keys assign in the inspector (I): 1..7, 0 = back to automatic.
-export const PICKABLE = ['brick_arched', 'white_strips', 'grey_punched', 'dark_tower', 'glass_podium', 'tan_brick', 'mint_glass'];
+// Looks the number keys assign in the inspector (I): 1..8, 0 = back to automatic.
+export const PICKABLE = ['brick_arched', 'white_strips', 'grey_punched', 'dark_tower', 'glass_podium', 'tan_brick', 'mint_glass', 'grey_capped'];
 
 // Committed building assignments: OSM key (e.g. 'osm-way-123456') -> look name.
 // Fill these from the list the in-game inspector copies (I, then C).
@@ -101,7 +173,7 @@ export const BUILDINGS = {
   'osm-way-127291703': 'brick_arched',   // Sibley Triangle Building, 335 E Main St (far left of the reference view)
   'osm-way-608182368': 'white_strips',   // One East Avenue (white tower on columns, east side of Andrew Langston Way)
   'osm-way-608168471': 'tan_brick',      // Richford Hotel, 65-67 Chestnut St (tan tower behind One East Avenue)
-  'osm-way-608174740': 'grey_punched',   // Tower 280 at Midtown, 280 E Broad St (light grey block across the lawn)
+  'osm-way-608174740': 'grey_capped',    // Tower 280 at Midtown, 280 E Broad St (light grey block across the lawn)
   'osm-way-108356312': 'dark_tower',     // Xerox Tower, 100 S Clinton Ave (near-black tower behind Tower 280)
   'osm-way-1341562526': 'glass_podium',  // low glass building at the back of the Parcel 5 lawn
   'osm-way-293094659': 'grey_punched',   // Windstream, low light building with dark windows at the right edge (approximate)

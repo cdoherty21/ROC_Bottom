@@ -1,12 +1,19 @@
 // Checks the hand-matched building look table used by play3d.js.
 import assert from 'node:assert/strict';
-import {LOOKS, PICKABLE, BUILDINGS, PROPS, lookKey} from '../reference_looks.js';
+import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, lookKey} from '../reference_looks.js';
 for (const [name, look] of Object.entries(LOOKS)) {
   assert.equal(typeof look.paint, 'function', name);
   assert.ok(look.bay.length === 2 && look.bay.every(v => v > 0), name + ' bay');
   if (look.base) assert.ok(LOOKS[look.base.style] && look.base.h > 0, name + ' base');
+  if (look.top) assert.ok(LOOKS[look.top.style] && look.top.h > 0, name + ' top');
+  // Every look paints a full tile without throwing, on a stub 2D context that records draw calls.
+  let calls = 0, rnd = 1;
+  const g = new Proxy({}, {get: (t, k) => k in t ? t[k] : (k === 'createLinearGradient' ? () => ({addColorStop() {}}) : () => { calls++; }),
+    set: (t, k, v) => { t[k] = v; return true; }});
+  paintTile(name, g, () => (rnd = (rnd * 16807) % 2147483647) / 2147483647);
+  assert.ok(calls > TILE * TILE, name + ' paints');
 }
-assert.ok(PICKABLE.length <= 9 && PICKABLE.every(k => LOOKS[k]));
+assert.ok(TILE >= 1 && PICKABLE.length <= 9 && PICKABLE.every(k => LOOKS[k]));
 for (const [key, look] of Object.entries(BUILDINGS)) { assert.match(key, /^osm-/); assert.ok(LOOKS[look], key); }
 for (const p of PROPS) {
   assert.ok(['i_love_roc', 'street_sign'].includes(p.kind) && Number.isFinite(p.x) && Number.isFinite(p.y), JSON.stringify(p));

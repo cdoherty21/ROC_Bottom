@@ -2,7 +2,7 @@
 // World coordinates are metres east (x) / north (y) of the ROC origin; Three.js uses x east, y up, z south.
 import * as THREE from '/vendor/three.module.min.js';
 import {decodeHDR} from '/roc_hdr.js';
-import {LOOKS, PICKABLE, BUILDINGS, PROPS, lookKey} from '/reference_looks.js';
+import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, lookKey} from '/reference_looks.js';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -74,14 +74,15 @@ function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = Math.imul(s ^ (
 function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h >>> 0; }
 
 function facadeTexture(style, masonry = null) {
-  const c = document.createElement('canvas'); c.width = c.height = masonry || LOOKS[style] ? 512 : 256;
-  const g = c.getContext('2d'), r = rng(hash(style)); g.scale(c.width/128, c.height/128);
-  if (LOOKS[style]) { // hand-matched look (original painting, not photographic)
-    LOOKS[style].paint(g, r);
+  const c = document.createElement('canvas'); c.width = c.height = LOOKS[style] ? 1024 : masonry ? 512 : 256;
+  const g = c.getContext('2d'), r = rng(hash(style));
+  if (LOOKS[style]) { // hand-matched look (original painting, not photographic): TILE x TILE varied cells
+    g.scale(c.width / (128 * TILE), c.height / (128 * TILE)); paintTile(style, g, r);
     const t = new THREE.CanvasTexture(c);
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy;
     return t;
   }
+  g.scale(c.width/128, c.height/128);
   const background = color => { g.fillStyle=color; g.fillRect(0,0,128,128); if(masonry) g.drawImage(masonry,0,0,128,128); };
   const fill = (col, x, y, w, h) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
   const noise = (base, amp, n = 900) => { for (let i = 0; i < n; i++) { const v = (r() - 0.5) * amp; g.fillStyle = `rgba(${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${Math.abs(v)})`; g.fillRect(r() * 128, r() * 128, 2, 2); } };
@@ -118,7 +119,7 @@ function facadeTexture(style, masonry = null) {
 }
 const STYLES = ['glass', 'concrete', 'stone', 'brick', 'house', ...Object.keys(LOOKS)];
 const BAY = {glass: [3.0, 3.8], concrete: [4.0, 3.8], stone: [3.6, 4.0], brick: [3.4, 3.6], house: [4.5, 3.0],
-  ...Object.fromEntries(Object.entries(LOOKS).map(([k, l]) => [k, l.bay]))};
+  ...Object.fromEntries(Object.entries(LOOKS).map(([k, l]) => [k, [l.bay[0] * TILE, l.bay[1] * TILE]]))};
 const FACADE = Object.fromEntries(STYLES.map(s => [s, new THREE.MeshStandardMaterial({
   map: facadeTexture(s), vertexColors: true,
   roughness: LOOKS[s]?.roughness ?? (s === 'glass' ? 0.25 : 0.9), metalness: LOOKS[s]?.metalness ?? (s === 'glass' ? 0.35 : 0.0)})]));
@@ -540,8 +541,12 @@ function buildChunk(id, features, d, streets) {
     const top = base + height, bottom = base - 4; // walls continue below grade so slopes never show a gap
     const style = styleFor(f, height), col = tint(f);
     // A hand-matched look over a Blender-exported building wraps just outside the exported mesh.
-    const push = exported ? 0.12 : 0, ground = LOOKS[style]?.base, split = ground ? Math.min(top, base + ground.h) : bottom;
-    const bands = ground ? [[ground.style, bottom, split], [style, split, top]] : [[style, bottom, top]];
+    // Bands: [style, from, to, texture origin]; windows of each band count from its own bottom edge.
+    const push = exported ? 0.12 : 0, ground = LOOKS[style]?.base, cap = LOOKS[style]?.top;
+    const split = ground ? Math.min(top, base + ground.h) : bottom;
+    const crown = cap && top - cap.h > split + 2 ? top - cap.h : top;
+    const bands = [...(ground ? [[ground.style, bottom, split, base]] : []), [style, split, crown, ground ? split : base],
+      ...(crown < top ? [[cap.style, crown, top, crown]] : [])];
     for (const r of rs) {
       let run = 0;
       for (let i = 0; i < r.length; i++) {
@@ -551,9 +556,9 @@ function buildChunk(id, features, d, streets) {
           const ox = (b0[1] - a0[1]) / L * push, oy = -(b0[0] - a0[0]) / L * push;
           const a = [a0[0] + ox, a0[1] + oy], b = [b0[0] + ox, b0[1] + oy];
           const nrm = [(b[1] - a[1]) / L, 0, (b[0] - a[0]) / L];
-          for (const [s, lo, hi] of bands) {
+          for (const [s, lo, hi, o] of bands) {
             if (hi - lo < 0.01) continue;
-            const [bw, bh] = BAY[s], u0 = run / bw, u1 = (run + L) / bw, v0 = (lo - base) / bh, v1 = (hi - base) / bh;
+            const [bw, bh] = BAY[s], u0 = run / bw, u1 = (run + L) / bw, v0 = (lo - o) / bh, v1 = (hi - o) / bh;
             walls[s].tri(V(a[0], a[1], lo), V(b[0], b[1], lo), V(b[0], b[1], hi), nrm, [u0, v0], [u1, v0], [u1, v1], col);
             walls[s].tri(V(a[0], a[1], lo), V(b[0], b[1], hi), V(a[0], a[1], hi), nrm, [u0, v0], [u1, v1], [u0, v1], col);
           }

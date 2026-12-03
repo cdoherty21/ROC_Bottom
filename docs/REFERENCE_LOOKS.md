@@ -13,11 +13,11 @@ pitch: 0.05, fov: 76})` at a 1600 x 625 viewport roughly matches the reference f
 
 | Look (`reference_looks.js`) | Real building in the view | OSM key | Notes |
 |---|---|---|---|
-| `brick_arched` | Sibley Triangle Building, 335 E Main St (far left) | `osm-way-127291703` | Romanesque; tall round-arched windows with stone surrounds, sandstone sill courses |
-| `white_strips` + `lobby` base | One East Avenue (white tower, centre left) | `osm-way-608182368` | White stone piers with continuous black window strips; raised on white columns over a dark recessed lobby (~6.5 m) |
+| `brick_arched` + `brick_shopfront` base + `brick_cornice` top | Sibley Triangle Building, 335 E Main St (far left) | `osm-way-127291703` | Romanesque; round-arched windows with stone arch rings, string course every second storey, sandstone sills; ground-floor shopfronts (~5.2 m) with sign band and banners; brick corbel table under a stone coping |
+| `white_strips` + `lobby` base | One East Avenue (white tower, centre left) | `osm-way-608182368` | White stone piers with continuous black window strips (dark spandrel panel each floor, faint weathering streaks); tapered white columns every ~7 m over a dark lobby (~6.5 m). The lobby is painted on the wall, not actually recessed |
 | `mint_glass` | Five Star Bank Plaza (pale glass tower right of One East Avenue) | `osm-way-108282592` | Pale mint-grey ribbon glazing with light horizontal bands |
 | `tan_brick` | Richford Hotel, 65-67 Chestnut St (tan tower behind) | `osm-way-608168471` | Muted brown-tan masonry, plain windows |
-| `grey_punched` | Tower 280 at Midtown, 280 E Broad St (big light grey block across the lawn) | `osm-way-608174740` | Light grey precast with a tight even grid of small windows |
+| `grey_capped` (+ `dark_band` top) | Tower 280 at Midtown, 280 E Broad St (big light grey block across the lawn) | `osm-way-608174740` | Light grey precast with a tight even grid of small windows; top ~13 m dark blue-grey glazing |
 | `dark_tower` | Xerox Tower, 100 S Clinton Ave (tall near-black tower behind Tower 280) | `osm-way-108356312` | Dark brown-black with a fine window grid and lighter vertical fins |
 | `glass_podium` | Low glass building at the back of the lawn | `osm-way-1341562526` | Dark green-grey curtain wall with grey spandrel band; OSM height missing (6 m default) |
 | `grey_punched` (approximate) | Windstream, right edge of the view | `osm-way-293094659` | Light building with dark windows; only seen small and behind trees |
@@ -28,7 +28,7 @@ plinth, green-painted bike lane, black lamp posts, young street trees, pale hazy
 ## How a look gets onto the right building
 
 1. In the 3D downtown game, face a building and press **I**.
-2. Press **1–7** to give it a look (**0** = automatic). It is saved in that browser at once.
+2. Press **1–8** to give it a look (**0** = automatic). It is saved in that browser at once.
 3. Stand where the I ♥ ROC sign is, face the lawn and press **L** to place the sign.
 4. Press **C** and paste the list to Claude, who commits it to `BUILDINGS` / `PROPS` in
    `reference_looks.js` so it is permanent and survives a new browser or PC.
@@ -50,9 +50,19 @@ plinth, green-painted bike lane, black lamp posts, young street trees, pale hazy
 - Lamp posts are only placed on curbs that face a road (no rows along park paths), every ~32 m.
   Positions are still estimates, not surveyed.
 
+## How looks are tiled
+
+Each look paints one window bay x one storey; `paintTile()` lays out 4 x 4 of them in one 1024 px texture
+with per-window variation (some blinds lowered, slightly different reflections), so a wall repeats every
+4 bays and 4 storeys instead of every bay. A look can name a different ground floor (`base`) and top band
+(`top`); window rows of each band count from that band's own bottom edge.
+
 ## Known gaps
 
-- Looks are repeating tiles: no unique storefronts, signage, cornices or setbacks yet.
+- Looks still repeat every 4 bays x 4 storeys; storefront banners and blinds are invented variation, not the real
+  shops or windows. No setbacks, recesses or depth (the One East lobby and Sibley arches are flat paint).
+- Sibley Triangle: the real building groups its arches in arcades over two storeys and has different window
+  shapes per floor and a corner tower; the look uses one arch per bay and storey. Cornice height is estimated.
 - Over Blender-exported buildings the look wraps 12 cm outside the exported mesh; deep
   exported details may poke through.
 - No stop bars, lane arrows or bike symbols are painted yet; crosswalk width (3 m) is an estimate.
