@@ -14,7 +14,7 @@ class UnrealBridgeTests(unittest.TestCase):
             project.write_text("{}")
             (project.parent / "Content").mkdir()
             (project.parent / "Content" / "ROC_Bottom.umap").touch()
-            with patch.dict("os.environ", {"ROC_UNREAL_PROJECT": str(project)}):
+            with patch.dict("os.environ", {"ROC_UNREAL_PROJECT": str(project)}), patch.object(bridge, "settings", return_value={}):
                 self.assertEqual(bridge.project_path(), project.resolve())
                 self.assertEqual(bridge.preview_map(project), "/Game/ROC_Bottom")
 
@@ -66,6 +66,21 @@ class UnrealBridgeTests(unittest.TestCase):
                 level.parent.mkdir(parents=True)
                 level.touch()
                 self.assertEqual(bridge.latest(project), record)
+
+    def test_play_on_integrated_gpu_turns_off_lumen(self):
+        project = Path("/example/ROC_Bottom.uproject")
+        editor = Path("/example/UnrealEditor.exe")
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "unreal.log"
+            log.write_text("LogD3D11RHI: Integrated GPU (iGPU): true")
+            with patch.object(bridge, "project_path", return_value=project),                  patch.object(bridge, "editor_path", return_value=editor),                  patch.object(bridge, "require_editor_closed"),                  patch.object(bridge, "latest", return_value={"map":"/Game/ROCGenerated/Build_1/LibertyPole", "log": str(log)}),                  patch.object(bridge.subprocess, "Popen") as launch,                  patch.object(bridge, "STATE", {"state":"idle"}), patch.object(bridge, "PROCESS", None):
+                bridge.start("play")
+                args = launch.call_args.args[0]
+                self.assertIn("-ExecCmds=" + bridge.LOW_SPEC_CVARS, args)
+                self.assertIn("r.DynamicGlobalIlluminationMethod 0", bridge.LOW_SPEC_CVARS)
+            log.write_text("LogD3D11RHI: Integrated GPU (iGPU): false")
+            self.assertFalse(bridge.integrated_gpu({"log": str(log)}))
+            self.assertFalse(bridge.integrated_gpu({}))
 
     def test_play_uses_fixed_project_map_and_flags(self):
         project = Path("/example/ROC_Bottom.uproject")

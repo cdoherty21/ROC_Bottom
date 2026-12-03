@@ -335,6 +335,59 @@ def work(project, editor, scope, build_id, source=None):
             PROCESS = None
 
 
+# Integrated GPUs (e.g. Intel UHD 620) run the default Lumen + virtual-shadow-map project at well
+# under 1 fps, so a playtest there turns them off for that session only (project files unchanged).
+LOW_SPEC_CVARS = ("r.DynamicGlobalIlluminationMethod 0,r.ReflectionMethod 2,r.Shadow.Virtual.Enable 0,"
+                  "r.DistanceFieldAO 0,r.Lumen.DiffuseIndirect.Allow 0,sg.ShadowQuality 1,"
+                  "sg.PostProcessQuality 1,sg.EffectsQuality 1,r.ScreenPercentage 75")
+
+
+def integrated_gpu(data=None):
+    """True when the last Unreal build log says the renderer ran on an integrated GPU."""
+    try:
+        log = Path((data or {}).get("log") or "")
+        if not log.is_file():
+            return False
+        with open(log, "r", encoding="utf-8", errors="replace") as handle:
+            for i, line in enumerate(handle):
+                if "Integrated GPU (iGPU): true" in line:
+                    return True
+                if i > 4000:
+                    break
+    except (OSError, TypeError):
+        pass
+    return False
+
+
+def bring_to_front(pid, wait=180.0):
+    """Raise the new Unreal window: a process started by a background server opens behind other windows."""
+    if os.name != "nt" or not isinstance(pid, int):
+        return
+    import ctypes
+    import time
+    from ctypes import wintypes
+    user32 = ctypes.windll.user32
+    found = []
+    callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+    def visit(hwnd, _):
+        owner = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
+        if owner.value == pid and user32.IsWindowVisible(hwnd) and user32.GetWindowTextLengthW(hwnd):
+            found.append(hwnd)
+        return True
+    callback = callback_type(visit)
+    end = time.time() + wait
+    while time.time() < end and not found:
+        time.sleep(1.0)
+        user32.EnumWindows(callback, 0)
+    if found:
+        hwnd = found[0]
+        user32.ShowWindow(hwnd, 6)   # minimise then restore: Windows allows a restored window to take focus
+        user32.ShowWindow(hwnd, 9)
+        user32.SetForegroundWindow(hwnd)
+
+
 def start(action):
     global PROCESS
     with LOCK:
@@ -361,11 +414,18 @@ def start(action):
             if not map_path:
                 raise ValueError("Save your Cesium preview level or build the native game first.")
             args = [str(editor), str(project), map_path]
+            low = integrated_gpu(data)
             if action in ("play", "play_preview"):
                 args += ["-game", "-windowed", "-ResX=1280", "-ResY=720"]
+                if low:
+                    args.append("-ExecCmds=" + LOW_SPEC_CVARS)
             PROCESS = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                        stderr=subprocess.DEVNULL)
-            STATE.update(state="complete", message="Unreal launched in a separate window.")
+            threading.Thread(target=bring_to_front, args=(PROCESS.pid,), daemon=True).start()
+            STATE.update(state="complete", message="Unreal launched in a separate window. It can take a few minutes "
+                         "to appear the first time; look for 'ROC_Bottom' on the taskbar." +
+                         (" Integrated graphics detected: Lumen and virtual shadows are off for this playtest."
+                          if low and action in ("play", "play_preview") else ""))
         else:
             raise ValueError("Unknown Unreal action.")
     return status()
