@@ -185,6 +185,25 @@ function foliageTexture() {
 const LAMP_SPACING = 32, LAMP_METAL = new THREE.MeshStandardMaterial({color: 0x17191b, roughness: .45, metalness: .6});
 const lampPoleGeo = new THREE.CylinderGeometry(.06, .11, 4.6, 8); lampPoleGeo.translate(0, 2.3, 0);
 const lampHeadGeo = new THREE.CylinderGeometry(.22, .12, .55, 8); lampHeadGeo.translate(0, 4.85, 0);
+// Recessed lobbies (a look's base.recess): white soffit, paving and tapered square columns at the old wall line.
+const SOFFIT = new THREE.MeshStandardMaterial({color: 0xe6e5df, roughness: .85, side: THREE.DoubleSide});
+const LOBBY_FLOOR = new THREE.MeshStandardMaterial({map: WALK.map, roughness: 1, side: THREE.DoubleSide});
+const COLUMN = new THREE.MeshStandardMaterial({color: 0xeeede8, roughness: .7});
+const columnGeo = new THREE.CylinderGeometry(.55, .3, 1, 4); columnGeo.rotateY(Math.PI / 4); columnGeo.translate(0, .5, 0);
+// Offset every vertex of a ring inward by d metres (mitred, clamped at sharp corners); same length as the ring.
+function insetRing(r, d) {
+  const n = r.length, step = (i, k) => { for (let j = 1; j < n; j++) { const q = r[(i + k * j + n * j) % n]; if (Math.hypot(q[0] - r[i][0], q[1] - r[i][1]) > .01) return q; } return r[i]; };
+  const make = sgn => r.map((p, i) => {
+    const a = step(i, -1), b = step(i, 1);
+    const l1 = Math.hypot(p[0] - a[0], p[1] - a[1]) || 1, l2 = Math.hypot(b[0] - p[0], b[1] - p[1]) || 1;
+    const n1 = [(p[1] - a[1]) / l1 * sgn, -(p[0] - a[0]) / l1 * sgn], n2 = [(b[1] - p[1]) / l2 * sgn, -(b[0] - p[0]) / l2 * sgn];
+    let mx = n1[0] + n2[0], my = n1[1] + n2[1]; const k = 1 + n1[0] * n2[0] + n1[1] * n2[1];
+    mx /= Math.max(k, .2); my /= Math.max(k, .2); const len = Math.hypot(mx, my); if (len > 3) { mx *= 3 / len; my *= 3 / len; }
+    return [p[0] - mx * d, p[1] - my * d];
+  });
+  const inner = make(1);
+  return Math.abs(ringArea(inner)) < Math.abs(ringArea(r)) ? inner : make(-1);
+}
 const CROWN = new THREE.MeshStandardMaterial({map:foliageTexture(),color:0xffffff,roughness:.92,alphaTest:.45,side:THREE.DoubleSide});
 const crownGeo = new THREE.PlaneGeometry(2,2), trunkGeo = new THREE.CylinderGeometry(0.12, 0.18, 1, 8);
 trunkGeo.translate(0, 0.5, 0);
@@ -526,6 +545,7 @@ function buildChunk(id, features, d, streets) {
   }
   // Buildings: walls owned by the chunk containing each edge midpoint; roofs clipped to the chunk square.
   const walls = Object.fromEntries(STYLES.map(s => [s, new Builder()])), roofs = new Builder(), colliders = [];
+  const soffits = new Builder(), lobbyFloors = new Builder(), columns = [];
   let handMatched = 0;
   const heights = d.data?.heights || {};
   const exportedIds = new Set(d.game?.ids || []);
@@ -547,8 +567,11 @@ function buildChunk(id, features, d, streets) {
     const crown = cap && top - cap.h > split + 2 ? top - cap.h : top;
     const bands = [...(ground ? [[ground.style, bottom, split, base]] : []), [style, split, crown, ground ? split : base],
       ...(crown < top ? [[cap.style, crown, top, crown]] : [])];
+    const recess = !exported && ground?.recess && split > base + 2 ? ground.recess : 0;
+    const walkRings = []; // a recessed lobby lets the player walk under the overhang, up to the inset glass
     for (const r of rs) {
       let run = 0;
+      const inner = recess ? insetRing(r, recess) : null; walkRings.push(inner || r);
       for (let i = 0; i < r.length; i++) {
         const a0 = r[i], b0 = r[(i + 1) % r.length], L = Math.hypot(b0[0] - a0[0], b0[1] - a0[1]);
         const mx = (a0[0] + b0[0]) / 2, my = (a0[1] + b0[1]) / 2;
@@ -559,8 +582,27 @@ function buildChunk(id, features, d, streets) {
           for (const [s, lo, hi, o] of bands) {
             if (hi - lo < 0.01) continue;
             const [bw, bh] = BAY[s], u0 = run / bw, u1 = (run + L) / bw, v0 = (lo - o) / bh, v1 = (hi - o) / bh;
-            walls[s].tri(V(a[0], a[1], lo), V(b[0], b[1], lo), V(b[0], b[1], hi), nrm, [u0, v0], [u1, v0], [u1, v1], col);
-            walls[s].tri(V(a[0], a[1], lo), V(b[0], b[1], hi), V(a[0], a[1], hi), nrm, [u0, v0], [u1, v1], [u0, v1], col);
+            const [p, q] = recess && s === ground.style ? [inner[i], inner[(i + 1) % r.length]] : [a, b];
+            walls[s].tri(V(p[0], p[1], lo), V(q[0], q[1], lo), V(q[0], q[1], hi), nrm, [u0, v0], [u1, v0], [u1, v1], col);
+            walls[s].tri(V(p[0], p[1], lo), V(q[0], q[1], hi), V(p[0], p[1], hi), nrm, [u0, v0], [u1, v1], [u0, v1], col);
+          }
+          if (recess) { // ceiling under the overhang, a fascia at its edge, paving and columns at the old wall line
+            const ia = inner[i], ib = inner[(i + 1) % r.length], down = [0, -1, 0], up = [0, 1, 0], z = [0, 0];
+            soffits.tri(V(a[0], a[1], split), V(ib[0], ib[1], split), V(b[0], b[1], split), down, z, z, z);
+            soffits.tri(V(a[0], a[1], split), V(ia[0], ia[1], split), V(ib[0], ib[1], split), down, z, z, z);
+            soffits.tri(V(a[0], a[1], split - .45), V(b[0], b[1], split - .45), V(b[0], b[1], split), nrm, z, z, z);
+            soffits.tri(V(a[0], a[1], split - .45), V(b[0], b[1], split), V(a[0], a[1], split), nrm, z, z, z);
+            const fl = pt => V(pt[0], pt[1], groundAt(pt[0], pt[1]) + .06), uv = pt => pt.map(v => v / 4);
+            lobbyFloors.tri(fl(a), fl(b), fl(ib), up, uv(a), uv(b), uv(ib)); lobbyFloors.tri(fl(a), fl(ib), fl(ia), up, uv(a), uv(ib), uv(ia));
+            const every = ground.columns || 7.2, angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
+            for (let t = Math.ceil(run / every) * every; t < run + L; t += every) {
+              const f0 = (t - run) / L; if (f0 * L < .8 || (1 - f0) * L < .8) continue;
+              const k = .6 / (2 * recess); // centre the column 0.6 m inside the old wall line
+              const cx = a[0] + (b[0] - a[0]) * f0 + (ia[0] - a[0] + ib[0] - b[0]) * k, cy = a[1] + (b[1] - a[1]) * f0 + (ia[1] - a[1] + ib[1] - b[1]) * k;
+              columns.push([cx, cy, angle, split]);
+              const sq = [[cx - .4, cy - .4], [cx + .4, cy - .4], [cx + .4, cy + .4], [cx - .4, cy + .4]];
+              colliders.push({f, rings: [sq], box: bbox(sq), top: split, base});
+            }
           }
         }
         run += L;
@@ -568,9 +610,18 @@ function buildChunk(id, features, d, streets) {
     }
     const clipped = rs.map(r => clipRing(r, x0, y0, x1, y1)).filter(r => r.length >= 3);
     if (clipped.length && ringArea(clipped[0]) > 0.05) fillPolygon(roofs, clipped, top + (exported ? 0.08 : 0), uvOf);
-    colliders.push({f, rings: rs, box: bbox(rs[0]), top, base});
+    colliders.push({f, rings: walkRings, box: bbox(rs[0]), top, base});
   }
   for (const s of STYLES) add(walls[s].geometry(), FACADE[s], true, true);
+  add(soffits.geometry(), SOFFIT, true, true); add(lobbyFloors.geometry(), LOBBY_FLOOR, false, true);
+  if (columns.length) {
+    const mesh = new THREE.InstancedMesh(columnGeo, COLUMN, columns.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    columns.forEach(([x, y, angle, top], i) => {
+      const g = groundAt(x, y) - .3, h = top - g;
+      m.compose(new THREE.Vector3(x, g, -y), q.setFromAxisAngle(up, angle), new THREE.Vector3(1, h, 1)); mesh.setMatrixAt(i, m);
+    });
+    mesh.castShadow = mesh.receiveShadow = true; mesh.computeBoundingSphere(); group.add(mesh);
+  }
   add(roofs.geometry(), photo || ROOF_PLAIN, true, true);
   // Trees from LiDAR canopy (positions approximate, species unknown).
   const trees = QUALITY.trees ? (d.data?.trees || []) : [];

@@ -14,7 +14,7 @@ pitch: 0.05, fov: 76})` at a 1600 x 625 viewport roughly matches the reference f
 | Look (`reference_looks.js`) | Real building in the view | OSM key | Notes |
 |---|---|---|---|
 | `brick_arched` + `brick_shopfront` base + `brick_cornice` top | Sibley Triangle Building, 335 E Main St (far left) | `osm-way-127291703` | Romanesque; round-arched windows with stone arch rings, string course every second storey, sandstone sills; ground-floor shopfronts (~5.2 m) with sign band and banners; brick corbel table under a stone coping |
-| `white_strips` + `lobby` base | One East Avenue (white tower, centre left) | `osm-way-608182368` | White stone piers with continuous black window strips (dark spandrel panel each floor, faint weathering streaks); tapered white columns every ~7 m over a dark lobby (~6.5 m). The lobby is painted on the wall, not actually recessed |
+| `white_strips` + `lobby` base | One East Avenue (white tower, centre left) | `osm-way-608182368` | White stone piers with continuous black window strips (dark spandrel panel each floor, faint weathering streaks); real recessed lobby (~6.5 m high): glass wall inset 3 m (estimated depth) under a white soffit, with 3D tapered white columns every ~7.2 m (spacing estimated) at the old wall line. The player can walk under the overhang |
 | `mint_glass` | Five Star Bank Plaza (pale glass tower right of One East Avenue) | `osm-way-108282592` | Pale mint-grey ribbon glazing with light horizontal bands |
 | `tan_brick` | Richford Hotel, 65-67 Chestnut St (tan tower behind) | `osm-way-608168471` | Muted brown-tan masonry, plain windows |
 | `grey_capped` (+ `dark_band` top) | Tower 280 at Midtown, 280 E Broad St (big light grey block across the lawn) | `osm-way-608174740` | Light grey precast with a tight even grid of small windows; top ~13 m dark blue-grey glazing |
@@ -60,7 +60,9 @@ with per-window variation (some blinds lowered, slightly different reflections),
 ## Known gaps
 
 - Looks still repeat every 4 bays x 4 storeys; storefront banners and blinds are invented variation, not the real
-  shops or windows. No setbacks, recesses or depth (the One East lobby and Sibley arches are flat paint).
+  shops or windows. Only the One East lobby has real depth; Sibley's arches and all other windows are flat paint.
+- One East lobby: recess depth, column spacing and column shape are estimated from the reference view; the
+  real columns are slimmer blades and the lobby glass shows more interior.
 - Sibley Triangle: the real building groups its arches in arcades over two storeys and has different window
   shapes per floor and a corner tower; the look uses one arch per bay and storey. Cornice height is estimated.
 - Over Blender-exported buildings the look wraps 12 cm outside the exported mesh; deep

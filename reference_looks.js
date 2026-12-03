@@ -92,7 +92,7 @@ export const LOOKS = {
     }},
   white_strips: {
     label: 'White stone piers with continuous black window strips', bay: [3.6, 3.6], roughness: .8, blinds: .12,
-    base: {style: 'lobby', h: 6.5},
+    base: {style: 'lobby', h: 6.5, recess: 3, columns: 7.2},   // real recess: inset walls, soffit, 3D columns
     paint(g, r) {
       g.fillStyle = '#e9e8e3'; g.fillRect(0, 0, 128, 128); noise(g, r, 400, .04); streaks(g, r, 2, .05);
       g.fillStyle = 'rgba(0,0,0,.05)'; g.fillRect(44, 0, 1, 128); g.fillRect(0, 127, 90, 1); // panel joints
@@ -102,16 +102,12 @@ export const LOOKS = {
       g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(92, 96, 30, 1); g.fillRect(106, 0, 1, 96);
     }},
   lobby: {
-    label: 'Recessed dark lobby behind white columns', bay: [3.6, 6.5], roughness: .5, metalness: .2, blinds: false,
+    label: 'Recessed dark glass lobby wall (columns and soffit are 3D)', bay: [3.6, 6.5], roughness: .5, metalness: .2, blinds: false,
     paint(g, r, i) {
       glass(g, 0, 0, 128, 128, '#4a535a', '#262d33', '#14181c');
-      g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, 10, 128, 18);                      // shadow under the soffit
-      g.fillStyle = '#1a1e21'; g.fillRect(40, 30, 2, 98); g.fillRect(86, 30, 2, 98);   // recessed mullions
-      if (i % 2 === 0) {                                                                 // tapered white column
-        g.fillStyle = '#efeee9'; g.beginPath(); g.moveTo(0, 10); g.lineTo(44, 10); g.lineTo(30, 128); g.lineTo(14, 128); g.fill();
-        g.fillStyle = 'rgba(0,0,0,.13)'; g.beginPath(); g.moveTo(22, 10); g.lineTo(44, 10); g.lineTo(30, 128); g.lineTo(22, 128); g.fill();
-      }
-      g.fillStyle = '#e2e1db'; g.fillRect(0, 0, 128, 10);                               // soffit edge
+      g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, 0, 128, 18);                       // shade under the soffit
+      g.fillStyle = '#1a1e21'; g.fillRect(0, 0, 3, 128); g.fillRect(63, 18, 2, 110);    // mullions
+      if (i === 1) { g.fillStyle = '#2b3236'; g.fillRect(70, 52, 52, 76); g.fillStyle = '#5d666b'; g.fillRect(95, 52, 2, 76); } // entrance doors
       g.fillStyle = '#9b9a94'; g.fillRect(0, 122, 128, 6);                              // threshold
     }},
   grey_punched: {

@@ -5,6 +5,7 @@ for (const [name, look] of Object.entries(LOOKS)) {
   assert.equal(typeof look.paint, 'function', name);
   assert.ok(look.bay.length === 2 && look.bay.every(v => v > 0), name + ' bay');
   if (look.base) assert.ok(LOOKS[look.base.style] && look.base.h > 0, name + ' base');
+  if (look.base?.recess !== undefined) assert.ok(look.base.recess > 0 && look.base.recess < look.base.h && (look.base.columns ?? 1) > 1, name + ' recess');
   if (look.top) assert.ok(LOOKS[look.top.style] && look.top.h > 0, name + ' top');
   // Every look paints a full tile without throwing, on a stub 2D context that records draw calls.
   let calls = 0, rnd = 1;
