@@ -485,6 +485,31 @@ def run_blender(root, pkg, progress):
     return {'status': 'ok', 'version': b.get('version'), **report}
 
 
+def playtest_spawn(input_path, xy):
+    """Return the local native spawn on the independently generated terrain grid."""
+    x, y = xy
+    data = json.loads(input_path.read_text(encoding='utf-8'))
+    for chunk in data['chunks']:
+        size, cx, cy = map(int, chunk['id'].split(':'))
+        ox, oy = cx * size, cy * size
+        if not (ox <= x < ox + size and oy <= y < oy + size):
+            continue
+        terrain = chunk.get('terrain')
+        z = 0.0
+        if terrain:
+            n, grid, heights = terrain['n'], terrain['grid'], terrain['heights']
+            gx, gy = (x - ox) / grid, (y - oy) / grid
+            i, j = min(n - 2, int(gx)), min(n - 2, int(gy))
+            fx, fy = gx - i, gy - j
+            a = heights[j * n + i] * (1 - fx) + heights[j * n + i + 1] * fx
+            b = heights[(j + 1) * n + i] * (1 - fx) + heights[(j + 1) * n + i + 1] * fx
+            z = a * (1 - fy) + b * fy
+        return {'longitude_latitude': list(detail.SPAWN), 'chunk': chunk['id'],
+                'chunk_name': chunk['name'], 'position_cm': [x * 100, -y * 100, z * 100],
+                'terrain_source': 'LiDAR' if terrain else 'flat fallback'}
+    return None
+
+
 def export(area='downtown', progress=lambda *a: None, control=None, on_status=None, lock=True):
     if lock:
         with store.exclusive_build():
@@ -536,6 +561,11 @@ def _export(area, progress):
                        'streets': 'OSM centerlines and tagged parking geometry; inferred widths, sidewalks and markings; bridges/tunnels omitted',
                        'facades': 'Individual estimated building meshes; landmark source notes and nearby reference candidates in local catalog; facade/storefront geometry requires review' if area == 'downtown' else 'Procedural placeholders, not real building facades'},
         'seconds': round(time.time() - started, 1)}
+    if area == 'downtown':
+        spawn = playtest_spawn(root / 'blender' / 'input.json', store.project(*detail.SPAWN))
+        if spawn:
+            manifest['playtest_spawn'] = spawn
+            shutil.copyfile(APP / 'tools' / 'roc_native_playtest.py', root / 'ue5' / 'roc_native_playtest.py')
     downloader.atomic_write(root / 'ue5' / 'manifest.json', json.dumps(manifest, indent=1).encode())
     shutil.copyfile(APP / 'tools' / 'roc_import_ue5.py', root / 'ue5' / 'roc_import_ue5.py')
     (root / 'README.txt').write_text(README.format(label=pkg['label'], path=root), encoding='utf-8')
@@ -560,3 +590,4 @@ Rights: OpenStreetMap geometry is ODbL. The aerial photos are a local reference 
 do not distribute them or ship them in a game build until their rights are reviewed.
 Facades are procedural placeholders.
 """
+

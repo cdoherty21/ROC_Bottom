@@ -45,6 +45,8 @@ The game world is the **Rochester Metropolitan Planning Area**: all of Monroe Co
 
 ## Blender, QGIS and Unreal Engine 5 (v0.8)
 
+For the Cesium-powered downtown visualization and the independently exported native third-person playtest, see [Unreal preview setup](docs/UNREAL_CESIUM_PREVIEW.md).
+
 ROC Studio finds Blender and QGIS automatically (standard Windows installs, OSGeo4W, or set `ROC_BLENDER` / `ROC_QGIS`). In **Assets → Blender · QGIS · Unreal Engine 5**, pick downtown or any city or village and press **Export to Blender, QGIS and UE5**. It runs in the background like other jobs, then **Open export folder** shows:
 
 - `qgis/ROC_<area>.qgz` — styled QGIS project: aerial photos, terrain hillshade, buildings coloured by measured height, roads by class, trees, towns and city/village outlines, chunk grid. Data in `gis/world.gpkg` (EPSG:32618).
@@ -198,3 +200,4 @@ A pass is capped at 128 cached source candidates, 1,200 walls and 40 new drafts,
 
 ### Windows desktop recovery launcher
 After the next normal Studio startup, Windows creates **ROC Studio** on your desktop when pythonw.exe is installed. Right-click the shortcut for Windows' available pinning options. The shortcut silently opens an existing healthy Studio or starts a new local server and waits for its real health response before opening the browser. It preserves your existing world folder, never stops an unrelated process using port 8765, and waits rather than starting a competing server during an in-app update. Startup errors show a Windows message and are logged under the world folder's logs directory. If shortcut creation is unavailable, double-click `studio_launcher.pyw` using Python's windowed interpreter, or use the original diagnostic START-ROCBOTTOM.cmd. The game is still launched from Studio. Taskbar pinning behavior is controlled by Windows and needs local validation.
+
