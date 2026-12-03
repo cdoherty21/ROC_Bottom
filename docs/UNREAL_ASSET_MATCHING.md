@@ -36,13 +36,15 @@ and ±15% dimension checks. When the style is estimated, candidates from other
 known style categories may be compared. Original geographic shell retains collision.
 When prefab matching is not possible, material selection retains original geometry.
 
-Visual candidate features come from actual exported base-color texture pixels
-when the Unreal version exposes supported export APIs. Up to 48 texture analyses
-per build; cached texture descriptors are reused using local asset file metadata.
+The matcher first attempts native orthographic base-color scene captures of up to
+24 candidates per build, crops previews to the subject, and reuses locally cached
+descriptors keyed by the installed content fingerprint and model checkpoint.
+Temporary preview actors are removed. Capture errors fall back to actual exported
+base-color texture pixels when supported. Up to 48 texture analyses per build;
+cached texture descriptors are reused using local asset file metadata.
 For better comparisons, optionally save a facade-facing PNG of a local asset in
 the Unreal project's Saved/ROCAssetPreviews/<SHA256 of exact Unreal object path>.png.
-No external visual assets are needed for this optional preview path. The matcher
-does not automatically render every candidate, and a material texture is not
+No external visual assets are needed for this optional preview path. The native preview budget does not cover every candidate, and a material texture is not
 equivalent to a building's visual silhouette. Unsupported exporters or missing
 textures fall back to the existing name/style/size matcher. Source assets are
 never modified. No raw Mapillary pixels are copied to the generated map by
@@ -77,4 +79,4 @@ and the actual level. Verify geographic alignment, collision, original evidence,
 photo provenance and matched street views. No expansion until owner review.
 Automated synthetic tests do not validate live Mapillary or Unreal rendering.
 A legacy retry uses its existing manifest; run a fresh Build to collect visual
-evidence. ROC_ASSET_MATCH=0 disables matching for troubleshooting.
+evidence. ROC_VISUAL_MATCH=0 disables photo comparison, while ROC_ASSET_MATCH=0 disables all matching for troubleshooting.

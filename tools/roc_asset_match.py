@@ -117,6 +117,10 @@ class Matcher:
         self.cache = {}
         self.visual_cache = {}
         self.visual_budget = 48
+        self.render_budget = 24
+        self.rendered_assets = 0
+        self.preview_cache_hits = 0
+        self.visual_summary = config.get("visual_summary", {})
         self.visual_root = Path(os.environ.get("ROC_VISUAL_ROOT", str(self.folder / "visual-cache")))
         self.preview_root = Path(os.environ.get("ROC_VISUAL_PROJECT", str(self.folder))) / "Saved" / "ROCAssetPreviews"
         self.panel_rules = {}
@@ -296,24 +300,88 @@ class Matcher:
                 actors.destroy_actor(actor)
             raise
 
-    def image_features(self, path):
+    def image_features(self, path, crop=None):
         python = os.environ.get("ROC_VISUAL_PYTHON")
         if not python or not self.compare:
             return None
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         helper = self.folder / "roc_visual_features.py"
         try:
-            proc = subprocess.run([python, str(helper), str(path), str(self.visual_root/"images")],
+            args=[python,str(helper),str(path),str(self.visual_root/"images")]
+            if crop is not None:
+                args.append(json.dumps(crop))
+            proc = subprocess.run(args,
                                   capture_output=True, text=True, timeout=90, creationflags=flags)
             return json.loads(proc.stdout) if proc.returncode == 0 else None
         except Exception:
             return None
 
+    def rendered_features(self,path):
+        """Prefer cached/actual native preview; keep texture export as fallback."""
+        if os.environ.get("ROC_VISUAL_MATCH","1")=="0":
+            return None
+        revision=os.environ.get("ROC_VISUAL_PROJECT_REV","")
+        helper=self.folder/"roc_unreal_previews.py"
+        if not revision or not helper.is_file():
+            return None
+        try:
+            model=os.environ.get("ROC_OPENCLIP_CHECKPOINT","")
+            stamp=""
+            if model and Path(model).is_file():
+                info=Path(model).stat()
+                stamp=str((info.st_size,info.st_mtime_ns,os.environ.get("ROC_OPENCLIP_ARCH","ViT-B-32")))
+            front=self.panel_rules.get(path,{}).get("front","-Y")
+            key=hashlib.sha256(json.dumps([1,path,revision,stamp,front]).encode()).hexdigest()
+            cache=self.visual_root/"rendered"/(key+".json")
+            if cache.is_file():
+                try:
+                    feature=json.loads(cache.read_text(encoding="utf-8"))
+                    if feature:
+                        self.preview_cache_hits+=1
+                        return feature
+                except (ValueError,OSError):
+                    pass
+            if self.render_budget<=0:
+                return None
+            self.render_budget-=1
+            asset=self.load(path)
+            if isinstance(asset,self.u.MaterialInterface):
+                mesh=self.lib.load_asset("/Engine/BasicShapes/Cube")
+                material=asset
+            elif isinstance(asset,self.u.StaticMesh):
+                mesh,material=asset,None
+            else:
+                return None
+            if not mesh:
+                return None
+            capture=runpy.run_path(str(helper))["preview"]
+            with tempfile.TemporaryDirectory() as temp:
+                image=Path(temp)/"preview.png"
+                crop=capture(self.u,mesh,material,image,front)
+                feature=self.image_features(image,crop) if crop else None
+            if feature:
+                cache.parent.mkdir(parents=True,exist_ok=True)
+                tmp=cache.with_suffix(".tmp")
+                tmp.write_text(json.dumps(feature),encoding="utf-8")
+                tmp.replace(cache)
+                self.rendered_assets+=1
+                # Bound only our derived preview cache, never source assets.
+                try:
+                    for stale in sorted(cache.parent.glob("*.json"),key=lambda p:p.stat().st_mtime,reverse=True)[1000:]:
+                        stale.unlink()
+                except OSError:
+                    pass
+                return feature
+        except Exception as exc:
+            if len(self.errors)<20:
+                self.errors.append("Native preview unavailable: "+type(exc).__name__)
+        return None
+
     def asset_features(self, path):
         if path in self.visual_cache:
             return self.visual_cache[path]
         self.visual_cache[path]=[]
-        if self.visual_budget<=0 or not self.compare:
+        if self.visual_budget<=0 or not self.compare or os.environ.get("ROC_VISUAL_MATCH","1")=="0":
             return []
         # Optional facade-facing render(s), named by SHA256 of the exact object path.
         # Otherwise extract actual base-color texture pixels through Unreal's exporter.
@@ -324,6 +392,10 @@ class Matcher:
             if feature:
                 self.visual_cache[path]=[feature]
                 return [feature]
+        feature=self.rendered_features(path)
+        if feature:
+            self.visual_cache[path]=[feature]
+            return [feature]
         try:
             asset=self.load(path)
             mats=[]
@@ -480,7 +552,10 @@ class Matcher:
                   "candidate_prefabs": sum(map(len, self.prefabs.values())),
                   "errors": self.errors, "visual_review": "unverified",
                   "photo_guided": sum(r["status"].startswith("photo_") for r in rows),
-                  "visual_budget_remaining":self.visual_budget}
+                  "visual_budget_remaining":self.visual_budget,
+                  "native_previews_rendered":self.rendered_assets,
+                  "native_preview_cache_hits":self.preview_cache_hits,
+                  "visual_summary":self.visual_summary}
         temp = self.folder / "asset-matching.tmp"
         temp.write_text(json.dumps(report, indent=2), encoding="utf-8")
         temp.replace(self.folder / "asset-matching.json")

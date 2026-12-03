@@ -83,7 +83,7 @@ def compare(references, candidates):
     return min(scores) if scores else None
 
 
-def cached_image(path, cache, semantic=True):
+def cached_image(path, cache, semantic=True, crop=None):
     from PIL import Image
     path = Path(path)
     if path.stat().st_size > 48*1024**2:
@@ -94,7 +94,7 @@ def cached_image(path, cache, semantic=True):
     if checkpoint and Path(checkpoint).is_file():
         s=Path(checkpoint).stat()
         fingerprint=f"{checkpoint}:{s.st_size}:{s.st_mtime_ns}:{os.environ.get('ROC_OPENCLIP_ARCH','ViT-B-32')}"
-    key = hashlib.sha256(str(VERSION).encode()+fingerprint.encode()+path.read_bytes()).hexdigest()
+    key = hashlib.sha256(str(VERSION).encode()+fingerprint.encode()+json.dumps(crop).encode()+path.read_bytes()).hexdigest()
     cache = Path(cache)
     output = cache / (key+".json")
     if output.is_file():
@@ -105,6 +105,13 @@ def cached_image(path, cache, semantic=True):
     with Image.open(path) as image:
         if image.width*image.height>24_000_000:
             raise ValueError("Image dimensions exceed limit")
+        if crop is not None:
+            if len(crop)!=4 or not all(0<=v<=1 for v in crop):
+                raise ValueError("Invalid preview crop")
+            x0,y0,x1,y1=crop
+            image=image.crop((round(x0*image.width),round(y0*image.height),round(x1*image.width),round(y1*image.height)))
+            if min(image.size)<24:
+                raise ValueError("Preview subject too small")
         result=describe(image,semantic)
     cache.mkdir(parents=True,exist_ok=True)
     tmp=output.with_suffix(".tmp")
@@ -116,6 +123,7 @@ def cached_image(path, cache, semantic=True):
 if __name__ == "__main__":
     # A single candidate image, called using the existing Studio interpreter.
     try:
-        print(json.dumps(cached_image(sys.argv[1],sys.argv[2])))
+        crop=json.loads(sys.argv[3]) if len(sys.argv)>3 else None
+        print(json.dumps(cached_image(sys.argv[1],sys.argv[2],crop=crop)))
     except Exception:
         print("null")

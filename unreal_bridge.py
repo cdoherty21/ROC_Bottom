@@ -196,7 +196,7 @@ def stage_retry(source, folder):
         except OSError:
             shutil.copy2(source / name, ue / name)
     atomic_write(ue / "manifest.json", json.dumps(manifest).encode())
-    for script in ("roc_import_ue5.py", "roc_native_playtest.py", "roc_asset_match.py", "roc_visual_features.py"):
+    for script in ("roc_import_ue5.py", "roc_native_playtest.py", "roc_asset_match.py", "roc_visual_features.py", "roc_unreal_previews.py"):
         shutil.copyfile(APP / "tools" / script, ue / script)
     return ue
 
@@ -294,7 +294,7 @@ def prepare(scope, folder):
             raise ValueError("Blender did not create FBX for " + cid)
         manifest["chunks"].append({"id": cid, "fbx": fbx, "origin_m": [x * size, y * size]})
     atomic_write(ue / "manifest.json", json.dumps(manifest).encode())
-    for script in ("roc_import_ue5.py", "roc_native_playtest.py", "roc_asset_match.py", "roc_visual_features.py"):
+    for script in ("roc_import_ue5.py", "roc_native_playtest.py", "roc_asset_match.py", "roc_visual_features.py", "roc_unreal_previews.py"):
         shutil.copyfile(APP / "tools" / script, ue / script)
     return ue
 
@@ -315,6 +315,17 @@ def work(project, editor, scope, build_id, source=None):
                        ROC_UNREAL_ASSET_DEST="/Game/ROCGenerated/" + build_id + "/Assets",
                        ROC_VISUAL_PYTHON=sys.executable, ROC_VISUAL_ROOT=str(store.ROOT / "visual-match"),
                        ROC_VISUAL_PROJECT=str(project.parent))
+            # Fingerprint installed content and its dependencies for native preview reuse.
+            import hashlib
+            rev=hashlib.sha256(str(project).encode())
+            for item in sorted((project.parent/"Content").rglob("*.uasset")):
+                if "ROCGenerated" not in item.parts:
+                    try:
+                        stat=item.stat()
+                        rev.update(str((item.relative_to(project.parent),stat.st_size,stat.st_mtime_ns)).encode())
+                    except OSError:
+                        continue
+            env["ROC_VISUAL_PROJECT_REV"]=rev.hexdigest()
             cmd_editor = editor.with_name("UnrealEditor-Cmd.exe")
             if not cmd_editor.is_file():
                 raise ValueError("UnrealEditor-Cmd.exe is missing from the engine installation.")
@@ -323,7 +334,7 @@ def work(project, editor, scope, build_id, source=None):
             with log.open("wb") as out:
                 process = subprocess.Popen([str(cmd_editor), str(project),
                     "-ExecutePythonScript=" + str(APP / "tools" / "roc_build_unreal.py"),
-                    "-unattended", "-nop4", "-nosplash", "-stdout", "-FullStdOutLogOutput",
+                    "-unattended", "-nop4", "-nosplash", "-stdout", "-FullStdOutLogOutput", "-AllowCommandletRendering",
                     "-abslog=" + str(engine_log)], env=env,
                     stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, creationflags=NO_WINDOW)
                 with LOCK:

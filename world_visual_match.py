@@ -138,7 +138,7 @@ def crop(source,wall,origin,height,meta):
 
 def enrich(matching, blender_data, scope, progress=lambda *_:None):
     result={"new_photos":0,"cached_photos":0,"buildings_with_evidence":0,"warnings":[]}
-    if os.environ.get("ROC_ASSET_MATCH","1")=="0":
+    if os.environ.get("ROC_ASSET_MATCH","1")=="0" or os.environ.get("ROC_VISUAL_MATCH","1")=="0":
         return result
     boundary={"chunks":scope["active"]["chunks"]}
     try:

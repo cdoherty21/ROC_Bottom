@@ -2,6 +2,7 @@ import unittest
 from PIL import Image, ImageDraw
 from tools.roc_visual_features import describe, distance, compare
 from tools.roc_asset_match import panel_grid
+from tools.roc_unreal_previews import crop_bounds
 
 
 class VisualTests(unittest.TestCase):
@@ -29,3 +30,12 @@ class VisualTests(unittest.TestCase):
         self.assertIsNone(panel_grid(1500,1500,100,100))
         self.assertIsNone(panel_grid(450,300,300,300))
         self.assertIsNone(panel_grid(600,600,0,300))
+
+
+    def test_preview_crop_keeps_subject_and_rejects_invalid_bounds(self):
+        crop=crop_bounds(200,100)
+        self.assertAlmostEqual(crop[0]+crop[2],1)
+        self.assertAlmostEqual(crop[1]+crop[3],1)
+        self.assertAlmostEqual((crop[2]-crop[0])/(crop[3]-crop[1]),2)
+        self.assertIsNone(crop_bounds(0,100))
+        self.assertIsNone(crop_bounds(float("nan"),100))
