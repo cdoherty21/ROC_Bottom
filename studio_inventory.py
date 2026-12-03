@@ -60,15 +60,24 @@ def inventory(focus=True):
                     "url": "https://www.mapillary.com/app/?pKey=" + key, "buildings": []})
                 if building["id"] not in entry["buildings"]:
                     entry["buildings"].append(building["id"])
-    if focus and area and area["mode"] == "custom":
-        for cid in area["chunks"]:
+    if chunks:
+        for cid in chunks:
             for item in photos.discovered(cid) or []:
                 if not isinstance(item,dict):
                     continue
                 key = str(item.get("id",""))
-                if photos.ID.fullmatch(key) and photos.inside(item, {"chunks":area["chunks"]}):
+                if photos.ID.fullmatch(key) and photos.inside(item, {"chunks":chunks}):
                     candidates.setdefault(key, {"id":key,"captured_at":item.get("captured_at"),
                         "url":"https://www.mapillary.com/app/?pKey="+key,"buildings":[]})
+    # Native builds can cache photos without catalog-linked building records.
+    # Display actual valid cached street-photo files in the selected chunk area.
+    if chunks:
+        for file in sorted(photos.root().glob("*.json")):
+            if photos.ID.fullmatch(file.stem):
+                meta=photos.cached(file.stem,{"chunks":chunks})
+                if meta:
+                    candidates.setdefault(file.stem,{"id":file.stem,
+                        "captured_at":meta.get("captured_at"),"url":meta["source"],"buildings":[]})
     for key, entry in candidates.items():
         meta = photos.cached(key, None)
         entry["downloaded"] = bool(meta)

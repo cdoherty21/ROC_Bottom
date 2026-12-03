@@ -36,7 +36,8 @@ function tile(title,detail,link,image){
 }
 function gallery(){
   const kind=$('image-kind').value,items=data.images.filter(i=>!kind||i.kind===kind);
-  $('image-count').textContent=items.length+' saved images';
+  const street=data.images.filter(i=>i.kind==='Mapillary source photo').length,aerial=data.images.filter(i=>i.kind==='Aerial photo').length;
+  $('image-count').textContent=items.length+' displayed · '+street+' saved Mapillary street photos · '+aerial+' NYS aerial photos';
   $('image-gallery').replaceChildren(...items.map(i=>tile(i.name,i.kind+' · '+(i.bytes/1024).toFixed(0)+' KiB · '+i.credit+(i.current===false?' · older snapshot':''),i.url,i.url)));
 }
 function refs(){

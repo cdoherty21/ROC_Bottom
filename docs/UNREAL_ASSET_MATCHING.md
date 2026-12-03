@@ -17,8 +17,7 @@ missing image attempts, and observes existing photo job state and disk limits.
 Rate limit/access errors fall back to cached photos. Offline mode ROC_VISUAL_OFFLINE=1
 prevents acquisition. Cache selection is bounded to 128 photos and 200 buildings.
 The existing wall orientation, camera pose and mapped-wall occlusion checks rank
-views. Calibrated lower-wall crops provide actual pixels; unsupported camera
-types, out-of-frame projections and ambiguous/missing data are skipped.
+views. Calibrated lower-wall crops provide actual pixels. Partial in-frame projected views are also accepted; if calibration is missing, a tightly forward-facing non-panoramic image may supply a lower-confidence heading-based crop. The report records the method; ambiguous views, unsupported panoramas and mapped-wall occlusions remain excluded. Cars, people and moderate blur are not standalone reference rejection rules.
 Camera height is assumed, and trees, vehicles and lighting can affect the match.
 Source IDs, dates, creator, license and hash remain local.
 
