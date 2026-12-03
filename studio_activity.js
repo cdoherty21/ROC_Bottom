@@ -4,7 +4,7 @@
   const activeStates=new Set(['starting','running','waiting to retry','paused']);
   function describe(data){
     const rows=[];
-    for(const [key,title] of [['world','World job'],['photos','Images'],['development','Development'],['audit','Audit']]){
+    for(const [key,title] of [['world','World job'],['photos','Images'],['development','Development'],['audit','Audit'],['unreal','Unreal']]){
       const j=data[key]||{},state=j.state||'idle';
       if(state==='idle')continue;
       let label=({starting:'Starting',running:'Working',paused:'Paused','waiting to retry':'Waiting to retry',complete:'Completed',review_required:'Pass finished — review required',needs_attention:'Needs attention',failed:'Failed',interrupted:'Interrupted',cancelled:'Cancelled'})[state]||state;
@@ -12,7 +12,7 @@
       if(key==='audit'&&state==='complete'&&checks.some(c=>c.state==='fail'))label='Finished — failed checks';
       else if(key==='audit'&&state==='complete'&&checks.some(c=>['warn','skip'].includes(c.state)))label='Finished — warnings or skipped checks';
       const active=activeStates.has(state);
-      const stage=j.stage||j.phase||'';
+      const stage=j.stage||j.phase||j.message||'';
       const percent=key==='audit'||!(j.total>0)||!Number.isFinite(j.done)?null:Math.min(100,Math.max(0,100*j.done/j.total));
       const count=key==='audit'?checks.length+' checks reported':j.total>0&&key!=='world'?j.done+'/'+j.total+' processed':'';
       const detail=[stage,count,percent!=null&&key==='world'?percent.toFixed(1)+'%':'',j.target||'',j.error||'',j.errors?.length?j.errors.length+' errors':'',j.warnings?.length?j.warnings.length+' warnings':''].filter(Boolean).join(' · ');
@@ -46,3 +46,4 @@
   window.addEventListener('beforeunload',e=>{if(busy||!known){e.preventDefault();e.returnValue='';}});
   poll();
 })();
+

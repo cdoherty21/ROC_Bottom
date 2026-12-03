@@ -17,7 +17,7 @@ import unreal
 HERE = os.path.dirname(os.path.abspath(__file__))
 manifest = json.load(open(os.path.join(HERE, 'manifest.json'), encoding='utf-8'))
 AREA = manifest['area'].replace(':', '_').replace('place-', 'Place_')
-DEST = f'/Game/ROCBottom/{AREA}'
+DEST = os.environ.get('ROC_UNREAL_ASSET_DEST') or f'/Game/ROCBottom/{AREA}'
 assets = unreal.EditorAssetLibrary
 
 
@@ -64,20 +64,25 @@ def spawn(mesh, location):
 def main():
     chunks = manifest['chunks']
     placed = 0
+    strict = bool(os.environ.get("ROC_UNREAL_ASSET_DEST"))
     with unreal.ScopedSlowTask(len(chunks), f'Importing ROC Bottom: {manifest["label"]}') as slow:
-        slow.make_dialog(True)
+        if not strict:
+            slow.make_dialog(True)
         for ch in chunks:
             if slow.should_cancel():
                 break
             slow.enter_progress_frame(1, ch['id'])
             fbx = os.path.join(HERE, ch['fbx'])
             if not os.path.isfile(fbx):
+                if strict:
+                    raise RuntimeError(f'Missing FBX: {ch["id"]}')
                 unreal.log_warning(f'Missing {fbx}; run the ROC Studio export with Blender installed.')
                 continue
             dest = f'{DEST}/{ch["fbx"][:-4]}'
             paths = import_fbx(fbx, dest) if not assets.does_directory_have_assets(dest) else assets.list_assets(dest, recursive=False)
             x, y = ch['origin_m']
             location = unreal.Vector(x * 100.0, -y * 100.0, 0.0)
+            count = 0
             for p in paths:
                 mesh = assets.load_asset(p.split('.')[0])
                 if not isinstance(mesh, unreal.StaticMesh):
@@ -88,8 +93,13 @@ def main():
                 assets.save_loaded_asset(mesh)
                 if spawn(mesh, location):
                     placed += 1
+                    count += 1
+            if strict and not count:
+                raise RuntimeError(f'No meshes imported for {ch["id"]}')
     unreal.log(f'ROC Bottom: placed {placed} meshes for {manifest["label"]} under {DEST}. '
                f'Aerial photos are a local reference copy; do not ship them in a game build.')
 
 
-main()
+if __name__ == "__main__":
+    main()
+

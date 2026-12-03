@@ -55,12 +55,14 @@ def main():
             pawn.set_folder_path("ROCBottom/Playtest")
             pawn.set_editor_property("tags", [unreal.Name(tag)])
         pawn.set_editor_property("auto_possess_player", unreal.AutoReceiveInput.PLAYER0)
-        subsystem.set_selected_level_actors([pawn])
-        editor.set_level_viewport_camera_info(
-            start + unreal.Vector(-1200, 0, 800),
-            unreal.Rotator(pitch=-20, yaw=0, roll=0))
+        if not os.environ.get("ROC_UNREAL_ASSET_DEST"):
+            subsystem.set_selected_level_actors([pawn])
+            editor.set_level_viewport_camera_info(
+                start + unreal.Vector(-1200, 0, 800),
+                unreal.Rotator(pitch=-20, yaw=0, roll=0))
     unreal.log("ROC Bottom: native Liberty Pole character placed. Save and Play to test actual exported terrain and buildings.")
 
 
 if __name__ == "__main__":
     main()
+

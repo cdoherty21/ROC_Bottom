@@ -92,6 +92,18 @@ body:has(#workspace-full:checked) .focus-only{display:none!important}
     </section>
     <section class="pane" id="pane-play" role="tabpanel" aria-labelledby="tab-play" hidden>
       <h2>Play &amp; inspect</h2>
+      <div class="card">
+        <h3>Unreal Engine · Liberty Pole</h3>
+        <p class="muted">Build a local third-person level from approved ROC Engine chunks. Open your saved Cesium visualization separately.</p>
+        <p id="unreal-project" class="muted">Finding Unreal…</p>
+        <p id="unreal-status" role="status" aria-live="polite"></p>
+        <button id="unreal-build" class="primary wide" disabled>Build in Unreal</button>
+        <button id="unreal-play" class="primary wide" disabled>Play ROC Bottom (Unreal)</button>
+        <button id="unreal-edit" class="wide" disabled>Open generated level in Unreal</button>
+        <button id="unreal-preview" class="wide" disabled>Open Cesium preview</button>
+        <button id="unreal-play_preview" class="wide" disabled>Play Cesium preview (online)</button>
+        <p class="muted">Save and close Unreal before starting these actions. Each successful build preserves prior levels and can be launched without internet.</p>
+      </div>
       <div class="card"><h3>Liberty Pole · Main game start</h3><p class="muted">Third-person walking test in downtown Rochester with real LiDAR building heights, terrain, trees and aerial photos (offers the one-time download if needed).</p><button id="play-3d" class="primary wide" disabled>Play from Liberty Pole</button></div>
       <div class="card advanced-only"><h3>Classic 2D street test (old top-down view)</h3><p class="muted">The original flat top-down prototype for driving and errands. For the new 3D look use Launch 3D downtown.</p><button id="launch-world" class="wide" disabled>Open classic 2D test</button></div>
     </section>
@@ -128,4 +140,6 @@ $('job-indicator').onclick=()=>showPane('jobs');$('focus-assets').onclick=()=>sh
 <script src="/region_map.js"></script>
 <script src="/studio_activity.js"></script>
 <script src="/world_panel.js"></script>
+<script src="/unreal_panel.js"></script>
 </body></html>
+

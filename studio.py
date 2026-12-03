@@ -29,6 +29,7 @@ import world_development
 import world_reconstruction
 from tools import asset_sources
 import world_export as exporter
+import unreal_bridge
 import subprocess
 import sys
 import time
@@ -177,9 +178,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_data((ROOT/"studio_workbench.js").read_bytes(), mime="application/javascript; charset=utf-8")
             if path == "/studio_activity.js":
                 return self.send_data((ROOT/"studio_activity.js").read_bytes(), mime="application/javascript; charset=utf-8")
+            if path == "/unreal_panel.js":
+                return self.send_data((ROOT/"unreal_panel.js").read_bytes(), mime="application/javascript; charset=utf-8")
+            if path == "/api/unreal/status":
+                return self.send_data(unreal_bridge.status())
             if path == "/api/studio/activity":
                 return self.send_data({"world":jobs.status(),"photos":world_photo_cache.status(),
-                                       "development":world_reconstruction.status(),"audit":studio_audit.status()})
+                                       "development":world_reconstruction.status(),"audit":studio_audit.status(),"unreal":unreal_bridge.status()})
             if path == "/api/studio/inventory":
                 focus = parse_qs(urlsplit(self.path).query).get("scope",["spawn"])[0] != "downtown"
                 return self.send_data(studio_inventory.inventory(focus))
@@ -335,6 +340,23 @@ class Handler(BaseHTTPRequestHandler):
         route = urlsplit(self.path).path
         if studio_launcher.update_pending(store.ROOT):
             return self.send_data({"error":"Studio is updating and restarting. Wait for it to reconnect before starting another operation."},409)
+        if unreal_bridge.busy():
+            return self.send_data({"error":"Finish the Unreal build before changing world data or restarting Studio."},409)
+        if route == "/api/unreal/action":
+            if origin != "http://" + host or self.headers.get("Content-Type") != "application/json":
+                return self.send_data({"error":"Local origin required"},403)
+            if jobs.worker_alive() or studio_audit.status()["state"] == "running" or world_photo_cache.status()["state"] == "running" or world_reconstruction.status()["state"] == "running":
+                return self.send_data({"error":"Finish active Studio jobs before opening or building Unreal."},409)
+            try:
+                length = int(self.headers.get("Content-Length","0"))
+                if not 0 < length <= 256:
+                    raise ValueError("Invalid Unreal action.")
+                body = json.loads(self.rfile.read(length))
+                if not isinstance(body,dict) or set(body) != {"action"} or body["action"] not in ("build","play","edit","preview","play_preview"):
+                    raise ValueError("Invalid Unreal action.")
+                return self.send_data(unreal_bridge.start(body["action"]),202)
+            except (ValueError,TypeError,OSError,subprocess.SubprocessError) as exc:
+                return self.send_data({"error":str(exc)},409)
         if route in ("/api/studio/reconstruction/start", "/api/studio/reconstruction/approve", "/api/studio/reconstruction/retry"):
             if origin != "http://" + host or self.headers.get("Content-Type") != "application/json":
                 return self.send_data({"error":"Local origin required"},403)
@@ -659,6 +681,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
 
 

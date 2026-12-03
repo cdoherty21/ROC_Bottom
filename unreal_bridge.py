@@ -1,0 +1,244 @@
+"""Local ROC Studio -> Unreal Editor automation for the approved Liberty Pole scope."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import threading
+import uuid
+
+import world_store as store
+import world_development as development
+import world_export as exporter
+import world_detail as detail
+import world_facades as facades
+from downloader import atomic_write
+
+APP = Path(__file__).resolve().parent
+LOCK = threading.RLock()
+STATE = {"state": "idle", "message": ""}
+PROCESS = None
+NO_WINDOW = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+
+
+def root():
+    return store.ROOT / "unreal-builds"
+
+
+def project_path():
+    override = os.environ.get("ROC_UNREAL_PROJECT")
+    candidates = [Path(override)] if override else [
+        Path.home() / "Documents" / "Unreal Projects" / "ROC_Bottom" / "ROC_Bottom.uproject",
+        Path.home() / "OneDrive" / "Documents" / "Unreal Projects" / "ROC_Bottom" / "ROC_Bottom.uproject",
+    ]
+    return next((p.resolve() for p in candidates if p.is_file() and p.suffix.lower() == ".uproject"), None)
+
+
+def editor_path(project):
+    override = os.environ.get("ROC_UNREAL_EDITOR")
+    if override:
+        p = Path(override)
+        return p.resolve() if p.is_file() else None
+    if not project:
+        return None
+    association = json.loads(project.read_text(encoding="utf-8-sig")).get("EngineAssociation", "")
+    if association and not all(c.isdigit() or c == "." for c in association):
+        return None
+    if os.name == "nt":
+        base = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Epic Games"
+        folders = sorted(base.glob("UE_*"), reverse=True)
+        installed = Path(os.environ.get("ProgramData", r"C:\ProgramData")) / "Epic" / "UnrealEngineLauncher" / "LauncherInstalled.dat"
+        try:
+            entries = json.loads(installed.read_text(encoding="utf-8-sig"))["InstallationList"]
+            folders += [Path(entry["InstallLocation"]) for entry in entries
+                        if entry.get("AppName", "") == "UE_" + association and entry.get("InstallLocation")]
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        for folder in folders:
+            if association and folder.name.startswith("UE_") and folder.name.removeprefix("UE_") != ".".join(association.split(".")[:2]):
+                continue
+            exe = folder / "Engine" / "Binaries" / "Win64" / "UnrealEditor.exe"
+            if exe.is_file():
+                return exe
+    return None
+
+
+def latest(project):
+    try:
+        data = json.loads((root() / "latest.json").read_text(encoding="utf-8"))
+        if data["project"] != str(project) or not data["map"].startswith("/Game/ROCGenerated/"):
+            return None
+        if not (project.parent / "Content" / (data["map"].removeprefix("/Game/") + ".umap")).is_file():
+            return None
+        return data
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def preview_map(project):
+    for name in ("ROC_Downtown_Preview", "ROC_Bottom"):
+        if (project.parent / "Content" / (name + ".umap")).is_file():
+            return "/Game/" + name
+    return None
+
+
+def status():
+    with LOCK:
+        project = project_path()
+        try:
+            editor = editor_path(project)
+        except (OSError, ValueError):
+            editor = None
+        active = bool(PROCESS and PROCESS.poll() is None)
+        return {**STATE, "project": str(project) if project else None,
+                "editor": str(editor) if editor else None,
+                "last": latest(project) if project else None,
+                "preview": preview_map(project) if project else None,
+                "process_running": active}
+
+
+def busy():
+    with LOCK:
+        return STATE["state"] == "running"
+
+
+def update(message):
+    with LOCK:
+        STATE["message"] = message
+
+
+def require_editor_closed():
+    if os.name != "nt":
+        return
+    result = subprocess.run(["tasklist", "/FO", "CSV", "/NH"],
+                            capture_output=True, text=True, timeout=10, creationflags=NO_WINDOW)
+    if result.returncode:
+        raise ValueError("Could not check Unreal processes. Close Unreal and try again.")
+    if any(name in result.stdout.lower() for name in ('"unrealeditor.exe"', '"unrealeditor-cmd.exe"')):
+        raise ValueError("Save your work and close Unreal before building or launching.")
+
+
+def prepare(scope, folder):
+    """Use approved local textures and scoped native geometry. Never fetch Google tiles."""
+    chunks = scope["active"]["chunks"]
+    pkg = exporter.collect("downtown", lambda name, *_: update(name), chunk_ids=chunks)
+    if pkg["snapshot"] != scope["snapshot"] or set(pkg["chunks"]) != set(chunks):
+        raise ValueError("The active world changed or selected chunks are unavailable.")
+    catalog = facades.catalog()
+    records = catalog.get("buildings", {}) if catalog.get("snapshot") == pkg["snapshot"] else {}
+    # Restrict existing ownership to the approved chunks; reconstruct missing records locally.
+    bounded = {}
+    for fid, solid in pkg["solids"].items():
+        membership = [cid for cid, info in pkg["per_chunk"].items() if fid in info["features"]]
+        if not membership:
+            continue
+        rec = records.get(fid, {})
+        owner = rec.get("owner_chunk")
+        if owner not in membership:
+            owner = exporter.buildings.owner(solid["poly"], pkg["size"], membership)
+        record = {"facade_status": "estimated", "references": [], "height_source": solid["src"],
+                  "name": solid["name"]}
+        record.update(rec)
+        bounded[fid] = dict(record, id=fid, asset_id="ROC_" + fid, owner_chunk=owner)
+    pkg["building_catalog"] = {"buildings": bounded}
+    for name in ("blender", "textures", "ue5"):
+        (folder / name).mkdir(parents=True, exist_ok=True)
+    ortho = exporter.write_textures(pkg, folder / "textures")
+    input_path = folder / "blender" / "input.json"
+    exporter.blender_input(pkg, ortho, folder / "textures", input_path)
+    report = exporter.run_blender(folder, pkg, lambda name, *_: update(name))
+    if report.get("status") != "ok":
+        raise ValueError("Blender export failed. Check that Blender is installed.")
+    spawn = exporter.playtest_spawn(input_path, store.project(*detail.SPAWN))
+    if not spawn:
+        raise ValueError("The selected chunks do not contain the Liberty Pole spawn.")
+    ue = folder / "ue5"
+    manifest = {"area": "downtown", "label": "Liberty Pole", "snapshot": pkg["snapshot"],
+                "playtest_spawn": spawn, "chunks": []}
+    for cid in chunks:
+        size, x, y = map(int, cid.split(":"))
+        fbx = cid.replace(":", "_").replace("-", "m") + ".fbx"
+        if not (ue / fbx).is_file():
+            raise ValueError("Blender did not create FBX for " + cid)
+        manifest["chunks"].append({"id": cid, "fbx": fbx, "origin_m": [x * size, y * size]})
+    atomic_write(ue / "manifest.json", json.dumps(manifest).encode())
+    for script in ("roc_import_ue5.py", "roc_native_playtest.py"):
+        shutil.copyfile(APP / "tools" / script, ue / script)
+    return ue
+
+
+def work(project, editor, scope, build_id):
+    global PROCESS
+    folder = root() / build_id
+    map_path = "/Game/ROCGenerated/" + build_id + "/LibertyPole"
+    try:
+        with store.exclusive_build():
+            store.ensure_space(512 * 1024**2)
+            if shutil.disk_usage(project.parent).free < 1024**3:
+                raise ValueError("Free at least 1 GB on the Unreal project drive before building.")
+            ue = prepare(scope, folder)
+            require_editor_closed()
+            update("Importing into Unreal and saving a new level")
+            env = dict(os.environ, ROC_UNREAL_INPUT=str(ue), ROC_UNREAL_MAP=map_path,
+                       ROC_UNREAL_ASSET_DEST="/Game/ROCGenerated/" + build_id + "/Assets")
+            cmd_editor = editor.with_name("UnrealEditor-Cmd.exe")
+            if not cmd_editor.is_file():
+                raise ValueError("UnrealEditor-Cmd.exe is missing from the engine installation.")
+            log = folder / "unreal.log"
+            with log.open("wb") as out:
+                process = subprocess.Popen([str(cmd_editor), str(project), "-run=pythonscript",
+                    "-script=" + str(APP / "tools" / "roc_build_unreal.py"), "-unattended",
+                    "-nop4", "-nosplash", "-NullRHI"], env=env,
+                    stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, creationflags=NO_WINDOW)
+                with LOCK:
+                    PROCESS = process
+                code = process.wait()
+            success = ue / "unreal-success.json"
+            if code or not success.is_file() or json.loads(success.read_text())["map"] != map_path:
+                raise ValueError("Unreal build failed. Read " + str(log))
+            if not (project.parent / "Content" / (map_path.removeprefix("/Game/") + ".umap")).is_file():
+                raise ValueError("Unreal did not save the generated map. Read " + str(log))
+            atomic_write(root() / "latest.json", json.dumps({"project": str(project), "map": map_path,
+                         "snapshot": scope["snapshot"], "revision": scope["revision"], "chunks": scope["active"]["chunks"],
+                         "log": str(log)}).encode())
+        with LOCK:
+            STATE.update(state="complete", message="Unreal level built. Ready to play.")
+    except Exception as exc:
+        with LOCK:
+            STATE.update(state="failed", message=str(exc)[:600])
+    finally:
+        with LOCK:
+            PROCESS = None
+
+
+def start(action):
+    global PROCESS
+    with LOCK:
+        if busy() or (PROCESS and PROCESS.poll() is None):
+            raise ValueError("An Unreal operation is already running.")
+        project = project_path()
+        editor = editor_path(project)
+        if not project or not editor:
+            raise ValueError("Unreal project or editor not found. See Settings / Unreal setup in the README.")
+        require_editor_closed()
+        if action == "build":
+            scope = development.current()
+            if not scope.get("active") or scope["active"]["mode"] != "spawn":
+                raise ValueError("Select the Liberty Pole development area first.")
+            STATE.update(state="running", message="Preparing approved Liberty Pole chunks")
+            build_id = "Build_" + uuid.uuid4().hex[:12]
+            threading.Thread(target=work, args=(project, editor, scope, build_id), daemon=True).start()
+        elif action in ("play", "edit", "preview", "play_preview"):
+            data = latest(project)
+            map_path = preview_map(project) if action in ("preview", "play_preview") else data["map"] if data else None
+            if not map_path:
+                raise ValueError("Save your Cesium preview level or build the native game first.")
+            args = [str(editor), str(project), map_path]
+            if action in ("play", "play_preview"):
+                args += ["-game", "-windowed", "-ResX=1280", "-ResY=720"]
+            PROCESS = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                       stderr=subprocess.DEVNULL)
+            STATE.update(state="complete", message="Unreal launched in a separate window.")
+        else:
+            raise ValueError("Unknown Unreal action.")
+    return status()

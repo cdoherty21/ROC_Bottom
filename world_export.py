@@ -170,13 +170,15 @@ def style_for(f, height):
     return ('brick', 'brick', 'stone', 'concrete')[h % 4]
 
 
-def collect(area, progress=lambda *a: None):
+def collect(area, progress=lambda *a: None, chunk_ids=None):
     from shapely.geometry import shape, Polygon, box, mapping
     from shapely.geometry.polygon import orient
     snapshot = store.active()
     if not snapshot:
         raise ValueError('Build the world first (Jobs > Build / update world).')
     chunks, label = area_chunks(area)
+    if chunk_ids is not None:
+        chunks = list(chunk_ids)
     meta = store.manifest(snapshot)
     have = {c['id'] for c in meta['chunks']}
     chunks = [c for c in chunks if c in have]
@@ -590,4 +592,5 @@ Rights: OpenStreetMap geometry is ODbL. The aerial photos are a local reference 
 do not distribute them or ship them in a game build until their rights are reviewed.
 Facades are procedural placeholders.
 """
+
 
