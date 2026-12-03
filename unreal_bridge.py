@@ -14,6 +14,7 @@ import world_export as exporter
 import world_detail as detail
 import world_facades as facades
 import world_asset_match
+import world_visual_match
 from downloader import atomic_write
 
 APP = Path(__file__).resolve().parent
@@ -195,7 +196,7 @@ def stage_retry(source, folder):
         except OSError:
             shutil.copy2(source / name, ue / name)
     atomic_write(ue / "manifest.json", json.dumps(manifest).encode())
-    for script in ("roc_import_ue5.py", "roc_native_playtest.py", "roc_asset_match.py"):
+    for script in ("roc_import_ue5.py", "roc_native_playtest.py", "roc_asset_match.py", "roc_visual_features.py"):
         shutil.copyfile(APP / "tools" / script, ue / script)
     return ue
 
@@ -272,6 +273,11 @@ def prepare(scope, folder):
     input_path = folder / "blender" / "input.json"
     blender_data = exporter.blender_input(pkg, ortho, folder / "textures", input_path)
     matching = world_asset_match.manifest(pkg, blender_data, exporter.buildings.landmark)
+    update("Matching saved Mapillary street photos to building facades")
+    try:
+        matching["visual_summary"] = world_visual_match.enrich(matching, blender_data, scope, update)
+    except Exception:
+        matching["visual_summary"] = {"warnings":["Visual references unavailable; using existing matcher."]}
     report = exporter.run_blender(folder, pkg, lambda name, *_: update(name))
     if report.get("status") != "ok":
         raise ValueError("Blender export failed. Check that Blender is installed.")
@@ -288,7 +294,7 @@ def prepare(scope, folder):
             raise ValueError("Blender did not create FBX for " + cid)
         manifest["chunks"].append({"id": cid, "fbx": fbx, "origin_m": [x * size, y * size]})
     atomic_write(ue / "manifest.json", json.dumps(manifest).encode())
-    for script in ("roc_import_ue5.py", "roc_native_playtest.py", "roc_asset_match.py"):
+    for script in ("roc_import_ue5.py", "roc_native_playtest.py", "roc_asset_match.py", "roc_visual_features.py"):
         shutil.copyfile(APP / "tools" / script, ue / script)
     return ue
 
@@ -306,7 +312,9 @@ def work(project, editor, scope, build_id, source=None):
             require_editor_closed()
             update("Opening Unreal Editor to place meshes and save the new level")
             env = dict(os.environ, ROC_UNREAL_INPUT=str(ue), ROC_UNREAL_MAP=map_path,
-                       ROC_UNREAL_ASSET_DEST="/Game/ROCGenerated/" + build_id + "/Assets")
+                       ROC_UNREAL_ASSET_DEST="/Game/ROCGenerated/" + build_id + "/Assets",
+                       ROC_VISUAL_PYTHON=sys.executable, ROC_VISUAL_ROOT=str(store.ROOT / "visual-match"),
+                       ROC_VISUAL_PROJECT=str(project.parent))
             cmd_editor = editor.with_name("UnrealEditor-Cmd.exe")
             if not cmd_editor.is_file():
                 raise ValueError("UnrealEditor-Cmd.exe is missing from the engine installation.")
@@ -335,7 +343,9 @@ def work(project, editor, scope, build_id, source=None):
         except (OSError, ValueError, TypeError):
             counts = {}
         matched = counts.get("prefab_match", 0) + counts.get("material_match", 0)
-        message = f"Unreal level built. {matched} asset matches; visual review pending."
+        visual = counts.get("photo_prefab_match", 0) + counts.get("photo_material_match", 0)
+        matched += visual
+        message = f"Unreal level built. {matched} asset matches ({visual} photo-guided); visual review pending."
         if not matched:
             message += " Add compatible free assets to the project and rebuild."
         with LOCK:

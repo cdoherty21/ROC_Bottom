@@ -1,53 +1,64 @@
-# Asset-first Liberty Pole playtest
+# Mapillary-guided asset matching
 
-The owner chose realistic approximations from existing free Unreal assets instead of
-reconstructing every real building. Keep the existing geographic snapshot, spawn,
-roads, terrain, collision and reviewed imagery. No paid services or downloads by code.
+Follow [README](../README.md) for the only normal workflow. This document describes
+the implementation and limitations.
 
-## Once per Unreal project
+## Local asset setup
+Claim [City Sample Buildings](https://www.fab.com/listings/008fe959-5511-428e-93bd-f99b1179f6d5)
+or install other licensed assets in the connected project. Recognized folders:
+CitySample, CitySampleBuildings, Megascans, Quixel, ROCAssetLibrary. Move assets
+using the Unreal Content Browser, never File Explorer. No assets are bundled,
+purchased or downloaded by the matcher. A modular pack may have no complete prefab.
 
-In Epic Games Launcher/Fab, claim the free City Sample Buildings pack:
-https://www.fab.com/listings/008fe959-5511-428e-93bd-f99b1179f6d5
-Add it to the connected ROC Bottom Unreal project. If its assets use an unfamiliar
-folder name, migrate or move compatible licensed assets into Content/ROCAssetLibrary
-using the Unreal Content Browser (never move uassets in File Explorer). The matcher
-also recognizes CitySample, CitySampleBuildings, Megascans and Quixel folders.
-The pack contains modules, not necessarily complete building prefabs.
-No assets are bundled by ROC or fetched automatically. Keep source/license records
-and only install assets whose license allows this project.
+## Photo guidance
+Each native Build reuses valid hashed cached Mapillary photos within the selected
+chunks, uses the existing token for at most two missing chunk searches and 12
+missing image attempts, and observes existing photo job state and disk limits.
+Rate limit/access errors fall back to cached photos. Offline mode ROC_VISUAL_OFFLINE=1
+prevents acquisition. Cache selection is bounded to 128 photos and 200 buildings.
+The existing wall orientation, camera pose and mapped-wall occlusion checks rank
+views. Calibrated lower-wall crops provide actual pixels; unsupported camera
+types, out-of-frame projections and ambiguous/missing data are skipped.
+Camera height is assumed, and trees, vehicles and lighting can affect the match.
+Source IDs, dates, creator, license and hash remain local.
 
-## Normal workflow
+Default visual comparison uses color histograms and directional texture features.
+It is computer vision, not a trained semantic model. Optionally install torch and
+open_clip_torch into Studio Python yourself and set ROC_OPENCLIP_CHECKPOINT to an
+existing local compatible checkpoint (ROC_OPENCLIP_ARCH defaults to ViT-B-32).
+No model is downloaded by this code. Missing packages/model errors fall back to
+pixel features. Cached descriptors are model-specific and do not become textures.
 
-1. Update and restart ROC Studio. Keep Liberty Pole selected.
-2. Save and close Unreal. Play → Unreal Engine · Liberty Pole → Build in Unreal.
-3. Play the new generated level. Inspect the spawn and nearby buildings.
-4. For troubleshooting, inspect the local build's ue5/asset-matching.json and unreal.log.
-   The Studio completion message reports actual matches, not photorealism.
+## Unreal matching
+Existing geometry and evidence safeguards apply before visual ranking. Complete
+prefabs must pass the existing rectangular footprint and measured-height gates
+and ±15% dimension checks. When the style is estimated, candidates from other
+known style categories may be compared. Original geographic shell retains collision.
+When prefab matching is not possible, material selection retains original geometry.
 
-The matcher uses local asset registry class/name information and OSM building material
-tags when present. For estimated buildings it tries compatible full-building static
-meshes only for simple rectangular footprints with LiDAR heights, no named landmark,
-no reviewed photos/scans, and no known roof profile. Reject dimensions outside ±15%;
-align pivot, orientation and ground height. Retain the geographic shell as collision.
-If no compatible prefab exists, try an existing facade material on the original mesh.
-If no suitable material exists, retain the original. Verified/reviewed assets are
-preserved. Asset files are never modified. Rebuilds produce new maps, leaving the
-previous playable map intact. Set ROC_ASSET_MATCH=0 before launching Studio to disable
-matching for a troubleshooting build. A legacy retry stage without a matching manifest is
-rebuilt once instead of silently bypassing matching.
+Visual candidate features come from actual exported base-color texture pixels
+when the Unreal version exposes supported export APIs. Up to 48 texture analyses
+per build; cached texture descriptors are reused using local asset file metadata.
+For better comparisons, optionally save a facade-facing PNG of a local asset in
+the Unreal project's Saved/ROCAssetPreviews/<SHA256 of exact Unreal object path>.png.
+No external visual assets are needed for this optional preview path. The matcher
+does not automatically render every candidate, and a material texture is not
+equivalent to a building's visual silhouette. Unsupported exporters or missing
+textures fall back to the existing name/style/size matcher. Source assets are
+never modified. No raw Mapillary pixels are copied to the generated map by
+this matching process.
 
-Matching is heuristic, not AI vision; existing asset names may be ambiguous, material
-UVs may need manual tuning and a rectangular bounding box does not prove that a
-prefab's silhouette is correct. Modular mesh assembly, color matching from photos,
-automatic asset pack installation, PCG graph generation and vegetation replacement
-are NOT implemented in this change. The report distinguishes prefab matches, material
-matches, preserved evidence, unmatched meshes and fallbacks; all are visually
-unverified until reviewed in the real Unreal playtest. No claim of exact likeness.
+The report distinguishes photo_prefab_match, photo_material_match, prefab_match,
+material_match, preserved_evidence, unidentified_mesh and fallback. Scores
+are heuristic, not confidence percentages or proof of likeness.
+Automatic generalized modular mesh assembly, architectural semantic detection
+and exact color adaptation are not implemented in this revision. Existing
+Blender geometry plus material matching is the safe modular-pack fallback.
 
-## Acceptance
-
-Run Python and JavaScript regression suites; test the connected Unreal project on
-Windows, check report counts against the rendered scene, inspect collision and
-building alignment from street level, and compare appearance to authorized references.
-Do not expand before the owner approves the block. If no suitable asset is available,
-add compatible licensed assets rather than mislabeling the fallback as successful.
+## Validation
+Use the normal native Build after updating, then inspect ue5/asset-matching.json
+and the actual level. Verify geographic alignment, collision, original evidence,
+photo provenance and matched street views. No expansion until owner review.
+Automated synthetic tests do not validate live Mapillary or Unreal rendering.
+A legacy retry uses its existing manifest; run a fresh Build to collect visual
+evidence. ROC_ASSET_MATCH=0 disables matching for troubleshooting.

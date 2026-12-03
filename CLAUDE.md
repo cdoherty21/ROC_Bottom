@@ -1,6 +1,8 @@
-# ROC Bottom — Claude Code project instructions
-
+# ROC Bottom — Claude Code
 @AGENTS.md
-@docs/SPAWN_BLOCK_PHOTOREALISM.md
 
-The imported visual fidelity contract and active spawn-block task are mandatory. Prioritize the existing Liberty Pole starting block, actual permitted Mapillary photographs, building-specific reconstruction, and verified in-game appearance. Do not count placeholders or exported meshes as photorealism. If local execution or visual review is unavailable, report the blocker and preserve progress. Do not expand the scope until the benchmark is approved.
+Follow README.md for the current workflow. AGENTS.md governs all coding changes.
+The active target is the Liberty Pole asset-first native Unreal playtest, with
+Mapillary-guided matching of licensed local assets and safe fallback geometry.
+Exact photographic reconstruction is optional, not a prerequisite. Preserve
+the previous playable world; report tests actually run and pending visual review.

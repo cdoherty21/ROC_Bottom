@@ -4,6 +4,11 @@ Names and tags are heuristics, not photographic verification. No downloads, purc
 asset modifications or changes to the underlying world snapshot.
 """
 import json
+import hashlib
+import os
+import runpy
+import subprocess
+import tempfile
 import math
 import re
 from pathlib import Path
@@ -93,6 +98,12 @@ class Matcher:
         self.prefabs = {}
         self.errors = []
         self.cache = {}
+        self.visual_cache = {}
+        self.visual_budget = 48
+        self.visual_root = Path(os.environ.get("ROC_VISUAL_ROOT", str(self.folder / "visual-cache")))
+        self.preview_root = Path(os.environ.get("ROC_VISUAL_PROJECT", str(self.folder))) / "Saved" / "ROCAssetPreviews"
+        helper = self.folder / "roc_visual_features.py"
+        self.compare = runpy.run_path(str(helper))["compare"] if helper.is_file() else None
         try:
             # Registry listing only; load candidates lazily and never load every mesh.
             paths = sorted(p for p in self.lib.list_assets("/Game", recursive=True,
@@ -149,28 +160,157 @@ class Matcher:
             if record.get("rectangle"):
                 picked = self.place_prefab(actor, component, record)
                 if picked:
-                    result.update(status="prefab_match", asset=picked)
+                    visual = self.visual_score(record, picked)
+                    result.update(status="photo_prefab_match" if visual is not None else "prefab_match",
+                                  asset=picked, visual_score=visual,
+                                  references=[e["image_id"] for e in record.get("visual_evidence",[])])
                     return
             # Preserve exact mapped outline and collision; only the facade slot changes.
             for index in range(component.get_num_materials()):
                 old = component.get_material(index)
                 if not old or not old.get_name().lower().startswith("m_roc_facade_"):
                     continue
-                for p in self.materials.get(record["style"], [])[:24]:
+                for p in self.rank_materials(record):
                     material = self.load(p)
                     if isinstance(material, self.u.MaterialInterface):
                         component.set_material(index, material)
-                        result.update(status="material_match", asset=p)
+                        visual = self.visual_score(record, p)
+                        result.update(status="photo_material_match" if visual is not None else "material_match",
+                                      asset=p, visual_score=visual,
+                                      references=[e["image_id"] for e in record.get("visual_evidence",[])])
                         break
         except Exception as exc:
             result["error"] = str(exc)[:500]
             self.u.log_warning("ROC asset matching: " + str(exc))
 
+    def image_features(self, path):
+        python = os.environ.get("ROC_VISUAL_PYTHON")
+        if not python or not self.compare:
+            return None
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        helper = self.folder / "roc_visual_features.py"
+        try:
+            proc = subprocess.run([python, str(helper), str(path), str(self.visual_root/"images")],
+                                  capture_output=True, text=True, timeout=90, creationflags=flags)
+            return json.loads(proc.stdout) if proc.returncode == 0 else None
+        except Exception:
+            return None
+
+    def asset_features(self, path):
+        if path in self.visual_cache:
+            return self.visual_cache[path]
+        self.visual_cache[path]=[]
+        if self.visual_budget<=0 or not self.compare:
+            return []
+        # Optional facade-facing render(s), named by SHA256 of the exact object path.
+        # Otherwise extract actual base-color texture pixels through Unreal's exporter.
+        key=hashlib.sha256(path.encode()).hexdigest()
+        preview=self.preview_root/(key+".png")
+        if preview.is_file():
+            feature=self.image_features(preview)
+            if feature:
+                self.visual_cache[path]=[feature]
+                return [feature]
+        try:
+            asset=self.load(path)
+            mats=[]
+            if isinstance(asset,self.u.MaterialInterface):
+                mats=[asset]
+            elif isinstance(asset,self.u.StaticMesh):
+                mats=[s.material_interface for s in asset.get_editor_property("static_materials") if s.material_interface]
+            lib=self.u.MaterialEditingLibrary
+            get=getattr(lib,"get_material_used_textures",None) or getattr(lib,"get_used_textures",None)
+            if not get:
+                return []
+            textures={}
+            for mat in mats[:8]:
+                try:
+                    for tex in get(mat):
+                        if not isinstance(tex,self.u.Texture2D):
+                            continue
+                        n=words(tex.get_name())
+                        # Never compare normal/roughness/packed masks to street photos.
+                        if n.intersection({"normal","roughness","metallic","mask","orm","ao","opacity","n","r","m","arm","height","displacement"}):
+                            continue
+                        if not n.intersection({"albedo","diffuse","basecolor","color","base","bc","d","col"}):
+                            continue
+                        textures[tex.get_path_name()]=tex
+                except Exception:
+                    continue
+            for texpath,tex in sorted(textures.items())[:2]:
+                if self.visual_budget<=0:
+                    break
+                self.visual_budget-=1
+                # Cache against local uasset bytes metadata; never write source assets.
+                pkg=texpath.split(".")[0]
+                project=Path(os.environ.get("ROC_VISUAL_PROJECT",str(self.folder)))
+                local=project/"Content"/(pkg.removeprefix("/Game/")+".uasset")
+                stamp=""
+                if local.is_file():
+                    st=local.stat()
+                    stamp=str((st.st_size,st.st_mtime_ns))
+                model=os.environ.get("ROC_OPENCLIP_CHECKPOINT","")
+                if model and Path(model).is_file():
+                    ms=Path(model).stat()
+                    model+=str((ms.st_size,ms.st_mtime_ns,os.environ.get("ROC_OPENCLIP_ARCH","ViT-B-32")))
+                ck=hashlib.sha256((texpath+stamp+model+"v2").encode()).hexdigest()
+                cache=self.visual_root/"textures"/(ck+".json")
+                feature=None
+                if stamp and cache.is_file():
+                    try:
+                        feature=json.loads(cache.read_text(encoding="utf-8"))
+                    except (OSError,ValueError):
+                        pass
+                if not feature:
+                    with tempfile.TemporaryDirectory() as temp:
+                        out=Path(temp)/"color.png"
+                        task=self.u.AssetExportTask()
+                        task.object=tex
+                        task.filename=str(out)
+                        task.automated=True
+                        task.prompt=False
+                        task.replace_identical=True
+                        task.exporter=self.u.TextureExporterPNG()
+                        if self.u.Exporter.run_asset_export_task(task) and out.is_file():
+                            feature=self.image_features(out)
+                    if stamp and feature:
+                        cache.parent.mkdir(parents=True,exist_ok=True)
+                        tmp=cache.with_suffix(".tmp")
+                        tmp.write_text(json.dumps(feature),encoding="utf-8")
+                        tmp.replace(cache)
+                if feature:
+                    self.visual_cache[path].append(feature)
+        except Exception as exc:
+            if len(self.errors)<20:
+                self.errors.append("Visual asset feature unavailable: "+type(exc).__name__)
+        return self.visual_cache[path]
+
+    def visual_score(self, record, path):
+        refs=[e["features"] for e in record.get("visual_evidence",[]) if e.get("features")]
+        if not refs or not self.compare:
+            return None
+        return self.compare(refs,self.asset_features(path))
+
+    def rank_materials(self, record):
+        paths=self.materials.get(record["style"],[])[:24]
+        if not record.get("visual_evidence"):
+            return paths
+        if record.get("style_source")=="estimated":
+            paths=list(dict.fromkeys(paths+[p for s in STYLES for p in self.materials.get(s,[])[:8]]))
+        ranked=[]
+        for index,path in enumerate(paths):
+            score=self.visual_score(record,path)
+            ranked.append((score if score is not None else 2.0,index,path))
+        return [p for _,_,p in sorted(ranked)]
+
     def place_prefab(self, original, component, record):
         r = record["rectangle"]
         target = (r["width_cm"], r["depth_cm"], r["height_cm"])
         choices = []
-        for p in self.prefabs.get(record["style"], [])[:64]:
+        candidates = self.prefabs.get(record["style"], [])
+        if record.get("visual_evidence") and record.get("style_source") == "estimated":
+            candidates = list(dict.fromkeys(candidates + [p for s in STYLES for p in self.prefabs.get(s, [])]))
+        for p in candidates[:64]:
             try:
                 mesh = self.load(p)
                 if not isinstance(mesh, self.u.StaticMesh):
@@ -178,7 +318,9 @@ class Matcher:
                 lo, hi = bounds_of(mesh)
                 match = fit(target, tuple(b-a for a,b in zip(lo,hi)))
                 if match:
-                    choices.append((match[0], p, match, lo, hi))
+                    visual = self.visual_score(record, p)
+                    # Geometry is a hard gate. Visual evidence ranks only fitting candidates.
+                    choices.append((match[0] + (visual if visual is not None else 1.0) if record.get("visual_evidence") else match[0], p, match, lo, hi))
             except Exception:
                 continue
         if not choices:
@@ -223,7 +365,9 @@ class Matcher:
         report = {"schema": 1, "counts": counts, "buildings": rows,
                   "candidate_materials": sum(map(len, self.materials.values())),
                   "candidate_prefabs": sum(map(len, self.prefabs.values())),
-                  "errors": self.errors, "visual_review": "unverified"}
+                  "errors": self.errors, "visual_review": "unverified",
+                  "photo_guided": sum(r["status"].startswith("photo_") for r in rows),
+                  "visual_budget_remaining":self.visual_budget}
         temp = self.folder / "asset-matching.tmp"
         temp.write_text(json.dumps(report, indent=2), encoding="utf-8")
         temp.replace(self.folder / "asset-matching.json")
