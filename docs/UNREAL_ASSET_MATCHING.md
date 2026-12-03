@@ -32,7 +32,8 @@ align pivot, orientation and ground height. Retain the geographic shell as colli
 If no compatible prefab exists, try an existing facade material on the original mesh.
 If no suitable material exists, retain the original. Verified/reviewed assets are
 preserved. Asset files are never modified. Rebuilds produce new maps, leaving the
-previous playable map intact. A legacy retry stage without a matching manifest is
+previous playable map intact. Set ROC_ASSET_MATCH=0 before launching Studio to disable
+matching for a troubleshooting build. A legacy retry stage without a matching manifest is
 rebuilt once instead of silently bypassing matching.
 
 Matching is heuristic, not AI vision; existing asset names may be ambiguous, material

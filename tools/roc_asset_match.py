@@ -85,6 +85,9 @@ class Matcher:
         self.lib = unreal.EditorAssetLibrary
         self.folder = Path(folder)
         self.records = {r["asset_id"]: r for r in config["buildings"]}
+        self.normalized = {}
+        for key in self.records:
+            self.normalized.setdefault(re.sub(r"[^a-z0-9]", "", key.lower()), []).append(key)
         self.results = {}
         self.materials = {}
         self.prefabs = {}
@@ -94,10 +97,10 @@ class Matcher:
             # Registry listing only; load candidates lazily and never load every mesh.
             paths = sorted(p for p in self.lib.list_assets("/Game", recursive=True,
                            include_folder=False) if approved(p))
-            registry = unreal.AssetRegistryHelpers.get_asset_registry()
             for p in paths:
                 try:
-                    data = registry.get_asset_by_object_path(p)
+                    # EditorAssetLibrary resolves the string path across UE versions.
+                    data = self.lib.find_asset_data(p)
                     cls = str(data.asset_class_path.asset_name)
                     for style in STYLES:
                         if cls in ("Material", "MaterialInstanceConstant") and material_candidates([p], style):
@@ -119,7 +122,12 @@ class Matcher:
         if name in self.records:
             return name
         # FBX import may prefix the original object with the chunk filename.
-        matches = [key for key in self.records if name.endswith("_" + key)]
+        normalized = re.sub(r"[^a-z0-9]", "", name.lower())
+        matches = self.normalized.get(normalized, [])
+        if not matches:
+            # Require the ROC prefix; allow FBX chunk prefixes and sanitized punctuation.
+            matches = [key for token, keys in self.normalized.items()
+                       if normalized.endswith(token) for key in keys]
         return matches[0] if len(matches) == 1 else None
 
     def apply(self, actor, mesh):

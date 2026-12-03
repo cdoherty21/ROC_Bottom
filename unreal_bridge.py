@@ -168,7 +168,7 @@ def retry_source(scope):
             if (stage / "unreal-success.json").is_file():
                 continue
             manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
-            if scope.get("revision") and not manifest.get("asset_matching"):
+            if not manifest.get("asset_matching"):
                 continue  # old stages lack the appearance manifest; rebuild once
             if manifest.get("snapshot") != scope["snapshot"] or not manifest.get("playtest_spawn"):
                 continue
@@ -330,7 +330,10 @@ def work(project, editor, scope, build_id, source=None):
                          "snapshot": scope["snapshot"], "revision": scope["revision"], "chunks": scope["active"]["chunks"],
                          "log": str(log)}).encode())
         report_file = ue / "asset-matching.json"
-        counts = json.loads(report_file.read_text(encoding="utf-8")).get("counts", {}) if report_file.is_file() else {}
+        try:
+            counts = json.loads(report_file.read_text(encoding="utf-8")).get("counts", {})
+        except (OSError, ValueError, TypeError):
+            counts = {}
         matched = counts.get("prefab_match", 0) + counts.get("material_match", 0)
         message = f"Unreal level built. {matched} asset matches; visual review pending."
         if not matched:

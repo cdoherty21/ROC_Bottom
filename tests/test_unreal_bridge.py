@@ -40,7 +40,8 @@ class UnrealBridgeTests(unittest.TestCase):
             stage = folder / "Build_123" / "ue5"
             stage.mkdir(parents=True)
             manifest = {"snapshot":"snap", "playtest_spawn":{"position_cm":[0,0,0]},
-                        "chunks":[{"id":"256:-3:1","fbx":"256_m3_1.fbx"}]}
+                        "chunks":[{"id":"256:-3:1","fbx":"256_m3_1.fbx"}],
+                        "asset_matching":{"schema":1,"buildings":[]}}
             (stage / "manifest.json").write_text(json.dumps(manifest))
             (stage / "256_m3_1.fbx").write_bytes(b"fbx")
             scope = {"snapshot":"snap","active":{"mode":"spawn","chunks":["256:-3:1"]}}
@@ -49,6 +50,12 @@ class UnrealBridgeTests(unittest.TestCase):
                 result = bridge.stage_retry(stage, folder / "Build_retry")
                 self.assertEqual((result / "256_m3_1.fbx").read_bytes(), b"fbx")
                 self.assertTrue((result / "roc_import_ue5.py").is_file())
+                self.assertTrue((result / "roc_asset_match.py").is_file())
+                old = dict(manifest)
+                old.pop("asset_matching")
+                (stage / "manifest.json").write_text(json.dumps(old))
+                self.assertIsNone(bridge.retry_source(scope))
+                (stage / "manifest.json").write_text(json.dumps(manifest))
                 self.assertIsNone(bridge.retry_source(dict(scope, snapshot="other")))
                 (stage / "256_m3_1.fbx").unlink()
                 (result / "256_m3_1.fbx").unlink()

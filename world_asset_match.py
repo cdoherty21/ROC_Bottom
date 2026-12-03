@@ -40,7 +40,7 @@ def manifest(pkg, blender_data, landmark):
             feature = solid["feature"]
             tags = feature.get("tags") or {}
             material = MATERIALS.get(str(tags.get("building:material", "")).lower())
-            style = material or building["style"]
+            style = material or asset.get("style") or building["style"]
             special = bool(landmark(feature) or asset.get("landmark"))
             # Avoid replacing named structures, verified evidence, non-flat roofs,
             # and buildings for which no real height measurement exists.

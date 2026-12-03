@@ -76,7 +76,7 @@ def main():
     placed = 0
     strict = bool(os.environ.get("ROC_UNREAL_ASSET_DEST"))
     matcher = None
-    if strict and manifest.get("asset_matching"):
+    if strict and manifest.get("asset_matching") and os.environ.get("ROC_ASSET_MATCH", "1") != "0":
         module = runpy.run_path(os.path.join(HERE, "roc_asset_match.py"))
         matcher = module["Matcher"](unreal, manifest["asset_matching"], HERE)
     with unreal.ScopedSlowTask(len(chunks), f'Importing ROC Bottom: {manifest["label"]}') as slow:
