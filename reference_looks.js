@@ -108,10 +108,15 @@ export const BUILDINGS = {
   'osm-way-108282592': 'mint_glass',     // Five Star Bank Plaza (pale glass tower right of One East Avenue)
 };
 
-// Committed props: {kind: 'i_love_roc', x, y, heading} in game metres (x east, y north).
+// Committed props in game metres (x east, y north): {kind: 'i_love_roc', x, y, heading} or
+// {kind: 'street_sign', x, y, heading, name, oneway}. heading: the prop's reading direction (+x) points
+// along (cos heading, sin heading).
 export const PROPS = [
   // I ♥ ROC letters on the Parcel 5 lawn, facing East Main St / Andrew Langston Way (position estimated from the reference view).
   {kind: 'i_love_roc', x: -700, y: 499, heading: 2.84},
+  // Street-name blade + ONE WAY plate on the south-east corner of East Main St and Andrew Langston Way
+  // (position estimated from the reference view; the arrow points along the one-way, south-south-east).
+  {kind: 'street_sign', x: -687.5, y: 520, heading: -1.134, name: 'Andrew Langston Way', oneway: true},
 ];
 
 export const lookKey = f => String(f.asset_key || f.source_id || f.id || '').replace(/@.*$/, '').replace(/-part-\d+$/, '');

@@ -8,7 +8,10 @@ for (const [name, look] of Object.entries(LOOKS)) {
 }
 assert.ok(PICKABLE.length <= 9 && PICKABLE.every(k => LOOKS[k]));
 for (const [key, look] of Object.entries(BUILDINGS)) { assert.match(key, /^osm-/); assert.ok(LOOKS[look], key); }
-for (const p of PROPS) assert.ok(p.kind === 'i_love_roc' && Number.isFinite(p.x) && Number.isFinite(p.y));
+for (const p of PROPS) {
+  assert.ok(['i_love_roc', 'street_sign'].includes(p.kind) && Number.isFinite(p.x) && Number.isFinite(p.y), JSON.stringify(p));
+  if (p.kind === 'street_sign') assert.ok(typeof p.name === 'string' && p.name.length && Number.isFinite(p.heading));
+}
 assert.equal(lookKey({id: 'osm-way-12@256:1:0:3', source_id: 'osm-way-12'}), 'osm-way-12');
 assert.equal(lookKey({id: 'osm-way-12-part-2@256:1:0:0'}), 'osm-way-12');
 assert.equal(lookKey({asset_key: 'osm-relation-9', id: 'x'}), 'osm-relation-9');

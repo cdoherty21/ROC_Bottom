@@ -416,8 +416,8 @@ function buildChunk(id, features, d, streets) {
   if (streets) {
     const parking = new Builder(), bike = new Builder(), grass = new Builder();
     const plaza = new Builder();
-    const builders = {parking, sidewalk:walks, road:roads, white, yellow, bike, grass, plaza};
-    const lift = {parking:.12, sidewalk:.28, road:.16, white:.19, yellow:.19, bike:.18, grass:.07, plaza:.04};
+    const builders = {parking, sidewalk:walks, road:roads, white, yellow, bike, grass, plaza, crosswalk:white};
+    const lift = {parking:.12, sidewalk:.28, road:.16, white:.19, yellow:.19, bike:.18, grass:.07, plaza:.04, crosswalk:.195};
     const roadRings = streets.filter(s => s.kind === 'road').map(s => s.rings.map(r => r.map(([x, y]) => [x + x0, y + y0])));
     const onRoad = (x, y) => roadRings.some(([outer, ...holes]) => insideRing(x, y, outer) && !holes.some(h => insideRing(x, y, h)));
     // Parks whose lawns are mapped separately are paved between the lawns (e.g. Parcel 5); the
@@ -923,7 +923,7 @@ function offerDetail() {
 function signTexture() {
   // Royal-blue block letters with a red heart and the white city flower in the O, standing on the plinth.
   const c = document.createElement('canvas'); c.width = 1024; c.height = 256;
-  const g = c.getContext('2d'), blue = '#1d4cc0', font = '900 240px "Arial Black", Arial, sans-serif';
+  const g = c.getContext('2d'), blue = '#2253c9', font = '900 240px "Arial Black", Arial, sans-serif';
   g.font = font; g.textBaseline = 'alphabetic';
   const w = ch => g.measureText(ch).width, heart = 200, gap = 14;
   const total = w('I') + gap + heart + gap + w('R') + w('O') + w('C');
@@ -938,9 +938,12 @@ function signTexture() {
   g.fillStyle = blue; g.fillText('R', x, base); x += w('R');
   const ox = x + w('O') / 2; g.fillText('O', x, base); x += w('O');
   g.fillText('C', x, base);
-  g.fillStyle = '#ffffff';                                                  // flower emblem in the O
-  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; g.beginPath(); g.ellipse(ox + Math.cos(a) * 26, base - 88 + Math.sin(a) * 26, 22, 11, a, 0, Math.PI * 2); g.fill(); }
-  g.fillStyle = blue; g.beginPath(); g.arc(ox, base - 88, 14, 0, Math.PI * 2); g.fill();
+  const cy = base - 88;                                                    // white ring + city flower in the O
+  g.strokeStyle = '#ffffff'; g.lineWidth = 7; g.beginPath(); g.arc(ox, cy, 58, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = '#ffffff';
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + Math.PI / 8; g.beginPath(); g.ellipse(ox + Math.cos(a) * 27, cy + Math.sin(a) * 27, 20, 12, a, 0, Math.PI * 2); g.fill(); }
+  g.fillStyle = blue; g.beginPath(); g.arc(ox, cy, 13, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#ffffff'; g.beginPath(); g.arc(ox, cy, 6, 0, Math.PI * 2); g.fill();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy; return t;
 }
 let SIGN_MAT = null, SIGN_SIDE = null;
@@ -957,12 +960,56 @@ function makeSign() {
   g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   return g;
 }
+// Street-name blade (white on blue, as on Rochester corners) with an optional ONE WAY plate below.
+const POLE_METAL = new THREE.MeshStandardMaterial({color: 0x8d9094, roughness: .5, metalness: .6});
+const PLATE_BACK = new THREE.MeshStandardMaterial({color: 0xa9adb1, roughness: .5, metalness: .5});
+const signPoleGeo = new THREE.CylinderGeometry(.04, .04, 3.3, 8); signPoleGeo.translate(0, 1.65, 0);
+const signMats = new Map();
+function plateMaterial(kind, text) {
+  const key = kind + ':' + text;
+  if (signMats.has(key)) return signMats.get(key);
+  const c = document.createElement('canvas'), g = c.getContext('2d');
+  if (kind === 'name') {
+    c.width = 1024; c.height = 160;
+    g.fillStyle = '#1b4e9b'; g.fillRect(0, 0, 1024, 160);
+    g.strokeStyle = '#ffffff'; g.lineWidth = 8; g.strokeRect(10, 10, 1004, 140);
+    g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    let size = 96; do { g.font = `600 ${size}px Arial, sans-serif`; size -= 4; } while (g.measureText(text).width > 960 && size > 30);
+    g.fillText(text, 512, 84);
+  } else { // ONE WAY with an arrow pointing to the plate's right (+x)
+    c.width = 512; c.height = 170;
+    g.fillStyle = '#111111'; g.fillRect(0, 0, 512, 170);
+    g.fillStyle = '#ffffff'; g.fillRect(12, 30, 420, 110);
+    g.beginPath(); g.moveTo(420, 8); g.lineTo(504, 85); g.lineTo(420, 162); g.closePath(); g.fill();
+    g.fillStyle = '#111111'; g.font = '800 78px Arial, sans-serif'; g.textBaseline = 'middle'; g.fillText('ONE WAY', 36, 88);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy;
+  const m = new THREE.MeshStandardMaterial({map: t, roughness: .45, metalness: .1});
+  signMats.set(key, m); return m;
+}
+function makeStreetSign(p) {
+  const g = new THREE.Group();
+  const pole = new THREE.Mesh(signPoleGeo, POLE_METAL); g.add(pole);
+  const plate = (mat, w, h, y, back = mat) => {
+    const front = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); front.position.set(0, y, .055); g.add(front);
+    const rear = new THREE.Mesh(new THREE.PlaneGeometry(w, h), back); rear.position.set(0, y, -.055); rear.rotation.y = Math.PI; g.add(rear);
+  };
+  plate(plateMaterial('name', p.name), 1.6, .25, 3.1);           // double-sided blade
+  if (p.oneway) plate(plateMaterial('oneway', 'ONE WAY'), .9, .3, 2.75, PLATE_BACK);
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  return g;
+}
 const propsGroup = new THREE.Group(); scene.add(propsGroup);
 function placeProps() {
   for (const o of [...propsGroup.children]) { propsGroup.remove(o); o.traverse(m => m.geometry?.dispose()); }
   for (const p of [...PROPS, ...localLooks.props]) {
-    if (p.kind !== 'i_love_roc') continue;
-    const sign = makeSign(); sign.position.set(p.x, groundAt(p.x, p.y), -p.y); sign.rotation.y = p.heading || 0; propsGroup.add(sign);
+    // heading: the prop's +x (letters' reading direction / one-way arrow) points along game (cos h, sin h).
+    if (p.kind === 'i_love_roc') {
+      const sign = makeSign(); sign.position.set(p.x, groundAt(p.x, p.y), -p.y); sign.rotation.y = p.heading || 0; propsGroup.add(sign);
+    } else if (p.kind === 'street_sign' && p.name) {
+      if (!loaded(p.x, p.y)) continue;
+      const sign = makeStreetSign(p); sign.position.set(p.x, walkGroundAt(p.x, p.y), -p.y); sign.rotation.y = p.heading || 0; propsGroup.add(sign);
+    }
   }
   renderer.shadowMap.needsUpdate = true;
 }

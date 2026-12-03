@@ -42,3 +42,20 @@ class StreetsTests(unittest.TestCase):
         self.assertLess(lanes[0].centroid.y, 100)              # right-hand side of travel (east-bound)
         plain = {'kind':'road','points':[[20,100],[180,100]],'tags':{'highway':'primary','cycleway':'no'}}
         self.assertNotIn('bike', {s['kind'] for s in generate('256:0:0',[plain])})
+
+    def test_crosswalk_markings_follow_osm_tags(self):
+        road = {'kind':'road','points':[[100,20],[100,180]],'tags':{'highway':'residential','width':'8','sidewalk':'no'}}
+        def walk(markings):
+            return {'kind':'road','points':[[90,100],[110,100]],
+                    'tags':{'highway':'footway','footway':'crossing','crossing:markings':markings}}
+        def marks(markings):
+            return [Polygon(s['rings'][0]) for s in generate('256:0:0',[road, walk(markings)]) if s['kind']=='crosswalk']
+        lines = marks('lines')
+        self.assertEqual(len(lines), 2)                         # two edge lines 3 m apart, only on the road
+        self.assertAlmostEqual(abs(lines[0].centroid.y - lines[1].centroid.y), 3.0, places=1)
+        for m in lines:
+            self.assertTrue(96 - 1e-6 <= m.bounds[0] and m.bounds[2] <= 104 + 1e-6)
+        zebra = marks('zebra')
+        self.assertGreaterEqual(len(zebra), 6)                  # bars parallel to traffic across 8 m of road
+        self.assertTrue(all(m.bounds[3] - m.bounds[1] > 2.9 for m in zebra))
+        self.assertEqual(marks('no'), [])

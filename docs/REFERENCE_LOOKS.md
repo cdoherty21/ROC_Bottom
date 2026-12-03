@@ -37,6 +37,12 @@ plinth, green-painted bike lane, black lamp posts, young street trees, pale hazy
 
 - Green bike lanes come from OSM `cycleway=lane` / `cycleway:left|right|both=lane` tags (`world_streets.py`
   layer `bike`, streets cache version 2). Width and position are estimates (a 1.5 m lane against the edge line).
+- A white line separates each bike lane from traffic (dropped through junctions like the other lines).
+- Crosswalks come from OSM `footway=crossing` ways and their `crossing:markings` tag: `lines` = two
+  edge lines (the Andrew Langston Way entrance), `zebra` = bars parallel to traffic, `zebra:paired` =
+  bars in pairs (the signalled East Main crossings), `no`/`unmarked` = nothing. Streets cache version 3.
+- A blue street-name blade "Andrew Langston Way" with a ONE WAY plate (arrow along the one-way) stands on
+  the south-east corner of East Main and Andrew Langston Way (`PROPS`, kind `street_sign`).
 - Mapped lawns (`landuse=grass`, `natural=grass`) are drawn as turf. Parks whose lawns are mapped
   separately (Parcel 5) are paved between them, because the 2018 aerial still shows paint that is gone.
 - The aerial's baked blue tower shadows are lifted to a sunlit pavement tone; strongly saturated
@@ -49,7 +55,11 @@ plinth, green-painted bike lane, black lamp posts, young street trees, pale hazy
 - Looks are repeating tiles: no unique storefronts, signage, cornices or setbacks yet.
 - Over Blender-exported buildings the look wraps 12 cm outside the exported mesh; deep
   exported details may poke through.
-- Andrew Langston Way has no painted markings (one-way arrows, street name) yet.
-- The I ♥ ROC sign position and orientation are estimated from the reference view, not surveyed.
+- No stop bars, lane arrows or bike symbols are painted yet; crosswalk width (3 m) is an estimate.
+- The white "…ngston" lettering and curved arrows in the reference screenshot are Street View's own
+  labels, not paint on the road, so they are deliberately not reproduced.
+- The street sign's position is estimated from the reference view; other corners have no name signs.
+- The I ♥ ROC sign position and orientation are estimated from the reference view, not surveyed;
+  the flower in the O is a simplified drawing, not the city's logo artwork.
 - Building heights are LiDAR/OSM; the low glass building has no measured height.
 - The HUD counts these as "hand-matched", separate from "reviewed facades" (photographic).

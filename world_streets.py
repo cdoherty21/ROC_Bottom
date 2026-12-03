@@ -4,8 +4,8 @@ import math
 from shapely.geometry import LineString, Polygon, box, shape
 from shapely.ops import unary_union
 
-VERSION = 2
-CLASSES = ('parking', 'sidewalk', 'road', 'yellow', 'white', 'bike')
+VERSION = 3
+CLASSES = ('parking', 'sidewalk', 'road', 'yellow', 'white', 'bike', 'crosswalk')
 PATHS = {'footway', 'path', 'cycleway', 'pedestrian'}
 MAIN = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary'}
 LOCAL = {'residential', 'living_street', 'unclassified'}
@@ -48,6 +48,9 @@ def generate(cid, features):
         if f.get('kind') != 'road' or len(points) < 2 or hw in ('steps', 'construction', 'proposed'):
             continue
         line = LineString(points)
+        if tags.get('footway') == 'crossing' or tags.get('cycleway') == 'crossing':
+            layers['crosswalk'].extend(crosswalk(line, tags, cell))
+            continue
         if not line.intersects(cell.buffer(12)):
             continue
         if line.length < .01:
@@ -80,6 +83,8 @@ def generate(cid, features):
             if value == 'lane' and half > 2.5:
                 lane = line.offset_curve(sign * (half - 1.0))
                 layers['bike'].extend(polygons(lane.buffer(.75, cap_style=2).intersection(cell)))
+                inner = line.offset_curve(sign * (half - 1.82))           # white line on the traffic side
+                layers['white'].extend(polygons(inner.buffer(.07, cap_style=2).intersection(cell)))
         if hw not in MAIN | LOCAL:
             continue
         for p in set(map(tuple, points)):
@@ -120,6 +125,8 @@ def generate(cid, features):
         geom = unary_union(pieces)
         if kind in ('white', 'yellow', 'bike'):
             geom = geom.difference(crossings).intersection(road)
+        if kind == 'crosswalk':
+            geom = geom.intersection(road)
         if kind == 'parking':
             geom = geom.difference(road)
         for poly in polygons(geom):
@@ -127,6 +134,32 @@ def generate(cid, features):
                      for r in (poly.exterior, *poly.interiors)]
             result.append({'kind': kind, 'rings': rings})
     return result
+
+def crosswalk(line, tags, cell, width=3.0):
+    """Painted crosswalk from an OSM footway=crossing way, following crossing:markings.
+
+    lines: two parallel edge lines; zebra (and anything else marked): bars parallel to traffic;
+    zebra:paired: bars in pairs. Unmarked crossings (no / unmarked) draw nothing."""
+    marks = tags.get('crossing:markings') or ('zebra' if tags.get('crossing') in ('zebra', 'marked', 'traffic_signals') else None)
+    if not marks or marks in ('no', 'unmarked', 'surface', 'dots') or line.length < .5:
+        return []
+    out = []
+    if marks in ('lines', 'lines:paired', 'dashes'):
+        for sign in (-1, 1):
+            edge = line.offset_curve(sign * width / 2)
+            out.extend(polygons(edge.buffer(.15, cap_style=2).intersection(cell)))
+        return out
+    from shapely.ops import substring
+    period, bars = (1.6, ((.0, .4), (.7, 1.1))) if marks.endswith(':paired') else (1.2, ((.0, .6),))
+    start = 0.0
+    while start < line.length:
+        for lo, hi in bars:
+            a, b = start + lo, min(line.length, start + hi)
+            if b > a:
+                out.extend(polygons(substring(line, a, b).buffer(width / 2, cap_style=2).intersection(cell)))
+        start += period
+    return out
+
 
 def cached(snapshot, data):
     """Cache geometry against the immutable feature hash; play stays offline."""

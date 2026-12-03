@@ -237,7 +237,7 @@ def add_building_detail(bm, building, bay, trim_index, glass_index):
 def build_streets(chunk, ground, styles):
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new('UVMap')
-    offsets = {'parking': .12, 'sidewalk': .10, 'road': .16, 'yellow': .19, 'white': .19, 'bike': .18}
+    offsets = {'parking': .12, 'sidewalk': .10, 'road': .16, 'yellow': .19, 'white': .19, 'bike': .18, 'crosswalk': .19}
     for surface in chunk.get('streets', []):
         kind = surface['kind']
         rings = [[Vector((x, y, 0)) for x, y in r] for r in surface['rings']]
@@ -420,8 +420,8 @@ def main():
     trim = material('M_ROC_Architectural_Trim', (0.58, 0.56, 0.52), roughness=.62)
     glazing = material('M_ROC_Recessed_Glazing', (0.12, 0.19, 0.24), roughness=.22, metallic=.45)
     trees_mat = material('M_ROC_Tree', (0.18, 0.32, 0.14), roughness=0.95)
-    street_styles = ['parking', 'sidewalk', 'road', 'yellow', 'white', 'bike']
-    street_colors = [(0.18, 0.18, 0.17), (0.62, 0.59, 0.54), (0.10, 0.10, 0.10), (0.9, 0.65, 0.12), (0.9, 0.9, 0.85), (0.16, 0.45, 0.18)]
+    street_styles = ['parking', 'sidewalk', 'road', 'yellow', 'white', 'bike', 'crosswalk']
+    street_colors = [(0.18, 0.18, 0.17), (0.62, 0.59, 0.54), (0.10, 0.10, 0.10), (0.9, 0.65, 0.12), (0.9, 0.9, 0.85), (0.16, 0.45, 0.18), (0.9, 0.9, 0.85)]
     street_mats = []
     for kind, color in zip(street_styles, street_colors):
         maps = photo_maps.get('walk' if kind=='sidewalk' else 'road' if kind in ('parking','road') else kind,{})
