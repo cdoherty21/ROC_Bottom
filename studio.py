@@ -48,6 +48,7 @@ STATIC = {"/play3d":("play3d.html","text/html; charset=utf-8"),"/play3d.js":("pl
           "/vendor/three.module.min.js":("vendor/three.module.min.js","application/javascript; charset=utf-8"),
           "/region_map.js":("region_map.js","application/javascript; charset=utf-8"),
           "/gps.js":("gps.js","application/javascript; charset=utf-8"),
+          "/reference_looks.js":("reference_looks.js","application/javascript; charset=utf-8"),
           "/gps.css":("gps.css","text/css; charset=utf-8"),
           "/roc_hdr.js":("roc_hdr.js","application/javascript; charset=utf-8")}
 

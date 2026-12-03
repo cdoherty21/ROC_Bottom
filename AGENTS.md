@@ -4,6 +4,8 @@
 
 The owner's explicit direction supersedes older expansion priorities: stop expanding coverage and work ONLY on the initial playable downtown block around the existing 3D spawn (Liberty Pole). Resolve the actual spawn from the active snapshot/runtime and record the bounded block and building IDs; include street-facing buildings visible from the spawn and immediate walk around the block. Do not silently move the spawn, rebuild the county, or require Unreal to validate the existing browser game.
 
+Hand-matched spawn looks (original paintings from a reference view, not photos) live in `reference_looks.js`; read [docs/REFERENCE_LOOKS.md](docs/REFERENCE_LOOKS.md) for what each real building looks like and how looks are assigned in game (I key).
+
 Read [the active photographic reconstruction task](docs/SPAWN_BLOCK_PHOTOREALISM.md) before making asset or renderer changes. It is the next implementation task, not a future suggestion. Photographic likeness is the deliverable, not scaffolding, asset counts, generic PBR packs, exports, or a successful job exit.
 
 - Use actual permitted Mapillary image pixels (not just metadata, links, tags or AI guesses), newest usable capture dates and multiple angles where possible. Record source IDs/dates, rights/attribution, camera poses and per-wall coverage. Use LiDAR/footprints for geometry; rectify/project real facade evidence and correct colors, window positions, entrances, rooflines, and visible architectural details. Do not fabricate current appearance when references are stale or absent.

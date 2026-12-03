@@ -2,6 +2,7 @@
 // World coordinates are metres east (x) / north (y) of the ROC origin; Three.js uses x east, y up, z south.
 import * as THREE from '/vendor/three.module.min.js';
 import {decodeHDR} from '/roc_hdr.js';
+import {LOOKS, PICKABLE, BUILDINGS, PROPS, lookKey} from '/reference_looks.js';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -35,14 +36,14 @@ const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
 const scene = new THREE.Scene();
 const viewDistance = QUALITY.radius * 256 + 160;
-const HAZE = new THREE.Color(0xc9d6e2);
+const HAZE = new THREE.Color(0xd3dde6);
 scene.fog = new THREE.Fog(HAZE, viewDistance * 0.45, viewDistance);
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, viewDistance + 400);
 
 // Sky dome with a vertical gradient (horizon haze to deep blue).
 const sky = new THREE.Mesh(new THREE.SphereGeometry(viewDistance + 200, 32, 16), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
-  uniforms: {top: {value: new THREE.Color(0x4a7fc0)}, bottom: {value: HAZE}},
+  uniforms: {top: {value: new THREE.Color(0x6f9fd6)}, bottom: {value: HAZE}},
   vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: 'uniform vec3 top; uniform vec3 bottom; varying vec3 p; void main(){ float t = clamp(p.y*1.6+0.05,0.0,1.0); gl_FragColor = vec4(mix(bottom, top, pow(t,0.7)),1.0); }'}));
 sky.renderOrder = -1;
@@ -73,8 +74,14 @@ function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = Math.imul(s ^ (
 function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h >>> 0; }
 
 function facadeTexture(style, masonry = null) {
-  const c = document.createElement('canvas'); c.width = c.height = masonry ? 1024 : 256;
+  const c = document.createElement('canvas'); c.width = c.height = masonry || LOOKS[style] ? 512 : 256;
   const g = c.getContext('2d'), r = rng(hash(style)); g.scale(c.width/128, c.height/128);
+  if (LOOKS[style]) { // hand-matched look (original painting, not photographic)
+    LOOKS[style].paint(g, r);
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy;
+    return t;
+  }
   const background = color => { g.fillStyle=color; g.fillRect(0,0,128,128); if(masonry) g.drawImage(masonry,0,0,128,128); };
   const fill = (col, x, y, w, h) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
   const noise = (base, amp, n = 900) => { for (let i = 0; i < n; i++) { const v = (r() - 0.5) * amp; g.fillStyle = `rgba(${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${Math.abs(v)})`; g.fillRect(r() * 128, r() * 128, 2, 2); } };
@@ -109,10 +116,19 @@ function facadeTexture(style, masonry = null) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy;
   return t;
 }
-const STYLES = ['glass', 'concrete', 'stone', 'brick', 'house'];
-const BAY = {glass: [3.0, 3.8], concrete: [4.0, 3.8], stone: [3.6, 4.0], brick: [3.4, 3.6], house: [4.5, 3.0]};
+const STYLES = ['glass', 'concrete', 'stone', 'brick', 'house', ...Object.keys(LOOKS)];
+const BAY = {glass: [3.0, 3.8], concrete: [4.0, 3.8], stone: [3.6, 4.0], brick: [3.4, 3.6], house: [4.5, 3.0],
+  ...Object.fromEntries(Object.entries(LOOKS).map(([k, l]) => [k, l.bay]))};
 const FACADE = Object.fromEntries(STYLES.map(s => [s, new THREE.MeshStandardMaterial({
-  map: facadeTexture(s), vertexColors: true, roughness: s === 'glass' ? 0.25 : 0.9, metalness: s === 'glass' ? 0.35 : 0.0})]));
+  map: facadeTexture(s), vertexColors: true,
+  roughness: LOOKS[s]?.roughness ?? (s === 'glass' ? 0.25 : 0.9), metalness: LOOKS[s]?.metalness ?? (s === 'glass' ? 0.35 : 0.0)})]));
+// Building looks chosen in the in-game inspector (I) are kept in this browser until committed
+// to reference_looks.js. An empty string means "automatic" and overrides a committed look.
+const LOCAL_LOOKS = 'roc.buildingLooks.v1';
+let localLooks = {buildings: {}, props: []};
+try { const saved = JSON.parse(localStorage.getItem(LOCAL_LOOKS) || 'null'); if (saved?.buildings) localLooks = {buildings: saved.buildings, props: Array.isArray(saved.props) ? saved.props : []}; } catch { /* ignore corrupt settings */ }
+function saveLocalLooks() { try { localStorage.setItem(LOCAL_LOOKS, JSON.stringify(localLooks)); } catch { /* storage unavailable */ } }
+function lookFor(f) { const k = lookKey(f); const l = k in localLooks.buildings ? localLooks.buildings[k] : BUILDINGS[k]; return LOOKS[l] ? l : null; }
 const ROOF_PLAIN = new THREE.MeshStandardMaterial({color: 0x77736c, roughness: 0.95});
 const GROUND_PLAIN = new THREE.MeshStandardMaterial({color: 0x6f7d5d, roughness: 1});
 function pavementTexture(base, seed) {
@@ -153,11 +169,15 @@ function foliageTexture() {
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
   texture.anisotropy=anisotropy;return texture;
 }
+const LAMP_SPACING = 28, LAMP_METAL = new THREE.MeshStandardMaterial({color: 0x17191b, roughness: .45, metalness: .6});
+const lampPoleGeo = new THREE.CylinderGeometry(.06, .11, 4.6, 8); lampPoleGeo.translate(0, 2.3, 0);
+const lampHeadGeo = new THREE.CylinderGeometry(.22, .12, .55, 8); lampHeadGeo.translate(0, 4.85, 0);
 const CROWN = new THREE.MeshStandardMaterial({map:foliageTexture(),color:0xffffff,roughness:.92,alphaTest:.45,side:THREE.DoubleSide});
 const crownGeo = new THREE.PlaneGeometry(2,2), trunkGeo = new THREE.CylinderGeometry(0.12, 0.18, 1, 8);
 trunkGeo.translate(0, 0.5, 0);
 
 function styleFor(f, height) {
+  const look = lookFor(f); if (look) return look;
   const t = f.tags || {}, h = hash(f.id);
   if (['house', 'detached', 'semidetached_house', 'garage', 'shed', 'residential'].includes(t.building) && height < 13) return 'house';
   if (height > 45) return h % 3 ? 'glass' : 'concrete';
@@ -166,6 +186,7 @@ function styleFor(f, height) {
 }
 function tint(f) {
   const c = new THREE.Color(1, 1, 1);
+  if (lookFor(f)) return c;
   const named = f.tags?.['building:colour'] || f.color;
   if (named) { try { c.set(named); c.lerp(new THREE.Color(1, 1, 1), 0.35); } catch { /* unknown colour name */ } }
   const v = 0.86 + (hash(f.id) % 1000) / 1000 * 0.22;
@@ -375,6 +396,7 @@ function buildChunk(id, features, d, streets) {
     const uv=polygon.map(([x,y])=>[x/4,y/4]);
     for(let k=1;k<p.length-1;k++) builder.tri(p[0],p[k],p[k+1],up,uv[0],uv[k],uv[k+1]);
   };
+  const lamps = [];
   if (streets) {
     const parking = new Builder();
     const builders = {parking, sidewalk:walks, road:roads, white, yellow};
@@ -382,6 +404,7 @@ function buildChunk(id, features, d, streets) {
     for (const surface of streets) {
       const rs = surface.rings.map(r=>r.map(([x,y])=>[x+x0,y+y0]));
       if(surface.kind==='sidewalk')for(const ring of rs){
+        let lampRun=10;
         for(let i=0;i<ring.length;i++){
           const a=ring[i],b=ring[(i+1)%ring.length],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);
           if(len<.04)continue;
@@ -393,6 +416,14 @@ function buildChunk(id, features, d, streets) {
             const A=V(...p,ph+.02),B=V(...q,qh+.02),C=V(...q,qh+.28),D=V(...p,ph+.28);
             curbs.tri(A,B,C,normal,[0,0],[1,0],[1,1]);curbs.tri(A,C,D,normal,[0,0],[1,1],[0,1]);
           }
+          // Black street lamps along the curb, roughly every 28 m (positions are estimates).
+          let t=lampRun;
+          for(;t<len;t+=LAMP_SPACING){
+            const px=a[0]+dx*t/len,py=a[1]+dy*t/len;
+            for(const side of [1,-1]){const qx=px+dy/len*.7*side,qy=py-dx/len*.7*side;
+              if(qx>=x0&&qx<x1&&qy>=y0&&qy<y1&&insideRing(qx,qy,ring)){lamps.push([qx,qy]);break;}}
+          }
+          lampRun=t-len;
         }
       }
       const pts = rs.flat();
@@ -446,6 +477,13 @@ function buildChunk(id, features, d, streets) {
     }
   }
   add(curbs.geometry(),CURB,false,true);
+  if (lamps.length) {
+    const poles = new THREE.InstancedMesh(lampPoleGeo, LAMP_METAL, lamps.length), heads = new THREE.InstancedMesh(lampHeadGeo, LAMP_METAL, lamps.length);
+    const m = new THREE.Matrix4();
+    lamps.forEach(([x, y], i) => { m.makeTranslation(x, meshHeight(x, y) + .28, -y); poles.setMatrixAt(i, m); heads.setMatrixAt(i, m); });
+    poles.castShadow = heads.castShadow = true; poles.computeBoundingSphere(); heads.computeBoundingSphere();
+    group.add(poles, heads);
+  }
   add(walks.geometry(),WALK,false,true); add(roads.geometry(),ROAD,false,true);
   add(yellow.geometry(),CENTER_LINE,false,true); add(white.geometry(),EDGE_LINE,false,true);
   if(!terrain&&!photo){
@@ -459,6 +497,7 @@ function buildChunk(id, features, d, streets) {
   }
   // Buildings: walls owned by the chunk containing each edge midpoint; roofs clipped to the chunk square.
   const walls = Object.fromEntries(STYLES.map(s => [s, new Builder()])), roofs = new Builder(), colliders = [];
+  let handMatched = 0;
   const heights = d.data?.heights || {};
   const exportedIds = new Set(d.game?.ids || []);
   for (const f of features) {
@@ -467,24 +506,35 @@ function buildChunk(id, features, d, streets) {
     const m = heights[f.id];
     const height = m?.[0] ?? f.height_m ?? 6;
     const base = m ? m[1] : groundAt(rs[0][0][0], rs[0][0][1]);
-    if (exportedIds.has(f.id)) { colliders.push({f,rings:rs,box:bbox(rs[0]),top:base+height,base}); continue; }
+    const look = lookFor(f), exported = exportedIds.has(f.id);
+    if (exported && !look) { colliders.push({f,rings:rs,box:bbox(rs[0]),top:base+height,base}); continue; }
+    if (look) handMatched++;
     const top = base + height, bottom = base - 4; // walls continue below grade so slopes never show a gap
-    const style = styleFor(f, height), [bw, bh] = BAY[style], col = tint(f), wb = walls[style];
+    const style = styleFor(f, height), col = tint(f);
+    // A hand-matched look over a Blender-exported building wraps just outside the exported mesh.
+    const push = exported ? 0.12 : 0, ground = LOOKS[style]?.base, split = ground ? Math.min(top, base + ground.h) : bottom;
+    const bands = ground ? [[ground.style, bottom, split], [style, split, top]] : [[style, bottom, top]];
     for (const r of rs) {
       let run = 0;
       for (let i = 0; i < r.length; i++) {
-        const a = r[i], b = r[(i + 1) % r.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+        const a0 = r[i], b0 = r[(i + 1) % r.length], L = Math.hypot(b0[0] - a0[0], b0[1] - a0[1]);
+        const mx = (a0[0] + b0[0]) / 2, my = (a0[1] + b0[1]) / 2;
         if (L > 0.01 && mx >= x0 && mx < x1 && my >= y0 && my < y1) {
-          const nrm = [(b[1] - a[1]) / L, 0, (b[0] - a[0]) / L], u0 = run / bw, u1 = (run + L) / bw, v0 = (bottom - base) / bh, v1 = height / bh;
-          wb.tri(V(a[0], a[1], bottom), V(b[0], b[1], bottom), V(b[0], b[1], top), nrm, [u0, v0], [u1, v0], [u1, v1], col);
-          wb.tri(V(a[0], a[1], bottom), V(b[0], b[1], top), V(a[0], a[1], top), nrm, [u0, v0], [u1, v1], [u0, v1], col);
+          const ox = (b0[1] - a0[1]) / L * push, oy = -(b0[0] - a0[0]) / L * push;
+          const a = [a0[0] + ox, a0[1] + oy], b = [b0[0] + ox, b0[1] + oy];
+          const nrm = [(b[1] - a[1]) / L, 0, (b[0] - a[0]) / L];
+          for (const [s, lo, hi] of bands) {
+            if (hi - lo < 0.01) continue;
+            const [bw, bh] = BAY[s], u0 = run / bw, u1 = (run + L) / bw, v0 = (lo - base) / bh, v1 = (hi - base) / bh;
+            walls[s].tri(V(a[0], a[1], lo), V(b[0], b[1], lo), V(b[0], b[1], hi), nrm, [u0, v0], [u1, v0], [u1, v1], col);
+            walls[s].tri(V(a[0], a[1], lo), V(b[0], b[1], hi), V(a[0], a[1], hi), nrm, [u0, v0], [u1, v1], [u0, v1], col);
+          }
         }
         run += L;
       }
     }
     const clipped = rs.map(r => clipRing(r, x0, y0, x1, y1)).filter(r => r.length >= 3);
-    if (clipped.length && ringArea(clipped[0]) > 0.05) fillPolygon(roofs, clipped, top, uvOf);
+    if (clipped.length && ringArea(clipped[0]) > 0.05) fillPolygon(roofs, clipped, top + (exported ? 0.08 : 0), uvOf);
     colliders.push({f, rings: rs, box: bbox(rs[0]), top, base});
   }
   for (const s of STYLES) add(walls[s].geometry(), FACADE[s], true, true);
@@ -538,7 +588,7 @@ function buildChunk(id, features, d, streets) {
   }
   scene.add(group);
   renderer.shadowMap.needsUpdate = true;
-  return {group, colliders, disposables, detail: !!d.data, photo: !!d.texture, exported: exportedIds.size, scans:d.game?.scans?.length||0, reviewed:(d.reviewed||[]).filter(Boolean).length};
+  return {group, colliders, disposables, detail: !!d.data, photo: !!d.texture, exported: exportedIds.size, scans:d.game?.scans?.length||0, reviewed:(d.reviewed||[]).filter(Boolean).length, handMatched};
 }
 
 function fillPolygon(builder, rs, h, uvOf) {
@@ -578,6 +628,7 @@ function syncChunks() {
         return;
       }
       chunks.set(id, buildChunk(id, data.features, d, data.streets));
+      placeProps();
     }).catch(e => {
       console.error(e);
       if (chunks.get(id) === request) chunks.delete(id);
@@ -779,7 +830,7 @@ function loop(now) {
       if(Math.abs(next-currentPixelRatio)>.001){currentPixelRatio=next;renderer.setPixelRatio(next);resize();qualitySince=now;}
     }
     $('where').textContent = regionMap ? `${nearestRoad()} · ${regionMap.describe(me.x, me.y)}` : nearestRoad();
-    $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR · Blender assets ${built.reduce((n,c)=>n+(c.exported||0),0)} · scanned ${built.reduce((n,c)=>n+(c.scans||0),0)} · reviewed facades ${built.reduce((n,c)=>n+(c.reviewed||0),0)} · generic materials (unverified) ${genericMaterials}/6${environmentReady?' · HDR lighting':''} · ${me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
+    $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR · Blender assets ${built.reduce((n,c)=>n+(c.exported||0),0)} · scanned ${built.reduce((n,c)=>n+(c.scans||0),0)} · reviewed facades ${built.reduce((n,c)=>n+(c.reviewed||0),0)} · hand-matched ${built.reduce((n,c)=>n+(c.handMatched||0),0)} · generic materials (unverified) ${genericMaterials}/6${environmentReady?' · HDR lighting':''} · ${me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
     fpsFrames = 0; fpsTime = 0;
   }
   mapTime += dt; if (mapTime > 0.25) { mapTime = 0; drawMinimap(); }
@@ -827,6 +878,102 @@ function offerDetail() {
     poll();
   };
 }
-window.roc3d = {me, cam, keys, step: update, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, colliderHit, QUALITY};
+// ---------------------------------------------------------------------------
+// Props (I ♥ ROC sign) and the building inspector (I): pick a building, give it a
+// hand-matched look with the number keys, then copy the list to commit it.
+
+function signTexture() {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 256;
+  const g = c.getContext('2d');
+  g.font = '900 230px Arial Black, Arial, sans-serif'; g.textBaseline = 'alphabetic';
+  g.fillStyle = '#1f3e9c'; g.fillText('I', 20, 225);
+  g.fillStyle = '#d6232f'; g.font = '900 230px Arial, sans-serif'; g.fillText('\u2665', 120, 225);
+  g.fillStyle = '#1f3e9c'; g.font = '900 230px Arial Black, Arial, sans-serif'; g.fillText('ROC', 360, 225);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy; return t;
+}
+let SIGN_MAT = null;
+const PLINTH = new THREE.MeshStandardMaterial({color: 0xc9c5bc, roughness: .9});
+function makeSign() {
+  SIGN_MAT ||= new THREE.MeshStandardMaterial({map: signTexture(), transparent: false, alphaTest: .5, side: THREE.DoubleSide, roughness: .5});
+  const g = new THREE.Group();
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(10, .8, 1.6), PLINTH); plinth.position.y = .4; g.add(plinth);
+  for (let k = 0; k < 7; k++) { // stacked cards give the letters some thickness
+    const letters = new THREE.Mesh(new THREE.PlaneGeometry(9.2, 2.3), SIGN_MAT);
+    letters.position.set(0, .8 + 1.15, -.18 + k * .06); g.add(letters);
+  }
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  return g;
+}
+const propsGroup = new THREE.Group(); scene.add(propsGroup);
+function placeProps() {
+  for (const o of [...propsGroup.children]) { propsGroup.remove(o); o.traverse(m => m.geometry?.dispose()); }
+  for (const p of [...PROPS, ...localLooks.props]) {
+    if (p.kind !== 'i_love_roc') continue;
+    const sign = makeSign(); sign.position.set(p.x, groundAt(p.x, p.y), -p.y); sign.rotation.y = p.heading || 0; propsGroup.add(sign);
+  }
+  renderer.shadowMap.needsUpdate = true;
+}
+
+const inspector = {open: false, target: null};
+function pickBuilding() {
+  const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+  const L = Math.hypot(dir.x, dir.z) || 1, ux = dir.x / L, uy = -dir.z / L;
+  const all = [...chunks.values()].flatMap(c => c.colliders || []);
+  for (let t = 1; t < 260; t += .75) {
+    const x = me.x + ux * t, y = me.y + uy * t;
+    for (const b of all) {
+      const [a, bb, cc, d] = b.box;
+      if (x < a || x > cc || y < bb || y > d) continue;
+      if (insideRing(x, y, b.rings[0])) return {f: b.f, distance: t, height: b.top - b.base};
+    }
+  }
+  return null;
+}
+function inspectorText() {
+  const lines = Object.entries(localLooks.buildings).map(([k, v]) => `  '${k}': ${JSON.stringify(v)},`);
+  const props = localLooks.props.map(p => `  ${JSON.stringify(p)},`);
+  return `BUILDINGS:\n${lines.join('\n') || '  (none yet)'}\nPROPS:\n${props.join('\n') || '  (none yet)'}`;
+}
+function drawInspector(note = '') {
+  let box = $('inspect');
+  if (!box) {
+    box = document.createElement('div'); box.id = 'inspect'; box.className = 'panel';
+    box.style.cssText = 'position:fixed;right:12px;bottom:12px;max-width:430px;font-size:13px;line-height:1.5;z-index:5';
+    document.body.append(box);
+  }
+  box.hidden = !inspector.open; if (!inspector.open) return;
+  const t = inspector.target, f = t?.f, key = f ? lookKey(f) : '', look = f ? lookFor(f) : null;
+  const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+  box.innerHTML = `<b>Building inspector</b> <small>(I to close)</small><br>` +
+    (f ? `<b>${esc(f.name || f.tags?.name || 'Unnamed building')}</b><br><code>${esc(key)}</code> · ${t.height.toFixed(1)} m tall · ${t.distance.toFixed(0)} m away<br>` +
+      `Look: <b>${esc(look ? LOOKS[look].label : 'automatic (generic placeholder)')}</b><br>`
+      : 'No building in view. Face one and press <kbd>I</kbd> again.<br>') +
+    PICKABLE.map((k, i) => `<kbd>${i + 1}</kbd> ${esc(LOOKS[k].label)}`).join('<br>') +
+    `<br><kbd>0</kbd> automatic · <kbd>L</kbd> place I ♥ ROC sign here · <kbd>Del</kbd> remove my signs · <kbd>C</kbd> copy list<br>` +
+    `<small>Player at x ${me.x.toFixed(1)}, y ${me.y.toFixed(1)}. Looks are hand-painted to resemble the real buildings; they are not photographs.</small>` +
+    (note ? `<br><b>${esc(note)}</b>` : '') +
+    `<textarea readonly style="width:100%;height:80px;margin-top:6px;font-size:11px">${esc(inspectorText())}</textarea>`;
+}
+function rebuildBuiltChunks() { for (const [id, c] of [...chunks]) if (c.group) disposeChunk(id); }
+addEventListener('keydown', e => {
+  if (e.target?.tagName === 'INPUT' || e.target?.tagName === 'TEXTAREA' || gps.opened || !me.ready) return;
+  const k = e.key.toLowerCase();
+  if (k === 'i' && !e.repeat) { inspector.open = !inspector.open; if (inspector.open) inspector.target = pickBuilding(); drawInspector(); return; }
+  if (!inspector.open) return;
+  const n = Number(k);
+  if (/^[0-9]$/.test(k) && n <= PICKABLE.length && inspector.target) {
+    localLooks.buildings[lookKey(inspector.target.f)] = n === 0 ? '' : PICKABLE[n - 1];
+    saveLocalLooks(); rebuildBuiltChunks(); drawInspector(n === 0 ? 'Back to automatic.' : 'Saved in this browser. Press C and send me the list to make it permanent.');
+  } else if (k === 'l' && !e.repeat) {
+    localLooks.props.push({kind: 'i_love_roc', x: +(me.x - Math.sin(cam.yaw) * 6).toFixed(2), y: +(me.y + Math.cos(cam.yaw) * 6).toFixed(2), heading: +cam.yaw.toFixed(3)});
+    saveLocalLooks(); placeProps(); drawInspector('Sign placed 6 m in front of the camera.');
+  } else if (k === 'delete' || k === 'backspace') {
+    localLooks.props = []; saveLocalLooks(); placeProps(); drawInspector('Your placed signs were removed.');
+  } else if (k === 'c' && !e.repeat) {
+    navigator.clipboard?.writeText(inspectorText()).then(() => drawInspector('Copied. Paste it to Claude.'), () => drawInspector('Copy blocked: select the text box and copy it.'));
+  }
+});
+
+window.roc3d = {me, cam, keys, step: update, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps};
 start().catch(e => { $('loading').innerHTML = '<h2>3D view failed to start</h2><p>' + String(e.message || e) + '</p>'; console.error(e); });
 
