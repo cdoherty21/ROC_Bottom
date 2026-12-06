@@ -251,7 +251,8 @@ def add_building_detail(bm, building, bay, trim_index, glass_index):
 def build_streets(chunk, ground, styles):
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new('UVMap')
-    offsets = {'parking': .12, 'sidewalk': .10, 'road': .16, 'yellow': .19, 'white': .19, 'bike': .18, 'crosswalk': .19}
+    # Carriageway just above the terrain, markings above it, sidewalks one curb height higher.
+    offsets = {'parking': .06, 'sidewalk': .06 + CURB_H, 'road': .06, 'yellow': .09, 'white': .09, 'bike': .08, 'crosswalk': .09}
     for surface in chunk.get('streets', []):
         kind = surface['kind']
         rings = [[Vector((x, y, 0)) for x, y in r] for r in surface['rings']]
@@ -271,6 +272,78 @@ def build_streets(chunk, ground, styles):
     return bm
 
 
+CURB_H = 0.15   # m: curb reveal above the carriageway
+CURB_W = 0.30   # m: granite curb module width
+
+
+def build_curbs(chunk, ground):
+    """Granite curb modules along every sidewalk/carriageway edge (world_streetscape.curbs).
+    Each segment is a box from just below the road surface to the sidewalk top, UV-mapped in
+    metres so a tiling granite texture repeats evenly."""
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new('UVMap')
+    for line in chunk.get('curbs', []):
+        run = 0.0
+        for (ax, ay), (bx, by) in zip(line, line[1:]):
+            L = math.hypot(bx - ax, by - ay)
+            if L < .05:
+                continue
+            nx, ny = -(by - ay) / L * CURB_W / 2, (bx - ax) / L * CURB_W / 2
+            za, zb = ground(ax, ay), ground(bx, by)
+            lo, hi = .02, .06 + CURB_H + .01
+            pts = [(ax - nx, ay - ny), (bx - nx, by - ny), (bx + nx, by + ny), (ax + nx, ay + ny)]
+            zs = [za, zb, zb, za]
+            bot = [bm.verts.new((x, y, z + lo)) for (x, y), z in zip(pts, zs)]
+            top = [bm.verts.new((x, y, z + hi)) for (x, y), z in zip(pts, zs)]
+            faces = [(top[0], top[1], top[2], top[3]), (bot[0], bot[1], top[1], top[0]), (bot[2], bot[3], top[3], top[2]),
+                     (bot[1], bot[2], top[2], top[1]), (bot[3], bot[0], top[0], top[3])]
+            for k, f in enumerate(faces):
+                try:
+                    face = bm.faces.new(f)
+                except ValueError:
+                    continue
+                for loop, u, v in zip(face.loops, [run, run + L, run + L, run], [0, 0, 1, 1]):
+                    loop[uv].uv = (u / 2.0, v * (CURB_W if k == 0 else CURB_H) / 2.0)
+            run += L
+    bm.normal_update()
+    return bm
+
+
+def lamp_module():
+    """One street-light module (pole, arm, luminaire) at the origin, arm along +x; reused per lamp."""
+    bm = bmesh.new()
+    pole = bmesh.ops.create_cone(bm, cap_ends=True, segments=10, radius1=.13, radius2=.07, depth=7.6)
+    bmesh.ops.translate(bm, verts=pole['verts'], vec=(0, 0, 3.8))
+    base = bmesh.ops.create_cone(bm, cap_ends=True, segments=10, radius1=.24, radius2=.2, depth=.6)
+    bmesh.ops.translate(bm, verts=base['verts'], vec=(0, 0, .3))
+    arm = bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, verts=arm['verts'], vec=(1.9, .08, .08))
+    bmesh.ops.translate(bm, verts=arm['verts'], vec=(.95, 0, 7.5))
+    head = bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, verts=head['verts'], vec=(.7, .32, .16))
+    bmesh.ops.translate(bm, verts=head['verts'], vec=(1.95, 0, 7.42))
+    return bm
+
+
+def build_lamps(chunk, ground):
+    """Copies of the lamp module at world_streetscape.lamps positions (arm toward the road)."""
+    out = bmesh.new()
+    module = bpy.data.meshes.new('roc_lamp_module')
+    lamp_module().to_mesh(module)
+    for x, y, heading in chunk.get('lamps', []):
+        bm = bmesh.new()
+        bm.from_mesh(module)
+        bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(heading), 3, 'Z'))
+        bmesh.ops.translate(bm, verts=bm.verts, vec=(x, y, ground(x, y) + .06 + CURB_H))
+        tmp = bpy.data.meshes.new('roc_lamp_tmp')
+        bm.to_mesh(tmp)
+        bm.free()
+        out.from_mesh(tmp)
+        bpy.data.meshes.remove(tmp)
+    bpy.data.meshes.remove(module)
+    return out
+
+
 def build_trees(chunk, ground):
     bm = bmesh.new()
     for x, y, h, r in chunk['trees']:
@@ -278,9 +351,15 @@ def build_trees(chunk, ground):
         crown_h = max(2.0, h * 0.55)
         trunk = bmesh.ops.create_cone(bm, cap_ends=True, segments=5, radius1=0.18, radius2=0.12, depth=h - crown_h * 0.8)
         bmesh.ops.translate(bm, verts=trunk['verts'], vec=(x, y, z + (h - crown_h * 0.8) / 2))
-        crown = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1.0)
-        bmesh.ops.scale(bm, verts=crown['verts'], vec=(r, r, crown_h / 2))
-        bmesh.ops.translate(bm, verts=crown['verts'], vec=(x, y, z + h - crown_h / 2))
+        # Clustered crown: a core plus four offset lobes (deterministic per position), so the
+        # silhouette reads as foliage rather than one ellipsoid. Species remain unknown.
+        seed = int(abs(x * 73.1 + y * 37.7)) % 360
+        lobes = [(0, 0, 0, 1.0)] + [(math.cos(math.radians(seed + k * 90)) * r * .45, math.sin(math.radians(seed + k * 90)) * r * .45,
+                                     (.15 if k % 2 else -.1) * crown_h, .68) for k in range(4)]
+        for ox, oy, oz, f in lobes:
+            crown = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1.0)
+            bmesh.ops.scale(bm, verts=crown['verts'], vec=(r * f, r * f, crown_h / 2 * f))
+            bmesh.ops.translate(bm, verts=crown['verts'], vec=(x + ox, y + oy, z + h - crown_h / 2 + oz))
     return bm
 
 
@@ -434,6 +513,8 @@ def main():
     trim = material('M_ROC_Architectural_Trim', (0.58, 0.56, 0.52), roughness=.62)
     glazing = material('M_ROC_Recessed_Glazing', (0.12, 0.19, 0.24), roughness=.22, metallic=.45)
     trees_mat = material('M_ROC_Tree', (0.18, 0.32, 0.14), roughness=0.95)
+    curb_mat = material('M_ROC_curb', (0.52, 0.51, 0.49), roughness=0.75)
+    lamp_mat = material('M_ROC_street_metal', (0.035, 0.037, 0.04), roughness=0.45, metallic=0.6)
     street_styles = ['parking', 'sidewalk', 'road', 'yellow', 'white', 'bike', 'crosswalk']
     street_colors = [(0.18, 0.18, 0.17), (0.62, 0.59, 0.54), (0.10, 0.10, 0.10), (0.9, 0.65, 0.12), (0.9, 0.9, 0.85), (0.16, 0.45, 0.18), (0.9, 0.9, 0.85)]
     street_mats = []
@@ -482,6 +563,11 @@ def main():
                 obj['roc_reference_candidates'] = len(record['references'])
                 obj['roc_height_source'] = record['height_source']
             counts['buildings'] += len(ch['buildings'])
+        if ch.get('curbs'):
+            mesh_object(f'SM_ROC_Curbs_{ch["name"]}', build_curbs(ch, ground_at), empty, [curb_mat], col)
+        if ch.get('lamps'):
+            mesh_object(f'SM_ROC_Lamps_{ch["name"]}', build_lamps(ch, ground_at), empty, [lamp_mat], col)
+            counts['lamps'] = counts.get('lamps', 0) + len(ch['lamps'])
         if ch['trees']:
             mesh_object(f'SM_ROC_Trees_{ch["name"]}', build_trees(ch, ground_at), empty, [trees_mat], col)
             counts['trees'] += len(ch['trees'])

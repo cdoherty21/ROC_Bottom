@@ -375,7 +375,19 @@ def _acquire(progress, control, on_status, area):
 
 def read_chunk(cid):
     path = detail_root() / 'chunks' / f'{chunk_name(cid)}.json'
-    return path.read_bytes() if path.is_file() else None
+    if not path.is_file():
+        return None
+    raw = path.read_bytes()
+    # Trees detected over the carriageway move to the curbside tree pit (or are dropped) once,
+    # against the active snapshot's roads; the settled payload is written back (raw kept).
+    try:
+        import world_trees
+        raw, changed = world_trees.settle_bytes(raw, cid)
+        if changed:
+            downloader.atomic_write(path, raw)
+    except Exception as exc:  # noqa: BLE001 - an unsettled chunk is still playable
+        print(f'Tree settling skipped for {cid}: {exc}')
+    return raw
 
 
 def ortho_path(cid):

@@ -131,6 +131,12 @@ def main():
                 raise RuntimeError(f'No static mesh actors placed for {ch["id"]}')
     if matcher:
         matcher.finish()
+    props = os.path.join(HERE, "roc_streetscape.py")
+    if os.path.isfile(props):
+        try:  # optional: library street lights/trees in place of the generated modules
+            runpy.run_path(props)["Streetscape"](unreal, manifest, HERE, DEST).apply()
+        except Exception as exc:  # noqa: BLE001 - the generated modules remain
+            unreal.log_warning(f'ROC streetscape library props skipped: {exc}')
     if surfaces:
         unreal.log(f'ROC PBR materials: {swapped} imported material slots made matte PBR.')
     unreal.log(f'ROC Bottom: placed {placed} meshes for {manifest["label"]} under {DEST}. '

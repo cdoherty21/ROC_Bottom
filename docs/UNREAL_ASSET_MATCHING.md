@@ -72,6 +72,37 @@ module orientations fall back to the original material path. Generalized automat
 kit assembly, architectural semantic detection and exact color adaptation are
 not implemented. The report includes photo_modular_match for this opt-in path.
 
+## Streetscape: curbs, street surfaces, street lights and trees
+The City Sample **Buildings** pack contains building kits, rooftop kits, building-mounted
+props and surface textures, but no road meshes, street lights, traffic signals or trees
+(those ship only with the full City Sample project). The native build therefore uses:
+
+- **Street surfaces**: carriageway and parking use the pack's damaged-concrete albedo and
+  normal darkened to asphalt; sidewalks use its dirty concrete; curbs its grey granite
+  (`tools/roc_pbr_materials.py`, `LIBRARY`). Without the pack the flat colours remain.
+- **Curbs**: `world_streetscape.curbs` traces every sidewalk/carriageway edge; Blender lays a
+  0.30 m granite curb module along it and raises the sidewalks 0.15 m above the road.
+- **Street lights**: one generated pole-and-arm module repeated every 30 m along the curbs,
+  0.6 m onto the sidewalk with the arm over the road (`world_streetscape.lamps`). Positions
+  are a regular pattern, not surveyed fixtures.
+- **Trees**: LiDAR detections over the carriageway move to the curbside tree pit (1.3 m behind
+  the curb) when the correction is at most 4.5 m, otherwise they are dropped; trees against
+  buildings are dropped and pushed crowns merged (`world_trees.py`). Detail chunks are settled
+  once when read (raw detections kept in `trees_raw`), so the browser game and exports agree.
+  Generated trees have a clustered crown; species remain unknown.
+- **Library props** (`tools/roc_streetscape.py`): if the Unreal project has installed street
+  light or tree meshes (for example from the full City Sample or Megascans), each chunk's
+  generated module is replaced by one actor per listed position (manifest `props`), scaled to
+  an 8 m light or the measured tree height. Selection is by asset name, so review the level;
+  `ROC_LIBRARY_PROPS=0` keeps the generated modules. The report is `ue5/streetscape.json`.
+  When `ROC_NATIVE_STREETLIGHT` is set (see [native Unreal](NATIVE_UNREAL.md)), that explicitly
+  chosen streetlight wins: the generated lamp modules are removed and no lamp is picked by name.
+  Without any installed tree library the build may pick the PCG plugin's sample tree
+  (`/PCG/SampleContent/...`, shipped with the engine); review its scale and look.
+
+Matching the full City Sample's look also needs its road kit, decals, traffic signals and
+vegetation, which must be claimed on Fab and added to the project by the owner.
+
 ## Validation
 Use the normal native Build after updating, then inspect ue5/asset-matching.json
 and the actual level. Verify geographic alignment, collision, original evidence,

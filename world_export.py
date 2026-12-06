@@ -31,6 +31,7 @@ import world_detail as detail
 import world_regions as regions
 import world_store as store
 import world_streets as streets
+import world_streetscape as streetscape
 import world_buildings as buildings
 import world_materials
 import world_facades
@@ -360,6 +361,25 @@ def write_textures(pkg, folder):
     return ortho
 
 
+def _ground(t):
+    """Terrain height lookup (nearest grid sample) matching tools/blender_build.py."""
+    if not t:
+        return lambda x, y: 0.0
+    n, g, h = t['n'], t['grid'], t['heights']
+    return lambda x, y: h[min(n - 1, max(0, round(y / g))) * n + min(n - 1, max(0, round(x / g)))]
+
+
+def props(blender_data):
+    """Per chunk: trees [x, y, height, crown, ground] and lamps [x, y, heading, ground],
+    chunk-local metres with ground relative to elev_ref (as in the meshes)."""
+    out = {}
+    for ch in blender_data['chunks']:
+        ground = _ground(ch.get('terrain'))
+        out[ch['id']] = {'trees': [[*t, round(ground(t[0], t[1]), 2)] for t in ch.get('trees', [])],
+                         'lamps': [[*l, round(ground(l[0], l[1]) + .21, 2)] for l in ch.get('lamps', [])]}
+    return out
+
+
 def blender_input(pkg, ortho, textures, path):
     from shapely.geometry import box
     size = pkg['size']
@@ -437,6 +457,7 @@ def blender_input(pkg, ortho, textures, path):
                                            'scan': scans.get(fid) if record and scans.get(fid,{}).get('snapshot')==pkg['snapshot'] else None})
         entry['streets'] = streets.cached(pkg['snapshot'], {'id': cid, 'hash': info['hash'],
             'features': [pkg['features'][fid] for fid in info['features']]}) if info['hash'] else []
+        streetscape.furnish(entry, size)  # curbs and repeatable street lights from the street surfaces
         out['chunks'].append(entry)
     downloader.atomic_write(path, json.dumps(out, separators=(',', ':')).encode())
     return out
@@ -544,6 +565,12 @@ def _export(area, progress):
         except Exception as exc:  # noqa: BLE001 - one tool failing must not lose the rest of the package
             steps[key] = {'status': 'failed', 'error': str(exc)[-600:]}
     _, origin = store.projection()
+    # Chunk-local positions of repeatable props, so Unreal can swap in installed library meshes
+    # (for example full City Sample street lights or trees) without re-running Blender.
+    try:
+        chunk_props = props(json.loads((root / 'blender' / 'input.json').read_text(encoding='utf-8')))
+    except (OSError, ValueError, KeyError):
+        chunk_props = {}
     manifest = {
         'version': VERSION, 'area': area, 'label': pkg['label'], 'created_at': store.now(), 'snapshot': pkg['snapshot'],
         'crs': 'EPSG:32618 (WGS 84 / UTM 18N)', 'origin_utm_m': [round(origin[0], 3), round(origin[1], 3)], 'origin_lon_lat': list(store.ORIGIN),
@@ -554,7 +581,7 @@ def _export(area, progress):
                    'import_script': 'ue5/roc_import_ue5.py', 'nanite': True, 'collision': 'complex as simple'},
         'chunks': [{'id': c, 'fbx': f'{c.replace(":", "_").replace("-", "m")}.fbx', 'glb': f'{c.replace(":", "_").replace("-", "m")}.glb' if os.environ.get('ROC_EXPORT_GLB') == '1' else None,
                     'origin_m': [int(c.split(':')[1]) * pkg['size'], int(c.split(':')[2]) * pkg['size']],
-                    'lidar': bool(pkg['per_chunk'][c]['detail'])} for c in pkg['chunks']],
+                    'lidar': bool(pkg['per_chunk'][c]['detail']), 'props': chunk_props.get(c, {})} for c in pkg['chunks']],
         'terrain': terrain, 'gpkg_layers': layers, 'tools': steps,
         'building_assets': pkg.get('building_catalog', {}).get('counts'),
         'counts': {'chunks': len(pkg['chunks']), 'buildings': len(pkg['solids']),
@@ -574,6 +601,7 @@ def _export(area, progress):
     downloader.atomic_write(root / 'ue5' / 'manifest.json', json.dumps(manifest, indent=1).encode())
     shutil.copyfile(APP / 'tools' / 'roc_import_ue5.py', root / 'ue5' / 'roc_import_ue5.py')
     shutil.copyfile(APP / 'tools' / 'roc_pbr_materials.py', root / 'ue5' / 'roc_pbr_materials.py')
+    shutil.copyfile(APP / 'tools' / 'roc_streetscape.py', root / 'ue5' / 'roc_streetscape.py')
     (root / 'README.txt').write_text(README.format(label=pkg['label'], path=root), encoding='utf-8')
     progress('export ready', len(pkg['chunks']))
     return manifest
