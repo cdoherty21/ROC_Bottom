@@ -22,6 +22,7 @@ import studio_launcher
 import devtools
 import world_materials
 import world_facades
+import world_massing
 import studio_audit
 import studio_inventory
 import world_photo_cache
@@ -234,9 +235,18 @@ class Handler(BaseHTTPRequestHandler):
                 if focus:
                     records = world_facades.spawn_candidates(records, store.project(*detail.SPAWN)) if store.active() else []
                 return self.send_data({"snapshot":catalog.get("snapshot"), "buildings":records, "scope":"spawn" if focus else "downtown"})
+            if path == "/api/massing":
+                data = world_massing.read()
+                wanted = parse_qs(urlsplit(self.path).query).get("snapshot", [""])[0]
+                return self.send_data(data if data.get("snapshot") == wanted else {"buildings": {}})
             if path == "/api/facades":
                 q = parse_qs(urlsplit(self.path).query)
                 return self.send_data(world_facades.entries(q.get("snapshot", [""])[0],q.get("id", [""])[0]))
+            if path == "/api/facade/tile":
+                file = world_facades.tile_path(parse_qs(urlsplit(self.path).query).get("name", [""])[0])
+                if file and file.is_file():
+                    return self.send_data(file.read_bytes(), mime="image/jpeg")
+                return self.send_data({"error":"Tile unavailable"},404)
             if path == "/api/facade/photo":
                 q = parse_qs(urlsplit(self.path).query)
                 file = world_facades.image_path(q.get("key", [""])[0])

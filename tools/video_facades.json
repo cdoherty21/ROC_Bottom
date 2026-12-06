@@ -1,0 +1,163 @@
+{
+ "about": "Frame timestamps (s) and pixel corners in the owner's local walk-through video; no imagery. quad = TL, TR, BR, BL image points of a known rectangle on the wall (quad_size metres); offset/size select the output in metres from the quad's top-left. See tools/roc_video_facades.py.",
+ "tiles": [
+  {
+   "name": "sibley_tower_upper",
+   "t": 312,
+   "ppm": 40,
+   "quad": [
+    [
+     350,
+     162
+    ],
+    [
+     1010,
+     260
+    ],
+    [
+     1026,
+     670
+    ],
+    [
+     325,
+     642
+    ]
+   ],
+   "quad_size": [
+    16.0,
+    14.2
+   ],
+   "offset": [
+    -0.3,
+    -4.05
+   ],
+   "size": [
+    16.0,
+    14.2
+   ],
+   "note": "Sibley Tower Building, east face toward Liberty Pole Plaza (OSM wall w7): top-left corners of window groups, 4 bays x 4 storeys (bay 4.0 m, storey 3.55 m estimated from LiDAR height 50.4 m and 12 storeys)."
+  },
+  {
+   "name": "sibley_tower_base",
+   "t": 309,
+   "ppm": 48,
+   "quad": [
+    [
+     165,
+     517
+    ],
+    [
+     362,
+     517
+    ],
+    [
+     362,
+     705
+    ],
+    [
+     165,
+     705
+    ]
+   ],
+   "quad_size": [
+    4.0,
+    4.2
+   ],
+   "offset": [
+    0,
+    0
+   ],
+   "size": [
+    4.0,
+    4.2
+   ],
+   "seam": 0.0,
+   "note": "Sibley Tower Building ground floor on the plaza (east) face: one stone pier-to-pier storefront bay with the stone sign band (height ~4.2 m estimated from bay width)."
+  },
+  {
+   "name": "sibley_store_upper",
+   "t": 282,
+   "ppm": 32,
+   "quad": [
+    [
+     1019,
+     203.5
+    ],
+    [
+     1202.5,
+     255
+    ],
+    [
+     1202.5,
+     342.5
+    ],
+    [
+     1025,
+     302.5
+    ]
+   ],
+   "quad_size": [
+    12.0,
+    3.9
+   ],
+   "offset": [
+    -0.7,
+    -0.55
+   ],
+   "size": [
+    12.0,
+    3.9
+   ],
+   "note": "Sibley store block, East Main St face seen across Main from East Ave: window-lintel corners of two three-window bays over one storey (bay ~6.0 m and storey ~3.9 m estimated from LiDAR height 28 m over 7 storeys). Tile covers 2 bays x 1 storey (the top row; a street tree hides part of the row below).",
+   "gain": 0.92,
+   "saturation": 1.12
+  }
+ ],
+ "walls": [
+  {
+   "name": "mcsb_main_front",
+   "t": 292,
+   "ppm": 60,
+   "quad": [
+    [
+     950,
+     466
+    ],
+    [
+     1845,
+     476
+    ],
+    [
+     1845,
+     930
+    ],
+    [
+     950,
+     915
+    ]
+   ],
+   "quad_size": [
+    14.4,
+    7.3
+   ],
+   "offset": [
+    0,
+    -2.9
+   ],
+   "size": [
+    14.4,
+    10.2
+   ],
+   "chunk": "256:-3:2",
+   "building": "osm-way-555398506",
+   "wall": 1,
+   "region": [
+    0,
+    14.4,
+    0,
+    10.2
+   ],
+   "note": "Monroe County Savings Bank colonial, East Main St front (OSM wall w1, 14.4 m): corners at the eave line and sidewalk; roof and dormers above the eave are projected onto the wall plane (flat approximation). A lamp post and street tree occlude the right half."
+  }
+ ]
+}

@@ -233,6 +233,9 @@ function openRing(r) { const out = r.slice(); if (out.length > 1 && out[0][0] ==
 function rings(f) {
   const g = f.geometry;
   const raw = g?.type === 'Polygon' ? g.coordinates : [f.points];
+  return orientRings(raw);
+}
+function orientRings(raw) {
   return raw.map(openRing).filter(r => r.length >= 3).map((r, i) => {
     const ccw = ringArea(r) > 0; // outer rings counter-clockwise, holes clockwise
     return (i === 0) === ccw ? r : r.slice().reverse();
@@ -316,6 +319,20 @@ async function loadUrbanLighting(){
     source.dispose();generator.dispose();environmentReady=true;
   }catch(error){console.warn('Local lighting environment unavailable',error);}
 }
+// Photo looks: a rectified, seamless street-level photo patch (local only, see tools/roc_video_facades.py)
+// replaces the painted fallback of a look when the tile exists. Approximate, not a verified facade.
+let photoLooks = 0;
+async function loadPhotoLooks() {
+  await Promise.all(Object.entries(LOOKS).filter(([, l]) => l.photo).map(async ([k, l]) => {
+    try {
+      const t = await loader.loadAsync('/api/facade/tile?name=' + encodeURIComponent(l.photo));
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy;
+      FACADE[k].map.dispose(); FACADE[k].map = t; FACADE[k].needsUpdate = true; photoLooks++;
+      // photoCells: [bays, storeys] the photo spans (default TILE x TILE, like the painted canvas).
+      if (l.photoCells) BAY[k] = [l.bay[0] * l.photoCells[0], l.bay[1] * l.photoCells[1]];
+    } catch { /* no local tile: keep the painted fallback */ }
+  }));
+}
 async function loadPhotographicMaterials() {
   async function get(role, channel) {
     try {
@@ -342,6 +359,12 @@ async function loadPhotographicMaterials() {
   ]);
 }
 const chunks = new Map(); // id -> {group, colliders, ready}
+let MASSING = {}; // lookKey -> {base, tiers:[{top, polygons}]} from /api/massing (LiDAR tiers near the spawn)
+const massingFor = f => MASSING[lookKey(f)] || null;
+function segmentDistance(x, y, p, q) {
+  const dx = q[0] - p[0], dy = q[1] - p[1], L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / L2));
+  return Math.hypot(x - p[0] - dx * t, y - p[1] - dy * t);
+}
 let world = null, stream = null, detail = null, detailSet = new Set();
 
 async function detailFor(id) {
@@ -551,22 +574,30 @@ function buildChunk(id, features, d, streets) {
   const exportedIds = new Set(d.game?.ids || []);
   for (const f of features) {
     if (f.kind !== 'building') continue;
-    const rs = rings(f); if (!rs.length) continue;
-    const m = heights[f.id];
-    const height = m?.[0] ?? f.height_m ?? 6;
-    const base = m ? m[1] : groundAt(rs[0][0][0], rs[0][0][1]);
-    const look = lookFor(f), exported = exportedIds.has(f.id);
-    if (exported && !look) { colliders.push({f,rings:rs,box:bbox(rs[0]),top:base+height,base}); continue; }
+    const fullRings = rings(f); if (!fullRings.length) continue;
+    const m = heights[f.id], mass = massingFor(f);
+    // LiDAR massing: nested tiers (tower over store over podium) replace the single measured height.
+    const base = mass ? mass.base : m ? m[1] : groundAt(fullRings[0][0][0], fullRings[0][0][1]);
+    const height = mass ? mass.tiers.at(-1).top - mass.base : m?.[0] ?? f.height_m ?? 6;
+    const look = lookFor(f), exported = exportedIds.has(f.id) && !mass;
+    if (exported && !look) { colliders.push({f,rings:fullRings,box:bbox(fullRings[0]),top:base+height,base}); continue; }
     if (look) handMatched++;
-    const top = base + height, bottom = base - 4; // walls continue below grade so slopes never show a gap
-    const style = styleFor(f, height), col = tint(f);
+    const baseStyle = styleFor(f, height), col = tint(f);
+    const parts = mass ? mass.tiers.flatMap((t, k) => t.polygons.map((p, i) => ({rs: orientRings(p), lo: k ? t.lows?.[i] ?? mass.tiers[k - 1].top : null, top: t.top, k})))
+      : [{rs: fullRings, lo: null, top: base + height}];
+    for (const part of parts) {
+    const rs = part.rs, top = part.top, bottom = part.lo ?? base - 4; // walls continue below grade so slopes never show a gap
+    const tiers = LOOKS[baseStyle]?.tiers, style = tiers ? tiers[Math.min(part.k ?? 0, tiers.length - 1)] : baseStyle; // per-tier look
     // A hand-matched look over a Blender-exported building wraps just outside the exported mesh.
     // Bands: [style, from, to, texture origin]; windows of each band count from its own bottom edge.
-    const push = exported ? 0.12 : 0, ground = LOOKS[style]?.base, cap = LOOKS[style]?.top;
+    const push = exported ? 0.12 : 0, ground = part.lo == null ? LOOKS[style]?.base : null, cap = LOOKS[style]?.top;
     const split = ground ? Math.min(top, base + ground.h) : bottom;
     const crown = cap && top - cap.h > split + 2 ? top - cap.h : top;
     const bands = [...(ground ? [[ground.style, bottom, split, base]] : []), [style, split, crown, ground ? split : base],
       ...(crown < top ? [[cap.style, crown, top, crown]] : [])];
+    // Where a taller tier continues the same wall upward, there is no roof edge: no cornice band.
+    const plainBands = crown < top ? [...bands.slice(0, -1).map(b => b[2] === crown ? [b[0], b[1], top, b[3]] : b)] : bands;
+    const higher = mass ? parts.filter(q => q.top > top + .5).map(q => q.rs[0]) : [];
     const recess = !exported && ground?.recess && split > base + 2 ? ground.recess : 0;
     const walkRings = []; // a recessed lobby lets the player walk under the overhang, up to the inset glass
     for (const r of rs) {
@@ -579,7 +610,8 @@ function buildChunk(id, features, d, streets) {
           const ox = (b0[1] - a0[1]) / L * push, oy = -(b0[0] - a0[0]) / L * push;
           const a = [a0[0] + ox, a0[1] + oy], b = [b0[0] + ox, b0[1] + oy];
           const nrm = [(b[1] - a[1]) / L, 0, (b[0] - a[0]) / L];
-          for (const [s, lo, hi, o] of bands) {
+          const covered = higher.length && higher.some(h => insideRing(mx - (b0[1] - a0[1]) / L * .6, my + (b0[0] - a0[0]) / L * .6, h));
+          for (const [s, lo, hi, o] of covered ? plainBands : bands) {
             if (hi - lo < 0.01) continue;
             const [bw, bh] = BAY[s], u0 = run / bw, u1 = (run + L) / bw, v0 = (lo - o) / bh, v1 = (hi - o) / bh;
             const [p, q] = recess && s === ground.style ? [inner[i], inner[(i + 1) % r.length]] : [a, b];
@@ -611,6 +643,7 @@ function buildChunk(id, features, d, streets) {
     const clipped = rs.map(r => clipRing(r, x0, y0, x1, y1)).filter(r => r.length >= 3);
     if (clipped.length && ringArea(clipped[0]) > 0.05) fillPolygon(roofs, clipped, top + (exported ? 0.08 : 0), uvOf);
     colliders.push({f, rings: walkRings, box: bbox(rs[0]), top, base});
+    }
   }
   for (const s of STYLES) add(walls[s].geometry(), FACADE[s], true, true);
   add(soffits.geometry(), SOFFIT, true, true); add(lobbyFloors.geometry(), LOBBY_FLOOR, false, true);
@@ -647,11 +680,26 @@ function buildChunk(id, features, d, streets) {
     crowns.computeBoundingSphere(); trunks.computeBoundingSphere();
     group.add(crowns, trunks);
   }
+  // Exported meshes are merged per chunk: drop the triangles of buildings redrawn from LiDAR tiers.
+  const massed = features.filter(f => f.kind === 'building' && exportedIds.has(f.id) && massingFor(f)).map(f => {
+    const r = rings(f)[0], [a, b, c, e] = bbox(r); return {r, box: [a - 1, b - 1, c + 1, e + 1]}; });
+  const keepTri = (x, y) => !massed.some(({r, box}) => x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3] &&
+    (insideRing(x, y, r) || r.some((p, i) => { const q = r[(i + 1) % r.length]; return segmentDistance(x, y, p, q) < 1.0; })));
   for (const batch of d.game?.materials || []) {
     const read = s => { const bytes = Uint8Array.from(atob(s), c=>c.charCodeAt(0)); return new Float32Array(bytes.buffer); };
     const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(read(batch.positions),3));
-    geometry.setAttribute('uv', new THREE.BufferAttribute(read(batch.uv),2));
+    let positions = read(batch.positions), uvs = read(batch.uv);
+    if (massed.length) {
+      const P = [], U = [];
+      for (let t = 0; t + 9 <= positions.length; t += 9) {
+        const cx = x0 + (positions[t] + positions[t + 3] + positions[t + 6]) / 3, cy = y0 - (positions[t + 2] + positions[t + 5] + positions[t + 8]) / 3;
+        if (keepTri(cx, cy)) { for (let k = 0; k < 9; k++) P.push(positions[t + k]); for (let k = 0; k < 6; k++) U.push(uvs[t / 9 * 6 + k]); }
+      }
+      positions = new Float32Array(P); uvs = new Float32Array(U);
+      if (!positions.length) continue;
+    }
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions,3));
+    geometry.setAttribute('uv', new THREE.BufferAttribute(uvs,2));
     geometry.computeVertexNormals();
     const style = batch.name.replace('M_ROC_Facade_','');
     const mat = batch.photo ? new THREE.MeshStandardMaterial({map:batch.photo,roughness:.85}) : FACADE[style] ? FACADE[style].clone() : batch.name.includes('Glazing') ? glassMaterial : batch.name.includes('Trim') ? trimMaterial : ROOF_PLAIN;
@@ -662,11 +710,15 @@ function buildChunk(id, features, d, streets) {
     mesh.position.set(x0,0,-y0);
   }
   for(const f of (d.reviewed||[]).filter(Boolean)){
-    const [ax,ay,bx,by]=f.wall, dx=bx-ax,dy=by-ay,L=Math.hypot(dx,dy),height=f.top-f.base;
-    if(L<.1||height<.1){f.texture.dispose();continue;}
+    const [ax,ay,bx,by]=f.wall, dx=bx-ax,dy=by-ay,L=Math.hypot(dx,dy);
+    // Optional region [from, to along the wall from its first corner (m), bottom, top above base (m)]:
+    // a photo that covers only part of a wall (rectified video/photo patch) sits exactly there.
+    const [s0,s1,z0,z1]=Array.isArray(f.region)?f.region:[0,L,0,f.top-f.base], w=s1-s0, height=z1-z0, off=f.offset??.36;
+    if(L<.1||w<.1||height<.1){f.texture.dispose();continue;}
     const mat=new THREE.MeshStandardMaterial({map:f.texture,roughness:.85,side:THREE.DoubleSide});
-    const mesh=add(new THREE.PlaneGeometry(L,height),mat,false,true);
-    mesh.position.set(x0+(ax+bx)/2+dy/L*.36,(f.base+f.top)/2,-(y0+(ay+by)/2-dx/L*.36));
+    const mesh=add(new THREE.PlaneGeometry(w,height),mat,!!f.region,true);
+    const sm=(s0+s1)/2/L;
+    mesh.position.set(x0+ax+dx*sm+dy/L*off,f.base+(z0+z1)/2,-(y0+ay+dy*sm-dx/L*off));
     mesh.rotation.y=Math.atan2(dy,dx);
     disposables.push(mat,f.texture);
   }
@@ -924,7 +976,7 @@ function loop(now) {
       if(Math.abs(next-currentPixelRatio)>.001){currentPixelRatio=next;renderer.setPixelRatio(next);resize();qualitySince=now;}
     }
     $('where').textContent = regionMap ? `${nearestRoad()} · ${regionMap.describe(me.x, me.y)}` : nearestRoad();
-    $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR · Blender assets ${built.reduce((n,c)=>n+(c.exported||0),0)} · scanned ${built.reduce((n,c)=>n+(c.scans||0),0)} · reviewed facades ${built.reduce((n,c)=>n+(c.reviewed||0),0)} · hand-matched ${built.reduce((n,c)=>n+(c.handMatched||0),0)} · generic materials (unverified) ${genericMaterials}/6${environmentReady?' · HDR lighting':''} · ${me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
+    $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR · Blender assets ${built.reduce((n,c)=>n+(c.exported||0),0)} · scanned ${built.reduce((n,c)=>n+(c.scans||0),0)} · reviewed facades ${built.reduce((n,c)=>n+(c.reviewed||0),0)} · hand-matched ${built.reduce((n,c)=>n+(c.handMatched||0),0)} · photo looks ${photoLooks} (video, approximate) · generic materials (unverified) ${genericMaterials}/6${environmentReady?' · HDR lighting':''} · ${me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
     fpsFrames = 0; fpsTime = 0;
   }
   mapTime += dt; if (mapTime > 0.25) { mapTime = 0; drawMinimap(); }
@@ -944,7 +996,8 @@ async function start() {
     : 'Geometry © OpenStreetMap contributors (ODbL) · Download downtown 3D detail in ROC Studio for LiDAR heights, terrain and aerial photos · Facades are placeholders';
   if (!detail) offerDetail();
   fetch('/api/world-regions').then(r => r.ok ? r.json() : null).then(data => { if (data && window.RegionMap) {regionMap = new window.RegionMap(data);gps.map=regionMap;} else $('minimap').hidden = true; }).catch(() => { $('minimap').hidden = true; });
-  await Promise.all([loadPhotographicMaterials(),loadUrbanLighting()]);
+  await Promise.all([loadPhotographicMaterials(),loadUrbanLighting(),loadPhotoLooks(),
+    fetch('/api/massing?snapshot='+encodeURIComponent(world.id)).then(r=>r.ok?r.json():null).then(m=>{MASSING=m?.buildings||{};}).catch(()=>{})]);
   stream = new ChunkStream(world, {radius: QUALITY.radius, max_chunks: QUALITY.max_chunks, ram_mb: QUALITY.ram_mb, publish_ms: 200, streets: true}, () => {});
   resize();
   requestAnimationFrame(loop);
@@ -1056,12 +1109,38 @@ function makeStreetSign(p) {
   return g;
 }
 const propsGroup = new THREE.Group(); scene.add(propsGroup);
+// The Liberty Pole (1965): a tall stainless steel mast whose stays fan out in a cone strung with lights.
+// Height, cable count and anchor ring are estimates from the walk-through video, not survey data.
+function makeLibertyPole(p) {
+  const g = new THREE.Group(), H = p.height || 58, R = p.radius || 10.5, n = p.cables || 48;
+  const steel = new THREE.MeshStandardMaterial({color: 0xd9dcdf, metalness: .85, roughness: .28});
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(.16, .55, H, 20), steel); mast.position.y = H / 2; mast.castShadow = true; g.add(mast);
+  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.45, .7, 8), new THREE.MeshStandardMaterial({color: 0xa7a39b, roughness: .9}));
+  plinth.position.y = .35; plinth.receiveShadow = plinth.castShadow = true; g.add(plinth);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(.35, 12, 8), steel); cap.position.y = H + .2; g.add(cap);
+  const top = H - 1.5, pts = [], bulbs = [];
+  for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2, x = Math.cos(a) * R, z = Math.sin(a) * R;
+    pts.push(0, top, 0, x, .5, z);
+    for (let k = 1; k < 40; k++) { const t = k / 40; bulbs.push(x * t, top + (.5 - top) * t, z * t); }
+  }
+  const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  g.add(new THREE.LineSegments(cg, new THREE.LineBasicMaterial({color: 0xc9cdd1, transparent: true, opacity: .7})));
+  const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(bulbs, 3));
+  g.add(new THREE.Points(bg, new THREE.PointsMaterial({color: 0xfff4d6, size: .09, sizeAttenuation: true})));
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(R, .22, 6, 64), new THREE.MeshStandardMaterial({color: 0x9c988f, roughness: .9}));
+  ring.rotation.x = Math.PI / 2; ring.position.y = .3; ring.receiveShadow = true; g.add(ring);
+  return g;
+}
 function placeProps() {
   for (const o of [...propsGroup.children]) { propsGroup.remove(o); o.traverse(m => m.geometry?.dispose()); }
   for (const p of [...PROPS, ...localLooks.props]) {
     // heading: the prop's +x (letters' reading direction / one-way arrow) points along game (cos h, sin h).
     if (p.kind === 'i_love_roc') {
       const sign = makeSign(); sign.position.set(p.x, groundAt(p.x, p.y), -p.y); sign.rotation.y = p.heading || 0; propsGroup.add(sign);
+    } else if (p.kind === 'liberty_pole') {
+      if (!loaded(p.x, p.y)) continue;
+      const pole = makeLibertyPole(p); pole.position.set(p.x, groundAt(p.x, p.y), -p.y); propsGroup.add(pole);
     } else if (p.kind === 'street_sign' && p.name) {
       if (!loaded(p.x, p.y)) continue;
       const sign = makeStreetSign(p); sign.position.set(p.x, walkGroundAt(p.x, p.y), -p.y); sign.rotation.y = p.heading || 0; propsGroup.add(sign);

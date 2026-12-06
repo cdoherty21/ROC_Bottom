@@ -50,7 +50,28 @@ def wall_key(snapshot, cid, b, wall_index, records):
     return "wall-" + hashlib.sha256(store.encode(identity)).hexdigest()
 
 
-def save(snapshot, cid, b, wall_index, encoded, source):
+def tile_path(name):
+    """Seamless photo-look texture (rectified video/photo patch) used by reference_looks.js."""
+    if not isinstance(name, str) or not re.fullmatch(r"[a-z0-9_]{1,60}", name):
+        return None
+    return root() / "tiles" / (name + ".jpg")
+
+
+def _region(region, b, wall_index):
+    if region is None:
+        return None
+    a = b["walls"][wall_index]
+    length = math.hypot(a[2] - a[0], a[3] - a[1])
+    if (not isinstance(region, (list, tuple)) or len(region) != 4
+            or not all(isinstance(v, (int, float)) and math.isfinite(v) for v in region)):
+        raise ValueError("Region is [from, to, bottom, top] in metres.")
+    s0, s1, z0, z1 = (float(v) for v in region)
+    if not (-0.5 <= s0 < s1 <= length + 0.5 and -6 <= z0 < z1 <= b["top"] - b["base"] + 6):
+        raise ValueError("Region lies outside the selected wall.")
+    return [round(s0, 3), round(s1, 3), round(z0, 3), round(z1, 3)]
+
+
+def save(snapshot, cid, b, wall_index, encoded, source, region=None, status=None):
     fid = b["id"]
     if not ID.fullmatch(fid) or not isinstance(wall_index, int) or not 0 <= wall_index < len(b["walls"]):
         raise ValueError("Select a building wall.")
@@ -62,12 +83,17 @@ def save(snapshot, cid, b, wall_index, encoded, source):
         raise ValueError("Select a valid JPEG facade image.") from None
     if len(data)>4*1024*1024 or not data.startswith(b'\xff\xd8\xff') or not data.endswith(b'\xff\xd9'):
         raise ValueError("Select a JPEG smaller than 4 MB.")
+    region=_region(region,b,wall_index)
     root().mkdir(parents=True,exist_ok=True)
     records=index()
     key=wall_key(snapshot,cid,b,wall_index,records)
+    if region is not None:  # several patches may share one wall; each region is its own record
+        key="wall-"+hashlib.sha256(store.encode([key,region])).hexdigest()
     item={"snapshot":snapshot,"chunk":cid,"id":fid,"wall":b["walls"][wall_index][:4],
           "base":b["base"],"top":b["top"],"source":source.strip(),
-          "status":"user-reviewed, local reference photo"}
+          "status":status or "user-reviewed, local reference photo"}
+    if region is not None:
+        item["region"]=region
     downloader.atomic_write(image_path(key),data)
     records[key]=item
     downloader.atomic_write(root()/"index.json",json.dumps(records,indent=1).encode())
