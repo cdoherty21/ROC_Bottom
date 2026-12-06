@@ -278,6 +278,8 @@ def prepare(scope, folder):
     input_path = folder / "blender" / "input.json"
     blender_data = exporter.blender_input(pkg, ortho, folder / "textures", input_path)
     matching = world_asset_match.manifest(pkg, blender_data, exporter.buildings.landmark)
+    from world_native_plan import plan
+    native_plan = plan(blender_data)
     update("Matching saved Mapillary street photos to building facades")
     try:
         matching["visual_summary"] = world_visual_match.enrich(matching, blender_data, scope, update)
@@ -291,7 +293,7 @@ def prepare(scope, folder):
         raise ValueError("The selected chunks do not contain the Liberty Pole spawn.")
     ue = folder / "ue5"
     manifest = {"area": "downtown", "label": "Liberty Pole", "snapshot": pkg["snapshot"],
-                "playtest_spawn": spawn, "chunks": [], "asset_matching": matching}
+                "playtest_spawn": spawn, "chunks": [], "asset_matching": matching, "native_plan": native_plan}
     for cid in chunks:
         size, x, y = map(int, cid.split(":"))
         fbx = cid.replace(":", "_").replace("-", "m") + ".fbx"
@@ -406,9 +408,17 @@ def work(project, editor, scope, build_id, source=None):
         fallback = counts.get("kit_dimension_fallback", 0)
         visual += counts.get("kit_photo_match", 0)
         matched += visual - counts.get("kit_photo_match", 0) + kits + fallback
+        try:
+            native = json.loads((ue / "native-features.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            native = {}
         message = (f"Unreal level built. {matched} asset matches ({visual} photo-guided"
                    + (f"; {kits} CitySample kit style matches, {fallback} size-only kit fallbacks" if kits or fallback else "")
                    + "); visual review pending.")
+        if native:
+            message += (" World Partition: " + ("on" if native.get("world_partition") else "off")
+                        + "; Nanite meshes: " + str(native.get("nanite", {}).get("enabled", 0))
+                        + "; native props: " + str(native.get("props", 0)) + ".")
         if not matched:
             message += " Add compatible free assets to the project and rebuild."
         with LOCK:

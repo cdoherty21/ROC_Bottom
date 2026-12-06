@@ -29,6 +29,10 @@ A geographically faithful open-world action sandbox with original, Rochester-spe
 - Gate: side-by-side image review, not AI-invented textures presented as real.
 
 ## Phase 3 — Playable Unreal Engine pilot
+
+Native foundation increment: see [Native Unreal development](NATIVE_UNREAL.md) for
+partitioned maps, optional Nanite optimization, native environment integration,
+camera/Chaos vehicle prototype source and outstanding validation.
 - Install Unreal Engine on GPU workstation; C++/Blueprint architecture, World Partition, HLOD, material and mesh budgets, collisions, navigable streets, terrain and roads.
 - Import validated geometry and materials from versioned tile exports (choose formats after testing).
 - Third-person movement, driving, GPS, basic traffic, day/night, save/load and controller support.

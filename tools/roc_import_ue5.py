@@ -42,7 +42,8 @@ def import_fbx(path, dest):
     data.generate_lightmap_u_vs = True
     data.import_uniform_scale = 1.0  # FBX already carries centimetre unit scale
     try:
-        data.build_nanite = True
+        # Explicit post-import optimization handles eligible architecture only.
+        data.build_nanite = False if os.environ.get('ROC_UNREAL_ASSET_DEST') else True
     except Exception:  # noqa: BLE001 - older engine versions
         pass
     task.options = ui

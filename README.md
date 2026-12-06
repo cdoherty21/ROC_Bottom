@@ -46,6 +46,16 @@ generic buildings; no new download or purchase is performed.
 
 If an import fails after Blender completes, use **Retry Unreal import** to reuse its valid staged FBX and appearance manifest. A full Build refreshes the visual references. If no photo or compatible asset is available, the original geometry remains playable and is reported as an approximation. Building counts and a successful import do not certify photorealism.
 
+### Native Unreal development
+
+Fresh native builds now request World Partition (UE 5.4+) with streaming enabled.
+The native feature report is next to the asset-matching report. The current small
+Liberty Pole scope is unchanged. If your engine cannot build a partitioned level,
+set `ROC_WORLD_PARTITION=0` before launching Studio and retry. The old successful
+level remains available. The optional native runtime plugin and workstation
+Nanite mode, PCG adapter and approved procedural street props are documented in
+[Native Unreal development](docs/NATIVE_UNREAL.md).
+
 ## 4. Development rules
 
 - One continuous geographically mapped world, starting with Liberty Pole. Preserve roads, positions, footprints, available LiDAR heights, navigation, collision, existing reviewed facades and landmarks. Some source geometry is missing or estimated.
