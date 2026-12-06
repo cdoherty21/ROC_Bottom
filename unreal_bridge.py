@@ -265,6 +265,11 @@ def prepare(scope, folder):
         record = {"facade_status": "estimated", "references": [], "height_source": solid["src"],
                   "name": solid["name"]}
         record.update(rec)
+        # Refresh known landmark metadata even when an older facade catalog is cached.
+        landmark = exporter.buildings.landmark(solid["feature"])
+        if landmark:
+            record.update(landmark=landmark, style=landmark["style"])
+            solid["style"] = landmark["style"]
         bounded[fid] = dict(record, id=fid, asset_id="ROC_" + fid, owner_chunk=owner)
     pkg["building_catalog"] = {"buildings": bounded}
     for name in ("blender", "textures", "ue5"):

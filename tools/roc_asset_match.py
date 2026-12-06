@@ -22,6 +22,47 @@ PARTS = {"wall", "walls", "door", "doors", "window", "windows", "roof", "trim", 
 FULL = {"building", "buildings", "house", "warehouse", "tower", "storefront", "office", "apartment"}
 ROOTS = {"citysample", "citysamplebuildings", "megascans", "quixel", "rocassetlibrary"}
 
+# Only opt-in, imported and rights-reviewed materials in this exact Unreal folder.
+# Never open Twinmotion's proprietary cache, or treat a downloaded file as licensed.
+TWIN_ROOT = "/Game/ROCAssetLibrary/Twinmotion/"
+SURFACE_ROLES = {
+    "brick": ("brick", "masonry"), "stone": ("stone", "limestone", "granite", "travertine"),
+    "concrete": ("concrete", "cement"), "glass": ("glass", "glazing"),
+    "house": ("siding", "clapboard", "wood"), "asphalt": ("asphalt", "tarmac", "bitumen"),
+    "roof": ("roofing", "roof", "slate", "membrane"), "metal": ("metal", "steel", "aluminum"),
+}
+SIBLEY_PREFER = {"brick": {"roman", "brown", "orange", "weathered", "aged"},
+                 "stone": {"limestone", "cream", "aged"}, "glass": {"dark", "reflective"},
+                 "roof": {"flat", "membrane", "dark"}}
+
+def twin_candidates(paths, role, prefer=()):
+    """Deterministic role and appearance ranking; never admit generated or unrelated assets."""
+    keys = set(SURFACE_ROLES.get(role, ()))
+    forbidden = {"decal", "blend", "master", "function", "vertex", "interior",
+                 "emissive", "light", "lights", "glow"}
+    matches = [p for p in paths if str(p).startswith(TWIN_ROOT) and approved(p)
+               and words(leaf(p)).intersection(keys)
+               and not words(leaf(p)).intersection(forbidden) and not kit_material(p)]
+    return sorted(matches, key=lambda p: (-len(words(leaf(p)).intersection(prefer)), p))
+
+def surface_role(name, record=None):
+    name = name.lower()
+    if name.startswith("m_roc_facade_") and record:
+        return record.get("style")
+    if name.startswith("m_roc_architectural_trim") and record and record.get("profile") == "sibley":
+        return "stone"
+    if name.startswith("m_roc_recessed_glazing") and record and record.get("profile") == "sibley":
+        return "glass"
+    if name.startswith("m_roc_roof") and record and record.get("profile") == "sibley":
+        return "roof"  # Never blanket the flat roof with copper intended for the clock tower.
+    if not record:
+        if name in ("m_roc_road", "m_roc_parking"):
+            return "asphalt"
+        if name == "m_roc_sidewalk":
+            return "concrete"
+    return None
+
+
 
 def words(value):
     value = re.sub(r"([a-z])([A-Z])", r"\1 \2", str(value))
@@ -140,6 +181,8 @@ class Matcher:
             self.normalized.setdefault(re.sub(r"[^a-z0-9]", "", key.lower()), []).append(key)
         self.results = {}
         self.materials = {}
+        self.twin_materials = []
+        self.twin_surfaces = []
         self.prefabs = {}
         self.panels = {}
         self.panel_budget = 200
@@ -179,6 +222,8 @@ class Matcher:
                     # EditorAssetLibrary resolves the string path across UE versions.
                     data = self.lib.find_asset_data(p)
                     cls = str(data.asset_class_path.asset_name)
+                    if cls in ("Material", "MaterialInstanceConstant") and p.startswith(TWIN_ROOT):
+                        self.twin_materials.append(p)
                     if cls == "StaticMesh" and p in self.panel_rules:
                         self.panels.setdefault(self.panel_rules[p]["style"],[]).append(p)
                     for style in STYLES:
@@ -282,9 +327,44 @@ class Matcher:
                        if normalized.endswith(token) for key in keys]
         return matches[0] if len(matches) == 1 else None
 
+    def apply_twin(self, actor, record=None):
+        """Only component overrides: preserve FBX assets, collision and all mapped geometry."""
+        if os.environ.get("ROC_TWIN_MATERIALS", "1") == "0" or not self.twin_materials:
+            return []
+        component = actor.get_component_by_class(self.u.StaticMeshComponent)
+        if not component:
+            return []
+        changes = []
+        for index in range(component.get_num_materials()):
+            old = component.get_material(index)
+            if not old:
+                continue
+            role = surface_role(old.get_name(), record)
+            if not role:
+                continue
+            prefer = SIBLEY_PREFER.get(role, ()) if record and record.get("profile") == "sibley" else ()
+            paths = twin_candidates(self.twin_materials, role, prefer)[:12]
+            if record and role == record.get("style") and record.get("visual_evidence"):
+                ranked = [(self.visual_score(record, p), i, p) for i, p in enumerate(paths)]
+                paths = [p for _, _, p in sorted(ranked, key=lambda x: (x[0] if x[0] is not None else 2.0, x[1]))]
+            for path in paths:
+                try:
+                    mat = self.load(path)
+                    if isinstance(mat, self.u.MaterialInterface) and self.standalone(mat):
+                        component.set_material(index, mat)
+                        changes.append({"slot": index, "role": role, "asset": path})
+                        break
+                except Exception as exc:
+                    if len(self.errors) < 20:
+                        self.errors.append("Twinmotion material skipped: " + str(exc)[:180])
+        return changes
+
     def apply(self, actor, mesh):
         key = self.identify(mesh.get_name())
         if not key:
+            # Only street surface roles, never terrain/aerials, trees or road markings.
+            if "sm_roc_streets_" in mesh.get_name().lower():
+                self.twin_surfaces.extend(self.apply_twin(actor))
             return
         record = self.records[key]
         if key in self.results:
@@ -293,8 +373,21 @@ class Matcher:
                   "appearance": "unverified", "source": record.get("style_source", "estimated"),
                   "status": "fallback", "asset": None}
         self.results[key] = result
-        if protected(record):
+        if protected(record) and not record.get("material_only"):
             result["status"] = "preserved_evidence"
+            return
+        if record.get("material_only") and record.get("profile") == "sibley":
+            result["profile"] = "sibley"
+            result["reference"] = record.get("landmark_reference")
+            result["unverified_details"] = ["clock tower placement and geometry", "window and storefront dimensions", "material scale and color"]
+            changes = self.apply_twin(actor, record)
+            result.update(status="material_match" if changes else "fallback",
+                          asset=changes[0]["asset"] if changes else None,
+                          twin_materials=changes)
+            return  # Never replace the landmark with a generic prefab or kit.
+        changes = self.apply_twin(actor, record)
+        if changes:
+            result.update(status="material_match", asset=changes[0]["asset"], twin_materials=changes)
             return
         try:
             if self.kits and record.get("footprint_cm"):
@@ -681,6 +774,9 @@ class Matcher:
         report = {"schema": 1, "counts": counts, "buildings": rows,
                   "candidate_materials": sum(map(len, self.materials.values())),
                   "candidate_prefabs": sum(map(len, self.prefabs.values())),
+                  "twinmotion_materials_available": len(self.twin_materials),
+                  "twinmotion_street_overrides": self.twin_surfaces,
+                  "sibley_profile_found": any(r.get("profile") == "sibley" for r in self.records.values()),
                   "rejected_materials": self.rejected_materials,
                   "kits_available": len(self.kits), "kit_modules_placed": self.kit_modules,
                   "errors": self.errors, "visual_review": "unverified",

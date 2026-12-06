@@ -189,6 +189,9 @@ def add_building_detail(bm, building, bay, trim_index, glass_index):
     height = top - base
     bw, bh = bay[building['style']]
     landmark = building['asset'].get('landmark')
+    sibley = bool(landmark and landmark['name'] == 'sibley building' and not building.get('reviewed_facades')
+                  and building['asset'].get('facade_status') == 'estimated')
+    uv = bm.loops.layers.uv.active
 
     def box(ax, ay, tx, ty, nx, ny, start, end, z0, z1, depth, mat):
         if end <= start or z1 <= z0:
@@ -197,7 +200,13 @@ def add_building_detail(bm, building, bay, trim_index, glass_index):
                   for d in (0.015, depth) for u, z in ((start,z0),(end,z0),(end,z1),(start,z1))]
         vertices = [bm.verts.new(p) for p in points]
         for face in ((0,3,2,1),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)):
-            bm.faces.new([vertices[i] for i in face]).material_index = mat
+            f = bm.faces.new([vertices[i] for i in face])
+            f.material_index = mat
+            # Project detail UVs in metres rather than collapsing them to a point.
+            if sibley and uv is not None:
+                for loop in f.loops:
+                    p = loop.vert.co
+                    loop[uv].uv = ((p.x-ax)*tx+(p.y-ay)*ty, p.z-z0)
 
     for ax, ay, bx, by, _ in building['walls']:
         length = math.hypot(bx - ax, by - ay)
@@ -212,15 +221,20 @@ def add_building_detail(bm, building, bay, trim_index, glass_index):
         box(ax, ay, tx, ty, nx, ny, 0, length, base, min(top,base+.26), .09, trim_index)
         columns = max(1, min(100, round(length / bw)))
         pitch = length / columns
-        floors = min(3, max(0, int((edge_top-base) / bh)))
+        floors = min(16 if sibley else 3, max(0, int((edge_top-base) / bh)))
+        if sibley:
+            # Approximate stone plinth and cornice from public architectural references.
+            # No guessed clock-tower position or height is added to mapped geometry.
+            box(ax, ay, tx, ty, nx, ny, 0, length, base, min(edge_top,base+bh), .025, trim_index)
+            box(ax, ay, tx, ty, nx, ny, 0, length, max(base,edge_top-.55), edge_top, .30, trim_index)
         for floor in range(floors):
             z0 = base + floor * bh + .65
             z1 = min(edge_top-.4, base + (floor+1) * bh - .55)
             if z1 <= z0:
                 continue
             for col in range(columns):
-                left = (col+.18)*pitch
-                right = (col+.82)*pitch
+                left = (col+(.10 if sibley else .18))*pitch
+                right = (col+(.90 if sibley else .82))*pitch
                 frame = min(.10, (right-left)*.15)
                 box(ax, ay, tx, ty, nx, ny, left, right, z0, z1, .045, glass_index)
                 for u0, u1 in ((left,left+frame),(right-frame,right)):

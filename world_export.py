@@ -159,6 +159,9 @@ def facade_texture(style, size=256):
 # package
 
 def style_for(f, height):
+    landmark = buildings.landmark(f)
+    if landmark:
+        return landmark['style']
     t = f.get('tags') or {}
     h = sum(ord(c) * (i + 1) for i, c in enumerate(f['id'])) & 0xffff
     if t.get('building') in ('house', 'detached', 'semidetached_house', 'garage', 'shed', 'residential') and height < 13:

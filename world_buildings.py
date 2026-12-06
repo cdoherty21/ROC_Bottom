@@ -9,6 +9,9 @@ from tools import asset_sources
 
 VERSION = 1
 LANDMARKS = (
+    ("sibley building", ("sibley building", "sibley square", "sibley tower", "sibley's", "sibley's, lindsay and curr building", "sibley, lindsay & curr building", "sibley lindsay & curr building"), "brick",
+     "Brown Roman brick, deeply set Chicago windows, stone storefront base, decorative cornice and copper-topped clock tower. Tower placement and dimensions require reference review.",
+     "https://www.sibleysquareroc.com/sibley-square-rochester-ny/history"),
     ("xerox tower", ("xerox tower", "innovation square", "xerox square tower"), "concrete",
      "Exposed aggregate concrete, vertical window bays; exact bay dimensions pending.",
      "https://www.icri.org/wp-content/uploads/2024/04/CRBNovDec06_XeroxSquareTower.pdf"),
@@ -25,7 +28,7 @@ LANDMARKS = (
 
 
 def landmark(feature):
-    name = (feature.get("name") or "").casefold().strip()
+    name = (feature.get("name") or (feature.get("tags") or {}).get("name") or "").casefold().strip()
     for label, aliases, style, note, url in LANDMARKS:
         if name in aliases:
             return {"name": label, "style": style, "note": note, "source": url}

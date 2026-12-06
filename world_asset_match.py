@@ -52,7 +52,15 @@ def manifest(pkg, blender_data, landmark):
             tags = feature.get("tags") or {}
             material = MATERIALS.get(str(tags.get("building:material", "")).lower())
             style = material or asset.get("style") or building["style"]
-            special = bool(landmark(feature) or asset.get("landmark"))
+            known = landmark(feature) or asset.get("landmark")
+            special = bool(known)
+            profile = "sibley" if isinstance(known, dict) and known.get("name") == "sibley building" else None
+            if profile:
+                style = "brick"
+            # Named landmark geometry remains protected; only estimated, unreviewed
+            # Sibley surfaces may receive the explicit material-only profile.
+            material_only = bool(profile and asset.get("facade_status") == "estimated"
+                                 and not building.get("scan") and not building.get("reviewed_facades"))
             # Avoid replacing named structures, verified evidence, non-flat roofs,
             # and buildings for which no real height measurement exists.
             protected = bool(special or building.get("scan") or building.get("reviewed_facades")
@@ -65,6 +73,8 @@ def manifest(pkg, blender_data, landmark):
             rows.append({"id": fid, "asset_id": asset["asset_id"], "style": style,
                          "style_source": "osm_building_material" if material else "estimated",
                          "facade_status": asset["facade_status"], "protected": protected,
+                         "profile": profile, "material_only": material_only,
+                         "landmark_reference": known.get("source") if profile else None,
                          "rectangle": rect,
                          # Unreal-space outline for kit assembly (x cm, y cm flipped; same frame
                          # as rectangle.center_base_cm). Height source is reported, not hidden.

@@ -79,3 +79,39 @@ photo provenance and matched street views. No expansion until owner review.
 Automated synthetic tests do not validate live Mapillary or Unreal rendering.
 A legacy retry uses its existing manifest; run a fresh Build to collect visual
 evidence. ROC_VISUAL_MATCH=0 disables photo comparison, while ROC_ASSET_MATCH=0 disables all matching for troubleshooting.
+
+## Twinmotion material-first and Sibley
+
+1. In Twinmotion, create a small material sample scene: apply licensed brick, stone,
+   asphalt, concrete, opaque glazing and roof materials to separate objects.
+   Only use materials whose terms permit your intended Unreal game use. A download
+   or export does not by itself establish distribution rights.
+2. Export the scene as Datasmith and import into the connected Unreal project
+   (UE 5.4 or newer) using Epic's supported workflow:
+   https://dev.epicgames.com/documentation/en-us/twinmotion/twinmotion-to-unreal-engine-workflow
+3. Use Unreal Content Browser to move approved material assets (with dependencies
+   retained) under /Game/ROCAssetLibrary/Twinmotion/. Name the materials descriptively,
+   e.g. MI_Brown_Roman_Brick, MI_Aged_Limestone, MI_Asphalt. The exact folder is
+   opt-in; do not copy restricted cache files, raw assets or credentials to GitHub.
+4. Save assets, close Unreal and run the regular ROC Studio Build in Unreal.
+   The matcher attempts eligible local materials before generic kits/prefabs.
+   Existing reviewed facades, scans, other protected landmarks, aerials, vegetation,
+   markings and collision remain untouched. Only safe opaque non-emissive standalone
+   materials pass the existing graph check; complex Datasmith graphs and translucent
+   glazing may be rejected. In that case author an appropriate standalone material
+   in Unreal from licensed texture maps; do not bypass the safeguard.
+5. Inspect asset-matching.json for twinmotion_materials_available, the per-building
+   twin_materials slot/role/asset records, twinmotion_street_overrides and
+   sibley_profile_found. Set ROC_TWIN_MATERIALS=0 before Studio launch to disable
+   the material-first path. A fresh build (not Retry import) is needed for new geometry.
+
+Sibley is recognized only from explicit mapped building names, not guessed nearby
+footprints. The estimated facade has brown Roman brick, a stone ground-floor band,
+cornice and wider window bays extending up the mapped shell. Its mapped height,
+outline and collision are preserved; source: https://www.sibleysquareroc.com/sibley-square-rochester-ny/history.
+The clock tower, exact window layout, stone detailing, current storefronts, material
+UV scale and color need matched-view review. Copper belongs only on the clock tower,
+not the flat roof. No guessed tower mesh or coordinates are inserted. If the
+snapshot does not include a named Sibley building in the selected chunks, the report
+will say so; do not expand the world or relocate the spawn automatically.
+The profile is a partial approximation, not a finished landmark.

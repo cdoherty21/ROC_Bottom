@@ -100,3 +100,32 @@ class PbrSurfaceTests(unittest.TestCase):
         picked = color_texture([Tex("T_ROC_road_normal"), Tex("T_ROC_road_rough"), Tex("T_ROC_road_color")])
         self.assertEqual(picked.get_name(), "T_ROC_road_color")
         self.assertIsNone(color_texture([Tex("T_Brick_N")]))
+
+class TwinmotionTests(unittest.TestCase):
+    def test_role_and_approved_folder(self):
+        from tools.roc_asset_match import twin_candidates, surface_role
+        root = "/Game/ROCAssetLibrary/Twinmotion/"
+        brown = root + "MI_Brown_Roman_Brick.MI_Brown_Roman_Brick"
+        plain = root + "MI_Brick.MI_Brick"
+        glow = root + "MI_Brick_Glow.MI_Brick_Glow"
+        self.assertEqual(twin_candidates([plain, brown, glow, "/Game/Other/MI_Brick.MI_Brick"], "brick", {"roman","brown"}), [brown,plain])
+        self.assertEqual(surface_role("M_ROC_Facade_brick", {"style":"brick"}), "brick")
+        self.assertEqual(surface_role("M_ROC_sidewalk"), "concrete")
+        self.assertIsNone(surface_role("M_ROC_crosswalk"))
+        self.assertIsNone(surface_role("M_ROC_Ortho_1"))
+        self.assertEqual(surface_role("M_ROC_Roof", {"profile":"sibley"}), "roof")
+
+    def test_sibley_profile_preserves_geometry_and_reviewed_evidence(self):
+        from world_buildings import landmark
+        b = {"id":"s","style":"glass","asset":{"asset_id":"ROC_s","facade_status":"estimated"}}
+        solid = {"feature":{"name":"Sibley Square"},"poly":box(0,0,20,10),"base":0,"height":20,"src":"lidar"}
+        data = {"chunks":[{"buildings":[b]}]}
+        pkg = {"solids":{"s":solid}}
+        row = manifest(pkg,data,landmark)["buildings"][0]
+        self.assertEqual(row["profile"],"sibley")
+        self.assertEqual(row["style"],"brick")
+        self.assertTrue(row["protected"])
+        self.assertTrue(row["material_only"])
+        self.assertIsNone(row["rectangle"])
+        b["reviewed_facades"] = [{"image":"local"}]
+        self.assertFalse(manifest(pkg,data,landmark)["buildings"][0]["material_only"])

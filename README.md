@@ -27,6 +27,15 @@ Studio opens at http://127.0.0.1:8765. The installer handles the Python dependen
 - Claim and install the free [City Sample Buildings](https://www.fab.com/listings/008fe959-5511-428e-93bd-f99b1179f6d5) pack or other compatible licensed local assets. No assets are bundled or automatically purchased. See [asset setup](docs/UNREAL_ASSET_MATCHING.md).
 - Save your Mapillary token in Studio if it is not already saved. Optional for a build; required for new reference acquisition. Existing permitted photographs are reused.
 
+### Optional: use your Twinmotion materials
+
+Import rights-reviewed materials into the connected Unreal project under
+`/Game/ROCAssetLibrary/Twinmotion/` using Twinmotion's supported Datasmith export
+and Unreal import workflow (UE 5.4+). See [material setup and Sibley benchmark](docs/UNREAL_ASSET_MATCHING.md#twinmotion-material-first-and-sibley).
+Materials in Twinmotion's download cache are not yet installed in Unreal.
+Once imported, the normal Build automatically tries safe matching materials before
+generic buildings; no new download or purchase is performed.
+
 ## 3. Normal build workflow
 
 1. Save and close Unreal.
