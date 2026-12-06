@@ -26,6 +26,17 @@ def rectangle(poly, base, height):
             "center_base_cm": [center.x*100, -center.y*100, base*100]}
 
 
+def footprint(poly, tolerance=0.25):
+    """Simplified exterior ring in Unreal centimetres (y flipped), without the closing point."""
+    if poly is None or poly.is_empty:
+        return None
+    if poly.geom_type == "MultiPolygon":
+        poly = max(poly.geoms, key=lambda p: p.area)
+    ring = poly.simplify(tolerance, preserve_topology=True).exterior.coords
+    points = [[round(x * 100, 1), round(-y * 100, 1)] for x, y in list(ring)[:-1]]
+    return points if len(points) >= 3 else None
+
+
 def manifest(pkg, blender_data, landmark):
     rows = []
     seen = set()
@@ -55,6 +66,11 @@ def manifest(pkg, blender_data, landmark):
                          "style_source": "osm_building_material" if material else "estimated",
                          "facade_status": asset["facade_status"], "protected": protected,
                          "rectangle": rect,
+                         # Unreal-space outline for kit assembly (x cm, y cm flipped; same frame
+                         # as rectangle.center_base_cm). Height source is reported, not hidden.
+                         "footprint_cm": footprint(solid["poly"]) if not protected else None,
+                         "base_cm": solid["base"] * 100, "height_cm": solid["height"] * 100,
+                         "height_source": solid["src"],
                          "walls_cm": [[(a+chunk["origin"][0])*100,-(b+chunk["origin"][1])*100,
                                        (c+chunk["origin"][0])*100,-(d+chunk["origin"][1])*100,
                                        building["base"]*100,(building["top"]-building["base"])*100]

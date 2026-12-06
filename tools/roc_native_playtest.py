@@ -6,6 +6,26 @@ import os
 import unreal
 
 
+GAME_MODES = ("/Game/ThirdPerson/Blueprints/BP_ThirdPersonGameMode",
+              "/Game/ThirdPersonBP/Blueprints/ThirdPersonGameMode")
+
+
+def use_template_game_mode(editor):
+    """Use the Third Person template game mode for this level.
+
+    UE 5.4+ templates add the WASD/mouse Enhanced Input mapping context in the template's
+    player controller; with the bare GameModeBase the placed character cannot move.
+    """
+    for path in GAME_MODES:
+        if unreal.EditorAssetLibrary.does_asset_exist(path):
+            mode = unreal.EditorAssetLibrary.load_blueprint_class(path)
+            if mode:
+                editor.get_editor_world().get_world_settings().set_editor_property("default_game_mode", mode)
+                return path
+    unreal.log_warning("ROC Bottom: Third Person game mode not found; the character may not receive input.")
+    return None
+
+
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     with open(os.path.join(here, "manifest.json"), encoding="utf-8") as handle:
@@ -55,6 +75,7 @@ def main():
             pawn.set_folder_path("ROCBottom/Playtest")
             pawn.set_editor_property("tags", [unreal.Name(tag)])
         pawn.set_editor_property("auto_possess_player", unreal.AutoReceiveInput.PLAYER0)
+        use_template_game_mode(editor)
         if not os.environ.get("ROC_UNREAL_ASSET_DEST"):
             subsystem.set_selected_level_actors([pawn])
             editor.set_level_viewport_camera_info(

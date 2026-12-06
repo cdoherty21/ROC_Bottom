@@ -570,6 +570,7 @@ def _export(area, progress):
             shutil.copyfile(APP / 'tools' / 'roc_native_playtest.py', root / 'ue5' / 'roc_native_playtest.py')
     downloader.atomic_write(root / 'ue5' / 'manifest.json', json.dumps(manifest, indent=1).encode())
     shutil.copyfile(APP / 'tools' / 'roc_import_ue5.py', root / 'ue5' / 'roc_import_ue5.py')
+    shutil.copyfile(APP / 'tools' / 'roc_pbr_materials.py', root / 'ue5' / 'roc_pbr_materials.py')
     (root / 'README.txt').write_text(README.format(label=pkg['label'], path=root), encoding='utf-8')
     progress('export ready', len(pkg['chunks']))
     return manifest

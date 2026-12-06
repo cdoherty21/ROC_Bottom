@@ -74,11 +74,19 @@ def spawn(mesh, location):
 def main():
     chunks = manifest['chunks']
     placed = 0
+    swapped = 0
     strict = bool(os.environ.get("ROC_UNREAL_ASSET_DEST"))
     matcher = None
     if strict and manifest.get("asset_matching") and os.environ.get("ROC_ASSET_MATCH", "1") != "0":
         module = runpy.run_path(os.path.join(HERE, "roc_asset_match.py"))
         matcher = module["Matcher"](unreal, manifest["asset_matching"], HERE)
+    surfaces = None
+    helper = os.path.join(HERE, "roc_pbr_materials.py")
+    if os.path.isfile(helper) and os.environ.get("ROC_PBR_MATERIALS", "1") != "0":
+        try:
+            surfaces = runpy.run_path(helper)["Surfaces"](unreal)
+        except Exception as exc:  # noqa: BLE001 - keep the original imported materials
+            unreal.log_warning(f'ROC PBR materials unavailable: {exc}')
     with unreal.ScopedSlowTask(len(chunks), f'Importing ROC Bottom: {manifest["label"]}') as slow:
         if not strict:
             slow.make_dialog(True)
@@ -104,6 +112,11 @@ def main():
                 body = mesh.get_editor_property('body_setup')
                 if body:
                     body.set_editor_property('collision_trace_flag', unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+                if surfaces:
+                    try:
+                        swapped += surfaces.apply(mesh)
+                    except Exception as exc:  # noqa: BLE001
+                        unreal.log_warning(f'ROC PBR materials skipped for {mesh.get_name()}: {exc}')
                 assets.save_loaded_asset(mesh)
                 actor = spawn(mesh, location)
                 if actor:
@@ -117,6 +130,8 @@ def main():
                 raise RuntimeError(f'No static mesh actors placed for {ch["id"]}')
     if matcher:
         matcher.finish()
+    if surfaces:
+        unreal.log(f'ROC PBR materials: {swapped} imported material slots made matte PBR.')
     unreal.log(f'ROC Bottom: placed {placed} meshes for {manifest["label"]} under {DEST}. '
                f'Aerial photos are a local reference copy; do not ship them in a game build.')
 

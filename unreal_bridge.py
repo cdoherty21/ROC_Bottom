@@ -196,7 +196,7 @@ def stage_retry(source, folder):
         except OSError:
             shutil.copy2(source / name, ue / name)
     atomic_write(ue / "manifest.json", json.dumps(manifest).encode())
-    for script in ("roc_import_ue5.py", "roc_native_playtest.py", "roc_asset_match.py", "roc_visual_features.py", "roc_unreal_previews.py"):
+    for script in ("roc_import_ue5.py", "roc_native_playtest.py", "roc_asset_match.py", "roc_visual_features.py", "roc_unreal_previews.py", "roc_pbr_materials.py", "roc_kit_catalog.py", "roc_kit_assembly.py"):
         shutil.copyfile(APP / "tools" / script, ue / script)
     return ue
 
@@ -294,9 +294,41 @@ def prepare(scope, folder):
             raise ValueError("Blender did not create FBX for " + cid)
         manifest["chunks"].append({"id": cid, "fbx": fbx, "origin_m": [x * size, y * size]})
     atomic_write(ue / "manifest.json", json.dumps(manifest).encode())
-    for script in ("roc_import_ue5.py", "roc_native_playtest.py", "roc_asset_match.py", "roc_visual_features.py", "roc_unreal_previews.py"):
+    for script in ("roc_import_ue5.py", "roc_native_playtest.py", "roc_asset_match.py", "roc_visual_features.py", "roc_unreal_previews.py", "roc_pbr_materials.py", "roc_kit_catalog.py", "roc_kit_assembly.py"):
         shutil.copyfile(APP / "tools" / script, ue / script)
     return ue
+
+
+def kit_catalog_path(revision):
+    return store.ROOT / "visual-match" / "kits" / ((revision[:24] or "unversioned") + ".json")
+
+
+def kit_catalog(cmd_editor, project, revision, folder, timeout=1800):
+    """Catalogue CitySample kits once per installed-content revision in a headless -nullrhi
+    editor (fast: no Nanite/mesh builds), so the rendering build only reads the result."""
+    global PROCESS
+    target = kit_catalog_path(revision)
+    if target.is_file() or os.environ.get("ROC_KIT_ASSEMBLY", "1") == "0":
+        return target
+    target.parent.mkdir(parents=True, exist_ok=True)
+    update("Cataloguing CitySample building kits (first build only)")
+    env = dict(os.environ, ROC_KIT_CATALOG=str(target))
+    log = folder / "kit-catalog.log"
+    process = subprocess.Popen([str(cmd_editor), str(project),
+                                "-ExecutePythonScript=" + str(APP / "tools" / "roc_kit_catalog.py"),
+                                "-unattended", "-nop4", "-nosplash", "-nullrhi", "-abslog=" + str(log)],
+                               env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                               stdin=subprocess.DEVNULL, creationflags=NO_WINDOW)
+    with LOCK:
+        PROCESS = process
+    try:
+        process.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        process.kill()
+    with LOCK:
+        PROCESS = None
+    # A missing catalogue is not fatal: the build continues without kit assembly.
+    return target
 
 
 def work(project, editor, scope, build_id, source=None):
@@ -314,7 +346,10 @@ def work(project, editor, scope, build_id, source=None):
             env = dict(os.environ, ROC_UNREAL_INPUT=str(ue), ROC_UNREAL_MAP=map_path,
                        ROC_UNREAL_ASSET_DEST="/Game/ROCGenerated/" + build_id + "/Assets",
                        ROC_VISUAL_PYTHON=sys.executable, ROC_VISUAL_ROOT=str(store.ROOT / "visual-match"),
-                       ROC_VISUAL_PROJECT=str(project.parent))
+                       ROC_VISUAL_PROJECT=str(project.parent),
+                       # Cheap rendering for the headless build: each saved asset renders a thumbnail and
+                       # heavy Lumen/VSM frames can exceed the Windows GPU timeout on laptop GPUs.
+                       ROC_UNREAL_CVARS=LOW_SPEC_CVARS)
             # Fingerprint installed content and its dependencies for native preview reuse.
             import hashlib
             rev=hashlib.sha256(str(project).encode())
@@ -329,6 +364,8 @@ def work(project, editor, scope, build_id, source=None):
             cmd_editor = editor.with_name("UnrealEditor-Cmd.exe")
             if not cmd_editor.is_file():
                 raise ValueError("UnrealEditor-Cmd.exe is missing from the engine installation.")
+            kit_catalog(cmd_editor, project, env["ROC_VISUAL_PROJECT_REV"], folder)
+            update("Opening Unreal Editor to place meshes and save the new level")
             log = folder / "unreal.log"
             engine_log = folder / "engine.log"
             with log.open("wb") as out:
@@ -342,6 +379,11 @@ def work(project, editor, scope, build_id, source=None):
                 code = process.wait()
             success = ue / "unreal-success.json"
             if code or not success.is_file() or json.loads(success.read_text())["map"] != map_path:
+                if gpu_lost(engine_log):
+                    raise ValueError("The graphics driver stopped responding (GPU timeout) while Unreal saved "
+                                     "assets. This is a hardware/driver timeout, not a data error: close other "
+                                     "graphics-heavy apps, then press 'Retry Unreal import' to reuse the Blender "
+                                     "files. Details: " + str(engine_log))
                 raise ValueError("Unreal build failed. Read " + str(engine_log if engine_log.is_file() else log))
             if not (project.parent / "Content" / (map_path.removeprefix("/Game/") + ".umap")).is_file():
                 raise ValueError("Unreal did not save the generated map. Read " + str(log))
@@ -355,8 +397,13 @@ def work(project, editor, scope, build_id, source=None):
             counts = {}
         matched = counts.get("prefab_match", 0) + counts.get("material_match", 0)
         visual = counts.get("photo_prefab_match", 0) + counts.get("photo_material_match", 0) + counts.get("photo_modular_match", 0)
-        matched += visual
-        message = f"Unreal level built. {matched} asset matches ({visual} photo-guided); visual review pending."
+        kits = counts.get("kit_photo_match", 0) + counts.get("kit_style_match", 0)
+        fallback = counts.get("kit_dimension_fallback", 0)
+        visual += counts.get("kit_photo_match", 0)
+        matched += visual - counts.get("kit_photo_match", 0) + kits + fallback
+        message = (f"Unreal level built. {matched} asset matches ({visual} photo-guided"
+                   + (f"; {kits} CitySample kit style matches, {fallback} size-only kit fallbacks" if kits or fallback else "")
+                   + "); visual review pending.")
         if not matched:
             message += " Add compatible free assets to the project and rebuild."
         with LOCK:
@@ -374,6 +421,22 @@ def work(project, editor, scope, build_id, source=None):
 LOW_SPEC_CVARS = ("r.DynamicGlobalIlluminationMethod 0,r.ReflectionMethod 2,r.Shadow.Virtual.Enable 0,"
                   "r.DistanceFieldAO 0,r.Lumen.DiffuseIndirect.Allow 0,sg.ShadowQuality 1,"
                   "sg.PostProcessQuality 1,sg.EffectsQuality 1,r.ScreenPercentage 75")
+
+
+GPU_LOST_MARKERS = ("DXGI_ERROR_DEVICE_HUNG", "DXGI_ERROR_DEVICE_REMOVED", "D3D device being lost",
+                    "TerminateOnDeviceRemoved", "GPU has crashed")
+
+
+def gpu_lost(log):
+    """True when an Unreal log ends with the GPU device lost (Windows TDR or driver reset)."""
+    try:
+        with open(log, "rb") as handle:
+            handle.seek(0, os.SEEK_END)
+            handle.seek(max(0, handle.tell() - 256 * 1024))
+            tail = handle.read().decode("utf-8", errors="replace")
+    except (OSError, TypeError):
+        return False
+    return any(marker in tail for marker in GPU_LOST_MARKERS)
 
 
 def integrated_gpu(data=None):

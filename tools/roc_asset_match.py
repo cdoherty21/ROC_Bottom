@@ -28,6 +28,26 @@ def words(value):
     return set(re.findall(r"[a-z]+", value.lower()))
 
 
+# Float/HDR texture sources (HDR, half/single float) have no 8/16-bit PNG export.
+FLOAT_COMPRESSION = ("HDR", "HALF_FLOAT", "SINGLEFLOAT", "SINGLE_FLOAT", "F32", "BC6")
+
+
+def png_exportable(u, tex):
+    """Cheap pre-check before a texture export: skip float/HDR or virtual textures."""
+    try:
+        setting = str(tex.get_editor_property("compression_settings")).upper()
+    except Exception:
+        return False
+    if any(token in setting for token in FLOAT_COMPRESSION):
+        return False
+    try:
+        if tex.get_editor_property("virtual_texture_streaming"):
+            return False
+    except Exception:
+        pass
+    return True
+
+
 def approved(path):
     parts = str(path).split("/")
     return (len(parts) > 3 and parts[1] == "Game"
@@ -44,9 +64,16 @@ def classify(path, style):
     return bool(tokens.intersection(STYLES.get(style, ())))
 
 
+def kit_material(path):
+    """CitySample building-kit materials read per-instance custom data (window lights, tint)
+    that only the kit's instanced meshes supply; on plain meshes they glow or break."""
+    return any(part.lower().startswith("kit_bldg") for part in str(path).split("/"))
+
+
 def material_candidates(paths, style):
-    return sorted(p for p in paths if approved(p) and classify(p, style)
-                  and not words(leaf(p)).intersection({"decal", "blend", "master", "function", "vertex", "interior"}))
+    return sorted(p for p in paths if approved(p) and classify(p, style) and not kit_material(p)
+                  and not words(leaf(p)).intersection({"decal", "blend", "master", "function", "vertex", "interior",
+                                                       "emissive", "light", "lights", "glow"}))
 
 
 def prefab_candidates(paths, style):
@@ -118,6 +145,8 @@ class Matcher:
         self.panel_budget = 200
         self.errors = []
         self.cache = {}
+        self.safety = {}
+        self.rejected_materials = 0
         self.visual_cache = {}
         self.visual_budget = 48
         self.render_budget = 24
@@ -135,6 +164,12 @@ class Matcher:
             pass
         helper = self.folder / "roc_visual_features.py"
         self.compare = runpy.run_path(str(helper))["compare"] if helper.is_file() else None
+        self.kits, self.assembly, self.kit_modules = [], None, 0
+        if os.environ.get("ROC_KIT_ASSEMBLY", "1") != "0":
+            try:
+                self.load_kits()
+            except Exception as exc:
+                self.errors.append("Kit catalog unavailable: " + type(exc).__name__ + ": " + str(exc)[:200])
         try:
             # Registry listing only; load candidates lazily and never load every mesh.
             paths = sorted(p for p in self.lib.list_assets("/Game", recursive=True,
@@ -156,6 +191,79 @@ class Matcher:
                         self.errors.append(str(exc))
         except Exception as exc:
             self.errors.append(str(exc))
+
+    def load_kits(self):
+        """CitySample kit catalogue, cached per installed-content fingerprint."""
+        assembly = self.folder / "roc_kit_assembly.py"
+        builder = self.folder / "roc_kit_catalog.py"
+        if not assembly.is_file() or not builder.is_file():
+            return
+        self.assembly = runpy.run_path(str(assembly))
+        revision = os.environ.get("ROC_VISUAL_PROJECT_REV", "")
+        cache = self.visual_root / "kits" / ((revision[:24] or "unversioned") + ".json")
+        catalog = None
+        if revision and cache.is_file():
+            try:
+                catalog = json.loads(cache.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                catalog = None
+        if catalog is None:
+            # Never catalogue inside the rendering build: loading every kit mesh there makes
+            # Unreal build Nanite data for hundreds of meshes (hours). Studio prepares the
+            # catalogue first in a headless -nullrhi pass (unreal_bridge.kit_catalog).
+            self.errors.append("Kit catalog missing for this project revision; kit assembly skipped")
+            return
+        self.kits = self.assembly["candidates"](catalog)
+
+    def place_kit(self, record):
+        """Lay the best-matching CitySample kit's wall modules on the real footprint."""
+        kit, status, detail = self.assembly["choose"](record, self.kits)
+        if not kit:
+            return None
+        poses = self.assembly["placements"](record, kit["module"])
+        mesh = self.load(kit["module"]["path"].split(".")[0])
+        if not poses or not isinstance(mesh, self.u.StaticMesh):
+            return None
+        actors = self.u.get_editor_subsystem(self.u.EditorActorSubsystem)
+        folder = "ROCBottom/Kits/" + record["id"]
+        count = 0
+        for i, pose in enumerate(poses):
+            actor = actors.spawn_actor_from_class(self.u.StaticMeshActor, self.u.Vector(*pose["location"]),
+                                                  self.u.Rotator(pitch=0, yaw=pose["yaw"], roll=0))
+            if not actor:
+                continue
+            component = actor.get_component_by_class(self.u.StaticMeshComponent)
+            component.set_static_mesh(mesh)
+            actor.set_actor_scale3d(self.u.Vector(*pose["scale"]))
+            # The mapped ROC shell keeps collision; the kit is visual dressing only.
+            actor.set_actor_enable_collision(False)
+            actor.set_actor_label(f"ROC_Kit_{record['id']}_{i}")
+            actor.set_folder_path(folder)
+            count += 1
+        if not count:
+            return None
+        self.kit_modules += count
+        return {"status": status, "asset": kit["name"], "kit": detail, "modules": count,
+                "references": [e["image_id"] for e in record.get("visual_evidence", [])]}
+
+    def standalone(self, material):
+        """Only opaque, non-emissive, plain-graph materials are safe on a plain facade mesh."""
+        key = material.get_path_name()
+        if key not in self.safety:
+            ok = False
+            try:
+                base = material.get_base_material()
+                ok = (base.get_editor_property("blend_mode") == self.u.BlendMode.BLEND_OPAQUE
+                      and not base.get_editor_property("use_material_attributes")
+                      and self.u.MaterialEditingLibrary.get_material_property_input_node(
+                          base, self.u.MaterialProperty.MP_EMISSIVE_COLOR) is None)
+            except Exception as exc:
+                if len(self.errors) < 20:
+                    self.errors.append("Material check failed: " + type(exc).__name__)
+            self.safety[key] = ok
+            if not ok:
+                self.rejected_materials += 1
+        return self.safety[key]
 
     def load(self, path):
         if path not in self.cache:
@@ -189,6 +297,15 @@ class Matcher:
             result["status"] = "preserved_evidence"
             return
         try:
+            if self.kits and record.get("footprint_cm"):
+                placed = self.place_kit(record)
+                if placed:
+                    result.update(placed)
+                    return
+        except Exception as exc:
+            result["kit_error"] = str(exc)[:300]
+            self.u.log_warning("ROC kit assembly: " + str(exc))
+        try:
             component = actor.get_component_by_class(self.u.StaticMeshComponent)
             if record.get("rectangle"):
                 picked = self.place_prefab(actor, component, record)
@@ -215,7 +332,7 @@ class Matcher:
                     continue
                 for p in self.rank_materials(record):
                     material = self.load(p)
-                    if isinstance(material, self.u.MaterialInterface):
+                    if isinstance(material, self.u.MaterialInterface) and self.standalone(material):
                         component.set_material(index, material)
                         visual = self.visual_score(record, p)
                         result.update(status="photo_material_match" if visual is not None else "material_match",
@@ -460,7 +577,12 @@ class Matcher:
                         task.automated=True
                         task.prompt=False
                         task.replace_identical=True
-                        task.exporter=self.u.TextureExporterPNG()
+                        # Leave task.exporter unset: Unreal then picks a PNG exporter only if its
+                        # SupportsObject accepts the texture's source format. Forcing
+                        # TextureExporterPNG on e.g. a float/HDR source is a fatal engine assert
+                        # (SupportsTexture) that Python cannot catch and kills the whole build.
+                        if not png_exportable(self.u,tex):
+                            continue
                         if self.u.Exporter.run_asset_export_task(task) and out.is_file():
                             feature=self.image_features(out)
                     if stamp and feature:
@@ -559,8 +681,10 @@ class Matcher:
         report = {"schema": 1, "counts": counts, "buildings": rows,
                   "candidate_materials": sum(map(len, self.materials.values())),
                   "candidate_prefabs": sum(map(len, self.prefabs.values())),
+                  "rejected_materials": self.rejected_materials,
+                  "kits_available": len(self.kits), "kit_modules_placed": self.kit_modules,
                   "errors": self.errors, "visual_review": "unverified",
-                  "photo_guided": sum(r["status"].startswith("photo_") for r in rows),
+                  "photo_guided": sum(r["status"].startswith("photo_") or r["status"] == "kit_photo_match" for r in rows),
                   "visual_budget_remaining":self.visual_budget,
                   "native_previews_rendered":self.rendered_assets,
                   "native_preview_cache_hits":self.preview_cache_hits,

@@ -49,3 +49,54 @@ class MatchingTests(unittest.TestCase):
         self.assertTrue(manifest({"solids":{"x":solid}},data,lambda f:True)["buildings"][0]["protected"])
         solid["src"]="osm"
         self.assertIsNone(manifest({"solids":{"x":solid}},data,lambda f:None)["buildings"][0]["rectangle"])
+
+
+class PngExportGuardTests(unittest.TestCase):
+    def test_float_and_virtual_textures_are_not_force_exported(self):
+        from tools.roc_asset_match import png_exportable
+
+        class Tex:
+            def __init__(self, setting, vt=False):
+                self.props = {"compression_settings": setting, "virtual_texture_streaming": vt}
+
+            def get_editor_property(self, name):
+                return self.props[name]
+
+        self.assertTrue(png_exportable(None, Tex("TextureCompressionSettings.TC_DEFAULT")))
+        self.assertFalse(png_exportable(None, Tex("TextureCompressionSettings.TC_HDR")))
+        self.assertFalse(png_exportable(None, Tex("TextureCompressionSettings.TC_HALF_FLOAT")))
+        self.assertFalse(png_exportable(None, Tex("TextureCompressionSettings.TC_DEFAULT", vt=True)))
+        self.assertFalse(png_exportable(None, object()))
+
+
+class StandaloneMaterialTests(unittest.TestCase):
+    def test_citysample_kit_and_emissive_materials_are_not_candidates(self):
+        from tools.roc_asset_match import kit_material, material_candidates
+        kit = "/Game/CitySampleBuildings/Building/CH/F/Kit_Bldg_CHF_L1_A/Material/M_Bldg_brickOffset_white.M_Bldg_brickOffset_white"
+        loose = "/Game/Megascans/Surfaces/Red_Brick/MI_Red_Brick.MI_Red_Brick"
+        glow = "/Game/Megascans/Surfaces/Brick/MI_Brick_Emissive.MI_Brick_Emissive"
+        self.assertTrue(kit_material(kit))
+        self.assertFalse(kit_material(loose))
+        self.assertEqual(material_candidates([kit, loose, glow], "brick"), [loose])
+
+
+class PbrSurfaceTests(unittest.TestCase):
+    def test_imported_roc_materials_get_matte_blender_values(self):
+        from tools.roc_pbr_materials import FLAT, color_texture, surface
+        tint, rough, metal, _ = surface("M_ROC_road")
+        self.assertEqual(tint, (0.10, 0.10, 0.10))
+        self.assertGreaterEqual(rough, 0.9)
+        self.assertEqual(surface("M_ROC_Facade_glass")[1:3], (0.3, 0.3))
+        self.assertEqual(surface("M_ROC_Ortho_256_m3_1")[1], 0.95)
+        self.assertIn("M_ROC_Tree", FLAT)
+
+        class Tex:
+            def __init__(self, name):
+                self.name = name
+
+            def get_name(self):
+                return self.name
+
+        picked = color_texture([Tex("T_ROC_road_normal"), Tex("T_ROC_road_rough"), Tex("T_ROC_road_color")])
+        self.assertEqual(picked.get_name(), "T_ROC_road_color")
+        self.assertIsNone(color_texture([Tex("T_Brick_N")]))

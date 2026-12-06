@@ -10,6 +10,8 @@ import unreal
 def main():
     folder = Path(os.environ["ROC_UNREAL_INPUT"])
     map_path = os.environ["ROC_UNREAL_MAP"]
+    for command in filter(None, (c.strip() for c in os.environ.get("ROC_UNREAL_CVARS", "").split(","))):
+        unreal.SystemLibrary.execute_console_command(None, command)
     levels = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     if unreal.EditorAssetLibrary.does_asset_exist(map_path):
         raise RuntimeError("Generated build map already exists.")

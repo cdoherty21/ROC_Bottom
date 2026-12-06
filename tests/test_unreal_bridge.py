@@ -92,6 +92,31 @@ class UnrealBridgeTests(unittest.TestCase):
             self.assertFalse(bridge.integrated_gpu({"log": str(log)}))
             self.assertFalse(bridge.integrated_gpu({}))
 
+    def test_gpu_lost_detects_driver_timeout_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "engine.log"
+            log.write_text("x" * 300000 + "\nLogD3D11RHI: Error: Result failed with error "
+                           "DXGI_ERROR_DEVICE_REMOVED DXGI_ERROR_DEVICE_HUNG\n")
+            self.assertTrue(bridge.gpu_lost(log))
+            log.write_text("LogPython: Error: Traceback\n")
+            self.assertFalse(bridge.gpu_lost(log))
+            self.assertFalse(bridge.gpu_lost(Path(tmp) / "missing.log"))
+        self.assertIn("r.Shadow.Virtual.Enable 0", bridge.LOW_SPEC_CVARS)
+
+    def test_kit_catalog_runs_headless_once_per_revision(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            with patch.object(bridge.store, "ROOT", folder), patch.object(bridge.subprocess, "Popen") as launch,                  patch.object(bridge, "STATE", {"state": "running"}), patch.object(bridge, "PROCESS", None):
+                target = bridge.kit_catalog(Path("/x/UnrealEditor-Cmd.exe"), Path("/x/P.uproject"), "abc", folder)
+                args = launch.call_args.args[0]
+                self.assertIn("-nullrhi", args)
+                self.assertTrue(any(a.endswith("roc_kit_catalog.py") for a in args))
+                self.assertEqual(launch.call_args.kwargs["env"]["ROC_KIT_CATALOG"], str(target))
+                target.write_text("{}")
+                launch.reset_mock()
+                bridge.kit_catalog(Path("/x/UnrealEditor-Cmd.exe"), Path("/x/P.uproject"), "abc", folder)
+                launch.assert_not_called()
+
     def test_play_uses_fixed_project_map_and_flags(self):
         project = Path("/example/ROC_Bottom.uproject")
         editor = Path("/example/UnrealEditor.exe")
