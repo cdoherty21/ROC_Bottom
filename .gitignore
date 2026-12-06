@@ -112,3 +112,8 @@ node_modules/
 *.shx
 *.dbf
 *.gdb/
+
+# Owner reference media (local only: size limits and image rights)
+/Walk Through Downtown Video.mp4
+/Liberty Pole Google Earth.PNG
+/Liberty Pole Roc Bottom.PNG
