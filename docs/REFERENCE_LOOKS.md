@@ -83,6 +83,33 @@ turns frames into facade material; `tools/video_facades.json` holds only timesta
 
 Rebuild after changing the spec: `py -3 tools/roc_video_facades.py build`; rebuild massing: `py -3 world_massing.py`.
 
+## Genesee Brewery and Brew House (December 6, 2026)
+
+Reference photos are Wikimedia Commons images, kept locally under
+`data/world/reference-photos/commons/` and never committed:
+
+| File | Author, date | Licence |
+| --- | --- | --- |
+| Genesee Brewery.jpg | DanielPenfield, 2010-08-29 | CC BY-SA 3.0 |
+| Genesee Brewery west side partial.jpg | DanielPenfield, 2010-08-29 | CC BY-SA 3.0 |
+| GeneseeBeer3.JPG | Brian Stiehler, 2010-09-01 | Public domain |
+
+The looks are original paintings; no photo pixels are used.
+
+- **`brewery_limestone`:** buff rubble limestone with small punched windows, as on the mill block
+  at the gorge rim.
+- **`brewery_stucco`:** the cream-painted plant walls.
+
+Assignments:
+
+- **`osm-way-531178941`** (Genesee Brewery plant, 445 St Paul St): `brewery_stucco`.
+- **`osm-way-531178945`** (Genesee Brew House, 25 Cataract St): `brewery_limestone`. This is a
+  brewery-style stand-in. No openly licensed photo of the Brew House facade was found on Commons
+  or in the Rochester reference atlas, so its real facade is unverified.
+
+The 2010 photos may be out of date. The rooftop GENESEE BEER & ALE sign, silos and trestle are not
+modelled yet. Water, falls and bridges are described in [WATER_AND_BRIDGES](WATER_AND_BRIDGES.md).
+
 ## Known gaps
 
 - Looks still repeat every 4 bays x 4 storeys; storefront banners and blinds are invented variation, not the real

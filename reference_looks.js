@@ -243,6 +243,26 @@ export const LOOKS = {
       glass(g, 40, 39, 48, 58, '#8b8a84', '#4f5553', '#343a3a');
       g.fillStyle = '#c9b391'; g.fillRect(36, 97, 56, 4);
     }},
+  // Genesee Brewery, 445 St Paul St (Commons photos from the Pont de Rennes, Aug-Sep 2010; see docs/REFERENCE_LOOKS.md).
+  brewery_limestone: {
+    label: 'Buff rubble limestone with small punched windows (brewery mill block; approximate)', bay: [3.2, 3.6], roughness: .95, blinds: false,
+    paint(g, r) {
+      g.fillStyle = '#c9b48a'; g.fillRect(0, 0, 128, 128);
+      for (let y = 0; y < 128; y += 9 + r() * 4) for (let x = -r() * 20; x < 128; x += 14 + r() * 16) {
+        g.fillStyle = `hsl(${38 + r() * 8},${28 + r() * 14}%,${62 + r() * 12}%)`; g.fillRect(x + 1, y + 1, 12 + r() * 14, 7 + r() * 3);
+      }
+      noise(g, r, 900, .06); streaks(g, r, 2, .06);
+      g.fillStyle = '#b7a37c'; g.fillRect(44, 82, 40, 5);
+      glass(g, 48, 44, 32, 38, '#5d625e', '#33393a', '#202528');
+      g.fillStyle = 'rgba(230,226,214,.55)'; g.fillRect(48, 62, 32, 2); g.fillRect(63, 44, 2, 38);
+    }},
+  brewery_stucco: {
+    label: 'Cream-painted industrial wall, sparse windows (brewery plant; approximate)', bay: [4.0, 4.2], roughness: .9, blinds: false,
+    paint(g, r, i, j) {
+      g.fillStyle = '#d8c48e'; g.fillRect(0, 0, 128, 128); noise(g, r, 700, .05); streaks(g, r, 3, .05);
+      g.fillStyle = 'rgba(120,100,60,.18)'; g.fillRect(0, 0, 128, 2); g.fillRect(0, 0, 2, 128);
+      if ((i + j) % 3 === 0) glass(g, 46, 40, 36, 44, '#7a7c76', '#3f4442', '#2a2e2e');
+    }},
 };
 
 // Looks the number keys assign in the inspector (I): 1..8, 0 = back to automatic.
@@ -262,6 +282,8 @@ export const BUILDINGS = {
   'osm-way-555398506': 'colonial_brick', // Monroe County Savings Bank colonial (cupola, clock gable) at E Main and Liberty Pole Plaza
   'osm-way-555364131': 'temple_tower',   // Temple Building, 14 Franklin St (brick tower behind the savings bank; painted, approximate)
   'osm-way-108282592': 'mint_glass',     // Five Star Bank Plaza (pale glass tower right of One East Avenue)
+  'osm-way-531178945': 'brewery_limestone', // Genesee Brew House, 25 Cataract St: brewery-style stone, own facade NOT verified (no open photo)
+  'osm-way-531178941': 'brewery_stucco',    // Genesee Brewery plant, 445 St Paul St (cream walls seen from the Pont de Rennes, 2010 photos)
 };
 
 // Committed props in game metres (x east, y north): {kind: 'i_love_roc', x, y, heading} or

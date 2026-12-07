@@ -45,7 +45,7 @@ STARTED_AT = time.time()
 SERVER = [None]
 UPDATE_CACHE = {"at":0,"info":None}
 CHUNK_RE = re.compile(r"\d{2,4}:-?\d{1,6}:-?\d{1,6}")
-STATIC = {"/play3d":("play3d.html","text/html; charset=utf-8"),"/play3d.js":("play3d.js","application/javascript; charset=utf-8"),
+STATIC = {"/play3d":("play3d.html","text/html; charset=utf-8"),"/play3d.js":("play3d.js","application/javascript; charset=utf-8"),"/water3d.js":("water3d.js","application/javascript; charset=utf-8"),
           "/vendor/three.module.min.js":("vendor/three.module.min.js","application/javascript; charset=utf-8"),
           "/region_map.js":("region_map.js","application/javascript; charset=utf-8"),
           "/gps.js":("gps.js","application/javascript; charset=utf-8"),

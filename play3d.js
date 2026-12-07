@@ -3,6 +3,7 @@
 import * as THREE from '/vendor/three.module.min.js';
 import {decodeHDR} from '/roc_hdr.js';
 import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, lookKey} from '/reference_looks.js';
+import * as Water from '/water3d.js';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -396,6 +397,9 @@ function buildChunk(id, features, d, streets) {
   const disposables = [];
   const add = (geo, mat, cast = true, receive = true) => { if (!geo) return; const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = receive; group.add(m); disposables.push(geo); return m; };
   const terrain = d.data ? decodeTerrain(d.data) : null;
+  // Rivers and falls (world_water.py): the LiDAR surface over water is lowered to an estimated bed.
+  const hydro = Water.decodeHydro(d.data?.hydro);
+  Water.carveBed(terrain, hydro);
   if (terrain) terrains.set(id, terrain);
   const photo = d.texture ? new THREE.MeshStandardMaterial({map: d.texture, roughness: 0.92}) : null;
   if (photo) {
@@ -411,9 +415,34 @@ function buildChunk(id, features, d, streets) {
         // Strongly saturated blue is old paint on Parcel 5 / Liberty Pole plaza, not shadow: show it as concrete.
         float paint = smoothstep(0.16,0.30,diffuseColor.b - max(diffuseColor.r,diffuseColor.g));
         diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.55,.53,.49),paint);
+      `).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+        {
+          // Steep LiDAR terrain (the Genesee gorge walls, embankments) is drawn as layered
+          // limestone and shale rock instead of the stretched aerial photo (approximate).
+          vec3 wn = inverseTransformDirection(normal, viewMatrix);
+          float rock = 1. - smoothstep(.6, .84, wn.y);
+          vec2 q = floor(vec2(vRocPos.x + vRocPos.z, vRocPos.y * 3.) * 1.3);
+          float grain = fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453);
+          float warp = sin(vRocPos.x * .13 + vRocPos.z * .11) * 2. + sin(vRocPos.x * .41 - vRocPos.z * .37) * .6;
+          float band = .5 + .3 * sin(vRocPos.y * 1.3 + warp) + .2 * sin(vRocPos.y * 4.7 + warp * 1.7);
+          // Genesee gorge strata at High Falls (approximate): dark red Queenston shale at the foot, banded red and
+          // grey sandstone above, grey dolostone and limestone ledges toward the rim. Heights are relative to 150 m.
+          float hz = vRocPos.y + warp * .8;
+          vec3 grey = mix(vec3(.25, .24, .22), vec3(.36, .34, .31), smoothstep(.3, .8, band));
+          vec3 redShale = mix(vec3(.25, .14, .11), vec3(.34, .20, .15), smoothstep(.3, .8, band));
+          vec3 sandstone = mix(redShale, vec3(.40, .36, .30), smoothstep(.45, .7, sin(vRocPos.y * 2.1 + warp)));
+          vec3 stone = mix(redShale, sandstone, smoothstep(-24., -20., hz));
+          stone = mix(stone, grey, smoothstep(-13., -9., hz));
+          stone *= .92 + .14 * grain;
+          stone *= .8 + .2 * smoothstep(.2, .6, band); // shadowed ledge undercuts
+          stone = mix(stone, vec3(.17, .22, .12), smoothstep(.66, .5, wn.y) * .5 * step(.55, grain)); // moss, ferns and ledge growth
+          diffuseColor.rgb = mix(diffuseColor.rgb, stone, rock);
+        }
       `);
+      shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vRocPos;').replace('#include <begin_vertex>','#include <begin_vertex>\nvRocPos=(modelMatrix*vec4(position,1.)).xyz;');
+      shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vRocPos;');
     };
-    photo.customProgramCacheKey=()=> 'roc-orthophoto-neutral-v3';
+    photo.customProgramCacheKey=()=> 'roc-orthophoto-neutral-v5-strata';
     disposables.push(photo, d.texture);
   }
   const uvOf = (x, y) => [(x - x0) / size, (y - y0) / size];
@@ -566,6 +595,11 @@ function buildChunk(id, features, d, streets) {
     }
     add(water.geometry(),WATER,false,true); add(parks.geometry(),PARK,false,true);
   }
+  const waterMesh = Water.buildWater(hydro);
+  if (waterMesh) { group.add(waterMesh); disposables.push(waterMesh.geometry); }
+  const bridgeGroup = Water.buildBridges(hydro, [x0, y0, x1, y1], {walk: WALK, road: ROAD});
+  if (bridgeGroup) { group.add(bridgeGroup); bridgeGroup.traverse(o => { if (o.isMesh && !o.isInstancedMesh) disposables.push(o.geometry); }); }
+  Water.register(id, hydro); Water.registerBridges(hydro);
   // Buildings: walls owned by the chunk containing each edge midpoint; roofs clipped to the chunk square.
   const walls = Object.fromEntries(STYLES.map(s => [s, new Builder()])), roofs = new Builder(), colliders = [];
   const soffits = new Builder(), lobbyFloors = new Builder(), columns = [];
@@ -657,7 +691,8 @@ function buildChunk(id, features, d, streets) {
   }
   add(roofs.geometry(), photo || ROOF_PLAIN, true, true);
   // Trees from LiDAR canopy (positions approximate, species unknown).
-  const trees = QUALITY.trees ? (d.data?.trees || []) : [];
+  // LiDAR "trees" standing in the river or on a bridge deck are spray, rapids or steel, not trees.
+  const trees = QUALITY.trees ? (d.data?.trees || []).filter(([x, y, h]) => { if (Water.waterAt(x, y)) return false; const deck = Water.nearDeck(x, y); return deck === null || groundAt(x, y) + h < deck - 6; }) : [];
   if (trees.length) {
     const cards = QUALITY.treeDetail ? 26 : 15;
     const crowns = new THREE.InstancedMesh(crownGeo, CROWN, trees.length * cards), trunks = new THREE.InstancedMesh(trunkGeo, TRUNK, trees.length);
@@ -742,7 +777,7 @@ function bbox(r) { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
 function disposeChunk(id) {
   const c = chunks.get(id); if (!c) return;
   if (c.group) { scene.remove(c.group); c.group.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); for (const d of c.disposables) d.dispose(); }
-  terrains.delete(id); chunks.delete(id);
+  terrains.delete(id); chunks.delete(id); Water.unregister(id);
   renderer.shadowMap.needsUpdate = true;
 }
 
@@ -835,8 +870,10 @@ addEventListener('mousemove', e => { if (document.pointerLockElement === canvas)
 canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(2.5, Math.min(60, cam.dist * Math.exp(e.deltaY * 0.001))); }, {passive: false});
 const input = ROCControls ? new ROCControls.Input(window.localStorage) : null;
 
-function walkGroundAt(x,y){
-  const h=groundAt(x,y);
+function walkGroundAt(x,y,z=Infinity){
+  const deck=Water.deckAt(x,y,z);
+  const h=deck===null?groundAt(x,y):Math.max(groundAt(x,y),deck);
+  if(deck!==null&&deck>groundAt(x,y)+.5)return deck;
   if(!stream||!world)return h;
   const size=world.size,cx=Math.floor(x/size),cy=Math.floor(y/size);
   const local=[x-cx*size,y-cy*size];
@@ -859,7 +896,13 @@ function update(dt) {
   let fy = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0) + pad('forward') - pad('backward');
   const mag = Math.min(1, Math.hypot(fx, fy));
   const run = keys.has('shift') || pad('sprint') > 0.5;
-  const target = mag * (run ? 6.2 : 2.1);
+  // Water: swim when deep enough (hysteresis), carried by the current, buoyant.
+  const water = Water.waterAt(me.x, me.y);
+  const depth = water ? water.level - me.z : -9;
+  me.swimming = !!water && (me.swimming ? depth > Water.SWIM.leave : depth > Water.SWIM.enter || water.steep > .5 && depth > .2);
+  if (me.swimming && !me.wasSwimming && me.vz < -3.5) hydroFx.splash(me.x, me.y, water.level, Math.min(2.5, -me.vz / 6));
+  me.wasSwimming = me.swimming;
+  const target = mag * (me.swimming ? (run ? Water.SWIM.sprint : Water.SWIM.speed) : run ? 6.2 : 2.1);
   me.speed += (target - me.speed) * Math.min(1, dt * 8);
   if (mag > 0.05) {
     // Camera-relative movement: forward is where the camera looks.
@@ -868,13 +911,27 @@ function update(dt) {
     const want = Math.atan2(dy / L, dx / L);
     let diff = want - me.heading; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); me.heading += diff * Math.min(1, dt * 12);
     const step = me.speed * dt, nx = me.x + dx / L * step, ny = me.y + dy / L * step;
-    if (loaded(nx, me.y) && !colliderHit(nx, me.y, me.z)) me.x = nx;
-    if (loaded(me.x, ny) && !colliderHit(me.x, ny, me.z)) me.y = ny;
+    if (loaded(nx, me.y) && !colliderHit(nx, me.y, me.z) && !Water.railBlocks(me.x, me.y, nx, me.y, me.z)) me.x = nx;
+    if (loaded(me.x, ny) && !colliderHit(me.x, ny, me.z) && !Water.railBlocks(me.x, me.y, me.x, ny, me.z)) me.y = ny;
   }
-  if (keys.has(' ') && me.grounded) { me.vz = 4.6; me.grounded = false; }
-  me.vz -= 9.81 * dt; me.z += me.vz * dt;
-  const g = walkGroundAt(me.x, me.y);
-  if (me.z <= g) { me.z = g; me.vz = 0; me.grounded = true; }
+  if (me.swimming) {
+    const drift = Water.swimStep(me, water, dt, keys.has(' '));
+    const nx = me.x + drift.dx, ny = me.y + drift.dy;
+    if (loaded(nx, ny) && !colliderHit(nx, ny, me.z)) { me.x = nx; me.y = ny; }
+    // Climb out where the bank or a step is within reach of a swimmer.
+    if (keys.has(' ') && walkGroundAt(me.x + Math.cos(me.heading) * .8, me.y + Math.sin(me.heading) * .8, me.z) > water.level - .9) me.vz = 5.2;
+    me.grounded = false; me.z += me.vz * dt;
+  } else {
+    // Wading: the current pushes in proportion to depth (full strength from ~1.2 m, or on falling water).
+    if (water && depth > .25) {
+      const push = water.steep > .5 ? 1 : Math.min(1, depth / 1.2), nx = me.x + water.u * push * dt, ny = me.y + water.v * push * dt;
+      if (loaded(nx, ny) && !colliderHit(nx, ny, me.z)) { me.x = nx; me.y = ny; }
+    }
+    if (keys.has(' ') && me.grounded) { me.vz = 4.6; me.grounded = false; }
+    me.vz -= 9.81 * dt; me.z += me.vz * dt;
+  }
+  const g = walkGroundAt(me.x, me.y, me.z);
+  if (me.z <= g) { if (me.vz < -9 && !me.swimming) hydroFx.sound(.15); me.z = g; me.vz = 0; me.grounded = !me.swimming; }
   // Animation: walk cycle scaled by speed.
   me.phase += dt * me.speed * 2.6;
   const swing = Math.sin(me.phase) * Math.min(0.9, me.speed * 0.17);
@@ -882,6 +939,13 @@ function update(dt) {
   hero.body.position.y = Math.abs(Math.cos(me.phase)) * Math.min(0.06, me.speed * 0.012) + (me.speed < 0.1 ? Math.sin(performance.now() / 700) * 0.006 : 0);
   hero.root.position.set(me.x, me.z, -me.y);
   hero.root.rotation.y = me.heading - Math.PI / 2;
+  if (me.swimming) { // front crawl, lying in the water with the head out
+    const t = performance.now() / 1000 * (1.6 + me.speed);
+    hero.root.rotation.order = 'YXZ'; hero.root.rotation.x = 0; hero.root.rotation.z = -1.15;
+    hero.root.position.y = water.level - .55;
+    hero.armL.rotation.x = t * 2 % (Math.PI * 2); hero.armR.rotation.x = (t * 2 + Math.PI) % (Math.PI * 2);
+    hero.legL.rotation.x = Math.sin(t * 6) * .35; hero.legR.rotation.x = -Math.sin(t * 6) * .35;
+  } else hero.root.rotation.z = 0;
 }
 
 // Fixed street-level camera for matched-view comparisons with reference photos (roc3d.setView).
@@ -906,6 +970,13 @@ function placeCamera() {
   camera.position.copy(head).addScaledVector(dir, d);
   camera.lookAt(head);
   sky.position.copy(camera.position);
+  // Under the river surface: murky green-brown and short visibility.
+  const cw = Water.waterAt(camera.position.x, -camera.position.z), under = !!cw && camera.position.y < cw.level;
+  if (under !== !!scene.userData.under) {
+    scene.userData.under = under;
+    scene.fog.color.set(under ? 0x3a4430 : HAZE); scene.fog.near = under ? 0 : viewDistance * 0.45; scene.fog.far = under ? 9 : viewDistance;
+    sky.visible = !under;
+  }
   const focus = new THREE.Vector3(me.x, me.z, -me.y);
   sun.position.copy(focus).addScaledVector(SUN_DIR, 400); sun.target.position.copy(focus);
 }
@@ -923,6 +994,8 @@ function findSpawn() {
   }
   return best;
 }
+const hydroFx = new Water.Hydro(scene);
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => hydroFx.enableAudio(), {once: true});
 function respawn() {
   const s = findSpawn(); if (!s) return false;
   me.x = s.x; me.y = s.y; me.z = walkGroundAt(s.x, s.y) + 0.5; me.vz = 0; me.ready = true; return true;
@@ -963,6 +1036,7 @@ function loop(now) {
   if(!paused)for (let left = dt; left > 1e-4; left -= 1 / 30) update(Math.min(left, 1 / 30)); // fixed sub-steps: real-time speed even at low fps
   input?.end();
   if (me.ready) placeCamera();
+  if (me.ready) hydroFx.tick(dt, me, camera);
   if(!renderer.shadowMap.autoUpdate&&me.ready&&(me.speed>.1||!me.grounded)&&now-lastShadow>140){renderer.shadowMap.needsUpdate=true;lastShadow=now;}
   renderer.render(scene, camera);
   fpsFrames++; fpsTime += dt; hudTime += dt; newsTime += dt;
@@ -976,7 +1050,7 @@ function loop(now) {
       if(Math.abs(next-currentPixelRatio)>.001){currentPixelRatio=next;renderer.setPixelRatio(next);resize();qualitySince=now;}
     }
     $('where').textContent = regionMap ? `${nearestRoad()} · ${regionMap.describe(me.x, me.y)}` : nearestRoad();
-    $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR · Blender assets ${built.reduce((n,c)=>n+(c.exported||0),0)} · scanned ${built.reduce((n,c)=>n+(c.scans||0),0)} · reviewed facades ${built.reduce((n,c)=>n+(c.reviewed||0),0)} · hand-matched ${built.reduce((n,c)=>n+(c.handMatched||0),0)} · photo looks ${photoLooks} (video, approximate) · generic materials (unverified) ${genericMaterials}/6${environmentReady?' · HDR lighting':''} · ${me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
+    $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR · Blender assets ${built.reduce((n,c)=>n+(c.exported||0),0)} · scanned ${built.reduce((n,c)=>n+(c.scans||0),0)} · reviewed facades ${built.reduce((n,c)=>n+(c.reviewed||0),0)} · hand-matched ${built.reduce((n,c)=>n+(c.handMatched||0),0)} · photo looks ${photoLooks} (video, approximate) · generic materials (unverified) ${genericMaterials}/6${environmentReady?' · HDR lighting':''} · water & bridges: LiDAR/OSM estimate · ${me.swimming ? 'swimming' : me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
     fpsFrames = 0; fpsTime = 0;
   }
   mapTime += dt; if (mapTime > 0.25) { mapTime = 0; drawMinimap(); }
@@ -1215,6 +1289,6 @@ function setView(v) {
   camera.fov = v?.fov || 60; camera.updateProjectionMatrix(); hero.root.visible = !v;
   if (v) { me.x = v.x; me.y = v.y; }
 }
-window.roc3d = {me, cam, keys, step: update, setView, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps};
+window.roc3d = {me, cam, keys, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps};
 start().catch(e => { $('loading').innerHTML = '<h2>3D view failed to start</h2><p>' + String(e.message || e) + '</p>'; console.error(e); });
 

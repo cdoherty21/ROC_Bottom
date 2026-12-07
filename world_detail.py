@@ -387,6 +387,14 @@ def read_chunk(cid):
             downloader.atomic_write(path, raw)
     except Exception as exc:  # noqa: BLE001 - an unsettled chunk is still playable
         print(f'Tree settling skipped for {cid}: {exc}')
+    # Rivers, falls and bridge decks (world_water), computed once and written back.
+    try:
+        import world_water
+        raw, changed = world_water.attach_bytes(raw, cid)
+        if changed:
+            downloader.atomic_write(path, raw)
+    except Exception as exc:  # noqa: BLE001 - a chunk without water is still playable
+        print(f'Water model skipped for {cid}: {exc}')
     return raw
 
 

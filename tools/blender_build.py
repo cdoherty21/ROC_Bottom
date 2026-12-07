@@ -496,6 +496,220 @@ def write_game_meshes(chunk, objects, size, folder):
     os.replace(path+'.tmp', path)
 
 
+
+# ---------------------------------------------------------------------------
+# Rivers, falls and bridges (world_water.export_chunk). Approximate, from LiDAR + OSM.
+
+def build_water(chunk):
+    """Water surface on the chunk's 2 m grid. Dry nodes beside water take the mean level of
+    their calm wet neighbours so the surface meets the bank. Vertex colour (linear):
+    R foam, G falling water, B/A flow east/north (0.5 = still), for M_ROC_Water."""
+    w = chunk.get('water')
+    if not w:
+        return None
+    n, g, level, color = w['n'], w['grid'], w['level'], w['color']
+    H = [None] * (n * n)
+    C = [None] * (n * n)
+    for j in range(n):
+        for i in range(n):
+            k = j * n + i
+            if level[k] is not None:
+                H[k], C[k] = level[k], color[k]
+                continue
+            near = [j2 * n + i2 for j2 in (j - 1, j, j + 1) for i2 in (i - 1, i, i + 1)
+                    if 0 <= i2 < n and 0 <= j2 < n and level[j2 * n + i2] is not None and not color[j2 * n + i2][1]]
+            if near:
+                H[k] = sum(level[q] for q in near) / len(near)
+                C[k] = [sum(color[q][c] for q in near) / len(near) for c in range(4)]
+                C[k][0] = 0.0
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new('UVMap')
+    col = bm.loops.layers.color.new('Col')
+    verts = {}
+
+    def vert(k):
+        if k not in verts:
+            i, j = k % n, k // n
+            verts[k] = bm.verts.new((i * g, j * g, H[k] + .03))
+        return verts[k]
+    for j in range(n - 1):
+        for i in range(n - 1):
+            a = j * n + i
+            quad = (a, a + 1, a + n + 1, a + n)
+            if any(H[q] is None for q in quad) or all(level[q] is None for q in quad):
+                continue
+            try:
+                f = bm.faces.new([vert(q) for q in quad])
+            except ValueError:
+                continue
+            for loop, q in zip(f.loops, quad):
+                loop[uv].uv = (loop.vert.co.x / 8.0, loop.vert.co.y / 8.0)  # 8 m ripple tile
+                loop[col] = (*C[q],)
+    if not bm.faces:
+        bm.free()
+        return None
+    bm.normal_update()
+    return bm
+
+
+def _box(bm, a, b, w, h=None):
+    """Box of width w, height h (default w) from point a to point b."""
+    a, b = Vector(a), Vector(b)
+    d = b - a
+    L = d.length
+    if L < 1e-3:
+        return
+    r = bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, verts=r['verts'], vec=(w, h or w, L))
+    q = d.normalized().to_track_quat('Z', 'Y')
+    bmesh.ops.rotate(bm, verts=r['verts'], cent=(0, 0, 0), matrix=q.to_matrix())
+    bmesh.ops.translate(bm, verts=r['verts'], vec=(a + b) / 2)
+
+
+def _densify(points, step):
+    out, s = [], 0.0
+    for i in range(1, len(points)):
+        (ax, ay, az), (bx, by, bz) = points[i - 1][:3], points[i][:3]
+        L = math.hypot(bx - ax, by - ay)
+        c = max(1, math.ceil(L / step))
+        for k in range(0 if i == 1 else 1, c + 1):
+            t = k / c
+            out.append((ax + (bx - ax) * t, ay + (by - ay) * t, az + (bz - az) * t, s + L * t))
+        s += L
+    return out
+
+
+def _hexname(prefix, color):
+    return f'M_ROC_bridge_{prefix}_{color.lstrip("#").lower()}'
+
+
+def build_bridges(chunk, size, material_for):
+    """One mesh per chunk: decks (top, sides, soffit), railings or parapets, deck trusses and
+    trestle bents / piers, for the parts of each bridge owned by this chunk. Returns
+    (bmesh, [material names]) or None."""
+    names, index = [], {}
+
+    def mat(name):
+        if name not in index:
+            index[name] = len(names)
+            names.append(name)
+        return index[name]
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new('UVMap')
+    owns = lambda x, y: 0 <= x < size and 0 <= y < size  # noqa: E731
+
+    def tag(before, slot):
+        for f in bm.faces[before:]:
+            f.material_index = slot
+            for loop in f.loops:
+                co = loop.vert.co
+                loop[uv].uv = ((co.x + co.z) / 4.0, (co.y - co.z) / 4.0)
+    for b in chunk.get('bridges', []):
+        look = b.get('look') or {}
+        half, path, style = b['width'] / 2, b['kind'] == 'path', b['style']
+        top_slot = mat('M_ROC_sidewalk' if path else 'M_ROC_road')
+        slab_slot = mat(_hexname('concrete', look.get('deck', '#9d988e')))
+        steel_slot = mat(_hexname('steel', look.get('steel', '#5b5047' if b['kind'] == 'rail' else '#8d8a83')))
+        rail_slot = mat(_hexname('rail', look.get('rail', '#2d3033')))
+        thick = .45 if path else .9
+        pts = _densify(b['points'], 3)
+        for i in range(1, len(pts)):
+            ax, ay, az, sa = pts[i - 1]
+            bx, by, bz, sb = pts[i]
+            if not owns((ax + bx) / 2, (ay + by) / 2):
+                continue
+            L = math.hypot(bx - ax, by - ay) or 1
+            nx, ny = -(by - ay) / L, (bx - ax) / L
+            c = lambda x, y, z, sg, dz=0: (x + nx * half * sg, y + ny * half * sg, z + dz)  # noqa: E731
+            corners = [c(ax, ay, az, 1), c(ax, ay, az, -1), c(bx, by, bz, -1), c(bx, by, bz, 1)]
+            k0 = len(bm.faces)
+            top = [bm.verts.new(p) for p in corners]
+            bot = [bm.verts.new((p[0], p[1], p[2] - thick)) for p in corners]
+            bm.faces.new(top[::-1] if (corners[1][0] - corners[0][0]) * (corners[2][1] - corners[1][1]) - (corners[1][1] - corners[0][1]) * (corners[2][0] - corners[1][0]) < 0 else top)
+            tag(k0, top_slot)
+            k0 = len(bm.faces)
+            for f in ((bot[3], bot[2], bot[1], bot[0]), (top[0], top[3], bot[3], bot[0]), (top[2], top[1], bot[1], bot[2])):
+                try:
+                    bm.faces.new(f)
+                except ValueError:
+                    pass
+            bm.faces.ensure_lookup_table()
+            tag(k0, slab_slot)
+            k0 = len(bm.faces)
+            for sg in (1, -1):
+                r = half - .08
+                pa = (ax + nx * r * sg, ay + ny * r * sg, az)
+                pb = (bx + nx * r * sg, by + ny * r * sg, bz)
+                if path or look.get('rail'):
+                    _box(bm, pa, (pa[0], pa[1], pa[2] + 1.12), .07)
+                    for hgt, wd in ((1.1, .07), (.55, .04), (.1, .05)):
+                        _box(bm, (pa[0], pa[1], pa[2] + hgt), (pb[0], pb[1], pb[2] + hgt), wd)
+                    lamp = look.get('lamps')
+                    if lamp and int(sa // lamp) != int(sb // lamp):
+                        _box(bm, pa, (pa[0], pa[1], pa[2] + 4.2), .12)
+                        _box(bm, (pa[0], pa[1], pa[2] + 4.2), (pa[0] - nx * .5 * sg, pa[1] - ny * .5 * sg, pa[2] + 4.35), .12)
+                else:
+                    _box(bm, pa, pb, .3, .3)  # concrete parapet base
+                    _box(bm, (pa[0], pa[1], pa[2] + .45), (pb[0], pb[1], pb[2] + .45), .3)  # parapet 0.9 m
+            bm.faces.ensure_lookup_table()
+            tag(k0, rail_slot if (path or look.get('rail')) else slab_slot)
+            if style == 'truss_trestle':
+                k0 = len(bm.faces)
+                depth = 3.6
+                for sg in (1, -1):
+                    r = half - .4
+                    A, B = (ax + nx * r * sg, ay + ny * r * sg), (bx + nx * r * sg, by + ny * r * sg)
+                    _box(bm, (*A, az - thick - .2), (*B, bz - thick - .2), .35)
+                    _box(bm, (*A, az - thick - depth), (*B, bz - thick - depth), .35)
+                    if round(sa / 3) % 2 == 0:
+                        _box(bm, (*A, az - thick - .2), (*A, az - thick - depth), .22)
+                        _box(bm, (*A, az - thick - .2), (*B, bz - thick - depth), .18)
+                    else:
+                        _box(bm, (*A, az - thick - depth), (*B, bz - thick - .2), .18)
+                bm.faces.ensure_lookup_table()
+                tag(k0, steel_slot)
+        for px, py, ground, s in b.get('piers', []):
+            if not owns(px, py):
+                continue
+            at = min(pts, key=lambda p: abs(p[3] - s))
+            i = max(1, pts.index(at))
+            ax, ay, bx, by = pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]
+            L = math.hypot(bx - ax, by - ay) or 1
+            tx, ty = (bx - ax) / L, (by - ay) / L
+            nx, ny = -ty, tx
+            deck = at[2] - thick - (3.6 if style == 'truss_trestle' else 0)
+            k0 = len(bm.faces)
+            if style in ('truss_trestle', 'trestle'):
+                spread = (deck - ground) / 7
+                legs = []
+                for sn in (1, -1):
+                    for st in (1, -1):
+                        top = (px + nx * (half - .4) * sn + tx * 1.5 * st, py + ny * (half - .4) * sn + ty * 1.5 * st)
+                        foot = (top[0] + nx * spread * sn + tx * spread * .4 * st, top[1] + ny * spread * sn + ty * spread * .4 * st)
+                        _box(bm, (*foot, ground - 1), (*top, deck), .45)
+                        legs.append((top, foot))
+                z = deck
+                while z > ground + 2:
+                    f1 = (deck - z) / (deck - ground)
+                    f2 = min(1, (deck - z + 6) / (deck - ground))
+                    lerp = lambda leg, t: (leg[0][0] + (leg[1][0] - leg[0][0]) * t, leg[0][1] + (leg[1][1] - leg[0][1]) * t)  # noqa: E731
+                    for a, c in ((0, 2), (1, 3), (0, 1), (2, 3)):
+                        _box(bm, (*lerp(legs[a], f1), z), (*lerp(legs[c], f1), z), .2)
+                        _box(bm, (*lerp(legs[a], f1), z), (*lerp(legs[c], f2), max(ground, z - 6)), .12)
+                    z -= 6
+                slot = steel_slot
+            else:
+                _box(bm, (px, py, ground - 1), (px, py, deck), min(2.2, b['width'] * .25), min(3, b['width'] * .6))
+                slot = slab_slot
+            bm.faces.ensure_lookup_table()
+            tag(k0, slot)
+    if not bm.faces:
+        bm.free()
+        return None
+    bm.normal_update()
+    return bm, [material_for(n) for n in names]
+
+
 def main():
     a = args()
     started = time.time()
@@ -515,6 +729,20 @@ def main():
     trees_mat = material('M_ROC_Tree', (0.18, 0.32, 0.14), roughness=0.95)
     curb_mat = material('M_ROC_curb', (0.52, 0.51, 0.49), roughness=0.75)
     lamp_mat = material('M_ROC_street_metal', (0.035, 0.037, 0.04), roughness=0.45, metallic=0.6)
+    water_mat = material('M_ROC_Water', (0.22, 0.17, 0.11), roughness=0.08)
+    bridge_mats = {}
+
+    def bridge_material(name):
+        # M_ROC_bridge_<part>_<rrggbb>; street names reuse the street materials.
+        if name in ('M_ROC_sidewalk', 'M_ROC_road'):
+            return street_mats[street_styles.index(name[6:])]
+        if name not in bridge_mats:
+            hx = name.rsplit('_', 1)[-1]
+            srgb = [int(hx[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+            lin = tuple(c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4 for c in srgb)
+            metal = .45 if ('_steel_' in name or '_rail_' in name) else 0.0
+            bridge_mats[name] = material(name, lin, roughness=.55 if metal else .85, metallic=metal)
+        return bridge_mats[name]
     street_styles = ['parking', 'sidewalk', 'road', 'yellow', 'white', 'bike', 'crosswalk']
     street_colors = [(0.18, 0.18, 0.17), (0.62, 0.59, 0.54), (0.10, 0.10, 0.10), (0.9, 0.65, 0.12), (0.9, 0.9, 0.85), (0.16, 0.45, 0.18), (0.9, 0.9, 0.85)]
     street_mats = []
@@ -568,6 +796,14 @@ def main():
         if ch.get('lamps'):
             mesh_object(f'SM_ROC_Lamps_{ch["name"]}', build_lamps(ch, ground_at), empty, [lamp_mat], col)
             counts['lamps'] = counts.get('lamps', 0) + len(ch['lamps'])
+        water_bm = build_water(ch)
+        if water_bm:
+            mesh_object(f'SM_ROC_Water_{ch["name"]}', water_bm, empty, [water_mat], col)
+            counts['water_chunks'] = counts.get('water_chunks', 0) + 1
+        bridges = build_bridges(ch, size, bridge_material) if ch.get('bridges') else None
+        if bridges:
+            mesh_object(f'SM_ROC_Bridges_{ch["name"]}', bridges[0], empty, bridges[1], col)
+            counts['bridges'] = counts.get('bridges', 0) + len(ch['bridges'])
         if ch['trees']:
             mesh_object(f'SM_ROC_Trees_{ch["name"]}', build_trees(ch, ground_at), empty, [trees_mat], col)
             counts['trees'] += len(ch['trees'])
@@ -595,7 +831,8 @@ def main():
             base = os.path.join(ue, ch['name'])
             bpy.ops.export_scene.fbx(filepath=base + '.fbx', use_selection=True, object_types={'MESH'}, apply_unit_scale=True,
                                      apply_scale_options='FBX_SCALE_UNITS', mesh_smooth_type='FACE', path_mode='COPY',
-                                     embed_textures=False, add_leaf_bones=False, bake_anim=False)
+                                     embed_textures=False, add_leaf_bones=False, bake_anim=False,
+                                     colors_type='LINEAR')  # water flow/foam are data, not sRGB colour
             if a.glb:
                 bpy.ops.export_scene.gltf(filepath=base + '.glb', export_format='GLB', use_selection=True)
             empty.location = saved

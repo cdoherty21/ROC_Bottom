@@ -32,6 +32,7 @@ import world_regions as regions
 import world_store as store
 import world_streets as streets
 import world_streetscape as streetscape
+import world_water as water
 import world_buildings as buildings
 import world_materials
 import world_facades
@@ -376,7 +377,8 @@ def props(blender_data):
     for ch in blender_data['chunks']:
         ground = _ground(ch.get('terrain'))
         out[ch['id']] = {'trees': [[*t, round(ground(t[0], t[1]), 2)] for t in ch.get('trees', [])],
-                         'lamps': [[*l, round(ground(l[0], l[1]) + .21, 2)] for l in ch.get('lamps', [])]}
+                         'lamps': [[*l, round(ground(l[0], l[1]) + .21, 2)] for l in ch.get('lamps', [])],
+                         'water_volumes': ch.get('volumes', [])}
     return out
 
 
@@ -411,6 +413,14 @@ def blender_input(pkg, ortho, textures, path):
             cm = np.frombuffer(base64.b64decode(d['terrain_cm']), dtype='<i2')
             entry['terrain'] = {'n': d['n'], 'grid': d['grid'], 'heights': [round(v / 100, 2) for v in cm.tolist()]}
             entry['trees'] = [[round(t[0] - x0, 2), round(t[1] - y0, 2), t[2], t[3]] for t in d['trees']]
+            # Rivers, falls and bridge decks (world_water): riverbed carved into the terrain,
+            # water surface grid, swim volumes, bridges; LiDAR "trees" in the river or on decks dropped.
+            hydro = d.get('hydro')
+            entry.update(water.export_chunk(hydro, (x0, y0), entry['terrain']))
+            if hydro:
+                ground = _ground(entry['terrain'])
+                dec = water.decode(hydro)
+                entry['trees'] = [t for t in entry['trees'] if water.keep_tree(t, dec, (x0, y0), d['grid'], entry['bridges'], ground)]
         for fid in info['features']:
             s = pkg['solids'].get(fid)
             if not s:
@@ -602,6 +612,7 @@ def _export(area, progress):
     shutil.copyfile(APP / 'tools' / 'roc_import_ue5.py', root / 'ue5' / 'roc_import_ue5.py')
     shutil.copyfile(APP / 'tools' / 'roc_pbr_materials.py', root / 'ue5' / 'roc_pbr_materials.py')
     shutil.copyfile(APP / 'tools' / 'roc_streetscape.py', root / 'ue5' / 'roc_streetscape.py')
+    shutil.copyfile(APP / 'tools' / 'roc_water.py', root / 'ue5' / 'roc_water.py')
     (root / 'README.txt').write_text(README.format(label=pkg['label'], path=root), encoding='utf-8')
     progress('export ready', len(pkg['chunks']))
     return manifest

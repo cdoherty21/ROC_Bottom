@@ -137,6 +137,12 @@ def main():
             runpy.run_path(props)["Streetscape"](unreal, manifest, HERE, DEST).apply()
         except Exception as exc:  # noqa: BLE001 - the generated modules remain
             unreal.log_warning(f'ROC streetscape library props skipped: {exc}')
+    water = os.path.join(HERE, "roc_water.py")
+    if os.path.isfile(water):
+        try:  # optional: translucent flow-mapped water, no collision on the surface, swim volumes
+            runpy.run_path(water)["Water"](unreal, manifest, HERE, DEST).apply()
+        except Exception as exc:  # noqa: BLE001 - the flat imported water stays
+            unreal.log_warning(f'ROC water step skipped: {exc}')
     if surfaces:
         unreal.log(f'ROC PBR materials: {swapped} imported material slots made matte PBR.')
     unreal.log(f'ROC Bottom: placed {placed} meshes for {manifest["label"]} under {DEST}. '

@@ -18,12 +18,25 @@ def path():
     return store.ROOT / "development" / "areas.json"
 
 
+# Owner-requested walk (December 6, 2026): from the Liberty Pole spawn west on Main Street,
+# north on St Paul Street to Cataract Street and the Genesee Brew House, across the Pont de
+# Rennes to Brown's Race and back to the High Falls overlooks. (lon, lat) of the waypoints;
+# chunks within ROUTE_BUFFER metres join the spawn area. The spawn itself does not move.
+ROUTE = [(-77.60887, 43.156615), (-77.609324, 43.157739), (-77.610077, 43.159523), (-77.610346, 43.161218),
+         (-77.611924, 43.162758), (-77.612744, 43.163523), (-77.614404, 43.163521), (-77.614826, 43.163592),
+         (-77.614732, 43.163299), (-77.616923, 43.161557), (-77.616023, 43.161098), (-77.613429, 43.161418)]
+ROUTE_BUFFER = 70
+
+
 def default(world):
+    from shapely.geometry import LineString, box
     x, y = store.project(*detail.SPAWN)
     size = world["size"]
+    route = LineString([(x, y)] + [store.project(lon, lat) for lon, lat in ROUTE]).buffer(ROUTE_BUFFER)
     ids = sorted(c["id"] for c in world["chunks"]
-                 if c["x"]*size <= x+RADIUS and (c["x"]+1)*size >= x-RADIUS
-                 and c["y"]*size <= y+RADIUS and (c["y"]+1)*size >= y-RADIUS)
+                 if (c["x"]*size <= x+RADIUS and (c["x"]+1)*size >= x-RADIUS
+                     and c["y"]*size <= y+RADIUS and (c["y"]+1)*size >= y-RADIUS)
+                 or route.intersects(box(c["x"]*size, c["y"]*size, (c["x"]+1)*size, (c["y"]+1)*size)))
     return {"name": "Liberty Pole", "mode": "spawn", "chunks": ids}
 
 

@@ -25,9 +25,16 @@ def main():
     if partition:
         if not wp:
             raise RuntimeError("World Partition requested but new level has no partition.")
-        wp.set_editor_property("enable_streaming", True)
-        if not wp.get_editor_property("enable_streaming"):
-            raise RuntimeError("World Partition streaming could not be enabled.")
+        try:
+            wp.set_editor_property("enable_streaming", True)
+            if not wp.get_editor_property("enable_streaming"):
+                raise RuntimeError("World Partition streaming could not be enabled.")
+        except Exception as exc:  # noqa: BLE001 - UE 5.8 no longer exposes the property to Python
+            if "Failed to find property" not in str(exc):
+                raise
+            # A new World Partition level streams by default; keep that default.
+            unreal.log_warning("ROC: World Partition 'enable_streaming' is not scriptable in this engine; "
+                               "using the new level's default streaming setting.")
     settings.set_editor_property("force_no_precomputed_lighting", True)
     runpy.run_path(str(folder / "roc_import_ue5.py"), run_name="__main__")
     actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)

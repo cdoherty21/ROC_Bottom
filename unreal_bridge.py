@@ -196,7 +196,7 @@ def stage_retry(source, folder):
         except OSError:
             shutil.copy2(source / name, ue / name)
     atomic_write(ue / "manifest.json", json.dumps(manifest).encode())
-    for script in ("roc_import_ue5.py", "roc_native_playtest.py", "roc_asset_match.py", "roc_visual_features.py", "roc_unreal_previews.py", "roc_pbr_materials.py", "roc_kit_catalog.py", "roc_kit_assembly.py", "roc_streetscape.py"):
+    for script in ("roc_import_ue5.py", "roc_native_playtest.py", "roc_asset_match.py", "roc_visual_features.py", "roc_unreal_previews.py", "roc_pbr_materials.py", "roc_kit_catalog.py", "roc_kit_assembly.py", "roc_streetscape.py", "roc_water.py"):
         shutil.copyfile(APP / "tools" / script, ue / script)
     return ue
 
@@ -303,7 +303,7 @@ def prepare(scope, folder):
         manifest["chunks"].append({"id": cid, "fbx": fbx, "origin_m": [x * size, y * size],
                                    "props": chunk_props.get(cid, {})})
     atomic_write(ue / "manifest.json", json.dumps(manifest).encode())
-    for script in ("roc_import_ue5.py", "roc_native_playtest.py", "roc_asset_match.py", "roc_visual_features.py", "roc_unreal_previews.py", "roc_pbr_materials.py", "roc_kit_catalog.py", "roc_kit_assembly.py", "roc_streetscape.py"):
+    for script in ("roc_import_ue5.py", "roc_native_playtest.py", "roc_asset_match.py", "roc_visual_features.py", "roc_unreal_previews.py", "roc_pbr_materials.py", "roc_kit_catalog.py", "roc_kit_assembly.py", "roc_streetscape.py", "roc_water.py"):
         shutil.copyfile(APP / "tools" / script, ue / script)
     return ue
 

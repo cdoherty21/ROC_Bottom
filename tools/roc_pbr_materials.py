@@ -49,11 +49,23 @@ FLAT = {
     "M_ROC_curb": ((0.52, 0.51, 0.49), 0.75, 0.0),
     "M_ROC_street_metal": ((0.035, 0.037, 0.04), 0.45, 0.6),
 }
+BRIDGE = re.compile(r"^M_ROC_bridge_(concrete|steel|rail)_([0-9a-f]{6})$")
+# Left to tools/roc_water.py (translucent, flow-mapped), not made opaque here.
+SKIP = ("M_ROC_Water",)
 NOT_COLOR = re.compile(r"(_n|_normal|normal|_r|rough|_orm|_arm|mask)$", re.I)
+
+
+def srgb_to_linear(hex6):
+    return tuple(c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4
+                 for c in (int(hex6[i:i + 2], 16) / 255 for i in (0, 2, 4)))
 
 
 def surface(name):
     """(tint, roughness, metallic, uses_texture) for an imported ROC material name."""
+    bridge = BRIDGE.match(name)
+    if bridge:  # bridge parts carry their (photo-matched, approximate) colour in the name
+        metal = bridge.group(1) != "concrete"
+        return srgb_to_linear(bridge.group(2)), .55 if metal else .85, .45 if metal else 0.0, False
     if name in FLAT:
         tint, rough, metal = FLAT[name]
         return tint, rough, metal, True
@@ -238,7 +250,7 @@ class Surfaces:
             # Blender's image overrides the base colour, so leave the tint white.
             edit.set_material_instance_texture_parameter_value(mi, "Color", tex)
             tint = (1.0, 1.0, 1.0)
-        elif name not in FLAT:
+        elif name not in FLAT and not BRIDGE.match(name):
             tint = (0.5, 0.5, 0.5)  # a textured ROC material whose image was not imported
         edit.set_material_instance_vector_parameter_value(mi, "Tint", u.LinearColor(*tint, 1.0))
         edit.set_material_instance_scalar_parameter_value(mi, "Roughness", rough)
@@ -253,6 +265,7 @@ class Surfaces:
             old = slot.material_interface
             # Interchange imports these as instances of its Phong master, not plain Materials.
             if (not isinstance(old, self.u.MaterialInterface) or not old.get_name().startswith("M_ROC_")
+                    or old.get_name() in SKIP
                     or "/PBR/" in old.get_path_name() or old.get_path_name().startswith(MASTER)):
                 continue
             mesh.set_material(index, self.instance(old, folder))
