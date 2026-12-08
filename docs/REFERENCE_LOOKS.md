@@ -77,7 +77,9 @@ turns frames into facade material; `tools/video_facades.json` holds only timesta
 - **LiDAR massing** (`world_massing.py`, `/api/massing`, `massing.json` under the detail cache): footprints near
   the spawn split into nested height tiers from a 1 m LiDAR surface (Sibley: store ~23-28 m, tower ~50 m,
   top ~56 m). Small upper pieces hugging a taller neighbour are dropped as that neighbour's spilled points.
-  A look can give per-tier styles (`tiers: [...]`, lowest first); Sibley uses the store tile below the tower.
+  A look can give per-tier styles (`tiers: [...]`, lowest first); Sibley uses the store look below the tower,
+  except where a lower-tier wall lies directly under the tower's wall: that wall wears the tower look from the base up
+  (see the Sibley side-by-side check in [SHARED_WORLD.md](SHARED_WORLD.md)).
 - **Liberty Pole** prop: steel mast with 48 cables to a 10.5 m ring and a light ring, positioned from the plaza
   outline and the camera pose of frame 309 (about -710, 549); height 58 m is an estimate.
 

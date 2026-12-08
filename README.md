@@ -36,7 +36,24 @@ Materials in Twinmotion's download cache are not yet installed in Unreal.
 Once imported, the normal Build automatically tries safe matching materials before
 generic buildings; no new download or purchase is performed.
 
-## 3. Normal build workflow
+## 3. Two ways to play one world
+
+ROC Studio's header has two buttons that work from the same shared world (footprints, heights, roads,
+props, landmarks and addresses):
+
+- **Play Browser Build** opens the newest browser build in a new tab (http://127.0.0.1:8765/play/latest).
+  It is the lightweight, stylized version for laptops. If the shared world changed since the last build,
+  a new build is made first (about a second). Studio and the game show the build version and date; if a
+  build fails, Studio says which build is still ready. Choose **Auto** or **Low** quality in Studio or press
+  **O** in game. In game, **F** searches addresses and things ("250 E Main St", "oak", "lamp", "hydrant") and
+  **E** talks to / reads the local oddities.
+- **Build / Open in Unreal** opens the newest Unreal level if it is up to date with the shared world,
+  otherwise builds a new one (steps below). Earlier levels and your own assets are never changed.
+
+Corrections go in `shared_world/liberty_pole.json` and reach both on their next build. See
+[shared world](docs/SHARED_WORLD.md).
+
+## 3b. Normal Unreal build workflow
 
 1. Save and close Unreal.
 2. Open ROC Studio, keep the Liberty Pole development area selected.
@@ -72,11 +89,12 @@ For reference photographs, open Collected images and select Mapillary source pho
 
 If matching is poor, confirm assets are installed in a recognized content folder, inspect the report and add suitable licensed assets. If photos are unavailable, check the token and cached reference coverage. Set ROC_VISUAL_OFFLINE=1 before launching Studio to skip new photo downloads; set ROC_VISUAL_MATCH=0 for the original name/style/geometry matcher, or ROC_ASSET_MATCH=0 for a baseline build without matching. On integrated GPUs Studio uses reduced Unreal lighting settings for play; higher visual quality needs suitable hardware.
 
-The browser 3D downtown and classic street tests remain available. Cesium preview is a separate online tool, not the offline game or a source for extracting Google imagery.
+The browser build (Play Browser Build) and the classic street test remain available. Cesium preview is a separate online tool, not the offline game or a source for extracting Google imagery.
 
 ## 6. Developer reference
 
 - [AGENTS.md](AGENTS.md) — single source of agent development rules.
+- [Shared world and browser builds](docs/SHARED_WORLD.md) — one world, two renderers; catalog editing; what is approximate.
 - [Unreal asset matching](docs/UNREAL_ASSET_MATCHING.md) — setup, visual matching, limitations and validation.
 - [World pipeline](docs/WORLD_PIPELINE.md) — geographic acquisition, snapshots and exports.
 - [Roadmap](docs/ROADMAP.md) — development stages.

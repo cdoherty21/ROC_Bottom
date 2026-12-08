@@ -37,6 +37,7 @@ import world_buildings as buildings
 import world_materials
 import world_facades
 import world_scans
+import world_shared
 
 APP = Path(__file__).resolve().parent
 MAX_CHUNKS = 400
@@ -462,12 +463,15 @@ def blender_input(pkg, ortho, textures, path):
             if walls or roofs:
                 entry['buildings'].append({'id': fid, 'base': round(s['base'], 2), 'top': round(s['base'] + s['height'], 2),
                                            'style': s['style'], 'walls': walls, 'roofs': roofs, 'asset': record,
+                                           'shared': s.get('shared'),
                                            'roof_profile': dict(profile,origin=[profile['origin'][0]-x0,profile['origin'][1]-y0]) if profile else None,
                                            'reviewed_facades': reviewed.get(fid, []) if record else [],
                                            'scan': scans.get(fid) if record and scans.get(fid,{}).get('snapshot')==pkg['snapshot'] else None})
         entry['streets'] = streets.cached(pkg['snapshot'], {'id': cid, 'hash': info['hash'],
             'features': [pkg['features'][fid] for fid in info['features']]}) if info['hash'] else []
         streetscape.furnish(entry, size)  # curbs and repeatable street lights from the street surfaces
+        if pkg.get('shared_world'):  # shared-world props/landmarks (same IDs and positions as the browser build)
+            entry['shared_props'] = world_shared.chunk_props(pkg['shared_world'], cid, size)
         out['chunks'].append(entry)
     downloader.atomic_write(path, json.dumps(out, separators=(',', ':')).encode())
     return out
@@ -546,6 +550,24 @@ def playtest_spawn(input_path, xy):
     return None
 
 
+def attach_shared_world(pkg, area=None):
+    """Apply the shared world catalog (world_shared) to an export package: height corrections,
+    export styles and per-building shared records, plus props/landmarks per chunk. Non-fatal."""
+    try:
+        doc = world_shared.resolve(area or world_shared.DEFAULT_AREA, pkg['snapshot'])
+    except Exception as exc:  # noqa: BLE001 - an export without the catalog is still a valid export
+        pkg['shared_world_error'] = str(exc)[:300]
+        return None
+    world_shared.apply_to_package(pkg, doc)
+    return doc
+
+
+def write_shared_world(doc, folder):
+    """Unreal copy of the shared world + its placement script, next to manifest.json."""
+    downloader.atomic_write(Path(folder) / 'shared_world.json', json.dumps(world_shared.for_unreal(doc), indent=1).encode())
+    shutil.copyfile(APP / 'tools' / 'roc_shared_world.py', Path(folder) / 'roc_shared_world.py')
+
+
 def export(area='downtown', progress=lambda *a: None, control=None, on_status=None, lock=True):
     if lock:
         with store.exclusive_build():
@@ -559,6 +581,7 @@ def _export(area, progress):
     pkg = collect(area, progress)
     if area == 'downtown':
         pkg['building_catalog'] = buildings.scene_catalog(pkg, progress)
+        attach_shared_world(pkg)
     root = export_root(area)
     for sub in ('gis', 'terrain', 'textures', 'blender', 'ue5', 'qgis'):
         (root / sub).mkdir(parents=True, exist_ok=True)
@@ -613,6 +636,10 @@ def _export(area, progress):
     shutil.copyfile(APP / 'tools' / 'roc_pbr_materials.py', root / 'ue5' / 'roc_pbr_materials.py')
     shutil.copyfile(APP / 'tools' / 'roc_streetscape.py', root / 'ue5' / 'roc_streetscape.py')
     shutil.copyfile(APP / 'tools' / 'roc_water.py', root / 'ue5' / 'roc_water.py')
+    if pkg.get('shared_world'):
+        write_shared_world(pkg['shared_world'], root / 'ue5')
+        manifest['shared_world'] = {'file': 'shared_world.json', 'hash': pkg['shared_world']['hash'], 'area': pkg['shared_world']['area']['id']}
+        downloader.atomic_write(root / 'ue5' / 'manifest.json', json.dumps(manifest, indent=1).encode())
     (root / 'README.txt').write_text(README.format(label=pkg['label'], path=root), encoding='utf-8')
     progress('export ready', len(pkg['chunks']))
     return manifest

@@ -36,6 +36,8 @@ import sys
 import time
 import world_gps as gps
 import world_streets as streets
+import browser_build
+import world_shared
 
 ROOT = Path(__file__).resolve().parent
 LOCK = threading.Lock()
@@ -51,7 +53,10 @@ STATIC = {"/play3d":("play3d.html","text/html; charset=utf-8"),"/play3d.js":("pl
           "/gps.js":("gps.js","application/javascript; charset=utf-8"),
           "/reference_looks.js":("reference_looks.js","application/javascript; charset=utf-8"),
           "/gps.css":("gps.css","text/css; charset=utf-8"),
-          "/roc_hdr.js":("roc_hdr.js","application/javascript; charset=utf-8")}
+          "/roc_hdr.js":("roc_hdr.js","application/javascript; charset=utf-8"),
+          "/shared3d.js":("shared3d.js","application/javascript; charset=utf-8"),
+          "/shared_search.js":("shared_search.js","application/javascript; charset=utf-8"),
+          "/browser_panel.js":("browser_panel.js","application/javascript; charset=utf-8")}
 
 BUILDING_LOCK = threading.Lock()
 BUILDING_CACHE = {}
@@ -86,6 +91,13 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'")
         self.end_headers()
         self.wfile.write(data)
+
+    def redirect(self, location):
+        self.send_response(303)
+        self.send_header("Location", location)
+        self.send_header("Content-Length", "0")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
 
     def local_host(self):
         # Reject DNS-rebinding requests: a foreign site resolving to 127.0.0.1 still sends its own Host.
@@ -123,6 +135,28 @@ class Handler(BaseHTTPRequestHandler):
                         message = "Could not read local token settings."
                 page = page.replace("Checking token…", message)
                 return self.send_data(page.encode("utf-8"), mime="text/html; charset=utf-8")
+            if path == "/play/latest":
+                # Always the newest ready browser build (never a bookmark of an old one or a cached copy).
+                q = parse_qs(urlsplit(self.path).query)
+                rec = browser_build.ensure()
+                params = {k: q[k][0] for k in ("quality", "profile", "goto") if q.get(k) and re.fullmatch(r"[A-Za-z0-9._-]{1,64}", q[k][0])}
+                if rec:
+                    params["build"] = rec["id"]
+                params["t"] = str(int(time.time()))  # unique URL: no cached page from an earlier build
+                from urllib.parse import urlencode
+                return self.redirect("/play3d?" + urlencode(params))
+            if path == "/api/browser-build":
+                return self.send_data(browser_build.status())
+            if path == "/api/browser-build/world":
+                file = browser_build.world_file(parse_qs(urlsplit(self.path).query).get("id", [""])[0])
+                return self.send_data(file.read_bytes()) if file else self.send_data({"error": "Unknown browser build"}, 404)
+            if path == "/api/shared/search":
+                q = parse_qs(urlsplit(self.path).query).get("q", [""])[0][:80]
+                try:
+                    doc = world_shared.current()
+                except (ValueError, OSError) as exc:
+                    return self.send_data({"error": str(exc), "results": []}, 409)
+                return self.send_data({"results": [{k: r[k] for k in ("type", "id", "label", "x", "y") if k in r} for r in world_shared.search(doc, q)]})
             if path == "/play":
                 return self.send_data((ROOT/"play.html").read_bytes(), mime="text/html; charset=utf-8")
             if path in ("/play.js", "/controls.js", "/controls-menu.js"):
@@ -351,6 +385,20 @@ class Handler(BaseHTTPRequestHandler):
         route = urlsplit(self.path).path
         if studio_launcher.update_pending(store.ROOT):
             return self.send_data({"error":"Studio is updating and restarting. Wait for it to reconnect before starting another operation."},409)
+        if route == "/api/browser-build":
+            # Data-only and quick; allowed while Unreal builds (it never touches Unreal files).
+            if origin != "http://" + host or self.headers.get("Content-Type") != "application/json":
+                return self.send_data({"error":"Local origin required"},403)
+            try:
+                length = int(self.headers.get("Content-Length","0"))
+                body = json.loads(self.rfile.read(length) or b"{}") if 0 <= length <= 256 else None
+                if not isinstance(body, dict) or set(body) - {"area"}:
+                    raise ValueError("Invalid browser build request.")
+                if not store.active():
+                    raise ValueError("Build the world first (Jobs > Build / update world).")
+                return self.send_data(browser_build.start(body.get("area") or world_shared.DEFAULT_AREA), 202)
+            except (ValueError, TypeError) as exc:
+                return self.send_data({"error": str(exc), **browser_build.status()}, 409)
         if unreal_bridge.busy():
             return self.send_data({"error":"Finish the Unreal build before changing world data or restarting Studio."},409)
         if route == "/api/unreal/connection":

@@ -137,6 +137,12 @@ def main():
             runpy.run_path(props)["Streetscape"](unreal, manifest, HERE, DEST).apply()
         except Exception as exc:  # noqa: BLE001 - the generated modules remain
             unreal.log_warning(f'ROC streetscape library props skipped: {exc}')
+    shared = os.path.join(HERE, "roc_shared_world.py")
+    if os.path.isfile(shared):
+        try:  # optional: shared-world landmarks/props (same IDs and positions as the browser build)
+            runpy.run_path(shared)["SharedWorld"](unreal, manifest, HERE, DEST).apply()
+        except Exception as exc:  # noqa: BLE001 - the imported city stays
+            unreal.log_warning(f'ROC shared world props skipped: {exc}')
     water = os.path.join(HERE, "roc_water.py")
     if os.path.isfile(water):
         try:  # optional: translucent flow-mapped water, no collision on the surface, swim volumes

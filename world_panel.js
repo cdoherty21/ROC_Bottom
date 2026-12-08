@@ -260,7 +260,7 @@ async function refreshSnapshot(){
     el('activate').disabled=controlBusy||!versions.value||versions.value===m?.id||ACTIVE.includes(v.state);
     el('county-fit').disabled=!m;el('focus-spawn').disabled=!m||!Array.isArray(d.spawn3d);if(m&&m.id!==old){development=null;loadDevelopment();}renderDevelopment();
     el('chunk-zoom').disabled=!selectedChunk||!m;
-    el('launch-world').disabled=!m;el('launch-3d').disabled=!m;el('play-3d').disabled=!m;
+    el('launch-world').disabled=!m;
     const dt=d.detail;el('detail-status').textContent=dt?`${dt.label}: ${dt.stats.measured.toLocaleString()} of ${dt.stats.buildings.toLocaleString()} buildings measured by LiDAR (${dt.lidar.year}) · ${dt.stats.trees.toLocaleString()} trees · ${dt.stats.roof_profiles||0} fitted roofs · ${dt.chunks.length} aerial photo tiles`:'3D detail not downloaded — the 3D view will use OpenStreetMap shapes and estimated heights.';
     el('detail-download').textContent=dt?(dt.version<2?'Fit LiDAR roof geometry (reuse downloads)':'Re-measure downtown 3D detail'):'Download downtown 3D detail';
     if(!m){el('empty').hidden=false;el('status').textContent='No saved world · Enable Full world tools to build or restore it';if(old){selectedChunk=null;selectedFeatures=[];stateFeatures=[];draw();}}
@@ -274,7 +274,6 @@ async function refreshSnapshot(){
 function action(fn){return async(event)=>{if(controlBusy)return;actionError=null;controlBusy=true;const button=event?.currentTarget;globalThis.rocButtonBusy?.(button,'Submitting…',true);clearTimeout(pollTimer);for(const id of ['job-pause','job-resume','job-cancel','build-snapshot','reference-bulk','detail-download','activate','export-run','downtown-assets','download-materials','refresh-research'])el(id).disabled=true;try{await fn();}catch(e){actionError=e.message;showPane('jobs');}finally{controlBusy=false;globalThis.rocButtonBusy?.(button,'',false);await refreshSnapshot();}};}
 el('reference-bulk').onclick=action(()=>{showPane('jobs');return snapshotPost('reference');});
 el('detail-download').onclick=action(()=>{showPane('jobs');return snapshotPost('detail');});
-el('play-3d').onclick=el('launch-3d').onclick=()=>{location.href='/play3d?'+new URLSearchParams({profile:el('performance').value==='Workstation'?'Workstation':'Laptop'});};
 el('build-snapshot').onclick=action(()=>snapshotPost('build',{}));
 el('job-pause').onclick=action(()=>snapshotPost('control',{action:'pause'}));
 el('job-resume').onclick=action(()=>snapshotPost('control',{action:'resume'}));

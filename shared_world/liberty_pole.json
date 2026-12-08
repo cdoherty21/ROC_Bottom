@@ -1,0 +1,680 @@
+{
+ "schema": "roc-shared-world/1",
+ "area": "liberty-pole",
+ "notes": [
+  "One world, two renderers: this file is read by the browser build and by every Unreal export (see docs/SHARED_WORLD.md).",
+  "Coordinates are game metres (x east, y north). Prop positions are estimates; 'walk' props are snapped off the carriageway onto the nearest sidewalk at build time.",
+  "Evidence labels say what each facade is based on. 'guess' means an unseen side painted to match the visible ones; edit freely.",
+  "All jokes, shops, flyers and signs are original parody; no real business is named.",
+  "Heading h (radians): a prop's reading direction points along (cos h, sin h); its front faces (sin h, -cos h). Wall props get h from their wall at build time."
+ ],
+ "assets": {
+  "roc.landmark.sibley_clock_tower": {
+   "label": "Sibley clock tower",
+   "words": ["sibley", "clock", "tower", "dome", "copper"],
+   "evidence": "Shape, proportions and colours matched by eye to Wikimedia Commons photos (DanielPenfield, 2010 and 2019, CC BY-SA), compared side by side with the in-game view from Parcel 5; dimensions estimated from the photo (about 26 m above the wing roof). Not a survey.",
+   "browser": {
+    "recipe": "clock_tower",
+    "stage": [10.5, 6.0],
+    "shaft": [8.0, 8.0, 11.0],
+    "drum": 2.0,
+    "dome": 4.4,
+    "brick": "#b98560",
+    "stone": "#ddd2bc",
+    "recess": "#8f6448",
+    "copper": "#5f9b86",
+    "clock": "#f2efe6"
+   },
+   "unreal": {
+    "mesh": null,
+    "parts": [
+     {"shape": "cube", "size": [10.5, 10.5, 8.0], "offset": [0, 0, 2.0], "color": "#b98560"},
+     {"shape": "cube", "size": [11.0, 11.0, 0.6], "offset": [0, 0, 5.7], "color": "#ddd2bc"},
+     {"shape": "cube", "size": [8.0, 8.0, 11.0], "offset": [0, 0, 11.5], "color": "#b98560"},
+     {"shape": "cube", "size": [8.8, 8.8, 0.8], "offset": [0, 0, 17.4], "color": "#ddd2bc"},
+     {"shape": "cube", "size": [5.8, 5.8, 2.0], "offset": [0, 0, 18.8], "color": "#b98560"},
+     {"shape": "sphere", "size": [6.4, 6.4, 8.8], "offset": [0, 0, 20.15], "color": "#5f9b86"},
+     {"shape": "cylinder", "size": [1.1, 1.1, 1.4], "offset": [0, 0, 25.0], "color": "#5f9b86"},
+     {"shape": "cylinder", "size": [0.2, 0.2, 2.4], "offset": [0, 0, 26.9], "color": "#3d5b50"}
+    ]
+   }
+  },
+  "roc.landmark.liberty_pole": {
+   "label": "Liberty Pole",
+   "words": ["liberty", "pole", "cables", "landmark"],
+   "browser": {"recipe": "existing:liberty_pole"},
+   "unreal": {
+    "mesh": null,
+    "parts": [
+     {"shape": "cylinder", "size": [0.9, 0.9, 58], "offset": [0, 0, 29], "color": "#b8bec4"}
+    ]
+   }
+  },
+  "roc.prop.lamp.downtown": {
+   "label": "Downtown street lamp",
+   "words": ["lamp", "light", "streetlight", "lamppost"],
+   "browser": {"recipe": "lamp", "color": "#17191b", "height": 4.9},
+   "unreal": {
+    "mesh": null,
+    "library": "streetlight",
+    "parts": [
+     {"shape": "cylinder", "size": [0.2, 0.2, 4.6], "offset": [0, 0, 2.3], "color": "#17191b"},
+     {"shape": "cylinder", "size": [0.45, 0.45, 0.55], "offset": [0, 0, 4.85], "color": "#17191b"}
+    ]
+   }
+  },
+  "roc.prop.tree.street": {
+   "label": "Street tree",
+   "words": ["tree"],
+   "browser": {"recipe": "existing:lidar_tree"},
+   "unreal": {"mesh": null, "library": "tree"}
+  },
+  "roc.prop.tree.oak": {
+   "label": "Oak tree (species guessed)",
+   "words": ["tree", "oak", "pin", "shade"],
+   "browser": {"recipe": "tree", "crown": "#5f7d3a", "trunk": "#4c3b2b"},
+   "unreal": {
+    "mesh": null,
+    "library": "oak",
+    "parts": [
+     {"shape": "cylinder", "size": [0.4, 0.4, 4.0], "offset": [0, 0, 2.0], "color": "#4c3b2b"},
+     {"shape": "sphere", "size": [6.0, 6.0, 5.0], "offset": [0, 0, 6.5], "color": "#5f7d3a"}
+    ]
+   }
+  },
+  "roc.prop.hydrant": {
+   "label": "Fire hydrant",
+   "words": ["hydrant", "fire", "water"],
+   "evidence": "Colour scheme is a guess (red barrel, silver caps); check against a street photo.",
+   "browser": {"recipe": "hydrant", "body": "#b3261e", "cap": "#c9ccce"},
+   "unreal": {
+    "mesh": null,
+    "parts": [
+     {"shape": "cylinder", "size": [0.32, 0.32, 0.75], "offset": [0, 0, 0.375], "color": "#b3261e"},
+     {"shape": "sphere", "size": [0.34, 0.34, 0.24], "offset": [0, 0, 0.8], "color": "#c9ccce"}
+    ]
+   }
+  },
+  "roc.prop.bench": {
+   "label": "Black metal bench",
+   "words": ["bench", "seat", "sit"],
+   "browser": {"recipe": "bench", "color": "#1e2124"},
+   "unreal": {
+    "mesh": null,
+    "parts": [
+     {"shape": "cube", "size": [1.8, 0.5, 0.08], "offset": [0, 0, 0.45], "color": "#1e2124"},
+     {"shape": "cube", "size": [1.8, 0.06, 0.45], "offset": [0, 0.23, 0.72], "color": "#1e2124"}
+    ]
+   }
+  },
+  "roc.prop.trash": {
+   "label": "Trash can",
+   "words": ["trash", "bin", "garbage", "can"],
+   "browser": {"recipe": "bin", "color": "#23292d"},
+   "unreal": {
+    "mesh": null,
+    "parts": [
+     {"shape": "cylinder", "size": [0.6, 0.6, 1.0], "offset": [0, 0, 0.5], "color": "#23292d"}
+    ]
+   }
+  },
+  "roc.prop.bus_shelter": {
+   "label": "Bus shelter (ROC Transit, fictional)",
+   "words": ["bus", "shelter", "stop", "transit"],
+   "browser": {"recipe": "shelter", "frame": "#2b3136", "glass": "#a9c2cc"},
+   "unreal": {
+    "mesh": null,
+    "parts": [
+     {"shape": "cube", "size": [4.0, 1.6, 0.1], "offset": [0, 0, 2.5], "color": "#2b3136"},
+     {"shape": "cube", "size": [4.0, 0.05, 2.3], "offset": [0, 0.75, 1.2], "color": "#a9c2cc"}
+    ]
+   }
+  },
+  "roc.prop.cart.whitehot": {
+   "label": "White-hot stand",
+   "words": ["white", "hot", "whitehot", "hotdog", "food", "stand", "cart", "plate", "mac", "salad"],
+   "browser": {"recipe": "cart", "body": "#eeeae0", "trim": "#c0392b", "umbrella": ["#f1f1ec", "#d23b2e"]},
+   "unreal": {
+    "mesh": null,
+    "parts": [
+     {"shape": "cube", "size": [2.0, 1.0, 1.0], "offset": [0, 0, 0.75], "color": "#eeeae0"},
+     {"shape": "cylinder", "size": [0.06, 0.06, 2.4], "offset": [0, 0, 1.6], "color": "#888888"},
+     {"shape": "cone", "size": [2.8, 2.8, 0.7], "offset": [0, 0, 2.7], "color": "#d23b2e"}
+    ]
+   }
+  },
+  "roc.prop.sign.aframe": {
+   "label": "Sidewalk sandwich board",
+   "words": ["sign", "board", "sandwich"],
+   "browser": {"recipe": "aframe", "board": "#2a2f33", "text": "#f3efe4"},
+   "unreal": {
+    "mesh": null,
+    "parts": [
+     {"shape": "cube", "size": [0.7, 0.5, 1.0], "offset": [0, 0, 0.5], "color": "#2a2f33"}
+    ]
+   }
+  },
+  "roc.prop.sign.snow_emergency": {
+   "label": "Snow emergency notice",
+   "words": ["snow", "emergency", "notice", "sign", "parking", "winter", "july"],
+   "browser": {"recipe": "post_sign", "plate": "#f4f1e8", "band": "#c0392b", "text": "#1d1d1b"},
+   "unreal": {
+    "mesh": null,
+    "parts": [
+     {"shape": "cylinder", "size": [0.08, 0.08, 2.6], "offset": [0, 0, 1.3], "color": "#8d9094"},
+     {"shape": "cube", "size": [0.6, 0.04, 0.8], "offset": [0, 0, 2.3], "color": "#f4f1e8"}
+    ]
+   }
+  },
+  "roc.prop.sign.historic_marker": {
+   "label": "Historic marker",
+   "words": ["historic", "marker", "plaque", "history", "sign"],
+   "browser": {"recipe": "marker", "plate": "#1f4e8c", "text": "#f2c230"},
+   "unreal": {
+    "mesh": null,
+    "parts": [
+     {"shape": "cylinder", "size": [0.1, 0.1, 2.2], "offset": [0, 0, 1.1], "color": "#1f4e8c"},
+     {"shape": "cube", "size": [1.1, 0.06, 0.75], "offset": [0, 0, 2.2], "color": "#1f4e8c"}
+    ]
+   }
+  },
+  "roc.prop.pothole": {
+   "label": "Pothole",
+   "words": ["pothole", "hole", "road", "crater"],
+   "browser": {"recipe": "pothole", "radius": 0.9},
+   "unreal": {
+    "mesh": null,
+    "decal": true,
+    "parts": [
+     {"shape": "cylinder", "size": [1.8, 1.4, 0.02], "offset": [0, 0, 0.17], "color": "#1b1a18"}
+    ]
+   }
+  },
+  "roc.prop.mural.flower_city": {
+   "label": "Flower City mural",
+   "words": ["flower", "city", "mural", "art", "painting", "lilac"],
+   "browser": {"recipe": "mural", "art": "flower_city"},
+   "unreal": {
+    "mesh": null,
+    "parts": [
+     {"shape": "cube", "size": [12.0, 0.05, 7.0], "offset": [0, 0, 4.5], "color": "#e7a33a"}
+    ]
+   }
+  },
+  "roc.prop.ringo": {
+   "label": "Ringo, the orange-and-white cat",
+   "words": ["ringo", "cat", "orange", "kitty"],
+   "browser": {"recipe": "cat", "fur": "#e08a3a", "white": "#f5efe4"},
+   "unreal": {
+    "mesh": null,
+    "parts": [
+     {"shape": "sphere", "size": [0.5, 0.26, 0.3], "offset": [0, 0, 0.2], "color": "#e08a3a"},
+     {"shape": "sphere", "size": [0.2, 0.2, 0.2], "offset": [0.25, 0, 0.42], "color": "#f5efe4"}
+    ]
+   }
+  },
+  "roc.prop.flyer_kiosk": {
+   "label": "Flyer kiosk",
+   "words": ["flyer", "flyers", "kiosk", "poster", "notice", "board"],
+   "browser": {"recipe": "kiosk", "body": "#22302a"},
+   "unreal": {
+    "mesh": null,
+    "parts": [
+     {"shape": "cylinder", "size": [0.7, 0.7, 2.6], "offset": [0, 0, 1.3], "color": "#22302a"}
+    ]
+   }
+  },
+  "roc.prop.sign.street_parody": {
+   "label": "Street sign",
+   "words": ["street", "sign", "road"],
+   "browser": {"recipe": "street_sign", "plate": "#1d5aa6", "text": "#ffffff"},
+   "unreal": {
+    "mesh": null,
+    "parts": [
+     {"shape": "cylinder", "size": [0.08, 0.08, 3.0], "offset": [0, 0, 1.5], "color": "#8d9094"},
+     {"shape": "cube", "size": [1.4, 0.04, 0.3], "offset": [0, 0, 2.85], "color": "#1d5aa6"}
+    ]
+   }
+  },
+  "roc.prop.storefront_sign": {
+   "label": "Storefront sign",
+   "words": ["store", "shop", "storefront", "sign"],
+   "browser": {"recipe": "fascia"},
+   "unreal": {
+    "mesh": null,
+    "parts": [
+     {"shape": "cube", "size": [4.6, 0.12, 0.7], "offset": [0, 0, 3.9], "color": "#2d2a26"}
+    ]
+   }
+  }
+ },
+ "buildings": {
+  "osm-way-108356292": {
+   "address": "250 East Main Street",
+   "name": "Sibley Square (Sibley, Lindsay & Curr Building)",
+   "landmark": true,
+   "look": "sibley_tower",
+   "export_style": "brick",
+   "words": ["sibley", "sibleys", "department", "store", "clock", "lindsay", "curr"],
+   "facade": {
+    "summary": "Six-storey buff-tan brick store wings with paired white-framed windows between brick piers, dentil cornices and copper cornice trim; a 12-storey orange brick block at the Liberty Pole end with a three-light Chicago window (narrow-wide-narrow, brick mullions) in every bay, uniform from the stone base to the cornice, and a plain brick roof bulkhead; a separate copper-domed clock tower on the East Main wing (brick stage, tall shaft with stone quoins and clock panels, drum, dome); pale stone ground floor with recessed shop windows behind stone piers.",
+    "palette": {"wing_brick": "#c39c7c", "block_brick": "#c07e4f", "stone": "#d3c7b1", "copper": "#5f9b86", "cornice": "#b07a55"},
+    "bays": {"east_main_wing": "about 21 bays of paired windows (estimate)", "tower_block": "about 13 bays of Chicago windows on the long face (Commons 2019 photo), bay about 5 m (estimate)"},
+    "storefront": {"height_m": 4.2, "recess_m": 0.9, "pier_m": 5.0, "pier_color": "#cdbfa6"},
+    "corner_entrance": "Main entrance on East Main; corner doors at Main and Clinton (estimate)"
+   },
+   "evidence": {"south_east_main": "Commons photos 2010 and 2019 (reference only) + owner walk-through video frames 282/309/312 (local photo looks)", "east_liberty_pole": "Commons photo 2019 from Parcel 5 (reference only)", "west_clinton": "Commons photo 2010 (reference only)", "north_back": "guess: same brick, plainer windows, no storefronts", "roof": "LiDAR 2018 massing tiers; roof surfaces simplified flat"},
+   "landmarks": [
+    {
+     "id": "lp.sibley-clock-tower",
+     "asset": "roc.landmark.sibley_clock_tower",
+     "label": "Sibley clock tower (copper dome)",
+     "x": -792,
+     "y": 519,
+     "anchor": "massing-peak",
+     "anchor_radius": 10,
+     "anchor_max_area": 160,
+     "on_roof": true,
+     "roof_tier": 0,
+     "heading": 0.262,
+     "words": ["clock", "tower", "dome"],
+     "evidence": "Position: LiDAR 2018 tier piece on the East Main wing; shape/colour: Commons photos (reference only), compared side by side with the in-game view; height above the wing roof estimated at about 26 m."
+    }
+   ]
+  },
+  "osm-way-555398506": {
+   "address": "10 Franklin Street",
+   "name": "Monroe County Savings Bank Building",
+   "look": "colonial_brick",
+   "export_style": "brick",
+   "words": ["savings", "bank", "colonial", "cupola"],
+   "facade": {
+    "summary": "Georgian-revival red brick, white multi-pane sash windows with black shutters, dormered slate roof with a white balustrade and cupola.",
+    "palette": {"brick": "#a4583c", "trim": "#eeeae2", "shutter": "#1d1f22"}
+   },
+   "evidence": {"east_main_front": "owner video frame 292 (local wall patch)", "liberty_pole_side": "Commons photo 2019 (reference only)", "back": "guess"}
+  },
+  "osm-way-555364131": {
+   "address": "14 Franklin Street",
+   "name": "Temple Building",
+   "look": "temple_tower",
+   "export_style": "brick",
+   "words": ["temple"],
+   "facade": {
+    "summary": "Deep red-brown brick shaft with paired 1-over-1 windows between piers, pale terracotta lower three storeys and crown, stepped crown tower.",
+    "palette": {"brick": "#6b3a2a", "terracotta": "#d4c3a3"}
+   },
+   "evidence": {"south_front": "Commons photo 2019 (reference only) + owner video frame 292", "west_side": "Commons photo 2019 (reference only)", "north_east": "guess"}
+  },
+  "osm-way-127291703": {
+   "address": "335 East Main Street",
+   "name": "Sibley Triangle Building",
+   "look": "brick_arched",
+   "export_style": "brick",
+   "words": ["triangle", "flatiron"],
+   "evidence": {"east_main_front": "reference view (docs/REFERENCE_LOOKS.md)", "east_avenue_side": "guess: same arcade", "point": "guess"}
+  },
+  "osm-way-608182368": {
+   "address": "1 East Avenue",
+   "name": "One East Avenue",
+   "look": "white_strips",
+   "export_style": "concrete",
+   "evidence": {"west_andrew_langston": "reference view", "other_sides": "guess"}
+  },
+  "osm-way-530960616": {
+   "address": "245 East Main Street",
+   "name": "Democrat & Chronicle building",
+   "export_style": "concrete",
+   "look": "auto_concrete_bands",
+   "words": ["democrat", "chronicle", "newspaper", "mural"],
+   "evidence": {"all": "guess: modern light precast with banded windows; check against a photo"}
+  },
+  "osm-way-290746863": {
+   "address": "328 East Main Street",
+   "name": "University Place Apartments",
+   "look": "auto_brick_red",
+   "export_style": "brick",
+   "evidence": {"all": "guess: red brick loft block; check against a photo"}
+  },
+  "osm-way-555398503": {
+   "address": "14 Franklin Street (annex)",
+   "look": "colonial_brick",
+   "export_style": "brick",
+   "evidence": {"all": "guess: annex painted like the savings bank"}
+  },
+  "osm-way-608168471": {
+   "look": "tan_brick",
+   "export_style": "brick",
+   "evidence": {"west": "reference view (far)", "others": "guess"}
+  },
+  "osm-way-608174740": {
+   "look": "grey_capped",
+   "export_style": "concrete",
+   "evidence": {"north": "reference view", "others": "guess"}
+  },
+  "osm-way-108282592": {
+   "look": "mint_glass",
+   "export_style": "glass",
+   "evidence": {"north": "reference view (far)", "others": "guess"}
+  },
+  "osm-way-1341562526": {
+   "look": "glass_podium",
+   "export_style": "glass",
+   "evidence": {"north": "reference view", "others": "guess"}
+  },
+  "osm-way-293094659": {
+   "look": "grey_punched",
+   "export_style": "concrete",
+   "evidence": {"east": "reference view (small, behind trees)", "others": "guess"}
+  }
+ },
+ "trees": [
+  {
+   "x": -694,
+   "y": 552,
+   "radius": 3,
+   "species": "pin oak",
+   "label": "Liberty Pole Plaza oak (species guessed)",
+   "asset": "roc.prop.tree.oak",
+   "source": "guess: LiDAR crown 12 m tall at the plaza edge; species not verified"
+  },
+  {
+   "x": -698,
+   "y": 544,
+   "radius": 3,
+   "species": "pin oak",
+   "label": "Franklin corner oak (species guessed)",
+   "asset": "roc.prop.tree.oak",
+   "source": "guess: LiDAR crown 10 m; species not verified"
+  },
+  {
+   "x": -693.4,
+   "y": 591.5,
+   "radius": 3,
+   "species": "red oak",
+   "label": "Liberty Pole Way oak (species guessed)",
+   "asset": "roc.prop.tree.oak",
+   "source": "guess: LiDAR crown 11 m; species not verified"
+  }
+ ],
+ "props": [
+  {
+   "id": "lp.whitehot-stand",
+   "asset": "roc.prop.cart.whitehot",
+   "x": -720,
+   "y": 542,
+   "heading": 0.26,
+   "label": "Hot Takes White Hots",
+   "words": ["hot", "takes"],
+   "interact": {
+    "title": "Hot Takes White Hots — est. whenever the generator starts",
+    "lines": [
+     "\"Two white hots, everything on 'em.\" \"Everything is a lot of things, pal.\"",
+     "The owner and his cousin have been arguing about what belongs on a plate since 1998.",
+     "Press 1 to side with MAC SALAD ON THE PLATE, 2 for MAC SALAD IS A SIDE."
+    ],
+    "vote": ["Mac salad on the plate", "Mac salad is a side"]
+   }
+  },
+  {
+   "id": "lp.plate-debate-on",
+   "asset": "roc.prop.sign.aframe",
+   "x": -724,
+   "y": 540,
+   "heading": 0.26,
+   "text": ["MAC SALAD", "GOES ON", "THE PLATE"],
+   "label": "Sandwich board: mac salad goes on the plate"
+  },
+  {
+   "id": "lp.plate-debate-side",
+   "asset": "roc.prop.sign.aframe",
+   "x": -715,
+   "y": 539,
+   "heading": 0.26,
+   "text": ["MAC SALAD", "IS A SIDE.", "SEEK HELP."],
+   "label": "Sandwich board: mac salad is a side"
+  },
+  {
+   "id": "lp.snow-emergency-main",
+   "asset": "roc.prop.sign.snow_emergency",
+   "x": -748,
+   "y": 522,
+   "heading": 0.26,
+   "text": ["SNOW EMERGENCY", "IN EFFECT", "JULY 14 - JULY 15", "ODD SIDE: VIBES ONLY"],
+   "interact": {
+    "title": "Snow Emergency (July)",
+    "lines": [
+     "SNOW EMERGENCY IN EFFECT. July 14 to July 15.",
+     "Remove vehicles from the odd-numbered side of your feelings.",
+     "It is 84 degrees. The sign does not care."
+    ]
+   }
+  },
+  {
+   "id": "lp.snow-emergency-franklin",
+   "asset": "roc.prop.sign.snow_emergency",
+   "x": -678,
+   "y": 552,
+   "heading": 2.17,
+   "text": ["SNOW EMERGENCY", "DECLARED", "JULY 22", "PLOWS: ON VACATION"],
+   "interact": {
+    "title": "Snow Emergency, again",
+    "lines": [
+     "DECLARED JULY 22. Plows are on vacation; please shovel the heat.",
+     "Violators will be towed to a lake-effect band."
+    ]
+   }
+  },
+  {"id": "lp.snow-emergency-eastave", "asset": "roc.prop.sign.snow_emergency", "x": -634, "y": 530, "heading": 0.35, "text": ["SNOW EMERGENCY", "PRACTICE DRILL", "JULY", "THIS IS ONLY A TEST"]},
+  {
+   "id": "lp.pothole-main",
+   "asset": "roc.prop.pothole",
+   "x": -727,
+   "y": 518,
+   "snap": "road",
+   "heading": 0.26,
+   "label": "The Main Street Pothole",
+   "interact": {"title": "You stepped in the Historic Pothole", "lines": ["It has seniority. It has a pension.", "Your shoe is now part of the collection."], "on_step": true}
+  },
+  {
+   "id": "lp.pothole-marker",
+   "asset": "roc.prop.sign.historic_marker",
+   "x": -728,
+   "y": 528,
+   "heading": 0.26,
+   "label": "Historic marker: The Main Street Pothole",
+   "text": ["THE MAIN STREET", "POTHOLE", "FIRST REPORTED 1987.", "PATCHED 14 TIMES.", "UNDEFEATED."],
+   "interact": {
+    "title": "Historic Marker",
+    "lines": [
+     "THE MAIN STREET POTHOLE — first reported 1987. Patched 14 times. Undefeated.",
+     "Has swallowed three hubcaps, one skateboard and a mayoral promise.",
+     "Erected by the Society for the Preservation of Things That Should Be Fixed."
+    ]
+   }
+  },
+  {
+   "id": "lp.mural-flower-city",
+   "asset": "roc.prop.mural.flower_city",
+   "x": -767,
+   "y": 470,
+   "snap": "wall",
+   "building": "osm-way-530960616",
+   "size": [12.0, 7.0],
+   "elevation": 4.5,
+   "label": "Flower City mural (original artwork, fictional)",
+   "interact": {
+    "title": "Flower City",
+    "lines": [
+     "A lilac the size of a bus, painted over a wall that used to say NO PARKING.",
+     "Locals argue whether the lilacs bloom in May or 'whenever the weather allows'."
+    ]
+   }
+  },
+  {
+   "id": "lp.ringo",
+   "asset": "roc.prop.ringo",
+   "x": -699,
+   "y": 557,
+   "heading": -0.6,
+   "label": "Ringo (orange-and-white cat)",
+   "interact": {
+    "title": "Ringo",
+    "lines": [
+     "Orange-and-white. Unbothered. Accepts tribute in white-hot ends.",
+     "Ringo blinks slowly. You have been approved.",
+     "Ringo has seen every mayor come and go."
+    ]
+   }
+  },
+  {
+   "id": "lp.flyer-kiosk",
+   "asset": "roc.prop.flyer_kiosk",
+   "x": -731,
+   "y": 535,
+   "heading": 0.26,
+   "label": "Flyer kiosk",
+   "interact": {
+    "title": "Flyer kiosk",
+    "cycle": true,
+    "lines": [
+     "LOST: one Inner Loop. Last seen 2017. If found, please do not return.",
+     "BAND PRACTICE: 'Lake Effect Snow Days' — covers of songs you only hear in parking garages.",
+     "FREE COUCH. Park Ave. Third floor. No elevator. Good luck.",
+     "SEEKING ROOMMATE who knows what a white hot is and will not explain it to my cousin from Ohio.",
+     "LILAC FESTIVAL VOLUNTEERS WANTED. Must be able to smell lilacs professionally.",
+     "CASH for your old garbage-plate opinions. Strong opinions pay more.",
+     "LOST CAT: orange and white, answers to Ringo. Actually he is fine. He is right over there."
+    ]
+   }
+  },
+  {
+   "id": "lp.shop-lattes",
+   "asset": "roc.prop.storefront_sign",
+   "x": -803,
+   "y": 509,
+   "snap": "wall",
+   "building": "osm-way-108356292",
+   "text": ["LAKE-EFFECT LATTES"],
+   "colors": ["#23415a", "#f3efe4"],
+   "label": "Lake-Effect Lattes (fictional cafe)",
+   "words": ["coffee", "cafe"]
+  },
+  {
+   "id": "lp.shop-vape-notary",
+   "asset": "roc.prop.storefront_sign",
+   "x": -790,
+   "y": 513,
+   "snap": "wall",
+   "building": "osm-way-108356292",
+   "text": ["UPSTATE VAPE & NOTARY"],
+   "colors": ["#5a2140", "#f6d65b"],
+   "label": "Upstate Vape & Notary (fictional)",
+   "words": ["vape", "notary"]
+  },
+  {
+   "id": "lp.shop-ferry-travel",
+   "asset": "roc.prop.storefront_sign",
+   "x": -777,
+   "y": 516,
+   "snap": "wall",
+   "building": "osm-way-108356292",
+   "text": ["FAST FERRY TRAVEL — TORONTO DAILY*"],
+   "colors": ["#0f5c7a", "#ffffff"],
+   "label": "Fast Ferry Travel (*2004 only)",
+   "words": ["ferry", "travel", "toronto"],
+   "interact": {
+    "title": "Fast Ferry Travel",
+    "lines": [
+     "TORONTO DAILY* — *2004 only.",
+     "The window display is a model boat and a framed refund form."
+    ]
+   }
+  },
+  {
+   "id": "lp.shop-plate-commission",
+   "asset": "roc.prop.storefront_sign",
+   "x": -764,
+   "y": 520,
+   "snap": "wall",
+   "building": "osm-way-108356292",
+   "text": ["PLATE COMMISSION · SATELLITE OFFICE"],
+   "colors": ["#2b2b2b", "#e8c25a"],
+   "label": "Plate Commission satellite office (fictional)",
+   "words": ["plate", "commission"],
+   "interact": {
+    "title": "The Plate Commission",
+    "lines": [
+     "Hours: whenever someone starts an argument.",
+     "Today's ruling: hot sauce is a condiment AND a lifestyle."
+    ]
+   }
+  },
+  {
+   "id": "lp.shop-film-feelings",
+   "asset": "roc.prop.storefront_sign",
+   "x": -751,
+   "y": 524,
+   "snap": "wall",
+   "building": "osm-way-108356292",
+   "text": ["YELLOW BOX FILM & FEELINGS"],
+   "colors": ["#f1c40f", "#3a2a12"],
+   "label": "Yellow Box Film & Feelings (fictional)",
+   "words": ["film", "photo", "camera"]
+  },
+  {
+   "id": "lp.sign-not-a-shortcut",
+   "asset": "roc.prop.sign.street_parody",
+   "x": -704,
+   "y": 597,
+   "heading": 0.83,
+   "text": ["NOT A SHORTCUT (WE CHECKED)"],
+   "label": "Street sign: Not a shortcut"
+  },
+  {
+   "id": "lp.sign-inner-loop",
+   "asset": "roc.prop.sign.street_parody",
+   "x": -662,
+   "y": 526,
+   "heading": 0.26,
+   "text": ["INNER LOOP (FORMERLY) →"],
+   "label": "Street sign: Inner Loop (formerly)"
+  },
+  {
+   "id": "lp.sign-seasons",
+   "asset": "roc.prop.sign.street_parody",
+   "x": -671,
+   "y": 521,
+   "heading": 0.26,
+   "text": [
+    "SEASONS: WINTER · STILL WINTER · CONSTRUCTION"
+   ],
+   "colors": ["#e67e22", "#1b1b1b"],
+   "label": "Sign: Rochester seasons"
+  },
+  {"id": "lp.hydrant-plaza", "asset": "roc.prop.hydrant", "x": -733, "y": 528},
+  {"id": "lp.hydrant-franklin", "asset": "roc.prop.hydrant", "x": -671, "y": 545},
+  {"id": "lp.hydrant-eastave", "asset": "roc.prop.hydrant", "x": -655, "y": 518},
+  {"id": "lp.hydrant-sibley", "asset": "roc.prop.hydrant", "x": -790, "y": 507},
+  {"id": "lp.bench-plaza-1", "asset": "roc.prop.bench", "x": -716, "y": 553, "heading": 0.98},
+  {"id": "lp.bench-plaza-2", "asset": "roc.prop.bench", "x": -705, "y": 566, "heading": -0.29},
+  {"id": "lp.bench-plaza-3", "asset": "roc.prop.bench", "x": -696, "y": 549, "heading": -1.57},
+  {"id": "lp.trash-plaza", "asset": "roc.prop.trash", "x": -726, "y": 537},
+  {"id": "lp.trash-franklin", "asset": "roc.prop.trash", "x": -688, "y": 546},
+  {
+   "id": "lp.bus-shelter-main",
+   "asset": "roc.prop.bus_shelter",
+   "x": -772,
+   "y": 513,
+   "heading": 0.26,
+   "label": "ROC Transit shelter (fictional)",
+   "interact": {
+    "title": "ROC Transit — Stop 585",
+    "lines": [
+     "NEXT BUS: eventually.",
+     "Route 0 (The Loop That Isn't): service suspended since the Loop was filled in."
+    ]
+   }
+  }
+ ]
+}

@@ -33,7 +33,7 @@ jobs:
           node-version: '20'
       - run: python -m pip install -r requirements-world.txt
       - run: python -m unittest discover -s tests -v
-      - run: python -m py_compile roc_engine.py studio.py nys_reference.py export_world.py world_store.py world_acquire.py downloader.py world_job.py world_reference.py world_detail.py world_regions.py world_export.py devtools.py updater.py tools/blender_build.py tools/qgis_project.py tools/roc_import_ue5.py tools/validate_real_world.py
+      - run: python -m py_compile roc_engine.py studio.py nys_reference.py export_world.py world_store.py world_acquire.py downloader.py world_job.py world_reference.py world_detail.py world_regions.py world_export.py devtools.py updater.py tools/blender_build.py tools/qgis_project.py tools/roc_import_ue5.py tools/validate_real_world.py world_shared.py browser_build.py tools/roc_shared_world.py
       - run: python -m py_compile world_native_plan.py tools/roc_native_environment.py tools/roc_build_unreal.py
       - run: node --check controls.js
       - run: node --check controls-menu.js
@@ -48,4 +48,7 @@ jobs:
       - run: node tests/test_region_map.js
       - run: node tests/test_play3d_syntax.js
       - run: node tests/test_reference_looks.mjs
+      - run: node tests/test_shared_search.mjs
+      - run: node tests/test_browser_panel.js
+      - run: node --check browser_panel.js
 

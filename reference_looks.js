@@ -22,6 +22,22 @@ const brickCourses = (g, r, base, hue = 10) => {
     g.fillStyle = `hsl(${hue + r() * 8},${42 + r() * 14}%,${27 + r() * 9}%)`; g.fillRect(x + .5, y + .5, 7, 3);
   }
 };
+// Brick courses jittered around the given base colour (brickCourses above keeps its classic red range).
+const hexHsl = hex => {
+  const n = parseInt(hex.slice(1), 16), c = [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => v / 255);
+  const mx = Math.max(...c), mn = Math.min(...c), l = (mx + mn) / 2, d = mx - mn;
+  if (!d) return [0, 0, l * 100];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = mx === c[0] ? ((c[1] - c[2]) / d) % 6 : mx === c[1] ? (c[2] - c[0]) / d + 2 : (c[0] - c[1]) / d + 4;
+  return [(h * 60 + 360) % 360, s * 100, l * 100];
+};
+const brickFrom = (g, r, base, mortar) => {
+  const [h, s, l] = hexHsl(base);
+  g.fillStyle = mortar || `hsl(${h},${s * .5}%,${Math.min(88, l + 14)}%)`; g.fillRect(0, 0, 128, 128);
+  for (let y = 0; y < 128; y += 4) for (let x = (y / 4) % 2 ? -4 : 0; x < 128; x += 8) {
+    g.fillStyle = `hsl(${h - 4 + r() * 8},${s - 6 + r() * 12}%,${l - 6 + r() * 10}%)`; g.fillRect(x + .5, y + .5, 7, 3);
+  }
+};
 const noise = (g, r, n = 700, a = .07) => { for (let i = 0; i < n; i++) { g.fillStyle = r() < .5 ? `rgba(255,255,255,${a})` : `rgba(0,0,0,${a})`; g.fillRect(r() * 128, r() * 128, 2, 2); } };
 const streaks = (g, r, n = 3, a = .05) => { for (let i = 0; i < n; i++) { g.fillStyle = `rgba(70,66,60,${a * (.5 + r())})`; g.fillRect(r() * 128, r() * 40, 1 + r() * 3, 50 + r() * 78); } };
 const glass = (g, x, y, w, h, top = '#7d8f99', mid = '#3c4b54', end = '#1f2930') => {
@@ -51,39 +67,70 @@ export function paintTile(name, g, r) {
 // Photo looks: `photo` names a local rectified photo tile (data/world/facades/tiles/<name>.jpg) cut from
 // the owner's street-level walk-through video by tools/roc_video_facades.py. The tile spans TILE x TILE
 // cells (bay x TILE metres wide). The painting is only the fallback when that local tile is missing.
-const tripleWindow = (g, r, brick, sill) => { // brown brick bay with a grouped three-light window (fallback)
-  brickCourses(g, r, brick, 16);
-  g.fillStyle = sill; g.fillRect(10, 96, 108, 6);
-  g.fillStyle = '#4a3a2e'; g.fillRect(12, 22, 104, 74);
-  glass(g, 16, 26, 26, 68, '#6d7f8c', '#30404c', '#1c262e'); glass(g, 46, 26, 36, 68, '#90a2ac', '#4b5c66', '#28333a');
-  glass(g, 86, 26, 26, 68, '#6d7f8c', '#30404c', '#1c262e');
-  g.fillStyle = 'rgba(30,18,10,.25)'; g.fillRect(0, 0, 6, 128); g.fillRect(122, 0, 6, 128);
+const chicagoWindow = (g, r, brick, sill) => { // Chicago window: narrow-wide-narrow lights, brick mullions, recessed
+  brickFrom(g, r, brick);
+  g.fillStyle = 'rgba(40,18,6,.28)'; g.fillRect(10, 14, 108, 80);                 // shadow of the deep reveal
+  glass(g, 14, 18, 22, 74, '#748692', '#34434d', '#1d262d'); glass(g, 42, 18, 44, 74, '#8da0aa', '#45565f', '#242e35');
+  glass(g, 92, 18, 22, 74, '#748692', '#34434d', '#1d262d');
+  g.fillStyle = 'rgba(232,226,212,.55)'; g.fillRect(14, 52, 22, 2); g.fillRect(92, 52, 22, 2);   // pale sash rails
+  g.fillStyle = sill; g.fillRect(8, 94, 112, 5);                                    // stone sill course
+  g.fillStyle = 'rgba(70,35,15,.2)'; g.fillRect(0, 100, 128, 3); g.fillRect(0, 0, 4, 128); g.fillRect(124, 0, 4, 128);
+};
+
+const pairedWindow = (g, r, brick, sill) => { // buff brick bay with two white-framed windows between brick piers (fallback)
+  brickFrom(g, r, brick);
+  g.fillStyle = 'rgba(60,30,15,.22)'; g.fillRect(0, 0, 8, 128); g.fillRect(120, 0, 8, 128);   // piers
+  for (const x of [16, 68]) {
+    g.fillStyle = sill; g.fillRect(x - 2, 96, 48, 6);
+    glass(g, x, 26, 44, 70, '#7d8f99', '#3a4952', '#1f2930');
+    g.fillStyle = '#e8e2d4'; g.fillRect(x + 20, 26, 3, 70); g.fillRect(x, 58, 44, 3);   // white sash frames
+  }
 };
 
 export const LOOKS = {
+  // Sibley Square (250 E Main St). Painted fallbacks match Wikimedia Commons reference photos (2010, 2019;
+  // looked at only, no pixels used): orange brick 12-storey block with three-light Chicago windows and
+  // brick mullions, lighter buff-tan 6-storey store wings with paired white-framed windows, dentil cornices
+  // with copper trim, pale stone ground floor with recessed shops. Checked side by side against the 2019
+  // Parcel 5 view (docs/SHARED_WORLD.md).
+  // The owner's local video tiles (photo: ...) replace the paintings when present.
   sibley_tower: {
-    label: 'Sibley Tower: brown brick, grouped three-light windows (video photo)', photo: 'sibley_tower_upper',
-    bay: [4.0, 3.55], roughness: .9, blinds: .2,
-    base: {style: 'sibley_base', h: 4.2}, top: {style: 'sibley_cornice', h: 1.6},
-    // LiDAR massing tiers (low to high): store block, store block, tower. The last entry covers higher tiers.
-    tiers: ['sibley_store', 'sibley_store', 'sibley_tower'],
-    paint(g, r) { tripleWindow(g, r, '#8a5a3c', '#b49b7c'); }},
+    label: 'Sibley Tower block: orange brick, three-light Chicago window in each bay (video photo)', photo: 'sibley_tower_upper',
+    bay: [5.0, 3.55], roughness: .9, blinds: .2,
+    base: {style: 'sibley_base', h: 4.2, recess: .9, columns: 5.0, pier: '#cdbfa6', pierShape: 'box'}, top: {style: 'sibley_cornice', h: 1.6},
+    // LiDAR massing tiers (low to high): store wing, store wing, tower block, roof bulkheads.
+    tiers: ['sibley_store', 'sibley_store', 'sibley_tower', 'sibley_bulkhead'],
+    paint(g, r) { chicagoWindow(g, r, '#c07e4f', '#d8c4a2'); }},
   sibley_store: {
     // Photo tile covers 2 bays x 1 storey (~12 x 3.9 m): photoCells tells the renderer how far it repeats.
-    label: 'Sibley store block: red brick, three-window bays between pale piers (video photo)', photo: 'sibley_store_upper',
+    label: 'Sibley store wing: buff-tan brick, paired white-framed windows between brick piers (video photo)', photo: 'sibley_store_upper',
     bay: [6.0, 3.9], photoCells: [2, 1], roughness: .9, blinds: .2,
-    base: {style: 'sibley_base', h: 4.2}, top: {style: 'sibley_cornice', h: 1.6},
-    paint(g, r) { tripleWindow(g, r, '#a8644a', '#c9b48e'); }},
+    base: {style: 'sibley_base', h: 4.2, recess: .9, columns: 6.0, pier: '#cdbfa6', pierShape: 'box'}, top: {style: 'sibley_cornice', h: 1.6},
+    paint(g, r) { pairedWindow(g, r, '#c39c7c', '#d9c8aa'); }},
   sibley_base: {
-    label: 'Sibley Tower ground floor: limestone piers, sign band, shop glass (video photo)', photo: 'sibley_tower_base',
+    label: 'Sibley ground floor: pale stone, sign band, recessed shop glass (video photo)', photo: 'sibley_tower_base',
     bay: [1.0, 1.05], roughness: .7, blinds: false,
-    paint(g, r) { LOOKS.brick_shopfront.paint(g, r, 0); g.fillStyle = 'rgba(200,190,170,.55)'; g.fillRect(0, 0, 128, 30); }},
-  sibley_cornice: {
-    label: 'Brown brick parapet with a pale stone coping (estimated)', bay: [4.0, 1.6], roughness: .9, blinds: false,
     paint(g, r) {
-      brickCourses(g, r, '#7f5236', 16);
-      g.fillStyle = '#b8a688'; g.fillRect(0, 0, 128, 22); g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(0, 22, 128, 4);
+      g.fillStyle = '#cfc4ae'; g.fillRect(0, 0, 128, 128); noise(g, r, 300, .05);
+      g.fillStyle = '#b9ad95'; g.fillRect(0, 0, 128, 22);                                  // stone sign band
+      glass(g, 6, 28, 116, 84, '#6f7f86', '#34424a', '#1c252b');                           // shop glass (set back in 3D)
+      g.fillStyle = '#2a2622'; g.fillRect(62, 28, 3, 84); g.fillRect(6, 50, 116, 2);
+      g.fillStyle = '#a99d86'; g.fillRect(0, 112, 128, 16);                                 // granite bulkhead
+    }},
+  sibley_cornice: {
+    label: 'Dentil brick cornice with a copper (verdigris) edge (estimated)', bay: [4.0, 1.6], roughness: .9, blinds: false,
+    paint(g, r) {
+      brickFrom(g, r, '#b07a55');
+      g.fillStyle = '#5f9b86'; g.fillRect(0, 0, 128, 16); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(0, 16, 128, 4); // copper edge
+      for (let x = 2; x < 128; x += 10) { g.fillStyle = '#b8a688'; g.fillRect(x, 26, 6, 12); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x, 38, 6, 3); } // dentils
       g.fillStyle = '#a99777'; g.fillRect(0, 112, 128, 8);
+    }},
+  sibley_bulkhead: {
+    label: 'Plain brick roof bulkhead with narrow slit windows (estimated)', bay: [4.0, 3.6], roughness: .95, blinds: false,
+    paint(g, r, i) {
+      brickFrom(g, r, '#b8794c');
+      if (i % 2 === 0) glass(g, 58, 20, 12, 60, '#5d666a', '#2d3438', '#1b2023');
+      g.fillStyle = '#c5b394'; g.fillRect(0, 0, 128, 8);
     }},
 
   brick_arched: {
@@ -263,6 +310,67 @@ export const LOOKS = {
       g.fillStyle = 'rgba(120,100,60,.18)'; g.fillRect(0, 0, 128, 2); g.fillRect(0, 0, 2, 128);
       if ((i + j) % 3 === 0) glass(g, 46, 40, 36, 44, '#7a7c76', '#3f4442', '#2a2e2e');
     }},
+
+  // ---- Downtown variety (procedural, NOT matched to a specific building): small 512 px textures shared by
+  // every building that has no hand-matched look, so blocks are not identical boxes. Chosen by height and a
+  // hash of the building id in play3d.js (autoLook). Treat as placeholders.
+  auto_brick_red: {
+    label: 'Generic downtown red brick, stone lintels (placeholder)', bay: [3.2, 3.5], roughness: .92, res: 512,
+    base: {style: 'auto_shop_dark', h: 4.4}, top: {style: 'auto_cornice', h: 1.1},
+    paint(g, r) { brickCourses(g, r, '#8a3f2c', 8); g.fillStyle = '#cbbd9f'; g.fillRect(34, 24, 60, 6); g.fillRect(34, 98, 60, 5); glass(g, 38, 30, 52, 68); g.fillStyle = '#e8e2d6'; g.fillRect(62, 30, 3, 68); }},
+  auto_brick_brown: {
+    label: 'Generic downtown brown brick, paired windows (placeholder)', bay: [4.2, 3.6], roughness: .92, res: 512,
+    base: {style: 'auto_shop_stone', h: 4.6}, top: {style: 'auto_cornice', h: 1.1},
+    paint(g, r) { brickCourses(g, r, '#6e4430', 18); for (const x of [18, 70]) { g.fillStyle = '#b9a586'; g.fillRect(x - 2, 98, 44, 5); glass(g, x, 30, 40, 68); } }},
+  auto_brick_buff: {
+    label: 'Generic downtown buff brick, three-light windows (placeholder)', bay: [5.0, 3.7], roughness: .92, res: 512,
+    base: {style: 'auto_shop_stone', h: 4.6}, top: {style: 'auto_cornice', h: 1.1},
+    paint(g, r) { brickCourses(g, r, '#b08a62', 28); g.fillStyle = '#5b4535'; g.fillRect(12, 24, 104, 74); glass(g, 16, 28, 28, 66); glass(g, 48, 28, 32, 66, '#90a2ac', '#4b5c66', '#28333a'); glass(g, 84, 28, 28, 66); g.fillStyle = '#d6c7a6'; g.fillRect(10, 98, 108, 5); }},
+  auto_stone_cream: {
+    label: 'Generic downtown limestone, tall windows (placeholder)', bay: [3.6, 4.0], roughness: .85, res: 512,
+    base: {style: 'auto_shop_stone', h: 5.0}, top: {style: 'auto_cornice_stone', h: 1.4},
+    paint(g, r) { g.fillStyle = '#d2c5a8'; g.fillRect(0, 0, 128, 128); noise(g, r, 600, .05); g.fillStyle = 'rgba(0,0,0,.06)'; for (let y = 0; y < 128; y += 16) g.fillRect(0, y, 128, 1); glass(g, 36, 22, 56, 84); g.fillStyle = '#e0d5bc'; g.fillRect(32, 106, 64, 6); }},
+  auto_concrete_bands: {
+    label: 'Generic light precast with ribbon windows (placeholder)', bay: [3.0, 3.6], roughness: .85, res: 512,
+    paint(g, r) { g.fillStyle = '#cfccc4'; g.fillRect(0, 0, 128, 128); noise(g, r, 400, .04); glass(g, 0, 34, 128, 54, '#6c7a82', '#36444c', '#202a30'); g.fillStyle = '#a7a49c'; g.fillRect(0, 34, 128, 2); g.fillRect(63, 34, 2, 54); }},
+  auto_glass_blue: {
+    label: 'Generic blue-grey curtain wall (placeholder)', bay: [3.0, 3.8], roughness: .25, metalness: .3, res: 512, blinds: .15,
+    paint(g) { glass(g, 0, 0, 128, 108, '#8aa3b8', '#55708a', '#344a5e'); g.fillStyle = '#5c6b77'; g.fillRect(0, 108, 128, 20); g.fillRect(0, 0, 3, 128); g.fillRect(63, 0, 2, 108); }},
+  auto_glass_dark: {
+    label: 'Generic dark bronze glass tower (placeholder)', bay: [3.0, 3.8], roughness: .3, metalness: .3, res: 512, blinds: .1,
+    paint(g) { glass(g, 0, 0, 128, 110, '#6b625a', '#3b342f', '#211d1a'); g.fillStyle = '#2e2925'; g.fillRect(0, 110, 128, 18); g.fillRect(0, 0, 4, 128); }},
+  auto_shop_dark: {
+    label: 'Generic shopfronts: dark frames, coloured sign bands (placeholder)', bay: [3.2, 4.4], roughness: .7, blinds: false, res: 512,
+    paint(g, r, i) {
+      g.fillStyle = '#2d2b2a'; g.fillRect(0, 0, 128, 128);
+      g.fillStyle = ['#7a2e2a', '#2c5d4a', '#2f4f7a', '#8a6a2a', '#4a3a6a'][Math.floor(r() * 5)]; g.fillRect(0, 4, 128, 22);
+      glass(g, 8, 32, 112, 80, '#7b8a90', '#38444a', '#1d2428'); g.fillStyle = '#1b1918'; g.fillRect(62, 32, 3, 80);
+      if (i % 3 === 1) { g.fillStyle = '#3b2b22'; g.fillRect(84, 40, 30, 72); }                       // door
+      g.fillStyle = '#5d5650'; g.fillRect(0, 112, 128, 16);
+    }},
+  auto_shop_stone: {
+    label: 'Generic shopfronts: stone piers, display windows (placeholder)', bay: [3.6, 4.6], roughness: .7, blinds: false, res: 512,
+    paint(g, r, i) {
+      g.fillStyle = '#bfb29a'; g.fillRect(0, 0, 128, 128); noise(g, r, 300, .05);
+      g.fillStyle = '#a59880'; g.fillRect(0, 0, 128, 20);
+      if (r() < .6) { g.fillStyle = ['#7a2e2a', '#23415a', '#2c5d4a', '#6a4a2a'][Math.floor(r() * 4)]; g.fillRect(16, 4, 96, 13); }
+      glass(g, 14, 26, 100, 88, '#6f7f86', '#34424a', '#1c252b'); g.fillStyle = '#2a2622'; g.fillRect(62, 26, 3, 88);
+      if (i % 4 === 2) { g.fillStyle = '#2d241d'; g.fillRect(70, 40, 36, 74); }
+      g.fillStyle = '#9a8d76'; g.fillRect(0, 114, 128, 14);
+    }},
+  auto_cornice: {
+    label: 'Generic brick corbel cornice (placeholder)', bay: [3.2, 1.1], roughness: .9, blinds: false, res: 512,
+    paint(g, r) { brickCourses(g, r, '#6d3a2a', 12); g.fillStyle = '#b2a389'; g.fillRect(0, 0, 128, 26); for (let x = 0; x < 128; x += 16) { g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(x + 4, 34, 8, 20); } }},
+  auto_cornice_stone: {
+    label: 'Generic stone cornice (placeholder)', bay: [3.6, 1.4], roughness: .85, blinds: false, res: 512,
+    paint(g, r) { g.fillStyle = '#d8ccb1'; g.fillRect(0, 0, 128, 128); noise(g, r, 300, .05); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, 40, 128, 6); for (let x = 2; x < 128; x += 12) g.fillRect(x, 52, 6, 16); }},
+};
+
+// Downtown variety for buildings without a matched look (see auto_* above).
+export const AUTO_LOOKS = {
+  tall: ['auto_glass_blue', 'auto_glass_dark', 'auto_concrete_bands', 'auto_stone_cream'],
+  mid: ['auto_brick_buff', 'auto_stone_cream', 'auto_concrete_bands', 'auto_brick_brown', 'auto_brick_red'],
+  low: ['auto_brick_red', 'auto_brick_brown', 'auto_brick_buff', 'auto_stone_cream', 'auto_brick_red'],
 };
 
 // Looks the number keys assign in the inspector (I): 1..8, 0 = back to automatic.

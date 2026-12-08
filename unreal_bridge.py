@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import threading
 import sys
+import time
 import uuid
 
 import world_store as store
@@ -196,8 +197,18 @@ def stage_retry(source, folder):
         except OSError:
             shutil.copy2(source / name, ue / name)
     atomic_write(ue / "manifest.json", json.dumps(manifest).encode())
-    for script in ("roc_import_ue5.py", "roc_native_playtest.py", "roc_asset_match.py", "roc_visual_features.py", "roc_unreal_previews.py", "roc_pbr_materials.py", "roc_kit_catalog.py", "roc_kit_assembly.py", "roc_streetscape.py", "roc_water.py"):
+    for script in ("roc_import_ue5.py", "roc_native_playtest.py", "roc_asset_match.py", "roc_visual_features.py", "roc_unreal_previews.py", "roc_pbr_materials.py", "roc_kit_catalog.py", "roc_kit_assembly.py", "roc_streetscape.py", "roc_shared_world.py", "roc_water.py"):
         shutil.copyfile(APP / "tools" / script, ue / script)
+    # Props and landmarks are placed by script, not baked into the FBX: refresh them from the
+    # current shared world so a catalog edit carries over even when geometry is reused.
+    try:
+        import world_shared
+        doc = world_shared.resolve(world_shared.DEFAULT_AREA, manifest.get("snapshot"))
+        exporter.write_shared_world(doc, ue)
+        manifest["shared_world"] = {"file": "shared_world.json", "hash": doc["hash"], "area": doc["area"]["id"]}
+        atomic_write(ue / "manifest.json", json.dumps(manifest).encode())
+    except Exception:  # noqa: BLE001 - the retry still works without shared props
+        pass
     return ue
 
 
@@ -220,7 +231,17 @@ def status():
                 "editor": str(editor) if editor else None,
                 "last": latest(project) if project else None,
                 "preview": preview_map(project) if project else None,
+                "world_hash": current_world_hash(),
                 "process_running": active, "retry_available": retry_available()}
+
+
+def current_world_hash():
+    """Hash of the shared world the next build would use (None when unavailable)."""
+    try:
+        import world_shared
+        return world_shared.current()["hash"]
+    except Exception:  # noqa: BLE001 - status must never fail because of the catalog
+        return None
 
 
 def busy():
@@ -272,6 +293,9 @@ def prepare(scope, folder):
             solid["style"] = landmark["style"]
         bounded[fid] = dict(record, id=fid, asset_id="ROC_" + fid, owner_chunk=owner)
     pkg["building_catalog"] = {"buildings": bounded}
+    # One world, two renderers: the same shared-world catalog as the browser build (corrections,
+    # landmarks, props). Its hash is recorded so Studio knows when this Unreal level is out of date.
+    shared_doc = exporter.attach_shared_world(pkg)
     for name in ("blender", "textures", "ue5"):
         (folder / name).mkdir(parents=True, exist_ok=True)
     ortho = exporter.write_textures(pkg, folder / "textures")
@@ -294,6 +318,9 @@ def prepare(scope, folder):
     ue = folder / "ue5"
     manifest = {"area": "downtown", "label": "Liberty Pole", "snapshot": pkg["snapshot"],
                 "playtest_spawn": spawn, "chunks": [], "asset_matching": matching, "native_plan": native_plan}
+    if shared_doc:
+        exporter.write_shared_world(shared_doc, ue)
+        manifest["shared_world"] = {"file": "shared_world.json", "hash": shared_doc["hash"], "area": shared_doc["area"]["id"]}
     chunk_props = exporter.props(blender_data)  # tree/lamp positions for optional library props
     for cid in chunks:
         size, x, y = map(int, cid.split(":"))
@@ -303,7 +330,7 @@ def prepare(scope, folder):
         manifest["chunks"].append({"id": cid, "fbx": fbx, "origin_m": [x * size, y * size],
                                    "props": chunk_props.get(cid, {})})
     atomic_write(ue / "manifest.json", json.dumps(manifest).encode())
-    for script in ("roc_import_ue5.py", "roc_native_playtest.py", "roc_asset_match.py", "roc_visual_features.py", "roc_unreal_previews.py", "roc_pbr_materials.py", "roc_kit_catalog.py", "roc_kit_assembly.py", "roc_streetscape.py", "roc_water.py"):
+    for script in ("roc_import_ue5.py", "roc_native_playtest.py", "roc_asset_match.py", "roc_visual_features.py", "roc_unreal_previews.py", "roc_pbr_materials.py", "roc_kit_catalog.py", "roc_kit_assembly.py", "roc_streetscape.py", "roc_shared_world.py", "roc_water.py"):
         shutil.copyfile(APP / "tools" / script, ue / script)
     return ue
 
@@ -396,9 +423,14 @@ def work(project, editor, scope, build_id, source=None):
                 raise ValueError("Unreal build failed. Read " + str(engine_log if engine_log.is_file() else log))
             if not (project.parent / "Content" / (map_path.removeprefix("/Game/") + ".umap")).is_file():
                 raise ValueError("Unreal did not save the generated map. Read " + str(log))
+            try:
+                shared_hash = json.loads((ue / "manifest.json").read_text(encoding="utf-8")).get("shared_world", {}).get("hash")
+            except (OSError, ValueError):
+                shared_hash = None
             atomic_write(root() / "latest.json", json.dumps({"project": str(project), "map": map_path,
                          "snapshot": scope["snapshot"], "revision": scope["revision"], "chunks": scope["active"]["chunks"],
-                         "log": str(log)}).encode())
+                         "log": str(log), "build_id": build_id, "built_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+                         "world_hash": shared_hash}).encode())
         report_file = ue / "asset-matching.json"
         try:
             counts = json.loads(report_file.read_text(encoding="utf-8")).get("counts", {})

@@ -2,7 +2,8 @@
 // World coordinates are metres east (x) / north (y) of the ROC origin; Three.js uses x east, y up, z south.
 import * as THREE from '/vendor/three.module.min.js';
 import {decodeHDR} from '/roc_hdr.js';
-import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, lookKey} from '/reference_looks.js';
+import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, lookKey, AUTO_LOOKS} from '/reference_looks.js';
+import {SharedWorld} from '/shared3d.js';
 import * as Water from '/water3d.js';
 
 const $ = id => document.getElementById(id);
@@ -20,16 +21,23 @@ const NEWS = [
 
 const canvas = $('view');
 const profileName = qs.get('profile') || 'Laptop';
-const QUALITY = profileName === 'Workstation'
+// Quality: Auto (default; adapts resolution to the measured frame rate) or Low (no real-time shadows, smaller
+// view, fewer tree cards, no antialiasing). Saved in this browser; O switches it in game.
+const QUALITY_KEY = 'roc.quality.v1';
+const qualityMode = ['auto', 'low'].includes(qs.get('quality')) ? qs.get('quality') : (localStorage.getItem(QUALITY_KEY) === 'low' ? 'low' : 'auto');
+const LOW = qualityMode === 'low';
+const QUALITY = LOW
+  ? {radius: 1, max_chunks: 9, ram_mb: 96, shadow: 0, pixelRatio: 1, shadowSpan: 0, trees: true, terrainStep: 2, treeDetail: 0, treeCards: 6, low: true}
+  : profileName === 'Workstation'
   ? {radius: 4, max_chunks: 81, ram_mb: 512, shadow: 4096, pixelRatio: 2, shadowSpan: 220, trees: true, terrainStep: 1, treeDetail: 1}
   : {radius: 2, max_chunks: 25, ram_mb: 160, shadow: 2048, pixelRatio: 1.5, shadowSpan: 140, trees: true, terrainStep: 2, treeDetail: 0};
 if (qs.get('trees') === '0') QUALITY.trees = false;
-const renderer = new THREE.WebGLRenderer({canvas, antialias: true, powerPreference: 'high-performance'});
+const renderer = new THREE.WebGLRenderer({canvas, antialias: !LOW, powerPreference: 'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, QUALITY.pixelRatio));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !LOW;
 renderer.shadowMap.autoUpdate = profileName==='Workstation';
 renderer.shadowMap.needsUpdate = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -53,8 +61,8 @@ scene.add(sky);
 const ambientLight=new THREE.HemisphereLight(0xf2f3f0, 0x9b9383, 1.7); scene.add(ambientLight);
 const sun = new THREE.DirectionalLight(0xfff5e6, 2.2);
 const SUN_DIR = new THREE.Vector3(-0.45, 0.8, 0.4).normalize(); // afternoon sun from the south-west
-sun.castShadow = true;
-sun.shadow.mapSize.set(QUALITY.shadow, QUALITY.shadow);
+sun.castShadow = !LOW;
+if (!LOW) sun.shadow.mapSize.set(QUALITY.shadow, QUALITY.shadow);
 const sc = sun.shadow.camera;
 sc.left = sc.bottom = -QUALITY.shadowSpan; sc.right = sc.top = QUALITY.shadowSpan; sc.near = 1; sc.far = 900;
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.12;
@@ -75,7 +83,7 @@ function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = Math.imul(s ^ (
 function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h >>> 0; }
 
 function facadeTexture(style, masonry = null) {
-  const c = document.createElement('canvas'); c.width = c.height = LOOKS[style] ? 1024 : masonry ? 512 : 256;
+  const c = document.createElement('canvas'); c.width = c.height = LOOKS[style] ? (LOOKS[style].res || 1024) : masonry ? 512 : 256;
   const g = c.getContext('2d'), r = rng(hash(style));
   if (LOOKS[style]) { // hand-matched look (original painting, not photographic): TILE x TILE varied cells
     g.scale(c.width / (128 * TILE), c.height / (128 * TILE)); paintTile(style, g, r);
@@ -130,7 +138,9 @@ const LOCAL_LOOKS = 'roc.buildingLooks.v1';
 let localLooks = {buildings: {}, props: []};
 try { const saved = JSON.parse(localStorage.getItem(LOCAL_LOOKS) || 'null'); if (saved?.buildings) localLooks = {buildings: saved.buildings, props: Array.isArray(saved.props) ? saved.props : []}; } catch { /* ignore corrupt settings */ }
 function saveLocalLooks() { try { localStorage.setItem(LOCAL_LOOKS, JSON.stringify(localLooks)); } catch { /* storage unavailable */ } }
-function lookFor(f) { const k = lookKey(f); const l = k in localLooks.buildings ? localLooks.buildings[k] : BUILDINGS[k]; return LOOKS[l] ? l : null; }
+// Look priority: this browser's inspector choice > shared world catalog (same data as the Unreal export) > reference_looks.js.
+let SHARED = null; // SharedWorld for the loaded browser build (see shared3d.js)
+function lookFor(f) { const k = lookKey(f); const l = k in localLooks.buildings ? localLooks.buildings[k] : SHARED?.buildingLooks[k] ?? BUILDINGS[k]; return LOOKS[l] ? l : null; }
 const ROOF_PLAIN = new THREE.MeshStandardMaterial({color: 0x77736c, roughness: 0.95});
 const GROUND_PLAIN = new THREE.MeshStandardMaterial({color: 0x6f7d5d, roughness: 1});
 function pavementTexture(base, seed) {
@@ -191,6 +201,9 @@ const SOFFIT = new THREE.MeshStandardMaterial({color: 0xe6e5df, roughness: .85, 
 const LOBBY_FLOOR = new THREE.MeshStandardMaterial({map: WALK.map, roughness: 1, side: THREE.DoubleSide});
 const COLUMN = new THREE.MeshStandardMaterial({color: 0xeeede8, roughness: .7});
 const columnGeo = new THREE.CylinderGeometry(.55, .3, 1, 4); columnGeo.rotateY(Math.PI / 4); columnGeo.translate(0, .5, 0);
+const pierGeo = new THREE.BoxGeometry(.9, 1, .75); pierGeo.translate(0, .5, 0); // stone pier between recessed shop windows
+const pierMaterials = new Map();
+const pierMaterial = c => { if (!pierMaterials.has(c)) pierMaterials.set(c, new THREE.MeshStandardMaterial({color: c, roughness: .8})); return pierMaterials.get(c); };
 // Offset every vertex of a ring inward by d metres (mitred, clamped at sharp corners); same length as the ring.
 function insetRing(r, d) {
   const n = r.length, step = (i, k) => { for (let j = 1; j < n; j++) { const q = r[(i + k * j + n * j) % n]; if (Math.hypot(q[0] - r[i][0], q[1] - r[i][1]) > .01) return q; } return r[i]; };
@@ -213,6 +226,8 @@ function styleFor(f, height) {
   const look = lookFor(f); if (look) return look;
   const t = f.tags || {}, h = hash(f.id);
   if (['house', 'detached', 'semidetached_house', 'garage', 'shed', 'residential'].includes(t.building) && height < 13) return 'house';
+  // Downtown (LiDAR detail area): varied brick/stone/glass placeholders instead of identical boxes.
+  if (f._downtown) { const set = height > 45 ? AUTO_LOOKS.tall : height > 18 ? AUTO_LOOKS.mid : AUTO_LOOKS.low; return set[h % set.length]; }
   if (height > 45) return h % 3 ? 'glass' : 'concrete';
   if (height > 18) return ['stone', 'concrete', 'brick', 'glass'][h % 4];
   return ['brick', 'brick', 'stone', 'concrete'][h % 4];
@@ -504,6 +519,7 @@ function buildChunk(id, features, d, streets) {
     for (const surface of [...paved, ...turf, ...streets]) {
       const rs = surface.rings.map(r=>r.map(([x,y])=>[x+x0,y+y0]));
       if(surface.kind==='sidewalk')for(const ring of rs){
+        const sharedLamps = SHARED?.ownsLamps(id); // shared world places the same lamps as the Unreal export
         let lampRun=10;
         for(let i=0;i<ring.length;i++){
           const a=ring[i],b=ring[(i+1)%ring.length],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);
@@ -517,13 +533,13 @@ function buildChunk(id, features, d, streets) {
             curbs.tri(A,B,C,normal,[0,0],[1,0],[1,1]);curbs.tri(A,C,D,normal,[0,0],[1,1],[0,1]);
           }
           // Black street lamps along the curb, roughly every 28 m (positions are estimates).
-          let t=lampRun;
+          let t=sharedLamps?len:lampRun;
           for(;t<len;t+=LAMP_SPACING){
             const px=a[0]+dx*t/len,py=a[1]+dy*t/len;
             for(const side of [1,-1]){const qx=px+dy/len*.7*side,qy=py-dx/len*.7*side;
               if(qx>=x0&&qx<x1&&qy>=y0&&qy<y1&&insideRing(qx,qy,ring)&&onRoad(px-dy/len*1.2*side,py+dx/len*1.2*side)){lamps.push([qx,qy]);break;}}
           }
-          lampRun=t-len;
+          lampRun=sharedLamps?0:t-len;
         }
       }
       const pts = rs.flat();
@@ -609,15 +625,16 @@ function buildChunk(id, features, d, streets) {
   for (const f of features) {
     if (f.kind !== 'building') continue;
     const fullRings = rings(f); if (!fullRings.length) continue;
-    const m = heights[f.id], mass = massingFor(f);
+    const m = heights[f.id], mass = massingFor(f), fix = SHARED?.heightFor(lookKey(f));
+    f._downtown = !!d.data;
     // LiDAR massing: nested tiers (tower over store over podium) replace the single measured height.
     const base = mass ? mass.base : m ? m[1] : groundAt(fullRings[0][0][0], fullRings[0][0][1]);
-    const height = mass ? mass.tiers.at(-1).top - mass.base : m?.[0] ?? f.height_m ?? 6;
+    const height = fix ?? (mass ? mass.tiers.at(-1).top - mass.base : m?.[0] ?? f.height_m ?? 6);
     const look = lookFor(f), exported = exportedIds.has(f.id) && !mass;
     if (exported && !look) { colliders.push({f,rings:fullRings,box:bbox(fullRings[0]),top:base+height,base}); continue; }
     if (look) handMatched++;
     const baseStyle = styleFor(f, height), col = tint(f);
-    const parts = mass ? mass.tiers.flatMap((t, k) => t.polygons.map((p, i) => ({rs: orientRings(p), lo: k ? t.lows?.[i] ?? mass.tiers[k - 1].top : null, top: t.top, k})))
+    const parts = mass && fix == null ? mass.tiers.flatMap((t, k) => t.polygons.map((p, i) => ({rs: orientRings(p), lo: k ? t.lows?.[i] ?? mass.tiers[k - 1].top : null, top: t.top, k})))
       : [{rs: fullRings, lo: null, top: base + height}];
     for (const part of parts) {
     const rs = part.rs, top = part.top, bottom = part.lo ?? base - 4; // walls continue below grade so slopes never show a gap
@@ -631,10 +648,22 @@ function buildChunk(id, features, d, streets) {
       ...(crown < top ? [[cap.style, crown, top, crown]] : [])];
     // Where a taller tier continues the same wall upward, there is no roof edge: no cornice band.
     const plainBands = crown < top ? [...bands.slice(0, -1).map(b => b[2] === crown ? [b[0], b[1], top, b[3]] : b)] : bands;
-    const higher = mass ? parts.filter(q => q.top > top + .5).map(q => q.rs[0]) : [];
+    const higherParts = mass ? parts.filter(q => q.top > top + .5) : [], higher = higherParts.map(q => q.rs[0]);
+    // A lower-tier wall directly under a taller tier's wall (the tower rising straight from the street)
+    // wears the taller tier's look all the way down, as on the real building; no cornice in between.
+    // LiDAR tier outlines sit up to a few metres inside the base outline (cornices, 1 m cells), so the test is:
+    // a point 5 m inside the wall lies in the taller tier and that tier's wall is within 4.5 m of this one.
+    const riseStyle = (mx, my, dx, dy) => {
+      if (!tiers || !higherParts.length) return null;
+      const ix = mx - dy * 5, iy = my + dx * 5;
+      const q = higherParts.filter(q => insideRing(ix, iy, q.rs[0]) && ringDistance(mx, my, q.rs[0]) <= 4.5).sort((a, b) => b.top - a.top)[0];
+      return q ? tiers[Math.min(q.k, tiers.length - 1)] : null;
+    };
+    // Split long walls on tiered buildings so the part under a tower and the part under a wing get their own look.
+    const edgeRings = tiers && higherParts.length ? rs.map(r => densifyRing(r, 4)) : rs;
     const recess = !exported && ground?.recess && split > base + 2 ? ground.recess : 0;
     const walkRings = []; // a recessed lobby lets the player walk under the overhang, up to the inset glass
-    for (const r of rs) {
+    for (const r of edgeRings) {
       let run = 0;
       const inner = recess ? insetRing(r, recess) : null; walkRings.push(inner || r);
       for (let i = 0; i < r.length; i++) {
@@ -645,7 +674,9 @@ function buildChunk(id, features, d, streets) {
           const a = [a0[0] + ox, a0[1] + oy], b = [b0[0] + ox, b0[1] + oy];
           const nrm = [(b[1] - a[1]) / L, 0, (b[0] - a[0]) / L];
           const covered = higher.length && higher.some(h => insideRing(mx - (b0[1] - a0[1]) / L * .6, my + (b0[0] - a0[0]) / L * .6, h));
-          for (const [s, lo, hi, o] of covered ? plainBands : bands) {
+          const rise = riseStyle(mx, my, (b0[0] - a0[0]) / L, (b0[1] - a0[1]) / L);
+          const edgeBands = rise ? plainBands.map(b => b[0] === style ? [rise, b[1], b[2], b[3]] : b) : covered ? plainBands : bands;
+          for (const [s, lo, hi, o] of edgeBands) {
             if (hi - lo < 0.01) continue;
             const [bw, bh] = BAY[s], u0 = run / bw, u1 = (run + L) / bw, v0 = (lo - o) / bh, v1 = (hi - o) / bh;
             const [p, q] = recess && s === ground.style ? [inner[i], inner[(i + 1) % r.length]] : [a, b];
@@ -665,7 +696,7 @@ function buildChunk(id, features, d, streets) {
               const f0 = (t - run) / L; if (f0 * L < .8 || (1 - f0) * L < .8) continue;
               const k = .6 / (2 * recess); // centre the column 0.6 m inside the old wall line
               const cx = a[0] + (b[0] - a[0]) * f0 + (ia[0] - a[0] + ib[0] - b[0]) * k, cy = a[1] + (b[1] - a[1]) * f0 + (ia[1] - a[1] + ib[1] - b[1]) * k;
-              columns.push([cx, cy, angle, split]);
+              columns.push([cx, cy, angle, split, ground.pier || null, ground.pierShape || null]);
               const sq = [[cx - .4, cy - .4], [cx + .4, cy - .4], [cx + .4, cy + .4], [cx - .4, cy + .4]];
               colliders.push({f, rings: [sq], box: bbox(sq), top: split, base});
             }
@@ -679,22 +710,26 @@ function buildChunk(id, features, d, streets) {
     colliders.push({f, rings: walkRings, box: bbox(rs[0]), top, base});
     }
   }
-  for (const s of STYLES) add(walls[s].geometry(), FACADE[s], true, true);
+  for (const s of STYLES) add(walls[s].geometry(), FACADE[s], !LOW, true);
   add(soffits.geometry(), SOFFIT, true, true); add(lobbyFloors.geometry(), LOBBY_FLOOR, false, true);
-  if (columns.length) {
-    const mesh = new THREE.InstancedMesh(columnGeo, COLUMN, columns.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-    columns.forEach(([x, y, angle, top], i) => {
+  // Columns / stone piers in front of recessed ground floors, one instanced mesh per pier colour and shape.
+  const columnSets = new Map();
+  for (const c of columns) { const k = (c[4] || '') + '|' + (c[5] || ''); if (!columnSets.has(k)) columnSets.set(k, []); columnSets.get(k).push(c); }
+  for (const [k, list] of columnSets) {
+    const [color, shape] = k.split('|'), geo = shape === 'box' ? pierGeo : columnGeo, material = color ? pierMaterial(color) : COLUMN;
+    const mesh = new THREE.InstancedMesh(geo, material, list.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    list.forEach(([x, y, angle, top], i) => {
       const g = groundAt(x, y) - .3, h = top - g;
       m.compose(new THREE.Vector3(x, g, -y), q.setFromAxisAngle(up, angle), new THREE.Vector3(1, h, 1)); mesh.setMatrixAt(i, m);
     });
-    mesh.castShadow = mesh.receiveShadow = true; mesh.computeBoundingSphere(); group.add(mesh);
+    mesh.castShadow = !LOW; mesh.receiveShadow = true; mesh.computeBoundingSphere(); group.add(mesh);
   }
   add(roofs.geometry(), photo || ROOF_PLAIN, true, true);
   // Trees from LiDAR canopy (positions approximate, species unknown).
   // LiDAR "trees" standing in the river or on a bridge deck are spray, rapids or steel, not trees.
   const trees = QUALITY.trees ? (d.data?.trees || []).filter(([x, y, h]) => { if (Water.waterAt(x, y)) return false; const deck = Water.nearDeck(x, y); return deck === null || groundAt(x, y) + h < deck - 6; }) : [];
   if (trees.length) {
-    const cards = QUALITY.treeDetail ? 26 : 15;
+    const cards = QUALITY.treeCards || (QUALITY.treeDetail ? 26 : 15);
     const crowns = new THREE.InstancedMesh(crownGeo, CROWN, trees.length * cards), trunks = new THREE.InstancedMesh(trunkGeo, TRUNK, trees.length);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
     trees.forEach(([x, y, h, r], i) => {
@@ -839,6 +874,7 @@ const me = {x: 0, y: 0, z: 0, vz: 0, heading: 0, speed: 0, phase: 0, grounded: t
 const RADIUS = 0.35;
 
 function colliderHit(x, y, z) {
+  if (SHARED?.hit(x, y, z)) return true;
   for (const c of chunks.values()) {
     if (!c.colliders) continue;
     for (const b of c.colliders) {
@@ -851,6 +887,19 @@ function colliderHit(x, y, z) {
     }
   }
   return false;
+}
+function ringDistance(x, y, p) {
+  let best = Infinity;
+  for (let i = 0; i < p.length; i++) {
+    const a = p[i], b = p[(i + 1) % p.length], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L2));
+    best = Math.min(best, Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy));
+  }
+  return best;
+}
+function densifyRing(r, step) {
+  return r.flatMap((p, i) => { const q = r[(i + 1) % r.length], n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / step));
+    return Array.from({length: n}, (_, k) => [p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n]); });
 }
 function insideRing(x, y, p) { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[i], b = p[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
 function loaded(x, y) { const s = world.size; const c = chunks.get(`${s}:${Math.floor(x / s)}:${Math.floor(y / s)}`); return !!c?.group; }
@@ -1020,6 +1069,7 @@ function drawMinimap() {
     {roads: visibleRoads(me.x, me.y, w / scale), player: {x: me.x, y: me.y, heading: me.heading}, centerLabels: true});
   gps.drawRoute(g,p=>[w/2+(p[0]-me.x)*scale,h/2-(p[1]-me.y)*scale]);
 }
+const frameStats = [];
 let fpsFrames = 0, fpsTime = 0, hudTime = 0, newsTime = 0, newsIndex = 0, last = performance.now();
 let lastShadow = 0, qualitySince = 0, currentPixelRatio=renderer.getPixelRatio();
 function nearestRoad() {
@@ -1037,6 +1087,7 @@ function loop(now) {
   input?.end();
   if (me.ready) placeCamera();
   if (me.ready) hydroFx.tick(dt, me, camera);
+  if (me.ready && SHARED) sharedTick(dt, now);
   if(!renderer.shadowMap.autoUpdate&&me.ready&&(me.speed>.1||!me.grounded)&&now-lastShadow>140){renderer.shadowMap.needsUpdate=true;lastShadow=now;}
   renderer.render(scene, camera);
   fpsFrames++; fpsTime += dt; hudTime += dt; newsTime += dt;
@@ -1044,13 +1095,14 @@ function loop(now) {
     hudTime = 0;
     const built = [...chunks.values()].filter(c => c.group);
     const measuredFps = fpsFrames/Math.max(fpsTime,.001);
-    if(profileName==='Laptop'&&now-qualitySince>3000&&built.length>=Math.min(9,QUALITY.max_chunks)){
+    frameStats.push(measuredFps);
+    if(!LOW&&profileName==='Laptop'&&now-qualitySince>3000&&built.length>=Math.min(9,QUALITY.max_chunks)){
       const cap=Math.min(devicePixelRatio||1,QUALITY.pixelRatio);
       const next=measuredFps<20?Math.max(.70,currentPixelRatio-.1):measuredFps>34?Math.min(cap,currentPixelRatio+.05):currentPixelRatio;
       if(Math.abs(next-currentPixelRatio)>.001){currentPixelRatio=next;renderer.setPixelRatio(next);resize();qualitySince=now;}
     }
     $('where').textContent = regionMap ? `${nearestRoad()} · ${regionMap.describe(me.x, me.y)}` : nearestRoad();
-    $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR · Blender assets ${built.reduce((n,c)=>n+(c.exported||0),0)} · scanned ${built.reduce((n,c)=>n+(c.scans||0),0)} · reviewed facades ${built.reduce((n,c)=>n+(c.reviewed||0),0)} · hand-matched ${built.reduce((n,c)=>n+(c.handMatched||0),0)} · photo looks ${photoLooks} (video, approximate) · generic materials (unverified) ${genericMaterials}/6${environmentReady?' · HDR lighting':''} · water & bridges: LiDAR/OSM estimate · ${me.swimming ? 'swimming' : me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
+    $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · quality ${LOW ? 'Low' : 'Auto'}${SHARED ? ` · found ${SHARED.found.size}/${SHARED.discoverable} Rochester oddities` : ''} · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR · Blender assets ${built.reduce((n,c)=>n+(c.exported||0),0)} · scanned ${built.reduce((n,c)=>n+(c.scans||0),0)} · reviewed facades ${built.reduce((n,c)=>n+(c.reviewed||0),0)} · hand-matched ${built.reduce((n,c)=>n+(c.handMatched||0),0)} · photo looks ${photoLooks} (video, approximate) · generic materials (unverified) ${genericMaterials}/6${environmentReady?' · HDR lighting':''} · water & bridges: LiDAR/OSM estimate · ${me.swimming ? 'swimming' : me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
     fpsFrames = 0; fpsTime = 0;
   }
   mapTime += dt; if (mapTime > 0.25) { mapTime = 0; drawMinimap(); }
@@ -1070,6 +1122,7 @@ async function start() {
     : 'Geometry © OpenStreetMap contributors (ODbL) · Download downtown 3D detail in ROC Studio for LiDAR heights, terrain and aerial photos · Facades are placeholders';
   if (!detail) offerDetail();
   fetch('/api/world-regions').then(r => r.ok ? r.json() : null).then(data => { if (data && window.RegionMap) {regionMap = new window.RegionMap(data);gps.map=regionMap;} else $('minimap').hidden = true; }).catch(() => { $('minimap').hidden = true; });
+  await loadBuild(d);
   await Promise.all([loadPhotographicMaterials(),loadUrbanLighting(),loadPhotoLooks(),
     fetch('/api/massing?snapshot='+encodeURIComponent(world.id)).then(r=>r.ok?r.json():null).then(m=>{MASSING=m?.buildings||{};}).catch(()=>{})]);
   stream = new ChunkStream(world, {radius: QUALITY.radius, max_chunks: QUALITY.max_chunks, ram_mb: QUALITY.ram_mb, publish_ms: 200, streets: true}, () => {});
@@ -1283,12 +1336,131 @@ addEventListener('keydown', e => {
   }
 });
 
+
+// ---------------------------------------------------------------------------
+// Browser build (shared world): version label, props/landmarks, interactions (E), search (F or /), Auto/Low (O)
+
+let BUILD = null;
+async function loadBuild(snapshotInfo) {
+  const status = await fetch('/api/browser-build').then(r => r.ok ? r.json() : null).catch(() => null);
+  const wanted = qs.get('build') || status?.latest?.id;
+  const label = $('build');
+  if (!wanted) { label.textContent = 'No browser build yet — open it from ROC Studio (Play Browser Build).'; label.classList.add('stale'); return; }
+  const doc = await fetch('/api/browser-build/world?id=' + encodeURIComponent(wanted)).then(r => r.ok ? r.json() : null).catch(() => null);
+  if (!doc) { label.textContent = `Browser build ${wanted} is missing. Open the latest from ROC Studio.`; label.classList.add('stale'); return; }
+  BUILD = doc.build;
+  const when = new Date(BUILD.built_at), date = isNaN(when) ? BUILD.built_at : when.toLocaleString([], {year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'});
+  const newer = status?.latest && status.latest.id !== BUILD.id;
+  label.textContent = `Build ${BUILD.label} · ${date} · ${doc.area.label}${doc.snapshot !== snapshotInfo.world?.id ? ' · world changed since this build' : ''}${newer ? ` · newer build ${status.latest.label} available` : ''}`;
+  label.classList.toggle('stale', !!newer || doc.snapshot !== snapshotInfo.world?.id);
+  document.title = `ROC Bottom ${BUILD.label} | ${doc.area.label}`;
+  SHARED = new SharedWorld({scene, doc, groundAt, walkGroundAt, loaded, lowQuality: LOW, onToast: toast});
+}
+let toastTimer = 0;
+function toast(text, ms = 4200) { const t = $('toast'); t.textContent = text; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms); }
+const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+function showCard(c) {
+  const box = $('card'); if (!c) { box.hidden = true; return; }
+  box.innerHTML = `<h3>${esc(c.title)}</h3>${c.lines.map(l => `<p>${esc(l)}</p>`).join('')}${c.vote ? `<p><b>${esc(c.vote)}</b></p>` : ''}` +
+    `<small class="muted">${c.choices ? c.choices.map((v, i) => `<kbd>${i + 1}</kbd> ${esc(v)}`).join(' · ') + ' · ' : ''}${c.more ? '<kbd>E</kbd> next · ' : ''}walk away or <kbd>Esc</kbd> to close</small>`;
+  box.hidden = false;
+}
+let sharedTarget = null, targetBeam = null;
+function markTarget(r) {
+  sharedTarget = r;
+  if (!targetBeam) {
+    targetBeam = new THREE.Mesh(new THREE.CylinderGeometry(.6, .6, 60, 12, 1, true), new THREE.MeshBasicMaterial({color: 0xf2c230, transparent: true, opacity: .28, depthWrite: false, side: THREE.DoubleSide, fog: false}));
+    scene.add(targetBeam);
+  }
+  targetBeam.visible = !!r;
+  if (r) targetBeam.position.set(r.x, groundAt(r.x, r.y) + 30, -r.y);
+  $('target').hidden = !r;
+}
+function gotoTarget(r = sharedTarget) {
+  // Teleport to the nearest open, walkable spot next to the target (buildings: the street in front).
+  if (!r || !stream) return false;
+  let best = null;
+  for (const c of stream.cache.values()) for (const f of c.features) {
+    if (f.kind !== 'road' || ['motorway', 'trunk', 'motorway_link'].includes(f.tags?.highway)) continue;
+    for (const [x, y] of f.points) { const d = Math.hypot(x - r.x, y - r.y); if ((!best || d < best.d) && !colliderHit(x, y, 0)) best = {x, y, d}; }
+  }
+  const spots = [];
+  for (let a = 0; a < 16; a++) for (const rad of [2.5, 4, 6, 9]) spots.push([r.x + Math.cos(a * Math.PI / 8) * rad, r.y + Math.sin(a * Math.PI / 8) * rad]);
+  const near = spots.filter(([x, y]) => loaded(x, y) && !colliderHit(x, y, walkGroundAt(x, y) + .1) && !Water.waterAt(x, y))
+    .sort((a, b) => Math.hypot(a[0] - r.x, a[1] - r.y) - Math.hypot(b[0] - r.x, b[1] - r.y))[0];
+  const spot = near && (r.type !== 'building') ? {x: near[0], y: near[1]} : best;
+  if (!spot) { toast('That place is outside the loaded area. Walk closer and try again.'); return false; }
+  me.x = spot.x; me.y = spot.y; me.z = walkGroundAt(spot.x, spot.y) + .3; me.vz = 0;
+  cam.yaw = Math.atan2(-(r.x - me.x), r.y - me.y); // face the target
+  return true;
+}
+function bearing(dx, dy) { return ['E', 'NE', 'N', 'NW', 'W', 'SW', 'S', 'SE'][((Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) % 8) + 8) % 8]; }
+function sharedTick(dt, now) {
+  const near = SHARED.tick(me, dt, now);
+  const prompt = $('prompt');
+  if (near && $('search').hidden) { prompt.textContent = `E · ${near.p.label || SHARED.asset(near.p.asset).label || 'Look'}`; prompt.hidden = false; }
+  else prompt.hidden = true;
+  if (SHARED.card && (!near || near.p.id !== SHARED.card.id)) { SHARED.closeCard(); showCard(null); }
+  if (sharedTarget) {
+    const dx = sharedTarget.x - me.x, dy = sharedTarget.y - me.y, d = Math.hypot(dx, dy);
+    $('target').textContent = `➜ ${sharedTarget.label} · ${d.toFixed(0)} m ${bearing(dx, dy)}${d > 12 ? ' · T to go there' : ' · here'}`;
+  }
+}
+let searchHits = [], searchIndex = 0;
+function openSearch(open) {
+  const box = $('search'); box.hidden = !open;
+  if (!open) $('searchBox').blur(); // otherwise the hidden input keeps focus and swallows E/T
+  if (open) { keys.clear(); if (document.pointerLockElement) document.exitPointerLock?.(); $('searchBox').value = ''; renderSearch(); setTimeout(() => $('searchBox').focus(), 0); }
+}
+function renderSearch() {
+  searchHits = SHARED ? SHARED.search($('searchBox').value, 10) : []; searchIndex = Math.min(searchIndex, Math.max(0, searchHits.length - 1));
+  $('searchResults').innerHTML = searchHits.length ? searchHits.map((r, i) => {
+    const dx = r.x - me.x, dy = r.y - me.y;
+    return `<li role="option" data-i="${i}" aria-selected="${i === searchIndex}">${esc(r.label)} <small>${esc(r.type)} · ${Math.hypot(dx, dy).toFixed(0)} m ${bearing(dx, dy)}</small></li>`;
+  }).join('') : `<li><small>${$('searchBox').value ? 'Nothing found in this build. Try a street number, a name, or a word like oak, lamp, hydrant.' : 'Type an address or a thing.'}</small></li>`;
+}
+function chooseSearch(i, go = false) {
+  const r = searchHits[i]; if (!r) return;
+  markTarget(r); openSearch(false); if (go) gotoTarget(r);
+  toast(`Marked: ${r.label}${go ? '' : ' — follow the yellow beam, or press T to go there.'}`, 3000);
+}
+$('searchBox').addEventListener('input', () => { searchIndex = 0; renderSearch(); });
+$('searchBox').addEventListener('keydown', e => {
+  if (e.key === 'Escape') { e.preventDefault(); openSearch(false); }
+  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); searchIndex = Math.max(0, Math.min(searchHits.length - 1, searchIndex + (e.key === 'ArrowDown' ? 1 : -1))); renderSearch(); }
+  else if (e.key === 'Enter') { e.preventDefault(); chooseSearch(searchIndex, e.shiftKey); }
+  e.stopPropagation();
+});
+$('searchResults').addEventListener('click', e => { const li = e.target.closest('li[data-i]'); if (li) chooseSearch(Number(li.dataset.i)); });
+addEventListener('keydown', e => {
+  if (e.target?.tagName === 'INPUT' || e.target?.tagName === 'TEXTAREA' || gps.opened || !me.ready || inspector.open) return;
+  const k = e.key.toLowerCase();
+  if ((k === 'f' || k === '/') && !e.repeat) { e.preventDefault(); openSearch(true); }
+  else if (k === 'e' && !e.repeat && SHARED) { const c = SHARED.interact(); showCard(c); }
+  else if ((k === '1' || k === '2') && SHARED?.card) { const c = SHARED.vote(Number(k) - 1); if (c) { showCard(c); toast('Vote recorded in this browser. The cousins remain unconvinced.'); } }
+  else if (k === 'escape' && SHARED?.card) { SHARED.closeCard(); showCard(null); }
+  else if (k === 't' && !e.repeat && sharedTarget) gotoTarget();
+  else if (k === 'o' && !e.repeat) {
+    const next = LOW ? 'auto' : 'low'; localStorage.setItem(QUALITY_KEY, next);
+    const u = new URL(location.href); u.searchParams.set('quality', next); location.replace(u);
+  }
+});
+let gotoDone = false;
+function applyGoto() {
+  // ?goto=<object id or address words> from ROC Studio search: mark and walk up to it once the world is ready.
+  if (gotoDone || !SHARED || !me.ready || !qs.get('goto')) return;
+  const want = qs.get('goto'), all = SHARED.doc.search || [];
+  const r = all.find(e => e.id === want) || SHARED.search(want.replace(/[._-]/g, ' '), 1)[0];
+  gotoDone = true; if (r) { markTarget(r); setTimeout(() => gotoTarget(r), 300); }
+}
+setInterval(applyGoto, 500);
+
 function setView(v) {
   // v = {x, y, h (eye height m), yaw (0 = north, pi/2 = west), pitch, fov}; null returns to the chase camera.
   viewOverride = v ? {h: 2.5, pitch: 0, ...v} : null;
   camera.fov = v?.fov || 60; camera.updateProjectionMatrix(); hero.root.visible = !v;
   if (v) { me.x = v.x; me.y = v.y; }
 }
-window.roc3d = {me, cam, keys, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps};
+window.roc3d = {shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps};
 start().catch(e => { $('loading').innerHTML = '<h2>3D view failed to start</h2><p>' + String(e.message || e) + '</p>'; console.error(e); });
 

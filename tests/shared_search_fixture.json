@@ -1,0 +1,272 @@
+{
+ "note": "Shared search fixture: tests/test_shared_world.py (Python) and tests/test_shared_search.mjs (browser) must both return these ids.",
+ "doc": {
+  "search": [
+   {
+    "type": "building",
+    "id": "osm-way-108356292",
+    "label": "Sibley Square \u00b7 250 East Main Street",
+    "words": [
+     "250",
+     "east",
+     "main",
+     "street",
+     "sibley",
+     "square",
+     "clock",
+     "tower"
+    ],
+    "dist": 66
+   },
+   {
+    "type": "building",
+    "id": "osm-way-530960616",
+    "label": "245 East Main Street",
+    "words": [
+     "245",
+     "east",
+     "main",
+     "street",
+     "democrat",
+     "chronicle"
+    ],
+    "dist": 40
+   },
+   {
+    "type": "building",
+    "id": "osm-way-555398506",
+    "label": "Monroe County Savings Bank Building \u00b7 10 Franklin Street",
+    "words": [
+     "10",
+     "franklin",
+     "street",
+     "monroe",
+     "county",
+     "savings",
+     "bank"
+    ],
+    "dist": 55
+   },
+   {
+    "type": "landmark",
+    "id": "lp.sibley-clock-tower",
+    "label": "Sibley clock tower (copper dome)",
+    "words": [
+     "sibley",
+     "clock",
+     "tower",
+     "dome",
+     "copper"
+    ],
+    "dist": 70,
+    "landmark": true
+   },
+   {
+    "type": "prop",
+    "id": "lp.hydrant-main",
+    "label": "Fire hydrant",
+    "words": [
+     "fire",
+     "hydrant"
+    ],
+    "dist": 12
+   },
+   {
+    "type": "prop",
+    "id": "lp.hydrant-franklin",
+    "label": "Fire hydrant",
+    "words": [
+     "fire",
+     "hydrant"
+    ],
+    "dist": 30
+   },
+   {
+    "type": "prop",
+    "id": "lamp.em688.n500",
+    "label": "Street lamp",
+    "words": [
+     "lamp",
+     "light",
+     "streetlight",
+     "street"
+    ],
+    "dist": 5
+   },
+   {
+    "type": "prop",
+    "id": "tree.t1",
+    "label": "Liberty Pole Plaza oak (species guessed)",
+    "words": [
+     "tree",
+     "oak",
+     "pin",
+     "oak",
+     "plaza"
+    ],
+    "dist": 8
+   },
+   {
+    "type": "prop",
+    "id": "tree.t2",
+    "label": "Street tree",
+    "words": [
+     "tree"
+    ],
+    "dist": 3
+   },
+   {
+    "type": "prop",
+    "id": "lp.whitehot-stand",
+    "label": "Hot Takes White Hots",
+    "words": [
+     "white",
+     "hot",
+     "whitehot",
+     "cart",
+     "hot",
+     "dog",
+     "stand"
+    ],
+    "dist": 20
+   },
+   {
+    "type": "prop",
+    "id": "lp.ringo",
+    "label": "Ringo (orange-and-white cat)",
+    "words": [
+     "ringo",
+     "cat",
+     "orange",
+     "white"
+    ],
+    "dist": 10
+   },
+   {
+    "type": "prop",
+    "id": "lp.pothole-main",
+    "label": "Historic pothole",
+    "words": [
+     "historic",
+     "pothole",
+     "hole",
+     "marker"
+    ],
+    "dist": 25
+   }
+  ]
+ },
+ "cases": [
+  {
+   "q": "250 E Main St",
+   "ids": [
+    "osm-way-108356292"
+   ]
+  },
+  {
+   "q": "250 east main",
+   "ids": [
+    "osm-way-108356292"
+   ]
+  },
+  {
+   "q": "10 franklin",
+   "ids": [
+    "osm-way-555398506"
+   ]
+  },
+  {
+   "q": "main",
+   "ids": [
+    "osm-way-530960616",
+    "osm-way-108356292"
+   ]
+  },
+  {
+   "q": "oak",
+   "ids": [
+    "tree.t1"
+   ]
+  },
+  {
+   "q": "tree",
+   "ids": [
+    "tree.t2",
+    "tree.t1"
+   ]
+  },
+  {
+   "q": "lamp",
+   "ids": [
+    "lamp.em688.n500"
+   ]
+  },
+  {
+   "q": "light",
+   "ids": [
+    "lamp.em688.n500"
+   ]
+  },
+  {
+   "q": "hydrant",
+   "ids": [
+    "lp.hydrant-main",
+    "lp.hydrant-franklin"
+   ]
+  },
+  {
+   "q": "white hot",
+   "ids": [
+    "lp.whitehot-stand"
+   ]
+  },
+  {
+   "q": "hotdog",
+   "ids": [
+    "lp.ringo",
+    "lp.whitehot-stand"
+   ]
+  },
+  {
+   "q": "cat",
+   "ids": [
+    "lp.ringo"
+   ]
+  },
+  {
+   "q": "clock",
+   "ids": [
+    "lp.sibley-clock-tower",
+    "osm-way-108356292"
+   ]
+  },
+  {
+   "q": "hole",
+   "ids": [
+    "lp.pothole-main"
+   ]
+  },
+  {
+   "q": "sib",
+   "ids": [
+    "lp.sibley-clock-tower",
+    "osm-way-108356292"
+   ]
+  },
+  {
+   "q": "nothing here",
+   "ids": []
+  },
+  {
+   "q": "",
+   "ids": []
+  },
+  {
+   "q": "E",
+   "ids": [
+    "osm-way-530960616",
+    "osm-way-108356292"
+   ]
+  }
+ ]
+}
