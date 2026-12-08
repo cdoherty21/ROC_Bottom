@@ -47,8 +47,8 @@ const LOW = qualityMode === 'low';
 const QUALITY = LOW
   ? {radius: 1, max_chunks: 9, ram_mb: 96, shadow: 0, pixelRatio: 1, shadowSpan: 0, trees: true, terrainStep: 2, treeDetail: 0, treeCards: 6, low: true}
   : profileName === 'Workstation'
-  ? {radius: 4, max_chunks: 81, ram_mb: 512, shadow: 4096, pixelRatio: 2, shadowSpan: 220, trees: true, terrainStep: 1, treeDetail: 1}
-  : {radius: 2, max_chunks: 25, ram_mb: 160, shadow: 2048, pixelRatio: 1.5, shadowSpan: 140, trees: true, terrainStep: 2, treeDetail: 0};
+  ? {radius: 4, max_chunks: 81, ram_mb: 512, shadow: 4096, pixelRatio: 2, shadowSpan: 220, trees: true, terrainStep: 1, treeDetail: 1, msaa: 4}
+  : {radius: 2, max_chunks: 25, ram_mb: 160, shadow: 2048, pixelRatio: 1.5, shadowSpan: 140, trees: true, terrainStep: 2, treeDetail: 0, msaa: 4};
 if (qs.get('trees') === '0') QUALITY.trees = false;
 const renderer = new THREE.WebGLRenderer({canvas, antialias: !LOW, powerPreference: 'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, QUALITY.pixelRatio));
@@ -115,7 +115,7 @@ sun.castShadow = !LOW;
 if (!LOW) sun.shadow.mapSize.set(QUALITY.shadow, QUALITY.shadow);
 const sc = sun.shadow.camera;
 sc.left = sc.bottom = -QUALITY.shadowSpan; sc.right = sc.top = QUALITY.shadowSpan; sc.near = 1; sc.far = 900;
-sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.12;
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.12; sun.shadow.radius = 3; // wider PCF filter: soft edges instead of stepped texels
 scene.add(sun, sun.target);
 
 // Post-processing (not on Low): bloom so lamps, windows and signs glow, then a film grade (warm
@@ -131,7 +131,10 @@ const GRADE = {uniforms: {tDiffuse: {value: null}, amount: {value: 1}}, vertexSh
 function setupPost() {
   if (LOW || composer) return;
   const w = canvas.clientWidth || 1280, h = canvas.clientHeight || 720;
-  composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera));
+  // MSAA inside the post chain (the canvas's own antialiasing is bypassed by the composer): smooth
+  // geometry edges, and with alpha-to-coverage, soft leaf edges instead of stair-stepped cut-outs.
+  const pr = renderer.getPixelRatio(), rt = new THREE.WebGLRenderTarget(w * pr, h * pr, {type: THREE.HalfFloatType, samples: QUALITY.msaa || 0});
+  composer = new EffectComposer(renderer, rt); composer.addPass(new RenderPass(scene, camera));
   // Ambient occlusion: contact shadows where walls meet pavement, under sills and cornices, around
   // lamp bases and tree trunks. This is what makes geometry look grounded instead of pasted on.
   try {
@@ -152,7 +155,8 @@ function setupPost() {
   composer.addPass(new SMAAPass()); // the composer bypasses the canvas MSAA: smooth edges again
   resize();
 }
-function present() { LITTER.visible = (WEATHER?.season || 'fall') === 'fall'; if (!LOW && me.ready) updateReflection(renderer, scene, camera, groundAt(me.x, me.y)); if (composer) { if (bloom) bloom.strength = .18 + .55 * (WEATHER ? NIGHT.value : 0); composer.render(); } else renderer.render(scene, camera); }
+let REFLECT_ON = true;
+function present() { LITTER.visible = (WEATHER?.season || 'fall') === 'fall'; if (!LOW && me.ready) updateReflection(renderer, scene, camera, groundAt(me.x, me.y), REFLECT_ON); if (composer) { if (bloom) bloom.strength = .18 + .55 * (WEATHER ? NIGHT.value : 0); composer.render(); } else renderer.render(scene, camera); }
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   renderer.setSize(w, h, false);
@@ -312,17 +316,23 @@ const TRUNK = new THREE.MeshStandardMaterial({color: 0x7a6552, roughness: 1}); /
 // Alpha-tested foliage clusters replace solid spheres. A shared atlas and instanced cards
 // keep this affordable on the integrated GPU, while LiDAR supplies individual tree size.
 function foliageTexture() {
-  const canvas=document.createElement('canvas'); canvas.width=canvas.height=256;
+  // A spray of leaves on one card: a dozen overlapping clumps, each lit from above (lighter top, darker
+  // underside) with only small per-leaf jitter, so the crown reads as soft masses rather than speckle.
+  const canvas=document.createElement('canvas'); canvas.width=canvas.height=512;
   const g=canvas.getContext('2d'), random=rng(831);
-  for(let i=0;i<420;i++){
-    const a=random()*Math.PI*2, r=Math.sqrt(random())*112;
-    const x=128+Math.cos(a)*r, y=128+Math.sin(a)*r;
-    const size=3+random()*8, rotation=random()*Math.PI;
-    g.save();g.translate(x,y);g.rotate(rotation);
-    g.fillStyle=`hsl(${75+random()*35},${38+random()*32}%,${23+random()*25}%)`;
-    g.beginPath();g.ellipse(0,0,size,size*.46,0,0,Math.PI*2);g.fill();
-    g.strokeStyle='rgba(165,187,104,.35)';g.lineWidth=.6;
-    g.beginPath();g.moveTo(-size*.8,0);g.lineTo(size*.8,0);g.stroke();g.restore();
+  const clumps=[]; for(let i=0;i<24;i++){const a=random()*Math.PI*2,r=Math.sqrt(random())*170; clumps.push([256+Math.cos(a)*r,256+Math.sin(a)*r*.85,34+random()*30,random()]);}
+  clumps.sort((p,q)=>p[1]-q[1]).reverse(); // lower clumps first, upper ones overlap them
+  for(const [cx,cy,cr,tone] of clumps){
+    for(let i=0;i<95;i++){
+      const a=random()*Math.PI*2, d=Math.sqrt(random())*cr, x=cx+Math.cos(a)*d, y=cy+Math.sin(a)*d*.8;
+      const up=(cy-y)/cr, size=4+random()*5, rotation=a+(random()-.5)*1.2;
+      const light=32+tone*12+up*18+(random()-.5)*14;
+      g.save();g.translate(x,y);g.rotate(rotation);
+      g.fillStyle=`hsl(${88+tone*18+(random()-.5)*6},${40+tone*14}%,${light}%)`;
+      g.beginPath();g.ellipse(0,0,size,size*.5,0,0,Math.PI*2);g.fill();
+      g.strokeStyle=`hsla(80,30%,${light+12}%,.35)`;g.lineWidth=1;
+      g.beginPath();g.moveTo(-size*.8,0);g.lineTo(size*.8,0);g.stroke();g.restore();
+    }
   }
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
   texture.anisotropy=anisotropy;return texture;
@@ -380,10 +390,10 @@ function windowRects(style) {
   WINDOW_RECTS.set(style, rects); return rects;
 }
 const RELIEF = new THREE.MeshStandardMaterial({color: 0xffffff, roughness: .85}); // facade trim (instance colours)
-const CROWN = new THREE.MeshStandardMaterial({map:foliageTexture(),color:0xffffff,roughness:.92,alphaTest:.45,side:THREE.DoubleSide});
+const CROWN = new THREE.MeshStandardMaterial({map:foliageTexture(),color:0xffffff,roughness:.92,alphaTest:.45,alphaToCoverage:!LOW,side:THREE.DoubleSide});
 CROWN.vertexColors = true;
 // Fallen leaves under the trees (fall only, toggled per frame from the season).
-const LITTER = new THREE.MeshStandardMaterial({map: litterTexture(), alphaTest: .5, roughness: .45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2});
+const LITTER = new THREE.MeshStandardMaterial({map: litterTexture(), alphaTest: .5, alphaToCoverage: !LOW, roughness: .45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2});
 // The foliage texture gives the leaf shapes; the colour comes from each clump (instance colour).
 const crownGeo = new THREE.PlaneGeometry(2,2), trunkGeo = new THREE.CylinderGeometry(0.12, 0.18, 1, 8);
 crownGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(crownGeo.attributes.position.count * 3).fill(1), 3));
@@ -1466,9 +1476,18 @@ function loop(now) {
     const measuredFps = fpsFrames/Math.max(fpsTime,.001);
     frameStats.push(measuredFps);
     if(!LOW&&profileName==='Laptop'&&now-qualitySince>3000&&built.length>=Math.min(9,QUALITY.max_chunks)){
-      const cap=Math.min(devicePixelRatio||1,QUALITY.pixelRatio);
-      const next=measuredFps<20?Math.max(.70,currentPixelRatio-.1):measuredFps>34?Math.min(cap,currentPixelRatio+.05):currentPixelRatio;
-      if(Math.abs(next-currentPixelRatio)>.001){currentPixelRatio=next;renderer.setPixelRatio(next);resize();present();qualitySince=now;} // redraw at once: resizing clears the canvas
+      // When slow, give up effects first (ambient occlusion, then the puddle mirror), resolution last and
+      // never below 0.85: a low render scale is what makes the whole picture look blocky.
+      const cap=Math.min(devicePixelRatio||1,QUALITY.pixelRatio), slow=measuredFps<20, quick=measuredFps>34;
+      if(slow&&ao?.enabled){ao.enabled=false;qualitySince=now;}
+      else if(slow&&REFLECT_ON){REFLECT_ON=false;qualitySince=now;}
+      else if(slow&&composer&&composer.renderTarget1.samples>2){for(const t of [composer.renderTarget1,composer.renderTarget2]){t.samples=2;t.dispose();}qualitySince=now;}
+      else{
+        const next=slow?Math.max(.85,currentPixelRatio-.1):quick?Math.min(cap,currentPixelRatio+.05):currentPixelRatio;
+        if(Math.abs(next-currentPixelRatio)>.001){currentPixelRatio=next;renderer.setPixelRatio(next);resize();present();qualitySince=now;} // redraw at once: resizing clears the canvas
+        else if(quick&&currentPixelRatio>=cap-.001&&!REFLECT_ON){REFLECT_ON=true;qualitySince=now;}
+        else if(quick&&currentPixelRatio>=cap-.001&&ao&&!ao.enabled&&measuredFps>40){ao.enabled=true;qualitySince=now;}
+      }
     }
     $('where').textContent = regionMap ? `${nearestRoad()} · ${regionMap.describe(me.x, me.y)}` : nearestRoad();
     $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · quality ${LOW ? 'Low' : 'Auto'}${SHARED ? ` · found ${SHARED.found.size}/${SHARED.discoverable} Rochester oddities` : ''} · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR · Blender assets ${built.reduce((n,c)=>n+(c.exported||0),0)} · scanned ${built.reduce((n,c)=>n+(c.scans||0),0)} · reviewed facades ${built.reduce((n,c)=>n+(c.reviewed||0),0)} · hand-matched ${built.reduce((n,c)=>n+(c.handMatched||0),0)} · photo looks ${photoLooks} (video, approximate) · generic materials (unverified) ${genericMaterials}/6${environmentReady?' · HDR lighting':''} · water & bridges: LiDAR/OSM estimate · ${me.swimming ? 'swimming' : me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
