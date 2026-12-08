@@ -19,13 +19,16 @@
     for(const [k,v] of Object.entries(extra||{}))q.set(k,v);
     return '/play/latest?'+q;
   }
-  // Must run synchronously inside the click so pop-up blockers allow the new tab. /play/latest
-  // redirects (no-store) to the newest build, so the tab never shows an old or cached build.
-  function playBrowser(extra){
-    // (A 'noopener' feature string makes window.open return null even on success, so detach by hand.)
-    const w=window.open(playUrl(extra),'_blank');
-    if(w){try{w.opener=null;}catch(e){}}
-    else $('browser-build-info').textContent='Your browser blocked the new tab. Allow pop-ups for ROC Studio, or open '+location.origin+'/play/latest';
+  // The Play buttons are real links to /play/latest (target=_blank), so they open the game even if a
+  // pop-up blocker is on or this script failed to load. On click we only refresh the link's address
+  // with the chosen quality/area/profile before the browser follows it. /play/latest redirects
+  // (no-store) to the newest build, so the tab never shows an old or cached build.
+  function linkPlay(a,extra){
+    const fresh=()=>{a.href=playUrl(extra);};
+    fresh();
+    for(const ev of ['pointerdown','focus','click'])a.addEventListener(ev,fresh);
+    a.addEventListener('click',()=>{$('browser-build-info').textContent='Opening the browser build in a new tab… (if no tab appears, open '+location.origin+'/play/latest)';});
+    return a;
   }
 
   function describeBrowser(s){
@@ -110,8 +113,8 @@
       const sm=document.createElement('small');sm.className='muted';
       sm.textContent=[r.type,r.id].filter(Boolean).join(' · ');
       txt.append(sm);
-      const go=document.createElement('button');go.textContent='Play here';
-      go.onclick=()=>playBrowser({goto:r.id});
+      const go=document.createElement('a');go.textContent='Play here';go.className='button';
+      go.target='_blank';go.rel='noopener';linkPlay(go,{goto:r.id});
       li.append(txt,go);return li;
     }));
   }
@@ -127,7 +130,8 @@
   const saved=(()=>{try{return localStorage.getItem(QKEY);}catch(e){return null;}})();
   if(saved==='low'||saved==='auto')$('browser-quality').value=saved;
   $('browser-quality').onchange=()=>{try{localStorage.setItem(QKEY,quality());}catch(e){}};
-  for(const id of ['play-browser','play-browser-2','play-3d'])$(id).onclick=()=>playBrowser();
+  for(const id of ['play-browser','play-browser-2','play-3d'])linkPlay($(id));
+  $('browser-quality').addEventListener('change',()=>{for(const id of ['play-browser','play-browser-2','play-3d'])$(id).href=playUrl();});
   for(const id of ['play-unreal','play-unreal-2'])$(id).onclick=openUnreal;
   $('browser-rebuild').onclick=rebuild;
   $('shared-search').oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(search,180);};

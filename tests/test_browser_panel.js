@@ -6,10 +6,16 @@ const html = fs.readFileSync('studio.html', 'utf8');
 const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
 const src = fs.readFileSync('browser_panel.js', 'utf8');
 for (const m of src.matchAll(/\$\('([^']+)'\)/g)) assert(ids.has(m[1]), 'Missing Studio element: ' + m[1]);
-assert(html.includes('>Play Browser Build</button>') && html.includes('>Build / Open in Unreal</button>'));
+assert(html.includes('>Build / Open in Unreal</button>'));
+// Play Browser Build must be a real new-tab link (works with pop-up blockers and without JavaScript).
+for (const id of ['play-browser', 'play-browser-2', 'play-3d']) {
+  const m = html.match(new RegExp('<a [^>]*id="' + id + '"[^>]*>Play Browser Build</a>'));
+  assert(m, id + ' is not a link');
+  assert(/href="\/play\/latest"/.test(m[0]) && /target="_blank"/.test(m[0]), id + ' does not open /play/latest in a new tab');
+}
 assert(html.includes('<script src="/browser_panel.js"></script>'));
 const els = new Map();
-const el = id => { if (!els.has(id)) els.set(id, {id, value: id === 'browser-quality' ? 'auto' : id === 'browser-area' ? 'liberty-pole' : '', hidden: false, disabled: false, textContent: '', options: [], replaceChildren() {}, append() {}}); return els.get(id); };
+const el = id => { if (!els.has(id)) els.set(id, {id, value: id === 'browser-quality' ? 'auto' : id === 'browser-area' ? 'liberty-pole' : '', hidden: false, disabled: false, textContent: '', href: '', handlers: {}, addEventListener(ev, f) { (this.handlers[ev] ||= []).push(f); }, options: [], replaceChildren() {}, append() {}}); return els.get(id); };
 const opened = [];
 const ctx = vm.createContext({document: {getElementById: el, createElement: () => ({append() {}})}, window: {open: (u, t) => { opened.push([u, t]); return {}; }},
   location: {origin: 'http://127.0.0.1:8765'}, localStorage: {getItem: () => null, setItem() {}}, fetch: async () => ({ok: false}), setTimeout: () => 0, clearTimeout() {},
@@ -36,6 +42,10 @@ assert.equal(describeUnreal({project: 'p', editor: 'e', last: {world_hash: 'h', 
 
 assert.match(playUrl(), /^\/play\/latest\?quality=auto&area=liberty-pole&profile=Laptop$/);
 assert.match(playUrl({goto: 'lp.ringo'}), /goto=lp\.ringo/);
-el('play-browser').onclick();
-assert.deepEqual(opened[0], ['/play/latest?quality=auto&area=liberty-pole&profile=Laptop', '_blank']);
+assert.equal(el('play-browser').href, '/play/latest?quality=auto&area=liberty-pole&profile=Laptop');
+el('browser-quality').value = 'low';
+for (const f of el('play-browser').handlers.click) f();
+assert.equal(el('play-browser').href, '/play/latest?quality=low&area=liberty-pole&profile=Laptop');
+assert.match(el('browser-build-info').textContent, /Opening the browser build/);
+assert.equal(opened.length, 0, 'no window.open: the link itself opens the tab');
 console.log('Studio browser/Unreal panel tests passed: build wording, failure notice, Unreal action choice, new-tab latest link');
