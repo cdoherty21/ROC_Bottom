@@ -1476,7 +1476,7 @@ function drawMinimap() {
   OW?.drawMap?.(g, p => [w / 2 + (p[0] - me.x) * scale, h / 2 - (p[1] - me.y) * scale], scale);
 }
 const frameStats = [];
-let loadWait = 0, fpsFrames = 0, fpsTime = 0, hudTime = 0, newsTime = 0, newsIndex = 0, last = performance.now();
+let loadWait = 0, savedMoved = false, fpsFrames = 0, fpsTime = 0, hudTime = 0, newsTime = 0, newsIndex = 0, last = performance.now();
 let lastShadow = 0, qualitySince = 0, currentPixelRatio=renderer.getPixelRatio();
 function nearestRoad() {
   let best = null;
@@ -1491,7 +1491,12 @@ function loop(now) {
   else if (!me.ready && stream && [...chunks.values()].filter(c => c.group).length >= 3 && respawn(false)) $('loading').hidden = true;
   // A save somewhere the map has no data (or no road nearby) would keep loading forever: after 20 s, wake
   // at the Liberty Pole instead and keep the rest of the save (cash, items, missions).
-  else if (!me.ready && stream && SAVE && (loadWait += dt) > 20) { SAVE.player = {x: spawnPoint[0], y: spawnPoint[1], heading: 0}; SAVE.car = null; loadWait = -1e9; toast('Your saved spot is outside the loaded map: starting at the Liberty Pole.'); }
+  else if (!me.ready && stream) {
+    loadWait += dt;
+    if (SAVE && !savedMoved && loadWait > 20) { SAVE.player = {x: spawnPoint[0], y: spawnPoint[1], heading: 0}; SAVE.car = null; savedMoved = true; toast('Your saved spot is outside the loaded map: starting at the Liberty Pole.'); }
+    if (loadWait > 35) loadReport();
+  }
+  if (me.ready && loadWait) { loadWait = 0; document.getElementById('loadReport')?.remove(); }
   input?.poll(navigator.getGamepads?.(),'walk');
   const paused=gps.tick(input,now,dt)||!!SHELL?.paused;if(paused)keys.clear();
   SHELL?.tick(dt); if (!paused) { WEATHER?.tick(dt); LIFE?.tick(dt); }
@@ -1585,10 +1590,20 @@ async function start() {
 // No LiDAR/photo detail yet: offer a one-click download here instead of a hint in a corner.
 // Without the free CC0 packs (characters, cars, street props) the game falls back to the old blocky Connor.
 // Offer the download in game: the Studio button for it sits in an advanced card that is easy to miss.
+// Still not playable after 30 s: say what the map loader is stuck on, so it can be reported.
+let reportT = 0;
+function loadReport() {
+  if (performance.now() - reportT < 1000) return; reportT = performance.now();
+  let box = document.getElementById('loadReport');
+  if (!box) { box = document.createElement('div'); box.id = 'loadReport'; box.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:2147483000;max-width:640px;background:#2a1a1af0;border:1px solid #7a4a4a;border-radius:8px;padding:10px 14px;font:13px/1.45 system-ui,sans-serif;color:#f3e6e6'; document.body.appendChild(box); }
+  const built = [...chunks.values()].filter(c => c.group).length, roads = [...stream.cache.values()].reduce((n, c) => n + c.features.filter(f => f.kind === 'road').length, 0);
+  box.textContent = `Map still loading. Wanted ${stream.target?.size ?? '?'} blocks around (${Math.round(spawnPoint[0])}, ${Math.round(spawnPoint[1])}); downloaded ${stream.cache.size}, built ${built}, roads ${roads}, failed ${stream.errors}` +
+    `${stream.lastError ? ' (last: ' + stream.lastError + ')' : ''}. World ${world?.id || 'none'}. Please send a screenshot of this box.`;
+}
 function offerAssets() {
   if (qs.get('start') === '0' || document.getElementById('assetHint')) return;
   const box = document.createElement('div'); box.id = 'assetHint';
-  box.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:6;max-width:560px;background:#182127f0;border:1px solid #40535e;border-radius:10px;padding:12px 16px;font:14px/1.45 system-ui,sans-serif;color:#e8eef0';
+  box.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:2147483000;max-width:560px;background:#182127f0;border:1px solid #40535e;border-radius:10px;padding:12px 16px;font:14px/1.45 system-ui,sans-serif;color:#e8eef0';
   box.innerHTML = '<b style="color:#d1ed87">New Connor, cars and street props not downloaded yet.</b> You are seeing the old blocky character. ' +
     'They are free CC0 packs (Quaternius, Kenney, Poly Haven), saved on this computer once.<div id="ahProgress" style="margin:6px 0;opacity:.85"></div>' +
     '<button id="ahGo" style="font:inherit;font-weight:700;padding:6px 12px;border:0;border-radius:6px;background:#b3db7a;color:#17221a;cursor:pointer">Download now</button> ' +
@@ -1604,9 +1619,13 @@ function offerAssets() {
     const poll = async () => {
       try {
         const j = (await fetch('/api/job').then(r => r.json())).job || {};
+        const props = await fetch('/api/props').then(r => r.json()).catch(() => ({}));
+        if (props.people) { $('ahProgress').textContent = 'Characters ready. Reloading (the rest keeps downloading in the background)…'; setTimeout(() => location.reload(), 800); return; }
         if (j.kind === 'materials' && j.state === 'complete') { $('ahProgress').textContent = 'Done. Reloading with the new Connor…'; setTimeout(() => location.reload(), 800); return; }
         if (j.state === 'failed') { $('ahProgress').textContent = 'Stopped: ' + (j.error || 'unknown error') + ' ' + (j.hint || ''); $('ahGo').disabled = false; return; }
-        $('ahProgress').textContent = (j.phase || 'Starting') + (j.percent != null ? ' · ' + Number(j.percent).toFixed(0) + '%' : '') + (j.kind && j.kind !== 'materials' ? ' (waiting for another world job)' : '');
+        const file = j.url ? decodeURIComponent(String(j.url).split('/').pop()).slice(0, 60) : '';
+        $('ahProgress').textContent = (j.phase || 'Starting') + (j.percent != null ? ' · ' + Number(j.percent).toFixed(0) + '%' : '') + (file ? ' · ' + file : '') +
+          (j.retries ? ` · retries ${j.retries}` : '') + (j.error ? ` · ${j.error}` : '') + (j.hint ? ` (${j.hint})` : '') + (j.kind && j.kind !== 'materials' ? ' (waiting for another world job)' : '');
       } catch {}
       setTimeout(poll, 1500);
     };

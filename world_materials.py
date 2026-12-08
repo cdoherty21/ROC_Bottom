@@ -17,6 +17,8 @@ def path_for(role, channel):
     return store.ROOT / "materials" / (role + "-" + channel + ".jpg")
 
 def acquire(progress):
+    import world_props
+    world_props.acquire_people(progress)  # characters and cars first (small; what the game asks for)
     total = len(ASSETS) * len(MAPS) + 1
     done = 0
     for role, asset in ASSETS.items():

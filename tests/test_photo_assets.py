@@ -26,7 +26,7 @@ class PhotoAssetTests(unittest.TestCase):
         hdr={'hdri':{'1k':{'hdr':{'url':'https://example.invalid/env.hdr'}}}}
         with tempfile.TemporaryDirectory() as folder, patch.object(world_store,'ROOT',Path(folder)), \
              patch.object(world_materials.asset_sources,'poly_haven',side_effect=lambda asset: hdr if asset=='urban_street_01' else files), \
-             patch('world_props.acquire',return_value={'props':0}), \
+             patch('world_props.acquire',return_value={'props':0}), patch('world_props.acquire_people'), \
              patch.object(world_materials.downloader,'download',side_effect=fetch) as download:
             world_materials.acquire(Reporter())
             expected= len(world_materials.ASSETS)*len(world_materials.MAPS)+1

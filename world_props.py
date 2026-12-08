@@ -94,20 +94,8 @@ def manifest():
             "credits": [p["credit"] for p in PACKS.values()]}
 
 
-def acquire(progress):
-    assets = sorted(set(PROPS.values()))
-    for n, asset in enumerate(assets):
-        progress("downloading street furniture", n, len(assets))
-        if ready(asset):
-            continue
-        entry = asset_sources.poly_haven(asset)["gltf"]["1k"]["gltf"]
-        target = root() / asset
-        downloader.download(entry["url"], target / (asset + "_1k.gltf"), md5=entry.get("md5"), control=progress.control)
-        for rel, inc in (entry.get("include") or {}).items():
-            if not FILE.fullmatch(rel):
-                continue
-            downloader.download(inc["url"], target / rel, md5=inc.get("md5"), control=progress.control)
-        (target / ".complete").write_text("ok", encoding="utf-8")
+def acquire_people(progress):
+    """Character animations, characters and cars first: the in-game prompt is about these."""
     if not humanoid_ready():
         progress("downloading character animations", 0, 1)
         base = "https://raw.githubusercontent.com/J-Ponzo/gltf-universal-animation-library/" + HUMANOID["commit"] + "/glTF/"
@@ -122,6 +110,23 @@ def acquire(progress):
         target = root() / name
         for rel, md5 in pack["files"].items():
             downloader.download(pack["base"] + rel, target / rel, md5=md5, control=progress.control)
+        (target / ".complete").write_text("ok", encoding="utf-8")
+
+
+def acquire(progress):
+    acquire_people(progress)
+    assets = sorted(set(PROPS.values()))
+    for n, asset in enumerate(assets):
+        progress("downloading street furniture", n, len(assets))
+        if ready(asset):
+            continue
+        entry = asset_sources.poly_haven(asset)["gltf"]["1k"]["gltf"]
+        target = root() / asset
+        downloader.download(entry["url"], target / (asset + "_1k.gltf"), md5=entry.get("md5"), control=progress.control)
+        for rel, inc in (entry.get("include") or {}).items():
+            if not FILE.fullmatch(rel):
+                continue
+            downloader.download(inc["url"], target / rel, md5=inc.get("md5"), control=progress.control)
         (target / ".complete").write_text("ok", encoding="utf-8")
     progress("downloading street furniture", len(assets), len(assets))
     return {"props": len(assets), "provider": "Poly Haven", "license": "CC0"}

@@ -26,7 +26,7 @@ class ChunkStream {
   async fetch(id){
     this.pending.add(id);
     try{
-      const res=await fetch(`/api/chunk?snapshot=${this.meta.id}&id=${encodeURIComponent(id)}${this.profile.streets?"&streets=1":""}`);if(!res.ok)throw Error('Chunk unavailable');
+      const res=await fetch(`/api/chunk?snapshot=${this.meta.id}&id=${encodeURIComponent(id)}${this.profile.streets?"&streets=1":""}`);if(!res.ok){let why='';try{why=(await res.json()).error||'';}catch{}throw Error(`HTTP ${res.status}${why?': '+why:''}`);}
       const text=await res.text(),bytes=text.length*6; // conservative JS object overhead estimate
       if(!this.target.has(id))return;
       if(this.bytes+bytes>this.profile.ram_mb*1024**2){this.failed.set(id,Date.now()+5000);return;}
@@ -34,7 +34,7 @@ class ChunkStream {
       const data=JSON.parse(text);
       this.cache.set(id,{features:data.features,streets:data.streets,bytes});this.bytes+=bytes;this.publish();
       this.loads++;
-    }catch(e){this.errors++;this.failed.set(id,Date.now()+3000);}finally{this.pending.delete(id);}
+    }catch(e){this.errors++;this.lastError=`${id}: ${e.message||e}`;this.failed.set(id,Date.now()+3000);}finally{this.pending.delete(id);}
   }
   // Coalesce bursts of chunk arrivals: gameplay rebuilds collision grids on each publish.
   publish(){if(this.publishTimer)return;const run=()=>{this.publishTimer=null;this.flush();};this.publishTimer=this.publishDelay>0?setTimeout(run,this.publishDelay):(queueMicrotask(run),1);}
