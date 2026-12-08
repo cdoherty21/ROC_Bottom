@@ -14,6 +14,7 @@ import {Radio} from '/radio.js';
 import {Life} from '/life.js';
 import {Dressing, lampGlow, tickStreet} from '/street_detail.js';
 import {loadProps, hasProp, placeProps as placeScanned} from '/props3d.js';
+import {loadHumanoid, humanoidReady, makeSkinned, ClipAnimator} from '/humanoid.js';
 import {makeHuman, Animator, CONNOR} from '/connor.js';
 
 const $ = id => document.getElementById(id);
@@ -962,8 +963,15 @@ function syncChunks() {
 // Character
 
 // Connor (connor.js): jointed rig with original procedural animation.
-function makeCharacter() { const rig = makeHuman(CONNOR, {shadows: true, detail: !LOW}); rig.root.name = CONNOR.name; scene.add(rig.root); return rig; }
-const hero = makeCharacter(), heroAnim = new Animator(hero);
+// Connor starts on the procedural rig (connor.js) and switches to the skinned, clip-animated humanoid
+// (humanoid.js) as soon as it has loaded; both share one holder so positioning code does not change.
+function makeCharacter() { const holder = new THREE.Group(), rig = makeHuman(CONNOR, {shadows: true, detail: !LOW}); holder.name = CONNOR.name; holder.add(rig.root); scene.add(holder); return {root: holder, rig}; }
+const hero = makeCharacter(); let heroAnim = new Animator(hero.rig);
+function upgradeHero() {
+  if (!humanoidReady()) return;
+  const s = makeSkinned(CONNOR, {height: 1.78, shadows: !LOW});
+  hero.root.remove(hero.rig.root); hero.root.add(s.root); hero.rig = s; heroAnim = new ClipAnimator(s, {seed: 1});
+}
 const me = {x: 0, y: 0, z: 0, vz: 0, heading: 0, speed: 0, phase: 0, grounded: true, ready: false};
 const RADIUS = 0.35;
 
@@ -1229,7 +1237,7 @@ async function start() {
   if (!detail) offerDetail();
   fetch('/api/world-regions').then(r => r.ok ? r.json() : null).then(data => { if (data && window.RegionMap) {regionMap = new window.RegionMap(data);gps.map=regionMap;} else $('minimap').hidden = true; }).catch(() => { $('minimap').hidden = true; });
   await loadBuild(d);
-  await Promise.all([loadPhotographicMaterials(),loadUrbanLighting(),loadPhotoLooks(),loadProps(),
+  await Promise.all([loadPhotographicMaterials(),loadUrbanLighting(),loadPhotoLooks(),loadProps(),loadHumanoid().then(upgradeHero),
     fetch('/api/massing?snapshot='+encodeURIComponent(world.id)).then(r=>r.ok?r.json():null).then(m=>{MASSING=m?.buildings||{};}).catch(()=>{})]);
   stream = new ChunkStream(world, {radius: QUALITY.radius, max_chunks: QUALITY.max_chunks, ram_mb: QUALITY.ram_mb, publish_ms: 200, streets: true}, () => {});
   // Open-world layer: optional; the walking game runs without it if its data cannot load.

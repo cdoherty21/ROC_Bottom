@@ -13,6 +13,18 @@ STATIC route in `studio.py` and an entry in `tests/test_play3d_syntax.js`. Use t
 for Connor in game text. The updater stashes local edits, pulls, and restores them (`NAME.mine.EXT` on
 overlap).
 
+## Look, placement, buses (December 8, 2026, later)
+
+Default look = fall, "after the rain" (wet, no rain), dusk (`game_shell.js` LOOK_VERSION migrates old
+saves); bloom + film grade in `play3d.js` (not on Low). Studio's photo-material download also fetches CC0
+Poly Haven street props (`world_props.py`, served at `/api/prop/...`, drawn by `props3d.js`), the CC0
+Quaternius humanoid + clips (`humanoid.js`) and, with the saved token, Mapillary map features
+(`world_furniture.py`). Trees and street furniture are placed from evidence in `world_furniture.py`
+(Mapillary > OSM points > LiDAR crowns that are wide enough and not at a known pole); LiDAR crown width
+comes from `world_detail.py` (5th tree value). Buses: `Traffic` in `gameplay.js` (busHub = RTS Transit
+Center position from OSM, in `gameplay_liberty_pole.json` `transit`), stops, alighting and boarding.
+Poly Haven renamed texture keys in 2026 (`Diffuse`, `Rough`); `world_materials.MAPS` accepts both.
+
 ## One world, two renderers — shared world v0.9 (December 8, 2026)
 
 Read [docs/SHARED_WORLD.md](docs/SHARED_WORLD.md). `world_shared.py` resolves one document per area from the snapshot, LiDAR detail/massing, streetscape and the committed catalog `shared_world/liberty_pole.json` (looks, height corrections, landmarks, props with stable IDs, interactions, evidence labels). `browser_build.py` bakes it into versioned browser builds (`ROOT/browser-builds/`, `latest.json` only after validation, `failed.json` on failure); Studio's **Play Browser Build** opens `/play/latest` (303, no-store) in a new tab and rebuilds first when the shared hash changed. `world_export.attach_shared_world`/`write_shared_world` and `unreal_bridge` put the same document (Unreal copy) next to every Unreal export, and `tools/roc_shared_world.py` places it in Unreal under the build's own folder; **Build / Open in Unreal** opens the newest level only when its `world_hash` matches. Browser rendering: `shared3d.js` (asset recipes, instanced lamps, per-material prop batching, culling, interactions), search in `shared_search.js` (must match `world_shared.search`; `tests/shared_search_fixture.json`). Rules: never put Unreal-only data in a browser build (`for_browser`), keep IDs stable, label guesses in `evidence`, keep reference photos local (side-by-side checks are recorded in the doc), and do not claim the Unreal placement ran until it has run in Unreal. Tests: `tests/test_shared_world.py`, `node tests/test_shared_search.mjs`, `node tests/test_browser_panel.js`.

@@ -147,6 +147,29 @@ const gap = Math.hypot(c0.x - ctx.obstacles[0].x, c0.y - ctx.obstacles[0].y);
 assert.ok(c0.speed < .5 && gap > 1.5, 'stops before the obstacle, gap ' + gap.toFixed(1));
 ctx.commotion = [{x: tr.peds[0].x, y: tr.peds[0].y}]; tr.update(.1, ctx); assert.equal(tr.peds[0].state, 'flee', 'pedestrians react to commotion');
 
+// Buses: start at the hub, stop, let riders off, and waiting pedestrians walk to the door and board.
+{
+  const g2 = roadGraph([{id: 'm', highway: 'primary', points: [[-600, 0], [-300, 0], [0, 0], [300, 0], [600, 0]]}, {id: 'n', highway: 'primary', points: [[0, -600], [0, -300], [0, 0], [0, 300], [0, 600]]}]);
+  const bt = new Traffic(g2, {maxCars: 0, maxPeds: 10, busHub: {x: 0, y: 0}, maxBuses: 1, seed: 3});
+  const bctx = {player: {x: 0, y: 0}, obstacles: [], hidden: () => true, commotion: []};
+  let stops = 0, wasStop = false;
+  for (let i = 0; i < 2400; i++) {
+    bt.update(1 / 10, bctx);
+    const b = bt.buses[0];
+    if (b && b.state === 'stop' && !wasStop) {
+      stops++;
+      // Put a pedestrian on the sidewalk by the door, as if waiting at the stop.
+      bt.peds.push({id: 'wait' + i, e: b.e, s: b.s + 4, side: b.e.half + 2.2, speed: 1.3, state: 'walk', flee: 0, look: 0, ...along(b.e, b.s + 4, b.e.half + 2.2)});
+      bt.update(0, bctx);
+    }
+    wasStop = !!b && b.state === 'stop';
+  }
+  assert.equal(bt.buses.length, 1, 'one bus runs near the hub');
+  assert.ok(stops >= 2, 'the bus stops more than once, stops ' + stops);
+  assert.ok(bt.alighted >= 1, 'riders get off');
+  assert.ok(bt.boarded >= 1, 'waiting pedestrians board, boarded ' + bt.boarded);
+  assert.ok(Math.hypot(bt.buses[0].x, bt.buses[0].y) < 450, 'the bus stays around the hub');
+}
 // Weapons: fire, empty, reload; the wheel picks slots clockwise from the top.
 const ar = new Arsenal();
 assert.equal(ar.fire(), null, 'unarmed fires nothing');
@@ -157,4 +180,4 @@ for (let t = 0; t < 3; t += .1) ar.update(.1); assert.equal(ar.ammo.flash, 3, 'r
 assert.equal(wheelPick(0, -1, 3), 0); assert.equal(wheelPick(1, .6, 3), 1); assert.equal(wheelPick(-1, .6, 3), 2); assert.equal(wheelPick(.1, .1), -1);
 assert.equal(WEAPONS.length, 5); assert.equal(wheelPick(0, -1), 0); assert.equal(wheelPick(1, 0), 1); assert.equal(wheelPick(-1, -.2), 4);
 ar.equip('dart'); ar.cool = 0; assert.ok(ar.fire()); assert.equal(ar.ammo.dart, 11);
-console.log('Gameplay tests passed: follow, stay, recall around a wall, obstructed and unreachable routes, catch-up, riding, scout+fetch mission, reload without duplicate rewards, plate runner, car, traffic, weapons, wheel');
+console.log('Gameplay tests passed: buses, follow, stay, recall around a wall, obstructed and unreachable routes, catch-up, riding, scout+fetch mission, reload without duplicate rewards, plate runner, car, traffic, weapons, wheel');

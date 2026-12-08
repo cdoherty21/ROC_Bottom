@@ -42,4 +42,16 @@ def acquire(progress):
     progress("downloading photographic materials",total,total)
     import world_props
     props = world_props.acquire(progress)
-    return {"street_props": props["props"], "material_maps": done, "environment": "urban_street_01", "provider": "Poly Haven", "license": "CC0"}
+    # Street lights, hydrants, benches, bins, poles and signals that Mapillary detected in street photos
+    # (positions only). Needs the saved Mapillary token; refreshed every 30 days; skipped without a token.
+    mapped = None
+    try:
+        import time
+        import world_detail
+        import world_furniture
+        cache = world_furniture.cache_path()
+        if not cache.is_file() or time.time() - cache.stat().st_mtime > 30 * 86400:
+            mapped = world_furniture.fetch_mapillary(world_detail.AREAS['downtown']['bbox'], progress)
+    except Exception as exc:  # noqa: BLE001 - photo materials are still useful without Mapillary
+        mapped = 'skipped: ' + str(exc)[:160]
+    return {"street_props": props["props"], "mapillary_features": mapped, "material_maps": done, "environment": "urban_street_01", "provider": "Poly Haven", "license": "CC0"}

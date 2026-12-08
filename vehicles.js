@@ -74,6 +74,18 @@ export const KINDS = {
       const blade = new THREE.Mesh(new THREE.BoxGeometry(3.2, .9, .2), mat('blade', () => new THREE.MeshStandardMaterial({color: 0xd8d8d8, metalness: .7, roughness: .4}))); blade.position.set(0, .55, 3.55); blade.rotation.y = .25; blade.castShadow = true; g.add(blade);
       const bar = new THREE.Mesh(new THREE.BoxGeometry(1.2, .12, .3), mat('amber', () => new THREE.MeshStandardMaterial({color: 0xffa21a, emissive: 0xff8a00, emissiveIntensity: .9}))); bar.position.set(0, 2.7, 1.7); g.add(bar);
     }},
+  // City bus (12 m, low floor). Parody livery; doors on the right (curb) side, front and middle.
+  bus: {name: 'ROC Transit bus', len: 12.2, width: 2.55, wheelR: .5, axles: [3.9, -3.3], color: 0xf4f2ec,
+    profile: [[-6.1, .42], [6.1, .42], [6.12, 1.0], [6.05, 2.9], [5.8, 3.1], [-6.0, 3.1], [-6.12, 2.9], [-6.12, 1.0]],
+    cabin: [[6.0, 1.15], [5.95, 2.75], [-5.7, 2.8], [-5.9, 1.2]],
+    extras(g) {
+      const band = new THREE.Mesh(new THREE.BoxGeometry(2.58, .32, 12.1), mat('busband', () => new THREE.MeshStandardMaterial({color: 0x1d5fa8, roughness: .5}))); band.position.set(0, .82, 0); g.add(band);
+      const t = signTexture(['ROC TRANSIT', 'Running late since 1969.'], '#1d5fa8', '#ffffff');
+      for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(4.6, .5), new THREE.MeshStandardMaterial({map: t, roughness: .6})); p.position.set(s * 1.29, 3.05 - .32, -1.4); p.rotation.y = s * Math.PI / 2; g.add(p); }
+      const dest = new THREE.Mesh(new THREE.PlaneGeometry(1.9, .3), new THREE.MeshStandardMaterial({map: signTexture(['TRANSIT CENTER'], '#111', '#ffb31a'), emissive: 0xffffff, emissiveMap: signTexture(['TRANSIT CENTER'], '#111', '#ffb31a'), emissiveIntensity: .8})); dest.position.set(0, 2.88, 6.13); g.add(dest);
+      const doorM = mat('busdoor', () => new THREE.MeshStandardMaterial({color: 0x1a2630, metalness: .3, roughness: .2}));
+      for (const z of [4.9, .2]) { const d = new THREE.Mesh(new THREE.BoxGeometry(.04, 2.2, 1.2), doorM); d.position.set(-1.29, 1.55, z); g.add(d); } // local -x is the curb side
+    }},
 };
 export const TRAFFIC_MIX = ['sedan', 'sedan', 'hatch', 'suv', 'suv', 'pickup', 'taxi', 'van', 'sedan', 'hatch'];
 

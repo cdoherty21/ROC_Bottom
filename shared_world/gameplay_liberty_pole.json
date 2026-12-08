@@ -1,7 +1,9 @@
 {
  "version": 1,
  "area": "liberty-pole",
- "player": {"name": "Connor"},
+ "player": {
+  "name": "Connor"
+ },
  "note": "Gameplay data for the Liberty Pole slice, shared by every renderer. Positions are game metres (x east, y north) and are snapped to the nearest walkable or drivable point at run time. All characters, businesses and ads are original parody; nothing here is a real business or endorsement.",
  "companion": {
   "id": "roc.companion.ringo",
@@ -288,5 +290,15 @@
     "Set the season to Spring in Settings and the trees downtown remember."
    ]
   }
- ]
+ ],
+ "transit": {
+  "name": "ROC Transit Center",
+  "x": -974,
+  "y": 623,
+  "evidence": "Position of the RTS Transit Center building on Saint Paul Street (OpenStreetMap way 298002688). Bus loops and stops are game estimates, not real RTS routes.",
+  "lines": [
+   "Next bus: whenever it feels like it.",
+   "Exact change appreciated. Exact patience required."
+  ]
+ }
 }

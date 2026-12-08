@@ -4,6 +4,7 @@
 // gameplay.js and data from shared_world/gameplay_liberty_pole.json; this file only draws and wires input.
 import * as THREE from '/vendor/three.module.min.js';
 import {makeHuman, Animator} from '/connor.js';
+import {humanoidReady, makeSkinned, ClipAnimator} from '/humanoid.js';
 import {vehicleModel, TRAFFIC_MIX} from '/vehicles.js';
 import {Nav, Companion, Missions, stepCar, carCorners, roadGraph, Traffic, Arsenal, wheelPick, WEAPONS, DRIVABLE, ROAD_HALF, CAR} from '/gameplay.js';
 
@@ -80,8 +81,13 @@ const PANTS = [0x2a2a30, 0x33455e, 0x4a4036, 0x1d2b3a, 0x5a5a5a, 0x3a2f2a];
 function pedModel(i) {
   const look = {hoodie: PED_COLORS[i % PED_COLORS.length], jeans: PANTS[(i * 5) % PANTS.length], skin: SKINS[(i * 7) % SKINS.length],
     hair: HAIRS[(i * 3) % HAIRS.length], shoe: 0x1d1d1f, sole: i % 3 ? 0x2a2a2a : 0xeeeeee};
+  const s = .92 + (i * 37 % 17) / 100; // heights vary about 1.65-1.9 m
+  if (humanoidReady()) { // skinned humanoid with real clips (humanoid.js) when downloaded
+    const rig = makeSkinned(look, {height: 1.78 * s, shadows: false}), g = new THREE.Group(); g.add(rig.root);
+    g.userData.anim = new ClipAnimator(rig, {seed: i * 1.7 + 1}); return g;
+  }
   const rig = makeHuman(look, {shadows: false, detail: false}), g = rig.root;
-  const s = .92 + (i * 37 % 17) / 100; g.scale.set(s, s, s); // heights vary about 1.65-1.9 m
+  g.scale.set(s, s, s);
   g.userData.anim = new Animator(rig, {seed: i * 1.7 + 1, walk: 1.3, run: 4.8});
   return g;
 }
@@ -144,7 +150,24 @@ export function createOpenWorld(api) {
     }
     return best;
   };
-  const traffic = new Traffic(graph, LOW ? {maxCars: 4, maxPeds: 6} : {maxCars: 10, maxPeds: 14});
+  const busHub = DATA.transit ? {x: DATA.transit.x, y: DATA.transit.y} : null;
+  const traffic = new Traffic(graph, LOW ? {maxCars: 4, maxPeds: 6, busHub, maxBuses: 1} : {maxCars: 10, maxPeds: 14, busHub, maxBuses: 2});
+  // Transit Center sign on the street in front of the real building (the building itself comes from OSM).
+  if (busHub) {
+    let best = null;
+    for (const e of graph.edges) for (const [x, y] of e.pts) { const d = Math.hypot(x - busHub.x, y - busHub.y); if (!best || d < best.d) best = {d, x, y, half: e.half}; }
+    if (best) {
+      const L = best.d || 1, sx = best.x + (busHub.x - best.x) / L * (best.half + 2.6), sy = best.y + (busHub.y - best.y) / L * (best.half + 2.6);
+      const c = document.createElement('canvas'); c.width = 512; c.height = 192; const g = c.getContext('2d');
+      g.fillStyle = '#1d5fa8'; g.fillRect(0, 0, 512, 192); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = 'bold 60px system-ui, sans-serif'; g.fillText('ROC TRANSIT', 256, 80);
+      g.font = '34px system-ui, sans-serif'; g.fillText('CENTER · ALL ROUTES', 256, 140); g.font = 'italic 22px system-ui, sans-serif'; g.fillText(DATA.transit.lines?.[0] || '', 256, 178, 480);
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      const sign = new THREE.Group();
+      const board = new THREE.Mesh(new THREE.BoxGeometry(2.4, .9, .08), [0, 0, 0, 0, 1, 1].map(k => k ? new THREE.MeshStandardMaterial({map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: .35}) : new THREE.MeshStandardMaterial({color: 0x222}))); board.position.y = 2.9;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, 2.6, 8), new THREE.MeshStandardMaterial({color: 0x333, metalness: .6, roughness: .4})); post.position.y = 1.3;
+      sign.add(board, post); sign.position.copy(V3(sx, sy, groundAt(sx, sy))); sign.rotation.y = Math.atan2(busHub.x - best.x, -(busHub.y - best.y)) + Math.PI; root.add(sign);
+    }
+  }
 
   // --- Ringo
   const ringoMesh = ringoModel(); root.add(ringoMesh);
@@ -313,7 +336,7 @@ export function createOpenWorld(api) {
     if (tc) {
       traffic.cars.splice(traffic.cars.indexOf(tc), 1);
       Object.assign(car, {x: tc.x, y: tc.y, heading: tc.heading, speed: 0, steer: 0, placed: true});
-      setCarBody(TRAFFIC_MIX[idNum(tc.id) % TRAFFIC_MIX.length], carColors[tc.color]);
+      setCarBody(tc.kind || TRAFFIC_MIX[idNum(tc.id) % TRAFFIC_MIX.length], carColors[tc.color]);
       const grumbles = ['"Only in Rochester." The driver hands over the keys and walks off toward the grocery store.', '"It\'s a lease anyway." The driver shrugs and leaves.',
         '"Bring it back with a full tank and no cat hair." Too late for the cat hair.', '"Fine. FINE. I was going to get frozen custard anyway."'];
       say([`Connor borrows the ${carMesh.userData.name}.`, grumbles[idNum(tc.id) % grumbles.length]], 7);
@@ -506,7 +529,7 @@ export function createOpenWorld(api) {
       traffic.update(dt, {player: {x: me.x, y: me.y}, obstacles, hidden, commotion: [...commotion, ...scared], blocked: walkBlocked});
       const live = new Set();
       for (const c of traffic.cars) {
-        live.add(c.id); const m = meshFor(carPool, c.id, () => vehicleModel(TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length], carColors[c.color]));
+        live.add(c.id); const m = meshFor(carPool, c.id, () => vehicleModel(c.kind || TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length], carColors[c.color]));
         m.position.copy(V3(c.x, c.y, groundAt(c.x, c.y))); m.rotation.y = c.heading + Math.PI / 2; m.visible = true;
         if (Math.hypot(c.x - me.x, c.y - me.y) < 60) for (const w of m.userData.wheels) w.rotation.x += c.speed * dt / .34;
       }
@@ -514,7 +537,7 @@ export function createOpenWorld(api) {
         live.add(p.id); const m = meshFor(pedPool, p.id, () => pedModel(p.look));
         const d = Math.hypot(p.x - me.x, p.y - me.y);
         m.visible = d < 130; m.position.copy(V3(p.x, p.y, walkGroundAt(p.x, p.y))); m.rotation.y = p.heading - Math.PI / 2;
-        if (d < 70) m.userData.anim.update(dt, {speed: p.state === 'wait' ? 0 : p.state === 'flee' ? 4.5 : 1.3, grounded: true, vz: 0, heading: p.heading});
+        if (d < 70) m.userData.anim.update(dt, {speed: p.state === 'wait' ? 0 : p.state === 'flee' ? 4.5 : p.state === 'board' ? 1.7 : 1.3, grounded: true, vz: 0, heading: p.heading});
       });
       for (const pool of [carPool, pedPool]) for (const [id, m] of pool) if (!live.has(id)) { root.remove(m); pool.delete(id); }
       updateRoute();

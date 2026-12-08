@@ -1,5 +1,16 @@
 # Character animation (browser build)
 
+**Current (December 8, 2026): skinned humanoid with real animation clips.** `humanoid.js` loads the
+"Universal Animation Library" by Quaternius (CC0 1.0: free for commercial use, no attribution required;
+we credit it anyway). ROC Studio downloads it with the photo materials (`world_props.py`, pinned glTF copy).
+Connor and every pedestrian share the one model; clothing colours are painted per body region from the
+skin weights. `ClipAnimator` is our own blend logic: idle / walk / jog / sprint weighted by speed, cycles
+kept in phase and played at the character's real speed (no foot sliding), jump start / airborne / landing,
+swimming, aiming, a hit reaction when running into something, and riders walking to bus doors. No clips
+from any commercial game are used. The procedural rig below remains the fallback when the library is not
+downloaded.
+
+
 Connor (the player) and every pedestrian use one jointed rig and one animator: `connor.js`.
 All motion is original and generated in code; no animation clips from any game are copied or
 imported. We studied the principles behind good third-person movement and wrote our own:

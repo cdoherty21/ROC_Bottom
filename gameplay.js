@@ -377,9 +377,43 @@ export function along(e, s, off = 0) {
 }
 
 export class Traffic {
-  constructor(graph, {maxCars = 10, maxPeds = 16, seed = 7} = {}) {
+  // busHub {x, y}: the bus station. Buses start there, loop through nearby streets, stop every few hundred
+  // metres (and at the hub) to let pedestrians off and on, and turn back toward the hub when far away.
+  constructor(graph, {maxCars = 10, maxPeds = 16, seed = 7, busHub = null, maxBuses = 2} = {}) {
+    this.busHub = busHub; this.maxBuses = maxBuses; this.boarded = 0; this.alighted = 0;
     this.g = graph; this.maxCars = maxCars; this.maxPeds = maxPeds; this.cars = []; this.peds = []; this.nextId = 1;
     let s = seed; this.rand = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  }
+  get g() { return this._g; }
+  set g(graph) { // the road graph grows as chunks stream in: recompute the edges arriving at the bus hub
+    this._g = graph; const H = this.busHub;
+    this.hubEdges = H ? graph.edges.filter(e => e.len > 25 && Math.hypot(e.pts.at(-1)[0] - H.x, e.pts.at(-1)[1] - H.y) < 90) : [];
+  }
+  get buses() { return this.cars.filter(c => c.bus); }
+  // Bus: pick the next edge, turning toward the hub once more than 320 m from it.
+  busEdge(e) {
+    const out = e.to.out.filter(n => n.to !== e.from || e.to.out.length === 1); if (!out.length) return null;
+    const H = this.busHub, far = Math.hypot(e.to.x - H.x, e.to.y - H.y) > 320;
+    if (!far) return out[Math.floor(this.rand() * out.length)];
+    return out.reduce((b, n) => Math.hypot(n.to.x - H.x, n.to.y - H.y) < Math.hypot(b.to.x - H.x, b.to.y - H.y) ? n : b);
+  }
+  busStop(c) {
+    c.state = 'stop'; c.dwell = 7; c.toStop = 230 + this.rand() * 140;
+    const door = along(c.e, c.s, c.e.half + 1.6); c.door = {x: door.x, y: door.y};
+    // Riders step off onto the sidewalk.
+    const off = c.atHub ? 2 + Math.floor(this.rand() * 3) : Math.floor(this.rand() * 3);
+    for (let i = 0; i < off && this.peds.length < this.maxPeds + 4; i++) {
+      const sd = c.e.half + 2.2, q = along(c.e, Math.max(0, c.s - i * .8), sd);
+      this.peds.push({id: 'ped' + this.nextId++, e: c.e, s: Math.max(0, c.s - i * .8), side: sd, speed: 1.2 + this.rand() * .5, state: 'walk', flee: 0, look: Math.floor(this.rand() * 8), ...q, fromBus: c.id});
+      this.alighted++;
+    }
+    // At the hub, a few people are already waiting on the platform.
+    if (c.atHub) for (let i = 0, n = 1 + Math.floor(this.rand() * 3); i < n; i++) {
+      const s = Math.min(c.e.len, c.s + 5 + i * 2.5), q = along(c.e, s, c.e.half + 2.6);
+      this.peds.push({id: 'ped' + this.nextId++, e: c.e, s, side: c.e.half + 2.2, speed: 1.3, state: 'board', bus: c.id, flee: 0, look: Math.floor(this.rand() * 8), ...q});
+    }
+    // Waiting pedestrians nearby walk to the door.
+    for (const p of this.peds) if (p.state === 'walk' && !p.fromBus && Math.hypot(p.x - c.door.x, p.y - c.door.y) < 22 && this.rand() < .7) { p.state = 'board'; p.bus = c.id; }
   }
   // A random point on a road between minD and maxD from `near`: {e, s} or null.
   pickSpot(near, minD, maxD) {
@@ -398,9 +432,13 @@ export class Traffic {
   update(dt, ctx) {
     const P = ctx.player;
     // Spawn out of view, despawn far away: populations stay capped around the player.
-    this.cars = this.cars.filter(c => Math.hypot(c.x - P.x, c.y - P.y) < 260);
+    this.cars = this.cars.filter(c => Math.hypot(c.x - P.x, c.y - P.y) < (c.bus ? 420 : 260));
+    if (this.busHub && this.buses.length < this.maxBuses && Math.hypot(P.x - this.busHub.x, P.y - this.busHub.y) < 700 && this.hubEdges.length) {
+      const e = this.hubEdges[Math.floor(this.rand() * this.hubEdges.length)], s = Math.max(0, e.len - 30), p = along(e, s, e.oneway ? 0 : 1.8);
+      if (!this.cars.some(c => Math.hypot(c.x - p.x, c.y - p.y) < 16)) this.cars.push({id: 'bus' + this.nextId++, bus: true, kind: 'bus', e, s, speed: 0, wait: 0, ...p, color: 0, state: 'drive', toStop: 20, riders: 6, dwell: 0});
+    }
     this.peds = this.peds.filter(p => Math.hypot(p.x - P.x, p.y - P.y) < 170);
-    for (let tries = 0; this.cars.length < this.maxCars && tries < 3; tries++) {
+    for (let tries = 0; this.cars.filter(c => !c.bus).length < this.maxCars && tries < 3; tries++) {
       const spot = this.pickSpot(P, 45, 200); if (!spot) continue;
       const {e, s} = spot, p = along(e, s, e.oneway ? 0 : 1.8);
       if (!ctx.hidden(p.x, p.y) || this.cars.some(c => Math.hypot(c.x - p.x, c.y - p.y) < 12)) continue;
@@ -412,7 +450,7 @@ export class Traffic {
       if (!ctx.hidden(p.x, p.y) || (ctx.blocked && ctx.blocked(p.x, p.y))) continue;
       this.peds.push({id: 'ped' + this.nextId++, e, s, side, speed: 1.2 + this.rand() * .5, state: 'walk', flee: 0, look: Math.floor(this.rand() * 8), ...p});
     }
-    const obstacles = [...ctx.obstacles, ...this.peds.map(p => ({x: p.x, y: p.y, r: .4})), ...this.cars.map(c => ({x: c.x, y: c.y, r: 1.6, id: c.id}))];
+    const obstacles = [...ctx.obstacles, ...this.peds.map(p => ({x: p.x, y: p.y, r: .4})), ...this.cars.map(c => ({x: c.x, y: c.y, r: c.bus ? 3 : 1.6, id: c.id}))];
     for (const c of this.cars) {
       // Look ahead along the lane: stop for anything in a 2.4 m corridor up to 10 m ahead.
       const ahead = 3 + Math.max(4, c.speed * 1.4), fx = Math.cos(c.heading), fy = Math.sin(c.heading);
@@ -422,14 +460,26 @@ export class Traffic {
         const dx = o.x - c.x, dy = o.y - c.y, f = dx * fx + dy * fy, side = Math.abs(-dx * fy + dy * fx);
         if (f > 1 && f < ahead + 2.5 && side < 1.2 + (o.r || 0)) block = Math.min(block, f - (o.r || 0));
       }
-      const want = block < Infinity ? Math.max(0, (block - 4) * 1.2) : c.e.speed;
+      if (c.bus && c.state === 'stop') { // doors open: wait, then pull away
+        c.speed = Math.max(0, c.speed - 9 * dt); c.dwell -= dt;
+        if (c.dwell <= 0 && !this.peds.some(p => p.state === 'board' && p.bus === c.id && Math.hypot(p.x - c.door.x, p.y - c.door.y) < 6)) { c.state = 'drive'; c.atHub = false; }
+        continue;
+      }
+      if (c.bus) {
+        const nearHub = Math.hypot(c.x - this.busHub.x, c.y - this.busHub.y) < 70;
+        c.toStop -= c.speed * dt;
+        if (nearHub && !c.servedHub) { c.servedHub = true; c.atHub = true; c.toStop = 0; }
+        if (!nearHub) c.servedHub = false;
+        if (c.toStop <= 0 && c.speed < 6 && c.s > 12 && c.s < c.e.len - 15) { this.busStop(c); continue; }
+      }
+      const want = block < Infinity ? Math.max(0, (block - (c.bus ? 7 : 4)) * 1.2) : c.bus ? Math.min(c.e.speed, c.toStop < 25 ? 4 : 11) : c.e.speed;
       c.speed += Math.max(-9 * dt, Math.min(3 * dt, Math.min(want, c.e.speed) - c.speed));
       c.wait = c.speed < .2 ? c.wait + dt : 0;
       c.s += c.speed * dt;
-      if (c.s >= c.e.len) { const n = this.nextEdge(c.e); if (!n) { c.gone = true; continue; } c.s -= c.e.len; c.e = n; }
+      if (c.s >= c.e.len) { const n = c.bus ? this.busEdge(c.e) : this.nextEdge(c.e); if (!n) { c.gone = true; continue; } c.s -= c.e.len; c.e = n; }
       Object.assign(c, along(c.e, c.s, c.e.oneway ? 0 : 1.8));
       // No pile-ups: a car stuck for a long time quietly leaves when nobody is looking.
-      if (c.wait > 9 && ctx.hidden(c.x, c.y)) c.gone = true;
+      if (c.wait > (c.bus ? 30 : 9) && ctx.hidden(c.x, c.y)) c.gone = true;
     }
     this.cars = this.cars.filter(c => !c.gone);
     for (const p of this.peds) {
@@ -443,6 +493,14 @@ export class Traffic {
         if (p.flee <= 0) { p.state = 'walk'; p.s = Math.max(0, Math.min(p.e.len, p.s)); Object.assign(p, along(p.e, p.s, p.side)); }
         continue;
       }
+      if (p.state === 'board') { // walking to an open bus door
+        const b = this.cars.find(c => c.id === p.bus);
+        if (!b || b.state !== 'stop') { p.state = 'walk'; p.bus = null; Object.assign(p, along(p.e, p.s, p.side)); continue; }
+        const dx = b.door.x - p.x, dy = b.door.y - p.y, L = Math.hypot(dx, dy);
+        if (L < .8) { p.gone = true; b.riders++; this.boarded++; continue; }
+        p.heading = Math.atan2(dy, dx); p.x += dx / L * Math.min(L, 1.7 * dt); p.y += dy / L * Math.min(L, 1.7 * dt);
+        continue;
+      }
       if (p.state === 'wait') { // at the kerb: cross when no car is close to the corner
         const node = p.e.to, busy = this.cars.some(c => Math.hypot(c.x - node.x, c.y - node.y) < 16 && c.speed > .5);
         if (!busy) { p.state = 'walk'; const n = this.nextEdge(p.e); if (n) { p.e = n; p.s = 0; } else p.s = 0; }
@@ -452,6 +510,7 @@ export class Traffic {
       if (p.s >= p.e.len - p.side) { p.state = 'wait'; continue; }
       Object.assign(p, along(p.e, p.s, p.side));
     }
+    this.peds = this.peds.filter(p => !p.gone);
   }
 }
 
