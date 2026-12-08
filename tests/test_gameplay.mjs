@@ -154,6 +154,7 @@ ar.equip('flash'); ar.cool = 0;
 let shots = 0; for (let t = 0; t < 3; t += .1) { ar.update(.1); if (ar.fire()) shots++; }
 assert.equal(shots, 3); assert.ok(ar.reloading > 0 || ar.ammo.flash === 3);
 for (let t = 0; t < 3; t += .1) ar.update(.1); assert.equal(ar.ammo.flash, 3, 'reloaded');
-assert.equal(wheelPick(0, -1), 0); assert.equal(wheelPick(1, .6), 1); assert.equal(wheelPick(-1, .6), 2); assert.equal(wheelPick(.1, .1), -1);
-assert.equal(WEAPONS.length, 3);
+assert.equal(wheelPick(0, -1, 3), 0); assert.equal(wheelPick(1, .6, 3), 1); assert.equal(wheelPick(-1, .6, 3), 2); assert.equal(wheelPick(.1, .1), -1);
+assert.equal(WEAPONS.length, 5); assert.equal(wheelPick(0, -1), 0); assert.equal(wheelPick(1, 0), 1); assert.equal(wheelPick(-1, -.2), 4);
+ar.equip('dart'); ar.cool = 0; assert.ok(ar.fire()); assert.equal(ar.ammo.dart, 11);
 console.log('Gameplay tests passed: follow, stay, recall around a wall, obstructed and unreachable routes, catch-up, riding, scout+fetch mission, reload without duplicate rewards, plate runner, car, traffic, weapons, wheel');

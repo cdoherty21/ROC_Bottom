@@ -462,6 +462,8 @@ export const WEAPONS = [
   {id: 'unarmed', label: 'Unarmed', note: 'Hands free. Pets Ringo.'},
   {id: 'snowball', label: 'Lake-Effect Launcher', note: 'Lobs packed snowballs. 6 per load, arcs, splats.', mag: 6, reload: 1.6, rate: .45, speed: 24, kind: 'projectile'},
   {id: 'flash', label: 'Flashbulb Camera', note: 'Short-range dazzle in a cone. 3 bulbs, quick to swap.', mag: 3, reload: 2.4, rate: .8, range: 14, cone: .35, kind: 'cone'},
+  {id: 'dart', label: 'Foam Dart Pistol', note: 'Point and click. 12 darts, quick reload. Mostly embarrassing to be hit by.', mag: 12, reload: 1.2, rate: .18, range: 60, kind: 'hitscan'},
+  {id: 'paint', label: 'Paintball Marker', note: 'Fast, flat paintballs; 20 per hopper. Leaves art behind.', mag: 20, reload: 2.0, rate: .12, speed: 55, kind: 'projectile', paint: true},
 ];
 export class Arsenal {
   constructor() { this.current = 'unarmed'; this.ammo = Object.fromEntries(WEAPONS.map(w => [w.id, w.mag || 0])); this.cool = 0; this.reloading = 0; }

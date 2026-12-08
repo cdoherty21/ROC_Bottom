@@ -2,6 +2,17 @@
 
 **Current owner direction (December 3, 2026): Mapillary-guided asset-first Unreal playtest.** Use existing, licensed local Unreal assets ranked using cached Mapillary facade pixels when available to approximate Rochester architecture while retaining mapped roads, footprints, terrain, collision and the Liberty Pole spawn. Prefer evidence and custom landmarks; never describe a heuristic match as a verified photograph. The photographic workflow is optional refinement, not a prerequisite for the approximate native playtest. See [asset matching](docs/UNREAL_ASSET_MATCHING.md). Genesee River water, High Falls, swimming and the Pont de Rennes route to the Brew House are LiDAR/OSM estimates: see [water and bridges](docs/WATER_AND_BRIDGES.md). Streetscape (granite curbs, City Sample street-surface textures, repeated street lights, trees kept off the carriageway by `world_trees.py`, optional library street lights/trees via `tools/roc_streetscape.py`) is described there too.
 
+## Game layer (December 8, 2026)
+
+`/` opens the game (start menu, `game_shell.js`); the Studio is at `/studio`. Player character
+**Connor** and pedestrians: `connor.js` (original procedural animation, see docs/ANIMATION.md; never
+import or copy animation clips from other games). Vehicles `vehicles.js`, weather/seasons/night
+`weather.js`, street detail (lamps, storefronts, fire escapes) `street_detail.js`, radio `radio.js`,
+wildlife `life.js`, missions/weapons `gameplay.js` + `open_world.js`. Every new browser module needs a
+STATIC route in `studio.py` and an entry in `tests/test_play3d_syntax.js`. Use they/them or the name
+for Connor in game text. The updater stashes local edits, pulls, and restores them (`NAME.mine.EXT` on
+overlap).
+
 ## One world, two renderers — shared world v0.9 (December 8, 2026)
 
 Read [docs/SHARED_WORLD.md](docs/SHARED_WORLD.md). `world_shared.py` resolves one document per area from the snapshot, LiDAR detail/massing, streetscape and the committed catalog `shared_world/liberty_pole.json` (looks, height corrections, landmarks, props with stable IDs, interactions, evidence labels). `browser_build.py` bakes it into versioned browser builds (`ROOT/browser-builds/`, `latest.json` only after validation, `failed.json` on failure); Studio's **Play Browser Build** opens `/play/latest` (303, no-store) in a new tab and rebuilds first when the shared hash changed. `world_export.attach_shared_world`/`write_shared_world` and `unreal_bridge` put the same document (Unreal copy) next to every Unreal export, and `tools/roc_shared_world.py` places it in Unreal under the build's own folder; **Build / Open in Unreal** opens the newest level only when its `world_hash` matches. Browser rendering: `shared3d.js` (asset recipes, instanced lamps, per-material prop batching, culling, interactions), search in `shared_search.js` (must match `world_shared.search`; `tests/shared_search_fixture.json`). Rules: never put Unreal-only data in a browser build (`for_browser`), keep IDs stable, label guesses in `evidence`, keep reference photos local (side-by-side checks are recorded in the doc), and do not claim the Unreal placement ran until it has run in Unreal. Tests: `tests/test_shared_world.py`, `node tests/test_shared_search.mjs`, `node tests/test_browser_panel.js`.

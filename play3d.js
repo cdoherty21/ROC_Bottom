@@ -12,6 +12,7 @@ import {Weather, SNOW} from '/weather.js';
 import {Radio} from '/radio.js';
 import {Life} from '/life.js';
 import {Dressing, lampGlow, tickStreet} from '/street_detail.js';
+import {makeHuman, Animator, CONNOR} from '/connor.js';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -922,31 +923,9 @@ function syncChunks() {
 // ---------------------------------------------------------------------------
 // Character
 
-function makeCharacter() {
-  const skin = new THREE.MeshStandardMaterial({color: 0xc99a78, roughness: 0.8});
-  const shirt = new THREE.MeshStandardMaterial({color: 0x2f6f5e, roughness: 0.85}); // ROC Bottom green
-  const pants = new THREE.MeshStandardMaterial({color: 0x2c3442, roughness: 0.9});
-  const shoe = new THREE.MeshStandardMaterial({color: 0x1d1d1f, roughness: 0.6});
-  const hair = new THREE.MeshStandardMaterial({color: 0x3a2a1d, roughness: 0.9});
-  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const part = (geo, mat, x, y, z, parent = body) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
-  const limb = (x, y, len, w, mat, footMat) => {
-    const pivot = new THREE.Group(); pivot.position.set(x, y, 0); body.add(pivot);
-    const geo = new THREE.CapsuleGeometry(w, len - 2 * w, 4, 8); geo.translate(0, -len / 2, 0); part(geo, mat, 0, 0, 0, pivot);
-    if (footMat) part(new THREE.BoxGeometry(0.13, 0.08, 0.26), footMat, 0, -len + 0.02, -0.06, pivot);
-    return pivot;
-  };
-  part(new THREE.CapsuleGeometry(0.2, 0.42, 4, 10), shirt, 0, 1.22, 0).scale.set(1.08, 1, 0.68);
-  part(new THREE.CylinderGeometry(0.06, 0.07, 0.1, 8), skin, 0, 1.56, 0);
-  part(new THREE.SphereGeometry(0.12, 16, 12), skin, 0, 1.7, 0);
-  part(new THREE.SphereGeometry(0.125, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), hair, 0, 1.72, 0.01);
-  const legL = limb(-0.1, 0.9, 0.9, 0.075, pants, shoe), legR = limb(0.1, 0.9, 0.9, 0.075, pants, shoe);
-  const armL = limb(-0.29, 1.45, 0.68, 0.055, shirt), armR = limb(0.29, 1.45, 0.68, 0.055, shirt);
-  part(new THREE.SphereGeometry(0.055, 8, 6), skin, 0, -0.68, 0, armL); part(new THREE.SphereGeometry(0.055, 8, 6), skin, 0, -0.68, 0, armR);
-  scene.add(root);
-  return {root, body, legL, legR, armL, armR};
-}
-const hero = makeCharacter();
+// Connor (connor.js): jointed rig with original procedural animation.
+function makeCharacter() { const rig = makeHuman(CONNOR, {shadows: true, detail: !LOW}); rig.root.name = CONNOR.name; scene.add(rig.root); return rig; }
+const hero = makeCharacter(), heroAnim = new Animator(hero);
 const me = {x: 0, y: 0, z: 0, vz: 0, heading: 0, speed: 0, phase: 0, grounded: true, ready: false};
 const RADIUS = 0.35;
 
@@ -1044,7 +1023,8 @@ function update(dt) {
   if (me.swimming && !me.wasSwimming && me.vz < -3.5) hydroFx.splash(me.x, me.y, water.level, Math.min(2.5, -me.vz / 6));
   me.wasSwimming = me.swimming;
   const target = mag * (me.swimming ? (run ? Water.SWIM.sprint : Water.SWIM.speed) : run ? 6.2 : 2.1);
-  me.speed += (target - me.speed) * Math.min(1, dt * 8);
+  me.speed += (target - me.speed) * Math.min(1, dt * (target > me.speed ? 6 : 9)); // a little weight on starts
+  const x0 = me.x, y0 = me.y;
   if (mag > 0.05) {
     // Camera-relative movement: forward is where the camera looks.
     const fwd = [-Math.sin(cam.yaw), Math.cos(cam.yaw)], right = [Math.cos(cam.yaw), Math.sin(cam.yaw)];
@@ -1073,20 +1053,12 @@ function update(dt) {
   }
   const g = walkGroundAt(me.x, me.y, me.z);
   if (me.z <= g) { if (me.vz < -9 && !me.swimming) hydroFx.sound(.15); me.z = g; me.vz = 0; me.grounded = !me.swimming; }
-  // Animation: walk cycle scaled by speed.
-  me.phase += dt * me.speed * 2.6;
-  const swing = Math.sin(me.phase) * Math.min(0.9, me.speed * 0.17);
-  hero.legL.rotation.x = swing; hero.legR.rotation.x = -swing; hero.armL.rotation.x = -swing * 0.8; hero.armR.rotation.x = swing * 0.8;
-  hero.body.position.y = Math.abs(Math.cos(me.phase)) * Math.min(0.06, me.speed * 0.012) + (me.speed < 0.1 ? Math.sin(performance.now() / 700) * 0.006 : 0);
-  hero.root.position.set(me.x, me.z, -me.y);
+  // Animation (connor.js): gait, balance, idle, air, landing, swimming and stumbles.
+  const moved = Math.hypot(me.x - x0, me.y - y0);
+  heroAnim.update(dt, {speed: me.speed, grounded: me.grounded, vz: me.vz, swimming: me.swimming, heading: me.heading,
+    blocked: mag > .3 && moved < me.speed * dt * .3, aiming: !!OW?.aiming});
+  hero.root.position.set(me.x, me.swimming ? water.level - .25 : me.z, -me.y);
   hero.root.rotation.y = me.heading - Math.PI / 2;
-  if (me.swimming) { // front crawl, lying in the water with the head out
-    const t = performance.now() / 1000 * (1.6 + me.speed);
-    hero.root.rotation.order = 'YXZ'; hero.root.rotation.x = 0; hero.root.rotation.z = -1.15;
-    hero.root.position.y = water.level - .55;
-    hero.armL.rotation.x = t * 2 % (Math.PI * 2); hero.armR.rotation.x = (t * 2 + Math.PI) % (Math.PI * 2);
-    hero.legL.rotation.x = Math.sin(t * 6) * .35; hero.legR.rotation.x = -Math.sin(t * 6) * .35;
-  } else hero.root.rotation.z = 0;
 }
 
 // Fixed street-level camera for matched-view comparisons with reference photos (roc3d.setView).

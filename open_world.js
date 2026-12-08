@@ -3,6 +3,8 @@
 // ads, the white-hot token mission and Plate Runner, and the purple GPS line on the street. Rules come from
 // gameplay.js and data from shared_world/gameplay_liberty_pole.json; this file only draws and wires input.
 import * as THREE from '/vendor/three.module.min.js';
+import {makeHuman, Animator} from '/connor.js';
+import {vehicleModel, TRAFFIC_MIX} from '/vehicles.js';
 import {Nav, Companion, Missions, stepCar, carCorners, roadGraph, Traffic, Arsenal, wheelPick, WEAPONS, DRIVABLE, ROAD_HALF, CAR} from '/gameplay.js';
 
 const $ = id => document.getElementById(id);
@@ -70,29 +72,17 @@ function animateRingo(m, anim, speed, dt) {
   tail.forEach((s, i) => { s.rotation.y = Math.sin(t * (f ? 6 : 1.6) - i * .6) * swish * (i + 1) / 6; s.rotation.x = i ? (sit ? -.05 : -.25 - (f ? .1 : 0)) : (sit ? -1.5 : f ? -.6 : -1.1); });
 }
 
-function carModel(color) {
-  const g = new THREE.Group(), paint = mat(color, {roughness: .32, metalness: .35}), glass = mat(0x1e2a33, {roughness: .1, metalness: .5}), black = mat(0x151515, {roughness: .85}), chrome = mat(0xcfd3d6, {roughness: .25, metalness: .9});
-  const box = (w, h, l, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
-  box(1.8, .55, 4.2, paint, 0, .62, 0);                 // body (z forward)
-  box(1.62, .5, 2.2, glass, 0, 1.12, -.2);               // cabin glass
-  box(1.66, .07, 2.05, paint, 0, 1.4, -.25);             // roof
-  box(1.82, .16, .25, chrome, 0, .45, 2.12); box(1.82, .16, .2, black, 0, .45, -2.12);
-  for (const s of [-1, 1]) { box(.32, .14, .05, mat(0xfff6d8, {emissive: 0xfff2c0, emissiveIntensity: .6}), s * .62, .7, 2.11); box(.3, .12, .05, mat(0xb3121b, {emissive: 0x6b0a0e}), s * .66, .72, -2.11); }
-  const wheels = [];
-  for (const [x, z] of [[-.86, 1.35], [.86, 1.35], [-.86, -1.3], [.86, -1.3]]) {
-    const w = new THREE.Mesh(new THREE.CylinderGeometry(.34, .34, .26, 14), black); w.rotation.z = Math.PI / 2; w.position.set(x, .34, z); w.castShadow = true; g.add(w); wheels.push(w);
-  }
-  g.userData.wheels = wheels;
-  return g;
-}
 const PED_COLORS = [0x2f4858, 0x8a3b2a, 0x3c6e47, 0x6a4c93, 0xc28f2c, 0x30475e, 0x7d5a50, 0x264653];
+// Pedestrians share Connor's jointed rig and animator (connor.js), dressed from a mix of coats, trousers,
+// skin and hair tones so the crowd varies. Detail and shadows are off to keep the crowd cheap.
+const SKINS = [0xe8c1a0, 0xc68e6a, 0x8d5a3b, 0x5b3a29, 0xd9a682, 0xa86f4c], HAIRS = [0x1c1410, 0x3b2a1e, 0x6e4a2c, 0xb08a5a, 0x777777, 0x2a1a12];
+const PANTS = [0x2a2a30, 0x33455e, 0x4a4036, 0x1d2b3a, 0x5a5a5a, 0x3a2f2a];
 function pedModel(i) {
-  const g = new THREE.Group(), coat = mat(PED_COLORS[i % PED_COLORS.length], {roughness: .9}), skin = mat([0xe0b48f, 0x8d5a3b, 0xc69076, 0x5b3a29][i % 4]), pants = mat(0x2a2a30);
-  const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
-  add(new THREE.CapsuleGeometry(.2, .55, 4, 8), coat, 0, 1.1, 0);
-  add(new THREE.SphereGeometry(.13, 10, 8), skin, 0, 1.62, 0);
-  const legs = [-.09, .09].map(x => { const l = new THREE.Group(); l.position.set(x, .78, 0); g.add(l); const m = new THREE.Mesh(new THREE.CylinderGeometry(.07, .06, .76, 6), pants); m.position.y = -.38; m.castShadow = true; l.add(m); return l; });
-  g.userData.legs = legs;
+  const look = {hoodie: PED_COLORS[i % PED_COLORS.length], jeans: PANTS[(i * 5) % PANTS.length], skin: SKINS[(i * 7) % SKINS.length],
+    hair: HAIRS[(i * 3) % HAIRS.length], shoe: 0x1d1d1f, sole: i % 3 ? 0x2a2a2a : 0xeeeeee};
+  const rig = makeHuman(look, {shadows: false, detail: false}), g = rig.root;
+  const s = .92 + (i * 37 % 17) / 100; g.scale.set(s, s, s); // heights vary about 1.65-1.9 m
+  g.userData.anim = new Animator(rig, {seed: i * 1.7 + 1, walk: 1.3, run: 4.8});
   return g;
 }
 function billboard(ad) {
@@ -164,8 +154,15 @@ export function createOpenWorld(api) {
 
   // --- the car
   const car = {x: S.car.x, y: S.car.y, heading: 0, speed: 0, steer: 0, placed: false};
-  const carMesh = carModel(0xb79ad8); root.add(carMesh); carMesh.visible = false;
-  const ringoSeat = ringoModel(); ringoSeat.scale.setScalar(.9); ringoSeat.position.set(.45, .55, -.1); carMesh.add(ringoSeat); ringoSeat.visible = false;
+  // The player's car is a holder group, so the body can change when Connor borrows a traffic car (E).
+  const carMesh = new THREE.Group(); root.add(carMesh);
+  let carBody = null;
+  function setCarBody(kind, color) {
+    if (carBody) carMesh.remove(carBody);
+    carBody = vehicleModel(kind, color); carMesh.add(carBody); carMesh.userData.wheels = carBody.userData.wheels; carMesh.userData.name = carBody.userData.name;
+  }
+  setCarBody('hatch', 0xb79ad8); carMesh.visible = false;
+  const ringoSeat = ringoModel(); ringoSeat.scale.setScalar(.9); ringoSeat.position.set(.42, .72, -.2); carMesh.add(ringoSeat); ringoSeat.visible = false;
   let driving = false;
 
   // --- props: ads, range targets, mission items, distraction bin
@@ -198,6 +195,7 @@ export function createOpenWorld(api) {
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(.6, .6, 40, 16, 1, true), beamMat); beam.renderOrder = 2; root.add(beam);
 
   // --- traffic and pedestrian meshes (pooled; distance LOD)
+  const idNum = id => +String(id).replace(/\D/g, '') || 0; // traffic ids look like 'car12'
   const carColors = [0x8a1c1c, 0x23395b, 0xd4d4d4, 0x1b1b1b, 0x4d6b3c, 0xc9a227];
   const carPool = new Map(), pedPool = new Map();
   const meshFor = (pool, id, make) => { if (!pool.has(id)) { const m = make(); root.add(m); pool.set(id, m); } return pool.get(id); };
@@ -206,6 +204,17 @@ export function createOpenWorld(api) {
   const arsenal = new Arsenal();
   const shots = []; // live snowballs
   const snowMat = mat(0xf6f8fb, {roughness: .9}), snowGeo = new THREE.SphereGeometry(.1, 8, 6);
+  // Paintballs and foam darts leave marks: splats are small decals laid on whatever they hit (capped, oldest removed).
+  const PAINT = [0xff2d55, 0x2dd4ff, 0xffd400, 0x7cff4d, 0xb04dff], paintGeo = new THREE.SphereGeometry(.05, 6, 5); let paintI = 0;
+  const paintMats = Object.fromEntries(PAINT.map(c => [c, mat(c, {roughness: .3, emissive: c, emissiveIntensity: .15})]));
+  const ray = new THREE.Raycaster(), splats = [], splatGeo = new THREE.CircleGeometry(1, 10);
+  function splat(point, normal, color, size = .35) {
+    const m = new THREE.Mesh(splatGeo, new THREE.MeshStandardMaterial({color, roughness: .35, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4}));
+    m.position.copy(point).addScaledVector(normal, .02); m.lookAt(point.clone().add(normal)); m.scale.set(size * (1 + Math.random() * .6), size * (.7 + Math.random() * .6), 1); m.rotateZ(Math.random() * 6);
+    root.add(m); splats.push(m); if (splats.length > 120) { const o = splats.shift(); root.remove(o); o.material.dispose(); }
+  }
+  const tracers = [];
+  function tracer(a, b) { const g = new THREE.BufferGeometry().setFromPoints([a, b]); const l = new THREE.Line(g, new THREE.LineBasicMaterial({color: 0xffb04d, transparent: true, opacity: .8})); root.add(l); tracers.push({l, t: .08}); }
   const commotion = [];
   let score = 0, flashT = 0;
 
@@ -299,6 +308,17 @@ export function createOpenWorld(api) {
     const P = driving ? car : me;
     if (driving) { exitCar(); return true; }
     if (car.placed && Math.hypot(me.x - car.x, me.y - car.y) < 3.2) { enterCar(); return true; }
+    // Borrow a traffic car (GTA-style, but polite): the driver hops out and walks off grumbling.
+    const tc = traffic.cars.filter(c => Math.hypot(me.x - c.x, me.y - c.y) < 3.6).sort((a, b) => Math.hypot(me.x - a.x, me.y - a.y) - Math.hypot(me.x - b.x, me.y - b.y))[0];
+    if (tc) {
+      traffic.cars.splice(traffic.cars.indexOf(tc), 1);
+      Object.assign(car, {x: tc.x, y: tc.y, heading: tc.heading, speed: 0, steer: 0, placed: true});
+      setCarBody(TRAFFIC_MIX[idNum(tc.id) % TRAFFIC_MIX.length], carColors[tc.color]);
+      const grumbles = ['"Only in Rochester." The driver hands over the keys and walks off toward the grocery store.', '"It\'s a lease anyway." The driver shrugs and leaves.',
+        '"Bring it back with a full tank and no cat hair." Too late for the cat hair.', '"Fine. FINE. I was going to get frozen custard anyway."'];
+      say([`Connor borrows the ${carMesh.userData.name}.`, grumbles[idNum(tc.id) % grumbles.length]], 7);
+      enterCar(); return true;
+    }
     if (Math.hypot(me.x - S.stand.x, me.y - S.stand.y) < 5 && ['available', 'return'].includes(missions.wh.stage)) { say(missions.atStand(), 14); return true; }
     const lore = (DATA.lore || []).map(l => ({...l, d: Math.hypot(me.x - l.x, me.y - l.y)})).filter(l => l.d < 3).sort((a, b) => a.d - b.d)[0];
     if (lore) {
@@ -345,7 +365,20 @@ export function createOpenWorld(api) {
     const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
     const from = new THREE.Vector3(me.x, me.z + 1.4, -me.y).addScaledVector(dir, .6);
     commotion.push({x: me.x, y: me.y, r: 18, t: 2});
-    if (w.kind === 'projectile') { const m = new THREE.Mesh(snowGeo, snowMat); m.position.copy(from); root.add(m); shots.push({m, v: dir.multiplyScalar(w.speed).add(new THREE.Vector3(0, 2.2, 0)), life: 4}); }
+    if (w.kind === 'projectile') {
+      const color = w.paint ? PAINT[(paintI++) % PAINT.length] : null;
+      const m = new THREE.Mesh(w.paint ? paintGeo : snowGeo, w.paint ? paintMats[color] : snowMat); m.position.copy(from); root.add(m);
+      shots.push({m, v: dir.multiplyScalar(w.speed).add(new THREE.Vector3(0, w.paint ? .4 : 2.2, 0)), life: 4, paint: color, last: from.clone()});
+    } else if (w.kind === 'hitscan') { // foam dart: instant, hits the first thing along the aim line
+      ray.set(from, dir); ray.far = w.range;
+      let best = null;
+      for (const t of targets) { if (t.down > 0) continue; const c = new THREE.Vector3(t.x, groundAt(t.x, t.y) + 1.2, -t.y), d = ray.ray.distanceToPoint(c), along = c.clone().sub(from).dot(dir); if (d < .5 && along > 0 && along < w.range && (!best || along < best.d)) best = {t, d: along}; }
+      const hits = ray.intersectObjects(api.scene.children.filter(o => o !== root && o.visible && o.name !== 'life'), true);
+      const wall = hits.find(h => h.object.isMesh && !h.object.isInstancedMesh);
+      if (best && (!wall || best.d < wall.distance)) hitTarget(best.t);
+      else if (wall) splat(wall.point, wall.face?.normal ? wall.face.normal.clone().transformDirection(wall.object.matrixWorld) : new THREE.Vector3(0, 1, 0), 0xff8a1a, .12);
+      tracer(from, wall ? wall.point : from.clone().addScaledVector(dir, w.range));
+    }
     else { // flashbulb: dazzle everything in a cone
       flashT = .12;
       for (const t of targets) { const to = new THREE.Vector3(t.x, groundAt(t.x, t.y) + 1.2, -t.y).sub(from); if (to.length() < w.range && to.normalize().dot(dir) > Math.cos(w.cone)) hitTarget(t); }
@@ -376,7 +409,7 @@ export function createOpenWorld(api) {
   const rawPad = () => { const g = navigator.getGamepads?.() || []; for (const p of g) if (p?.connected) return p; return null; };
 
   const ow = {
-    get driving() { return driving; }, get timeScale() { return wheelOpen && slowmo ? .25 : 1; },
+    get driving() { return driving; }, get aiming() { return !driving && arsenal.current !== 'unarmed'; }, get timeScale() { return wheelOpen && slowmo ? .25 : 1; },
     ringo, missions, car, traffic, arsenal, nav, targets, command, enterCar, exitCar, interact, fire, items, openWheel, closeWheel,
     get distracted() { return distracted; }, get score() { return score; }, get routeVisible() { return !!routeMesh; }, roadAt,
     // Called before the walking update; returns true when this layer moved the player (driving).
@@ -451,8 +484,17 @@ export function createOpenWorld(api) {
         s.v.y -= 9.81 * dt; s.m.position.addScaledVector(s.v, dt); s.life -= dt;
         const x = s.m.position.x, y = -s.m.position.z, h = s.m.position.y;
         for (const t of targets) if (t.down <= 0 && Math.hypot(x - t.x, y - t.y) < .45 && Math.abs(h - (groundAt(t.x, t.y) + 1.2)) < .45) { hitTarget(t); s.life = 0; }
-        if (h < groundAt(x, y) || colliderHit(x, y, h)) s.life = 0;
+        if (h < groundAt(x, y) || colliderHit(x, y, h)) {
+          if (s.paint && s.life > 0) { // splat where it landed: ground, or the wall it ran into
+            const onGround = h < groundAt(x, y) + .05, n = onGround ? new THREE.Vector3(0, 1, 0) : s.v.clone().setY(0).normalize().negate();
+            splat(onGround ? new THREE.Vector3(x, groundAt(x, y) + .02, -y) : s.last, n, s.paint);
+          }
+          s.life = 0;
+        }
+        s.last?.copy(s.m.position);
       }
+      for (const tr of tracers) if ((tr.t -= dt) <= 0) { root.remove(tr.l); tr.l.geometry.dispose(); }
+      for (let i = tracers.length - 1; i >= 0; i--) if (tracers[i].t <= 0) tracers.splice(i, 1);
       for (const s of shots.filter(s => s.life <= 0)) { root.remove(s.m); shots.splice(shots.indexOf(s), 1); }
       for (const t of targets) { if (t.down > 0) t.down -= dt; t.card.rotation.x += ((t.down > 0 ? -Math.PI / 2 : 0) - t.card.rotation.x) * Math.min(1, dt * 10); }
       if (flashT > 0) flashT -= dt;
@@ -464,15 +506,15 @@ export function createOpenWorld(api) {
       traffic.update(dt, {player: {x: me.x, y: me.y}, obstacles, hidden, commotion: [...commotion, ...scared], blocked: walkBlocked});
       const live = new Set();
       for (const c of traffic.cars) {
-        live.add(c.id); const m = meshFor(carPool, c.id, () => carModel(carColors[c.color]));
+        live.add(c.id); const m = meshFor(carPool, c.id, () => vehicleModel(TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length], carColors[c.color]));
         m.position.copy(V3(c.x, c.y, groundAt(c.x, c.y))); m.rotation.y = c.heading + Math.PI / 2; m.visible = true;
         if (Math.hypot(c.x - me.x, c.y - me.y) < 60) for (const w of m.userData.wheels) w.rotation.x += c.speed * dt / .34;
       }
       traffic.peds.forEach((p, i) => {
         live.add(p.id); const m = meshFor(pedPool, p.id, () => pedModel(p.look));
         const d = Math.hypot(p.x - me.x, p.y - me.y);
-        m.visible = d < 130; m.position.copy(V3(p.x, p.y, walkGroundAt(p.x, p.y))); m.rotation.y = p.heading + Math.PI / 2;
-        if (d < 60) { const sw = p.state === 'wait' ? 0 : Math.sin(now * (p.state === 'flee' ? 11 : 6.5) + i) * .45; m.userData.legs[0].rotation.x = sw; m.userData.legs[1].rotation.x = -sw; }
+        m.visible = d < 130; m.position.copy(V3(p.x, p.y, walkGroundAt(p.x, p.y))); m.rotation.y = p.heading - Math.PI / 2;
+        if (d < 70) m.userData.anim.update(dt, {speed: p.state === 'wait' ? 0 : p.state === 'flee' ? 4.5 : 1.3, grounded: true, vz: 0, heading: p.heading});
       });
       for (const pool of [carPool, pedPool]) for (const [id, m] of pool) if (!live.has(id)) { root.remove(m); pool.delete(id); }
       updateRoute();

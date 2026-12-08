@@ -1,0 +1,58 @@
+# Character animation (browser build)
+
+Connor (the player) and every pedestrian use one jointed rig and one animator: `connor.js`.
+All motion is original and generated in code; no animation clips from any game are copied or
+imported. We studied the principles behind good third-person movement and wrote our own:
+
+- Richard Williams, *The Animator's Survival Kit*: the walk as a controlled fall caught by the
+  front foot (contact, down, passing, up poses).
+- Procedural locomotion write-ups such as Max Kaufmann's "Procedural Animation: Locomotion"
+  (Little Polygon blog, 2023), which describes leaning into acceleration with a smoothed spring,
+  a hip bob at twice the step rate and a hip roll at the step rate. David Rosen's GDC 2014 talk on
+  Overgrowth covers building movement from a few key poses.
+- GTA IV / V movement feels weighty partly because of physics-driven balance reactions
+  (NaturalMotion's Euphoria). We do not use or imitate that software; the stumble reaction below
+  is a small original effect in the same spirit.
+
+## Rig
+
+`makeHuman(look)` builds: root → lean (bank and swim tilt) → pelvis → thighs → shins → feet, and
+pelvis → spine (hoodie) → neck → head, spine → shoulders → upper arms → forearms → hands.
+Forward is local −z. `CONNOR` holds Connor's colours (green ROC hoodie, jeans, white-soled shoes).
+Pedestrians get mixed coat, trouser, skin and hair colours and heights between about 1.65 and 1.9 m.
+
+## Layers in `Animator.update`
+
+| Layer | What it does |
+| --- | --- |
+| Gait | Stride length grows with speed (about 0.7 m per step walking, 1.5 m running); cadence = speed / stride. Walk blends into a run with a flight phase. |
+| Legs | Thigh swing; knee straight at heel contact, most bent at passing; slight flex while loading; feet kept level. |
+| Pelvis | Bob twice per stride (low at contact when walking, low at mid-stance when running), drop on the swing side, twist with the forward leg. |
+| Spine and arms | Shoulders counter-twist; arms swing against the legs; elbows bend from about 20° walking to 90° running. |
+| Balance | Lean into acceleration, back when stopping; bank into turns; the head stays level and looks ahead. |
+| Idle | Breathing, a slow weight shift from foot to foot, glancing around every few seconds. |
+| Air and landing | Legs tuck, arms lift outward; the knees absorb the landing in proportion to the fall speed. |
+| Swimming | Body tipped flat, front crawl with a bent-elbow recovery, flutter kick, a breath every third stroke. |
+| Stumble | Running into something throws the torso back and the arms out, then recovers. |
+| Aim | With a weapon out, both arms come up and the chest turns slightly. |
+
+Movement has a little weight: speeding up takes a bit longer than stopping (`play3d.js`).
+
+## Next steps
+
+- Feet: ground the stance foot by ray (foot IK) on kerbs and stairs.
+- Turn-in-place steps and a short start/stop step when standing still.
+- More actions: enter/exit car, throw, interact, sitting on benches, phone.
+- For film-quality motion later (Unreal): licensed motion capture, or our own capture.
+
+## Vehicles and weapons (same pass)
+
+Press E beside any traffic car to borrow it; the driver hands over the keys with a complaint.
+
+`vehicles.js` builds original vehicles from smooth side silhouettes: Lilac Hatch (Connor's car),
+Ontario Sedan, Seabreeze SUV, Plowmaster 2500 pickup, Flower City Cab, Garbage Plate Express van
+and a Lake-Effect Plow. Traffic mixes them. All names are parody.
+
+Weapons (Tab wheel): Lake-Effect Launcher (snowballs), Flashbulb Camera, Foam Dart Pistol (instant,
+leaves a dart mark) and Paintball Marker (fast, flat shots that leave coloured splats on walls and
+the ground, the oldest 120 are cleared).

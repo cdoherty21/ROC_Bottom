@@ -6,6 +6,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', 
 
 // Loading-screen tips: true Rochester history (checked facts, plain wording) and original jokes.
 export const TIPS = [
+  'You are Connor. Ringo is the cat. Ringo is also, legally speaking, in charge.',
   'Rochester was "the Flour City" for its mills on the Genesee before it became "the Flower City" for its nurseries.',
   'Daredevil Sam Patch jumped High Falls in 1829. He toured with a pet bear. The second jump did not go well.',
   'Susan B. Anthony voted in Rochester in 1872 and was arrested for it. She did not pay the fine. Ever.',
@@ -100,7 +101,7 @@ export function createShell(api) {
   let back = 'pause';
   function page(name) {
     const panel = $('gs-panel');
-    if (name === 'pause') panel.innerHTML = `<h2>Paused</h2><div class="gs-menu"><button data-go="resume">Resume</button><button data-go="settings">Settings</button><button data-go="controls">Controls</button><button data-go="credits">Credits</button><button data-go="respawn">Back to Liberty Pole</button><button data-go="title">Title screen</button></div>`;
+    if (name === 'pause') panel.innerHTML = `<h2>Paused</h2><p class="gs-who">Connor · with Ringo</p><div class="gs-menu"><button data-go="resume">Resume</button><button data-go="settings">Settings</button><button data-go="controls">Controls</button><button data-go="credits">Credits</button><button data-go="respawn">Back to Liberty Pole</button><button data-go="title">Title screen</button></div>`;
     if (name === 'settings') panel.innerHTML = settingsHtml();
     if (name === 'controls') panel.innerHTML = controlsHtml();
     if (name === 'credits') panel.innerHTML = creditsHtml();

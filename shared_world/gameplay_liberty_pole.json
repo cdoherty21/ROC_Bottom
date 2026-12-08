@@ -1,6 +1,7 @@
 {
  "version": 1,
  "area": "liberty-pole",
+ "player": {"name": "Connor"},
  "note": "Gameplay data for the Liberty Pole slice, shared by every renderer. Positions are game metres (x east, y north) and are snapped to the nearest walkable or drivable point at run time. All characters, businesses and ads are original parody; nothing here is a real business or endorsement.",
  "companion": {
   "id": "roc.companion.ringo",
@@ -155,7 +156,7 @@
    "lines": {
     "start": [
      "\"Somebody took my stand token. Can't open without it. City says the token IS the permit.\"",
-     "\"That cat of yours ever do anything besides judge people?\"",
+     "\"You're Connor, right? That cat of yours ever do anything besides judge people?\"",
      "Objective: send Ringo to scout the Sibley corner."
     ],
     "clue": [
@@ -169,10 +170,10 @@
     "payoff": [
      "\"My token! Where was it?\" Behind Sibley. With the pigeons.",
      "\"The pigeons had it?\" They were using it as a coaster.",
-     "\"Unbelievable. Two white hots for you, a plain one for the cat. No onions. He knows what he did.\""
+     "\"Unbelievable. Two white hots for you, Connor, a plain one for the cat. No onions. He knows what he did.\""
     ],
     "after": [
-     "\"Still open. Still arguing about onions.\""
+     "\"Connor! Still open. Still arguing about onions.\""
     ]
    },
    "reward": "Honorary White-Hot Inspector sticker (+ Ringo's respect, briefly)"
@@ -190,7 +191,7 @@
      "Deliver it to the East End night shift."
     ],
     "delivered": [
-     "Delivered. The night shift cheers like you scored a goal."
+     "Delivered. The night shift chants \"CON-NOR! CON-NOR!\" like you scored a goal."
     ],
     "cold": [
      "It's cold. A cold plate is a crime in this county. Try again."
