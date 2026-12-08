@@ -7,6 +7,10 @@ import {applyFacadeFx, disableFacadeFx, FX} from '/facade_fx.js';
 import {SharedWorld} from '/shared3d.js';
 import * as Water from '/water3d.js';
 import {createOpenWorld} from '/open_world.js';
+import {createShell} from '/game_shell.js';
+import {Weather, SNOW} from '/weather.js';
+import {Radio} from '/radio.js';
+import {Life} from '/life.js';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -480,10 +484,12 @@ function buildChunk(id, features, d, streets) {
           diffuseColor.rgb = mix(diffuseColor.rgb, stone, rock);
         }
       `);
+      shader.uniforms.rocSnow = SNOW;
+      shader.fragmentShader=shader.fragmentShader.replace('diffuseColor.rgb = mix(diffuseColor.rgb, stone, rock);','diffuseColor.rgb = mix(diffuseColor.rgb, stone, rock);\n          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.9,.92,.95) * (.9 + .1 * grain), rocSnow * smoothstep(.72,.95,wn.y));');
       shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vRocPos;').replace('#include <begin_vertex>','#include <begin_vertex>\nvRocPos=(modelMatrix*vec4(position,1.)).xyz;');
-      shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vRocPos;');
+      shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vRocPos; uniform float rocSnow;');
     };
-    photo.customProgramCacheKey=()=> 'roc-orthophoto-neutral-v5-strata';
+    photo.customProgramCacheKey=()=> 'roc-orthophoto-neutral-v6-snow';
     disposables.push(photo, d.texture);
   }
   const uvOf = (x, y) => [(x - x0) / size, (y - y0) / size];
@@ -990,6 +996,19 @@ function walkGroundAt(x,y,z=Infinity){
   return h+lift;
 }
 
+let WEATHER = null, RADIO = null, LIFE = null, SHELL = null;
+function applySettings(st, key) {
+  WEATHER?.set(st);
+  if (RADIO) { RADIO.setVolume(st.volume); if (key === 'radio' && !st.radio) RADIO.toggle(false); }
+  if (key === 'slowmo') localStorage.setItem('roc.wheel.slowmo.v1', st.slowmo ? '1' : '0');
+  const ow = document.getElementById('ow-status'); if (ow) ow.style.visibility = st.hints === false ? 'hidden' : '';
+}
+addEventListener('keydown', e => {
+  if (e.target?.tagName === 'INPUT' || !RADIO || SHELL?.paused) return;
+  const k = e.key.toLowerCase();
+  if (k === 'v' && !e.repeat) toast(RADIO.toggle() ? 'Radio on · ' + RADIO.now + ' · , and . change station' : 'Radio off');
+  if ((k === ',' || k === '.') && RADIO.on) { RADIO.tune(k === '.' ? 1 : -1); toast(RADIO.now); }
+});
 let OW = null; // open-world layer (open_world.js): Ringo, car, traffic, weapons, missions, GPS line
 function update(dt) {
   if (!me.ready) return;
@@ -1139,7 +1158,8 @@ function loop(now) {
   if (stream) { stream.tick(me.ready ? me.x : spawnPoint[0], me.ready ? me.y : spawnPoint[1]); syncChunks(); }
   if (!me.ready && stream && [...chunks.values()].filter(c => c.group).length >= 3 && respawn()) $('loading').hidden = true;
   input?.poll(navigator.getGamepads?.(),'walk');
-  const paused=gps.tick(input,now,dt);if(paused)keys.clear();
+  const paused=gps.tick(input,now,dt)||!!SHELL?.paused;if(paused)keys.clear();
+  SHELL?.tick(dt); if (!paused) { WEATHER?.tick(dt); LIFE?.tick(dt); } RADIO?.tick(dt);
   const sdt = dt * (OW?.timeScale ?? 1); // the weapon wheel can slow time
   if(!paused)for (let left = sdt; left > 1e-4; left -= 1 / 30) update(Math.min(left, 1 / 30)); // fixed sub-steps: real-time speed even at low fps
   if(!paused&&OW&&me.ready) OW.postUpdate(Math.min(sdt, .1));
@@ -1171,7 +1191,7 @@ function loop(now) {
 
 async function start() {
   const d = await fetch('/api/snapshot').then(r => r.json());
-  if (!d.world) { $('loading').innerHTML = '<h2>No world yet</h2><p>Build the county in ROC Studio first.</p><a href="/">Open ROC Studio</a>'; return; }
+  if (!d.world) { $('loading').innerHTML = '<h2>No world yet</h2><p>Build the county in ROC Studio first.</p><a href="/studio">Open ROC Studio</a>'; return; }
   world = d.world; detail = d.detail;
   detailSet = new Set(detail?.chunks || []);
   spawnPoint = d.spawn3d || world.spawn;
@@ -1191,6 +1211,20 @@ async function start() {
     if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, me, cam, keys, input, colliderHit, walkGroundAt, groundAt, loaded, Water, hero, gps, toast,
       stream: () => stream, data, low: LOW, busy: () => inspector.open});
   } catch (e) { console.warn('Open-world layer unavailable', e); }
+  try {
+    WEATHER = new Weather({scene, camera, renderer, sun, sunDir: SUN_DIR, hemi: ambientLight, sky: sky.material, fog: scene.fog, haze: HAZE, fx: FX, crown: CROWN, road: ROAD, walk: WALK, low: LOW, viewDistance,
+      snowy: [[GRASS, .95], [PARK, .95], [GROUND_PLAIN, .9], [PLAZA, .7], [ROOF_PLAIN, .95], [WALK, .55], [ROAD, .3]],
+      onChange: k => toast('Weather: ' + WEATHER.label)});
+    LIFE = new Life({scene, groundAt, player: () => me, low: LOW, anchor: {x: spawnPoint[0], y: spawnPoint[1]}, commotion: []});
+  } catch (e) { console.warn('Weather/life unavailable', e); }
+  RADIO = new Radio();
+  SHELL = createShell({ready: () => me.ready, respawn, onStart: () => { if (SHELL?.settings.radio && OW?.driving) RADIO.toggle(true); },
+    onPause: p => { keys.clear(); if (p && RADIO.on) RADIO.ctx?.suspend?.(); else if (RADIO.on) RADIO.ctx?.resume?.(); },
+    canPause: () => !gps.opened,
+    progress: () => Math.min(1, [...chunks.values()].filter(c => c.group).length / 3), loadNote: () => `Streaming downtown… ${[...chunks.values()].filter(c => c.group).length} blocks ready`,
+    where: () => ({street: nearestRoad(), area: regionMap ? regionMap.describe(me.x, me.y) : ''}),
+    apply: applySettings});
+  applySettings(SHELL.settings);
   resize();
   requestAnimationFrame(loop);
 }
@@ -1526,6 +1560,6 @@ function setView(v) {
   camera.fov = v?.fov || 60; camera.updateProjectionMatrix(); hero.root.visible = !v;
   if (v) { me.x = v.x; me.y = v.y; }
 }
-window.roc3d = {ow: () => OW, gps: () => gps, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps};
+window.roc3d = {ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps};
 start().catch(e => { $('loading').innerHTML = '<h2>3D view failed to start</h2><p>' + String(e.message || e) + '</p>'; console.error(e); });
 

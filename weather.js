@@ -1,0 +1,125 @@
+// Weather and seasons for the browser build: sun, gloom, rain and snow (falling particles, wet streets,
+// snow cover on ground and roofs), four seasons for the trees (lilac spring, green summer, red-orange fall,
+// bare winter) and time of day (day, golden hour, dusk). Auto weather changes every few minutes, weighted
+// by season the way Rochester weather is (gloomy). Purely visual estimates.
+import * as THREE from '/vendor/three.module.min.js';
+
+export const SNOW = {value: 0};        // snow cover 0..1, read by the ground and roof shaders
+export const WET = {value: 0};         // wet streets 0..1
+export const SEASON = {tint: {value: new THREE.Color(1, 1, 1)}, mix: {value: 0}, fall: {value: 0}, blossom: {value: 0}};
+
+const SKIES = { // [sky top, haze, sun intensity, hemisphere intensity, fog factor]
+  sun: [0x6fa3dc, 0xd3dde6, 2.2, 1.5, 1], gloom: [0x8b949c, 0xaab2b8, .55, 1.35, .62],
+  rain: [0x66717b, 0x8b949a, .3, 1.05, .4], snow: [0xaab6c1, 0xd5dbe0, .6, 1.45, .45]};
+const TIMES = { // sun direction, sun colour, sky tint, exposure
+  day: [[-.45, .8, .4], 0xfff5e6, 0xffffff, 1.05], golden: [[-.8, .28, .5], 0xffc27a, 0xffd2a1, 1.12], dusk: [[-.85, .1, .5], 0xff9a5c, 0x9c86b8, .95]};
+const WEIGHTS = {spring: {sun: 4, gloom: 3, rain: 3, snow: .3}, summer: {sun: 7, gloom: 2, rain: 2, snow: 0}, fall: {sun: 3, gloom: 4, rain: 3, snow: .5}, winter: {sun: 2, gloom: 4, rain: .5, snow: 5}};
+
+export function calendarSeason(d = new Date()) { const m = d.getMonth(); return m < 2 || m === 11 ? 'winter' : m < 5 ? 'spring' : m < 8 ? 'summer' : 'fall'; }
+export function pickWeather(season, r = Math.random()) {
+  const w = WEIGHTS[season], total = Object.values(w).reduce((a, b) => a + b, 0); let x = r * total;
+  for (const [k, v] of Object.entries(w)) { if ((x -= v) <= 0) return k; } return 'sun';
+}
+
+// Snow cover for flat surfaces (lawns, plazas, roofs, plowed roads): blends towards snow by SNOW * amount,
+// with a little noise so it reads as drifts, not paint. Chains any existing shader patch.
+export function snowify(m, amount = .85) {
+  if (!m || m.userData.snowy) return; m.userData.snowy = true;
+  const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey?.bind(m);
+  m.onBeforeCompile = (shader, r) => {
+    prev?.call(m, shader, r);
+    shader.uniforms.rocSnowCover = SNOW; shader.uniforms.rocSnowAmt = {value: amount};
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSnowW;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSnowW = (modelMatrix * vec4(transformed, 1.)).xyz;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float rocSnowCover, rocSnowAmt; varying vec3 vSnowW;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        { float n = fract(sin(dot(floor(vSnowW.xz * 1.7), vec2(12.9898, 78.233))) * 43758.5453);
+          float k = clamp(rocSnowCover * rocSnowAmt * (.85 + .3 * n), 0., 1.);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.90, .92, .96) * (.94 + .06 * n), k); }`);
+  };
+  m.customProgramCacheKey = () => (prevKey ? prevKey() : '') + '|snow' + amount; m.needsUpdate = true;
+}
+
+export class Weather {
+  // api: {scene, camera, renderer, sun, sunDir, hemi, sky (ShaderMaterial with top/bottom), fog, haze (Color), fx (facade sky colours), crown, road, walk, low}
+  constructor(api) {
+    this.api = api; this.season = 'summer'; this.kind = 'sun'; this.time = 'day'; this.auto = true; this.next = 240; this.blend = 1;
+    const n = api.low ? 1500 : 4000;
+    // Rain: short streaks; snow: soft flakes. Both live in a box that follows the camera.
+    const rp = new Float32Array(n * 6);
+    for (let i = 0; i < n; i++) { const x = (Math.random() - .5) * 70, y = Math.random() * 40, z = (Math.random() - .5) * 70; rp.set([x, y, z, x + .05, y - .9, z], i * 6); }
+    const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(rp, 3));
+    this.rain = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({color: 0xaebac4, transparent: true, opacity: .45, depthWrite: false}));
+    const sp = new Float32Array(n * 3); for (let i = 0; i < n; i++) sp.set([(Math.random() - .5) * 70, Math.random() * 40, (Math.random() - .5) * 70], i * 3);
+    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+    const flake = document.createElement('canvas'); flake.width = flake.height = 32; const g = flake.getContext('2d');
+    const grd = g.createRadialGradient(16, 16, 0, 16, 16, 16); grd.addColorStop(0, '#fff'); grd.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = grd; g.fillRect(0, 0, 32, 32);
+    this.snow = new THREE.Points(sg, new THREE.PointsMaterial({size: .32, map: new THREE.CanvasTexture(flake), transparent: true, depthWrite: false, opacity: .9}));
+    for (const o of [this.rain, this.snow]) { o.frustumCulled = false; o.visible = false; o.renderOrder = 5; api.scene.add(o); }
+    this.road0 = {color: api.road.color.clone(), rough: api.road.roughness};
+    this.walk0 = {color: api.walk.color.clone(), rough: api.walk.roughness};
+    this.patchCrown(api.crown);
+    for (const [m, k] of api.snowy || []) snowify(m, k);
+  }
+  // Trees: recolour the foliage per season (each tree gets its own red, orange or yellow in fall; some lilac in spring).
+  patchCrown(m) {
+    const prev = m.onBeforeCompile;
+    m.onBeforeCompile = (shader, r) => {
+      prev?.(shader, r);
+      Object.assign(shader.uniforms, {sTint: SEASON.tint, sMix: SEASON.mix, sFall: SEASON.fall, sBloom: SEASON.blossom, sSnow: SNOW});
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTreePos;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTreePos = (modelMatrix * instanceMatrix * vec4(0.,0.,0.,1.)).xyz;');
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 sTint; uniform float sMix, sFall, sBloom, sSnow; varying vec3 vTreePos;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          { float lum = dot(diffuseColor.rgb, vec3(.3,.59,.11)); float h = fract(sin(dot(floor(vTreePos.xz), vec2(12.9898,78.233))) * 43758.5453);
+            vec3 fall = h < .33 ? vec3(.85,.16,.10) : h < .66 ? vec3(.95,.45,.10) : vec3(.95,.72,.18);
+            vec3 bloom = h < .4 ? vec3(.74,.5,.9) : h < .6 ? vec3(.98,.76,.88) : vec3(.55,.85,.35);
+            float lit = clamp(lum * 2.6, .45, 1.15); vec3 c = mix(diffuseColor.rgb * sTint, lit * fall, sFall); c = mix(c, lit * bloom, sBloom);
+            c = mix(c, vec3(.93,.95,.98), sSnow * .35 * step(.5, lum * 3.));
+            diffuseColor.rgb = mix(diffuseColor.rgb, c, sMix); }`);
+    };
+    m.customProgramCacheKey = () => 'roc-crown-season-v2'; m.needsUpdate = true;
+    this.crownMat = m;
+  }
+  set(settings) {
+    this.season = settings.season === 'auto' || !settings.season ? calendarSeason() : settings.season;
+    this.auto = settings.weather === 'auto';
+    if (!this.auto) this.kind = settings.weather; else if (!this.started) this.kind = pickWeather(this.season);
+    this.started = true; this.time = settings.time || 'day';
+    this.apply();
+  }
+  apply() {
+    const a = this.api, [top, haze, sunI, hemiI, fogK] = SKIES[this.kind], [dir, sunC, skyTint, exposure] = TIMES[this.time];
+    const tint = new THREE.Color(skyTint), topC = new THREE.Color(top).multiply(tint), hazeC = new THREE.Color(haze).lerp(new THREE.Color(skyTint), this.time === 'day' ? 0 : .35);
+    if (this.time === 'dusk') { topC.multiplyScalar(.55); hazeC.multiplyScalar(.8); }
+    a.sky.uniforms.top.value.copy(topC); a.sky.uniforms.bottom.value.copy(hazeC); a.haze.copy(hazeC); a.fog.color.copy(hazeC);
+    a.fog.near = a.viewDistance * .45 * fogK; a.fog.far = a.viewDistance * (.55 + .45 * fogK);
+    a.fx.skyTop.copy(topC); a.fx.skyHorizon.copy(hazeC);
+    a.sunDir.set(...dir).normalize(); a.sun.color.set(sunC); a.sun.intensity = sunI * (this.time === 'dusk' ? .6 : 1);
+    a.hemi.intensity = hemiI * (this.time === 'dusk' ? .55 : 1); a.hemi.color.copy(new THREE.Color(0xf2f3f0).lerp(tint, .3));
+    a.renderer.toneMappingExposure = exposure;
+    if (a.renderer.shadowMap) a.renderer.shadowMap.needsUpdate = true;
+    // Seasons for trees and ground.
+    const s = this.season;
+    SEASON.mix.value = s === 'summer' ? 0 : 1; SEASON.fall.value = s === 'fall' ? 1 : 0; SEASON.blossom.value = s === 'spring' ? .85 : 0;
+    SEASON.tint.value.set(s === 'spring' ? 0xc9f0a0 : 0xffffff);
+    this.crownMat.visible = s !== 'winter'; // bare trunks in winter
+    this.targetSnow = this.kind === 'snow' ? 1 : s === 'winter' ? .7 : 0;
+    this.targetWet = this.kind === 'rain' ? 1 : this.kind === 'snow' ? .4 : 0;
+    this.rain.visible = this.kind === 'rain'; this.snow.visible = this.kind === 'snow';
+  }
+  tick(dt) {
+    const a = this.api, c = a.camera.position;
+    if (this.auto && (this.next -= dt) <= 0) { this.next = 180 + Math.random() * 240; const k = pickWeather(this.season); if (k !== this.kind) { this.kind = k; this.apply(); a.onChange?.(k); } }
+    SNOW.value += ((this.targetSnow ?? 0) - SNOW.value) * Math.min(1, dt * .25);
+    WET.value += ((this.targetWet ?? 0) - WET.value) * Math.min(1, dt * .3);
+    // Wet asphalt: darker and glossy, so lamps and sky reflect in it; sidewalks darken a little.
+    a.road.roughness = this.road0.rough + (.18 - this.road0.rough) * WET.value; a.road.color.copy(this.road0.color).multiplyScalar(1 - .38 * WET.value);
+    a.walk.roughness = this.walk0.rough + (.4 - this.walk0.rough) * WET.value; a.walk.color.copy(this.walk0.color).multiplyScalar(1 - .2 * WET.value).lerp(new THREE.Color(.95, .96, .98), SNOW.value * .5);
+    if (this.rain.visible) { this.rain.position.set(c.x, c.y - 20, c.z); const p = this.rain.geometry.attributes.position, arr = p.array;
+      for (let i = 0; i < arr.length; i += 6) { arr[i + 1] -= 22 * dt; arr[i + 4] -= 22 * dt; if (arr[i + 4] < 0) { arr[i + 1] += 40; arr[i + 4] += 40; } } p.needsUpdate = true; }
+    if (this.snow.visible) { this.snow.position.set(c.x, c.y - 20, c.z); const p = this.snow.geometry.attributes.position, arr = p.array, t = performance.now() / 1000;
+      for (let i = 0; i < arr.length; i += 3) { arr[i + 1] -= 1.3 * dt; arr[i] += Math.sin(t + i) * .4 * dt; if (arr[i + 1] < 0) arr[i + 1] += 40; } p.needsUpdate = true; }
+  }
+  get label() { return {sun: 'Sunny', gloom: 'Gloomy', rain: 'Rain', snow: 'Snow'}[this.kind] + ' · ' + this.season[0].toUpperCase() + this.season.slice(1); }
+}

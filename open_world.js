@@ -179,6 +179,15 @@ export function createOpenWorld(api) {
     g.position.copy(V3(x, y, groundAt(x, y))); root.add(g);
     return {x, y, g, card, down: 0};
   });
+  // Bronze history plaques on posts (E to read); placed on the nearest walkable spot.
+  const bronze = mat(0x8c6a32, {metalness: .8, roughness: .35}), postMat = mat(0x2b2f33, {metalness: .5});
+  let plaquesPlaced = false;
+  const placePlaques = () => { for (const l of DATA.lore || []) {
+    const p = nav.nearestWalkable(l.x, l.y, 8); if (!p) continue; l.x = p.x; l.y = p.y;
+    const g = new THREE.Group(), post = new THREE.Mesh(new THREE.CylinderGeometry(.05, .06, 1.1, 8), postMat); post.position.y = .55; g.add(post);
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(.6, .42, .05), bronze); plate.position.y = 1.2; plate.rotation.x = -.5; g.add(plate);
+    g.position.copy(V3(l.x, l.y, walkGroundAt(l.x, l.y))); g.rotation.y = Math.random() * Math.PI; for (const o of g.children) o.castShadow = true; root.add(g);
+  } plaquesPlaced = true; };
   const token = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, .02, 16), mat(0xc9a227, {metalness: .9, roughness: .25})); root.add(token);
   const caps = Object.fromEntries(DATA.collectibles.map(c => { const m = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .015, 12), mat(0xb0b4b8, {metalness: .8, roughness: .3})); root.add(m); return [c.id, m]; }));
   const bin = new THREE.Mesh(new THREE.CylinderGeometry(.3, .26, .8, 12), mat(0x2f3d33, {metalness: .3})); bin.castShadow = true; root.add(bin);
@@ -291,6 +300,13 @@ export function createOpenWorld(api) {
     if (driving) { exitCar(); return true; }
     if (car.placed && Math.hypot(me.x - car.x, me.y - car.y) < 3.2) { enterCar(); return true; }
     if (Math.hypot(me.x - S.stand.x, me.y - S.stand.y) < 5 && ['available', 'return'].includes(missions.wh.stage)) { say(missions.atStand(), 14); return true; }
+    const lore = (DATA.lore || []).map(l => ({...l, d: Math.hypot(me.x - l.x, me.y - l.y)})).filter(l => l.d < 3).sort((a, b) => a.d - b.d)[0];
+    if (lore) {
+      const key = 'lore:' + lore.id, first = !missions.state.collected.includes(key);
+      if (first) { missions.state.collected.push(key); missions.save(); }
+      const found = missions.state.collected.filter(c => c.startsWith('lore:')).length;
+      say([lore.title, ...lore.lines, `Rochester history found: ${found}/${DATA.lore.length}`], 14); return true;
+    }
     if (Math.hypot(P.x - S.plate_pickup.x, P.y - S.plate_pickup.y) < 4 && missions.state.plate.stage !== 'carrying') { say(missions.pickUpPlate(performance.now())); return true; }
     return false;
   }
@@ -367,6 +383,7 @@ export function createOpenWorld(api) {
     preUpdate(dt) {
       if (!me.ready) return false;
       if ((roadsT -= dt) <= 0) { roadsT = 2; refreshRoads(); if (!car.placed) placeCar(); }
+      if (!plaquesPlaced && ringoPlaced) placePlaques();
       if (!ringoPlaced) { const p = nav.nearestWalkable(ringo.x, ringo.y, 10); if (p) { ringo.x = p.x; ringo.y = p.y; ringoPlaced = true; } }
       const gp = rawPad();
       // LB: hold for the weapon wheel, tap for the map (the map keeps its button).
@@ -461,11 +478,17 @@ export function createOpenWorld(api) {
       updateRoute();
       // Status panel
       const heat = missions.state.plate.stage === 'carrying' ? missions.state.plate.heat : null, w = arsenal.weapon;
-      status.innerHTML = `<b>Ringo</b>: ${esc(ringo.status)}${ringo.carrying ? ' · carrying ' + esc(ringo.carrying === 'token' ? 'the token' : 'a bottle cap') : ''}` +
-        (obj ? `<br><b>${esc(obj.id === 'plate' ? DATA.missions.plate.title : DATA.missions.whitehot.title)}</b>: ${esc(obj.text)}` : wh === 'available' ? `<br>Talk to the white-hot stand (<kbd>E</kbd>) for a job.` : '') +
-        (heat != null ? `<div id="ow-heat"><i style="width:${heat.toFixed(0)}%"></i></div>` : '') +
-        `<br>${driving ? `Driving · ${(Math.abs(car.speed) * 2.237).toFixed(0)} mph · <kbd>E</kbd> exit` : car.placed && Math.hypot(me.x - car.x, me.y - car.y) < 3.2 ? '<kbd>E</kbd> drive the Lilac hatchback' : ''}` +
-        `${w.mag ? ` · ${esc(w.label)} ${arsenal.reloading ? 'reloading…' : arsenal.ammo[w.id] + '/' + w.mag}` : ''}${score ? ` · range ${score}` : ''}`;
+      // Minimal status: only what matters right now (objective, prompts, plate heat, ammo, Ringo when busy).
+      const nearCar = !driving && car.placed && Math.hypot(me.x - car.x, me.y - car.y) < 3.2;
+      const bits = [];
+      if (obj) bits.push(`<b>${esc(obj.id === 'plate' ? DATA.missions.plate.title : DATA.missions.whitehot.title)}</b> · ${esc(obj.text)}`);
+      if (ringo.mode !== 'follow' || ringo.task?.failed) bits.push(`Ringo: ${esc(ringo.status)}`);
+      if (driving) bits.push(`${(Math.abs(car.speed) * 2.237).toFixed(0)} mph · <kbd>E</kbd> exit`);
+      else if (nearCar) bits.push('<kbd>E</kbd> drive');
+      else if (wh === 'available' && Math.hypot(me.x - S.stand.x, me.y - S.stand.y) < 6) bits.push('<kbd>E</kbd> talk to the white-hot stand');
+      if (w.mag) bits.push(`${esc(w.label)} ${arsenal.reloading ? 'reloading…' : arsenal.ammo[w.id] + '/' + w.mag}`);
+      const html = bits.join(' · ') + (heat != null ? `<div id="ow-heat"><i style="width:${heat.toFixed(0)}%"></i></div>` : '');
+      if (html !== status._html) { status.innerHTML = html; status._html = html; }
       if (!menu.hidden) $('ow-ringo-state').textContent = '— ' + ringo.status;
     },
     // Over-the-shoulder offset (metres to the right of the head) for the walking camera.

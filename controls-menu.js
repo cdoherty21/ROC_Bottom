@@ -36,7 +36,7 @@ function createControlsMenu(input, onRestart) {
   toggle.onclick=open;
   document.getElementById('controlsClose').onclick=close;
   document.getElementById('controlsRestart').onclick=()=>{onRestart();close();};
-  document.getElementById('controlsStudio').onclick=()=>{location.href=document.querySelector('a[href^="/?region="]').href;};
+  document.getElementById('controlsStudio').onclick=()=>{location.href=document.querySelector('a[href^="/studio?region="]').href;};
   document.getElementById('controlsReset').onclick=()=>{input.reset();render();feedback.textContent='Defaults restored.';document.getElementById('controlsReset').focus();};
   for(const tab of dialog.querySelectorAll('[data-section]'))tab.onclick=()=>{section=tab.dataset.section;render();};
   for(const b of dialog.querySelectorAll('[data-preset]'))b.onclick=()=>{input.preset(b.dataset.preset);render();feedback.textContent='Preset applied. Sensitivity settings retained.';};

@@ -17,7 +17,21 @@ powershell -ExecutionPolicy Bypass -File .\INSTALL.ps1
 .\START-ROCBOTTOM.cmd
 ```
 
-Studio opens at http://127.0.0.1:8765. The installer handles the Python dependencies. QGIS is optional for GIS exports.
+The game opens at http://127.0.0.1:8765 (start menu, then Liberty Pole). The developer Studio is at http://127.0.0.1:8765/studio. The installer handles the Python dependencies. QGIS is optional for GIS exports.
+
+### Playing
+
+- **Start menu:** Play / Continue, Settings, Controls, Credits. **Esc** or **P** pauses (Esc first releases the mouse).
+- **Settings:** season (auto from the calendar, or spring/summer/fall/winter), weather (auto, sun, gloom, rain, snow),
+  time of day (day, golden hour, dusk), radio, volume, slow-motion weapon wheel, quality, hints. Saved in the browser.
+- **Screen:** only the round minimap with your street and area under it, plus a one-line objective/prompt when relevant.
+- **Keys:** WASD move · Shift run · Space jump · E interact/drive · C Ringo commands · Tab weapon wheel · Q reload ·
+  M map (set a destination for the purple route) · V radio on/off · , and . change station.
+- **Radio:** four fictional stations (WFLS 101.7 The Falls, Lake Effect Lounge 88.3, Flower City Funk 94.1, ROC Talk 1180 AM).
+  Music is generated live (original, no recordings); DJs and parody ads use the browser's built-in speech voices.
+- **World life:** gulls, pigeons that scatter, a dog on its walk, a plane on approach, a news helicopter, traffic and pedestrians.
+- **Rochester history:** bronze plaques around Liberty Pole (E to read); the count of found plaques is saved.
+- `?start=0` skips the start menu (used by automated tests).
 
 ## 2. One-time preparation
 

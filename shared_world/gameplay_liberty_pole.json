@@ -1,55 +1,291 @@
 {
-  "version": 1,
-  "area": "liberty-pole",
-  "note": "Gameplay data for the Liberty Pole slice, shared by every renderer. Positions are game metres (x east, y north) and are snapped to the nearest walkable or drivable point at run time. All characters, businesses and ads are original parody; nothing here is a real business or endorsement.",
-  "companion": {"id": "roc.companion.ringo", "label": "Ringo", "look": "orange tabby, white chest and paws, expressive tail", "start": [-699, 557]},
-  "spots": {
-    "stand": {"x": -720, "y": 542, "label": "Hot Takes White Hots"},
-    "scout_point": {"x": -740, "y": 517, "label": "Sibley corner, East Main sidewalk"},
-    "token": {"id": "token", "x": -706, "y": 590, "label": "Behind Sibley, east-side loading alley"},
-    "plate_pickup": {"x": -655, "y": 478, "label": "Late Night Plate Shack (parody)"},
-    "plate_dropoff": {"x": -420, "y": 600, "label": "East End night shift (parody)"},
-    "car": {"x": -668, "y": 520, "label": "Lilac hatchback"},
-    "range": {"x": -640, "y": 535, "label": "Snowball range"},
-    "distract": {"id": "can", "x": -706, "y": 528, "label": "Pigeon council bin"}
+ "version": 1,
+ "area": "liberty-pole",
+ "note": "Gameplay data for the Liberty Pole slice, shared by every renderer. Positions are game metres (x east, y north) and are snapped to the nearest walkable or drivable point at run time. All characters, businesses and ads are original parody; nothing here is a real business or endorsement.",
+ "companion": {
+  "id": "roc.companion.ringo",
+  "label": "Ringo",
+  "look": "orange tabby, white chest and paws, expressive tail",
+  "start": [
+   -699,
+   557
+  ]
+ },
+ "spots": {
+  "stand": {
+   "x": -720,
+   "y": 542,
+   "label": "Hot Takes White Hots"
   },
-  "collectibles": [
-    {"id": "cap-1", "x": -708, "y": 531, "label": "Bottle cap (Genesee-ish)", "found": "Ringo hands over a bottle cap. Vintage 2009. Priceless to exactly one cat.", "hidden_by": "can"},
-    {"id": "cap-2", "x": -684, "y": 560, "label": "Bottle cap", "found": "Another bottle cap. Ringo is building something. You are not invited."}
-  ],
-  "targets": [[-646, 541], [-640, 544], [-634, 541], [-628, 537]],
-  "ads": [
-    {"x": -676, "y": 492, "heading": 2.9, "lines": ["LAKE-EFFECT INSURANCE", "We cover you. The snow covers everything else."], "colors": ["#1d3557", "#f1faee"]},
-    {"x": -735, "y": 520, "heading": 0.26, "lines": ["POTHOLE PALS BODY SHOP", "See you every spring!"], "colors": ["#b5361d", "#fff3dc"]},
-    {"x": -650, "y": 560, "heading": -1.8, "lines": ["SNOW DAY FUTURES", "Invest in tomorrow's cancellations."], "colors": ["#2a6f97", "#ffffff"]},
-    {"x": -700, "y": 470, "heading": 1.6, "lines": ["RIVER SWIM CLUB", "Members: 0. Regrets: also 0."], "colors": ["#1b4332", "#d8f3dc"]}
-  ],
-  "missions": {
-    "whitehot": {
-      "title": "The Missing White-Hot Token",
-      "objectives": {
-        "scout": "Send Ringo to scout the Sibley corner (C, then 4 Scout).",
-        "fetch": "Mustard pawprints lead up Sibley's east-side alley. Have Ringo fetch the token (C, then 5 Fetch).",
-        "return": "Bring the stand token back to Hot Takes White Hots (E at the stand)."
-      },
-      "lines": {
-        "start": ["\"Somebody took my stand token. Can't open without it. City says the token IS the permit.\"", "\"That cat of yours ever do anything besides judge people?\"", "Objective: send Ringo to scout the Sibley corner."],
-        "clue": ["Ringo found mustard pawprints. Spicy brown. Only one creature downtown walks through mustard on purpose.", "The trail leads up the alley on Sibley's east side."],
-        "delivered": ["Ringo drops a brass token at your feet, slightly licked.", "Take it back to the stand."],
-        "payoff": ["\"My token! Where was it?\" Behind Sibley. With the pigeons.", "\"The pigeons had it?\" They were using it as a coaster.", "\"Unbelievable. Two white hots for you, a plain one for the cat. No onions. He knows what he did.\""],
-        "after": ["\"Still open. Still arguing about onions.\""]
-      },
-      "reward": "Honorary White-Hot Inspector sticker (+ Ringo's respect, briefly)"
-    },
-    "plate": {
-      "title": "Plate Runner",
-      "seconds": 150,
-      "radius": 9,
-      "objectives": {"deliver": "Deliver the trash plate across downtown before it goes cold."},
-      "lines": {"start": ["A trash plate: home fries, mac salad, two hots, meat sauce, regret. Hot for about two and a half minutes.", "Deliver it to the East End night shift."],
-        "delivered": ["Delivered. The night shift cheers like you scored a goal."], "cold": ["It's cold. A cold plate is a crime in this county. Try again."]},
-      "tips": ["\"Still steaming! You're a legend.\"", "\"Warm enough. We've eaten worse at 3 AM.\"", "\"Lukewarm. Honestly? Still eating it.\""],
-      "reward": "Plate Runner apron"
-    }
+  "scout_point": {
+   "x": -740,
+   "y": 517,
+   "label": "Sibley corner, East Main sidewalk"
+  },
+  "token": {
+   "id": "token",
+   "x": -706,
+   "y": 590,
+   "label": "Behind Sibley, east-side loading alley"
+  },
+  "plate_pickup": {
+   "x": -655,
+   "y": 478,
+   "label": "Late Night Plate Shack (parody)"
+  },
+  "plate_dropoff": {
+   "x": -420,
+   "y": 600,
+   "label": "East End night shift (parody)"
+  },
+  "car": {
+   "x": -668,
+   "y": 520,
+   "label": "Lilac hatchback"
+  },
+  "range": {
+   "x": -640,
+   "y": 535,
+   "label": "Snowball range"
+  },
+  "distract": {
+   "id": "can",
+   "x": -706,
+   "y": 528,
+   "label": "Pigeon council bin"
   }
+ },
+ "collectibles": [
+  {
+   "id": "cap-1",
+   "x": -708,
+   "y": 531,
+   "label": "Bottle cap (Genesee-ish)",
+   "found": "Ringo hands over a bottle cap. Vintage 2009. Priceless to exactly one cat.",
+   "hidden_by": "can"
+  },
+  {
+   "id": "cap-2",
+   "x": -684,
+   "y": 560,
+   "label": "Bottle cap",
+   "found": "Another bottle cap. Ringo is building something. You are not invited."
+  }
+ ],
+ "targets": [
+  [
+   -646,
+   541
+  ],
+  [
+   -640,
+   544
+  ],
+  [
+   -634,
+   541
+  ],
+  [
+   -628,
+   537
+  ]
+ ],
+ "ads": [
+  {
+   "x": -676,
+   "y": 492,
+   "heading": 2.9,
+   "lines": [
+    "LAKE-EFFECT INSURANCE",
+    "We cover you. The snow covers everything else."
+   ],
+   "colors": [
+    "#1d3557",
+    "#f1faee"
+   ]
+  },
+  {
+   "x": -735,
+   "y": 520,
+   "heading": 0.26,
+   "lines": [
+    "POTHOLE PALS BODY SHOP",
+    "See you every spring!"
+   ],
+   "colors": [
+    "#b5361d",
+    "#fff3dc"
+   ]
+  },
+  {
+   "x": -650,
+   "y": 560,
+   "heading": -1.8,
+   "lines": [
+    "SNOW DAY FUTURES",
+    "Invest in tomorrow's cancellations."
+   ],
+   "colors": [
+    "#2a6f97",
+    "#ffffff"
+   ]
+  },
+  {
+   "x": -700,
+   "y": 470,
+   "heading": 1.6,
+   "lines": [
+    "RIVER SWIM CLUB",
+    "Members: 0. Regrets: also 0."
+   ],
+   "colors": [
+    "#1b4332",
+    "#d8f3dc"
+   ]
+  }
+ ],
+ "missions": {
+  "whitehot": {
+   "title": "The Missing White-Hot Token",
+   "objectives": {
+    "scout": "Send Ringo to scout the Sibley corner (C, then 4 Scout).",
+    "fetch": "Mustard pawprints lead up Sibley's east-side alley. Have Ringo fetch the token (C, then 5 Fetch).",
+    "return": "Bring the stand token back to Hot Takes White Hots (E at the stand)."
+   },
+   "lines": {
+    "start": [
+     "\"Somebody took my stand token. Can't open without it. City says the token IS the permit.\"",
+     "\"That cat of yours ever do anything besides judge people?\"",
+     "Objective: send Ringo to scout the Sibley corner."
+    ],
+    "clue": [
+     "Ringo found mustard pawprints. Spicy brown. Only one creature downtown walks through mustard on purpose.",
+     "The trail leads up the alley on Sibley's east side."
+    ],
+    "delivered": [
+     "Ringo drops a brass token at your feet, slightly licked.",
+     "Take it back to the stand."
+    ],
+    "payoff": [
+     "\"My token! Where was it?\" Behind Sibley. With the pigeons.",
+     "\"The pigeons had it?\" They were using it as a coaster.",
+     "\"Unbelievable. Two white hots for you, a plain one for the cat. No onions. He knows what he did.\""
+    ],
+    "after": [
+     "\"Still open. Still arguing about onions.\""
+    ]
+   },
+   "reward": "Honorary White-Hot Inspector sticker (+ Ringo's respect, briefly)"
+  },
+  "plate": {
+   "title": "Plate Runner",
+   "seconds": 150,
+   "radius": 9,
+   "objectives": {
+    "deliver": "Deliver the trash plate across downtown before it goes cold."
+   },
+   "lines": {
+    "start": [
+     "A trash plate: home fries, mac salad, two hots, meat sauce, regret. Hot for about two and a half minutes.",
+     "Deliver it to the East End night shift."
+    ],
+    "delivered": [
+     "Delivered. The night shift cheers like you scored a goal."
+    ],
+    "cold": [
+     "It's cold. A cold plate is a crime in this county. Try again."
+    ]
+   },
+   "tips": [
+    "\"Still steaming! You're a legend.\"",
+    "\"Warm enough. We've eaten worse at 3 AM.\"",
+    "\"Lukewarm. Honestly? Still eating it.\""
+   ],
+   "reward": "Plate Runner apron"
+  }
+ },
+ "lore": [
+  {
+   "id": "lore-pole",
+   "x": -690,
+   "y": 512,
+   "title": "The Liberty Pole",
+   "lines": [
+    "The first Liberty Pole went up near here in 1846.",
+    "Today's is a stainless-steel mast from 1965, held up by cables like a giant tent.",
+    "Locals give directions from it. Locals are also lost."
+   ]
+  },
+  {
+   "id": "lore-sibley",
+   "x": -728,
+   "y": 514,
+   "title": "Sibley's",
+   "lines": [
+    "Sibley, Lindsay & Curr opened in 1868 and anchored Main Street until 1990.",
+    "Generations met \"under the clock\". The clock still keeps time. Mostly."
+   ]
+  },
+  {
+   "id": "lore-anthony",
+   "x": -672,
+   "y": 530,
+   "title": "Susan B. Anthony",
+   "lines": [
+    "In 1872 Susan B. Anthony voted in Rochester and was arrested for it.",
+    "She was fined $100 and announced she would never pay. She never did."
+   ]
+  },
+  {
+   "id": "lore-douglass",
+   "x": -660,
+   "y": 512,
+   "title": "Frederick Douglass",
+   "lines": [
+    "Frederick Douglass published The North Star in Rochester, starting in 1847.",
+    "He is buried at Mount Hope Cemetery, a short drive south of here."
+   ]
+  },
+  {
+   "id": "lore-subway",
+   "x": -705,
+   "y": 498,
+   "title": "The Subway Nobody Rides",
+   "lines": [
+    "Rochester had a subway from 1927 to 1956, built in the old Erie Canal bed under Broad Street.",
+    "It's often called the smallest city ever to have a subway. The tunnel is still there. So are the opinions."
+   ]
+  },
+  {
+   "id": "lore-flour",
+   "x": -650,
+   "y": 540,
+   "title": "Flour City, Flower City",
+   "lines": [
+    "Mills on the Genesee made Rochester the country's flour capital in the early 1800s: the Flour City.",
+    "Then the nurseries took over and it became the Flower City. One letter. Whole new brand."
+   ]
+  },
+  {
+   "id": "lore-patch",
+   "x": -680,
+   "y": 550,
+   "title": "Sam Patch",
+   "lines": [
+    "In November 1829 daredevil Sam Patch jumped High Falls and lived.",
+    "A week later, on Friday the 13th, he jumped again from a taller platform and did not.",
+    "He had been touring with a pet bear. Nobody knows what the bear thought."
+   ]
+  },
+  {
+   "id": "lore-lilac",
+   "x": -640,
+   "y": 525,
+   "title": "Lilac Season",
+   "lines": [
+    "Highland Park's lilac collection is among the largest anywhere; the Lilac Festival dates to the 1890s.",
+    "Set the season to Spring in Settings and the trees downtown remember."
+   ]
+  }
+ ]
 }

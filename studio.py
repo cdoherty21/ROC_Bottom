@@ -50,6 +50,8 @@ CHUNK_RE = re.compile(r"\d{2,4}:-?\d{1,6}:-?\d{1,6}")
 STATIC = {"/play3d":("play3d.html","text/html; charset=utf-8"),"/play3d.js":("play3d.js","application/javascript; charset=utf-8"),"/water3d.js":("water3d.js","application/javascript; charset=utf-8"),
           "/vendor/three.module.min.js":("vendor/three.module.min.js","application/javascript; charset=utf-8"),
           "/region_map.js":("region_map.js","application/javascript; charset=utf-8"),
+          "/game_shell.js":("game_shell.js","application/javascript; charset=utf-8"),"/weather.js":("weather.js","application/javascript; charset=utf-8"),
+          "/radio.js":("radio.js","application/javascript; charset=utf-8"),"/life.js":("life.js","application/javascript; charset=utf-8"),
           "/gps.js":("gps.js","application/javascript; charset=utf-8"),
           "/reference_looks.js":("reference_looks.js","application/javascript; charset=utf-8"),
           "/facade_fx.js":("facade_fx.js","application/javascript; charset=utf-8"),
@@ -113,7 +115,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_data({"error":"Local origin required"}, 403)
         path = urlsplit(self.path).path
         try:
-            if path == "/":
+            if path == "/" and "asset_settings" not in parse_qs(urlsplit(self.path).query):
+                # The main link is the game. The developer Studio lives at /studio.
+                return self.redirect("/play/latest")
+            if path in ("/", "/studio"):
                 page = (ROOT/"studio.html").read_text(encoding="utf-8")
                 result = parse_qs(urlsplit(self.path).query).get("asset_settings", [""])[0]
                 test_messages = {
@@ -143,7 +148,7 @@ class Handler(BaseHTTPRequestHandler):
                 # Always the newest ready browser build (never a bookmark of an old one or a cached copy).
                 q = parse_qs(urlsplit(self.path).query)
                 rec = browser_build.ensure()
-                params = {k: q[k][0] for k in ("quality", "profile", "goto") if q.get(k) and re.fullmatch(r"[A-Za-z0-9._-]{1,64}", q[k][0])}
+                params = {k: q[k][0] for k in ("quality", "profile", "goto", "start") if q.get(k) and re.fullmatch(r"[A-Za-z0-9._-]{1,64}", q[k][0])}
                 if rec:
                     params["build"] = rec["id"]
                 params["t"] = str(int(time.time()))  # unique URL: no cached page from an earlier build
