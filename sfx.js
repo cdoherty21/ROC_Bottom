@@ -109,3 +109,20 @@ export function blip(kind, rel = {x: 0, y: 0}) {
   if (kind === 'horn') { g.gain.setValueAtTime(.12 * vol, t); g.gain.setValueAtTime(.12 * vol, t + .35); g.gain.linearRampToValueAtTime(0, t + .4); tone(392, 0, .4); tone(466, 0, .4); }
   if (kind === 'siren') { g.gain.setValueAtTime(.1 * vol, t); g.gain.linearRampToValueAtTime(0, t + 1.6); const o = tone(700, 0, 1.6, 'sawtooth'); o.frequency.linearRampToValueAtTime(1300, t + .8); o.frequency.linearRampToValueAtTime(700, t + 1.6); }
 }
+// Police siren: a continuous wail (or yelp up close) from the nearest unit, panned and faded by distance.
+export class Siren {
+  constructor() { this.on = false; this.t = 0; }
+  update(dt, rel) { // rel {x, y} from the listener (x right, y ahead), or null when no unit is running its siren
+    const a = audio(); if (!a || a.state !== 'running') return;
+    if (!rel) { if (this.on) { this.g.gain.setTargetAtTime(0, a.currentTime, .3); this.on = false; } return; }
+    if (!this.o) {
+      this.o = a.createOscillator(); this.o.type = 'sawtooth'; const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400;
+      this.g = a.createGain(); this.g.gain.value = 0; this.pan = a.createStereoPanner(); this.o.connect(lp).connect(this.g).connect(this.pan).connect(master); this.o.start();
+    }
+    this.on = true; this.t += dt; const d = Math.hypot(rel.x, rel.y), t = a.currentTime;
+    const yelp = d < 25, f = yelp ? 900 + 450 * Math.abs(Math.sin(this.t * Math.PI * 3.2)) : 760 + 560 * (.5 - .5 * Math.cos(this.t * Math.PI / 2.2));
+    this.o.frequency.setTargetAtTime(f, t, .02);
+    this.g.gain.setTargetAtTime(Math.min(.09, 1.4 / Math.max(10, d)), t, .1);
+    this.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, rel.x / Math.max(5, d))), t, .1);
+  }
+}

@@ -41,7 +41,7 @@ PACKS = {
         "files": {"sedan.glb": "5fc2f2353fb3b0963e069f8fa4ef7622", "sedan-sports.glb": "532f420ec60afae0cc89787b8cc9d6f8",
                   "hatchback-sports.glb": "9ac6adb5cca2d2fd0d9588599161e03f", "suv.glb": "11f3c8144d2cb19b77ba48bf8c8efd6d",
                   "suv-luxury.glb": "367a8300430005a9214729b3d39b5b0f", "truck.glb": "ce8bba5e93a24f4121da5c16d3a5aaec",
-                  "taxi.glb": "d2dda9006c5f73cbda6da8488ca0f02f", "van.glb": "00889789c79860cc4c5963756bbd84e4",
+                  "taxi.glb": "d2dda9006c5f73cbda6da8488ca0f02f", "police.glb": "aec2c939b2c536682d3bcaf844ed5b2d", "van.glb": "00889789c79860cc4c5963756bbd84e4",
                   "delivery.glb": "724c89605eb495ea94df5b714ef1bf15", "Textures/colormap.png": "451b163d51d08b73f7d98244fef3f979"}},
     "quaternius_people": {
         "credit": "Universal Base Characters and Universal Animation Library by Quaternius (CC0)",
@@ -81,7 +81,8 @@ def pack_ready(name):
 
 
 def pack_urls(name):
-    return {rel: "/api/prop/" + name + "/" + rel for rel in PACKS[name]["files"]} if pack_ready(name) else None
+    # Files added to a pack later (e.g. police.glb) are listed once present; acquire() fetches missing ones.
+    return {rel: "/api/prop/" + name + "/" + rel for rel in PACKS[name]["files"] if (root() / name / rel).is_file()} if pack_ready(name) else None
 
 
 def manifest():
@@ -115,7 +116,7 @@ def acquire(progress):
             downloader.download(base + name, target / name, control=progress.control)
         (target / ".complete").write_text("ok", encoding="utf-8")
     for n, (name, pack) in enumerate(PACKS.items()):
-        if pack_ready(name):
+        if pack_ready(name) and all((root() / name / rel).is_file() for rel in pack["files"]):
             continue
         progress("downloading cars and characters", n, len(PACKS))
         target = root() / name

@@ -1,0 +1,84 @@
+// Junction control in Traffic (gameplay.js): signals at main-road junctions, all-way stops elsewhere,
+// cars obeying them, pedestrians crossing on the walk phase, knocked-down pedestrians, honks.
+import assert from 'node:assert/strict';
+import {roadGraph, Traffic, junction, signalFor, greenLeft, axisOf, along, SIGNAL} from '../gameplay.js';
+const road = (id, highway, points) => ({id, highway, points});
+// A + junction at the origin: a primary road east-west, a residential street north-south.
+const plus = roadGraph([road('ew', 'primary', [[-150, 0], [0, 0], [150, 0]]), road('ns', 'residential', [[0, -150], [0, 0], [0, 150]])]);
+const centre = [...plus.nodes.values()].find(n => n.x === 0 && n.y === 0);
+const ctl = junction(centre); assert.equal(ctl.kind, 'signal');
+const eastbound = plus.edges.find(e => e.to === centre && e.from.x === -150), northbound = plus.edges.find(e => e.to === centre && e.from.y === -150);
+const westbound = plus.edges.find(e => e.to === centre && e.from.x === 150);
+assert.notEqual(axisOf(ctl, eastbound), axisOf(ctl, northbound)); assert.equal(axisOf(ctl, eastbound), axisOf(ctl, westbound));
+// Never green both ways; each axis gets green, yellow and red over a cycle.
+const seen = new Set();
+for (let t = 0; t < 40; t += .25) {
+  const a = signalFor(eastbound, t), b = signalFor(northbound, t); seen.add(a);
+  assert.ok(!(a !== 'red' && b !== 'red'), `conflict at ${t}: ${a}/${b}`);
+}
+assert.deepEqual([...seen].sort(), ['green', 'red', 'yellow']);
+assert.ok(greenLeft(eastbound, 0) >= 0);
+// Dead ends and plain bends are uncontrolled; side-street junctions get stop signs.
+const side = roadGraph([road('a', 'residential', [[-100, 0], [0, 0], [100, 0]]), road('b', 'residential', [[0, 0], [0, 100]])]);
+assert.equal(junction([...side.nodes.values()].find(n => n.x === 0)).kind, 'stop');
+assert.equal(junction([...side.nodes.values()].find(n => n.x === 100)), null);
+
+// A car approaching a red light stops before the junction and goes on green.
+const hidden = () => true;
+let tr = new Traffic(plus, {maxCars: 0, maxPeds: 0});
+const car = {id: 'car1', e: eastbound, s: 60, speed: 10, wait: 0, ...along(eastbound, 60, 1.8), color: 0};
+tr.cars.push(car);
+tr.t = [...Array(400).keys()].map(i => i * .1).find(t => signalFor(eastbound, t) === 'red' && signalFor(eastbound, t + 12) === 'red'); // red for a while
+assert.ok(tr.t !== undefined);
+const step = (secs, ctx = {}) => { for (let t = 0; t < secs; t += 1 / 30) tr.update(1 / 30, {player: {x: 0, y: 0}, obstacles: [], hidden, ...ctx}); };
+step(10); assert.equal(car.e, eastbound, 'held at red'); assert.ok(car.speed < .3, 'stopped ' + car.speed); assert.ok(car.s < eastbound.len - 8, 'behind the line ' + car.s);
+assert.ok(car.held && car.wait === 0, 'waiting at a light is not "stuck"');
+step(40); assert.notEqual(car.e, eastbound, 'went on green');
+
+// Stop sign: the car comes to a full stop, then proceeds.
+tr = new Traffic(side, {maxCars: 0, maxPeds: 0});
+const sb = side.edges.find(e => e.to.x === 0 && e.to.y === 0 && e.from.y === 100);
+const c2 = {id: 'car2', e: sb, s: 40, speed: 8, wait: 0, ...along(sb, 40, 1.8), color: 0}; tr.cars.push(c2);
+let minSpeed = Infinity; for (let t = 0; t < 20 && c2.e === sb; t += 1 / 30) { tr.update(1 / 30, {player: {x: 0, y: 0}, obstacles: [], hidden}); if (c2.s > 70) minSpeed = Math.min(minSpeed, c2.speed); }
+assert.ok(minSpeed < .4, 'full stop ' + minSpeed); assert.notEqual(c2.e, sb, 'then went');
+
+// Pedestrians wait at a signalled corner until their walk phase.
+tr = new Traffic(plus, {maxCars: 0, maxPeds: 0});
+const p = {id: 'p1', e: eastbound, s: eastbound.len - 7, side: 9, speed: 1.4, state: 'wait', flee: 0, look: 0, ...along(eastbound, eastbound.len - 7, 9)};
+tr.peds.push(p); tr.t = [...Array(400).keys()].map(i => i * .1).find(t => signalFor(eastbound, t) === 'red');
+tr.update(1 / 30, {player: {x: 0, y: 0}, obstacles: [], hidden}); assert.equal(p.state, 'wait', 'waits on red');
+for (let t = 0; t < 40 && p.state === 'wait'; t += 1 / 30) tr.update(1 / 30, {player: {x: 0, y: 0}, obstacles: [], hidden});
+assert.equal(p.state, 'walk'); assert.ok(greenLeft(eastbound, tr.t) > 4, 'crossed with green time left');
+
+// Knocked down: slides, lies there, gets up, flees; a far-off knocked pedestrian is not despawned mid-fall.
+assert.ok(tr.knock(p, p.x - 2, p.y, 10)); assert.equal(p.state, 'down'); assert.ok(!tr.knock(p, 0, 0, 5), 'not twice');
+const x0 = p.x; step(.5); assert.ok(p.x > x0 + .5, 'thrown away from the hit');
+step(10); assert.ok(['getup', 'flee', 'walk'].includes(p.state)); assert.ok(tr.events.some(e => e.type === 'knocked'));
+// Bumped traffic car stops, then honks.
+tr = new Traffic(plus, {maxCars: 0, maxPeds: 0}); const c3 = {id: 'car3', e: northbound, s: 20, speed: 8, wait: 0, ...along(northbound, 20, 1.8), color: 0}; tr.cars.push(c3);
+tr.bump(c3, 10); step(.5); assert.ok(c3.speed < .5); step(4); assert.ok(tr.events.some(e => e.type === 'honk' && e.id === 'car3'));
+// A siren close by: traffic pulls over to the kerb and stops, then carries on.
+tr = new Traffic(plus, {maxCars: 0, maxPeds: 0}); const c4 = {id: 'car4', e: northbound, s: 30, speed: 8, wait: 0, ...along(northbound, 30, 1.8), color: 0}; tr.cars.push(c4);
+const lane0 = Math.abs(c4.x);
+for (let t = 0; t < 3; t += 1 / 30) tr.update(1 / 30, {player: {x: 0, y: 0}, obstacles: [], hidden, sirens: [{x: c4.x, y: c4.y - 15}]});
+assert.ok(c4.speed < .3 && Math.abs(c4.x) > lane0 + 1, 'pulled over ' + c4.x.toFixed(2) + ' speed ' + c4.speed.toFixed(2));
+step(4); assert.ok(c4.speed > 1, 'carries on');
+// Personalities: every pedestrian gets one; joggers outpace strollers; rain hurries people.
+tr = new Traffic(plus, {maxCars: 0, maxPeds: 12, seed: 3});
+for (let t = 0; t < 2; t += 1 / 30) tr.update(1 / 30, {player: {x: 40, y: 40}, obstacles: [], hidden});
+assert.ok(tr.peds.length > 3 && tr.peds.every(q => q.persona && q.pace > .8), 'personas ' + tr.peds.map(q => q.persona));
+const walker = tr.peds.find(q => q.state === 'walk'); walker.act = null; const sp0 = walker.pace;
+tr.update(1 / 30, {player: {x: 40, y: 40}, obstacles: [], hidden, rain: true}); assert.ok(walker.speed > sp0 * 1.1, 'rain hurries');
+// Two people walking past each other can stop to talk, facing each other, then walk on.
+let talked = false;
+for (let t = 0; t < 120 && !talked; t += 1 / 30) { tr.update(1 / 30, {player: {x: 40, y: 40}, obstacles: [], hidden}); talked = tr.peds.some(q => q.act === 'talk' && tr.peds.find(o => o.id === q.with)?.act === 'talk'); }
+assert.ok(talked, 'a conversation started');
+// The player talks to someone: they stop and face the player. A wary witness keeps away from the player.
+const q = tr.peds.find(x => x.state === 'walk'); q.act = null; assert.ok(tr.talkTo(q, {x: q.x + 3, y: q.y})); assert.equal(q.act, 'listen'); assert.ok(Math.abs(q.heading) < 1e-6);
+const w = tr.peds.find(x => x !== q && x.state === 'walk'); w.wary = 30; w.act = null;
+tr.update(1 / 30, {player: {x: w.x + 3, y: w.y}, obstacles: [], hidden}); assert.equal(w.state, 'flee', 'wary pedestrians keep away');
+// Fewer people on the street at quiet hours.
+const quiet = new Traffic(plus, {maxCars: 10, maxPeds: 12, seed: 5}), busy = new Traffic(plus, {maxCars: 10, maxPeds: 12, seed: 5});
+for (let t = 0; t < 6; t += 1 / 30) { quiet.update(1 / 30, {player: {x: 40, y: 40}, obstacles: [], hidden, density: {cars: .2, peds: .2}}); busy.update(1 / 30, {player: {x: 40, y: 40}, obstacles: [], hidden, density: {cars: 1, peds: 1}}); }
+assert.ok(quiet.peds.length <= 3 && busy.peds.length > quiet.peds.length, `quiet ${quiet.peds.length} busy ${busy.peds.length}`);
+console.log('traffic control ok: signals, stop signs, walk phase, knockdown, honks, pulling over for sirens, personalities, talk, wary, density');

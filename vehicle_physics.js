@@ -12,6 +12,7 @@ const G = 9.81;
 export const CLASSES = {
   hatch:  {mass: 1150, power: 70e3,  maxSpeed: 46, brake: 9.5, grip: 1.05, cf: 62e3, cr: 66e3, wheelbase: 2.5, cg: .42, h: .52, steerMax: .62, soft: 1.0, drag: .34, label: 'compact'},
   sedan:  {mass: 1450, power: 105e3, maxSpeed: 52, brake: 9.2, grip: 1.0,  cf: 75e3, cr: 80e3, wheelbase: 2.8, cg: .45, h: .55, steerMax: .58, soft: 1.0, drag: .32, label: 'sedan'},
+  police: {mass: 1750, power: 190e3, maxSpeed: 60, brake: 9.8, grip: 1.08, cf: 92e3, cr: 98e3, wheelbase: 2.95, cg: .47, h: .56, steerMax: .58, soft: .85, drag: .34, label: 'police'},
   taxi:   {mass: 1500, power: 100e3, maxSpeed: 50, brake: 9.0, grip: .98,  cf: 75e3, cr: 80e3, wheelbase: 2.8, cg: .45, h: .56, steerMax: .58, soft: 1.1, drag: .33, label: 'sedan'},
   suv:    {mass: 2050, power: 140e3, maxSpeed: 50, brake: 8.6, grip: .92,  cf: 90e3, cr: 95e3, wheelbase: 2.85, cg: .47, h: .72, steerMax: .55, soft: 1.5, drag: .4, label: 'SUV'},
   pickup: {mass: 2300, power: 160e3, maxSpeed: 49, brake: 8.2, grip: .9,   cf: 92e3, cr: 80e3, wheelbase: 3.4, cg: .4,  h: .75, steerMax: .52, soft: 1.4, drag: .42, label: 'truck'},

@@ -10,8 +10,9 @@ import {GLTFLoader} from '/vendor/three_addons.js';
 
 // Game kind -> kit models (variants picked per car). Target height in metres per kind.
 const MODELS = {hatch: ['hatchback-sports'], sedan: ['sedan', 'sedan-sports'], suv: ['suv', 'suv-luxury'], pickup: ['truck'],
-  taxi: ['taxi'], van: ['van', 'delivery']};
-const HEIGHT = {hatch: 1.45, sedan: 1.45, suv: 1.75, pickup: 1.85, taxi: 1.55, van: 2.15};
+  taxi: ['taxi'], van: ['van', 'delivery'], police: ['police']};
+const KEEP = new Set(['police']); // keep the kit's own livery (no repaint); the roof light bar flashes
+const HEIGHT = {police: 1.62, hatch: 1.45, sedan: 1.45, suv: 1.75, pickup: 1.85, taxi: 1.55, van: 2.15};
 const kit = new Map(); // model name -> {parts: [{geometry, role}], wheels: [{geometry, pos}], size, base, map, paintLum}
 
 export async function loadCarKit() {
@@ -25,7 +26,7 @@ export async function loadCarKit() {
       if (!entry) continue; const [name, gltf] = entry;
       pixels ||= readPixels(findMap(gltf.scene));
       if (!pixels) return false;
-      kit.set(name, prepare(gltf.scene, pixels));
+      kit.set(name, prepare(gltf.scene, pixels, KEEP.has(name)));
     }
     return kit.size > 0;
   } catch (e) { console.warn('Car kit unavailable, using the procedural cars', e); return false; }
@@ -44,7 +45,7 @@ const hsv = (r, g, b) => { const mx = Math.max(r, g, b), mn = Math.min(r, g, b),
   return [h / 6, mx ? d / mx : 0, mx]; };
 const hueDist = (a, b) => Math.min(Math.abs(a - b), 1 - Math.abs(a - b));
 
-function prepare(scene, px) {
+function prepare(scene, px, keep = false) {
   scene.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(scene), size = box.getSize(new THREE.Vector3()), wheels = [], tris = [];
   scene.traverse(o => {
@@ -81,14 +82,15 @@ function prepare(scene, px) {
   for (const x of list) {
     const [h, s, v] = x.hsv, lum = x.col[0] * .3 + x.col[1] * .59 + x.col[2] * .11;
     const atFront = x.cen.z > front - size.z * .12, atBack = x.cen.z < back + size.z * .1;
-    if (s > .35 && v > .3 && hueDist(h, paintHue) < .035) { x.role = 'paint'; lumSum += lum * x.area; lumA += x.area; }
+    if (keep && s > .4 && v > .35 && x.cen.y > top - size.y * .16 && (hueDist(h, 0) < .06 || hueDist(h, .62) < .1)) x.role = hueDist(h, 0) < .06 ? 'barRed' : 'barBlue';
+    else if (!keep && s > .35 && v > .3 && hueDist(h, paintHue) < .035) { x.role = 'paint'; lumSum += lum * x.area; lumA += x.area; }
     else if (s > .45 && v > .5 && atBack && hueDist(h, 0) < .04) x.role = 'tail';
     else if (v > .75 && atFront && (s < .2 || hueDist(h, .14) < .05) && x.cen.y < top - size.y * .3) x.role = 'head';
     else if (v > .82 && s < .15 && x.cen.y < top - size.y * .08 && !atFront && !atBack || (v > .82 && s < .15 && (atFront || atBack) && x.cen.y > box.min.y + size.y * .5)) x.role = 'glass';
     else x.role = 'trim';
   }
   const parts = [];
-  for (const role of ['paint', 'glass', 'head', 'tail', 'trim']) {
+  for (const role of ['paint', 'glass', 'head', 'tail', 'trim', 'barRed', 'barBlue']) {
     const mine = list.filter(x => x.role === role); if (!mine.length) continue;
     const pos = new Float32Array(mine.length * 9), nor = new Float32Array(mine.length * 9), uvs = new Float32Array(mine.length * 6);
     mine.forEach((x, i) => { for (let k = 0; k < 3; k++) {
@@ -134,7 +136,15 @@ export function kitCar(kind, color, dims, variant = 0) {
   const name = names[Math.abs(variant) % names.length], model = kit.get(name);
   const sx = dims.width / model.size.x, sy = (HEIGHT[kind] || 1.5) / model.size.y, sz = dims.len / model.size.z;
   const g = new THREE.Group(), body = new THREE.Group(); body.scale.set(sx, sy, sz); body.position.set(0, -model.base * sy, -model.centerZ * sz); g.add(body);
-  for (const p of model.parts) { const o = new THREE.Mesh(p.geometry, material(p.role, model, color)); o.castShadow = p.role !== 'glass'; o.receiveShadow = true; body.add(o); }
+  const bar = {red: [], blue: []};
+  for (const p of model.parts) {
+    let m;
+    if (p.role === 'barRed' || p.role === 'barBlue') { // per car, so each light bar flashes on its own
+      const c = p.role === 'barRed' ? 0xff1a1a : 0x1a4dff; m = new THREE.MeshStandardMaterial({color: c, emissive: c, emissiveIntensity: .2, roughness: .3}); bar[p.role === 'barRed' ? 'red' : 'blue'].push(m);
+    } else m = material(p.role, model, color);
+    const o = new THREE.Mesh(p.geometry, m); o.castShadow = p.role !== 'glass'; o.receiveShadow = true; body.add(o);
+  }
+  if (bar.red.length || bar.blue.length) g.userData.lightbar = bar;
   const r = dims.wheelR || .34, wheels = [];
   for (const w of model.wheels) {
     const h = new THREE.Box3().setFromBufferAttribute(w.geometry.attributes.position).getSize(new THREE.Vector3()).y, s = 2 * r / h;

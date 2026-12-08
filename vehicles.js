@@ -39,6 +39,14 @@ export const KINDS = {
   hatch: {name: 'Lilac Hatch', len: 4.0, width: 1.78, wheelR: .33, axles: [1.3, -1.25],
     profile: [[-2, .3], [2, .3], [2.05, .62], [1.85, .82], [.9, .9], [-1.9, .92], [-2.02, .7]],
     cabin: [[.85, .9], [.15, 1.42], [-1.55, 1.44], [-1.92, .94]]},
+  police: {name: 'Patrol Cruiser', len: 4.9, width: 1.9, wheelR: .35, axles: [1.55, -1.5], color: 0x16213a,
+    profile: [[-2.45, .32], [2.45, .32], [2.5, .62], [2.3, .8], [1.1, .88], [-1.65, .9], [-2.4, .86], [-2.48, .62]],
+    cabin: [[1.05, .88], [.3, 1.42], [-1.0, 1.44], [-1.65, .9]],
+    extras(g) { // procedural fallback light bar (the kit model brings its own)
+      const bar = {red: [], blue: []};
+      for (const [x, c, k] of [[-.35, 0xff1a1a, 'red'], [.35, 0x1a4dff, 'blue']]) { const m = new THREE.MeshStandardMaterial({color: c, emissive: c, emissiveIntensity: .2}); const o = new THREE.Mesh(new THREE.BoxGeometry(.6, .12, .22), m); o.position.set(x, 1.5, -.3); g.add(o); bar[k].push(m); }
+      g.userData.lightbar = bar;
+    }},
   sedan: {name: 'Ontario Sedan', len: 4.7, width: 1.82, wheelR: .34, axles: [1.5, -1.45],
     profile: [[-2.35, .32], [2.35, .32], [2.4, .62], [2.2, .8], [1.05, .88], [-1.6, .9], [-2.3, .86], [-2.38, .62]],
     cabin: [[1.0, .88], [.3, 1.4], [-.95, 1.42], [-1.6, .9]]},
@@ -96,6 +104,7 @@ export function vehicleModel(kindId, color, variant = 0) {
   const kitted = kitCar(KINDS[kindId] ? kindId : 'sedan', k.color ?? color, k, variant);
   if (kitted) {
     if (kindId === 'van') k.extras?.(kitted); // keep the parody livery on the side panels
+    if (kindId === 'police' && !kitted.userData.lightbar) k.extras?.(kitted);
     kitted.userData.kind = kindId; kitted.userData.name = k.name; return kitted;
   }
   const g = new THREE.Group(), paint = paintMat(k.color ?? color);

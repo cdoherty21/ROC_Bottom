@@ -241,6 +241,7 @@ export class ClipAnimator {
     else if (o.sitting) target.Sitting_Idle_Loop = 1;
     else if (this.air > .12) target.Jump_Loop = 1;
     else if (o.aiming && speed < 1.2) target.Pistol_Aim_Neutral = 1;
+    else if (o.talking && speed < .3 && this.a.Idle_Talking_Loop) target.Idle_Talking_Loop = 1;
     else if (o.crouch && this.a.Crouch_Idle_Loop) {
       const t = Math.min(1, speed / 1.3); target.Crouch_Idle_Loop = 1 - t; target.Crouch_Fwd_Loop = t;
       if (this.a.Crouch_Fwd_Loop) this.a.Crouch_Fwd_Loop.timeScale = Math.max(.5, speed / 1.3);

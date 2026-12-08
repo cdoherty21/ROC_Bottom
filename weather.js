@@ -97,17 +97,27 @@ export class Weather {
     this.started = true; this.time = settings.time || 'day';
     this.apply();
   }
+  // Continuous clock (world_sim.skyAt): blend between two time presets. sky = {a, b, t}.
+  setSky(sky) { this.sky = sky; this.time = sky.t < .5 ? sky.a : sky.b; this.apply(); }
   apply() {
-    const a = this.api, [top, haze, sunI, hemiI, fogK] = SKIES[this.kind], [dir, sunC, skyTint, exposure] = TIMES[this.time];
-    const tint = new THREE.Color(skyTint), topC = new THREE.Color(top).multiply(tint), hazeC = new THREE.Color(haze).lerp(new THREE.Color(skyTint), this.time === 'day' ? 0 : .35);
-    const dark = {day: 0, golden: .15, dusk: .75, night: 1}[this.time] ?? 0; this.targetNight = dark;
-    if (this.time === 'dusk') { topC.multiplyScalar(.55); hazeC.multiplyScalar(.8); }
-    if (this.time === 'night') { topC.multiplyScalar(.16); hazeC.multiplyScalar(.22); }
+    const a = this.api, [top, haze, sunI, hemiI, fogK] = SKIES[this.kind];
+    // Everything that depends on the time preset, computed for one preset and blended between two.
+    const look = time => {
+      const [dir, sunC, skyTint, exposure] = TIMES[time], tint = new THREE.Color(skyTint);
+      const topC = new THREE.Color(top).multiply(tint), hazeC = new THREE.Color(haze).lerp(new THREE.Color(skyTint), time === 'day' ? 0 : .35);
+      if (time === 'dusk') { topC.multiplyScalar(.55); hazeC.multiplyScalar(.8); }
+      if (time === 'night') { topC.multiplyScalar(.16); hazeC.multiplyScalar(.22); }
+      return {dir: new THREE.Vector3(...dir).normalize(), sunC: new THREE.Color(sunC), tint, exposure, topC, hazeC, dark: {day: 0, golden: .15, dusk: .75, night: 1}[time] ?? 0,
+        sunK: {dusk: .6, night: .12}[time] ?? 1, hemiK: {dusk: .55, night: .22}[time] ?? 1};
+    };
+    const sky = this.sky && this.sky.a !== this.sky.b ? this.sky : null, A = look(sky ? sky.a : this.time), B = sky ? look(sky.b) : A, t = sky ? sky.t : 0, mix = (x, y) => x + (y - x) * t;
+    const topC = A.topC.clone().lerp(B.topC, t), hazeC = A.hazeC.clone().lerp(B.hazeC, t), tint = A.tint.clone().lerp(B.tint, t), exposure = mix(A.exposure, B.exposure);
+    this.targetNight = mix(A.dark, B.dark);
     a.sky.uniforms.top.value.copy(topC); a.sky.uniforms.bottom.value.copy(hazeC); a.haze.copy(hazeC); a.fog.color.copy(hazeC);
     a.fog.near = a.viewDistance * .18 * fogK; a.fog.far = a.viewDistance * (.5 + .45 * fogK); // soft aerial haze from ~50 m: depth like the references
     a.fx.skyTop.copy(topC); a.fx.skyHorizon.copy(hazeC);
-    a.sunDir.set(...dir).normalize(); a.sun.color.set(sunC); a.sun.intensity = sunI * ({dusk: .6, night: .12}[this.time] ?? 1);
-    a.hemi.intensity = hemiI * ({dusk: .55, night: .22}[this.time] ?? 1); a.hemi.color.copy(new THREE.Color(0xf2f3f0).lerp(tint, .3));
+    a.sunDir.copy(A.dir.clone().lerp(B.dir, t).normalize()); a.sun.color.copy(A.sunC.clone().lerp(B.sunC, t)); a.sun.intensity = sunI * mix(A.sunK, B.sunK);
+    a.hemi.intensity = hemiI * mix(A.hemiK, B.hemiK); a.hemi.color.copy(new THREE.Color(0xf2f3f0).lerp(tint, .3));
     a.renderer.toneMappingExposure = exposure;
     if (a.renderer.shadowMap) a.renderer.shadowMap.needsUpdate = true;
     // Seasons for trees and ground.

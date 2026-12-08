@@ -13,6 +13,17 @@ STATIC route in `studio.py` and an entry in `tests/test_play3d_syntax.js`. Use t
 for Connor in game text. The updater stashes local edits, pulls, and restores them (`NAME.mine.EXT` on
 overlap).
 
+## Gameplay overhaul (December 8, 2026, latest)
+
+Read [docs/GAMEPLAY_CHECKLIST.md](docs/GAMEPLAY_CHECKLIST.md) first: per-phase status (done/partial/missing) and
+which test covers each item. Pure logic, tested in node (`tests/test_node_gameplay.py` runs them): `locomotion.js`
+(player mover), `vehicle_physics.js` (bicycle-model cars), `police.js` (Wanted stars, road A*, pursuit),
+`gameplay.js` `Traffic` (signals/stop signs via `junction`/`signalFor`, knockdowns, honks, pulling over for
+sirens). Browser glue: `camera_rig.js`, `sfx.js` (all sound synthesised), `police_world.js` (units, health, cash,
+HUD, minimap overlay), `junctions3d.js` (signal heads and stop signs), `open_world.js`. Living world: `world_sim.js` (pure, `tests/test_world_sim.mjs`): game clock, sky blend by hour, traffic/crowd density by hour, business hours, pedestrian personalities and lines, save record (`roc.save.v1`; `?fresh` skips it). Keep weapons fictional
+and non-lethal; crimes need a witness with line of sight. The Kenney police car (`police.glb`, CC0) is in the
+pinned car pack; `world_props.acquire` fetches files added to a pack later.
+
 ## Look, placement, buses (December 8, 2026, later)
 
 Default look = fall, "after the rain" (wet, no rain), dusk (`game_shell.js` LOOK_VERSION migrates old

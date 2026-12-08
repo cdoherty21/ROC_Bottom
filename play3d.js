@@ -9,6 +9,7 @@ import {SharedWorld} from '/shared3d.js';
 import * as Water from '/water3d.js';
 import {createOpenWorld} from '/open_world.js';
 import {createShell} from '/game_shell.js';
+import {GameClock, skyAt, density, START_HOUR, SAVE_KEY, readSave} from '/world_sim.js';
 import {Weather, SNOW, NIGHT, WET, SIGHT} from '/weather.js';
 import {Radio} from '/radio.js';
 import {Life} from '/life.js';
@@ -1126,7 +1127,7 @@ function loaded(x, y) { const s = world.size; const c = chunks.get(`${s}:${Math.
 const keys = new Set(), tapped = new Set(); // held keys; keys pressed since the last update
 const gps=new window.GPS(()=>me.ready?me:null,()=>world,()=>{keys.clear();if(document.pointerLockElement)document.exitPointerLock?.();});
 $('open-map').onclick=e=>{e.preventDefault();gps.toggle();};
-addEventListener('keydown', e => { const k = e.key.toLowerCase(); if((k==='m'&&!e.repeat&&e.target?.tagName!=='INPUT')||(k==='escape'&&gps.opened)){e.preventDefault();gps.toggle();return;}if(gps.opened)return; if (['w', 'a', 's', 'd', ' ', 'shift', 'alt', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); if (!e.repeat) tapped.add(k); keys.add(k); } if (k === 'control' && !e.repeat) me.crouchOn = !me.crouchOn; if (k === 'v' && !e.repeat && !e.ctrlKey) { const m = rig.cycle(); toast('Camera: ' + {near: 'close', mid: 'standard', far: 'far', first: 'first person'}[m]); try { localStorage.setItem('roc.camera.v1', m); } catch {} } if (k === 'r' && !e.repeat) respawn(); if (k === 'h' && !e.repeat && !OW?.driving) $('help').hidden = !$('help').hidden; });
+addEventListener('keydown', e => { const k = e.key.toLowerCase(); if((k==='m'&&!e.repeat&&e.target?.tagName!=='INPUT')||(k==='escape'&&gps.opened)){e.preventDefault();gps.toggle();return;}if(gps.opened)return; if (['w', 'a', 's', 'd', ' ', 'shift', 'alt', 'x', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); if (!e.repeat) tapped.add(k); keys.add(k); } if (k === 'control' && !e.repeat) me.crouchOn = !me.crouchOn; if (k === 'v' && !e.repeat && !e.ctrlKey) { const m = rig.cycle(); toast('Camera: ' + {near: 'close', mid: 'standard', far: 'far', first: 'first person'}[m]); try { localStorage.setItem('roc.camera.v1', m); } catch {} } if (k === 'r' && !e.repeat) respawn(); if (k === 'h' && !e.repeat && !OW?.driving) $('help').hidden = !$('help').hidden; });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
 addEventListener('blur', () => keys.clear());
 const cam = {yaw: Math.PI, pitch: 0.28, dist: 7, sens: 1, invertY: false, aimHeld: false};
@@ -1157,9 +1158,12 @@ function walkGroundAt(x,y,z=Infinity){
 }
 
 let WEATHER = null, RADIO = null, LIFE = null, SHELL = null;
+function writeSave() { try { const s = OW?.save?.(CLOCK); if (s) localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch {} }
+addEventListener('pagehide', () => { if (me.ready) writeSave(); });
 function applySettings(st, key) {
   rig.fovBase = Number(st.fov) || 62; cam.sens = Number(st.mouse) || 1; cam.invertY = !!st.invertY;
-  WEATHER?.set(st);
+  if (CLOCK) { if (key === 'time') CLOCK.hour = START_HOUR[st.time] ?? CLOCK.hour; CLOCK.running = st.clock !== 'frozen'; }
+  if (WEATHER) { WEATHER.sky = CLOCK?.running ? skyAt(CLOCK.hour) : null; WEATHER.set(st); }
   if (RADIO) { RADIO.setVolume(st.volume); if (key === 'radio' && !st.radio) RADIO.toggle(false); }
   if (key === 'slowmo') localStorage.setItem('roc.wheel.slowmo.v1', st.slowmo ? '1' : '0');
   const ow = document.getElementById('ow-status'); if (ow) ow.style.visibility = st.hints === false ? 'hidden' : '';
@@ -1301,9 +1305,9 @@ function placeCamera() {
 // ---------------------------------------------------------------------------
 // Spawn, HUD, loop
 
-let spawnPoint = null;
-function findSpawn() {
-  const [tx, ty] = spawnPoint;
+let spawnPoint = null, SAVE = null, CLOCK = null, skyT = 0, saveT = 0;
+function findSpawn(target = spawnPoint) {
+  const [tx, ty] = target;
   let best = null;
   for (const c of stream.cache.values()) for (const f of c.features) {
     if (f.kind !== 'road' || ['motorway', 'trunk', 'motorway_link'].includes(f.tags?.highway)) continue;
@@ -1313,9 +1317,15 @@ function findSpawn() {
 }
 const hydroFx = new Water.Hydro(scene);
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => hydroFx.enableAudio(), {once: true});
-function respawn() {
-  const s = findSpawn(); if (!s) return false;
-  me.x = s.x; me.y = s.y; me.z = walkGroundAt(s.x, s.y) + 0.5; me.vz = 0; me.ready = true; return true;
+// home: Liberty Pole (R, busted, out cold); otherwise the saved position when there is one (first load).
+function respawn(home = true) {
+  const target = !home && SAVE ? [SAVE.player.x, SAVE.player.y] : spawnPoint;
+  const s = findSpawn(target); if (!s) return false;
+  me.x = s.x; me.y = s.y; me.z = walkGroundAt(s.x, s.y) + 0.5; me.vz = 0; me.ready = true;
+  if (!home && SAVE && !colliderHit(SAVE.player.x, SAVE.player.y, walkGroundAt(SAVE.player.x, SAVE.player.y) + .5)) { // exactly where they were
+    me.x = SAVE.player.x; me.y = SAVE.player.y; me.z = walkGroundAt(me.x, me.y) + .3; me.heading = SAVE.player.heading || 0; }
+  if (!home && SAVE) OW?.restore?.(SAVE);
+  return true;
 }
 // ---------------------------------------------------------------------------
 // Planning-area map (GTC reference layout): location label, minimap and full map (M)
@@ -1336,6 +1346,7 @@ function drawMinimap() {
   regionMap.draw(g, w, h, p => [w / 2 + (p[0] - me.x) * scale, h / 2 - (p[1] - me.y) * scale], scale,
     {roads: visibleRoads(me.x, me.y, w / scale), player: {x: me.x, y: me.y, heading: me.heading}, centerLabels: true});
   gps.drawRoute(g,p=>[w/2+(p[0]-me.x)*scale,h/2-(p[1]-me.y)*scale]);
+  OW?.drawMap?.(g, p => [w / 2 + (p[0] - me.x) * scale, h / 2 - (p[1] - me.y) * scale], scale);
 }
 const frameStats = [];
 let fpsFrames = 0, fpsTime = 0, hudTime = 0, newsTime = 0, newsIndex = 0, last = performance.now();
@@ -1347,11 +1358,14 @@ function nearestRoad() {
 }
 function loop(now) {
   const dt = Math.min(0.25, (now - last) / 1000); last = now;
-  if (stream) { stream.tick(me.ready ? me.x : spawnPoint[0], me.ready ? me.y : spawnPoint[1]); syncChunks(); }
-  if (!me.ready && stream && [...chunks.values()].filter(c => c.group).length >= 3 && respawn()) $('loading').hidden = true;
+  const start = SAVE ? [SAVE.player.x, SAVE.player.y] : spawnPoint;
+  if (stream) { stream.tick(me.ready ? me.x : start[0], me.ready ? me.y : start[1]); syncChunks(); }
+  if (!me.ready && stream && [...chunks.values()].filter(c => c.group).length >= 3 && respawn(false)) $('loading').hidden = true;
   input?.poll(navigator.getGamepads?.(),'walk');
   const paused=gps.tick(input,now,dt)||!!SHELL?.paused;if(paused)keys.clear();
-  SHELL?.tick(dt); if (!paused) { WEATHER?.tick(dt); LIFE?.tick(dt); } RADIO?.tick(dt); tickStreet();
+  SHELL?.tick(dt); if (!paused) { WEATHER?.tick(dt); LIFE?.tick(dt); }
+  if (!paused && CLOCK) { CLOCK.tick(dt); if (CLOCK.running && (skyT -= dt) <= 0) { skyT = 2; WEATHER?.setSky(skyAt(CLOCK.hour)); } }
+  if (!paused && me.ready && OW && (saveT += dt) > 20) { saveT = 0; writeSave(); } RADIO?.tick(dt); tickStreet();
   const sdt = dt * (OW?.timeScale ?? 1); // the weapon wheel can slow time
   if(!paused)for (let left = sdt; left > 1e-4; left -= 1 / 30) update(Math.min(left, 1 / 30)); // fixed sub-steps: real-time speed even at low fps
   if(!paused&&OW&&me.ready) OW.postUpdate(Math.min(sdt, .1));
@@ -1387,6 +1401,7 @@ async function start() {
   world = d.world; detail = d.detail;
   detailSet = new Set(detail?.chunks || []);
   spawnPoint = d.spawn3d || world.spawn;
+  if (!qs.get('fresh')) SAVE = readSave(localStorage.getItem(SAVE_KEY), {x: spawnPoint[0], y: spawnPoint[1]});
   if (detail?.stats?.ground_median != null) fallbackGround = detail.stats.ground_median - detail.elev_ref;
   $('sources').textContent = detail
     ? `Geometry © OpenStreetMap contributors (ODbL) · Heights & terrain: USGS 3DEP LiDAR ${detail.lidar.year} (public domain) · Aerial photos: ${detail.ortho.credit} (local reference copy) · Facades and street markings are estimates · Powered by Poly Haven (CC0 materials)`
@@ -1405,7 +1420,8 @@ async function start() {
   try {
     const data = gameplayData;
     if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, me, cam, keys, input, colliderHit, walkGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
-      stream: () => stream, data, low: LOW, busy: () => inspector.open});
+      stream: () => stream, data, low: LOW, busy: () => inspector.open, anim: () => heroAnim, respawn, knock: (fx, fy, s) => knockDown(me, fx, fy, s),
+      world: () => ({hour: CLOCK?.hour ?? 19, rain: WEATHER?.kind === 'rain', night: NIGHT.value, density: density(CLOCK?.hour ?? 19)})});
   } catch (e) { console.warn('Open-world layer unavailable', e); }
   try {
     WEATHER = new Weather({scene, camera, renderer, sun, sunDir: SUN_DIR, hemi: ambientLight, sky: sky.material, fog: scene.fog, haze: HAZE, fx: FX, crown: CROWN, road: ROAD, walk: WALK, low: LOW, viewDistance,
@@ -1419,8 +1435,9 @@ async function start() {
     onPause: p => { keys.clear(); if (p && RADIO.on) RADIO.ctx?.suspend?.(); else if (RADIO.on) RADIO.ctx?.resume?.(); },
     canPause: () => !gps.opened,
     progress: () => Math.min(1, [...chunks.values()].filter(c => c.group).length / 3), loadNote: () => `Streaming downtown… ${[...chunks.values()].filter(c => c.group).length} blocks ready`,
-    where: () => ({street: nearestRoad(), area: regionMap ? regionMap.describe(me.x, me.y) : ''}),
+    where: () => ({street: nearestRoad(), area: (regionMap ? regionMap.describe(me.x, me.y) + ' · ' : '') + (CLOCK?.label || '')}),
     apply: applySettings});
+  CLOCK = new GameClock(SAVE?.hour ?? START_HOUR[SHELL.settings.time] ?? START_HOUR.dusk, {running: SHELL.settings.clock !== 'frozen'});
   applySettings(SHELL.settings);
   resize();
   requestAnimationFrame(loop);
@@ -1759,6 +1776,6 @@ function setView(v) {
   camera.fov = v?.fov || 60; camera.updateProjectionMatrix(); hero.root.visible = !v;
   if (v) { me.x = v.x; me.y = v.y; }
 }
-window.roc3d = {ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
+window.roc3d = {ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
 start().catch(e => { $('loading').innerHTML = '<h2>3D view failed to start</h2><p>' + String(e.message || e) + '</p>'; console.error(e); });
 

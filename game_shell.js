@@ -17,7 +17,8 @@ export const TIPS = [
   'The Liberty Pole you spawn under is the 1965 stainless-steel version. The first one went up in 1846.',
   'Tip: hold Tab (or LB) for the weapon wheel. Ringo will judge your choices either way.',
   'Tip: press C to talk to Ringo. He understands every word. He chooses which ones to obey.',
-  'Tip: V turns the radio on. The talk station will not stop talking about the Inner Loop.',
+  'Tip: N turns the radio on. The talk station will not stop talking about the Inner Loop.',
+  'Tip: crimes only count if someone sees them. Break line of sight and leave the red circle to lose the police.',
   'Tip: open the map (M), click a street, and follow the purple line. It disappears when you arrive.',
   'Loading lake-effect clouds… loading more lake-effect clouds… cancelling your plans…',
   'Fun fact: every Rochesterian has an opinion about which plate is best. All of them are wrong except yours.',
@@ -91,6 +92,7 @@ export function createShell(api) {
 <div class="gs-row"><label>Season</label>${opt('season', [['auto', 'Match the calendar'], ['spring', 'Spring (lilacs)'], ['summer', 'Summer'], ['fall', 'Fall'], ['winter', 'Winter']])}</div>
 <div class="gs-row"><label>Weather</label>${opt('weather', [['auto', 'Changes on its own'], ['sun', 'Sun'], ['gloom', 'Gloom (classic Rochester)'], ['rain', 'Rain'], ['wet', 'After the rain'], ['snow', 'Snow']])}</div>
 <div class="gs-row"><label>Time of day</label>${opt('time', [['day', 'Day'], ['golden', 'Golden hour'], ['dusk', 'Dusk'], ['night', 'Night']])}</div>
+<div class="gs-row"><label>Clock</label>${opt('clock', [['cycle', 'Day and night pass (72 min a day)'], ['frozen', 'Frozen at the time above']])}</div>
 <div class="gs-row"><label>Radio</label>${opt('radio', [['true', 'On (N toggles)'], ['false', 'Off']])}</div>
 <div class="gs-row"><label>Radio volume</label><input type="range" min="0" max="1" step=".05" value="${s.volume}" data-k="volume"></div>
 <div class="gs-row"><label>Field of view</label><input type="range" min="50" max="90" step="1" value="${s.fov}" data-k="fov"></div>
@@ -102,7 +104,7 @@ export function createShell(api) {
 <div class="gs-menu" style="margin-top:16px"><button data-go="back">Back</button></div>`;
   }
   const CONTROLS = [['W A S D', 'Jog / drive'], ['Shift', 'Sprint'], ['Alt (hold)', 'Walk'], ['Ctrl', 'Crouch (sneak) on / off'], ['Space', 'Jump · vault · climb · handbrake'], ['Mouse', 'Look (click to capture)'], ['Right mouse', 'Aim (over the shoulder)'], ['V', 'Camera: close / standard / far / first person'], ['E', 'Talk, use, enter / exit car'], ['H (driving)', 'Horn'], ['L (driving)', 'Headlights'], ['[ ] (driving)', 'Turn signals'], ['C (driving)', 'Cinematic camera'],
-    ['C', 'Ringo commands'], ['Tab (hold)', 'Weapon wheel · LB on a controller'], ['Click / RT', 'Fire'], ['Q', 'Reload'], ['N', 'Radio on / off'], [', .', 'Radio station'],
+    ['C', 'Ringo commands'], ['Tab (hold)', 'Weapon wheel · LB on a controller'], ['Click / RT', 'Fire · punch when unarmed'], ['X (hold, still)', 'Hands up: surrender to nearby police'], ['Q', 'Reload'], ['N', 'Radio on / off'], [', .', 'Radio station'],
     ['M', 'Map · click a street for a purple route'], ['F', 'Find an address'], ['R', 'Respawn at Liberty Pole'], ['Esc / P', 'Pause']];
   const controlsHtml = () => `<h2>Controls</h2><table>${CONTROLS.map(([k, v]) => `<tr><td><kbd>${esc(k)}</kbd></td><td>${esc(v)}</td></tr>`).join('')}</table><p style="opacity:.8">Gamepad (Classic): left stick move (tilt to walk), ✕ sprint, □ jump, L3 crouch, ○ reload, L2 aim, R2 fire, △ enter car; driving R2/L2 throttle/brake, R1 handbrake, L3 horn, ○ cinematic; LB hold wheel / tap map. Modern and custom layouts under Controls.</p><div class="gs-menu"><button data-go="back">Back</button></div>`;
   const creditsHtml = () => `<h2>Credits</h2><p>ROC Bottom is an original parody. All characters, businesses, ads and radio shows are fictional; any resemblance is satire.</p>

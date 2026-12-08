@@ -3,7 +3,7 @@
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{execFileSync}=require('node:child_process');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'roc3d-'));
 try{
-  for(const name of ['play3d.js','facade_fx.js','open_world.js','gameplay.js','street_detail.js','connor.js','vehicles.js','game_shell.js','weather.js','radio.js','life.js','props3d.js','humanoid.js','tree3d.js','wet_reflect.js','car_kit.js','locomotion.js','camera_rig.js','sfx.js','vehicle_physics.js','vendor/three.module.min.js']){const out=path.join(dir,path.basename(name).replace(/\.js$/,'.mjs'));fs.copyFileSync(name,out);execFileSync(process.execPath,['--check',out]);}
+  for(const name of ['play3d.js','facade_fx.js','open_world.js','gameplay.js','street_detail.js','connor.js','vehicles.js','game_shell.js','weather.js','radio.js','life.js','props3d.js','humanoid.js','tree3d.js','wet_reflect.js','car_kit.js','locomotion.js','camera_rig.js','sfx.js','vehicle_physics.js','police.js','police_world.js','junctions3d.js','world_sim.js','vendor/three.module.min.js']){const out=path.join(dir,path.basename(name).replace(/\.js$/,'.mjs'));fs.copyFileSync(name,out);execFileSync(process.execPath,['--check',out]);}
   const src=fs.readFileSync('play3d.js','utf8');
   if(!src.includes("from '/vendor/three.module.min.js'"))throw Error('play3d.js must import the locally bundled three.js');
   if(/https?:\/\//.test(src.replace(/\/\/.*$/gm,'')))throw Error('play3d.js must not reference external URLs (offline play)');

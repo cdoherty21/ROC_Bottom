@@ -1,3 +1,4 @@
+import {personaFor, paceFor, PERSONAS} from './world_sim.js';
 // ROC Bottom gameplay rules for the browser build: Ringo the companion cat, missions, the drivable car,
 // traffic, pedestrians and the weapon wheel. Pure logic: no three.js, no DOM, no network. Positions are game
 // metres (x east, y north). Mission and spot data live in shared_world/gameplay_liberty_pole.json so another
@@ -342,7 +343,7 @@ export const ROAD_HALF = {primary: 7, secondary: 6.5, tertiary: 5.5, residential
 // roads: [{id, points:[[x,y],...], highway, oneway}] -> graph of edges joined at shared (rounded) end points.
 export function roadGraph(roads) {
   const key = ([x, y]) => `${Math.round(x)}:${Math.round(y)}`, nodes = new Map(), edges = [];
-  const node = p => { const k = key(p); if (!nodes.has(k)) nodes.set(k, {k, x: p[0], y: p[1], out: []}); return nodes.get(k); };
+  const node = p => { const k = key(p); if (!nodes.has(k)) nodes.set(k, {k, x: p[0], y: p[1], out: [], in: []}); return nodes.get(k); };
   // Split ways where they share a vertex with another way (OSM intersections), so cars can turn there.
   const uses = new Map(), drivable = roads.filter(r => DRIVABLE.has(r.highway) && r.points.length >= 2);
   for (const r of drivable) for (const p of new Set(r.points.map(key))) uses.set(p, (uses.get(p) || 0) + 1);
@@ -357,8 +358,8 @@ export function roadGraph(roads) {
     if (len < 4) continue;
     const base = {road: r.id, speed: ROAD_SPEED[r.highway.replace('_link', '')] || 8, half: ROAD_HALF[r.highway] || 4.5, len, oneway: !!r.oneway};
     const e1 = {...base, id: edges.length, from: a, to: b, pts};
-    edges.push(e1); a.out.push(e1);
-    if (!r.oneway) { const e2 = {...base, id: edges.length, from: b, to: a, pts: pts.slice().reverse()}; edges.push(e2); b.out.push(e2); }
+    edges.push(e1); a.out.push(e1); b.in.push(e1);
+    if (!r.oneway) { const e2 = {...base, id: edges.length, from: b, to: a, pts: pts.slice().reverse()}; edges.push(e2); b.out.push(e2); a.in.push(e2); }
   }
   return {nodes, edges};
 }
@@ -375,6 +376,36 @@ export function along(e, s, off = 0) {
   }
   return {x: e.pts[0][0], y: e.pts[0][1], heading: 0};
 }
+// Junction control. Where three or more streets meet: traffic signals if any of them is a main road
+// (primary/secondary), otherwise an all-way stop. Signals alternate between two axes, grouping approaches by
+// bearing: green, yellow, all-red, then the other axis. Each junction's cycle is offset (from its position)
+// so neighbouring lights are not all in step. Pedestrians cross with the green of the street they walk along,
+// only while enough green is left.
+export const SIGNAL = {green: 14, yellow: 3, allRed: 1.5};
+const CYCLE = 2 * (SIGNAL.green + SIGNAL.yellow + SIGNAL.allRed);
+const bearingIn = e => { const a = e.pts.at(-2), b = e.pts.at(-1); return Math.atan2(b[1] - a[1], b[0] - a[0]); };
+export function junction(node) {
+  if (!node || node.ctl !== undefined) return node?.ctl ?? null;
+  const inn = node.in || [], streets = new Set([...node.out.map(e => e.to.k), ...inn.map(e => e.from.k)]);
+  if (streets.size < 3 || !inn.length) return node.ctl = null;
+  const major = [...node.out, ...inn].some(e => e.speed >= 11);
+  const offset = Math.abs(Math.round(node.x * 7.3 + node.y * 3.1)) % CYCLE;
+  return node.ctl = {kind: major ? 'signal' : 'stop', ref: bearingIn(inn[0]), offset};
+}
+// Axis 0 or 1 of an edge arriving at its junction.
+export const axisOf = (ctl, e) => { const d = Math.abs(Math.sin(bearingIn(e) - ctl.ref)); return d > Math.SQRT1_2 ? 1 : 0; };
+// Light shown to an edge arriving at its end node at time t: 'green' | 'yellow' | 'red' (null: uncontrolled or stop sign).
+export function signalFor(e, t) {
+  const ctl = junction(e.to); if (!ctl || ctl.kind !== 'signal') return null;
+  const half = CYCLE / 2, ph = ((t + ctl.offset) % CYCLE + (axisOf(ctl, e) ? half : 0)) % CYCLE;
+  return ph < SIGNAL.green ? 'green' : ph < SIGNAL.green + SIGNAL.yellow ? 'yellow' : 'red';
+}
+// Seconds of green left for edge e (0 when not green).
+export function greenLeft(e, t) {
+  const ctl = junction(e.to); if (!ctl || ctl.kind !== 'signal') return Infinity;
+  const ph = ((t + ctl.offset) % CYCLE + (axisOf(ctl, e) ? CYCLE / 2 : 0)) % CYCLE;
+  return ph < SIGNAL.green ? SIGNAL.green - ph : 0;
+}
 
 const BUS_EXTRA = 6; // bus riders may briefly push the crowd this far over maxPeds
 export class Traffic {
@@ -382,7 +413,7 @@ export class Traffic {
   // metres (and at the hub) to let pedestrians off and on, and turn back toward the hub when far away.
   constructor(graph, {maxCars = 10, maxPeds = 16, seed = 7, busHub = null, maxBuses = 2} = {}) {
     this.busHub = busHub; this.maxBuses = maxBuses; this.boarded = 0; this.alighted = 0;
-    this.g = graph; this.maxCars = maxCars; this.maxPeds = maxPeds; this.cars = []; this.peds = []; this.nextId = 1;
+    this.g = graph; this.maxCars = maxCars; this.maxPeds = maxPeds; this.cars = []; this.peds = []; this.nextId = 1; this.t = 0; this.events = [];
     let s = seed; this.rand = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   }
   get g() { return this._g; }
@@ -405,13 +436,13 @@ export class Traffic {
     const off = c.atHub ? 2 + Math.floor(this.rand() * 3) : Math.floor(this.rand() * 3);
     for (let i = 0; i < off && this.peds.length < this.maxPeds + BUS_EXTRA; i++) {
       const sd = c.e.half + 2.2, q = along(c.e, Math.max(0, c.s - i * .8), sd);
-      this.peds.push({id: 'ped' + this.nextId++, e: c.e, s: Math.max(0, c.s - i * .8), side: sd, speed: 1.2 + this.rand() * .5, state: 'walk', flee: 0, look: Math.floor(this.rand() * 8), ...q, fromBus: c.id});
+      this.peds.push(this.person({id: 'ped' + this.nextId++, e: c.e, s: Math.max(0, c.s - i * .8), side: sd, state: 'walk', flee: 0, look: Math.floor(this.rand() * 8), ...q, fromBus: c.id}));
       this.alighted++;
     }
     // At the hub, a few people are already waiting on the platform.
     if (c.atHub) for (let i = 0, n = 1 + Math.floor(this.rand() * 3); i < n && this.peds.length < this.maxPeds + BUS_EXTRA; i++) {
       const s = Math.min(c.e.len, c.s + 5 + i * 2.5), q = along(c.e, s, c.e.half + 2.6);
-      this.peds.push({id: 'ped' + this.nextId++, e: c.e, s, side: c.e.half + 2.2, speed: 1.3, state: 'board', bus: c.id, flee: 0, look: Math.floor(this.rand() * 8), ...q});
+      this.peds.push(this.person({id: 'ped' + this.nextId++, e: c.e, s, side: c.e.half + 2.2, state: 'board', bus: c.id, flee: 0, look: Math.floor(this.rand() * 8), ...q}));
     }
     // Waiting pedestrians nearby walk to the door.
     for (const p of this.peds) if (p.state === 'walk' && !p.fromBus && Math.hypot(p.x - c.door.x, p.y - c.door.y) < 22 && this.rand() < .7) { p.state = 'board'; p.bus = c.id; }
@@ -425,31 +456,46 @@ export class Traffic {
     }
     return null;
   }
+  // Personality (world_sim.PERSONAS): walking pace and what they do when they pause.
+  person(p) { p.persona = personaFor(this.rand()); p.pace = paceFor(p.persona) * (.9 + this.rand() * .2); p.speed = p.pace; p.act = null; p.actT = 0; p.wary = 0; return p; }
+  // The player talks to a pedestrian: they stop, turn to face the player, and listen for a few seconds.
+  talkTo(p, at) { if (!['walk', 'wait'].includes(p.state)) return false; p.act = 'listen'; p.actT = 4; p.heading = Math.atan2(at.y - p.y, at.x - p.x); return true; }
+  // A pedestrian hit by a car or knocked over: falls, slides a little, lies there, gets up and runs off.
+  knock(p, fromX, fromY, strength = 5) {
+    if (p.state === 'down') return false;
+    const dx = p.x - fromX, dy = p.y - fromY, L = Math.hypot(dx, dy) || 1, push = Math.min(7, strength * .5);
+    Object.assign(p, {state: 'down', downT: Math.min(9, 3 + strength * .25), getT: 0, vx: dx / L * push, vy: dy / L * push, from: {x: fromX, y: fromY}, heading: Math.atan2(-dy, -dx)});
+    this.events.push({type: 'knocked', id: p.id, x: p.x, y: p.y, strength}); return true;
+  }
+  // A traffic car hit by the player: stops dead, the driver is shaken, then leans on the horn.
+  bump(c, strength = 5) { c.speed = 0; c.shaken = Math.min(4, 1 + strength * .15); c.wait = 0; this.events.push({type: 'bumped', id: c.id, x: c.x, y: c.y, strength}); }
   nextEdge(e) {
     const out = e.to.out.filter(n => n.to !== e.from || e.to.out.length === 1);
     return out.length ? out[Math.floor(this.rand() * out.length)] : null;
   }
   // ctx = {player:{x,y}, obstacles:[{x,y,r}], hidden(x,y) -> true when out of the camera's view, commotion:[{x,y,t}]}
   update(dt, ctx) {
-    const P = ctx.player;
+    const P = ctx.player; this.t += dt;
     // Spawn out of view, despawn far away: populations stay capped around the player.
     this.cars = this.cars.filter(c => Math.hypot(c.x - P.x, c.y - P.y) < (c.bus ? 420 : 260));
     if (this.busHub && this.buses.length < this.maxBuses && Math.hypot(P.x - this.busHub.x, P.y - this.busHub.y) < 700 && this.hubEdges.length) {
       const e = this.hubEdges[Math.floor(this.rand() * this.hubEdges.length)], s = Math.max(0, e.len - 30), p = along(e, s, e.oneway ? 0 : 1.8);
       if (!this.cars.some(c => Math.hypot(c.x - p.x, c.y - p.y) < 16)) this.cars.push({id: 'bus' + this.nextId++, bus: true, kind: 'bus', e, s, speed: 0, wait: 0, ...p, color: 0, state: 'drive', toStop: 20, riders: 6, dwell: 0});
     }
-    this.peds = this.peds.filter(p => Math.hypot(p.x - P.x, p.y - P.y) < 170);
-    for (let tries = 0; this.cars.filter(c => !c.bus).length < this.maxCars && tries < 3; tries++) {
+    this.peds = this.peds.filter(p => Math.hypot(p.x - P.x, p.y - P.y) < 170 || p.state === 'down');
+    if (this.events.length > 50) this.events.splice(0, this.events.length - 50);
+    const dens = ctx.density || {cars: 1, peds: 1}, maxCars = Math.max(1, Math.round(this.maxCars * dens.cars)), maxPeds = Math.max(1, Math.round(this.maxPeds * dens.peds));
+    for (let tries = 0; this.cars.filter(c => !c.bus).length < maxCars && tries < 3; tries++) {
       const spot = this.pickSpot(P, 45, 200); if (!spot) continue;
       const {e, s} = spot, p = along(e, s, e.oneway ? 0 : 1.8);
       if (!ctx.hidden(p.x, p.y) || this.cars.some(c => Math.hypot(c.x - p.x, c.y - p.y) < 12)) continue;
       this.cars.push({id: 'car' + this.nextId++, e, s, speed: 0, wait: 0, ...p, color: Math.floor(this.rand() * 6)});
     }
-    for (let tries = 0; this.peds.length < this.maxPeds && tries < 3; tries++) {
+    for (let tries = 0; this.peds.length < maxPeds && tries < 3; tries++) {
       const spot = this.pickSpot(P, 20, 140); if (!spot) continue;
       const {e, s} = spot, side = e.half + 2.2, p = along(e, s, side);
       if (!ctx.hidden(p.x, p.y) || (ctx.blocked && ctx.blocked(p.x, p.y))) continue;
-      this.peds.push({id: 'ped' + this.nextId++, e, s, side, speed: 1.2 + this.rand() * .5, state: 'walk', flee: 0, look: Math.floor(this.rand() * 8), ...p});
+      this.peds.push(this.person({id: 'ped' + this.nextId++, e, s, side, state: 'walk', flee: 0, look: Math.floor(this.rand() * 8), ...p}));
     }
     const obstacles = [...ctx.obstacles, ...this.peds.map(p => ({x: p.x, y: p.y, r: .4})), ...this.cars.map(c => ({x: c.x, y: c.y, r: c.bus ? 3 : 1.6, id: c.id}))];
     for (const c of this.cars) {
@@ -473,19 +519,53 @@ export class Traffic {
         if (!nearHub) c.servedHub = false;
         if (c.toStop <= 0 && c.speed < 6 && c.s > 12 && c.s < c.e.len - 15) { this.busStop(c); continue; }
       }
-      const want = block < Infinity ? Math.max(0, (block - (c.bus ? 7 : 4)) * 1.2) : c.bus ? Math.min(c.e.speed, c.toStop < 25 ? 4 : 11) : c.e.speed;
+      let want = block < Infinity ? Math.max(0, (block - (c.bus ? 7 : 4)) * 1.2) : c.bus ? Math.min(c.e.speed, c.toStop < 25 ? 4 : 11) : c.e.speed;
+      // Junction ahead: stop at the line for red (and for yellow when there is room to stop), and come to a
+      // full stop at stop signs, then go when the junction is clear (first come, first served).
+      const ctl = junction(c.e.to), line = c.e.len - c.s - (c.e.to.out.reduce((m, o) => Math.max(m, o.half), 0) + 1.5) - (c.bus ? 5 : 2.2);
+      c.held = false;
+      if (ctl && line > -1 && line < 60) {
+        let stop = false;
+        if (ctl.kind === 'signal') { const st = signalFor(c.e, this.t); stop = st === 'red' || (st === 'yellow' && c.speed * c.speed / 10 < line - 1); }
+        else if (!c.stopDone) {
+          stop = true;
+          if (line < 2.5 && c.speed < .4) {
+            c.stopWait = (c.stopWait || 0) + dt;
+            const busy = this.cars.some(o => o !== c && o.speed > 1 && Math.hypot(o.x - c.e.to.x, o.y - c.e.to.y) < 13);
+            if (c.stopWait > .9 && !busy) { c.stopDone = true; stop = false; }
+          }
+        }
+        if (stop) { want = Math.min(want, Math.sqrt(Math.max(0, 2 * 4.5 * Math.max(0, line)))); c.held = line < 8; }
+      }
+      // Emergency vehicles with sirens nearby: pull over to the kerb and stop until they pass.
+      const siren = !c.bus && ctx.sirens?.some(sv => Math.hypot(sv.x - c.x, sv.y - c.y) < 32);
+      c.pull = Math.max(0, Math.min(1, (c.pull || 0) + (siren ? dt * .9 : -dt * .5)));
+      if (siren) { want = Math.min(want, c.pull < .9 ? 3 : 0); c.held = true; }
+      if (c.shaken > 0) { c.shaken -= dt; want = 0; c.held = true; if (c.shaken <= 0) this.events.push({type: 'honk', id: c.id, x: c.x, y: c.y}); }
+      // Blocked by the player for a while: horn.
+      if (!c.held && block < 8 && c.speed < .5) { c.honkT = (c.honkT || 0) + dt; if (c.honkT > 2.5) { c.honkT = -4; this.events.push({type: 'honk', id: c.id, x: c.x, y: c.y}); } } else if (c.honkT > 0) c.honkT = 0;
       c.speed += Math.max(-9 * dt, Math.min(3 * dt, Math.min(want, c.e.speed) - c.speed));
-      c.wait = c.speed < .2 ? c.wait + dt : 0;
+      c.wait = c.speed < .2 && !c.held ? c.wait + dt : 0;
       c.s += c.speed * dt;
-      if (c.s >= c.e.len) { const n = c.bus ? this.busEdge(c.e) : this.nextEdge(c.e); if (!n) { c.gone = true; continue; } c.s -= c.e.len; c.e = n; }
-      Object.assign(c, along(c.e, c.s, c.e.oneway ? 0 : 1.8));
+      if (c.s >= c.e.len) { const n = c.bus ? this.busEdge(c.e) : this.nextEdge(c.e); if (!n) { c.gone = true; continue; } c.s -= c.e.len; c.e = n; c.stopDone = false; c.stopWait = 0; }
+      const lane = c.e.oneway ? 0 : 1.8;
+      Object.assign(c, along(c.e, c.s, lane + (c.pull || 0) * Math.max(0, c.e.half - 1.1 - lane)));
       // No pile-ups: a car stuck for a long time quietly leaves when nobody is looking.
       if (c.wait > (c.bus ? 30 : 9) && ctx.hidden(c.x, c.y)) c.gone = true;
     }
     this.cars = this.cars.filter(c => !c.gone);
     for (const p of this.peds) {
-      const near = ctx.commotion?.find(m => Math.hypot(m.x - p.x, m.y - p.y) < (m.r || 16));
-      if (near && p.state !== 'flee') { p.state = 'flee'; p.flee = 3.5; p.from = near; }
+      if (p.state === 'down') { // on the ground: slide to a halt, lie there, get up
+        const k = Math.exp(-5 * dt), nx = p.x + p.vx * dt, ny = p.y + p.vy * dt; p.vx *= k; p.vy *= k;
+        if (!ctx.blocked || !ctx.blocked(nx, ny)) { p.x = nx; p.y = ny; }
+        if ((p.downT -= dt) <= 0) { p.state = 'getup'; p.getT = 1.3; }
+        continue;
+      }
+      if (p.state === 'getup') { if ((p.getT -= dt) <= 0) { p.state = 'flee'; p.flee = 4; } continue; }
+      if (p.wary > 0) p.wary -= dt;
+      let near = ctx.commotion?.find(m => Math.hypot(m.x - p.x, m.y - p.y) < (m.r || 16));
+      if (!near && p.wary > 0 && Math.hypot(P.x - p.x, P.y - p.y) < 7) near = {x: P.x, y: P.y}; // remembers the player: keeps a distance
+      if (near && p.state !== 'flee') { p.state = 'flee'; p.flee = 3.5; p.from = near; p.act = null; }
       if (p.state === 'flee') {
         p.flee -= dt;
         const dx = p.x - p.from.x, dy = p.y - p.from.y, L = Math.hypot(dx, dy) || 1, nx = p.x + dx / L * 3.6 * dt, ny = p.y + dy / L * 3.6 * dt;
@@ -502,11 +582,30 @@ export class Traffic {
         p.heading = Math.atan2(dy, dx); p.x += dx / L * Math.min(L, 1.7 * dt); p.y += dy / L * Math.min(L, 1.7 * dt);
         continue;
       }
-      if (p.state === 'wait') { // at the kerb: cross when no car is close to the corner
-        const node = p.e.to, busy = this.cars.some(c => Math.hypot(c.x - node.x, c.y - node.y) < 16 && c.speed > .5);
-        if (!busy) { p.state = 'walk'; const n = this.nextEdge(p.e); if (n) { p.e = n; p.s = 0; } else p.s = 0; }
+      if (p.state === 'wait') { // at the kerb: with signals, cross on the walk phase; otherwise when no car is close
+        const node = p.e.to, ctl = junction(node);
+        const walk = ctl?.kind === 'signal' ? greenLeft(p.e, this.t) > 5 : !this.cars.some(c => Math.hypot(c.x - node.x, c.y - node.y) < 16 && c.speed > .5);
+        if (walk) { p.state = 'walk'; const n = this.nextEdge(p.e); if (n) { p.e = n; p.s = 0; } else p.s = 0; }
         continue;
       }
+      // Pauses by personality: a phone call, a look in a shop window, a chat with someone passing.
+      p.speed = (p.pace || 1.3) * (ctx.rain ? (p.persona === 'stroller' ? 1.45 : 1.2) : 1);
+      if (p.act) {
+        if ((p.actT -= dt) <= 0) { if (p.act === 'talk' && p.with) { const o = this.peds.find(q => q.id === p.with); if (o?.act === 'talk') o.actT = Math.min(o.actT, .5); } p.act = null; p.with = null; Object.assign(p, along(p.e, p.s, p.side)); }
+        else if (p.act === 'talk') { const o = this.peds.find(q => q.id === p.with); if (!o || o.act !== 'talk') p.actT = 0; else p.heading = Math.atan2(o.y - p.y, o.x - p.x); }
+        continue;
+      }
+      if (!ctx.rain && p.s > 4 && p.s < p.e.len - 10) for (const [act, perMin] of PERSONAS[p.persona]?.idle || []) {
+        if (this.rand() > perMin / 60 * dt * 6) continue;
+        if (act === 'talk') {
+          const o = this.peds.find(q => q !== p && q.state === 'walk' && !q.act && Math.hypot(q.x - p.x, q.y - p.y) < 5);
+          if (!o) continue;
+          const T = 6 + this.rand() * 6; p.act = o.act = 'talk'; p.actT = o.actT = T; p.with = o.id; o.with = p.id;
+          p.heading = Math.atan2(o.y - p.y, o.x - p.x); o.heading = Math.atan2(p.y - o.y, p.x - o.x);
+        } else { p.act = act; p.actT = act === 'phone' ? 5 + this.rand() * 8 : 3 + this.rand() * 3; if (act === 'look') p.heading -= Math.PI / 2; } // shop windows are on the right
+        break;
+      }
+      if (p.act) continue;
       p.s += p.speed * dt;
       if (p.s >= p.e.len - p.side) { p.state = 'wait'; continue; }
       Object.assign(p, along(p.e, p.s, p.side));

@@ -38,3 +38,75 @@ preset; pedestrians had one behaviour.
 ## Checklist
 
 Filled in phase by phase below; each phase lists what its tests cover.
+
+### Phase 1 — player movement, animation, camera (commit 0675ff8)
+
+| Item | Status | Notes / test |
+| --- | --- | --- |
+| Acceleration, deceleration, momentum, turn weight (slower turning at speed) | done | `locomotion.js` `MOVE`; `tests/test_locomotion.mjs` |
+| Walk (Alt), jog, sprint (Shift / pad), crouch (Ctrl toggle / pad) | done | walk 1.55, jog 3.6, sprint 6.6, crouch 1.3 m/s; checked in game |
+| Jump with coyote time and input buffer, air control, landing recovery | done | locomotion test |
+| Hard landings stagger, big falls knock down and hurt | done | falls feed `OW.hurt` (health, Phase 3) |
+| Vault low obstacles, climb chest-high ledges, step up kerbs/stairs | done | locomotion test (vault, climb, stand on crate, stairs) |
+| Knockdown and get-up | partial | Death01 clip held, then blended back to idle; no physics ragdoll (UE5 later) |
+| Foot placement on slopes/stairs | partial | feet snap to the step and the body height is smoothed; no true foot IK |
+| Head look-at (Ringo, nearby people, aim point), lean into turns | done | `ClipAnimator.procedural` |
+| Footsteps by surface (concrete, asphalt, grass, water, wet variants) | done | `sfx.js` synthesised, no samples |
+| Camera: spring pivot, lag, recentring, wall collision, presets (V), first person, aim zoom, FOV setting, shake | done | `camera_rig.js`; FOV/sensitivity/invert in Settings |
+| Door opening when getting into a car | partial | the player walks to the driver's door and the ignition cranks; kit cars have no separate door meshes |
+
+### Phase 2 — vehicles (commit 0675ff8)
+
+| Item | Status | Notes / test |
+| --- | --- | --- |
+| Bicycle-model handling: tyre slip, weight transfer, body pitch/roll, handbrake drift, gears/revs | done | `vehicle_physics.js`; `tests/test_vehicle_physics.mjs` (sedan 0-100 km/h 7.8 s, braking from 50 km/h in 8-17 m) |
+| Vehicle classes (hatch, sedan, taxi, SUV, pickup, van, plow, bus, police) | done | different mass, power, grip, roll |
+| Collisions and damage, smoke below 40%, wrecked at 0 | done | wrecked cars stop; no visual body deformation |
+| Lights: headlights (auto at night, L), brake, reverse, indicators ([ ]) with auto-cancel, hazards when wrecked | done | checked in game at night |
+| Engine/tyre/road sound, horn (H), ignition crank, crash sound, rumble | done | Web Audio synthesis |
+| Chase and cinematic camera (C) | done | |
+
+### Phase 3 — traffic control, police, health
+
+| Item | Status | Notes / test |
+| --- | --- | --- |
+| Traffic signals at junctions of main roads, all-way stops elsewhere | done | `gameplay.js` `junction`, `signalFor`; `tests/test_traffic_control.mjs`. Positions are generated from the OSM graph, not surveyed |
+| Signal heads on mast arms and stop signs drawn at those junctions, lamps match what traffic obeys | done | `junctions3d.js`; seen in screenshots |
+| Traffic stops for red (and yellow when it can), comes to a full stop at stop signs, waiting is not treated as a pile-up | done | traffic-control test |
+| Pedestrians cross with their walk phase at signals | done | traffic-control test |
+| Pedestrians knocked down by cars, punches and shots: fall, slide, lie, get up, flee | done | traffic-control test; `Death01` clip |
+| Traffic cars honk when blocked or bumped; pull over for sirens | done | traffic-control test |
+| Melee (click / RT unarmed: jab, cross) | done | knocks people over; it is a crime if seen |
+| Weapons hit people as well as targets | done | still the fictional non-lethal props |
+| Health (regenerates to 60), armour, cash wallet (saved), red damage vignette | partial | armour exists but nothing gives it yet; cash only from mission rewards (+$50) and fines |
+| Witness-based crimes: a pedestrian with line of sight phones it in after a few seconds; knocking out the witness cancels the call; police see crimes directly | done | `police.js` `Wanted`; `tests/test_police.mjs` |
+| Wanted stars 1-5, escalation in long chases, search circle that grows, escape by leaving it unseen | done | police test; minimap shows the circle and units |
+| Police cars: road-graph A* to the target's street, pure-pursuit steering, reverse turns, obstacle avoidance, stuck recovery, ram at 3+ stars, box in and bust a stopped driver | done | police test + in-game runs: cruisers reached a stationary player within 6-9 s and busted a stopped driver |
+| Officers on foot: patrols at 2+ stars, crews get out near a player on foot, nav-mesh pathing, tackle, hands-up surrender (hold X) | done | in game: busted in 10-16 s when standing still; surrender worked with an officer 16 m away |
+| Busted / surrendered / out cold: fine or hospital bill, respawn | done | |
+| Sirens (wail/yelp, panned) and flashing light bars (Kenney CC0 police model) | done | |
+| Roadblocks at 4-5 stars | partial | `police_world.js` `block` mode: at 4+ stars while the player drives above 8 m/s, a cruiser parks across the road about 130 m ahead every 25 s. Passes syntax checks; not yet seen working in a playthrough |
+| Police helicopters, spike strips, real guns | missing | out of scope for the non-lethal tone |
+
+Known limits: line of sight samples building colliders only (trees and cars do not block sight); police
+can cut across plazas and sidewalks but not through buildings or deep water; the wanted level is not saved
+between sessions (busted/fines are, through the wallet).
+
+### Phase 4 — living world
+
+| Item | Status | Notes / test |
+| --- | --- | --- |
+| Continuous game clock (one day = 72 real minutes, or frozen in settings), clock in the HUD | done | `world_sim.js` `GameClock`; `tests/test_world_sim.mjs`; in game it showed 7:26 pm at dusk |
+| Sky blends between the day/golden/dusk/night looks as the hour changes | done | `skyAt` + `weather.js` `setSky` |
+| Traffic and pedestrian numbers follow the hour (morning/evening rush, lunch, quiet nights) | done | `density`; caps in `Traffic` |
+| Pedestrian personalities (commuter, stroller, phone, talker, jogger): pace, idle actions (phone calls, looking around, talking in pairs) | done | traffic-control test; in game all five were present and phone calls seen; a talking pair was not seen in that 20 s window |
+| Rain hurries pedestrians; witnesses stay wary and back off from the player | done | |
+| Talk to a pedestrian (E): original lines per personality, wary or rain lines | done | in game the pedestrian turned to listen |
+| Save and restore: position, car, hour, health (autosave every 20 s and on leaving the page; `?fresh` ignores it) | done | in game a reload restored the exact position and hour |
+| Business hours | partial | `openAt` logic only; nothing in the world uses it yet |
+
+### Remaining (later phases)
+
+Inventory and shops (using business hours), environment interactions (benches, doors, breakables), map
+waypoints and fast travel, more mission types, a crowd-size performance setting, armour pickups, saving the
+wanted level, line of sight blocked by cars and trees.
