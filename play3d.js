@@ -284,7 +284,11 @@ function pavementTexture(base, seed) {
 }
 const ROAD = new THREE.MeshStandardMaterial({map: pavementTexture('#555451', 81), roughness: 1});
 const WALK = new THREE.MeshStandardMaterial({map: pavementTexture('#b7b2a7', 82), roughness: 1});
-const CURB = new THREE.MeshStandardMaterial({color:0xa9a69f,roughness:.95,side:THREE.DoubleSide});
+const CURB = new THREE.MeshStandardMaterial({color:0xcdc9bf,roughness:.78,side:THREE.DoubleSide});
+// Kerb profile: [metres in from the face, metres above the terrain mesh, texture v]. Road paving sits at
+// +.16 and sidewalks at +.28, so the face shows ~12 cm; the top strip covers the sidewalk's outer edge.
+const KERB = [[0, .02, 0], [0, .235, .215], [.008, .262, .243], [.025, .279, .267], [.05, .287, .293], [.16, .29, .4]];
+const KERB_PLAIN = [[0, .02, 0], [0, .28, .26]]; // sidewalk edge against a plaza, lawn or planter: no raised kerb
 const CENTER_LINE = new THREE.MeshStandardMaterial({color: 0xdbb250, roughness: .85});
 const EDGE_LINE = new THREE.MeshStandardMaterial({color: 0xe1ddd3, roughness: .85});
 // Green-painted bike lanes (OSM cycleway=lane) and mown turf for mapped grass areas.
@@ -457,6 +461,9 @@ class Builder { // accumulates non-indexed triangles with normals, uvs and colou
     this.p.push(...a, ...b, ...c); this.n.push(...na, ...na, ...na); this.uv.push(...uva, ...uvb, ...uvc);
     if (col) this.c.push(col.r, col.g, col.b, col.r, col.g, col.b, col.r, col.g, col.b);
   }
+  triN(a, b, c, na, nb, nc, uva, uvb, uvc) { // per-vertex normals (smooth-shaded curves)
+    this.p.push(...a, ...b, ...c); this.n.push(...na, ...nb, ...nc); this.uv.push(...uva, ...uvb, ...uvc);
+  }
   geometry() {
     if (!this.p.length) return null;
     const g = new THREE.BufferGeometry();
@@ -557,6 +564,19 @@ const chunks = new Map(); // id -> {group, colliders, ready}
 const PARK_CLEAR = []; // [x, y, r]: no parked cars here (gameplay spots)
 let MASSING = {}; // lookKey -> {base, tiers:[{top, polygons}]} from /api/massing (LiDAR tiers near the spawn)
 const massingFor = f => MASSING[lookKey(f)] || null;
+// LiDAR tier outlines are traced from 1 m height cells, so diagonal and curved walls come out as
+// staircases. Drop the small notches (Visvalingam: remove the vertex whose triangle with its neighbours is
+// smallest while that area is under 1.5 m^2), which straightens the stairs into the wall they approximate.
+function simplifyRing(r, minArea = 1.5) {
+  const pts = r.slice(); if (pts.length > 1 && pts[0][0] === pts.at(-1)[0] && pts[0][1] === pts.at(-1)[1]) pts.pop();
+  const area = i => { const a = pts[(i + pts.length - 1) % pts.length], b = pts[i], c = pts[(i + 1) % pts.length]; return Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2; };
+  while (pts.length > 4) { let best = -1, bestA = minArea; for (let i = 0; i < pts.length; i++) { const A = area(i); if (A < bestA) { bestA = A; best = i; } } if (best < 0) break; pts.splice(best, 1); }
+  return pts;
+}
+function smoothMassing(buildings) {
+  for (const b of Object.values(buildings)) for (const t of b.tiers || []) t.polygons = (t.polygons || []).map(poly => poly.map(r => simplifyRing(r)));
+  return buildings;
+}
 function segmentDistance(x, y, p, q) {
   const dx = q[0] - p[0], dy = q[1] - p[1], L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / L2));
   return Math.hypot(x - p[0] - dx * t, y - p[1] - dy * t);
@@ -690,6 +710,7 @@ function buildChunk(id, features, d, streets) {
     const uv=polygon.map(([x,y])=>[x/4,y/4]);
     for(let k=1;k<p.length-1;k++) builder.tri(p[0],p[k],p[k+1],up,uv[0],uv[k],uv[k+1]);
   };
+  const insideSurface=(x,y,rs)=>insideRing(x,y,rs[0])&&!rs.slice(1).some(h=>insideRing(x,y,h));
   const lamps = [];
   if (streets) {
     const parking = new Builder(), bike = new Builder(), grass = new Builder();
@@ -717,11 +738,24 @@ function buildChunk(id, features, d, streets) {
           if(len<.04)continue;
           // Clipped tile edges are not real curb edges.
           if((Math.abs(a[0]-x0)<.001&&Math.abs(b[0]-x0)<.001)||(Math.abs(a[0]-x1)<.001&&Math.abs(b[0]-x1)<.001)||(Math.abs(a[1]-y0)<.001&&Math.abs(b[1]-y0)<.001)||(Math.abs(a[1]-y1)<.001&&Math.abs(b[1]-y1)<.001))continue;
-          const n=Math.ceil(len/3),normal=[dy/len,0,dx/len];
+          // Granite kerb with a rounded nose: vertical face, quarter-round, then a flat top strip a little
+          // above the paving. Sampled every metre so it follows the terrain; normals blend between profile
+          // segments so the nose shades round.
+          const n=Math.ceil(len),mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;
+          let ix=-dy/len,iy=dx/len; // toward the sidewalk
+          if(!insideSurface(mx+ix*.3,my+iy*.3,rs)){ix=-ix;iy=-iy;}
+          const roadside=onRoad(mx-ix*.6,my-iy*.6)||onRoad(a[0]-ix*.6+dx*.25,a[1]-iy*.6+dy*.25)||onRoad(b[0]-ix*.6-dx*.25,b[1]-iy*.6-dy*.25);
+          const prof=roadside?KERB:KERB_PLAIN;
+          const seg=prof.map((pt,k)=>k?[pt[0]-prof[k-1][0],pt[1]-prof[k-1][1]]:null);
+          const pn=prof.map((_,k)=>{const ns=[seg[k],seg[k+1]].filter(Boolean).map(([dd,dh])=>{const L=Math.hypot(dd,dh);return[-dh/L,dd/L];});const h=ns.reduce((p,q)=>p+q[0],0)/ns.length,u=ns.reduce((p,q)=>p+q[1],0)/ns.length,L=Math.hypot(h,u)||1;return[h/L,u/L];});
+          const nrm=k=>[ix*pn[k][0],pn[k][1],-iy*pn[k][0]];
           for(let j=0;j<n;j++){
             const p=[a[0]+dx*j/n,a[1]+dy*j/n],q=[a[0]+dx*(j+1)/n,a[1]+dy*(j+1)/n],ph=meshHeight(...p),qh=meshHeight(...q);
-            const A=V(...p,ph+.02),B=V(...q,qh+.02),C=V(...q,qh+.28),D=V(...p,ph+.28);
-            curbs.tri(A,B,C,normal,[0,0],[1,0],[1,1]);curbs.tri(A,C,D,normal,[0,0],[1,1],[0,1]);
+            const at=(pt,h,k)=>V(pt[0]+ix*prof[k][0],pt[1]+iy*prof[k][0],h+prof[k][1]), u0=j*len/n, u1=(j+1)*len/n;
+            for(let k=1;k<prof.length;k++){
+              const A=at(p,ph,k-1),B=at(q,qh,k-1),C=at(q,qh,k),D=at(p,ph,k),v0=prof[k-1][2],v1=prof[k][2];
+              curbs.triN(A,B,C,nrm(k-1),nrm(k-1),nrm(k),[u0,v0],[u1,v0],[u1,v1]);curbs.triN(A,C,D,nrm(k-1),nrm(k),nrm(k),[u0,v0],[u1,v1],[u0,v1]);
+            }
           }
           // Black street lamps along the curb, roughly every 28 m (positions are estimates).
           let t=sharedLamps?len:lampRun;
@@ -1513,7 +1547,7 @@ async function start() {
   fetch('/api/world-regions').then(r => r.ok ? r.json() : null).then(data => { if (data && window.RegionMap) {regionMap = new window.RegionMap(data);gps.map=regionMap;} else $('minimap').hidden = true; }).catch(() => { $('minimap').hidden = true; });
   await loadBuild(d);
   await Promise.all([loadPhotographicMaterials(),loadUrbanLighting(),loadPhotoLooks(),loadProps(),loadCarKit(),loadHumanoid().then(upgradeHero),
-    fetch('/api/massing?snapshot='+encodeURIComponent(world.id)).then(r=>r.ok?r.json():null).then(m=>{MASSING=m?.buildings||{};}).catch(()=>{})]);
+    fetch('/api/massing?snapshot='+encodeURIComponent(world.id)).then(r=>r.ok?r.json():null).then(m=>{MASSING=smoothMassing(m?.buildings||{});}).catch(()=>{})]);
   // Gameplay spots (the player's car, mission stands, the transit center) stay free of parked cars.
   const gameplayData = await fetch('/gameplay.json').then(r => r.ok ? r.json() : null).catch(() => null);
   for (const p of Object.values(gameplayData?.spots || {})) if (Number.isFinite(p?.x) && Number.isFinite(p?.y)) PARK_CLEAR.push([p.x, p.y, 16]);
