@@ -2,13 +2,14 @@
 // World coordinates are metres east (x) / north (y) of the ROC origin; Three.js uses x east, y up, z south.
 import * as THREE from '/vendor/three.module.min.js';
 import {decodeHDR} from '/roc_hdr.js';
+import {EffectComposer, RenderPass, UnrealBloomPass, OutputPass, ShaderPass} from '/vendor/three_addons.js';
 import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, paintMask, lookKey, AUTO_LOOKS} from '/reference_looks.js';
 import {applyFacadeFx, disableFacadeFx, FX} from '/facade_fx.js';
 import {SharedWorld} from '/shared3d.js';
 import * as Water from '/water3d.js';
 import {createOpenWorld} from '/open_world.js';
 import {createShell} from '/game_shell.js';
-import {Weather, SNOW} from '/weather.js';
+import {Weather, SNOW, NIGHT} from '/weather.js';
 import {Radio} from '/radio.js';
 import {Life} from '/life.js';
 import {Dressing, lampGlow, tickStreet} from '/street_detail.js';
@@ -76,9 +77,28 @@ sc.left = sc.bottom = -QUALITY.shadowSpan; sc.right = sc.top = QUALITY.shadowSpa
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.12;
 scene.add(sun, sun.target);
 
+// Post-processing (not on Low): bloom so lamps, windows and signs glow, then a film grade (warm
+// highlights, cool shadows, gentle vignette) toward the art references. Bloom grows after dark.
+let composer = null, bloom = null;
+const GRADE = {uniforms: {tDiffuse: {value: null}, amount: {value: 1}}, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float amount; varying vec2 vUv;
+  void main(){ vec4 c = texture2D(tDiffuse, vUv); vec3 col = c.rgb; float l = dot(col, vec3(.299, .587, .114));
+    vec3 graded = col + amount * (mix(vec3(-.012, .0, .03), vec3(.045, .018, -.03), smoothstep(.15, .85, l)));
+    graded = mix(vec3(l), graded, 1. + .12 * amount); graded = (graded - .5) * (1. + .06 * amount) + .5;
+    vec2 d = vUv - .5; graded *= 1. - amount * .32 * smoothstep(.25, .85, dot(d, d) * 2.2);
+    gl_FragColor = vec4(clamp(graded, 0., 1.), c.a); }`};
+function setupPost() {
+  if (LOW || composer) return;
+  composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera));
+  bloom = new UnrealBloomPass(new THREE.Vector2(canvas.clientWidth || 1280, canvas.clientHeight || 720), .25, .5, .92); composer.addPass(bloom);
+  composer.addPass(new OutputPass()); composer.addPass(new ShaderPass(GRADE));
+  resize();
+}
+function present() { if (composer) { if (bloom) bloom.strength = .18 + .55 * (WEATHER ? NIGHT.value : 0); composer.render(); } else renderer.render(scene, camera); }
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   renderer.setSize(w, h, false);
+  if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); }
   camera.aspect = w / Math.max(1, h);
   camera.updateProjectionMatrix();
 }
@@ -1157,7 +1177,7 @@ function loop(now) {
   if (me.ready) hydroFx.tick(dt, me, camera);
   if (me.ready && SHARED) sharedTick(dt, now);
   if(!renderer.shadowMap.autoUpdate&&me.ready&&(me.speed>.1||!me.grounded)&&now-lastShadow>140){renderer.shadowMap.needsUpdate=true;lastShadow=now;}
-  renderer.render(scene, camera);
+  present();
   fpsFrames++; fpsTime += dt; hudTime += dt; newsTime += dt;
   if (hudTime > 0.5 && me.ready) {
     hudTime = 0;
@@ -1167,7 +1187,7 @@ function loop(now) {
     if(!LOW&&profileName==='Laptop'&&now-qualitySince>3000&&built.length>=Math.min(9,QUALITY.max_chunks)){
       const cap=Math.min(devicePixelRatio||1,QUALITY.pixelRatio);
       const next=measuredFps<20?Math.max(.70,currentPixelRatio-.1):measuredFps>34?Math.min(cap,currentPixelRatio+.05):currentPixelRatio;
-      if(Math.abs(next-currentPixelRatio)>.001){currentPixelRatio=next;renderer.setPixelRatio(next);resize();renderer.render(scene,camera);qualitySince=now;} // redraw at once: resizing clears the canvas
+      if(Math.abs(next-currentPixelRatio)>.001){currentPixelRatio=next;renderer.setPixelRatio(next);resize();present();qualitySince=now;} // redraw at once: resizing clears the canvas
     }
     $('where').textContent = regionMap ? `${nearestRoad()} · ${regionMap.describe(me.x, me.y)}` : nearestRoad();
     $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · quality ${LOW ? 'Low' : 'Auto'}${SHARED ? ` · found ${SHARED.found.size}/${SHARED.discoverable} Rochester oddities` : ''} · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR · Blender assets ${built.reduce((n,c)=>n+(c.exported||0),0)} · scanned ${built.reduce((n,c)=>n+(c.scans||0),0)} · reviewed facades ${built.reduce((n,c)=>n+(c.reviewed||0),0)} · hand-matched ${built.reduce((n,c)=>n+(c.handMatched||0),0)} · photo looks ${photoLooks} (video, approximate) · generic materials (unverified) ${genericMaterials}/6${environmentReady?' · HDR lighting':''} · water & bridges: LiDAR/OSM estimate · ${me.swimming ? 'swimming' : me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
@@ -1204,6 +1224,7 @@ async function start() {
     WEATHER = new Weather({scene, camera, renderer, sun, sunDir: SUN_DIR, hemi: ambientLight, sky: sky.material, fog: scene.fog, haze: HAZE, fx: FX, crown: CROWN, road: ROAD, walk: WALK, low: LOW, viewDistance,
       snowy: [[GRASS, .95], [PARK, .95], [GROUND_PLAIN, .9], [PLAZA, .7], [ROOF_PLAIN, .95], [WALK, .55], [ROAD, .3]],
       onChange: k => toast('Weather: ' + WEATHER.label)});
+    setupPost();
     LIFE = new Life({scene, groundAt, player: () => me, low: LOW, anchor: {x: spawnPoint[0], y: spawnPoint[1]}, commotion: []});
   } catch (e) { console.warn('Weather/life unavailable', e); }
   RADIO = new Radio();

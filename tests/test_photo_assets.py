@@ -21,10 +21,12 @@ class PhotoAssetTests(unittest.TestCase):
         def fetch(url,target,**kwargs):
             target.parent.mkdir(parents=True,exist_ok=True)
             target.write_bytes(b'fixture')
-        files={key:{'1k':{'jpg':{'url':'https://example.invalid/'+key+'.jpg'}}} for key in world_materials.MAPS.values()}
+        # Current Poly Haven key names (2026): Diffuse, nor_gl, Rough.
+        files={key:{'1k':{'jpg':{'url':'https://example.invalid/'+key+'.jpg'}}} for key in ('Diffuse','nor_gl','Rough')}
         hdr={'hdri':{'1k':{'hdr':{'url':'https://example.invalid/env.hdr'}}}}
         with tempfile.TemporaryDirectory() as folder, patch.object(world_store,'ROOT',Path(folder)), \
              patch.object(world_materials.asset_sources,'poly_haven',side_effect=lambda asset: hdr if asset=='urban_street_01' else files), \
+             patch('world_props.acquire',return_value={'props':0}), \
              patch.object(world_materials.downloader,'download',side_effect=fetch) as download:
             world_materials.acquire(Reporter())
             expected= len(world_materials.ASSETS)*len(world_materials.MAPS)+1

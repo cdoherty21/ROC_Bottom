@@ -7,7 +7,7 @@ from tools import asset_sources
 
 ASSETS = {"road": "asphalt_02", "walk": "concrete_pavement_02",
           "brick": "red_brick", "concrete": "concrete_wall_009", "stone": "concrete_brick_wall_001", "bark": "tree_bark_03"}
-MAPS = {"color": "diff", "normal": "nor_gl", "rough": "rough"}
+MAPS = {"color": ("diff", "diffuse"), "normal": ("nor_gl",), "rough": ("rough",)}  # Poly Haven renamed diff -> Diffuse in 2026
 
 def path_for(role, channel):
     if role == "lighting" and channel == "hdr":
@@ -29,7 +29,7 @@ def acquire(progress):
             target = path_for(role, channel)
             if not target.is_file():
                 by_name = {name.lower(): value for name, value in files.items()}
-                entry = by_name[key]["1k"]["jpg"]
+                entry = next(by_name[k] for k in key if k in by_name)["1k"]["jpg"]
                 # API supplies a checksum and CDN URL for the selected JPEG.
                 downloader.download(entry["url"], target, md5=entry.get("md5"), control=progress.control)
             done += 1
@@ -40,4 +40,6 @@ def acquire(progress):
         entry=files["hdri"]["1k"]["hdr"]
         downloader.download(entry["url"],target,md5=entry.get("md5"),control=progress.control)
     progress("downloading photographic materials",total,total)
-    return {"material_maps": done, "environment": "urban_street_01", "provider": "Poly Haven", "license": "CC0"}
+    import world_props
+    props = world_props.acquire(progress)
+    return {"street_props": props["props"], "material_maps": done, "environment": "urban_street_01", "provider": "Poly Haven", "license": "CC0"}

@@ -21,6 +21,7 @@ import updater
 import studio_launcher
 import devtools
 import world_materials
+import world_props
 import world_facades
 import world_massing
 import studio_audit
@@ -49,6 +50,7 @@ UPDATE_CACHE = {"at":0,"info":None}
 CHUNK_RE = re.compile(r"\d{2,4}:-?\d{1,6}:-?\d{1,6}")
 STATIC = {"/play3d":("play3d.html","text/html; charset=utf-8"),"/play3d.js":("play3d.js","application/javascript; charset=utf-8"),"/water3d.js":("water3d.js","application/javascript; charset=utf-8"),
           "/vendor/three.module.min.js":("vendor/three.module.min.js","application/javascript; charset=utf-8"),
+          "/vendor/three_addons.js":("vendor/three_addons.js","application/javascript; charset=utf-8"),
           "/region_map.js":("region_map.js","application/javascript; charset=utf-8"),
           "/game_shell.js":("game_shell.js","application/javascript; charset=utf-8"),"/weather.js":("weather.js","application/javascript; charset=utf-8"),
           "/radio.js":("radio.js","application/javascript; charset=utf-8"),"/life.js":("life.js","application/javascript; charset=utf-8"),"/street_detail.js":("street_detail.js","application/javascript; charset=utf-8"),"/connor.js":("connor.js","application/javascript; charset=utf-8"),"/vehicles.js":("vehicles.js","application/javascript; charset=utf-8"),
@@ -330,6 +332,14 @@ class Handler(BaseHTTPRequestHandler):
                 if not CHUNK_RE.fullmatch(cid): return self.send_data({"error":"Invalid chunk ID"},400)
                 data=detail.read_chunk(cid)
                 return self.send_data(data,mime="application/json; charset=utf-8") if data else self.send_data({"error":"No 3D detail for this chunk"},404)
+            if path == "/api/props":
+                return self.send_data(world_props.manifest())
+            if path.startswith("/api/prop/"):
+                parts = path[len("/api/prop/"):].split("/", 1)
+                file = world_props.path_for(parts[0], parts[1]) if len(parts) == 2 else None
+                if not file or not file.is_file(): return self.send_data({"error": "Prop not downloaded"}, 404)
+                mime = {"gltf": "model/gltf+json", "bin": "application/octet-stream", "jpg": "image/jpeg", "png": "image/png"}[file.suffix[1:]]
+                return self.send_data(file.read_bytes(), mime=mime)
             if path == "/api/detail/ortho":
                 cid=parse_qs(urlsplit(self.path).query).get("id",[""])[0]
                 if not CHUNK_RE.fullmatch(cid): return self.send_data({"error":"Invalid chunk ID"},400)

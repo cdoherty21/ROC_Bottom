@@ -23,9 +23,16 @@ export const TIPS = [
   'Fun fact: every Rochesterian has an opinion about which plate is best. All of them are wrong except yours.',
 ];
 const SETTINGS_KEY = 'roc.settings.v1';
-export const DEFAULTS = {season: 'auto', weather: 'auto', time: 'day', radio: true, volume: .6, hints: true, slowmo: true};
+// The signature look (fall, just after rain, dusk) matches the art references; players can change it.
+export const LOOK_VERSION = 2;
+export const DEFAULTS = {season: 'fall', weather: 'wet', time: 'dusk', look: LOOK_VERSION, radio: true, volume: .6, hints: true, slowmo: true};
 export function loadSettings(store = localStorage) {
-  try { return {...DEFAULTS, ...(JSON.parse(store.getItem(SETTINGS_KEY) || '{}') || {})}; } catch { return {...DEFAULTS}; }
+  try {
+    const saved = JSON.parse(store.getItem(SETTINGS_KEY) || '{}') || {};
+    // Older saves kept 'auto' season (snow in December): move them to the signature look once.
+    if ((saved.look || 1) < LOOK_VERSION) { delete saved.season; delete saved.weather; delete saved.time; }
+    return {...DEFAULTS, ...saved, look: LOOK_VERSION};
+  } catch { return {...DEFAULTS}; }
 }
 export function saveSettings(s, store = localStorage) { try { store.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch { /* storage unavailable */ } }
 
@@ -82,7 +89,7 @@ export function createShell(api) {
     const opt = (k, list) => `<select data-k="${k}">${list.map(([v, l]) => `<option value="${v}"${String(s[k]) === String(v) ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
     return `<h2>Settings</h2>
 <div class="gs-row"><label>Season</label>${opt('season', [['auto', 'Match the calendar'], ['spring', 'Spring (lilacs)'], ['summer', 'Summer'], ['fall', 'Fall'], ['winter', 'Winter']])}</div>
-<div class="gs-row"><label>Weather</label>${opt('weather', [['auto', 'Changes on its own'], ['sun', 'Sun'], ['gloom', 'Gloom (classic Rochester)'], ['rain', 'Rain'], ['snow', 'Snow']])}</div>
+<div class="gs-row"><label>Weather</label>${opt('weather', [['auto', 'Changes on its own'], ['sun', 'Sun'], ['gloom', 'Gloom (classic Rochester)'], ['rain', 'Rain'], ['wet', 'After the rain'], ['snow', 'Snow']])}</div>
 <div class="gs-row"><label>Time of day</label>${opt('time', [['day', 'Day'], ['golden', 'Golden hour'], ['dusk', 'Dusk'], ['night', 'Night']])}</div>
 <div class="gs-row"><label>Radio</label>${opt('radio', [['true', 'On (V toggles)'], ['false', 'Off']])}</div>
 <div class="gs-row"><label>Radio volume</label><input type="range" min="0" max="1" step=".05" value="${s.volume}" data-k="volume"></div>
