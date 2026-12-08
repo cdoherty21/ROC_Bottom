@@ -49,12 +49,24 @@ class UpdaterTests(unittest.TestCase):
         r = updater.apply(self.user, sys.executable, self.smoke, install=False)
         self.assertTrue(r['ok']); self.assertTrue(any('next update' in m for m in r['messages']))
 
-    def test_conflicting_local_edit_is_kept_and_explained(self):
+    def test_conflicting_local_edit_is_saved_beside_and_update_applies(self):
         (self.user / 'app.py').write_text('VALUE = 99  # my edit\n')
         self.publish({'app.py': 'VALUE = 2\n'}, 'Change app')
         r = updater.apply(self.user, sys.executable, self.smoke)
-        self.assertFalse(r['ok']); self.assertIn('app.py', r['error'])
-        self.assertEqual((self.user / 'app.py').read_text(), 'VALUE = 99  # my edit\n')
+        self.assertTrue(r['ok'] and r['updated'], r)
+        self.assertEqual((self.user / 'app.py').read_text(), 'VALUE = 2\n')
+        self.assertEqual((self.user / 'app.mine.py').read_text(), 'VALUE = 99  # my edit\n')
+        self.assertTrue(any('app.mine.py' in m for m in r['messages']), r)
+
+    def test_non_overlapping_local_edit_survives_update(self):
+        (self.user / 'notes.txt').write_text('a\n'); g(self.user, 'add', 'notes.txt'); g(self.user, 'commit', '-qm', 'x')
+        g(self.user, 'reset', '-q', '--hard', 'HEAD~1')  # keep history identical to origin
+        (self.user / 'requirements-world.txt').write_text('osmium\n# mine\n')
+        self.publish({'app.py': 'VALUE = 3\n'}, 'Change app')
+        r = updater.apply(self.user, sys.executable, self.smoke)
+        self.assertTrue(r['ok'] and r['updated'], r)
+        self.assertEqual((self.user / 'app.py').read_text(), 'VALUE = 3\n')
+        self.assertEqual((self.user / 'requirements-world.txt').read_text(), 'osmium\n# mine\n')
 
     def test_broken_update_rolls_back(self):
         self.publish({'app.py': 'VALUE = = 2\n'}, 'Broken')

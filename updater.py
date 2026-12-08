@@ -89,17 +89,46 @@ def apply(app=APP, python=sys.executable, smoke=SMOKE, install=True, log=print):
         return result
     old = git(app, 'rev-parse', 'HEAD')[1]
     clean = not info['dirty']
+    # Local edits are set aside (git stash), the update is pulled, then the edits are put back on top.
+    # Where an edit and the update changed the same lines, the update wins and the owner's version of
+    # that file is saved beside it as NAME.mine.EXT (the stash entry is kept too). Nothing is discarded.
+    stashed = False
+    if not clean:
+        label = 'roc-update ' + time.strftime('%Y-%m-%d %H:%M')
+        code, out, err = git(app, '-c', 'user.name=ROC Updater', '-c', 'user.email=updater@localhost', 'stash', 'push', '--quiet', '-m', label)
+        if code:
+            result['error'] = f'Could not set aside your edits before updating ({(err or out)[:160]}). Commit or undo them, then try again.'
+            return result
+        stashed = True
     log(f'pulling {info["behind"]} update(s) onto {old[:8]}')
     code, out, err = git(app, 'pull', '--ff-only', '--quiet', 'origin', info['branch'], timeout=300)
     if code:
+        if stashed:
+            git(app, 'stash', 'pop', '--quiet')
         detail = (err or out).splitlines()[-1] if (err or out) else 'unknown error'
-        hint = ('Files you edited would be overwritten: ' + ', '.join(info['dirty'][:5]) + '. Commit, stash or undo those edits, then try again.'
-                if info['dirty'] else 'Your copy has commits that are not on GitHub, so it cannot fast-forward. Ask Codex or Claude to reconcile it.')
+        hint = 'Your copy has commits that are not on GitHub, so it cannot fast-forward. Ask Codex or Claude to reconcile it.'
         result['error'] = f'Update could not be applied ({detail[:160]}). {hint}'
         return result
     new = git(app, 'rev-parse', 'HEAD')[1]
     changed = git(app, 'diff', '--name-only', old, new)[1].splitlines()
     result.update(updated=True, after=new[:7], changed=len(changed), changes=info.get('changes', []))
+    if stashed:
+        code, out, err = git(app, 'stash', 'pop', '--quiet')
+        if code == 0:
+            result['messages'].append('Your local edits were kept: ' + ', '.join(info['dirty'][:5]) + '.')
+        else:
+            conflicted = [f for f in git(app, 'diff', '--name-only', '--diff-filter=U')[1].splitlines() if f]
+            saved = []
+            for name in conflicted:
+                mine = subprocess.run(['git', 'show', f'stash@{{0}}:{name}'], cwd=str(app), capture_output=True, creationflags=NO_WINDOW, stdin=subprocess.DEVNULL)
+                path = Path(app) / name
+                if mine.returncode == 0:
+                    side = path.with_name(path.stem + '.mine' + path.suffix)
+                    side.write_bytes(mine.stdout); saved.append(str(side.relative_to(app)).replace(os.sep, '/'))
+                git(app, 'checkout', 'HEAD', '--', name)
+            git(app, 'reset', '--quiet')
+            result['messages'].append('Updated. Some of your edits overlapped the update; your versions were saved as ' + ', '.join(saved[:5])
+                                      + ' (also kept in git stash). Your other edits were kept in place.')
     if 'requirements-world.txt' in changed:
         if install:
             log('installing changed Python packages')
