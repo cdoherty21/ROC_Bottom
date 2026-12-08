@@ -3,7 +3,8 @@
 import * as THREE from '/vendor/three.module.min.js';
 import {decodeHDR} from '/roc_hdr.js';
 import {EffectComposer, RenderPass, UnrealBloomPass, OutputPass, ShaderPass, GTAOPass, SMAAPass} from '/vendor/three_addons.js';
-import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, paintMask, lookKey, AUTO_LOOKS} from '/reference_looks.js';
+import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, paintMask, lookKey, AUTO_LOOKS, CROWNS} from '/reference_looks.js';
+import {makeCrown, updateCrowns} from '/landmarks3d.js';
 import {applyFacadeFx, disableFacadeFx, FX} from '/facade_fx.js';
 import {SharedWorld} from '/shared3d.js';
 import * as Water from '/water3d.js';
@@ -156,7 +157,7 @@ function setupPost() {
   resize();
 }
 let REFLECT_ON = true;
-function present() { LITTER.visible = (WEATHER?.season || 'fall') === 'fall'; if (!LOW && me.ready) updateReflection(renderer, scene, camera, groundAt(me.x, me.y), REFLECT_ON); if (composer) { if (bloom) bloom.strength = .18 + .55 * (WEATHER ? NIGHT.value : 0); composer.render(); } else renderer.render(scene, camera); }
+function present() { updateCrowns(WEATHER ? NIGHT.value : 0); LITTER.visible = (WEATHER?.season || 'fall') === 'fall'; if (!LOW && me.ready) updateReflection(renderer, scene, camera, groundAt(me.x, me.y), REFLECT_ON); if (composer) { if (bloom) bloom.strength = .18 + .55 * (WEATHER ? NIGHT.value : 0); composer.render(); } else renderer.render(scene, camera); }
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   renderer.setSize(w, h, false);
@@ -1723,7 +1724,31 @@ function placeProps() {
       const sign = makeStreetSign(p); sign.position.set(p.x, walkGroundAt(p.x, p.y), -p.y); sign.rotation.y = p.heading || 0; propsGroup.add(sign);
     }
   }
+  placeCrowns();
   renderer.shadowMap.needsUpdate = true;
+}
+// Landmark rooftops (landmarks3d.js) on the highest part of each listed building once its chunk is built.
+const crownGroup = new THREE.Group(); scene.add(crownGroup); const crownBuilt = new Map(); // key -> group
+function placeCrowns() {
+  if (LOW) return;
+  // Per landmark: the largest tier within 6 m of its highest roof, so a small penthouse never takes the crown.
+  const tiers = new Map(), best = new Map();
+  for (const c of chunks.values()) for (const b of c.colliders || []) {
+    const key = b.f && lookKey(b.f); if (!key || !CROWNS[key] || !b.rings?.[0]) continue;
+    (tiers.get(key) || tiers.set(key, []).get(key)).push(b);
+  }
+  const area = r => Math.abs(r.reduce((s, p, i) => { const q = r[(i + 1) % r.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+  for (const [key, list] of tiers) {
+    const hi = Math.max(...list.map(b => b.top)), pick = list.filter(b => b.top > hi - 6).sort((a, b) => area(b.rings[0]) - area(a.rings[0]))[0];
+    best.set(key, {top: pick.top, ring: pick.rings[0]});
+  }
+  for (const [key, g] of crownBuilt) if (!best.has(key)) { crownGroup.remove(g); crownBuilt.delete(key); }
+  for (const [key, b] of best) {
+    const sig = b.top.toFixed(2) + ':' + b.ring?.length; if (crownBuilt.get(key)?.userData.sig === sig) continue;
+    if (crownBuilt.has(key)) crownGroup.remove(crownBuilt.get(key));
+    const g = makeCrown(CROWNS[key], b.ring, b.top); if (!g) continue;
+    g.userData.sig = sig; crownGroup.add(g); crownBuilt.set(key, g);
+  }
 }
 
 const inspector = {open: false, target: null};

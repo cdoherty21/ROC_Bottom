@@ -319,6 +319,50 @@ export const LOOKS = {
       if ((i + j) % 3 === 0) glass(g, 46, 40, 36, 44, '#7a7c76', '#3f4442', '#2a2e2e');
     }},
 
+  // ---- Skyline landmarks painted by eye from the owner's reference photos (Dec 8, 2026; photos local only,
+  // docs/REFERENCE_PHOTOS.md). Original paintings, not photographic; window counts are approximate.
+  white_ribs: {
+    label: 'Legacy Tower: close-set white vertical ribs with dark glass slots', bay: [1.7, 3.7], roughness: .6, blinds: .08,
+    paint(g, r) {
+      g.fillStyle = '#ecebe6'; g.fillRect(0, 0, 128, 128); noise(g, r, 250, .03);
+      glass(g, 46, 0, 36, 128, '#4d5862', '#262e35', '#151a1e');                 // glazing slot between ribs
+      g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(40, 0, 6, 128); g.fillRect(82, 0, 3, 128); // rib shadows
+      g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(8, 0, 4, 128);           // rib highlight
+      g.fillStyle = '#20262b'; g.fillRect(46, 104, 36, 24);                       // spandrel
+    }},
+  bronze_glass: {
+    label: 'First Federal Plaza: dark bronze reflective glass, fine mullions', bay: [1.5, 3.6], roughness: .25, metalness: .35, blinds: .05,
+    paint(g) {
+      glass(g, 0, 0, 128, 128, '#7a6656', '#3e3027', '#1e1712');
+      g.fillStyle = '#2a211b'; g.fillRect(0, 0, 4, 128); g.fillRect(0, 100, 128, 5);
+      g.fillStyle = 'rgba(255,220,180,.06)'; g.fillRect(4, 0, 30, 100);
+    }},
+  deco_limestone: {
+    label: 'Times Square Building: buff Art Deco limestone, recessed window columns between piers', bay: [2.2, 3.6], roughness: .85, blinds: .25,
+    top: {style: 'auto_cornice_stone', h: 1.4},
+    paint(g, r) {
+      g.fillStyle = '#d9ceb4'; g.fillRect(0, 0, 128, 128); noise(g, r, 500, .045); streaks(g, r, 3, .06);
+      g.fillStyle = '#b9ad93'; g.fillRect(30, 0, 68, 128);                        // recessed column between piers
+      glass(g, 40, 18, 48, 74, '#788891', '#3b4850', '#1f282e');
+      g.fillStyle = '#a39780'; g.fillRect(36, 96, 56, 20);                        // carved spandrel
+      g.fillStyle = 'rgba(0,0,0,.1)'; for (let x = 40; x < 88; x += 8) g.fillRect(x, 98, 2, 16);
+      g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(26, 0, 4, 128); g.fillRect(98, 0, 3, 128);
+    }},
+  hotel_grid: {
+    label: 'Hyatt Regency: pale grey precast grid with deep blue-grey windows', bay: [2.4, 3.1], roughness: .7, blinds: .35,
+    paint(g, r) {
+      g.fillStyle = '#d9dbdc'; g.fillRect(0, 0, 128, 128); noise(g, r, 300, .03);
+      glass(g, 22, 22, 84, 78, '#6f8eab', '#3d5a77', '#22364a');
+      g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(22, 22, 84, 3); g.fillRect(104, 22, 2, 78);
+    }},
+  armory_brick: {
+    label: 'Main Street Armory: red-brown brick, narrow arched windows, stone banding', bay: [3.0, 4.2], roughness: .9, blinds: false,
+    paint(g, r) {
+      brickFrom(g, r, '#8f4a30'); g.fillStyle = '#c7b48e'; g.fillRect(0, 112, 128, 7); g.fillRect(0, 8, 128, 4);
+      g.fillStyle = '#c7b48e'; g.beginPath(); g.arc(64, 40, 17, Math.PI, 0); g.fill();
+      glass(g, 50, 40, 28, 62, '#5f6b70', '#2f383d', '#1a2024');
+      g.fillStyle = '#1d2327'; g.beginPath(); g.arc(64, 40, 14, Math.PI, 0); g.fill();
+    }},
   // ---- Downtown variety (procedural, NOT matched to a specific building): small 512 px textures shared by
   // every building that has no hand-matched look, so blocks are not identical boxes. Chosen by height and a
   // hash of the building id in play3d.js (autoLook). Treat as placeholders.
@@ -400,6 +444,21 @@ export const BUILDINGS = {
   'osm-way-108282592': 'mint_glass',     // Five Star Bank Plaza (pale glass tower right of One East Avenue)
   'osm-way-531178945': 'brewery_limestone', // Genesee Brew House, 25 Cataract St: brewery-style stone, own facade NOT verified (no open photo)
   'osm-way-531178941': 'brewery_stucco',    // Genesee Brewery plant, 445 St Paul St (cream walls seen from the Pont de Rennes, 2010 photos)
+  // From the owner's reference photos (Dec 8, 2026): painted by eye, approximate.
+  'osm-way-108356306': 'white_ribs',     // Legacy Tower (white ribbed tower flaring at the top)
+  'osm-way-108356814': 'bronze_glass',   // First Federal Plaza (dark bronze glass, round top by the river)
+  'osm-way-108360410': 'deco_limestone', // Times Square Building (Art Deco, Wings of Progress on top)
+  'osm-way-108359923': 'hotel_grid',     // Hyatt Regency, E Main St (pale grid, blue windows)
+  'osm-way-134651777': 'armory_brick',   // Main Street Armory, 900 E Main St (brick castle)
+};
+
+// Rooftop landmark shapes (landmarks3d.js), drawn on the building's highest part. Estimates from photos.
+export const CROWNS = {
+  'osm-way-108360410': 'wings',          // Times Square Building: four aluminium Wings of Progress
+  'osm-way-108356814': 'drum',           // First Federal Plaza: round former revolving-restaurant drum
+  'osm-way-108356306': 'flare',          // Legacy Tower: ribs curving outward over the top storeys
+  'osm-way-108356312': 'crown_lights',   // Xerox Tower: lit crown band (pink-red after dark)
+  'osm-way-134651777': 'battlements',    // Main Street Armory: crenellated parapet, corner turrets
 };
 
 // Committed props in game metres (x east, y north): {kind: 'i_love_roc', x, y, heading} or

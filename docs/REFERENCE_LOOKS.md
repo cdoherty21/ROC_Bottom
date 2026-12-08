@@ -112,6 +112,20 @@ Assignments:
 The 2010 photos may be out of date. The rooftop GENESEE BEER & ALE sign, silos and trestle are not
 modelled yet. Water, falls and bridges are described in [WATER_AND_BRIDGES](WATER_AND_BRIDGES.md).
 
+## Landmark crowns (December 8, 2026)
+
+From the owner's photos (docs/REFERENCE_PHOTOS.md; photos local only). Rooftops are 3D pieces from `landmarks3d.js`, put on the
+largest roof tier within 6 m of each landmark's highest roof (`placeCrowns` in `play3d.js`, not on Low). Shapes and sizes are estimates.
+
+| Look / crown | Building | OSM key | Notes |
+|---|---|---|---|
+| `deco_limestone` + `wings` | Times Square Building (Wings of Progress) | `osm-way-108360410` | Cream limestone; four ~13 m extruded wings and a spike |
+| `bronze_glass` + `drum` | First Federal Plaza | `osm-way-108356814` | Bronze glass; round drum top with a warm lit band at dusk |
+| `white_ribs` + `flare` | Legacy Tower | `osm-way-108356306` | White ribs every 1.7 m that curve outward over the top 22 m |
+| `dark_tower` + `crown_lights` | Xerox Tower | `osm-way-108356312` | Two pink-red lit bands under the roof, brighter at night |
+| `hotel_grid` | Hyatt Regency | `osm-way-108359923` | Plain hotel window grid |
+| `armory_brick` + `battlements` | Main Street Armory | `osm-way-134651777` | Brick; merlons, stone caps and corner turrets on the tower tier only (the lower block has none yet) |
+
 ## Known gaps
 
 - Looks still repeat every 4 bays x 4 storeys; storefront banners and blinds are invented variation, not the real
