@@ -19,6 +19,7 @@ export const TIPS = [
   'Tip: press C to talk to Ringo. He understands every word. He chooses which ones to obey.',
   'Tip: N turns the radio on. The talk station will not stop talking about the Inner Loop.',
   'Tip: crimes only count if someone sees them. Break line of sight and leave the red circle to lose the police.',
+  'Tip: the $ signs on the minimap are shops. Food heals, a puffer jacket soaks up bumps, and some shops close at night.',
   'Tip: open the map (M), click a street, and follow the purple line. It disappears when you arrive.',
   'Loading lake-effect clouds… loading more lake-effect clouds… cancelling your plans…',
   'Fun fact: every Rochesterian has an opinion about which plate is best. All of them are wrong except yours.',

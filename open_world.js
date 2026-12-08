@@ -13,6 +13,7 @@ import {Nav, Companion, Missions, roadGraph, Traffic, Arsenal, wheelPick, WEAPON
 import {createPolice} from '/police_world.js';
 import {Junctions3D} from '/junctions3d.js';
 import {makeSave, greeting} from '/world_sim.js';
+import {shopState, buy, shopAt, hoursLabel, Pickups} from '/shops.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -240,7 +241,39 @@ export function createOpenWorld(api) {
     const g = new THREE.Group(), post = new THREE.Mesh(new THREE.CylinderGeometry(.05, .06, 1.1, 8), postMat); post.position.y = .55; g.add(post);
     const plate = new THREE.Mesh(new THREE.BoxGeometry(.6, .42, .05), bronze); plate.position.y = 1.2; plate.rotation.x = -.5; g.add(plate);
     g.position.copy(V3(l.x, l.y, walkGroundAt(l.x, l.y))); g.rotation.y = Math.random() * Math.PI; for (const o of g.children) o.castShadow = true; root.add(g);
-  } plaquesPlaced = true; };
+  } placeShops(); plaquesPlaced = true; };
+  // Shops (shops.js): a sign on two posts with an awning and a counter, lit while open; pickups bob on the sidewalk.
+  const SHOPS = DATA.shops || [], pickups = new Pickups(DATA.pickups || [], 180);
+  const shopSign = shop => {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d');
+    g.fillStyle = '#16232b'; g.fillRect(0, 0, 512, 128); g.strokeStyle = '#f2c46d'; g.lineWidth = 6; g.strokeRect(4, 4, 504, 120);
+    g.fillStyle = '#f7f1e3'; g.font = 'bold 44px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(shop.label, 256, 62, 480);
+    g.font = '26px system-ui, sans-serif'; g.fillStyle = '#f2c46d'; g.fillText(hoursLabel(shop.hours), 256, 102);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  };
+  const awningMats = [mat(0xb3121b), mat(0x1d6f42), mat(0x23395b)];
+  function placeShops() {
+    SHOPS.forEach((shop, i) => {
+      const p = nav.nearestWalkable(shop.x, shop.y, 8); if (p) { shop.x = p.x; shop.y = p.y; }
+      const tex = shopSign(shop), g = new THREE.Group(), signMat = new THREE.MeshStandardMaterial({map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0, roughness: .6});
+      for (const sx of [-1, 1]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(.04, .05, 2.6, 8), postMat); post.position.set(sx * 1.05, 1.3, 0); g.add(post); }
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.2, .55), signMat); sign.position.set(0, 2.35, .03); g.add(sign);
+      const back = new THREE.Mesh(new THREE.PlaneGeometry(2.2, .55), signMat); back.position.set(0, 2.35, -.03); back.rotation.y = Math.PI; g.add(back);
+      const awning = new THREE.Mesh(new THREE.BoxGeometry(2.4, .08, .9), awningMats[i % 3]); awning.position.set(0, 2.72, .2); awning.rotation.x = .18; g.add(awning);
+      const counter = new THREE.Mesh(new THREE.BoxGeometry(1.6, .95, .55), mat(0x5b4636)); counter.position.set(0, .48, -.2); g.add(counter);
+      for (const o of g.children) o.castShadow = true;
+      g.position.copy(V3(shop.x, shop.y, walkGroundAt(shop.x, shop.y))); g.rotation.y = (i * 2.3) % (Math.PI * 2); root.add(g); shop.mesh = g; shop.signMat = signMat;
+    });
+    for (const pk of pickups.list) {
+      const p = nav.nearestWalkable(pk.x, pk.y, 8); if (p) { pk.x = p.x; pk.y = p.y; }
+      const g = new THREE.Group();
+      if (pk.kind === 'heal') { const cup = new THREE.Mesh(new THREE.CylinderGeometry(.09, .07, .22, 12), mat(0xf4efe6)); const lid = new THREE.Mesh(new THREE.CylinderGeometry(.095, .095, .03, 12), mat(0x4a3426)); lid.position.y = .12; g.add(cup, lid); }
+      else { const vest = new THREE.Mesh(new THREE.BoxGeometry(.42, .5, .22), mat(0x2f6db5, {roughness: .5})); g.add(vest); }
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(.32, .025, 6, 24), new THREE.MeshBasicMaterial({color: pk.kind === 'heal' ? 0x7fd17f : 0x5fa8ff})); ring.rotation.x = Math.PI / 2; ring.position.y = -.25; g.add(ring);
+      root.add(g); pk.mesh = g;
+    }
+  }
+  let shopOpen = null, shopLitT = 0;
   const token = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, .02, 16), mat(0xc9a227, {metalness: .9, roughness: .25})); root.add(token);
   const caps = Object.fromEntries(DATA.collectibles.map(c => { const m = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .015, 12), mat(0xb0b4b8, {metalness: .8, roughness: .3})); root.add(m); return [c.id, m]; }));
   const bin = new THREE.Mesh(new THREE.CylinderGeometry(.3, .26, .8, 12), mat(0x2f3d33, {metalness: .3})); bin.castShadow = true; root.add(bin);
@@ -323,17 +356,37 @@ export function createOpenWorld(api) {
 #ow-vitals .v-bar{height:7px;background:#0009;border-radius:4px;margin-bottom:4px;overflow:hidden}#ow-vitals .v-bar i{display:block;height:100%;transition:width .2s}
 #ow-vitals .v-row{display:flex;justify-content:space-between}#ow-vitals .v-stars{color:#f2c46d;letter-spacing:2px}#ow-vitals .v-stars.dim{opacity:.45}#ow-vitals .off{color:#fff3}#ow-vitals .v-cash{color:#7fd17f}
 #ow-hurt{position:fixed;inset:0;pointer-events:none;z-index:3;opacity:0;background:radial-gradient(ellipse at center,transparent 55%,#a0000088 100%)}
+#ow-shop{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:9;background:#111a20f2;border:1px solid #f2c46d;border-radius:10px;padding:10px 16px;min-width:300px;color:#eef3f5;font:14px/1.6 system-ui}
+#ow-shop kbd{background:#2b3a42;border-radius:4px;padding:0 5px}#ow-shop .p{float:right;color:#7fd17f;margin-left:14px}#ow-shop .no{opacity:.45}
 #ow-cross{position:fixed;left:50%;top:50%;width:16px;height:16px;margin:-8px;border:2px solid #fffd;border-radius:50%;z-index:4;pointer-events:none}`;
   document.head.append(css);
   const el = (tag, id, html = '') => { const e = document.createElement(tag); e.id = id; e.innerHTML = html; document.body.append(e); return e; };
-  const vitals = el('div', 'ow-vitals'), hurtFx = el('div', 'ow-hurt'), status = el('div', 'ow-status'), btn = el('button', 'ow-ringo-btn', 'Ringo · C'), menu = el('div', 'ow-menu'), wheel = el('div', 'ow-wheel'), talk = el('div', 'ow-talk'), cross = el('div', 'ow-cross');
-  menu.hidden = wheel.hidden = talk.hidden = cross.hidden = true;
+  const vitals = el('div', 'ow-vitals'), hurtFx = el('div', 'ow-hurt'), status = el('div', 'ow-status'), btn = el('button', 'ow-ringo-btn', 'Ringo · C'), menu = el('div', 'ow-menu'), wheel = el('div', 'ow-wheel'), talk = el('div', 'ow-talk'), cross = el('div', 'ow-cross'), shopEl = el('div', 'ow-shop');
+  menu.hidden = wheel.hidden = talk.hidden = cross.hidden = shopEl.hidden = true;
   const COMMANDS = [['follow', 'Follow'], ['stay', 'Stay'], ['come', 'Come here'], ['scout', 'Scout'], ['fetch', 'Fetch'], ['distract', 'Distract'], ['cancel', 'Cancel / recall']];
   menu.innerHTML = '<b>Ringo</b> <span id="ow-ringo-state"></span><ul>' + COMMANDS.map(([id, label], i) => `<li data-cmd="${id}"><kbd>${i + 1}</kbd> ${label}</li>`).join('') + '</ul><small>C or Esc closes</small>';
   menu.onclick = e => { const li = e.target.closest('li'); if (li) { command(li.dataset.cmd); menu.hidden = true; } };
   btn.onclick = () => { menu.hidden = !menu.hidden; };
   let talkTimer = 0;
   function say(lines, seconds = 9) { if (!lines?.length) return; talk.innerHTML = lines.map(l => `<p style="margin:3px 0">${esc(l)}</p>`).join(''); talk.hidden = false; clearTimeout(talkTimer); talkTimer = setTimeout(() => { talk.hidden = true; }, seconds * 1000); }
+  const shopCtx = () => ({cash: police.cash, health: police.health, armor: police.armor, hour: api.world?.().hour ?? 12, done: missions.state.rewards});
+  function renderShop() {
+    const c = shopCtx();
+    shopEl.innerHTML = `<b>${esc(shopOpen.label)}</b> <small>· ${esc(hoursLabel(shopOpen.hours))}</small><br>` + shopOpen.items.map((it, i) =>
+      `<div class="${c.cash < it.price ? 'no' : ''}"><kbd>${i + 1}</kbd> ${esc(it.label)}<span class="p">$${it.price}</span></div>`).join('') +
+      `<small>You have $${c.cash} · health ${Math.round(c.health)} · padding ${Math.round(c.armor)} · E or Esc leaves</small>`;
+  }
+  function openShop(shop) {
+    const st = shopState(shop, shopCtx()); if (!st.open) { say([shop.label, st.why], 6); return; }
+    shopOpen = shop; shopEl.hidden = false; renderShop();
+  }
+  function closeShop() { shopOpen = null; shopEl.hidden = true; }
+  function buyItem(i) {
+    const it = shopOpen?.items[i]; if (!it) return null;
+    const c = shopCtx(), r = buy(shopOpen, it.id, c);
+    if (r.ok) { police.addCash(r.cash - c.cash); police.health = r.health; police.armor = r.armor; }
+    toast(r.message, 3500); renderShop(); return r;
+  }
   const SLOWKEY = 'roc.wheel.slowmo.v1';
   let slowmo = store.getItem(SLOWKEY) !== '0', wheelOpen = false, wheelSel = -1, wheelFrom = 'key', lbDown = 0;
   function renderWheel() {
@@ -350,6 +403,10 @@ export function createOpenWorld(api) {
   addEventListener('keydown', e => {
     if (e.target?.tagName === 'INPUT' || e.target?.tagName === 'TEXTAREA' || gps?.opened || !me.ready || api.busy?.()) return;
     const k = e.key.toLowerCase();
+    if (shopOpen) {
+      const i = Number(k) - 1; if (i >= 0 && i < shopOpen.items.length) { buyItem(i); e.stopImmediatePropagation(); e.preventDefault(); return; }
+      if (k === 'escape' || k === 'e') { closeShop(); e.stopImmediatePropagation(); e.preventDefault(); return; }
+    }
     if (!menu.hidden) {
       const i = Number(k) - 1; if (i >= 0 && i < COMMANDS.length) { command(COMMANDS[i][0]); menu.hidden = true; e.stopImmediatePropagation(); e.preventDefault(); return; }
       if (k === 'escape' || k === 'c') { menu.hidden = true; e.stopImmediatePropagation(); return; }
@@ -387,6 +444,7 @@ export function createOpenWorld(api) {
       enterCar(); return true;
     }
     if (Math.hypot(me.x - S.stand.x, me.y - S.stand.y) < 5 && ['available', 'return'].includes(missions.wh.stage)) { say(missions.atStand(), 14); return true; }
+    const shop = shopAt(SHOPS, me.x, me.y, 3.5); if (shop) { openShop(shop); return true; }
     // Talk to the pedestrian in front (what they say depends on who they are, the weather, and what they saw).
     const pt = inReach(me.x, me.y, me.heading, 2.4, .3).find(t => t.kind === 'ped');
     if (pt && traffic.talkTo(pt.p, me)) { say([greeting(pt.p, {rain: api.world?.().rain, seed: idNum(pt.p.id) + Math.floor(performance.now() / 9000)})], 5); return true; }
@@ -540,7 +598,12 @@ export function createOpenWorld(api) {
     restore(sv) {
       if (sv.health) police.health = Math.max(40, sv.health);
       if (sv.car) pendingCar = sv.car;
-    }, drawMap: (g, toScreen, scale) => police.drawMap(g, toScreen, scale),
+    }, drawMap: (g, toScreen, scale) => {
+      g.font = 'bold 10px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      for (const sh of SHOPS) { const [x, y] = toScreen([sh.x, sh.y]); g.fillStyle = sh.lit ? '#f2c46d' : '#8a8f94'; g.beginPath(); g.arc(x, y, 5, 0, Math.PI * 2); g.fill(); g.fillStyle = '#16232b'; g.fillText('$', x, y + .5); }
+      police.drawMap(g, toScreen, scale);
+    },
+    shops: SHOPS, pickups, openShop, closeShop, buyItem, get shopOpen() { return shopOpen; },
     get distracted() { return distracted; }, get score() { return score; }, get routeVisible() { return !!routeMesh; }, roadAt,
     // Called before the walking update; returns true when this layer moved the player (driving).
     preUpdate(dt) {
@@ -550,6 +613,19 @@ export function createOpenWorld(api) {
         const pc = pendingCar; pendingCar = null; if (pc.kind && pc.kind !== car.kind) { carColor = pc.color ?? carColor; setCarBody(pc.kind, carColor); }
         Object.assign(car, {x: pc.x, y: pc.y, heading: pc.heading, health: pc.health ?? 100, vx: 0, vy: 0, r: 0, placed: true}); carMesh.visible = true; }
       if (!plaquesPlaced && ringoPlaced) placePlaques();
+      // Shops: signs light up while open (checked once a second); the menu closes when you walk away.
+      if (plaquesPlaced && (shopLitT -= dt) <= 0) { shopLitT = 1; const ctx = shopCtx(); for (const sh of SHOPS) { sh.lit = shopState(sh, ctx).open; if (sh.signMat) sh.signMat.emissiveIntensity = sh.lit ? .55 : 0; } }
+      if (shopOpen && (driving || Math.hypot(me.x - shopOpen.x, me.y - shopOpen.y) > 4.5)) closeShop();
+      // Pickups: bob and spin; walk over one to use it (only when it helps); it comes back later.
+      pickups.update(dt);
+      if (plaquesPlaced) for (const pk of pickups.list) {
+        const up = pickups.available(pk); pk.mesh.visible = up && Math.hypot(pk.x - me.x, pk.y - me.y) < 120; if (!pk.mesh.visible) continue;
+        pk.mesh.position.copy(V3(pk.x, pk.y, walkGroundAt(pk.x, pk.y) + .45 + Math.sin(pickups.t * 2.4 + pk.x) * .06)); pk.mesh.rotation.y = pickups.t * 1.6;
+      }
+      if (plaquesPlaced && !driving) {
+        const got = pickups.take(me.x, me.y, {health: police.health, armor: police.armor});
+        if (got) { if (got.kind === 'heal') police.health = police.health + got.amount; else police.armor = police.armor + got.amount; toast(`${got.label}: +${got.amount} ${got.kind === 'heal' ? 'health' : 'padding'}`, 2500); }
+      }
       if (!ringoPlaced) { const p = nav.nearestWalkable(ringo.x, ringo.y, 10); if (p) { ringo.x = p.x; ringo.y = p.y; ringoPlaced = true; } }
       const gp = rawPad();
       // LB: hold for the weapon wheel, tap for the map (the map keeps its button).
@@ -720,6 +796,7 @@ export function createOpenWorld(api) {
       if (driving) bits.push(`${(Math.abs(car.speed) * 2.237).toFixed(0)} mph · <kbd>E</kbd> exit`);
       else if (nearCar) bits.push('<kbd>E</kbd> drive');
       else if (wh === 'available' && Math.hypot(me.x - S.stand.x, me.y - S.stand.y) < 6) bits.push('<kbd>E</kbd> talk to the white-hot stand');
+      else if (!shopOpen) { const sh = shopAt(SHOPS, me.x, me.y, 3.5); if (sh) bits.push(`<kbd>E</kbd> ${esc(sh.label)}${sh.lit ? '' : ' (closed)'}`); }
       if (w.mag) bits.push(`${esc(w.label)} ${arsenal.reloading ? 'reloading…' : arsenal.ammo[w.id] + '/' + w.mag}`);
       const html = bits.join(' · ') + (heat != null ? `<div id="ow-heat"><i style="width:${heat.toFixed(0)}%"></i></div>` : '');
       if (html !== status._html) { status.innerHTML = html; status._html = html; }

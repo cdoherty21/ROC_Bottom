@@ -20,7 +20,7 @@ which test covers each item. Pure logic, tested in node (`tests/test_node_gamepl
 (player mover), `vehicle_physics.js` (bicycle-model cars), `police.js` (Wanted stars, road A*, pursuit),
 `gameplay.js` `Traffic` (signals/stop signs via `junction`/`signalFor`, knockdowns, honks, pulling over for
 sirens). Browser glue: `camera_rig.js`, `sfx.js` (all sound synthesised), `police_world.js` (units, health, cash,
-HUD, minimap overlay), `junctions3d.js` (signal heads and stop signs), `open_world.js`. Living world: `world_sim.js` (pure, `tests/test_world_sim.mjs`): game clock, sky blend by hour, traffic/crowd density by hour, business hours, pedestrian personalities and lines, save record (`roc.save.v1`; `?fresh` skips it). Keep weapons fictional
+HUD, minimap overlay), `junctions3d.js` (signal heads and stop signs), `open_world.js`. Living world: `world_sim.js` (pure, `tests/test_world_sim.mjs`): game clock, sky blend by hour, traffic/crowd density by hour, business hours, pedestrian personalities and lines, save record (`roc.save.v1`; `?fresh` skips it). Shops and pickups: `shops.js` (pure, `tests/test_shops.mjs`), data `shops`/`pickups` in `shared_world/gameplay_liberty_pole.json` (parody names, invented positions snapped to sidewalks); `ow.autopilot` is a test hook for scripted driving. Keep weapons fictional
 and non-lethal; crimes need a witness with line of sight. The Kenney police car (`police.glb`, CC0) is in the
 pinned car pack; `world_props.acquire` fetches files added to a pack later.
 

@@ -61,6 +61,7 @@ STATIC = {"/play3d":("play3d.html","text/html; charset=utf-8"),"/play3d.js":("pl
           "/police_world.js":("police_world.js","application/javascript; charset=utf-8"),
           "/junctions3d.js":("junctions3d.js","application/javascript; charset=utf-8"),
           "/world_sim.js":("world_sim.js","application/javascript; charset=utf-8"),
+          "/shops.js":("shops.js","application/javascript; charset=utf-8"),
           "/humanoid.js":("humanoid.js","application/javascript; charset=utf-8"),
           "/props3d.js":("props3d.js","application/javascript; charset=utf-8"),
           "/vendor/three_addons.js":("vendor/three_addons.js","application/javascript; charset=utf-8"),

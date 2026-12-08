@@ -105,8 +105,18 @@ between sessions (busted/fines are, through the wallet).
 | Save and restore: position, car, hour, health (autosave every 20 s and on leaving the page; `?fresh` ignores it) | done | in game a reload restored the exact position and hour |
 | Business hours | partial | `openAt` logic only; nothing in the world uses it yet |
 
+### Phase 5 — shops, pickups, money
+
+| Item | Status | Notes / test |
+| --- | --- | --- |
+| Shops with parody names, business hours and an unlock (the white-hot stand opens once its mission is done) | done | `shops.js` `shopState`; data in `shared_world/gameplay_liberty_pole.json` `shops`; `tests/test_shops.mjs`. In game the stand refused while locked and the outfitters said "Closed. Hours: 9 am to 9 pm." at 11 pm |
+| Shop menu (E near the counter, number keys buy, E/Esc or walking away closes); food heals, scarves and puffer jackets add padding (armour); cash is checked and capped | done | in game: coffee $3 took health 51 to 66, a sub filled it, a scarf added 35 padding |
+| Shop kiosks drawn in the street (sign with name and hours, lit while open, awning, counter) and $ icons on the minimap | done | screenshot; positions are invented and snapped to the nearest sidewalk |
+| Pickups (coffee heals 25, lost puffer vest +50 padding) that bob, are only taken when useful, and come back after 3 minutes | done | shops test; in game a coffee healed 40 to 65 and hid until respawn |
+| Earning money beyond mission rewards ($50) | missing | jobs that pay (deliveries, taxi fares) are the next step |
+
 ### Remaining (later phases)
 
-Inventory and shops (using business hours), environment interactions (benches, doors, breakables), map
-waypoints and fast travel, more mission types, a crowd-size performance setting, armour pickups, saving the
+Paying jobs, an inventory to carry items, environment interactions (benches, doors, breakables), map
+waypoints and fast travel, more mission types, a crowd-size performance setting, saving the
 wanted level, line of sight blocked by cars and trees.

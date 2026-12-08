@@ -300,5 +300,114 @@
    "Next bus: whenever it feels like it.",
    "Exact change appreciated. Exact patience required."
   ]
- }
+ },
+ "shops": [
+  {
+   "id": "hot-takes",
+   "label": "Hot Takes White Hots",
+   "x": -720,
+   "y": 542,
+   "hours": "10-23",
+   "needs": "whitehot-token",
+   "locked": "\"No token, no permit, no hots. Find my token and we'll talk.\"",
+   "evidence": "Invented parody stand; same spot as the white-hot mission.",
+   "items": [
+    {
+     "id": "hot",
+     "label": "White hot, the works",
+     "price": 6,
+     "heal": 30,
+     "line": "\"Mustard, onions, meat sauce. Don't drip on the cat.\""
+    },
+    {
+     "id": "two",
+     "label": "Two hots and fries",
+     "price": 11,
+     "heal": 65,
+     "line": "\"Two hots and fries. Your arteries send their regards.\""
+    }
+   ]
+  },
+  {
+   "id": "bodega",
+   "label": "Liberty Corner Bodega",
+   "x": -700,
+   "y": 505,
+   "hours": "24h",
+   "evidence": "Invented parody shop placed on the sidewalk near the Liberty Pole; not a real business.",
+   "items": [
+    {
+     "id": "coffee",
+     "label": "Large coffee",
+     "price": 3,
+     "heal": 15,
+     "line": "\"It's been on the burner since Tuesday. Builds character.\""
+    },
+    {
+     "id": "cake",
+     "label": "Snack cake",
+     "price": 2,
+     "heal": 10,
+     "line": "\"Best before... it doesn't say. Good sign.\""
+    },
+    {
+     "id": "sub",
+     "label": "Deli sub",
+     "price": 8,
+     "heal": 45,
+     "line": "\"Extra hots on it? You're a Rochester person.\""
+    }
+   ]
+  },
+  {
+   "id": "outfitters",
+   "label": "Lake-Effect Outfitters",
+   "x": -665,
+   "y": 545,
+   "hours": "9-21",
+   "evidence": "Invented parody clothing shop; padded coats stand in for armour (no weapons or real body armour).",
+   "items": [
+    {
+     "id": "scarf",
+     "label": "Thick scarf (+35 padding)",
+     "price": 15,
+     "armor": 35,
+     "line": "\"Wool. Hand-knit. By a machine, but a nice one.\""
+    },
+    {
+     "id": "puffer",
+     "label": "Puffer jacket (full padding)",
+     "price": 45,
+     "armor": 100,
+     "line": "\"You look like a marshmallow. A safe marshmallow.\""
+    }
+   ]
+  }
+ ],
+ "pickups": [
+  {
+   "id": "coffee-1",
+   "kind": "heal",
+   "amount": 25,
+   "x": -684,
+   "y": 522,
+   "label": "Unattended coffee (still warm)"
+  },
+  {
+   "id": "coffee-2",
+   "kind": "heal",
+   "amount": 25,
+   "x": -648,
+   "y": 505,
+   "label": "Unattended coffee (still warm)"
+  },
+  {
+   "id": "vest-1",
+   "kind": "armor",
+   "amount": 50,
+   "x": -708,
+   "y": 580,
+   "label": "Lost puffer vest"
+  }
+ ]
 }

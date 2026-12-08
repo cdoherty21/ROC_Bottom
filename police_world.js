@@ -152,7 +152,6 @@ export function createPolice(o) {
   const api = {
     get sirens() { return wanted.stars ? cars.filter(c => c.mode !== 'leave').map(c => ({x: c.v.x, y: c.v.y})) : []; },
     wanted, cars, foot, crime, silenced, hurt, hitOfficer, solidAt, nearestCar, addCash, sees, clearAll, aheadOnRoad,
-    get health() { return health; },
     get health() { return health; }, set health(v) { health = Math.max(0, Math.min(100, v)); },
     get armor() { return armor; }, set armor(v) { armor = Math.max(0, Math.min(100, v)); },
     get cash() { return cash; },
