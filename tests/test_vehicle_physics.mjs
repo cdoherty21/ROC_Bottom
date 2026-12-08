@@ -1,0 +1,41 @@
+// Vehicle handling (vehicle_physics.js): acceleration, top speed, braking, steering direction, weight
+// transfer, handbrake drift, stability, classes, collisions and damage, frame-rate independence.
+import {createVehicle, stepVehicle, CLASSES, bump} from '../vehicle_physics.js';
+import assert from 'node:assert/strict';
+const DT = 1 / 60, open = () => false;
+const drive = (v, inp, secs, solid = open, dt = DT) => { let imp = 0; for (let t = 0; t < secs; t += dt) imp = Math.max(imp, stepVehicle(v, inp, dt, solid).impact); return imp; };
+const kmh = v => Math.abs(v.vx) * 3.6;
+
+// 0-100 km/h: a sedan in roughly 7-12 s, a hatch slower than... a van slower than a sedan, a bus much slower.
+const t100 = kind => { const v = createVehicle(kind); let t = 0; while (kmh(v) < 100 && t < 60) { stepVehicle(v, {throttle: 1}, DT, open); t += DT; } return t; };
+const sedan = t100('sedan'), van = t100('van'), bus = t100('bus');
+assert.ok(sedan > 6 && sedan < 13, 'sedan 0-100 ' + sedan.toFixed(1)); assert.ok(van > sedan, 'van slower'); assert.ok(bus >= 60 || bus > van * 1.5, 'bus much slower');
+// Top speed is capped.
+let v = createVehicle('sedan'); drive(v, {throttle: 1}, 60); assert.ok(v.vx <= CLASSES.sedan.maxSpeed + .5, 'top speed ' + v.vx);
+// Braking from 50 km/h stops in 9-16 m (real cars ~12 m on dry asphalt incl. no reaction time).
+v = createVehicle('sedan'); v.vx = 50 / 3.6; const x0 = v.x; let t = 0; while (v.vx > .01 && t < 10) { stepVehicle(v, {brake: 1}, DT, open); t += DT; }
+assert.ok(v.x - x0 > 8 && v.x - x0 < 17, 'braking distance ' + (v.x - x0).toFixed(1)); assert.ok(Math.abs(v.vx) < .05, 'stops');
+// Holding brake when stopped reverses; reverse is slow.
+drive(v, {brake: 1}, 4); assert.ok(v.vx < -2 && v.vx > -9.5, 'reverse ' + v.vx); assert.ok(v.reversing);
+// Braking moves weight forward: the nose dips (pitch < 0 means nose down in our convention? ax < 0 -> pitch > 0).
+v = createVehicle('suv'); v.vx = 20; drive(v, {brake: 1}, .4); assert.ok(v.pitch > .01, 'nose dives under braking: ' + v.pitch);
+// Steering: positive steer turns left (heading increases) and the body rolls toward the outside.
+v = createVehicle('sedan'); v.vx = 12; drive(v, {throttle: .3, steer: 1}, 1); assert.ok(v.heading > .3, 'turns left ' + v.heading); assert.ok(v.roll !== 0);
+// Steady fast cornering stays stable (does not spin): yaw rate bounded, slide small.
+v = createVehicle('sedan'); v.vx = 22; drive(v, {throttle: .5, steer: .3}, 4); assert.ok(Math.abs(v.r) < 1.2 && Math.abs(v.vy) < 3, 'stable corner r=' + v.r.toFixed(2) + ' vy=' + v.vy.toFixed(2));
+// Handbrake at speed with steering kicks the tail out: big slide and yaw (a drift).
+v = createVehicle('sedan'); v.vx = 18; drive(v, {steer: 1, handbrake: true}, .8); assert.ok(Math.abs(v.vy) > 1.5 && v.slip > .15, 'handbrake drift vy=' + v.vy.toFixed(2) + ' slip=' + v.slip.toFixed(2));
+// Classes differ: a van rolls more than a hatch in the same corner.
+const rollOf = kind => { const q = createVehicle(kind); q.vx = 14; drive(q, {throttle: .3, steer: .6}, 1.5); return Math.abs(q.roll); };
+assert.ok(rollOf('van') > rollOf('hatch'), 'van rolls more');
+// Collisions: driving into a wall stops the car, bounces back, damages it; a wrecked car will not drive.
+v = createVehicle('sedan'); v.vx = 15; const wall = (x) => x > 10; const imp = drive(v, {throttle: 1}, 2, (x) => wall(x));
+assert.ok(imp > 10 && v.health < 100 && v.x < 10, 'crash: impact ' + imp.toFixed(1) + ' health ' + v.health.toFixed(0));
+v = createVehicle('sedan'); v.health = 0; drive(v, {throttle: 1}, 3); assert.equal(v.vx, 0, 'wrecked car does not drive');
+v = createVehicle('sedan'); bump(v, -2, 0, 10); assert.ok(v.vx > 0 && v.health < 100, 'bumped');
+// Gears and revs climb with speed for the engine sound.
+v = createVehicle('sedan'); drive(v, {throttle: 1}, 15); assert.ok(v.gear >= 3 && v.rpm > .2 && v.rpm <= 1, 'gear ' + v.gear + ' rpm ' + v.rpm);
+// Frame-rate independence (internal 120 Hz sub-steps): distance after 6 s differs < 2% between 20 and 60 fps.
+const dist = dt => { const q = createVehicle('sedan'); drive(q, {throttle: 1, steer: .2}, 6, open, dt); return Math.hypot(q.x, q.y); };
+assert.ok(Math.abs(dist(1 / 20) - dist(1 / 60)) / dist(1 / 60) < .02, 'frame rate independent');
+console.log(`Vehicle physics tests passed (sedan 0-100 ${sedan.toFixed(1)} s, van ${van.toFixed(1)} s): accel, top speed, braking, reverse, pitch, steering, stable cornering, handbrake drift, class roll, crashes/damage, gears, frame rate`);

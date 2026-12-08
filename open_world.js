@@ -5,7 +5,10 @@
 import * as THREE from '/vendor/three.module.min.js';
 import {makeHuman, Animator} from '/connor.js';
 import {humanoidReady, makeSkinned, ClipAnimator, HAIR_STYLES} from '/humanoid.js';
-import {vehicleModel, TRAFFIC_MIX} from '/vehicles.js';
+import {vehicleModel, TRAFFIC_MIX, KINDS} from '/vehicles.js';
+import {createVehicle, stepVehicle, CLASSES} from '/vehicle_physics.js';
+import {VehicleAudio, blip, Footsteps} from '/sfx.js';
+import {NIGHT} from '/weather.js';
 import {Nav, Companion, Missions, stepCar, carCorners, roadGraph, Traffic, Arsenal, wheelPick, WEAPONS, DRIVABLE, ROAD_HALF, CAR} from '/gameplay.js';
 
 const $ = id => document.getElementById(id);
@@ -177,13 +180,30 @@ export function createOpenWorld(api) {
   let ringoPlaced = false;
 
   // --- the car
-  const car = {x: S.car.x, y: S.car.y, heading: 0, speed: 0, steer: 0, placed: false};
+  const car = Object.assign(createVehicle('hatch', S.car.x, S.car.y, 0), {placed: false, lights: false, signal: 0, signalAt: 0});
+  const carAudio = new VehicleAudio(), thump = new Footsteps();
+  let carDims = {len: 4, width: 1.78}, carLights = null, entering = null, ignition = 0, wreckSaid = false, hornHeld = false;
   // The player's car is a holder group, so the body can change when Connor borrows a traffic car (E).
   const carMesh = new THREE.Group(); root.add(carMesh);
   let carBody = null;
   function setCarBody(kind, color) {
     if (carBody) carMesh.remove(carBody);
     carBody = vehicleModel(kind, color); carMesh.add(carBody); carMesh.userData.wheels = carBody.userData.wheels; carMesh.userData.name = carBody.userData.name;
+    car.kind = CLASSES[kind] ? kind : 'sedan'; const k = KINDS[kind] || KINDS.sedan; carDims = {len: k.len, width: k.width};
+    for (const w of carBody.userData.wheels) w.rotation.order = 'YXZ'; // steer about y, then spin about the axle
+    carLights = carLightRig(carBody, carDims);
+  }
+  // The player's car gets its own lamp materials (brake, reverse, indicators, headlights with a beam).
+  function carLightRig(body, d) {
+    const L = {head: [], tail: []};
+    body.traverse(o => { if (!o.isMesh || !o.material?.emissive) return; const c = o.material.color.getHex();
+      if (c === 0xfff6d8) { o.material = o.material.clone(); L.head.push(o.material); } else if (c === 0xb3121b) { o.material = o.material.clone(); L.tail.push(o.material); } });
+    const lamp = (color, x, y, z, w = .16) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, .08, .04), new THREE.MeshStandardMaterial({color, emissive: color, emissiveIntensity: 0, roughness: .3})); m.position.set(x, y, z); body.add(m); return m.material; };
+    const rz = -d.len / 2 - .01, fz = d.len / 2 + .01, hx = d.width / 2 - .22;
+    L.reverse = [lamp(0xf4f4f0, hx - .25, .72, rz, .1), lamp(0xf4f4f0, -hx + .25, .72, rz, .1)];
+    L.left = [lamp(0xff9a1a, hx, .66, fz, .12), lamp(0xff9a1a, hx, .8, rz, .12)]; L.right = [lamp(0xff9a1a, -hx, .66, fz, .12), lamp(0xff9a1a, -hx, .8, rz, .12)];
+    if (!LOW) { const beam = new THREE.SpotLight(0xfff2d0, 0, 55, .55, .45, 1.2); beam.position.set(0, .75, d.len / 2); beam.target.position.set(0, -.6, d.len / 2 + 16); body.add(beam, beam.target); L.beam = beam; }
+    return L;
   }
   setCarBody('hatch', 0xb79ad8); carMesh.visible = false;
   const ringoSeat = ringoModel(); ringoSeat.scale.setScalar(.9); ringoSeat.position.set(.42, .72, -.2); carMesh.add(ringoSeat); ringoSeat.visible = false;
@@ -322,7 +342,12 @@ export function createOpenWorld(api) {
     if (k === 'z' && wheelOpen) { slowmo = !slowmo; store.setItem(SLOWKEY, slowmo ? '1' : '0'); renderWheel(); return; }
     if (k === 'q' && !e.repeat && arsenal.reload()) toast('Reloading…');
     if (k === 'e' && !e.repeat && interact()) { e.stopImmediatePropagation(); e.preventDefault(); }
-    if (driving && ['w', 'a', 's', 'd', ' '].includes(k)) { e.preventDefault(); keys.add(k); e.stopImmediatePropagation(); }
+    if (driving && ['w', 'a', 's', 'd', ' ', 'h'].includes(k)) { e.preventDefault(); keys.add(k); e.stopImmediatePropagation(); }
+    if (driving && !e.repeat) {
+      if (k === 'l') { car.lights = !car.lights; toast(car.lights ? 'Headlights on' : 'Headlights auto'); }
+      if (k === '[' || k === ']') { const s = k === '[' ? 1 : -1; car.signal = car.signal === s ? 0 : s; car.signalAt = car.heading; }
+      if (k === 'c') { api.cinematic?.(); e.stopImmediatePropagation(); }
+    }
   }, true);
   addEventListener('keyup', e => { if (e.key === 'Tab' && wheelFrom === 'key') closeWheel(); });
   addEventListener('mousedown', e => { if (e.button === 0 && !driving && arsenal.current !== 'unarmed' && document.pointerLockElement) fire(); });
@@ -331,12 +356,13 @@ export function createOpenWorld(api) {
   function interact() {
     const P = driving ? car : me;
     if (driving) { exitCar(); return true; }
-    if (car.placed && Math.hypot(me.x - car.x, me.y - car.y) < 3.2) { enterCar(); return true; }
+    if (entering) { entering = null; return true; }
+    if (car.placed && Math.hypot(me.x - car.x, me.y - car.y) < 3.6) { entering = {t: 0}; return true; } // walk to the driver's door first
     // Borrow a traffic car (GTA-style, but polite): the driver hops out and walks off grumbling.
     const tc = traffic.cars.filter(c => Math.hypot(me.x - c.x, me.y - c.y) < 3.6).sort((a, b) => Math.hypot(me.x - a.x, me.y - a.y) - Math.hypot(me.x - b.x, me.y - b.y))[0];
     if (tc) {
       traffic.cars.splice(traffic.cars.indexOf(tc), 1);
-      Object.assign(car, {x: tc.x, y: tc.y, heading: tc.heading, speed: 0, steer: 0, placed: true});
+      Object.assign(car, {x: tc.x, y: tc.y, heading: tc.heading, speed: 0, steer: 0, vx: 0, vy: 0, r: 0, health: 100, placed: true}); wreckSaid = false;
       setCarBody(tc.kind || TRAFFIC_MIX[idNum(tc.id) % TRAFFIC_MIX.length], carColors[tc.color]);
       const grumbles = ['"Only in Rochester." The driver hands over the keys and walks off toward the grocery store.', '"It\'s a lease anyway." The driver shrugs and leaves.',
         '"Bring it back with a full tank and no cat hair." Too late for the cat hair.', '"Fine. FINE. I was going to get frozen custard anyway."'];
@@ -373,16 +399,18 @@ export function createOpenWorld(api) {
     ...DATA.collectibles.filter(c => missions.available(c.id) && (!c.hidden_by || distracted)).map(c => ({id: c.id, x: c.x, y: c.y}))];
 
   function enterCar() {
-    driving = true; hero.root.visible = false;
+    driving = true; hero.root.visible = false; entering = null;
+    car.engine = false; ignition = .75; carAudio.crank(car.health > 0); // turn the key; the engine catches a moment later
     if (Math.hypot(ringo.x - car.x, ringo.y - car.y) < 40) { ringo.enterCar(); toast('Ringo hops in. Passenger seat, obviously.'); }
-    cam.dist = 8.5; cam.pitch = .22;
+    cam.pitch = .22;
   }
   function exitCar() {
     const side = [car.x + Math.cos(car.heading + Math.PI / 2) * 2.4, car.y + Math.sin(car.heading + Math.PI / 2) * 2.4];
     const p = nav.nearestWalkable(side[0], side[1], 10) || nav.nearestWalkable(car.x, car.y, 12) || {x: car.x, y: car.y};
-    driving = false; car.speed = 0; me.x = p.x; me.y = p.y; me.z = walkGroundAt(p.x, p.y) + .2; me.vz = 0; hero.root.visible = true; cam.dist = 7;
+    driving = false; car.speed = 0; me.x = p.x; me.y = p.y; me.z = walkGroundAt(p.x, p.y); me.vz = 0; me.vx = me.vy = 0; me.action = null; me.grounded = true; me.drawZ = null; hero.root.visible = true;
     if (ringo.mode === 'riding') ringo.exitCar(car, nav);
     for (const k of ['w', 'a', 's', 'd', ' ']) keys.delete(k);
+    carAudio.horn(false); carAudio.stop(); car.engine = false; car.vx = car.vy = car.r = 0; car.lights = false; car.signal = 0;
   }
   function fire() {
     const w = arsenal.fire(); if (!w) { if (arsenal.reloading) toast('Reloading…'); return; }
@@ -427,6 +455,19 @@ export function createOpenWorld(api) {
   // The car stays on the carriageway: kerbs, buildings, other cars and the river are solid.
   const carSolid = (x, y) => !loaded(x, y) || !roadAt(x, y) || colliderHit(x, y, groundAt(x, y) + .6) || traffic.cars.some(c => Math.hypot(c.x - x, c.y - y) < 1.5);
 
+  // Engine smoke once the car is badly damaged (grey, then black when nearly wrecked).
+  const smokeTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const r = g.createRadialGradient(32, 32, 2, 32, 32, 30); r.addColorStop(0, 'rgba(255,255,255,.8)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  const puffs = Array.from({length: 18}, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({map: smokeTex, transparent: true, depthWrite: false, opacity: 0})); s.visible = false; root.add(s); return {s, t: 0}; });
+  let puffT = 0, puffI = 0;
+  function smokeFrom(v, dt) {
+    if (v.health < 40) {
+      puffT -= dt;
+      if (puffT <= 0) { puffT = v.health < 15 ? .07 : .16; const p = puffs[puffI++ % puffs.length], f = carDims.len / 2 - .6;
+        p.t = 2.2; p.s.visible = true; p.s.position.copy(V3(v.x + Math.cos(v.heading) * f, v.y + Math.sin(v.heading) * f, groundAt(v.x, v.y) + 1.1)); p.s.material.color.set(v.health < 15 ? 0x222222 : 0x9a9a9a); }
+    }
+    for (const p of puffs) if (p.t > 0) { p.t -= dt; p.s.position.y += dt * 1.2; p.s.scale.setScalar(.6 + (2.2 - p.t) * 1.1); p.s.material.opacity = Math.max(0, p.t / 2.2) * .55; if (p.t <= 0) p.s.visible = false; }
+  }
+
   // ---------------------------------------------------------------------------
   let roadsT = 0, lastT = 0;
   const pad = (ctx, name) => input ? input.value(ctx, name) : 0;
@@ -450,17 +491,35 @@ export function createOpenWorld(api) {
       if (!lb && lbDown) { if (wheelOpen && wheelFrom === 'pad') closeWheel(); else if (performance.now() - lbDown <= 220) gps?.toggle(); lbDown = 0; }
       if (wheelOpen && gp) { const s = wheelPick(gp.axes[2] || 0, gp.axes[3] || 0); if (s >= 0 && s !== wheelSel) { wheelSel = s; renderWheel(); } }
       if (gp && !driving && arsenal.current !== 'unarmed' && (gp.buttons[7]?.value || 0) > .6 && !wheelOpen) fire();
-      if (gp?.buttons[2]?.pressed && arsenal.reload()) toast('Reloading…');
+      if (input?.pressed('walk', 'reload') && arsenal.reload()) toast('Reloading…');
+      // Walking up to the driver's door (left side), then getting in.
+      if (entering && !driving) {
+        entering.t += dt;
+        const side = 1.25, door = {x: car.x - Math.sin(car.heading) * side + Math.cos(car.heading) * .3, y: car.y + Math.cos(car.heading) * side + Math.sin(car.heading) * .3};
+        const dx = door.x - me.x, dy = door.y - me.y, d = Math.hypot(dx, dy);
+        ow.autoMove = d > .35 ? {dx: dx / d, dy: dy / d, walk: d < 1.2} : null;
+        if (d <= .35 || entering.t > 3) { ow.autoMove = null; me.heading = car.heading; enterCar(); return true; }
+        if (Math.hypot(me.x - car.x, me.y - car.y) > 6) { entering = null; ow.autoMove = null; }
+      } else ow.autoMove = null;
       if (!driving) return false;
       const thr = Math.min(1, (keys.has('w') || keys.has('arrowup') ? 1 : 0) + pad('drive', 'forward'));
       const brk = Math.min(1, (keys.has('s') || keys.has('arrowdown') ? 1 : 0) + pad('drive', 'backward'));
       const steer = (keys.has('a') || keys.has('arrowleft') ? 1 : 0) - (keys.has('d') || keys.has('arrowright') ? 1 : 0) + pad('drive', 'left') - pad('drive', 'right');
-      const {impact} = stepCar(car, {throttle: thr, brake: brk, steer: Math.max(-1, Math.min(1, steer)), handbrake: keys.has(' ') || pad('drive', 'brake') > .5}, dt, carSolid);
-      if (impact > 6) { toast('Bonk.'); commotion.push({x: car.x, y: car.y, r: 14, t: 2}); }
-      me.x = car.x; me.y = car.y; me.z = groundAt(car.x, car.y) + .3; me.vz = 0; me.speed = Math.abs(car.speed); me.heading = car.heading;
-      // Chase camera swings in behind the car.
-      const behind = car.heading - Math.PI / 2 + (car.speed < -.5 ? Math.PI : 0);
-      cam.yaw += Math.atan2(Math.sin(behind - cam.yaw), Math.cos(behind - cam.yaw)) * Math.min(1, dt * 2.5);
+      if (ignition > 0 && (ignition -= dt) <= 0 && car.health > 0) { car.engine = true; carAudio.start(['bus', 'van', 'plow', 'pickup'].includes(car.kind) ? 'heavy' : car.kind === 'hatch' ? 'small' : 'car'); }
+      const hb = keys.has(' ') || pad('drive', 'brake') > .5;
+      const {impact} = stepVehicle(car, {throttle: thr, brake: brk, steer: Math.max(-1, Math.min(1, steer)), handbrake: hb}, dt, carSolid, carDims);
+      carAudio.update(car, thr);
+      if (impact > 2.5) {
+        api.shake?.(Math.min(1, impact / 18)); carAudio.crash(impact); input?.rumble('drive', Math.min(1, impact / 12), .5, 250);
+        if (impact > 6) commotion.push({x: car.x, y: car.y, r: 14, t: 2});
+      }
+      if (car.health <= 0 && !wreckSaid) { wreckSaid = true; car.engine = false; carAudio.stop(); toast(`The ${carMesh.userData.name} is wrecked. Find another ride.`, 5000); }
+      const hornNow = keys.has('h') || pad('drive', 'horn') > .5;
+      if (hornNow !== hornHeld) { hornHeld = hornNow; carAudio.horn(hornNow); if (hornNow) commotion.push({x: car.x, y: car.y, r: 10, t: 1}); }
+      if (input?.pressed('drive', 'cinematic')) api.cinematic?.();
+      // Indicators cancel themselves once the turn is done.
+      if (car.signal && Math.abs(Math.atan2(Math.sin(car.heading - car.signalAt), Math.cos(car.heading - car.signalAt))) > 1.2) car.signal = 0;
+      me.x = car.x; me.y = car.y; me.z = groundAt(car.x, car.y) + .3; me.vz = 0; me.vx = me.vy = 0; me.speed = Math.abs(car.speed); me.heading = car.heading;
       return true;
     },
     postUpdate(dt) {
@@ -484,8 +543,20 @@ export function createOpenWorld(api) {
       // Car
       if (car.placed) {
         carMesh.position.copy(V3(car.x, car.y, groundAt(car.x, car.y))); carMesh.rotation.y = car.heading + Math.PI / 2;
-        for (const w of carMesh.userData.wheels) w.rotation.x += car.speed * dt / .34;
-        carMesh.userData.wheels[0].rotation.y = carMesh.userData.wheels[1].rotation.y = car.steer * .5;
+        // Body on its springs (pitch under braking/acceleration, roll in corners), wheels spin and steer.
+        carBody.rotation.x = car.pitch; carBody.rotation.z = car.roll; carBody.position.y = -Math.abs(car.pitch) * .3;
+        for (const w of carMesh.userData.wheels) { w.rotation.x += car.speed * dt / ((KINDS[car.kind] || KINDS.sedan).wheelR || .34); if (w.position.z > 0) w.rotation.y = car.steer * (CLASSES[car.kind]?.steerMax || .55) / (1 + Math.abs(car.vx) / 14); }
+        // Lamps: headlights at night (L forces them on), brake, reverse, indicators blink.
+        if (carLights) {
+          const on = driving && (car.lights || NIGHT.value > .35) && car.health > 0, blink = Math.floor(now * 3) % 2 === 0;
+          for (const m of carLights.head) m.emissiveIntensity = on ? 2.4 : .5;
+          if (carLights.beam) carLights.beam.intensity = on ? 60 : 0;
+          for (const m of carLights.tail) m.emissiveIntensity = car.braking && driving ? 3 : on ? 1.1 : .5;
+          for (const m of carLights.reverse) m.emissiveIntensity = car.reversing && driving ? 2.5 : 0;
+          for (const m of carLights.left) m.emissiveIntensity = (car.signal === 1 || car.health < 15 && driving) && blink ? 3 : 0;
+          for (const m of carLights.right) m.emissiveIntensity = (car.signal === -1 || car.health < 15 && driving) && blink ? 3 : 0;
+        }
+        smokeFrom(car, dt);
       }
       // Mission props
       const wh = missions.wh.stage;

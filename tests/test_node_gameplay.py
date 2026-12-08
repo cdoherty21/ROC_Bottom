@@ -1,0 +1,24 @@
+"""Runs the node gameplay suites (pure logic, no browser) as part of `python3 -m unittest discover -s tests`."""
+import pathlib
+import shutil
+import subprocess
+import unittest
+
+APP = pathlib.Path(__file__).resolve().parent.parent
+SUITES = ["test_gameplay.mjs", "test_locomotion.mjs", "test_vehicle_physics.mjs", "test_police.mjs", "test_world_sim.mjs"]
+
+
+@unittest.skipUnless(shutil.which("node"), "node is not installed")
+class NodeGameplaySuites(unittest.TestCase):
+    def test_suites(self):
+        for name in SUITES:
+            path = APP / "tests" / name
+            if not path.exists():
+                continue
+            with self.subTest(suite=name):
+                r = subprocess.run([shutil.which("node"), str(path)], cwd=APP, capture_output=True, text=True, timeout=120)
+                self.assertEqual(r.returncode, 0, r.stdout[-2000:] + r.stderr[-2000:])
+
+
+if __name__ == "__main__":
+    unittest.main()

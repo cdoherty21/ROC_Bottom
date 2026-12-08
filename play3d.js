@@ -18,6 +18,9 @@ import {plantTrees, leafLitter} from '/tree3d.js';
 import {addPuddles, updateReflection} from '/wet_reflect.js';
 import {loadHumanoid, humanoidReady, makeSkinned, ClipAnimator} from '/humanoid.js';
 import {loadCarKit} from '/car_kit.js';
+import {createMover, stepMover, knockDown} from '/locomotion.js';
+import {CameraRig} from '/camera_rig.js';
+import {Footsteps} from '/sfx.js';
 import {makeHuman, Animator, CONNOR} from '/connor.js';
 
 const $ = id => document.getElementById(id);
@@ -1083,7 +1086,7 @@ function upgradeHero() {
   const s = makeSkinned(CONNOR, {height: 1.78, shadows: !LOW});
   hero.root.remove(hero.rig.root); hero.root.add(s.root); hero.rig = s; heroAnim = new ClipAnimator(s, {seed: 1});
 }
-const me = {x: 0, y: 0, z: 0, vz: 0, heading: 0, speed: 0, phase: 0, grounded: true, ready: false};
+const me = Object.assign(createMover(), {phase: 0, ready: false, crouchOn: false, health: 100, armor: 0});
 const RADIUS = 0.35;
 
 function colliderHit(x, y, z) {
@@ -1120,16 +1123,20 @@ function loaded(x, y) { const s = world.size; const c = chunks.get(`${s}:${Math.
 // ---------------------------------------------------------------------------
 // Input: keyboard + mouse (pointer lock) + standard gamepad via ROCControls
 
-const keys = new Set();
+const keys = new Set(), tapped = new Set(); // held keys; keys pressed since the last update
 const gps=new window.GPS(()=>me.ready?me:null,()=>world,()=>{keys.clear();if(document.pointerLockElement)document.exitPointerLock?.();});
 $('open-map').onclick=e=>{e.preventDefault();gps.toggle();};
-addEventListener('keydown', e => { const k = e.key.toLowerCase(); if((k==='m'&&!e.repeat&&e.target?.tagName!=='INPUT')||(k==='escape'&&gps.opened)){e.preventDefault();gps.toggle();return;}if(gps.opened)return; if (['w', 'a', 's', 'd', ' ', 'shift', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); keys.add(k); } if (k === 'r' && !e.repeat) respawn(); if (k === 'h' && !e.repeat) $('help').hidden = !$('help').hidden; });
+addEventListener('keydown', e => { const k = e.key.toLowerCase(); if((k==='m'&&!e.repeat&&e.target?.tagName!=='INPUT')||(k==='escape'&&gps.opened)){e.preventDefault();gps.toggle();return;}if(gps.opened)return; if (['w', 'a', 's', 'd', ' ', 'shift', 'alt', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); if (!e.repeat) tapped.add(k); keys.add(k); } if (k === 'control' && !e.repeat) me.crouchOn = !me.crouchOn; if (k === 'v' && !e.repeat && !e.ctrlKey) { const m = rig.cycle(); toast('Camera: ' + {near: 'close', mid: 'standard', far: 'far', first: 'first person'}[m]); try { localStorage.setItem('roc.camera.v1', m); } catch {} } if (k === 'r' && !e.repeat) respawn(); if (k === 'h' && !e.repeat && !OW?.driving) $('help').hidden = !$('help').hidden; });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
 addEventListener('blur', () => keys.clear());
-const cam = {yaw: Math.PI, pitch: 0.28, dist: 7};
+const cam = {yaw: Math.PI, pitch: 0.28, dist: 7, sens: 1, invertY: false, aimHeld: false};
+const rig = new CameraRig(cam, {camera: localStorage.getItem('roc.camera.v1') || 'mid'});
 canvas.addEventListener('click', () => { if (document.pointerLockElement !== canvas) canvas.requestPointerLock?.(); });
-addEventListener('mousemove', e => { if (document.pointerLockElement === canvas) { cam.yaw -= e.movementX * 0.0028; cam.pitch = Math.max(-0.35, Math.min(1.35, cam.pitch + e.movementY * 0.0024)); } });
-canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(2.5, Math.min(60, cam.dist * Math.exp(e.deltaY * 0.001))); }, {passive: false});
+addEventListener('mousemove', e => { if (document.pointerLockElement === canvas) { const k = cam.sens * (cam.aimHeld ? .6 : 1); cam.yaw -= e.movementX * 0.0028 * k; cam.pitch = Math.max(-0.6, Math.min(1.35, cam.pitch + e.movementY * 0.0024 * k * (cam.invertY ? -1 : 1))); rig.touched(performance.now()); } });
+canvas.addEventListener('wheel', e => { e.preventDefault(); rig.wheel(e.deltaY); }, {passive: false});
+addEventListener('mousedown', e => { if (e.button === 2) cam.aimHeld = true; });
+addEventListener('mouseup', e => { if (e.button === 2) cam.aimHeld = false; });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
 const input = ROCControls ? new ROCControls.Input(window.localStorage) : null;
 
 function walkGroundAt(x,y,z=Infinity){
@@ -1151,6 +1158,7 @@ function walkGroundAt(x,y,z=Infinity){
 
 let WEATHER = null, RADIO = null, LIFE = null, SHELL = null;
 function applySettings(st, key) {
+  rig.fovBase = Number(st.fov) || 62; cam.sens = Number(st.mouse) || 1; cam.invertY = !!st.invertY;
   WEATHER?.set(st);
   if (RADIO) { RADIO.setVolume(st.volume); if (key === 'radio' && !st.radio) RADIO.toggle(false); }
   if (key === 'slowmo') localStorage.setItem('roc.wheel.slowmo.v1', st.slowmo ? '1' : '0');
@@ -1159,67 +1167,109 @@ function applySettings(st, key) {
 addEventListener('keydown', e => {
   if (e.target?.tagName === 'INPUT' || !RADIO || SHELL?.paused) return;
   const k = e.key.toLowerCase();
-  if (k === 'v' && !e.repeat) toast(RADIO.toggle() ? 'Radio on · ' + RADIO.now + ' · , and . change station' : 'Radio off');
+  if (k === 'n' && !e.repeat) toast(RADIO.toggle() ? 'Radio on · ' + RADIO.now + ' · , and . change station' : 'Radio off');
   if ((k === ',' || k === '.') && RADIO.on) { RADIO.tune(k === '.' ? 1 : -1); toast(RADIO.now); }
 });
 let OW = null; // open-world layer (open_world.js): Ringo, car, traffic, weapons, missions, GPS line
+const steps = new Footsteps();
+// Solid for the mover: buildings, parked cars and walls (colliderHit), and bridge rails.
+const moveEnv = {solid: (x, y, z) => colliderHit(x, y, z), ground: (x, y, z) => walkGroundAt(x, y, z), loaded: (x, y) => loaded(x, y)};
+let lookTarget = null; // where Connor's head turns (play3d sets it from points of interest)
+function surfaceAt(x, y) {
+  if (Water.waterAt(x, y)) return 'water';
+  const wet = WEATHER ? WET.value : 0, z = walkGroundAt(x, y), lift = z - groundAt(x, y);
+  return (lift > .2 ? 'concrete' : lift > .1 ? 'asphalt' : 'grass') + (wet > .4 ? '-wet' : '');
+}
 function update(dt) {
   if (!me.ready) return;
-  if (OW?.preUpdate(dt)) return; // driving: the car moved the player
-  const pad = name => input ? input.value('walk', name) : 0;
-  cam.yaw -= (pad('cameraRight') - pad('cameraLeft')) * dt * 2.4;
-  cam.pitch = Math.max(-0.35, Math.min(1.35, cam.pitch + (pad('cameraDown') - pad('cameraUp')) * dt * 1.6));
+  if (OW?.preUpdate(dt)) { tapped.clear(); return; } // driving: the car moved the player
+  const pad = name => input ? input.value('walk', name) : 0, padPressed = name => !!input?.pressed('walk', name);
+  const turnX = pad('cameraRight') - pad('cameraLeft'), turnY = pad('cameraDown') - pad('cameraUp');
+  if (Math.abs(turnX) + Math.abs(turnY) > .05) rig.touched(performance.now());
+  cam.yaw -= turnX * dt * 2.4 * cam.sens;
+  cam.pitch = Math.max(-0.6, Math.min(1.35, cam.pitch + turnY * dt * 1.6 * cam.sens));
   let fx = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0) + pad('right') - pad('left');
   let fy = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0) + pad('forward') - pad('backward');
   const mag = Math.min(1, Math.hypot(fx, fy));
   const run = keys.has('shift') || pad('sprint') > 0.5;
+  if (padPressed('crouch')) me.crouchOn = !me.crouchOn;
+  if (run) me.crouchOn = false;
+  const jump = tapped.has(' ') || padPressed('jump'); tapped.clear();
   // Water: swim when deep enough (hysteresis), carried by the current, buoyant.
   const water = Water.waterAt(me.x, me.y);
   const depth = water ? water.level - me.z : -9;
   me.swimming = !!water && (me.swimming ? depth > Water.SWIM.leave : depth > Water.SWIM.enter || water.steep > .5 && depth > .2);
   if (me.swimming && !me.wasSwimming && me.vz < -3.5) hydroFx.splash(me.x, me.y, water.level, Math.min(2.5, -me.vz / 6));
   me.wasSwimming = me.swimming;
-  const target = mag * (me.swimming ? (run ? Water.SWIM.sprint : Water.SWIM.speed) : run ? 6.2 : 2.1);
-  me.speed += (target - me.speed) * Math.min(1, dt * (target > me.speed ? 6 : 9)); // a little weight on starts
+  // Camera-relative input direction: forward is where the camera looks.
+  const fwd = [-Math.sin(cam.yaw), Math.cos(cam.yaw)], right = [Math.cos(cam.yaw), Math.sin(cam.yaw)];
+  let dx = fwd[0] * fy + right[0] * fx, dy = fwd[1] * fy + right[1] * fx; const L = Math.hypot(dx, dy);
+  if (L > 1e-6) { dx = dx / L * mag; dy = dy / L * mag; }
+  if (OW?.autoMove) { dx = OW.autoMove.dx * (OW.autoMove.walk ? .5 : 1); dy = OW.autoMove.dy * (OW.autoMove.walk ? .5 : 1); }
   const x0 = me.x, y0 = me.y;
-  if (mag > 0.05) {
-    // Camera-relative movement: forward is where the camera looks.
-    const fwd = [-Math.sin(cam.yaw), Math.cos(cam.yaw)], right = [Math.cos(cam.yaw), Math.sin(cam.yaw)];
-    const dx = fwd[0] * fy + right[0] * fx, dy = fwd[1] * fy + right[1] * fx, L = Math.hypot(dx, dy) || 1;
-    const want = Math.atan2(dy / L, dx / L);
-    let diff = want - me.heading; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); me.heading += diff * Math.min(1, dt * 12);
-    const step = me.speed * dt, nx = me.x + dx / L * step, ny = me.y + dy / L * step;
-    if (loaded(nx, me.y) && !colliderHit(nx, me.y, me.z) && !Water.railBlocks(me.x, me.y, nx, me.y, me.z)) me.x = nx;
-    if (loaded(me.x, ny) && !colliderHit(me.x, ny, me.z) && !Water.railBlocks(me.x, me.y, me.x, ny, me.z)) me.y = ny;
-  }
+  let events = [];
   if (me.swimming) {
-    const drift = Water.swimStep(me, water, dt, keys.has(' '));
+    me.action = null; me.grounded = false;
+    const target = mag * (run ? Water.SWIM.sprint : Water.SWIM.speed);
+    me.speed += (target - me.speed) * Math.min(1, dt * (target > me.speed ? 6 : 9));
+    if (mag > .05) {
+      const want = Math.atan2(dy, dx); let diff = want - me.heading; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); me.heading += diff * Math.min(1, dt * 6);
+      const step = me.speed * dt, nx = me.x + dx / mag * step, ny = me.y + dy / mag * step;
+      if (loaded(nx, me.y) && !colliderHit(nx, me.y, me.z)) me.x = nx;
+      if (loaded(me.x, ny) && !colliderHit(me.x, ny, me.z)) me.y = ny;
+    }
+    me.vx = Math.cos(me.heading) * me.speed; me.vy = Math.sin(me.heading) * me.speed;
+    const drift = Water.swimStep(me, water, dt, keys.has(' ') || pad('jump') > .5);
     const nx = me.x + drift.dx, ny = me.y + drift.dy;
     if (loaded(nx, ny) && !colliderHit(nx, ny, me.z)) { me.x = nx; me.y = ny; }
     // Climb out where the bank or a step is within reach of a swimmer.
-    if (keys.has(' ') && walkGroundAt(me.x + Math.cos(me.heading) * .8, me.y + Math.sin(me.heading) * .8, me.z) > water.level - .9) me.vz = 5.2;
-    me.grounded = false; me.z += me.vz * dt;
+    if ((keys.has(' ') || pad('jump') > .5) && walkGroundAt(me.x + Math.cos(me.heading) * .8, me.y + Math.sin(me.heading) * .8, me.z) > water.level - .9) me.vz = 5.2;
+    me.z += me.vz * dt;
+    const g = walkGroundAt(me.x, me.y, me.z); if (me.z <= g) { me.z = g; me.vz = 0; }
   } else {
     // Wading: the current pushes in proportion to depth (full strength from ~1.2 m, or on falling water).
     if (water && depth > .25) {
       const push = water.steep > .5 ? 1 : Math.min(1, depth / 1.2), nx = me.x + water.u * push * dt, ny = me.y + water.v * push * dt;
       if (loaded(nx, ny) && !colliderHit(nx, ny, me.z)) { me.x = nx; me.y = ny; }
     }
-    if (keys.has(' ') && me.grounded) { me.vz = 4.6; me.grounded = false; }
-    me.vz -= 9.81 * dt; me.z += me.vz * dt;
+    const aiming = !!OW?.aiming && (cam.aimHeld || pad('aim') > .4 || (input?.current?.b6 || 0) > .4);
+    events = stepMover(me, {dx, dy, sprint: run, walk: keys.has('alt'), crouch: me.crouchOn, jump, aim: aiming, aimHeading: cam.yaw + Math.PI / 2}, dt, moveEnv);
+    me.aimZoom = aiming;
   }
-  const g = walkGroundAt(me.x, me.y, me.z);
-  if (me.z <= g) { if (me.vz < -9 && !me.swimming) hydroFx.sound(.15); me.z = g; me.vz = 0; me.grounded = !me.swimming; }
-  // Animation (connor.js): gait, balance, idle, air, landing, swimming and stumbles.
+  for (const e of events) {
+    if (e === 'footstep') steps.play(surfaceAt(me.x, me.y), me.gait === 'sprint' ? 1 : me.gait === 'crouch' ? .25 : me.gait === 'walk' ? .5 : .75);
+    else if (e === 'land' || e === 'step') { if (e === 'land' && (me.lastFall ?? 0) < -4) { steps.play(surfaceAt(me.x, me.y), .9); rig.shake(.12); } }
+    else if (e === 'hardland') { rig.shake(.4); steps.play(surfaceAt(me.x, me.y), 1.2); input?.rumble('walk', .6, .3, 180); }
+    else if (e === 'knockdown') { rig.shake(.7); steps.thud(); input?.rumble('walk', 1, .5, 300); OW?.hurt?.(Math.min(40, -(me.lastFall ?? -12) * 2.2), 'fall'); }
+    else if (e === 'stagger') { rig.shake(.35); steps.thud(.5); input?.rumble('walk', .5, .4, 160); }
+    else if (e === 'vault' || e === 'climb') steps.play(surfaceAt(me.x, me.y), .6);
+    else if (e === 'jump') steps.play(surfaceAt(me.x, me.y), .4);
+  }
+  // Head look: Ringo or a nearby pedestrian in front, the aim point when aiming.
+  lookTarget = null;
+  if (OW?.aiming && me.aimZoom) { const f = new THREE.Vector3(); camera.getWorldDirection(f); lookTarget = camera.position.clone().addScaledVector(f, 30); }
+  else if (OW) {
+    const cands = [{x: OW.ringo.x, y: OW.ringo.y, h: .3, w: 1.4}, ...OW.traffic.peds.map(p => ({x: p.x, y: p.y, h: 1.6, w: 1}))];
+    let best = null;
+    for (const c of cands) { const d = Math.hypot(c.x - me.x, c.y - me.y), ang = Math.abs(Math.atan2(Math.sin(Math.atan2(c.y - me.y, c.x - me.x) - me.heading), Math.cos(Math.atan2(c.y - me.y, c.x - me.x) - me.heading)));
+      const score = d / c.w + ang * 3; if (d > .8 && d < 7 && ang < 1.6 && (!best || score < best.score)) best = {...c, score}; }
+    if (best) lookTarget = new THREE.Vector3(best.x, groundAt(best.x, best.y) + best.h, -best.y);
+  }
+  // Animation: gait, crouch, air, landing, vault/climb, knockdown, swimming, aiming, plus head look and lean.
   const moved = Math.hypot(me.x - x0, me.y - y0);
   heroAnim.update(dt, {speed: me.speed, grounded: me.grounded, vz: me.vz, swimming: me.swimming, heading: me.heading,
-    blocked: mag > .3 && moved < me.speed * dt * .3, aiming: !!OW?.aiming});
-  hero.root.position.set(me.x, me.swimming ? water.level - .25 : me.z, -me.y);
+    blocked: false, aiming: !!OW?.aiming, crouch: me.gait === 'crouch' || (me.crouchOn && me.speed < .2), action: me.action?.kind, actionT: me.action ? me.action.t / me.action.dur : 0,
+    turnRate: me.turnRate, look: lookTarget, events});
+  // Rendered height eases over steps (the physics snaps; the body should not).
+  me.drawZ = me.swimming || !me.grounded || me.drawZ == null || Math.abs(me.drawZ - me.z) > .6 ? me.z : me.drawZ + (me.z - me.drawZ) * Math.min(1, dt * 14);
+  hero.root.position.set(me.x, me.swimming ? water.level - .25 : me.drawZ, -me.y);
   hero.root.rotation.y = me.heading - Math.PI / 2;
+  if (moved > 0 && OW?.noise) OW.noise(me.x, me.y, me.gait === 'sprint' ? 14 : me.gait === 'crouch' ? 2 : 6);
 }
 
 // Fixed street-level camera for matched-view comparisons with reference photos (roc3d.setView).
 let viewOverride = null;
+let camDt = 1 / 60;
 function placeCamera() {
   if (viewOverride) {
     const v = viewOverride, eye = new THREE.Vector3(v.x, groundAt(v.x, v.y) + v.h, -v.y);
@@ -1229,17 +1279,13 @@ function placeCamera() {
     sun.position.copy(eye).addScaledVector(SUN_DIR, 400); sun.target.position.copy(eye);
     return;
   }
-  const sh = OW?.shoulder || 0; // over-the-shoulder: the camera rig sits to the right of the head
-  const head = new THREE.Vector3(me.x + Math.cos(cam.yaw) * sh, me.z + 1.55 + (OW?.driving ? .6 : 0), -me.y - Math.sin(cam.yaw) * sh);
-  const dir = new THREE.Vector3(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch));
-  // Pull the camera in front of walls instead of looking through them.
-  let d = cam.dist;
-  for (let t = 0.8; t <= cam.dist; t += 0.5) {
-    const p = head.clone().addScaledVector(dir, t);
-    if (colliderHit(p.x, -p.z, p.y) || p.y < groundAt(p.x, -p.z) + 0.3) { d = Math.max(0.8, t - 0.6); break; }
-  }
-  camera.position.copy(head).addScaledVector(dir, d);
-  camera.lookAt(head); SIGHT.value.copy(head);
+  const v = rig.update(Math.min(.1, camDt), {x: me.x, y: me.y, z: OW?.driving ? me.z : (me.drawZ ?? me.z), heading: me.heading, speed: me.speed, grounded: me.grounded, driving: !!OW?.driving,
+    carSpeed: OW?.car?.speed, carHeading: OW?.car?.heading, aiming: !!OW?.aiming, zoomAim: !!me.aimZoom && !OW?.driving, shoulder: OW?.shoulder || 0, now: performance.now(),
+    sprint: me.gait === 'sprint' && me.speed > 5, headHeight: me.gait === 'crouch' ? 1.05 : 1.55, eyeHeight: me.gait === 'crouch' ? 1.1 : 1.62,
+    solid: (x, y, z) => colliderHit(x, y, z), ground: (x, y) => groundAt(x, y)});
+  camera.position.copy(v.position); camera.lookAt(v.lookAt); SIGHT.value.copy(rig.pivot);
+  if (Math.abs(camera.fov - v.fov) > .01) { camera.fov = v.fov; camera.updateProjectionMatrix(); }
+  hero.root.visible = !OW?.driving && !v.hideBody;
   sky.position.copy(camera.position);
   // Under the river surface: murky green-brown and short visibility.
   const cw = Water.waterAt(camera.position.x, -camera.position.z), under = !!cw && camera.position.y < cw.level;
@@ -1310,7 +1356,7 @@ function loop(now) {
   if(!paused)for (let left = sdt; left > 1e-4; left -= 1 / 30) update(Math.min(left, 1 / 30)); // fixed sub-steps: real-time speed even at low fps
   if(!paused&&OW&&me.ready) OW.postUpdate(Math.min(sdt, .1));
   input?.end();
-  if (me.ready) placeCamera();
+  camDt = dt; if (me.ready) placeCamera();
   if (me.ready) hydroFx.tick(dt, me, camera);
   if (me.ready && SHARED) sharedTick(dt, now);
   if(!renderer.shadowMap.autoUpdate&&me.ready&&(me.speed>.1||!me.grounded)&&now-lastShadow>140){renderer.shadowMap.needsUpdate=true;lastShadow=now;}
@@ -1358,7 +1404,7 @@ async function start() {
   // Open-world layer: optional; the walking game runs without it if its data cannot load.
   try {
     const data = gameplayData;
-    if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, me, cam, keys, input, colliderHit, walkGroundAt, groundAt, loaded, Water, hero, gps, toast,
+    if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, me, cam, keys, input, colliderHit, walkGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
       stream: () => stream, data, low: LOW, busy: () => inspector.open});
   } catch (e) { console.warn('Open-world layer unavailable', e); }
   try {
@@ -1713,6 +1759,6 @@ function setView(v) {
   camera.fov = v?.fov || 60; camera.updateProjectionMatrix(); hero.root.visible = !v;
   if (v) { me.x = v.x; me.y = v.y; }
 }
-window.roc3d = {ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
+window.roc3d = {ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
 start().catch(e => { $('loading').innerHTML = '<h2>3D view failed to start</h2><p>' + String(e.message || e) + '</p>'; console.error(e); });
 

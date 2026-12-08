@@ -1,0 +1,123 @@
+// Vehicle handling (pure logic, tested in node by tests/test_vehicle_physics.mjs).
+// A "bicycle" model (one front and one rear axle) with tyre slip: lateral grip grows with slip angle and
+// saturates at the axle's friction limit, and that limit follows the load on the axle, so braking moves
+// weight forward (front bites, rear goes light) and accelerating moves it back. The handbrake locks and
+// unloads the rear: the tail steps out and the car drifts. At parking speeds the model blends into simple
+// geometric steering so it never jitters. Classes differ in mass, power, grip, steering and body softness.
+// Body pitch and roll are springs driven by the accelerations (for the renderer only).
+// Units: metres, seconds, kilograms, newtons. Game coordinates: x east, y north, heading = atan2(dy, dx).
+
+const G = 9.81;
+// len, width, wheelbase, cg = fraction of wheelbase from the front axle to the centre of mass, h = CoM height.
+export const CLASSES = {
+  hatch:  {mass: 1150, power: 70e3,  maxSpeed: 46, brake: 9.5, grip: 1.05, cf: 62e3, cr: 66e3, wheelbase: 2.5, cg: .42, h: .52, steerMax: .62, soft: 1.0, drag: .34, label: 'compact'},
+  sedan:  {mass: 1450, power: 105e3, maxSpeed: 52, brake: 9.2, grip: 1.0,  cf: 75e3, cr: 80e3, wheelbase: 2.8, cg: .45, h: .55, steerMax: .58, soft: 1.0, drag: .32, label: 'sedan'},
+  taxi:   {mass: 1500, power: 100e3, maxSpeed: 50, brake: 9.0, grip: .98,  cf: 75e3, cr: 80e3, wheelbase: 2.8, cg: .45, h: .56, steerMax: .58, soft: 1.1, drag: .33, label: 'sedan'},
+  suv:    {mass: 2050, power: 140e3, maxSpeed: 50, brake: 8.6, grip: .92,  cf: 90e3, cr: 95e3, wheelbase: 2.85, cg: .47, h: .72, steerMax: .55, soft: 1.5, drag: .4, label: 'SUV'},
+  pickup: {mass: 2300, power: 160e3, maxSpeed: 49, brake: 8.2, grip: .9,   cf: 92e3, cr: 80e3, wheelbase: 3.4, cg: .4,  h: .75, steerMax: .52, soft: 1.4, drag: .42, label: 'truck'},
+  van:    {mass: 2600, power: 110e3, maxSpeed: 40, brake: 7.8, grip: .88,  cf: 95e3, cr: 100e3, wheelbase: 3.3, cg: .45, h: .9,  steerMax: .52, soft: 1.8, drag: .5, label: 'van'},
+  plow:   {mass: 9000, power: 220e3, maxSpeed: 30, brake: 6.5, grip: .85,  cf: 300e3, cr: 320e3, wheelbase: 3.9, cg: .45, h: 1.1, steerMax: .5, soft: 1.3, drag: .7, label: 'truck'},
+  bus:    {mass: 12500, power: 210e3, maxSpeed: 26, brake: 6.0, grip: .85, cf: 400e3, cr: 420e3, wheelbase: 7.2, cg: .55, h: 1.2, steerMax: .62, soft: 1.6, drag: .9, label: 'bus'},
+};
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+export function createVehicle(kind = 'sedan', x = 0, y = 0, heading = 0) {
+  const c = CLASSES[kind] ? kind : 'sedan';
+  return {kind: c, x, y, heading, vx: 0, vy: 0, r: 0, steer: 0, speed: 0, ax: 0, ay: 0, pitch: 0, roll: 0, pv: 0, rv: 0,
+    health: 100, engine: true, slip: 0, gear: 1, rpm: .15, braking: false, reversing: false};
+}
+// Speed along the car (m/s, negative = reversing) and sideways slide.
+const forwardOf = v => v.vx;
+
+// inp: {throttle 0..1, brake 0..1 (reverse when stopped), steer -1..1 (+ = left), handbrake bool}.
+// solid(x, y) -> bool for the footprint test. dims: {len, width}. Returns {impact (m/s into the obstacle), slide}.
+export function stepVehicle(v, inp, dt, solid, dims = {len: 4.5, width: 1.85}) {
+  const P = CLASSES[v.kind], n = Math.max(1, Math.ceil(dt / (1 / 120))), h = dt / n;
+  let impact = 0;
+  for (let i = 0; i < n; i++) impact = Math.max(impact, substep(v, P, inp, h, solid, dims));
+  // Body motion (renderer): pitch from longitudinal, roll from lateral acceleration; springy, damped.
+  for (const [k, kv, target] of [['pitch', 'pv', clamp(-v.ax * .012 * P.soft, -.09, .09)], ['roll', 'rv', clamp(v.ay * .011 * P.soft, -.11, .11)]]) {
+    const acc = (target - v[k]) * 90 - v[kv] * 11; v[kv] += acc * dt; v[k] += v[kv] * dt;
+  }
+  v.speed = forwardOf(v);
+  // Engine note: gear and revs from road speed (5 gears), for audio.
+  const sp = Math.abs(v.vx), tops = [0, 7, 14, 23, 33, 99]; let g = 1; while (g < 5 && sp > tops[g]) g++;
+  v.gear = v.vx < -.3 ? -1 : g; const lo = tops[g - 1], hi = Math.min(tops[g], P.maxSpeed);
+  v.rpm = clamp(.18 + .78 * (sp - lo) / Math.max(1, hi - lo) * (g === 1 ? 1 : .85) + (g > 1 ? .12 : 0), .15, 1) * (v.engine ? 1 : 0);
+  if (inp.throttle > .1 && sp < 1) v.rpm = Math.max(v.rpm, .25 + .6 * inp.throttle) * (v.engine ? 1 : 0);
+  return {impact, slide: v.slip};
+}
+
+function substep(v, P, inp, dt, solid, dims) {
+  const L = P.wheelbase, a = L * P.cg, b = L - a, m = P.mass, Iz = m * (L * L) * .33;
+  const disabled = !v.engine || v.health <= 0;
+  const throttle = disabled ? 0 : clamp(inp.throttle || 0, 0, 1), brakeIn = clamp(inp.brake || 0, 0, 1), hb = !!inp.handbrake;
+  // Steering: speed-sensitive rack (less lock at speed), rate-limited.
+  const spd = Math.abs(v.vx), lock = P.steerMax / (1 + spd / 14);
+  v.steer += (clamp(inp.steer || 0, -1, 1) - v.steer) * Math.min(1, dt * (Math.abs(inp.steer || 0) > Math.abs(v.steer) ? 5 : 8));
+  const delta = v.steer * lock;
+  // Longitudinal: drive (power-limited), service brake, reverse when stopped, rolling resistance and drag.
+  let Fx = 0; v.braking = false; v.reversing = false;
+  if (throttle > .02) {
+    if (v.vx < -.4) { Fx += P.brake * m * throttle; v.braking = true; }
+    else Fx += Math.min(m * 4.2, P.power / Math.max(4, spd)) * throttle * (v.vx > P.maxSpeed ? 0 : 1);
+  }
+  if (brakeIn > .02) {
+    if (v.vx > .4) { Fx -= P.brake * m * brakeIn; v.braking = true; }
+    else if (!disabled) { Fx -= Math.min(m * 2.4, P.power / 8) * brakeIn * (v.vx < -9 ? 0 : 1); v.reversing = true; }
+  }
+  const sgn = Math.sign(v.vx);
+  Fx -= sgn * (m * G * .013 + P.drag * v.vx * v.vx * 1.2);
+  // Weight transfer from the last step's acceleration.
+  const Fzf = clamp(m * G * b / L - m * v.ax * P.h / L, m * G * .15, m * G * .85);
+  const Fzr = clamp(m * G * a / L + m * v.ax * P.h / L, m * G * .15, m * G * .85);
+  let muF = P.grip, muR = P.grip * (hb ? .38 : 1);
+  if (hb && Math.abs(v.vx) > .5) Fx -= sgn * Math.min(Math.abs(v.vx) / dt * m * .5, Fzr * .8); // locked rear wheels
+  // Traction circle (rear-driven feel): a lot of throttle at low speed eats into rear side grip.
+  const driveShare = clamp(Math.abs(Fx) / (muR * Fzr + 1), 0, 1); muR *= Math.sqrt(Math.max(.15, 1 - driveShare * driveShare * .6));
+  if (spd < 2.5 && !hb) {
+    // Parking speeds: kinematic steering, no slip.
+    const ax = Fx / m; v.vx += ax * dt;
+    if (Math.sign(v.vx) !== sgn && sgn !== 0 && !(brakeIn > .02 && v.vx < 0) && !(throttle > .02 && v.vx > 0)) v.vx = 0;
+    if (Math.abs(v.vx) < .05 && throttle < .02 && brakeIn < .02) v.vx = 0;
+    v.vy *= Math.max(0, 1 - dt * 8); v.r = v.vx / L * Math.tan(delta); v.ax = ax; v.ay = v.vx * v.r; v.slip = 0;
+  } else {
+    // Slip angles and saturating tyre forces.
+    const vxa = Math.max(Math.abs(v.vx), 1.5);
+    const alphaF = Math.atan2(v.vy + a * v.r, vxa) - delta * sgn, alphaR = Math.atan2(v.vy - b * v.r, vxa);
+    const Fyf = clamp(-P.cf * alphaF, -muF * Fzf, muF * Fzf), Fyr = clamp(-P.cr * alphaR, -muR * Fzr, muR * Fzr);
+    const axB = (Fx - Fyf * Math.sin(delta)) / m + v.vy * v.r, ayB = (Fyf * Math.cos(delta) + Fyr) / m - v.vx * v.r;
+    const rDot = (a * Fyf * Math.cos(delta) - b * Fyr) / Iz;
+    const before = v.vx;
+    v.vx += axB * dt; v.vy += ayB * dt; v.r += rDot * dt;
+    if (Math.sign(v.vx) !== Math.sign(before) && !(brakeIn > .02 && v.vx < 0) && !(throttle > .02 && v.vx > 0)) v.vx = 0;
+    v.ax = axB - v.vy * v.r; v.ay = ayB + v.vx * v.r;
+    v.slip = Math.max(Math.abs(alphaR), Math.abs(alphaF) * .7) * Math.min(1, spd / 6);
+    v.vy *= Math.max(0, 1 - dt * .4); v.r *= Math.max(0, 1 - dt * .3); // scrub
+  }
+  // Move, then test the footprint.
+  const c = Math.cos(v.heading), s = Math.sin(v.heading);
+  const nx = v.x + (v.vx * c - v.vy * s) * dt, ny = v.y + (v.vx * s + v.vy * c) * dt, nh = v.heading + v.r * dt;
+  if (footprint(nx, ny, nh, dims).some(([x, y]) => solid(x, y))) {
+    const hitSpeed = Math.hypot(v.vx, v.vy);
+    // Scrape: keep the turn if only rotating is free; bounce back a little; lose most speed.
+    if (!footprint(v.x, v.y, nh, dims).some(([x, y]) => solid(x, y))) v.heading = nh;
+    v.vx = -v.vx * .22; v.vy *= -.3; v.r *= .3;
+    if (hitSpeed > 3) v.health = Math.max(0, v.health - (hitSpeed - 3) * (hitSpeed - 3) * .35 * 1500 / P.mass);
+    return hitSpeed;
+  }
+  v.x = nx; v.y = ny; v.heading = Math.atan2(Math.sin(nh), Math.cos(nh));
+  return 0;
+}
+export function footprint(x, y, heading, {len, width}, pad = 0) {
+  const hl = len / 2 + pad, hw = width / 2 + pad, cs = Math.cos(heading), sn = Math.sin(heading);
+  return [[hl, hw], [hl, -hw], [-hl, hw], [-hl, -hw], [hl, 0], [-hl, 0], [0, hw], [0, -hw], [hl * .5, hw], [hl * .5, -hw], [-hl * .5, hw], [-hl * .5, -hw]]
+    .map(([p, q]) => [x + p * cs - q * sn, y + p * sn + q * cs]);
+}
+// Hit by something (another car): push and spin, damage by relative speed.
+export function bump(v, fromX, fromY, relSpeed) {
+  const dx = v.x - fromX, dy = v.y - fromY, L = Math.hypot(dx, dy) || 1, c = Math.cos(v.heading), s = Math.sin(v.heading);
+  const px = dx / L * relSpeed * .5, py = dy / L * relSpeed * .5;
+  v.vx += px * c + py * s; v.vy += -px * s + py * c; v.r += (Math.random() - .5) * relSpeed * .15;
+  v.health = Math.max(0, v.health - relSpeed * relSpeed * .3);
+}

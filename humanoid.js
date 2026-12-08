@@ -197,16 +197,21 @@ const LOCO = ['Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop'];
 export class ClipAnimator {
   constructor(rig, {seed = 0} = {}) {
     this.rig = rig; this.mixer = rig.mixer; this.a = {};
-    for (const name of [...LOCO, 'Jump_Loop', 'Swim_Fwd_Loop', 'Swim_Idle_Loop', 'Pistol_Aim_Neutral', 'Driving_Loop', 'Sitting_Idle_Loop']) {
+    for (const name of [...LOCO, 'Jump_Loop', 'Swim_Fwd_Loop', 'Swim_Idle_Loop', 'Pistol_Aim_Neutral', 'Driving_Loop', 'Sitting_Idle_Loop', 'Crouch_Idle_Loop', 'Crouch_Fwd_Loop', 'Death01', 'Idle_Talking_Loop']) {
       const clip = rig.clips[name]; if (!clip) continue;
       const act = this.mixer.clipAction(clip); act.play(); act.setEffectiveWeight(0); this.a[name] = act;
     }
     this.once = {};
-    for (const name of ['Jump_Start', 'Jump_Land', 'Hit_Chest', 'Interact']) {
+    for (const name of ['Jump_Start', 'Jump_Land', 'Hit_Chest', 'Interact', 'PickUp_Table', 'Roll', 'Punch_Jab', 'Punch_Cross']) {
       const clip = rig.clips[name]; if (!clip) continue;
       const act = this.mixer.clipAction(clip); act.setLoop(THREE.LoopOnce, 1); act.clampWhenFinished = true; this.once[name] = act;
     }
+    if (this.a.Death01) { this.a.Death01.setLoop(THREE.LoopOnce, 1); this.a.Death01.clampWhenFinished = true; }
     this.w = Object.fromEntries(Object.keys(this.a).map(k => [k, k === 'Idle_Loop' ? 1 : 0]));
+    // Bones for the procedural layer (look-at, lean): names from the Unreal-style skeleton or the older rig.
+    const find = re => { let b = null; rig.model?.traverse(o => { if (!b && o.isBone && re.test(o.name)) b = o; }); return b; };
+    this.bones = {head: find(/^(Head|DEF-head|head)$/), neck: find(/^(neck_01|DEF-neck|neck)$/), spine: find(/^(spine_02|DEF-spine\.002|spine_01|spine)$/)};
+    this.lookYaw = 0; this.lookPitch = 0; this.lean = 0; this.wasAction = null;
     this.phase = (seed * .37) % 1; this.air = 0; this.wasGrounded = true; this.minVz = 0; this.shot = null; this.shotT = 0; this.wasBlocked = false;
     this.a.Idle_Loop?.setEffectiveWeight(1);
   }
@@ -219,12 +224,27 @@ export class ClipAnimator {
     this.wasGrounded = o.grounded || o.swimming;
     if (o.blocked && !this.wasBlocked && speed > 3) this.play('Hit_Chest', .45);
     this.wasBlocked = !!o.blocked;
+    // Scripted moves from locomotion.js: knockdown (fall pose, held), get-up (blend back), stagger, vault, climb.
+    const act = o.action || null;
+    if (act !== this.wasAction) {
+      if (act === 'knockdown') this.a.Death01?.reset().play();
+      if (act === 'stagger') this.play('Hit_Chest', .55);
+      if (act === 'vault' || act === 'climb') this.play('Jump_Start', .25);
+    }
+    this.wasAction = act;
     let lead = null, rate = 1;
-    if (o.swimming) target[speed > .3 ? 'Swim_Fwd_Loop' : 'Swim_Idle_Loop'] = 1;
+    if (act === 'knockdown') target.Death01 = 1;
+    else if (act === 'getup') { target.Death01 = Math.max(0, 1 - (o.actionT || 0) * 1.3); target.Idle_Loop = 1 - target.Death01; }
+    else if (act === 'vault' || act === 'climb') target.Jump_Loop = 1;
+    else if (o.swimming) target[speed > .3 ? 'Swim_Fwd_Loop' : 'Swim_Idle_Loop'] = 1;
     else if (o.driving) target.Driving_Loop = 1;
     else if (o.sitting) target.Sitting_Idle_Loop = 1;
     else if (this.air > .12) target.Jump_Loop = 1;
     else if (o.aiming && speed < 1.2) target.Pistol_Aim_Neutral = 1;
+    else if (o.crouch && this.a.Crouch_Idle_Loop) {
+      const t = Math.min(1, speed / 1.3); target.Crouch_Idle_Loop = 1 - t; target.Crouch_Fwd_Loop = t;
+      if (this.a.Crouch_Fwd_Loop) this.a.Crouch_Fwd_Loop.timeScale = Math.max(.5, speed / 1.3);
+    }
     else {
       // Speed bands blend into each other; the heaviest loop leads and the others follow its phase.
       const bands = [['Idle_Loop', 0], ['Walk_Loop', NATIVE.Walk_Loop], ['Jog_Fwd_Loop', NATIVE.Jog_Fwd_Loop], ['Sprint_Loop', NATIVE.Sprint_Loop]];
@@ -249,5 +269,37 @@ export class ClipAnimator {
     if (this.shot) { this.shotT -= dt; const d = this.shot.getClip().duration; shotW = Math.min(1, Math.max(0, this.shotT / .15), (d - this.shotT + .001) / .08); if (this.shotT <= 0) { this.shot.stop(); this.shot = null; shotW = 0; } else this.shot.setEffectiveWeight(shotW); }
     for (const name of Object.keys(this.a)) this.a[name].setEffectiveWeight(this.w[name] * (1 - shotW));
     this.mixer.update(dt);
+    this.procedural(dt, o, act);
+  }
+  // After the clips: turn the head toward a point of interest and lean into turns (small, clamped).
+  procedural(dt, o, act) {
+    const {head, neck, spine} = this.bones; if (!head || !this.rig.root.parent) return;
+    const free = !act && !o.swimming;
+    let yaw = 0, pitch = 0;
+    if (free && o.look) {
+      const p = new THREE.Vector3(); head.getWorldPosition(p);
+      const dx = o.look.x - p.x, dz = o.look.z - p.z, d = Math.hypot(dx, dz);
+      const bodyYaw = this.rig.root.parent.rotation.y + (this.rig.root.rotation?.y || 0);
+      // World yaw of the target in three.js terms, relative to where the body faces (-z local).
+      const rel = Math.atan2(Math.sin(Math.atan2(-dx, -dz) - bodyYaw), Math.cos(Math.atan2(-dx, -dz) - bodyYaw));
+      if (Math.abs(rel) < 1.9 && d > .3) { yaw = Math.max(-1.1, Math.min(1.1, rel)); pitch = Math.max(-.5, Math.min(.4, Math.atan2(o.look.y - p.y, d))); }
+    }
+    const k = 1 - Math.exp(-dt * 4);
+    this.lookYaw += (yaw - this.lookYaw) * k; this.lookPitch += (pitch - this.lookPitch) * k;
+    const leanT = free && (o.speed || 0) > 1 ? Math.max(-.22, Math.min(.22, -(o.turnRate || 0) * (o.speed || 0) * .03)) : 0;
+    this.lean += (leanT - this.lean) * (1 - Math.exp(-dt * 6));
+    if (Math.abs(this.lookYaw) + Math.abs(this.lookPitch) + Math.abs(this.lean) < 1e-3) return;
+    this.rig.root.parent.updateMatrixWorld(true);
+    const up = new THREE.Vector3(0, 1, 0), turn = (bone, axis, angle) => {
+      if (!bone?.parent) return;
+      const pw = bone.parent.getWorldQuaternion(new THREE.Quaternion()), bw = bone.getWorldQuaternion(new THREE.Quaternion());
+      bone.quaternion.copy(pw.invert().multiply(new THREE.Quaternion().setFromAxisAngle(axis, angle).multiply(bw)));
+      bone.updateMatrixWorld(true);
+    };
+    turn(neck, up, this.lookYaw * .4); turn(head, up, this.lookYaw * .6);
+    const fwd = new THREE.Vector3(); this.rig.root.parent.getWorldDirection(fwd); fwd.negate(); // the body faces local -z
+    const side = new THREE.Vector3().crossVectors(up, fwd).normalize();
+    turn(head, side, -this.lookPitch * .7);
+    turn(spine, fwd, this.lean);
   }
 }

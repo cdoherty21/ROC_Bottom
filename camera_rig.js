@@ -1,0 +1,105 @@
+// Third-person / first-person camera (play3d.js owns the THREE camera; this decides where it goes).
+// - Follows a spring-smoothed pivot at the head: steps and stairs do not jerk the view; a little lag
+//   when starting and stopping gives weight.
+// - Distance presets (V cycles near, mid, far, first person), mouse wheel fine-tunes.
+// - Recentres gently behind the player while walking when the camera has not been touched for a moment.
+// - Aiming (right mouse / L2) pulls into an over-the-shoulder view with a narrower field of view.
+// - Never inside walls: the boom is shortened instantly when something is in the way and eases back out.
+// - Field of view from settings, widened a little at sprint and with car speed.
+// - Shake ("trauma", decays) from landings, impacts and shots, plus a speed rumble when driving.
+// - Driving: chase camera that swings behind the car, pulls back with speed; cinematic shots on demand.
+import * as THREE from '/vendor/three.module.min.js';
+
+export const CAMERA_MODES = ['near', 'mid', 'far', 'first'];
+const DIST = {near: 4.2, mid: 6.2, far: 9.5};
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+export class CameraRig {
+  constructor(cam, settings = {}) {
+    this.cam = cam; // shared {yaw, pitch, dist}: mouse, pad and open_world.js steer it
+    this.mode = CAMERA_MODES.includes(settings.camera) ? settings.camera : 'mid';
+    this.zoom = 1; this.fovBase = settings.fov || 62; this.trauma = 0; this.t = 0;
+    this.pivot = null; this.boom = DIST.mid; this.fov = this.fovBase; this.lastInput = 0;
+    this.cinematic = false; this.cineShot = 0; this.cineT = 0;
+    this.pos = new THREE.Vector3(); this.look = new THREE.Vector3();
+  }
+  cycle() { this.mode = CAMERA_MODES[(CAMERA_MODES.indexOf(this.mode) + 1) % CAMERA_MODES.length]; this.zoom = 1; return this.mode; }
+  get first() { return this.mode === 'first'; }
+  touched(now) { this.lastInput = now; }
+  wheel(deltaY) { if (!this.first) this.zoom = Math.max(.55, Math.min(2.2, this.zoom * Math.exp(deltaY * .001))); }
+  shake(amount) { this.trauma = Math.min(1, this.trauma + amount); }
+  // o: {x, y, z (feet), heading, speed, driving, carSpeed, carHeading, aiming, zoomAim, shoulder, now, sprint,
+  //     solid(x, y, z), ground(x, y), headHeight}
+  update(dt, o) {
+    const cam = this.cam; this.t += dt;
+    const head = new THREE.Vector3(o.x, o.z + (o.headHeight ?? 1.55) + (o.driving ? .6 : 0), -o.y);
+    if (!this.pivot) this.pivot = head.clone();
+    // Spring-smoothed pivot: tight sideways, softer vertically (stairs, kerbs, landings).
+    const kxy = 1 - Math.exp(-dt * (o.driving ? 14 : 20)), kz = 1 - Math.exp(-dt * (o.grounded === false ? 14 : 8));
+    this.pivot.x += (head.x - this.pivot.x) * kxy; this.pivot.z += (head.z - this.pivot.z) * kxy; this.pivot.y += (head.y - this.pivot.y) * kz;
+    if (Math.abs(head.y - this.pivot.y) > .7) this.pivot.y = head.y - Math.sign(head.y - this.pivot.y) * .7;
+    if (this.pivot.distanceTo(head) > 6) this.pivot.copy(head); // teleports, respawns
+    // Recentre behind the walker after a pause in camera input (never while aiming).
+    const idle = o.now - this.lastInput > 1600;
+    if (!o.driving && !o.aiming && idle && o.speed > 1.2) {
+      const behind = o.heading - Math.PI / 2;
+      cam.yaw += wrap(behind - cam.yaw) * Math.min(1, dt * .9 * Math.min(1, o.speed / 4));
+      cam.pitch += (.22 - cam.pitch) * Math.min(1, dt * .6);
+    }
+    if (o.driving && !this.cinematic) { // chase camera: swing behind the direction of travel
+      const behind = (o.carHeading ?? o.heading) - Math.PI / 2 + ((o.carSpeed ?? 0) < -.5 ? Math.PI : 0);
+      const rate = idle ? 2.6 : .6;
+      cam.yaw += wrap(behind - cam.yaw) * Math.min(1, dt * rate * Math.min(1, .3 + Math.abs(o.carSpeed ?? 0) / 8));
+      if (idle) cam.pitch += (.2 - cam.pitch) * Math.min(1, dt * 1.2);
+    }
+    // Field of view.
+    const sp = Math.abs(o.carSpeed ?? 0);
+    const fovTarget = this.fovBase + (this.first ? 8 : 0) + (o.sprint ? 6 : 0) + (o.driving ? Math.min(12, sp * .45) : 0) - (o.zoomAim ? 16 : 0);
+    this.fov += (fovTarget - this.fov) * Math.min(1, dt * 5);
+    // Shake.
+    this.trauma = Math.max(0, this.trauma - dt * 1.4);
+    const rumble = o.driving ? Math.min(.25, sp / 120) : 0, s = this.trauma * this.trauma + rumble * rumble;
+    const n = (k) => Math.sin(this.t * (13.1 + k) + k * 7) * .6 + Math.sin(this.t * (29.7 + k * 3) + k) * .4;
+    const shake = new THREE.Vector3(n(1), n(2), n(3)).multiplyScalar(s * .35);
+    const dir = new THREE.Vector3(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch));
+    if (this.first) {
+      const eye = new THREE.Vector3(o.x, o.z + (o.driving ? 1.25 : (o.eyeHeight ?? 1.62)), -o.y);
+      if (o.driving) eye.add(new THREE.Vector3(Math.cos(o.carHeading) * .2 + Math.cos(o.carHeading + Math.PI / 2) * .38, 0, -(Math.sin(o.carHeading) * .2 + Math.sin(o.carHeading + Math.PI / 2) * .38)));
+      else eye.addScaledVector(new THREE.Vector3(-dir.x, 0, -dir.z), .18);
+      this.pos.copy(eye).addScaledVector(shake, .3); this.look.copy(eye).addScaledVector(dir, -10);
+      return {position: this.pos, lookAt: this.look, fov: this.fov, hideBody: !o.driving};
+    }
+    if (o.driving && this.cinematic) return this.cinematicShot(dt, o, head, shake);
+    // Boom: preset distance, aim pulls in, car speed pushes out; shoulder offset to the right of the head.
+    let want = (DIST[this.mode] || DIST.mid) * this.zoom;
+    if (o.driving) want = want * 1.25 + Math.min(3, sp * .12);
+    if (o.zoomAim) want = 2.2;
+    const sh = o.zoomAim ? .7 : (o.shoulder || 0);
+    const pivot = this.pivot.clone().add(new THREE.Vector3(Math.cos(cam.yaw) * sh, o.zoomAim ? .1 : 0, -Math.sin(cam.yaw) * sh));
+    // Collision: march along the boom with a small body (centre plus four offsets); cut in at once, ease out.
+    let hit = want;
+    const right = new THREE.Vector3(Math.cos(cam.yaw), 0, -Math.sin(cam.yaw)), up = new THREE.Vector3(0, 1, 0);
+    for (let t = .5; t <= want + .01; t += .25) {
+      const p = pivot.clone().addScaledVector(dir, t);
+      const blocked = [[0, 0], [.22, 0], [-.22, 0], [0, .18], [0, -.18]].some(([a, b]) => { const q = p.clone().addScaledVector(right, a).addScaledVector(up, b); return o.solid(q.x, -q.z, q.y) || q.y < o.ground(q.x, -q.z) + .25; });
+      if (blocked) { hit = Math.max(.6, t - .35); break; }
+    }
+    this.boom = hit < this.boom ? hit : this.boom + (hit - this.boom) * Math.min(1, dt * 3);
+    this.pos.copy(pivot).addScaledVector(dir, this.boom).add(shake);
+    this.look.copy(pivot).add(shake.multiplyScalar(.4));
+    return {position: this.pos, lookAt: this.look, fov: this.fov, hideBody: this.boom < .9};
+  }
+  // Cinematic driving shots: low front, side tracking, high trailing; cut every few seconds.
+  cinematicShot(dt, o, head, shake) {
+    this.cineT -= dt; if (this.cineT <= 0) { this.cineT = 5; this.cineShot = (this.cineShot + 1) % 3; }
+    const h = o.carHeading, f = new THREE.Vector3(Math.cos(h), 0, -Math.sin(h)), side = new THREE.Vector3(Math.cos(h + Math.PI / 2), 0, -Math.sin(h + Math.PI / 2));
+    const shots = [f.clone().multiplyScalar(7).add(side.clone().multiplyScalar(2.5)).add(new THREE.Vector3(0, -.6, 0)),
+      side.clone().multiplyScalar(-6).add(f.clone().multiplyScalar(-1)).add(new THREE.Vector3(0, .2, 0)),
+      f.clone().multiplyScalar(-11).add(new THREE.Vector3(0, 4, 0))];
+    const want = head.clone().add(shots[this.cineShot]);
+    if (o.solid(want.x, -want.z, want.y)) want.copy(head).add(shots[2]);
+    this.pos.lerp(want, this.pos.distanceTo(want) > 8 ? 1 : Math.min(1, dt * 4)).add(shake);
+    this.look.copy(head);
+    return {position: this.pos, lookAt: this.look, fov: this.fov, hideBody: false};
+  }
+}

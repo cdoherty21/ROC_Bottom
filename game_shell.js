@@ -25,7 +25,7 @@ export const TIPS = [
 const SETTINGS_KEY = 'roc.settings.v1';
 // The signature look (fall, just after rain, dusk) matches the art references; players can change it.
 export const LOOK_VERSION = 2;
-export const DEFAULTS = {season: 'fall', weather: 'wet', time: 'dusk', look: LOOK_VERSION, radio: true, volume: .6, hints: true, slowmo: true};
+export const DEFAULTS = {season: 'fall', weather: 'wet', time: 'dusk', look: LOOK_VERSION, radio: true, volume: .6, hints: true, slowmo: true, fov: 62, mouse: 1, invertY: false, clock: 'cycle'};
 export function loadSettings(store = localStorage) {
   try {
     const saved = JSON.parse(store.getItem(SETTINGS_KEY) || '{}') || {};
@@ -91,17 +91,20 @@ export function createShell(api) {
 <div class="gs-row"><label>Season</label>${opt('season', [['auto', 'Match the calendar'], ['spring', 'Spring (lilacs)'], ['summer', 'Summer'], ['fall', 'Fall'], ['winter', 'Winter']])}</div>
 <div class="gs-row"><label>Weather</label>${opt('weather', [['auto', 'Changes on its own'], ['sun', 'Sun'], ['gloom', 'Gloom (classic Rochester)'], ['rain', 'Rain'], ['wet', 'After the rain'], ['snow', 'Snow']])}</div>
 <div class="gs-row"><label>Time of day</label>${opt('time', [['day', 'Day'], ['golden', 'Golden hour'], ['dusk', 'Dusk'], ['night', 'Night']])}</div>
-<div class="gs-row"><label>Radio</label>${opt('radio', [['true', 'On (V toggles)'], ['false', 'Off']])}</div>
+<div class="gs-row"><label>Radio</label>${opt('radio', [['true', 'On (N toggles)'], ['false', 'Off']])}</div>
 <div class="gs-row"><label>Radio volume</label><input type="range" min="0" max="1" step=".05" value="${s.volume}" data-k="volume"></div>
+<div class="gs-row"><label>Field of view</label><input type="range" min="50" max="90" step="1" value="${s.fov}" data-k="fov"></div>
+<div class="gs-row"><label>Mouse sensitivity</label><input type="range" min=".3" max="2.5" step=".05" value="${s.mouse}" data-k="mouse"></div>
+<div class="gs-row"><label>Invert mouse look</label>${opt('invertY', [['false', 'Off'], ['true', 'On']])}</div>
 <div class="gs-row"><label>Slow motion in the weapon wheel</label>${opt('slowmo', [['true', 'On'], ['false', 'Off']])}</div>
 <div class="gs-row"><label>Graphics quality</label>${opt('quality', [['auto', 'Auto (best for this computer)'], ['low', 'Low (older laptops)']])}</div>
 <div class="gs-row"><label>Hints</label>${opt('hints', [['true', 'Show'], ['false', 'Hide']])}</div>
 <div class="gs-menu" style="margin-top:16px"><button data-go="back">Back</button></div>`;
   }
-  const CONTROLS = [['W A S D', 'Walk / drive'], ['Shift', 'Sprint'], ['Space', 'Jump · handbrake'], ['Mouse', 'Look (click to capture)'], ['E', 'Talk, use, enter / exit car'],
-    ['C', 'Ringo commands'], ['Tab (hold)', 'Weapon wheel · LB on a controller'], ['Click / RT', 'Fire'], ['Q', 'Reload'], ['V', 'Radio on / off'], [', .', 'Radio station'],
+  const CONTROLS = [['W A S D', 'Jog / drive'], ['Shift', 'Sprint'], ['Alt (hold)', 'Walk'], ['Ctrl', 'Crouch (sneak) on / off'], ['Space', 'Jump · vault · climb · handbrake'], ['Mouse', 'Look (click to capture)'], ['Right mouse', 'Aim (over the shoulder)'], ['V', 'Camera: close / standard / far / first person'], ['E', 'Talk, use, enter / exit car'], ['H (driving)', 'Horn'], ['L (driving)', 'Headlights'], ['[ ] (driving)', 'Turn signals'], ['C (driving)', 'Cinematic camera'],
+    ['C', 'Ringo commands'], ['Tab (hold)', 'Weapon wheel · LB on a controller'], ['Click / RT', 'Fire'], ['Q', 'Reload'], ['N', 'Radio on / off'], [', .', 'Radio station'],
     ['M', 'Map · click a street for a purple route'], ['F', 'Find an address'], ['R', 'Respawn at Liberty Pole'], ['Esc / P', 'Pause']];
-  const controlsHtml = () => `<h2>Controls</h2><table>${CONTROLS.map(([k, v]) => `<tr><td><kbd>${esc(k)}</kbd></td><td>${esc(v)}</td></tr>`).join('')}</table><p style="opacity:.8">Gamepad: left stick move, right stick look, RT/LT drive, Y enter car, LB hold wheel / tap map.</p><div class="gs-menu"><button data-go="back">Back</button></div>`;
+  const controlsHtml = () => `<h2>Controls</h2><table>${CONTROLS.map(([k, v]) => `<tr><td><kbd>${esc(k)}</kbd></td><td>${esc(v)}</td></tr>`).join('')}</table><p style="opacity:.8">Gamepad (Classic): left stick move (tilt to walk), ✕ sprint, □ jump, L3 crouch, ○ reload, L2 aim, R2 fire, △ enter car; driving R2/L2 throttle/brake, R1 handbrake, L3 horn, ○ cinematic; LB hold wheel / tap map. Modern and custom layouts under Controls.</p><div class="gs-menu"><button data-go="back">Back</button></div>`;
   const creditsHtml = () => `<h2>Credits</h2><p>ROC Bottom is an original parody. All characters, businesses, ads and radio shows are fictional; any resemblance is satire.</p>
 <p><b>Map data</b> © OpenStreetMap contributors (ODbL). <b>Heights and terrain</b> USGS 3DEP LiDAR 2018 (public domain). <b>Aerial reference</b> NYS ITS Geospatial Services (local copy). <b>Boundaries</b> U.S. Census (public domain).
 <b>Engine</b> three.js (MIT). <b>Materials</b> Poly Haven (CC0). Buildings, facades and street markings are estimates, not surveys.</p><div class="gs-menu"><button data-go="back">Back</button></div>`;
@@ -130,11 +133,11 @@ export function createShell(api) {
   });
   pause.addEventListener('change', e => {
     const k = e.target.dataset.k; if (!k) return;
-    let v = e.target.value; if (v === 'true' || v === 'false') v = v === 'true'; if (k === 'volume') v = Number(v);
+    let v = e.target.value; if (v === 'true' || v === 'false') v = v === 'true'; if (e.target.type === 'range') v = Number(v);
     if (k === 'quality') { localStorage.setItem('roc.quality.v1', v); const u = new URL(location.href); u.searchParams.set('quality', v); location.href = u; return; }
     s[k] = v; saveSettings(s); api.apply?.(s, k);
   });
-  pause.addEventListener('input', e => { if (e.target.dataset.k === 'volume') { s.volume = Number(e.target.value); saveSettings(s); api.apply?.(s, 'volume'); } });
+  pause.addEventListener('input', e => { const k = e.target.dataset.k; if (k && e.target.type === 'range') { s[k] = Number(e.target.value); saveSettings(s); api.apply?.(s, k); } });
   $('gs-play').onclick = () => {
     start.classList.add('gs-hide'); playing = true; api.onStart?.();
     if (!api.ready()) { loading.classList.remove('gs-hide'); showTip(); }
