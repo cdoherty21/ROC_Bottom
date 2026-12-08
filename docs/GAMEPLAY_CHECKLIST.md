@@ -115,6 +115,16 @@ between sessions (busted/fines are, through the wallet).
 | Pickups (coffee heals 25, lost puffer vest +50 padding) that bob, are only taken when useful, and come back after 3 minutes | done | shops test; in game a coffee healed 40 to 65 and hid until respawn |
 | Earning money beyond mission rewards ($50) | missing | jobs that pay (deliveries, taxi fares) are the next step |
 
+### Phase 6 — people: build, clothes, calm animation
+
+| Item | Status | Notes / test |
+| --- | --- | --- |
+| Original clothes built in code on the body (`wardrobe.js`): hoodie, tee, crewneck, puffer, police uniform; jeans, chinos, duty slacks; sneakers, boots; beanie, cap, police cap, hood | done | cloth is offset from the body, draped (smoothed with a minimum and maximum distance), hangs straight below the chest, hems straightened; procedural weave shader per fabric (knit, denim, jersey, nylon, twill, leather) with trim, stitching, buttons, badges. Lineup renders of 5 outfits idle and walking, no console errors |
+| Everyday build | done | the CC0 Quaternius base bodies are superhero-muscular; `reshape` in `wardrobe.js` pulls limbs and chest in and smooths muscle definition (hands, head, feet untouched). The bodies are still the pack's, not modelled from scratch |
+| Pedestrians, Connor and officers wear the new clothes | done | `look.outfit` in `open_world.js` and `connor.js`; the pack outfit stays as the fallback if analysis fails |
+| Calm animation layer | done | idle and walking: fingers ease out of the library's clenched fists, arms settle to the sides, feet come in under the hips, the chest breathes (`ClipAnimator` in `humanoid.js`) |
+| Foot planting on slopes (IK) | missing | |
+
 ### Remaining (later phases)
 
 Paying jobs, an inventory to carry items, environment interactions (benches, doors, breakables), map

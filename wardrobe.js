@@ -1,0 +1,433 @@
+// Original clothing for the skinned people (our own design and code; no garment meshes from any pack or game).
+// Garments are grown from the base body's own surface: every body vertex is classified by the bone that
+// moves it most and by how far along that limb it lies, the vertices a garment covers are pushed out along
+// the body's (welded) normal by the cloth thickness plus shape (quilting, cuffs, soles), and they keep the
+// body's skin weights, so the clothes follow every animation clip exactly. The body under the clothes is cut
+// away so it never pokes through. Fabric is drawn in the shader from the rest-pose position (so the weave
+// stays on the cloth while it moves): knit ribs, denim twill, jersey, nylon, cotton twill and leather grain,
+// with bump from screen-space derivatives and fade-out with distance (no shimmer). Detail zones (cuffs,
+// waistbands, zippers, stitching, soles, belts, badges) are per-vertex part ids coloured per person.
+// Rigid pieces (hood, drawstrings, beanie, ball cap, police cap) hang on bones.
+import * as THREE from '/vendor/three.module.min.js';
+
+// Parts: 0 cloth, 1 trim (ribbing, waistband), 2 metal (zip, buckle), 3 stitching, 4 sole, 5 badge, 6 belt/leather, 7 print
+const PART = {cloth: 0, trim: 1, metal: 2, stitch: 3, sole: 4, badge: 5, belt: 6, print: 7};
+const NEXT = {pelvis: 'spine_01', spine_01: 'spine_02', spine_02: 'spine_03', spine_03: 'neck_01', neck_01: 'Head',
+  clavicle_l: 'upperarm_l', upperarm_l: 'lowerarm_l', lowerarm_l: 'hand_l', hand_l: 'middle_01_l',
+  clavicle_r: 'upperarm_r', upperarm_r: 'lowerarm_r', lowerarm_r: 'hand_r', hand_r: 'middle_01_r',
+  thigh_l: 'calf_l', calf_l: 'foot_l', foot_l: 'ball_l', ball_l: 'ball_leaf_l', thigh_r: 'calf_r', calf_r: 'foot_r', foot_r: 'ball_r', ball_r: 'ball_leaf_r'};
+
+// ---- body analysis (once per body)
+export function analyseBody(src) {
+  const g = src.geometry, P = g.attributes.position, N = g.attributes.normal, J = g.attributes.skinIndex, W = g.attributes.skinWeight, n = P.count;
+  const bind = src.bindMatrix, nm = new THREE.Matrix3().getNormalMatrix(bind), names = src.boneNames;
+  const bonePos = {}; names.forEach((b, i) => { bonePos[b] = new THREE.Vector3().setFromMatrixPosition(src.boneInverses[i].clone().invert()); });
+  const pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3), v = new THREE.Vector3();
+  let minY = Infinity, maxY = -Infinity;
+  for (let i = 0; i < n; i++) { v.fromBufferAttribute(P, i).applyMatrix4(bind); pos.set([v.x, v.y, v.z], i * 3); minY = Math.min(minY, v.y); maxY = Math.max(maxY, v.y); }
+  // Welded normals: seam duplicates share one averaged normal, so the offset surface has no cracks.
+  const key = i => `${Math.round(pos[i * 3] * 4000)},${Math.round(pos[i * 3 + 1] * 4000)},${Math.round(pos[i * 3 + 2] * 4000)}`, acc = new Map();
+  for (let i = 0; i < n; i++) { v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); const k = key(i), a = acc.get(k) || [0, 0, 0]; a[0] += v.x; a[1] += v.y; a[2] += v.z; acc.set(k, a); }
+  for (let i = 0; i < n; i++) { const a = acc.get(key(i)), L = Math.hypot(...a) || 1; nrm.set([a[0] / L, a[1] / L, a[2] / L], i * 3); }
+  // Dominant bone and the position along that bone's segment (0 at the joint, 1 at the next joint).
+  const bone = new Uint8Array(n), t = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let best = 0, bw = -1; for (let k = 0; k < 4; k++) { const w = W.getComponent(i, k); if (w > bw) { bw = w; best = J.getComponent(i, k); } }
+    bone[i] = best; const b = names[best], a = bonePos[b], c = bonePos[NEXT[b]];
+    if (a && c) { const dx = c.x - a.x, dy = c.y - a.y, dz = c.z - a.z, L2 = dx * dx + dy * dy + dz * dz || 1; t[i] = ((pos[i * 3] - a.x) * dx + (pos[i * 3 + 1] - a.y) * dy + (pos[i * 3 + 2] - a.z) * dz) / L2; }
+  }
+  const m = (maxY - minY) / 1.8; // bind units per metre (the bodies are about 1.8 m tall)
+  const tri = g.index ? g.index.array : Array.from({length: n}, (_, i) => i);
+  // Welded vertex ids and their neighbours (for the cloth drape pass).
+  const wid = new Int32Array(n), ids = new Map(); let nw = 0;
+  for (let i = 0; i < n; i++) { const k = key(i); if (!ids.has(k)) ids.set(k, nw++); wid[i] = ids.get(k); }
+  const nb = Array.from({length: nw}, () => new Set());
+  for (let k = 0; k < tri.length; k += 3) for (let e = 0; e < 3; e++) { const a = wid[tri[k + e]], b = wid[tri[k + (e + 1) % 3]]; if (a !== b) { nb[a].add(b); nb[b].add(a); } }
+  const A = {src, n, pos, nrm, bone, t, names, bonePos, minY, maxY, m, tri, wid, nw, nb: nb.map(x => [...x]), cache: new Map()};
+  reshape(A); return A;
+}
+
+// ---- build: the pack's bodies are superhero-muscular; reshape them into an everyday build before dressing.
+// Limbs pull in toward their bones and the chest narrows (a displacement field, smoothed across the mesh so
+// shoulders and hips blend), then a volume-keeping (Taubin) smoothing pass softens the muscle definition.
+// Hands, head and feet stay exactly as modelled.
+const BUILD = {upperarm: .72, forearm: .86, clavicle: .76, thigh: .9, calf: .93, spine_03: .87, spine_02: .9, spine_01: .95, pelvis: .99, neck_01: .93};
+function reshape(A) {
+  const {pos, wid, nw, nb, names, bonePos} = A, n = A.n, rep = new Int32Array(nw).fill(-1);
+  for (let i = 0; i < n; i++) if (rep[wid[i]] < 0) rep[wid[i]] = i;
+  const D = new Float32Array(nw * 3), pin = new Uint8Array(nw), s = new Float32Array(nw);
+  for (let w = 0; w < nw; w++) {
+    const i = rep[w], b = names[A.bone[i]], key = b.replace(/_[lr]$/, ''), f = BUILD[key];
+    const reg = /^(upperarm|lowerarm)/.test(b) ? 'limb' : /^(thigh|calf|clavicle)/.test(b) ? 'limb' : f ? 'torso' : 'fixed';
+    if (!f) { pin[w] = 1; continue; }
+    s[w] = 1; const p = new THREE.Vector3(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
+    const fk = /^lowerarm/.test(b) ? BUILD.forearm : f;
+    if (reg === 'limb') {
+      const a = bonePos[b], c = bonePos[NEXT[b]]; if (!a || !c) continue;
+      const ax = new THREE.Vector3().subVectors(c, a), t = Math.min(1, Math.max(0, p.clone().sub(a).dot(ax) / ax.lengthSq()));
+      const q = a.clone().addScaledVector(ax, t), r = p.clone().sub(q).multiplyScalar(fk - 1);
+      D.set([r.x, r.y, r.z], w * 3);
+    } else {
+      const c = bonePos[b]; D.set([(p.x - c.x) * (fk - 1), 0, (p.z - c.z) * (fk - 1) * .7], w * 3);
+    }
+  }
+  // Smooth the displacement field (pinned vertices hold zero), so different axes blend without seams.
+  const T = new Float32Array(nw * 3);
+  for (let it = 0; it < 16; it++) {
+    for (let w = 0; w < nw; w++) { if (pin[w]) { T[w * 3] = T[w * 3 + 1] = T[w * 3 + 2] = 0; continue; }
+      let x = 0, y = 0, z = 0; const L = nb[w]; for (const o of L) { x += D[o * 3]; y += D[o * 3 + 1]; z += D[o * 3 + 2]; }
+      const k = L.length || 1; T[w * 3] = D[w * 3] * .5 + x / k * .5; T[w * 3 + 1] = D[w * 3 + 1] * .5 + y / k * .5; T[w * 3 + 2] = D[w * 3 + 2] * .5 + z / k * .5; }
+    D.set(T);
+  }
+  // Smoothing strength fades to zero toward the pinned parts.
+  for (let it = 0; it < 4; it++) { const S = s.slice(); for (let w = 0; w < nw; w++) if (!pin[w]) { let a = 0; for (const o of nb[w]) a += S[o]; s[w] = Math.min(S[w], a / (nb[w].length || 1)); } }
+  const P = new Float32Array(nw * 3); for (let w = 0; w < nw; w++) for (let c = 0; c < 3; c++) P[w * 3 + c] = pos[rep[w] * 3 + c] + D[w * 3 + c];
+  const Q = new Float32Array(nw * 3);
+  for (let it = 0; it < 40; it++) {
+    const lam = it % 2 ? -.53 : .5;
+    for (let w = 0; w < nw; w++) { const L = nb[w], k = L.length; let x = 0, y = 0, z = 0; for (const o of L) { x += P[o * 3]; y += P[o * 3 + 1]; z += P[o * 3 + 2]; }
+      const g = k ? lam * s[w] : 0; Q[w * 3] = P[w * 3] + g * (x / (k || 1) - P[w * 3]); Q[w * 3 + 1] = P[w * 3 + 1] + g * (y / (k || 1) - P[w * 3 + 1]); Q[w * 3 + 2] = P[w * 3 + 2] + g * (z / (k || 1) - P[w * 3 + 2]); }
+    P.set(Q);
+  }
+  for (let i = 0; i < n; i++) { const w = wid[i]; pos[i * 3] = P[w * 3]; pos[i * 3 + 1] = P[w * 3 + 1]; pos[i * 3 + 2] = P[w * 3 + 2]; }
+  // New welded normals, and a body geometry carrying the new shape (mesh space).
+  const acc = new Float32Array(nw * 3), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let k = 0; k < A.tri.length; k += 3) {
+    a.fromArray(pos, A.tri[k] * 3); b.fromArray(pos, A.tri[k + 1] * 3); c.fromArray(pos, A.tri[k + 2] * 3);
+    b.sub(a); c.sub(a); b.cross(c); for (let e = 0; e < 3; e++) { const w = wid[A.tri[k + e]]; acc[w * 3] += b.x; acc[w * 3 + 1] += b.y; acc[w * 3 + 2] += b.z; }
+  }
+  for (let i = 0; i < n; i++) { const w = wid[i]; a.set(acc[w * 3], acc[w * 3 + 1], acc[w * 3 + 2]); if (a.lengthSq() > 1e-20) A.nrm.set(a.normalize().toArray(), i * 3); }
+  const inv = new THREE.Matrix4().copy(A.src.bindMatrix).invert(), nm = new THREE.Matrix3().getNormalMatrix(inv);
+  const mp = new Float32Array(n * 3), mn = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { a.fromArray(pos, i * 3).applyMatrix4(inv); mp.set(a.toArray(), i * 3); a.fromArray(A.nrm, i * 3).applyMatrix3(nm).normalize(); mn.set(a.toArray(), i * 3); }
+  const geo = A.src.geometry.clone(); geo.setAttribute('position', new THREE.BufferAttribute(mp, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(mn, 3));
+  geo.computeBoundingSphere(); A.src = {...A.src, geometry: geo};
+}
+
+// ---- coverage rules (A: analysis, i: vertex) — distances in metres via A.m
+const nameOf = (A, i) => A.names[A.bone[i]];
+const Y = (A, i) => A.pos[i * 3 + 1], X = (A, i) => A.pos[i * 3], X_ = X, Z = (A, i) => A.pos[i * 3 + 2];
+const TORSO = /^(spine_0[123]|clavicle_[lr]|neck_01|pelvis)$/;
+function region(A, i) {
+  const b = nameOf(A, i);
+  if (TORSO.test(b)) return 'torso';
+  if (/^upperarm/.test(b)) return 'upperarm'; if (/^lowerarm/.test(b)) return 'forearm';
+  if (/^(hand|index|middle|ring|pinky|thumb)/.test(b)) return 'hand';
+  if (/^thigh/.test(b)) return 'thigh'; if (/^calf/.test(b)) return 'calf'; if (/^(foot|ball)/.test(b)) return 'foot';
+  return 'head';
+}
+const levels = A => { const P = A.bonePos, m = A.m; return {
+  waist: P.pelvis.y + .05 * m, hip: P.pelvis.y, collar: P.neck_01.y - .015 * m, chest: P.spine_03.y, foot: A.minY,
+  ankle: A.minY + .11 * m, mid: (P.spine_01.y + P.spine_02.y) / 2 }; };
+
+// Garment designs. cover(A, i, L) -> covered?; shape(A, i, L) -> extra offset (m); part(A, i, L) -> PART.
+const TOPS = {
+  hoodie: {thick: .016, hang: .97, ease: (A, i, L) => { const r = region(A, i); return r === 'upperarm' || r === 'forearm' ? .05 : .045; }, drape: 48, pattern: 'knit', hood: true, strings: true,
+    cover: (A, i, L) => { const r = region(A, i), y = Y(A, i), t = A.t[i];
+      if (r === 'torso') return y > L.hip - .01 * A.m && !(nameOf(A, i) === 'neck_01' && y > L.collar);
+      return r === 'upperarm' || (r === 'forearm' && t < .97); },
+    shape: (A, i, L) => { const r = region(A, i), y = Y(A, i), t = A.t[i];
+      return (r === 'forearm' && t > .82 ? .006 : 0) + (r === 'torso' && y < L.hip + .03 * A.m ? .006 : 0); },
+    part: (A, i, L) => { const r = region(A, i), y = Y(A, i), x = X(A, i), z = Z(A, i), t = A.t[i];
+      if (r === 'forearm' && t > .84) return PART.trim; if (r === 'torso' && y < L.hip + .035 * A.m) return PART.trim;
+      const pk = r === 'torso' && z > 0 && Math.abs(x) < .12 * A.m && y > L.hip - .01 * A.m && y < L.hip + .15 * A.m; // kangaroo pocket
+      if (pk && (Math.abs(Math.abs(x) - .12 * A.m) < .012 * A.m || Math.abs(y - (L.hip + .15 * A.m)) < .01 * A.m)) return PART.stitch;
+      return PART.cloth; } },
+  tee: {thick: .008, hang: .86, ease: (A, i, L) => { const r = region(A, i); return r === 'upperarm' || r === 'forearm' ? .035 : .045; }, drape: 36, pattern: 'jersey',
+    cover: (A, i, L) => { const r = region(A, i), y = Y(A, i);
+      if (r === 'torso') return y > L.hip + .02 * A.m && !(nameOf(A, i) === 'neck_01' && y > L.collar - .02 * A.m);
+      return r === 'upperarm' && A.t[i] < .5; },
+    shape: () => 0,
+    part: (A, i, L) => { const r = region(A, i), y = Y(A, i), x = X(A, i), z = Z(A, i);
+      if (r === 'upperarm' && A.t[i] > .42) return PART.trim; if (r === 'torso' && y > L.collar - .05 * A.m && nameOf(A, i) === 'neck_01') return PART.trim;
+      if (r === 'torso' && z > 0 && x > .035 * A.m && x < .085 * A.m && y > L.chest - .02 * A.m && y < L.chest + .03 * A.m) return PART.print; // small left-chest logo
+      return PART.cloth; } },
+  crew: {thick: .011, hang: .9, ease: (A, i, L) => { const r = region(A, i); return r === 'upperarm' || r === 'forearm' ? .04 : .035; }, drape: 44, pattern: 'knit',
+    cover: (A, i, L) => { const r = region(A, i), y = Y(A, i);
+      if (r === 'torso') return y > L.hip + .005 * A.m && !(nameOf(A, i) === 'neck_01' && y > L.collar - .01 * A.m);
+      return r === 'upperarm' || (r === 'forearm' && A.t[i] < .95); },
+    shape: (A, i) => region(A, i) === 'forearm' && A.t[i] > .85 ? .004 : 0,
+    part: (A, i, L) => { const r = region(A, i), y = Y(A, i);
+      if ((r === 'forearm' && A.t[i] > .86) || (r === 'torso' && y < L.hip + .04 * A.m) || (nameOf(A, i) === 'neck_01')) return PART.trim; return PART.cloth; } },
+  puffer: {thick: .028, hang: 1.0, ease: (A, i, L) => { const r = region(A, i); return r === 'upperarm' || r === 'forearm' ? .045 : .04; }, drape: 48, pattern: 'nylon', zip: true,
+    cover: (A, i, L) => { const r = region(A, i), y = Y(A, i);
+      if (r === 'torso') return y > L.hip - .025 * A.m && !(nameOf(A, i) === 'neck_01' && y > L.collar + .03 * A.m);
+      return r === 'upperarm' || (r === 'forearm' && A.t[i] < .97); },
+    shape: (A, i, L) => { const r = region(A, i), m = A.m; // quilted channels: bulge between stitched seams
+      if (r === 'torso') return .014 * Math.pow(Math.abs(Math.sin(Math.PI * (Y(A, i) - L.hip) / (.085 * m))), .6) + (nameOf(A, i) === 'neck_01' ? .008 : 0);
+      if (r === 'upperarm' || r === 'forearm') return .011 * Math.pow(Math.abs(Math.sin(Math.PI * (A.t[i] + (r === 'forearm' ? 1 : 0)) * 3.2)), .6);
+      return 0; },
+    part: (A, i, L) => { const r = region(A, i), x = X(A, i), z = Z(A, i);
+      if (r === 'torso' && z > 0 && Math.abs(x) < .007 * A.m) return PART.metal;
+      if (r === 'forearm' && A.t[i] > .9) return PART.trim; if (r === 'torso' && Y(A, i) < L.hip - .005 * A.m) return PART.trim; return PART.cloth; } },
+  uniform: {thick: .01, hang: .88, ease: (A, i, L) => { const r = region(A, i); return r === 'upperarm' || r === 'forearm' ? .035 : .03; }, drape: 40, pattern: 'twill',
+    cover: (A, i, L) => { const r = region(A, i), y = Y(A, i);
+      if (r === 'torso') return y > L.hip + .01 * A.m && !(nameOf(A, i) === 'neck_01' && y > L.collar + .01 * A.m);
+      return r === 'upperarm' || (r === 'forearm' && A.t[i] < .95); },
+    shape: (A, i, L) => (nameOf(A, i) === 'neck_01' ? .006 : 0),
+    part: (A, i, L) => { const r = region(A, i), x = X(A, i), y = Y(A, i), z = Z(A, i), m = A.m;
+      if (r === 'torso' && z > 0 && Math.abs(x - .1 * m) < .025 * m && Math.abs(y - (L.chest - .02 * m)) < .03 * m) return PART.badge; // badge over the heart (body's left is +x)
+      if (r === 'upperarm' && A.t[i] > .12 && A.t[i] < .32 && Math.abs(z) < .04 * m) return PART.print; // shoulder patch
+      if (r === 'torso' && z > 0 && Math.abs(x) < .006 * m) return PART.stitch; // button placket
+      return PART.cloth; } },
+};
+const BOTTOMS = {
+  jeans: {thick: .007, ease: (A, i, L) => region(A, i) === 'torso' ? .003 : .024, drape: 16, pattern: 'denim',
+    cover: (A, i, L) => { const r = region(A, i), y = Y(A, i);
+      if (r === 'torso') return y < L.waist; return r === 'thigh' || (r === 'calf' && A.t[i] < .97); },
+    shape: (A, i) => region(A, i) === 'calf' && A.t[i] > .8 ? .005 : 0,
+    part: (A, i, L) => { const r = region(A, i), y = Y(A, i), x = X(A, i), z = Z(A, i), m = A.m;
+      if (r === 'torso' && y > L.waist - .04 * m) return z > 0 && Math.abs(x) < .012 * m ? PART.metal : PART.trim; // waistband and button
+      if (r === 'torso' && z < 0 && y > L.waist - .2 * m && y < L.waist - .05 * m && Math.abs(Math.abs(x) - .1 * m) < .055 * m) // back pockets
+        return Math.abs(Math.abs(x) - .1 * m) > .042 * m || y < L.waist - .185 * m ? PART.stitch : PART.cloth;
+            if (r === 'calf' && A.t[i] > .9) return PART.trim; // hem
+      return PART.cloth; } },
+  chinos: {thick: .007, ease: (A, i, L) => region(A, i) === 'torso' ? .003 : .028, drape: 16, pattern: 'twill', belt: true,
+    cover: (A, i, L) => { const r = region(A, i), y = Y(A, i); if (r === 'torso') return y < L.waist; return r === 'thigh' || (r === 'calf' && A.t[i] < .97); },
+    shape: (A, i, L) => region(A, i) === 'torso' && Y(A, i) > L.waist - .035 * A.m ? .004 : 0,
+    part: (A, i, L) => { const r = region(A, i), y = Y(A, i), x = X(A, i), z = Z(A, i), m = A.m;
+      if (r === 'torso' && y > L.waist - .035 * m) return z > 0 && Math.abs(x) < .025 * m ? PART.metal : PART.belt;
+      if (r === 'calf' && A.t[i] > .92) return PART.trim; return PART.cloth; } },
+  slacks: {thick: .007, ease: (A, i, L) => region(A, i) === 'torso' ? .003 : .028, drape: 16, pattern: 'twill', belt: true, // uniform trousers with a duty belt
+    cover: (A, i, L) => { const r = region(A, i), y = Y(A, i); if (r === 'torso') return y < L.waist + .01 * A.m; return r === 'thigh' || (r === 'calf' && A.t[i] < .97); },
+    shape: (A, i, L) => region(A, i) === 'torso' && Y(A, i) > L.waist - .05 * A.m ? .012 : 0,
+    part: (A, i, L) => { const r = region(A, i), y = Y(A, i), x = X(A, i), z = Z(A, i), m = A.m;
+      if (r === 'torso' && y > L.waist - .05 * m) return z > 0 && Math.abs(x) < .03 * m ? PART.metal : PART.belt;
+      if ((r === 'thigh' || r === 'calf') && Math.abs(Math.abs(x) - Math.abs(A.bonePos[nameOf(A, i)].x)) > .06 * m && Math.abs(z - A.bonePos[nameOf(A, i)].z) < .01 * m) return PART.print; // trouser stripe
+      return PART.cloth; } },
+};
+const FEET = {
+  sneakers: {thick: .012, ease: .008, drape: 6, pattern: 'leather',
+    cover: (A, i, L) => { const r = region(A, i); return r === 'foot' || (r === 'calf' && A.t[i] > .93); },
+    shape: (A, i, L) => { const y = Y(A, i); return y < L.foot + .03 * A.m ? .01 : 0; },
+    part: (A, i, L) => { const y = Y(A, i), z = Z(A, i) - A.bonePos[nameOf(A, i)].z, m = A.m;
+      if (y < L.foot + .028 * m) return PART.sole; if (region(A, i) === 'calf') return PART.trim;
+      if (nameOf(A, i).startsWith('foot') && y > L.foot + .06 * m && Math.abs(X(A, i) - A.bonePos[nameOf(A, i)].x) < .022 * m && z > .02 * m) return PART.stitch; // laces
+      return PART.cloth; } },
+  boots: {thick: .014, ease: .01, drape: 6, pattern: 'leather',
+    cover: (A, i, L) => { const r = region(A, i); return r === 'foot' || (r === 'calf' && A.t[i] > .78); },
+    shape: (A, i, L) => (Y(A, i) < L.foot + .03 * A.m ? .008 : 0) + (region(A, i) === 'calf' ? .005 : 0),
+    part: (A, i, L) => { const y = Y(A, i), m = A.m; if (y < L.foot + .03 * m) return PART.sole; if (region(A, i) === 'calf' && A.t[i] < .81) return PART.trim; return PART.cloth; } },
+};
+export const WARDROBE = {tops: Object.keys(TOPS), bottoms: Object.keys(BOTTOMS), feet: Object.keys(FEET), hats: ['beanie', 'cap', 'police']};
+
+// ---- geometry
+function garmentGeometry(A, kind, design) {
+  const ck = kind; if (A.cache.has(ck)) return A.cache.get(ck);
+  const L = levels(A), n = A.n, cov = new Uint8Array(n), pos = new Float32Array(n * 3), part = new Float32Array(n), m = A.m;
+  for (let i = 0; i < n; i++) cov[i] = design.cover(A, i, L) ? 1 : 0;
+  const inv = new THREE.Matrix4().copy(A.src.bindMatrix).invert(), v = new THREE.Vector3();
+  // Drape: start on the body pushed out by the cloth thickness, then smooth the surface many times while
+  // keeping it at least that far outside the body and at most `ease` further out. Cloth bridges the
+  // valleys between muscles instead of following them; shape details (quilting, cuffs) go on afterwards.
+  const NW = A.nw, rep = new Int32Array(NW).fill(-1), on = new Uint8Array(NW);
+  for (let i = 0; i < n; i++) { const w = A.wid[i]; if (rep[w] < 0) rep[w] = i; if (cov[i]) on[w] = 1; }
+  const P = new Float32Array(NW * 3), Q = new Float32Array(NW * 3), lo = design.thick * m, HI = new Float32Array(NW);
+  for (let w = 0; w < NW; w++) HI[w] = (design.thick + (typeof design.ease === 'function' ? design.ease(A, rep[w], L) : design.ease ?? .02)) * m;
+  // Hang: below the chest a sweatshirt or jacket falls straight from the chest instead of following the
+  // waist. Each torso vertex gets a minimum distance so its horizontal cross-section is at least `hang`
+  // times the chest's (an ellipse measured from the body, front and back separately).
+  const LO = new Float32Array(NW).fill(lo);
+  if (design.hang) {
+    const cz = A.bonePos.spine_03.z, cx = A.bonePos.spine_03.x; let X = 0, F = 0, B = 0;
+    for (let i = 0; i < n; i++) if (region(A, i) === 'torso' && /^spine/.test(nameOf(A, i)) && Math.abs(Y(A, i) - L.chest + .04 * m) < .04 * m) {
+      X = Math.max(X, Math.abs(X_(A, i) - cx)); const dz = Z(A, i) - cz; if (dz > 0) F = Math.max(F, dz); else B = Math.max(B, -dz); }
+    for (let w = 0; w < NW; w++) {
+      const i = rep[w]; if (!on[w] || region(A, i) !== 'torso') continue;
+      const y = Y(A, i); if (y > L.chest - .04 * m || y < L.hip - .1 * m) continue;
+      const dx = X_(A, i) - cx, dz = Z(A, i) - cz, r = Math.hypot(dx, dz) || 1e-6, ux = dx / r, uz = dz / r;
+      const ez = dz > 0 ? F : B, re = design.hang / Math.sqrt((ux / (X || 1)) ** 2 + (uz / (ez || 1)) ** 2); // ellipse radius toward this vertex
+      const fade = Math.min(1, (L.chest - .04 * m - y) / (.08 * m)); // blend in below the chest
+      const need = (re - r) * fade; if (need <= 0) continue;
+      const along = Math.max(.25, ux * A.nrm[i * 3] + uz * A.nrm[i * 3 + 2]); // horizontal gap -> distance along the normal
+      LO[w] = Math.max(lo, Math.min(need / along, .09 * m)); HI[w] = Math.max(HI[w], LO[w] + .01 * m);
+    }
+  }
+  for (let w = 0; w < NW; w++) { const i = rep[w]; for (let c = 0; c < 3; c++) P[w * 3 + c] = A.pos[i * 3 + c] + A.nrm[i * 3 + c] * LO[w]; }
+  for (let it = 0; it < (design.drape ?? 14); it++) {
+    for (let w = 0; w < NW; w++) {
+      const list = A.nb[w]; if (!on[w] || !list.length) { Q[w * 3] = P[w * 3]; Q[w * 3 + 1] = P[w * 3 + 1]; Q[w * 3 + 2] = P[w * 3 + 2]; continue; }
+      let ax = 0, ay = 0, az = 0, k = 0; for (const o of list) if (on[o]) { ax += P[o * 3]; ay += P[o * 3 + 1]; az += P[o * 3 + 2]; k++; }
+      if (!k) { Q[w * 3] = P[w * 3]; Q[w * 3 + 1] = P[w * 3 + 1]; Q[w * 3 + 2] = P[w * 3 + 2]; continue; }
+      const i = rep[w]; let x = P[w * 3] * .4 + ax / k * .6, y = P[w * 3 + 1] * .4 + ay / k * .6, z = P[w * 3 + 2] * .4 + az / k * .6;
+      const bx = A.pos[i * 3], by = A.pos[i * 3 + 1], bz = A.pos[i * 3 + 2], nx = A.nrm[i * 3], ny = A.nrm[i * 3 + 1], nz = A.nrm[i * 3 + 2];
+      // Only the distance from the body changes (no sliding along the surface, so hems and cuffs stay put).
+      const d = Math.min(HI[w], Math.max(LO[w], (x - bx) * nx + (y - by) * ny + (z - bz) * nz));
+      Q[w * 3] = bx + nx * d; Q[w * 3 + 1] = by + ny * d; Q[w * 3 + 2] = bz + nz * d;
+    }
+    P.set(Q);
+  }
+  // Hems, cuffs and necklines: the cut follows mesh edges and zigzags, so straighten each opening by
+  // relaxing its boundary vertices along the boundary (each toward the mean of its boundary neighbours).
+  const edge = new Uint8Array(NW);
+  for (let w = 0; w < NW; w++) if (on[w]) for (const o of A.nb[w]) if (!on[o]) { edge[w] = 1; break; }
+  for (let it = 0; it < 12; it++) {
+    Q.set(P);
+    for (let w = 0; w < NW; w++) { if (!edge[w]) continue; let y = 0, k = 0;
+      for (const o of A.nb[w]) if (edge[o]) { y += P[o * 3 + 1]; k++; }
+      if (k >= 2) Q[w * 3 + 1] = P[w * 3 + 1] * .3 + y / k * .7; } // height only: the opening keeps its girth
+    P.set(Q);
+  }
+  for (let i = 0; i < n; i++) {
+    const w = A.wid[i], extra = (cov[i] ? design.shape(A, i, L) : 0) * m;
+    v.set(P[w * 3] + A.nrm[i * 3] * extra, P[w * 3 + 1] + A.nrm[i * 3 + 1] * extra, P[w * 3 + 2] + A.nrm[i * 3 + 2] * extra).applyMatrix4(inv);
+    pos.set([v.x, v.y, v.z], i * 3); part[i] = cov[i] ? design.part(A, i, L) : 0;
+  }
+  const keep = []; for (let k = 0; k < A.tri.length; k += 3) { const a = A.tri[k], b = A.tri[k + 1], c = A.tri[k + 2]; if (cov[a] && cov[b] && cov[c]) keep.push(a, b, c); }
+  const src = A.src.geometry, geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  // Shading normals from the garment's own (draped) surface, welded across seams; the body's normals would
+  // draw every muscle back onto the cloth.
+  const acc = new Float32Array(A.nw * 3), e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), fa = new THREE.Vector3(), fb = new THREE.Vector3(), fc = new THREE.Vector3();
+  for (let k = 0; k < keep.length; k += 3) {
+    fa.fromArray(pos, keep[k] * 3); fb.fromArray(pos, keep[k + 1] * 3); fc.fromArray(pos, keep[k + 2] * 3);
+    e1.subVectors(fb, fa); e2.subVectors(fc, fa); e1.cross(e2); // area-weighted face normal
+    for (let e = 0; e < 3; e++) { const w = A.wid[keep[k + e]]; acc[w * 3] += e1.x; acc[w * 3 + 1] += e1.y; acc[w * 3 + 2] += e1.z; }
+  }
+  const nrm = new Float32Array(n * 3), nm = new THREE.Matrix3().getNormalMatrix(inv);
+  for (let i = 0; i < n; i++) { const w = A.wid[i]; v.set(acc[w * 3], acc[w * 3 + 1], acc[w * 3 + 2]);
+    if (v.lengthSq() < 1e-20) v.set(A.nrm[i * 3], A.nrm[i * 3 + 1], A.nrm[i * 3 + 2]).applyMatrix3(nm); nrm.set(v.normalize().toArray(), i * 3); }
+  geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+  geo.setAttribute('skinIndex', src.attributes.skinIndex); geo.setAttribute('skinWeight', src.attributes.skinWeight);
+  geo.setAttribute('rocRest', new THREE.BufferAttribute(A.pos, 3)); geo.setAttribute('rocRestN', new THREE.BufferAttribute(A.nrm, 3));
+  geo.setAttribute('rocPart', new THREE.BufferAttribute(part, 1));
+  geo.setIndex(keep); geo.computeBoundingSphere();
+  const out = {geo, cov}; A.cache.set(ck, out); return out;
+}
+// The body with everything a set of garments covers cut away (cached per combination).
+export function bodyUnder(A, kinds) {
+  const ck = 'body:' + kinds.join('+'); if (A.cache.has(ck)) return A.cache.get(ck);
+  const covered = new Uint8Array(A.n);
+  for (const k of kinds) { const g = A.cache.get(k); if (g) for (let i = 0; i < A.n; i++) covered[i] |= g.cov[i]; }
+  const keep = []; for (let k = 0; k < A.tri.length; k += 3) { const a = A.tri[k], b = A.tri[k + 1], c = A.tri[k + 2]; if (!(covered[a] && covered[b] && covered[c])) keep.push(a, b, c); }
+  const src = A.src.geometry, h = new THREE.BufferGeometry();
+  for (const [k, at] of Object.entries(src.attributes)) h.setAttribute(k, at);
+  h.setIndex(keep); h.computeBoundingSphere(); A.cache.set(ck, h); return h;
+}
+
+// ---- fabric shader
+const PATTERN = {knit: 0, denim: 1, jersey: 2, nylon: 3, twill: 4, leather: 5};
+const FABRIC = {knit: {rough: .92, sheen: 0}, denim: {rough: .88}, jersey: {rough: .9}, nylon: {rough: .38}, twill: {rough: .8}, leather: {rough: .5}};
+export function fabricMaterial(pattern, colors, m) {
+  const mat = new THREE.MeshStandardMaterial({color: 0xffffff, roughness: FABRIC[pattern]?.rough ?? .85, metalness: 0, side: THREE.DoubleSide});
+  const u = {rocCol: {value: [0, 1, 2, 3, 4, 5, 6, 7].map(k => new THREE.Color(colors[k] ?? colors[0]))}, rocPat: {value: PATTERN[pattern] ?? 2}, rocM: {value: m}};
+  mat.onBeforeCompile = s => {
+    Object.assign(s.uniforms, u);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 rocRest; attribute vec3 rocRestN; attribute float rocPart; varying vec3 vRest; varying vec3 vRestN; varying float vPart;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = rocRest; vRestN = rocRestN; vPart = rocPart;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      uniform vec3 rocCol[8]; uniform float rocPat, rocM; varying vec3 vRest; varying vec3 vRestN; varying float vPart;
+      float rocHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float rocNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+        return mix(mix(rocHash(i), rocHash(i + vec2(1, 0)), f.x), mix(rocHash(i + vec2(0, 1)), rocHash(i + vec2(1, 1)), f.x), f.y); }
+      // One plane of the weave: a = across (metres), b = along the body's up axis (metres). Returns height 0-1.
+      float rocWeave(vec2 q, float pat) {
+        float a = q.x, b = q.y;
+        if (pat < .5) { float rib = .5 + .5 * sin(a * 6.2832 / .0055); float row = .5 + .5 * sin(b * 6.2832 / .0045 + sin(a * 6.2832 / .011) * 1.6); return mix(rib, row, .45); }
+        if (pat < 1.5) { float tw = .5 + .5 * sin((a + b) * 6.2832 / .0032); return tw * (.75 + .5 * rocNoise(vec2(a * 40., b * 900.))); }
+        if (pat < 2.5) return .5 + .25 * sin(a * 6.2832 / .0018) * sin(b * 6.2832 / .0021) + .25 * rocNoise(q * 900.);
+        if (pat < 3.5) return .5 + .15 * rocNoise(q * 300.);
+        if (pat < 4.5) return .5 + .5 * sin((a * .6 + b) * 6.2832 / .0024);
+        return rocNoise(q * 260.) * .7 + rocNoise(q * 900.) * .3;
+      }
+      float rocFabric(vec3 p, vec3 n, out float aa) {
+        p /= rocM; vec3 w = pow(abs(normalize(n)), vec3(4.)); w /= (w.x + w.y + w.z);
+        float h = rocWeave(p.zy, rocPat) * w.x + rocWeave(p.xz, rocPat) * w.y + rocWeave(p.xy, rocPat) * w.z;
+        aa = clamp(1.3 - length(fwidth(p)) / .0025, 0., 1.); // fade the weave out before it can alias
+        return mix(.5, h, aa);
+      }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float rocAA; float rocH = rocFabric(vRest, vRestN, rocAA);
+        int rocI = int(vPart + .5); vec3 rocC = rocCol[0];
+        for (int k = 1; k < 8; k++) if (k == rocI) rocC = rocCol[k];
+        diffuseColor.rgb *= rocC * (.82 + .36 * rocH);
+        if (rocPat > .5 && rocPat < 1.5 && rocI == 0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.78, .8, .85) * rocC * 2.2, .08 * rocNoise(vRest.xy / rocM * vec2(60., 6.)) * rocAA); // denim weft flecks
+        if (!gl_FrontFacing) diffuseColor.rgb *= .35;`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        if (rocI == 2) roughnessFactor = .28; else if (rocI == 5) roughnessFactor = .25; else if (rocI == 4) roughnessFactor = .7; else if (rocI == 6) roughnessFactor = .45;
+        roughnessFactor = clamp(roughnessFactor + (rocH - .5) * .12, .05, 1.);`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+        if (rocI == 2 || rocI == 5) metalnessFactor = .85;`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx);
+          float det = dot(sx, r1); vec3 grad = sign(det) * (dFdx(rocH) * r1 + dFdy(rocH) * r2);
+          float k = rocI == 4 ? .2 : rocPat > 2.5 && rocPat < 3.5 ? .3 : 1.;
+          normal = normalize(abs(det) * normal - grad * .0007 * k * rocAA); }`);
+  };
+  mat.customProgramCacheKey = () => 'roc-fabric-v1';
+  return mat;
+}
+
+// ---- rigid accessories on bones
+// A rigid piece drawn with the fabric shader: bake its scale into the geometry, add rest attributes.
+function fabricMesh(geo, scale, pattern, colors, m, part = 0) {
+  geo = geo.toNonIndexed(); geo.scale(scale.x, scale.y, scale.z); geo.computeVertexNormals();
+  geo.setAttribute('rocRest', geo.attributes.position.clone()); geo.setAttribute('rocRestN', geo.attributes.normal.clone());
+  geo.setAttribute('rocPart', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count).fill(part), 1));
+  return new THREE.Mesh(geo, fabricMaterial(pattern, colors, m));
+}
+function attach(model, bones, A, boneName, mesh, at) { // at: Matrix4 in bind space
+  const i = A.names.indexOf(boneName), bone = bones[boneName]; if (i < 0 || !bone) return null;
+  const holder = new THREE.Group(); holder.matrixAutoUpdate = false; holder.matrix.copy(A.src.boneInverses[i]).multiply(at); // the piece keeps its own scale inside
+  holder.add(mesh); bone.add(holder); return holder;
+}
+function headFrame(A) {
+  const L = {min: new THREE.Vector3(Infinity, Infinity, Infinity), max: new THREE.Vector3(-Infinity, -Infinity, -Infinity)};
+  for (let i = 0; i < A.n; i++) if (nameOf(A, i) === 'Head') { const p = new THREE.Vector3(A.pos[i * 3], A.pos[i * 3 + 1], A.pos[i * 3 + 2]); L.min.min(p); L.max.max(p); }
+  return {c: L.min.clone().add(L.max).multiplyScalar(.5), s: L.max.clone().sub(L.min), top: L.max.y};
+}
+function hatMeshes(kind, A, colors) {
+  const H = headFrame(A), m = A.m, out = [], r = Math.max(H.s.x, H.s.z) * .5 + .012 * m;
+  const fab = (pattern, c) => { const mm = new THREE.MeshStandardMaterial({color: c, roughness: FABRIC[pattern].rough}); return mm; };
+  if (kind === 'beanie') { // knit crown hugging the head, a folded cuff, a small pompom-free top
+    const hc = colors.hat, h = (H.top - (H.c.y + .005 * m)) * 1.02;
+    const crown = fabricMesh(new THREE.SphereGeometry(1, 30, 16, 0, Math.PI * 2, 0, Math.PI * .5), new THREE.Vector3(r * .93, h, r * .99), 'knit', [hc], m);
+    const cuff = fabricMesh(new THREE.CylinderGeometry(1.0, 1.02, 1, 30, 1, true), new THREE.Vector3(r * .95, .05 * m, r * 1.01), 'knit', [new THREE.Color(hc).multiplyScalar(.85)], m);
+    cuff.position.y = .012 * m;
+    const g = new THREE.Group(); g.add(crown, cuff); out.push([g, new THREE.Matrix4().makeTranslation(H.c.x, H.c.y + .01 * m, H.c.z - .006 * m)]);
+  } else {
+    const police = kind === 'police', c = police ? 0x141c2e : colors.hat;
+    const crown = fabricMesh(new THREE.SphereGeometry(1, 28, 12, 0, Math.PI * 2, 0, Math.PI * .5), new THREE.Vector3(r * .97, (H.top - H.c.y) * (police ? 1.25 : 1.02), r * 1.02), 'twill', [c], m);
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(r * .95, r * .95, .008 * m, 24, 1, false, -Math.PI * .42, Math.PI * .84), new THREE.MeshStandardMaterial({color: police ? 0x0a0a0c : new THREE.Color(c).multiplyScalar(.75), roughness: police ? .3 : .7}));
+    brim.scale.set(1, 1, 1.55); brim.position.set(0, .004 * m, r * .38); brim.rotation.x = .12;
+    const g = new THREE.Group(); g.add(crown, brim);
+    if (police) { // flat top band and a badge
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.01, r * 1.01, .035 * m, 28, 1, true), new THREE.MeshStandardMaterial({color: 0x0b0b0d, roughness: .35})); band.position.y = .018 * m; g.add(band);
+      const badge = new THREE.Mesh(new THREE.CircleGeometry(.018 * m, 6), new THREE.MeshStandardMaterial({color: 0xd4af37, metalness: .9, roughness: .25})); badge.position.set(0, (H.top - H.c.y) * .55, r * 1.0); g.add(badge);
+    }
+    out.push([g, new THREE.Matrix4().makeTranslation(H.c.x, H.c.y + .03 * m, H.c.z)]);
+  }
+  return out;
+}
+function hoodMeshes(A, color, m) {
+  const P = A.bonePos, neck = P.neck_01, sp = P.spine_03, out = [];
+  const hood = fabricMesh(new THREE.SphereGeometry(1, 22, 12, Math.PI, Math.PI, Math.PI * .15, Math.PI * .7), new THREE.Vector3(.15 * m, .085 * m, .1 * m), 'knit', [color], m); // back half of a squashed sphere: a hood lying on the shoulders
+  out.push(['spine_03', hood, new THREE.Matrix4().makeTranslation(neck.x, neck.y - .015 * m, Math.min(neck.z, sp.z) - .05 * m)]);
+  const cord = new THREE.MeshStandardMaterial({color: 0xe9e4d8, roughness: .8}), aglet = new THREE.MeshStandardMaterial({color: 0xbfc3c7, metalness: .8, roughness: .3});
+  for (const sx of [-1, 1]) {
+    const g = new THREE.Group(), c = new THREE.Mesh(new THREE.CylinderGeometry(.0035 * m, .0035 * m, .17 * m, 6), cord); c.position.y = -.085 * m; g.add(c);
+    const tip = new THREE.Mesh(new THREE.CylinderGeometry(.0045 * m, .0045 * m, .02 * m, 6), aglet); tip.position.y = -.17 * m; g.add(tip);
+    out.push(['spine_03', g, new THREE.Matrix4().makeTranslation(neck.x + sx * .035 * m, neck.y - .03 * m, neck.z + .07 * m)]);
+  }
+  return out;
+}
+
+// ---- dress a person. look.outfit: {top, bottom, feet, hat}; colours from the look.
+export function dress(model, bones, A, look, rebindFn, shadows) {
+  const o = look.outfit || {}, m = A.m, kinds = [], meshes = [];
+  const top = TOPS[o.top] ? o.top : 'hoodie', bottom = BOTTOMS[o.bottom] ? o.bottom : 'jeans', feet = FEET[o.feet] ? o.feet : 'sneakers';
+  const C = c => new THREE.Color(c), dark = (c, k) => C(c).multiplyScalar(k);
+  const topC = look.hoodie ?? 0x2f6f5e, botC = look.jeans ?? 0x33455e, shoeC = look.shoe ?? 0x1f1f22;
+  const palettes = {
+    top: [topC, top === 'tee' ? dark(topC, .85) : dark(topC, .78), 0xc9ccd1, dark(topC, .55), 0xeeeeee, 0xd4af37, 0x2a1c12, top === 'uniform' ? 0xb98a2e : C(look.accent ?? 0xf2f0ea)],
+    bottom: [botC, dark(botC, .8), 0xb08d57, bottom === 'jeans' ? C(0xa4824f).lerp(C(botC), .35) : dark(botC, .6), 0xeeeeee, 0xd4af37, bottom === 'slacks' ? 0x0b0b0c : 0x3b2616, bottom === 'slacks' ? 0x7a6a3a : dark(botC, .7)],
+    feet: [shoeC, dark(shoeC, .7), 0xc9ccd1, feet === 'sneakers' ? 0xf2f0ea : dark(shoeC, .6), look.sole ?? (feet === 'sneakers' ? 0xf2f0ea : 0x1a1410), 0xd4af37, 0x2a1c12, 0xffffff]};
+  for (const [kind, design, pal] of [[bottom, BOTTOMS[bottom], palettes.bottom], [top, TOPS[top], palettes.top], [feet, FEET[feet], palettes.feet]]) {
+    const {geo} = garmentGeometry(A, kind, design); kinds.push(kind);
+    const mesh = rebindFn({...A.src, geometry: geo}, bones, fabricMaterial(design.pattern, pal, m), shadows); mesh.name = 'garment:' + kind; meshes.push(mesh); model.add(mesh);
+  }
+  if (TOPS[top].hood && !o.hat) for (const [b, mesh, at] of hoodMeshes(A, topC, m)) { mesh.castShadow = shadows; attach(model, bones, A, b, mesh, at); }
+  else if (TOPS[top].strings) for (const [b, mesh, at] of hoodMeshes(A, topC, m).slice(1)) attach(model, bones, A, b, mesh, at);
+  if (o.hat) for (const [mesh, at] of hatMeshes(o.hat, A, {hat: look.hat ?? 0x2b2b30})) { mesh.traverse(x => { if (x.isMesh) x.castShadow = shadows; }); attach(model, bones, A, 'Head', mesh, at); }
+  return {body: bodyUnder(A, kinds), meshes};
+}

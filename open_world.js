@@ -89,6 +89,13 @@ function pedModel(i) {
   const look = {hoodie: PED_COLORS[i % PED_COLORS.length], jeans: PANTS[(i * 5) % PANTS.length], skin: SKINS[(i * 7) % SKINS.length],
     hair: HAIRS[(i * 3) % HAIRS.length], shoe: 0x1d1d1f, sole: i % 3 ? 0x2a2a2a : 0xeeeeee, female: i % 2 === 1, beard: i % 5 === 2};
   look.hairStyle = (look.female ? HAIR_STYLES.female : HAIR_STYLES.male)[(i >> 1) % (look.female ? 3 : 2)];
+  // Clothes (wardrobe.js): fall in Rochester, so mostly hoodies, sweaters and puffers; jeans or chinos; sneakers or boots.
+  const TOPS = ['hoodie', 'crew', 'puffer', 'hoodie', 'tee', 'crew', 'puffer'], r = (i * 2654435761 >>> 0) / 4294967296;
+  look.outfit = {top: TOPS[(i * 3 + (i >> 2)) % TOPS.length], bottom: (i * 7) % 3 === 2 ? 'chinos' : 'jeans', feet: r < .35 ? 'boots' : 'sneakers', hat: r > .82 ? 'beanie' : r > .74 ? 'cap' : null};
+  if (look.outfit.top === 'puffer') look.hoodie = [0x1d1f24, 0x7a1f1f, 0x2d4a3e, 0xc9a227, 0x2a3f66, 0x4b3b5c][i % 6];
+  if (look.outfit.bottom === 'chinos') look.jeans = [0x8a7a5c, 0x3c3f36, 0x5a4632, 0x2b2b2e][i % 4];
+  look.shoe = look.outfit.feet === 'boots' ? [0x5a3a22, 0x2a1d14, 0x1a1a1c][i % 3] : [0x1d1d1f, 0xe8e6e1, 0x3a4a63, 0x7a1f1f][i % 4];
+  look.hat = [0x2b2b30, 0x7a1f1f, 0x2d4a3e, 0xc9a227, 0x1f3352][i % 5]; look.accent = [0xf2c46d, 0xe8e6e1, 0xd62828, 0x8ecae6][i % 4];
   const s = (look.female ? .9 : .95) + (i * 37 % 13) / 100; // heights vary about 1.6-1.9 m
   if (humanoidReady()) { // skinned humanoid with real clips (humanoid.js) when downloaded
     const rig = makeSkinned(look, {height: 1.78 * s, shadows: false}), g = new THREE.Group(); g.add(rig.root);
@@ -101,7 +108,8 @@ function pedModel(i) {
 }
 // Police officers: the same rig in a navy uniform (generic, no real department's insignia).
 function officerModel(i) {
-  const look = {hoodie: 0x1b2a4a, jeans: 0x172238, skin: SKINS[(i * 5) % SKINS.length], hair: HAIRS[(i * 3) % HAIRS.length], shoe: 0x0d0d0f, sole: 0x111111, female: i % 3 === 1, beard: false};
+  const look = {hoodie: 0x1b2a4a, jeans: 0x172238, skin: SKINS[(i * 5) % SKINS.length], hair: HAIRS[(i * 3) % HAIRS.length], shoe: 0x0d0d0f, sole: 0x111111, female: i % 3 === 1, beard: false,
+    outfit: {top: 'uniform', bottom: 'slacks', feet: 'boots', hat: 'police'}};
   look.hairStyle = (look.female ? HAIR_STYLES.female : HAIR_STYLES.male)[0];
   if (humanoidReady()) { const rig = makeSkinned(look, {height: 1.8, shadows: false}), g = new THREE.Group(); g.add(rig.root); g.userData.anim = new ClipAnimator(rig, {seed: i * 2.3}); return g; }
   const rig = makeHuman(look, {shadows: false, detail: false}); rig.root.userData.anim = new Animator(rig, {seed: i * 2.3, walk: 1.4, run: 5}); return rig.root;

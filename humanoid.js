@@ -14,6 +14,7 @@
 // swimming; aiming; a short hit reaction when running into something.
 import * as THREE from '/vendor/three.module.min.js';
 import {GLTFLoader, SkeletonUtils} from '/vendor/three_addons.js';
+import {analyseBody, dress} from '/wardrobe.js';
 
 let base = null, people = null;
 const NATIVE = {Walk_Loop: 1.45, Jog_Fwd_Loop: 3.5, Sprint_Loop: 6.2}; // m/s each loop is authored for (estimated)
@@ -66,9 +67,9 @@ async function loadPeople(urls) {
   const sex = (bodyName, outfitName) => {
     const body = g[bodyName].scene, outfit = g[outfitName].scene;
     const height = new THREE.Box3().setFromObject(body).getSize(new THREE.Vector3()).y;
-    const parts = [];
+    const parts = []; let bodySrc = null;
     body.traverse(o => { if (!o.isSkinnedMesh) return;
-      const isBody = /Superhero|SuperHero/i.test(o.material.name);
+      const isBody = /Superhero|SuperHero/i.test(o.material.name); if (isBody) bodySrc = skinSource(o, o.geometry);
       parts.push({...skinSource(o, isBody ? headOnly(o) : o.geometry), role: isBody ? 'skin' : /Eyes/i.test(o.material.name) ? 'eyes' : 'brows'}); });
     const dress = [];
     outfit.traverse(o => { if (o.isSkinnedMesh) dress.push(o); });
@@ -82,7 +83,8 @@ async function loadPeople(urls) {
       }
       clips[c.name] = new THREE.AnimationClip(c.name, c.duration, tracks);
     }
-    return {outfit, parts, dress, height, clips};
+    let wardrobe = null; try { if (bodySrc) wardrobe = analyseBody(bodySrc); } catch (e) { console.warn('Wardrobe unavailable, using the pack outfit', e); }
+    return {outfit, parts, dress, height, clips, bodySrc, wardrobe};
   };
   const hair = {};
   for (const h of [...HAIR.male, ...HAIR.female, 'Hair_Beard']) { const list = []; g[h].scene.traverse(o => { if (o.isSkinnedMesh) list.push(skinSource(o, o.geometry)); }); hair[h] = list; }
@@ -159,14 +161,23 @@ function composePerson(look, {height, shadows}) {
   const s = look.female ? people.female : people.male;
   const model = SkeletonUtils.clone(s.outfit), bones = {};
   model.traverse(o => { if (o.isBone) bones[o.name] = o; });
-  model.traverse(o => {
-    if (!o.isSkinnedMesh) return;
+  // Our own clothes (wardrobe.js) when the body could be analysed; otherwise the pack's outfit, recoloured.
+  const own = s.wardrobe && look.outfit !== false;
+  const packMeshes = []; model.traverse(o => { if (o.isSkinnedMesh) packMeshes.push(o); });
+  if (own) for (const o of packMeshes) o.parent.remove(o);
+  else for (const o of packMeshes) {
     o.castShadow = shadows; o.receiveShadow = true; o.frustumCulled = false;
     const src = s.dress.find(d => d.name === o.name && d.material.name === o.material.name), t = src?.userData.tint;
     o.material = t ? tinted(o.material, look[t.use] ?? 0x1d1d1f, t.mode, t.ref) : Object.assign(o.material.clone(), {metalness: 0});
-  });
-  for (const p of s.parts) model.add(rebind(p, bones, p.role === 'skin' ? tinted(p.material, look.skin, 0, p.ref) : p.role === 'brows' ? tinted(p.material, look.hair, 0, p.ref) : p.material, shadows && p.role === 'skin'));
-  const styles = look.female ? HAIR.female : HAIR.male, style = people.hair[look.hairStyle] ? look.hairStyle : styles[0];
+  }
+  const skinPart = s.parts.find(p => p.role === 'skin');
+  if (own) {
+    const d = dress(model, bones, s.wardrobe, look, rebind, shadows);
+    model.add(rebind({...s.bodySrc, geometry: d.body}, bones, tinted(skinPart.material, look.skin, 0, skinPart.ref), shadows));
+  }
+  for (const p of s.parts) if (!(own && p.role === 'skin')) model.add(rebind(p, bones, p.role === 'skin' ? tinted(p.material, look.skin, 0, p.ref) : p.role === 'brows' ? tinted(p.material, look.hair, 0, p.ref) : p.material, shadows && p.role === 'skin'));
+  const styles = look.female ? HAIR.female : HAIR.male;
+  const style = own && look.outfit?.hat ? (look.female ? 'Hair_BuzzedFemale' : 'Hair_Buzzed') : people.hair[look.hairStyle] ? look.hairStyle : styles[0];
   const hairMat = new THREE.MeshStandardMaterial({color: look.hair, roughness: .62, metalness: 0, side: THREE.DoubleSide});
   for (const h of [style, ...(look.beard && !look.female ? ['Hair_Beard'] : [])]) for (const p of people.hair[h] || []) model.add(rebind(p, bones, hairMat, shadows));
   model.rotation.y = Math.PI; // glTF faces +z; the game's characters face local -z
@@ -211,6 +222,11 @@ export class ClipAnimator {
     // Bones for the procedural layer (look-at, lean): names from the Unreal-style skeleton or the older rig.
     const find = re => { let b = null; rig.model?.traverse(o => { if (!b && o.isBone && re.test(o.name)) b = o; }); return b; };
     this.bones = {head: find(/^(Head|DEF-head|head)$/), neck: find(/^(neck_01|DEF-neck|neck)$/), spine: find(/^(spine_02|DEF-spine\.002|spine_01|spine)$/)};
+    // Relaxed-body layer: the library's idle and walk hold clenched fists and arms out from the body; at
+    // calm speeds the fingers ease back toward their rest pose, the arms settle in, and the chest breathes.
+    this.fingers = []; rig.model?.traverse(o => { if (o.isBone && /^(index|middle|ring|pinky)_0[123]_[lr]$|^thumb_0[23]_[lr]$/.test(o.name)) this.fingers.push([o, o.quaternion.clone()]); });
+    this.arms = ['l', 'r'].map(s => find(new RegExp(`^upperarm_${s}$`))); this.chest = find(/^spine_03$/); this.thighs = ['l', 'r'].map(s => find(new RegExp(`^thigh_${s}$`))); this.clav = ['l', 'r'].map(s => find(new RegExp(`^clavicle_${s}$`)));
+    this.calm = 1; this.breath = (seed * .61) % 1;
     this.lookYaw = 0; this.lookPitch = 0; this.lean = 0; this.wasAction = null;
     this.phase = (seed * .37) % 1; this.air = 0; this.wasGrounded = true; this.minVz = 0; this.shot = null; this.shotT = 0; this.wasBlocked = false;
     this.a.Idle_Loop?.setEffectiveWeight(1);
@@ -289,6 +305,20 @@ export class ClipAnimator {
     this.lookYaw += (yaw - this.lookYaw) * k; this.lookPitch += (pitch - this.lookPitch) * k;
     const leanT = free && (o.speed || 0) > 1 ? Math.max(-.22, Math.min(.22, -(o.turnRate || 0) * (o.speed || 0) * .03)) : 0;
     this.lean += (leanT - this.lean) * (1 - Math.exp(-dt * 6));
+    // Calm: idle and walking (not jogging, fighting, aiming, driving or in a scripted move).
+    const calmT = free && !o.aiming && !o.driving && !o.sitting && !o.crouch && !this.shot && (o.speed || 0) < 2.2 && this.air < .1 ? 1 : 0;
+    this.calm += (calmT - this.calm) * (1 - Math.exp(-dt * 5)); this.breath = (this.breath + dt / 4.2) % 1;
+    if (this.calm > .01) {
+      const c = this.calm, idle = c * (this.w.Idle_Loop ?? 0);
+      for (const [b, rest] of this.fingers) b.quaternion.slerp(rest, .6 * c);
+      // Arms in toward the sides (bone-local roll found from the arm's direction, so it suits either side).
+      for (const [k, arm] of this.arms.entries()) if (arm) arm.rotateOnAxis(new THREE.Vector3(0, 0, 1), (k ? 1 : -1) * .1 * idle);
+      // The library idle stands wide like a boxer; bring the feet in under the hips.
+      for (const [k, th] of this.thighs.entries()) if (th) th.rotateOnAxis(new THREE.Vector3(0, 0, 1), (k ? -1 : 1) * .09 * idle);
+      const br = Math.sin(this.breath * Math.PI * 2);
+      if (this.chest) this.chest.rotateX(-.018 * br * idle);
+      for (const [k, cl] of this.clav.entries()) if (cl) cl.rotateOnAxis(new THREE.Vector3(0, 0, 1), (k ? 1 : -1) * .012 * br * idle);
+    }
     if (Math.abs(this.lookYaw) + Math.abs(this.lookPitch) + Math.abs(this.lean) < 1e-3) return;
     this.rig.root.parent.updateMatrixWorld(true);
     const up = new THREE.Vector3(0, 1, 0), turn = (bone, axis, angle) => {
