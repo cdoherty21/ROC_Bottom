@@ -2,7 +2,8 @@
 // World coordinates are metres east (x) / north (y) of the ROC origin; Three.js uses x east, y up, z south.
 import * as THREE from '/vendor/three.module.min.js';
 import {decodeHDR} from '/roc_hdr.js';
-import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, lookKey, AUTO_LOOKS} from '/reference_looks.js';
+import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, paintMask, lookKey, AUTO_LOOKS} from '/reference_looks.js';
+import {applyFacadeFx, disableFacadeFx, FX} from '/facade_fx.js';
 import {SharedWorld} from '/shared3d.js';
 import * as Water from '/water3d.js';
 
@@ -82,22 +83,30 @@ new ResizeObserver(resize).observe(canvas);
 function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909)) >>> 0) / 4294967296; }
 function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h >>> 0; }
 
+// The window mask painted alongside each facade (white glass, grey blinds) drives facade_fx.js.
+function maskTexture(m) {
+  const t = new THREE.CanvasTexture(m); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = anisotropy; return t;
+}
 function facadeTexture(style, masonry = null) {
   const c = document.createElement('canvas'); c.width = c.height = LOOKS[style] ? (LOOKS[style].res || 1024) : masonry ? 512 : 256;
   const g = c.getContext('2d'), r = rng(hash(style));
+  const m = document.createElement('canvas'); m.width = m.height = c.width; const mg = m.getContext('2d');
+  mg.fillStyle = '#000'; mg.fillRect(0, 0, m.width, m.height);
   if (LOOKS[style]) { // hand-matched look (original painting, not photographic): TILE x TILE varied cells
-    g.scale(c.width / (128 * TILE), c.height / (128 * TILE)); paintTile(style, g, r);
+    g.scale(c.width / (128 * TILE), c.height / (128 * TILE)); paintMask(mg); paintTile(style, g, r); paintMask(null);
     const t = new THREE.CanvasTexture(c);
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy;
+    t.userData.mask = maskTexture(m);
     return t;
   }
+  mg.scale(m.width / 128, m.height / 128); mg.fillStyle = '#fff';
   g.scale(c.width/128, c.height/128);
   const background = color => { g.fillStyle=color; g.fillRect(0,0,128,128); if(masonry) g.drawImage(masonry,0,0,128,128); };
   const fill = (col, x, y, w, h) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
   const noise = (base, amp, n = 900) => { for (let i = 0; i < n; i++) { const v = (r() - 0.5) * amp; g.fillStyle = `rgba(${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${Math.abs(v)})`; g.fillRect(r() * 128, r() * 128, 2, 2); } };
   if (style === 'glass') {
     const grd = g.createLinearGradient(0, 0, 0, 128); grd.addColorStop(0, '#7f97ad'); grd.addColorStop(1, '#4b6175');
-    fill(grd, 0, 0, 128, 128); fill('#a9b6bf', 0, 0, 128, 6); fill('#a9b6bf', 0, 0, 5, 128); fill('#6b7c88', 62, 0, 3, 128);
+    fill(grd, 0, 0, 128, 128); fill('#a9b6bf', 0, 0, 128, 6); fill('#a9b6bf', 0, 0, 5, 128); fill('#6b7c88', 62, 0, 3, 128); mg.fillRect(5, 6, 123, 122);
   } else if (style === 'concrete') {
     background('#b9b5ab'); if(!masonry) noise('#000', 0.08); fill('#3b4652', 14, 30, 100, 64); fill('#8b949b', 14, 30, 100, 4); fill('#a8a49a', 0, 108, 128, 20);
   } else if (style === 'stone') {
@@ -116,7 +125,7 @@ function facadeTexture(style, masonry = null) {
     const [x,y,w,h] = windows[style];
     const glass = g.createLinearGradient(x,y,x+w,y+h);
     glass.addColorStop(0, '#81939d'); glass.addColorStop(0.45, '#43545c'); glass.addColorStop(1, '#26313a');
-    fill(glass,x,y,w,h);
+    fill(glass,x,y,w,h); mg.fillRect(x,y,w,h);
     fill('rgba(220,230,228,.22)',x+2,y+2,w-4,2);
     fill('rgba(15,22,27,.55)',x+w/2-1,y,3,h);
     fill('rgba(15,22,27,.45)',x,y+h*.65,w,2);
@@ -124,6 +133,7 @@ function facadeTexture(style, masonry = null) {
   }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy;
+  t.userData.mask = maskTexture(m);
   return t;
 }
 const STYLES = ['glass', 'concrete', 'stone', 'brick', 'house', ...Object.keys(LOOKS)];
@@ -132,6 +142,16 @@ const BAY = {glass: [3.0, 3.8], concrete: [4.0, 3.8], stone: [3.6, 4.0], brick: 
 const FACADE = Object.fromEntries(STYLES.map(s => [s, new THREE.MeshStandardMaterial({
   map: facadeTexture(s), vertexColors: true,
   roughness: LOOKS[s]?.roughness ?? (s === 'glass' ? 0.25 : 0.9), metalness: LOOKS[s]?.metalness ?? (s === 'glass' ? 0.35 : 0.0)})]));
+// Deep windows, invented rooms behind the glass and sky reflections (facade_fx.js); off in Low quality.
+function facadeFx(s) {
+  const tile = LOOKS[s] ? TILE : 1, mat = FACADE[s], curtain = (mat.metalness || 0) > .2;
+  applyFacadeFx(mat, {mask: mat.map.userData.mask, cell: [BAY[s][0] / tile, BAY[s][1] / tile], tile, f0: curtain ? .12 : .05, reflect: curtain ? 1.1 : .9});
+  // Glass is drawn by the shader; the old "metal" tint only made it murky.
+  if (curtain) { mat.metalness = .05; mat.roughness = .5; }
+  // Relief from the painting itself: darker bricks stand proud of lighter mortar, sills and lintels catch light.
+  if (!curtain && !LOOKS[s]?.photo) { mat.bumpMap = mat.map; mat.bumpScale = -1.2; }
+}
+if (!LOW) for (const s of STYLES) facadeFx(s);
 // Building looks chosen in the in-game inspector (I) are kept in this browser until committed
 // to reference_looks.js. An empty string means "automatic" and overrides a committed look.
 const LOCAL_LOOKS = 'roc.buildingLooks.v1';
@@ -218,6 +238,10 @@ function insetRing(r, d) {
   const inner = make(1);
   return Math.abs(ringArea(inner)) < Math.abs(ringArea(r)) ? inner : make(-1);
 }
+// Roof edges and rooftop equipment (estimated: LiDAR roofs are flat tiers, these are typical, not surveyed).
+const PARAPET = new THREE.MeshStandardMaterial({color: 0xb9b3a7, roughness: .9, vertexColors: true, side: THREE.DoubleSide});
+const ROOFTOP = new THREE.MeshStandardMaterial({color: 0x9da1a2, roughness: .55, metalness: .25});
+const rooftopGeo = new THREE.BoxGeometry(1, 1, 1); rooftopGeo.translate(0, .5, 0);
 const CROWN = new THREE.MeshStandardMaterial({map:foliageTexture(),color:0xffffff,roughness:.92,alphaTest:.45,side:THREE.DoubleSide});
 const crownGeo = new THREE.PlaneGeometry(2,2), trunkGeo = new THREE.CylinderGeometry(0.12, 0.18, 1, 8);
 trunkGeo.translate(0, 0.5, 0);
@@ -343,7 +367,7 @@ async function loadPhotoLooks() {
     try {
       const t = await loader.loadAsync('/api/facade/tile?name=' + encodeURIComponent(l.photo));
       t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy;
-      FACADE[k].map.dispose(); FACADE[k].map = t; FACADE[k].needsUpdate = true; photoLooks++;
+      FACADE[k].map.dispose(); FACADE[k].map = t; FACADE[k].needsUpdate = true; disableFacadeFx(FACADE[k]); photoLooks++;
       // photoCells: [bays, storeys] the photo spans (default TILE x TILE, like the painted canvas).
       if (l.photoCells) BAY[k] = [l.bay[0] * l.photoCells[0], l.bay[1] * l.photoCells[1]];
     } catch { /* no local tile: keep the painted fallback */ }
@@ -370,6 +394,7 @@ async function loadPhotographicMaterials() {
       const photo=await get(role,'color');
       if(!photo)return;
       FACADE[role].map.dispose();FACADE[role].map=facadeTexture(role,photo.image);photo.dispose();
+      if(FACADE[role].userData.fx)FACADE[role].userData.fx.fxMask.value=FACADE[role].map.userData.mask;
       FACADE[role].needsUpdate=true;genericMaterials++;
     })
   ]);
@@ -618,7 +643,7 @@ function buildChunk(id, features, d, streets) {
   Water.register(id, hydro); Water.registerBridges(hydro);
   // Buildings: walls owned by the chunk containing each edge midpoint; roofs clipped to the chunk square.
   const walls = Object.fromEntries(STYLES.map(s => [s, new Builder()])), roofs = new Builder(), colliders = [];
-  const soffits = new Builder(), lobbyFloors = new Builder(), columns = [];
+  const soffits = new Builder(), lobbyFloors = new Builder(), columns = [], parapets = new Builder(), units = [];
   let handMatched = 0;
   const heights = d.data?.heights || {};
   const exportedIds = new Set(d.game?.ids || []);
@@ -662,6 +687,18 @@ function buildChunk(id, features, d, streets) {
     // Split long walls on tiered buildings so the part under a tower and the part under a wing get their own look.
     const edgeRings = tiers && higherParts.length ? rs.map(r => densifyRing(r, 4)) : rs;
     const recess = !exported && ground?.recess && split > base + 2 ? ground.recess : 0;
+    const parapet = !LOW && !exported && f._downtown && top - base > 7;
+    // Rooftop equipment: air handlers, vents and stair or elevator bulkheads on bigger flat roofs (estimated).
+    if (parapet && rs[0] && insideRing((rs[0][0][0] + rs[0][1][0]) / 2, (rs[0][0][1] + rs[0][1][1]) / 2, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]])) {
+      const area = Math.abs(ringArea(rs[0])), rr = rng(hash(f.id + ':' + top.toFixed(1))), [bx0, by0, bx1, by1] = bbox(rs[0]);
+      const n = Math.min(6, Math.floor(area / 300));
+      for (let k = 0, tries = 0; k < n && tries < 40; tries++) {
+        const w = 1.6 + rr() * 3.4, dpt = 1.4 + rr() * 2.6, hgt = k === 0 && area > 900 ? 3.2 : .9 + rr() * 1.6;
+        const x = bx0 + rr() * (bx1 - bx0), y = by0 + rr() * (by1 - by0);
+        if (!insideRing(x, y, rs[0]) || ringDistance(x, y, rs[0]) < Math.max(w, dpt) * .6 + 1) continue;
+        units.push([x, y, top, w, dpt, hgt, rr() * Math.PI]); k++;
+      }
+    }
     const walkRings = []; // a recessed lobby lets the player walk under the overhang, up to the inset glass
     for (const r of edgeRings) {
       let run = 0;
@@ -682,6 +719,16 @@ function buildChunk(id, features, d, streets) {
             const [p, q] = recess && s === ground.style ? [inner[i], inner[(i + 1) % r.length]] : [a, b];
             walls[s].tri(V(p[0], p[1], lo), V(q[0], q[1], lo), V(q[0], q[1], hi), nrm, [u0, v0], [u1, v0], [u1, v1], col);
             walls[s].tri(V(p[0], p[1], lo), V(q[0], q[1], hi), V(p[0], p[1], hi), nrm, [u0, v0], [u1, v1], [u0, v1], col);
+          }
+          if (parapet && !covered) { // a low wall around the flat roof
+            const nx = nrm[0], ny = -nrm[2], ia = [a[0] - nx * .3, a[1] - ny * .3], ib = [b[0] - nx * .3, b[1] - ny * .3], t1 = top + .95, up = [0, 1, 0], z = [0, 0];
+            parapets.tri(V(a[0], a[1], top - .05), V(b[0], b[1], top - .05), V(b[0], b[1], t1), nrm, z, z, z, col);
+            parapets.tri(V(a[0], a[1], top - .05), V(b[0], b[1], t1), V(a[0], a[1], t1), nrm, z, z, z, col);
+            const inn = [-nrm[0], 0, -nrm[2]];
+            parapets.tri(V(ib[0], ib[1], top), V(ia[0], ia[1], top), V(ia[0], ia[1], t1), inn, z, z, z, col);
+            parapets.tri(V(ib[0], ib[1], top), V(ia[0], ia[1], t1), V(ib[0], ib[1], t1), inn, z, z, z, col);
+            parapets.tri(V(a[0], a[1], t1), V(b[0], b[1], t1), V(ib[0], ib[1], t1), up, z, z, z, col);
+            parapets.tri(V(a[0], a[1], t1), V(ib[0], ib[1], t1), V(ia[0], ia[1], t1), up, z, z, z, col);
           }
           if (recess) { // ceiling under the overhang, a fascia at its edge, paving and columns at the old wall line
             const ia = inner[i], ib = inner[(i + 1) % r.length], down = [0, -1, 0], up = [0, 1, 0], z = [0, 0];
@@ -712,6 +759,12 @@ function buildChunk(id, features, d, streets) {
   }
   for (const s of STYLES) add(walls[s].geometry(), FACADE[s], !LOW, true);
   add(soffits.geometry(), SOFFIT, true, true); add(lobbyFloors.geometry(), LOBBY_FLOOR, false, true);
+  add(parapets.geometry(), PARAPET, !LOW, true);
+  if (units.length) {
+    const mesh = new THREE.InstancedMesh(rooftopGeo, ROOFTOP, units.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), upv = new THREE.Vector3(0, 1, 0);
+    units.forEach(([x, y, top, w, dpt, hgt, ang], i) => { m.compose(new THREE.Vector3(x, top, -y), q.setFromAxisAngle(upv, ang), new THREE.Vector3(w, hgt, dpt)); mesh.setMatrixAt(i, m); });
+    mesh.castShadow = true; mesh.receiveShadow = true; mesh.computeBoundingSphere(); group.add(mesh);
+  }
   // Columns / stone piers in front of recessed ground floors, one instanced mesh per pier colour and shape.
   const columnSets = new Map();
   for (const c of columns) { const k = (c[4] || '') + '|' + (c[5] || ''); if (!columnSets.has(k)) columnSets.set(k, []); columnSets.get(k).push(c); }

@@ -15,6 +15,10 @@
 
 export const TILE = 4;
 let cell = {blind: 0, sheen: 0};
+// Window mask (facade_fx.js): while set, every glass() pane is also painted into this context, white for
+// clear glass and grey where a blind is lowered, with the same transform as the colour painting.
+let maskCtx = null;
+export function paintMask(ctx) { maskCtx = ctx; }
 
 const brickCourses = (g, r, base, hue = 10) => {
   g.fillStyle = base; g.fillRect(0, 0, 128, 128);
@@ -50,6 +54,10 @@ const glass = (g, x, y, w, h, top = '#7d8f99', mid = '#3c4b54', end = '#1f2930')
     g.fillStyle = 'rgba(60,55,48,.35)'; g.fillRect(x, y + bh - 1, w, 1);
   }
   g.fillStyle = 'rgba(230,236,238,.18)'; g.fillRect(x + 1, y + 1, w - 2, 2);
+  if (maskCtx) {
+    maskCtx.setTransform(g.getTransform()); maskCtx.fillStyle = '#fff'; maskCtx.fillRect(x, y, w, h);
+    if (cell.blind) { maskCtx.fillStyle = '#808080'; maskCtx.fillRect(x, y, w, h * cell.blind); }
+  }
 };
 
 // Paint TILE x TILE cells of a look; ctx units are 128 per cell.
