@@ -26,7 +26,7 @@ function spring(s, target, time, dt) {
 const S = (x = 0) => ({x, v: 0});
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-export const CONNOR = {name: 'Connor', hoodie: 0x2f6f5e, jeans: 0x33455e, skin: 0xd9a682, hair: 0x4a3222, shoe: 0x1f1f22, sole: 0xf2f0ea};
+export const CONNOR = {name: 'Connor', hoodie: 0x2f6f5e, jeans: 0x33455e, skin: 0xd9a682, hair: 0x4a3222, shoe: 0x1f1f22, sole: 0xf2f0ea, hairStyle: 'Hair_SimpleParted'};
 
 // Build a jointed human. Forward is local -z, right is +x, up is +y (the root is turned to face the heading).
 export function makeHuman(look = CONNOR, {shadows = true, detail = true} = {}) {

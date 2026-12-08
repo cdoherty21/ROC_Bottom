@@ -52,6 +52,7 @@ STATIC = {"/play3d":("play3d.html","text/html; charset=utf-8"),"/play3d.js":("pl
           "/vendor/three.module.min.js":("vendor/three.module.min.js","application/javascript; charset=utf-8"),
           "/tree3d.js":("tree3d.js","application/javascript; charset=utf-8"),
           "/wet_reflect.js":("wet_reflect.js","application/javascript; charset=utf-8"),
+          "/car_kit.js":("car_kit.js","application/javascript; charset=utf-8"),
           "/humanoid.js":("humanoid.js","application/javascript; charset=utf-8"),
           "/props3d.js":("props3d.js","application/javascript; charset=utf-8"),
           "/vendor/three_addons.js":("vendor/three_addons.js","application/javascript; charset=utf-8"),
@@ -100,7 +101,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'")
+        self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' blob:; img-src 'self' blob: data:; form-action 'self'; frame-ancestors 'none'")
         self.end_headers()
         self.wfile.write(data)
 
@@ -342,7 +343,7 @@ class Handler(BaseHTTPRequestHandler):
                 parts = path[len("/api/prop/"):].split("/", 1)
                 file = world_props.path_for(parts[0], parts[1]) if len(parts) == 2 else None
                 if not file or not file.is_file(): return self.send_data({"error": "Prop not downloaded"}, 404)
-                mime = {"gltf": "model/gltf+json", "bin": "application/octet-stream", "jpg": "image/jpeg", "png": "image/png"}[file.suffix[1:]]
+                mime = {"gltf": "model/gltf+json", "bin": "application/octet-stream", "jpg": "image/jpeg", "png": "image/png", "glb": "model/gltf-binary"}[file.suffix[1:]]
                 return self.send_data(file.read_bytes(), mime=mime)
             if path == "/api/detail/ortho":
                 cid=parse_qs(urlsplit(self.path).query).get("id",[""])[0]

@@ -17,6 +17,7 @@ import {loadProps, hasProp, placeProps as placeScanned} from '/props3d.js';
 import {plantTrees, leafLitter} from '/tree3d.js';
 import {addPuddles, updateReflection} from '/wet_reflect.js';
 import {loadHumanoid, humanoidReady, makeSkinned, ClipAnimator} from '/humanoid.js';
+import {loadCarKit} from '/car_kit.js';
 import {makeHuman, Animator, CONNOR} from '/connor.js';
 
 const $ = id => document.getElementById(id);
@@ -1347,7 +1348,7 @@ async function start() {
   if (!detail) offerDetail();
   fetch('/api/world-regions').then(r => r.ok ? r.json() : null).then(data => { if (data && window.RegionMap) {regionMap = new window.RegionMap(data);gps.map=regionMap;} else $('minimap').hidden = true; }).catch(() => { $('minimap').hidden = true; });
   await loadBuild(d);
-  await Promise.all([loadPhotographicMaterials(),loadUrbanLighting(),loadPhotoLooks(),loadProps(),loadHumanoid().then(upgradeHero),
+  await Promise.all([loadPhotographicMaterials(),loadUrbanLighting(),loadPhotoLooks(),loadProps(),loadCarKit(),loadHumanoid().then(upgradeHero),
     fetch('/api/massing?snapshot='+encodeURIComponent(world.id)).then(r=>r.ok?r.json():null).then(m=>{MASSING=m?.buildings||{};}).catch(()=>{})]);
   // Gameplay spots (the player's car, mission stands, the transit center) stay free of parked cars.
   const gameplayData = await fetch('/gameplay.json').then(r => r.ok ? r.json() : null).catch(() => null);

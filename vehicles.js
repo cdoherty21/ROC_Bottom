@@ -1,6 +1,7 @@
 // Vehicles: original low-poly models with smooth side profiles (extruded silhouettes, bevelled),
 // glass, lights, chrome and rims. Names are parody; no real makes, models or badges.
 import * as THREE from '/vendor/three.module.min.js';
+import {kitCar} from '/car_kit.js';
 
 const M = {};
 const mat = (key, make) => M[key] || (M[key] = make());
@@ -89,8 +90,15 @@ export const KINDS = {
 };
 export const TRAFFIC_MIX = ['sedan', 'sedan', 'hatch', 'suv', 'suv', 'pickup', 'taxi', 'van', 'sedan', 'hatch'];
 
-export function vehicleModel(kindId, color) {
-  const k = KINDS[kindId] || KINDS.sedan, g = new THREE.Group(), paint = paintMat(k.color ?? color);
+// variant picks between the kit models for a kind (car_kit.js) when downloaded; procedural otherwise.
+export function vehicleModel(kindId, color, variant = 0) {
+  const k = KINDS[kindId] || KINDS.sedan;
+  const kitted = kitCar(KINDS[kindId] ? kindId : 'sedan', k.color ?? color, k, variant);
+  if (kitted) {
+    if (kindId === 'van') k.extras?.(kitted); // keep the parody livery on the side panels
+    kitted.userData.kind = kindId; kitted.userData.name = k.name; return kitted;
+  }
+  const g = new THREE.Group(), paint = paintMat(k.color ?? color);
   g.add(body(k.profile, k.width, paint));
   const cab = body(k.cabin, k.width - .14, GLASS()); g.add(cab);
   // roof skin over the glasshouse (paint), slightly inset

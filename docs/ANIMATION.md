@@ -1,6 +1,18 @@
 # Character animation (browser build)
 
-**Current (December 8, 2026): skinned humanoid with real animation clips.** `humanoid.js` loads the
+**Current (December 8, 2026): composed realistic characters.** When the character pack is downloaded
+(`world_props.py` `PACKS["quaternius_people"]`, pinned to one commit of a public mirror, MD5-checked),
+`humanoid.js` builds each person from Quaternius' "Universal Base Characters" (CC0: realistic male and
+female body and face), a hair style (and sometimes a beard), and an outfit, all on one 65-bone skeleton:
+the outfit's skeleton drives everything, the head and neck are cut from the base body (triangles skinned
+to `Head`/`neck_01`), eyes, brows and hair are re-bound to it by bone name. The only free outfits in the
+pack are rustic shirt/trousers/boots sets, so their cloth is recoloured per person in the shader (shirt
+takes the look's top colour, trousers the bottom colour, boots the shoe colour; leather keeps its own
+colour; the texture's folds survive as brightness). Clips come from the pack's `UAL1.glb` (same
+skeleton; rotations only, plus the pelvis height scaled to each body), so the same `ClipAnimator` drives
+them. Pedestrians alternate male and female with varied hair, skin, height and clothes.
+
+**Earlier fallback: skinned humanoid with real animation clips.** `humanoid.js` loads the
 "Universal Animation Library" by Quaternius (CC0 1.0: free for commercial use, no attribution required;
 we credit it anyway). ROC Studio downloads it with the photo materials (`world_props.py`, pinned glTF copy).
 Connor and every pedestrian share the one model; clothing colours are painted per body region from the

@@ -1,8 +1,12 @@
-// Skinned humanoid with real animation clips for Connor and pedestrians.
-// Model and clips: "Universal Animation Library" by Quaternius (CC0 1.0), downloaded by ROC Studio
-// (world_props.py). Clothing colours are painted per body region from the skin weights, so every
-// person shares one model and one set of clips. When the library is not downloaded, the game keeps
-// the procedural rig in connor.js.
+// Skinned humanoids with real animation clips for Connor and pedestrians.
+// People: Quaternius "Universal Base Characters" (realistic male and female bodies and faces), their
+// hair and outfit meshes and the "Universal Animation Library" clips, all CC0 1.0 and on one skeleton,
+// downloaded by ROC Studio (world_props.py). Each person is composed at runtime: an outfit, the head
+// and neck cut from a base body (the rest of the body is under the clothes), eyes, brows and a hair
+// style, all bound to the outfit's skeleton. The only free outfits are rustic shirt/trousers/boots
+// sets, so their cloth is recoloured per person (shirt and trousers take the look's colours, leather
+// keeps its own) to read as everyday clothes. Older fallback: the single-mesh animation-library
+// mannequin painted per body region. Without either, the game keeps the procedural rig in connor.js.
 //
 // ClipAnimator blends the clips the way third-person games do (our own blend logic, no clips copied
 // from any game): idle / walk / jog / sprint weighted by speed with their cycles kept in phase and
@@ -11,13 +15,14 @@
 import * as THREE from '/vendor/three.module.min.js';
 import {GLTFLoader, SkeletonUtils} from '/vendor/three_addons.js';
 
-let base = null;
+let base = null, people = null;
 const NATIVE = {Walk_Loop: 1.45, Jog_Fwd_Loop: 3.5, Sprint_Loop: 6.2}; // m/s each loop is authored for (estimated)
 const MODEL_HEIGHT = 1.83;
 
 export async function loadHumanoid() {
   try {
     const m = await (await fetch('/api/props')).json();
+    if (m.people) try { people = await loadPeople(m.people); return true; } catch (e) { console.warn('Character pack failed, trying the mannequin', e); people = null; }
     if (!m.humanoid) return false;
     const gltf = await new GLTFLoader().loadAsync(m.humanoid);
     // In-place locomotion: drop the root's own translation (the game moves the character).
@@ -26,10 +31,11 @@ export async function loadHumanoid() {
     return true;
   } catch (e) { console.warn('Humanoid unavailable, using the procedural rig', e); return false; }
 }
-export const humanoidReady = () => !!base;
+export const humanoidReady = () => !!(people || base);
 
-// look: {hoodie, jeans, skin, hair, shoe} colours (hex), height in metres.
+// look: {hoodie, jeans, skin, hair, shoe} colours (hex), optional female (bool) and hairStyle; height in metres.
 export function makeSkinned(look, {height = 1.78, shadows = true} = {}) {
+  if (people) return composePerson(look, {height, shadows});
   const model = SkeletonUtils.clone(base.scene);
   const colors = {top: new THREE.Color(look.hoodie), legs: new THREE.Color(look.jeans), skin: new THREE.Color(look.skin),
     hair: new THREE.Color(look.hair), shoe: new THREE.Color(look.shoe)};
@@ -42,8 +48,132 @@ export function makeSkinned(look, {height = 1.78, shadows = true} = {}) {
   model.rotation.y = Math.PI; // glTF faces +z; the game's characters face local -z
   const root = new THREE.Group(); root.add(model); root.scale.setScalar(height / MODEL_HEIGHT);
   const mixer = new THREE.AnimationMixer(model);
-  return {root, model, mixer, skinned: true};
+  return {root, model, mixer, skinned: true, clips: base.clips};
 }
+
+// ---------------------------------------------------------------------------------------------------
+// Composed people (Universal Base Characters)
+const HAIR = {male: ['Hair_SimpleParted', 'Hair_Buzzed'], female: ['Hair_Long', 'Hair_Buns', 'Hair_BuzzedFemale']};
+const linLum = c => .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
+const toLin = v => v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4);
+
+async function loadPeople(urls) {
+  const loader = new GLTFLoader(), get = rel => loader.loadAsync(urls[rel]);
+  const files = ['characters/Superhero_Male.glb', 'characters/Superhero_Female.glb', 'outfits/Male_Peasant.glb', 'outfits/Female_Peasant.glb', 'animations/UAL1.glb',
+    ...[...HAIR.male, ...HAIR.female, 'Hair_Beard'].map(h => 'hair/' + h + '.glb')];
+  const g = Object.fromEntries(await Promise.all(files.map(async f => [f.split('/')[1].replace('.glb', ''), await get(f)])));
+  const ual = g.UAL1, ualPelvis = bonePos(ual.scene, 'pelvis');
+  const sex = (bodyName, outfitName) => {
+    const body = g[bodyName].scene, outfit = g[outfitName].scene;
+    const height = new THREE.Box3().setFromObject(body).getSize(new THREE.Vector3()).y;
+    const parts = [];
+    body.traverse(o => { if (!o.isSkinnedMesh) return;
+      const isBody = /Superhero|SuperHero/i.test(o.material.name);
+      parts.push({...skinSource(o, isBody ? headOnly(o) : o.geometry), role: isBody ? 'skin' : /Eyes/i.test(o.material.name) ? 'eyes' : 'brows'}); });
+    const dress = [];
+    outfit.traverse(o => { if (o.isSkinnedMesh) dress.push(o); });
+    // Clips: rotations only (they fit any body on this skeleton) plus the pelvis height scaled to this body.
+    const k = bonePos(outfit, 'pelvis').length() / Math.max(ualPelvis.length(), 1e-6), clips = {};
+    for (const c of ual.animations) {
+      const tracks = [];
+      for (const t of c.tracks) {
+        if (t.name.endsWith('.quaternion') && !t.name.startsWith('root.')) tracks.push(t);
+        else if (t.name === 'pelvis.position') { const t2 = t.clone(); for (let i = 0; i < t2.values.length; i++) t2.values[i] *= k; tracks.push(t2); }
+      }
+      clips[c.name] = new THREE.AnimationClip(c.name, c.duration, tracks);
+    }
+    return {outfit, parts, dress, height, clips};
+  };
+  const hair = {};
+  for (const h of [...HAIR.male, ...HAIR.female, 'Hair_Beard']) { const list = []; g[h].scene.traverse(o => { if (o.isSkinnedMesh) list.push(skinSource(o, o.geometry)); }); hair[h] = list; }
+  const out = {male: sex('Superhero_Male', 'Male_Peasant'), female: sex('Superhero_Female', 'Female_Peasant'), hair};
+  // Tint references: the average cloth / skin brightness each texture is recoloured against.
+  for (const s of [out.male, out.female]) {
+    for (const o of s.dress) o.userData.tint = tintRole(o);
+    for (const p of s.parts) if (p.role !== 'eyes') p.ref = refLum(p.material.map, p.geometry, 0);
+  }
+  return out;
+}
+function bonePos(scene, name) { let v = new THREE.Vector3(); scene.traverse(o => { if (o.isBone && o.name === name) v = o.position.clone(); }); return v; }
+function skinSource(o, geometry) {
+  return {geometry, material: o.material, boneNames: o.skeleton.bones.map(b => b.name), boneInverses: o.skeleton.boneInverses, bindMatrix: o.bindMatrix.clone()};
+}
+// Head and neck of a base body: triangles whose vertices all follow the head or neck bones.
+function headOnly(o) {
+  const g = o.geometry, idx = g.attributes.skinIndex, wt = g.attributes.skinWeight, bones = o.skeleton.bones.map(b => b.name), n = idx.count;
+  const ok = new Uint8Array(n);
+  for (let i = 0; i < n; i++) { let best = 0, bw = -1; for (let k = 0; k < 4; k++) { const w = wt.getComponent(i, k); if (w > bw) { bw = w; best = idx.getComponent(i, k); } } ok[i] = /^(Head|neck_01)$/.test(bones[best]) ? 1 : 0; }
+  const src = g.index ? g.index.array : [...Array(n).keys()], keep = [];
+  for (let t = 0; t < src.length; t += 3) if (ok[src[t]] && ok[src[t + 1]] && ok[src[t + 2]]) keep.push(src[t], src[t + 1], src[t + 2]);
+  const h = g.clone(); h.setIndex(keep); return h;
+}
+// Which colour of the look an outfit mesh takes, and whether only its light cloth (not leather) is recoloured.
+function tintRole(o) {
+  const name = o.name + ' ' + (o.parent?.name || ''), skin = /Regular|Skin/i.test(o.material.name);
+  if (skin) return {use: 'skin', mode: 0, ref: refLum(o.material.map, o.geometry, 0)};
+  const use = /Legs/i.test(name) ? 'jeans' : /Feet/i.test(name) ? 'shoe' : 'hoodie';
+  const mode = /Legs|Feet/i.test(name) || (/Body/i.test(name) && /Female/i.test(name)) ? 0 : 1;
+  return use ? {use, mode, ref: refLum(o.material.map, o.geometry, mode)} : null;
+}
+const LIGHT = .025; // cloth (the shirt) is brighter than this and unsaturated; leather is saturated or darker
+const pixelCache = new Map();
+function refLum(tex, geometry, mode) {
+  const img = tex?.image; if (!img) return .2;
+  let px = pixelCache.get(img);
+  if (!px) { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(img, 0, 0); px = {d: x.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height}; pixelCache.set(img, px); }
+  const uv = geometry.attributes.uv; if (!uv) return .2;
+  const used = geometry.index ? new Set(geometry.index.array) : null;
+  let sum = 0, n = 0;
+  for (let i = 0; i < uv.count; i++) {
+    if (used && !used.has(i)) continue;
+    const x = Math.min(px.w - 1, Math.max(0, Math.floor((uv.getX(i) % 1 + 1) % 1 * px.w))), y = Math.min(px.h - 1, Math.max(0, Math.floor((uv.getY(i) % 1 + 1) % 1 * px.h))), j = (y * px.w + x) * 4;
+    const c = [toLin(px.d[j] / 255), toLin(px.d[j + 1] / 255), toLin(px.d[j + 2] / 255)], l = linLum(c), mx = Math.max(...c), sat = mx ? (mx - Math.min(...c)) / mx : 0;
+    if (mode === 1 && (l < LIGHT || sat > .5)) continue;
+    sum += l; n++;
+  }
+  return n ? sum / n : .2;
+}
+// A recoloured copy of a textured material: the texture keeps its shading, the hue comes from `color`.
+function tinted(src, color, mode, ref) {
+  const m = new THREE.MeshStandardMaterial({map: src.map, normalMap: src.normalMap || null, roughness: .82, metalness: 0, side: src.side});
+  const u = {rocTint: {value: new THREE.Color(color)}, rocRef: {value: Math.max(ref, 1e-3)}, rocMode: {value: mode}};
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, u);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 rocTint; uniform float rocRef, rocMode;')
+      .replace('#include <map_fragment>', `#ifdef USE_MAP
+        { vec4 tc = texture2D(map, vMapUv); float l = dot(tc.rgb, vec3(.2126, .7152, .0722));
+          float mx = max(tc.r, max(tc.g, tc.b)), sat = (mx - min(tc.r, min(tc.g, tc.b))) / max(mx, 1e-3);
+          float w = rocMode < .5 ? 1. : smoothstep(${LIGHT.toFixed(3)} * .5, ${LIGHT.toFixed(3)}, l) * (1. - smoothstep(.45, .65, sat));
+          diffuseColor.rgb *= mix(tc.rgb, rocTint * clamp(pow(l / rocRef, .6), .35, 1.5), w); }
+        #endif`);
+  };
+  m.customProgramCacheKey = () => 'roc-person-tint-v2';
+  return m;
+}
+function rebind(src, bones, material, shadows) {
+  const mesh = new THREE.SkinnedMesh(src.geometry, material);
+  mesh.bind(new THREE.Skeleton(src.boneNames.map(n => bones[n]), src.boneInverses), src.bindMatrix);
+  mesh.castShadow = shadows; mesh.receiveShadow = true; mesh.frustumCulled = false; return mesh;
+}
+function composePerson(look, {height, shadows}) {
+  const s = look.female ? people.female : people.male;
+  const model = SkeletonUtils.clone(s.outfit), bones = {};
+  model.traverse(o => { if (o.isBone) bones[o.name] = o; });
+  model.traverse(o => {
+    if (!o.isSkinnedMesh) return;
+    o.castShadow = shadows; o.receiveShadow = true; o.frustumCulled = false;
+    const src = s.dress.find(d => d.name === o.name && d.material.name === o.material.name), t = src?.userData.tint;
+    o.material = t ? tinted(o.material, look[t.use] ?? 0x1d1d1f, t.mode, t.ref) : Object.assign(o.material.clone(), {metalness: 0});
+  });
+  for (const p of s.parts) model.add(rebind(p, bones, p.role === 'skin' ? tinted(p.material, look.skin, 0, p.ref) : p.role === 'brows' ? tinted(p.material, look.hair, 0, p.ref) : p.material, shadows && p.role === 'skin'));
+  const styles = look.female ? HAIR.female : HAIR.male, style = people.hair[look.hairStyle] ? look.hairStyle : styles[0];
+  const hairMat = new THREE.MeshStandardMaterial({color: look.hair, roughness: .62, metalness: 0, side: THREE.DoubleSide});
+  for (const h of [style, ...(look.beard && !look.female ? ['Hair_Beard'] : [])]) for (const p of people.hair[h] || []) model.add(rebind(p, bones, hairMat, shadows));
+  model.rotation.y = Math.PI; // glTF faces +z; the game's characters face local -z
+  const root = new THREE.Group(); root.add(model); root.scale.setScalar(height / s.height);
+  return {root, model, mixer: new THREE.AnimationMixer(model), skinned: true, clips: s.clips};
+}
+export const HAIR_STYLES = HAIR;
 
 function paint(mesh, c) {
   const g = mesh.geometry, idx = g.attributes.skinIndex, wt = g.attributes.skinWeight, pos = g.attributes.position;
@@ -68,12 +198,12 @@ export class ClipAnimator {
   constructor(rig, {seed = 0} = {}) {
     this.rig = rig; this.mixer = rig.mixer; this.a = {};
     for (const name of [...LOCO, 'Jump_Loop', 'Swim_Fwd_Loop', 'Swim_Idle_Loop', 'Pistol_Aim_Neutral', 'Driving_Loop', 'Sitting_Idle_Loop']) {
-      const clip = base.clips[name]; if (!clip) continue;
+      const clip = rig.clips[name]; if (!clip) continue;
       const act = this.mixer.clipAction(clip); act.play(); act.setEffectiveWeight(0); this.a[name] = act;
     }
     this.once = {};
     for (const name of ['Jump_Start', 'Jump_Land', 'Hit_Chest', 'Interact']) {
-      const clip = base.clips[name]; if (!clip) continue;
+      const clip = rig.clips[name]; if (!clip) continue;
       const act = this.mixer.clipAction(clip); act.setLoop(THREE.LoopOnce, 1); act.clampWhenFinished = true; this.once[name] = act;
     }
     this.w = Object.fromEntries(Object.keys(this.a).map(k => [k, k === 'Idle_Loop' ? 1 : 0]));

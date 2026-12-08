@@ -233,19 +233,19 @@ export function tickStreet() {
 const PARK_KINDS = ['sedan', 'sedan', 'hatch', 'suv', 'suv', 'pickup', 'van', 'sedan'];
 const PARK_COLORS = [0x1c1f24, 0x2b2f36, 0x8a8f96, 0xc9ccd0, 0xe8e8e4, 0x6b1c1c, 0x23344f, 0x3d4a3a, 0x7a6a55, 0x9b2d22];
 const PARK_PROTO = new Map();
-function parkProto(kind) {
-  if (PARK_PROTO.has(kind)) return PARK_PROTO.get(kind);
-  const car = vehicleModel(kind, 0xfefefe), byMat = new Map(); car.updateMatrixWorld(true);
+function parkProto(kind, variant) {
+  const key = kind + ':' + variant; if (PARK_PROTO.has(key)) return PARK_PROTO.get(key);
+  const car = vehicleModel(kind, 0xfefefe, variant), byMat = new Map(); car.updateMatrixWorld(true);
   car.traverse(o => { if (!o.isMesh) return;
-    const g = o.geometry.clone().applyMatrix4(o.matrixWorld); for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+    const g = o.geometry.clone().applyMatrix4(o.matrixWorld); for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && !(k === 'uv' && o.material.map)) g.deleteAttribute(k);
     const gi = g.index ? g.toNonIndexed() : g; (byMat.get(o.material) || byMat.set(o.material, []).get(o.material)).push(gi); });
   const parts = [];
   for (const [m, list] of byMat) {
     const geometry = mergeGeometries(list); if (!geometry) continue;
     const paint = m.color?.getHex() === 0xfefefe;
-    parts.push({geometry, material: paint ? new THREE.MeshStandardMaterial({color: 0xffffff, roughness: .3, metalness: .45}) : m, paint});
+    parts.push({geometry, material: paint ? m.userData.kitPaint?.(0xffffff) || new THREE.MeshStandardMaterial({color: 0xffffff, roughness: .3, metalness: .45}) : m, paint});
   }
-  PARK_PROTO.set(kind, parts); return parts;
+  PARK_PROTO.set(key, parts); return parts;
 }
 const NO_PARK = /^(no|no_parking|no_stopping|separate|fire_lane)$/;
 // roads: [{points, tags}] (OSM ways); returns {group, colliders: [{x, y, heading}]} for the cars inside the chunk.
@@ -276,14 +276,14 @@ export function parkedCars(roads, [x0, y0, x1, y1], groundAt, seed = 1, clear = 
           const off = side * (half - .9), x = ax + dx * s - dy * off, y = ay + dy * s + dx * off;
           if (x < x0 || x >= x1 || y < y0 || y >= y1 || clear.some(([cx, cy, cr]) => Math.hypot(x - cx, y - cy) < cr) || junctions.some(([jx, jy]) => Math.hypot(x - jx, y - jy) < 13)) continue;
           const heading = Math.atan2(dy, dx) + (side > 0 && !oneway ? Math.PI : 0) + (r() - .5) * .04;
-          items.push({x, y, heading, kind: PARK_KINDS[Math.floor(r() * PARK_KINDS.length)], color: PARK_COLORS[Math.floor(r() * PARK_COLORS.length)]});
+          items.push({x, y, heading, kind: PARK_KINDS[Math.floor(r() * PARK_KINDS.length)], color: PARK_COLORS[Math.floor(r() * PARK_COLORS.length)], variant: Math.floor(r() * 2)});
         }
       }
     }
   }
   const group = new THREE.Group(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), c = new THREE.Color();
-  const byKind = new Map(); for (const it of items) (byKind.get(it.kind) || byKind.set(it.kind, []).get(it.kind)).push(it);
-  for (const [kind, list] of byKind) for (const part of parkProto(kind)) {
+  const byKind = new Map(); for (const it of items) { const k = it.kind + ':' + it.variant; (byKind.get(k) || byKind.set(k, []).get(k)).push(it); }
+  for (const [key, list] of byKind) for (const part of parkProto(list[0].kind, list[0].variant)) {
     const mesh = new THREE.InstancedMesh(part.geometry, part.material, list.length);
     list.forEach((it, i) => { mesh.setMatrixAt(i, m.compose(new THREE.Vector3(it.x, groundAt(it.x, it.y), -it.y), q.setFromAxisAngle(up, it.heading + Math.PI / 2), one)); if (part.paint) mesh.setColorAt(i, c.setHex(it.color)); });
     mesh.castShadow = true; mesh.receiveShadow = true; mesh.computeBoundingSphere(); group.add(mesh);

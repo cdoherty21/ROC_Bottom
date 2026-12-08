@@ -4,7 +4,7 @@
 // gameplay.js and data from shared_world/gameplay_liberty_pole.json; this file only draws and wires input.
 import * as THREE from '/vendor/three.module.min.js';
 import {makeHuman, Animator} from '/connor.js';
-import {humanoidReady, makeSkinned, ClipAnimator} from '/humanoid.js';
+import {humanoidReady, makeSkinned, ClipAnimator, HAIR_STYLES} from '/humanoid.js';
 import {vehicleModel, TRAFFIC_MIX} from '/vehicles.js';
 import {Nav, Companion, Missions, stepCar, carCorners, roadGraph, Traffic, Arsenal, wheelPick, WEAPONS, DRIVABLE, ROAD_HALF, CAR} from '/gameplay.js';
 
@@ -80,8 +80,9 @@ const SKINS = [0xe8c1a0, 0xc68e6a, 0x8d5a3b, 0x5b3a29, 0xd9a682, 0xa86f4c], HAIR
 const PANTS = [0x2a2a30, 0x33455e, 0x4a4036, 0x1d2b3a, 0x5a5a5a, 0x3a2f2a];
 function pedModel(i) {
   const look = {hoodie: PED_COLORS[i % PED_COLORS.length], jeans: PANTS[(i * 5) % PANTS.length], skin: SKINS[(i * 7) % SKINS.length],
-    hair: HAIRS[(i * 3) % HAIRS.length], shoe: 0x1d1d1f, sole: i % 3 ? 0x2a2a2a : 0xeeeeee};
-  const s = .92 + (i * 37 % 17) / 100; // heights vary about 1.65-1.9 m
+    hair: HAIRS[(i * 3) % HAIRS.length], shoe: 0x1d1d1f, sole: i % 3 ? 0x2a2a2a : 0xeeeeee, female: i % 2 === 1, beard: i % 5 === 2};
+  look.hairStyle = (look.female ? HAIR_STYLES.female : HAIR_STYLES.male)[(i >> 1) % (look.female ? 3 : 2)];
+  const s = (look.female ? .9 : .95) + (i * 37 % 13) / 100; // heights vary about 1.6-1.9 m
   if (humanoidReady()) { // skinned humanoid with real clips (humanoid.js) when downloaded
     const rig = makeSkinned(look, {height: 1.78 * s, shadows: false}), g = new THREE.Group(); g.add(rig.root);
     g.userData.anim = new ClipAnimator(rig, {seed: i * 1.7 + 1}); return g;
@@ -529,7 +530,7 @@ export function createOpenWorld(api) {
       traffic.update(dt, {player: {x: me.x, y: me.y}, obstacles, hidden, commotion: [...commotion, ...scared], blocked: walkBlocked});
       const live = new Set();
       for (const c of traffic.cars) {
-        live.add(c.id); const m = meshFor(carPool, c.id, () => vehicleModel(c.kind || TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length], carColors[c.color]));
+        live.add(c.id); const m = meshFor(carPool, c.id, () => vehicleModel(c.kind || TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length], carColors[c.color], idNum(c.id) >> 3));
         m.position.copy(V3(c.x, c.y, groundAt(c.x, c.y))); m.rotation.y = c.heading + Math.PI / 2; m.visible = true;
         if (Math.hypot(c.x - me.x, c.y - me.y) < 60) for (const w of m.userData.wheels) w.rotation.x += c.speed * dt / .34;
       }
