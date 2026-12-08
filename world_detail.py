@@ -298,6 +298,11 @@ def process(area, files, chunks, progress, size=store.SIZE):
     with np.errstate(invalid='ignore', divide='ignore'):
         porous = (s_multi / np.maximum(s_all, 1)) >= 0.3
     canopy = np.where(footprint_mask | ~porous, np.nan, ndsm)
+    # Crown width: tall canopy cells (>= 3 m) in the 5 x 5 cells (10 m) around each peak. A lamp, sign or
+    # pole fills one or two 2 m cells; a real crown four or more. world_furniture uses this to tell them apart.
+    tall = (np.isfinite(canopy) & (canopy >= 3.0)).astype(np.int32)
+    cs = np.pad(tall, ((3, 2), (3, 2))).cumsum(0).cumsum(1)
+    crown_cells = cs[5:, 5:] - cs[:-5, 5:] - cs[5:, :-5] + cs[:-5, :-5]
     trees_by_chunk = {}
     step = 3  # grid cells (6 m)
     for j in range(0, ny - step, step):
@@ -310,7 +315,9 @@ def process(area, files, chunks, progress, size=store.SIZE):
                 bj, bi = np.unravel_index(np.nanargmax(block), block.shape)
                 tx, ty = float(gx[i + bi]), float(gy[j + bj])
                 cid = store.chunk_id(tx, ty, size)
-                trees_by_chunk.setdefault(cid, []).append([round(tx, 1), round(ty, 1), round(h, 1), round(min(5.0, 1.5 + h * 0.18), 1)])
+                cells = int(crown_cells[j + bj, i + bi])
+                radius = min(6.0, max(1.5, math.sqrt(cells * GRID * GRID / math.pi)))
+                trees_by_chunk.setdefault(cid, []).append([round(tx, 1), round(ty, 1), round(h, 1), round(radius, 1), cells])
     # Per-chunk files.
     out = detail_root() / 'chunks'
     out.mkdir(parents=True, exist_ok=True)
@@ -387,6 +394,14 @@ def read_chunk(cid):
             downloader.atomic_write(path, raw)
     except Exception as exc:  # noqa: BLE001 - an unsettled chunk is still playable
         print(f'Tree settling skipped for {cid}: {exc}')
+    # Trees and street furniture from evidence (Mapillary, OSM, LiDAR), see world_furniture.
+    try:
+        import world_furniture
+        raw, changed = world_furniture.apply_bytes(raw, cid)
+        if changed:
+            downloader.atomic_write(path, raw)
+    except Exception as exc:  # noqa: BLE001 - LiDAR trees alone are still playable
+        print(f'Furniture placement skipped for {cid}: {exc}')
     # Rivers, falls and bridge decks (world_water), computed once and written back.
     try:
         import world_water

@@ -290,6 +290,13 @@ export class SharedWorld {
   }
   placeLamps(cid) {
     const c = this.lampChunks.get(cid); if (!c || c.mesh) return;
+    // Photo-scanned lamp (props3d.js) when downloaded; the same positions and collision either way.
+    if (this.scanned && this.scanned('lamp', c.lamps.map(l => ({x: l.x, y: l.y, z: this.walkGroundAt(l.x, l.y), rot: l.heading})), this.group)) {
+      c.mesh = true;
+      if (this.lampFx) this.group.add(this.lampFx(c.lamps.map(l => ({x: l.x, y: l.y, ground: this.walkGroundAt(l.x, l.y), head: 4.4}))).group);
+      for (const l of c.lamps) this.colliders.push({id: l.id, x: l.x, y: l.y, r: .16, top: 99, base: -99});
+      return;
+    }
     const mesh = new THREE.InstancedMesh(this.lampGeo, this.lampMat, c.lamps.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
     c.lamps.forEach((l, i) => { m.compose(new THREE.Vector3(l.x, this.walkGroundAt(l.x, l.y), -l.y), q.setFromAxisAngle(up, l.heading), one); mesh.setMatrixAt(i, m); });
     mesh.castShadow = !this.low; mesh.computeBoundingSphere(); mesh.userData.lamps = c.lamps.map(l => l.id);

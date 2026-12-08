@@ -13,6 +13,7 @@ import {Weather, SNOW, NIGHT} from '/weather.js';
 import {Radio} from '/radio.js';
 import {Life} from '/life.js';
 import {Dressing, lampGlow, tickStreet} from '/street_detail.js';
+import {loadProps, hasProp, placeProps as placeScanned} from '/props3d.js';
 import {makeHuman, Animator, CONNOR} from '/connor.js';
 
 const $ = id => document.getElementById(id);
@@ -458,6 +459,7 @@ async function detailFor(id) {
 
 const trimMaterial = new THREE.MeshStandardMaterial({color:0xaaa599,roughness:.65});
 const glassMaterial = new THREE.MeshStandardMaterial({color:0x405461,roughness:.24});
+const hash2 = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
 function buildChunk(id, features, d, streets) {
   const [size, cx, cy] = id.split(':').map(Number), x0 = cx * size, y0 = cy * size, x1 = x0 + size, y1 = y0 + size;
   const group = new THREE.Group(); group.name = id;
@@ -647,7 +649,23 @@ function buildChunk(id, features, d, streets) {
     }
   }
   add(curbs.geometry(),CURB,false,true);
-  if (lamps.length) {
+  // Street furniture placed from evidence (world_furniture.py: Mapillary detections, then OSM points).
+  // Where Mapillary saw the street lights, they replace the regular curb pattern in this chunk.
+  const furniture = (d.data?.furniture || []).filter(f => f.x >= x0 && f.x < x1 && f.y >= y0 && f.y < y1);
+  const seenLamps = furniture.filter(f => f.k === 'lamp' && f.src === 'mapillary');
+  if (seenLamps.length) { lamps.length = 0; for (const f of seenLamps) lamps.push([f.x, f.y]); }
+  if (!LOW && furniture.length) {
+    const ROLE = {bench: 'bench', bin: 'bin', hydrant: 'hydrant', utility_box: 'utility_box', manhole: 'manhole', power_pole: 'power_pole'};
+    const byRole = {};
+    for (const f of furniture) { const role = ROLE[f.k]; if (!role) continue;
+      (byRole[role] ||= []).push({x: f.x, y: f.y, z: meshHeight(f.x, f.y) + (role === 'manhole' ? .01 : .28) * (f.k === 'manhole' ? 1 : 1), rot: f.dir != null ? -f.dir * Math.PI / 180 : (hash2(f.x, f.y) * 6.283)}); }
+    for (const [role, items] of Object.entries(byRole)) placeScanned(role, items, group, {shadows: role !== 'manhole'});
+  }
+  if (lamps.length && hasProp('lamp')) {
+    placeScanned('lamp', lamps.map(([x, y]) => ({x, y, z: meshHeight(x, y) + .28, rot: hash2(x, y) * 6.283})), group);
+    const glow = lampGlow(lamps.map(([x, y]) => ({x, y, ground: meshHeight(x, y) + .28, head: 4.4})), {low: LOW});
+    group.add(glow.group); disposables.push(...glow.disposables);
+  } else if (lamps.length) {
     const poles = new THREE.InstancedMesh(lampPoleGeo, LAMP_METAL, lamps.length), heads = new THREE.InstancedMesh(lampHeadGeo, LAMP_METAL, lamps.length);
     const m = new THREE.Matrix4();
     lamps.forEach(([x, y], i) => { m.makeTranslation(x, meshHeight(x, y) + .28, -y); poles.setMatrixAt(i, m); heads.setMatrixAt(i, m); });
@@ -1211,7 +1229,7 @@ async function start() {
   if (!detail) offerDetail();
   fetch('/api/world-regions').then(r => r.ok ? r.json() : null).then(data => { if (data && window.RegionMap) {regionMap = new window.RegionMap(data);gps.map=regionMap;} else $('minimap').hidden = true; }).catch(() => { $('minimap').hidden = true; });
   await loadBuild(d);
-  await Promise.all([loadPhotographicMaterials(),loadUrbanLighting(),loadPhotoLooks(),
+  await Promise.all([loadPhotographicMaterials(),loadUrbanLighting(),loadPhotoLooks(),loadProps(),
     fetch('/api/massing?snapshot='+encodeURIComponent(world.id)).then(r=>r.ok?r.json():null).then(m=>{MASSING=m?.buildings||{};}).catch(()=>{})]);
   stream = new ChunkStream(world, {radius: QUALITY.radius, max_chunks: QUALITY.max_chunks, ram_mb: QUALITY.ram_mb, publish_ms: 200, streets: true}, () => {});
   // Open-world layer: optional; the walking game runs without it if its data cannot load.
@@ -1465,6 +1483,7 @@ async function loadBuild(snapshotInfo) {
   document.title = `ROC Bottom ${BUILD.label} | ${doc.area.label}`;
   SHARED = new SharedWorld({scene, doc, groundAt, walkGroundAt, loaded, lowQuality: LOW, onToast: toast});
   SHARED.lampFx = lamps => lampGlow(lamps, {low: LOW});
+  SHARED.scanned = (role, items, group) => !LOW && placeScanned(role, items, group);
 }
 let toastTimer = 0;
 function toast(text, ms = 4200) { const t = $('toast'); t.textContent = text; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms); }
