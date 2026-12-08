@@ -8,14 +8,14 @@ in game are hand-made estimates from looking at them, not reconstructions.
 
 | File | What it shows | Used for |
 |---|---|---|
-| `186c2cc3-image.jpg` | Skyline at sunset: Xerox Tower (dark, pink-red lit crown), Bausch & Lomb Place (teal glass), Five Star Bank Plaza (white grid, lit sign) | Xerox `crown_lights`; ideas list (teal tower, white grid) |
+| `186c2cc3-image.jpg` | Skyline at sunset: Xerox Tower (dark, pink-red lit crown), The Metropolitan (ribbed, lit teal), Legacy Tower / former Bausch & Lomb Place (glass pyramid lit pink), Five Star Bank Plaza | Xerox `crown_lights`, Metropolitan teal ribs, Legacy `pyramid` |
 | `2c7aef41-image.jpg` | High Falls at night with full moon and the lit skyline behind | Mood reference for night/dusk; falls already modelled (docs/WATER_AND_BRIDGES.md) |
 | `46a96c8a-image.jpg` | Times Square Building (Wings of Progress) next to the Liberty Pole | `deco_limestone` look, `wings` crown |
 | `5b77cdc1-image.jpg` | E Broad St looking west, Blue Cross Arena left, Wings of Progress in the distance (Dec 2024 street view card) | Arena (not yet modelled), street proportions |
 | `5bdb8c7d-image.jpg` | Aerial over the river: First Federal Plaza (round top), Broad St aqueduct, brick blocks | `drum` crown, `bronze_glass` look |
 | `6046497b-image.jpg` | Main St / Exchange: Times Square Building and its twin-wing crown from street level | `wings` crown shape |
 | `681a4830-image.jpg` | Main Street looking east (Wikimedia Commons page card) | Street wall and brick tones on Main St |
-| `93e1ad56-image.jpg` | Midtown skyline: Legacy Tower (white ribs flaring at the top), Xerox, Five Star Bank Plaza | `white_ribs` look, `flare` crown |
+| `93e1ad56-image.jpg` | Midtown skyline: Legacy Tower (glass pyramid top), The Metropolitan (white ribs flaring at the top), Five Star Bank Plaza | `legacy_granite` + `pyramid`; `white_ribs` + `flare` on The Metropolitan |
 | `9ca95e95-image.jpg` | Main Street Armory, a brick castle with crenellated towers | `armory_brick` look, `battlements` crown |
 | `a16e08c2-image.jpg` | Aerial skyline at dusk with the Douglass-Anthony bridge | Dusk colour/haze reference |
 | `a37c5cfb-image.png` | Aerial at dusk of a red-brick block with green-lit roof trim and East Ave | Idea: lit roof trim (not yet done) |
@@ -33,8 +33,11 @@ docs/REFERENCE_LOOKS.md, *Landmark crowns*. All sizes are estimated by eye.
 
 ## Not done yet (ideas from these photos)
 
-- Bausch & Lomb Place teal glass tower (not named in the OSM data; needs the footprint ID first).
 - Five Star Bank Plaza white grid and lit sign (sign must use a parody name).
 - Blue Cross Arena facade (use a parody name for any signage).
 - The "Welcome Rochester Center City" arch (find its real location before placing).
 - Green-lit roof trim seen in `a37c5cfb`.
+
+**Correction (December 8, 2026):** Legacy Tower *is* the former Bausch & Lomb Place (the stepped tower with the glass
+pyramid). The white ribbed tower that is lit teal at night is The Metropolitan (former Chase Tower). The first pass put the
+ribs on Legacy Tower by mistake; they are now on `osm-way-108280728`.

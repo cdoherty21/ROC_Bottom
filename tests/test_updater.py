@@ -44,6 +44,22 @@ class UpdaterTests(unittest.TestCase):
         self.assertEqual(updater.check(self.user)['behind'], 0)
         self.assertEqual(updater.apply(self.user, sys.executable, self.smoke)['messages'], ['Already up to date.'])
 
+    def test_old_side_branch_moves_to_main(self):
+        g(self.user, 'checkout', '-q', '-b', 'old-feature')
+        self.publish({'app.py': 'VALUE = 3\n'}, 'Newest work on main')
+        info = updater.check(self.user)
+        self.assertEqual((info.get('switch_to'), info['behind']), ('main', 1), info)
+        r = updater.apply(self.user, sys.executable, self.smoke, log=lambda m: None)
+        self.assertTrue(r['ok'] and r['updated'], r)
+        self.assertEqual((self.user / 'app.py').read_text(), 'VALUE = 3\n')
+        self.assertEqual(subprocess.run(['git', 'rev-parse', '--abbrev-ref', 'HEAD'], cwd=self.user, capture_output=True, text=True).stdout.strip(), 'main')
+
+    def test_side_branch_with_own_commits_is_left_alone(self):
+        g(self.user, 'checkout', '-q', '-b', 'mine')
+        (self.user / 'extra.py').write_text('X = 1\n'); g(self.user, 'add', '.'); g(self.user, 'commit', '-qm', 'local work')
+        self.publish({'app.py': 'VALUE = 4\n'}, 'Main moves on')
+        self.assertIsNone(updater.check(self.user).get('switch_to'))
+
     def test_requirements_change_is_deferred_while_a_job_runs(self):
         self.publish({'requirements-world.txt': 'osmium\nlaspy\n'}, 'New package')
         r = updater.apply(self.user, sys.executable, self.smoke, install=False)

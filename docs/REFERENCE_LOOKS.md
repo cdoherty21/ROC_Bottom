@@ -121,7 +121,8 @@ largest roof tier within 6 m of each landmark's highest roof (`placeCrowns` in `
 |---|---|---|---|
 | `deco_limestone` + `wings` | Times Square Building (Wings of Progress) | `osm-way-108360410` | Cream limestone; four ~13 m extruded wings and a spike |
 | `bronze_glass` + `drum` | First Federal Plaza | `osm-way-108356814` | Bronze glass; round drum top with a warm lit band at dusk |
-| `white_ribs` + `flare` | Legacy Tower | `osm-way-108356306` | White ribs every 1.7 m that curve outward over the top 22 m |
+| `white_ribs` + `flare` | The Metropolitan (former Chase Tower / Lincoln First Tower) | `osm-way-108280728` | White ribs every 1.7 m that curve outward over the top 22 m; washed teal after dark |
+| `legacy_granite` + `pyramid` | Legacy Tower (former Bausch & Lomb Place, 1 Bausch & Lomb Pl) | `osm-way-108356306` | Tan granite with paired windows; hipped glass pyramid and finial, pink-violet after dark |
 | `dark_tower` + `crown_lights` | Xerox Tower | `osm-way-108356312` | Two pink-red lit bands under the roof, brighter at night |
 | `hotel_grid` | Hyatt Regency | `osm-way-108359923` | Plain hotel window grid |
 | `armory_brick` + `battlements` | Main Street Armory | `osm-way-134651777` | Brick; merlons, stone caps and corner turrets on the tower tier only (the lower block has none yet) |

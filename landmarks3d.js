@@ -4,7 +4,8 @@
 //
 // makeCrown(kind, ring, top, groundY) -> THREE.Group in world space, or null.
 //   kind  'wings' (Times Square Building's Wings of Progress), 'drum' (First Federal Plaza's round top),
-//         'flare' (Legacy Tower's white ribs curving outward at the top), 'crown_lights' (Xerox Tower's lit
+//         'flare' (The Metropolitan's white ribs curving outward at the top, teal at night), 'pyramid'
+//         (Legacy Tower / Bausch & Lomb Place's glass pyramid), 'crown_lights' (Xerox Tower's lit
 //         crown), 'battlements' (Main Street Armory's crenellated parapet and corner turrets)
 //   ring  outline of the building's highest part, game metres [[x, y], ...] (x east, y north)
 //   top   roof height (metres, world)
@@ -19,6 +20,8 @@ const CREAM = new THREE.MeshStandardMaterial({color: 0xdcd3bd, roughness: .7});
 const BRONZE_GLASS = new THREE.MeshStandardMaterial({color: 0x3a2f28, metalness: .6, roughness: .22});
 const GLOW = new THREE.MeshStandardMaterial({color: 0x1a0d10, emissive: 0xff3b62, emissiveIntensity: .4, roughness: .6});
 const WARM_GLOW = new THREE.MeshStandardMaterial({color: 0x2a2418, emissive: 0xffd58a, emissiveIntensity: .2, roughness: .6});
+const TEAL_RIB = new THREE.MeshStandardMaterial({color: 0xeeeeea, roughness: .55, emissive: 0x27e0cf, emissiveIntensity: 0});
+const PYR_GLASS = new THREE.MeshStandardMaterial({color: 0x4a5866, metalness: .5, roughness: .16, emissive: 0xe77be0, emissiveIntensity: 0, side: THREE.DoubleSide});
 const BRICK = new THREE.MeshStandardMaterial({color: 0x9a5236, roughness: .9});
 const STONE_CAP = new THREE.MeshStandardMaterial({color: 0xcdbf9f, roughness: .85});
 
@@ -86,8 +89,21 @@ function flare(ring, top, rise = 22, reach = 2.4, every = 1.7) {
     }
   }
   if (!parts.length) return null;
-  const m = new THREE.Mesh(mergeGeometries(parts), WHITE_RIB); m.castShadow = true; m.receiveShadow = true;
+  const m = new THREE.Mesh(mergeGeometries(parts), TEAL_RIB); m.castShadow = true; m.receiveShadow = true;
   const g = new THREE.Group(); g.add(m); return g;
+}
+
+// Legacy Tower (former Bausch & Lomb Place): a hipped glass pyramid over the top floor, a stone band and a
+// finial; washed pink-violet after dark in the photos.
+function pyramid(ring, top) {
+  const f = frame(ring), g = new THREE.Group(), hu = f.hu * .98, hv = f.hv * .98, h = Math.min(hu, hv) * 1.15;
+  const band = new THREE.Mesh(new THREE.BoxGeometry(hu * 2 + .4, 1.2, hv * 2 + .4), STONE_CAP); band.position.y = .6; g.add(band);
+  const geo = new THREE.ConeGeometry(Math.SQRT2, 1, 4, 1); geo.rotateY(Math.PI / 4); geo.translate(0, .5, 0); geo.scale(hu, h, hv); geo.computeVertexNormals();
+  const pyr = new THREE.Mesh(geo, PYR_GLASS); pyr.position.y = 1.2; pyr.castShadow = true; g.add(pyr);
+  // Ribs down the four hips catch the light like the mullions in the photos.
+  for (const [su, sv] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) g.add(new THREE.Mesh(slab(new THREE.Vector3(su * hu, 1.2, sv * hv), new THREE.Vector3(0, 1.2 + h, 0), .3, .3), ALUMINIUM));
+  const fin = new THREE.Mesh(new THREE.ConeGeometry(.22, 7, 6), ALUMINIUM); fin.position.y = 1.2 + h + 3.5; g.add(fin);
+  g.position.copy(V(f.cx, f.cy, top)); g.rotation.y = f.ang; return g;
 }
 
 // Xerox Tower: a lit band around the crown (pink-red after dark in the photos).
@@ -134,9 +150,9 @@ function battlements(ring, top) {
   return g;
 }
 
-const MAKERS = {wings, drum, flare, crown_lights: crownLights, battlements};
+const MAKERS = {wings, drum, flare, pyramid, crown_lights: crownLights, battlements};
 export function makeCrown(kind, ring, top) {
   const r = open(ring || []); if (r.length < 3 || !Number.isFinite(top) || !MAKERS[kind]) return null;
   const g = MAKERS[kind](r, top); if (g) g.userData.crown = kind; return g;
 }
-export function updateCrowns(night) { GLOW.emissiveIntensity = .9 + 3.4 * night; WARM_GLOW.emissiveIntensity = .15 + 2.2 * night; }
+export function updateCrowns(night) { GLOW.emissiveIntensity = .9 + 3.4 * night; WARM_GLOW.emissiveIntensity = .15 + 2.2 * night; const dark = Math.max(0, night - .45) / .55; TEAL_RIB.emissiveIntensity = 1.5 * dark; PYR_GLASS.emissiveIntensity = 1.3 * dark; }

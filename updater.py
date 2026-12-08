@@ -61,6 +61,16 @@ def check(app=APP, fetch=True):
         if code:
             info['error'] = 'Could not reach GitHub: ' + (err.splitlines()[-1] if err else 'unknown error')[:200]
     upstream = f'origin/{branch}'
+    # Finished work is merged into main. A copy left on an older side branch would otherwise report
+    # "up to date" forever, so when main already contains everything on this branch, follow main instead.
+    if branch not in ('main', 'HEAD'):
+        if fetch:
+            git(app, 'fetch', '--quiet', 'origin', 'main', timeout=90)
+        merged = git(app, 'merge-base', '--is-ancestor', 'HEAD', 'origin/main')[0] == 0
+        ahead_main = int(git(app, 'rev-list', '--count', 'HEAD..origin/main')[1] or 0) if merged else 0
+        ahead_branch = int(git(app, 'rev-list', '--count', f'HEAD..{upstream}')[1] or 0) if git(app, 'rev-parse', '--verify', '--quiet', upstream)[0] == 0 else 0
+        if merged and ahead_main and not ahead_branch:
+            info['switch_to'] = 'main'; info['from_branch'] = branch; upstream = 'origin/main'
     code, behind, _ = git(app, 'rev-list', '--count', f'HEAD..{upstream}')
     if code == 0:
         info['behind'] = int(behind or 0)
@@ -101,8 +111,18 @@ def apply(app=APP, python=sys.executable, smoke=SMOKE, install=True, log=print):
             return result
         stashed = True
     log(f'pulling {info["behind"]} update(s) onto {old[:8]}')
-    code, out, err = git(app, 'pull', '--ff-only', '--quiet', 'origin', info['branch'], timeout=300)
+    if info.get('switch_to'):
+        # The old branch is fully contained in main, so moving to main loses nothing.
+        has_main = git(app, 'rev-parse', '--verify', '--quiet', 'refs/heads/main')[0] == 0
+        code, out, err = git(app, 'checkout', '--quiet', 'main') if has_main else git(app, 'checkout', '--quiet', '-b', 'main', '--track', 'origin/main')
+        if code == 0:
+            result['messages'].append(f'Moved from the old branch {info["from_branch"]} to main, where the latest version is.')
+            code, out, err = git(app, 'pull', '--ff-only', '--quiet', 'origin', 'main', timeout=300)
+    else:
+        code, out, err = git(app, 'pull', '--ff-only', '--quiet', 'origin', info['branch'], timeout=300)
     if code:
+        if info.get('switch_to'):
+            git(app, 'checkout', '--quiet', info['from_branch'])
         if stashed:
             git(app, 'stash', 'pop', '--quiet')
         detail = (err or out).splitlines()[-1] if (err or out) else 'unknown error'
@@ -147,7 +167,8 @@ def apply(app=APP, python=sys.executable, smoke=SMOKE, install=True, log=print):
         head_code, head, _ = git(app, 'rev-parse', 'HEAD')
         status_code, dirty, _ = git(app, 'status', '--porcelain', '--untracked-files=no')
         if clean and head_code == 0 and head == new and status_code == 0 and not dirty:
-            rollback_code, _, rollback_error = git(app, 'reset', '--keep', '--quiet', old)
+            rollback_code, _, rollback_error = (git(app, 'checkout', '--quiet', info['from_branch']) if info.get('switch_to')
+                                                else git(app, 'reset', '--keep', '--quiet', old))
             if rollback_code == 0:
                 result.update(updated=False, after=old[:7], error=f'The new version failed to start ({problem}); ROC Studio rolled back to the previous version.')
             else:

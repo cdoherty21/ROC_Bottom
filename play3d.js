@@ -157,7 +157,7 @@ function setupPost() {
   resize();
 }
 let REFLECT_ON = true;
-function present() { updateCrowns(WEATHER ? NIGHT.value : 0); LITTER.visible = (WEATHER?.season || 'fall') === 'fall'; if (!LOW && me.ready) updateReflection(renderer, scene, camera, groundAt(me.x, me.y), REFLECT_ON); if (composer) { if (bloom) bloom.strength = .18 + .55 * (WEATHER ? NIGHT.value : 0); composer.render(); } else renderer.render(scene, camera); }
+function present() { updateCrowns(WEATHER ? (WEATHER.targetNight ?? NIGHT.value) : 0); LITTER.visible = (WEATHER?.season || 'fall') === 'fall'; if (!LOW && me.ready) updateReflection(renderer, scene, camera, groundAt(me.x, me.y), REFLECT_ON); if (composer) { if (bloom) bloom.strength = .18 + .55 * (WEATHER ? NIGHT.value : 0); composer.render(); } else renderer.render(scene, camera); }
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   renderer.setSize(w, h, false);
@@ -564,7 +564,9 @@ async function loadPhotographicMaterials() {
 const chunks = new Map(); // id -> {group, colliders, ready}
 const PARK_CLEAR = []; // [x, y, r]: no parked cars here (gameplay spots)
 let MASSING = {}; // lookKey -> {base, tiers:[{top, polygons}]} from /api/massing (LiDAR tiers near the spawn)
-const massingFor = f => MASSING[lookKey(f)] || null;
+// Outlines are straightened per building the first time a chunk needs it, not all at once while loading
+// (a city-wide massing file can hold tens of thousands of buildings).
+const massingFor = f => { const m = MASSING[lookKey(f)]; if (m && !m.smooth) { smoothBuilding(m); m.smooth = true; } return m || null; };
 // LiDAR tier outlines are traced from 1 m height cells, so diagonal and curved walls come out as
 // staircases. Drop the small notches (Visvalingam: remove the vertex whose triangle with its neighbours is
 // smallest while that area is under 1.5 m^2), which straightens the stairs into the wall they approximate.
@@ -574,10 +576,7 @@ function simplifyRing(r, minArea = 1.5) {
   while (pts.length > 4) { let best = -1, bestA = minArea; for (let i = 0; i < pts.length; i++) { const A = area(i); if (A < bestA) { bestA = A; best = i; } } if (best < 0) break; pts.splice(best, 1); }
   return pts;
 }
-function smoothMassing(buildings) {
-  for (const b of Object.values(buildings)) for (const t of b.tiers || []) t.polygons = (t.polygons || []).map(poly => poly.map(r => simplifyRing(r)));
-  return buildings;
-}
+function smoothBuilding(b) { for (const t of b.tiers || []) t.polygons = (t.polygons || []).map(poly => poly.map(r => r.length > 2000 ? r : simplifyRing(r))); }
 function segmentDistance(x, y, p, q) {
   const dx = q[0] - p[0], dy = q[1] - p[1], L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / L2));
   return Math.hypot(x - p[0] - dx * t, y - p[1] - dy * t);
@@ -1477,7 +1476,7 @@ function drawMinimap() {
   OW?.drawMap?.(g, p => [w / 2 + (p[0] - me.x) * scale, h / 2 - (p[1] - me.y) * scale], scale);
 }
 const frameStats = [];
-let fpsFrames = 0, fpsTime = 0, hudTime = 0, newsTime = 0, newsIndex = 0, last = performance.now();
+let loadWait = 0, fpsFrames = 0, fpsTime = 0, hudTime = 0, newsTime = 0, newsIndex = 0, last = performance.now();
 let lastShadow = 0, qualitySince = 0, currentPixelRatio=renderer.getPixelRatio();
 function nearestRoad() {
   let best = null;
@@ -1490,6 +1489,9 @@ function loop(now) {
   if (stream) { stream.tick(me.ready ? me.x : start[0], me.ready ? me.y : start[1]); syncChunks(); }
   if (TRAVEL) travelTick(dt);
   else if (!me.ready && stream && [...chunks.values()].filter(c => c.group).length >= 3 && respawn(false)) $('loading').hidden = true;
+  // A save somewhere the map has no data (or no road nearby) would keep loading forever: after 20 s, wake
+  // at the Liberty Pole instead and keep the rest of the save (cash, items, missions).
+  else if (!me.ready && stream && SAVE && (loadWait += dt) > 20) { SAVE.player = {x: spawnPoint[0], y: spawnPoint[1], heading: 0}; SAVE.car = null; loadWait = -1e9; toast('Your saved spot is outside the loaded map: starting at the Liberty Pole.'); }
   input?.poll(navigator.getGamepads?.(),'walk');
   const paused=gps.tick(input,now,dt)||!!SHELL?.paused;if(paused)keys.clear();
   SHELL?.tick(dt); if (!paused) { WEATHER?.tick(dt); LIFE?.tick(dt); }
@@ -1547,8 +1549,8 @@ async function start() {
   if (!detail) offerDetail();
   fetch('/api/world-regions').then(r => r.ok ? r.json() : null).then(data => { if (data && window.RegionMap) {regionMap = new window.RegionMap(data);gps.map=regionMap;} else $('minimap').hidden = true; }).catch(() => { $('minimap').hidden = true; });
   await loadBuild(d);
-  await Promise.all([loadPhotographicMaterials(),loadUrbanLighting(),loadPhotoLooks(),loadProps(),loadCarKit(),loadHumanoid().then(upgradeHero),
-    fetch('/api/massing?snapshot='+encodeURIComponent(world.id)).then(r=>r.ok?r.json():null).then(m=>{MASSING=smoothMassing(m?.buildings||{});}).catch(()=>{})]);
+  await Promise.all([loadPhotographicMaterials(),loadUrbanLighting(),loadPhotoLooks(),loadProps(),loadCarKit(),loadHumanoid().then(()=>{upgradeHero();if(!humanoidReady())offerAssets();}),
+    fetch('/api/massing?snapshot='+encodeURIComponent(world.id)).then(r=>r.ok?r.json():null).then(m=>{MASSING=m?.buildings||{};}).catch(()=>{})]);
   // Gameplay spots (the player's car, mission stands, the transit center) stay free of parked cars.
   const gameplayData = await fetch('/gameplay.json').then(r => r.ok ? r.json() : null).catch(() => null);
   for (const p of Object.values(gameplayData?.spots || {})) if (Number.isFinite(p?.x) && Number.isFinite(p?.y)) PARK_CLEAR.push([p.x, p.y, 16]);
@@ -1581,6 +1583,36 @@ async function start() {
   requestAnimationFrame(loop);
 }
 // No LiDAR/photo detail yet: offer a one-click download here instead of a hint in a corner.
+// Without the free CC0 packs (characters, cars, street props) the game falls back to the old blocky Connor.
+// Offer the download in game: the Studio button for it sits in an advanced card that is easy to miss.
+function offerAssets() {
+  if (qs.get('start') === '0' || document.getElementById('assetHint')) return;
+  const box = document.createElement('div'); box.id = 'assetHint';
+  box.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:6;max-width:560px;background:#182127f0;border:1px solid #40535e;border-radius:10px;padding:12px 16px;font:14px/1.45 system-ui,sans-serif;color:#e8eef0';
+  box.innerHTML = '<b style="color:#d1ed87">New Connor, cars and street props not downloaded yet.</b> You are seeing the old blocky character. ' +
+    'They are free CC0 packs (Quaternius, Kenney, Poly Haven), saved on this computer once.<div id="ahProgress" style="margin:6px 0;opacity:.85"></div>' +
+    '<button id="ahGo" style="font:inherit;font-weight:700;padding:6px 12px;border:0;border-radius:6px;background:#b3db7a;color:#17221a;cursor:pointer">Download now</button> ' +
+    '<button id="ahSkip" style="font:inherit;padding:6px 12px;border:0;border-radius:6px;background:#33424b;color:#e8eef0;cursor:pointer">Not now</button>';
+  document.body.appendChild(box);
+  $('ahSkip').onclick = () => box.remove();
+  $('ahGo').onclick = async () => {
+    $('ahGo').disabled = true;
+    try {
+      const r = await fetch('/api/snapshot/materials', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
+      if (!r.ok && r.status !== 409) throw Error((await r.json().catch(() => ({}))).error || 'Could not start the download');
+    } catch (e) { $('ahProgress').textContent = e.message; $('ahGo').disabled = false; return; }
+    const poll = async () => {
+      try {
+        const j = (await fetch('/api/job').then(r => r.json())).job || {};
+        if (j.kind === 'materials' && j.state === 'complete') { $('ahProgress').textContent = 'Done. Reloading with the new Connor…'; setTimeout(() => location.reload(), 800); return; }
+        if (j.state === 'failed') { $('ahProgress').textContent = 'Stopped: ' + (j.error || 'unknown error') + ' ' + (j.hint || ''); $('ahGo').disabled = false; return; }
+        $('ahProgress').textContent = (j.phase || 'Starting') + (j.percent != null ? ' · ' + Number(j.percent).toFixed(0) + '%' : '') + (j.kind && j.kind !== 'materials' ? ' (waiting for another world job)' : '');
+      } catch {}
+      setTimeout(poll, 1500);
+    };
+    poll();
+  };
+}
 function offerDetail() {
   const box = $('detailHint'); box.hidden = false;
   $('dhSkip').onclick = () => { box.hidden = true; };

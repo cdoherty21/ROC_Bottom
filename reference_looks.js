@@ -322,13 +322,21 @@ export const LOOKS = {
   // ---- Skyline landmarks painted by eye from the owner's reference photos (Dec 8, 2026; photos local only,
   // docs/REFERENCE_PHOTOS.md). Original paintings, not photographic; window counts are approximate.
   white_ribs: {
-    label: 'Legacy Tower: close-set white vertical ribs with dark glass slots', bay: [1.7, 3.7], roughness: .6, blinds: .08,
+    label: 'The Metropolitan (former Chase Tower): close-set white vertical ribs with dark glass slots', bay: [1.7, 3.7], roughness: .6, blinds: .08,
     paint(g, r) {
       g.fillStyle = '#ecebe6'; g.fillRect(0, 0, 128, 128); noise(g, r, 250, .03);
       glass(g, 46, 0, 36, 128, '#4d5862', '#262e35', '#151a1e');                 // glazing slot between ribs
       g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(40, 0, 6, 128); g.fillRect(82, 0, 3, 128); // rib shadows
       g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(8, 0, 4, 128);           // rib highlight
       g.fillStyle = '#20262b'; g.fillRect(46, 104, 36, 24);                       // spandrel
+    }},
+  legacy_granite: {
+    label: 'Legacy Tower (former Bausch & Lomb Place): warm tan granite piers, paired grey-blue windows', bay: [3.0, 3.7], roughness: .6, metalness: .1, blinds: .15,
+    paint(g, r) {
+      g.fillStyle = '#b39a84'; g.fillRect(0, 0, 128, 128); noise(g, r, 220, .035);
+      glass(g, 16, 14, 44, 86, '#8b9aa6', '#46535d', '#232b31'); glass(g, 68, 14, 44, 86, '#8b9aa6', '#46535d', '#232b31');
+      g.fillStyle = '#9c8471'; g.fillRect(60, 14, 8, 86); g.fillRect(0, 104, 128, 6);           // mullion pier, spandrel line
+      g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(0, 0, 10, 128);
     }},
   bronze_glass: {
     label: 'First Federal Plaza: dark bronze reflective glass, fine mullions', bay: [1.5, 3.6], roughness: .25, metalness: .35, blinds: .05,
@@ -445,7 +453,8 @@ export const BUILDINGS = {
   'osm-way-531178945': 'brewery_limestone', // Genesee Brew House, 25 Cataract St: brewery-style stone, own facade NOT verified (no open photo)
   'osm-way-531178941': 'brewery_stucco',    // Genesee Brewery plant, 445 St Paul St (cream walls seen from the Pont de Rennes, 2010 photos)
   // From the owner's reference photos (Dec 8, 2026): painted by eye, approximate.
-  'osm-way-108356306': 'white_ribs',     // Legacy Tower (white ribbed tower flaring at the top)
+  'osm-way-108280728': 'white_ribs',     // The Metropolitan, former Chase Tower (white ribs flaring at the top, lit teal at night)
+  'osm-way-108356306': 'legacy_granite', // Legacy Tower, former Bausch & Lomb Place (stepped, glass pyramid top)
   'osm-way-108356814': 'bronze_glass',   // First Federal Plaza (dark bronze glass, round top by the river)
   'osm-way-108360410': 'deco_limestone', // Times Square Building (Art Deco, Wings of Progress on top)
   'osm-way-108359923': 'hotel_grid',     // Hyatt Regency, E Main St (pale grid, blue windows)
@@ -456,7 +465,8 @@ export const BUILDINGS = {
 export const CROWNS = {
   'osm-way-108360410': 'wings',          // Times Square Building: four aluminium Wings of Progress
   'osm-way-108356814': 'drum',           // First Federal Plaza: round former revolving-restaurant drum
-  'osm-way-108356306': 'flare',          // Legacy Tower: ribs curving outward over the top storeys
+  'osm-way-108280728': 'flare',          // The Metropolitan: ribs curving outward over the top storeys, teal after dark
+  'osm-way-108356306': 'pyramid',        // Legacy Tower (Bausch & Lomb Place): hipped glass pyramid with a finial
   'osm-way-108356312': 'crown_lights',   // Xerox Tower: lit crown band (pink-red after dark)
   'osm-way-134651777': 'battlements',    // Main Street Armory: crenellated parapet, corner turrets
 };
