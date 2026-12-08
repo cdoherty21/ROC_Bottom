@@ -9,18 +9,24 @@ import {mergeGeometries} from '/vendor/three_addons.js';
 
 function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = Math.imul(s ^ (s >>> 15), 2246822519) ^ Math.imul(s ^ (s >>> 13), 3266489917), (s >>>= 0) / 4294967296)); }
 
-function limb(a, b, r0, r1, sides = 6) {
+// Bark UVs: u goes twice around, v runs along the limb in tree-height units (x12, about one bark-texture
+// repeat per 1.3 m on a 15 m tree), so the photo bark is neither stretched nor missing.
+function limb(a, b, r0, r1, sides = 6, v0 = 0) {
   const dir = new THREE.Vector3().subVectors(b, a), len = dir.length();
   const g = new THREE.CylinderGeometry(r1, r0, len, sides, 1, true); g.translate(0, len / 2, 0);
+  const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2, v0 + (1 - uv.getY(i)) * len * 12);
   g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize())); g.translate(a.x, a.y, a.z);
-  g.deleteAttribute('uv'); return g;
+  return g;
 }
 
 // One archetype. shape: 'round' (maple), 'vase' (elm / zelkova), 'oval' (linden / pear).
 function archetype(seed, shape) {
   const r = rng(seed), wood = [], leaves = [], tips = [];
   const trunkTop = shape === 'vase' ? .32 : .4, top = new THREE.Vector3((r() - .5) * .04, trunkTop, (r() - .5) * .04);
-  wood.push(limb(new THREE.Vector3(0, 0, 0), top, .016, .012, 8)); // ~0.65 m across at the base of a 20 m tree
+  // Trunk ~0.65 m across at the base of a 20 m tree: a root flare, then three segments with a gentle bend.
+  const lean = new THREE.Vector3((r() - .5) * .03, 0, (r() - .5) * .03), at = f => new THREE.Vector3(0, trunkTop * f, 0).addScaledVector(lean, Math.sin(f * Math.PI * .8)).lerp(top, f * f);
+  const ring = [0, .04, .38, .72, 1].map(at), rad = [.026, .017, .0155, .0135, .012];
+  for (let i = 0; i < 4; i++) wood.push(limb(ring[i], ring[i + 1], rad[i], rad[i + 1], 10, ring[i].y * 12));
   const limbs = 4 + Math.floor(r() * 3);
   for (let i = 0; i < limbs; i++) {
     const ang = i / limbs * Math.PI * 2 + r() * .6, spread = shape === 'vase' ? .75 : shape === 'oval' ? .45 : .65;
@@ -100,18 +106,39 @@ export function plantTrees(trees, group, {groundAt, woodMat, leafMat, seed = 1, 
 
 // Fallen leaves (fall only; the caller hides the material in other seasons): flat clumps scattered under
 // each crown, thicker toward the drip line, as instanced cards with red / orange / yellow / brown colours.
-const LITTER_COLORS = [0xb8321e, 0xd9621c, 0xe0a224, 0x8a4a22, 0xc4451c, 0x6e4a2a];
+// Instance tints stay near white: the leaves' own colours are painted in litterTexture().
+const LITTER_COLORS = [0xffffff, 0xf2e6da, 0xe6dccf, 0xfff4e0, 0xd9d2c8];
+// Fallen leaves, wet and flat: a sparse scatter of individual leaves (maple-like lobed and long oval
+// shapes, 5-10 cm on a 0.7 m card) in muted rust, ochre, tan and brown with darker veins.
+export function litterTexture(seed = 7) {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), r = rng(seed);
+  const hues = [[14, 55, 30], [24, 60, 34], [36, 62, 40], [30, 35, 26], [8, 45, 24], [44, 50, 46], [20, 30, 20]];
+  for (let i = 0; i < 34; i++) {
+    const a = r() * Math.PI * 2, d = Math.sqrt(r()) * 105, x = 128 + Math.cos(a) * d, y = 128 + Math.sin(a) * d, sz = 9 + r() * 12;
+    const [h, sat, l] = hues[Math.floor(r() * hues.length)], L = l + (r() - .5) * 8;
+    g.save(); g.translate(x, y); g.rotate(r() * Math.PI * 2); g.scale(1, .75 + r() * .3);
+    g.fillStyle = `hsl(${h + (r() - .5) * 8},${sat}%,${L}%)`; g.beginPath();
+    if (r() < .55) { // lobed (maple-like): five points
+      for (let k = 0; k <= 10; k++) { const t = k / 10 * Math.PI * 2 - Math.PI / 2, rr = sz * (k % 2 ? .45 : 1) * (k === 5 ? .6 : 1); g.lineTo(Math.cos(t) * rr, Math.sin(t) * rr); }
+    } else g.ellipse(0, 0, sz, sz * .42, 0, 0, Math.PI * 2);
+    g.closePath(); g.fill();
+    g.strokeStyle = `hsla(${h},${sat}%,${L - 14}%,.7)`; g.lineWidth = 1; g.beginPath(); g.moveTo(0, sz * .9); g.lineTo(0, -sz * .8); g.stroke(); // midrib and stem
+    g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(-sz * .5, -sz * .3, sz * .4, sz * .15);
+    g.restore();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 let litterGeo = null;
 export function leafLitter(trees, group, {groundAt, material, seed = 1}) {
   if (!trees.length) return null;
   if (!litterGeo) { litterGeo = new THREE.PlaneGeometry(1, 1); litterGeo.rotateX(-Math.PI / 2); }
-  const r = rng(seed * 977 + 5), per = 44, mesh = new THREE.InstancedMesh(litterGeo, material, trees.length * per);
+  const r = rng(seed * 977 + 5), per = 60, mesh = new THREE.InstancedMesh(litterGeo, material, trees.length * per);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
   let n = 0;
   for (const [x, y, h, rad] of trees) {
     const R = Math.max(1.6, Math.min(6.5, rad || h * .3)) * 1.15;
     for (let k = 0; k < per; k++) {
-      const a = r() * Math.PI * 2, d = R * Math.sqrt(r()) * (.35 + .65 * r()), px = x + Math.cos(a) * d, py = y + Math.sin(a) * d, size = .25 + r() * .4;
+      const a = r() * Math.PI * 2, d = R * Math.sqrt(r()) * (.35 + .65 * r()), px = x + Math.cos(a) * d, py = y + Math.sin(a) * d, size = .55 + r() * .35;
       m.compose(p.set(px, groundAt(px, py) + .02 + r() * .01, -py), q.setFromAxisAngle(up, r() * 6.283), s.set(size, 1, size));
       mesh.setMatrixAt(n, m); mesh.setColorAt(n, c.setHex(LITTER_COLORS[Math.floor(r() * LITTER_COLORS.length)])); n++;
     }

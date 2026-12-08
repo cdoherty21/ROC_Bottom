@@ -15,7 +15,7 @@ import {Radio} from '/radio.js';
 import {Life} from '/life.js';
 import {Dressing, lampGlow, tickStreet, parkedCars} from '/street_detail.js';
 import {loadProps, hasProp, placeProps as placeScanned} from '/props3d.js';
-import {plantTrees, leafLitter} from '/tree3d.js';
+import {plantTrees, leafLitter, litterTexture} from '/tree3d.js';
 import {addPuddles, updateReflection} from '/wet_reflect.js';
 import {loadHumanoid, humanoidReady, makeSkinned, ClipAnimator} from '/humanoid.js';
 import {loadCarKit} from '/car_kit.js';
@@ -173,7 +173,7 @@ function maskTexture(m) {
   const t = new THREE.CanvasTexture(m); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = anisotropy; return t;
 }
 function facadeTexture(style, masonry = null) {
-  const c = document.createElement('canvas'); c.width = c.height = LOOKS[style] ? (LOOKS[style].res || 1024) : masonry ? 512 : 256;
+  const c = document.createElement('canvas'); c.width = c.height = LOOKS[style] ? (LOOKS[style].res || 1024) : masonry && !LOW ? 2048 : 1024;
   const g = c.getContext('2d'), r = rng(hash(style));
   const m = document.createElement('canvas'); m.width = m.height = c.width; const mg = m.getContext('2d');
   mg.fillStyle = '#000'; mg.fillRect(0, 0, m.width, m.height);
@@ -184,37 +184,54 @@ function facadeTexture(style, masonry = null) {
     t.userData.mask = maskTexture(m);
     return t;
   }
-  mg.scale(m.width / 128, m.height / 128); mg.fillStyle = '#fff';
-  g.scale(c.width/128, c.height/128);
-  const background = color => { g.fillStyle=color; g.fillRect(0,0,128,128); if(masonry) g.drawImage(masonry,0,0,128,128); };
+  // Generic styles paint TILE x TILE bays (128 units each) so neighbouring windows differ: blinds at
+  // different heights, curtains, darker or brighter rooms, a few lights on, rain streaks under sills and
+  // a slightly uneven wall tone. Invented variation, not surveyed windows.
+  mg.scale(m.width / (128 * TILE), m.height / (128 * TILE)); g.scale(c.width / (128 * TILE), c.height / (128 * TILE));
   const fill = (col, x, y, w, h) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
-  const noise = (base, amp, n = 900) => { for (let i = 0; i < n; i++) { const v = (r() - 0.5) * amp; g.fillStyle = `rgba(${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${Math.abs(v)})`; g.fillRect(r() * 128, r() * 128, 2, 2); } };
-  if (style === 'glass') {
-    const grd = g.createLinearGradient(0, 0, 0, 128); grd.addColorStop(0, '#7f97ad'); grd.addColorStop(1, '#4b6175');
-    fill(grd, 0, 0, 128, 128); fill('#a9b6bf', 0, 0, 128, 6); fill('#a9b6bf', 0, 0, 5, 128); fill('#6b7c88', 62, 0, 3, 128); mg.fillRect(5, 6, 123, 122);
-  } else if (style === 'concrete') {
-    background('#b9b5ab'); if(!masonry) noise('#000', 0.08); fill('#3b4652', 14, 30, 100, 64); fill('#8b949b', 14, 30, 100, 4); fill('#a8a49a', 0, 108, 128, 20);
-  } else if (style === 'stone') {
-    background('#cdbb98'); if(!masonry) noise('#000', 0.1); fill('#e2d6bc', 22, 18, 84, 8); fill('#2f3a44', 30, 26, 68, 78); fill('#e2d6bc', 30, 26, 68, 4); fill('#e2d6bc', 62, 26, 4, 78);
-  } else if (style === 'brick') {
-    background('#8e4a36');
-    if(!masonry) for (let y = 0; y < 128; y += 8) for (let x = (y / 8) % 2 ? -8 : 0; x < 128; x += 16) { g.fillStyle = `hsl(${12 + r() * 8},${38 + r() * 12}%,${30 + r() * 10}%)`; g.fillRect(x + 1, y + 1, 14, 6); }
-    fill('#d8cfc0', 30, 22, 68, 6); fill('#2c3237', 34, 28, 60, 72); fill('#d8cfc0', 34, 28, 60, 4); fill('#d8cfc0', 62, 28, 4, 72); fill('#cfc4b2', 28, 100, 72, 6);
-  } else { // house siding
-    fill('#d9d4c7', 0, 0, 128, 128); for (let y = 0; y < 128; y += 9) fill('rgba(0,0,0,0.09)', 0, y, 128, 2);
-    fill('#f2efe8', 36, 30, 56, 62); fill('#36414a', 42, 36, 44, 50); fill('#f2efe8', 62, 36, 4, 50);
-  }
-  // Recessed glass, frame highlights and subtle interior reflections, shared by every bay.
-  const windows = {concrete: [16, 34, 96, 58], stone: [32, 30, 64, 72], brick: [36, 32, 56, 64], house: [44, 38, 40, 46]};
-  if (windows[style]) {
-    const [x,y,w,h] = windows[style];
-    const glass = g.createLinearGradient(x,y,x+w,y+h);
-    glass.addColorStop(0, '#81939d'); glass.addColorStop(0.45, '#43545c'); glass.addColorStop(1, '#26313a');
-    fill(glass,x,y,w,h); mg.fillRect(x,y,w,h);
-    fill('rgba(220,230,228,.22)',x+2,y+2,w-4,2);
-    fill('rgba(15,22,27,.55)',x+w/2-1,y,3,h);
-    fill('rgba(15,22,27,.45)',x,y+h*.65,w,2);
-    fill('rgba(255,255,255,.21)',x-3,y+h+2,w+6,3);
+  const noise = (amp, n = 900) => { for (let i = 0; i < n; i++) { const v = (r() - 0.5) * amp; g.fillStyle = `rgba(${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${Math.abs(v)})`; g.fillRect(r() * 128, r() * 128, 2, 2); } };
+  const windows = {concrete: [[16, 32, 42, 60], [70, 32, 42, 60]], stone: [32, 30, 64, 72], brick: [36, 32, 56, 64], house: [44, 38, 40, 46]};
+  const pane = (x, y, w, h, mx, my) => { // glass with a room tone, sheen, blind or curtains; mask white = glass, grey = blind
+    const dark = .75 + r() * .5, tint = r() < .3 ? [8, 4, -6] : r() < .5 ? [-6, 0, 6] : [0, 0, 0];
+    const col = (rr, gg, bb, k) => `rgb(${Math.round((rr + tint[0]) * k)},${Math.round((gg + tint[1]) * k)},${Math.round((bb + tint[2]) * k)})`;
+    const grd = g.createLinearGradient(x, y, x + w, y + h);
+    grd.addColorStop(0, col(129, 147, 157, dark)); grd.addColorStop(.45, col(67, 84, 92, dark)); grd.addColorStop(1, col(38, 49, 58, dark));
+    fill(grd, x, y, w, h); mg.fillStyle = '#fff'; mg.fillRect(mx + x, my + y, w, h);
+    const roll = r();
+    if (roll < .32) { const bh = h * (.15 + r() * .6); fill(r() < .5 ? 'rgba(222,214,198,.92)' : 'rgba(196,190,178,.92)', x, y, w, bh); for (let k = y + 3; k < y + bh; k += 3) fill('rgba(0,0,0,.07)', x, k, w, .6); fill('rgba(60,55,48,.35)', x, y + bh - 1, w, 1); mg.fillStyle = '#808080'; mg.fillRect(mx + x, my + y, w, bh); }
+    else if (roll < .5) { const cw = w * (.15 + r() * .15), hue = [30, 200, 0, 45, 120][Math.floor(r() * 5)]; fill(`hsla(${hue},${20 + r() * 25}%,${55 + r() * 20}%,.9)`, x, y, cw, h); fill(`hsla(${hue},${20 + r() * 25}%,${55 + r() * 20}%,.9)`, x + w - cw, y, cw, h); mg.fillStyle = '#808080'; mg.fillRect(mx + x, my + y, cw, h); mg.fillRect(mx + x + w - cw, my + y, cw, h); }
+    if (r() < .08) fill('rgba(255,214,150,.22)', x, y, w, h); // a lamp on inside
+    fill(`rgba(220,230,228,${.12 + r() * .14})`, x + 2, y + 2, w - 4, 2);
+    fill('rgba(15,22,27,.55)', x + w / 2 - 1, y, 3, h); fill('rgba(15,22,27,.45)', x, y + h * .65, w, 2);
+  };
+  for (let j = 0; j < TILE; j++) for (let i = 0; i < TILE; i++) {
+    const mx = i * 128, my = j * 128; g.save(); g.translate(mx, my); g.beginPath(); g.rect(0, 0, 128, 128); g.clip();
+    const background = color => { fill(color, 0, 0, 128, 128); if (masonry) g.drawImage(masonry, 0, 0, 128, 128); };
+    if (style === 'glass') {
+      const k = .85 + r() * .3, grd = g.createLinearGradient(0, 0, 0, 128);
+      grd.addColorStop(0, `rgb(${127 * k | 0},${151 * k | 0},${173 * k | 0})`); grd.addColorStop(1, `rgb(${75 * k | 0},${97 * k | 0},${117 * k | 0})`);
+      fill(grd, 0, 0, 128, 128); if (r() < .25) fill('rgba(220,214,200,.35)', 5, 6, 123, 20 + r() * 60);
+      fill('#a9b6bf', 0, 0, 128, 6); fill('#a9b6bf', 0, 0, 5, 128); fill('#6b7c88', 62, 0, 3, 128); mg.fillStyle = '#fff'; mg.fillRect(mx + 5, my + 6, 123, 122);
+    } else if (style === 'concrete') {
+      background('#ada89c'); if (!masonry) noise(0.08); fill('rgba(0,0,0,.08)', 0, 98, 128, 30); fill('rgba(255,255,255,.08)', 0, 96, 128, 3); // spandrel band
+      fill('rgba(0,0,0,.12)', 61, 26, 6, 72); fill('rgba(255,255,255,.1)', 61, 26, 2, 72); // pier between the two windows
+    } else if (style === 'stone') {
+      background('#cdbb98'); if (!masonry) noise(0.1); fill('#e2d6bc', 22, 18, 84, 8); fill('#2f3a44', 30, 26, 68, 78); fill('#e2d6bc', 30, 26, 68, 4);
+    } else if (style === 'brick') {
+      background('#8e4a36');
+      if (!masonry) for (let y = 0; y < 128; y += 8) for (let x = (y / 8) % 2 ? -8 : 0; x < 128; x += 16) { g.fillStyle = `hsl(${12 + r() * 8},${38 + r() * 12}%,${30 + r() * 10}%)`; g.fillRect(x + 1, y + 1, 14, 6); }
+      fill('#d8cfc0', 30, 22, 68, 6); fill('#2c3237', 34, 28, 60, 72); fill('#cfc4b2', 28, 100, 72, 6);
+    } else { // house siding
+      fill('#d9d4c7', 0, 0, 128, 128); for (let y = 0; y < 128; y += 9) fill('rgba(0,0,0,0.09)', 0, y, 128, 2);
+      fill('#f2efe8', 36, 30, 56, 62); fill('#36414a', 42, 36, 44, 50);
+    }
+    fill(`rgba(${r() < .5 ? '255,250,240' : '40,34,28'},${r() * .05})`, 0, 0, 128, 128); // uneven wall tone
+    for (const [x, y, w, h] of windows[style] ? (Array.isArray(windows[style][0]) ? windows[style] : [windows[style]]) : []) {
+      pane(x, y, w, h, mx, my);
+      fill('rgba(255,255,255,.21)', x - 3, y + h + 2, w + 6, 3);
+      for (let k = 0; k < 3; k++) if (r() < .6) fill(`rgba(50,46,40,${.04 + r() * .06})`, x + r() * w, y + h + 5, 1 + r() * 3, 8 + r() * 26); // streaks under the sill
+    }
+    g.restore();
   }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy;
@@ -222,14 +239,15 @@ function facadeTexture(style, masonry = null) {
   return t;
 }
 const STYLES = ['glass', 'concrete', 'stone', 'brick', 'house', ...Object.keys(LOOKS)];
-const BAY = {glass: [3.0, 3.8], concrete: [4.0, 3.8], stone: [3.6, 4.0], brick: [3.4, 3.6], house: [4.5, 3.0],
+const GENERIC = new Set(['glass', 'concrete', 'stone', 'brick', 'house']); // painted here as TILE x TILE bays
+const BAY = {glass: [3.0 * TILE, 3.8 * TILE], concrete: [4.0 * TILE, 3.8 * TILE], stone: [3.6 * TILE, 4.0 * TILE], brick: [3.4 * TILE, 3.6 * TILE], house: [4.5 * TILE, 3.0 * TILE],
   ...Object.fromEntries(Object.entries(LOOKS).map(([k, l]) => [k, [l.bay[0] * TILE, l.bay[1] * TILE]]))};
 const FACADE = Object.fromEntries(STYLES.map(s => [s, new THREE.MeshStandardMaterial({
   map: facadeTexture(s), vertexColors: true,
   roughness: LOOKS[s]?.roughness ?? (s === 'glass' ? 0.25 : 0.9), metalness: LOOKS[s]?.metalness ?? (s === 'glass' ? 0.35 : 0.0)})]));
 // Deep windows, invented rooms behind the glass and sky reflections (facade_fx.js); off in Low quality.
 function facadeFx(s) {
-  const tile = LOOKS[s] ? TILE : 1, mat = FACADE[s], curtain = (mat.metalness || 0) > .2;
+  const tile = LOOKS[s] || GENERIC.has(s) ? TILE : 1, mat = FACADE[s], curtain = (mat.metalness || 0) > .2;
   applyFacadeFx(mat, {mask: mat.map.userData.mask, cell: [BAY[s][0] / tile, BAY[s][1] / tile], tile, f0: curtain ? .12 : .05, reflect: curtain ? 1.1 : .9});
   // Glass is drawn by the shader; the old "metal" tint only made it murky.
   if (curtain) { mat.metalness = .05; mat.roughness = .5; }
@@ -267,11 +285,18 @@ const CENTER_LINE = new THREE.MeshStandardMaterial({color: 0xdbb250, roughness: 
 const EDGE_LINE = new THREE.MeshStandardMaterial({color: 0xe1ddd3, roughness: .85});
 // Green-painted bike lanes (OSM cycleway=lane) and mown turf for mapped grass areas.
 const BIKE_LANE = new THREE.MeshStandardMaterial({map: pavementTexture('#4f9a52', 83), roughness: .9});
-function grassTexture() {
-  const c = document.createElement('canvas'); c.width = c.height = 256;
+function grassTexture() { // mown turf: uneven patches, blades in several greens, a little thatch and bare soil
+  const c = document.createElement('canvas'); c.width = c.height = 512;
   const g = c.getContext('2d'), r = rng(84);
-  g.fillStyle = '#4f7a33'; g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 9000; i++) { g.fillStyle = `hsl(${84 + r() * 24},${30 + r() * 20}%,${22 + r() * 18}%)`; g.fillRect(r() * 256, r() * 256, 1, 2 + r() * 3); }
+  g.fillStyle = '#4a6b34'; g.fillRect(0, 0, 512, 512);
+  const wrap = (fn, x, y, rad) => { for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) if (Math.abs(x + ox - 256) < 256 + rad && Math.abs(y + oy - 256) < 256 + rad) fn(x + ox, y + oy); };
+  for (let i = 0; i < 70; i++) { const x = r() * 512, y = r() * 512, rad = 30 + r() * 70, l = 18 + r() * 16, h = 78 + r() * 28; // patches
+    wrap((px, py) => { const grd = g.createRadialGradient(px, py, 0, px, py, rad); grd.addColorStop(0, `hsla(${h},${28 + r() * 14}%,${l}%,.45)`); grd.addColorStop(1, `hsla(${h},30%,${l}%,0)`); g.fillStyle = grd; g.fillRect(px - rad, py - rad, rad * 2, rad * 2); }, x, y, rad); }
+  for (let i = 0; i < 26; i++) { const x = r() * 512, y = r() * 512, rad = 4 + r() * 10; wrap((px, py) => { g.fillStyle = `hsla(30,${20 + r() * 15}%,${24 + r() * 10}%,.5)`; g.beginPath(); g.ellipse(px, py, rad, rad * .7, r() * 3, 0, 7); g.fill(); }, x, y, rad); } // soil
+  for (let i = 0; i < 42000; i++) { // blades: short strokes leaning a little
+    const x = r() * 512, y = r() * 512, len = 2 + r() * 5, lean = (r() - .5) * 2, dry = r() < .07;
+    g.strokeStyle = dry ? `hsla(${40 + r() * 12},${30 + r() * 15}%,${38 + r() * 14}%,.8)` : `hsla(${80 + r() * 32},${30 + r() * 25}%,${18 + r() * 24}%,.85)`;
+    g.lineWidth = .8 + r() * .6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + lean, y - len); g.stroke(); }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy; return t;
 }
 // Grain for the aerial-photo ground (the photo road texture once downloaded).
@@ -340,7 +365,7 @@ function windowRects(style) {
   try {
     const img = FACADE[style]?.map?.userData?.mask?.image;
     if (img && !/glass|lobby/.test(style)) {
-      const N = 64, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'); g.drawImage(img, 0, 0, N, N);
+      const N = GENERIC.has(style) ? 128 : 64, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'); g.drawImage(img, 0, 0, N, N);
       const px = g.getImageData(0, 0, N, N).data, on = new Uint8Array(N * N); let lit = 0;
       for (let i = 0; i < N * N; i++) { on[i] = px[i * 4] > 128 ? 1 : 0; lit += on[i]; }
       if (lit < N * N * .5) for (let i = 0; i < N * N; i++) if (on[i]) {
@@ -351,16 +376,15 @@ function windowRects(style) {
       }
     }
   } catch { rects = []; }
+  if (GENERIC.has(style)) rects = rects.filter(([x0, y0, x1, y1]) => x1 <= 1 / TILE + 1e-6 && y1 <= 1 / TILE + 1e-6).map(q => q.map(v => v * TILE));
   WINDOW_RECTS.set(style, rects); return rects;
 }
 const RELIEF = new THREE.MeshStandardMaterial({color: 0xffffff, roughness: .85}); // facade trim (instance colours)
 const CROWN = new THREE.MeshStandardMaterial({map:foliageTexture(),color:0xffffff,roughness:.92,alphaTest:.45,side:THREE.DoubleSide});
 CROWN.vertexColors = true;
 // Fallen leaves under the trees (fall only, toggled per frame from the season).
-const LITTER = new THREE.MeshStandardMaterial({map: CROWN.map, alphaTest: .5, roughness: .75, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2});
+const LITTER = new THREE.MeshStandardMaterial({map: litterTexture(), alphaTest: .5, roughness: .45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2});
 // The foliage texture gives the leaf shapes; the colour comes from each clump (instance colour).
-LITTER.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = vec3(.9) * (.75 + .5 * dot(texture2D(map, vMapUv).rgb, vec3(.33)));'); };
-LITTER.customProgramCacheKey = () => 'roc-litter-v1';
 const crownGeo = new THREE.PlaneGeometry(2,2), trunkGeo = new THREE.CylinderGeometry(0.12, 0.18, 1, 8);
 crownGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(crownGeo.attributes.position.count * 3).fill(1), 3));
 trunkGeo.translate(0, 0.5, 0);
@@ -891,15 +915,16 @@ function buildChunk(id, features, d, streets) {
             const [p, q] = recess && s === ground.style ? [inner[i], inner[(i + 1) % r.length]] : [a, b];
             walls[s].tri(V(p[0], p[1], lo), V(q[0], q[1], lo), V(q[0], q[1], hi), nrm, [u0, v0], [u1, v0], [u1, v1], col);
             walls[s].tri(V(p[0], p[1], lo), V(q[0], q[1], hi), V(p[0], p[1], hi), nrm, [u0, v0], [u1, v1], [u0, v1], col);
-            const rects = relief && !exported && !covered && L > 2.5 && hi - lo > bh * .9 ? windowRects(s) : [];
+            const per = GENERIC.has(s) ? TILE : 1, rbw = bw / per, rbh = bh / per; // relief works per bay
+            const rects = relief && !exported && !covered && L > 2.5 && hi - lo > rbh * .9 ? windowRects(s) : [];
             if (rects.length && rects.length <= 48) {
               const dx = (b[0] - a[0]) / L, dy = (b[1] - a[1]) / L, ox = dy, oy = -dx, trim = TRIM[s] ?? 0xdcd3c2;
-              const f0 = Math.ceil((lo - o) / bh - .001), f1 = Math.floor((hi - o) / bh + .001);
-              let firstBay = Math.ceil(run / bw - .001) * bw - run; // wall-relative start of the first whole bay
+              const f0 = Math.ceil((lo - o) / rbh - .001), f1 = Math.floor((hi - o) / rbh + .001);
+              let firstBay = Math.ceil(run / rbw - .001) * rbw - run; // wall-relative start of the first whole bay
               for (let fl = f0; fl < f1 && fl < f0 + 40; fl++) {
-                const base0 = o + fl * bh;
-                for (let t = firstBay; t + bw <= L + .01; t += bw) for (const [rx0, ry0, rx1, ry1] of rects) {
-                  const zTop = (1 - ry0) * bh, zBot = (1 - ry1) * bh, wl = (rx1 - rx0) * bw, c0 = t + (rx0 + rx1) / 2 * bw;
+                const base0 = o + fl * rbh;
+                for (let t = firstBay; t + rbw <= L + .01; t += rbw) for (const [rx0, ry0, rx1, ry1] of rects) {
+                  const zTop = (1 - ry0) * rbh, zBot = (1 - ry1) * rbh, wl = (rx1 - rx0) * rbw, c0 = t + (rx0 + rx1) / 2 * rbw;
                   if (wl < .35 || zTop - zBot < .5) continue;
                   addBox(a[0], a[1], dx, dy, ox, oy, c0, base0 + zBot - .05, wl + .22, .09, .16, trim);           // sill
                   addBox(a[0], a[1], dx, dy, ox, oy, c0, base0 + zTop + .07, wl + .18, .16, .09, trim);           // lintel
@@ -907,7 +932,7 @@ function buildChunk(id, features, d, streets) {
                   addBox(a[0], a[1], dx, dy, ox, oy, c0 + wl / 2 + .03, base0 + (zTop + zBot) / 2, .07, zTop - zBot, .07, trim);
                 }
               }
-              if (part.lo == null && lo <= base + .5 && hi > base + 5) addBox(a[0], a[1], dx, dy, ox, oy, L / 2, o + Math.max(1, f0) * bh, L + .1, .24, .14, trim); // band over the shop floor
+              if (part.lo == null && lo <= base + .5 && hi > base + 5) addBox(a[0], a[1], dx, dy, ox, oy, L / 2, o + Math.max(1, f0) * rbh, L + .1, .24, .14, trim); // band over the shop floor
               if (Math.abs(hi - top) < .05 && top - base > 6) { // cornice at the roofline, two steps
                 addBox(a[0], a[1], dx, dy, ox, oy, L / 2, top - .3, L + .5, .42, .5, trim);
                 addBox(a[0], a[1], dx, dy, ox, oy, L / 2, top - .75, L + .25, .22, .28, trim);
@@ -991,7 +1016,7 @@ function buildChunk(id, features, d, streets) {
   const trees = QUALITY.trees ? (d.data?.trees || []).filter(([x, y, h]) => { if (Water.waterAt(x, y)) return false; const deck = Water.nearDeck(x, y); return deck === null || groundAt(x, y) + h < deck - 6; }) : [];
   if (trees.length && !LOW) {
     plantTrees(trees, group, {groundAt, woodMat: TRUNK, leafMat: CROWN, seed: hash(id) % 4, shadows: true}); // 3D trees (tree3d.js)
-    leafLitter(trees, group, {groundAt: (x, y) => groundAt(x, y) + .2, material: LITTER, seed: hash(id)});
+    leafLitter(trees, group, {groundAt: (x, y) => walkGroundAt(x, y, groundAt(x, y) + 1) + .015, material: LITTER, seed: hash(id)});
   } else if (trees.length) {
     const cards = QUALITY.treeCards || (QUALITY.treeDetail ? 26 : 15);
     const crowns = new THREE.InstancedMesh(crownGeo, CROWN, trees.length * cards), trunks = new THREE.InstancedMesh(trunkGeo, TRUNK, trees.length);

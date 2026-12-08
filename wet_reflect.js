@@ -50,22 +50,26 @@ export function addPuddles(m, amount = 1) {
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 rocReflMat; varying vec4 vReflUv; varying vec3 vPudW;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n{ vec4 wp = modelMatrix * vec4(transformed, 1.); vPudW = wp.xyz; vReflUv = rocReflMat * wp; }');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D rocRefl; uniform float rocReflOn, rocPudAmt; varying vec4 vReflUv; varying vec3 vPudW; float gPuddle;
+      uniform sampler2D rocRefl; uniform float rocReflOn, rocPudAmt; varying vec4 vReflUv; varying vec3 vPudW; float gPuddle, rim;
       float pudN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
         float a = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453), b = fract(sin(dot(i + vec2(1., 0.), vec2(127.1, 311.7))) * 43758.5453);
         float c = fract(sin(dot(i + vec2(0., 1.), vec2(127.1, 311.7))) * 43758.5453), d = fract(sin(dot(i + vec2(1., 1.), vec2(127.1, 311.7))) * 43758.5453);
         return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
-        { float n = pudN(vPudW.xz * .16) * .6 + pudN(vPudW.xz * .55) * .3 + pudN(vPudW.xz * 2.1) * .1;
-          gPuddle = smoothstep(.56, .6, n) * rocPudAmt * rocReflOn;
-          diffuseColor.rgb *= 1. - .3 * gPuddle; }`)
+        { // Puddles collect in a few low patches (roads ~10 %, sidewalks less), each with a ragged edge and a
+          // darker damp rim; the rest of the surface is only damp.
+          float n = pudN(vPudW.xz * .3) * .55 + pudN(vPudW.xz * 1.1 + 3.7) * .3 + pudN(vPudW.xz * 3.6) * .15;
+          float th = mix(.74, .685, clamp(rocPudAmt, 0., 1.));
+          gPuddle = smoothstep(th, th + .025, n) * rocReflOn;
+          rim = smoothstep(th - .07, th, n) * (1. - gPuddle) * rocReflOn;
+          diffuseColor.rgb *= (1. - .3 * gPuddle) * (1. - .22 * rim); }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor = mix(roughnessFactor, .03, gPuddle);`)
+        roughnessFactor = mix(roughnessFactor, .03, gPuddle); roughnessFactor = min(roughnessFactor, mix(1., .55, rim));`)
       .replace('#include <opaque_fragment>', `{
           vec3 V = normalize(cameraPosition - vPudW); float fr = .04 + .96 * pow(1. - clamp(V.y, 0., 1.), 5.);
           vec2 ruv = vReflUv.xy / vReflUv.w + (vec2(pudN(vPudW.xz * 4.), pudN(vPudW.zx * 4. + 7.)) - .5) * .006 * (1. - gPuddle);
           vec3 refl = texture2D(rocRefl, ruv).rgb;
-          float k = rocReflOn * mix(.1 * rocPudAmt, .92, gPuddle / max(rocReflOn, 1e-3)) * mix(.45, 1., fr);
+          float k = rocReflOn * mix(.06 * rocPudAmt + .1 * rim, .85, gPuddle / max(rocReflOn, 1e-3)) * mix(.45, 1., fr);
           outgoingLight = mix(outgoingLight, refl, clamp(k, 0., .95)); }
         #include <opaque_fragment>`);
   };
