@@ -1,0 +1,95 @@
+// 3D street trees: a few branching archetypes (tapered trunk, main limbs, twigs) with leaf clusters at the
+// limb ends. Each archetype is one merged wood geometry and one merged leaf geometry, normalised to
+// height 1 and crown radius 1, then instanced per tree (scale = crown radius, height, crown radius).
+// Leaf normals point outward from the crown centre so the canopy shades as a volume, and inner leaves
+// are darker (vertex colour), which reads as depth. Shapes are generic deciduous trees (maple / honey
+// locust / linden silhouettes); species are unknown.
+import * as THREE from '/vendor/three.module.min.js';
+import {mergeGeometries} from '/vendor/three_addons.js';
+
+function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = Math.imul(s ^ (s >>> 15), 2246822519) ^ Math.imul(s ^ (s >>> 13), 3266489917), (s >>>= 0) / 4294967296)); }
+
+function limb(a, b, r0, r1, sides = 6) {
+  const dir = new THREE.Vector3().subVectors(b, a), len = dir.length();
+  const g = new THREE.CylinderGeometry(r1, r0, len, sides, 1, true); g.translate(0, len / 2, 0);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize())); g.translate(a.x, a.y, a.z);
+  g.deleteAttribute('uv'); return g;
+}
+
+// One archetype. shape: 'round' (maple), 'vase' (elm / zelkova), 'oval' (linden / pear).
+function archetype(seed, shape) {
+  const r = rng(seed), wood = [], leaves = [], tips = [];
+  const trunkTop = shape === 'vase' ? .32 : .4, top = new THREE.Vector3((r() - .5) * .04, trunkTop, (r() - .5) * .04);
+  wood.push(limb(new THREE.Vector3(0, 0, 0), top, .045, .032, 8));
+  const limbs = 4 + Math.floor(r() * 3);
+  for (let i = 0; i < limbs; i++) {
+    const ang = i / limbs * Math.PI * 2 + r() * .6, spread = shape === 'vase' ? .75 : shape === 'oval' ? .45 : .65;
+    const up = shape === 'vase' ? .5 : .38 + r() * .2;
+    const mid = top.clone().add(new THREE.Vector3(Math.cos(ang) * spread * .5, up * .55, Math.sin(ang) * spread * .5));
+    const end = top.clone().add(new THREE.Vector3(Math.cos(ang) * spread, up + .1 + r() * .12, Math.sin(ang) * spread));
+    wood.push(limb(top, mid, .026, .018), limb(mid, end, .018, .008, 5));
+    tips.push(end, mid.clone().lerp(end, .5));
+    for (let k = 0; k < 2; k++) { // twigs
+      const a2 = ang + (r() - .5) * 1.6, t = mid.clone().lerp(end, .3 + r() * .4), e = t.clone().add(new THREE.Vector3(Math.cos(a2) * .25, .15 + r() * .15, Math.sin(a2) * .25));
+      wood.push(limb(t, e, .009, .004, 4)); tips.push(e);
+    }
+  }
+  tips.push(top.clone().add(new THREE.Vector3(0, shape === 'oval' ? .55 : .45, 0)));
+  // Crown centre and size (normalised so the crown spans radius ~1 and the tree height ~1).
+  const center = new THREE.Vector3(0, shape === 'oval' ? .66 : .62, 0);
+  const card = new THREE.PlaneGeometry(1, 1), q = new THREE.Quaternion(), e = new THREE.Euler(), m = new THREE.Matrix4(), s = new THREE.Vector3();
+  const clusters = [];
+  for (const tip of tips) for (let k = 0; k < 6; k++) clusters.push(tip.clone().add(new THREE.Vector3((r() - .5) * .45, (r() - .5) * .3, (r() - .5) * .45)));
+  for (let k = 0; k < 26; k++) { // fill the crown volume
+    const u = r() * Math.PI * 2, v = Math.acos(2 * r() - 1), rad = Math.cbrt(r()) * .8;
+    clusters.push(center.clone().add(new THREE.Vector3(Math.sin(v) * Math.cos(u) * rad, Math.cos(v) * rad * .55, Math.sin(v) * Math.sin(u) * rad)));
+  }
+  for (const c of clusters) {
+    for (let k = 0; k < 3; k++) { // three crossed cards per cluster
+      const g = card.clone(), size = .3 + r() * .18;
+      e.set(r() * Math.PI, k * Math.PI / 3 + r(), r() * Math.PI); q.setFromEuler(e); m.compose(c, q, s.set(size, size, size)); g.applyMatrix4(m);
+      // Normals point away from the crown centre; inner leaves are shaded darker.
+      const n = g.attributes.normal, p = g.attributes.position, col = new Float32Array(p.count * 3);
+      for (let i = 0; i < p.count; i++) {
+        const d = new THREE.Vector3(p.getX(i), p.getY(i), p.getZ(i)).sub(center), L = d.length() || 1;
+        n.setXYZ(i, d.x / L, d.y / L * .8 + .2, d.z / L);
+        const shade = Math.min(1, .45 + L * .7 + (p.getY(i) - center.y) * .25); col.set([shade, shade, shade], i * 3);
+      }
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3)); leaves.push(g);
+    }
+  }
+  const woodGeo = mergeGeometries(wood), leafGeo = mergeGeometries(leaves);
+  // Normalise: height 1, crown radius 1.
+  leafGeo.computeBoundingBox(); const bb = leafGeo.boundingBox, H = bb.max.y, R = Math.max(-bb.min.x, bb.max.x, -bb.min.z, bb.max.z);
+  for (const g of [woodGeo, leafGeo]) g.scale(1 / R, 1 / H, 1 / R);
+  woodGeo.computeVertexNormals();
+  return {wood: woodGeo, leaves: leafGeo, trunkFrac: trunkTop};
+}
+
+let ARCH = null;
+export function treeArchetypes() {
+  if (!ARCH) ARCH = [archetype(11, 'round'), archetype(23, 'vase'), archetype(37, 'oval'), archetype(53, 'round')];
+  return ARCH;
+}
+
+// trees [[x, y, h, r], ...] -> adds instanced wood and leaves per archetype to `group`. groundAt(x, y) in metres.
+// leafMat should have vertexColors on (CROWN in play3d.js); instance colours vary the foliage per tree.
+export function plantTrees(trees, group, {groundAt, woodMat, leafMat, seed = 1, shadows = true}) {
+  const arch = treeArchetypes(), buckets = arch.map(() => []);
+  trees.forEach((t, i) => buckets[(Math.floor(Math.abs(t[0] * 7.3 + t[1] * 3.1)) + seed) % arch.length].push(t));
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
+  buckets.forEach((list, k) => {
+    if (!list.length) return;
+    const wood = new THREE.InstancedMesh(arch[k].wood, woodMat, list.length), leaves = new THREE.InstancedMesh(arch[k].leaves, leafMat, list.length);
+    list.forEach(([x, y, h, r], i) => {
+      const hh = Math.max(4, h), rr = Math.max(1.6, Math.min(6.5, r || hh * .3)), rot = ((x * 13.7 + y * 7.9) % 6.283);
+      m.compose(p.set(x, groundAt(x, y), -y), q.setFromAxisAngle(up, rot), s.set(rr, hh, rr));
+      wood.setMatrixAt(i, m); leaves.setMatrixAt(i, m);
+      const v = Math.abs(Math.sin(x * 12.9898 + y * 78.233)) % 1;
+      c.setHSL(.2 + v * .06, .1 + v * .15, .7 + v * .28); leaves.setColorAt(i, c);
+    });
+    wood.castShadow = leaves.castShadow = shadows; leaves.receiveShadow = true;
+    wood.computeBoundingSphere(); leaves.computeBoundingSphere();
+    group.add(wood, leaves);
+  });
+}

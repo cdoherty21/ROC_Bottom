@@ -23,7 +23,7 @@ Quaternius humanoid + clips (`humanoid.js`) and, with the saved token, Mapillary
 (Mapillary > OSM points > LiDAR crowns that are wide enough and not at a known pole); LiDAR crown width
 comes from `world_detail.py` (5th tree value). Buses: `Traffic` in `gameplay.js` (busHub = RTS Transit
 Center position from OSM, in `gameplay_liberty_pole.json` `transit`), stops, alighting and boarding.
-Poly Haven renamed texture keys in 2026 (`Diffuse`, `Rough`); `world_materials.MAPS` accepts both.
+3D detail (not on Low): branching instanced trees (`tree3d.js`, generic deciduous shapes, species unknown), facade relief (sills, lintels, window frames, shop band, cornice) cut from each style's window mask (`windowRects` in `play3d.js`), fire escapes on up to two brick/stone walls per building (`street_detail.js`, estimated, not surveyed), and the aerial-photo ground gets tiling pavement grain and darkens when wet. Poly Haven renamed texture keys in 2026 (`Diffuse`, `Rough`); `world_materials.MAPS` accepts both.
 
 ## One world, two renderers — shared world v0.9 (December 8, 2026)
 

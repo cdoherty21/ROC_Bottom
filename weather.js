@@ -119,7 +119,8 @@ export class Weather {
     NIGHT.value += ((this.targetNight ?? 0) - NIGHT.value) * Math.min(1, dt * .5);
     // Wet asphalt: darker and glossy, so lamps and sky reflect in it; sidewalks darken a little.
     a.road.roughness = this.road0.rough + (.18 - this.road0.rough) * WET.value; a.road.color.copy(this.road0.color).multiplyScalar(1 - .38 * WET.value);
-    a.walk.roughness = this.walk0.rough + (.58 - this.walk0.rough) * WET.value; // damp, not mirror-like a.walk.color.copy(this.walk0.color).multiplyScalar(1 - .2 * WET.value).lerp(new THREE.Color(.95, .96, .98), SNOW.value * .5);
+    a.walk.roughness = this.walk0.rough + (.58 - this.walk0.rough) * WET.value; // damp, not mirror-like
+    a.walk.color.copy(this.walk0.color).multiplyScalar(1 - .2 * WET.value).lerp(new THREE.Color(.95, .96, .98), SNOW.value * .5);
     if (this.rain.visible) { this.rain.position.set(c.x, c.y - 20, c.z); const p = this.rain.geometry.attributes.position, arr = p.array;
       for (let i = 0; i < arr.length; i += 6) { arr[i + 1] -= 22 * dt; arr[i + 4] -= 22 * dt; if (arr[i + 4] < 0) { arr[i + 1] += 40; arr[i + 4] += 40; } } p.needsUpdate = true; }
     if (this.snow.visible) { this.snow.position.set(c.x, c.y - 20, c.z); const p = this.snow.geometry.attributes.position, arr = p.array, t = performance.now() / 1000;

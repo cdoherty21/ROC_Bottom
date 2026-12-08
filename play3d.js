@@ -9,11 +9,12 @@ import {SharedWorld} from '/shared3d.js';
 import * as Water from '/water3d.js';
 import {createOpenWorld} from '/open_world.js';
 import {createShell} from '/game_shell.js';
-import {Weather, SNOW, NIGHT} from '/weather.js';
+import {Weather, SNOW, NIGHT, WET} from '/weather.js';
 import {Radio} from '/radio.js';
 import {Life} from '/life.js';
 import {Dressing, lampGlow, tickStreet} from '/street_detail.js';
 import {loadProps, hasProp, placeProps as placeScanned} from '/props3d.js';
+import {plantTrees} from '/tree3d.js';
 import {loadHumanoid, humanoidReady, makeSkinned, ClipAnimator} from '/humanoid.js';
 import {makeHuman, Animator, CONNOR} from '/connor.js';
 
@@ -218,6 +219,8 @@ function grassTexture() {
   for (let i = 0; i < 9000; i++) { g.fillStyle = `hsl(${84 + r() * 24},${30 + r() * 20}%,${22 + r() * 18}%)`; g.fillRect(r() * 256, r() * 256, 1, 2 + r() * 3); }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy; return t;
 }
+// Grain for the aerial-photo ground (the photo road texture once downloaded).
+const GROUND_DETAIL = {value: ROAD.map};
 const PLAZA = new THREE.MeshStandardMaterial({map: pavementTexture('#bdb8ae', 85), roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1});
 const GRASS = new THREE.MeshStandardMaterial({map: grassTexture(), roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2});
 const isGrass = f => f.geometry?.type === 'Polygon' && (f.tags?.landuse === 'grass' || f.tags?.natural === 'grass' || f.tags?.leisure === 'pitch' && f.tags?.surface === 'grass');
@@ -271,8 +274,33 @@ function insetRing(r, d) {
 const PARAPET = new THREE.MeshStandardMaterial({color: 0xb9b3a7, roughness: .9, vertexColors: true, side: THREE.DoubleSide});
 const ROOFTOP = new THREE.MeshStandardMaterial({color: 0x9da1a2, roughness: .55, metalness: .25});
 const rooftopGeo = new THREE.BoxGeometry(1, 1, 1); rooftopGeo.translate(0, .5, 0);
+// Window rectangles of a facade style, read from its window mask (the same mask facade_fx uses): tile
+// fractions [x0, y0, x1, y1] with y from the top. Curtain walls (mostly glass) get none.
+const WINDOW_RECTS = new Map();
+function windowRects(style) {
+  if (WINDOW_RECTS.has(style)) return WINDOW_RECTS.get(style);
+  let rects = [];
+  try {
+    const img = FACADE[style]?.map?.userData?.mask?.image;
+    if (img && !/glass|lobby/.test(style)) {
+      const N = 64, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'); g.drawImage(img, 0, 0, N, N);
+      const px = g.getImageData(0, 0, N, N).data, on = new Uint8Array(N * N); let lit = 0;
+      for (let i = 0; i < N * N; i++) { on[i] = px[i * 4] > 128 ? 1 : 0; lit += on[i]; }
+      if (lit < N * N * .5) for (let i = 0; i < N * N; i++) if (on[i]) {
+        let x0 = N, y0 = N, x1 = 0, y1 = 0, n = 0; const stack = [i]; on[i] = 0;
+        while (stack.length) { const k = stack.pop(), x = k % N, y = (k / N) | 0; n++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+          for (const j of [k - 1, k + 1, k - N, k + N]) if (j >= 0 && j < N * N && on[j] && Math.abs((j % N) - x) <= 1) { on[j] = 0; stack.push(j); } }
+        if (n >= 6 && x1 - x0 >= 2 && y1 - y0 >= 2 && x0 > 0 && x1 < N - 1) rects.push([x0 / N, y0 / N, (x1 + 1) / N, (y1 + 1) / N]);
+      }
+    }
+  } catch { rects = []; }
+  WINDOW_RECTS.set(style, rects); return rects;
+}
+const RELIEF = new THREE.MeshStandardMaterial({color: 0xffffff, roughness: .85}); // facade trim (instance colours)
 const CROWN = new THREE.MeshStandardMaterial({map:foliageTexture(),color:0xffffff,roughness:.92,alphaTest:.45,side:THREE.DoubleSide});
+CROWN.vertexColors = true;
 const crownGeo = new THREE.PlaneGeometry(2,2), trunkGeo = new THREE.CylinderGeometry(0.12, 0.18, 1, 8);
+crownGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(crownGeo.attributes.position.count * 3).fill(1), 3));
 trunkGeo.translate(0, 0.5, 0);
 
 function styleFor(f, height) {
@@ -427,6 +455,7 @@ async function loadPhotographicMaterials() {
       FACADE[role].needsUpdate=true;genericMaterials++;
     })
   ]);
+  GROUND_DETAIL.value = ROAD.map;
 }
 const chunks = new Map(); // id -> {group, colliders, ready}
 let MASSING = {}; // lookKey -> {base, tiers:[{top, polygons}]} from /api/massing (LiDAR tiers near the spawn)
@@ -485,6 +514,13 @@ function buildChunk(id, features, d, streets) {
         // Strongly saturated blue is old paint on Parcel 5 / Liberty Pole plaza, not shadow: show it as concrete.
         float paint = smoothstep(0.16,0.30,diffuseColor.b - max(diffuseColor.r,diffuseColor.g));
         diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.55,.53,.49),paint);
+        // Up close the 15 cm aerial is a blur: it keeps the colour of each spot (lawn, lot, rooftop), a tiling
+        // pavement texture adds the grain, and bright lots are held down so they do not glow. Wet ground darkens.
+        float dl = dot(texture2D(rocDetail, vRocPos.xz * .22).rgb, vec3(.3333));
+        diffuseColor.rgb = min(diffuseColor.rgb * .8, vec3(.6)) * clamp(mix(1., dl / .32, .7), .45, 1.5);
+        diffuseColor.rgb *= 1. - .3 * rocWet;
+      `).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = mix(roughnessFactor, .5, rocWet);
       `).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
         {
           // Steep LiDAR terrain (the Genesee gorge walls, embankments) is drawn as layered
@@ -509,12 +545,12 @@ function buildChunk(id, features, d, streets) {
           diffuseColor.rgb = mix(diffuseColor.rgb, stone, rock);
         }
       `);
-      shader.uniforms.rocSnow = SNOW;
+      shader.uniforms.rocSnow = SNOW; shader.uniforms.rocWet = WET; shader.uniforms.rocDetail = GROUND_DETAIL;
       shader.fragmentShader=shader.fragmentShader.replace('diffuseColor.rgb = mix(diffuseColor.rgb, stone, rock);','diffuseColor.rgb = mix(diffuseColor.rgb, stone, rock);\n          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.9,.92,.95) * (.9 + .1 * grain), rocSnow * smoothstep(.72,.95,wn.y));');
       shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vRocPos;').replace('#include <begin_vertex>','#include <begin_vertex>\nvRocPos=(modelMatrix*vec4(position,1.)).xyz;');
-      shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vRocPos; uniform float rocSnow;');
+      shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vRocPos; uniform float rocSnow; uniform float rocWet; uniform sampler2D rocDetail;');
     };
-    photo.customProgramCacheKey=()=> 'roc-orthophoto-neutral-v6-snow';
+    photo.customProgramCacheKey=()=> 'roc-orthophoto-neutral-v7-detail';
     disposables.push(photo, d.texture);
   }
   const uvOf = (x, y) => [(x - x0) / size, (y - y0) / size];
@@ -696,7 +732,13 @@ function buildChunk(id, features, d, streets) {
   const soffits = new Builder(), lobbyFloors = new Builder(), columns = [], parapets = new Builder(), units = [];
   let handMatched = 0;
   // Street detail (storefronts, awnings, signs, fire escapes) on walls that face a street, downtown only.
-  const dress = !LOW && d.data ? new Dressing() : null, escapes = new Set();
+  const dress = !LOW && d.data ? new Dressing() : null, escapes = new Map();
+  // 3D facade relief over the painted windows: sills, lintels, side frames, floor bands and cornices.
+  // Window rectangles match facadeTexture() (128 px tiles, one window per bay per floor).
+  const relief = !LOW && d.data ? [] : null;
+  const TRIM = {brick: 0xd6ccba, stone: 0xe4d9c2, concrete: 0xc9c4b8, house: 0xf3f0e8};
+  const addBox = (ax, ay, dx, dy, ox, oy, t, z, w, h, dep, color) => { // t: metres along the wall, z: height, dep: out of the wall
+    relief.push({x: ax + dx * t + ox * dep / 2, y: ay + dy * t + oy * dep / 2, z, w, h, dep, rot: Math.atan2(dy, dx), color}); };
   const roadSegs = dress ? features.filter(f => f.kind === 'road' && !['footway', 'path', 'steps', 'cycleway', 'track', 'service', 'pedestrian'].includes(f.tags?.highway))
     .flatMap(f => f.points.slice(1).map((p, i) => [f.points[i], p])) : [];
   const nearStreet = (x, y) => roadSegs.some(([[ax, ay], [bx, by]]) => { const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)); return Math.hypot(ax + dx * t - x, ay + dy * t - y) < 10; });
@@ -774,13 +816,35 @@ function buildChunk(id, features, d, streets) {
             const [p, q] = recess && s === ground.style ? [inner[i], inner[(i + 1) % r.length]] : [a, b];
             walls[s].tri(V(p[0], p[1], lo), V(q[0], q[1], lo), V(q[0], q[1], hi), nrm, [u0, v0], [u1, v0], [u1, v1], col);
             walls[s].tri(V(p[0], p[1], lo), V(q[0], q[1], hi), V(p[0], p[1], hi), nrm, [u0, v0], [u1, v1], [u0, v1], col);
+            const rects = relief && !exported && !covered && L > 2.5 && hi - lo > bh * .9 ? windowRects(s) : [];
+            if (rects.length && rects.length <= 48) {
+              const dx = (b[0] - a[0]) / L, dy = (b[1] - a[1]) / L, ox = dy, oy = -dx, trim = TRIM[s] ?? 0xdcd3c2;
+              const f0 = Math.ceil((lo - o) / bh - .001), f1 = Math.floor((hi - o) / bh + .001);
+              let firstBay = Math.ceil(run / bw - .001) * bw - run; // wall-relative start of the first whole bay
+              for (let fl = f0; fl < f1 && fl < f0 + 40; fl++) {
+                const base0 = o + fl * bh;
+                for (let t = firstBay; t + bw <= L + .01; t += bw) for (const [rx0, ry0, rx1, ry1] of rects) {
+                  const zTop = (1 - ry0) * bh, zBot = (1 - ry1) * bh, wl = (rx1 - rx0) * bw, c0 = t + (rx0 + rx1) / 2 * bw;
+                  if (wl < .35 || zTop - zBot < .5) continue;
+                  addBox(a[0], a[1], dx, dy, ox, oy, c0, base0 + zBot - .05, wl + .22, .09, .16, trim);           // sill
+                  addBox(a[0], a[1], dx, dy, ox, oy, c0, base0 + zTop + .07, wl + .18, .16, .09, trim);           // lintel
+                  addBox(a[0], a[1], dx, dy, ox, oy, c0 - wl / 2 - .03, base0 + (zTop + zBot) / 2, .07, zTop - zBot, .07, trim); // frames
+                  addBox(a[0], a[1], dx, dy, ox, oy, c0 + wl / 2 + .03, base0 + (zTop + zBot) / 2, .07, zTop - zBot, .07, trim);
+                }
+              }
+              if (part.lo == null && lo <= base + .5 && hi > base + 5) addBox(a[0], a[1], dx, dy, ox, oy, L / 2, o + Math.max(1, f0) * bh, L + .1, .24, .14, trim); // band over the shop floor
+              if (Math.abs(hi - top) < .05 && top - base > 6) { // cornice at the roofline, two steps
+                addBox(a[0], a[1], dx, dy, ox, oy, L / 2, top - .3, L + .5, .42, .5, trim);
+                addBox(a[0], a[1], dx, dy, ox, oy, L / 2, top - .75, L + .25, .22, .28, trim);
+              }
+            }
           }
           if (dress && !exported && !/^(sibley|temple|brewery|lobby)/.test(look || '') && part.lo == null && !recess && L > 4.5) {
             const ox2 = (b0[1] - a0[1]) / L, oy2 = -(b0[0] - a0[0]) / L, g0 = Math.max(base, groundAt(mx, my));
             if (nearStreet(mx + ox2 * 3, my + oy2 * 3)) {
               const glassy = /glass|lobby/.test(style), brickish = /brick/.test(style);
               if (!glassy && top - base < 60) dress.storefront(a0, b0, g0, f.id + ':' + i);
-              if (brickish && top - base > 9 && top - base < 40 && !escapes.has(f.id) && L > 8 && (hash(f.id + i) % 3 === 0)) { escapes.add(f.id); dress.fireEscape(a0, b0, g0, top, f.id); }
+              if ((brickish || /stone/.test(style)) && top - base > 8 && top - base < 45 && (escapes.get(f.id) || 0) < 2 && L > 7 && (hash(f.id + ':' + i) % 3 !== 0)) { escapes.set(f.id, (escapes.get(f.id) || 0) + 1); dress.fireEscape(a0, b0, g0, top, f.id + ':' + i); }
             }
           }
           if (parapet && !covered) { // a low wall around the flat roof
@@ -824,6 +888,11 @@ function buildChunk(id, features, d, streets) {
   add(soffits.geometry(), SOFFIT, true, true); add(lobbyFloors.geometry(), LOBBY_FLOOR, false, true);
   add(parapets.geometry(), PARAPET, !LOW, true);
   dress?.build(group, disposables);
+  if (relief?.length) {
+    const box = new THREE.BoxGeometry(1, 1, 1), mesh = new THREE.InstancedMesh(box, RELIEF, relief.length), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sc = new THREE.Vector3(), ps = new THREE.Vector3(), cc = new THREE.Color();
+    relief.forEach((r, i) => { m4.compose(ps.set(r.x, r.z, -r.y), q4.setFromAxisAngle(up, r.rot), sc.set(r.w, r.h, r.dep)); mesh.setMatrixAt(i, m4); mesh.setColorAt(i, cc.set(r.color)); });
+    mesh.castShadow = true; mesh.receiveShadow = true; mesh.computeBoundingSphere(); group.add(mesh); disposables.push(box);
+  }
   if (units.length) {
     const mesh = new THREE.InstancedMesh(rooftopGeo, ROOFTOP, units.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), upv = new THREE.Vector3(0, 1, 0);
     units.forEach(([x, y, top, w, dpt, hgt, ang], i) => { m.compose(new THREE.Vector3(x, top, -y), q.setFromAxisAngle(upv, ang), new THREE.Vector3(w, hgt, dpt)); mesh.setMatrixAt(i, m); });
@@ -845,7 +914,9 @@ function buildChunk(id, features, d, streets) {
   // Trees from LiDAR canopy (positions approximate, species unknown).
   // LiDAR "trees" standing in the river or on a bridge deck are spray, rapids or steel, not trees.
   const trees = QUALITY.trees ? (d.data?.trees || []).filter(([x, y, h]) => { if (Water.waterAt(x, y)) return false; const deck = Water.nearDeck(x, y); return deck === null || groundAt(x, y) + h < deck - 6; }) : [];
-  if (trees.length) {
+  if (trees.length && !LOW) {
+    plantTrees(trees, group, {groundAt, woodMat: TRUNK, leafMat: CROWN, seed: hash(id) % 4, shadows: true}); // 3D trees (tree3d.js)
+  } else if (trees.length) {
     const cards = QUALITY.treeCards || (QUALITY.treeDetail ? 26 : 15);
     const crowns = new THREE.InstancedMesh(crownGeo, CROWN, trees.length * cards), trunks = new THREE.InstancedMesh(trunkGeo, TRUNK, trees.length);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
@@ -1598,6 +1669,6 @@ function setView(v) {
   camera.fov = v?.fov || 60; camera.updateProjectionMatrix(); hero.root.visible = !v;
   if (v) { me.x = v.x; me.y = v.y; }
 }
-window.roc3d = {ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps};
+window.roc3d = {ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
 start().catch(e => { $('loading').innerHTML = '<h2>3D view failed to start</h2><p>' + String(e.message || e) + '</p>'; console.error(e); });
 

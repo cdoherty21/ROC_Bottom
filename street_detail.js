@@ -220,6 +220,6 @@ export function tickStreet() {
   if (!M) return; const n = NIGHT.value, w = WET.value;
   M.lantern.emissiveIntensity = n * 3.2;
   M.pool.opacity = n * (.32 + .3 * w);
-  M.shop.emissiveIntensity = .22 + n * 1.5;
+  M.shop.emissiveIntensity = .2 + n * .95;
   M.sign.emissiveIntensity = .25 + n * 2.4;
 }
