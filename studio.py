@@ -51,7 +51,7 @@ STATIC = {"/play3d":("play3d.html","text/html; charset=utf-8"),"/play3d.js":("pl
           "/vendor/three.module.min.js":("vendor/three.module.min.js","application/javascript; charset=utf-8"),
           "/region_map.js":("region_map.js","application/javascript; charset=utf-8"),
           "/game_shell.js":("game_shell.js","application/javascript; charset=utf-8"),"/weather.js":("weather.js","application/javascript; charset=utf-8"),
-          "/radio.js":("radio.js","application/javascript; charset=utf-8"),"/life.js":("life.js","application/javascript; charset=utf-8"),
+          "/radio.js":("radio.js","application/javascript; charset=utf-8"),"/life.js":("life.js","application/javascript; charset=utf-8"),"/street_detail.js":("street_detail.js","application/javascript; charset=utf-8"),
           "/gps.js":("gps.js","application/javascript; charset=utf-8"),
           "/reference_looks.js":("reference_looks.js","application/javascript; charset=utf-8"),
           "/facade_fx.js":("facade_fx.js","application/javascript; charset=utf-8"),

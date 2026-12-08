@@ -9,6 +9,7 @@
 //   tile    bays/storeys per texture repeat (the map's UV 0..1 spans tile x tile cells)
 //   f0      glass reflectance at normal incidence (punched windows ~0.05, curtain walls ~0.12)
 //   reflect strength of the sky/skyline reflection
+import {NIGHT} from '/weather.js';
 import * as THREE from '/vendor/three.module.min.js';
 
 export const FX = {
@@ -19,7 +20,7 @@ export const FX = {
 
 const PARS = `
 uniform sampler2D fxMask; uniform vec2 fxCell; uniform float fxTile, fxF0, fxReflect, fxOn, fxFadeNear, fxFadeFar;
-uniform vec3 fxSkyTop, fxSkyHorizon, fxGround;
+uniform vec3 fxSkyTop, fxSkyHorizon, fxGround; uniform float fxNight;
 varying vec3 vFxPos; varying vec3 vFxN;
 float fxHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec3 fxSky(vec3 R) {
@@ -58,7 +59,11 @@ vec3 fxRoom(vec2 o, vec3 r, vec2 cell, vec2 id) {
   float lit = step(.38, h);                                  // about 60% of rooms have lights on
   float light = mix(.025, .085, lit) * (1. - .5 * smoothstep(0., D, -p.z));
   if (lit > .5 && t == ty && r.y > 0.) light += .22 * step(.72, fract(p.z * .45 + h));  // ceiling light panels
-  return col * light * vec3(.86, .93, .95);                  // glass tint
+  // At night the lit rooms glow warm (about half of them), the others go dark.
+  float on = step(.52, h);
+  vec3 warm = mix(vec3(1., .82, .55), vec3(.85, .9, 1.), step(.8, h2));
+  vec3 night = col * warm * on * (.55 + .5 * h3) * (1. - .45 * smoothstep(0., D, -p.z));
+  return mix(col * light * vec3(.86, .93, .95), night, fxNight);
 }
 `;
 
@@ -86,7 +91,7 @@ if (fxOn > .5) {
       vec3 r = normalize(vec3(-vt.x, -vt.y, -vt.z));
       vec3 room = fxRoom(o, r, fxCell, id);
       float F = fxF0 + (1. - fxF0) * pow(1. - vt.z, 5.);
-      vec3 refl = fxSky(reflect(-V, N)) * fxReflect;
+      vec3 refl = fxSky(reflect(-V, N)) * fxReflect * (1. - .7 * fxNight);
       // Shadow of the head of the reveal on the glass when the sun is high (simple, not sun-accurate).
       float head = texture2D(fxMask, uvP + vec2(0., .2 / span.y)).r < .3 ? .55 : 1.;
       vec3 sheen = texture2D(map, uvP).rgb;
@@ -107,7 +112,7 @@ if (fxOn > .5) {
 let shared = null;
 function uniforms() {
   if (!shared) shared = {fxSkyTop: {value: FX.skyTop}, fxSkyHorizon: {value: FX.skyHorizon}, fxGround: {value: FX.ground},
-    fxFadeNear: {value: FX.fadeNear}, fxFadeFar: {value: FX.fadeFar}};
+    fxFadeNear: {value: FX.fadeNear}, fxFadeFar: {value: FX.fadeFar}, fxNight: NIGHT};
   return shared;
 }
 
@@ -126,7 +131,7 @@ export function applyFacadeFx(material, {mask, cell, tile = 1, f0 = .05, reflect
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .06, fxGlass);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += fxEmit;');
   };
-  material.customProgramCacheKey = () => 'roc-facade-fx-v1';
+  material.customProgramCacheKey = () => 'roc-facade-fx-v2';
   material.needsUpdate = true;
   return material;
 }

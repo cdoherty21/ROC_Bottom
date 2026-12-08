@@ -6,13 +6,14 @@ import * as THREE from '/vendor/three.module.min.js';
 
 export const SNOW = {value: 0};        // snow cover 0..1, read by the ground and roof shaders
 export const WET = {value: 0};         // wet streets 0..1
+export const NIGHT = {value: 0};       // 0 day .. 1 night: street lamps, lit windows, neon
 export const SEASON = {tint: {value: new THREE.Color(1, 1, 1)}, mix: {value: 0}, fall: {value: 0}, blossom: {value: 0}};
 
 const SKIES = { // [sky top, haze, sun intensity, hemisphere intensity, fog factor]
   sun: [0x6fa3dc, 0xd3dde6, 2.2, 1.5, 1], gloom: [0x8b949c, 0xaab2b8, .55, 1.35, .62],
   rain: [0x66717b, 0x8b949a, .3, 1.05, .4], snow: [0xaab6c1, 0xd5dbe0, .6, 1.45, .45]};
 const TIMES = { // sun direction, sun colour, sky tint, exposure
-  day: [[-.45, .8, .4], 0xfff5e6, 0xffffff, 1.05], golden: [[-.8, .28, .5], 0xffc27a, 0xffd2a1, 1.12], dusk: [[-.85, .1, .5], 0xff9a5c, 0x9c86b8, .95]};
+  day: [[-.45, .8, .4], 0xfff5e6, 0xffffff, 1.05], golden: [[-.8, .28, .5], 0xffc27a, 0xffd2a1, 1.12], dusk: [[-.85, .1, .5], 0xff9a5c, 0x9c86b8, .95], night: [[-.35, .75, .45], 0x8fa6d8, 0x2c3a66, .95]};
 const WEIGHTS = {spring: {sun: 4, gloom: 3, rain: 3, snow: .3}, summer: {sun: 7, gloom: 2, rain: 2, snow: 0}, fall: {sun: 3, gloom: 4, rain: 3, snow: .5}, winter: {sun: 2, gloom: 4, rain: .5, snow: 5}};
 
 export function calendarSeason(d = new Date()) { const m = d.getMonth(); return m < 2 || m === 11 ? 'winter' : m < 5 ? 'spring' : m < 8 ? 'summer' : 'fall'; }
@@ -91,12 +92,14 @@ export class Weather {
   apply() {
     const a = this.api, [top, haze, sunI, hemiI, fogK] = SKIES[this.kind], [dir, sunC, skyTint, exposure] = TIMES[this.time];
     const tint = new THREE.Color(skyTint), topC = new THREE.Color(top).multiply(tint), hazeC = new THREE.Color(haze).lerp(new THREE.Color(skyTint), this.time === 'day' ? 0 : .35);
+    const dark = {day: 0, golden: .15, dusk: .75, night: 1}[this.time] ?? 0; this.targetNight = dark;
     if (this.time === 'dusk') { topC.multiplyScalar(.55); hazeC.multiplyScalar(.8); }
+    if (this.time === 'night') { topC.multiplyScalar(.16); hazeC.multiplyScalar(.22); }
     a.sky.uniforms.top.value.copy(topC); a.sky.uniforms.bottom.value.copy(hazeC); a.haze.copy(hazeC); a.fog.color.copy(hazeC);
     a.fog.near = a.viewDistance * .45 * fogK; a.fog.far = a.viewDistance * (.55 + .45 * fogK);
     a.fx.skyTop.copy(topC); a.fx.skyHorizon.copy(hazeC);
-    a.sunDir.set(...dir).normalize(); a.sun.color.set(sunC); a.sun.intensity = sunI * (this.time === 'dusk' ? .6 : 1);
-    a.hemi.intensity = hemiI * (this.time === 'dusk' ? .55 : 1); a.hemi.color.copy(new THREE.Color(0xf2f3f0).lerp(tint, .3));
+    a.sunDir.set(...dir).normalize(); a.sun.color.set(sunC); a.sun.intensity = sunI * ({dusk: .6, night: .12}[this.time] ?? 1);
+    a.hemi.intensity = hemiI * ({dusk: .55, night: .22}[this.time] ?? 1); a.hemi.color.copy(new THREE.Color(0xf2f3f0).lerp(tint, .3));
     a.renderer.toneMappingExposure = exposure;
     if (a.renderer.shadowMap) a.renderer.shadowMap.needsUpdate = true;
     // Seasons for trees and ground.
@@ -113,6 +116,7 @@ export class Weather {
     if (this.auto && (this.next -= dt) <= 0) { this.next = 180 + Math.random() * 240; const k = pickWeather(this.season); if (k !== this.kind) { this.kind = k; this.apply(); a.onChange?.(k); } }
     SNOW.value += ((this.targetSnow ?? 0) - SNOW.value) * Math.min(1, dt * .25);
     WET.value += ((this.targetWet ?? 0) - WET.value) * Math.min(1, dt * .3);
+    NIGHT.value += ((this.targetNight ?? 0) - NIGHT.value) * Math.min(1, dt * .5);
     // Wet asphalt: darker and glossy, so lamps and sky reflect in it; sidewalks darken a little.
     a.road.roughness = this.road0.rough + (.18 - this.road0.rough) * WET.value; a.road.color.copy(this.road0.color).multiplyScalar(1 - .38 * WET.value);
     a.walk.roughness = this.walk0.rough + (.4 - this.walk0.rough) * WET.value; a.walk.color.copy(this.walk0.color).multiplyScalar(1 - .2 * WET.value).lerp(new THREE.Color(.95, .96, .98), SNOW.value * .5);

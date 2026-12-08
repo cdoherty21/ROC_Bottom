@@ -11,6 +11,7 @@ import {createShell} from '/game_shell.js';
 import {Weather, SNOW} from '/weather.js';
 import {Radio} from '/radio.js';
 import {Life} from '/life.js';
+import {Dressing, lampGlow, tickStreet} from '/street_detail.js';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -631,6 +632,8 @@ function buildChunk(id, features, d, streets) {
     lamps.forEach(([x, y], i) => { m.makeTranslation(x, meshHeight(x, y) + .28, -y); poles.setMatrixAt(i, m); heads.setMatrixAt(i, m); });
     poles.castShadow = heads.castShadow = true; poles.computeBoundingSphere(); heads.computeBoundingSphere();
     group.add(poles, heads);
+    const glow = lampGlow(lamps.map(([x, y]) => ({x, y, ground: meshHeight(x, y) + .28, head: 4.7})), {low: LOW});
+    group.add(glow.group); disposables.push(...glow.disposables);
   }
   add(walks.geometry(),WALK,false,true); add(roads.geometry(),ROAD,false,true);
   add(yellow.geometry(),CENTER_LINE,false,true); add(white.geometry(),EDGE_LINE,false,true);
@@ -652,6 +655,11 @@ function buildChunk(id, features, d, streets) {
   const walls = Object.fromEntries(STYLES.map(s => [s, new Builder()])), roofs = new Builder(), colliders = [];
   const soffits = new Builder(), lobbyFloors = new Builder(), columns = [], parapets = new Builder(), units = [];
   let handMatched = 0;
+  // Street detail (storefronts, awnings, signs, fire escapes) on walls that face a street, downtown only.
+  const dress = !LOW && d.data ? new Dressing() : null, escapes = new Set();
+  const roadSegs = dress ? features.filter(f => f.kind === 'road' && !['footway', 'path', 'steps', 'cycleway', 'track', 'service', 'pedestrian'].includes(f.tags?.highway))
+    .flatMap(f => f.points.slice(1).map((p, i) => [f.points[i], p])) : [];
+  const nearStreet = (x, y) => roadSegs.some(([[ax, ay], [bx, by]]) => { const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)); return Math.hypot(ax + dx * t - x, ay + dy * t - y) < 10; });
   const heights = d.data?.heights || {};
   const exportedIds = new Set(d.game?.ids || []);
   for (const f of features) {
@@ -727,6 +735,14 @@ function buildChunk(id, features, d, streets) {
             walls[s].tri(V(p[0], p[1], lo), V(q[0], q[1], lo), V(q[0], q[1], hi), nrm, [u0, v0], [u1, v0], [u1, v1], col);
             walls[s].tri(V(p[0], p[1], lo), V(q[0], q[1], hi), V(p[0], p[1], hi), nrm, [u0, v0], [u1, v1], [u0, v1], col);
           }
+          if (dress && !exported && !/^(sibley|temple|brewery|lobby)/.test(look || '') && part.lo == null && !recess && L > 4.5) {
+            const ox2 = (b0[1] - a0[1]) / L, oy2 = -(b0[0] - a0[0]) / L, g0 = Math.max(base, groundAt(mx, my));
+            if (nearStreet(mx + ox2 * 3, my + oy2 * 3)) {
+              const glassy = /glass|lobby/.test(style), brickish = /brick/.test(style);
+              if (!glassy && top - base < 60) dress.storefront(a0, b0, g0, f.id + ':' + i);
+              if (brickish && top - base > 9 && top - base < 40 && !escapes.has(f.id) && L > 8 && (hash(f.id + i) % 3 === 0)) { escapes.add(f.id); dress.fireEscape(a0, b0, g0, top, f.id); }
+            }
+          }
           if (parapet && !covered) { // a low wall around the flat roof
             const nx = nrm[0], ny = -nrm[2], ia = [a[0] - nx * .3, a[1] - ny * .3], ib = [b[0] - nx * .3, b[1] - ny * .3], t1 = top + .95, up = [0, 1, 0], z = [0, 0];
             parapets.tri(V(a[0], a[1], top - .05), V(b[0], b[1], top - .05), V(b[0], b[1], t1), nrm, z, z, z, col);
@@ -767,6 +783,7 @@ function buildChunk(id, features, d, streets) {
   for (const s of STYLES) add(walls[s].geometry(), FACADE[s], !LOW, true);
   add(soffits.geometry(), SOFFIT, true, true); add(lobbyFloors.geometry(), LOBBY_FLOOR, false, true);
   add(parapets.geometry(), PARAPET, !LOW, true);
+  dress?.build(group, disposables);
   if (units.length) {
     const mesh = new THREE.InstancedMesh(rooftopGeo, ROOFTOP, units.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), upv = new THREE.Vector3(0, 1, 0);
     units.forEach(([x, y, top, w, dpt, hgt, ang], i) => { m.compose(new THREE.Vector3(x, top, -y), q.setFromAxisAngle(upv, ang), new THREE.Vector3(w, hgt, dpt)); mesh.setMatrixAt(i, m); });
@@ -1159,7 +1176,7 @@ function loop(now) {
   if (!me.ready && stream && [...chunks.values()].filter(c => c.group).length >= 3 && respawn()) $('loading').hidden = true;
   input?.poll(navigator.getGamepads?.(),'walk');
   const paused=gps.tick(input,now,dt)||!!SHELL?.paused;if(paused)keys.clear();
-  SHELL?.tick(dt); if (!paused) { WEATHER?.tick(dt); LIFE?.tick(dt); } RADIO?.tick(dt);
+  SHELL?.tick(dt); if (!paused) { WEATHER?.tick(dt); LIFE?.tick(dt); } RADIO?.tick(dt); tickStreet();
   const sdt = dt * (OW?.timeScale ?? 1); // the weapon wheel can slow time
   if(!paused)for (let left = sdt; left > 1e-4; left -= 1 / 30) update(Math.min(left, 1 / 30)); // fixed sub-steps: real-time speed even at low fps
   if(!paused&&OW&&me.ready) OW.postUpdate(Math.min(sdt, .1));
@@ -1178,7 +1195,7 @@ function loop(now) {
     if(!LOW&&profileName==='Laptop'&&now-qualitySince>3000&&built.length>=Math.min(9,QUALITY.max_chunks)){
       const cap=Math.min(devicePixelRatio||1,QUALITY.pixelRatio);
       const next=measuredFps<20?Math.max(.70,currentPixelRatio-.1):measuredFps>34?Math.min(cap,currentPixelRatio+.05):currentPixelRatio;
-      if(Math.abs(next-currentPixelRatio)>.001){currentPixelRatio=next;renderer.setPixelRatio(next);resize();qualitySince=now;}
+      if(Math.abs(next-currentPixelRatio)>.001){currentPixelRatio=next;renderer.setPixelRatio(next);resize();renderer.render(scene,camera);qualitySince=now;} // redraw at once: resizing clears the canvas
     }
     $('where').textContent = regionMap ? `${nearestRoad()} · ${regionMap.describe(me.x, me.y)}` : nearestRoad();
     $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · quality ${LOW ? 'Low' : 'Auto'}${SHARED ? ` · found ${SHARED.found.size}/${SHARED.discoverable} Rochester oddities` : ''} · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR · Blender assets ${built.reduce((n,c)=>n+(c.exported||0),0)} · scanned ${built.reduce((n,c)=>n+(c.scans||0),0)} · reviewed facades ${built.reduce((n,c)=>n+(c.reviewed||0),0)} · hand-matched ${built.reduce((n,c)=>n+(c.handMatched||0),0)} · photo looks ${photoLooks} (video, approximate) · generic materials (unverified) ${genericMaterials}/6${environmentReady?' · HDR lighting':''} · water & bridges: LiDAR/OSM estimate · ${me.swimming ? 'swimming' : me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
@@ -1454,6 +1471,7 @@ async function loadBuild(snapshotInfo) {
   label.classList.toggle('stale', !!newer || doc.snapshot !== snapshotInfo.world?.id);
   document.title = `ROC Bottom ${BUILD.label} | ${doc.area.label}`;
   SHARED = new SharedWorld({scene, doc, groundAt, walkGroundAt, loaded, lowQuality: LOW, onToast: toast});
+  SHARED.lampFx = lamps => lampGlow(lamps, {low: LOW});
 }
 let toastTimer = 0;
 function toast(text, ms = 4200) { const t = $('toast'); t.textContent = text; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms); }

@@ -1,0 +1,225 @@
+// Street-level detail for the browser build, aimed at the owner's reference pictures (dusk brick streets,
+// glowing lamps, wet reflective asphalt, colourful storefronts with fire escapes and signs):
+//  - lamp glow: lit lanterns, soft halos, warm light pools on the pavement and long reflection streaks on wet roads;
+//  - storefronts: lit shop windows with invented interiors, fabric awnings, projecting neon blade signs;
+//  - fire escapes on brick mid-rises.
+// Everything is generated (original art, no photos); positions are estimates and the businesses are parody.
+import * as THREE from '/vendor/three.module.min.js';
+import {NIGHT, WET} from '/weather.js';
+
+const WARM = new THREE.Color(1, .78, .48);
+const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
+const rng = seed => () => ((seed = Math.imul(seed ^ (seed >>> 15), 2246822507) + 0x6d2b79f5 >>> 0) / 4294967296);
+const W = (x, y, h) => new THREE.Vector3(x, h, -y); // game metres (x east, y north, h up) -> three.js
+
+// ---------------------------------------------------------------------------------------------
+// Box/quad accumulator: many small parts merged into one geometry per material (one draw call).
+class Parts {
+  constructor() { this.p = []; this.n = []; this.uv = []; this.c = []; }
+  quad(a, b, c, d, n, uv = [[0, 0], [1, 0], [1, 1], [0, 1]], col = [1, 1, 1]) {
+    for (const [v, t] of [[a, uv[0]], [b, uv[1]], [c, uv[2]], [a, uv[0]], [c, uv[2]], [d, uv[3]]]) {
+      this.p.push(v.x, v.y, v.z); this.n.push(n.x, n.y, n.z); this.uv.push(t[0], t[1]); this.c.push(...col);
+    }
+  }
+  // Oriented box: centre (game x, y, h), along = unit game vector for the box's local x, sizes [sx along, sy outward, sz up].
+  box(x, y, h, along, sx, sy, sz, col, uvFace) {
+    const ax = along[0], ay = along[1], ox = ay, oy = -ax; // outward = right of along (same as wall normals)
+    const P = (u, v, w) => W(x + ax * u + ox * v, y + ay * u + oy * v, h + w);
+    const hx = sx / 2, hy = sy / 2, hz = sz / 2;
+    const c = [[-hx, -hy, -hz], [hx, -hy, -hz], [hx, hy, -hz], [-hx, hy, -hz], [-hx, -hy, hz], [hx, -hy, hz], [hx, hy, hz], [-hx, hy, hz]].map(v => P(...v));
+    const nA = new THREE.Vector3(ax, 0, -ay), nO = new THREE.Vector3(ox, 0, -oy), up = new THREE.Vector3(0, 1, 0);
+    const face = (i, n, uv) => this.quad(c[i[0]], c[i[1]], c[i[2]], c[i[3]], n, uv, col);
+    face([3, 2, 6, 7], nO, uvFace?.out); face([1, 0, 4, 5], nO.clone().negate(), uvFace?.in);
+    face([0, 3, 7, 4], nA.clone().negate(), uvFace?.left); face([2, 1, 5, 6], nA, uvFace?.right);
+    face([4, 7, 6, 5], up); face([0, 1, 2, 3], up.clone().negate());
+  }
+  geometry() {
+    if (!this.p.length) return null;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
+    g.computeBoundingSphere(); return g;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Textures painted once: shop interiors (8 kinds) and neon blade signs (16 parody names).
+const SHOPS = ['bakery', 'diner', 'bar', 'books', 'barber', 'pizza', 'records', 'florist'];
+const SIGNS = [['PLATES', '#ff5a3c'], ['GARBAGE PLATE', '#ffd23f'], ['WHITE HOTS', '#fff1c1'], ['BAR', '#ff3f8e'], ['PIZZA', '#ff7a1a'],
+  ['TATTOO', '#5cf2ff'], ['RECORDS', '#c77dff'], ['LAUNDRY', '#7dd3fc'], ['LILAC', '#d6a5ff'], ['DINER', '#ff4d4d'], ['BOOKS', '#ffe08a'],
+  ['FLOUR', '#fff6df'], ['KODA-ISH', '#ffcc00'], ['TACOS', '#9bff7a'], ['LAKE FX', '#59a5ff'], ['OPEN', '#ff2d55']];
+function shopAtlas() {
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; const g = cv.getContext('2d');
+  SHOPS.forEach((kind, i) => {
+    const x0 = (i % 4) * 256, y0 = Math.floor(i / 4) * 256, r = rng(hash(kind));
+    const wall = g.createLinearGradient(0, y0, 0, y0 + 256);
+    const tones = {bakery: ['#f6d7a6', '#b9824d'], diner: ['#f5f0e6', '#b8b2a6'], bar: ['#7a3b1c', '#2a140a'], books: ['#e9cf9a', '#7b5532'],
+      barber: ['#eef4f2', '#9fb3b0'], pizza: ['#f0c27a', '#9b4b1f'], records: ['#4a2a5c', '#1c1024'], florist: ['#e8f2da', '#8ba872']}[kind];
+    wall.addColorStop(0, tones[0]); wall.addColorStop(1, tones[1]); g.fillStyle = wall; g.fillRect(x0, y0, 256, 256);
+    // ceiling lights
+    for (let k = 0; k < 3; k++) { const lx = x0 + 40 + k * 88, gl = g.createRadialGradient(lx, y0 + 18, 2, lx, y0 + 18, 60); gl.addColorStop(0, 'rgba(255,240,200,.95)'); gl.addColorStop(1, 'rgba(255,240,200,0)'); g.fillStyle = gl; g.fillRect(lx - 60, y0, 120, 90); }
+    // shelves / counters / stools / racks, kind-specific silhouettes
+    g.fillStyle = 'rgba(0,0,0,.35)';
+    if (kind === 'books' || kind === 'records') for (let s = 0; s < 4; s++) { g.fillRect(x0 + 10, y0 + 70 + s * 40, 236, 6); for (let b = 0; b < 30; b++) { g.fillStyle = `hsl(${r() * 360},45%,${25 + r() * 35}%)`; g.fillRect(x0 + 12 + b * 8, y0 + 44 + s * 40, 6, 26); } g.fillStyle = 'rgba(0,0,0,.35)'; }
+    if (kind === 'diner' || kind === 'bar') { g.fillRect(x0, y0 + 170, 256, 50); for (let s = 0; s < 6; s++) { g.fillStyle = kind === 'diner' ? '#c0262d' : '#1a0d05'; g.fillRect(x0 + 18 + s * 40, y0 + 150, 18, 22); } g.fillStyle = kind === 'bar' ? 'rgba(255,190,90,.8)' : 'rgba(0,0,0,.3)'; for (let b = 0; b < 16; b++) g.fillRect(x0 + 12 + b * 15, y0 + 90, 6, 30); }
+    if (kind === 'bakery' || kind === 'pizza') { g.fillRect(x0 + 20, y0 + 150, 216, 70); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x0 + 24, y0 + 152, 208, 30); for (let b = 0; b < 9; b++) { g.fillStyle = kind === 'pizza' ? '#e0a040' : '#d8a060'; g.beginPath(); g.arc(x0 + 40 + b * 22, y0 + 168, 8, 0, 7); g.fill(); } }
+    if (kind === 'barber') { for (let s = 0; s < 3; s++) { g.fillStyle = '#8a1c1c'; g.fillRect(x0 + 30 + s * 75, y0 + 150, 40, 50); g.fillStyle = 'rgba(200,230,255,.6)'; g.fillRect(x0 + 26 + s * 75, y0 + 50, 48, 80); } }
+    if (kind === 'florist') for (let b = 0; b < 26; b++) { g.fillStyle = `hsl(${[330, 280, 50, 10, 120][b % 5]},70%,60%)`; g.beginPath(); g.arc(x0 + 14 + r() * 228, y0 + 150 + r() * 80, 8 + r() * 8, 0, 7); g.fill(); }
+    // window frame mullions and a door
+    g.fillStyle = 'rgba(20,18,16,.9)'; g.fillRect(x0, y0, 256, 8); g.fillRect(x0, y0 + 248, 256, 8); g.fillRect(x0 + 124, y0, 8, 256);
+    g.fillStyle = 'rgba(255,255,255,.08)'; g.beginPath(); g.moveTo(x0 + 20, y0 + 250); g.lineTo(x0 + 90, y0 + 10); g.lineTo(x0 + 120, y0 + 10); g.lineTo(x0 + 50, y0 + 250); g.fill(); // glass glint
+  });
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+function signAtlas() {
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 1024; const g = cv.getContext('2d');
+  SIGNS.forEach(([text, color], i) => {
+    const x0 = (i % 4) * 256, y0 = Math.floor(i / 4) * 256;
+    g.fillStyle = '#16120f'; g.fillRect(x0, y0, 256, 256); g.strokeStyle = color; g.lineWidth = 6; g.strokeRect(x0 + 12, y0 + 12, 232, 232);
+    g.save(); g.translate(x0 + 128, y0 + 128); g.rotate(-Math.PI / 2); // vertical blade sign: read top to bottom
+    const size = Math.min(64, 220 / Math.max(3, text.length) * 1.7); g.font = `bold ${size}px Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.shadowColor = color; g.shadowBlur = 18; g.fillStyle = color; g.fillText(text, 0, 0); g.shadowBlur = 0; g.fillStyle = '#fff'; g.globalAlpha = .55; g.fillText(text, 0, 0); g.restore(); g.globalAlpha = 1;
+  });
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+function radial(inner = 'rgba(255,255,255,1)') {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, inner); gr.addColorStop(.35, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(cv);
+}
+
+// ---------------------------------------------------------------------------------------------
+let M = null;
+function materials() {
+  if (M) return M;
+  const shop = shopAtlas(), sign = signAtlas();
+  M = {
+    shop: new THREE.MeshStandardMaterial({map: shop, emissiveMap: shop, emissive: 0xffffff, emissiveIntensity: .25, roughness: .12, metalness: .1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2}),
+    sign: new THREE.MeshStandardMaterial({map: sign, emissiveMap: sign, emissive: 0xffffff, emissiveIntensity: .3, roughness: .5, side: THREE.DoubleSide}),
+    awning: new THREE.MeshStandardMaterial({vertexColors: true, roughness: .85, side: THREE.DoubleSide}),
+    iron: new THREE.MeshStandardMaterial({color: 0x1b1c1e, roughness: .55, metalness: .7, side: THREE.DoubleSide}),
+    lantern: new THREE.MeshStandardMaterial({color: 0xfff1cf, emissive: WARM, emissiveIntensity: 0, roughness: .3}),
+    pool: new THREE.MeshBasicMaterial({map: radial(), color: WARM, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, fog: true}),
+    halo: new THREE.ShaderMaterial({transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: {night: NIGHT, wet: WET, color: {value: WARM}, scale: {value: 600}},
+      vertexShader: `uniform float scale; varying float vFade; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.); gl_Position = projectionMatrix * mv; gl_PointSize = scale * 2.6 / -mv.z; vFade = 1. - smoothstep(160., 320., -mv.z); }`,
+      fragmentShader: `uniform float night, wet; uniform vec3 color; varying float vFade; void main(){ vec2 d = gl_PointCoord - .5; float r = length(d) * 2.; float a = exp(-r * r * 6.) * .9 + exp(-r * 28.) * .9; gl_FragColor = vec4(color * a * night * (1. + .4 * wet) * vFade, 1.); }`}),
+    streak: new THREE.ShaderMaterial({transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: {night: NIGHT, wet: WET, color: {value: WARM}},
+      // A vertical light reflected in wet asphalt smears into a long streak pointing at the viewer.
+      vertexShader: `varying vec2 vUv; void main(){ vec3 o = (modelMatrix * instanceMatrix * vec4(0.,0.,0.,1.)).xyz; vec2 d = cameraPosition.xz - o.xz; float L = length(d); d = L > .01 ? d / L : vec2(0.,1.);
+        vec2 s = vec2(-d.y, d.x); float len = min(14., L * .8); vec3 p = o + vec3(s.x, 0., s.y) * position.x * .9 + vec3(d.x, 0., d.y) * position.y * len; vUv = position.xy + vec2(.5, 0.); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
+      fragmentShader: `uniform float night, wet; uniform vec3 color; varying vec2 vUv; void main(){ float a = (1. - abs(vUv.x - .5) * 2.); a *= a; a *= (1. - vUv.y) * smoothstep(0., .08, vUv.y); float n = .75 + .25 * sin(vUv.y * 90.); gl_FragColor = vec4(color * a * n * night * wet * .55, 1.); }`}),
+  };
+  return M;
+}
+const poolGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), streakGeo = new THREE.PlaneGeometry(1, 1).translate(0, .5, 0);
+const lanternGeo = new THREE.SphereGeometry(.17, 10, 8);
+
+// Lamps: [{x, y, ground, head}] in game metres (head = height of the lantern above the ground).
+export function lampGlow(lamps, {low = false} = {}) {
+  const m = materials(), group = new THREE.Group(), disposables = [];
+  if (!lamps.length) return {group, disposables};
+  const pos = new Float32Array(lamps.length * 3); lamps.forEach((l, i) => pos.set([l.x, l.ground + l.head, -l.y], i * 3));
+  const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); hg.computeBoundingSphere(); disposables.push(hg);
+  const halo = new THREE.Points(hg, m.halo); halo.renderOrder = 3; group.add(halo);
+  const mx = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
+  const lan = new THREE.InstancedMesh(lanternGeo, m.lantern, lamps.length), pools = new THREE.InstancedMesh(poolGeo, m.pool, lamps.length);
+  lamps.forEach((l, i) => {
+    lan.setMatrixAt(i, mx.makeTranslation(l.x, l.ground + l.head - .12, -l.y));
+    pools.setMatrixAt(i, mx.compose(new THREE.Vector3(l.x, l.ground + .32, -l.y), q, new THREE.Vector3(11, 1, 11)));
+  });
+  pools.renderOrder = 2; group.add(lan, pools);
+  if (!low) {
+    const st = new THREE.InstancedMesh(streakGeo, m.streak, lamps.length);
+    lamps.forEach((l, i) => st.setMatrixAt(i, mx.makeTranslation(l.x, l.ground + .3, -l.y)));
+    st.frustumCulled = false; st.renderOrder = 2; group.add(st);
+  }
+  for (const o of group.children) if (o.isInstancedMesh) o.computeBoundingSphere();
+  return {group, disposables};
+}
+
+// ---------------------------------------------------------------------------------------------
+// Storefronts and fire escapes. Call edge() for each street-facing ground-floor wall, then build().
+const AWNINGS = [[.55, .08, .08], [.08, .32, .16], [.08, .12, .35], [.38, .05, .12], [.78, .55, .1], [.05, .38, .4], [.12, .12, .12], [.6, .25, .05]];
+export class Dressing {
+  constructor() { this.shop = new Parts(); this.sign = new Parts(); this.awn = new Parts(); this.iron = new Parts(); this.shopLights = []; }
+  // a, b: wall ends (game metres, counter-clockwise ring so outward is to the right of a->b); base: ground height.
+  storefront(a, b, base, id, {signs = true} = {}) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); if (L < 4.5) return;
+    const t = [dx / L, dy / L], o = [t[1], -t[0]], r = rng(hash(id)), bays = Math.max(1, Math.floor(L / 5.2)), bw = L / bays;
+    const shopKind = Math.floor(r() * SHOPS.length);
+    for (let k = 0; k < bays; k++) {
+      if (r() < .18) continue; // a plain pier or a door
+      const s0 = k * bw + .5, s1 = (k + 1) * bw - .5, P = (s, out) => [a[0] + t[0] * s + o[0] * out, a[1] + t[1] * s + o[1] * out];
+      const kind = r() < .7 ? shopKind : Math.floor(r() * SHOPS.length), u0 = (kind % 4) / 4, v0 = 1 - Math.floor(kind / 4) / 2;
+      const p0 = P(s0, .05), p1 = P(s1, .05), lo = base + .45, hi = base + 3.05, n = new THREE.Vector3(o[0], 0, -o[1]);
+      this.shop.quad(W(p0[0], p0[1], lo), W(p1[0], p1[1], lo), W(p1[0], p1[1], hi), W(p0[0], p0[1], hi), n, [[u0, v0 - .5], [u0 + .25, v0 - .5], [u0 + .25, v0], [u0, v0]]);
+      // stall riser under the glass, dark wood or stone
+      const q0 = P(s0, .12), q1 = P(s1, .12); this.iron.quad(W(q0[0], q0[1], base - .2), W(q1[0], q1[1], base - .2), W(q1[0], q1[1], lo), W(q0[0], q0[1], lo), n);
+      // fabric awning: sloped panel + front valance, in one of the shop colours
+      if (r() < .62) {
+        const c = AWNINGS[Math.floor(r() * AWNINGS.length)], w0 = P(s0 - .15, 0), w1 = P(s1 + .15, 0), f0 = P(s0 - .15, 1.35), f1 = P(s1 + .15, 1.35);
+        const top = base + 3.55, front = base + 3.0, nUp = new THREE.Vector3(o[0] * .4, .92, -o[1] * .4).normalize();
+        this.awn.quad(W(f0[0], f0[1], front), W(f1[0], f1[1], front), W(w1[0], w1[1], top), W(w0[0], w0[1], top), nUp, undefined, c);
+        this.awn.quad(W(f0[0], f0[1], front - .32), W(f1[0], f1[1], front - .32), W(f1[0], f1[1], front), W(f0[0], f0[1], front), n, undefined, c.map(v => v * .8));
+        for (const [e0, e1, nn] of [[w0, f0, -1], [w1, f1, 1]]) this.awn.quad(W(e0[0], e0[1], top), W(e1[0], e1[1], front), W(e1[0], e1[1], front - .32), W(e0[0], e0[1], top - .02), new THREE.Vector3(t[0] * nn, 0, -t[1] * nn), undefined, c.map(v => v * .7));
+      }
+      this.shopLights.push(P((s0 + s1) / 2, 1.2).concat(base));
+      // projecting neon blade sign, readable from up and down the street
+      if (signs && k === 0 && r() < .55) {
+        const sIdx = Math.floor(r() * SIGNS.length), su = (sIdx % 4) / 4, sv = 1 - Math.floor(sIdx / 4) / 4, uvS = [[su, sv - .25], [su + .25, sv - .25], [su + .25, sv], [su, sv]];
+        const c = P(s0 - .2, .65); // blade perpendicular to the wall: its "along" axis is the outward normal
+        this.sign.box(c[0], c[1], base + 4.6, o, 1.0, .1, 1.9, [1, 1, 1], {out: uvS, in: [uvS[1], uvS[0], uvS[3], uvS[2]], left: [[0, 0], [.001, 0], [.001, .001], [0, .001]], right: [[0, 0], [.001, 0], [.001, .001], [0, .001]]});
+        this.iron.box(...P(s0 - .2, .2), base + 5.6, o, .5, .05, .05);
+        this.iron.box(...P(s0 - .2, .2), base + 3.6, o, .5, .05, .05);
+      }
+    }
+  }
+  // Black steel fire escape: landings every storey, railings, stairs between landings and a drop ladder.
+  fireEscape(a, b, base, top, id) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); if (L < 7) return;
+    const t = [dx / L, dy / L], o = [t[1], -t[0]], r = rng(hash(id + 'fe')), mid = L * (.3 + r() * .4), w = 3.6, d = 1.15;
+    const P = (s, out) => [a[0] + t[0] * (mid + s) + o[0] * out, a[1] + t[1] * (mid + s) + o[1] * out];
+    let floors = 0;
+    for (let h = base + 4.6; h < top - 1.8; h += 3.5, floors++) {
+      const c = P(0, d / 2 + .05);
+      this.iron.box(c[0], c[1], h, t, w, d, .06);                                              // grated landing
+      const rail = P(0, d + .05); this.iron.box(rail[0], rail[1], h + 1.0, t, w, .05, .05); this.iron.box(rail[0], rail[1], h + .5, t, w, .04, .04);
+      for (const s of [-w / 2, -w / 4, 0, w / 4, w / 2]) { const p = P(s, d + .05); this.iron.box(p[0], p[1], h + .5, t, .04, .04, 1.0); }
+      for (const s of [-w / 2, w / 2]) { const p = P(s, d / 2 + .05); this.iron.box(p[0], p[1], h + 1.0, o, d, .05, .05); this.iron.box(p[0], p[1], h + .5, o, d, .04, .04); }
+      for (const s of [-w / 2 + .3, w / 2 - .3]) { const p = P(s, .1); this.iron.box(p[0], p[1], h - .25, o, .25, .06, .5); } // brackets
+      if (h + 3.5 < top - 1.8) { // stair up to the next landing, alternating direction
+        const dir = floors % 2 ? 1 : -1, run = 2.2, rise = 3.5, len = Math.hypot(run, rise), c2 = P(dir * .1, d * .55);
+        const ang = Math.atan2(rise, run), g = new THREE.BoxGeometry(len, .06, .7); g.rotateZ(dir * ang);
+        const m4 = new THREE.Matrix4().makeRotationY(Math.atan2(t[1], t[0])).setPosition(W(c2[0], c2[1], h + rise / 2));
+        g.applyMatrix4(m4); const pa = g.attributes.position, na = g.attributes.normal, idx = g.index.array;
+        for (let i = 0; i < idx.length; i++) { const j = idx[i]; this.iron.p.push(pa.getX(j), pa.getY(j), pa.getZ(j)); this.iron.n.push(na.getX(j), na.getY(j), na.getZ(j)); this.iron.uv.push(0, 0); this.iron.c.push(1, 1, 1); }
+        g.dispose();
+      }
+    }
+    if (floors) { const p = P(w / 2 - .4, d * .7); this.iron.box(p[0], p[1], base + 3.3, t, .45, .04, 2.4); } // drop ladder, pulled up
+  }
+  build(group, disposables) {
+    const m = materials();
+    for (const [parts, mat, shadow] of [[this.shop, m.shop, false], [this.sign, m.sign, true], [this.awn, m.awning, true], [this.iron, m.iron, true]]) {
+      const g = parts.geometry(); if (!g) continue;
+      const mesh = new THREE.Mesh(g, mat); mesh.castShadow = shadow; mesh.receiveShadow = true; group.add(mesh); disposables.push(g);
+    }
+    // shop light spilling onto the pavement at night
+    if (this.shopLights.length) {
+      const pools = new THREE.InstancedMesh(poolGeo, m.pool, this.shopLights.length), mx = new THREE.Matrix4(), q = new THREE.Quaternion();
+      this.shopLights.forEach(([x, y, g], i) => pools.setMatrixAt(i, mx.compose(new THREE.Vector3(x, g + .32, -y), q, new THREE.Vector3(5, 1, 5))));
+      pools.computeBoundingSphere(); pools.renderOrder = 2; group.add(pools);
+    }
+  }
+}
+
+// Per frame: night drives lanterns, shop windows and neon (cheap: a few uniforms).
+export function tickStreet() {
+  if (!M) return; const n = NIGHT.value, w = WET.value;
+  M.lantern.emissiveIntensity = n * 3.2;
+  M.pool.opacity = n * (.32 + .3 * w);
+  M.shop.emissiveIntensity = .22 + n * 1.5;
+  M.sign.emissiveIntensity = .25 + n * 2.4;
+}

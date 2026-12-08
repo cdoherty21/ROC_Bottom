@@ -82,7 +82,7 @@ export function createShell(api) {
     return `<h2>Settings</h2>
 <div class="gs-row"><label>Season</label>${opt('season', [['auto', 'Match the calendar'], ['spring', 'Spring (lilacs)'], ['summer', 'Summer'], ['fall', 'Fall'], ['winter', 'Winter']])}</div>
 <div class="gs-row"><label>Weather</label>${opt('weather', [['auto', 'Changes on its own'], ['sun', 'Sun'], ['gloom', 'Gloom (classic Rochester)'], ['rain', 'Rain'], ['snow', 'Snow']])}</div>
-<div class="gs-row"><label>Time of day</label>${opt('time', [['day', 'Day'], ['golden', 'Golden hour'], ['dusk', 'Dusk']])}</div>
+<div class="gs-row"><label>Time of day</label>${opt('time', [['day', 'Day'], ['golden', 'Golden hour'], ['dusk', 'Dusk'], ['night', 'Night']])}</div>
 <div class="gs-row"><label>Radio</label>${opt('radio', [['true', 'On (V toggles)'], ['false', 'Off']])}</div>
 <div class="gs-row"><label>Radio volume</label><input type="range" min="0" max="1" step=".05" value="${s.volume}" data-k="volume"></div>
 <div class="gs-row"><label>Slow motion in the weapon wheel</label>${opt('slowmo', [['true', 'On'], ['false', 'Off']])}</div>

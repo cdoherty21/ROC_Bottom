@@ -294,6 +294,7 @@ export class SharedWorld {
     c.lamps.forEach((l, i) => { m.compose(new THREE.Vector3(l.x, this.walkGroundAt(l.x, l.y), -l.y), q.setFromAxisAngle(up, l.heading), one); mesh.setMatrixAt(i, m); });
     mesh.castShadow = !this.low; mesh.computeBoundingSphere(); mesh.userData.lamps = c.lamps.map(l => l.id);
     this.group.add(mesh); c.mesh = mesh;
+    if (this.lampFx) this.group.add(this.lampFx(c.lamps.map(l => ({x: l.x + Math.cos(l.heading) * .85, y: l.y + Math.sin(l.heading) * .85, ground: this.walkGroundAt(l.x, l.y), head: 4.2}))).group);
     for (const l of c.lamps) this.colliders.push({id: l.id, x: l.x, y: l.y, r: .14, top: 99, base: -99});
   }
   // Collision test for props (circles).
