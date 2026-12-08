@@ -246,8 +246,8 @@ export class ClipAnimator {
     this.fingers = []; rig.model?.traverse(o => { if (o.isBone && /^(index|middle|ring|pinky)_0[123]_[lr]$|^thumb_0[23]_[lr]$/.test(o.name)) this.fingers.push([o, o.quaternion.clone()]); });
     this.arms = ['l', 'r'].map(s => find(new RegExp(`^upperarm_${s}$`))); this.chest = find(/^spine_03$/); this.thighs = ['l', 'r'].map(s => find(new RegExp(`^thigh_${s}$`))); this.clav = ['l', 'r'].map(s => find(new RegExp(`^clavicle_${s}$`)));
     this.calm = 1; this.breath = (seed * .61) % 1;
-    this.legs = ['l', 'r'].map(s => ({hip: find(new RegExp(`^thigh_${s}$`)), knee: find(new RegExp(`^calf_${s}$`)), ankle: find(new RegExp(`^foot_${s}$`))})).filter(l => l.hip && l.knee && l.ankle);
-    this.drop = 0; this.footOff = [0, 0];
+    this.legs = ['l', 'r'].map(s => ({hip: find(new RegExp(`^thigh_${s}$`)), knee: find(new RegExp(`^calf_${s}$`)), ankle: find(new RegExp(`^foot_${s}$`)), ball: find(new RegExp(`^ball_${s}$`))})).filter(l => l.hip && l.knee && l.ankle);
+    this.drop = 0; this.footOff = [0, 0]; this.lift = 0; this.soles = null;
     this.lookYaw = 0; this.lookPitch = 0; this.lean = 0; this.wasAction = null;
     this.phase = (seed * .37) % 1; this.air = 0; this.wasGrounded = true; this.minVz = 0; this.shot = null; this.shotT = 0; this.wasBlocked = false;
     this.a.Idle_Loop?.setEffectiveWeight(1);
@@ -323,6 +323,33 @@ export class ClipAnimator {
     const drop = Math.min(0, ...gaps) * w; this.drop += (drop - this.drop) * k;
     root.position.y = this.baseY + this.drop / (root.parent.getWorldScale(new THREE.Vector3()).y || 1); root.updateMatrixWorld(true);
     this.legs.forEach((l, i) => { this.footOff[i] += (gaps[i] * w - this.footOff[i]) * k; const lift = this.footOff[i] - this.drop; if (Math.abs(lift) > .004) twoBone(l, lift); });
+    // Soles: the clips hold the ankles a little low and shoe soles add thickness under the body's feet, so
+    // the drawn sole can end up below the ground. Lift the whole body by the deepest penetration, measured on
+    // a sample of the skinned foot vertices (shoe if worn) in this frame's pose.
+    if (!this.soles) this.soles = this.soleSample();
+    let pen = 0; const B = new THREE.Vector3();
+    this.legs.forEach((l, i) => { const g = ground(l.ankle.getWorldPosition(A).x, A.z), S = this.soles[i]; if (!Number.isFinite(g) || !S) return;
+      let lo = Infinity; for (const j of S.idx) { S.mesh.getVertexPosition(j, B).applyMatrix4(S.mesh.matrixWorld); if (B.y < lo) lo = B.y; }
+      pen = Math.max(pen, g - lo); });
+    pen = Math.min(pen, .2); this.lift += (pen - this.lift) * (pen > this.lift ? 1 - Math.exp(-dt * 30) : k);
+    if (this.lift > .001) { root.position.y += this.lift / (root.parent.getWorldScale(B).y || 1); root.updateMatrixWorld(true); }
+  }
+  // Per leg: the skinned mesh reaching lowest under that foot (shoes before bare feet) and up to 160 of its
+  // vertices carried mostly by the foot or ball bone.
+  soleSample() {
+    return this.legs.map(l => {
+      const bones = new Set([l.ankle, l.ball].filter(Boolean)), P = new THREE.Vector3(); let best = null;
+      this.rig.model?.updateMatrixWorld(true);
+      this.rig.model?.traverse(m => {
+        if (!m.isSkinnedMesh) return; const sk = m.skeleton, si = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight, n = m.geometry.attributes.position.count; if (!si || !sw) return;
+        const idx = []; let lo = Infinity;
+        for (let i = 0; i < n; i++) { let bj = -1, bw = 0; for (let c = 0; c < 4; c++) { const w = sw.getComponent(i, c); if (w > bw) { bw = w; bj = si.getComponent(i, c); } }
+          if (!bones.has(sk.bones[bj])) continue; idx.push(i); m.getVertexPosition(i, P).applyMatrix4(m.matrixWorld); lo = Math.min(lo, P.y); }
+        if (idx.length && (!best || lo < best.lo)) best = {mesh: m, idx, lo};
+      });
+      if (!best) return null; const step = Math.max(1, Math.ceil(best.idx.length / 160));
+      return {mesh: best.mesh, idx: best.idx.filter((_, i) => i % step === 0)};
+    });
   }
   // After the clips: turn the head toward a point of interest and lean into turns (small, clamped).
   procedural(dt, o, act) {
