@@ -485,7 +485,7 @@ export function createOpenWorld(api) {
   // --- police, health and cash (police_world.js), junction signals and signs (junctions3d.js)
   const police = createPolice({root, V3, groundAt, walkGroundAt, colliderHit, walkBlocked, nav, traffic, graph: () => graph, roadAt, loaded, car, hidden, camera, store, toast, low: LOW,
     officer: officerModel,
-    player: () => ({x: me.x, y: me.y, speed: driving ? Math.abs(car.vx) : me.speed, driving, heading: me.heading, crouch: !!me.crouch,
+    player: () => ({x: driving ? car.x : me.x, y: driving ? car.y : me.y, speed: driving ? Math.abs(car.vx) : me.speed, driving, heading: driving ? car.heading : me.heading, crouch: !!me.crouch,
       down: me.action?.kind === 'knockdown' || me.action?.kind === 'getup', handsUp: !driving && keys.has('x')}),
     knockPlayer: (fx, fy, strength) => { if (driving) return; api.knock?.(fx, fy, Math.min(8, strength)); },
     onRammed: impact => { api.shake?.(Math.min(1, impact / 14)); carAudio.crash(impact); input?.rumble('drive', Math.min(1, impact / 10), .5, 250); },
@@ -533,7 +533,7 @@ export function createOpenWorld(api) {
 
   const ow = {
     get driving() { return driving; }, get aiming() { return !driving && arsenal.current !== 'unarmed'; }, get timeScale() { return wheelOpen && slowmo ? .25 : 1; },
-    ringo, missions, car, traffic, arsenal, nav, targets, command, enterCar, exitCar, interact, fire, items, openWheel, closeWheel, police, junctions3d, punch, inReach, strike,
+    ringo, missions, car, traffic, arsenal, nav, targets, command, enterCar, exitCar, interact, fire, items, openWheel, closeWheel, police, junctions3d, graph: () => graph, punch, inReach, strike,
     hurt: (amount, why) => police.hurt(amount, why),
     save: clock => makeSave({me, car: {...car, color: carColor}, driving, clock, health: police.health}),
     // Restore a save (play3d calls this once the world around the saved spot has loaded).
@@ -572,11 +572,12 @@ export function createOpenWorld(api) {
         if (Math.hypot(me.x - car.x, me.y - car.y) > 6) { entering = null; ow.autoMove = null; }
       } else ow.autoMove = null;
       if (!driving) return false;
-      const thr = Math.min(1, (keys.has('w') || keys.has('arrowup') ? 1 : 0) + pad('drive', 'forward'));
-      const brk = Math.min(1, (keys.has('s') || keys.has('arrowdown') ? 1 : 0) + pad('drive', 'backward'));
-      const steer = (keys.has('a') || keys.has('arrowleft') ? 1 : 0) - (keys.has('d') || keys.has('arrowright') ? 1 : 0) + pad('drive', 'left') - pad('drive', 'right');
+      const ai = ow.autopilot?.(car, dt); // test hook: analog inputs {throttle, brake, steer, handbrake} from a script
+      const thr = ai ? ai.throttle : Math.min(1, (keys.has('w') || keys.has('arrowup') ? 1 : 0) + pad('drive', 'forward'));
+      const brk = ai ? ai.brake : Math.min(1, (keys.has('s') || keys.has('arrowdown') ? 1 : 0) + pad('drive', 'backward'));
+      const steer = ai ? ai.steer : (keys.has('a') || keys.has('arrowleft') ? 1 : 0) - (keys.has('d') || keys.has('arrowright') ? 1 : 0) + pad('drive', 'left') - pad('drive', 'right');
       if (ignition > 0 && (ignition -= dt) <= 0 && car.health > 0) { car.engine = true; carAudio.start(['bus', 'van', 'plow', 'pickup'].includes(car.kind) ? 'heavy' : car.kind === 'hatch' ? 'small' : 'car'); }
-      const hb = keys.has(' ') || pad('drive', 'brake') > .5;
+      const hb = ai ? ai.handbrake : keys.has(' ') || pad('drive', 'brake') > .5;
       const {impact} = stepVehicle(car, {throttle: thr, brake: brk, steer: Math.max(-1, Math.min(1, steer)), handbrake: hb}, dt, carSolid, carDims);
       carAudio.update(car, thr);
       if (impact > 2.5) {

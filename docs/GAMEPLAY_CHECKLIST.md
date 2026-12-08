@@ -85,7 +85,7 @@ Filled in phase by phase below; each phase lists what its tests cover.
 | Officers on foot: patrols at 2+ stars, crews get out near a player on foot, nav-mesh pathing, tackle, hands-up surrender (hold X) | done | in game: busted in 10-16 s when standing still; surrender worked with an officer 16 m away |
 | Busted / surrendered / out cold: fine or hospital bill, respawn | done | |
 | Sirens (wail/yelp, panned) and flashing light bars (Kenney CC0 police model) | done | |
-| Roadblocks at 4-5 stars | partial | `police_world.js` `block` mode: at 4+ stars while the player drives above 8 m/s, a cruiser parks across the road about 130 m ahead every 25 s. Passes syntax checks; not yet seen working in a playthrough |
+| Roadblocks at 4-5 stars | partial | `police_world.js` `block` mode: after 10 s of driving above 8 m/s at 4+ stars, two cruisers park across the player's road 110-175 m ahead (following the road through junctions, `aheadOnRoad`), every 25 s. In game one spawned 110 m ahead on the driven route and the gap closed to 50 m; the scripted drive then crashed, so driving into or around it is not yet verified |
 | Police helicopters, spike strips, real guns | missing | out of scope for the non-lethal tone |
 
 Known limits: line of sight samples building colliders only (trees and cars do not block sight); police

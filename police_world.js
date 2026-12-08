@@ -65,13 +65,35 @@ export function createPolice(o) {
   }
   // Roadblock (4+ stars, player driving fast): two cruisers parked across a street ahead, out of view.
   let blockT = 10;
+  // A point `dist` metres ahead along the road the player is on: start on the edge segment nearest to them
+  // that points the way they are heading, then at each junction take the straightest way on.
+  function aheadOnRoad(graph, P, dist) {
+    const fx = Math.cos(P.heading), fy = Math.sin(P.heading); let best = null;
+    for (const e of graph.edges) for (let j = 0; j + 1 < e.pts.length; j++) {
+      const [ax, ay] = e.pts[j], [bx, by] = e.pts[j + 1], dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1;
+      if ((dx * fx + dy * fy) / L < .6) continue;
+      const t = Math.max(0, Math.min(1, ((P.x - ax) * dx + (P.y - ay) * dy) / (L * L))), d = Math.hypot(ax + dx * t - P.x, ay + dy * t - P.y);
+      if (d < 14 && (!best || d < best.d)) best = {e, j, t, d};
+    }
+    if (!best) return null;
+    let {e, j, t} = best, left = dist;
+    for (let hops = 0; hops < 12; hops++) {
+      for (; j + 1 < e.pts.length; j++, t = 0) {
+        const [ax, ay] = e.pts[j], [bx, by] = e.pts[j + 1], L = Math.hypot(bx - ax, by - ay), rest = L * (1 - t);
+        if (rest >= left) { const u = t + left / (L || 1); return {e, x: ax + (bx - ax) * u, y: ay + (by - ay) * u, x0: ax, y0: ay, x1: bx, y1: by}; }
+        left -= rest;
+      }
+      const n = e.to; if (!n?.out) return null;
+      const [px, py] = e.pts.at(-2), [qx, qy] = e.pts.at(-1), h0 = Math.atan2(qy - py, qx - px);
+      let next = null, bt = Infinity;
+      for (const o2 of n.out) { if (o2.to === e.from && n.out.length > 1) continue; const [a, b] = [o2.pts[0], o2.pts[1]], turn = Math.abs(Math.atan2(Math.sin(Math.atan2(b[1] - a[1], b[0] - a[0]) - h0), Math.cos(Math.atan2(b[1] - a[1], b[0] - a[0]) - h0))); if (turn < bt) { bt = turn; next = o2; } }
+      if (!next || bt > 1.2) return null; e = next; j = 0; t = 0;
+    }
+    return null;
+  }
   function roadblock(P, graph) {
-    const ax = P.x + Math.cos(P.heading) * 130, ay = P.y + Math.sin(P.heading) * 130;
-    let best = null;
-    for (const e of graph.edges) { if (e.len < 20) continue; const m = e.pts[Math.floor(e.pts.length / 2)], d = Math.hypot(m[0] - ax, m[1] - ay); if (d < 45 && (!best || d < best.d)) best = {e, d}; }
-    if (!best) return false;
-    const e = best.e, i = Math.max(1, Math.floor(e.pts.length / 2)), [x0, y0] = e.pts[i - 1], [x1, y1] = e.pts[i], h = Math.atan2(y1 - y0, x1 - x0), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-    if (!o.hidden(cx, cy) || Math.hypot(cx - P.x, cy - P.y) < 70) return false;
+    const spot = [110, 140, 175].map(d => aheadOnRoad(graph, P, d)).find(s => s && (o.hidden(s.x, s.y) || Math.hypot(s.x - P.x, s.y - P.y) > 135) && Math.hypot(s.x - P.x, s.y - P.y) > 70); // out of view, or far enough ahead that it appears in the haze if (!spot) return false;
+    const {e, x0, y0, x1, y1} = spot, h = Math.atan2(y1 - y0, x1 - x0), cx = spot.x, cy = spot.y;
     for (const side of [-1, 1]) {
       const x = cx - Math.sin(h) * side * Math.min(2.6, e.half - 1), y = cy + Math.cos(h) * side * Math.min(2.6, e.half - 1);
       const v = createVehicle('police', x, y, h + Math.PI / 2 + (side > 0 ? .25 : -.25)); v.health = 220;
@@ -129,7 +151,8 @@ export function createPolice(o) {
 
   const api = {
     get sirens() { return wanted.stars ? cars.filter(c => c.mode !== 'leave').map(c => ({x: c.v.x, y: c.v.y})) : []; },
-    wanted, cars, foot, crime, silenced, hurt, hitOfficer, solidAt, nearestCar, addCash, sees, clearAll,
+    wanted, cars, foot, crime, silenced, hurt, hitOfficer, solidAt, nearestCar, addCash, sees, clearAll, aheadOnRoad,
+    get health() { return health; },
     get health() { return health; }, set health(v) { health = Math.max(0, Math.min(100, v)); },
     get armor() { return armor; }, set armor(v) { armor = Math.max(0, Math.min(100, v)); },
     get cash() { return cash; },
@@ -140,7 +163,7 @@ export function createPolice(o) {
       hurtT += dt; flashT = Math.max(0, flashT - dt); if (hurtT > 8 && health < 60 && health > 0) health = Math.min(60, health + dt * 2);
       // Spawn cars and officers for the star level (cars only on a graph we know).
       if (stars && cars.filter(c => c.mode !== 'wrecked' && c.mode !== 'block').length < UNITS[stars] && cars.length < UNITS[stars] + 4 && graph.edges.length) spawnCar(P);
-      if (stars >= 4 && P.driving && P.speed > 8 && (blockT -= dt) <= 0) { blockT = 25; if (!cars.some(c => c.mode === 'block')) roadblock(P, graph); }
+      if (stars >= 4 && P.driving && P.speed > 8 && (blockT -= dt) <= 0) blockT = !cars.some(c => c.mode === 'block') && roadblock(P, graph) ? 25 : 2;
       if (stars >= 2 && foot.filter(f => !f.car).length < FOOT[stars] && !P.driving && Math.random() < dt * .5) {
         const spot = o.traffic.pickSpot(P, 35, 70); if (spot) { const e = spot.e, i = Math.min(e.pts.length - 1, 1), x = e.pts[i][0], y = e.pts[i][1]; if (o.hidden(x, y)) spawnOfficer(x, y); }
       }
