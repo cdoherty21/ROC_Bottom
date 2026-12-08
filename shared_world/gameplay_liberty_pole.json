@@ -409,5 +409,66 @@
    "y": 580,
    "label": "Lost puffer vest"
   }
- ]
+ ],
+ "facilities": {
+  "evidence": "Positions are OpenStreetMap feature centroids from the local snapshot (game metres); the player wakes on the nearest street to each. Hospitals are those tagged emergency=yes.",
+  "jail": {
+   "name": "Monroe County Jail",
+   "x": -1454,
+   "y": -14,
+   "osm": "osm-node-1243480558",
+   "address": "130 South Plymouth Avenue"
+  },
+  "hospitals": [
+   {
+    "name": "Highland Hospital",
+    "x": -923,
+    "y": -1905,
+    "osm": "osm-way-114437174",
+    "address": "1000 South Avenue"
+   },
+   {
+    "name": "Strong Memorial Hospital",
+    "x": -2411,
+    "y": -3284,
+    "osm": "osm-way-650738211",
+    "address": "601 Elmwood Avenue"
+   },
+   {
+    "name": "Rochester General Hospital",
+    "x": 708,
+    "y": 4251,
+    "osm": "osm-way-495603900",
+    "address": "1425 Portland Avenue"
+   },
+   {
+    "name": "Unity Hospital",
+    "x": -8798,
+    "y": 4656,
+    "osm": "osm-way-545581543",
+    "address": "1555 Long Pond Road"
+   },
+   {
+    "name": "Strong West",
+    "x": -28080,
+    "y": 8636,
+    "osm": "osm-way-558864833",
+    "address": "156 West Avenue, Brockport"
+   },
+   {
+    "name": "F.F. Thompson Hospital",
+    "x": 23931,
+    "y": -31376,
+    "osm": "osm-way-558965373",
+    "address": "350 Parrish Street, Canandaigua"
+   },
+   {
+    "name": "Clifton Springs Hospital",
+    "x": 36749,
+    "y": -22508,
+    "osm": "osm-way-558956154",
+    "address": "2 Coulter Road, Clifton Springs"
+   }
+  ]
+ }
 }

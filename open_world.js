@@ -12,7 +12,7 @@ import {NIGHT} from '/weather.js';
 import {Nav, Companion, Missions, roadGraph, Traffic, Arsenal, wheelPick, WEAPONS, DRIVABLE, ROAD_HALF} from '/gameplay.js';
 import {createPolice} from '/police_world.js';
 import {Junctions3D} from '/junctions3d.js';
-import {makeSave, greeting} from '/world_sim.js';
+import {makeSave, greeting, respawnSite, wakeLines} from '/world_sim.js';
 import {shopState, buy, shopAt, hoursLabel, Pickups} from '/shops.js';
 
 const $ = id => document.getElementById(id);
@@ -547,7 +547,12 @@ export function createOpenWorld(api) {
       down: me.action?.kind === 'knockdown' || me.action?.kind === 'getup', handsUp: !driving && keys.has('x')}),
     knockPlayer: (fx, fy, strength) => { if (driving) return; api.knock?.(fx, fy, Math.min(8, strength)); },
     onRammed: impact => { api.shake?.(Math.min(1, impact / 14)); carAudio.crash(impact); input?.rumble('drive', Math.min(1, impact / 10), .5, 250); },
-    endChase: type => { if (driving) exitCar(); if (type !== 'surrendered') api.respawn?.(); }});
+    endChase: (type, fee) => { // busted/surrendered: wake at the county jail; out cold: at the nearest ER (world_sim respawnSite)
+      if (driving) exitCar();
+      const site = respawnSite(type, {x: me.x, y: me.y}, DATA.facilities);
+      if (site && api.respawnAt) { api.respawnAt(site, wakeLines(site, type, fee), () => { ringo.x = me.x - 1; ringo.y = me.y - 1; ringoPlaced = false; }); return true; }
+      if (type !== 'surrendered') api.respawn?.(); return false;
+    }});
   const junctions3d = new Junctions3D(root, {groundAt, low: LOW});
   { const award = missions.award.bind(missions); missions.award = (id, text) => { const ok = award(id, text); if (ok) { police.addCash(50); toast('+$50'); } return ok; }; }
   // Who is in front of the player within reach (pedestrians and officers), nearest first.

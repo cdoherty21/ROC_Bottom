@@ -1,6 +1,6 @@
 // Living-world rules (world_sim.js): clock, sky blending, street density, business hours, personas, saves.
 import assert from 'node:assert/strict';
-import {GameClock, skyAt, density, openAt, PERSONAS, personaFor, paceFor, greeting, makeSave, readSave, START_HOUR, DAY_MINUTES} from '../world_sim.js';
+import {respawnSite, wakeLines, GameClock, skyAt, density, openAt, PERSONAS, personaFor, paceFor, greeting, makeSave, readSave, START_HOUR, DAY_MINUTES} from '../world_sim.js';
 
 // The clock runs at DAY_MINUTES real minutes per day, wraps at midnight, counts days, can be frozen.
 const c = new GameClock(23.5);
@@ -28,6 +28,19 @@ assert.notEqual(greeting({persona: 'talker', wary: 5}, {seed: 0}), greeting({per
 const save = makeSave({me: {x: 10.123, y: -4, heading: 1}, car: {placed: true, x: 12, y: -3, heading: .5, kind: 'sedan', health: 77.4}, driving: false, clock: new GameClock(21), health: 80});
 const back = readSave(JSON.stringify(save), {x: 0, y: 0}); assert.equal(back.player.x, 10.12); assert.equal(back.car.kind, 'sedan'); assert.equal(back.hour, 21); assert.equal(back.car.health, 77);
 assert.equal(readSave('{nope', null), null); assert.equal(readSave(JSON.stringify({...save, v: 2}), null), null);
-assert.equal(readSave(JSON.stringify(save), {x: 9000, y: 0}), null, 'outside the playable area');
+assert.equal(readSave(JSON.stringify(save), {x: 90000, y: 0}), null, 'outside the planning area');
+assert.equal(readSave(JSON.stringify(save), {x: 4000, y: 0}).player.x, 10.12, 'a hospital across town is still in the world');
 assert.equal(readSave(JSON.stringify({...save, hour: 30}), null).hour, null);
 console.log('world sim ok: clock, sky blend, density, business hours, personas, saves');
+
+// Respawn sites: jail for arrests, nearest hospital for knockouts.
+const FAC = {jail: {name: 'Monroe County Jail', x: -1454, y: -14}, hospitals: [{name: 'Highland Hospital', x: -923, y: -1905}, {name: 'Strong Memorial Hospital', x: -2411, y: -3284}, {name: 'Rochester General Hospital', x: 708, y: 4251}]};
+assert.equal(respawnSite('busted', {x: 5000, y: 5000}, FAC).name, 'Monroe County Jail');
+assert.equal(respawnSite('surrendered', {x: 0, y: 0}, FAC).kind, 'jail');
+assert.equal(respawnSite('outcold', {x: -690, y: 512}, FAC).name, 'Highland Hospital', 'downtown: Highland is nearest');
+assert.equal(respawnSite('outcold', {x: -2600, y: -3000}, FAC).name, 'Strong Memorial Hospital');
+assert.equal(respawnSite('outcold', {x: 500, y: 3500}, FAC).name, 'Rochester General Hospital');
+assert.equal(respawnSite('escaped', {x: 0, y: 0}, FAC), null);
+assert.match(wakeLines(respawnSite('outcold', {x: 0, y: 0}, FAC), 'outcold', 85)[1], /\$85/);
+assert.match(wakeLines(FAC.jail && {...FAC.jail, kind: 'jail'}, 'busted', 0)[1], /waived/);
+console.log('respawn sites ok');

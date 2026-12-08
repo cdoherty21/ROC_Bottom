@@ -1327,6 +1327,31 @@ function respawn(home = true) {
   if (!home && SAVE) OW?.restore?.(SAVE);
   return true;
 }
+// Waking up somewhere else (the county jail after an arrest, the nearest hospital after a knockout): fade to
+// black, stream the chunks around the destination, put the player on the nearest street there, fade back in.
+let TRAVEL = null;
+const travelEl = Object.assign(document.createElement('div'), {id: 'travel-fade'});
+travelEl.style.cssText = 'position:fixed;inset:0;z-index:20;background:#05080a;color:#e8eef0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font:16px/1.5 system-ui;text-align:center;padding:0 24px;opacity:0;pointer-events:none;transition:opacity .6s';
+document.body.append(travelEl);
+function respawnAt(site, lines = [], done = null) {
+  TRAVEL = {x: site.x, y: site.y, name: site.name, lines, done, t: 0};
+  me.ready = false; me.action = null; me.vz = 0; me.speed = 0; keys.clear();
+  travelEl.innerHTML = `<b style="font-size:26px;letter-spacing:.5px">${esc(site.name)}</b><span style="opacity:.75">${site.address ? esc(site.address) : ''}</span>`;
+  travelEl.style.opacity = 1; travelEl.style.pointerEvents = 'auto';
+  return true;
+}
+function travelTick(dt) {
+  if (!TRAVEL || !stream) return;
+  const T = TRAVEL; T.t += dt;
+  const built = chunks.get(stream.id(T.x, T.y))?.group;
+  if (!(built && T.t > 1.5) && T.t < 25) return; // after 25 s go with whatever has loaded
+  const s = findSpawn([T.x, T.y]); if (!s && T.t < 25) return;
+  const p = s && s.d < 250 ? s : {x: T.x, y: T.y};
+  me.x = p.x; me.y = p.y; me.z = walkGroundAt(p.x, p.y) + .5; me.vz = 0; me.heading = Math.atan2(T.y - p.y, T.x - p.x) + Math.PI; me.ready = true;
+  TRAVEL = null; T.done?.();
+  travelEl.innerHTML = `<b style="font-size:26px">${esc(T.lines[0] || T.name)}</b>` + T.lines.slice(1).map(l => `<span style="max-width:560px">${esc(l)}</span>`).join('');
+  setTimeout(() => { travelEl.style.opacity = 0; travelEl.style.pointerEvents = 'none'; }, 3200);
+}
 // ---------------------------------------------------------------------------
 // Planning-area map (GTC reference layout): location label, minimap and full map (M)
 
@@ -1358,9 +1383,10 @@ function nearestRoad() {
 }
 function loop(now) {
   const dt = Math.min(0.25, (now - last) / 1000); last = now;
-  const start = SAVE ? [SAVE.player.x, SAVE.player.y] : spawnPoint;
+  const start = TRAVEL ? [TRAVEL.x, TRAVEL.y] : SAVE ? [SAVE.player.x, SAVE.player.y] : spawnPoint;
   if (stream) { stream.tick(me.ready ? me.x : start[0], me.ready ? me.y : start[1]); syncChunks(); }
-  if (!me.ready && stream && [...chunks.values()].filter(c => c.group).length >= 3 && respawn(false)) $('loading').hidden = true;
+  if (TRAVEL) travelTick(dt);
+  else if (!me.ready && stream && [...chunks.values()].filter(c => c.group).length >= 3 && respawn(false)) $('loading').hidden = true;
   input?.poll(navigator.getGamepads?.(),'walk');
   const paused=gps.tick(input,now,dt)||!!SHELL?.paused;if(paused)keys.clear();
   SHELL?.tick(dt); if (!paused) { WEATHER?.tick(dt); LIFE?.tick(dt); }
@@ -1420,7 +1446,7 @@ async function start() {
   try {
     const data = gameplayData;
     if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, me, cam, keys, input, colliderHit, walkGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
-      stream: () => stream, data, low: LOW, busy: () => inspector.open, anim: () => heroAnim, respawn, knock: (fx, fy, s) => knockDown(me, fx, fy, s),
+      stream: () => stream, data, low: LOW, busy: () => inspector.open, anim: () => heroAnim, respawn, respawnAt, knock: (fx, fy, s) => knockDown(me, fx, fy, s),
       world: () => ({hour: CLOCK?.hour ?? 19, rain: WEATHER?.kind === 'rain', night: NIGHT.value, density: density(CLOCK?.hour ?? 19)})});
   } catch (e) { console.warn('Open-world layer unavailable', e); }
   try {
@@ -1776,6 +1802,6 @@ function setView(v) {
   camera.fov = v?.fov || 60; camera.updateProjectionMatrix(); hero.root.visible = !v;
   if (v) { me.x = v.x; me.y = v.y; }
 }
-window.roc3d = {ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
+window.roc3d = {travel: () => TRAVEL, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
 start().catch(e => { $('loading').innerHTML = '<h2>3D view failed to start</h2><p>' + String(e.message || e) + '</p>'; console.error(e); });
 

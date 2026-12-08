@@ -129,8 +129,9 @@ export function createPolice(o) {
       surrendered: `You surrender. Fined $${fee}. The officer compliments your cooperation, sarcastically.`,
       outcold: `Out cold${why === 'fall' ? ' after a nasty fall' : ''}. You wake up at the hospital. Bill: $${fee}.`,
       escaped: 'You lost them. Stars cleared.'}[type];
-    o.toast(text, 6000);
-    if (type !== 'escaped') { health = type === 'outcold' ? 100 : Math.max(health, 60); armor = 0; wanted.clear('resolved'); clearAll(); o.endChase?.(type); }
+    if (type === 'escaped') { o.toast(text, 6000); return; }
+    health = type === 'outcold' ? 100 : Math.max(health, 60); armor = 0; wanted.clear('resolved'); clearAll();
+    if (!o.endChase?.(type, fee)) o.toast(text, 6000); // the game moves you to the jail or a hospital and says so itself
   }
   const addCash = n => { cash = Math.max(0, cash + n); saveCash(); };
 

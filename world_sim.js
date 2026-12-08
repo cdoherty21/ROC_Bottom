@@ -67,12 +67,30 @@ export function makeSave({me, car, driving, clock, health}) {
     car: car?.placed ? {x: +car.x.toFixed(2), y: +car.y.toFixed(2), heading: +car.heading.toFixed(3), kind: car.kind, color: car.color ?? null, health: Math.round(car.health)} : null,
     hour: clock ? +clock.hour.toFixed(3) : null, day: clock?.day ?? 0, health: Math.round(health ?? 100)};
 }
-// A save is used only when it is well formed and inside the playable area (maxFrom metres from the spawn).
-export function readSave(text, spawn, maxFrom = 2500) {
+// A save is used only when it is well formed and inside the planning area (maxFrom metres from the spawn).
+export function readSave(text, spawn, maxFrom = 80000) {
   let s; try { s = JSON.parse(text); } catch { return null; }
   if (!s || s.v !== 1 || !s.player || !Number.isFinite(s.player.x) || !Number.isFinite(s.player.y)) return null;
   if (spawn && Math.hypot(s.player.x - spawn.x, s.player.y - spawn.y) > maxFrom) return null;
   if (s.car && !(Number.isFinite(s.car.x) && Number.isFinite(s.car.y))) s.car = null;
   if (s.hour != null && !(s.hour >= 0 && s.hour < 24)) s.hour = null;
   return s;
+}
+
+// --- Where you wake up: busted or surrendered -> the county jail; out cold -> the nearest hospital with an
+// emergency department (facilities from the gameplay data; positions are OSM centroids).
+export function respawnSite(type, at, facilities) {
+  if (!facilities) return null;
+  if (type === 'busted' || type === 'surrendered') return facilities.jail ? {...facilities.jail, kind: 'jail'} : null;
+  if (type !== 'outcold') return null;
+  let best = null;
+  for (const h of facilities.hospitals || []) { const d = Math.hypot(h.x - at.x, h.y - at.y); if (!best || d < best.d) best = {...h, d, kind: 'hospital'}; }
+  return best;
+}
+export function wakeLines(site, type, fee) {
+  if (!site) return null;
+  if (site.kind === 'jail' && !fee) return [`${site.name}`, 'Booked and released. The fine is waived: your wallet was already empty. The desk sergeant seems sorry for you.'];
+  if (site.kind === 'hospital' && !fee) return [`${site.name}`, 'You wake up in a gown that ties in the back. The bill goes to collections. Good luck to them.'];
+  if (site.kind === 'jail') return [`${site.name}`, type === 'surrendered' ? `Booked, fined $${fee}, released for cooperating. The desk sergeant says "see you soon" like it's a threat.` : `Booked, fined $${fee}, and released with a stern look and a pamphlet.`];
+  return [`${site.name}`, `You wake up in a gown that ties in the back. Bill: $${fee}. The nurse says to walk it off. Slowly.`];
 }
