@@ -6,6 +6,7 @@ import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, paintMask, lookKey, 
 import {applyFacadeFx, disableFacadeFx, FX} from '/facade_fx.js';
 import {SharedWorld} from '/shared3d.js';
 import * as Water from '/water3d.js';
+import {createOpenWorld} from '/open_world.js';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -989,8 +990,10 @@ function walkGroundAt(x,y,z=Infinity){
   return h+lift;
 }
 
+let OW = null; // open-world layer (open_world.js): Ringo, car, traffic, weapons, missions, GPS line
 function update(dt) {
   if (!me.ready) return;
+  if (OW?.preUpdate(dt)) return; // driving: the car moved the player
   const pad = name => input ? input.value('walk', name) : 0;
   cam.yaw -= (pad('cameraRight') - pad('cameraLeft')) * dt * 2.4;
   cam.pitch = Math.max(-0.35, Math.min(1.35, cam.pitch + (pad('cameraDown') - pad('cameraUp')) * dt * 1.6));
@@ -1061,7 +1064,8 @@ function placeCamera() {
     sun.position.copy(eye).addScaledVector(SUN_DIR, 400); sun.target.position.copy(eye);
     return;
   }
-  const head = new THREE.Vector3(me.x, me.z + 1.55, -me.y);
+  const sh = OW?.shoulder || 0; // over-the-shoulder: the camera rig sits to the right of the head
+  const head = new THREE.Vector3(me.x + Math.cos(cam.yaw) * sh, me.z + 1.55 + (OW?.driving ? .6 : 0), -me.y - Math.sin(cam.yaw) * sh);
   const dir = new THREE.Vector3(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch));
   // Pull the camera in front of walls instead of looking through them.
   let d = cam.dist;
@@ -1136,7 +1140,9 @@ function loop(now) {
   if (!me.ready && stream && [...chunks.values()].filter(c => c.group).length >= 3 && respawn()) $('loading').hidden = true;
   input?.poll(navigator.getGamepads?.(),'walk');
   const paused=gps.tick(input,now,dt);if(paused)keys.clear();
-  if(!paused)for (let left = dt; left > 1e-4; left -= 1 / 30) update(Math.min(left, 1 / 30)); // fixed sub-steps: real-time speed even at low fps
+  const sdt = dt * (OW?.timeScale ?? 1); // the weapon wheel can slow time
+  if(!paused)for (let left = sdt; left > 1e-4; left -= 1 / 30) update(Math.min(left, 1 / 30)); // fixed sub-steps: real-time speed even at low fps
+  if(!paused&&OW&&me.ready) OW.postUpdate(Math.min(sdt, .1));
   input?.end();
   if (me.ready) placeCamera();
   if (me.ready) hydroFx.tick(dt, me, camera);
@@ -1179,6 +1185,12 @@ async function start() {
   await Promise.all([loadPhotographicMaterials(),loadUrbanLighting(),loadPhotoLooks(),
     fetch('/api/massing?snapshot='+encodeURIComponent(world.id)).then(r=>r.ok?r.json():null).then(m=>{MASSING=m?.buildings||{};}).catch(()=>{})]);
   stream = new ChunkStream(world, {radius: QUALITY.radius, max_chunks: QUALITY.max_chunks, ram_mb: QUALITY.ram_mb, publish_ms: 200, streets: true}, () => {});
+  // Open-world layer: optional; the walking game runs without it if its data cannot load.
+  try {
+    const data = await fetch('/gameplay.json').then(r => r.ok ? r.json() : null);
+    if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, me, cam, keys, input, colliderHit, walkGroundAt, groundAt, loaded, Water, hero, gps, toast,
+      stream: () => stream, data, low: LOW, busy: () => inspector.open});
+  } catch (e) { console.warn('Open-world layer unavailable', e); }
   resize();
   requestAnimationFrame(loop);
 }
@@ -1514,6 +1526,6 @@ function setView(v) {
   camera.fov = v?.fov || 60; camera.updateProjectionMatrix(); hero.root.visible = !v;
   if (v) { me.x = v.x; me.y = v.y; }
 }
-window.roc3d = {shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps};
+window.roc3d = {ow: () => OW, gps: () => gps, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps};
 start().catch(e => { $('loading').innerHTML = '<h2>3D view failed to start</h2><p>' + String(e.message || e) + '</p>'; console.error(e); });
 

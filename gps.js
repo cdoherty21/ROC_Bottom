@@ -93,7 +93,7 @@ class GPS {
     if(best>60&&performance.now()-this.lastReroute>3500){this.lastReroute=performance.now();this.navigate(this.target,this.name,true);}
   }
   tick(input,now,dt){
-    if(input?.pressed('global','map'))this.toggle();
+    if(input?.pressed('global','map')&&!(this.padMapDeferred&&input.settings.bindings.global.map==='b4'))this.toggle();
     if(this.opened&&input){
       if(input.pressed('menu','back'))this.close();
       else if(input.pressed('menu','confirm'))this.navigate(this.center);
