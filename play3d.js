@@ -14,7 +14,8 @@ import {Radio} from '/radio.js';
 import {Life} from '/life.js';
 import {Dressing, lampGlow, tickStreet, parkedCars} from '/street_detail.js';
 import {loadProps, hasProp, placeProps as placeScanned} from '/props3d.js';
-import {plantTrees} from '/tree3d.js';
+import {plantTrees, leafLitter} from '/tree3d.js';
+import {addPuddles, updateReflection} from '/wet_reflect.js';
 import {loadHumanoid, humanoidReady, makeSkinned, ClipAnimator} from '/humanoid.js';
 import {makeHuman, Animator, CONNOR} from '/connor.js';
 
@@ -114,7 +115,7 @@ function setupPost() {
   composer.addPass(new SMAAPass()); // the composer bypasses the canvas MSAA: smooth edges again
   resize();
 }
-function present() { if (composer) { if (bloom) bloom.strength = .18 + .55 * (WEATHER ? NIGHT.value : 0); composer.render(); } else renderer.render(scene, camera); }
+function present() { LITTER.visible = (WEATHER?.season || 'fall') === 'fall'; if (!LOW && me.ready) updateReflection(renderer, scene, camera, groundAt(me.x, me.y)); if (composer) { if (bloom) bloom.strength = .18 + .55 * (WEATHER ? NIGHT.value : 0); composer.render(); } else renderer.render(scene, camera); }
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   renderer.setSize(w, h, false);
@@ -239,6 +240,8 @@ function grassTexture() {
 // Grain for the aerial-photo ground (the photo road texture once downloaded).
 const GROUND_DETAIL = {value: ROAD.map};
 const PLAZA = new THREE.MeshStandardMaterial({map: pavementTexture('#bdb8ae', 85), roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1});
+// Puddles with reflections of the street (wet_reflect.js; invented puddle positions). Not on Low.
+if (!LOW) { addPuddles(ROAD, 1); addPuddles(WALK, .6); addPuddles(PLAZA, .7); }
 const GRASS = new THREE.MeshStandardMaterial({map: grassTexture(), roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2});
 const isGrass = f => f.geometry?.type === 'Polygon' && (f.tags?.landuse === 'grass' || f.tags?.natural === 'grass' || f.tags?.leisure === 'pitch' && f.tags?.surface === 'grass');
 const WATER = new THREE.MeshStandardMaterial({color: 0x3d6378, roughness: 0.2, metalness: 0.1});
@@ -316,6 +319,11 @@ function windowRects(style) {
 const RELIEF = new THREE.MeshStandardMaterial({color: 0xffffff, roughness: .85}); // facade trim (instance colours)
 const CROWN = new THREE.MeshStandardMaterial({map:foliageTexture(),color:0xffffff,roughness:.92,alphaTest:.45,side:THREE.DoubleSide});
 CROWN.vertexColors = true;
+// Fallen leaves under the trees (fall only, toggled per frame from the season).
+const LITTER = new THREE.MeshStandardMaterial({map: CROWN.map, alphaTest: .5, roughness: .75, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2});
+// The foliage texture gives the leaf shapes; the colour comes from each clump (instance colour).
+LITTER.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = vec3(.9) * (.75 + .5 * dot(texture2D(map, vMapUv).rgb, vec3(.33)));'); };
+LITTER.customProgramCacheKey = () => 'roc-litter-v1';
 const crownGeo = new THREE.PlaneGeometry(2,2), trunkGeo = new THREE.CylinderGeometry(0.12, 0.18, 1, 8);
 crownGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(crownGeo.attributes.position.count * 3).fill(1), 3));
 trunkGeo.translate(0, 0.5, 0);
@@ -569,6 +577,7 @@ function buildChunk(id, features, d, streets) {
       shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vRocPos; uniform float rocSnow; uniform float rocWet; uniform sampler2D rocDetail;');
     };
     photo.customProgramCacheKey=()=> 'roc-orthophoto-neutral-v7-detail';
+    if (!LOW) addPuddles(photo, .5);
     disposables.push(photo, d.texture);
   }
   const uvOf = (x, y) => [(x - x0) / size, (y - y0) / size];
@@ -945,6 +954,7 @@ function buildChunk(id, features, d, streets) {
   const trees = QUALITY.trees ? (d.data?.trees || []).filter(([x, y, h]) => { if (Water.waterAt(x, y)) return false; const deck = Water.nearDeck(x, y); return deck === null || groundAt(x, y) + h < deck - 6; }) : [];
   if (trees.length && !LOW) {
     plantTrees(trees, group, {groundAt, woodMat: TRUNK, leafMat: CROWN, seed: hash(id) % 4, shadows: true}); // 3D trees (tree3d.js)
+    leafLitter(trees, group, {groundAt: (x, y) => groundAt(x, y) + .2, material: LITTER, seed: hash(id)});
   } else if (trees.length) {
     const cards = QUALITY.treeCards || (QUALITY.treeDetail ? 26 : 15);
     const crowns = new THREE.InstancedMesh(crownGeo, CROWN, trees.length * cards), trunks = new THREE.InstancedMesh(trunkGeo, TRUNK, trees.length);

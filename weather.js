@@ -81,13 +81,13 @@ export class Weather {
             float keep = min((dc - 2.) / 3., t < .97 ? (off - 1.2) / 2.2 : 1.);
             if (n > keep) discard; }
           { float lum = dot(diffuseColor.rgb, vec3(.3,.59,.11)); float h = fract(sin(dot(floor(vTreePos.xz), vec2(12.9898,78.233))) * 43758.5453);
-            vec3 fall = h < .33 ? vec3(.85,.16,.10) : h < .66 ? vec3(.95,.45,.10) : vec3(.95,.72,.18);
+            vec3 fall = h < .38 ? vec3(.86,.12,.08) : h < .72 ? vec3(1.,.40,.07) : vec3(1.,.66,.12); // saturated red, orange, gold like the reference streets
             vec3 bloom = h < .4 ? vec3(.74,.5,.9) : h < .6 ? vec3(.98,.76,.88) : vec3(.55,.85,.35);
-            float lit = clamp(lum * 2.6, .45, 1.15); vec3 c = mix(diffuseColor.rgb * sTint, lit * fall, sFall); c = mix(c, lit * bloom, sBloom);
+            float lit = clamp(lum * 2.8, .6, 1.2); vec3 c = mix(diffuseColor.rgb * sTint, lit * fall, sFall); c = mix(c, lit * bloom, sBloom);
             c = mix(c, vec3(.93,.95,.98), sSnow * .35 * step(.5, lum * 3.));
             diffuseColor.rgb = mix(diffuseColor.rgb, c, sMix); }`);
     };
-    m.customProgramCacheKey = () => 'roc-crown-season-v4'; m.needsUpdate = true;
+    m.customProgramCacheKey = () => 'roc-crown-season-v5'; m.needsUpdate = true;
     this.crownMat = m;
   }
   set(settings) {
@@ -104,7 +104,7 @@ export class Weather {
     if (this.time === 'dusk') { topC.multiplyScalar(.55); hazeC.multiplyScalar(.8); }
     if (this.time === 'night') { topC.multiplyScalar(.16); hazeC.multiplyScalar(.22); }
     a.sky.uniforms.top.value.copy(topC); a.sky.uniforms.bottom.value.copy(hazeC); a.haze.copy(hazeC); a.fog.color.copy(hazeC);
-    a.fog.near = a.viewDistance * .45 * fogK; a.fog.far = a.viewDistance * (.55 + .45 * fogK);
+    a.fog.near = a.viewDistance * .18 * fogK; a.fog.far = a.viewDistance * (.5 + .45 * fogK); // soft aerial haze from ~50 m: depth like the references
     a.fx.skyTop.copy(topC); a.fx.skyHorizon.copy(hazeC);
     a.sunDir.set(...dir).normalize(); a.sun.color.set(sunC); a.sun.intensity = sunI * ({dusk: .6, night: .12}[this.time] ?? 1);
     a.hemi.intensity = hemiI * ({dusk: .55, night: .22}[this.time] ?? 1); a.hemi.color.copy(new THREE.Color(0xf2f3f0).lerp(tint, .3));

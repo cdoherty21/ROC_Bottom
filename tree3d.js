@@ -90,10 +90,32 @@ export function plantTrees(trees, group, {groundAt, woodMat, leafMat, seed = 1, 
       m.compose(p.set(x, groundAt(x, y), -y), q.setFromAxisAngle(up, rot), s.set(sxz, hh, sxz));
       wood.setMatrixAt(i, m); leaves.setMatrixAt(i, m);
       const v = Math.abs(Math.sin(x * 12.9898 + y * 78.233)) % 1;
-      c.setHSL(.2 + v * .06, .1 + v * .15, .7 + v * .28); leaves.setColorAt(i, c);
+      c.setRGB(.78 + v * .22, .78 + v * .22, .78 + v * .22); leaves.setColorAt(i, c); // brightness only: the season shader picks each tree's hue
     });
     wood.castShadow = leaves.castShadow = shadows; leaves.receiveShadow = true;
     wood.computeBoundingSphere(); leaves.computeBoundingSphere();
     group.add(wood, leaves);
   });
+}
+
+// Fallen leaves (fall only; the caller hides the material in other seasons): flat clumps scattered under
+// each crown, thicker toward the drip line, as instanced cards with red / orange / yellow / brown colours.
+const LITTER_COLORS = [0xb8321e, 0xd9621c, 0xe0a224, 0x8a4a22, 0xc4451c, 0x6e4a2a];
+let litterGeo = null;
+export function leafLitter(trees, group, {groundAt, material, seed = 1}) {
+  if (!trees.length) return null;
+  if (!litterGeo) { litterGeo = new THREE.PlaneGeometry(1, 1); litterGeo.rotateX(-Math.PI / 2); }
+  const r = rng(seed * 977 + 5), per = 44, mesh = new THREE.InstancedMesh(litterGeo, material, trees.length * per);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
+  let n = 0;
+  for (const [x, y, h, rad] of trees) {
+    const R = Math.max(1.6, Math.min(6.5, rad || h * .3)) * 1.15;
+    for (let k = 0; k < per; k++) {
+      const a = r() * Math.PI * 2, d = R * Math.sqrt(r()) * (.35 + .65 * r()), px = x + Math.cos(a) * d, py = y + Math.sin(a) * d, size = .25 + r() * .4;
+      m.compose(p.set(px, groundAt(px, py) + .02 + r() * .01, -py), q.setFromAxisAngle(up, r() * 6.283), s.set(size, 1, size));
+      mesh.setMatrixAt(n, m); mesh.setColorAt(n, c.setHex(LITTER_COLORS[Math.floor(r() * LITTER_COLORS.length)])); n++;
+    }
+  }
+  mesh.count = n; mesh.receiveShadow = true; mesh.computeBoundingSphere(); group.add(mesh);
+  return mesh;
 }
