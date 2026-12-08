@@ -376,6 +376,7 @@ export function along(e, s, off = 0) {
   return {x: e.pts[0][0], y: e.pts[0][1], heading: 0};
 }
 
+const BUS_EXTRA = 6; // bus riders may briefly push the crowd this far over maxPeds
 export class Traffic {
   // busHub {x, y}: the bus station. Buses start there, loop through nearby streets, stop every few hundred
   // metres (and at the hub) to let pedestrians off and on, and turn back toward the hub when far away.
@@ -402,13 +403,13 @@ export class Traffic {
     const door = along(c.e, c.s, c.e.half + 1.6); c.door = {x: door.x, y: door.y};
     // Riders step off onto the sidewalk.
     const off = c.atHub ? 2 + Math.floor(this.rand() * 3) : Math.floor(this.rand() * 3);
-    for (let i = 0; i < off && this.peds.length < this.maxPeds + 4; i++) {
+    for (let i = 0; i < off && this.peds.length < this.maxPeds + BUS_EXTRA; i++) {
       const sd = c.e.half + 2.2, q = along(c.e, Math.max(0, c.s - i * .8), sd);
       this.peds.push({id: 'ped' + this.nextId++, e: c.e, s: Math.max(0, c.s - i * .8), side: sd, speed: 1.2 + this.rand() * .5, state: 'walk', flee: 0, look: Math.floor(this.rand() * 8), ...q, fromBus: c.id});
       this.alighted++;
     }
     // At the hub, a few people are already waiting on the platform.
-    if (c.atHub) for (let i = 0, n = 1 + Math.floor(this.rand() * 3); i < n; i++) {
+    if (c.atHub) for (let i = 0, n = 1 + Math.floor(this.rand() * 3); i < n && this.peds.length < this.maxPeds + BUS_EXTRA; i++) {
       const s = Math.min(c.e.len, c.s + 5 + i * 2.5), q = along(c.e, s, c.e.half + 2.6);
       this.peds.push({id: 'ped' + this.nextId++, e: c.e, s, side: c.e.half + 2.2, speed: 1.3, state: 'board', bus: c.id, flee: 0, look: Math.floor(this.rand() * 8), ...q});
     }
