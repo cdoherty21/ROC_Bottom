@@ -1,6 +1,6 @@
 // 3D street trees: a few branching archetypes (tapered trunk, main limbs, twigs) with leaf clusters at the
 // limb ends. Each archetype is one merged wood geometry and one merged leaf geometry, normalised to
-// height 1 and crown radius 1, then instanced per tree (scale = crown radius, height, crown radius).
+// height 1 with natural proportions, then instanced per tree (scaled to the LiDAR height).
 // Leaf normals point outward from the crown centre so the canopy shades as a volume, and inner leaves
 // are darker (vertex colour), which reads as depth. Shapes are generic deciduous trees (maple / honey
 // locust / linden silhouettes); species are unknown.
@@ -39,15 +39,15 @@ function archetype(seed, shape) {
   const center = new THREE.Vector3(0, shape === 'oval' ? .66 : .62, 0);
   const card = new THREE.PlaneGeometry(1, 1), q = new THREE.Quaternion(), e = new THREE.Euler(), m = new THREE.Matrix4(), s = new THREE.Vector3();
   const clusters = [];
-  for (const tip of tips) for (let k = 0; k < 6; k++) clusters.push(tip.clone().add(new THREE.Vector3((r() - .5) * .45, (r() - .5) * .3, (r() - .5) * .45)));
-  for (let k = 0; k < 26; k++) { // fill the crown volume
+  for (const tip of tips) for (let k = 0; k < 9; k++) clusters.push(tip.clone().add(new THREE.Vector3((r() - .5) * .42, (r() - .5) * .3, (r() - .5) * .42)));
+  for (let k = 0; k < 70; k++) { // fill the crown volume
     const u = r() * Math.PI * 2, v = Math.acos(2 * r() - 1), rad = Math.cbrt(r()) * .8;
     clusters.push(center.clone().add(new THREE.Vector3(Math.sin(v) * Math.cos(u) * rad, Math.cos(v) * rad * .55, Math.sin(v) * Math.sin(u) * rad)));
   }
   for (const c of clusters) {
-    for (let k = 0; k < 3; k++) { // three crossed cards per cluster
-      const g = card.clone(), size = .3 + r() * .18;
-      e.set(r() * Math.PI, k * Math.PI / 3 + r(), r() * Math.PI); q.setFromEuler(e); m.compose(c, q, s.set(size, size, size)); g.applyMatrix4(m);
+    for (let k = 0; k < 2; k++) { // two crossed cards per cluster, each a spray of leaves ~1.5-2.5 m across
+      const g = card.clone(), size = .14 + r() * .08;
+      e.set(r() * Math.PI, k * Math.PI / 2 + r(), r() * Math.PI); q.setFromEuler(e); m.compose(c, q, s.set(size, size, size)); g.applyMatrix4(m);
       // Normals point away from the crown centre; inner leaves are shaded darker.
       const n = g.attributes.normal, p = g.attributes.position, col = new Float32Array(p.count * 3);
       for (let i = 0; i < p.count; i++) {
@@ -59,11 +59,12 @@ function archetype(seed, shape) {
     }
   }
   const woodGeo = mergeGeometries(wood), leafGeo = mergeGeometries(leaves);
-  // Normalise: height 1, crown radius 1.
+  // Normalise to height 1, keeping the natural crown proportions (scaling a tree into an arbitrary box
+  // stretches every leaf card and reads as a weeping willow).
   leafGeo.computeBoundingBox(); const bb = leafGeo.boundingBox, H = bb.max.y, R = Math.max(-bb.min.x, bb.max.x, -bb.min.z, bb.max.z);
-  for (const g of [woodGeo, leafGeo]) g.scale(1 / R, 1 / H, 1 / R);
+  for (const g of [woodGeo, leafGeo]) g.scale(1 / H, 1 / H, 1 / H);
   woodGeo.computeVertexNormals();
-  return {wood: woodGeo, leaves: leafGeo, trunkFrac: trunkTop};
+  return {wood: woodGeo, leaves: leafGeo, trunkFrac: trunkTop, ratio: R / H};
 }
 
 let ARCH = null;
@@ -82,8 +83,11 @@ export function plantTrees(trees, group, {groundAt, woodMat, leafMat, seed = 1, 
     if (!list.length) return;
     const wood = new THREE.InstancedMesh(arch[k].wood, woodMat, list.length), leaves = new THREE.InstancedMesh(arch[k].leaves, leafMat, list.length);
     list.forEach(([x, y, h, r], i) => {
+      // Height from LiDAR; the crown width follows the measured radius but only within 20-25 % of the
+      // archetype's own shape, so leaves stay leaf-shaped.
       const hh = Math.max(4, h), rr = Math.max(1.6, Math.min(6.5, r || hh * .3)), rot = ((x * 13.7 + y * 7.9) % 6.283);
-      m.compose(p.set(x, groundAt(x, y), -y), q.setFromAxisAngle(up, rot), s.set(rr, hh, rr));
+      const sxz = hh * Math.max(.8, Math.min(1.25, rr / (hh * arch[k].ratio)));
+      m.compose(p.set(x, groundAt(x, y), -y), q.setFromAxisAngle(up, rot), s.set(sxz, hh, sxz));
       wood.setMatrixAt(i, m); leaves.setMatrixAt(i, m);
       const v = Math.abs(Math.sin(x * 12.9898 + y * 78.233)) % 1;
       c.setHSL(.2 + v * .06, .1 + v * .15, .7 + v * .28); leaves.setColorAt(i, c);

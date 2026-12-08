@@ -4,7 +4,8 @@
 // by season the way Rochester weather is (gloomy). Purely visual estimates.
 import * as THREE from '/vendor/three.module.min.js';
 
-export const SNOW = {value: 0};        // snow cover 0..1, read by the ground and roof shaders
+export const SNOW = {value: 0};
+export const SIGHT = {value: new THREE.Vector3()}; // player's chest in world space (play3d.js): leaves in the line of sight dissolve        // snow cover 0..1, read by the ground and roof shaders
 export const WET = {value: 0};         // wet streets 0..1
 export const NIGHT = {value: 0};       // 0 day .. 1 night: street lamps, lit windows, neon
 export const SEASON = {tint: {value: new THREE.Color(1, 1, 1)}, mix: {value: 0}, fall: {value: 0}, blossom: {value: 0}};
@@ -67,11 +68,18 @@ export class Weather {
     const prev = m.onBeforeCompile;
     m.onBeforeCompile = (shader, r) => {
       prev?.(shader, r);
-      Object.assign(shader.uniforms, {sTint: SEASON.tint, sMix: SEASON.mix, sFall: SEASON.fall, sBloom: SEASON.blossom, sSnow: SNOW});
+      Object.assign(shader.uniforms, {sSight: SIGHT, sTint: SEASON.tint, sMix: SEASON.mix, sFall: SEASON.fall, sBloom: SEASON.blossom, sSnow: SNOW});
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTreePos;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTreePos = (modelMatrix * instanceMatrix * vec4(0.,0.,0.,1.)).xyz;');
-      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 sTint; uniform float sMix, sFall, sBloom, sSnow; varying vec3 vTreePos;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTreePos = (modelMatrix * instanceMatrix * vec4(0.,0.,0.,1.)).xyz;\nvLeafW = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz;')
+        .replace('varying vec3 vTreePos;', 'varying vec3 vTreePos; varying vec3 vLeafW;');
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 sTint, sSight; uniform float sMix, sFall, sBloom, sSnow; varying vec3 vTreePos; varying vec3 vLeafW;')
         .replace('#include <map_fragment>', `#include <map_fragment>
+          { // leaves near the camera or between it and the player dissolve (dithered) so the view stays clear
+            vec3 ab = sSight - cameraPosition; float t = clamp(dot(vLeafW - cameraPosition, ab) / max(dot(ab, ab), 1e-3), 0., 1.);
+            float off = distance(vLeafW, cameraPosition + ab * t), dc = distance(vLeafW, cameraPosition);
+            float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+            float keep = min((dc - 2.) / 3., t < .97 ? (off - 1.2) / 2.2 : 1.);
+            if (n > keep) discard; }
           { float lum = dot(diffuseColor.rgb, vec3(.3,.59,.11)); float h = fract(sin(dot(floor(vTreePos.xz), vec2(12.9898,78.233))) * 43758.5453);
             vec3 fall = h < .33 ? vec3(.85,.16,.10) : h < .66 ? vec3(.95,.45,.10) : vec3(.95,.72,.18);
             vec3 bloom = h < .4 ? vec3(.74,.5,.9) : h < .6 ? vec3(.98,.76,.88) : vec3(.55,.85,.35);
@@ -79,7 +87,7 @@ export class Weather {
             c = mix(c, vec3(.93,.95,.98), sSnow * .35 * step(.5, lum * 3.));
             diffuseColor.rgb = mix(diffuseColor.rgb, c, sMix); }`);
     };
-    m.customProgramCacheKey = () => 'roc-crown-season-v2'; m.needsUpdate = true;
+    m.customProgramCacheKey = () => 'roc-crown-season-v4'; m.needsUpdate = true;
     this.crownMat = m;
   }
   set(settings) {

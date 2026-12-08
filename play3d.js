@@ -2,17 +2,17 @@
 // World coordinates are metres east (x) / north (y) of the ROC origin; Three.js uses x east, y up, z south.
 import * as THREE from '/vendor/three.module.min.js';
 import {decodeHDR} from '/roc_hdr.js';
-import {EffectComposer, RenderPass, UnrealBloomPass, OutputPass, ShaderPass} from '/vendor/three_addons.js';
+import {EffectComposer, RenderPass, UnrealBloomPass, OutputPass, ShaderPass, GTAOPass, SMAAPass} from '/vendor/three_addons.js';
 import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, paintMask, lookKey, AUTO_LOOKS} from '/reference_looks.js';
 import {applyFacadeFx, disableFacadeFx, FX} from '/facade_fx.js';
 import {SharedWorld} from '/shared3d.js';
 import * as Water from '/water3d.js';
 import {createOpenWorld} from '/open_world.js';
 import {createShell} from '/game_shell.js';
-import {Weather, SNOW, NIGHT, WET} from '/weather.js';
+import {Weather, SNOW, NIGHT, WET, SIGHT} from '/weather.js';
 import {Radio} from '/radio.js';
 import {Life} from '/life.js';
-import {Dressing, lampGlow, tickStreet} from '/street_detail.js';
+import {Dressing, lampGlow, tickStreet, parkedCars} from '/street_detail.js';
 import {loadProps, hasProp, placeProps as placeScanned} from '/props3d.js';
 import {plantTrees} from '/tree3d.js';
 import {loadHumanoid, humanoidReady, makeSkinned, ClipAnimator} from '/humanoid.js';
@@ -82,7 +82,7 @@ scene.add(sun, sun.target);
 
 // Post-processing (not on Low): bloom so lamps, windows and signs glow, then a film grade (warm
 // highlights, cool shadows, gentle vignette) toward the art references. Bloom grows after dark.
-let composer = null, bloom = null;
+let composer = null, bloom = null, ao = null;
 const GRADE = {uniforms: {tDiffuse: {value: null}, amount: {value: 1}}, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
   fragmentShader: `uniform sampler2D tDiffuse; uniform float amount; varying vec2 vUv;
   void main(){ vec4 c = texture2D(tDiffuse, vUv); vec3 col = c.rgb; float l = dot(col, vec3(.299, .587, .114));
@@ -92,9 +92,26 @@ const GRADE = {uniforms: {tDiffuse: {value: null}, amount: {value: 1}}, vertexSh
     gl_FragColor = vec4(clamp(graded, 0., 1.), c.a); }`};
 function setupPost() {
   if (LOW || composer) return;
+  const w = canvas.clientWidth || 1280, h = canvas.clientHeight || 720;
   composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera));
-  bloom = new UnrealBloomPass(new THREE.Vector2(canvas.clientWidth || 1280, canvas.clientHeight || 720), .25, .5, .92); composer.addPass(bloom);
+  // Ambient occlusion: contact shadows where walls meet pavement, under sills and cornices, around
+  // lamp bases and tree trunks. This is what makes geometry look grounded instead of pasted on.
+  try {
+    ao = new GTAOPass(scene, camera, w / 2, h / 2);
+    const aoSize = ao.setSize.bind(ao); ao.setSize = (sw, sh) => aoSize(Math.max(1, sw / 2), Math.max(1, sh / 2)); // half resolution: soft AO at a quarter of the cost
+    ao.updateGtaoMaterial({radius: 1.6, distanceExponent: 1.4, thickness: 1.5, scale: 1, samples: 12});
+    ao.updatePdMaterial({lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12});
+    ao.blendIntensity = .85; composer.addPass(ao);
+    // GTAO draws its normal/depth pass without alpha testing, so leaf cards, glow pools and water would
+    // occlude as solid squares: leave cut-out and transparent things out of that pass.
+    ao._overrideVisibility = function () {
+      const cache = this._visibilityCache;
+      this.scene.traverse(o => { if (o.visible && (o.isPoints || o.isLine || o.isLine2 || o.isSprite || o.material?.alphaTest > 0 || o.material?.transparent)) { o.visible = false; cache.push(o); } });
+    };
+  } catch (e) { console.warn('Ambient occlusion unavailable', e); ao = null; }
+  bloom = new UnrealBloomPass(new THREE.Vector2(w, h), .25, .5, .92); composer.addPass(bloom);
   composer.addPass(new OutputPass()); composer.addPass(new ShaderPass(GRADE));
+  composer.addPass(new SMAAPass()); // the composer bypasses the canvas MSAA: smooth edges again
   resize();
 }
 function present() { if (composer) { if (bloom) bloom.strength = .18 + .55 * (WEATHER ? NIGHT.value : 0); composer.render(); } else renderer.render(scene, camera); }
@@ -442,7 +459,7 @@ async function loadPhotographicMaterials() {
   await Promise.all([
     ...[['road',ROAD],['walk',WALK],['bark',TRUNK]].map(async ([role,mat])=>{
       const [color,normal,rough] = await Promise.all(['color','normal','rough'].map(ch=>get(role,ch)));
-      if(color){mat.map?.dispose();mat.map=color;mat.color.set(0xffffff);genericMaterials++;}
+      if(color){mat.map?.dispose();mat.map=color;mat.color.set(role==='bark'?0x7d6e60:0xffffff);genericMaterials++;} // wet street-tree bark reads dark
       if(normal){mat.normalMap=normal;mat.normalScale.set(.55,.55);}
       if(rough)mat.roughnessMap=rough;
       mat.needsUpdate=true;
@@ -458,6 +475,7 @@ async function loadPhotographicMaterials() {
   GROUND_DETAIL.value = ROAD.map;
 }
 const chunks = new Map(); // id -> {group, colliders, ready}
+const PARK_CLEAR = []; // [x, y, r]: no parked cars here (gameplay spots)
 let MASSING = {}; // lookKey -> {base, tiers:[{top, polygons}]} from /api/massing (LiDAR tiers near the spawn)
 const massingFor = f => MASSING[lookKey(f)] || null;
 function segmentDistance(x, y, p, q) {
@@ -700,7 +718,7 @@ function buildChunk(id, features, d, streets) {
   }
   if (lamps.length && hasProp('lamp')) {
     placeScanned('lamp', lamps.map(([x, y]) => ({x, y, z: meshHeight(x, y) + .28, rot: hash2(x, y) * 6.283})), group);
-    const glow = lampGlow(lamps.map(([x, y]) => ({x, y, ground: meshHeight(x, y) + .28, head: 4.4})), {low: LOW});
+    const glow = lampGlow(lamps.map(([x, y]) => ({x, y, ground: meshHeight(x, y) + .28, head: 4.15})), {low: LOW});
     group.add(glow.group); disposables.push(...glow.disposables);
   } else if (lamps.length) {
     const poles = new THREE.InstancedMesh(lampPoleGeo, LAMP_METAL, lamps.length), heads = new THREE.InstancedMesh(lampHeadGeo, LAMP_METAL, lamps.length);
@@ -710,6 +728,17 @@ function buildChunk(id, features, d, streets) {
     group.add(poles, heads);
     const glow = lampGlow(lamps.map(([x, y]) => ({x, y, ground: meshHeight(x, y) + .28, head: 4.7})), {low: LOW});
     group.add(glow.group); disposables.push(...glow.disposables);
+  }
+  // Parked cars along the curb (estimated, see street_detail.js); solid to walk into.
+  const parkedSolid = [];
+  if (!LOW) {
+    const parked = parkedCars(features.filter(f => f.kind === 'road'), [x0, y0, x1, y1], (x, y) => meshHeight(x, y) + .16, hash(id), PARK_CLEAR);
+    group.add(parked.group);
+    for (const p of parked.colliders) {
+      const c = Math.cos(p.heading), sn = Math.sin(p.heading), hl = p.len / 2, hw = p.width / 2, g = meshHeight(p.x, p.y);
+      const ring = [[hl, hw], [-hl, hw], [-hl, -hw], [hl, -hw]].map(([a, b]) => [p.x + a * c - b * sn, p.y + a * sn + b * c]);
+      parkedSolid.push({rings: [ring], box: bbox(ring), top: g + 1.5, base: g - .5, parked: true});
+    }
   }
   add(walks.geometry(),WALK,false,true); add(roads.geometry(),ROAD,false,true);
   add(yellow.geometry(),CENTER_LINE,false,true); add(white.geometry(),EDGE_LINE,false,true);
@@ -728,7 +757,7 @@ function buildChunk(id, features, d, streets) {
   if (bridgeGroup) { group.add(bridgeGroup); bridgeGroup.traverse(o => { if (o.isMesh && !o.isInstancedMesh) disposables.push(o.geometry); }); }
   Water.register(id, hydro); Water.registerBridges(hydro);
   // Buildings: walls owned by the chunk containing each edge midpoint; roofs clipped to the chunk square.
-  const walls = Object.fromEntries(STYLES.map(s => [s, new Builder()])), roofs = new Builder(), colliders = [];
+  const walls = Object.fromEntries(STYLES.map(s => [s, new Builder()])), roofs = new Builder(), colliders = [...parkedSolid];
   const soffits = new Builder(), lobbyFloors = new Builder(), columns = [], parapets = new Builder(), units = [];
   let handMatched = 0;
   // Street detail (storefronts, awnings, signs, fire escapes) on walls that face a street, downtown only.
@@ -1199,7 +1228,7 @@ function placeCamera() {
     if (colliderHit(p.x, -p.z, p.y) || p.y < groundAt(p.x, -p.z) + 0.3) { d = Math.max(0.8, t - 0.6); break; }
   }
   camera.position.copy(head).addScaledVector(dir, d);
-  camera.lookAt(head);
+  camera.lookAt(head); SIGHT.value.copy(head);
   sky.position.copy(camera.position);
   // Under the river surface: murky green-brown and short visibility.
   const cw = Water.waterAt(camera.position.x, -camera.position.z), under = !!cw && camera.position.y < cw.level;
@@ -1310,10 +1339,14 @@ async function start() {
   await loadBuild(d);
   await Promise.all([loadPhotographicMaterials(),loadUrbanLighting(),loadPhotoLooks(),loadProps(),loadHumanoid().then(upgradeHero),
     fetch('/api/massing?snapshot='+encodeURIComponent(world.id)).then(r=>r.ok?r.json():null).then(m=>{MASSING=m?.buildings||{};}).catch(()=>{})]);
+  // Gameplay spots (the player's car, mission stands, the transit center) stay free of parked cars.
+  const gameplayData = await fetch('/gameplay.json').then(r => r.ok ? r.json() : null).catch(() => null);
+  for (const p of Object.values(gameplayData?.spots || {})) if (Number.isFinite(p?.x) && Number.isFinite(p?.y)) PARK_CLEAR.push([p.x, p.y, 16]);
+  if (gameplayData?.transit) PARK_CLEAR.push([gameplayData.transit.x, gameplayData.transit.y, 45]);
   stream = new ChunkStream(world, {radius: QUALITY.radius, max_chunks: QUALITY.max_chunks, ram_mb: QUALITY.ram_mb, publish_ms: 200, streets: true}, () => {});
   // Open-world layer: optional; the walking game runs without it if its data cannot load.
   try {
-    const data = await fetch('/gameplay.json').then(r => r.ok ? r.json() : null);
+    const data = gameplayData;
     if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, me, cam, keys, input, colliderHit, walkGroundAt, groundAt, loaded, Water, hero, gps, toast,
       stream: () => stream, data, low: LOW, busy: () => inspector.open});
   } catch (e) { console.warn('Open-world layer unavailable', e); }
@@ -1491,7 +1524,7 @@ function pickBuilding() {
     const x = me.x + ux * t, y = me.y + uy * t;
     for (const b of all) {
       const [a, bb, cc, d] = b.box;
-      if (x < a || x > cc || y < bb || y > d) continue;
+      if (b.parked || x < a || x > cc || y < bb || y > d) continue;
       if (insideRing(x, y, b.rings[0])) return {f: b.f, distance: t, height: b.top - b.base};
     }
   }

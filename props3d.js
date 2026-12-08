@@ -8,7 +8,7 @@ const loader = new GLTFLoader();
 let roles = {};
 const protos = new Map();
 // Scale and lift per role (Poly Haven sizes are real-world metres; a few need a nudge for our streets).
-const FIT = {lamp: 1.3, lamp_tall: 1.3, rat: 5, bench: 1, bin: 1, hydrant: 1, planter: 1.2, trashbag: 1, utility_box: 1, manhole: 1, power_pole: 1.25, shutter: 1, fire_escape: 1};
+const FIT = {lamp: 1.25, lamp_wall: 1, rat: 5, bench: 1, bin: 1, hydrant: 1, planter: 1.2, trashbag: 1, utility_box: 1, manhole: 1, power_pole: 1.25, shutter: 1, fire_escape: 1};
 
 export async function loadProps() {
   try { roles = (await (await fetch('/api/props')).json()).roles || {}; } catch { roles = {}; }

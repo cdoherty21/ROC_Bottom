@@ -6,6 +6,8 @@
 // Everything is generated (original art, no photos); positions are estimates and the businesses are parody.
 import * as THREE from '/vendor/three.module.min.js';
 import {NIGHT, WET} from '/weather.js';
+import {vehicleModel, KINDS} from '/vehicles.js';
+import {mergeGeometries} from '/vendor/three_addons.js';
 
 const WARM = new THREE.Color(1, .78, .48);
 const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
@@ -222,4 +224,69 @@ export function tickStreet() {
   M.pool.opacity = n * (.32 + .3 * w);
   M.shop.emissiveIntensity = .2 + n * .95;
   M.sign.emissiveIntensity = .25 + n * 2.4;
+}
+
+// ---------------------------------------------------------------------------
+// Parked cars along the curb (estimated: OSM rarely says where people park). Side streets and collectors
+// get a parking lane unless tagged otherwise; arterials and intersections stay clear. Each car body is
+// merged per material once per kind and drawn instanced per chunk, with the paint colour per instance.
+const PARK_KINDS = ['sedan', 'sedan', 'hatch', 'suv', 'suv', 'pickup', 'van', 'sedan'];
+const PARK_COLORS = [0x1c1f24, 0x2b2f36, 0x8a8f96, 0xc9ccd0, 0xe8e8e4, 0x6b1c1c, 0x23344f, 0x3d4a3a, 0x7a6a55, 0x9b2d22];
+const PARK_PROTO = new Map();
+function parkProto(kind) {
+  if (PARK_PROTO.has(kind)) return PARK_PROTO.get(kind);
+  const car = vehicleModel(kind, 0xfefefe), byMat = new Map(); car.updateMatrixWorld(true);
+  car.traverse(o => { if (!o.isMesh) return;
+    const g = o.geometry.clone().applyMatrix4(o.matrixWorld); for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+    const gi = g.index ? g.toNonIndexed() : g; (byMat.get(o.material) || byMat.set(o.material, []).get(o.material)).push(gi); });
+  const parts = [];
+  for (const [m, list] of byMat) {
+    const geometry = mergeGeometries(list); if (!geometry) continue;
+    const paint = m.color?.getHex() === 0xfefefe;
+    parts.push({geometry, material: paint ? new THREE.MeshStandardMaterial({color: 0xffffff, roughness: .3, metalness: .45}) : m, paint});
+  }
+  PARK_PROTO.set(kind, parts); return parts;
+}
+const NO_PARK = /^(no|no_parking|no_stopping|separate|fire_lane)$/;
+// roads: [{points, tags}] (OSM ways); returns {group, colliders: [{x, y, heading}]} for the cars inside the chunk.
+export function parkedCars(roads, [x0, y0, x1, y1], groundAt, seed = 1, clear = []) {
+  const r = rng(seed * 7919 + 13), items = [];
+  // Junctions: nodes shared by two or more roads (OSM ways run straight through intersections).
+  const seen = new Map(), junctions = [];
+  for (const f of roads) for (const [x, y] of new Set(f.points.map(([x, y]) => Math.round(x * 2) + ',' + Math.round(y * 2)))) { const n = (seen.get(x) || 0) + 1; seen.set(x, n); if (n === 2) { const [a, b] = x.split(',').map(Number); junctions.push([a / 2, b / 2]); } }
+  for (const f of roads) {
+    const t = f.tags || {}, hw = t.highway;
+    if (!['residential', 'tertiary', 'secondary', 'unclassified', 'living_street'].includes(hw) || t.bridge === 'yes' || t.tunnel === 'yes') continue;
+    const lanes = Number(t.lanes), w = Number(t.width), half = w > 0 && w < 40 ? w / 2 : lanes > 0 && lanes <= 10 ? lanes * 1.65 : ['secondary', 'tertiary'].includes(hw) ? 5 : 3.2;
+    const both = t['parking:both'] ?? t['parking:lane:both'], sideTag = s => t['parking:' + s] ?? t['parking:lane:' + s] ?? both;
+    const oneway = t.oneway === 'yes' || t.oneway === '-1';
+    // Traffic drives 1.8 m off the centre line (gameplay.js) and the player's car is left 2 m off it, also on
+    // one-way streets: only park where that lane stays clear.
+    if (half < 4.7) continue;
+    const sides = [[1, 'left'], [-1, 'right']].filter(([, s]) => !NO_PARK.test(sideTag(s) || '') && (!oneway || s === 'right' || sideTag(s)));
+    if (!sides.length || (hw === 'secondary' && !both && !t['parking:right'] && !t['parking:lane:right'] && r() < .5)) continue;
+    let total = 0; const segs = [];
+    for (let i = 1; i < f.points.length; i++) { const [ax, ay] = f.points[i - 1], [bx, by] = f.points[i], L = Math.hypot(bx - ax, by - ay); if (L > .01) { segs.push([ax, ay, bx, by, L, total]); total += L; } }
+    for (const [ax, ay, bx, by, L, start] of segs) {
+      const dx = (bx - ax) / L, dy = (by - ay) / L;
+      for (const [side] of sides) {
+        for (let s = 6 - (start % 6.4); s < L; s += 6.4) {
+          const along = start + s; if (along < 14 || along > total - 14) continue; // keep corners clear
+          if (r() < .32) continue; // gaps: driveways, hydrants, empty spaces
+          const off = side * (half - .9), x = ax + dx * s - dy * off, y = ay + dy * s + dx * off;
+          if (x < x0 || x >= x1 || y < y0 || y >= y1 || clear.some(([cx, cy, cr]) => Math.hypot(x - cx, y - cy) < cr) || junctions.some(([jx, jy]) => Math.hypot(x - jx, y - jy) < 13)) continue;
+          const heading = Math.atan2(dy, dx) + (side > 0 && !oneway ? Math.PI : 0) + (r() - .5) * .04;
+          items.push({x, y, heading, kind: PARK_KINDS[Math.floor(r() * PARK_KINDS.length)], color: PARK_COLORS[Math.floor(r() * PARK_COLORS.length)]});
+        }
+      }
+    }
+  }
+  const group = new THREE.Group(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), c = new THREE.Color();
+  const byKind = new Map(); for (const it of items) (byKind.get(it.kind) || byKind.set(it.kind, []).get(it.kind)).push(it);
+  for (const [kind, list] of byKind) for (const part of parkProto(kind)) {
+    const mesh = new THREE.InstancedMesh(part.geometry, part.material, list.length);
+    list.forEach((it, i) => { mesh.setMatrixAt(i, m.compose(new THREE.Vector3(it.x, groundAt(it.x, it.y), -it.y), q.setFromAxisAngle(up, it.heading + Math.PI / 2), one)); if (part.paint) mesh.setColorAt(i, c.setHex(it.color)); });
+    mesh.castShadow = true; mesh.receiveShadow = true; mesh.computeBoundingSphere(); group.add(mesh);
+  }
+  return {group, colliders: items.map(({x, y, heading, kind}) => ({x, y, heading, len: KINDS[kind]?.len || 4.5, width: KINDS[kind]?.width || 1.8}))};
 }

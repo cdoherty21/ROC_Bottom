@@ -293,7 +293,7 @@ export class SharedWorld {
     // Photo-scanned lamp (props3d.js) when downloaded; the same positions and collision either way.
     if (this.scanned && this.scanned('lamp', c.lamps.map(l => ({x: l.x, y: l.y, z: this.walkGroundAt(l.x, l.y), rot: l.heading})), this.group)) {
       c.mesh = true;
-      if (this.lampFx) this.group.add(this.lampFx(c.lamps.map(l => ({x: l.x, y: l.y, ground: this.walkGroundAt(l.x, l.y), head: 4.4}))).group);
+      if (this.lampFx) this.group.add(this.lampFx(c.lamps.map(l => ({x: l.x, y: l.y, ground: this.walkGroundAt(l.x, l.y), head: 4.15}))).group); // lantern of the 1.25x post lamp
       for (const l of c.lamps) this.colliders.push({id: l.id, x: l.x, y: l.y, r: .16, top: 99, base: -99});
       return;
     }

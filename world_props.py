@@ -12,8 +12,8 @@ import world_store as store
 from tools import asset_sources
 
 PROPS = {
-    "lamp": "street_lamp_02",
-    "lamp_tall": "street_lamp_01",
+    "lamp": "street_lamp_01",       # 3.9 m ornamental post lamp
+    "lamp_wall": "street_lamp_02",  # wall-bracket lantern (hangs on a wall, never on the ground)
     "hydrant": "fire_hydrant",
     "bin": "metal_trash_can",
     "bench": "painted_wooden_bench",
