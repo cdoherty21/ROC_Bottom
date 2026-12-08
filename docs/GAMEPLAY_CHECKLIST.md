@@ -85,7 +85,7 @@ Filled in phase by phase below; each phase lists what its tests cover.
 | Officers on foot: patrols at 2+ stars, crews get out near a player on foot, nav-mesh pathing, tackle, hands-up surrender (hold X) | done | in game: busted in 10-16 s when standing still; surrender worked with an officer 16 m away |
 | Busted / surrendered / out cold: fine or hospital bill, respawn | done | arrests wake you at the Monroe County Jail, knockouts at the nearest hospital with an emergency department (Highland, Strong Memorial, Rochester General, Unity, Strong West, Thompson, Clifton Springs; OSM positions in `facilities`, `world_sim.respawnSite`). In game: out cold downtown woke at Highland Hospital; busted woke on South Plymouth Avenue by the jail |
 | Sirens (wail/yelp, panned) and flashing light bars (Kenney CC0 police model) | done | |
-| Roadblocks at 4-5 stars | partial | `police_world.js` `block` mode: after 10 s of driving above 8 m/s at 4+ stars, two cruisers park across the player's road 110-175 m ahead (following the road through junctions, `aheadOnRoad`), every 25 s. In game one spawned 110 m ahead on the driven route and the gap closed to 50 m; the scripted drive then crashed, so driving into or around it is not yet verified |
+| Roadblocks at 4-5 stars | done | `police_world.js` `roadblock`: after 10 s of driving above 8 m/s at 4+ stars, 2-3 cruisers (enough to close the carriageway) park nose to tail across the player's road 110-175 m ahead (following the road through junctions, `aheadOnRoad`), every 25 s; cruisers collide as boxes, not circles. In game (real vehicle physics): full throttle into it never got past it (stopped 3.5 m short of its centre line, car wrecked); braking short and getting out, a roadblock officer got out at once and made the arrest. Fixed: a missing-spot guard hidden in a comment, and a gap between the two cruisers you could drive through |
 | Police helicopters, spike strips, real guns | missing | out of scope for the non-lethal tone |
 
 Known limits: line of sight samples building colliders only (trees and cars do not block sight); police
@@ -113,7 +113,7 @@ between sessions (busted/fines are, through the wallet).
 | Shop menu (E near the counter, number keys buy, E/Esc or walking away closes); food heals, scarves and puffer jackets add padding (armour); cash is checked and capped | done | in game: coffee $3 took health 51 to 66, a sub filled it, a scarf added 35 padding |
 | Shop kiosks drawn in the street (sign with name and hours, lit while open, awning, counter) and $ icons on the minimap | done | screenshot; positions are invented and snapped to the nearest sidewalk |
 | Pickups (coffee heals 25, lost puffer vest +50 padding) that bob, are only taken when useful, and come back after 3 minutes | done | shops test; in game a coffee healed 40 to 65 and hid until respawn |
-| Earning money beyond mission rewards ($50) | missing | jobs that pay (deliveries, taxi fares) are the next step |
+| Paying jobs: courier deliveries | done | `jobs.js` (pure, `tests/test_jobs.mjs`): ROC Rush Couriers (parody) depot kiosk by the Liberty Pole, a board of three parcels (standard, rush, fragile) to 80 real street addresses from OSM (`dropoffs`), pay by distance, a clock (late pays less, twice late pays nothing), fragile parcels lose 25% per crash or knockdown; GPS route and a green beacon at the door. In game: a $42 delivery to 20 Gardiner Park paid on arrival, a fragile parcel knocked twice and delivered late paid the expected $16, an abandoned rush job paid $0 |
 
 ### Phase 6 — people: build, clothes, calm animation
 
@@ -123,10 +123,18 @@ between sessions (busted/fines are, through the wallet).
 | Everyday build | done | the CC0 Quaternius base bodies are superhero-muscular; `reshape` in `wardrobe.js` pulls limbs and chest in and smooths muscle definition (hands, head, feet untouched). The bodies are still the pack's, not modelled from scratch |
 | Pedestrians, Connor and officers wear the new clothes | done | `look.outfit` in `open_world.js` and `connor.js`; the pack outfit stays as the fallback if analysis fails |
 | Calm animation layer | done | idle and walking: fingers ease out of the library's clenched fists, arms settle to the sides, feet come in under the hips, the chest breathes (`ClipAnimator` in `humanoid.js`) |
-| Foot planting on slopes (IK) | missing | |
+| Foot planting on slopes (IK) | done | `ClipAnimator.plant` in `humanoid.js`: hips drop by the lower foot's gap, two-bone IK (thigh, calf) lifts the other foot; full when standing, partial when walking; player and nearby pedestrians. On a 17° test slope the ankles went from 2.3 cm / 13.8 cm above the ground to 7.1 cm / 7.5 cm (the rest height) |
+
+### Phase 7 — bigger detailed map, sky
+
+| Item | Status | Notes / test |
+| --- | --- | --- |
+| Detailed area grown from downtown (90 chunks) to the city centre (575 chunks, about 6 x 6 km): Corn Hill, the jail, South Wedge, Highland Hospital, Strong Memorial / U of R, Park Ave, Neighborhood of the Arts, the Public Market | done | `world_detail.AREAS['city']`, the Studio 3D-detail job now uses it and then builds stepped building shapes over the same area (`world_massing.build` in 800 m tiles; one grid over the whole area ran out of memory). Local run: 1187 LiDAR tiles, 575 aerial photos, 6984 of 7092 buildings measured, 945 fitted roofs, 825 buildings with stepped tiers (48 before), 467k trees. In game the jail, Highland, Strong, Park Ave and the Public Market all load with LiDAR terrain, heights and aerial ground. Data stays in `data/` (not in git): run 3D detail in Studio once to get it |
+| Procedural sky: clouds whose cover follows the weather, sun disc and glow, silver linings, stars at night | done | sky shader in `play3d.js`, cover/darkness per weather in `weather.js` `CLOUDS`; screenshots in sun, gloom and at night |
+| Street trees: trunks no longer metre-thick black pillars | done | trunk and limb radii in `tree3d.js` thinned (a 20 m tree has a ~0.65 m trunk), bark tint lighter |
 
 ### Remaining (later phases)
 
-Paying jobs, an inventory to carry items, environment interactions (benches, doors, breakables), map
+Taxi fares, an inventory to carry items, environment interactions (benches, doors, breakables), map
 waypoints and fast travel, more mission types, a crowd-size performance setting, saving the
 wanted level, line of sight blocked by cars and trees.

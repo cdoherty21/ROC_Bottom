@@ -13,6 +13,7 @@ export const SEASON = {tint: {value: new THREE.Color(1, 1, 1)}, mix: {value: 0},
 const SKIES = { // [sky top, haze, sun intensity, hemisphere intensity, fog factor]
   sun: [0x6fa3dc, 0xd3dde6, 2.2, 1.5, 1], gloom: [0x8b949c, 0xaab2b8, .55, 1.35, .62],
   rain: [0x66717b, 0x8b949a, .3, 1.05, .4], wet: [0x5f86b8, 0xd8c3a8, 1.4, 1.2, .85], snow: [0xaab6c1, 0xd5dbe0, .6, 1.45, .45]};
+const CLOUDS = {sun: [.42, 0], gloom: [.9, .55], rain: [1, .85], wet: [.6, .2], snow: [.95, .35]}; // [cover, darkness]
 const TIMES = { // sun direction, sun colour, sky tint, exposure
   day: [[-.45, .8, .4], 0xfff5e6, 0xffffff, 1.05], golden: [[-.8, .28, .5], 0xffc27a, 0xffd2a1, 1.12], dusk: [[-.85, .1, .5], 0xff9a5c, 0x9c86b8, .95], night: [[-.35, .75, .45], 0x8fa6d8, 0x2c3a66, .95]};
 const WEIGHTS = {spring: {sun: 4, gloom: 3, rain: 3, wet: 2, snow: .3}, summer: {sun: 7, gloom: 2, rain: 2, wet: 2, snow: 0}, fall: {sun: 2, gloom: 3, rain: 3, wet: 4, snow: .5}, winter: {sun: 2, gloom: 4, rain: .5, snow: 5}};
@@ -113,7 +114,8 @@ export class Weather {
     const sky = this.sky && this.sky.a !== this.sky.b ? this.sky : null, A = look(sky ? sky.a : this.time), B = sky ? look(sky.b) : A, t = sky ? sky.t : 0, mix = (x, y) => x + (y - x) * t;
     const topC = A.topC.clone().lerp(B.topC, t), hazeC = A.hazeC.clone().lerp(B.hazeC, t), tint = A.tint.clone().lerp(B.tint, t), exposure = mix(A.exposure, B.exposure);
     this.targetNight = mix(A.dark, B.dark);
-    a.sky.uniforms.top.value.copy(topC); a.sky.uniforms.bottom.value.copy(hazeC); a.haze.copy(hazeC); a.fog.color.copy(hazeC);
+    a.sky.uniforms.top.value.copy(topC); a.sky.uniforms.bottom.value.copy(hazeC);
+    if (a.sky.uniforms.cover) { a.sky.uniforms.cover.value = CLOUDS[this.kind][0]; a.sky.uniforms.cloudDark.value = CLOUDS[this.kind][1]; } a.haze.copy(hazeC); a.fog.color.copy(hazeC);
     a.fog.near = a.viewDistance * .18 * fogK; a.fog.far = a.viewDistance * (.5 + .45 * fogK); // soft aerial haze from ~50 m: depth like the references
     a.fx.skyTop.copy(topC); a.fx.skyHorizon.copy(hazeC);
     a.sunDir.copy(A.dir.clone().lerp(B.dir, t).normalize()); a.sun.color.copy(A.sunC.clone().lerp(B.sunC, t)); a.sun.intensity = sunI * mix(A.sunK, B.sunK);

@@ -92,11 +92,16 @@ export function createPolice(o) {
     return null;
   }
   function roadblock(P, graph) {
-    const spot = [110, 140, 175].map(d => aheadOnRoad(graph, P, d)).find(s => s && (o.hidden(s.x, s.y) || Math.hypot(s.x - P.x, s.y - P.y) > 135) && Math.hypot(s.x - P.x, s.y - P.y) > 70); // out of view, or far enough ahead that it appears in the haze if (!spot) return false;
+    // Out of view, or far enough ahead that it appears in the haze.
+    const spot = [110, 140, 175].map(d => aheadOnRoad(graph, P, d)).find(s => s && (o.hidden(s.x, s.y) || Math.hypot(s.x - P.x, s.y - P.y) > 135) && Math.hypot(s.x - P.x, s.y - P.y) > 70);
+    if (!spot) return false;
     const {e, x0, y0, x1, y1} = spot, h = Math.atan2(y1 - y0, x1 - x0), cx = spot.x, cy = spot.y;
-    for (const side of [-1, 1]) {
-      const x = cx - Math.sin(h) * side * Math.min(2.6, e.half - 1), y = cy + Math.cos(h) * side * Math.min(2.6, e.half - 1);
-      const v = createVehicle('police', x, y, h + Math.PI / 2 + (side > 0 ? .25 : -.25)); v.health = 220;
+    // Enough cruisers, nose to tail across the road and slightly angled, to close every lane (2 on a two-lane
+    // street, 3 on a wide avenue); the player's car cannot leave the carriageway, so the road is shut.
+    const n = Math.max(2, Math.min(3, Math.ceil(2 * (e.half || 4) / (DIMS.len - .2)))), span = Math.min(2 * (e.half || 4) - 1, n * (DIMS.len - .2));
+    for (let k = 0; k < n; k++) {
+      const off = -span / 2 + span * (k + .5) / n, x = cx - Math.sin(h) * off, y = cy + Math.cos(h) * off;
+      const v = createVehicle('police', x, y, h + Math.PI / 2 + (k % 2 ? .22 : -.22)); v.health = 220;
       const mesh = vehicleModel('police', 0x16213a); o.root.add(mesh);
       cars.push({id: 'cop' + nextId++, v, mesh, route: [], routeT: 99, crew: 2, mode: 'block', stuckT: 0, unstickT: 0, searchT: 0, goal: null, hiddenT: 0});
     }
@@ -107,7 +112,9 @@ export function createPolice(o) {
   function clearAll() { for (const c of [...cars]) removeCar(c); for (const f of [...foot]) removeOfficer(f); }
 
   // Something solid for the player's car (cruisers) and an impact report for the chase.
-  const solidAt = (x, y) => cars.some(c => Math.hypot(c.v.x - x, c.v.y - y) < 1.7);
+  // The cruiser's footprint (an oriented box with a small margin), not just a circle at its centre.
+  const inBox = (v, x, y, m = .25) => { const dx = x - v.x, dy = y - v.y, c = Math.cos(v.heading), s = Math.sin(v.heading); return Math.abs(dx * c + dy * s) < DIMS.len / 2 + m && Math.abs(-dx * s + dy * c) < DIMS.width / 2 + m; };
+  const solidAt = (x, y) => cars.some(c => inBox(c.v, x, y));
   const nearestCar = (x, y, r) => cars.filter(c => Math.hypot(c.v.x - x, c.v.y - y) < r).sort((a, b) => Math.hypot(a.v.x - x, a.v.y - y) - Math.hypot(b.v.x - x, b.v.y - y))[0];
   function hitOfficer(f, strength, fromX, fromY) {
     if (f.state === 'down') return false;
@@ -152,7 +159,7 @@ export function createPolice(o) {
 
   const api = {
     get sirens() { return wanted.stars ? cars.filter(c => c.mode !== 'leave').map(c => ({x: c.v.x, y: c.v.y})) : []; },
-    wanted, cars, foot, crime, silenced, hurt, hitOfficer, solidAt, nearestCar, addCash, sees, clearAll, aheadOnRoad,
+    wanted, cars, foot, crime, silenced, hurt, hitOfficer, solidAt, nearestCar, addCash, sees, clearAll, aheadOnRoad, roadblock,
     get health() { return health; }, set health(v) { health = Math.max(0, Math.min(100, v)); },
     get armor() { return armor; }, set armor(v) { armor = Math.max(0, Math.min(100, v)); },
     get cash() { return cash; },

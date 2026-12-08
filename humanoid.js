@@ -205,6 +205,25 @@ function paint(mesh, c) {
 }
 
 const LOCO = ['Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop'];
+// Two-bone IK: move the ankle straight up by `lift` (world metres) by bending the knee and swinging the thigh.
+const _H = new THREE.Vector3(), _K = new THREE.Vector3(), _A = new THREE.Vector3(), _T = new THREE.Vector3();
+function worldTurn(bone, q) { // apply world-space rotation q to a bone
+  const pw = bone.parent.getWorldQuaternion(new THREE.Quaternion()), bw = bone.getWorldQuaternion(new THREE.Quaternion());
+  bone.quaternion.copy(pw.invert().multiply(q.clone().multiply(bw))); bone.updateMatrixWorld(true);
+}
+function twoBone(l, lift) {
+  l.hip.getWorldPosition(_H); l.knee.getWorldPosition(_K); l.ankle.getWorldPosition(_A);
+  _T.copy(_A); _T.y += lift;
+  const a = _K.distanceTo(_H), b = _A.distanceTo(_K), c = Math.min(a + b - 1e-3, Math.max(Math.abs(a - b) + 1e-3, _T.distanceTo(_H)));
+  const cur = _A.distanceTo(_H), ang = d => Math.acos(Math.max(-1, Math.min(1, (a * a + b * b - d * d) / (2 * a * b)))); // knee interior angle
+  const axis = new THREE.Vector3().subVectors(_K, _H).cross(new THREE.Vector3().subVectors(_A, _K));
+  if (axis.lengthSq() < 1e-10) axis.set(1, 0, 0).applyQuaternion(l.hip.getWorldQuaternion(new THREE.Quaternion())); // straight leg: bend about the hip's side axis
+  axis.normalize();
+  worldTurn(l.knee, new THREE.Quaternion().setFromAxisAngle(axis, ang(cur) - ang(c)));
+  l.ankle.getWorldPosition(_A);
+  worldTurn(l.hip, new THREE.Quaternion().setFromUnitVectors(_A.sub(_H).normalize(), _T.clone().sub(_H).normalize()));
+}
+
 export class ClipAnimator {
   constructor(rig, {seed = 0} = {}) {
     this.rig = rig; this.mixer = rig.mixer; this.a = {};
@@ -227,6 +246,8 @@ export class ClipAnimator {
     this.fingers = []; rig.model?.traverse(o => { if (o.isBone && /^(index|middle|ring|pinky)_0[123]_[lr]$|^thumb_0[23]_[lr]$/.test(o.name)) this.fingers.push([o, o.quaternion.clone()]); });
     this.arms = ['l', 'r'].map(s => find(new RegExp(`^upperarm_${s}$`))); this.chest = find(/^spine_03$/); this.thighs = ['l', 'r'].map(s => find(new RegExp(`^thigh_${s}$`))); this.clav = ['l', 'r'].map(s => find(new RegExp(`^clavicle_${s}$`)));
     this.calm = 1; this.breath = (seed * .61) % 1;
+    this.legs = ['l', 'r'].map(s => ({hip: find(new RegExp(`^thigh_${s}$`)), knee: find(new RegExp(`^calf_${s}$`)), ankle: find(new RegExp(`^foot_${s}$`))})).filter(l => l.hip && l.knee && l.ankle);
+    this.drop = 0; this.footOff = [0, 0];
     this.lookYaw = 0; this.lookPitch = 0; this.lean = 0; this.wasAction = null;
     this.phase = (seed * .37) % 1; this.air = 0; this.wasGrounded = true; this.minVz = 0; this.shot = null; this.shotT = 0; this.wasBlocked = false;
     this.a.Idle_Loop?.setEffectiveWeight(1);
@@ -287,6 +308,21 @@ export class ClipAnimator {
     for (const name of Object.keys(this.a)) this.a[name].setEffectiveWeight(this.w[name] * (1 - shotW));
     this.mixer.update(dt);
     this.procedural(dt, o, act);
+  }
+  // Foot planting (call after the character is placed): on a slope or a kerb each foot reaches for the
+  // ground under it. The hips drop by the lower foot's gap and a two-bone IK (thigh, calf) lifts the other
+  // leg, so neither foot floats or sinks. ground(x, z) -> height in world (three.js) coordinates.
+  plant(dt, ground, {moving = 0} = {}) {
+    const root = this.rig.root; if (!ground || this.legs.length < 2 || !root.parent) return;
+    if (this.baseY == null) this.baseY = root.position.y;
+    root.position.y = this.baseY; root.updateMatrixWorld(true);
+    const R = new THREE.Vector3(); root.getWorldPosition(R); const g0 = ground(R.x, R.z);
+    const A = new THREE.Vector3(), gaps = this.legs.map(l => { l.ankle.getWorldPosition(A); const g = ground(A.x, A.z); return Number.isFinite(g) && Number.isFinite(g0) ? Math.max(-.35, Math.min(.35, g - g0)) : 0; });
+    // While walking the clip lifts feet itself; plant fully when standing, half when moving.
+    const w = Math.max(.35, 1 - Math.min(1, moving / 2.5)), k = 1 - Math.exp(-dt * 12);
+    const drop = Math.min(0, ...gaps) * w; this.drop += (drop - this.drop) * k;
+    root.position.y = this.baseY + this.drop / (root.parent.getWorldScale(new THREE.Vector3()).y || 1); root.updateMatrixWorld(true);
+    this.legs.forEach((l, i) => { this.footOff[i] += (gaps[i] * w - this.footOff[i]) * k; const lift = this.footOff[i] - this.drop; if (Math.abs(lift) > .004) twoBone(l, lift); });
   }
   // After the clips: turn the head toward a point of interest and lean into turns (small, clamped).
   procedural(dt, o, act) {

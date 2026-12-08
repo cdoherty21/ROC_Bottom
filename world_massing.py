@@ -60,7 +60,15 @@ def _surface(bounds, files):
     wx, wy = to_web.transform([x0 + origin[0], x1 + origin[0], x0 + origin[0], x1 + origin[0]],
                               [y0 + origin[1], y0 + origin[1], y1 + origin[1], y1 + origin[1]])
     wb = (min(wx) - 5, min(wy) - 5, max(wx) + 5, max(wy) + 5)
+    import laspy
     for f in files:
+        try:
+            with laspy.open(f) as r:
+                lo, hi = r.header.mins, r.header.maxs
+            if hi[0] < wb[0] or lo[0] > wb[2] or hi[1] < wb[1] or lo[1] > wb[3]:
+                continue
+        except Exception:  # noqa: BLE001 - unreadable header: read the whole file below
+            pass
         x, y, z, cls = detail._read_las(f)
         keep = (x >= wb[0]) & (x <= wb[2]) & (y >= wb[1]) & (y <= wb[3]) & (cls == 1)
         if not keep.any():
@@ -189,21 +197,48 @@ def _spill(rings, key, height, others, near=SPILL_NEAR, limit=SPILL_AREA):
     return False
 
 
+TILE = 800.0  # metres; areas larger than this are measured tile by tile and merged
+CITY_RADIUS = 3300.0  # covers the 'city' detail area (world_detail.AREAS) around the Liberty Pole
+
+
 def build(spawn=None, radius=RADIUS, progress=lambda *a: None):
     """Measure tiers for buildings whose footprint lies within ``radius`` of the spawn."""
+    snapshot = store.active()
+    if not snapshot:
+        raise ValueError('No active world snapshot.')
+    sx, sy = spawn or store.project(*detail.SPAWN)
+    started = time.time()
+    if radius <= TILE / 2:
+        result = _measure(sx, sy, radius, None, progress)
+    else:
+        result, n = {}, math.ceil(2 * radius / TILE)
+        tiles = [(sx - radius + (i + .5) * TILE, sy - radius + (j + .5) * TILE) for i in range(n) for j in range(n)]
+        tiles = [t for t in tiles if math.hypot(max(0, abs(t[0] - sx) - TILE / 2), max(0, abs(t[1] - sy) - TILE / 2)) <= radius]
+        for k, (cx, cy) in enumerate(tiles, 1):
+            progress('measuring building tiers', k, len(tiles))
+            result.update(_measure(sx, sy, radius, (cx - TILE / 2, cy - TILE / 2, cx + TILE / 2, cy + TILE / 2), lambda *a: None))
+    data = {'version': VERSION, 'snapshot': snapshot, 'spawn': [round(sx, 2), round(sy, 2)], 'radius': radius,
+            'cell_m': CELL, 'source': detail.LIDAR['label'], 'license': detail.LIDAR['license'],
+            'method': 'Histogram height levels of a median-filtered 1 m LiDAR surface inside each OSM '
+                      'footprint; nested tiers clipped to the footprint. Estimated, not surveyed.',
+            'created': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), 'seconds': round(time.time() - started, 1),
+            'buildings': result}
+    downloader.atomic_write(path(), json.dumps(data, separators=(',', ':')).encode())
+    return data
+
+
+def _measure(sx, sy, radius, square, progress):
+    """Tiers for buildings within ``radius`` of (sx, sy) and, when given, whose centroid lies in ``square``."""
     import numpy as np
     from shapely import contains_xy
     from shapely.geometry import shape as to_shape
     snapshot = store.active()
-    if not snapshot:
-        raise ValueError('No active world snapshot.')
     files = sorted((detail.detail_root() / 'lidar').rglob('*.laz'))
     if not files:
         raise ValueError('Download downtown 3D detail first; no cached LiDAR tiles.')
-    sx, sy = spawn or store.project(*detail.SPAWN)
-    bounds = (sx - radius - 60, sy - radius - 60, sx + radius + 60, sy + radius + 60)
+    bounds = (sx - radius - 60, sy - radius - 60, sx + radius + 60, sy + radius + 60) if square is None else \
+        (square[0] - 60, square[1] - 60, square[2] + 60, square[3] + 60)
     progress('reading LiDAR', 0, len(files))
-    started = time.time()
     dsm = _surface(bounds, files)
     surface = _median3(dsm)
     x0, y0 = bounds[0], bounds[1]
@@ -241,6 +276,8 @@ def build(spawn=None, radius=RADIUS, progress=lambda *a: None):
             continue
         c = poly.centroid
         if math.hypot(c.x - sx, c.y - sy) > radius:
+            continue
+        if square is not None and not (square[0] <= c.x < square[2] and square[1] <= c.y < square[3]):
             continue
         measured = heights.get(f['id']) or heights.get(key)
         if not measured or measured[1] is None:
@@ -301,14 +338,7 @@ def build(spawn=None, radius=RADIUS, progress=lambda *a: None):
             result[key] = {'base': round(base, 2), 'tiers': tiers}
         if n % 50 == 0:
             progress('measuring tiers', n, len(features))
-    data = {'version': VERSION, 'snapshot': snapshot, 'spawn': [round(sx, 2), round(sy, 2)], 'radius': radius,
-            'cell_m': CELL, 'source': detail.LIDAR['label'], 'license': detail.LIDAR['license'],
-            'method': 'Histogram height levels of a median-filtered 1 m LiDAR surface inside each OSM '
-                      'footprint; nested tiers clipped to the footprint. Estimated, not surveyed.',
-            'created': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), 'seconds': round(time.time() - started, 1),
-            'buildings': result}
-    downloader.atomic_write(path(), json.dumps(data, separators=(',', ':')).encode())
-    return data
+    return result
 
 
 if __name__ == '__main__':

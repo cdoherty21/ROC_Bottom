@@ -67,13 +67,45 @@ const HAZE = new THREE.Color(0xd3dde6);
 scene.fog = new THREE.Fog(HAZE, viewDistance * 0.45, viewDistance);
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, viewDistance + 400);
 
-// Sky dome with a vertical gradient (horizon haze to deep blue).
-const sky = new THREE.Mesh(new THREE.SphereGeometry(viewDistance + 200, 32, 16), new THREE.ShaderMaterial({
+// Sky dome: vertical gradient (horizon haze to deep blue), a sun disc with a soft glow, drifting clouds whose
+// cover and darkness follow the weather (weather.js sets cover/cloudDark), and stars at night. All procedural.
+const sky = new THREE.Mesh(new THREE.SphereGeometry(viewDistance + 200, 48, 24), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
-  uniforms: {top: {value: new THREE.Color(0x8db2da)}, bottom: {value: HAZE}},
+  uniforms: {top: {value: new THREE.Color(0x8db2da)}, bottom: {value: HAZE}, sunDir: {value: new THREE.Vector3(-.45, .8, .4).normalize()},
+    sunCol: {value: new THREE.Color(0xfff5e6)}, cover: {value: .35}, cloudDark: {value: 0}, night: {value: 0}, time: {value: 0}, detail: {value: LOW ? 0 : 1}},
   vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-  fragmentShader: 'uniform vec3 top; uniform vec3 bottom; varying vec3 p; void main(){ float t = clamp(p.y*1.6+0.05,0.0,1.0); gl_FragColor = vec4(mix(bottom, top, pow(t,0.7)),1.0); }'}));
+  fragmentShader: `uniform vec3 top, bottom, sunDir, sunCol; uniform float cover, cloudDark, night, time, detail; varying vec3 p;
+    float h(vec2 q){ return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
+    float n(vec2 q){ vec2 i = floor(q), f = fract(q); f = f * f * (3. - 2. * f);
+      return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+    float fbm(vec2 q){ float a = .5, s = 0.; for (int k = 0; k < 5; k++) { s += a * n(q); q = q * 2.03 + vec2(1.7, 9.2); a *= .5; } return s; }
+    void main(){
+      vec3 d = normalize(p); float t = clamp(d.y * 1.6 + .05, 0., 1.);
+      vec3 col = mix(bottom, top, pow(t, .7));
+      vec3 s = normalize(sunDir); float mu = max(dot(d, s), 0.), up = smoothstep(-.05, .1, s.y);
+      // Glow around the sun (wide haze plus a tight halo) and the disc itself.
+      col += sunCol * (pow(mu, 8.) * .18 + pow(mu, 64.) * .35) * up * (1. - night * .8) * (1. - cover * .6);
+      float disc = smoothstep(.99955, .9998, mu) * up * (1. - night) * (1. - smoothstep(.55, .9, cover));
+      col = mix(col, sunCol * 3., disc);
+      // Stars at night (fixed to the sky, twinkling slightly), hidden by cloud.
+      if (night > .01 && d.y > 0.) { vec2 g = d.xz / (d.y + .35) * 180.; float st = step(.9965, h(floor(g))) * (.6 + .4 * sin(time * 3. + h(floor(g) + 7.) * 40.));
+        col += vec3(st) * night * smoothstep(0., .25, d.y) * (1. - cover); }
+      if (detail > .5 && d.y > -.02) {
+        // Clouds on a plane above the camera: two fbm layers drifting with the wind.
+        vec2 q = d.xz / (d.y + .12) * 1.6 + vec2(time * .006, time * .002);
+        float c = fbm(q) * .65 + fbm(q * 2.7 - vec2(time * .01, 0.)) * .35;
+        float k = smoothstep(1. - cover * .95 - .18, 1. - cover * .95 + .22, c) * smoothstep(-.02, .18, d.y);
+        float shade = clamp(fbm(q + s.xz * .08) - c + .55, 0., 1.); // brighter toward the sun-facing edges
+        vec3 lit = mix(vec3(.72, .74, .78), vec3(1.), shade) * mix(vec3(1.), sunCol, .35 * up);
+        vec3 cc = mix(lit, mix(bottom, vec3(.34, .36, .39), .6), cloudDark);
+        cc = mix(cc, top * .35 + vec3(.03, .035, .05), night * .9);
+        cc += sunCol * pow(mu, 12.) * .35 * up * (1. - cloudDark); // silver lining
+        col = mix(col, cc, k * .92);
+      }
+      gl_FragColor = vec4(col, 1.);
+    }`}));
 sky.renderOrder = -1;
+const skyUniforms = () => { const u = sky.material.uniforms; u.time.value = performance.now() / 1000; u.sunDir.value.copy(SUN_DIR); u.night.value = NIGHT.value; u.sunCol.value.copy(sun.color); };
 scene.add(sky);
 
 const ambientLight=new THREE.HemisphereLight(0xf2f3f0, 0x9b9383, 1.7); scene.add(ambientLight);
@@ -251,7 +283,7 @@ const GRASS = new THREE.MeshStandardMaterial({map: grassTexture(), roughness: 1,
 const isGrass = f => f.geometry?.type === 'Polygon' && (f.tags?.landuse === 'grass' || f.tags?.natural === 'grass' || f.tags?.leisure === 'pitch' && f.tags?.surface === 'grass');
 const WATER = new THREE.MeshStandardMaterial({color: 0x3d6378, roughness: 0.2, metalness: 0.1});
 const PARK = new THREE.MeshStandardMaterial({color: 0x587a46, roughness: 1});
-const TRUNK = new THREE.MeshStandardMaterial({color: 0x5a4632, roughness: 1});
+const TRUNK = new THREE.MeshStandardMaterial({color: 0x7a6552, roughness: 1}); // grey-brown bark (reads near-black under dense canopy if darker)
 // Alpha-tested foliage clusters replace solid spheres. A shared atlas and instanced cards
 // keep this affordable on the integrated GPU, while LiDAR supplies individual tree size.
 function foliageTexture() {
@@ -472,7 +504,7 @@ async function loadPhotographicMaterials() {
   await Promise.all([
     ...[['road',ROAD],['walk',WALK],['bark',TRUNK]].map(async ([role,mat])=>{
       const [color,normal,rough] = await Promise.all(['color','normal','rough'].map(ch=>get(role,ch)));
-      if(color){mat.map?.dispose();mat.map=color;mat.color.set(role==='bark'?0x7d6e60:0xffffff);genericMaterials++;} // wet street-tree bark reads dark
+      if(color){mat.map?.dispose();mat.map=color;mat.color.set(role==='bark'?0xb3a596:0xffffff);genericMaterials++;} // wet street-tree bark reads dark
       if(normal){mat.normalMap=normal;mat.normalScale.set(.55,.55);}
       if(rough)mat.roughnessMap=rough;
       mat.needsUpdate=true;
@@ -1268,6 +1300,7 @@ function update(dt) {
   me.drawZ = me.swimming || !me.grounded || me.drawZ == null || Math.abs(me.drawZ - me.z) > .6 ? me.z : me.drawZ + (me.z - me.drawZ) * Math.min(1, dt * 14);
   hero.root.position.set(me.x, me.swimming ? water.level - .25 : me.drawZ, -me.y);
   hero.root.rotation.y = me.heading - Math.PI / 2;
+  if (me.grounded && !me.swimming && !me.action && !OW?.driving && hero.root.visible) { hero.root.updateMatrixWorld(true); heroAnim.plant(dt, (x, z) => walkGroundAt(x, -z, me.z + .5), {moving: me.speed}); }
   if (moved > 0 && OW?.noise) OW.noise(me.x, me.y, me.gait === 'sprint' ? 14 : me.gait === 'crouch' ? 2 : 6);
 }
 
@@ -1279,7 +1312,7 @@ function placeCamera() {
     const v = viewOverride, eye = new THREE.Vector3(v.x, groundAt(v.x, v.y) + v.h, -v.y);
     camera.position.copy(eye);
     camera.lookAt(eye.clone().add(new THREE.Vector3(-Math.sin(v.yaw) * Math.cos(v.pitch), Math.sin(v.pitch), -Math.cos(v.yaw) * Math.cos(v.pitch))));
-    sky.position.copy(camera.position);
+    sky.position.copy(camera.position); skyUniforms();
     sun.position.copy(eye).addScaledVector(SUN_DIR, 400); sun.target.position.copy(eye);
     return;
   }
@@ -1290,7 +1323,7 @@ function placeCamera() {
   camera.position.copy(v.position); camera.lookAt(v.lookAt); SIGHT.value.copy(rig.pivot);
   if (Math.abs(camera.fov - v.fov) > .01) { camera.fov = v.fov; camera.updateProjectionMatrix(); }
   hero.root.visible = !OW?.driving && !v.hideBody;
-  sky.position.copy(camera.position);
+  sky.position.copy(camera.position); skyUniforms();
   // Under the river surface: murky green-brown and short visibility.
   const cw = Water.waterAt(camera.position.x, -camera.position.z), under = !!cw && camera.position.y < cw.level;
   if (under !== !!scene.userData.under) {
@@ -1431,7 +1464,7 @@ async function start() {
   if (detail?.stats?.ground_median != null) fallbackGround = detail.stats.ground_median - detail.elev_ref;
   $('sources').textContent = detail
     ? `Geometry © OpenStreetMap contributors (ODbL) · Heights & terrain: USGS 3DEP LiDAR ${detail.lidar.year} (public domain) · Aerial photos: ${detail.ortho.credit} (local reference copy) · Facades and street markings are estimates · Powered by Poly Haven (CC0 materials)`
-    : 'Geometry © OpenStreetMap contributors (ODbL) · Download downtown 3D detail in ROC Studio for LiDAR heights, terrain and aerial photos · Facades are placeholders';
+    : 'Geometry © OpenStreetMap contributors (ODbL) · Download the city-centre 3D detail in ROC Studio for LiDAR heights, terrain and aerial photos · Facades are placeholders';
   if (!detail) offerDetail();
   fetch('/api/world-regions').then(r => r.ok ? r.json() : null).then(data => { if (data && window.RegionMap) {regionMap = new window.RegionMap(data);gps.map=regionMap;} else $('minimap').hidden = true; }).catch(() => { $('minimap').hidden = true; });
   await loadBuild(d);
@@ -1802,6 +1835,6 @@ function setView(v) {
   camera.fov = v?.fov || 60; camera.updateProjectionMatrix(); hero.root.visible = !v;
   if (v) { me.x = v.x; me.y = v.y; }
 }
-window.roc3d = {travel: () => TRAVEL, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
+window.roc3d = {travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
 start().catch(e => { $('loading').innerHTML = '<h2>3D view failed to start</h2><p>' + String(e.message || e) + '</p>'; console.error(e); });
 

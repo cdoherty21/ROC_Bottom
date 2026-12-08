@@ -140,7 +140,7 @@ const TOPS = {
     shape: () => 0,
     part: (A, i, L) => { const r = region(A, i), y = Y(A, i), x = X(A, i), z = Z(A, i);
       if (r === 'upperarm' && A.t[i] > .42) return PART.trim; if (r === 'torso' && y > L.collar - .05 * A.m && nameOf(A, i) === 'neck_01') return PART.trim;
-      if (r === 'torso' && z > 0 && x > .035 * A.m && x < .085 * A.m && y > L.chest - .02 * A.m && y < L.chest + .03 * A.m) return PART.print; // small left-chest logo
+      if (r === 'torso' && z > 0 && x > .04 * A.m && x < .09 * A.m && y > L.collar - .15 * A.m && y < L.collar - .1 * A.m) return PART.print; // small upper-left-chest logo
       return PART.cloth; } },
   crew: {thick: .011, hang: .9, ease: (A, i, L) => { const r = region(A, i); return r === 'upperarm' || r === 'forearm' ? .04 : .035; }, drape: 44, pattern: 'knit',
     cover: (A, i, L) => { const r = region(A, i), y = Y(A, i);
@@ -243,14 +243,45 @@ function garmentGeometry(A, kind, design) {
       LO[w] = Math.max(lo, Math.min(need / along, .09 * m)); HI[w] = Math.max(HI[w], LO[w] + .01 * m);
     }
   }
-  for (let w = 0; w < NW; w++) { const i = rep[w]; for (let c = 0; c < 3; c++) P[w * 3 + c] = A.pos[i * 3 + c] + A.nrm[i * 3 + c] * LO[w]; }
+  // Bridge: woven or knit cloth spans hollows instead of following them, across the chest (between pecs or
+  // breasts) and down from the chest to the stomach. The body's front profile is replaced by its upper convex
+  // hull in horizontal slices and in vertical columns; each front vertex gets at least the gap to that hull.
+  const DIR = new Float32Array(NW * 3); // direction the cloth stands off the body (the normal, or forward when bridging)
+  for (let w = 0; w < NW; w++) { const i = rep[w]; DIR[w * 3] = A.nrm[i * 3]; DIR[w * 3 + 1] = A.nrm[i * 3 + 1]; DIR[w * 3 + 2] = A.nrm[i * 3 + 2]; }
+  const bridge = design.bridge ?? 1;
+  if (bridge > 0) {
+    const cz = A.bonePos.spine_03.z, front = [], step = .01 * m;
+    for (let w = 0; w < NW; w++) { const i = rep[w]; if (!on[w] || region(A, i) !== 'torso' || A.nrm[i * 3 + 2] < .2 || Z(A, i) < cz) continue; // hull input
+      const y = Y(A, i); if (y > L.collar - .03 * m || y < L.hip) continue; front.push(w); }
+    const need = new Float32Array(NW), hull = pts => { // upper hull of [u, z] sorted by u (monotone chain)
+      const H = []; for (const p of pts) { while (H.length >= 2) { const [a, b] = [H[H.length - 2], H[H.length - 1]]; if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) >= 0) H.pop(); else break; } H.push(p); } return H; };
+    const at = (H, u) => { for (let k = 1; k < H.length; k++) if (u <= H[k][0]) { const [a, b] = [H[k - 1], H[k]], t = (u - a[0]) / ((b[0] - a[0]) || 1); return a[1] + (b[1] - a[1]) * t; } return H[H.length - 1][1]; };
+    for (const axis of [0, 1]) { // 0: horizontal slices (u = x), 1: vertical columns (u = y)
+      const bins = new Map();
+      for (const w of front) { const i = rep[w], key = Math.round((axis ? X(A, i) : Y(A, i)) / step); (bins.get(key) || bins.set(key, []).get(key)).push(w); }
+      for (const list of bins.values()) {
+        if (list.length < 3) continue;
+        const pts = list.map(w => [axis ? Y(A, rep[w]) : X(A, rep[w]), Z(A, rep[w]), w]).sort((a, b) => a[0] - b[0]), H = hull(pts);
+        for (const [u, z, w] of pts) need[w] = Math.max(need[w], at(H, u) - z);
+      }
+    }
+    // Only cloth that faces forward is lifted (the lift is along the normal, so side-facing cloth would flare out);
+    // the drape pass then blends the edge of the lifted area into the rest.
+    // Lifted cloth moves straight forward (+z), not along the body normal: in a hollow the normals face each
+    // other and would cross and fold. The lift fades out over 1.5 cm of hull gap at its edge.
+    for (const w of front) { const i = rep[w]; if (need[w] < .002 * m) continue;
+      const k = Math.min(1, (need[w] - .002 * m) / (.015 * m)), nx = A.nrm[i * 3] * (1 - k), ny = A.nrm[i * 3 + 1] * (1 - k), nz = A.nrm[i * 3 + 2] * (1 - k) + k, L2 = Math.hypot(nx, ny, nz);
+      DIR[w * 3] = nx / L2; DIR[w * 3 + 1] = ny / L2; DIR[w * 3 + 2] = nz / L2;
+      LO[w] = Math.max(LO[w], lo + Math.min(.05 * m, need[w] * bridge) / Math.max(.3, DIR[w * 3 + 2])); HI[w] = Math.max(HI[w], LO[w] + .006 * m); }
+  }
+  for (let w = 0; w < NW; w++) { const i = rep[w]; for (let c = 0; c < 3; c++) P[w * 3 + c] = A.pos[i * 3 + c] + DIR[w * 3 + c] * LO[w]; }
   for (let it = 0; it < (design.drape ?? 14); it++) {
     for (let w = 0; w < NW; w++) {
       const list = A.nb[w]; if (!on[w] || !list.length) { Q[w * 3] = P[w * 3]; Q[w * 3 + 1] = P[w * 3 + 1]; Q[w * 3 + 2] = P[w * 3 + 2]; continue; }
       let ax = 0, ay = 0, az = 0, k = 0; for (const o of list) if (on[o]) { ax += P[o * 3]; ay += P[o * 3 + 1]; az += P[o * 3 + 2]; k++; }
       if (!k) { Q[w * 3] = P[w * 3]; Q[w * 3 + 1] = P[w * 3 + 1]; Q[w * 3 + 2] = P[w * 3 + 2]; continue; }
       const i = rep[w]; let x = P[w * 3] * .4 + ax / k * .6, y = P[w * 3 + 1] * .4 + ay / k * .6, z = P[w * 3 + 2] * .4 + az / k * .6;
-      const bx = A.pos[i * 3], by = A.pos[i * 3 + 1], bz = A.pos[i * 3 + 2], nx = A.nrm[i * 3], ny = A.nrm[i * 3 + 1], nz = A.nrm[i * 3 + 2];
+      const bx = A.pos[i * 3], by = A.pos[i * 3 + 1], bz = A.pos[i * 3 + 2], nx = DIR[w * 3], ny = DIR[w * 3 + 1], nz = DIR[w * 3 + 2];
       // Only the distance from the body changes (no sliding along the surface, so hems and cuffs stay put).
       const d = Math.min(HI[w], Math.max(LO[w], (x - bx) * nx + (y - by) * ny + (z - bz) * nz));
       Q[w * 3] = bx + nx * d; Q[w * 3 + 1] = by + ny * d; Q[w * 3 + 2] = bz + nz * d;

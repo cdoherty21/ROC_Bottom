@@ -14,6 +14,7 @@ import {createPolice} from '/police_world.js';
 import {Junctions3D} from '/junctions3d.js';
 import {makeSave, greeting, respawnSite, wakeLines} from '/world_sim.js';
 import {shopState, buy, shopAt, hoursLabel, Pickups} from '/shops.js';
+import {offers as jobOffers, Delivery, clock as jobClock} from '/jobs.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -251,7 +252,9 @@ export function createOpenWorld(api) {
     g.position.copy(V3(l.x, l.y, walkGroundAt(l.x, l.y))); g.rotation.y = Math.random() * Math.PI; for (const o of g.children) o.castShadow = true; root.add(g);
   } placeShops(); plaquesPlaced = true; };
   // Shops (shops.js): a sign on two posts with an awning and a counter, lit while open; pickups bob on the sidewalk.
-  const SHOPS = DATA.shops || [], pickups = new Pickups(DATA.pickups || [], 180);
+  // The courier depot (jobs.js) is a kiosk like the shops: E opens its job board instead of a menu.
+  const COURIER = DATA.courier ? {...DATA.courier, label: DATA.courier.name, hours: '7-23', items: [], kind: 'courier'} : null;
+  const SHOPS = [...(DATA.shops || []), ...(COURIER ? [COURIER] : [])], pickups = new Pickups(DATA.pickups || [], 180);
   const shopSign = shop => {
     const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d');
     g.fillStyle = '#16232b'; g.fillRect(0, 0, 512, 128); g.strokeStyle = '#f2c46d'; g.lineWidth = 6; g.strokeRect(4, 4, 504, 120);
@@ -384,9 +387,52 @@ export function createOpenWorld(api) {
       `<div class="${c.cash < it.price ? 'no' : ''}"><kbd>${i + 1}</kbd> ${esc(it.label)}<span class="p">$${it.price}</span></div>`).join('') +
       `<small>You have $${c.cash} · health ${Math.round(c.health)} · padding ${Math.round(c.armor)} · E or Esc leaves</small>`;
   }
+  const JOBKEY = 'roc.jobs.v1'; let jobStats = {done: 0, earned: 0, failed: 0}; try { jobStats = {...jobStats, ...JSON.parse(store.getItem(JOBKEY) || '{}')}; } catch {}
+  let board = [], boardSeed = 1 + Math.floor(Math.random() * 1e6), job = null, jobHealth = 100;
+  const saveJobs = () => { try { store.setItem(JOBKEY, JSON.stringify(jobStats)); } catch {} };
+  const dropBeam = new THREE.Mesh(new THREE.CylinderGeometry(.9, .9, 60, 16, 1, true), new THREE.MeshBasicMaterial({color: 0x5fd18a, transparent: true, opacity: .32, depthWrite: false}));
+  dropBeam.renderOrder = 2; dropBeam.visible = false; root.add(dropBeam);
+  function renderBoard() {
+    const head = `<b>${esc(COURIER.label)}</b> <small>· ${jobStats.done} delivered · $${jobStats.earned} earned</small><br>`;
+    if (job) { shopEl.innerHTML = head + `Carrying ${esc(job.offer.item)} to <b>${esc(job.offer.to.address)}</b> · ${jobClock(job.remaining)} left · worth $${job.value}<br><div><kbd>4</kbd> Hand it back (no pay)</div><small>E or Esc leaves</small>`; return; }
+    if (!board.length) board = jobOffers(DATA.dropoffs || [], COURIER, {seed: boardSeed});
+    shopEl.innerHTML = head + board.map((o, i) => `<div><kbd>${i + 1}</kbd> ${o.tier === 'rush' ? 'RUSH · ' : o.tier === 'fragile' ? 'FRAGILE · ' : ''}${esc(o.item)} → ${esc(o.to.address)} <small>(${(o.metres / 1000).toFixed(1)} km, ${jobClock(o.limit)})</small><span class="p">$${o.pay}</span></div>`).join('') +
+      `<small>Rush pays more but needs wheels; fragile loses 25% per crash. E or Esc leaves</small>`;
+  }
+  function takeJob(i) {
+    if (job) { if (i === 3) { toast('Parcel handed back. The dispatcher sighs audibly.', 3500); endJob(false); renderBoard(); } return null; }
+    const o = board[i]; if (!o) return null;
+    job = new Delivery(o); jobHealth = car.health; board = []; boardSeed++;
+    gps?.navigate?.([o.to.x, o.to.y], o.to.address);
+    say([`${COURIER.label}: "${o.item[0].toUpperCase() + o.item.slice(1)} for ${o.to.address}. You've got ${jobClock(o.limit)}. Go."`], 6);
+    closeShop(); return job;
+  }
+  function endJob(paid) {
+    if (paid) { jobStats.done++; jobStats.earned += job.paid; police.addCash(job.paid); } else jobStats.failed++;
+    saveJobs(); job = null; dropBeam.visible = false; gps?.clear?.();
+  }
+  function tickJob(dt) {
+    if (!job) return;
+    const at = driving ? {x: car.x, y: car.y} : {x: me.x, y: me.y};
+    // Hard knocks: a crash that costs the car health, or being knocked down on foot.
+    if (driving && jobHealth - car.health >= 3 && job.hit(1) === 'damaged') toast(`Something rattles in the parcel. Worth $${job.value} now.`, 3000);
+    jobHealth = car.health;
+    const down = !driving && me.action?.kind === 'knockdown';
+    if (down && !job.down && job.hit(1) === 'damaged') toast(`Ouch. So is the parcel. Worth $${job.value} now.`, 3000);
+    job.down = down;
+    if (job.state === 'failed') { toast(`The ${job.offer.item.replace(/^(a|an) /, '')} didn't survive. No pay.`, 5000); endJob(false); return; }
+    const ev = job.update(dt, at);
+    if (ev === 'late') toast('Running late: the tip is shrinking.', 3500);
+    if (ev === 'expired') { toast(`${job.offer.to.address} gave up waiting. No pay.`, 5000); endJob(false); return; }
+    if (ev === 'delivered') {
+      const lines = ['"Finally. Do you take tips in garbage plates?" They pay up.', '"Is that a cat?" Signed, paid.', '"Right on time. Ish."', '"You ran here? In this weather?" Paid in full.'];
+      say([`Delivered to ${job.offer.to.address}: +$${job.paid}`, lines[jobStats.done % lines.length]], 6); toast(`+$${job.paid}`, 3000); endJob(true); return;
+    }
+    dropBeam.visible = true; dropBeam.position.copy(V3(job.offer.to.x, job.offer.to.y, walkGroundAt(job.offer.to.x, job.offer.to.y) + 30));
+  }
   function openShop(shop) {
     const st = shopState(shop, shopCtx()); if (!st.open) { say([shop.label, st.why], 6); return; }
-    shopOpen = shop; shopEl.hidden = false; renderShop();
+    shopOpen = shop; shopEl.hidden = false; if (shop.kind === 'courier') renderBoard(); else renderShop();
   }
   function closeShop() { shopOpen = null; shopEl.hidden = true; }
   function buyItem(i) {
@@ -412,7 +458,9 @@ export function createOpenWorld(api) {
     if (e.target?.tagName === 'INPUT' || e.target?.tagName === 'TEXTAREA' || gps?.opened || !me.ready || api.busy?.()) return;
     const k = e.key.toLowerCase();
     if (shopOpen) {
-      const i = Number(k) - 1; if (i >= 0 && i < shopOpen.items.length) { buyItem(i); e.stopImmediatePropagation(); e.preventDefault(); return; }
+      const i = Number(k) - 1;
+      if (shopOpen.kind === 'courier' && i >= 0 && i < 4) { takeJob(i); e.stopImmediatePropagation(); e.preventDefault(); return; }
+      if (i >= 0 && i < shopOpen.items.length) { buyItem(i); e.stopImmediatePropagation(); e.preventDefault(); return; }
       if (k === 'escape' || k === 'e') { closeShop(); e.stopImmediatePropagation(); e.preventDefault(); return; }
     }
     if (!menu.hidden) {
@@ -617,6 +665,7 @@ export function createOpenWorld(api) {
       police.drawMap(g, toScreen, scale);
     },
     shops: SHOPS, pickups, openShop, closeShop, buyItem, get shopOpen() { return shopOpen; },
+    jobs: {get board() { return board; }, get active() { return job; }, get stats() { return jobStats; }, take: takeJob, depot: COURIER},
     get distracted() { return distracted; }, get score() { return score; }, get routeVisible() { return !!routeMesh; }, roadAt,
     // Called before the walking update; returns true when this layer moved the player (driving).
     preUpdate(dt) {
@@ -630,7 +679,7 @@ export function createOpenWorld(api) {
       if (plaquesPlaced && (shopLitT -= dt) <= 0) { shopLitT = 1; const ctx = shopCtx(); for (const sh of SHOPS) { sh.lit = shopState(sh, ctx).open; if (sh.signMat) sh.signMat.emissiveIntensity = sh.lit ? .55 : 0; } }
       if (shopOpen && (driving || Math.hypot(me.x - shopOpen.x, me.y - shopOpen.y) > 4.5)) closeShop();
       // Pickups: bob and spin; walk over one to use it (only when it helps); it comes back later.
-      pickups.update(dt);
+      pickups.update(dt); tickJob(dt);
       if (plaquesPlaced) for (const pk of pickups.list) {
         const up = pickups.available(pk); pk.mesh.visible = up && Math.hypot(pk.x - me.x, pk.y - me.y) < 120; if (!pk.mesh.visible) continue;
         pk.mesh.position.copy(V3(pk.x, pk.y, walkGroundAt(pk.x, pk.y) + .45 + Math.sin(pickups.t * 2.4 + pk.x) * .06)); pk.mesh.rotation.y = pickups.t * 1.6;
@@ -796,6 +845,7 @@ export function createOpenWorld(api) {
         if (d < 70) m.userData.anim.update(dt, {speed: ['wait', 'down', 'getup'].includes(p.state) || p.act ? 0 : p.state === 'flee' ? 4.5 : p.state === 'board' ? 1.7 : 1.3, grounded: true, vz: 0, heading: p.heading,
           action: p.state === 'down' ? 'knockdown' : p.state === 'getup' ? 'getup' : null, actionT: 1.3 - (p.getT || 0),
           talking: p.act === 'talk' || p.act === 'listen', look: p.act === 'phone' ? phoneLook(p) : p.act === 'listen' ? V3(me.x, me.y, me.z + 1.6) : null});
+        if (d < 30 && !['down', 'getup'].includes(p.state)) { m.updateMatrixWorld(true); m.userData.anim.plant?.(dt, (x, z) => walkGroundAt(x, -z), {moving: p.act || p.state === 'wait' ? 0 : 1.3}); }
       });
       for (const pool of [carPool, pedPool]) for (const [id, m] of pool) if (!live.has(id)) { root.remove(m); pool.delete(id); }
       updateRoute();
@@ -810,6 +860,7 @@ export function createOpenWorld(api) {
       else if (nearCar) bits.push('<kbd>E</kbd> drive');
       else if (wh === 'available' && Math.hypot(me.x - S.stand.x, me.y - S.stand.y) < 6) bits.push('<kbd>E</kbd> talk to the white-hot stand');
       else if (!shopOpen) { const sh = shopAt(SHOPS, me.x, me.y, 3.5); if (sh) bits.push(`<kbd>E</kbd> ${esc(sh.label)}${sh.lit ? '' : ' (closed)'}`); }
+      if (job) bits.push(`<b>Delivery</b> · ${esc(job.offer.to.address)} · ${jobClock(job.remaining)}${job.remaining < 0 ? ' late' : ''} · $${job.value}`);
       if (w.mag) bits.push(`${esc(w.label)} ${arsenal.reloading ? 'reloading…' : arsenal.ammo[w.id] + '/' + w.mag}`);
       const html = bits.join(' · ') + (heat != null ? `<div id="ow-heat"><i style="width:${heat.toFixed(0)}%"></i></div>` : '');
       if (html !== status._html) { status.innerHTML = html; status._html = html; }

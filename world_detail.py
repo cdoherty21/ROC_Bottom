@@ -35,7 +35,11 @@ import world_store as store
 from downloader import DownloadError, Policy
 
 # Downtown Rochester core: Inner Loop, Main St, High Falls, East End, Corn Hill edge.
-AREAS = {'downtown': {'label': 'Downtown Rochester', 'bbox': (-77.6230, 43.1480, -77.5950, 43.1650)}}
+AREAS = {'downtown': {'label': 'Downtown Rochester', 'bbox': (-77.6230, 43.1480, -77.5950, 43.1650)},
+         # Downtown plus the neighbourhoods around it: Corn Hill, the Monroe County Jail, South Wedge,
+         # Highland Hospital, Strong Memorial / U of R, Park Ave, Neighborhood of the Arts, the Public Market.
+         'city': {'label': 'Rochester city centre', 'bbox': (-77.6450, 43.1220, -77.5750, 43.1750)}}
+DEFAULT_AREA = 'city'
 LIDAR = {'id': 'NY_FEMAR2_Central_3_2018', 'label': 'USGS 3DEP LiDAR, NY FEMA R2 Central 3 (2018)',
          'base': 'https://s3-us-west-2.amazonaws.com/usgs-lidar-public/NY_FEMAR2_Central_3_2018/',
          'license': 'USGS 3DEP; U.S. public domain', 'year': 2018}
@@ -348,7 +352,7 @@ def _touches(f, cid, size):
     return not (max(xs) < cx * size or min(xs) > (cx + 1) * size or max(ys) < cy * size or min(ys) > (cy + 1) * size)
 
 
-def acquire(progress=lambda *a: None, control=None, on_status=None, area='downtown', lock=True):
+def acquire(progress=lambda *a: None, control=None, on_status=None, area=DEFAULT_AREA, lock=True):
     if lock:
         with store.exclusive_build():
             return _acquire(progress, control, on_status, area)

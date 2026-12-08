@@ -20,18 +20,18 @@ function limb(a, b, r0, r1, sides = 6) {
 function archetype(seed, shape) {
   const r = rng(seed), wood = [], leaves = [], tips = [];
   const trunkTop = shape === 'vase' ? .32 : .4, top = new THREE.Vector3((r() - .5) * .04, trunkTop, (r() - .5) * .04);
-  wood.push(limb(new THREE.Vector3(0, 0, 0), top, .045, .032, 8));
+  wood.push(limb(new THREE.Vector3(0, 0, 0), top, .016, .012, 8)); // ~0.65 m across at the base of a 20 m tree
   const limbs = 4 + Math.floor(r() * 3);
   for (let i = 0; i < limbs; i++) {
     const ang = i / limbs * Math.PI * 2 + r() * .6, spread = shape === 'vase' ? .75 : shape === 'oval' ? .45 : .65;
     const up = shape === 'vase' ? .5 : .38 + r() * .2;
     const mid = top.clone().add(new THREE.Vector3(Math.cos(ang) * spread * .5, up * .55, Math.sin(ang) * spread * .5));
     const end = top.clone().add(new THREE.Vector3(Math.cos(ang) * spread, up + .1 + r() * .12, Math.sin(ang) * spread));
-    wood.push(limb(top, mid, .026, .018), limb(mid, end, .018, .008, 5));
+    wood.push(limb(top, mid, .016, .011), limb(mid, end, .011, .005, 5));
     tips.push(end, mid.clone().lerp(end, .5));
     for (let k = 0; k < 2; k++) { // twigs
       const a2 = ang + (r() - .5) * 1.6, t = mid.clone().lerp(end, .3 + r() * .4), e = t.clone().add(new THREE.Vector3(Math.cos(a2) * .25, .15 + r() * .15, Math.sin(a2) * .25));
-      wood.push(limb(t, e, .009, .004, 4)); tips.push(e);
+      wood.push(limb(t, e, .006, .003, 4)); tips.push(e);
     }
   }
   tips.push(top.clone().add(new THREE.Vector3(0, shape === 'oval' ? .55 : .45, 0)));

@@ -470,5 +470,814 @@
     "address": "2 Coulter Road, Clifton Springs"
    }
   ]
+ },
+ "dropoffs": [
+  {
+   "id": "drop-1267485694",
+   "address": "155 Woodbury Street",
+   "x": -286.9,
+   "y": 1675.0,
+   "door": [
+    -286.8,
+    1662.7
+   ]
+  },
+  {
+   "id": "drop-1457809410",
+   "address": "241 Averill Avenue",
+   "x": -714.3,
+   "y": -985.4,
+   "door": [
+    -714.2,
+    -994.4
+   ]
+  },
+  {
+   "id": "drop-136719301",
+   "address": "30 Church Street",
+   "x": -1566.4,
+   "y": 506.3,
+   "door": [
+    -1544.6,
+    519.2
+   ]
+  },
+  {
+   "id": "drop-608983409",
+   "address": "90 Park Avenue",
+   "x": 205.4,
+   "y": -165.3,
+   "door": [
+    213.4,
+    -148.4
+   ]
+  },
+  {
+   "id": "drop-1457809597",
+   "address": "579 South Clinton Avenue",
+   "x": -509.0,
+   "y": -792.0,
+   "door": [
+    -524.2,
+    -799.9
+   ]
+  },
+  {
+   "id": "drop-1457809622",
+   "address": "96 Alexander Street",
+   "x": -575.9,
+   "y": -748.1,
+   "door": [
+    -575.5,
+    -762.5
+   ]
+  },
+  {
+   "id": "drop-472244899",
+   "address": "59 Marshall Street",
+   "x": -518.5,
+   "y": -329.1,
+   "door": [
+    -518.8,
+    -317.5
+   ]
+  },
+  {
+   "id": "drop-483817903",
+   "address": "210 Park Avenue",
+   "x": 463.0,
+   "y": -284.6,
+   "door": [
+    468.5,
+    -270.9
+   ]
+  },
+  {
+   "id": "drop-768982485",
+   "address": "124 Comfort Street",
+   "x": -709.1,
+   "y": -604.7,
+   "door": [
+    -709.4,
+    -588.9
+   ]
+  },
+  {
+   "id": "drop-380300569",
+   "address": "39 Charlotte Street",
+   "x": -153.3,
+   "y": 552.3,
+   "door": [
+    -160.2,
+    536.9
+   ]
+  },
+  {
+   "id": "drop-1457809481",
+   "address": "157 Hamilton Street",
+   "x": -826.8,
+   "y": -872.1,
+   "door": [
+    -826.8,
+    -884.1
+   ]
+  },
+  {
+   "id": "drop-406876576",
+   "address": "41 Priem Street",
+   "x": -168.2,
+   "y": -304.0,
+   "door": [
+    -175.2,
+    -301.0
+   ]
+  },
+  {
+   "id": "drop-1267183361",
+   "address": "744 East Main Street",
+   "x": 317.1,
+   "y": 805.9,
+   "door": [
+    309.2,
+    835.0
+   ]
+  },
+  {
+   "id": "drop-406875497",
+   "address": "8 Lafayette Place",
+   "x": -219.4,
+   "y": -204.0,
+   "door": [
+    -226.5,
+    -222.4
+   ]
+  },
+  {
+   "id": "drop-1457809438",
+   "address": "59 Bond Street",
+   "x": -523.6,
+   "y": -984.4,
+   "door": [
+    -536.5,
+    -991.2
+   ]
+  },
+  {
+   "id": "drop-768982486",
+   "address": "120 Comfort Street",
+   "x": -718.8,
+   "y": -604.9,
+   "door": [
+    -719.1,
+    -590.3
+   ]
+  },
+  {
+   "id": "drop-406876354",
+   "address": "1 Linwood Place",
+   "x": -248.7,
+   "y": -331.1,
+   "door": [
+    -257.8,
+    -324.4
+   ]
+  },
+  {
+   "id": "drop-1559859330",
+   "address": "275 East Avenue",
+   "x": -93.5,
+   "y": 225.8,
+   "door": [
+    -116.0,
+    235.8
+   ]
+  },
+  {
+   "id": "drop-1413868095",
+   "address": "7 Arnold Park",
+   "x": 480.7,
+   "y": -65.6,
+   "door": [
+    495.3,
+    -72.0
+   ]
+  },
+  {
+   "id": "drop-108356291",
+   "address": "183 Main Street East",
+   "x": -909.2,
+   "y": 425.5,
+   "door": [
+    -901.3,
+    427.7
+   ]
+  },
+  {
+   "id": "drop-1381714746",
+   "address": "683 East Main Street",
+   "x": 183.3,
+   "y": 756.1,
+   "door": [
+    190.3,
+    730.6
+   ]
+  },
+  {
+   "id": "drop-1413603306",
+   "address": "73 Alexander Street",
+   "x": -711.2,
+   "y": -737.7,
+   "door": [
+    -711.7,
+    -722.7
+   ]
+  },
+  {
+   "id": "drop-1567217451",
+   "address": "27-33 Chestnut Street",
+   "x": -558.5,
+   "y": 412.5,
+   "door": [
+    -562.2,
+    403.0
+   ]
+  },
+  {
+   "id": "drop-367341969",
+   "address": "265 Alexander Street",
+   "x": 13.2,
+   "y": -54.2,
+   "door": [
+    -5.0,
+    -46.1
+   ]
+  },
+  {
+   "id": "drop-367339986",
+   "address": "259 Alexander Street",
+   "x": -4.2,
+   "y": -94.6,
+   "door": [
+    -27.1,
+    -85.1
+   ]
+  },
+  {
+   "id": "drop-9696097",
+   "address": "189 North Water Street",
+   "x": -1257.2,
+   "y": 848.6,
+   "door": [
+    -1281.2,
+    840.0
+   ]
+  },
+  {
+   "id": "drop-249311927",
+   "address": "150-154 Park Avenue",
+   "x": 322.3,
+   "y": -219.8,
+   "door": [
+    328.0,
+    -207.6
+   ]
+  },
+  {
+   "id": "drop-768982488",
+   "address": "417 South Avenue",
+   "x": -833.6,
+   "y": -561.0,
+   "door": [
+    -848.6,
+    -563.4
+   ]
+  },
+  {
+   "id": "drop-1267485698",
+   "address": "119 Woodbury Street",
+   "x": -371.1,
+   "y": 1674.4,
+   "door": [
+    -371.0,
+    1662.8
+   ]
+  },
+  {
+   "id": "drop-1457809539",
+   "address": "164 Averill Avenue",
+   "x": -891.9,
+   "y": -974.2,
+   "door": [
+    -892.1,
+    -952.2
+   ]
+  },
+  {
+   "id": "drop-783144693",
+   "address": "4 Champeney Terrace",
+   "x": 415.3,
+   "y": 1146.2,
+   "door": [
+    431.1,
+    1180.6
+   ]
+  },
+  {
+   "id": "drop-380301541",
+   "address": "44 Richmond Street",
+   "x": -8.5,
+   "y": 628.8,
+   "door": [
+    -20.0,
+    630.1
+   ]
+  },
+  {
+   "id": "drop-255674889",
+   "address": "548 Monroe Avenue",
+   "x": 241.7,
+   "y": -778.4,
+   "door": [
+    249.7,
+    -768.7
+   ]
+  },
+  {
+   "id": "drop-1381720660",
+   "address": "34 Meigs Street",
+   "x": 403.5,
+   "y": 30.3,
+   "door": [
+    418.1,
+    23.7
+   ]
+  },
+  {
+   "id": "drop-1457809570",
+   "address": "292 Averill Avenue",
+   "x": -599.4,
+   "y": -972.4,
+   "door": [
+    -599.0,
+    -958.4
+   ]
+  },
+  {
+   "id": "drop-1457809449",
+   "address": "56 Bond Street",
+   "x": -516.7,
+   "y": -969.6,
+   "door": [
+    -502.4,
+    -962.1
+   ]
+  },
+  {
+   "id": "drop-108282592",
+   "address": "100 Chestnut Street",
+   "x": -513.5,
+   "y": 257.4,
+   "door": [
+    -517.8,
+    229.0
+   ]
+  },
+  {
+   "id": "drop-1413603288",
+   "address": "43 Alexander Street",
+   "x": -872.4,
+   "y": -741.1,
+   "door": [
+    -872.6,
+    -724.4
+   ]
+  },
+  {
+   "id": "drop-1467119897",
+   "address": "536 Central Avenue",
+   "x": -485.1,
+   "y": 1127.8,
+   "door": [
+    -485.3,
+    1146.9
+   ]
+  },
+  {
+   "id": "drop-591958767",
+   "address": "40 Harrison Street",
+   "x": -453.8,
+   "y": 1418.2,
+   "door": [
+    -491.5,
+    1418.8
+   ]
+  },
+  {
+   "id": "drop-406875344",
+   "address": "42 Canfield Place",
+   "x": -78.9,
+   "y": -36.4,
+   "door": [
+    -75.5,
+    -35.7
+   ]
+  },
+  {
+   "id": "drop-783155928",
+   "address": "8 Sibley Place",
+   "x": 288.4,
+   "y": 30.6,
+   "door": [
+    303.7,
+    23.9
+   ]
+  },
+  {
+   "id": "drop-108352099",
+   "address": "21 North Plymouth Avenue",
+   "x": -1614.8,
+   "y": 303.5,
+   "door": [
+    -1634.9,
+    291.8
+   ]
+  },
+  {
+   "id": "drop-108278446",
+   "address": "28 Fitzhugh Street North",
+   "x": -1507.5,
+   "y": 408.3,
+   "door": [
+    -1492.4,
+    417.2
+   ]
+  },
+  {
+   "id": "drop-1457809487",
+   "address": "125 Hamilton Street",
+   "x": -895.5,
+   "y": -872.2,
+   "door": [
+    -895.5,
+    -883.7
+   ]
+  },
+  {
+   "id": "drop-108280713",
+   "address": "115 South Avenue",
+   "x": -953.2,
+   "y": 178.3,
+   "door": [
+    -931.6,
+    183.6
+   ]
+  },
+  {
+   "id": "drop-533931033",
+   "address": "251 Exchange Boulevard",
+   "x": -1253.6,
+   "y": -283.7,
+   "door": [
+    -1278.8,
+    -281.0
+   ]
+  },
+  {
+   "id": "drop-52042247",
+   "address": "85 Meigs Street",
+   "x": 343.2,
+   "y": -71.3,
+   "door": [
+    322.6,
+    -61.9
+   ]
+  },
+  {
+   "id": "drop-406874930",
+   "address": "20 Gardiner Park",
+   "x": -86.7,
+   "y": 91.8,
+   "door": [
+    -83.1,
+    100.5
+   ]
+  },
+  {
+   "id": "drop-317850924",
+   "address": "87 North Plymouth Avenue",
+   "x": -1661.7,
+   "y": 383.0,
+   "door": [
+    -1678.4,
+    373.0
+   ]
+  },
+  {
+   "id": "drop-367341971",
+   "address": "269 Alexander Street",
+   "x": 27.4,
+   "y": -21.8,
+   "door": [
+    8.7,
+    -13.4
+   ]
+  },
+  {
+   "id": "drop-1457809550",
+   "address": "247 Hamilton Street",
+   "x": -624.9,
+   "y": -871.3,
+   "door": [
+    -624.8,
+    -884.6
+   ]
+  },
+  {
+   "id": "drop-406876568",
+   "address": "14 Priem Street",
+   "x": -179.9,
+   "y": -365.1,
+   "door": [
+    -178.1,
+    -365.9
+   ]
+  },
+  {
+   "id": "drop-472244902",
+   "address": "47 Marshall Street",
+   "x": -593.9,
+   "y": -286.7,
+   "door": [
+    -593.7,
+    -297.3
+   ]
+  },
+  {
+   "id": "drop-317582847",
+   "address": "39 North Plymouth Avenue",
+   "x": -1632.8,
+   "y": 334.0,
+   "door": [
+    -1651.2,
+    323.2
+   ]
+  },
+  {
+   "id": "drop-533932442",
+   "address": "276 Clarissa Street",
+   "x": -1829.5,
+   "y": -143.7,
+   "door": [
+    -1830.0,
+    -163.5
+   ]
+  },
+  {
+   "id": "drop-1050413433",
+   "address": "606 South Avenue",
+   "x": -744.8,
+   "y": -1005.6,
+   "door": [
+    -731.0,
+    -1003.2
+   ]
+  },
+  {
+   "id": "drop-1413868159",
+   "address": "41 Harlem Street",
+   "x": 538.1,
+   "y": -447.9,
+   "door": [
+    534.5,
+    -460.1
+   ]
+  },
+  {
+   "id": "drop-1457809664",
+   "address": "28 Alexander Street",
+   "x": -943.7,
+   "y": -755.1,
+   "door": [
+    -943.4,
+    -770.8
+   ]
+  },
+  {
+   "id": "drop-406882268",
+   "address": "124 University Avenue",
+   "x": -259.3,
+   "y": 826.4,
+   "door": [
+    -254.0,
+    838.3
+   ]
+  },
+  {
+   "id": "drop-1457809519",
+   "address": "82 Averill Avenue",
+   "x": -1076.8,
+   "y": -962.5,
+   "door": [
+    -1079.9,
+    -962.5
+   ]
+  },
+  {
+   "id": "drop-685276790",
+   "address": "573 South Clinton Avenue",
+   "x": -517.7,
+   "y": -775.0,
+   "door": [
+    -533.4,
+    -783.0
+   ]
+  },
+  {
+   "id": "drop-1413603284",
+   "address": "487 South Avenue",
+   "x": -806.2,
+   "y": -720.6,
+   "door": [
+    -816.0,
+    -722.3
+   ]
+  },
+  {
+   "id": "drop-406876570",
+   "address": "30 Priem Street",
+   "x": -166.4,
+   "y": -333.2,
+   "door": [
+    -164.1,
+    -334.2
+   ]
+  },
+  {
+   "id": "drop-136715906",
+   "address": "17 South Fitzhugh Street",
+   "x": -1477.7,
+   "y": 180.4,
+   "door": [
+    -1481.3,
+    213.5
+   ]
+  },
+  {
+   "id": "drop-108356306",
+   "address": "1 Bausch & Lomb Place",
+   "x": -814.0,
+   "y": 194.3,
+   "door": [
+    -804.0,
+    214.3
+   ]
+  },
+  {
+   "id": "drop-783144705",
+   "address": "84 Prince Street",
+   "x": 520.2,
+   "y": 963.7,
+   "door": [
+    538.2,
+    968.4
+   ]
+  },
+  {
+   "id": "drop-1413868143",
+   "address": "52 Harlem Street",
+   "x": 565.7,
+   "y": -442.5,
+   "door": [
+    570.5,
+    -426.2
+   ]
+  },
+  {
+   "id": "drop-273144194",
+   "address": "15 Whalin Street",
+   "x": -599.2,
+   "y": -1059.9,
+   "door": [
+    -623.9,
+    -1072.9
+   ]
+  },
+  {
+   "id": "drop-1567217453",
+   "address": "35 Chestnut Street",
+   "x": -545.3,
+   "y": 382.3,
+   "door": [
+    -567.1,
+    390.6
+   ]
+  },
+  {
+   "id": "drop-108352061",
+   "address": "55 Exchange Boulevard",
+   "x": -1353.5,
+   "y": 184.9,
+   "door": [
+    -1348.5,
+    162.5
+   ]
+  },
+  {
+   "id": "drop-1457809488",
+   "address": "123 Hamilton Street",
+   "x": -907.2,
+   "y": -872.2,
+   "door": [
+    -907.2,
+    -885.4
+   ]
+  },
+  {
+   "id": "drop-406875182",
+   "address": "54 South Union Street",
+   "x": -154.3,
+   "y": 53.9,
+   "door": [
+    -130.7,
+    42.9
+   ]
+  },
+  {
+   "id": "drop-166263687",
+   "address": "280 State Street",
+   "x": -1716.1,
+   "y": 838.3,
+   "door": [
+    -1696.9,
+    856.1
+   ]
+  },
+  {
+   "id": "drop-685276776",
+   "address": "140 Alexander Street",
+   "x": -347.5,
+   "y": -700.9,
+   "door": [
+    -337.6,
+    -695.7
+   ]
+  },
+  {
+   "id": "drop-406874955",
+   "address": "384 East Avenue",
+   "x": 153.1,
+   "y": 253.3,
+   "door": [
+    167.9,
+    246.7
+   ]
+  },
+  {
+   "id": "drop-406881764",
+   "address": "10 Selden Street",
+   "x": -330.8,
+   "y": 775.6,
+   "door": [
+    -328.0,
+    781.7
+   ]
+  },
+  {
+   "id": "drop-406876571",
+   "address": "40 Priem Street",
+   "x": -162.0,
+   "y": -322.9,
+   "door": [
+    -158.8,
+    -324.2
+   ]
+  },
+  {
+   "id": "drop-381753261",
+   "address": "232 Mill Street",
+   "x": -1697.3,
+   "y": 934.1,
+   "door": [
+    -1689.3,
+    941.6
+   ]
+  },
+  {
+   "id": "drop-1267128972",
+   "address": "35 Skuse Street",
+   "x": -355.5,
+   "y": 1476.9,
+   "door": [
+    -355.7,
+    1473.0
+   ]
+  }
+ ],
+ "courier": {
+  "id": "roc-rush",
+  "name": "ROC Rush Couriers",
+  "x": -702.5,
+  "y": 520.0,
+  "note": "parody courier company; the depot is a kiosk near the Liberty Pole"
  }
 }
