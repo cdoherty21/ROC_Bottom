@@ -3,9 +3,21 @@
 
 ROC Bottom is an original open-world action game set in Rochester, New York. The goal is a geographically faithful, realistic-looking recreation of the Rochester Metropolitan Planning Area with original local satire. **The current development target is the existing Liberty Pole block in Unreal Engine.** This is a development prototype, not a finished AAA game.
 
+## ROC Studio live editor
+
+ROC Studio opens to a read-only map. Pan and zoom, then click a mapped location to open the
+latest local browser build at that location. The editor opens in first-person flight with God Mode
+and does not overwrite the game's save. Click to look, use WASD to fly, E/Q to climb/descend, Shift
+to boost and Esc to release the mouse. Press **V** to change camera and **F6** to switch between
+flight and normal play. Use **Copy screenshot** (P) to paste a clean PNG into an agent
+chat, or **Record clip** (R) to save up to 15 seconds of scene video. Press R again or click Stop to
+finish early. Copy the page URL when a report needs the original map location. Unbuilt locations
+are labelled as unavailable rather than silently sending you to Liberty Pole. Build and asset
+workflows stay available to coding agents; they are not on the map screen.
+
 ## 1. Install or update
 
-Already installed? Open ROC Studio and click **Update and restart**. Do not clone again. Your world, downloaded assets and Mapillary token remain local. Updates refuse conflicting local changes.
+Already installed and still seeing the old editor dashboard? Use its **Update and restart** button once. On the map-only Studio, ask your coding agent to update the existing checkout and restart Studio. Do not clone again. Your world, downloaded assets and Mapillary token remain local; preserve uncommitted changes.
 
 New Windows setup: install Git, Python 3.10+ (3.12 recommended), Blender and Unreal Engine. In PowerShell:
 

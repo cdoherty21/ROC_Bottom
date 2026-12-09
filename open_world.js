@@ -135,7 +135,7 @@ function billboard(ad) {
 export function createOpenWorld(api) {
   const {scene, camera, me, cam, keys, input, colliderHit, walkGroundAt, groundAt, loaded, Water, hero, gps, toast} = api;
   const anim = () => api.anim?.();
-  const store = window.localStorage, LOW = !!api.low;
+  const store = api.storage || window.localStorage, LOW = !!api.low;
   const DATA = api.data, S = DATA.spots;
   const root = new THREE.Group(); root.name = 'open-world'; scene.add(root);
 
@@ -612,7 +612,7 @@ export function createOpenWorld(api) {
   const carSolid = (x, y) => !loaded(x, y) || colliderHit(x, y, groundAt(x, y) + .6) || traffic.cars.some(c => Math.hypot(c.x - x, c.y - y) < 1.5) || police.solidAt(x, y) || (!roadAt(x, y) && 'soft');
 
   // --- police, health and cash (police_world.js), junction signals and signs (junctions3d.js)
-  const police = createPolice({root, V3, groundAt, walkGroundAt, rideZ, colliderHit, walkBlocked, nav, traffic, graph: () => graph, roadAt, loaded, car, hidden, camera, store, toast, low: LOW,
+  const police = createPolice({root, V3, groundAt, walkGroundAt, rideZ, colliderHit, walkBlocked, nav, traffic, graph: () => graph, roadAt, loaded, car, hidden, camera, store, toast, low: LOW, godMode: !!api.review,
     officer: officerModel,
     player: () => ({x: driving ? car.x : me.x, y: driving ? car.y : me.y, speed: driving ? Math.abs(car.vx) : me.speed, driving, heading: driving ? car.heading : me.heading, crouch: !!me.crouch,
       down: me.action?.kind === 'knockdown' || me.action?.kind === 'getup', handsUp: !driving && keys.has('x')}),
@@ -686,6 +686,7 @@ export function createOpenWorld(api) {
     // Called before the walking update; returns true when this layer moved the player (driving).
     preUpdate(dt) {
       if (!me.ready) return false;
+      if (api.reviewFlying?.()) { if ((roadsT -= dt) <= 0) { roadsT=2; refreshRoads(); } return false; }
       if ((roadsT -= dt) <= 0) { roadsT = 2; refreshRoads(); if (!car.placed) placeCar(); }
       if (pendingCar && loaded(pendingCar.x, pendingCar.y) && roadAt(pendingCar.x, pendingCar.y)) { // the car is where it was left
         const pc = pendingCar; pendingCar = null; if (pc.kind && pc.kind !== car.kind) { carColor = pc.color ?? carColor; setCarBody(pc.kind, carColor); }

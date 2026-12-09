@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ROC Studio • World Viewer</title>
+<style>
+:root{color-scheme:dark;--page:#111a20;--panel:#172228;--line:#405058;--ink:#edf4ef;--muted:#adbec3;--accent:#c9ee87}
+*{box-sizing:border-box}body{margin:0;height:100dvh;min-height:220px;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:var(--page);color:var(--ink);font-family:system-ui,sans-serif}
+header,footer{background:var(--panel);padding:12px clamp(12px,3vw,26px);display:flex;gap:10px 24px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header{border-bottom:1px solid var(--line)}footer{border-top:1px solid var(--line);font-size:.75rem;padding-block:8px;color:var(--muted)}
+.eyebrow{display:block;color:var(--accent);font-size:.62rem;font-weight:750;letter-spacing:.17em}
+h1{font-size:clamp(1.16rem,3.4vw,1.58rem);margin:2px 0 0}p{margin:0;color:var(--muted);font-size:.84rem}
+main{min-height:0;position:relative}canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}canvas:active{cursor:grabbing}canvas:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#tip{position:absolute;inset:auto auto 12px 12px;max-width:calc(100% - 125px);pointer-events:none;padding:7px 10px;background:#101a21ed;color:#edf4ef;border:1px solid var(--line);border-radius:7px;font-size:.78rem}
+#viewer-error{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border:1px solid var(--line);background:var(--panel);padding:14px 18px;border-radius:10px;color:var(--ink);width:max-content;max-width:90%}
+a{color:var(--muted)}a:hover{color:var(--ink)}
+</style>
+</head>
+<body>
+<header><div><span class="eyebrow">ROC BOTTOM · ROCHESTER</span><h1>ROC Studio</h1></div><p>Click a spot to see it in the latest local build.</p></header>
+<main><canvas id="review-map" tabindex="0" aria-label="Rochester map. Drag or use arrow keys to pan. Scroll or use plus and minus to zoom. Click a spot or press Enter to visit the center."></canvas><div id="tip" role="status">Loading the local map…</div><div id="viewer-error" role="alert" hidden></div></main>
+<footer><span>Drag to pan · Scroll to zoom · Click to visit</span><span>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · ODbL</span></footer>
+<script src="/region_map.js"></script><script src="/studio_viewer.js"></script>
+</body>
+</html>

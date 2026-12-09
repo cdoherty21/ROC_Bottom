@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {pickReviewPosition,reviewPoint,advanceReviewCamera} from '../review_location.mjs';
+assert.deepEqual(reviewPoint('-694.483,503.811'),[-694.483,503.811]);
+for(const raw of [null,'','1','1,','1e3,4','0x3,4','NaN,2','0,Infinity','1000001,0','1,2,3','1,2<script>'])assert.equal(reviewPoint(raw),null);
+const exact=pickReviewPosition([13,17],()=>true,()=>140);
+assert.deepEqual([exact.x,exact.y,exact.offset,exact.z],[13,17,0,140.05]);
+const street=pickReviewPosition([13,17],(x,y)=>x>=19&&y===17,()=>141);
+assert.deepEqual([street.x,street.y,street.offset,street.heading],[19,17,6,Math.PI]);
+assert.equal(pickReviewPosition([13,17],()=>false,()=>0),null);
+console.log('Review checks: coordinate validation, exact placement, nearest outdoor fallback.');
+const view={x:0,y:0,altitude:140,yaw:0,pitch:0,fov:65};
+const motion=advanceReviewCamera(view,new Set(['w','e']),.1);
+assert(motion.y>0&&motion.altitude>140&&motion.x===0);
+const fast=advanceReviewCamera(view,new Set(['d','shift']),.1);
+assert(fast.x>5&&fast.y===0);
+assert.equal(advanceReviewCamera(view,new Set(['q']),.1).altitude,138.6);

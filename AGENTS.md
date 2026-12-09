@@ -41,7 +41,7 @@ Environment art direction for all districts, terrain, seasons and props: [docs/E
 
 ## Game layer (December 8, 2026)
 
-`/` opens the game (start menu, `game_shell.js`); the Studio is at `/studio`. Player character
+`/` opens the game (start menu, `game_shell.js`); the simplified Studio map is at `/studio`. Its only primary action is click-to-visit in the latest browser build's first-person free-fly editor. It has local clean-canvas screenshot/clip capture and no save writes. Tooling APIs and the independent workbench are not part of the Studio map UI. Player character
 **Connor** and pedestrians: `connor.js` (original procedural animation, see docs/ANIMATION.md; never
 import or copy animation clips from other games). Vehicles `vehicles.js`, weather/seasons/night
 `weather.js`, street detail (lamps, storefronts, fire escapes) `street_detail.js`, radio `radio.js`,

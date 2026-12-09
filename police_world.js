@@ -125,11 +125,13 @@ export function createPolice(o) {
 
   // ---- health, armour, cash
   function hurt(amount, why = '') {
+    if (o.godMode) return;
     if (amount <= 0 || health <= 0) return;
     const soak = Math.min(armor, amount * .6); armor -= soak; health = Math.max(0, health - (amount - soak)); hurtT = 0; flashT = .35;
     if (health <= 0) outcome('outcold', why);
   }
   function outcome(type, why) {
+    if (o.godMode) return;
     const fines = {busted: 60 + lastStars * 45, surrendered: 30 + lastStars * 25, outcold: 85};
     const fee = Math.min(cash, fines[type] || 0); cash -= fee; saveCash();
     const text = {busted: `BUSTED. Booked, fined $${fee}, and released with a stern look and a pamphlet.`,
