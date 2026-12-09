@@ -1607,9 +1607,22 @@ function offerAssets() {
   box.innerHTML = '<b style="color:#d1ed87">New Connor, cars and street props not downloaded yet.</b> You are seeing the old blocky character. ' +
     'They are free CC0 packs (Quaternius, Kenney, Poly Haven), saved on this computer once.<div id="ahProgress" style="margin:6px 0;opacity:.85"></div>' +
     '<button id="ahGo" style="font:inherit;font-weight:700;padding:6px 12px;border:0;border-radius:6px;background:#b3db7a;color:#17221a;cursor:pointer">Download now</button> ' +
-    '<button id="ahSkip" style="font:inherit;padding:6px 12px;border:0;border-radius:6px;background:#33424b;color:#e8eef0;cursor:pointer">Not now</button>';
+    '<button id="ahSkip" style="font:inherit;padding:6px 12px;border:0;border-radius:6px;background:#33424b;color:#e8eef0;cursor:pointer">Not now</button> ' +
+    '<button id="ahRestart" hidden style="font:inherit;padding:6px 12px;border:0;border-radius:6px;background:#d9a441;color:#1d1608;cursor:pointer">Restart download</button>';
   document.body.appendChild(box);
   $('ahSkip').onclick = () => box.remove();
+  // A download job runs in its own process and keeps the code it started with (it survives Studio
+  // restarts and updates). Restart = cancel it, wait until it stops, start a fresh one with current code.
+  $('ahRestart').onclick = async () => {
+    $('ahRestart').disabled = true; $('ahProgress').textContent = 'Stopping the old download (finished files are kept)…';
+    await fetch('/api/snapshot/control', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{"action":"cancel"}'}).catch(() => {});
+    for (let i = 0; i < 60; i++) {
+      const j = (await fetch('/api/job').then(r => r.json()).catch(() => ({}))).job || {};
+      if (!['starting', 'running', 'paused', 'waiting to retry'].includes(j.state)) break;
+      await new Promise(r => setTimeout(r, 1000));
+    }
+    $('ahRestart').disabled = false; $('ahRestart').hidden = true; $('ahGo').disabled = false; $('ahGo').click();
+  };
   $('ahGo').onclick = async () => {
     $('ahGo').disabled = true;
     try {
@@ -1623,6 +1636,7 @@ function offerAssets() {
         if (props.people) { $('ahProgress').textContent = 'Characters ready. Reloading (the rest keeps downloading in the background)…'; setTimeout(() => location.reload(), 800); return; }
         if (j.kind === 'materials' && j.state === 'complete') { $('ahProgress').textContent = 'Done. Reloading with the new Connor…'; setTimeout(() => location.reload(), 800); return; }
         if (j.state === 'failed') { $('ahProgress').textContent = 'Stopped: ' + (j.error || 'unknown error') + ' ' + (j.hint || ''); $('ahGo').disabled = false; return; }
+        if ((j.retries || 0) >= 3 && j.kind === 'materials') $('ahRestart').hidden = false;
         const file = j.url ? decodeURIComponent(String(j.url).split('/').pop()).slice(0, 60) : '';
         $('ahProgress').textContent = (j.phase || 'Starting') + (j.percent != null ? ' · ' + Number(j.percent).toFixed(0) + '%' : '') + (file ? ' · ' + file : '') +
           (j.retries ? ` · retries ${j.retries}` : '') + (j.error ? ` · ${j.error}` : '') + (j.hint ? ` (${j.hint})` : '') + (j.kind && j.kind !== 'materials' ? ' (waiting for another world job)' : '');
