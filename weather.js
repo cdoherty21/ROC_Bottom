@@ -94,7 +94,8 @@ export class Weather {
   set(settings) {
     this.season = settings.season === 'auto' || !settings.season ? calendarSeason() : settings.season;
     this.auto = settings.weather === 'auto';
-    if (!this.auto) this.kind = settings.weather; else if (!this.started) this.kind = pickWeather(this.season);
+    if (!this.auto) this.kind = SKIES[settings.weather] ? settings.weather : 'sun'; else if (!this.started) this.kind = pickWeather(this.season); // an unknown name (old or hand-edited setting) must not stop the game
+    if (!TIMES[settings.time]) settings = {...settings, time: 'day'};
     this.started = true; this.time = settings.time || 'day';
     this.apply();
   }

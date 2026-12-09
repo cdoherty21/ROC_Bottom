@@ -4,7 +4,7 @@ import math
 from shapely.geometry import LineString, Polygon, box, shape
 from shapely.ops import unary_union
 
-VERSION = 4  # 4: double yellow centre lines, dashed lane lines, stop bars
+VERSION = 5  # 4: double yellow centre lines, dashed lane lines, stop bars; 5: pedestrian areas (plazas) paved whole
 CLASSES = ('parking', 'sidewalk', 'road', 'yellow', 'white', 'bike', 'crosswalk')
 PATHS = {'footway', 'path', 'cycleway', 'pedestrian'}
 MAIN = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary'}
@@ -47,6 +47,13 @@ def generate(cid, features):
             geom = shape(f['geometry']) if f.get('geometry') else Polygon(points) if len(points) >= 3 else None
             if geom is not None and geom.geom_type in ('Polygon', 'MultiPolygon') and geom.is_valid:
                 layers['parking'].extend(polygons(geom.intersection(cell)))
+        # Pedestrian areas (highway=pedestrian/footway + area=yes, e.g. Liberty Pole Plaza) are paved squares: fill the
+        # whole ring at sidewalk level instead of drawing a 2 m path along its outline, which left the inside bare.
+        if hw in ('pedestrian', 'footway') and tags.get('area') == 'yes' and len(points) >= 4 and tuple(points[0]) == tuple(points[-1]):
+            square = Polygon(points).buffer(0)
+            if square.geom_type in ('Polygon', 'MultiPolygon'):
+                layers['sidewalk'].extend(polygons(square.intersection(cell)))
+            continue
         if f.get('kind') != 'road' or len(points) < 2 or hw in ('steps', 'construction', 'proposed'):
             continue
         line = LineString(points)

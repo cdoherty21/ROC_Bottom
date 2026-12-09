@@ -18,6 +18,19 @@ class StreetsTests(unittest.TestCase):
             self.assertTrue(any(x==edge for x,y in r['rings'][0]))
             self.assertGreater(Polygon(r['rings'][0], r['rings'][1:]).area, 100)
 
+    def test_pedestrian_area_is_paved_whole(self):
+        # Liberty Pole Plaza is mapped as highway=pedestrian + area=yes: the inside must be paved, not just a path
+        # along the outline; a road crossing it keeps its own surface.
+        ring = [[50, 50], [120, 50], [120, 110], [50, 110], [50, 50]]
+        square = {'kind': 'road', 'points': ring, 'tags': {'highway': 'pedestrian', 'area': 'yes', 'surface': 'concrete'}}
+        road = {'kind': 'road', 'points': [[30, 80], [140, 80]], 'tags': {'highway': 'residential', 'sidewalk': 'no', 'width': '6'}}
+        result = generate('256:0:0', [square, road])
+        from shapely.geometry import Point
+        walks = [Polygon(s['rings'][0], s['rings'][1:]) for s in result if s['kind'] == 'sidewalk']
+        self.assertTrue(any(w.covers(Point(85, 100)) for w in walks))   # middle of the square, away from the edge
+        self.assertFalse(any(w.covers(Point(85, 80)) for w in walks))   # the road stays road
+        self.assertGreater(sum(w.area for w in walks), 70 * 60 - 6 * 70 - 50)
+
     def test_intersection_and_explicit_sidewalk(self):
         a = {'kind':'road','points':[[20,100],[100,100],[180,100]],'tags':{'highway':'primary','sidewalk':'no'}}
         b = {'kind':'road','points':[[100,20],[100,100],[100,180]],'tags':{'highway':'primary','sidewalk':'no'}}
