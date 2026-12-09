@@ -184,11 +184,11 @@ const trackQ = (clip, name) => { const t = clip?.tracks.find(k => k.name === nam
 export class PistolPresenter {
   // parent: the scene; ground(x, y, z) -> walk height for a dropped magazine (game coordinates); sound(kind).
   constructor({parent, low = false, ground = null, sound = null} = {}) {
-    this.parent = parent; this.low = low; this.ground = ground; this.sound = sound;
-    this.model = buildPistol({low}); parent.add(this.model.group); this.model.group.visible = false;
+    this.parent = new THREE.Group(); this.parent.name = 'pistol'; parent.add(this.parent); this.low = low; this.ground = ground; this.sound = sound;
+    this.model = buildPistol({low}); this.parent.add(this.model.group); this.model.group.visible = false;
     this.state = new PistolState(); this.rig = null; this.p = {pitch: -.8, yaw: 0, roll: 0, reach: .84};
     this.G = {pos: new THREE.Vector3(), rot: new THREE.Quaternion()}; this.dropped = []; this.magIn = true; this.carried = false; this.racked = false;
-    const pm = new THREE.SpriteMaterial({map: this.model.puffTex, transparent: true, depthWrite: false}); this.puff = new THREE.Sprite(pm); this.puff.visible = false; parent.add(this.puff); this.puffT = 9;
+    const pm = new THREE.SpriteMaterial({map: this.model.puffTex, transparent: true, depthWrite: false}); this.puff = new THREE.Sprite(pm); this.puff.visible = false; this.parent.add(this.puff); this.puffT = 9;
     this.stance = null; this.muzzleWorld = new THREE.Vector3();
   }
   shot() { this.state.shot(); }

@@ -568,10 +568,10 @@ export function createOpenWorld(api) {
       const m = new THREE.Mesh(w.paint ? paintGeo : snowGeo, w.paint ? paintMats[color] : snowMat); m.position.copy(from); root.add(m);
       shots.push({m, v: dir.multiplyScalar(w.speed).add(new THREE.Vector3(0, w.paint ? .4 : 2.2, 0)), life: 4, paint: color, last: from.clone()});
     } else if (w.kind === 'hitscan') { // foam dart: instant, hits the first thing along the aim line
-      ray.set(from, dir); ray.far = w.range;
+      ray.set(from, dir); ray.far = w.range; ray.camera = camera;
       let best = null;
       for (const t of targets) { if (t.down > 0) continue; const c = new THREE.Vector3(t.x, groundAt(t.x, t.y) + 1.2, -t.y), d = ray.ray.distanceToPoint(c), along = c.clone().sub(from).dot(dir); if (d < .5 && along > 0 && along < w.range && (!best || along < best.d)) best = {t, d: along}; }
-      const hits = ray.intersectObjects(api.scene.children.filter(o => o !== root && o.visible && o.name !== 'life'), true);
+      const hits = ray.intersectObjects(api.scene.children.filter(o => o !== root && o.visible && o.name !== 'life' && o.name !== 'pistol'), true);
       const wall = hits.find(h => h.object.isMesh && !h.object.isInstancedMesh);
       let person = null; // the nearest pedestrian or officer on the line, at body height
       for (const t of [...traffic.peds.map(p => ({p, kind: 'ped'})), ...police.foot.map(f => ({p: f, kind: 'officer'}))]) {
