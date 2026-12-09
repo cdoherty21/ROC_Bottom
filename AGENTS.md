@@ -33,6 +33,8 @@ The owner can say "fix the Liberty Pole plaza" (or any spot) without giving came
    - Check Low for regressions and keep the build smooth on the owner's laptop.
 6. **Report honestly:** what you checked, the before/after paths, and what you could not verify.
 
+**Delivery (owner rule):** the owner reviews only through Studio's Update and restart, which pulls `main`. Push every finished, tested change to `main` (`git push origin <branch>:main`, verify with `git ls-remote`). Don't hold work on side branches waiting for review. Overwriting is acceptable, because git history allows rollback.
+
 A passing test, an unopened screenshot, or a Blender/other-renderer render is never visual approval.
 
 Environment art direction for all districts, terrain, seasons and props: [docs/ENVIRONMENT_BRIEF.md](docs/ENVIRONMENT_BRIEF.md).
