@@ -1628,6 +1628,7 @@ function loop(now) {
   if(!paused&&OW&&me.ready) OW.postUpdate(Math.min(sdt, .1));
   input?.end();
   camDt = dt; if (me.ready) placeCamera();
+  if (!paused && me.ready) OW?.dartPose(dt);
   if (me.ready) hydroFx.tick(dt, me, camera);
   if (me.ready && SHARED) sharedTick(dt, now);
   if(!renderer.shadowMap.autoUpdate&&me.ready&&(me.speed>.1||!me.grounded)&&now-lastShadow>140){renderer.shadowMap.needsUpdate=true;lastShadow=now;}
