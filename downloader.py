@@ -40,7 +40,7 @@ import subprocess
 import sys
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -452,7 +452,10 @@ class Partial:
     def _load(self):
         meta = read_json(self.meta_path, {}) or {}
         ident = self.identity()
-        same = meta and all(meta.get(k) == v for k, v in ident.items() if k != 'md5' or v)
+        # A checksum-pinned file is proven by its MD5 at the end, so CDN validators (which differ between
+        # edge servers for the same bytes) must not throw its progress away.
+        keys = ('url', 'size', 'md5') if self.md5 else tuple(ident)
+        same = meta and all(meta.get(k) == ident[k] for k in keys if k != 'md5' or ident[k])
         if not same:
             # Different file (new provider version, other mirror) or legacy partial without a sidecar.
             legacy_ok = (not meta and self.part.exists() and self.md5 and self.remote.size
@@ -522,6 +525,11 @@ def download(url, dest, *, md5=None, remote: Remote | None = None, policy: Polic
     ctl = _Control(control, progress, policy, status)
     if remote is None:
         remote = probe(url, policy, control, progress)
+    if md5 or _PINNED.search(url):
+        # Immutable content (MD5-pinned, or a URL at a fixed git commit): ignore ETag/Last-Modified. CDN
+        # edges report different validators for identical bytes, which looked like "the provider published a
+        # new version" and restarted the download forever. The MD5 (when known) still verifies the result.
+        remote = replace(remote, etag=None, last_modified=None)
     if dest.exists() and dest.stat().st_size == remote.size and (not md5 or hash_file(dest, 'md5') == md5.lower()):
         status.done = status.total = remote.size
         status.phase = 'already downloaded'
@@ -651,6 +659,7 @@ def _method_available(method):
 # ---------------------------------------------------------------------------
 # method 1: Python ranged requests
 
+_PINNED = re.compile(r'/[0-9a-f]{40}/')
 _RANGE = re.compile(r'bytes (\d+)-(\d+)/(\d+|\*)')
 
 

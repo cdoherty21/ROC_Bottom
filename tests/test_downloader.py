@@ -144,7 +144,8 @@ class DownloaderTests(unittest.TestCase):
         ranges = [r for r, _, _ in self.server.requests]
         self.assertTrue(all(r and r.startswith('bytes=') for r in ranges), ranges)
         self.assertGreater(len(ranges), 2)  # bounded blocks, not one long response
-        self.assertTrue(all(ir == '"v1"' for _, ir, _ in self.server.requests))
+        # MD5-pinned: no If-Range (CDN validators vary by edge); the MD5 verifies the bytes instead.
+        self.assertTrue(all(ir is None for _, ir, _ in self.server.requests))
         self.assertEqual(statuses[-1]['percent'], 100.0)
 
     def test_retries_dropped_connection_503_and_stall(self):
@@ -192,9 +193,21 @@ class DownloaderTests(unittest.TestCase):
 
     def test_if_range_mismatch_mid_download_raises_source_changed(self):
         remote = downloader.probe(self.url, fast_policy())
-        self.server.etag = '"v2"'  # file replaced after HEAD
+        self.server.etag = '"v2"'  # file replaced after HEAD (no checksum known, so validators decide)
         with self.assertRaises(downloader.SourceChanged):
-            downloader.download(self.url, self.dest, md5=MD5, remote=remote, policy=fast_policy())
+            downloader.download(self.url, self.dest, remote=remote, policy=fast_policy())
+
+    def test_pinned_file_survives_cdn_etag_changes(self):
+        # CDN edges report different ETags for identical bytes. With an MD5 the partial is kept and resumed.
+        with self.assertRaises(KeyboardInterrupt):
+            downloader.download(self.url, self.dest, md5=MD5, policy=fast_policy(),
+                                progress=lambda s: (_ for _ in ()).throw(KeyboardInterrupt) if s.done > 600_000 else None)
+        self.server.etag = '"edge-2"'
+        self.server.requests.clear()
+        downloader.download(self.url, self.dest, md5=MD5, policy=fast_policy())
+        self.assertEqual(self.dest.read_bytes(), DATA)
+        ranges = [r[0] for r in self.server.requests if r[0]]
+        self.assertTrue(ranges and not ranges[0].startswith('bytes=0-'), ranges)
 
     def test_ignored_range_resumes_via_other_method_or_retries(self):
         with self.assertRaises(KeyboardInterrupt):
