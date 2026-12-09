@@ -1,85 +1,135 @@
 'use strict';
-// Planning-area map styled after the GTC "Rochester Metropolitan Planning Area" reference:
-// towns white, cities and villages dark yellow, county lines black, Lake Ontario blue, outside beige.
+// Shared offline cartography: gameplay, the HUD and ROC Studio use the same road hierarchy.
+const MAP_COLOR = Object.freeze({outside:'#111a20', land:'#233238', city:'#2b3d42',
+  water:'#173a51', shore:'#40758b', roof:'#43575c', roofEdge:'#92a6a5',
+  local:'#839692', arterial:'#bbcdc0', main:'#e0d6b2', highway:'#f0c67b', route:'#bd9aff', focus:'#c9ee87'});
+
+class MapViewport {
+  static level(scale) { return scale < .040 ? 0 : scale < .23 ? 1 : scale < .46 ? 2 : 3; }
+  constructor(redraw, failure=()=>{}) {
+    this.redraw=redraw; this.failure=failure; this.roads=[]; this.buildings=[]; this.key='';
+  }
+  update(snapshot,bounds,scale) {
+    if(!snapshot || !bounds.every(Number.isFinite) || bounds[2]<=bounds[0] || bounds[3]<=bounds[1]) return;
+    const level=MapViewport.level(scale), key=snapshot+':'+level;
+    if(this.snapshot!==snapshot){this.snapshot=snapshot;this.roads=[];this.buildings=[];this.key='';}
+    const covers=(box)=>box&&bounds.every((v,i)=>i<2?v>=box[i]:v<=box[i]);
+    if(this.key===key&&covers(this.bounds)) { clearTimeout(this.timer);this.controller?.abort();this.pendingKey='';return; }
+    if(this.pendingKey===key && covers(this.pendingBounds)){clearTimeout(this.timer);return;}
+    this.controller?.abort();this.pendingKey='';clearTimeout(this.timer);
+    this.timer=setTimeout(async()=>{
+      const dx=(bounds[2]-bounds[0])*.18,dy=(bounds[3]-bounds[1])*.18;
+      const padded=bounds.map((v,i)=>Math.max(-1e7,Math.min(1e7,v+(i<2?-1:1)*(i%2?dy:dx))));
+      this.controller?.abort();const controller=new AbortController();this.controller=controller;
+      this.pendingKey=key;this.pendingBounds=padded;
+      const query=new URLSearchParams({snapshot, bounds:JSON.stringify(padded),major:level<=1?'1':'0',detail:level===3?'1':'0'});
+      try {
+        const r=await fetch('/api/gps/map?'+query,{signal:controller.signal}), d=await r.json();
+        if(controller.signal.aborted||this.snapshot!==snapshot)return;
+        if(!r.ok)throw Error(d.error||'Road data unavailable');
+        this.key=key;this.bounds=padded;this.roads=d.roads;this.buildings=d.buildings;this.redraw();
+      } catch(err) { if(!controller.signal.aborted&&this.snapshot===snapshot)this.failure(err); }
+      finally { if(this.controller===controller){this.pendingKey='';this.pendingBounds=null;} }
+    },85);
+  }
+}
+
 class RegionMap {
   constructor(data) {
-    this.data = data;
-    const prep = items => (items || []).map(it => ({...it, boxes: it.polygons.map(p => RegionMap.box(p[0]))}));
-    this.towns = prep(data.towns); this.centers = prep(data.centers); this.water = prep(data.water); this.counties = prep(data.counties);
+    this.data=data;
+    const prep=items=>(items||[]).map(it=>({...it,boxes:it.polygons.map(p=>RegionMap.box(p[0]))}));
+    this.towns=prep(data.towns);this.centers=prep(data.centers);this.water=prep(data.water);
   }
-  static box(ring) { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (const [x, y] of ring) { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); } return [a, b, c, d]; }
-  static inside(x, y, ring) { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i], b = ring[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
-  static hit(items, x, y) {
-    for (const it of items) for (let k = 0; k < it.polygons.length; k++) {
-      const [a, b, c, d] = it.boxes[k], poly = it.polygons[k];
-      if (x >= a && x <= c && y >= b && y <= d && RegionMap.inside(x, y, poly[0]) && !poly.slice(1).some(r => RegionMap.inside(x, y, r))) return it;
-    }
-    return null;
+  static box(ring) { let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity;for(const [x,y] of ring){a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y);}return [a,b,c,d]; }
+  static inside(x,y,ring) {let c=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c;}return c;}
+  static hit(items,x,y) {
+    for(const it of items)for(let k=0;k<it.polygons.length;k++){
+      const [a,b,c,d]=it.boxes[k],poly=it.polygons[k];
+      if(x>=a&&x<=c&&y>=b&&y<=d&&RegionMap.inside(x,y,poly[0])&&!poly.slice(1).some(r=>RegionMap.inside(x,y,r)))return it;
+    }return null;
   }
-  locate(x, y) { const t = RegionMap.hit(this.towns, x, y), c = RegionMap.hit(this.centers, x, y); return {town: t?.label || null, center: c?.label || null, county: t?.county || null}; }
-  describe(x, y) { const l = this.locate(x, y); if (!l.town) return 'Outside the planning area'; return l.center && l.center !== l.town ? `${RegionMap.title(l.center)} · ${RegionMap.title(l.town)}` : RegionMap.title(l.town); }
-  static title(label) { const m = /^(.*) (city|town|village)$/.exec(label || ''); return m ? `${m[2][0].toUpperCase() + m[2].slice(1)} of ${m[1]}` : label; }
-  // project: world [x,y] -> canvas [px,py]; scale: canvas pixels per metre (for line widths and label culling)
-  draw(ctx, w, h, project, scale, opts = {}) {
-    const fillItems = (items, fill, stroke, lw) => {
-      for (const it of items) for (const poly of it.polygons) {
-        ctx.beginPath();
-        for (const ring of poly) ring.forEach((p, i) => { const q = project(p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); });
-        if (fill) { ctx.fillStyle = fill; ctx.fill('evenodd'); }
-        if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
-      }
-    };
+  locate(x,y) {const t=RegionMap.hit(this.towns,x,y),c=RegionMap.hit(this.centers,x,y);return {town:t?.label||null,center:c?.label||null,county:t?.county||null};}
+  describe(x,y) {const l=this.locate(x,y);if(!l.town)return 'Outside the planning area';return l.center&&l.center!==l.town?`${RegionMap.title(l.center)} · ${RegionMap.title(l.town)}`:RegionMap.title(l.town);}
+  static title(label) {const m=/^(.*) (city|town|village)$/.exec(label||'');return m?`${m[2][0].toUpperCase()+m[2].slice(1)} of ${m[1]}`:label;}
+  static fit(bounds,w,h,padding=20) {
+    if(!bounds||w<=padding*2||h<=padding*2)return null;
+    const [a,b,c,d]=bounds;
+    return {center:[(a+c)/2,(b+d)/2],scale:Math.min((w-2*padding)/Math.max(1,c-a),(h-2*padding)/Math.max(1,d-b))};
+  }
+  static roadClass(highway='') {
+    const k=highway.replace(/_link$/,'');
+    return k==='motorway'||k==='trunk'?3:k==='primary'||k==='secondary'?2:k==='tertiary'?1:0;
+  }
+  static roadWidth(tier,scale) {const t=Math.max(0,Math.min(1,(Math.log2(scale)+7)/7));return [.66+1.05*t, .9+1.5*t,1.25+2.5*t,1.9+3.2*t][tier];}
+  static path(ctx,points,project,close=false) {points.forEach((p,i)=>i?ctx.lineTo(...project(p)):ctx.moveTo(...project(p)));if(close)ctx.closePath();}
+  static chrome(ctx,w,h,scale,top=16) {
+    if(w<220||h<130)return;
     ctx.save();
-    ctx.fillStyle = '#f4e3bd'; ctx.fillRect(0, 0, w, h);
-    fillItems(this.water.filter(x => /Ontario/.test(x.name)), '#75d3f2', null);
-    fillItems(this.towns, '#fbfaf4', '#8f969b', Math.max(0.6, Math.min(1.5, scale * 300)));
-    fillItems(this.water.filter(x => !/Ontario/.test(x.name)), '#75d3f2', null);
-    fillItems(this.centers, '#f1c065', '#6f4c0e', 1.8); // dark-yellow centres with a clear outline, as on the reference map
-    fillItems(this.counties, null, '#151515', Math.max(1.5, Math.min(3, scale * 600)));
-    if (opts.roads) {
-      for (const f of opts.roads) {
-        if (f.points.length < 2) continue;
-        const major = ['motorway', 'trunk', 'primary', 'secondary'].includes(f.tags?.highway);
-        ctx.beginPath(); f.points.forEach((p, i) => { const q = project(p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); });
-        ctx.strokeStyle = major ? '#9b8f7a' : '#b9b2a4'; ctx.lineWidth = major ? 2 : 1; ctx.stroke();
-      }
+    const x=w-29,y=top+15;ctx.fillStyle='#101a21';ctx.beginPath();ctx.arc(x,y,17,0,2*Math.PI);ctx.fill();
+    ctx.fillStyle='#f1f4ef';ctx.beginPath();ctx.moveTo(x,y-9);ctx.lineTo(x-4,y+3);ctx.lineTo(x,y);ctx.lineTo(x+4,y+3);ctx.closePath();ctx.fill();
+    ctx.textAlign='center';ctx.font='700 9px system-ui';ctx.fillText('N',x,y+12);
+    const maxMeters=89/scale,pow=10**Math.floor(Math.log10(maxMeters)),meters=(maxMeters/pow>=5?5:maxMeters/pow>=2?2:1)*pow,s=meters*scale,b=h-22,end=w-13,left=end-s;
+    ctx.fillStyle='#101a21';ctx.fillRect(left-9,b-14,s+16,27);
+    ctx.textAlign='left';ctx.font='600 10px system-ui';ctx.fillStyle='#eef4ee';ctx.fillText(meters>=1000?meters/1000+' km':meters+' m',left,b-3);
+    ctx.strokeStyle='#eef4ee';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(left,b+2);ctx.lineTo(left,b+6);ctx.lineTo(end,b+6);ctx.lineTo(end,b+2);ctx.stroke();ctx.restore();
+  }
+  draw(ctx,w,h,project,scale,opts={}) {
+    const fillItems=(items,fill,stroke)=>{
+      if(!items.length)return;ctx.beginPath();
+      for(const it of items)for(const poly of it.polygons)for(const ring of poly)RegionMap.path(ctx,ring,project,true);
+      ctx.fillStyle=fill;ctx.fill('evenodd');
+      if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke();}
+    };
+    ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+    ctx.fillStyle=MAP_COLOR.outside;ctx.fillRect(0,0,w,h);
+    fillItems(this.water.filter(i=>/Ontario/i.test(i.name)),MAP_COLOR.water);
+    fillItems(this.towns,MAP_COLOR.land);
+    fillItems(this.centers,MAP_COLOR.city);
+    fillItems(this.water.filter(i=>!/Ontario/i.test(i.name)),MAP_COLOR.water,MAP_COLOR.shore);
+    if(MapViewport.level(scale)===3&&opts.buildings?.length){
+      ctx.beginPath();for(const polygon of opts.buildings)for(const ring of polygon)RegionMap.path(ctx,ring,project,true);
+      ctx.fillStyle=MAP_COLOR.roof;ctx.fill('evenodd');ctx.strokeStyle=MAP_COLOR.roofEdge;ctx.lineWidth=.66;ctx.stroke();
     }
-    if (opts.labels !== false) {
-      // Priority order like the reference map: counties, then cities/villages, then towns; skip labels that would overlap.
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      const placed = [];
-      const label = (name, at, font, color) => {
-        const [px, py0] = project(at); if (px < -40 || py0 < -10 || px > w + 40 || py0 > h + 10) return;
-        ctx.font = font; const tw = ctx.measureText(name).width + 6, th = parseInt(font.match(/(\d+)px/)[1], 10) + 4;
-        let py = null, px1 = px, box = null;
-        for (const [dx, dy] of [[0, 0], [0, th], [0, -th], [0, 2 * th], [tw * 0.6, 0], [-tw * 0.6, 0], [tw * 0.5, th], [-tw * 0.5, -th]]) { // nudge before giving up
-          const b2 = [px + dx - tw / 2, py0 + dy - th / 2, px + dx + tw / 2, py0 + dy + th / 2];
-          if (!placed.some(b => b2[0] < b[2] && b2[2] > b[0] && b2[1] < b[3] && b2[3] > b[1])) { py = py0 + dy; px1 = px + dx; box = b2; break; }
-        }
-        if (box === null) return;
-        placed.push(box); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.strokeText(name, px1, py); ctx.fillStyle = color; ctx.fillText(name, px1, py);
+    const buckets=[[],[],[],[]];
+    for(const f of opts.roads||[]){if(!f.points||f.points.length<2)continue;const tier=RegionMap.roadClass(f.tags?.highway);if(scale<.040&&tier===0)continue;buckets[tier].push(f);}
+    buckets.forEach((group,tier)=>{
+      if(!group.length)return;ctx.beginPath();for(const f of group)RegionMap.path(ctx,f.points,project);
+      ctx.strokeStyle=[MAP_COLOR.local,MAP_COLOR.arterial,MAP_COLOR.main,MAP_COLOR.highway][tier];
+      ctx.lineWidth=RegionMap.roadWidth(tier,scale);ctx.globalAlpha=tier===0?.55:tier===1?.82:1;ctx.stroke();
+    });ctx.globalAlpha=1;
+    if(opts.labels!==false){
+      ctx.textAlign='center';ctx.textBaseline='middle';const placed=[];
+      const label=(name,at,size,weight,color,pad=10)=>{
+        const [x,y]=project(at);if(x<0||y<0||x>w||y>h)return false;
+        ctx.font=`${weight} ${size}px system-ui,sans-serif`;const a=ctx.measureText(name).width/2+pad,b=size/2+4;
+        const box=[x-a,y-b,x+a,y+b];if(placed.some(p=>p[0]<box[2]&&p[2]>box[0]&&p[1]<box[3]&&p[3]>box[1]))return false;
+        placed.push(box);ctx.strokeStyle='#142227';ctx.lineWidth=3;ctx.strokeText(name,x,y);ctx.fillStyle=color;ctx.fillText(name,x,y);return true;
       };
-      if(opts.countyLabels) for(const it of this.water) if(it.name&&/Ontario/.test(it.name)){const box=it.boxes[0];label(it.name,[(box[0]+box[2])/2,(box[1]+box[3])/2],'italic 600 14px system-ui,sans-serif','#286e91');}
-      if (opts.countyLabels) for (const it of this.counties) {
-        const t = this.towns.filter(x => x.county === it.name); if (!t.length) continue;
-        const inner = t.reduce((best, x) => x.area_km2 > best.area_km2 ? x : best); // largest town keeps the county name inside the county
-        label(it.name.toUpperCase(), [inner.label_at[0], inner.label_at[1] - 30 / scale], '800 17px system-ui,sans-serif', '#111');
+      for(const it of this.water)if(/Ontario/.test(it.name)){
+        const [x,y,X,Y]=it.boxes[0];label(it.name.toUpperCase(),[(x+X)/2,y+(Y-y)*.45],11,650,'#92c8e2');
       }
-      // Priority: cities, then every town name (the user's main reference), then villages, which nudge aside.
-      const centerLabel = it => label(it.name, [it.label_at[0], it.label_at[1] + 500 * (scale < 1 / 60 ? 1 : 0)], 'italic 700 12px system-ui,sans-serif', '#4b3409');
-      const showCenters = scale > 1 / 120 || opts.centerLabels;
-      if (showCenters) for (const it of this.centers) if (it.kind === 'city') centerLabel(it);
-      if (scale > 1 / 180 || opts.townLabels) for (const it of this.towns) if (it.kind !== 'city') label(it.name, it.label_at, '700 13px system-ui,sans-serif', '#1d1d1d');
-      if (showCenters) for (const it of this.centers) if (it.kind !== 'city') centerLabel(it);
+      if(scale<.22){
+        for(const it of this.centers)if(it.kind==='city')label(it.name.toUpperCase(),it.label_at,14,800,'#fff1cf');
+        const displayed=new Set();
+        if(opts.centerLabels||scale>1/110)for(const it of this.centers)if(it.kind!=='city'&&label(it.name,it.label_at,10,700,'#edf3e7'))displayed.add(it.name);
+        if(opts.townLabels||scale>1/165)for(const it of this.towns)if(it.kind!=='city'&&!displayed.has(it.name))label(it.name,it.label_at,10,550,'#bbccca');
+      }
+      if(opts.streetLabels&&scale>=.11){
+        const seen=new Set();
+        for(const bucket of [...buckets].reverse())for(const f of bucket){
+          if(!f.name||seen.has(f.name))continue;
+          const [a,b]=f.points,len=Math.hypot(a[0]-b[0],a[1]-b[1])*scale;if(len<21)continue;
+          if(label(f.name,[(a[0]+b[0])/2,(a[1]+b[1])/2],10,600,'#e1ede8',6))seen.add(f.name);
+          if(seen.size>=46)break;
+        }
+      }
     }
-    if (opts.player) {
-      const [px, py] = project([opts.player.x, opts.player.y]), a = opts.player.heading || 0;
-      ctx.translate(px, py); ctx.rotate(-a); ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(-6, 6); ctx.lineTo(-3, 0); ctx.lineTo(-6, -6); ctx.closePath();
-      ctx.fillStyle = '#d6332b'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+    if(opts.player){
+      const [x,y]=project([opts.player.x,opts.player.y]),a=opts.player.heading||0;
+      ctx.translate(x,y);ctx.rotate(-a);ctx.beginPath();ctx.moveTo(9,0);ctx.lineTo(-6,6);ctx.lineTo(-3,0);ctx.lineTo(-6,-6);ctx.closePath();ctx.fillStyle='#dc634d';ctx.fill();ctx.strokeStyle='#ffede3';ctx.lineWidth=1.5;ctx.stroke();
     }
     ctx.restore();
   }
 }
-if (typeof module !== 'undefined') module.exports = RegionMap;
-if (typeof window !== 'undefined') window.RegionMap = RegionMap;
-
+if(typeof module!=='undefined') { module.exports=RegionMap;module.exports.MapViewport=MapViewport;module.exports.colors=MAP_COLOR; }
+if(typeof window!=='undefined')window.RegionMap=RegionMap;

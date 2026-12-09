@@ -13,6 +13,8 @@ async function snapshotPost(route,body={}){
 }
 
 let regionMap=null,lastOutdated=null;
+const mapViewport=new MapViewport(()=>draw());
+const emptyRegionMap=new RegionMap({});
 const FOCUS_RADIUS=160; // metres; workspace framing, not a verified reconstruction boundary
 function fullWorld(){return developmentEditing||el('workspace-full').checked;}
 function focusChunks(world,spawn,radius=FOCUS_RADIUS){
@@ -93,9 +95,20 @@ function developmentPointerUp(e){
 function developmentPointerCancel(){developmentDrag=null;draw();}
 function drawDevelopment(){
   if(!snapshotData?.world)return;
-  const ids=developmentEditing?[...developmentDraft]:development?.active?.chunks||[];
-  ctx.save();ctx.strokeStyle='#b3db7a';ctx.lineWidth=2;ctx.fillStyle='rgba(179,219,122,.20)';
-  for(const id of ids){const [size,x,y]=id.split(':').map(Number),a=screen([x*size,(y+1)*size]),b=screen([(x+1)*size,y*size]);ctx.fillRect(a[0],a[1],Math.max(2,b[0]-a[0]),Math.max(2,b[1]-a[1]));ctx.strokeRect(a[0],a[1],Math.max(2,b[0]-a[0]),Math.max(2,b[1]-a[1]));}
+  const ids=developmentEditing?[...developmentDraft]:(development?.active?.chunks||activeChunks(snapshotData.world,snapshotData.spawn3d).map(c=>c.id));
+  ctx.save();ctx.strokeStyle=MAP_COLOR.focus;ctx.lineWidth=1.75;ctx.fillStyle='rgba(201,238,135,.13)';
+  if(ids.length&&zoom*Number(ids[0].split(':')[0])<5){
+    const coords=ids.map(id=>id.split(':').map(Number)),n=coords.length;
+    const p=screen([coords.reduce((s,[size,x])=>s+size*(x+.5),0)/n,coords.reduce((s,[size,x,y])=>s+size*(y+.5),0)/n]);
+    ctx.beginPath();ctx.arc(...p,6,0,2*Math.PI);ctx.fill();ctx.stroke();
+    ctx.font='650 11px system-ui';ctx.fillStyle=MAP_COLOR.focus;ctx.fillText(development?.active?.name||'Development area',p[0]+11,p[1]-8);
+  }else{
+    const cells=new Set(ids),edge=(size,x,y,dx,dy,a,b)=>{if(!cells.has(`${size}:${x+dx}:${y+dy}`)){ctx.moveTo(...a);ctx.lineTo(...b);}};
+    ctx.beginPath();
+    for(const id of ids){const [size,x,y]=id.split(':').map(Number),a=screen([x*size,(y+1)*size]),b=screen([(x+1)*size,y*size]);ctx.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);
+      edge(size,x,y,0,1,a,[b[0],a[1]]);edge(size,x,y,0,-1,[a[0],b[1]],b);edge(size,x,y,-1,0,a,[a[0],b[1]]);edge(size,x,y,1,0,[b[0],a[1]],b);
+    }ctx.stroke();
+  }
   if(developmentDrag){const a=screen(developmentDrag.a),b=screen(developmentDrag.b);ctx.strokeStyle='#fff';ctx.lineWidth=1.5;
     if(developmentDrag.mode==='circle'){ctx.beginPath();ctx.arc(a[0],a[1],Math.hypot(b[0]-a[0],b[1]-a[1]),0,Math.PI*2);ctx.stroke();}
     else ctx.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);}
@@ -121,10 +134,10 @@ el('development-save').onclick=async()=>{
 };
 let regionsTried=0;
 async function loadRegions(){
-  if(!fullWorld()||regionMap||Date.now()-regionsTried<30000)return;regionsTried=Date.now();
+  if(!snapshotData?.world||regionMap||Date.now()-regionsTried<30000)return;regionsTried=Date.now();
   const note=el('map-note');
   try{const r=await fetch('/api/world-regions');const body=await r.json().catch(()=>({}));
-    if(r.ok&&typeof RegionMap!=='undefined'){regionMap=new RegionMap(body);note.hidden=true;el('map-legend').hidden=false;if(fullWorld()&&snapshotData?.world)fitSnapshot();else draw();return;}
+    if(r.ok&&typeof RegionMap!=='undefined'){regionMap=new RegionMap(body);note.hidden=true;el('map-legend').hidden=false;if(fullWorld()&&zoom<.04)fitSnapshot();else draw();return;}
     note.textContent='Town map not loaded: '+(body.error||('HTTP '+r.status))+' Retrying every 30 seconds.';note.hidden=false;
   }catch(e){note.textContent='Town map not loaded: '+e.message;note.hidden=false;}
 }
@@ -137,34 +150,25 @@ canvas.addEventListener('mousemove',e=>{const tip=el('map-tip');if(!fullWorld()|
   tip.style.left=(e.clientX-r.left+14)+'px';tip.style.top=(e.clientY-r.top+14)+'px';tip.hidden=false;});
 canvas.addEventListener('mouseleave',()=>{el('map-tip').hidden=true;});
 function drawChunks(){
-  if(!snapshotData?.world)return;
+  if(!snapshotData?.world||!width||!height)return;
   const m=snapshotData.world;ctx.save();
-  const grid=el('chunk-overlay').checked,wide=fullWorld(),overview=wide&&regionMap;
-  const visible=wide?m.chunks:activeChunks(m,snapshotData.spawn3d);
-  // Overview styled like the GTC planning-area reference map; individual 256 m chunks only once they are big enough to see.
-  if(overview)regionMap.draw(ctx,width,height,p=>screen(p),zoom,{countyLabels:zoom<0.03,centerLabels:true,townLabels:true});
+  const center=[-ox/zoom,oy/zoom],half=[width/(2*zoom),height/(2*zoom)];
+  const bounds=[center[0]-half[0],center[1]-half[1],center[0]+half[0],center[1]+half[1]];
+  mapViewport.update(m.id,bounds,zoom);
+  (regionMap||emptyRegionMap).draw(ctx,width,height,screen,zoom,{roads:mapViewport.roads,buildings:mapViewport.buildings,centerLabels:true,townLabels:true,streetLabels:true});
   const cellPx=m.size*zoom;
-  if(!overview||cellPx>=6)for(const c of visible){
-    const a=screen([c.x*m.size,(c.y+1)*m.size]),b=screen([(c.x+1)*m.size,c.y*m.size]);
-    if(b[0]<0||a[0]>width||b[1]<0||a[1]>height)continue;
-    if(overview){if(c.id===selectedChunk){ctx.fillStyle='rgba(240,206,112,0.55)';ctx.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);}
-      if(grid){ctx.strokeStyle=c.count?'rgba(60,90,80,0.35)':'rgba(60,90,80,0.12)';ctx.lineWidth=.6;ctx.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);}continue;}
-    ctx.fillStyle=c.id===selectedChunk?'#f0ce70':c.count?'#547c6a':'#33484a';ctx.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);
-    if(grid&&b[0]-a[0]>3){ctx.strokeStyle='#111b20';ctx.lineWidth=.6;ctx.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);}
+  if(el('chunk-overlay').checked&&cellPx>=14){
+    ctx.beginPath();ctx.strokeStyle='rgba(181,218,210,.24)';ctx.lineWidth=.65;
+    for(let x=Math.ceil(bounds[0]/m.size)*m.size;x<bounds[2];x+=m.size){const p=screen([x,0]);ctx.moveTo(p[0],0);ctx.lineTo(p[0],height);}
+    for(let y=Math.ceil(bounds[1]/m.size)*m.size;y<bounds[3];y+=m.size){const p=screen([0,y]);ctx.moveTo(0,p[1]);ctx.lineTo(width,p[1]);}
+    ctx.stroke();
   }
-  if(overview&&selectedChunk&&cellPx<6){const [size,x,y]=selectedChunk.split(':').map(Number),a=screen([x*size,(y+1)*size]);ctx.strokeStyle='#d6332b';ctx.lineWidth=2;ctx.strokeRect(a[0]-4,a[1]-4,8,8);}
-  if(zoom>=.08)for(const f of selectedFeatures){
-    const points=f.points.map(p=>screen(p));
-    if(f.kind==='building'){polygon(points,'#c0c8ae','#27382e');}
-    else if(points.length>1){path(points);ctx.strokeStyle=f.kind==='road'?'#ccd0ca':f.kind==='water'?'#619eb6':'#6e9b75';ctx.lineWidth=Math.max(1,zoom*3);ctx.stroke();}
+  if(selectedChunk){
+    const [size,x,y]=selectedChunk.split(':').map(Number),a=screen([x*size,(y+1)*size]),b=screen([(x+1)*size,y*size]);
+    ctx.strokeStyle='#70d5ec';ctx.lineWidth=1.5;ctx.strokeRect(a[0],a[1],Math.max(3,b[0]-a[0]),Math.max(3,b[1]-a[1]));
   }
   if(el('reference-overlay').checked&&zoom>.08){ctx.strokeStyle='#48d5e8';ctx.lineWidth=1.2;for(const f of stateFeatures)for(const ring of f.rings){path(ring.map(p=>screen(p)));ctx.closePath();ctx.stroke();}}
-  if(!wide&&development?.active?.mode!=='custom'&&Array.isArray(snapshotData.spawn3d)){
-    const [x,y]=snapshotData.spawn3d,r=FOCUS_RADIUS,a=screen([x-r,y+r]),b=screen([x+r,y-r]),p=screen([x,y]);
-    ctx.strokeStyle='#b3db7a';ctx.lineWidth=2;ctx.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);
-    ctx.beginPath();ctx.arc(p[0],p[1],6,0,Math.PI*2);ctx.fillStyle='#b3db7a';ctx.fill();ctx.strokeStyle='#111922';ctx.stroke();
-    ctx.font='bold 12px system-ui';ctx.fillStyle='#e4e9ed';ctx.fillText('Liberty Pole · Spawn',p[0]+12,p[1]-10);
-  }
+  RegionMap.chrome(ctx,width,height,zoom,Math.max(62,height-79));
   ctx.restore();
 }
 const originalDraw=draw;draw=function(){originalDraw();drawChunks();drawDevelopment();};
@@ -175,7 +179,7 @@ function fitWorld(){
   let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity;
   if(regionMap?.data?.bounds)[a,b,c,d]=regionMap.data.bounds;
   else for(const t of m.chunks){a=Math.min(a,t.x*m.size);b=Math.min(b,t.y*m.size);c=Math.max(c,(t.x+1)*m.size);d=Math.max(d,(t.y+1)*m.size);}
-  zoom=Math.min((width-30)/(c-a),(height-30)/(d-b));ox=-(a+c)/2*zoom;oy=(b+d)/2*zoom;el('empty').hidden=true;draw();
+  const fit=RegionMap.fit([a,b,c,d],width,height,18);if(!fit)return;zoom=fit.scale;ox=-fit.center[0]*zoom;oy=fit.center[1]*zoom;el('empty').hidden=true;draw();
 }
 
 function fitFocus(){
@@ -408,4 +412,3 @@ el('update-apply').onclick=el('update-btn').onclick=applyUpdate;
 checkUpdates(true);setInterval(()=>checkUpdates(false),15*60*1000);
 refreshSnapshot();loadRegions();
 if(typeof module!=='undefined')module.exports={describeJob,fmtBytes,fmtDuration,describeUpdate,describeTools,describeExport,focusChunks,groupedExportAreas};
-

@@ -5,6 +5,14 @@ def road(points,name='Test Road',**tags):
     return {'points':points,'name':name,'tags':{'highway':'residential',**tags}}
 
 class GPSTests(unittest.TestCase):
+    def test_overview_cap_keeps_highways(self):
+        g=RoadGraph([{'points':[[0,i],[10,i]],'tags':{'highway':'tertiary'}} for i in range(30)]+
+                        [{'points':[[0,40],[10,40]],'tags':{'highway':'motorway'}}])
+        roads=g.map((-2,-2,12,42),True,limit=4)
+        self.assertEqual(len(roads),4)
+        self.assertEqual(roads[0]['tags']['highway'],'motorway')
+        self.assertTrue(any(r['points'][0][1]>=12 for r in roads[1:]))
+
     def test_route_follows_segments_and_snap(self):
         graph=RoadGraph([road([(0,0),(100,0),(100,100)]),road([(100,100),(200,100)],'Main Street')])
         route=graph.route((20,3),(180,103))
@@ -21,6 +29,14 @@ class GPSTests(unittest.TestCase):
         graph=RoadGraph([road([(0,0),(100,0)]),road([(100,0),(200,0)],access='private'),road([(200,0),(300,0)])])
         with self.assertRaises(ValueError):graph.route((20,0),(280,0))
         with self.assertRaises(ValueError):graph.route((20,0),(30000,0))
+    def test_overview_retains_primary_route_as_a_continuous_way(self):
+        g=RoadGraph([road([[0,0],[400,1],[600,2],[850,0]],highway='primary'),
+                     road([[0,50],[850,50]],highway='motorway_link')])
+        roads=g.overview((-4,-5,900,70))
+        self.assertEqual(len(roads),1)
+        self.assertEqual(roads[0]['tags']['highway'],'primary')
+        self.assertEqual(roads[0]['points'],[(0,0),(850,0)])
+
     def test_coverage(self):
         graph=RoadGraph([road([(0,0),(100,0),(200,0)])],covered=lambda p:p[0]<=100)
         self.assertEqual(len(graph.edges),1)
