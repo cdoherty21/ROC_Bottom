@@ -489,6 +489,59 @@ function decodeTerrain(d) {
   for (let i = 0; i < cm.length; i++) h[i] = cm[i] / 100;
   return {x0: d.origin[0], y0: d.origin[1], grid: d.grid, n: d.n, h};
 }
+// The 2 m LiDAR ground keeps lumps where buildings, cars and planters were filtered out of the point cloud;
+// the aerial photo stretched over them made flat lots and plazas look rough. A 3x3 median removes single-cell
+// spikes, then an edge-preserving average (weights fall off with height difference) evens out gentle lumps
+// while gorge walls, embankments and carved river beds keep their steps. Chunk border rows are left as they
+// are and the effect fades in over three cells, so neighbouring chunks still meet exactly.
+function smoothTerrain(t, hydro) {
+  if (!t) return;
+  const n = t.n, H = t.h, wet = hydro?.wet && hydro.n === n ? hydro.bed : null, SIG = .45, FADE = 3;
+  const fade = new Float32Array(n * n);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const k = j * n + i; if (wet && wet[k] === wet[k]) continue;
+    fade[k] = Math.min(1, Math.min(i, j, n - 1 - i, n - 1 - j) / FADE);
+  }
+  let src = Float32Array.from(H), dst = new Float32Array(n * n), w9 = new Float32Array(9);
+  for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) {
+    const k = j * n + i; if (!fade[k]) { dst[k] = src[k]; continue; }
+    let c = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) w9[c++] = src[k + b * n + a];
+    w9.sort(); const m = w9[4];
+    // Only clip spikes that stand out from the neighbourhood; real slopes have the median near the centre.
+    dst[k] = Math.abs(src[k] - m) > .25 ? src[k] + (m - src[k]) * fade[k] : src[k];
+  }
+  for (let k = 0; k < n * n; k++) if (!fade[k]) dst[k] = src[k];
+  [src, dst] = [dst, src];
+  // Grey opening (5x5 erosion then dilation): ground artefacts are raised (filtered-out walls, cars, planters), so
+  // bumps narrower than ~10 m are cut back to the surrounding ground. Planar slopes come back unchanged; any
+  // shape wider than the window (hills, embankments, the gorge rim) is kept. Cuts deeper than 2.5 m are refused.
+  const R = 2, er = new Float32Array(n * n), cl = (v) => v < 0 ? 0 : v > n - 1 ? n - 1 : v;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    let m = Infinity; for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) m = Math.min(m, src[cl(j + b) * n + cl(i + a)]);
+    er[j * n + i] = m;
+  }
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const k = j * n + i; if (!fade[k]) { dst[k] = src[k]; continue; }
+    let m = -Infinity; for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) m = Math.max(m, er[cl(j + b) * n + cl(i + a)]);
+    const cut = Math.min(2.5, src[k] - m);
+    dst[k] = cut > .05 ? src[k] - cut * fade[k] : src[k];
+  }
+  [src, dst] = [dst, src];
+  for (let it = 0; it < 4; it++) {
+    for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) {
+      const k = j * n + i, h = src[k]; if (!fade[k]) { dst[k] = h; continue; }
+      let sw = 0, sh = 0;
+      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+        const q = src[k + b * n + a], d = (q - h) / SIG, w = (a && b ? .7 : 1) * Math.exp(-d * d);
+        sw += w; sh += w * q;
+      }
+      dst[k] = h + (sh / sw - h) * fade[k];
+    }
+    for (let k = 0; k < n * n; k++) if (!fade[k]) dst[k] = src[k];
+    [src, dst] = [dst, src];
+  }
+  H.set(src);
+}
 let fallbackGround = 2; // flat height outside the LiDAR area (metres above ELEV_REF), set from detail data
 function groundAt(x, y) {
   const s = world.size, t = terrains.get(`${s}:${Math.floor(x / s)}:${Math.floor(y / s)}`);
@@ -616,6 +669,7 @@ function buildChunk(id, features, d, streets) {
   // Rivers and falls (world_water.py): the LiDAR surface over water is lowered to an estimated bed.
   const hydro = Water.decodeHydro(d.data?.hydro);
   Water.carveBed(terrain, hydro);
+  smoothTerrain(terrain, hydro);
   if (terrain) terrains.set(id, terrain);
   const photo = d.texture ? new THREE.MeshStandardMaterial({map: d.texture, roughness: 0.92}) : null;
   if (photo) {
