@@ -1,0 +1,14 @@
+{
+ "schema": "roc-shared-world/1",
+ "area": "fairport",
+ "notes": [
+  "Village of Fairport development area: North Main Street (NY 250) lift bridge over the Erie Canal, the canal edge and Main Street storefronts.",
+  "Centre is the lift bridge (OSM way 20120749, bridge:movable=lift). The bridge stays in its road-open (down) position.",
+  "Same continuous world as the Liberty Pole: the main spawn does not change; Studio's area picker starts the game here.",
+  "Anything not backed by OSM, LiDAR or a reviewed reference is labelled estimated in evidence."
+ ],
+ "assets": {},
+ "buildings": {},
+ "trees": [],
+ "props": []
+}

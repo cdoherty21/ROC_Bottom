@@ -203,7 +203,7 @@ def stage_retry(source, folder):
     # current shared world so a catalog edit carries over even when geometry is reused.
     try:
         import world_shared
-        doc = world_shared.resolve(world_shared.DEFAULT_AREA, manifest.get("snapshot"))
+        doc = world_shared.resolve_all(world_shared.DEFAULT_AREA, manifest.get("snapshot"))
         exporter.write_shared_world(doc, ue)
         manifest["shared_world"] = {"file": "shared_world.json", "hash": doc["hash"], "area": doc["area"]["id"]}
         atomic_write(ue / "manifest.json", json.dumps(manifest).encode())

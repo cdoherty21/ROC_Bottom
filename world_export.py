@@ -554,7 +554,7 @@ def attach_shared_world(pkg, area=None):
     """Apply the shared world catalog (world_shared) to an export package: height corrections,
     export styles and per-building shared records, plus props/landmarks per chunk. Non-fatal."""
     try:
-        doc = world_shared.resolve(area or world_shared.DEFAULT_AREA, pkg['snapshot'])
+        doc = world_shared.resolve_all(world_shared.DEFAULT_AREA, pkg['snapshot'])  # every area, as in the browser build
     except Exception as exc:  # noqa: BLE001 - an export without the catalog is still a valid export
         pkg['shared_world_error'] = str(exc)[:300]
         return None

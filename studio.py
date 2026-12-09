@@ -168,6 +168,9 @@ class Handler(BaseHTTPRequestHandler):
                 q = parse_qs(urlsplit(self.path).query)
                 rec = browser_build.ensure()
                 params = {k: q[k][0] for k in ("quality", "profile", "goto", "start") if q.get(k) and re.fullmatch(r"[A-Za-z0-9._-]{1,64}", q[k][0])}
+                area = q.get("area", [""])[0]
+                if area in world_shared.AREAS and area != world_shared.DEFAULT_AREA and "goto" not in params:
+                    params["goto"] = "area-" + area  # same world and spawn; the game travels to the area
                 if rec:
                     params["build"] = rec["id"]
                 params["t"] = str(int(time.time()))  # unique URL: no cached page from an earlier build

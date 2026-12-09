@@ -36,6 +36,9 @@ CATALOG_DIR = APP / 'shared_world'
 AREAS = {
     # The single active development area (see AGENTS.md: Liberty Pole is the main start).
     'liberty-pole': {'label': 'Liberty Pole', 'catalog': 'liberty_pole.json', 'center_lonlat': detail.SPAWN, 'radius_m': 300.0},
+    # Village of Fairport, centred on the North Main St lift bridge over the Erie Canal (game metres).
+    # A development focus in the same world: it never moves the main spawn.
+    'fairport': {'label': 'Fairport (lift bridge)', 'catalog': 'fairport.json', 'center_xy': (12362.0, -6080.0), 'radius_m': 450.0},
 }
 DEFAULT_AREA = 'liberty-pole'
 PROP_KINDS_ON_WALL = ('wall',)
@@ -221,7 +224,7 @@ def _gather(area, snapshot):
     spec = AREAS[area]
     meta = store.manifest(snapshot)
     size = meta['size']
-    cx, cy = store.project(*spec['center_lonlat'])
+    cx, cy = spec['center_xy'] if 'center_xy' in spec else store.project(*spec['center_lonlat'])
     radius = spec['radius_m']
     have = {c['id'] for c in meta['chunks']}
     chunk_ids = [c for c in _area_chunks(cx, cy, radius, size) if c in have]
@@ -485,6 +488,47 @@ def resolve(area=DEFAULT_AREA, snapshot=None, catalog=None, progress=lambda *a: 
     return doc
 
 
+def resolve_all(focus=DEFAULT_AREA, snapshot=None, progress=lambda *a: None):
+    """One document for every development area (one continuous world): the focus area's record first, the
+    others merged in by stable ID. Search gets one entry per area so the game can start there (?goto=area-ID)."""
+    if focus not in AREAS:
+        raise ValueError(f'Unknown shared-world area: {focus}')
+    docs = []
+    for area in [focus] + [a for a in AREAS if a != focus]:
+        try:
+            docs.append(resolve(area, snapshot, progress=progress))
+        except Exception as exc:  # noqa: BLE001 - a broken side area must not take the focus area down
+            if area == focus:
+                raise
+            progress(f'skipped area {area}: {exc}')
+    out = copy.deepcopy(docs[0])
+    chunks = list(out['area']['chunks'])
+    out['areas'] = []
+    for d in docs:
+        a = d['area']
+        out['areas'].append({'id': a['id'], 'label': a['label'], 'center': a['center'], 'radius_m': a['radius_m'],
+                             'counts': d['counts']})
+        out['search'].append({'type': 'area', 'id': 'area-' + a['id'], 'label': a['label'], 'words': words(a['label'] + ' ' + a['id']),
+                              'x': a['center'][0], 'y': a['center'][1], 'dist': 0})
+        if d is docs[0]:
+            continue
+        chunks += [c for c in a['chunks'] if c not in chunks]
+        for key in ('assets', 'buildings'):
+            for k, v in d[key].items():
+                out[key].setdefault(k, v)
+        for key in ('props', 'lamps', 'trees', 'search'):
+            seen = {e['id'] for e in out[key]}
+            out[key] += [e for e in d[key] if e['id'] not in seen]
+        out['notes'] = out['notes'] + d['notes']
+        out['detail'] = out['detail'] or d['detail']; out['massing'] = out['massing'] or d['massing']
+        for k, v in d['counts'].items():
+            out['counts'][k] = out['counts'].get(k, 0) + v
+    out['area']['chunks'] = chunks
+    out['catalog_hash'] = hashlib.sha256(''.join(d['catalog_hash'] for d in docs).encode()).hexdigest()
+    out['hash'] = world_hash(out)
+    return out
+
+
 def world_hash(doc):
     body = {k: v for k, v in doc.items() if k not in ('hash', 'built_at')}
     return hashlib.sha256(json.dumps(body, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
@@ -493,11 +537,11 @@ def world_hash(doc):
 def current(area=DEFAULT_AREA):
     """Cached resolve() for Studio status calls; invalidated by snapshot, catalog, detail or massing changes."""
     import world_massing
-    files = [catalog_path(area), world_massing.path(), detail.detail_root() / 'manifest.json']
+    files = [catalog_path(a) for a in AREAS] + [world_massing.path(), detail.detail_root() / 'manifest.json']
     key = (area, store.active(), tuple(f.stat().st_mtime_ns if f.is_file() else 0 for f in files))
     with _LOCK:
         if _CACHE['key'] != key:
-            _CACHE['doc'] = resolve(area)
+            _CACHE['doc'] = resolve_all(area)
             _CACHE['key'] = key
         return _CACHE['doc']
 

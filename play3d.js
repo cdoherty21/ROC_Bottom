@@ -2125,7 +2125,9 @@ function applyGoto() {
   if (gotoDone || !SHARED || !me.ready || !qs.get('goto')) return;
   const want = qs.get('goto'), all = SHARED.doc.search || [];
   const r = all.find(e => e.id === want) || SHARED.search(want.replace(/[._-]/g, ' '), 1)[0];
-  gotoDone = true; if (r) { markTarget(r); setTimeout(() => gotoTarget(r), 300); }
+  gotoDone = true;
+  if (r?.type === 'area') { respawnAt({x: r.x, y: r.y, name: r.label}, [r.label, 'Development area: same map as the Liberty Pole. Your saved game and spawn are unchanged.']); return; }
+  if (r) { markTarget(r); setTimeout(() => gotoTarget(r), 300); }
 }
 setInterval(applyGoto, 500);
 

@@ -135,7 +135,7 @@ def build(area=shared.DEFAULT_AREA, progress=lambda *a: None):
     stage = root() / ('.tmp-' + uuid.uuid4().hex[:8])
     try:
         progress('resolving shared world')
-        doc = shared.for_browser(shared.resolve(area, progress=progress))
+        doc = shared.for_browser(shared.resolve_all(area, progress=progress))  # every area: one continuous world
         problems = validate(doc)
         if problems:
             raise ValueError('; '.join(problems))
