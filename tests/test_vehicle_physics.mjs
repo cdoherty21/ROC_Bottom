@@ -31,6 +31,9 @@ assert.ok(rollOf('van') > rollOf('hatch'), 'van rolls more');
 // Collisions: driving into a wall stops the car, bounces back, damages it; a wrecked car will not drive.
 v = createVehicle('sedan'); v.vx = 15; const wall = (x) => x > 10; const imp = drive(v, {throttle: 1}, 2, (x) => wall(x));
 assert.ok(imp > 10 && v.health < 100 && v.x < 10, 'crash: impact ' + imp.toFixed(1) + ' health ' + v.health.toFixed(0));
+assert.ok(v.health > 80, 'a ~34 mph wall hit is a dent, not a wreck: health ' + v.health.toFixed(0));
+v = createVehicle('sedan'); v.vx = 25; drive(v, {throttle: 1}, 2, (x) => x > 10 && 'soft');
+assert.ok(v.health === 100 && v.x < 10.5, 'a kerb stops the car without damage: health ' + v.health.toFixed(0));
 v = createVehicle('sedan'); v.health = 0; drive(v, {throttle: 1}, 3); assert.equal(v.vx, 0, 'wrecked car does not drive');
 v = createVehicle('sedan'); bump(v, -2, 0, 10); assert.ok(v.vx > 0 && v.health < 100, 'bumped');
 // Gears and revs climb with speed for the engine sound.

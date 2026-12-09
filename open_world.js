@@ -176,7 +176,7 @@ export function createOpenWorld(api) {
     return best;
   };
   const busHub = DATA.transit ? {x: DATA.transit.x, y: DATA.transit.y} : null;
-  const traffic = new Traffic(graph, LOW ? {maxCars: 4, maxPeds: 6, busHub, maxBuses: 1} : {maxCars: 10, maxPeds: 14, busHub, maxBuses: 2});
+  const traffic = new Traffic(graph, LOW ? {maxCars: 9, maxPeds: 12, busHub, maxBuses: 1} : {maxCars: 22, maxPeds: 26, busHub, maxBuses: 2}); // downtown should feel busy; scaled by time of day
   // Transit Center sign on the street in front of the real building (the building itself comes from OSM).
   if (busHub) {
     let best = null;
@@ -541,7 +541,7 @@ export function createOpenWorld(api) {
   function exitCar() {
     const side = [car.x + Math.cos(car.heading + Math.PI / 2) * 2.4, car.y + Math.sin(car.heading + Math.PI / 2) * 2.4];
     const p = nav.nearestWalkable(side[0], side[1], 10) || nav.nearestWalkable(car.x, car.y, 12) || {x: car.x, y: car.y};
-    driving = false; car.speed = 0; me.x = p.x; me.y = p.y; me.z = walkGroundAt(p.x, p.y); me.vz = 0; me.vx = me.vy = 0; me.action = null; me.grounded = true; me.drawZ = null; hero.root.visible = true;
+    driving = false; car.speed = 0; me.x = p.x; me.y = p.y; me.z = walkGroundAt(p.x, p.y, (car.z ?? me.z) + .6); me.vz = 0; me.vx = me.vy = 0; me.action = null; me.grounded = true; me.drawZ = null; hero.root.visible = true;
     if (ringo.mode === 'riding') ringo.exitCar(car, nav);
     for (const k of ['w', 'a', 's', 'd', ' ']) keys.delete(k);
     carAudio.horn(false); carAudio.stop(); car.engine = false; car.vx = car.vy = car.r = 0; car.lights = false; car.signal = 0;
@@ -594,10 +594,13 @@ export function createOpenWorld(api) {
     carMesh.visible = true;
   }
   // The car stays on the carriageway: kerbs, buildings, other cars and the river are solid.
-  const carSolid = (x, y) => !loaded(x, y) || !roadAt(x, y) || colliderHit(x, y, groundAt(x, y) + .6) || traffic.cars.some(c => Math.hypot(c.x - x, c.y - y) < 1.5) || police.solidAt(x, y);
+  // Height of a vehicle: bridge decks count when the vehicle drives onto one (not when it passes under it).
+  // Each vehicle keeps its own z so it stays on the deck across the span and under it on the road below.
+  const rideZ = o => { const z = walkGroundAt(o.x, o.y, (o.z ?? groundAt(o.x, o.y)) + .6); o.z = z; return z; };
+  const carSolid = (x, y) => !loaded(x, y) || colliderHit(x, y, groundAt(x, y) + .6) || traffic.cars.some(c => Math.hypot(c.x - x, c.y - y) < 1.5) || police.solidAt(x, y) || (!roadAt(x, y) && 'soft');
 
   // --- police, health and cash (police_world.js), junction signals and signs (junctions3d.js)
-  const police = createPolice({root, V3, groundAt, walkGroundAt, colliderHit, walkBlocked, nav, traffic, graph: () => graph, roadAt, loaded, car, hidden, camera, store, toast, low: LOW,
+  const police = createPolice({root, V3, groundAt, walkGroundAt, rideZ, colliderHit, walkBlocked, nav, traffic, graph: () => graph, roadAt, loaded, car, hidden, camera, store, toast, low: LOW,
     officer: officerModel,
     player: () => ({x: driving ? car.x : me.x, y: driving ? car.y : me.y, speed: driving ? Math.abs(car.vx) : me.speed, driving, heading: driving ? car.heading : me.heading, crouch: !!me.crouch,
       down: me.action?.kind === 'knockdown' || me.action?.kind === 'getup', handsUp: !driving && keys.has('x')}),
@@ -743,7 +746,7 @@ export function createOpenWorld(api) {
       if (input?.pressed('drive', 'cinematic')) api.cinematic?.();
       // Indicators cancel themselves once the turn is done.
       if (car.signal && Math.abs(Math.atan2(Math.sin(car.heading - car.signalAt), Math.cos(car.heading - car.signalAt))) > 1.2) car.signal = 0;
-      me.x = car.x; me.y = car.y; me.z = groundAt(car.x, car.y) + .3; me.vz = 0; me.vx = me.vy = 0; me.speed = Math.abs(car.speed); me.heading = car.heading;
+      me.x = car.x; me.y = car.y; me.z = rideZ(car) + .3; me.vz = 0; me.vx = me.vy = 0; me.speed = Math.abs(car.speed); me.heading = car.heading;
       return true;
     },
     postUpdate(dt) {
@@ -766,7 +769,7 @@ export function createOpenWorld(api) {
       animateRingo(ringoMesh, ringo.anim, ringo.speed, dt); if (ringoSeat.visible) animateRingo(ringoSeat, 'sit', 0, dt);
       // Car
       if (car.placed) {
-        carMesh.position.copy(V3(car.x, car.y, groundAt(car.x, car.y))); carMesh.rotation.y = car.heading + Math.PI / 2;
+        carMesh.position.copy(V3(car.x, car.y, rideZ(car))); carMesh.rotation.y = car.heading + Math.PI / 2;
         // Body on its springs (pitch under braking/acceleration, roll in corners), wheels spin and steer.
         carBody.rotation.x = car.pitch; carBody.rotation.z = car.roll; carBody.position.y = -Math.abs(car.pitch) * .3;
         for (const w of carMesh.userData.wheels) { w.rotation.x += car.speed * dt / ((KINDS[car.kind] || KINDS.sedan).wheelR || .34); if (w.position.z > 0) w.rotation.y = car.steer * (CLASSES[car.kind]?.steerMax || .55) / (1 + Math.abs(car.vx) / 14); }
@@ -835,7 +838,7 @@ export function createOpenWorld(api) {
       const live = new Set();
       for (const c of traffic.cars) {
         live.add(c.id); const m = meshFor(carPool, c.id, () => vehicleModel(c.kind || TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length], carColors[c.color], idNum(c.id) >> 3));
-        m.position.copy(V3(c.x, c.y, groundAt(c.x, c.y))); m.rotation.y = c.heading + Math.PI / 2; m.visible = true;
+        m.position.copy(V3(c.x, c.y, rideZ(c))); m.rotation.y = c.heading + Math.PI / 2; m.visible = true;
         if (Math.hypot(c.x - me.x, c.y - me.y) < 60) for (const w of m.userData.wheels) w.rotation.x += c.speed * dt / .34;
       }
       traffic.peds.forEach((p, i) => {

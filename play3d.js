@@ -1506,7 +1506,7 @@ function loop(now) {
   if(!paused)for (let left = sdt; left > 1e-4; left -= 1 / 30) update(Math.min(left, 1 / 30)); // fixed sub-steps: real-time speed even at low fps
   // Never stay under the street: a spawn height read before the terrain under it had loaded (or any other
   // slip) leaves the player below the walk surface, and nothing below it pushes back up.
-  if (me.ready && !OW?.driving) { const g = walkGroundAt(me.x, me.y); if (me.z < g - .6) { me.z = g + .05; me.vz = 0; } }
+  if (me.ready && !OW?.driving) { const g = walkGroundAt(me.x, me.y, me.z); if (me.z < g - .6) { me.z = g + .05; me.vz = 0; } }
   if(!paused&&OW&&me.ready) OW.postUpdate(Math.min(sdt, .1));
   input?.end();
   camDt = dt; if (me.ready) placeCamera();

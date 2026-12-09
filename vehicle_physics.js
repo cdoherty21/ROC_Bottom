@@ -99,12 +99,16 @@ function substep(v, P, inp, dt, solid, dims) {
   // Move, then test the footprint.
   const c = Math.cos(v.heading), s = Math.sin(v.heading);
   const nx = v.x + (v.vx * c - v.vy * s) * dt, ny = v.y + (v.vx * s + v.vy * c) * dt, nh = v.heading + v.r * dt;
-  if (footprint(nx, ny, nh, dims).some(([x, y]) => solid(x, y))) {
-    const hitSpeed = Math.hypot(v.vx, v.vy);
+  // solid(x, y) is truthy where the car cannot go; 'soft' (a kerb or the road edge) stops it without damage.
+  const hits = footprint(nx, ny, nh, dims).map(([x, y]) => solid(x, y));
+  if (hits.some(Boolean)) {
+    const hitSpeed = Math.hypot(v.vx, v.vy), hard = hits.some(h => h && h !== 'soft');
     // Scrape: keep the turn if only rotating is free; bounce back a little; lose most speed.
     if (!footprint(v.x, v.y, nh, dims).some(([x, y]) => solid(x, y))) v.heading = nh;
     v.vx = -v.vx * .22; v.vy *= -.3; v.r *= .3;
-    if (hitSpeed > 3) v.health = Math.max(0, v.health - (hitSpeed - 3) * (hitSpeed - 3) * .35 * 1500 / P.mass);
+    // Damage grows with the square of the impact speed above ~13 mph. A sedan into a wall: ~34 mph costs ~10%,
+    // ~56 mph ~45%, a head-on at ~78 mph wrecks it.
+    if (hard && hitSpeed > 6) v.health = Math.max(0, v.health - (hitSpeed - 6) * (hitSpeed - 6) * .12 * 1500 / P.mass);
     return hitSpeed;
   }
   v.x = nx; v.y = ny; v.heading = Math.atan2(Math.sin(nh), Math.cos(nh));
@@ -120,5 +124,5 @@ export function bump(v, fromX, fromY, relSpeed) {
   const dx = v.x - fromX, dy = v.y - fromY, L = Math.hypot(dx, dy) || 1, c = Math.cos(v.heading), s = Math.sin(v.heading);
   const px = dx / L * relSpeed * .5, py = dy / L * relSpeed * .5;
   v.vx += px * c + py * s; v.vy += -px * s + py * c; v.r += (Math.random() - .5) * relSpeed * .15;
-  v.health = Math.max(0, v.health - relSpeed * relSpeed * .3);
+  if (relSpeed > 4) v.health = Math.max(0, v.health - (relSpeed - 4) * (relSpeed - 4) * .12);
 }
