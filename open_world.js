@@ -7,7 +7,8 @@ import {makeHuman, Animator} from '/connor.js';
 import {humanoidReady, makeSkinned, ClipAnimator, HAIR_STYLES} from '/humanoid.js';
 import {vehicleModel, TRAFFIC_MIX, KINDS} from '/vehicles.js';
 import {createVehicle, stepVehicle, CLASSES} from '/vehicle_physics.js';
-import {VehicleAudio, blip, Footsteps} from '/sfx.js';
+import {VehicleAudio, blip, Footsteps, pistolSound} from '/sfx.js';
+import {PistolPresenter, pullTrigger} from '/pistol3d.js';
 import {NIGHT} from '/weather.js';
 import {Nav, Companion, Missions, roadGraph, Traffic, Arsenal, wheelPick, WEAPONS, DRIVABLE, ROAD_HALF} from '/gameplay.js';
 import {createPolice} from '/police_world.js';
@@ -303,6 +304,15 @@ export function createOpenWorld(api) {
 
   // --- weapons
   const arsenal = new Arsenal();
+  // Foam Dart Pistol on the hero (presentation only; Arsenal still decides every shot): pistol3d.js.
+  const pistol = new PistolPresenter({parent: scene, low: LOW, ground: (x, y, z) => walkGroundAt(x, y, z), sound: pistolSound});
+  function weaponPose(dt) {
+    const f = new THREE.Vector3(); camera.getWorldDirection(f);
+    const busy = ['climb', 'vault', 'knockdown', 'getup'].includes(me.action?.kind), w = arsenal.weapon;
+    return pistol.update(dt, {rig: hero.rig, equipped: arsenal.current === 'dart', unarmed: arsenal.current === 'unarmed', away: driving || !!me.swimming, busy,
+      visible: hero.root.visible, aim: !!me.aimZoom, crouch: me.gait === 'crouch', aimPoint: camera.position.clone().addScaledVector(f, 25),
+      reload: arsenal.current === 'dart' && arsenal.reloading > 0 ? 1 - arsenal.reloading / w.reload : null});
+  }
   const shots = []; // live snowballs
   const snowMat = mat(0xf6f8fb, {roughness: .9}), snowGeo = new THREE.SphereGeometry(.1, 8, 6);
   // Paintballs and foam darts leave marks: splats are small decals laid on whatever they hit (capped, oldest removed).
@@ -547,7 +557,9 @@ export function createOpenWorld(api) {
     carAudio.horn(false); carAudio.stop(); car.engine = false; car.vx = car.vy = car.r = 0; car.lights = false; car.signal = 0;
   }
   function fire() {
-    const w = arsenal.fire(); if (!w) { if (arsenal.reloading) toast('Reloading…'); return; }
+    const pull = pullTrigger(arsenal), w = pull.fired;
+    if (!w) { if (pull.result === 'dry' && arsenal.current === 'dart') pistol.dry(); if (arsenal.reloading) toast('Reloading…'); return; }
+    if (w.id === 'dart') pistol.shot(); // kick, flash and sound only for a shot the game accepted
     const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
     const from = new THREE.Vector3(me.x, me.z + 1.4, -me.y).addScaledVector(dir, .6);
     commotion.push({x: me.x, y: me.y, r: 18, t: 2});
@@ -569,7 +581,7 @@ export function createOpenWorld(api) {
       if (person && (!wall || person.d < wall.distance) && (!best || person.d < best.d)) { strike(person.t, me.x, me.y, 2); best = null; }
       else if (best && (!wall || best.d < wall.distance)) hitTarget(best.t);
       else if (wall) splat(wall.point, wall.face?.normal ? wall.face.normal.clone().transformDirection(wall.object.matrixWorld) : new THREE.Vector3(0, 1, 0), 0xff8a1a, .12);
-      tracer(from, wall ? wall.point : from.clone().addScaledVector(dir, w.range));
+      tracer(pistol.model.group.visible ? pistol.muzzleWorld.clone().addScaledVector(dir, .05) : from, wall ? wall.point : from.clone().addScaledVector(dir, w.range));
     }
     else { // flashbulb: dazzle everything in a cone
       flashT = .12;
@@ -655,6 +667,7 @@ export function createOpenWorld(api) {
 
   const ow = {
     get driving() { return driving; }, get aiming() { return !driving && arsenal.current !== 'unarmed'; }, get timeScale() { return wheelOpen && slowmo ? .25 : 1; },
+    weaponPose, pistol, get pistolStance() { return pistol.stance; },
     ringo, missions, car, traffic, arsenal, nav, targets, command, enterCar, exitCar, interact, fire, items, openWheel, closeWheel, police, junctions3d, graph: () => graph, punch, inReach, strike,
     hurt: (amount, why) => police.hurt(amount, why),
     save: clock => makeSave({me, car: {...car, color: carColor}, driving, clock, health: police.health}),

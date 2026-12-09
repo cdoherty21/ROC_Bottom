@@ -1540,13 +1540,14 @@ function update(dt) {
   // Animation: gait, crouch, air, landing, vault/climb, knockdown, swimming, aiming, plus head look and lean.
   const moved = Math.hypot(me.x - x0, me.y - y0);
   heroAnim.update(dt, {speed: me.speed, grounded: me.grounded, vz: me.vz, swimming: me.swimming, heading: me.heading,
-    blocked: false, aiming: !!OW?.aiming, crouch: me.gait === 'crouch' || (me.crouchOn && me.speed < .2), action: me.action?.kind, actionT: me.action ? me.action.t / me.action.dur : 0,
+    blocked: false, aiming: !!OW?.aiming && (OW.pistolStance ?? 'aim') === 'aim', crouch: me.gait === 'crouch' || (me.crouchOn && me.speed < .2), action: me.action?.kind, actionT: me.action ? me.action.t / me.action.dur : 0,
     turnRate: me.turnRate, look: lookTarget, events});
   // Rendered height eases over steps (the physics snaps; the body should not).
   me.drawZ = me.swimming || !me.grounded || me.drawZ == null || Math.abs(me.drawZ - me.z) > .6 ? me.z : me.drawZ + (me.z - me.drawZ) * Math.min(1, dt * 14);
   hero.root.position.set(me.x, me.swimming ? water.level - .25 : me.drawZ, -me.y);
   hero.root.rotation.y = me.heading - Math.PI / 2;
   if (me.grounded && !me.swimming && !me.action && !OW?.driving && hero.root.visible) { hero.root.updateMatrixWorld(true); heroAnim.plant(dt, (x, z) => walkGroundAt(x, -z, me.z + .5), {moving: me.speed}); }
+  OW?.weaponPose?.(dt); // pistol in the hands: arm IK and fingers over the final body pose (pistol3d.js)
   if (moved > 0 && OW?.noise) OW.noise(me.x, me.y, me.gait === 'sprint' ? 14 : me.gait === 'crouch' ? 2 : 6);
 }
 

@@ -126,3 +126,25 @@ export class Siren {
     this.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, rel.x / Math.max(5, d))), t, .1);
   }
 }
+// Foam Dart Pistol (pistol3d.js), all synthesised: 'shot' (sharp pneumatic crack + slide clack), 'dry' (trigger
+// click on an empty magazine), 'magOut', 'magIn', 'rack', 'draw', 'holster', 'clatter' (magazine on the ground).
+export function pistolSound(kind) {
+  const a = audio(); if (!a || a.state !== 'running') return;
+  const t = a.currentTime;
+  const burst = (at, dur, type, freq, q, level, attack = .001) => {
+    const src = a.createBufferSource(); src.buffer = noiseBuf; const f = a.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+    const g = a.createGain(); g.gain.setValueAtTime(0, t + at); g.gain.linearRampToValueAtTime(level, t + at + attack); g.gain.exponentialRampToValueAtTime(.0001, t + at + dur);
+    src.connect(f).connect(g).connect(master); src.start(t + at, Math.random() * .5); src.stop(t + at + dur + .02);
+  };
+  const click = (at, freq, level, dur = .012) => { burst(at, dur, 'bandpass', freq, 6, level); };
+  const thump = (at, f0, f1, dur, level) => { const o = a.createOscillator(), g = a.createGain(); o.frequency.setValueAtTime(f0, t + at); o.frequency.exponentialRampToValueAtTime(f1, t + at + dur);
+    g.gain.setValueAtTime(level, t + at); g.gain.exponentialRampToValueAtTime(.0001, t + at + dur); o.connect(g).connect(master); o.start(t + at); o.stop(t + at + dur + .02); };
+  if (kind === 'shot') { burst(0, .05, 'highpass', 2500, .7, .55); burst(0, .16, 'bandpass', 1100, .9, .5); thump(0, 140, 55, .09, .35); click(.03, 2600, .25); click(.07, 1900, .22); }
+  else if (kind === 'dry') click(0, 3200, .3, .01);
+  else if (kind === 'magOut') { click(0, 2400, .25); burst(.02, .06, 'bandpass', 900, 2, .12); }
+  else if (kind === 'magIn') { click(0, 1700, .35, .02); thump(0, 300, 120, .04, .15); }
+  else if (kind === 'rack') { click(0, 2100, .3); burst(0, .05, 'bandpass', 1500, 3, .12); click(.06, 2700, .32); }
+  else if (kind === 'draw') burst(0, .12, 'bandpass', 700, 1.2, .12, .03);
+  else if (kind === 'holster') { burst(0, .08, 'bandpass', 800, 1.2, .1, .02); click(.07, 1500, .18); }
+  else if (kind === 'clatter') { click(0, 1300, .2, .03); click(.09, 1600, .12, .02); }
+}
