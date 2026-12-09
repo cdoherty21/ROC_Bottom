@@ -34,6 +34,8 @@ async function openGame(v, quality) {
   await page.goto(url, {timeout: 120000});
   try { await page.waitForFunction(() => window.roc3d?.me?.ready, null, {timeout: 300000}); }
   catch (e) { const why = await page.evaluate(() => document.getElementById('loading')?.innerText || document.body.innerText.slice(0, 300)); fs.mkdirSync(OUT, {recursive: true}); await page.screenshot({path: path.join(OUT, 'failed-load.png')}); throw new Error('game did not finish loading: ' + why + ' | ' + errors.slice(0, 3).join(' | ')); }
+  // Only the scene in QA shots: minimap, place name, health/cash, status line and toasts hidden (--hud keeps them).
+  if (!args.includes('--hud')) await page.addStyleTag({content: '#minimap,#gs-loc,#ow-vitals,#ow-status,#toast,.toast,#news,#where,#stats,#hud,#help,#nav,#ow-ringo-btn,#build,#prompt,#target,#card{display:none!important}'});
   return {browser, page, errors, settings};
 }
 // Loaded = every chunk the stream wants is built and the renderer's geometry/texture counts have not changed for
