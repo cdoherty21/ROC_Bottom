@@ -52,6 +52,7 @@ STATIC = {"/play3d":("play3d.html","text/html; charset=utf-8"),"/play3d.js":("pl
           "/vendor/three.module.min.js":("vendor/three.module.min.js","application/javascript; charset=utf-8"),
           "/tree3d.js":("tree3d.js","application/javascript; charset=utf-8"),
           "/landmarks3d.js":("landmarks3d.js","application/javascript; charset=utf-8"),
+          "/houses3d.js":("houses3d.js","application/javascript; charset=utf-8"),
           "/wet_reflect.js":("wet_reflect.js","application/javascript; charset=utf-8"),
           "/car_kit.js":("car_kit.js","application/javascript; charset=utf-8"),
           "/locomotion.js":("locomotion.js","application/javascript; charset=utf-8"),

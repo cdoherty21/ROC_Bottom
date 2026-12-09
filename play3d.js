@@ -5,6 +5,7 @@ import {decodeHDR} from '/roc_hdr.js';
 import {EffectComposer, RenderPass, UnrealBloomPass, OutputPass, ShaderPass, GTAOPass, SMAAPass} from '/vendor/three_addons.js';
 import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, paintMask, lookKey, AUTO_LOOKS, CROWNS} from '/reference_looks.js';
 import {makeCrown, updateCrowns} from '/landmarks3d.js';
+import {isHouse, planHouse, buildHouses, blockFamily, storeysFor, roofColourFrom} from '/houses3d.js';
 import {applyFacadeFx, disableFacadeFx, FX} from '/facade_fx.js';
 import {SharedWorld} from '/shared3d.js';
 import * as Water from '/water3d.js';
@@ -1005,6 +1006,22 @@ function buildChunk(id, features, d, streets) {
   const nearStreet = (x, y) => roadSegs.some(([[ax, ay], [bx, by]]) => { const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)); return Math.hypot(ax + dx * t - x, ay + dy * t - y) < 10; });
   const heights = d.data?.heights || {};
   const exportedIds = new Set(d.game?.ids || []);
+  const kitHouses = [];
+  // Plain building=yes footprints of house size count as houses unless they share a wall with a neighbour
+  // (attached storefronts and row houses on Main Street keep the downtown treatment).
+  {
+    const smallYes = features.filter(f => f.kind === 'building' && f.tags?.building === 'yes' && f.points?.length >= 3 &&
+      (a => a >= 40 && a <= 260)(Math.abs(ringArea(f.points))));
+    if (smallYes.length) {
+      const others = features.filter(f => f.kind === 'building' && f.points?.length >= 3).map(f => ({f, r: f.points, b: bbox(f.points)}));
+      for (const f of smallYes) {
+        const [a0, b0, a1, b1] = bbox(f.points);
+        const touching = others.some(o => o.f !== f && o.b[0] < a1 + .6 && o.b[2] > a0 - .6 && o.b[1] < b1 + .6 && o.b[3] > b0 - .6 &&
+          f.points.some(([x, y]) => ringDistance(x, y, o.r) < .5));
+        f._smallLot = !touching;
+      }
+    }
+  }
   for (const f of features) {
     if (f.kind !== 'building') continue;
     const fullRings = rings(f); if (!fullRings.length) continue;
@@ -1015,6 +1032,12 @@ function buildChunk(id, features, d, streets) {
     const height = fix ?? (mass ? mass.tiers.at(-1).top - mass.base : m?.[0] ?? f.height_m ?? 6);
     const look = lookFor(f), exported = exportedIds.has(f.id) && !mass;
     if (exported && !look) { colliders.push({f,rings:fullRings,box:bbox(fullRings[0]),top:base+height,base}); continue; }
+    // Ordinary houses and garages: the house kit (houses3d.js), drawn once by the chunk holding the centroid.
+    if (!look && fix == null && (!mass || mass.tiers.length <= 2) && isHouse(f, height)) {
+      const r0 = fullRings[0]; let cxh = 0, cyh = 0; for (const [x, y] of r0) { cxh += x / r0.length; cyh += y / r0.length; }
+      if (cxh >= x0 && cxh < x1 && cyh >= y0 && cyh < y1) kitHouses.push({f, ring: r0, base, height: mass ? height : m ? m[0] : null, cx: cxh, cy: cyh});
+      continue;
+    }
     if (look) handMatched++;
     const baseStyle = styleFor(f, height), col = tint(f);
     const parts = mass && fix == null ? mass.tiers.flatMap((t, k) => t.polygons.map((p, i) => ({rs: orientRings(p), lo: k ? t.lows?.[i] ?? mass.tiers[k - 1].top : null, top: t.top, k})))
@@ -1145,6 +1168,42 @@ function buildChunk(id, features, d, streets) {
     if (clipped.length && ringArea(clipped[0]) > 0.05) fillPolygon(roofs, clipped, top + (exported ? 0.08 : 0), uvOf);
     colliders.push({f, rings: walkRings, box: bbox(rs[0]), top, base});
     }
+  }
+  if (kitHouses.length) {
+    // Front = toward the nearest street; block = that street's name and side, which sets the style family.
+    const segs = features.filter(f => f.kind === 'road' && !['footway', 'path', 'steps', 'cycleway', 'track', 'pedestrian', 'motorway', 'motorway_link'].includes(f.tags?.highway))
+      .flatMap(f => f.points.slice(1).map((p, i) => [f.points[i], p, f.tags?.name || f.id]));
+    const near = (x, y) => { let best = null; for (const [[ax, ay], [bx, by], name] of segs) { const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)), px = ax + dx * t, py = ay + dy * t, dd = Math.hypot(px - x, py - y); if (!best || dd < best.d) best = {d: dd, px, py, name, side: Math.sign(dx * (y - ay) - dy * (x - ax))}; } return best; };
+    // Aerial photo sampler for roof colours (the chunk's own photo; north at the top of the image).
+    let sample = null;
+    const img = d.texture?.image;
+    if (img && img.width) {
+      try {
+        const c = document.createElement('canvas'); c.width = c.height = 256; const g2 = c.getContext('2d', {willReadFrequently: true}); g2.drawImage(img, 0, 0, 256, 256);
+        const px = g2.getImageData(0, 0, 256, 256).data;
+        sample = (x, y) => { const u = (x - x0) / (x1 - x0), v = 1 - (y - y0) / (y1 - y0); if (u < 0 || u >= 1 || v < 0 || v >= 1) return null; const k = ((v * 256 | 0) * 256 + (u * 256 | 0)) * 4; return [px[k], px[k + 1], px[k + 2]]; };
+      } catch { sample = null; }
+    }
+    const blocks = new Map();
+    for (const h of kitHouses) {
+      const n = near(h.cx, h.cy);
+      h.front = n && n.d < 45 ? [(n.px - h.cx) / (n.d || 1), (n.py - h.cy) / (n.d || 1)] : null;
+      h.key = n && n.d < 60 ? `${n.name}|${n.side}` : 'none:' + h.f.id;
+      h.garage = ['garage', 'garages', 'shed', 'carport'].includes(h.f.tags?.building) || Math.abs(ringArea(h.ring)) < 42;
+      h.storeys = storeysFor(h.height, Math.abs(ringArea(h.ring))); h.area = Math.abs(ringArea(h.ring));
+      if (!h.garage) { if (!blocks.has(h.key)) blocks.set(h.key, []); blocks.get(h.key).push(h); }
+    }
+    const plans = [];
+    for (const h of kitHouses) {
+      const family = h.garage ? 'garage' : blockFamily(blocks.get(h.key) || [h]);
+      const plan = planHouse({id: h.f.id, ring: h.ring, base: h.base, height: h.height, front: h.front, family, key: h.key,
+        roofColour: sample ? roofColourFrom(h.ring, sample) : null, garage: h.garage});
+      if (plan) { plans.push(plan); h.f._house = plan.evidence; }
+    }
+    const kit = buildHouses(plans, {V, ground: (x, y) => meshHeight(x, y), low: LOW});
+    group.add(kit.group); disposables.push(...kit.disposables);
+    const byId = new Map(kitHouses.map(h => [h.f.id, h.f]));
+    for (const p of plans) colliders.push({f: byId.get(p.id), rings: [p.ring], box: bbox(p.ring), top: p.eave + p.rise, base: p.base});
   }
   for (const s of STYLES) add(walls[s].geometry(), FACADE[s], !LOW, true);
   add(soffits.geometry(), SOFFIT, true, true); add(lobbyFloors.geometry(), LOBBY_FLOOR, false, true);

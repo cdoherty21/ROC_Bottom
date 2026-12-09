@@ -1,0 +1,323 @@
+// ROC Bottom house kit: ordinary houses, porches and garages fitted to real OSM footprints.
+// Original procedural geometry and textures (no imported models). One small set of styles is reused everywhere:
+//   victorian  2 storeys, steep gable (about 40 deg), full-width front porch, clapboard
+//   colonial   2 storeys, side gable (about 32 deg), small portico over the door, shutters
+//   cape       1.5 storeys, steep gable (about 45 deg), stoop with a little roof
+//   ranch      1 storey, low hip roof (about 22 deg), stoop
+//   garage     1 storey, low gable, wide door toward the street
+// What is real: the footprint, its position and setback, the LiDAR height (sets storeys and roof pitch) and the
+// roof colour (sampled from the local aerial photo). What is estimated: style family, siding colour, porch,
+// door and window layout. planHouse() records this in plan.evidence; nothing here is a verified reconstruction.
+import * as THREE from './vendor/three.module.min.js';
+
+const D = Math.PI / 180;
+export const FAMILIES = {
+  victorian: {storeys: 2, pitch: 40, roof: 'gable', porch: 'full', siding: 'clapboard',
+    palette: ['#e8e0cc', '#c7d2c4', '#b7c5ce', '#e1cca2', '#d6b6a1', '#9daf9f', '#e6d7b8', '#c9b9cf']},
+  colonial: {storeys: 2, pitch: 32, roof: 'gable', porch: 'portico', siding: 'clapboard', shutters: true,
+    palette: ['#f0eee7', '#d7d5ce', '#e3dbc9', '#c3c8c8', '#e8dec4', '#b9c4cc']},
+  cape: {storeys: 1.5, pitch: 45, roof: 'gable', porch: 'stoop', siding: 'shingle',
+    palette: ['#efece3', '#ced4d7', '#e1d5bb', '#b6c1af', '#d9cdb5']},
+  ranch: {storeys: 1, pitch: 22, roof: 'hip', porch: 'stoop', siding: 'vinyl',
+    palette: ['#d6ccb7', '#c1c7c3', '#eee8db', '#b7a489', '#cfd6d2', '#e0d3b8']},
+  garage: {storeys: .9, pitch: 24, roof: 'gable', porch: null, siding: 'vinyl', palette: ['#d9d4c8', '#c9cdc9', '#e6e0d2']},
+};
+const HOUSE_TAGS = ['house', 'detached', 'semidetached_house', 'residential', 'bungalow', 'farm', 'cabin', 'terrace'];
+const GARAGE_TAGS = ['garage', 'garages', 'shed', 'carport'];
+
+const hashStr = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const ringArea = r => { let a = 0; for (let i = 0; i < r.length; i++) { const [x1, y1] = r[i], [x2, y2] = r[(i + 1) % r.length]; a += x1 * y2 - x2 * y1; } return a / 2; };
+
+/** True for footprints the kit should draw (small residential buildings and garages). */
+export function isHouse(f, height) {
+  const b = f.tags?.building;
+  if (!b || f.tags?.['building:part']) return false;
+  const kit = HOUSE_TAGS.includes(b) || GARAGE_TAGS.includes(b) || (b === 'yes' && f._smallLot);
+  return kit && (height == null || height < 14);
+}
+
+/** Minimum-area oriented box: {cx, cy, ux, uy (long axis), hl (half long), hs (half short)}. */
+export function orientedBox(ring) {
+  let best = null;
+  for (let i = 0; i < ring.length; i++) {
+    const [ax, ay] = ring[i], [bx, by] = ring[(i + 1) % ring.length], L = Math.hypot(bx - ax, by - ay);
+    if (L < .3) continue;
+    const ux = (bx - ax) / L, uy = (by - ay) / L;
+    let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+    for (const [x, y] of ring) { const a = x * ux + y * uy, b = -x * uy + y * ux; a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, b); b1 = Math.max(b1, b); }
+    const area = (a1 - a0) * (b1 - b0);
+    if (!best || area < best.area) best = {area, ux, uy, a0, a1, b0, b1};
+  }
+  if (!best) return null;
+  let {ux, uy, a0, a1, b0, b1} = best;
+  if (b1 - b0 > a1 - a0) { [ux, uy] = [-uy, ux]; [a0, a1, b0, b1] = [b0, b1, -a1, -a0]; } // long axis first
+  const ca = (a0 + a1) / 2, cb = (b0 + b1) / 2;
+  return {cx: ca * ux - cb * uy, cy: ca * uy + cb * ux, ux, uy, hl: (a1 - a0) / 2, hs: (b1 - b0) / 2, area: best.area};
+}
+
+/** Family for a block (houses sharing a street side): from median storeys and footprint size there. */
+export function blockFamily(members) {
+  const med = a => { const s = [...a].sort((p, q) => p - q); return s[s.length >> 1] ?? 0; };
+  const st = med(members.map(m => m.storeys)), area = med(members.map(m => m.area));
+  if (st >= 1.9) return area < 175 ? 'victorian' : 'colonial';
+  if (st >= 1.4) return 'cape';
+  return 'ranch';
+}
+
+/** Storeys from the LiDAR height (top of roof above ground) and footprint. */
+export function storeysFor(height, area) {
+  if (height == null) return area > 150 ? 2 : 1.5;
+  return height >= 8.3 ? 2 : height >= 6.6 ? 1.5 : 1;
+}
+
+/**
+ * Plan one house (pure; node tests use it). ring: outer footprint [[x, y]...] in game metres; base: ground height;
+ * height: LiDAR top above base or null; front: unit vector toward the street (or null); family: from blockFamily;
+ * key: block key for the siding palette; roofColour: '#rrggbb' from the aerial photo or null.
+ */
+export function planHouse({id, ring, base, height, front, family, key, roofColour, garage}) {
+  const fam = FAMILIES[garage ? 'garage' : family] || FAMILIES.ranch;
+  const box = orientedBox(ring); if (!box) return null;
+  const area = Math.abs(ringArea(ring));
+  const storeys = garage ? fam.storeys : fam.storeys;
+  const foundation = garage ? .15 : .55;
+  const eave = base + foundation + storeys * 2.75;
+  // Roof rise: the LiDAR top when it is plausible for this footprint, else the family pitch.
+  const span = box.hs + .35, maxRise = span * Math.tan(52 * D), minRise = span * Math.tan(14 * D);
+  const famRise = span * Math.tan(fam.pitch * D);
+  let rise = famRise, source = 'family pitch (estimated)';
+  if (height != null) { const r = base + height - eave; if (r >= minRise && r <= maxRise) { rise = r; source = 'LiDAR roof height'; } }
+  const n = hashStr(id + '|' + key), pal = fam.palette;
+  const siding = pal[(hashStr(key) + n % 3) % pal.length];
+  // Front: the footprint edge facing the street most (outward normal, length-weighted).
+  const ccw = ringArea(ring) > 0;
+  let frontEdge = null;
+  if (front) for (let i = 0; i < ring.length; i++) {
+    const [ax, ay] = ring[i], [bx, by] = ring[(i + 1) % ring.length], L = Math.hypot(bx - ax, by - ay); if (L < 1.5) continue;
+    const nx = (ccw ? by - ay : ay - by) / L, ny = (ccw ? ax - bx : bx - ax) / L, s = (nx * front[0] + ny * front[1]) * Math.min(L, 12);
+    if (s > .5 && (!frontEdge || s > frontEdge.score)) frontEdge = {i, ax, ay, bx, by, nx, ny, L, score: s};
+  }
+  return {id, ring, base, eave, rise, box, area, storeys, garage: !!garage, family: garage ? 'garage' : family, roof: fam.roof,
+    overhang: .35, siding, sidingKind: fam.siding, shutters: !!fam.shutters, roofColour: roofColour || ['#4a4a4c', '#5a4f46', '#41464b', '#665f55', '#34373b'][n % 5],
+    porch: frontEdge && fam.porch ? fam.porch : null, frontEdge,
+    evidence: {footprint: 'OpenStreetMap', height: source, roof_colour: roofColour ? 'aerial photo sample' : 'estimated',
+      style: 'estimated from block (storeys, footprint size)', siding: 'estimated', porch: 'estimated', windows: 'estimated'}};
+}
+
+// ---------------------------------------------------------------------------
+// Roof surface: z(p) piecewise linear over regions separated by crease lines; meshes are cut along them exactly.
+
+function roofFn(p) {
+  const {box, eave, rise, overhang} = p, slope = rise / (box.hs + overhang);
+  const local = (x, y) => { const dx = x - box.cx, dy = y - box.cy; return [dx * box.ux + dy * box.uy, -dx * box.uy + dy * box.ux]; };
+  const top = eave + rise;
+  if (p.roof === 'hip') {
+    const d = box.hl - box.hs;
+    return {z: (x, y) => { const [a, b] = local(x, y); return top - slope * Math.max(Math.abs(b), Math.abs(a) - d); },
+      creases: [[0, 1, 0], [1, -1, d], [1, 1, d], [1, 1, -d], [1, -1, -d]].map(([ka, kb, c]) => ({ka, kb, c})), local};
+  }
+  return {z: (x, y) => top - slope * Math.abs(local(x, y)[1]), creases: [{ka: 0, kb: 1, c: 0}], local};
+}
+// Split a polygon (world xy) by the line ka*a + kb*b = c in box-local coordinates.
+function splitPoly(poly, line, local) {
+  const f = q => { const [a, b] = local(q[0], q[1]); return line.ka * a + line.kb * b - line.c; };
+  const A = [], B = [];
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i], q = poly[(i + 1) % poly.length], fp = f(p), fq = f(q);
+    if (fp >= 0) A.push(p); if (fp <= 0) B.push(p);
+    if ((fp > 0 && fq < 0) || (fp < 0 && fq > 0)) { const t = fp / (fp - fq), m = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; A.push(m); B.push(m); }
+  }
+  return [A, B].filter(r => r.length >= 3 && Math.abs(ringArea(r)) > 1e-4);
+}
+function offsetRing(ring, d) {
+  const ccw = ringArea(ring) > 0, n = ring.length, out = [];
+  for (let i = 0; i < n; i++) {
+    const p = ring[(i + n - 1) % n], c = ring[i], q = ring[(i + 1) % n];
+    const e1 = [c[0] - p[0], c[1] - p[1]], e2 = [q[0] - c[0], q[1] - c[1]], l1 = Math.hypot(...e1) || 1, l2 = Math.hypot(...e2) || 1;
+    const n1 = ccw ? [e1[1] / l1, -e1[0] / l1] : [-e1[1] / l1, e1[0] / l1], n2 = ccw ? [e2[1] / l2, -e2[0] / l2] : [-e2[1] / l2, e2[0] / l2];
+    const bx = n1[0] + n2[0], by = n1[1] + n2[1], bl = Math.hypot(bx, by) || 1, cos = Math.max(.35, (bx * n1[0] + by * n1[1]) / bl);
+    out.push([c[0] + bx / bl * d / cos, c[1] + by / bl * d / cos]);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Textures (procedural, original): siding with windows, shingles, garage door.
+
+const texCache = new Map();
+function canvasTex(key, w, h, draw) {
+  if (texCache.has(key)) return texCache.get(key);
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  texCache.set(key, t); return t;
+}
+// One tile = 2.6 m of wall x one 2.75 m storey. Siding is near-white so vertex colours tint it.
+function sidingTex(kind, shutters) {
+  return canvasTex('siding:' + kind + shutters, 208, 220, (g, w, h) => {
+    g.fillStyle = '#f4f4f2'; g.fillRect(0, 0, w, h);
+    const reveal = kind === 'shingle' ? 11 : kind === 'vinyl' ? 14 : 13;
+    for (let y = 0; y < h; y += reveal) {
+      g.fillStyle = 'rgba(0,0,0,.13)'; g.fillRect(0, y, w, 2); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(0, y + 2, w, 1);
+      if (kind === 'shingle') for (let x = (y / reveal % 2) * 9; x < w; x += 18) { g.fillStyle = 'rgba(0,0,0,.1)'; g.fillRect(x, y, 1.5, reveal); }
+    }
+    // Window: 0.85 x 1.45 m, sill 0.85 m above the floor (tile bottom = floor), white trim, 6 lights.
+    const px = 80, wx = (w - .85 * px) / 2, wy = h - (0.85 + 1.45) * px, ww = .85 * px, wh = 1.45 * px;
+    if (shutters) { g.fillStyle = '#2e3a35'; g.fillRect(wx - 24, wy, 18, wh); g.fillRect(wx + ww + 6, wy, 18, wh); }
+    g.fillStyle = '#fbfbf8'; g.fillRect(wx - 7, wy - 8, ww + 14, wh + 16);
+    const glass = g.createLinearGradient(0, wy, 0, wy + wh); glass.addColorStop(0, '#5d6d78'); glass.addColorStop(1, '#2b3238');
+    g.fillStyle = glass; g.fillRect(wx, wy, ww, wh);
+    g.fillStyle = '#fbfbf8'; g.fillRect(wx, wy + wh / 2 - 2.5, ww, 5); g.fillRect(wx + ww / 2 - 2, wy, 4, wh);
+    g.fillRect(wx, wy + wh / 4 - 1.5, ww, 3); g.fillRect(wx, wy + wh * 3 / 4 - 1.5, ww, 3);
+    g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(wx + 4, wy + 4, ww / 2 - 8, wh / 2 - 8);
+  });
+}
+function shingleTex() {
+  return canvasTex('shingle', 128, 128, (g, w, h) => {
+    g.fillStyle = '#e6e6e6'; g.fillRect(0, 0, w, h);
+    let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let y = 0; y < h; y += 8) for (let x = -((y / 8) % 2) * 8; x < w; x += 16) {
+      const v = 170 + r() * 70 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x + 1, y + 1, 15, 7);
+      g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x, y + 7, 16, 1.5);
+    }
+  });
+}
+function garageDoorTex() {
+  return canvasTex('garagedoor', 128, 96, (g, w, h) => {
+    g.fillStyle = '#efefec'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 24) { g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, y, w, 2); for (let x = 4; x < w; x += 31) { g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(x, y + 5, 27, 15); } }
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Mesh building
+
+class Geo {
+  constructor() { this.p = []; this.uv = []; this.c = []; }
+  tri(a, b, c, ua, ub, uc, col) { this.p.push(...a, ...b, ...c); this.uv.push(...ua, ...ub, ...uc); for (let k = 0; k < 3; k++) this.c.push(col.r, col.g, col.b); }
+  quad(a, b, c, d, ua, ub, uc, ud, col) { this.tri(a, b, c, ua, ub, uc, col); this.tri(a, c, d, ua, uc, ud, col); }
+  build() {
+    if (!this.p.length) return null;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.computeVertexNormals(); return g;
+  }
+}
+const MATS = {};
+function mats() {
+  if (MATS.wall) return MATS;
+  MATS.wall = {};
+  for (const kind of ['clapboard', 'vinyl', 'shingle']) for (const sh of [false, true]) MATS.wall[kind + sh] = new THREE.MeshStandardMaterial({map: sidingTex(kind, sh), vertexColors: true, roughness: .8, side: THREE.DoubleSide});
+  MATS.roof = new THREE.MeshStandardMaterial({map: shingleTex(), vertexColors: true, roughness: .92, side: THREE.DoubleSide});
+  MATS.trim = new THREE.MeshStandardMaterial({color: 0xf4f2ec, roughness: .6});
+  MATS.door = new THREE.MeshStandardMaterial({color: 0x3b2a22, roughness: .55});
+  MATS.garageDoor = new THREE.MeshStandardMaterial({map: garageDoorTex(), roughness: .6});
+  MATS.porch = new THREE.MeshStandardMaterial({color: 0x8f8a80, roughness: .9});
+  return MATS;
+}
+const WHITE = new THREE.Color(1, 1, 1);
+
+/**
+ * Meshes for planned houses. V(x, y, h) maps game coordinates to three.js; ground(x, y) is the walk surface.
+ * Returns {group, colliders: [{rings, top, base}], disposables}.
+ */
+export function buildHouses(plans, {V, ground, low = false}) {
+  const M = mats(), group = new THREE.Group(); group.name = 'houses';
+  const walls = {}, roof = new Geo(), trim = [], doors = [], gdoors = [], porches = [], colliders = [];
+  const box = (list, x, y, z, w, h, dep, rot) => list.push({x, y, z, w, h, dep, rot});
+  for (const p of plans) {
+    const R = roofFn(p), wcol = new THREE.Color(p.siding), rcol = new THREE.Color(p.roofColour);
+    const key = p.sidingKind + p.shutters, wg = walls[key] ||= new Geo();
+    const bottom = p.base - 1.2;
+    // Walls: each edge cut where it crosses a crease, so the top follows the roof (gable ends rise to the ridge).
+    const ring = p.ring;
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i], b = ring[(i + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < .05) continue;
+      const ts = [0, 1];
+      for (const cr of R.creases) {
+        const [aa, ab] = R.local(...a), [ba, bb] = R.local(...b), fa = cr.ka * aa + cr.kb * ab - cr.c, fb = cr.ka * ba + cr.kb * bb - cr.c;
+        if ((fa > 0 && fb < 0) || (fa < 0 && fb > 0)) ts.push(fa / (fa - fb));
+      }
+      ts.sort((m, n) => m - n);
+      for (let k = 1; k < ts.length; k++) {
+        const t0 = ts[k - 1], t1 = ts[k]; if (t1 - t0 < 1e-4) continue;
+        const P = [a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0], Q = [a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1];
+        const zp = R.z(...P), zq = R.z(...Q), u0 = t0 * L / 2.6, u1 = t1 * L / 2.6, v = z => (z - p.base - (p.garage ? .15 : .55)) / 2.75;
+        wg.quad(V(P[0], P[1], bottom), V(Q[0], Q[1], bottom), V(Q[0], Q[1], zq), V(P[0], P[1], zp), [u0, v(bottom)], [u1, v(bottom)], [u1, v(zq)], [u0, v(zp)], wcol);
+      }
+    }
+    // Roof: overhanging footprint cut along every crease into planar pieces.
+    const over = offsetRing(ring, p.overhang);
+    let pieces = [over];
+    for (const cr of R.creases) pieces = pieces.flatMap(q => splitPoly(q, cr, R.local));
+    for (const q of pieces) {
+      const pts = q.map(([x, y]) => V(x, y, R.z(x, y))), uvs = q.map(([x, y]) => { const [a, b] = R.local(x, y); return [a / 2.2, b / 2.2]; });
+      const tris = THREE.ShapeUtils.triangulateShape(q.map(([x, y]) => new THREE.Vector2(x, y)), []);
+      for (const [i, j, k] of tris) roof.tri(pts[i], pts[j], pts[k], uvs[i], uvs[j], uvs[k], rcol);
+    }
+    // Fascia board under the eaves (thin trim strip around the overhang edge).
+    for (let i = 0; i < over.length; i++) {
+      const a = over[i], b = over[(i + 1) % over.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < .2) continue;
+      const za = R.z(...a), zb = R.z(...b);
+      if (Math.abs(za - zb) < .05) box(trim, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, za - .12, L, .2, .06, Math.atan2(b[1] - a[1], b[0] - a[0]));
+    }
+    colliders.push({rings: [ring], top: p.eave + p.rise, base: p.base});
+    // Front: door (and porch) on the street-facing edge.
+    const fe = p.frontEdge;
+    if (fe) {
+      const mx = (fe.ax + fe.bx) / 2, my = (fe.ay + fe.by) / 2, rot = Math.atan2(fe.by - fe.ay, fe.bx - fe.ax), floor = p.base + (p.garage ? .1 : .55);
+      if (p.garage) { const w = Math.min(fe.L - .8, fe.L > 6.5 ? 5 : 2.6); box(gdoors, mx + fe.nx * .04, my + fe.ny * .04, floor + 1.05, w, 2.1, .08, rot); }
+      else {
+        box(doors, mx + fe.nx * .05, my + fe.ny * .05, floor + 1.05, .95, 2.1, .1, rot);
+        box(trim, mx + fe.nx * .04, my + fe.ny * .04, floor + 1.1, 1.25, 2.35, .07, rot);
+        if (!low && p.porch) {
+          const depth = p.porch === 'full' ? 2.2 : p.porch === 'portico' ? 1.6 : 1.3;
+          const w = p.porch === 'full' ? Math.min(fe.L * .92, 12) : p.porch === 'portico' ? 2.6 : 1.8;
+          const cx = mx + fe.nx * depth / 2, cy = my + fe.ny * depth / 2, g = ground(cx + fe.nx * depth / 2, cy + fe.ny * depth / 2);
+          box(porches, cx, cy, (floor + g) / 2 - .05, w, Math.max(.2, floor - g + .1), depth, rot); // deck / stoop
+          if (p.porch !== 'stoop' || p.family === 'cape') {
+            const roofZ = floor + (p.porch === 'full' ? 2.75 : 2.5), posts = p.porch === 'full' ? Math.max(2, Math.round(w / 2.4) + 1) : 2;
+            box(porches, cx + fe.nx * .1, cy + fe.ny * .1, roofZ + .08, w + .4, .16, depth + .4, rot); // porch roof slab
+            for (let k = 0; k < posts; k++) {
+              const t = posts === 1 ? 0 : -w / 2 + .2 + (w - .4) * k / (posts - 1), dx = Math.cos(rot), dy = Math.sin(rot);
+              box(trim, mx + fe.nx * (depth - .2) + dx * t, my + fe.ny * (depth - .2) + dy * t, (floor + roofZ) / 2, .16, roofZ - floor, .16, rot);
+            }
+            if (p.porch === 'full') { // railing between the posts
+              const dx = Math.cos(rot), dy = Math.sin(rot);
+              box(trim, mx + fe.nx * (depth - .2), my + fe.ny * (depth - .2), floor + .9, w, .08, .08, rot);
+              box(trim, mx + fe.nx * (depth - .2) - dx * 0, my + fe.ny * (depth - .2), floor + .45, w, .05, .05, rot);
+            }
+          }
+        }
+      }
+    }
+  }
+  const disposables = [];
+  const add = (geo, mat, cast = true) => { if (!geo) return; const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = true; group.add(m); disposables.push(geo); };
+  for (const [key, g] of Object.entries(walls)) add(g.build(), M.wall[key]);
+  add(roof.build(), M.roof);
+  const unit = new THREE.BoxGeometry(1, 1, 1); disposables.push(unit);
+  const inst = (list, mat) => {
+    if (!list.length) return;
+    const im = new THREE.InstancedMesh(unit, mat, list.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    list.forEach((b, i) => { const [x, y, z] = V(b.x, b.y, b.z); e.set(0, b.rot, 0); q.setFromEuler(e); m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(b.w, b.h, b.dep)); im.setMatrixAt(i, m); });
+    im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); group.add(im);
+  };
+  inst(trim, M.trim); inst(doors, M.door); inst(gdoors, M.garageDoor); inst(porches, M.porch);
+  return {group, colliders, disposables};
+}
+
+/** Median colour (#rrggbb) of the aerial photo inside a ring; sample(x, y) returns [r, g, b] 0-255 or null. */
+export function roofColourFrom(ring, sample) {
+  const box = orientedBox(ring); if (!box) return null;
+  const got = [];
+  for (let i = -2; i <= 2; i++) for (let j = -1; j <= 1; j++) {
+    const a = i / 2.6 * box.hl, b = j / 1.8 * box.hs, x = box.cx + a * box.ux - b * box.uy, y = box.cy + a * box.uy + b * box.ux;
+    const c = sample(x, y); if (c) got.push(c);
+  }
+  if (got.length < 4) return null;
+  const med = k => { const s = got.map(c => c[k]).sort((p, q) => p - q); return s[s.length >> 1]; };
+  // Aerial roofs read bright and slightly blue: pull toward a neutral shingle tone and darken.
+  const mix = (v, n) => Math.round(Math.min(255, (v * .55 + n * .45) * .78));
+  const [r, g, b] = [mix(med(0), 96), mix(med(1), 92), mix(med(2), 88)];
+  return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
+}
