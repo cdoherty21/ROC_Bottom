@@ -367,7 +367,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/snapshot":
                 query=parse_qs(urlsplit(self.path).query)
                 unchanged=query.get("known",[None])[0]==store.active() and store.active() is not None
-                return self.send_data({"unchanged":unchanged,"world":None if unchanged else store.manifest(), "snapshots":store.snapshots(), "profiles":store.PROFILES,"hardware":store.hardware(), "used":store.used(), "budget":store.BUDGET, "free":free_space(), "root":str(store.ROOT), "reference":reference.status(), "detail":detail.manifest(), "spawn3d":store.project(*detail.SPAWN) if store.active() else None, "pipeline_version":store.PIPELINE_VERSION, "job":jobs.status(), "sources":[{"id":s["id"],"label":s["label"],"quick":bool(s.get("quick"))} for s in acquisition.SOURCES]})
+                return self.send_data({"unchanged":unchanged,"world":None if unchanged else store.manifest(), "snapshots":store.snapshots(), "profiles":store.PROFILES,"hardware":store.hardware(), "used":store.used(), "budget":store.BUDGET, "free":free_space(), "root":str(store.ROOT), "reference":reference.status(), "detail":detail.manifest(), "detail_target":{"area":detail.DEFAULT_AREA,"label":detail.AREAS[detail.DEFAULT_AREA]["label"]}, "spawn3d":store.project(*detail.SPAWN) if store.active() else None, "pipeline_version":store.PIPELINE_VERSION, "job":jobs.status(), "sources":[{"id":s["id"],"label":s["label"],"quick":bool(s.get("quick"))} for s in acquisition.SOURCES]})
             if path == "/api/job":
                 return self.send_data({"job":jobs.status()})
             if path == "/api/reference/chunk":

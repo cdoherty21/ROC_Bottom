@@ -25,7 +25,7 @@ import base64
 import json
 import math
 
-VERSION = 1
+VERSION = 2  # 2: bridge profiles follow measured LiDAR deck heights
 NONE = -32768          # int16 "no water" marker
 WINDOW = 2             # nodes each side (2 m grid -> 10 m window) for the level median
 STEEP = 0.45           # surface rise/run above which the water is falling
@@ -97,22 +97,33 @@ def _terrain(cid):
     return np.frombuffer(base64.b64decode(d['terrain_cm']), dtype='<i2').reshape(n, n).astype('f4') / 100.0, d
 
 
-def mosaic(cid, terrain_of=_terrain):
-    """3x3 chunk terrain around ``cid`` as one grid: (heights with NaN gaps, x0, y0, grid, n)."""
+def mosaic(cid, terrain_of=_terrain, r=1, deck=False):
+    """(2r+1)^2 chunk terrain around ``cid`` as one grid: (heights with NaN gaps, x0, y0, grid, n).
+    With ``deck`` the grid holds measured bridge-deck heights (LiDAR class 17) instead, NaN elsewhere."""
     import numpy as np
     size, cx, cy = map(int, cid.split(':'))
     centre = terrain_of(cid)
     if centre is None:
         return None
     n, grid = centre[1]['n'], centre[1]['grid']
-    m = n - 1
-    big = np.full((3 * m + 1, 3 * m + 1), np.nan, dtype='f4')
-    for dj in (-1, 0, 1):
-        for di in (-1, 0, 1):
+    m, w = n - 1, 2 * r + 1
+    big = np.full((w * m + 1, w * m + 1), np.nan, dtype='f4')
+    for dj in range(-r, r + 1):
+        for di in range(-r, r + 1):
             t = centre if (di, dj) == (0, 0) else terrain_of(f'{size}:{cx + di}:{cy + dj}')
-            if t is not None and t[1]['n'] == n:
-                big[(dj + 1) * m:(dj + 1) * m + n, (di + 1) * m:(di + 1) * m + n] = t[0]
-    return big, cx * size - size, cy * size - size, grid, n
+            if t is None or t[1]['n'] != n:
+                continue
+            if deck:
+                raw = t[1].get('deck_cm')
+                if not raw:
+                    continue
+                a = np.frombuffer(base64.b64decode(raw), dtype='<i2').reshape(n, n)
+                vals = np.where(a == NONE, np.nan, a / 100.0).astype('f4')
+            else:
+                vals = t[0]
+            sub = big[(dj + r) * m:(dj + r) * m + n, (di + r) * m:(di + r) * m + n]
+            big[(dj + r) * m:(dj + r) * m + n, (di + r) * m:(di + r) * m + n] = np.where(np.isnan(vals), sub, vals)
+    return big, cx * size - r * size, cy * size - r * size, grid, n
 
 
 def _shift(a, dj, di):
@@ -290,7 +301,40 @@ def _deck_width(f, tags, outlines):
     return round(min(10, max(1, lanes)) * 3.3 + 3.6, 1)  # carriageway plus two narrow sidewalks
 
 
-def bridges(features, height_at):
+DECK_STEP = 4.0       # m between profile points of a bridge with measured deck heights
+DECK_SMOOTH = 5       # profile points averaged (about 20 m): decks are smooth curves, LiDAR has cars and rails
+
+
+def _measured(part, z0, z1, deck_at):
+    """Deck profile from LiDAR deck returns along ``part``: points every DECK_STEP m, ends held at the rims,
+    gaps filled linearly, smoothed. None when too little of the span was measured."""
+    total = part.length
+    n = max(2, int(math.ceil(total / DECK_STEP)) + 1)
+    ss = [total * k / (n - 1) for k in range(n)]
+    meas = []
+    for s_ in ss:
+        p = part.interpolate(s_)
+        meas.append(deck_at(p.x, p.y, 2.5))
+    if sum(v is not None for v in meas) < max(2, .3 * n):
+        return None
+    # Ends: the road on land (rim); measured points next to the ends blend into them over ~12 m.
+    zs = list(meas)
+    zs[0], zs[-1] = z0, z1
+    known = [k for k, v in enumerate(zs) if v is not None]
+    for k in range(n):
+        if zs[k] is None:
+            a = max(i for i in known if i < k); b = min(i for i in known if i > k)
+            zs[k] = zs[a] + (zs[b] - zs[a]) * (k - a) / (b - a)
+    h = DECK_SMOOTH // 2
+    sm = [zs[0]] + [sum(zs[max(0, k - h):k + h + 1]) / len(zs[max(0, k - h):k + h + 1]) for k in range(1, n - 1)] + [zs[-1]]
+    pts = []
+    for k, s_ in enumerate(ss):
+        p = part.interpolate(s_)
+        pts.append([round(p.x, 2), round(p.y, 2), round(sm[k], 2)])
+    return pts
+
+
+def bridges(features, height_at, deck_at=None):
     """Bridge spans in world metres: [{id, name, points:[[x, y, z]], width, kind, look}]."""
     from shapely.geometry import LineString, shape
     from shapely.ops import linemerge
@@ -355,10 +399,26 @@ def bridges(features, height_at):
         z0 = ends[0] if ends[0] is not None else ends[1]
         z1 = ends[1] if ends[1] is not None else ends[0]
         total, run, pts = part.length or 1, 0.0, []
-        for i, (x, y) in enumerate(coords):
-            if i:
-                run += math.hypot(x - coords[i - 1][0], y - coords[i - 1][1])
-            pts.append([round(x, 2), round(y, 2), round(z0 + (z1 - z0) * run / total, 2)])
+        measured = _measured(part, z0, z1, deck_at) if deck_at and kind != 'path' or deck_at and part.length > 30 else None
+        if measured:
+            pts = measured
+        else:
+            for i, (x, y) in enumerate(coords):
+                if i:
+                    run += math.hypot(x - coords[i - 1][0], y - coords[i - 1][1])
+                pts.append([round(x, 2), round(y, 2), round(z0 + (z1 - z0) * run / total, 2)])
+        profile = LineString([p[:2] for p in pts])
+        zs = [p[2] for p in pts]
+        cum = [0.0]
+        for i in range(1, len(pts)):
+            cum.append(cum[-1] + math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]))
+
+        def deck_z(s_):
+            for i in range(1, len(cum)):
+                if cum[i] >= s_:
+                    t = (s_ - cum[i - 1]) / ((cum[i] - cum[i - 1]) or 1)
+                    return zs[i - 1] + (zs[i] - zs[i - 1]) * t
+            return zs[-1]
         look = BRIDGE_LOOKS.get(tags.get('wikidata'))
         style = look['style'] if look else 'trestle' if tags.get('bridge') == 'trestle' else 'beam'
         spacing = PIER_SPACING * (.85 if style == 'truss_trestle' else 1)
@@ -366,7 +426,7 @@ def bridges(features, height_at):
         while s < total - spacing / 3:
             p = part.interpolate(s)
             ground = height_at(p.x, p.y, 0)
-            deck = z0 + (z1 - z0) * s / total
+            deck = deck_z(s)
             if ground is not None and deck - ground > PIER_CLEARANCE:
                 piers.append([round(p.x, 2), round(p.y, 2), round(ground, 2), round(s, 1)])
             s += spacing
@@ -376,7 +436,7 @@ def bridges(features, height_at):
     return out
 
 
-def _grid_sampler(big, gx0, gy0, grid):
+def _grid_sampler(big, gx0, gy0, grid, mean=False):
     import numpy as np
 
     def at(x, y, radius=0.0):
@@ -386,7 +446,7 @@ def _grid_sampler(big, gx0, gy0, grid):
         win = big[max(0, rr - r):min(H, rr + r + 1), max(0, c - r):min(W, c + r + 1)]
         if win.size == 0 or np.all(np.isnan(win)):
             return None
-        return float(np.nanmax(win)) if r else float(np.nanmean(win))
+        return float(np.nanmedian(win)) if mean else float(np.nanmax(win)) if r else float(np.nanmean(win))
     return at
 
 
@@ -414,10 +474,14 @@ def chunk(cid, features, terrain_of=_terrain):
                         'steep': _b64(res['steep'][sl].astype('u1')), 'wet_nodes': int(wet.sum())}
         out['falls'] = [f for f in res['falls'] if inside(f['x'], f['y'])]
         out['plunges'] = [p for p in res['plunges'] if inside(p[0], p[1])]
-    sample = _grid_sampler(big, gx0, gy0, grid)
+    # Bridges are measured on a 5 x 5 chunk window so every chunk a bridge crosses computes the same profile.
+    wide = mosaic(cid, terrain_of, r=2)
+    sample = _grid_sampler(wide[0], wide[1], wide[2], grid) if wide else _grid_sampler(big, gx0, gy0, grid)
+    dm = mosaic(cid, terrain_of, r=2, deck=True)
+    deck_at = _grid_sampler(dm[0], dm[1], dm[2], grid, mean=True) if dm is not None and not np.all(np.isnan(dm[0])) else None
     from shapely.geometry import LineString, box
     cell = box(x0, y0, x0 + size, y0 + size)
-    for b in bridges(features, sample):
+    for b in bridges(features, sample, deck_at):
         if LineString([p[:2] for p in b['points']]).buffer(b['width'] / 2 + 1).intersects(cell):
             out['bridges'].append(b)
     return out

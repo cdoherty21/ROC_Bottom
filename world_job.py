@@ -312,7 +312,7 @@ def _worker(kind, pbf, source, area=None):
                     meta = detail.acquire(reporter, control=reporter.control, on_status=reporter.download_status, lock=False)
                     # Stepped building shapes (towers, setbacks) from the same LiDAR, over the whole detail area.
                     import world_massing
-                    world_massing.build(radius=world_massing.CITY_RADIUS, progress=reporter)
+                    world_massing.build(progress=reporter, chunks=meta['chunks'])
                     reporter.finish('complete', phase='3D detail ready', error=None, hint=None,
                                     result={'measured': meta['stats']['measured'], 'buildings': meta['stats']['buildings'],
                                             'trees': meta['stats']['trees']})

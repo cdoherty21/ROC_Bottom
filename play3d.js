@@ -106,8 +106,14 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(viewDistance + 200, 48, 24),
       gl_FragColor = vec4(col, 1.);
     }`}));
 sky.renderOrder = -1;
+// Ground underlay: a plain ground disc 40 m below the camera, drawn after the sky and before everything else,
+// without depth. Map blocks that have not streamed in yet (or lie past the detail area) show ground and haze
+// instead of a hole through to the sky dome; loaded terrain always draws over it.
+const underlay = new THREE.Mesh(new THREE.CircleGeometry(viewDistance + 150, 48).rotateX(-Math.PI / 2),
+  new THREE.MeshLambertMaterial({color: 0x5f6258, depthTest: false, depthWrite: false, fog: true}));
+underlay.renderOrder = -.5; underlay.frustumCulled = false; underlay.name = 'underlay';
 const skyUniforms = () => { const u = sky.material.uniforms; u.time.value = performance.now() / 1000; u.sunDir.value.copy(SUN_DIR); u.night.value = NIGHT.value; u.sunCol.value.copy(sun.color); };
-scene.add(sky);
+scene.add(sky); scene.add(underlay);
 
 const ambientLight=new THREE.HemisphereLight(0xf2f3f0, 0x9b9383, 1.7); scene.add(ambientLight);
 const sun = new THREE.DirectionalLight(0xfff5e6, 2.2);
@@ -286,6 +292,12 @@ function pavementTexture(base, seed) {
 const ROAD = new THREE.MeshStandardMaterial({map: pavementTexture('#555451', 81), roughness: 1});
 const WALK = new THREE.MeshStandardMaterial({map: pavementTexture('#b7b2a7', 82), roughness: 1});
 const CURB = new THREE.MeshStandardMaterial({color:0xcdc9bf,roughness:.78,side:THREE.DoubleSide});
+// Highway roadside: cast-concrete median barrier and galvanised W-beam guardrail (generic NY-style, estimated).
+const BARRIER = new THREE.MeshStandardMaterial({color: 0xb9b4a9, roughness: .86});
+const GUARDRAIL = new THREE.MeshStandardMaterial({color: 0xa9adb0, roughness: .38, metalness: .65});
+// Cross-sections as [offset from the road edge (m, outward), height (m)], bottom inner edge first.
+const JERSEY = [[-.3, 0], [-.25, .08], [-.1, .33], [-.08, .82], [.08, .82], [.1, .33], [.25, .08], [.3, 0]];
+const WBEAM = [[0, .5], [.06, .55], [0, .62], [.06, .7], [0, .76]];
 // Kerb profile: [metres in from the face, metres above the terrain mesh, texture v]. Road paving sits at
 // +.16 and sidewalks at +.28, so the face shows ~12 cm; the top strip covers the sidewalk's outer edge.
 const KERB = [[0, .02, 0], [0, .235, .215], [.008, .262, .243], [.025, .279, .267], [.05, .287, .293], [.16, .29, .4]];
@@ -837,6 +849,57 @@ function buildChunk(id, features, d, streets) {
       };
       for(const tri of triangles) draw(...tri.map(i=>pts[i]));
     }
+    // Motorways and ramps: a concrete barrier on the inner (left) edge of each one-way carriageway and a
+    // guardrail on the outer edge; ramps get guardrails both sides. Ends of each way (30 m) stay open where
+    // ramps merge. Widths follow world_streets.py (lanes x 3.3 m). Placement is estimated, not surveyed.
+    if (!LOW) {
+      const conc = new Builder(), steel = new Builder(), posts = [];
+      const sweep = (b, pts, side, half, prof) => {
+        for (let i = 1; i < pts.length; i++) {
+          const [ax, ay, sa] = pts[i - 1], [bx, by, sb] = pts[i], dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy);
+          if (L < .05 || !((ax + bx) / 2 >= x0 && (ax + bx) / 2 < x1 && (ay + by) / 2 >= y0 && (ay + by) / 2 < y1)) continue;
+          const nx = -dy / L * side, ny = dx / L * side;
+          const at = (x, y, k) => { const o = half + prof[k][0]; return V(x + nx * o, y + ny * o, meshHeight(x + nx * half, y + ny * half) + .16 + prof[k][1]); };
+          for (let k = 1; k < prof.length; k++) {
+            const A = at(ax, ay, k - 1), B = at(bx, by, k - 1), C = at(bx, by, k), D = at(ax, ay, k);
+            const e = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], f = [D[0] - A[0], D[1] - A[1], D[2] - A[2]];
+            let n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]; const nl = Math.hypot(...n) || 1; n = n.map(v => v / nl);
+            b.tri(A, B, C, n, [sa, 0], [sb, 0], [sb, 1]); b.tri(A, C, D, n, [sa, 0], [sb, 1], [sa, 1]);
+            b.tri(A, C, B, n.map(v => -v), [sa, 0], [sb, 1], [sb, 0]); b.tri(A, D, C, n.map(v => -v), [sa, 0], [sa, 1], [sb, 1]);
+          }
+        }
+      };
+      for (const f of features) {
+        const t = f.tags || {}, hw = t.highway;
+        if (f.kind !== 'road' || !['motorway', 'motorway_link', 'trunk_link'].includes(hw) || t.bridge && t.bridge !== 'no' || t.tunnel && t.tunnel !== 'no') continue;
+        const P = f.points || []; if (P.length < 2) continue;
+        let total = 0; for (let i = 1; i < P.length; i++) total += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
+        if (total < 70) continue;
+        // Resample every 3 m between 30 m from each end; keep the running length for UVs.
+        const pts = []; let run = 0;
+        for (let i = 1; i < P.length; i++) {
+          const [ax, ay] = P[i - 1], [bx, by] = P[i], L = Math.hypot(bx - ax, by - ay);
+          for (let s0 = Math.ceil(run / 3) * 3; s0 <= run + L; s0 += 3) if (s0 >= 30 && s0 <= total - 30) { const u = (s0 - run) / (L || 1); pts.push([ax + (bx - ax) * u, ay + (by - ay) * u, s0 / 4]); }
+          run += L;
+        }
+        if (pts.length < 2) continue;
+        const lanes = Math.max(1, Math.min(10, Number(t.lanes) || 2)), half = (Number(t.width) > 0 && Number(t.width) < 20 ? Number(t.width) : lanes * 3.3) / 2;
+        const oneway = t.oneway === 'yes' || t.oneway === '1' || hw !== 'motorway';
+        if (hw === 'motorway' && oneway) sweep(conc, pts, 1, half + .55, JERSEY); else sweep(steel, pts, 1, half + .9, WBEAM);
+        sweep(steel, pts, -1, half + .9, WBEAM);
+        for (const side of hw === 'motorway' && oneway ? [-1] : [1, -1]) for (let i = 1; i < pts.length; i += 1) {
+          const [ax, ay] = pts[i - 1], [bx, by] = pts[i], L = Math.hypot(bx - ax, by - ay) || 1, o = half + .95;
+          const px = ax - (by - ay) / L * o * side, py = ay + (bx - ax) / L * o * side;
+          if (px >= x0 && px < x1 && py >= y0 && py < y1) posts.push([px, py, meshHeight(ax - (by - ay) / L * half * side, ay + (bx - ax) / L * half * side) + .16]);
+        }
+      }
+      add(conc.geometry(), BARRIER, true, true); add(steel.geometry(), GUARDRAIL, true, true);
+      if (posts.length) {
+        const im = new THREE.InstancedMesh(new THREE.BoxGeometry(.1, .78, .14).translate(0, .39, 0), GUARDRAIL, posts.length), m = new THREE.Matrix4();
+        posts.forEach(([x, y, h], i) => { m.makeTranslation(x, h, -y); im.setMatrixAt(i, m); });
+        im.computeBoundingSphere(); im.castShadow = true; group.add(im); disposables.push(im.geometry);
+      }
+    }
     add(parking.geometry(),ROAD,false,true); add(bike.geometry(),BIKE_LANE,false,true); add(grass.geometry(),GRASS,false,true); add(plaza.geometry(),PLAZA,false,true);
   } else for (const f of features) {
     if(f.kind!=='road') continue;
@@ -921,9 +984,10 @@ function buildChunk(id, features, d, streets) {
   }
   const waterMesh = Water.buildWater(hydro);
   if (waterMesh) { group.add(waterMesh); disposables.push(waterMesh.geometry); }
+  Water.registerBridges(hydro); // before drawing: chunks share one deck profile per bridge
   const bridgeGroup = Water.buildBridges(hydro, [x0, y0, x1, y1], {walk: WALK, road: ROAD});
   if (bridgeGroup) { group.add(bridgeGroup); bridgeGroup.traverse(o => { if (o.isMesh && !o.isInstancedMesh) disposables.push(o.geometry); }); }
-  Water.register(id, hydro); Water.registerBridges(hydro);
+  Water.register(id, hydro);
   // Buildings: walls owned by the chunk containing each edge midpoint; roofs clipped to the chunk square.
   const walls = Object.fromEntries(STYLES.map(s => [s, new Builder()])), roofs = new Builder(), colliders = [...parkedSolid];
   const soffits = new Builder(), lobbyFloors = new Builder(), columns = [], parapets = new Builder(), units = [];
@@ -1435,7 +1499,7 @@ function placeCamera() {
     const v = viewOverride, eye = new THREE.Vector3(v.x, groundAt(v.x, v.y) + v.h, -v.y);
     camera.position.copy(eye);
     camera.lookAt(eye.clone().add(new THREE.Vector3(-Math.sin(v.yaw) * Math.cos(v.pitch), Math.sin(v.pitch), -Math.cos(v.yaw) * Math.cos(v.pitch))));
-    sky.position.copy(camera.position); skyUniforms();
+    sky.position.copy(camera.position); underlay.position.set(camera.position.x, camera.position.y - 40, camera.position.z); skyUniforms();
     sun.position.copy(eye).addScaledVector(SUN_DIR, 400); sun.target.position.copy(eye);
     return;
   }
@@ -1446,7 +1510,7 @@ function placeCamera() {
   camera.position.copy(v.position); camera.lookAt(v.lookAt); SIGHT.value.copy(rig.pivot);
   if (Math.abs(camera.fov - v.fov) > .01) { camera.fov = v.fov; camera.updateProjectionMatrix(); }
   hero.root.visible = !OW?.driving && !v.hideBody;
-  sky.position.copy(camera.position); skyUniforms();
+  sky.position.copy(camera.position); underlay.position.set(camera.position.x, camera.position.y - 40, camera.position.z); skyUniforms();
   // Under the river surface: murky green-brown and short visibility.
   const cw = Water.waterAt(camera.position.x, -camera.position.z), under = !!cw && camera.position.y < cw.level;
   if (under !== !!scene.userData.under) {
@@ -1609,6 +1673,7 @@ async function start() {
     ? `Geometry © OpenStreetMap contributors (ODbL) · Heights & terrain: USGS 3DEP LiDAR ${detail.lidar.year} (public domain) · Aerial photos: ${detail.ortho.credit} (local reference copy) · Facades and street markings are estimates · Powered by Poly Haven (CC0 materials)`
     : 'Geometry © OpenStreetMap contributors (ODbL) · Download the city-centre 3D detail in ROC Studio for LiDAR heights, terrain and aerial photos · Facades are placeholders';
   if (!detail) offerDetail();
+  else if (d.detail_target && detail.area !== d.detail_target.area && !localStorage.getItem('roc.skipArea.' + d.detail_target.area)) offerDetail(d.detail_target);
   fetch('/api/world-regions').then(r => r.ok ? r.json() : null).then(data => { if (data && window.RegionMap) {regionMap = new window.RegionMap(data);gps.map=regionMap;} else $('minimap').hidden = true; }).catch(() => { $('minimap').hidden = true; });
   await loadBuild(d);
   await Promise.all([loadPhotographicMaterials(),loadUrbanLighting(),loadPhotoLooks(),loadProps(),loadCarKit(),loadHumanoid().then(()=>{upgradeHero();if(!humanoidReady())offerAssets();}),
@@ -1703,19 +1768,29 @@ function offerAssets() {
     poll();
   };
 }
-function offerDetail() {
+function offerDetail(target) {
   const box = $('detailHint'); box.hidden = false;
-  $('dhSkip').onclick = () => { box.hidden = true; };
+  if (target) {
+    // A smaller area is already downloaded (e.g. the city centre): offer the bigger one, keeping what is there.
+    box.querySelector('h2').textContent = `New: the detailed map now reaches ${target.label.replace(/^Rochester to /, '')}`;
+    box.querySelector('p').textContent = `Your map has LiDAR terrain, building heights and aerial photos for ${detail.label || 'the city centre'}. ` +
+      `Download the rest of “${target.label}”: East Avenue, East Rochester and Fairport Road out to the Village of Fairport. What you already have is kept.`;
+    box.querySelector('p.muted').textContent = 'Roughly 400–600 MB more · 20–60 minutes depending on your connection · you can keep playing the city meanwhile; it resumes if interrupted.';
+    $('dhSkip').textContent = 'Not now';
+  }
+  $('dhSkip').onclick = () => { box.hidden = true; if (target) localStorage.setItem('roc.skipArea.' + target.area, '1'); };
   $('dhDownload').onclick = async () => {
     $('dhDownload').disabled = true;
     try {
       const r = await fetch('/api/snapshot/detail', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
       if (!r.ok && r.status !== 409) throw Error((await r.json().catch(() => ({}))).error || 'Could not start the download');
     } catch (e) { $('dhProgress').textContent = e.message; $('dhDownload').disabled = false; return; }
+    // Extending a map that already plays: shrink the card to a corner so the game stays usable.
+    if (target) Object.assign(box.style, {inset: 'auto 12px 12px auto', background: 'none', pointerEvents: 'none', maxWidth: '420px', fontSize: '13px'});
     const poll = async () => {
       try {
         const j = (await fetch('/api/job').then(r => r.json())).job || {};
-        if (j.kind === 'detail' && j.state === 'complete') { $('dhProgress').textContent = 'Done — loading the real downtown…'; setTimeout(() => location.reload(), 800); return; }
+        if (j.kind === 'detail' && j.state === 'complete') { $('dhProgress').textContent = target ? 'Done — reloading with the bigger map…' : 'Done — loading the real downtown…'; setTimeout(() => location.reload(), 800); return; }
         if (j.state === 'failed') { $('dhProgress').textContent = 'Stopped: ' + (j.error || 'unknown error') + ' ' + (j.hint || ''); $('dhDownload').disabled = false; return; }
         const step = j.steps && j.step != null ? `Step ${j.step + 1} of ${j.steps.length}: ${j.steps[j.step]}` : (j.phase || 'Starting');
         $('dhProgress').textContent = `${step}${j.percent != null ? ' · ' + Number(j.percent).toFixed(0) + '%' : ''}${j.kind && j.kind !== 'detail' ? ' (waiting for another world job to finish)' : ''}`;

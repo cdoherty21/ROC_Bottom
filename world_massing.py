@@ -201,14 +201,23 @@ TILE = 800.0  # metres; areas larger than this are measured tile by tile and mer
 CITY_RADIUS = 3300.0  # covers the 'city' detail area (world_detail.AREAS) around the Liberty Pole
 
 
-def build(spawn=None, radius=RADIUS, progress=lambda *a: None):
-    """Measure tiers for buildings whose footprint lies within ``radius`` of the spawn."""
+def build(spawn=None, radius=RADIUS, progress=lambda *a: None, chunks=None):
+    """Measure tiers for buildings whose footprint lies within ``radius`` of the spawn or, with ``chunks``,
+    for every building in the 800 m tiles that cover those chunks (the whole detail area)."""
     snapshot = store.active()
     if not snapshot:
         raise ValueError('No active world snapshot.')
     sx, sy = spawn or store.project(*detail.SPAWN)
     started = time.time()
-    if radius <= TILE / 2:
+    if chunks:
+        size = store.SIZE
+        keys = sorted({(math.floor((int(c.split(':')[1]) + .5) * size / TILE), math.floor((int(c.split(':')[2]) + .5) * size / TILE))
+                       for c in chunks})
+        result, radius = {}, 1e9
+        for k, (i, j) in enumerate(keys, 1):
+            progress('measuring building tiers', k, len(keys))
+            result.update(_measure(sx, sy, radius, (i * TILE, j * TILE, (i + 1) * TILE, (j + 1) * TILE), lambda *a: None))
+    elif radius <= TILE / 2:
         result = _measure(sx, sy, radius, None, progress)
     else:
         result, n = {}, math.ceil(2 * radius / TILE)

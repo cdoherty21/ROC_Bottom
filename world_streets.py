@@ -4,7 +4,7 @@ import math
 from shapely.geometry import LineString, Polygon, box, shape
 from shapely.ops import unary_union
 
-VERSION = 3
+VERSION = 4  # 4: double yellow centre lines, dashed lane lines, stop bars
 CLASSES = ('parking', 'sidewalk', 'road', 'yellow', 'white', 'bike', 'crosswalk')
 PATHS = {'footway', 'path', 'cycleway', 'pedestrian'}
 MAIN = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary'}
@@ -35,6 +35,8 @@ def generate(cid, features):
     cell = box(x0, y0, x0 + size, y0 + size)
     layers = {k: [] for k in CLASSES}
     junctions = {}
+    stops = []
+    interior = set()  # points where a road passes through (not one of its ends)
     for f in features:
         tags = f.get('tags') or {}
         hw = tags.get('highway')
@@ -89,29 +91,61 @@ def generate(cid, features):
             continue
         for p in set(map(tuple, points)):
             junctions.setdefault((p[0], p[1]), []).append(half)
+        interior.update((p[0], p[1]) for p in points[1:-1])
         if hw not in MAIN:
             continue
         oneway = tags.get('oneway') in ('yes', '1', '-1', 'true') or tags.get('junction') == 'roundabout'
-        # Preserve dash phase along the full source line regardless of chunk.
+        # Two-way main roads: a double solid yellow centre line (two 10 cm lines, 10 cm apart), as on E Broad St.
         if not oneway:
+            for off in (-.15, .15):
+                centre = line.offset_curve(off)
+                layers['yellow'].extend(polygons(centre.buffer(.05, cap_style=2).intersection(cell)))
+        # Dashed white lines between lanes going the same way: 3 m dashes every 12 m. The dash phase runs
+        # along the whole source line, so it continues across chunk borders.
+        lanes_n = int(number(tags.get('lanes'), 2, 10))
+        per_dir = lanes_n if oneway else lanes_n // 2
+        if per_dir >= 2:
+            width_dir = (2 * half if oneway else half) / per_dir
+            offsets = ([-half + k * width_dir for k in range(1, per_dir)] if oneway else
+                       [sg * k * width_dir for k in range(1, per_dir) for sg in (-1, 1)])
             from shapely.ops import substring
-            run = 0.0
-            for a, b in zip(points, points[1:]):
-                segment = LineString((a, b))
-                length = segment.length
-                if length and segment.intersects(cell.buffer(.1)):
-                    start = math.floor(run / 10) * 10
-                    while start < run + length:
-                        lo = max(0, start - run)
-                        hi = min(length, start + 5 - run)
-                        if hi > lo:
-                            dash = substring(segment, lo, hi)
-                            layers['yellow'].extend(polygons(dash.buffer(.075, cap_style=2).intersection(cell)))
-                        start += 10
-                run += length
+            for off in offsets:
+                guide = line.offset_curve(off)
+                if guide.is_empty or not guide.intersects(cell.buffer(1)):
+                    continue
+                parts = list(guide.geoms) if hasattr(guide, 'geoms') else [guide]
+                for part in parts:
+                    start = 0.0
+                    while start < part.length:
+                        dash = substring(part, start, min(part.length, start + 3))
+                        if dash.length > .5 and dash.intersects(cell):
+                            layers['white'].extend(polygons(dash.buffer(.06, cap_style=2).intersection(cell)))
+                        start += 12
+        # Ends of main roads: remembered for stop bars where they meet another main road (likely signals).
+        stops.append((points, half, oneway))
         for sign in (-1, 1):
             edge = line.offset_curve(sign * max(.15, half - .2))
             layers['white'].extend(polygons(edge.buffer(.06, cap_style=2).intersection(cell)))
+    # Stop bars: 40 cm white bars across the approach lanes, 1.5 m back from the junction box.
+    for points, half, oneway in stops:
+        for end, prev in ((points[-1], points[-2]), (points[0], points[1])):
+            if oneway and end is points[0]:
+                continue  # traffic leaves a one-way road at its start
+            widths = junctions.get((end[0], end[1]), [])
+            if len(widths) < 3 and not (len(widths) == 2 and (end[0], end[1]) in interior):
+                continue  # a plain split of one road into two ways is not a junction
+            dx, dy = end[0] - prev[0], end[1] - prev[1]
+            L = math.hypot(dx, dy)
+            back = max(widths) + 1.5
+            if L < back + 3:
+                continue
+            ux, uy = dx / L, dy / L
+            cx, cy = end[0] - ux * back, end[1] - uy * back
+            nx, ny = -uy, ux  # left of travel
+            lo, hi = (-half + .3, half - .3) if oneway else (-half + .3, -.3)
+            bar = LineString([(cx + nx * lo, cy + ny * lo), (cx + nx * hi, cy + ny * hi)])
+            if bar.intersects(cell):
+                layers['white'].extend(polygons(bar.buffer(.2, cap_style=2).intersection(cell)))
     road = unary_union(layers['road'])
     if layers['sidewalk']:
         layers['sidewalk'] = [unary_union(layers['sidewalk']).difference(road)]

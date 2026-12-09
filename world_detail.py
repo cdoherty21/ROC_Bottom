@@ -38,8 +38,17 @@ from downloader import DownloadError, Policy
 AREAS = {'downtown': {'label': 'Downtown Rochester', 'bbox': (-77.6230, 43.1480, -77.5950, 43.1650)},
          # Downtown plus the neighbourhoods around it: Corn Hill, the Monroe County Jail, South Wedge,
          # Highland Hospital, Strong Memorial / U of R, Park Ave, Neighborhood of the Arts, the Public Market.
-         'city': {'label': 'Rochester city centre', 'bbox': (-77.6450, 43.1220, -77.5750, 43.1750)}}
-DEFAULT_AREA = 'city'
+         'city': {'label': 'Rochester city centre', 'bbox': (-77.6450, 43.1220, -77.5750, 43.1750)},
+         # The city centre plus a 1 km corridor out East Avenue and Fairport Road (NY 31F) to the Village of
+         # Fairport. Route points are game metres (world projection) traced from the OSM roads of those names;
+         # 'circles' add the village centres around them. bbox is the overall lon/lat extent, for display.
+         'fairport': {'label': 'Rochester to Fairport', 'bbox': (-77.6450, 43.0850, -77.4250, 43.1750),
+                      'include': 'city', 'width': 1000.0,
+                      'route': [(-693, 500), (470, 96), (2031, -473), (3469, -1007), (3953, -1349), (4546, -1863),
+                                (5584, -3270), (6290, -4250), (7138, -4944), (8087, -5398), (9191, -5879),
+                                (10022, -5940), (11230, -6242), (12347, -6374)],
+                      'circles': [(12347, -6374, 1300.0), (6400, -4400, 700.0)]}}
+DEFAULT_AREA = 'fairport'
 LIDAR = {'id': 'NY_FEMAR2_Central_3_2018', 'label': 'USGS 3DEP LiDAR, NY FEMA R2 Central 3 (2018)',
          'base': 'https://s3-us-west-2.amazonaws.com/usgs-lidar-public/NY_FEMAR2_Central_3_2018/',
          'license': 'USGS 3DEP; U.S. public domain', 'year': 2018}
@@ -50,7 +59,7 @@ ORTHO = {'label': 'NYS Orthoimagery Latest (2022-2025 composite, ~30 cm)',
 SPAWN = (-77.6047, 43.1573)  # Liberty Pole, Main St & East Ave: 3D street-test start
 GRID = 2.0            # terrain / surface raster spacing in metres
 ELEV_REF = 150.0      # game Y = elevation - ELEV_REF (downtown ground is ~145-165 m)
-VERSION = 2
+VERSION = 3  # 3: measured bridge-deck heights (deck_cm)
 
 
 def depth():
@@ -74,7 +83,19 @@ def chunk_name(cid):
 
 
 def area_chunks(area='downtown', size=store.SIZE):
-    west, south, east, north = AREAS[area]['bbox']
+    spec = AREAS[area]
+    if 'route' in spec:
+        from shapely.geometry import LineString, Point, box
+        from shapely.ops import unary_union
+        shape_ = unary_union([LineString(spec['route']).buffer(spec['width'] / 2)] +
+                             [Point(x, y).buffer(r) for x, y, r in spec.get('circles', [])])
+        a, b, c, d = shape_.bounds
+        out = set(area_chunks(spec['include'], size)) if spec.get('include') else set()
+        out |= {f'{size}:{x}:{y}' for x in range(math.floor(a / size), math.floor(c / size) + 1)
+                for y in range(math.floor(b / size), math.floor(d / size) + 1)
+                if shape_.intersects(box(x * size, y * size, (x + 1) * size, (y + 1) * size))}
+        return sorted(out, key=lambda c: tuple(map(int, c.split(':')[1:])))
+    west, south, east, north = spec['bbox']
     xs, ys = zip(*(store.project(lon, lat) for lon, lat in ((west, south), (east, south), (west, north), (east, north))))
     return [f'{size}:{x}:{y}' for x in range(math.floor(min(xs) / size), math.floor(max(xs) / size) + 1)
             for y in range(math.floor(min(ys) / size), math.floor(max(ys) / size) + 1)]
@@ -87,18 +108,38 @@ def _json(url, policy, control, on_status):
 # ---------------------------------------------------------------------------
 # LiDAR acquisition (EPT octree nodes intersecting the area, one file at a time)
 
-def lidar_nodes(area, max_depth, policy, control=None, on_status=None):
+_HIERARCHY = {}
+
+
+def _web_box(area=None, world=None):
+    """EPSG:3857 box of an area's lon/lat bbox, or of a world-metre box (x0, y0, x1, y1)."""
     from pyproj import Transformer
+    if world is not None:
+        _, origin = store.projection()
+        t = Transformer.from_crs(store.CRS, 3857, always_xy=True)
+        xs, ys = t.transform([world[0] + origin[0], world[2] + origin[0]] * 2,
+                             [world[1] + origin[1]] * 2 + [world[3] + origin[1]] * 2)
+        return min(xs), min(ys), max(xs), max(ys)
     west, south, east, north = AREAS[area]['bbox']
     t = Transformer.from_crs(4326, 3857, always_xy=True)
     (x0, y0), (x1, y1) = t.transform(west, south), t.transform(east, north)
+    return x0, y0, x1, y1
+
+
+def lidar_nodes(area, max_depth, policy, control=None, on_status=None, world=None):
+    x0, y0, x1, y1 = _web_box(area, world)
     pad = 60.0
     x0, y0, x1, y1 = x0 - pad, y0 - pad, x1 + pad, y1 + pad
-    info = _json(LIDAR['base'] + 'ept.json', policy, control, on_status)
+    if 'ept' not in _HIERARCHY:
+        _HIERARCHY['ept'] = _json(LIDAR['base'] + 'ept.json', policy, control, on_status)
+    info = _HIERARCHY['ept']
     b = info['bounds']
     nodes, todo = [], ['0-0-0-0']
     while todo:
-        h = _json(LIDAR['base'] + f'ept-hierarchy/{todo.pop()}.json', policy, control, on_status)
+        key_ = todo.pop()
+        if key_ not in _HIERARCHY:
+            _HIERARCHY[key_] = _json(LIDAR['base'] + f'ept-hierarchy/{key_}.json', policy, control, on_status)
+        h = _HIERARCHY[key_]
         for key, count in h.items():
             d, X, Y, _ = map(int, key.split('-'))
             if d > max_depth:
@@ -123,11 +164,11 @@ def _read_las(path, returns=False):
     return out
 
 
-def fetch_lidar(area, progress, control, on_status, policy):
+def fetch_lidar(area, progress, control, on_status, policy, world=None):
     folder = detail_root() / 'lidar' / LIDAR['id']
     folder.mkdir(parents=True, exist_ok=True)
     progress('listing LiDAR tiles', 0)
-    nodes, info = lidar_nodes(area, depth(), policy, control, on_status)
+    nodes, info = lidar_nodes(area, depth(), policy, control, on_status, world)
     total = sum(c for _, c in nodes)
     done_points = 0
     for i, (key, count) in enumerate(nodes, 1):
@@ -206,7 +247,7 @@ def _fill(grid, iterations=400):
     return g
 
 
-def process(area, files, chunks, progress, size=store.SIZE):
+def process(area, files, chunks, progress, size=store.SIZE, pad=0):
     import numpy as np
     from pyproj import Transformer
     from shapely import contains_xy
@@ -215,12 +256,14 @@ def process(area, files, chunks, progress, size=store.SIZE):
     _, origin = store.projection()
     xs_c = [int(c.split(':')[1]) for c in chunks]
     ys_c = [int(c.split(':')[2]) for c in chunks]
-    x0, y0 = min(xs_c) * size, min(ys_c) * size
-    nx, ny = int((max(xs_c) + 1 - min(xs_c)) * size / GRID) + 1, int((max(ys_c) + 1 - min(ys_c)) * size / GRID) + 1
+    x0, y0 = min(xs_c) * size - pad * GRID, min(ys_c) * size - pad * GRID
+    nx = int((max(xs_c) + 1 - min(xs_c)) * size / GRID) + 1 + 2 * pad
+    ny = int((max(ys_c) + 1 - min(ys_c)) * size / GRID) + 1 + 2 * pad
     # Accumulators on the area grid (node centres at x0 + i*GRID).
     gsum = np.zeros((ny, nx)); gcnt = np.zeros((ny, nx))
     dsm = np.full((ny, nx), -np.inf)
     s_all = np.zeros((ny, nx)); s_multi = np.zeros((ny, nx))  # vegetation: pulses that return several echoes
+    dk_sum = np.zeros((ny, nx)); dk_cnt = np.zeros((ny, nx))  # LiDAR class 17: bridge decks as surveyed
     for k, f in enumerate(files, 1):
         x, y, z, cls, multi = _read_las(f, returns=True)
         keep = ~np.isin(cls, (7, 18))
@@ -237,6 +280,9 @@ def process(area, files, chunks, progress, size=store.SIZE):
         np.maximum.at(dsm, (j[surf], i[surf]), z[surf])
         np.add.at(s_all, (j[surf], i[surf]), 1)
         np.add.at(s_multi, (j[surf], i[surf]), multi[surf])
+        deck = cls == 17
+        np.add.at(dk_sum, (j[deck], i[deck]), z[deck])
+        np.add.at(dk_cnt, (j[deck], i[deck]), 1)
         if k % 20 == 0:
             progress('measuring terrain and buildings', k, len(files))
     with np.errstate(invalid='ignore', divide='ignore'):
@@ -249,7 +295,10 @@ def process(area, files, chunks, progress, size=store.SIZE):
     if not snapshot:
         raise ValueError('Build the county world first; downtown detail is attached to its buildings.')
     buildings = {}
-    for cid in chunks:
+    reach = math.ceil(pad * GRID / size)  # neighbouring chunks inside the padding: their buildings straddle the edge
+    around = {f'{size}:{x}:{y}' for c in chunks for x in range(int(c.split(':')[1]) - reach, int(c.split(':')[1]) + reach + 1)
+              for y in range(int(c.split(':')[2]) - reach, int(c.split(':')[2]) + reach + 1)}
+    for cid in sorted(around):
         data = store.read_chunk(snapshot, cid)
         for f in (data or {}).get('features', []):
             if f['kind'] == 'building' and f['id'] not in buildings:
@@ -331,9 +380,14 @@ def process(area, files, chunks, progress, size=store.SIZE):
         i0, j0 = int((cx * size - x0) / GRID), int((cy * size - y0) / GRID)
         tile = dem[j0:j0 + per + 1, i0:i0 + per + 1]
         cm = np.clip(np.rint((tile - ELEV_REF) * 100), -32768, 32767).astype('<i2')
+        dk = dk_cnt[j0:j0 + per + 1, i0:i0 + per + 1]
+        deck_cm = None
+        if dk.any():
+            dz = np.where(dk > 0, np.rint((dk_sum[j0:j0 + per + 1, i0:i0 + per + 1] / np.maximum(dk, 1) - ELEV_REF) * 100), -32768)
+            deck_cm = base64.b64encode(np.clip(dz, -32768, 32767).astype('<i2').tobytes()).decode()
         owned = {fid: v for fid, v in heights.items() if _owner(buildings[fid], size) == cid}
         payload = {'id': cid, 'version': VERSION, 'grid': GRID, 'n': per + 1, 'origin': [cx * size, cy * size],
-                   'elev_ref': ELEV_REF, 'terrain_cm': base64.b64encode(cm.tobytes()).decode(), 'trees': trees_by_chunk.get(cid, []),
+                   'elev_ref': ELEV_REF, 'terrain_cm': base64.b64encode(cm.tobytes()).decode(), **({'deck_cm': deck_cm} if deck_cm else {}), 'trees': trees_by_chunk.get(cid, []),
                    'heights': {fid: v for fid, v in heights.items() if _touches(buildings[fid], cid, size)}, 'owned': len(owned), 'roof_profiles': {fid:v for fid,v in roof_profiles.items() if _touches(buildings[fid],cid,size)}}
         downloader.atomic_write(out / f'{chunk_name(cid)}.json', json.dumps(payload, separators=(',', ':')).encode())
     return {'buildings': len(buildings), 'measured': measured, 'roof_profiles': len(roof_profiles), 'trees': sum(len(v) for v in trees_by_chunk.values()),
@@ -359,20 +413,60 @@ def acquire(progress=lambda *a: None, control=None, on_status=None, area=DEFAULT
     return _acquire(progress, control, on_status, area)
 
 
+BLOCK = 8   # chunks per block side (2 km): LiDAR is fetched and measured one block at a time
+PAD = 32    # grid cells (64 m) of extra LiDAR around each block, so neighbouring blocks agree at their edges
+
+
+def blocks(chunks, size=store.SIZE):
+    out = {}
+    for c in chunks:
+        _, x, y = map(int, c.split(':'))
+        out.setdefault((x // BLOCK, y // BLOCK), []).append(c)
+    return [out[k] for k in sorted(out)]
+
+
+def _done(cid):
+    try:
+        return json.loads((detail_root() / 'chunks' / f'{chunk_name(cid)}.json').read_bytes()).get('version') == VERSION
+    except (OSError, ValueError):
+        return False
+
+
 def _acquire(progress, control, on_status, area):
     if not store.active():
         raise ValueError('Build the county world first (Build / update county); 3D detail is attached to its buildings.')
     policy = Policy(give_up_after=6 * 3600)
     chunks = area_chunks(area)
-    store.ensure_space(400 * 1024 ** 2)
-    files, points = fetch_lidar(area, progress, control, on_status, policy)
+    todo = [b for b in blocks(chunks) if not all(_done(c) for c in b)]
+    store.ensure_space((150 + 2 * len(todo)) * 1024 ** 2)
     pixels = 1024  # ~25 cm per pixel, close to the source resolution
-    fetch_ortho(chunks, progress, control, policy, pixels)
-    progress('measuring terrain and buildings', 0, len(files))
-    stats = process(area, files, chunks, progress)
+    totals, points, tiles = {}, 0, set()
+    size = store.SIZE
+    for k, block in enumerate(todo, 1):
+        label = f'block {k} of {len(todo)}'
+        xs = [int(c.split(':')[1]) for c in block]; ys = [int(c.split(':')[2]) for c in block]
+        world = (min(xs) * size - PAD * GRID, min(ys) * size - PAD * GRID,
+                 (max(xs) + 1) * size + PAD * GRID, (max(ys) + 1) * size + PAD * GRID)
+        sub = lambda phase, *a, label=label: progress(f'{phase} ({label})', *a)  # noqa: E731
+        files, pts = fetch_lidar(area, sub, control, on_status, policy, world)
+        points += pts; tiles |= set(files)
+        fetch_ortho(block, sub, control, policy, pixels)
+        sub('measuring terrain and buildings', 0, len(files))
+        stats = process(area, files, block, sub, pad=PAD)
+        for key, v in stats.items():
+            if key.startswith('ground_'):
+                totals[key] = v if key not in totals else (min if key.endswith('min') else max)(totals[key], v)
+            else:
+                totals[key] = totals.get(key, 0) + v
+    old = manifest() or {}
+    stats = {**(old.get('stats') or {}), **{k: v for k, v in totals.items() if not k.startswith('ground_')}} if todo else old.get('stats', {})
+    if not todo and not stats:
+        stats = {'buildings': 0, 'measured': 0, 'roof_profiles': 0, 'trees': 0}
+    stats.setdefault('measured', 0); stats.setdefault('buildings', 0); stats.setdefault('trees', 0)
     meta = {'version': VERSION, 'area': area, 'label': AREAS[area]['label'], 'bbox': AREAS[area]['bbox'], 'chunks': chunks,
             'created_at': store.now(), 'snapshot': store.active(), 'grid_m': GRID, 'elev_ref': ELEV_REF, 'lidar_depth': depth(),
-            'lidar': {**LIDAR, 'points': points, 'tiles': len(files)}, 'ortho': {**ORTHO, 'pixels': pixels},
+            'lidar': {**LIDAR, 'points': points or (old.get('lidar') or {}).get('points', 0),
+                      'tiles': len(tiles) or (old.get('lidar') or {}).get('tiles', 0)}, 'ortho': {**ORTHO, 'pixels': pixels},
             'stats': stats,
             'accuracy': {'heights': f"LiDAR-derived (USGS {LIDAR['year']}), 90th percentile of returns inside the OSM footprint; not survey verified; buildings newer than {LIDAR['year']} keep OSM estimates",
                          'terrain': f'LiDAR ground and water returns averaged on a {GRID:g} m grid',

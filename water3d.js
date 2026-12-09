@@ -224,6 +224,7 @@ function densify(points, step) {
   return out;
 }
 
+const LINE_PAINT = new THREE.MeshStandardMaterial({color: 0xe8e6df, roughness: .6, polygonOffset: true, polygonOffsetFactor: -2, side: THREE.DoubleSide});
 export function buildBridges(hydro, chunkBox, deckMaterials) {
   const group = new THREE.Group(); group.name = 'bridges';
   const [cx0, cy0, cx1, cy1] = chunkBox, owns = (x, y) => x >= cx0 && x < cx1 && y >= cy0 && y < cy1;
@@ -233,7 +234,8 @@ export function buildBridges(hydro, chunkBox, deckMaterials) {
     const railMat = mat(look.rail || (path ? '#2d3033' : '#a19d95'), .5, look.rail ? .5 : 0);
     const deckTop = double(path ? deckMaterials.walk : b.kind === 'rail' ? mat('#4d4842', .95) : deckMaterials.road);
     const slab = mat(look.deck || '#9d988e', .85);
-    const pts = densify(b.points, 3), top = [], sides = [];
+    // One profile per bridge: the one collision uses (registerBridges), so every chunk draws the same deck.
+    const pts = densify(spans.get(b.id)?.pts || b.points, 3), top = [], sides = [], lines = [];
     const posts = new Members(), rails = new Members(), truss = new Members(), bents = new Members();
     const thick = path ? .45 : .9;
     for (let i = 1; i < pts.length; i++) {
@@ -242,6 +244,13 @@ export function buildBridges(hydro, chunkBox, deckMaterials) {
       const L = Math.hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / L, ny = (bx - ax) / L;
       const c = (x, y, z, sgn, dz = 0) => V(x + nx * half * sgn, y + ny * half * sgn, z + dz);
       top.push([c(ax, ay, az, 1), c(ax, ay, az, -1), c(bx, by, bz, -1), c(bx, by, bz, 1)]);
+      if (b.kind === 'road' && w > 6) { // painted edge lines, 0.12 m wide, 0.4 m in from each parapet
+        for (const sgn of [1, -1]) {
+          const lift = .025;
+          lines.push([[ax + nx * (half - .4) * sgn, az + lift, -(ay + ny * (half - .4) * sgn)], [ax + nx * (half - .52) * sgn, az + lift, -(ay + ny * (half - .52) * sgn)],
+                      [bx + nx * (half - .52) * sgn, bz + lift, -(by + ny * (half - .52) * sgn)], [bx + nx * (half - .4) * sgn, bz + lift, -(by + ny * (half - .4) * sgn)]]);
+        }
+      }
       for (const sgn of [1, -1]) {
         sides.push([c(ax, ay, az, sgn), c(bx, by, bz, sgn), c(bx, by, bz, sgn, -thick), c(ax, ay, az, sgn, -thick)]);
         const r = half - .08;
@@ -306,6 +315,7 @@ export function buildBridges(hydro, chunkBox, deckMaterials) {
       g.computeVertexNormals(); const m = new THREE.Mesh(g, material); m.castShadow = m.receiveShadow = true; group.add(m);
       return m;
     };
+    quads(lines, LINE_PAINT, false);
     quads(top, deckTop, false); quads(top.map(([a, b, c, d]) => [a, b, c, d].map(q => [q[0], q[1] - thick, q[2]])), slab, true);
     const sm = quads(sides, slab, false); if (sm) sm.material = slab;
     for (const [mem, m] of [[posts, railMat], [rails, path || look.rail ? railMat : slab], [truss, steel], [bents, b.style === 'beam' ? slab : steel]]) { const x = mem.mesh(m); if (x) group.add(x); }
