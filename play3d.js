@@ -789,13 +789,15 @@ function buildChunk(id, features, d, streets) {
     // Parks whose lawns are mapped separately are paved between the lawns (e.g. Parcel 5); the
     // stale aerial photo underneath still shows paint that is no longer there.
     const lawns = features.filter(isGrass);
-    const plazas = features.filter(f => f.tags?.leisure === 'park' && f.geometry?.type === 'Polygon' &&
-      lawns.some(l => { const p = rings(l)[0]?.[0]; return p && insideRing(p[0], p[1], rings(f)[0]); }));
-    const paved = plazas.flatMap(f => rings(f).slice(0, 1).map(r => clipRing(r, x0, y0, x1, y1)))
-      .filter(r => r.length >= 3).map(r => ({kind: 'plaza', rings: [r.map(([x, y]) => [x - x0, y - y0])]}));
-    const turf = lawns.flatMap(f => rings(f).slice(0, 1).map(r => clipRing(r, x0, y0, x1, y1)))
-      .filter(r => r.length >= 3).map(r => ({kind: 'grass', rings: [r.map(([x, y]) => [x - x0, y - y0])]}));
-    for (const surface of [...paved, ...turf, ...streets]) {
+    // The paving itself now comes with the street surfaces (world_streets v6, sidewalk level, so walking height
+    // agrees); lawns inside a paved park sit almost flush with it instead of 21 cm down.
+    // Raised exactly where walkGroundAt says so: a lawn whose inside point lies in a hole of a sidewalk surface.
+    const inPlaza = r => { if (!r || r.length < 3) return false; let cx = 0, cy = 0; r.forEach(([x, y]) => { cx += x / r.length; cy += y / r.length; });
+      if (!insideRing(cx, cy, r)) [cx, cy] = r[0]; const lx = cx - x0, ly = cy - y0;
+      return streets.some(sf => sf.kind === 'sidewalk' && insideRing(lx, ly, sf.rings[0]) && sf.rings.slice(1).some(h => insideRing(lx, ly, h))); };
+    const turf = lawns.flatMap(f => rings(f).slice(0, 1).map(r => clipRing(r, x0, y0, x1, y1)).map(r => [r, inPlaza(r)]))
+      .filter(([r]) => r.length >= 3).map(([r, raised]) => ({kind: 'grass', lift: raised ? .25 : undefined, rings: [r.map(([x, y]) => [x - x0, y - y0])]}));
+    for (const surface of [...turf, ...streets]) {
       const rs = surface.rings.map(r=>r.map(([x,y])=>[x+x0,y+y0]));
       if(surface.kind==='sidewalk')for(const ring of rs){
         const sharedLamps = SHARED?.ownsLamps(id); // shared world places the same lamps as the Unreal export
@@ -845,7 +847,7 @@ function buildChunk(id, features, d, streets) {
           const m=[(a[0]+b[0])/2,(a[1]+b[1])/2]; draw(a,m,c); draw(m,b,c); return;
         }
         if((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])<0) [b,c]=[c,b];
-        const xyz=pt=>V(...pt,meshHeight(...pt)+lift[surface.kind]), uv=pt=>pt.map(v=>v/4);
+        const xyz=pt=>V(...pt,meshHeight(...pt)+(surface.lift??lift[surface.kind])), uv=pt=>pt.map(v=>v/4);
         builders[surface.kind]?.tri(xyz(a),xyz(b),xyz(c),up,uv(a),uv(b),uv(c));
       };
       for(const tri of triangles) draw(...tri.map(i=>pts[i]));
@@ -1426,12 +1428,15 @@ function walkGroundAt(x,y,z=Infinity){
   const size=world.size,cx=Math.floor(x/size),cy=Math.floor(y/size);
   const local=[x-cx*size,y-cy*size];
   const surfaces=stream.cache.get(`${size}:${cx}:${cy}`)?.streets||[];
-  let lift=0;
+  let lift=0,hole=false;
   for(const surface of surfaces){
     if(!['sidewalk','road','parking'].includes(surface.kind))continue;
     const [outer,...holes]=surface.rings;
-    if(insideRing(...local,outer)&&!holes.some(r=>insideRing(...local,r))) lift=Math.max(lift,surface.kind==='sidewalk'?.28:surface.kind==='road'?.16:.12);
+    if(!insideRing(...local,outer))continue;
+    if(!holes.some(r=>insideRing(...local,r))) lift=Math.max(lift,surface.kind==='sidewalk'?.28:surface.kind==='road'?.16:.12);
+    else if(surface.kind==='sidewalk') hole=true; // a lawn set in paving (drawn at .25; buildings in holes have their own collision)
   }
+  if(hole&&lift===0) lift=.25;
   return h+lift;
 }
 

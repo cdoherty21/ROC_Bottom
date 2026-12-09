@@ -31,6 +31,25 @@ class StreetsTests(unittest.TestCase):
         self.assertFalse(any(w.covers(Point(85, 80)) for w in walks))   # the road stays road
         self.assertGreater(sum(w.area for w in walks), 70 * 60 - 6 * 70 - 50)
 
+    def test_downtown_gaps_paved_suburbs_left(self):
+        # A separate 2 m footway 3 m from the kerb: downtown the 3 m strip between them is paved, a mapped lawn is not;
+        # the same layout far from downtown (a grass verge) is left as ground.
+        from shapely.geometry import Point
+        import world_streets as ws
+        def layout(ox, oy):
+            road = {'kind': 'road', 'points': [[ox, oy], [ox + 200, oy]], 'tags': {'highway': 'primary', 'sidewalk': 'separate', 'width': '10'}}
+            walk = {'kind': 'road', 'points': [[ox, oy + 9], [ox + 200, oy + 9]], 'tags': {'highway': 'footway', 'footway': 'sidewalk'}}
+            lawn = {'kind': 'infrastructure', 'points': [[ox + 150, oy + 5], [ox + 190, oy + 5], [ox + 190, oy + 8], [ox + 150, oy + 8], [ox + 150, oy + 5]], 'tags': {'landuse': 'grass'}}
+            return [road, walk, lawn]
+        cx, cy = ws.CORE_CENTER
+        x0, y0 = (int(cx) // 256) * 256, (int(cy) // 256) * 256
+        cid = f'256:{x0 // 256}:{y0 // 256}'
+        walks = [Polygon(s['rings'][0], s['rings'][1:]) for s in generate(cid, layout(x0 + 20, y0 + 100)) if s['kind'] == 'sidewalk']
+        self.assertTrue(any(w.covers(Point(70, 106.5)) for w in walks))       # strip between kerb and footway
+        self.assertFalse(any(w.covers(Point(190, 106.5)) for w in walks))     # mapped lawn stays lawn
+        far = [Polygon(s['rings'][0], s['rings'][1:]) for s in generate('256:40:-20', layout(40 * 256 + 20, -20 * 256 + 100)) if s['kind'] == 'sidewalk']
+        self.assertFalse(any(w.covers(Point(70, 106.5)) for w in far))        # suburbs: verge left alone
+
     def test_intersection_and_explicit_sidewalk(self):
         a = {'kind':'road','points':[[20,100],[100,100],[180,100]],'tags':{'highway':'primary','sidewalk':'no'}}
         b = {'kind':'road','points':[[100,20],[100,100],[100,180]],'tags':{'highway':'primary','sidewalk':'no'}}
