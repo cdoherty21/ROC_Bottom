@@ -29,7 +29,7 @@ class LauncherTests(unittest.TestCase):
              patch.object(updater, 'relaunch') as launch:
             launcher.start(self.root)
         launch.assert_not_called()
-        browser.assert_called_once_with('http://127.0.0.1:8765/')
+        browser.assert_called_once_with('http://127.0.0.1:8765/studio')
 
     def test_start_waits_for_health(self):
         child = Mock()

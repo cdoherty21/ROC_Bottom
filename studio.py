@@ -763,11 +763,11 @@ def main():
         server=ThreadingHTTPServer(("127.0.0.1",args.port),Handler)
     except OSError:
         print(f"Port {args.port} is busy. ROC Studio may already be running: open http://127.0.0.1:{args.port}")
-        if not args.no_browser: webbrowser.open(f"http://127.0.0.1:{args.port}")
+        if not args.no_browser: webbrowser.open(f"http://127.0.0.1:{args.port}/studio")
         return
     SERVER[0]=server
     with server:
-        address=f"http://127.0.0.1:{server.server_port}"
+        address=f"http://127.0.0.1:{server.server_port}/studio"  # the launcher opens the Studio; / is the game
         print("ROC Studio "+VERSION+" — It's all downhill from here.")
         print("World storage: "+str(store.ROOT))
         print(address+" | Ctrl+C to stop. Background world jobs keep running and resume automatically.")

@@ -52,6 +52,7 @@ body.game #ow-status:empty{display:none}
 .gs-screen h1 span{color:#e9e1d1}
 .gs-tag{font-style:italic;font-size:clamp(16px,2.2vw,24px);margin:6px 0 34px;color:#d9cfbd}
 .gs-menu{display:flex;flex-direction:column;gap:10px;min-width:280px}
+.gs-menu a.gs-studio{font:600 15px system-ui;padding:10px 20px;border-radius:999px;border:2px solid #8fb8ff66;background:#16202e;color:#cfe0ff;text-decoration:none;text-align:center}.gs-menu a.gs-studio:hover,.gs-menu a.gs-studio:focus{background:#8fb8ff;color:#0c1420;outline:0}
 .gs-menu button,.gs-row button,.gs-row select{font:600 17px system-ui;padding:12px 22px;border-radius:999px;border:2px solid #f6c45366;background:#20182a;color:#f5efe3;cursor:pointer;transition:.15s}
 .gs-menu button:hover,.gs-menu button:focus{background:#f6c453;color:#1b1208;border-color:#f6c453;outline:0;transform:scale(1.03)}
 .gs-skyline{position:absolute;bottom:0;left:0;right:0;height:34vh;pointer-events:none;opacity:.9}
@@ -79,7 +80,7 @@ export function createShell(api) {
   const mk = (id, html) => { const d = document.createElement('div'); d.id = id; d.className = 'gs-screen'; d.innerHTML = html; document.body.append(d); return d; };
   const title = '<h1>ROC <span>BOTTOM</span></h1><div class="gs-tag">It\'s all downhill from here.</div>';
   const saved = !!localStorage.getItem('roc.missions.v1');
-  const start = mk('gs-start', title + `<div class="gs-menu"><button id="gs-play">${saved ? 'Continue' : 'Play'}</button><button id="gs-settings-btn">Settings</button><button id="gs-controls-btn">Controls</button><button id="gs-credits-btn">Credits</button></div>` + SKYLINE +
+  const start = mk('gs-start', title + `<div class="gs-menu"><button id="gs-play">${saved ? 'Continue' : 'Play'}</button><button id="gs-settings-btn">Settings</button><button id="gs-controls-btn">Controls</button><button id="gs-credits-btn">Credits</button><a class="gs-studio" href="/studio">ROC Studio</a></div>` + SKYLINE +
     '<div class="gs-small">An original parody of Rochester, NY. All characters, businesses and broadcasts are fictional.</div>');
   const loading = mk('gs-loading', title + '<div class="gs-bar"><i id="gs-bar"></i></div><div id="gs-tip"></div><div id="gs-load-note" class="gs-small"></div>' + SKYLINE);
   loading.classList.add('gs-hide');
@@ -114,7 +115,7 @@ export function createShell(api) {
   let back = 'pause';
   function page(name) {
     const panel = $('gs-panel');
-    if (name === 'pause') panel.innerHTML = `<h2>Paused</h2><p class="gs-who">Connor · with Ringo</p><div class="gs-menu"><button data-go="resume">Resume</button><button data-go="settings">Settings</button><button data-go="controls">Controls</button><button data-go="credits">Credits</button><button data-go="respawn">Back to Liberty Pole</button><button data-go="title">Title screen</button></div>`;
+    if (name === 'pause') panel.innerHTML = `<h2>Paused</h2><p class="gs-who">Connor · with Ringo</p><div class="gs-menu"><button data-go="resume">Resume</button><button data-go="settings">Settings</button><button data-go="controls">Controls</button><button data-go="credits">Credits</button><button data-go="respawn">Back to Liberty Pole</button><button data-go="title">Title screen</button><a class="gs-studio" href="/studio">ROC Studio</a></div>`;
     if (name === 'settings') panel.innerHTML = settingsHtml();
     if (name === 'controls') panel.innerHTML = controlsHtml();
     if (name === 'credits') panel.innerHTML = creditsHtml();

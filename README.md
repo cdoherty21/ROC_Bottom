@@ -17,7 +17,7 @@ powershell -ExecutionPolicy Bypass -File .\INSTALL.ps1
 .\START-ROCBOTTOM.cmd
 ```
 
-The game opens at http://127.0.0.1:8765 (start menu, then Liberty Pole). The developer Studio is at http://127.0.0.1:8765/studio. The installer handles the Python dependencies. QGIS is optional for GIS exports.
+The ROC Studio shortcut opens the Studio at http://127.0.0.1:8765/studio; its Play button (or http://127.0.0.1:8765) opens the game (start menu, then Liberty Pole). The game's start and pause menus have a **ROC Studio** button to return. The installer handles the Python dependencies. QGIS is optional for GIS exports.
 
 ### Playing
 
