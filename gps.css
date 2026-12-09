@@ -1,1 +1,22 @@
 #gps-map[hidden]{display:none!important}#gps-map{position:fixed;inset:18px;z-index:20;background:#11191d;border:1px solid #40535e;border-radius:12px;display:grid;grid-template-columns:minmax(0,1fr) 285px;grid-template-rows:auto 1fr;overflow:hidden;box-shadow:0 16px 80px #000b;color:#e9ecee}#gps-map header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:#192329;border-bottom:1px solid #40535e}#gps-map h2{font-size:17px;letter-spacing:1px;margin:0;color:#d1ed87}#gps-map button,#gps-map input{font:inherit;color:#e9ecee;background:#28343c;border:1px solid #40535e;border-radius:6px;padding:8px 10px}#gps-map button{cursor:pointer}#gps-map button:focus-visible,#gps-map input:focus-visible{outline:2px solid #d1ed87}#gps-map .gps-main{position:relative;min-width:0;min-height:0;background:#f4e3bd}#gps-map #gps-canvas{display:block;width:100%;height:100%;min-height:0;touch-action:none;cursor:crosshair;background:#f4e3bd}#gps-map aside{padding:16px;overflow:auto;background:#192329;border-left:1px solid #40535e}#gps-map p{line-height:1.5;margin:8px 0 16px}#gps-search{width:100%;margin:8px 0}#gps-results button{display:block;width:100%;text-align:left;margin:4px 0}#gps-map .gps-actions{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}#gps-legend{position:absolute;bottom:12px;left:12px;background:#11191de8;border-radius:6px;padding:8px 10px;font-size:12px;pointer-events:none}#gps-hud{position:fixed;right:12px;bottom:68px;z-index:2;background:#11191de8;border:1px solid #40535e;border-radius:8px;padding:8px 13px;max-width:250px;color:#d1ed87;font-size:13px;pointer-events:none}#gps-hud[hidden]{display:none}#gps-mini{width:210px;height:170px;min-height:0;display:block;margin-top:8px;background:#f4e3bd;border-radius:5px}#gps-hud:has(#gps-mini[hidden]){max-width:230px}@media(max-width:700px){#gps-map{inset:6px;grid-template-columns:1fr;grid-template-rows:auto minmax(180px,1fr) minmax(120px,32%)}#gps-map aside{padding:9px;border-left:0}#gps-map p{margin:5px 0}#gps-map header{padding:9px}#gps-mini{width:150px;height:120px}}
+
+/* Shared map colors are drawn by RegionMap; these styles frame the gameplay canvas. */
+#gps-map{inset:12px;grid-template-columns:minmax(0,1fr) minmax(218px,19%);background:#111a20;border-color:#405058;border-radius:13px}
+#gps-map header{padding:10px 17px;background:#172228;border-bottom-color:#405058}
+#gps-map h2{color:#edf4ef;font-size:21px;line-height:1.16;letter-spacing:.01em}
+.gps-eyebrow{display:block;color:#c9ee87;font-size:9px;letter-spacing:.18em;margin-bottom:4px}
+#gps-map aside{min-width:0;padding:16px;background:#172228;border-color:#405058}
+#gps-map aside h3{margin:2px 0 10px;font-size:16px}
+#gps-map aside input{box-sizing:border-box}
+#gps-map aside p,#gps-map aside small{color:#b7c6c8;font-size:12px}
+#gps-map .gps-main,#gps-map #gps-canvas,#gps-mini{background:#111a20}
+#gps-map button{font-size:12px}
+#gps-map button:hover{background:#35464b}
+#gps-legend{display:flex;align-items:center;gap:9px 12px;flex-wrap:wrap;bottom:10px;left:10px;max-width:calc(100% - 139px);color:#dfe8e6;background:#101a21f2;border:1px solid #405058}
+#gps-legend span{display:inline-flex;gap:5px;align-items:center;white-space:nowrap}
+#gps-legend i{width:15px;height:3px;background:#f0c67b;border-radius:4px}
+#gps-legend span:nth-child(2) i{height:2px;background:#e0d6b2}
+#gps-legend span:nth-child(3) i{height:1px;background:#839692}
+#gps-legend span:nth-child(4) i{background:#bd9aff}
+#gps-legend small{color:#afc2c4}
+@media(max-width:700px){#gps-map{inset:6px;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(150px,1fr) minmax(108px,30%)}#gps-map aside{border-left:none;border-top:1px solid #405058;padding:10px}#gps-legend small{display:none}}

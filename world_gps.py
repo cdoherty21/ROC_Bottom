@@ -32,6 +32,23 @@ def project(p, a, b):
     return distance(p, q), t, q
 
 
+def simplify_way(points,tolerance):
+    if len(points)<=2: return points
+    keep={0,len(points)-1}
+    pending=[(0,len(points)-1)]
+    while pending:
+        a,b=pending.pop()
+        if b-a<=1: continue
+        if points[a]==points[b]:
+            dist,i=max((distance(points[a],points[i]),i) for i in range(a+1,b))
+        else:
+            dist,i=max((project(points[i],points[a],points[b])[0],i) for i in range(a+1,b))
+        if dist>tolerance:
+            keep.add(i)
+            pending.extend(((a,i),(i,b)))
+    return [points[i] for i in sorted(keep)]
+
+
 class RoadGraph:
     def __init__(self, features, covered=lambda p: True):
         self.nodes = []
@@ -39,6 +56,7 @@ class RoadGraph:
         self.adj = defaultdict(list)
         self.grid = defaultdict(list)
         self.names = defaultdict(list)
+        self.overview_ways = []
         ids = {}
         def node(p):
             if p not in ids:
@@ -54,9 +72,21 @@ class RoadGraph:
             forward, reverse = direction != '-1', direction not in ('yes', '1', 'true')
             name = f.get('name') or tags.get('ref') or ''
             points = [tuple(round(float(v), 3) for v in p[:2]) for p in f.get('points', [])]
+            # Retain each continuous map way, rather than sending thousands of short ramp segments.
+            run=[]
+            collect=kind in MAJOR and not kind.endswith('_link')
+            def finish_run():
+                if len(run)>1:
+                    bb=(min(p[0] for p in run),min(p[1] for p in run),max(p[0] for p in run),max(p[1] for p in run))
+                    self.overview_ways.append((bb,run[:],name,kind))
+                run.clear()
             for a, b in zip(points, points[1:]):
                 if a == b or not all(covered((a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t)) for t in (0,.25,.5,.75,1)):
+                    if run and a!=b: finish_run()
                     continue
+                if collect:
+                    if not run: run.append(a)
+                    run.append(b)
                 u,v = node(a),node(b)
                 length=distance(a,b)
                 eid=len(self.edges)
@@ -68,6 +98,7 @@ class RoadGraph:
                 for x in range(x0,x1+1):
                     for y in range(y0,y1+1): self.grid[x,y].append(eid)
                 if name: self.names[name].append(eid)
+            if run: finish_run()
 
     def nearby(self, p, radius=600):
         x0,y0=cell((p[0]-radius,p[1]-radius))
@@ -143,21 +174,63 @@ class RoadGraph:
         matches=sorted((k for k in self.names if query in k.casefold()),key=lambda k:(not k.casefold().startswith(query),k.casefold()))[:20]
         return [{'name':k,'point':self.nodes[self.edges[self.names[k][len(self.names[k])//2]][0]]} for k in matches]
 
-    def map(self,bounds,major):
+    def overview(self,bounds):
+        """Continuous major roads simplified to below one screen pixel in the regional view."""
+        tolerance=max(8,min(50,max(bounds[2]-bounds[0],bounds[3]-bounds[1])/1900))
+        result=[]
+        for (a,b,c,d),pts,name,kind in self.overview_ways:
+            if c<bounds[0] or a>bounds[2] or d<bounds[1] or b>bounds[3]: continue
+            # A tiny tertiary fragment is usually an interchange stub, not a readable route at this zoom.
+            if kind=='tertiary' and max(c-a,d-b)<tolerance*.32: continue
+            result.append({'points':simplify_way(pts,tolerance),'name':name,'tags':{'highway':kind}})
+        return result
+
+    def map(self,bounds,major,limit=18000):
         x0,y0=cell(bounds[:2]); x1,y1=cell(bounds[2:])
-        # Overview uses only principal roads. Bound payload for low-powered clients.
+        # Regional views must retain the main highways even when the response is capped.
         if (x1-x0+1)*(y1-y0+1)>12000:
             candidates=range(len(self.edges))
         else:
-            candidates=set(e for x in range(x0,x1+1) for y in range(y0,y1+1) for e in self.grid.get((x,y),()))
-        result=[]
+            candidates=sorted({e for x in range(x0,x1+1) for y in range(y0,y1+1) for e in self.grid.get((x,y),())})
+        tiers=[[],[],[],[]]
         for eid in candidates:
             u,v,_,_,_,name,kind=self.edges[eid]
             if major and kind not in MAJOR: continue
             a,b=self.nodes[u],self.nodes[v]
             if max(a[0],b[0])<bounds[0] or min(a[0],b[0])>bounds[2] or max(a[1],b[1])<bounds[1] or min(a[1],b[1])>bounds[3]: continue
-            result.append({'points':[a,b],'name':name,'tags':{'highway':kind}})
-            if len(result)>=18000: break
+            family=kind.removesuffix('_link')
+            tier=0 if family in ('motorway','trunk') else 1 if family in ('primary','secondary') else 2 if family=='tertiary' else 3
+            tiers[tier].append((a,b,name,kind))
+        result=[]
+        for tier in tiers:
+            # Spread samples throughout the extract rather than cutting off one side of the region.
+            room=limit-len(result)
+            if room<=0: break
+            if len(tier)>room: tier=[tier[i*len(tier)//room] for i in range(room)]
+            result.extend({'points':[a,b],'name':name,'tags':{'highway':kind}} for a,b,name,kind in tier)
+        return result
+
+
+def footprints(snapshot,bounds):
+    """Bounded, deduplicated overview polygons from the same offline snapshot."""
+    with closing(store.database(snapshot)) as db:
+        size=json.loads(db.execute("SELECT value FROM metadata WHERE key='size'").fetchone()[0])
+        x0,y0,x1,y1=[math.floor(v/size) for v in bounds]
+        if (x1-x0+1)*(y1-y0+1)>576: return []
+        ids=[store.chunk_id(x*size,y*size,size) for x in range(x0,x1+1) for y in range(y0,y1+1)]
+        query="SELECT DISTINCT f.id,f.payload FROM membership m JOIN features f ON f.id=m.feature WHERE m.chunk IN ("+','.join('?' for _ in ids)+") AND f.kind='building' ORDER BY f.id"
+        result=[]; vertices=0
+        for fid,payload in db.execute(query,ids):
+            f=json.loads(zlib.decompress(payload))
+            g=f.get('geometry') or {}
+            polygons=[g['coordinates']] if g.get('type')=='Polygon' else g.get('coordinates') if g.get('type')=='MultiPolygon' else [[f.get('points',[])]]
+            for poly in polygons:
+                if not poly or len(poly[0])<3: continue
+                ring=poly[0]
+                if max(p[0] for p in ring)<bounds[0] or min(p[0] for p in ring)>bounds[2] or max(p[1] for p in ring)<bounds[1] or min(p[1] for p in ring)>bounds[3]: continue
+                vertices+=sum(len(r) for r in poly)
+                if vertices>60000 or len(result)>=4200: return result
+                result.append([[[round(p[0],1),round(p[1],1)] for p in r] for r in poly if len(r)>=3])
         return result
 
 

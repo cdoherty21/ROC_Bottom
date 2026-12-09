@@ -198,7 +198,7 @@ class Handler(BaseHTTPRequestHandler):
             if path in STATIC:
                 name,mime=STATIC[path]
                 return self.send_data((ROOT/name).read_bytes(), mime=mime)
-            if path in ("/api/gps/route", "/api/gps/roads", "/api/gps/search"):
+            if path in ("/api/gps/route", "/api/gps/roads", "/api/gps/search", "/api/gps/map"):
                 query=parse_qs(urlsplit(self.path).query)
                 try:
                     snapshot=query.get("snapshot",[None])[0] or store.active()
@@ -213,7 +213,13 @@ class Handler(BaseHTTPRequestHandler):
                         if not isinstance(bounds,list) or len(bounds)!=4: raise ValueError("Invalid map bounds")
                         bounds=(*gps.point(bounds[:2]),*gps.point(bounds[2:]))
                         if bounds[0]>bounds[2] or bounds[1]>bounds[3]: raise ValueError("Invalid map bounds")
-                        data=graph.map(bounds,query.get("major",["1"])[0]=="1")
+                        major=query.get("major",["1"])[0]=="1"
+                        if path.endswith("/map"):
+                            data=graph.overview(bounds) if major else graph.map(bounds,False)
+                            show_buildings=not major and query.get("detail",["0"])[0]=="1" and max(bounds[2]-bounds[0],bounds[3]-bounds[1])<=9000
+                            data={"roads":data,"buildings":gps.footprints(snapshot,bounds) if show_buildings else []}
+                        else:
+                            data=graph.map(bounds,major)
                     return self.send_data(data)
                 except (ValueError,TypeError) as e:
                     return self.send_data({"error":str(e)},400)
@@ -797,9 +803,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
-
-
-
-
-

@@ -1,9 +1,9 @@
 'use strict';
 class GPS {
   constructor(position, snapshot, onOpen=()=>{}, showMini=false){
-    this.position=position;this.snapshot=snapshot;this.onOpen=onOpen;this.map=null;this.roads=[];this.route=null;this.target=null;this.center=[0,0];this.scale=.01;this.lastTick=0;this.lastReroute=0;this.request=0;this.roadRequest=0;this.searchRequest=0;this.initialized=false;
+    this.position=position;this.snapshot=snapshot;this.onOpen=onOpen;this.map=null;this.viewport=new MapViewport(()=>this.draw(),e=>{if(!this.target)this.status.textContent=e.message;});this.route=null;this.target=null;this.center=[0,0];this.scale=.01;this.lastTick=0;this.lastReroute=0;this.request=0;this.roadRequest=0;this.searchRequest=0;this.initialized=false;
     this.box=document.createElement('section');this.box.id='gps-map';this.box.hidden=true;
-    this.box.innerHTML='<header><h2>WORLD MAP / GPS</h2><button id="gps-close">Close · M / Circle</button></header><div class="gps-main"><canvas id="gps-canvas" aria-label="Interactive road map"></canvas><div id="gps-legend">White towns · Gold villages/cities · Blue water · Purple GPS route<br>Drag to pan · Scroll to zoom · Click to navigate</div></div><aside><h3>Destination</h3><input id="gps-search" placeholder="Search town or street" aria-label="Search destinations"><div id="gps-results"></div><p id="gps-status" role="status">Select a road or search for a destination.</p><div class="gps-actions"><button id="gps-center">My location</button><button id="gps-fit">Overview</button><button id="gps-plus">Zoom +</button><button id="gps-minus">Zoom −</button><button id="gps-target">Route to center</button><button id="gps-clear">Clear route</button></div><small>Controller: left stick pans, right stick up/down zooms, Cross sets waypoint, Square clears, Circle closes. Destinations must be near the saved road network.</small></aside>';
+    this.box.innerHTML='<header><h2><span class="gps-eyebrow">ROC BOTTOM · ROCHESTER</span>World Map</h2><button id="gps-close">Close · M / Circle</button></header><div class="gps-main"><canvas id="gps-canvas" aria-label="Interactive road map"></canvas><div id="gps-legend"><span><i></i> Highway</span><span><i></i> Main road</span><span><i></i> Local street</span><span><i></i> Route</span><small>Drag to pan · Scroll to zoom · Select to route</small></div></div><aside><h3>Destination</h3><input id="gps-search" placeholder="Search town or street" aria-label="Search destinations"><div id="gps-results"></div><p id="gps-status" role="status">Select a road or search for a destination.</p><div class="gps-actions"><button id="gps-center">My location</button><button id="gps-fit">Overview</button><button id="gps-plus">Zoom +</button><button id="gps-minus">Zoom −</button><button id="gps-target">Set waypoint</button><button id="gps-clear">Clear route</button></div><small>Controller: left stick pans, right stick up/down zooms, Cross sets waypoint, Square clears, Circle closes. Destinations must be near the saved road network.</small></aside>';
     document.body.append(this.box);
     this.hud=document.createElement('div');this.hud.id='gps-hud';this.hud.hidden=true;
     this.hud.innerHTML='<div id="gps-guidance"></div><canvas id="gps-mini" width="210" height="170" hidden aria-label="GPS route minimap"></canvas>';
@@ -41,12 +41,18 @@ class GPS {
     const chunks=this.snapshot()?.chunks||[];
     let b=this.map?.data.bounds;
     if(!b&&chunks.length){const size=this.snapshot().size;b=[Infinity,Infinity,-Infinity,-Infinity];for(const c of chunks){b[0]=Math.min(b[0],c.x*size);b[1]=Math.min(b[1],c.y*size);b[2]=Math.max(b[2],(c.x+1)*size);b[3]=Math.max(b[3],(c.y+1)*size);}}
-    if(b&&this.canvas.clientWidth>35&&this.canvas.clientHeight>35){this.center=[(b[0]+b[2])/2,(b[1]+b[3])/2];this.scale=Math.min((this.canvas.clientWidth-35)/Math.max(1,b[2]-b[0]),(this.canvas.clientHeight-35)/Math.max(1,b[3]-b[1]));}
+    const fit=RegionMap.fit(b,this.canvas.clientWidth,this.canvas.clientHeight,14);
+    if(fit){this.center=fit.center;this.scale=fit.scale;}
     this.changed();
   }
   unproject(x,y){return [this.center[0]+(x-this.canvas.clientWidth/2)/this.scale,this.center[1]-(y-this.canvas.clientHeight/2)/this.scale];}
   zoom(factor,anchor=[this.canvas.clientWidth/2,this.canvas.clientHeight/2]){const before=this.unproject(...anchor);this.scale=Math.max(.0004,Math.min(3,this.scale*factor));const after=this.unproject(...anchor);this.center=[this.center[0]+before[0]-after[0],this.center[1]+before[1]-after[1]];this.changed();}
-  changed(){this.draw();clearTimeout(this.roadTimer);const request=++this.roadRequest;this.roadTimer=setTimeout(async()=>{if(!this.opened)return;const a=this.unproject(0,this.canvas.clientHeight),b=this.unproject(this.canvas.clientWidth,0);try{const roads=await this.api('roads',{bounds:JSON.stringify([...a,...b]),major:this.scale<.08?'1':'0'});if(request===this.roadRequest){this.roads=roads;this.draw();}}catch(e){if(request===this.roadRequest&&!this.target)this.status.textContent=e.message;}},180);}
+  changed(){
+    if(!this.opened)return;
+    this.draw();
+    const a=this.unproject(0,this.canvas.clientHeight),b=this.unproject(this.canvas.clientWidth,0);
+    this.viewport.update(this.snapshot()?.id,[...a,...b],this.scale);
+  }
   async search(query){
     const request=++this.searchRequest;this.results.replaceChildren();if(!query.trim())return;
     const q=query.trim().toLowerCase(),places=[...(this.map?.towns||[]),...(this.map?.centers||[])].filter(p=>p.name.toLowerCase().includes(q)).map(p=>({name:p.label||p.name,point:p.label_at})).slice(0,10);
@@ -65,18 +71,20 @@ class GPS {
   drawRoute(ctx,project){
     if(!this.route?.points.length)return;
     const points=this.route.points.slice(this.progress||0);
-    if(!points.length)return;ctx.save();ctx.beginPath();points.forEach((p,i)=>{const q=project(p);i?ctx.lineTo(...q):ctx.moveTo(...q);});ctx.lineJoin='round';ctx.lineCap='round';ctx.strokeStyle='#fff';ctx.lineWidth=7;ctx.stroke();ctx.strokeStyle='#743fe4';ctx.lineWidth=4;ctx.stroke();const end=project(this.target);ctx.fillStyle='#743fe4';ctx.beginPath();ctx.arc(...end,7,0,Math.PI*2);ctx.fill();ctx.restore();
+    if(!points.length)return;ctx.save();ctx.beginPath();points.forEach((p,i)=>{const q=project(p);i?ctx.lineTo(...q):ctx.moveTo(...q);});ctx.lineJoin='round';ctx.lineCap='round';ctx.strokeStyle='#30214e';ctx.lineWidth=8;ctx.stroke();ctx.strokeStyle=MAP_COLOR.route;ctx.lineWidth=4;ctx.stroke();const end=project(this.target);ctx.fillStyle=MAP_COLOR.route;ctx.beginPath();ctx.arc(...end,7,0,Math.PI*2);ctx.fill();ctx.restore();
   }
   drawMap(ctx,w,h,center,scale,roads,full){
     const project=p=>[w/2+(p[0]-center[0])*scale,h/2-(p[1]-center[1])*scale],p=this.position();
-    if(this.map)this.map.draw(ctx,w,h,project,scale,{roads,player:p,centerLabels:full,countyLabels:full,townLabels:full});
-    else{ctx.fillStyle='#f4e3bd';ctx.fillRect(0,0,w,h);ctx.strokeStyle='#9b8f7a';ctx.lineWidth=1;for(const r of roads){ctx.beginPath();r.points.forEach((v,i)=>i?ctx.lineTo(...project(v)):ctx.moveTo(...project(v)));ctx.stroke();}}
+    const layer=this.map||new RegionMap({});
+    layer.draw(ctx,w,h,project,scale,{roads,buildings:full?this.viewport.buildings:[],centerLabels:full,townLabels:full,streetLabels:full,labels:full});
     this.drawRoute(ctx,project);
-    if(full&&scale>.12){ctx.font='11px system-ui';ctx.fillStyle='#3d3d3d';ctx.textAlign='center';const seen=new Set();for(const r of roads){if(!r.name||seen.has(r.name))continue;const [a,b]=r.points;if(Math.hypot(a[0]-b[0],a[1]-b[1])*scale<30)continue;const q=project([(a[0]+b[0])/2,(a[1]+b[1])/2]);if(q[0]<0||q[0]>w||q[1]<0||q[1]>h)continue;seen.add(r.name);ctx.fillText(r.name,...q);if(seen.size>80)break;}}
-    if(p){const q=project([p.x,p.y]);ctx.fillStyle='#d6332b';ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(...q,5,0,Math.PI*2);ctx.fill();ctx.stroke();}
-    if(full){ctx.strokeStyle='#222';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(w/2-9,h/2);ctx.lineTo(w/2+9,h/2);ctx.moveTo(w/2,h/2-9);ctx.lineTo(w/2,h/2+9);ctx.stroke();}
+    if(p){
+      const [x,y]=project([p.x,p.y]);ctx.save();ctx.translate(x,y);ctx.rotate(-(p.heading||0));ctx.fillStyle='#ff8165';ctx.strokeStyle='#fff0e7';ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.moveTo(10,0);ctx.lineTo(-6,6);ctx.lineTo(-3,0);ctx.lineTo(-6,-6);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+    }
+    if(full)RegionMap.chrome(ctx,w,h,scale);
   }
-  draw(){if(!this.opened)return;const w=this.canvas.clientWidth,h=this.canvas.clientHeight;if(!w||!h)return;const d=Math.min(devicePixelRatio||1,2);this.canvas.width=w*d;this.canvas.height=h*d;this.ctx.setTransform(d,0,0,d,0,0);this.drawMap(this.ctx,w,h,this.center,this.scale,this.roads,true);}
+  draw(){if(!this.opened)return;const w=this.canvas.clientWidth,h=this.canvas.clientHeight;if(!w||!h)return;const d=Math.min(devicePixelRatio||1,2);this.canvas.width=w*d;this.canvas.height=h*d;this.ctx.setTransform(d,0,0,d,0,0);this.drawMap(this.ctx,w,h,this.center,this.scale,this.viewport.roads,true);}
   guide(){
     const p=this.position(),route=this.route;if(!p||!route)return;
     const points=route.points;
@@ -88,7 +96,7 @@ class GPS {
     for(let i=idx+1;i<points.length-1;i++){const a=points[i-1],b=points[i],c=points[i+1],angle=Math.atan2(c[1]-b[1],c[0]-b[0])-Math.atan2(b[1]-a[1],b[0]-a[0]);const bend=Math.atan2(Math.sin(angle),Math.cos(angle));if(Math.abs(bend)>.60){const meters=Math.round(Math.hypot(b[0]-p.x,b[1]-p.y));turn=' · '+(bend>0?'Left':'Right')+' in '+meters+' m';break;}}
     const text=arrival?'Destination reached':this.name+' · '+(left>=1000?(left/1000).toFixed(1)+' km':Math.round(left)+' m')+' remaining · ~'+Math.max(1,Math.ceil(left/(p.driving?13.4:2.1)/60))+' min'+turn;
     this.status.textContent=text;this.hud.querySelector('div').textContent=text;this.hud.hidden=false;this.mini.hidden=!this.showMini;
-    if(this.showMini)this.drawMap(this.mini.getContext('2d'),210,170,[p.x,p.y],.25,[],false);
+    if(this.showMini)this.drawMap(this.mini.getContext('2d'),210,170,[p.x,p.y],.25,this.viewport.roads,false);
     if(arrival){this.target=null;this.route=null;return;}
     if(best>60&&performance.now()-this.lastReroute>3500){this.lastReroute=performance.now();this.navigate(this.target,this.name,true);}
   }
