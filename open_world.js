@@ -303,6 +303,92 @@ export function createOpenWorld(api) {
 
   // --- weapons
   const arsenal = new Arsenal();
+  // Presentation only. Keep the existing fictional dart gameplay, hit rules, and magazine timings.
+  const dartVisual = new THREE.Group();
+  dartVisual.name = 'ROC Dart | equipped prop';
+  root.add(dartVisual);
+  dartVisual.visible = false;
+  const shell = mat(0x253842, {roughness: .4, metalness: .18});
+  const rubber = mat(0x172026, {roughness: .88});
+  const trim = mat(0xd26a22, {roughness: .56});
+  const bright = mat(0xffa543, {roughness: .43, emissive: 0x211003});
+  function dartPart(w, h, l, x, y, z, material) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), material);
+    m.position.set(x, y, z); m.castShadow = !api.low; dartVisual.add(m); return m;
+  }
+  dartPart(.052,.039,.205,0,.046,.042,shell);
+  dartPart(.059,.022,.165,0,.016,.055,trim);
+  dartPart(.044,.091,.045,0,-.041,-.009,rubber).rotation.x = -.17;
+  dartPart(.045,.012,.056,0,-.085,-.01,trim);
+  dartPart(.057,.04,.024,0,.04,.153,bright);
+  dartPart(.027,.008,.018,0,.068,.119,rubber);
+  dartPart(.034,.009,.014,0,.068,-.047,rubber);
+  for (let i=0; i<5; i++) for (const side of [-1,1])
+    dartPart(.005,.025,.004,side*.027,.047,-.036+i*.009,rubber);
+  const spark = new THREE.Mesh(new THREE.OctahedronGeometry(.046), new THREE.MeshBasicMaterial({color: 0xffc480}));
+  spark.name = 'ROC Dart | firing pulse'; spark.position.set(0,.04,.19);
+  spark.visible = false; dartVisual.add(spark);
+  let dartShotAge=Infinity, armRig=null, hands=null;
+  const upAxis = new THREE.Vector3(0,1,0);
+  const wp = o => o.getWorldPosition(new THREE.Vector3());
+  function turnToward(bone, child, goal) {
+    const from=wp(child).sub(wp(bone)).normalize(), to=goal.clone().sub(wp(bone)).normalize();
+    if (from.lengthSq()<.01 || to.lengthSq()<.01) return;
+    const old=bone.getWorldQuaternion(new THREE.Quaternion());
+    const q=new THREE.Quaternion().setFromUnitVectors(from,to).multiply(old);
+    bone.quaternion.copy(bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q));
+    bone.updateWorldMatrix(false,true);
+  }
+  function reach(arm, target, elbowHint) {
+    const {upper, fore, hand}=arm;
+    const a=wp(upper), b=wp(fore), c=wp(hand);
+    const u=a.distanceTo(b), v=b.distanceTo(c);
+    if (u<.02 || v<.02) return c;
+    const axis=target.clone().sub(a).normalize();
+    if (axis.lengthSq()<.01) return c;
+    const n=Math.max(Math.abs(u-v)+.005,Math.min(u+v-.008,a.distanceTo(target)));
+    const along=(u*u-v*v+n*n)/(2*n);
+    const side=elbowHint.clone().addScaledVector(axis,-elbowHint.dot(axis)).normalize();
+    turnToward(upper,fore,a.clone().addScaledVector(axis,along).addScaledVector(side,Math.sqrt(Math.max(0,u*u-along*along))));
+    turnToward(fore,hand,a.clone().addScaledVector(axis,n));
+    return wp(hand);
+  }
+  function dartPose(dt) {
+    dartShotAge+=dt;
+    const rig=api.hero?.rig;
+    dartVisual.visible=!!rig && api.hero.root.visible && !driving && !me.swimming &&
+      !['climb','vault','knockdown','getup'].includes(me.action?.kind) && arsenal.current==='dart';
+    if(!dartVisual.visible){ spark.visible=false; return; }
+    if (armRig!==rig){
+      armRig=rig;
+      if (rig.armL && rig.armR) hands=[rig.armR,rig.armL];
+      else {
+        const named={};
+        rig.model?.traverse(o=>{if(o.isBone)named[o.name.toLowerCase()]=o;});
+        hands=['r','l'].map(s=>({upper:named['upperarm_'+s],fore:named['lowerarm_'+s],hand:named['hand_'+s]}));
+      }
+    }
+    if(!hands?.every(h=>h.upper&&h.fore&&h.hand)){dartVisual.visible=false; return;}
+    const [right,left]=hands;
+    // Anchor the prop to the primary hand and solve the other arm toward its support socket.
+    const view = new THREE.Vector3(Math.cos(me.heading),0,-Math.sin(me.heading));
+    const side = new THREE.Vector3().crossVectors(upAxis,view).normalize();
+    const settle = Number.isFinite(dartShotAge) ? Math.exp(-dartShotAge*23) : 0;
+    const loading = arsenal.reloading>0 ? Math.sin(Math.PI*arsenal.reloading/arsenal.weapon.reload) : 0;
+    const torso = wp(right.upper).add(wp(left.upper)).multiplyScalar(.5);
+    const pitch=(me.aimZoom ? -.015 : -.26) + settle*.11 - loading*.24;
+    const dir=view.clone().add(new THREE.Vector3(0,pitch,0)).normalize();
+    const desired=torso.addScaledVector(view,.43-settle*.045-loading*.11)
+      .addScaledVector(side,.045).add(new THREE.Vector3(0,-.14-loading*.1,0));
+    const wrist=reach(right,desired,side.clone().add(new THREE.Vector3(0,-1,0)));
+    dartVisual.position.copy(wrist).addScaledVector(dir,.022);
+    dartVisual.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(dir, new THREE.Vector3(),upAxis));
+    dartVisual.updateWorldMatrix(true,false);
+    const support=dartVisual.localToWorld(new THREE.Vector3(-.027,-.061+loading*.024,.022));
+    reach(left,support,side.clone().negate().add(new THREE.Vector3(0,-1,0)));
+    spark.visible=dartShotAge<.085;
+    if(spark.visible)spark.scale.setScalar(1-dartShotAge*7);
+  }
   const shots = []; // live snowballs
   const snowMat = mat(0xf6f8fb, {roughness: .9}), snowGeo = new THREE.SphereGeometry(.1, 8, 6);
   // Paintballs and foam darts leave marks: splats are small decals laid on whatever they hit (capped, oldest removed).
@@ -548,6 +634,7 @@ export function createOpenWorld(api) {
   }
   function fire() {
     const w = arsenal.fire(); if (!w) { if (arsenal.reloading) toast('Reloading…'); return; }
+    if (w.id === 'dart') dartShotAge = 0;
     const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
     const from = new THREE.Vector3(me.x, me.z + 1.4, -me.y).addScaledVector(dir, .6);
     commotion.push({x: me.x, y: me.y, r: 18, t: 2});
@@ -655,7 +742,7 @@ export function createOpenWorld(api) {
 
   const ow = {
     get driving() { return driving; }, get aiming() { return !driving && arsenal.current !== 'unarmed'; }, get timeScale() { return wheelOpen && slowmo ? .25 : 1; },
-    ringo, missions, car, traffic, arsenal, nav, targets, command, enterCar, exitCar, interact, fire, items, openWheel, closeWheel, police, junctions3d, graph: () => graph, punch, inReach, strike,
+    dartPose, ringo, missions, car, traffic, arsenal, nav, targets, command, enterCar, exitCar, interact, fire, items, openWheel, closeWheel, police, junctions3d, graph: () => graph, punch, inReach, strike,
     hurt: (amount, why) => police.hurt(amount, why),
     save: clock => makeSave({me, car: {...car, color: carColor}, driving, clock, health: police.health}),
     // Restore a save (play3d calls this once the world around the saved spot has loaded).
