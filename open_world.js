@@ -328,7 +328,7 @@ export function createOpenWorld(api) {
   const spark = new THREE.Mesh(new THREE.OctahedronGeometry(.046), new THREE.MeshBasicMaterial({color: 0xffc480}));
   spark.name = 'ROC Dart | firing pulse'; spark.position.set(0,.04,.19);
   spark.visible = false; dartVisual.add(spark);
-  let dartShotAge=Infinity, armRig=null, hands=null;
+  let dartShotAge=Infinity, dartJustFired=false, armRig=null, hands=null;
   const upAxis = new THREE.Vector3(0,1,0);
   const wp = o => o.getWorldPosition(new THREE.Vector3());
   function turnToward(bone, child, goal) {
@@ -354,7 +354,7 @@ export function createOpenWorld(api) {
     return wp(hand);
   }
   function dartPose(dt) {
-    dartShotAge+=dt;
+    dartShotAge=dartJustFired ? 0 : dartShotAge+dt; dartJustFired=false;
     const rig=api.hero?.rig;
     dartVisual.visible=!!rig && api.hero.root.visible && !driving && !me.swimming &&
       !['climb','vault','knockdown','getup'].includes(me.action?.kind) && arsenal.current==='dart';
@@ -365,7 +365,7 @@ export function createOpenWorld(api) {
       else {
         const named={};
         rig.model?.traverse(o=>{if(o.isBone)named[o.name.toLowerCase()]=o;});
-        hands=['r','l'].map(s=>({upper:named['upperarm_'+s],fore:named['lowerarm_'+s],hand:named['hand_'+s]}));
+        hands=['r','l'].map(s=>({upper:named['upperarm_'+s],fore:named['lowerarm_'+s],hand:named['hand_'+s],knuckle:named['middle_01_'+s]}));
       }
     }
     if(!hands?.every(h=>h.upper&&h.fore&&h.hand)){dartVisual.visible=false; return;}
@@ -384,8 +384,11 @@ export function createOpenWorld(api) {
     dartVisual.position.copy(wrist).addScaledVector(dir,.022);
     dartVisual.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(dir, new THREE.Vector3(),upAxis));
     dartVisual.updateWorldMatrix(true,false);
-    const support=dartVisual.localToWorld(new THREE.Vector3(-.027,-.061+loading*.024,.022));
-    reach(left,support,side.clone().negate().add(new THREE.Vector3(0,-1,0)));
+    const palm=dartVisual.localToWorld(new THREE.Vector3(-.029,-.047+loading*.024,.002));
+    const palmDir=dir.clone().addScaledVector(upAxis,.45).normalize();
+    const palmLength=left.knuckle ? wp(left.knuckle).distanceTo(wp(left.hand)) : .065;
+    reach(left,palm.clone().addScaledVector(palmDir,-palmLength),side.clone().negate().add(new THREE.Vector3(0,-1,0)));
+    if(left.knuckle) turnToward(left.hand,left.knuckle,palm);
     spark.visible=dartShotAge<.085;
     if(spark.visible)spark.scale.setScalar(1-dartShotAge*7);
   }
@@ -634,7 +637,7 @@ export function createOpenWorld(api) {
   }
   function fire() {
     const w = arsenal.fire(); if (!w) { if (arsenal.reloading) toast('Reloading…'); return; }
-    if (w.id === 'dart') dartShotAge = 0;
+    if (w.id === 'dart') { dartShotAge = 0; dartJustFired = true; }
     const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
     const from = new THREE.Vector3(me.x, me.z + 1.4, -me.y).addScaledVector(dir, .6);
     commotion.push({x: me.x, y: me.y, r: 18, t: 2});
