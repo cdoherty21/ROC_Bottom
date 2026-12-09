@@ -75,6 +75,40 @@ class StreetsTests(unittest.TestCase):
         plain = {'kind':'road','points':[[20,100],[180,100]],'tags':{'highway':'primary','cycleway':'no'}}
         self.assertNotIn('bike', {s['kind'] for s in generate('256:0:0',[plain])})
 
+    def test_bike_lane_paint_ends_square_and_dashes_through_junctions(self):
+        from shapely.geometry import Point, box
+        from shapely.ops import unary_union
+        tags = {'highway': 'primary', 'cycleway': 'lane', 'width': '14', 'name': 'Main'}
+        # One street mapped as two ways meeting mid-block: the lane must not be cut where they meet.
+        a = {'kind': 'road', 'points': [[20, 100], [100, 100]], 'tags': tags}
+        b = {'kind': 'road', 'points': [[100, 100], [180, 100]], 'tags': tags}
+        bike = unary_union([Polygon(s['rings'][0]) for s in generate('256:0:0', [a, b]) if s['kind'] == 'bike'])
+        self.assertTrue(bike.covers(box(30, 105.5, 170, 106.5)))      # continuous green past the split at x=100
+        # A cross street (10 m wide) at x=100: solid green stops 1 m before its kerb, square to it,
+        # and carries on as dashes across the junction.
+        cross = {'kind': 'road', 'points': [[100, 20], [100, 100], [100, 180]],
+                 'tags': {'highway': 'secondary', 'width': '10', 'name': 'Cross'}}
+        result = generate('256:0:0', [a, b, cross])
+        pieces = [Polygon(s['rings'][0]) for s in result if s['kind'] == 'bike']
+        solid = [p for p in pieces if p.area > 5]
+        dashes = [p for p in pieces if p.area <= 5]
+        self.assertEqual(len(solid), 4)
+        for p in solid:
+            x0, y0, x1, y1 = p.bounds
+            near = x1 if x1 < 100 else x0
+            self.assertAlmostEqual(abs(near - 100), 6.0, delta=.05)    # 5 m half width + 1 m set-back
+            self.assertAlmostEqual(y1 - y0, 1.5, delta=.05)            # square end, no slanted or round cut
+        self.assertGreaterEqual(len(dashes), 6)                        # both sides, across the 12 m gap
+        self.assertTrue(all(abs(p.centroid.x - 100) < 6 for p in dashes))
+        # Side street ending on the through road: only the near side's lane breaks; the far side stays whole.
+        side = {'kind': 'road', 'points': [[100, 20], [100, 100]], 'tags': {'highway': 'residential', 'width': '8', 'name': 'Side'}}
+        result = generate('256:0:0', [a, b, side])
+        bike = unary_union([Polygon(s['rings'][0]) for s in result if s['kind'] == 'bike'])
+        self.assertTrue(bike.covers(box(30, 105.5, 170, 106.5)))      # far (north) side unbroken
+        self.assertFalse(bike.covers(box(95, 93.8, 105, 94.2)))        # near side breaks (dashed) across the mouth
+        yellow = unary_union([Polygon(s['rings'][0]) for s in result if s['kind'] == 'yellow'])
+        self.assertTrue(yellow.covers(Point(100, 100.15)))             # centre line continues past a T junction
+
     def test_crosswalk_markings_follow_osm_tags(self):
         road = {'kind':'road','points':[[100,20],[100,180]],'tags':{'highway':'residential','width':'8','sidewalk':'no'}}
         def walk(markings):

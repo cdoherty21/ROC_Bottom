@@ -1,11 +1,13 @@
 """Chunk-local streetscape surfaces from canonical OSM geometry."""
 import math
 
-from shapely.geometry import LineString, Polygon, box, shape
+from shapely.geometry import LineString, Point, Polygon, box, shape
 from shapely.ops import unary_union
 
-VERSION = 6  # 4: double yellow centre lines, dashed lane lines, stop bars; 5: pedestrian areas (plazas) paved whole;
-#              6: downtown core paved kerb to building (gaps up to 8 m closed); parks with mapped lawns paved between them
+VERSION = 7  # 4: double yellow centre lines, dashed lane lines, stop bars; 5: pedestrian areas (plazas) paved whole;
+#              6: downtown core paved kerb to building (gaps up to 8 m closed); parks with mapped lawns paved between them;
+#              7: paint ends square at the cross street's kerb (no round cuts; none where a street is merely split into two
+#                 ways); bike lanes continue as dashed green through junctions; stop bars sit where the paint ends
 # Downtown core (game metres): around the Liberty Pole spawn, ground between kerbs, mapped sidewalks, plazas and building
 # fronts is paved in reality. OSM maps sidewalks there as separate 2 m lines, which left bare aerial-photo ground (drawn
 # 28 cm below the sidewalks, so it read as ditches). Inside this circle, gaps up to 2 * CORE_CLOSE metres wide between those
@@ -43,6 +45,10 @@ def generate(cid, features):
     layers = {k: [] for k in CLASSES}
     junctions = {}
     stops = []
+    ways = []         # main/local roads: {'line', 'surface', 'half', 'name'} for junction cuts
+    paint = []        # (way index or None, kind, geometry): lane paint, cut per way at real junctions
+    bike_lines = []   # (way index, centre line of a painted bike lane)
+    touches = {}      # junction point -> indexes into ways
     interior = set()  # points where a road passes through (not one of its ends)
     paved_full = []   # unclipped road, sidewalk and square shapes (for closing downtown gaps)
     # Parks whose lawns are mapped separately (e.g. Parcel 5) are paved between the lawns, at sidewalk level, so the
@@ -117,13 +123,18 @@ def generate(cid, features):
                 value = None
             if value == 'lane' and half > 2.5:
                 lane = line.offset_curve(sign * (half - 1.0))
-                layers['bike'].extend(polygons(lane.buffer(.75, cap_style=2).intersection(cell)))
+                own = len(ways) if hw in MAIN | LOCAL else None
+                paint.append((own, 'bike', lane.buffer(.75, cap_style=2)))
+                if own is not None:
+                    bike_lines.append((own, lane))
                 inner = line.offset_curve(sign * (half - 1.82))           # white line on the traffic side
-                layers['white'].extend(polygons(inner.buffer(.07, cap_style=2).intersection(cell)))
+                paint.append((own, 'white', inner.buffer(.07, cap_style=2)))
         if hw not in MAIN | LOCAL:
             continue
         for p in set(map(tuple, points)):
             junctions.setdefault((p[0], p[1]), []).append(half)
+            touches.setdefault((p[0], p[1]), []).append(len(ways))
+        ways.append({'line': line, 'surface': surface, 'half': half, 'name': tags.get('name') or tags.get('ref')})
         interior.update((p[0], p[1]) for p in points[1:-1])
         if hw not in MAIN:
             continue
@@ -132,7 +143,7 @@ def generate(cid, features):
         if not oneway:
             for off in (-.15, .15):
                 centre = line.offset_curve(off)
-                layers['yellow'].extend(polygons(centre.buffer(.05, cap_style=2).intersection(cell)))
+                paint.append((len(ways) - 1, 'yellow', centre.buffer(.05, cap_style=2)))
         # Dashed white lines between lanes going the same way: 3 m dashes every 12 m. The dash phase runs
         # along the whole source line, so it continues across chunk borders.
         lanes_n = int(number(tags.get('lanes'), 2, 10))
@@ -151,48 +162,66 @@ def generate(cid, features):
                     start = 0.0
                     while start < part.length:
                         dash = substring(part, start, min(part.length, start + 3))
-                        if dash.length > .5 and dash.intersects(cell):
-                            layers['white'].extend(polygons(dash.buffer(.06, cap_style=2).intersection(cell)))
+                        if dash.length > .5 and dash.intersects(cell.buffer(2)):
+                            paint.append((len(ways) - 1, 'white', dash.buffer(.06, cap_style=2)))
                         start += 12
         # Ends of main roads: remembered for stop bars where they meet another main road (likely signals).
-        stops.append((points, half, oneway))
+        stops.append((len(ways) - 1, points, half, oneway))
         for sign in (-1, 1):
             edge = line.offset_curve(sign * max(.15, half - .2))
-            layers['white'].extend(polygons(edge.buffer(.06, cap_style=2).intersection(cell)))
-    # Stop bars: 40 cm white bars across the approach lanes, 1.5 m back from the junction box.
-    for points, half, oneway in stops:
+            paint.append((len(ways) - 1, 'white', edge.buffer(.06, cap_style=2)))
+    cuts, cuts_at = junction_cuts(ways, touches, interior)
+    from shapely.ops import substring
+    # Stop bars: 40 cm white bars across the approach lanes, where that way's lane paint ends before the cross street.
+    for i, points, half, oneway in stops:
+        if cuts[i] is None:
+            continue
         for end, prev in ((points[-1], points[-2]), (points[0], points[1])):
             if oneway and end is points[0]:
                 continue  # traffic leaves a one-way road at its start
-            widths = junctions.get((end[0], end[1]), [])
-            if len(widths) < 3 and not (len(widths) == 2 and (end[0], end[1]) in interior):
+            if not any(j != i for j in touches.get((end[0], end[1]), [])) or (end[0], end[1]) not in cuts_at[i]:
                 continue  # a plain split of one road into two ways is not a junction
-            dx, dy = end[0] - prev[0], end[1] - prev[1]
-            L = math.hypot(dx, dy)
-            back = max(widths) + 1.5
-            if L < back + 3:
+            approach = LineString(points[::-1] if end is points[0] else points)
+            back = _distance_to(approach, cuts[i])
+            if back is None or back < 3:
                 continue
+            at = approach.interpolate(back - .2)
+            before = approach.interpolate(max(0, back - 1.2))
+            dx, dy = at.x - before.x, at.y - before.y
+            L = math.hypot(dx, dy) or 1
             ux, uy = dx / L, dy / L
-            cx, cy = end[0] - ux * back, end[1] - uy * back
             nx, ny = -uy, ux  # left of travel
             lo, hi = (-half + .3, half - .3) if oneway else (-half + .3, -.3)
-            bar = LineString([(cx + nx * lo, cy + ny * lo), (cx + nx * hi, cy + ny * hi)])
+            bar = LineString([(at.x + nx * lo, at.y + ny * lo), (at.x + nx * hi, at.y + ny * hi)])
             if bar.intersects(cell):
                 layers['white'].extend(polygons(bar.buffer(.2, cap_style=2).intersection(cell)))
+    # Lane paint: each way's paint stops square at the kerb line of the streets crossing it (set back 1 m), never at
+    # a point where the same street is only split into two mapped ways.
+    for i, kind, geom in paint:
+        if i is not None and cuts[i] is not None:
+            geom = geom.difference(cuts[i])
+        layers[kind].extend(polygons(geom.intersection(cell)))
+    # Bike lanes through junctions: where solid green stops at a junction and the same lane picks up again on the far
+    # side (facing it, nearly in line, under 45 m away), 0.6 m green dashes every 1.8 m join the two ends. A lane that
+    # simply ends at a junction gets no dashes. Estimated, not surveyed.
+    for p, q in _bike_gaps(bike_lines, cuts):
+        gap = LineString([p, q])
+        start = .6
+        while start < gap.length - .6:
+            dash = substring(gap, start, min(gap.length - .3, start + .6))
+            layers['bike'].extend(polygons(dash.buffer(.75, cap_style=2).intersection(cell)))
+            start += 1.8
     layers['sidewalk'].extend(core_fill(features, paved_full, cell, layers['parking'], paved_parks))
     road = unary_union(layers['road'])
     if layers['sidewalk']:
         layers['sidewalk'] = [unary_union(layers['sidewalk']).difference(road)]
-    # Suppress stripes where independent mapped road ways meet.
-    from shapely.geometry import Point
-    crossings = unary_union([Point(p).buffer(max(widths) + 1) for p, widths in junctions.items() if len(widths) > 1])
     result = []
     for kind, pieces in layers.items():
         if not pieces:
             continue
         geom = unary_union(pieces)
         if kind in ('white', 'yellow', 'bike'):
-            geom = geom.difference(crossings).intersection(road)
+            geom = geom.intersection(road)
         if kind == 'crosswalk':
             geom = geom.intersection(road)
         if kind == 'parking':
@@ -202,6 +231,113 @@ def generate(cid, features):
                      for r in (poly.exterior, *poly.interiors)]
             result.append({'kind': kind, 'rings': rings})
     return result
+
+def _ends_at(w, at):
+    c = w['line'].coords
+    return Point(c[0]).distance(Point(at)) < .01 or Point(c[-1]).distance(Point(at)) < .01
+
+
+def _same_street(a, b, at):
+    """True when way b carries way a on through point `at`: the same name, or nearly straight on (E Main St becomes
+    East Ave), as opposed to a cross or side street."""
+    if a['name'] and a['name'] == b['name']:
+        return True
+    def heading(w):
+        line = w['line']
+        d0 = Point(line.coords[0]).distance(Point(at))
+        if not _ends_at(w, at):
+            return None
+        near = line.interpolate(min(line.length, 6) if d0 < .01 else max(0, line.length - 6))
+        return math.atan2(near.y - at[1], near.x - at[0])
+    ha, hb = heading(a), heading(b)
+    if ha is None or hb is None:
+        return False
+    turn = abs((ha - hb + math.pi) % (2 * math.pi) - math.pi)
+    return turn > math.radians(150)
+
+
+def junction_cuts(ways, touches, interior):
+    """For each way, the area where its lane paint must stop at real junctions (never where a street is just split
+    into two mapped ways). A street that carries on through the junction loses paint only across the mouth of a side
+    street (edge line, bike lane and its line, 2 m in from the kerb); a street that meets a cross street ends 1 m
+    before the cross street's kerb, square to it."""
+    cuts, cuts_at = [None] * len(ways), [set() for _ in ways]
+    for at, idx in touches.items():
+        idx = sorted(set(idx))
+        if len(idx) < 2:
+            continue
+        reach = Point(at).buffer(max(ways[i]['half'] for i in idx) * 2 + 8)
+        for i in idx:
+            others = [j for j in idx if j != i]
+            through = not _ends_at(ways[i], at) or any(_same_street(ways[i], ways[j], at) for j in others)
+            own = unary_union([ways[i]['surface']] + [ways[j]['surface'] for j in others if _same_street(ways[i], ways[j], at)])
+            parts = []
+            for j in others:
+                if _same_street(ways[i], ways[j], at):
+                    continue
+                if through and _ends_at(ways[j], at):
+                    parts.append(ways[j]['surface'].difference(own).buffer(2.0, join_style=2))   # side-street mouth
+                else:
+                    parts.append(ways[j]['surface'].buffer(1.0, join_style=2))                   # cross street
+            if not parts:
+                continue
+            area = unary_union(parts).intersection(reach)
+            if area.is_empty:
+                continue
+            cuts[i] = area if cuts[i] is None else cuts[i].union(area)
+            cuts_at[i].add(at)
+    return cuts, cuts_at
+
+
+def _bike_gaps(bike_lines, cuts):
+    """Pairs of points where solid bike-lane paint stops at a junction and resumes across it."""
+    stubs = []  # (point, unit direction pointing into the junction, line id)
+    parts = [(i, g) for i, ln in bike_lines for g in (getattr(ln, 'geoms', None) or [ln]) if g.geom_type == 'LineString']
+    for n, (i, line) in enumerate(parts):
+        if cuts[i] is None or line.is_empty:
+            continue
+        solid = line.difference(cuts[i])
+        ends = {tuple(line.coords[0]), tuple(line.coords[-1])}
+        for seg in (getattr(solid, 'geoms', None) or [solid]):
+            if seg.geom_type != 'LineString' or seg.length < 1:
+                continue
+            c = list(seg.coords)
+            for tip, back in ((c[-1], seg.interpolate(max(0, seg.length - 3))), (c[0], seg.interpolate(min(seg.length, 3)))):
+                if Point(tip).distance(Point(*min(ends, key=lambda e: Point(e).distance(Point(tip))))) < .01:
+                    continue  # the real end of the mapped lane, not a cut
+                dx, dy = tip[0] - back.x, tip[1] - back.y
+                L = math.hypot(dx, dy) or 1
+                stubs.append(((tip[0], tip[1]), (dx / L, dy / L), n))
+    pairs, used = [], set()
+    cands = []
+    for a in range(len(stubs)):
+        for b in range(a + 1, len(stubs)):
+            (p, dp, _), (q, dq, _) = stubs[a], stubs[b]
+            vx, vy = q[0] - p[0], q[1] - p[1]
+            dist = math.hypot(vx, vy)
+            if not 1 < dist < 45:
+                continue
+            ux, uy = vx / dist, vy / dist
+            if dp[0] * dq[0] + dp[1] * dq[1] > -math.cos(math.radians(30)):
+                continue  # the two ends must face each other
+            if dp[0] * ux + dp[1] * uy < math.cos(math.radians(20)) or -(dq[0] * ux + dq[1] * uy) < math.cos(math.radians(20)):
+                continue  # and lie in line with both lanes
+            cands.append((dist, a, b))
+    for dist, a, b in sorted(cands):
+        if a in used or b in used:
+            continue
+        used.update((a, b))
+        pairs.append((stubs[a][0], stubs[b][0]))
+    return pairs
+
+
+def _distance_to(line, area):
+    """Distance along `line` (from its start) to where it first enters `area`, or None."""
+    hit = line.intersection(area)
+    if hit.is_empty:
+        return None
+    return min(line.project(Point(c)) for g in (getattr(hit, 'geoms', None) or [hit]) for c in g.coords)
+
 
 def _closed(f):
     pts = f.get('points') or []

@@ -2,6 +2,41 @@
 
 **Current owner direction (December 3, 2026): Mapillary-guided asset-first Unreal playtest.** Use existing, licensed local Unreal assets ranked using cached Mapillary facade pixels when available to approximate Rochester architecture while retaining mapped roads, footprints, terrain, collision and the Liberty Pole spawn. Prefer evidence and custom landmarks; never describe a heuristic match as a verified photograph. The photographic workflow is optional refinement, not a prerequisite for the approximate native playtest. See [asset matching](docs/UNREAL_ASSET_MATCHING.md). Genesee River water, High Falls, swimming and the Pont de Rennes route to the Brew House are LiDAR/OSM estimates: see [water and bridges](docs/WATER_AND_BRIDGES.md). Streetscape (granite curbs, City Sample street-surface textures, repeated street lights, trees kept off the carriageway by `world_trees.py`, optional library street lights/trees via `tools/roc_streetscape.py`) is described there too.
 
+## Visual QA workflow (owner rule, December 9, 2026) — every visual change
+
+The owner can say "fix the Liberty Pole plaza" (or any spot) without giving camera settings. Do this every time:
+
+1. **Find or add the view.** Saved cameras live in `qa/views.json`. Each view records:
+   - position and angle;
+   - fov, time and hour;
+   - weather and season;
+   - resolution and quality (Low by default).
+
+   Add a view for a new spot, with a sidewalk-height shot plus a top-down or overview shot. Existing views:
+   - `liberty-pole-plaza` (`-north`, `-overview`, `-top`);
+   - `main-st-bike-lane` and `main-st-bike-lane-top`.
+2. **Shoot the real playable build.** Start Studio, then use the commands below. Shots and JSON settings go to
+   `data/qa/<view>/` (local only, never committed). The script waits until loading has finished.
+   - `node tools/roc_shot.js shot <view> --label before`
+   - `pair <view> before after` for a side-by-side.
+   - `walk <view>` for surface steps and foot height along a path.
+   - `profile <view>` for a height section.
+   - `list` to see the saved views.
+3. **Open and inspect every shot yourself** (Read the PNG). Compare it with the owner's walkthrough, local reference
+   photos (docs/REFERENCE_PHOTOS.md) or an approved in-game reference. Name what is wrong: terrain, shape,
+   materials, lighting or animation.
+4. **Fix the cause, not the symptom.** A plaza that dips into a ditch is fixed in the terrain or pavement, never hidden
+   with lighting or props. Paint, kerbs and surfaces are fixed in the generator (`world_streets.py`; bump `VERSION`
+   so caches rebuild, then restart Studio), with a unit test.
+5. **Re-shoot the same view, open it, and pair it with the before.**
+   - When walking or driving is affected, run `walk` and check in motion.
+   - Check Low for regressions and keep the build smooth on the owner's laptop.
+6. **Report honestly:** what you checked, the before/after paths, and what you could not verify.
+
+A passing test, an unopened screenshot, or a Blender/other-renderer render is never visual approval.
+
+Environment art direction for all districts, terrain, seasons and props: [docs/ENVIRONMENT_BRIEF.md](docs/ENVIRONMENT_BRIEF.md).
+
 ## Game layer (December 8, 2026)
 
 `/` opens the game (start menu, `game_shell.js`); the Studio is at `/studio`. Player character

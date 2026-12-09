@@ -108,6 +108,42 @@
     720
    ],
    "quality": "low"
+  },
+  "main-st-bike-lane-top": {
+   "note": "Straight down from 35 m over East Main St at the Liberty Pole junction: bike-lane paint, lane lines, stop bars and crosswalks.",
+   "x": -690,
+   "y": 510,
+   "h": 35,
+   "yaw": 0,
+   "pitch": -89.5,
+   "fov": 60,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "main-st-bike-lane": {
+   "note": "Driver/cyclist height on East Main St west of the Liberty Pole junction, looking east along the bike lane into the junction.",
+   "x": -745,
+   "y": 503,
+   "h": 1.4,
+   "yaw": -75,
+   "pitch": -4,
+   "fov": 62,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
   }
  }
 }
