@@ -52,6 +52,8 @@ STATIC = {"/play3d":("play3d.html","text/html; charset=utf-8"),"/play3d.js":("pl
           "/vendor/three.module.min.js":("vendor/three.module.min.js","application/javascript; charset=utf-8"),
           "/tree3d.js":("tree3d.js","application/javascript; charset=utf-8"),
           "/landmarks3d.js":("landmarks3d.js","application/javascript; charset=utf-8"),
+          "/recon3d.js":("recon3d.js","application/javascript; charset=utf-8"),
+          "/recon_panel.js":("recon_panel.js","application/javascript; charset=utf-8"),
           "/houses3d.js":("houses3d.js","application/javascript; charset=utf-8"),
           "/pistol3d.js":("pistol3d.js","application/javascript; charset=utf-8"),
           "/wet_reflect.js":("wet_reflect.js","application/javascript; charset=utf-8"),
@@ -340,6 +342,22 @@ class Handler(BaseHTTPRequestHandler):
                 if file.is_file():
                     return self.send_data(file.read_bytes(),mime="image/png" if name.endswith(".png") else "image/jpeg")
                 return self.send_data({"error":"Texture unavailable"},404)
+            if path == "/api/recon/status":
+                import world_realityscan as recon
+                return self.send_data(recon.status())
+            if path == "/api/recon/models":
+                import world_realityscan as recon
+                models = [{"id": fid, "name": r.get("name"), "pivot": (r.get("stats") or {}).get("pivot"), "quality": r.get("quality"),
+                           "textured": r.get("textured"), "passed": (r.get("gate") or {}).get("passed"), "review": r.get("review"),
+                           "key": r.get("key", "")[:16]} for fid, r in recon.accepted().items()]
+                return self.send_data({"models": [m for m in models if m["pivot"]]})
+            if path == "/api/recon/asset":
+                import world_realityscan as recon
+                q = parse_qs(urlsplit(self.path).query)
+                file = recon.asset_file(q.get("id", [""])[0], q.get("f", [""])[0])
+                if not file:
+                    return self.send_data({"error": "No such reconstructed asset"}, 404)
+                return self.send_data(file.read_bytes(), mime="model/gltf-binary")
             if path == "/api/game-buildings":
                 q = parse_qs(urlsplit(self.path).query)
                 cid = q.get("id", [""])[0]
@@ -631,6 +649,18 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError as error:
                 return self.send_data({"error":str(error)},409)
             return self.send_data({"job":jobs.status()},202)
+        if route == "/api/recon/start":
+            try:
+                jobs.spawn("reconstruct")
+            except ValueError as e:
+                return self.send_data({"error":str(e)+". Use Pause, Resume or Cancel."},409)
+            return self.send_data({"job":jobs.status()},202)
+        if route == "/api/recon/review":
+            import world_realityscan as recon
+            try:
+                return self.send_data(recon.review(str(body.get("id") or ""), str(body.get("verdict") or ""), str(body.get("note") or "")))
+            except ValueError as e:
+                return self.send_data({"error":str(e)},400)
         if route == "/api/snapshot/export":
             area=str(body.get("area") or "downtown")
             if area not in [a["id"] for a in exporter.areas()]:

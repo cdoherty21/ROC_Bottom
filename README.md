@@ -50,6 +50,14 @@ Materials in Twinmotion's download cache are not yet installed in Unreal.
 Once imported, the normal Build automatically tries safe matching materials before
 generic buildings; no new download or purchase is performed.
 
+### Optional: RealityScan building models
+
+If RealityScan (free, Epic Games Launcher) is installed, ROC Studio → Assets → **RealityScan building models** →
+*Reconstruct Liberty Pole block* rebuilds block buildings from the cached Mapillary photos, panorama views and
+your walk-through video, cleans them in Blender and makes browser GLB and Unreal FBX files with LODs and collision.
+Textured models need an NVIDIA CUDA GPU; on other PCs the job aligns photos and makes untextured preview meshes,
+and the game keeps the current building looks. See [RealityScan pipeline](docs/REALITYSCAN.md).
+
 ## 3. Two ways to play one world
 
 ROC Studio's header has two buttons that work from the same shared world (footprints, heights, roads,
@@ -114,6 +122,7 @@ The browser build (Play Browser Build) and the classic street test remain availa
 - [Roadmap](docs/ROADMAP.md) — development stages.
 - [Creative bible](docs/CREATIVE_BIBLE.md) — original identity and gameplay direction.
 - [Optional photographic refinement](docs/SPAWN_BLOCK_PHOTOREALISM.md) — separate workflow.
+- [RealityScan pipeline](docs/REALITYSCAN.md) — photogrammetry job, hardware limits, quality gate and measured results.
 - [Historical Studio reference](docs/LEGACY_STUDIO_REFERENCE.md) — archived details; not current instructions.
 
 Run python -m unittest discover -s tests -v and the JavaScript suites in .github/workflows/tests.yml before merging changes. Verify real Unreal builds on Windows separately; CI cannot establish visual fidelity.

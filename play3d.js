@@ -5,6 +5,7 @@ import {decodeHDR} from '/roc_hdr.js';
 import {EffectComposer, RenderPass, UnrealBloomPass, OutputPass, ShaderPass, GTAOPass, SMAAPass} from '/vendor/three_addons.js';
 import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, paintMask, lookKey, AUTO_LOOKS, CROWNS} from '/reference_looks.js';
 import {makeCrown, updateCrowns} from '/landmarks3d.js';
+import {RECON, listReconstructions, loadReconstructions} from '/recon3d.js';
 import {isHouse, planHouse, buildHouses, blockFamily, storeysFor, roofColourFrom} from '/houses3d.js';
 import {applyFacadeFx, disableFacadeFx, FX} from '/facade_fx.js';
 import {SharedWorld} from '/shared3d.js';
@@ -1033,6 +1034,8 @@ function buildChunk(id, features, d, streets) {
     const base = mass ? mass.base : m ? m[1] : groundAt(fullRings[0][0][0], fullRings[0][0][1]);
     const height = fix ?? (mass ? mass.tiers.at(-1).top - mass.base : m?.[0] ?? f.height_m ?? 6);
     const look = lookFor(f), exported = exportedIds.has(f.id) && !mass;
+    // A RealityScan model (recon3d.js) that passed its quality gate replaces the drawn building; collision stays the footprint.
+    if (RECON.ids.has(f.id)) { colliders.push({f,rings:fullRings,box:bbox(fullRings[0]),top:base+height,base}); continue; }
     if (exported && !look) { colliders.push({f,rings:fullRings,box:bbox(fullRings[0]),top:base+height,base}); continue; }
     // Ordinary houses and garages: the house kit (houses3d.js), drawn once by the chunk holding the centroid.
     if (!look && fix == null && (!mass || mass.tiers.length <= 2) && isHouse(f, height)) {
@@ -1263,7 +1266,7 @@ function buildChunk(id, features, d, streets) {
     group.add(crowns, trunks);
   }
   // Exported meshes are merged per chunk: drop the triangles of buildings redrawn from LiDAR tiers.
-  const massed = features.filter(f => f.kind === 'building' && exportedIds.has(f.id) && massingFor(f)).map(f => {
+  const massed = features.filter(f => f.kind === 'building' && exportedIds.has(f.id) && (massingFor(f) || RECON.ids.has(f.id))).map(f => {
     const r = rings(f)[0], [a, b, c, e] = bbox(r); return {r, box: [a - 1, b - 1, c + 1, e + 1]}; });
   const keepTri = (x, y) => !massed.some(({r, box}) => x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3] &&
     (insideRing(x, y, r) || r.some((p, i) => { const q = r[(i + 1) % r.length]; return segmentDistance(x, y, p, q) < 1.0; })));
@@ -1747,6 +1750,8 @@ async function start() {
   const gameplayData = await fetch('/gameplay.json').then(r => r.ok ? r.json() : null).catch(() => null);
   for (const p of Object.values(gameplayData?.spots || {})) if (Number.isFinite(p?.x) && Number.isFinite(p?.y)) PARK_CLEAR.push([p.x, p.y, 16]);
   if (gameplayData?.transit) PARK_CLEAR.push([gameplayData.transit.x, gameplayData.transit.y, 45]);
+  await listReconstructions(); // before chunks: buildings with a RealityScan model skip their fallback
+  loadReconstructions(scene, {low: LOW}).catch(e => console.warn('RealityScan models unavailable', e));
   stream = new ChunkStream(world, {radius: QUALITY.radius, max_chunks: QUALITY.max_chunks, ram_mb: QUALITY.ram_mb, publish_ms: 200, streets: true}, () => {});
   // Open-world layer: optional; the walking game runs without it if its data cannot load.
   try {
