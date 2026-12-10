@@ -28,7 +28,14 @@ import {Footsteps} from '/sfx.js';
 import {makeHuman, Animator, CONNOR} from '/connor.js';
 
 const $ = id => document.getElementById(id);
+import {pickReviewPosition, reviewPoint} from '/review_location.mjs';
+import {createReviewControls} from '/review_controls.mjs';
 const qs = new URLSearchParams(location.search);
+const REVIEW = reviewPoint(qs.get('review'));
+let reviewControls=null;
+const reviewChanges=new Map();
+const reviewStorage=REVIEW ? { getItem:key=>reviewChanges.has(key)?reviewChanges.get(key):localStorage.getItem(key),
+  setItem:(key,value)=>reviewChanges.set(key,String(value)) } : undefined;
 const ChunkStream = window.ChunkStream, ROCControls = window.ROCControls;
 const NEWS = [
   'ROC 585 FM — Downtown now available in three dimensions. The potholes are, regrettably, also three dimensional.',
@@ -1444,7 +1451,7 @@ function walkGroundAt(x,y,z=Infinity){
 }
 
 let WEATHER = null, RADIO = null, LIFE = null, SHELL = null;
-function writeSave() { try { const s = OW?.save?.(CLOCK); if (s) localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch {} }
+function writeSave() { if(REVIEW)return; try { const s = OW?.save?.(CLOCK); if (s) localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch {} }
 addEventListener('pagehide', () => { if (me.ready) writeSave(); });
 function applySettings(st, key) {
   rig.fovBase = Number(st.fov) || 62; cam.sens = Number(st.mouse) || 1; cam.invertY = !!st.invertY;
@@ -1564,7 +1571,7 @@ let viewOverride = null;
 let camDt = 1 / 60;
 function placeCamera() {
   if (viewOverride) {
-    const v = viewOverride, eye = new THREE.Vector3(v.x, groundAt(v.x, v.y) + v.h, -v.y);
+    const v = viewOverride, eye = new THREE.Vector3(v.x, v.altitude ?? (groundAt(v.x, v.y) + v.h), -v.y);
     camera.position.copy(eye);
     camera.lookAt(eye.clone().add(new THREE.Vector3(-Math.sin(v.yaw) * Math.cos(v.pitch), Math.sin(v.pitch), -Math.cos(v.yaw) * Math.cos(v.pitch))));
     sky.position.copy(camera.position); underlay.position.set(camera.position.x, camera.position.y - 40, camera.position.z); skyUniforms();
@@ -1669,8 +1676,77 @@ function nearestRoad() {
   for (const c of stream.cache.values()) for (const f of c.features) if (f.kind === 'road' && f.name) for (const [x, y] of f.points) { const d = Math.hypot(x - me.x, y - me.y); if (!best || d < best[0]) best = [d, f.name]; }
   return best && best[0] < 60 ? best[1] : 'Somewhere downtown';
 }
+function reviewGround(point) {
+  const canStand=(x,y)=>{
+    if(!loaded(x,y))return false;
+    const z=walkGroundAt(x,y),wet=Water.waterAt(x,y);
+    return (!wet||z>=wet.level+.15)&&!colliderHit(x,y,z+.4);
+  };
+  return pickReviewPosition(point,canStand,walkGroundAt);
+}
+function enterReview() {
+  const near=reviewGround(REVIEW),[x,y]=REVIEW;
+  const view=near ? {x:near.x,y:near.y,altitude:near.z+1.6,yaw:Math.PI/2-near.heading,pitch:0,fov:65}
+    : {x,y,altitude:Math.max(groundAt(x,y),Water.waterAt(x,y)?.level??-Infinity)+18,yaw:0,pitch:-.58,fov:65};
+  me.ready=true;
+  hero.root.visible=false;
+  reviewControls.start(view,near?.offset ? 'Nearest outdoor view' : near ? '' : 'Elevated view');
+  $('loading').hidden=true;
+}
+function reviewHeader(){
+  document.documentElement.classList.add('roc-live-review');
+  for(const id of ['nav','hud','help','news','minimap','sources']) $(id).style.display='none';
+  reviewControls=createReviewControls(canvas,()=>{placeCamera();present();},(view,third)=>{
+    viewOverride=third?null:view;me.x=view.x;me.y=view.y;me.z=view.altitude-1.6;
+    me.drawZ=me.z;me.heading=Math.PI/2-view.yaw;me.grounded=false;
+    cam.yaw=view.yaw;cam.pitch=view.pitch;
+    hero.root.visible=third;
+    if(third){hero.root.position.set(me.x,me.z,-me.y);hero.root.rotation.y=me.heading-Math.PI/2;
+      heroAnim.update(1/60,{speed:0,grounded:false,vz:0,swimming:false,heading:me.heading});}
+    if(!third&&camera.fov!==view.fov){camera.fov=view.fov;camera.updateProjectionMatrix();}
+  },(takingOff,view,third)=>{
+    if(takingOff){
+      if(OW?.driving)return null;
+      keys.clear();tapped.clear();
+      return {x:me.x,y:me.y,altitude:(me.drawZ??me.z)+1.6,yaw:cam.yaw,pitch:cam.pitch,fov:65};
+    }
+    const near=reviewGround([view.x,view.y]);
+    if(!near)return null;
+    keys.clear();tapped.clear();
+    viewOverride=null;rig.pivot=null;rig.mode=third?"mid":"first";
+    Object.assign(me,near,{drawZ:near.z,vz:0,speed:0,grounded:true,action:null});
+    cam.yaw=view.yaw;cam.pitch=0;
+    return {...view};
+  },third=>{rig.mode=third?'mid':'first';rig.pivot=null;});
+}
+function reviewFrame(now,dt){
+  if(stream){
+    stream.tick(me.ready?me.x:REVIEW[0],me.ready?me.y:REVIEW[1]);syncChunks();
+    if(!me.ready && loaded(...REVIEW))enterReview();
+    else if(!me.ready && (loadWait+=dt)>35)$('loading').textContent='Could not load this spot. Use Back to map to try another location.';
+  }
+  if(me.ready){
+    camDt=dt;
+    if(reviewControls.flying){reviewControls.step(dt);OW?.preUpdate(Math.min(dt,.1));}
+    else {
+      input?.poll(navigator.getGamepads?.(),'walk');
+      if(!SHELL?.paused)for(let left=Math.min(.12,dt);left>1e-4;left-=1/30)update(Math.min(left,1/30));
+      input?.end();
+    }
+    WEATHER?.tick(dt);
+    if(CLOCK){CLOCK.tick(dt);if(CLOCK.running&&(skyT-=dt)<=0){skyT=2;WEATHER?.setSky(skyAt(CLOCK.hour));}}
+    if(!renderer.shadowMap.autoUpdate&&now-lastShadow>150){renderer.shadowMap.needsUpdate=true;lastShadow=now;}
+    tickStreet();placeCamera();
+    LIFE?.tick(dt);
+    OW?.postUpdate(Math.min(dt,.1));
+  }
+  present();
+  reviewControls.frame(now);
+  requestAnimationFrame(loop);
+}
 function loop(now) {
   const dt = Math.min(0.25, (now - last) / 1000); last = now;
+  if(REVIEW){reviewFrame(now,dt);return;}
   const start = TRAVEL ? [TRAVEL.x, TRAVEL.y] : SAVE ? [SAVE.player.x, SAVE.player.y] : spawnPoint;
   if (stream) { stream.tick(me.ready ? me.x : start[0], me.ready ? me.y : start[1]); syncChunks(); }
   if (TRAVEL) travelTick(dt);
@@ -1735,13 +1811,21 @@ async function start() {
   world = d.world; detail = d.detail;
   detailSet = new Set(detail?.chunks || []);
   spawnPoint = d.spawn3d || world.spawn;
-  if (!qs.get('fresh')) SAVE = readSave(localStorage.getItem(SAVE_KEY), {x: spawnPoint[0], y: spawnPoint[1]});
+  if(REVIEW){
+    reviewHeader();
+    const [x,y]=REVIEW.map(n=>Math.floor(n/world.size));
+    if(!world.chunks.some(c=>c.x===x&&c.y===y)){
+      $('loading').textContent='This spot is not part of the latest local build. Return to the map and pick a mapped location.';return;
+    }
+    $('loading').textContent='Loading the latest build at this spot…';
+  }
+  if (!REVIEW && !qs.get('fresh')) SAVE = readSave(localStorage.getItem(SAVE_KEY), {x: spawnPoint[0], y: spawnPoint[1]});
   if (detail?.stats?.ground_median != null) fallbackGround = detail.stats.ground_median - detail.elev_ref;
   $('sources').textContent = detail
     ? `Geometry © OpenStreetMap contributors (ODbL) · Heights & terrain: USGS 3DEP LiDAR ${detail.lidar.year} (public domain) · Aerial photos: ${detail.ortho.credit} (local reference copy) · Facades and street markings are estimates · Powered by Poly Haven (CC0 materials)`
     : 'Geometry © OpenStreetMap contributors (ODbL) · Download the city-centre 3D detail in ROC Studio for LiDAR heights, terrain and aerial photos · Facades are placeholders';
-  if (!detail) offerDetail();
-  else if (d.detail_target && detail.area !== d.detail_target.area && !localStorage.getItem('roc.skipArea.' + d.detail_target.area)) offerDetail(d.detail_target);
+  if (!REVIEW && !detail) offerDetail();
+  else if (!REVIEW && d.detail_target && detail.area !== d.detail_target.area && !localStorage.getItem('roc.skipArea.' + d.detail_target.area)) offerDetail(d.detail_target);
   fetch('/api/world-regions').then(r => r.ok ? r.json() : null).then(data => { if (data && window.RegionMap) {regionMap = new window.RegionMap(data);gps.map=regionMap;} else $('minimap').hidden = true; }).catch(() => { $('minimap').hidden = true; });
   await loadBuild(d);
   await Promise.all([loadPhotographicMaterials(),loadUrbanLighting(),loadPhotoLooks(),loadProps(),loadCarKit(),loadHumanoid().then(()=>{upgradeHero();if(!humanoidReady())offerAssets();}),
@@ -1757,7 +1841,7 @@ async function start() {
   try {
     const data = gameplayData;
     if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, me, cam, keys, input, colliderHit, walkGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
-      stream: () => stream, data, low: LOW, busy: () => inspector.open, anim: () => heroAnim, respawn, respawnAt, knock: (fx, fy, s) => knockDown(me, fx, fy, s),
+      stream: () => stream, data, low: LOW, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, busy: () => inspector.open, anim: () => heroAnim, respawn, respawnAt, knock: (fx, fy, s) => knockDown(me, fx, fy, s),
       world: () => ({hour: CLOCK?.hour ?? 19, rain: WEATHER?.kind === 'rain', night: NIGHT.value, density: density(CLOCK?.hour ?? 19)})});
   } catch (e) { console.warn('Open-world layer unavailable', e); }
   try {
@@ -2096,7 +2180,7 @@ async function loadBuild(snapshotInfo) {
   label.textContent = `Build ${BUILD.label} · ${date} · ${doc.area.label}${doc.snapshot !== snapshotInfo.world?.id ? ' · world changed since this build' : ''}${newer ? ` · newer build ${status.latest.label} available` : ''}`;
   label.classList.toggle('stale', !!newer || doc.snapshot !== snapshotInfo.world?.id);
   document.title = `ROC Bottom ${BUILD.label} | ${doc.area.label}`;
-  SHARED = new SharedWorld({scene, doc, groundAt, walkGroundAt, loaded, lowQuality: LOW, onToast: toast});
+  SHARED = new SharedWorld({scene, doc, groundAt, walkGroundAt, loaded, lowQuality: LOW, onToast: toast, storage:reviewStorage});
   SHARED.lampFx = lamps => lampGlow(lamps, {low: LOW});
   SHARED.scanned = (role, items, group) => !LOW && placeScanned(role, items, group);
 }
@@ -2191,6 +2275,7 @@ addEventListener('keydown', e => {
 });
 let gotoDone = false;
 function applyGoto() {
+  if (REVIEW) return;
   // ?goto=<object id or address words> from ROC Studio search: mark and walk up to it once the world is ready.
   if (gotoDone || !SHARED || !me.ready || !qs.get('goto')) return;
   const want = qs.get('goto'), all = SHARED.doc.search || [];
