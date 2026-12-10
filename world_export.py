@@ -592,6 +592,11 @@ def _export(area, progress):
     ortho = write_textures(pkg, root / 'textures')
     blender_input(pkg, ortho, root / 'textures', root / 'blender' / 'input.json')
     steps = {}
+    try:  # optional SUMO road network for traffic simulation (docs/EXTERNAL_SYSTEMS.md); never fatal
+        import world_traffic
+        steps['traffic'] = world_traffic.export(pkg, root / 'traffic', progress)
+    except Exception as exc:  # noqa: BLE001
+        steps['traffic'] = {'status': 'failed', 'error': str(exc)[-600:]}
     for key, fn in (('qgis', lambda: run_qgis(root, pkg, terrain, ortho, progress)), ('blender', lambda: run_blender(root, pkg, progress))):
         try:
             steps[key] = fn()
