@@ -2,6 +2,19 @@
 
 **Current owner direction (December 3, 2026): Mapillary-guided asset-first Unreal playtest.** Use existing, licensed local Unreal assets ranked using cached Mapillary facade pixels when available to approximate Rochester architecture while retaining mapped roads, footprints, terrain, collision and the Liberty Pole spawn. Prefer evidence and custom landmarks; never describe a heuristic match as a verified photograph. The photographic workflow is optional refinement, not a prerequisite for the approximate native playtest. See [asset matching](docs/UNREAL_ASSET_MATCHING.md). Genesee River water, High Falls, swimming and the Pont de Rennes route to the Brew House are LiDAR/OSM estimates: see [water and bridges](docs/WATER_AND_BRIDGES.md). Streetscape (granite curbs, City Sample street-surface textures, repeated street lights, trees kept off the carriageway by `world_trees.py`, optional library street lights/trees via `tools/roc_streetscape.py`) is described there too.
 
+## RealityScan building models (December 9, 2026)
+
+Read [docs/REALITYSCAN.md](docs/REALITYSCAN.md). `world_realityscan.py` (job kind `reconstruct`, Studio → Assets) aligns licensed
+block photos (cached Mapillary CC BY-SA incl. panorama views, owner video frames, owner photos with `rights.json`; never the
+December 8 reference photos) in RealityScan with absolute XMP pose priors; RealityScan exports each component in its own grid frame, so the pipeline measures each
+component's grid → project transform (paired preview-mesh exports) before using its points or meshes; it meshes each
+building from the component with the most tie points on its footprint; `tools/blender_recon.py` crops to the footprint prism and
+writes LOD0-2 GLB, footprint collision and Unreal FBX (UCX_). `recon3d.js` draws only models that pass `gate()` (textured
++ checks) and were not rejected; every other building keeps its fallback look. RealityScan exits 0 even when it refuses GPU
+work: trust its log (`cuda_missing`), never the exit code. Texturing needs an NVIDIA CUDA GPU (the owner's laptop has none).
+Passing the gate is not visual approval. Tests: `tests/test_realityscan.py` (real Blender when installed; real RealityScan
+with `ROC_TEST_REALITYSCAN=1`).
+
 ## Visual QA workflow (owner rule, December 9, 2026) — every visual change
 
 The owner can say "fix the Liberty Pole plaza" (or any spot) without giving camera settings. Do this every time:
@@ -41,7 +54,7 @@ Environment art direction for all districts, terrain, seasons and props: [docs/E
 
 ## Game layer (December 8, 2026)
 
-`/` opens the game (start menu, `game_shell.js`); the Studio is at `/studio`. Player character
+`/` opens the game (start menu, `game_shell.js`); the simplified Studio map is at `/studio`. Its only primary action is click-to-visit in the latest browser build's first-person free-fly editor. It has local clean-canvas screenshot/clip capture and no save writes. Tooling APIs and the independent workbench are not part of the Studio map UI. Player character
 **Connor** and pedestrians: `connor.js` (original procedural animation, see docs/ANIMATION.md; never
 import or copy animation clips from other games). Vehicles `vehicles.js`, weather/seasons/night
 `weather.js`, street detail (lamps, storefronts, fire escapes) `street_detail.js`, radio `radio.js`,

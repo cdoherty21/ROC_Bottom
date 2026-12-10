@@ -203,7 +203,7 @@ class Reporter:
         self.check()
         step = (DETAIL_STEP.get(phase) if self.kind == 'detail' else EXPORT_STEP.get(phase) if self.kind == 'export' else
                 {'collecting world data':0,'researching downtown buildings':1}.get(phase) if self.kind == 'research' else
-                0 if self.kind == 'materials' else STEP_OF.get(phase))
+                0 if self.kind == 'materials' else RECON_STEP.get(phase, self.job.get('step')) if self.kind == 'reconstruct' else STEP_OF.get(phase))
         update = {'phase': phase, 'state': 'running', 'current': list(values), 'speed_bps': 0, 'eta_s': None,
                   'error': None, 'hint': None, 'next_retry_at': None}
         if step is not None:
@@ -243,11 +243,15 @@ class Reporter:
         self._write(force=True)
 
 
-STEPS = {'research': ['Collect downtown buildings', 'Rank street references'], 'materials': ['Download photographic material maps'], 'county': ['Check source', 'Download extract', 'Verify integrity', 'Find county boundary', 'Reconstruct features',
+STEPS = {'reconstruct': ['Check RealityScan and hardware', 'Collect photos', 'Group photos by building', 'Align photos (RealityScan)',
+                         'Reconstruct buildings', 'Blender clean-up, LODs and exports', 'Quality report'], 'research': ['Collect downtown buildings', 'Rank street references'], 'materials': ['Download photographic material maps'], 'county': ['Check source', 'Download extract', 'Verify integrity', 'Find county boundary', 'Reconstruct features',
                     'Index chunks', 'Validate and activate'],
          'reference': ['Check source', 'Download archive', 'Verify archive'],
          'export': ['Collect world data', 'Write GeoPackage', 'Terrain and textures', 'QGIS processing', 'Blender build and UE5 export', 'Write manifest'],
          'detail': ['List LiDAR tiles', 'Download LiDAR', 'Download aerial photos', 'Measure terrain and buildings', 'Save 3D detail']}
+RECON_STEP = {'checking RealityScan and hardware': 0, 'collecting photos': 1, 'cutting panorama views': 1, 'extracting video frames': 1,
+              'grouping photos by building': 2, 'aligning photos in RealityScan': 3, 'RealityScan: aligning photos': 3, 'RealityScan: align': 3,
+              'reconstructing buildings': 4, 'summarising': 6, 'reconstruction finished': 6}
 BYTE_PHASES = ('downloading', 'NYS reference download', 'verifying download')
 DETAIL_STEP = {'listing LiDAR tiles': 0, 'downloading LiDAR': 1, 'downloading aerial photos': 2, 'measuring terrain and buildings': 3,
                'filling terrain gaps': 3, 'measuring buildings': 3, 'detail ready': 4}
@@ -297,6 +301,10 @@ def _worker(kind, pbf, source, area=None):
                     import world_export, world_buildings
                     meta = world_buildings.scene_catalog(world_export.collect('downtown',reporter),reporter)
                     reporter.finish('complete',phase='downtown research ready',result=meta['counts'])
+                elif kind == 'reconstruct':
+                    import world_realityscan
+                    result = world_realityscan.run(reporter, check=reporter.check)
+                    reporter.finish('complete', phase='reconstruction finished', error=None, hint=None, result=result.get('summary'))
                 elif kind == 'materials':
                     import world_materials
                     result = world_materials.acquire(reporter)

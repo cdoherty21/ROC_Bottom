@@ -246,12 +246,13 @@ const SOLID = {hydrant: [.25, .85], bench: [.6, .9], bin: [.35, 1], cart: [1.1, 
 // ---------------------------------------------------------------------------
 
 export class SharedWorld {
-  constructor({scene, doc, groundAt, walkGroundAt, loaded, lowQuality = false, onToast = () => {}}) {
+  constructor({scene, doc, groundAt, walkGroundAt, loaded, lowQuality = false, onToast = () => {}, storage = localStorage}) {
     this.scene = scene; this.doc = doc; this.groundAt = groundAt; this.walkGroundAt = walkGroundAt; this.loaded = loaded;
     this.low = lowQuality; this.toast = onToast;
     this.group = new THREE.Group(); this.group.name = 'shared-world'; scene.add(this.group);
     this.items = []; this.lampChunks = new Map(); this.colliders = [];
-    this.found = new Set(JSON.parse(localStorage.getItem(STORE_FOUND) || '[]'));
+    this.storage=storage;
+    this.found = new Set(JSON.parse(this.storage.getItem(STORE_FOUND) || '[]'));
     this.card = null; this.target = null; this.time = 0; this.lastCull = 0; this.inPothole = false;
     const props = (doc.props || []).map(p => ({...p, kind: 'prop'}));
     const landmarks = Object.values(doc.buildings || {}).flatMap(b => (b.landmarks || []).map(l => ({...l, kind: 'landmark'})));
@@ -330,7 +331,7 @@ export class SharedWorld {
     const hole = this.items.find(it => it.p.interact?.on_step && Math.hypot(me.x - it.p.x, me.y - it.p.y) < (this.asset(it.p.asset).browser?.radius || .9));
     if (hole && !this.inPothole && me.grounded) {
       this.inPothole = true; me.vz = 2.4; me.grounded = false;
-      const n = Number(localStorage.getItem(STORE_POTHOLE) || 0) + 1; localStorage.setItem(STORE_POTHOLE, String(n));
+      const n = Number(this.storage.getItem(STORE_POTHOLE) || 0) + 1; this.storage.setItem(STORE_POTHOLE, String(n));
       this.discover(hole.p.id); this.toast(`${hole.p.interact.title} · visit #${n}. ${hole.p.interact.lines[(n - 1) % hole.p.interact.lines.length]}`);
     } else if (!hole) this.inPothole = false;
     // Nearest interactive object within reach.
@@ -342,7 +343,7 @@ export class SharedWorld {
     this.near = best?.it || null;
     return this.near;
   }
-  discover(id) { if (!this.found.has(id)) { this.found.add(id); localStorage.setItem(STORE_FOUND, JSON.stringify([...this.found])); } }
+  discover(id) { if (!this.found.has(id)) { this.found.add(id); this.storage.setItem(STORE_FOUND, JSON.stringify([...this.found])); } }
   get discoverable() { return this.items.filter(it => it.p.interact).length; }
   interact() {
     const it = this.near; if (!it) return null;
@@ -357,7 +358,7 @@ export class SharedWorld {
     const lines = ia.cycle ? [ia.lines[this.card.page]] : ia.lines;
     let vote = '';
     if (ia.vote) {
-      const v = localStorage.getItem(STORE_VOTE);
+      const v = this.storage.getItem(STORE_VOTE);
       vote = v != null ? `Your vote: ${ia.vote[Number(v)]}. The argument continues regardless.` : '';
     }
     return {title: ia.title, lines, vote, choices: ia.vote || null, id: it.p.id, more: ia.cycle && ia.lines.length > 1};
@@ -365,7 +366,7 @@ export class SharedWorld {
   vote(i) {
     const it = this.card && this.items.find(x => x.p.id === this.card.id);
     if (!it?.p.interact?.vote || !(i in it.p.interact.vote)) return null;
-    localStorage.setItem(STORE_VOTE, String(i)); return this.cardText();
+    this.storage.setItem(STORE_VOTE, String(i)); return this.cardText();
   }
   closeCard() { this.card = null; }
   search(q, limit) { return search(this.doc, q, limit); }

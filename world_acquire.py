@@ -354,7 +354,7 @@ def main(argv=None):
     p.add_argument('--chunk-size',type=int,default=store.SIZE)
     p.add_argument('--source',choices=[s['id'] for s in SOURCES]+list(RETIRED_SOURCES),help='map source (only the Finger Lakes extract is used)')
     p.add_argument('--area',help='export area id (job export)')
-    p.add_argument('--job',choices=['county','reference','detail','export','materials','research'],help='run as a background worker')
+    p.add_argument('--job',choices=['county','reference','detail','export','materials','research','reconstruct'],help='run as a background worker')
     p.add_argument('--root',help='world storage folder (default ROC_WORLD_ROOT or data/world)')
     g=p.add_mutually_exclusive_group()
     for flag in ('status','pause','resume','cancel'): g.add_argument('--'+flag,action='store_true')
