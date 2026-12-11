@@ -140,3 +140,8 @@ The browser build (Play Browser Build) and the classic street test remain availa
 Run python -m unittest discover -s tests -v and the JavaScript suites in .github/workflows/tests.yml before merging changes. Verify real Unreal builds on Windows separately; CI cannot establish visual fidelity.
 
 Map data © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). Respect attribution and separate licenses for other datasets, photos and assets.
+
+
+### Optional CPU facade pilot
+
+[Orthofacade Liberty Pole pilot](docs/ORTHOFACADE.md): generate and review real photographic wall candidates without RealityScan or a GPU. This does not automatically replace existing game assets.
