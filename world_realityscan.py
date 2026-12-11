@@ -1247,7 +1247,15 @@ def asset_file(fid, name):
     if not rec or rec.get('state') != 'complete':
         return None
     p = Path(rec['folder']) / 'blender' / name
-    return p if p.is_file() and root() in p.resolve().parents else None
+    # Resolve both paths: Windows temporary roots may use DOS short names,
+    # whereas resolve() expands them. Keep the resolved containment check
+    # so symlinks and junctions cannot escape the reconstruction cache.
+    try:
+        if not p.is_file() or root().resolve() not in p.resolve().parents:
+            return None
+    except (OSError, RuntimeError):
+        return None
+    return p
 
 
 def run(progress=lambda *a, **k: None, check=lambda: None, only=None, force=False):
