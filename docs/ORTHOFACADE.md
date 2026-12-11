@@ -1,0 +1,23 @@
+# Orthofacade pilot — Liberty Pole
+
+This is an optional CPU-only experiment, not a replacement for RealityScan or a promise of photorealism. Upstream is [louis-e/orthofacade](https://github.com/louis-e/orthofacade) (Apache-2.0), pinned at a24e4ca349a1ceecec5c64517e62b6828f4aebac. It uses 360-degree Mapillary imagery, SfM geometry and OSM footprints. Coverage, occlusion and registration can limit results; ordinary non-panoramic images are not supported by this upstream workflow.
+
+## Run on Windows
+
+Close Studio jobs. Save a Mapillary token in Studio Settings; prepare the existing downtown building assets for the active snapshot. In PowerShell from the ROC Bottom repo:
+
+```powershell
+python world_orthofacade.py all
+```
+
+Or run setup, scan and report separately. This creates a separate Python environment and downloads public open-source dependencies and imagery into the ignored local world directory. No paid API is required. The fixed Liberty Pole bounding box, single worker, 24-original default and one-hour subprocess timeout are pilot settings, not hard disk or network caps; upstream also retrieves thumbnails and point clouds for panoramas in the area. Keep adequate disk space and do not expand to the county yet.
+
+Open the upstream inspection sheets at the path printed by scan. Review/candidates.json contains conservative full-wall matches to ROC's snapshot, OSM ID, wall endpoints and height, plus image source links. Review the JPEGs next to it. A zero-candidate result is valid; examine the upstream sheets to distinguish missing coverage from strict matching gates.
+
+To try an eligible facade, open Studio's existing /facades review page, select the manifest's building and wall (UI is one-based), select the JPEG, and enter the photographer credits, source links and license/permission information. Only save after visual review. Existing manual save can replace an existing wall, so do not save over a previously reviewed texture without deliberate approval. Reopen the browser game and run the normal saved-camera visual QA. No automatic approval, no Unreal export integration in this pilot.
+
+Do not commit source imagery, derived textures, credentials or local logs. Mapillary images are CC BY-SA 4.0 and OSM data ODbL. Keep photographer attribution and assess redistribution and share-alike obligations before commercial release. This pilot does not grant commercial clearance.
+
+## Next gate
+
+Verify real Rochester coverage and compare street-height screenshots with the current procedural look before expanding or purchasing hardware solely for photogrammetry. A research-prototype confidence score is not visual approval.
