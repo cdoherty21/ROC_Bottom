@@ -391,7 +391,8 @@ def coverage(out=None, cache=None):
         except (OSError, ValueError, AttributeError):
             continue
     count = lambda folder, pattern: len(list((cache / folder).glob(pattern))) if (cache / folder).is_dir() else 0
-    return {"panoramas": found, "downloaded": count("panos", "*.jpg"), "clusters": count("sfm", "*.json"),
+    return {"panoramas": found, "downloaded": count("panos", "*.jpg"),
+            "thumbs": count("thumbs", "*.jpg"), "clusters": count("sfm", "*.json"),
             "buildings": len(list((out / "facades").glob("*.json"))), "tiers": tiers}
 
 
@@ -399,7 +400,7 @@ def explain(c, reasons, candidates):
     """Plain-language summary printed after every report."""
     t = c["tiers"]
     lines = [f"Mapillary 360-degree panoramas near Liberty Pole: {c['panoramas']} "
-             f"(full size downloaded: {c['downloaded']}; point-cloud clusters: {c['clusters']})",
+             f"(full size: {c['downloaded']}; previews: {c.get('thumbs', 0)}; point-cloud clusters: {c['clusters']})",
              f"Walls examined: {sum(t.values())} on {c['buildings']} buildings "
              f"(tier A {t['A']}, B {t['B']}, C {t['C']}, D {t['D']}; A and B are the usable ones)"]
     if reasons:
@@ -410,16 +411,16 @@ def explain(c, reasons, candidates):
     if not c["panoramas"]:
         lines.append("Result: Mapillary has no 360-degree panoramas here, so this pilot cannot produce facades. "
                      "Coverage is the blocker, not the settings.")
-    elif not c["downloaded"]:
-        lines.append(f"Result: Mapillary listed {c['panoramas']} panoramas, but none of their images downloaded "
-                     "(Mapillary returned no image links). The walls could not be examined; see scan.log.")
+    elif t["A"] or t["B"]:
+        lines.append("Result: some walls were seen well, but none passed the pilot's whole-wall checks above.")
+    elif not (c["downloaded"] or c["thumbs"]):
+        lines.append(f"Result: Mapillary listed {c['panoramas']} panoramas, but none of their images downloaded. "
+                     "The walls could not be examined; see scan.log.")
     elif not c["clusters"]:
         lines.append("Result: panoramas exist but none came with a Mapillary point cloud, which upstream needs to place them.")
-    elif not (t["A"] or t["B"]):
+    else:
         lines.append("Result: no wall was seen well enough (tier A/B). Usual causes: few or distant panoramas, "
                      "trees or vehicles in the way, or point clouds that do not line up.")
-    else:
-        lines.append("Result: some walls were seen well, but none passed the pilot's whole-wall checks above.")
     return lines
 
 
