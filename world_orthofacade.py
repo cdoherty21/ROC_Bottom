@@ -247,45 +247,82 @@ def scan(max_panos=24, tex_ppb=8):
     print("Inspect:", output() / "sheets" / "index.html")
 
 
-def endpoint_match(a, b, wall, tolerance=0.75):
-    """Return flip flag, or None unless both endpoints uniquely agree."""
-    p, q = wall[:2], wall[2:4]
-    f = max(math.dist(a, p), math.dist(b, q))
-    r = max(math.dist(a, q), math.dist(b, p))
-    if min(f, r) > tolerance or abs(f-r) < 0.01:
+def along(a, b, wall, tolerance=0.75):
+    """Where ROC wall [x1,y1,x2,y2] lies along upstream wall a->b, or None.
+
+    Returns (s_start, s_end) in metres from a for the ROC wall's own start and end
+    points, when both lie within `tolerance` of the upstream wall's line.
+    """
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    length = math.hypot(dx, dy)
+    if length < 1e-6:
         return None
-    return r < f
+    tx, ty = dx / length, dy / length
+    out = []
+    for px, py in (wall[:2], wall[2:4]):
+        vx, vy = px - a[0], py - a[1]
+        if abs(vx * ty - vy * tx) > tolerance:
+            return None
+        out.append(vx * tx + vy * ty)
+    return tuple(out)
+
+
+def fill_gaps(rgb, valid, rounds=64):
+    """Fill invalid pixels from valid 4-neighbours; returns (rgb, filled share)."""
+    import numpy as np
+    rgb = rgb.astype(np.float32)
+    valid = valid.copy()
+    share = float((~valid).mean())
+    for _ in range(rounds):
+        if valid.all():
+            break
+        total = np.zeros_like(rgb)
+        count = np.zeros(valid.shape, np.float32)
+        for axis, shift in ((0, 1), (0, -1), (1, 1), (1, -1)):
+            v = np.roll(valid, shift, axis)
+            c = np.roll(rgb, shift, axis)
+            edge = [slice(None)] * 2
+            edge[axis] = 0 if shift == 1 else -1
+            v[tuple(edge)] = False  # no wrap-around
+            total += c * v[..., None]
+            count += v
+        grow = ~valid & (count > 0)
+        rgb[grow] = total[grow] / count[grow][:, None]
+        valid = valid | grow
+    return rgb.clip(0, 255).astype(np.uint8), share
+
+
+MAX_FILL = 0.03  # at most 3% of a slice may be filled from neighbours (recorded per candidate)
 
 
 def rejection(w):
-    """Why a wall record is not a candidate, or None when it passes.
+    """Why an upstream wall record cannot supply photo slices, or None when it can.
 
-    Rejects partial walls and poorly observed records; never equates score with approval.
+    Judged as a photo, not as Minecraft blocks: upstream's unknown_share also counts
+    blocks it could not classify as wall/window/door, so coverage uses observed_share.
+    Pieces and partly covered walls are allowed here; collect() checks that each ROC
+    wall it serves lies inside the photographed span. A score is never approval.
     """
     try:
         if not w.get("views"):
             reason = w.get("unreachable_reason") or ""
             return "no panorama saw this wall" + (f" ({reason})" if reason else "")
-        length, height, confidence, unknown = map(float, (w["length_m"], w["height_used_m"],
-                                                        w["confidence"], w["unknown_share"]))
+        length, height, confidence = map(float, (w["length_m"], w["height_used_m"], w["confidence"]))
+        observed = float(w.get("observed_share", 1 - float(w["unknown_share"])))
         e = w["extent"]
         left, right = float(e["s_l"]), float(e["s_r"])
     except (KeyError, TypeError, ValueError):
         return "incomplete record"
-    if not all(math.isfinite(v) for v in (length, height, confidence, unknown, left, right)):
+    if not all(math.isfinite(v) for v in (length, height, confidence, observed, left, right)) or right <= left:
         return "incomplete record"
     if w.get("tier") not in ("A", "B"):
         return f"low quality (tier {w.get('tier')})"
     if not 0.65 <= confidence <= 1:
         return "confidence below 0.65"
-    if not 0 <= unknown <= .10:
-        return "over 10% of the wall unknown (blocked or unseen)"
+    if observed < 0.9:
+        return "over 10% of the wall never seen by a camera"
     if length < 3 or height <= 0:
         return "wall shorter than 3 m"
-    if w.get("n_pieces") != 1:
-        return "wall split into pieces"
-    if abs(left) > .5 or abs(right - length) > .5 or e.get("trimmed_a") or e.get("trimmed_b"):
-        return "only part of the wall covered"
     return None
 
 
@@ -310,18 +347,23 @@ def geometry():
 
 
 def collect(out, snapshot, rows, dest, reasons=None):
-    """Export review-only JPEGs with explicit OSM, chunk and wall identities.
+    """Export review-only JPEG slices, one per ROC wall, with explicit OSM, chunk and wall identities.
 
-    `reasons` (a Counter) receives why each rejected wall was left out.
+    Upstream merges straight runs of OSM edges into one wall and cuts walls longer than
+    30 m into pieces; ROC keeps one wall per footprint edge. Each ROC wall of the same
+    building that lies along a photographed upstream wall, inside its covered span, gets
+    the matching slice of the flattened photo. `reasons` (a Counter) receives why
+    upstream walls or ROC walls were left out.
     """
     from collections import Counter
+    import numpy as np
+    from PIL import Image
     reasons = Counter() if reasons is None else reasons
-    from PIL import Image, ImageOps
     by_id = {}
     for cid,b in rows:
         by_id.setdefault(b["id"], []).append((cid,b))
     dest.mkdir(parents=True, exist_ok=True)
-    records = []
+    best = {}
     for path in sorted((out / "facades").glob("*.json")):
         doc = json.loads(path.read_text(encoding="utf-8"))
         kind, oid = doc.get("kind"), doc.get("osm_id")
@@ -340,49 +382,74 @@ def collect(out, snapshot, rows, dest, reasons=None):
             try:
                 a,b = [store.project(*w[k]) for k in ("a_lonlat","b_lonlat")]
                 if not all(math.isfinite(v) for v in (*a,*b)):
-                    reasons["incomplete record"] += 1
-                    continue
+                    raise ValueError
             except (ValueError, TypeError, KeyError):
                 reasons["incomplete record"] += 1
                 continue
-            matches = []
-            for cid, building in by_id.get(f"osm-{kind}-{oid}", []):
-                size,x,y = map(int,cid.split(":"))
-                for wi, wall in enumerate(building["walls"]):
-                    coords = [wall[0]+size*x,wall[1]+size*y,wall[2]+size*x,wall[3]+size*y]
-                    flip = endpoint_match(a,b,coords)
-                    h = building["top"]-building["base"]
-                    if flip is not None and h > 0 and abs(h-float(w["height_used_m"])) <= max(1,h*.1):
-                        matches.append((cid,building,wi,flip))
-            if len(matches) != 1:
-                reasons["no matching wall in ROC's world (ends or height differ)" if not matches
-                        else "matches more than one ROC wall"] += 1
-                continue
-            cid,building,wi,flip = matches[0]
             panos = sorted({str(v.get("pano","")) for v in w["views"] if isinstance(v,dict)})
             if not panos or not all(p.isdigit() for p in panos):
                 reasons["no Mapillary image id"] += 1
                 continue
-            with Image.open(image) as im:
-                rgba = im.convert("RGBA")
-                # JPEG cannot preserve missing pixels: do not silently fill holes.
-                if rgba.getchannel("A").getextrema() != (255,255) or min(rgba.size)<16:
-                    reasons["facade image has gaps (unseen pixels)"] += 1
-                    continue
-                rgb = rgba.convert("RGB")
-                if flip:
-                    rgb = ImageOps.mirror(rgb)
-                rgb.thumbnail((2048,2048))
-                filename = key + ".jpg"
-                rgb.save(dest / filename, quality=88)
-            records.append({"snapshot":snapshot,"chunk":cid,"building":building["id"],
-                            "wall_index":wi,"wall":building["walls"][wi][:4],
-                            "base":building["base"],"top":building["top"],"file":filename,
-                            "source_sha256":hashlib.sha256(image.read_bytes()).hexdigest(),
-                            "confidence":w["confidence"],"unknown_share":w["unknown_share"],
-                            "source_images":["https://www.mapillary.com/app/?pKey="+p for p in panos],
-                            "license":"CC BY-SA 4.0; OSM ODbL; photographer attribution still required",
-                            "status":"unreviewed"})
+            s_l, s_r = float(w["extent"]["s_l"]), float(w["extent"]["s_r"])
+            h_used = float(w["height_used_m"])
+            served = 0
+            for cid, building in by_id.get(f"osm-{kind}-{oid}", []):
+                size,x,y = map(int,cid.split(":"))
+                h = building["top"]-building["base"]
+                for wi, wall in enumerate(building["walls"]):
+                    coords = [wall[0]+size*x,wall[1]+size*y,wall[2]+size*x,wall[3]+size*y]
+                    span = along(a, b, coords)
+                    if span is None or abs(span[1]-span[0]) < 3:
+                        continue  # not on this upstream wall (or a sliver)
+                    lo, hi = min(span), max(span)
+                    if hi < s_l or lo > s_r:
+                        continue  # on the same line, but another stretch of it
+                    if lo < s_l - .25 or hi > s_r + .25:
+                        reasons["ROC wall only partly inside the photographed span"] += 1
+                        continue
+                    if h <= 0 or abs(h-h_used) > max(1, h*.1):
+                        reasons["photo height differs from ROC's building height by over 10%"] += 1
+                        continue
+                    served += 1
+                    item = (float(w["confidence"]), key, cid, building, wi, span, image, w, panos)
+                    slot = (cid, building["id"], wi)
+                    if slot not in best or item[0] > best[slot][0]:
+                        best[slot] = item
+            if not served:
+                reasons["no ROC wall lies along this photographed wall"] += 1
+    records = []
+    for (cid, fid, wi), (conf, key, _, building, _, span, image, w, panos) in sorted(best.items(), key=lambda kv: kv[0]):
+        s_l, s_r = float(w["extent"]["s_l"]), float(w["extent"]["s_r"])
+        with Image.open(image) as im:
+            rgba = np.asarray(im.convert("RGBA"))
+        ppb = rgba.shape[1] / (s_r - s_l)
+        lo, hi = min(span), max(span)
+        x0 = max(0, int(round((lo - s_l) * ppb)))
+        x1 = min(rgba.shape[1], int(round((hi - s_l) * ppb)))
+        piece = rgba[:, x0:x1]
+        if piece.shape[1] < 16 or piece.shape[0] < 16:
+            reasons["photo slice too small"] += 1
+            continue
+        rgb, filled = fill_gaps(piece[..., :3], piece[..., 3] == 255)
+        if filled > MAX_FILL:
+            reasons[f"photo slice has gaps over {MAX_FILL:.0%} (unseen pixels)"] += 1
+            continue
+        if span[0] > span[1]:
+            rgb = rgb[:, ::-1]  # ROC wall runs against upstream's direction: left edge = ROC start
+        out_img = Image.fromarray(np.ascontiguousarray(rgb))
+        out_img.thumbnail((2048,2048))
+        filename = f"{key}_roc{wi}.jpg"
+        out_img.save(dest / filename, quality=90)
+        records.append({"snapshot":snapshot,"chunk":cid,"building":fid,
+                        "wall_index":wi,"wall":building["walls"][wi][:4],
+                        "base":building["base"],"top":building["top"],"file":filename,
+                        "upstream_wall":key,"span_m":[round(lo-s_l,2),round(hi-s_l,2)],
+                        "pixels_per_m":round(ppb,2),"filled_share":round(filled,4),
+                        "source_sha256":hashlib.sha256(image.read_bytes()).hexdigest(),
+                        "confidence":w["confidence"],"observed_share":w.get("observed_share"),
+                        "source_images":["https://www.mapillary.com/app/?pKey="+p for p in panos],
+                        "license":"CC BY-SA 4.0; OSM ODbL; photographer attribution still required",
+                        "status":"unreviewed"})
     return records
 
 
@@ -425,7 +492,7 @@ def explain(c, reasons, candidates):
         lines.append("Result: Mapillary has no 360-degree panoramas here, so this pilot cannot produce facades. "
                      "Coverage is the blocker, not the settings.")
     elif t["A"] or t["B"]:
-        lines.append("Result: some walls were seen well, but none passed the pilot's whole-wall checks above.")
+        lines.append("Result: some walls were seen well, but no ROC wall passed the checks above.")
     elif not (c["downloaded"] or c["thumbs"]):
         lines.append(f"Result: Mapillary listed {c['panoramas']} panoramas, but none of their images downloaded. "
                      "The walls could not be examined; see scan.log.")
@@ -448,7 +515,7 @@ def report():
     downloader.atomic_write(dest / "candidates.json", json.dumps(records,indent=2).encode())
     for line in explain(coverage(), reasons, records):
         print(line)
-    print(f"{len(records)} full-wall candidates. No game assets changed.")
+    print(f"{len(records)} wall candidates (one photo slice per ROC wall). No game assets changed.")
     print("Review manifest:", dest / "candidates.json")
     return records
 
