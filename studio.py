@@ -49,6 +49,7 @@ SERVER = [None]
 UPDATE_CACHE = {"at":0,"info":None}
 CHUNK_RE = re.compile(r"\d{2,4}:-?\d{1,6}:-?\d{1,6}")
 STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; charset=utf-8"),
+          "/studio_update.js":("studio_update.js","application/javascript; charset=utf-8"),
           "/review_controls.mjs":("review_controls.mjs","application/javascript; charset=utf-8"),
           "/review_location.mjs":("review_location.mjs","application/javascript; charset=utf-8"),"/play3d":("play3d.html","text/html; charset=utf-8"),"/play3d.js":("play3d.js","application/javascript; charset=utf-8"),"/water3d.js":("water3d.js","application/javascript; charset=utf-8"),
           "/vendor/three.module.min.js":("vendor/three.module.min.js","application/javascript; charset=utf-8"),

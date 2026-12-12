@@ -15,12 +15,16 @@ main{min-height:0;position:relative}canvas{display:block;width:100%;height:100%;
 #tip{position:absolute;inset:auto auto 12px 12px;max-width:calc(100% - 125px);pointer-events:none;padding:7px 10px;background:#101a21ed;color:#edf4ef;border:1px solid var(--line);border-radius:7px;font-size:.78rem}
 #viewer-error{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border:1px solid var(--line);background:var(--panel);padding:14px 18px;border-radius:10px;color:var(--ink);width:max-content;max-width:90%}
 a{color:var(--muted)}a:hover{color:var(--ink)}
+.roc-update{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.8rem;color:var(--muted)}
+.roc-update button{font:inherit;padding:6px 12px;border-radius:7px;border:1px solid var(--line);background:#1d2b32;color:var(--ink);cursor:pointer}
+.roc-update button:hover,.roc-update button:focus-visible{border-color:var(--accent);outline:0}.roc-update button:disabled{opacity:.6;cursor:default}
+.roc-update .roc-update-apply{background:#d7a531;color:#1b1503;border:0;font-weight:700}
 </style>
 </head>
 <body>
 <header><div><span class="eyebrow">ROC BOTTOM · ROCHESTER</span><h1>ROC Studio</h1></div><p>Click a spot to see it in the latest local build.</p></header>
 <main><canvas id="review-map" tabindex="0" aria-label="Rochester map. Drag or use arrow keys to pan. Scroll or use plus and minus to zoom. Click a spot or press Enter to visit the center."></canvas><div id="tip" role="status">Loading the local map…</div><div id="viewer-error" role="alert" hidden></div></main>
 <footer><span>Drag to pan · Scroll to zoom · Click to visit</span><span>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · ODbL</span></footer>
-<script src="/region_map.js"></script><script src="/studio_viewer.js"></script>
+<script src="/region_map.js"></script><script src="/studio_viewer.js"></script><script src="/studio_update.js"></script>
 </body>
 </html>
