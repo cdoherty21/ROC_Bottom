@@ -98,6 +98,18 @@ class OrthoFacadeTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 ortho.texture_args(bad)
 
+    def test_ground_band(self):
+        import numpy as np
+        valid = np.ones((100, 50), bool)
+        valid[:6, :25] = False          # top 6 rows half unseen: averaged it is under 3%, but it is a strip
+        self.assertEqual(ortho.ground_band(valid, 1000), 94)
+        self.assertEqual(ortho.ground_band(valid, 80), 80)   # capped at the building height
+        valid[-1, :] = False            # unseen right at the ground: nothing usable
+        self.assertEqual(ortho.ground_band(valid, 1000), 0)
+        sparse = np.ones((100, 50), bool)
+        sparse[::10, :2] = False        # scattered specks: kept (and filled later)
+        self.assertEqual(ortho.ground_band(sparse, 1000), 100)
+
     def test_redaction(self):
         result = ortho.sanitize("MLY|123|abc https://example.test/?token=secret", "MLY|123|abc")
         self.assertNotIn("MLY",result)
@@ -111,122 +123,161 @@ def lonlat(x, y):
 
 
 class CollectTests(unittest.TestCase):
-    """One merged upstream wall feeds several ROC walls; gaps are filled only when tiny."""
+    """Photo slices per ROC wall, placed at true size with a region (from, to, bottom, top)."""
 
-    def test_slices_per_roc_wall(self):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        (self.tmp / "facades").mkdir()
+        (self.tmp / "texture" / "tex").mkdir(parents=True)
+        self.x, self.y = store.project(*SPAWN)
+
+    def wall(self, key, a, b, length, h, **extra):
+        return dict(dict(key=key, tex=key + "_tex.png", length_m=length, height_used_m=h, confidence=.9,
+                         unknown_share=.5, observed_share=.98, tier="A", n_pieces=1, extent=dict(s_l=0, s_r=length),
+                         views=[{"pano": "123"}], a_lonlat=lonlat(*a), b_lonlat=lonlat(*b)), **extra)
+
+    def image(self, key, rgba):
+        from PIL import Image
+        Image.fromarray(rgba).save(self.tmp / "texture" / "tex" / f"{key}_tex.png")
+
+    def solid(self, rows, cols, shade=200):
+        import numpy as np
+        img = np.full((rows, cols, 4), shade, np.uint8)
+        img[..., 3] = 255
+        return img
+
+    def run_collect(self, docs, roc):
         from collections import Counter
+        for oid, walls in docs.items():
+            (self.tmp / "facades" / f"w{oid}.json").write_text(json.dumps({"kind": "way", "osm_id": oid, "walls": walls}))
+        reasons, details = Counter(), []
+        records = ortho.collect(self.tmp, "snap", roc, self.tmp / "review", reasons, details)
+        return {(r["building"], r["wall_index"]): r for r in records}, reasons, details
+
+    def open(self, record):
         import numpy as np
         from PIL import Image
-        tmp = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, tmp, True)
-        x, y = store.project(*SPAWN)
+        return np.asarray(Image.open(self.tmp / "review" / record["file"]))
+
+    def test_merged_wall_feeds_two_roc_walls(self):
+        import numpy as np
+        x, y = self.x, self.y
         roc = [("256:0:0", {"id": "osm-way-11", "base": 0, "top": 12, "walls": [
-                   [x, y, x + 10, y, 0], [x + 20, y, x + 10, y, 10], [x + 20, y, x + 20, y + 10, 20]]}),
-               ("256:0:0", {"id": "osm-way-12", "base": 0, "top": 12, "walls": [[x, y + 50, x + 10, y + 50, 0]]}),
-               ("256:0:0", {"id": "osm-way-13", "base": 0, "top": 12, "walls": [[x, y + 90, x + 10, y + 90, 0]]})]
-        def wall(key, a, b, length):
-            return dict(key=key, tex=key + "_tex.png", length_m=length, height_used_m=12, confidence=.9,
-                        unknown_share=.5, observed_share=.98, tier="A", n_pieces=1, extent=dict(s_l=0, s_r=length),
-                        views=[{"pano": "123"}], a_lonlat=lonlat(*a), b_lonlat=lonlat(*b))
-        docs = {11: [wall("w11_0", (x, y), (x + 20, y), 20), dict(wall("w11_1", (x, y), (x, y + 9), 9), tier="C")],
-                12: [wall("w12_0", (x, y + 50), (x + 10, y + 50), 10)],
-                13: [wall("w13_0", (x, y + 90), (x + 10, y + 90), 10)]}
-        (tmp / "facades").mkdir()
-        for oid, walls in docs.items():
-            (tmp / "facades" / f"w{oid}.json").write_text(json.dumps({"kind": "way", "osm_id": oid, "walls": walls}))
-        tex = tmp / "texture" / "tex"
-        tex.mkdir(parents=True)
-        ramp = np.zeros((96, 160, 4), np.uint8)
+            [x, y, x + 10, y, 0], [x + 20, y, x + 10, y, 10], [x + 20, y, x + 20, y + 10, 20]]})]
+        ramp = self.solid(96, 160)
         ramp[..., 0] = np.arange(160)[None, :]  # red rises along the 20 m wall (8 px/m)
-        ramp[..., 3] = 255
-        Image.fromarray(ramp).save(tex / "w11_0_tex.png")
-        small = np.full((96, 80, 4), 200, np.uint8)
-        small[..., 3] = 255
-        small[0:3, 0:5, 3] = 0   # 15 px = 0.2%: filled and recorded
-        Image.fromarray(small).save(tex / "w12_0_tex.png")
-        big = np.full((96, 80, 4), 200, np.uint8)
-        big[..., 3] = 255
-        big[:, :30, 3] = 0       # 37%: rejected
-        Image.fromarray(big).save(tex / "w13_0_tex.png")
-        reasons = Counter()
-        records = ortho.collect(tmp, "snap", roc, tmp / "review", reasons)
-        got = {(r["building"], r["wall_index"]): r for r in records}
-        self.assertEqual(sorted(got), [("osm-way-11", 0), ("osm-way-11", 1), ("osm-way-12", 0)])
-        self.assertEqual(reasons, Counter({"low quality (tier C)": 1, "photo slice has gaps over 3% (unseen pixels)": 1}))
-        first = np.asarray(Image.open(tmp / "review" / got[("osm-way-11", 0)]["file"]))
-        second = np.asarray(Image.open(tmp / "review" / got[("osm-way-11", 1)]["file"]))
+        self.image("w11_0", ramp)
+        got, reasons, _ = self.run_collect({11: [self.wall("w11_0", (x, y), (x + 20, y), 20, 12),
+                                                 self.wall("w11_1", (x, y), (x, y + 9), 9, 12, tier="C")]}, roc)
+        self.assertEqual(sorted(got), [("osm-way-11", 0), ("osm-way-11", 1)])
+        self.assertEqual(reasons, {"low quality (tier C)": 1})
+        self.assertEqual(got[("osm-way-11", 0)]["region"], [0.0, 10.0, 0.0, 12.0])
+        self.assertEqual(got[("osm-way-11", 1)]["region"], [0.0, 10.0, 0.0, 12.0])
+        first, second = self.open(got[("osm-way-11", 0)]), self.open(got[("osm-way-11", 1)])
         self.assertEqual(first.shape[:2], (96, 80))
         self.assertLess(abs(int(first[50, 0, 0]) - 0), 6)      # starts at the wall's start
         self.assertLess(abs(int(second[50, 0, 0]) - 159), 6)   # reversed ROC wall: mirrored slice
-        self.assertEqual(got[("osm-way-11", 1)]["span_m"], [10.0, 20.0])
         self.assertEqual(got[("osm-way-11", 0)]["upstream_walls"], ["w11_0"])
-        self.assertGreater(got[("osm-way-12", 0)]["filled_share"], 0)
         self.assertEqual(got[("osm-way-11", 0)]["status"], "unreviewed")
 
-    def test_pieces_are_joined(self):
-        """Upstream cuts walls over 30 m into pieces; a 40 m ROC wall needs both."""
-        from collections import Counter
-        import numpy as np
-        from PIL import Image
-        tmp = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, tmp, True)
-        x, y = store.project(*SPAWN)
-        roc = [("256:0:0", {"id": "osm-way-14", "base": 0, "top": 12, "walls": [[x, y, x + 40, y, 0]]})]
+    def test_lobby_photo_on_a_tower_and_partial_frontage(self):
+        """One East Avenue: 54 m tower, photo 7.6 m high. University Place: photo covers 38 of 40 m."""
+        x, y = self.x, self.y
+        roc = [("256:0:0", {"id": "osm-way-21", "base": 0, "top": 54, "walls": [[x, y, x + 16, y, 0]]}),
+               ("256:0:0", {"id": "osm-way-22", "base": 0, "top": 23, "walls": [[x, y + 60, x + 40, y + 60, 0]]})]
+        self.image("w21_0", self.solid(int(7.6 * 8), 128))
+        self.image("w22_0", self.solid(15 * 8, 38 * 8))
+        got, reasons, details = self.run_collect({
+            21: [self.wall("w21_0", (x, y), (x + 16, y), 16, 7.6)],
+            22: [self.wall("w22_0", (x, y + 60), (x + 40, y + 60), 40, 15, extent=dict(s_l=0, s_r=38))]}, roc)
+        self.assertEqual(reasons, {})
+        lobby, flats = got[("osm-way-21", 0)], got[("osm-way-22", 0)]
+        self.assertEqual(lobby["region"][2:], [0.0, 7.5])  # bottom 7.5 m only; the tower keeps its look
+        self.assertEqual(flats["region"], [0.0, 38.0, 0.0, 15.0])
+        self.assertEqual(flats["covers"], "38.0 of 40.0 m, 15.0 of 23.0 m high")
+        self.assertIn("  ROC wall 0: 0.0-16.0 m, building height 54.0 m -> OK: 16.0 m wide x 7.5 m high from the ground",
+                      details)
+
+    def test_pieces_joined_at_the_ground(self):
+        """Upstream cuts walls over 30 m into pieces; they keep their own heights, no stretching."""
+        x, y = self.x, self.y
+        roc = [("256:0:0", {"id": "osm-way-14", "base": 0, "top": 30, "walls": [[x, y, x + 40, y, 0]]})]
         def piece(k, h):
-            return dict(key=f"w14_0p{k}", tex=f"w14_0p{k}_tex.png", idx=0, piece=k, n_pieces=2, s_offset=20.0 * k,
-                        length_m=20, height_used_m=h, confidence=.9 - k * .1, unknown_share=.5, observed_share=.95,
-                        tier="A", extent=dict(s_l=0, s_r=20), views=[{"pano": str(100 + k)}],
-                        a_lonlat=lonlat(x + 20 * k, y), b_lonlat=lonlat(x + 20 * k + 20, y))
-        (tmp / "facades").mkdir()
-        (tmp / "facades" / "w14.json").write_text(json.dumps({"kind": "way", "osm_id": 14,
-                                                              "walls": [piece(0, 12), piece(1, 12.5)]}))
-        tex = tmp / "texture" / "tex"
-        tex.mkdir(parents=True)
-        for k, (shade, rows) in enumerate(((100, 96), (200, 100))):
-            img = np.full((rows, 160, 4), shade, np.uint8)
-            img[..., 3] = 255
-            Image.fromarray(img).save(tex / f"w14_0p{k}_tex.png")
-        reasons, details = Counter(), []
-        records = ortho.collect(tmp, "snap", roc, tmp / "review", reasons, details)
-        self.assertEqual(reasons, Counter())
-        self.assertEqual(details, ["w14_0 (2 parts): photo covers 0.0-40.0 m, height 12.5 m, confidence 0.80",
-                                   "  ROC wall 0: 0.0-40.0 m, building height 12.0 m -> OK"])
-        self.assertEqual(len(records), 1)
-        r = records[0]
-        self.assertEqual((r["building"], r["wall_index"], r["upstream_walls"]), ("osm-way-14", 0, ["w14_0p0", "w14_0p1"]))
-        self.assertEqual(r["span_m"], [0.0, 40.0])
+            return self.wall(f"w14_0p{k}", (x + 20 * k, y), (x + 20 * k + 20, y), 20, h, idx=0, piece=k, n_pieces=2,
+                             s_offset=20.0 * k, confidence=.9 - k * .1, views=[{"pano": str(100 + k)}])
+        self.image("w14_0p0", self.solid(12 * 8, 160, 100))
+        self.image("w14_0p1", self.solid(20 * 8, 160, 200))
+        got, reasons, details = self.run_collect({14: [piece(0, 12), piece(1, 20)]}, roc)
+        self.assertEqual(reasons, {})
+        r = got[("osm-way-14", 0)]
+        self.assertEqual(r["upstream_walls"], ["w14_0p0", "w14_0p1"])
+        self.assertEqual(r["region"], [0.0, 40.0, 0.0, 12.0])  # tallest band photographed along the whole wall
         self.assertAlmostEqual(r["confidence"], .8)
         self.assertEqual(len(r["source_images"]), 2)
-        img = np.asarray(Image.open(tmp / "review" / r["file"]))
-        self.assertEqual(img.shape[1], 320)
+        self.assertEqual(details[0], "w14_0: 2 pieces joined at the ground, heights 12.0, 20.0 m")
+        img = self.open(r)
+        self.assertEqual(img.shape[:2], (96, 320))
         self.assertLess(abs(int(img[50, 40, 0]) - 100), 6)
-        self.assertLess(abs(int(img[50, 280, 0]) - 200), 6)
+        self.assertLess(abs(int(img[50, 280, 0]) - 200), 6)  # same scale as its neighbour: not stretched
 
-    def test_details_explain_rejections(self):
-        from collections import Counter
-        import numpy as np
+    def test_gaps(self):
+        x, y = self.x, self.y
+        roc = [("256:0:0", {"id": "osm-way-12", "base": 0, "top": 12, "walls": [[x, y, x + 10, y, 0]]}),
+               ("256:0:0", {"id": "osm-way-13", "base": 0, "top": 12, "walls": [[x, y + 40, x + 10, y + 40, 0]]})]
+        small = self.solid(96, 80)
+        small[0:3, 0:5, 3] = 0   # 15 px near the top: filled and recorded
+        big = self.solid(96, 80)
+        big[:, :30, 3] = 0       # a third of the wall unseen from top to bottom
+        self.image("w12_0", small)
+        self.image("w13_0", big)
+        got, reasons, _ = self.run_collect({12: [self.wall("w12_0", (x, y), (x + 10, y), 10, 12)],
+                                            13: [self.wall("w13_0", (x, y + 40), (x + 10, y + 40), 10, 12)]}, roc)
+        self.assertEqual(sorted(got), [("osm-way-12", 0)])
+        self.assertGreater(got[("osm-way-12", 0)]["filled_share"], 0)
+        self.assertEqual(reasons, {"photo slice has gaps near the ground (unseen pixels)": 1})
+
+
+class SaveTests(unittest.TestCase):
+    def setUp(self):
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root, True)
+        p = patch.object(store, 'ROOT', root)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_save_keeps_region_and_refuses_changed_walls(self):
+        import world_facades
         from PIL import Image
-        tmp = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, tmp, True)
         x, y = store.project(*SPAWN)
-        roc = [("256:0:0", {"id": "osm-way-15", "base": 0, "top": 30, "walls": [[x, y, x + 40, y, 0]]})]
-        def piece(k, h):
-            return dict(key=f"w15_0p{k}", tex=f"w15_0p{k}_tex.png", idx=0, piece=k, n_pieces=2, s_offset=20.0 * k,
-                        length_m=20, height_used_m=h, confidence=.9, unknown_share=.5, observed_share=.95,
-                        tier="A", extent=dict(s_l=0, s_r=20), views=[{"pano": "1"}],
-                        a_lonlat=lonlat(x + 20 * k, y), b_lonlat=lonlat(x + 20 * k + 20, y))
-        (tmp / "facades").mkdir()
-        (tmp / "facades" / "w15.json").write_text(json.dumps({"kind": "way", "osm_id": 15,
-                                                              "walls": [piece(0, 12), piece(1, 20)]}))
-        (tmp / "texture" / "tex").mkdir(parents=True)
-        for k in (0, 1):
-            img = np.full((96, 160, 4), 255, np.uint8)
-            Image.fromarray(img).save(tmp / "texture" / "tex" / f"w15_0p{k}_tex.png")
-        reasons, details = Counter(), []
-        self.assertEqual(ortho.collect(tmp, "snap", roc, tmp / "review", reasons, details), [])
-        self.assertEqual(details[0], "w15_0: 2 pieces not joined, heights 12.0, 20.0 m")
-        self.assertIn("  ROC wall 0: 0.0-40.0 m, building height 30.0 m -> partly inside", details)
-        self.assertEqual(reasons["pieces of one wall disagree on height"], 2)
+        building = {"id": "osm-way-21", "base": 0, "top": 54, "walls": [[x, y, x + 16, y, 0]]}
+        rows = [("256:0:0", building)]
+        review = ortho.home() / "review"
+        review.mkdir(parents=True)
+        Image.new("RGB", (128, 60), (90, 80, 70)).save(review / "w21_0_roc0.jpg")
+        record = {"snapshot": "snap", "chunk": "256:0:0", "building": "osm-way-21", "wall_index": 0,
+                  "wall": building["walls"][0][:4], "base": 0, "top": 54, "file": "w21_0_roc0.jpg",
+                  "region": [0.0, 16.0, 0.0, 7.5], "covers": "16.0 of 16.0 m, 7.5 of 54.0 m high",
+                  "source_images": [f"https://www.mapillary.com/app/?pKey={100000000000000 + i}" for i in range(30)],
+                  "status": "unreviewed"}
+        (review / "candidates.json").write_text(json.dumps([record]))
+        with patch.object(ortho, "geometry", return_value=("snap", rows)), patch("builtins.print"):
+            ortho.save(["w21_0_roc0.jpg"])
+            ortho.save(["w21_0_roc0.jpg"])  # again: replaces, never duplicates
+            saved = list(world_facades.index().values())
+            self.assertEqual(len(saved), 1)
+            self.assertEqual(saved[0]["region"], [0.0, 16.0, 0.0, 7.5])
+            self.assertEqual(saved[0]["status"], ortho.SAVED_STATUS)
+            self.assertLessEqual(len(saved[0]["source"]), 500)
+            self.assertIn("CC BY-SA 4.0", saved[0]["source"])
+            self.assertIn("more in candidates.json", saved[0]["source"])
+            self.assertEqual(json.loads((review / "candidates.json").read_text())[0]["status"], "saved after owner review")
+            moved = dict(building, walls=[[x, y, x + 17, y, 0]])
+            with patch.object(ortho, "geometry", return_value=("snap", [("256:0:0", moved)])):
+                with self.assertRaises(ValueError):
+                    ortho.save(["w21_0_roc0.jpg"])
+            with self.assertRaises(ValueError):
+                ortho.save(["not_a_candidate.jpg"])
 
 
 class RunStepTests(unittest.TestCase):

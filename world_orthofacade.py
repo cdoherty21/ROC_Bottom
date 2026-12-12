@@ -400,39 +400,52 @@ def usable_walls(out, reasons):
 def stitch(pieces, reasons, details=None):
     """Join eligible pieces of one upstream wall into one photo on the merged wall's metres.
 
-    Pieces must agree on height (within 10%, or 1 m); each is resampled to the median
-    height. Uncovered stretches stay transparent, so slices over them fail the gap check.
+    Pieces keep their own measured heights and are aligned at the ground (no vertical
+    stretching); above a shorter piece and over uncovered stretches the canvas stays
+    transparent, so slices there are cropped lower or fail the gap check.
     """
     import numpy as np
-    from PIL import Image
     pieces = sorted(pieces, key=lambda p: p["s_l"])
-    heights = [p["h"] for p in pieces]
-    if max(heights) - min(heights) > max(1, .1 * min(heights)):
-        reasons["pieces of one wall disagree on height"] += len(pieces)
-        if details is not None:
-            details.append(f"{pieces[0]['key'].rsplit('p', 1)[0]}: {len(pieces)} pieces not joined, heights "
-                           + ", ".join(f"{p['h']:.1f}" for p in pieces) + " m")
-        return pieces
-    h = sorted(heights)[len(heights)//2]
     ppb = pieces[0]["ppb"]
     s0, s1 = pieces[0]["s_l"], max(p["s_r"] for p in pieces)
-    H, W = max(1, int(round(h*ppb))), max(1, int(round((s1-s0)*ppb)))
+    H = max(p["rgba"].shape[0] for p in pieces)
+    W = max(1, int(round((s1-s0)*ppb)))
     canvas = np.zeros((H, W, 4), np.uint8)
     for p in pieces:
-        w = max(1, int(round((p["s_r"]-p["s_l"])*ppb)))
-        img = np.asarray(Image.fromarray(p["rgba"]).resize((w, H), Image.BILINEAR))
+        img = p["rgba"]
         x = int(round((p["s_l"]-s0)*ppb))
-        region = canvas[:, x:x+w]
+        region = canvas[H-img.shape[0]:, x:x+img.shape[1]]
         img = img[:, :region.shape[1]]
         take = (img[..., 3] >= 250) & (region[..., 3] < 250)
         region[take] = img[take]
+    if details is not None and len({round(p["h"], 1) for p in pieces}) > 1:
+        details.append(f"{pieces[0]['key'].rsplit('p', 1)[0]}: {len(pieces)} pieces joined at the ground, heights "
+                       + ", ".join(f"{p['h']:.1f}" for p in pieces) + " m")
     first = pieces[0]
-    return [dict(first, key=f"{first['key'].rsplit('p', 1)[0]}" if first["n_pieces"] > 1 else first["key"],
-                 s_l=s0, s_r=s1, h=h, ppb=ppb, rgba=canvas,
+    return [dict(first, key=first["key"].rsplit("p", 1)[0], s_l=s0, s_r=s1, h=H/ppb, ppb=ppb, rgba=canvas,
                  confidence=min(p["confidence"] for p in pieces),
                  observed=min((p["observed"] for p in pieces if p["observed"] is not None), default=None),
                  panos=sorted({x for p in pieces for x in p["panos"]}), parts=[p["key"] for p in pieces],
                  sha256=hashlib.sha256("".join(p["sha256"] for p in pieces).encode()).hexdigest())]
+
+
+def ground_band(valid, max_rows, max_gap=0.03, max_row_gap=0.10):
+    """Rows (from the bottom) of the tallest band whose unseen share is at most max_gap.
+
+    The band also stops at the first row (going up) that is more than max_row_gap
+    unseen, so a concentrated unseen strip is never averaged away and then filled.
+    """
+    import numpy as np
+    per_row = (~valid).sum(axis=1)[::-1]
+    stop = np.nonzero(per_row > max_row_gap * valid.shape[1])[0]
+    limit = int(stop[0]) if len(stop) else len(per_row)
+    bad = per_row[:limit].cumsum()
+    ok = np.nonzero(bad <= max_gap * np.arange(1, limit + 1) * valid.shape[1])[0]
+    return int(min(ok[-1] + 1, max_rows)) if len(ok) else 0
+
+
+MIN_SLICE_M = 3.0      # shortest stretch of a ROC wall worth a photo
+MIN_BAND_M = 2.5       # lowest photo band worth keeping (about one storey)
 
 
 def collect(out, snapshot, rows, dest, reasons=None, details=None):
@@ -463,52 +476,55 @@ def collect(out, snapshot, rows, dest, reasons=None, details=None):
         b0 = (a0[0]+t[0], a0[1]+t[1])  # one metre along: along() measures s in metres from a0
         lined_up = False
         note(f"{ph['key']} ({len(ph['parts'])} part{'s' if len(ph['parts']) > 1 else ''}): photo covers "
-             f"{ph['s_l']:.1f}-{ph['s_r']:.1f} m, height {ph['h']:.1f} m, confidence {ph['confidence']:.2f}")
+             f"{ph['s_l']:.1f}-{ph['s_r']:.1f} m, up to {ph['h']:.1f} m high, confidence {ph['confidence']:.2f}")
         for cid, building in by_id.get(f"osm-{ph['kind']}-{ph['oid']}", []):
             size,x,y = map(int,cid.split(":"))
             h = building["top"]-building["base"]
             for wi, wall in enumerate(building["walls"]):
                 coords = [wall[0]+size*x,wall[1]+size*y,wall[2]+size*x,wall[3]+size*y]
                 span = along(a0, b0, coords)
-                if span is None or abs(span[1]-span[0]) < 3:
+                if span is None or abs(span[1]-span[0]) < MIN_SLICE_M:
                     continue  # not on this photographed wall's line (or a sliver)
                 lo, hi = min(span), max(span)
-                if hi <= ph["s_l"] or lo >= ph["s_r"]:
+                c0, c1 = max(lo, ph["s_l"]), min(hi, ph["s_r"])
+                if c1 - c0 <= 0:
                     continue  # same line, another stretch of it
                 lined_up = True
                 where = f"  ROC wall {wi}: {lo:.1f}-{hi:.1f} m, building height {h:.1f} m"
-                if lo < ph["s_l"] - SPAN_TOLERANCE or hi > ph["s_r"] + SPAN_TOLERANCE:
-                    reasons["ROC wall only partly inside the photographed span"] += 1
-                    note(where + " -> partly inside")
+                if c1 - c0 < MIN_SLICE_M or h <= 0:
+                    reasons[f"photo overlaps a ROC wall by under {MIN_SLICE_M:.0f} m"] += 1
+                    note(where + f" -> overlap {c1-c0:.1f} m, too short")
                     continue
-                if h <= 0 or abs(h-ph["h"]) > max(1, h*.1):
-                    reasons["photo height differs from ROC's building height by over 10%"] += 1
-                    note(where + " -> height differs")
-                    continue
-                note(where + " -> OK")
                 slot = (cid, building["id"], wi)
-                if slot not in best or ph["confidence"] > best[slot][0]["confidence"]:
-                    best[slot] = (ph, building, span)
+                score = ph["confidence"] * (c1 - c0)
+                if slot not in best or score > best[slot][0]:
+                    best[slot] = (score, ph, building, span, (c0, c1), where)
         if not lined_up:
             reasons["no ROC wall lies along this photographed wall"] += 1
             near = by_id.get(f"osm-{ph['kind']}-{ph['oid']}", [])
             note("  no ROC wall on this line" + ("" if near else " (building not in ROC's prepared assets)"))
     records = []
-    for (cid, fid, wi), (ph, building, span) in sorted(best.items(), key=lambda kv: kv[0]):
-        lo, hi = min(span), max(span)
-        rgba = ph["rgba"]
-        x0 = max(0, int(round((max(lo, ph["s_l"]) - ph["s_l"]) * ph["ppb"])))
-        x1 = min(rgba.shape[1], int(round((min(hi, ph["s_r"]) - ph["s_l"]) * ph["ppb"])))
+    for (cid, fid, wi), (_, ph, building, span, (c0, c1), where) in sorted(best.items(), key=lambda kv: kv[0]):
+        rgba, ppb = ph["rgba"], ph["ppb"]
+        x0 = max(0, int(round((c0 - ph["s_l"]) * ppb)))
+        x1 = min(rgba.shape[1], int(round((c1 - ph["s_l"]) * ppb)))
         piece = rgba[:, x0:x1]
-        if piece.shape[1] < 16 or piece.shape[0] < 16:
-            reasons["photo slice too small"] += 1
+        valid = piece[..., 3] >= 250
+        h = building["top"] - building["base"]
+        rows = ground_band(valid, int(h * ppb))
+        if piece.shape[1] < 16 or rows < max(16, MIN_BAND_M * ppb):
+            reasons["photo slice has gaps near the ground (unseen pixels)"] += 1
+            note(where + " -> gaps near the ground")
             continue
-        rgb, filled = fill_gaps(piece[..., :3], piece[..., 3] >= 250)
-        if filled > MAX_FILL:
-            reasons[f"photo slice has gaps over {MAX_FILL:.0%} (unseen pixels)"] += 1
-            continue
-        if span[0] > span[1]:
+        piece, valid = piece[-rows:], valid[-rows:]
+        rgb, filled = fill_gaps(piece[..., :3], valid)
+        forward = span[0] <= span[1]
+        if not forward:
             rgb = rgb[:, ::-1]  # ROC wall runs against upstream's direction: left edge = ROC start
+        u0, u1 = sorted((abs(c0 - span[0]), abs(c1 - span[0])))
+        region = [round(u0, 3), round(u1, 3), 0.0, round(rows / ppb, 3)]
+        note(where + f" -> OK: {u1-u0:.1f} m wide x {rows/ppb:.1f} m high from the ground"
+             + (f", {filled:.1%} filled" if filled else ""))
         out_img = Image.fromarray(np.ascontiguousarray(rgb))
         out_img.thumbnail((2048,2048))
         filename = f"{ph['key']}_roc{wi}.jpg"
@@ -516,8 +532,9 @@ def collect(out, snapshot, rows, dest, reasons=None, details=None):
         records.append({"snapshot":snapshot,"chunk":cid,"building":fid,
                         "wall_index":wi,"wall":building["walls"][wi][:4],
                         "base":building["base"],"top":building["top"],"file":filename,
-                        "upstream_walls":ph["parts"],"span_m":[round(lo,2),round(hi,2)],
-                        "pixels_per_m":round(ph["ppb"],2),"filled_share":round(filled,4),
+                        "region":region,"covers":f"{u1-u0:.1f} of {abs(span[1]-span[0]):.1f} m, "
+                                                 f"{rows/ppb:.1f} of {h:.1f} m high",
+                        "upstream_walls":ph["parts"],"pixels_per_m":round(ppb,2),"filled_share":round(filled,4),
                         "source_sha256":ph["sha256"],"confidence":ph["confidence"],
                         "observed_share":ph["observed"],
                         "source_images":["https://www.mapillary.com/app/?pKey="+p for p in ph["panos"]],
@@ -598,9 +615,68 @@ def report(details=False):
     return records
 
 
+SAVED_STATUS = "Mapillary photo slice via Orthofacade, owner-reviewed (approximate, not verified)"
+
+
+def credit(record, limit=500):
+    """Source text for a saved slice: licence, links (as many as fit), tool and file."""
+    head = "Mapillary 360-degree panoramas, CC BY-SA 4.0 (photographers credited on each image page): "
+    tail = f"; flattened by Orthofacade {REVISION[:7]}; slice {record['file']}"
+    links, used = [], len(head) + len(tail)
+    images = record.get("source_images") or []
+    for i, link in enumerate(images):
+        more = f" +{len(images) - i - 1} more in candidates.json" if i < len(images) - 1 else ""
+        if used + len(link) + 2 + len(more) > limit:
+            links.append(f"+{len(images) - i} more in candidates.json")
+            break
+        links.append(link)
+        used += len(link) + 2
+    return (head + ", ".join(links) + tail)[:limit]
+
+
+def save(files, source=None):
+    """Store reviewed candidates in ROC's facade index at their true size (their region).
+
+    Only for slices the owner has looked at. Each must belong to the active snapshot and
+    to unchanged wall geometry; saving the same slice again replaces its earlier copy.
+    """
+    import base64
+    manifest = home() / "review" / "candidates.json"
+    if not manifest.is_file():
+        raise ValueError("Run report first.")
+    records = json.loads(manifest.read_text(encoding="utf-8"))
+    if not files:
+        raise ValueError("Name the reviewed JPEG(s) to save, e.g. save w530960616_5_roc5.jpg")
+    snapshot, rows = geometry()
+    saved = []
+    for name in files:
+        name = Path(name).name
+        rec = next((r for r in records if r.get("file") == name), None)
+        if rec is None:
+            raise ValueError(f"{name} is not in candidates.json; run report again.")
+        if rec["snapshot"] != snapshot:
+            raise ValueError(f"{name} belongs to another world snapshot; run report again.")
+        building = next((b for cid, b in rows if cid == rec["chunk"] and b["id"] == rec["building"]), None)
+        wi = rec["wall_index"]
+        if (building is None or not 0 <= wi < len(building["walls"]) or building["walls"][wi][:4] != rec["wall"]
+                or building["base"] != rec["base"] or building["top"] != rec["top"]):
+            raise ValueError(f"{name}: the wall changed since the report; run report again.")
+        jpeg = (home() / "review" / name).read_bytes()
+        item = facades.save(snapshot, rec["chunk"], building, wi, base64.b64encode(jpeg).decode(),
+                            (source or credit(rec)), region=rec["region"], status=SAVED_STATUS)
+        rec["status"] = "saved after owner review"
+        saved.append(item)
+        print(f"Saved {name}: {rec['building']} wall {wi}, {rec['covers']}.")
+    downloader.atomic_write(manifest, json.dumps(records, indent=2).encode())
+    print("Reopen the game to see them; remove one from Studio's facade review if it looks wrong.")
+    return saved
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("setup","scan","report","all"))
+    parser.add_argument("action", choices=("setup","scan","report","all","save"))
+    parser.add_argument("files", nargs="*", help="save: reviewed JPEG names from the review folder")
+    parser.add_argument("--source", help="save: your own source/credit text instead of the automatic one")
     parser.add_argument("--max-panos", type=int, default=24,
                         help="full-size panoramas to download (1-80); near walls use them for sharper photos")
     parser.add_argument("--details", action="store_true",
@@ -616,6 +692,8 @@ def main():
                 scan(args.max_panos, args.tex_ppb)
             if args.action in ("report","all"):
                 report(args.details)
+            if args.action == "save":
+                save(args.files, args.source)
     except (ValueError,OSError,subprocess.SubprocessError,store.BuildLocked) as exc:
         print("Orthofacade pilot failed:", type(exc).__name__, str(exc) if isinstance(exc,ValueError) else "See local logs and check prerequisites.",file=sys.stderr)
         return 1
