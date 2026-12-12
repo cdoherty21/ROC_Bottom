@@ -244,20 +244,40 @@ def endpoint_match(a, b, wall, tolerance=0.75):
     return r < f
 
 
-def eligible(w):
-    """Reject partial walls and poorly observed records; never equate score with approval."""
+def rejection(w):
+    """Why a wall record is not a candidate, or None when it passes.
+
+    Rejects partial walls and poorly observed records; never equates score with approval.
+    """
     try:
+        if not w.get("views"):
+            reason = w.get("unreachable_reason") or ""
+            return "no panorama saw this wall" + (f" ({reason})" if reason else "")
         length, height, confidence, unknown = map(float, (w["length_m"], w["height_used_m"],
                                                         w["confidence"], w["unknown_share"]))
         e = w["extent"]
         left, right = float(e["s_l"]), float(e["s_r"])
-        return (all(math.isfinite(v) for v in (length,height,confidence,unknown,left,right))
-                and w["tier"] in ("A", "B") and 0.65 <= confidence <= 1
-                and 0 <= unknown <= .10 and length >= 3 and height > 0
-                and w.get("n_pieces") == 1 and abs(left) <= .5 and abs(right-length) <= .5
-                and not e.get("trimmed_a") and not e.get("trimmed_b") and bool(w["views"]))
     except (KeyError, TypeError, ValueError):
-        return False
+        return "incomplete record"
+    if not all(math.isfinite(v) for v in (length, height, confidence, unknown, left, right)):
+        return "incomplete record"
+    if w.get("tier") not in ("A", "B"):
+        return f"low quality (tier {w.get('tier')})"
+    if not 0.65 <= confidence <= 1:
+        return "confidence below 0.65"
+    if not 0 <= unknown <= .10:
+        return "over 10% of the wall unknown (blocked or unseen)"
+    if length < 3 or height <= 0:
+        return "wall shorter than 3 m"
+    if w.get("n_pieces") != 1:
+        return "wall split into pieces"
+    if abs(left) > .5 or abs(right - length) > .5 or e.get("trimmed_a") or e.get("trimmed_b"):
+        return "only part of the wall covered"
+    return None
+
+
+def eligible(w):
+    return rejection(w) is None
 
 
 def geometry():
@@ -276,8 +296,13 @@ def geometry():
                       if b["id"] in ids]
 
 
-def collect(out, snapshot, rows, dest):
-    """Export review-only JPEGs with explicit OSM, chunk and wall identities."""
+def collect(out, snapshot, rows, dest, reasons=None):
+    """Export review-only JPEGs with explicit OSM, chunk and wall identities.
+
+    `reasons` (a Counter) receives why each rejected wall was left out.
+    """
+    from collections import Counter
+    reasons = Counter() if reasons is None else reasons
     from PIL import Image, ImageOps
     by_id = {}
     for cid,b in rows:
@@ -291,16 +316,21 @@ def collect(out, snapshot, rows, dest):
             continue
         for w in doc.get("walls", []):
             key = w.get("key","")
-            if not isinstance(key,str) or not KEY.fullmatch(key) or not eligible(w):
+            why = rejection(w) if isinstance(key,str) and KEY.fullmatch(key) else "unrecognised wall key"
+            if why:
+                reasons[why] += 1
                 continue
             image = out / "texture" / "tex" / (key + "_tex.png")
             if w.get("tex") != image.name or not image.is_file():
+                reasons["no flattened facade image"] += 1
                 continue
             try:
                 a,b = [store.project(*w[k]) for k in ("a_lonlat","b_lonlat")]
                 if not all(math.isfinite(v) for v in (*a,*b)):
+                    reasons["incomplete record"] += 1
                     continue
             except (ValueError, TypeError, KeyError):
+                reasons["incomplete record"] += 1
                 continue
             matches = []
             for cid, building in by_id.get(f"osm-{kind}-{oid}", []):
@@ -312,15 +342,19 @@ def collect(out, snapshot, rows, dest):
                     if flip is not None and h > 0 and abs(h-float(w["height_used_m"])) <= max(1,h*.1):
                         matches.append((cid,building,wi,flip))
             if len(matches) != 1:
+                reasons["no matching wall in ROC's world (ends or height differ)" if not matches
+                        else "matches more than one ROC wall"] += 1
                 continue
             cid,building,wi,flip = matches[0]
             panos = sorted({str(v.get("pano","")) for v in w["views"] if isinstance(v,dict)})
             if not panos or not all(p.isdigit() for p in panos):
+                reasons["no Mapillary image id"] += 1
                 continue
             with Image.open(image) as im:
                 rgba = im.convert("RGBA")
                 # JPEG cannot preserve missing pixels: do not silently fill holes.
                 if rgba.getchannel("A").getextrema() != (255,255) or min(rgba.size)<16:
+                    reasons["facade image has gaps (unseen pixels)"] += 1
                     continue
                 rgb = rgba.convert("RGB")
                 if flip:
@@ -339,13 +373,64 @@ def collect(out, snapshot, rows, dest):
     return records
 
 
+def coverage(out=None, cache=None):
+    """What upstream found: panoramas, clusters and walls by tier (for explaining results)."""
+    out = out or output()
+    cache = cache or checkout() / "cache"
+    try:
+        raw = json.loads((cache / "panos.json").read_text(encoding="utf-8"))
+        found = len(raw["panos"] if isinstance(raw, dict) else raw)
+    except (OSError, ValueError, KeyError, TypeError):
+        found = 0
+    tiers = {t: 0 for t in "ABCD"}
+    for path in (out / "facades").glob("*.json"):
+        try:
+            for w in json.loads(path.read_text(encoding="utf-8")).get("walls", []):
+                if w.get("tier") in tiers:
+                    tiers[w["tier"]] += 1
+        except (OSError, ValueError, AttributeError):
+            continue
+    count = lambda folder, pattern: len(list((cache / folder).glob(pattern))) if (cache / folder).is_dir() else 0
+    return {"panoramas": found, "downloaded": count("panos", "*.jpg"), "clusters": count("sfm", "*.json"),
+            "buildings": len(list((out / "facades").glob("*.json"))), "tiers": tiers}
+
+
+def explain(c, reasons, candidates):
+    """Plain-language summary printed after every report."""
+    t = c["tiers"]
+    lines = [f"Mapillary 360-degree panoramas near Liberty Pole: {c['panoramas']} "
+             f"(full size downloaded: {c['downloaded']}; point-cloud clusters: {c['clusters']})",
+             f"Walls examined: {sum(t.values())} on {c['buildings']} buildings "
+             f"(tier A {t['A']}, B {t['B']}, C {t['C']}, D {t['D']}; A and B are the usable ones)"]
+    if reasons:
+        lines.append("Why walls were left out (most common first):")
+        lines += [f"  {n:4d}  {why}" for why, n in reasons.most_common()]
+    if candidates:
+        return lines
+    if not c["panoramas"]:
+        lines.append("Result: Mapillary has no 360-degree panoramas here, so this pilot cannot produce facades. "
+                     "Coverage is the blocker, not the settings.")
+    elif not c["clusters"]:
+        lines.append("Result: panoramas exist but none came with a Mapillary point cloud, which upstream needs to place them.")
+    elif not (t["A"] or t["B"]):
+        lines.append("Result: no wall was seen well enough (tier A/B). Usual causes: few or distant panoramas, "
+                     "trees or vehicles in the way, or point clouds that do not line up.")
+    else:
+        lines.append("Result: some walls were seen well, but none passed the pilot's whole-wall checks above.")
+    return lines
+
+
 def report():
+    from collections import Counter
     if not (output() / "facades").is_dir():
         raise ValueError("Run scan first.")
     snapshot, rows = geometry()
     dest = home() / "review"
-    records = collect(output(), snapshot, rows, dest)
+    reasons = Counter()
+    records = collect(output(), snapshot, rows, dest, reasons)
     downloader.atomic_write(dest / "candidates.json", json.dumps(records,indent=2).encode())
+    for line in explain(coverage(), reasons, records):
+        print(line)
     print(f"{len(records)} full-wall candidates. No game assets changed.")
     print("Review manifest:", dest / "candidates.json")
     return records

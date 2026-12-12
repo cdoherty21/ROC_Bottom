@@ -39,10 +39,75 @@ class OrthoFacadeTests(unittest.TestCase):
                         dict(views=[])):
             self.assertFalse(ortho.eligible(dict(w,**changes)))
 
+    def test_rejection_reasons(self):
+        w = dict(length_m=10,height_used_m=5,confidence=.9,unknown_share=.01,
+                 tier="A",n_pieces=1,extent=dict(s_l=0,s_r=10),views=[{"pano":"1"}])
+        self.assertIsNone(ortho.rejection(w))
+        self.assertIn("no panorama", ortho.rejection(dict(w, views=[], unreachable_reason="behind building")))
+        self.assertIn("behind building", ortho.rejection(dict(w, views=[], unreachable_reason="behind building")))
+        self.assertIn("tier C", ortho.rejection(dict(w, tier="C")))
+        self.assertIn("unknown", ortho.rejection(dict(w, unknown_share=.4)))
+        self.assertIn("part of the wall", ortho.rejection(dict(w, extent=dict(s_l=0, s_r=10, trimmed_a=True))))
+        self.assertEqual(ortho.rejection({"views": [{"pano": "1"}]}), "incomplete record")
+
+    def test_explain(self):
+        from collections import Counter
+        none = dict(panoramas=0, downloaded=0, clusters=0, buildings=12, tiers=dict(A=0, B=0, C=0, D=40))
+        text = "\n".join(ortho.explain(none, Counter({"no panorama saw this wall": 40}), []))
+        self.assertIn("no 360-degree panoramas here", text)
+        self.assertIn("  40  no panorama saw this wall", text)
+        seen = dict(panoramas=9, downloaded=9, clusters=2, buildings=12, tiers=dict(A=0, B=0, C=5, D=35))
+        self.assertIn("seen well enough", ortho.explain(seen, Counter(), [])[-1])
+        good = dict(seen, tiers=dict(A=2, B=1, C=5, D=32))
+        self.assertIn("whole-wall checks", ortho.explain(good, Counter(), [])[-1])
+        self.assertNotIn("Result", ortho.explain(good, Counter(), [{}])[-1])
+
+    def test_coverage_counts(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        (tmp / "cache" / "panos").mkdir(parents=True)
+        (tmp / "cache" / "panos.json").write_text(json.dumps({"panos": [{"id": "1"}, {"id": "2"}]}))
+        (tmp / "cache" / "panos" / "1.jpg").write_bytes(b"x")
+        (tmp / "out" / "facades").mkdir(parents=True)
+        (tmp / "out" / "facades" / "w1.json").write_text(json.dumps({"walls": [{"tier": "C"}, {"tier": "D"}, {"tier": "D"}]}))
+        c = ortho.coverage(tmp / "out", tmp / "cache")
+        self.assertEqual((c["panoramas"], c["downloaded"], c["clusters"], c["buildings"]), (2, 1, 0, 1))
+        self.assertEqual(c["tiers"], {"A": 0, "B": 0, "C": 1, "D": 2})
+
     def test_redaction(self):
         result = ortho.sanitize("MLY|123|abc https://example.test/?token=secret", "MLY|123|abc")
         self.assertNotIn("MLY",result)
         self.assertNotIn("secret",result)
+
+
+class CollectTests(unittest.TestCase):
+    def test_reasons_and_candidate(self):
+        from collections import Counter
+        from PIL import Image
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        a_ll, b_ll = (-77.6047, 43.1573), (-77.6046, 43.1573)
+        a, b = store.project(*a_ll), store.project(*b_ll)
+        length = ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** .5
+        roc = {"id": "osm-way-11", "base": 0, "top": 12, "walls": [[*a, *b, 0]]}
+        good = dict(length_m=length, height_used_m=12, confidence=.9, unknown_share=.01, tier="A", n_pieces=1,
+                    extent=dict(s_l=0, s_r=length), views=[{"pano": "123"}], a_lonlat=list(a_ll), b_lonlat=list(b_ll))
+        walls = [dict(good, key="w11_0", tier="C"), dict(good, key="w11_1", tex="w11_1_tex.png"),
+                 dict(good, key="w11_2", tex="w11_2_tex.png")]
+        (tmp / "facades").mkdir()
+        (tmp / "facades" / "w11.json").write_text(json.dumps({"kind": "way", "osm_id": 11, "walls": walls}))
+        tex = tmp / "texture" / "tex"
+        tex.mkdir(parents=True)
+        holes = Image.new("RGBA", (64, 96), (120, 80, 60, 255))
+        holes.putpixel((3, 3), (0, 0, 0, 0))
+        holes.save(tex / "w11_1_tex.png")
+        Image.new("RGBA", (64, 96), (120, 80, 60, 255)).save(tex / "w11_2_tex.png")
+        reasons = Counter()
+        records = ortho.collect(tmp, "snap", [("256:0:0", roc)], tmp / "review", reasons)
+        self.assertEqual(reasons, Counter({"low quality (tier C)": 1, "facade image has gaps (unseen pixels)": 1}))
+        self.assertEqual([r["file"] for r in records], ["w11_2.jpg"])
+        self.assertEqual(records[0]["status"], "unreviewed")
+        self.assertTrue((tmp / "review" / "w11_2.jpg").is_file())
 
 
 class RunStepTests(unittest.TestCase):
