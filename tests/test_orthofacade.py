@@ -221,6 +221,53 @@ class CollectTests(unittest.TestCase):
         self.assertLess(abs(int(img[50, 40, 0]) - 100), 6)
         self.assertLess(abs(int(img[50, 280, 0]) - 200), 6)  # same scale as its neighbour: not stretched
 
+    def test_pieces_realigned_where_their_grounds_disagree(self):
+        """Sibley Triangle: upstream rendered the first piece from a foot 2.4 m under the pavement.
+
+        The facade's horizontal bands must continue across the seam, and the pavement under the
+        first piece (below the second piece's measured GROUND_EDGE) must not go up the wall.
+        """
+        import numpy as np
+        x, y = self.x, self.y
+        roc = [("256:0:0", {"id": "osm-way-15", "base": 0, "top": 30, "walls": [[x, y, x + 40, y, 0]]})]
+
+        def facade(rows, below):
+            img = self.solid(rows, 160, 120)
+            for r in range(rows):       # r rows from the top; height above the real ground in metres:
+                hgt = (rows - 1 - r - below) / 8
+                if hgt < 0:
+                    img[r, :, :3] = 40  # pavement
+                elif int(hgt * 2) % 5 == 0 or (3.2 < hgt < 3.6) or (7.9 < hgt < 8.6):
+                    img[r, :, :3] = 230  # irregular sills and string courses
+            return img
+
+        def piece(k, h, flags):
+            return self.wall(f"w15_0p{k}", (x + 20 * k, y), (x + 20 * k + 20, y), 20, h, idx=0, piece=k, n_pieces=2,
+                             s_offset=20.0 * k, flags=flags, views=[{"pano": str(200 + k)}])
+        self.image("w15_0p0", facade(14 * 8, 16))   # starts 2 m below the pavement
+        self.image("w15_0p1", facade(12 * 8, 0))
+        got, reasons, details = self.run_collect(
+            {15: [piece(0, 14, ["GROUND_CLOUD"]), piece(1, 12, ["GROUND_EDGE"])]}, roc)
+        self.assertEqual(reasons, {})
+        r = got[("osm-way-15", 0)]
+        self.assertEqual(r["region"], [0.0, 40.0, 0.0, 12.0])
+        self.assertIn("w15_0: grounds realigned at the seams (metres below the joint ground cut, or unseen above it): "
+                      "-2.0, +0.0", details)
+        img = self.open(r).astype(int)[..., 0]
+        self.assertGreater(img[-1, 40], 100)                      # no pavement at the foot of the first piece
+        left, right = img[:, 40], img[:, 280]
+        self.assertLess(np.abs(left - right).mean(), 12)          # bands line up across the seam
+
+    def test_seam_offset_needs_a_clear_match(self):
+        import numpy as np
+        flat = self.solid(96, 80)
+        self.assertEqual(ortho.seam_offset(flat, flat, 8), 0)
+        noise = np.random.default_rng(1).integers(0, 255, (96, 80, 4), dtype=np.uint8)
+        noise[..., 3] = 255
+        other = np.random.default_rng(2).integers(0, 255, (96, 80, 4), dtype=np.uint8)
+        other[..., 3] = 255
+        self.assertEqual(ortho.seam_offset(noise, other, 8), 0)
+
     def test_gaps(self):
         x, y = self.x, self.y
         roc = [("256:0:0", {"id": "osm-way-12", "base": 0, "top": 12, "walls": [[x, y, x + 10, y, 0]]}),

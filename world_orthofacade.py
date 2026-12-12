@@ -393,26 +393,92 @@ def usable_walls(out, reasons):
                           "a0":a0, "t":t, "s_l":offset+s_l, "s_r":offset+s_r, "h":float(w["height_used_m"]),
                           "ppb":rgba.shape[1]/(s_r-s_l), "rgba":rgba, "confidence":float(w["confidence"]),
                           "observed":w.get("observed_share"), "panos":panos, "parts":[key],
+                          "ground_edge":"GROUND_EDGE" in (w.get("flags") or []),
                           "sha256":hashlib.sha256(raw).hexdigest(), "kind":kind, "oid":oid})
     return found
+
+
+SEAM_STRIP_M = 3.0     # width of each piece's edge compared at a seam
+SEAM_MAX_M = 3.0       # largest ground disagreement searched for between neighbouring pieces
+SEAM_MIN_NCC = 0.25    # weakest correlation of horizontal edges accepted as a match
+SEAM_MIN_GAIN = 0.10   # how much better than no shift the match must be
+
+
+def seam_offset(left, right, ppb):
+    """Rows by which `right`'s bottom sits above `left`'s bottom, measured from the facade itself.
+
+    Upstream renders each piece from its own wall foot (z_base in that view's SfM cluster), and
+    neighbouring pieces can disagree by metres: Sibley Triangle's first piece starts 2.4 m below
+    the pavement edge. Horizontal edges (sills, string courses, shop bands) cross the seam level,
+    so the row profiles of the two edge strips are matched. Returns 0 when there is no clear match.
+    """
+    import numpy as np
+    w = max(4, int(SEAM_STRIP_M * ppb))
+    sigma = max(1.0, 0.15 * ppb)
+    kernel = np.exp(-0.5 * (np.arange(-int(3 * sigma), int(3 * sigma) + 1) / sigma) ** 2)
+    kernel /= kernel.sum()
+
+    def edges(strip):
+        a = strip.astype(float)
+        seen = a[..., 3] >= 250
+        n = seen.sum(axis=1)
+        if not n.any():
+            return None
+        row = np.where(n > 0, (a[..., :3].mean(axis=2) * seen).sum(axis=1) / np.maximum(n, 1), np.nan)[::-1]
+        row = np.where(np.isfinite(row), row, np.nanmean(row))
+        return np.diff(np.convolve(row, kernel, "same"))
+
+    gl, gr = edges(left[:, -w:]), edges(right[:, :w])
+    if gl is None or gr is None:
+        return 0
+    span, scores = int(SEAM_MAX_M * ppb), {}
+    for d in range(-span, span + 1):  # right row r shows what left shows at row r + d
+        i0, i1 = max(0, -d), min(len(gr), len(gl) - d)
+        if i1 - i0 < 4 * ppb:
+            continue
+        a, b = gl[i0 + d:i1 + d], gr[i0:i1]
+        a, b = a - a.mean(), b - b.mean()
+        norm = math.sqrt(float((a * a).sum() * (b * b).sum()))
+        scores[d] = float((a * b).sum()) / norm if norm > 1e-6 else 0.0
+    if not scores:
+        return 0
+    best = max(scores, key=lambda d: (scores[d], -abs(d)))
+    if scores[best] < SEAM_MIN_NCC or scores[best] - scores.get(0, 0.0) < SEAM_MIN_GAIN:
+        return 0
+    return best
 
 
 def stitch(pieces, reasons, details=None):
     """Join eligible pieces of one upstream wall into one photo on the merged wall's metres.
 
-    Pieces keep their own measured heights and are aligned at the ground (no vertical
-    stretching); above a shorter piece and over uncovered stretches the canvas stays
-    transparent, so slices there are cropped lower or fail the gap check.
+    Pieces keep their own measured heights (no vertical stretching). Their grounds are lined
+    up by the facade's horizontal edges at each seam (seam_offset), then the joint ground is a
+    piece's measured pavement edge (GROUND_EDGE) or else the highest piece bottom; rows under it
+    are cut. Above a shorter piece and over uncovered stretches the canvas stays transparent,
+    so slices there are cropped lower or fail the gap check.
     """
     import numpy as np
     pieces = sorted(pieces, key=lambda p: p["s_l"])
     ppb = pieces[0]["ppb"]
     s0, s1 = pieces[0]["s_l"], max(p["s_r"] for p in pieces)
-    H = max(p["rgba"].shape[0] for p in pieces)
+    # bottom row of each piece in one frame, chained seam by seam from the first piece
+    bottoms = [0]
+    for left, right in zip(pieces, pieces[1:]):
+        bottoms.append(bottoms[-1] + seam_offset(left["rgba"], right["rgba"], ppb))
+    # the ground: a measured pavement edge (GROUND_EDGE) wins; otherwise the highest piece
+    # bottom, so no piece paints pavement up the wall (a lower bottom is under the ground)
+    measured = [b for b, p in zip(bottoms, pieces) if p["ground_edge"]]
+    ground = max(measured or bottoms)
+    bottoms = [b - ground for b in bottoms]   # rows above the joint ground (negative: below it)
+    H = max(max(1, p["rgba"].shape[0] + b) for p, b in zip(pieces, bottoms))
     W = max(1, int(round((s1-s0)*ppb)))
     canvas = np.zeros((H, W, 4), np.uint8)
-    for p in pieces:
-        img = p["rgba"]
+    for p, b in zip(pieces, bottoms):
+        img = p["rgba"][:p["rgba"].shape[0] + b] if b < 0 else p["rgba"]  # drop rows under the ground
+        if b > 0:
+            img = np.concatenate([img, np.zeros((b,) + img.shape[1:], np.uint8)])  # unseen strip at its foot
+        if not len(img):
+            continue
         x = int(round((p["s_l"]-s0)*ppb))
         region = canvas[H-img.shape[0]:, x:x+img.shape[1]]
         img = img[:, :region.shape[1]]
@@ -421,6 +487,10 @@ def stitch(pieces, reasons, details=None):
     if details is not None and len({round(p["h"], 1) for p in pieces}) > 1:
         details.append(f"{pieces[0]['key'].rsplit('p', 1)[0]}: {len(pieces)} pieces joined at the ground, heights "
                        + ", ".join(f"{p['h']:.1f}" for p in pieces) + " m")
+    if details is not None and any(bottoms):
+        details.append(f"{pieces[0]['key'].rsplit('p', 1)[0]}: grounds realigned at the seams (metres "
+                       "below the joint ground cut, or unseen above it): "
+                       + ", ".join(f"{b/ppb:+.1f}" for b in bottoms))
     first = pieces[0]
     return [dict(first, key=first["key"].rsplit("p", 1)[0], s_l=s0, s_r=s1, h=H/ppb, ppb=ppb, rgba=canvas,
                  confidence=min(p["confidence"] for p in pieces),

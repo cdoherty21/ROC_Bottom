@@ -55,6 +55,42 @@
     ]
    ]
   },
+  "sibley-triangle-main-st": {
+   "note": "Across East Main St from the Sibley Triangle Building's north wall (osm-way-127291703 wall 3), looking south: checks the Orthofacade photo slice's place and scale.",
+   "x": -611.0,
+   "y": 553.9,
+   "h": 1.65,
+   "yaw": 195,
+   "pitch": 6,
+   "fov": 75,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "dc-building-north": {
+   "note": "North of the Democrat & Chronicle building's long north wall (osm-way-530960616 wall 5), looking south: checks the Orthofacade photo slice's place and scale.",
+   "x": -795.0,
+   "y": 501.8,
+   "h": 1.65,
+   "yaw": 196,
+   "pitch": 6,
+   "fov": 75,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
   "liberty-pole-plaza-north": {
    "note": "Reverse angle from the plaza's north corner (outside Sibley Square), looking south-east past the pole toward the spawn.",
    "x": -713,
