@@ -159,9 +159,46 @@ class CollectTests(unittest.TestCase):
         self.assertLess(abs(int(first[50, 0, 0]) - 0), 6)      # starts at the wall's start
         self.assertLess(abs(int(second[50, 0, 0]) - 159), 6)   # reversed ROC wall: mirrored slice
         self.assertEqual(got[("osm-way-11", 1)]["span_m"], [10.0, 20.0])
-        self.assertEqual(got[("osm-way-11", 0)]["upstream_wall"], "w11_0")
+        self.assertEqual(got[("osm-way-11", 0)]["upstream_walls"], ["w11_0"])
         self.assertGreater(got[("osm-way-12", 0)]["filled_share"], 0)
         self.assertEqual(got[("osm-way-11", 0)]["status"], "unreviewed")
+
+    def test_pieces_are_joined(self):
+        """Upstream cuts walls over 30 m into pieces; a 40 m ROC wall needs both."""
+        from collections import Counter
+        import numpy as np
+        from PIL import Image
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        x, y = store.project(*SPAWN)
+        roc = [("256:0:0", {"id": "osm-way-14", "base": 0, "top": 12, "walls": [[x, y, x + 40, y, 0]]})]
+        def piece(k, h):
+            return dict(key=f"w14_0p{k}", tex=f"w14_0p{k}_tex.png", idx=0, piece=k, n_pieces=2, s_offset=20.0 * k,
+                        length_m=20, height_used_m=h, confidence=.9 - k * .1, unknown_share=.5, observed_share=.95,
+                        tier="A", extent=dict(s_l=0, s_r=20), views=[{"pano": str(100 + k)}],
+                        a_lonlat=lonlat(x + 20 * k, y), b_lonlat=lonlat(x + 20 * k + 20, y))
+        (tmp / "facades").mkdir()
+        (tmp / "facades" / "w14.json").write_text(json.dumps({"kind": "way", "osm_id": 14,
+                                                              "walls": [piece(0, 12), piece(1, 12.5)]}))
+        tex = tmp / "texture" / "tex"
+        tex.mkdir(parents=True)
+        for k, (shade, rows) in enumerate(((100, 96), (200, 100))):
+            img = np.full((rows, 160, 4), shade, np.uint8)
+            img[..., 3] = 255
+            Image.fromarray(img).save(tex / f"w14_0p{k}_tex.png")
+        reasons = Counter()
+        records = ortho.collect(tmp, "snap", roc, tmp / "review", reasons)
+        self.assertEqual(reasons, Counter())
+        self.assertEqual(len(records), 1)
+        r = records[0]
+        self.assertEqual((r["building"], r["wall_index"], r["upstream_walls"]), ("osm-way-14", 0, ["w14_0p0", "w14_0p1"]))
+        self.assertEqual(r["span_m"], [0.0, 40.0])
+        self.assertAlmostEqual(r["confidence"], .8)
+        self.assertEqual(len(r["source_images"]), 2)
+        img = np.asarray(Image.open(tmp / "review" / r["file"]))
+        self.assertEqual(img.shape[1], 320)
+        self.assertLess(abs(int(img[50, 40, 0]) - 100), 6)
+        self.assertLess(abs(int(img[50, 280, 0]) - 200), 6)
 
 
 class RunStepTests(unittest.TestCase):

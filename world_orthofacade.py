@@ -346,24 +346,14 @@ def geometry():
                       if b["id"] in ids]
 
 
-def collect(out, snapshot, rows, dest, reasons=None):
-    """Export review-only JPEG slices, one per ROC wall, with explicit OSM, chunk and wall identities.
+SPAN_TOLERANCE = 0.6  # m; upstream rounds a wall's photo to whole metres around its centre
 
-    Upstream merges straight runs of OSM edges into one wall and cuts walls longer than
-    30 m into pieces; ROC keeps one wall per footprint edge. Each ROC wall of the same
-    building that lies along a photographed upstream wall, inside its covered span, gets
-    the matching slice of the flattened photo. `reasons` (a Counter) receives why
-    upstream walls or ROC walls were left out.
-    """
-    from collections import Counter
+
+def usable_walls(out, reasons):
+    """Eligible upstream walls with their flattened photo, in ROC coordinates."""
     import numpy as np
     from PIL import Image
-    reasons = Counter() if reasons is None else reasons
-    by_id = {}
-    for cid,b in rows:
-        by_id.setdefault(b["id"], []).append((cid,b))
-    dest.mkdir(parents=True, exist_ok=True)
-    best = {}
+    found = []
     for path in sorted((out / "facades").glob("*.json")):
         doc = json.loads(path.read_text(encoding="utf-8"))
         kind, oid = doc.get("kind"), doc.get("osm_id")
@@ -383,6 +373,8 @@ def collect(out, snapshot, rows, dest, reasons=None):
                 a,b = [store.project(*w[k]) for k in ("a_lonlat","b_lonlat")]
                 if not all(math.isfinite(v) for v in (*a,*b)):
                     raise ValueError
+                s_l, s_r = float(w["extent"]["s_l"]), float(w["extent"]["s_r"])
+                offset = float(w.get("s_offset") or 0)
             except (ValueError, TypeError, KeyError):
                 reasons["incomplete record"] += 1
                 continue
@@ -390,47 +382,116 @@ def collect(out, snapshot, rows, dest, reasons=None):
             if not panos or not all(p.isdigit() for p in panos):
                 reasons["no Mapillary image id"] += 1
                 continue
-            s_l, s_r = float(w["extent"]["s_l"]), float(w["extent"]["s_r"])
-            h_used = float(w["height_used_m"])
-            served = 0
-            for cid, building in by_id.get(f"osm-{kind}-{oid}", []):
-                size,x,y = map(int,cid.split(":"))
-                h = building["top"]-building["base"]
-                for wi, wall in enumerate(building["walls"]):
-                    coords = [wall[0]+size*x,wall[1]+size*y,wall[2]+size*x,wall[3]+size*y]
-                    span = along(a, b, coords)
-                    if span is None or abs(span[1]-span[0]) < 3:
-                        continue  # not on this upstream wall (or a sliver)
-                    lo, hi = min(span), max(span)
-                    if hi < s_l or lo > s_r:
-                        continue  # on the same line, but another stretch of it
-                    if lo < s_l - .25 or hi > s_r + .25:
-                        reasons["ROC wall only partly inside the photographed span"] += 1
-                        continue
-                    if h <= 0 or abs(h-h_used) > max(1, h*.1):
-                        reasons["photo height differs from ROC's building height by over 10%"] += 1
-                        continue
-                    served += 1
-                    item = (float(w["confidence"]), key, cid, building, wi, span, image, w, panos)
-                    slot = (cid, building["id"], wi)
-                    if slot not in best or item[0] > best[slot][0]:
-                        best[slot] = item
-            if not served:
-                reasons["no ROC wall lies along this photographed wall"] += 1
+            raw = image.read_bytes()
+            with Image.open(image) as im:
+                rgba = np.asarray(im.convert("RGBA"))
+            length = math.dist(a, b)
+            t = ((b[0]-a[0])/length, (b[1]-a[1])/length)
+            # a0: start of upstream's merged wall (pieces are cut from it at s_offset)
+            a0 = (a[0]-t[0]*offset, a[1]-t[1]*offset)
+            found.append({"key":key, "group":(kind, oid, w.get("idx", key)), "n_pieces":int(w.get("n_pieces") or 1),
+                          "a0":a0, "t":t, "s_l":offset+s_l, "s_r":offset+s_r, "h":float(w["height_used_m"]),
+                          "ppb":rgba.shape[1]/(s_r-s_l), "rgba":rgba, "confidence":float(w["confidence"]),
+                          "observed":w.get("observed_share"), "panos":panos, "parts":[key],
+                          "sha256":hashlib.sha256(raw).hexdigest(), "kind":kind, "oid":oid})
+    return found
+
+
+def stitch(pieces, reasons):
+    """Join eligible pieces of one upstream wall into one photo on the merged wall's metres.
+
+    Pieces must agree on height (within 10%, or 1 m); each is resampled to the median
+    height. Uncovered stretches stay transparent, so slices over them fail the gap check.
+    """
+    import numpy as np
+    from PIL import Image
+    pieces = sorted(pieces, key=lambda p: p["s_l"])
+    heights = [p["h"] for p in pieces]
+    if max(heights) - min(heights) > max(1, .1 * min(heights)):
+        reasons["pieces of one wall disagree on height"] += len(pieces)
+        return pieces
+    h = sorted(heights)[len(heights)//2]
+    ppb = pieces[0]["ppb"]
+    s0, s1 = pieces[0]["s_l"], max(p["s_r"] for p in pieces)
+    H, W = max(1, int(round(h*ppb))), max(1, int(round((s1-s0)*ppb)))
+    canvas = np.zeros((H, W, 4), np.uint8)
+    for p in pieces:
+        w = max(1, int(round((p["s_r"]-p["s_l"])*ppb)))
+        img = np.asarray(Image.fromarray(p["rgba"]).resize((w, H), Image.BILINEAR))
+        x = int(round((p["s_l"]-s0)*ppb))
+        region = canvas[:, x:x+w]
+        img = img[:, :region.shape[1]]
+        take = (img[..., 3] >= 250) & (region[..., 3] < 250)
+        region[take] = img[take]
+    first = pieces[0]
+    return [dict(first, key=f"{first['key'].rsplit('p', 1)[0]}" if first["n_pieces"] > 1 else first["key"],
+                 s_l=s0, s_r=s1, h=h, ppb=ppb, rgba=canvas,
+                 confidence=min(p["confidence"] for p in pieces),
+                 observed=min((p["observed"] for p in pieces if p["observed"] is not None), default=None),
+                 panos=sorted({x for p in pieces for x in p["panos"]}), parts=[p["key"] for p in pieces],
+                 sha256=hashlib.sha256("".join(p["sha256"] for p in pieces).encode()).hexdigest())]
+
+
+def collect(out, snapshot, rows, dest, reasons=None):
+    """Export review-only JPEG slices, one per ROC wall, with explicit OSM, chunk and wall identities.
+
+    Upstream merges straight runs of OSM edges into one wall and cuts walls longer than
+    30 m into pieces; ROC keeps one wall per footprint edge. Pieces of one wall are joined
+    again, then each ROC wall of the same building that lies along a photographed wall,
+    inside its covered span, gets the matching slice of the flattened photo. `reasons`
+    (a Counter) receives why upstream walls or ROC walls were left out.
+    """
+    from collections import Counter
+    import numpy as np
+    from PIL import Image
+    reasons = Counter() if reasons is None else reasons
+    by_id = {}
+    for cid,b in rows:
+        by_id.setdefault(b["id"], []).append((cid,b))
+    dest.mkdir(parents=True, exist_ok=True)
+    groups = {}
+    for wall in usable_walls(out, reasons):
+        groups.setdefault(wall["group"], []).append(wall)
+    photos = [w for g in groups.values() for w in (stitch(g, reasons) if g[0]["n_pieces"] > 1 else g)]
+    best = {}
+    for ph in photos:
+        a0, t = ph["a0"], ph["t"]
+        b0 = (a0[0]+t[0], a0[1]+t[1])  # one metre along: along() measures s in metres from a0
+        lined_up = False
+        for cid, building in by_id.get(f"osm-{ph['kind']}-{ph['oid']}", []):
+            size,x,y = map(int,cid.split(":"))
+            h = building["top"]-building["base"]
+            for wi, wall in enumerate(building["walls"]):
+                coords = [wall[0]+size*x,wall[1]+size*y,wall[2]+size*x,wall[3]+size*y]
+                span = along(a0, b0, coords)
+                if span is None or abs(span[1]-span[0]) < 3:
+                    continue  # not on this photographed wall's line (or a sliver)
+                lo, hi = min(span), max(span)
+                if hi <= ph["s_l"] or lo >= ph["s_r"]:
+                    continue  # same line, another stretch of it
+                lined_up = True
+                if lo < ph["s_l"] - SPAN_TOLERANCE or hi > ph["s_r"] + SPAN_TOLERANCE:
+                    reasons["ROC wall only partly inside the photographed span"] += 1
+                    continue
+                if h <= 0 or abs(h-ph["h"]) > max(1, h*.1):
+                    reasons["photo height differs from ROC's building height by over 10%"] += 1
+                    continue
+                slot = (cid, building["id"], wi)
+                if slot not in best or ph["confidence"] > best[slot][0]["confidence"]:
+                    best[slot] = (ph, building, span)
+        if not lined_up:
+            reasons["no ROC wall lies along this photographed wall"] += 1
     records = []
-    for (cid, fid, wi), (conf, key, _, building, _, span, image, w, panos) in sorted(best.items(), key=lambda kv: kv[0]):
-        s_l, s_r = float(w["extent"]["s_l"]), float(w["extent"]["s_r"])
-        with Image.open(image) as im:
-            rgba = np.asarray(im.convert("RGBA"))
-        ppb = rgba.shape[1] / (s_r - s_l)
+    for (cid, fid, wi), (ph, building, span) in sorted(best.items(), key=lambda kv: kv[0]):
         lo, hi = min(span), max(span)
-        x0 = max(0, int(round((lo - s_l) * ppb)))
-        x1 = min(rgba.shape[1], int(round((hi - s_l) * ppb)))
+        rgba = ph["rgba"]
+        x0 = max(0, int(round((max(lo, ph["s_l"]) - ph["s_l"]) * ph["ppb"])))
+        x1 = min(rgba.shape[1], int(round((min(hi, ph["s_r"]) - ph["s_l"]) * ph["ppb"])))
         piece = rgba[:, x0:x1]
         if piece.shape[1] < 16 or piece.shape[0] < 16:
             reasons["photo slice too small"] += 1
             continue
-        rgb, filled = fill_gaps(piece[..., :3], piece[..., 3] == 255)
+        rgb, filled = fill_gaps(piece[..., :3], piece[..., 3] >= 250)
         if filled > MAX_FILL:
             reasons[f"photo slice has gaps over {MAX_FILL:.0%} (unseen pixels)"] += 1
             continue
@@ -438,16 +499,16 @@ def collect(out, snapshot, rows, dest, reasons=None):
             rgb = rgb[:, ::-1]  # ROC wall runs against upstream's direction: left edge = ROC start
         out_img = Image.fromarray(np.ascontiguousarray(rgb))
         out_img.thumbnail((2048,2048))
-        filename = f"{key}_roc{wi}.jpg"
+        filename = f"{ph['key']}_roc{wi}.jpg"
         out_img.save(dest / filename, quality=90)
         records.append({"snapshot":snapshot,"chunk":cid,"building":fid,
                         "wall_index":wi,"wall":building["walls"][wi][:4],
                         "base":building["base"],"top":building["top"],"file":filename,
-                        "upstream_wall":key,"span_m":[round(lo-s_l,2),round(hi-s_l,2)],
-                        "pixels_per_m":round(ppb,2),"filled_share":round(filled,4),
-                        "source_sha256":hashlib.sha256(image.read_bytes()).hexdigest(),
-                        "confidence":w["confidence"],"observed_share":w.get("observed_share"),
-                        "source_images":["https://www.mapillary.com/app/?pKey="+p for p in panos],
+                        "upstream_walls":ph["parts"],"span_m":[round(lo,2),round(hi,2)],
+                        "pixels_per_m":round(ph["ppb"],2),"filled_share":round(filled,4),
+                        "source_sha256":ph["sha256"],"confidence":ph["confidence"],
+                        "observed_share":ph["observed"],
+                        "source_images":["https://www.mapillary.com/app/?pKey="+p for p in ph["panos"]],
                         "license":"CC BY-SA 4.0; OSM ODbL; photographer attribution still required",
                         "status":"unreviewed"})
     return records
