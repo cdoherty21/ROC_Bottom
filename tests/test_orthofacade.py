@@ -186,9 +186,11 @@ class CollectTests(unittest.TestCase):
             img = np.full((rows, 160, 4), shade, np.uint8)
             img[..., 3] = 255
             Image.fromarray(img).save(tex / f"w14_0p{k}_tex.png")
-        reasons = Counter()
-        records = ortho.collect(tmp, "snap", roc, tmp / "review", reasons)
+        reasons, details = Counter(), []
+        records = ortho.collect(tmp, "snap", roc, tmp / "review", reasons, details)
         self.assertEqual(reasons, Counter())
+        self.assertEqual(details, ["w14_0 (2 parts): photo covers 0.0-40.0 m, height 12.5 m, confidence 0.80",
+                                   "  ROC wall 0: 0.0-40.0 m, building height 12.0 m -> OK"])
         self.assertEqual(len(records), 1)
         r = records[0]
         self.assertEqual((r["building"], r["wall_index"], r["upstream_walls"]), ("osm-way-14", 0, ["w14_0p0", "w14_0p1"]))
@@ -199,6 +201,32 @@ class CollectTests(unittest.TestCase):
         self.assertEqual(img.shape[1], 320)
         self.assertLess(abs(int(img[50, 40, 0]) - 100), 6)
         self.assertLess(abs(int(img[50, 280, 0]) - 200), 6)
+
+    def test_details_explain_rejections(self):
+        from collections import Counter
+        import numpy as np
+        from PIL import Image
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        x, y = store.project(*SPAWN)
+        roc = [("256:0:0", {"id": "osm-way-15", "base": 0, "top": 30, "walls": [[x, y, x + 40, y, 0]]})]
+        def piece(k, h):
+            return dict(key=f"w15_0p{k}", tex=f"w15_0p{k}_tex.png", idx=0, piece=k, n_pieces=2, s_offset=20.0 * k,
+                        length_m=20, height_used_m=h, confidence=.9, unknown_share=.5, observed_share=.95,
+                        tier="A", extent=dict(s_l=0, s_r=20), views=[{"pano": "1"}],
+                        a_lonlat=lonlat(x + 20 * k, y), b_lonlat=lonlat(x + 20 * k + 20, y))
+        (tmp / "facades").mkdir()
+        (tmp / "facades" / "w15.json").write_text(json.dumps({"kind": "way", "osm_id": 15,
+                                                              "walls": [piece(0, 12), piece(1, 20)]}))
+        (tmp / "texture" / "tex").mkdir(parents=True)
+        for k in (0, 1):
+            img = np.full((96, 160, 4), 255, np.uint8)
+            Image.fromarray(img).save(tmp / "texture" / "tex" / f"w15_0p{k}_tex.png")
+        reasons, details = Counter(), []
+        self.assertEqual(ortho.collect(tmp, "snap", roc, tmp / "review", reasons, details), [])
+        self.assertEqual(details[0], "w15_0: 2 pieces not joined, heights 12.0, 20.0 m")
+        self.assertIn("  ROC wall 0: 0.0-40.0 m, building height 30.0 m -> partly inside", details)
+        self.assertEqual(reasons["pieces of one wall disagree on height"], 2)
 
 
 class RunStepTests(unittest.TestCase):

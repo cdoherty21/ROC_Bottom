@@ -397,7 +397,7 @@ def usable_walls(out, reasons):
     return found
 
 
-def stitch(pieces, reasons):
+def stitch(pieces, reasons, details=None):
     """Join eligible pieces of one upstream wall into one photo on the merged wall's metres.
 
     Pieces must agree on height (within 10%, or 1 m); each is resampled to the median
@@ -409,6 +409,9 @@ def stitch(pieces, reasons):
     heights = [p["h"] for p in pieces]
     if max(heights) - min(heights) > max(1, .1 * min(heights)):
         reasons["pieces of one wall disagree on height"] += len(pieces)
+        if details is not None:
+            details.append(f"{pieces[0]['key'].rsplit('p', 1)[0]}: {len(pieces)} pieces not joined, heights "
+                           + ", ".join(f"{p['h']:.1f}" for p in pieces) + " m")
         return pieces
     h = sorted(heights)[len(heights)//2]
     ppb = pieces[0]["ppb"]
@@ -432,7 +435,7 @@ def stitch(pieces, reasons):
                  sha256=hashlib.sha256("".join(p["sha256"] for p in pieces).encode()).hexdigest())]
 
 
-def collect(out, snapshot, rows, dest, reasons=None):
+def collect(out, snapshot, rows, dest, reasons=None, details=None):
     """Export review-only JPEG slices, one per ROC wall, with explicit OSM, chunk and wall identities.
 
     Upstream merges straight runs of OSM edges into one wall and cuts walls longer than
@@ -452,12 +455,15 @@ def collect(out, snapshot, rows, dest, reasons=None):
     groups = {}
     for wall in usable_walls(out, reasons):
         groups.setdefault(wall["group"], []).append(wall)
-    photos = [w for g in groups.values() for w in (stitch(g, reasons) if g[0]["n_pieces"] > 1 else g)]
+    photos = [w for g in groups.values() for w in (stitch(g, reasons, details) if g[0]["n_pieces"] > 1 else g)]
+    note = details.append if details is not None else (lambda _line: None)
     best = {}
     for ph in photos:
         a0, t = ph["a0"], ph["t"]
         b0 = (a0[0]+t[0], a0[1]+t[1])  # one metre along: along() measures s in metres from a0
         lined_up = False
+        note(f"{ph['key']} ({len(ph['parts'])} part{'s' if len(ph['parts']) > 1 else ''}): photo covers "
+             f"{ph['s_l']:.1f}-{ph['s_r']:.1f} m, height {ph['h']:.1f} m, confidence {ph['confidence']:.2f}")
         for cid, building in by_id.get(f"osm-{ph['kind']}-{ph['oid']}", []):
             size,x,y = map(int,cid.split(":"))
             h = building["top"]-building["base"]
@@ -470,17 +476,23 @@ def collect(out, snapshot, rows, dest, reasons=None):
                 if hi <= ph["s_l"] or lo >= ph["s_r"]:
                     continue  # same line, another stretch of it
                 lined_up = True
+                where = f"  ROC wall {wi}: {lo:.1f}-{hi:.1f} m, building height {h:.1f} m"
                 if lo < ph["s_l"] - SPAN_TOLERANCE or hi > ph["s_r"] + SPAN_TOLERANCE:
                     reasons["ROC wall only partly inside the photographed span"] += 1
+                    note(where + " -> partly inside")
                     continue
                 if h <= 0 or abs(h-ph["h"]) > max(1, h*.1):
                     reasons["photo height differs from ROC's building height by over 10%"] += 1
+                    note(where + " -> height differs")
                     continue
+                note(where + " -> OK")
                 slot = (cid, building["id"], wi)
                 if slot not in best or ph["confidence"] > best[slot][0]["confidence"]:
                     best[slot] = (ph, building, span)
         if not lined_up:
             reasons["no ROC wall lies along this photographed wall"] += 1
+            near = by_id.get(f"osm-{ph['kind']}-{ph['oid']}", [])
+            note("  no ROC wall on this line" + ("" if near else " (building not in ROC's prepared assets)"))
     records = []
     for (cid, fid, wi), (ph, building, span) in sorted(best.items(), key=lambda kv: kv[0]):
         lo, hi = min(span), max(span)
@@ -565,14 +577,19 @@ def explain(c, reasons, candidates):
     return lines
 
 
-def report():
+def report(details=False):
     from collections import Counter
     if not (output() / "facades").is_dir():
         raise ValueError("Run scan first.")
     snapshot, rows = geometry()
     dest = home() / "review"
     reasons = Counter()
-    records = collect(output(), snapshot, rows, dest, reasons)
+    lines = [] if details else None
+    records = collect(output(), snapshot, rows, dest, reasons, lines)
+    if details:
+        print("Details (metres along each photographed wall from its start):")
+        for line in lines:
+            print("  " + line)
     downloader.atomic_write(dest / "candidates.json", json.dumps(records,indent=2).encode())
     for line in explain(coverage(), reasons, records):
         print(line)
@@ -586,6 +603,8 @@ def main():
     parser.add_argument("action", choices=("setup","scan","report","all"))
     parser.add_argument("--max-panos", type=int, default=24,
                         help="full-size panoramas to download (1-80); near walls use them for sharper photos")
+    parser.add_argument("--details", action="store_true",
+                        help="report: list every photographed wall and the ROC walls along it")
     parser.add_argument("--tex-ppb", type=int, default=8,
                         help="facade pixels per metre (4-32, upstream default 8; 24 is sharper and slower)")
     args = parser.parse_args()
@@ -596,7 +615,7 @@ def main():
             if args.action in ("scan","all"):
                 scan(args.max_panos, args.tex_ppb)
             if args.action in ("report","all"):
-                report()
+                report(args.details)
     except (ValueError,OSError,subprocess.SubprocessError,store.BuildLocked) as exc:
         print("Orthofacade pilot failed:", type(exc).__name__, str(exc) if isinstance(exc,ValueError) else "See local logs and check prerequisites.",file=sys.stderr)
         return 1
