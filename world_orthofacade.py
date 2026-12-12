@@ -24,6 +24,10 @@ DEPS = ("numpy<3", "opencv-python<5", "scipy<2", "shapely<3", "pyproj<4",
         "Pillow<13", "requests<3", "matplotlib<4")
 KEY = re.compile(r"[wr][0-9]+_[A-Za-z0-9_]+")
 MIN_DISK = 2 * 1024**3
+APP = Path(__file__).resolve().parent
+OSM_MARGIN = 80.0  # metres; upstream pads its own OSM box by 60 m
+FEATURE = re.compile(r"osm-(way|relation)-([0-9]+)(?:-part-([0-9]+))?")
+SYNTHETIC = 1_000_000  # synthetic node/member-way ids start at -SYNTHETIC
 
 
 def home():
@@ -61,6 +65,92 @@ def sanitize(text, token):
     return re.sub(r"https?://[^\s\"']+", "[URL redacted]", text)
 
 
+def local_osm(bbox=BBOX, margin=OSM_MARGIN, snapshot=None):
+    """Overpass-shaped buildings from ROC's own snapshot, so upstream never queries Overpass.
+
+    Way and relation ids are the snapshot's real OSM ids, so upstream's wall keys
+    match ROC building ids. Node ids and relation member-way ids are synthetic
+    (negative): the snapshot keeps coordinates, not OSM node ids. Vertices at the
+    same position share one id, as shared OSM nodes do. A multi-part relation
+    becomes one relation with several outer rings (an occluder only: ROC has no
+    single building with that id). A way split into parts is left out.
+    """
+    from pyproj.enums import TransformDirection
+    snapshot = snapshot or store.active()
+    if not snapshot:
+        raise ValueError("Build or activate a world snapshot first.")
+    meta = store.manifest(snapshot)
+    min_lat, min_lon, max_lat, max_lon = map(float, bbox.split(","))
+    x0, y0 = store.project(min_lon, min_lat)
+    x1, y1 = store.project(max_lon, max_lat)
+    x0, y0, x1, y1 = x0 - margin, y0 - margin, x1 + margin, y1 + margin
+    size = int(meta["size"])
+    chunks = [c["id"] for c in meta["chunks"]
+              if c["x"] * size <= x1 and (c["x"] + 1) * size >= x0
+              and c["y"] * size <= y1 and (c["y"] + 1) * size >= y0]
+    found = {}
+    for cid in chunks:
+        for f in store.read_chunk(snapshot, cid)["features"]:
+            if f.get("kind") == "building" and FEATURE.fullmatch(str(f.get("id"))):
+                found.setdefault(f["id"], f)
+    converter, origin = store.projection()
+    nodes, ids = [], {}
+
+    def ring(points):
+        pts = [tuple(p[:2]) for p in points]
+        if len(pts) > 1 and pts[0] == pts[-1]:
+            pts = pts[:-1]
+        lon, lat = converter.transform([p[0] + origin[0] for p in pts], [p[1] + origin[1] for p in pts],
+                                       direction=TransformDirection.INVERSE)
+        out = []
+        for lo, la in zip(lon, lat):
+            key = (round(la, 7), round(lo, 7))
+            if key not in ids:
+                ids[key] = -(SYNTHETIC + len(ids))
+                nodes.append({"type": "node", "id": ids[key], "lat": key[0], "lon": key[1]})
+            if not out or out[-1] != ids[key]:
+                out.append(ids[key])
+        if len(out) > 1 and out[0] == out[-1]:
+            out.pop()
+        return out + out[:1] if len(out) >= 3 else None
+
+    groups = {}
+    for fid, f in sorted(found.items()):
+        kind, oid, part = FEATURE.fullmatch(fid).groups()
+        g = f.get("geometry") or {}
+        rings = g.get("coordinates") if g.get("type") == "Polygon" else [f.get("points") or []]
+        bounds = [p for r in rings[:1] for p in r]
+        if not bounds or max(p[0] for p in bounds) < x0 or min(p[0] for p in bounds) > x1 \
+                or max(p[1] for p in bounds) < y0 or min(p[1] for p in bounds) > y1:
+            continue
+        groups.setdefault((kind, int(oid)), []).append((part, f, rings))
+    ways, relations, member = [], [], [0]
+    for (kind, oid), parts in sorted(groups.items()):
+        tags = dict(parts[0][1].get("tags") or {})
+        if kind == "way":
+            if len(parts) != 1 or parts[0][0] is not None:
+                continue
+            nd = ring(parts[0][2][0])
+            if nd:
+                ways.append({"type": "way", "id": oid, "nodes": nd, "tags": tags})
+            continue
+        members = []
+        for _, _, rings in parts:
+            for i, r in enumerate(rings):
+                nd = ring(r)
+                if not nd:
+                    continue
+                member[0] += 1
+                wid = -(SYNTHETIC + member[0])
+                ways.append({"type": "way", "id": wid, "nodes": nd})
+                members.append({"type": "way", "ref": wid, "role": "inner" if i else "outer"})
+        if any(m["role"] == "outer" for m in members):
+            relations.append({"type": "relation", "id": oid, "members": members, "tags": tags})
+    return {"version": 0.6, "generator": "local world snapshot " + snapshot,
+            "osm3s": {"copyright": "OpenStreetMap contributors, ODbL 1.0; node ids are synthetic"},
+            "elements": nodes + ways + relations}
+
+
 def scan(max_panos=24):
     if not 1 <= max_panos <= 80:
         raise ValueError("Choose 1–80 full-resolution panoramas.")
@@ -75,17 +165,37 @@ def scan(max_panos=24):
     if not token or token == "YOUR_TOKEN":
         raise ValueError("Save your Mapillary token in ROC Studio Settings.")
     env = dict(os.environ, MAPILLARY_TOKEN=token, PYTHONIOENCODING="utf-8")
-    args = [str(python_path()), "run.py", "--run", "liberty-pole", "--bbox", BBOX,
-            "--stage", "all", "--workers", "1", "--max-panos", str(max_panos)]
-    # Upstream also downloads thumbnails and point clouds for panoramas in this
-    # fixed small bbox. max-panos is NOT a total network or disk limit.
-    try:
-        p = subprocess.run(args, cwd=checkout(), env=env, capture_output=True,
-                           text=True, encoding="utf-8", errors="replace", timeout=3600)
-    except subprocess.TimeoutExpired:
-        raise ValueError("Scan timed out; cached inputs remain available.") from None
-    downloader.atomic_write(home() / "scan.log", sanitize(p.stdout + "\n" + p.stderr, token).encode())
-    if p.returncode or not (output() / "texture" / "index.tsv").is_file():
+    osm = home() / "local-osm.json"
+    doc = local_osm()
+    buildings = sum(1 for e in doc["elements"] if e["type"] in ("way", "relation") and e.get("tags"))
+    if not buildings:
+        raise ValueError("The active snapshot has no buildings around Liberty Pole.")
+    downloader.atomic_write(osm, json.dumps(doc).encode())
+    py = str(python_path())
+    steps = [
+        # Upstream's fetch stage, with ROC's own OSM buildings (no Overpass query) and a
+        # plain user agent. It also downloads thumbnails and point clouds for panoramas
+        # in this fixed small bbox: max-panos is NOT a total network or disk limit.
+        [py, str(APP / "tools" / "orthofacade_fetch.py"), "--lab", str(checkout()), "--osm", str(osm),
+         "--bbox", BBOX, "--max-panos", str(max_panos)],
+        [py, "run.py", "--run", "liberty-pole", "--bbox", BBOX,
+         "--stage", "geometry,align,texture,sheet", "--workers", "1"],
+    ]
+    log = [f"{buildings} OSM buildings from local snapshot"]
+    failed = False
+    for args in steps:
+        try:
+            p = subprocess.run(args, cwd=checkout(), env=env, capture_output=True,
+                               text=True, encoding="utf-8", errors="replace", timeout=3600)
+        except subprocess.TimeoutExpired:
+            downloader.atomic_write(home() / "scan.log", sanitize("\n".join(log), token).encode())
+            raise ValueError("Scan timed out; cached inputs remain available.") from None
+        log += [p.stdout, p.stderr]
+        if p.returncode:
+            failed = True
+            break
+    downloader.atomic_write(home() / "scan.log", sanitize("\n".join(log), token).encode())
+    if failed or not (output() / "texture" / "index.tsv").is_file():
         raise ValueError("Scan did not produce complete output; see local scan.log.")
     print("Inspect:", output() / "sheets" / "index.html")
 
