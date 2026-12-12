@@ -45,6 +45,32 @@ class OrthoFacadeTests(unittest.TestCase):
         self.assertNotIn("secret",result)
 
 
+class RunStepTests(unittest.TestCase):
+    """Upstream output is shown live, with the token and URLs redacted."""
+
+    def run_child(self, code, timeout=60):
+        lab = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, lab, True)
+        with patch.object(ortho, 'checkout', return_value=lab), patch('builtins.print') as shown:
+            result = ortho.run_step([sys.executable, '-c', code], dict(os.environ, PYTHONUNBUFFERED='1'),
+                                    'MLY|9|zz', timeout)
+        return result, ' '.join(str(c.args[0]) for c in shown.call_args_list)
+
+    def test_live_redacted(self):
+        (code, lines, timed_out), shown = self.run_child(
+            "import sys; print('panos 3/24'); print('GET https://graph.mapillary.com/x?access_token=MLY|9|zz', file=sys.stderr); sys.exit(2)")
+        self.assertEqual((code, timed_out), (2, False))
+        self.assertEqual(lines[0], 'panos 3/24')
+        self.assertIn('panos 3/24', shown)
+        self.assertNotIn('MLY|9|zz', shown + ' '.join(lines))
+        self.assertNotIn('graph.mapillary.com', shown)
+
+    def test_timeout_stops_child(self):
+        (code, lines, timed_out), _ = self.run_child("import time; print('start', flush=True); time.sleep(30)", timeout=1)
+        self.assertTrue(timed_out)
+        self.assertEqual(lines, ['start'])
+
+
 class LocalOsmTests(unittest.TestCase):
     """Upstream gets ROC's own OSM buildings instead of querying Overpass."""
 

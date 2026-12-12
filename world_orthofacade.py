@@ -151,6 +151,37 @@ def local_osm(bbox=BBOX, margin=OSM_MARGIN, snapshot=None):
             "elements": nodes + ways + relations}
 
 
+def run_step(args, env, token, timeout=3600):
+    """Run one upstream step, echoing its output live (token and URLs redacted).
+
+    Returns (exit code, redacted lines, timed out). A watchdog stops the step after
+    `timeout` seconds; cached downloads stay for the next run.
+    """
+    import threading
+    p = subprocess.Popen(args, cwd=checkout(), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                         stdin=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace")
+    expired = threading.Event()
+
+    def stop():
+        expired.set()
+        p.kill()
+
+    timer = threading.Timer(timeout, stop)
+    timer.daemon = True
+    timer.start()
+    lines = []
+    try:
+        for line in p.stdout:
+            clean = sanitize(line.rstrip("\r\n"), token)
+            lines.append(clean)
+            print("  " + clean, flush=True)
+        code = p.wait()
+    finally:
+        timer.cancel()
+        p.stdout.close()
+    return code, lines, expired.is_set()
+
+
 def scan(max_panos=24):
     if not 1 <= max_panos <= 80:
         raise ValueError("Choose 1–80 full-resolution panoramas.")
@@ -171,6 +202,7 @@ def scan(max_panos=24):
     if not buildings:
         raise ValueError("The active snapshot has no buildings around Liberty Pole.")
     downloader.atomic_write(osm, json.dumps(doc).encode())
+    print(f"{buildings} OSM buildings around Liberty Pole from your saved world (no Overpass query).", flush=True)
     py = str(python_path())
     steps = [
         # Upstream's fetch stage, with ROC's own OSM buildings (no Overpass query) and a
@@ -183,15 +215,17 @@ def scan(max_panos=24):
     ]
     log = [f"{buildings} OSM buildings from local snapshot"]
     failed = False
-    for args in steps:
-        try:
-            p = subprocess.run(args, cwd=checkout(), env=env, capture_output=True,
-                               text=True, encoding="utf-8", errors="replace", timeout=3600)
-        except subprocess.TimeoutExpired:
+    titles = ("Step 1 of 2: downloading Mapillary panoramas and point clouds (the slow part)",
+              "Step 2 of 2: fitting walls, flattening facades and drawing review sheets")
+    env["PYTHONUNBUFFERED"] = "1"  # upstream prints as it goes; show it live
+    for title, args in zip(titles, steps):
+        print(title + " ...", flush=True)
+        code, lines, timed_out = run_step(args, env, token)
+        log += [title] + lines
+        if timed_out:
             downloader.atomic_write(home() / "scan.log", sanitize("\n".join(log), token).encode())
-            raise ValueError("Scan timed out; cached inputs remain available.") from None
-        log += [p.stdout, p.stderr]
-        if p.returncode:
+            raise ValueError("Scan timed out; cached inputs remain available.")
+        if code:
             failed = True
             break
     downloader.atomic_write(home() / "scan.log", sanitize("\n".join(log), token).encode())
