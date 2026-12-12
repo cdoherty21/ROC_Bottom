@@ -18,6 +18,14 @@ To try an eligible facade, open Studio's existing /facades review page, select t
 
 Do not commit source imagery, derived textures, credentials or local logs. Mapillary images are CC BY-SA 4.0 and OSM data ODbL. Keep photographer attribution and assess redistribution and share-alike obligations before commercial release. This pilot does not grant commercial clearance.
 
+## Sharpness
+
+The sheets' "blocks" column is upstream's one-colour-per-metre grid for Minecraft (Arnis): pixelated by design. Candidate JPEGs come from the flattened photo (`texture/tex/<wall>_tex.png`), which upstream draws at `tex_ppb` = 8 pixels per metre. `--tex-ppb 24` draws it three times sharper (texture stage several times slower); `--max-panos 80` downloads more full-size panoramas, which walls within 30 m use. Rough source limits at 15 m: about 20 px/m from the 2048-wide previews, about 60 px/m from full-size originals. Upstream scales with `tex_ppb` (its limits are in metres); its synthetic end-to-end wall test passes at 24 apart from the test's own hard-coded 8 px/m image size. Sharper output is not visual approval.
+
+```powershell
+python world_orthofacade.py all --max-panos 80 --tex-ppb 24
+```
+
 ## Next gate
 
 Verify real Rochester coverage and compare street-height screenshots with the current procedural look before expanding or purchasing hardware solely for photogrammetry. A research-prototype confidence score is not visual approval.

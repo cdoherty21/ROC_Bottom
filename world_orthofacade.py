@@ -182,9 +182,23 @@ def run_step(args, env, token, timeout=3600):
     return code, lines, expired.is_set()
 
 
-def scan(max_panos=24):
+def texture_args(tex_ppb=8):
+    """Upstream run.py arguments after fetch. tex_ppb = facade pixels per metre (upstream default 8).
+
+    Higher values give sharper flattened photos where the source pixels exist: about
+    20 px/m from 2048-wide previews and about 60 px/m from full-size originals at 15 m.
+    Upstream scales with it (its other limits are in metres) but tests only the default.
+    """
+    if not 4 <= tex_ppb <= 32:
+        raise ValueError("Choose 4–32 facade pixels per metre.")
+    return ["run.py", "--run", "liberty-pole", "--bbox", BBOX, "--stage", "geometry,align,texture,sheet",
+            "--workers", "1", "--param", f"tex_ppb={int(tex_ppb)}"]
+
+
+def scan(max_panos=24, tex_ppb=8):
     if not 1 <= max_panos <= 80:
         raise ValueError("Choose 1–80 full-resolution panoramas.")
+    stages = texture_args(tex_ppb)
     if not python_path().is_file() or not (checkout() / "run.py").is_file():
         raise ValueError("Run setup first.")
     actual = subprocess.check_output(["git", "-C", str(checkout()), "rev-parse", "HEAD"], text=True).strip()
@@ -210,8 +224,7 @@ def scan(max_panos=24):
         # in this fixed small bbox: max-panos is NOT a total network or disk limit.
         [py, str(APP / "tools" / "orthofacade_fetch.py"), "--lab", str(checkout()), "--osm", str(osm),
          "--bbox", BBOX, "--max-panos", str(max_panos)],
-        [py, "run.py", "--run", "liberty-pole", "--bbox", BBOX,
-         "--stage", "geometry,align,texture,sheet", "--workers", "1"],
+        [py, *stages],
     ]
     log = [f"{buildings} OSM buildings from local snapshot"]
     failed = False
@@ -443,14 +456,17 @@ def report():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("setup","scan","report","all"))
-    parser.add_argument("--max-panos", type=int, default=24)
+    parser.add_argument("--max-panos", type=int, default=24,
+                        help="full-size panoramas to download (1-80); near walls use them for sharper photos")
+    parser.add_argument("--tex-ppb", type=int, default=8,
+                        help="facade pixels per metre (4-32, upstream default 8; 24 is sharper and slower)")
     args = parser.parse_args()
     try:
         with store.exclusive_build(wait=10):
             if args.action in ("setup","all"):
                 setup()
             if args.action in ("scan","all"):
-                scan(args.max_panos)
+                scan(args.max_panos, args.tex_ppb)
             if args.action in ("report","all"):
                 report()
     except (ValueError,OSError,subprocess.SubprocessError,store.BuildLocked) as exc:

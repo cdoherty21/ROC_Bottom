@@ -79,6 +79,14 @@ class OrthoFacadeTests(unittest.TestCase):
         self.assertEqual((c["panoramas"], c["downloaded"], c["thumbs"], c["clusters"], c["buildings"]), (2, 1, 0, 0, 1))
         self.assertEqual(c["tiers"], {"A": 0, "B": 0, "C": 1, "D": 2})
 
+    def test_texture_args(self):
+        self.assertEqual(ortho.texture_args()[-2:], ["--param", "tex_ppb=8"])
+        self.assertIn("tex_ppb=24", ortho.texture_args(24))
+        self.assertIn("geometry,align,texture,sheet", ortho.texture_args(24))
+        for bad in (3, 33):
+            with self.assertRaises(ValueError):
+                ortho.texture_args(bad)
+
     def test_redaction(self):
         result = ortho.sanitize("MLY|123|abc https://example.test/?token=secret", "MLY|123|abc")
         self.assertNotIn("MLY",result)
