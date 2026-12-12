@@ -56,6 +56,8 @@ class OrthoFacadeTests(unittest.TestCase):
         text = "\n".join(ortho.explain(none, Counter({"no panorama saw this wall": 40}), []))
         self.assertIn("no 360-degree panoramas here", text)
         self.assertIn("  40  no panorama saw this wall", text)
+        listed = dict(panoramas=91, downloaded=0, clusters=3, buildings=12, tiers=dict(A=0, B=0, C=0, D=40))
+        self.assertIn("none of their images downloaded", ortho.explain(listed, Counter(), [])[-1])
         seen = dict(panoramas=9, downloaded=9, clusters=2, buildings=12, tiers=dict(A=0, B=0, C=5, D=35))
         self.assertIn("seen well enough", ortho.explain(seen, Counter(), [])[-1])
         good = dict(seen, tiers=dict(A=2, B=1, C=5, D=32))

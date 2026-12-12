@@ -410,6 +410,9 @@ def explain(c, reasons, candidates):
     if not c["panoramas"]:
         lines.append("Result: Mapillary has no 360-degree panoramas here, so this pilot cannot produce facades. "
                      "Coverage is the blocker, not the settings.")
+    elif not c["downloaded"]:
+        lines.append(f"Result: Mapillary listed {c['panoramas']} panoramas, but none of their images downloaded "
+                     "(Mapillary returned no image links). The walls could not be examined; see scan.log.")
     elif not c["clusters"]:
         lines.append("Result: panoramas exist but none came with a Mapillary point cloud, which upstream needs to place them.")
     elif not (t["A"] or t["B"]):
