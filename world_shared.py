@@ -432,7 +432,7 @@ def resolve(area=DEFAULT_AREA, snapshot=None, catalog=None, progress=lambda *a: 
             seen.add(lid)
             lamps.append({'id': lid, 'asset': 'roc.prop.lamp.downtown', 'x': x, 'y': y, 'z': z_at(x, y),
                           'heading': round(math.radians(heading), 4), 'placement': 'street pattern (estimate)'})
-    trees = []
+    trees, tree_at = [], {}
     species = [t for t in cat.get('trees') or []]
     for cid, d in g['detail'].items():
         if not d:
@@ -441,8 +441,16 @@ def resolve(area=DEFAULT_AREA, snapshot=None, catalog=None, progress=lambda *a: 
             x, y, h, r = t[:4]
             if math.hypot(x - cx, y - cy) > radius:
                 continue
-            item = {'id': _stable_id('tree', x, y), 'asset': 'roc.prop.tree.street', 'x': round(x, 2), 'y': round(y, 2),
+            tid = _stable_id('tree', x, y)
+            if tid in tree_at:
+                # LiDAR can find one crown twice (0.6 m apart near Fairport): ids are whole metres, so
+                # keep one tree per id, the taller detection, wherever it was listed first.
+                if h > tree_at[tid]['height_m']:
+                    tree_at[tid].update(x=round(x, 2), y=round(y, 2), z=z_at(x, y), height_m=h, crown_m=r)
+                continue
+            item = {'id': tid, 'asset': 'roc.prop.tree.street', 'x': round(x, 2), 'y': round(y, 2),
                     'z': z_at(x, y), 'height_m': h, 'crown_m': r, 'species': None}
+            tree_at[tid] = item
             guess = min(species, key=lambda s: math.hypot(s['x'] - x, s['y'] - y), default=None)
             if guess and math.hypot(guess['x'] - x, guess['y'] - y) <= guess.get('radius', 6):
                 item.update(species=guess['species'], species_source=guess.get('source', 'guess'), asset=guess.get('asset', item['asset']),

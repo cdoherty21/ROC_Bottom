@@ -393,6 +393,23 @@ export const LOOKS = {
   auto_concrete_bands: {
     label: 'Generic light precast with ribbon windows (placeholder)', bay: [3.0, 3.6], roughness: .85, res: 512,
     paint(g, r) { g.fillStyle = '#cfccc4'; g.fillRect(0, 0, 128, 128); noise(g, r, 400, .04); glass(g, 0, 34, 128, 54, '#6c7a82', '#36444c', '#202a30'); g.fillStyle = '#a7a49c'; g.fillRect(0, 34, 128, 2); g.fillRect(63, 34, 2, 54); }},
+  // Democrat & Chronicle, 245 E Main St (osm-way-530960616): its long north wall carries a Mapillary photo
+  // slice from 3.5 m up (Orthofacade, saved with --above 3.5 to leave out the parked cars in front). The
+  // ground floor below it is brick in the photo's pier colour (median of the piers, about #6c4e3d) under a
+  // light precast sill; base.h must stay 3.5 so the brick meets the photo's bottom edge. The body is still
+  // the generic precast placeholder on the walls without a photo (the real building is brick piers and glass).
+  dc_concrete_bands: {
+    label: 'Democrat & Chronicle: light precast, ribbon windows, brick ground floor (placeholder body)', bay: [3.0, 3.6], roughness: .85, res: 512,
+    base: {style: 'dc_brick_base', h: 3.5},
+    paint(g, r, i, j) { LOOKS.auto_concrete_bands.paint(g, r, i, j); }},
+  dc_brick_base: {
+    label: 'Democrat & Chronicle ground floor: brown-red brick, precast sill (estimated from the photo slice)', bay: [3.6, 3.5], roughness: .9, blinds: false, res: 512,
+    paint(g, r) {
+      brickFrom(g, r, '#6c4e3d', '#857565');
+      g.fillStyle = '#b5ada0'; g.fillRect(0, 0, 128, 9); noise(g, r, 60, .05);                    // precast sill under the glazing
+      g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(0, 9, 128, 2);
+      g.fillStyle = 'rgba(25,15,10,.28)'; g.fillRect(0, 116, 128, 12);                             // darker plinth course
+    }},
   auto_glass_blue: {
     label: 'Generic blue-grey curtain wall (placeholder)', bay: [3.0, 3.8], roughness: .25, metalness: .3, res: 512, blinds: .15,
     paint(g) { glass(g, 0, 0, 128, 108, '#8aa3b8', '#55708a', '#344a5e'); g.fillStyle = '#5c6b77'; g.fillRect(0, 108, 128, 20); g.fillRect(0, 0, 3, 128); g.fillRect(63, 0, 2, 108); }},

@@ -141,6 +141,24 @@ class ResolveTests(unittest.TestCase):
         for q in ('hydrant', 'white hot', 'ringo', 'pothole', 'mural', 'clock'):
             self.assertTrue(shared.search(doc, q), q)
 
+    def test_one_crown_found_twice_is_one_tree(self):
+        """LiDAR found one crown twice 0.6 m apart near Fairport; the duplicate id broke every browser build."""
+        import browser_build
+        cid = shared.resolve()['area']['chunks'][0]
+        size, i, j = map(int, cid.split(':'))
+        x, y = i * size + 100.0, j * size + 100.0
+        trees = {'trees': [[x, y, 16.7, 5.5], [x + .3, y + .5, 17.6, 5.4], [x + 9, y, 8, 3]]}
+        shared._CACHE.update(key=None, doc=None)
+        with patch.object(shared.detail, 'manifest', return_value={'chunks': [cid]}), \
+                patch.object(shared.detail, 'read_chunk', side_effect=lambda c: json.dumps(trees) if c == cid else None):
+            doc = shared.resolve()
+        near = [t for t in doc['trees'] if abs(t['x'] - x) < 20 and abs(t['y'] - y) < 20]
+        self.assertEqual(len(near), 2)
+        self.assertEqual(len({t['id'] for t in doc['trees']}), len(doc['trees']))
+        twice = next(t for t in near if t['id'] == shared._stable_id('tree', x, y))
+        self.assertEqual((twice['height_m'], twice['x'], twice['y']), (17.6, round(x + .3, 2), round(y + .5, 2)))
+        self.assertNotIn('duplicate object ids', ' '.join(browser_build.validate(doc)))
+
     def test_renderer_copies(self):
         doc = shared.resolve()
         b = shared.for_browser(doc)

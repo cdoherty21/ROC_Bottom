@@ -325,9 +325,9 @@
    "address": "245 East Main Street",
    "name": "Democrat & Chronicle building",
    "export_style": "concrete",
-   "look": "auto_concrete_bands",
+   "look": "dc_concrete_bands",
    "words": ["democrat", "chronicle", "newspaper", "mural"],
-   "evidence": {"all": "guess: modern light precast with banded windows; check against a photo"}
+   "evidence": {"north_wall": "Mapillary photo slice (Orthofacade, owner-reviewed) from 3.5 m up; brick ground floor below it estimated from that photo", "other_sides": "guess: modern light precast with banded windows; check against a photo"}
   },
   "osm-way-290746863": {
    "address": "328 East Main Street",

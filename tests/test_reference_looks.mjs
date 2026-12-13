@@ -28,3 +28,5 @@ assert.equal(lookKey({id: 'osm-way-12@256:1:0:3', source_id: 'osm-way-12'}), 'os
 assert.equal(lookKey({id: 'osm-way-12-part-2@256:1:0:0'}), 'osm-way-12');
 assert.equal(lookKey({asset_key: 'osm-relation-9', id: 'x'}), 'osm-relation-9');
 console.log('Reference look table checks passed');
+// D&C: the brick ground floor must end exactly where the saved photo slice starts (--above 3.5).
+assert.equal(LOOKS.dc_concrete_bands.base.h, 3.5);
