@@ -1,6 +1,24 @@
 {
  "about": "Frame timestamps (s) and pixel corners in the owner's local walk-through video; no imagery. quad = TL, TR, BR, BL image points of a known rectangle on the wall (quad_size metres); offset/size select the output in metres from the quad's top-left. See tools/roc_video_facades.py.",
+ "videos": {
+  "drone_tour": {"file": "Rochester Drone Tour.mp4", "source": "Third-party drone tour video, used with the creator's explicit permission to the owner (Dec 13, 2026)"},
+  "kodak_drone": {"file": "Kodak Building Drone Vid.mp4", "source": "Third-party Kodak Building drone video, used with the creator's explicit permission to the owner (Dec 13, 2026)"},
+  "night_drone": {"file": "Downtown Roc at Night Drone Vid.mp4", "source": "Third-party downtown night drone video, used with the creator's explicit permission to the owner (Dec 13, 2026)"}
+ },
  "tiles": [
+  {
+   "name": "fivestar_grid",
+   "video": "drone_tour",
+   "t": 292.5,
+   "ppm": 24,
+   "quad": [[773, 583], [992, 567], [991, 848], [775, 880]],
+   "quad_size": [11.2, 14.8],
+   "offset": [0, -0.45],
+   "size": [11.2, 14.8],
+   "period": [1.4, 3.7],
+   "gain": 1.35,
+   "note": "Gain 1.35: the face is in shade in the footage (bands ~165/255), lifted to the white of sunlit spandrels (~225). Five Star Bank Plaza, upper storeys below the sign band (drone tour 4:52): top-left window corners at mullion centres, 8 bays x 4 storeys (bay ~1.4 m from 28 px mullion pitch vs 74 px storey; storey 3.7 m estimated). Clear of the channel watermark and the bank sign."
+  },
   {
    "name": "sibley_tower_upper",
    "t": 312,

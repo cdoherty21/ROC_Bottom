@@ -323,8 +323,11 @@ export const LOOKS = {
   // White horizontal spandrel bands about a quarter of each floor, thin white mullions about 1.5 m apart,
   // near-black glass, and a dark glazed top storey band (the real sign is not reproduced). Spacing estimated
   // by counting windows in the footage; colours are painted albedo, not measured reflectance.
+  // Photo tile (drone tour 4:52, used with the creator's permission; local only): 8 bays x 4 storeys, bay ~1.4 m
+  // from the footage's mullion pitch. The painting is the fallback when the tile has not been built.
   fivestar_grid: {
-    label: 'Five Star Bank Plaza: white spandrel bands and mullions over near-black glass', bay: [1.5, 3.7], roughness: .45, metalness: .15, blinds: .1,
+    label: 'Five Star Bank Plaza: white spandrel bands and mullions over near-black glass (drone photo)', photo: 'fivestar_grid',
+    bay: [1.4, 3.7], photoCells: [8, 4], roughness: .45, metalness: .15, blinds: .1,
     top: {style: 'fivestar_top', h: 5.5},
     paint(g, r) {
       glass(g, 0, 0, 128, 128, '#55545b', '#2c2b30', '#18171b');
@@ -333,7 +336,7 @@ export const LOOKS = {
       g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(14, 0, 100, 3);                               // shadow under the band
     }},
   fivestar_top: {
-    label: 'Five Star Bank Plaza: dark glazed top storey band', bay: [1.5, 5.5], roughness: .3, metalness: .3, blinds: false,
+    label: 'Five Star Bank Plaza: dark glazed top storey band', bay: [1.4, 5.5], roughness: .3, metalness: .3, blinds: false,
     paint(g) {
       glass(g, 0, 0, 128, 128, '#2a3038', '#151a20', '#0b0e12');
       g.fillStyle = '#2e2e30'; g.fillRect(0, 0, 10, 128); g.fillStyle = '#d6d4ce'; g.fillRect(0, 120, 128, 8);

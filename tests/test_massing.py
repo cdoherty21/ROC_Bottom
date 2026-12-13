@@ -117,7 +117,7 @@ class RectifyTests(unittest.TestCase):
         ImageDraw.Draw(im).rectangle((100, 50, 300, 250), fill=(200, 200, 200))
         im.save(root / 'f.png')
         entry = {'t': 1, 'ppm': 10, 'quad': [[100, 50], [300, 50], [300, 250], [100, 250]], 'size': [8.0, 8.0]}
-        with patch.object(video, 'frame', lambda t: root / 'f.png'):
+        with patch.object(video, 'frame', lambda t, key=None: root / 'f.png'):
             out, W, H = video.rectify(entry, margin=.1)
         self.assertEqual((W, H), (80, 80))
         self.assertEqual(out.size, (88, 88))

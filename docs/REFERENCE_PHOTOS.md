@@ -45,11 +45,21 @@ ribs on Legacy Tower by mistake; they are now on `osm-way-108280728`.
 ## Drone videos (December 13, 2026)
 
 The owner added three aerial videos to the project folder (`Rochester Drone Tour.mp4`, `Kodak Building Drone Vid.mp4`,
-`Downtown Roc at Night Drone Vid.mp4`; kept local, `*.mp4` is excluded from git). They carry third-party channel
-watermarks, so the same rule applies as for the photos above: **visual reference only**. Their pixels never go into
-textures, builds, Orthofacade or RealityScan, and nothing cut from them is committed. Frames pulled for study live in
-`data/world/drone-reference/` (local). Orthofacade could not use them anyway: it needs posed 360° panoramas, and these
-re-encodes have no GPS or camera poses.
+`Downtown Roc at Night Drone Vid.mp4`; kept local, `*.mp4` is excluded from git). They are third-party footage with
+channel watermarks. **Update, same day:** the owner obtained the creator's explicit permission to use the videos. The
+scope recorded so far: local photo tiles cut from them may be used in the game. Until the terms are written down here
+(who granted it, and whether redistribution in public builds or commercial use is included), keep everything cut from
+them local: tiles are built under `ROOT/facades/tiles/` by `tools/roc_video_facades.py` (videos registered under
+`videos` in `tools/video_facades.json`, which holds only timestamps and pixel corners), never committed or exported.
+Crops must avoid the channel watermark and real company signs/logos. Frames pulled for study live in
+`data/world/drone-reference/` and `ROOT/video-reference/frames/` (local). Orthofacade still cannot use them: it needs
+posed 360° panoramas, and these re-encodes have no GPS or camera poses.
+
+Photo tiles from the drone videos:
+
+| Tile | Video, time | What it covers |
+|---|---|---|
+| `fivestar_grid` | Drone tour, 4:52.5 | Five Star Bank Plaza upper storeys below the sign: 8 bays x 4 storeys (bay ~1.4 m, storey 3.7 m estimated), brightened x1.35 because the face is in shade in the footage. Used by the `fivestar_grid` look; the painting stays as fallback. |
 
 | Building | What the footage showed | Change |
 |---|---|---|

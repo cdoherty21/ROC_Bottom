@@ -44,10 +44,22 @@ SPEC = REPO / 'tools' / 'video_facades.json'
 NAME = __import__('re').compile(r'[a-z0-9_]{1,60}')
 
 
-def video():
-    path = Path(os.environ.get('ROC_REFERENCE_VIDEO', REPO / 'Walk Through Downtown Video.mp4'))
+def videos():
+    """Spec key -> {file, source}: the local videos entries may cut from (entry 'video'; default 'walk')."""
+    spec = json.loads(SPEC.read_text(encoding='utf-8')) if SPEC.is_file() else {}
+    return spec.get('videos', {})
+
+
+def video(key=None):
+    if key in (None, 'walk'):
+        path = Path(os.environ.get('ROC_REFERENCE_VIDEO', REPO / 'Walk Through Downtown Video.mp4'))
+    else:
+        info = videos().get(key)
+        if not info:
+            raise SystemExit(f'Unknown video {key!r}; add it under "videos" in {SPEC.name}.')
+        path = REPO / info['file']
     if not path.is_file():
-        raise SystemExit(f'Reference video not found: {path}. Set ROC_REFERENCE_VIDEO.')
+        raise SystemExit(f'Reference video not found: {path}.' + (' Set ROC_REFERENCE_VIDEO.' if key in (None, 'walk') else ''))
     return path
 
 
@@ -57,18 +69,19 @@ def work():
     return path
 
 
-def frame(t):
+def frame(t, key=None):
     """Full-resolution PNG of the frame at t seconds (cached)."""
-    out = work() / f'f{float(t):08.2f}.png'
+    prefix = '' if key in (None, 'walk') else f'{key}_'
+    out = work() / f'{prefix}f{float(t):08.2f}.png'
     if not out.is_file():
-        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', str(t), '-i', str(video()), '-frames:v', '1', str(out)],
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', str(t), '-i', str(video(key)), '-frames:v', '1', str(out)],
                        check=True)
     return out
 
 
-def grid(t, x0, y0, x1, y1, step=50, scale=None):
+def grid(t, x0, y0, x1, y1, step=50, scale=None, key=None):
     from PIL import Image, ImageDraw, ImageFont
-    im = Image.open(frame(t)).convert('RGB').crop((x0, y0, x1, y1))
+    im = Image.open(frame(t, key)).convert('RGB').crop((x0, y0, x1, y1))
     scale = scale or max(1, min(3, 1400 // max(1, x1 - x0)))
     im = im.resize((im.width * scale, im.height * scale), Image.LANCZOS)
     draw = ImageDraw.Draw(im)
@@ -81,7 +94,7 @@ def grid(t, x0, y0, x1, y1, step=50, scale=None):
         Y = (y - y0) * scale
         draw.line([(0, Y), (im.width, Y)], fill=(255, 255, 0) if y % (step * 2) == 0 else (0, 255, 255), width=1)
         draw.text((2, Y + 2), str(y), fill=(255, 255, 0), font=font)
-    out = work() / f'grid_{float(t):.2f}_{x0}_{y0}_{x1}_{y1}.png'
+    out = work() / f'grid_{key + "_" if key else ""}{float(t):.2f}_{x0}_{y0}_{x1}_{y1}.png'
     im.save(out)
     return out
 
@@ -103,7 +116,7 @@ def rectify(entry, margin=0.0):
     ppm = entry.get('ppm', 40)
     W, H = round(w_m * ppm), round(h_m * ppm)
     mx, my = round(W * margin), round(H * margin)
-    src = Image.open(frame(entry['t'])).convert('RGB')
+    src = Image.open(frame(entry['t'], entry.get('video'))).convert('RGB')
     quad = entry['quad']
     # The quad spans size metres; crop = [x, y, w, h] metres relative to the quad's top-left
     # selects the output (e.g. starting mid-pier so tile seams fall on masonry, not glass).
@@ -195,8 +208,12 @@ def _jpeg(im):
 
 
 def _source(entry):
-    return (f'Owner-supplied downtown walk-through video ({video().name}), frame at {entry["t"]} s; '
-            'perspective-rectified flat-wall approximation; local reference only, not for redistribution.')
+    key = entry.get('video')
+    if key in (None, 'walk'):
+        return (f'Owner-supplied downtown walk-through video ({video().name}), frame at {entry["t"]} s; '
+                'perspective-rectified flat-wall approximation; local reference only, not for redistribution.')
+    return (f'{videos()[key]["source"]} ({video(key).name}), frame at {entry["t"]} s; '
+            'perspective-rectified flat-wall approximation; local only, not for redistribution.')
 
 
 def build_tile(entry):
@@ -248,11 +265,14 @@ def build(names=()):
 
 if __name__ == '__main__':
     cmd, *args = sys.argv[1:] or ['build']
+    key = None
+    if '--video' in args:  # e.g. frame 291 --video drone_tour
+        i = args.index('--video'); key = args[i + 1]; args = args[:i] + args[i + 2:]
     if cmd == 'frame':
-        print(frame(float(args[0])))
+        print(frame(float(args[0]), key))
     elif cmd == 'grid':
         t, *box = args
-        print(grid(float(t), *map(int, box[:4]), *(map(int, box[4:6]))))
+        print(grid(float(t), *map(int, box[:4]), *(map(int, box[4:6])), key=key))
     elif cmd == 'build':
         build(tuple(args))
     else:
