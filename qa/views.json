@@ -90,6 +90,8 @@
     720
    ],
    "quality": "low"
+,
+   "walk": [[-758.5, 497.7], [-776.8, 492.5], [-791.2, 488.3], [-805.6, 484.2], [-823.7, 479.0]]
   },
   "liberty-pole-plaza-north": {
    "note": "Reverse angle from the plaza's north corner (outside Sibley Square), looking south-east past the pole toward the spawn.",

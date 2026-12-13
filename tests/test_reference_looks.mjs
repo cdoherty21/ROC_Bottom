@@ -1,6 +1,6 @@
 // Checks the hand-matched building look table used by play3d.js.
 import assert from 'node:assert/strict';
-import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, lookKey} from '../reference_looks.js';
+import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, lookKey, pierSpots} from '../reference_looks.js';
 for (const [name, look] of Object.entries(LOOKS)) {
   assert.equal(typeof look.paint, 'function', name);
   assert.ok(look.bay.length === 2 && look.bay.every(v => v > 0), name + ' bay');
@@ -28,5 +28,14 @@ assert.equal(lookKey({id: 'osm-way-12@256:1:0:3', source_id: 'osm-way-12'}), 'os
 assert.equal(lookKey({id: 'osm-way-12-part-2@256:1:0:0'}), 'osm-way-12');
 assert.equal(lookKey({asset_key: 'osm-relation-9', id: 'x'}), 'osm-relation-9');
 console.log('Reference look table checks passed');
-// D&C: the brick ground floor must end exactly where the saved photo slice starts (--above 3.5).
-assert.equal(LOOKS.dc_concrete_bands.base.h, 3.5);
+// D&C piers: the measured north wall (59.8 m, gap bay centred at 29.4 m) gets piers at 25.69 and 33.11 m in the gap and at its uncovered far corner
+// between its two photo stretches, and none under the photos; a plain wall gets its corners and the rhythm.
+{
+  const P = LOOKS.dc_pier_glass.piers, near = (a, b) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < .01);
+  assert.equal(LOOKS.dc_pier_glass.base.h, 3.5);
+  assert.ok(!/brick/.test('dc_pier_glass') && /glass/.test('dc_pier_glass'), 'no fire escapes or storefront awnings on the curtain wall');
+  assert.ok(near(pierSpots(59.8, 29.4, P, [[1, 25.14], [33.66, 57.68]]), [25.69, 33.11, 59.25]), pierSpots(59.8, 29.4, P, [[1, 25.14], [33.66, 57.68]]).join());
+  const plain = pierSpots(30, 0, P);
+  assert.ok(near(plain, [0.55, 3.71, 11.13, 18.55, 25.97, 29.45]), plain.join());
+  assert.deepEqual(pierSpots(1, 0, P), []);
+}

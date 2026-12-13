@@ -23,7 +23,10 @@ const stamp = () => new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/
 
 async function openGame(v, quality) {
   let chromium; try { ({chromium} = require('playwright')); } catch { console.error('Playwright is missing: npm i -D playwright && npx playwright install chromium'); process.exit(2); }
-  const gpuArgs = process.env.ROC_GPU ? [] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+  // Default: SwiftShader (same pixels on every machine). ROC_GPU=d3d11 uses this machine's real GPU on Windows
+  // (headless Chromium otherwise falls back to SwiftShader), which is what frame-time comparisons need.
+  const gpuArgs = process.env.ROC_GPU === 'd3d11' ? ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu']
+    : process.env.ROC_GPU ? [] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
   const browser = await chromium.launch({args: gpuArgs});
   const [w, h] = v.resolution || [1280, 720];
   const page = await (await browser.newContext({viewport: {width: w, height: h}, deviceScaleFactor: 1})).newPage();
@@ -65,7 +68,7 @@ async function shot(name) {
   const dir = path.join(OUT, name); fs.mkdirSync(dir, {recursive: true});
   const file = path.join(dir, `${stamp()}-${label}`);
   await page.screenshot({path: file + '.png'});
-  const info = await page.evaluate(() => ({fps: roc3d.frameStats?.slice(-4), quality: roc3d.quality, camera: roc3d.camera.position.toArray().map(n => +n.toFixed(2)), build: new URLSearchParams(location.search).get('build') || location.pathname}));
+  const info = await page.evaluate(() => ({fps: roc3d.frameStats?.slice(-4), quality: roc3d.quality, gl: (() => { const g = roc3d.renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER); })(), camera: roc3d.camera.position.toArray().map(n => +n.toFixed(2)), build: new URLSearchParams(location.search).get('build') || location.pathname}));
   const meta = {view: name, label, ...v, quality, settings, loaded, captured: new Date().toISOString(), url: page.url(), ...info, errors};
   fs.writeFileSync(file + '.json', JSON.stringify(meta, null, 1));
   console.log(file + '.png'); console.log(`loaded in ${loaded.seconds}s (${loaded.state}) · errors ${errors.length}${errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''}`);
@@ -113,7 +116,8 @@ async function walk(name) {
   await page.evaluate(() => roc3d.keys.delete('w'));
   let worst = 0, steps = 0; for (let i = 1; i < rows.length; i++) { const s = Math.abs(rows[i].ground - rows[i - 1].ground); worst = Math.max(worst, s); if (s > .12) steps++; }
   const ankles = rows.flatMap(r => r.ankles), report = {view: name, samples: rows.length, maxSurfaceStep: +worst.toFixed(3), stepsOver12cm: steps,
-    ankleHeight: {min: Math.min(...ankles), max: Math.max(...ankles)}, playerOffGround: Math.max(...rows.map(r => Math.abs(r.z - r.ground))), fps: rows.map(r => r.fps).filter(Boolean), errors, shots};
+    ankleHeight: {min: Math.min(...ankles), max: Math.max(...ankles)}, playerOffGround: Math.max(...rows.map(r => Math.abs(r.z - r.ground))), fps: rows.map(r => r.fps).filter(Boolean), errors, shots,
+    gl: await page.evaluate(() => (() => { const g = roc3d.renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER); })())};
   fs.writeFileSync(path.join(dir, `${stamp()}-${label}.walk.json`), JSON.stringify({report, rows}, null, 1));
   console.log(JSON.stringify(report, null, 1)); await browser.close();
 }

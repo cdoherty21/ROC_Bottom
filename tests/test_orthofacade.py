@@ -362,6 +362,36 @@ class SaveTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 ortho.save(["w31_0_roc0.jpg"], above=-1)
 
+    def test_save_spans_leave_out_a_bad_bay(self):
+        """D&C: the bay where upstream's pieces meet is washed out; save the stretches either side."""
+        import numpy as np
+        import world_facades
+        from PIL import Image
+        x, y = store.project(*SPAWN)
+        building = {"id": "osm-way-32", "base": 0, "top": 16.5, "walls": [[x, y, x + 60, y, 0]]}
+        review = ortho.home() / "review"
+        review.mkdir(parents=True)
+        img = np.zeros((396, 1360, 3), np.uint8)
+        img[..., 0] = np.repeat(np.arange(1360) // 6, 1)[None, :].clip(0, 255)  # red counts metres*4 along the wall
+        Image.fromarray(img).save(review / "w32_0_roc0.jpg", quality=98)
+        record = {"snapshot": "snap", "chunk": "256:0:0", "building": "osm-way-32", "wall_index": 0,
+                  "wall": building["walls"][0][:4], "base": 0, "top": 16.5, "file": "w32_0_roc0.jpg",
+                  "region": [1.0, 57.667, 0.0, 16.5], "covers": "56.7 of 60.0 m, 16.5 of 16.5 m high",
+                  "source_images": ["https://www.mapillary.com/app/?pKey=1"], "status": "unreviewed"}
+        (review / "candidates.json").write_text(json.dumps([record]))
+        with patch.object(ortho, "geometry", return_value=("snap", [("256:0:0", building)])), patch("builtins.print"):
+            ortho.save(["w32_0_roc0.jpg"])                      # the whole slice first
+            ortho.save(["w32_0_roc0.jpg@1-25.14", "w32_0_roc0.jpg@33.66-57.667"], above=3.5)
+            mine = sorted((v["region"], k) for k, v in world_facades.index().items() if v["status"] == ortho.SAVED_STATUS)
+            self.assertEqual([r for r, _ in mine], [[1.0, 25.125, 3.5, 16.5], [33.667, 57.667, 3.5, 16.5]])
+            for (r, key), first_px in zip(mine, (0, 784)):
+                with Image.open(world_facades.image_path(key)) as im:
+                    self.assertEqual(im.size, (int(round((r[1] - r[0]) * 24)), 312))  # 24 px/m kept, 3.5 m cut
+                    self.assertLess(abs(int(np.asarray(im)[100, 2, 0]) - (first_px + 2) // 6), 4)
+            for bad in ("w32_0_roc0.jpg@30-31", "w32_0_roc0.jpg@0-20", "w32_0_roc0.jpg@50-70"):
+                with self.assertRaises(ValueError):
+                    ortho.save([bad])
+
 
 class RunStepTests(unittest.TestCase):
     """Upstream output is shown live, with the token and URLs redacted."""

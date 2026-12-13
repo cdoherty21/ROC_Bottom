@@ -745,13 +745,39 @@ def drop_earlier(snapshot, cid, building, wall_index):
         downloader.atomic_write(facades.root() / "index.json", json.dumps(records, indent=1).encode())
 
 
+def cut_span(jpeg, region, start, end):
+    """Keep only metres `start`-`end` along the ROC wall of a slice (a smaller slice, true size kept).
+
+    For a stretch the photo gets wrong (D&C: one glass bay washed out where upstream's pieces meet):
+    save the good stretches on either side and leave the bad one to the wall's own look.
+    """
+    import io
+    from PIL import Image
+    s0, s1, z0, z1 = region
+    if not (math.isfinite(start) and math.isfinite(end) and s0 - 1e-6 <= start < end <= s1 + 1e-6):
+        raise ValueError(f"@{start:g}-{end:g} must lie inside the slice's {s0:g}-{s1:g} m along the wall.")
+    if end - start < MIN_SLICE_M:
+        raise ValueError(f"@{start:g}-{end:g} is under {MIN_SLICE_M:g} m wide.")
+    with Image.open(io.BytesIO(jpeg)) as im:
+        ppm = im.width / (s1 - s0)
+        c0, c1 = int(round((start - s0) * ppm)), int(round((end - s0) * ppm))
+        kept = im.convert("RGB").crop((c0, 0, c1, im.height))
+    out = io.BytesIO()
+    kept.save(out, format="JPEG", quality=90)
+    return out.getvalue(), [round(s0 + c0 / ppm, 3), round(s0 + c1 / ppm, 3), z0, z1]
+
+
+SPAN = re.compile(r"^(?P<name>[^@]+)@(?P<a>-?\d+(?:\.\d+)?)-(?P<b>-?\d+(?:\.\d+)?)$")
+
+
 def save(files, source=None, above=None):
     """Store reviewed candidates in ROC's facade index at their true size (their region).
 
     Only for slices the owner has looked at. Each must belong to the active snapshot and
     to unchanged wall geometry; saving the same slice again replaces its earlier copy.
     `above` (metres) starts the slices that far above their bottom, for a strip of parked
-    cars or fences in front of the wall.
+    cars or fences in front of the wall. A name may end in @FROM-TO (metres along the ROC
+    wall) to save only that stretch; several stretches of one wall may be saved together.
     """
     import base64
     manifest = home() / "review" / "candidates.json"
@@ -761,9 +787,11 @@ def save(files, source=None, above=None):
     if not files:
         raise ValueError("Name the reviewed JPEG(s) to save, e.g. save w530960616_5_roc5.jpg")
     snapshot, rows = geometry()
-    saved = []
-    for name in files:
-        name = Path(name).name
+    saved, replaced = [], set()
+    for spec in files:
+        spec = Path(spec).name
+        m = SPAN.match(spec)
+        name, span = (m["name"], (float(m["a"]), float(m["b"]))) if m else (spec, None)
         rec = next((r for r in records if r.get("file") == name), None)
         if rec is None:
             raise ValueError(f"{name} is not in candidates.json; run report again.")
@@ -775,14 +803,19 @@ def save(files, source=None, above=None):
                 or building["base"] != rec["base"] or building["top"] != rec["top"]):
             raise ValueError(f"{name}: the wall changed since the report; run report again.")
         jpeg, region = (home() / "review" / name).read_bytes(), rec["region"]
+        if span is not None:
+            jpeg, region = cut_span(jpeg, region, *span)
         if above is not None:
             jpeg, region = cut_bottom(jpeg, region, above)
-        drop_earlier(snapshot, rec["chunk"], building, wi)
+        if (rec["chunk"], rec["building"], wi) not in replaced:  # once per wall in this call
+            drop_earlier(snapshot, rec["chunk"], building, wi)
+            replaced.add((rec["chunk"], rec["building"], wi))
         item = facades.save(snapshot, rec["chunk"], building, wi, base64.b64encode(jpeg).decode(),
                             (source or credit(rec)), region=region, status=SAVED_STATUS)
         rec["status"] = "saved after owner review"
         saved.append(item)
-        print(f"Saved {name}: {rec['building']} wall {wi}, {rec['covers']}"
+        print(f"Saved {spec}: {rec['building']} wall {wi}, "
+              + (f"{region[0]:.1f}-{region[1]:.1f} m along the wall" if span else rec['covers'])
               + (f", from {region[2]:.1f} m up (below it the wall keeps its look)" if above is not None else "") + ".")
     downloader.atomic_write(manifest, json.dumps(records, indent=2).encode())
     print("Reopen the game to see them; remove one from Studio's facade review if it looks wrong.")
@@ -792,7 +825,8 @@ def save(files, source=None, above=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("setup","scan","report","all","save"))
-    parser.add_argument("files", nargs="*", help="save: reviewed JPEG names from the review folder")
+    parser.add_argument("files", nargs="*", help="save: reviewed JPEG names from the review folder; "
+                        "NAME@FROM-TO saves only metres FROM-TO along the ROC wall")
     parser.add_argument("--source", help="save: your own source/credit text instead of the automatic one")
     parser.add_argument("--above", type=float, help="save: start the slice this many metres above the ground "
                         "(cuts parked cars or fences; below it the wall keeps its existing look)")

@@ -3,7 +3,7 @@
 import * as THREE from '/vendor/three.module.min.js';
 import {decodeHDR} from '/roc_hdr.js';
 import {EffectComposer, RenderPass, UnrealBloomPass, OutputPass, ShaderPass, GTAOPass, SMAAPass} from '/vendor/three_addons.js';
-import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, paintMask, lookKey, AUTO_LOOKS, CROWNS} from '/reference_looks.js';
+import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, paintMask, lookKey, AUTO_LOOKS, CROWNS, pierSpots} from '/reference_looks.js';
 import {makeCrown, updateCrowns} from '/landmarks3d.js';
 import {RECON, listReconstructions, loadReconstructions} from '/recon3d.js';
 import {isHouse, planHouse, buildHouses, blockFamily, storeysFor, roofColourFrom} from '/houses3d.js';
@@ -372,6 +372,7 @@ const LOBBY_FLOOR = new THREE.MeshStandardMaterial({map: WALK.map, roughness: 1,
 const COLUMN = new THREE.MeshStandardMaterial({color: 0xeeede8, roughness: .7});
 const columnGeo = new THREE.CylinderGeometry(.55, .3, 1, 4); columnGeo.rotateY(Math.PI / 4); columnGeo.translate(0, .5, 0);
 const pierGeo = new THREE.BoxGeometry(.9, 1, .75); pierGeo.translate(0, .5, 0); // stone pier between recessed shop windows
+const unitPierGeo = new THREE.BoxGeometry(1, 1, 1); unitPierGeo.translate(0, .5, 0); // full-height piers, scaled per instance
 const pierMaterials = new Map();
 const pierMaterial = c => { if (!pierMaterials.has(c)) pierMaterials.set(c, new THREE.MeshStandardMaterial({color: c, roughness: .8})); return pierMaterials.get(c); };
 // Offset every vertex of a ring inward by d metres (mitred, clamped at sharp corners); same length as the ring.
@@ -1001,7 +1002,14 @@ function buildChunk(id, features, d, streets) {
   Water.register(id, hydro);
   // Buildings: walls owned by the chunk containing each edge midpoint; roofs clipped to the chunk square.
   const walls = Object.fromEntries(STYLES.map(s => [s, new Builder()])), roofs = new Builder(), colliders = [...parkedSolid];
-  const soffits = new Builder(), lobbyFloors = new Builder(), columns = [], parapets = new Builder(), units = [];
+  const soffits = new Builder(), lobbyFloors = new Builder(), columns = [], parapets = new Builder(), units = [], piers = [];
+  // Stretches [from, to] (metres along the wall from a0) that a saved photo already covers on the wall a0-b0.
+  const photoSpans = (a0, b0, L) => (d.reviewed || []).filter(Boolean).flatMap(r => {
+    const A = [r.wall[0] + x0, r.wall[1] + y0], B = [r.wall[2] + x0, r.wall[3] + y0], [s0, s1] = Array.isArray(r.region) ? r.region : [0, L];
+    if (Math.hypot(A[0] - a0[0], A[1] - a0[1]) < 1 && Math.hypot(B[0] - b0[0], B[1] - b0[1]) < 1) return [[s0, s1]];
+    if (Math.hypot(A[0] - b0[0], A[1] - b0[1]) < 1 && Math.hypot(B[0] - a0[0], B[1] - a0[1]) < 1) return [[L - s1, L - s0]];
+    return [];
+  });
   let handMatched = 0;
   // Street detail (storefronts, awnings, signs, fire escapes) on walls that face a street, downtown only.
   const dress = !LOW && d.data ? new Dressing() : null, escapes = new Map();
@@ -1172,6 +1180,17 @@ function buildChunk(id, features, d, streets) {
               colliders.push({f, rings: [sq], box: bbox(sq), top: split, base});
             }
           }
+          const P = part.lo == null && !exported ? LOOKS[style]?.piers : null;
+          if (P) { // full-height 3D piers (D&C brick and glass): measured rhythm, none where a saved photo shows the wall
+            const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, angle = Math.atan2(uy, ux);
+            const sA = (P.anchor[0] - a[0]) * ux + (P.anchor[1] - a[1]) * uy;
+            for (const t of pierSpots(L, sA, P, photoSpans(a0, b0, L))) {
+              const cx = a[0] + ux * t + uy * P.depth / 2, cy = a[1] + uy * t - ux * P.depth / 2; // outward: (uy, -ux)
+              piers.push([cx, cy, angle, top, P.width, P.depth, P.color]);
+              const hw = P.width / 2, hd = P.depth / 2, sq = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([p, q]) => [cx + ux * p - uy * q, cy + uy * p + ux * q]);
+              colliders.push({f, rings: [sq], box: bbox(sq), top, base});
+            }
+          }
         }
         run += L;
       }
@@ -1240,6 +1259,17 @@ function buildChunk(id, features, d, streets) {
     list.forEach(([x, y, angle, top], i) => {
       const g = groundAt(x, y) - .3, h = top - g;
       m.compose(new THREE.Vector3(x, g, -y), q.setFromAxisAngle(up, angle), new THREE.Vector3(1, h, 1)); mesh.setMatrixAt(i, m);
+    });
+    mesh.castShadow = !LOW; mesh.receiveShadow = true; mesh.computeBoundingSphere(); group.add(mesh);
+  }
+  // Full-height piers (looks with `piers`), one instanced mesh per colour; a handful per building.
+  const pierSets = new Map();
+  for (const p of piers) { if (!pierSets.has(p[6])) pierSets.set(p[6], []); pierSets.get(p[6]).push(p); }
+  for (const [color, list] of pierSets) {
+    const mesh = new THREE.InstancedMesh(unitPierGeo, pierMaterial(color), list.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    list.forEach(([x, y, angle, top, w, dep], i) => {
+      const g = groundAt(x, y) - .3;
+      m.compose(new THREE.Vector3(x, g, -y), q.setFromAxisAngle(up, angle), new THREE.Vector3(w, top - g, dep)); mesh.setMatrixAt(i, m);
     });
     mesh.castShadow = !LOW; mesh.receiveShadow = true; mesh.computeBoundingSphere(); group.add(mesh);
   }

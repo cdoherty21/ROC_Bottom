@@ -393,15 +393,10 @@ export const LOOKS = {
   auto_concrete_bands: {
     label: 'Generic light precast with ribbon windows (placeholder)', bay: [3.0, 3.6], roughness: .85, res: 512,
     paint(g, r) { g.fillStyle = '#cfccc4'; g.fillRect(0, 0, 128, 128); noise(g, r, 400, .04); glass(g, 0, 34, 128, 54, '#6c7a82', '#36444c', '#202a30'); g.fillStyle = '#a7a49c'; g.fillRect(0, 34, 128, 2); g.fillRect(63, 34, 2, 54); }},
-  // Democrat & Chronicle, 245 E Main St (osm-way-530960616): its long north wall carries a Mapillary photo
-  // slice from 3.5 m up (Orthofacade, saved with --above 3.5 to leave out the parked cars in front). The
-  // ground floor below it is brick in the photo's pier colour (median of the piers, about #6c4e3d) under a
-  // light precast sill; base.h must stay 3.5 so the brick meets the photo's bottom edge. The body is still
-  // the generic precast placeholder on the walls without a photo (the real building is brick piers and glass).
-  dc_concrete_bands: {
-    label: 'Democrat & Chronicle: light precast, ribbon windows, brick ground floor (placeholder body)', bay: [3.0, 3.6], roughness: .85, res: 512,
-    base: {style: 'dc_brick_base', h: 3.5},
-    paint(g, r, i, j) { LOOKS.auto_concrete_bands.paint(g, r, i, j); }},
+  // Democrat & Chronicle, 245 E Main St (osm-way-530960616): its long north wall carries Mapillary photo slices
+  // from 3.5 m up (Orthofacade, saved with --above 3.5 to leave out the parked cars in front). The ground floor
+  // below is brick in the photo's pier colour (median of the piers, about #6c4e3d) under a light precast sill;
+  // dc_pier_glass's base.h must stay 3.5 so the brick meets the photos' bottom edge.
   dc_brick_base: {
     label: 'Democrat & Chronicle ground floor: brown-red brick, precast sill (estimated from the photo slice)', bay: [3.6, 3.5], roughness: .9, blinds: false, res: 512,
     paint(g, r) {
@@ -409,6 +404,35 @@ export const LOOKS = {
       g.fillStyle = '#b5ada0'; g.fillRect(0, 0, 128, 9); noise(g, r, 60, .05);                    // precast sill under the glazing
       g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(0, 9, 128, 2);
       g.fillStyle = 'rgba(25,15,10,.28)'; g.fillRect(0, 116, 128, 12);                             // darker plinth course
+    }},
+  // D&C brick and glass, measured on the north-wall photo slice (24 px/m): brick piers 1.0-1.3 m wide (1.1 typical)
+  // every 7.42 m on average (7.0-7.6), aluminium curtain wall between them with panes about 1.24 m wide.
+  // Piers are real 3D boxes (all quality levels, one instanced mesh); their depth (0.4 m proud of the glass) and
+  // flat colour (median of the photo's piers) are ESTIMATES, and on the walls without a photo the pier rhythm
+  // simply continues from the measured north wall (floor layout and mullions are measured, see the paint).
+  // `anchor` is the centre of the measured bay between the piers at 25.9 and 32.9 m along the north wall,
+  // in world metres; piers stand every `every` metres either side of it along each wall, plus one at each corner.
+  dc_pier_glass: {
+    label: 'Democrat & Chronicle: brick piers and aluminium curtain wall (measured on the north-wall photo)', bay: [3.2, 13.0], roughness: .3, metalness: .2, res: 512, blinds: false,
+    base: {style: 'dc_brick_base', h: 3.5},
+    // Pier colour: the photo's median (#6c4e3d) rendered about 15% darker than the photo's own piers in game
+    // (flat material vs photographed light), so it is lifted to #7e5a46 to match them on screen.
+    piers: {every: 7.42, width: 1.1, depth: .4, color: '#7e5a46', anchor: [-789.54, 484.66]},
+    // One bay = the whole curtain wall from the 3.5 m brick base to the 16.5 m roof (13 m), measured on a
+    // photo bay (row profile): 3.5-6.5 green-grey glazing, 6.5-6.7 shadow, 6.7-8.5 beige spandrel,
+    // 8.5-9.3 grey transom, 9.3-11.3 dark glazing, 11.3-16.5 sky-reflecting glazing. Mullions every 1.6 m.
+    paint(g, r) {
+      const y = h => (16.5 - h) * 128 / 13;                                          // height above ground -> px
+      glass(g, 0, 0, 128, y(11.3), '#b4c6cc', '#9cb0b8', '#7f949e');                // sky-reflecting upper glazing
+      glass(g, 0, y(11.3), 128, y(9.3) - y(11.3), '#4b524d', '#3c423e', '#2f3431'); // dark glazing, interior visible
+      g.fillStyle = '#8c8780'; g.fillRect(0, y(9.3), 128, y(8.5) - y(9.3));          // transom
+      g.fillStyle = '#c5b9a6'; g.fillRect(0, y(8.5), 128, y(6.7) - y(8.5));          // spandrel
+      noise(g, r, 80, .04);
+      g.fillStyle = '#201c18'; g.fillRect(0, y(6.7), 128, y(6.5) - y(6.7));          // shadow under the spandrel
+      glass(g, 0, y(6.5), 128, 128 - y(6.5), '#6d786a', '#5d675a', '#475046');      // lower glazing
+      g.fillStyle = '#c9ccca';
+      for (const x of [0, 64]) { g.fillRect(x, 0, 2, y(8.5)); g.fillRect(x, y(6.5), 2, 128 - y(6.5)); } // mullions
+      for (const h of [13.6, 4.9]) g.fillRect(0, y(h), 128, 1.5);                    // transoms
     }},
   auto_glass_blue: {
     label: 'Generic blue-grey curtain wall (placeholder)', bay: [3.0, 3.8], roughness: .25, metalness: .3, res: 512, blinds: .15,
@@ -442,6 +466,17 @@ export const LOOKS = {
     label: 'Generic stone cornice (placeholder)', bay: [3.6, 1.4], roughness: .85, blinds: false, res: 512,
     paint(g, r) { g.fillStyle = '#d8ccb1'; g.fillRect(0, 0, 128, 128); noise(g, r, 300, .05); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, 40, 128, 6); for (let x = 2; x < 128; x += 12) g.fillRect(x, 52, 6, 16); }},
 };
+
+// Positions (metres along a wall of length L, from its first corner) of a look's 3D piers: every `every` metres
+// either side of `sA` (where the anchor bay's centre projects onto this wall), one at each corner unless a pier is
+// already near it, and none where a saved photo region [from, to] already shows the wall (the photo has its piers).
+export function pierSpots(L, sA, piers, photos = []) {
+  const {every, width} = piers, half = width / 2, spots = [];
+  if (!(L > width) || !(every > width)) return spots;
+  for (let s = sA + every / 2 + Math.ceil((half - sA - every / 2) / every) * every; s <= L - half + 1e-6; s += every) spots.push(s);
+  for (const s of [half, L - half]) if (!spots.some(t => Math.abs(t - s) < every / 3)) spots.push(s);
+  return spots.filter(s => !photos.some(([p0, p1]) => Math.min(p1, s + half) - Math.max(p0, s - half) > .05)).sort((a, b) => a - b);
+}
 
 // Downtown variety for buildings without a matched look (see auto_* above).
 export const AUTO_LOOKS = {
