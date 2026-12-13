@@ -467,12 +467,19 @@ export const LOOKS = {
     paint(g, r) { g.fillStyle = '#d8ccb1'; g.fillRect(0, 0, 128, 128); noise(g, r, 300, .05); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, 40, 128, 6); for (let x = 2; x < 128; x += 12) g.fillRect(x, 52, 6, 16); }},
 };
 
-// Positions (metres along a wall of length L, from its first corner) of a look's 3D piers: every `every` metres
-// either side of `sA` (where the anchor bay's centre projects onto this wall), one at each corner unless a pier is
-// already near it, and none where a saved photo region [from, to] already shows the wall (the photo has its piers).
+// Positions (metres along a wall of length L, from its first corner) of a look's 3D piers, none where a saved photo
+// region [from, to] already shows the wall (the photo has its piers). A wall with a photo keeps the photo's measured
+// rhythm: every `every` metres either side of `sA` (where the anchor bay's centre projects onto this wall), plus a
+// corner pier unless one is already near it. A wall with no photo has no measured rhythm (estimate): its piers stand
+// at both corners and evenly between them, the bays as near `every` wide as fits, so no two piers bunch at a corner.
 export function pierSpots(L, sA, piers, photos = []) {
   const {every, width} = piers, half = width / 2, spots = [];
   if (!(L > width) || !(every > width)) return spots;
+  if (!photos.length) {
+    const n = Math.max(1, Math.round((L - width) / every));
+    for (let k = 0; k <= n; k++) spots.push(half + (L - width) * k / n);
+    return spots;
+  }
   for (let s = sA + every / 2 + Math.ceil((half - sA - every / 2) / every) * every; s <= L - half + 1e-6; s += every) spots.push(s);
   for (const s of [half, L - half]) if (!spots.some(t => Math.abs(t - s) < every / 3)) spots.push(s);
   return spots.filter(s => !photos.some(([p0, p1]) => Math.min(p1, s + half) - Math.max(p0, s - half) > .05)).sort((a, b) => a - b);

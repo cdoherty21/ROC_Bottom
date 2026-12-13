@@ -1003,6 +1003,13 @@ function buildChunk(id, features, d, streets) {
   // Buildings: walls owned by the chunk containing each edge midpoint; roofs clipped to the chunk square.
   const walls = Object.fromEntries(STYLES.map(s => [s, new Builder()])), roofs = new Builder(), colliders = [...parkedSolid];
   const soffits = new Builder(), lobbyFloors = new Builder(), columns = [], parapets = new Builder(), units = [], piers = [];
+  // A wall another building's outline runs along (a party wall): nobody sees it, so it gets no 3D piers.
+  let outlines = null;
+  const partyWall = (f, a0, b0) => {
+    outlines ??= features.filter(g => g.kind === 'building' && g.points?.length >= 3).map(g => ({g, r: g.points, b: bbox(g.points)}));
+    return [.25, .5, .75].every(t => { const x = a0[0] + (b0[0] - a0[0]) * t, y = a0[1] + (b0[1] - a0[1]) * t;
+      return outlines.some(o => o.g !== f && x > o.b[0] - .6 && x < o.b[2] + .6 && y > o.b[1] - .6 && y < o.b[3] + .6 && ringDistance(x, y, o.r) < .6); });
+  };
   // Stretches [from, to] (metres along the wall from a0) that a saved photo already covers on the wall a0-b0.
   const photoSpans = (a0, b0, L) => (d.reviewed || []).filter(Boolean).flatMap(r => {
     const A = [r.wall[0] + x0, r.wall[1] + y0], B = [r.wall[2] + x0, r.wall[3] + y0], [s0, s1] = Array.isArray(r.region) ? r.region : [0, L];
@@ -1180,7 +1187,7 @@ function buildChunk(id, features, d, streets) {
               colliders.push({f, rings: [sq], box: bbox(sq), top: split, base});
             }
           }
-          const P = part.lo == null && !exported ? LOOKS[style]?.piers : null;
+          const P = part.lo == null && !exported && LOOKS[style]?.piers && !partyWall(f, a0, b0) ? LOOKS[style].piers : null;
           if (P) { // full-height 3D piers (D&C brick and glass): measured rhythm, none where a saved photo shows the wall
             const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, angle = Math.atan2(uy, ux);
             const sA = (P.anchor[0] - a[0]) * ux + (P.anchor[1] - a[1]) * uy;

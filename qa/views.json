@@ -73,7 +73,61 @@
    ],
    "quality": "low"
   },
-  "dc-building-north": {
+  "dc-building-west": {
+   "note": "West of the Democrat & Chronicle building (osm-way-530960616 wall 0, 38 m), looking east: estimated brick-and-glass look and 3D piers. Walls 1 and 3 are party walls against osm-way-293094659 and are not visible.",
+   "x": -830.7,
+   "y": 452.9,
+   "h": 1.65,
+   "yaw": 286,
+   "pitch": 6,
+   "fov": 75,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "dc-building-east": {
+   "note": "East of the Democrat & Chronicle building (osm-way-530960616 wall 4, 29 m), looking west: estimated brick-and-glass look and 3D piers.",
+   "x": -740.0,
+   "y": 483.8,
+   "h": 1.65,
+   "yaw": 106,
+   "pitch": 6,
+   "fov": 75,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "dc-building-ne-corner": {
+   "note": "North-east corner of the Democrat & Chronicle building, looking south-west: north photo wall meets the estimated east wall (band heights must run on round the corner).",
+   "x": -744.8,
+   "y": 517.7,
+   "h": 1.65,
+   "yaw": 146,
+   "pitch": 10,
+   "fov": 75,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+ "dc-building-north": {
    "note": "North of the Democrat & Chronicle building's long north wall (osm-way-530960616 wall 5), looking south: checks the Orthofacade photo slice's place and scale.",
    "x": -795.0,
    "y": 501.8,

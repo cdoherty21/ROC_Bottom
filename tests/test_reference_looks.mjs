@@ -36,6 +36,7 @@ console.log('Reference look table checks passed');
   assert.ok(!/brick/.test('dc_pier_glass') && /glass/.test('dc_pier_glass'), 'no fire escapes or storefront awnings on the curtain wall');
   assert.ok(near(pierSpots(59.8, 29.4, P, [[1, 25.14], [33.66, 57.68]]), [25.69, 33.11, 59.25]), pierSpots(59.8, 29.4, P, [[1, 25.14], [33.66, 57.68]]).join());
   const plain = pierSpots(30, 0, P);
-  assert.ok(near(plain, [0.55, 3.71, 11.13, 18.55, 25.97, 29.45]), plain.join());
+  assert.ok(near(plain, [0.55, 7.775, 15, 22.225, 29.45]), plain.join()); // no photo: corners and even bays, none bunched
+  for (let i = 1; i < plain.length; i++) assert.ok(plain[i] - plain[i - 1] > P.every * .75, 'piers bunch together');
   assert.deepEqual(pierSpots(1, 0, P), []);
 }
