@@ -6,14 +6,14 @@ export function createReviewControls(canvas, render, setView, swapMotion, swapCa
   let view=null,drag=null,recorder=null,videoTrack=null,clipCanvas=null,clipContext=null,lastVideoFrame=0,stopTimer=0,timeTimer=0,flying=true,third=false;
   const panel=document.createElement('section');
   panel.id='review-bar';panel.className='review-bar';panel.setAttribute('aria-label','Live editor controls');
-  panel.innerHTML='<div class="review-row"><a href="/studio">‹ Back to map</a><span class="review-mode">EDITOR · GOD MODE</span><span class="review-actions"><button id="review-camera" disabled title="Switch cameras (V)">First person</button><button id="review-motion" disabled title="Switch movement (F6)">Fly</button><button id="review-shot" disabled>Copy screenshot</button><button id="review-clip" disabled>Record clip</button></span></div><span id="review-status" role="status">Loading scene…</span>';
+  panel.innerHTML='<div class="review-row"><a href="/studio">‹ Back to map</a><span class="review-mode">GOD MODE</span><span class="review-actions"><button id="review-camera" disabled title="Switch cameras (V)">First person</button><button id="review-motion" disabled title="Switch modes (F6)">Switch to Game Mode</button><button id="review-shot" disabled>Copy screenshot</button><button id="review-clip" disabled>Record clip</button></span></div><span id="review-status" role="status">Loading scene…</span>';
   const style=document.createElement('style');
-  style.textContent=`.roc-live-review [id^=ow-],.roc-live-review #toast,.roc-live-review #target,.roc-live-review #prompt{display:none!important}.review-bar{position:fixed;z-index:40;top:12px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);padding:9px 11px;background:#101a21ed;border:1px solid #405058;border-radius:9px;color:#dce8e5;font:600 12px system-ui;box-shadow:0 5px 18px #0006}.review-row,.review-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.review-row a{color:#c9ee87;text-decoration:none;padding:5px 2px}.review-mode{font-size:9px;letter-spacing:.12em;padding:5px 6px;color:#b2c1c5;border-right:1px solid #405058}.review-bar button{font:inherit;color:#eef4f0;background:#283940;border:1px solid #526970;border-radius:5px;padding:6px 8px;cursor:pointer}.review-bar button:hover{background:#3a4e54}.review-bar button:disabled{opacity:.47;cursor:wait}.review-bar #review-clip[data-recording]{color:#ffcdc3;border-color:#d6715f}#review-status{display:block;margin:5px 2px 0;color:#b9cbd0;font-size:10px}`;
+  style.textContent=`.roc-live-review [id^=ow-],.roc-live-review #toast,.roc-live-review #target,.roc-live-review #prompt{display:none!important}.review-bar{position:fixed;z-index:40;top:12px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);padding:9px 11px;background:#101a21ed;border:1px solid #405058;border-radius:9px;color:#dce8e5;font:600 12px system-ui;box-shadow:0 5px 18px #0006}.review-row,.review-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.review-row a{color:#c9ee87;text-decoration:none;padding:5px 2px}.review-mode{font-size:9px;letter-spacing:.12em;padding:5px 6px;color:#b2c1c5;border-right:1px solid #405058}.review-bar button{font:inherit;color:#eef4f0;background:#283940;border:1px solid #526970;border-radius:5px;padding:6px 8px;cursor:pointer}#review-motion{background:#c9ee87;color:#111a20}#review-motion:hover{background:#deffab}.review-bar button:hover{background:#3a4e54}.review-bar button:disabled{opacity:.47;cursor:wait}.review-bar #review-clip[data-recording]{color:#ffcdc3;border-color:#d6715f}#review-status{display:block;margin:5px 2px 0;color:#b9cbd0;font-size:10px}`;
   document.head.append(style);document.body.append(panel);
   const shot=panel.querySelector('#review-shot'),clip=panel.querySelector('#review-clip'),status=panel.querySelector('#review-status');
   const camera=panel.querySelector('#review-camera'),motion=panel.querySelector('#review-motion');
   const say=text=>{status.textContent=text;};
-  const help=()=>flying?'Click to look · WASD fly · E/Q up/down · Shift boost · Esc releases mouse':'Normal movement and driving · V switches view · F6 returns to flight';
+  const help=()=>flying?'WASD fly · E/Q up/down · J at teal doors · F6 for Game Mode · Esc releases mouse':'WASD move · J at teal doors · V switches view · F6 for God Mode';
   const captureStamp=()=>new Date().toISOString().slice(0,19).replace(/[T:]/g,'-');
   const download=(blob,extension)=>{
     const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='ROC Bottom - '+captureStamp()+'.'+extension;
@@ -77,7 +77,9 @@ export function createReviewControls(canvas, render, setView, swapMotion, swapCa
     if(!view)return;
     const next=swapMotion(!flying,view,third);
     if(!next){say(flying?'No clear ground here. Fly closer to a street and try again.':'Exit the vehicle before changing to flight.');return;}
-    flying=!flying;view=next;held.clear();motion.textContent=flying?'Fly':'Play';motion.setAttribute('aria-pressed',String(!flying));
+    flying=!flying;view=next;held.clear();motion.textContent=flying?'Switch to Game Mode':'Switch to God Mode';
+    panel.querySelector('.review-mode').textContent=flying?'GOD MODE':'GAME MODE';
+    motion.blur();
     if(flying)setView(view,third);say(help());
   }
   camera.addEventListener('click',changeCamera);motion.addEventListener('click',changeMotion);
@@ -118,6 +120,7 @@ export function createReviewControls(canvas, render, setView, swapMotion, swapCa
   addEventListener('pointerup',stopDrag);addEventListener('pointercancel',stopDrag);
   canvas.style.touchAction='none';
   return {
+    clearMotion(){held.clear();stopDrag();},
     get flying(){return flying;},
     frame(now){
       if(clipContext&&now-lastVideoFrame>=1000/24){

@@ -9,7 +9,9 @@ ROC Studio opens to a read-only map. Pan and zoom, then click a mapped location 
 latest local browser build at that location. The editor opens in first-person flight with God Mode
 and does not overwrite the game's save. Click to look, use WASD to fly, E/Q to climb/descend, Shift
 to boost and Esc to release the mouse. Press **V** to change camera and **F6** to switch between
-flight and normal play. Use **Copy screenshot** (P) to paste a clean PNG into an agent
+flight and normal play, or use the green mode switch in the toolbar. In either mode, approach
+a teal door from outside at street level and press **J** when prompted. Use WASD inside and
+press **J** at the lobby or **Esc** anywhere to return outside. Use **Copy screenshot** (P) to paste a clean PNG into an agent
 chat, or **Record clip** (R) to save up to 15 seconds of scene video. Press R again or click Stop to
 finish early. Copy the page URL when a report needs the original map location. Unbuilt locations
 are labelled as unavailable rather than silently sending you to Liberty Pole. Build and asset

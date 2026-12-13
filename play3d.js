@@ -1737,6 +1737,7 @@ function reviewFrame(now,dt){
     WEATHER?.tick(dt);
     if(CLOCK){CLOCK.tick(dt);if(CLOCK.running&&(skyT-=dt)<=0){skyT=2;WEATHER?.setSky(skyAt(CLOCK.hour));}}
     if(!renderer.shadowMap.autoUpdate&&now-lastShadow>150){renderer.shadowMap.needsUpdate=true;lastShadow=now;}
+    rooms.street(now,me,chunks,!SHELL?.paused && !OW?.driving && (reviewControls.flying || me.grounded));
     tickStreet();placeCamera();
     LIFE?.tick(dt);
     OW?.postUpdate(Math.min(dt,.1));
@@ -1746,11 +1747,11 @@ function reviewFrame(now,dt){
   requestAnimationFrame(loop);
 }
 const rooms = interiors(THREE, scene, renderer, canvas, insideRing,
-  (x,y) => !colliderHit(x,y,walkGroundAt(x,y)), walkGroundAt, () => {keys.clear(); tapped.clear();});
+  (x,y) => !colliderHit(x,y,walkGroundAt(x,y)), walkGroundAt, () => {keys.clear(); tapped.clear(); reviewControls?.clearMotion();});
 function loop(now) {
   const dt = Math.min(0.25, (now - last) / 1000); last = now;
+  if (rooms.draw(dt)) { reviewControls?.frame(now); requestAnimationFrame(loop); return; }
   if(REVIEW){reviewFrame(now,dt);return;}
-  if (rooms.draw(dt)) { requestAnimationFrame(loop); return; }
   const start = TRAVEL ? [TRAVEL.x, TRAVEL.y] : SAVE ? [SAVE.player.x, SAVE.player.y] : spawnPoint;
   if (stream) { stream.tick(me.ready ? me.x : start[0], me.ready ? me.y : start[1]); syncChunks(); }
   if (TRAVEL) travelTick(dt);
