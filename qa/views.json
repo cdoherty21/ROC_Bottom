@@ -109,6 +109,42 @@
    ],
    "quality": "low"
   },
+  "skyline-midtown-aerial": {
+   "note": "Drone-height view (70 m) from the north over Main St toward Xerox Tower, Legacy Tower and The Metropolitan; matches the opening of the owner's drone tour reference (local only).",
+   "x": -740,
+   "y": 560,
+   "h": 70,
+   "yaw": 200,
+   "pitch": -8,
+   "fov": 70,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "five-star-aerial": {
+   "note": "Drone-height view (45 m) 110 m north of Five Star Bank Plaza, looking south at its north face.",
+   "x": -514,
+   "y": 335,
+   "h": 45,
+   "yaw": 180,
+   "pitch": 0,
+   "fov": 65,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
   "liberty-pole-plaza-overview": {
    "note": "Raised view (8 m) over the plaza from the south-east to judge the pavement levels and grades as a whole.",
    "x": -686,

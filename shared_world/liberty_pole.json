@@ -353,9 +353,9 @@
    "evidence": {"north": "reference view", "others": "guess"}
   },
   "osm-way-108282592": {
-   "look": "mint_glass",
+   "look": "fivestar_grid",
    "export_style": "glass",
-   "evidence": {"north": "reference view (far)", "others": "guess"}
+   "evidence": {"all": "painted from drone tour footage (third-party, local reference only, Dec 13, 2026): white spandrel bands and mullions on near-black glass, dark top band; spacing counted by eye, colours estimated"}
   },
   "osm-way-1341562526": {
    "look": "glass_podium",

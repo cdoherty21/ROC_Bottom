@@ -41,3 +41,22 @@ docs/REFERENCE_LOOKS.md, *Landmark crowns*. All sizes are estimated by eye.
 **Correction (December 8, 2026):** Legacy Tower *is* the former Bausch & Lomb Place (the stepped tower with the glass
 pyramid). The white ribbed tower that is lit teal at night is The Metropolitan (former Chase Tower). The first pass put the
 ribs on Legacy Tower by mistake; they are now on `osm-way-108280728`.
+
+## Drone videos (December 13, 2026)
+
+The owner added three aerial videos to the project folder (`Rochester Drone Tour.mp4`, `Kodak Building Drone Vid.mp4`,
+`Downtown Roc at Night Drone Vid.mp4`; kept local, `*.mp4` is excluded from git). They carry third-party channel
+watermarks, so the same rule applies as for the photos above: **visual reference only**. Their pixels never go into
+textures, builds, Orthofacade or RealityScan, and nothing cut from them is committed. Frames pulled for study live in
+`data/world/drone-reference/` (local). Orthofacade could not use them anyway: it needs posed 360° panoramas, and these
+re-encodes have no GPS or camera poses.
+
+| Building | What the footage showed | Change |
+|---|---|---|
+| Five Star Bank Plaza (`osm-way-108282592`) | White spandrel bands and mullions over near-black glass, dark glazed top storey, antenna mast | New `fivestar_grid` look (was pale mint glass, a guess); sign not reproduced |
+| Legacy Tower (`osm-way-108356306`) | Rose-grey granite (sunlit median about `#b39f9e`), dark punched windows | `legacy_granite` recoloured (was tan) |
+| The Metropolitan (`osm-way-108280728`) | Ribs are speckled light-grey granite (about `#cdcbc7`), bronze-grey glass | `white_ribs` greyer and speckled |
+| Blue Cross Arena (`osm-way-108282606`) | Dark green glass between vertical fins on Broad St; brick corner towers; pale curved roof | New `arena_glass` look (towers and roof bowl not modelled) |
+
+Ideas not done yet: the arena's brick towers and roof bowl, rooftop HVAC and membrane detail seen from the air, night
+façade lighting from the night video (which tower is lit which colour was not confirmed).

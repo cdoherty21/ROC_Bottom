@@ -319,24 +319,57 @@ export const LOOKS = {
       if ((i + j) % 3 === 0) glass(g, 46, 40, 36, 44, '#7a7c76', '#3f4442', '#2a2e2e');
     }},
 
+  // Five Star Bank Plaza, 100 Chestnut St: painted from the drone tour (Dec 13, 2026, local reference only).
+  // White horizontal spandrel bands about a quarter of each floor, thin white mullions about 1.5 m apart,
+  // near-black glass, and a dark glazed top storey band (the real sign is not reproduced). Spacing estimated
+  // by counting windows in the footage; colours are painted albedo, not measured reflectance.
+  fivestar_grid: {
+    label: 'Five Star Bank Plaza: white spandrel bands and mullions over near-black glass', bay: [1.5, 3.7], roughness: .45, metalness: .15, blinds: .1,
+    top: {style: 'fivestar_top', h: 5.5},
+    paint(g, r) {
+      glass(g, 0, 0, 128, 128, '#55545b', '#2c2b30', '#18171b');
+      g.fillStyle = '#e6e4de'; g.fillRect(0, 88, 128, 40); noise(g, r, 120, .03);              // spandrel band (about 30% of a floor)
+      g.fillStyle = '#dedcd6'; g.fillRect(0, 0, 13, 88); g.fillRect(115, 0, 13, 88);           // mullion (split across the bay edge)
+      g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(14, 0, 100, 3);                               // shadow under the band
+    }},
+  fivestar_top: {
+    label: 'Five Star Bank Plaza: dark glazed top storey band', bay: [1.5, 5.5], roughness: .3, metalness: .3, blinds: false,
+    paint(g) {
+      glass(g, 0, 0, 128, 128, '#2a3038', '#151a20', '#0b0e12');
+      g.fillStyle = '#2e2e30'; g.fillRect(0, 0, 10, 128); g.fillStyle = '#d6d4ce'; g.fillRect(0, 120, 128, 8);
+    }},
+
+  // Blue Cross Arena at the War Memorial, 100 Exchange Blvd: painted from the drone tour (Dec 13, 2026, local
+  // reference only). Its Broad St side is dark green glass between close vertical green-grey fins; the red-brick
+  // corner towers and the curved pale roof bowl are NOT modelled yet (one look covers every wall). Estimated.
+  arena_glass: {
+    label: 'Blue Cross Arena: dark green glass curtain wall with vertical fins (corner brick towers not modelled)', bay: [1.8, 4.0], roughness: .3, metalness: .3, blinds: false,
+    paint(g, r) {
+      glass(g, 0, 0, 128, 128, '#4d6a62', '#2a3d38', '#17221f');
+      g.fillStyle = '#7d8f88'; g.fillRect(0, 0, 12, 128);                                       // vertical fin
+      g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(12, 0, 6, 128);                                // fin shadow
+      g.fillStyle = '#5f706a'; g.fillRect(0, 124, 128, 4);                                      // floor transom
+    }},
+
   // ---- Skyline landmarks painted by eye from the owner's reference photos (Dec 8, 2026; photos local only,
   // docs/REFERENCE_PHOTOS.md). Original paintings, not photographic; window counts are approximate.
   white_ribs: {
     label: 'The Metropolitan (former Chase Tower): close-set white vertical ribs with dark glass slots', bay: [1.7, 3.7], roughness: .6, blinds: .08,
     paint(g, r) {
-      g.fillStyle = '#ecebe6'; g.fillRect(0, 0, 128, 128); noise(g, r, 250, .03);
-      glass(g, 46, 0, 36, 128, '#4d5862', '#262e35', '#151a1e');                 // glazing slot between ribs
+      g.fillStyle = '#d3d1cc'; g.fillRect(0, 0, 128, 128); noise(g, r, 900, .06);          // speckled grey granite ribs (drone close-up, #cdcbc7)
+      glass(g, 46, 0, 36, 128, '#5c605f', '#3a3e3e', '#222525');                 // bronze-grey glazing slot between ribs
       g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(40, 0, 6, 128); g.fillRect(82, 0, 3, 128); // rib shadows
       g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(8, 0, 4, 128);           // rib highlight
       g.fillStyle = '#20262b'; g.fillRect(46, 104, 36, 24);                       // spandrel
     }},
   legacy_granite: {
-    label: 'Legacy Tower (former Bausch & Lomb Place): warm tan granite piers, paired grey-blue windows', bay: [3.0, 3.7], roughness: .6, metalness: .1, blinds: .15,
+    label: 'Legacy Tower (former Bausch & Lomb Place): rose-grey granite, deep punched windows', bay: [3.0, 3.7], roughness: .6, metalness: .1, blinds: .15,
+    // Colours re-measured on the drone tour (Dec 13, 2026, local reference only): sunlit granite #b39f9e, windows near-black.
     paint(g, r) {
-      g.fillStyle = '#b39a84'; g.fillRect(0, 0, 128, 128); noise(g, r, 220, .035);
-      glass(g, 16, 14, 44, 86, '#8b9aa6', '#46535d', '#232b31'); glass(g, 68, 14, 44, 86, '#8b9aa6', '#46535d', '#232b31');
-      g.fillStyle = '#9c8471'; g.fillRect(60, 14, 8, 86); g.fillRect(0, 104, 128, 6);           // mullion pier, spandrel line
-      g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(0, 0, 10, 128);
+      g.fillStyle = '#b39f9e'; g.fillRect(0, 0, 128, 128); noise(g, r, 220, .035);
+      glass(g, 16, 14, 44, 86, '#6c7178', '#33373c', '#1b1d20'); glass(g, 68, 14, 44, 86, '#6c7178', '#33373c', '#1b1d20');
+      g.fillStyle = '#a28d8c'; g.fillRect(60, 14, 8, 86); g.fillRect(0, 104, 128, 6);           // mullion pier, spandrel line
+      g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(16, 14, 96, 4);                                 // window head shadow (deep reveals)
     }},
   bronze_glass: {
     label: 'First Federal Plaza: dark bronze reflective glass, fine mullions', bay: [1.5, 3.6], roughness: .25, metalness: .35, blinds: .05,
@@ -466,7 +499,8 @@ export const BUILDINGS = {
   'osm-way-293094659': 'grey_punched',   // Windstream, low light building with dark windows at the right edge (approximate)
   'osm-way-555398506': 'colonial_brick', // Monroe County Savings Bank colonial (cupola, clock gable) at E Main and Liberty Pole Plaza
   'osm-way-555364131': 'temple_tower',   // Temple Building, 14 Franklin St (brick tower behind the savings bank; painted, approximate)
-  'osm-way-108282592': 'mint_glass',     // Five Star Bank Plaza (pale glass tower right of One East Avenue)
+  'osm-way-108282606': 'arena_glass',    // Blue Cross Arena (green glass and fins on Broad St; drone tour Dec 13, 2026)
+  'osm-way-108282592': 'fivestar_grid',  // Five Star Bank Plaza (white grid on dark glass; drone tour Dec 13, 2026)
   'osm-way-531178945': 'brewery_limestone', // Genesee Brew House, 25 Cataract St: brewery-style stone, own facade NOT verified (no open photo)
   'osm-way-531178941': 'brewery_stucco',    // Genesee Brewery plant, 445 St Paul St (cream walls seen from the Pont de Rennes, 2010 photos)
   // From the owner's reference photos (Dec 8, 2026): painted by eye, approximate.
