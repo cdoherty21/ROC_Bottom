@@ -70,6 +70,7 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/junctions3d.js":("junctions3d.js","application/javascript; charset=utf-8"),
           "/world_sim.js":("world_sim.js","application/javascript; charset=utf-8"),
           "/shops.js":("shops.js","application/javascript; charset=utf-8"),
+          "/interiors.js":("interiors.js","application/javascript; charset=utf-8"),
           "/jobs.js":("jobs.js","application/javascript; charset=utf-8"),
           "/wardrobe.js":("wardrobe.js","application/javascript; charset=utf-8"),
           "/humanoid.js":("humanoid.js","application/javascript; charset=utf-8"),
@@ -90,6 +91,7 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/shared_search.js":("shared_search.js","application/javascript; charset=utf-8"),
           "/browser_panel.js":("browser_panel.js","application/javascript; charset=utf-8")}
 
+INTERIOR_LOCK = threading.Lock()
 BUILDING_LOCK = threading.Lock()
 BUILDING_CACHE = {}
 
@@ -410,6 +412,18 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_data(image.read_bytes(),mime="image/jpeg") if image else self.send_data({"error":"No aerial photo for this chunk"},404)
             if path == "/world.js":
                 return self.send_data((ROOT/"world.js").read_bytes(), mime="application/javascript; charset=utf-8")
+            if path == "/api/interiors":
+                path_file = ROOT / "data/interiors/play.json"
+                # This request runs on its own thread. Keep the street playable offline.
+                with INTERIOR_LOCK:
+                    if not path_file.is_file():
+                        try:
+                            import world_interiors
+                            world_interiors.main()
+                        except Exception as exc:
+                            self.log_error("Interior generation failed: %s", exc)
+                            return self.send_data([], 503)
+                return self.send_data(path_file.read_bytes())
             if path == "/api/snapshot":
                 query=parse_qs(urlsplit(self.path).query)
                 unchanged=query.get("known",[None])[0]==store.active() and store.active() is not None

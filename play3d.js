@@ -1,3 +1,4 @@
+import {interiors} from '/interiors.js';
 // ROC Bottom 3D street test: streamed county chunks + downtown LiDAR/aerial detail, third-person character.
 // World coordinates are metres east (x) / north (y) of the ROC origin; Three.js uses x east, y up, z south.
 import * as THREE from '/vendor/three.module.min.js';
@@ -1561,7 +1562,7 @@ function update(dt) {
   me.drawZ = me.swimming || !me.grounded || me.drawZ == null || Math.abs(me.drawZ - me.z) > .6 ? me.z : me.drawZ + (me.z - me.drawZ) * Math.min(1, dt * 14);
   hero.root.position.set(me.x, me.swimming ? water.level - .25 : me.drawZ, -me.y);
   hero.root.rotation.y = me.heading - Math.PI / 2;
-  if (me.grounded && !me.swimming && !me.action && !OW?.driving && hero.root.visible) { hero.root.updateMatrixWorld(true); heroAnim.plant(dt, (x, z) => walkGroundAt(x, -z, me.z + .5), {moving: me.speed}); }
+  if (me.grounded && !me.swimming && !me.action && !OW?.driving && hero.root.visible) { hero.root.updateMatrixWorld(true); heroAnim.plant?.(dt, (x, z) => walkGroundAt(x, -z, me.z + .5), {moving: me.speed}); }
   OW?.weaponPose?.(dt); // pistol in the hands: arm IK and fingers over the final body pose (pistol3d.js)
   if (moved > 0 && OW?.noise) OW.noise(me.x, me.y, me.gait === 'sprint' ? 14 : me.gait === 'crouch' ? 2 : 6);
 }
@@ -1744,9 +1745,12 @@ function reviewFrame(now,dt){
   reviewControls.frame(now);
   requestAnimationFrame(loop);
 }
+const rooms = interiors(THREE, scene, renderer, canvas, insideRing,
+  (x,y) => !colliderHit(x,y,walkGroundAt(x,y)), walkGroundAt, () => {keys.clear(); tapped.clear();});
 function loop(now) {
   const dt = Math.min(0.25, (now - last) / 1000); last = now;
   if(REVIEW){reviewFrame(now,dt);return;}
+  if (rooms.draw(dt)) { requestAnimationFrame(loop); return; }
   const start = TRAVEL ? [TRAVEL.x, TRAVEL.y] : SAVE ? [SAVE.player.x, SAVE.player.y] : spawnPoint;
   if (stream) { stream.tick(me.ready ? me.x : start[0], me.ready ? me.y : start[1]); syncChunks(); }
   if (TRAVEL) travelTick(dt);
@@ -1761,6 +1765,7 @@ function loop(now) {
   if (me.ready && loadWait) { loadWait = 0; document.getElementById('loadReport')?.remove(); }
   input?.poll(navigator.getGamepads?.(),'walk');
   const paused=gps.tick(input,now,dt)||!!SHELL?.paused;if(paused)keys.clear();
+  rooms.street(now,me,chunks,me.ready && !paused && !TRAVEL && !OW?.driving && me.grounded);
   SHELL?.tick(dt); if (!paused) { WEATHER?.tick(dt); LIFE?.tick(dt); }
   if (!paused && CLOCK) { CLOCK.tick(dt); if (CLOCK.running && (skyT -= dt) <= 0) { skyT = 2; WEATHER?.setSky(skyAt(CLOCK.hour)); } }
   if (!paused && me.ready && OW && (saveT += dt) > 20) { saveT = 0; writeSave(); } RADIO?.tick(dt); tickStreet();
