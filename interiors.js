@@ -1,8 +1,28 @@
 // Local county suites. Match the intended lobby to a loaded exterior, never a parked car.
+// The fitted rectangle has no surveyed street side. Prefer the original
+// lobby, then try the other sides when it faces a blockage or setback.
+const anchors = new WeakMap();
+function sides(s) {
+  if (!anchors.has(s)) {
+    const [x,y]=s.center, dx=x-s.front[0], dy=y-s.front[1];
+    const k=s.width/(2*Math.hypot(dx,dy));
+    anchors.set(s,[s.front,[x+dx,y+dy],[x-dy*k,y+dx*k],[x+dy*k,y-dx*k]]);
+  }
+  return anchors.get(s);
+}
+
 export function entrance(s, building, inside, clear) {
-  const [x,y] = s.center, [fx,fy] = s.front, ring = building.rings[0];
+  const [x,y] = s.center, ring = building.rings[0];
   if (building.parked || !inside(x,y,ring) ||
       building.rings.slice(1).some(h => inside(x,y,h))) return null;
+  for (const side of sides(s)) {
+    const match=matchEdge(s,side,ring,inside,clear);
+    if (match) return match;
+  }
+  return null;
+}
+
+function matchEdge(s,[fx,fy],ring,inside,clear) {
   let best = null;
   for (let i=0; i<ring.length; i++) {
     const [a,b] = ring[i], [c,d] = ring[(i+1)%ring.length];
@@ -103,7 +123,7 @@ export function interiors(T, world, renderer, canvas, inside, clear, ground, res
         last=now; door=null;
         let nearest=35;
         for (const s of suites) {
-          if (Math.hypot(me.x-s.front[0],me.y-s.front[1])>48) continue;
+          if (!sides(s).some(([x,y])=>Math.hypot(me.x-x,me.y-y)<=48)) continue;
           for (const chunk of chunks.values()) for (const b of chunk.colliders||[]) {
             const [l,bottom,r,t]=b.box;
             if (s.center[0]<l||s.center[0]>r||s.center[1]<bottom||s.center[1]>t) continue;
