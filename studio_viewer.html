@@ -19,10 +19,14 @@ a{color:var(--muted)}a:hover{color:var(--ink)}
 .roc-update button{font:inherit;padding:6px 12px;border-radius:7px;border:1px solid var(--line);background:#1d2b32;color:var(--ink);cursor:pointer}
 .roc-update button:hover,.roc-update button:focus-visible{border-color:var(--accent);outline:0}.roc-update button:disabled{opacity:.6;cursor:default}
 .roc-update .roc-update-apply{background:#d7a531;color:#1b1503;border:0;font-weight:700}
+#liberty-pole{padding:11px 16px;border:0;border-radius:8px;background:var(--accent);color:var(--page);font:700 .9rem system-ui;cursor:pointer}
+#liberty-pole:hover:enabled{background:#deffab}
+#liberty-pole:focus-visible{outline:2px solid white;outline-offset:3px}
+#liberty-pole:disabled{opacity:.55;cursor:default}
 </style>
 </head>
 <body>
-<header><div><span class="eyebrow">ROC BOTTOM · ROCHESTER</span><h1>ROC Studio</h1></div><p>Click a spot to see it in the latest local build.</p></header>
+<header><div><span class="eyebrow">ROC BOTTOM · ROCHESTER</span><h1>ROC Studio</h1></div><button type="button" id="liberty-pole" disabled>Start at Liberty Pole</button></header>
 <main><canvas id="review-map" tabindex="0" aria-label="Rochester map. Drag or use arrow keys to pan. Scroll or use plus and minus to zoom. Click a spot or press Enter to visit the center."></canvas><div id="tip" role="status">Loading the local map…</div><div id="viewer-error" role="alert" hidden></div></main>
 <footer><span>Drag to pan · Scroll to zoom · Click to visit</span><span>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · ODbL</span></footer>
 <script src="/region_map.js"></script><script src="/studio_viewer.js"></script><script src="/studio_update.js"></script>

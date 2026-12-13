@@ -156,7 +156,8 @@ class Handler(BaseHTTPRequestHandler):
                 positions=[[c["x"],c["y"]] for c in world["chunks"]]
                 bounds=[min(x for x,y in positions)*size,min(y for x,y in positions)*size,
                         (max(x for x,y in positions)+1)*size,(max(y for x,y in positions)+1)*size]
-                return self.send_data({"id":world["id"],"size":size,"chunks":positions,"bounds":bounds})
+                return self.send_data({"id":world["id"],"size":size,"chunks":positions,"bounds":bounds,
+                                       "libertyPole":store.project(*detail.SPAWN)})
             if path in ("/", "/studio"):
                 page = (ROOT/"studio.html").read_text(encoding="utf-8")
                 result = parse_qs(urlsplit(self.path).query).get("asset_settings", [""])[0]

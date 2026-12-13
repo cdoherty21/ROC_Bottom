@@ -79,10 +79,18 @@
   addEventListener('pageshow',()=>{launching=false;if(snapshot)tip.textContent=help;});
   new ResizeObserver(resize).observe(canvas);resize();
   const json=async path=>{const r=await fetch(path),d=await r.json();if(!r.ok)throw Error(d.error||'Map unavailable');return d;};
-  Promise.all([json('/api/studio/viewer'),json('/api/world-regions').catch(()=>null)]).then(([data,regions])=>{
-    snapshot=data;if(regions)map=new RegionMap(regions);
+  const regionsReady=json('/api/world-regions').catch(()=>null);
+  json('/api/studio/viewer').then(async data=>{
+    snapshot=data;
     coverage=new Set(data.chunks.map(c=>c.join(':')));
     if(!coverage.size){error.textContent='No local world has been built yet. Ask your coding agent to build a world, then reload this page.';error.hidden=false;tip.hidden=true;draw();return;}
+    const start=document.getElementById('liberty-pole');
+    if(data.libertyPole && covered(data.libertyPole)){
+      start.disabled=false;
+      start.onclick=()=>visit(data.libertyPole);
+    }else start.title='Liberty Pole is outside the current local build.';
+    const regions=await regionsReady;
+    if(regions)map=new RegionMap(regions);
     const fit=RegionMap.fit(regions?.bounds||data.bounds,w,h,18);
     if(fit){center=fit.center;scale=fit.scale;}
     try{
