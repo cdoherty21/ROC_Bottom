@@ -326,6 +326,42 @@ class SaveTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 ortho.save(["not_a_candidate.jpg"])
 
+    def test_save_above_cuts_the_bottom_and_keeps_true_size(self):
+        """D&C: parked cars in the bottom 3 m of a 16.5 m slice; the facade above keeps its place."""
+        import numpy as np
+        import world_facades
+        from PIL import Image
+        x, y = store.project(*SPAWN)
+        building = {"id": "osm-way-31", "base": 0, "top": 16.5, "walls": [[x, y, x + 20, y, 0]]}
+        rows = [("256:0:0", building)]
+        review = ortho.home() / "review"
+        review.mkdir(parents=True)
+        img = np.full((396, 480, 3), 200, np.uint8)
+        img[-72:] = 20                      # cars: the bottom 3 m at 24 px/m
+        Image.fromarray(img).save(review / "w31_0_roc0.jpg")
+        record = {"snapshot": "snap", "chunk": "256:0:0", "building": "osm-way-31", "wall_index": 0,
+                  "wall": building["walls"][0][:4], "base": 0, "top": 16.5, "file": "w31_0_roc0.jpg",
+                  "region": [0.0, 20.0, 0.0, 16.5], "covers": "20.0 of 20.0 m, 16.5 of 16.5 m high",
+                  "source_images": ["https://www.mapillary.com/app/?pKey=1"], "status": "unreviewed"}
+        (review / "candidates.json").write_text(json.dumps([record]))
+        other = world_facades.save("snap", "256:0:0", building, 0, __import__("base64").b64encode(
+            (review / "w31_0_roc0.jpg").read_bytes()).decode(), "owner photo", region=[0.0, 5.0, 0.0, 3.0])
+        with patch.object(ortho, "geometry", return_value=("snap", rows)), patch("builtins.print"):
+            ortho.save(["w31_0_roc0.jpg"])
+            ortho.save(["w31_0_roc0.jpg"], above=3)   # again with a cut: replaces the first slice
+            mine = [(k, v) for k, v in world_facades.index().items() if v["status"] == ortho.SAVED_STATUS]
+            self.assertEqual(len(mine), 1)
+            key, item = mine[0]
+            self.assertEqual(item["region"], [0.0, 20.0, 3.0, 16.5])
+            with Image.open(world_facades.image_path(key)) as im:
+                self.assertEqual(im.size, (480, 324))
+                self.assertGreater(np.asarray(im)[-2, 240, 0], 150)   # no cars left at the new bottom
+            self.assertIn(other, list(world_facades.index().values()))  # another source's photo stays
+            with self.assertRaises(ValueError):
+                ortho.save(["w31_0_roc0.jpg"], above=15)      # would leave under one storey
+            with self.assertRaises(ValueError):
+                ortho.save(["w31_0_roc0.jpg"], above=-1)
+
 
 class RunStepTests(unittest.TestCase):
     """Upstream output is shown live, with the token and URLs redacted."""

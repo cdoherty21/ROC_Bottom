@@ -704,11 +704,54 @@ def credit(record, limit=500):
     return (head + ", ".join(links) + tail)[:limit]
 
 
-def save(files, source=None):
+def cut_bottom(jpeg, region, above):
+    """Drop the bottom `above` metres of a slice (parked cars, fences) and raise its region.
+
+    The slice keeps its true size: rows are cut at the image's own pixels per metre and the
+    region's bottom moves up by the same amount, so the rest of the photo stays where it was.
+    Below the new bottom the wall keeps its existing look.
+    """
+    import io
+    from PIL import Image
+    s0, s1, z0, z1 = region
+    if not (isinstance(above, (int, float)) and math.isfinite(above) and above > 0):
+        raise ValueError("--above is a height in metres above the slice's bottom, e.g. --above 3")
+    if z1 - z0 - above < MIN_BAND_M:
+        raise ValueError(f"--above {above:g} leaves under {MIN_BAND_M} m of a {z1 - z0:.1f} m high slice.")
+    with Image.open(io.BytesIO(jpeg)) as im:
+        rows = int(round(above * im.height / (z1 - z0)))
+        kept = im.convert("RGB").crop((0, 0, im.width, im.height - rows))
+    out = io.BytesIO()
+    kept.save(out, format="JPEG", quality=90)
+    z0 = z0 + rows * (z1 - z0) / im.height  # exactly the rows cut
+    return out.getvalue(), [s0, s1, round(z0, 3), z1]
+
+
+def drop_earlier(snapshot, cid, building, wall_index):
+    """Remove this wall's earlier Orthofacade slice, whatever its region (one slice per ROC wall).
+
+    The facade index keys region records by their region, so a slice saved again with another
+    --above would otherwise stay twice. Photos from other sources on the wall are kept.
+    """
+    records = facades.index()
+    old = [k for k, item in records.items()
+           if item.get("status") == SAVED_STATUS and facades.matches(item, snapshot, cid, building, wall_index)]
+    for key in old:
+        path = facades.image_path(key)
+        if path is not None and path.is_file():
+            path.unlink()
+        del records[key]
+    if old:
+        downloader.atomic_write(facades.root() / "index.json", json.dumps(records, indent=1).encode())
+
+
+def save(files, source=None, above=None):
     """Store reviewed candidates in ROC's facade index at their true size (their region).
 
     Only for slices the owner has looked at. Each must belong to the active snapshot and
     to unchanged wall geometry; saving the same slice again replaces its earlier copy.
+    `above` (metres) starts the slices that far above their bottom, for a strip of parked
+    cars or fences in front of the wall.
     """
     import base64
     manifest = home() / "review" / "candidates.json"
@@ -731,12 +774,16 @@ def save(files, source=None):
         if (building is None or not 0 <= wi < len(building["walls"]) or building["walls"][wi][:4] != rec["wall"]
                 or building["base"] != rec["base"] or building["top"] != rec["top"]):
             raise ValueError(f"{name}: the wall changed since the report; run report again.")
-        jpeg = (home() / "review" / name).read_bytes()
+        jpeg, region = (home() / "review" / name).read_bytes(), rec["region"]
+        if above is not None:
+            jpeg, region = cut_bottom(jpeg, region, above)
+        drop_earlier(snapshot, rec["chunk"], building, wi)
         item = facades.save(snapshot, rec["chunk"], building, wi, base64.b64encode(jpeg).decode(),
-                            (source or credit(rec)), region=rec["region"], status=SAVED_STATUS)
+                            (source or credit(rec)), region=region, status=SAVED_STATUS)
         rec["status"] = "saved after owner review"
         saved.append(item)
-        print(f"Saved {name}: {rec['building']} wall {wi}, {rec['covers']}.")
+        print(f"Saved {name}: {rec['building']} wall {wi}, {rec['covers']}"
+              + (f", from {region[2]:.1f} m up (below it the wall keeps its look)" if above is not None else "") + ".")
     downloader.atomic_write(manifest, json.dumps(records, indent=2).encode())
     print("Reopen the game to see them; remove one from Studio's facade review if it looks wrong.")
     return saved
@@ -747,6 +794,8 @@ def main():
     parser.add_argument("action", choices=("setup","scan","report","all","save"))
     parser.add_argument("files", nargs="*", help="save: reviewed JPEG names from the review folder")
     parser.add_argument("--source", help="save: your own source/credit text instead of the automatic one")
+    parser.add_argument("--above", type=float, help="save: start the slice this many metres above the ground "
+                        "(cuts parked cars or fences; below it the wall keeps its existing look)")
     parser.add_argument("--max-panos", type=int, default=24,
                         help="full-size panoramas to download (1-80); near walls use them for sharper photos")
     parser.add_argument("--details", action="store_true",
@@ -763,7 +812,7 @@ def main():
             if args.action in ("report","all"):
                 report(args.details)
             if args.action == "save":
-                save(args.files, args.source)
+                save(args.files, args.source, args.above)
     except (ValueError,OSError,subprocess.SubprocessError,store.BuildLocked) as exc:
         print("Orthofacade pilot failed:", type(exc).__name__, str(exc) if isinstance(exc,ValueError) else "See local logs and check prerequisites.",file=sys.stderr)
         return 1
