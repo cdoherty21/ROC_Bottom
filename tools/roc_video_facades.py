@@ -184,6 +184,36 @@ def adjust(im, entry):
     return im
 
 
+def patch(im, entry):
+    """Cover watermarks, signs or occluders with other parts of the same facade.
+
+    entry['patches'] = [{"to": [x, y, w, h], "from": [x, y, w, h]}, ...] in metres of the output from its
+    top-left; the source rectangle is tiled over the target (so a clean two-bay strip can fill a whole band).
+    The edges of the target are feathered over `feather` metres (default 0.3) to hide the seam.
+    """
+    import numpy as np
+    from PIL import Image
+    ppm = entry.get('ppm', 40)
+    a = np.asarray(im, dtype=np.float32).copy()
+    H, W = a.shape[:2]
+    for p in entry.get('patches', []):
+        tx, ty, tw, th = (round(v * ppm) for v in p['to'])
+        sx, sy, sw, sh = (round(v * ppm) for v in p['from'])
+        tx, ty = max(0, tx), max(0, ty)
+        tw, th = min(tw, W - tx), min(th, H - ty)
+        src = a[sy:sy + sh, sx:sx + sw].copy()
+        if tw <= 0 or th <= 0 or src.size == 0:
+            continue
+        reps = (-(-th // src.shape[0]), -(-tw // src.shape[1]), 1)
+        fill = np.tile(src, reps)[:th, :tw]
+        f = max(1, round(p.get('feather', 0.3) * ppm))
+        wy = np.clip(np.minimum(np.arange(th) + 1, th - np.arange(th)) / f, 0, 1)
+        wx = np.clip(np.minimum(np.arange(tw) + 1, tw - np.arange(tw)) / f, 0, 1)
+        w = np.minimum(wy[:, None], wx[None, :])[..., None]
+        a[ty:ty + th, tx:tx + tw] = fill * w + a[ty:ty + th, tx:tx + tw] * (1 - w)
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+
+
 def seamless(im, W, H):
     """Cross-fade the margin beyond the right/bottom edge onto the left/top so the tile wraps."""
     import numpy as np
@@ -233,7 +263,7 @@ def build_wall(entry):
     import studio  # building_detail reads the Blender export the facade overlay is keyed to
     snapshot = store.active()
     im, _, _ = rectify(entry)
-    im = adjust(im, entry)
+    im = patch(adjust(im, entry), entry)
     cid, bid, wall = entry['chunk'], entry['building'], entry['wall']
     building = next((b for b in studio.building_detail(snapshot, cid) if b['id'] == bid), None)
     if not building:
@@ -275,5 +305,12 @@ if __name__ == '__main__':
         print(grid(float(t), *map(int, box[:4]), *(map(int, box[4:6])), key=key))
     elif cmd == 'build':
         build(tuple(args))
+    elif cmd == 'preview':  # rectified wall/tile image only, nothing saved to the facade index
+        spec = json.loads(SPEC.read_text(encoding='utf-8'))
+        entry = next(e for e in spec.get('tiles', []) + spec.get('walls', []) if e['name'] == args[0])
+        im, _, _ = rectify(entry)
+        out = work() / f'preview_{entry["name"]}.jpg'
+        patch(adjust(im, entry), entry).save(out, quality=90)
+        print(out)
     else:
         raise SystemExit(__doc__)

@@ -145,6 +145,24 @@
    ],
    "quality": "low"
   },
+  "five-star-west-aerial": {
+   "note": "Drone-height view (60 m) about 130 m west of Five Star Bank Plaza looking east at its west face; matches the drone tour at 5:57 (local reference, used with permission).",
+   "x": -660,
+   "y": 205,
+   "h": 60,
+   "yaw": 270,
+   "pitch": -4,
+   "fov": 60,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
   "liberty-pole-plaza-overview": {
    "note": "Raised view (8 m) over the plaza from the south-east to judge the pavement levels and grades as a whole.",
    "x": -686,

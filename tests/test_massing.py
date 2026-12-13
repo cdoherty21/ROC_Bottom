@@ -125,6 +125,17 @@ class RectifyTests(unittest.TestCase):
         self.assertEqual(tile.shape[:2], (80, 80))
         self.assertGreater(tile[40, 40].mean(), 190)  # the rectangle fills the rectified output
 
+    def test_patch_tiles_clean_facade_over_a_sign(self):
+        from PIL import Image
+        a = np.zeros((40, 100, 3), np.uint8)
+        a[:, 90:] = 200                 # clean strip at the right end of the band
+        a[:, 10:80] = 255               # "sign" to cover
+        entry = {'ppm': 10, 'patches': [{'to': [0, 0, 9.0, 4.0], 'from': [9.0, 0, 1.0, 4.0], 'feather': 0.1}]}
+        out = np.asarray(video.patch(Image.fromarray(a), entry), dtype=float)
+        self.assertAlmostEqual(out[20, 45].mean(), 200, delta=1)   # sign replaced by the clean strip
+        self.assertAlmostEqual(out[20, 95].mean(), 200, delta=1)   # source left untouched
+        self.assertEqual(video.patch(Image.fromarray(a), {'ppm': 10}).size, (100, 40))  # no patches: unchanged
+
 
 if __name__ == '__main__':
     unittest.main()
