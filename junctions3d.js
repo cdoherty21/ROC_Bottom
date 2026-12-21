@@ -2,9 +2,16 @@
 // approach, on the right-hand corner before the junction, facing oncoming traffic. Only junctions near
 // the player are built (pooled by junction + approach); lamp states follow signalFor() every frame, so
 // what the player sees is exactly what traffic obeys. Generic shapes and colours (US-style 3-lamp heads,
-// red octagon stop signs); the real downtown signal positions are not surveyed.
+// red octagon stop signs); the real downtown signal positions are not surveyed. Street-name blades carry the
+// OSM names of the streets that meet there (mast arms: the cross street, facing the driver; stop posts: both
+// streets, crossed on top). Blue with a white border, as on the blade in the downtown reference view; the
+// sign positions, sizes and lettering are estimates, not a survey of the real signs. Pedestrian heads (white
+// walking figure, flashing orange hand with a countdown, steady hand) follow walkSignal(), the same phase the
+// game's pedestrians cross on: one faces across the cross street, one across the approach. ONE WAY and DO NOT
+// ENTER signs stand where OSM one-way streets meet a junction (onewaySigns()).
 import * as THREE from '/vendor/three.module.min.js';
-import {junction, signalFor} from '/gameplay.js';
+import {junction, signalFor, crossName, bladeText, walkSignal, axisOf, onewaySigns} from '/gameplay.js';
+import {PROPS} from '/reference_looks.js';
 
 const POLE = new THREE.MeshStandardMaterial({color: 0x2b2e31, metalness: .6, roughness: .45});
 const HOUSING = new THREE.MeshStandardMaterial({color: 0x1d1f12, roughness: .6});
@@ -23,7 +30,104 @@ const STOP = (() => {
 const stopMat = new THREE.MeshStandardMaterial({map: STOP, transparent: true, alphaTest: .5, roughness: .5, side: THREE.DoubleSide});
 const GEO = {pole: new THREE.CylinderGeometry(.07, .09, 1, 8), arm: new THREE.CylinderGeometry(.05, .05, 1, 6), head: new THREE.BoxGeometry(.34, 1.0, .26), lamp: new THREE.CircleGeometry(.12, 14), sign: new THREE.PlaneGeometry(.76, .76)};
 
-function signalPost(armLen) {
+
+const BLADE = new THREE.MeshStandardMaterial({color: 0x9ea2a6, metalness: .5, roughness: .5}); // plain aluminium back
+const bladeMats = new Map();
+// A blade of height h metres with `text`; returns {mat, w} (width fitted to the lettering, like real blades).
+function bladeFace(text, h) {
+  const w = Math.max(.6, Math.min(h > .3 ? 3.6 : 1.8, (.8 + .42 * text.length) * h)); // about one cap height per letter; mast-arm blades longer
+  const key = text + '|' + w.toFixed(2);
+  if (!bladeMats.has(key)) {
+    const c = document.createElement('canvas'); c.height = 96; c.width = Math.min(2048, Math.round(96 * w / h)); const g = c.getContext('2d');
+    g.fillStyle = '#1b4e9b'; g.fillRect(0, 0, c.width, c.height);
+    g.strokeStyle = '#fff'; g.lineWidth = 5; g.strokeRect(5, 5, c.width - 10, c.height - 10);
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    let size = 62; do { g.font = `600 ${size}px Arial, Helvetica, sans-serif`; size -= 2; } while (g.measureText(text).width > c.width - 30 && size > 24);
+    g.fillText(text, c.width / 2, c.height / 2 + 3);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    bladeMats.set(key, new THREE.MeshStandardMaterial({map: t, roughness: .45, metalness: .1}));
+  }
+  return {mat: bladeMats.get(key), w};
+}
+// A blade group centred on its origin, lettering on local +z; double-sided shows the name on both faces.
+function blade(text, h, double) {
+  const g = new THREE.Group(), {mat, w} = bladeFace(text, h);
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); front.position.z = .012; g.add(front);
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(w, h), double ? mat : BLADE); back.position.z = -.012; back.rotation.y = Math.PI; g.add(back);
+  g.userData.text = text; g.name = 'street-blade'; return g;
+}
+
+// Pedestrian signal faces: one canvas per shown state ('walk', 'dont', 'off', or a countdown number with the hand).
+const pedMats = new Map();
+function pedFace(key) {
+  if (pedMats.has(key)) return pedMats.get(key);
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d');
+  g.fillStyle = '#0b0b0a'; g.fillRect(0, 0, 128, 128);
+  const n = Number(key), hand = key === 'dont' || n > 0, walk = key === 'walk';
+  if (walk) { // walking figure, lunar white
+    g.fillStyle = '#eef3f2'; g.beginPath(); g.arc(64, 26, 10, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#eef3f2'; g.lineCap = 'round'; g.lineWidth = 11;
+    g.beginPath(); g.moveTo(62, 42); g.lineTo(58, 76); g.moveTo(58, 76); g.lineTo(42, 108); g.moveTo(58, 76); g.lineTo(76, 106); g.moveTo(61, 50); g.lineTo(42, 70); g.moveTo(61, 50); g.lineTo(82, 66); g.stroke();
+  }
+  if (n < 0) { g.fillStyle = '#ff7a1a'; g.font = 'bold 64px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(-n), 94, 68); } // countdown while the hand blinks off
+  else if (hand) { // raised hand, Portland orange; the countdown beside it when flashing
+    const x = n > 0 ? 34 : 64; g.fillStyle = '#ff7a1a';
+    g.beginPath(); g.roundRect(x - 20, 52, 40, 46, 10); g.fill();
+    for (let i = 0; i < 4; i++) { g.beginPath(); g.roundRect(x - 20 + i * 10.5, 22 + (i === 0 || i === 3 ? 8 : 0), 8.5, 40, 4); g.fill(); }
+    g.beginPath(); g.roundRect(x + 14, 58, 18, 9, 4); g.fill();
+    if (n > 0) { g.font = 'bold 64px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), 94, 68); }
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const lit = key !== 'off'; // the face texture is its own glow (black where unlit)
+  const m = new THREE.MeshStandardMaterial({map: t, emissiveMap: lit ? t : null, emissive: lit ? 0xffffff : 0, emissiveIntensity: lit ? 1.6 : 0, roughness: .4});
+  pedMats.set(key, m); return m;
+}
+const PED_HOUSING = new THREE.BoxGeometry(.36, .36, .2), PED_FACE = new THREE.PlaneGeometry(.3, .3);
+function pedHead(g, y, rotY) {
+  const h = new THREE.Group(); h.rotation.y = rotY;
+  const box = new THREE.Mesh(PED_HOUSING, HOUSING); box.position.z = .25; h.add(box);
+  const face = new THREE.Mesh(PED_FACE, pedFace('off')); face.position.z = .352; h.add(face);
+  h.position.y = y; g.add(h); return face;
+}
+
+// ONE WAY (black plate, white arrow, arrow = local +x) and DO NOT ENTER (red disc, white bar), drawn once.
+const regMats = {};
+// Committed one-way plates (reference_looks.js PROPS, placed from a reference view) win over generated ones nearby.
+const PLACED_ONEWAY = PROPS.filter(p => p.kind === 'street_sign' && p.oneway);
+const nearPlaced = sg => sg.kind === 'one_way' && PLACED_ONEWAY.some(p => Math.hypot(p.x - sg.x, p.y - sg.y) < 6);
+function regMat(kind) {
+  if (regMats[kind]) return regMats[kind];
+  const c = document.createElement('canvas'), g = c.getContext('2d');
+  if (kind === 'do_not_enter') {
+    c.width = c.height = 128; g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 128);
+    g.fillStyle = '#c8102e'; g.beginPath(); g.arc(64, 64, 54, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#fff'; g.fillRect(20, 56, 88, 16); g.font = 'bold 15px Arial, sans-serif'; g.textAlign = 'center'; g.fillText('DO NOT', 64, 42); g.fillText('ENTER', 64, 97);
+  } else { // one_way_r: arrow to the right; one_way_l: to the left (the back face, so both point the same way in the world)
+    c.width = 256; c.height = 86; g.fillStyle = '#111'; g.fillRect(0, 0, 256, 86); g.fillStyle = '#fff';
+    g.save(); if (kind === 'one_way_l') { g.translate(256, 0); g.scale(-1, 1); }
+    g.beginPath(); g.moveTo(10, 24); g.lineTo(186, 24); g.lineTo(186, 8); g.lineTo(248, 43); g.lineTo(186, 78); g.lineTo(186, 62); g.lineTo(10, 62); g.closePath(); g.fill(); g.restore();
+    g.fillStyle = '#111'; g.font = 'bold 31px Arial, sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillText('ONE WAY', kind === 'one_way_l' ? 140 : 116, 44);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return regMats[kind] = new THREE.MeshStandardMaterial({map: t, roughness: .45, metalness: .1});
+}
+const REG = {pole: new THREE.CylinderGeometry(.035, .035, 1, 6), oneway: new THREE.PlaneGeometry(.9, .3), dne: new THREE.CircleGeometry(.38, 24)};
+// sign: one of onewaySigns(); returns a group placed in three.js space.
+function regSign(sign, groundAt) {
+  const g = new THREE.Group(), pole = new THREE.Mesh(REG.pole, POLE); pole.scale.y = 2.6; pole.position.y = 1.3; g.add(pole);
+  if (sign.kind === 'one_way') {
+    const f = new THREE.Mesh(REG.oneway, regMat('one_way_r')); f.position.set(0, 2.35, .03); g.add(f);
+    const b = new THREE.Mesh(REG.oneway, regMat('one_way_l')); b.position.set(0, 2.35, -.03); b.rotation.y = Math.PI; g.add(b);
+    g.rotation.y = sign.heading;                                       // local +x (the arrow) along the one-way
+  } else {
+    const f = new THREE.Mesh(REG.dne, regMat('do_not_enter')); f.position.set(0, 2.2, .03); g.add(f);
+    const b = new THREE.Mesh(REG.dne, BLADE); b.position.set(0, 2.2, -.03); b.rotation.y = Math.PI; g.add(b);
+    g.rotation.y = Math.atan2(Math.cos(sign.heading), -Math.sin(sign.heading)); // local +z (the face) looks along heading
+  }
+  for (const o of g.children) o.castShadow = true;
+  g.position.set(sign.x, groundAt(sign.x, sign.y), -sign.y); g.name = sign.kind; return g;
+}
+function signalPost(armLen, cross = '') {
   const g = new THREE.Group(), pole = new THREE.Mesh(GEO.pole, POLE); pole.scale.y = 5.6; pole.position.y = 2.8; g.add(pole);
   const arm = new THREE.Mesh(GEO.arm, POLE); arm.scale.y = armLen; arm.rotation.z = Math.PI / 2; arm.position.set(-armLen / 2, 5.4, 0); g.add(arm);
   const lamps = {};
@@ -31,12 +135,19 @@ function signalPost(armLen) {
     const head = new THREE.Mesh(GEO.head, HOUSING); head.position.set(x, y, 0); g.add(head);
     ['red', 'yellow', 'green'].forEach((k, i) => { const l = new THREE.Mesh(GEO.lamp, lampMat[k + 'Off']); l.position.set(x, y + .3 - i * .3, .135); g.add(l); (lamps[k] ||= []).push(l); });
   }
+  if (cross) { const b = blade(cross, .42, false); b.position.set(-Math.min(armLen * .45, 2.2), 5.82, .04); g.add(b); } // on the mast arm, facing the driver
+  // Pedestrian heads: local -z looks across the cross street (people walking along this approach), -x across the approach.
+  g.userData.ped = [pedHead(g, 2.75, Math.PI), pedHead(g, 2.75, -Math.PI / 2)];
   for (const o of g.children) o.castShadow = true;
   g.userData.lamps = lamps; return g;
 }
-function stopPost() {
+function stopPost(own = '', cross = '') {
   const g = new THREE.Group(), pole = new THREE.Mesh(GEO.pole, POLE); pole.scale.set(.6, 2.4, .6); pole.position.y = 1.2; g.add(pole);
-  const s = new THREE.Mesh(GEO.sign, stopMat); s.position.set(0, 2.25, .06); g.add(s); return g;
+  const s = new THREE.Mesh(GEO.sign, stopMat); s.position.set(0, 2.25, .06); g.add(s);
+  if (own || cross) { pole.scale.y = 3.1; pole.position.y = 1.55; }
+  if (cross) { const b = blade(cross, .22, true); b.position.y = 2.88; g.add(b); }                         // faces the approach: the street ahead
+  if (own) { const b = blade(own, .22, true); b.position.y = 3.13; b.rotation.y = Math.PI / 2; g.add(b); }  // along the approach: this street
+  return g;
 }
 
 export class Junctions3D {
@@ -48,21 +159,30 @@ export class Junctions3D {
       this.t = .5; const R = this.low ? 70 : 130, live = new Set();
       for (const n of graph.nodes.values()) {
         if (Math.abs(n.x - at.x) > R || Math.abs(n.y - at.y) > R) continue;
-        const ctl = junction(n); if (!ctl) continue;
+        const ctl = junction(n);
+        onewaySigns(n).forEach((sg, i) => { if (nearPlaced(sg)) return; const key = n.k + '|ow' + i + sg.kind; live.add(key); if (!this.pool.has(key)) { const g = regSign(sg, this.groundAt); this.root.add(g); this.pool.set(key, g); } });
+        if (!ctl) continue;
         for (const e of n.in) {
           const key = n.k + '|' + e.id; live.add(key); if (this.pool.has(key)) continue;
           const a = e.pts.at(-2), b = e.pts.at(-1), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, fx = (b[0] - a[0]) / L, fy = (b[1] - a[1]) / L;
           const back = Math.max(...n.out.map(o => o.half), e.half) + .8, side = e.oneway ? e.half + .6 : e.half + .6; // right-hand corner, before the crossing
           const x = b[0] - fx * back + fy * side, y = b[1] - fy * back - fx * side;
-          const post = ctl.kind === 'signal' ? signalPost(Math.min(5.5, e.oneway ? e.half : e.half * .6 + 1)) : stopPost();
+          const cross = crossName(e), own = bladeText(e.name);
+          const post = ctl.kind === 'signal' ? signalPost(Math.min(5.5, e.oneway ? e.half : e.half * .6 + 1), cross) : stopPost(own, cross);
           post.position.set(x, this.groundAt(x, y), -y); post.rotation.y = Math.atan2(-fx, fy); // lamps (local +z) face oncoming traffic; the arm (local -x) reaches over the lane
-          post.userData.edge = e; this.root.add(post); this.pool.set(key, post);
+          post.userData.edge = e; post.userData.axis = axisOf(ctl, e); this.root.add(post); this.pool.set(key, post);
         }
       }
       for (const [k, p] of this.pool) if (!live.has(k)) { this.root.remove(p); this.pool.delete(k); }
     }
+    const blink = (clock % 1) < .55;
     for (const p of this.pool.values()) {
       const lamps = p.userData.lamps; if (!lamps) continue;
+      p.userData.ped.forEach((face, i) => {
+        const w = walkSignal(p.userData.edge.to, i ? 1 - p.userData.axis : p.userData.axis, clock);
+        const key = !w ? 'off' : w.state === 'flash' ? String(blink ? w.count : -w.count) : w.state; // the hand blinks, the count stays
+        if (face.userData.key !== key) { face.userData.key = key; face.material = pedFace(key); }
+      });
       const st = signalFor(p.userData.edge, clock); if (st === p.userData.st) continue; p.userData.st = st;
       for (const k of ['red', 'yellow', 'green']) for (const l of lamps[k]) l.material = lampMat[k + (k === st ? 'On' : 'Off')];
     }

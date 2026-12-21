@@ -153,7 +153,7 @@ export function createOpenWorld(api) {
     const roads = [], seen = new Set();
     for (const c of api.stream().cache.values()) for (const f of c.features) {
       if (f.kind !== 'road' || seen.has(f.id) || !DRIVABLE.has(f.tags?.highway) || f.tags?.bridge || f.tags?.tunnel || f.tags?.layer && f.tags.layer !== '0') continue;
-      seen.add(f.id); roads.push({id: f.id, points: f.points, highway: f.tags.highway, oneway: f.tags.oneway === 'yes'});
+      seen.add(f.id); roads.push({id: f.id, points: f.points, highway: f.tags.highway, oneway: f.tags.oneway === 'yes', name: f.tags.name || ''});
     }
     const sig = roads.length + ':' + roads.reduce((n, r) => n + r.points.length, 0);
     if (sig === roadSig) return; roadSig = sig;

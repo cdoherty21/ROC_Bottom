@@ -72,6 +72,9 @@ Filled in phase by phase below; each phase lists what its tests cover.
 | --- | --- | --- |
 | Traffic signals at junctions of main roads, all-way stops elsewhere | done | `gameplay.js` `junction`, `signalFor`; `tests/test_traffic_control.mjs`. Positions are generated from the OSM graph, not surveyed |
 | Signal heads on mast arms and stop signs drawn at those junctions, lamps match what traffic obeys | done | `junctions3d.js`; seen in screenshots |
+| Street-name blades from the OSM names at every controlled junction: the cross street on each mast arm, facing the driver (both names with arrows where it changes name, e.g. N/S Clinton Ave); crossed blades on stop posts. Blue with a white border as on the downtown reference sign; abbreviated as on real blades (E Main St, Clinton Ave S). Positions and lettering estimated, not surveyed | done | traffic-control test (`crossNames`, `bladeText`); QA views `main-clinton-signals*`, `achilles-stop-oneway` |
+| Pedestrian signal heads (walking figure, flashing hand with countdown, steady hand) on every signal post, driven by `walkSignal()`, the same phase pedestrians cross on | done | traffic-control test (walk shown exactly when pedestrians may start; never on both axes) |
+| ONE WAY plates where an OSM one-way street leaves a junction and DO NOT ENTER where it arrives; committed reference-view signs win over generated ones within 6 m | done | traffic-control test (`onewaySigns`); QA views `main-langston-signals`, `achilles-stop-oneway` |
 | Traffic stops for red (and yellow when it can), comes to a full stop at stop signs, waiting is not treated as a pile-up | done | traffic-control test |
 | Pedestrians cross with their walk phase at signals | done | traffic-control test |
 | Pedestrians knocked down by cars, punches and shots: fall, slide, lie, get up, flee | done | traffic-control test; `Death01` clip |

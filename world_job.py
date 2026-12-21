@@ -317,7 +317,8 @@ def _worker(kind, pbf, source, area=None):
                                             'tools': {k: v.get('status') for k, v in meta['tools'].items()},
                                             'folder': str(world_export.export_root(meta['area']))})
                 elif kind == 'detail':
-                    meta = detail.acquire(reporter, control=reporter.control, on_status=reporter.download_status, lock=False)
+                    meta = detail.acquire(reporter, control=reporter.control, on_status=reporter.download_status, lock=False,
+                                         area=area if area in detail.AREAS else detail.DEFAULT_AREA)  # e.g. 'downtown' only
                     # Stepped building shapes (towers, setbacks) from the same LiDAR, over the whole detail area.
                     import world_massing
                     world_massing.build(progress=reporter, chunks=meta['chunks'])

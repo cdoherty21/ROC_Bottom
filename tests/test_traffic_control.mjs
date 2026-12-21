@@ -1,7 +1,7 @@
 // Junction control in Traffic (gameplay.js): signals at main-road junctions, all-way stops elsewhere,
 // cars obeying them, pedestrians crossing on the walk phase, knocked-down pedestrians, honks.
 import assert from 'node:assert/strict';
-import {roadGraph, Traffic, junction, signalFor, greenLeft, axisOf, along, SIGNAL} from '../gameplay.js';
+import {roadGraph, Traffic, junction, signalFor, greenLeft, axisOf, along, SIGNAL, crossName, crossNames, bladeText, onewaySigns, walkSignal, PED_CLEAR} from '../gameplay.js';
 const road = (id, highway, points) => ({id, highway, points});
 // A + junction at the origin: a primary road east-west, a residential street north-south.
 const plus = roadGraph([road('ew', 'primary', [[-150, 0], [0, 0], [150, 0]]), road('ns', 'residential', [[0, -150], [0, 0], [0, 150]])]);
@@ -81,4 +81,49 @@ tr.update(1 / 30, {player: {x: w.x + 3, y: w.y}, obstacles: [], hidden}); assert
 const quiet = new Traffic(plus, {maxCars: 10, maxPeds: 12, seed: 5}), busy = new Traffic(plus, {maxCars: 10, maxPeds: 12, seed: 5});
 for (let t = 0; t < 6; t += 1 / 30) { quiet.update(1 / 30, {player: {x: 40, y: 40}, obstacles: [], hidden, density: {cars: .2, peds: .2}}); busy.update(1 / 30, {player: {x: 40, y: 40}, obstacles: [], hidden, density: {cars: 1, peds: 1}}); }
 assert.ok(quiet.peds.length <= 3 && busy.peds.length > quiet.peds.length, `quiet ${quiet.peds.length} busy ${busy.peds.length}`);
-console.log('traffic control ok: signals, stop signs, walk phase, knockdown, honks, pulling over for sirens, personalities, talk, wary, density');
+// Pedestrian heads show exactly the phase pedestrians obey: WALK while more than PED_CLEAR s of green is left, a
+// countdown to the end of yellow, then a steady hand; the two axes never show WALK together.
+{
+  const ax = axisOf(ctl, eastbound); let walks = 0, flashes = 0;
+  for (let t = 0; t < 2 * 37; t += .25) {
+    const w = walkSignal(centre, ax, t), o = walkSignal(centre, 1 - ax, t);
+    assert.equal(w.state === 'walk', greenLeft(eastbound, t) > PED_CLEAR, 'walk matches the crossing rule at ' + t);
+    assert.ok(!(w.state === 'walk' && o.state === 'walk'));
+    if (w.state === 'flash') { flashes++; assert.ok(w.count >= 1 && w.count <= PED_CLEAR + SIGNAL.yellow, 'count ' + w.count); assert.notEqual(signalFor(eastbound, t), 'red'); }
+    if (w.state === 'walk') { walks++; assert.equal(signalFor(eastbound, t), 'green'); }
+  }
+  assert.ok(walks > 0 && flashes > 0);
+  assert.equal(walkSignal([...side.nodes.values()].find(n => n.x === 0), 0, 3), null, 'no pedestrian heads at stop signs');
+}
+// One-way streets: ONE WAY plates on both corners where the one-way leaves a junction (arrow along it), DO NOT ENTER
+// on both sides where it arrives (facing the junction); none at plain bends or where a one-way is merely split.
+{
+  const g = roadGraph([road('two', 'secondary', [[-120, 0], [0, 0], [120, 0]]), {...road('ow', 'residential', [[0, -100], [0, 0], [0, 100]]), oneway: true},
+    {...road('ow2', 'residential', [[0, 100], [0, 200]]), oneway: true}]);
+  const signs = onewaySigns([...g.nodes.values()].find(n => n.x === 0 && n.y === 0));
+  const one = signs.filter(s => s.kind === 'one_way'), dne = signs.filter(s => s.kind === 'do_not_enter');
+  assert.equal(one.length, 2); assert.equal(dne.length, 2);
+  for (const s of one) { assert.ok(s.y > 0 && Math.abs(Math.abs(s.x) - 5.2) < .01, JSON.stringify(s)); assert.ok(Math.abs(s.heading - Math.PI / 2) < 1e-9); }
+  for (const s of dne) { assert.ok(s.y < 0, 'at the end where one-way traffic arrives'); assert.ok(Math.abs(s.heading - Math.PI / 2) < 1e-9, 'facing the junction'); }
+  assert.deepEqual(onewaySigns([...g.nodes.values()].find(n => n.x === 0 && n.y === 100)), [], 'a one-way split into two ways gets no signs');
+  assert.deepEqual(onewaySigns([...plus.nodes.values()].find(n => n.x === 0 && n.y === 0)), [], 'two-way streets get none');
+}
+// Street-name blades: the cross street's OSM name at each approach, abbreviated as on real blades.
+{
+  const named = roadGraph([{...road('m', 'primary', [[-150, 0], [0, 0], [150, 0]]), name: 'East Main Street'}, {...road('c', 'secondary', [[0, -150], [0, 0], [0, 150]]), name: 'Clinton Avenue South'},
+    {...road('m2', 'primary', [[150, 0], [300, 0]]), name: 'East Main Street'}, {...road('k', 'residential', [[150, 0], [150, 90]]), name: ''}]);
+  const at = (x, fx) => named.edges.find(e => e.to.x === x && e.to.y === 0 && e.from.x === fx && e.from.y === 0);
+  const north = named.edges.find(e => e.to.x === 0 && e.to.y === 0 && e.from.y === -150);
+  assert.equal(crossName(at(0, -150)), 'Clinton Ave S'); assert.equal(crossName(north), 'E Main St');
+  assert.equal(crossName(at(150, 0)), '', 'an unnamed side street and the same street continuing give no blade');
+  assert.equal(at(0, -150).name, 'East Main Street');
+  // A cross street that changes name at the junction: both names, each on the driver's side it lies on.
+  const split = roadGraph([{...road('m', 'primary', [[-150, 0], [0, 0], [150, 0]]), name: 'East Main Street'},
+    {...road('n', 'secondary', [[0, 0], [0, 150]]), name: 'North Clinton Avenue'}, {...road('s', 'primary', [[0, -150], [0, 0]]), name: 'South Clinton Avenue'}]);
+  const east = split.edges.find(e => e.to.x === 0 && e.to.y === 0 && e.from.x === -150), west = split.edges.find(e => e.to.x === 0 && e.to.y === 0 && e.from.x === 150);
+  assert.deepEqual(crossNames(east), {left: 'North Clinton Avenue', right: 'South Clinton Avenue'});
+  assert.equal(crossName(east), '\u2190 N Clinton Ave   S Clinton Ave \u2192'); assert.equal(crossName(west), '\u2190 S Clinton Ave   N Clinton Ave \u2192');
+  assert.equal(bladeText('East Main Street'), 'E Main St'); assert.equal(bladeText('Clinton Avenue South'), 'Clinton Ave S');
+  assert.equal(bladeText('South Avenue'), 'S Ave'); assert.equal(bladeText('Andrew Langston Way'), 'Andrew Langston Way'); assert.equal(bladeText('Street'), 'Street'); assert.equal(bladeText(''), '');
+}
+console.log('traffic control ok: street-name blades, signals, stop signs, walk phase, knockdown, honks, pulling over for sirens, personalities, talk, wary, density');

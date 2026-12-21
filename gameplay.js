@@ -356,7 +356,7 @@ export function roadGraph(roads) {
     const a = node(r.points[0]), b = node(r.points.at(-1)), pts = r.points;
     const len = pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
     if (len < 4) continue;
-    const base = {road: r.id, speed: ROAD_SPEED[r.highway.replace('_link', '')] || 8, half: ROAD_HALF[r.highway] || 4.5, len, oneway: !!r.oneway};
+    const base = {road: r.id, name: r.name || '', speed: ROAD_SPEED[r.highway.replace('_link', '')] || 8, half: ROAD_HALF[r.highway] || 4.5, len, oneway: !!r.oneway};
     const e1 = {...base, id: edges.length, from: a, to: b, pts};
     edges.push(e1); a.out.push(e1); b.in.push(e1);
     if (!r.oneway) { const e2 = {...base, id: edges.length, from: b, to: a, pts: pts.slice().reverse()}; edges.push(e2); b.out.push(e2); a.in.push(e2); }
@@ -391,6 +391,65 @@ export function junction(node) {
   const major = [...node.out, ...inn].some(e => e.speed >= 11);
   const offset = Math.abs(Math.round(node.x * 7.3 + node.y * 3.1)) % CYCLE;
   return node.ctl = {kind: major ? 'signal' : 'stop', ref: bearingIn(inn[0]), offset};
+}
+// Pedestrian signal shown to people crossing parallel to axis `axis` (0/1, see axisOf) at a signal junction:
+// {state: 'walk' | 'flash' | 'dont', count}. WALK while pedestrians start to cross (more than 5 s of green left, the
+// rule Traffic's pedestrians follow), then a flashing hand counting down to the end of yellow, then a steady hand.
+export const PED_CLEAR = 5;
+export function walkSignal(node, axis, t) {
+  const ctl = junction(node); if (!ctl || ctl.kind !== 'signal') return null;
+  const ph = ((t + ctl.offset) % CYCLE + (axis ? CYCLE / 2 : 0)) % CYCLE, end = SIGNAL.green + SIGNAL.yellow;
+  if (ph < SIGNAL.green - PED_CLEAR) return {state: 'walk', count: 0};
+  if (ph < end) return {state: 'flash', count: Math.ceil(end - ph)};
+  return {state: 'dont', count: 0};
+}
+// Street-name blades. crossNames: the streets crossing `e` where it arrives, {left, right} from the driver's seat
+// (named edges at e.to leaving at least ~20 degrees off e's line, whose name differs from e's; the most nearly
+// perpendicular on each side). crossName: what one blade shows: the name, or both with arrows where the cross street
+// changes name at the junction (North/South Clinton Avenue), as on US mast-arm signs; '' when there is none.
+export function crossNames(e) {
+  const n = e.to, b = bearingIn(e), fx = Math.cos(b), fy = Math.sin(b), best = {left: ['', .35], right: ['', .35]};
+  for (const o of [...(n.in || []), ...(n.out || [])]) {
+    if (!o.name || o.name === e.name || o.pts.length < 2) continue;
+    const [p, q] = o.from === n ? [o.pts[0], o.pts[1]] : [o.pts.at(-1), o.pts.at(-2)], L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+    const c = (fx * (q[1] - p[1]) - fy * (q[0] - p[0])) / L, side = c > 0 ? 'left' : 'right';
+    if (Math.abs(c) > best[side][1]) best[side] = [o.name, Math.abs(c)];
+  }
+  return {left: best.left[0], right: best.right[0]};
+}
+export function crossName(e, short = bladeText) {
+  const {left, right} = crossNames(e), l = short(left), r = short(right);
+  return l && r && l !== r ? `\u2190 ${l}   ${r} \u2192` : l || r;
+}
+// Regulatory signs where one-way streets (OSM oneway=yes) meet a junction, as US practice places them: ONE WAY plates
+// on both corners of the street leaving the junction (seen by cross traffic, arrow along the one-way) and DO NOT
+// ENTER on both sides of the end where one-way traffic arrives. [{kind: 'one_way' | 'do_not_enter', x, y, heading}]:
+// one_way heading = arrow direction; do_not_enter heading = direction the face looks (back toward the junction).
+// Positions are a standard layout from the road geometry, not surveyed signs.
+export function onewaySigns(node) {
+  const all = [...(node.in || []), ...(node.out || [])]; if (new Set([...node.out.map(e => e.to.k), ...node.in.map(e => e.from.k)]).size < 3) return []; // junctions only
+  const clear = Math.max(...all.map(e => e.half)) + 1, out = [];
+  const unit = (a, b) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; };
+  for (const o of node.out) if (o.oneway && o.len > clear + 6) {
+    const [dx, dy] = unit(o.pts[0], o.pts[1]);
+    for (const s of [1, -1]) out.push({kind: 'one_way', x: node.x + dx * clear + dy * s * (o.half + .7), y: node.y + dy * clear - dx * s * (o.half + .7), heading: Math.atan2(dy, dx)});
+  }
+  for (const e of node.in) if (e.oneway && e.len > clear + 9) {
+    const [ux, uy] = unit(e.pts.at(-1), e.pts.at(-2)), d = clear + 2.5;
+    for (const s of [1, -1]) out.push({kind: 'do_not_enter', x: node.x + ux * d + uy * s * (e.half + .7), y: node.y + uy * d - ux * s * (e.half + .7), heading: Math.atan2(-uy, -ux)});
+  }
+  return out;
+}
+// OSM names are written out ("East Main Street"); blades use the usual abbreviations ("E Main St").
+const ABBR = {Street: 'St', Avenue: 'Ave', Boulevard: 'Blvd', Place: 'Pl', Drive: 'Dr', Road: 'Rd', Lane: 'Ln', Court: 'Ct', Terrace: 'Ter',
+  Parkway: 'Pkwy', Square: 'Sq', Expressway: 'Expy', Highway: 'Hwy', Alley: 'Aly', Circle: 'Cir'};
+const DIR = {North: 'N', South: 'S', East: 'E', West: 'W'};
+export function bladeText(name) {
+  const w = String(name || '').trim().split(/\s+/).filter(Boolean); if (!w.length) return '';
+  if (w.length > 1 && DIR[w[0]]) w[0] = DIR[w[0]];
+  if (w.length > 2 && DIR[w.at(-1)] && ABBR[w.at(-2)]) { w[w.length - 1] = DIR[w.at(-1)]; w[w.length - 2] = ABBR[w.at(-2)]; } // Clinton Ave S
+  else if (w.length > 1 && ABBR[w.at(-1)]) w[w.length - 1] = ABBR[w.at(-1)];
+  return w.join(' ');
 }
 // Axis 0 or 1 of an edge arriving at its junction.
 export const axisOf = (ctl, e) => { const d = Math.abs(Math.sin(bearingIn(e) - ctl.ref)); return d > Math.SQRT1_2 ? 1 : 0; };
@@ -584,7 +643,7 @@ export class Traffic {
       }
       if (p.state === 'wait') { // at the kerb: with signals, cross on the walk phase; otherwise when no car is close
         const node = p.e.to, ctl = junction(node);
-        const walk = ctl?.kind === 'signal' ? greenLeft(p.e, this.t) > 5 : !this.cars.some(c => Math.hypot(c.x - node.x, c.y - node.y) < 16 && c.speed > .5);
+        const walk = ctl?.kind === 'signal' ? greenLeft(p.e, this.t) > PED_CLEAR : !this.cars.some(c => Math.hypot(c.x - node.x, c.y - node.y) < 16 && c.speed > .5);
         if (walk) { p.state = 'walk'; const n = this.nextEdge(p.e); if (n) { p.e = n; p.s = 0; } else p.s = 0; }
         continue;
       }

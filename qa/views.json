@@ -342,6 +342,96 @@
     720
    ],
    "quality": "low"
+  },
+  "main-clinton-signals": {
+   "note": "Sidewalk height on the north side of East Main St, east of North/South Clinton Ave, looking west-south-west at the junction: signal heads, mast-arm street-name blades and pedestrian heads.",
+   "x": -809,
+   "y": 504.5,
+   "h": 1.7,
+   "yaw": 105,
+   "pitch": 5,
+   "fov": 60,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "main-clinton-signals-overview": {
+   "note": "Raised view (12 m) over East Main St east of the Clinton Ave junction, looking west-south-west: post positions on the corners, blades over the lanes.",
+   "x": -812,
+   "y": 494,
+   "h": 12,
+   "yaw": 110,
+   "pitch": -30,
+   "fov": 60,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "main-langston-signals": {
+   "note": "Sidewalk height on the south-east corner of East Main St and Andrew Langston Way (one-way south, away from Main), looking north-west at the junction: mast-arm blades, ONE WAY plates (the committed reference-view sign wins over a generated one beside it), pedestrian heads.",
+   "x": -677,
+   "y": 507,
+   "h": 1.7,
+   "yaw": 45,
+   "pitch": 4,
+   "fov": 60,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "achilles-stop-oneway": {
+   "note": "Sidewalk height on Liberty Pole Way south-west of Achilles St (one-way), looking north-north-east at the all-way stop: crossed street-name blades on the stop posts, ONE WAY / DO NOT ENTER from OSM oneway.",
+   "x": -675.5,
+   "y": 624,
+   "h": 1.7,
+   "yaw": -29,
+   "pitch": 3,
+   "fov": 60,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "main-clinton-signals-dusk": {
+   "note": "Same as main-clinton-signals at dusk (the default look): lit signal lamps, pedestrian heads and blades against the evening sky.",
+   "x": -809,
+   "y": 504.5,
+   "h": 1.7,
+   "yaw": 105,
+   "pitch": 5,
+   "fov": 60,
+   "time": "dusk",
+   "hour": 18.5,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
   }
  }
 }
