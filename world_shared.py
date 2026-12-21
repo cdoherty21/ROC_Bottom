@@ -29,6 +29,7 @@ from pathlib import Path
 
 import world_detail as detail
 import world_store as store
+import world_survey
 
 SCHEMA = 'roc-shared-world/1'
 APP = Path(__file__).resolve().parent
@@ -340,10 +341,11 @@ def resolve(area=DEFAULT_AREA, snapshot=None, catalog=None, progress=lambda *a: 
         tags = f.get('tags') or {}
         m = heights.get(fid)
         mass = massing.get(fid)
+        height, source = world_survey.resolve(f, m)
         rec = {'id': fid, 'name': f.get('name') or tags.get('name'), 'address': address_of(tags),
                'centroid': [round(c.x, 2), round(c.y, 2)], 'dist': round(dist, 1),
-               'height_m': round(float(m[0]), 2) if m and m[0] is not None else float(f.get('height_m') or 6),
-               'height_source': 'lidar' if m and m[2] == 'lidar' else 'osm',
+               'height_m': round(height, 2),
+               'height_source': source,
                'tiers': [round(t['top'] - mass['base'], 2) for t in mass['tiers']] if mass else None}
         extra = copy.deepcopy(cat_buildings.get(fid) or {})
         if extra.get('height_m') is not None:

@@ -1,5 +1,6 @@
 """Immutable local world snapshots and indexed, stable chunk membership."""
 import hashlib
+import world_survey
 import json
 import math
 import os
@@ -312,6 +313,11 @@ def render_features(features,cid):
     size,x,y=map(int,cid.split(':'))
     cell=box(x*size,y*size,(x+1)*size,(y+1)*size)
     for f in features:
+        if f['kind'] == 'building':
+            h = world_survey.fallback(f)
+            if h is not None:
+                yield {**f, 'survey_height_m': h, 'survey_source': world_survey.LABEL}
+                continue
         if f['kind'] not in ('water','vegetation') or not f.get('geometry'):
             yield f;continue
         points=f['points']; bounds=(min(p[0] for p in points),min(p[1] for p in points),max(p[0] for p in points),max(p[1] for p in points))

@@ -30,6 +30,7 @@ import downloader
 import world_detail as detail
 import world_regions as regions
 import world_store as store
+import world_survey
 import world_streets as streets
 import world_streetscape as streetscape
 import world_water as water
@@ -220,9 +221,9 @@ def collect(area, progress=lambda *a: None, chunk_ids=None):
         if poly.is_empty or not poly.is_valid or poly.geom_type != 'Polygon':
             continue
         m = heights.get(fid)
-        h = float(m[0]) if m and m[0] is not None else float(f.get('height_m') or 6)
+        h, source = world_survey.resolve(f, m)
         base = float(m[1]) if m else 0.0
-        solids[fid] = {'poly': orient(poly, 1.0), 'height': h, 'base': base, 'src': 'lidar' if m and m[2] == 'lidar' else 'osm',
+        solids[fid] = {'poly': orient(poly, 1.0), 'height': h, 'base': base, 'src': source,
                        'style': style_for(f, h), 'name': f.get('name'), 'feature': f, 'roof_profile': roof_profiles.get(fid)}
     return {'area': area, 'label': label, 'snapshot': snapshot, 'size': size, 'chunks': chunks, 'features': features,
             'per_chunk': per_chunk, 'solids': solids, 'detail': det}

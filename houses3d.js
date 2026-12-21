@@ -181,6 +181,40 @@ function shingleTex() {
     }
   });
 }
+// One shared texture for instanced entry doors, including Low quality.
+function entryTex() {
+  return canvasTex('entry', 128, 256, g => {
+    const rect = (color, ...args) => { g.fillStyle = color; g.fillRect(...args); };
+    rect('#523d33', 0, 0, 128, 256);
+    for (const x of [11, 67]) {
+      for (const y of [113, 177]) {
+        rect('#2d201e', x, y, 50, 57);
+        rect('#96755a', x + 2, y + 3, 47, 54);
+        rect('#46302b', x + 4, y + 4, 42, 48);
+        rect('#6b5041', x + 7, y + 7, 36, 42);
+      }
+    }
+    rect('#282222', 10, 10, 108, 93);
+    const glass = g.createLinearGradient(0, 12, 15, 100);
+    glass.addColorStop(0, '#b7cedc'); glass.addColorStop(1, '#32424a');
+    rect(glass, 14, 15, 100, 84);
+    for (const x of [45, 79]) rect('#5c493e', x, 15, 4, 84);
+    rect('#5c493e', 14, 54, 100, 4);
+    rect('#93795b', 4, 241, 120, 12);
+    for (const [y, r, color] of [[141, 7, '#261f1d'], [139, 6, '#d0af6d'], [137, 3, '#ffedbc']]) {
+      g.fillStyle = color; g.beginPath(); g.arc(110, y, r, 0, Math.PI * 2); g.fill();
+    }
+  });
+}
+
+export function houseBays(length, entry) {
+  if (length < 1.65) return 0;
+  let n = Math.round(length / 2.6);
+  // A centre door needs a masonry pier or a fully covered centre window.
+  if (entry && n % 2 && n > 1) n += length / n >= 2.6 ? 1 : -1;
+  return n;
+}
+
 function garageDoorTex() {
   return canvasTex('garagedoor', 128, 96, (g, w, h) => {
     g.fillStyle = '#efefec'; g.fillRect(0, 0, w, h);
@@ -209,7 +243,7 @@ function mats() {
   for (const kind of ['clapboard', 'vinyl', 'shingle']) for (const sh of [false, true]) MATS.wall[kind + sh] = new THREE.MeshStandardMaterial({map: sidingTex(kind, sh), vertexColors: true, roughness: .8, side: THREE.DoubleSide});
   MATS.roof = new THREE.MeshStandardMaterial({map: shingleTex(), vertexColors: true, roughness: .92, side: THREE.DoubleSide});
   MATS.trim = new THREE.MeshStandardMaterial({color: 0xf4f2ec, roughness: .6});
-  MATS.door = new THREE.MeshStandardMaterial({color: 0x3b2a22, roughness: .55});
+  MATS.door = new THREE.MeshStandardMaterial({map: entryTex(), roughness: .55});
   MATS.garageDoor = new THREE.MeshStandardMaterial({map: garageDoorTex(), roughness: .6});
   MATS.porch = new THREE.MeshStandardMaterial({color: 0x8f8a80, roughness: .9});
   return MATS;
@@ -224,6 +258,7 @@ export function buildHouses(plans, {V, ground, low = false}) {
   const M = mats(), group = new THREE.Group(); group.name = 'houses';
   const walls = {}, roof = new Geo(), trim = [], doors = [], gdoors = [], porches = [], colliders = [];
   const box = (list, x, y, z, w, h, dep, rot) => list.push({x, y, z, w, h, dep, rot});
+  const foundation = new THREE.Color(0x928e86);
   for (const p of plans) {
     const R = roofFn(p), wcol = new THREE.Color(p.siding), rcol = new THREE.Color(p.roofColour);
     const key = p.sidingKind + p.shutters, wg = walls[key] ||= new Geo();
@@ -241,8 +276,21 @@ export function buildHouses(plans, {V, ground, low = false}) {
       for (let k = 1; k < ts.length; k++) {
         const t0 = ts[k - 1], t1 = ts[k]; if (t1 - t0 < 1e-4) continue;
         const P = [a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0], Q = [a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1];
-        const zp = R.z(...P), zq = R.z(...Q), u0 = t0 * L / 2.6, u1 = t1 * L / 2.6, v = z => (z - p.base - (p.garage ? .15 : .55)) / 2.75;
-        wg.quad(V(P[0], P[1], bottom), V(Q[0], Q[1], bottom), V(Q[0], Q[1], zq), V(P[0], P[1], zp), [u0, v(bottom)], [u1, v(bottom)], [u1, v(zq)], [u0, v(zp)], wcol);
+        const zp = R.z(...P), zq = R.z(...Q), floor = p.base + (p.garage ? .15 : .55);
+        const entry = p.frontEdge?.i === i, bays = houseBays(L, entry);
+        const solid = !bays || (entry && (p.garage || bays === 1));
+        const courses = Math.max(1, Math.floor(p.storeys));
+        const lintel = floor + Math.min(2.75 * courses, p.eave - floor);
+        const strip = (lo, left, right, u, v, color) => {
+          wg.quad(V(...P, lo), V(...Q, lo), V(...Q, right), V(...P, left),
+            [u(t0), v(lo)], [u(t1), v(lo)], [u(t1), v(right)], [u(t0), v(left)], color);
+        };
+        // Keep the texture's unglazed margin on foundations, knee walls and gables.
+        const blank = t => .015 + .10 * t, siding = z => (z - floor) / 2.75;
+        strip(bottom, floor, floor, blank, siding, foundation);
+        strip(floor, lintel, lintel, solid ? blank : t => bays * t,
+          z => courses * (z - floor) / (lintel - floor), wcol);
+        if (zp > lintel || zq > lintel) strip(lintel, zp, zq, blank, siding, wcol);
       }
     }
     // Roof: overhanging footprint cut along every crease into planar pieces.
@@ -269,8 +317,20 @@ export function buildHouses(plans, {V, ground, low = false}) {
       else {
         box(doors, mx + fe.nx * .05, my + fe.ny * .05, floor + 1.05, .95, 2.1, .1, rot);
         box(trim, mx + fe.nx * .04, my + fe.ny * .04, floor + 1.1, 1.25, 2.35, .07, rot);
+        const landing = low || !p.porch ? .8 : p.porch === 'full' ? 2.2 : p.porch === 'portico' ? 1.6 : 1.3;
+        const grade = ground(mx + fe.nx * landing, my + fe.ny * landing);
+        const rise = floor - grade;
+        if (rise > .04 && (low || !p.porch)) {
+          box(porches, mx + fe.nx * landing / 2, my + fe.ny * landing / 2,
+            floor - rise / 2, 1.42, rise, landing, rot);
+        }
+        const steps = Math.min(6, Math.ceil(rise / .18));
+        for (let j = 1; j < steps; j++) {
+          const run = landing + (j - .5) * .28, h = rise * (1 - j / steps);
+          box(porches, mx + fe.nx * run, my + fe.ny * run, grade + h / 2, 1.32, h, .28, rot);
+        }
         if (!low && p.porch) {
-          const depth = p.porch === 'full' ? 2.2 : p.porch === 'portico' ? 1.6 : 1.3;
+          const depth = landing;
           const w = p.porch === 'full' ? Math.min(fe.L * .92, 12) : p.porch === 'portico' ? 2.6 : 1.8;
           const cx = mx + fe.nx * depth / 2, cy = my + fe.ny * depth / 2, g = ground(cx + fe.nx * depth / 2, cy + fe.ny * depth / 2);
           box(porches, cx, cy, (floor + g) / 2 - .05, w, Math.max(.2, floor - g + .1), depth, rot); // deck / stoop
@@ -279,12 +339,22 @@ export function buildHouses(plans, {V, ground, low = false}) {
             box(porches, cx + fe.nx * .1, cy + fe.ny * .1, roofZ + .08, w + .4, .16, depth + .4, rot); // porch roof slab
             for (let k = 0; k < posts; k++) {
               const t = posts === 1 ? 0 : -w / 2 + .2 + (w - .4) * k / (posts - 1), dx = Math.cos(rot), dy = Math.sin(rot);
+              if (Math.abs(t) < .65) continue;
               box(trim, mx + fe.nx * (depth - .2) + dx * t, my + fe.ny * (depth - .2) + dy * t, (floor + roofZ) / 2, .16, roofZ - floor, .16, rot);
             }
-            if (p.porch === 'full') { // railing between the posts
-              const dx = Math.cos(rot), dy = Math.sin(rot);
-              box(trim, mx + fe.nx * (depth - .2), my + fe.ny * (depth - .2), floor + .9, w, .08, .08, rot);
-              box(trim, mx + fe.nx * (depth - .2) - dx * 0, my + fe.ny * (depth - .2), floor + .45, w, .05, .05, rot);
+            if (p.porch === 'full' && w > 2.1) {
+              const side = (w - 1.4) / 2;
+              for (const sign of [-1, 1]) {
+                const offset = sign * (.7 + side / 2);
+                const x = mx + fe.nx * (depth - .2) + Math.cos(rot) * offset;
+                const y = my + fe.ny * (depth - .2) + Math.sin(rot) * offset;
+                for (const z of [.18, .9]) box(trim, x, y, floor + z, side, .08, .08, rot);
+                const n = Math.ceil(side / .16);
+                for (let k = 0; k < n; k++) {
+                  const t = ((k + .5) / n - .5) * side;
+                  box(trim, x + Math.cos(rot) * t, y + Math.sin(rot) * t, floor + .54, .045, .72, .045, rot);
+                }
+              }
             }
           }
         }

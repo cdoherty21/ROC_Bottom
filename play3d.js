@@ -1057,7 +1057,7 @@ function buildChunk(id, features, d, streets) {
     f._downtown = !!d.data;
     // LiDAR massing: nested tiers (tower over store over podium) replace the single measured height.
     const base = mass ? mass.base : m ? m[1] : groundAt(fullRings[0][0][0], fullRings[0][0][1]);
-    const height = fix ?? (mass ? mass.tiers.at(-1).top - mass.base : m?.[0] ?? f.height_m ?? 6);
+    const height = fix ?? (mass ? mass.tiers.at(-1).top - mass.base : m?.[0] ?? f.survey_height_m ?? f.height_m ?? 6);
     const look = lookFor(f), exported = exportedIds.has(f.id) && !mass;
     // A RealityScan model (recon3d.js) that passed its quality gate replaces the drawn building; collision stays the footprint.
     if (RECON.ids.has(f.id)) { colliders.push({f,rings:fullRings,box:bbox(fullRings[0]),top:base+height,base}); continue; }
@@ -1065,7 +1065,7 @@ function buildChunk(id, features, d, streets) {
     // Ordinary houses and garages: the house kit (houses3d.js), drawn once by the chunk holding the centroid.
     if (!look && fix == null && (!mass || mass.tiers.length <= 2) && isHouse(f, height)) {
       const r0 = fullRings[0]; let cxh = 0, cyh = 0; for (const [x, y] of r0) { cxh += x / r0.length; cyh += y / r0.length; }
-      if (cxh >= x0 && cxh < x1 && cyh >= y0 && cyh < y1) kitHouses.push({f, ring: r0, base, height: mass ? height : m ? m[0] : null, cx: cxh, cy: cyh});
+      if (cxh >= x0 && cxh < x1 && cyh >= y0 && cyh < y1) kitHouses.push({f, ring: r0, base, height: mass ? height : (m?.[0] ?? f.survey_height_m ?? null), cx: cxh, cy: cyh});
       continue;
     }
     if (look) handMatched++;

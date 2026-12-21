@@ -1,6 +1,6 @@
 // House kit planning (houses3d.js): footprint fitting, storeys from LiDAR, families per block, labelled guesses.
 import assert from 'node:assert/strict';
-import {orientedBox, planHouse, blockFamily, storeysFor, isHouse, roofColourFrom} from '../houses3d.js';
+import {houseBays, orientedBox, planHouse, blockFamily, storeysFor, isHouse, roofColourFrom} from '../houses3d.js';
 
 const rect = (cx, cy, w, d, ang = 0) => { const c = Math.cos(ang), s = Math.sin(ang); return [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([x, y]) => [cx + x * c - y * s, cy + x * s + y * c]); };
 
@@ -41,3 +41,12 @@ assert.equal(isHouse({tags: {building: 'house'}}, 20), false);
 assert.match(roofColourFrom(ring, () => [200, 60, 50]), /^#[0-9a-f]{6}$/);
 assert.equal(roofColourFrom(ring, () => null), null);
 console.log('house kit planning tests passed');
+
+// Never start half a window at a corner. Keep centre entries clear.
+assert.equal(houseBays(1.1, false), 0);
+assert.equal(houseBays(7.8, false), 3);
+for (const width of [4.6, 7.8, 10, 12.5, 14]) {
+  const bays = houseBays(width, true);
+  assert.equal(bays % 2, 0);
+  assert.ok(width / bays >= 1.9);
+}
