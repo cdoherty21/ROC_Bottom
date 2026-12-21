@@ -374,19 +374,26 @@ function lawnMaterial(features, trees, x0, y0, size, disposables) {
   return material;
 }
 
+// Photographs along East Main show a matte surface, with fine aggregate and
+// much lower contrast than the old high-contrast noise. Keep asphalt detail
+// centimetre-scale (the world-locked UVs repeat every four metres).
 function pavementTexture(base, seed) {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const g = c.getContext('2d'), r = rng(seed);
-  g.fillStyle = base; g.fillRect(0,0,128,128);
-  for (let i=0;i<6500;i++) {
-    g.fillStyle = r() < .5 ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.16)';
-    g.fillRect(r()*128,r()*128,1+r()*1.5,1+r()*1.5);
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d'), r = rng(seed), N = 256;
+  g.fillStyle = base; g.fillRect(0, 0, N, N);
+  for (let i = 0; i < 15000; i++) {
+    const x=r()*N, y=r()*N, d=.45+r()*1.05;
+    g.fillStyle = r() < .5 ? 'rgba(220,218,211,.060)' : 'rgba(22,20,18,.09)';
+    g.fillRect(x,y,d,d);
+    if(x+d>N)g.fillRect(x-N,y,d,d);
+    if(y+d>N)g.fillRect(x,y-N,d,d);
+    if(x+d>N&&y+d>N)g.fillRect(x-N,y-N,d,d);
   }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy;
   return t;
 }
-const ROAD = new THREE.MeshStandardMaterial({map: pavementTexture('#555451', 81), roughness: 1});
+const ROAD = new THREE.MeshStandardMaterial({map: pavementTexture('#595959', 81), roughness: 1});
 const WALK = new THREE.MeshStandardMaterial({map: pavementTexture('#b7b2a7', 82), roughness: 1});
 const CURB = new THREE.MeshStandardMaterial({color:0xcdc9bf,roughness:.78,side:THREE.DoubleSide});
 // Highway roadside: cast-concrete median barrier and galvanised W-beam guardrail (generic NY-style, estimated).
