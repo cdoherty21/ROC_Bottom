@@ -5,10 +5,17 @@ from shapely.errors import GEOSException
 from shapely.geometry import LineString, Point, Polygon, box, shape
 from shapely.ops import unary_union
 
-VERSION = 8  # 4: double yellow centre lines, dashed lane lines, stop bars; 5: pedestrian areas (plazas) paved whole;
+VERSION = 9  # 4: double yellow centre lines, dashed lane lines, stop bars; 5: pedestrian areas (plazas) paved whole;
 #              6: downtown core paved kerb to building (gaps up to 8 m closed); parks with mapped lawns paved between them;
 #              7: paint ends square at the cross street's kerb (no round cuts; none where a street is merely split into two
 #                 ways); bike lanes continue as dashed green through junctions; stop bars sit where the paint ends
+# 9: Mapillary April 2025, paved approaches at the Triangle, bank and One East.
+# Approximate limits. Clip to existing roads, soft ground and surrounding buildings.
+FRONTAGES = {
+    'osm-way-127291703': [(-657,531),(-581,552),(-582,540),(-594,505),(-656,526)],
+    'osm-way-555398506': [(-682,567),(-665,533),(-635,544),(-648,559),(-672,571)],
+    'osm-way-608182368': [(-685,516),(-671,478),(-655,485),(-657,523)],
+}
 # Downtown core (game metres): around the Liberty Pole spawn, ground between kerbs, mapped sidewalks, plazas and building
 # fronts is paved in reality. OSM maps sidewalks there as separate 2 m lines, which left bare aerial-photo ground (drawn
 # 28 cm below the sidewalks, so it read as ditches). Inside this circle, gaps up to 2 * CORE_CLOSE metres wide between those
@@ -371,7 +378,7 @@ def core_fill(features, paved_full, cell, parking=(), paved_parks=()):
     if not paved_full or not core.intersects(cell):
         return []
     region = cell.buffer(CORE_CLOSE * 5)
-    blocks, soft = [], list(parking)
+    blocks, soft, approaches = [], list(parking), []
     for f in features:
         tags = f.get('tags') or {}
         pts = f.get('points') or []
@@ -385,12 +392,19 @@ def core_fill(features, paved_full, cell, parking=(), paved_parks=()):
             continue
         if f.get('kind') == 'building' or tags.get('building'):
             blocks.append(poly)
+            key = f.get('asset_key') or f.get('id')
+            if key in FRONTAGES:
+                approach = Polygon(FRONTAGES[key])
+                if approach.intersects(poly):
+                    approaches.append(approach)
         elif f.get('id') in paved_parks:
             continue
         elif SOFT & set(tags) or tags.get('amenity') == 'parking':
             soft.append(poly)
     base = unary_union([g.intersection(region) for g in paved_full + blocks])
     closed = base.buffer(CORE_CLOSE, join_style=2).buffer(-CORE_CLOSE, join_style=2)
+    if approaches:
+        closed = unary_union([closed, *approaches])
     fill = sidewalk_gap(closed, base)
     if soft:
         fill = fill.difference(unary_union(soft))

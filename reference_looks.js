@@ -570,6 +570,7 @@ export const BUILDINGS = {
 
 // Rooftop landmark shapes (landmarks3d.js), drawn on the building's highest part. Estimates from photos.
 export const CROWNS = {
+  'osm-way-555398506': 'savingsBank',
   'osm-way-108360410': 'wings',          // Times Square Building: four aluminium Wings of Progress
   'osm-way-108356814': 'drum',           // First Federal Plaza: round former revolving-restaurant drum
   'osm-way-108280728': 'flare',          // The Metropolitan: ribs curving outward over the top storeys, teal after dark

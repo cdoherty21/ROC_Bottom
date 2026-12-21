@@ -134,3 +134,19 @@ class StreetsTests(unittest.TestCase):
         self.assertGreaterEqual(len(zebra), 6)                  # bars parallel to traffic across 8 m of road
         self.assertTrue(all(m.bounds[3] - m.bounds[1] > 2.9 for m in zebra))
         self.assertEqual(marks('no'), [])
+
+class LibertyForecourtTests(unittest.TestCase):
+    def test_triangle_approach_respects_mapped_lawn_and_road(self):
+        from world_streets import core_fill
+        from shapely.geometry import box, Point
+        from shapely.ops import unary_union
+        def feature(rect, **fields):
+            return dict(points=list(rect.exterior.coords), **fields)
+        block = feature(box(-630,526,-618,530),kind='building',id='osm-way-127291703')
+        lawn = feature(box(-641,526,-639,530),tags={'landuse':'grass'})
+        road = box(-660,534,-570,544)
+        fill = unary_union(core_fill([block,lawn],[road],box(-768,512,-512,768)))
+        self.assertTrue(fill.contains(Point(-636,528)))
+        self.assertFalse(fill.contains(Point(-640,528)))
+        self.assertFalse(fill.contains(Point(-628,528)))
+        self.assertEqual(fill.intersection(road).area,0)

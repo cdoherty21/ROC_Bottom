@@ -66,3 +66,15 @@ assert.equal(sibleyWall(north,west),null);
 const mid = south.map((v,i)=>(v+north[i])/2);
 assert.equal(sibleyWall(south,mid).side,'east');
 assert.equal(sibleyWall(south,mid).end,sibleyWall(mid,north).start);
+
+import {bankEntrance,libertyWall} from '../facade_layout.mjs';
+const bank = [[-673.448,568.345],[-661.351,550.126],[-647.678,554.603],[-639.514,575.315]];
+const bevel = bankEntrance(bank);
+assert.equal(bevel.length,5);
+assert.deepEqual(bankEntrance(bevel),bevel);
+assert.deepEqual(bevel.slice(0,3).map((a,i)=>libertyWall('osm-way-555398506',a,bevel[i+1]).name),
+  ['franklin','door','bank']);
+assert.equal(libertyWall('osm-way-555398506',bevel[2],bevel[1]),null);
+assert.equal(libertyWall('osm-way-108356292',bevel[1],bevel[2]),null);
+assert.equal(libertyWall('osm-way-608182368',[-664.001,517.526],[-679.089,513.115]).name,'end');
+assert.equal(libertyWall('osm-way-127291703',[-582.922,542.773],[-629.733,530.267]).to,8);

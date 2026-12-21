@@ -325,6 +325,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_data(studio_audit.status())
             if path == "/facades":
                 return self.send_data((ROOT/"facades.html").read_bytes(), mime="text/html; charset=utf-8")
+            if path == "/api/facades/liberty":
+                from tools import liberty_photos
+                return self.send_data(liberty_photos.status())
             if path == "/api/facades/sibley":
                 from tools import sibley_photos
                 return self.send_data(sibley_photos.status())
@@ -607,6 +610,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_data({"error":"Finish the active world job or photo download before auditing."},409)
             studio_audit.start()
             return self.send_data(studio_audit.status(),202)
+        if route == "/api/facades/liberty":
+            if origin != "http://" + host or self.headers.get("Content-Type") != "application/json":
+                return self.send_data({"error":"Local origin required"},403)
+            from tools import liberty_photos
+            return self.send_data(liberty_photos.start(),202)
         if route == "/api/facades/sibley":
             if origin != "http://" + host or self.headers.get("Content-Type") != "application/json":
                 return self.send_data({"error":"Local origin required"},403)

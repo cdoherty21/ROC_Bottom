@@ -8,7 +8,7 @@ import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, paintMask, lookKey, 
 import {makeCrown, updateCrowns} from '/landmarks3d.js';
 import {RECON, listReconstructions, loadReconstructions} from '/recon3d.js';
 import {isHouse, planHouse, buildHouses, blockFamily, storeysFor, roofColourFrom} from '/houses3d.js';
-import {facadeLayout, mappedWall, streetEntrance, powersBands, powersTower, sibleyParts, sibleyWall, mappedColour, finishEvidence} from '/facade_layout.mjs';
+import {facadeLayout, mappedWall, streetEntrance, powersBands, powersTower, bankEntrance, libertyWall, sibleyParts, sibleyWall, mappedColour, finishEvidence} from '/facade_layout.mjs';
 import {applyFacadeFx, disableFacadeFx, FX} from '/facade_fx.js';
 import {SharedWorld} from '/shared3d.js';
 import * as Water from '/water3d.js';
@@ -692,6 +692,19 @@ async function loadUrbanLighting(){
 // replaces the painted fallback of a look when the tile exists. Approximate, not a verified facade.
 let photoLooks = 0;
 const sibleyMaterials = new Map();
+const libertyMaterials = new Map();
+async function loadLibertyPhotos() {
+  await Promise.all(['triangle','point','bank','door','franklin','end','pier'].map(async name => {
+    try {
+      const map = await loader.loadAsync('/api/facade/tile?name=lp25_'+name);
+      map.colorSpace=THREE.SRGBColorSpace;
+      map.anisotropy=anisotropy;
+      if (name==='triangle' || name==='pier') map.wrapS=THREE.RepeatWrapping;
+      libertyMaterials.set(name,new THREE.MeshStandardMaterial({map,roughness:.85,side:THREE.DoubleSide}));
+    } catch { /* No local texture for this plane. */ }
+  }));
+  if (libertyMaterials.size) $('sources').textContent += ' · Adapted photos by Lanka6359 / Mapillary, April 2025, CC BY-SA 4.0. Sources in lp25_credits.json.';
+}
 async function loadSibley() {
   await Promise.all(['east','main','clinton','south'].map(async side => {
     try {
@@ -1139,7 +1152,7 @@ function buildChunk(id, features, d, streets) {
   Water.register(id, hydro);
   // Buildings: walls owned by the chunk containing each edge midpoint; roofs clipped to the chunk square.
   const swatchRoofs = new Builder(), painted = new Map();
-  const sibleyBatches = new Map();
+  const libertyBatches = new Map(), sibleyBatches = new Map();
   const walls = Object.fromEntries(STYLES.map(s => [s, new Builder()])), roofs = new Builder(), colliders = [...parkedSolid];
   const soffits = new Builder(), lobbyFloors = new Builder(), columns = [], parapets = new Builder(), units = [];
   let handMatched = 0;
@@ -1193,6 +1206,8 @@ function buildChunk(id, features, d, streets) {
     if (look) handMatched++;
     const baseStyle = styleFor(f, height), col = tint(f);
     const mappedPaint = !look && !exported && wallColour(f);
+    const lpKey = !exported && look && BUILDINGS[lookKey(f)] === look ? lookKey(f) : null;
+    if (lpKey === 'osm-way-555398506' && !mass) fullRings[0] = bankEntrance(fullRings[0]);
     const sibley = baseStyle === 'sibley_tower' && lookKey(f) === 'osm-way-108356292' && !exported;
     const estimatedParts = sibley && !mass && fix == null && sibleyParts(fullRings,base,height);
     if (estimatedParts) {
@@ -1266,6 +1281,8 @@ function buildChunk(id, features, d, streets) {
           const nrm = [(b[1] - a[1]) / L, 0, (b[0] - a[0]) / L];
           const covered = higher.length && higher.some(h => insideRing(mx - (b0[1] - a0[1]) / L * .6, my + (b0[0] - a0[0]) / L * .6, h));
           const rise = riseStyle(mx, my, (b0[0] - a0[0]) / L, (b0[1] - a0[1]) / L);
+          const lp = lpKey && part.lo == null && libertyWall(lpKey,a0,b0);
+          const textured = lp && libertyMaterials.has(lp.name);
           const registration = sibley && sibleyWall(a,b);
           const edgeBands = powers ? powersBands(bottom, base, top) : rise ? plainBands.map(b => b[0] === style ? [rise, b[1], b[2], b[3]] : b) : covered ? plainBands : bands;
           for (const [s, lo, hi, o, rows] of edgeBands) {
@@ -1282,6 +1299,13 @@ function buildChunk(id, features, d, streets) {
             let v0 = (lo - origin) / repeatH, v1 = (hi - origin) / repeatH;
             const [p, q] = recess && s === ground.style ? [inner[i], inner[(i + 1) % r.length]] : [a, b];
             let wall = walls[s];
+            if (textured && s !== 'lobby') {
+              if (!libertyBatches.has(lp.name)) libertyBatches.set(lp.name,new Builder());
+              wall = libertyBatches.get(lp.name);
+              const start = recess ? split : base;
+              u0=lp.from; u1=lp.to;
+              v0=(lo-start)/(top-start); v1=(hi-start)/(top-start);
+            }
             if (registration && (s === 'sibley_tower' || s === 'sibley_store')) {
               const {side,start,end,bays} = registration;
               const towerFace = side === 'east' || side === 'south';
@@ -1328,7 +1352,7 @@ function buildChunk(id, features, d, streets) {
                 }
               }
             }
-            const rects = !powers && !LOW && d.data && fit?.columns !== 0 && !exported && !covered && L > 2.5 && hi - lo > rbh * .9 ? windowRects(s) : [];
+            const rects = !textured && !powers && !LOW && d.data && fit?.columns !== 0 && !exported && !covered && L > 2.5 && hi - lo > rbh * .9 ? windowRects(s) : [];
             if (rects.length && rects.length <= 48) {
               const dx = (b[0] - a[0]) / L, dy = (b[1] - a[1]) / L, ox = dy, oy = -dx, trim = TRIM[s] ?? 0xdcd3c2;
               const f0 = Math.ceil((lo - origin) / rbh - .001), f1 = Math.floor((hi - origin) / rbh + .001);
@@ -1382,7 +1406,31 @@ function buildChunk(id, features, d, streets) {
               }
             }
           }
-          if (dress && !powers && !apartment && !exported && !/^(sibley|temple|brewery|lobby)/.test(look || '') && part.lo == null && !recess && L > 4.5) {
+          if (lp && top>base+6) {
+            const dx=(b[0]-a[0])/L, dy=(b[1]-a[1])/L;
+            const trim=(pos,z,w,h,depth,color)=>addBox(a[0],a[1],dx,dy,dy,-dx,pos,z,w,h,depth,color);
+            if (lp.name==='triangle' || lp.name==='point') {
+              const H=top-base;
+              trim(L/2,base+.415*H,L+.08,.31,.32,0xb6a086);
+              trim(L/2,top-.43,L+.23,.25,.48,0x46382e);
+              trim(L/2,top-.12,L+.35,.19,.63,0x826851);
+              for(let k=.24;k<L;k+=.48)trim(k,top-.55,.19,.18,.34,0x94755a);
+              const bays=Math.round(lp.to-lp.from);
+              for(let j=0;j<bays;j++){
+                trim((j+.5)*L/bays,base+.205*H,L/bays-.12,.13,.14,0xa48c72);
+                trim(j*L/bays+.16,base+.207*H,.32,.414*H,.17,0xa38d72);
+              }
+            } else if (lp.name==='end' || lp.name==='pier') {
+              trim(L/2,split,L,.28,.28,0x493e43);
+            } else {
+              trim(L/2,top-.18,L+.16,.23,.41,0xddd1be);
+              if (lp.name==='door') {
+                for (const side of [.12,.88])trim(L*side,base+(top-base)*.27,.32,(top-base)*.54,.35,0xc2aa8c);
+                trim(L/2,base+(top-base)*.53,L*.85,.2,.64,0x493931);
+              }
+            }
+          }
+          if (dress && !textured && !powers && !apartment && !exported && !/^(sibley|temple|brewery|lobby)/.test(look || '') && part.lo == null && !recess && L > 4.5) {
             const ox2 = (b0[1] - a0[1]) / L, oy2 = -(b0[0] - a0[0]) / L, g0 = Math.max(base, groundAt(mx, my));
             if (nearStreet(mx + ox2 * 3, my + oy2 * 3)) {
               const glassy = /glass|lobby/.test(style), brickish = /brick/.test(style);
@@ -1476,6 +1524,7 @@ function buildChunk(id, features, d, streets) {
     for (const p of plans) colliders.push({f: byId.get(p.id), rings: [p.ring], box: bbox(p.ring), top: p.eave + p.rise, base: p.base});
   }
   for (const [style, batch] of painted) add(batch.geometry(), paintedWall(style), !LOW, true);
+  for (const [name,batch] of libertyBatches) add(batch.geometry(),libertyMaterials.get(name),!LOW,true);
   for (const [side,batch] of sibleyBatches) add(batch.geometry(),sibleyMaterials.get(side),!LOW,true);
   add(swatchRoofs.geometry(), ROOF_SWATCH, true, true);
   for (const s of STYLES) add(walls[s].geometry(), FACADE[s], !LOW, true);
@@ -2109,7 +2158,7 @@ async function start() {
   else if (!REVIEW && d.detail_target && detail.area !== d.detail_target.area && !localStorage.getItem('roc.skipArea.' + d.detail_target.area)) offerDetail(d.detail_target);
   fetch('/api/world-regions').then(r => r.ok ? r.json() : null).then(data => { if (data && window.RegionMap) {regionMap = new window.RegionMap(data);gps.map=regionMap;} else $('minimap').hidden = true; }).catch(() => { $('minimap').hidden = true; });
   await loadBuild(d);
-  await Promise.all([loadPhotographicMaterials(),loadUrbanLighting(),loadPhotoLooks(),loadSibley(),loadProps(),loadCarKit(),loadHumanoid().then(()=>{upgradeHero();if(!humanoidReady())offerAssets();}),
+  await Promise.all([loadPhotographicMaterials(),loadUrbanLighting(),loadPhotoLooks(),loadSibley(),loadLibertyPhotos(),loadProps(),loadCarKit(),loadHumanoid().then(()=>{upgradeHero();if(!humanoidReady())offerAssets();}),
     fetch('/api/massing?snapshot='+encodeURIComponent(world.id)).then(r=>r.ok?r.json():null).then(m=>{MASSING=m?.buildings||{};}).catch(()=>{})]);
   // Gameplay spots (the player's car, mission stands, the transit center) stay free of parked cars.
   const gameplayData = await fetch('/gameplay.json').then(r => r.ok ? r.json() : null).catch(() => null);
@@ -2390,11 +2439,10 @@ function placeProps() {
 // Landmark rooftops (landmarks3d.js) on the highest part of each listed building once its chunk is built.
 const crownGroup = new THREE.Group(); scene.add(crownGroup); const crownBuilt = new Map(); // key -> group
 function placeCrowns() {
-  if (LOW) return;
   // Per landmark: the largest tier within 6 m of its highest roof, so a small penthouse never takes the crown.
   const tiers = new Map(), best = new Map();
   for (const c of chunks.values()) for (const b of c.colliders || []) {
-    const key = b.f && lookKey(b.f); if (!key || !CROWNS[key] || !b.rings?.[0]) continue;
+    const key = b.f && lookKey(b.f); if (!key || !CROWNS[key] || (LOW && CROWNS[key] !== 'savingsBank') || !b.rings?.[0]) continue;
     (tiers.get(key) || tiers.set(key, []).get(key)).push(b);
   }
   const area = r => Math.abs(r.reduce((s, p, i) => { const q = r[(i + 1) % r.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;

@@ -123,3 +123,39 @@ export function sibleyWall(a,b) {
   }
   return null;
 }
+
+// Registered to the small set of photographed wall planes. Coordinates are
+// local metres, ordered as seen from the street. Reject ambiguous side walls.
+const bankTip = [-661.351,550.126];
+const bankLeft = [-673.448,568.345], bankRight = [-647.678,554.603];
+function setback(p) {
+  const t = 3.1 / Math.hypot(p[0]-bankTip[0],p[1]-bankTip[1]);
+  return p.map((n,i)=>bankTip[i]+(n-bankTip[i])*t);
+}
+const leftJamb = setback(bankLeft), rightJamb = setback(bankRight);
+export function bankEntrance(ring) {
+  const matches = (a,b) => Math.hypot(a[0]-b[0],a[1]-b[1]) < .5;
+  return ring.flatMap((p,i) => matches(p,bankTip) && matches(ring[(i+ring.length-1)%ring.length],bankLeft)
+    && matches(ring[(i+1)%ring.length],bankRight) ? [leftJamb,rightJamb] : [p]);
+}
+const elevations = {
+  'osm-way-127291703': [
+    ['triangle',[-582.922,542.773],[-629.733,530.267],8],
+    ['point',[-629.733,530.267],[-629.868,525.924],1]],
+  'osm-way-555398506': [
+    ['franklin',bankLeft,leftJamb,1],['door',leftJamb,rightJamb,1],['bank',rightJamb,bankRight,1]],
+  'osm-way-608182368': [
+    ['end',[-664.001,517.526],[-679.089,513.115],1],
+    ['pier',[-679.089,513.115],[-668.652,477.662],10]]
+};
+export function libertyWall(id,a,b) {
+  for (const [name,p,q,count] of elevations[id] || []) {
+    const dx=q[0]-p[0], dy=q[1]-p[1], len=Math.hypot(dx,dy);
+    const dist = r=>Math.abs((r[0]-p[0])*dy-(r[1]-p[1])*dx)/len;
+    const at = r=>((r[0]-p[0])*dx+(r[1]-p[1])*dy)/(dx*dx+dy*dy);
+    const u=at(a), v=at(b);
+    if (dist(a)<.85 && dist(b)<.85 && u>=-.03 && v<=1.03 && v>u)
+      return {name,from:u*count,to:v*count};
+  }
+  return null;
+}
