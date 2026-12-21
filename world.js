@@ -32,7 +32,7 @@ class ChunkStream {
       if(this.bytes+bytes>this.profile.ram_mb*1024**2){this.failed.set(id,Date.now()+5000);return;}
       if(this.cache.size>=this.profile.max_chunks)return;
       const data=JSON.parse(text);
-      this.cache.set(id,{features:data.features,streets:data.streets,bytes});this.bytes+=bytes;this.publish();
+      this.cache.set(id,{features:data.features,streets:data.streets,streetSurvey:data.street_survey,bytes});this.bytes+=bytes;this.publish();
       this.loads++;
     }catch(e){this.errors++;this.lastError=`${id}: ${e.message||e}`;this.failed.set(id,Date.now()+3000);}finally{this.pending.delete(id);}
   }

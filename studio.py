@@ -15,6 +15,7 @@ import world_store as store
 import world_acquire as acquisition
 import world_reference as reference
 import world_job as jobs
+import street_survey
 import world_detail as detail
 import world_regions as regions
 import updater
@@ -79,7 +80,7 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/vendor/three_addons.js":("vendor/three_addons.js","application/javascript; charset=utf-8"),
           "/region_map.js":("region_map.js","application/javascript; charset=utf-8"),
           "/game_shell.js":("game_shell.js","application/javascript; charset=utf-8"),"/weather.js":("weather.js","application/javascript; charset=utf-8"),
-          "/radio.js":("radio.js","application/javascript; charset=utf-8"),"/life.js":("life.js","application/javascript; charset=utf-8"),"/street_detail.js":("street_detail.js","application/javascript; charset=utf-8"),"/relief3d.js":("relief3d.js","application/javascript; charset=utf-8"),"/relief_core.mjs":("relief_core.mjs","application/javascript; charset=utf-8"),"/connor.js":("connor.js","application/javascript; charset=utf-8"),"/vehicles.js":("vehicles.js","application/javascript; charset=utf-8"),
+          "/radio.js":("radio.js","application/javascript; charset=utf-8"),"/life.js":("life.js","application/javascript; charset=utf-8"),"/survey_objects3d.js":("survey_objects3d.js","application/javascript; charset=utf-8"),"/street_detail.js":("street_detail.js","application/javascript; charset=utf-8"),"/relief3d.js":("relief3d.js","application/javascript; charset=utf-8"),"/relief_core.mjs":("relief_core.mjs","application/javascript; charset=utf-8"),"/connor.js":("connor.js","application/javascript; charset=utf-8"),"/vehicles.js":("vehicles.js","application/javascript; charset=utf-8"),
           "/gps.js":("gps.js","application/javascript; charset=utf-8"),
           "/reference_looks.js":("reference_looks.js","application/javascript; charset=utf-8"),
           "/facade_layout.mjs":("facade_layout.mjs","application/javascript; charset=utf-8"),
@@ -457,6 +458,9 @@ class Handler(BaseHTTPRequestHandler):
                     data=store.read_chunk(snapshot,cid,render=not with_streets)
                     if data and with_streets:
                         data["streets"]=streets.cached(snapshot,data)
+                        observed=street_survey.chunk(cid)
+                        if observed:
+                            data["street_survey"]=observed
                         data["features"]=list(store.render_features(data["features"],cid))
                 except ValueError as e:
                     return self.send_data({"error":str(e)},404)

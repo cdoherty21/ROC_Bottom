@@ -19,6 +19,7 @@ import {Weather, SNOW, NIGHT, WET, SIGHT} from '/weather.js';
 import {Radio} from '/radio.js';
 import {Life} from '/life.js';
 import {Dressing, lampGlow, tickStreet, parkedCars} from '/street_detail.js';
+import {addSurveyObjects} from '/survey_objects3d.js';
 import {loadProps, hasProp, placeProps as placeScanned} from '/props3d.js';
 import {plantTrees, leafLitter, litterTexture} from '/tree3d.js';
 import {addPuddles, updateReflection} from '/wet_reflect.js';
@@ -789,7 +790,7 @@ async function detailFor(id) {
 const trimMaterial = new THREE.MeshStandardMaterial({color:0xaaa599,roughness:.65});
 const glassMaterial = new THREE.MeshStandardMaterial({color:0x405461,roughness:.24});
 const hash2 = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
-function buildChunk(id, features, d, streets) {
+function buildChunk(id, features, d, streets, survey) {
   const [size, cx, cy] = id.split(':').map(Number), x0 = cx * size, y0 = cy * size, x1 = x0 + size, y1 = y0 + size;
   const group = new THREE.Group(); group.name = id;
   const disposables = [];
@@ -932,6 +933,24 @@ function buildChunk(id, features, d, streets) {
     const lift = {parking:.12, sidewalk:.28, road:.16, white:.19, yellow:.19, bike:.18, grass:.07, plaza:.04, crosswalk:.195};
     const roadRings = streets.filter(s => s.kind === 'road').map(s => s.rings.map(r => r.map(([x, y]) => [x + x0, y + y0])));
     const onRoad = (x, y) => roadRings.some(([outer, ...holes]) => insideRing(x, y, outer) && !holes.some(h => insideRing(x, y, h)));
+    if (survey?.length) {
+      const supports = new Map(['sidewalk', 'plaza', 'parking'].map(kind =>
+        [kind, streets.filter(s => s.kind === kind).map(s => s.rings)]));
+      const support = (x, y, kind) => {
+        if (kind === 'manhole' || kind === 'drain') return onRoad(x, y) ? .16 : null;
+        if (onRoad(x, y)) return null;
+        if (supports.get('sidewalk').some(rs => insideSurface(x-x0, y-y0, rs))) return .28;
+        if (supports.get('plaza').some(rs => insideSurface(x-x0, y-y0, rs))) return .04;
+        return null;
+      };
+      const inBuilding = (x,y) => plots.some(({ring, bounds:[a,b,c,d]}) =>
+        x>=a && x<=c && y>=b && y<=d && insideRing(x,y,ring));
+      addSurveyObjects(group, survey, (x,y,kind) => {
+        if (inBuilding(x,y) || Water.waterAt(x,y)) return null;
+        const offset = support(x,y,kind);
+        return offset === null ? null : meshHeight(x,y) + offset;
+      });
+    }
     // Parks whose lawns are mapped separately are paved between the lawns (e.g. Parcel 5); the
     // stale aerial photo underneath still shows paint that is no longer there.
     const lawns = features.filter(isGrass);
@@ -1092,7 +1111,9 @@ function buildChunk(id, features, d, streets) {
   if (!LOW && furniture.length) {
     const ROLE = {bench: 'bench', bin: 'bin', hydrant: 'hydrant', utility_box: 'utility_box', manhole: 'manhole', power_pole: 'power_pole'};
     const byRole = {};
-    for (const f of furniture) { const role = ROLE[f.k]; if (!role) continue;
+    const fixtures = group.userData.surveyObjects || [];
+    for (const f of furniture) {
+      if (fixtures.some(q => q.k === f.k && Math.hypot(q.x-f.x,q.y-f.y) < 1.5)) continue; const role = ROLE[f.k]; if (!role) continue;
       (byRole[role] ||= []).push({x: f.x, y: f.y, z: meshHeight(f.x, f.y) + (role === 'manhole' ? .01 : .28) * (f.k === 'manhole' ? 1 : 1), rot: f.dir != null ? -f.dir * Math.PI / 180 : (hash2(f.x, f.y) * 6.283)}); }
     for (const [role, items] of Object.entries(byRole)) placeScanned(role, items, group, {shadows: role !== 'manhole'});
   }
@@ -1629,7 +1650,7 @@ function syncChunks() {
         for (const batch of d.game?.materials || []) batch.photo?.dispose();
         return;
       }
-      chunks.set(id, buildChunk(id, data.features, d, data.streets));
+      chunks.set(id, buildChunk(id, data.features, d, data.streets, data.streetSurvey));
       if (d.relief) attachRelief(renderer, id, d.relief, other => { const [s, x, y] = other.split(':').map(Number); return Math.hypot((x + .5) * s - me.x, (y + .5) * s - me.y); });
       placeProps();
     }).catch(e => {
