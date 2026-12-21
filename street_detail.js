@@ -1,11 +1,13 @@
 // Street-level detail for the browser build, aimed at the owner's reference pictures (dusk brick streets,
 // glowing lamps, wet reflective asphalt, colourful storefronts with fire escapes and signs):
 //  - lamp glow: lit lanterns, soft halos, warm light pools on the pavement and long reflection streaks on wet roads;
-//  - storefronts: lit shop windows with invented interiors, fabric awnings, projecting neon blade signs;
+//  - storefronts: framed glazing (mullions, transom, a glazed door with a push bar, panelled bulkheads) in front of
+//    invented shop rooms drawn per pixel with depth, reflections of the street, fabric awnings, projecting neon blade signs;
 //  - fire escapes on brick mid-rises.
 // Everything is generated (original art, no photos); positions are estimates and the businesses are parody.
 import * as THREE from '/vendor/three.module.min.js';
 import {NIGHT, WET} from '/weather.js';
+import {FX_SKY, fxUniforms} from '/facade_fx.js';
 import {vehicleModel, KINDS} from '/vehicles.js';
 import {mergeGeometries} from '/vendor/three_addons.js';
 
@@ -67,9 +69,8 @@ function shopAtlas() {
     if (kind === 'bakery' || kind === 'pizza') { g.fillRect(x0 + 20, y0 + 150, 216, 70); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x0 + 24, y0 + 152, 208, 30); for (let b = 0; b < 9; b++) { g.fillStyle = kind === 'pizza' ? '#e0a040' : '#d8a060'; g.beginPath(); g.arc(x0 + 40 + b * 22, y0 + 168, 8, 0, 7); g.fill(); } }
     if (kind === 'barber') { for (let s = 0; s < 3; s++) { g.fillStyle = '#8a1c1c'; g.fillRect(x0 + 30 + s * 75, y0 + 150, 40, 50); g.fillStyle = 'rgba(200,230,255,.6)'; g.fillRect(x0 + 26 + s * 75, y0 + 50, 48, 80); } }
     if (kind === 'florist') for (let b = 0; b < 26; b++) { g.fillStyle = `hsl(${[330, 280, 50, 10, 120][b % 5]},70%,60%)`; g.beginPath(); g.arc(x0 + 14 + r() * 228, y0 + 150 + r() * 80, 8 + r() * 8, 0, 7); g.fill(); }
-    // window frame mullions and a door
-    g.fillStyle = 'rgba(20,18,16,.9)'; g.fillRect(x0, y0, 256, 8); g.fillRect(x0, y0 + 248, 256, 8); g.fillRect(x0 + 124, y0, 8, 256);
-    g.fillStyle = 'rgba(255,255,255,.08)'; g.beginPath(); g.moveTo(x0 + 20, y0 + 250); g.lineTo(x0 + 90, y0 + 10); g.lineTo(x0 + 120, y0 + 10); g.lineTo(x0 + 50, y0 + 250); g.fill(); // glass glint
+    // A darker floor band (the room's floor and skirting are read from the bottom rows) and a little grime.
+    g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(x0, y0 + 236, 256, 20);
   });
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
@@ -84,11 +85,75 @@ function signAtlas() {
   });
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
+function shopGlass(atlas) {
+  const m = new THREE.MeshStandardMaterial({color: 0x050505, roughness: .05, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2});
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, fxUniforms(), {shopAtlas: {value: atlas}});
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>' + SHOP_PARS)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShopPos = (modelMatrix * vec4(position, 1.)).xyz; vShopN = normalize(mat3(modelMatrix) * objectNormal); vShop = shop; vShopUv = uv;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>' + SHOP_FRAG + '\nvec3 shopEmit = vec3(0.);')
+      .replace('#include <map_fragment>', '#include <map_fragment>' + SHOP_MAIN)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += shopEmit;');
+  };
+  m.customProgramCacheKey = () => 'roc-shop-glass-v1';
+  return m;
+}
 function radial(inner = 'rgba(255,255,255,1)') {
   const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d');
   const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, inner); gr.addColorStop(.35, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(cv);
 }
+
+// Shop windows: the glass is one quad per pane; behind it the shader ray-casts an invented shop room (back wall =
+// the atlas cell, side walls, floor and lit ceiling) so it has real depth and parallax as you walk past, and the
+// glass reflects the street (the same sky/skyline as the facade windows), strongest at grazing angles.
+// Attribute `shop` = [atlas cell / 8, room width / 10, random]; uv = metres across the room and above the sill.
+const SHOP_PARS = `
+attribute vec3 shop;
+varying vec3 vShopPos; varying vec3 vShopN; varying vec3 vShop; varying vec2 vShopUv;`;
+const SHOP_FRAG = `
+uniform sampler2D shopAtlas; uniform float fxNight;
+varying vec3 vShopPos; varying vec3 vShopN; varying vec3 vShop; varying vec2 vShopUv;
+${FX_SKY}
+vec3 shopCell(float k, vec2 q) { // q 0..1 within the cell, 0 = bottom
+  vec2 base = vec2(mod(k, 4.) * .25, 1. - (floor(k / 4.) + 1.) * .5);
+  return texture2D(shopAtlas, base + clamp(q, .01, .99) * vec2(.25, .5)).rgb;
+}
+vec3 shopRoom(vec2 o, vec3 r, float w, float k, float h) {
+  const float D = 3.8, FL = .45, CE = 3.1;
+  float tx = ((r.x > 0. ? w : 0.) - o.x) / (abs(r.x) < 1e-4 ? 1e-4 : r.x);
+  float ty = ((r.y > 0. ? CE : -FL) - o.y) / (abs(r.y) < 1e-4 ? 1e-4 : r.y);
+  float tz = -D / min(r.z, -1e-4);
+  float t = min(tx, min(ty, tz));
+  vec3 p = vec3(o, 0.) + r * t;
+  float depth = clamp(-p.z / D, 0., 1.), vy = (p.y + FL) / (CE + FL);
+  vec3 col;
+  if (t == tz) col = shopCell(k, vec2(p.x / w, vy));                                    // back wall: shelves, counter
+  else if (t == tx) col = shopCell(k, vec2(r.x > 0. ? .97 : .03, vy)) * (.8 - .25 * depth); // side walls
+  else if (r.y > 0.) {                                                                  // ceiling with light panels
+    col = vec3(.82, .8, .76) * .55;
+    col += vec3(1., .93, .8) * step(.8, fract(p.z * .6 + h)) * step(.25, fract(p.x * .5)) * 1.6;
+  } else {                                                                              // floor: tiles or boards
+    vec3 f = shopCell(k, vec2(.5, .02)) * .55;
+    col = f * (.82 + .18 * step(.5, fract(floor(p.x * 2.) * .5 + floor(p.z * 2.) * .5)));
+  }
+  // light falls off toward the back and the room is lit from the ceiling
+  return col * (1. - .35 * depth) * (.75 + .25 * vy);
+}`;
+const SHOP_MAIN = `
+{
+  vec3 N = normalize(vShopN), V = normalize(cameraPosition - vShopPos), B = vec3(0., 1., 0.), T = normalize(cross(B, N));
+  vec3 vt = vec3(dot(V, T), dot(V, B), max(dot(V, N), .04));
+  float k = floor(vShop.x * 8. + .5), w = vShop.y * 10.;
+  vec3 room = shopRoom(vShopUv, -vt, w, k, vShop.z);
+  float open = step(.12, vShop.z);                                   // about one shop in eight is closed after dark
+  // Shop lights are on whatever the sky does: by day the street outshines them, from dusk they read clearly.
+  float bright = mix(.5, 1.7 * open + .07, smoothstep(0., .55, fxNight));
+  float F = .04 + .96 * pow(1. - vt.z, 5.);
+  vec3 refl = fxSky(reflect(-V, N)) * (1. - .72 * fxNight);
+  shopEmit = room * bright * (1. - F) + refl * F * .9;
+  diffuseColor.rgb = vec3(.012);
+}`;
 
 // ---------------------------------------------------------------------------------------------
 let M = null;
@@ -96,7 +161,8 @@ function materials() {
   if (M) return M;
   const shop = shopAtlas(), sign = signAtlas();
   M = {
-    shop: new THREE.MeshStandardMaterial({map: shop, emissiveMap: shop, emissive: 0xffffff, emissiveIntensity: .25, roughness: .12, metalness: .1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2}),
+    shop: shopGlass(shop),
+    frame: new THREE.MeshStandardMaterial({vertexColors: true, roughness: .42, metalness: .55}),     // anodised / painted storefront frames
     sign: new THREE.MeshStandardMaterial({map: sign, emissiveMap: sign, emissive: 0xffffff, emissiveIntensity: .3, roughness: .5, side: THREE.DoubleSide}),
     awning: new THREE.MeshStandardMaterial({vertexColors: true, roughness: .85, side: THREE.DoubleSide}),
     iron: new THREE.MeshStandardMaterial({color: 0x1b1c1e, roughness: .55, metalness: .7, side: THREE.DoubleSide}),
@@ -143,22 +209,47 @@ export function lampGlow(lamps, {low = false} = {}) {
 
 // ---------------------------------------------------------------------------------------------
 // Storefronts and fire escapes. Call edge() for each street-facing ground-floor wall, then build().
+// Storefront frame colours: black and dark bronze anodised aluminium, painted green, oxblood and cream wood.
+const FRAMES = [[.05, .05, .055], [.05, .05, .055], [.16, .12, .08], [.16, .12, .08], [.07, .16, .11], [.3, .07, .06], [.62, .58, .5]];
 const AWNINGS = [[.55, .08, .08], [.08, .32, .16], [.08, .12, .35], [.38, .05, .12], [.78, .55, .1], [.05, .38, .4], [.12, .12, .12], [.6, .25, .05]];
 export class Dressing {
-  constructor() { this.shop = new Parts(); this.sign = new Parts(); this.awn = new Parts(); this.iron = new Parts(); this.shopLights = []; }
+  constructor() { this.shop = new Parts(); this.frame = new Parts(); this.sign = new Parts(); this.awn = new Parts(); this.iron = new Parts(); this.shopLights = []; }
   // a, b: wall ends (game metres, counter-clockwise ring so outward is to the right of a->b); base: ground height.
   storefront(a, b, base, id, {signs = true} = {}) {
     const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); if (L < 4.5) return;
     const t = [dx / L, dy / L], o = [t[1], -t[0]], r = rng(hash(id)), bays = Math.max(1, Math.floor(L / 5.2)), bw = L / bays;
-    const shopKind = Math.floor(r() * SHOPS.length);
+    const shopKind = Math.floor(r() * SHOPS.length), frameCol = FRAMES[Math.floor(r() * FRAMES.length)];
+    const doorAt = Math.floor(r() * bays); // the shop's entrance is in this bay (the next shown bay when it is a pier)
+    let doorDone = false;
     for (let k = 0; k < bays; k++) {
-      if (r() < .18) continue; // a plain pier or a door
-      const s0 = k * bw + .5, s1 = (k + 1) * bw - .5, P = (s, out) => [a[0] + t[0] * s + o[0] * out, a[1] + t[1] * s + o[1] * out];
-      const kind = r() < .7 ? shopKind : Math.floor(r() * SHOPS.length), u0 = (kind % 4) / 4, v0 = 1 - Math.floor(kind / 4) / 2;
-      const p0 = P(s0, .05), p1 = P(s1, .05), lo = base + .45, hi = base + 3.05, n = new THREE.Vector3(o[0], 0, -o[1]);
-      this.shop.quad(W(p0[0], p0[1], lo), W(p1[0], p1[1], lo), W(p1[0], p1[1], hi), W(p0[0], p0[1], hi), n, [[u0, v0 - .5], [u0 + .25, v0 - .5], [u0 + .25, v0], [u0, v0]]);
-      // stall riser under the glass, dark wood or stone
-      const q0 = P(s0, .12), q1 = P(s1, .12); this.iron.quad(W(q0[0], q0[1], base - .2), W(q1[0], q1[1], base - .2), W(q1[0], q1[1], lo), W(q0[0], q0[1], lo), n);
+      if (r() < .18) continue; // a plain pier (an entrance planned here moves to the next shop bay)
+      const s0 = k * bw + .45, s1 = (k + 1) * bw - .45, P = (s, out) => [a[0] + t[0] * s + o[0] * out, a[1] + t[1] * s + o[1] * out];
+      const kind = r() < .7 ? shopKind : Math.floor(r() * SHOPS.length), seed = r();
+      const lo = base + .45, hi = base + 3.05, tr = base + 2.4, n = new THREE.Vector3(o[0], 0, -o[1]);
+      // Door: a 1 m glazed leaf, off-centre, in the entrance bay; the glass around it is split so nothing overlaps.
+      const door = !doorDone && k >= doorAt ? (doorDone = true, s0 + (s1 - s0) * (.25 + .5 * r())) : null, d0 = door && door - .5, d1 = door && door + .5;
+      const pane = (u0, u1, h0, h1) => { // glass quad from u0..u1 along the wall, h0..h1 above ground; room coordinates in metres
+        const p0 = P(u0, .05), p1 = P(u1, .05), c = [kind / 8, (s1 - s0) / 10, seed];
+        this.shop.quad(W(p0[0], p0[1], h0), W(p1[0], p1[1], h0), W(p1[0], p1[1], h1), W(p0[0], p0[1], h1), n,
+          [[u0 - s0, h0 - lo], [u1 - s0, h0 - lo], [u1 - s0, h1 - lo], [u0 - s0, h1 - lo]], c);
+      };
+      if (door) { pane(s0, d0, lo, hi); pane(d1, s1, lo, hi); pane(d0, d1, tr + .06, hi); pane(d0, d1, base + .12, tr - .1); }
+      else pane(s0, s1, lo, hi);
+      // Frame (proud of the glass so it catches light and shadow): head, transom, sill, jambs, mullions.
+      const bar = (u0, u1, h, size = .09) => { const c = P((u0 + u1) / 2, .1); this.frame.box(c[0], c[1], h, t, u1 - u0, .1, size, frameCol); };
+      const post = (u, h0, h1, size = .08) => { const c = P(u, .1); this.frame.box(c[0], c[1], (h0 + h1) / 2, t, size, .11, h1 - h0, frameCol); };
+      bar(s0 - .06, s1 + .06, hi, .14); bar(s0, s1, tr, .07);
+      if (door) { bar(s0, d0, lo); bar(d1, s1, lo); } else bar(s0, s1, lo);
+      post(s0, base, hi, .12); post(s1, base, hi, .12);
+      const mullions = Math.max(1, Math.round((s1 - s0) / 1.7));
+      for (let i = 1; i < mullions; i++) { const u = s0 + (s1 - s0) * i / mullions; if (!door || u < d0 - .25 || u > d1 + .25) post(u, lo, hi, .06); }
+      if (door) { // stiles, rails, a brass push bar, and the threshold
+        post(d0, base, hi, .1); post(d1, base, hi, .1); bar(d0, d1, tr - .04, .12); bar(d0, d1, base + .08, .16);
+        const pb = P(door, .2); this.frame.box(pb[0], pb[1], base + 1.05, t, .7, .04, .04, [.72, .58, .3]);
+      }
+      // Bulkhead under the glass: panelled, in the frame colour or stone.
+      const bh = (u0, u1) => { const c = P((u0 + u1) / 2, .09); this.frame.box(c[0], c[1], (base - .2 + lo) / 2, t, u1 - u0, .12, lo - base + .2, frameCol.map(v => v * .8)); };
+      if (door) { if (d0 - s0 > .2) bh(s0, d0); if (s1 - d1 > .2) bh(d1, s1); } else bh(s0, s1);
       // fabric awning: sloped panel + front valance, in one of the shop colours
       if (r() < .62) {
         const c = AWNINGS[Math.floor(r() * AWNINGS.length)], w0 = P(s0 - .15, 0), w1 = P(s1 + .15, 0), f0 = P(s0 - .15, 1.35), f1 = P(s1 + .15, 1.35);
@@ -204,8 +295,9 @@ export class Dressing {
   }
   build(group, disposables) {
     const m = materials();
-    for (const [parts, mat, shadow] of [[this.shop, m.shop, false], [this.sign, m.sign, true], [this.awn, m.awning, true], [this.iron, m.iron, true]]) {
+    for (const [parts, mat, shadow] of [[this.shop, m.shop, false], [this.frame, m.frame, true], [this.sign, m.sign, true], [this.awn, m.awning, true], [this.iron, m.iron, true]]) {
       const g = parts.geometry(); if (!g) continue;
+      if (parts === this.shop) g.setAttribute('shop', g.getAttribute('color'));
       const mesh = new THREE.Mesh(g, mat); mesh.castShadow = shadow; mesh.receiveShadow = true; group.add(mesh); disposables.push(g);
     }
     // shop light spilling onto the pavement at night
@@ -222,7 +314,6 @@ export function tickStreet() {
   if (!M) return; const n = NIGHT.value, w = WET.value;
   M.lantern.emissiveIntensity = n * 3.2;
   M.pool.opacity = n * (.32 + .3 * w);
-  M.shop.emissiveIntensity = .2 + n * .95;
   M.sign.emissiveIntensity = .25 + n * 2.4;
 }
 

@@ -18,10 +18,9 @@ export const FX = {
   fadeNear: 140, fadeFar: 320, // beyond this the painted windows alone are shown (no moiré in the distance)
 };
 
-const PARS = `
-uniform sampler2D fxMask; uniform vec2 fxCell; uniform float fxTile, fxF0, fxReflect, fxOn, fxFadeNear, fxFadeFar;
-uniform vec3 fxSkyTop, fxSkyHorizon, fxGround; uniform float fxNight;
-varying vec3 vFxPos; varying vec3 vFxN;
+// Shared with street_detail.js shop windows: the same sky, skyline and pavement in every reflection.
+export const FX_SKY = `
+uniform vec3 fxSkyTop, fxSkyHorizon, fxGround;
 float fxHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec3 fxSky(vec3 R) {
   // Sky above the horizon; a band of darker "buildings across the street" just above it; pavement below.
@@ -35,6 +34,13 @@ vec3 fxSky(vec3 R) {
   sky = mix(sky, facade, bld * .85);
   return up < 0. ? mix(fxGround, fxSkyHorizon * .6, exp(up * 6.)) : sky;
 }
+`;
+
+const PARS = `
+uniform sampler2D fxMask; uniform vec2 fxCell; uniform float fxTile, fxF0, fxReflect, fxOn, fxFadeNear, fxFadeFar;
+uniform float fxNight;
+varying vec3 vFxPos; varying vec3 vFxN;
+${FX_SKY}
 // Ray-box interior mapping: one invented room per window bay, D metres deep.
 vec3 fxRoom(vec2 o, vec3 r, vec2 cell, vec2 id) {
   const float D = 4.5;
@@ -110,6 +116,7 @@ if (fxOn > .5) {
 `;
 
 let shared = null;
+export function fxUniforms() { return uniforms(); }
 function uniforms() {
   if (!shared) shared = {fxSkyTop: {value: FX.skyTop}, fxSkyHorizon: {value: FX.skyHorizon}, fxGround: {value: FX.ground},
     fxFadeNear: {value: FX.fadeNear}, fxFadeFar: {value: FX.fadeFar}, fxNight: NIGHT};
