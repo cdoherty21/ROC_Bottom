@@ -19,3 +19,22 @@ python tools/roc_facade_coverage.py --place Rochester --jsonl data/rochester-fac
 Use `--whole-snapshot` to cover the entire local world instead. The report reads one pinned snapshot, counts stable source IDs (multipart footprints are grouped), and separates estimates, assigned authored looks, and partial local photo registration. The city filter uses the prepared Census place polygon and each feature's representative point. This is the **mapped-world inventory**, not an authoritative count of physical buildings; a registered photo does not prove whole-building accuracy.
 
 For per-wall review, use the existing local façade tools. Keep evidence on the exact wall and version, note occlusion and uncaptured faces, and retain license/attribution with the source. Compare the same camera positions in Browser Low, then move around the corner to check appearance in motion. Do not approve a whole building from one photograph.
+
+## Editable Blender asset library
+
+After preparing a world snapshot, build the separate asset inventory without modifying the
+world, authored façades, or runtime build:
+
+```sh
+python tools/roc_building_library.py --snapshot SNAPSHOT_ID --expect 9994 data/rochester-exteriors.zip
+```
+
+The count assertion is specific to the 10,018-ID Rochester snapshot reviewed for this pass.
+Omit it for a different snapshot, or supply the exact expected count for that snapshot. The
+generator refuses to overwrite an existing ZIP. Requires Shapely 2.1+ for courtyard-safe
+roof triangulation. The package includes a searchable offline index, CSV, world-placement
+manifest, and separated ODbL inputs with attribution. Each generated GLB has a stable ID,
+a local meter origin, and separate editable named exterior, roof, glass, trim, and
+foundation geometry as applicable. Browser runtime remains on the lightweight streamed
+renderer; bulk model import is not performed. The GLBs do not claim verified façade
+details, exact roofs, interiors, or exact addresses where the map lacks them.

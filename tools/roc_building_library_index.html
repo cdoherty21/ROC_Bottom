@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ROC Bottom | Building Library</title>
+<style>
+body{background:#17191d;color:#eee;font:16px system-ui;max-width:780px;margin:auto;padding:20px}
+a{color:#ffd892}input{background:#292d34;color:white;border:1px solid #919499;border-radius:6px;padding:12px;width:min(90%,580px);font:inherit}li{padding:10px 0;border-bottom:1px solid #42454b}small{display:block;color:#c8c9cb}
+</style>
+<h1>ROC Bottom Building Library</h1>
+<p>Editable estimated exteriors. Footprints and mapped tags: © OpenStreetMap contributors. <a href="https://www.openstreetmap.org/copyright">Attribution and license</a>.</p>
+<p>Search by building ID, mapped address, name, or type. Open or save a GLB, then import it into Blender with File → Import → glTF 2.0.</p>
+<label for="q">Find a building</label><br><input id="q" type="search" placeholder="e.g. Main Street, warehouse, osm-way-…">
+<p id="count" aria-live="polite"></p><ol id="rows"></ol><script>
+const buildings=/*BUILDINGS_JSON*/null;
+const q=document.querySelector('#q'), count=document.querySelector('#count'), rows=document.querySelector('#rows');
+function render(){
+ const terms=q.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+ const labels={ave:'avenue',st:'street',rd:'road',blvd:'boulevard',dr:'drive',pl:'place',ct:'court'};
+ const found=buildings.filter(b=>{
+   const hay=[b.id,b.a,b.n,b.t].join(' ').toLowerCase();
+   return terms.every(t=>hay.includes(t)||Boolean(labels[t]&&hay.includes(labels[t])));
+ });
+ count.textContent=found.length.toLocaleString()+' matches'+(found.length>100?' (showing first 100; narrow your search)':'');
+ rows.replaceChildren(...found.slice(0,100).map(b=>{
+   const li=document.createElement('li'), a=document.createElement('a'), small=document.createElement('small');
+   a.href=b.p;a.textContent=b.n||b.a||b.id;a.download=b.id+'.glb';
+   small.textContent=[b.a,b.t,b.id].filter(Boolean).join(' · ');li.append(a,small);return li;
+ }));
+}
+q.addEventListener('input',render);render();
+</script>
