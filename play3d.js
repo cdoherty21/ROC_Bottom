@@ -8,6 +8,7 @@ import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, paintMask, lookKey, 
 import {makeCrown, updateCrowns} from '/landmarks3d.js';
 import {RECON, listReconstructions, loadReconstructions} from '/recon3d.js';
 import {isHouse, planHouse, buildHouses, blockFamily, storeysFor, roofColourFrom} from '/houses3d.js';
+import {facadeLayout, mappedWall} from '/facade_layout.mjs';
 import {applyFacadeFx, disableFacadeFx, FX} from '/facade_fx.js';
 import {SharedWorld} from '/shared3d.js';
 import * as Water from '/water3d.js';
@@ -239,8 +240,22 @@ function facadeTexture(style, masonry = null) {
     } else if (style === 'stone') {
       background('#cdbb98'); if (!masonry) noise(0.1); fill('#e2d6bc', 22, 18, 84, 8); fill('#2f3a44', 30, 26, 68, 78); fill('#e2d6bc', 30, 26, 68, 4);
     } else if (style === 'brick') {
-      background('#8e4a36');
-      if (!masonry) for (let y = 0; y < 128; y += 8) for (let x = (y / 8) % 2 ? -8 : 0; x < 128; x += 16) { g.fillStyle = `hsl(${12 + r() * 8},${38 + r() * 12}%,${30 + r() * 10}%)`; g.fillRect(x + 1, y + 1, 14, 6); }
+      background('#987964');
+      if (!masonry) {
+        // Running bond, 16 stretchers by 44 courses per nominal 3.4 x 3.6 m bay.
+        const course = 128 / 44;
+        for (let row = 0; row < 44; row++) {
+          const y = row * course;
+          for (let x = row % 2 ? -4 : 0; x < 128; x += 8) {
+            fill(`hsl(${12 + r() * 8},${36 + r() * 12}%,${28 + r() * 12}%)`, x + .2, y + .2, 7.6, course - .34);
+            fill('rgba(255,222,181,.19)', x + .2, y + .2, 7.6, .32);
+          }
+        }
+      }
+      const shade = g.createLinearGradient(0, 106, 0, 116);
+      shade.addColorStop(0, 'rgba(32,16,8,.46)');
+      shade.addColorStop(1, 'rgba(32,16,8,0)');
+      fill(shade, 29, 106, 72, 10);
       fill('#d8cfc0', 30, 22, 68, 6); fill('#2c3237', 34, 28, 60, 72); fill('#cfc4b2', 28, 100, 72, 6);
     } else { // house siding
       fill('#d9d4c7', 0, 0, 128, 128); for (let y = 0; y < 128; y += 9) fill('rgba(0,0,0,0.09)', 0, y, 128, 2);
@@ -430,6 +445,8 @@ function styleFor(f, height) {
   const look = lookFor(f); if (look) return look;
   const t = f.tags || {}, h = hash(f.id);
   if (['house', 'detached', 'semidetached_house', 'garage', 'shed', 'residential'].includes(t.building) && height < 13) return 'house';
+  const mapped = mappedWall(t);
+  if (mapped) return mapped;
   // Downtown (LiDAR detail area): varied brick/stone/glass placeholders instead of identical boxes.
   if (f._downtown) { const set = height > 45 ? AUTO_LOOKS.tall : height > 18 ? AUTO_LOOKS.mid : AUTO_LOOKS.low; return set[h % set.length]; }
   if (height > 45) return h % 3 ? 'glass' : 'concrete';
@@ -1109,18 +1126,26 @@ function buildChunk(id, features, d, streets) {
           const edgeBands = rise ? plainBands.map(b => b[0] === style ? [rise, b[1], b[2], b[3]] : b) : covered ? plainBands : bands;
           for (const [s, lo, hi, o] of edgeBands) {
             if (hi - lo < 0.01) continue;
-            const [bw, bh] = BAY[s], u0 = run / bw, u1 = (run + L) / bw, v0 = (lo - o) / bh, v1 = (hi - o) / bh;
+            const [bw, bh] = BAY[s];
+            // Fit only generated bays. Preserve authored wraps and photo registration.
+            const fit = GENERIC.has(s) && !look && !exported
+              ? facadeLayout(L, hi - Math.max(lo, o), bw / TILE, bh / TILE, TILE, hash(f.id) + i) : null;
+            const per = GENERIC.has(s) ? TILE : 1;
+            const rbw = fit?.bay ?? bw / per, rbh = fit?.storey ?? bh / per;
+            const u0 = fit?.u0 ?? run / bw, u1 = fit?.u1 ?? (run + L) / bw;
+            const origin = fit ? Math.max(lo, o) : o;
+            const repeatH = fit ? rbh * TILE : bh;
+            const v0 = (lo - origin) / repeatH, v1 = (hi - origin) / repeatH;
             const [p, q] = recess && s === ground.style ? [inner[i], inner[(i + 1) % r.length]] : [a, b];
             walls[s].tri(V(p[0], p[1], lo), V(q[0], q[1], lo), V(q[0], q[1], hi), nrm, [u0, v0], [u1, v0], [u1, v1], col);
             walls[s].tri(V(p[0], p[1], lo), V(q[0], q[1], hi), V(p[0], p[1], hi), nrm, [u0, v0], [u1, v1], [u0, v1], col);
-            const per = GENERIC.has(s) ? TILE : 1, rbw = bw / per, rbh = bh / per; // relief works per bay
-            const rects = relief && !exported && !covered && L > 2.5 && hi - lo > rbh * .9 ? windowRects(s) : [];
+            const rects = relief && fit?.columns !== 0 && !exported && !covered && L > 2.5 && hi - lo > rbh * .9 ? windowRects(s) : [];
             if (rects.length && rects.length <= 48) {
               const dx = (b[0] - a[0]) / L, dy = (b[1] - a[1]) / L, ox = dy, oy = -dx, trim = TRIM[s] ?? 0xdcd3c2;
-              const f0 = Math.ceil((lo - o) / rbh - .001), f1 = Math.floor((hi - o) / rbh + .001);
-              let firstBay = Math.ceil(run / rbw - .001) * rbw - run; // wall-relative start of the first whole bay
+              const f0 = Math.ceil((lo - origin) / rbh - .001), f1 = Math.floor((hi - origin) / rbh + .001);
+              const firstBay = fit ? 0 : Math.ceil(run / rbw - .001) * rbw - run; // wall-relative start of the first whole bay
               for (let fl = f0; fl < f1 && fl < f0 + 40; fl++) {
-                const base0 = o + fl * rbh;
+                const base0 = origin + fl * rbh;
                 for (let t = firstBay; t + rbw <= L + .01; t += rbw) for (const [rx0, ry0, rx1, ry1] of rects) {
                   const zTop = (1 - ry0) * rbh, zBot = (1 - ry1) * rbh, wl = (rx1 - rx0) * rbw, c0 = t + (rx0 + rx1) / 2 * rbw;
                   if (wl < .35 || zTop - zBot < .5) continue;

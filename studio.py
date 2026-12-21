@@ -81,6 +81,7 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/radio.js":("radio.js","application/javascript; charset=utf-8"),"/life.js":("life.js","application/javascript; charset=utf-8"),"/street_detail.js":("street_detail.js","application/javascript; charset=utf-8"),"/connor.js":("connor.js","application/javascript; charset=utf-8"),"/vehicles.js":("vehicles.js","application/javascript; charset=utf-8"),
           "/gps.js":("gps.js","application/javascript; charset=utf-8"),
           "/reference_looks.js":("reference_looks.js","application/javascript; charset=utf-8"),
+          "/facade_layout.mjs":("facade_layout.mjs","application/javascript; charset=utf-8"),
           "/facade_fx.js":("facade_fx.js","application/javascript; charset=utf-8"),
           "/gameplay.js":("gameplay.js","application/javascript; charset=utf-8"),
           "/open_world.js":("open_world.js","application/javascript; charset=utf-8"),

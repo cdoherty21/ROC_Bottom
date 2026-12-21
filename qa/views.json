@@ -1,6 +1,42 @@
 {
  "about": "Fixed camera views for tools/roc_shot.js. Game coordinates: x east, y north (metres from the snapshot origin); h = eye height above the ground under the camera; yaw degrees, 0 = north, 90 = west; pitch degrees, up positive. Change a view only on purpose: before/after shots must use the same numbers.",
  "views": {
+  "liberty-facade": {
+   "note": "Check window bays around the south corner of osm-way-127291730.",
+   "x": -705,
+   "y": 603,
+   "h": 1.65,
+   "yaw": 0,
+   "pitch": 6,
+   "fov": 62,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "liberty-facade-overview": {
+   "note": "Check window bays around the south corner of osm-way-127291730.",
+   "x": -687,
+   "y": 595,
+   "h": 14,
+   "yaw": 28,
+   "pitch": -21,
+   "fov": 62,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
   "liberty-pole-plaza": {
    "note": "Sidewalk-height view on the plaza's south edge (near the spawn), looking north-north-west across the plaza to the Liberty Pole. The owner's standard plaza check.",
    "x": -703,
