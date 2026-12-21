@@ -8,7 +8,7 @@ import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, paintMask, lookKey, 
 import {makeCrown, updateCrowns} from '/landmarks3d.js';
 import {RECON, listReconstructions, loadReconstructions} from '/recon3d.js';
 import {isHouse, planHouse, buildHouses, blockFamily, storeysFor, roofColourFrom} from '/houses3d.js';
-import {facadeLayout, mappedWall} from '/facade_layout.mjs';
+import {facadeLayout, mappedWall, streetEntrance} from '/facade_layout.mjs';
 import {applyFacadeFx, disableFacadeFx, FX} from '/facade_fx.js';
 import {SharedWorld} from '/shared3d.js';
 import * as Water from '/water3d.js';
@@ -302,6 +302,51 @@ let SHARED = null; // SharedWorld for the loaded browser build (see shared3d.js)
 function lookFor(f) { const k = lookKey(f); const l = k in localLooks.buildings ? localLooks.buildings[k] : SHARED?.buildingLooks[k] ?? BUILDINGS[k]; return LOOKS[l] ? l : null; }
 const ROOF_PLAIN = new THREE.MeshStandardMaterial({color: 0x77736c, roughness: 0.95});
 const GROUND_PLAIN = new THREE.MeshStandardMaterial({color: 0x6f7d5d, roughness: 1});
+// A small per-chunk map shades the grass under canopies and at wall bases.
+// These are diffuse contact shadows, independent of time and sun direction.
+function lawnMaterial(features, trees, x0, y0, size, disposables) {
+  const canvas = document.createElement('canvas'), n = 512;
+  canvas.width = canvas.height = n;
+  const g = canvas.getContext('2d'), random = rng(713);
+  g.fillStyle = '#f5f3db'; g.fillRect(0, 0, n, n);
+  for (let i = 0; i < 17500; i++) {
+    const d = i < 1200 ? 8 + random() * 22 : 1 + random() * 2;
+    g.fillStyle = random() < .5 ? 'rgba(61,69,35,.084)' : 'rgba(255,255,210,.12)';
+    const x = random() * n, y = random() * n;
+    g.fillRect(x, y, d, d * .6);
+    if (x + d > n) g.fillRect(x - n, y, d, d * .6);
+    if (y + d > n) g.fillRect(x, y - n, d, d * .6);
+  }
+  g.setTransform(n / size, 0, 0, -n / size, -x0 * n / size, n + y0 * n / size);
+  for (const [x, y, , radius] of trees) {
+    const r = Math.max(1.6, radius * 1.55);
+    const shade = g.createRadialGradient(x, y, 0, x, y, r);
+    shade.addColorStop(0, 'rgba(26,32,16,.55)');
+    shade.addColorStop(.4, 'rgba(33,37,23,.26)');
+    shade.addColorStop(1, 'rgba(32,39,25,0)');
+    g.fillStyle = shade; g.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+  g.lineJoin = 'round';
+  g.beginPath();
+  for (const f of features) if (f.kind === 'building') {
+    for (const ring of rings(f)) {
+      g.moveTo(...ring[0]);
+      for (let i = 1; i < ring.length; i++) g.lineTo(...ring[i]);
+      g.closePath();
+    }
+  }
+  for (const width of [5, 3, 1.8, .9]) {
+    g.lineWidth = width; g.strokeStyle = 'rgba(32,29,21,.18)'; g.stroke();
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const material = GROUND_PLAIN.clone();
+  material.color = GROUND_PLAIN.color; // share seasonal snow tint
+  material.map = map;
+  disposables.push(material, map);
+  return material;
+}
+
 function pavementTexture(base, seed) {
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const g = c.getContext('2d'), r = rng(seed);
@@ -437,7 +482,7 @@ CROWN.vertexColors = true;
 // Fallen leaves under the trees (fall only, toggled per frame from the season).
 const LITTER = new THREE.MeshStandardMaterial({map: litterTexture(), alphaTest: .5, alphaToCoverage: !LOW, roughness: .45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2});
 // The foliage texture gives the leaf shapes; the colour comes from each clump (instance colour).
-const crownGeo = new THREE.PlaneGeometry(2,2), trunkGeo = new THREE.CylinderGeometry(0.12, 0.18, 1, 8);
+const crownGeo = new THREE.PlaneGeometry(2,2), trunkGeo = new THREE.CylinderGeometry(0.055, 0.16, 1, 6);
 crownGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(crownGeo.attributes.position.count * 3).fill(1), 3));
 trunkGeo.translate(0, 0.5, 0);
 
@@ -447,6 +492,7 @@ function styleFor(f, height) {
   if (['house', 'detached', 'semidetached_house', 'garage', 'shed', 'residential'].includes(t.building) && height < 13) return 'house';
   const mapped = mappedWall(t);
   if (mapped) return mapped;
+  if (t.building === 'apartments' && height < 30) return 'brick';
   // Downtown (LiDAR detail area): varied brick/stone/glass placeholders instead of identical boxes.
   if (f._downtown) { const set = height > 45 ? AUTO_LOOKS.tall : height > 18 ? AUTO_LOOKS.mid : AUTO_LOOKS.low; return set[h % set.length]; }
   if (height > 45) return h % 3 ? 'glass' : 'concrete';
@@ -764,6 +810,7 @@ function buildChunk(id, features, d, streets) {
     if (!LOW) addPuddles(photo, .5);
     disposables.push(photo, d.texture);
   }
+  const surface = photo || (terrain ? lawnMaterial(features, d.data?.trees || [], x0, y0, size, disposables) : GROUND_PLAIN);
   const uvOf = (x, y) => [(x - x0) / size, (y - y0) / size];
   // Ground
   if (terrain) {
@@ -775,11 +822,11 @@ function buildChunk(id, features, d, streets) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     geo.setIndex(idx); geo.computeVertexNormals(); geo.computeBoundingSphere();
-    add(geo, photo || GROUND_PLAIN, false, true);
+    add(geo, surface, false, true);
   } else {
     const b = new Builder(), up = [0, 1, 0], h = fallbackGround;
     b.tri(V(x0, y0, h), V(x1, y0, h), V(x1, y1, h), up, [0, 0], [1, 0], [1, 1]); b.tri(V(x0, y0, h), V(x1, y1, h), V(x0, y1, h), up, [0, 0], [1, 1], [0, 1]);
-    add(b.geometry(), photo || GROUND_PLAIN, false, true);
+    add(b.geometry(), surface, false, true);
   }
   // Always draw reconstructed street surfaces, even over the local aerial reference.
   // Dimensions and markings are estimates unless supplied by OSM tags.
@@ -804,6 +851,35 @@ function buildChunk(id, features, d, streets) {
     for(let k=1;k<p.length-1;k++) builder.tri(p[0],p[k],p[k+1],up,uv[0],uv[k],uv[k+1]);
   };
   const insideSurface=(x,y,rs)=>insideRing(x,y,rs[0])&&!rs.slice(1).some(h=>insideRing(x,y,h));
+  // Short estimated front walks only where a clear route hits an existing
+  // sidewalk in this chunk. Leave photo-backed yards and mapped drives alone.
+  const gardenWalks = new Builder();
+  const borders = (streets || []).filter(s => ['road', 'sidewalk', 'parking'].includes(s.kind));
+  const plots = features.filter(f => f.kind === 'building').map(f => {
+    const ring = rings(f)[0];
+    return ring ? {ring, bounds: bbox(ring)} : null;
+  }).filter(Boolean);
+  function frontWalk(x, y, nx, ny) {
+    if (photo || !borders.length) return;
+    const near = plots.filter(({bounds: [a, b, c, d]}) =>
+      x + 20 >= a && x - 20 <= c && y + 20 >= b && y - 20 <= d);
+    for (let step = 1; step <= 48; ++step) {
+      const distance = step * .375;
+      const px = x + nx * distance, py = y + ny * distance;
+      if (px < x0 + .8 || px > x1 - .8 || py < y0 + .8 || py > y1 - .8 || Water.waterAt(px, py)) return;
+      if (near.some(({ring}) => insideRing(px, py, ring) ||
+          insideRing(px + ny * .6, py - nx * .6, ring) ||
+          insideRing(px - ny * .6, py + nx * .6, ring))) return;
+      const hit = borders.find(s => insideSurface(px - x0, py - y0, s.rings));
+      if (!hit) continue;
+      if (hit.kind !== 'sidewalk' || distance < 1.5) return;
+      for (let k = 0; k < distance; k += 1.2) {
+        const end = Math.min(k + 1.18, distance);
+        strip(gardenWalks, x + k * nx, y + k * ny, x + end * nx, y + end * ny, -ny, nx, -.59, .59, .035);
+      }
+      return;
+    }
+  }
   const lamps = [];
   if (streets) {
     const parking = new Builder(), bike = new Builder(), grass = new Builder();
@@ -1025,11 +1101,11 @@ function buildChunk(id, features, d, streets) {
   const dress = !LOW && d.data ? new Dressing() : null, escapes = new Map();
   // 3D facade relief over the painted windows: sills, lintels, side frames, floor bands and cornices.
   // Window rectangles match facadeTexture() (128 px tiles, one window per bay per floor).
-  const relief = !LOW && d.data ? [] : null;
+  const relief = [];
   const TRIM = {brick: 0xd6ccba, stone: 0xe4d9c2, concrete: 0xc9c4b8, house: 0xf3f0e8};
   const addBox = (ax, ay, dx, dy, ox, oy, t, z, w, h, dep, color) => { // t: metres along the wall, z: height, dep: out of the wall
     relief.push({x: ax + dx * t + ox * dep / 2, y: ay + dy * t + oy * dep / 2, z, w, h, dep, rot: Math.atan2(dy, dx), color}); };
-  const roadSegs = dress ? features.filter(f => f.kind === 'road' && !['footway', 'path', 'steps', 'cycleway', 'track', 'service', 'pedestrian'].includes(f.tags?.highway))
+  const roadSegs = dress || features.some(f => f.tags?.building === 'apartments') ? features.filter(f => f.kind === 'road' && !['footway', 'path', 'steps', 'cycleway', 'track', 'service', 'pedestrian'].includes(f.tags?.highway))
     .flatMap(f => f.points.slice(1).map((p, i) => [f.points[i], p])) : [];
   const nearStreet = (x, y) => roadSegs.some(([[ax, ay], [bx, by]]) => { const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)); return Math.hypot(ax + dx * t - x, ay + dy * t - y) < 10; });
   const heights = d.data?.heights || {};
@@ -1098,6 +1174,9 @@ function buildChunk(id, features, d, streets) {
     // Split long walls on tiered buildings so the part under a tower and the part under a wing get their own look.
     const edgeRings = tiers && higherParts.length ? rs.map(r => densifyRing(r, 4)) : rs;
     const recess = !exported && ground?.recess && split > base + 2 ? ground.recess : 0;
+    const apartment = !look && !exported && !mass && f.tags?.building === 'apartments' &&
+      GENERIC.has(style) && top - base >= 5 && !f.tags?.shop;
+    const entryEdge = apartment ? streetEntrance(edgeRings[0], roadSegs) : -1;
     const parapet = !LOW && !exported && f._downtown && top - base > 7;
     // Rooftop equipment: air handlers, vents and stair or elevator bulkheads on bigger flat roofs (estimated).
     if (parapet && rs[0] && insideRing((rs[0][0][0] + rs[0][1][0]) / 2, (rs[0][0][1] + rs[0][1][1]) / 2, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]])) {
@@ -1139,7 +1218,7 @@ function buildChunk(id, features, d, streets) {
             const [p, q] = recess && s === ground.style ? [inner[i], inner[(i + 1) % r.length]] : [a, b];
             walls[s].tri(V(p[0], p[1], lo), V(q[0], q[1], lo), V(q[0], q[1], hi), nrm, [u0, v0], [u1, v0], [u1, v1], col);
             walls[s].tri(V(p[0], p[1], lo), V(q[0], q[1], hi), V(p[0], p[1], hi), nrm, [u0, v0], [u1, v1], [u0, v1], col);
-            const rects = relief && fit?.columns !== 0 && !exported && !covered && L > 2.5 && hi - lo > rbh * .9 ? windowRects(s) : [];
+            const rects = !LOW && d.data && fit?.columns !== 0 && !exported && !covered && L > 2.5 && hi - lo > rbh * .9 ? windowRects(s) : [];
             if (rects.length && rects.length <= 48) {
               const dx = (b[0] - a[0]) / L, dy = (b[1] - a[1]) / L, ox = dy, oy = -dx, trim = TRIM[s] ?? 0xdcd3c2;
               const f0 = Math.ceil((lo - origin) / rbh - .001), f1 = Math.floor((hi - origin) / rbh + .001);
@@ -1148,6 +1227,8 @@ function buildChunk(id, features, d, streets) {
                 const base0 = origin + fl * rbh;
                 for (let t = firstBay; t + rbw <= L + .01; t += rbw) for (const [rx0, ry0, rx1, ry1] of rects) {
                   const zTop = (1 - ry0) * rbh, zBot = (1 - ry1) * rbh, wl = (rx1 - rx0) * rbw, c0 = t + (rx0 + rx1) / 2 * rbw;
+                  if (apartment && i === entryEdge && r === edgeRings[0] && fl === 0 &&
+                      Math.round(t / rbw) === Math.floor((fit.columns - 1) / 2)) continue;
                   if (wl < .35 || zTop - zBot < .5) continue;
                   addBox(a[0], a[1], dx, dy, ox, oy, c0, base0 + zBot - .05, wl + .22, .09, .16, trim);           // sill
                   addBox(a[0], a[1], dx, dy, ox, oy, c0, base0 + zTop + .07, wl + .18, .16, .09, trim);           // lintel
@@ -1156,13 +1237,42 @@ function buildChunk(id, features, d, streets) {
                 }
               }
               if (part.lo == null && lo <= base + .5 && hi > base + 5) addBox(a[0], a[1], dx, dy, ox, oy, L / 2, o + Math.max(1, f0) * rbh, L + .1, .24, .14, trim); // band over the shop floor
-              if (Math.abs(hi - top) < .05 && top - base > 6) { // cornice at the roofline, two steps
+              if (!apartment && Math.abs(hi - top) < .05 && top - base > 6) { // cornice at the roofline, two steps
                 addBox(a[0], a[1], dx, dy, ox, oy, L / 2, top - .3, L + .5, .42, .5, trim);
                 addBox(a[0], a[1], dx, dy, ox, oy, L / 2, top - .75, L + .25, .22, .28, trim);
               }
             }
           }
-          if (dress && !exported && !/^(sibley|temple|brewery|lobby)/.test(look || '') && part.lo == null && !recess && L > 4.5) {
+          if (apartment && !covered && r === edgeRings[0]) {
+            const dx = (b[0] - a[0]) / L, dy = (b[1] - a[1]) / L;
+            const block = (t, z, w, h, depth, color, offset = 0) =>
+              addBox(a[0] + dy * offset, a[1] - dx * offset, dx, dy, dy, -dx, t, z, w, h, depth, color);
+            const stone = 0xc1af92, bronze = 0x393530, trim = 0x81705e;
+            block(L / 2, base - .25, L, 1.4, .095, trim);
+            block(L / 2, base + .48, L, .095, .15, stone);
+            block(L / 2, top - .21, L + .14, .26, .24, trim);
+            block(L / 2, top - .04, L + .22, .11, .35, stone);
+            if (i === entryEdge) {
+              // Centre on a whole bay, including on even-bay frontages.
+              const count = Math.max(1, Math.round(L / (BAY[style][0] / TILE)));
+              const t = (Math.floor((count - 1) / 2) + .5) * L / count;
+              const z = Math.max(base, meshHeight(a[0] + dx * t, a[1] + dy * t));
+              frontWalk(a[0] + dx * t, a[1] + dy * t, dy, -dx);
+              block(t, z + 1.46, 2.46, 3.05, .19, bronze);
+              block(t, z + .055, 2.75, .15, .82, trim);
+              block(t, z + 2.92, 3.03, .16, 1.28, bronze);
+              block(t, z + 3.03, 3.14, .09, 1.36, stone);
+              block(t, z + 2.58, 1.95, .34, .045, 0x668087, .19);
+              for (const side of [-1, 1]) {
+                block(t + side * 1.15, z + 1.48, .27, 2.91, .34, stone);
+                block(t + side * .49, z + 1.28, .94, 2.26, .04, 0x59392b, .19);
+                block(t + side * .49, z + 1.58, .72, 1.38, .04, 0x304851, .23);
+                block(t + side * .49, z + 1.63, .74, .038, .032, bronze, .27);
+                block(t + side * .115, z + 1.22, .05, .42, .075, 0xcfac62, .27);
+              }
+            }
+          }
+          if (dress && !apartment && !exported && !/^(sibley|temple|brewery|lobby)/.test(look || '') && part.lo == null && !recess && L > 4.5) {
             const ox2 = (b0[1] - a0[1]) / L, oy2 = -(b0[0] - a0[0]) / L, g0 = Math.max(base, groundAt(mx, my));
             if (nearStreet(mx + ox2 * 3, my + oy2 * 3)) {
               const glassy = /glass|lobby/.test(style), brickish = /brick/.test(style);
@@ -1236,6 +1346,10 @@ function buildChunk(id, features, d, streets) {
       const family = h.garage ? 'garage' : blockFamily(blocks.get(h.key) || [h]);
       const plan = planHouse({id: h.f.id, ring: h.ring, base: h.base, height: h.height, front: h.front, family, key: h.key,
         roofColour: sample ? roofColourFrom(h.ring, sample) : null, garage: h.garage});
+      if (plan?.frontEdge && !plan.garage) {
+        const e = plan.frontEdge;
+        frontWalk((e.ax + e.bx) / 2, (e.ay + e.by) / 2, e.nx, e.ny);
+      }
       if (plan) { plans.push(plan); h.f._house = plan.evidence; }
     }
     const kit = buildHouses(plans, {V, ground: (x, y) => meshHeight(x, y), low: LOW});
@@ -1246,6 +1360,7 @@ function buildChunk(id, features, d, streets) {
   for (const s of STYLES) add(walls[s].geometry(), FACADE[s], !LOW, true);
   add(soffits.geometry(), SOFFIT, true, true); add(lobbyFloors.geometry(), LOBBY_FLOOR, false, true);
   add(parapets.geometry(), PARAPET, !LOW, true);
+  add(gardenWalks.geometry(), WALK, false, true);
   dress?.build(group, disposables);
   if (relief?.length) {
     const box = new THREE.BoxGeometry(1, 1, 1), mesh = new THREE.InstancedMesh(box, RELIEF, relief.length), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sc = new THREE.Vector3(), ps = new THREE.Vector3(), cc = new THREE.Color();
@@ -1278,21 +1393,33 @@ function buildChunk(id, features, d, streets) {
     leafLitter(trees, group, {groundAt: (x, y) => walkGroundAt(x, y, groundAt(x, y) + 1) + .015, material: LITTER, seed: hash(id)});
   } else if (trees.length) {
     const cards = QUALITY.treeCards || (QUALITY.treeDetail ? 26 : 15);
-    const crowns = new THREE.InstancedMesh(crownGeo, CROWN, trees.length * cards), trunks = new THREE.InstancedMesh(trunkGeo, TRUNK, trees.length);
+    const crowns = new THREE.InstancedMesh(crownGeo, CROWN, trees.length * cards), trunks = new THREE.InstancedMesh(trunkGeo, TRUNK, trees.length * 4);
+    const axis = new THREE.Vector3(0, 1, 0), limb = new THREE.Vector3();
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
     trees.forEach(([x, y, h, r], i) => {
       const g = groundAt(x, y), crownH = Math.max(2, h * 0.55), rr = rng(hash(id + i));
       const euler = new THREE.Euler();
       for(let j=0;j<cards;j++){
         const angle=j*2.39996, vertical=(j+.5)/cards*2-1, radial=Math.sqrt(1-vertical*vertical);
-        const offset=r*.55*radial;
+        const offset=r*.37*radial;
         p.set(x+Math.cos(angle)*offset,g+h-crownH*.5+vertical*crownH*.35,-y+Math.sin(angle)*offset);
         euler.set((rr()-.5)*1.8,angle,(rr()-.5)*.8);
-        q.setFromEuler(euler);s.set(r*.56,crownH*.33,1);
+        q.setFromEuler(euler);s.set(r*.73,crownH*.40,1);
         m.compose(p,q,s); crowns.setMatrixAt(i*cards+j,m);
         c.setHSL(.20+rr()*.06,.12+rr()*.14,.65+rr()*.32); crowns.setColorAt(i*cards+j,c);
       }
-      p.set(x, g, -y); q.identity(); s.set(Math.max(.8,r*.35), h - crownH*.4, Math.max(.8,r*.35)); m.compose(p, q, s); trunks.setMatrixAt(i, m);
+      const girth = Math.min(1.55, Math.max(.55, r * .29));
+      p.set(x, g, -y); q.identity(); s.set(girth, h - crownH * .44, girth);
+      m.compose(p, q, s); trunks.setMatrixAt(i * 4, m);
+      // The three forks share the trunk geometry, material and draw call.
+      for (let j = 0; j < 3; j++) {
+        const angle = j * 2.094 + i * 1.7;
+        p.set(x, g + h * (.37 + .07 * j), -y);
+        limb.set(Math.cos(angle) * r * .62, h * .25, Math.sin(angle) * r * .62);
+        s.set(girth * .4, limb.length(), girth * .4);
+        q.setFromUnitVectors(axis, limb.normalize());
+        trunks.setMatrixAt(i * 4 + 1 + j, m.compose(p, q, s));
+      }
     });
     crowns.castShadow = trunks.castShadow = true; crowns.receiveShadow = true;
     crowns.computeBoundingSphere(); trunks.computeBoundingSphere();

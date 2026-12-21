@@ -18,3 +18,25 @@ const MATERIAL = new Map([
 export function mappedWall(tags) {
   return MATERIAL.get(tags?.['building:material']?.trim?.().toLowerCase());
 }
+
+// Ring has the renderer's winding (outside to the right). Only facades
+// facing a mapped street qualify. Never select a courtyard or a tiny return.
+export function streetEntrance(ring, segments) {
+  let result = -1, best = Infinity;
+  for (let i = 0; i < ring.length; ++i) {
+    const [x, y] = ring[i], [u, v] = ring[(i + 1) % ring.length];
+    const len = Math.hypot(u - x, v - y);
+    if (len < 5) continue;
+    const mx = (x + u) / 2, my = (y + v) / 2;
+    for (const [[ax, ay], [bx, by]] of segments) {
+      const dx = bx - ax, dy = by - ay;
+      const t = Math.max(0, Math.min(1, ((mx - ax) * dx + (my - ay) * dy) / (dx * dx + dy * dy || 1)));
+      const rx = ax + t * dx - mx, ry = ay + t * dy - my, distance = Math.hypot(rx, ry);
+      if (distance < 4 || distance > 35) continue;
+      const facing = (rx * (v - y) - ry * (u - x)) / (len * distance);
+      const score = distance + 16 * (1 - facing) - .12 * Math.min(len, 18);
+      if (facing > .75 && score < best) { best = score; result = i; }
+    }
+  }
+  return result;
+}

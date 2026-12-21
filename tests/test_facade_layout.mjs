@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {facadeLayout, mappedWall} from '../facade_layout.mjs';
+import {facadeLayout, mappedWall, streetEntrance} from '../facade_layout.mjs';
 
 assert.equal(mappedWall({'building:material':' Brick '}), 'brick');
 assert.equal(mappedWall({'building:material':'sandstone'}), 'stone');
@@ -19,3 +19,11 @@ for (const length of [.2, 1, 2.6, 5.6, 8.2, 18, 103.15]) {
     }
   }
 }
+
+const apartment = [[0, 0], [30, 0], [30, 14], [0, 14]];
+assert.equal(streetEntrance(apartment, []), -1);
+assert.equal(streetEntrance(apartment, [[[3, 7], [27, 7]]]), -1);
+assert.equal(streetEntrance(apartment, [[[-12, -40], [-12, 40]]]), 3);
+assert.equal(streetEntrance(apartment, [[[40, 26], [-30, 26]]]), 2);
+assert.equal(streetEntrance(apartment, [[[0, -50], [30, -50]]]), -1);
+assert.equal(streetEntrance([[0, 0], [3, 0], [3, 3], [0, 3]], [[[0, -10], [3, -10]]]), -1);
