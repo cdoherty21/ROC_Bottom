@@ -93,3 +93,33 @@ export function finishEvidence(f) {
     : f.roof_swatch ? 'aerial estimate ' + f.roof_swatch : 'unknown';
   return ['Wall records · ' + (wall.length ? wall.join(' · ') : 'unknown'), 'Roof color · ' + roof];
 }
+
+// Sibley Square. Known corners of OSM way 108356292, in game metres.
+// Use the photo-derived setback only for the intact footprint without LiDAR tiers.
+export function sibleyParts(rings, base, height) {
+  const near = (x,y) => rings[0].find(p => Math.hypot(p[0]-x,p[1]-y)<1);
+  const a = near(-769.58,521.62), b = near(-734.13,530.48);
+  const c = near(-710.18,584.55), d = near(-751.58,642.30);
+  if (!a || !b || !c || !d || !near(-826.97,507.28) || height<30) return null;
+  const wing = base + height * .49;
+  const rear = c.map((v,i) => v + .48*(d[i]-v));
+  return [{rs:rings,lo:null,top:wing,k:0}, {rs:[[a,b,c,rear,[-766,601]]],lo:wing,top:base+height,k:2}];
+}
+
+// World-locked registration keeps UVs continuous across split walls, chunks and tiers.
+export function sibleyWall(a,b) {
+  for (const [side,x,y,ex,ey,bays] of [
+    ['east',-734.126,530.48,-710.176,584.551,10],
+    ['south',-769.584,521.623,-734.126,530.48,4],
+    ['clinton',-843.568,567.937,-826.967,507.279,10],
+    ['main',-826.967,507.279,-769.584,521.623,10]
+  ]) {
+    const dx=ex-x, dy=ey-y, len=Math.hypot(dx,dy);
+    const distance=([u,v]) => Math.abs((u-x)*dy-(v-y)*dx)/len;
+    const along=([u,v]) => ((u-x)*dx+(v-y)*dy)/(len*len);
+    const start=along(a), end=along(b);
+    if (distance(a)<1.6 && distance(b)<1.6 && start>=-.02 && end<=1.02 && end>start)
+      return {side,start,end,bays};
+  }
+  return null;
+}

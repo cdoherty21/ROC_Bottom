@@ -135,6 +135,31 @@
   for(const id of ['play-unreal','play-unreal-2'])$(id).onclick=openUnreal;
   $('browser-rebuild').onclick=rebuild;
   $('shared-search').oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(search,180);};
+  const install = $('sibley-install');
+  async function sibley(start=false) {
+    install.disabled = true;
+    const label = $('sibley-state');
+    try {
+      const response = await fetch('/api/facades/sibley',start ? {method:'POST',headers:{'Content-Type':'application/json'}} : {});
+      const data = await response.json();
+      if (!response.ok || data.error) throw new Error(data.error || 'Sibley photo service unavailable.');
+      if (data.state === 'running') {
+        label.textContent = 'Preparing four wall textures…';
+        setTimeout(()=>sibley(),1800);
+        return;
+      }
+      install.disabled = data.state === 'installed';
+      install.textContent = install.disabled ? 'Photos installed' : 'Install Sibley photos';
+      label.textContent = install.disabled ? 'Open or reload Play Browser Build to see the materials.' : '';
+    } catch (e) {
+      label.textContent = e.message;
+      install.disabled = false;
+    }
+  }
+  if (install) {
+    install.onclick = ()=>sibley(true);
+    sibley();
+  }
   window.rocBrowserPanel={describeBrowser,describeUnreal,playUrl};
   poll();
 })();

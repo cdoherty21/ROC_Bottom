@@ -47,3 +47,22 @@ for (const b of tower) {
 assert.deepEqual(finishEvidence({roof_swatch: '#777777'}), ['Wall records · unknown', 'Roof color · aerial estimate #777777']);
 assert.deepEqual(finishEvidence({tags: {'building:material': 'brick', 'building:colour': 'tan', 'roof:colour': 'red'}, roof_swatch: '#777777'}),
   ['Wall records · brick · tan', 'Roof color · mapped red']);
+
+import {sibleyParts, sibleyWall} from '../facade_layout.mjs';
+const main = [-826.967,507.279], corner = [-769.584,521.623];
+const south = [-734.126,530.48], north = [-710.176,584.551];
+const west = [-843.568,567.937];
+const rings = [[main,corner,south,north,[-751.577,642.301],west]];
+const built = sibleyParts(rings,3,44);
+assert.equal(built[0].top,built[1].lo);
+assert.equal(built[1].top,47);
+assert.equal(sibleyParts([[main,corner,south]],0,44),null);
+assert.equal(sibleyParts(rings,0,12),null);
+assert.equal(sibleyWall(main,corner).side,'main');
+assert.equal(sibleyWall(corner,south).side,'south');
+assert.equal(sibleyWall(west,main).side,'clinton');
+assert.equal(sibleyWall(north,south),null);
+assert.equal(sibleyWall(north,west),null);
+const mid = south.map((v,i)=>(v+north[i])/2);
+assert.equal(sibleyWall(south,mid).side,'east');
+assert.equal(sibleyWall(south,mid).end,sibleyWall(mid,north).start);

@@ -522,6 +522,42 @@
     720
    ],
    "quality": "auto"
+  },
+  "sibley-east": {
+   "note": "Sibley Square east upper facade and cornice registration, daylight.",
+   "x": -663,
+   "y": 532,
+   "h": 1.8,
+   "yaw": 67,
+   "pitch": 17,
+   "fov": 53,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "sibley-main": {
+   "note": "Sibley Square main upper facade and cornice registration, daylight.",
+   "x": -853,
+   "y": 461,
+   "h": 1.8,
+   "yaw": -51,
+   "pitch": 14,
+   "fov": 53,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
   }
  }
 }

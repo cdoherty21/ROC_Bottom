@@ -8,7 +8,7 @@ import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, paintMask, lookKey, 
 import {makeCrown, updateCrowns} from '/landmarks3d.js';
 import {RECON, listReconstructions, loadReconstructions} from '/recon3d.js';
 import {isHouse, planHouse, buildHouses, blockFamily, storeysFor, roofColourFrom} from '/houses3d.js';
-import {facadeLayout, mappedWall, streetEntrance, powersBands, powersTower, mappedColour, finishEvidence} from '/facade_layout.mjs';
+import {facadeLayout, mappedWall, streetEntrance, powersBands, powersTower, sibleyParts, sibleyWall, mappedColour, finishEvidence} from '/facade_layout.mjs';
 import {applyFacadeFx, disableFacadeFx, FX} from '/facade_fx.js';
 import {SharedWorld} from '/shared3d.js';
 import * as Water from '/water3d.js';
@@ -691,6 +691,18 @@ async function loadUrbanLighting(){
 // Photo looks: a rectified, seamless street-level photo patch (local only, see tools/roc_video_facades.py)
 // replaces the painted fallback of a look when the tile exists. Approximate, not a verified facade.
 let photoLooks = 0;
+const sibleyMaterials = new Map();
+async function loadSibley() {
+  await Promise.all(['east','main','clinton','south'].map(async side => {
+    try {
+      const map = await loader.loadAsync('/api/facade/tile?name=sibley_2026_' + side);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.anisotropy = anisotropy;
+      if (side === 'main' || side === 'clinton') map.wrapS = THREE.RepeatWrapping;
+      sibleyMaterials.set(side, new THREE.MeshStandardMaterial({map, roughness:.86, side:THREE.DoubleSide}));
+    } catch { /* Optional local pack. Retain the installed video or painted look. */ }
+  }));
+}
 async function loadPhotoLooks() {
   await Promise.all(Object.entries(LOOKS).filter(([, l]) => l.photo).map(async ([k, l]) => {
     try {
@@ -1127,6 +1139,7 @@ function buildChunk(id, features, d, streets) {
   Water.register(id, hydro);
   // Buildings: walls owned by the chunk containing each edge midpoint; roofs clipped to the chunk square.
   const swatchRoofs = new Builder(), painted = new Map();
+  const sibleyBatches = new Map();
   const walls = Object.fromEntries(STYLES.map(s => [s, new Builder()])), roofs = new Builder(), colliders = [...parkedSolid];
   const soffits = new Builder(), lobbyFloors = new Builder(), columns = [], parapets = new Builder(), units = [];
   let handMatched = 0;
@@ -1180,8 +1193,17 @@ function buildChunk(id, features, d, streets) {
     if (look) handMatched++;
     const baseStyle = styleFor(f, height), col = tint(f);
     const mappedPaint = !look && !exported && wallColour(f);
+    const sibley = baseStyle === 'sibley_tower' && lookKey(f) === 'osm-way-108356292' && !exported;
+    const estimatedParts = sibley && !mass && fix == null && sibleyParts(fullRings,base,height);
+    if (estimatedParts) {
+      const clock = SHARED?.items?.find(it => it.p.id === 'lp.sibley-clock-tower');
+      if (clock) {
+        clock.p.roof_z = estimatedParts[0].top;
+        if (clock.obj) clock.obj.position.y = clock.p.roof_z;
+      }
+    }
     const parts = mass && fix == null ? mass.tiers.flatMap((t, k) => t.polygons.map((p, i) => ({rs: orientRings(p), lo: k ? t.lows?.[i] ?? mass.tiers[k - 1].top : null, top: t.top, k})))
-      : [{rs: fullRings, lo: null, top: base + height}];
+      : estimatedParts || [{rs: fullRings, lo: null, top: base + height}];
     for (const part of parts) {
     const rs = part.rs, top = part.top, bottom = part.lo ?? base - 4; // walls continue below grade so slopes never show a gap
     const tiers = LOOKS[baseStyle]?.tiers, style = tiers ? tiers[Math.min(part.k ?? 0, tiers.length - 1)] : baseStyle; // per-tier look
@@ -1194,7 +1216,7 @@ function buildChunk(id, features, d, streets) {
       ...(crown < top ? [[cap.style, crown, top, crown]] : [])];
     // Where a taller tier continues the same wall upward, there is no roof edge: no cornice band.
     const plainBands = crown < top ? [...bands.slice(0, -1).map(b => b[2] === crown ? [b[0], b[1], top, b[3]] : b)] : bands;
-    const higherParts = mass ? parts.filter(q => q.top > top + .5) : [], higher = higherParts.map(q => q.rs[0]);
+    const higherParts = mass || estimatedParts ? parts.filter(q => q.top > top + .5) : [], higher = higherParts.map(q => q.rs[0]);
     // A lower-tier wall directly under a taller tier's wall (the tower rising straight from the street)
     // wears the taller tier's look all the way down, as on the real building; no cornice in between.
     // LiDAR tier outlines sit up to a few metres inside the base outline (cornices, 1 m cells), so the test is:
@@ -1244,6 +1266,7 @@ function buildChunk(id, features, d, streets) {
           const nrm = [(b[1] - a[1]) / L, 0, (b[0] - a[0]) / L];
           const covered = higher.length && higher.some(h => insideRing(mx - (b0[1] - a0[1]) / L * .6, my + (b0[0] - a0[0]) / L * .6, h));
           const rise = riseStyle(mx, my, (b0[0] - a0[0]) / L, (b0[1] - a0[1]) / L);
+          const registration = sibley && sibleyWall(a,b);
           const edgeBands = powers ? powersBands(bottom, base, top) : rise ? plainBands.map(b => b[0] === style ? [rise, b[1], b[2], b[3]] : b) : covered ? plainBands : bands;
           for (const [s, lo, hi, o, rows] of edgeBands) {
             if (hi - lo < 0.01) continue;
@@ -1253,12 +1276,35 @@ function buildChunk(id, features, d, streets) {
               ? facadeLayout(L, hi - Math.max(lo, o), bw / TILE, bh / TILE, TILE, hash(f.id) + i) : null;
             const per = GENERIC.has(s) ? TILE : 1;
             const rbw = fit?.bay ?? bw / per, rbh = rows ? (hi - o) / rows : (fit?.storey ?? bh / per);
-            const u0 = fit?.u0 ?? run / bw, u1 = fit?.u1 ?? (run + L) / bw;
+            let u0 = fit?.u0 ?? run / bw, u1 = fit?.u1 ?? (run + L) / bw;
             const origin = fit ? Math.max(lo, o) : o;
             const repeatH = fit ? rbh * TILE : bh;
-            const v0 = (lo - origin) / repeatH, v1 = (hi - origin) / repeatH;
+            let v0 = (lo - origin) / repeatH, v1 = (hi - origin) / repeatH;
             const [p, q] = recess && s === ground.style ? [inner[i], inner[(i + 1) % r.length]] : [a, b];
             let wall = walls[s];
+            if (registration && (s === 'sibley_tower' || s === 'sibley_store')) {
+              const {side,start,end,bays} = registration;
+              const towerFace = side === 'east' || side === 'south';
+              const low = base + 4.2, high = (towerFace ? base + height : top) - 1.6;
+              if (high > low && (towerFace || part.lo == null)) {
+                if (sibleyMaterials.has(side)) {
+                  if (!sibleyBatches.has(side)) sibleyBatches.set(side,new Builder());
+                  wall = sibleyBatches.get(side);
+                  u0 = start * (towerFace ? 1 : bays); u1 = end * (towerFace ? 1 : bays);
+                  v0 = (lo-low)/(high-low); v1 = (hi-low)/(high-low);
+                }
+                const dx=(b[0]-a[0])/L, dy=(b[1]-a[1])/L;
+                const trim = (pos,z,w,h,dep,color) => addBox(a[0],a[1],dx,dy,dy,-dx,pos,z,w,h,dep,color);
+                for (let j=Math.ceil(start*bays-.00001);j<end*bays-.00001;j++) {
+                  trim((j/bays-start)*L/(end-start),(lo+hi)/2,.23,hi-lo,.14,towerFace?0x84472e:0xa37d63);
+                }
+                if (Math.abs(hi-high)<.1) {
+                  trim(L/2,hi,L,.18,.42,0x594639);
+                  trim(L/2,hi+.18,L,.18,.57,0xb79474);
+                }
+                if (Math.abs(lo-low)<.1) trim(L/2,lo,L,.24,.33,0xd3c8b9);
+              }
+            }
             if (mappedPaint && GENERIC.has(s)) {
               if (!painted.has(s)) painted.set(s, new Builder());
               wall = painted.get(s);
@@ -1430,6 +1476,7 @@ function buildChunk(id, features, d, streets) {
     for (const p of plans) colliders.push({f: byId.get(p.id), rings: [p.ring], box: bbox(p.ring), top: p.eave + p.rise, base: p.base});
   }
   for (const [style, batch] of painted) add(batch.geometry(), paintedWall(style), !LOW, true);
+  for (const [side,batch] of sibleyBatches) add(batch.geometry(),sibleyMaterials.get(side),!LOW,true);
   add(swatchRoofs.geometry(), ROOF_SWATCH, true, true);
   for (const s of STYLES) add(walls[s].geometry(), FACADE[s], !LOW, true);
   add(soffits.geometry(), SOFFIT, true, true); add(lobbyFloors.geometry(), LOBBY_FLOOR, false, true);
@@ -2030,7 +2077,7 @@ function loop(now) {
       }
     }
     $('where').textContent = regionMap ? `${nearestRoad()} · ${regionMap.describe(me.x, me.y)}` : nearestRoad();
-    $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · quality ${LOW ? 'Low' : 'Auto'}${SHARED ? ` · found ${SHARED.found.size}/${SHARED.discoverable} Rochester oddities` : ''} · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR · Blender assets ${built.reduce((n,c)=>n+(c.exported||0),0)} · scanned ${built.reduce((n,c)=>n+(c.scans||0),0)} · reviewed facades ${built.reduce((n,c)=>n+(c.reviewed||0),0)} · hand-matched ${built.reduce((n,c)=>n+(c.handMatched||0),0)} · photo looks ${photoLooks} (video, approximate) · street relief measured (LiDAR 2017) ${STREET_RELIEF.chunks.size} chunks · generic materials (unverified) ${genericMaterials}/6${environmentReady?' · HDR lighting':''} · water & bridges: LiDAR/OSM estimate · ${me.swimming ? 'swimming' : me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
+    $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · quality ${LOW ? 'Low' : 'Auto'}${SHARED ? ` · found ${SHARED.found.size}/${SHARED.discoverable} Rochester oddities` : ''} · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR · Blender assets ${built.reduce((n,c)=>n+(c.exported||0),0)} · scanned ${built.reduce((n,c)=>n+(c.scans||0),0)} · reviewed facades ${built.reduce((n,c)=>n+(c.reviewed||0),0)} · hand-matched ${built.reduce((n,c)=>n+(c.handMatched||0),0)} · photo looks ${photoLooks} (video, approximate) · Sibley photo materials ${sibleyMaterials.size}/4 (approximate) · street relief measured (LiDAR 2017) ${STREET_RELIEF.chunks.size} chunks · generic materials (unverified) ${genericMaterials}/6${environmentReady?' · HDR lighting':''} · water & bridges: LiDAR/OSM estimate · ${me.swimming ? 'swimming' : me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
     fpsFrames = 0; fpsTime = 0;
   }
   mapTime += dt; if (mapTime > 0.25) { mapTime = 0; drawMinimap(); }
@@ -2062,7 +2109,7 @@ async function start() {
   else if (!REVIEW && d.detail_target && detail.area !== d.detail_target.area && !localStorage.getItem('roc.skipArea.' + d.detail_target.area)) offerDetail(d.detail_target);
   fetch('/api/world-regions').then(r => r.ok ? r.json() : null).then(data => { if (data && window.RegionMap) {regionMap = new window.RegionMap(data);gps.map=regionMap;} else $('minimap').hidden = true; }).catch(() => { $('minimap').hidden = true; });
   await loadBuild(d);
-  await Promise.all([loadPhotographicMaterials(),loadUrbanLighting(),loadPhotoLooks(),loadProps(),loadCarKit(),loadHumanoid().then(()=>{upgradeHero();if(!humanoidReady())offerAssets();}),
+  await Promise.all([loadPhotographicMaterials(),loadUrbanLighting(),loadPhotoLooks(),loadSibley(),loadProps(),loadCarKit(),loadHumanoid().then(()=>{upgradeHero();if(!humanoidReady())offerAssets();}),
     fetch('/api/massing?snapshot='+encodeURIComponent(world.id)).then(r=>r.ok?r.json():null).then(m=>{MASSING=m?.buildings||{};}).catch(()=>{})]);
   // Gameplay spots (the player's car, mission stands, the transit center) stay free of parked cars.
   const gameplayData = await fetch('/gameplay.json').then(r => r.ok ? r.json() : null).catch(() => null);
