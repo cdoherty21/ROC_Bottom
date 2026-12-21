@@ -38,3 +38,11 @@ a local meter origin, and separate editable named exterior, roof, glass, trim, a
 foundation geometry as applicable. Browser runtime remains on the lightweight streamed
 renderer; bulk model import is not performed. The GLBs do not claim verified façade
 details, exact roofs, interiors, or exact addresses where the map lacks them.
+
+### V2 procedural finish
+V2 preserves IDs, placement origins and mapped footprint shells. It embeds original
+repeatable surface patterns with meter-based UVs, adds dimensional cornices and
+sills, separates window frames from glazing, and gives loading doors panel breaks.
+The weathering and construction are generic, not evidence of a specific building.
+GLBs can be opened individually without downloading textures. A V2 GLB is an editable
+source asset, not a ready-to-stream replacement for the Browser Low buildings.

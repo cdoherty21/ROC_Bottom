@@ -30,6 +30,42 @@ class BuildingLibraryTest(unittest.TestCase):
         self.assertTrue({'Brick Wall 1','Glass','Trim','Roof','Foundation'}.issubset({n['name'] for n in spec['nodes']}))
         self.assertEqual(spec['materials'][-1]['pbrMetallicRoughness']['baseColorFactor'],[*library.rgb('#9e584b'),1])
 
+    def test_wall_finishes_are_embedded_and_have_complete_uvs(self):
+        b=self.building()
+        other=self.building()
+        other['tags']={**other['tags'],'building:material':'brick','building:colour':'blue'}
+        meta,data=library.asset_record('test','osm-way-42',[b,other])
+        self.assertEqual(meta['detail_revision'],'V2 procedural finish')
+        json_size=struct.unpack_from('<I',data,12)[0]
+        spec=json.loads(data[20:20+json_size])
+        self.assertEqual(len(spec['images']),1)
+        image=spec['images'][0]
+        self.assertNotIn('uri',image)
+        view=spec['bufferViews'][image['bufferView']]
+        start=28+json_size+view['byteOffset']
+        self.assertEqual(data[start:start+8],b'\x89PNG\r\n\x1a\n')
+        for mesh in spec['meshes']:
+            primitive=mesh['primitives'][0]
+            if mesh['name'].startswith('Brick Wall'):
+                attr=primitive['attributes']
+                self.assertEqual(spec['accessors'][attr['POSITION']]['count'],
+                                 spec['accessors'][attr['TEXCOORD_0']]['count'])
+                self.assertEqual(spec['materials'][primitive['material']]['pbrMetallicRoughness']
+                                 ['baseColorTexture']['index'],0)
+        self.assertTrue(all(v['byteOffset']%4==0 for v in spec['bufferViews']))
+
+    def test_service_frontage_does_not_get_storefront_glazing(self):
+        b=self.building()
+        b['tags']={'building':'warehouse','shop':'convenience'}
+        _,data=library.asset_record('test','osm-way-42',[b])
+        json_size=struct.unpack_from('<I',data,12)[0]
+        spec=json.loads(data[20:20+json_size])
+        names={m['name'] for m in spec['meshes']}
+        self.assertIn('Door',names)
+        self.assertIn('Hardware',names)
+        self.assertNotIn('Glass',names)
+        self.assertIn('Metal Wall 1',names)
+
     def test_roof_preserves_courtyard(self):
         b=self.building(); data,_=library.build_mesh('osm-way-42',[b],(0,0))
         roof=data.parts[1]

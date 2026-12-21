@@ -4,6 +4,7 @@ import argparse
 import csv
 from collections import defaultdict
 from contextlib import closing
+from functools import lru_cache
 import hashlib
 import json
 import math
@@ -38,6 +39,40 @@ SERVICE = {'warehouse','industrial','service','garages','garage','shed','barn','
 HOUSE = {'house','residential','detached','semidetached_house','terrace','bungalow','farm'}
 RETAIL = {'retail','commercial','supermarket','kiosk'}
 ATTRIBUTION = 'Footprints and available building tags: © OpenStreetMap contributors, https://www.openstreetmap.org/copyright (ODbL). Meshes are estimated exteriors, not surveyed or photo-verified. No third-party imagery is included.'
+
+
+# Meters per repeat. Patterns are intentionally generic; mapped colors stay authoritative.
+WALL_REPEAT = {'brick': (1.0,.64), 'stone': (2.4,1.2), 'concrete': (1.8,.9),
+               'siding': (1.3,.72), 'metal': (.84,1.4), 'stucco': (1.4,1.4)}
+
+
+@lru_cache(maxsize=len(WALL_REPEAT))
+def wall_finish(kind):
+    """Generate a compact, seamless grayscale PNG with no external imagery."""
+    def chunk(name, data):
+        return (struct.pack('>I',len(data)) + name + data +
+                struct.pack('>I',zlib.crc32(name+data)))
+    size=32
+    rows=bytearray()
+    for y in range(size):
+        rows.append(0)
+        for x in range(size):
+            grain=((x*13+y*17+(x*y)%19)%13)-6
+            if kind in {'brick','stone','concrete'}:
+                pitch=4 if kind=='brick' else 8
+                xx=(x+(y//pitch%2)*4)%size
+                unit=((xx//8)*7+(y//pitch)*11)%19
+                value=174 if y%pitch==0 or xx%8==0 else 231+unit
+            elif kind=='siding':
+                value={0:161,1:218,2:248}.get(y%8,244)
+            elif kind=='metal':
+                value={0:171,1:218,2:250}.get(x%8,240)
+            else:
+                value=242
+            rows.append(min(255,value+grain))
+    return (b'\x89PNG\r\n\x1a\n' +
+            chunk(b'IHDR',struct.pack('>IIBBBBB',size,size,8,0,0,0,0)) +
+            chunk(b'IDAT',zlib.compress(rows,9)) + chunk(b'IEND',b''))
 
 
 def number(t, default=0):
@@ -80,13 +115,18 @@ def polys(geo):
 class Mesh:
     def __init__(self):
         self.parts = defaultdict(list)
+        self.uv = defaultdict(list)
+        self.finishes = {}
 
     def tri(self, material, a, b, c):
         self.parts[material].extend((*a,*b,*c))
 
-    def quad(self, material, a, b, c, d):
+    def quad(self, material, a, b, c, d, uv=None):
         self.tri(material, a, b, c)
         self.tri(material, a, c, d)
+        if uv:
+            for i in (0,1,2,0,2,3):
+                self.uv[material].extend(uv[i])
 
 
 def build_mesh(building, items, origin):
@@ -95,12 +135,16 @@ def build_mesh(building, items, origin):
     swatches = [
         ('Exterior', '#a87958'), ('Roof', '#53514b'), ('Glass', '#2b4251'),
         ('Trim', '#aca390'), ('Foundation', '#746f63'), ('Door', '#373a3c'),
+        ('Opening shadow', '#20272a'), ('Hardware', '#676a64'),
+        ('Dark trim', '#494947'), ('Alternate glazing', '#40515a'),
     ]
     triangles = 0
     for part_no, b in enumerate(items, 1):
         mat, tags, kind, mapped = material(b)
         m = len(swatches)
         swatches.append((f'{mat.title()} Wall {part_no}', mapped or PALETTES[mat][seed % len(PALETTES[mat])]))
+        if mat in WALL_REPEAT:
+            shell.finishes[m]=mat
         raw_h = number(b.get('height_m'), 6)
         h = max(1.0, raw_h)
         lo = min(h-.75, max(0,number(tags.get('min_height'))))
@@ -131,12 +175,29 @@ def build_mesh(building, items, origin):
                         return (a[0]-origin[0]+ux*x+uy*off,z,origin[1]-a[1]-uy*x+ux*off)
                     def face(mi,l,r,bot,top,off=0.):
                         shell.quad(mi,p(l,bot,off),p(r,bot,off),p(r,top,off),p(l,top,off))
-                    base = min(h, lo+.24)
+                    def trim(mi,l,r,bot,top,offset,depth):
+                        # Face plus exposed sides. No buried back face.
+                        face(mi,l,r,bot,top,offset+depth)
+                        shell.quad(mi,p(l,bot,offset),p(l,bot,offset+depth),p(l,top,offset+depth),p(l,top,offset))
+                        shell.quad(mi,p(r,bot,offset+depth),p(r,bot,offset),p(r,top,offset),p(r,top,offset+depth))
+                        shell.quad(mi,p(l,top,offset+depth),p(r,top,offset+depth),p(r,top,offset),p(l,top,offset))
+                        shell.quad(mi,p(l,bot,offset),p(r,bot,offset),p(r,bot,offset+depth),p(l,bot,offset+depth))
+                    base = min(h, lo+.28)
                     face(4,0,length,lo,base)
                     if h > base:
-                        face(m,0,length,base,h)
-                    if h-lo >= 4.5 and length > .9 and not service:
-                        face(3,0,length,h-.18,h-.075,.024)
+                        if m in shell.finishes:
+                            u,v=WALL_REPEAT[mat]
+                            phase=(seed%127)/127
+                            shell.quad(m,p(0,base),p(length,base),p(length,h),p(0,h),
+                                      uv=((phase,-base/v),(phase+length/u,-base/v),
+                                          (phase+length/u,-h/v),(phase,-h/v)))
+                        else:
+                            face(m,0,length,base,h)
+                    if length > .9:
+                        if h-lo >= 4.5 and not service:
+                            trim(3,.01,length-.01,h-.18,h-.075,0,.09)
+                        else:
+                            face(8,0,length,h-.09,h-.015,.025)
                     if ring_no or length < 1.65 or floor < 1.7:
                         continue
                     # Longest outer wall is a modeling assumption, not a verified street frontage.
@@ -144,8 +205,15 @@ def build_mesh(building, items, origin):
                     if service:
                         if isfront and length >= 4.5 and h > 2.9:
                             w=min(3.4,length*.45); x=length/2
-                            face(3,x-w/2-.07,x+w/2+.07,lo+.19,min(h-.2,lo+2.8),.037)
-                            face(5,x-w/2,x+w/2,lo+.20,min(h-.24,lo+2.73),.055)
+                            left,right=x-w/2,x+w/2
+                            top=min(h-.24,lo+2.73)
+                            face(6,left-.075,right+.075,lo+.19,top+.08,.025)
+                            face(5,left,right,lo+.20,top,.038)
+                            for i in range(1,9):
+                                z=lo+.20+(top-lo-.20)*i/9
+                                face(7,left+.035,right-.035,z,z+.020,.043)
+                            for e in (left,right):
+                                trim(8,e-.042,e+.042,lo+.20,top+.05,.026,.047)
                         continue
                     columns=max(1,min(12,round(length/(3.4 if retail else 2.95))))
                     stride=length/columns
@@ -162,15 +230,29 @@ def build_mesh(building, items, origin):
                             if top-bot <= .30:
                                 continue
                             left,right=cx-w/2,cx+w/2
-                            border=.065 if glazing else .072
-                            face(3,left-border,right+border,bot-border,top+border,.032)
-                            face(5 if door and not glazing else 2,left,right,bot,top,.053)
-                            if glazing and not door:
-                                face(3,cx-.022,cx+.022,bot,top,.064)
-                            elif not door:
-                                # Real sill ledge, not a decal.
-                                shell.quad(3,p(left-.08,bot,.018),p(left-.08,bot,.105),
-                                           p(right+.08,bot,.105),p(right+.08,bot,.018))
+                            border=.055 if glazing else .065
+                            edge=8 if mat=='glass' else 3
+                            face(6,left-border,right+border,bot-border,top+border,.027)
+                            face((5 if door and not glazing else
+                                  9 if (seed+col*5+level*3+edge_no)%7==0 else 2),
+                                 left,right,bot,top,.036)
+                            for e in (left,right):
+                                face(edge,e-border,e+.038,bot-border,top+border,.063)
+                            face(edge,left,right,top-.037,top+border,.063)
+                            if door:
+                                face(7,right-.16,right-.09,bot+.77,bot+.82,.073)
+                            elif glazing:
+                                face(edge,cx-.023,cx+.023,bot,top,.066)
+                                face(edge,left,right,bot+.09,bot+.145,.065)
+                            else:
+                                trim(edge,left-.09,right+.09,bot-.052,bot+.014,.019,.11)
+                                if w>.61:
+                                    mid=bot+(top-bot)*.53
+                                    face(edge,left,right,mid-.019,mid+.019,.058)
+                                    if mat=='siding':
+                                        face(edge,cx-.016,cx+.016,mid,top,.056)
+                            if not door and not glazing and mat in {'brick','stone'}:
+                                face(3,left-.04,right+.04,top+border,top+border+.05,.037)
     if not triangles:
         raise ValueError(f'No usable mapped footprint for {building}')
     return shell, swatches
@@ -180,8 +262,9 @@ def glb(asset_id, shape_data, color_table, extras):
     materials=[]
     for name,color in color_table:
         materials.append(dict(name=name,pbrMetallicRoughness=dict(baseColorFactor=[*rgb(color),1],
-                    roughnessFactor=.36 if name=='Glass' else .86, metallicFactor=0)))
+                    roughnessFactor=.32 if name in {'Glass','Alternate glazing'} else .86, metallicFactor=0)))
     bin_data=bytearray()
+    images=[]; textures=[]; finishes={}
     attrs=[]; views=[]; meshes=[]; nodes=[dict(name=asset_id,children=[],extras=extras)]
     for key, xyz in sorted(shape_data.parts.items()):
         if not xyz:
@@ -196,12 +279,36 @@ def glb(asset_id, shape_data, color_table, extras):
         attrs.append(dict(bufferView=idx,componentType=5126,count=len(xyz)//3,type='VEC3',min=mins,max=maxs))
         views.append(dict(buffer=0,byteOffset=len(bin_data),byteLength=len(data),target=34962))
         bin_data.extend(data)
-        meshes.append(dict(name=materials[key]['name'],primitives=[dict(attributes=dict(POSITION=idx),material=key,mode=4)]))
+        attributes=dict(POSITION=idx)
+        if key in shape_data.finishes:
+            uv=shape_data.uv[key]
+            if len(uv)*3!=len(xyz)*2:
+                raise ValueError(f'Incomplete wall UVs: {asset_id}')
+            payload=array('f',uv)
+            if sys.byteorder != 'little':
+                payload.byteswap()
+            attributes['TEXCOORD_0']=len(attrs)
+            attrs.append(dict(bufferView=len(views),componentType=5126,count=len(uv)//2,type='VEC2'))
+            views.append(dict(buffer=0,byteOffset=len(bin_data),byteLength=len(uv)*4,target=34962))
+            bin_data.extend(payload.tobytes())
+            finish=shape_data.finishes[key]
+            if finish not in finishes:
+                png=wall_finish(finish)
+                images.append(dict(bufferView=len(views),mimeType='image/png',name=finish+' surface'))
+                views.append(dict(buffer=0,byteOffset=len(bin_data),byteLength=len(png)))
+                bin_data.extend(png)
+                bin_data.extend(b'\x00'*((-len(bin_data))%4))
+                finishes[finish]=len(textures)
+                textures.append(dict(source=len(images)-1,sampler=0))
+            materials[key]['pbrMetallicRoughness']['baseColorTexture']=dict(index=finishes[finish])
+        meshes.append(dict(name=materials[key]['name'],primitives=[dict(attributes=attributes,material=key,mode=4)]))
         nodes[0]['children'].append(len(nodes))
         nodes.append(dict(name=materials[key]['name'],mesh=len(meshes)-1))
     spec=dict(asset=dict(version='2.0',generator='ROC Bottom Rochester exterior library',copyright=ATTRIBUTION),
               scene=0,scenes=[dict(nodes=[0])],nodes=nodes,meshes=meshes,materials=materials,
               accessors=attrs,bufferViews=views,buffers=[dict(byteLength=len(bin_data))])
+    if textures:
+        spec.update(images=images,textures=textures,samplers=[dict(wrapS=10497,wrapT=10497,magFilter=9729,minFilter=9987)])
     encoded=json.dumps(spec,ensure_ascii=False,separators=(',',':'),allow_nan=False).encode()
     encoded+=b' '*((-len(encoded))%4)
     return struct.pack('<4sII I4s',b'glTF',2,28+len(encoded)+len(bin_data),len(encoded),b'JSON')+encoded+struct.pack('<I4s',len(bin_data),b'BIN\x00')+bin_data
@@ -241,6 +348,7 @@ def asset_record(snapshot,id_, items):
               east_north_m=origin, snapshot=snapshot, parts=len(items), height_status=sorted(statuses),
               accuracy='Estimated exterior; footprint mapped, wall details not photo-verified.')
     shell,swatches=build_mesh(id_,items,origin)
+    meta['detail_revision']='V2 procedural finish'
     meta['triangles']=sum(len(v)//9 for v in shell.parts.values())
     return meta, glb(id_,shell,swatches,meta)
 
@@ -266,7 +374,7 @@ def export(dest, snapshot, place='Rochester', expect=None):
                 info,data=asset_record(snapshot,id_,buckets[id_])
                 z.writestr(info['path'],data)
                 records.append(info)
-            report=dict(summary,editable_exteriors=len(records),
+            report=dict(summary,editable_exteriors=len(records),detail_revision='V2 procedural finish',
                         protected_building_ids=sorted(set(coverage)-keys),attribution=ATTRIBUTION)
             # Include the corresponding mapped geometry and tags used to make these meshes.
             # Keep the source database separable from the generated assets.
@@ -293,7 +401,7 @@ def export(dest, snapshot, place='Rochester', expect=None):
             safe_json=json.dumps([dict(id=r['id'],p=r['path'],a=' / '.join(r['addresses']),
                                n=' / '.join(r['names']),t=' / '.join(r['types'])) for r in records],ensure_ascii=False)
             z.writestr('OPEN-ASSET-LIBRARY.html',index.replace('/*BUILDINGS_JSON*/null',safe_json.replace('<','\\u003c')))
-            z.writestr('START-HERE.txt', f'ROC Bottom | Editable Rochester Exteriors\n\n{len(records):,} GLB building exteriors. Extract the entire ZIP, then open OPEN-ASSET-LIBRARY.html. Search by name, mapped address, type, or ID. In Blender select File > Import > glTF 2.0 and open the building GLB. The GLB origin and placement coordinates are in manifest.json; the editor can change one building without changing another. Do not load the entire library as one scene.\n\n{len(coverage)-len(keys)} existing protected IDs were not exported or replaced. Buildings without addresses in the map remain searchable by ID or type. This package does not change the browser game or Unreal level; it is an exterior asset library. Interiors and photo-verified details are not included.\n\n{ATTRIBUTION}\n')
+            z.writestr('START-HERE.txt', f'ROC Bottom | Editable Rochester Exteriors\n\n{len(records):,} GLB building exteriors. Extract the entire ZIP, then open OPEN-ASSET-LIBRARY.html. Search by name, mapped address, type, or ID. In Blender select File > Import > glTF 2.0 and open the building GLB. The GLB origin and placement coordinates are in manifest.json; the editor can change one building without changing another. Do not load the entire library as one scene.\n\n{len(coverage)-len(keys)} existing protected IDs were not exported or replaced. Buildings without addresses in the map remain searchable by ID or type. This package does not change the browser game or Unreal level; it is an exterior asset library. V2 adds generic material patterns, opening shadows, dimensional ledges and trim, and industrial door detailing. These are estimates, not photo-verified designs. Interiors are not included.\n\n{ATTRIBUTION}\n')
         # Hard link fails (rather than overwriting) if another build has completed.
         os.link(tmp,dest)
     finally:
