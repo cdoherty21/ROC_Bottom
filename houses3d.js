@@ -75,7 +75,7 @@ export function storeysFor(height, area) {
  * height: LiDAR top above base or null; front: unit vector toward the street (or null); family: from blockFamily;
  * key: block key for the siding palette; roofColour: '#rrggbb' from the aerial photo or null.
  */
-export function planHouse({id, ring, base, height, front, family, key, roofColour, garage}) {
+export function planHouse({id, ring, base, height, front, family, key, roofColour, garage, sidingColour}) {
   const fam = FAMILIES[garage ? 'garage' : family] || FAMILIES.ranch;
   const box = orientedBox(ring); if (!box) return null;
   const area = Math.abs(ringArea(ring));
@@ -88,7 +88,7 @@ export function planHouse({id, ring, base, height, front, family, key, roofColou
   let rise = famRise, source = 'family pitch (estimated)';
   if (height != null) { const r = base + height - eave; if (r >= minRise && r <= maxRise) { rise = r; source = 'LiDAR roof height'; } }
   const n = hashStr(id + '|' + key), pal = fam.palette;
-  const siding = pal[(hashStr(key) + n % 3) % pal.length];
+  const siding = sidingColour || pal[(hashStr(key) + n % 3) % pal.length];
   // Front: the footprint edge facing the street most (outward normal, length-weighted).
   const ccw = ringArea(ring) > 0;
   let frontEdge = null;
@@ -101,7 +101,7 @@ export function planHouse({id, ring, base, height, front, family, key, roofColou
     overhang: .35, siding, sidingKind: fam.siding, shutters: !!fam.shutters, roofColour: roofColour || ['#4a4a4c', '#5a4f46', '#41464b', '#665f55', '#34373b'][n % 5],
     porch: frontEdge && fam.porch ? fam.porch : null, frontEdge,
     evidence: {footprint: 'OpenStreetMap', height: source, roof_colour: roofColour ? 'aerial photo sample' : 'estimated',
-      style: 'estimated from block (storeys, footprint size)', siding: 'estimated', porch: 'estimated', windows: 'estimated'}};
+      style: 'estimated from block (storeys, footprint size)', siding: sidingColour ? 'mapped building colour' : 'estimated', porch: 'estimated', windows: 'estimated'}};
 }
 
 // ---------------------------------------------------------------------------

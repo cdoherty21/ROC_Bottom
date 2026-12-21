@@ -30,3 +30,6 @@ assert.equal(lookKey({asset_key: 'osm-relation-9', id: 'x'}), 'osm-relation-9');
 console.log('Reference look table checks passed');
 // D&C: the brick ground floor must end exactly where the saved photo slice starts (--above 3.5).
 assert.equal(LOOKS.dc_concrete_bands.base.h, 3.5);
+assert.equal(LOOKS.dc_pier_glass.base.h, 3.5, 'keep the owner-reviewed photo seam at grade + 3.5 m');
+assert.equal(LOOKS.dc_pier_glass.base.style, 'dc_street_glass');
+assert.ok(LOOKS.dc_pier_glass.piers.cornerClearance > LOOKS.dc_pier_glass.piers.width);

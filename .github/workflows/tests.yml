@@ -50,6 +50,7 @@ jobs:
       - run: node tests/test_region_map.js
       - run: node tests/test_play3d_syntax.js
       - run: node tests/test_reference_looks.mjs
+      - run: node tests/test_facade_selection.mjs
       - run: node tests/test_shared_search.mjs
       - run: node tests/test_browser_panel.js
       - run: node tests/test_studio_update.js

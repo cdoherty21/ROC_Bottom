@@ -321,13 +321,20 @@
    "export_style": "concrete",
    "evidence": {"west_andrew_langston": "reference view", "other_sides": "guess"}
   },
+  "osm-way-1567217455": {
+   "address": "45-51 Chestnut Street",
+   "name": "Hotel Cadillac",
+   "look": "cadillac_historic",
+   "words": ["fine arts building", "cadillac hotel"],
+   "evidence": {"reference": "https://npgallery.nps.gov/AssetDetail/NRIS/100001069", "street_sides": "Historic pre-renovation façade: eight levels, buff brick, pale bands, alternating sash and tiled street base; position and dimensions estimated", "unseen_walls": "Estimated; no reviewed photographs shipped"}
+  },
   "osm-way-530960616": {
    "address": "245 East Main Street",
    "name": "Democrat & Chronicle building",
    "export_style": "concrete",
-   "look": "dc_concrete_bands",
+   "look": "dc_pier_glass",
    "words": ["democrat", "chronicle", "newspaper", "mural"],
-   "evidence": {"north_wall": "Mapillary photo slice (Orthofacade, owner-reviewed) from 3.5 m up; brick ground floor below it estimated from that photo", "other_sides": "guess: modern light precast with banded windows; check against a photo"}
+   "evidence": {"north_wall": "Owner-reviewed local photo slice where present; street-level glazing and kickplate approximated from Seneca Building exterior photos", "other_sides": "Reference-guided glass on visible street sides; unseen walls and pier depth estimated", "reference": "https://www.gallinadev.com/property/the-seneca-building/"}
   },
   "osm-way-290746863": {
    "address": "328 East Main Street",
