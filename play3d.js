@@ -4,7 +4,8 @@ import {interiors} from '/interiors.js';
 import * as THREE from '/vendor/three.module.min.js';
 import {decodeHDR} from '/roc_hdr.js';
 import {EffectComposer, RenderPass, UnrealBloomPass, OutputPass, ShaderPass, GTAOPass, SMAAPass} from '/vendor/three_addons.js';
-import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, paintMask, lookKey, AUTO_LOOKS, CROWNS} from '/reference_looks.js';
+import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, paintMask, lookKey, CROWNS} from '/reference_looks.js';
+import {estimateFacade, isCommercialBuilding, isServiceBuilding, mappedColour, pierCentres} from '/facade_selection.js';
 import {makeCrown, updateCrowns} from '/landmarks3d.js';
 import {RECON, listReconstructions, loadReconstructions} from '/recon3d.js';
 import {isHouse, planHouse, buildHouses, blockFamily, storeysFor, roofColourFrom} from '/houses3d.js';
@@ -426,20 +427,10 @@ const crownGeo = new THREE.PlaneGeometry(2,2), trunkGeo = new THREE.CylinderGeom
 crownGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(crownGeo.attributes.position.count * 3).fill(1), 3));
 trunkGeo.translate(0, 0.5, 0);
 
-function styleFor(f, height) {
-  const look = lookFor(f); if (look) return look;
-  const t = f.tags || {}, h = hash(f.id);
-  if (['house', 'detached', 'semidetached_house', 'garage', 'shed', 'residential'].includes(t.building) && height < 13) return 'house';
-  // Downtown (LiDAR detail area): varied brick/stone/glass placeholders instead of identical boxes.
-  if (f._downtown) { const set = height > 45 ? AUTO_LOOKS.tall : height > 18 ? AUTO_LOOKS.mid : AUTO_LOOKS.low; return set[h % set.length]; }
-  if (height > 45) return h % 3 ? 'glass' : 'concrete';
-  if (height > 18) return ['stone', 'concrete', 'brick', 'glass'][h % 4];
-  return ['brick', 'brick', 'stone', 'concrete'][h % 4];
-}
 function tint(f) {
   const c = new THREE.Color(1, 1, 1);
   if (lookFor(f)) return c;
-  const named = f.tags?.['building:colour'] || f.color;
+  const named = mappedColour(f.tags?.['building:colour'] || f.color);
   if (named) { try { c.set(named); c.lerp(new THREE.Color(1, 1, 1), 0.35); } catch { /* unknown colour name */ } }
   const v = 0.86 + (hash(f.id) % 1000) / 1000 * 0.22;
   return c.multiplyScalar(v);
@@ -1002,7 +993,7 @@ function buildChunk(id, features, d, streets) {
   Water.register(id, hydro);
   // Buildings: walls owned by the chunk containing each edge midpoint; roofs clipped to the chunk square.
   const walls = Object.fromEntries(STYLES.map(s => [s, new Builder()])), roofs = new Builder(), colliders = [...parkedSolid];
-  const soffits = new Builder(), lobbyFloors = new Builder(), columns = [], parapets = new Builder(), units = [];
+  const soffits = new Builder(), lobbyFloors = new Builder(), columns = [], parapets = new Builder(), units = [], facadePiers = [];
   let handMatched = 0;
   // Street detail (storefronts, awnings, signs, fire escapes) on walls that face a street, downtown only.
   const dress = !LOW && d.data ? new Dressing() : null, escapes = new Map();
@@ -1012,7 +1003,8 @@ function buildChunk(id, features, d, streets) {
   const TRIM = {brick: 0xd6ccba, stone: 0xe4d9c2, concrete: 0xc9c4b8, house: 0xf3f0e8};
   const addBox = (ax, ay, dx, dy, ox, oy, t, z, w, h, dep, color) => { // t: metres along the wall, z: height, dep: out of the wall
     relief.push({x: ax + dx * t + ox * dep / 2, y: ay + dy * t + oy * dep / 2, z, w, h, dep, rot: Math.atan2(dy, dx), color}); };
-  const roadSegs = dress ? features.filter(f => f.kind === 'road' && !['footway', 'path', 'steps', 'cycleway', 'track', 'service', 'pedestrian'].includes(f.tags?.highway))
+  const roadSegs = dress || features.some(f => f.kind === 'building' && isCommercialBuilding(f.tags || {}))
+    ? features.filter(f => f.kind === 'road' && !['footway', 'path', 'steps', 'cycleway', 'track', 'service', 'pedestrian'].includes(f.tags?.highway))
     .flatMap(f => f.points.slice(1).map((p, i) => [f.points[i], p])) : [];
   const nearStreet = (x, y) => roadSegs.some(([[ax, ay], [bx, by]]) => { const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)); return Math.hypot(ax + dx * t - x, ay + dy * t - y) < 10; });
   const heights = d.data?.heights || {};
@@ -1021,7 +1013,7 @@ function buildChunk(id, features, d, streets) {
   // Plain building=yes footprints of house size count as houses unless they share a wall with a neighbour
   // (attached storefronts and row houses on Main Street keep the downtown treatment).
   {
-    const smallYes = features.filter(f => f.kind === 'building' && f.tags?.building === 'yes' && f.points?.length >= 3 &&
+    const smallYes = features.filter(f => f.kind === 'building' && f.tags?.building === 'yes' && !isCommercialBuilding(f.tags) && !isServiceBuilding(f.tags) && f.points?.length >= 3 &&
       (a => a >= 40 && a <= 260)(Math.abs(ringArea(f.points))));
     if (smallYes.length) {
       const others = features.filter(f => f.kind === 'building' && f.points?.length >= 3).map(f => ({f, r: f.points, b: bbox(f.points)}));
@@ -1040,8 +1032,9 @@ function buildChunk(id, features, d, streets) {
     f._downtown = !!d.data;
     // LiDAR massing: nested tiers (tower over store over podium) replace the single measured height.
     const base = mass ? mass.base : m ? m[1] : groundAt(fullRings[0][0][0], fullRings[0][0][1]);
-    const height = fix ?? (mass ? mass.tiers.at(-1).top - mass.base : m?.[0] ?? f.height_m ?? 6);
-    const look = lookFor(f), exported = exportedIds.has(f.id) && !mass;
+    const look = lookFor(f), fallbackHeight = f.height_status === 'placeholder estimate' ? LOOKS[look]?.fallbackHeight : null;
+    const height = fix ?? (mass ? mass.tiers.at(-1).top - mass.base : (m?.[2] === 'lidar' || m?.[2] === 'patch' ? m[0] : null) ?? fallbackHeight ?? m?.[0] ?? f.height_m ?? 6);
+    const exported = exportedIds.has(f.id) && !mass;
     // A RealityScan model (recon3d.js) that passed its quality gate replaces the drawn building; collision stays the footprint.
     if (RECON.ids.has(f.id)) { colliders.push({f,rings:fullRings,box:bbox(fullRings[0]),top:base+height,base}); continue; }
     if (exported && !look) { colliders.push({f,rings:fullRings,box:bbox(fullRings[0]),top:base+height,base}); continue; }
@@ -1052,7 +1045,9 @@ function buildChunk(id, features, d, streets) {
       continue;
     }
     if (look) handMatched++;
-    const baseStyle = styleFor(f, height), col = tint(f);
+    const estimated = !look ? estimateFacade(f, height, hash(lookKey(f))) : null;
+    const baseStyle = look || estimated.style, col = tint(f);
+    if (estimated) f._facadeEvidence = estimated.evidence;
     const parts = mass && fix == null ? mass.tiers.flatMap((t, k) => t.polygons.map((p, i) => ({rs: orientRings(p), lo: k ? t.lows?.[i] ?? mass.tiers[k - 1].top : null, top: t.top, k})))
       : [{rs: fullRings, lo: null, top: base + height}];
     for (const part of parts) {
@@ -1060,7 +1055,10 @@ function buildChunk(id, features, d, streets) {
     const tiers = LOOKS[baseStyle]?.tiers, style = tiers ? tiers[Math.min(part.k ?? 0, tiers.length - 1)] : baseStyle; // per-tier look
     // A hand-matched look over a Blender-exported building wraps just outside the exported mesh.
     // Bands: [style, from, to, texture origin]; windows of each band count from its own bottom edge.
-    const push = exported ? 0.12 : 0, ground = part.lo == null ? LOOKS[style]?.base : null, cap = LOOKS[style]?.top;
+    const push = exported ? 0.12 : 0, ground = part.lo == null
+      ? (estimated ? (estimated.role === 'commercial' ? {style: 'auto_shop_stone', h: 3.7} : null) : LOOKS[style]?.base)
+      : null;
+    const cap = estimated?.role === 'service' ? null : LOOKS[style]?.top;
     const split = ground ? Math.min(top, base + ground.h) : bottom;
     const crown = cap && top - cap.h > split + 2 ? top - cap.h : top;
     const bands = [...(ground ? [[ground.style, bottom, split, base]] : []), [style, split, crown, ground ? split : base],
@@ -1106,10 +1104,23 @@ function buildChunk(id, features, d, streets) {
           const nrm = [(b[1] - a[1]) / L, 0, (b[0] - a[0]) / L];
           const covered = higher.length && higher.some(h => insideRing(mx - (b0[1] - a0[1]) / L * .6, my + (b0[0] - a0[0]) / L * .6, h));
           const rise = riseStyle(mx, my, (b0[0] - a0[0]) / L, (b0[1] - a0[1]) / L);
-          const edgeBands = rise ? plainBands.map(b => b[0] === style ? [rise, b[1], b[2], b[3]] : b) : covered ? plainBands : bands;
+          const selectedBands = rise ? plainBands.map(b => b[0] === style ? [rise, b[1], b[2], b[3]] : b) : covered ? plainBands : bands;
+          const nx = (b0[1] - a0[1]) / L, ny = -(b0[0] - a0[0]) / L;
+          // No guessed storefronts on back/loading walls or interior courtyards.
+          const useShop = !!ground && estimated?.role === 'commercial' && r === edgeRings[0] && L >= 3 &&
+            nearStreet(mx + nx * 7, my + ny * 7) && !nearStreet(mx - nx * 5, my - ny * 5);
+          const edgeBands = estimated?.role === 'commercial' && ground && !useShop
+            ? selectedBands.flatMap(([s, lo, hi, o]) => s === ground.style ? []
+              : [[s, s === style ? bottom : lo, hi, s === style ? base : o]]) : selectedBands;
           for (const [s, lo, hi, o] of edgeBands) {
             if (hi - lo < 0.01) continue;
-            const [bw, bh] = BAY[s], u0 = run / bw, u1 = (run + L) / bw, v0 = (lo - o) / bh, v1 = (hi - o) / bh;
+            const [bw, nominal] = BAY[s];
+            // Fit a whole number of floors on ordinary vertical walls. Service sheds retain their tall panel rhythm.
+            const floors = estimated?.hasLevels ? Math.max(1, estimated.count - (ground ? 1 : 0))
+              : Math.max(1, Math.round((hi - Math.max(lo, o)) / (nominal / TILE)));
+            const bh = estimated && s === style && estimated.role !== 'service' && hi > Math.max(lo, o)
+              ? Math.min(5.5, Math.max(2.35, (hi - Math.max(lo, o)) / floors)) * TILE : nominal;
+            const u0 = run / bw, u1 = (run + L) / bw, v0 = (lo - o) / bh, v1 = (hi - o) / bh;
             const [p, q] = recess && s === ground.style ? [inner[i], inner[(i + 1) % r.length]] : [a, b];
             walls[s].tri(V(p[0], p[1], lo), V(q[0], q[1], lo), V(q[0], q[1], hi), nrm, [u0, v0], [u1, v0], [u1, v1], col);
             walls[s].tri(V(p[0], p[1], lo), V(q[0], q[1], hi), V(p[0], p[1], hi), nrm, [u0, v0], [u1, v1], [u0, v1], col);
@@ -1137,11 +1148,30 @@ function buildChunk(id, features, d, streets) {
               }
             }
           }
-          if (dress && !exported && !/^(sibley|temple|brewery|lobby)/.test(look || '') && part.lo == null && !recess && L > 4.5) {
+          const piers = part.lo == null && !exported && !covered && r === edgeRings[0] ? LOOKS[style]?.piers : null;
+          if (piers) {
+            const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L;
+            // No piers behind the adjacent property. Check three points on the outside.
+            const party = features.some(other => other.kind === 'building' && lookKey(other) !== lookKey(f) &&
+              other.points?.length >= 3 && [.25, .5, .75].every(t =>
+                ringDistance(a[0] + ux * L * t, a[1] + uy * L * t, other.points) < .6));
+            const spans = (d.reviewed || []).filter(r => r && r.id === f.id && r.wall?.length === 4).flatMap(r => {
+              const [ax, ay, bx, by] = r.wall, [from, to] = r.region || [0, L];
+              if (Math.hypot(ax + x0 - a[0], ay + y0 - a[1]) < .4 && Math.hypot(bx + x0 - b[0], by + y0 - b[1]) < .4) return [[from, to]];
+              if (Math.hypot(bx + x0 - a[0], by + y0 - a[1]) < .4 && Math.hypot(ax + x0 - b[0], ay + y0 - b[1]) < .4) return [[L - to, L - from]];
+              return [];
+            });
+            const phase = (piers.anchor[0] - a[0]) * ux + (piers.anchor[1] - a[1]) * uy + piers.spacing / 2;
+            if (!party) for (const at of pierCentres(L, phase, piers, spans)) {
+              // Centre on the wall to avoid an invisible collision lip in street runs.
+              facadePiers.push([a[0] + ux * at, a[1] + uy * at, Math.atan2(uy, ux), base, top, piers]);
+            }
+          }
+          if (dress && estimated?.role !== 'service' && !exported && !/^(sibley|temple|brewery|lobby|cadillac|dc_)/.test(look || '') && part.lo == null && !recess && L > 4.5) {
             const ox2 = (b0[1] - a0[1]) / L, oy2 = -(b0[0] - a0[0]) / L, g0 = Math.max(base, groundAt(mx, my));
             if (nearStreet(mx + ox2 * 3, my + oy2 * 3)) {
               const glassy = /glass|lobby/.test(style), brickish = /brick/.test(style);
-              if (!glassy && top - base < 60) dress.storefront(a0, b0, g0, f.id + ':' + i);
+              if (!estimated && !glassy && top - base < 60) dress.storefront(a0, b0, g0, f.id + ':' + i);
               if ((brickish || /stone/.test(style)) && top - base > 8 && top - base < 45 && (escapes.get(f.id) || 0) < 2 && L > 7 && (hash(f.id + ':' + i) % 3 !== 0)) { escapes.set(f.id, (escapes.get(f.id) || 0) + 1); dress.fireEscape(a0, b0, g0, top, f.id + ':' + i); }
             }
           }
@@ -1210,7 +1240,7 @@ function buildChunk(id, features, d, streets) {
     for (const h of kitHouses) {
       const family = h.garage ? 'garage' : blockFamily(blocks.get(h.key) || [h]);
       const plan = planHouse({id: h.f.id, ring: h.ring, base: h.base, height: h.height, front: h.front, family, key: h.key,
-        roofColour: sample ? roofColourFrom(h.ring, sample) : null, garage: h.garage});
+        sidingColour: mappedColour(h.f.tags?.['building:colour'] || h.f.color), roofColour: sample ? roofColourFrom(h.ring, sample) : null, garage: h.garage});
       if (plan) { plans.push(plan); h.f._house = plan.evidence; }
     }
     const kit = buildHouses(plans, {V, ground: (x, y) => meshHeight(x, y), low: LOW});
@@ -1241,6 +1271,17 @@ function buildChunk(id, features, d, streets) {
     list.forEach(([x, y, angle, top], i) => {
       const g = groundAt(x, y) - .3, h = top - g;
       m.compose(new THREE.Vector3(x, g, -y), q.setFromAxisAngle(up, angle), new THREE.Vector3(1, h, 1)); mesh.setMatrixAt(i, m);
+    });
+    mesh.castShadow = !LOW; mesh.receiveShadow = true; mesh.computeBoundingSphere(); group.add(mesh);
+  }
+  const pierSets = new Map();
+  for (const row of facadePiers) { const c = row[5].color; if (!pierSets.has(c)) pierSets.set(c, []); pierSets.get(c).push(row); }
+  for (const [color, rows] of pierSets) {
+    const mesh = new THREE.InstancedMesh(rooftopGeo, pierMaterial(color), rows.length);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    rows.forEach(([x, y, angle, base, top, p], i) => {
+      const g = Math.min(base, groundAt(x, y)) - .25;
+      mesh.setMatrixAt(i, m.compose(new THREE.Vector3(x, g, -y), q.setFromAxisAngle(up, angle), new THREE.Vector3(p.width, top - g, p.depth * 2)));
     });
     mesh.castShadow = !LOW; mesh.receiveShadow = true; mesh.computeBoundingSphere(); group.add(mesh);
   }
@@ -2140,11 +2181,11 @@ function drawInspector(note = '') {
   const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   box.innerHTML = `<b>Building inspector</b> <small>(I to close)</small><br>` +
     (f ? `<b>${esc(f.name || f.tags?.name || 'Unnamed building')}</b><br><code>${esc(key)}</code> · ${t.height.toFixed(1)} m tall · ${t.distance.toFixed(0)} m away<br>` +
-      `Look: <b>${esc(look ? LOOKS[look].label : 'automatic (generic placeholder)')}</b><br>`
+      `Look: <b>${esc(look ? LOOKS[look].label : (f._facadeEvidence || (f._house ? 'house kit; exterior layout estimated' : 'automatic; exterior not individually verified')))}</b><br>`
       : 'No building in view. Face one and press <kbd>I</kbd> again.<br>') +
     PICKABLE.map((k, i) => `<kbd>${i + 1}</kbd> ${esc(LOOKS[k].label)}`).join('<br>') +
     `<br><kbd>0</kbd> automatic · <kbd>L</kbd> place I ♥ ROC sign here · <kbd>Del</kbd> remove my signs · <kbd>C</kbd> copy list<br>` +
-    `<small>Player at x ${me.x.toFixed(1)}, y ${me.y.toFixed(1)}. Looks are hand-painted to resemble the real buildings; they are not photographs.</small>` +
+    `<small>Player at x ${me.x.toFixed(1)}, y ${me.y.toFixed(1)}. Automatic layouts are estimates. Reviewed local photos are separate wall overlays.</small>` +
     (note ? `<br><b>${esc(note)}</b>` : '') +
     `<textarea readonly style="width:100%;height:80px;margin-top:6px;font-size:11px">${esc(inspectorText())}</textarea>`;
 }

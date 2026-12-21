@@ -446,6 +446,93 @@ export const LOOKS = {
       g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(0, 9, 128, 2);
       g.fillStyle = 'rgba(25,15,10,.28)'; g.fillRect(0, 116, 128, 12);                             // darker plinth course
     }},
+  dc_pier_glass: {
+    label: 'Democrat & Chronicle: brick piers and aluminium curtain wall (reference-guided upper wall; street glazing estimated)', bay: [3.2, 13.0], roughness: .3, metalness: .2, res: 512, blinds: false,
+    base: {style: 'dc_street_glass', h: 3.5},
+    // Pier colour: the photo's median (#6c4e3d) rendered about 15% darker than the photo's own piers in game
+    // (flat material vs photographed light), so it is lifted to #7e5a46 to match them on screen.
+    piers: {spacing: 7.42, width: .72, depth: .27, cornerClearance: 1.25, color: '#7e5a46', anchor: [-789.54, 484.66]},
+    // One bay = the whole curtain wall from the 3.5 m brick base to the 16.5 m roof (13 m), measured on a
+    // photo bay (row profile): 3.5-6.5 green-grey glazing, 6.5-6.7 shadow, 6.7-8.5 beige spandrel,
+    // 8.5-9.3 grey transom, 9.3-11.3 dark glazing, 11.3-16.5 sky-reflecting glazing. Mullions every 1.6 m.
+    paint(g, r) {
+      const y = h => (16.5 - h) * 128 / 13;                                          // height above ground -> px
+      glass(g, 0, 0, 128, y(11.3), '#b4c6cc', '#9cb0b8', '#7f949e');                // sky-reflecting upper glazing
+      glass(g, 0, y(11.3), 128, y(9.3) - y(11.3), '#4b524d', '#3c423e', '#2f3431'); // dark glazing, interior visible
+      g.fillStyle = '#8c8780'; g.fillRect(0, y(9.3), 128, y(8.5) - y(9.3));          // transom
+      g.fillStyle = '#c5b9a6'; g.fillRect(0, y(8.5), 128, y(6.7) - y(8.5));          // spandrel
+      noise(g, r, 80, .04);
+      g.fillStyle = '#201c18'; g.fillRect(0, y(6.7), 128, y(6.5) - y(6.7));          // shadow under the spandrel
+      glass(g, 0, y(6.5), 128, 128 - y(6.5), '#6d786a', '#5d675a', '#475046');      // lower glazing
+      g.fillStyle = '#c9ccca';
+      for (const x of [0, 64]) { g.fillRect(x, 0, 2, y(8.5)); g.fillRect(x, y(6.5), 2, 128 - y(6.5)); } // mullions
+      for (const h of [13.6, 4.9]) g.fillRect(0, y(h), 128, 1.5);                    // transoms
+    }},
+  dc_street_glass: {
+    label: 'D&C street level: continuous recessed-looking glass and slim kickplate (reference-guided)', bay: [1.6, 3.5], roughness: .46, blinds: false,
+    paint(g, r) {
+      glass(g, 0, 0, 128, 119, '#809399', '#49585a', '#253436');
+      g.fillStyle = '#8e9999'; g.fillRect(0, 0, 3, 119); g.fillRect(0, 28, 128, 2);
+      g.fillStyle = '#61594f'; g.fillRect(0, 119, 128, 9); noise(g, r, 45, .045);
+    }},
+  // Hotel Cadillac, historic exterior before the Fine Arts Lofts renovation. National Register district
+  // nomination, section 7, p. 8. Window, canopy and cornice dimensions are proportional estimates.
+  cadillac_historic: {
+    label: 'Hotel Cadillac: buff brick, paired sash and cream bands (historic reference)', bay: [3.7, 3.5],
+    fallbackHeight: 27.8, roughness: .92, base: {style: 'cadillac_historic_base', h: 7},
+    top: {style: 'cadillac_historic_top', h: 3.3},
+    paint(g, r, i) {
+      brickFrom(g, r, '#ae997b', '#b9ad97'); streaks(g, r, 5, .10);
+      const windows = i % 2 ? [[43, 42]] : [[17, 43], [67, 43]];
+      for (const [x, w] of windows) {
+        g.fillStyle = '#6f604e'; g.fillRect(x-2, 20, w+4, 82);
+        glass(g, x, 23, w, 76, '#8f9692', '#535b56', '#343c38');
+        g.fillStyle = '#a99e89'; g.fillRect(x - 4, 99, w + 8, 5); g.fillRect(x, 61, w, 2);
+      }
+    }},
+  cadillac_historic_base: {
+    label: 'Hotel Cadillac: pale second storey, projecting cornice and dark tiled storefront (historic reference)',
+    bay: [3.7, 7.0], roughness: .88, blinds: false,
+    paint(g, r) {
+      brickFrom(g, r, '#ccc4af', '#bcb39d');
+      g.fillStyle = '#79786d'; g.fillRect(0, 0, 128, 7);
+      glass(g, 26, 12, 76, 34, '#8e9390', '#48524d', '#252b28');
+      g.fillStyle = '#bdb29a'; g.fillRect(13, 8, 8, 45); g.fillRect(107, 8, 8, 45);
+      g.fillStyle = '#292827'; g.fillRect(0, 57, 128, 71);
+      g.fillStyle = '#914e34'; g.fillRect(10, 69, 108, 48);
+      glass(g, 17, 76, 94, 33, '#868a7b', '#474943', '#262725');
+      g.fillStyle = '#6b4840'; g.fillRect(0, 119, 128, 9);
+    }},
+  cadillac_historic_top: {
+    label: 'Hotel Cadillac: cream brick upper floor with dark cornice (historic reference)',
+    bay: [3.7, 3.3], roughness: .93,
+    paint(g, r, i) {
+      brickFrom(g, r, '#ccc4ae', '#b8b29f');
+      for (const [x, w] of (i % 2 ? [[43,42]] : [[17,43],[67,43]])) glass(g, x, 28, w, 72);
+      g.fillStyle = '#756c57'; g.fillRect(0, 0, 128, 7); g.fillRect(0, 13, 128, 3);
+      for (let x=2; x<128; x+=11) g.fillRect(x, 7, 4, 6);
+    }},
+  auto_punched_concrete: {
+    label: 'Estimated concrete or stucco façade with recessed windows', bay: [3.8, 3.35], roughness: .88,
+    paint(g, r) {
+      g.fillStyle = '#beb9af'; g.fillRect(0, 0, 128, 128); noise(g, r, 215); streaks(g, r, 4);
+      g.fillStyle = '#a49f95'; g.fillRect(0, 119, 128, 2); g.fillRect(21, 22, 86, 74);
+      glass(g, 25, 25, 78, 68); g.fillStyle = '#9e9b92'; g.fillRect(63, 26, 2, 65); g.fillRect(20, 94, 88, 5);
+    }},
+  auto_workshop: {
+    label: 'Estimated service building with metal panels and sparse openings', bay: [5.2, 4.2], roughness: .88, blinds: false,
+    paint(g, r, i, j) {
+      g.fillStyle = '#a9aba4'; g.fillRect(0, 0, 128, 128);
+      g.fillStyle = 'rgba(47,50,47,.18)'; for (let x = 0; x < 128; x += 12) g.fillRect(x, 0, 2, 122);
+      g.fillStyle = '#817f75'; g.fillRect(0, 122, 128, 6); streaks(g, r, 4, .11); noise(g, r, 200);
+      if ((i + j) % 3 === 0) glass(g, 32, 19, 64, 23);
+    }},
+  auto_workshop_brick: {
+    label: 'Estimated brick warehouse with sparse high windows', bay: [5.2, 4.2], roughness: .93, blinds: false,
+    paint(g, r, i, j) {
+      brickFrom(g, r, '#8c6251'); streaks(g, r, 4, .11);
+      if ((i + j) % 3 !== 2) { glass(g, 24, 25, 80, 25); g.fillStyle = '#a49482'; g.fillRect(20, 50, 88, 4); }
+    }},
   auto_glass_blue: {
     label: 'Generic blue-grey curtain wall (placeholder)', bay: [3.0, 3.8], roughness: .25, metalness: .3, res: 512, blinds: .15,
     paint(g) { glass(g, 0, 0, 128, 108, '#8aa3b8', '#55708a', '#344a5e'); g.fillStyle = '#5c6b77'; g.fillRect(0, 108, 128, 20); g.fillRect(0, 0, 3, 128); g.fillRect(63, 0, 2, 108); }},
@@ -496,6 +583,7 @@ export const BUILDINGS = {
   'osm-way-127291703': 'brick_arched',   // Sibley Triangle Building, 335 E Main St (far left of the reference view)
   'osm-way-608182368': 'white_strips',   // One East Avenue (white tower on columns, east side of Andrew Langston Way)
   'osm-way-608168471': 'tan_brick',      // Richford Hotel, 65-67 Chestnut St (tan tower behind One East Avenue)
+  'osm-way-1567217455': 'cadillac_historic', // Hotel Cadillac / Fine Arts Building (historic state)
   'osm-way-608174740': 'grey_capped',    // Tower 280 at Midtown, 280 E Broad St (light grey block across the lawn)
   'osm-way-108356312': 'dark_tower',     // Xerox Tower, 100 S Clinton Ave (near-black tower behind Tower 280)
   'osm-way-1341562526': 'glass_podium',  // low glass building at the back of the Parcel 5 lawn
