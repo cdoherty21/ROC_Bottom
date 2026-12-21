@@ -1,0 +1,55 @@
+name: Mapillary downtown coverage
+on:
+  push:
+    branches: [dot/mapillary-coverage-pilot]
+    paths: ['.github/workflows/mapillary-coverage.yml']
+  workflow_dispatch:
+permissions: {}
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check Liberty Pole and Sibley coverage
+        env:
+          MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import datetime, json, os, urllib.error, urllib.parse, urllib.request
+          token = os.environ.pop('MAPILLARY_ACCESS_TOKEN', '').strip()
+          if not token:
+              raise SystemExit('Repository secret MAPILLARY_ACCESS_TOKEN was not available to this run.')
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+          opener = urllib.request.build_opener(NoRedirect())
+          params = urllib.parse.urlencode({'bbox': '-77.6057,43.1566,-77.6037,43.1580',
+              'fields': 'id,is_pano,captured_at', 'limit': 100})
+          request = urllib.request.Request('https://graph.mapillary.com/images?' + params,
+              headers={'Authorization': 'OAuth ' + token, 'Accept': 'application/json'})
+          try:
+              with opener.open(request, timeout=20) as response:
+                  payload = json.load(response)
+          except urllib.error.HTTPError as error:
+              raise SystemExit(f'Mapillary returned HTTP {error.code}; response omitted.') from None
+          except (OSError, ValueError):
+              raise SystemExit('Mapillary response could not be read; details omitted.') from None
+          records = payload.get('data') if isinstance(payload, dict) else None
+          if not isinstance(records, list):
+              raise SystemExit('Mapillary did not return an image list.')
+          rows = [row for row in records if isinstance(row, dict) and str(row.get('id', '')).isascii()
+              and str(row.get('id', '')).isdecimal()]
+          pano = sum(row.get('is_pano') is True for row in rows)
+          dates = [row['captured_at'] for row in rows if type(row.get('captured_at')) is int
+              and 0 < row['captured_at'] < 4102444800000]
+          print(f'Authenticated successfully. First page: {len(rows)} images, {pano} panoramas.')
+          if dates:
+              date = lambda ms: datetime.datetime.fromtimestamp(ms / 1000, datetime.timezone.utc).date()
+              print(f'Capture range: {date(min(dates))} to {date(max(dates))}.')
+          if isinstance(payload.get('paging'), dict) and payload['paging'].get('next'):
+              print('More pages available; not fetched by this pilot.')
+          samples = [row for row in rows if row.get('is_pano') is True][:5] or rows[:5]
+          for row in samples:
+              print('Reference: https://www.mapillary.com/app/?pKey=' + str(row['id']))
+          PY
