@@ -1,0 +1,49 @@
+name: Downtown street-object survey
+on:
+  push:
+    branches: [dot/mapillary-coverage-pilot]
+    paths: ['.github/workflows/mapillary-street-objects.yml']
+permissions: {}
+jobs:
+  survey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Query the downtown Mapillary map features
+        env:
+          MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import collections, json, os, pathlib, urllib.parse, urllib.request, urllib.error
+          token = os.environ.pop('MAPILLARY_ACCESS_TOKEN', '').strip()
+          if not token: raise SystemExit('Mapillary repository secret unavailable')
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl): return None
+          opener = urllib.request.build_opener(NoRedirect())
+          bbox = [-77.6057, 43.1566, -77.6037, 43.1580]
+          params = urllib.parse.urlencode({'bbox': ','.join(map(str,bbox)), 'fields':'id,object_value,geometry,aligned_direction', 'limit':500})
+          req = urllib.request.Request('https://graph.mapillary.com/map_features?' + params, headers={'Authorization':'OAuth ' + token})
+          try:
+              with opener.open(req, timeout=18) as r:
+                  data = json.load(r)
+          except urllib.error.HTTPError as exc:
+              raise SystemExit(f'Mapillary returned HTTP {exc.code}; details omitted.') from None
+          except (OSError, ValueError):
+              raise SystemExit('Could not read Mapillary results; details omitted.') from None
+          rows = []
+          for f in data.get('data', []):
+              point = (f.get('geometry') or {}).get('coordinates', [])
+              fid = str(f.get('id', ''))
+              value = f.get('object_value')
+              if len(point) < 2 or not fid.isascii() or not fid.isdecimal() or not isinstance(value,str): continue
+              lon,lat = point[:2]
+              if not (bbox[0] <= lon <= bbox[2] and bbox[1] <= lat <= bbox[3]): continue
+              rows.append({'id':fid, 'value':value, 'lon':lon, 'lat':lat, 'direction':f.get('aligned_direction')})
+          print('Objects by class:', json.dumps(collections.Counter(row['value'] for row in rows), sort_keys=True))
+          pathlib.Path('street-objects.json').write_text(json.dumps({'bbox':bbox,'objects':rows,'source':'Mapillary map features','license':'CC BY-SA 4.0','paging_available':bool((data.get('paging') or {}).get('next'))}, indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: downtown-mapillary-object-survey
+          path: street-objects.json
+          retention-days: 1
