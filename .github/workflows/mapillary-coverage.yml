@@ -16,7 +16,7 @@ jobs:
         shell: bash
         run: |
           python3 - <<'PY'
-          import datetime, json, os, urllib.error, urllib.parse, urllib.request
+          import datetime, json, os, pathlib, math, urllib.error, urllib.parse, urllib.request
           token = os.environ.pop('MAPILLARY_ACCESS_TOKEN', '').strip()
           if not token:
               raise SystemExit('Repository secret MAPILLARY_ACCESS_TOKEN was not available to this run.')
@@ -25,7 +25,7 @@ jobs:
                   return None
           opener = urllib.request.build_opener(NoRedirect())
           params = urllib.parse.urlencode({'bbox': '-77.6057,43.1566,-77.6037,43.1580',
-              'fields': 'id,is_pano,captured_at', 'limit': 100})
+              'fields': 'id,is_pano,captured_at,geometry,creator,thumb_1024_url', 'limit': 100})
           request = urllib.request.Request('https://graph.mapillary.com/images?' + params,
               headers={'Authorization': 'OAuth ' + token, 'Accept': 'application/json'})
           try:
@@ -49,7 +49,57 @@ jobs:
               print(f'Capture range: {date(min(dates))} to {date(max(dates))}.')
           if isinstance(payload.get('paging'), dict) and payload['paging'].get('next'):
               print('More pages available; not fetched by this pilot.')
-          samples = [row for row in rows if row.get('is_pano') is True][:5] or rows[:5]
+          output = pathlib.Path('mapillary-references')
+          output.mkdir(exist_ok=True)
+          samples = []
+          for panoramic in (True, False):
+              pool = []
+              for row in rows:
+                  geo = row.get('geometry')
+                  point = geo.get('coordinates') if isinstance(geo, dict) else None
+                  if (row.get('is_pano') is panoramic and isinstance(row.get('thumb_1024_url'), str)
+                      and isinstance(point, list) and len(point) == 2
+                      and all(type(x) in (int, float) and math.isfinite(x) for x in point)):
+                      pool.append((row, (point[0] * 0.73, point[1])))
+              chosen = []
+              while pool and len(chosen) < 6:
+                  index = max(range(len(pool)), key=lambda i: min(
+                      (math.dist(pool[i][1], item[1]) for item in chosen), default=0))
+                  chosen.append(pool.pop(index))
+              samples.extend(row for row, _ in chosen)
+          manifest = []
           for row in samples:
-              print('Reference: https://www.mapillary.com/app/?pKey=' + str(row['id']))
+              url = urllib.parse.urlsplit(row['thumb_1024_url'])
+              host = url.hostname or ''
+              if url.scheme != 'https' or not (host.endswith('.fbcdn.net') or host.endswith('.mapillary.com')):
+                  continue
+              try:
+                  with opener.open(row['thumb_1024_url'], timeout=5) as response:
+                      data = response.read(2_000_001)
+              except (OSError, ValueError):
+                  continue
+              if not (len(data) <= 2_000_000 and data.startswith(bytes.fromhex('ffd8ff'))):
+                  continue
+              image_id = str(row['id'])
+              filename = image_id + '.jpg'
+              (output / filename).write_bytes(data)
+              creator = row.get('creator')
+              manifest.append({'file': filename, 'image_id': image_id,
+                  'source': 'https://www.mapillary.com/app/?pKey=' + image_id,
+                  'creator': creator.get('username') if isinstance(creator, dict) else None,
+                  'captured_at_ms': row.get('captured_at'), 'panorama': row['is_pano'],
+                  'coordinates': row['geometry']['coordinates'],
+                  'license': 'https://creativecommons.org/licenses/by-sa/4.0/'})
+          print(f'Downloaded {len(manifest)} reference thumbnails, '
+                f'{sum(row["panorama"] for row in manifest)} panoramas.')
+          if not manifest:
+              raise SystemExit('Coverage verified, but no reference thumbnails downloaded.')
+          (output / 'attribution.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
           PY
+      - name: Save reference photos and attribution
+        uses: actions/upload-artifact@v4
+        with:
+          name: downtown-mapillary-references
+          path: mapillary-references
+          retention-days: 1
+          if-no-files-found: error
