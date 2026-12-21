@@ -15,7 +15,8 @@ import world_store
 
 KINDS = {'object--manhole': 'manhole', 'object--fire-hydrant': 'hydrant',
          'object--bench': 'bench', 'object--trash-can': 'bin',
-         'object--bike-rack': 'bike_rack', 'object--catch-basin': 'drain'}
+         'object--bike-rack': 'bike_rack', 'object--catch-basin': 'drain',
+         'object--street-light': 'lamp'}
 MAX_BYTES = 2_000_000
 MAX_ITEMS = 5000
 
@@ -60,7 +61,7 @@ def prepare(document, project=world_store.project):
         ids.add(p['id'])
         # Near-identical same-kind detections may be duplicate sightings. Avoid
         # collapsing distinct road covers that happen to be a few metres apart.
-        if any(q['k'] == p['k'] and math.hypot(q['x'] - p['x'], q['y'] - p['y']) < .65 for q in reviewed):
+        if any(q['k'] == p['k'] and math.hypot(q['x'] - p['x'], q['y'] - p['y']) < (1.35 if p['k'] == 'lamp' else .65) for q in reviewed):
             continue
         reviewed.append(p)
     return {'source': 'Mapillary map features', 'license': 'CC BY-SA 4.0',

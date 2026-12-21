@@ -1124,17 +1124,25 @@ function buildChunk(id, features, d, streets, survey) {
       (byRole[role] ||= []).push({x: f.x, y: f.y, z: meshHeight(f.x, f.y) + (role === 'manhole' ? .01 : .28) * (f.k === 'manhole' ? 1 : 1), rot: f.dir != null ? -f.dir * Math.PI / 180 : (hash2(f.x, f.y) * 6.283)}); }
     for (const [role, items] of Object.entries(byRole)) placeScanned(role, items, group, {shadows: role !== 'manhole'});
   }
-  if (lamps.length && hasProp('lamp')) {
-    placeScanned('lamp', lamps.map(([x, y]) => ({x, y, z: meshHeight(x, y) + .28, rot: hash2(x, y) * 6.283})), group);
-    const glow = lampGlow(lamps.map(([x, y]) => ({x, y, ground: meshHeight(x, y) + .28, head: 4.15})), {low: LOW});
+  // Keep the generated street lighting away from accepted Mapillary placements,
+  // including the separately cached coordinate set used by the detail layer.
+  const observedLamps = (group.userData.surveyObjects || []).filter(f => f.k === 'lamp');
+  const activeLamps = lamps.filter(([x,y]) => !observedLamps.some(f=>Math.hypot(x-f.x,y-f.y)<9));
+  if (observedLamps.length) {
+    const glow = lampGlow(observedLamps.map(f => ({x:f.x, y:f.y, ground:f.z, head:4.44})), {low: LOW});
     group.add(glow.group); disposables.push(...glow.disposables);
-  } else if (lamps.length) {
-    const poles = new THREE.InstancedMesh(lampPoleGeo, LAMP_METAL, lamps.length), heads = new THREE.InstancedMesh(lampHeadGeo, LAMP_METAL, lamps.length);
+  }
+  if (activeLamps.length && hasProp('lamp')) {
+    placeScanned('lamp', activeLamps.map(([x, y]) => ({x, y, z: meshHeight(x, y) + .28, rot: hash2(x, y) * 6.283})), group);
+    const glow = lampGlow(activeLamps.map(([x, y]) => ({x, y, ground: meshHeight(x, y) + .28, head: 4.15})), {low: LOW});
+    group.add(glow.group); disposables.push(...glow.disposables);
+  } else if (activeLamps.length) {
+    const poles = new THREE.InstancedMesh(lampPoleGeo, LAMP_METAL, activeLamps.length), heads = new THREE.InstancedMesh(lampHeadGeo, LAMP_METAL, activeLamps.length);
     const m = new THREE.Matrix4();
-    lamps.forEach(([x, y], i) => { m.makeTranslation(x, meshHeight(x, y) + .28, -y); poles.setMatrixAt(i, m); heads.setMatrixAt(i, m); });
+    activeLamps.forEach(([x, y], i) => { m.makeTranslation(x, meshHeight(x, y) + .28, -y); poles.setMatrixAt(i, m); heads.setMatrixAt(i, m); });
     poles.castShadow = heads.castShadow = true; poles.computeBoundingSphere(); heads.computeBoundingSphere();
     group.add(poles, heads);
-    const glow = lampGlow(lamps.map(([x, y]) => ({x, y, ground: meshHeight(x, y) + .28, head: 4.7})), {low: LOW});
+    const glow = lampGlow(activeLamps.map(([x, y]) => ({x, y, ground: meshHeight(x, y) + .28, head: 4.7})), {low: LOW});
     group.add(glow.group); disposables.push(...glow.disposables);
   }
   // Parked cars along the curb (estimated, see street_detail.js); solid to walk into.

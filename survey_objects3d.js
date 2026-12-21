@@ -10,7 +10,17 @@ const red = mat(0x7e3430), cap = mat(0x8a5040), cedar = mat(0x6a5040, .93, 0);
 const box = (w,h,d,x,y,z,material) => [new THREE.BoxGeometry(w,h,d).translate(x,y,z),material];
 const cyl = (a,b,h,n,x,y,z,material,rx=0,rz=0) =>
   [new THREE.CylinderGeometry(a,b,h,n).rotateX(rx).rotateZ(rz).translate(x,y,z),material];
+const lens = mat(0xc7bca1, .64, 0);
 const plans = {
+  lamp: [
+    cyl(.085,.14,.31,12,0,.155,0,iron), cyl(.045,.065,4.1,12,0,2.33,0,iron),
+    ...[-1,1].flatMap(side => [
+      cyl(.035,.039,.48,8,side*.17,4.42,0,iron,0,side*.94),
+      cyl(.033,.033,.62,8,side*.60,4.56,0,iron,0,Math.PI/2),
+      cyl(.105,.14,.10,10,side*.92,4.51,0,iron),
+      cyl(.08,.095,.069,10,side*.92,4.435,0,lens)
+    ])
+  ],
   manhole: [
     cyl(.356,.356,.018,20,0,.004,0,rim), cyl(.319,.319,.012,20,0,.012,0,cast),
     ...[-.16,-.08,0,.08,.16].map(z => box(.45,.006,.014,0,.02,z,rim)),
@@ -76,7 +86,7 @@ export function addSurveyObjects(group, records, height) {
     if (!Number.isFinite(z)) continue;
     if (!byKind.has(f.k)) byKind.set(f.k,[]);
     byKind.get(f.k).push([f,z]);
-    accepted.push(f);
+    accepted.push({...f,z});
   }
   group.userData.surveyObjects = accepted;
   const xform = new THREE.Object3D();
