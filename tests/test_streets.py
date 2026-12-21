@@ -1,9 +1,18 @@
 import unittest
 from shapely.geometry import Polygon
-from world_streets import generate
+from world_streets import generate, sidewalk_gap
 
 
 class StreetsTests(unittest.TestCase):
+    def test_invalid_sidewalk_repaired(self):
+        # A self-crossing cutout otherwise breaks the entire chunk.
+        block = Polygon([(0,0),(4,0),(4,4),(0,4)])
+        bow = Polygon([(1,1),(3,3),(1,3),(3,1)])
+        gap = sidewalk_gap(block, bow)
+        self.assertTrue(gap.is_valid)
+        self.assertGreater(gap.area, 0)
+        self.assertLess(gap.area, block.area)
+
     def test_adjacent_chunks_and_parking(self):
         road = {'kind': 'road', 'points': [[230, 100], [280, 100]],
                 'tags': {'highway': 'primary', 'width': '8'}}

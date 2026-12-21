@@ -1,10 +1,11 @@
 """Chunk-local streetscape surfaces from canonical OSM geometry."""
 import math
 
+from shapely.errors import GEOSException
 from shapely.geometry import LineString, Point, Polygon, box, shape
 from shapely.ops import unary_union
 
-VERSION = 7  # 4: double yellow centre lines, dashed lane lines, stop bars; 5: pedestrian areas (plazas) paved whole;
+VERSION = 8  # 4: double yellow centre lines, dashed lane lines, stop bars; 5: pedestrian areas (plazas) paved whole;
 #              6: downtown core paved kerb to building (gaps up to 8 m closed); parks with mapped lawns paved between them;
 #              7: paint ends square at the cross street's kerb (no round cuts; none where a street is merely split into two
 #                 ways); bike lanes continue as dashed green through junctions; stop bars sit where the paint ends
@@ -355,6 +356,14 @@ def _is_lawn(f):
     return t.get('landuse') == 'grass' or t.get('natural') == 'grass' or (t.get('leisure') == 'pitch' and t.get('surface') == 'grass')
 
 
+def sidewalk_gap(closed, base):
+    # Nearly coincident edges in downtown block 256:-4:2 can defeat floating precision.
+    try:
+        return closed.difference(base)
+    except GEOSException:
+        return closed.buffer(0).difference(base.buffer(0), grid_size=.001)
+
+
 def core_fill(features, paved_full, cell, parking=(), paved_parks=()):
     """Downtown only: pave the narrow ground left between paved surfaces and building fronts (see CORE_*)."""
     from shapely.geometry import Point
@@ -382,7 +391,7 @@ def core_fill(features, paved_full, cell, parking=(), paved_parks=()):
             soft.append(poly)
     base = unary_union([g.intersection(region) for g in paved_full + blocks])
     closed = base.buffer(CORE_CLOSE, join_style=2).buffer(-CORE_CLOSE, join_style=2)
-    fill = closed.difference(base)
+    fill = sidewalk_gap(closed, base)
     if soft:
         fill = fill.difference(unary_union(soft))
     return list(polygons(fill.intersection(core).intersection(cell)))

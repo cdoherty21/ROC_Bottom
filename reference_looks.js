@@ -96,6 +96,58 @@ const pairedWindow = (g, r, brick, sill) => { // buff brick bay with two white-f
 };
 
 export const LOOKS = {
+  // Main and State. Original painting from current colour and historic architectural
+  // references. The number of bays on the unobserved rear walls is estimated.
+  powers: {
+    label: 'Powers Building • ashlar and cast iron', bay: [2.62, 3.25], roughness: .82, res: 1024,
+    paint(g,r) {
+      const fill = (c,...a) => {g.fillStyle=c;g.fillRect(...a);};
+      fill('#645e57',0,0,128,128);
+      for(let y=0;y<128;y+=8) for(let x=(y%16?-18:0);x<128;x+=36) {
+        const l=43+r()*16;
+        fill(`hsl(34,10%,${l}%)`,x+.7,y+.8,35.2,7.1);
+        fill('rgba(255,250,235,.19)',x+1,y+1,34,1);
+      }
+      noise(g,r,850,.16);
+      for(const [radius,width,color] of [[34,10,'#50483f'],[34,6,'#c7bba3'],[28,6,'#84796a'],[24,4,'#353334']]) {
+        g.strokeStyle=color;g.lineWidth=width;g.beginPath();g.arc(64,43,radius,Math.PI,2*Math.PI);g.stroke();
+      }
+      fill('#2f3337',39,42,50,72);
+      g.beginPath();g.arc(64,43,22,Math.PI,2*Math.PI);g.fillStyle='#424d54';g.fill();
+      glass(g,42,43,44,66,'#78818a','#35404c','#242429');
+      fill('#302d2a',42,71,44,4);fill('#443c37',62,21,3,88);
+      for(const x of [30,89]) {
+        fill('#615650',x,40,9,72);fill('#b1a48e',x,42,5,67);
+        fill('#c5baa3',x-4,40,16,4);fill('#6b6152',x-3,45,14,3);
+      }
+      fill('#d6c9ac',58,5,12,13);fill('#504841',26,114,76,5);fill('#cfc2ab',25,109,78,6);
+      fill('#433c33',0,124,128,4);fill('#b5a992',0,120,128,4);
+    }},
+  powers_upper: {
+    label: 'Powers • upper bays', bay: [3.6,3.3], res: 1024, roughness:.74,
+    paint(g,r) {
+      g.fillStyle='#9c958b';g.fillRect(0,0,128,128);
+      for(let x=0;x<128;x+=8) {g.fillStyle='rgba(45,39,34,.24)';g.fillRect(x,0,1,128);}
+      noise(g,r,500,.1);
+      for(const x of [16,66]) {
+        g.fillStyle='#524a40';g.fillRect(x,23,46,97);
+        glass(g,x+5,30,36,80);
+        g.fillStyle='#383736';g.fillRect(x+5,62,36,4);
+        g.fillStyle='#ded2bc';g.fillRect(x-3,22,52,5);g.fillRect(x+1,28,3,82);g.fillRect(x-2,110,50,6);
+        g.beginPath();g.moveTo(x-5,21);g.lineTo(x+23,8);g.lineTo(x+51,21);g.fill();
+      }
+    }},
+  powers_base: {
+    label:'Powers • street arcade', bay:[3.28,4.1],roughness:.52,
+    paint(g,r) {
+      g.fillStyle='#373c3b';g.fillRect(0,0,128,128);
+      glass(g,12,32,104,84,'#5e747b','#263238','#18242b');
+      g.fillStyle='#292c2c';g.fillRect(61,32,5,84);g.fillRect(12,52,104,4);
+      g.fillStyle='#afa58f';g.fillRect(0,0,128,5);g.fillRect(0,26,128,3);
+      g.fillStyle='#868272';g.fillRect(1,28,8,100);g.fillRect(119,28,8,100);
+      g.strokeStyle='#766e60';g.strokeRect(12,9,104,13);
+    }},
+
   // Sibley Square (250 E Main St). Painted fallbacks match Wikimedia Commons reference photos (2010, 2019;
   // looked at only, no pixels used): orange brick 12-storey block with three-light Chicago windows and
   // brick mullions, lighter buff-tan 6-storey store wings with paired white-framed windows, dentil cornices
@@ -492,6 +544,7 @@ export const PICKABLE = ['brick_arched', 'white_strips', 'grey_punched', 'dark_t
 // Committed building assignments: OSM key (e.g. 'osm-way-123456') -> look name.
 // Fill these from the list the in-game inspector copies (I, then C).
 export const BUILDINGS = {
+  'osm-way-108360405': 'powers',
   'osm-way-108356292': 'sibley_tower',   // Sibley Square, 250 E Main St: 12-storey Sibley Tower Building + store (LiDAR tiers)
   'osm-way-127291703': 'brick_arched',   // Sibley Triangle Building, 335 E Main St (far left of the reference view)
   'osm-way-608182368': 'white_strips',   // One East Avenue (white tower on columns, east side of Andrew Langston Way)

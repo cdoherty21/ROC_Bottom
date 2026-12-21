@@ -1,6 +1,7 @@
 """Immutable local world snapshots and indexed, stable chunk membership."""
 import hashlib
 import world_survey
+import world_palette
 import json
 import math
 import os
@@ -315,9 +316,15 @@ def render_features(features,cid):
     for f in features:
         if f['kind'] == 'building':
             h = world_survey.fallback(f)
-            if h is not None:
-                yield {**f, 'survey_height_m': h, 'survey_source': world_survey.LABEL}
-                continue
+            roof = world_palette.roof(f)
+            if h is not None or roof:
+                f = f.copy()
+                if h is not None:
+                    f.update(survey_height_m=h, survey_source=world_survey.LABEL)
+                if roof:
+                    f['roof_swatch'] = roof
+            yield f
+            continue
         if f['kind'] not in ('water','vegetation') or not f.get('geometry'):
             yield f;continue
         points=f['points']; bounds=(min(p[0] for p in points),min(p[1] for p in points),max(p[0] for p in points),max(p[1] for p in points))

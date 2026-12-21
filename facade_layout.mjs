@@ -40,3 +40,56 @@ export function streetEntrance(ring, segments) {
   }
   return result;
 }
+
+// The nine reported levels include the street arcade and three upper storeys.
+// Fit those divisions to the actual model height without moving its footprint.
+export function powersBands(bottom, base, top) {
+  const arcade = base + (top - base) * .16;
+  const cornice = base + (top - base) * .66;
+  return [['powers_base', bottom, arcade, base, 1], ['powers', arcade, cornice, arcade, 5],
+    ['powers_upper', cornice, top, cornice, 3]];
+}
+
+// Approximate lantern visible over Main Street. All parts share the relief batch.
+export function powersTower(cx, cy, top, add) {
+  const angle = .244, stone = 0xb6ab94, slate = 0x4c4b48, glass = 0x28333e;
+  const box = (z, width, height, color) => add({x: cx, y: cy, z: top + z,
+    w: width, h: height, dep: width, rot: angle, color});
+  box(6, 7.6, 12, stone);
+  for (let face = 0; face < 4; face++) {
+    const rot = angle + face * Math.PI / 2, dx = Math.cos(rot), dy = Math.sin(rot);
+    for (const z of [2, 6, 10]) for (const u of [-2.25, 0, 2.25]) {
+      const x = cx + dx * u + dy * 3.82, y = cy + dy * u - dx * 3.82;
+      add({x, y, z: top + z, w: 1.22, h: 2.55, dep: .12, rot, color: glass});
+      add({x, y, z: top + z - 1.25, w: 1.65, h: .17, dep: .4, rot, color: stone});
+      add({x, y, z: top + z + .12, w: 1.3, h: .1, dep: .2, rot, color: slate});
+    }
+  }
+  for (const z of [4, 8, 12]) {
+    box(z - .24, 8.1, .28, slate);
+    box(z, 8.65, .22, stone);
+  }
+  for (let k = 0; k < 8; k++) box(12.25 + k * .31, 8 - k * .4, .32, slate);
+  box(14.77, 5.5, .26, stone);
+  box(17.1, .11, 4.6, slate);
+}
+
+// CSS names from OSM often include separators, e.g. light_gray.
+// Keep hex literals intact. Reject unfamiliar tokens instead of defaulting to white.
+export function mappedColour(value, names) {
+  if (typeof value !== 'string') return null;
+  const raw = value.trim().toLowerCase();
+  if (/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/.test(raw)) return raw;
+  const key = raw.replace(/[ _-]/g, '');
+  return Object.hasOwn(names, key) ? key : null;
+}
+
+// Evidence available for this footprint, independent of the active visual override.
+export function finishEvidence(f) {
+  const tags = f.tags || {};
+  const wall = [tags['building:material'], tags['building:colour'] || f.color].filter(Boolean);
+  const roof = tags['roof:colour'] ? 'mapped ' + tags['roof:colour']
+    : f._house?.roof_colour === 'aerial photo sample' ? 'local aerial sample'
+    : f.roof_swatch ? 'aerial estimate ' + f.roof_swatch : 'unknown';
+  return ['Wall records · ' + (wall.length ? wall.join(' · ') : 'unknown'), 'Roof color · ' + roof];
+}

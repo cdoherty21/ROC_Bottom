@@ -50,3 +50,12 @@ for (const width of [4.6, 7.8, 10, 12.5, 14]) {
   assert.equal(bays % 2, 0);
   assert.ok(width / bays >= 1.9);
 }
+
+const mapped = planHouse({id:'mapped', ring, base:0, height:8, family:'victorian', key:'test',
+  wallColour:'#cec8b1', wallMaterial:'brick', roofColour:'tan', roofSource:'OSM roof:colour', roofShape:'hipped'});
+assert.equal(mapped.siding, '#cec8b1');
+assert.equal(mapped.sidingKind, 'brick');
+assert.equal(mapped.roofColour, 'tan');
+assert.equal(mapped.evidence.roof_colour, 'OSM roof:colour');
+assert.equal(mapped.roof, 'hip');
+assert.equal(isHouse({tags:{building:'house','roof:shape':'flat'}}, 7), false);

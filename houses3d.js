@@ -31,7 +31,7 @@ const ringArea = r => { let a = 0; for (let i = 0; i < r.length; i++) { const [x
 /** True for footprints the kit should draw (small residential buildings and garages). */
 export function isHouse(f, height) {
   const b = f.tags?.building;
-  if (!b || f.tags?.['building:part']) return false;
+  if (!b || f.tags?.['roof:shape'] === 'flat' || f.tags?.['building:part']) return false;
   const kit = HOUSE_TAGS.includes(b) || GARAGE_TAGS.includes(b) || (b === 'yes' && f._smallLot);
   return kit && (height == null || height < 14);
 }
@@ -75,7 +75,7 @@ export function storeysFor(height, area) {
  * height: LiDAR top above base or null; front: unit vector toward the street (or null); family: from blockFamily;
  * key: block key for the siding palette; roofColour: '#rrggbb' from the aerial photo or null.
  */
-export function planHouse({id, ring, base, height, front, family, key, roofColour, garage}) {
+export function planHouse({id, ring, base, height, front, family, key, roofColour, garage, wallColour, wallMaterial, roofSource, roofShape}) {
   const fam = FAMILIES[garage ? 'garage' : family] || FAMILIES.ranch;
   const box = orientedBox(ring); if (!box) return null;
   const area = Math.abs(ringArea(ring));
@@ -88,7 +88,8 @@ export function planHouse({id, ring, base, height, front, family, key, roofColou
   let rise = famRise, source = 'family pitch (estimated)';
   if (height != null) { const r = base + height - eave; if (r >= minRise && r <= maxRise) { rise = r; source = 'LiDAR roof height'; } }
   const n = hashStr(id + '|' + key), pal = fam.palette;
-  const siding = pal[(hashStr(key) + n % 3) % pal.length];
+  const masonry = ['brick', 'stone', 'concrete'].includes(wallMaterial);
+  const siding = wallColour || (masonry ? {brick:'#914933',stone:'#b7aa91',concrete:'#aaa7a0'}[wallMaterial] : null) || pal[(hashStr(key) + n % 3) % pal.length];
   // Front: the footprint edge facing the street most (outward normal, length-weighted).
   const ccw = ringArea(ring) > 0;
   let frontEdge = null;
@@ -97,11 +98,11 @@ export function planHouse({id, ring, base, height, front, family, key, roofColou
     const nx = (ccw ? by - ay : ay - by) / L, ny = (ccw ? ax - bx : bx - ax) / L, s = (nx * front[0] + ny * front[1]) * Math.min(L, 12);
     if (s > .5 && (!frontEdge || s > frontEdge.score)) frontEdge = {i, ax, ay, bx, by, nx, ny, L, score: s};
   }
-  return {id, ring, base, eave, rise, box, area, storeys, garage: !!garage, family: garage ? 'garage' : family, roof: fam.roof,
-    overhang: .35, siding, sidingKind: fam.siding, shutters: !!fam.shutters, roofColour: roofColour || ['#4a4a4c', '#5a4f46', '#41464b', '#665f55', '#34373b'][n % 5],
+  return {id, ring, base, eave, rise, box, area, storeys, garage: !!garage, family: garage ? 'garage' : family, roof: roofShape === 'hipped' ? 'hip' : roofShape === 'gabled' ? 'gable' : fam.roof,
+    overhang: .35, siding, sidingKind: masonry ? wallMaterial : fam.siding, shutters: !!fam.shutters, roofColour: roofColour || ['#4a4a4c', '#5a4f46', '#41464b', '#665f55', '#34373b'][n % 5],
     porch: frontEdge && fam.porch ? fam.porch : null, frontEdge,
-    evidence: {footprint: 'OpenStreetMap', height: source, roof_colour: roofColour ? 'aerial photo sample' : 'estimated',
-      style: 'estimated from block (storeys, footprint size)', siding: 'estimated', porch: 'estimated', windows: 'estimated'}};
+    evidence: {footprint: 'OpenStreetMap', height: source, roof_colour: roofSource || (roofColour ? 'aerial photo sample' : 'estimated'),
+      style: 'estimated from block (storeys, footprint size)', siding: wallColour ? 'OSM building:colour' : 'estimated', material: masonry ? 'OSM building:material' : 'estimated', porch: 'estimated', windows: 'estimated'}};
 }
 
 // ---------------------------------------------------------------------------
@@ -155,8 +156,18 @@ function canvasTex(key, w, h, draw) {
 function sidingTex(kind, shutters) {
   return canvasTex('siding:' + kind + shutters, 208, 220, (g, w, h) => {
     g.fillStyle = '#f4f4f2'; g.fillRect(0, 0, w, h);
+    const masonry = ['brick', 'stone', 'concrete'].includes(kind);
+    if (masonry) {
+      const row = kind === 'brick' ? 7 : kind === 'stone' ? 22 : 110;
+      const width = kind === 'brick' ? 16 : kind === 'stone' ? 52 : 104;
+      for (let y = 0; y < h; y += row) for (let x = -((y / row) % 2) * width / 2; x < w; x += width) {
+        const tone = 182 + hashStr(kind + x + ',' + y) % 68;
+        g.fillStyle = 'rgb(' + tone + ',' + tone + ',' + tone + ')';
+        g.fillRect(x + .5, y + .5, width - 1, row - 1);
+      }
+    }
     const reveal = kind === 'shingle' ? 11 : kind === 'vinyl' ? 14 : 13;
-    for (let y = 0; y < h; y += reveal) {
+    if (!masonry) for (let y = 0; y < h; y += reveal) {
       g.fillStyle = 'rgba(0,0,0,.13)'; g.fillRect(0, y, w, 2); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(0, y + 2, w, 1);
       if (kind === 'shingle') for (let x = (y / reveal % 2) * 9; x < w; x += 18) { g.fillStyle = 'rgba(0,0,0,.1)'; g.fillRect(x, y, 1.5, reveal); }
     }
@@ -240,7 +251,19 @@ const MATS = {};
 function mats() {
   if (MATS.wall) return MATS;
   MATS.wall = {};
-  for (const kind of ['clapboard', 'vinyl', 'shingle']) for (const sh of [false, true]) MATS.wall[kind + sh] = new THREE.MeshStandardMaterial({map: sidingTex(kind, sh), vertexColors: true, roughness: .8, side: THREE.DoubleSide});
+  for (const kind of ['clapboard', 'vinyl', 'shingle', 'brick', 'stone', 'concrete']) for (const sh of [false, true]) {
+    const wall = new THREE.MeshStandardMaterial({map: sidingTex(kind, sh), vertexColors: true, roughness: .8, side: THREE.DoubleSide});
+    // Keep siding paint out of the window and casing. The rectangle matches
+    // the 208 x 220 siding texture after the canvas texture's vertical flip.
+    wall.onBeforeCompile = shader => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `
+        vec2 cellPx = fract(vMapUv) * vec2(208., 220.);
+        float trim = step(63., cellPx.x) * step(cellPx.x, 145.) * step(60., cellPx.y) * step(cellPx.y, 192.);
+        diffuseColor.rgb *= mix(vColor.rgb, vec3(1.), trim);
+      `);
+    };
+    MATS.wall[kind + sh] = wall;
+  }
   MATS.roof = new THREE.MeshStandardMaterial({map: shingleTex(), vertexColors: true, roughness: .92, side: THREE.DoubleSide});
   MATS.trim = new THREE.MeshStandardMaterial({color: 0xf4f2ec, roughness: .6});
   MATS.door = new THREE.MeshStandardMaterial({map: entryTex(), roughness: .55});
