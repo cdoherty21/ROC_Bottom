@@ -1,13 +1,17 @@
 // Wet-street reflections: buildings, lamps and sky mirrored in puddles, like the rainy references.
 // Each frame (only while the ground is wet, never on Low) the scene is rendered once more at half
 // resolution from a camera mirrored in the horizontal plane at the player's ground height; ground
-// materials patched with addPuddles() blend that image in through a puddle mask (procedural noise,
-// so puddle positions are invented, not surveyed) and a thin wet sheen everywhere else.
+// materials patched with addPuddles() blend that image in through a puddle mask and a thin wet sheen
+// everywhere else. Puddles stand only where the 2017 County LiDAR measured a dip that holds water, and the
+// measured relief tilts the shading (relief3d.js, world_relief.py); unmeasured chunks stay evenly damp.
 import * as THREE from '/vendor/three.module.min.js';
 import {WET} from '/weather.js';
+import {RELIEF, RELIEF_GLSL} from '/relief3d.js';
 
 const BLANK = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); BLANK.needsUpdate = true;
-export const REFL = {tex: {value: BLANK}, mat: {value: new THREE.Matrix4()}, on: {value: 0}};
+// on: mirror pass running (it is switched off when the frame rate drops); wet: how wet the street is. Puddles
+// follow `wet`, so they stay (dark, glossy, reflecting the sky light) when the mirror pass is off.
+export const REFL = {tex: {value: BLANK}, mat: {value: new THREE.Matrix4()}, on: {value: 0}, wet: {value: 0}};
 const mirror = new THREE.PerspectiveCamera(), size = new THREE.Vector2(), dir = new THREE.Vector3(), up = new THREE.Vector3();
 const clip = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const BIAS = new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1);
@@ -15,6 +19,7 @@ let rt = null;
 
 // groundY: height of the street around the player (metres). Call before the main render.
 export function updateReflection(renderer, scene, camera, groundY, enabled = true) {
+  REFL.wet.value = WET.value > .05 ? WET.value : 0;
   const wet = enabled ? WET.value : 0;
   REFL.on.value = wet > .05 ? wet : 0;
   if (!REFL.on.value) return;
@@ -46,32 +51,35 @@ export function addPuddles(m, amount = 1) {
   const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey?.bind(m);
   m.onBeforeCompile = (shader, r) => {
     prev?.call(m, shader, r);
-    Object.assign(shader.uniforms, {rocRefl: REFL.tex, rocReflMat: REFL.mat, rocReflOn: REFL.on, rocPudAmt: {value: amount}});
+    Object.assign(shader.uniforms, {rocRefl: REFL.tex, rocReflMat: REFL.mat, rocReflOn: REFL.on, rocPudWet: REFL.wet, rocPudAmt: {value: amount},
+      rocReliefTex: RELIEF.atlas, rocReliefTab: RELIEF.table});
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 rocReflMat; varying vec4 vReflUv; varying vec3 vPudW;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n{ vec4 wp = modelMatrix * vec4(transformed, 1.); vPudW = wp.xyz; vReflUv = rocReflMat * wp; }');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D rocRefl; uniform float rocReflOn, rocPudAmt; varying vec4 vReflUv; varying vec3 vPudW; float gPuddle, rim;
-      float pudN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-        float a = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453), b = fract(sin(dot(i + vec2(1., 0.), vec2(127.1, 311.7))) * 43758.5453);
-        float c = fract(sin(dot(i + vec2(0., 1.), vec2(127.1, 311.7))) * 43758.5453), d = fract(sin(dot(i + vec2(1., 1.), vec2(127.1, 311.7))) * 43758.5453);
-        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }`)
+      uniform sampler2D rocRefl; uniform float rocReflOn, rocPudWet, rocPudAmt; varying vec4 vReflUv; varying vec3 vPudW; float gPuddle, rim; vec2 gTilt;
+      ${RELIEF_GLSL}`)
       .replace('#include <map_fragment>', `#include <map_fragment>
-        { // Puddles collect in a few low patches (roads ~10 %, sidewalks less), each with a ragged edge and a
-          // darker damp rim; the rest of the surface is only damp.
-          float n = pudN(vPudW.xz * .3) * .55 + pudN(vPudW.xz * 1.1 + 3.7) * .3 + pudN(vPudW.xz * 3.6) * .15;
-          float th = mix(.74, .685, clamp(rocPudAmt, 0., 1.));
-          gPuddle = smoothstep(th, th + .025, n) * rocReflOn;
-          rim = smoothstep(th - .07, th, n) * (1. - gPuddle) * rocReflOn;
+        { // Measured relief (mm-scale dips, gutters, crowns): water stands where the survey says the surface
+          // holds more than a few mm, with a darker damp fringe; the slope of the relief tilts the shading.
+          vec2 xy = vec2(vPudW.x, -vPudW.z);
+          vec3 r0 = rocRelief(xy);
+          float e = .5, hx = rocRelief(xy + vec2(e, 0.)).x, hy = rocRelief(xy + vec2(0., e)).x;
+          gTilt = r0.z * vec2(-(hx - r0.x), hy - r0.x) / e;
+          float th = mix(.007, .003, clamp(rocPudAmt, 0., 1.));
+          gPuddle = smoothstep(th, th + .003, r0.y) * rocPudWet * r0.z;
+          rim = smoothstep(th * .2, th, r0.y) * (1. - gPuddle) * rocPudWet * r0.z;
           diffuseColor.rgb *= (1. - .3 * gPuddle) * (1. - .22 * rim); }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        normal = normalize(normal + (viewMatrix * vec4(gTilt.x, 0., gTilt.y, 0.)).xyz * (1. - gPuddle));`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = mix(roughnessFactor, .03, gPuddle); roughnessFactor = min(roughnessFactor, mix(1., .55, rim));`)
       .replace('#include <opaque_fragment>', `{
           vec3 V = normalize(cameraPosition - vPudW); float fr = .04 + .96 * pow(1. - clamp(V.y, 0., 1.), 5.);
-          vec2 ruv = vReflUv.xy / vReflUv.w + (vec2(pudN(vPudW.xz * 4.), pudN(vPudW.zx * 4. + 7.)) - .5) * .006 * (1. - gPuddle);
+          vec2 ruv = vReflUv.xy / vReflUv.w + gTilt * .25 * (1. - gPuddle); // reflections wobble with the measured surface
           vec3 refl = texture2D(rocRefl, ruv).rgb;
-          float k = rocReflOn * mix(.06 * rocPudAmt + .1 * rim, .85, gPuddle / max(rocReflOn, 1e-3)) * mix(.45, 1., fr);
+          float k = rocReflOn * mix(.06 * rocPudAmt + .1 * rim, .85, gPuddle / max(rocPudWet, 1e-3)) * mix(.45, 1., fr);
           outgoingLight = mix(outgoingLight, refl, clamp(k, 0., .95)); }
         #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => (prevKey ? prevKey() : '') + '|puddles' + amount; m.needsUpdate = true;
+  m.customProgramCacheKey = () => (prevKey ? prevKey() : '') + '|puddles4' + amount; m.needsUpdate = true;
 }

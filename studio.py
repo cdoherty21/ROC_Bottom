@@ -37,6 +37,7 @@ import sys
 import time
 import world_gps as gps
 import world_streets as streets
+import world_relief as relief
 import browser_build
 import world_shared
 
@@ -78,7 +79,7 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/vendor/three_addons.js":("vendor/three_addons.js","application/javascript; charset=utf-8"),
           "/region_map.js":("region_map.js","application/javascript; charset=utf-8"),
           "/game_shell.js":("game_shell.js","application/javascript; charset=utf-8"),"/weather.js":("weather.js","application/javascript; charset=utf-8"),
-          "/radio.js":("radio.js","application/javascript; charset=utf-8"),"/life.js":("life.js","application/javascript; charset=utf-8"),"/street_detail.js":("street_detail.js","application/javascript; charset=utf-8"),"/connor.js":("connor.js","application/javascript; charset=utf-8"),"/vehicles.js":("vehicles.js","application/javascript; charset=utf-8"),
+          "/radio.js":("radio.js","application/javascript; charset=utf-8"),"/life.js":("life.js","application/javascript; charset=utf-8"),"/street_detail.js":("street_detail.js","application/javascript; charset=utf-8"),"/relief3d.js":("relief3d.js","application/javascript; charset=utf-8"),"/relief_core.mjs":("relief_core.mjs","application/javascript; charset=utf-8"),"/connor.js":("connor.js","application/javascript; charset=utf-8"),"/vehicles.js":("vehicles.js","application/javascript; charset=utf-8"),
           "/gps.js":("gps.js","application/javascript; charset=utf-8"),
           "/reference_looks.js":("reference_looks.js","application/javascript; charset=utf-8"),
           "/facade_layout.mjs":("facade_layout.mjs","application/javascript; charset=utf-8"),
@@ -407,6 +408,11 @@ class Handler(BaseHTTPRequestHandler):
                 if not file or not file.is_file(): return self.send_data({"error": "Prop not downloaded"}, 404)
                 mime = {"gltf": "model/gltf+json", "bin": "application/octet-stream", "jpg": "image/jpeg", "png": "image/png", "glb": "model/gltf-binary"}[file.suffix[1:]]
                 return self.send_data(file.read_bytes(), mime=mime)
+            if path == "/api/detail/relief":
+                cid=parse_qs(urlsplit(self.path).query).get("id",[""])[0]
+                if not CHUNK_RE.fullmatch(cid): return self.send_data({"error":"Invalid chunk ID"},400)
+                raw=relief.read(cid)
+                return self.send_data(raw,mime="application/octet-stream") if raw else self.send_data({"error":"No measured street relief for this chunk"},404)
             if path == "/api/detail/ortho":
                 cid=parse_qs(urlsplit(self.path).query).get("id",[""])[0]
                 if not CHUNK_RE.fullmatch(cid): return self.send_data({"error":"Invalid chunk ID"},400)
@@ -429,7 +435,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/snapshot":
                 query=parse_qs(urlsplit(self.path).query)
                 unchanged=query.get("known",[None])[0]==store.active() and store.active() is not None
-                return self.send_data({"unchanged":unchanged,"world":None if unchanged else store.manifest(), "snapshots":store.snapshots(), "profiles":store.PROFILES,"hardware":store.hardware(), "used":store.used(), "budget":store.BUDGET, "free":free_space(), "root":str(store.ROOT), "reference":reference.status(), "detail":detail.manifest(), "detail_target":{"area":detail.DEFAULT_AREA,"label":detail.AREAS[detail.DEFAULT_AREA]["label"]}, "spawn3d":store.project(*detail.SPAWN) if store.active() else None, "pipeline_version":store.PIPELINE_VERSION, "job":jobs.status(), "sources":[{"id":s["id"],"label":s["label"],"quick":bool(s.get("quick"))} for s in acquisition.SOURCES]})
+                return self.send_data({"unchanged":unchanged,"world":None if unchanged else store.manifest(), "snapshots":store.snapshots(), "profiles":store.PROFILES,"hardware":store.hardware(), "used":store.used(), "budget":store.BUDGET, "free":free_space(), "root":str(store.ROOT), "reference":reference.status(), "detail":detail.manifest(), "relief":relief.status(), "detail_target":{"area":detail.DEFAULT_AREA,"label":detail.AREAS[detail.DEFAULT_AREA]["label"]}, "spawn3d":store.project(*detail.SPAWN) if store.active() else None, "pipeline_version":store.PIPELINE_VERSION, "job":jobs.status(), "sources":[{"id":s["id"],"label":s["label"],"quick":bool(s.get("quick"))} for s in acquisition.SOURCES]})
             if path == "/api/job":
                 return self.send_data({"job":jobs.status()})
             if path == "/api/reference/chunk":
@@ -646,7 +652,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
-        if route not in ("/api/import","/api/nys/import","/api/snapshot/build","/api/snapshot/reference","/api/snapshot/detail","/api/snapshot/control","/api/system/update","/api/snapshot/export","/api/system/open-folder","/api/snapshot/activate","/api/mapillary/settings","/api/snapshot/materials","/api/snapshot/research") or self.headers.get("Content-Type") != "application/json":
+        if route not in ("/api/import","/api/nys/import","/api/snapshot/build","/api/snapshot/reference","/api/snapshot/detail","/api/snapshot/relief","/api/snapshot/control","/api/system/update","/api/snapshot/export","/api/system/open-folder","/api/snapshot/activate","/api/mapillary/settings","/api/snapshot/materials","/api/snapshot/research") or self.headers.get("Content-Type") != "application/json":
             return self.send_data({"error":"Unsupported request"}, 400)
         try:
             length=int(self.headers.get("Content-Length","0"))
@@ -737,6 +743,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_data({"error":"Could not start the updater: "+str(exc)},500)
             if SERVER[0] is not None: threading.Timer(0.8,SERVER[0].shutdown).start()
             return self.send_data({"restarting":True,"started_at":STARTED_AT},202)
+        if route == "/api/snapshot/relief":
+            try:
+                jobs.spawn("relief")
+            except ValueError as e:
+                return self.send_data({"error":str(e)+". Use Pause, Resume or Cancel."},409)
+            return self.send_data({"job":jobs.status()},202)
         if route == "/api/snapshot/detail":
             try:
                 jobs.spawn("detail")

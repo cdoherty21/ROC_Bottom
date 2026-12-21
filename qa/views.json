@@ -432,6 +432,96 @@
     720
    ],
    "quality": "low"
+  },
+  "sibley-storefronts": {
+   "note": "Sidewalk height 3 m out from the Sibley Triangle Building's north wall (osm-way-127291703) on East Main St, looking east along the storefronts: frames, doors, bulkheads, shop rooms behind the glass and street reflections (not on Low).",
+   "x": -621.2,
+   "y": 535.6,
+   "h": 1.65,
+   "yaw": -97,
+   "pitch": 0,
+   "fov": 70,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "auto"
+  },
+  "sibley-storefronts-dusk": {
+   "note": "Same as sibley-storefronts in the default look (fall, after the rain, dusk): lit shops, reflections in the glass and on the wet pavement.",
+   "x": -621.2,
+   "y": 535.6,
+   "h": 1.65,
+   "yaw": -97,
+   "pitch": 0,
+   "fov": 70,
+   "time": "dusk",
+   "hour": 18.5,
+   "weather": "wet",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "auto"
+  },
+  "liberty-pole-puddles": {
+   "note": "Sidewalk-height view from the plaza's east side in the default look (fall, after the rain, dusk), toward two hollows the 2017 County LiDAR says hold water: ~9 m2 at (-709.8, 567.4) and ~3.5 m2 at (-693.5, 552.2) (world_relief.py). Puddles must sit there and nowhere invented.",
+   "x": -699,
+   "y": 538,
+   "h": 1.65,
+   "yaw": 0,
+   "pitch": -9,
+   "fov": 70,
+   "time": "dusk",
+   "hour": 18.5,
+   "weather": "wet",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "auto"
+  },
+  "liberty-pole-puddles-top": {
+   "note": "Straight down from 45 m over the Liberty Pole block, after the rain at midday: the pattern of measured standing water (gutter low points, parking-lot low spots).",
+   "x": -702,
+   "y": 548,
+   "h": 45,
+   "yaw": 0,
+   "pitch": -89.5,
+   "fov": 60,
+   "time": "day",
+   "hour": 13,
+   "weather": "wet",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "auto"
+  },
+  "liberty-pole-puddle-a": {
+   "note": "Close sidewalk-height view, after the rain at midday, of the ~9 m2 hollow at (-709.8, 567.4) north of the Liberty Pole that the 2017 County LiDAR says holds ~3 cm of water (world_relief.py).",
+   "x": -709.8,
+   "y": 556,
+   "h": 1.65,
+   "yaw": 0,
+   "pitch": -14,
+   "fov": 62,
+   "time": "day",
+   "hour": 13,
+   "weather": "wet",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "auto"
   }
  }
 }

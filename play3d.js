@@ -22,6 +22,7 @@ import {Dressing, lampGlow, tickStreet, parkedCars} from '/street_detail.js';
 import {loadProps, hasProp, placeProps as placeScanned} from '/props3d.js';
 import {plantTrees, leafLitter, litterTexture} from '/tree3d.js';
 import {addPuddles, updateReflection} from '/wet_reflect.js';
+import {attach as attachRelief, detach as detachRelief, RELIEF as STREET_RELIEF} from '/relief3d.js';
 import {loadHumanoid, humanoidReady, makeSkinned, ClipAnimator} from '/humanoid.js';
 import {loadCarKit} from '/car_kit.js';
 import {createMover, stepMover, knockDown} from '/locomotion.js';
@@ -748,7 +749,7 @@ function segmentDistance(x, y, p, q) {
   const dx = q[0] - p[0], dy = q[1] - p[1], L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / L2));
   return Math.hypot(x - p[0] - dx * t, y - p[1] - dy * t);
 }
-let world = null, stream = null, detail = null, detailSet = new Set();
+let world = null, stream = null, detail = null, detailSet = new Set(), reliefInfo = null;
 
 async function detailFor(id) {
   const facades = await fetch('/api/facades?snapshot='+encodeURIComponent(world.id)+'&id='+encodeURIComponent(id)).then(r=>r.ok?r.json():[]).catch(()=>[]);
@@ -764,11 +765,13 @@ async function detailFor(id) {
     }));
   }
   if (!detailSet.has(id)) return {data: null, texture: null, game, reviewed};
-  const [data, texture] = await Promise.all([
+  const [data, texture, relief] = await Promise.all([
     fetch('/api/detail/chunk?id=' + encodeURIComponent(id)).then(r => r.ok ? r.json() : null).catch(() => null),
-    loader.loadAsync('/api/detail/ortho?id=' + encodeURIComponent(id)).catch(() => null)]);
+    loader.loadAsync('/api/detail/ortho?id=' + encodeURIComponent(id)).catch(() => null),
+    // Measured street relief (County LiDAR 2017): puddles and uneven shading, not on Low.
+    !LOW && reliefInfo?.ready ? fetch('/api/detail/relief?id=' + encodeURIComponent(id)).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null) : null]);
   if (texture) { texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = anisotropy; texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping; }
-  return {data, texture, game, reviewed};
+  return {data, texture, game, reviewed, relief};
 }
 
 const trimMaterial = new THREE.MeshStandardMaterial({color:0xaaa599,roughness:.65});
@@ -1558,7 +1561,7 @@ function bbox(r) { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
 function disposeChunk(id) {
   const c = chunks.get(id); if (!c) return;
   if (c.group) { scene.remove(c.group); c.group.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); for (const d of c.disposables) d.dispose(); }
-  terrains.delete(id); chunks.delete(id); Water.unregister(id);
+  terrains.delete(id); chunks.delete(id); Water.unregister(id); detachRelief(id);
   renderer.shadowMap.needsUpdate = true;
 }
 
@@ -1580,6 +1583,7 @@ function syncChunks() {
         return;
       }
       chunks.set(id, buildChunk(id, data.features, d, data.streets));
+      if (d.relief) attachRelief(renderer, id, d.relief, other => { const [s, x, y] = other.split(':').map(Number); return Math.hypot((x + .5) * s - me.x, (y + .5) * s - me.y); });
       placeProps();
     }).catch(e => {
       console.error(e);
@@ -2026,7 +2030,7 @@ function loop(now) {
       }
     }
     $('where').textContent = regionMap ? `${nearestRoad()} · ${regionMap.describe(me.x, me.y)}` : nearestRoad();
-    $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · quality ${LOW ? 'Low' : 'Auto'}${SHARED ? ` · found ${SHARED.found.size}/${SHARED.discoverable} Rochester oddities` : ''} · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR · Blender assets ${built.reduce((n,c)=>n+(c.exported||0),0)} · scanned ${built.reduce((n,c)=>n+(c.scans||0),0)} · reviewed facades ${built.reduce((n,c)=>n+(c.reviewed||0),0)} · hand-matched ${built.reduce((n,c)=>n+(c.handMatched||0),0)} · photo looks ${photoLooks} (video, approximate) · generic materials (unverified) ${genericMaterials}/6${environmentReady?' · HDR lighting':''} · water & bridges: LiDAR/OSM estimate · ${me.swimming ? 'swimming' : me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
+    $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · quality ${LOW ? 'Low' : 'Auto'}${SHARED ? ` · found ${SHARED.found.size}/${SHARED.discoverable} Rochester oddities` : ''} · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR · Blender assets ${built.reduce((n,c)=>n+(c.exported||0),0)} · scanned ${built.reduce((n,c)=>n+(c.scans||0),0)} · reviewed facades ${built.reduce((n,c)=>n+(c.reviewed||0),0)} · hand-matched ${built.reduce((n,c)=>n+(c.handMatched||0),0)} · photo looks ${photoLooks} (video, approximate) · street relief measured (LiDAR 2017) ${STREET_RELIEF.chunks.size} chunks · generic materials (unverified) ${genericMaterials}/6${environmentReady?' · HDR lighting':''} · water & bridges: LiDAR/OSM estimate · ${me.swimming ? 'swimming' : me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
     fpsFrames = 0; fpsTime = 0;
   }
   mapTime += dt; if (mapTime > 0.25) { mapTime = 0; drawMinimap(); }
@@ -2037,7 +2041,7 @@ function loop(now) {
 async function start() {
   const d = await fetch('/api/snapshot').then(r => r.json());
   if (!d.world) { $('loading').innerHTML = '<h2>No world yet</h2><p>Build the county in ROC Studio first.</p><a href="/studio">Open ROC Studio</a>'; return; }
-  world = d.world; detail = d.detail;
+  world = d.world; detail = d.detail; reliefInfo = d.relief || null;
   detailSet = new Set(detail?.chunks || []);
   spawnPoint = d.spawn3d || world.spawn;
   if(REVIEW){
@@ -2051,9 +2055,10 @@ async function start() {
   if (!REVIEW && !qs.get('fresh')) SAVE = readSave(localStorage.getItem(SAVE_KEY), {x: spawnPoint[0], y: spawnPoint[1]});
   if (detail?.stats?.ground_median != null) fallbackGround = detail.stats.ground_median - detail.elev_ref;
   $('sources').textContent = detail
-    ? `Geometry © OpenStreetMap contributors (ODbL) · Heights & terrain: USGS 3DEP LiDAR ${detail.lidar.year} (public domain) · Aerial photos: ${detail.ortho.credit} (local reference copy) · Facades and street markings are estimates · Powered by Poly Haven (CC0 materials)`
+    ? `Geometry © OpenStreetMap contributors (ODbL) · Heights & terrain: USGS 3DEP LiDAR ${detail.lidar.year} (public domain) · Aerial photos: ${detail.ortho.credit} (local reference copy) ${reliefInfo?.ready ? ` · Street relief and puddles: ${reliefInfo.source} (measured; repaving since 2017 not included)` : ''} · Facades and street markings are estimates · Powered by Poly Haven (CC0 materials)`
     : 'Geometry © OpenStreetMap contributors (ODbL) · Download the city-centre 3D detail in ROC Studio for LiDAR heights, terrain and aerial photos · Facades are placeholders';
   if (!REVIEW && !detail) offerDetail();
+  else if (!REVIEW && !LOW && !reliefInfo?.ready && qs.get('start') !== '0' && !localStorage.getItem('roc.skipRelief')) offerRelief();
   else if (!REVIEW && d.detail_target && detail.area !== d.detail_target.area && !localStorage.getItem('roc.skipArea.' + d.detail_target.area)) offerDetail(d.detail_target);
   fetch('/api/world-regions').then(r => r.ok ? r.json() : null).then(data => { if (data && window.RegionMap) {regionMap = new window.RegionMap(data);gps.map=regionMap;} else $('minimap').hidden = true; }).catch(() => { $('minimap').hidden = true; });
   await loadBuild(d);
@@ -2146,6 +2151,34 @@ function offerAssets() {
         $('ahProgress').textContent = (j.phase || 'Starting') + (j.percent != null ? ' · ' + Number(j.percent).toFixed(0) + '%' : '') + (file ? ' · ' + file : '') +
           (j.retries ? ` · retries ${j.retries}` : '') + (j.error ? ` · ${j.error}` : '') + (j.hint ? ` (${j.hint})` : '') + (j.kind && j.kind !== 'materials' ? ' (waiting for another world job)' : '');
       } catch {}
+      setTimeout(poll, 1500);
+    };
+    poll();
+  };
+}
+// Measured street relief (world_relief.py): offered once the LiDAR detail exists; ~4 MB per chunk from the County.
+function offerRelief() {
+  if (document.getElementById('reliefHint')) return;
+  const box = document.createElement('div'); box.id = 'reliefHint';
+  box.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147483000;max-width:580px;background:#182127f0;border:1px solid #40535e;border-radius:10px;padding:12px 16px;font:14px/1.45 system-ui,sans-serif;color:#e8eef0';
+  box.innerHTML = '<b style="color:#d1ed87">Real street imperfections are not downloaded yet.</b> Monroe County\'s 2017 LiDAR survey measured the dips, ' +
+    'gutters and road crowns of downtown pavement; puddles then form only where the real street holds water. About 350 MB is fetched once ' +
+    '(a few minutes); 5 MB is kept.<div id="rhProgress" style="margin:6px 0;opacity:.85"></div>' +
+    '<button id="rhGo" style="font:inherit;font-weight:700;padding:6px 12px;border:0;border-radius:6px;background:#b3db7a;color:#17221a;cursor:pointer">Measure now</button> ' +
+    '<button id="rhSkip" style="font:inherit;padding:6px 12px;border:0;border-radius:6px;background:#33424b;color:#e8eef0;cursor:pointer">Not now</button>';
+  document.body.appendChild(box);
+  $('rhSkip').onclick = () => { localStorage.setItem('roc.skipRelief', '1'); box.remove(); };
+  $('rhGo').onclick = async () => {
+    $('rhGo').disabled = true;
+    try {
+      const r = await fetch('/api/snapshot/relief', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
+      if (!r.ok && r.status !== 409) throw Error((await r.json().catch(() => ({}))).error || 'Could not start');
+    } catch (e) { $('rhProgress').textContent = e.message; $('rhGo').disabled = false; return; }
+    const poll = async () => {
+      const j = (await fetch('/api/job').then(r => r.json()).catch(() => ({}))).job || {};
+      if (j.kind === 'relief' && j.state === 'complete') { $('rhProgress').textContent = 'Done. Reloading…'; setTimeout(() => location.reload(), 800); return; }
+      if (j.state === 'failed') { $('rhProgress').textContent = 'Stopped: ' + (j.error || 'unknown error') + ' ' + (j.hint || ''); $('rhGo').disabled = false; return; }
+      $('rhProgress').textContent = (j.phase || 'Starting') + (j.percent != null ? ' · ' + Number(j.percent).toFixed(0) + '%' : '') + (j.kind && j.kind !== 'relief' ? ' (waiting for another world job)' : '');
       setTimeout(poll, 1500);
     };
     poll();
@@ -2522,6 +2555,6 @@ function setView(v) {
   camera.fov = v?.fov || 60; camera.updateProjectionMatrix(); hero.root.visible = !v;
   if (v) { me.x = v.x; me.y = v.y; }
 }
-window.roc3d = {travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
+window.roc3d = {relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
 start().catch(e => { $('loading').innerHTML = '<h2>3D view failed to start</h2><p>' + String(e.message || e) + '</p>'; console.error(e); });
 

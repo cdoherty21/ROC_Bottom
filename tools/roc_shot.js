@@ -31,7 +31,7 @@ async function openGame(v, quality) {
   const settings = {season: v.season || 'fall', weather: v.weather || 'sun', time: v.time || 'day', clock: 'frozen', look: 2, radio: false, hints: false, volume: 0};
   await page.addInitScript(s => { localStorage.setItem('roc.settings.v1', JSON.stringify(s)); localStorage.setItem('roc.missions.v1', '{"seenIntro":true}');
     // Shoot the scene, not the optional "download a bigger detail area" card (the missing-detail card is never hidden).
-    for (const a of ['city', 'fairport']) localStorage.setItem('roc.skipArea.' + a, '1'); }, settings);
+    for (const a of ['city', 'fairport']) localStorage.setItem('roc.skipArea.' + a, '1'); localStorage.setItem('roc.skipRelief', '1'); }, settings);
   const url = `${BASE}/play/latest?start=0&fresh&quality=${quality}`;
   await page.goto(url, {timeout: 120000});
   try { await page.waitForFunction(() => window.roc3d?.me?.ready, null, {timeout: 300000}); }
@@ -66,7 +66,7 @@ async function shot(name) {
   await frame(page, v); const loaded = await settle(page); await frame(page, v); await page.waitForTimeout(1500);
   const dir = path.join(OUT, name); fs.mkdirSync(dir, {recursive: true});
   const file = path.join(dir, `${stamp()}-${label}`);
-  await page.screenshot({path: file + '.png'});
+  await page.screenshot({path: file + '.png', timeout: 240000}); // the wet look's mirror pass is slow in software rendering
   const info = await page.evaluate(() => ({fps: roc3d.frameStats?.slice(-4), quality: roc3d.quality, camera: roc3d.camera.position.toArray().map(n => +n.toFixed(2)), build: new URLSearchParams(location.search).get('build') || location.pathname}));
   const meta = {view: name, label, ...v, quality, settings, loaded, captured: new Date().toISOString(), url: page.url(), ...info, errors};
   fs.writeFileSync(file + '.json', JSON.stringify(meta, null, 1));
