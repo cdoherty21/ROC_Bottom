@@ -558,6 +558,37 @@
     720
    ],
    "quality": "low"
+  },
+  "sibley-street-fixtures": {
+   "note": "East Main sidewalk, looking along the Sibley frontage",
+   "x": -756,
+   "y": 503,
+   "h": 1.72,
+   "yaw": -17,
+   "pitch": 0,
+   "fov": 68,
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low",
+   "walk": [
+    [
+     -741,
+     524
+    ],
+    [
+     -751,
+     522
+    ],
+    [
+     -763,
+     519
+    ]
+   ]
   }
  }
 }

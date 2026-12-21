@@ -19,6 +19,7 @@ import {Weather, SNOW, NIGHT, WET, SIGHT} from '/weather.js';
 import {Radio} from '/radio.js';
 import {Life} from '/life.js';
 import {Dressing, lampGlow, tickStreet, parkedCars} from '/street_detail.js';
+import {addSurveyObjects} from '/survey_objects3d.js';
 import {loadProps, hasProp, placeProps as placeScanned} from '/props3d.js';
 import {plantTrees, leafLitter, litterTexture} from '/tree3d.js';
 import {addPuddles, updateReflection} from '/wet_reflect.js';
@@ -373,19 +374,26 @@ function lawnMaterial(features, trees, x0, y0, size, disposables) {
   return material;
 }
 
+// Photographs along East Main show a matte surface, with fine aggregate and
+// much lower contrast than the old high-contrast noise. Keep asphalt detail
+// centimetre-scale (the world-locked UVs repeat every four metres).
 function pavementTexture(base, seed) {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const g = c.getContext('2d'), r = rng(seed);
-  g.fillStyle = base; g.fillRect(0,0,128,128);
-  for (let i=0;i<6500;i++) {
-    g.fillStyle = r() < .5 ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.16)';
-    g.fillRect(r()*128,r()*128,1+r()*1.5,1+r()*1.5);
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d'), r = rng(seed), N = 256;
+  g.fillStyle = base; g.fillRect(0, 0, N, N);
+  for (let i = 0; i < 15000; i++) {
+    const x=r()*N, y=r()*N, d=.45+r()*1.05;
+    g.fillStyle = r() < .5 ? 'rgba(220,218,211,.060)' : 'rgba(22,20,18,.09)';
+    g.fillRect(x,y,d,d);
+    if(x+d>N)g.fillRect(x-N,y,d,d);
+    if(y+d>N)g.fillRect(x,y-N,d,d);
+    if(x+d>N&&y+d>N)g.fillRect(x-N,y-N,d,d);
   }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy;
   return t;
 }
-const ROAD = new THREE.MeshStandardMaterial({map: pavementTexture('#555451', 81), roughness: 1});
+const ROAD = new THREE.MeshStandardMaterial({map: pavementTexture('#595959', 81), roughness: 1});
 const WALK = new THREE.MeshStandardMaterial({map: pavementTexture('#b7b2a7', 82), roughness: 1});
 const CURB = new THREE.MeshStandardMaterial({color:0xcdc9bf,roughness:.78,side:THREE.DoubleSide});
 // Highway roadside: cast-concrete median barrier and galvanised W-beam guardrail (generic NY-style, estimated).
@@ -789,7 +797,7 @@ async function detailFor(id) {
 const trimMaterial = new THREE.MeshStandardMaterial({color:0xaaa599,roughness:.65});
 const glassMaterial = new THREE.MeshStandardMaterial({color:0x405461,roughness:.24});
 const hash2 = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
-function buildChunk(id, features, d, streets) {
+function buildChunk(id, features, d, streets, survey) {
   const [size, cx, cy] = id.split(':').map(Number), x0 = cx * size, y0 = cy * size, x1 = x0 + size, y1 = y0 + size;
   const group = new THREE.Group(); group.name = id;
   const disposables = [];
@@ -932,6 +940,24 @@ function buildChunk(id, features, d, streets) {
     const lift = {parking:.12, sidewalk:.28, road:.16, white:.19, yellow:.19, bike:.18, grass:.07, plaza:.04, crosswalk:.195};
     const roadRings = streets.filter(s => s.kind === 'road').map(s => s.rings.map(r => r.map(([x, y]) => [x + x0, y + y0])));
     const onRoad = (x, y) => roadRings.some(([outer, ...holes]) => insideRing(x, y, outer) && !holes.some(h => insideRing(x, y, h)));
+    if (survey?.length) {
+      const supports = new Map(['sidewalk', 'plaza', 'parking'].map(kind =>
+        [kind, streets.filter(s => s.kind === kind).map(s => s.rings)]));
+      const support = (x, y, kind) => {
+        if (kind === 'manhole' || kind === 'drain') return onRoad(x, y) ? .16 : null;
+        if (onRoad(x, y)) return null;
+        if (supports.get('sidewalk').some(rs => insideSurface(x-x0, y-y0, rs))) return .28;
+        if (supports.get('plaza').some(rs => insideSurface(x-x0, y-y0, rs))) return .04;
+        return null;
+      };
+      const inBuilding = (x,y) => plots.some(({ring, bounds:[a,b,c,d]}) =>
+        x>=a && x<=c && y>=b && y<=d && insideRing(x,y,ring));
+      addSurveyObjects(group, survey, (x,y,kind) => {
+        if (inBuilding(x,y) || Water.waterAt(x,y)) return null;
+        const offset = support(x,y,kind);
+        return offset === null ? null : meshHeight(x,y) + offset;
+      });
+    }
     // Parks whose lawns are mapped separately are paved between the lawns (e.g. Parcel 5); the
     // stale aerial photo underneath still shows paint that is no longer there.
     const lawns = features.filter(isGrass);
@@ -1092,21 +1118,31 @@ function buildChunk(id, features, d, streets) {
   if (!LOW && furniture.length) {
     const ROLE = {bench: 'bench', bin: 'bin', hydrant: 'hydrant', utility_box: 'utility_box', manhole: 'manhole', power_pole: 'power_pole'};
     const byRole = {};
-    for (const f of furniture) { const role = ROLE[f.k]; if (!role) continue;
+    const fixtures = group.userData.surveyObjects || [];
+    for (const f of furniture) {
+      if (fixtures.some(q => q.k === f.k && Math.hypot(q.x-f.x,q.y-f.y) < 1.5)) continue; const role = ROLE[f.k]; if (!role) continue;
       (byRole[role] ||= []).push({x: f.x, y: f.y, z: meshHeight(f.x, f.y) + (role === 'manhole' ? .01 : .28) * (f.k === 'manhole' ? 1 : 1), rot: f.dir != null ? -f.dir * Math.PI / 180 : (hash2(f.x, f.y) * 6.283)}); }
     for (const [role, items] of Object.entries(byRole)) placeScanned(role, items, group, {shadows: role !== 'manhole'});
   }
-  if (lamps.length && hasProp('lamp')) {
-    placeScanned('lamp', lamps.map(([x, y]) => ({x, y, z: meshHeight(x, y) + .28, rot: hash2(x, y) * 6.283})), group);
-    const glow = lampGlow(lamps.map(([x, y]) => ({x, y, ground: meshHeight(x, y) + .28, head: 4.15})), {low: LOW});
+  // Keep the generated street lighting away from accepted Mapillary placements,
+  // including the separately cached coordinate set used by the detail layer.
+  const observedLamps = (group.userData.surveyObjects || []).filter(f => f.k === 'lamp');
+  const activeLamps = lamps.filter(([x,y]) => !observedLamps.some(f=>Math.hypot(x-f.x,y-f.y)<9));
+  if (observedLamps.length) {
+    const glow = lampGlow(observedLamps.map(f => ({x:f.x, y:f.y, ground:f.z, head:4.44})), {low: LOW});
     group.add(glow.group); disposables.push(...glow.disposables);
-  } else if (lamps.length) {
-    const poles = new THREE.InstancedMesh(lampPoleGeo, LAMP_METAL, lamps.length), heads = new THREE.InstancedMesh(lampHeadGeo, LAMP_METAL, lamps.length);
+  }
+  if (activeLamps.length && hasProp('lamp')) {
+    placeScanned('lamp', activeLamps.map(([x, y]) => ({x, y, z: meshHeight(x, y) + .28, rot: hash2(x, y) * 6.283})), group);
+    const glow = lampGlow(activeLamps.map(([x, y]) => ({x, y, ground: meshHeight(x, y) + .28, head: 4.15})), {low: LOW});
+    group.add(glow.group); disposables.push(...glow.disposables);
+  } else if (activeLamps.length) {
+    const poles = new THREE.InstancedMesh(lampPoleGeo, LAMP_METAL, activeLamps.length), heads = new THREE.InstancedMesh(lampHeadGeo, LAMP_METAL, activeLamps.length);
     const m = new THREE.Matrix4();
-    lamps.forEach(([x, y], i) => { m.makeTranslation(x, meshHeight(x, y) + .28, -y); poles.setMatrixAt(i, m); heads.setMatrixAt(i, m); });
+    activeLamps.forEach(([x, y], i) => { m.makeTranslation(x, meshHeight(x, y) + .28, -y); poles.setMatrixAt(i, m); heads.setMatrixAt(i, m); });
     poles.castShadow = heads.castShadow = true; poles.computeBoundingSphere(); heads.computeBoundingSphere();
     group.add(poles, heads);
-    const glow = lampGlow(lamps.map(([x, y]) => ({x, y, ground: meshHeight(x, y) + .28, head: 4.7})), {low: LOW});
+    const glow = lampGlow(activeLamps.map(([x, y]) => ({x, y, ground: meshHeight(x, y) + .28, head: 4.7})), {low: LOW});
     group.add(glow.group); disposables.push(...glow.disposables);
   }
   // Parked cars along the curb (estimated, see street_detail.js); solid to walk into.
@@ -1629,7 +1665,7 @@ function syncChunks() {
         for (const batch of d.game?.materials || []) batch.photo?.dispose();
         return;
       }
-      chunks.set(id, buildChunk(id, data.features, d, data.streets));
+      chunks.set(id, buildChunk(id, data.features, d, data.streets, data.streetSurvey));
       if (d.relief) attachRelief(renderer, id, d.relief, other => { const [s, x, y] = other.split(':').map(Number); return Math.hypot((x + .5) * s - me.x, (y + .5) * s - me.y); });
       placeProps();
     }).catch(e => {
