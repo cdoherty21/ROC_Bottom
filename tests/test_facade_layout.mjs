@@ -78,3 +78,25 @@ assert.equal(libertyWall('osm-way-555398506',bevel[2],bevel[1]),null);
 assert.equal(libertyWall('osm-way-108356292',bevel[1],bevel[2]),null);
 assert.equal(libertyWall('osm-way-608182368',[-664.001,517.526],[-679.089,513.115]).name,'end');
 assert.equal(libertyWall('osm-way-127291703',[-582.922,542.773],[-629.733,530.267]).to,8);
+
+import {photoOpenings,photoStrips} from '../facade_layout.mjs';
+// The exterior mesh and inset glass must cover each original plane exactly
+// once, including the below-grade skirt and repeated Sibley bays.
+for(const [name,span,count] of [['door',1,4],['bank',1,8],['franklin',1,10],['triangle',8,88],['pier',10,0]]){
+  const holes=photoOpenings(name,0,span,-.3,1);
+  assert.equal(holes.length,count);
+  const rects=photoStrips(holes,0,span,-.3,1);
+  for(const {l,r,b,t,d} of holes){
+    assert.ok(d>0 && d<.5);
+    rects.push([l,r,b,t]);
+  }
+  let area=0;
+  for(const [i,[l,r,b,t]] of rects.entries()){
+    assert.ok(l>=0 && r<=span && b>=-.3 && t<=1 && l<r && b<t);
+    area+=(r-l)*(t-b);
+    for(const [L,R,B,T] of rects.slice(i+1))assert.ok(r<=L || R<=l || t<=B || T<=b);
+  }
+  assert.ok(Math.abs(area-1.3*span)<1e-9);
+}
+assert.deepEqual(photoOpenings('door',.3,.7,0,.5),[]);
+assert.deepEqual(photoOpenings('other',0,1,0,1),[]);

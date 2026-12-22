@@ -1,11 +1,13 @@
 // Layer weathering on top of existing PBR, snow, glazing and reflection hooks.
 // All positions use metres in the shared game frame, including instanced props.
+import {FX} from '/facade_fx.js';
 import {WET,SNOW} from '/weather.js';
 // Keep artistic wear separate from measured depressions, survey and collision.
 export const wear={value:0};
 export const air={value:3.912/5200};
 const coated = new WeakSet();
 const common = `
+uniform vec3 rocSky;
 uniform float rocWear,rocRain,rocAir,rocFrost;
 float rocHash(vec2 p){
   vec3 p3=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
@@ -88,6 +90,17 @@ const microNormal = `
 #endif
 `;
 const atmosphere = `
+  #ifdef ROC_GLAZING
+    // The inset already contains photographed reflections. Add a weak,
+    // view-dependent sky term only when no local environment is installed.
+    #ifndef USE_ENVMAP
+      vec3 eye=normalize(vViewPosition);
+      vec3 ray=(vec4(reflect(-eye,normal),0.)*viewMatrix).xyz;
+      float fresnel=.04+.96*pow(1.-clamp(dot(eye,normal),0.,1.),5.);
+      vec3 reflected=mix(vec3(.05,.042,.035),rocSky,smoothstep(-.08,.48,ray.y));
+      outgoingLight=mix(outgoingLight,reflected,.55*fresnel);
+    #endif
+  #endif
   #ifdef ROC_LEAF
     #if NUM_DIR_LIGHTS > 0
       // Thin-sheet approximation. The normal on double-sided cards faces the camera.
@@ -119,7 +132,7 @@ export function coat(m,kind,low) {
   m.onBeforeCompile=function(s,r){
     prev.call(this,s,r);
     if(!s.fragmentShader.includes('#include <roughnessmap_fragment>'))return;
-    Object.assign(s.uniforms,{rocWear:wear,rocRain:WET,rocFrost:SNOW,rocAir:air});
+    Object.assign(s.uniforms,{rocSky:{value:FX.skyTop},rocWear:wear,rocRain:WET,rocFrost:SNOW,rocAir:air});
     const wall=kind==='masonry';
     const leaf=kind==='leaf';
     if(leaf) s.vertexShader='varying float rocTree;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>

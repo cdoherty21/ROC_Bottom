@@ -613,6 +613,42 @@
    ],
    "quality": "low"
   },
+  "bank-doors": {
+   "note": "Check the door recess, transom and threshold against the registered bank tile.",
+   "x": -665,
+   "y": 541,
+   "h": 1.8,
+   "yaw": -21,
+   "pitch": 5,
+   "fov": 34,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    960,
+    540
+   ],
+   "quality": "low"
+  },
+  "triangle-storefront": {
+   "note": "Inspect glazing bars, jambs and bay repetition on East Main.",
+   "x": -610,
+   "y": 520,
+   "h": 1.8,
+   "yaw": 13,
+   "pitch": 6,
+   "fov": 37,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    960,
+    540
+   ],
+   "quality": "low"
+  },
   "bank-entry": {
    "note": "Savings Bank entrance, cupola and dormers.",
    "x": -670,

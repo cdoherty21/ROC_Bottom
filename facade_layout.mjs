@@ -159,3 +159,69 @@ export function libertyWall(id,a,b) {
   }
   return null;
 }
+
+// Measured in normalized coordinates of the installed lp25 tiles (lower left
+// origin). Depth, joinery thickness and hardware are visual estimates in metres.
+// Each record is [left, right, bottom, top, inset, columns, rows, finish].
+const apertures = {
+  door: [
+    [.158,.762,.024,.403,.46,1,1,'entry'],
+    [.11,.246,.66,.84,.13,3,3,'sash'],
+    [.32,.61,.66,.89,.15,5,4,'sash'],
+    [.67,.81,.66,.84,.13,3,3,'sash']
+  ],
+  bank: [
+    ...[.18,.385,.655,.91].map(u=>[u-.039,u+.039,.69,.91,.14,3,4,'sash']),
+    [.125,.222,.035,.42,.18,3,4,'iron'],
+    [.305,.512,.035,.42,.18,5,4,'iron'],
+    [.576,.791,.035,.42,.18,5,4,'iron'],
+    [.866,.965,.035,.42,.18,3,4,'iron']
+  ],
+  franklin: [
+    ...[.12,.323,.526,.733,.944].map(u=>[u-.028,u+.028,.667,.884,.14,3,4,'sash']),
+    [.064,.13,.034,.405,.18,3,4,'iron'],
+    [.207,.374,.034,.405,.18,6,4,'iron'],
+    [.454,.607,.034,.405,.18,5,4,'iron'],
+    [.682,.845,.034,.405,.18,6,4,'iron'],
+    [.915,.99,.034,.405,.18,3,4,'iron']
+  ],
+  triangle: [
+    ...[.28,.52,.755].flatMap(u=>[
+      [u-.084,u+.084,.408,.49,.16,1,2,'bronze'],
+      [u-.084,u+.084,.57,.655,.16,1,2,'bronze'],
+      [u-.076,u+.076,.74,.805,.16,1,2,'bronze']]),
+    [.09,.905,.22,.34,.23,4,2,'bronze'],
+    [.107,.895,.021,.145,.29,4,1,'shop']
+  ]
+};
+
+// Only cut complete openings on a registered plane. A changed footprint or
+// partial edge keeps the original photograph where the opening would straddle it.
+export function photoOpenings(name,u0,u1,v0,v1) {
+  const result=[];
+  if(!Object.hasOwn(apertures,name))return result;
+  for(let i=Math.floor(u0);i<Math.ceil(u1);i++){
+    for(const [l,r,b,t,d,n,m,finish] of apertures[name]){
+      if(l+i>=u0 && r+i<=u1 && b>=v0 && t<=v1)
+        result.push({l:l+i,r:r+i,b,t,d,n,m,finish});
+    }
+  }
+  return result;
+}
+
+// Split only at horizontal courses, then span the spaces between openings.
+// Keeping the original UV coordinates avoids stretching the adjacent brick.
+export function photoStrips(openings,u0,u1,v0,v1) {
+  const heights=[...new Set([v0,v1,...openings.flatMap(o=>[o.b,o.t])])].sort((a,b)=>a-b);
+  const out=[];
+  for(let i=1;i<heights.length;i++){
+    const b=heights[i-1],t=heights[i];
+    let x=u0;
+    for(const o of openings.filter(o=>o.b<=b && o.t>=t).sort((a,b)=>a.l-b.l)){
+      if(x<o.l)out.push([x,o.l,b,t]);
+      x=o.r;
+    }
+    if(x<u1)out.push([x,u1,b,t]);
+  }
+  return out;
+}

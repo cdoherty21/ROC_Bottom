@@ -23,3 +23,11 @@ The local comparison used a partial snapshot with Census street lines and OSM fo
 ## Rebuild
 
 Run `python -m tools.liberty_photos` with the same Studio world folder. For offline project QA use `tools.liberty_photos.install(directory)` with the attributed 2048-pixel artifact from the coverage pilot. It reads fixed frame IDs only. Source images and local QA captures stay outside Git. Frame coordinates, capture times, links and compass headings are recorded in the local credits. The crops use measured pixel locations, not a surveyed camera solution.
+
+## Window and door geometry
+
+The bank corner, both adjacent bank walls and eight repeated Triangle bays use openings traced in the local photo tiles. The exterior is split around complete rectangles, with the original image coordinates preserved. Glass sits behind the masonry and has its own roughness. Sills, jambs, door pulls and individual glazing bars share the existing instanced trim batch. With no HDR loaded, the reflection uses the weather sky and viewing angle. Photography still contains baked reflections.
+
+In a full registration the layout describes 22 bank openings and 88 Triangle openings. Counts describe the fitted model. Repetition, thickness, recess depth, hardware, and the rectangular approximation below the arches are estimates. A partial wall segment retains the photo anywhere a cut would cross its boundary. The combined exterior and glazing area is checked in tests/test_facade_layout.mjs. Collision continues to follow the existing building footprint. The recessed entrance is exterior detail only.
+
+For inspection use bank-entry and triangle-main. For the tighter bank comparison use the bank-entry position, 7 degrees of pitch and 29.84 degrees vertical field of view at 16 by 9. Check a second angle for gaps at the corners and look for reflections creeping onto brick. New locations require their own tiles and measured opening coordinates.

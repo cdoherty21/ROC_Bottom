@@ -11,7 +11,7 @@ import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, paintMask, lookKey, 
 import {makeCrown, updateCrowns} from '/landmarks3d.js';
 import {RECON, listReconstructions, loadReconstructions} from '/recon3d.js';
 import {isHouse, planHouse, buildHouses, blockFamily, storeysFor, roofColourFrom} from '/houses3d.js';
-import {facadeLayout, mappedWall, streetEntrance, powersBands, powersTower, bankEntrance, libertyWall, sibleyParts, sibleyWall, mappedColour, finishEvidence} from '/facade_layout.mjs';
+import {photoOpenings, photoStrips, facadeLayout, mappedWall, streetEntrance, powersBands, powersTower, bankEntrance, libertyWall, sibleyParts, sibleyWall, mappedColour, finishEvidence} from '/facade_layout.mjs';
 import {applyFacadeFx, disableFacadeFx, FX} from '/facade_fx.js';
 import {SharedWorld} from '/shared3d.js';
 import * as Water from '/water3d.js';
@@ -714,7 +714,7 @@ async function loadUrbanLighting(){
 // replaces the painted fallback of a look when the tile exists. Approximate, not a verified facade.
 let photoLooks = 0;
 const sibleyMaterials = new Map();
-const libertyMaterials = new Map();
+const libertyMaterials = new Map(), libertyGlass = new Map();
 async function loadLibertyPhotos() {
   await Promise.all(['triangle','point','bank','door','franklin','end','pier'].map(async name => {
     try {
@@ -722,6 +722,9 @@ async function loadLibertyPhotos() {
       map.colorSpace=THREE.SRGBColorSpace;
       map.anisotropy=anisotropy;
       if (name==='triangle' || name==='pier') map.wrapS=THREE.RepeatWrapping;
+      const glass=new THREE.MeshStandardMaterial({map,roughness:.19,side:THREE.DoubleSide});
+      coat(glass,'glazing',LOW);
+      libertyGlass.set(name,glass);
       libertyMaterials.set(name,new THREE.MeshStandardMaterial({map,roughness:.85,side:THREE.DoubleSide}));
     } catch { /* No local texture for this plane. */ }
   }));
@@ -1217,6 +1220,63 @@ function buildChunk(id, features, d, streets) {
   const TRIM = {brick: 0xd6ccba, stone: 0xe4d9c2, concrete: 0xc9c4b8, house: 0xf3f0e8};
   const addBox = (ax, ay, dx, dy, ox, oy, t, z, w, h, dep, color) => { // t: metres along the wall, z: height, dep: out of the wall
     relief.push({x: ax + dx * t + ox * dep / 2, y: ay + dy * t + oy * dep / 2, z, w, h, dep, rot: Math.atan2(dy, dx), color}); };
+  // Cut out the photo plane, wrap each reveal and set the original pixels
+  // behind the opening. All frames share the chunk's instanced relief draw.
+  const glassBatches=new Map();
+  function recessedPhoto(name,wall,p,q,lo,hi,u0,u1,v0,v1,nrm){
+    const holes=photoOpenings(name,u0,u1,v0,v1);
+    if(!holes.length)return false;
+    const len=Math.hypot(q[0]-p[0],q[1]-p[1]), dx=(q[0]-p[0])/len, dy=(q[1]-p[1])/len;
+    const along=u=>len*(u-u0)/(u1-u0), height=v=>lo+(hi-lo)*(v-v0)/(v1-v0);
+    const xyz=(u,v,d)=>V(p[0]+dx*along(u)-dy*d,p[1]+dy*along(u)+dx*d,height(v));
+    const quad=(mesh,a,b,c,d,normal,A,B,C,D)=>{
+      mesh.tri(a,b,c,normal,A,B,C);
+      mesh.tri(a,c,d,normal,A,C,D);
+    };
+    const plane=(mesh,l,r,b,t,d)=>quad(mesh,xyz(l,b,d),xyz(r,b,d),xyz(r,t,d),xyz(l,t,d),
+      nrm,[l,b],[r,b],[r,t],[l,t]);
+    for(const strip of photoStrips(holes,u0,u1,v0,v1))plane(wall,...strip,0);
+    if(!glassBatches.has(name))glassBatches.set(name,new Builder());
+    const pane=glassBatches.get(name);
+    for(const {l,r,b,t,d,n,m,finish} of holes){
+      plane(pane,l,r,b,t,d);
+      const x=along(l), z=height(b), w=along(r)-x, h=height(t)-z;
+      const frame=(s,y,width,high,depth,out,color)=>addBox(p[0]+dy*out,p[1]-dx*out,
+        dx,dy,dy,-dx,x+s,z+y,width,high,depth,color);
+      const sash=finish==='sash',entry=finish==='entry';
+      const color=sash?0xd2c8af:finish==='iron'?0x56605d:0x362820;
+      // Solid jambs, head and sill close all four exposed sides of the cut.
+      const stone=entry?0x977f67:sash?0x8b7560:0x61534a;
+      for(const s of [-.016,w+.016])frame(s,h/2,.032,h,d+.01,-d,stone);
+      for(const y of [-.016,h+.016])frame(w/2,y,w,.032,d+.01,-d,stone);
+      if(entry){
+        const bronze=0x513926,brass=0xb49157;
+        const side=.19*w, head=.62*h;
+        for(const s of [.03,side,w/2,w-side,w-.03])frame(s,head/2,.073,head,.095,-d,bronze);
+        for(const y of [.09,head,h-.05])frame(w/2,y,w,.105,.115,-d,bronze);
+        for(const s of [w*.345,w*.655]){
+          frame(s,.26,w*.29,.40,.074,-d,0x3e2c20);
+          frame(s,head*.78,w*.30,.058,.09,-d,bronze);
+        }
+        for(const sign of [-1,1]){
+          const s=w/2+sign*.117;
+          frame(s,1.1,.034,.47,.033,.151-d,brass);
+          for(const y of [.89,1.31])frame(s,y,.038,.034,.10,.07-d,brass);
+        }
+        for(let i=1;i<6;i++)frame(i*w/6,(head+h)/2,.034,h-head,.06,-d,bronze);
+        frame(w/2,.018,w,.045,d+.15,-d,0x968978);
+        frame(w/2,h+.05,w+.20,.11,.21,0,0xc9b396);
+      }else{
+        for(let i=0;i<=n;i++){
+          const edge=i===0||i===n;
+          frame(w*i/n,h/2,edge ? .062 : .027,h,edge ? .085 : .046,-d,color);
+        }
+        for(let i=0;i<=m;i++)frame(w/2,h*i/m,w,(i===0||i===m) ? .065 : .036,.056,-d,color);
+        frame(w/2,-.045,w+.13,.094,.13,.002,sash?0xcaba9d:0x796c60);
+      }
+    }
+    return true;
+  }
   const roadSegs = dress || features.some(f => f.tags?.building === 'apartments') ? features.filter(f => f.kind === 'road' && !['footway', 'path', 'steps', 'cycleway', 'track', 'service', 'pedestrian'].includes(f.tags?.highway))
     .flatMap(f => f.points.slice(1).map((p, i) => [f.points[i], p])) : [];
   const nearStreet = (x, y) => roadSegs.some(([[ax, ay], [bx, by]]) => { const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)); return Math.hypot(ax + dx * t - x, ay + dy * t - y) < 10; });
@@ -1346,7 +1406,8 @@ function buildChunk(id, features, d, streets) {
           const lp = lpKey && part.lo == null && libertyWall(lpKey,a0,b0);
           const textured = lp && libertyMaterials.has(lp.name);
           const registration = sibley && sibleyWall(a,b);
-          const edgeBands = powers ? powersBands(bottom, base, top) : rise ? plainBands.map(b => b[0] === style ? [rise, b[1], b[2], b[3]] : b) : covered ? plainBands : bands;
+          // A continuous photo may span several painted storeys. Split only the fallback.
+          const edgeBands = textured && !recess ? [[style,bottom,top,base]] : powers ? powersBands(bottom, base, top) : rise ? plainBands.map(b => b[0] === style ? [rise, b[1], b[2], b[3]] : b) : covered ? plainBands : bands;
           for (const [s, lo, hi, o, rows] of edgeBands) {
             if (hi - lo < 0.01) continue;
             const [bw, bh] = BAY[s];
@@ -1396,8 +1457,11 @@ function buildChunk(id, features, d, streets) {
               wall = painted.get(s);
             }
             wall.datum=[base,top];
-            wall.tri(V(p[0], p[1], lo), V(q[0], q[1], lo), V(q[0], q[1], hi), nrm, [u0, v0], [u1, v0], [u1, v1], col);
-            wall.tri(V(p[0], p[1], lo), V(q[0], q[1], hi), V(p[0], p[1], hi), nrm, [u0, v0], [u1, v1], [u0, v1], col);
+            if (!(textured && wall===libertyBatches.get(lp.name) &&
+                recessedPhoto(lp.name,wall,p,q,lo,hi,u0,u1,v0,v1,nrm))) {
+              wall.tri(V(p[0], p[1], lo), V(q[0], q[1], lo), V(q[0], q[1], hi), nrm, [u0, v0], [u1, v0], [u1, v1], col);
+              wall.tri(V(p[0], p[1], lo), V(q[0], q[1], hi), V(p[0], p[1], hi), nrm, [u0, v0], [u1, v1], [u0, v1], col);
+            }
             if (powers && L > 1) {
               const dx = (b[0] - a[0]) / L, dy = (b[1] - a[1]) / L;
               const part = (pos,z,w,h,depth,color) => addBox(a[0],a[1],dx,dy,dy,-dx,pos,z,w,h,depth,color);
@@ -1587,6 +1651,7 @@ function buildChunk(id, features, d, streets) {
     for (const p of plans) colliders.push({f: byId.get(p.id), rings: [p.ring], box: bbox(p.ring), top: p.eave + p.rise, base: p.base});
   }
   for (const [style, batch] of painted) add(batch.geometry(), paintedWall(style), !LOW, true);
+  for (const [name,batch] of glassBatches) add(batch.geometry(),libertyGlass.get(name),false,true);
   for (const [name,batch] of libertyBatches) add(batch.geometry(),libertyMaterials.get(name),!LOW,true);
   for (const [side,batch] of sibleyBatches) add(batch.geometry(),sibleyMaterials.get(side),!LOW,true);
   add(swatchRoofs.geometry(), ROOF_SWATCH, true, true);
