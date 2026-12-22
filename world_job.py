@@ -203,7 +203,7 @@ class Reporter:
         self.check()
         step = (DETAIL_STEP.get(phase) if self.kind == 'detail' else EXPORT_STEP.get(phase) if self.kind == 'export' else
                 {'collecting world data':0,'researching downtown buildings':1}.get(phase) if self.kind == 'research' else
-                0 if self.kind in ('materials', 'relief') else RECON_STEP.get(phase, self.job.get('step')) if self.kind == 'reconstruct' else STEP_OF.get(phase))
+                0 if self.kind in ('materials', 'relief', 'defects') else RECON_STEP.get(phase, self.job.get('step')) if self.kind == 'reconstruct' else STEP_OF.get(phase))
         update = {'phase': phase, 'state': 'running', 'current': list(values), 'speed_bps': 0, 'eta_s': None,
                   'error': None, 'hint': None, 'next_retry_at': None}
         if step is not None:
@@ -244,7 +244,7 @@ class Reporter:
 
 
 STEPS = {'reconstruct': ['Check RealityScan and hardware', 'Collect photos', 'Group photos by building', 'Align photos (RealityScan)',
-                         'Reconstruct buildings', 'Blender clean-up, LODs and exports', 'Quality report'], 'research': ['Collect downtown buildings', 'Rank street references'], 'materials': ['Download photographic material maps'], 'relief': ['Measure street relief (Monroe County LiDAR 2017)'], 'county': ['Check source', 'Download extract', 'Verify integrity', 'Find county boundary', 'Reconstruct features',
+                         'Reconstruct buildings', 'Blender clean-up, LODs and exports', 'Quality report'], 'research': ['Collect downtown buildings', 'Rank street references'], 'materials': ['Download photographic material maps'], 'relief': ['Measure street relief (Monroe County LiDAR 2017)'], 'defects': ['Find cracks in Mapillary street photos'], 'county': ['Check source', 'Download extract', 'Verify integrity', 'Find county boundary', 'Reconstruct features',
                     'Index chunks', 'Validate and activate'],
          'reference': ['Check source', 'Download archive', 'Verify archive'],
          'export': ['Collect world data', 'Write GeoPackage', 'Terrain and textures', 'QGIS processing', 'Blender build and UE5 export', 'Write manifest'],
@@ -310,6 +310,11 @@ def _worker(kind, pbf, source, area=None):
                     meta = world_relief.acquire(reporter, control=reporter.control)
                     reporter.finish('complete', phase='street relief ready', error=None, hint=None,
                                     result={'chunks': sum(1 for v in meta['chunks'].values() if v.get('paved_m2'))})
+                elif kind == 'defects':
+                    import world_defects
+                    meta = world_defects.acquire(reporter, control=reporter.control)
+                    reporter.finish('complete', phase='street photo cracks ready', error=None, hint=None,
+                                    result={'chunks': len(meta['chunks']), 'lines': sum(c.get('lines', 0) for c in meta['chunks'].values())})
                 elif kind == 'materials':
                     import world_materials
                     result = world_materials.acquire(reporter)

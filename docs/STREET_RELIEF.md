@@ -51,11 +51,67 @@ Tests:
 - **City of Rochester 311 (ArcGIS `311_Case_Data`, calendar 2021).** Downtown has 77 pothole-repair and 15 sidewalk-repair requests, but they are recorded as one point per street, not per defect: the 92 points fall on only 26 distinct spots. They are useful as per-street labels only (e.g. East Ave, State St, North St and West Main had the most), never as defect positions.
 - **NYS orthoimagery (~25 cm, cached per chunk).** Asphalt patches and utility cuts are visible. Cracks are not, and parked cars and building shadows make it unsafe as a pavement texture without more work.
 
-## Still missing: cracks, potholes, crumbling facades
+## Cracks from Mapillary street photos (`world_defects.py`, `defects3d.js`; December 22, 2026)
 
-These need street-level photographs:
-- Mapillary with the owner's saved token, on the owner's machine;
-- the owner's walkthrough video;
-- the owner's reference photos.
+Job kind `defects`. The game offers **Find cracks now** once the relief is measured; Studio uses `POST /api/snapshot/defects`. It needs the Mapillary token saved in Studio. Every line drawn was found in real photos; nothing is generated.
 
-The next step is to detect cracks, patches and spalled masonry in those pixels and record each detection with its image ID, date and position. That runs on the owner's machine, where the token and photos live. Until then, no crack, pothole or crumbling decal is placed: an invented one would break the owner's rule.
+1. **Photos.**
+   - Fetch every posed Mapillary photo in the chunk (Graph API `images?bbox`, computed pose and camera).
+   - Only perspective, fisheye and 360° photos with calibration, upright, from 2015 on, are used.
+   - Photos are grouped by capture (sequence). 360° captures go first, then the newest, up to 300 photos a chunk.
+   - Each photo is downloaded once at full size, used, and deleted (`ROC_KEEP_PHOTOS=1` keeps them for review).
+   - Mapillary's own segmentation of the photo (`/detections`) says where road and sidewalk are. Cars, people and everything else are left out. Paint, kerbs, manhole covers, grates, valves and rails are left out with 16 cm around them: their edges are not cracks.
+   - **The capture car.** The segmentation often calls a shiny roof "road" because it mirrors the street. It did on most photos of the 2025 Liberty Pole capture, and lines were then found on the roof and rails. The camera is rigidly mounted, so the car sits in the same pixels in every photo: its fine detail hardly changes from photo to photo, while the street's does. `vehicle_mask` follows each image column up from the bottom while that holds (or while it crosses a fixed edge such as a rail), and that region is left out of every photo of the capture, together with wherever the segmentation marked the car in at least 15 % of photos. Hand-held and walking captures have no such region.
+2. **Ground patches.** Each photo is laid onto the County ground model (`world_relief.ground`, the 2017 LiDAR at 0.5 m) at 2 cm, only where it resolves 3 cm or better.
+3. **One capture.**
+   - Neighbouring photos are registered to each other on the asphalt's own texture, which removes their relative GPS error.
+   - The camera height is measured from the scale of those shifts.
+   - Thin dark valleys (Hessian, brighter on both sides, averaged along the line) count only where at least two photos at least 2 m apart see them, and where most photos that saw the spot agree. Parallax removes anything above the ground: car seams, poles, kerb tops.
+   - The cells are thinned and traced into polylines. Pieces are joined across small gaps. Dense regular grids (pavers, bricks) are dropped.
+4. **Full-resolution colour check** (`colour_check`). Each line is looked at again in up to three full-size colour photos 3–8 m away, only where the segmentation sees ground. Across the line the darkest offset within ±6 cm is found (a line may sit a few cm off in one photo) and compared with the pavement 12 cm either side.
+   - **Faint.** A line that no photo shows at least 7 % darker than its sides is not confirmed at full resolution and is dropped. On the Liberty Pole block this removed about 40 % of candidates; the ones checked by eye showed nothing in the photo.
+   - **Shadow.** A shadow is lit only by the blue sky, so it is darker *and bluer* than the pavement beside it; a crack is darker and neutral or browner. A blue-to-red ratio against the sides above 1.04 means shadow. Measured on the block: a signal-arm shadow scored 1.29, a signal-head shadow on concrete 1.05, concrete cracks 0.93, joints and seams about 1.0.
+5. **Several captures.**
+   - Captures are registered to each other on paint, covers and patch edges (16 cm mosaic, masked FFT correlation, ±3 m; a peak at the edge of the search is rejected).
+   - The newest capture wins. An older line is dropped where newer photos saw the spot without it (repaved or sealed since).
+   - A line seen again by a capture at least 2 hours later counts as confirmed twice (`s: 2`).
+   - A long straight line (over 2 m, not a sidewalk joint) from a single capture is dropped, because a wire's or pole's shadow looks like that.
+   - A line within 20° of its capture's travel direction is also dropped from a single capture. It slides along itself from photo to photo, so parallax cannot tell the street from the capture car's roof rails or reflections. A second capture can rescue it: another drive, or the same spot seen from a cross street. Real lengthwise cracks seen by only one drive are therefore missing, not wrong.
+6. **Output.**
+   - `ROOT/detail/defects/<chunk>.json.gz`: lines in cm from the chunk's SW corner, with kind (`crack`, `seal`, `joint`), measured width, support, capture date and source photo IDs.
+   - `defects.json`: per-chunk counts, observed m², method, limits, and the contributors (CC BY-SA 4.0).
+   - Served by `/api/detail/defects`. Credits appear in the game's credits line.
+7. **Browser.** `defects3d.js` (pure part `defects_core.mjs`) lays each line as a thin ribbon on the walk surface. Ribbons are darker and glossier when wet. Not on Low.
+
+Checked on chunk `256:-3:2` (Liberty Pole block, 282 photos from 7 captures):
+- Review method: lines projected back into their source photos, using each photo's solved offset and only views where the line is on visible ground (`ROC_KEEP_PHOTOS=1`, `ROC_KEEP_CAPTURES=1`).
+- Early runs also found a signal-arm shadow, tree-branch shadows, and features on the capture car's roof. The colour check and the capture-car mask exist because of them.
+- Dashcam captures with photos 5–9 m apart confirm nothing.
+- The three 360° captures here overlap each other on only about 45 m², so most lines are single-capture.
+
+Tests:
+- `tests/test_defects.py` uses synthetic photos rendered from a known asphalt texture with a known crack and a lane line:
+  - camera models;
+  - registration recovers GPS errors;
+  - camera height is measured;
+  - the crack is found where it is, and nothing else is found (car seams, lane edges);
+  - one photo is not enough;
+  - two captures register onto each other;
+  - shadows are rejected by colour;
+  - merge rules and vectorising;
+  - the job writes its files.
+- `tests/test_defects.mjs` covers the ribbon geometry.
+
+### Limits
+
+- **Position.** A capture as a whole keeps its GPS error, 1–3 m absolute, unless another capture registers it. Cracks are in the right shape and the right part of the street, not at survey accuracy.
+- **Width.** The photos resolve about 3 cm on the ground, so a measured width is the dark band they show. Ribbons are drawn no wider than 2.2 cm for cracks and 1.2 cm for joints.
+- **Coverage.** Only streets photographed up close at walking pace or by a 360° camera. Hairline cracks under about 1 cm, and anything under parked cars, are missing rather than invented.
+- **Kinds.** Crack, sealed crack and slab joint are estimated from shape and darkness. Potholes and spalled areas are not detected yet.
+- **Speed.** About 2 s a photo on a laptop CPU, so roughly 10 minutes a chunk. Downtown (90 chunks) is an overnight job, and the whole city is many nights. The job resumes chunk by chunk.
+
+## Still missing: potholes, crumbling facades
+
+Potholes, heaved slabs and spalled kerbs need area detection (not lines) in the same photos. Crumbling masonry needs
+facade photos (Mapillary, the owner's video or photos). Until those are found in real pixels, none is placed: an invented one would
+break the owner's rule.

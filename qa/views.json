@@ -522,6 +522,42 @@
     720
    ],
    "quality": "auto"
+  },
+  "street-cracks-main": {
+   "note": "Sidewalk height a few metres west of the densest cluster of cracks found in Mapillary street photos (world_defects.py) on the Liberty Pole chunk, looking east-north-east down at the pavement. Cracks are not drawn on Low.",
+   "x": -653,
+   "y": 536,
+   "h": 1.65,
+   "yaw": -53,
+   "pitch": -32,
+   "fov": 62,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "summer",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "auto"
+  },
+  "street-cracks-main-top": {
+   "note": "Straight down from 14 m over the same crack cluster: where the photo-found lines lie on the street and sidewalk.",
+   "x": -645,
+   "y": 543,
+   "h": 14,
+   "yaw": 0,
+   "pitch": -90,
+   "fov": 62,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "summer",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "auto"
   }
  }
 }

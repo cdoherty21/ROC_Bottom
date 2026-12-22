@@ -21,6 +21,8 @@ Output (local only, under ``ROOT/detail/relief/``, never committed):
 
 * ``<size_x_y>.bin.gz``  gzip of 512*512 int8 relief then 512*512 uint8 pond, rows south to
   north, cell (i, j) centred at (x0 + (i + .5) * .5, y0 + (j + .5) * .5) in game metres
+* ``<size_x_y>.dem.gz``  the smoothed ground surface itself (uint16 mm above a base), used to
+  lay street photos onto the real ground (world_defects)
 * ``relief.json``       manifest: source, method, limits, per-chunk statistics
 """
 import gzip
@@ -222,6 +224,44 @@ def paved_mask(cid, snapshot=None, fetch=FETCH, pad=PAD):
     return np.array(img)  # PIL row index grows with y: row 0 = south, like the flipped DEM
 
 
+def ground_path(cid):
+    return root() / f'{detail.chunk_name(cid)}.dem.gz'
+
+
+def ground_grid(dem, fetch=FETCH, pad=PAD):
+    """The smoothed County ground surface of the chunk square on the 0.5 m grid (NaN where unsurveyed)."""
+    k = int(round(CELL / fetch))
+    p = int(round(pad / fetch))
+    valid = np.isfinite(dem)
+    if not valid.any():
+        raise ValueError('no elevation values')
+    s = gauss(np.where(valid, dem, np.nanmedian(dem)), SMOOTH / 2 / fetch)
+    s, valid = s[p:p + N * k, p:p + N * k], valid[p:p + N * k, p:p + N * k]
+    s = s.reshape(N, k, N, k).mean((1, 3))
+    return np.where(valid.reshape(N, k, N, k).all((1, 3)), s, np.nan)
+
+
+def save_ground(cid, grid):
+    base = float(np.nanmin(grid)) if np.isfinite(grid).any() else 0.0
+    mm = np.where(np.isfinite(grid), np.clip(np.rint((grid - base) * 1000), 0, 65534), 65535).astype('<u2')
+    downloader.atomic_write(ground_path(cid), gzip.compress(json.dumps({'base': base}).encode() + b'\n' + mm.tobytes(), 6, mtime=0))
+
+
+def ground(cid, policy=None, control=None, fetcher=None):
+    """County ground elevation (m) of the chunk on the 0.5 m grid, rows south to north; fetched once, then cached."""
+    path = ground_path(cid)
+    try:
+        head, raw = gzip.decompress(path.read_bytes()).split(b'\n', 1)
+        mm = np.frombuffer(raw, '<u2').reshape(N, N)
+        return np.where(mm == 65535, np.nan, json.loads(head)['base'] + mm / 1000.0)
+    except (OSError, ValueError, KeyError):
+        pass
+    grid = ground_grid((fetcher or fetch)(cid, policy or Policy(give_up_after=900), control))
+    root().mkdir(parents=True, exist_ok=True)
+    save_ground(cid, grid)
+    return grid
+
+
 def encode(relief_mm, pond_mm):
     return gzip.compress(relief_mm.astype(np.int8).tobytes() + pond_mm.astype(np.uint8).tobytes(), 6, mtime=0)
 
@@ -271,8 +311,10 @@ def acquire(progress=lambda *a: None, control=None, area=AREA, chunks=None, fetc
         if not paved.any():
             known[cid] = {'paved_m2': 0}
             continue
-        relief, pond, stats = measure(fetcher(cid, policy, control), paved)
+        dem = fetcher(cid, policy, control)
+        relief, pond, stats = measure(dem, paved)
         downloader.atomic_write(chunk_path(cid), encode(relief, pond))
+        save_ground(cid, ground_grid(dem))
         known[cid] = stats
         if i % 8 == 0 or i == len(todo):
             _write_manifest(area, known)

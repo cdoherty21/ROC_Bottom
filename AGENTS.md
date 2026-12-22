@@ -9,8 +9,15 @@ Owner rule: imperfections must be **found in real life**, never random. Read [do
 - `world_relief.py` (job kind `relief`; the game offers **Measure now**) measures pavement relief from Monroe County's spring 2017 LiDAR (1 ft model): dips, gutters, crowns, and where rain stands (priority-flood, each hollow drained to its lowest 12 m²).
 - Output is per chunk at 0.5 m under `ROOT/detail/relief/`, served by `/api/detail/relief`.
 - `relief3d.js` (pure part in `relief_core.mjs`) puts it in an atlas. `wet_reflect.addPuddles` uses it for shading and puddles, not on Low. The old noise puddles are gone.
-- Cracks, small potholes, heaved slabs and crumbling masonry are below the survey's resolution. They need street-level photos (Mapillary on the owner's machine, the owner's video or photos); do not invent them.
+- Cracks, small potholes, heaved slabs and crumbling masonry are below the survey's resolution. They need street-level photos; do not invent them.
 - Tests: `tests/test_relief.py`, `node tests/test_relief.mjs`.
+- **Cracks from Mapillary photos** (December 22): `world_defects.py` (job kind `defects`; the game offers **Find cracks now**; needs the saved token) lays posed Mapillary photos on the LiDAR ground at 2 cm.
+  - It masks with Mapillary's own segmentation (no cars, paint, kerbs, covers).
+  - It masks the capture car found from the photos themselves (`vehicle_mask`), because the segmentation calls shiny roofs road.
+  - A line needs two photos at least 2 m apart (parallax) and must show at full resolution in colour (`colour_check`: not faint, not a bluer shadow). Long straight lines and lines along the drive need a second capture. Newest capture wins.
+  - Output `ROOT/detail/defects/`, served by `/api/detail/defects`, drawn by `defects3d.js` (pure `defects_core.mjs`), not on Low. Credits: Mapillary contributors, CC BY-SA.
+  - Positions carry the capture's GPS error (1–3 m). Potholes and facades are not detected yet.
+  - Tests: `tests/test_defects.py`, `node tests/test_defects.mjs`. Validate on real photos with `ROC_KEEP_PHOTOS=1` and project lines back into them; a passing test is not a visual check.
 
 ## RealityScan building models (December 9, 2026)
 

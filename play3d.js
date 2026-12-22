@@ -23,6 +23,7 @@ import {loadProps, hasProp, placeProps as placeScanned} from '/props3d.js';
 import {plantTrees, leafLitter, litterTexture} from '/tree3d.js';
 import {addPuddles, updateReflection} from '/wet_reflect.js';
 import {attach as attachRelief, detach as detachRelief, RELIEF as STREET_RELIEF} from '/relief3d.js';
+import {build as buildDefects} from '/defects3d.js';
 import {loadHumanoid, humanoidReady, makeSkinned, ClipAnimator} from '/humanoid.js';
 import {loadCarKit} from '/car_kit.js';
 import {createMover, stepMover, knockDown} from '/locomotion.js';
@@ -749,7 +750,7 @@ function segmentDistance(x, y, p, q) {
   const dx = q[0] - p[0], dy = q[1] - p[1], L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / L2));
   return Math.hypot(x - p[0] - dx * t, y - p[1] - dy * t);
 }
-let world = null, stream = null, detail = null, detailSet = new Set(), reliefInfo = null;
+let world = null, stream = null, detail = null, detailSet = new Set(), reliefInfo = null, defectsInfo = null;
 
 async function detailFor(id) {
   const facades = await fetch('/api/facades?snapshot='+encodeURIComponent(world.id)+'&id='+encodeURIComponent(id)).then(r=>r.ok?r.json():[]).catch(()=>[]);
@@ -764,14 +765,16 @@ async function detailFor(id) {
       }catch{}
     }));
   }
-  if (!detailSet.has(id)) return {data: null, texture: null, game, reviewed};
+  // Cracks and joints found in Mapillary street photos (world_defects.py): not on Low.
+  const defects = !LOW && defectsInfo?.ready ? await fetch('/api/detail/defects?id=' + encodeURIComponent(id)).then(r => r.ok ? r.json() : null).catch(() => null) : null;
+  if (!detailSet.has(id)) return {data: null, texture: null, game, reviewed, defects};
   const [data, texture, relief] = await Promise.all([
     fetch('/api/detail/chunk?id=' + encodeURIComponent(id)).then(r => r.ok ? r.json() : null).catch(() => null),
     loader.loadAsync('/api/detail/ortho?id=' + encodeURIComponent(id)).catch(() => null),
     // Measured street relief (County LiDAR 2017): puddles and uneven shading, not on Low.
     !LOW && reliefInfo?.ready ? fetch('/api/detail/relief?id=' + encodeURIComponent(id)).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null) : null]);
   if (texture) { texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = anisotropy; texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping; }
-  return {data, texture, game, reviewed, relief};
+  return {data, texture, game, reviewed, relief, defects};
 }
 
 const trimMaterial = new THREE.MeshStandardMaterial({color:0xaaa599,roughness:.65});
@@ -1582,7 +1585,9 @@ function syncChunks() {
         for (const batch of d.game?.materials || []) batch.photo?.dispose();
         return;
       }
-      chunks.set(id, buildChunk(id, data.features, d, data.streets));
+      const built = buildChunk(id, data.features, d, data.streets);
+      chunks.set(id, built);
+      if (d.defects && built.group) built.defects = buildDefects(built.group, d.defects, (x, y) => walkGroundAt(x, y), V, built.disposables);
       if (d.relief) attachRelief(renderer, id, d.relief, other => { const [s, x, y] = other.split(':').map(Number); return Math.hypot((x + .5) * s - me.x, (y + .5) * s - me.y); });
       placeProps();
     }).catch(e => {
@@ -2041,7 +2046,7 @@ function loop(now) {
 async function start() {
   const d = await fetch('/api/snapshot').then(r => r.json());
   if (!d.world) { $('loading').innerHTML = '<h2>No world yet</h2><p>Build the county in ROC Studio first.</p><a href="/studio">Open ROC Studio</a>'; return; }
-  world = d.world; detail = d.detail; reliefInfo = d.relief || null;
+  world = d.world; detail = d.detail; reliefInfo = d.relief || null; defectsInfo = d.defects || null;
   detailSet = new Set(detail?.chunks || []);
   spawnPoint = d.spawn3d || world.spawn;
   if(REVIEW){
@@ -2055,10 +2060,11 @@ async function start() {
   if (!REVIEW && !qs.get('fresh')) SAVE = readSave(localStorage.getItem(SAVE_KEY), {x: spawnPoint[0], y: spawnPoint[1]});
   if (detail?.stats?.ground_median != null) fallbackGround = detail.stats.ground_median - detail.elev_ref;
   $('sources').textContent = detail
-    ? `Geometry © OpenStreetMap contributors (ODbL) · Heights & terrain: USGS 3DEP LiDAR ${detail.lidar.year} (public domain) · Aerial photos: ${detail.ortho.credit} (local reference copy) ${reliefInfo?.ready ? ` · Street relief and puddles: ${reliefInfo.source} (measured; repaving since 2017 not included)` : ''} · Facades and street markings are estimates · Powered by Poly Haven (CC0 materials)`
+    ? `Geometry © OpenStreetMap contributors (ODbL) · Heights & terrain: USGS 3DEP LiDAR ${detail.lidar.year} (public domain) · Aerial photos: ${detail.ortho.credit} (local reference copy) ${reliefInfo?.ready ? ` · Street relief and puddles: ${reliefInfo.source} (measured; repaving since 2017 not included)` : ''}${defectsInfo?.ready ? ` · Cracks: found in ${defectsInfo.source}` : ''} · Facades and street markings are estimates · Powered by Poly Haven (CC0 materials)`
     : 'Geometry © OpenStreetMap contributors (ODbL) · Download the city-centre 3D detail in ROC Studio for LiDAR heights, terrain and aerial photos · Facades are placeholders';
   if (!REVIEW && !detail) offerDetail();
   else if (!REVIEW && !LOW && !reliefInfo?.ready && qs.get('start') !== '0' && !localStorage.getItem('roc.skipRelief')) offerRelief();
+  else if (!REVIEW && !LOW && reliefInfo?.ready && defectsInfo && !defectsInfo.ready && !defectsInfo.chunks && qs.get('start') !== '0' && !localStorage.getItem('roc.skipDefects')) offerDefects();
   else if (!REVIEW && d.detail_target && detail.area !== d.detail_target.area && !localStorage.getItem('roc.skipArea.' + d.detail_target.area)) offerDetail(d.detail_target);
   fetch('/api/world-regions').then(r => r.ok ? r.json() : null).then(data => { if (data && window.RegionMap) {regionMap = new window.RegionMap(data);gps.map=regionMap;} else $('minimap').hidden = true; }).catch(() => { $('minimap').hidden = true; });
   await loadBuild(d);
@@ -2180,6 +2186,38 @@ function offerRelief() {
       if (j.state === 'failed') { $('rhProgress').textContent = 'Stopped: ' + (j.error || 'unknown error') + ' ' + (j.hint || ''); $('rhGo').disabled = false; return; }
       $('rhProgress').textContent = (j.phase || 'Starting') + (j.percent != null ? ' · ' + Number(j.percent).toFixed(0) + '%' : '') + (j.kind && j.kind !== 'relief' ? ' (waiting for another world job)' : '');
       setTimeout(poll, 1500);
+    };
+    poll();
+  };
+}
+function offerDefects() {
+  if (document.getElementById('defectsHint')) return;
+  const box = document.createElement('div'); box.id = 'defectsHint';
+  box.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147483000;max-width:600px;background:#182127f0;border:1px solid #40535e;border-radius:10px;padding:12px 16px;font:14px/1.45 system-ui,sans-serif;color:#e8eef0';
+  const token = defectsInfo?.token;
+  box.innerHTML = '<b style="color:#d1ed87">Cracks from real street photos are not found yet.</b> ROC Studio can look through Mapillary\'s street photos ' +
+    'of downtown (CC BY-SA) and draw only the cracks and slab joints that photos from two separate drives agree on. It downloads ' +
+    'each photo once, uses it and deletes it (a few GB over several hours; under 10 MB is kept).' +
+    (token ? '' : ' <b>Save your Mapillary token first</b> in ROC Studio → Settings → Mapillary.') +
+    '<div id="dhProgress" style="margin:6px 0;opacity:.85"></div>' +
+    (token ? '<button id="dhGo" style="font:inherit;font-weight:700;padding:6px 12px;border:0;border-radius:6px;background:#b3db7a;color:#17221a;cursor:pointer">Find cracks now</button> ' : '') +
+    '<button id="dhSkip" style="font:inherit;padding:6px 12px;border:0;border-radius:6px;background:#33424b;color:#e8eef0;cursor:pointer">Not now</button>';
+  document.body.appendChild(box);
+  $('dhSkip').onclick = () => { localStorage.setItem('roc.skipDefects', '1'); box.remove(); };
+  if (!token) return;
+  $('dhGo').onclick = async () => {
+    $('dhGo').disabled = true;
+    try {
+      const r = await fetch('/api/snapshot/defects', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
+      if (!r.ok && r.status !== 409) throw Error((await r.json().catch(() => ({}))).error || 'Could not start');
+    } catch (e) { $('dhProgress').textContent = e.message; $('dhGo').disabled = false; return; }
+    const poll = async () => {
+      const j = (await fetch('/api/job').then(r => r.json()).catch(() => ({}))).job || {};
+      if (j.kind === 'defects' && j.state === 'complete') { $('dhProgress').textContent = 'Done. Reloading…'; setTimeout(() => location.reload(), 800); return; }
+      if (j.state === 'failed') { $('dhProgress').textContent = 'Stopped: ' + (j.error || 'unknown error') + ' ' + (j.hint || ''); $('dhGo').disabled = false; return; }
+      $('dhProgress').textContent = (j.phase || 'Starting') + (j.percent != null ? ' · ' + Number(j.percent).toFixed(0) + '%' : '') +
+        (j.kind && j.kind !== 'defects' ? ' (waiting for another world job)' : ' · you can keep playing; it runs in the background');
+      setTimeout(poll, 3000);
     };
     poll();
   };
