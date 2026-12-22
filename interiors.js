@@ -45,7 +45,7 @@ export function canWalk(s,x,y) {
     !s.parts.some(([kind,l,b,h,t]) => kind!=='floor' && x>l-r && x<h+r && y>b-r && y<t+r);
 }
 
-export function interiors(T, world, renderer, canvas, inside, clear, ground, reset) {
+export function interiors(T, world, renderer, canvas, inside, clear, ground, reset, prepare = () => {}) {
   let suites=[], active=null, door=null, last=-Infinity, x,y,yaw,pitch;
   fetch('/api/interiors').then(r=>r.ok?r.json():[]).then(rows=>{suites=rows;}).catch(()=>{});
   const held=new Set(), camera=new T.PerspectiveCamera(74,1,.04,300);
@@ -73,10 +73,14 @@ export function interiors(T, world, renderer, canvas, inside, clear, ground, res
   function enter() {
     const s=door.s, room=new T.Scene();
     room.background=new T.Color(0xefe9da);
-    room.add(new T.HemisphereLight(0xfff6e5,0xc3cad5,2));
-    const sun=new T.DirectionalLight(0xfff4df,1.6);
-    sun.position.set(4,7,3);
-    room.add(sun);
+    // Use the ceiling fixture locations. Keep the light count bounded in deep suites.
+    const count=Math.max(1,Math.ceil((s.depth-2.5)/3.5));
+    const stride=Math.ceil(count/6);
+    // One diffuse return from the pale walls, scaled by fixture density.
+    const bounce=new T.LightProbe();
+    const reflected=Math.min(.9,count*6/(s.width*s.depth));
+    bounce.sh.coefficients[0].set(1,.90,.74).multiplyScalar(reflected/.886227);
+    room.add(bounce);
     for (const part of s.parts) {
       block(room,...part);
       const [kind,l,b,r,t]=part;
@@ -86,7 +90,14 @@ export function interiors(T, world, renderer, canvas, inside, clear, ground, res
     block(room,'seat',mid-.84,.15,mid+.84,s.depth-.17,0,.008);
     for (const edge of [mid-.8,mid+.76])
       block(room,'trim',edge,.15,edge+.04,s.depth-.17,.008,.01);
-    for (let z=1;z<s.depth-1.5;z+=3.5) {
+    for (let i=0;i<count;i++) {
+      const z=1+i*3.5;
+      if(i%stride===0){
+        const fixtures=Math.min(stride,count-i);
+        const lamp=new T.PointLight(0xfff3db,10*fixtures,12,2);
+        lamp.position.set(mid,3.08,-(z+.65+1.75*(fixtures-1)));
+        room.add(lamp);
+      }
       block(room,'leg',mid-.35,z,mid+.35,z+1.3,3.15,3.2);
       block(room,'light',mid-.31,z+.04,mid+.31,z+1.26,3.13,3.15);
     }
@@ -94,6 +105,7 @@ export function interiors(T, world, renderer, canvas, inside, clear, ground, res
     x=s.width/2; y=1.35; yaw=0; pitch=0;
     block(room,'door',x-1,0,x+1,.12,0,3.2);
     block(room,'trim',x-.72,.12,x-.65,.2,.86,1.25);
+    prepare(room);
     reset(); active={room,s,layer:canvas.style.zIndex}; canvas.style.zIndex='99998';
   }
   const atExit=()=>Math.hypot(x-active.s.width/2,y)<2.25;

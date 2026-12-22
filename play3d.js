@@ -1,3 +1,6 @@
+import {verticalFov} from '/optics.mjs';
+import {lens,grain} from '/lens.js';
+import {coat,air,coatScene,wear} from '/surface.js';
 import {interiors} from '/interiors.js';
 // ROC Bottom 3D street test: streamed county chunks + downtown LiDAR/aerial detail, third-person character.
 // World coordinates are metres east (x) / north (y) of the ROC origin; Three.js uses x east, y up, z south.
@@ -8,7 +11,7 @@ import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, paintMask, lookKey, 
 import {makeCrown, updateCrowns} from '/landmarks3d.js';
 import {RECON, listReconstructions, loadReconstructions} from '/recon3d.js';
 import {isHouse, planHouse, buildHouses, blockFamily, storeysFor, roofColourFrom} from '/houses3d.js';
-import {facadeLayout, mappedWall, streetEntrance, powersBands, powersTower, mappedColour, finishEvidence} from '/facade_layout.mjs';
+import {photoOpenings, photoStrips, facadeLayout, mappedWall, streetEntrance, powersBands, powersTower, bankEntrance, libertyWall, sibleyParts, sibleyWall, mappedColour, finishEvidence} from '/facade_layout.mjs';
 import {applyFacadeFx, disableFacadeFx, FX} from '/facade_fx.js';
 import {SharedWorld} from '/shared3d.js';
 import * as Water from '/water3d.js';
@@ -68,7 +71,7 @@ const renderer = new THREE.WebGLRenderer({canvas, antialias: !LOW, powerPreferen
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, QUALITY.pixelRatio));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.02;
 renderer.shadowMap.enabled = !LOW;
 renderer.shadowMap.autoUpdate = profileName==='Workstation';
 renderer.shadowMap.needsUpdate = true;
@@ -99,8 +102,8 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(viewDistance + 200, 48, 24),
       vec3 s = normalize(sunDir); float mu = max(dot(d, s), 0.), up = smoothstep(-.05, .1, s.y);
       // Glow around the sun (wide haze plus a tight halo) and the disc itself.
       col += sunCol * (pow(mu, 8.) * .18 + pow(mu, 64.) * .35) * up * (1. - night * .8) * (1. - cover * .6);
-      float disc = smoothstep(.99955, .9998, mu) * up * (1. - night) * (1. - smoothstep(.55, .9, cover));
-      col = mix(col, sunCol * 3., disc);
+      float disc = smoothstep(.999980, .999995, mu) * up * (1. - night) * (1. - smoothstep(.55, .9, cover));
+      col = mix(col, sunCol * 8., disc);
       // Stars at night (fixed to the sky, twinkling slightly), hidden by cloud.
       if (night > .01 && d.y > 0.) { vec2 g = d.xz / (d.y + .35) * 180.; float st = step(.9965, h(floor(g))) * (.6 + .4 * sin(time * 3. + h(floor(g) + 7.) * 40.));
         col += vec3(st) * night * smoothstep(0., .25, d.y) * (1. - cover); }
@@ -117,6 +120,8 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(viewDistance + 200, 48, 24),
         col = mix(col, cc, k * .92);
       }
       gl_FragColor = vec4(col, 1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
     }`}));
 sky.renderOrder = -1;
 // Ground underlay: a plain ground disc 40 m below the camera, drawn after the sky and before everything else,
@@ -128,26 +133,18 @@ underlay.renderOrder = -.5; underlay.frustumCulled = false; underlay.name = 'und
 const skyUniforms = () => { const u = sky.material.uniforms; u.time.value = performance.now() / 1000; u.sunDir.value.copy(SUN_DIR); u.night.value = NIGHT.value; u.sunCol.value.copy(sun.color); };
 scene.add(sky); scene.add(underlay);
 
-const ambientLight=new THREE.HemisphereLight(0xf2f3f0, 0x9b9383, 1.7); scene.add(ambientLight);
+const probe = new THREE.LightProbe(); scene.add(probe);
 const sun = new THREE.DirectionalLight(0xfff5e6, 2.2);
 const SUN_DIR = new THREE.Vector3(-0.45, 0.8, 0.4).normalize(); // afternoon sun from the south-west
 sun.castShadow = !LOW;
 if (!LOW) sun.shadow.mapSize.set(QUALITY.shadow, QUALITY.shadow);
 const sc = sun.shadow.camera;
 sc.left = sc.bottom = -QUALITY.shadowSpan; sc.right = sc.top = QUALITY.shadowSpan; sc.near = 1; sc.far = 900;
-sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.12; sun.shadow.radius = 3; // wider PCF filter: soft edges instead of stepped texels
+sun.shadow.bias = -.000085; sun.shadow.normalBias = .042; sun.shadow.radius = 1.55;
 scene.add(sun, sun.target);
 
-// Post-processing (not on Low): bloom so lamps, windows and signs glow, then a film grade (warm
-// highlights, cool shadows, gentle vignette) toward the art references. Bloom grows after dark.
-let composer = null, bloom = null, ao = null;
-const GRADE = {uniforms: {tDiffuse: {value: null}, amount: {value: 1}}, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float amount; varying vec2 vUv;
-  void main(){ vec4 c = texture2D(tDiffuse, vUv); vec3 col = c.rgb; float l = dot(col, vec3(.299, .587, .114));
-    vec3 graded = col + amount * (mix(vec3(-.012, .0, .03), vec3(.045, .018, -.03), smoothstep(.15, .85, l)));
-    graded = mix(vec3(l), graded, 1. + .12 * amount); graded = (graded - .5) * (1. + .06 * amount) + .5;
-    vec2 d = vUv - .5; graded *= 1. - amount * .32 * smoothstep(.25, .85, dot(d, d) * 2.2);
-    gl_FragColor = vec4(clamp(graded, 0., 1.), c.a); }`};
+// Keep radiance linear through bloom and the optical pass. Transform once.
+let composer=null, bloom=null, ao=null, optics=null, streetMM=38;
 function setupPost() {
   if (LOW || composer) return;
   const w = canvas.clientWidth || 1280, h = canvas.clientHeight || 720;
@@ -160,9 +157,9 @@ function setupPost() {
   try {
     ao = new GTAOPass(scene, camera, w / 2, h / 2);
     const aoSize = ao.setSize.bind(ao); ao.setSize = (sw, sh) => aoSize(Math.max(1, sw / 2), Math.max(1, sh / 2)); // half resolution: soft AO at a quarter of the cost
-    ao.updateGtaoMaterial({radius: 1.6, distanceExponent: 1.4, thickness: 1.5, scale: 1, samples: 12});
-    ao.updatePdMaterial({lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12});
-    ao.blendIntensity = .85; composer.addPass(ao);
+    ao.updateGtaoMaterial({radius: .72, distanceExponent: 1.65, thickness: .32, scale: 1, samples: 12});
+    ao.updatePdMaterial({lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 3, rings: 2, samples: 12});
+    ao.blendIntensity = .66; composer.addPass(ao);
     // GTAO draws its normal/depth pass without alpha testing, so leaf cards, glow pools and water would
     // occlude as solid squares: leave cut-out and transparent things out of that pass.
     ao._overrideVisibility = function () {
@@ -170,13 +167,29 @@ function setupPost() {
       this.scene.traverse(o => { if (o.visible && (o.isPoints || o.isLine || o.isLine2 || o.isSprite || o.material?.alphaTest > 0 || o.material?.transparent)) { o.visible = false; cache.push(o); } });
     };
   } catch (e) { console.warn('Ambient occlusion unavailable', e); ao = null; }
-  bloom = new UnrealBloomPass(new THREE.Vector2(w, h), .25, .5, .92); composer.addPass(bloom);
-  composer.addPass(new OutputPass()); composer.addPass(new ShaderPass(GRADE));
-  composer.addPass(new SMAAPass()); // the composer bypasses the canvas MSAA: smooth edges again
+  bloom = new UnrealBloomPass(new THREE.Vector2(w, h), .07, .38, 1.12); composer.addPass(bloom);
+  if(ao?.depthTexture){
+    optics=new ShaderPass(lens);
+    optics.uniforms.zBuffer.value=ao.depthTexture;
+    composer.addPass(optics);
+  }
+  composer.addPass(new OutputPass());
+  composer.addPass(new SMAAPass());
+  composer.addPass(new ShaderPass(grain));
   resize();
 }
 let REFLECT_ON = true;
-function present() { updateCrowns(WEATHER ? (WEATHER.targetNight ?? NIGHT.value) : 0); LITTER.visible = (WEATHER?.season || 'fall') === 'fall'; if (!LOW && me.ready) updateReflection(renderer, scene, camera, groundAt(me.x, me.y), REFLECT_ON); if (composer) { if (bloom) bloom.strength = .18 + .55 * (WEATHER ? NIGHT.value : 0); composer.render(); } else renderer.render(scene, camera); }
+function present() {
+  coatScene(scene,LOW);
+  if (optics) {
+    const u=optics.uniforms;
+    u.hasDepth.value=ao.enabled;
+    u.pixel.value.set(1/canvas.width,1/canvas.height);
+    u.cameraRange.value.set(camera.near,camera.far);
+    u.focal.value=18/(camera.aspect*Math.tan(camera.fov*Math.PI/360));
+    u.aperture.value=5.6-2.8*NIGHT.value;
+  }
+  updateCrowns(WEATHER ? (WEATHER.targetNight ?? NIGHT.value) : 0); LITTER.visible = (WEATHER?.season || 'fall') === 'fall'; if (!LOW && me.ready) updateReflection(renderer, scene, camera, groundAt(me.x, me.y), REFLECT_ON); if (composer) { if (bloom) bloom.strength = .055 + .055 * NIGHT.value; composer.render(); } else renderer.render(scene, camera); }
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   renderer.setSize(w, h, false);
@@ -370,17 +383,18 @@ function lawnMaterial(features, trees, x0, y0, size, disposables) {
   const material = GROUND_PLAIN.clone();
   material.color = GROUND_PLAIN.color; // share seasonal snow tint
   material.map = map;
+  coat(material,"grass",LOW);
   disposables.push(material, map);
   return material;
 }
 
 function pavementTexture(base, seed) {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const c = document.createElement('canvas'); c.width = c.height = 512;
   const g = c.getContext('2d'), r = rng(seed);
-  g.fillStyle = base; g.fillRect(0,0,128,128);
-  for (let i=0;i<6500;i++) {
-    g.fillStyle = r() < .5 ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.16)';
-    g.fillRect(r()*128,r()*128,1+r()*1.5,1+r()*1.5);
+  g.fillStyle = base; g.fillRect(0,0,512,512);
+  for (let i=0;i<96000;i++) {
+    g.fillStyle = r() < .5 ? 'rgba(255,255,255,.085)' : 'rgba(0,0,0,.12)';
+    g.fillRect(r()*512,r()*512,1+r()*1.5,1+r()*1.5);
   }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy;
@@ -452,6 +466,11 @@ function foliageTexture() {
   texture.anisotropy=anisotropy;return texture;
 }
 const LAMP_SPACING = 32, LAMP_METAL = new THREE.MeshStandardMaterial({color: 0x17191b, roughness: .45, metalness: .6});
+const footingGeo = new THREE.CylinderGeometry(.20,.25,.12,12);
+const footingMat = new THREE.MeshStandardMaterial({color:0x888479,roughness:.86});
+const jointMat = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.82,side:THREE.DoubleSide});
+const contactMat = new THREE.MeshBasicMaterial({vertexColors:true, transparent:true,
+  depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
 const lampPoleGeo = new THREE.CylinderGeometry(.06, .11, 4.6, 8); lampPoleGeo.translate(0, 2.3, 0);
 const lampHeadGeo = new THREE.CylinderGeometry(.22, .12, .55, 8); lampHeadGeo.translate(0, 4.85, 0);
 // Recessed lobbies (a look's base.recess): white soffit, paving and tapered square columns at the old wall line.
@@ -576,6 +595,7 @@ class Builder { // accumulates non-indexed triangles with normals, uvs and colou
   constructor() { this.p = []; this.n = []; this.uv = []; this.c = []; }
   tri(a, b, c, na, uva, uvb, uvc, col) {
     this.p.push(...a, ...b, ...c); this.n.push(...na, ...na, ...na); this.uv.push(...uva, ...uvb, ...uvc);
+    if (this.datum) { this.edge ??= []; for (const v of [a,b,c]) this.edge.push(v[1]-this.datum[0],this.datum[1]-v[1]); }
     if (col) this.c.push(col.r, col.g, col.b, col.r, col.g, col.b, col.r, col.g, col.b);
   }
   triN(a, b, c, na, nb, nc, uva, uvb, uvc) { // per-vertex normals (smooth-shaded curves)
@@ -587,6 +607,7 @@ class Builder { // accumulates non-indexed triangles with normals, uvs and colou
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
+    if (this.edge?.length === this.p.length/1.5) g.setAttribute('rocEdge',new THREE.Float32BufferAttribute(this.edge,2));
     if (this.c.length) g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     g.computeBoundingSphere();
     return g;
@@ -685,13 +706,42 @@ async function loadUrbanLighting(){
     const generator=new THREE.PMREMGenerator(renderer);
     const environment=generator.fromEquirectangular(source);
     scene.environment=environment.texture;
-    scene.environmentIntensity=.75;ambientLight.intensity=.8;sun.intensity=1.7;
+    scene.environmentIntensity=0;
+    WEATHER?.apply(); // Re-meter even when the clock is frozen.
     source.dispose();generator.dispose();environmentReady=true;
   }catch(error){console.warn('Local lighting environment unavailable',error);}
 }
 // Photo looks: a rectified, seamless street-level photo patch (local only, see tools/roc_video_facades.py)
 // replaces the painted fallback of a look when the tile exists. Approximate, not a verified facade.
 let photoLooks = 0;
+const sibleyMaterials = new Map();
+const libertyMaterials = new Map(), libertyGlass = new Map();
+async function loadLibertyPhotos() {
+  await Promise.all(['triangle','point','bank','door','franklin','end','pier'].map(async name => {
+    try {
+      const map = await loader.loadAsync('/api/facade/tile?name=lp25_'+name);
+      map.colorSpace=THREE.SRGBColorSpace;
+      map.anisotropy=anisotropy;
+      if (name==='triangle' || name==='pier') map.wrapS=THREE.RepeatWrapping;
+      const glass=new THREE.MeshStandardMaterial({map,roughness:.19,side:THREE.DoubleSide});
+      coat(glass,'glazing',LOW);
+      libertyGlass.set(name,glass);
+      libertyMaterials.set(name,new THREE.MeshStandardMaterial({map,roughness:.85,side:THREE.DoubleSide}));
+    } catch { /* No local texture for this plane. */ }
+  }));
+  if (libertyMaterials.size) $('sources').textContent += ' · Adapted photos by Lanka6359 / Mapillary, April 2025, CC BY-SA 4.0. Sources in lp25_credits.json.';
+}
+async function loadSibley() {
+  await Promise.all(['east','main','clinton','south'].map(async side => {
+    try {
+      const map = await loader.loadAsync('/api/facade/tile?name=sibley_2026_' + side);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.anisotropy = anisotropy;
+      if (side === 'main' || side === 'clinton') map.wrapS = THREE.RepeatWrapping;
+      sibleyMaterials.set(side, new THREE.MeshStandardMaterial({map, roughness:.86, side:THREE.DoubleSide}));
+    } catch { /* Optional local pack. Retain the installed video or painted look. */ }
+  }));
+}
 async function loadPhotoLooks() {
   await Promise.all(Object.entries(LOOKS).filter(([, l]) => l.photo).map(async ([k, l]) => {
     try {
@@ -878,6 +928,33 @@ function buildChunk(id, features, d, streets) {
     const a=H[k],b=H[k+step],c=H[k+step*n],d=H[k+step*n+step];
     return u>=v ? a+(b-a)*u+(d-b)*v : a+(d-c)*u+(c-a)*v;
   };
+  // Batch edge attenuation separately from the opaque curb. World coordinates
+  // stay fixed through camera movement. Only place detail on a known support.
+  const contacts=new Builder(), joints=new Builder();
+  function seam(p,q,nx,ny,width,lift,opacity) {
+    const at=(pt,d)=>{const x=pt[0]+nx*d,y=pt[1]+ny*d;return V(x,y,meshHeight(x,y)+lift+.006);};
+    const a=at(p,0), b=at(q,0), c=at(q,width), d=at(p,width), uv=[0,0];
+    contacts.tri(a,b,c,up,uv,uv,uv);
+    contacts.tri(a,c,d,up,uv,uv,uv);
+    for(const alpha of [opacity,opacity,0,opacity,0,0])(contacts.alpha??=[]).push(.009,.008,.007,alpha);
+    if(LOW)return;
+    // Estimated seam vegetation and dry leaf fragments, no collision or survey data.
+    const seed=hash(p[0].toFixed(2)+','+p[1].toFixed(2))>>>0;
+    if(seed%17)return;
+    const [x,h,z]=at(p,.038);
+    const blade=new THREE.Color(seed%3?0x626431:0x998149);
+    for(let i=0;i<5;i++){
+      const t=i*2.4+seed%6, u=Math.cos(t), v=Math.sin(t);
+      joints.tri([x-.012*v,h-.012,z+.012*u],[x+.012*v,h-.012,z-.012*u],
+        [x+.052*u,h+.042+.013*((seed>>i)&7),z+.052*v],up,uv,uv,uv,blade);
+    }
+    const leaf=new THREE.Color(seed%2?0x815535:0x997449);
+    for(let i=1;i<=3;i++){
+      const [X,H,Z]=at(p,width*i*.25);
+      joints.tri([X,H,Z],[X+.044*nx,H+.009,Z-.044*ny],[X+.058*ny,H,Z+.058*nx],up,uv,uv,uv,leaf);
+    }
+  }
+  const paved=(streets||[]).filter(s=>s.kind==='sidewalk');
   const strip = (builder, ax,ay,bx,by,nx,ny,lo,hi,lift) => {
     const polygon=clipRing([[ax+nx*hi,ay+ny*hi],[ax+nx*lo,ay+ny*lo],[bx+nx*lo,by+ny*lo],[bx+nx*hi,by+ny*hi]],x0,y0,x1,y1);
     if (polygon.length<3) return;
@@ -957,6 +1034,7 @@ function buildChunk(id, features, d, streets) {
           const nrm=k=>[ix*pn[k][0],pn[k][1],-iy*pn[k][0]];
           for(let j=0;j<n;j++){
             const p=[a[0]+dx*j/n,a[1]+dy*j/n],q=[a[0]+dx*(j+1)/n,a[1]+dy*(j+1)/n],ph=meshHeight(...p),qh=meshHeight(...q);
+            if(roadside)seam(p,q,-ix,-iy,.22,.16,.39);
             const at=(pt,h,k)=>V(pt[0]+ix*prof[k][0],pt[1]+iy*prof[k][0],h+prof[k][1]), u0=j*len/n, u1=(j+1)*len/n;
             for(let k=1;k<prof.length;k++){
               const A=at(p,ph,k-1),B=at(q,qh,k-1),C=at(q,qh,k),D=at(p,ph,k),v0=prof[k-1][2],v1=prof[k][2];
@@ -1096,7 +1174,10 @@ function buildChunk(id, features, d, streets) {
     const m = new THREE.Matrix4();
     lamps.forEach(([x, y], i) => { m.makeTranslation(x, meshHeight(x, y) + .28, -y); poles.setMatrixAt(i, m); heads.setMatrixAt(i, m); });
     poles.castShadow = heads.castShadow = true; poles.computeBoundingSphere(); heads.computeBoundingSphere();
-    group.add(poles, heads);
+    const feet=new THREE.InstancedMesh(footingGeo,footingMat,lamps.length);
+    feet.instanceMatrix.copy(poles.instanceMatrix);
+    feet.receiveShadow=true;
+    group.add(poles, heads, feet);
     const glow = lampGlow(lamps.map(([x, y]) => ({x, y, ground: meshHeight(x, y) + .28, head: 4.7})), {low: LOW});
     group.add(glow.group); disposables.push(...glow.disposables);
   }
@@ -1130,6 +1211,7 @@ function buildChunk(id, features, d, streets) {
   Water.register(id, hydro);
   // Buildings: walls owned by the chunk containing each edge midpoint; roofs clipped to the chunk square.
   const swatchRoofs = new Builder(), painted = new Map();
+  const libertyBatches = new Map(), sibleyBatches = new Map();
   const walls = Object.fromEntries(STYLES.map(s => [s, new Builder()])), roofs = new Builder(), colliders = [...parkedSolid];
   const soffits = new Builder(), lobbyFloors = new Builder(), columns = [], parapets = new Builder(), units = [];
   let handMatched = 0;
@@ -1141,6 +1223,63 @@ function buildChunk(id, features, d, streets) {
   const TRIM = {brick: 0xd6ccba, stone: 0xe4d9c2, concrete: 0xc9c4b8, house: 0xf3f0e8};
   const addBox = (ax, ay, dx, dy, ox, oy, t, z, w, h, dep, color) => { // t: metres along the wall, z: height, dep: out of the wall
     relief.push({x: ax + dx * t + ox * dep / 2, y: ay + dy * t + oy * dep / 2, z, w, h, dep, rot: Math.atan2(dy, dx), color}); };
+  // Cut out the photo plane, wrap each reveal and set the original pixels
+  // behind the opening. All frames share the chunk's instanced relief draw.
+  const glassBatches=new Map();
+  function recessedPhoto(name,wall,p,q,lo,hi,u0,u1,v0,v1,nrm){
+    const holes=photoOpenings(name,u0,u1,v0,v1);
+    if(!holes.length)return false;
+    const len=Math.hypot(q[0]-p[0],q[1]-p[1]), dx=(q[0]-p[0])/len, dy=(q[1]-p[1])/len;
+    const along=u=>len*(u-u0)/(u1-u0), height=v=>lo+(hi-lo)*(v-v0)/(v1-v0);
+    const xyz=(u,v,d)=>V(p[0]+dx*along(u)-dy*d,p[1]+dy*along(u)+dx*d,height(v));
+    const quad=(mesh,a,b,c,d,normal,A,B,C,D)=>{
+      mesh.tri(a,b,c,normal,A,B,C);
+      mesh.tri(a,c,d,normal,A,C,D);
+    };
+    const plane=(mesh,l,r,b,t,d)=>quad(mesh,xyz(l,b,d),xyz(r,b,d),xyz(r,t,d),xyz(l,t,d),
+      nrm,[l,b],[r,b],[r,t],[l,t]);
+    for(const strip of photoStrips(holes,u0,u1,v0,v1))plane(wall,...strip,0);
+    if(!glassBatches.has(name))glassBatches.set(name,new Builder());
+    const pane=glassBatches.get(name);
+    for(const {l,r,b,t,d,n,m,finish} of holes){
+      plane(pane,l,r,b,t,d);
+      const x=along(l), z=height(b), w=along(r)-x, h=height(t)-z;
+      const frame=(s,y,width,high,depth,out,color)=>addBox(p[0]+dy*out,p[1]-dx*out,
+        dx,dy,dy,-dx,x+s,z+y,width,high,depth,color);
+      const sash=finish==='sash',entry=finish==='entry';
+      const color=sash?0xd2c8af:finish==='iron'?0x56605d:0x362820;
+      // Solid jambs, head and sill close all four exposed sides of the cut.
+      const stone=entry?0x977f67:sash?0x8b7560:0x61534a;
+      for(const s of [-.016,w+.016])frame(s,h/2,.032,h,d+.01,-d,stone);
+      for(const y of [-.016,h+.016])frame(w/2,y,w,.032,d+.01,-d,stone);
+      if(entry){
+        const bronze=0x513926,brass=0xb49157;
+        const side=.19*w, head=.62*h;
+        for(const s of [.03,side,w/2,w-side,w-.03])frame(s,head/2,.073,head,.095,-d,bronze);
+        for(const y of [.09,head,h-.05])frame(w/2,y,w,.105,.115,-d,bronze);
+        for(const s of [w*.345,w*.655]){
+          frame(s,.26,w*.29,.40,.074,-d,0x3e2c20);
+          frame(s,head*.78,w*.30,.058,.09,-d,bronze);
+        }
+        for(const sign of [-1,1]){
+          const s=w/2+sign*.117;
+          frame(s,1.1,.034,.47,.033,.151-d,brass);
+          for(const y of [.89,1.31])frame(s,y,.038,.034,.10,.07-d,brass);
+        }
+        for(let i=1;i<6;i++)frame(i*w/6,(head+h)/2,.034,h-head,.06,-d,bronze);
+        frame(w/2,.018,w,.045,d+.15,-d,0x968978);
+        frame(w/2,h+.05,w+.20,.11,.21,0,0xc9b396);
+      }else{
+        for(let i=0;i<=n;i++){
+          const edge=i===0||i===n;
+          frame(w*i/n,h/2,edge ? .062 : .027,h,edge ? .085 : .046,-d,color);
+        }
+        for(let i=0;i<=m;i++)frame(w/2,h*i/m,w,(i===0||i===m) ? .065 : .036,.056,-d,color);
+        frame(w/2,-.045,w+.13,.094,.13,.002,sash?0xcaba9d:0x796c60);
+      }
+    }
+    return true;
+  }
   const roadSegs = dress || features.some(f => f.tags?.building === 'apartments') ? features.filter(f => f.kind === 'road' && !['footway', 'path', 'steps', 'cycleway', 'track', 'service', 'pedestrian'].includes(f.tags?.highway))
     .flatMap(f => f.points.slice(1).map((p, i) => [f.points[i], p])) : [];
   const nearStreet = (x, y) => roadSegs.some(([[ax, ay], [bx, by]]) => { const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)); return Math.hypot(ax + dx * t - x, ay + dy * t - y) < 10; });
@@ -1183,8 +1322,19 @@ function buildChunk(id, features, d, streets) {
     if (look) handMatched++;
     const baseStyle = styleFor(f, height), col = tint(f);
     const mappedPaint = !look && !exported && wallColour(f);
+    const lpKey = !exported && look && BUILDINGS[lookKey(f)] === look ? lookKey(f) : null;
+    if (lpKey === 'osm-way-555398506' && !mass) fullRings[0] = bankEntrance(fullRings[0]);
+    const sibley = baseStyle === 'sibley_tower' && lookKey(f) === 'osm-way-108356292' && !exported;
+    const estimatedParts = sibley && !mass && fix == null && sibleyParts(fullRings,base,height);
+    if (estimatedParts) {
+      const clock = SHARED?.items?.find(it => it.p.id === 'lp.sibley-clock-tower');
+      if (clock) {
+        clock.p.roof_z = estimatedParts[0].top;
+        if (clock.obj) clock.obj.position.y = clock.p.roof_z;
+      }
+    }
     const parts = mass && fix == null ? mass.tiers.flatMap((t, k) => t.polygons.map((p, i) => ({rs: orientRings(p), lo: k ? t.lows?.[i] ?? mass.tiers[k - 1].top : null, top: t.top, k})))
-      : [{rs: fullRings, lo: null, top: base + height}];
+      : estimatedParts || [{rs: fullRings, lo: null, top: base + height}];
     for (const part of parts) {
     const rs = part.rs, top = part.top, bottom = part.lo ?? base - 4; // walls continue below grade so slopes never show a gap
     const tiers = LOOKS[baseStyle]?.tiers, style = tiers ? tiers[Math.min(part.k ?? 0, tiers.length - 1)] : baseStyle; // per-tier look
@@ -1197,7 +1347,7 @@ function buildChunk(id, features, d, streets) {
       ...(crown < top ? [[cap.style, crown, top, crown]] : [])];
     // Where a taller tier continues the same wall upward, there is no roof edge: no cornice band.
     const plainBands = crown < top ? [...bands.slice(0, -1).map(b => b[2] === crown ? [b[0], b[1], top, b[3]] : b)] : bands;
-    const higherParts = mass ? parts.filter(q => q.top > top + .5) : [], higher = higherParts.map(q => q.rs[0]);
+    const higherParts = mass || estimatedParts ? parts.filter(q => q.top > top + .5) : [], higher = higherParts.map(q => q.rs[0]);
     // A lower-tier wall directly under a taller tier's wall (the tower rising straight from the street)
     // wears the taller tier's look all the way down, as on the real building; no cornice in between.
     // LiDAR tier outlines sit up to a few metres inside the base outline (cornices, 1 m cells), so the test is:
@@ -1247,7 +1397,20 @@ function buildChunk(id, features, d, streets) {
           const nrm = [(b[1] - a[1]) / L, 0, (b[0] - a[0]) / L];
           const covered = higher.length && higher.some(h => insideRing(mx - (b0[1] - a0[1]) / L * .6, my + (b0[0] - a0[0]) / L * .6, h));
           const rise = riseStyle(mx, my, (b0[0] - a0[0]) / L, (b0[1] - a0[1]) / L);
-          const edgeBands = powers ? powersBands(bottom, base, top) : rise ? plainBands.map(b => b[0] === style ? [rise, b[1], b[2], b[3]] : b) : covered ? plainBands : bands;
+          if(!covered && part.lo==null && paved.length && L>1) {
+            const start=inner?inner[i]:a, end=inner?inner[(i+1)%r.length]:b;
+            const n=Math.ceil(L/2), point=j=>start.map((v,k)=>v+(end[k]-v)*j/n);
+            for(let j=0;j<n;j++){
+              const [x,y]=point(j+.5);
+              if(paved.some(sf=>insideSurface(x-x0+.12*nrm[0],y-y0-.12*nrm[2],sf.rings)))
+                seam(point(j),point(j+1),nrm[0],-nrm[2],.32,.28,.52);
+            }
+          }
+          const lp = lpKey && part.lo == null && libertyWall(lpKey,a0,b0);
+          const textured = lp && libertyMaterials.has(lp.name);
+          const registration = sibley && sibleyWall(a,b);
+          // A continuous photo may span several painted storeys. Split only the fallback.
+          const edgeBands = textured && !recess ? [[style,bottom,top,base]] : powers ? powersBands(bottom, base, top) : rise ? plainBands.map(b => b[0] === style ? [rise, b[1], b[2], b[3]] : b) : covered ? plainBands : bands;
           for (const [s, lo, hi, o, rows] of edgeBands) {
             if (hi - lo < 0.01) continue;
             const [bw, bh] = BAY[s];
@@ -1256,18 +1419,52 @@ function buildChunk(id, features, d, streets) {
               ? facadeLayout(L, hi - Math.max(lo, o), bw / TILE, bh / TILE, TILE, hash(f.id) + i) : null;
             const per = GENERIC.has(s) ? TILE : 1;
             const rbw = fit?.bay ?? bw / per, rbh = rows ? (hi - o) / rows : (fit?.storey ?? bh / per);
-            const u0 = fit?.u0 ?? run / bw, u1 = fit?.u1 ?? (run + L) / bw;
+            let u0 = fit?.u0 ?? run / bw, u1 = fit?.u1 ?? (run + L) / bw;
             const origin = fit ? Math.max(lo, o) : o;
             const repeatH = fit ? rbh * TILE : bh;
-            const v0 = (lo - origin) / repeatH, v1 = (hi - origin) / repeatH;
+            let v0 = (lo - origin) / repeatH, v1 = (hi - origin) / repeatH;
             const [p, q] = recess && s === ground.style ? [inner[i], inner[(i + 1) % r.length]] : [a, b];
             let wall = walls[s];
+            if (textured && s !== 'lobby') {
+              if (!libertyBatches.has(lp.name)) libertyBatches.set(lp.name,new Builder());
+              wall = libertyBatches.get(lp.name);
+              const start = recess ? split : base;
+              u0=lp.from; u1=lp.to;
+              v0=(lo-start)/(top-start); v1=(hi-start)/(top-start);
+            }
+            if (registration && (s === 'sibley_tower' || s === 'sibley_store')) {
+              const {side,start,end,bays} = registration;
+              const towerFace = side === 'east' || side === 'south';
+              const low = base + 4.2, high = (towerFace ? base + height : top) - 1.6;
+              if (high > low && (towerFace || part.lo == null)) {
+                if (sibleyMaterials.has(side)) {
+                  if (!sibleyBatches.has(side)) sibleyBatches.set(side,new Builder());
+                  wall = sibleyBatches.get(side);
+                  u0 = start * (towerFace ? 1 : bays); u1 = end * (towerFace ? 1 : bays);
+                  v0 = (lo-low)/(high-low); v1 = (hi-low)/(high-low);
+                }
+                const dx=(b[0]-a[0])/L, dy=(b[1]-a[1])/L;
+                const trim = (pos,z,w,h,dep,color) => addBox(a[0],a[1],dx,dy,dy,-dx,pos,z,w,h,dep,color);
+                for (let j=Math.ceil(start*bays-.00001);j<end*bays-.00001;j++) {
+                  trim((j/bays-start)*L/(end-start),(lo+hi)/2,.23,hi-lo,.14,towerFace?0x84472e:0xa37d63);
+                }
+                if (Math.abs(hi-high)<.1) {
+                  trim(L/2,hi,L,.18,.42,0x594639);
+                  trim(L/2,hi+.18,L,.18,.57,0xb79474);
+                }
+                if (Math.abs(lo-low)<.1) trim(L/2,lo,L,.24,.33,0xd3c8b9);
+              }
+            }
             if (mappedPaint && GENERIC.has(s)) {
               if (!painted.has(s)) painted.set(s, new Builder());
               wall = painted.get(s);
             }
-            wall.tri(V(p[0], p[1], lo), V(q[0], q[1], lo), V(q[0], q[1], hi), nrm, [u0, v0], [u1, v0], [u1, v1], col);
-            wall.tri(V(p[0], p[1], lo), V(q[0], q[1], hi), V(p[0], p[1], hi), nrm, [u0, v0], [u1, v1], [u0, v1], col);
+            wall.datum=[base,top];
+            if (!(textured && wall===libertyBatches.get(lp.name) &&
+                recessedPhoto(lp.name,wall,p,q,lo,hi,u0,u1,v0,v1,nrm))) {
+              wall.tri(V(p[0], p[1], lo), V(q[0], q[1], lo), V(q[0], q[1], hi), nrm, [u0, v0], [u1, v0], [u1, v1], col);
+              wall.tri(V(p[0], p[1], lo), V(q[0], q[1], hi), V(p[0], p[1], hi), nrm, [u0, v0], [u1, v1], [u0, v1], col);
+            }
             if (powers && L > 1) {
               const dx = (b[0] - a[0]) / L, dy = (b[1] - a[1]) / L;
               const part = (pos,z,w,h,depth,color) => addBox(a[0],a[1],dx,dy,dy,-dx,pos,z,w,h,depth,color);
@@ -1285,7 +1482,7 @@ function buildChunk(id, features, d, streets) {
                 }
               }
             }
-            const rects = !powers && !LOW && d.data && fit?.columns !== 0 && !exported && !covered && L > 2.5 && hi - lo > rbh * .9 ? windowRects(s) : [];
+            const rects = !textured && !powers && !LOW && d.data && fit?.columns !== 0 && !exported && !covered && L > 2.5 && hi - lo > rbh * .9 ? windowRects(s) : [];
             if (rects.length && rects.length <= 48) {
               const dx = (b[0] - a[0]) / L, dy = (b[1] - a[1]) / L, ox = dy, oy = -dx, trim = TRIM[s] ?? 0xdcd3c2;
               const f0 = Math.ceil((lo - origin) / rbh - .001), f1 = Math.floor((hi - origin) / rbh + .001);
@@ -1339,7 +1536,31 @@ function buildChunk(id, features, d, streets) {
               }
             }
           }
-          if (dress && !powers && !apartment && !exported && !/^(sibley|temple|brewery|lobby)/.test(look || '') && part.lo == null && !recess && L > 4.5) {
+          if (lp && top>base+6) {
+            const dx=(b[0]-a[0])/L, dy=(b[1]-a[1])/L;
+            const trim=(pos,z,w,h,depth,color)=>addBox(a[0],a[1],dx,dy,dy,-dx,pos,z,w,h,depth,color);
+            if (lp.name==='triangle' || lp.name==='point') {
+              const H=top-base;
+              trim(L/2,base+.415*H,L+.08,.31,.32,0xb6a086);
+              trim(L/2,top-.43,L+.23,.25,.48,0x46382e);
+              trim(L/2,top-.12,L+.35,.19,.63,0x826851);
+              for(let k=.24;k<L;k+=.48)trim(k,top-.55,.19,.18,.34,0x94755a);
+              const bays=Math.round(lp.to-lp.from);
+              for(let j=0;j<bays;j++){
+                trim((j+.5)*L/bays,base+.205*H,L/bays-.12,.13,.14,0xa48c72);
+                trim(j*L/bays+.16,base+.207*H,.32,.414*H,.17,0xa38d72);
+              }
+            } else if (lp.name==='end' || lp.name==='pier') {
+              trim(L/2,split,L,.28,.28,0x493e43);
+            } else {
+              trim(L/2,top-.18,L+.16,.23,.41,0xddd1be);
+              if (lp.name==='door') {
+                for (const side of [.12,.88])trim(L*side,base+(top-base)*.27,.32,(top-base)*.54,.35,0xc2aa8c);
+                trim(L/2,base+(top-base)*.53,L*.85,.2,.64,0x493931);
+              }
+            }
+          }
+          if (dress && !textured && !powers && !apartment && !exported && !/^(sibley|temple|brewery|lobby)/.test(look || '') && part.lo == null && !recess && L > 4.5) {
             const ox2 = (b0[1] - a0[1]) / L, oy2 = -(b0[0] - a0[0]) / L, g0 = Math.max(base, groundAt(mx, my));
             if (nearStreet(mx + ox2 * 3, my + oy2 * 3)) {
               const glassy = /glass|lobby/.test(style), brickish = /brick/.test(style);
@@ -1433,10 +1654,19 @@ function buildChunk(id, features, d, streets) {
     for (const p of plans) colliders.push({f: byId.get(p.id), rings: [p.ring], box: bbox(p.ring), top: p.eave + p.rise, base: p.base});
   }
   for (const [style, batch] of painted) add(batch.geometry(), paintedWall(style), !LOW, true);
+  for (const [name,batch] of glassBatches) add(batch.geometry(),libertyGlass.get(name),false,true);
+  for (const [name,batch] of libertyBatches) add(batch.geometry(),libertyMaterials.get(name),!LOW,true);
+  for (const [side,batch] of sibleyBatches) add(batch.geometry(),sibleyMaterials.get(side),!LOW,true);
   add(swatchRoofs.geometry(), ROOF_SWATCH, true, true);
   for (const s of STYLES) add(walls[s].geometry(), FACADE[s], !LOW, true);
   add(soffits.geometry(), SOFFIT, true, true); add(lobbyFloors.geometry(), LOBBY_FLOOR, false, true);
   add(parapets.geometry(), PARAPET, !LOW, true);
+  const contactGeo=contacts.geometry();
+  if(contactGeo){
+    contactGeo.setAttribute('color',new THREE.Float32BufferAttribute(contacts.alpha,4));
+    add(contactGeo,contactMat,false,false);
+  }
+  add(joints.geometry(),jointMat,false,true);
   add(gardenWalks.geometry(), WALK, false, true);
   dress?.build(group, disposables);
   if (relief?.length) {
@@ -1546,6 +1776,7 @@ function buildChunk(id, features, d, streets) {
   }
   scene.add(group);
   renderer.shadowMap.needsUpdate = true;
+  coatScene(group,LOW,true);
   return {group, colliders, disposables, detail: !!d.data, photo: !!d.texture, exported: exportedIds.size, scans:d.game?.scans?.length||0, reviewed:(d.reviewed||[]).filter(Boolean).length, handMatched};
 }
 
@@ -1687,7 +1918,9 @@ let WEATHER = null, RADIO = null, LIFE = null, SHELL = null;
 function writeSave() { if(REVIEW)return; try { const s = OW?.save?.(CLOCK); if (s) localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch {} }
 addEventListener('pagehide', () => { if (me.ready) writeSave(); });
 function applySettings(st, key) {
-  rig.fovBase = Number(st.fov) || 62; cam.sens = Number(st.mouse) || 1; cam.invertY = !!st.invertY;
+  wear.value = REVIEW || st.estimatedWear===false ? 0 : 1;
+  jointMat.visible = !!wear.value;
+  streetMM = Number(st.lensMM) || 38; rig.fovBase=verticalFov(streetMM,camera.aspect); rig.fov=rig.fovBase; cam.sens = Number(st.mouse) || 1; cam.invertY = !!st.invertY;
   if (CLOCK) { if (key === 'time') CLOCK.hour = START_HOUR[st.time] ?? CLOCK.hour; CLOCK.running = st.clock !== 'frozen'; }
   if (WEATHER) { WEATHER.sky = CLOCK?.running ? skyAt(CLOCK.hour) : null; WEATHER.set(st); }
   if (RADIO) { RADIO.setVolume(st.volume); if (key === 'radio' && !st.radio) RADIO.toggle(false); }
@@ -1811,6 +2044,7 @@ function placeCamera() {
     sun.position.copy(eye).addScaledVector(SUN_DIR, 400); sun.target.position.copy(eye);
     return;
   }
+  rig.fovBase=verticalFov(streetMM,camera.aspect);
   const v = rig.update(Math.min(.1, camDt), {x: me.x, y: me.y, z: OW?.driving ? me.z : (me.drawZ ?? me.z), heading: me.heading, speed: me.speed, grounded: me.grounded, driving: !!OW?.driving,
     carSpeed: OW?.car?.speed, carHeading: OW?.car?.heading, aiming: !!OW?.aiming, zoomAim: !!me.aimZoom && !OW?.driving, shoulder: OW?.shoulder || 0, now: performance.now(),
     sprint: me.gait === 'sprint' && me.speed > 5, headHeight: me.gait === 'crouch' ? 1.05 : 1.55, eyeHeight: me.gait === 'crouch' ? 1.1 : 1.62,
@@ -1979,7 +2213,7 @@ function reviewFrame(now,dt){
   requestAnimationFrame(loop);
 }
 const rooms = interiors(THREE, scene, renderer, canvas, insideRing,
-  (x,y) => !colliderHit(x,y,walkGroundAt(x,y)), walkGroundAt, () => {keys.clear(); tapped.clear(); reviewControls?.clearMotion();});
+  (x,y) => !colliderHit(x,y,walkGroundAt(x,y)), walkGroundAt, () => {keys.clear(); tapped.clear(); reviewControls?.clearMotion();}, room=>coatScene(room,LOW,true));
 function loop(now) {
   const dt = Math.min(0.25, (now - last) / 1000); last = now;
   if (rooms.draw(dt)) { reviewControls?.frame(now); requestAnimationFrame(loop); return; }
@@ -2035,7 +2269,7 @@ function loop(now) {
       }
     }
     $('where').textContent = regionMap ? `${nearestRoad()} · ${regionMap.describe(me.x, me.y)}` : nearestRoad();
-    $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · quality ${LOW ? 'Low' : 'Auto'}${SHARED ? ` · found ${SHARED.found.size}/${SHARED.discoverable} Rochester oddities` : ''} · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR · Blender assets ${built.reduce((n,c)=>n+(c.exported||0),0)} · scanned ${built.reduce((n,c)=>n+(c.scans||0),0)} · reviewed facades ${built.reduce((n,c)=>n+(c.reviewed||0),0)} · hand-matched ${built.reduce((n,c)=>n+(c.handMatched||0),0)} · photo looks ${photoLooks} (video, approximate) · street relief measured (LiDAR 2017) ${STREET_RELIEF.chunks.size} chunks · generic materials (unverified) ${genericMaterials}/6${environmentReady?' · HDR lighting':''} · water & bridges: LiDAR/OSM estimate · ${me.swimming ? 'swimming' : me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
+    $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · quality ${LOW ? 'Low' : 'Auto'}${SHARED ? ` · found ${SHARED.found.size}/${SHARED.discoverable} Rochester oddities` : ''} · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR · Blender assets ${built.reduce((n,c)=>n+(c.exported||0),0)} · scanned ${built.reduce((n,c)=>n+(c.scans||0),0)} · reviewed facades ${built.reduce((n,c)=>n+(c.reviewed||0),0)} · hand-matched ${built.reduce((n,c)=>n+(c.handMatched||0),0)} · photo looks ${photoLooks} (video, approximate) · Sibley photo materials ${sibleyMaterials.size}/4 (approximate) · street relief measured (LiDAR 2017) ${STREET_RELIEF.chunks.size} chunks · generic materials (unverified) ${genericMaterials}/6${environmentReady?' · HDR lighting':''} · water & bridges: LiDAR/OSM estimate · ${me.swimming ? 'swimming' : me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
     fpsFrames = 0; fpsTime = 0;
   }
   mapTime += dt; if (mapTime > 0.25) { mapTime = 0; drawMinimap(); }
@@ -2068,7 +2302,7 @@ async function start() {
   else if (!REVIEW && d.detail_target && detail.area !== d.detail_target.area && !localStorage.getItem('roc.skipArea.' + d.detail_target.area)) offerDetail(d.detail_target);
   fetch('/api/world-regions').then(r => r.ok ? r.json() : null).then(data => { if (data && window.RegionMap) {regionMap = new window.RegionMap(data);gps.map=regionMap;} else $('minimap').hidden = true; }).catch(() => { $('minimap').hidden = true; });
   await loadBuild(d);
-  await Promise.all([loadPhotographicMaterials(),loadUrbanLighting(),loadPhotoLooks(),loadProps(),loadCarKit(),loadHumanoid().then(()=>{upgradeHero();if(!humanoidReady())offerAssets();}),
+  await Promise.all([loadPhotographicMaterials(),loadUrbanLighting(),loadPhotoLooks(),loadSibley(),loadLibertyPhotos(),loadProps(),loadCarKit(),loadHumanoid().then(()=>{upgradeHero();if(!humanoidReady())offerAssets();}),
     fetch('/api/massing?snapshot='+encodeURIComponent(world.id)).then(r=>r.ok?r.json():null).then(m=>{MASSING=m?.buildings||{};}).catch(()=>{})]);
   // Gameplay spots (the player's car, mission stands, the transit center) stay free of parked cars.
   const gameplayData = await fetch('/gameplay.json').then(r => r.ok ? r.json() : null).catch(() => null);
@@ -2085,9 +2319,13 @@ async function start() {
       world: () => ({hour: CLOCK?.hour ?? 19, rain: WEATHER?.kind === 'rain', night: NIGHT.value, density: density(CLOCK?.hour ?? 19)})});
   } catch (e) { console.warn('Open-world layer unavailable', e); }
   try {
-    WEATHER = new Weather({scene, camera, renderer, sun, sunDir: SUN_DIR, hemi: ambientLight, sky: sky.material, fog: scene.fog, haze: HAZE, fx: FX, crown: CROWN, road: ROAD, walk: WALK, low: LOW, viewDistance,
+    WEATHER = new Weather({scene, camera, renderer, sun, sunDir: SUN_DIR, probe, air, sky: sky.material, fog: scene.fog, haze: HAZE, fx: FX, crown: CROWN, road: ROAD, walk: WALK, low: LOW, viewDistance,
       snowy: [[GRASS, .95], [PARK, .95], [GROUND_PLAIN, .9], [PLAZA, .7], [ROOF_PLAIN, .95], [WALK, .55], [ROAD, .3]],
       onChange: k => toast('Weather: ' + WEATHER.label)});
+    for(const [kind,mats] of Object.entries({
+      asphalt:[ROAD],stone:[WALK,PLAZA,LOBBY_FLOOR],kerb:[CURB],paint:[CENTER_LINE,EDGE_LINE,BIKE_LANE],
+      grass:[PARK,GRASS,GROUND_PLAIN],leaf:[CROWN]
+    })) for(const m of mats) coat(m,kind,LOW);
     setupPost();
     LIFE = new Life({scene, groundAt, player: () => me, low: LOW, anchor: {x: spawnPoint[0], y: spawnPoint[1]}, commotion: []});
   } catch (e) { console.warn('Weather/life unavailable', e); }
@@ -2376,16 +2614,16 @@ function placeProps() {
     }
   }
   placeCrowns();
+  coatScene(propsGroup,LOW,true);
   renderer.shadowMap.needsUpdate = true;
 }
 // Landmark rooftops (landmarks3d.js) on the highest part of each listed building once its chunk is built.
 const crownGroup = new THREE.Group(); scene.add(crownGroup); const crownBuilt = new Map(); // key -> group
 function placeCrowns() {
-  if (LOW) return;
   // Per landmark: the largest tier within 6 m of its highest roof, so a small penthouse never takes the crown.
   const tiers = new Map(), best = new Map();
   for (const c of chunks.values()) for (const b of c.colliders || []) {
-    const key = b.f && lookKey(b.f); if (!key || !CROWNS[key] || !b.rings?.[0]) continue;
+    const key = b.f && lookKey(b.f); if (!key || !CROWNS[key] || (LOW && CROWNS[key] !== 'savingsBank') || !b.rings?.[0]) continue;
     (tiers.get(key) || tiers.set(key, []).get(key)).push(b);
   }
   const area = r => Math.abs(r.reduce((s, p, i) => { const q = r[(i + 1) % r.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;

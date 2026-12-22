@@ -169,7 +169,7 @@ export const LOOKS = {
     paint(g, r) { pairedWindow(g, r, '#c39c7c', '#d9c8aa'); }},
   sibley_base: {
     label: 'Sibley ground floor: pale stone, sign band, recessed shop glass (video photo)', photo: 'sibley_tower_base',
-    bay: [1.0, 1.05], roughness: .7, blinds: false,
+    bay: [4.0, 4.2], photoCells: [1, 1], roughness: .7, blinds: false,
     paint(g, r) {
       g.fillStyle = '#cfc4ae'; g.fillRect(0, 0, 128, 128); noise(g, r, 300, .05);
       g.fillStyle = '#b9ad95'; g.fillRect(0, 0, 128, 22);                                  // stone sign band
@@ -570,6 +570,7 @@ export const BUILDINGS = {
 
 // Rooftop landmark shapes (landmarks3d.js), drawn on the building's highest part. Estimates from photos.
 export const CROWNS = {
+  'osm-way-555398506': 'savingsBank',
   'osm-way-108360410': 'wings',          // Times Square Building: four aluminium Wings of Progress
   'osm-way-108356814': 'drum',           // First Federal Plaza: round former revolving-restaurant drum
   'osm-way-108280728': 'flare',          // The Metropolitan: ribs curving outward over the top storeys, teal after dark

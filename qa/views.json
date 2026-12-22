@@ -523,6 +523,150 @@
    ],
    "quality": "auto"
   },
+  "sibley-east": {
+   "note": "Sibley Square east upper facade and cornice registration, daylight.",
+   "x": -663,
+   "y": 532,
+   "h": 1.8,
+   "yaw": 67,
+   "pitch": 17,
+   "fov": 53,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "sibley-main": {
+   "note": "Sibley Square main upper facade and cornice registration, daylight.",
+   "x": -853,
+   "y": 461,
+   "h": 1.8,
+   "yaw": -51,
+   "pitch": 14,
+   "fov": 53,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "triangle-west": {
+   "note": "Liberty Pole / East Main Mapillary alignment and street-level relief.",
+   "x": -661,
+   "y": 531,
+   "h": 1.8,
+   "yaw": -86,
+   "pitch": 12,
+   "fov": 60,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "triangle-main": {
+   "note": "Liberty Pole / East Main Mapillary alignment and street-level relief.",
+   "x": -639,
+   "y": 554,
+   "h": 1.8,
+   "yaw": -133,
+   "pitch": 13,
+   "fov": 60,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "one-east": {
+   "note": "Liberty Pole / East Main Mapillary alignment and street-level relief.",
+   "x": -703,
+   "y": 543,
+   "h": 1.8,
+   "yaw": -136,
+   "pitch": 19,
+   "fov": 60,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "bank-doors": {
+   "note": "Check the door recess, transom and threshold against the registered bank tile.",
+   "x": -665,
+   "y": 541,
+   "h": 1.8,
+   "yaw": -21,
+   "pitch": 5,
+   "fov": 34,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    960,
+    540
+   ],
+   "quality": "low"
+  },
+  "triangle-storefront": {
+   "note": "Inspect glazing bars, jambs and bay repetition on East Main.",
+   "x": -610,
+   "y": 520,
+   "h": 1.8,
+   "yaw": 13,
+   "pitch": 6,
+   "fov": 37,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    960,
+    540
+   ],
+   "quality": "low"
+  },
+  "bank-entry": {
+   "note": "Savings Bank entrance, cupola and dormers.",
+   "x": -670,
+   "y": 527,
+   "h": 1.8,
+   "yaw": -21,
+   "pitch": 15,
+   "fov": 55,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
   "street-cracks-main": {
    "note": "Sidewalk height a few metres west of the densest cluster of cracks found in Mapillary street photos (world_defects.py) on the Liberty Pole chunk, looking east-north-east down at the pavement. Cracks are not drawn on Low.",
    "x": -653,

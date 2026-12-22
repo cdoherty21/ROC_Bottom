@@ -150,7 +150,64 @@ function battlements(ring, top) {
   return g;
 }
 
-const MAKERS = {wings, drum, flare, pyramid, crown_lights: crownLights, battlements};
+// Monroe County Savings Bank, photographed from Main and Franklin in April 2025.
+// Estimate the roof pitch and lantern height from the street silhouette.
+function savingsBank(ring,top) {
+  const g=new THREE.Group(), batches=new Map();
+  const place=(geo,material,x,y,h,angle=0)=>{
+    if (!batches.has(material)) batches.set(material,[]);
+    geo.rotateY(angle); geo.translate(x,h,-y); batches.get(material).push(geo.index ? geo.toNonIndexed() : geo.clone());
+    geo.dispose();
+  };
+  const center=centroid(ring), ridge=ring.map(p=>p.map((v,i)=>v*.62+center[i]*.38));
+  const faces=[];
+  for(let i=0;i<ring.length;i++){
+    const j=(i+1)%ring.length,a=ring[i],b=ring[j];
+    const A=V(...a,top),B=V(...b,top),C=V(...ridge[j],top+2.6),D=V(...ridge[i],top+2.6);
+    faces.push(A,B,C,C,D,A,D,C,V(...center,top+2.6));
+    const L=Math.hypot(b[0]-a[0],b[1]-a[1]), angle=Math.atan2(b[1]-a[1],b[0]-a[0]);
+    const dx=Math.cos(angle),dy=Math.sin(angle);
+    const at=(geo,mat,t,z,inset=0)=>place(geo,mat,a[0]+dx*t-dy*inset,a[1]+dy*t+dx*inset,top+z,angle);
+    if (Math.hypot((a[0]+b[0])/2+660.74,(a[1]+b[1])/2-551.9)<1.1 && L<6){
+      const section=new THREE.Shape();
+      section.moveTo(-L/2-.3,0); section.lineTo(0,2.55); section.lineTo(L/2+.3,0); section.closePath();
+      const geo=new THREE.ExtrudeGeometry(section,{depth:3,bevelEnabled:false});
+      geo.translate(0,0,-2.8); at(geo,BRICK,L/2,0);
+      at(new THREE.CylinderGeometry(.39,.39,.21,18).rotateX(Math.PI/2),CREAM,L/2,.94,-.25);
+      for (const sign of [-1,1]) {
+        const half=L/2+.4;
+        at(new THREE.BoxGeometry(Math.hypot(half,2.6),.2,3.3).rotateZ(-sign*Math.atan2(2.6,half)),CREAM,L/2+sign*half/2,1.3,1.13);
+      }
+    } else if (L>8 && (dx>0 || dy<0)) {
+      const n=Math.round(L/3.5);
+      for (let k=0;k<n;k++) {
+        const t=L*(k+.5)/n;
+        at(new THREE.BoxGeometry(1.35,1.6,2),CREAM,t,1.1,1.85);
+        at(new THREE.BoxGeometry(.82,.97,.09),BRONZE_GLASS,t,1.18,.83);
+        at(new THREE.ConeGeometry(1.14,.72,4).rotateY(Math.PI/4),CREAM,t,2.25,1.56);
+      }
+    }
+  }
+  const roof=new THREE.BufferGeometry().setFromPoints(faces);roof.computeVertexNormals();
+  const m=new THREE.Mesh(roof,ALUMINIUM);m.castShadow=m.receiveShadow=true;g.add(m);
+  const x=-662,y=557;
+  for(const [h,r1,r2,z,mat] of [[1.15,1.65,1.65,3,CREAM],[.23,1.88,1.88,3.65,STONE_CAP],
+      [1.8,1.17,1.17,4.64,CREAM],[.18,1.39,1.39,5.61,CREAM],[.98,.16,1.4,6.16,ALUMINIUM],[1.2,.045,.1,7.18,BRONZE_GLASS]]) {
+    place(new THREE.CylinderGeometry(r1,r2,h,12),mat,x,y,top+z);
+  }
+  for(let i=0;i<8;i++){
+    const angle=i*Math.PI/4;
+    place(new THREE.BoxGeometry(.42,1.16,.12),BRONZE_GLASS,x+1.16*Math.sin(angle),y-1.16*Math.cos(angle),top+4.62,angle);
+  }
+  for(const [mat,parts] of batches){
+    const mesh=new THREE.Mesh(mergeGeometries(parts),mat);
+    mesh.castShadow=mesh.receiveShadow=true;g.add(mesh);
+    parts.forEach(p=>p.dispose());
+  }
+  return g;
+}
+
+const MAKERS = {savingsBank, wings, drum, flare, pyramid, crown_lights: crownLights, battlements};
 export function makeCrown(kind, ring, top) {
   const r = open(ring || []); if (r.length < 3 || !Number.isFinite(top) || !MAKERS[kind]) return null;
   const g = MAKERS[kind](r, top); if (g) g.userData.crown = kind; return g;

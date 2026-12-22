@@ -83,6 +83,9 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/radio.js":("radio.js","application/javascript; charset=utf-8"),"/life.js":("life.js","application/javascript; charset=utf-8"),"/street_detail.js":("street_detail.js","application/javascript; charset=utf-8"),"/relief3d.js":("relief3d.js","application/javascript; charset=utf-8"),"/relief_core.mjs":("relief_core.mjs","application/javascript; charset=utf-8"),"/defects3d.js":("defects3d.js","application/javascript; charset=utf-8"),"/defects_core.mjs":("defects_core.mjs","application/javascript; charset=utf-8"),"/connor.js":("connor.js","application/javascript; charset=utf-8"),"/vehicles.js":("vehicles.js","application/javascript; charset=utf-8"),
           "/gps.js":("gps.js","application/javascript; charset=utf-8"),
           "/reference_looks.js":("reference_looks.js","application/javascript; charset=utf-8"),
+          "/optics.mjs":("optics.mjs","application/javascript; charset=utf-8"),
+          "/lens.js":("lens.js","application/javascript; charset=utf-8"),
+          "/surface.js":("surface.js","application/javascript; charset=utf-8"),
           "/facade_layout.mjs":("facade_layout.mjs","application/javascript; charset=utf-8"),
           "/facade_fx.js":("facade_fx.js","application/javascript; charset=utf-8"),
           "/gameplay.js":("gameplay.js","application/javascript; charset=utf-8"),
@@ -326,6 +329,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_data(studio_audit.status())
             if path == "/facades":
                 return self.send_data((ROOT/"facades.html").read_bytes(), mime="text/html; charset=utf-8")
+            if path == "/api/facades/liberty":
+                from tools import liberty_photos
+                return self.send_data(liberty_photos.status())
+            if path == "/api/facades/sibley":
+                from tools import sibley_photos
+                return self.send_data(sibley_photos.status())
             if path == "/api/facades/catalog":
                 catalog = world_facades.catalog()
                 records = list(catalog.get("buildings",{}).values())
@@ -611,6 +620,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_data({"error":"Finish the active world job or photo download before auditing."},409)
             studio_audit.start()
             return self.send_data(studio_audit.status(),202)
+        if route == "/api/facades/liberty":
+            if origin != "http://" + host or self.headers.get("Content-Type") != "application/json":
+                return self.send_data({"error":"Local origin required"},403)
+            from tools import liberty_photos
+            return self.send_data(liberty_photos.start(),202)
+        if route == "/api/facades/sibley":
+            if origin != "http://" + host or self.headers.get("Content-Type") != "application/json":
+                return self.send_data({"error":"Local origin required"},403)
+            from tools import sibley_photos
+            return self.send_data(sibley_photos.start(),202)
         if route == "/api/facades/save":
             if origin != "http://" + host or self.headers.get("Content-Type") != "application/json":
                 return self.send_data({"error":"Local origin required"},403)

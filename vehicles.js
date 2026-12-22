@@ -99,13 +99,36 @@ export const KINDS = {
 export const TRAFFIC_MIX = ['sedan', 'sedan', 'hatch', 'suv', 'suv', 'pickup', 'taxi', 'van', 'sedan', 'hatch'];
 
 // variant picks between the kit models for a kind (car_kit.js) when downloaded; procedural otherwise.
+// One soft contact mesh per vehicle, independent of wheel rotation.
+const contactShapes=new Map();
+function grounded(car,key) {
+  if(!contactShapes.has(key)){
+    const pos=[],rgba=[];
+    for(const {position:{x,z}} of car.userData.wheels){
+      for(let i=0;i<12;i++){
+        pos.push(x,.014,z);rgba.push(0,0,0,.76);
+        for(const j of [i,i+1]){
+          const a=j*Math.PI/6;
+          pos.push(x+.33*Math.cos(a),.014,z+.48*Math.sin(a));rgba.push(0,0,0,0);
+        }
+      }
+    }
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    geo.setAttribute('color',new THREE.Float32BufferAttribute(rgba,4));
+    contactShapes.set(key,geo);
+  }
+  const shadow=mat('contact',()=>new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,transparent:true,depthWrite:false}));
+  car.add(new THREE.Mesh(contactShapes.get(key),shadow));
+  return car;
+}
 export function vehicleModel(kindId, color, variant = 0) {
   const k = KINDS[kindId] || KINDS.sedan;
   const kitted = kitCar(KINDS[kindId] ? kindId : 'sedan', k.color ?? color, k, variant);
   if (kitted) {
     if (kindId === 'van') k.extras?.(kitted); // keep the parody livery on the side panels
     if (kindId === 'police' && !kitted.userData.lightbar) k.extras?.(kitted);
-    kitted.userData.kind = kindId; kitted.userData.name = k.name; return kitted;
+    kitted.userData.kind = kindId; kitted.userData.name = k.name; return grounded(kitted,kindId+':'+kitted.userData.kit);
   }
   const g = new THREE.Group(), paint = paintMat(k.color ?? color);
   g.add(body(k.profile, k.width, paint));
@@ -129,5 +152,5 @@ export function vehicleModel(kindId, color, variant = 0) {
   for (const z of k.axles) for (const s of [-1, 1]) { const w = wheel(k.wheelR, .26); w.position.set(s * (k.width / 2 - .08), k.wheelR, z); g.add(w); wheels.push(w); }
   k.extras?.(g, paint);
   g.userData.wheels = wheels; g.userData.kind = kindId; g.userData.name = k.name;
-  return g;
+  return grounded(g,kindId);
 }
