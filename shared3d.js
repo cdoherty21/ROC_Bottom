@@ -267,6 +267,8 @@ export class SharedWorld {
         new THREE.CylinderGeometry(.22, .12, .45, 8).translate(.85, 4.35, 0), new THREE.CylinderGeometry(.2, .24, .25, 8).translate(0, .12, 0)];
       return mergeSimple(parts);
     })();
+    this.footGeo = new THREE.CylinderGeometry(.255,.315,.12,12);
+    this.footMat = mat('#888479',{roughness:.86});
     this.lampMat = mat('#17191b', {metalness: .6, roughness: .45});
     this.areaChunks = new Set(doc.area?.chunks || []);
     this.buildingLooks = Object.fromEntries(Object.entries(doc.buildings || {}).filter(([, b]) => b.look).map(([k, b]) => [k, b.look]));
@@ -291,6 +293,10 @@ export class SharedWorld {
   }
   placeLamps(cid) {
     const c = this.lampChunks.get(cid); if (!c || c.mesh) return;
+    const feet=new THREE.InstancedMesh(this.footGeo,this.footMat,c.lamps.length);
+    c.lamps.forEach((l,i)=>feet.setMatrixAt(i,new THREE.Matrix4().makeTranslation(l.x,this.walkGroundAt(l.x,l.y),-l.y)));
+    feet.receiveShadow=true;
+    this.group.add(feet);
     // Photo-scanned lamp (props3d.js) when downloaded; the same positions and collision either way.
     if (this.scanned && this.scanned('lamp', c.lamps.map(l => ({x: l.x, y: l.y, z: this.walkGroundAt(l.x, l.y), rot: l.heading})), this.group)) {
       c.mesh = true;

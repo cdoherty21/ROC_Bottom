@@ -111,10 +111,18 @@ function regMat(kind) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return regMats[kind] = new THREE.MeshStandardMaterial({map: t, roughness: .45, metalness: .1});
 }
+const collarGeometry=new THREE.CylinderGeometry(.86,1,.135,12);
+const concrete=new THREE.MeshStandardMaterial({color:0x87857c,roughness:.87});
+function collar(group,radius){
+  const seat=new THREE.Mesh(collarGeometry,concrete);
+  seat.scale.set(radius,1,radius);
+  seat.receiveShadow=true;
+  group.add(seat);
+}
 const REG = {pole: new THREE.CylinderGeometry(.035, .035, 1, 6), oneway: new THREE.PlaneGeometry(.9, .3), dne: new THREE.CircleGeometry(.38, 24)};
 // sign: one of onewaySigns(); returns a group placed in three.js space.
 function regSign(sign, groundAt) {
-  const g = new THREE.Group(), pole = new THREE.Mesh(REG.pole, POLE); pole.scale.y = 2.6; pole.position.y = 1.3; g.add(pole);
+  const g = new THREE.Group(), pole = new THREE.Mesh(REG.pole, POLE); pole.scale.y = 2.6; pole.position.y = 1.3; g.add(pole); collar(g,.12);
   if (sign.kind === 'one_way') {
     const f = new THREE.Mesh(REG.oneway, regMat('one_way_r')); f.position.set(0, 2.35, .03); g.add(f);
     const b = new THREE.Mesh(REG.oneway, regMat('one_way_l')); b.position.set(0, 2.35, -.03); b.rotation.y = Math.PI; g.add(b);
@@ -128,7 +136,7 @@ function regSign(sign, groundAt) {
   g.position.set(sign.x, groundAt(sign.x, sign.y), -sign.y); g.name = sign.kind; return g;
 }
 function signalPost(armLen, cross = '') {
-  const g = new THREE.Group(), pole = new THREE.Mesh(GEO.pole, POLE); pole.scale.y = 5.6; pole.position.y = 2.8; g.add(pole);
+  const g = new THREE.Group(), pole = new THREE.Mesh(GEO.pole, POLE); pole.scale.y = 5.6; pole.position.y = 2.8; g.add(pole); collar(g,.255);
   const arm = new THREE.Mesh(GEO.arm, POLE); arm.scale.y = armLen; arm.rotation.z = Math.PI / 2; arm.position.set(-armLen / 2, 5.4, 0); g.add(arm);
   const lamps = {};
   for (const [x, y] of [[0, 2.2], [-armLen + .3, 5.1]]) { // a head on the pole and one over the lane
@@ -142,7 +150,7 @@ function signalPost(armLen, cross = '') {
   g.userData.lamps = lamps; return g;
 }
 function stopPost(own = '', cross = '') {
-  const g = new THREE.Group(), pole = new THREE.Mesh(GEO.pole, POLE); pole.scale.set(.6, 2.4, .6); pole.position.y = 1.2; g.add(pole);
+  const g = new THREE.Group(), pole = new THREE.Mesh(GEO.pole, POLE); pole.scale.set(.6, 2.4, .6); pole.position.y = 1.2; g.add(pole); collar(g,.145);
   const s = new THREE.Mesh(GEO.sign, stopMat); s.position.set(0, 2.25, .06); g.add(s);
   if (own || cross) { pole.scale.y = 3.1; pole.position.y = 1.55; }
   if (cross) { const b = blade(cross, .22, true); b.position.y = 2.88; g.add(b); }                         // faces the approach: the street ahead

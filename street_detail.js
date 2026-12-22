@@ -328,7 +328,7 @@ function parkProto(kind, variant) {
   const key = kind + ':' + variant; if (PARK_PROTO.has(key)) return PARK_PROTO.get(key);
   const car = vehicleModel(kind, 0xfefefe, variant), byMat = new Map(); car.updateMatrixWorld(true);
   car.traverse(o => { if (!o.isMesh) return;
-    const g = o.geometry.clone().applyMatrix4(o.matrixWorld); for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && !(k === 'uv' && o.material.map)) g.deleteAttribute(k);
+    const g = o.geometry.clone().applyMatrix4(o.matrixWorld); for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && !(k === 'color' && o.material.vertexColors) && !(k === 'uv' && o.material.map)) g.deleteAttribute(k);
     const gi = g.index ? g.toNonIndexed() : g; (byMat.get(o.material) || byMat.set(o.material, []).get(o.material)).push(gi); });
   const parts = [];
   for (const [m, list] of byMat) {
@@ -377,7 +377,7 @@ export function parkedCars(roads, [x0, y0, x1, y1], groundAt, seed = 1, clear = 
   for (const [key, list] of byKind) for (const part of parkProto(list[0].kind, list[0].variant)) {
     const mesh = new THREE.InstancedMesh(part.geometry, part.material, list.length);
     list.forEach((it, i) => { mesh.setMatrixAt(i, m.compose(new THREE.Vector3(it.x, groundAt(it.x, it.y), -it.y), q.setFromAxisAngle(up, it.heading + Math.PI / 2), one)); if (part.paint) mesh.setColorAt(i, c.setHex(it.color)); });
-    mesh.castShadow = true; mesh.receiveShadow = true; mesh.computeBoundingSphere(); group.add(mesh);
+    mesh.castShadow = !part.material.transparent; mesh.receiveShadow = true; mesh.computeBoundingSphere(); group.add(mesh);
   }
   return {group, colliders: items.map(({x, y, heading, kind}) => ({x, y, heading, len: KINDS[kind]?.len || 4.5, width: KINDS[kind]?.width || 1.8}))};
 }

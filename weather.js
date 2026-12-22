@@ -1,3 +1,4 @@
+import {illuminate} from '/optics.mjs';
 // Weather and seasons for the browser build: sun, gloom, rain and snow (falling particles, wet streets,
 // snow cover on ground and roofs), four seasons for the trees (lilac spring, green summer, red-orange fall,
 // bare winter) and time of day (day, golden hour, dusk). Auto weather changes every few minutes, weighted
@@ -10,12 +11,12 @@ export const WET = {value: 0};         // wet streets 0..1
 export const NIGHT = {value: 0};       // 0 day .. 1 night: street lamps, lit windows, neon
 export const SEASON = {tint: {value: new THREE.Color(1, 1, 1)}, mix: {value: 0}, fall: {value: 0}, blossom: {value: 0}};
 
-const SKIES = { // [sky top, haze, sun intensity, hemisphere intensity, fog factor]
-  sun: [0x6fa3dc, 0xd3dde6, 2.2, 1.5, 1], gloom: [0x8b949c, 0xaab2b8, .55, 1.35, .62],
-  rain: [0x66717b, 0x8b949a, .3, 1.05, .4], wet: [0x5f86b8, 0xd8c3a8, 1.4, 1.2, .85], snow: [0xaab6c1, 0xd5dbe0, .6, 1.45, .45]};
+const SKIES = { // [sky top, haze, fog factor]
+  sun: [0x6fa3dc, 0xd3dde6, 1], gloom: [0x8b949c, 0xaab2b8, .62],
+  rain: [0x66717b, 0x8b949a, .4], wet: [0x5f86b8, 0xd8c3a8, .85], snow: [0xaab6c1, 0xd5dbe0, .45]};
 const CLOUDS = {sun: [.42, 0], gloom: [.9, .55], rain: [1, .85], wet: [.6, .2], snow: [.95, .35]}; // [cover, darkness]
 const TIMES = { // sun direction, sun colour, sky tint, exposure
-  day: [[-.45, .8, .4], 0xfff5e6, 0xffffff, 1.05], golden: [[-.8, .28, .5], 0xffc27a, 0xffd2a1, 1.12], dusk: [[-.85, .1, .5], 0xff9a5c, 0x9c86b8, .95], night: [[-.35, .75, .45], 0x8fa6d8, 0x2c3a66, .95]};
+  day: [[-.45, .8, .4], 0xfff5e6, 0xffffff, 1.02], golden: [[-.8, .28, .5], 0xffc27a, 0xffd2a1, .9], dusk: [[-.85, .1, .5], 0xff9a5c, 0x9c86b8, .74], night: [[-.35, .75, .45], 0x8fa6d8, 0x2c3a66, .88]};
 const WEIGHTS = {spring: {sun: 4, gloom: 3, rain: 3, wet: 2, snow: .3}, summer: {sun: 7, gloom: 2, rain: 2, wet: 2, snow: 0}, fall: {sun: 2, gloom: 3, rain: 3, wet: 4, snow: .5}, winter: {sun: 2, gloom: 4, rain: .5, snow: 5}};
 
 export function calendarSeason(d = new Date()) { const m = d.getMonth(); return m < 2 || m === 11 ? 'winter' : m < 5 ? 'spring' : m < 8 ? 'summer' : 'fall'; }
@@ -44,7 +45,7 @@ export function snowify(m, amount = .85) {
 }
 
 export class Weather {
-  // api: {scene, camera, renderer, sun, sunDir, hemi, sky (ShaderMaterial with top/bottom), fog, haze (Color), fx (facade sky colours), crown, road, walk, low}
+  // api: {scene, camera, renderer, sun, sunDir, probe, air, sky (ShaderMaterial with top/bottom), fog, haze (Color), fx (facade sky colours), crown, road, walk, low}
   constructor(api) {
     this.api = api; this.season = 'summer'; this.kind = 'sun'; this.time = 'day'; this.auto = true; this.next = 240; this.blend = 1;
     const n = api.low ? 1500 : 4000;
@@ -102,7 +103,7 @@ export class Weather {
   // Continuous clock (world_sim.skyAt): blend between two time presets. sky = {a, b, t}.
   setSky(sky) { this.sky = sky; this.time = sky.t < .5 ? sky.a : sky.b; this.apply(); }
   apply() {
-    const a = this.api, [top, haze, sunI, hemiI, fogK] = SKIES[this.kind];
+    const a = this.api, [top, haze, fogK] = SKIES[this.kind];
     // Everything that depends on the time preset, computed for one preset and blended between two.
     const look = time => {
       const [dir, sunC, skyTint, exposure] = TIMES[time], tint = new THREE.Color(skyTint);
@@ -110,7 +111,7 @@ export class Weather {
       if (time === 'dusk') { topC.multiplyScalar(.55); hazeC.multiplyScalar(.8); }
       if (time === 'night') { topC.multiplyScalar(.16); hazeC.multiplyScalar(.22); }
       return {dir: new THREE.Vector3(...dir).normalize(), sunC: new THREE.Color(sunC), tint, exposure, topC, hazeC, dark: {day: 0, golden: .15, dusk: .75, night: 1}[time] ?? 0,
-        sunK: {dusk: .6, night: .12}[time] ?? 1, hemiK: {dusk: .55, night: .22}[time] ?? 1};
+        sunK: {golden:.34,dusk:.002,night:.000001}[time] ?? 1, skyK: {golden:.46,dusk:.028,night:.000008}[time] ?? 1};
     };
     const sky = this.sky && this.sky.a !== this.sky.b ? this.sky : null, A = look(sky ? sky.a : this.time), B = sky ? look(sky.b) : A, t = sky ? sky.t : 0, mix = (x, y) => x + (y - x) * t;
     const topC = A.topC.clone().lerp(B.topC, t), hazeC = A.hazeC.clone().lerp(B.hazeC, t), tint = A.tint.clone().lerp(B.tint, t), exposure = mix(A.exposure, B.exposure);
@@ -119,9 +120,8 @@ export class Weather {
     if (a.sky.uniforms.cover) { a.sky.uniforms.cover.value = CLOUDS[this.kind][0]; a.sky.uniforms.cloudDark.value = CLOUDS[this.kind][1]; } a.haze.copy(hazeC); a.fog.color.copy(hazeC);
     a.fog.near = a.viewDistance * .18 * fogK; a.fog.far = a.viewDistance * (.5 + .45 * fogK); // soft aerial haze from ~50 m: depth like the references
     a.fx.skyTop.copy(topC); a.fx.skyHorizon.copy(hazeC);
-    a.sunDir.copy(A.dir.clone().lerp(B.dir, t).normalize()); a.sun.color.copy(A.sunC.clone().lerp(B.sunC, t)); a.sun.intensity = sunI * mix(A.sunK, B.sunK);
-    a.hemi.intensity = hemiI * mix(A.hemiK, B.hemiK); a.hemi.color.copy(new THREE.Color(0xf2f3f0).lerp(tint, .3));
-    a.renderer.toneMappingExposure = exposure;
+    a.sunDir.copy(A.dir.clone().lerp(B.dir, t).normalize()); a.sun.color.copy(A.sunC.clone().lerp(B.sunC, t));
+    illuminate(a,this.kind,mix(A.sunK,B.sunK),mix(A.skyK,B.skyK),topC.clone().lerp(hazeC,.38),exposure);
     if (a.renderer.shadowMap) a.renderer.shadowMap.needsUpdate = true;
     // Seasons for trees and ground.
     const s = this.season;
@@ -139,7 +139,7 @@ export class Weather {
     WET.value += ((this.targetWet ?? 0) - WET.value) * Math.min(1, dt * .3);
     NIGHT.value += ((this.targetNight ?? 0) - NIGHT.value) * Math.min(1, dt * .5);
     // Wet asphalt: darker and glossy, so lamps and sky reflect in it; sidewalks darken a little.
-    a.road.roughness = this.road0.rough + (.18 - this.road0.rough) * WET.value; a.road.color.copy(this.road0.color).multiplyScalar(1 - .38 * WET.value);
+    a.road.roughness = this.road0.rough + (.47 - this.road0.rough) * WET.value; a.road.color.copy(this.road0.color).multiplyScalar(1 - .19 * WET.value);
     a.walk.roughness = this.walk0.rough + (.58 - this.walk0.rough) * WET.value; // damp, not mirror-like
     a.walk.color.copy(this.walk0.color).multiplyScalar(1 - .2 * WET.value).lerp(new THREE.Color(.95, .96, .98), SNOW.value * .5);
     if (this.rain.visible) { this.rain.position.set(c.x, c.y - 20, c.z); const p = this.rain.geometry.attributes.position, arr = p.array;

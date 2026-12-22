@@ -54,7 +54,7 @@ export class CameraRig {
     }
     // Field of view.
     const sp = Math.abs(o.carSpeed ?? 0);
-    const fovTarget = this.fovBase + (this.first ? 8 : 0) + (o.sprint ? 6 : 0) + (o.driving ? Math.min(12, sp * .45) : 0) - (o.zoomAim ? 16 : 0);
+    const fovTarget = this.fovBase * (o.zoomAim ? .74 : 1);
     this.fov += (fovTarget - this.fov) * Math.min(1, dt * 5);
     // Shake.
     this.trauma = Math.max(0, this.trauma - dt * 1.4);

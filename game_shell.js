@@ -27,7 +27,7 @@ export const TIPS = [
 const SETTINGS_KEY = 'roc.settings.v1';
 // The signature look (fall, just after rain, dusk) matches the art references; players can change it.
 export const LOOK_VERSION = 2;
-export const DEFAULTS = {season: 'fall', weather: 'wet', time: 'dusk', look: LOOK_VERSION, radio: true, volume: .6, hints: true, slowmo: true, fov: 62, mouse: 1, invertY: false, clock: 'cycle'};
+export const DEFAULTS = {season: 'fall', weather: 'wet', time: 'dusk', look: LOOK_VERSION, radio: true, volume: .6, hints: true, slowmo: true, lensMM: 38, estimatedWear: true, mouse: 1, invertY: false, clock: 'cycle'};
 export function loadSettings(store = localStorage) {
   try {
     const saved = JSON.parse(store.getItem(SETTINGS_KEY) || '{}') || {};
@@ -97,7 +97,8 @@ export function createShell(api) {
 <div class="gs-row"><label>Clock</label>${opt('clock', [['cycle', 'Day and night pass (72 min a day)'], ['frozen', 'Frozen at the time above']])}</div>
 <div class="gs-row"><label>Radio</label>${opt('radio', [['true', 'On (N toggles)'], ['false', 'Off']])}</div>
 <div class="gs-row"><label>Radio volume</label><input type="range" min="0" max="1" step=".05" value="${s.volume}" data-k="volume"></div>
-<div class="gs-row"><label>Field of view</label><input type="range" min="50" max="90" step="1" value="${s.fov}" data-k="fov"></div>
+<div class="gs-row"><label>Estimated street wear</label>${opt('estimatedWear', [['true', 'On'], ['false', 'Off']])}</div>
+<div class="gs-row"><label>Street lens (mm)</label><input type="range" min="35" max="50" step="1" value="${s.lensMM}" data-k="lensMM"></div>
 <div class="gs-row"><label>Mouse sensitivity</label><input type="range" min=".3" max="2.5" step=".05" value="${s.mouse}" data-k="mouse"></div>
 <div class="gs-row"><label>Invert mouse look</label>${opt('invertY', [['false', 'Off'], ['true', 'On']])}</div>
 <div class="gs-row"><label>Slow motion in the weapon wheel</label>${opt('slowmo', [['true', 'On'], ['false', 'Off']])}</div>

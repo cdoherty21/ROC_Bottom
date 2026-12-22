@@ -1,3 +1,6 @@
+import {verticalFov} from '/optics.mjs';
+import {lens,grain} from '/lens.js';
+import {coat,air,coatScene,wear} from '/surface.js';
 import {interiors} from '/interiors.js';
 // ROC Bottom 3D street test: streamed county chunks + downtown LiDAR/aerial detail, third-person character.
 // World coordinates are metres east (x) / north (y) of the ROC origin; Three.js uses x east, y up, z south.
@@ -67,7 +70,7 @@ const renderer = new THREE.WebGLRenderer({canvas, antialias: !LOW, powerPreferen
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, QUALITY.pixelRatio));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.02;
 renderer.shadowMap.enabled = !LOW;
 renderer.shadowMap.autoUpdate = profileName==='Workstation';
 renderer.shadowMap.needsUpdate = true;
@@ -98,8 +101,8 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(viewDistance + 200, 48, 24),
       vec3 s = normalize(sunDir); float mu = max(dot(d, s), 0.), up = smoothstep(-.05, .1, s.y);
       // Glow around the sun (wide haze plus a tight halo) and the disc itself.
       col += sunCol * (pow(mu, 8.) * .18 + pow(mu, 64.) * .35) * up * (1. - night * .8) * (1. - cover * .6);
-      float disc = smoothstep(.99955, .9998, mu) * up * (1. - night) * (1. - smoothstep(.55, .9, cover));
-      col = mix(col, sunCol * 3., disc);
+      float disc = smoothstep(.999980, .999995, mu) * up * (1. - night) * (1. - smoothstep(.55, .9, cover));
+      col = mix(col, sunCol * 8., disc);
       // Stars at night (fixed to the sky, twinkling slightly), hidden by cloud.
       if (night > .01 && d.y > 0.) { vec2 g = d.xz / (d.y + .35) * 180.; float st = step(.9965, h(floor(g))) * (.6 + .4 * sin(time * 3. + h(floor(g) + 7.) * 40.));
         col += vec3(st) * night * smoothstep(0., .25, d.y) * (1. - cover); }
@@ -116,6 +119,8 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(viewDistance + 200, 48, 24),
         col = mix(col, cc, k * .92);
       }
       gl_FragColor = vec4(col, 1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
     }`}));
 sky.renderOrder = -1;
 // Ground underlay: a plain ground disc 40 m below the camera, drawn after the sky and before everything else,
@@ -127,26 +132,18 @@ underlay.renderOrder = -.5; underlay.frustumCulled = false; underlay.name = 'und
 const skyUniforms = () => { const u = sky.material.uniforms; u.time.value = performance.now() / 1000; u.sunDir.value.copy(SUN_DIR); u.night.value = NIGHT.value; u.sunCol.value.copy(sun.color); };
 scene.add(sky); scene.add(underlay);
 
-const ambientLight=new THREE.HemisphereLight(0xf2f3f0, 0x9b9383, 1.7); scene.add(ambientLight);
+const probe = new THREE.LightProbe(); scene.add(probe);
 const sun = new THREE.DirectionalLight(0xfff5e6, 2.2);
 const SUN_DIR = new THREE.Vector3(-0.45, 0.8, 0.4).normalize(); // afternoon sun from the south-west
 sun.castShadow = !LOW;
 if (!LOW) sun.shadow.mapSize.set(QUALITY.shadow, QUALITY.shadow);
 const sc = sun.shadow.camera;
 sc.left = sc.bottom = -QUALITY.shadowSpan; sc.right = sc.top = QUALITY.shadowSpan; sc.near = 1; sc.far = 900;
-sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.12; sun.shadow.radius = 3; // wider PCF filter: soft edges instead of stepped texels
+sun.shadow.bias = -.000085; sun.shadow.normalBias = .042; sun.shadow.radius = 1.55;
 scene.add(sun, sun.target);
 
-// Post-processing (not on Low): bloom so lamps, windows and signs glow, then a film grade (warm
-// highlights, cool shadows, gentle vignette) toward the art references. Bloom grows after dark.
-let composer = null, bloom = null, ao = null;
-const GRADE = {uniforms: {tDiffuse: {value: null}, amount: {value: 1}}, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float amount; varying vec2 vUv;
-  void main(){ vec4 c = texture2D(tDiffuse, vUv); vec3 col = c.rgb; float l = dot(col, vec3(.299, .587, .114));
-    vec3 graded = col + amount * (mix(vec3(-.012, .0, .03), vec3(.045, .018, -.03), smoothstep(.15, .85, l)));
-    graded = mix(vec3(l), graded, 1. + .12 * amount); graded = (graded - .5) * (1. + .06 * amount) + .5;
-    vec2 d = vUv - .5; graded *= 1. - amount * .32 * smoothstep(.25, .85, dot(d, d) * 2.2);
-    gl_FragColor = vec4(clamp(graded, 0., 1.), c.a); }`};
+// Keep radiance linear through bloom and the optical pass. Transform once.
+let composer=null, bloom=null, ao=null, optics=null, streetMM=38;
 function setupPost() {
   if (LOW || composer) return;
   const w = canvas.clientWidth || 1280, h = canvas.clientHeight || 720;
@@ -159,9 +156,9 @@ function setupPost() {
   try {
     ao = new GTAOPass(scene, camera, w / 2, h / 2);
     const aoSize = ao.setSize.bind(ao); ao.setSize = (sw, sh) => aoSize(Math.max(1, sw / 2), Math.max(1, sh / 2)); // half resolution: soft AO at a quarter of the cost
-    ao.updateGtaoMaterial({radius: 1.6, distanceExponent: 1.4, thickness: 1.5, scale: 1, samples: 12});
-    ao.updatePdMaterial({lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12});
-    ao.blendIntensity = .85; composer.addPass(ao);
+    ao.updateGtaoMaterial({radius: .72, distanceExponent: 1.65, thickness: .32, scale: 1, samples: 12});
+    ao.updatePdMaterial({lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 3, rings: 2, samples: 12});
+    ao.blendIntensity = .66; composer.addPass(ao);
     // GTAO draws its normal/depth pass without alpha testing, so leaf cards, glow pools and water would
     // occlude as solid squares: leave cut-out and transparent things out of that pass.
     ao._overrideVisibility = function () {
@@ -169,13 +166,29 @@ function setupPost() {
       this.scene.traverse(o => { if (o.visible && (o.isPoints || o.isLine || o.isLine2 || o.isSprite || o.material?.alphaTest > 0 || o.material?.transparent)) { o.visible = false; cache.push(o); } });
     };
   } catch (e) { console.warn('Ambient occlusion unavailable', e); ao = null; }
-  bloom = new UnrealBloomPass(new THREE.Vector2(w, h), .25, .5, .92); composer.addPass(bloom);
-  composer.addPass(new OutputPass()); composer.addPass(new ShaderPass(GRADE));
-  composer.addPass(new SMAAPass()); // the composer bypasses the canvas MSAA: smooth edges again
+  bloom = new UnrealBloomPass(new THREE.Vector2(w, h), .07, .38, 1.12); composer.addPass(bloom);
+  if(ao?.depthTexture){
+    optics=new ShaderPass(lens);
+    optics.uniforms.zBuffer.value=ao.depthTexture;
+    composer.addPass(optics);
+  }
+  composer.addPass(new OutputPass());
+  composer.addPass(new SMAAPass());
+  composer.addPass(new ShaderPass(grain));
   resize();
 }
 let REFLECT_ON = true;
-function present() { updateCrowns(WEATHER ? (WEATHER.targetNight ?? NIGHT.value) : 0); LITTER.visible = (WEATHER?.season || 'fall') === 'fall'; if (!LOW && me.ready) updateReflection(renderer, scene, camera, groundAt(me.x, me.y), REFLECT_ON); if (composer) { if (bloom) bloom.strength = .18 + .55 * (WEATHER ? NIGHT.value : 0); composer.render(); } else renderer.render(scene, camera); }
+function present() {
+  coatScene(scene,LOW);
+  if (optics) {
+    const u=optics.uniforms;
+    u.hasDepth.value=ao.enabled;
+    u.pixel.value.set(1/canvas.width,1/canvas.height);
+    u.cameraRange.value.set(camera.near,camera.far);
+    u.focal.value=18/(camera.aspect*Math.tan(camera.fov*Math.PI/360));
+    u.aperture.value=5.6-2.8*NIGHT.value;
+  }
+  updateCrowns(WEATHER ? (WEATHER.targetNight ?? NIGHT.value) : 0); LITTER.visible = (WEATHER?.season || 'fall') === 'fall'; if (!LOW && me.ready) updateReflection(renderer, scene, camera, groundAt(me.x, me.y), REFLECT_ON); if (composer) { if (bloom) bloom.strength = .055 + .055 * NIGHT.value; composer.render(); } else renderer.render(scene, camera); }
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   renderer.setSize(w, h, false);
@@ -369,17 +382,18 @@ function lawnMaterial(features, trees, x0, y0, size, disposables) {
   const material = GROUND_PLAIN.clone();
   material.color = GROUND_PLAIN.color; // share seasonal snow tint
   material.map = map;
+  coat(material,"grass",LOW);
   disposables.push(material, map);
   return material;
 }
 
 function pavementTexture(base, seed) {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const c = document.createElement('canvas'); c.width = c.height = 512;
   const g = c.getContext('2d'), r = rng(seed);
-  g.fillStyle = base; g.fillRect(0,0,128,128);
-  for (let i=0;i<6500;i++) {
-    g.fillStyle = r() < .5 ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.16)';
-    g.fillRect(r()*128,r()*128,1+r()*1.5,1+r()*1.5);
+  g.fillStyle = base; g.fillRect(0,0,512,512);
+  for (let i=0;i<96000;i++) {
+    g.fillStyle = r() < .5 ? 'rgba(255,255,255,.085)' : 'rgba(0,0,0,.12)';
+    g.fillRect(r()*512,r()*512,1+r()*1.5,1+r()*1.5);
   }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy;
@@ -451,6 +465,11 @@ function foliageTexture() {
   texture.anisotropy=anisotropy;return texture;
 }
 const LAMP_SPACING = 32, LAMP_METAL = new THREE.MeshStandardMaterial({color: 0x17191b, roughness: .45, metalness: .6});
+const footingGeo = new THREE.CylinderGeometry(.20,.25,.12,12);
+const footingMat = new THREE.MeshStandardMaterial({color:0x888479,roughness:.86});
+const jointMat = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.82,side:THREE.DoubleSide});
+const contactMat = new THREE.MeshBasicMaterial({vertexColors:true, transparent:true,
+  depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
 const lampPoleGeo = new THREE.CylinderGeometry(.06, .11, 4.6, 8); lampPoleGeo.translate(0, 2.3, 0);
 const lampHeadGeo = new THREE.CylinderGeometry(.22, .12, .55, 8); lampHeadGeo.translate(0, 4.85, 0);
 // Recessed lobbies (a look's base.recess): white soffit, paving and tapered square columns at the old wall line.
@@ -575,6 +594,7 @@ class Builder { // accumulates non-indexed triangles with normals, uvs and colou
   constructor() { this.p = []; this.n = []; this.uv = []; this.c = []; }
   tri(a, b, c, na, uva, uvb, uvc, col) {
     this.p.push(...a, ...b, ...c); this.n.push(...na, ...na, ...na); this.uv.push(...uva, ...uvb, ...uvc);
+    if (this.datum) { this.edge ??= []; for (const v of [a,b,c]) this.edge.push(v[1]-this.datum[0],this.datum[1]-v[1]); }
     if (col) this.c.push(col.r, col.g, col.b, col.r, col.g, col.b, col.r, col.g, col.b);
   }
   triN(a, b, c, na, nb, nc, uva, uvb, uvc) { // per-vertex normals (smooth-shaded curves)
@@ -586,6 +606,7 @@ class Builder { // accumulates non-indexed triangles with normals, uvs and colou
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
+    if (this.edge?.length === this.p.length/1.5) g.setAttribute('rocEdge',new THREE.Float32BufferAttribute(this.edge,2));
     if (this.c.length) g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     g.computeBoundingSphere();
     return g;
@@ -684,7 +705,8 @@ async function loadUrbanLighting(){
     const generator=new THREE.PMREMGenerator(renderer);
     const environment=generator.fromEquirectangular(source);
     scene.environment=environment.texture;
-    scene.environmentIntensity=.75;ambientLight.intensity=.8;sun.intensity=1.7;
+    scene.environmentIntensity=0;
+    WEATHER?.apply(); // Re-meter even when the clock is frozen.
     source.dispose();generator.dispose();environmentReady=true;
   }catch(error){console.warn('Local lighting environment unavailable',error);}
 }
@@ -900,6 +922,33 @@ function buildChunk(id, features, d, streets) {
     const a=H[k],b=H[k+step],c=H[k+step*n],d=H[k+step*n+step];
     return u>=v ? a+(b-a)*u+(d-b)*v : a+(d-c)*u+(c-a)*v;
   };
+  // Batch edge attenuation separately from the opaque curb. World coordinates
+  // stay fixed through camera movement. Only place detail on a known support.
+  const contacts=new Builder(), joints=new Builder();
+  function seam(p,q,nx,ny,width,lift,opacity) {
+    const at=(pt,d)=>{const x=pt[0]+nx*d,y=pt[1]+ny*d;return V(x,y,meshHeight(x,y)+lift+.006);};
+    const a=at(p,0), b=at(q,0), c=at(q,width), d=at(p,width), uv=[0,0];
+    contacts.tri(a,b,c,up,uv,uv,uv);
+    contacts.tri(a,c,d,up,uv,uv,uv);
+    for(const alpha of [opacity,opacity,0,opacity,0,0])(contacts.alpha??=[]).push(.009,.008,.007,alpha);
+    if(LOW)return;
+    // Estimated seam vegetation and dry leaf fragments, no collision or survey data.
+    const seed=hash(p[0].toFixed(2)+','+p[1].toFixed(2))>>>0;
+    if(seed%17)return;
+    const [x,h,z]=at(p,.038);
+    const blade=new THREE.Color(seed%3?0x626431:0x998149);
+    for(let i=0;i<5;i++){
+      const t=i*2.4+seed%6, u=Math.cos(t), v=Math.sin(t);
+      joints.tri([x-.012*v,h-.012,z+.012*u],[x+.012*v,h-.012,z-.012*u],
+        [x+.052*u,h+.042+.013*((seed>>i)&7),z+.052*v],up,uv,uv,uv,blade);
+    }
+    const leaf=new THREE.Color(seed%2?0x815535:0x997449);
+    for(let i=1;i<=3;i++){
+      const [X,H,Z]=at(p,width*i*.25);
+      joints.tri([X,H,Z],[X+.044*nx,H+.009,Z-.044*ny],[X+.058*ny,H,Z+.058*nx],up,uv,uv,uv,leaf);
+    }
+  }
+  const paved=(streets||[]).filter(s=>s.kind==='sidewalk');
   const strip = (builder, ax,ay,bx,by,nx,ny,lo,hi,lift) => {
     const polygon=clipRing([[ax+nx*hi,ay+ny*hi],[ax+nx*lo,ay+ny*lo],[bx+nx*lo,by+ny*lo],[bx+nx*hi,by+ny*hi]],x0,y0,x1,y1);
     if (polygon.length<3) return;
@@ -979,6 +1028,7 @@ function buildChunk(id, features, d, streets) {
           const nrm=k=>[ix*pn[k][0],pn[k][1],-iy*pn[k][0]];
           for(let j=0;j<n;j++){
             const p=[a[0]+dx*j/n,a[1]+dy*j/n],q=[a[0]+dx*(j+1)/n,a[1]+dy*(j+1)/n],ph=meshHeight(...p),qh=meshHeight(...q);
+            if(roadside)seam(p,q,-ix,-iy,.22,.16,.39);
             const at=(pt,h,k)=>V(pt[0]+ix*prof[k][0],pt[1]+iy*prof[k][0],h+prof[k][1]), u0=j*len/n, u1=(j+1)*len/n;
             for(let k=1;k<prof.length;k++){
               const A=at(p,ph,k-1),B=at(q,qh,k-1),C=at(q,qh,k),D=at(p,ph,k),v0=prof[k-1][2],v1=prof[k][2];
@@ -1118,7 +1168,10 @@ function buildChunk(id, features, d, streets) {
     const m = new THREE.Matrix4();
     lamps.forEach(([x, y], i) => { m.makeTranslation(x, meshHeight(x, y) + .28, -y); poles.setMatrixAt(i, m); heads.setMatrixAt(i, m); });
     poles.castShadow = heads.castShadow = true; poles.computeBoundingSphere(); heads.computeBoundingSphere();
-    group.add(poles, heads);
+    const feet=new THREE.InstancedMesh(footingGeo,footingMat,lamps.length);
+    feet.instanceMatrix.copy(poles.instanceMatrix);
+    feet.receiveShadow=true;
+    group.add(poles, heads, feet);
     const glow = lampGlow(lamps.map(([x, y]) => ({x, y, ground: meshHeight(x, y) + .28, head: 4.7})), {low: LOW});
     group.add(glow.group); disposables.push(...glow.disposables);
   }
@@ -1281,6 +1334,15 @@ function buildChunk(id, features, d, streets) {
           const nrm = [(b[1] - a[1]) / L, 0, (b[0] - a[0]) / L];
           const covered = higher.length && higher.some(h => insideRing(mx - (b0[1] - a0[1]) / L * .6, my + (b0[0] - a0[0]) / L * .6, h));
           const rise = riseStyle(mx, my, (b0[0] - a0[0]) / L, (b0[1] - a0[1]) / L);
+          if(!covered && part.lo==null && paved.length && L>1) {
+            const start=inner?inner[i]:a, end=inner?inner[(i+1)%r.length]:b;
+            const n=Math.ceil(L/2), point=j=>start.map((v,k)=>v+(end[k]-v)*j/n);
+            for(let j=0;j<n;j++){
+              const [x,y]=point(j+.5);
+              if(paved.some(sf=>insideSurface(x-x0+.12*nrm[0],y-y0-.12*nrm[2],sf.rings)))
+                seam(point(j),point(j+1),nrm[0],-nrm[2],.32,.28,.52);
+            }
+          }
           const lp = lpKey && part.lo == null && libertyWall(lpKey,a0,b0);
           const textured = lp && libertyMaterials.has(lp.name);
           const registration = sibley && sibleyWall(a,b);
@@ -1333,6 +1395,7 @@ function buildChunk(id, features, d, streets) {
               if (!painted.has(s)) painted.set(s, new Builder());
               wall = painted.get(s);
             }
+            wall.datum=[base,top];
             wall.tri(V(p[0], p[1], lo), V(q[0], q[1], lo), V(q[0], q[1], hi), nrm, [u0, v0], [u1, v0], [u1, v1], col);
             wall.tri(V(p[0], p[1], lo), V(q[0], q[1], hi), V(p[0], p[1], hi), nrm, [u0, v0], [u1, v1], [u0, v1], col);
             if (powers && L > 1) {
@@ -1530,6 +1593,12 @@ function buildChunk(id, features, d, streets) {
   for (const s of STYLES) add(walls[s].geometry(), FACADE[s], !LOW, true);
   add(soffits.geometry(), SOFFIT, true, true); add(lobbyFloors.geometry(), LOBBY_FLOOR, false, true);
   add(parapets.geometry(), PARAPET, !LOW, true);
+  const contactGeo=contacts.geometry();
+  if(contactGeo){
+    contactGeo.setAttribute('color',new THREE.Float32BufferAttribute(contacts.alpha,4));
+    add(contactGeo,contactMat,false,false);
+  }
+  add(joints.geometry(),jointMat,false,true);
   add(gardenWalks.geometry(), WALK, false, true);
   dress?.build(group, disposables);
   if (relief?.length) {
@@ -1639,6 +1708,7 @@ function buildChunk(id, features, d, streets) {
   }
   scene.add(group);
   renderer.shadowMap.needsUpdate = true;
+  coatScene(group,LOW,true);
   return {group, colliders, disposables, detail: !!d.data, photo: !!d.texture, exported: exportedIds.size, scans:d.game?.scans?.length||0, reviewed:(d.reviewed||[]).filter(Boolean).length, handMatched};
 }
 
@@ -1778,7 +1848,9 @@ let WEATHER = null, RADIO = null, LIFE = null, SHELL = null;
 function writeSave() { if(REVIEW)return; try { const s = OW?.save?.(CLOCK); if (s) localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch {} }
 addEventListener('pagehide', () => { if (me.ready) writeSave(); });
 function applySettings(st, key) {
-  rig.fovBase = Number(st.fov) || 62; cam.sens = Number(st.mouse) || 1; cam.invertY = !!st.invertY;
+  wear.value = REVIEW || st.estimatedWear===false ? 0 : 1;
+  jointMat.visible = !!wear.value;
+  streetMM = Number(st.lensMM) || 38; rig.fovBase=verticalFov(streetMM,camera.aspect); rig.fov=rig.fovBase; cam.sens = Number(st.mouse) || 1; cam.invertY = !!st.invertY;
   if (CLOCK) { if (key === 'time') CLOCK.hour = START_HOUR[st.time] ?? CLOCK.hour; CLOCK.running = st.clock !== 'frozen'; }
   if (WEATHER) { WEATHER.sky = CLOCK?.running ? skyAt(CLOCK.hour) : null; WEATHER.set(st); }
   if (RADIO) { RADIO.setVolume(st.volume); if (key === 'radio' && !st.radio) RADIO.toggle(false); }
@@ -1902,6 +1974,7 @@ function placeCamera() {
     sun.position.copy(eye).addScaledVector(SUN_DIR, 400); sun.target.position.copy(eye);
     return;
   }
+  rig.fovBase=verticalFov(streetMM,camera.aspect);
   const v = rig.update(Math.min(.1, camDt), {x: me.x, y: me.y, z: OW?.driving ? me.z : (me.drawZ ?? me.z), heading: me.heading, speed: me.speed, grounded: me.grounded, driving: !!OW?.driving,
     carSpeed: OW?.car?.speed, carHeading: OW?.car?.heading, aiming: !!OW?.aiming, zoomAim: !!me.aimZoom && !OW?.driving, shoulder: OW?.shoulder || 0, now: performance.now(),
     sprint: me.gait === 'sprint' && me.speed > 5, headHeight: me.gait === 'crouch' ? 1.05 : 1.55, eyeHeight: me.gait === 'crouch' ? 1.1 : 1.62,
@@ -2070,7 +2143,7 @@ function reviewFrame(now,dt){
   requestAnimationFrame(loop);
 }
 const rooms = interiors(THREE, scene, renderer, canvas, insideRing,
-  (x,y) => !colliderHit(x,y,walkGroundAt(x,y)), walkGroundAt, () => {keys.clear(); tapped.clear(); reviewControls?.clearMotion();});
+  (x,y) => !colliderHit(x,y,walkGroundAt(x,y)), walkGroundAt, () => {keys.clear(); tapped.clear(); reviewControls?.clearMotion();}, room=>coatScene(room,LOW,true));
 function loop(now) {
   const dt = Math.min(0.25, (now - last) / 1000); last = now;
   if (rooms.draw(dt)) { reviewControls?.frame(now); requestAnimationFrame(loop); return; }
@@ -2175,9 +2248,13 @@ async function start() {
       world: () => ({hour: CLOCK?.hour ?? 19, rain: WEATHER?.kind === 'rain', night: NIGHT.value, density: density(CLOCK?.hour ?? 19)})});
   } catch (e) { console.warn('Open-world layer unavailable', e); }
   try {
-    WEATHER = new Weather({scene, camera, renderer, sun, sunDir: SUN_DIR, hemi: ambientLight, sky: sky.material, fog: scene.fog, haze: HAZE, fx: FX, crown: CROWN, road: ROAD, walk: WALK, low: LOW, viewDistance,
+    WEATHER = new Weather({scene, camera, renderer, sun, sunDir: SUN_DIR, probe, air, sky: sky.material, fog: scene.fog, haze: HAZE, fx: FX, crown: CROWN, road: ROAD, walk: WALK, low: LOW, viewDistance,
       snowy: [[GRASS, .95], [PARK, .95], [GROUND_PLAIN, .9], [PLAZA, .7], [ROOF_PLAIN, .95], [WALK, .55], [ROAD, .3]],
       onChange: k => toast('Weather: ' + WEATHER.label)});
+    for(const [kind,mats] of Object.entries({
+      asphalt:[ROAD],stone:[WALK,PLAZA,LOBBY_FLOOR],kerb:[CURB],paint:[CENTER_LINE,EDGE_LINE,BIKE_LANE],
+      grass:[PARK,GRASS,GROUND_PLAIN],leaf:[CROWN]
+    })) for(const m of mats) coat(m,kind,LOW);
     setupPost();
     LIFE = new Life({scene, groundAt, player: () => me, low: LOW, anchor: {x: spawnPoint[0], y: spawnPoint[1]}, commotion: []});
   } catch (e) { console.warn('Weather/life unavailable', e); }
@@ -2434,6 +2511,7 @@ function placeProps() {
     }
   }
   placeCrowns();
+  coatScene(propsGroup,LOW,true);
   renderer.shadowMap.needsUpdate = true;
 }
 // Landmark rooftops (landmarks3d.js) on the highest part of each listed building once its chunk is built.

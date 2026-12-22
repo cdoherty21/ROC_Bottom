@@ -624,7 +624,7 @@ export function createOpenWorld(api) {
       if (site && api.respawnAt) { api.respawnAt(site, wakeLines(site, type, fee), () => { ringo.x = me.x - 1; ringo.y = me.y - 1; ringoPlaced = false; }); return true; }
       if (type !== 'surrendered') api.respawn?.(); return false;
     }});
-  const junctions3d = new Junctions3D(root, {groundAt, low: LOW});
+  const junctions3d = new Junctions3D(root, {groundAt:walkGroundAt, low: LOW});
   { const award = missions.award.bind(missions); missions.award = (id, text) => { const ok = award(id, text); if (ok) { police.addCash(50); toast('+$50'); } return ok; }; }
   // Who is in front of the player within reach (pedestrians and officers), nearest first.
   function inReach(x, y, heading, reach = 1.4, cone = .8) {
