@@ -27,6 +27,7 @@ import {plantTrees, leafLitter, litterTexture} from '/tree3d.js';
 import {addPuddles, updateReflection} from '/wet_reflect.js';
 import {attach as attachRelief, detach as detachRelief, RELIEF as STREET_RELIEF} from '/relief3d.js';
 import {build as buildDefects} from '/defects3d.js';
+import {KIT, KIT_SPECS, buildKit} from '/kit3d.js';
 import {loadHumanoid, humanoidReady, makeSkinned, ClipAnimator} from '/humanoid.js';
 import {loadCarKit} from '/car_kit.js';
 import {createMover, stepMover, knockDown} from '/locomotion.js';
@@ -1312,6 +1313,8 @@ function buildChunk(id, features, d, streets) {
     const look = lookFor(f), exported = exportedIds.has(f.id) && !mass;
     // A RealityScan model (recon3d.js) that passed its quality gate replaces the drawn building; collision stays the footprint.
     if (RECON.ids.has(f.id)) { colliders.push({f,rings:fullRings,box:bbox(fullRings[0]),top:base+height,base}); continue; }
+    // Landmark kit (kit3d.js): modules with real window depth over the LiDAR tiers replace the extrusion; not on Low.
+    if (!LOW && mass && KIT_SPECS[lookKey(f)]) { colliders.push({f,rings:fullRings,box:bbox(fullRings[0]),top:base+height,base}); kitPending.add(lookKey(f)); continue; }
     if (exported && !look) { colliders.push({f,rings:fullRings,box:bbox(fullRings[0]),top:base+height,base}); continue; }
     // Ordinary houses and garages: the house kit (houses3d.js), drawn once by the chunk holding the centroid.
     if (!look && fix == null && (!mass || mass.tiers.length <= 2) && isHouse(f, height)) {
@@ -2614,16 +2617,27 @@ function placeProps() {
     }
   }
   placeCrowns();
+  placeKits();
   coatScene(propsGroup,LOW,true);
   renderer.shadowMap.needsUpdate = true;
 }
 // Landmark rooftops (landmarks3d.js) on the highest part of each listed building once its chunk is built.
 const crownGroup = new THREE.Group(); scene.add(crownGroup); const crownBuilt = new Map(); // key -> group
+// Landmark kit buildings (kit3d.js), built once each the first time a chunk lists them.
+const kitPending = new Set();
+function placeKits() {
+  for (const key of kitPending) {
+    const mass = MASSING[key];
+    if (!KIT.built.has(key) && mass) buildKit(scene, key, mass, (x, y) => walkGroundAt(x, y, mass.base + 1.5));
+  }
+  kitPending.clear();
+}
 function placeCrowns() {
   // Per landmark: the largest tier within 6 m of its highest roof, so a small penthouse never takes the crown.
   const tiers = new Map(), best = new Map();
   for (const c of chunks.values()) for (const b of c.colliders || []) {
     const key = b.f && lookKey(b.f); if (!key || !CROWNS[key] || (LOW && CROWNS[key] !== 'savingsBank') || !b.rings?.[0]) continue;
+    if (KIT.built.get(key)) continue; // the kit model carries its own crown
     (tiers.get(key) || tiers.set(key, []).get(key)).push(b);
   }
   const area = r => Math.abs(r.reduce((s, p, i) => { const q = r[(i + 1) % r.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
@@ -2831,6 +2845,6 @@ function setView(v) {
   camera.fov = v?.fov || 60; camera.updateProjectionMatrix(); hero.root.visible = !v;
   if (v) { me.x = v.x; me.y = v.y; }
 }
-window.roc3d = {relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
+window.roc3d = {kit: () => KIT, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
 start().catch(e => { $('loading').innerHTML = '<h2>3D view failed to start</h2><p>' + String(e.message || e) + '</p>'; console.error(e); });
 

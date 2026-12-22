@@ -702,6 +702,78 @@
     720
    ],
    "quality": "auto"
+  },
+  "zone1-skyline": {
+   "note": "Drone-height view (70 m) from the north over Main St toward Innovation Square (Xerox), Legacy Tower, The Metropolitan, Clinton Square and Tower 280: the Zone 1 landmark kit (kit3d.js) at its far detail level. Same camera as skyline-midtown-aerial, normal quality.",
+   "x": -740,
+   "y": 560,
+   "h": 70,
+   "yaw": 200,
+   "pitch": -8,
+   "fov": 70,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "auto"
+  },
+  "zone1-five-star-west": {
+   "note": "Drone-height view (60 m) about 130 m west of Five Star Bank Plaza looking east at its west face, normal quality: kit grid, rounded corners, top band.",
+   "x": -660,
+   "y": 205,
+   "h": 60,
+   "yaw": 270,
+   "pitch": -4,
+   "fov": 60,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "auto"
+  },
+  "zone1-five-star-close": {
+   "note": "30 m up, about 35 m west of Five Star Bank Plaza, looking east-north-east at its west face and rounded corner: window reveals, pier projection, sills, near-detail kit.",
+   "x": -565,
+   "y": 205,
+   "h": 30,
+   "yaw": -70,
+   "pitch": 12,
+   "fov": 55,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "auto"
+  },
+  "zone1-metro": {
+   "note": "20 m up north-east of The Metropolitan (former Chase Tower), looking south-west up the white ribs: rib depth, dark slots, the top flare and the flared arcade at the foot.",
+   "x": -790,
+   "y": 430,
+   "h": 20,
+   "yaw": 132,
+   "pitch": 14,
+   "fov": 65,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "auto"
   }
  }
 }

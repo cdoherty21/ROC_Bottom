@@ -19,6 +19,20 @@ Owner rule: imperfections must be **found in real life**, never random. Read [do
   - Positions carry the capture's GPS error (1–3 m). Potholes and facades are not detected yet.
   - Tests: `tests/test_defects.py`, `node tests/test_defects.mjs`. Validate on real photos with `ROC_KEEP_PHOTOS=1` and project lines back into them; a passing test is not a visual check.
 
+## Landmark kit, one zone at a time (December 22, 2026)
+
+Read [docs/LANDMARK_KIT.md](docs/LANDMARK_KIT.md).
+- Downtown landmarks are built from four instanced module families (`Ground_Plinth_Storefront`, `Repeatable_Mid_Bay`, `Setback_Transition`, `Roof_Crown_HVAC`) over the LiDAR massing tiers. Pure code is in `kit_core.mjs`; the per-building specs, keyed by OSM id with an `evidence` text, are in `kit_specs.mjs`.
+- `kit3d.js` draws them in play3d, not on Low. Colliders stay the footprint prisms.
+- `tools/roc_kit_glb.mjs` exports GLB for Blender and Unreal to `ROOT/exports/kit/`.
+- Rules:
+  - glass at least 0.15 m behind the wall;
+  - a 1.5 m world-space dirt band, sill streaks and a curb apron;
+  - photos overrule the brief, and the spec says so;
+  - bay widths and reveals are estimates.
+- Zone 1 (8 skyline towers) is done and awaiting review. Zones 2–4 are next, one at a time.
+- Tests: `node tests/test_kit.mjs`.
+
 ## RealityScan building models (December 9, 2026)
 
 Read [docs/REALITYSCAN.md](docs/REALITYSCAN.md). `world_realityscan.py` (job kind `reconstruct`, Studio → Assets) aligns licensed

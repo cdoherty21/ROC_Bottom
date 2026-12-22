@@ -131,7 +131,8 @@ export function coat(m,kind,low) {
   const prev=m.onBeforeCompile, key=m.customProgramCacheKey();
   m.onBeforeCompile=function(s,r){
     prev.call(this,s,r);
-    if(!s.fragmentShader.includes('#include <roughnessmap_fragment>'))return;
+    // A material cloned after coating keeps this hook and is coated again: layer once ('rocHash' already defined).
+    if(!s.fragmentShader.includes('#include <roughnessmap_fragment>')||s.fragmentShader.includes('float rocHash('))return;
     Object.assign(s.uniforms,{rocSky:{value:FX.skyTop},rocWear:wear,rocRain:WET,rocFrost:SNOW,rocAir:air});
     const wall=kind==='masonry';
     const leaf=kind==='leaf';
