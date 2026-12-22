@@ -1,6 +1,8 @@
-// Photo-scanned CC0 street furniture (Poly Haven, downloaded by ROC Studio with the photo materials:
-// world_props.py). Each model is loaded once and drawn as instanced meshes per chunk. Roles that are not
-// downloaded return false so the caller keeps its own simple fallback.
+// Street furniture models, loaded once and drawn as instanced meshes per chunk. Two sources:
+// - the Rochester street kit (tools/roc_street, built by world_street_kit.py): role URLs are 'props.glb#node'
+//   and name one prop in a shared file; the kit is metric with its origin on the support surface;
+// - photo-scanned CC0 Poly Haven furniture (world_props.py), one glTF per role, nudged by FIT.
+// Roles that are not available return false so the caller keeps its own simple fallback.
 import * as THREE from '/vendor/three.module.min.js';
 import {GLTFLoader} from '/vendor/three_addons.js';
 
@@ -16,17 +18,31 @@ export async function loadProps() {
 }
 export const hasProp = role => !!roles[role];
 
+export const isKit = role => String(roles[role] || '').includes('#');
+const files = new Map();
+const loadFile = url => {
+  if (!files.has(url)) files.set(url, new Promise(resolve => loader.load(url, resolve, undefined, () => resolve(null))));
+  return files.get(url);
+};
 function proto(role) {
   if (!protos.has(role)) protos.set(role, new Promise(resolve => {
-    loader.load(roles[role], gltf => {
-      const parts = [], root = gltf.scene; root.updateMatrixWorld(true);
+    const [url, node] = String(roles[role]).split('#');
+    loadFile(url).then(gltf => {
+      if (!gltf) return resolve(null);
+      let root = gltf.scene;
+      if (node) { // one prop of the kit file, moved from its display-grid spot to the origin
+        root = gltf.scene.getObjectByName(node);
+        if (!root) return resolve(null);
+        root = root.clone(); root.position.set(0, 0, 0);
+      }
+      const parts = []; root.updateMatrixWorld(true);
       root.traverse(o => { if (o.isMesh) {
         const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld);
         const m = o.material; if (m.map) m.map.anisotropy = 4;
         parts.push({geometry: g, material: m});
       } });
       resolve(parts);
-    }, undefined, () => resolve(null));
+    });
   }));
   return protos.get(role);
 }
@@ -41,7 +57,7 @@ export function placeProps(role, items, group, {shadows = true} = {}) {
     for (const part of parts) {
       const mesh = new THREE.InstancedMesh(part.geometry, part.material, items.length);
       items.forEach((it, i) => {
-        const k = (it.scale || 1) * (FIT[role] || 1);
+        const k = (it.scale || 1) * (isKit(role) ? 1 : FIT[role] || 1);
         m.compose(p.set(it.x, it.z, -it.y), q.setFromAxisAngle(up, it.rot || 0), s.set(k, k, k)); mesh.setMatrixAt(i, m);
       });
       mesh.castShadow = shadows; mesh.receiveShadow = true; mesh.computeBoundingSphere();

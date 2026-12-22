@@ -1,8 +1,16 @@
-"""Generate tileable physical channels. Run with system Python, numpy, scipy and Pillow."""
+"""Generate tileable physical channels. Run with system Python, numpy and Pillow (scipy optional)."""
 import sys
 from pathlib import Path
 import numpy as np
-from scipy.ndimage import zoom, gaussian_filter
+try:
+    from scipy.ndimage import zoom
+except ImportError:  # ROC Studio's own Python has NumPy and Pillow but not SciPy: same bilinear periodic zoom.
+    def zoom(a, factor, order=1, mode='grid-wrap', grid_mode=True):
+        n = a.shape[0]; m = int(round(n * factor))
+        c = (np.arange(m, dtype=np.float64) + .5) / factor - .5
+        i0 = np.floor(c).astype(int); t = (c - i0).astype(np.float32); i0 %= n; i1 = (i0 + 1) % n
+        rows = a[i0] * (1 - t)[:, None] + a[i1] * t[:, None]
+        return (rows[:, i0] * (1 - t)[None, :] + rows[:, i1] * t[None, :]).astype(a.dtype)
 from PIL import Image
 
 OUT=Path(sys.argv[1] if len(sys.argv)>1 else 'maps')

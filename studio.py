@@ -849,6 +849,15 @@ def after_update():
             status["messages"]=status.get("messages",[])+["The saved world was built by an older version, so it is being rebuilt automatically (see Jobs)."]
         except ValueError as e:
             status["messages"]=status.get("messages",[])+["Automatic world rebuild could not start: "+str(e)]
+    # Rochester street kit: model it once (or again when tools/roc_street changed) if the street props were
+    # downloaded before and Blender is here. The materials job skips what it has, then builds the kit.
+    try:
+        import devtools, world_street_kit
+        if world_props.ready("fire_hydrant") and not world_street_kit.current() and devtools.find_blender() and not jobs.worker_alive():
+            jobs.spawn("materials")
+            status["messages"]=status.get("messages",[])+["Building the Rochester street kit (benches, racks, lamps, hydrants) in Blender (see Jobs)."]
+    except (ValueError,OSError) as e:
+        status["messages"]=status.get("messages",[])+["Street kit build could not start: "+str(e)]
     path.write_text(json.dumps(status),encoding="utf-8")
     return status
 

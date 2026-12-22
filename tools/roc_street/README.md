@@ -49,3 +49,32 @@ Cycles evaluates the additional world-space weather field against a mesh attribu
 Dimensions follow the supplied metric brief, which rounds several imperial conversions. The [Rochester design guide](https://www.cityofrochester.gov/sites/default/files/migrated/WorkArea-DownloadAsset.aspx-id-21474843778.pdf) gives context for transit versus other travel lanes. The [city construction detail list](https://www.cityofrochester.gov/departments/department-environmental-services/public-works-construction-details) identifies S604-92 for curb catch-basin collars. These game meshes are not engineering drawings. The included Sibley_Model.md lists the footprint and photo references for the optional building.
 
 In the repo run `python -m unittest discover -s tests -p test_street_kit.py` to check spacing, path clearance, dimensions and spline input. Validate both exported GLBs with Khronos glTF Validator. Reimport them and check the normal and ORM maps. Check every chosen camera for corner conflicts and sightlines.
+
+## In the game (December 22, 2026)
+
+`world_street_kit.py` builds the kit for the browser game and runs at the end of Studio's photo-material download (the game's **Download** offer) whenever Blender is installed:
+- **Build:** `maps.py` runs with Studio's own Python. SciPy is optional; a NumPy fallback gives the same zoom to within one level in 255. `build.py --glb` then runs in Blender (or, without Blender, in a Python with the `bpy` module named by `ROC_BPY_PYTHON`).
+- **Output:** `Rochester_Props.glb` is repacked to `ROOT/props/rochester_street/props.glb`, with textures at most 1024 px and albedo as JPEG (30 MB to about 13.5 MB), plus `kit.json`. It is rebuilt when these source files change. Run it by hand with `python world_street_kit.py [--force]`.
+
+`/api/props` then serves kit props as `props.glb#<node>` for the roles they cover. The Poly Haven scans stay the fallback for every other role.
+
+| Game role | Kit prop |
+|---|---|
+| lamp | `lamp` |
+| bench | `bench` |
+| bin | `bins` |
+| hydrant | `hydrant` (not the white-bonnet variant) |
+| bike_rack | `rack` |
+| manhole | `manhole0-2` (variant per position) |
+| utility_box | `utility` |
+| power_pole | `woodpole` |
+| drain | `drain` |
+| meter | `pay` |
+
+**Placement:**
+- Props stand where Mapillary or OSM saw the furniture (`world_furniture.py`) and on the existing lamp line.
+- Each prop turns to the nearest mapped carriageway; benches, bins and racks turn to face the walk, as in `build.py`.
+- The kit's sample street, sockets, markings and simulated depressions are **not** used: they are illustrative, and the world's street relief and cracks are measured.
+- Not drawn on Low, except the lamps, which Low draws procedurally anyway.
+
+QA views: `street-kit-props`, `street-kit-props-top`, `street-kit-racks`. Tests: `tests/test_street_kit_game.py` (it builds for real when Blender or `ROC_BPY_PYTHON` is available).

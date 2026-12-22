@@ -774,6 +774,60 @@
     720
    ],
    "quality": "auto"
+  },
+  "street-kit-props": {
+   "note": "Sidewalk height south-east of the Liberty Pole looking south along the OSM-mapped benches and bike racks (x -684..-669): Rochester street kit props (tools/roc_street via world_street_kit.py) placed from evidence, turned to the street.",
+   "x": -688,
+   "y": 497,
+   "h": 1.7,
+   "yaw": 168,
+   "pitch": -8,
+   "fov": 60,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "auto"
+  },
+  "street-kit-props-top": {
+   "note": "Straight down from 14 m over the mapped benches and bike racks south-east of the Liberty Pole: street kit prop orientation against the curb.",
+   "x": -674,
+   "y": 455,
+   "h": 16,
+   "yaw": 0,
+   "pitch": -89,
+   "fov": 70,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "auto"
+  },
+  "street-kit-racks": {
+   "note": "Sidewalk height 9 m north-west of the two OSM-mapped bike racks at (-673, 451) and the bench at (-676, 458) south-east of the Liberty Pole, looking south-east: street kit rack and bench detail, orientation and footing.",
+   "x": -679,
+   "y": 460,
+   "h": 1.6,
+   "yaw": 215,
+   "pitch": -12,
+   "fov": 50,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "auto"
   }
  }
 }

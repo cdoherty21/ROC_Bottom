@@ -1159,15 +1159,31 @@ function buildChunk(id, features, d, streets) {
   const furniture = (d.data?.furniture || []).filter(f => f.x >= x0 && f.x < x1 && f.y >= y0 && f.y < y1);
   const seenLamps = furniture.filter(f => f.k === 'lamp' && f.src === 'mapillary');
   if (seenLamps.length) { lamps.length = 0; for (const f of seenLamps) lamps.push([f.x, f.y]); }
+  // Orientation: the nearest mapped carriageway within 25 m. Rochester street kit props (props3d isKit) face
+  // traffic with their +Z (Blender -Y); benches, bins and racks turn to face the walk, as in tools/roc_street.
+  const carriageways = features.filter(f => f.kind === 'road' && !['footway', 'path', 'cycleway', 'pedestrian', 'steps', 'service'].includes(f.tags?.highway));
+  const faceStreet = (x, y) => {
+    let best = 625, nx = 0, ny = 0;
+    for (const f of carriageways) for (let i = 1; i < f.points.length; i++) {
+      const [ax, ay] = f.points[i - 1], [bx, by] = f.points[i], dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2)), px = ax + dx * t - x, py = ay + dy * t - y, d2 = px * px + py * py;
+      if (d2 < best && d2 > 1e-6) { best = d2; nx = px; ny = py; }
+    }
+    return nx || ny ? Math.atan2(nx, -ny) : null;
+  };
+  const FACE_WALK = new Set(['bench', 'bin', 'bike_rack']);
+  const turn = (role, f) => f.dir != null ? -f.dir * Math.PI / 180 : (() => { const a = faceStreet(f.x, f.y); return a == null ? hash2(f.x, f.y) * 6.283 : a + (FACE_WALK.has(role) ? Math.PI : 0); })();
   if (!LOW && furniture.length) {
-    const ROLE = {bench: 'bench', bin: 'bin', hydrant: 'hydrant', utility_box: 'utility_box', manhole: 'manhole', power_pole: 'power_pole'};
+    const ROLE = {bench: 'bench', bin: 'bin', hydrant: 'hydrant', utility_box: 'utility_box', manhole: 'manhole', power_pole: 'power_pole', bike_rack: 'bike_rack', drain: 'drain', meter: 'meter'};
     const byRole = {};
-    for (const f of furniture) { const role = ROLE[f.k]; if (!role) continue;
-      (byRole[role] ||= []).push({x: f.x, y: f.y, z: meshHeight(f.x, f.y) + (role === 'manhole' ? .01 : .28) * (f.k === 'manhole' ? 1 : 1), rot: f.dir != null ? -f.dir * Math.PI / 180 : (hash2(f.x, f.y) * 6.283)}); }
-    for (const [role, items] of Object.entries(byRole)) placeScanned(role, items, group, {shadows: role !== 'manhole'});
+    for (const f of furniture) { let role = ROLE[f.k]; if (!role) continue;
+      if (role === 'manhole') { const v = ['manhole', 'manhole_1', 'manhole_2'][Math.floor(hash2(f.x, f.y) * 3) % 3]; if (hasProp(v)) role = v; }
+      const flat = role.startsWith('manhole') || role === 'drain';
+      (byRole[role] ||= []).push({x: f.x, y: f.y, z: meshHeight(f.x, f.y) + (flat ? .01 : .28), rot: role.startsWith('manhole') ? hash2(f.x, f.y) * 6.283 : turn(ROLE[f.k], f)}); }
+    for (const [role, items] of Object.entries(byRole)) placeScanned(role, items, group, {shadows: !role.startsWith('manhole') && role !== 'drain'});
   }
   if (lamps.length && hasProp('lamp')) {
-    placeScanned('lamp', lamps.map(([x, y]) => ({x, y, z: meshHeight(x, y) + .28, rot: hash2(x, y) * 6.283})), group);
+    placeScanned('lamp', lamps.map(([x, y]) => ({x, y, z: meshHeight(x, y) + .28, rot: turn('lamp', {x, y})})), group);
     const glow = lampGlow(lamps.map(([x, y]) => ({x, y, ground: meshHeight(x, y) + .28, head: 4.15})), {low: LOW});
     group.add(glow.group); disposables.push(...glow.disposables);
   } else if (lamps.length) {

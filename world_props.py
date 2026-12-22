@@ -63,6 +63,8 @@ def root():
 
 def path_for(asset, rel):
     """Local file for a served prop path, or None for anything outside the prop library."""
+    if asset == "rochester_street":  # built locally by world_street_kit.py, one file
+        return root() / asset / rel if rel == "props.glb" else None
     if (asset not in PROPS.values() and asset != HUMANOID["asset"] and asset not in PACKS) or not SAFE.fullmatch(asset) or not FILE.fullmatch(rel) or ".." in rel:
         return None
     return root() / asset / rel
@@ -86,8 +88,12 @@ def pack_urls(name):
 
 
 def manifest():
+    import world_street_kit
+    roles = {role: "/api/prop/" + asset + "/" + asset + "_1k.gltf" for role, asset in PROPS.items() if ready(asset)}
+    kit = world_street_kit.roles()  # the Rochester street kit, when built, replaces the scans for its roles
     return {"provider": "Poly Haven", "license": "CC0",
-            "roles": {role: "/api/prop/" + asset + "/" + asset + "_1k.gltf" for role, asset in PROPS.items() if ready(asset)},
+            "roles": {**roles, **kit}, "street_kit": sorted(kit),
+            "street_kit_credit": world_street_kit.CREDIT if kit else None,
             "humanoid": "/api/prop/" + HUMANOID["asset"] + "/" + HUMANOID["files"][0] if humanoid_ready() else None,
             "humanoid_credit": "Universal Animation Library by Quaternius (CC0)",
             "cars": pack_urls("kenney_car_kit"), "people": pack_urls("quaternius_people"),

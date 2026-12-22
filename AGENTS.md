@@ -33,6 +33,14 @@ Read [docs/LANDMARK_KIT.md](docs/LANDMARK_KIT.md).
 - Zone 1 (8 skyline towers) is done and awaiting review. Zones 2–4 are next, one at a time.
 - Tests: `node tests/test_kit.mjs`.
 
+## Rochester street kit in the game (December 22, 2026)
+
+`tools/roc_street` (Blender street kit) is built by `world_street_kit.py`. It runs at the end of the photo-materials job when Blender is installed, or by hand with `python world_street_kit.py`, and writes `ROOT/props/rochester_street/props.glb`.
+- Its props (lamp, bench, bins, rack, hydrant, manholes, utility cabinet, wood pole, catch basin, pay station) replace the Poly Haven scans for those roles through `/api/props` (`props.glb#node`, loaded by `props3d.js`).
+- They are placed only where Mapillary or OSM evidence puts furniture, turned to the nearest street.
+- The kit's illustrative street, sockets and simulated defects never enter the measured world.
+- See "In the game" in `tools/roc_street/README.md`. Tests: `tests/test_street_kit_game.py`.
+
 ## RealityScan building models (December 9, 2026)
 
 Read [docs/REALITYSCAN.md](docs/REALITYSCAN.md). `world_realityscan.py` (job kind `reconstruct`, Studio → Assets) aligns licensed

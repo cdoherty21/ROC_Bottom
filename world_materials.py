@@ -56,4 +56,11 @@ def acquire(progress):
             mapped = world_furniture.fetch_mapillary(world_detail.AREAS['downtown']['bbox'], progress)
     except Exception as exc:  # noqa: BLE001 - photo materials are still useful without Mapillary
         mapped = 'skipped: ' + str(exc)[:160]
-    return {"street_props": props["props"], "mapillary_features": mapped, "material_maps": done, "environment": "urban_street_01", "provider": "Poly Haven", "license": "CC0"}
+    # Rochester street kit (tools/roc_street): modelled once in Blender when it is installed.
+    try:
+        import world_street_kit
+        kit = world_street_kit.build(progress)
+        kit = {"props": len(kit["props"]), "bytes": kit["bytes"]}
+    except Exception as exc:  # noqa: BLE001 - the Poly Haven props remain without Blender
+        kit = "skipped: " + str(exc)[:160]
+    return {"street_props": props["props"], "street_kit": kit, "mapillary_features": mapped, "material_maps": done, "environment": "urban_street_01", "provider": "Poly Haven", "license": "CC0"}
