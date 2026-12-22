@@ -1,0 +1,8 @@
+{
+ "profile": {
+    "length": 60, "chunk": 15, "transit": false, "lanes": 2,
+    "bike": 0, "parking": false, "curb": "medina", "historic": true,
+    "walk": 3.95, "band": 1, "seed": 14620, "salt": 0.16, "wet": 0.1
+ },
+ "controls": [[0,0],[19.99,1.38],[39.98,1.38],[59.95,0]]
+}
