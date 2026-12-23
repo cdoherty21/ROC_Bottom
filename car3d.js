@@ -106,7 +106,8 @@ function plateMaterial() {
   const c = document.createElement('canvas'); c.width = 512; c.height = 1024; const g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle';
   for (let i = 0; i < PLATES; i++) {
     const x = i % 4 * 128, y = Math.floor(i / 4) * 128, L = 'OIQ', n = (i * 7919 + 1234) % 9000 + 1000, t = 'ROC' + L[i % 3];
-    g.fillStyle = '#f0f1ee'; g.fillRect(x, y, 128, 128); g.fillStyle = '#15306b'; g.fillRect(x, y, 128, 26); g.fillStyle = '#e4b53a'; g.fillRect(x, y + 104, 128, 24);
+    const gold = i % 2; // about half the plates in the 2026 street photos are the older gold ones
+    g.fillStyle = gold ? '#e2a02c' : '#f0f1ee'; g.fillRect(x, y, 128, 128); g.fillStyle = '#15306b'; g.fillRect(x, y, 128, 26); g.fillStyle = gold ? '#e2a02c' : '#e4b53a'; g.fillRect(x, y + 104, 128, 24);
     g.fillStyle = '#ffffff'; g.font = 'bold 17px system-ui, sans-serif'; g.fillText('NEW YORK', x + 64, y + 14, 110);
     g.save(); g.translate(x + 64, y + 67); g.scale(1, 1.75); g.fillStyle = '#15306b'; g.font = 'bold 29px system-ui, sans-serif'; g.fillText(t + ' ' + n, 0, 0, 118); g.restore();
     g.fillStyle = '#15306b'; g.font = 'bold 11px system-ui, sans-serif'; g.fillText("ALL DOWNHILL FROM HERE", x + 64, y + 117, 120);
@@ -178,6 +179,12 @@ const LIVERY = {
     const s = new THREE.Mesh(new THREE.BoxGeometry(.62, .17, .2), [dark, dark, dark, dark, lit, lit]); s.position.set(0, y + .13, z - .1); g.add(s); box(g, .5, .04, .14, 0, y + .035, z - .1, dark);
     const [a, b] = [car.doorPanel[0], car.doorPanel[0] - 1.9]; g.add(panel(car, a, b, .56, .80, lettering(['FLOWER CITY CAB', 'cash · card · cat'], '#15130c'), 14, 3));
   },
+  bus(g, car) { // parody lettering on the city's colours; the destination sign is lit
+    const f = car.dims.len / 2, t = sign(['TRANSIT CENTER'], '#07080a', '#ffb31a', 1024, 128), lit = once('bussign', () => new THREE.MeshStandardMaterial({map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .8, roughness: .3}));
+    const d = new THREE.Mesh(new THREE.PlaneGeometry(1.75, .24), lit); d.position.set(0, 2.71, f - .19); d.rotation.x = -.14; g.add(d);
+    g.add(panel(car, 2.4, -1.2, 2.56, 2.86, lettering(['ROC TRANSIT', 'Running late since 1969.'], '#ffffff'), 4, 1));
+  },
+  plow(g, car) { const f = car.dims.len / 2; g.add(panel({panel: (za, zb, y0, y1, n, r) => Array.from({length: n + 1}, (_, i) => Array.from({length: r + 1}, (_, k) => [1.252, y0 + (y1 - y0) * k / r, za + (zb - za) * i / n]))}, f - 3.6, f - 6.3, 1.72, 2.2, lettering(['LAKE EFFECT', 'Salt first. Questions later.'], '#ffffff'), 2, 1)); },
   van(g, car) {
     const f = car.dims.len / 2; g.add(panel(car, f - 2.5, f - 5.7, 1.45, 2.12, lettering(['GARBAGE PLATE EXPRESS', 'Hot at 3 AM. Regret by 9.'], '#8a1c1c'), 14, 4));
   },

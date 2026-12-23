@@ -37,11 +37,13 @@ Read [docs/LANDMARK_KIT.md](docs/LANDMARK_KIT.md).
 
 Cars are our own geometry, modelled on the classes people here drive. They replace the Kenney toy cars.
 - **Evidence:** NY DMV registrations for Monroe County (data.ny.gov `w4pv-hbkt`, model year 2014+, queried December 23, 2026), kept as `DMV` in `car_core.mjs`. `TRAFFIC_MIX`, `PARK_MIX` and `PAINTS` follow its body and colour counts. The DMV has no model names, so the split of "suburban" into crossover, three-row, wagon and minivan is an estimate.
-- **Shapes:** generic classes at typical real sizes, never a copy of one model and no real badges. Plates, the taxi, the van and the police livery are fictional.
+- **Look (second pass, December 23):** lamp, tail, bumper, trim, tint and plate details were read by eye off real cars in the cached 2026 Mapillary street photos of downtown (`data/world/mapillary/ground-photos`, local only). About half the plates are the older gold ones.
+- **Shapes:** 17 generic bodies at typical real sizes, never a copy of one model and no real badges (plain round emblems). Plates, the taxi, the van and the police livery are fictional. `F` in `buildCar` holds the face designs, `tl`/`TS` the tail designs; a new body is a spec plus a weight in `STYLES`.
+- **Bus and plow:** `buildBus` follows the city's blue-over-lime low-floor buses from the same photos, with parody lettering and kerb-side doors. `SPECS.plow` is a cab from the same generator plus dump box and blade. The plow's look is an estimate.
 - `car_core.mjs` is pure geometry (`buildCar`, `buildWheel`, `bodyFor(kind, variant)`; +z forward, +x the driver's left). `car3d.js` adds materials, the analytic street reflection, plates and liveries.
 - Three detail rules: traffic swaps to a light body beyond 32 m (`THREE.LOD`), parked cars within 26 m of the camera are detailed (`tickParked`), and Low uses light bodies except for the player's own car.
 - **Street fit:** untagged downtown secondary/tertiary streets are drawn 10 m wide (`world_trees.road_width`, an estimate from cars on the NYS aerial; `carriageway()` in `street_detail.js` must match). Traffic keeps `LANE` off the centre line. A car that already touches something can drive clear (`vehicle_physics.js`).
-- The bus and the plow are still the older procedural models. `world_props.py` still downloads the Kenney pack, but the browser no longer uses it.
+- `world_props.py` still downloads the Kenney pack, but the browser no longer uses it.
 - Views: `cars-parked-street`, `-close`, `-street-top`, `cars-parked-dusk`. Tests: `node tests/test_cars.mjs`.
 
 ## Rochester street kit in the game (December 22, 2026)

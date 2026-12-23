@@ -5,6 +5,8 @@
 //   (data.ny.gov dataset w4pv-hbkt, model year 2014 and newer, queried December 23, 2026): see DMV below.
 // - The dataset has no model names, so the split of "suburban" registrations into crossovers, three-row SUVs,
 //   wagons and minivans is an estimate from the makes.
+// - What modern cars here look like (lamp, tail, bumper and trim shapes, tinted glass, gold and white plates, the
+//   bus colours) was read off cars in the cached Mapillary street photos of downtown (2026), by eye.
 // - Sizes are rounded published dimensions of the classes those makes sell (length, width, height, wheelbase,
 //   tyre size). Shapes are our own generic designs: no make's grille, lamp signature, badge or name is copied.
 //
@@ -76,12 +78,36 @@ const SPECS = {
     top: [[0, .92], [.15, 1.04], [.85, 1.30], [1.5, 1.28], [2.6, 1.28], [5.98, 1.28]], cowl: .78, header: 1.62, tail: 5.88, glassEnd: 5.94, rear: 'hatch', slab: true,
     windows: [[.035, .215]], privacy: 9, seams: [1.3, 2.22, 3.6], face: 'slim', tailStyle: 'post', boxy: true},
 };
+// Angular compact crossover: square shoulders, upright tail.
+SPECS.crossoverB = {...SPECS.crossover, label: 'angular compact crossover', len: 4.60, width: 1.855, height: 1.70, wb: 2.69, over: .92, wheelR: .368, sill: .29,
+  top: [[0, .97], [.18, 1.03], [1.1, 1.10], [1.9, 1.10], [3.4, 1.13], [4.60, 1.17]], cowl: 1.07, header: 1.90, tail: 4.20, glassEnd: 4.53, windows: [[.014, .38], [.42, .73], [.79, .95]], seams: [1.28, 2.36, 3.3], face: 'hex', tailStyle: 'slim'};
+// Low crossover with a falling roof.
+SPECS.crossCoupe = {...SPECS.crossover, label: 'coupe-roof crossover', len: 4.64, width: 1.82, height: 1.56, wb: 2.70, over: .94, wheelR: .355, sill: .26, rails: false,
+  top: [[0, .84], [.25, .91], [1.15, 1.0], [1.9, 1.02], [3.4, 1.07], [4.64, 1.12]], cowl: 1.14, header: 2.0, tail: 3.92, glassEnd: 4.55, windows: [[.014, .42], [.455, .82]], seams: [1.34, 2.42, 3.36], face: 'split', tailStyle: 'bar'};
+// Full-size body-on-frame SUV.
+SPECS.suvXL = {label: 'full-size SUV', len: 5.35, width: 2.06, height: 1.93, wb: 3.07, over: 1.0, wheelR: .405, tyre: .275, rim: .285, sill: .36, clad: false, rails: true, chrome: true,
+  top: [[0, 1.05], [.12, 1.12], [1.25, 1.22], [2.0, 1.22], [3.8, 1.24], [5.35, 1.25]], cowl: 1.34, header: 2.04, tail: 5.02, glassEnd: 5.27, rear: 'hatch',
+  windows: [[.014, .33], [.365, .655], [.69, .965]], privacy: 1, seams: [1.46, 2.58, 3.66], face: 'xl', tailStyle: 'post', boxy: true};
+// Upright off-roader: flat panels, round lamps, wide flares, spare wheel on the tailgate.
+SPECS.offroad = {label: 'boxy 4x4', len: 4.72, width: 1.88, height: 1.86, wb: 3.0, over: .72, wheelR: .41, tyre: .265, rim: .225, sill: .44, clad: true, rails: false, spare: true,
+  top: [[0, 1.12], [.12, 1.17], [1.3, 1.24], [2.0, 1.24], [3.4, 1.24], [4.72, 1.24]], cowl: 1.42, header: 1.80, tail: 4.62, glassEnd: 4.68, rear: 'hatch',
+  windows: [[.016, .34], [.385, .66], [.705, .96]], privacy: 1, seams: [1.44, 2.5, 3.42], face: 'round', tailStyle: 'box', boxy: true};
+// The other full-size pickup: blacked-out face, squarer lamps, no chrome.
+SPECS.pickupB = {...SPECS.pickup, label: 'full-size pickup, dark trim', len: 5.92, wb: 3.75, height: 1.97, clad: true, chrome: false, face: 'truckB',
+  top: [[0, 1.08], [.10, 1.15], [1.2, 1.27], [2.1, 1.28], [4.2, 1.29], [5.92, 1.30]]};
+Object.assign(SPECS.pickup, {chrome: true}); Object.assign(SPECS.suv3, {chrome: true}); Object.assign(SPECS.sedanM, {chrome: true}); Object.assign(SPECS.minivan, {chrome: true});
+SPECS.sedanM.face = 'sedan';
+for (const S of Object.values(SPECS)) if (S.windows[0][0] > .02 && !S.slab) S.windows = [[.014, S.windows[0][1]], ...S.windows.slice(1)]; // slim windscreen pillars
 SPECS.police = {...SPECS.suv3, label: 'patrol SUV', rails: false, steel: true};
 SPECS.taxi = {...SPECS.sedanM, label: 'taxi sedan'};
-export const BODIES = SPECS;
+export const BODIES = {...SPECS};
+// Municipal plow truck: a big conventional cab with the same doors, glass and lamps, plus dump box and blade (heavy()).
+SPECS.plow = {label: 'plow truck', len: 6.60, width: 2.36, height: 2.72, wb: 3.95, over: 1.25, wheelR: .52, tyre: .30, rim: .29, sill: .78, clad: true, rails: false, steel: true, heavy: true, chrome: false,
+  top: [[0, 1.60], [.15, 1.70], [1.4, 1.86], [2.1, 1.82], [3.2, 1.82], [6.60, 1.50]], cowl: 1.55, header: 1.95, tail: 3.10, glassEnd: 3.20, rear: 'bed', bed: [3.34, 6.5],
+  windows: [[.02, .90]], privacy: 9, seams: [1.72, 2.96], face: 'truckB', tailStyle: 'box', boxy: true};
 // Game kind -> bodies with weights out of 20 (an estimate inside each DMV body type).
-export const STYLES = {suv: [['crossover', 11], ['suv3', 4], ['wagon', 3], ['minivan', 2]], sedan: [['sedanM', 11], ['sedanC', 9]], hatch: [['hatch', 20]],
-  pickup: [['pickup', 14], ['midpickup', 6]], van: [['van', 20]], police: [['police', 20]], taxi: [['taxi', 20]]};
+export const STYLES = {suv: [['crossover', 5], ['crossoverB', 5], ['crossCoupe', 2], ['suv3', 3], ['wagon', 2], ['suvXL', 1], ['offroad', 1], ['minivan', 1]], sedan: [['sedanM', 11], ['sedanC', 9]], hatch: [['hatch', 20]],
+  pickup: [['pickup', 8], ['pickupB', 7], ['midpickup', 5]], van: [['van', 20]], police: [['police', 20]], taxi: [['taxi', 20]]};
 export function bodyFor(kind, variant = 0) {
   const list = STYLES[kind]; if (!list) return null;
   let n = Math.abs(Math.imul((variant | 0) + 7, 2654435761 | 0) >>> 8) % 20;
@@ -175,6 +201,7 @@ const LEVELS = [0, .05, .1, .15, .2, .25, .32, .4, .47, .55, .63, .69, .72, .755
 
 // Build one car body. detail 1 = near, 0 = far/Low. Returns {groups, wheel, wheels, dims, lamps, plates, bar, name}.
 export function buildCar(name, {detail = 1} = {}) {
+  if (name === 'bus') return buildBus(detail);
   const S = SPECS[name]; if (!S) throw new Error('no car body ' + name);
   const m = new Mesh(), hi = detail > 0, N = S.len / 2, Z = d => N - d, half = S.width / 2, R = S.wheelR, arch = R + (S.boxy ? .06 : .042);
   const axles = [Z(S.over), Z(S.over + S.wb)], topAt = curve(S.top.map(([d, y]) => [Z(d), y])), boxy = !!S.boxy;
@@ -298,7 +325,7 @@ export function buildCar(name, {detail = 1} = {}) {
 
   // wheel arches: lip, well and (crossovers, trucks) black cladding
   for (const a of axles) {
-    m.set++; const T = range(-.12, Math.PI + .12, hi ? 24 : 8), w = S.clad ? .062 : .022, lift = S.clad ? .014 : .006;
+    m.set++; const t0 = Math.asin(clamp((sill - .005 - R) / arch, -.3, .2)), T = range(t0, Math.PI - t0, hi ? 24 : 8), w = S.clad ? .062 : .022, lift = S.clad ? .014 : .006;
     const P = (t, r, off) => { const z = a + r * Math.cos(t), y = Math.max(R + r * Math.sin(t), sill - .01); const e = at(qS(z), y, off); return [e.p[0], y, z]; };
     for (let i = 0; i < T.length - 1; i++) {
       const [t, u] = [T[i], T[i + 1]], o = [.8, Math.sin(t) * .1, Math.cos(t) * .1], mat = S.clad ? 'trim' : 'paint', col = S.clad ? C.plastic : undefined;
@@ -330,49 +357,88 @@ export function buildCar(name, {detail = 1} = {}) {
   if (hi) { patch(qS(Z(S.seams[0])), qS(Z(S.seams.at(-1))), sill + lowH + .035, sill + lowH + .041, 'trim', C.seam, {n: 8, off: .0025});
     const fd = Z(S.seams.at(-1) + .42), fy = beltY(fd) - .17; for (const [q0, q1, a, b] of [[fd + .085, fd - .085, fy - .08, fy - .075], [fd + .085, fd - .085, fy + .075, fy + .08], [fd + .087, fd + .081, fy - .08, fy + .08], [fd - .081, fd - .087, fy - .08, fy + .08]]) patch(qS(q0), qS(q1), a, b, 'trim', C.seam, {n: 2, off: .0025, mirror: false}); }
   // handles
-  const doors = S.slab ? [S.seams[1] - .16] : [S.seams[1] - .12, S.seams[2] - .14];
+  const doors = S.slab ? [S.seams[1] - .16] : S.seams.slice(1, 3).map((d, i) => d - .12 - .02 * i);
   for (const d of doors) { const z = Z(d), y = beltY(z) - (boxy ? .13 : .115); patch(qS(z + .12), qS(z - .08), y - .03, y + .022, 'gloss', C.black, {n: 3, off: .003}); patch(qS(z + .115), qS(z - .075), y - .008, y + .02, 'paint', undefined, {n: 3, off: .026}); }
 
-  // --- face: grille, intake, lamps
-  const yF = f => lerp(sill, frontH, f), lampOut = qS(N - (boxy ? .30 : .52)), HX = {slim: .47, wide: .45, bold: .52, truck: .60}[S.face] * half / .93;
-  const bars = (x0, x1, y0, y1, n, col = C.dark) => { for (let i = 1; i <= n; i++) { const y = lerp(y0, y1, i / (n + 1)); patch(-qF(x1), qF(x1), y - .007, y + .007, 'metal', col, {n: 10, off: .014, mirror: false}); } };
-  const mesh = (x, y0, y1, taper = 0) => patch(-qF(x), qF(x), t => y0 + taper * Math.abs(2 * t - 1) ** 3, y1, 'gloss', C.black, {n: 16, rows: 2, off: .006, mirror: false});
-  let lampLo, lampHi;
-  if (S.face === 'truck') {
-    mesh(HX - .02, yF(.42), yF(.90)); if (hi) bars(0, HX - .06, yF(.42), yF(.90), 4, C.silver); lampLo = t => yF(.52) + .02 * t; lampHi = () => yF(.90);
-    patch(0, lampOut, yF(.10), yF(.34), 'metal', name === 'pickup' ? C.chrome : C.dark, {n: 14, rows: 2, off: .02}); mesh(.42, yF(.13), yF(.27));
-  } else if (S.face === 'bold') {
-    mesh(HX - .02, yF(.52), yF(.90), .04); if (hi) bars(0, HX - .08, yF(.52), yF(.90), 3, C.silver); lampLo = t => yF(.68) + .03 * t; lampHi = t => yF(.88) + .015 * t; mesh(.62, yF(.12), yF(.34), .05);
-  } else if (S.face === 'wide') {
-    mesh(HX - .03, yF(.48), yF(.84), .10); if (hi) bars(0, HX - .10, yF(.52), yF(.84), 4); lampLo = t => yF(.70) + .05 * t; lampHi = t => yF(.90) + .02 * t; mesh(.58, yF(.10), yF(.33), .05);
-  } else {
-    mesh(HX - .02, yF(.76), yF(.84), .015); lampLo = t => yF(.72) + .055 * t; lampHi = t => yF(.89) + .035 * t; mesh(.66, yF(.12), yF(.52), .16); if (hi) bars(0, .52, yF(.2), yF(.5), 3);
+  // --- face: grille, intake, lamps. Clear lamps: dark housing, silver reflector, round projectors, a thin running
+  // light and the amber side marker US cars carry. Shapes follow the classes seen on Rochester street photos.
+  const disc = (q, y, r, mat, col, off, n = 16) => { m.set++; const past = q => Math.abs(q) > total ? -Math.sign(q) * (2 * total - Math.abs(q)) : q, c0 = at(q, y, off), e = range(0, Math.PI * 2, hi ? n : 6).map(t => at(past(q + Math.sign(q || 1) * r * Math.cos(t)), y + r * Math.sin(t), off).p); for (let i = 0; i < e.length - 1; i++) m.tri(c0.p, e[i], e[i + 1], c0.n, mat, col); };
+  const discs = (q, ...a) => { disc(q, ...a); disc(-q, ...a); };
+  const yF = f => lerp(sill, frontH, f), F = {
+    //        lamp inner x, wrap, mid height in/out, height, squareness, grille [x, lo, hi, taper, bars], intake [x, lo, hi, taper]
+    wide:   {hx: .50, out: .56, mid: [.77, .87], h: .19, sq: .15, grille: [.46, .56, .86, .09, 6], intake: [.60, .10, .36, .05]},
+    hex:    {hx: .50, out: .50, mid: [.83, .87], h: .13, sq: .35, grille: [.47, .44, .82, .16, 7], intake: [.52, .10, .30, .04]},
+    split:  {hx: .46, out: .60, mid: [.86, .92], h: .085, sq: .3, grille: [.52, .30, .62, -.08, 6], intake: [.50, .10, .22, .03]},
+    sedan:  {hx: .53, out: .62, mid: [.80, .91], h: .125, sq: .2, grille: [.50, .30, .78, .14, 7], intake: [.40, .06, .20, .02]},
+    slim:   {hx: .47, out: .60, mid: [.80, .90], h: .13, sq: .15, grille: [.44, .74, .85, .02, 2], intake: [.64, .12, .52, .15]},
+    bold:   {hx: .56, out: .50, mid: [.82, .86], h: .17, sq: .55, grille: [.53, .46, .90, .06, 5], intake: [.60, .12, .32, .05]},
+    xl:     {hx: .62, out: .26, mid: [.76, .76], h: .25, sq: .95, grille: [.60, .50, .90, .02, 3], intake: [.62, .14, .30, .03]},
+    truck:  {hx: .64, out: .26, mid: [.76, .76], h: .28, sq: .95, grille: [.62, .44, .90, .02, 4], intake: [.46, .13, .27, 0]},
+    truckB: {hx: .62, out: .24, mid: [.74, .74], h: .32, sq: 1, grille: [.60, .40, .90, .03, 6], intake: [.46, .13, .27, 0]},
+    round:  {hx: .50, out: .16, mid: [.72, .72], h: .26, sq: 1, grille: [.40, .54, .88, 0, 0], intake: null},
+  }[S.face];
+  const HX = F.hx * half / .93, lampOut = qS(N - F.out), H0 = frontH - sill, amber = [.55, .17, .012], silver = C.silver.map(v => v * .62);
+  const lampH = t => F.h * H0 * lerp(smooth(-.45, .5, t) * (1 - .5 * smooth(.62, 1, t)), 1, F.sq), mid = t => yF(lerp(F.mid[0], F.mid[1], t));
+  const lampLo = t => mid(t) - lampH(t) * .5, lampHi = t => mid(t) + lampH(t) * .5;
+  const strip = (x, y0, y1, mat, col, off, taper = 0) => patch(-qF(x), qF(x), t => y0 + taper * H0 * Math.abs(2 * t - 1) ** 3, t => y1 + (taper < 0 ? taper * H0 * Math.abs(2 * t - 1) ** 3 * .6 : 0), mat, col, {n: 16, rows: 2, off, mirror: false});
+  const [gx, g0, g1, gt, gb] = F.grille, GX = gx * half / .93;
+  if (S.face !== 'round') {
+    strip(GX, yF(g0), yF(g1), 'gloss', C.black, .006, gt);
+    { const n = !hi ? (S.chrome ? 3 : 0) : S.face === 'xl' || S.face === 'truck' ? gb : gb + 2, col = S.chrome && S.face !== 'sedan' ? silver : C.dark; // slats, cut to the grille's shape
+      for (let i = 1; i <= n; i++) { const y = lerp(yF(g0), yF(g1), i / (n + 1)), low = (y - yF(g0)) / (Math.abs(gt) * H0 || 1), x = GX * (gt > 0 ? Math.min(.97, Math.max(0, low) ** (1 / 3)) : .97) - .012; if (x > .08) patch(-qF(x), qF(x), y - (S.chrome ? .009 : .006), y + (S.chrome ? .009 : .006), 'metal', col, {n: 10, off: .014, mirror: false}); }
+      if (hi && S.chrome && S.face !== 'slim') { patch(-qF(GX), qF(GX), yF(g1) - .004, yF(g1) + .014, 'metal', C.chrome, {n: 12, off: .012, mirror: false}); if (gt >= 0) patch(-qF(GX), qF(GX), t => yF(g0) + gt * H0 * Math.abs(2 * t - 1) ** 3 - .014, t => yF(g0) + gt * H0 * Math.abs(2 * t - 1) ** 3 + .004, 'metal', C.chrome, {n: 14, off: .012, mirror: false}); }
+      if (hi) disc(.0001, lerp(yF(g0), yF(g1), S.face === 'slim' ? .5 : .55), S.face === 'slim' ? .034 : .052, 'metal', C.chrome, .02, 20); if (hi) disc(.0001, lerp(yF(g0), yF(g1), S.face === 'slim' ? .5 : .55), S.face === 'slim' ? .025 : .042, 'gloss', C.dark, .023, 20); } // blank emblem
+  } else { // one wide dark opening with two body-colour bars between round lamps
+    strip(GX, yF(g0), yF(g1), 'gloss', C.black, .006); for (const f of [.36, .68]) patch(-qF(GX - .02), qF(GX - .02), lerp(yF(g0), yF(g1), f) - .017, lerp(yF(g0), yF(g1), f) + .017, 'paint', undefined, {n: 8, off: .016, mirror: false});
   }
+  if (F.intake) { const [x, a, b, t] = F.intake; strip(x * half / .93, yF(a), yF(b), 'gloss', C.black, S.face.startsWith('truck') ? .022 : .008, t); if (hi && b - a > .15) for (const f of [.35, .7]) { const X = x * half / .93 * (t > .1 ? .72 : .9), y = lerp(yF(a), yF(b), f); patch(-qF(X), qF(X), y - .006, y + .006, 'gloss', C.plastic, {n: 8, off: .014, mirror: false}); } }
+  if (S.face.startsWith('truck') || S.face === 'round') { patch(0, qS(N - .26), yF(.10), yF(S.face === 'round' ? .30 : .35), S.chrome ? 'metal' : 'trim', S.chrome ? C.chrome : C.plastic, {n: 14, rows: 2, off: .02}); // steel bumper
+    if (hi) for (const s of [-1, 1]) m.box(s * .52, sill + .05, N + .02, .05, .07, .10, 'trim', [.09, .006, .006]); } // tow hooks
   const q0 = qF(HX), lamp = (a, b, f0, f1, mat, col, off, n = 6) => patch(lerp(q0, lampOut, a), lerp(q0, lampOut, b), t => lerp(lampLo(lerp(a, b, t)), lampHi(lerp(a, b, t)), f0), t => lerp(lampLo(lerp(a, b, t)), lampHi(lerp(a, b, t)), f1), mat, col, {n, off});
-  lamp(0, 1, 0, 1, 'gloss', C.lens, .007, hi ? 14 : 7);
-  lamp(.03, .97, .78, .93, 'head', undefined, .010, hi ? 12 : 6);                              // running-light strip
-  if (S.face !== 'slim') lamp(.03, S.face === 'wide' ? .07 : .10, .1, .78, 'head', undefined, .010, 2);
-  for (const a of [.16, .36]) lamp(a, a + .13, .18, .62, 'head', undefined, .010, 2);          // projector modules
-  // fog/air vents at the bumper corners
-  if (S.face !== 'truck') patch(qF(half * .72), qS(N - .42), t => yF(.32) + .01 * t, t => yF(.50) - .04 * t, 'gloss', C.black, {n: 6, off: .006});
+  if (S.face === 'round') {
+    const q = qF(half * .66), y = yF(.73), r = .098; discs(q, y, r + .014, 'gloss', C.black, .007, 24); discs(q, y, r, 'metal', C.silver, .010, 24); discs(q, y, r * .56, 'head', undefined, .014, 20);
+    patch(qS(axles[0] + .10), qS(axles[0] - .02), R + arch + .012, R + arch + .045, 'gloss', amber, {n: 2, off: .022});
+  } else {
+    lamp(0, 1, 0, 1, 'gloss', C.lens, .007, hi ? 14 : 7);
+    lamp(.10, .80, .16, .84, 'metal', silver, .010, hi ? 10 : 3); // reflector bowl
+    const boxyLamp = F.sq > .9, at2 = boxyLamp ? [[.34, .72], [.34, .28]] : S.face === 'split' ? [[.45, .5]] : [[.36, .5], [.60, .5]];
+    for (const [t, f] of at2) { const y = lerp(lampLo(t), lampHi(t), f), r = Math.min(.046, lampH(t) * (boxyLamp ? .20 : .36)), q = lerp(q0, lampOut, t); if (hi) discs(q, y, r * 1.28, 'gloss', C.black, .012, 18); discs(q, y, r, 'head', undefined, .015, 16); }
+    const low = S.face === 'hex' || S.face === 'wide'; lamp(.04, .86, low ? .04 : .88, low ? .14 : .97, 'head', undefined, .013, hi ? 12 : 5); // running light
+    if (boxyLamp && hi) lamp(.03, .075, .05, .95, 'head', undefined, .013, 1);
+    lamp(.83, .96, .18, .82, 'gloss', amber, .012, 2);
+  }
+  // bumper corners: a dark pocket with a fog lamp; the bumper joint; a silver skid plate under crossovers
+  if (S.face !== 'round') { const y = yF(S.boxy ? .20 : .36), q = qF(half * .80); if (!S.face.startsWith('truck')) patch(qF(half * .70), qS(N - .40), t => y - .035 + .02 * t, t => y + .05 - .035 * t, 'gloss', C.black, {n: 6, off: .006});
+    if (hi) { discs(q, y + .004, .034, 'metal', C.silver, S.face.startsWith('truck') ? .026 : .012, 14); discs(q, y + .004, .024, 'gloss', C.lens, S.face.startsWith('truck') ? .03 : .015, 14); } }
+  if (hi) { const y = lampLo(1) - .01; patch(lampOut, qS(axles[0] + arch + .012), y, y + .005, 'trim', C.seam, {n: 3, off: .003}); }
+  if (S.clad && !S.face.startsWith('truck') && S.face !== 'round') strip(half * .5, sill + .012, sill + .07, 'metal', silver, .016);
 
   // --- tail: lamps, plate recess, badge bar, exhaust-side reflectors
-  const yR = f => lerp(sill, rearH, f), qOut = qS(-N + (S.tailStyle === 'post' ? .10 : .34)), tl = {corner: [.62, .74, .94], bar: [.60, .78, .92], slim: [.52, .70, .90], post: [.80, .48, .93]}[S.tailStyle], qIn = qR(half * tl[0]);
-  const tLo = t => yR(tl[1]) + (S.tailStyle === 'slim' ? .03 : .05) * (1 - t) * (S.tailStyle === 'post' ? 0 : 1), tHi = yR(tl[2]), led = (a, b, f0, f1, n = 6) => patch(lerp(qOut, qIn, a), lerp(qOut, qIn, b), t => lerp(tLo(lerp(a, b, t)), tHi, f0), t => lerp(tLo(lerp(a, b, t)), tHi, f1), 'tail', undefined, {n, off: .013});
-  patch(qOut, qIn, tLo, tHi, 'gloss', C.redLens, {n: hi ? 12 : 6, rows: 2, off: .009});
-  led(.05, .95, .80, .92); // light guides behind the dark red lens
-  if (S.tailStyle === 'post') { led(.12, .88, .08, .16); led(.10, .26, .16, .80, 2); led(.74, .90, .16, .80, 2); } else { led(.05, .13, .12, .80, 2); led(.05, .74, .10, .22); }
-  if (S.tailStyle === 'bar') { patch(qIn, total, yR(.835), yR(.92), 'gloss', C.redLens, {n: 6, off: .009}); patch(qIn, total, yR(.865), yR(.89), 'tail', undefined, {n: 6, off: .013}); }
-  if (S.tailStyle === 'slim') patch(qIn, total, yR(.80), yR(.86), 'gloss', C.black, {n: 6, off: .008});
-  patch(qR(half * .80), qR(half * .62), yR(.20), yR(.24), 'gloss', C.redLens, {n: 2, off: .012}); // bumper reflectors
-  patch(lerp(qOut, qIn, .78), lerp(qOut, qIn, .96), t => yR(tl[1]) + .02, t => yR(tl[1]) + .055, 'metal', C.white, {n: 2, off: .013});
-  if (!deck) { m.set++; patch(qR(half * .30), total, yR(.70), yR(.715), 'metal', C.chrome, {n: 4, off: .012}); }
+  const yR = f => lerp(sill, rearH, f), TS = S.tailStyle, tl = {corner: [.58, .64, .93], bar: [.60, .76, .92], slim: [.44, .73, .90], post: [.80, .50, .93], box: [.80, .56, .80]}[TS], post = TS === 'post' || TS === 'box';
+  const qOut = qS(-N + (post ? .10 : TS === 'corner' ? .46 : .36)), qIn = qR(half * tl[0]), tall = (tl[2] - tl[1]) * (rearH - sill);
+  // outer edge t = 0 (on the wing) to inner t = 1: corner lamps are wedges, slim ones thin out towards the middle
+  const tLo = t => yR(tl[1]) + tall * (post ? 0 : TS === 'corner' ? .30 * (1 - smooth(0, .4, t)) + .52 * smooth(.42, 1, t) : .32 * (1 - smooth(0, .3, t)) + .30 * smooth(.5, 1, t)), tHi = t => yR(tl[2]) - (TS === 'corner' ? .10 * tall * t : 0);
+  const led = (a, b, f0, f1, n = 6, mat = 'tail', col, off = .013) => patch(lerp(qOut, qIn, a), lerp(qOut, qIn, b), t => { const u = lerp(a, b, t); return lerp(tLo(u), tHi(u), f0); }, t => { const u = lerp(a, b, t); return lerp(tLo(u), tHi(u), f1); }, mat, col, {n, off});
+  led(0, 1, 0, 1, hi ? 14 : 6, 'gloss', C.redLens, .009);
+  if (TS === 'box') { led(.2, .8, .55, .9, 2); led(.2, .8, .12, .38, 2, 'metal', C.white); }
+  else if (post) { led(.12, .88, .60, .92, 2); led(.12, .88, .08, .30, 2); led(.16, .84, .36, .54, 2, 'metal', C.white); }
+  else { led(.05, .93, .82, .93); led(.06, .60, .08, .20); led(.05, .11, .12, .86, 1); if (hi) led(.18, .56, .34, .70, 6, 'gloss', [.30, .012, .014], .012); led(.66, .90, .34, .70, 3, 'metal', C.white, .012); } // a C of light round a deeper red, and the clear reverse lamp
+  if (TS === 'bar') { patch(qIn, total, yR(.835), yR(.92), 'gloss', C.redLens, {n: 6, off: .009}); patch(qIn, total, yR(.865), yR(.89), 'tail', undefined, {n: 6, off: .013}); }
+  if (TS === 'slim') patch(qIn, total, yR(.80), yR(.86), 'gloss', C.black, {n: 6, off: .008});
+  { const y = S.clad && !bed ? sill + .16 : yR(.22); patch(qR(half * .84), qR(half * .62), y, y + .035, 'gloss', C.redLens, {n: 2, off: .018}); } // bumper reflectors
+  if (hi && !bed && !S.slab && !S.boxy) { if (S.clad) patch(qR(half * .56), total, sill + .05, sill + .125, 'metal', silver, {n: 6, off: .018}); // skid plate and tail pipe
+    for (const s of S.chrome ? [-1, 1] : [-1]) { m.blob(s * half * .62, sill + .085, -N + .13, .11, .06, .16, 'metal', C.chrome, 12, .8); m.blob(s * half * .62, sill + .085, -N + .065, .085, .04, .05, 'trim', C.well, 10, .8); } }
+  if (hi) { const y = yR(deck ? .84 : bed ? .62 : TS === 'bar' ? .70 : .80); disc(total - .0001, y, .045, 'metal', C.chrome, .013, 18); disc(total - .0001, y, .035, 'gloss', C.dark, .016, 18); } // blank emblem
+  if (bed) patch(qR(half * .9), total, sill - .04, yR(.17), S.chrome ? 'metal' : 'trim', S.chrome ? C.chrome : C.plastic, {n: 8, rows: 2, off: .03}); // step bumper
+  if (S.chrome && hi) { const [za, zb] = [Z(S.cowl + .55), Z(Math.min(S.len - .35, S.glassEnd - .1))]; patch(qS(za), qS(zb), t => topAt(lerp(za, zb, t)) - .030, t => topAt(lerp(za, zb, t)) - .016, 'metal', C.chrome, {n: 12, off: .004}); } // bright window line
+  if (S.spare) { m.set++; const T = range(0, Math.PI * 2, hi ? 28 : 10), z = -N - .16, y = 1.12, ring3 = (r, d) => T.map(t => [r * Math.cos(t), y + r * Math.sin(t), z + d]), prof = [[R * .97, .11], [R, .05], [R, -.08], [R * .93, -.12], [S.rim, -.11], [S.rim * .9, -.07], [.001, -.085]].map(([r, d]) => ring3(r, d));
+    for (let k = 0; k < prof.length - 1; k++) for (let i = 0; i < T.length - 1; i++) { const t = (T[i] + T[i + 1]) / 2; m.quad(prof[k][i], prof[k][i + 1], prof[k + 1][i + 1], prof[k + 1][i], k < 2 ? [Math.cos(t), Math.sin(t), 0] : [0, 0, -1], k > 3 ? 'metal' : 'trim', k > 3 ? C.silver : C.tyre); } }
   if (S.rear === 'hatch' || bed) gapRing(yR(.45)); else gapRing(yR(.60));
   function gapRing(y) { patch(qR(half * .86), total, y, y + .007, 'trim', C.seam, {n: 8, off: .003}); for (const x of [.86]) patch(qR(half * (x + .006)), qR(half * x), y, yR(.985), 'trim', C.seam, {n: 1, rows: 6, off: .003}); }
 
   // --- plates (NY requires one at each end): quads with their own material
   const plate = (z, y, s) => ({y, z: z + s * .012, s}), midF = at(0, 0).p; void midF;
-  const pf = yF(S.face === 'truck' ? .23 : .30), pr = yR(S.rear === 'deck' ? .40 : boxy ? .24 : .60), plates = [plate(at(0, pf, .01).p[2] + .012, pf, 1), plate(at(total, pr, .008).p[2] - .008, pr, -1)];
+  const pf = yF(S.face.startsWith('truck') || S.face === 'round' ? .22 : .28), pr = S.spare ? sill + .08 : yR(S.rear === 'deck' ? .40 : bed ? .10 : S.slab ? .24 : .56), plates = [plate(at(0, pf, S.face.startsWith('truck') || S.face === 'round' ? .025 : .01).p[2] + .012, pf, 1), plate(at(total, pr, bed ? .035 : .012).p[2] - .008, pr, -1)];
   for (const p of plates) { m.set++; m.box(0, p.y, p.z - p.s * .008, .33, .175, .012, 'trim', C.black); m.set++; const w = .152, h = .076, x = p.s; m.quad([-x * w, p.y - h, p.z], [x * w, p.y - h, p.z], [x * w, p.y + h, p.z], [-x * w, p.y + h, p.z], [0, 0, p.s], 'plate', undefined, [[0, 0], [1, 0], [1, 1], [0, 1]]); }
 
   // mirrors, wipers, aerial fin, roof rails, spoiler
@@ -380,7 +446,7 @@ export function buildCar(name, {detail = 1} = {}) {
   for (const s of [-1, 1]) { m.blob(s * (half + .075), my, mz, .22, mh, .13, 'paint', undefined, hi ? 14 : 6); m.box(s * (half - .03), my - .055, mz + .005, .13, .035, .07, 'trim', C.black);
     m.set++; const x = s * (half + .075); m.quad([x - .09, my - mh * .36, mz - .0665], [x + .09, my - mh * .36, mz - .0665], [x + .09, my + mh * .36, mz - .0665], [x - .09, my + mh * .36, mz - .0665], [0, 0, -1], 'metal', C.chrome); }
   if (!bed && !S.slab) m.box(0, roofAt(z1 + .22) + .055, z1 + .22, .035, .055, .13, 'paint', undefined, {taper: .5, lean: -.03});
-  if (S.rails) for (const s of [-1, 1]) { const x = s * (roofW - .09), a = z0 - .28, b = z1 + .22, k = 8, zs = range(a, b, k); m.set++;
+  if (S.rails) for (const s of [-1, 1]) { const x = s * (roofW - .09), a = z0 - .28, b = z1 + .22, k = hi ? 8 : 4, zs = range(a, b, k); m.set++;
     for (let i = 0; i < k; i++) { const Q = z => { const e = Math.min(1, Math.min(a - z, z - b) / .1); return roofAt(z) + .012 + .042 * e; }, w = .017, [u, v] = [zs[i], zs[i + 1]];
       m.quad([x - w, Q(u), u], [x + w, Q(u), u], [x + w, Q(v), v], [x - w, Q(v), v], [0, 1, 0], 'trim', C.plastic); for (const e of [-1, 1]) m.quad([x + e * w, Q(u), u], [x + e * w, Q(v), v], [x + e * w, Q(v) - .028, v], [x + e * w, Q(u) - .028, u], [e, 0, 0], 'trim', C.plastic); } }
   if (S.rear === 'hatch' && !S.slab) { // spoiler: grows out of the roof, following its crown and curved rear edge
@@ -389,6 +455,19 @@ export function buildCar(name, {detail = 1} = {}) {
       strip([.16, -.004], [.03, .008], [0, 1, 0], 'paint'); strip([.03, .008], [-.12, -.012], [0, 1, 0], 'paint'); strip([-.12, -.012], [-.108, -.042], [0, 0, -1], 'gloss', C.black); strip([-.108, -.042], [.05, -.05], [0, -1, 0], 'gloss', C.black); }
     m.box(0, y + .004, z1 - .122, .22, .012, .008, 'tail'); }
 
+  if (S.heavy) { // steel dump box, cab shield, blade on its frame, beacons, stack: a municipal plow truck
+    const [a, b] = [Z(3.28), -N - .02], mz = (a + b) / 2, L = a - b, w = S.width - .02, steel = [.20, .21, .22], org = [.62, .16, .012];
+    m.box(0, 1.98, mz, w, .92, L, 'gloss', org, {taper: -.03}); m.box(0, 2.46, mz, w + .08, .10, L + .06, 'gloss', org); m.box(0, 2.50, mz, w - .16, .06, L - .16, 'trim', C.seam);
+    m.box(0, 2.86, a + .55, w - .1, .06, 1.25, 'gloss', org, {lean: 0}); m.box(0, 2.66, a + .02, w - .1, .42, .06, 'gloss', org);
+    if (hi) for (const s of [-1, 1]) for (let i = 0; i < 6; i++) m.box(s * (w / 2 + .03), 1.98, lerp(a - .12, b + .12, i / 5), .07, .92, .09, 'gloss', org);
+    m.box(0, 1.42, mz, w - .5, .24, L, 'trim', C.well); m.box(0, 1.0, -N + .05, w - .3, .5, .25, 'trim', C.well);
+    for (const s of [-1, 1]) { m.box(s * .55, 2.95, a + .75, .22, .10, .16, 'gloss', [.9, .36, .01]); m.box(s * (w / 2 - .16), 2.66, a + 1.12, .2, .16, .12, 'gloss', C.black); m.box(s * (w / 2 - .16), 2.66, a + 1.19, .16, .11, .02, 'head'); }
+    m.blob(-w / 2 + .12, 2.35, a + .16, .14, 1.5, .14, 'metal', C.chrome, 12, .9);
+    const B = hi ? 12 : 4, bw = 1.72, prof = range(0, 1, B).map(t => [.16 + 1.02 * t, .34 * (2 * t - 1) ** 2 - .06]), turn = .22, P = (x, [y, d]) => { const z = N + .92 + d; return [x * Math.cos(turn) - (z - N - .9) * Math.sin(turn), y, N + .9 + x * Math.sin(turn) + (z - N - .9) * Math.cos(turn)]; };
+    m.set++; for (let i = 0; i < B; i++) { m.quad(P(-bw, prof[i]), P(bw, prof[i]), P(bw, prof[i + 1]), P(-bw, prof[i + 1]), [0, 0, 1], 'gloss', org); const q = [P(-bw, prof[i]), P(bw, prof[i]), P(bw, prof[i + 1]), P(-bw, prof[i + 1])].map(p => [p[0], p[1], p[2] - .03]); m.quad(...q, [0, 0, -1], 'trim', steel); }
+    m.set++; m.quad(P(-bw, [.05, .30]), P(bw, [.05, .30]), P(bw, [.20, .27]), P(-bw, [.20, .27]), [0, 0, 1], 'metal', steel); // cutting edge
+    for (const s of [-1, 1]) { m.box(s * .45, .62, N + .42, .12, .16, 1.0, 'trim', C.black); m.box(s * bw * .97, 1.45, N + .9 + s * bw * .97 * Math.sin(turn), .03, .7, .03, 'gloss', org); } // push arms, blade markers
+  }
   // bed of a pickup: liner floor, inner walls, rail caps
   if (bed) { m.set++; const [a, b] = [Z(S.bed[0]), Z(S.bed[1])], x = half - .13, f = sill + .38, y = z => topAt(z) + .004, col = C.bedliner;
     m.quad([-x, f, a], [x, f, a], [x, f, b], [-x, f, b], [0, 1, 0], 'trim', col);
@@ -413,7 +492,7 @@ export function buildCar(name, {detail = 1} = {}) {
   const on = (q, y, off = .016) => { const e = at(q, y, off); return e.p; };
   const doorPanel = [Z(S.seams[0]) - .03, Z(S.seams[1]) + .03];
   return {name, label: S.label, groups: m.build(), wheels, axles, dims: {len: S.len, width: S.width, height: S.height, wheelR: R}, plates,
-    lamps: {turnF: on(lerp(q0, lampOut, .86), (lampLo(.86) + lampHi(.86)) / 2), turnR: on(lerp(qOut, qIn, .35), yR(tl[1]) + .05), reverse: on(lerp(qOut, qIn, .86), yR(tl[1]) + .04), headZ: N, headY: (lampLo(.3) + lampHi(.3)) / 2},
+    lamps: {turnF: on(lerp(q0, lampOut, .86), (lampLo(.86) + lampHi(.86)) / 2, .02), turnR: on(lerp(qOut, qIn, .35), lerp(tLo(.35), tHi(.35), .5)), reverse: on(lerp(qOut, qIn, post ? .5 : .78), lerp(tLo(post ? .5 : .78), tHi(post ? .5 : .78), post ? .45 : .5)), headZ: N, headY: (lampLo(.3) + lampHi(.3)) / 2},
     roof: {y: roofAt(lerp(z0, z1, .3)), z: lerp(z0, z1, .3), half: roofW},
     // A lettering panel on the side: rows of points, bottom to top, front to back (left side; mirror x for the right).
     panel: (za, zb, y0, y1, n = 6, rows = 4, off = .006) => range(0, 1, n).map(t => range(0, 1, rows).map(r => { const z = lerp(za, zb, t), y = lerp(y0, y1, r);
@@ -422,16 +501,69 @@ export function buildCar(name, {detail = 1} = {}) {
     eye: [.37, Math.min(topAt(Z(S.cowl) - 1.28) + .34, S.height - .22), Z(S.cowl) - 1.14], doorPanel, belt: topAt};
 }
 
+// City bus, modelled on the 40 ft low-floor buses Rochester's transit service runs (street photos, April 2026): blue over
+// lime with a white line, big dark windows, kerb-side doors front and middle, a long roof fairing. Our own lettering only.
+export const BUS = {label: '40 ft low-floor bus', len: 12.2, width: 2.55, height: 3.12, wheelR: .49, tyre: .30, rim: .29, front: 2.45, wb: 7.1};
+function buildBus(detail) {
+  const m = new Mesh(), hi = detail > 0, N = BUS.len / 2, half = BUS.width / 2, R = BUS.wheelR, arch = R + .09, axles = [N - BUS.front, N - BUS.front - BUS.wb];
+  const blue = [.006, .105, .235], lime = [.20, .52, .012], white = [.75, .77, .77];
+  const plan = {F: N, B: -N, W: half, wF: half - .03, wR: half - .01, bowF: .16, bowR: .03, rF: .30, rR: .12}, nEnd = hi ? 8 : 3, nCorner = hi ? 7 : 3, ends = outline(plan, 2, 2, [0, 1]).zSide, frac = z => (z - ends[0]) / (ends[1] - ends[0]);
+  const doors = [[N - .50, N - 1.72], [.75, -.75]], win = [[4.05, 2.78], [2.68, 1.18], [1.08, -.42], [-.52, -2.02], [-2.12, -3.45], [-3.55, -4.55]], curbWin = win.filter(([a, b]) => a < 0 || b > .8).map(([a, b]) => [a < 1.5 && a > -.8 ? -.85 : a, b]);
+  const cuts = [...doors, ...win, ...curbWin].flat().flatMap(z => [z]), cols = [0, 1, ...cuts.map(frac), ...axles.flatMap(a => range(0, Math.PI, hi ? 18 : 8).map(t => frac(a + arch * Math.cos(t))))].filter(t => t >= 0 && t <= 1).sort((a, b) => a - b).filter((t, i, l) => !i || t - l[i - 1] > 1e-5);
+  const O = outline(plan, nEnd, nCorner, cols), L = [.34, .44, .62, .85, 1.02, 1.17, 1.23, 1.32, 1.42, 1.9, 2.34, 2.42, 2.50, 2.72, 2.92];
+  const archY = z => { for (const a of axles) if (Math.abs(z - a) < arch) return R + Math.sqrt(arch * arch - (z - a) ** 2); return 0; };
+  const slope = p => p.nz > 0 ? p.nz * p.nz * .30 : p.nz * p.nz * .05, P = (p, y) => { const d = slope(p) * smooth(1.05, 3.1, y) + (y < .5 ? .03 * (.5 - y) / .16 : 0); return [p.x - p.nx * d, y, p.z - p.nz * d]; };
+  const within = (z, list) => list.some(([a, b]) => z < a + 1e-4 && z > b - 1e-4), hits = (z, list, k) => list.some(([a, b]) => z < a && z > b && Math.min(a - z, z - b) < k);
+  for (const s of [1, -1]) { m.set++; const M = p => [p[0] * s, p[1], p[2]];
+    for (let i = 0; i < O.pts.length - 1; i++) { const p = O.pts[i], q = O.pts[i + 1], nz = (p.nz + q.nz) / 2, z = (p.z + q.z) / 2, side = Math.abs(nz) < .5, ap = p.nx > .9 ? archY(p.z) : 0, aq = q.nx > .9 ? archY(q.z) : 0;
+      for (let k = 0; k < L.length - 1; k++) { const y = (L[k] + L[k + 1]) / 2; let mat = 'gloss', col = y < 1.17 ? lime : y < 1.23 ? white : blue;
+        if (side && s < 0 && within(z, doors) && y > .44 && y < 2.42) { mat = 'privacy'; col = undefined; }
+        else if (side && within(z, s < 0 ? curbWin : win) && y > 1.32 && y < 2.42) { mat = 'privacy'; col = undefined; }
+        else if (nz > .5 || nz > .25 && y > 1.32) { if (y > 1.23 && y < 2.5) { mat = 'glass'; col = undefined; } else if (y > 2.5) col = C.black; }
+        else if (nz < -.8 && y > 1.32 && y < 2.72 || nz < -.8 && y < .85 && y > .44) col = C.plastic;
+        m.quad(M(P(p, Math.max(L[k], ap))), M(P(q, Math.max(L[k], aq))), M(P(q, Math.max(L[k + 1], aq))), M(P(p, Math.max(L[k + 1], ap))), [(p.nx + q.nx) * s, 0, p.nz + q.nz], mat, col); } }
+    // roof: a rounded edge, then flat to the centre line
+    const top = O.pts.map(p => { const e = P(p, 2.92), at = (d, y) => [e[0] - p.nx * d, y, e[2] - p.nz * d]; return [e, at(.03, 3.0), at(.10, 3.07), at(.22, 3.11), [0, 3.13, e[2] - p.nz * .22]]; });
+    for (let i = 0; i < top.length - 1; i++) for (let k = 0; k < 4; k++) m.quad(M(top[i][k]), M(top[i + 1][k]), M(top[i + 1][k + 1]), M(top[i][k + 1]), [k < 2 ? O.pts[i].nx * s : 0, 1, k < 2 ? O.pts[i].nz : 0], 'gloss', blue);
+    // window and door frames, wheel wells
+    const bar = (z, y0, y1, w, off = .006, col = C.black) => { const x = s * (half + off - (Math.abs(z) > 5 ? .002 : 0)); m.quad([x, y0, z - w], [x, y0, z + w], [x, y1, z + w], [x, y1, z - w], [s, 0, 0], 'gloss', col); };
+    if (hi) { m.set = -2; for (const [a, b] of s < 0 ? curbWin : win) { bar((a + b) / 2, 2.05, 2.075, (a - b) / 2 - .02); for (const z of [a, b]) bar(z, 1.32, 2.42, .025); }
+      if (s < 0) for (const [a, b] of doors) { for (const z of [a, (a + b) / 2, b]) bar(z, .44, 2.42, .035); bar((a + b) / 2, .44, .52, (a - b) / 2); bar((a + b) / 2 + .1, 1.0, 1.6, .012, .03, [.85, .6, .02]); bar((a + b) / 2 - .1, 1.0, 1.6, .012, .03, [.85, .6, .02]); }
+      for (const z of [3.4, .2, -3.0, -5.3]) bar(z, .62, .67, .05, .008, z > 3 ? [.55, .17, .012] : C.redLens); }
+    m.set++; for (const a of axles) { const T = range(-.25, Math.PI + .25, hi ? 20 : 8), W = (t, x, r = arch) => [s * x, Math.max(.34, R + r * Math.sin(t)), a + r * Math.cos(t)];
+      for (let i = 0; i < T.length - 1; i++) { const [t, u] = [T[i], T[i + 1]]; m.quad(W(t, half - .01), W(u, half - .01), W(u, half - .5), W(t, half - .5), [0, -Math.sin(t), -Math.cos(t)], 'trim', C.well); m.tri(W(t, half - .5), W(u, half - .5), [s * (half - .5), R, a], [s, 0, 0], 'trim', C.well);
+        if (hi) m.quad(W(t, half + .008), W(u, half + .008), W(u, half + .008, arch + .05), W(t, half + .008, arch + .05), [s, 0, 0], 'trim', C.black); } }
+    // lamps: round pairs in a dark lens at the front corners, stacked round lamps at the tail
+    const F = (x, y) => { let i = 0; while (O.pts[i + 1].x < x) i++; const [a, b] = [O.pts[i], O.pts[i + 1]], t = (x - a.x) / (b.x - a.x || 1); return {z: lerp(a.z, b.z, t), y}; }, round = (x, y, z, r, d, mat, col, n = hi ? 16 : 6) => { m.set++; const T = range(0, Math.PI * 2, n); for (let i = 0; i < n; i++) m.tri([s * x, y, z], [s * x + r * Math.cos(T[i]), y + r * Math.sin(T[i]), z], [s * x + r * Math.cos(T[i + 1]), y + r * Math.sin(T[i + 1]), z], [0, 0, d], mat, col); };
+    for (const [x, r] of [[.70, .085], [.90, .085]]) { const z = F(x + .08, .8).z; m.box(s * x, .86, F(x - .08, .8).z - .02 - (x > .8 ? .03 : 0), .21, .23, .10, 'gloss', C.lens); round(x, .86, F(x - .08, .8).z + .032 - (x > .8 ? .03 : 0), r, 1, 'metal', C.silver); round(x, .86, F(x - .08, .8).z + .036 - (x > .8 ? .03 : 0), r * .62, 1, 'head'); void z; }
+    for (const [y, mat, col] of [[1.02, 'gloss', [.55, .17, .012]], [1.24, 'tail'], [1.46, 'tail'], [.80, 'metal', C.white]]) round(half - .17, y, -N - .012, .085, -1, mat, col);
+    // mirrors on arms
+    m.box(s * (half + .13), 2.30, N - .28, .30, .035, .05, 'trim', C.black); m.blob(s * (half + .24), 2.02, N - .22, .20, .46, .13, 'trim', C.black, hi ? 12 : 6);
+  }
+  // bumpers, wipers, destination box, roof fairing, engine grille, plate
+  m.box(0, .46, N - .03, 1.95, .24, .18, 'trim', C.plastic, {taper: .04}); m.box(0, .46, -N - .02, 2.3, .22, .12, 'trim', C.plastic);
+  m.box(0, 3.24, 1.0, 2.0, .30, 8.2, 'gloss', blue, {taper: .10}); m.box(0, 3.20, -4.3, 1.7, .20, 1.5, 'gloss', blue, {taper: .12});
+  if (hi) { for (const x of [-.55, .35]) m.box(x, 1.55, N - .035, .02, .75, .02, 'trim', C.black, {lean: -.07}); for (let i = 0; i < 9; i++) m.box(0, .56 + i * .034, -N - .004, 1.5, .012, .02, 'trim', C.well); }
+  m.quad([-half + .2, .36, N - .4], [half - .2, .36, N - .4], [half - .2, .36, -N + .2], [-half + .2, .36, -N + .2], [0, -1, 0], 'trim', C.well);
+  const plates = [{y: .66, z: N + .012, s: 1}, {y: .66, z: -N - .10, s: -1}]; for (const p of plates) { m.set++; const w = .152, h = .076, x = p.s; m.quad([-x * w, p.y - h, p.z], [x * w, p.y - h, p.z], [x * w, p.y + h, p.z], [-x * w, p.y + h, p.z], [0, 0, p.s], 'plate', undefined, [[0, 0], [1, 0], [1, 1], [0, 1]]); }
+  // cab: floor, dash, bulkhead behind the driver, seat, wheel
+  m.quad([-half + .1, .95, N - .3], [half - .1, .95, N - .3], [half - .1, .95, N - 2.6], [-half + .1, .95, N - 2.6], [0, 1, 0], 'trim', C.cabin); m.quad([-half + .06, .95, N - 2.6], [half - .06, .95, N - 2.6], [half - .06, 2.92, N - 2.6], [-half + .06, 2.92, N - 2.6], [0, 0, 1], 'trim', C.cabin);
+  m.box(.55, 1.22, N - .62, 1.0, .22, .45, 'trim', C.cabin); m.box(.62, 1.55, N - 1.62, .52, .85, .16, 'trim', C.seat); m.quad([-half + .1, 2.90, N - .4], [half - .1, 2.90, N - .4], [half - .1, 2.90, N - 2.6], [-half + .1, 2.90, N - 2.6], [0, -1, 0], 'trim', C.liner);
+  const wheels = []; for (const z of axles) for (const s of [1, -1]) wheels.push({x: s * (half - BUS.tyre / 2 - .03), y: R, z, s});
+  return {name: 'bus', label: BUS.label, groups: m.build(), wheels, axles, dims: {len: BUS.len, width: BUS.width, height: 3.4, wheelR: R}, plates, lamps: {turnF: [half - .10, .86, N - .36], turnR: [half - .17, 1.02, -N - .02], reverse: [half - .17, .80, -N - .02], headZ: N, headY: .86},
+    roof: {y: 3.4, z: 0, half}, panel: (za, zb, y0, y1, n = 6, rows = 4) => range(0, 1, n).map(t => range(0, 1, rows).map(r => [half + .008, lerp(y0, y1, r), lerp(za, zb, t)])), eye: [.62, 1.98, N - 1.35], doorPanel: [1, -1], belt: () => 1.32};
+}
+
 // Alloy or steel wheel, axle along x, outer face at +x (mirror for the other side). Groups: trim (tyre) and metal.
 export function buildWheel(name, {detail = 1, style = 0} = {}) {
-  const S = SPECS[name], m = new Mesh(), hi = detail > 0, n = hi ? 36 : 14, R = S.wheelR, w = S.tyre / 2, r = S.rim, T = range(0, Math.PI * 2, n);
+  const S = name === 'bus' ? {...BUS, steel: true, bright: true} : SPECS[name], m = new Mesh(), hi = detail > 0, n = hi ? 36 : 14, R = S.wheelR, w = S.tyre / 2, r = S.rim, T = range(0, Math.PI * 2, n);
   const lathe = (prof, mat, col, set = true) => { if (set) m.set++; for (let i = 0; i < n; i++) for (let k = 0; k < prof.length - 1; k++) {
     const P = (t, [x, q]) => [x, q * Math.cos(t), q * Math.sin(t)], [a, b] = [prof[k], prof[k + 1]], t = (T[i] + T[i + 1]) / 2, dx = b[0] - a[0], dr = b[1] - a[1]; // outward = left of the profile direction
     m.quad(P(T[i], a), P(T[i + 1], a), P(T[i + 1], b), P(T[i], b), [dr, -dx * Math.cos(t), -dx * Math.sin(t)], mat, Array.isArray(col[0]) ? col[k] : col); } };
   // tyre from the inner bead round the tread to the outer bead (x decreasing = outward normal away from the axle)
   if (!hi) lathe([[w * .9, r], [w, lerp(r, R, .55)], [w * .85, R], [-w * .85, R], [-w, lerp(r, R, .5)]], 'trim', C.tyre);
   else lathe([[w * .86, r - .004], [w * .98, r + .03], [w, lerp(r, R, .55)], [w * .93, R - .022], [w * .80, R - .004], [w * .30, R], [w * .28, R - .007], [w * .22, R - .007], [w * .2, R], [-w * .2, R], [-w * .22, R - .007], [-w * .28, R - .007], [-w * .3, R], [-w * .8, R - .004], [-w * .93, R - .022], [-w, lerp(r, R, .55)], [-w * .9, r]], 'trim', C.tyre);
-  const face = w * .80, black = S.steel || style % 4 === 3, col = S.steel ? C.dark : black ? C.dark : style % 4 === 1 ? [.33, .34, .35] : C.silver;
+  const face = w * .80, black = S.steel || style % 4 === 3, col = S.bright ? [.42, .43, .44] : S.steel ? C.dark : black ? C.dark : style % 4 === 1 ? [.33, .34, .35] : C.silver;
   lathe([[face - .012, r - .016], [face + .008, r - .006], [face + .004, r + .004], [w * .84, r + .004]], 'metal', col);   // rim lip
   lathe([[-w * .7, r - .03], [face - .012, r - .016]], 'metal', C.dark); // barrel
   m.set++; for (let i = 0; i < n; i++) m.tri([-w * .1, 0, 0], [-w * .1, r * .99 * Math.cos(T[i]), r * .99 * Math.sin(T[i])], [-w * .1, r * .99 * Math.cos(T[i + 1]), r * .99 * Math.sin(T[i + 1])], [1, 0, 0], 'trim', C.well);
@@ -442,7 +574,7 @@ export function buildWheel(name, {detail = 1, style = 0} = {}) {
     for (let i = 0; i < seg; i++) { const A = g[i], B = g[i + 1], s = [Math.sin(a), Math.cos(a)]; if (!hi) { m.quad(A[0], A[3], B[3], B[0], [1, 0, 0], 'metal', col); continue; } for (let k = 0; k < 3; k++) m.quad(A[k], A[k + 1], B[k + 1], B[k], [1, 0, 0], 'metal', col);
       if (hi) m.quad(A[0], A[4], B[4], B[0], [0, s[0], -s[1]], 'metal', C.dark); if (hi) m.quad(A[3], A[5], B[5], B[3], [0, -s[0], s[1]], 'metal', C.dark); } };
   const k = S.steel ? 0 : style % 3, tau = Math.PI * 2;
-  if (S.steel) lathe(hi ? [[face - .035, .0001], [face - .03, r * .34], [face - .045, r * .5], [face - .03, r * .72], [face - .012, r - .012]] : [[face - .035, .0001], [face - .045, r * .5], [face - .012, r - .012]], 'metal', C.dark);
+  if (S.steel) lathe(hi ? [[face - .035, .0001], [face - .03, r * .34], [face - .045, r * .5], [face - .03, r * .72], [face - .012, r - .012]] : [[face - .035, .0001], [face - .045, r * .5], [face - .012, r - .012]], 'metal', S.bright ? col : C.dark);
   else if (k === 0) for (let i = 0; i < 5; i++) for (const d of [-.16, .16]) spoke(i * tau / 5 + d, .017, .021, d * .25);
   else if (k === 1) for (let i = 0; i < 5; i++) spoke(i * tau / 5, .032, .046);
   else for (let i = 0; i < 10; i++) spoke(i * tau / 10, .015, .022, .12);
@@ -453,7 +585,7 @@ export function buildWheel(name, {detail = 1, style = 0} = {}) {
 
 // A seated driver (left seat): head, hair, shoulders and arms to the wheel, enough to read through tinted glass.
 export function buildDriver(name, look = 0) {
-  const S = SPECS[name], m = new Mesh(), N = S.len / 2, topAt = curve(S.top.map(([d, y]) => [N - d, y])), z = N - S.cowl - 1.28, y = topAt(z), x = .37, head = Math.min(y + .36, S.height - .24);
+  const bus = name === 'bus', S = bus ? BUS : SPECS[name], m = new Mesh(), N = S.len / 2, topAt = bus ? null : curve(S.top.map(([d, y]) => [N - d, y])), z = bus ? N - 1.45 : N - S.cowl - 1.28, x = bus ? .62 : .37, head = bus ? 1.98 : Math.min(topAt(z) + .36, S.height - .24);
   const skin = [[.42, .24, .16], [.16, .085, .05], [.55, .35, .25], [.28, .16, .10], [.5, .3, .21], [.45, .28, .2]][look], hair = [[.02, .015, .012], [.01, .01, .01], [.18, .10, .04], [.03, .02, .015], [.3, .29, .28], [.05, .03, .02]][look];
   const coat = [[.05, .07, .12], [.15, .03, .03], [.09, .09, .1], [.03, .07, .05], [.2, .18, .15], [.06, .06, .07]][look];
   m.blob(x, head, z, .16, .23, .19, 'trim', skin, 12, .85); m.blob(x, head + .045, z - .018, .175, .18, .2, 'trim', hair, 12, .85); m.blob(x, head - .15, z - .01, .11, .14, .11, 'trim', skin, 8, .9);

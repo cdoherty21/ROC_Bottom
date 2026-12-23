@@ -33,6 +33,16 @@ for (const [name, S] of Object.entries(BODIES)) for (const detail of [1, 0]) {
   for (let i = 0; i < paint.length; i += 3) if (paint[i + 1] < car.belt(paint[i + 2]) - .06 && Math.abs(paint[i]) > S.width / 2 - .04 && Math.abs(paint[i]) <= S.width / 2 + .001) { all++; if (nor[i] * Math.sign(paint[i]) > -1e-3) out++; }
   assert.ok(out / all > .97, `${tag}: outward normals ${out}/${all}`);
 }
+// Every body is used by some kind, so nothing modelled is never seen; the bus and the plow build at both levels too.
+const used = new Set(Object.values(STYLES).flat().map(([b]) => b)); for (const b of Object.keys(BODIES)) assert.ok(used.has(b), b + ' is on the road');
+for (const [name, len, width] of [['bus', 12.2, 2.55], ['plow', 6.6, 2.36]]) for (const detail of [1, 0]) {
+  const v = buildCar(name, {detail}), n = count(v.groups); assert.ok(Math.abs(v.dims.len - len) < .01 && v.dims.width === width && v.wheels.length === 4 && v.plates.length === 2);
+  for (const [role, g] of Object.entries(v.groups)) assert.ok(g.position.every(Number.isFinite) && g.normal.every(Number.isFinite), `${name}/${role}: finite`);
+  for (const role of ['glass', 'gloss', 'head', 'tail', 'plate']) assert.ok(v.groups[role]?.position.length, `${name}/${detail}: has ${role}`);
+  assert.ok(detail ? n < 24000 : n < 5000, `${name}/${detail}: ${n} triangles`); assert.ok(count(buildWheel(name, {detail})) > 100);
+}
+{ // passenger doors are on the kerb side (-x) only: glass reaches the floor there and not on the driver's side
+  const g = buildCar('bus').groups.privacy.position; let kerb = 9, road = 9; for (let i = 0; i < g.length; i += 3) g[i] < 0 ? kerb = Math.min(kerb, g[i + 1]) : road = Math.min(road, g[i + 1]); assert.ok(kerb < .5 && road > 1.2, `bus doors: ${kerb} ${road}`); }
 for (let look = 0; look < 6; look++) assert.ok(count(buildDriver('sedanM', look)) > 100);
 
 // The mix follows the DMV counts.
@@ -52,4 +62,4 @@ for (const [kind, list] of Object.entries(STYLES)) { const seen = {}; for (let v
   for (const [b, w] of list) assert.ok(Math.abs(seen[b] / 4000 - w / 20) < .06, `${kind}: ${b} ${seen[b]}`); }
 assert.equal(bodyFor('bus'), null); assert.equal(bodyFor('plow'), null);
 const c = curve([[0, 0], [1, 1], [2, 1]]); assert.ok(c(1.5) <= 1 + 1e-9 && c(-5) === 0 && c(9) === 1);
-console.log('Car tests passed: 12 bodies at two detail levels, sizes, wheels, plates, DMV mix and paints');
+console.log('Car tests passed: ' + Object.keys(BODIES).length + ' bodies, bus and plow at two detail levels, sizes, wheels, plates, DMV mix and paints');
