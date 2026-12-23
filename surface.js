@@ -51,19 +51,13 @@ const layer = `
     #endif
   #endif
   #ifdef ROC_ASPHALT
-    // Continuous, illustrative aggregate and binder detail. Never displaces
-    // surveyed surfaces or supplies the measured water accumulation mask.
-    float oil=rocWear*smoothstep(.71,.87,rocMacro*.45+rocFilm*.55);
-    float rocTar=0.;
-    #ifndef ROC_CHEAP
-      float seam=abs(rocField(rocP*.44)+.11*(rocFilm-.5)+.02*rocPits-.49);
-      float aa=max(.0008,fwidth(seam));
-      rocTar=rocWear*(1.-smoothstep(.002,.005+aa,seam))*smoothstep(.54,.72,rocMacro)
-        *(1.-smoothstep(.006,.03,aa));
-    #endif
-    rocMask+=.66*oil+.75*rocTar;
-    diffuseColor.rgb*=1.-.38*rocTar-.23*oil;
-    roughnessFactor*=1.-.33*rocTar-.42*oil;
+    // Soft oil/wear variation only. Linear tar "seams" were removed — they read
+    // as repeating cracks. Real cracks come from Mapillary defects (defects3d.js).
+    // Never displaces surveyed surfaces or the measured water accumulation mask.
+    float oil=rocWear*smoothstep(.74,.9,rocMacro*.5+rocFilm*.5)*.55;
+    rocMask+=.4*oil;
+    diffuseColor.rgb*=1.-.16*oil;
+    roughnessFactor*=1.-.28*oil;
   #endif
   #ifdef ROC_PAINT
     float worn=rocWear*smoothstep(.49,.84,rocFilm*.55+rocMacro*.45+rocPits*.7);
