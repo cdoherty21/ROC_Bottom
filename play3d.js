@@ -1,1 +1,2867 @@
-// PLACEHOLDER - will fail
+import {verticalFov} from '/optics.mjs';
+import {lens,grain} from '/lens.js';
+import {coat,air,coatScene,wear} from '/surface.js';
+import {interiors} from '/interiors.js';
+// ROC Bottom 3D street test: streamed county chunks + downtown LiDAR/aerial detail, third-person character.
+// World coordinates are metres east (x) / north (y) of the ROC origin; Three.js uses x east, y up, z south.
+import * as THREE from '/vendor/three.module.min.js';
+import {decodeHDR} from '/roc_hdr.js';
+import {EffectComposer, RenderPass, UnrealBloomPass, OutputPass, ShaderPass, GTAOPass, SMAAPass} from '/vendor/three_addons.js';
+import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, paintMask, lookKey, AUTO_LOOKS, CROWNS} from '/reference_looks.js';
+import {makeCrown, updateCrowns} from '/landmarks3d.js';
+import {RECON, listReconstructions, loadReconstructions} from '/recon3d.js';
+import {isHouse, planHouse, buildHouses, blockFamily, storeysFor, roofColourFrom} from '/houses3d.js';
+import {photoOpenings, photoStrips, facadeLayout, mappedWall, streetEntrance, powersBands, powersTower, bankEntrance, libertyWall, sibleyParts, sibleyWall, mappedColour, finishEvidence} from '/facade_layout.mjs';
+import {applyFacadeFx, disableFacadeFx, FX} from '/facade_fx.js';
+import {SharedWorld} from '/shared3d.js';
+import * as Water from '/water3d.js';
+import {createOpenWorld} from '/open_world.js';
+import {createShell} from '/game_shell.js';
+import {GameClock, skyAt, density, START_HOUR, SAVE_KEY, readSave} from '/world_sim.js';
+import {Weather, SNOW, NIGHT, WET, SIGHT} from '/weather.js';
+import {Radio} from '/radio.js';
+import {Life} from '/life.js';
+import {Dressing, lampGlow, tickStreet, parkedCars, tickParked} from '/street_detail.js';
+import {loadProps, hasProp, placeProps as placeScanned} from '/props3d.js';
+import {plantTrees, leafLitter, litterTexture} from '/tree3d.js';
+import {addPuddles, updateReflection} from '/wet_reflect.js';
+import {attach as attachRelief, detach as detachRelief, RELIEF as STREET_RELIEF} from '/relief3d.js';
+import {build as buildDefects} from '/defects3d.js';
+import {KIT, KIT_SPECS, buildKit} from '/kit3d.js';
+import {loadHumanoid, humanoidReady, makeSkinned, ClipAnimator} from '/humanoid.js';
+import {setCarQuality, tickCars} from '/car3d.js';
+import {createMover, stepMover, knockDown} from '/locomotion.js';
+import {CameraRig} from '/camera_rig.js';
+import {Footsteps} from '/sfx.js';
+import {makeHuman, Animator, CONNOR} from '/connor.js';
+
+const $ = id => document.getElementById(id);
+import {pickReviewPosition, reviewPoint} from '/review_location.mjs';
+import {createReviewControls} from '/review_controls.mjs';
+const qs = new URLSearchParams(location.search);
+const REVIEW = reviewPoint(qs.get('review'));
+let reviewControls=null;
+const reviewChanges=new Map();
+const reviewStorage=REVIEW ? { getItem:key=>reviewChanges.has(key)?reviewChanges.get(key):localStorage.getItem(key),
+  setItem:(key,value)=>reviewChanges.set(key,String(value)) } : undefined;
+const ChunkStream = window.ChunkStream, ROCControls = window.ROCControls;
+const NEWS = [
+  'ROC 585 FM — Downtown now available in three dimensions. The potholes are, regrettably, also three dimensional.',
+  'ROC 585 FM — Weather: lake-effect shadows expected between the tall buildings and your plans for the day.',
+  'ROC 585 FM — The Inner Loop would like everyone to know it was filled in, not forgotten.',
+  'ROC 585 FM — Reminder: Main Street is longer on foot than it looked from the parking ramp.',
+  'ROC 585 FM — A pigeon has been elected to the Downtown Revitalization Committee. Turnout was high.'];
+
+// ---------------------------------------------------------------------------
+// Renderer, scene, lighting
+
+const canvas = $('view');
+const profileName = qs.get('profile') || 'Laptop';
+// Quality: Auto (default; adapts resolution to the measured frame rate) or Low (no real-time shadows, smaller
+// view, fewer tree cards, no antialiasing). Saved in this browser; O switches it in game.
+const QUALITY_KEY = 'roc.quality.v1';
+const qualityMode = ['auto', 'low'].includes(qs.get('quality')) ? qs.get('quality') : (localStorage.getItem(QUALITY_KEY) === 'low' ? 'low' : 'auto');
+const LOW = qualityMode === 'low';
+setCarQuality(LOW);
+const QUALITY = LOW
+  ? {radius: 1, max_chunks: 9, ram_mb: 96, shadow: 0, pixelRatio: 1, shadowSpan: 0, trees: true, terrainStep: 2, treeDetail: 0, treeCards: 6, low: true}
+  : profileName === 'Workstation'
+  ? {radius: 4, max_chunks: 81, ram_mb: 512, shadow: 4096, pixelRatio: 2, shadowSpan: 220, trees: true, terrainStep: 1, treeDetail: 1, msaa: 4}
+  : {radius: 2, max_chunks: 25, ram_mb: 160, shadow: 2048, pixelRatio: 1.5, shadowSpan: 140, trees: true, terrainStep: 2, treeDetail: 0, msaa: 4};
+if (qs.get('trees') === '0') QUALITY.trees = false;
+const renderer = new THREE.WebGLRenderer({canvas, antialias: !LOW, powerPreference: 'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, QUALITY.pixelRatio));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.02;
+renderer.shadowMap.enabled = !LOW;
+renderer.shadowMap.autoUpdate = profileName==='Workstation';
+renderer.shadowMap.needsUpdate = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+
+const scene = new THREE.Scene();
+const viewDistance = QUALITY.radius * 256 + 160;
+const HAZE = new THREE.Color(0xd3dde6);
+scene.fog = new THREE.Fog(HAZE, viewDistance * 0.45, viewDistance);
+const camera = new THREE.PerspectiveCamera(60, 1, 0.1, viewDistance + 400);
+
+// Sky dome: vertical gradient (horizon haze to deep blue), a sun disc with a soft glow, drifting clouds whose
+// cover and darkness follow the weather (weather.js sets cover/cloudDark), and stars at night. All procedural.
+const sky = new THREE.Mesh(new THREE.SphereGeometry(viewDistance + 200, 48, 24), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false,
+  uniforms: {top: {value: new THREE.Color(0x8db2da)}, bottom: {value: HAZE}, sunDir: {value: new THREE.Vector3(-.45, .8, .4).normalize()},
+    sunCol: {value: new THREE.Color(0xfff5e6)}, cover: {value: .35}, cloudDark: {value: 0}, night: {value: 0}, time: {value: 0}, detail: {value: LOW ? 0 : 1}},
+  vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: `uniform vec3 top, bottom, sunDir, sunCol; uniform float cover, cloudDark, night, time, detail; varying vec3 p;
+    float h(vec2 q){ return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
+    float n(vec2 q){ vec2 i = floor(q), f = fract(q); f = f * f * (3. - 2. * f);
+      return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+    float fbm(vec2 q){ float a = .5, s = 0.; for (int k = 0; k < 5; k++) { s += a * n(q); q = q * 2.03 + vec2(1.7, 9.2); a *= .5; } return s; }
+    void main(){
+      vec3 d = normalize(p); float t = clamp(d.y * 1.6 + .05, 0., 1.);
+      vec3 col = mix(bottom, top, pow(t, .7));
+      vec3 s = normalize(sunDir); float mu = max(dot(d, s), 0.), up = smoothstep(-.05, .1, s.y);
+      // Glow around the sun (wide haze plus a tight halo) and the disc itself.
+      col += sunCol * (pow(mu, 8.) * .18 + pow(mu, 64.) * .35) * up * (1. - night * .8) * (1. - cover * .6);
+      float disc = smoothstep(.999980, .999995, mu) * up * (1. - night) * (1. - smoothstep(.55, .9, cover));
+      col = mix(col, sunCol * 8., disc);
+      // Stars at night (fixed to the sky, twinkling slightly), hidden by cloud.
+      if (night > .01 && d.y > 0.) { vec2 g = d.xz / (d.y + .35) * 180.; float st = step(.9965, h(floor(g))) * (.6 + .4 * sin(time * 3. + h(floor(g) + 7.) * 40.));
+        col += vec3(st) * night * smoothstep(0., .25, d.y) * (1. - cover); }
+      if (detail > .5 && d.y > -.02) {
+        // Clouds on a plane above the camera: two fbm layers drifting with the wind.
+        vec2 q = d.xz / (d.y + .12) * 1.6 + vec2(time * .006, time * .002);
+        float c = fbm(q) * .65 + fbm(q * 2.7 - vec2(time * .01, 0.)) * .35;
+        float k = smoothstep(1. - cover * .95 - .18, 1. - cover * .95 + .22, c) * smoothstep(-.02, .18, d.y);
+        float shade = clamp(fbm(q + s.xz * .08) - c + .55, 0., 1.); // brighter toward the sun-facing edges
+        vec3 lit = mix(vec3(.72, .74, .78), vec3(1.), shade) * mix(vec3(1.), sunCol, .35 * up);
+        vec3 cc = mix(lit, mix(bottom, vec3(.34, .36, .39), .6), cloudDark);
+        cc = mix(cc, top * .35 + vec3(.03, .035, .05), night * .9);
+        cc += sunCol * pow(mu, 12.) * .35 * up * (1. - cloudDark); // silver lining
+        col = mix(col, cc, k * .92);
+      }
+      gl_FragColor = vec4(col, 1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`}));
+sky.renderOrder = -1;
+// Ground underlay: a plain ground disc 40 m below the camera, drawn after the sky and before everything else,
+// without depth. Map blocks that have not streamed in yet (or lie past the detail area) show ground and haze
+// instead of a hole through to the sky dome; loaded terrain always draws over it.
+const underlay = new THREE.Mesh(new THREE.CircleGeometry(viewDistance + 150, 48).rotateX(-Math.PI / 2),
+  new THREE.MeshLambertMaterial({color: 0x5f6258, depthTest: false, depthWrite: false, fog: true}));
+underlay.renderOrder = -.5; underlay.frustumCulled = false; underlay.name = 'underlay';
+const skyUniforms = () => { const u = sky.material.uniforms; u.time.value = performance.now() / 1000; u.sunDir.value.copy(SUN_DIR); u.night.value = NIGHT.value; u.sunCol.value.copy(sun.color); };
+scene.add(sky); scene.add(underlay);
+
+const probe = new THREE.LightProbe(); scene.add(probe);
+const sun = new THREE.DirectionalLight(0xfff5e6, 2.2);
+const SUN_DIR = new THREE.Vector3(-0.45, 0.8, 0.4).normalize(); // afternoon sun from the south-west
+sun.castShadow = !LOW;
+if (!LOW) sun.shadow.mapSize.set(QUALITY.shadow, QUALITY.shadow);
+const sc = sun.shadow.camera;
+sc.left = sc.bottom = -QUALITY.shadowSpan; sc.right = sc.top = QUALITY.shadowSpan; sc.near = 1; sc.far = 900;
+sun.shadow.bias = -.000085; sun.shadow.normalBias = .042; sun.shadow.radius = 1.55;
+scene.add(sun, sun.target);
+
+// Keep radiance linear through bloom and the optical pass. Transform once.
+let composer=null, bloom=null, ao=null, optics=null, streetMM=38;
+function setupPost() {
+  if (LOW || composer) return;
+  const w = canvas.clientWidth || 1280, h = canvas.clientHeight || 720;
+  // MSAA inside the post chain (the canvas's own antialiasing is bypassed by the composer): smooth
+  // geometry edges, and with alpha-to-coverage, soft leaf edges instead of stair-stepped cut-outs.
+  const pr = renderer.getPixelRatio(), rt = new THREE.WebGLRenderTarget(w * pr, h * pr, {type: THREE.HalfFloatType, samples: QUALITY.msaa || 0});
+  composer = new EffectComposer(renderer, rt); composer.addPass(new RenderPass(scene, camera));
+  // Ambient occlusion: contact shadows where walls meet pavement, under sills and cornices, around
+  // lamp bases and tree trunks. This is what makes geometry look grounded instead of pasted on.
+  try {
+    ao = new GTAOPass(scene, camera, w / 2, h / 2);
+    const aoSize = ao.setSize.bind(ao); ao.setSize = (sw, sh) => aoSize(Math.max(1, sw / 2), Math.max(1, sh / 2)); // half resolution: soft AO at a quarter of the cost
+    ao.updateGtaoMaterial({radius: .72, distanceExponent: 1.65, thickness: .32, scale: 1, samples: 12});
+    ao.updatePdMaterial({lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 3, rings: 2, samples: 12});
+    ao.blendIntensity = .66; composer.addPass(ao);
+    // GTAO draws its normal/depth pass without alpha testing, so leaf cards, glow pools and water would
+    // occlude as solid squares: leave cut-out and transparent things out of that pass.
+    ao._overrideVisibility = function () {
+      const cache = this._visibilityCache;
+      this.scene.traverse(o => { if (o.visible && (o.isPoints || o.isLine || o.isLine2 || o.isSprite || o.material?.alphaTest > 0 || o.material?.transparent)) { o.visible = false; cache.push(o); } });
+    };
+  } catch (e) { console.warn('Ambient occlusion unavailable', e); ao = null; }
+  bloom = new UnrealBloomPass(new THREE.Vector2(w, h), .07, .38, 1.12); composer.addPass(bloom);
+  if(ao?.depthTexture){
+    optics=new ShaderPass(lens);
+    optics.uniforms.zBuffer.value=ao.depthTexture;
+    composer.addPass(optics);
+  }
+  composer.addPass(new OutputPass());
+  composer.addPass(new SMAAPass());
+  composer.addPass(new ShaderPass(grain));
+  resize();
+}
+let REFLECT_ON = true;
+function present() {
+  coatScene(scene,LOW);
+  if (optics) {
+    const u=optics.uniforms;
+    u.hasDepth.value=ao.enabled;
+    u.pixel.value.set(1/canvas.width,1/canvas.height);
+    u.cameraRange.value.set(camera.near,camera.far);
+    u.focal.value=18/(camera.aspect*Math.tan(camera.fov*Math.PI/360));
+    u.aperture.value=5.6-2.8*NIGHT.value;
+  }
+  updateCrowns(WEATHER ? (WEATHER.targetNight ?? NIGHT.value) : 0); LITTER.visible = (WEATHER?.season || 'fall') === 'fall'; if (!LOW && me.ready) updateReflection(renderer, scene, camera, groundAt(me.x, me.y), REFLECT_ON); if (composer) { if (bloom) bloom.strength = .055 + .055 * NIGHT.value; composer.render(); } else renderer.render(scene, camera); }
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  renderer.setSize(w, h, false);
+  if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); }
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(canvas);
+
+// ---------------------------------------------------------------------------
+// Procedural facade textures (one window bay x one storey per tile). Placeholders, not real facades.
+
+function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909)) >>> 0) / 4294967296; }
+function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h >>> 0; }
+
+// The window mask painted alongside each facade (white glass, grey blinds) drives facade_fx.js.
+function maskTexture(m) {
+  const t = new THREE.CanvasTexture(m); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = anisotropy; return t;
+}
+function facadeTexture(style, masonry = null) {
+  const c = document.createElement('canvas'); c.width = c.height = LOOKS[style] ? (LOOKS[style].res || 1024) : masonry && !LOW ? 2048 : 1024;
+  const g = c.getContext('2d'), r = rng(hash(style));
+  const m = document.createElement('canvas'); m.width = m.height = c.width; const mg = m.getContext('2d');
+  mg.fillStyle = '#000'; mg.fillRect(0, 0, m.width, m.height);
+  if (LOOKS[style]) { // hand-matched look (original painting, not photographic): TILE x TILE varied cells
+    g.scale(c.width / (128 * TILE), c.height / (128 * TILE)); paintMask(mg); paintTile(style, g, r); paintMask(null);
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy;
+    t.userData.mask = maskTexture(m);
+    return t;
+  }
+  // Generic styles paint TILE x TILE bays (128 units each) so neighbouring windows differ: blinds at
+  // different heights, curtains, darker or brighter rooms, a few lights on, rain streaks under sills and
+  // a slightly uneven wall tone. Invented variation, not surveyed windows.
+  mg.scale(m.width / (128 * TILE), m.height / (128 * TILE)); g.scale(c.width / (128 * TILE), c.height / (128 * TILE));
+  const fill = (col, x, y, w, h) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  const noise = (amp, n = 900) => { for (let i = 0; i < n; i++) { const v = (r() - 0.5) * amp; g.fillStyle = `rgba(${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${Math.abs(v)})`; g.fillRect(r() * 128, r() * 128, 2, 2); } };
+  const windows = {concrete: [[16, 32, 42, 60], [70, 32, 42, 60]], stone: [32, 30, 64, 72], brick: [36, 32, 56, 64], house: [44, 38, 40, 46]};
+  const pane = (x, y, w, h, mx, my) => { // glass with a room tone, sheen, blind or curtains; mask white = glass, grey = blind
+    const dark = .75 + r() * .5, tint = r() < .3 ? [8, 4, -6] : r() < .5 ? [-6, 0, 6] : [0, 0, 0];
+    const col = (rr, gg, bb, k) => `rgb(${Math.round((rr + tint[0]) * k)},${Math.round((gg + tint[1]) * k)},${Math.round((bb + tint[2]) * k)})`;
+    const grd = g.createLinearGradient(x, y, x + w, y + h);
+    grd.addColorStop(0, col(129, 147, 157, dark)); grd.addColorStop(.45, col(67, 84, 92, dark)); grd.addColorStop(1, col(38, 49, 58, dark));
+    fill(grd, x, y, w, h); mg.fillStyle = '#fff'; mg.fillRect(mx + x, my + y, w, h);
+    const roll = r();
+    if (roll < .32) { const bh = h * (.15 + r() * .6); fill(r() < .5 ? 'rgba(222,214,198,.92)' : 'rgba(196,190,178,.92)', x, y, w, bh); for (let k = y + 3; k < y + bh; k += 3) fill('rgba(0,0,0,.07)', x, k, w, .6); fill('rgba(60,55,48,.35)', x, y + bh - 1, w, 1); mg.fillStyle = '#808080'; mg.fillRect(mx + x, my + y, w, bh); }
+    else if (roll < .5) { const cw = w * (.15 + r() * .15), hue = [30, 200, 0, 45, 120][Math.floor(r() * 5)]; fill(`hsla(${hue},${20 + r() * 25}%,${55 + r() * 20}%,.9)`, x, y, cw, h); fill(`hsla(${hue},${20 + r() * 25}%,${55 + r() * 20}%,.9)`, x + w - cw, y, cw, h); mg.fillStyle = '#808080'; mg.fillRect(mx + x, my + y, cw, h); mg.fillRect(mx + x + w - cw, my + y, cw, h); }
+    if (r() < .08) fill('rgba(255,214,150,.22)', x, y, w, h); // a lamp on inside
+    fill(`rgba(220,230,228,${.12 + r() * .14})`, x + 2, y + 2, w - 4, 2);
+    fill('rgba(15,22,27,.55)', x + w / 2 - 1, y, 3, h); fill('rgba(15,22,27,.45)', x, y + h * .65, w, 2);
+  };
+  for (let j = 0; j < TILE; j++) for (let i = 0; i < TILE; i++) {
+    const mx = i * 128, my = j * 128; g.save(); g.translate(mx, my); g.beginPath(); g.rect(0, 0, 128, 128); g.clip();
+    const background = color => { fill(color, 0, 0, 128, 128); if (masonry) g.drawImage(masonry, 0, 0, 128, 128); };
+    if (style === 'glass') {
+      const k = .85 + r() * .3, grd = g.createLinearGradient(0, 0, 0, 128);
+      grd.addColorStop(0, `rgb(${127 * k | 0},${151 * k | 0},${173 * k | 0})`); grd.addColorStop(1, `rgb(${75 * k | 0},${97 * k | 0},${117 * k | 0})`);
+      fill(grd, 0, 0, 128, 128); if (r() < .25) fill('rgba(220,214,200,.35)', 5, 6, 123, 20 + r() * 60);
+      fill('#a9b6bf', 0, 0, 128, 6); fill('#a9b6bf', 0, 0, 5, 128); fill('#6b7c88', 62, 0, 3, 128); mg.fillStyle = '#fff'; mg.fillRect(mx + 5, my + 6, 123, 122);
+    } else if (style === 'concrete') {
+      background('#ada89c'); if (!masonry) noise(0.08); fill('rgba(0,0,0,.08)', 0, 98, 128, 30); fill('rgba(255,255,255,.08)', 0, 96, 128, 3); // spandrel band
+      fill('rgba(0,0,0,.12)', 61, 26, 6, 72); fill('rgba(255,255,255,.1)', 61, 26, 2, 72); // pier between the two windows
+    } else if (style === 'stone') {
+      background('#cdbb98'); if (!masonry) noise(0.1); fill('#e2d6bc', 22, 18, 84, 8); fill('#2f3a44', 30, 26, 68, 78); fill('#e2d6bc', 30, 26, 68, 4);
+    } else if (style === 'brick') {
+      background('#987964');
+      if (!masonry) {
+        // Running bond, 16 stretchers by 44 courses per nominal 3.4 x 3.6 m bay.
+        const course = 128 / 44;
+        for (let row = 0; row < 44; row++) {
+          const y = row * course;
+          for (let x = row % 2 ? -4 : 0; x < 128; x += 8) {
+            fill(`hsl(${12 + r() * 8},${36 + r() * 12}%,${28 + r() * 12}%)`, x + .2, y + .2, 7.6, course - .34);
+            fill('rgba(255,222,181,.19)', x + .2, y + .2, 7.6, .32);
+          }
+        }
+      }
+      const shade = g.createLinearGradient(0, 106, 0, 116);
+      shade.addColorStop(0, 'rgba(32,16,8,.46)');
+      shade.addColorStop(1, 'rgba(32,16,8,0)');
+      fill(shade, 29, 106, 72, 10);
+      fill('#d8cfc0', 30, 22, 68, 6); fill('#2c3237', 34, 28, 60, 72); fill('#cfc4b2', 28, 100, 72, 6);
+    } else { // house siding
+      fill('#d9d4c7', 0, 0, 128, 128); for (let y = 0; y < 128; y += 9) fill('rgba(0,0,0,0.09)', 0, y, 128, 2);
+      fill('#f2efe8', 36, 30, 56, 62); fill('#36414a', 42, 36, 44, 50);
+    }
+    fill(`rgba(${r() < .5 ? '255,250,240' : '40,34,28'},${r() * .05})`, 0, 0, 128, 128); // uneven wall tone
+    for (const [x, y, w, h] of windows[style] ? (Array.isArray(windows[style][0]) ? windows[style] : [windows[style]]) : []) {
+      pane(x, y, w, h, mx, my);
+      fill('rgba(255,255,255,.21)', x - 3, y + h + 2, w + 6, 3);
+      for (let k = 0; k < 3; k++) if (r() < .6) fill(`rgba(50,46,40,${.04 + r() * .06})`, x + r() * w, y + h + 5, 1 + r() * 3, 8 + r() * 26); // streaks under the sill
+    }
+    g.restore();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy;
+  t.userData.mask = maskTexture(m);
+  return t;
+}
+const STYLES = ['glass', 'concrete', 'stone', 'brick', 'house', ...Object.keys(LOOKS)];
+const GENERIC = new Set(['glass', 'concrete', 'stone', 'brick', 'house']); // painted here as TILE x TILE bays
+const BAY = {glass: [3.0 * TILE, 3.8 * TILE], concrete: [4.0 * TILE, 3.8 * TILE], stone: [3.6 * TILE, 4.0 * TILE], brick: [3.4 * TILE, 3.6 * TILE], house: [4.5 * TILE, 3.0 * TILE],
+  ...Object.fromEntries(Object.entries(LOOKS).map(([k, l]) => [k, [l.bay[0] * TILE, l.bay[1] * TILE]]))};
+const FACADE = Object.fromEntries(STYLES.map(s => [s, new THREE.MeshStandardMaterial({
+  map: facadeTexture(s), vertexColors: true,
+  roughness: LOOKS[s]?.roughness ?? (s === 'glass' ? 0.25 : 0.9), metalness: LOOKS[s]?.metalness ?? (s === 'glass' ? 0.35 : 0.0)})]));
+// Deep windows, invented rooms behind the glass and sky reflections (facade_fx.js); off in Low quality.
+function facadeFx(s) {
+  const tile = LOOKS[s] || GENERIC.has(s) ? TILE : 1, mat = FACADE[s], curtain = (mat.metalness || 0) > .2;
+  applyFacadeFx(mat, {mask: mat.map.userData.mask, cell: [BAY[s][0] / tile, BAY[s][1] / tile], tile, f0: curtain ? .12 : .05, reflect: curtain ? 1.1 : .9});
+  // Glass is drawn by the shader; the old "metal" tint only made it murky.
+  if (curtain) { mat.metalness = .05; mat.roughness = .5; }
+  // Relief from the painting itself: darker bricks stand proud of lighter mortar, sills and lintels catch light.
+  if (!curtain && !LOOKS[s]?.photo) { mat.bumpMap = mat.map; mat.bumpScale = -1.2; }
+}
+if (!LOW) for (const s of STYLES) facadeFx(s);
+// Building looks chosen in the in-game inspector (I) are kept in this browser until committed
+// to reference_looks.js. An empty string means "automatic" and overrides a committed look.
+const LOCAL_LOOKS = 'roc.buildingLooks.v1';
+let localLooks = {buildings: {}, props: []};
+try { const saved = JSON.parse(localStorage.getItem(LOCAL_LOOKS) || 'null'); if (saved?.buildings) localLooks = {buildings: saved.buildings, props: Array.isArray(saved.props) ? saved.props : []}; } catch { /* ignore corrupt settings */ }
+function saveLocalLooks() { try { localStorage.setItem(LOCAL_LOOKS, JSON.stringify(localLooks)); } catch { /* storage unavailable */ } }
+// Look priority: this browser's inspector choice > shared world catalog (same data as the Unreal export) > reference_looks.js.
+let SHARED = null; // SharedWorld for the loaded browser build (see shared3d.js)
+function lookFor(f) { const k = lookKey(f); const l = k in localLooks.buildings ? localLooks.buildings[k] : SHARED?.buildingLooks[k] ?? BUILDINGS[k]; return LOOKS[l] ? l : null; }
+const ROOF_PLAIN = new THREE.MeshStandardMaterial({color: 0x77736c, roughness: 0.95});
+const ROOF_SWATCH = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .94});
+// The mapped paint replaces the wall hue, leaving glass and blinds alone.
+// Keep the relief in the shared maps, with one material per style.
+const mappedMaterials = new Map();
+function paintedWall(style) {
+  const source = FACADE[style];
+  if (mappedMaterials.get(style)?.map === source.map) return mappedMaterials.get(style);
+  const mat = new THREE.MeshStandardMaterial({map: source.map, vertexColors: true,
+    roughness: source.roughness, metalness: source.metalness});
+  const average = {brick: .10, stone: .50, concrete: .39, house: .65, glass: .25}[style];
+  mat.onBeforeCompile = shader => {
+    shader.uniforms.wallMask = {value: mat.map.userData.mask};
+    shader.uniforms.wallLuma = {value: average};
+    shader.fragmentShader = 'uniform sampler2D wallMask; uniform float wallLuma;\n' +
+      shader.fragmentShader.replace('#include <color_fragment>', `
+        float pane = smoothstep(.05, .4, texture2D(wallMask, vMapUv).r);
+        float lightness = dot(diffuseColor.rgb, vec3(.213,.715,.072));
+        vec3 paint = max(vColor.rgb, vec3(.012)) * clamp(lightness / wallLuma, .42, 1.48);
+        diffuseColor.rgb = mix(paint, diffuseColor.rgb, pane);
+      `);
+  };
+  mappedMaterials.get(style)?.dispose();
+  mappedMaterials.set(style, mat);
+  return mat;
+}
+const GROUND_PLAIN = new THREE.MeshStandardMaterial({color: 0x6f7d5d, roughness: 1});
+// A small per-chunk map shades the grass under canopies and at wall bases.
+// These are diffuse contact shadows, independent of time and sun direction.
+function lawnMaterial(features, trees, x0, y0, size, disposables) {
+  const canvas = document.createElement('canvas'), n = 512;
+  canvas.width = canvas.height = n;
+  const g = canvas.getContext('2d'), random = rng(713);
+  g.fillStyle = '#f5f3db'; g.fillRect(0, 0, n, n);
+  for (let i = 0; i < 17500; i++) {
+    const d = i < 1200 ? 8 + random() * 22 : 1 + random() * 2;
+    g.fillStyle = random() < .5 ? 'rgba(61,69,35,.084)' : 'rgba(255,255,210,.12)';
+    const x = random() * n, y = random() * n;
+    g.fillRect(x, y, d, d * .6);
+    if (x + d > n) g.fillRect(x - n, y, d, d * .6);
+    if (y + d > n) g.fillRect(x, y - n, d, d * .6);
+  }
+  g.setTransform(n / size, 0, 0, -n / size, -x0 * n / size, n + y0 * n / size);
+  for (const [x, y, , radius] of trees) {
+    const r = Math.max(1.6, radius * 1.55);
+    const shade = g.createRadialGradient(x, y, 0, x, y, r);
+    shade.addColorStop(0, 'rgba(26,32,16,.55)');
+    shade.addColorStop(.4, 'rgba(33,37,23,.26)');
+    shade.addColorStop(1, 'rgba(32,39,25,0)');
+    g.fillStyle = shade; g.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+  g.lineJoin = 'round';
+  g.beginPath();
+  for (const f of features) if (f.kind === 'building') {
+    for (const ring of rings(f)) {
+      g.moveTo(...ring[0]);
+      for (let i = 1; i < ring.length; i++) g.lineTo(...ring[i]);
+      g.closePath();
+    }
+  }
+  for (const width of [5, 3, 1.8, .9]) {
+    g.lineWidth = width; g.strokeStyle = 'rgba(32,29,21,.18)'; g.stroke();
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const material = GROUND_PLAIN.clone();
+  material.color = GROUND_PLAIN.color; // share seasonal snow tint
+  material.map = map;
+  coat(material,"grass",LOW);
+  disposables.push(material, map);
+  return material;
+}
+
+function pavementTexture(base, seed) {
+  const c = document.createElement('canvas'); c.width = c.height = 512;
+  const g = c.getContext('2d'), r = rng(seed);
+  g.fillStyle = base; g.fillRect(0,0,512,512);
+  for (let i=0;i<96000;i++) {
+    g.fillStyle = r() < .5 ? 'rgba(255,255,255,.085)' : 'rgba(0,0,0,.12)';
+    g.fillRect(r()*512,r()*512,1+r()*1.5,1+r()*1.5);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy;
+  return t;
+}
+const ROAD = new THREE.MeshStandardMaterial({map: pavementTexture('#555451', 81), roughness: 1});
+const WALK = new THREE.MeshStandardMaterial({map: pavementTexture('#b7b2a7', 82), roughness: 1});
+const CURB = new THREE.MeshStandardMaterial({color:0xcdc9bf,roughness:.78,side:THREE.DoubleSide});
+// Highway roadside: cast-concrete median barrier and galvanised W-beam guardrail (generic NY-style, estimated).
+const BARRIER = new THREE.MeshStandardMaterial({color: 0xb9b4a9, roughness: .86});
+const GUARDRAIL = new THREE.MeshStandardMaterial({color: 0xa9adb0, roughness: .38, metalness: .65});
+// Cross-sections as [offset from the road edge (m, outward), height (m)], bottom inner edge first.
+const JERSEY = [[-.3, 0], [-.25, .08], [-.1, .33], [-.08, .82], [.08, .82], [.1, .33], [.25, .08], [.3, 0]];
+const WBEAM = [[0, .5], [.06, .55], [0, .62], [.06, .7], [0, .76]];
+// Kerb profile: [metres in from the face, metres above the terrain mesh, texture v]. Road paving sits at
+// +.16 and sidewalks at +.28, so the face shows ~12 cm; the top strip covers the sidewalk's outer edge.
+const KERB = [[0, .02, 0], [0, .235, .215], [.008, .262, .243], [.025, .279, .267], [.05, .287, .293], [.16, .29, .4]];
+const KERB_PLAIN = [[0, .02, 0], [0, .28, .26]]; // sidewalk edge against a plaza, lawn or planter: no raised kerb
+const CENTER_LINE = new THREE.MeshStandardMaterial({color: 0xdbb250, roughness: .85});
+const EDGE_LINE = new THREE.MeshStandardMaterial({color: 0xe1ddd3, roughness: .85});
+// Green-painted bike lanes (OSM cycleway=lane) and mown turf for mapped grass areas.
+const BIKE_LANE = new THREE.MeshStandardMaterial({map: pavementTexture('#4f9a52', 83), roughness: .9});
+function grassTexture() { // mown turf: uneven patches, blades in several greens, a little thatch and bare soil
+  const c = document.createElement('canvas'); c.width = c.height = 512;
+  const g = c.getContext('2d'), r = rng(84);
+  g.fillStyle = '#4a6b34'; g.fillRect(0, 0, 512, 512);
+  const wrap = (fn, x, y, rad) => { for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) if (Math.abs(x + ox - 256) < 256 + rad && Math.abs(y + oy - 256) < 256 + rad) fn(x + ox, y + oy); };
+  for (let i = 0; i < 70; i++) { const x = r() * 512, y = r() * 512, rad = 30 + r() * 70, l = 18 + r() * 16, h = 78 + r() * 28; // patches
+    wrap((px, py) => { const grd = g.createRadialGradient(px, py, 0, px, py, rad); grd.addColorStop(0, `hsla(${h},${28 + r() * 14}%,${l}%,.45)`); grd.addColorStop(1, `hsla(${h},30%,${l}%,0)`); g.fillStyle = grd; g.fillRect(px - rad, py - rad, rad * 2, rad * 2); }, x, y, rad); }
+  for (let i = 0; i < 26; i++) { const x = r() * 512, y = r() * 512, rad = 4 + r() * 10; wrap((px, py) => { g.fillStyle = `hsla(30,${20 + r() * 15}%,${24 + r() * 10}%,.5)`; g.beginPath(); g.ellipse(px, py, rad, rad * .7, r() * 3, 0, 7); g.fill(); }, x, y, rad); } // soil
+  for (let i = 0; i < 42000; i++) { // blades: short strokes leaning a little
+    const x = r() * 512, y = r() * 512, len = 2 + r() * 5, lean = (r() - .5) * 2, dry = r() < .07;
+    g.strokeStyle = dry ? `hsla(${40 + r() * 12},${30 + r() * 15}%,${38 + r() * 14}%,.8)` : `hsla(${80 + r() * 32},${30 + r() * 25}%,${18 + r() * 24}%,.85)`;
+    g.lineWidth = .8 + r() * .6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + lean, y - len); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy; return t;
+}
+// Grain for the aerial-photo ground (the photo road texture once downloaded).
+const GROUND_DETAIL = {value: ROAD.map};
+const PLAZA = new THREE.MeshStandardMaterial({map: pavementTexture('#bdb8ae', 85), roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1});
+// Puddles with reflections of the street (wet_reflect.js; invented puddle positions). Not on Low.
+if (!LOW) { addPuddles(ROAD, 1); addPuddles(WALK, .6); addPuddles(PLAZA, .7); }
+const GRASS = new THREE.MeshStandardMaterial({map: grassTexture(), roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2});
+const isGrass = f => f.geometry?.type === 'Polygon' && (f.tags?.landuse === 'grass' || f.tags?.natural === 'grass' || f.tags?.leisure === 'pitch' && f.tags?.surface === 'grass');
+const WATER = new THREE.MeshStandardMaterial({color: 0x3d6378, roughness: 0.2, metalness: 0.1});
+const PARK = new THREE.MeshStandardMaterial({color: 0x587a46, roughness: 1});
+const TRUNK = new THREE.MeshStandardMaterial({color: 0x7a6552, roughness: 1}); // grey-brown bark (reads near-black under dense canopy if darker)
+// Alpha-tested foliage clusters replace solid spheres. A shared atlas and instanced cards
+// keep this affordable on the integrated GPU, while LiDAR supplies individual tree size.
+function foliageTexture() {
+  // A spray of leaves on one card: a dozen overlapping clumps, each lit from above (lighter top, darker
+  // underside) with only small per-leaf jitter, so the crown reads as soft masses rather than speckle.
+  const canvas=document.createElement('canvas'); canvas.width=canvas.height=512;
+  const g=canvas.getContext('2d'), random=rng(831);
+  const clumps=[]; for(let i=0;i<24;i++){const a=random()*Math.PI*2,r=Math.sqrt(random())*170; clumps.push([256+Math.cos(a)*r,256+Math.sin(a)*r*.85,34+random()*30,random()]);}
+  clumps.sort((p,q)=>p[1]-q[1]).reverse(); // lower clumps first, upper ones overlap them
+  for(const [cx,cy,cr,tone] of clumps){
+    for(let i=0;i<95;i++){
+      const a=random()*Math.PI*2, d=Math.sqrt(random())*cr, x=cx+Math.cos(a)*d, y=cy+Math.sin(a)*d*.8;
+      const up=(cy-y)/cr, size=4+random()*5, rotation=a+(random()-.5)*1.2;
+      const light=32+tone*12+up*18+(random()-.5)*14;
+      g.save();g.translate(x,y);g.rotate(rotation);
+      g.fillStyle=`hsl(${88+tone*18+(random()-.5)*6},${40+tone*14}%,${light}%)`;
+      g.beginPath();g.ellipse(0,0,size,size*.5,0,0,Math.PI*2);g.fill();
+      g.strokeStyle=`hsla(80,30%,${light+12}%,.35)`;g.lineWidth=1;
+      g.beginPath();g.moveTo(-size*.8,0);g.lineTo(size*.8,0);g.stroke();g.restore();
+    }
+  }
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+  texture.anisotropy=anisotropy;return texture;
+}
+const LAMP_SPACING = 32, LAMP_METAL = new THREE.MeshStandardMaterial({color: 0x17191b, roughness: .45, metalness: .6});
+const footingGeo = new THREE.CylinderGeometry(.20,.25,.12,12);
+const footingMat = new THREE.MeshStandardMaterial({color:0x888479,roughness:.86});
+const jointMat = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.82,side:THREE.DoubleSide});
+const contactMat = new THREE.MeshBasicMaterial({vertexColors:true, transparent:true,
+  depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+const lampPoleGeo = new THREE.CylinderGeometry(.06, .11, 4.6, 8); lampPoleGeo.translate(0, 2.3, 0);
+const lampHeadGeo = new THREE.CylinderGeometry(.22, .12, .55, 8); lampHeadGeo.translate(0, 4.85, 0);
+// Recessed lobbies (a look's base.recess): white soffit, paving and tapered square columns at the old wall line.
+const SOFFIT = new THREE.MeshStandardMaterial({color: 0xe6e5df, roughness: .85, side: THREE.DoubleSide});
+const LOBBY_FLOOR = new THREE.MeshStandardMaterial({map: WALK.map, roughness: 1, side: THREE.DoubleSide});
+const COLUMN = new THREE.MeshStandardMaterial({color: 0xeeede8, roughness: .7});
+const columnGeo = new THREE.CylinderGeometry(.55, .3, 1, 4); columnGeo.rotateY(Math.PI / 4); columnGeo.translate(0, .5, 0);
+const pierGeo = new THREE.BoxGeometry(.9, 1, .75); pierGeo.translate(0, .5, 0); // stone pier between recessed shop windows
+const pierMaterials = new Map();
+const pierMaterial = c => { if (!pierMaterials.has(c)) pierMaterials.set(c, new THREE.MeshStandardMaterial({color: c, roughness: .8})); return pierMaterials.get(c); };
+// Offset every vertex of a ring inward by d metres (mitred, clamped at sharp corners); same length as the ring.
+function insetRing(r, d) {
+  const n = r.length, step = (i, k) => { for (let j = 1; j < n; j++) { const q = r[(i + k * j + n * j) % n]; if (Math.hypot(q[0] - r[i][0], q[1] - r[i][1]) > .01) return q; } return r[i]; };
+  const make = sgn => r.map((p, i) => {
+    const a = step(i, -1), b = step(i, 1);
+    const l1 = Math.hypot(p[0] - a[0], p[1] - a[1]) || 1, l2 = Math.hypot(b[0] - p[0], b[1] - p[1]) || 1;
+    const n1 = [(p[1] - a[1]) / l1 * sgn, -(p[0] - a[0]) / l1 * sgn], n2 = [(b[1] - p[1]) / l2 * sgn, -(b[0] - p[0]) / l2 * sgn];
+    let mx = n1[0] + n2[0], my = n1[1] + n2[1]; const k = 1 + n1[0] * n2[0] + n1[1] * n2[1];
+    mx /= Math.max(k, .2); my /= Math.max(k, .2); const len = Math.hypot(mx, my); if (len > 3) { mx *= 3 / len; my *= 3 / len; }
+    return [p[0] - mx * d, p[1] - my * d];
+  });
+  const inner = make(1);
+  return Math.abs(ringArea(inner)) < Math.abs(ringArea(r)) ? inner : make(-1);
+}
+// Roof edges and rooftop equipment (estimated: LiDAR roofs are flat tiers, these are typical, not surveyed).
+const PARAPET = new THREE.MeshStandardMaterial({color: 0xb9b3a7, roughness: .9, vertexColors: true, side: THREE.DoubleSide});
+const ROOFTOP = new THREE.MeshStandardMaterial({color: 0x9da1a2, roughness: .55, metalness: .25});
+const rooftopGeo = new THREE.BoxGeometry(1, 1, 1); rooftopGeo.translate(0, .5, 0);
+// Window rectangles of a facade style, read from its window mask (the same mask facade_fx uses): tile
+// fractions [x0, y0, x1, y1] with y from the top. Curtain walls (mostly glass) get none.
+const WINDOW_RECTS = new Map();
+function windowRects(style) {
+  if (WINDOW_RECTS.has(style)) return WINDOW_RECTS.get(style);
+  let rects = [];
+  try {
+    const img = FACADE[style]?.map?.userData?.mask?.image;
+    if (img && !/glass|lobby/.test(style)) {
+      const N = GENERIC.has(style) ? 128 : 64, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'); g.drawImage(img, 0, 0, N, N);
+      const px = g.getImageData(0, 0, N, N).data, on = new Uint8Array(N * N); let lit = 0;
+      for (let i = 0; i < N * N; i++) { on[i] = px[i * 4] > 128 ? 1 : 0; lit += on[i]; }
+      if (lit < N * N * .5) for (let i = 0; i < N * N; i++) if (on[i]) {
+        let x0 = N, y0 = N, x1 = 0, y1 = 0, n = 0; const stack = [i]; on[i] = 0;
+        while (stack.length) { const k = stack.pop(), x = k % N, y = (k / N) | 0; n++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+          for (const j of [k - 1, k + 1, k - N, k + N]) if (j >= 0 && j < N * N && on[j] && Math.abs((j % N) - x) <= 1) { on[j] = 0; stack.push(j); } }
+        if (n >= 6 && x1 - x0 >= 2 && y1 - y0 >= 2 && x0 > 0 && x1 < N - 1) rects.push([x0 / N, y0 / N, (x1 + 1) / N, (y1 + 1) / N]);
+      }
+    }
+  } catch { rects = []; }
+  if (GENERIC.has(style)) rects = rects.filter(([x0, y0, x1, y1]) => x1 <= 1 / TILE + 1e-6 && y1 <= 1 / TILE + 1e-6).map(q => q.map(v => v * TILE));
+  WINDOW_RECTS.set(style, rects); return rects;
+}
+const RELIEF = new THREE.MeshStandardMaterial({color: 0xffffff, roughness: .85}); // facade trim (instance colours)
+const CROWN = new THREE.MeshStandardMaterial({map:foliageTexture(),color:0xffffff,roughness:.92,alphaTest:.45,alphaToCoverage:!LOW,side:THREE.DoubleSide});
+CROWN.vertexColors = true;
+// Fallen leaves under the trees (fall only, toggled per frame from the season).
+const LITTER = new THREE.MeshStandardMaterial({map: litterTexture(), alphaTest: .5, alphaToCoverage: !LOW, roughness: .45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2});
+// The foliage texture gives the leaf shapes; the colour comes from each clump (instance colour).
+const crownGeo = new THREE.PlaneGeometry(2,2), trunkGeo = new THREE.CylinderGeometry(0.055, 0.16, 1, 6);
+crownGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(crownGeo.attributes.position.count * 3).fill(1), 3));
+trunkGeo.translate(0, 0.5, 0);
+
+function styleFor(f, height) {
+  const look = lookFor(f); if (look) return look;
+  const t = f.tags || {}, h = hash(f.id);
+  if (t['building:material'] === 'wood') return 'house';
+  if (['house', 'detached', 'semidetached_house', 'garage', 'shed', 'residential'].includes(t.building) && height < 13) return 'house';
+  const mapped = mappedWall(t);
+  if (mapped) return mapped;
+  if (wallColour(f)) return 'concrete';
+  if (t.building === 'apartments' && height < 30) return 'brick';
+  // Downtown (LiDAR detail area): varied brick/stone/glass placeholders instead of identical boxes.
+  if (f._downtown) { const set = height > 45 ? AUTO_LOOKS.tall : height > 18 ? AUTO_LOOKS.mid : AUTO_LOOKS.low; return set[h % set.length]; }
+  if (height > 45) return h % 3 ? 'glass' : 'concrete';
+  if (height > 18) return ['stone', 'concrete', 'brick', 'glass'][h % 4];
+  return ['brick', 'brick', 'stone', 'concrete'][h % 4];
+}
+const wallColour = f => mappedColour(f.tags?.['building:colour'] || f.color, THREE.Color.NAMES);
+const taggedRoof = f => mappedColour(f.tags?.['roof:colour'], THREE.Color.NAMES);
+function tint(f) {
+  const c = new THREE.Color(1, 1, 1);
+  if (lookFor(f)) return c;
+  const named = wallColour(f);
+  if (named) return c.set(named);
+  const v = 0.86 + (hash(f.id) % 1000) / 1000 * 0.22;
+  return c.multiplyScalar(v);
+}
+
+// ---------------------------------------------------------------------------
+// Geometry helpers
+
+function ringArea(r) { let a = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += (r[j][0] - r[i][0]) * (r[j][1] + r[i][1]); return a / 2; }
+function openRing(r) { const out = r.slice(); if (out.length > 1 && out[0][0] === out.at(-1)[0] && out[0][1] === out.at(-1)[1]) out.pop(); return out; }
+function rings(f) {
+  const g = f.geometry;
+  const raw = g?.type === 'Polygon' ? g.coordinates : [f.points];
+  return orientRings(raw);
+}
+function orientRings(raw) {
+  return raw.map(openRing).filter(r => r.length >= 3).map((r, i) => {
+    const ccw = ringArea(r) > 0; // outer rings counter-clockwise, holes clockwise
+    return (i === 0) === ccw ? r : r.slice().reverse();
+  });
+}
+function clipRing(ring, x0, y0, x1, y1) { // Sutherland–Hodgman against an axis-aligned rectangle
+  let out = ring;
+  const edges = [[p => p[0] >= x0, (a, b) => { const t = (x0 - a[0]) / (b[0] - a[0]); return [x0, a[1] + t * (b[1] - a[1])]; }],
+    [p => p[0] <= x1, (a, b) => { const t = (x1 - a[0]) / (b[0] - a[0]); return [x1, a[1] + t * (b[1] - a[1])]; }],
+    [p => p[1] >= y0, (a, b) => { const t = (y0 - a[1]) / (b[1] - a[1]); return [a[0] + t * (b[0] - a[0]), y0]; }],
+    [p => p[1] <= y1, (a, b) => { const t = (y1 - a[1]) / (b[1] - a[1]); return [a[0] + t * (b[0] - a[0]), y1]; }]];
+  for (const [inside, cut] of edges) {
+    const input = out; out = [];
+    for (let i = 0; i < input.length; i++) {
+      const cur = input[i], prev = input[(i + input.length - 1) % input.length];
+      if (inside(cur)) { if (!inside(prev)) out.push(cut(prev, cur)); out.push(cur); }
+      else if (inside(prev)) out.push(cut(prev, cur));
+    }
+    if (!out.length) break;
+  }
+  return out;
+}
+class Builder { // accumulates non-indexed triangles with normals, uvs and colours
+  constructor() { this.p = []; this.n = []; this.uv = []; this.c = []; }
+  tri(a, b, c, na, uva, uvb, uvc, col) {
+    this.p.push(...a, ...b, ...c); this.n.push(...na, ...na, ...na); this.uv.push(...uva, ...uvb, ...uvc);
+    if (this.datum) { this.edge ??= []; for (const v of [a,b,c]) this.edge.push(v[1]-this.datum[0],this.datum[1]-v[1]); }
+    if (col) this.c.push(col.r, col.g, col.b, col.r, col.g, col.b, col.r, col.g, col.b);
+  }
+  triN(a, b, c, na, nb, nc, uva, uvb, uvc) { // per-vertex normals (smooth-shaded curves)
+    this.p.push(...a, ...b, ...c); this.n.push(...na, ...nb, ...nc); this.uv.push(...uva, ...uvb, ...uvc);
+  }
+  geometry() {
+    if (!this.p.length) return null;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
+    if (this.edge?.length === this.p.length/1.5) g.setAttribute('rocEdge',new THREE.Float32BufferAttribute(this.edge,2));
+    if (this.c.length) g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
+    g.computeBoundingSphere();
+    return g;
+  }
+}
+const V = (x, y, h) => [x, h, -y];
+
+// ---------------------------------------------------------------------------
+// Terrain (LiDAR grid where downtown detail exists, flat elsewhere)
+
+const terrains = new Map(); // chunk id -> {x0,y0,grid,n,h:Float32Array}
+function decodeTerrain(d) {
+  const bin = atob(d.terrain_cm), buf = new ArrayBuffer(bin.length), u8 = new Uint8Array(buf);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  const cm = new Int16Array(buf), h = new Float32Array(cm.length);
+  for (let i = 0; i < cm.length; i++) h[i] = cm[i] / 100;
+  return {x0: d.origin[0], y0: d.origin[1], grid: d.grid, n: d.n, h};
+}
+// The 2 m LiDAR ground keeps lumps where buildings, cars and planters were filtered out of the point cloud;
+// the aerial photo stretched over them made flat lots and plazas look rough. A 3x3 median removes single-cell
+// spikes, then an edge-preserving average (weights fall off with height difference) evens out gentle lumps
+// while gorge walls, embankments and carved river beds keep their steps. Chunk border rows are left as they
+// are and the effect fades in over three cells, so neighbouring chunks still meet exactly.
+function smoothTerrain(t, hydro) {
+  if (!t) return;
+  const n = t.n, H = t.h, wet = hydro?.wet && hydro.n === n ? hydro.bed : null, SIG = .45, FADE = 3;
+  const fade = new Float32Array(n * n);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const k = j * n + i; if (wet && wet[k] === wet[k]) continue;
+    fade[k] = Math.min(1, Math.min(i, j, n - 1 - i, n - 1 - j) / FADE);
+  }
+  let src = Float32Array.from(H), dst = new Float32Array(n * n), w9 = new Float32Array(9);
+  for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) {
+    const k = j * n + i; if (!fade[k]) { dst[k] = src[k]; continue; }
+    let c = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) w9[c++] = src[k + b * n + a];
+    w9.sort(); const m = w9[4];
+    // Only clip spikes that stand out from the neighbourhood; real slopes have the median near the centre.
+    dst[k] = Math.abs(src[k] - m) > .25 ? src[k] + (m - src[k]) * fade[k] : src[k];
+  }
+  for (let k = 0; k < n * n; k++) if (!fade[k]) dst[k] = src[k];
+  [src, dst] = [dst, src];
+  // Grey opening (5x5 erosion then dilation): ground artefacts are raised (filtered-out walls, cars, planters), so
+  // bumps narrower than ~10 m are cut back to the surrounding ground. Planar slopes come back unchanged; any
+  // shape wider than the window (hills, embankments, the gorge rim) is kept. Cuts deeper than 2.5 m are refused.
+  const R = 2, er = new Float32Array(n * n), cl = (v) => v < 0 ? 0 : v > n - 1 ? n - 1 : v;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    let m = Infinity; for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) m = Math.min(m, src[cl(j + b) * n + cl(i + a)]);
+    er[j * n + i] = m;
+  }
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const k = j * n + i; if (!fade[k]) { dst[k] = src[k]; continue; }
+    let m = -Infinity; for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) m = Math.max(m, er[cl(j + b) * n + cl(i + a)]);
+    const cut = Math.min(2.5, src[k] - m);
+    dst[k] = cut > .05 ? src[k] - cut * fade[k] : src[k];
+  }
+  [src, dst] = [dst, src];
+  for (let it = 0; it < 4; it++) {
+    for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) {
+      const k = j * n + i, h = src[k]; if (!fade[k]) { dst[k] = h; continue; }
+      let sw = 0, sh = 0;
+      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+        const q = src[k + b * n + a], d = (q - h) / SIG, w = (a && b ? .7 : 1) * Math.exp(-d * d);
+        sw += w; sh += w * q;
+      }
+      dst[k] = h + (sh / sw - h) * fade[k];
+    }
+    for (let k = 0; k < n * n; k++) if (!fade[k]) dst[k] = src[k];
+    [src, dst] = [dst, src];
+  }
+  H.set(src);
+}
+let fallbackGround = 2; // flat height outside the LiDAR area (metres above ELEV_REF), set from detail data
+function groundAt(x, y) {
+  const s = world.size, t = terrains.get(`${s}:${Math.floor(x / s)}:${Math.floor(y / s)}`);
+  if (!t) return fallbackGround;
+  const fx = Math.min(t.n - 1.001, Math.max(0, (x - t.x0) / t.grid)), fy = Math.min(t.n - 1.001, Math.max(0, (y - t.y0) / t.grid));
+  const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, n = t.n, H = t.h;
+  return (H[j * n + i] * (1 - u) + H[j * n + i + 1] * u) * (1 - v) + (H[(j + 1) * n + i] * (1 - u) + H[(j + 1) * n + i + 1] * u) * v;
+}
+
+// ---------------------------------------------------------------------------
+// Chunk meshes
+
+const loader = new THREE.TextureLoader();
+let genericMaterials = 0, environmentReady = false;
+async function loadUrbanLighting(){
+  try{
+    const response=await fetch('/api/material?role=lighting&channel=hdr');
+    if(!response.ok)return;
+    const {width,height,rgba}=decodeHDR(await response.arrayBuffer());
+    const half=Uint16Array.from(rgba,THREE.DataUtils.toHalfFloat);
+    const source=new THREE.DataTexture(half,width,height,THREE.RGBAFormat,THREE.HalfFloatType);
+    source.colorSpace=THREE.LinearSRGBColorSpace;
+    source.mapping=THREE.EquirectangularReflectionMapping;
+    source.needsUpdate=true;
+    const generator=new THREE.PMREMGenerator(renderer);
+    const environment=generator.fromEquirectangular(source);
+    scene.environment=environment.texture;
+    scene.environmentIntensity=0;
+    WEATHER?.apply(); // Re-meter even when the clock is frozen.
+    source.dispose();generator.dispose();environmentReady=true;
+  }catch(error){console.warn('Local lighting environment unavailable',error);}
+}
+// Photo looks: a rectified, seamless street-level photo patch (local only, see tools/roc_video_facades.py)
+// replaces the painted fallback of a look when the tile exists. Approximate, not a verified facade.
+let photoLooks = 0;
+const sibleyMaterials = new Map();
+const libertyMaterials = new Map(), libertyGlass = new Map();
+async function loadLibertyPhotos() {
+  await Promise.all(['triangle','point','bank','door','franklin','end','pier'].map(async name => {
+    try {
+      const map = await loader.loadAsync('/api/facade/tile?name=lp25_'+name);
+      map.colorSpace=THREE.SRGBColorSpace;
+      map.anisotropy=anisotropy;
+      if (name==='triangle' || name==='pier') map.wrapS=THREE.RepeatWrapping;
+      const glass=new THREE.MeshStandardMaterial({map,roughness:.19,side:THREE.DoubleSide});
+      coat(glass,'glazing',LOW);
+      libertyGlass.set(name,glass);
+      libertyMaterials.set(name,new THREE.MeshStandardMaterial({map,roughness:.85,side:THREE.DoubleSide}));
+    } catch { /* No local texture for this plane. */ }
+  }));
+  if (libertyMaterials.size) $('sources').textContent += ' · Adapted photos by Lanka6359 / Mapillary, April 2025, CC BY-SA 4.0. Sources in lp25_credits.json.';
+}
+async function loadSibley() {
+  await Promise.all(['east','main','clinton','south'].map(async side => {
+    try {
+      const map = await loader.loadAsync('/api/facade/tile?name=sibley_2026_' + side);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.anisotropy = anisotropy;
+      if (side === 'main' || side === 'clinton') map.wrapS = THREE.RepeatWrapping;
+      sibleyMaterials.set(side, new THREE.MeshStandardMaterial({map, roughness:.86, side:THREE.DoubleSide}));
+    } catch { /* Optional local pack. Retain the installed video or painted look. */ }
+  }));
+}
+async function loadPhotoLooks() {
+  await Promise.all(Object.entries(LOOKS).filter(([, l]) => l.photo).map(async ([k, l]) => {
+    try {
+      const t = await loader.loadAsync('/api/facade/tile?name=' + encodeURIComponent(l.photo));
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy;
+      FACADE[k].map.dispose(); FACADE[k].map = t; FACADE[k].needsUpdate = true; disableFacadeFx(FACADE[k]); photoLooks++;
+      // photoCells: [bays, storeys] the photo spans (default TILE x TILE, like the painted canvas).
+      if (l.photoCells) BAY[k] = [l.bay[0] * l.photoCells[0], l.bay[1] * l.photoCells[1]];
+    } catch { /* no local tile: keep the painted fallback */ }
+  }));
+}
+async function loadPhotographicMaterials() {
+  async function get(role, channel) {
+    try {
+      const t = await loader.loadAsync('/api/material?role='+role+'&channel='+channel);
+      t.colorSpace = channel==='color' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=anisotropy;
+      return t;
+    } catch { return null; }
+  }
+  await Promise.all([
+    ...[['road',ROAD],['walk',WALK],['bark',TRUNK]].map(async ([role,mat])=>{
+      const [color,normal,rough] = await Promise.all(['color','normal','rough'].map(ch=>get(role,ch)));
+      if(color){mat.map?.dispose();mat.map=color;mat.color.set(role==='bark'?0xb3a596:0xffffff);genericMaterials++;} // wet street-tree bark reads dark
+      if(normal){mat.normalMap=normal;mat.normalScale.set(.55,.55);}
+      if(rough)mat.roughnessMap=rough;
+      mat.needsUpdate=true;
+    }),
+    ...['brick','concrete','stone'].map(async role=>{
+      const photo=await get(role,'color');
+      if(!photo)return;
+      FACADE[role].map.dispose();FACADE[role].map=facadeTexture(role,photo.image);photo.dispose();
+      if(FACADE[role].userData.fx)FACADE[role].userData.fx.fxMask.value=FACADE[role].map.userData.mask;
+      FACADE[role].needsUpdate=true;genericMaterials++;
+    })
+  ]);
+  GROUND_DETAIL.value = ROAD.map;
+}
+const chunks = new Map(); // id -> {group, colliders, ready}
+const PARK_CLEAR = []; // [x, y, r]: no parked cars here (gameplay spots)
+let MASSING = {}; // lookKey -> {base, tiers:[{top, polygons}]} from /api/massing (LiDAR tiers near the spawn)
+// Outlines are straightened per building the first time a chunk needs it, not all at once while loading
+// (a city-wide massing file can hold tens of thousands of buildings).
+const massingFor = f => { const m = MASSING[lookKey(f)]; if (m && !m.smooth) { smoothBuilding(m); m.smooth = true; } return m || null; };
+// LiDAR tier outlines are traced from 1 m height cells, so diagonal and curved walls come out as
+// staircases. Drop the small notches (Visvalingam: remove the vertex whose triangle with its neighbours is
+// smallest while that area is under 1.5 m^2), which straightens the stairs into the wall they approximate.
+function simplifyRing(r, minArea = 1.5) {
+  const pts = r.slice(); if (pts.length > 1 && pts[0][0] === pts.at(-1)[0] && pts[0][1] === pts.at(-1)[1]) pts.pop();
+  const area = i => { const a = pts[(i + pts.length - 1) % pts.length], b = pts[i], c = pts[(i + 1) % pts.length]; return Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2; };
+  while (pts.length > 4) { let best = -1, bestA = minArea; for (let i = 0; i < pts.length; i++) { const A = area(i); if (A < bestA) { bestA = A; best = i; } } if (best < 0) break; pts.splice(best, 1); }
+  return pts;
+}
+function smoothBuilding(b) { for (const t of b.tiers || []) t.polygons = (t.polygons || []).map(poly => poly.map(r => r.length > 2000 ? r : simplifyRing(r))); }
+function segmentDistance(x, y, p, q) {
+  const dx = q[0] - p[0], dy = q[1] - p[1], L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / L2));
+  return Math.hypot(x - p[0] - dx * t, y - p[1] - dy * t);
+}
+let world = null, stream = null, detail = null, detailSet = new Set(), reliefInfo = null, defectsInfo = null;
+
+async function detailFor(id) {
+  const facades = await fetch('/api/facades?snapshot='+encodeURIComponent(world.id)+'&id='+encodeURIComponent(id)).then(r=>r.ok?r.json():[]).catch(()=>[]);
+  const reviewed = await Promise.all(facades.map(async f=>{try{const texture=await loader.loadAsync('/api/facade/photo?key='+encodeURIComponent(f.key));texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=anisotropy;return {...f,texture};}catch{return null;}}));
+  const game = await fetch('/api/game-buildings?snapshot='+encodeURIComponent(world.id)+'&id='+encodeURIComponent(id)).then(r=>r.ok?r.json():null).catch(()=>null);
+  if(game?.materials){
+    await Promise.all(game.materials.map(async batch=>{
+      if(!batch.texture)return;
+      try{
+        batch.photo=await loader.loadAsync('/api/game-texture?name='+encodeURIComponent(batch.texture));
+        batch.photo.colorSpace=THREE.SRGBColorSpace;batch.photo.anisotropy=anisotropy;
+      }catch{}
+    }));
+  }
+  // Cracks and joints found in Mapillary street photos (world_defects.py): not on Low.
+  const defects = !LOW && defectsInfo?.ready ? await fetch('/api/detail/defects?id=' + encodeURIComponent(id)).then(r => r.ok ? r.json() : null).catch(() => null) : null;
+  if (!detailSet.has(id)) return {data: null, texture: null, game, reviewed, defects};
+  const [data, texture, relief] = await Promise.all([
+    fetch('/api/detail/chunk?id=' + encodeURIComponent(id)).then(r => r.ok ? r.json() : null).catch(() => null),
+    loader.loadAsync('/api/detail/ortho?id=' + encodeURIComponent(id)).catch(() => null),
+    // Measured street relief (County LiDAR 2017): puddles and uneven shading, not on Low.
+    !LOW && reliefInfo?.ready ? fetch('/api/detail/relief?id=' + encodeURIComponent(id)).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null) : null]);
+  if (texture) { texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = anisotropy; texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping; }
+  return {data, texture, game, reviewed, relief, defects};
+}
+
+const trimMaterial = new THREE.MeshStandardMaterial({color:0xaaa599,roughness:.65});
+const glassMaterial = new THREE.MeshStandardMaterial({color:0x405461,roughness:.24});
+const hash2 = (x, y) => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
+function buildChunk(id, features, d, streets) {
+  const [size, cx, cy] = id.split(':').map(Number), x0 = cx * size, y0 = cy * size, x1 = x0 + size, y1 = y0 + size;
+  const group = new THREE.Group(); group.name = id;
+  const disposables = [];
+  const add = (geo, mat, cast = true, receive = true) => { if (!geo) return; const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = receive; group.add(m); disposables.push(geo); return m; };
+  const terrain = d.data ? decodeTerrain(d.data) : null;
+  // Rivers and falls (world_water.py): the LiDAR surface over water is lowered to an estimated bed.
+  const hydro = Water.decodeHydro(d.data?.hydro);
+  Water.carveBed(terrain, hydro);
+  smoothTerrain(terrain, hydro);
+  if (terrain) terrains.set(id, terrain);
+  const photo = d.texture ? new THREE.MeshStandardMaterial({map: d.texture, roughness: 0.92}) : null;
+  if (photo) {
+    // Orthophotos contain baked blue shadows. Neutralize the blue cast while retaining
+    // the geographic texture; the live renderer supplies the actual lighting/shadows.
+    photo.onBeforeCompile = shader => {
+      shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+        float blueCast = smoothstep(0.015,0.12,diffuseColor.b - max(diffuseColor.r,diffuseColor.g));
+        float lum = dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
+        // Baked tower shadows are deep blue in the aerial; lift them to the sunlit pavement tone they hide.
+        vec3 neutral = vec3(.53,.51,.47)*(.78+.7*lum);
+        diffuseColor.rgb = mix(diffuseColor.rgb,neutral,blueCast*.88);
+        // Strongly saturated blue is old paint on Parcel 5 / Liberty Pole plaza, not shadow: show it as concrete.
+        float paint = smoothstep(0.16,0.30,diffuseColor.b - max(diffuseColor.r,diffuseColor.g));
+        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.55,.53,.49),paint);
+        // Up close the 15 cm aerial is a blur: it keeps the colour of each spot (lawn, lot, rooftop), a tiling
+        // pavement texture adds the grain, and bright lots are held down so they do not glow. Wet ground darkens.
+        float dl = dot(texture2D(rocDetail, vRocPos.xz * .22).rgb, vec3(.3333));
+        diffuseColor.rgb = min(diffuseColor.rgb * .8, vec3(.6)) * clamp(mix(1., dl / .32, .7), .45, 1.5);
+        diffuseColor.rgb *= 1. - .3 * rocWet;
+      `).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = mix(roughnessFactor, .5, rocWet);
+      `).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+        {
+          // Steep LiDAR terrain (the Genesee gorge walls, embankments) is drawn as layered
+          // limestone and shale rock instead of the stretched aerial photo (approximate).
+          vec3 wn = inverseTransformDirection(normal, viewMatrix);
+          float rock = 1. - smoothstep(.6, .84, wn.y);
+          vec2 q = floor(vec2(vRocPos.x + vRocPos.z, vRocPos.y * 3.) * 1.3);
+          float grain = fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453);
+          float warp = sin(vRocPos.x * .13 + vRocPos.z * .11) * 2. + sin(vRocPos.x * .41 - vRocPos.z * .37) * .6;
+          float band = .5 + .3 * sin(vRocPos.y * 1.3 + warp) + .2 * sin(vRocPos.y * 4.7 + warp * 1.7);
+          // Genesee gorge strata at High Falls (approximate): dark red Queenston shale at the foot, banded red and
+          // grey sandstone above, grey dolostone and limestone ledges toward the rim. Heights are relative to 150 m.
+          float hz = vRocPos.y + warp * .8;
+          vec3 grey = mix(vec3(.25, .24, .22), vec3(.36, .34, .31), smoothstep(.3, .8, band));
+          vec3 redShale = mix(vec3(.25, .14, .11), vec3(.34, .20, .15), smoothstep(.3, .8, band));
+          vec3 sandstone = mix(redShale, vec3(.40, .36, .30), smoothstep(.45, .7, sin(vRocPos.y * 2.1 + warp)));
+          vec3 stone = mix(redShale, sandstone, smoothstep(-24., -20., hz));
+          stone = mix(stone, grey, smoothstep(-13., -9., hz));
+          stone *= .92 + .14 * grain;
+          stone *= .8 + .2 * smoothstep(.2, .6, band); // shadowed ledge undercuts
+          stone = mix(stone, vec3(.17, .22, .12), smoothstep(.66, .5, wn.y) * .5 * step(.55, grain)); // moss, ferns and ledge growth
+          diffuseColor.rgb = mix(diffuseColor.rgb, stone, rock);
+        }
+      `);
+      shader.uniforms.rocSnow = SNOW; shader.uniforms.rocWet = WET; shader.uniforms.rocDetail = GROUND_DETAIL;
+      shader.fragmentShader=shader.fragmentShader.replace('diffuseColor.rgb = mix(diffuseColor.rgb, stone, rock);','diffuseColor.rgb = mix(diffuseColor.rgb, stone, rock);\n          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.9,.92,.95) * (.9 + .1 * grain), rocSnow * smoothstep(.72,.95,wn.y));');
+      shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vRocPos;').replace('#include <begin_vertex>','#include <begin_vertex>\nvRocPos=(modelMatrix*vec4(position,1.)).xyz;');
+      shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vRocPos; uniform float rocSnow; uniform float rocWet; uniform sampler2D rocDetail;');
+    };
+    photo.customProgramCacheKey=()=> 'roc-orthophoto-neutral-v7-detail';
+    if (!LOW) addPuddles(photo, .5);
+    disposables.push(photo, d.texture);
+  }
+  const surface = photo || (terrain ? lawnMaterial(features, d.data?.trees || [], x0, y0, size, disposables) : GROUND_PLAIN);
+  const uvOf = (x, y) => [(x - x0) / size, (y - y0) / size];
+  // Ground
+  if (terrain) {
+    // Laptop: every 2nd LiDAR sample (4 m mesh); collision still uses the full 2 m grid.
+    const step = QUALITY.terrainStep, n = Math.floor((terrain.n - 1) / step) + 1, g = terrain.grid * step, H = terrain.h, N = terrain.n;
+    const pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2), idx = [];
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i, x = x0 + i * g, y = y0 + j * g; pos.set(V(x, y, H[j * step * N + i * step]), k * 3); uv.set(uvOf(x, y), k * 2); }
+    for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; idx.push(a, a + 1, a + n + 1, a, a + n + 1, a + n); }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.setIndex(idx); geo.computeVertexNormals(); geo.computeBoundingSphere();
+    add(geo, surface, false, true);
+  } else {
+    const b = new Builder(), up = [0, 1, 0], h = fallbackGround;
+    b.tri(V(x0, y0, h), V(x1, y0, h), V(x1, y1, h), up, [0, 0], [1, 0], [1, 1]); b.tri(V(x0, y0, h), V(x1, y1, h), V(x0, y1, h), up, [0, 0], [1, 1], [0, 1]);
+    add(b.geometry(), surface, false, true);
+  }
+  // Always draw reconstructed street surfaces, even over the local aerial reference.
+  // Dimensions and markings are estimates unless supplied by OSM tags.
+  const roads = new Builder(), walks = new Builder(), yellow = new Builder(), white = new Builder(), curbs = new Builder();
+  const up = [0,1,0];
+  const meshHeight = (x,y) => {
+    // Match the actual rendered terrain triangles rather than the finer collision grid.
+    if (!terrain) return fallbackGround;
+    const step=QUALITY.terrainStep, grid=terrain.grid*step;
+    const i=Math.min(Math.floor((terrain.n-1)/step)-1,Math.max(0,Math.floor((x-x0)/grid)));
+    const j=Math.min(Math.floor((terrain.n-1)/step)-1,Math.max(0,Math.floor((y-y0)/grid)));
+    const u=Math.max(0,Math.min(1,(x-x0)/grid-i)), v=Math.max(0,Math.min(1,(y-y0)/grid-j));
+    const n=terrain.n,H=terrain.h,k=j*step*n+i*step;
+    const a=H[k],b=H[k+step],c=H[k+step*n],d=H[k+step*n+step];
+    return u>=v ? a+(b-a)*u+(d-b)*v : a+(d-c)*u+(c-a)*v;
+  };
+  // Batch edge attenuation separately from the opaque curb. World coordinates
+  // stay fixed through camera movement. Only place detail on a known support.
+  const contacts=new Builder(), joints=new Builder();
+  function seam(p,q,nx,ny,width,lift,opacity) {
+    const at=(pt,d)=>{const x=pt[0]+nx*d,y=pt[1]+ny*d;return V(x,y,meshHeight(x,y)+lift+.006);};
+    const a=at(p,0), b=at(q,0), c=at(q,width), d=at(p,width), uv=[0,0];
+    contacts.tri(a,b,c,up,uv,uv,uv);
+    contacts.tri(a,c,d,up,uv,uv,uv);
+    for(const alpha of [opacity,opacity,0,opacity,0,0])(contacts.alpha??=[]).push(.009,.008,.007,alpha);
+    if(LOW)return;
+    // Estimated seam vegetation and dry leaf fragments, no collision or survey data.
+    const seed=hash(p[0].toFixed(2)+','+p[1].toFixed(2))>>>0;
+    if(seed%17)return;
+    const [x,h,z]=at(p,.038);
+    const blade=new THREE.Color(seed%3?0x626431:0x998149);
+    for(let i=0;i<5;i++){
+      const t=i*2.4+seed%6, u=Math.cos(t), v=Math.sin(t);
+      joints.tri([x-.012*v,h-.012,z+.012*u],[x+.012*v,h-.012,z-.012*u],
+        [x+.052*u,h+.042+.013*((seed>>i)&7),z+.052*v],up,uv,uv,uv,blade);
+    }
+    const leaf=new THREE.Color(seed%2?0x815535:0x997449);
+    for(let i=1;i<=3;i++){
+      const [X,H,Z]=at(p,width*i*.25);
+      joints.tri([X,H,Z],[X+.044*nx,H+.009,Z-.044*ny],[X+.058*ny,H,Z+.058*nx],up,uv,uv,uv,leaf);
+    }
+  }
+  const paved=(streets||[]).filter(s=>s.kind==='sidewalk');
+  const strip = (builder, ax,ay,bx,by,nx,ny,lo,hi,lift) => {
+    const polygon=clipRing([[ax+nx*hi,ay+ny*hi],[ax+nx*lo,ay+ny*lo],[bx+nx*lo,by+ny*lo],[bx+nx*hi,by+ny*hi]],x0,y0,x1,y1);
+    if (polygon.length<3) return;
+    const p=polygon.map(([x,y])=>V(x,y,meshHeight(x,y)+lift));
+    const uv=polygon.map(([x,y])=>[x/4,y/4]);
+    for(let k=1;k<p.length-1;k++) builder.tri(p[0],p[k],p[k+1],up,uv[0],uv[k],uv[k+1]);
+  };
+  const insideSurface=(x,y,rs)=>insideRing(x,y,rs[0])&&!rs.slice(1).some(h=>insideRing(x,y,h));
+  // Short estimated front walks only where a clear route hits an existing
+  // sidewalk in this chunk. Leave photo-backed yards and mapped drives alone.
+  const gardenWalks = new Builder();
+  const borders = (streets || []).filter(s => ['road', 'sidewalk', 'parking'].includes(s.kind));
+  const plots = features.filter(f => f.kind === 'building').map(f => {
+    const ring = rings(f)[0];
+    return ring ? {ring, bounds: bbox(ring)} : null;
+  }).filter(Boolean);
+  function frontWalk(x, y, nx, ny) {
+    if (photo || !borders.length) return;
+    const near = plots.filter(({bounds: [a, b, c, d]}) =>
+      x + 20 >= a && x - 20 <= c && y + 20 >= b && y - 20 <= d);
+    for (let step = 1; step <= 48; ++step) {
+      const distance = step * .375;
+      const px = x + nx * distance, py = y + ny * distance;
+      if (px < x0 + .8 || px > x1 - .8 || py < y0 + .8 || py > y1 - .8 || Water.waterAt(px, py)) return;
+      if (near.some(({ring}) => insideRing(px, py, ring) ||
+          insideRing(px + ny * .6, py - nx * .6, ring) ||
+          insideRing(px - ny * .6, py + nx * .6, ring))) return;
+      const hit = borders.find(s => insideSurface(px - x0, py - y0, s.rings));
+      if (!hit) continue;
+      if (hit.kind !== 'sidewalk' || distance < 1.5) return;
+      for (let k = 0; k < distance; k += 1.2) {
+        const end = Math.min(k + 1.18, distance);
+        strip(gardenWalks, x + k * nx, y + k * ny, x + end * nx, y + end * ny, -ny, nx, -.59, .59, .035);
+      }
+      return;
+    }
+  }
+  const lamps = [];
+  if (streets) {
+    const parking = new Builder(), bike = new Builder(), grass = new Builder();
+    const plaza = new Builder();
+    const builders = {parking, sidewalk:walks, road:roads, white, yellow, bike, grass, plaza, crosswalk:white};
+    const lift = {parking:.12, sidewalk:.28, road:.16, white:.19, yellow:.19, bike:.18, grass:.07, plaza:.04, crosswalk:.195};
+    const roadRings = streets.filter(s => s.kind === 'road').map(s => s.rings.map(r => r.map(([x, y]) => [x + x0, y + y0])));
+    const onRoad = (x, y) => roadRings.some(([outer, ...holes]) => insideRing(x, y, outer) && !holes.some(h => insideRing(x, y, h)));
+    // Parks whose lawns are mapped separately are paved between the lawns (e.g. Parcel 5); the
+    // stale aerial photo underneath still shows paint that is no longer there.
+    const lawns = features.filter(isGrass);
+    // The paving itself now comes with the street surfaces (world_streets v6, sidewalk level, so walking height
+    // agrees); lawns inside a paved park sit almost flush with it instead of 21 cm down.
+    // Raised exactly where walkGroundAt says so: a lawn whose inside point lies in a hole of a sidewalk surface.
+    const inPlaza = r => { if (!r || r.length < 3) return false; let cx = 0, cy = 0; r.forEach(([x, y]) => { cx += x / r.length; cy += y / r.length; });
+      if (!insideRing(cx, cy, r)) [cx, cy] = r[0]; const lx = cx - x0, ly = cy - y0;
+      return streets.some(sf => sf.kind === 'sidewalk' && insideRing(lx, ly, sf.rings[0]) && sf.rings.slice(1).some(h => insideRing(lx, ly, h))); };
+    const turf = lawns.flatMap(f => rings(f).slice(0, 1).map(r => clipRing(r, x0, y0, x1, y1)).map(r => [r, inPlaza(r)]))
+      .filter(([r]) => r.length >= 3).map(([r, raised]) => ({kind: 'grass', lift: raised ? .25 : undefined, rings: [r.map(([x, y]) => [x - x0, y - y0])]}));
+    for (const surface of [...turf, ...streets]) {
+      const rs = surface.rings.map(r=>r.map(([x,y])=>[x+x0,y+y0]));
+      if(surface.kind==='sidewalk')for(const ring of rs){
+        const sharedLamps = SHARED?.ownsLamps(id); // shared world places the same lamps as the Unreal export
+        let lampRun=10;
+        for(let i=0;i<ring.length;i++){
+          const a=ring[i],b=ring[(i+1)%ring.length],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);
+          if(len<.04)continue;
+          // Clipped tile edges are not real curb edges.
+          if((Math.abs(a[0]-x0)<.001&&Math.abs(b[0]-x0)<.001)||(Math.abs(a[0]-x1)<.001&&Math.abs(b[0]-x1)<.001)||(Math.abs(a[1]-y0)<.001&&Math.abs(b[1]-y0)<.001)||(Math.abs(a[1]-y1)<.001&&Math.abs(b[1]-y1)<.001))continue;
+          // Granite kerb with a rounded nose: vertical face, quarter-round, then a flat top strip a little
+          // above the paving. Sampled every metre so it follows the terrain; normals blend between profile
+          // segments so the nose shades round.
+          const n=Math.ceil(len),mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;
+          let ix=-dy/len,iy=dx/len; // toward the sidewalk
+          if(!insideSurface(mx+ix*.3,my+iy*.3,rs)){ix=-ix;iy=-iy;}
+          const roadside=onRoad(mx-ix*.6,my-iy*.6)||onRoad(a[0]-ix*.6+dx*.25,a[1]-iy*.6+dy*.25)||onRoad(b[0]-ix*.6-dx*.25,b[1]-iy*.6-dy*.25);
+          const prof=roadside?KERB:KERB_PLAIN;
+          const seg=prof.map((pt,k)=>k?[pt[0]-prof[k-1][0],pt[1]-prof[k-1][1]]:null);
+          const pn=prof.map((_,k)=>{const ns=[seg[k],seg[k+1]].filter(Boolean).map(([dd,dh])=>{const L=Math.hypot(dd,dh);return[-dh/L,dd/L];});const h=ns.reduce((p,q)=>p+q[0],0)/ns.length,u=ns.reduce((p,q)=>p+q[1],0)/ns.length,L=Math.hypot(h,u)||1;return[h/L,u/L];});
+          const nrm=k=>[ix*pn[k][0],pn[k][1],-iy*pn[k][0]];
+          for(let j=0;j<n;j++){
+            const p=[a[0]+dx*j/n,a[1]+dy*j/n],q=[a[0]+dx*(j+1)/n,a[1]+dy*(j+1)/n],ph=meshHeight(...p),qh=meshHeight(...q);
+            if(roadside)seam(p,q,-ix,-iy,.22,.16,.39);
+            const at=(pt,h,k)=>V(pt[0]+ix*prof[k][0],pt[1]+iy*prof[k][0],h+prof[k][1]), u0=j*len/n, u1=(j+1)*len/n;
+            for(let k=1;k<prof.length;k++){
+              const A=at(p,ph,k-1),B=at(q,qh,k-1),C=at(q,qh,k),D=at(p,ph,k),v0=prof[k-1][2],v1=prof[k][2];
+              curbs.triN(A,B,C,nrm(k-1),nrm(k-1),nrm(k),[u0,v0],[u1,v0],[u1,v1]);curbs.triN(A,C,D,nrm(k-1),nrm(k),nrm(k),[u0,v0],[u1,v1],[u0,v1]);
+            }
+          }
+          // Black street lamps along the curb, roughly every 28 m (positions are estimates).
+          let t=sharedLamps?len:lampRun;
+          for(;t<len;t+=LAMP_SPACING){
+            const px=a[0]+dx*t/len,py=a[1]+dy*t/len;
+            for(const side of [1,-1]){const qx=px+dy/len*.7*side,qy=py-dx/len*.7*side;
+              if(qx>=x0&&qx<x1&&qy>=y0&&qy<y1&&insideRing(qx,qy,ring)&&onRoad(px-dy/len*1.2*side,py+dx/len*1.2*side)){lamps.push([qx,qy]);break;}}
+          }
+          lampRun=sharedLamps?0:t-len;
+        }
+      }
+      const pts = rs.flat();
+      const triangles = THREE.ShapeUtils.triangulateShape(rs[0].map(p=>new THREE.Vector2(...p)),
+        rs.slice(1).map(r=>r.map(p=>new THREE.Vector2(...p))));
+      const draw = (a,b,c) => {
+        const d1=Math.hypot(a[0]-b[0],a[1]-b[1]), d2=Math.hypot(b[0]-c[0],b[1]-c[1]), d3=Math.hypot(c[0]-a[0],c[1]-a[1]);
+        if(terrain && Math.max(d1,d2,d3)>4){
+          if(d2>d1&&d2>=d3) return draw(b,c,a);
+          if(d3>d1&&d3>d2) return draw(c,a,b);
+          const m=[(a[0]+b[0])/2,(a[1]+b[1])/2]; draw(a,m,c); draw(m,b,c); return;
+        }
+        if((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])<0) [b,c]=[c,b];
+        const xyz=pt=>V(...pt,meshHeight(...pt)+(surface.lift??lift[surface.kind])), uv=pt=>pt.map(v=>v/4);
+        builders[surface.kind]?.tri(xyz(a),xyz(b),xyz(c),up,uv(a),uv(b),uv(c));
+      };
+      for(const tri of triangles) draw(...tri.map(i=>pts[i]));
+    }
+    // Motorways and ramps: a concrete barrier on the inner (left) edge of each one-way carriageway and a
+    // guardrail on the outer edge; ramps get guardrails both sides. Ends of each way (30 m) stay open where
+    // ramps merge. Widths follow world_streets.py (lanes x 3.3 m). Placement is estimated, not surveyed.
+    if (!LOW) {
+      const conc = new Builder(), steel = new Builder(), posts = [];
+      const sweep = (b, pts, side, half, prof) => {
+        for (let i = 1; i < pts.length; i++) {
+          const [ax, ay, sa] = pts[i - 1], [bx, by, sb] = pts[i], dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy);
+          if (L < .05 || !((ax + bx) / 2 >= x0 && (ax + bx) / 2 < x1 && (ay + by) / 2 >= y0 && (ay + by) / 2 < y1)) continue;
+          const nx = -dy / L * side, ny = dx / L * side;
+          const at = (x, y, k) => { const o = half + prof[k][0]; return V(x + nx * o, y + ny * o, meshHeight(x + nx * half, y + ny * half) + .16 + prof[k][1]); };
+          for (let k = 1; k < prof.length; k++) {
+            const A = at(ax, ay, k - 1), B = at(bx, by, k - 1), C = at(bx, by, k), D = at(ax, ay, k);
+            const e = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], f = [D[0] - A[0], D[1] - A[1], D[2] - A[2]];
+            let n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]; const nl = Math.hypot(...n) || 1; n = n.map(v => v / nl);
+            b.tri(A, B, C, n, [sa, 0], [sb, 0], [sb, 1]); b.tri(A, C, D, n, [sa, 0], [sb, 1], [sa, 1]);
+            b.tri(A, C, B, n.map(v => -v), [sa, 0], [sb, 1], [sb, 0]); b.tri(A, D, C, n.map(v => -v), [sa, 0], [sa, 1], [sb, 1]);
+          }
+        }
+      };
+      for (const f of features) {
+        const t = f.tags || {}, hw = t.highway;
+        if (f.kind !== 'road' || !['motorway', 'motorway_link', 'trunk_link'].includes(hw) || t.bridge && t.bridge !== 'no' || t.tunnel && t.tunnel !== 'no') continue;
+        const P = f.points || []; if (P.length < 2) continue;
+        let total = 0; for (let i = 1; i < P.length; i++) total += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
+        if (total < 70) continue;
+        // Resample every 3 m between 30 m from each end; keep the running length for UVs.
+        const pts = []; let run = 0;
+        for (let i = 1; i < P.length; i++) {
+          const [ax, ay] = P[i - 1], [bx, by] = P[i], L = Math.hypot(bx - ax, by - ay);
+          for (let s0 = Math.ceil(run / 3) * 3; s0 <= run + L; s0 += 3) if (s0 >= 30 && s0 <= total - 30) { const u = (s0 - run) / (L || 1); pts.push([ax + (bx - ax) * u, ay + (by - ay) * u, s0 / 4]); }
+          run += L;
+        }
+        if (pts.length < 2) continue;
+        const lanes = Math.max(1, Math.min(10, Number(t.lanes) || 2)), half = (Number(t.width) > 0 && Number(t.width) < 20 ? Number(t.width) : lanes * 3.3) / 2;
+        const oneway = t.oneway === 'yes' || t.oneway === '1' || hw !== 'motorway';
+        if (hw === 'motorway' && oneway) sweep(conc, pts, 1, half + .55, JERSEY); else sweep(steel, pts, 1, half + .9, WBEAM);
+        sweep(steel, pts, -1, half + .9, WBEAM);
+        for (const side of hw === 'motorway' && oneway ? [-1] : [1, -1]) for (let i = 1; i < pts.length; i += 1) {
+          const [ax, ay] = pts[i - 1], [bx, by] = pts[i], L = Math.hypot(bx - ax, by - ay) || 1, o = half + .95;
+          const px = ax - (by - ay) / L * o * side, py = ay + (bx - ax) / L * o * side;
+          if (px >= x0 && px < x1 && py >= y0 && py < y1) posts.push([px, py, meshHeight(ax - (by - ay) / L * half * side, ay + (bx - ax) / L * half * side) + .16]);
+        }
+      }
+      add(conc.geometry(), BARRIER, true, true); add(steel.geometry(), GUARDRAIL, true, true);
+      if (posts.length) {
+        const im = new THREE.InstancedMesh(new THREE.BoxGeometry(.1, .78, .14).translate(0, .39, 0), GUARDRAIL, posts.length), m = new THREE.Matrix4();
+        posts.forEach(([x, y, h], i) => { m.makeTranslation(x, h, -y); im.setMatrixAt(i, m); });
+        im.computeBoundingSphere(); im.castShadow = true; group.add(im); disposables.push(im.geometry);
+      }
+    }
+    add(parking.geometry(),ROAD,false,true); add(bike.geometry(),BIKE_LANE,false,true); add(grass.geometry(),GRASS,false,true); add(plaza.geometry(),PLAZA,false,true);
+  } else for (const f of features) {
+    if(f.kind!=='road') continue;
+    const tags=f.tags||{}, hw=tags.highway;
+    if(tags.bridge==='yes'||tags.tunnel==='yes'||['steps','construction','proposed'].includes(hw)) continue;
+    const path=['footway','path','cycleway','pedestrian'].includes(hw);
+    const major=['motorway','trunk','primary','secondary','tertiary'].includes(hw);
+    const taggedWidth=Number(tags.width), lanes=Number(tags.lanes);
+    const half=taggedWidth>0&&taggedWidth<40 ? taggedWidth/2 : path ? 1 : lanes>0&&lanes<=10 ? lanes*1.65 : major ? 5 : 3.2;
+    const sidewalk=!path&&tags.sidewalk!=='no'&&tags.sidewalk!=='none'&&['primary','secondary','tertiary','residential','living_street','unclassified'].includes(hw);
+    let run=0;
+    for(let i=1;i<f.points.length;i++){
+      const [ax,ay]=f.points[i-1],[bx,by]=f.points[i], dx=bx-ax,dy=by-ay,L=Math.hypot(dx,dy);
+      if(L<.01) continue;
+      const nx=-dy/L,ny=dx/L, margin=half+3;
+      if(Math.max(ax,bx)+margin<x0||Math.min(ax,bx)-margin>x1||Math.max(ay,by)+margin<y0||Math.min(ay,by)-margin>y1){run+=L;continue;}
+      const count=Math.ceil(L/2);
+      for(let j=0;j<count;j++){
+        const t=j/count,q=(j+1)/count,x=ax+dx*t,y=ay+dy*t,X=ax+dx*q,Y=ay+dy*q;
+        if(Math.max(x,X)+margin<x0||Math.min(x,X)-margin>x1||Math.max(y,Y)+margin<y0||Math.min(y,Y)-margin>y1) continue;
+        if(sidewalk){
+          if(tags.sidewalk!=='right') strip(walks,x,y,X,Y,nx,ny,half,half+1.8,.08);
+          if(tags.sidewalk!=='left') strip(walks,x,y,X,Y,nx,ny,-half-1.8,-half,.08);
+        }
+        strip(path?walks:roads,x,y,X,Y,nx,ny,-half,half,path ? .08 : .16);
+        if(!path&&major){
+          if(tags.oneway!=='yes'&&tags.oneway!=='-1'&&(run+L*t)%10<5) strip(yellow,x,y,X,Y,nx,ny,-.075,.075,.19);
+          strip(white,x,y,X,Y,nx,ny,half-.25,half-.15,.19);
+          strip(white,x,y,X,Y,nx,ny,-half+.15,-half+.25,.19);
+        }
+      }
+      run+=L;
+    }
+  }
+  add(curbs.geometry(),CURB,false,true);
+  // Street furniture placed from evidence (world_furniture.py: Mapillary detections, then OSM points).
+  // Where Mapillary saw the street lights, they replace the regular curb pattern in this chunk.
+  const furniture = (d.data?.furniture || []).filter(f => f.x >= x0 && f.x < x1 && f.y >= y0 && f.y < y1);
+  const seenLamps = furniture.filter(f => f.k === 'lamp' && f.src === 'mapillary');
+  if (seenLamps.length) { lamps.length = 0; for (const f of seenLamps) lamps.push([f.x, f.y]); }
+  // Orientation: the nearest mapped carriageway within 25 m. Rochester street kit props (props3d isKit) face
+  // traffic with their +Z (Blender -Y); benches, bins and racks turn to face the walk, as in tools/roc_street.
+  const carriageways = features.filter(f => f.kind === 'road' && !['footway', 'path', 'cycleway', 'pedestrian', 'steps', 'service'].includes(f.tags?.highway));
+  const faceStreet = (x, y) => {
+    let best = 625, nx = 0, ny = 0;
+    for (const f of carriageways) for (let i = 1; i < f.points.length; i++) {
+      const [ax, ay] = f.points[i - 1], [bx, by] = f.points[i], dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2)), px = ax + dx * t - x, py = ay + dy * t - y, d2 = px * px + py * py;
+      if (d2 < best && d2 > 1e-6) { best = d2; nx = px; ny = py; }
+    }
+    return nx || ny ? Math.atan2(nx, -ny) : null;
+  };
+  const FACE_WALK = new Set(['bench', 'bin', 'bike_rack']);
+  const turn = (role, f) => f.dir != null ? -f.dir * Math.PI / 180 : (() => { const a = faceStreet(f.x, f.y); return a == null ? hash2(f.x, f.y) * 6.283 : a + (FACE_WALK.has(role) ? Math.PI : 0); })();
+  if (!LOW && furniture.length) {
+    const ROLE = {bench: 'bench', bin: 'bin', hydrant: 'hydrant', utility_box: 'utility_box', manhole: 'manhole', power_pole: 'power_pole', bike_rack: 'bike_rack', drain: 'drain', meter: 'meter'};
+    const byRole = {};
+    for (const f of furniture) { let role = ROLE[f.k]; if (!role) continue;
+      if (role === 'manhole') { const v = ['manhole', 'manhole_1', 'manhole_2'][Math.floor(hash2(f.x, f.y) * 3) % 3]; if (hasProp(v)) role = v; }
+      const flat = role.startsWith('manhole') || role === 'drain';
+      (byRole[role] ||= []).push({x: f.x, y: f.y, z: meshHeight(f.x, f.y) + (flat ? .01 : .28), rot: role.startsWith('manhole') ? hash2(f.x, f.y) * 6.283 : turn(ROLE[f.k], f)}); }
+    for (const [role, items] of Object.entries(byRole)) placeScanned(role, items, group, {shadows: !role.startsWith('manhole') && role !== 'drain'});
+  }
+  if (lamps.length && hasProp('lamp')) {
+    placeScanned('lamp', lamps.map(([x, y]) => ({x, y, z: meshHeight(x, y) + .28, rot: turn('lamp', {x, y})})), group);
+    const glow = lampGlow(lamps.map(([x, y]) => ({x, y, ground: meshHeight(x, y) + .28, head: 4.15})), {low: LOW});
+    group.add(glow.group); disposables.push(...glow.disposables);
+  } else if (lamps.length) {
+    const poles = new THREE.InstancedMesh(lampPoleGeo, LAMP_METAL, lamps.length), heads = new THREE.InstancedMesh(lampHeadGeo, LAMP_METAL, lamps.length);
+    const m = new THREE.Matrix4();
+    lamps.forEach(([x, y], i) => { m.makeTranslation(x, meshHeight(x, y) + .28, -y); poles.setMatrixAt(i, m); heads.setMatrixAt(i, m); });
+    poles.castShadow = heads.castShadow = true; poles.computeBoundingSphere(); heads.computeBoundingSphere();
+    const feet=new THREE.InstancedMesh(footingGeo,footingMat,lamps.length);
+    feet.instanceMatrix.copy(poles.instanceMatrix);
+    feet.receiveShadow=true;
+    group.add(poles, heads, feet);
+    const glow = lampGlow(lamps.map(([x, y]) => ({x, y, ground: meshHeight(x, y) + .28, head: 4.7})), {low: LOW});
+    group.add(glow.group); disposables.push(...glow.disposables);
+  }
+  // Parked cars along the curb (estimated, see street_detail.js); solid to walk into.
+  const parkedSolid = [];
+  if (!LOW) {
+    const parked = parkedCars(features.filter(f => f.kind === 'road'), [x0, y0, x1, y1], (x, y) => meshHeight(x, y) + .16, hash(id), PARK_CLEAR);
+    group.add(parked.group);
+    for (const p of parked.colliders) {
+      const c = Math.cos(p.heading), sn = Math.sin(p.heading), hl = p.len / 2, hw = p.width / 2, g = meshHeight(p.x, p.y);
+      const ring = [[hl, hw], [-hl, hw], [-hl, -hw], [hl, -hw]].map(([a, b]) => [p.x + a * c - b * sn, p.y + a * sn + b * c]);
+      parkedSolid.push({rings: [ring], box: bbox(ring), top: g + 1.5, base: g - .5, parked: true});
+    }
+  }
+  add(walks.geometry(),WALK,false,true); add(roads.geometry(),ROAD,false,true);
+  add(yellow.geometry(),CENTER_LINE,false,true); add(white.geometry(),EDGE_LINE,false,true);
+  if(!terrain&&!photo){
+    const water=new Builder(),parks=new Builder();
+    for(const f of features){
+      if(!['water','vegetation'].includes(f.kind)||f.geometry?.type!=='Polygon') continue;
+      const rs=rings(f).map(r=>clipRing(r,x0,y0,x1,y1)).filter(r=>r.length>=3);
+      if(rs.length) fillPolygon(f.kind==='water'?water:parks,rs,fallbackGround+.02,()=>[0,0]);
+    }
+    add(water.geometry(),WATER,false,true); add(parks.geometry(),PARK,false,true);
+  }
+  const waterMesh = Water.buildWater(hydro);
+  if (waterMesh) { group.add(waterMesh); disposables.push(waterMesh.geometry); }
+  Water.registerBridges(hydro); // before drawing: chunks share one deck profile per bridge
+  const bridgeGroup = Water.buildBridges(hydro, [x0, y0, x1, y1], {walk: WALK, road: ROAD});
+  if (bridgeGroup) { group.add(bridgeGroup); bridgeGroup.traverse(o => { if (o.isMesh && !o.isInstancedMesh) disposables.push(o.geometry); }); }
+  Water.register(id, hydro);
+  // Buildings: walls owned by the chunk containing each edge midpoint; roofs clipped to the chunk square.
+  const swatchRoofs = new Builder(), painted = new Map();
+  const libertyBatches = new Map(), sibleyBatches = new Map();
+  const walls = Object.fromEntries(STYLES.map(s => [s, new Builder()])), roofs = new Builder(), colliders = [...parkedSolid];
+  const soffits = new Builder(), lobbyFloors = new Builder(), columns = [], parapets = new Builder(), units = [];
+  let handMatched = 0;
+  // Street detail (storefronts, awnings, signs, fire escapes) on walls that face a street, downtown only.
+  const dress = !LOW && d.data ? new Dressing() : null, escapes = new Map();
+  // 3D facade relief over the painted windows: sills, lintels, side frames, floor bands and cornices.
+  // Window rectangles match facadeTexture() (128 px tiles, one window per bay per floor).
+  const relief = [];
+  const TRIM = {brick: 0xd6ccba, stone: 0xe4d9c2, concrete: 0xc9c4b8, house: 0xf3f0e8};
+  const addBox = (ax, ay, dx, dy, ox, oy, t, z, w, h, dep, color) => { // t: metres along the wall, z: height, dep: out of the wall
+    relief.push({x: ax + dx * t + ox * dep / 2, y: ay + dy * t + oy * dep / 2, z, w, h, dep, rot: Math.atan2(dy, dx), color}); };
+  // Cut out the photo plane, wrap each reveal and set the original pixels
+  // behind the opening. All frames share the chunk's instanced relief draw.
+  const glassBatches=new Map();
+  function recessedPhoto(name,wall,p,q,lo,hi,u0,u1,v0,v1,nrm){
+    const holes=photoOpenings(name,u0,u1,v0,v1);
+    if(!holes.length)return false;
+    const len=Math.hypot(q[0]-p[0],q[1]-p[1]), dx=(q[0]-p[0])/len, dy=(q[1]-p[1])/len;
+    const along=u=>len*(u-u0)/(u1-u0), height=v=>lo+(hi-lo)*(v-v0)/(v1-v0);
+    const xyz=(u,v,d)=>V(p[0]+dx*along(u)-dy*d,p[1]+dy*along(u)+dx*d,height(v));
+    const quad=(mesh,a,b,c,d,normal,A,B,C,D)=>{
+      mesh.tri(a,b,c,normal,A,B,C);
+      mesh.tri(a,c,d,normal,A,C,D);
+    };
+    const plane=(mesh,l,r,b,t,d)=>quad(mesh,xyz(l,b,d),xyz(r,b,d),xyz(r,t,d),xyz(l,t,d),
+      nrm,[l,b],[r,b],[r,t],[l,t]);
+    for(const strip of photoStrips(holes,u0,u1,v0,v1))plane(wall,...strip,0);
+    if(!glassBatches.has(name))glassBatches.set(name,new Builder());
+    const pane=glassBatches.get(name);
+    for(const {l,r,b,t,d,n,m,finish} of holes){
+      plane(pane,l,r,b,t,d);
+      const x=along(l), z=height(b), w=along(r)-x, h=height(t)-z;
+      const frame=(s,y,width,high,depth,out,color)=>addBox(p[0]+dy*out,p[1]-dx*out,
+        dx,dy,dy,-dx,x+s,z+y,width,high,depth,color);
+      const sash=finish==='sash',entry=finish==='entry';
+      const color=sash?0xd2c8af:finish==='iron'?0x56605d:0x362820;
+      // Solid jambs, head and sill close all four exposed sides of the cut.
+      const stone=entry?0x977f67:sash?0x8b7560:0x61534a;
+      for(const s of [-.016,w+.016])frame(s,h/2,.032,h,d+.01,-d,stone);
+      for(const y of [-.016,h+.016])frame(w/2,y,w,.032,d+.01,-d,stone);
+      if(entry){
+        const bronze=0x513926,brass=0xb49157;
+        const side=.19*w, head=.62*h;
+        for(const s of [.03,side,w/2,w-side,w-.03])frame(s,head/2,.073,head,.095,-d,bronze);
+        for(const y of [.09,head,h-.05])frame(w/2,y,w,.105,.115,-d,bronze);
+        for(const s of [w*.345,w*.655]){
+          frame(s,.26,w*.29,.40,.074,-d,0x3e2c20);
+          frame(s,head*.78,w*.30,.058,.09,-d,bronze);
+        }
+        for(const sign of [-1,1]){
+          const s=w/2+sign*.117;
+          frame(s,1.1,.034,.47,.033,.151-d,brass);
+          for(const y of [.89,1.31])frame(s,y,.038,.034,.10,.07-d,brass);
+        }
+        for(let i=1;i<6;i++)frame(i*w/6,(head+h)/2,.034,h-head,.06,-d,bronze);
+        frame(w/2,.018,w,.045,d+.15,-d,0x968978);
+        frame(w/2,h+.05,w+.20,.11,.21,0,0xc9b396);
+      }else{
+        for(let i=0;i<=n;i++){
+          const edge=i===0||i===n;
+          frame(w*i/n,h/2,edge ? .062 : .027,h,edge ? .085 : .046,-d,color);
+        }
+        for(let i=0;i<=m;i++)frame(w/2,h*i/m,w,(i===0||i===m) ? .065 : .036,.056,-d,color);
+        frame(w/2,-.045,w+.13,.094,.13,.002,sash?0xcaba9d:0x796c60);
+      }
+    }
+    return true;
+  }
+  const roadSegs = dress || features.some(f => f.tags?.building === 'apartments') ? features.filter(f => f.kind === 'road' && !['footway', 'path', 'steps', 'cycleway', 'track', 'service', 'pedestrian'].includes(f.tags?.highway))
+    .flatMap(f => f.points.slice(1).map((p, i) => [f.points[i], p])) : [];
+  const nearStreet = (x, y) => roadSegs.some(([[ax, ay], [bx, by]]) => { const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)); return Math.hypot(ax + dx * t - x, ay + dy * t - y) < 10; });
+  const heights = d.data?.heights || {};
+  const exportedIds = new Set(d.game?.ids || []);
+  const kitHouses = [];
+  // Plain building=yes footprints of house size count as houses unless they share a wall with a neighbour
+  // (attached storefronts and row houses on Main Street keep the downtown treatment).
+  {
+    const smallYes = features.filter(f => f.kind === 'building' && f.tags?.building === 'yes' && f.points?.length >= 3 &&
+      (a => a >= 40 && a <= 260)(Math.abs(ringArea(f.points))));
+    if (smallYes.length) {
+      const others = features.filter(f => f.kind === 'building' && f.points?.length >= 3).map(f => ({f, r: f.points, b: bbox(f.points)}));
+      for (const f of smallYes) {
+        const [a0, b0, a1, b1] = bbox(f.points);
+        const touching = others.some(o => o.f !== f && o.b[0] < a1 + .6 && o.b[2] > a0 - .6 && o.b[1] < b1 + .6 && o.b[3] > b0 - .6 &&
+          f.points.some(([x, y]) => ringDistance(x, y, o.r) < .5));
+        f._smallLot = !touching;
+      }
+    }
+  }
+  for (const f of features) {
+    if (f.kind !== 'building') continue;
+    const fullRings = rings(f); if (!fullRings.length) continue;
+    const m = heights[f.id], mass = massingFor(f), fix = SHARED?.heightFor(lookKey(f));
+    f._downtown = !!d.data;
+    // LiDAR massing: nested tiers (tower over store over podium) replace the single measured height.
+    const base = mass ? mass.base : m ? m[1] : groundAt(fullRings[0][0][0], fullRings[0][0][1]);
+    const height = fix ?? (mass ? mass.tiers.at(-1).top - mass.base : m?.[0] ?? f.survey_height_m ?? f.height_m ?? 6);
+    const look = lookFor(f), exported = exportedIds.has(f.id) && !mass;
+    // A RealityScan model (recon3d.js) that passed its quality gate replaces the drawn building; collision stays the footprint.
+    if (RECON.ids.has(f.id)) { colliders.push({f,rings:fullRings,box:bbox(fullRings[0]),top:base+height,base}); continue; }
+    // Landmark kit (kit3d.js): modules with real window depth over the LiDAR tiers replace the extrusion; not on Low.
+    if (!LOW && mass && KIT_SPECS[lookKey(f)]) { colliders.push({f,rings:fullRings,box:bbox(fullRings[0]),top:base+height,base}); kitPending.add(lookKey(f)); continue; }
+    if (exported && !look) { colliders.push({f,rings:fullRings,box:bbox(fullRings[0]),top:base+height,base}); continue; }
+    // Ordinary houses and garages: the house kit (houses3d.js), drawn once by the chunk holding the centroid.
+    if (!look && fix == null && (!mass || mass.tiers.length <= 2) && isHouse(f, height)) {
+      const r0 = fullRings[0]; let cxh = 0, cyh = 0; for (const [x, y] of r0) { cxh += x / r0.length; cyh += y / r0.length; }
+      if (cxh >= x0 && cxh < x1 && cyh >= y0 && cyh < y1) kitHouses.push({f, ring: r0, base, height: mass ? height : (m?.[0] ?? f.survey_height_m ?? null), cx: cxh, cy: cyh});
+      continue;
+    }
+    if (look) handMatched++;
+    const baseStyle = styleFor(f, height), col = tint(f);
+    const mappedPaint = !look && !exported && wallColour(f);
+    const lpKey = !exported && look && BUILDINGS[lookKey(f)] === look ? lookKey(f) : null;
+    if (lpKey === 'osm-way-555398506' && !mass) fullRings[0] = bankEntrance(fullRings[0]);
+    const sibley = baseStyle === 'sibley_tower' && lookKey(f) === 'osm-way-108356292' && !exported;
+    const estimatedParts = sibley && !mass && fix == null && sibleyParts(fullRings,base,height);
+    if (estimatedParts) {
+      const clock = SHARED?.items?.find(it => it.p.id === 'lp.sibley-clock-tower');
+      if (clock) {
+        clock.p.roof_z = estimatedParts[0].top;
+        if (clock.obj) clock.obj.position.y = clock.p.roof_z;
+      }
+    }
+    const parts = mass && fix == null ? mass.tiers.flatMap((t, k) => t.polygons.map((p, i) => ({rs: orientRings(p), lo: k ? t.lows?.[i] ?? mass.tiers[k - 1].top : null, top: t.top, k})))
+      : estimatedParts || [{rs: fullRings, lo: null, top: base + height}];
+    for (const part of parts) {
+    const rs = part.rs, top = part.top, bottom = part.lo ?? base - 4; // walls continue below grade so slopes never show a gap
+    const tiers = LOOKS[baseStyle]?.tiers, style = tiers ? tiers[Math.min(part.k ?? 0, tiers.length - 1)] : baseStyle; // per-tier look
+    // A hand-matched look over a Blender-exported building wraps just outside the exported mesh.
+    // Bands: [style, from, to, texture origin]; windows of each band count from its own bottom edge.
+    const push = exported ? 0.12 : 0, ground = part.lo == null ? LOOKS[style]?.base : null, cap = LOOKS[style]?.top;
+    const split = ground ? Math.min(top, base + ground.h) : bottom;
+    const crown = cap && top - cap.h > split + 2 ? top - cap.h : top;
+    const bands = [...(ground ? [[ground.style, bottom, split, base]] : []), [style, split, crown, ground ? split : base],
+      ...(crown < top ? [[cap.style, crown, top, crown]] : [])];
+    // Where a taller tier continues the same wall upward, there is no roof edge: no cornice band.
+    const plainBands = crown < top ? [...bands.slice(0, -1).map(b => b[2] === crown ? [b[0], b[1], top, b[3]] : b)] : bands;
+    const higherParts = mass || estimatedParts ? parts.filter(q => q.top > top + .5) : [], higher = higherParts.map(q => q.rs[0]);
+    // A lower-tier wall directly under a taller tier's wall (the tower rising straight from the street)
+    // wears the taller tier's look all the way down, as on the real building; no cornice in between.
+    // LiDAR tier outlines sit up to a few metres inside the base outline (cornices, 1 m cells), so the test is:
+    // a point 5 m inside the wall lies in the taller tier and that tier's wall is within 4.5 m of this one.
+    const riseStyle = (mx, my, dx, dy) => {
+      if (!tiers || !higherParts.length) return null;
+      const ix = mx - dy * 5, iy = my + dx * 5;
+      const q = higherParts.filter(q => insideRing(ix, iy, q.rs[0]) && ringDistance(mx, my, q.rs[0]) <= 4.5).sort((a, b) => b.top - a.top)[0];
+      return q ? tiers[Math.min(q.k, tiers.length - 1)] : null;
+    };
+    // Split long walls on tiered buildings so the part under a tower and the part under a wing get their own look.
+    const edgeRings = tiers && higherParts.length ? rs.map(r => densifyRing(r, 4)) : rs;
+    const recess = !exported && ground?.recess && split > base + 2 ? ground.recess : 0;
+    const apartment = !look && !exported && !mass && f.tags?.building === 'apartments' &&
+      GENERIC.has(style) && top - base >= 5 && !f.tags?.shop;
+    const entryEdge = apartment ? streetEntrance(edgeRings[0], roadSegs) : -1;
+    const powers = style === 'powers' && !mass && !exported && top - base > 15;
+    if (powers && lookKey(f) === 'osm-way-108360405') {
+      // The visible lantern sits along the Main frontage, not at the centroid.
+      // Estimated from NYS orthoimagery, offset inward for roof clearance.
+      const cx = -1385.5, cy = 354.5;
+      if (cx >= x0 && cx < x1 && cy >= y0 && cy < y1 && insideRing(cx, cy, rs[0]))
+        powersTower(cx, cy, top, item => relief.push(item));
+    }
+    const parapet = !powers && !LOW && !exported && f._downtown && top - base > 7;
+    // Rooftop equipment: air handlers, vents and stair or elevator bulkheads on bigger flat roofs (estimated).
+    if (parapet && rs[0] && insideRing((rs[0][0][0] + rs[0][1][0]) / 2, (rs[0][0][1] + rs[0][1][1]) / 2, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]])) {
+      const area = Math.abs(ringArea(rs[0])), rr = rng(hash(f.id + ':' + top.toFixed(1))), [bx0, by0, bx1, by1] = bbox(rs[0]);
+      const n = Math.min(6, Math.floor(area / 300));
+      for (let k = 0, tries = 0; k < n && tries < 40; tries++) {
+        const w = 1.6 + rr() * 3.4, dpt = 1.4 + rr() * 2.6, hgt = k === 0 && area > 900 ? 3.2 : .9 + rr() * 1.6;
+        const x = bx0 + rr() * (bx1 - bx0), y = by0 + rr() * (by1 - by0);
+        if (!insideRing(x, y, rs[0]) || ringDistance(x, y, rs[0]) < Math.max(w, dpt) * .6 + 1) continue;
+        units.push([x, y, top, w, dpt, hgt, rr() * Math.PI]); k++;
+      }
+    }
+    const walkRings = []; // a recessed lobby lets the player walk under the overhang, up to the inset glass
+    for (const r of edgeRings) {
+      let run = 0;
+      const inner = recess ? insetRing(r, recess) : null; walkRings.push(inner || r);
+      for (let i = 0; i < r.length; i++) {
+        const a0 = r[i], b0 = r[(i + 1) % r.length], L = Math.hypot(b0[0] - a0[0], b0[1] - a0[1]);
+        const mx = (a0[0] + b0[0]) / 2, my = (a0[1] + b0[1]) / 2;
+        if (L > 0.01 && mx >= x0 && mx < x1 && my >= y0 && my < y1) {
+          const ox = (b0[1] - a0[1]) / L * push, oy = -(b0[0] - a0[0]) / L * push;
+          const a = [a0[0] + ox, a0[1] + oy], b = [b0[0] + ox, b0[1] + oy];
+          const nrm = [(b[1] - a[1]) / L, 0, (b[0] - a[0]) / L];
+          const covered = higher.length && higher.some(h => insideRing(mx - (b0[1] - a0[1]) / L * .6, my + (b0[0] - a0[0]) / L * .6, h));
+          const rise = riseStyle(mx, my, (b0[0] - a0[0]) / L, (b0[1] - a0[1]) / L);
+          if(!covered && part.lo==null && paved.length && L>1) {
+            const start=inner?inner[i]:a, end=inner?inner[(i+1)%r.length]:b;
+            const n=Math.ceil(L/2), point=j=>start.map((v,k)=>v+(end[k]-v)*j/n);
+            for(let j=0;j<n;j++){
+              const [x,y]=point(j+.5);
+              if(paved.some(sf=>insideSurface(x-x0+.12*nrm[0],y-y0-.12*nrm[2],sf.rings)))
+                seam(point(j),point(j+1),nrm[0],-nrm[2],.32,.28,.52);
+            }
+          }
+          const lp = lpKey && part.lo == null && libertyWall(lpKey,a0,b0);
+          const textured = lp && libertyMaterials.has(lp.name);
+          const registration = sibley && sibleyWall(a,b);
+          // A continuous photo may span several painted storeys. Split only the fallback.
+          const edgeBands = textured && !recess ? [[style,bottom,top,base]] : powers ? powersBands(bottom, base, top) : rise ? plainBands.map(b => b[0] === style ? [rise, b[1], b[2], b[3]] : b) : covered ? plainBands : bands;
+          for (const [s, lo, hi, o, rows] of edgeBands) {
+            if (hi - lo < 0.01) continue;
+            const [bw, bh] = BAY[s];
+            // Fit only generated bays. Preserve authored wraps and photo registration.
+            const fit = powers || (GENERIC.has(s) && !look && !exported)
+              ? facadeLayout(L, hi - Math.max(lo, o), bw / TILE, bh / TILE, TILE, hash(f.id) + i) : null;
+            const per = GENERIC.has(s) ? TILE : 1;
+            const rbw = fit?.bay ?? bw / per, rbh = rows ? (hi - o) / rows : (fit?.storey ?? bh / per);
+            let u0 = fit?.u0 ?? run / bw, u1 = fit?.u1 ?? (run + L) / bw;
+            const origin = fit ? Math.max(lo, o) : o;
+            const repeatH = fit ? rbh * TILE : bh;
+            let v0 = (lo - origin) / repeatH, v1 = (hi - origin) / repeatH;
+            const [p, q] = recess && s === ground.style ? [inner[i], inner[(i + 1) % r.length]] : [a, b];
+            let wall = walls[s];
+            if (textured && s !== 'lobby') {
+              if (!libertyBatches.has(lp.name)) libertyBatches.set(lp.name,new Builder());
+              wall = libertyBatches.get(lp.name);
+              const start = recess ? split : base;
+              u0=lp.from; u1=lp.to;
+              v0=(lo-start)/(top-start); v1=(hi-start)/(top-start);
+            }
+            if (registration && (s === 'sibley_tower' || s === 'sibley_store')) {
+              const {side,start,end,bays} = registration;
+              const towerFace = side === 'east' || side === 'south';
+              const low = base + 4.2, high = (towerFace ? base + height : top) - 1.6;
+              if (high > low && (towerFace || part.lo == null)) {
+                if (sibleyMaterials.has(side)) {
+                  if (!sibleyBatches.has(side)) sibleyBatches.set(side,new Builder());
+                  wall = sibleyBatches.get(side);
+                  u0 = start * (towerFace ? 1 : bays); u1 = end * (towerFace ? 1 : bays);
+                  v0 = (lo-low)/(high-low); v1 = (hi-low)/(high-low);
+                }
+                const dx=(b[0]-a[0])/L, dy=(b[1]-a[1])/L;
+                const trim = (pos,z,w,h,dep,color) => addBox(a[0],a[1],dx,dy,dy,-dx,pos,z,w,h,dep,color);
+                for (let j=Math.ceil(start*bays-.00001);j<end*bays-.00001;j++) {
+                  trim((j/bays-start)*L/(end-start),(lo+hi)/2,.23,hi-lo,.14,towerFace?0x84472e:0xa37d63);
+                }
+                if (Math.abs(hi-high)<.1) {
+                  trim(L/2,hi,L,.18,.42,0x594639);
+                  trim(L/2,hi+.18,L,.18,.57,0xb79474);
+                }
+                if (Math.abs(lo-low)<.1) trim(L/2,lo,L,.24,.33,0xd3c8b9);
+              }
+            }
+            if (mappedPaint && GENERIC.has(s)) {
+              if (!painted.has(s)) painted.set(s, new Builder());
+              wall = painted.get(s);
+            }
+            wall.datum=[base,top];
+            if (!(textured && wall===libertyBatches.get(lp.name) &&
+                recessedPhoto(lp.name,wall,p,q,lo,hi,u0,u1,v0,v1,nrm))) {
+              wall.tri(V(p[0], p[1], lo), V(q[0], q[1], lo), V(q[0], q[1], hi), nrm, [u0, v0], [u1, v0], [u1, v1], col);
+              wall.tri(V(p[0], p[1], lo), V(q[0], q[1], hi), V(p[0], p[1], hi), nrm, [u0, v0], [u1, v1], [u0, v1], col);
+            }
+            if (powers && L > 1) {
+              const dx = (b[0] - a[0]) / L, dy = (b[1] - a[1]) / L;
+              const part = (pos,z,w,h,depth,color) => addBox(a[0],a[1],dx,dy,dy,-dx,pos,z,w,h,depth,color);
+              for (let row = 1; row <= rows; row++) {
+                const z = o + row * rbh, major = row === rows;
+                part(L / 2,z - .12,L + .24,.15,major ? .42 : .17,0x736a5c);
+                part(L / 2,z,L + .34,.12,major ? .56 : .24,0xc6bba6);
+                for (let j = 0; j < fit.columns; j++) {
+                  const c = (j + .5) * rbw;
+                  if (rows === 1) part(j * rbw + .13,z - rbh / 2,.24,rbh,.26,0x948c7f);
+                  else {
+                    part(c,z - .88 * rbh,rbw * (rows === 5 ? .61 : .82),.11,.18,0xc1b6a2);
+                    if (major) part(j * rbw + .14,z - .29,.22,.36,.33,0x998a75);
+                  }
+                }
+              }
+            }
+            const rects = !textured && !powers && !LOW && d.data && fit?.columns !== 0 && !exported && !covered && L > 2.5 && hi - lo > rbh * .9 ? windowRects(s) : [];
+            if (rects.length && rects.length <= 48) {
+              const dx = (b[0] - a[0]) / L, dy = (b[1] - a[1]) / L, ox = dy, oy = -dx, trim = TRIM[s] ?? 0xdcd3c2;
+              const f0 = Math.ceil((lo - origin) / rbh - .001), f1 = Math.floor((hi - origin) / rbh + .001);
+              const firstBay = fit ? 0 : Math.ceil(run / rbw - .001) * rbw - run; // wall-relative start of the first whole bay
+              for (let fl = f0; fl < f1 && fl < f0 + 40; fl++) {
+                const base0 = origin + fl * rbh;
+                for (let t = firstBay; t + rbw <= L + .01; t += rbw) for (const [rx0, ry0, rx1, ry1] of rects) {
+                  const zTop = (1 - ry0) * rbh, zBot = (1 - ry1) * rbh, wl = (rx1 - rx0) * rbw, c0 = t + (rx0 + rx1) / 2 * rbw;
+                  if (apartment && i === entryEdge && r === edgeRings[0] && fl === 0 &&
+                      Math.round(t / rbw) === Math.floor((fit.columns - 1) / 2)) continue;
+                  if (wl < .35 || zTop - zBot < .5) continue;
+                  addBox(a[0], a[1], dx, dy, ox, oy, c0, base0 + zBot - .05, wl + .22, .09, .16, trim);           // sill
+                  addBox(a[0], a[1], dx, dy, ox, oy, c0, base0 + zTop + .07, wl + .18, .16, .09, trim);           // lintel
+                  addBox(a[0], a[1], dx, dy, ox, oy, c0 - wl / 2 - .03, base0 + (zTop + zBot) / 2, .07, zTop - zBot, .07, trim); // frames
+                  addBox(a[0], a[1], dx, dy, ox, oy, c0 + wl / 2 + .03, base0 + (zTop + zBot) / 2, .07, zTop - zBot, .07, trim);
+                }
+              }
+              if (part.lo == null && lo <= base + .5 && hi > base + 5) addBox(a[0], a[1], dx, dy, ox, oy, L / 2, o + Math.max(1, f0) * rbh, L + .1, .24, .14, trim); // band over the shop floor
+              if (!apartment && Math.abs(hi - top) < .05 && top - base > 6) { // cornice at the roofline, two steps
+                addBox(a[0], a[1], dx, dy, ox, oy, L / 2, top - .3, L + .5, .42, .5, trim);
+                addBox(a[0], a[1], dx, dy, ox, oy, L / 2, top - .75, L + .25, .22, .28, trim);
+              }
+            }
+          }
+          if (apartment && !covered && r === edgeRings[0]) {
+            const dx = (b[0] - a[0]) / L, dy = (b[1] - a[1]) / L;
+            const block = (t, z, w, h, depth, color, offset = 0) =>
+              addBox(a[0] + dy * offset, a[1] - dx * offset, dx, dy, dy, -dx, t, z, w, h, depth, color);
+            const stone = 0xc1af92, bronze = 0x393530, trim = 0x81705e;
+            block(L / 2, base - .25, L, 1.4, .095, trim);
+            block(L / 2, base + .48, L, .095, .15, stone);
+            block(L / 2, top - .21, L + .14, .26, .24, trim);
+            block(L / 2, top - .04, L + .22, .11, .35, stone);
+            if (i === entryEdge) {
+              // Centre on a whole bay, including on even-bay frontages.
+              const count = Math.max(1, Math.round(L / (BAY[style][0] / TILE)));
+              const t = (Math.floor((count - 1) / 2) + .5) * L / count;
+              const z = Math.max(base, meshHeight(a[0] + dx * t, a[1] + dy * t));
+              frontWalk(a[0] + dx * t, a[1] + dy * t, dy, -dx);
+              block(t, z + 1.46, 2.46, 3.05, .19, bronze);
+              block(t, z + .055, 2.75, .15, .82, trim);
+              block(t, z + 2.92, 3.03, .16, 1.28, bronze);
+              block(t, z + 3.03, 3.14, .09, 1.36, stone);
+              block(t, z + 2.58, 1.95, .34, .045, 0x668087, .19);
+              for (const side of [-1, 1]) {
+                block(t + side * 1.15, z + 1.48, .27, 2.91, .34, stone);
+                block(t + side * .49, z + 1.28, .94, 2.26, .04, 0x59392b, .19);
+                block(t + side * .49, z + 1.58, .72, 1.38, .04, 0x304851, .23);
+                block(t + side * .49, z + 1.63, .74, .038, .032, bronze, .27);
+                block(t + side * .115, z + 1.22, .05, .42, .075, 0xcfac62, .27);
+              }
+            }
+          }
+          if (lp && top>base+6) {
+            const dx=(b[0]-a[0])/L, dy=(b[1]-a[1])/L;
+            const trim=(pos,z,w,h,depth,color)=>addBox(a[0],a[1],dx,dy,dy,-dx,pos,z,w,h,depth,color);
+            if (lp.name==='triangle' || lp.name==='point') {
+              const H=top-base;
+              trim(L/2,base+.415*H,L+.08,.31,.32,0xb6a086);
+              trim(L/2,top-.43,L+.23,.25,.48,0x46382e);
+              trim(L/2,top-.12,L+.35,.19,.63,0x826851);
+              for(let k=.24;k<L;k+=.48)trim(k,top-.55,.19,.18,.34,0x94755a);
+              const bays=Math.round(lp.to-lp.from);
+              for(let j=0;j<bays;j++){
+                trim((j+.5)*L/bays,base+.205*H,L/bays-.12,.13,.14,0xa48c72);
+                trim(j*L/bays+.16,base+.207*H,.32,.414*H,.17,0xa38d72);
+              }
+            } else if (lp.name==='end' || lp.name==='pier') {
+              trim(L/2,split,L,.28,.28,0x493e43);
+            } else {
+              trim(L/2,top-.18,L+.16,.23,.41,0xddd1be);
+              if (lp.name==='door') {
+                for (const side of [.12,.88])trim(L*side,base+(top-base)*.27,.32,(top-base)*.54,.35,0xc2aa8c);
+                trim(L/2,base+(top-base)*.53,L*.85,.2,.64,0x493931);
+              }
+            }
+          }
+          if (dress && !textured && !powers && !apartment && !exported && !/^(sibley|temple|brewery|lobby)/.test(look || '') && part.lo == null && !recess && L > 4.5) {
+            const ox2 = (b0[1] - a0[1]) / L, oy2 = -(b0[0] - a0[0]) / L, g0 = Math.max(base, groundAt(mx, my));
+            if (nearStreet(mx + ox2 * 3, my + oy2 * 3)) {
+              const glassy = /glass|lobby/.test(style), brickish = /brick/.test(style);
+              if (!glassy && top - base < 60) dress.storefront(a0, b0, g0, f.id + ':' + i);
+              if ((brickish || /stone/.test(style)) && top - base > 8 && top - base < 45 && (escapes.get(f.id) || 0) < 2 && L > 7 && (hash(f.id + ':' + i) % 3 !== 0)) { escapes.set(f.id, (escapes.get(f.id) || 0) + 1); dress.fireEscape(a0, b0, g0, top, f.id + ':' + i); }
+            }
+          }
+          if (parapet && !covered) { // a low wall around the flat roof
+            const nx = nrm[0], ny = -nrm[2], ia = [a[0] - nx * .3, a[1] - ny * .3], ib = [b[0] - nx * .3, b[1] - ny * .3], t1 = top + .95, up = [0, 1, 0], z = [0, 0];
+            parapets.tri(V(a[0], a[1], top - .05), V(b[0], b[1], top - .05), V(b[0], b[1], t1), nrm, z, z, z, col);
+            parapets.tri(V(a[0], a[1], top - .05), V(b[0], b[1], t1), V(a[0], a[1], t1), nrm, z, z, z, col);
+            const inn = [-nrm[0], 0, -nrm[2]];
+            parapets.tri(V(ib[0], ib[1], top), V(ia[0], ia[1], top), V(ia[0], ia[1], t1), inn, z, z, z, col);
+            parapets.tri(V(ib[0], ib[1], top), V(ia[0], ia[1], t1), V(ib[0], ib[1], t1), inn, z, z, z, col);
+            parapets.tri(V(a[0], a[1], t1), V(b[0], b[1], t1), V(ib[0], ib[1], t1), up, z, z, z, col);
+            parapets.tri(V(a[0], a[1], t1), V(ib[0], ib[1], t1), V(ia[0], ia[1], t1), up, z, z, z, col);
+          }
+          if (recess) { // ceiling under the overhang, a fascia at its edge, paving and columns at the old wall line
+            const ia = inner[i], ib = inner[(i + 1) % r.length], down = [0, -1, 0], up = [0, 1, 0], z = [0, 0];
+            soffits.tri(V(a[0], a[1], split), V(ib[0], ib[1], split), V(b[0], b[1], split), down, z, z, z);
+            soffits.tri(V(a[0], a[1], split), V(ia[0], ia[1], split), V(ib[0], ib[1], split), down, z, z, z);
+            soffits.tri(V(a[0], a[1], split - .45), V(b[0], b[1], split - .45), V(b[0], b[1], split), nrm, z, z, z);
+            soffits.tri(V(a[0], a[1], split - .45), V(b[0], b[1], split), V(a[0], a[1], split), nrm, z, z, z);
+            const fl = pt => V(pt[0], pt[1], groundAt(pt[0], pt[1]) + .06), uv = pt => pt.map(v => v / 4);
+            lobbyFloors.tri(fl(a), fl(b), fl(ib), up, uv(a), uv(b), uv(ib)); lobbyFloors.tri(fl(a), fl(ib), fl(ia), up, uv(a), uv(ib), uv(ia));
+            const every = ground.columns || 7.2, angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
+            for (let t = Math.ceil(run / every) * every; t < run + L; t += every) {
+              const f0 = (t - run) / L; if (f0 * L < .8 || (1 - f0) * L < .8) continue;
+              const k = .6 / (2 * recess); // centre the column 0.6 m inside the old wall line
+              const cx = a[0] + (b[0] - a[0]) * f0 + (ia[0] - a[0] + ib[0] - b[0]) * k, cy = a[1] + (b[1] - a[1]) * f0 + (ia[1] - a[1] + ib[1] - b[1]) * k;
+              columns.push([cx, cy, angle, split, ground.pier || null, ground.pierShape || null]);
+              const sq = [[cx - .4, cy - .4], [cx + .4, cy - .4], [cx + .4, cy + .4], [cx - .4, cy + .4]];
+              colliders.push({f, rings: [sq], box: bbox(sq), top: split, base});
+            }
+          }
+        }
+        run += L;
+      }
+    }
+    const clipped = rs.map(r => clipRing(r, x0, y0, x1, y1)).filter(r => r.length >= 3);
+    if (clipped.length && ringArea(clipped[0]) > 0.05) {
+      const tone = !exported && (taggedRoof(f) || (!photo && f.roof_swatch));
+      if (tone) fillPolygon(swatchRoofs, clipped, top, uvOf, new THREE.Color(tone));
+      else fillPolygon(roofs, clipped, top + (exported ? 0.08 : 0), uvOf);
+    }
+    colliders.push({f, rings: walkRings, box: bbox(rs[0]), top, base});
+    }
+  }
+  if (kitHouses.length) {
+    // Front = toward the nearest street; block = that street's name and side, which sets the style family.
+    const segs = features.filter(f => f.kind === 'road' && !['footway', 'path', 'steps', 'cycleway', 'track', 'pedestrian', 'motorway', 'motorway_link'].includes(f.tags?.highway))
+      .flatMap(f => f.points.slice(1).map((p, i) => [f.points[i], p, f.tags?.name || f.id]));
+    const near = (x, y) => { let best = null; for (const [[ax, ay], [bx, by], name] of segs) { const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)), px = ax + dx * t, py = ay + dy * t, dd = Math.hypot(px - x, py - y); if (!best || dd < best.d) best = {d: dd, px, py, name, side: Math.sign(dx * (y - ay) - dy * (x - ax))}; } return best; };
+    // Aerial photo sampler for roof colours (the chunk's own photo; north at the top of the image).
+    let sample = null;
+    const img = d.texture?.image;
+    if (img && img.width) {
+      try {
+        const c = document.createElement('canvas'); c.width = c.height = 256; const g2 = c.getContext('2d', {willReadFrequently: true}); g2.drawImage(img, 0, 0, 256, 256);
+        const px = g2.getImageData(0, 0, 256, 256).data;
+        sample = (x, y) => { const u = (x - x0) / (x1 - x0), v = 1 - (y - y0) / (y1 - y0); if (u < 0 || u >= 1 || v < 0 || v >= 1) return null; const k = ((v * 256 | 0) * 256 + (u * 256 | 0)) * 4; return [px[k], px[k + 1], px[k + 2]]; };
+      } catch { sample = null; }
+    }
+    const blocks = new Map();
+    for (const h of kitHouses) {
+      const n = near(h.cx, h.cy);
+      h.front = n && n.d < 45 ? [(n.px - h.cx) / (n.d || 1), (n.py - h.cy) / (n.d || 1)] : null;
+      h.key = n && n.d < 60 ? `${n.name}|${n.side}` : 'none:' + h.f.id;
+      h.garage = ['garage', 'garages', 'shed', 'carport'].includes(h.f.tags?.building) || Math.abs(ringArea(h.ring)) < 42;
+      h.storeys = storeysFor(h.height, Math.abs(ringArea(h.ring))); h.area = Math.abs(ringArea(h.ring));
+      if (!h.garage) { if (!blocks.has(h.key)) blocks.set(h.key, []); blocks.get(h.key).push(h); }
+    }
+    const plans = [];
+    for (const h of kitHouses) {
+      const family = h.garage ? 'garage' : blockFamily(blocks.get(h.key) || [h]);
+      const roofTag = taggedRoof(h.f);
+      const sampled = !roofTag && sample ? roofColourFrom(h.ring, sample) : null;
+      const plan = planHouse({id: h.f.id, ring: h.ring, base: h.base, height: h.height, front: h.front, family, key: h.key,
+        roofColour: roofTag || sampled || h.f.roof_swatch, garage: h.garage,
+        roofSource: roofTag ? 'OSM roof:colour' : sampled ? 'aerial photo sample' : h.f.roof_swatch ? 'NYS aerial estimate' : null,
+        wallColour: wallColour(h.f), wallMaterial: mappedWall(h.f.tags), roofShape: h.f.tags?.['roof:shape']});
+      if (plan?.frontEdge && !plan.garage) {
+        const e = plan.frontEdge;
+        frontWalk((e.ax + e.bx) / 2, (e.ay + e.by) / 2, e.nx, e.ny);
+      }
+      if (plan) { plans.push(plan); h.f._house = plan.evidence; }
+    }
+    const kit = buildHouses(plans, {V, ground: (x, y) => meshHeight(x, y), low: LOW});
+    group.add(kit.group); disposables.push(...kit.disposables);
+    const byId = new Map(kitHouses.map(h => [h.f.id, h.f]));
+    for (const p of plans) colliders.push({f: byId.get(p.id), rings: [p.ring], box: bbox(p.ring), top: p.eave + p.rise, base: p.base});
+  }
+  for (const [style, batch] of painted) add(batch.geometry(), paintedWall(style), !LOW, true);
+  for (const [name,batch] of glassBatches) add(batch.geometry(),libertyGlass.get(name),false,true);
+  for (const [name,batch] of libertyBatches) add(batch.geometry(),libertyMaterials.get(name),!LOW,true);
+  for (const [side,batch] of sibleyBatches) add(batch.geometry(),sibleyMaterials.get(side),!LOW,true);
+  add(swatchRoofs.geometry(), ROOF_SWATCH, true, true);
+  for (const s of STYLES) add(walls[s].geometry(), FACADE[s], !LOW, true);
+  add(soffits.geometry(), SOFFIT, true, true); add(lobbyFloors.geometry(), LOBBY_FLOOR, false, true);
+  add(parapets.geometry(), PARAPET, !LOW, true);
+  const contactGeo=contacts.geometry();
+  if(contactGeo){
+    contactGeo.setAttribute('color',new THREE.Float32BufferAttribute(contacts.alpha,4));
+    add(contactGeo,contactMat,false,false);
+  }
+  add(joints.geometry(),jointMat,false,true);
+  add(gardenWalks.geometry(), WALK, false, true);
+  dress?.build(group, disposables);
+  if (relief?.length) {
+    const box = new THREE.BoxGeometry(1, 1, 1), mesh = new THREE.InstancedMesh(box, RELIEF, relief.length), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sc = new THREE.Vector3(), ps = new THREE.Vector3(), cc = new THREE.Color();
+    relief.forEach((r, i) => { m4.compose(ps.set(r.x, r.z, -r.y), q4.setFromAxisAngle(up, r.rot), sc.set(r.w, r.h, r.dep)); mesh.setMatrixAt(i, m4); mesh.setColorAt(i, cc.set(r.color)); });
+    mesh.castShadow = true; mesh.receiveShadow = true; mesh.computeBoundingSphere(); group.add(mesh); disposables.push(box);
+  }
+  if (units.length) {
+    const mesh = new THREE.InstancedMesh(rooftopGeo, ROOFTOP, units.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), upv = new THREE.Vector3(0, 1, 0);
+    units.forEach(([x, y, top, w, dpt, hgt, ang], i) => { m.compose(new THREE.Vector3(x, top, -y), q.setFromAxisAngle(upv, ang), new THREE.Vector3(w, hgt, dpt)); mesh.setMatrixAt(i, m); });
+    mesh.castShadow = true; mesh.receiveShadow = true; mesh.computeBoundingSphere(); group.add(mesh);
+  }
+  // Columns / stone piers in front of recessed ground floors, one instanced mesh per pier colour and shape.
+  const columnSets = new Map();
+  for (const c of columns) { const k = (c[4] || '') + '|' + (c[5] || ''); if (!columnSets.has(k)) columnSets.set(k, []); columnSets.get(k).push(c); }
+  for (const [k, list] of columnSets) {
+    const [color, shape] = k.split('|'), geo = shape === 'box' ? pierGeo : columnGeo, material = color ? pierMaterial(color) : COLUMN;
+    const mesh = new THREE.InstancedMesh(geo, material, list.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    list.forEach(([x, y, angle, top], i) => {
+      const g = groundAt(x, y) - .3, h = top - g;
+      m.compose(new THREE.Vector3(x, g, -y), q.setFromAxisAngle(up, angle), new THREE.Vector3(1, h, 1)); mesh.setMatrixAt(i, m);
+    });
+    mesh.castShadow = !LOW; mesh.receiveShadow = true; mesh.computeBoundingSphere(); group.add(mesh);
+  }
+  add(roofs.geometry(), photo || ROOF_PLAIN, true, true);
+  // Trees from LiDAR canopy (positions approximate, species unknown).
+  // LiDAR "trees" standing in the river or on a bridge deck are spray, rapids or steel, not trees.
+  const trees = QUALITY.trees ? (d.data?.trees || []).filter(([x, y, h]) => { if (Water.waterAt(x, y)) return false; const deck = Water.nearDeck(x, y); return deck === null || groundAt(x, y) + h < deck - 6; }) : [];
+  if (trees.length && !LOW) {
+    plantTrees(trees, group, {groundAt, woodMat: TRUNK, leafMat: CROWN, seed: hash(id) % 4, shadows: true}); // 3D trees (tree3d.js)
+    leafLitter(trees, group, {groundAt: (x, y) => walkGroundAt(x, y, groundAt(x, y) + 1) + .015, material: LITTER, seed: hash(id)});
+  } else if (trees.length) {
+    const cards = QUALITY.treeCards || (QUALITY.treeDetail ? 26 : 15);
+    const crowns = new THREE.InstancedMesh(crownGeo, CROWN, trees.length * cards), trunks = new THREE.InstancedMesh(trunkGeo, TRUNK, trees.length * 4);
+    const axis = new THREE.Vector3(0, 1, 0), limb = new THREE.Vector3();
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
+    trees.forEach(([x, y, h, r], i) => {
+      const g = groundAt(x, y), crownH = Math.max(2, h * 0.55), rr = rng(hash(id + i));
+      const euler = new THREE.Euler();
+      for(let j=0;j<cards;j++){
+        const angle=j*2.39996, vertical=(j+.5)/cards*2-1, radial=Math.sqrt(1-vertical*vertical);
+        const offset=r*.37*radial;
+        p.set(x+Math.cos(angle)*offset,g+h-crownH*.5+vertical*crownH*.35,-y+Math.sin(angle)*offset);
+        euler.set((rr()-.5)*1.8,angle,(rr()-.5)*.8);
+        q.setFromEuler(euler);s.set(r*.73,crownH*.40,1);
+        m.compose(p,q,s); crowns.setMatrixAt(i*cards+j,m);
+        c.setHSL(.20+rr()*.06,.12+rr()*.14,.65+rr()*.32); crowns.setColorAt(i*cards+j,c);
+      }
+      const girth = Math.min(1.55, Math.max(.55, r * .29));
+      p.set(x, g, -y); q.identity(); s.set(girth, h - crownH * .44, girth);
+      m.compose(p, q, s); trunks.setMatrixAt(i * 4, m);
+      // The three forks share the trunk geometry, material and draw call.
+      for (let j = 0; j < 3; j++) {
+        const angle = j * 2.094 + i * 1.7;
+        p.set(x, g + h * (.37 + .07 * j), -y);
+        limb.set(Math.cos(angle) * r * .62, h * .25, Math.sin(angle) * r * .62);
+        s.set(girth * .4, limb.length(), girth * .4);
+        q.setFromUnitVectors(axis, limb.normalize());
+        trunks.setMatrixAt(i * 4 + 1 + j, m.compose(p, q, s));
+      }
+    });
+    crowns.castShadow = trunks.castShadow = true; crowns.receiveShadow = true;
+    crowns.computeBoundingSphere(); trunks.computeBoundingSphere();
+    group.add(crowns, trunks);
+  }
+  // Exported meshes are merged per chunk: drop the triangles of buildings redrawn from LiDAR tiers.
+  const massed = features.filter(f => f.kind === 'building' && exportedIds.has(f.id) && (massingFor(f) || RECON.ids.has(f.id))).map(f => {
+    const r = rings(f)[0], [a, b, c, e] = bbox(r); return {r, box: [a - 1, b - 1, c + 1, e + 1]}; });
+  const keepTri = (x, y) => !massed.some(({r, box}) => x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3] &&
+    (insideRing(x, y, r) || r.some((p, i) => { const q = r[(i + 1) % r.length]; return segmentDistance(x, y, p, q) < 1.0; })));
+  for (const batch of d.game?.materials || []) {
+    const read = s => { const bytes = Uint8Array.from(atob(s), c=>c.charCodeAt(0)); return new Float32Array(bytes.buffer); };
+    const geometry = new THREE.BufferGeometry();
+    let positions = read(batch.positions), uvs = read(batch.uv);
+    if (massed.length) {
+      const P = [], U = [];
+      for (let t = 0; t + 9 <= positions.length; t += 9) {
+        const cx = x0 + (positions[t] + positions[t + 3] + positions[t + 6]) / 3, cy = y0 - (positions[t + 2] + positions[t + 5] + positions[t + 8]) / 3;
+        if (keepTri(cx, cy)) { for (let k = 0; k < 9; k++) P.push(positions[t + k]); for (let k = 0; k < 6; k++) U.push(uvs[t / 9 * 6 + k]); }
+      }
+      positions = new Float32Array(P); uvs = new Float32Array(U);
+      if (!positions.length) continue;
+    }
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions,3));
+    geometry.setAttribute('uv', new THREE.BufferAttribute(uvs,2));
+    geometry.computeVertexNormals();
+    const style = batch.name.replace('M_ROC_Facade_','');
+    const mat = batch.photo ? new THREE.MeshStandardMaterial({map:batch.photo,roughness:.85}) : FACADE[style] ? FACADE[style].clone() : batch.name.includes('Glazing') ? glassMaterial : batch.name.includes('Trim') ? trimMaterial : ROOF_PLAIN;
+    if (batch.photo) disposables.push(batch.photo,mat);
+    else if (FACADE[style]) disposables.push(mat);
+    if (FACADE[style]) mat.vertexColors=false;
+    const mesh = add(geometry,mat);
+    mesh.position.set(x0,0,-y0);
+  }
+  for(const f of (d.reviewed||[]).filter(Boolean)){
+    const [ax,ay,bx,by]=f.wall, dx=bx-ax,dy=by-ay,L=Math.hypot(dx,dy);
+    // Optional region [from, to along the wall from its first corner (m), bottom, top above base (m)]:
+    // a photo that covers only part of a wall (rectified video/photo patch) sits exactly there.
+    const [s0,s1,z0,z1]=Array.isArray(f.region)?f.region:[0,L,0,f.top-f.base], w=s1-s0, height=z1-z0, off=f.offset??.36;
+    if(L<.1||w<.1||height<.1){f.texture.dispose();continue;}
+    const mat=new THREE.MeshStandardMaterial({map:f.texture,roughness:.85,side:THREE.DoubleSide});
+    const mesh=add(new THREE.PlaneGeometry(w,height),mat,!!f.region,true);
+    const sm=(s0+s1)/2/L;
+    mesh.position.set(x0+ax+dx*sm+dy/L*off,f.base+(z0+z1)/2,-(y0+ay+dy*sm-dx/L*off));
+    mesh.rotation.y=Math.atan2(dy,dx);
+    disposables.push(mat,f.texture);
+  }
+  scene.add(group);
+  renderer.shadowMap.needsUpdate = true;
+  coatScene(group,LOW,true);
+  return {group, colliders, disposables, detail: !!d.data, photo: !!d.texture, exported: exportedIds.size, scans:d.game?.scans?.length||0, reviewed:(d.reviewed||[]).filter(Boolean).length, handMatched};
+}
+
+function fillPolygon(builder, rs, h, uvOf, color) {
+  const contour = rs[0].map(p => new THREE.Vector2(p[0], p[1])), holes = rs.slice(1).map(r => r.map(p => new THREE.Vector2(p[0], p[1])));
+  let faces; try { faces = THREE.ShapeUtils.triangulateShape(contour, holes); } catch { return; }
+  const all = [...contour, ...holes.flat()], up = [0, 1, 0];
+  for (let [a, b, c] of faces) {
+    const A = all[a], B = all[b], C = all[c];
+    if ((B.x - A.x) * (C.y - A.y) - (C.x - A.x) * (B.y - A.y) < 0) [b, c] = [c, b]; // counter-clockwise in map view faces up
+    const P = [all[a], all[b], all[c]];
+    builder.tri(V(P[0].x, P[0].y, h), V(P[1].x, P[1].y, h), V(P[2].x, P[2].y, h), up, uvOf(P[0].x, P[0].y), uvOf(P[1].x, P[1].y), uvOf(P[2].x, P[2].y), color);
+  }
+}
+function bbox(r) { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (const [x, y] of r) { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); } return [a, b, c, d]; }
+function disposeChunk(id) {
+  const c = chunks.get(id); if (!c) return;
+  if (c.group) { scene.remove(c.group); c.group.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); for (const d of c.disposables) d.dispose(); }
+  terrains.delete(id); chunks.delete(id); Water.unregister(id); detachRelief(id);
+  renderer.shadowMap.needsUpdate = true;
+}
+
+let building = 0;
+function syncChunks() {
+  if (!stream) return;
+  for (const id of [...chunks.keys()]) if (!stream.cache.has(id)) disposeChunk(id);
+  for (const [id, data] of stream.cache) {
+    if (chunks.has(id) || building >= 2) continue;
+    const request = {pending: true};
+    chunks.set(id, request);
+    building++;
+    detailFor(id).then(d => {
+      if (chunks.get(id) !== request || stream.cache.get(id) !== data) {
+        if (chunks.get(id) === request) chunks.delete(id);
+        d.texture?.dispose();
+        for (const f of d.reviewed || []) f?.texture?.dispose();
+        for (const batch of d.game?.materials || []) batch.photo?.dispose();
+        return;
+      }
+      const built = buildChunk(id, data.features, d, data.streets);
+      chunks.set(id, built);
+      if (d.defects && built.group) built.defects = buildDefects(built.group, d.defects, (x, y) => walkGroundAt(x, y), V, built.disposables);
+      if (d.relief) attachRelief(renderer, id, d.relief, other => { const [s, x, y] = other.split(':').map(Number); return Math.hypot((x + .5) * s - me.x, (y + .5) * s - me.y); });
+      placeProps();
+    }).catch(e => {
+      console.error(e);
+      if (chunks.get(id) === request) chunks.delete(id);
+    }).finally(() => { building--; });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Character
+
+// Connor (connor.js): jointed rig with original procedural animation.
+// Connor starts on the procedural rig (connor.js) and switches to the skinned, clip-animated humanoid
+// (humanoid.js) as soon as it has loaded; both share one holder so positioning code does not change.
+function makeCharacter() { const holder = new THREE.Group(), rig = makeHuman(CONNOR, {shadows: true, detail: !LOW}); holder.name = CONNOR.name; holder.add(rig.root); scene.add(holder); return {root: holder, rig}; }
+const hero = makeCharacter(); let heroAnim = new Animator(hero.rig);
+function upgradeHero() {
+  if (!humanoidReady()) return;
+  const s = makeSkinned(CONNOR, {height: 1.78, shadows: !LOW});
+  hero.root.remove(hero.rig.root); hero.root.add(s.root); hero.rig = s; heroAnim = new ClipAnimator(s, {seed: 1});
+}
+const me = Object.assign(createMover(), {phase: 0, ready: false, crouchOn: false, health: 100, armor: 0});
+const RADIUS = 0.35;
+
+function colliderHit(x, y, z) {
+  if (SHARED?.hit(x, y, z)) return true;
+  for (const c of chunks.values()) {
+    if (!c.colliders) continue;
+    for (const b of c.colliders) {
+      const [a, bb, cc, d] = b.box;
+      if (x < a - RADIUS || x > cc + RADIUS || y < bb - RADIUS || y > d + RADIUS || z > b.top - 0.2) continue;
+      for (let k = 0; k < 9; k++) {
+        const px = k ? x + Math.cos(k * Math.PI / 4) * RADIUS : x, py = k ? y + Math.sin(k * Math.PI / 4) * RADIUS : y;
+        if (insideRing(px, py, b.rings[0]) && !b.rings.slice(1).some(r => insideRing(px, py, r))) return true;
+      }
+    }
+  }
+  return false;
+}
+function ringDistance(x, y, p) {
+  let best = Infinity;
+  for (let i = 0; i < p.length; i++) {
+    const a = p[i], b = p[(i + 1) % p.length], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L2));
+    best = Math.min(best, Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy));
+  }
+  return best;
+}
+function densifyRing(r, step) {
+  return r.flatMap((p, i) => { const q = r[(i + 1) % r.length], n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / step));
+    return Array.from({length: n}, (_, k) => [p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n]); });
+}
+function insideRing(x, y, p) { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[i], b = p[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
+function loaded(x, y) { const s = world.size; const c = chunks.get(`${s}:${Math.floor(x / s)}:${Math.floor(y / s)}`); return !!c?.group; }
+
+// ---------------------------------------------------------------------------
+// Input: keyboard + mouse (pointer lock) + standard gamepad via ROCControls
+
+const keys = new Set(), tapped = new Set(); // held keys; keys pressed since the last update
+const gps=new window.GPS(()=>me.ready?me:null,()=>world,()=>{keys.clear();if(document.pointerLockElement)document.exitPointerLock?.();});
+$('open-map').onclick=e=>{e.preventDefault();gps.toggle();};
+addEventListener('keydown', e => { const k = e.key.toLowerCase(); if((k==='m'&&!e.repeat&&e.target?.tagName!=='INPUT')||(k==='escape'&&gps.opened)){e.preventDefault();gps.toggle();return;}if(gps.opened)return; if (['w', 'a', 's', 'd', ' ', 'shift', 'alt', 'x', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); if (!e.repeat) tapped.add(k); keys.add(k); } if (k === 'control' && !e.repeat) me.crouchOn = !me.crouchOn; if (k === 'v' && !e.repeat && !e.ctrlKey) { const m = rig.cycle(); toast('Camera: ' + {near: 'close', mid: 'standard', far: 'far', first: 'first person'}[m]); try { localStorage.setItem('roc.camera.v1', m); } catch {} } if (k === 'r' && !e.repeat) respawn(); if (k === 'h' && !e.repeat && !OW?.driving) $('help').hidden = !$('help').hidden; });
+addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+addEventListener('blur', () => keys.clear());
+const cam = {yaw: Math.PI, pitch: 0.28, dist: 7, sens: 1, invertY: false, aimHeld: false};
+const rig = new CameraRig(cam, {camera: localStorage.getItem('roc.camera.v1') || 'mid'});
+canvas.addEventListener('click', () => { if (document.pointerLockElement !== canvas) canvas.requestPointerLock?.(); });
+addEventListener('mousemove', e => { if (document.pointerLockElement === canvas) { const k = cam.sens * (cam.aimHeld ? .6 : 1); cam.yaw -= e.movementX * 0.0028 * k; cam.pitch = Math.max(-0.6, Math.min(1.35, cam.pitch + e.movementY * 0.0024 * k * (cam.invertY ? -1 : 1))); rig.touched(performance.now()); } });
+canvas.addEventListener('wheel', e => { e.preventDefault(); rig.wheel(e.deltaY); }, {passive: false});
+addEventListener('mousedown', e => { if (e.button === 2) cam.aimHeld = true; });
+addEventListener('mouseup', e => { if (e.button === 2) cam.aimHeld = false; });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+const input = ROCControls ? new ROCControls.Input(window.localStorage) : null;
+
+function walkGroundAt(x,y,z=Infinity){
+  const deck=Water.deckAt(x,y,z);
+  const h=deck===null?groundAt(x,y):Math.max(groundAt(x,y),deck);
+  if(deck!==null&&deck>groundAt(x,y)+.5)return deck;
+  if(!stream||!world)return h;
+  const size=world.size,cx=Math.floor(x/size),cy=Math.floor(y/size);
+  const local=[x-cx*size,y-cy*size];
+  const surfaces=stream.cache.get(`${size}:${cx}:${cy}`)?.streets||[];
+  let lift=0,hole=false;
+  for(const surface of surfaces){
+    if(!['sidewalk','road','parking'].includes(surface.kind))continue;
+    const [outer,...holes]=surface.rings;
+    if(!insideRing(...local,outer))continue;
+    if(!holes.some(r=>insideRing(...local,r))) lift=Math.max(lift,surface.kind==='sidewalk'?.28:surface.kind==='road'?.16:.12);
+    else if(surface.kind==='sidewalk') hole=true; // a lawn set in paving (drawn at .25; buildings in holes have their own collision)
+  }
+  if(hole&&lift===0) lift=.25;
+  return h+lift;
+}
+
+let WEATHER = null, RADIO = null, LIFE = null, SHELL = null;
+function writeSave() { if(REVIEW)return; try { const s = OW?.save?.(CLOCK); if (s) localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch {} }
+addEventListener('pagehide', () => { if (me.ready) writeSave(); });
+function applySettings(st, key) {
+  wear.value = REVIEW || st.estimatedWear===false ? 0 : 1;
+  jointMat.visible = !!wear.value;
+  streetMM = Number(st.lensMM) || 38; rig.fovBase=verticalFov(streetMM,camera.aspect); rig.fov=rig.fovBase; cam.sens = Number(st.mouse) || 1; cam.invertY = !!st.invertY;
+  if (CLOCK) { if (key === 'time') CLOCK.hour = START_HOUR[st.time] ?? CLOCK.hour; CLOCK.running = st.clock !== 'frozen'; }
+  if (WEATHER) { WEATHER.sky = CLOCK?.running ? skyAt(CLOCK.hour) : null; WEATHER.set(st); }
+  if (RADIO) { RADIO.setVolume(st.volume); if (key === 'radio' && !st.radio) RADIO.toggle(false); }
+  if (key === 'slowmo') localStorage.setItem('roc.wheel.slowmo.v1', st.slowmo ? '1' : '0');
+  const ow = document.getElementById('ow-status'); if (ow) ow.style.visibility = st.hints === false ? 'hidden' : '';
+}
+addEventListener('keydown', e => {
+  if (e.target?.tagName === 'INPUT' || !RADIO || SHELL?.paused) return;
+  const k = e.key.toLowerCase();
+  if (k === 'n' && !e.repeat) toast(RADIO.toggle() ? 'Radio on · ' + RADIO.now + ' · , and . change station' : 'Radio off');
+  if ((k === ',' || k === '.') && RADIO.on) { RADIO.tune(k === '.' ? 1 : -1); toast(RADIO.now); }
+});
+let OW = null; // open-world layer (open_world.js): Ringo, car, traffic, weapons, missions, GPS line
+const steps = new Footsteps();
+// Solid for the mover: buildings, parked cars and walls (colliderHit), and bridge rails.
+const moveEnv = {solid: (x, y, z) => colliderHit(x, y, z), ground: (x, y, z) => walkGroundAt(x, y, z), loaded: (x, y) => loaded(x, y)};
+let lookTarget = null; // where Connor's head turns (play3d sets it from points of interest)
+function surfaceAt(x, y) {
+  if (Water.waterAt(x, y)) return 'water';
+  const wet = WEATHER ? WET.value : 0, z = walkGroundAt(x, y), lift = z - groundAt(x, y);
+  return (lift > .2 ? 'concrete' : lift > .1 ? 'asphalt' : 'grass') + (wet > .4 ? '-wet' : '');
+}
+function update(dt) {
+  if (!me.ready) return;
+  if (OW?.preUpdate(dt)) { tapped.clear(); return; } // driving: the car moved the player
+  const pad = name => input ? input.value('walk', name) : 0, padPressed = name => !!input?.pressed('walk', name);
+  const turnX = pad('cameraRight') - pad('cameraLeft'), turnY = pad('cameraDown') - pad('cameraUp');
+  if (Math.abs(turnX) + Math.abs(turnY) > .05) rig.touched(performance.now());
+  cam.yaw -= turnX * dt * 2.4 * cam.sens;
+  cam.pitch = Math.max(-0.6, Math.min(1.35, cam.pitch + turnY * dt * 1.6 * cam.sens));
+  let fx = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0) + pad('right') - pad('left');
+  let fy = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0) + pad('forward') - pad('backward');
+  const mag = Math.min(1, Math.hypot(fx, fy));
+  const run = keys.has('shift') || pad('sprint') > 0.5;
+  if (padPressed('crouch')) me.crouchOn = !me.crouchOn;
+  if (run) me.crouchOn = false;
+  const jump = tapped.has(' ') || padPressed('jump'); tapped.clear();
+  // Water: swim when deep enough (hysteresis), carried by the current, buoyant.
+  const water = Water.waterAt(me.x, me.y);
+  const depth = water ? water.level - me.z : -9;
+  me.swimming = !!water && (me.swimming ? depth > Water.SWIM.leave : depth > Water.SWIM.enter || water.steep > .5 && depth > .2);
+  if (me.swimming && !me.wasSwimming && me.vz < -3.5) hydroFx.splash(me.x, me.y, water.level, Math.min(2.5, -me.vz / 6));
+  me.wasSwimming = me.swimming;
+  // Camera-relative input direction: forward is where the camera looks.
+  const fwd = [-Math.sin(cam.yaw), Math.cos(cam.yaw)], right = [Math.cos(cam.yaw), Math.sin(cam.yaw)];
+  let dx = fwd[0] * fy + right[0] * fx, dy = fwd[1] * fy + right[1] * fx; const L = Math.hypot(dx, dy);
+  if (L > 1e-6) { dx = dx / L * mag; dy = dy / L * mag; }
+  if (OW?.autoMove) { dx = OW.autoMove.dx * (OW.autoMove.walk ? .5 : 1); dy = OW.autoMove.dy * (OW.autoMove.walk ? .5 : 1); }
+  const x0 = me.x, y0 = me.y;
+  let events = [];
+  if (me.swimming) {
+    me.action = null; me.grounded = false;
+    const target = mag * (run ? Water.SWIM.sprint : Water.SWIM.speed);
+    me.speed += (target - me.speed) * Math.min(1, dt * (target > me.speed ? 6 : 9));
+    if (mag > .05) {
+      const want = Math.atan2(dy, dx); let diff = want - me.heading; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); me.heading += diff * Math.min(1, dt * 6);
+      const step = me.speed * dt, nx = me.x + dx / mag * step, ny = me.y + dy / mag * step;
+      if (loaded(nx, me.y) && !colliderHit(nx, me.y, me.z)) me.x = nx;
+      if (loaded(me.x, ny) && !colliderHit(me.x, ny, me.z)) me.y = ny;
+    }
+    me.vx = Math.cos(me.heading) * me.speed; me.vy = Math.sin(me.heading) * me.speed;
+    const drift = Water.swimStep(me, water, dt, keys.has(' ') || pad('jump') > .5);
+    const nx = me.x + drift.dx, ny = me.y + drift.dy;
+    if (loaded(nx, ny) && !colliderHit(nx, ny, me.z)) { me.x = nx; me.y = ny; }
+    // Climb out where the bank or a step is within reach of a swimmer.
+    if ((keys.has(' ') || pad('jump') > .5) && walkGroundAt(me.x + Math.cos(me.heading) * .8, me.y + Math.sin(me.heading) * .8, me.z) > water.level - .9) me.vz = 5.2;
+    me.z += me.vz * dt;
+    const g = walkGroundAt(me.x, me.y, me.z); if (me.z <= g) { me.z = g; me.vz = 0; }
+  } else {
+    // Wading: the current pushes in proportion to depth (full strength from ~1.2 m, or on falling water).
+    if (water && depth > .25) {
+      const push = water.steep > .5 ? 1 : Math.min(1, depth / 1.2), nx = me.x + water.u * push * dt, ny = me.y + water.v * push * dt;
+      if (loaded(nx, ny) && !colliderHit(nx, ny, me.z)) { me.x = nx; me.y = ny; }
+    }
+    const aiming = !!OW?.aiming && (cam.aimHeld || pad('aim') > .4 || (input?.current?.b6 || 0) > .4);
+    events = stepMover(me, {dx, dy, sprint: run, walk: keys.has('alt'), crouch: me.crouchOn, jump, aim: aiming, aimHeading: cam.yaw + Math.PI / 2}, dt, moveEnv);
+    me.aimZoom = aiming;
+  }
+  for (const e of events) {
+    if (e === 'footstep') steps.play(surfaceAt(me.x, me.y), me.gait === 'sprint' ? 1 : me.gait === 'crouch' ? .25 : me.gait === 'walk' ? .5 : .75);
+    else if (e === 'land' || e === 'step') { if (e === 'land' && (me.lastFall ?? 0) < -4) { steps.play(surfaceAt(me.x, me.y), .9); rig.shake(.12); } }
+    else if (e === 'hardland') { rig.shake(.4); steps.play(surfaceAt(me.x, me.y), 1.2); input?.rumble('walk', .6, .3, 180); }
+    else if (e === 'knockdown') { rig.shake(.7); steps.thud(); input?.rumble('walk', 1, .5, 300); OW?.hurt?.(Math.min(40, -(me.lastFall ?? -12) * 2.2), 'fall'); }
+    else if (e === 'stagger') { rig.shake(.35); steps.thud(.5); input?.rumble('walk', .5, .4, 160); }
+    else if (e === 'vault' || e === 'climb') steps.play(surfaceAt(me.x, me.y), .6);
+    else if (e === 'jump') steps.play(surfaceAt(me.x, me.y), .4);
+  }
+  // Head look: Ringo or a nearby pedestrian in front, the aim point when aiming.
+  lookTarget = null;
+  if (OW?.aiming && me.aimZoom) { const f = new THREE.Vector3(); camera.getWorldDirection(f); lookTarget = camera.position.clone().addScaledVector(f, 30); }
+  else if (OW) {
+    const cands = [{x: OW.ringo.x, y: OW.ringo.y, h: .3, w: 1.4}, ...OW.traffic.peds.map(p => ({x: p.x, y: p.y, h: 1.6, w: 1}))];
+    let best = null;
+    for (const c of cands) { const d = Math.hypot(c.x - me.x, c.y - me.y), ang = Math.abs(Math.atan2(Math.sin(Math.atan2(c.y - me.y, c.x - me.x) - me.heading), Math.cos(Math.atan2(c.y - me.y, c.x - me.x) - me.heading)));
+      const score = d / c.w + ang * 3; if (d > .8 && d < 7 && ang < 1.6 && (!best || score < best.score)) best = {...c, score}; }
+    if (best) lookTarget = new THREE.Vector3(best.x, groundAt(best.x, best.y) + best.h, -best.y);
+  }
+  // Animation: gait, crouch, air, landing, vault/climb, knockdown, swimming, aiming, plus head look and lean.
+  const moved = Math.hypot(me.x - x0, me.y - y0);
+  heroAnim.update(dt, {speed: me.speed, grounded: me.grounded, vz: me.vz, swimming: me.swimming, heading: me.heading,
+    blocked: false, aiming: !!OW?.aiming && (OW.pistolStance ?? 'aim') === 'aim', crouch: me.gait === 'crouch' || (me.crouchOn && me.speed < .2), action: me.action?.kind, actionT: me.action ? me.action.t / me.action.dur : 0,
+    turnRate: me.turnRate, look: lookTarget, events});
+  // Rendered height eases over steps (the physics snaps; the body should not).
+  me.drawZ = me.swimming || !me.grounded || me.drawZ == null || Math.abs(me.drawZ - me.z) > .6 ? me.z : me.drawZ + (me.z - me.drawZ) * Math.min(1, dt * 14);
+  hero.root.position.set(me.x, me.swimming ? water.level - .25 : me.drawZ, -me.y);
+  hero.root.rotation.y = me.heading - Math.PI / 2;
+  if (me.grounded && !me.swimming && !me.action && !OW?.driving && hero.root.visible) { hero.root.updateMatrixWorld(true); heroAnim.plant?.(dt, (x, z) => walkGroundAt(x, -z, me.z + .5), {moving: me.speed}); }
+  OW?.weaponPose?.(dt); // pistol in the hands: arm IK and fingers over the final body pose (pistol3d.js)
+  if (moved > 0 && OW?.noise) OW.noise(me.x, me.y, me.gait === 'sprint' ? 14 : me.gait === 'crouch' ? 2 : 6);
+}
+
+// Fixed street-level camera for matched-view comparisons with reference photos (roc3d.setView).
+let viewOverride = null;
+let camDt = 1 / 60;
+function placeCamera() {
+  if (viewOverride) {
+    const v = viewOverride, eye = new THREE.Vector3(v.x, v.altitude ?? (groundAt(v.x, v.y) + v.h), -v.y);
+    camera.position.copy(eye);
+    camera.lookAt(eye.clone().add(new THREE.Vector3(-Math.sin(v.yaw) * Math.cos(v.pitch), Math.sin(v.pitch), -Math.cos(v.yaw) * Math.cos(v.pitch))));
+    sky.position.copy(camera.position); underlay.position.set(camera.position.x, camera.position.y - 40, camera.position.z); skyUniforms();
+    sun.position.copy(eye).addScaledVector(SUN_DIR, 400); sun.target.position.copy(eye);
+    return;
+  }
+  rig.fovBase=verticalFov(streetMM,camera.aspect);
+  const v = rig.update(Math.min(.1, camDt), {x: me.x, y: me.y, z: OW?.driving ? me.z : (me.drawZ ?? me.z), heading: me.heading, speed: me.speed, grounded: me.grounded, driving: !!OW?.driving,
+    carSpeed: OW?.car?.speed, carHeading: OW?.car?.heading, seat: OW?.seat, aiming: !!OW?.aiming, zoomAim: !!me.aimZoom && !OW?.driving, shoulder: OW?.shoulder || 0, now: performance.now(),
+    sprint: me.gait === 'sprint' && me.speed > 5, headHeight: me.gait === 'crouch' ? 1.05 : 1.55, eyeHeight: me.gait === 'crouch' ? 1.1 : 1.62,
+    solid: (x, y, z) => colliderHit(x, y, z), ground: (x, y) => groundAt(x, y)});
+  camera.position.copy(v.position); camera.lookAt(v.lookAt); SIGHT.value.copy(rig.pivot);
+  if (Math.abs(camera.fov - v.fov) > .01) { camera.fov = v.fov; camera.updateProjectionMatrix(); }
+  hero.root.visible = !OW?.driving && !v.hideBody;
+  sky.position.copy(camera.position); underlay.position.set(camera.position.x, camera.position.y - 40, camera.position.z); skyUniforms();
+  // Under the river surface: murky green-brown and short visibility.
+  const cw = Water.waterAt(camera.position.x, -camera.position.z), under = !!cw && camera.position.y < cw.level;
+  if (under !== !!scene.userData.under) {
+    scene.userData.under = under;
+    scene.fog.color.set(under ? 0x3a4430 : HAZE); scene.fog.near = under ? 0 : viewDistance * 0.45; scene.fog.far = under ? 9 : viewDistance;
+    sky.visible = !under;
+  }
+  const focus = new THREE.Vector3(me.x, me.z, -me.y);
+  sun.position.copy(focus).addScaledVector(SUN_DIR, 400); sun.target.position.copy(focus);
+}
+
+// ---------------------------------------------------------------------------
+// Spawn, HUD, loop
+
+let spawnPoint = null, SAVE = null, CLOCK = null, skyT = 0, saveT = 0;
+function findSpawn(target = spawnPoint) {
+  const [tx, ty] = target;
+  let best = null;
+  for (const c of stream.cache.values()) for (const f of c.features) {
+    if (f.kind !== 'road' || ['motorway', 'trunk', 'motorway_link'].includes(f.tags?.highway)) continue;
+    for (const [x, y] of f.points) { const d = Math.hypot(x - tx, y - ty); if ((!best || d < best.d) && !colliderHit(x, y, 0)) best = {x, y, d, name: f.name}; }
+  }
+  return best;
+}
+const hydroFx = new Water.Hydro(scene);
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => hydroFx.enableAudio(), {once: true});
+// home: Liberty Pole (R, busted, out cold); otherwise the saved position when there is one (first load).
+function respawn(home = true) {
+  const target = !home && SAVE ? [SAVE.player.x, SAVE.player.y] : spawnPoint;
+  const s = findSpawn(target); if (!s) return false;
+  me.x = s.x; me.y = s.y; me.z = walkGroundAt(s.x, s.y) + 0.5; me.vz = 0; me.ready = true;
+  if (!home && SAVE && !colliderHit(SAVE.player.x, SAVE.player.y, walkGroundAt(SAVE.player.x, SAVE.player.y) + .5)) { // exactly where they were
+    me.x = SAVE.player.x; me.y = SAVE.player.y; me.z = walkGroundAt(me.x, me.y) + .3; me.heading = SAVE.player.heading || 0; }
+  if (!home && SAVE) OW?.restore?.(SAVE);
+  return true;
+}
+// Waking up somewhere else (the county jail after an arrest, the nearest hospital after a knockout): fade to
+// black, stream the chunks around the destination, put the player on the nearest street there, fade back in.
+let TRAVEL = null;
+const travelEl = Object.assign(document.createElement('div'), {id: 'travel-fade'});
+travelEl.style.cssText = 'position:fixed;inset:0;z-index:20;background:#05080a;color:#e8eef0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font:16px/1.5 system-ui;text-align:center;padding:0 24px;opacity:0;pointer-events:none;transition:opacity .6s';
+document.body.append(travelEl);
+function respawnAt(site, lines = [], done = null) {
+  TRAVEL = {x: site.x, y: site.y, name: site.name, lines, done, t: 0};
+  me.ready = false; me.action = null; me.vz = 0; me.speed = 0; keys.clear();
+  travelEl.innerHTML = `<b style="font-size:26px;letter-spacing:.5px">${esc(site.name)}</b><span style="opacity:.75">${site.address ? esc(site.address) : ''}</span>`;
+  travelEl.style.opacity = 1; travelEl.style.pointerEvents = 'auto';
+  return true;
+}
+function travelTick(dt) {
+  if (!TRAVEL || !stream) return;
+  const T = TRAVEL; T.t += dt;
+  const built = chunks.get(stream.id(T.x, T.y))?.group;
+  if (!(built && T.t > 1.5) && T.t < 25) return; // after 25 s go with whatever has loaded
+  const s = findSpawn([T.x, T.y]); if (!s && T.t < 25) return;
+  const p = s && s.d < 250 ? s : {x: T.x, y: T.y};
+  me.x = p.x; me.y = p.y; me.z = walkGroundAt(p.x, p.y) + .5; me.vz = 0; me.heading = Math.atan2(T.y - p.y, T.x - p.x) + Math.PI; me.ready = true;
+  TRAVEL = null; T.done?.();
+  travelEl.innerHTML = `<b style="font-size:26px">${esc(T.lines[0] || T.name)}</b>` + T.lines.slice(1).map(l => `<span style="max-width:560px">${esc(l)}</span>`).join('');
+  setTimeout(() => { travelEl.style.opacity = 0; travelEl.style.pointerEvents = 'none'; }, 3200);
+}
+// ---------------------------------------------------------------------------
+// Planning-area map (GTC reference layout): location label, minimap and full map (M)
+
+let regionMap = null, mapTime = 0;
+function visibleRoads(cx, cy, span) {
+  const out = [], seen = new Set();
+  for (const c of stream.cache.values()) for (const f of c.features) {
+    if (f.kind !== 'road' || seen.has(f.id) || ['footway', 'path', 'steps', 'cycleway', 'service', 'track'].includes(f.tags?.highway)) continue;
+    const p = f.points[0]; if (Math.abs(p[0] - cx) > span && Math.abs(p[1] - cy) > span) continue;
+    seen.add(f.id); out.push(f);
+  }
+  return out;
+}
+function drawMinimap() {
+  if (!regionMap || !me.ready) return;
+  const c = $('minimap'), g = c.getContext('2d'), w = c.width, h = c.height, scale = 0.13; // pixels per metre (~1.7 km across)
+  regionMap.draw(g, w, h, p => [w / 2 + (p[0] - me.x) * scale, h / 2 - (p[1] - me.y) * scale], scale,
+    {roads: visibleRoads(me.x, me.y, w / scale), player: {x: me.x, y: me.y, heading: me.heading}, centerLabels: true});
+  gps.drawRoute(g,p=>[w/2+(p[0]-me.x)*scale,h/2-(p[1]-me.y)*scale]);
+  OW?.drawMap?.(g, p => [w / 2 + (p[0] - me.x) * scale, h / 2 - (p[1] - me.y) * scale], scale);
+}
+const frameStats = [];
+let loadWait = 0, savedMoved = false, fpsFrames = 0, fpsTime = 0, hudTime = 0, newsTime = 0, newsIndex = 0, last = performance.now();
+let lastShadow = 0, qualitySince = 0, currentPixelRatio=renderer.getPixelRatio();
+function nearestRoad() {
+  let best = null;
+  for (const c of stream.cache.values()) for (const f of c.features) if (f.kind === 'road' && f.name) for (const [x, y] of f.points) { const d = Math.hypot(x - me.x, y - me.y); if (!best || d < best[0]) best = [d, f.name]; }
+  return best && best[0] < 60 ? best[1] : 'Somewhere downtown';
+}
+function reviewGround(point) {
+  const canStand=(x,y)=>{
+    if(!loaded(x,y))return false;
+    const z=walkGroundAt(x,y),wet=Water.waterAt(x,y);
+    return (!wet||z>=wet.level+.15)&&!colliderHit(x,y,z+.4);
+  };
+  return pickReviewPosition(point,canStand,walkGroundAt);
+}
+function enterReview() {
+  const near=reviewGround(REVIEW),[x,y]=REVIEW;
+  const view=near ? {x:near.x,y:near.y,altitude:near.z+1.6,yaw:Math.PI/2-near.heading,pitch:0,fov:65}
+    : {x,y,altitude:Math.max(groundAt(x,y),Water.waterAt(x,y)?.level??-Infinity)+18,yaw:0,pitch:-.58,fov:65};
+  me.ready=true;
+  hero.root.visible=false;
+  reviewControls.start(view,near?.offset ? 'Nearest outdoor view' : near ? '' : 'Elevated view');
+  $('loading').hidden=true;
+}
+function reviewHeader(){
+  document.documentElement.classList.add('roc-live-review');
+  for(const id of ['nav','hud','help','news','minimap','sources']) $(id).style.display='none';
+  reviewControls=createReviewControls(canvas,()=>{placeCamera();present();},(view,third)=>{
+    viewOverride=third?null:view;me.x=view.x;me.y=view.y;me.z=view.altitude-1.6;
+    me.drawZ=me.z;me.heading=Math.PI/2-view.yaw;me.grounded=false;
+    cam.yaw=view.yaw;cam.pitch=view.pitch;
+    hero.root.visible=third;
+    if(third){hero.root.position.set(me.x,me.z,-me.y);hero.root.rotation.y=me.heading-Math.PI/2;
+      heroAnim.update(1/60,{speed:0,grounded:false,vz:0,swimming:false,heading:me.heading});}
+    if(!third&&camera.fov!==view.fov){camera.fov=view.fov;camera.updateProjectionMatrix();}
+  },(takingOff,view,third)=>{
+    if(takingOff){
+      if(OW?.driving)return null;
+      keys.clear();tapped.clear();
+      return {x:me.x,y:me.y,altitude:(me.drawZ??me.z)+1.6,yaw:cam.yaw,pitch:cam.pitch,fov:65};
+    }
+    const near=reviewGround([view.x,view.y]);
+    if(!near)return null;
+    keys.clear();tapped.clear();
+    viewOverride=null;rig.pivot=null;rig.mode=third?"mid":"first";
+    Object.assign(me,near,{drawZ:near.z,vz:0,speed:0,grounded:true,action:null});
+    cam.yaw=view.yaw;cam.pitch=0;
+    return {...view};
+  },third=>{rig.mode=third?'mid':'first';rig.pivot=null;});
+}
+function reviewFrame(now,dt){
+  if(stream){
+    stream.tick(me.ready?me.x:REVIEW[0],me.ready?me.y:REVIEW[1]);syncChunks();
+    if(!me.ready && loaded(...REVIEW))enterReview();
+    else if(!me.ready && (loadWait+=dt)>35)$('loading').textContent='Could not load this spot. Use Back to map to try another location.';
+  }
+  if(me.ready){
+    camDt=dt;
+    if(reviewControls.flying){reviewControls.step(dt);OW?.preUpdate(Math.min(dt,.1));}
+    else {
+      input?.poll(navigator.getGamepads?.(),'walk');
+      if(!SHELL?.paused)for(let left=Math.min(.12,dt);left>1e-4;left-=1/30)update(Math.min(left,1/30));
+      input?.end();
+    }
+    WEATHER?.tick(dt);
+    if(CLOCK){CLOCK.tick(dt);if(CLOCK.running&&(skyT-=dt)<=0){skyT=2;WEATHER?.setSky(skyAt(CLOCK.hour));}}
+    if(!renderer.shadowMap.autoUpdate&&now-lastShadow>150){renderer.shadowMap.needsUpdate=true;lastShadow=now;}
+    rooms.street(now,me,chunks,!SHELL?.paused && !OW?.driving && (reviewControls.flying || me.grounded));
+    tickStreet();tickCars();placeCamera();tickParked(camera.position);
+    LIFE?.tick(dt);
+    OW?.postUpdate(Math.min(dt,.1));
+  }
+  present();
+  reviewControls.frame(now);
+  requestAnimationFrame(loop);
+}
+const rooms = interiors(THREE, scene, renderer, canvas, insideRing,
+  (x,y) => !colliderHit(x,y,walkGroundAt(x,y)), walkGroundAt, () => {keys.clear(); tapped.clear(); reviewControls?.clearMotion();}, room=>coatScene(room,LOW,true));
+function loop(now) {
+  const dt = Math.min(0.25, (now - last) / 1000); last = now;
+  if (rooms.draw(dt)) { reviewControls?.frame(now); requestAnimationFrame(loop); return; }
+  if(REVIEW){reviewFrame(now,dt);return;}
+  const start = TRAVEL ? [TRAVEL.x, TRAVEL.y] : SAVE ? [SAVE.player.x, SAVE.player.y] : spawnPoint;
+  if (stream) { stream.tick(me.ready ? me.x : start[0], me.ready ? me.y : start[1]); syncChunks(); }
+  if (TRAVEL) travelTick(dt);
+  else if (!me.ready && stream && [...chunks.values()].filter(c => c.group).length >= 3 && respawn(false)) $('loading').hidden = true;
+  // A save somewhere the map has no data (or no road nearby) would keep loading forever: after 20 s, wake
+  // at the Liberty Pole instead and keep the rest of the save (cash, items, missions).
+  else if (!me.ready && stream) {
+    loadWait += dt;
+    if (SAVE && !savedMoved && loadWait > 20) { SAVE.player = {x: spawnPoint[0], y: spawnPoint[1], heading: 0}; SAVE.car = null; savedMoved = true; toast('Your saved spot is outside the loaded map: starting at the Liberty Pole.'); }
+    if (loadWait > 35) loadReport();
+  }
+  if (me.ready && loadWait) { loadWait = 0; document.getElementById('loadReport')?.remove(); }
+  input?.poll(navigator.getGamepads?.(),'walk');
+  const paused=gps.tick(input,now,dt)||!!SHELL?.paused;if(paused)keys.clear();
+  rooms.street(now,me,chunks,me.ready && !paused && !TRAVEL && !OW?.driving && me.grounded);
+  SHELL?.tick(dt); if (!paused) { WEATHER?.tick(dt); LIFE?.tick(dt); }
+  if (!paused && CLOCK) { CLOCK.tick(dt); if (CLOCK.running && (skyT -= dt) <= 0) { skyT = 2; WEATHER?.setSky(skyAt(CLOCK.hour)); } }
+  if (!paused && me.ready && OW && (saveT += dt) > 20) { saveT = 0; writeSave(); } RADIO?.tick(dt); tickStreet(); tickCars(); tickParked(camera.position);
+  const sdt = dt * (OW?.timeScale ?? 1); // the weapon wheel can slow time
+  if(!paused)for (let left = sdt; left > 1e-4; left -= 1 / 30) update(Math.min(left, 1 / 30)); // fixed sub-steps: real-time speed even at low fps
+  // Never stay under the street: a spawn height read before the terrain under it had loaded (or any other
+  // slip) leaves the player below the walk surface, and nothing below it pushes back up.
+  if (me.ready && !OW?.driving) { const g = walkGroundAt(me.x, me.y, me.z); if (me.z < g - .6) { me.z = g + .05; me.vz = 0; } }
+  if(!paused&&OW&&me.ready) OW.postUpdate(Math.min(sdt, .1));
+  input?.end();
+  camDt = dt; if (me.ready) placeCamera();
+  if (me.ready) hydroFx.tick(dt, me, camera);
+  if (me.ready && SHARED) sharedTick(dt, now);
+  if(!renderer.shadowMap.autoUpdate&&me.ready&&(me.speed>.1||!me.grounded)&&now-lastShadow>140){renderer.shadowMap.needsUpdate=true;lastShadow=now;}
+  present();
+  fpsFrames++; fpsTime += dt; hudTime += dt; newsTime += dt;
+  if (hudTime > 0.5 && me.ready) {
+    hudTime = 0;
+    const built = [...chunks.values()].filter(c => c.group);
+    const measuredFps = fpsFrames/Math.max(fpsTime,.001);
+    frameStats.push(measuredFps);
+    if(!LOW&&profileName==='Laptop'&&now-qualitySince>3000&&built.length>=Math.min(9,QUALITY.max_chunks)){
+      // When slow, give up effects first (ambient occlusion, then the puddle mirror), resolution last and
+      // never below 0.85: a low render scale is what makes the whole picture look blocky.
+      const cap=Math.min(devicePixelRatio||1,QUALITY.pixelRatio), slow=measuredFps<20, quick=measuredFps>34;
+      if(slow&&ao?.enabled){ao.enabled=false;qualitySince=now;}
+      else if(slow&&REFLECT_ON){REFLECT_ON=false;qualitySince=now;}
+      else if(slow&&composer&&composer.renderTarget1.samples>2){for(const t of [composer.renderTarget1,composer.renderTarget2]){t.samples=2;t.dispose();}qualitySince=now;}
+      else{
+        const next=slow?Math.max(.85,currentPixelRatio-.1):quick?Math.min(cap,currentPixelRatio+.05):currentPixelRatio;
+        if(Math.abs(next-currentPixelRatio)>.001){currentPixelRatio=next;renderer.setPixelRatio(next);resize();present();qualitySince=now;} // redraw at once: resizing clears the canvas
+        else if(quick&&currentPixelRatio>=cap-.001&&!REFLECT_ON){REFLECT_ON=true;qualitySince=now;}
+        else if(quick&&currentPixelRatio>=cap-.001&&ao&&!ao.enabled&&measuredFps>40){ao.enabled=true;qualitySince=now;}
+      }
+    }
+    $('where').textContent = regionMap ? `${nearestRoad()} · ${regionMap.describe(me.x, me.y)}` : nearestRoad();
+    $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · quality ${LOW ? 'Low' : 'Auto'}${SHARED ? ` · found ${SHARED.found.size}/${SHARED.discoverable} Rochester oddities` : ''} · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR · Blender assets ${built.reduce((n,c)=>n+(c.exported||0),0)} · scanned ${built.reduce((n,c)=>n+(c.scans||0),0)} · reviewed facades ${built.reduce((n,c)=>n+(c.reviewed||0),0)} · hand-matched ${built.reduce((n,c)=>n+(c.handMatched||0),0)} · photo looks ${photoLooks} (video, approximate) · Sibley photo materials ${sibleyMaterials.size}/4 (approximate) · street relief measured (LiDAR 2017) ${STREET_RELIEF.chunks.size} chunks · generic materials (unverified) ${genericMaterials}/6${environmentReady?' · HDR lighting':''} · water & bridges: LiDAR/OSM estimate · ${me.swimming ? 'swimming' : me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
+    fpsFrames = 0; fpsTime = 0;
+  }
+  mapTime += dt; if (mapTime > 0.25) { mapTime = 0; drawMinimap(); }
+  if (newsTime > 20) { newsTime = 0; $('news').textContent = NEWS[++newsIndex % NEWS.length]; }
+  requestAnimationFrame(loop);
+}
+
+async function start() {
+  const d = await fetch('/api/snapshot').then(r => r.json());
+  if (!d.world) { $('loading').innerHTML = '<h2>No world yet</h2><p>Build the county in ROC Studio first.</p><a href="/studio">Open ROC Studio</a>'; return; }
+  world = d.world; detail = d.detail; reliefInfo = d.relief || null; defectsInfo = d.defects || null;
+  detailSet = new Set(detail?.chunks || []);
+  spawnPoint = d.spawn3d || world.spawn;
+  if(REVIEW){
+    reviewHeader();
+    const [x,y]=REVIEW.map(n=>Math.floor(n/world.size));
+    if(!world.chunks.some(c=>c.x===x&&c.y===y)){
+      $('loading').textContent='This spot is not part of the latest local build. Return to the map and pick a mapped location.';return;
+    }
+    $('loading').textContent='Loading the latest build at this spot…';
+  }
+  if (!REVIEW && !qs.get('fresh')) SAVE = readSave(localStorage.getItem(SAVE_KEY), {x: spawnPoint[0], y: spawnPoint[1]});
+  if (detail?.stats?.ground_median != null) fallbackGround = detail.stats.ground_median - detail.elev_ref;
+  $('sources').textContent = detail
+    ? `Geometry © OpenStreetMap contributors (ODbL) · Heights & terrain: USGS 3DEP LiDAR ${detail.lidar.year} (public domain) · Aerial photos: ${detail.ortho.credit} (local reference copy) ${reliefInfo?.ready ? ` · Street relief and puddles: ${reliefInfo.source} (measured; repaving since 2017 not included)` : ''}${defectsInfo?.ready ? ` · Cracks: found in ${defectsInfo.source}` : ''} · Facades and street markings are estimates · Powered by Poly Haven (CC0 materials)`
+    : 'Geometry © OpenStreetMap contributors (ODbL) · Download the city-centre 3D detail in ROC Studio for LiDAR heights, terrain and aerial photos · Facades are placeholders';
+  if (!REVIEW && !detail) offerDetail();
+  else if (!REVIEW && !LOW && !reliefInfo?.ready && qs.get('start') !== '0' && !localStorage.getItem('roc.skipRelief')) offerRelief();
+  else if (!REVIEW && !LOW && reliefInfo?.ready && defectsInfo && !defectsInfo.ready && !defectsInfo.chunks && qs.get('start') !== '0' && !localStorage.getItem('roc.skipDefects')) offerDefects();
+  else if (!REVIEW && d.detail_target && detail.area !== d.detail_target.area && !localStorage.getItem('roc.skipArea.' + d.detail_target.area)) offerDetail(d.detail_target);
+  fetch('/api/world-regions').then(r => r.ok ? r.json() : null).then(data => { if (data && window.RegionMap) {regionMap = new window.RegionMap(data);gps.map=regionMap;} else $('minimap').hidden = true; }).catch(() => { $('minimap').hidden = true; });
+  await loadBuild(d);
+  await Promise.all([loadPhotographicMaterials(),loadUrbanLighting(),loadPhotoLooks(),loadSibley(),loadLibertyPhotos(),loadProps(),loadHumanoid().then(()=>{upgradeHero();if(!humanoidReady())offerAssets();}),
+    fetch('/api/massing?snapshot='+encodeURIComponent(world.id)).then(r=>r.ok?r.json():null).then(m=>{MASSING=m?.buildings||{};}).catch(()=>{})]);
+  // Gameplay spots (the player's car, mission stands, the transit center) stay free of parked cars.
+  const gameplayData = await fetch('/gameplay.json').then(r => r.ok ? r.json() : null).catch(() => null);
+  for (const p of Object.values(gameplayData?.spots || {})) if (Number.isFinite(p?.x) && Number.isFinite(p?.y)) PARK_CLEAR.push([p.x, p.y, 16]);
+  if (gameplayData?.transit) PARK_CLEAR.push([gameplayData.transit.x, gameplayData.transit.y, 45]);
+  await listReconstructions(); // before chunks: buildings with a RealityScan model skip their fallback
+  loadReconstructions(scene, {low: LOW}).catch(e => console.warn('RealityScan models unavailable', e));
+  stream = new ChunkStream(world, {radius: QUALITY.radius, max_chunks: QUALITY.max_chunks, ram_mb: QUALITY.ram_mb, publish_ms: 200, streets: true}, () => {});
+  // Open-world layer: optional; the walking game runs without it if its data cannot load.
+  try {
+    const data = gameplayData;
+    if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, me, cam, keys, input, colliderHit, walkGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
+      stream: () => stream, data, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, busy: () => inspector.open, anim: () => heroAnim, respawn, respawnAt, knock: (fx, fy, s) => knockDown(me, fx, fy, s),
+      world: () => ({hour: CLOCK?.hour ?? 19, rain: WEATHER?.kind === 'rain', night: NIGHT.value, density: density(CLOCK?.hour ?? 19)})});
+  } catch (e) { console.warn('Open-world layer unavailable', e); }
+  try {
+    WEATHER = new Weather({scene, camera, renderer, sun, sunDir: SUN_DIR, probe, air, sky: sky.material, fog: scene.fog, haze: HAZE, fx: FX, crown: CROWN, road: ROAD, walk: WALK, low: LOW, viewDistance,
+      snowy: [[GRASS, .95], [PARK, .95], [GROUND_PLAIN, .9], [PLAZA, .7], [ROOF_PLAIN, .95], [WALK, .55], [ROAD, .3]],
+      onChange: k => toast('Weather: ' + WEATHER.label)});
+    for(const [kind,mats] of Object.entries({
+      asphalt:[ROAD],stone:[WALK,PLAZA,LOBBY_FLOOR],kerb:[CURB],paint:[CENTER_LINE,EDGE_LINE,BIKE_LANE],
+      grass:[PARK,GRASS,GROUND_PLAIN],leaf:[CROWN]
+    })) for(const m of mats) coat(m,kind,LOW);
+    setupPost();
+    LIFE = new Life({scene, groundAt, player: () => me, low: LOW, anchor: {x: spawnPoint[0], y: spawnPoint[1]}, commotion: []});
+  } catch (e) { console.warn('Weather/life unavailable', e); }
+  RADIO = new Radio();
+  SHELL = createShell({ready: () => me.ready, respawn, onStart: () => { if (SHELL?.settings.radio && OW?.driving) RADIO.toggle(true); },
+    onPause: p => { keys.clear(); if (p && RADIO.on) RADIO.ctx?.suspend?.(); else if (RADIO.on) RADIO.ctx?.resume?.(); },
+    canPause: () => !gps.opened,
+    progress: () => Math.min(1, [...chunks.values()].filter(c => c.group).length / 3), loadNote: () => `Streaming downtown… ${[...chunks.values()].filter(c => c.group).length} blocks ready`,
+    where: () => ({street: nearestRoad(), area: (regionMap ? regionMap.describe(me.x, me.y) + ' · ' : '') + (CLOCK?.label || '')}),
+    apply: applySettings});
+  CLOCK = new GameClock(SAVE?.hour ?? START_HOUR[SHELL.settings.time] ?? START_HOUR.dusk, {running: SHELL.settings.clock !== 'frozen'});
+  applySettings(SHELL.settings);
+  resize();
+  requestAnimationFrame(loop);
+}
+// No LiDAR/photo detail yet: offer a one-click download here instead of a hint in a corner.
+// Without the free CC0 packs (characters, cars, street props) the game falls back to the old blocky Connor.
+// Offer the download in game: the Studio button for it sits in an advanced card that is easy to miss.
+// Still not playable after 30 s: say what the map loader is stuck on, so it can be reported.
+let reportT = 0;
+function loadReport() {
+  if (performance.now() - reportT < 1000) return; reportT = performance.now();
+  let box = document.getElementById('loadReport');
+  if (!box) { box = document.createElement('div'); box.id = 'loadReport'; box.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:2147483000;max-width:640px;background:#2a1a1af0;border:1px solid #7a4a4a;border-radius:8px;padding:10px 14px;font:13px/1.45 system-ui,sans-serif;color:#f3e6e6'; document.body.appendChild(box); }
+  const built = [...chunks.values()].filter(c => c.group).length, roads = [...stream.cache.values()].reduce((n, c) => n + c.features.filter(f => f.kind === 'road').length, 0);
+  box.textContent = `Map still loading. Wanted ${stream.target?.size ?? '?'} blocks around (${Math.round(spawnPoint[0])}, ${Math.round(spawnPoint[1])}); downloaded ${stream.cache.size}, built ${built}, roads ${roads}, failed ${stream.errors}` +
+    `${stream.lastError ? ' (last: ' + stream.lastError + ')' : ''}. World ${world?.id || 'none'}. Please send a screenshot of this box.`;
+}
+function offerAssets() {
+  if (qs.get('start') === '0' || document.getElementById('assetHint')) return;
+  const box = document.createElement('div'); box.id = 'assetHint';
+  box.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:2147483000;max-width:560px;background:#182127f0;border:1px solid #40535e;border-radius:10px;padding:12px 16px;font:14px/1.45 system-ui,sans-serif;color:#e8eef0';
+  box.innerHTML = '<b style="color:#d1ed87">New Connor, cars and street props not downloaded yet.</b> You are seeing the old blocky character. ' +
+    'They are free CC0 packs (Quaternius, Kenney, Poly Haven), saved on this computer once.<div id="ahProgress" style="margin:6px 0;opacity:.85"></div>' +
+    '<button id="ahGo" style="font:inherit;font-weight:700;padding:6px 12px;border:0;border-radius:6px;background:#b3db7a;color:#17221a;cursor:pointer">Download now</button> ' +
+    '<button id="ahSkip" style="font:inherit;padding:6px 12px;border:0;border-radius:6px;background:#33424b;color:#e8eef0;cursor:pointer">Not now</button> ' +
+    '<button id="ahRestart" hidden style="font:inherit;padding:6px 12px;border:0;border-radius:6px;background:#d9a441;color:#1d1608;cursor:pointer">Restart download</button>';
+  document.body.appendChild(box);
+  $('ahSkip').onclick = () => box.remove();
+  // A download job runs in its own process and keeps the code it started with (it survives Studio
+  // restarts and updates). Restart = cancel it, wait until it stops, start a fresh one with current code.
+  $('ahRestart').onclick = async () => {
+    $('ahRestart').disabled = true; $('ahProgress').textContent = 'Stopping the old download (finished files are kept)…';
+    await fetch('/api/snapshot/control', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{"action":"cancel"}'}).catch(() => {});
+    for (let i = 0; i < 60; i++) {
+      const j = (await fetch('/api/job').then(r => r.json()).catch(() => ({}))).job || {};
+      if (!['starting', 'running', 'paused', 'waiting to retry'].includes(j.state)) break;
+      await new Promise(r => setTimeout(r, 1000));
+    }
+    $('ahRestart').disabled = false; $('ahRestart').hidden = true; $('ahGo').disabled = false; $('ahGo').click();
+  };
+  $('ahGo').onclick = async () => {
+    $('ahGo').disabled = true;
+    try {
+      const r = await fetch('/api/snapshot/materials', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
+      if (!r.ok && r.status !== 409) throw Error((await r.json().catch(() => ({}))).error || 'Could not start the download');
+    } catch (e) { $('ahProgress').textContent = e.message; $('ahGo').disabled = false; return; }
+    const poll = async () => {
+      try {
+        const j = (await fetch('/api/job').then(r => r.json())).job || {};
+        const props = await fetch('/api/props').then(r => r.json()).catch(() => ({}));
+        if (props.people) { $('ahProgress').textContent = 'Characters ready. Reloading (the rest keeps downloading in the background)…'; setTimeout(() => location.reload(), 800); return; }
+        if (j.kind === 'materials' && j.state === 'complete') { $('ahProgress').textContent = 'Done. Reloading with the new Connor…'; setTimeout(() => location.reload(), 800); return; }
+        if (j.state === 'failed') { $('ahProgress').textContent = 'Stopped: ' + (j.error || 'unknown error') + ' ' + (j.hint || ''); $('ahGo').disabled = false; return; }
+        if ((j.retries || 0) >= 3 && j.kind === 'materials') $('ahRestart').hidden = false;
+        const file = j.url ? decodeURIComponent(String(j.url).split('/').pop()).slice(0, 60) : '';
+        $('ahProgress').textContent = (j.phase || 'Starting') + (j.percent != null ? ' · ' + Number(j.percent).toFixed(0) + '%' : '') + (file ? ' · ' + file : '') +
+          (j.retries ? ` · retries ${j.retries}` : '') + (j.error ? ` · ${j.error}` : '') + (j.hint ? ` (${j.hint})` : '') + (j.kind && j.kind !== 'materials' ? ' (waiting for another world job)' : '');
+      } catch {}
+      setTimeout(poll, 1500);
+    };
+    poll();
+  };
+}
+// Measured street relief (world_relief.py): offered once the LiDAR detail exists; ~4 MB per chunk from the County.
+function offerRelief() {
+  if (document.getElementById('reliefHint')) return;
+  const box = document.createElement('div'); box.id = 'reliefHint';
+  box.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147483000;max-width:580px;background:#182127f0;border:1px solid #40535e;border-radius:10px;padding:12px 16px;font:14px/1.45 system-ui,sans-serif;color:#e8eef0';
+  box.innerHTML = '<b style="color:#d1ed87">Real street imperfections are not downloaded yet.</b> Monroe County\'s 2017 LiDAR survey measured the dips, ' +
+    'gutters and road crowns of downtown pavement; puddles then form only where the real street holds water. About 350 MB is fetched once ' +
+    '(a few minutes); 5 MB is kept.<div id="rhProgress" style="margin:6px 0;opacity:.85"></div>' +
+    '<button id="rhGo" style="font:inherit;font-weight:700;padding:6px 12px;border:0;border-radius:6px;background:#b3db7a;color:#17221a;cursor:pointer">Measure now</button> ' +
+    '<button id="rhSkip" style="font:inherit;padding:6px 12px;border:0;border-radius:6px;background:#33424b;color:#e8eef0;cursor:pointer">Not now</button>';
+  document.body.appendChild(box);
+  $('rhSkip').onclick = () => { localStorage.setItem('roc.skipRelief', '1'); box.remove(); };
+  $('rhGo').onclick = async () => {
+    $('rhGo').disabled = true;
+    try {
+      const r = await fetch('/api/snapshot/relief', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
+      if (!r.ok && r.status !== 409) throw Error((await r.json().catch(() => ({}))).error || 'Could not start');
+    } catch (e) { $('rhProgress').textContent = e.message; $('rhGo').disabled = false; return; }
+    const poll = async () => {
+      const j = (await fetch('/api/job').then(r => r.json()).catch(() => ({}))).job || {};
+      if (j.kind === 'relief' && j.state === 'complete') { $('rhProgress').textContent = 'Done. Reloading…'; setTimeout(() => location.reload(), 800); return; }
+      if (j.state === 'failed') { $('rhProgress').textContent = 'Stopped: ' + (j.error || 'unknown error') + ' ' + (j.hint || ''); $('rhGo').disabled = false; return; }
+      $('rhProgress').textContent = (j.phase || 'Starting') + (j.percent != null ? ' · ' + Number(j.percent).toFixed(0) + '%' : '') + (j.kind && j.kind !== 'relief' ? ' (waiting for another world job)' : '');
+      setTimeout(poll, 1500);
+    };
+    poll();
+  };
+}
+function offerDefects() {
+  if (document.getElementById('defectsHint')) return;
+  const box = document.createElement('div'); box.id = 'defectsHint';
+  box.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147483000;max-width:600px;background:#182127f0;border:1px solid #40535e;border-radius:10px;padding:12px 16px;font:14px/1.45 system-ui,sans-serif;color:#e8eef0';
+  const token = defectsInfo?.token;
+  box.innerHTML = '<b style="color:#d1ed87">Cracks from real street photos are not found yet.</b> ROC Studio can look through Mapillary\'s street photos ' +
+    'of downtown (CC BY-SA) and draw only the cracks and slab joints that photos from two separate drives agree on. It downloads ' +
+    'each photo once, uses it and deletes it (a few GB over several hours; under 10 MB is kept).' +
+    (token ? '' : ' <b>Save your Mapillary token first</b> in ROC Studio → Settings → Mapillary.') +
+    '<div id="dhProgress" style="margin:6px 0;opacity:.85"></div>' +
+    (token ? '<button id="dhGo" style="font:inherit;font-weight:700;padding:6px 12px;border:0;border-radius:6px;background:#b3db7a;color:#17221a;cursor:pointer">Find cracks now</button> ' : '') +
+    '<button id="dhSkip" style="font:inherit;padding:6px 12px;border:0;border-radius:6px;background:#33424b;color:#e8eef0;cursor:pointer">Not now</button>';
+  document.body.appendChild(box);
+  $('dhSkip').onclick = () => { localStorage.setItem('roc.skipDefects', '1'); box.remove(); };
+  if (!token) return;
+  $('dhGo').onclick = async () => {
+    $('dhGo').disabled = true;
+    try {
+      const r = await fetch('/api/snapshot/defects', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
+      if (!r.ok && r.status !== 409) throw Error((await r.json().catch(() => ({}))).error || 'Could not start');
+    } catch (e) { $('dhProgress').textContent = e.message; $('dhGo').disabled = false; return; }
+    const poll = async () => {
+      const j = (await fetch('/api/job').then(r => r.json()).catch(() => ({}))).job || {};
+      if (j.kind === 'defects' && j.state === 'complete') { $('dhProgress').textContent = 'Done. Reloading…'; setTimeout(() => location.reload(), 800); return; }
+      if (j.state === 'failed') { $('dhProgress').textContent = 'Stopped: ' + (j.error || 'unknown error') + ' ' + (j.hint || ''); $('dhGo').disabled = false; return; }
+      $('dhProgress').textContent = (j.phase || 'Starting') + (j.percent != null ? ' · ' + Number(j.percent).toFixed(0) + '%' : '') +
+        (j.kind && j.kind !== 'defects' ? ' (waiting for another world job)' : ' · you can keep playing; it runs in the background');
+      setTimeout(poll, 3000);
+    };
+    poll();
+  };
+}
+function offerDetail(target) {
+  const box = $('detailHint'); box.hidden = false;
+  if (target) {
+    // A smaller area is already downloaded (e.g. the city centre): offer the bigger one, keeping what is there.
+    box.querySelector('h2').textContent = `New: the detailed map now reaches ${target.label.replace(/^Rochester to /, '')}`;
+    box.querySelector('p').textContent = `Your map has LiDAR terrain, building heights and aerial photos for ${detail.label || 'the city centre'}. ` +
+      `Download the rest of “${target.label}”: East Avenue, East Rochester and Fairport Road out to the Village of Fairport. What you already have is kept.`;
+    box.querySelector('p.muted').textContent = 'Roughly 400–600 MB more · 20–60 minutes depending on your connection · you can keep playing the city meanwhile; it resumes if interrupted.';
+    $('dhSkip').textContent = 'Not now';
+  }
+  $('dhSkip').onclick = () => { box.hidden = true; if (target) localStorage.setItem('roc.skipArea.' + target.area, '1'); };
+  $('dhDownload').onclick = async () => {
+    $('dhDownload').disabled = true;
+    try {
+      const r = await fetch('/api/snapshot/detail', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
+      if (!r.ok && r.status !== 409) throw Error((await r.json().catch(() => ({}))).error || 'Could not start the download');
+    } catch (e) { $('dhProgress').textContent = e.message; $('dhDownload').disabled = false; return; }
+    // Extending a map that already plays: shrink the card to a corner so the game stays usable.
+    if (target) Object.assign(box.style, {inset: 'auto 12px 12px auto', background: 'none', pointerEvents: 'none', maxWidth: '420px', fontSize: '13px'});
+    const poll = async () => {
+      try {
+        const j = (await fetch('/api/job').then(r => r.json())).job || {};
+        if (j.kind === 'detail' && j.state === 'complete') { $('dhProgress').textContent = target ? 'Done — reloading with the bigger map…' : 'Done — loading the real downtown…'; setTimeout(() => location.reload(), 800); return; }
+        if (j.state === 'failed') { $('dhProgress').textContent = 'Stopped: ' + (j.error || 'unknown error') + ' ' + (j.hint || ''); $('dhDownload').disabled = false; return; }
+        const step = j.steps && j.step != null ? `Step ${j.step + 1} of ${j.steps.length}: ${j.steps[j.step]}` : (j.phase || 'Starting');
+        $('dhProgress').textContent = `${step}${j.percent != null ? ' · ' + Number(j.percent).toFixed(0) + '%' : ''}${j.kind && j.kind !== 'detail' ? ' (waiting for another world job to finish)' : ''}`;
+      } catch (e) { /* keep polling */ }
+      setTimeout(poll, 1500);
+    };
+    poll();
+  };
+}
+// ---------------------------------------------------------------------------
+// Props (I ♥ ROC sign) and the building inspector (I): pick a building, give it a
+// hand-matched look with the number keys, then copy the list to commit it.
+
+function signTexture() {
+  // Royal-blue block letters with a red heart and the white city flower in the O, standing on the plinth.
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 256;
+  const g = c.getContext('2d'), blue = '#2253c9', font = '900 240px "Arial Black", Arial, sans-serif';
+  g.font = font; g.textBaseline = 'alphabetic';
+  const w = ch => g.measureText(ch).width, heart = 200, gap = 14;
+  const total = w('I') + gap + heart + gap + w('R') + w('O') + w('C');
+  const k = Math.min(1, 1016 / total); g.setTransform(k, 0, 0, 1, 4, 0);
+  let x = 0; const base = 252;
+  g.fillStyle = blue; g.fillText('I', x, base); x += w('I') + gap;
+  g.fillStyle = '#d3202e'; g.beginPath();                                   // heart
+  const hx = x + heart / 2, top = base - 150; g.moveTo(hx, base - 8);
+  g.bezierCurveTo(x - 30, top + 40, x + 20, top - 70, hx, top + 10);
+  g.bezierCurveTo(x + heart - 20, top - 70, x + heart + 30, top + 40, hx, base - 8); g.fill();
+  x += heart + gap;
+  g.fillStyle = blue; g.fillText('R', x, base); x += w('R');
+  const ox = x + w('O') / 2; g.fillText('O', x, base); x += w('O');
+  g.fillText('C', x, base);
+  const cy = base - 88;                                                    // white ring + city flower in the O
+  g.strokeStyle = '#ffffff'; g.lineWidth = 7; g.beginPath(); g.arc(ox, cy, 58, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = '#ffffff';
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + Math.PI / 8; g.beginPath(); g.ellipse(ox + Math.cos(a) * 27, cy + Math.sin(a) * 27, 20, 12, a, 0, Math.PI * 2); g.fill(); }
+  g.fillStyle = blue; g.beginPath(); g.arc(ox, cy, 13, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#ffffff'; g.beginPath(); g.arc(ox, cy, 6, 0, Math.PI * 2); g.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy; return t;
+}
+let SIGN_MAT = null, SIGN_SIDE = null;
+const PLINTH = new THREE.MeshStandardMaterial({color: 0xcfcbc2, roughness: .9});
+function makeSign() {
+  SIGN_MAT ||= new THREE.MeshStandardMaterial({map: signTexture(), alphaTest: .5, side: THREE.DoubleSide, roughness: .45});
+  SIGN_SIDE ||= new THREE.MeshStandardMaterial({map: SIGN_MAT.map, color: 0x9aa6c8, alphaTest: .5, side: THREE.DoubleSide, roughness: .45});
+  const g = new THREE.Group();
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(11, .9, 1.4), PLINTH); plinth.position.y = .45; g.add(plinth);
+  for (let k = 0; k < 9; k++) { // stacked cards give the letters some thickness; the outer two carry the bright faces
+    const letters = new THREE.Mesh(new THREE.PlaneGeometry(10.4, 2.6), k === 0 || k === 8 ? SIGN_MAT : SIGN_SIDE);
+    letters.position.set(0, .9 + 1.3, -.2 + k * .05); g.add(letters);
+  }
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  return g;
+}
+// Street-name blade (white on blue, as on Rochester corners) with an optional ONE WAY plate below.
+const POLE_METAL = new THREE.MeshStandardMaterial({color: 0x8d9094, roughness: .5, metalness: .6});
+const PLATE_BACK = new THREE.MeshStandardMaterial({color: 0xa9adb1, roughness: .5, metalness: .5});
+const signPoleGeo = new THREE.CylinderGeometry(.04, .04, 3.3, 8); signPoleGeo.translate(0, 1.65, 0);
+const signMats = new Map();
+function plateMaterial(kind, text) {
+  const key = kind + ':' + text;
+  if (signMats.has(key)) return signMats.get(key);
+  const c = document.createElement('canvas'), g = c.getContext('2d');
+  if (kind === 'name') {
+    c.width = 1024; c.height = 160;
+    g.fillStyle = '#1b4e9b'; g.fillRect(0, 0, 1024, 160);
+    g.strokeStyle = '#ffffff'; g.lineWidth = 8; g.strokeRect(10, 10, 1004, 140);
+    g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    let size = 96; do { g.font = `600 ${size}px Arial, sans-serif`; size -= 4; } while (g.measureText(text).width > 960 && size > 30);
+    g.fillText(text, 512, 84);
+  } else { // ONE WAY with an arrow pointing to the plate's right (+x)
+    c.width = 512; c.height = 170;
+    g.fillStyle = '#111111'; g.fillRect(0, 0, 512, 170);
+    g.fillStyle = '#ffffff'; g.fillRect(12, 30, 420, 110);
+    g.beginPath(); g.moveTo(420, 8); g.lineTo(504, 85); g.lineTo(420, 162); g.closePath(); g.fill();
+    g.fillStyle = '#111111'; g.font = '800 78px Arial, sans-serif'; g.textBaseline = 'middle'; g.fillText('ONE WAY', 36, 88);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy;
+  const m = new THREE.MeshStandardMaterial({map: t, roughness: .45, metalness: .1});
+  signMats.set(key, m); return m;
+}
+function makeStreetSign(p) {
+  const g = new THREE.Group();
+  const pole = new THREE.Mesh(signPoleGeo, POLE_METAL); g.add(pole);
+  const plate = (mat, w, h, y, back = mat) => {
+    const front = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); front.position.set(0, y, .055); g.add(front);
+    const rear = new THREE.Mesh(new THREE.PlaneGeometry(w, h), back); rear.position.set(0, y, -.055); rear.rotation.y = Math.PI; g.add(rear);
+  };
+  plate(plateMaterial('name', p.name), 1.6, .25, 3.1);           // double-sided blade
+  if (p.oneway) plate(plateMaterial('oneway', 'ONE WAY'), .9, .3, 2.75, PLATE_BACK);
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  return g;
+}
+const propsGroup = new THREE.Group(); scene.add(propsGroup);
+// The Liberty Pole (1965): a tall stainless steel mast whose stays fan out in a cone strung with lights.
+// Height, cable count and anchor ring are estimates from the walk-through video, not survey data.
+function makeLibertyPole(p) {
+  const g = new THREE.Group(), H = p.height || 58, R = p.radius || 10.5, n = p.cables || 48;
+  const steel = new THREE.MeshStandardMaterial({color: 0xd9dcdf, metalness: .85, roughness: .28});
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(.16, .55, H, 20), steel); mast.position.y = H / 2; mast.castShadow = true; g.add(mast);
+  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.45, .7, 8), new THREE.MeshStandardMaterial({color: 0xa7a39b, roughness: .9}));
+  plinth.position.y = .35; plinth.receiveShadow = plinth.castShadow = true; g.add(plinth);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(.35, 12, 8), steel); cap.position.y = H + .2; g.add(cap);
+  const top = H - 1.5, pts = [], bulbs = [];
+  for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2, x = Math.cos(a) * R, z = Math.sin(a) * R;
+    pts.push(0, top, 0, x, .5, z);
+    for (let k = 1; k < 40; k++) { const t = k / 40; bulbs.push(x * t, top + (.5 - top) * t, z * t); }
+  }
+  const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  g.add(new THREE.LineSegments(cg, new THREE.LineBasicMaterial({color: 0xc9cdd1, transparent: true, opacity: .7})));
+  const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(bulbs, 3));
+  g.add(new THREE.Points(bg, new THREE.PointsMaterial({color: 0xfff4d6, size: .09, sizeAttenuation: true})));
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(R, .22, 6, 64), new THREE.MeshStandardMaterial({color: 0x9c988f, roughness: .9}));
+  ring.rotation.x = Math.PI / 2; ring.position.y = .3; ring.receiveShadow = true; g.add(ring);
+  return g;
+}
+function placeProps() {
+  for (const o of [...propsGroup.children]) { propsGroup.remove(o); o.traverse(m => m.geometry?.dispose()); }
+  for (const p of [...PROPS, ...localLooks.props]) {
+    // heading: the prop's +x (letters' reading direction / one-way arrow) points along game (cos h, sin h).
+    if (p.kind === 'i_love_roc') {
+      const sign = makeSign(); sign.position.set(p.x, groundAt(p.x, p.y), -p.y); sign.rotation.y = p.heading || 0; propsGroup.add(sign);
+    } else if (p.kind === 'liberty_pole') {
+      if (!loaded(p.x, p.y)) continue;
+      const pole = makeLibertyPole(p); pole.position.set(p.x, groundAt(p.x, p.y), -p.y); propsGroup.add(pole);
+    } else if (p.kind === 'street_sign' && p.name) {
+      if (!loaded(p.x, p.y)) continue;
+      const sign = makeStreetSign(p); sign.position.set(p.x, walkGroundAt(p.x, p.y), -p.y); sign.rotation.y = p.heading || 0; propsGroup.add(sign);
+    }
+  }
+  placeCrowns();
+  placeKits();
+  coatScene(propsGroup,LOW,true);
+  renderer.shadowMap.needsUpdate = true;
+}
+// Landmark rooftops (landmarks3d.js) on the highest part of each listed building once its chunk is built.
+const crownGroup = new THREE.Group(); scene.add(crownGroup); const crownBuilt = new Map(); // key -> group
+// Landmark kit buildings (kit3d.js), built once each the first time a chunk lists them.
+const kitPending = new Set();
+function placeKits() {
+  for (const key of kitPending) {
+    const mass = MASSING[key];
+    if (!KIT.built.has(key) && mass) buildKit(scene, key, mass, (x, y) => walkGroundAt(x, y, mass.base + 1.5));
+  }
+  kitPending.clear();
+}
+function placeCrowns() {
+  // Per landmark: the largest tier within 6 m of its highest roof, so a small penthouse never takes the crown.
+  const tiers = new Map(), best = new Map();
+  for (const c of chunks.values()) for (const b of c.colliders || []) {
+    const key = b.f && lookKey(b.f); if (!key || !CROWNS[key] || (LOW && CROWNS[key] !== 'savingsBank') || !b.rings?.[0]) continue;
+    if (KIT.built.get(key)) continue; // the kit model carries its own crown
+    (tiers.get(key) || tiers.set(key, []).get(key)).push(b);
+  }
+  const area = r => Math.abs(r.reduce((s, p, i) => { const q = r[(i + 1) % r.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+  for (const [key, list] of tiers) {
+    const hi = Math.max(...list.map(b => b.top)), pick = list.filter(b => b.top > hi - 6).sort((a, b) => area(b.rings[0]) - area(a.rings[0]))[0];
+    best.set(key, {top: pick.top, ring: pick.rings[0]});
+  }
+  for (const [key, g] of crownBuilt) if (!best.has(key)) { crownGroup.remove(g); crownBuilt.delete(key); }
+  for (const [key, b] of best) {
+    const sig = b.top.toFixed(2) + ':' + b.ring?.length; if (crownBuilt.get(key)?.userData.sig === sig) continue;
+    if (crownBuilt.has(key)) crownGroup.remove(crownBuilt.get(key));
+    const g = makeCrown(CROWNS[key], b.ring, b.top); if (!g) continue;
+    g.userData.sig = sig; crownGroup.add(g); crownBuilt.set(key, g);
+  }
+}
+
+const inspector = {open: false, target: null};
+function pickBuilding() {
+  const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+  const L = Math.hypot(dir.x, dir.z) || 1, ux = dir.x / L, uy = -dir.z / L;
+  const all = [...chunks.values()].flatMap(c => c.colliders || []);
+  for (let t = 1; t < 260; t += .75) {
+    const x = me.x + ux * t, y = me.y + uy * t;
+    for (const b of all) {
+      const [a, bb, cc, d] = b.box;
+      if (b.parked || x < a || x > cc || y < bb || y > d) continue;
+      if (insideRing(x, y, b.rings[0])) return {f: b.f, distance: t, height: b.top - b.base};
+    }
+  }
+  return null;
+}
+function inspectorText() {
+  const lines = Object.entries(localLooks.buildings).map(([k, v]) => `  '${k}': ${JSON.stringify(v)},`);
+  const props = localLooks.props.map(p => `  ${JSON.stringify(p)},`);
+  return `BUILDINGS:\n${lines.join('\n') || '  (none yet)'}\nPROPS:\n${props.join('\n') || '  (none yet)'}`;
+}
+function drawInspector(note = '') {
+  let box = $('inspect');
+  if (!box) {
+    box = document.createElement('div'); box.id = 'inspect'; box.className = 'panel';
+    box.style.cssText = 'position:fixed;right:12px;bottom:12px;max-width:430px;font-size:13px;line-height:1.5;z-index:5';
+    document.body.append(box);
+  }
+  box.hidden = !inspector.open; if (!inspector.open) return;
+  const t = inspector.target, f = t?.f, key = f ? lookKey(f) : '', look = f ? lookFor(f) : null;
+  const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+  box.innerHTML = `<b>Building inspector</b> <small>(I to close)</small><br>` +
+    (f ? `<b>${esc(f.name || f.tags?.name || 'Unnamed building')}</b><br><code>${esc(key)}</code> · ${t.height.toFixed(1)} m tall · ${t.distance.toFixed(0)} m away<br>` +
+      `Look · <b>${esc(look ? LOOKS[look].label : 'automatic estimate')}</b><br>` +
+      finishEvidence(f).map(line => esc(line) + '<br>').join('')
+      : 'No building in view. Face one and press <kbd>I</kbd> again.<br>') +
+    PICKABLE.map((k, i) => `<kbd>${i + 1}</kbd> ${esc(LOOKS[k].label)}`).join('<br>') +
+    `<br><kbd>0</kbd> automatic · <kbd>L</kbd> place I ♥ ROC sign here · <kbd>Del</kbd> remove my signs · <kbd>C</kbd> copy list<br>` +
+    `<small>Player at x ${me.x.toFixed(1)}, y ${me.y.toFixed(1)}. Looks are hand-painted to resemble the real buildings; they are not photographs.</small>` +
+    (note ? `<br><b>${esc(note)}</b>` : '') +
+    `<textarea readonly style="width:100%;height:80px;margin-top:6px;font-size:11px">${esc(inspectorText())}</textarea>`;
+}
+function rebuildBuiltChunks() { for (const [id, c] of [...chunks]) if (c.group) disposeChunk(id); }
+addEventListener('keydown', e => {
+  if (e.target?.tagName === 'INPUT' || e.target?.tagName === 'TEXTAREA' || gps.opened || !me.ready) return;
+  const k = e.key.toLowerCase();
+  if (k === 'i' && !e.repeat) { inspector.open = !inspector.open; if (inspector.open) inspector.target = pickBuilding(); drawInspector(); return; }
+  if (!inspector.open) return;
+  const n = Number(k);
+  if (/^[0-9]$/.test(k) && n <= PICKABLE.length && inspector.target) {
+    localLooks.buildings[lookKey(inspector.target.f)] = n === 0 ? '' : PICKABLE[n - 1];
+    saveLocalLooks(); rebuildBuiltChunks(); drawInspector(n === 0 ? 'Back to automatic.' : 'Saved in this browser. Press C and send me the list to make it permanent.');
+  } else if (k === 'l' && !e.repeat) {
+    localLooks.props.push({kind: 'i_love_roc', x: +(me.x - Math.sin(cam.yaw) * 6).toFixed(2), y: +(me.y + Math.cos(cam.yaw) * 6).toFixed(2), heading: +cam.yaw.toFixed(3)});
+    saveLocalLooks(); placeProps(); drawInspector('Sign placed 6 m in front of the camera.');
+  } else if (k === 'delete' || k === 'backspace') {
+    localLooks.props = []; saveLocalLooks(); placeProps(); drawInspector('Your placed signs were removed.');
+  } else if (k === 'c' && !e.repeat) {
+    navigator.clipboard?.writeText(inspectorText()).then(() => drawInspector('Copied. Paste it to Claude.'), () => drawInspector('Copy blocked: select the text box and copy it.'));
+  }
+});
+
+
+// ---------------------------------------------------------------------------
+// Browser build (shared world): version label, props/landmarks, interactions (E), search (F or /), Auto/Low (O)
+
+let BUILD = null;
+async function loadBuild(snapshotInfo) {
+  const status = await fetch('/api/browser-build').then(r => r.ok ? r.json() : null).catch(() => null);
+  const wanted = qs.get('build') || status?.latest?.id;
+  const label = $('build');
+  if (!wanted) { label.textContent = 'No browser build yet — open it from ROC Studio (Play Browser Build).'; label.classList.add('stale'); return; }
+  const doc = await fetch('/api/browser-build/world?id=' + encodeURIComponent(wanted)).then(r => r.ok ? r.json() : null).catch(() => null);
+  if (!doc) { label.textContent = `Browser build ${wanted} is missing. Open the latest from ROC Studio.`; label.classList.add('stale'); return; }
+  BUILD = doc.build;
+  const when = new Date(BUILD.built_at), date = isNaN(when) ? BUILD.built_at : when.toLocaleString([], {year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'});
+  const newer = status?.latest && status.latest.id !== BUILD.id;
+  label.textContent = `Build ${BUILD.label} · ${date} · ${doc.area.label}${doc.snapshot !== snapshotInfo.world?.id ? ' · world changed since this build' : ''}${newer ? ` · newer build ${status.latest.label} available` : ''}`;
+  label.classList.toggle('stale', !!newer || doc.snapshot !== snapshotInfo.world?.id);
+  document.title = `ROC Bottom ${BUILD.label} | ${doc.area.label}`;
+  SHARED = new SharedWorld({scene, doc, groundAt, walkGroundAt, loaded, lowQuality: LOW, onToast: toast, storage:reviewStorage});
+  SHARED.lampFx = lamps => lampGlow(lamps, {low: LOW});
+  SHARED.scanned = (role, items, group) => !LOW && placeScanned(role, items, group);
+}
+let toastTimer = 0;
+function toast(text, ms = 4200) { const t = $('toast'); t.textContent = text; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms); }
+const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+function showCard(c) {
+  const box = $('card'); if (!c) { box.hidden = true; return; }
+  box.innerHTML = `<h3>${esc(c.title)}</h3>${c.lines.map(l => `<p>${esc(l)}</p>`).join('')}${c.vote ? `<p><b>${esc(c.vote)}</b></p>` : ''}` +
+    `<small class="muted">${c.choices ? c.choices.map((v, i) => `<kbd>${i + 1}</kbd> ${esc(v)}`).join(' · ') + ' · ' : ''}${c.more ? '<kbd>E</kbd> next · ' : ''}walk away or <kbd>Esc</kbd> to close</small>`;
+  box.hidden = false;
+}
+let sharedTarget = null, targetBeam = null;
+function markTarget(r) {
+  sharedTarget = r;
+  if (!targetBeam) {
+    targetBeam = new THREE.Mesh(new THREE.CylinderGeometry(.6, .6, 60, 12, 1, true), new THREE.MeshBasicMaterial({color: 0xf2c230, transparent: true, opacity: .28, depthWrite: false, side: THREE.DoubleSide, fog: false}));
+    scene.add(targetBeam);
+  }
+  targetBeam.visible = !!r;
+  if (r) targetBeam.position.set(r.x, groundAt(r.x, r.y) + 30, -r.y);
+  $('target').hidden = !r;
+}
+function gotoTarget(r = sharedTarget) {
+  // Teleport to the nearest open, walkable spot next to the target (buildings: the street in front).
+  if (!r || !stream) return false;
+  let best = null;
+  for (const c of stream.cache.values()) for (const f of c.features) {
+    if (f.kind !== 'road' || ['motorway', 'trunk', 'motorway_link'].includes(f.tags?.highway)) continue;
+    for (const [x, y] of f.points) { const d = Math.hypot(x - r.x, y - r.y); if ((!best || d < best.d) && !colliderHit(x, y, 0)) best = {x, y, d}; }
+  }
+  const spots = [];
+  for (let a = 0; a < 16; a++) for (const rad of [2.5, 4, 6, 9]) spots.push([r.x + Math.cos(a * Math.PI / 8) * rad, r.y + Math.sin(a * Math.PI / 8) * rad]);
+  const near = spots.filter(([x, y]) => loaded(x, y) && !colliderHit(x, y, walkGroundAt(x, y) + .1) && !Water.waterAt(x, y))
+    .sort((a, b) => Math.hypot(a[0] - r.x, a[1] - r.y) - Math.hypot(b[0] - r.x, b[1] - r.y))[0];
+  const spot = near && (r.type !== 'building') ? {x: near[0], y: near[1]} : best;
+  if (!spot) { toast('That place is outside the loaded area. Walk closer and try again.'); return false; }
+  me.x = spot.x; me.y = spot.y; me.z = walkGroundAt(spot.x, spot.y) + .3; me.vz = 0;
+  cam.yaw = Math.atan2(-(r.x - me.x), r.y - me.y); // face the target
+  return true;
+}
+function bearing(dx, dy) { return ['E', 'NE', 'N', 'NW', 'W', 'SW', 'S', 'SE'][((Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) % 8) + 8) % 8]; }
+function sharedTick(dt, now) {
+  const near = SHARED.tick(me, dt, now);
+  const prompt = $('prompt');
+  if (near && $('search').hidden) { prompt.textContent = `E · ${near.p.label || SHARED.asset(near.p.asset).label || 'Look'}`; prompt.hidden = false; }
+  else prompt.hidden = true;
+  if (SHARED.card && (!near || near.p.id !== SHARED.card.id)) { SHARED.closeCard(); showCard(null); }
+  if (sharedTarget) {
+    const dx = sharedTarget.x - me.x, dy = sharedTarget.y - me.y, d = Math.hypot(dx, dy);
+    $('target').textContent = `➜ ${sharedTarget.label} · ${d.toFixed(0)} m ${bearing(dx, dy)}${d > 12 ? ' · T to go there' : ' · here'}`;
+  }
+}
+let searchHits = [], searchIndex = 0;
+function openSearch(open) {
+  const box = $('search'); box.hidden = !open;
+  if (!open) $('searchBox').blur(); // otherwise the hidden input keeps focus and swallows E/T
+  if (open) { keys.clear(); if (document.pointerLockElement) document.exitPointerLock?.(); $('searchBox').value = ''; renderSearch(); setTimeout(() => $('searchBox').focus(), 0); }
+}
+function renderSearch() {
+  searchHits = SHARED ? SHARED.search($('searchBox').value, 10) : []; searchIndex = Math.min(searchIndex, Math.max(0, searchHits.length - 1));
+  $('searchResults').innerHTML = searchHits.length ? searchHits.map((r, i) => {
+    const dx = r.x - me.x, dy = r.y - me.y;
+    return `<li role="option" data-i="${i}" aria-selected="${i === searchIndex}">${esc(r.label)} <small>${esc(r.type)} · ${Math.hypot(dx, dy).toFixed(0)} m ${bearing(dx, dy)}</small></li>`;
+  }).join('') : `<li><small>${$('searchBox').value ? 'Nothing found in this build. Try a street number, a name, or a word like oak, lamp, hydrant.' : 'Type an address or a thing.'}</small></li>`;
+}
+function chooseSearch(i, go = false) {
+  const r = searchHits[i]; if (!r) return;
+  markTarget(r); openSearch(false); if (go) gotoTarget(r);
+  toast(`Marked: ${r.label}${go ? '' : ' — follow the yellow beam, or press T to go there.'}`, 3000);
+}
+$('searchBox').addEventListener('input', () => { searchIndex = 0; renderSearch(); });
+$('searchBox').addEventListener('keydown', e => {
+  if (e.key === 'Escape') { e.preventDefault(); openSearch(false); }
+  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); searchIndex = Math.max(0, Math.min(searchHits.length - 1, searchIndex + (e.key === 'ArrowDown' ? 1 : -1))); renderSearch(); }
+  else if (e.key === 'Enter') { e.preventDefault(); chooseSearch(searchIndex, e.shiftKey); }
+  e.stopPropagation();
+});
+$('searchResults').addEventListener('click', e => { const li = e.target.closest('li[data-i]'); if (li) chooseSearch(Number(li.dataset.i)); });
+addEventListener('keydown', e => {
+  if (e.target?.tagName === 'INPUT' || e.target?.tagName === 'TEXTAREA' || gps.opened || !me.ready || inspector.open) return;
+  const k = e.key.toLowerCase();
+  if ((k === 'f' || k === '/') && !e.repeat) { e.preventDefault(); openSearch(true); }
+  else if (k === 'e' && !e.repeat && SHARED) { const c = SHARED.interact(); showCard(c); }
+  else if ((k === '1' || k === '2') && SHARED?.card) { const c = SHARED.vote(Number(k) - 1); if (c) { showCard(c); toast('Vote recorded in this browser. The cousins remain unconvinced.'); } }
+  else if (k === 'escape' && SHARED?.card) { SHARED.closeCard(); showCard(null); }
+  else if (k === 't' && !e.repeat && sharedTarget) gotoTarget();
+  else if (k === 'o' && !e.repeat) {
+    const next = LOW ? 'auto' : 'low'; localStorage.setItem(QUALITY_KEY, next);
+    const u = new URL(location.href); u.searchParams.set('quality', next); location.replace(u);
+  }
+});
+let gotoDone = false;
+function applyGoto() {
+  if (REVIEW) return;
+  // ?goto=<object id or address words> from ROC Studio search: mark and walk up to it once the world is ready.
+  if (gotoDone || !SHARED || !me.ready || !qs.get('goto')) return;
+  const want = qs.get('goto'), all = SHARED.doc.search || [];
+  const r = all.find(e => e.id === want) || SHARED.search(want.replace(/[._-]/g, ' '), 1)[0];
+  gotoDone = true;
+  if (r?.type === 'area') { respawnAt({x: r.x, y: r.y, name: r.label}, [r.label, 'Development area: same map as the Liberty Pole. Your saved game and spawn are unchanged.']); return; }
+  if (r) { markTarget(r); setTimeout(() => gotoTarget(r), 300); }
+}
+setInterval(applyGoto, 500);
+
+function setView(v) {
+  // v = {x, y, h (eye height m), yaw (0 = north, pi/2 = west), pitch, fov}; null returns to the chase camera.
+  viewOverride = v ? {h: 2.5, pitch: 0, ...v} : null;
+  camera.fov = v?.fov || 60; camera.updateProjectionMatrix(); hero.root.visible = !v;
+  if (v) { me.x = v.x; me.y = v.y; }
+}
+window.roc3d = {kit: () => KIT, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
+start().catch(e => { $('loading').innerHTML = '<h2>3D view failed to start</h2><p>' + String(e.message || e) + '</p>'; console.error(e); });
+

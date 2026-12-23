@@ -384,7 +384,7 @@ export function buildCar(name, {detail = 1} = {}) {
   const [gx, g0, g1, gt, gb] = F.grille, GX = gx * half / .93;
   if (S.face !== 'round') {
     strip(GX, yF(g0), yF(g1), 'gloss', C.black, .006, gt);
-    { const n = !hi ? (S.chrome ? 3 : 0) : S.face === 'xl' || S.face === 'truck' ? gb : gb + 2, col = S.chrome && S.face !== 'sedan' ? silver : C.dark; // slats, cut to the grille's shape
+    { const n = !hi ? (S.chrome ? 2 : 0) : S.face === 'xl' || S.face === 'truck' ? gb : gb + 2, col = S.chrome && S.face !== 'sedan' ? silver : C.dark; // slats, cut to the grille's shape
       for (let i = 1; i <= n; i++) { const y = lerp(yF(g0), yF(g1), i / (n + 1)), low = (y - yF(g0)) / (Math.abs(gt) * H0 || 1), x = GX * (gt > 0 ? Math.min(.97, Math.max(0, low) ** (1 / 3)) : .97) - .012; if (x > .08) patch(-qF(x), qF(x), y - (S.chrome ? .009 : .006), y + (S.chrome ? .009 : .006), 'metal', col, {n: 10, off: .014, mirror: false}); }
       if (hi && S.chrome && S.face !== 'slim') { patch(-qF(GX), qF(GX), yF(g1) - .004, yF(g1) + .014, 'metal', C.chrome, {n: 12, off: .012, mirror: false}); if (gt >= 0) patch(-qF(GX), qF(GX), t => yF(g0) + gt * H0 * Math.abs(2 * t - 1) ** 3 - .014, t => yF(g0) + gt * H0 * Math.abs(2 * t - 1) ** 3 + .004, 'metal', C.chrome, {n: 14, off: .012, mirror: false}); }
       if (hi) disc(.0001, lerp(yF(g0), yF(g1), S.face === 'slim' ? .5 : .55), S.face === 'slim' ? .034 : .052, 'metal', C.chrome, .02, 20); if (hi) disc(.0001, lerp(yF(g0), yF(g1), S.face === 'slim' ? .5 : .55), S.face === 'slim' ? .025 : .042, 'gloss', C.dark, .023, 20); } // blank emblem
