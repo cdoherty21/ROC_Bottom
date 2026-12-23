@@ -54,6 +54,7 @@ jobs:
       - run: node tests/test_relief.mjs
       - run: node tests/test_defects.mjs
       - run: node tests/test_kit.mjs
+      - run: node tests/test_cars.mjs
       - run: node tests/test_browser_panel.js
       - run: node tests/test_studio_update.js
       - run: node --check browser_panel.js

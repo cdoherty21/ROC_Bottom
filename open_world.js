@@ -11,7 +11,7 @@ import {createVehicle, stepVehicle, CLASSES} from '/vehicle_physics.js';
 import {VehicleAudio, blip, Footsteps, pistolSound} from '/sfx.js';
 import {PistolPresenter, pullTrigger} from '/pistol3d.js';
 import {NIGHT} from '/weather.js';
-import {Nav, Companion, Missions, roadGraph, Traffic, Arsenal, wheelPick, WEAPONS, DRIVABLE, ROAD_HALF} from '/gameplay.js';
+import {Nav, Companion, Missions, roadGraph, Traffic, Arsenal, wheelPick, WEAPONS, DRIVABLE, ROAD_HALF, LANE} from '/gameplay.js';
 import {createPolice} from '/police_world.js';
 import {Junctions3D} from '/junctions3d.js';
 import {makeSave, greeting, respawnSite, wakeLines} from '/world_sim.js';
@@ -610,7 +610,7 @@ export function createOpenWorld(api) {
     for (const e of graph.edges) for (const [x, y] of e.pts) { const d = Math.hypot(x - S.car.x, y - S.car.y); if (!best || d < best.d) best = {d, x, y, e}; }
     if (!best || best.d > 80) return;
     const r = roadAt(best.x, best.y);
-    Object.assign(car, {x: best.x + Math.cos((r?.heading || 0) - Math.PI / 2) * 2, y: best.y + Math.sin((r?.heading || 0) - Math.PI / 2) * 2, heading: r?.heading || 0, placed: true});
+    Object.assign(car, {x: best.x + Math.cos((r?.heading || 0) - Math.PI / 2) * LANE, y: best.y + Math.sin((r?.heading || 0) - Math.PI / 2) * LANE, heading: r?.heading || 0, placed: true});
     carMesh.visible = true;
   }
   // The car stays on the carriageway: kerbs, buildings, other cars and the river are solid.

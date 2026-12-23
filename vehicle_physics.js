@@ -101,6 +101,9 @@ function substep(v, P, inp, dt, solid, dims) {
   const nx = v.x + (v.vx * c - v.vy * s) * dt, ny = v.y + (v.vx * s + v.vy * c) * dt, nh = v.heading + v.r * dt;
   // solid(x, y) is truthy where the car cannot go; 'soft' (a kerb or the road edge) stops it without damage.
   const hits = footprint(nx, ny, nh, dims).map(([x, y]) => solid(x, y));
+  // A car that already touches something (parked tight, nudged by another car) may drive clear of it: only points
+  // of the outline that were free before count as a hit, so walls still stop it.
+  if (hits.some(Boolean) && Math.hypot(v.vx, v.vy) < 4) { const now = footprint(v.x, v.y, v.heading, dims); for (let i = 0; i < hits.length; i++) if (hits[i] && solid(...now[i]) && now.some(([x, y]) => !solid(x, y))) hits[i] = false; }
   if (hits.some(Boolean)) {
     const hitSpeed = Math.hypot(v.vx, v.vy), hard = hits.some(h => h && h !== 'soft');
     // Scrape: keep the turn if only rotating is free; bounce back a little; lose most speed.

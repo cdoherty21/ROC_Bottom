@@ -171,7 +171,7 @@ const SECTION = {
   rear: curve([[0, .09], [.14, .02], [.36, .0], [.44, .035], [.58, .055], [.92, .045], [.97, .055], [1, .085]]),
   rearDeck: curve([[0, .10], [.14, .02], [.42, .0], [.54, .035], [.75, .05], [.93, .012], [.97, .012], [1, .05]]),
 };
-const LEVELS = [0, .05, .1, .15, .2, .25, .32, .4, .47, .55, .63, .69, .72, .755, .79, .84, .9, .94, .97, .985, 1], LEVELS_LO = [0, .1, .2, .42, .60, .72, .79, .9, .97, 1];
+const LEVELS = [0, .05, .1, .15, .2, .25, .32, .4, .47, .55, .63, .69, .72, .755, .79, .84, .9, .94, .97, .985, 1], LEVELS_LO = [0, .1, .2, .42, .72, .79, .97, 1];
 
 // Build one car body. detail 1 = near, 0 = far/Low. Returns {groups, wheel, wheels, dims, lamps, plates, bar, name}.
 export function buildCar(name, {detail = 1} = {}) {
@@ -180,12 +180,12 @@ export function buildCar(name, {detail = 1} = {}) {
   const axles = [Z(S.over), Z(S.over + S.wb)], topAt = curve(S.top.map(([d, y]) => [Z(d), y])), boxy = !!S.boxy;
   const sec = {side: boxy ? SECTION.sideBoxy : SECTION.side, front: boxy ? SECTION.frontBoxy : SECTION.front, rear: S.rear === 'deck' ? SECTION.rearDeck : SECTION.rear};
   const body = {F: N, B: -N, W: half, wF: half - (boxy ? .035 : .065), wR: half - (boxy ? .02 : .05), bowF: boxy ? .10 : .15, bowR: boxy ? .035 : .085, rF: boxy ? .2 : .30, rR: boxy ? .1 : .24};
-  const nEnd = hi ? 8 : 4, nCorner = hi ? 7 : 4;
+  const nEnd = hi ? 8 : 3, nCorner = hi ? 7 : 3;
   // side columns: dense round the wheel arches, sparse along the doors
   const probe = outline(body, 2, 2, [0, 1]).zSide, frac = z => (z - probe[0]) / (probe[1] - probe[0]), cols = new Set([0, 1]);
-  for (const a of axles) for (const t of range(0, Math.PI, hi ? 20 : 10)) cols.add(frac(a + arch * Math.cos(t)));
-  for (const t of range(0, 1, hi ? 14 : 6)) cols.add(t);
-  const raw = [...cols].filter(t => t >= 0 && t <= 1).sort((a, b) => a - b), exact = new Set(axles.flatMap(a => range(0, Math.PI, hi ? 20 : 10).map(t => frac(a + arch * Math.cos(t)))));
+  for (const a of axles) for (const t of range(0, Math.PI, hi ? 20 : 8)) cols.add(frac(a + arch * Math.cos(t)));
+  for (const t of range(0, 1, hi ? 14 : 4)) cols.add(t);
+  const raw = [...cols].filter(t => t >= 0 && t <= 1).sort((a, b) => a - b), exact = new Set(axles.flatMap(a => range(0, Math.PI, hi ? 20 : 8).map(t => frac(a + arch * Math.cos(t)))));
   const sides = raw.filter((t, i) => exact.has(t) || t === 0 || t === 1 || !raw.some((u, j) => j !== i && exact.has(u) && Math.abs(u - t) < .012));
   const O = outline(body, nEnd, nCorner, sides), bottom = (p) => S.sill + (p.nz > 0 ? -.02 : .05) * p.nz * p.nz;
   // Section insets, straight between the mesh's own levels, so trim laid on the wall never sinks into it.
@@ -209,7 +209,7 @@ export function buildCar(name, {detail = 1} = {}) {
 
   // cabin outlines (base at the belt, top at the roof), matching point for point
   const baseW = half - (boxy ? .055 : .085), tumble = S.slab ? .10 : boxy ? .13 : S.height < 1.5 ? .20 : .17, roofW = half - (boxy ? .055 : .085) - tumble;
-  const wins = S.windows, cabCols = [...new Set([0, 1, ...wins.flat(), ...range(0, 1, hi ? 16 : 8).filter(t => !wins.flat().some(w => Math.abs(w - t) < .025))])].sort((a, b) => a - b);
+  const wins = S.windows, cabCols = [...new Set([0, 1, ...wins.flat(), ...range(0, 1, hi ? 16 : 4).filter(t => !wins.flat().some(w => Math.abs(w - t) < .025))])].sort((a, b) => a - b);
   const deck = S.rear === 'deck', bed = S.rear === 'bed';
   const base = outline({F: Z(S.cowl), B: Z(S.glassEnd), W: baseW, wF: baseW - .03, wR: baseW - (deck ? .13 : boxy ? .0 : .045), bowF: S.boxy && !S.slab ? .16 : .24, bowR: bed || S.slab ? .02 : deck ? .16 : .07, rF: .075, rR: bed || S.slab ? .07 : .12}, nEnd, nCorner, cabCols);
   const [r0, r1] = [Z(S.header) - .2, Z(S.tail) + .15], [b0, b1] = base.zSide, roofT = []; // side fractions along the roof: end pillars rake, centre pillars stand
@@ -283,6 +283,7 @@ export function buildCar(name, {detail = 1} = {}) {
   const qF = x => cross(0, 1, p => p.x, x), qR = x => cross(fine.length - 1, -1, p => p.x, x), qS = z => cross(nEnd, 1, p => -p.z, -z);
   // A patch lying on the wall between two q values and two heights (functions of 0..1 along it).
   const patch = (q0, q1, lo, up, mat, color, {n = 6, rows = 1, off = .004, mirror = true, uv = false} = {}) => {
+    if (!hi) { n = Math.max(1, Math.round(n / 3)); rows = 1; }
     m.set++; const f = v => typeof v === 'function' ? v : () => v, a = f(lo), b = f(up), one = s => {
       // sample at the mesh's own columns too, or a straight strip would cut through a rounded corner
       const T = range(0, 1, n), d = q1 - q0; for (const c of arc) for (const e of [c, -c]) { const t = (e - q0) / d; if (t > .002 && t < .998 && !T.some(u => Math.abs(u - t) < .004)) T.push(t); }
@@ -297,7 +298,7 @@ export function buildCar(name, {detail = 1} = {}) {
 
   // wheel arches: lip, well and (crossovers, trucks) black cladding
   for (const a of axles) {
-    m.set++; const T = range(-.12, Math.PI + .12, hi ? 24 : 12), w = S.clad ? .062 : .022, lift = S.clad ? .014 : .006;
+    m.set++; const T = range(-.12, Math.PI + .12, hi ? 24 : 8), w = S.clad ? .062 : .022, lift = S.clad ? .014 : .006;
     const P = (t, r, off) => { const z = a + r * Math.cos(t), y = Math.max(R + r * Math.sin(t), sill - .01); const e = at(qS(z), y, off); return [e.p[0], y, z]; };
     for (let i = 0; i < T.length - 1; i++) {
       const [t, u] = [T[i], T[i + 1]], o = [.8, Math.sin(t) * .1, Math.cos(t) * .1], mat = S.clad ? 'trim' : 'paint', col = S.clad ? C.plastic : undefined;
@@ -376,14 +377,17 @@ export function buildCar(name, {detail = 1} = {}) {
 
   // mirrors, wipers, aerial fin, roof rails, spoiler
   const mz = Z(S.cowl + (S.boxy ? .58 : .62)), my = topAt(mz) + (boxy ? .15 : .105), mh = boxy ? .24 : .15;
-  for (const s of [-1, 1]) { m.blob(s * (half + .075), my, mz, .22, mh, .13, 'paint', undefined, hi ? 14 : 8); m.box(s * (half - .03), my - .055, mz + .005, .13, .035, .07, 'trim', C.black);
+  for (const s of [-1, 1]) { m.blob(s * (half + .075), my, mz, .22, mh, .13, 'paint', undefined, hi ? 14 : 6); m.box(s * (half - .03), my - .055, mz + .005, .13, .035, .07, 'trim', C.black);
     m.set++; const x = s * (half + .075); m.quad([x - .09, my - mh * .36, mz - .0665], [x + .09, my - mh * .36, mz - .0665], [x + .09, my + mh * .36, mz - .0665], [x - .09, my + mh * .36, mz - .0665], [0, 0, -1], 'metal', C.chrome); }
   if (!bed && !S.slab) m.box(0, roofAt(z1 + .22) + .055, z1 + .22, .035, .055, .13, 'paint', undefined, {taper: .5, lean: -.03});
   if (S.rails) for (const s of [-1, 1]) { const x = s * (roofW - .09), a = z0 - .28, b = z1 + .22, k = 8, zs = range(a, b, k); m.set++;
     for (let i = 0; i < k; i++) { const Q = z => { const e = Math.min(1, Math.min(a - z, z - b) / .1); return roofAt(z) + .012 + .042 * e; }, w = .017, [u, v] = [zs[i], zs[i + 1]];
       m.quad([x - w, Q(u), u], [x + w, Q(u), u], [x + w, Q(v), v], [x - w, Q(v), v], [0, 1, 0], 'trim', C.plastic); for (const e of [-1, 1]) m.quad([x + e * w, Q(u), u], [x + e * w, Q(v), v], [x + e * w, Q(v) - .028, v], [x + e * w, Q(u) - .028, u], [e, 0, 0], 'trim', C.plastic); } }
-  if (S.rear === 'hatch' && !S.slab) { m.set++; const w = roofW - .12, y = roofAt(z1) - .012; m.quad([-w, y + .012, z1 + .1], [w, y + .012, z1 + .1], [w, y - .012, z1 - .1], [-w, y - .012, z1 - .1], [0, 1, 0], 'paint'); m.quad([-w, y - .012, z1 - .1], [w, y - .012, z1 - .1], [w, y - .04, z1 - .085], [-w, y - .04, z1 - .085], [0, 0, -1], 'gloss', C.black); m.quad([-w, y - .04, z1 - .085], [w, y - .04, z1 - .085], [w, y - .03, z1 + .05], [-w, y - .03, z1 + .05], [0, -1, 0], 'gloss', C.black);
-    m.box(0, y - .026, z1 - .088, .22, .012, .008, 'tail'); }
+  if (S.rear === 'hatch' && !S.slab) { // spoiler: grows out of the roof, following its crown and curved rear edge
+    m.set++; const w = roofW - .11, n = hi ? 10 : 4, U = range(-1, 1, n), y = roofAt(z1) - .012, P = (u, d, dy) => { const z = z1 + d + .05 * (1 - u * u) * -1 + .05; return [u * w, roofAt(Math.max(z, z1)) + .028 * (1 - (u * w / roofW) ** 2) + dy, z]; };
+    for (let i = 0; i < n; i++) { const [u, v] = [U[i], U[i + 1]], strip = (p, q, hint, mat, col) => m.quad(P(u, ...p), P(v, ...p), P(v, ...q), P(u, ...q), hint, mat, col);
+      strip([.16, -.004], [.03, .008], [0, 1, 0], 'paint'); strip([.03, .008], [-.12, -.012], [0, 1, 0], 'paint'); strip([-.12, -.012], [-.108, -.042], [0, 0, -1], 'gloss', C.black); strip([-.108, -.042], [.05, -.05], [0, -1, 0], 'gloss', C.black); }
+    m.box(0, y + .004, z1 - .122, .22, .012, .008, 'tail'); }
 
   // bed of a pickup: liner floor, inner walls, rail caps
   if (bed) { m.set++; const [a, b] = [Z(S.bed[0]), Z(S.bed[1])], x = half - .13, f = sill + .38, y = z => topAt(z) + .004, col = C.bedliner;
@@ -398,10 +402,10 @@ export function buildCar(name, {detail = 1} = {}) {
   m.quad([-xi, fy, zf], [xi, fy, zf], [xi, fy, zb], [-xi, fy, zb], [0, 1, 0], 'trim', C.cabin);
   for (const s of [-1, 1]) m.quad([s * xi, fy, zf - .1], [s * xi, fy, zb], [s * xi, topAt(zb) - .01, zb], [s * xi, topAt(zf) - .01, zf - .1], [-s, 0, 0], 'trim', C.cabin);
   m.box(0, topAt(Z(S.cowl)) - .06, Z(S.cowl + .52), 2 * xi - .1, .16, .55, 'trim', C.cabin, {taper: .02, lean: -.02});
-  const row = (d, xs, w) => { const y = topAt(Z(d)) - .06, roomy = roofAt(clamp(Z(d), z1, z0)) - y; for (const x of xs) { m.box(x, y + .02, Z(d), w, .5, .13, 'trim', C.seat, {taper: .12, lean: -.1}); m.blob(x, y + Math.min(.40, roomy - .16), Z(d) - .1, .25, .17, .1, 'trim', C.seat, 8); } };
+  const row = (d, xs, w) => { const y = topAt(Z(d)) - .06, roomy = roofAt(clamp(Z(d), z1, z0)) - y; for (const x of xs) { m.box(x, y + .02, Z(d), w, .5, .13, 'trim', C.seat, {taper: .12, lean: -.1}); m.blob(x, y + Math.min(.40, roomy - .16), Z(d) - .1, .25, .17, .1, 'trim', C.seat, hi ? 8 : 4); } };
   row(S.cowl + 1.42, [-.37, .37], .5); if (!S.slab) row(S.cowl + 2.32, [-.36, .36], .56); if (['suv3', 'police', 'minivan'].includes(name)) row(S.cowl + 3.05, [-.32, .32], .5);
-  if (hi) { m.set++; const sx = .37, sy = topAt(Z(S.cowl)) + .04, sz = Z(S.cowl + .86), T = range(0, Math.PI * 2, 16), P = (t, r, k) => [sx + r * Math.cos(t), sy + r * Math.sin(t) * .92, sz + r * Math.sin(t) * .38 + k];
-    for (let i = 0; i < 16; i++) { m.quad(P(T[i], .165, 0), P(T[i + 1], .165, 0), P(T[i + 1], .19, 0), P(T[i], .19, 0), [0, .4, -1], 'trim', C.black); m.quad(P(T[i], .165, 0), P(T[i + 1], .165, 0), P(T[i + 1], .19, 0), P(T[i], .19, 0), [0, -.4, 1], 'trim', C.black); } }
+  if (hi) { m.set++; const sx = .37, sy = topAt(Z(S.cowl)) + .04, sz = Z(S.cowl + .86), T = range(0, Math.PI * 2, 32), P = (t, r, k) => [sx + r * Math.cos(t), sy + r * Math.sin(t) * .92, sz + r * Math.sin(t) * .38 + k];
+    for (let i = 0; i < 32; i++) { m.quad(P(T[i], .165, 0), P(T[i + 1], .165, 0), P(T[i + 1], .19, 0), P(T[i], .19, 0), [0, .4, -1], 'trim', C.black); m.quad(P(T[i], .165, 0), P(T[i + 1], .165, 0), P(T[i + 1], .19, 0), P(T[i], .19, 0), [0, -.4, 1], 'trim', C.black); } }
   m.set++; for (const [q, h] of inner) { const k = q.map(p => [p[0] * .985, p[1], p[2]]); m.quad2(...k, h.map(v => -v), 'trim', C.liner); }
   for (const q of roofQuads) m.quad2(...q.map(p => [p[0], p[1] - .02, p[2]]), [0, -1, 0], 'trim', C.liner);
 
@@ -420,24 +424,25 @@ export function buildCar(name, {detail = 1} = {}) {
 
 // Alloy or steel wheel, axle along x, outer face at +x (mirror for the other side). Groups: trim (tyre) and metal.
 export function buildWheel(name, {detail = 1, style = 0} = {}) {
-  const S = SPECS[name], m = new Mesh(), hi = detail > 0, n = hi ? 36 : 16, R = S.wheelR, w = S.tyre / 2, r = S.rim, T = range(0, Math.PI * 2, n);
+  const S = SPECS[name], m = new Mesh(), hi = detail > 0, n = hi ? 36 : 14, R = S.wheelR, w = S.tyre / 2, r = S.rim, T = range(0, Math.PI * 2, n);
   const lathe = (prof, mat, col, set = true) => { if (set) m.set++; for (let i = 0; i < n; i++) for (let k = 0; k < prof.length - 1; k++) {
     const P = (t, [x, q]) => [x, q * Math.cos(t), q * Math.sin(t)], [a, b] = [prof[k], prof[k + 1]], t = (T[i] + T[i + 1]) / 2, dx = b[0] - a[0], dr = b[1] - a[1]; // outward = left of the profile direction
     m.quad(P(T[i], a), P(T[i + 1], a), P(T[i + 1], b), P(T[i], b), [dr, -dx * Math.cos(t), -dx * Math.sin(t)], mat, Array.isArray(col[0]) ? col[k] : col); } };
   // tyre from the inner bead round the tread to the outer bead (x decreasing = outward normal away from the axle)
-  lathe([[w * .86, r - .004], [w * .98, r + .03], [w, lerp(r, R, .55)], [w * .93, R - .022], [w * .80, R - .004], [w * .30, R], [w * .28, R - .007], [w * .22, R - .007], [w * .2, R], [-w * .2, R], [-w * .22, R - .007], [-w * .28, R - .007], [-w * .3, R], [-w * .8, R - .004], [-w * .93, R - .022], [-w, lerp(r, R, .55)], [-w * .9, r]], 'trim', C.tyre);
+  if (!hi) lathe([[w * .9, r], [w, lerp(r, R, .55)], [w * .85, R], [-w * .85, R], [-w, lerp(r, R, .5)]], 'trim', C.tyre);
+  else lathe([[w * .86, r - .004], [w * .98, r + .03], [w, lerp(r, R, .55)], [w * .93, R - .022], [w * .80, R - .004], [w * .30, R], [w * .28, R - .007], [w * .22, R - .007], [w * .2, R], [-w * .2, R], [-w * .22, R - .007], [-w * .28, R - .007], [-w * .3, R], [-w * .8, R - .004], [-w * .93, R - .022], [-w, lerp(r, R, .55)], [-w * .9, r]], 'trim', C.tyre);
   const face = w * .80, black = S.steel || style % 4 === 3, col = S.steel ? C.dark : black ? C.dark : style % 4 === 1 ? [.33, .34, .35] : C.silver;
   lathe([[face - .012, r - .016], [face + .008, r - .006], [face + .004, r + .004], [w * .84, r + .004]], 'metal', col);   // rim lip
   lathe([[-w * .7, r - .03], [face - .012, r - .016]], 'metal', C.dark); // barrel
   m.set++; for (let i = 0; i < n; i++) m.tri([-w * .1, 0, 0], [-w * .1, r * .99 * Math.cos(T[i]), r * .99 * Math.sin(T[i])], [-w * .1, r * .99 * Math.cos(T[i + 1]), r * .99 * Math.sin(T[i + 1])], [1, 0, 0], 'trim', C.well);
-  lathe([[w * .12, r * .30], [w * .12, r * .80], [-w * .08, r * .80]], 'metal', C.disc); // brake disc
+  if (hi || !S.steel) lathe([[w * .12, r * .30], [w * .12, r * .80], [-w * .08, r * .80]], 'metal', C.disc); // brake disc (a far steel wheel hides it)
   // spokes: tapered, dished towards the hub, with sides
-  const spoke = (a, w0, w1, twist = 0) => { m.set++; const seg = hi ? 4 : 2, g = range(0, 1, seg).map(t => { const q = lerp(.035, r - .012, t), th = a + twist * t, hw = lerp(w0, w1, t), x = face - .034 * (1 - t) ** 1.5 - .004, c = Math.cos(th), s = Math.sin(th);
+  const spoke = (a, w0, w1, twist = 0) => { m.set++; const seg = hi ? 4 : 1, g = range(0, 1, seg).map(t => { const q = lerp(.035, r - .012, t), th = a + twist * t, hw = lerp(w0, w1, t), x = face - .034 * (1 - t) ** 1.5 - .004, c = Math.cos(th), s = Math.sin(th);
       const at = (o, d) => [x - d, q * c - o * s, q * s + o * c]; return [at(-hw, .006), at(-hw * .55, 0), at(hw * .55, 0), at(hw, .006), at(-hw, .04), at(hw, .04)]; });
-    for (let i = 0; i < seg; i++) { const A = g[i], B = g[i + 1], s = [Math.sin(a), Math.cos(a)]; for (let k = 0; k < 3; k++) m.quad(A[k], A[k + 1], B[k + 1], B[k], [1, 0, 0], 'metal', col);
-      m.quad(A[0], A[4], B[4], B[0], [0, s[0], -s[1]], 'metal', C.dark); m.quad(A[3], A[5], B[5], B[3], [0, -s[0], s[1]], 'metal', C.dark); } };
+    for (let i = 0; i < seg; i++) { const A = g[i], B = g[i + 1], s = [Math.sin(a), Math.cos(a)]; if (!hi) { m.quad(A[0], A[3], B[3], B[0], [1, 0, 0], 'metal', col); continue; } for (let k = 0; k < 3; k++) m.quad(A[k], A[k + 1], B[k + 1], B[k], [1, 0, 0], 'metal', col);
+      if (hi) m.quad(A[0], A[4], B[4], B[0], [0, s[0], -s[1]], 'metal', C.dark); if (hi) m.quad(A[3], A[5], B[5], B[3], [0, -s[0], s[1]], 'metal', C.dark); } };
   const k = S.steel ? 0 : style % 3, tau = Math.PI * 2;
-  if (S.steel) { lathe([[face - .035, .0001], [face - .03, r * .34], [face - .045, r * .5], [face - .03, r * .72], [face - .012, r - .012]], 'metal', C.dark); }
+  if (S.steel) lathe(hi ? [[face - .035, .0001], [face - .03, r * .34], [face - .045, r * .5], [face - .03, r * .72], [face - .012, r - .012]] : [[face - .035, .0001], [face - .045, r * .5], [face - .012, r - .012]], 'metal', C.dark);
   else if (k === 0) for (let i = 0; i < 5; i++) for (const d of [-.16, .16]) spoke(i * tau / 5 + d, .017, .021, d * .25);
   else if (k === 1) for (let i = 0; i < 5; i++) spoke(i * tau / 5, .032, .046);
   else for (let i = 0; i < 10; i++) spoke(i * tau / 10, .015, .022, .12);

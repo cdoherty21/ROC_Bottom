@@ -183,19 +183,23 @@ const LIVERY = {
   },
 };
 
+const LOD_FAR = 32; // m: beyond this, traffic uses the light body (about 5,000 triangles instead of 26,000)
+
 // A car facing local +z, wheels in userData.wheels (spin about x, steer about y), real size.
-export function carModel(name, color, variant = 0, {low = QUALITY_LOW, parked = false, far = low, driver = null} = {}) {
-  const {car, parts} = bodies(name, far), g = new THREE.Group(), id = Math.abs(variant | 0);
-  for (const p of parts) {
+export function carModel(name, color, variant = 0, {low = QUALITY_LOW, parked = false, driver = null, far = low && driver !== 'player'} = {}) {
+  const g = new THREE.Group(), id = Math.abs(variant | 0), wheels = [], style = parked ? name.length : id;
+  // Traffic swaps to the light body beyond LOD_FAR; the player's car, parked cars (tickParked swaps those) and cars on Low use one level.
+  const levels = far ? [[true, 0]] : driver === 'player' || parked ? [[false, 0]] : [[false, 0], [true, LOD_FAR]], {car} = bodies(name, levels[0][0]);
+  const nest = (into, fill) => { if (levels.length === 1) return fill(into, levels[0][0]); const lod = new THREE.LOD(); for (const [light, d] of levels) { const o = new THREE.Group(); fill(o, light); lod.addLevel(o, d, .1); } into.add(lod); };
+  nest(g, (into, light) => { for (const p of bodies(name, light).parts) {
     const m = p.role === 'paint' ? paintMaterial(color, low) : material(p.role, low, p.role === 'head' || p.role === 'tail' ? parked : false);
     let geo = p.geometry;
-    if (p.role === 'plate') geo = once(`plate:${name}:${far}:${id % PLATES}`, () => { const c = p.geometry.clone(), uv = c.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, ...plateUv(uv.getX(i), uv.getY(i), parked ? 0 : id % PLATES)); return c; });
-    const o = new THREE.Mesh(geo, m); o.castShadow = ['paint', 'trim', 'privacy'].includes(p.role); o.receiveShadow = p.role !== 'glass'; if (p.role === 'glass') o.renderOrder = 1; g.add(o);
-  }
-  const wheels = [], style = parked ? name.length : id;
+    if (p.role === 'plate') geo = once(`plate:${name}:${light}:${id % PLATES}`, () => { const c = p.geometry.clone(), uv = c.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, ...plateUv(uv.getX(i), uv.getY(i), parked ? 0 : id % PLATES)); return c; });
+    const o = new THREE.Mesh(geo, m); o.castShadow = ['paint', 'trim', 'privacy'].includes(p.role); o.receiveShadow = p.role !== 'glass'; if (p.role === 'glass') o.renderOrder = 1; into.add(o);
+  } });
   for (const w of car.wheels) {
     const h = new THREE.Group(); h.position.set(w.x, w.y, w.z); h.rotation.order = 'YXZ';
-    for (const p of wheelParts(name, style % 12, far, w.s)) { const o = new THREE.Mesh(p.geometry, material(p.role, low, false)); o.castShadow = p.role === 'trim'; o.receiveShadow = true; h.add(o); }
+    nest(h, (into, light) => { for (const p of wheelParts(name, style % 12, light, w.s)) { const o = new THREE.Mesh(p.geometry, material(p.role, low, false)); o.castShadow = p.role === 'trim'; o.receiveShadow = true; into.add(o); } });
     g.add(h); wheels.push(h);
   }
   LIVERY[name]?.(g, car);

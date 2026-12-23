@@ -373,7 +373,7 @@ export function parkedCars(roads, [x0, y0, x1, y1], groundAt, seed = 1, clear = 
     const half = carriageway(t, f.points) / 2; // the drawn kerb-to-kerb width
     const both = t['parking:both'] ?? t['parking:lane:both'], sideTag = s => t['parking:' + s] ?? t['parking:lane:' + s] ?? both;
     const oneway = t.oneway === 'yes' || t.oneway === '-1';
-    // Traffic drives 1.8 m off the centre line (gameplay.js) and the player's car is left 2 m off it, also on
+    // Traffic drives 1.45 m off the centre line (LANE in gameplay.js) and the player's car is left near it, also on
     // one-way streets: only park where that lane stays clear.
     if (half < 4.7) continue;
     const bike = s => (t['cycleway:' + s] ?? t['cycleway:both'] ?? t.cycleway) === 'lane' && !sideTag(s); // never park in a painted bike lane
@@ -388,7 +388,7 @@ export function parkedCars(roads, [x0, y0, x1, y1], groundAt, seed = 1, clear = 
           const along = start + s; if (along < 14 || along > total - 14) continue; // keep corners clear
           if (r() < .32) continue; // gaps: driveways, hydrants, empty spaces
           const kind = PARK_MIX[Math.floor(r() * PARK_MIX.length)], color = PAINTS[Math.floor(r() * PAINTS.length)], variant = Math.floor(r() * 20);
-          const off = side * (half - bodyDims(kind, variant).width / 2 - .12), x = ax + dx * s - dy * off, y = ay + dy * s + dx * off; // tyres just off the kerb
+          const off = side * (half - bodyDims(kind, variant).width / 2 - .08), x = ax + dx * s - dy * off, y = ay + dy * s + dx * off; // tyres just off the kerb
           if (x < x0 || x >= x1 || y < y0 || y >= y1 || clear.some(([cx, cy, cr]) => Math.hypot(x - cx, y - cy) < cr) || junctions.some(([jx, jy]) => Math.hypot(x - jx, y - jy) < 13)) continue;
           const heading = Math.atan2(dy, dx) + (side > 0 && !oneway ? Math.PI : 0) + (r() - .5) * .04;
           items.push({x, y, heading, kind, color, variant});

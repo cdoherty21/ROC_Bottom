@@ -2,6 +2,7 @@
 // arches, trim lying on the body, and the traffic mix against the NY DMV counts it is taken from.
 import assert from 'node:assert/strict';
 import {BODIES, STYLES, DMV, PAINTS, TRAFFIC_MIX, PARK_MIX, bodyFor, buildCar, buildWheel, buildDriver, curve} from '../car_core.mjs';
+import {LANE} from '../gameplay.js';
 
 const count = g => Object.values(g).reduce((n, o) => n + o.position.length / 9, 0);
 for (const [name, S] of Object.entries(BODIES)) for (const detail of [1, 0]) {
@@ -26,7 +27,7 @@ for (const [name, S] of Object.entries(BODIES)) for (const detail of [1, 0]) {
   assert.ok(car.eye[0] > 0 && car.eye[1] < S.height && car.eye[1] > .9, `${tag}: driver's eye on the left, under the roof`);
   assert.ok(car.panel(car.doorPanel[0], car.doorPanel[1], .5, 1).flat(2).every(Number.isFinite));
   const n = count(car.groups), wheel = count(buildWheel(name, {detail}));
-  assert.ok(detail ? n < 22000 : n < 9000, `${tag}: ${n} triangles`); assert.ok(detail ? wheel < 3000 : wheel < 1200, `${tag}: wheel ${wheel}`);
+  assert.ok(detail ? n < 22000 : n < 3600, `${tag}: ${n} triangles`); assert.ok(detail ? wheel < 3000 : wheel < 420, `${tag}: wheel ${wheel}`);
   // painted faces below the belt (and so below the mirrors) point outwards
   const nor = car.groups.paint.normal; let out = 0, all = 0;
   for (let i = 0; i < paint.length; i += 3) if (paint[i + 1] < car.belt(paint[i + 2]) - .06 && Math.abs(paint[i]) > S.width / 2 - .04 && Math.abs(paint[i]) <= S.width / 2 + .001) { all++; if (nor[i] * Math.sign(paint[i]) > -1e-3) out++; }
@@ -41,6 +42,10 @@ assert.ok(Math.abs(share(k => k === 'sedan' || k === 'hatch') - (DMV.body.sedan 
 assert.ok(!PARK_MIX.includes('taxi'));
 const lum = c => [(c >> 16) & 255, (c >> 8) & 255, c & 255], sat = c => { const [r, g, b] = lum(c); return Math.max(r, g, b) - Math.min(r, g, b); }, colours = Object.values(DMV.color).reduce((a, b) => a + b);
 assert.equal(PAINTS.length, 20); assert.ok(Math.abs(PAINTS.filter(c => sat(c) < 14).length / 20 - (DMV.color.grey + DMV.color.black + DMV.color.white) / colours) < .06, 'grey, black and white share');
+
+// On a 10 m downtown street the widest traffic clears the widest parked car, also with the 0.35 m collision margin.
+const widest = l => Math.max(...l.flatMap(k => (STYLES[k] || [[k]]).map(([b]) => BODIES[b].width)));
+assert.ok(5 - .08 - widest(PARK_MIX) - .35 > LANE + widest(TRAFFIC_MIX.filter(k => k !== 'taxi')) / 2, 'traffic lane clear of parked cars');
 
 // Variants are stable, use every body, and roughly keep their weights.
 for (const [kind, list] of Object.entries(STYLES)) { const seen = {}; for (let v = 0; v < 4000; v++) { const b = bodyFor(kind, v); assert.equal(b, bodyFor(kind, v)); seen[b] = (seen[b] || 0) + 1; }

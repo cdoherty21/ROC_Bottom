@@ -337,6 +337,8 @@ export function stepCar(c, inp, dt, solid) {
 
 const ROAD_SPEED = {primary: 12, secondary: 11, tertiary: 10, residential: 8, unclassified: 8, service: 5};
 export const DRIVABLE = new Set(Object.keys(ROAD_SPEED).concat(['primary_link', 'secondary_link', 'tertiary_link', 'living_street']));
+// Metres a car drives right of the centre line: clears a 2 m wide pickup from the row parked on a 10 m street.
+export const LANE = 1.45;
 export const ROAD_HALF = {primary: 7, secondary: 6.5, tertiary: 5.5, residential: 4.5, unclassified: 4.5, service: 3, living_street: 3.5,
   primary_link: 4, secondary_link: 4, tertiary_link: 4};
 
@@ -607,7 +609,7 @@ export class Traffic {
       c.wait = c.speed < .2 && !c.held ? c.wait + dt : 0;
       c.s += c.speed * dt;
       if (c.s >= c.e.len) { const n = c.bus ? this.busEdge(c.e) : this.nextEdge(c.e); if (!n) { c.gone = true; continue; } c.s -= c.e.len; c.e = n; c.stopDone = false; c.stopWait = 0; }
-      const lane = c.e.oneway ? 0 : 1.8;
+      const lane = c.e.oneway ? 0 : LANE;
       Object.assign(c, along(c.e, c.s, lane + (c.pull || 0) * Math.max(0, c.e.half - 1.1 - lane)));
       // No pile-ups: a car stuck for a long time quietly leaves when nobody is looking.
       if (c.wait > (c.bus ? 30 : 9) && ctx.hidden(c.x, c.y)) c.gone = true;

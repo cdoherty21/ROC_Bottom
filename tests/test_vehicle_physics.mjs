@@ -36,6 +36,10 @@ v = createVehicle('sedan'); v.vx = 25; drive(v, {throttle: 1}, 2, (x) => x > 10 
 assert.ok(v.health === 100 && v.x < 10.5, 'a kerb stops the car without damage: health ' + v.health.toFixed(0));
 v = createVehicle('sedan'); v.health = 0; drive(v, {throttle: 1}, 3); assert.equal(v.vx, 0, 'wrecked car does not drive');
 v = createVehicle('sedan'); bump(v, -2, 0, 10); assert.ok(v.vx > 0 && v.health < 100, 'bumped');
+// A car whose corner already touches a parked car can drive clear of it, but not through a wall in front.
+const parkedBox = (x, y) => x > -3 && x < -1.5 && y < -.8; v = createVehicle('pickup'); drive(v, {throttle: 1}, 2, parkedBox);
+assert.ok(v.x > 5 && v.health === 100, 'drives clear of a parked car it touches: x ' + v.x.toFixed(1));
+v = createVehicle('pickup'); drive(v, {throttle: 1}, 3, (x, y) => parkedBox(x, y) || x > 6); assert.ok(v.x < 6, 'still stopped by a wall');
 // Gears and revs climb with speed for the engine sound.
 v = createVehicle('sedan'); drive(v, {throttle: 1}, 15); assert.ok(v.gear >= 3 && v.rpm > .2 && v.rpm <= 1, 'gear ' + v.gear + ' rpm ' + v.rpm);
 // Frame-rate independence (internal 120 Hz sub-steps): distance after 6 s differs < 2% between 20 and 60 fps.
