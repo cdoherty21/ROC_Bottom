@@ -8,7 +8,8 @@
 import * as THREE from '/vendor/three.module.min.js';
 import {NIGHT, WET} from '/weather.js';
 import {FX_SKY, fxUniforms} from '/facade_fx.js';
-import {vehicleModel, KINDS} from '/vehicles.js';
+import {vehicleModel, bodyDims} from '/vehicles.js';
+import {PAINTS, PARK_MIX, bodyFor} from '/car_core.mjs';
 import {mergeGeometries} from '/vendor/three_addons.js';
 
 const WARM = new THREE.Color(1, .78, .48);
@@ -321,12 +322,10 @@ export function tickStreet() {
 // Parked cars along the curb (estimated: OSM rarely says where people park). Side streets and collectors
 // get a parking lane unless tagged otherwise; arterials and intersections stay clear. Each car body is
 // merged per material once per kind and drawn instanced per chunk, with the paint colour per instance.
-const PARK_KINDS = ['sedan', 'sedan', 'hatch', 'suv', 'suv', 'pickup', 'van', 'sedan'];
-const PARK_COLORS = [0x1c1f24, 0x2b2f36, 0x8a8f96, 0xc9ccd0, 0xe8e8e4, 0x6b1c1c, 0x23344f, 0x3d4a3a, 0x7a6a55, 0x9b2d22];
 const PARK_PROTO = new Map();
-function parkProto(kind, variant) {
-  const key = kind + ':' + variant; if (PARK_PROTO.has(key)) return PARK_PROTO.get(key);
-  const car = vehicleModel(kind, 0xfefefe, variant), byMat = new Map(); car.updateMatrixWorld(true);
+function parkProto(kind, variant, far) {
+  const key = bodyFor(kind, variant) + ':' + far; if (PARK_PROTO.has(key)) return PARK_PROTO.get(key);
+  const car = vehicleModel(kind, 0xfefefe, variant, {parked: true, far}), byMat = new Map(); car.updateMatrixWorld(true);
   car.traverse(o => { if (!o.isMesh) return;
     const g = o.geometry.clone().applyMatrix4(o.matrixWorld); for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && !(k === 'color' && o.material.vertexColors) && !(k === 'uv' && o.material.map)) g.deleteAttribute(k);
     const gi = g.index ? g.toNonIndexed() : g; (byMat.get(o.material) || byMat.set(o.material, []).get(o.material)).push(gi); });
@@ -338,6 +337,29 @@ function parkProto(kind, variant) {
   }
   PARK_PROTO.set(key, parts); return parts;
 }
+const PARKED = new Set(), PARK_NEAR = 26, lastPark = new THREE.Vector3(1e9, 0, 0);
+function sortParked(group, eye) {
+  for (const set of group.userData.sets) {
+    const near = set.list.map(it => !!eye && it.pos.distanceTo(eye) < PARK_NEAR), state = near.map(Number).join(''); if (state === set.state) continue; set.state = state;
+    for (const [meshes, want] of [[set.near, true], [set.far, false]]) for (const mesh of meshes) {
+      let n = 0; set.list.forEach((it, i) => { if (near[i] !== want) return; mesh.setMatrixAt(n, it.matrix); if (mesh.userData.paint) mesh.setColorAt(n, it.paint); n++; });
+      mesh.count = n; mesh.visible = n > 0; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+  }
+}
+// Every frame, but only does anything once the camera has moved 2 m or new cars have streamed in.
+let parkedSeen = 0;
+export function tickParked(eye) {
+  if (eye.distanceTo(lastPark) < 2 && parkedSeen === PARKED.size) return;
+  lastPark.copy(eye); for (const g of PARKED) if (g.userData.placed && !g.parent?.parent) PARKED.delete(g); else { if (g.parent?.parent) g.userData.placed = true; sortParked(g, eye); } parkedSeen = PARKED.size;
+}
+// Same rule as world_trees.py road_width (tests/test_streets.py compares them).
+export const CORE = {center: [-692.5, 499.5], radius: 900, width: 10};
+export function carriageway(t, points) {
+  const w = Number(t.width), lanes = Number(t.lanes), mid = points[points.length >> 1], oneway = ['yes', '1', '-1', 'true'].includes(t.oneway);
+  if (w > 0 && w <= 20) return w; if (lanes > 0 && lanes <= 10) return lanes * 3.3;
+  return ['secondary', 'tertiary'].includes(t.highway) && !oneway && Math.hypot(mid[0] - CORE.center[0], mid[1] - CORE.center[1]) < CORE.radius ? CORE.width : 6.6;
+}
 const NO_PARK = /^(no|no_parking|no_stopping|separate|fire_lane)$/;
 // roads: [{points, tags}] (OSM ways); returns {group, colliders: [{x, y, heading}]} for the cars inside the chunk.
 export function parkedCars(roads, [x0, y0, x1, y1], groundAt, seed = 1, clear = []) {
@@ -348,13 +370,14 @@ export function parkedCars(roads, [x0, y0, x1, y1], groundAt, seed = 1, clear = 
   for (const f of roads) {
     const t = f.tags || {}, hw = t.highway;
     if (!['residential', 'tertiary', 'secondary', 'unclassified', 'living_street'].includes(hw) || t.bridge === 'yes' || t.tunnel === 'yes') continue;
-    const lanes = Number(t.lanes), w = Number(t.width), half = w > 0 && w < 40 ? w / 2 : lanes > 0 && lanes <= 10 ? lanes * 1.65 : ['secondary', 'tertiary'].includes(hw) ? 5 : 3.2;
+    const half = carriageway(t, f.points) / 2; // the drawn kerb-to-kerb width
     const both = t['parking:both'] ?? t['parking:lane:both'], sideTag = s => t['parking:' + s] ?? t['parking:lane:' + s] ?? both;
     const oneway = t.oneway === 'yes' || t.oneway === '-1';
     // Traffic drives 1.8 m off the centre line (gameplay.js) and the player's car is left 2 m off it, also on
     // one-way streets: only park where that lane stays clear.
     if (half < 4.7) continue;
-    const sides = [[1, 'left'], [-1, 'right']].filter(([, s]) => !NO_PARK.test(sideTag(s) || '') && (!oneway || s === 'right' || sideTag(s)));
+    const bike = s => (t['cycleway:' + s] ?? t['cycleway:both'] ?? t.cycleway) === 'lane' && !sideTag(s); // never park in a painted bike lane
+    const sides = [[1, 'left'], [-1, 'right']].filter(([, s]) => !bike(s) && !NO_PARK.test(sideTag(s) || '') && (!oneway || s === 'right' || sideTag(s)));
     if (!sides.length || (hw === 'secondary' && !both && !t['parking:right'] && !t['parking:lane:right'] && r() < .5)) continue;
     let total = 0; const segs = [];
     for (let i = 1; i < f.points.length; i++) { const [ax, ay] = f.points[i - 1], [bx, by] = f.points[i], L = Math.hypot(bx - ax, by - ay); if (L > .01) { segs.push([ax, ay, bx, by, L, total]); total += L; } }
@@ -364,20 +387,30 @@ export function parkedCars(roads, [x0, y0, x1, y1], groundAt, seed = 1, clear = 
         for (let s = 6 - (start % 6.4); s < L; s += 6.4) {
           const along = start + s; if (along < 14 || along > total - 14) continue; // keep corners clear
           if (r() < .32) continue; // gaps: driveways, hydrants, empty spaces
-          const off = side * (half - .9), x = ax + dx * s - dy * off, y = ay + dy * s + dx * off;
+          const kind = PARK_MIX[Math.floor(r() * PARK_MIX.length)], color = PAINTS[Math.floor(r() * PAINTS.length)], variant = Math.floor(r() * 20);
+          const off = side * (half - bodyDims(kind, variant).width / 2 - .12), x = ax + dx * s - dy * off, y = ay + dy * s + dx * off; // tyres just off the kerb
           if (x < x0 || x >= x1 || y < y0 || y >= y1 || clear.some(([cx, cy, cr]) => Math.hypot(x - cx, y - cy) < cr) || junctions.some(([jx, jy]) => Math.hypot(x - jx, y - jy) < 13)) continue;
           const heading = Math.atan2(dy, dx) + (side > 0 && !oneway ? Math.PI : 0) + (r() - .5) * .04;
-          items.push({x, y, heading, kind: PARK_KINDS[Math.floor(r() * PARK_KINDS.length)], color: PARK_COLORS[Math.floor(r() * PARK_COLORS.length)], variant: Math.floor(r() * 2)});
+          items.push({x, y, heading, kind, color, variant});
         }
       }
     }
   }
-  const group = new THREE.Group(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), c = new THREE.Color();
-  const byKind = new Map(); for (const it of items) { const k = it.kind + ':' + it.variant; (byKind.get(k) || byKind.set(k, []).get(k)).push(it); }
-  for (const [key, list] of byKind) for (const part of parkProto(list[0].kind, list[0].variant)) {
-    const mesh = new THREE.InstancedMesh(part.geometry, part.material, list.length);
-    list.forEach((it, i) => { mesh.setMatrixAt(i, m.compose(new THREE.Vector3(it.x, groundAt(it.x, it.y), -it.y), q.setFromAxisAngle(up, it.heading + Math.PI / 2), one)); if (part.paint) mesh.setColorAt(i, c.setHex(it.color)); });
-    mesh.castShadow = !part.material.transparent; mesh.receiveShadow = true; mesh.computeBoundingSphere(); group.add(mesh);
+  // Cars within PARK_NEAR of the camera use the detailed body, the rest a lighter one (tickParked swaps them).
+  const group = new THREE.Group(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), byBody = new Map(), sets = [];
+  for (const it of items) {
+    it.pos = new THREE.Vector3(it.x, groundAt(it.x, it.y), -it.y); it.matrix = new THREE.Matrix4().compose(it.pos, q.setFromAxisAngle(up, it.heading + Math.PI / 2), one); it.paint = new THREE.Color(it.color);
+    const k = bodyFor(it.kind, it.variant); (byBody.get(k) || byBody.set(k, []).get(k)).push(it);
   }
-  return {group, colliders: items.map(({x, y, heading, kind}) => ({x, y, heading, len: KINDS[kind]?.len || 4.5, width: KINDS[kind]?.width || 1.8}))};
+  for (const list of byBody.values()) {
+    const sphere = new THREE.Box3().setFromPoints(list.map(it => it.pos)).expandByScalar(4).getBoundingSphere(new THREE.Sphere());
+    const build = far => parkProto(list[0].kind, list[0].variant, far).map(part => {
+      const mesh = new THREE.InstancedMesh(part.geometry, part.material, list.length); mesh.userData.paint = part.paint;
+      if (part.paint) mesh.setColorAt(0, list[0].paint);
+      mesh.castShadow = !part.material.transparent; mesh.receiveShadow = true; mesh.boundingSphere = sphere; mesh.count = 0; mesh.visible = false; group.add(mesh); return mesh;
+    });
+    sets.push({list, near: build(false), far: build(true), state: ''});
+  }
+  group.userData.sets = sets; if (items.length) PARKED.add(group); sortParked(group, null);
+  return {group, colliders: items.map(({x, y, heading, kind, variant}) => { const d = bodyDims(kind, variant); return {x, y, heading, len: d.len, width: d.width}; })};
 }

@@ -262,7 +262,7 @@ export function createPolice(o) {
         c.mesh.position.copy(o.V3(v.x, v.y, o.rideZ ? o.rideZ(v) : o.groundAt(v.x, v.y))); c.mesh.rotation.y = v.heading + Math.PI / 2;
         const lb = c.mesh.userData.lightbar, on = wanted.stars > 0 && c.mode !== 'leave', ph = Math.floor(performance.now() / 140) % 4;
         if (lb) { for (const m of lb.red) m.emissiveIntensity = on && (ph === 0 || ph === 1) ? 4 : .2; for (const m of lb.blue) m.emissiveIntensity = on && (ph === 2 || ph === 3) ? 4 : .2; }
-        for (const w of c.mesh.userData.wheels || []) w.rotation.x += v.vx * dt / .35;
+        for (const w of c.mesh.userData.wheels || []) w.rotation.x += v.vx * dt / KINDS.police.wheelR;
       }
       // Officers on foot.
       for (const f of [...foot]) {

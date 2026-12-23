@@ -83,6 +83,10 @@ const layer = `
     -rocMask*(.065+.23*rocRain),.045,1.);
 `;
 
+const bare = `
+  vec3 rocPos = cameraPosition - (vec4(vViewPosition,0.)*viewMatrix).xyz;
+  float rocFar=length(vViewPosition);
+`;
 const microNormal = `
 #ifndef ROC_CHEAP
   vec3 rocGradient=vec3(dFdx(rocPits),dFdy(rocPits),0.);
@@ -128,6 +132,7 @@ const atmosphere = `
 export function coat(m,kind,low) {
   if (!m?.isMeshStandardMaterial || coated.has(m) || m.wireframe) return;
   coated.add(m);
+  if (m.userData.clean) kind='clean'; // vehicles carry their own grime: only the haze is added
   const prev=m.onBeforeCompile, key=m.customProgramCacheKey();
   m.onBeforeCompile=function(s,r){
     prev.call(this,s,r);
@@ -146,8 +151,8 @@ export function coat(m,kind,low) {
       s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nrocEdges=rocEdge;');
     s.fragmentShader='#define ROC_'+kind.toUpperCase()+'\n'+(low?'#define ROC_CHEAP\n':'')+
       (leaf?'varying float rocTree;\n':'')+(wall?'varying vec2 rocEdges;\n':'')+common+'\n'+s.fragmentShader
-      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n'+layer)
-      .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+microNormal)
+      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n'+(kind==='clean'?bare:layer))
+      .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+(kind==='clean'?'':microNormal))
       .replace('#include <opaque_fragment>',atmosphere+'\n#include <opaque_fragment>')
       .replace('#include <fog_fragment>','');
   };

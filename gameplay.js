@@ -548,7 +548,7 @@ export class Traffic {
       const spot = this.pickSpot(P, 45, 200); if (!spot) continue;
       const {e, s} = spot, p = along(e, s, e.oneway ? 0 : 1.8);
       if (!ctx.hidden(p.x, p.y) || this.cars.some(c => Math.hypot(c.x - p.x, c.y - p.y) < 12)) continue;
-      this.cars.push({id: 'car' + this.nextId++, e, s, speed: 0, wait: 0, ...p, color: Math.floor(this.rand() * 6)});
+      this.cars.push({id: 'car' + this.nextId++, e, s, speed: 0, wait: 0, ...p, color: Math.floor(this.rand() * 20)}); // index into car_core.mjs PAINTS
     }
     for (let tries = 0; this.peds.length < maxPeds && tries < 3; tries++) {
       const spot = this.pickSpot(P, 20, 140); if (!spot) continue;

@@ -5,7 +5,8 @@
 import * as THREE from '/vendor/three.module.min.js';
 import {makeHuman, Animator} from '/connor.js';
 import {humanoidReady, makeSkinned, ClipAnimator, HAIR_STYLES} from '/humanoid.js';
-import {vehicleModel, TRAFFIC_MIX, KINDS} from '/vehicles.js';
+import {vehicleModel, TRAFFIC_MIX, KINDS, bodyDims} from '/vehicles.js';
+import {PAINTS} from '/car_core.mjs';
 import {createVehicle, stepVehicle, CLASSES} from '/vehicle_physics.js';
 import {VehicleAudio, blip, Footsteps, pistolSound} from '/sfx.js';
 import {PistolPresenter, pullTrigger} from '/pistol3d.js';
@@ -208,10 +209,10 @@ export function createOpenWorld(api) {
   // The player's car is a holder group, so the body can change when Connor borrows a traffic car (E).
   const carMesh = new THREE.Group(); root.add(carMesh);
   let carBody = null;
-  function setCarBody(kind, color) {
+  function setCarBody(kind, color, variant = 0) {
     if (carBody) carMesh.remove(carBody);
-    carBody = vehicleModel(kind, color); carMesh.add(carBody); carMesh.userData.wheels = carBody.userData.wheels; carMesh.userData.name = carBody.userData.name;
-    car.kind = CLASSES[kind] ? kind : 'sedan'; const k = KINDS[kind] || KINDS.sedan; carDims = {len: k.len, width: k.width};
+    carBody = vehicleModel(kind, color, variant, {driver: 'player'}); car.variant = variant; carMesh.add(carBody); carMesh.userData.wheels = carBody.userData.wheels; carMesh.userData.name = carBody.userData.name;
+    car.kind = CLASSES[kind] ? kind : 'sedan'; carDims = bodyDims(kind, variant);
     for (const w of carBody.userData.wheels) w.rotation.order = 'YXZ'; // steer about y, then spin about the axle
     carLights = carLightRig(carBody, carDims);
   }
@@ -221,15 +222,22 @@ export function createOpenWorld(api) {
     body.traverse(o => { if (!o.isMesh || !o.material?.emissive) return; const c = o.material.color.getHex();
       if (c === 0xfff6d8) { o.material = o.material.clone(); L.head.push(o.material); } else if (c === 0xb3121b) { o.material = o.material.clone(); L.tail.push(o.material); } });
     const lamp = (color, x, y, z, w = .16) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, .08, .04), new THREE.MeshStandardMaterial({color, emissive: color, emissiveIntensity: 0, roughness: .3})); m.position.set(x, y, z); body.add(m); return m.material; };
+    const at = body.userData.lamps; // modern bodies say where their lamps are; the bus and plow use their corners
     const rz = -d.len / 2 - .01, fz = d.len / 2 + .01, hx = d.width / 2 - .22;
+    if (at) {
+      const small = (color, [x, y, z], s, w, h) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, .03), new THREE.MeshStandardMaterial({color, emissive: color, emissiveIntensity: 0, roughness: .3})); m.position.set(x * s, y, z); body.add(m); m.rotation.y = Math.atan2(x * s, z) * .9; return m.material; };
+      L.reverse = [1, -1].map(s => small(0xf4f4f0, at.reverse, s, .07, .03));
+      [L.left, L.right] = [1, -1].map(s => [small(0xc77a1a, at.turnF, s, .06, .025), small(0xc77a1a, at.turnR, s, .06, .025)]);
+    } else {
     L.reverse = [lamp(0xf4f4f0, hx - .25, .72, rz, .1), lamp(0xf4f4f0, -hx + .25, .72, rz, .1)];
     L.left = [lamp(0xff9a1a, hx, .66, fz, .12), lamp(0xff9a1a, hx, .8, rz, .12)]; L.right = [lamp(0xff9a1a, -hx, .66, fz, .12), lamp(0xff9a1a, -hx, .8, rz, .12)];
+    }
     if (!LOW) { const beam = new THREE.SpotLight(0xfff2d0, 0, 55, .55, .45, 1.2); beam.position.set(0, .75, d.len / 2); beam.target.position.set(0, -.6, d.len / 2 + 16); body.add(beam, beam.target); L.beam = beam; }
     return L;
   }
   setCarBody('hatch', 0xb79ad8); carMesh.visible = false;
   let carColor = 0xb79ad8, pendingCar = null;
-  const ringoSeat = ringoModel(); ringoSeat.scale.setScalar(.9); ringoSeat.position.set(.42, .72, -.2); carMesh.add(ringoSeat); ringoSeat.visible = false;
+  const ringoSeat = ringoModel(); ringoSeat.scale.setScalar(.9); ringoSeat.position.set(-.38, .72, -.2); carMesh.add(ringoSeat); ringoSeat.visible = false; // passenger side (+x is the driver's left)
   let driving = false;
 
   // --- props: ads, range targets, mission items, distraction bin
@@ -298,7 +306,7 @@ export function createOpenWorld(api) {
   // --- traffic and pedestrian meshes (pooled; distance LOD)
   const phoneLook = p => V3(p.x + Math.cos(p.heading) * .5, p.y + Math.sin(p.heading) * .5, walkGroundAt(p.x, p.y) + .9); // eyes down on the screen
   const idNum = id => +String(id).replace(/\D/g, '') || 0; // traffic ids look like 'car12'
-  const carColors = [0x8a1c1c, 0x23395b, 0xd4d4d4, 0x1b1b1b, 0x4d6b3c, 0xc9a227];
+  const carColors = PAINTS; // in the proportions registered in Monroe County (NY DMV)
   const carPool = new Map(), pedPool = new Map();
   const meshFor = (pool, id, make) => { if (!pool.has(id)) { const m = make(); root.add(m); pool.set(id, m); } return pool.get(id); };
 
@@ -503,7 +511,7 @@ export function createOpenWorld(api) {
     if (tc) {
       traffic.cars.splice(traffic.cars.indexOf(tc), 1);
       Object.assign(car, {x: tc.x, y: tc.y, heading: tc.heading, speed: 0, steer: 0, vx: 0, vy: 0, r: 0, health: 100, placed: true}); wreckSaid = false;
-      carColor = carColors[tc.color]; setCarBody(tc.kind || TRAFFIC_MIX[idNum(tc.id) % TRAFFIC_MIX.length], carColor);
+      carColor = carColors[tc.color]; setCarBody(tc.kind || TRAFFIC_MIX[idNum(tc.id) % TRAFFIC_MIX.length], carColor, idNum(tc.id) >> 3);
       const grumbles = ['"Only in Rochester." The driver hands over the keys and walks off toward the grocery store.', '"It\'s a lease anyway." The driver shrugs and leaves.',
         '"Bring it back with a full tank and no cat hair." Too late for the cat hair.', '"Fine. FINE. I was going to get frozen custard anyway."'];
       say([`Connor borrows the ${carMesh.userData.name}.`, grumbles[idNum(tc.id) % grumbles.length]], 7);
@@ -666,7 +674,7 @@ export function createOpenWorld(api) {
   const rawPad = () => { const g = navigator.getGamepads?.() || []; for (const p of g) if (p?.connected) return p; return null; };
 
   const ow = {
-    get driving() { return driving; }, get aiming() { return !driving && arsenal.current !== 'unarmed'; }, get timeScale() { return wheelOpen && slowmo ? .25 : 1; },
+    get driving() { return driving; }, get seat() { const e = carBody?.userData.eye; return e && [e[0], e[1] - .3, e[2]]; }, get aiming() { return !driving && arsenal.current !== 'unarmed'; }, get timeScale() { return wheelOpen && slowmo ? .25 : 1; },
     weaponPose, pistol, get pistolStance() { return pistol.stance; },
     ringo, missions, car, traffic, arsenal, nav, targets, command, enterCar, exitCar, interact, fire, items, openWheel, closeWheel, police, junctions3d, graph: () => graph, punch, inReach, strike,
     hurt: (amount, why) => police.hurt(amount, why),
@@ -689,7 +697,7 @@ export function createOpenWorld(api) {
       if (api.reviewFlying?.()) { if ((roadsT -= dt) <= 0) { roadsT=2; refreshRoads(); } return false; }
       if ((roadsT -= dt) <= 0) { roadsT = 2; refreshRoads(); if (!car.placed) placeCar(); }
       if (pendingCar && loaded(pendingCar.x, pendingCar.y) && roadAt(pendingCar.x, pendingCar.y)) { // the car is where it was left
-        const pc = pendingCar; pendingCar = null; if (pc.kind && pc.kind !== car.kind) { carColor = pc.color ?? carColor; setCarBody(pc.kind, carColor); }
+        const pc = pendingCar; pendingCar = null; if (pc.kind && (pc.kind !== car.kind || (pc.variant ?? 0) !== car.variant || (pc.color ?? carColor) !== carColor)) { carColor = pc.color ?? carColor; setCarBody(pc.kind, carColor, pc.variant ?? 0); }
         Object.assign(car, {x: pc.x, y: pc.y, heading: pc.heading, health: pc.health ?? 100, vx: 0, vy: 0, r: 0, placed: true}); carMesh.visible = true; }
       if (!plaquesPlaced && ringoPlaced) placePlaques();
       // Shops: signs light up while open (checked once a second); the menu closes when you walk away.
@@ -778,6 +786,7 @@ export function createOpenWorld(api) {
         say(lines);
       }
       ringoMesh.visible = ringo.mode !== 'riding'; ringoSeat.visible = ringo.mode === 'riding' && driving;
+      if (carBody.userData.driver) carBody.userData.driver.visible = driving && !api.firstPerson?.(); // Connor at the wheel, out of the way of their own eyes
       ringoMesh.position.copy(V3(ringo.x, ringo.y, walkGroundAt(ringo.x, ringo.y)));
       ringoMesh.rotation.y = ringo.heading + Math.PI / 2; // models face +z
       animateRingo(ringoMesh, ringo.anim, ringo.speed, dt); if (ringoSeat.visible) animateRingo(ringoSeat, 'sit', 0, dt);
@@ -786,7 +795,7 @@ export function createOpenWorld(api) {
         carMesh.position.copy(V3(car.x, car.y, rideZ(car))); carMesh.rotation.y = car.heading + Math.PI / 2;
         // Body on its springs (pitch under braking/acceleration, roll in corners), wheels spin and steer.
         carBody.rotation.x = car.pitch; carBody.rotation.z = car.roll; carBody.position.y = -Math.abs(car.pitch) * .3;
-        for (const w of carMesh.userData.wheels) { w.rotation.x += car.speed * dt / ((KINDS[car.kind] || KINDS.sedan).wheelR || .34); if (w.position.z > 0) w.rotation.y = car.steer * (CLASSES[car.kind]?.steerMax || .55) / (1 + Math.abs(car.vx) / 14); }
+        for (const w of carMesh.userData.wheels) { w.rotation.x += car.speed * dt / (carDims.wheelR || .34); if (w.position.z > 0) w.rotation.y = car.steer * (CLASSES[car.kind]?.steerMax || .55) / (1 + Math.abs(car.vx) / 14); }
         // Lamps: headlights at night (L forces them on), brake, reverse, indicators blink.
         if (carLights) {
           const on = driving && (car.lights || NIGHT.value > .35) && car.health > 0, blink = Math.floor(now * 3) % 2 === 0;
@@ -853,7 +862,7 @@ export function createOpenWorld(api) {
       for (const c of traffic.cars) {
         live.add(c.id); const m = meshFor(carPool, c.id, () => vehicleModel(c.kind || TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length], carColors[c.color], idNum(c.id) >> 3));
         m.position.copy(V3(c.x, c.y, rideZ(c))); m.rotation.y = c.heading + Math.PI / 2; m.visible = true;
-        if (Math.hypot(c.x - me.x, c.y - me.y) < 60) for (const w of m.userData.wheels) w.rotation.x += c.speed * dt / .34;
+        if (Math.hypot(c.x - me.x, c.y - me.y) < 60) for (const w of m.userData.wheels) w.rotation.x += c.speed * dt / (m.userData.dims?.wheelR || .34);
       }
       traffic.peds.forEach((p, i) => {
         live.add(p.id); const m = meshFor(pedPool, p.id, () => pedModel(p.look));

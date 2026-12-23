@@ -1,7 +1,9 @@
-// Vehicles: original low-poly models with smooth side profiles (extruded silhouettes, bevelled),
-// glass, lights, chrome and rims. Names are parody; no real makes, models or badges.
+// Vehicles. Cars, SUVs, pickups and vans are modern generic bodies built by car_core.mjs in the proportions and
+// colours registered in Monroe County (NY DMV); car3d.js gives them paint, glass, lamps and plates. The bus and
+// the plow are simple extruded shapes below. Names are parody; no real makes, models or badges.
 import * as THREE from '/vendor/three.module.min.js';
-import {kitCar} from '/car_kit.js';
+import {TRAFFIC_MIX, bodyFor, BODIES} from '/car_core.mjs';
+import {carModel} from '/car3d.js';
 
 const M = {};
 const mat = (key, make) => M[key] || (M[key] = make());
@@ -34,48 +36,16 @@ function signTexture(lines, bg, fg) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
-// kind: {name, len, width, wheelR, track, axles [z...], profile, cabin (glass profile), extras(g, paint)}
+// Cars: size comes from the body that a kind and variant pick (bodyDims); len/width here are the kind's usual size.
+// Bus and plow: {profile, cabin (glass profile), extras(g, paint)}.
 export const KINDS = {
-  hatch: {name: 'Lilac Hatch', len: 4.0, width: 1.78, wheelR: .33, axles: [1.3, -1.25],
-    profile: [[-2, .3], [2, .3], [2.05, .62], [1.85, .82], [.9, .9], [-1.9, .92], [-2.02, .7]],
-    cabin: [[.85, .9], [.15, 1.42], [-1.55, 1.44], [-1.92, .94]]},
-  police: {name: 'Patrol Cruiser', len: 4.9, width: 1.9, wheelR: .35, axles: [1.55, -1.5], color: 0x16213a,
-    profile: [[-2.45, .32], [2.45, .32], [2.5, .62], [2.3, .8], [1.1, .88], [-1.65, .9], [-2.4, .86], [-2.48, .62]],
-    cabin: [[1.05, .88], [.3, 1.42], [-1.0, 1.44], [-1.65, .9]],
-    extras(g) { // procedural fallback light bar (the kit model brings its own)
-      const bar = {red: [], blue: []};
-      for (const [x, c, k] of [[-.35, 0xff1a1a, 'red'], [.35, 0x1a4dff, 'blue']]) { const m = new THREE.MeshStandardMaterial({color: c, emissive: c, emissiveIntensity: .2}); const o = new THREE.Mesh(new THREE.BoxGeometry(.6, .12, .22), m); o.position.set(x, 1.5, -.3); g.add(o); bar[k].push(m); }
-      g.userData.lightbar = bar;
-    }},
-  sedan: {name: 'Ontario Sedan', len: 4.7, width: 1.82, wheelR: .34, axles: [1.5, -1.45],
-    profile: [[-2.35, .32], [2.35, .32], [2.4, .62], [2.2, .8], [1.05, .88], [-1.6, .9], [-2.3, .86], [-2.38, .62]],
-    cabin: [[1.0, .88], [.3, 1.4], [-.95, 1.42], [-1.6, .9]]},
-  suv: {name: 'Seabreeze SUV', len: 4.8, width: 1.95, wheelR: .4, axles: [1.55, -1.5],
-    profile: [[-2.4, .42], [2.4, .42], [2.45, .8], [2.25, 1.02], [1.3, 1.1], [-2.35, 1.12], [-2.42, .8]],
-    cabin: [[1.25, 1.1], [.6, 1.78], [-2.2, 1.8], [-2.36, 1.14]]},
-  pickup: {name: 'Plowmaster 2500', len: 5.6, width: 2.0, wheelR: .42, axles: [1.85, -1.9],
-    profile: [[-2.8, .45], [2.8, .45], [2.85, .85], [2.6, 1.12], [1.25, 1.15], [1.2, 1.15], [-2.75, 1.15], [-2.8, .85]],
-    cabin: [[1.2, 1.15], [.55, 1.85], [-.75, 1.87], [-.85, 1.15]],
-    extras(g, paint) { // open bed: a dark floor inside the side walls
-      const bed = new THREE.Mesh(new THREE.BoxGeometry(1.75, .05, 1.85), BLACK()); bed.position.set(0, 1.12, -1.8); g.add(bed);
-    }},
-  taxi: {name: 'Flower City Cab', len: 4.7, width: 1.82, wheelR: .34, axles: [1.5, -1.45], color: 0xf2c230,
-    profile: [[-2.35, .32], [2.35, .32], [2.4, .62], [2.2, .8], [1.05, .88], [-1.6, .9], [-2.3, .86], [-2.38, .62]],
-    cabin: [[1.0, .88], [.3, 1.4], [-.95, 1.42], [-1.6, .9]],
-    extras(g) {
-      const t = signTexture(['TAXI', 'cash · card · cat'], '#111', '#ffd84a');
-      const s = new THREE.Mesh(new THREE.BoxGeometry(.9, .26, .3), [BLACK(), BLACK(), BLACK(), BLACK(), new THREE.MeshStandardMaterial({map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .5}), new THREE.MeshStandardMaterial({map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .5})]);
-      s.position.set(0, 1.6, -.3); s.rotation.y = Math.PI / 2; g.add(s);
-      const check = new THREE.Mesh(new THREE.BoxGeometry(1.86, .08, 3.4), mat('checker', () => { const c = document.createElement('canvas'); c.width = 64; c.height = 8; const x = c.getContext('2d'); for (let i = 0; i < 16; i++) { x.fillStyle = i % 2 ? '#111' : '#f2c230'; x.fillRect(i * 4, 0, 4, 4); x.fillStyle = i % 2 ? '#f2c230' : '#111'; x.fillRect(i * 4, 4, 4, 4); } const t2 = new THREE.CanvasTexture(c); t2.magFilter = THREE.NearestFilter; return new THREE.MeshStandardMaterial({map: t2, roughness: .4}); }));
-      check.position.set(0, .66, 0); g.add(check);
-    }},
-  van: {name: 'Garbage Plate Express', len: 5.2, width: 2.0, wheelR: .38, axles: [1.75, -1.7], color: 0xf1ede4,
-    profile: [[-2.6, .38], [2.6, .38], [2.65, .8], [2.45, 1.05], [1.6, 1.3], [1.1, 2.2], [-2.55, 2.25], [-2.62, .8]],
-    cabin: [[1.62, 1.3], [1.15, 2.0], [.75, 2.0], [.8, 1.3]],
-    extras(g) {
-      const t = signTexture(['GARBAGE PLATE EXPRESS', 'Hot at 3 AM. Regret by 9.'], '#f1ede4', '#8a1c1c');
-      for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(2.9, .72), new THREE.MeshStandardMaterial({map: t, roughness: .6})); p.position.set(s * 1.01, 1.55, -.8); p.rotation.y = s * Math.PI / 2; g.add(p); }
-    }},
+  hatch: {name: 'Lilac Hatch', len: 4.33, width: 1.80, wheelR: .32},
+  police: {name: 'Patrol Cruiser', len: 4.98, width: 1.99, wheelR: .385, color: 0x16213a},
+  sedan: {name: 'Ontario Sedan', len: 4.89, width: 1.84, wheelR: .335},
+  suv: {name: 'Seabreeze SUV', len: 4.65, width: 1.86, wheelR: .362},
+  pickup: {name: 'Plowmaster 2500', len: 5.89, width: 2.03, wheelR: .415},
+  taxi: {name: 'Flower City Cab', len: 4.89, width: 1.84, wheelR: .335, color: 0xf2b61c},
+  van: {name: 'Garbage Plate Express', len: 5.98, width: 2.06, wheelR: .355, color: 0xf1ede4},
   plow: {name: 'Lake-Effect Plow', len: 6.6, width: 2.4, wheelR: .55, axles: [1.9, -2.0], color: 0xe2731d,
     profile: [[-3.0, .55], [2.7, .55], [2.75, 1.2], [2.5, 1.5], [1.3, 1.55], [1.2, 1.6], [-3.0, 1.9], [-3.05, 1.0]],
     cabin: [[2.4, 1.55], [2.1, 2.55], [.95, 2.6], [.95, 1.6]],
@@ -96,9 +66,10 @@ export const KINDS = {
       for (const z of [4.9, .2]) { const d = new THREE.Mesh(new THREE.BoxGeometry(.04, 2.2, 1.2), doorM); d.position.set(-1.29, 1.55, z); g.add(d); } // local -x is the curb side
     }},
 };
-export const TRAFFIC_MIX = ['sedan', 'sedan', 'hatch', 'suv', 'suv', 'pickup', 'taxi', 'van', 'sedan', 'hatch'];
+export {TRAFFIC_MIX};
+const NAMES = {suv3: 'Irondequoit Three-Row', wagon: 'Finger Lakes Wagon', minivan: 'Carpool Lane Minivan', sedanC: 'Park Ave Compact', midpickup: 'Charlotte Pickup'};
+export function bodyDims(kind, variant = 0) { const b = BODIES[bodyFor(kind, variant)]; return b ? {len: b.len, width: b.width, wheelR: b.wheelR} : KINDS[kind] || KINDS.sedan; }
 
-// variant picks between the kit models for a kind (car_kit.js) when downloaded; procedural otherwise.
 // One soft contact mesh per vehicle, independent of wheel rotation.
 const contactShapes=new Map();
 function grounded(car,key) {
@@ -113,6 +84,12 @@ function grounded(car,key) {
         }
       }
     }
+    const d=car.userData.dims;
+    if(d){ // soft occlusion under the whole body: dark in the middle, gone just past the bumpers
+      const X=[-1.12,-.8,0,.8,1.12].map(v=>v*d.width/2),Z=[-1.07,-.86,0,.86,1.07].map(v=>v*d.len/2);
+      const dark=(i,j)=>(i===0||i===4||j===0||j===4)?0:.62;
+      for(let i=0;i<4;i++)for(let j=0;j<4;j++)for(const [a,b] of [[0,0],[1,1],[1,0],[0,0],[0,1],[1,1]]){pos.push(X[i+a],.012,Z[j+b]);rgba.push(0,0,0,dark(i+a,j+b));}
+    }
     const geo=new THREE.BufferGeometry();
     geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
     geo.setAttribute('color',new THREE.Float32BufferAttribute(rgba,4));
@@ -122,13 +99,12 @@ function grounded(car,key) {
   car.add(new THREE.Mesh(contactShapes.get(key),shadow));
   return car;
 }
-export function vehicleModel(kindId, color, variant = 0) {
-  const k = KINDS[kindId] || KINDS.sedan;
-  const kitted = kitCar(KINDS[kindId] ? kindId : 'sedan', k.color ?? color, k, variant);
-  if (kitted) {
-    if (kindId === 'van') k.extras?.(kitted); // keep the parody livery on the side panels
-    if (kindId === 'police' && !kitted.userData.lightbar) k.extras?.(kitted);
-    kitted.userData.kind = kindId; kitted.userData.name = k.name; return grounded(kitted,kindId+':'+kitted.userData.kit);
+// kind + variant pick the body; opts: {low, parked (lamps off), far (fewer triangles)}.
+export function vehicleModel(kindId, color, variant = 0, opts = {}) {
+  const k = KINDS[kindId] || KINDS.sedan, name = bodyFor(KINDS[kindId] ? kindId : 'sedan', variant);
+  if (name) {
+    const car = carModel(name, k.color ?? color, variant, opts);
+    car.userData.kind = kindId; car.userData.name = NAMES[name] || k.name; return grounded(car, 'body:' + name);
   }
   const g = new THREE.Group(), paint = paintMat(k.color ?? color);
   g.add(body(k.profile, k.width, paint));

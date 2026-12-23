@@ -21,7 +21,7 @@ import {GameClock, skyAt, density, START_HOUR, SAVE_KEY, readSave} from '/world_
 import {Weather, SNOW, NIGHT, WET, SIGHT} from '/weather.js';
 import {Radio} from '/radio.js';
 import {Life} from '/life.js';
-import {Dressing, lampGlow, tickStreet, parkedCars} from '/street_detail.js';
+import {Dressing, lampGlow, tickStreet, parkedCars, tickParked} from '/street_detail.js';
 import {loadProps, hasProp, placeProps as placeScanned} from '/props3d.js';
 import {plantTrees, leafLitter, litterTexture} from '/tree3d.js';
 import {addPuddles, updateReflection} from '/wet_reflect.js';
@@ -29,7 +29,7 @@ import {attach as attachRelief, detach as detachRelief, RELIEF as STREET_RELIEF}
 import {build as buildDefects} from '/defects3d.js';
 import {KIT, KIT_SPECS, buildKit} from '/kit3d.js';
 import {loadHumanoid, humanoidReady, makeSkinned, ClipAnimator} from '/humanoid.js';
-import {loadCarKit} from '/car_kit.js';
+import {setCarQuality, tickCars} from '/car3d.js';
 import {createMover, stepMover, knockDown} from '/locomotion.js';
 import {CameraRig} from '/camera_rig.js';
 import {Footsteps} from '/sfx.js';
@@ -62,6 +62,7 @@ const profileName = qs.get('profile') || 'Laptop';
 const QUALITY_KEY = 'roc.quality.v1';
 const qualityMode = ['auto', 'low'].includes(qs.get('quality')) ? qs.get('quality') : (localStorage.getItem(QUALITY_KEY) === 'low' ? 'low' : 'auto');
 const LOW = qualityMode === 'low';
+setCarQuality(LOW);
 const QUALITY = LOW
   ? {radius: 1, max_chunks: 9, ram_mb: 96, shadow: 0, pixelRatio: 1, shadowSpan: 0, trees: true, terrainStep: 2, treeDetail: 0, treeCards: 6, low: true}
   : profileName === 'Workstation'
@@ -2065,7 +2066,7 @@ function placeCamera() {
   }
   rig.fovBase=verticalFov(streetMM,camera.aspect);
   const v = rig.update(Math.min(.1, camDt), {x: me.x, y: me.y, z: OW?.driving ? me.z : (me.drawZ ?? me.z), heading: me.heading, speed: me.speed, grounded: me.grounded, driving: !!OW?.driving,
-    carSpeed: OW?.car?.speed, carHeading: OW?.car?.heading, aiming: !!OW?.aiming, zoomAim: !!me.aimZoom && !OW?.driving, shoulder: OW?.shoulder || 0, now: performance.now(),
+    carSpeed: OW?.car?.speed, carHeading: OW?.car?.heading, seat: OW?.seat, aiming: !!OW?.aiming, zoomAim: !!me.aimZoom && !OW?.driving, shoulder: OW?.shoulder || 0, now: performance.now(),
     sprint: me.gait === 'sprint' && me.speed > 5, headHeight: me.gait === 'crouch' ? 1.05 : 1.55, eyeHeight: me.gait === 'crouch' ? 1.1 : 1.62,
     solid: (x, y, z) => colliderHit(x, y, z), ground: (x, y) => groundAt(x, y)});
   camera.position.copy(v.position); camera.lookAt(v.lookAt); SIGHT.value.copy(rig.pivot);
@@ -2223,7 +2224,7 @@ function reviewFrame(now,dt){
     if(CLOCK){CLOCK.tick(dt);if(CLOCK.running&&(skyT-=dt)<=0){skyT=2;WEATHER?.setSky(skyAt(CLOCK.hour));}}
     if(!renderer.shadowMap.autoUpdate&&now-lastShadow>150){renderer.shadowMap.needsUpdate=true;lastShadow=now;}
     rooms.street(now,me,chunks,!SHELL?.paused && !OW?.driving && (reviewControls.flying || me.grounded));
-    tickStreet();placeCamera();
+    tickStreet();tickCars();placeCamera();tickParked(camera.position);
     LIFE?.tick(dt);
     OW?.postUpdate(Math.min(dt,.1));
   }
@@ -2254,7 +2255,7 @@ function loop(now) {
   rooms.street(now,me,chunks,me.ready && !paused && !TRAVEL && !OW?.driving && me.grounded);
   SHELL?.tick(dt); if (!paused) { WEATHER?.tick(dt); LIFE?.tick(dt); }
   if (!paused && CLOCK) { CLOCK.tick(dt); if (CLOCK.running && (skyT -= dt) <= 0) { skyT = 2; WEATHER?.setSky(skyAt(CLOCK.hour)); } }
-  if (!paused && me.ready && OW && (saveT += dt) > 20) { saveT = 0; writeSave(); } RADIO?.tick(dt); tickStreet();
+  if (!paused && me.ready && OW && (saveT += dt) > 20) { saveT = 0; writeSave(); } RADIO?.tick(dt); tickStreet(); tickCars(); tickParked(camera.position);
   const sdt = dt * (OW?.timeScale ?? 1); // the weapon wheel can slow time
   if(!paused)for (let left = sdt; left > 1e-4; left -= 1 / 30) update(Math.min(left, 1 / 30)); // fixed sub-steps: real-time speed even at low fps
   // Never stay under the street: a spawn height read before the terrain under it had loaded (or any other
@@ -2321,7 +2322,7 @@ async function start() {
   else if (!REVIEW && d.detail_target && detail.area !== d.detail_target.area && !localStorage.getItem('roc.skipArea.' + d.detail_target.area)) offerDetail(d.detail_target);
   fetch('/api/world-regions').then(r => r.ok ? r.json() : null).then(data => { if (data && window.RegionMap) {regionMap = new window.RegionMap(data);gps.map=regionMap;} else $('minimap').hidden = true; }).catch(() => { $('minimap').hidden = true; });
   await loadBuild(d);
-  await Promise.all([loadPhotographicMaterials(),loadUrbanLighting(),loadPhotoLooks(),loadSibley(),loadLibertyPhotos(),loadProps(),loadCarKit(),loadHumanoid().then(()=>{upgradeHero();if(!humanoidReady())offerAssets();}),
+  await Promise.all([loadPhotographicMaterials(),loadUrbanLighting(),loadPhotoLooks(),loadSibley(),loadLibertyPhotos(),loadProps(),loadHumanoid().then(()=>{upgradeHero();if(!humanoidReady())offerAssets();}),
     fetch('/api/massing?snapshot='+encodeURIComponent(world.id)).then(r=>r.ok?r.json():null).then(m=>{MASSING=m?.buildings||{};}).catch(()=>{})]);
   // Gameplay spots (the player's car, mission stands, the transit center) stay free of parked cars.
   const gameplayData = await fetch('/gameplay.json').then(r => r.ok ? r.json() : null).catch(() => null);
@@ -2334,7 +2335,7 @@ async function start() {
   try {
     const data = gameplayData;
     if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, me, cam, keys, input, colliderHit, walkGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
-      stream: () => stream, data, low: LOW, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, busy: () => inspector.open, anim: () => heroAnim, respawn, respawnAt, knock: (fx, fy, s) => knockDown(me, fx, fy, s),
+      stream: () => stream, data, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, busy: () => inspector.open, anim: () => heroAnim, respawn, respawnAt, knock: (fx, fy, s) => knockDown(me, fx, fy, s),
       world: () => ({hour: CLOCK?.hour ?? 19, rain: WEATHER?.kind === 'rain', night: NIGHT.value, density: density(CLOCK?.hour ?? 19)})});
   } catch (e) { console.warn('Open-world layer unavailable', e); }
   try {

@@ -25,7 +25,7 @@ import json
 import math
 import time
 
-VERSION = 2
+VERSION = 3  # 3: wider downtown main streets (world_trees.road_width)
 SNAP = 4.0          # m: LiDAR crown to mapped tree
 POLE_CLEAR = 2.5    # m: LiDAR "crown" this close to a pole-like object is the object
 MIN_HEIGHT = 6.0    # m: shorter unmatched porous returns are mostly signs, wires, vans and shrubs

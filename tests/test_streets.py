@@ -27,6 +27,25 @@ class StreetsTests(unittest.TestCase):
             self.assertTrue(any(x==edge for x,y in r['rings'][0]))
             self.assertGreater(Polygon(r['rings'][0], r['rings'][1:]).area, 100)
 
+    def test_downtown_main_streets_have_room_for_parked_cars(self):
+        import re
+        from pathlib import Path
+        import world_trees as trees
+        tertiary = {'highway': 'tertiary'}
+        self.assertEqual(trees.road_width(tertiary, [[-690, 560], [-697, 571], [-700, 580]]), 10)     # Franklin Street
+        self.assertAlmostEqual(trees.road_width(tertiary, [[5000, 0], [5050, 0]]), 6.6)               # a town road
+        self.assertAlmostEqual(trees.road_width({**tertiary, 'lanes': '3'}, [[-690, 560], [-697, 571]]), 9.9)
+        self.assertAlmostEqual(trees.road_width({**tertiary, 'width': '8'}, [[-690, 560], [-697, 571]]), 8)
+        self.assertAlmostEqual(trees.road_width({'highway': 'residential'}, [[-690, 560], [-697, 571]]), 6.6)
+        # the browser parks cars against the same kerb
+        js = (Path(__file__).resolve().parent.parent / 'street_detail.js').read_text(encoding='utf-8')
+        m = re.search(r'CORE = \{center: \[([-.\d]+), ([-.\d]+)\], radius: (\d+), width: (\d+)\}', js)
+        self.assertEqual([float(v) for v in m.groups()], [*trees.CORE_CENTER, trees.CORE_RADIUS, trees.CORE_MAIN_WIDTH])
+        road = {'kind': 'road', 'points': [[-690, 560], [-690, 600]], 'tags': tertiary}
+        kerbs = [Polygon(s['rings'][0]) for s in generate('256:-3:2', [road]) if s['kind'] == 'road']
+        xs = [x for p in kerbs for x, _ in p.exterior.coords]
+        self.assertAlmostEqual(max(xs) - min(xs), 10, places=1)
+
     def test_pedestrian_area_is_paved_whole(self):
         # Liberty Pole Plaza is mapped as highway=pedestrian + area=yes: the inside must be paved, not just a path
         # along the outline; a road crossing it keeps its own surface.

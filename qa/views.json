@@ -828,6 +828,78 @@
     720
    ],
    "quality": "auto"
+  },
+  "cars-parked-street": {
+   "note": "Eye height in the side street north-east of the Liberty Pole, looking north-west between two rows of parked cars: body shapes, colour mix, plates, stance.",
+   "x": -672.5,
+   "y": 544,
+   "h": 1.6,
+   "yaw": 34,
+   "pitch": -5,
+   "fov": 55,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "auto"
+  },
+  "cars-parked-close": {
+   "note": "Close side view of one parked car on the same street: glass, wheels, panel gaps, lamps, paint reflections.",
+   "x": -677,
+   "y": 556.5,
+   "h": 1.5,
+   "yaw": 128,
+   "pitch": -9,
+   "fov": 55,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "auto"
+  },
+  "cars-parked-street-top": {
+   "note": "The same street from above: parked cars inside the kerb, clear of the traffic lane and the sidewalk.",
+   "x": -682,
+   "y": 557,
+   "h": 20,
+   "yaw": 34,
+   "pitch": -85,
+   "fov": 60,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "auto"
+  },
+  "cars-parked-dusk": {
+   "note": "The same street at dusk after rain (the default look): reflections, unlit parked lamps.",
+   "x": -672.5,
+   "y": 544,
+   "h": 1.6,
+   "yaw": 34,
+   "pitch": -5,
+   "fov": 55,
+   "time": "dusk",
+   "hour": 19,
+   "weather": "wet",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "auto"
   }
  }
 }

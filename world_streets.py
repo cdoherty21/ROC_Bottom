@@ -5,10 +5,13 @@ from shapely.errors import GEOSException
 from shapely.geometry import LineString, Point, Polygon, box, shape
 from shapely.ops import unary_union
 
-VERSION = 9  # 4: double yellow centre lines, dashed lane lines, stop bars; 5: pedestrian areas (plazas) paved whole;
+from world_trees import road_width
+
+VERSION = 10  # 4: double yellow centre lines, dashed lane lines, stop bars; 5: pedestrian areas (plazas) paved whole;
 #              6: downtown core paved kerb to building (gaps up to 8 m closed); parks with mapped lawns paved between them;
 #              7: paint ends square at the cross street's kerb (no round cuts; none where a street is merely split into two
 #                 ways); bike lanes continue as dashed green through junctions; stop bars sit where the paint ends
+# 10: untagged downtown main streets 10 m wide, room for their parked cars (world_trees.road_width).
 # 9: Mapillary April 2025, paved approaches at the Triangle, bank and One East.
 # Approximate limits. Clip to existing roads, soft ground and surrounding buildings.
 FRONTAGES = {
@@ -103,9 +106,7 @@ def generate(cid, features):
         if line.length < .01:
             continue
         path = hw in PATHS
-        lanes = number(tags.get('lanes'), 2, 10)
-        default = 2 if path else 3 if tags.get('service') in ('driveway', 'parking_aisle') else lanes * 3.3
-        width = number(tags.get('width'), default, 20)
+        width = number(tags.get('width'), 2, 20) if path else road_width(tags, points)
         half = width / 2
         surface = line.buffer(half, cap_style=1, join_style=1)
         paved_full.append(surface)

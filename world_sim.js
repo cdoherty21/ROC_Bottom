@@ -64,7 +64,7 @@ export function greeting(p, {rain = false, seed = 0} = {}) {
 export const SAVE_KEY = 'roc.save.v1';
 export function makeSave({me, car, driving, clock, health}) {
   return {v: 1, at: Date.now(), player: {x: +me.x.toFixed(2), y: +me.y.toFixed(2), heading: +me.heading.toFixed(3)}, driving: !!driving,
-    car: car?.placed ? {x: +car.x.toFixed(2), y: +car.y.toFixed(2), heading: +car.heading.toFixed(3), kind: car.kind, color: car.color ?? null, health: Math.round(car.health)} : null,
+    car: car?.placed ? {x: +car.x.toFixed(2), y: +car.y.toFixed(2), heading: +car.heading.toFixed(3), kind: car.kind, color: car.color ?? null, variant: car.variant ?? 0, health: Math.round(car.health)} : null,
     hour: clock ? +clock.hour.toFixed(3) : null, day: clock?.day ?? 0, health: Math.round(health ?? 100)};
 }
 // A save is used only when it is well formed and inside the planning area (maxFrom metres from the spawn).

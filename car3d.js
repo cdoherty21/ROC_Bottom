@@ -1,0 +1,208 @@
+// Draws the car bodies of car_core.mjs: clear-coated paint, tinted glass over a simple interior, LED lamps,
+// alloy wheels, fictional plates and the liveries of the police SUV, the cab and the food van.
+//
+// The scene has no environment map in use, so paint and glass reflect a small analytic street instead: the
+// weather's own sky colours above, a broken line of buildings at the horizon, dark asphalt below. It follows
+// the time of day and slides over the panels as the car moves. Snow lies on flat panels in winter and road
+// grime climbs the lower body (heavier with snow: salt). All of it is illustrative.
+import * as THREE from '/vendor/three.module.min.js';
+import {buildCar, buildWheel, buildDriver} from '/car_core.mjs';
+import {FX} from '/facade_fx.js';
+import {NIGHT, SNOW, WET} from '/weather.js';
+
+let QUALITY_LOW = false;
+export const setCarQuality = low => { QUALITY_LOW = !!low; };
+const cache = new Map(), once = (key, make) => cache.get(key) || (cache.set(key, make()), cache.get(key));
+
+function finish(m, kind) {
+  m.userData.clean = true; // surface.js: keep the haze, skip the world-space street grime (it would swim over moving cars)
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, {carSky: {value: FX.skyTop}, carHaze: {value: FX.skyHorizon}, carGround: {value: FX.ground}, carSnow: SNOW, carWet: WET, carNight: NIGHT});
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCarPos, vCarWorld, vCarUp;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        vec4 carW = vec4(transformed, 1.0); vec3 carN = objectNormal; vCarPos = transformed;
+        #ifdef USE_INSTANCING
+          carW = instanceMatrix * carW; carN = mat3(instanceMatrix) * carN;
+        #endif
+        vCarWorld = (modelMatrix * carW).xyz; vCarUp = mat3(modelMatrix) * carN;`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vCarPos, vCarWorld, vCarUp;
+      uniform vec3 carSky, carHaze, carGround; uniform float carSnow, carWet, carNight;
+      float carHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+      float carNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+        return mix(mix(carHash(i), carHash(i + vec2(1, 0)), f.x), mix(carHash(i + vec2(0, 1)), carHash(i + 1.), f.x), f.y); }
+      // The street seen in direction r: soft = blurred (base coat), sharp = clear coat and glass.
+      vec3 carStreet(vec3 r, float soft) {
+        float a = atan(r.x, r.z) * 4.5 + dot(vCarWorld.xz, vec2(.045, .052));
+        float roofs = .16 + .34 * carNoise(vec2(a, 3.)) , edge = mix(.03, .3, soft);
+        vec3 sky = mix(carHaze, carSky, smoothstep(.0, .75, r.y)) * (1.0 + .25 * smoothstep(.55, 1., r.y));
+        vec3 wall = mix(carGround, carHaze, .46) * (.68 + .5 * carNoise(vec2(a * 2.2, r.y * 5.)) * (1. - soft));
+        vec3 road = carGround * .42;
+        vec3 c = mix(wall, sky, smoothstep(roofs - edge, roofs + edge, r.y));
+        return mix(road, c, smoothstep(-edge - .02, edge * .6, r.y));
+      }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        float carGrime = 0.;
+        ${kind === 'paint' || kind === 'metal' || kind === 'trim' ? `{
+          float up = smoothstep(${kind === 'paint' ? '.95, .22' : '.8, .1'}, vCarPos.y), n = carNoise(vCarPos.zy * vec2(5., 9.)) * .6 + carNoise(vCarPos.zy * vec2(19., 27.) + 7.) * .4;
+          carGrime = up * (.35 + .9 * n) * mix(.26, .72, carSnow) * (1. - .45 * carWet);
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.13, .115, .095), vec3(.42, .41, .39), carSnow), clamp(carGrime, 0., .85));
+        }` : ''}
+        ${kind === 'paint' || kind === 'glass' ? `{
+          float lie = smoothstep(.62, .9, normalize(vCarUp).y + .22 * (carNoise(vCarPos.xz * 7.) - .5)) * smoothstep(.25, .6, carSnow);
+          diffuseColor = mix(diffuseColor, vec4(.86, .88, .92, 1.), lie); carGrime = max(carGrime, lie);
+        }` : ''}`)
+      .replace('#include <opaque_fragment>', `{
+        vec3 wn = inverseTransformDirection(normal, viewMatrix), wv = normalize(vCarWorld - cameraPosition), wr = reflect(wv, wn);
+        float nv = clamp(-dot(wv, wn), 0., 1.), fres = .05 + .95 * pow(1. - nv, 5.), clean = 1. - clamp(carGrime * 1.15, 0., 1.);
+        ${kind === 'paint' ? `outgoingLight *= mix(1., .82 + .3 * nv, .8);
+          outgoingLight += diffuseColor.rgb * carStreet(normalize(mix(wr, wn, .45)), 1.) * .42 * clean;
+          outgoingLight = mix(outgoingLight, carStreet(wr, .12), min(1., fres * 1.7 + .03) * clean);` : ''}
+        ${kind === 'metal' ? `outgoingLight += diffuseColor.rgb * carStreet(normalize(mix(wr, wn, .2)), .5) * 1.1 * clean;` : ''}
+        ${kind === 'gloss' ? `outgoingLight += carStreet(wr, .1) * fres * .9;` : ''}
+        ${kind === 'glass' || kind === 'dark' ? `vec3 see = carStreet(wr, .06) * min(1., fres * 1.5 + .02) * clean;
+          ${kind === 'glass' ? `float cover = 1. - (1. - diffuseColor.a) * (1. - min(1., fres * 1.5));
+          outgoingLight = (outgoingLight * diffuseColor.a + see) / cover; diffuseColor.a = cover;` : 'outgoingLight += see;'}` : ''}
+      }
+      #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'roc-car-1:' + kind;
+  return m;
+}
+
+export function paintMaterial(color, low = false) {
+  return once('paint' + color + low, () => {
+    const m = finish(low ? new THREE.MeshStandardMaterial({color, roughness: .32, metalness: 0})
+      : new THREE.MeshPhysicalMaterial({color, roughness: .5, metalness: .12, clearcoat: 1, clearcoatRoughness: .06}), 'paint');
+    m.userData.kitPaint = c => paintMaterial(c, low); return m; // parked cars: white paint tinted per instance
+  });
+}
+const LAMPS = {on: [], off: []};
+function material(role, low, parked) {
+  return once(role + low + parked, () => {
+    const std = o => new THREE.MeshStandardMaterial(o), decal = {polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2};
+    let m;
+    if (role === 'glass' && !low) { m = finish(std({color: 0x0d1412, roughness: .06, transparent: true, opacity: .52, depthWrite: false}), 'glass'); }
+    else if (role === 'glass' || role === 'privacy') m = finish(std({color: role === 'glass' ? 0x10161a : 0x07090b, roughness: .07}), 'dark');
+    else if (role === 'trim') m = finish(std({vertexColors: true, roughness: .82, ...decal}), 'trim');
+    else if (role === 'gloss') m = finish(std({vertexColors: true, roughness: .16, ...decal}), 'gloss');
+    else if (role === 'metal') m = finish(std({vertexColors: true, roughness: .34, metalness: .55, ...decal}), 'metal');
+    else if (role === 'plate') m = plateMaterial();
+    else { // head / tail: open_world.js finds the player's lamps by these two colours
+      const head = role === 'head'; m = finish(std({color: head ? 0xfff6d8 : 0xb3121b, emissive: head ? 0xfff4e0 : 0xa00a10, emissiveIntensity: 0, roughness: .2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4}), 'gloss');
+      LAMPS[parked ? 'off' : 'on'].push([m, head]);
+    }
+    return m;
+  });
+}
+// Running lamps in traffic: a daytime glow, full brightness after dark. Parked cars stay unlit.
+export function tickCars() {
+  for (const [m, head] of LAMPS.on) m.emissiveIntensity = head ? .75 + 2.6 * NIGHT.value : .35 + 1.5 * NIGHT.value;
+}
+
+// Fictional plates: 32 in one texture. Instanced (parked) cars pick theirs by where they stand.
+const PLATES = 32;
+function plateMaterial() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 1024; const g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (let i = 0; i < PLATES; i++) {
+    const x = i % 4 * 128, y = Math.floor(i / 4) * 128, L = 'OIQ', n = (i * 7919 + 1234) % 9000 + 1000, t = 'ROC' + L[i % 3];
+    g.fillStyle = '#f0f1ee'; g.fillRect(x, y, 128, 128); g.fillStyle = '#15306b'; g.fillRect(x, y, 128, 26); g.fillStyle = '#e4b53a'; g.fillRect(x, y + 104, 128, 24);
+    g.fillStyle = '#ffffff'; g.font = 'bold 17px system-ui, sans-serif'; g.fillText('NEW YORK', x + 64, y + 14, 110);
+    g.save(); g.translate(x + 64, y + 67); g.scale(1, 1.75); g.fillStyle = '#15306b'; g.font = 'bold 29px system-ui, sans-serif'; g.fillText(t + ' ' + n, 0, 0, 118); g.restore();
+    g.fillStyle = '#15306b'; g.font = 'bold 11px system-ui, sans-serif'; g.fillText("ALL DOWNHILL FROM HERE", x + 64, y + 117, 120);
+  }
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+  const m = new THREE.MeshStandardMaterial({map, roughness: .45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4}); m.userData.clean = true;
+  m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
+    #ifdef USE_INSTANCING
+      float plate = floor(fract(sin(dot(floor(instanceMatrix[3].xz * 4.), vec2(12.9898, 78.233))) * 43758.5453) * 32.);
+      vMapUv += vec2(mod(plate, 4.) * .25, -floor(plate / 4.) * .125);
+    #endif`); };
+  m.customProgramCacheKey = () => 'roc-plate-1';
+  return m;
+}
+const plateUv = (u, v, i) => [(i % 4 + u) / 4, 1 - (Math.floor(i / 4) + 1 - v) / 8];
+
+const geometry = (g, uv = false, tint = false) => {
+  const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.BufferAttribute(g.position, 3)); b.setAttribute('normal', new THREE.BufferAttribute(g.normal, 3));
+  if (uv) b.setAttribute('uv', new THREE.BufferAttribute(g.uv, 2)); if (tint) b.setAttribute('color', new THREE.BufferAttribute(g.color, 3)); return b;
+};
+const TINTED = new Set(['trim', 'gloss', 'metal']);
+const bodies = (name, far) => once(`body:${name}:${far}`, () => {
+  const car = buildCar(name, {detail: far ? 0 : 1}), parts = [];
+  for (const [role, g] of Object.entries(car.groups)) parts.push({role, geometry: geometry(g, role === 'plate', TINTED.has(role)), g});
+  return {car, parts};
+});
+const wheelParts = (name, style, far, side) => once(`wheel:${name}:${style}:${far}:${side}`, () => Object.entries(buildWheel(name, {detail: far ? 0 : 1, style})).map(([role, g]) => {
+  if (side < 0) { // mirror across x and turn the triangles round again
+    g = {...g, position: g.position.slice(), normal: g.normal.slice(), color: g.color.slice()};
+    for (let i = 0; i < g.position.length; i += 3) { g.position[i] *= -1; g.normal[i] *= -1; }
+    for (const a of [g.position, g.normal, g.color]) for (let t = 0; t < a.length; t += 9) for (let k = 0; k < 3; k++) { const v = a[t + 3 + k]; a[t + 3 + k] = a[t + 6 + k]; a[t + 6 + k] = v; }
+  }
+  return {role, geometry: geometry(g, false, true)};
+}));
+
+function sign(lines, bg, fg, w = 1024, h = 192) {
+  return once('sign' + lines.join('|') + bg, () => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); if (bg) { g.fillStyle = bg; g.fillRect(0, 0, w, h); }
+    g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 ${h * (lines[1] ? .52 : .8)}px system-ui, sans-serif`; g.fillText(lines[0], w / 2, h * (lines[1] ? .36 : .54), w * .96);
+    if (lines[1]) { g.font = `600 ${h * .22}px system-ui, sans-serif`; g.fillText(lines[1], w / 2, h * .78, w * .96); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  });
+}
+// Flat colour or lettering laid on the side of the body, on both sides, reading front-to-back correctly.
+function panel(car, za, zb, y0, y1, mat, n = 8, rows = 5) {
+  const grid = car.panel(za, zb, y0, y1, n, rows), pos = [], uv = [];
+  for (const s of [1, -1]) for (let i = 0; i < n; i++) for (let r = 0; r < rows; r++) for (const [a, b] of s < 0 ? [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]] : [[0, 0], [1, 1], [0, 1], [0, 0], [1, 0], [1, 1]]) {
+    const p = grid[i + a][r + b]; pos.push(p[0] * s, p[1], p[2]); const u = (i + a) / n; uv.push(s > 0 ? u : 1 - u, (r + b) / rows); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
+  return new THREE.Mesh(g, mat);
+}
+const lettering = (lines, fg) => once('letters' + lines.join('|'), () => { const m = new THREE.MeshStandardMaterial({map: sign(lines, null, fg), transparent: true, depthWrite: false, roughness: .4, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6}); m.userData.clean = true; return m; });
+const flat = (color, o = {}) => once('flat' + color, () => { const m = finish(new THREE.MeshStandardMaterial({color, roughness: .4, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, ...o}), 'paint'); return m; });
+const box = (g, w, h, d, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; };
+
+const LIVERY = {
+  police(g, car) { // generic patrol livery, not Rochester's own
+    const [a, b] = car.doorPanel;
+    g.add(panel(car, a, b, .46, 1.13, flat(0xe4e6e8))); g.add(panel(car, a - .06, b + .06, .70, .92, lettering(['POLICE'], '#16213a')));
+    const y = car.roof.y + .035, z = car.roof.z - .1, dark = flat(0x0b0c0e), bar = {red: [], blue: []};
+    box(g, 1.18, .035, .26, 0, y + .012, z, dark); for (const s of [-1, 1]) box(g, .06, .05, .2, s * .5, y - .012, z, dark);
+    for (let i = 0; i < 8; i++) { const red = i < 4, c = red ? 0xff1a1a : 0x1a4dff; // per car, so each bar flashes on its own
+      const m = bar[red ? 'red' : 'blue'][0] || new THREE.MeshStandardMaterial({color: c, emissive: c, emissiveIntensity: .2, roughness: .25}); bar[red ? 'red' : 'blue'][0] = m; box(g, .128, .06, .24, -.5 + i * .143, y + .056, z, m); }
+    const f = car.dims.len / 2; box(g, .72, .05, .05, 0, .86, f + .09, dark); box(g, .72, .05, .05, 0, .52, f + .09, dark); for (const s of [-1, 1]) box(g, .05, .52, .07, s * .3, .68, f + .07, dark); // push bar
+    g.userData.lightbar = bar;
+  },
+  taxi(g, car) {
+    const y = car.roof.y, z = car.roof.z, t = sign(['TAXI'], '#15130c', '#ffd84a', 512, 128), lit = once('taxisign', () => new THREE.MeshStandardMaterial({map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .6, roughness: .4})), dark = flat(0x0b0c0e);
+    const s = new THREE.Mesh(new THREE.BoxGeometry(.62, .17, .2), [dark, dark, dark, dark, lit, lit]); s.position.set(0, y + .13, z - .1); g.add(s); box(g, .5, .04, .14, 0, y + .035, z - .1, dark);
+    const [a, b] = [car.doorPanel[0], car.doorPanel[0] - 1.9]; g.add(panel(car, a, b, .56, .80, lettering(['FLOWER CITY CAB', 'cash · card · cat'], '#15130c'), 14, 3));
+  },
+  van(g, car) {
+    const f = car.dims.len / 2; g.add(panel(car, f - 2.5, f - 5.7, 1.45, 2.12, lettering(['GARBAGE PLATE EXPRESS', 'Hot at 3 AM. Regret by 9.'], '#8a1c1c'), 14, 4));
+  },
+};
+
+// A car facing local +z, wheels in userData.wheels (spin about x, steer about y), real size.
+export function carModel(name, color, variant = 0, {low = QUALITY_LOW, parked = false, far = low, driver = null} = {}) {
+  const {car, parts} = bodies(name, far), g = new THREE.Group(), id = Math.abs(variant | 0);
+  for (const p of parts) {
+    const m = p.role === 'paint' ? paintMaterial(color, low) : material(p.role, low, p.role === 'head' || p.role === 'tail' ? parked : false);
+    let geo = p.geometry;
+    if (p.role === 'plate') geo = once(`plate:${name}:${far}:${id % PLATES}`, () => { const c = p.geometry.clone(), uv = c.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, ...plateUv(uv.getX(i), uv.getY(i), parked ? 0 : id % PLATES)); return c; });
+    const o = new THREE.Mesh(geo, m); o.castShadow = ['paint', 'trim', 'privacy'].includes(p.role); o.receiveShadow = p.role !== 'glass'; if (p.role === 'glass') o.renderOrder = 1; g.add(o);
+  }
+  const wheels = [], style = parked ? name.length : id;
+  for (const w of car.wheels) {
+    const h = new THREE.Group(); h.position.set(w.x, w.y, w.z); h.rotation.order = 'YXZ';
+    for (const p of wheelParts(name, style % 12, far, w.s)) { const o = new THREE.Mesh(p.geometry, material(p.role, low, false)); o.castShadow = p.role === 'trim'; o.receiveShadow = true; h.add(o); }
+    g.add(h); wheels.push(h);
+  }
+  LIVERY[name]?.(g, car);
+  if (!parked && !low) { // someone at the wheel: a plain seated figure behind tinted glass
+    const geo = once(`driver:${name}:${driver ? 'player' : id % 6}`, () => { const o = buildDriver(name, driver ? 5 : id % 6); return geometry(o.trim, false, true); });
+    const o = new THREE.Mesh(geo, material('trim', low, false)); g.add(o); g.userData.driver = o;
+  }
+  Object.assign(g.userData, {wheels, body: name, dims: car.dims, lamps: car.lamps, eye: car.eye});
+  return g;
+}

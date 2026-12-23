@@ -15,7 +15,7 @@ sidewalk pits behind the curb, so this step:
   away from roads is otherwise unchanged.
 
 Carriageway widths are the same OSM-derived estimates the street surfaces use
-(``width`` tag, else lanes x 3.3 m). Positions stay approximate; species remain unknown.
+(``width`` tag, else lanes x 3.3 m, else 10 m on downtown main streets: ``road_width``). Positions stay approximate; species remain unknown.
 """
 import json
 import math
@@ -38,6 +38,25 @@ def _number(value, default, maximum):
         return default
 
 
+# Downtown main streets without a width or lane tag are drawn 10 m kerb to kerb (two lanes and two parking lanes).
+# Evidence: on the cached NYS aerial photo, cars on Chestnut and Franklin Streets stand 4-6 m from the mapped centre
+# line, outside the 6.6 m that two bare lanes give (checked December 23, 2026). An estimate, not a survey; outside
+# the core the two-lane default stays. street_detail.js (parkedCars) follows the same rule.
+CORE_CENTER, CORE_RADIUS, CORE_MAIN_WIDTH = (-692.5, 499.5), 900.0, 10.0
+
+
+def road_width(tags, points):
+    """Kerb-to-kerb width in metres of a road that carries traffic."""
+    if tags.get('service') in ('driveway', 'parking_aisle'):
+        default = 3
+    elif tags.get('highway') in ('secondary', 'tertiary') and not _number(tags.get('lanes'), 0, 10) and tags.get('oneway') not in ('yes', '1', '-1', 'true') \
+            and math.dist(points[len(points) // 2][:2], CORE_CENTER) < CORE_RADIUS:
+        default = CORE_MAIN_WIDTH
+    else:
+        default = _number(tags.get('lanes'), 2, 10) * 3.3
+    return _number(tags.get('width'), default, 20)
+
+
 def carriageways(features):
     """[(LineString, half width)] for mapped roads that carry traffic (not paths or tunnels)."""
     from shapely.geometry import LineString
@@ -50,11 +69,9 @@ def carriageways(features):
             continue
         if tags.get('tunnel') not in (None, 'no') or tags.get('footway') == 'crossing':
             continue
-        lanes = _number(tags.get('lanes'), 2, 10)
-        default = 3 if tags.get('service') in ('driveway', 'parking_aisle') else lanes * 3.3
         line = LineString(points)
         if line.length > .01:
-            out.append((line, _number(tags.get('width'), default, 20) / 2))
+            out.append((line, road_width(tags, points) / 2))
     return out
 
 

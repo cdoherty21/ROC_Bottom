@@ -63,8 +63,9 @@ export class CameraRig {
     const shake = new THREE.Vector3(n(1), n(2), n(3)).multiplyScalar(s * .35);
     const dir = new THREE.Vector3(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch));
     if (this.first) {
-      const eye = new THREE.Vector3(o.x, o.z + (o.driving ? 1.25 : (o.eyeHeight ?? 1.62)), -o.y);
-      if (o.driving) eye.add(new THREE.Vector3(Math.cos(o.carHeading) * .2 + Math.cos(o.carHeading + Math.PI / 2) * .38, 0, -(Math.sin(o.carHeading) * .2 + Math.sin(o.carHeading + Math.PI / 2) * .38)));
+      const [sx, sy, sz] = o.seat || [.38, 1.25, .2]; // driver's eye in the car: left, up, forward
+      const eye = new THREE.Vector3(o.x, o.z + (o.driving ? sy : (o.eyeHeight ?? 1.62)), -o.y);
+      if (o.driving) eye.add(new THREE.Vector3(Math.cos(o.carHeading) * sz + Math.cos(o.carHeading + Math.PI / 2) * sx, 0, -(Math.sin(o.carHeading) * sz + Math.sin(o.carHeading + Math.PI / 2) * sx)));
       else eye.addScaledVector(new THREE.Vector3(-dir.x, 0, -dir.z), .18);
       this.pos.copy(eye).addScaledVector(shake, .3); this.look.copy(eye).addScaledVector(dir, -10);
       return {position: this.pos, lookAt: this.look, fov: this.fov, hideBody: !o.driving};
