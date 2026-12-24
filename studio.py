@@ -38,6 +38,7 @@ import time
 import world_gps as gps
 import world_streets as streets
 import world_relief as relief
+import world_pavement as pavement
 import world_defects as defects
 import browser_build
 import world_shared
@@ -78,6 +79,8 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/wardrobe.js":("wardrobe.js","application/javascript; charset=utf-8"),
           "/humanoid.js":("humanoid.js","application/javascript; charset=utf-8"),
           "/props3d.js":("props3d.js","application/javascript; charset=utf-8"),
+          "/pavement3d.js":("pavement3d.js","application/javascript; charset=utf-8"),"/pavement_core.mjs":("pavement_core.mjs","application/javascript; charset=utf-8"),
+          "/vendor/asphalt-grain.jpg":("vendor/asphalt-grain.jpg","image/jpeg"),"/vendor/asphalt-normal.jpg":("vendor/asphalt-normal.jpg","image/jpeg"),
           "/vendor/three_addons.js":("vendor/three_addons.js","application/javascript; charset=utf-8"),
           "/region_map.js":("region_map.js","application/javascript; charset=utf-8"),
           "/game_shell.js":("game_shell.js","application/javascript; charset=utf-8"),"/weather.js":("weather.js","application/javascript; charset=utf-8"),
@@ -424,6 +427,11 @@ class Handler(BaseHTTPRequestHandler):
                 if not CHUNK_RE.fullmatch(cid): return self.send_data({"error":"Invalid chunk ID"},400)
                 raw=relief.read(cid)
                 return self.send_data(raw,mime="application/octet-stream") if raw else self.send_data({"error":"No measured street relief for this chunk"},404)
+            if path == "/api/detail/pavement":
+                cid=parse_qs(urlsplit(self.path).query).get("id",[""])[0]
+                if not CHUNK_RE.fullmatch(cid): return self.send_data({"error":"Invalid chunk ID"},400)
+                raw=pavement.read(cid)
+                return self.send_data(raw,mime="application/octet-stream") if raw else self.send_data({"error":"No aerial photo for this chunk"},404)
             if path == "/api/detail/defects":
                 cid=parse_qs(urlsplit(self.path).query).get("id",[""])[0]
                 if not CHUNK_RE.fullmatch(cid): return self.send_data({"error":"Invalid chunk ID"},400)

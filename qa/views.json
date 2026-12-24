@@ -900,6 +900,42 @@
     720
    ],
    "quality": "auto"
+  },
+  "road-asphalt-close": {
+   "note": "Head height over the asphalt of East Main St beside the crosswalk at the Liberty Pole junction, looking down: stone grain, real cracks, worn paint.",
+   "x": -640.6,
+   "y": 538.6,
+   "h": 1.5,
+   "yaw": 45,
+   "pitch": -28,
+   "fov": 55,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "summer",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "auto"
+  },
+  "road-tone-top": {
+   "note": "Straight down from 110 m over the streets and lots north of the Liberty Pole: pavement tone measured from the state aerial (compare data/world/detail/ortho/256_-3_2.jpg); no pattern may repeat.",
+   "x": -640,
+   "y": 640,
+   "h": 110,
+   "yaw": 0,
+   "pitch": -89,
+   "fov": 60,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "summer",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "auto"
   }
  }
 }

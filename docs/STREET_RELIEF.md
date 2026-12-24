@@ -115,3 +115,31 @@ Tests:
 Potholes, heaved slabs and spalled kerbs need area detection (not lines) in the same photos. Crumbling masonry needs
 facade photos (Mapillary, the owner's video or photos). Until those are found in real pixels, none is placed: an invented one would
 break the owner's rule.
+
+## Road surface: colour, wear and grain (December 23, 2026)
+
+The streets used to repeat: the downloaded asphalt scan had cracks photographed into it and was tiled every 4 m, so the
+same dark crack crossed the road every 4 m. That scan is no longer used on roads or on the aerial ground.
+
+What a road is made of now:
+
+| Layer | Source | Size |
+|---|---|---|
+| Stone grain | `vendor/asphalt-grain.jpg`, `asphalt-normal.jpg`: Poly Haven `asphalt_pit_lane` (CC0) with every stain and crack filtered out by `tools/make_asphalt_grain.py`; two shifted samples are blended so the 2 m tile does not show | generic |
+| Tone and warmth: old and new overlays, patches, stains | measured per street from the cached NYS aerial photo by `world_pavement.py` | tone 25 cm, warmth 1 m |
+| Paint left on markings | the same photo, compared with the markings the game draws | 1 m |
+| Cracks | only those found in Mapillary photos (`world_defects.py`) | 2 cm |
+
+- `world_pavement.measure` leaves out cars, paint, green lanes, building shadow and anything within 0.75 m of a kerb, and fills
+  those cells from the road around them.
+- `paint_left` averages over 3 m (crosswalks) or 6 m (thin lines). A centre line the game draws through a junction where the
+  photo has none comes out as 0 and is not drawn. Thin lines in building shadow are not readable; they and all other unmeasured
+  paint get 70 %, an **estimate**.
+- Maps are made on first use (about 3 s per 256 m chunk), kept in `ROOT/detail/pavement/`, served by `/api/detail/pavement`.
+  They come from the NYS photo, so they stay local like it.
+- `pavement3d.js` (pure part `pavement_core.mjs`) keeps them in two small atlases and adds them to the road, paint and lane
+  materials. Without a map a road has the typical tone.
+
+Limits: one photo on one sunny day, registered to about 1 m; repaving since then is not included; the shapes of the paint
+flakes are generated (only the amount is measured); green lane wear is not measured; wet darkening is a typical value.
+Views: `road-asphalt-close`, `road-tone-top`, `street-cracks-main`. Tests: `tests/test_pavement.py`, `node tests/test_pavement.mjs`.

@@ -27,6 +27,7 @@ import {plantTrees, leafLitter, litterTexture} from '/tree3d.js';
 import {addPuddles, updateReflection} from '/wet_reflect.js';
 import {attach as attachRelief, detach as detachRelief, RELIEF as STREET_RELIEF} from '/relief3d.js';
 import {build as buildDefects} from '/defects3d.js';
+import {initPavement, attachPavement, detachPavement, pave, GRAIN, PAVE} from '/pavement3d.js';
 import {KIT, KIT_SPECS, buildKit} from '/kit3d.js';
 import {loadHumanoid, humanoidReady, makeSkinned, ClipAnimator} from '/humanoid.js';
 import {setCarQuality, tickCars} from '/car3d.js';
@@ -402,7 +403,7 @@ function pavementTexture(base, seed) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy;
   return t;
 }
-const ROAD = new THREE.MeshStandardMaterial({map: pavementTexture('#555451', 81), roughness: 1});
+const ROAD = new THREE.MeshStandardMaterial({color: 0x656463, roughness: .97}); pave(ROAD, 'asphalt', LOW); // aged asphalt; tone per street in pavement3d.js
 const WALK = new THREE.MeshStandardMaterial({map: pavementTexture('#b7b2a7', 82), roughness: 1});
 const CURB = new THREE.MeshStandardMaterial({color:0xcdc9bf,roughness:.78,side:THREE.DoubleSide});
 // Highway roadside: cast-concrete median barrier and galvanised W-beam guardrail (generic NY-style, estimated).
@@ -418,7 +419,8 @@ const KERB_PLAIN = [[0, .02, 0], [0, .28, .26]]; // sidewalk edge against a plaz
 const CENTER_LINE = new THREE.MeshStandardMaterial({color: 0xdbb250, roughness: .85});
 const EDGE_LINE = new THREE.MeshStandardMaterial({color: 0xe1ddd3, roughness: .85});
 // Green-painted bike lanes (OSM cycleway=lane) and mown turf for mapped grass areas.
-const BIKE_LANE = new THREE.MeshStandardMaterial({map: pavementTexture('#4f9a52', 83), roughness: .9});
+const BIKE_LANE = new THREE.MeshStandardMaterial({color: 0x4f9a52, roughness: .9});
+for (const m of [CENTER_LINE, EDGE_LINE]) pave(m, 'paint', LOW); pave(BIKE_LANE, 'lane', LOW);
 function grassTexture() { // mown turf: uneven patches, blades in several greens, a little thatch and bare soil
   const c = document.createElement('canvas'); c.width = c.height = 512;
   const g = c.getContext('2d'), r = rng(84);
@@ -433,8 +435,8 @@ function grassTexture() { // mown turf: uneven patches, blades in several greens
     g.lineWidth = .8 + r() * .6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + lean, y - len); g.stroke(); }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = anisotropy; return t;
 }
-// Grain for the aerial-photo ground (the photo road texture once downloaded).
-const GROUND_DETAIL = {value: ROAD.map};
+// Grain for the aerial-photo ground: the same stones as the streets.
+const GROUND_DETAIL = GRAIN;
 const PLAZA = new THREE.MeshStandardMaterial({map: pavementTexture('#bdb8ae', 85), roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1});
 // Puddles with reflections of the street (wet_reflect.js; invented puddle positions). Not on Low.
 if (!LOW) { addPuddles(ROAD, 1); addPuddles(WALK, .6); addPuddles(PLAZA, .7); }
@@ -765,7 +767,7 @@ async function loadPhotographicMaterials() {
     } catch { return null; }
   }
   await Promise.all([
-    ...[['road',ROAD],['walk',WALK],['bark',TRUNK]].map(async ([role,mat])=>{
+    ...[['walk',WALK],['bark',TRUNK]].map(async ([role,mat])=>{
       const [color,normal,rough] = await Promise.all(['color','normal','rough'].map(ch=>get(role,ch)));
       if(color){mat.map?.dispose();mat.map=color;mat.color.set(role==='bark'?0xb3a596:0xffffff);genericMaterials++;} // wet street-tree bark reads dark
       if(normal){mat.normalMap=normal;mat.normalScale.set(.55,.55);}
@@ -780,7 +782,6 @@ async function loadPhotographicMaterials() {
       FACADE[role].needsUpdate=true;genericMaterials++;
     })
   ]);
-  GROUND_DETAIL.value = ROAD.map;
 }
 const chunks = new Map(); // id -> {group, colliders, ready}
 const PARK_CLEAR = []; // [x, y, r]: no parked cars here (gameplay spots)
@@ -837,6 +838,7 @@ function buildChunk(id, features, d, streets) {
   const group = new THREE.Group(); group.name = id;
   const disposables = [];
   const add = (geo, mat, cast = true, receive = true) => { if (!geo) return; const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = receive; group.add(m); disposables.push(geo); return m; };
+  const layPaint = (m, order) => { if (m) m.renderOrder = order; }; // see-through road paint: before other transparent things, green under white
   const terrain = d.data ? decodeTerrain(d.data) : null;
   // Rivers and falls (world_water.py): the LiDAR surface over water is lowered to an estimated bed.
   const hydro = Water.decodeHydro(d.data?.hydro);
@@ -859,8 +861,8 @@ function buildChunk(id, features, d, streets) {
         diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.55,.53,.49),paint);
         // Up close the 15 cm aerial is a blur: it keeps the colour of each spot (lawn, lot, rooftop), a tiling
         // pavement texture adds the grain, and bright lots are held down so they do not glow. Wet ground darkens.
-        float dl = dot(texture2D(rocDetail, vRocPos.xz * .22).rgb, vec3(.3333));
-        diffuseColor.rgb = min(diffuseColor.rgb * .8, vec3(.6)) * clamp(mix(1., dl / .32, .7), .45, 1.5);
+        float dl = texture2D(rocDetail, vRocPos.xz * .5).r;
+        diffuseColor.rgb = min(diffuseColor.rgb * .8, vec3(.6)) * clamp(mix(1., dl / .5, .6), .45, 1.5);
         diffuseColor.rgb *= 1. - .3 * rocWet;
       `).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = mix(roughnessFactor, .5, rocWet);
@@ -893,7 +895,7 @@ function buildChunk(id, features, d, streets) {
       shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vRocPos;').replace('#include <begin_vertex>','#include <begin_vertex>\nvRocPos=(modelMatrix*vec4(position,1.)).xyz;');
       shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vRocPos; uniform float rocSnow; uniform float rocWet; uniform sampler2D rocDetail;');
     };
-    photo.customProgramCacheKey=()=> 'roc-orthophoto-neutral-v7-detail';
+    photo.customProgramCacheKey=()=> 'roc-orthophoto-neutral-v8-detail';
     if (!LOW) addPuddles(photo, .5);
     disposables.push(photo, d.texture);
   }
@@ -1120,7 +1122,7 @@ function buildChunk(id, features, d, streets) {
         im.computeBoundingSphere(); im.castShadow = true; group.add(im); disposables.push(im.geometry);
       }
     }
-    add(parking.geometry(),ROAD,false,true); add(bike.geometry(),BIKE_LANE,false,true); add(grass.geometry(),GRASS,false,true); add(plaza.geometry(),PLAZA,false,true);
+    add(parking.geometry(),ROAD,false,true); layPaint(add(bike.geometry(),BIKE_LANE,false,true),-3); add(grass.geometry(),GRASS,false,true); add(plaza.geometry(),PLAZA,false,true);
   } else for (const f of features) {
     if(f.kind!=='road') continue;
     const tags=f.tags||{}, hw=tags.highway;
@@ -1211,7 +1213,7 @@ function buildChunk(id, features, d, streets) {
     }
   }
   add(walks.geometry(),WALK,false,true); add(roads.geometry(),ROAD,false,true);
-  add(yellow.geometry(),CENTER_LINE,false,true); add(white.geometry(),EDGE_LINE,false,true);
+  layPaint(add(yellow.geometry(),CENTER_LINE,false,true),-2); layPaint(add(white.geometry(),EDGE_LINE,false,true),-1);
   if(!terrain&&!photo){
     const water=new Builder(),parks=new Builder();
     for(const f of features){
@@ -1815,7 +1817,7 @@ function bbox(r) { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
 function disposeChunk(id) {
   const c = chunks.get(id); if (!c) return;
   if (c.group) { scene.remove(c.group); c.group.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); for (const d of c.disposables) d.dispose(); }
-  terrains.delete(id); chunks.delete(id); Water.unregister(id); detachRelief(id);
+  terrains.delete(id); chunks.delete(id); Water.unregister(id); detachRelief(id); detachPavement(id);
   renderer.shadowMap.needsUpdate = true;
 }
 
@@ -1840,6 +1842,8 @@ function syncChunks() {
       chunks.set(id, built);
       if (d.defects && built.group) built.defects = buildDefects(built.group, d.defects, (x, y) => walkGroundAt(x, y), V, built.disposables);
       if (d.relief) attachRelief(renderer, id, d.relief, other => { const [s, x, y] = other.split(':').map(Number); return Math.hypot((x + .5) * s - me.x, (y + .5) * s - me.y); });
+      // Real tone of the asphalt from the aerial (made by Studio on first use, so it may arrive a moment later).
+      if (detailSet.has(id)) fetch('/api/detail/pavement?id=' + encodeURIComponent(id)).then(r => r.ok ? r.arrayBuffer() : null).then(b => { if (b && chunks.get(id) === built) attachPavement(renderer, id, b, other => { const [s, x, y] = other.split(':').map(Number); return Math.hypot((x + .5) * s - me.x, (y + .5) * s - me.y); }); }).catch(() => {});
       placeProps();
     }).catch(e => {
       console.error(e);
@@ -2322,7 +2326,7 @@ async function start() {
   else if (!REVIEW && d.detail_target && detail.area !== d.detail_target.area && !localStorage.getItem('roc.skipArea.' + d.detail_target.area)) offerDetail(d.detail_target);
   fetch('/api/world-regions').then(r => r.ok ? r.json() : null).then(data => { if (data && window.RegionMap) {regionMap = new window.RegionMap(data);gps.map=regionMap;} else $('minimap').hidden = true; }).catch(() => { $('minimap').hidden = true; });
   await loadBuild(d);
-  await Promise.all([loadPhotographicMaterials(),loadUrbanLighting(),loadPhotoLooks(),loadSibley(),loadLibertyPhotos(),loadProps(),loadHumanoid().then(()=>{upgradeHero();if(!humanoidReady())offerAssets();}),
+  await Promise.all([initPavement(loader,LOW,anisotropy),loadPhotographicMaterials(),loadUrbanLighting(),loadPhotoLooks(),loadSibley(),loadLibertyPhotos(),loadProps(),loadHumanoid().then(()=>{upgradeHero();if(!humanoidReady())offerAssets();}),
     fetch('/api/massing?snapshot='+encodeURIComponent(world.id)).then(r=>r.ok?r.json():null).then(m=>{MASSING=m?.buildings||{};}).catch(()=>{})]);
   // Gameplay spots (the player's car, mission stands, the transit center) stay free of parked cars.
   const gameplayData = await fetch('/gameplay.json').then(r => r.ok ? r.json() : null).catch(() => null);
@@ -2862,6 +2866,6 @@ function setView(v) {
   camera.fov = v?.fov || 60; camera.updateProjectionMatrix(); hero.root.visible = !v;
   if (v) { me.x = v.x; me.y = v.y; }
 }
-window.roc3d = {kit: () => KIT, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
+window.roc3d = {kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
 start().catch(e => { $('loading').innerHTML = '<h2>3D view failed to start</h2><p>' + String(e.message || e) + '</p>'; console.error(e); });
 

@@ -51,17 +51,12 @@ const layer = `
     #endif
   #endif
   #ifdef ROC_ASPHALT
-    // Soft oil/wear variation only. Linear tar "seams" were removed — they read
-    // as repeating cracks. Real cracks come from Mapillary defects (defects3d.js).
-    // Never displaces surveyed surfaces or the measured water accumulation mask.
-    float oil=rocWear*smoothstep(.74,.9,rocMacro*.5+rocFilm*.5)*.55;
-    rocMask+=.4*oil;
-    diffuseColor.rgb*=1.-.16*oil;
-    roughnessFactor*=1.-.28*oil;
+    // Nothing invented here: tone, patches and stains come from the aerial (pavement3d.js),
+    // cracks and seams from Mapillary photos (defects3d.js).
+    rocMacro=.5; rocFilm=.5; rocMask=.05; rocPits=0.;
   #endif
   #ifdef ROC_PAINT
-    float worn=rocWear*smoothstep(.49,.84,rocFilm*.55+rocMacro*.45+rocPits*.7);
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.084,.079,.072),.7*worn);
+    rocMacro=.5; rocFilm=.5; rocMask=.05; rocPits=0.; // wear follows the stones underneath (pavement3d.js)
   #endif
   #ifdef ROC_GRASS
     diffuseColor.rgb*=mix(vec3(.66,.72,.62),vec3(1.15,1.04,.82),rocMacro);

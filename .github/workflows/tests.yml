@@ -52,6 +52,7 @@ jobs:
       - run: node tests/test_reference_looks.mjs
       - run: node tests/test_shared_search.mjs
       - run: node tests/test_relief.mjs
+      - run: node tests/test_pavement.mjs
       - run: node tests/test_defects.mjs
       - run: node tests/test_kit.mjs
       - run: node tests/test_cars.mjs

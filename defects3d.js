@@ -9,7 +9,7 @@ import {WET} from '/weather.js';
 import {ribbons} from '/defects_core.mjs';
 export {ribbons};
 
-const KIND = {crack: {color: 0x1c1a18, alpha: .78}, seal: {color: 0x0c0c0d, alpha: .9}, joint: {color: 0x3a3833, alpha: .55}};
+const KIND = {crack: {color: 0x141312, alpha: .92}, seal: {color: 0x0c0c0d, alpha: .9}, joint: {color: 0x3a3833, alpha: .55}};
 
 const materials = {};
 function material(kind) {
@@ -19,13 +19,13 @@ function material(kind) {
                                             depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4});
   m.onBeforeCompile = shader => {
     shader.uniforms.rocDefWet = WET;
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float rocDefWet; varying float vDefEdge;')
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float rocDefWet; varying float vDefEdge; varying vec2 vDefP;\nfloat defHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }\nfloat defNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(defHash(i), defHash(i + vec2(1., 0.)), f.x), mix(defHash(i + vec2(0., 1.)), defHash(i + 1.), f.x), f.y); }')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .12, rocDefWet);')
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= smoothstep(0., .5, 1. - abs(vDefEdge));');
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float defEdge; varying float vDefEdge;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDefEdge = defEdge;');
+      .replace('#include <color_fragment>', '#include <color_fragment>\n// The line and its width are measured; its edge breaks along the stones, as asphalt does.\n{ float ragged = defNoise(vDefP * 38.) * .6 + defNoise(vDefP * 120.) * .4, d = 1. - abs(vDefEdge); diffuseColor.a *= smoothstep(-.12, .12, d - ' + (kind === 'seal' ? '.10' : '.62') + ' * ragged); }');
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float defEdge; varying float vDefEdge; varying vec2 vDefP;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDefEdge = defEdge; vDefP = (modelMatrix * vec4(position, 1.)).xz;');
   };
-  m.customProgramCacheKey = () => 'roc-defect-' + kind;
+  m.customProgramCacheKey = () => 'roc-defect2-' + kind;
   return (materials[kind] = m);
 }
 

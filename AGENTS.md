@@ -19,6 +19,15 @@ Owner rule: imperfections must be **found in real life**, never random. Read [do
   - Positions carry the capture's GPS error (1–3 m). Potholes and facades are not detected yet.
   - Tests: `tests/test_defects.py`, `node tests/test_defects.mjs`. Validate on real photos with `ROC_KEEP_PHOTOS=1` and project lines back into them; a passing test is not a visual check.
 
+## Road surface (December 23, 2026)
+
+Read "Road surface" in [docs/STREET_RELIEF.md](docs/STREET_RELIEF.md).
+- **Never tile a photo that has cracks, stains or seams in it on a road.** It repeats and looks fake. `vendor/asphalt-grain.jpg` is stone grain only (`tools/make_asphalt_grain.py`; a test checks it).
+- `world_pavement.py` measures tone, warmth and how much lane paint is left from the cached NYS aerial. Served by `/api/detail/pavement`, drawn by `pavement3d.js` (pure `pavement_core.mjs`). Local only, like the photo.
+- Cracks come only from `world_defects.py`. Paint-flake shapes are generated; only the amount is measured.
+- Road paint is see-through where worn (`transparent`, `renderOrder` -3 to -1), so the real surface shows there.
+- Tests: `tests/test_pavement.py`, `node tests/test_pavement.mjs`. Views: `road-asphalt-close`, `road-tone-top`.
+
 ## Landmark kit, one zone at a time (December 22, 2026)
 
 Read [docs/LANDMARK_KIT.md](docs/LANDMARK_KIT.md).

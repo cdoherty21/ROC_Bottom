@@ -261,8 +261,8 @@
   },
   {
    "id": "lore-flour",
-   "x": -650,
-   "y": 540,
+   "x": -650.5,
+   "y": 548.5,
    "title": "Flour City, Flower City",
    "lines": [
     "Mills on the Genesee made Rochester the country's flour capital in the early 1800s: the Flour City.",
