@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import {MODULES, MeshBuilder, bayModule, plinthModule, planBuilding, textureSet, TEXTURE_KINDS, triangulate,
   ringArea, roundCorners, placement, apply, insideRing} from '../kit_core.mjs';
-import {KIT_SPECS, ZONE1, MAIN_STREET, mainStreetSpec} from '../kit_specs.mjs';
+import {KIT_SPECS, ZONE1, MAIN_STREET, mainStreetSpec, streetHeight} from '../kit_specs.mjs';
 import {toGLB, png} from '../tools/roc_kit_glb.mjs';
 
 let n = 0; const test = (name, f) => { f(); n++; console.log('ok', name); };
@@ -171,6 +171,32 @@ test('East Main keeps unsupported massing on the original renderer', () => {
   }
   assert.equal(mainStreetSpec('other', MASS), null);
   assert.equal(mainStreetSpec(id, MASS).tiers.length, 3);
+});
+
+test('East Main selects the street side even if the ring order changes', () => {
+  const r = sq(0,0,24);
+  for (const id of Object.keys(MAIN_STREET)) {
+    for (const points of [r, [...r].reverse()]) {
+      const mass = {base:90, tiers:[{top:110,polygons:[[points]]}]};
+      const spec = mainStreetSpec(id,mass);
+      const a = planBuilding(spec,mass);
+      const keys = Object.keys(a.instances).filter(k=>k.startsWith('East_Main_'));
+      if (id === 'osm-way-298002689') { assert.equal(keys.length,0); continue; }
+      assert.equal(keys.length,1);
+      const matrix = a.instances[keys[0]][0];
+      assert.equal(matrix[13], id === 'osm-way-508444507' ? 24 : 0);
+      assert.equal(matrix[14],90);
+      assert.ok(a.modules[keys[0]].finish().position.every(Number.isFinite));
+    }
+  }
+});
+test('Street estimates never override explicit heights or mapped levels', () => {
+  const id = 'osm-way-508444510';
+  assert.equal(streetHeight(id,6),26);
+  assert.equal(streetHeight(id,6,{height:'6'}),6);
+  assert.equal(streetHeight(id,6,{'building:levels':'2'}),6);
+  assert.equal(streetHeight(id,23),23);
+  assert.equal(streetHeight('other',6),6);
 });
 
 console.log(`kit: ${n} tests passed`);

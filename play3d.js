@@ -28,7 +28,7 @@ import {addPuddles, updateReflection} from '/wet_reflect.js';
 import {attach as attachRelief, detach as detachRelief, RELIEF as STREET_RELIEF} from '/relief3d.js';
 import {build as buildDefects} from '/defects3d.js';
 import {initPavement, attachPavement, detachPavement, pave, GRAIN, PAVE} from '/pavement3d.js';
-import {KIT, KIT_SPECS, buildKit, MAIN_STREET, mainStreetSpec} from '/kit3d.js';
+import {KIT, KIT_SPECS, buildKit, MAIN_STREET, mainStreetSpec, streetHeight} from '/kit3d.js';
 import {loadHumanoid, humanoidReady, makeSkinned, ClipAnimator} from '/humanoid.js';
 import {setCarQuality, tickCars} from '/car3d.js';
 import {createMover, stepMover, knockDown} from '/locomotion.js';
@@ -1328,7 +1328,7 @@ function buildChunk(id, features, d, streets) {
     f._downtown = !!d.data;
     // LiDAR massing: nested tiers (tower over store over podium) replace the single measured height.
     const base = mass ? mass.base : m ? m[1] : groundAt(fullRings[0][0][0], fullRings[0][0][1]);
-    const height = fix ?? (mass ? mass.tiers.at(-1).top - mass.base : m?.[0] ?? f.survey_height_m ?? f.height_m ?? 6);
+    const height = fix ?? (mass ? mass.tiers.at(-1).top - mass.base : m?.[0] ?? f.survey_height_m ?? streetHeight(lookKey(f), f.height_m ?? 6, f.tags));
     const look = lookFor(f), exported = exportedIds.has(f.id) && !mass;
     // A RealityScan model (recon3d.js) that passed its quality gate replaces the drawn building; collision stays the footprint.
     if (RECON.ids.has(f.id)) { colliders.push({f,rings:fullRings,box:bbox(fullRings[0]),top:base+height,base}); continue; }

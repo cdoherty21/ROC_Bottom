@@ -1,0 +1,28 @@
+# East Main frontage study
+
+The browser and GLB exporter share the same kit. Each first tier uses the
+street-facing edge in east/north coordinates. The hotel faces the opposite way.
+Upper setbacks, returns and the rear building (298002689) use estimated bays.
+Footprints and collision rings are unchanged. Where the mapped input has
+only a six-metre placeholder, the preview estimates 26 m at 150, 23 m at
+190 and 16 m at 200. Studio corrections, surveyed heights and LiDAR win.
+The local exporter uses heights in its input massing file.
+
+These are visual interpretations. No photos are included in the game.
+Individual shop boundaries, opening sizes, floor divisions, colors and
+ornament are approximate. The mapped buildings span more than one date.
+The design retains the older retail frontage where demolition began at
+[170–172 in November 2026](https://spectrumlocalnews.com/nys/rochester/community/2026/11/13/work-begins-at-site-of-future-outdoor-pedestrian-mall-in-downtown-rochester).
+
+| Map way | Reference and identifying features |
+| --- | --- |
+| 230270675 | [Granite](https://www.hmdb.org/m.asp?m=153992) pale base, arched windows and projecting cornice |
+| 508444508 | [Atrium](https://edelpros.com/estate_property/140-east-main-street-rochester/) blue curtain wall and asymmetric vertical frame |
+| 508444510 | [150](https://saacanopy.com/portfolio/gateway-apartments/) bronze mirrored grid before redevelopment |
+| 290747645 | [Retail row](https://www.zillow.com/b/190-e-main-st-rochester-ny-9PQhWr/) broad pale panels and dark storefront fascia, grouped on one footprint |
+| 655507287 | [190](https://www.zillow.com/b/190-e-main-st-rochester-ny-9PQhWr/) dark loft frame |
+| 655507285 | [200](https://www.cityfeet.com/cont/listing/196-210-e-main-st-rochester-ny-14604/cs26991960) orange panels, ornamental strips and glazed central opening |
+| 290747647 | [Harper’s Corner](https://www.homeleasing.net/harpers-corner) contrasting narrow fronts grouped on one footprint |
+| 508444507 | [Hotel](https://nydailyrecord.com/2025/07/07/downtown-rochester-hotel-facing-foreclosure/) limestone-colored piers and dark window strips |
+
+Run `node tests/test_kit.mjs` and `node tools/roc_kit_glb.mjs --east-main` with Studio massing available.

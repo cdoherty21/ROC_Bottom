@@ -629,6 +629,138 @@ function greenhouse(g, ring, base, w) {
 // planBuilding(spec, mass, {lo, heightAt}) -> {modules: {name: MeshBuilder}, instances: {name: [matrix16]},
 // merged: MeshBuilder, base, top, stats}. mass = {base, tiers: [{top, polygons}]} (LiDAR massing).
 // heightAt(x, y) gives the ground for the concrete curb apron (defaults to the LiDAR base).
+// Pick the outward-facing East Main frontage in local east/north metres.
+// Only replace edges with a clear street orientation.
+export function streetEdges(ring, opposite = false) {
+  const sign = opposite ? -1 : 1;
+  const edges = [];
+  for (let i=0; i<ring.length; i++) {
+    const [x,y] = ring[i], b = ring[(i+1)%ring.length];
+    const dx = b[0]-x, dy = b[1]-y, len = Math.hypot(dx,dy);
+    if (len < 1 || sign*(.964*dx+.267*dy) < .92*len) continue;
+    edges.push({i,x,y,len,dx:dx/len,dy:dy/len,depth:sign*(.267*x-.964*y)});
+  }
+  const front = Math.max(...edges.map(e=>e.depth));
+  return edges.filter(e=>front-e.depth < 1.5 && e.len >= 4);
+}
+
+// Architectural studies from street photographs. Distances are estimates in
+// metres. No photographic pixels are embedded. The back and sides retain bays.
+function streetFace(style, w, h, lo) {
+  const g = new MeshBuilder();
+  const slab = (mat,x,X,z,Z,d=.08,back=0) => {
+    if (X>x && Z>z) g.box(mat,x,X,-d,-back,z,Z,{skip:['y+']});
+  };
+  const grid = (x,X,z,Z,n,m,mat='glass',bars='frame',depth=.11) => {
+    slab(mat,x,X,z,Z,depth);
+    const r=lo ? .045 : .033;
+    for(let k=0;k<=n;k++) {
+      const u=x+(X-x)*k/n;
+      slab(bars,u-r,u+r,z,Z,depth+.044,depth);
+    }
+    for(let k=0;k<=m;k++) {
+      const v=z+(Z-z)*k/m;
+      slab(bars,x,X,v-r,v+r,depth+.045,depth);
+    }
+  };
+  const windows = (x,X,z,Z,n,m,mat,ratio=.55,arch=false) => {
+    const bw=(X-x)/n, fh=(Z-z)/m;
+    slab(mat,x,X,z,Z,.015,-.22);
+    for(let j=0;j<m;j++) for(let i=0;i<n;i++) {
+      const c=x+(i+.5)*bw, a=c-ratio*bw/2,b=c+ratio*bw/2;
+      const low=z+(j+.16)*fh, top=z+(j+.86)*fh;
+      const radius=arch?Math.min((b-a)/2,fh*.32):0;
+      grid(a,b,low,top-radius,1,lo?1:2,'glass','frame',.035);
+      if(arch) for(let k=0;k<12;k++) {
+        const point=t=>[c+(b-a)*.5*Math.cos(t),-.036,top-radius+radius*Math.sin(t)];
+        g.tri('glass',[c,-.036,top-radius],point(k*Math.PI/12),point((k+1)*Math.PI/12));
+      }
+      if(!lo) slab('trim',a-.08,b+.08,low-.1,low,.24);
+    }
+    for(let i=0;i<=n;i++) {
+      const c=x+i*bw, r=bw*(1-ratio)*.34;
+      slab(mat,Math.max(x,c-r),Math.min(X,c+r),z,Z,.16,.015);
+    }
+  };
+  const shop=(x,X,z,n,mat='trim')=>{
+    grid(x,X,0,z,n*2,2);
+    for(let k=0;k<=n;k++){
+      const u=x+(X-x)*k/n;
+      slab(mat,Math.max(x,u-.24),Math.min(X,u+.24),0,z,.32);
+    }
+    slab(mat,x,X,z-.34,z,.41);
+  };
+  const ground=Math.min(4.5,h*.32);
+  switch(style) {
+    case 'granite': {
+      const podium=h*.32;
+      shop(0,w,h*.16,6);
+      windows(0,w,h*.16,podium,10,2,'trim',.62,true);
+      windows(0,w,podium,h*.9,11,7,'wall',.48);
+      windows(0,w,h*.9,h,13,1,'wall',.49,true);
+      for (const z of [podium,.81*h,.9*h]) slab('trim',0,w,z-.22,z+.08,.46);
+      for(let k=0;k<32;k++) slab('trim',k*w/32,(k+.5)*w/32,.9*h-.51,.9*h-.22,.37);
+      break;
+    }
+    case 'atrium':
+      slab('wall',0,w,0,h);
+      grid(.045*w,.27*w,0,h,3,6);
+      grid(.32*w,.96*w,ground,h-.45,8,6);
+      shop(0,w,ground,3,'wall');
+      for(const u of [0,.27,.96]) slab('wall',u*w,(u+.04)*w,0,h,.38);
+      break;
+    case 'bronze':
+      grid(0,w,0,h,Math.max(1,Math.round(w/1.8)),Math.max(3,Math.round(h/1.85)));
+      grid(w*.42,w*.58,0,ground,4,2,'dark','metal',.2);
+      slab('dark',w*.4,w*.6,ground-.35,ground,.65);
+      break;
+    case 'retail':
+      slab('wall',0,w,0,h);
+      shop(0,w,ground,6,'dark');
+      slab('dark',0,w,ground-.68,ground+1,.48);
+      for(let k=0;k<6;k++) slab('trim',w*(.18+.12*k),w*(.2+.12*k),ground+1,h-.56,.22);
+      break;
+    case 'loft':
+      shop(0,w,ground,3,'dark');
+      grid(0,w,ground,h,6,6);
+      for(let k=0;k<7;k++) {
+        const z=ground+(h-ground)*k/6;
+        slab('dark',0,w,z-.41,z,.23);
+      }
+      for(const u of [0,.945]) slab('dark',w*u,w*(u+.055),0,h,.28);
+      break;
+    case 'arcade':
+      slab('wall',0,w,0,h);
+      grid(.31*w,.69*w,0,h-.4,8,7,'glass','metal');
+      for(const u of [.16,.72]) {
+        slab('trim',u*w,(u+.12)*w,ground,h,.17);
+        for(const offset of [.015,.052,.089]) slab('metal',(u+offset)*w,(u+offset+.012)*w,ground,h,.21);
+      }
+      slab('metal',0,w,ground-.45,ground,1.1);
+      grid(.37*w,.63*w,0,ground-.46,6,2,'glass','frame',.23);
+      break;
+    case 'corner':
+      shop(0,w,ground,5);
+      windows(0,w*.27,ground,h,3,3,'trim',.66);
+      windows(w*.27,w*.62,ground,h,3,3,'wall');
+      windows(w*.62,w,ground,h,3,3,'rose');
+      slab('copper',w*.62,w,h-.45,h,.55);
+      break;
+    case 'hotel':
+      shop(0,w,ground,4);
+      windows(0,w,ground,h,5,4,'wall',.7);
+      for(let k=1;k<4;k++) {
+        const u=w*k/5;
+        slab('dark',u+.24,u+w/5-.24,ground+.2,h-.36,.18);
+        grid(u+.38,u+w/5-.38,ground+.32,h-.6,1,4,'glass','metal',.2);
+      }
+      slab('metal',0,w,ground-.15,ground,1.15);
+      break;
+    default: throw new Error('Unknown street face '+style);
+  }
+  return g;
+}
+
 export function planBuilding(spec, mass, {lo = false, heightAt = null} = {}) {
   const base = mass.base, modules = {}, instances = {}, merged = new MeshBuilder(), rnd = mulberry(hashStr(spec.id || spec.name || 'kit'));
   const tiers = [];
@@ -662,7 +794,17 @@ export function planBuilding(spec, mass, {lo = false, heightAt = null} = {}) {
     }
     let z = z0;
     const keep = t.skipInside && tierRing(mass, t.skipInside), grown = keep && offsetRing(keep, 1);
-    const skip = grown ? i => { const a = ring[i], b = ring[(i + 1) % ring.length]; return insideRing((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, grown); } : null;
+    const custom = new Set();
+    if (t.front) {
+      for (const e of streetEdges(ring, t.front === 'hotel')) {
+        const key = 'East_Main_' + t.front + '_' + e.i;
+        modules[key] = streetFace(t.front, e.len, z1-z0, lo);
+        instances[key] = [placement(e.x,e.y,z0,e.dx,e.dy)];
+        custom.add(e.i);
+      }
+    }
+    const inside = grown ? i => { const a = ring[i], b = ring[(i + 1) % ring.length]; return insideRing((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, grown); } : null;
+    const skip = i => custom.has(i) || inside?.(i);
     // Walls start below grade so sloping streets never show a gap under the building.
     const below = z0 === base ? 3 : 0;
     if (below) merged.prism(t.plinth ? spec.plinth.wallMat || 'plinth' : 'wall', ring, z0 - below, z0, {top: false});

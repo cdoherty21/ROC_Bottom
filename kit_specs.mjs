@@ -233,22 +233,28 @@ export const ZONE1 = {
 export const KIT_SPECS = {...ZONE1};
 
 // East Main pilot. The allowlist bounds memory on integrated GPUs. Levels and known
-// materials from the mapped inputs. Other finishes and all window layouts are estimates.
+// finishes and openings are estimates. See docs/EAST_MAIN.md for photographic references.
+// [mapped levels, surface, tint, frontage, placeholder height, glazing tint]
 export const MAIN_STREET = {
-  'osm-way-230270675': [12, 'stone', '#cfb592'],
-  'osm-way-508444508': [6, 'brick', '#a9573e'],
-  'osm-way-508444510': [null, 'brick', '#c59768'],
-  'osm-way-290747645': [8, 'brick', '#804232'],
-  'osm-way-655507287': [null, 'stone', '#bdafa0'],
-  'osm-way-655507285': [null, 'brick', '#99503d'],
-  'osm-way-290747647': [6, 'stone', '#d0c3a6'],
+  'osm-way-230270675': [12, 'stone', '#d7bb99', 'granite'],
+  'osm-way-508444508': [6, 'precast', '#8e9090', 'atrium', null, '#32608a'],
+  'osm-way-508444510': [7, 'metal', '#684836', 'bronze', 26, '#995e46'],
+  'osm-way-290747645': [8, 'stone', '#bfb6a3', 'retail'],
+  'osm-way-655507287': [7, 'brick', '#87503a', 'loft', 23],
+  'osm-way-655507285': [4, 'precast', '#dc8c49', 'arcade', 16],
+  'osm-way-290747647': [6, 'brick', '#ad5941', 'corner'],
   'osm-way-298002689': [6, 'brick', '#a36147'],
-  'osm-way-508444507': [8, 'concrete', '#ccb79e'],
+  'osm-way-508444507': [8, 'stone', '#cbbfae', 'hotel'],
 };
+
+export function streetHeight(id, height, tags = {}) {
+  const estimate = MAIN_STREET[id]?.[4];
+  return estimate && height === 6 && !tags.height && !tags['building:levels'] ? estimate : height;
+}
 
 export function mainStreetSpec(id, mass, tags = {}) {
   if (!Object.hasOwn(MAIN_STREET, id) || !Number.isFinite(mass?.base) || !mass.tiers?.length) return null;
-  const [levels, tex, color] = MAIN_STREET[id], stone = tex === 'stone';
+  const [levels, tex, color, front, , glass = '#345168'] = MAIN_STREET[id], stone = tex === 'stone';
   const tiers = [];
   let last = mass.base;
   for (const [src, layer] of mass.tiers.entries()) {
@@ -264,17 +270,19 @@ export function mainStreetSpec(id, mass, tags = {}) {
       floors:Math.max(1, floors - (src === 0 ? 1 : 0)), hvac:src === mass.tiers.length - 1 ? 2 : 0};
     if (src && h < 2.6) t.kind = 'solid';
     if (!src) t.belt = {at:Math.min(4.3, h*.54), profile:[[0,-.24],[.21,-.24],[.21,-.12],[.29,-.12],[.29,0],[0,0]]};
+    if (!src && front) t.front = front;
     tiers.push(t);
     last = layer.top;
   }
   const w = stone ? 2.65 : tex === 'brick' ? 3.75 : 3.15;
-  return {id, name:'East Main ' + id, evidence:'Estimated street architecture on mapped geometry',
+  return {id, name:'East Main ' + id, evidence:front ? 'Photo-guided East Main frontage ('+front+'), estimated dimensions and returns' : 'Estimated street architecture on mapped geometry',
     apron:false, tiers,
     palette:{wall:{tex,color}, roof:{tex:'roof',color:'#615f5c'}, base:{tex:'granite',color:'#565353'},
       metal:{tex:'metal',color:'#9b9e9d',metal:.4}, dark:{tex:'metal',color:'#2a2a2a'},
       trim:{tex:'stone',color:stone?'#e1d3b6':'#bfa98a'},
       plinth:{tex:'stone',color:stone?'#c5ad8b':'#ad9980'},
-      glass:{tex:'glass',color:'#345168',rough:.16,metal:.28}, frame:{tex:'metal',color:'#403a35'}},
+      rose:{tex:'brick',color:'#c88877'}, copper:{tex:'metal',color:'#709788'},
+      glass:{tex:'glass',color:glass,rough:.16,metal:.28}, frame:{tex:'metal',color:'#403a35'}},
     plinth:{w:stone?w*1.5:w,h:tiers[0].belt.at,pier:.68,pz:.11,recess:.58,head:.62,mull:2,transom:tiers[0].belt.at*.68},
     bays:{street:{w,h:3.25,pier:stone?1.02:.84,pz:stone ? .13 : .065,sp:.76,hb:.53,
       reveal:.31,mull:stone?0:2,frameW:.075,sill:.12}},

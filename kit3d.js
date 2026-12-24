@@ -11,7 +11,7 @@ import {planBuilding, textureSet, ALBEDO_GAIN, KIT_DEFAULTS} from '/kit_core.mjs
 import {KIT_SPECS} from '/kit_specs.mjs';
 
 export {KIT_SPECS};
-export {MAIN_STREET, mainStreetSpec} from '/kit_specs.mjs';
+export {MAIN_STREET, mainStreetSpec, streetHeight} from '/kit_specs.mjs';
 export const KIT = {built: new Map(), group: null, near: 280, stats: {buildings: 0, triangles: 0, draws: 0}};
 
 const TEX = new Map();
