@@ -46,7 +46,11 @@ export function mainCurbPlan(fronts,curbs,clear,onWalk,ground) {
         }
         if(!ok) continue;
         const towardRoad=Math.atan2(-ix,iy);
-        result.push({k,x,y,z,rot:towardRoad+(k==='tree'?0:Math.PI)});
+        if(k==='tree'){
+          const variant=Math.imul(seed+i,0x9e3779b1)>>>0;
+          result.push({k,x,y,z,rot:towardRoad+variant*2*Math.PI/4294967296,
+            scale:.83+.32*((variant>>>8)&255)/255});
+        } else result.push({k,x,y,z,rot:towardRoad+Math.PI});
         reserved.push([x,y,k==='tree'?4:2]);
         break;
       }

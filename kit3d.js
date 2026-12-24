@@ -12,7 +12,7 @@ import {KIT_SPECS} from '/kit_specs.mjs';
 
 export {KIT_SPECS};
 export {MAIN_STREET, mainStreetSpec, streetHeight} from '/kit_specs.mjs';
-export const KIT = {built: new Map(), group: null, near: 280, stats: {buildings: 0, triangles: 0, draws: 0}};
+export const KIT = {night: {value:0}, built: new Map(), group: null, near: 280, stats: {buildings: 0, triangles: 0, draws: 0}};
 
 const TEX = new Map();
 function textures(kind) {
@@ -34,10 +34,16 @@ const NOISE = `
 float kitHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float kitNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(kitHash(i), kitHash(i + vec2(1, 0)), f.x), mix(kitHash(i + vec2(0, 1)), kitHash(i + vec2(1, 1)), f.x), f.y); }`;
-function weather(material, base, {dirt = true, streaks = true} = {}) {
+function weather(material, base, {dirt = true, streaks = true, evening = false} = {}) {
   material.userData.kitBase = {value: base};
   material.onBeforeCompile = shader => {
     shader.uniforms.uKitBase = material.userData.kitBase;
+    if (evening) {
+      shader.uniforms.uKitNight = KIT.night;
+      shader.fragmentShader = 'uniform float uKitNight;\n' + shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          totalEmissiveRadiance *= smoothstep(0.03, 0.8, uKitNight) * vKitAo;`);
+    }
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float ao;\nattribute vec2 kit;\nvarying float vKitAo;\nvarying vec2 vKit;\nvarying vec3 vKitWorld;')
       .replace('#include <project_vertex>', `#include <project_vertex>
@@ -53,7 +59,7 @@ function weather(material, base, {dirt = true, streaks = true} = {}) {
         float kitDirt = ${dirt ? '(1.0 - smoothstep(0.0, 1.5, kitH)) * (0.55 + 0.45 * kitNoise(vKitWorld.xz * 1.3 + vKitWorld.y * 2.0))' : '0.0'};
         float kitStreak = 0.0;
         ${streaks ? `if (vKit.y >= 0.0) {
-          float across = vKit.x, edge = smoothstep(0.0, 0.12, across) * smoothstep(1.0, 0.88, across);
+          float across = vKit.x, edge = smoothstep(0.0, 0.12, across) * (1.0 - smoothstep(0.88, 1.0, across));
           float lines = smoothstep(0.55, 0.95, kitNoise(vec2(across * 9.0 + floor(vKitWorld.y * 0.25) * 3.1, 0.5)));
           kitStreak = exp(-vKit.y / 1.3) * lines * (0.35 + 0.65 * (1.0 - edge));
         }` : ''}
@@ -62,7 +68,7 @@ function weather(material, base, {dirt = true, streaks = true} = {}) {
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = clamp(roughnessFactor + 0.12 * kitDirt + 0.08 * kitStreak, 0.02, 1.0);`);
   };
-  material.customProgramCacheKey = () => `kit:${dirt}:${streaks}`;
+  material.customProgramCacheKey = () => `kit:${dirt}:${streaks}:${evening}`;
   return material;
 }
 
@@ -79,7 +85,7 @@ function materialsFor(spec, base) {
     if(p.opacity!=null){ m.transparent=true; m.opacity=p.opacity; m.depthWrite=false; }
     if(p.emit) m.emissive.fromArray(p.emit);
     m.name = `kit:${spec.id}:${key}`;
-    return weather(m, base, {dirt: !glassy, streaks: !glassy});
+    return weather(m, base, {dirt: !glassy, streaks: !glassy, evening: key === 'evening'});
   };
   return key => out[key] || (out[key] = make(key));
 }

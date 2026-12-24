@@ -631,6 +631,8 @@ function greenhouse(g, ring, base, w) {
 // heightAt(x, y) gives the ground for the concrete curb apron (defaults to the LiDAR base).
 // Pick the outward-facing East Main frontage in local east/north metres.
 // Only replace edges with a clear street orientation.
+export const facesNorth = style => ['hotel','alliance','annex'].includes(style);
+
 export function streetEdges(ring, opposite = false) {
   const sign = opposite ? -1 : 1;
   const edges = [];
@@ -730,14 +732,17 @@ function streetFace(style, w, h, lo) {
   };
   const noise=mulberry(hashStr(style));
   const grid = (x,X,z,Z,n,m,mat='glass',bars='frame',depth=.11) => {
-    if (lo || mat!=='glass') slab(mat,x,X,z,Z,depth);
+    // Choose entire openings, consistently across both levels of detail.
+    const pane=mat==='glass' && z>=4 && n===1 &&
+      hashStr(style+':'+x.toFixed(2)+':'+z.toFixed(2))%10<3 ? 'evening' : mat;
+    if (lo || mat!=='glass') slab(pane,x,X,z,Z,depth);
     else {
       // Separate panes, with shared materials. A slight change in plane angle
       // breaks up HDR reflections across the mullions without extra draws.
       const dx=(X-x)/n, dz=(Z-z)/m;
       for(let i=0;i<n;i++) for(let j=0;j<m;j++) {
         const t=.62+.38*noise(), tilt=(noise()-.5)*Math.min(.016,dx*.022);
-        g.rect(mat,[x+i*dx,-depth-tilt/2,z+j*dz],[dx,tilt,0],[0,0,dz],
+        g.rect(pane,[x+i*dx,-depth-tilt/2,z+j*dz],[dx,tilt,0],[0,0,dz],
           [.69*t,.69*t,t,t]);
       }
     }
@@ -853,7 +858,7 @@ function streetFace(style, w, h, lo) {
     }
   };
   const shop=(x,X,z,n,mat='trim')=>{
-    const show=!lo && z>=3.35 && (X-x)/n>2.55 && ['granite','corner','loft','hotel'].includes(style);
+    const show=!lo && z>=3.35 && (X-x)/n>2.55 && ['granite','corner','loft','hotel','alliance','annex'].includes(style);
     if(!show) grid(x,X,0,z,n*2,2);
     else for(let i=0;i<n;i++){
       const width=(X-x)/n, a=x+i*width, b=a+width;
@@ -959,6 +964,39 @@ function streetFace(style, w, h, lo) {
       windows(w*.62,w,ground,h,3,3,'rose');
       slab('copper',w*.62,w,h-.45,h,.55);
       break;
+    case 'alliance': {
+      const belt=h*.235, crown=h*.82;
+      shop(0,w,ground,5);
+      grid(w*.16,w*.84,ground,belt,9,3);
+      for(const x of [0,w*.84]) windows(x,x+w*.16,ground,belt,1,2,'wall',.42);
+      for(const i of [1,2]){
+        const u=w*(.16+.68*i/3);
+        slab('trim',u-.38,u+.38,ground,belt,.4);
+      }
+      for(let i=0;i<5;i++){
+        const x=w*i/5, X=w*(i+1)/5;
+        windows(x,X, belt,crown,2,10,'wall',.63);
+        windows(x,X,crown,h,2,3,'trim',.65);
+        if(!lo) for(let j=0;j<8;j++){
+          const u=x+(j+.5)*(X-x)/8;
+          slab('wall',u-.065,u+.065,h-.54,h-.24,.47);
+        }
+      }
+      for(const z of [belt,belt+h*.06,crown,h]){
+        slab('trim',0,w,z-.24,z,.58);
+        slab('wall',0,w,z-.36,z-.24,.32);
+      }
+      break;
+    }
+    case 'annex':
+      shop(0,w,ground,3);
+      slab('wall',0,w,ground,h,.14);
+      if(!lo) for(let i=0;i<36;i++) {
+        const x=w*i/36;
+        slab('metal',x,x+.035,ground,h,.21,.14);
+      }
+      slab('trim',0,w,h-.17,h,.32);
+      break;
     case 'hotel':
       shop(0,w,ground,4);
       windows(0,w,ground,h,5,4,'wall',.7);
@@ -996,6 +1034,8 @@ function streetFace(style, w, h, lo) {
         awning(.2,w*.27,3,'RECORDS','wine');
         awning(w*.62,w-.2,3,'BAKERY','enamel');
         break;
+      case 'alliance': entry(w*.5,w*.245,ground,'ALLIANCE','dark',true); break;
+      case 'annex': entry(w*.5,w*.32,ground,'155 MAIN','enamel',true); break;
       case 'hotel': entry(w*.5,w*.34,ground,'EAST MAIN HOTEL','dark',true); break;
     }
   }
@@ -1037,7 +1077,7 @@ export function planBuilding(spec, mass, {lo = false, heightAt = null} = {}) {
     const keep = t.skipInside && tierRing(mass, t.skipInside), grown = keep && offsetRing(keep, 1);
     const custom = new Set();
     if (t.front) {
-      for (const e of streetEdges(ring, t.front === 'hotel')) {
+      for (const e of streetEdges(ring, facesNorth(t.front))) {
         const key = 'East_Main_' + t.front + '_' + e.i;
         modules[key] = streetFace(t.front, e.len, z1-z0, lo);
         instances[key] = [placement(e.x,e.y,z0,e.dx,e.dy)];

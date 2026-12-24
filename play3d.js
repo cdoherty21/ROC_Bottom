@@ -22,7 +22,7 @@ import {Weather, SNOW, NIGHT, WET, SIGHT} from '/weather.js';
 import {Radio} from '/radio.js';
 import {Life} from '/life.js';
 import {mainCurbPlan, curbPanels, roadJunctions} from '/curb_layout.mjs';
-import {streetEdges, ccw as curbRing} from '/kit_core.mjs';
+import {facesNorth, streetEdges, ccw as curbRing} from '/kit_core.mjs';
 import {Dressing, lampGlow, tickStreet, parkedCars, tickParked} from '/street_detail.js';
 import {loadProps, hasProp, placeProps as placeScanned} from '/props3d.js';
 import {plantTrees, leafLitter, litterTexture} from '/tree3d.js';
@@ -194,6 +194,7 @@ function present() {
     u.focal.value=18/(camera.aspect*Math.tan(camera.fov*Math.PI/360));
     u.aperture.value=5.6-2.8*NIGHT.value;
   }
+  KIT.night.value = NIGHT.value;
   updateCrowns(WEATHER ? (WEATHER.targetNight ?? NIGHT.value) : 0); LITTER.visible = (WEATHER?.season || 'fall') === 'fall'; if (!LOW && me.ready) updateReflection(renderer, scene, camera, groundAt(me.x, me.y), REFLECT_ON); if (composer) { if (bloom) bloom.strength = .055 + .055 * NIGHT.value; composer.render(); } else renderer.render(scene, camera); }
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -1024,7 +1025,7 @@ function buildChunk(id, features, d, streets) {
     const ring=rings(f)[0];
     if(!ring) continue;
     const outline=curbRing(ring);
-    for(const e of streetEdges(outline,style==='hotel')) {
+    for(const e of streetEdges(outline,facesNorth(style))) {
       fronts.push({a:outline[e.i],b:outline[(e.i+1)%outline.length],seed:hash(key),door:style==='atrium' ? .157 : .5});
     }
   }

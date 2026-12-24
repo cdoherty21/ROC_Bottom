@@ -184,12 +184,23 @@ test('East Main selects the street side even if the ring order changes', () => {
       if (id === 'osm-way-298002689') { assert.equal(keys.length,0); continue; }
       assert.equal(keys.length,1);
       const matrix = a.instances[keys[0]][0];
-      assert.equal(matrix[13], id === 'osm-way-508444507' ? 24 : 0);
+      assert.equal(matrix[13], ['osm-way-508444507','osm-way-108356291','osm-way-608019952'].includes(id) ? 24 : 0);
       assert.equal(matrix[14],90);
       assert.ok(a.modules[keys[0]].finish().position.every(Number.isFinite));
     }
   }
 });
+test('Alliance retains lit and unlit openings at both viewing distances', () => {
+  const mass={base:0,tiers:[{top:51,polygons:[[sq(0,0,22)]]}]};
+  const spec=mainStreetSpec('osm-way-108356291',mass);
+  for(const lo of [false,true]){
+    const face=planBuilding(spec,mass,{lo}).modules.East_Main_alliance_2;
+    assert.ok(face.parts.get('glass').pos.length);
+    const lights=face.parts.get('evening').pos;
+    assert.ok(lights.length && lights.every((v,i)=>i%3!==2 || v>=4));
+  }
+});
+
 test('Street estimates never override explicit heights or mapped levels', () => {
   const id = 'osm-way-508444510';
   assert.equal(streetHeight(id,6),26);
@@ -205,7 +216,7 @@ test('Street detail is stable and lettering drops out at distance', () => {
     const spec=mainStreetSpec(id,mass);
     if(!spec.tiers[0].front) continue;
     const face=lo=>planBuilding(spec,mass,{lo}).modules['East_Main_'+spec.tiers[0].front+
-      (spec.tiers[0].front==='hotel'?'_2':'_0')];
+      (['hotel','alliance','annex'].includes(spec.tiers[0].front)?'_2':'_0')];
     const near=face(false),far=face(true);
     assert.ok(near.parts.get('letter')?.pos.length);
     assert.ok(!far.parts.has('letter'));

@@ -338,10 +338,13 @@ function parkProto(kind, variant, far) {
   }
   PARK_PROTO.set(key, parts); return parts;
 }
-const PARKED = new Set(), PARK_NEAR = 26, lastPark = new THREE.Vector3(1e9, 0, 0);
+const PARKED = new Set(), PARK_NEAR = 34, PARK_EXIT = 40, lastPark = new THREE.Vector3(1e9, 0, 0);
 function sortParked(group, eye) {
   for (const set of group.userData.sets) {
-    const near = set.list.map(it => !!eye && it.pos.distanceTo(eye) < PARK_NEAR), state = near.map(Number).join(''); if (state === set.state) continue; set.state = state;
+    // Retain the detailed mesh through a short transition zone to avoid popping in traffic.
+    const near = set.list.map((it,i) => !!eye && it.pos.distanceToSquared(eye) <
+      (set.state[i] === '1' ? PARK_EXIT ** 2 : PARK_NEAR ** 2));
+    const state = near.map(Number).join(''); if (state === set.state) continue; set.state = state;
     for (const [meshes, want] of [[set.near, true], [set.far, false]]) for (const mesh of meshes) {
       let n = 0; set.list.forEach((it, i) => { if (near[i] !== want) return; mesh.setMatrixAt(n, it.matrix); if (mesh.userData.paint) mesh.setColorAt(n, it.paint); n++; });
       mesh.count = n; mesh.visible = n > 0; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;

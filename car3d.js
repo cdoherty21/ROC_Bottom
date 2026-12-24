@@ -44,7 +44,7 @@ function finish(m, kind) {
       .replace('#include <map_fragment>', `#include <map_fragment>
         float carGrime = 0.;
         ${kind === 'paint' || kind === 'metal' || kind === 'trim' ? `{
-          float up = smoothstep(${kind === 'paint' ? '.95, .22' : '.8, .1'}, vCarPos.y), n = carNoise(vCarPos.zy * vec2(5., 9.)) * .6 + carNoise(vCarPos.zy * vec2(19., 27.) + 7.) * .4;
+          float up = 1.0 - smoothstep(${kind === 'paint' ? '.22, .95' : '.1, .8'}, vCarPos.y), n = carNoise(vCarPos.zy * vec2(5., 9.)) * .6 + carNoise(vCarPos.zy * vec2(19., 27.) + 7.) * .4;
           carGrime = up * (.35 + .9 * n) * mix(.26, .72, carSnow) * (1. - .45 * carWet);
           diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.13, .115, .095), vec3(.42, .41, .39), carSnow), clamp(carGrime, 0., .85));
         }` : ''}

@@ -236,6 +236,8 @@ export const KIT_SPECS = {...ZONE1};
 // finishes and openings are estimates. See docs/EAST_MAIN.md for photographic references.
 // [mapped levels, surface, tint, frontage, placeholder height, glazing tint]
 export const MAIN_STREET = {
+  'osm-way-108356291': [17, 'stone', '#bdad99', 'alliance', null, '#334350'],
+  'osm-way-608019952': [2, 'metal', '#715a4b', 'annex', 8],
   'osm-way-230270675': [12, 'stone', '#d7bb99', 'granite'],
   'osm-way-508444508': [6, 'precast', '#8e9090', 'atrium', null, '#32608a'],
   'osm-way-508444510': [7, 'metal', '#684836', 'bronze', 26, '#995e46'],
@@ -287,6 +289,7 @@ export function mainStreetSpec(id, mass, tags = {}) {
       enamel:{tex:'metal',color:'#174943',rough:.52}, wine:{tex:'metal',color:'#752d30'},
       letter:{tex:'precast',color:'#ffedbe'}, blind:{tex:'precast',color:'#887e6e'},
       rose:{tex:'brick',color:'#c88877'}, copper:{tex:'metal',color:'#709788'},
+      evening:{tex:'glass',color:glass,rough:.16,metal:.28,emit:[.72,.39,.15]},
       glass:{tex:'glass',color:glass,rough:.16,metal:.28}, frame:{tex:'metal',color:'#403a35'}},
     plinth:{w:stone?w*1.5:w,h:tiers[0].belt.at,pier:.68,pz:.11,recess:.58,head:.62,mull:2,transom:tiers[0].belt.at*.68},
     bays:{street:{w,h:3.25,pier:stone?1.02:.84,pz:stone ? .13 : .065,sp:.76,hb:.53,
