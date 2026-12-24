@@ -1,3 +1,4 @@
+import {roadJunctions} from '/curb_layout.mjs';
 // Street-level detail for the browser build, aimed at the owner's reference pictures (dusk brick streets,
 // glowing lamps, wet reflective asphalt, colourful storefronts with fire escapes and signs):
 //  - lamp glow: lit lanterns, soft halos, warm light pools on the pavement and long reflection streaks on wet roads;
@@ -365,8 +366,7 @@ const NO_PARK = /^(no|no_parking|no_stopping|separate|fire_lane)$/;
 export function parkedCars(roads, [x0, y0, x1, y1], groundAt, seed = 1, clear = []) {
   const r = rng(seed * 7919 + 13), items = [];
   // Junctions: nodes shared by two or more roads (OSM ways run straight through intersections).
-  const seen = new Map(), junctions = [];
-  for (const f of roads) for (const [x, y] of new Set(f.points.map(([x, y]) => Math.round(x * 2) + ',' + Math.round(y * 2)))) { const n = (seen.get(x) || 0) + 1; seen.set(x, n); if (n === 2) { const [a, b] = x.split(',').map(Number); junctions.push([a / 2, b / 2]); } }
+  const junctions = roadJunctions(roads);
   for (const f of roads) {
     const t = f.tags || {}, hw = t.highway;
     if (!['residential', 'tertiary', 'secondary', 'unclassified', 'living_street'].includes(hw) || t.bridge === 'yes' || t.tunnel === 'yes') continue;

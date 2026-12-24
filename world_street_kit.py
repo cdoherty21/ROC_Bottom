@@ -41,6 +41,8 @@ MAX_TEXTURE = 1024
 ROLES = {
     'lamp': 'lamp',             # post lamp; the glow head height in play3d is 4.15 m, the kit lamp is 4.43 m
     'bench': 'bench',
+    'curb_tree': 'tree',
+    'curb_planter': 'planter',
     'bin': 'bins',              # a paired trash and recycling bin (a mapped waste basket may be single)
     'hydrant': 'hydrant',       # yellow bonnet; the kit's white-bonnet variant is not used without evidence
     'bike_rack': 'rack',

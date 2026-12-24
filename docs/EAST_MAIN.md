@@ -41,3 +41,18 @@ These doors do not create interactive interiors or move gameplay triggers.
 For visual review, inspect 130 East Main head-on to check the central pier
 clears the door leaves. Check glass at grazing angles along the sidewalk,
 and check signs on both sides of the street for reversed lettering.
+
+## Curbside pilot
+
+On normal quality, the eight frontages also supply placement anchors for
+a brick sidewalk edge and estimated street furniture. The furniture uses
+the Rochester street kit nodes when available. Lamp, traffic signal and
+parked car systems stay separate. A storefront may have no new props
+when the sidewalk is too narrow, the kit is missing or a nearby mapped
+feature, junction or gameplay zone takes priority. The added props are
+visual only. Placement is approximate and is not a survey of parking rules.
+
+Run `node tests/test_curb_layout.mjs` for intersection coordinates, curb
+support, slope, spacing, edge splits and exclusion checks. For in-game
+review check both directions of Main on normal and Low, especially
+where the block crosses chunk boundaries.

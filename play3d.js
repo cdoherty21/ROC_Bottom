@@ -21,6 +21,8 @@ import {GameClock, skyAt, density, START_HOUR, SAVE_KEY, readSave} from '/world_
 import {Weather, SNOW, NIGHT, WET, SIGHT} from '/weather.js';
 import {Radio} from '/radio.js';
 import {Life} from '/life.js';
+import {mainCurbPlan, curbPanels, roadJunctions} from '/curb_layout.mjs';
+import {streetEdges, ccw as curbRing} from '/kit_core.mjs';
 import {Dressing, lampGlow, tickStreet, parkedCars, tickParked} from '/street_detail.js';
 import {loadProps, hasProp, placeProps as placeScanned} from '/props3d.js';
 import {plantTrees, leafLitter, litterTexture} from '/tree3d.js';
@@ -405,6 +407,24 @@ function pavementTexture(base, seed) {
 }
 const ROAD = new THREE.MeshStandardMaterial({color: 0x656463, roughness: .97}); pave(ROAD, 'asphalt', LOW); // aged asphalt; tone per street in pavement3d.js
 const WALK = new THREE.MeshStandardMaterial({map: pavementTexture('#b7b2a7', 82), roughness: 1});
+// Reuse one brick strip texture across all East Main chunks.
+let brickBand;
+function paverMaterial() {
+  if (brickBand) return brickBand;
+  const c=document.createElement('canvas'); c.width=c.height=512;
+  const g=c.getContext('2d'), r=rng(421);
+  g.fillStyle='#64584f'; g.fillRect(0,0,512,512);
+  for(let j=0;j<16;j++) for(let i=-1;i<8;i++){
+    const x=i*64+(j%2)*32, y=j*32;
+    g.fillStyle=['#956a54','#96634c','#ab765a','#855847','#9e735d'][Math.floor(r()*5)];
+    g.fillRect(x+1,y+1,62,30);
+    g.fillStyle='rgba(255,230,190,.27)'; g.fillRect(x+1,y+1,62,1);
+  }
+  const map=new THREE.CanvasTexture(c);
+  map.wrapS=map.wrapT=THREE.RepeatWrapping; map.colorSpace=THREE.SRGBColorSpace; map.anisotropy=anisotropy;
+  brickBand=new THREE.MeshStandardMaterial({map,roughness:.94,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+  return brickBand;
+}
 const CURB = new THREE.MeshStandardMaterial({color:0xcdc9bf,roughness:.78,side:THREE.DoubleSide});
 // Highway roadside: cast-concrete median barrier and galvanised W-beam guardrail (generic NY-style, estimated).
 const BARRIER = new THREE.MeshStandardMaterial({color: 0xb9b4a9, roughness: .86});
@@ -996,7 +1016,18 @@ function buildChunk(id, features, d, streets) {
       return;
     }
   }
-  const lamps = [];
+  const lamps = [], curbEdges = [], fronts = [];
+  if (!LOW && streets) for (const f of features) {
+    if(f.kind!=='building') continue;
+    const key=lookKey(f), style=MAIN_STREET[key]?.[3];
+    if(!style) continue;
+    const ring=rings(f)[0];
+    if(!ring) continue;
+    const outline=curbRing(ring);
+    for(const e of streetEdges(outline,style==='hotel')) {
+      fronts.push({a:outline[e.i],b:outline[(e.i+1)%outline.length],seed:hash(key),door:style==='atrium' ? .157 : .5});
+    }
+  }
   if (streets) {
     const parking = new Builder(), bike = new Builder(), grass = new Builder();
     const plaza = new Builder();
@@ -1032,6 +1063,7 @@ function buildChunk(id, features, d, streets) {
           let ix=-dy/len,iy=dx/len; // toward the sidewalk
           if(!insideSurface(mx+ix*.3,my+iy*.3,rs)){ix=-ix;iy=-iy;}
           const roadside=onRoad(mx-ix*.6,my-iy*.6)||onRoad(a[0]-ix*.6+dx*.25,a[1]-iy*.6+dy*.25)||onRoad(b[0]-ix*.6-dx*.25,b[1]-iy*.6-dy*.25);
+          if (roadside && fronts.length) curbEdges.push({p:a,q:b,ix,iy});
           const prof=roadside?KERB:KERB_PLAIN;
           const seg=prof.map((pt,k)=>k?[pt[0]-prof[k-1][0],pt[1]-prof[k-1][1]]:null);
           const pn=prof.map((_,k)=>{const ns=[seg[k],seg[k+1]].filter(Boolean).map(([dd,dh])=>{const L=Math.hypot(dd,dh);return[-dh/L,dd/L];});const h=ns.reduce((p,q)=>p+q[0],0)/ns.length,u=ns.reduce((p,q)=>p+q[1],0)/ns.length,L=Math.hypot(h,u)||1;return[h/L,u/L];});
@@ -1176,6 +1208,34 @@ function buildChunk(id, features, d, streets) {
   };
   const FACE_WALK = new Set(['bench', 'bin', 'bike_rack']);
   const turn = (role, f) => f.dir != null ? -f.dir * Math.PI / 180 : (() => { const a = faceStreet(f.x, f.y); return a == null ? hash2(f.x, f.y) * 6.283 : a + (FACE_WALK.has(role) ? Math.PI : 0); })();
+  // Estimates are subordinate to observed props, lamp locations and tree crowns.
+  if (curbEdges.length) {
+    const approaches=roadJunctions(carriageways).map(([x,y])=>[x,y,12]);
+    for(const s of streets) if(s.kind==='crosswalk')
+      for(const [x,y] of s.rings[0]) approaches.push([x+x0,y+y0,3]);
+    const clear=[...PARK_CLEAR,...lamps.map(([x,y])=>[x,y,2]),
+      ...furniture.map(f=>[f.x,f.y,2.5]),
+      ...(d.data?.trees||[]).map(([x,y,,r])=>[x,y,Math.max(2,r||0)]),
+      ...approaches];
+    const walk=(x,y)=>paved.some(s=>insideSurface(x-x0,y-y0,s.rings));
+    const band=new Builder();
+    for(const {corners,ix,iy} of curbPanels(fronts,curbEdges,walk,approaches)){
+      const points=corners.map(([x,y])=>V(x,y,meshHeight(x,y)+.285));
+      const uv=corners.map(([x,y])=>[(iy*x-ix*y)/1.7,(ix*x+iy*y)/1.7]);
+      for(const [a,b,c] of [[0,1,2],[0,2,3]]){
+        const [i,j,k]=((points[b][0]-points[a][0])*iy+(points[a][2]-points[b][2])*(-ix))>0?[a,b,c]:[a,c,b];
+        band.tri(points[i],points[j],points[k],up,uv[i],uv[j],uv[k]);
+      }
+    }
+    if(band.p.length) add(band.geometry(),paverMaterial(),false,true);
+    const extras=mainCurbPlan(fronts,curbEdges,clear,walk,(x,y)=>meshHeight(x,y)+.28);
+    const groups={};
+    for(const item of extras){
+      const role=['tree','planter'].includes(item.k)?'curb_'+item.k:item.k;
+      (groups[role] ||= []).push(item);
+    }
+    for(const [role,items] of Object.entries(groups)) placeScanned(role,items,group);
+  }
   if (!LOW && furniture.length) {
     const ROLE = {bench: 'bench', bin: 'bin', hydrant: 'hydrant', utility_box: 'utility_box', manhole: 'manhole', power_pole: 'power_pole', bike_rack: 'bike_rack', drain: 'drain', meter: 'meter'};
     const byRole = {};
