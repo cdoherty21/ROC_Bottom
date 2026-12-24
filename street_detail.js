@@ -271,6 +271,13 @@ export class Dressing {
       }
     }
   }
+  // One glazed pane with a furnished shop room behind it, for storefronts whose frames are drawn elsewhere (city_forms.mjs).
+  room(a, b, lo, hi, id) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); if (L < .4 || hi - lo < .4) return;
+    const r = rng(hash(id)), c = [Math.floor(r() * SHOPS.length) / 8, L / 10, r()];
+    this.shop.quad(W(a[0], a[1], lo), W(b[0], b[1], lo), W(b[0], b[1], hi), W(a[0], a[1], hi), new THREE.Vector3(dy / L, 0, dx / L), [[0, 0], [L, 0], [L, hi - lo], [0, hi - lo]], c);
+    this.shopLights.push([(a[0] + b[0]) / 2 + dy / L * 1.2, (a[1] + b[1]) / 2 - dx / L * 1.2, lo - .4]);
+  }
   // Black steel fire escape: landings every storey, railings, stairs between landings and a drop ladder.
   fireEscape(a, b, base, top, id) {
     const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); if (L < 7) return;

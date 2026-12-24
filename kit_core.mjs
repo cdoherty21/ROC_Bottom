@@ -660,7 +660,7 @@ const SIGN_STROKES = {
   '4':'04 02 22/24 20', '5':'24 04 02 22 20 00', '9':'20 24 04 02 22'
 };
 
-function signLetters(g, label, center, z, depth, width, height) {
+export function signLetters(g, label, center, z, depth, width, height) {
   const scale = Math.min(height/4, width/(4*label.length-2));
   const left = center - (2*label.length-1)*scale;
   [...label].forEach((ch,i)=>{

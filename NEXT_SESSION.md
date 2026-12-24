@@ -1,0 +1,30 @@
+# Next session: start here
+
+Read this, then `CITY_MASTER_PLAN.md`, then the top task in `CITY_BUILD_QUEUE.json`.
+
+## State on December 23, 2026
+
+Families, forms, registry, City Development page and test tools are on `main`. They have only run on synthetic maps. The next step needs the real one.
+
+## Do first, on the owner's computer
+
+1. Studio, Update and restart. Open `/city`, press **Build registry**. Copy the counts, district percentages and most common problems into `CITY_PROGRESS.md`.
+2. Shoot the real cameras: `node tools/roc_regress.js run after-families --only liberty-pole-plaza,liberty-pole-plaza-overview,sibley-main,sibley-east,zone1-skyline,street-kit-props`. For the "before", check out 4018cfa in a second folder with `ROC_WORLD_ROOT` pointing at the same data. Open every picture.
+3. Look for: wrong families on known downtown buildings (fix the rule, or add a tag-based rule with a test case), entrances blocking a narrow sidewalk, blank walls where a real gap exists, churches with a tower on the wrong side.
+4. Run the benchmark in `PERFORMANCE_BENCHMARKS.md` on Low and Auto.
+
+## If there is still no real map
+
+Take tasks marked `code` in the queue: distant skyline, Rochester double houses, quality presets, GLB export of forms.
+
+## Running the test world
+
+    node tools/roc_proving_ground.mjs
+    ROC_VIEWS=qa/proving_views.json node tools/roc_regress.js run mylabel
+
+`ROC_PG_MASSING=1` adds LiDAR-like tiers to Sibley. In a cloud session set `NODE_PATH` to the global node_modules so Playwright is found. A full run of 16 cameras takes about 9 minutes without a graphics card; use `--only`.
+
+## Open questions for the owner
+
+- When Sibley photos are installed, the painted photo walls still replace the new 3D model. Which one should win?
+- The ballpark is now ESL Ballpark. The game needs a parody name for its sign.

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ROC Studio • City Development</title>
+<style>
+:root{color-scheme:dark;--page:#111a20;--panel:#172228;--line:#405058;--ink:#edf4ef;--muted:#adbec3;--accent:#c9ee87}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;height:100dvh;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 370px;background:var(--page);color:var(--ink);font:14px/1.45 system-ui,sans-serif}
+header{grid-column:1/-1;background:var(--panel);border-bottom:1px solid var(--line);padding:10px 18px;display:flex;gap:8px 20px;align-items:center;flex-wrap:wrap}
+h1{font-size:1.2rem;margin:0}h2{font-size:.95rem;margin:18px 0 6px}h2:first-child{margin-top:0}header .grow{flex:1}a{color:var(--muted)}a:hover{color:var(--ink)}
+button{font:inherit;padding:7px 12px;border-radius:7px;border:1px solid var(--line);background:#1d2b32;color:var(--ink);cursor:pointer}button:hover:enabled,button:focus-visible{border-color:var(--accent);outline:0}button:disabled{opacity:.5;cursor:default}
+button.main{background:var(--accent);color:var(--page);border:0;font-weight:700}
+#stage{position:relative;min-width:0;min-height:0}canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}canvas:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+aside{overflow:auto;border-left:1px solid var(--line);background:var(--panel);padding:16px}
+#key{position:absolute;left:12px;bottom:12px;background:#101a21ed;border:1px solid var(--line);border-radius:8px;padding:8px 11px;font-size:.8rem;display:grid;grid-template-columns:auto auto auto;gap:3px 8px;align-items:center}
+#key i{width:11px;height:11px;border-radius:3px}#key b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+#note{position:absolute;left:12px;top:12px;max-width:min(460px,calc(100% - 24px));background:#101a21ed;border:1px solid var(--line);border-radius:8px;padding:9px 12px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td{padding:3px 0;border-bottom:1px solid #2b3a41;vertical-align:top}td:last-child{text-align:right;padding-left:10px}td button{padding:0;border:0;background:none;text-align:left;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.muted{color:var(--muted)}.bad{color:#ff9d8f}.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+@media(max-width:820px){body{grid-template:auto 52dvh minmax(0,1fr)/minmax(0,1fr)}aside{border-left:0;border-top:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<header><h1>City Development</h1><span id="built" class="muted">Loading…</span><span class="grow"></span><button id="build" class="main">Build registry</button><a href="/studio">Studio map</a></header>
+<div id="stage"><canvas id="map" tabindex="0" aria-label="Development map. Drag or use arrow keys to pan, scroll or plus and minus to zoom, click a building to inspect it."></canvas><div id="note" role="status" hidden></div><div id="key"></div></div>
+<aside><section id="building" hidden></section><section id="overview"></section></aside>
+<script src="/city.js"></script>
+</body>
+</html>

@@ -498,6 +498,77 @@ export const LOOKS = {
       g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(0, 9, 128, 2);
       g.fillStyle = 'rgba(25,15,10,.28)'; g.fillRect(0, 116, 128, 12);                             // darker plinth course
     }},
+  // ---- Architectural families (city_families.json), procedural and NOT matched to a specific building -------------
+  fam_arched: {
+    label: 'Generic Victorian commercial brick, arched windows (placeholder)', bay: [2.7, 3.9], roughness: .92, res: 512,
+    base: {style: 'auto_shop_dark', h: 4.4}, top: {style: 'auto_cornice', h: 1.3},
+    paint(g, r) {
+      brickFrom(g, r, '#7d3b2c'); g.fillStyle = '#c9b48f'; g.beginPath(); g.arc(64, 44, 32, Math.PI, 0); g.fill(); g.fillRect(32, 106, 64, 6);
+      g.fillStyle = '#efe7d6'; g.fillRect(38, 40, 52, 66); g.beginPath(); g.arc(64, 44, 26, Math.PI, 0); g.fill();
+      glass(g, 42, 44, 44, 58); g.fillStyle = '#efe7d6'; g.fillRect(62, 24, 4, 80); g.fillRect(42, 72, 44, 3);
+    }},
+  fam_deco: {
+    label: 'Generic Art Deco limestone, piers and dark spandrels (placeholder)', bay: [2.4, 3.7], roughness: .85, res: 512, blinds: .25,
+    base: {style: 'auto_shop_stone', h: 5.4}, top: {style: 'auto_cornice_stone', h: 2.2},
+    paint(g, r) {
+      g.fillStyle = '#d3c6a9'; g.fillRect(0, 0, 128, 128); noise(g, r, 500, .045); streaks(g, r, 3, .07);
+      g.fillStyle = '#5d4f3f'; g.fillRect(32, 0, 64, 128); glass(g, 36, 10, 56, 78);
+      g.fillStyle = '#6f5e49'; g.fillRect(36, 90, 56, 36); g.fillStyle = '#8f7b5e';
+      for (let k = 0; k < 4; k++) g.fillRect(40 + k * 13, 94 + Math.abs(k - 1.5) * 5, 8, 30 - Math.abs(k - 1.5) * 5);
+      g.fillStyle = '#463b30'; g.fillRect(62, 10, 4, 78); g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(28, 0, 4, 128); g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(96, 0, 3, 128);
+    }},
+  ...Object.fromEntries([['red', '#8b4331'], ['buff', '#a98a63']].map(([tone, brick]) => ['fam_mill_' + tone, {
+    label: `Generic ${tone} brick mill, large steel sash (placeholder)`, bay: [4.6, 4.3], roughness: .93, res: 512, blinds: .06,
+    top: {style: 'auto_cornice', h: .9},
+    paint(g, r) {
+      brickFrom(g, r, brick); g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(12, 0, 3, 128); g.fillRect(113, 0, 3, 128); streaks(g, r, 4, .12);
+      g.fillStyle = 'rgba(60,30,20,.5)'; g.beginPath(); g.ellipse(64, 30, 48, 15, 0, Math.PI, 0); g.fill(); g.fillStyle = '#bdb09a'; g.fillRect(18, 104, 92, 6);
+      glass(g, 20, 28, 88, 76, '#8b9a96', '#53625f', '#2d3836');
+      g.fillStyle = '#2f3a38'; for (let x = 20; x <= 108; x += 14.6) g.fillRect(x - 1, 28, 2, 76); for (let y = 28; y <= 104; y += 12.6) g.fillRect(20, y - 1, 88, 2);
+      for (let k = 0; k < 5; k++) if (r() < .5) { g.fillStyle = r() < .5 ? '#a9b0a4' : '#39433f'; g.fillRect(21 + 14.6 * Math.floor(r() * 6), 29 + 12.6 * Math.floor(r() * 6), 12.6, 10.6); }
+    }}])),
+  fam_metal_panel: {
+    label: 'Generic ribbed metal plant wall (placeholder)', bay: [6, 6], roughness: .6, metalness: .1, res: 512, blinds: false,
+    paint(g, r) {
+      g.fillStyle = '#a9adaa'; g.fillRect(0, 0, 128, 128);
+      for (let x = 0; x < 128; x += 4) { g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(x, 0, 1.3, 128); g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(x + 1.3, 0, 1, 128); }
+      streaks(g, r, 6, .2); for (let k = 0; k < 3; k++) { g.fillStyle = `rgba(122,72,40,${.06 + r() * .12})`; g.fillRect(r() * 120, 34 + r() * 60, 2 + r() * 4, 20 + r() * 40); }
+      glass(g, 8, 14, 112, 17, '#a7b4b3', '#75847f', '#4a5753'); g.fillStyle = '#6f7673'; for (let x = 8; x < 121; x += 14) g.fillRect(x, 14, 2, 17);
+    }},
+  fam_school: {
+    label: 'Generic school, brick with wide window banks (placeholder)', bay: [7.4, 3.9], roughness: .9, res: 512, blinds: .4,
+    top: {style: 'auto_cornice_stone', h: .8},
+    paint(g, r) {
+      brickFrom(g, r, '#8a5540'); g.fillStyle = '#d8cfba'; g.fillRect(10, 22, 108, 5); g.fillRect(10, 100, 108, 6);
+      g.fillStyle = '#eceae2'; g.fillRect(13, 27, 102, 73); for (let k = 0; k < 5; k++) glass(g, 15 + k * 20, 30, 17.5, 48);
+      g.fillStyle = ['#7f97a4', '#8d8a62', '#96a29b'][Math.floor(r() * 3)]; g.fillRect(15, 81, 98, 17);
+    }},
+  fam_hospital: {
+    label: 'Generic hospital, pale panels and ribbon glazing (placeholder)', bay: [4.8, 4.2], roughness: .6, res: 512, blinds: .45,
+    paint(g, r) {
+      g.fillStyle = '#d9d5ca'; g.fillRect(0, 0, 128, 128); noise(g, r, 300, .03); g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(0, 0, 1.5, 128); g.fillRect(0, 24, 128, 1.5); g.fillRect(64, 86, 1.5, 42);
+      g.fillStyle = '#8e9598'; g.fillRect(0, 27, 128, 58); for (let k = 0; k < 4; k++) glass(g, 2 + k * 32, 30, 28, 52, '#8fa9b4', '#4f6975', '#2c3f49');
+    }},
+  fam_civic: {
+    label: 'Generic civic limestone, tall windows (placeholder)', bay: [3.8, 4.6], roughness: .85, res: 512, blinds: .2,
+    top: {style: 'auto_cornice_stone', h: 1.5},
+    paint(g, r) {
+      g.fillStyle = '#cdc3ab'; g.fillRect(0, 0, 128, 128); noise(g, r, 500, .05); streaks(g, r, 3, .08);
+      g.fillStyle = 'rgba(0,0,0,.09)'; for (let y = 0; y < 128; y += 16) { g.fillRect(0, y, 128, 1); for (let x = (y / 16) % 2 ? 0 : 20; x < 128; x += 40) g.fillRect(x, y, 1, 16); }
+      g.fillStyle = '#e2d9c3'; g.fillRect(30, 12, 68, 104); g.fillRect(26, 8, 76, 7); glass(g, 38, 22, 52, 88); g.fillStyle = '#4c4a42'; g.fillRect(62, 22, 4, 88); g.fillRect(38, 46, 52, 4);
+    }},
+  fam_boarded: {
+    label: 'Generic vacant brick building, boarded windows (placeholder)', bay: [3.3, 3.6], roughness: .95, res: 512, blinds: false,
+    paint(g, r) {
+      brickFrom(g, r, '#754a3a'); streaks(g, r, 9, .3); for (let k = 0; k < 4; k++) { g.fillStyle = `rgba(190,178,160,${.05 + r() * .12})`; g.fillRect(r() * 100, r() * 110, 10 + r() * 28, 6 + r() * 16); }
+      g.fillStyle = '#b7aa92'; g.fillRect(34, 100, 60, 5); g.fillStyle = '#2b2622'; g.fillRect(36, 28, 56, 72);
+      if (r() < .82) { g.fillStyle = `hsl(${32 + r() * 8},${26 + r() * 14}%,${44 + r() * 14}%)`; g.fillRect(38, 30, 52, 68); g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(38, 63, 52, 1.5); streaks(g, r, 2, .1); for (const x of [42, 85]) for (const y of [34, 60, 92]) g.fillRect(x, y, 2, 2); }
+      else glass(g, 38, 30, 52, 68, '#4a5052', '#1d2224', '#0e1213');
+    }},
+  // Side and party walls without windows, in the tone of the look they belong to (AUTO_BLANK).
+  ...Object.fromEntries([['red', '#7d3a29'], ['brown', '#694532'], ['buff', '#a2805a']].map(([tone, brick]) => ['fam_blank_' + tone, {
+    label: `Generic ${tone} brick side wall without windows (placeholder)`, bay: [4, 4], roughness: .95, res: 512, blinds: false,
+    paint(g, r) { brickFrom(g, r, brick); streaks(g, r, 5, .16); for (let k = 0; k < 2; k++) { g.fillStyle = `rgba(200,188,168,${r() * .09})`; g.fillRect(r() * 90, r() * 100, 14 + r() * 24, 5 + r() * 16); } }}])),
   auto_glass_blue: {
     label: 'Generic blue-grey curtain wall (placeholder)', bay: [3.0, 3.8], roughness: .25, metalness: .3, res: 512, blinds: .15,
     paint(g) { glass(g, 0, 0, 128, 108, '#8aa3b8', '#55708a', '#344a5e'); g.fillStyle = '#5c6b77'; g.fillRect(0, 108, 128, 20); g.fillRect(0, 0, 3, 128); g.fillRect(63, 0, 2, 108); }},
@@ -505,10 +576,10 @@ export const LOOKS = {
     label: 'Generic dark bronze glass tower (placeholder)', bay: [3.0, 3.8], roughness: .3, metalness: .3, res: 512, blinds: .1,
     paint(g) { glass(g, 0, 0, 128, 110, '#6b625a', '#3b342f', '#211d1a'); g.fillStyle = '#2e2925'; g.fillRect(0, 110, 128, 18); g.fillRect(0, 0, 4, 128); }},
   auto_shop_dark: {
-    label: 'Generic shopfronts: dark frames, coloured sign bands (placeholder)', bay: [3.2, 4.4], roughness: .7, blinds: false, res: 512,
+    label: 'Generic shopfronts: dark frames and fascia (placeholder)', bay: [3.2, 4.4], roughness: .7, blinds: false, res: 512,
     paint(g, r, i) {
       g.fillStyle = '#2d2b2a'; g.fillRect(0, 0, 128, 128);
-      g.fillStyle = ['#7a2e2a', '#2c5d4a', '#2f4f7a', '#8a6a2a', '#4a3a6a'][Math.floor(r() * 5)]; g.fillRect(0, 4, 128, 22);
+      g.fillStyle = '#25312d'; g.fillRect(0, 4, 128, 22); g.fillStyle = '#a08a55'; g.fillRect(0, 24, 128, 1.5); // one fascia per building, not a new colour every bay
       glass(g, 8, 32, 112, 80, '#7b8a90', '#38444a', '#1d2428'); g.fillStyle = '#1b1918'; g.fillRect(62, 32, 3, 80);
       if (i % 3 === 1) { g.fillStyle = '#3b2b22'; g.fillRect(84, 40, 30, 72); }                       // door
       g.fillStyle = '#5d5650'; g.fillRect(0, 112, 128, 16);
@@ -537,6 +608,12 @@ export const AUTO_LOOKS = {
   mid: ['auto_brick_buff', 'auto_stone_cream', 'auto_concrete_bands', 'auto_brick_brown', 'auto_brick_red'],
   low: ['auto_brick_red', 'auto_brick_brown', 'auto_brick_buff', 'auto_stone_cream', 'auto_brick_red'],
 };
+
+// Automatic looks: chosen by the program, so their window bays are fitted to each wall (matched looks keep their own registration).
+export const FITTED = new Set(Object.keys(LOOKS).filter(k => /^(auto|fam)_/.test(k)));
+// Windowless wall to use where a building touches, or stands against, its neighbour.
+export const AUTO_BLANK = {auto_brick_red: 'fam_blank_red', fam_arched: 'fam_blank_red', fam_mill_red: 'fam_blank_red', auto_brick_brown: 'fam_blank_brown',
+  fam_boarded: 'fam_blank_brown', auto_brick_buff: 'fam_blank_buff', fam_mill_buff: 'fam_blank_buff', auto_stone_cream: 'fam_blank_buff'};
 
 // Looks the number keys assign in the inspector (I): 1..8, 0 = back to automatic.
 export const PICKABLE = ['brick_arched', 'white_strips', 'grey_punched', 'dark_tower', 'glass_podium', 'tan_brick', 'mint_glass', 'grey_capped'];

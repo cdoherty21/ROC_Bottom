@@ -7,7 +7,7 @@ import {interiors} from '/interiors.js';
 import * as THREE from '/vendor/three.module.min.js';
 import {decodeHDR} from '/roc_hdr.js';
 import {EffectComposer, RenderPass, UnrealBloomPass, OutputPass, ShaderPass, GTAOPass, SMAAPass} from '/vendor/three_addons.js';
-import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, paintMask, lookKey, AUTO_LOOKS, CROWNS} from '/reference_looks.js';
+import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, paintMask, lookKey, AUTO_BLANK, FITTED, CROWNS} from '/reference_looks.js';
 import {makeCrown, updateCrowns, eastmanHQ, sibleySquare, sibleyClock, plazaMast} from '/landmarks3d.js';
 import {RECON, listReconstructions, loadReconstructions} from '/recon3d.js';
 import {isHouse, planHouse, buildHouses, blockFamily, storeysFor, roofColourFrom} from '/houses3d.js';
@@ -30,6 +30,8 @@ import {addPuddles, updateReflection} from '/wet_reflect.js';
 import {attach as attachRelief, detach as detachRelief, RELIEF as STREET_RELIEF} from '/relief3d.js';
 import {build as buildDefects} from '/defects3d.js';
 import {initPavement, attachPavement, detachPavement, pave, GRAIN, PAVE} from '/pavement3d.js';
+import {FAMILIES as CITY, classify, lookOf} from '/city_families.mjs';
+import {FormBatch, tickForms} from '/forms3d.js';
 import {KIT, KIT_SPECS, buildKit, MAIN_STREET, mainStreetSpec, streetHeight} from '/kit3d.js';
 import {loadHumanoid, humanoidReady, makeSkinned, ClipAnimator} from '/humanoid.js';
 import {setCarQuality, tickCars} from '/car3d.js';
@@ -194,7 +196,7 @@ function present() {
     u.focal.value=18/(camera.aspect*Math.tan(camera.fov*Math.PI/360));
     u.aperture.value=5.6-2.8*NIGHT.value;
   }
-  KIT.night.value = NIGHT.value;
+  KIT.night.value = NIGHT.value; tickForms(NIGHT.value);
   updateCrowns(WEATHER ? (WEATHER.targetNight ?? NIGHT.value) : 0); LITTER.visible = (WEATHER?.season || 'fall') === 'fall'; if (!LOW && me.ready) updateReflection(renderer, scene, camera, groundAt(me.x, me.y), REFLECT_ON); if (composer) { if (bloom) bloom.strength = .055 + .055 * NIGHT.value; composer.render(); } else renderer.render(scene, camera); }
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -521,6 +523,8 @@ function insetRing(r, d) {
   return Math.abs(ringArea(inner)) < Math.abs(ringArea(r)) ? inner : make(-1);
 }
 // Roof edges and rooftop equipment (estimated: LiDAR roofs are flat tiers, these are typical, not surveyed).
+// Parapet masonry follows the wall below it on automatic looks (multiplied with the neutral PARAPET colour).
+const PARAPET_TONE = {auto_brick_red: 0xb0523c, fam_arched: 0xa04c38, fam_mill_red: 0xb0563f, fam_school: 0xb87356, auto_brick_brown: 0x8c5d45, fam_boarded: 0x925f4b, auto_brick_buff: 0xd9ae80, fam_mill_buff: 0xd3af82};
 const PARAPET = new THREE.MeshStandardMaterial({color: 0xb9b3a7, roughness: .9, vertexColors: true, side: THREE.DoubleSide});
 const ROOFTOP = new THREE.MeshStandardMaterial({color: 0x9da1a2, roughness: .55, metalness: .25});
 const rooftopGeo = new THREE.BoxGeometry(1, 1, 1); rooftopGeo.translate(0, .5, 0);
@@ -533,9 +537,10 @@ function windowRects(style) {
   try {
     const img = FACADE[style]?.map?.userData?.mask?.image;
     if (img && !/glass|lobby/.test(style)) {
-      const N = GENERIC.has(style) ? 128 : 64, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'); g.drawImage(img, 0, 0, N, N);
+      const fitted = GENERIC.has(style) || FITTED.has(style), N = fitted ? 128 : 64, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'); g.drawImage(img, 0, 0, N, N);
       const px = g.getImageData(0, 0, N, N).data, on = new Uint8Array(N * N); let lit = 0;
-      for (let i = 0; i < N * N; i++) { on[i] = px[i * 4] > 128 ? 1 : 0; lit += on[i]; }
+      for (let i = 0; i < N * N; i++) { on[i] = px[i * 4] > (fitted ? 64 : 128) ? 1 : 0; // a lowered blind (grey) is still part of the window
+        lit += on[i]; }
       if (lit < N * N * .5) for (let i = 0; i < N * N; i++) if (on[i]) {
         let x0 = N, y0 = N, x1 = 0, y1 = 0, n = 0; const stack = [i]; on[i] = 0;
         while (stack.length) { const k = stack.pop(), x = k % N, y = (k / N) | 0; n++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
@@ -544,7 +549,7 @@ function windowRects(style) {
       }
     }
   } catch { rects = []; }
-  if (GENERIC.has(style)) rects = rects.filter(([x0, y0, x1, y1]) => x1 <= 1 / TILE + 1e-6 && y1 <= 1 / TILE + 1e-6).map(q => q.map(v => v * TILE));
+  if (GENERIC.has(style) || FITTED.has(style)) rects = rects.filter(([x0, y0, x1, y1]) => x1 <= 1 / TILE + 1e-6 && y1 <= 1 / TILE + 1e-6).map(q => q.map(v => v * TILE));
   WINDOW_RECTS.set(style, rects); return rects;
 }
 const RELIEF = new THREE.MeshStandardMaterial({color: 0xffffff, roughness: .85}); // facade trim (instance colours)
@@ -565,12 +570,15 @@ function styleFor(f, height) {
   const mapped = mappedWall(t);
   if (mapped) return mapped;
   if (wallColour(f)) return 'concrete';
-  if (t.building === 'apartments' && height < 30) return 'brick';
-  // Downtown (LiDAR detail area): varied brick/stone/glass placeholders instead of identical boxes.
-  if (f._downtown) { const set = height > 45 ? AUTO_LOOKS.tall : height > 18 ? AUTO_LOOKS.mid : AUTO_LOOKS.low; return set[h % set.length]; }
-  if (height > 45) return h % 3 ? 'glass' : 'concrete';
-  if (height > 18) return ['stone', 'concrete', 'brick', 'glass'][h % 4];
-  return ['brick', 'brick', 'stone', 'concrete'][h % 4];
+  // Everything else: the look of its architectural family (city_families.json), the same one in every session.
+  const family = familyOf(f, height).family, look2 = lookOf(lookKey(f), family);
+  return family === 'apartments' && height >= 30 ? ['auto_concrete_bands', 'auto_brick_brown', 'auto_brick_buff'][h % 3] : look2;
+}
+// Estimated family of a building (classify in city_families.mjs), from its tags, name, height, area and position.
+function familyOf(f, height) {
+  if (f._family) return f._family;
+  const r = f.points, n = r?.length || 1, x = r ? r.reduce((s, p) => s + p[0], 0) / n : 0, y = r ? r.reduce((s, p) => s + p[1], 0) / n : 0;
+  return f._family = classify({tags: f.tags || {}, name: f.name, height, area: r ? Math.abs(ringArea(r)) : 0, x, y});
 }
 const wallColour = f => mappedColour(f.tags?.['building:colour'] || f.color, THREE.Color.NAMES);
 const taggedRoof = f => mappedColour(f.tags?.['roof:colour'], THREE.Color.NAMES);
@@ -994,7 +1002,7 @@ function buildChunk(id, features, d, streets) {
   const borders = (streets || []).filter(s => ['road', 'sidewalk', 'parking'].includes(s.kind));
   const plots = features.filter(f => f.kind === 'building').map(f => {
     const ring = rings(f)[0];
-    return ring ? {ring, bounds: bbox(ring)} : null;
+    return ring ? {f, ring, bounds: bbox(ring)} : null;
   }).filter(Boolean);
   function frontWalk(x, y, nx, ny) {
     if (photo || !borders.length) return;
@@ -1361,9 +1369,25 @@ function buildChunk(id, features, d, streets) {
     }
     return true;
   }
-  const roadSegs = dress || features.some(f => f.tags?.building === 'apartments') ? features.filter(f => f.kind === 'road' && !['footway', 'path', 'steps', 'cycleway', 'track', 'service', 'pedestrian'].includes(f.tags?.highway))
-    .flatMap(f => f.points.slice(1).map((p, i) => [f.points[i], p])) : [];
+  const roadSegs = features.filter(f => f.kind === 'road' && !['footway', 'path', 'steps', 'cycleway', 'track', 'service', 'pedestrian'].includes(f.tags?.highway))
+    .flatMap(f => f.points.slice(1).map((p, i) => [f.points[i], p]));
   const nearStreet = (x, y) => roadSegs.some(([[ax, ay], [bx, by]]) => { const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)); return Math.hypot(ax + dx * t - x, ay + dy * t - y) < 10; });
+  // Does the wall a-b (outside to the right) face a mapped street? Returns the clear distance to its centre line, or null.
+  const facesStreet = (a, b, reach = 24) => {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1) return null;
+    const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, nx = (b[1] - a[1]) / L, ny = (a[0] - b[0]) / L; let best = null;
+    for (const [[ax, ay], [bx, by]] of roadSegs) {
+      const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((mx - ax) * dx + (my - ay) * dy) / (dx * dx + dy * dy || 1))), rx = ax + t * dx - mx, ry = ay + t * dy - my, q = Math.hypot(rx, ry);
+      if (q < reach && (rx * nx + ry * ny) / (q || 1) > .7 && (best === null || q < best)) best = q;
+    }
+    return best;
+  };
+  // A wall within 1.5 m of another building is a party wall: no windows, doors or trim on it.
+  const nextDoor = (f, a, b) => {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, x = (a[0] + b[0]) / 2 + (b[1] - a[1]) / L * 1.5, y = (a[1] + b[1]) / 2 - (b[0] - a[0]) / L * 1.5;
+    return plots.some(p => p.f !== f && x > p.bounds[0] && x < p.bounds[2] && y > p.bounds[1] && y < p.bounds[3] && insideRing(x, y, p.ring));
+  };
+  const forms = new FormBatch(LOW);
   const heights = d.data?.heights || {};
   const exportedIds = new Set(d.game?.ids || []);
   const rebuiltStreet = new Set();
@@ -1412,8 +1436,10 @@ function buildChunk(id, features, d, streets) {
       const ring=fullRings[0], [west,south,east,north]=bbox(ring);
       const fullHQ=kodak && west < -2010 && east > -1880 && south < 870 && north > 1020;
       const H=height>=35 && height<=70 ? height : 51;
-      // Preserve measured Sibley tiers and registered photos when installed.
-      const tiers=sibleySite && !mass && !sibleyMaterials.size && sibleyParts(fullRings,0,H);
+      // Registered photos win when installed. LiDAR tiers give the model its measured wing height instead of hiding it.
+      const tiers=sibleySite && !sibleyMaterials.size && sibleyParts(fullRings,0,H);
+      const measured=tiers && mass && mass.tiers.map(t=>t.top-base).filter(t=>t>15 && t<H-8).at(-1);
+      if(measured) tiers[0].top=tiers[1].lo=measured;
       if(fullHQ || tiers) {
         if(!civicModels.has(streetId)){
           const root=new THREE.Group();
@@ -1460,6 +1486,20 @@ function buildChunk(id, features, d, streets) {
       continue;
     }
     if (look) handMatched++;
+    // Families that are not flat-roofed boxes (churches, garages, canopies, low shops, barns): forms3d.js. Measured
+    // massing with several tiers, matched looks, mapped paint, exports and reviewed walls all take priority.
+    const family = look ? null : familyOf(f, height), form = family && CITY[family.family].form;
+    if (form && !exported && fix == null && fullRings.length === 1 && !String(f.id).includes('-part-') && (!mass || mass.tiers.length <= 2) && !wallColour(f) &&
+        !(family.family === 'church' && f.tags?.religion && f.tags.religion !== 'christian') &&
+        !reviewedWalls.some(({wall: [ax, ay, bx, by]}) => ringDistance(x0 + (ax + bx) / 2, y0 + (ay + by) / 2, fullRings[0]) < 1.5)) {
+      const ring = fullRings[0], area = Math.abs(ringArea(ring)), cx = ring.reduce((s, p) => s + p[0], 0) / ring.length, cy = ring.reduce((s, p) => s + p[1], 0) / ring.length;
+      // The body is the highest measured level that covers a good part of the footprint; a small higher one is the tower.
+      const body = mass ? mass.tiers.filter(t => t.polygons.reduce((s, p) => s + Math.abs(ringArea(p[0])), 0) > area * .35).at(-1) || mass.tiers[0] : null;
+      const e = streetEntrance(ring, roadSegs), p = ring[e], q = ring[(e + 1) % ring.length], E = e >= 0 ? Math.hypot(q[0] - p[0], q[1] - p[1]) : 1;
+      const made = forms.add(form, {id: lookKey(f), ring, base, height: body ? body.top - base : height, peak: base + height, front: e >= 0 ? [(q[1] - p[1]) / E, (p[0] - q[0]) / E] : null, tags: f.tags || {}, family: family.family, rooms: !!dress},
+        cx >= x0 && cx < x1 && cy >= y0 && cy < y1);
+      if (made) { for (const w of made.rooms) dress.room(w.a, w.b, w.lo, w.hi, w.id); for (const r of made.solids || [ring]) colliders.push({f, rings: [r], box: bbox(r), top: base + height, base}); continue; }
+    }
     const baseStyle = styleFor(f, height), col = tint(f);
     const mappedPaint = !look && !exported && wallColour(f);
     const lpKey = !exported && look && BUILDINGS[lookKey(f)] === look ? lookKey(f) : null;
@@ -1513,6 +1553,7 @@ function buildChunk(id, features, d, streets) {
         powersTower(cx, cy, top, item => relief.push(item));
     }
     const parapet = !powers && !LOW && !exported && f._downtown && top - base > 7;
+    const capTone = !look && PARAPET_TONE[style] ? col.clone().multiply(new THREE.Color(PARAPET_TONE[style])) : col;
     // Rooftop equipment: air handlers, vents and stair or elevator bulkheads on bigger flat roofs (estimated).
     if (parapet && rs[0] && insideRing((rs[0][0][0] + rs[0][1][0]) / 2, (rs[0][0][1] + rs[0][1][1]) / 2, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]])) {
       const area = Math.abs(ringArea(rs[0])), rr = rng(hash(f.id + ':' + top.toFixed(1))), [bx0, by0, bx1, by1] = bbox(rs[0]);
@@ -1524,6 +1565,9 @@ function buildChunk(id, features, d, streets) {
         units.push([x, y, top, w, dpt, hgt, rr() * Math.PI]); k++;
       }
     }
+    // Chosen by the program, so it may differ per wall: shops only on the street, blank walls against a neighbour.
+    const auto = !look && !exported && FITTED.has(style), entryKind = family && !LOW ? CITY[family.family].entry : null;
+    const frontEdge = entryKind && part.lo == null && rs[0] ? streetEntrance(edgeRings[0], roadSegs) : -1;
     const walkRings = []; // a recessed lobby lets the player walk under the overhang, up to the inset glass
     for (const r of edgeRings) {
       let run = 0;
@@ -1551,13 +1595,18 @@ function buildChunk(id, features, d, streets) {
           const registration = sibley && sibleyWall(a,b);
           // A continuous photo may span several painted storeys. Split only the fallback.
           const edgeBands = textured && !recess ? [[style,bottom,top,base]] : powers ? powersBands(bottom, base, top) : rise ? plainBands.map(b => b[0] === style ? [rise, b[1], b[2], b[3]] : b) : covered ? plainBands : bands;
-          for (const [s, lo, hi, o, rows] of edgeBands) {
+          const street = auto && part.lo == null ? facesStreet(a0, b0) : null, against = auto && L > 1 && nextDoor(f, a0, b0), blank = against && AUTO_BLANK[style];
+          const shopfront = auto && ground && street !== null && !against;
+          const own = !auto || shopfront || (!ground && !blank) ? edgeBands : plainBands.filter(b => b[0] !== ground?.style).map((b, n) => [n || !blank ? b[0] : blank, n ? b[1] : bottom, b[2], n ? b[3] : base]);
+          if (i === frontEdge && r === edgeRings[0] && !against && facesStreet(a0, b0, 40) !== null)
+            forms.entrance(entryKind, {id: lookKey(f), a: a0, b: b0, base: Math.max(base, groundAt(mx, my)), top, room: Math.max(.4, Math.min(3, facesStreet(a0, b0, 40) - 8.5))});
+          for (const [s, lo, hi, o, rows] of own) {
             if (hi - lo < 0.01) continue;
             const [bw, bh] = BAY[s];
             // Fit only generated bays. Preserve authored wraps and photo registration.
-            const fit = powers || (GENERIC.has(s) && !look && !exported)
+            const fit = powers || ((GENERIC.has(s) || FITTED.has(s)) && !look && !exported)
               ? facadeLayout(L, hi - Math.max(lo, o), bw / TILE, bh / TILE, TILE, hash(f.id) + i) : null;
-            const per = GENERIC.has(s) ? TILE : 1;
+            const per = GENERIC.has(s) || FITTED.has(s) ? TILE : 1;
             const rbw = fit?.bay ?? bw / per, rbh = rows ? (hi - o) / rows : (fit?.storey ?? bh / per);
             let u0 = fit?.u0 ?? run / bw, u1 = fit?.u1 ?? (run + L) / bw;
             const origin = fit ? Math.max(lo, o) : o;
@@ -1635,7 +1684,7 @@ function buildChunk(id, features, d, streets) {
                       Math.round(t / rbw) === Math.floor((fit.columns - 1) / 2)) continue;
                   if (wl < .35 || zTop - zBot < .5) continue;
                   addBox(a[0], a[1], dx, dy, ox, oy, c0, base0 + zBot - .05, wl + .22, .09, .16, trim);           // sill
-                  addBox(a[0], a[1], dx, dy, ox, oy, c0, base0 + zTop + .07, wl + .18, .16, .09, trim);           // lintel
+                  if (!/arched|mill/.test(s)) addBox(a[0], a[1], dx, dy, ox, oy, c0, base0 + zTop + .07, wl + .18, .16, .09, trim); // lintel (arches are painted)
                   addBox(a[0], a[1], dx, dy, ox, oy, c0 - wl / 2 - .03, base0 + (zTop + zBot) / 2, .07, zTop - zBot, .07, trim); // frames
                   addBox(a[0], a[1], dx, dy, ox, oy, c0 + wl / 2 + .03, base0 + (zTop + zBot) / 2, .07, zTop - zBot, .07, trim);
                 }
@@ -1702,19 +1751,20 @@ function buildChunk(id, features, d, streets) {
           }
           if (dress && !textured && !powers && !apartment && !exported && !/^(sibley|temple|brewery|lobby)/.test(look || '') && part.lo == null && !recess && L > 4.5) {
             const ox2 = (b0[1] - a0[1]) / L, oy2 = -(b0[0] - a0[0]) / L, g0 = Math.max(base, groundAt(mx, my));
-            if (nearStreet(mx + ox2 * 3, my + oy2 * 3)) {
+            const shops = !family || CITY[family.family].shops || !!f.tags?.shop, stairs = !family || CITY[family.family].fire_escape;
+            if (!against && (auto ? shopfront || stairs && street !== null : nearStreet(mx + ox2 * 3, my + oy2 * 3))) {
               const glassy = /glass|lobby/.test(style), brickish = /brick/.test(style);
-              if (!glassy && top - base < 60) dress.storefront(a0, b0, g0, f.id + ':' + i);
-              if ((brickish || /stone/.test(style)) && top - base > 8 && top - base < 45 && (escapes.get(f.id) || 0) < 2 && L > 7 && (hash(f.id + ':' + i) % 3 !== 0)) { escapes.set(f.id, (escapes.get(f.id) || 0) + 1); dress.fireEscape(a0, b0, g0, top, f.id + ':' + i); }
+              if (shops && !glassy && top - base < 60) dress.storefront(a0, b0, g0, f.id + ':' + i);
+              if (stairs && (brickish || /stone|arched/.test(style)) && top - base > 8 && top - base < 45 && (escapes.get(f.id) || 0) < 2 && L > 7 && (hash(f.id + ':' + i) % 3 !== 0)) { escapes.set(f.id, (escapes.get(f.id) || 0) + 1); dress.fireEscape(a0, b0, g0, top, f.id + ':' + i); }
             }
           }
           if (parapet && !covered) { // a low wall around the flat roof
             const nx = nrm[0], ny = -nrm[2], ia = [a[0] - nx * .3, a[1] - ny * .3], ib = [b[0] - nx * .3, b[1] - ny * .3], t1 = top + .95, up = [0, 1, 0], z = [0, 0];
-            parapets.tri(V(a[0], a[1], top - .05), V(b[0], b[1], top - .05), V(b[0], b[1], t1), nrm, z, z, z, col);
-            parapets.tri(V(a[0], a[1], top - .05), V(b[0], b[1], t1), V(a[0], a[1], t1), nrm, z, z, z, col);
+            parapets.tri(V(a[0], a[1], top - .05), V(b[0], b[1], top - .05), V(b[0], b[1], t1), nrm, z, z, z, capTone);
+            parapets.tri(V(a[0], a[1], top - .05), V(b[0], b[1], t1), V(a[0], a[1], t1), nrm, z, z, z, capTone);
             const inn = [-nrm[0], 0, -nrm[2]];
-            parapets.tri(V(ib[0], ib[1], top), V(ia[0], ia[1], top), V(ia[0], ia[1], t1), inn, z, z, z, col);
-            parapets.tri(V(ib[0], ib[1], top), V(ia[0], ia[1], t1), V(ib[0], ib[1], t1), inn, z, z, z, col);
+            parapets.tri(V(ib[0], ib[1], top), V(ia[0], ia[1], top), V(ia[0], ia[1], t1), inn, z, z, z, capTone);
+            parapets.tri(V(ib[0], ib[1], top), V(ia[0], ia[1], t1), V(ib[0], ib[1], t1), inn, z, z, z, capTone);
             parapets.tri(V(a[0], a[1], t1), V(b[0], b[1], t1), V(ib[0], ib[1], t1), up, z, z, z, col);
             parapets.tri(V(a[0], a[1], t1), V(ib[0], ib[1], t1), V(ia[0], ia[1], t1), up, z, z, z, col);
           }
@@ -1809,6 +1859,7 @@ function buildChunk(id, features, d, streets) {
   add(joints.geometry(),jointMat,false,true);
   add(gardenWalks.geometry(), WALK, false, true);
   dress?.build(group, disposables);
+  forms.build(group, disposables);
   if (relief?.length) {
     const box = new THREE.BoxGeometry(1, 1, 1), mesh = new THREE.InstancedMesh(box, RELIEF, relief.length), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sc = new THREE.Vector3(), ps = new THREE.Vector3(), cc = new THREE.Color();
     relief.forEach((r, i) => { m4.compose(ps.set(r.x, r.z, -r.y), q4.setFromAxisAngle(up, r.rot), sc.set(r.w, r.h, r.dep)); mesh.setMatrixAt(i, m4); mesh.setColorAt(i, cc.set(r.color)); });
@@ -2412,6 +2463,7 @@ function loop(now) {
         else if(quick&&currentPixelRatio>=cap-.001&&ao&&!ao.enabled&&measuredFps>40){ao.enabled=true;qualitySince=now;}
       }
     }
+    if (now - perfAt > 15000) { perfAt = now; recordPerf(measuredFps); }
     $('where').textContent = regionMap ? `${nearestRoad()} · ${regionMap.describe(me.x, me.y)}` : nearestRoad();
     $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · quality ${LOW ? 'Low' : 'Auto'}${SHARED ? ` · found ${SHARED.found.size}/${SHARED.discoverable} Rochester oddities` : ''} · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR · Blender assets ${built.reduce((n,c)=>n+(c.exported||0),0)} · scanned ${built.reduce((n,c)=>n+(c.scans||0),0)} · reviewed facades ${built.reduce((n,c)=>n+(c.reviewed||0),0)} · hand-matched ${built.reduce((n,c)=>n+(c.handMatched||0),0)} · photo looks ${photoLooks} (video, approximate) · Sibley photo materials ${sibleyMaterials.size}/4 (approximate) · street relief measured (LiDAR 2017) ${STREET_RELIEF.chunks.size} chunks · generic materials (unverified) ${genericMaterials}/6${environmentReady?' · HDR lighting':''} · water & bridges: LiDAR/OSM estimate · ${me.swimming ? 'swimming' : me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
     fpsFrames = 0; fpsTime = 0;
@@ -2421,6 +2473,13 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
+// The City Development page (/city) shows this browser's last measured session. Nothing leaves the computer.
+let perfAt = 0, frameCost = null;
+function recordPerf(fps) {
+  const i = renderer.info; i.autoReset = false; i.reset(); present(); frameCost = {draws: i.render.calls, triangles: i.render.triangles}; i.autoReset = true; // one whole frame, shadows and effects included
+  const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'), recent = frameStats.slice(-60);
+  try { localStorage.setItem('roc.perf.v1', JSON.stringify({at: Date.now(), fps: Math.round(recent.reduce((s, v) => s + v, 0) / (recent.length || 1)) || Math.round(fps), ...frameCost, heap_mb: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null, quality: LOW ? 'Low' : profileName === 'Workstation' ? 'Workstation' : 'Auto', gpu: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : null})); } catch { /* storage full or blocked */ }
+}
 async function start() {
   const d = await fetch('/api/snapshot').then(r => r.json());
   if (!d.world) { $('loading').innerHTML = '<h2>No world yet</h2><p>Build the county in ROC Studio first.</p><a href="/studio">Open ROC Studio</a>'; return; }

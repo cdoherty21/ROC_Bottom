@@ -15,7 +15,7 @@
 // on Windows: npm i -D playwright && npx playwright install chromium). Shots go under data/ (gitignored): they can
 // show licensed-local aerial imagery, so never commit them.
 const fs = require('fs'), path = require('path');
-const ROOT = path.resolve(__dirname, '..'), VIEWS = path.join(ROOT, 'qa', 'views.json'), OUT = path.join(ROOT, 'data', 'qa');
+const ROOT = path.resolve(__dirname, '..'), VIEWS = path.resolve(ROOT, process.env.ROC_VIEWS || 'qa/views.json'), OUT = path.join(ROOT, 'data', 'qa');
 const BASE = process.env.ROC_URL || 'http://127.0.0.1:8765';
 const args = process.argv.slice(2), cmd = args[0], opt = k => { const i = args.indexOf('--' + k); return i > 0 ? args[i + 1] : null; };
 const views = () => JSON.parse(fs.readFileSync(VIEWS, 'utf8')).views;

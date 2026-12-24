@@ -15,7 +15,7 @@ export {MAIN_STREET, mainStreetSpec, streetHeight} from '/kit_specs.mjs';
 export const KIT = {night: {value:0}, built: new Map(), group: null, near: 280, stats: {buildings: 0, triangles: 0, draws: 0}};
 
 const TEX = new Map();
-function textures(kind) {
+export function textures(kind) {
   if (TEX.has(kind)) return TEX.get(kind);
   const s = textureSet(kind, 256), make = (data, srgb) => {
     const t = new THREE.DataTexture(data, s.size, s.size, THREE.RGBAFormat);

@@ -42,6 +42,7 @@ import world_pavement as pavement
 import world_defects as defects
 import browser_build
 import world_shared
+import city_registry
 
 ROOT = Path(__file__).resolve().parent
 LOCK = threading.Lock()
@@ -50,6 +51,7 @@ VERSION = "0.8"
 STARTED_AT = time.time()
 SERVER = [None]
 UPDATE_CACHE = {"at":0,"info":None}
+BUILDING_RE = re.compile(r"osm-(?:way|relation|node)-\d{1,14}(?:-part-\d{1,4})?")
 CHUNK_RE = re.compile(r"\d{2,4}:-?\d{1,6}:-?\d{1,6}")
 STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; charset=utf-8"),
           "/studio_update.js":("studio_update.js","application/javascript; charset=utf-8"),
@@ -61,6 +63,11 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/recon3d.js":("recon3d.js","application/javascript; charset=utf-8"),
           "/recon_panel.js":("recon_panel.js","application/javascript; charset=utf-8"),
           "/houses3d.js":("houses3d.js","application/javascript; charset=utf-8"),
+          "/city_families.mjs":("city_families.mjs","application/javascript; charset=utf-8"),
+          "/city_families.json":("city_families.json","application/json; charset=utf-8"),
+          "/city_forms.mjs":("city_forms.mjs","application/javascript; charset=utf-8"),
+          "/city":("city.html","text/html; charset=utf-8"),"/city.js":("city.js","application/javascript; charset=utf-8"),
+          "/forms3d.js":("forms3d.js","application/javascript; charset=utf-8"),
           "/pistol3d.js":("pistol3d.js","application/javascript; charset=utf-8"),
           "/wet_reflect.js":("wet_reflect.js","application/javascript; charset=utf-8"),
           "/car_core.mjs":("car_core.mjs","application/javascript; charset=utf-8"),
@@ -210,6 +217,22 @@ class Handler(BaseHTTPRequestHandler):
                 params["t"] = str(int(time.time()))  # unique URL: no cached page from an earlier build
                 from urllib.parse import urlencode
                 return self.redirect("/play3d?" + urlencode(params))
+            if path == "/api/city/status":
+                return self.send_data({"job": dict(city_registry.STATE), "queue": city_registry.queue_items()})
+            if path == "/api/city/summary":
+                return self.send_data(city_registry.summary())
+            if path == "/api/city/buildings":
+                try:
+                    box = [float(v) for v in parse_qs(urlsplit(self.path).query).get("box", [""])[0].split(",")]
+                    if len(box) != 4 or not all(abs(v) <= 1e6 for v in box) or box[2] - box[0] > 8000 or box[3] - box[1] > 8000:
+                        raise ValueError
+                except ValueError:
+                    return self.send_data({"error": "Zoom in to see single buildings"}, 400)
+                return self.send_data({"buildings": city_registry.window(*box)})
+            if path == "/api/city/building":
+                ident = parse_qs(urlsplit(self.path).query).get("id", [""])[0]
+                item = city_registry.building(ident) if BUILDING_RE.fullmatch(ident) else None
+                return self.send_data(item) if item else self.send_data({"error": "Unknown building"}, 404)
             if path == "/api/browser-build":
                 return self.send_data(browser_build.status())
             if path == "/api/browser-build/world":
@@ -530,6 +553,22 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_data({"error": str(exc), **browser_build.status()}, 409)
         if unreal_bridge.busy():
             return self.send_data({"error":"Finish the Unreal build before changing world data or restarting Studio."},409)
+        if route in ("/api/city/build", "/api/city/review"):
+            # Reads the world, writes only its own files under ROOT/city; allowed while other jobs run.
+            if origin != "http://" + host or self.headers.get("Content-Type") != "application/json":
+                return self.send_data({"error":"Local origin required"},403)
+            try:
+                length = int(self.headers.get("Content-Length","0"))
+                body = json.loads(self.rfile.read(length) or b"{}") if 0 <= length <= 1024 else None
+                if not isinstance(body, dict):
+                    raise ValueError("Invalid request")
+                if route == "/api/city/build":
+                    return self.send_data(city_registry.start(), 202)
+                if not BUILDING_RE.fullmatch(str(body.get("id"))):
+                    raise ValueError("Unknown building")
+                return self.send_data(city_registry.act(body["id"], str(body.get("action")), body.get("note") or ""))
+            except (ValueError, TypeError) as exc:
+                return self.send_data({"error": str(exc)}, 400)
         if route == "/api/unreal/connection":
             if origin != "http://" + host or self.headers.get("Content-Type") != "application/json":
                 return self.send_data({"error":"Local origin required"},403)

@@ -1,0 +1,574 @@
+{
+ "version": 1,
+ "_note": "Landmarks the owner asked for. \"model\" says what the game draws today: own model, kit, painted look, terrain and water, or none (automatic family). \"Not researched yet\" means exactly that. Outlines without osm_id are looked up by map_names when city_registry.py runs. owner_reviewed is set only by the owner.",
+ "researched_at": "2026-12-23",
+ "landmarks": [
+  {
+   "id": "kodak-tower",
+   "name": "Kodak Tower",
+   "district": "kodak",
+   "osm_id": "osm-way-108352105",
+   "map_names": [
+    "kodak tower"
+   ],
+   "model": "own model",
+   "published_height_m": 111.6,
+   "current_status": "Standing; 343 State St.",
+   "sources": [
+    "https://www.skyscrapercenter.com/building/wd/12292"
+   ],
+   "next_step": "Owner review. Foot of the tower fixed December 23, 2026.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "liberty-pole",
+   "name": "Liberty Pole",
+   "district": "downtown-core",
+   "osm_id": null,
+   "map_names": [
+    "liberty pole"
+   ],
+   "model": "own model",
+   "published_height_m": 58,
+   "current_status": "Standing.",
+   "sources": [],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "sibley-square",
+   "name": "Sibley Square",
+   "district": "downtown-core",
+   "osm_id": "osm-way-108356292",
+   "map_names": [
+    "sibley square"
+   ],
+   "model": "own model",
+   "published_height_m": null,
+   "current_status": "Standing; mixed use.",
+   "sources": [],
+   "next_step": "Owner review with LiDAR installed; wing height now comes from LiDAR.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "times-square",
+   "name": "Times Square Building and Wings of Progress",
+   "district": "downtown-core",
+   "osm_id": "osm-way-108360410",
+   "map_names": [
+    "times square building"
+   ],
+   "model": "painted look and crown",
+   "published_height_m": 79,
+   "current_status": "Standing; opened 1930. Apartment conversion proposed (December 2024); outcome not checked.",
+   "sources": [
+    "https://www.wxxinews.org/local-news/2024-12-03/iconic-times-square-building-could-be-converted-to-apartments"
+   ],
+   "next_step": "Landmark kit zone 2.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "metropolitan",
+   "name": "The Metropolitan",
+   "district": "downtown-core",
+   "osm_id": "osm-way-108280728",
+   "map_names": [
+    "the metropolitan"
+   ],
+   "model": "kit",
+   "published_height_m": 119.5,
+   "current_status": "Standing; formerly Chase Tower.",
+   "sources": [
+    "https://www.skyscrapercenter.com/city/rochester/buildings"
+   ],
+   "next_step": "Owner review of kit zone 1.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "xerox-tower",
+   "name": "Xerox Tower / Innovation Square",
+   "district": "downtown-core",
+   "osm_id": "osm-way-108356312",
+   "map_names": [
+    "xerox tower",
+    "innovation square"
+   ],
+   "model": "kit",
+   "published_height_m": 135,
+   "current_status": "Standing; tallest in the city.",
+   "sources": [
+    "https://www.skyscrapercenter.com/city/rochester/buildings"
+   ],
+   "next_step": "Owner review of kit zone 1.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "legacy-tower",
+   "name": "Legacy Tower (former Bausch & Lomb Place)",
+   "district": "downtown-core",
+   "osm_id": "osm-way-108356306",
+   "map_names": [
+    "legacy tower"
+   ],
+   "model": "kit",
+   "published_height_m": 122.2,
+   "current_status": "Renamed Legacy Tower.",
+   "sources": [
+    "https://www.skyscrapercenter.com/city/rochester/buildings"
+   ],
+   "next_step": "Owner review of kit zone 1.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "first-federal",
+   "name": "First Federal Plaza",
+   "district": "downtown-core",
+   "osm_id": "osm-way-108356814",
+   "map_names": [
+    "first federal plaza"
+   ],
+   "model": "kit",
+   "published_height_m": 94.2,
+   "current_status": "Sold August 2026; about 150 apartments planned, exterior change not announced in the source.",
+   "sources": [
+    "https://www.skyscrapercenter.com/city/rochester/buildings",
+    "https://rbj.net/2026/08/12/excelsior-communities-buys-first-federal-plaza-rochester/"
+   ],
+   "next_step": "Owner review of kit zone 1.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "strong-museum",
+   "name": "The Strong National Museum of Play",
+   "district": "downtown-core",
+   "osm_id": null,
+   "map_names": [
+    "the strong national museum of play",
+    "the strong"
+   ],
+   "model": "none",
+   "published_height_m": null,
+   "current_status": "Not researched yet.",
+   "sources": [],
+   "next_step": "Research current photos, then model.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "city-hall",
+   "name": "Rochester City Hall",
+   "district": "downtown-core",
+   "osm_id": null,
+   "map_names": [
+    "rochester city hall",
+    "city hall"
+   ],
+   "model": "none",
+   "published_height_m": null,
+   "current_status": "Not researched yet.",
+   "sources": [],
+   "next_step": "Research current photos, then model.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "county-office",
+   "name": "Monroe County Office Building",
+   "district": "downtown-core",
+   "osm_id": null,
+   "map_names": [
+    "monroe county office building"
+   ],
+   "model": "none",
+   "published_height_m": null,
+   "current_status": "Not researched yet.",
+   "sources": [],
+   "next_step": "Research current photos, then model.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "powers-building",
+   "name": "Powers Building",
+   "district": "downtown-core",
+   "osm_id": "osm-way-108360405",
+   "map_names": [
+    "powers building"
+   ],
+   "model": "painted look and tower",
+   "published_height_m": null,
+   "current_status": "Standing.",
+   "sources": [],
+   "next_step": "Landmark kit: windows, mansard levels and tower as geometry.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "hotel-cadillac",
+   "name": "Hotel Cadillac",
+   "district": "downtown-core",
+   "osm_id": null,
+   "map_names": [
+    "hotel cadillac",
+    "cadillac hotel"
+   ],
+   "model": "none",
+   "published_height_m": null,
+   "current_status": "Conversion to housing funded August 2026; the developer said the sign will be kept.",
+   "sources": [
+    "https://rbj.net/tag/hotel-cadillac/",
+    "https://www.yahoo.com/news/supported-artist-community-inside-plans-191949847.html"
+   ],
+   "next_step": "Model the current exterior and keep the sign (parody-safe lettering).",
+   "owner_reviewed": false
+  },
+  {
+   "id": "eastman-theatre",
+   "name": "Eastman Theatre",
+   "district": "east-end",
+   "osm_id": null,
+   "map_names": [
+    "eastman theatre",
+    "kodak hall at eastman theatre"
+   ],
+   "model": "none",
+   "published_height_m": null,
+   "current_status": "Not researched yet.",
+   "sources": [],
+   "next_step": "Research current photos, then model.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "eastman-school",
+   "name": "Eastman School of Music",
+   "district": "east-end",
+   "osm_id": null,
+   "map_names": [
+    "eastman school of music"
+   ],
+   "model": "none",
+   "published_height_m": null,
+   "current_status": "Not researched yet.",
+   "sources": [],
+   "next_step": "Research current photos, then model.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "george-eastman-museum",
+   "name": "George Eastman Museum",
+   "district": "east-avenue-historic",
+   "osm_id": null,
+   "map_names": [
+    "george eastman museum",
+    "george eastman house"
+   ],
+   "model": "none",
+   "published_height_m": null,
+   "current_status": "Not researched yet.",
+   "sources": [],
+   "next_step": "Research current photos, then model.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "riverside-hotel",
+   "name": "Former Rochester Riverside Hotel, 120 E Main St",
+   "district": "downtown-core",
+   "osm_id": null,
+   "map_names": [
+    "rochester riverside hotel",
+    "riverside hotel"
+   ],
+   "model": "none",
+   "published_height_m": null,
+   "current_status": "Closed since 2020. A $61 million renovation (133 rooms, 161 apartments) was announced in November 2024. No demolition found. Check how far work has come.",
+   "sources": [
+    "https://rbj.net/2024/11/14/esd-announces-61m-riverside-hotel-renovation-plans-22-8m-in-tax-breaks-pending/"
+   ],
+   "next_step": "Model the boarded tower or the renovated one after checking 2026 photos.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "hyatt",
+   "name": "Hyatt Regency Rochester",
+   "district": "downtown-core",
+   "osm_id": "osm-way-108359923",
+   "map_names": [
+    "hyatt regency"
+   ],
+   "model": "kit",
+   "published_height_m": 82.6,
+   "current_status": "Standing and open.",
+   "sources": [
+    "https://www.skyscrapercenter.com/city/rochester/buildings"
+   ],
+   "next_step": "Owner review of kit zone 1.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "public-library",
+   "name": "Rochester Public Library (Rundel and Bausch & Lomb buildings)",
+   "district": "downtown-core",
+   "osm_id": null,
+   "map_names": [
+    "rundel memorial library",
+    "rundel memorial building",
+    "central library of rochester and monroe county"
+   ],
+   "model": "none",
+   "published_height_m": null,
+   "current_status": "Not researched yet.",
+   "sources": [],
+   "next_step": "Research current photos, then model.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "blue-cross-arena",
+   "name": "Blue Cross Arena at the War Memorial",
+   "district": "downtown-core",
+   "osm_id": "osm-way-108282606",
+   "map_names": [
+    "blue cross arena"
+   ],
+   "model": "painted look",
+   "published_height_m": null,
+   "current_status": "Standing; riverside expansion described by the city. Completion not checked.",
+   "sources": [],
+   "next_step": "Model the glass front and fins; check the riverside addition.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "esl-ballpark",
+   "name": "ESL Ballpark (Innovative Field until 2026, Frontier Field before 2023)",
+   "district": "innovative-field",
+   "osm_id": null,
+   "map_names": [
+    "esl ballpark",
+    "innovative field",
+    "frontier field"
+   ],
+   "model": "none",
+   "published_height_m": null,
+   "current_status": "Renamed ESL Ballpark, announced February 10, 2026.",
+   "sources": [
+    "https://www.wxxinews.org/local-news/2026-02-10/new-name-for-downtown-baseball-stadium-esl-ballpark"
+   ],
+   "next_step": "Model stands, lights and entrance. In-game sign needs a parody name.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "convention-center",
+   "name": "Joseph A. Floreano Rochester Riverside Convention Center",
+   "district": "downtown-core",
+   "osm_id": null,
+   "map_names": [
+    "rochester riverside convention center",
+    "joseph a. floreano rochester riverside convention center"
+   ],
+   "model": "none",
+   "published_height_m": null,
+   "current_status": "A Main Street addition was under construction, planned to finish in 2026.",
+   "sources": [
+    "https://www.esd.ny.gov/esd-media-center/press-releases/esd-rochester-mayor-evans-announce-start-construction-roc-riverside-convention-center"
+   ],
+   "next_step": "Check the finished addition before modelling.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "armory",
+   "name": "Main Street Armory",
+   "district": "east-main-outer",
+   "osm_id": "osm-way-134651777",
+   "map_names": [
+    "main street armory"
+   ],
+   "model": "painted look and battlements",
+   "published_height_m": null,
+   "current_status": "Standing.",
+   "sources": [],
+   "next_step": "Landmark kit: towers and entrance arch as geometry.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "memorial-art-gallery",
+   "name": "Memorial Art Gallery",
+   "district": "nota",
+   "osm_id": null,
+   "map_names": [
+    "memorial art gallery"
+   ],
+   "model": "none",
+   "published_height_m": null,
+   "current_status": "Not researched yet.",
+   "sources": [],
+   "next_step": "Research current photos, then model.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "rgh",
+   "name": "Rochester General Hospital",
+   "district": "remaining-city",
+   "osm_id": null,
+   "map_names": [
+    "rochester general hospital"
+   ],
+   "model": "none",
+   "published_height_m": null,
+   "current_status": "Not researched yet.",
+   "sources": [],
+   "next_step": "Research current photos, then model.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "strong-hospital",
+   "name": "Strong Memorial Hospital",
+   "district": "mount-hope",
+   "osm_id": null,
+   "map_names": [
+    "strong memorial hospital"
+   ],
+   "model": "none",
+   "published_height_m": null,
+   "current_status": "Not researched yet. Large campus: check construction.",
+   "sources": [],
+   "next_step": "Research current photos, then model.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "university-of-rochester",
+   "name": "University of Rochester (Rush Rhees Library first)",
+   "district": "mount-hope",
+   "osm_id": null,
+   "map_names": [
+    "rush rhees library"
+   ],
+   "model": "none",
+   "published_height_m": null,
+   "current_status": "Not researched yet.",
+   "sources": [],
+   "next_step": "Research current photos, then model.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "rit",
+   "name": "Rochester Institute of Technology",
+   "district": "henrietta",
+   "osm_id": null,
+   "map_names": [
+    "wallace library"
+   ],
+   "model": "none",
+   "published_height_m": null,
+   "current_status": "Not researched yet.",
+   "sources": [],
+   "next_step": "Research current photos, then model.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "airport",
+   "name": "Frederick Douglass Greater Rochester International Airport",
+   "district": "gates-chili",
+   "osm_id": null,
+   "map_names": [
+    "frederick douglass - greater rochester international airport",
+    "greater rochester international airport"
+   ],
+   "model": "none",
+   "published_height_m": null,
+   "current_status": "Not researched yet.",
+   "sources": [],
+   "next_step": "Research current photos, then model.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "charlotte-lighthouse",
+   "name": "Charlotte-Genesee Lighthouse",
+   "district": "charlotte",
+   "osm_id": null,
+   "map_names": [
+    "charlotte-genesee lighthouse",
+    "charlotte genesee lighthouse"
+   ],
+   "model": "none",
+   "published_height_m": null,
+   "current_status": "Not researched yet.",
+   "sources": [],
+   "next_step": "Research current photos, then model.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "anthony-house",
+   "name": "Susan B. Anthony House",
+   "district": "remaining-city",
+   "osm_id": null,
+   "map_names": [
+    "susan b. anthony house",
+    "national susan b. anthony museum & house"
+   ],
+   "model": "none",
+   "published_height_m": null,
+   "current_status": "Not researched yet.",
+   "sources": [],
+   "next_step": "Research current photos, then model.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "lamberton",
+   "name": "Lamberton Conservatory, Highland Park",
+   "district": "south-wedge",
+   "osm_id": null,
+   "map_names": [
+    "lamberton conservatory"
+   ],
+   "model": "none",
+   "published_height_m": null,
+   "current_status": "Open. The present building is a reconstruction of the 1911 conservatory.",
+   "sources": [
+    "https://www.monroecounty.gov/parks-conservatory"
+   ],
+   "next_step": "Model the glass dome and wings.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "mount-hope-cemetery",
+   "name": "Mount Hope Cemetery",
+   "district": "mount-hope",
+   "osm_id": null,
+   "map_names": [
+    "mount hope cemetery"
+   ],
+   "model": "none",
+   "published_height_m": null,
+   "current_status": "Not researched yet.",
+   "sources": [],
+   "next_step": "Gatehouse, chapel and terrain first.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "high-falls",
+   "name": "High Falls",
+   "district": "high-falls",
+   "osm_id": null,
+   "map_names": [
+    "high falls"
+   ],
+   "model": "terrain and water",
+   "published_height_m": null,
+   "current_status": "LiDAR gorge with estimated water, see docs/WATER_AND_BRIDGES.md.",
+   "sources": [],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "genesee-brewery",
+   "name": "Genesee Brewery and Brew House",
+   "district": "high-falls",
+   "osm_id": "osm-way-531178941",
+   "map_names": [
+    "genesee brewery",
+    "genesee brew house"
+   ],
+   "model": "painted look",
+   "published_height_m": null,
+   "current_status": "Two painted looks; facade evidence partial (see reference_looks.js).",
+   "sources": [],
+   "next_step": "Find an openly licensed photo of the Brew House front.",
+   "owner_reviewed": false
+  }
+ ]
+}

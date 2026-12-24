@@ -1,0 +1,795 @@
+{
+ "version": 1,
+ "_note": "Building families for the whole city. One table for the browser (city_families.mjs) and the registry (city_classify.py). First matching rule wins. A family is an estimate from map data, never a verified appearance. Edit here, then run node tests/test_families.mjs and python -m unittest tests.test_city.",
+ "core": {
+  "x": -692.5,
+  "y": 499.5,
+  "radius": 1100
+ },
+ "default_floor_m": 3.6,
+ "families": {
+  "commercial_historic": {
+   "label": "Historic downtown commercial",
+   "looks": ["auto_brick_red", "auto_brick_brown", "auto_brick_buff", "auto_stone_cream", "fam_arched"],
+   "form": null,
+   "shops": true,
+   "fire_escape": true,
+   "entry": null,
+   "material": "brick",
+   "roof": "flat",
+   "windows": "punched, stone lintels",
+   "floor_m": 3.6,
+   "note": ""
+  },
+  "skyscraper_deco": {
+   "label": "Art Deco skyscraper",
+   "looks": ["fam_deco"],
+   "form": null,
+   "shops": false,
+   "fire_escape": false,
+   "entry": "lobby",
+   "material": "stone",
+   "roof": "flat",
+   "windows": "vertical strips between piers",
+   "floor_m": 3.7,
+   "note": ""
+  },
+  "office_glass": {
+   "label": "Modern glass office tower",
+   "looks": ["auto_glass_blue", "auto_glass_dark"],
+   "form": null,
+   "shops": false,
+   "fire_escape": false,
+   "entry": "lobby",
+   "material": "glass",
+   "roof": "flat",
+   "windows": "curtain wall",
+   "floor_m": 3.9,
+   "note": ""
+  },
+  "office_midcentury": {
+   "label": "Mid-century office block",
+   "looks": ["auto_concrete_bands", "auto_stone_cream", "auto_concrete_bands"],
+   "form": null,
+   "shops": false,
+   "fire_escape": false,
+   "entry": "lobby",
+   "material": "concrete",
+   "roof": "flat",
+   "windows": "ribbon",
+   "floor_m": 3.8,
+   "note": ""
+  },
+  "warehouse_brick": {
+   "label": "Historic brick warehouse",
+   "looks": ["fam_mill_red", "fam_mill_buff"],
+   "form": null,
+   "shops": false,
+   "fire_escape": false,
+   "entry": "docks",
+   "material": "brick",
+   "roof": "flat",
+   "windows": "large segmental-arched steel sash",
+   "floor_m": 4.2,
+   "note": ""
+  },
+  "industrial": {
+   "label": "Industrial plant",
+   "looks": ["fam_metal_panel", "fam_mill_red"],
+   "form": null,
+   "shops": false,
+   "fire_escape": false,
+   "entry": "docks",
+   "material": "metal",
+   "roof": "flat",
+   "windows": "high strip",
+   "floor_m": 6,
+   "note": ""
+  },
+  "house_victorian": {
+   "label": "Victorian home",
+   "looks": ["house"],
+   "form": null,
+   "shops": false,
+   "fire_escape": false,
+   "entry": null,
+   "material": "wood",
+   "roof": "gable",
+   "windows": "punched",
+   "floor_m": 3,
+   "note": ""
+  },
+  "house_colonial": {
+   "label": "Colonial home",
+   "looks": ["house"],
+   "form": null,
+   "shops": false,
+   "fire_escape": false,
+   "entry": null,
+   "material": "wood",
+   "roof": "gable",
+   "windows": "punched",
+   "floor_m": 2.9,
+   "note": ""
+  },
+  "house_double": {
+   "label": "Rochester double house",
+   "looks": ["house"],
+   "form": null,
+   "shops": false,
+   "fire_escape": false,
+   "entry": null,
+   "material": "wood",
+   "roof": "gable",
+   "windows": "punched",
+   "floor_m": 3,
+   "note": ""
+  },
+  "house_suburban": {
+   "label": "Suburban home",
+   "looks": ["house"],
+   "form": null,
+   "shops": false,
+   "fire_escape": false,
+   "entry": null,
+   "material": "wood",
+   "roof": "hip",
+   "windows": "punched",
+   "floor_m": 2.7,
+   "note": ""
+  },
+  "outbuilding": {
+   "label": "Garage or shed",
+   "looks": ["house"],
+   "form": null,
+   "shops": false,
+   "fire_escape": false,
+   "entry": null,
+   "material": "wood",
+   "roof": "gable",
+   "windows": "punched",
+   "floor_m": 2.6,
+   "note": ""
+  },
+  "apartments": {
+   "label": "Apartment building",
+   "looks": ["brick"],
+   "form": null,
+   "shops": false,
+   "fire_escape": false,
+   "entry": null,
+   "material": "brick",
+   "roof": "flat",
+   "windows": "punched",
+   "floor_m": 3,
+   "note": ""
+  },
+  "hotel": {
+   "label": "Hotel",
+   "looks": ["auto_brick_brown", "auto_stone_cream", "auto_brick_buff"],
+   "form": null,
+   "shops": false,
+   "fire_escape": false,
+   "entry": "lobby",
+   "material": "brick",
+   "roof": "flat",
+   "windows": "punched",
+   "floor_m": 3.1,
+   "note": ""
+  },
+  "church": {
+   "label": "Church",
+   "looks": ["auto_brick_buff"],
+   "form": "church",
+   "shops": false,
+   "fire_escape": false,
+   "entry": null,
+   "material": "brick or stone",
+   "roof": "gable",
+   "windows": "pointed arch",
+   "floor_m": 8,
+   "note": ""
+  },
+  "worship_other": {
+   "label": "Other place of worship",
+   "looks": ["fam_civic"],
+   "form": null,
+   "shops": false,
+   "fire_escape": false,
+   "entry": "portico",
+   "material": "stone",
+   "roof": "flat",
+   "windows": "tall",
+   "floor_m": 6,
+   "note": "No steeple or cross is ever added."
+  },
+  "school": {
+   "label": "School",
+   "looks": ["fam_school"],
+   "form": null,
+   "shops": false,
+   "fire_escape": false,
+   "entry": "canopy",
+   "material": "brick",
+   "roof": "flat",
+   "windows": "wide classroom banks",
+   "floor_m": 3.9,
+   "note": ""
+  },
+  "hospital": {
+   "label": "Hospital",
+   "looks": ["fam_hospital"],
+   "form": null,
+   "shops": false,
+   "fire_escape": false,
+   "entry": "portecochere",
+   "material": "panel",
+   "roof": "flat",
+   "windows": "ribbon",
+   "floor_m": 4.2,
+   "note": ""
+  },
+  "strip_mall": {
+   "label": "Strip mall or big-box store",
+   "looks": ["auto_brick_buff"],
+   "form": "shopbox",
+   "shops": false,
+   "fire_escape": false,
+   "entry": null,
+   "material": "block and stucco",
+   "roof": "flat",
+   "windows": "storefront glazing",
+   "floor_m": 5,
+   "note": ""
+  },
+  "gas_station": {
+   "label": "Gas station shop",
+   "looks": ["auto_brick_buff"],
+   "form": "shopbox",
+   "shops": false,
+   "fire_escape": false,
+   "entry": null,
+   "material": "block",
+   "roof": "flat",
+   "windows": "storefront glazing",
+   "floor_m": 4,
+   "note": ""
+  },
+  "canopy": {
+   "label": "Open canopy or carport",
+   "looks": ["concrete"],
+   "form": "canopy",
+   "shops": false,
+   "fire_escape": false,
+   "entry": null,
+   "material": "metal",
+   "roof": "flat",
+   "windows": "none",
+   "floor_m": 5,
+   "note": ""
+  },
+  "restaurant": {
+   "label": "Free-standing restaurant",
+   "looks": ["auto_brick_buff"],
+   "form": "shopbox",
+   "shops": false,
+   "fire_escape": false,
+   "entry": null,
+   "material": "brick",
+   "roof": "flat",
+   "windows": "storefront glazing",
+   "floor_m": 4.5,
+   "note": ""
+  },
+  "parking_garage": {
+   "label": "Parking garage",
+   "looks": ["auto_concrete_bands"],
+   "form": "garage",
+   "shops": false,
+   "fire_escape": false,
+   "entry": null,
+   "material": "concrete",
+   "roof": "flat",
+   "windows": "open decks",
+   "floor_m": 3.1,
+   "note": ""
+  },
+  "abandoned": {
+   "label": "Abandoned building",
+   "looks": ["fam_boarded"],
+   "form": null,
+   "shops": false,
+   "fire_escape": false,
+   "entry": "boarded",
+   "material": "brick",
+   "roof": "flat",
+   "windows": "boarded",
+   "floor_m": 3.6,
+   "note": ""
+  },
+  "municipal": {
+   "label": "Municipal building",
+   "looks": ["fam_civic"],
+   "form": null,
+   "shops": false,
+   "fire_escape": false,
+   "entry": "portico",
+   "material": "stone",
+   "roof": "flat",
+   "windows": "tall",
+   "floor_m": 4.4,
+   "note": ""
+  },
+  "agricultural": {
+   "label": "Barn or farm building",
+   "looks": ["house"],
+   "form": "barn",
+   "shops": false,
+   "fire_escape": false,
+   "entry": null,
+   "material": "wood",
+   "roof": "gambrel",
+   "windows": "few",
+   "floor_m": 6,
+   "note": ""
+  }
+ },
+ "rules": [
+  {
+   "family": "canopy",
+   "confidence": 0.95,
+   "why": "mapped as a roof without walls",
+   "when": {
+    "tags": {
+     "building": ["roof", "carport", "canopy"]
+    }
+   }
+  },
+  {
+   "family": "abandoned",
+   "confidence": 0.8,
+   "why": "mapped as abandoned, disused or ruined",
+   "when": {
+    "tags": {
+     "abandoned": true
+    }
+   }
+  },
+  {
+   "family": "abandoned",
+   "confidence": 0.8,
+   "why": "mapped as abandoned, disused or ruined",
+   "when": {
+    "tags": {
+     "building": ["ruins", "abandoned", "collapsed"],
+     "abandoned:building": true,
+     "disused:building": true,
+     "ruins": ["yes"]
+    }
+   }
+  },
+  {
+   "family": "parking_garage",
+   "confidence": 0.95,
+   "why": "mapped as a parking structure",
+   "when": {
+    "tags": {
+     "building": ["parking"],
+     "parking": ["multi-storey"]
+    }
+   }
+  },
+  {
+   "family": "worship_other",
+   "confidence": 0.8,
+   "why": "mapped place of worship, not a church",
+   "when": {
+    "tags": {
+     "building": ["synagogue", "mosque", "temple", "shrine"],
+     "religion": ["jewish", "muslim", "hindu", "buddhist", "sikh", "jain", "bahai"]
+    }
+   }
+  },
+  {
+   "family": "church",
+   "confidence": 0.95,
+   "why": "mapped as a church",
+   "when": {
+    "tags": {
+     "building": ["church", "chapel", "cathedral"]
+    }
+   }
+  },
+  {
+   "family": "church",
+   "confidence": 0.6,
+   "why": "mapped place of worship",
+   "when": {
+    "tags": {
+     "amenity": ["place_of_worship"],
+     "building": ["religious"]
+    },
+    "area": [90, 1000000000.0]
+   }
+  },
+  {
+   "family": "hospital",
+   "confidence": 0.95,
+   "why": "mapped as a hospital",
+   "when": {
+    "tags": {
+     "building": ["hospital"],
+     "amenity": ["hospital"]
+    }
+   }
+  },
+  {
+   "family": "school",
+   "confidence": 0.9,
+   "why": "mapped as a school or college",
+   "when": {
+    "tags": {
+     "building": ["school", "kindergarten", "college", "university"],
+     "amenity": ["school", "college", "university", "kindergarten"]
+    },
+    "height": [0, 34]
+   }
+  },
+  {
+   "family": "gas_station",
+   "confidence": 0.9,
+   "why": "mapped fuel station",
+   "when": {
+    "tags": {
+     "amenity": ["fuel"],
+     "building": ["fuel_station"]
+    },
+    "area": [0, 700]
+   }
+  },
+  {
+   "family": "restaurant",
+   "confidence": 0.75,
+   "why": "mapped restaurant in a small low building",
+   "when": {
+    "tags": {
+     "amenity": ["restaurant", "fast_food", "cafe"]
+    },
+    "height": [0, 8],
+    "area": [60, 900],
+    "core": false
+   }
+  },
+  {
+   "family": "hotel",
+   "confidence": 0.9,
+   "why": "mapped as a hotel",
+   "when": {
+    "tags": {
+     "building": ["hotel"],
+     "tourism": ["hotel", "motel"]
+    }
+   }
+  },
+  {
+   "family": "agricultural",
+   "confidence": 0.9,
+   "why": "mapped farm building",
+   "when": {
+    "tags": {
+     "building": ["barn", "farm_auxiliary", "stable", "cowshed", "silo", "greenhouse"]
+    }
+   }
+  },
+  {
+   "family": "outbuilding",
+   "confidence": 0.95,
+   "why": "mapped garage or shed",
+   "when": {
+    "tags": {
+     "building": ["garage", "garages", "shed"]
+    }
+   }
+  },
+  {
+   "family": "house_double",
+   "confidence": 0.8,
+   "why": "mapped two-family house",
+   "when": {
+    "tags": {
+     "building": ["semidetached_house", "duplex"]
+    },
+    "height": [0, 14]
+   }
+  },
+  {
+   "family": "house_victorian",
+   "confidence": 0.45,
+   "why": "mapped older house",
+   "when": {
+    "tags": {
+     "building": ["house", "detached", "residential", "terrace"]
+    },
+    "height": [0, 14],
+    "year": [1700, 1914]
+   }
+  },
+  {
+   "family": "house_colonial",
+   "confidence": 0.45,
+   "why": "mapped interwar house",
+   "when": {
+    "tags": {
+     "building": ["house", "detached", "residential", "terrace"]
+    },
+    "height": [0, 14],
+    "year": [1915, 1945]
+   }
+  },
+  {
+   "family": "house_suburban",
+   "confidence": 0.5,
+   "why": "mapped low or postwar house",
+   "when": {
+    "tags": {
+     "building": ["bungalow", "static_caravan"]
+    },
+    "height": [0, 14]
+   }
+  },
+  {
+   "family": "house_suburban",
+   "confidence": 0.45,
+   "why": "mapped low house",
+   "when": {
+    "tags": {
+     "building": ["house", "detached", "residential"]
+    },
+    "height": [0, 7]
+   }
+  },
+  {
+   "family": "house_victorian",
+   "confidence": 0.3,
+   "why": "mapped house; period unknown",
+   "when": {
+    "tags": {
+     "building": ["house", "detached", "residential", "terrace", "farm", "cabin"]
+    },
+    "height": [0, 14]
+   }
+  },
+  {
+   "family": "apartments",
+   "confidence": 0.9,
+   "why": "mapped apartments",
+   "when": {
+    "tags": {
+     "building": ["apartments", "dormitory", "residential"]
+    }
+   }
+  },
+  {
+   "family": "municipal",
+   "confidence": 0.85,
+   "why": "mapped civic building",
+   "when": {
+    "tags": {
+     "building": ["civic", "government", "public", "fire_station", "courthouse", "townhall"],
+     "amenity": ["townhall", "courthouse", "library", "fire_station", "police", "post_office"]
+    }
+   }
+  },
+  {
+   "family": "warehouse_brick",
+   "confidence": 0.8,
+   "why": "mapped older warehouse or factory",
+   "when": {
+    "tags": {
+     "building": ["warehouse", "industrial", "factory", "manufacture"]
+    },
+    "year": [1700, 1945]
+   }
+  },
+  {
+   "family": "industrial",
+   "confidence": 0.8,
+   "why": "mapped industrial building",
+   "when": {
+    "tags": {
+     "building": ["industrial", "factory", "manufacture", "warehouse", "hangar", "service"]
+    }
+   }
+  },
+  {
+   "family": "skyscraper_deco",
+   "confidence": 0.7,
+   "why": "mapped tall building from 1915 to 1945",
+   "when": {
+    "tags": {
+     "building": true
+    },
+    "height": [40, 1000000000.0],
+    "year": [1915, 1945]
+   }
+  },
+  {
+   "family": "office_glass",
+   "confidence": 0.6,
+   "why": "mapped tall building from 1970 or later",
+   "when": {
+    "tags": {
+     "building": true
+    },
+    "height": [30, 1000000000.0],
+    "year": [1970, 2100]
+   }
+  },
+  {
+   "family": "office_midcentury",
+   "confidence": 0.6,
+   "why": "mapped tall building from 1946 to 1969",
+   "when": {
+    "tags": {
+     "building": true
+    },
+    "height": [18, 1000000000.0],
+    "year": [1946, 1969]
+   }
+  },
+  {
+   "family": "strip_mall",
+   "confidence": 0.7,
+   "why": "mapped low retail building outside the centre",
+   "when": {
+    "tags": {
+     "building": ["retail", "supermarket", "kiosk"],
+     "shop": ["supermarket", "mall", "department_store", "doityourself", "car", "car_repair"]
+    },
+    "height": [0, 10],
+    "area": [250, 1000000000.0],
+    "core": false
+   }
+  },
+  {
+   "family": "strip_mall",
+   "confidence": 0.55,
+   "why": "mapped large one-storey retail building",
+   "when": {
+    "tags": {
+     "building": ["retail", "supermarket"]
+    },
+    "height": [0, 8],
+    "area": [700, 1000000000.0]
+   }
+  },
+  {
+   "family": "commercial_historic",
+   "confidence": 0.7,
+   "why": "mapped shop, office or commercial building",
+   "when": {
+    "tags": {
+     "building": ["retail", "commercial"],
+     "shop": true,
+     "amenity": ["bar", "pub", "restaurant", "cafe", "bank", "fast_food", "nightclub", "theatre"]
+    },
+    "height": [0, 30]
+   }
+  },
+  {
+   "family": "parking_garage",
+   "confidence": 0.75,
+   "why": "its mapped name",
+   "when": {
+    "name": ["parking garage", "parking ramp", "garage parking"]
+   }
+  },
+  {
+   "family": "church",
+   "confidence": 0.75,
+   "why": "its mapped name",
+   "when": {
+    "name": ["church", "cathedral", "chapel"]
+   }
+  },
+  {
+   "family": "hospital",
+   "confidence": 0.75,
+   "why": "its mapped name",
+   "when": {
+    "name": ["hospital", "medical center"]
+   }
+  },
+  {
+   "family": "school",
+   "confidence": 0.7,
+   "why": "its mapped name",
+   "when": {
+    "name": ["school", "academy", "elementary"]
+   }
+  },
+  {
+   "family": "municipal",
+   "confidence": 0.7,
+   "why": "its mapped name",
+   "when": {
+    "name": ["city hall", "town hall", "courthouse", "library", "firehouse", "fire station"]
+   }
+  },
+  {
+   "family": "warehouse_brick",
+   "confidence": 0.5,
+   "why": "its mapped name",
+   "when": {
+    "name": ["warehouse", "mill", "factory", "works"]
+   }
+  },
+  {
+   "family": "office_glass",
+   "confidence": 0.25,
+   "why": "height only; period and material unknown",
+   "when": {
+    "height": [62, 1000000000.0]
+   }
+  },
+  {
+   "family": "office_midcentury",
+   "confidence": 0.25,
+   "why": "height only; period and material unknown",
+   "when": {
+    "height": [30, 1000000000.0]
+   }
+  },
+  {
+   "family": "commercial_historic",
+   "confidence": 0.35,
+   "why": "position in the city centre; use unknown",
+   "when": {
+    "core": true,
+    "area": [45, 1000000000.0]
+   }
+  },
+  {
+   "family": "strip_mall",
+   "confidence": 0.3,
+   "why": "large low footprint outside the centre",
+   "when": {
+    "height": [0, 9],
+    "area": [1200, 1000000000.0]
+   }
+  },
+  {
+   "family": "industrial",
+   "confidence": 0.2,
+   "why": "large footprint outside the centre",
+   "when": {
+    "height": [0, 14],
+    "area": [2500, 1000000000.0]
+   }
+  },
+  {
+   "family": "house_victorian",
+   "confidence": 0.2,
+   "why": "house-sized footprint; use unknown",
+   "when": {
+    "height": [0, 14],
+    "area": [45, 260]
+   }
+  },
+  {
+   "family": "outbuilding",
+   "confidence": 0.3,
+   "why": "very small footprint",
+   "when": {
+    "height": [0, 6],
+    "area": [0, 45]
+   }
+  },
+  {
+   "family": "commercial_historic",
+   "confidence": 0.15,
+   "why": "nothing specific is mapped",
+   "when": {}
+  }
+ ]
+}

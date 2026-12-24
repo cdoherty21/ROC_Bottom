@@ -1,0 +1,362 @@
+{
+ "version": 1,
+ "_note": "Work order for the whole city. District circles are approximate and only used to count progress; they are not neighborhood boundaries. Districts without a circle are not counted yet. Status is what is true today.",
+ "updated": "2026-12-23",
+ "districts": [
+  {
+   "id": "downtown-core",
+   "name": "Downtown Core",
+   "phase": 1,
+   "lon": -77.6085,
+   "lat": 43.1562,
+   "radius_m": 750,
+   "includes": [
+    "Liberty Pole Plaza",
+    "East Main Street",
+    "Sibley Square",
+    "Parcel 5",
+    "Clinton Avenue",
+    "St. Paul Street",
+    "Midtown",
+    "East Avenue downtown",
+    "Broad Street",
+    "Court Street",
+    "State Street"
+   ]
+  },
+  {
+   "id": "high-falls",
+   "name": "High Falls and Genesee Brewery",
+   "phase": 2,
+   "lon": -77.6135,
+   "lat": 43.163,
+   "radius_m": 450
+  },
+  {
+   "id": "kodak",
+   "name": "Kodak headquarters",
+   "phase": 2,
+   "lon": -77.619,
+   "lat": 43.1612,
+   "radius_m": 350
+  },
+  {
+   "id": "innovative-field",
+   "name": "ESL Ballpark (Innovative Field)",
+   "phase": 2,
+   "lon": -77.6197,
+   "lat": 43.1583,
+   "radius_m": 250
+  },
+  {
+   "id": "corn-hill",
+   "name": "Corn Hill",
+   "phase": 2,
+   "lon": -77.6165,
+   "lat": 43.1465,
+   "radius_m": 500
+  },
+  {
+   "id": "south-wedge",
+   "name": "South Wedge",
+   "phase": 2,
+   "lon": -77.606,
+   "lat": 43.142,
+   "radius_m": 650
+  },
+  {
+   "id": "nota",
+   "name": "Neighborhood of the Arts",
+   "phase": 2,
+   "lon": -77.588,
+   "lat": 43.157,
+   "radius_m": 550
+  },
+  {
+   "id": "east-end",
+   "name": "East End",
+   "phase": 2,
+   "lon": -77.5985,
+   "lat": 43.157,
+   "radius_m": 300
+  },
+  {
+   "id": "public-market",
+   "name": "Public Market",
+   "phase": 2,
+   "lon": -77.59,
+   "lat": 43.165,
+   "radius_m": 350
+  },
+  {
+   "id": "inner-loop",
+   "name": "Inner Loop",
+   "phase": 2
+  },
+  {
+   "id": "park-avenue",
+   "name": "Park Avenue",
+   "phase": 3,
+   "lon": -77.583,
+   "lat": 43.148,
+   "radius_m": 700
+  },
+  {
+   "id": "monroe-avenue",
+   "name": "Monroe Avenue",
+   "phase": 3,
+   "lon": -77.593,
+   "lat": 43.1445,
+   "radius_m": 500
+  },
+  {
+   "id": "university-avenue",
+   "name": "University Avenue",
+   "phase": 3,
+   "lon": -77.576,
+   "lat": 43.155,
+   "radius_m": 450
+  },
+  {
+   "id": "east-avenue-historic",
+   "name": "East Avenue historic district",
+   "phase": 3,
+   "lon": -77.583,
+   "lat": 43.152,
+   "radius_m": 500
+  },
+  {
+   "id": "alexander-street",
+   "name": "Alexander Street",
+   "phase": 3,
+   "lon": -77.597,
+   "lat": 43.15,
+   "radius_m": 350
+  },
+  {
+   "id": "mount-hope",
+   "name": "Mount Hope Avenue and University of Rochester",
+   "phase": 3,
+   "lon": -77.622,
+   "lat": 43.127,
+   "radius_m": 1100
+  },
+  {
+   "id": "19th-ward",
+   "name": "19th Ward",
+   "phase": 3,
+   "lon": -77.65,
+   "lat": 43.141,
+   "radius_m": 1300
+  },
+  {
+   "id": "charlotte",
+   "name": "Charlotte",
+   "phase": 3,
+   "lon": -77.613,
+   "lat": 43.254,
+   "radius_m": 1200
+  },
+  {
+   "id": "maplewood",
+   "name": "Maplewood",
+   "phase": 3,
+   "lon": -77.633,
+   "lat": 43.198,
+   "radius_m": 1100
+  },
+  {
+   "id": "north-winton",
+   "name": "North Winton Village",
+   "phase": 3,
+   "lon": -77.556,
+   "lat": 43.16,
+   "radius_m": 900
+  },
+  {
+   "id": "upper-monroe",
+   "name": "Upper Monroe",
+   "phase": 3,
+   "lon": -77.579,
+   "lat": 43.137,
+   "radius_m": 600
+  },
+  {
+   "id": "east-main-outer",
+   "name": "East Main Street east of the Inner Loop",
+   "phase": 3,
+   "lon": -77.583,
+   "lat": 43.162,
+   "radius_m": 500
+  },
+  {
+   "id": "remaining-city",
+   "name": "Remaining city neighborhoods",
+   "phase": 3
+  },
+  {
+   "id": "brighton",
+   "name": "Brighton",
+   "phase": 4,
+   "lon": -77.566,
+   "lat": 43.122,
+   "radius_m": 1500
+  },
+  {
+   "id": "pittsford",
+   "name": "Pittsford village",
+   "phase": 4,
+   "lon": -77.515,
+   "lat": 43.0906,
+   "radius_m": 900
+  },
+  {
+   "id": "fairport",
+   "name": "Fairport village",
+   "phase": 4,
+   "lon": -77.4419,
+   "lat": 43.0987,
+   "radius_m": 900
+  },
+  {
+   "id": "penfield",
+   "name": "Penfield center",
+   "phase": 4,
+   "lon": -77.4755,
+   "lat": 43.1301,
+   "radius_m": 900
+  },
+  {
+   "id": "webster",
+   "name": "Webster village",
+   "phase": 4,
+   "lon": -77.43,
+   "lat": 43.2123,
+   "radius_m": 900
+  },
+  {
+   "id": "irondequoit",
+   "name": "Irondequoit",
+   "phase": 4,
+   "lon": -77.5797,
+   "lat": 43.2134,
+   "radius_m": 1500
+  },
+  {
+   "id": "greece",
+   "name": "Greece",
+   "phase": 4,
+   "lon": -77.6931,
+   "lat": 43.2098,
+   "radius_m": 1500
+  },
+  {
+   "id": "gates-chili",
+   "name": "Gates and Chili",
+   "phase": 4,
+   "lon": -77.7026,
+   "lat": 43.1514,
+   "radius_m": 1500
+  },
+  {
+   "id": "henrietta",
+   "name": "Henrietta",
+   "phase": 4,
+   "lon": -77.6122,
+   "lat": 43.0592,
+   "radius_m": 1500
+  },
+  {
+   "id": "east-rochester",
+   "name": "East Rochester village",
+   "phase": 4,
+   "lon": -77.4874,
+   "lat": 43.1087,
+   "radius_m": 900
+  },
+  {
+   "id": "remaining-county",
+   "name": "Remaining Monroe County communities",
+   "phase": 4
+  }
+ ],
+ "tasks": [
+  {
+   "id": "run-real-registry",
+   "what": "On the owner PC: open /city in Studio and press Build registry. First real counts, problems and district percentages.",
+   "needs": "owner PC",
+   "priority": 1,
+   "status": "open"
+  },
+  {
+   "id": "real-before-after",
+   "what": "Shoot the saved Liberty Pole, East Main and Zone 1 cameras on the real map before and after December 23 (tools/roc_regress.js with ROC_GPU=1).",
+   "needs": "owner PC",
+   "priority": 1,
+   "status": "open"
+  },
+  {
+   "id": "laptop-benchmark",
+   "what": "tools/roc_regress.js bench on the UHD 620 laptop at Low and Auto; record in PERFORMANCE_BENCHMARKS.md.",
+   "needs": "owner PC",
+   "priority": 1,
+   "status": "open"
+  },
+  {
+   "id": "fix-registry-errors",
+   "what": "Work through the red buildings and road gaps the registry reports downtown.",
+   "needs": "real data",
+   "priority": 2,
+   "status": "open"
+  },
+  {
+   "id": "landmark-kit-zone-2",
+   "what": "Times Square Building, Powers Building, City Hall, County Office Building.",
+   "needs": "real data for outlines",
+   "priority": 2,
+   "status": "open"
+  },
+  {
+   "id": "distant-skyline",
+   "what": "One merged low-detail mesh per distant block, so the skyline stays visible beyond the streamed chunks.",
+   "needs": "code",
+   "priority": 2,
+   "status": "open"
+  },
+  {
+   "id": "facade-photo-pipeline",
+   "what": "Connect world_orthofacade.py results to the registry: visible wall, perspective, openings, score. Needs the Mapillary token and cached photos.",
+   "needs": "owner PC",
+   "priority": 3,
+   "status": "open"
+  },
+  {
+   "id": "house-doubles",
+   "what": "Add a two-front-door Rochester double to houses3d.js; today they use the block family.",
+   "needs": "code",
+   "priority": 3,
+   "status": "open"
+  },
+  {
+   "id": "quality-presets",
+   "what": "Potato, Low, Medium, High, Ultra. Today: Low, Auto (adapts itself) and the Workstation profile.",
+   "needs": "code",
+   "priority": 3,
+   "status": "open"
+  },
+  {
+   "id": "forms-glb-export",
+   "what": "Export city_forms.mjs buildings as GLB with collision and LOD for Unreal, next to tools/roc_kit_glb.mjs.",
+   "needs": "code",
+   "priority": 3,
+   "status": "open"
+  },
+  {
+   "id": "interchanges",
+   "what": "I-490, I-590, NY-390 and Inner Loop decks and ramps as connected 3D roads.",
+   "needs": "real data",
+   "priority": 4,
+   "status": "open"
+  }
+ ]
+}

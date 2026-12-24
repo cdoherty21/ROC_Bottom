@@ -315,19 +315,36 @@ function shell(k,ring,lo,hi,rows,mat,width,store,detail=true,omit=[]){
   k.add('slate',new THREE.ShapeGeometry(shape).rotateX(-Math.PI/2).translate(0,hi,0));
   ring.forEach(([x,y],i)=>{
     const [X,Y]=ring[(i+1)%ring.length],L=Math.hypot(X-x,Y-y);
-    if(omit.includes(i)||L<.01)return;
+    if(L<.01||(typeof omit==='function'?omit([x,y],[X,Y]):omit.includes(i)))return;
     const f=k.wall(x,-y,Math.atan2(Y-y,X-x));
     if(L<3)f(mat,L/2,(hi+lo)/2,-.15,L,hi-lo,.3);
     else elevation(f,L,lo,hi,rows,Math.max(1,Math.round(L/width)),mat,detail,store);
     if(store)f('shadow',L/2,lo-2,-.12,L,4,.3);
   });
 }
+// Outline of the wing with extra corners where a wall runs along a side of the rectangle [x0,y0,x1,y1] and passes its corners.
+const RECT_GAP=1.6;
+function splitAt(ring,[x0,y0,x1,y1]){
+  return ring.flatMap((p,i)=>{
+    const q=ring[(i+1)%ring.length],L2=(q[0]-p[0])**2+(q[1]-p[1])**2,cuts=[];
+    for(const c of [[x0,y0],[x1,y0],[x1,y1],[x0,y1]]){
+      const t=((c[0]-p[0])*(q[0]-p[0])+(c[1]-p[1])*(q[1]-p[1]))/(L2||1);
+      if(t>.02 && t<.98 && Math.hypot(p[0]+(q[0]-p[0])*t-c[0],p[1]+(q[1]-p[1])*t-c[1])<RECT_GAP)cuts.push(t);
+    }
+    return [p,...cuts.sort((a,b)=>a-b).map(t=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t])];
+  });
+}
+function onRect([ax,ay],[bx,by],[x0,y0,x1,y1]){
+  const near=(u,v)=>Math.abs(u-v)<RECT_GAP, inX=Math.min(ax,bx)>x0-RECT_GAP && Math.max(ax,bx)<x1+RECT_GAP, inY=Math.min(ay,by)>y0-RECT_GAP && Math.max(ay,by)<y1+RECT_GAP;
+  return inX && ((near(ay,y0)&&near(by,y0))||(near(ay,y1)&&near(by,y1))) || inY && ((near(ax,x0)&&near(bx,x0))||(near(ax,x1)&&near(bx,x1)));
+}
 export function eastmanHQ(outline){
   const k=civicKit(),x=-1942.096,y=864.29,a=.7455,c=Math.cos(a),s=Math.sin(a);
   const local=open(outline).map(([X,Y])=>[(X-x)*c+(Y-y)*s,(Y-y)*c-(X-x)*s]);
   // The headquarters footprint includes the entire connected State Street wing.
-  shell(k,local,0,26,7,'ash',4.3,true,false,[4]);
-  const cx=19.45,cz=-17.5;
+  // The tower stands on its corner: leave the wing wall out wherever the tower's own base wall takes its place.
+  const cx=19.45,cz=-17.5,base=[cx-19.45,-cz-17.5,cx+19.45,-cz+17.5];
+  shell(k,splitAt(local,base),0,26,7,'ash',4.3,true,false,(p,q)=>onRect(p,q,base));
   function tier(w,d,h,H,n,bays){
     shell(k,[[cx-w/2,-cz-d/2],[cx+w/2,-cz-d/2],[cx+w/2,-cz+d/2],[cx-w/2,-cz+d/2]],h,H,n,'ash',w/bays,h===0);
   }

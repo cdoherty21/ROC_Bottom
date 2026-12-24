@@ -1,0 +1,293 @@
+{
+ "note": "Cameras for tools/roc_proving_ground.mjs. A SYNTHETIC world, not Rochester. Run roc_shot.js with ROC_VIEWS=qa/proving_views.json.",
+ "views": {
+  "pg-main-street": {
+   "note": "Attached commercial row, walking height",
+   "x": -950,
+   "y": 157,
+   "h": 1.7,
+   "yaw": -48,
+   "pitch": 10,
+   "fov": 62,
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "time": "day",
+   "quality": "auto",
+   "resolution": [
+    1120,
+    630
+   ]
+  },
+  "pg-row-overview": {
+   "note": "North row from the air",
+   "x": -985,
+   "y": 70,
+   "h": 46,
+   "yaw": -50,
+   "pitch": -16,
+   "fov": 62,
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "time": "day",
+   "quality": "auto",
+   "resolution": [
+    1120,
+    630
+   ]
+  },
+  "pg-row-east": {
+   "note": "Mill, apartments, garage, church, school",
+   "x": -560,
+   "y": 95,
+   "h": 40,
+   "yaw": 22,
+   "pitch": -16,
+   "fov": 66,
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "time": "day",
+   "quality": "auto",
+   "resolution": [
+    1120,
+    630
+   ]
+  },
+  "pg-south-row": {
+   "note": "Strip mall, gas station, restaurant, hospital",
+   "x": -960,
+   "y": 235,
+   "h": 34,
+   "yaw": -132,
+   "pitch": -15,
+   "fov": 66,
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "time": "day",
+   "quality": "auto",
+   "resolution": [
+    1120,
+    630
+   ]
+  },
+  "pg-row-dusk": {
+   "note": "Commercial row at night",
+   "x": -950,
+   "y": 157,
+   "h": 1.7,
+   "yaw": -48,
+   "pitch": 10,
+   "fov": 62,
+   "hour": 20.5,
+   "weather": "sun",
+   "season": "fall",
+   "time": "dusk",
+   "quality": "auto",
+   "resolution": [
+    1120,
+    630
+   ]
+  },
+  "pg-sibley": {
+   "note": "Sibley model and Liberty Pole in the engine",
+   "x": -668,
+   "y": 468,
+   "h": 12,
+   "yaw": 48,
+   "pitch": 8,
+   "fov": 66,
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "time": "day",
+   "quality": "auto",
+   "resolution": [
+    1120,
+    630
+   ]
+  },
+  "pg-kodak": {
+   "note": "Kodak model in the engine",
+   "x": -1880,
+   "y": 770,
+   "h": 14,
+   "yaw": 28,
+   "pitch": 16,
+   "fov": 66,
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "time": "day",
+   "quality": "auto",
+   "resolution": [
+    1120,
+    630
+   ]
+  },
+  "pg-kodak-base": {
+   "note": "Foot of the Kodak tower: overlapping walls show here",
+   "x": -1895,
+   "y": 815,
+   "h": 10,
+   "yaw": 42,
+   "pitch": 14,
+   "fov": 45,
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "time": "day",
+   "quality": "auto",
+   "resolution": [
+    1120,
+    630
+   ]
+  },
+  "pg-church": {
+   "note": "Church from the sidewalk opposite",
+   "x": -618,
+   "y": 152.5,
+   "h": 1.7,
+   "yaw": -10,
+   "pitch": 17,
+   "fov": 62,
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "time": "day",
+   "quality": "auto",
+   "resolution": [
+    1120,
+    630
+   ]
+  },
+  "pg-garage": {
+   "note": "Parking garage from the street",
+   "x": -690,
+   "y": 152.5,
+   "h": 1.7,
+   "yaw": -52,
+   "pitch": 8,
+   "fov": 62,
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "time": "day",
+   "quality": "auto",
+   "resolution": [
+    1120,
+    630
+   ]
+  },
+  "pg-school": {
+   "note": "School entrance",
+   "x": -575,
+   "y": 152.5,
+   "h": 1.7,
+   "yaw": -32,
+   "pitch": 8,
+   "fov": 62,
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "time": "day",
+   "quality": "auto",
+   "resolution": [
+    1120,
+    630
+   ]
+  },
+  "pg-strip": {
+   "note": "Strip mall front",
+   "x": -930,
+   "y": 167,
+   "h": 1.7,
+   "yaw": 140,
+   "pitch": 4,
+   "fov": 62,
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "time": "day",
+   "quality": "auto",
+   "resolution": [
+    1120,
+    630
+   ]
+  },
+  "pg-hospital": {
+   "note": "Hospital and civic front",
+   "x": -840,
+   "y": 167.5,
+   "h": 1.7,
+   "yaw": -128,
+   "pitch": 12,
+   "fov": 62,
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "time": "day",
+   "quality": "auto",
+   "resolution": [
+    1120,
+    630
+   ]
+  },
+  "pg-civic": {
+   "note": "Civic portico",
+   "x": -764,
+   "y": 167.5,
+   "h": 1.7,
+   "yaw": -160,
+   "pitch": 11,
+   "fov": 62,
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "time": "day",
+   "quality": "auto",
+   "resolution": [
+    1120,
+    630
+   ]
+  },
+  "pg-mill": {
+   "note": "Mill and Deco tower",
+   "x": -790,
+   "y": 152.5,
+   "h": 1.7,
+   "yaw": 55,
+   "pitch": 14,
+   "fov": 62,
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "time": "day",
+   "quality": "auto",
+   "resolution": [
+    1120,
+    630
+   ]
+  },
+  "pg-canopy": {
+   "note": "Fuel canopy, barn, mosque",
+   "x": -585,
+   "y": 167,
+   "h": 1.7,
+   "yaw": -140,
+   "pitch": 4,
+   "fov": 62,
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "time": "day",
+   "quality": "auto",
+   "resolution": [
+    1120,
+    630
+   ]
+  }
+ }
+}
