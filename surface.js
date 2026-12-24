@@ -1,13 +1,22 @@
 // Layer weathering on top of existing PBR, snow, glazing and reflection hooks.
 // All positions use metres in the shared game frame, including instanced props.
+import * as THREE from '/vendor/three.module.min.js';
 import {FX} from '/facade_fx.js';
 import {WET,SNOW} from '/weather.js';
 // Keep artistic wear separate from measured depressions, survey and collision.
 export const wear={value:0};
 export const air={value:3.912/5200};
+// Direction to the sun and the glow it adds to the sky around it (same numbers as the sky dome in play3d.js),
+// so distant streets fade into the sky that is really behind them. glow is black when the sun is hidden.
+export const sunlight={dir:{value:new THREE.Vector3(0,1,0)},glow:{value:new THREE.Color(0,0,0)}};
+export function setSunlight(dir,color,{night=0,cover=0}={}){
+  const up=Math.min(1,Math.max(0,(dir.y+.05)/.15)), rise=up*up*(3-2*up);
+  sunlight.dir.value.copy(dir);
+  sunlight.glow.value.copy(color).multiplyScalar(rise*(1-night*.8)*(1-cover*.6));
+}
 const coated = new WeakSet();
 const common = `
-uniform vec3 rocSky;
+uniform vec3 rocSky,rocSunDir,rocSunGlow;
 uniform float rocWear,rocRain,rocAir,rocFrost;
 float rocHash(vec2 p){
   vec3 p3=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
@@ -98,7 +107,25 @@ const atmosphere = `
     #if NUM_DIR_LIGHTS > 0
       // Thin-sheet approximation. The normal on double-sided cards faces the camera.
       float wrap=max(0.,dot(-normal,directionalLights[0].direction));
-      outgoingLight+=diffuseColor.rgb*directionalLights[0].color*wrap*.105;
+      // Looking toward the sun, light that came through the leaf is strongest and shifts to yellow-green or orange.
+      float through=pow(max(0.,dot(-normalize(vViewPosition),directionalLights[0].direction)),3.);
+      outgoingLight+=diffuseColor.rgb*directionalLights[0].color*
+        (wrap*.105+through*(.35+.65*rocTree)*.15*mix(vec3(1.),vec3(1.12,1.,.62),through));
+    #endif
+  #endif
+  #ifdef ROC_PERSON
+    #if NUM_DIR_LIGHTS > 0
+      // rocSunLit is the sun after its shadow, so nobody glows on the shaded side of the street.
+      vec3 toSun=directionalLights[0].direction, toEye=normalize(vViewPosition);
+      float facing=clamp(dot(normal,toEye),0.,1.), nl=dot(normal,toSun);
+      // Rim: cloth fuzz, hair and skin scatter a sun that stands behind the person toward the camera.
+      float behind=smoothstep(-.1,.85,-dot(toEye,toSun));
+      outgoingLight+=rocSunLit*(mix(vec3(.5),diffuseColor.rgb,.5)*pow(1.-facing,3.)*behind*smoothstep(-.35,.3,nl)*.5);
+      #ifdef ROC_SKIN
+        // Light travels a few millimetres under the skin, red the furthest: a soft, warm edge to the shadow.
+        vec3 reach=vec3(.36,.14,.07), soft=max(vec3(0.),(vec3(nl)+reach)/(1.+reach))-max(0.,nl);
+        outgoingLight+=diffuseColor.rgb*rocSunLit*.3183*max(soft,vec3(0.))*.6;
+      #endif
     #endif
   #endif
   #ifdef USE_FOG
@@ -114,6 +141,8 @@ const atmosphere = `
     #ifdef ROC_CHEAP
       horizon=sRGBTransferEOTF(vec4(horizon,1.)).rgb;
     #endif
+    float toward=max(0.,dot((rocPos-cameraPosition)/max(rocFar,.001),rocSunDir));
+    horizon+=rocSunGlow*(pow(toward,8.)*.18+pow(toward,64.)*.35);
     outgoingLight=mix(outgoingLight,horizon,max(scatter,fade));
   #endif
 `;
@@ -122,12 +151,15 @@ export function coat(m,kind,low) {
   if (!m?.isMeshStandardMaterial || coated.has(m) || m.wireframe) return;
   coated.add(m);
   if (m.userData.clean) kind='clean'; // vehicles carry their own grime: only the haze is added
+  if (m.userData.person) kind='person'; // people move too: street grime is laid out in the world and would slide over them
+  const skin=m.userData.person==='skin';
   const prev=m.onBeforeCompile, key=m.customProgramCacheKey();
   m.onBeforeCompile=function(s,r){
     prev.call(this,s,r);
     // A material cloned after coating keeps this hook and is coated again: layer once ('rocHash' already defined).
     if(!s.fragmentShader.includes('#include <roughnessmap_fragment>')||s.fragmentShader.includes('float rocHash('))return;
-    Object.assign(s.uniforms,{rocSky:{value:FX.skyTop},rocWear:wear,rocRain:WET,rocFrost:SNOW,rocAir:air});
+    Object.assign(s.uniforms,{rocSky:{value:FX.skyTop},rocWear:wear,rocRain:WET,rocFrost:SNOW,rocAir:air,rocSunDir:sunlight.dir,rocSunGlow:sunlight.glow});
+    const moving=kind==='clean'||kind==='person';
     const wall=kind==='masonry';
     const leaf=kind==='leaf';
     if(leaf) s.vertexShader='varying float rocTree;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -138,14 +170,15 @@ export function coat(m,kind,low) {
     `);
     if(wall) s.vertexShader='attribute vec2 rocEdge; varying vec2 rocEdges;\n'+
       s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nrocEdges=rocEdge;');
-    s.fragmentShader='#define ROC_'+kind.toUpperCase()+'\n'+(low?'#define ROC_CHEAP\n':'')+
+    s.fragmentShader='#define ROC_'+kind.toUpperCase()+'\n'+(skin?'#define ROC_SKIN\n':'')+(low?'#define ROC_CHEAP\n':'')+
       (leaf?'varying float rocTree;\n':'')+(wall?'varying vec2 rocEdges;\n':'')+common+'\n'+s.fragmentShader
-      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n'+(kind==='clean'?bare:layer))
-      .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+(kind==='clean'?'':microNormal))
+      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n'+(moving?bare:layer))
+      .replace('#include <lights_fragment_begin>','#include <lights_fragment_begin>\n'+(kind==='person'?'vec3 rocSunLit=directLight.color;\n':''))
+      .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+(moving?'':microNormal))
       .replace('#include <opaque_fragment>',atmosphere+'\n#include <opaque_fragment>')
       .replace('#include <fog_fragment>','');
   };
-  m.customProgramCacheKey=()=>key+'|atmosphere-1:'+kind+':'+low;
+  m.customProgramCacheKey=()=>key+'|atmosphere-2:'+kind+(skin?'-skin':'')+':'+low;
   m.needsUpdate=true;
 }
 

@@ -2,11 +2,15 @@
 
 Read this, then `CITY_MASTER_PLAN.md`, then the top task in `CITY_BUILD_QUEUE.json`.
 
-## State on December 23, 2026
+## State on December 24, 2026
 
 Families, forms, registry, City Development page and test tools are on `main`. They have only run on synthetic maps. The next step needs the real one.
 
+Added December 24: light shafts, sun-aware haze, backlit leaves, skin and rim light, shallow-water ripples (`docs/LIGHT_AND_AIR.md`).
+
 ## Do first, on the owner's computer
+
+0. Measure the light shafts: `bench` on Auto, then again after `roc3d.effects({shafts: false})` in the console. Look at High Falls and the river at noon and at dusk.
 
 1. Studio, Update and restart. Open `/city`, press **Build registry**. Copy the counts, district percentages and most common problems into `CITY_PROGRESS.md`.
 2. Shoot the real cameras: `node tools/roc_regress.js run after-families --only liberty-pole-plaza,liberty-pole-plaza-overview,sibley-main,sibley-east,zone1-skyline,street-kit-props`. For the "before", check out 4018cfa in a second folder with `ROC_WORLD_ROOT` pointing at the same data. Open every picture.

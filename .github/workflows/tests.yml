@@ -58,6 +58,7 @@ jobs:
       - run: node tests/test_cars.mjs
       - run: node tests/test_civic.mjs
       - run: node tests/test_families.mjs
+      - run: node --test tests/test_light.mjs
       - run: node --check city.js
       - run: node tests/test_browser_panel.js
       - run: node tests/test_studio_update.js

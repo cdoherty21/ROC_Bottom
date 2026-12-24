@@ -31,8 +31,8 @@ export const CONNOR = {name: 'Connor', hoodie: 0x2f6f5e, jeans: 0x33455e, skin: 
 
 // Build a jointed human. Forward is local -z, right is +x, up is +y (the root is turned to face the heading).
 export function makeHuman(look = CONNOR, {shadows = true, detail = true} = {}) {
-  const mat = (c, r = .85) => new THREE.MeshStandardMaterial({color: c, roughness: r});
-  const top = mat(look.hoodie), legs = mat(look.jeans), skin = mat(look.skin, .7), hair = mat(look.hair, .95), shoe = mat(look.shoe, .6), sole = mat(look.sole, .8);
+  const mat = (c, r = .85, part = 'cloth') => { const m = new THREE.MeshStandardMaterial({color: c, roughness: r}); m.userData.person = part; return m; };
+  const top = mat(look.hoodie), legs = mat(look.jeans), skin = mat(look.skin, .7, 'skin'), hair = mat(look.hair, .95), shoe = mat(look.shoe, .6), sole = mat(look.sole, .8);
   const G = (parent, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
   const M = (parent, geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = shadows; parent.add(o); return o; };
   const seg = (parent, len, r0, r1, m) => { const g = new THREE.CylinderGeometry(r1, r0, len, 10); g.translate(0, -len / 2, 0); M(parent, g, m); const j = new THREE.SphereGeometry(Math.max(r0, r1) * 1.02, 10, 8); M(parent, j, m); };

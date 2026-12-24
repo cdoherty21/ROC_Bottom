@@ -39,6 +39,10 @@ The "after" column was taken before shop rooms were put back into strip malls; p
 
 Loaded textures rose from about 100 to about 135 on Auto and from 49 to 57 on Low, from the new facade looks. On Auto that is the main new cost to watch on the UHD 620.
 
+## Light and air, December 24, 2026
+
+Light shafts add two full-screen steps on Auto and Workstation (the first at a quarter of the width and height, 10 samples a pixel on Auto) and a copy of the scene depth. They add no draw calls to the scene. **The cost in milliseconds is not known: no real graphics card was available.** Auto drops them first when the frame rate falls below 20.
+
 ## Registry
 
 120,251 synthetic buildings: build 9.5 s, dashboard summary 0.9 s, one map window under 0.01 s (2-core cloud container).

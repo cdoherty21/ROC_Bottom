@@ -2,6 +2,21 @@
 
 What is true today. Counts for the real city need one run of the registry on the owner's computer; none are guessed here.
 
+## December 24, 2026, session 2
+
+Light and air, from the owner's video of twelve rendering techniques. Eight were already in the game; the gaps were filled. See `docs/LIGHT_AND_AIR.md`. Checked in the real game code on the synthetic proving ground, not in Rochester.
+
+| Item | State |
+| --- | --- |
+| Light shafts and haze that glows toward the sun | In the game. Shafts not on Low |
+| Leaves lit from behind | Stronger, all presets with 3D leaves |
+| Skin and rim light on people | In the game, also on Low |
+| Street grime sliding over walking people | Fixed |
+| River reflecting a fixed daytime sky at dusk | Fixed: it takes the weather's sky colours |
+| Ripples of light in shallow water | In the game |
+| River mirroring the buildings beside it | Not done, in the queue |
+| Frame rate cost of the shafts | Not measured on a real graphics card |
+
 ## December 23, 2026, session 1
 
 Done in a cloud session without the real map (its data servers were blocked and the owner's computer was not connected). Everything visual was checked in the real game code on the synthetic proving ground, not in Rochester.

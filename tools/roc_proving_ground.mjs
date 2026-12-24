@@ -70,6 +70,16 @@ for (const [side, list] of Object.entries(ROW)) {
   }
 }
 
+// ---- Trees and a pond in the empty field south of Test Street: for leaves lit from behind, light shafts and shallow water. Invented.
+const TREES = [];
+for (let i = 0; i < 9; i++) TREES.push([-742 + i * 13 + (i % 3) * 1.7, 84 + (i % 2) * 6, 10 + (i * 7) % 5, 3.4 + (i % 3) * .5]);
+const POND = {x: -655, y: 42, rx: 46, ry: 24, level: BASE - .1, deep: 2.2, shelf: 16};
+// Depth below the surface: a gentle beach from the shore over `shelf` metres, then level.
+function pondDepth(x, y) {
+  const q = Math.hypot((x - POND.x) / POND.rx, (y - POND.y) / POND.ry), inside = (1 - q) * Math.min(POND.rx, POND.ry);
+  return inside <= 0 ? 0 : Math.max(.06, POND.deep * Math.min(1, inside / POND.shelf) ** 1.5);
+}
+
 // ---- Chunks -------------------------------------------------------------------------------------------------------------
 const ids = new Set(), key = (i, j) => `${SIZE}:${i}:${j}`;
 for (const [cx, cy, r] of [[-700, 330, 3], [-1940, 900, 2]])
@@ -96,7 +106,14 @@ const chunk = id => { const c = cellOf(id);
 function detail(id) {
   const c = cellOf(id), grid = 2, n = SIZE / grid + 1, cm = new Int16Array(n * n).fill(BASE * 100);
   const heights = Object.fromEntries(membership(id).filter(f => f.kind === 'building' && f.test_height).map(f => [f.id, [f.test_height, BASE]]));
-  return {origin: [c[0], c[1]], grid, n, terrain_cm: Buffer.from(cm.buffer).toString('base64'), heights, trees: []};
+  const b64 = a => Buffer.from(a.buffer).toString('base64'), out = {origin: [c[0], c[1]], grid, n, terrain_cm: b64(cm), heights, trees: TREES.filter(([x, y]) => x >= c[0] && x < c[2] && y >= c[1] && y < c[3])};
+  if (meets(c, [POND.x - POND.rx, POND.y - POND.ry, POND.x + POND.rx, POND.y + POND.ry])) {
+    const level = new Int16Array(n * n).fill(-32768), bed = new Int16Array(n * n).fill(-32768), flow = new Int8Array(n * n * 2), foam = new Uint8Array(n * n), steep = new Uint8Array(n * n);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const d = pondDepth(c[0] + i * grid, c[1] + j * grid), k = j * n + i;
+      if (d) { level[k] = Math.round(POND.level * 100); bed[k] = Math.round((POND.level - d) * 100); flow[2 * k] = 2; } }
+    out.hydro = {origin: out.origin, grid, n, water: {level_cm: b64(level), bed_cm: b64(bed), flow: b64(flow), foam: b64(foam), steep: b64(steep)}, falls: [], plunges: [], bridges: []};
+  }
+  return out;
 }
 export const world = () => ({id: SNAP, size: SIZE, spawn: SPAWN, chunks: [...ids].map(id => { const [, x, y] = id.split(':').map(Number); return {id, x, y, count: membership(id).length}; })});
 

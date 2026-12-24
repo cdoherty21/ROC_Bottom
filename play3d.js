@@ -1,6 +1,7 @@
 import {verticalFov} from '/optics.mjs';
 import {lens,grain} from '/lens.js';
-import {coat,air,coatScene,wear} from '/surface.js';
+import {coat,air,coatScene,wear,setSunlight} from '/surface.js';
+import {ShaftPass} from '/shafts.js';
 import {interiors} from '/interiors.js';
 // ROC Bottom 3D street test: streamed county chunks + downtown LiDAR/aerial detail, third-person character.
 // World coordinates are metres east (x) / north (y) of the ROC origin; Three.js uses x east, y up, z south.
@@ -62,6 +63,7 @@ const NEWS = [
 
 const canvas = $('view');
 const profileName = qs.get('profile') || 'Laptop';
+const HOLD = qs.get('hold') === '1'; // pictures only (tools/roc_regress.js run): keep every effect on however slow this machine is
 // Quality: Auto (default; adapts resolution to the measured frame rate) or Low (no real-time shadows, smaller
 // view, fewer tree cards, no antialiasing). Saved in this browser; O switches it in game.
 const QUALITY_KEY = 'roc.quality.v1';
@@ -151,14 +153,17 @@ sun.shadow.bias = -.000085; sun.shadow.normalBias = .042; sun.shadow.radius = 1.
 scene.add(sun, sun.target);
 
 // Keep radiance linear through bloom and the optical pass. Transform once.
-let composer=null, bloom=null, ao=null, optics=null, streetMM=38;
+let composer=null, bloom=null, ao=null, optics=null, shafts=null, streetMM=38;
 function setupPost() {
   if (LOW || composer) return;
   const w = canvas.clientWidth || 1280, h = canvas.clientHeight || 720;
   // MSAA inside the post chain (the canvas's own antialiasing is bypassed by the composer): smooth
   // geometry edges, and with alpha-to-coverage, soft leaf edges instead of stair-stepped cut-outs.
   const pr = renderer.getPixelRatio(), rt = new THREE.WebGLRenderTarget(w * pr, h * pr, {type: THREE.HalfFloatType, samples: QUALITY.msaa || 0});
+  rt.depthTexture = new THREE.DepthTexture(w * pr, h * pr); // read by the light shafts; leaves and railings are in it
   composer = new EffectComposer(renderer, rt); composer.addPass(new RenderPass(scene, camera));
+  shafts = new ShaftPass({sun, sunDir: SUN_DIR, camera, extinction: air, blocked: () => !!scene.userData.under, range: QUALITY.shadowSpan * .8, steps: profileName === 'Workstation' ? 20 : 10});
+  composer.addPass(shafts);
   // Ambient occlusion: contact shadows where walls meet pavement, under sills and cornices, around
   // lamp bases and tree trunks. This is what makes geometry look grounded instead of pasted on.
   try {
@@ -188,6 +193,10 @@ function setupPost() {
 let REFLECT_ON = true;
 function present() {
   coatScene(scene,LOW);
+  const su = sky.material.uniforms, metered = probe.userData.meter;
+  setSunlight(SUN_DIR, sun.color, {night: NIGHT.value, cover: su.cover.value});
+  Water.SUNNY.value = metered ? (1 - NIGHT.value) * metered.direct * Math.max(0, SUN_DIR.y) / Math.max(1e-6, metered.direct * Math.max(0, SUN_DIR.y) + metered.sky) : 0;
+  shafts?.prepare();
   if (optics) {
     const u=optics.uniforms;
     u.hasDepth.value=ao.enabled;
@@ -2449,11 +2458,12 @@ function loop(now) {
     const built = [...chunks.values()].filter(c => c.group);
     const measuredFps = fpsFrames/Math.max(fpsTime,.001);
     frameStats.push(measuredFps);
-    if(!LOW&&profileName==='Laptop'&&now-qualitySince>3000&&built.length>=Math.min(9,QUALITY.max_chunks)){
-      // When slow, give up effects first (ambient occlusion, then the puddle mirror), resolution last and
+    if(!LOW&&!HOLD&&profileName==='Laptop'&&now-qualitySince>3000&&built.length>=Math.min(9,QUALITY.max_chunks)){
+      // When slow, give up effects first (light shafts, ambient occlusion, then the puddle mirror), resolution last and
       // never below 0.85: a low render scale is what makes the whole picture look blocky.
       const cap=Math.min(devicePixelRatio||1,QUALITY.pixelRatio), slow=measuredFps<20, quick=measuredFps>34;
-      if(slow&&ao?.enabled){ao.enabled=false;qualitySince=now;}
+      if(slow&&shafts?.wanted&&shafts.enabled){shafts.wanted=false;qualitySince=now;}
+      else if(slow&&ao?.enabled){ao.enabled=false;qualitySince=now;}
       else if(slow&&REFLECT_ON){REFLECT_ON=false;qualitySince=now;}
       else if(slow&&composer&&composer.renderTarget1.samples>2){for(const t of [composer.renderTarget1,composer.renderTarget2]){t.samples=2;t.dispose();}qualitySince=now;}
       else{
@@ -2461,6 +2471,7 @@ function loop(now) {
         if(Math.abs(next-currentPixelRatio)>.001){currentPixelRatio=next;renderer.setPixelRatio(next);resize();present();qualitySince=now;} // redraw at once: resizing clears the canvas
         else if(quick&&currentPixelRatio>=cap-.001&&!REFLECT_ON){REFLECT_ON=true;qualitySince=now;}
         else if(quick&&currentPixelRatio>=cap-.001&&ao&&!ao.enabled&&measuredFps>40){ao.enabled=true;qualitySince=now;}
+        else if(quick&&currentPixelRatio>=cap-.001&&shafts&&!shafts.wanted&&measuredFps>45){shafts.wanted=true;qualitySince=now;}
       }
     }
     if (now - perfAt > 15000) { perfAt = now; recordPerf(measuredFps); }
@@ -3034,7 +3045,8 @@ function setView(v) {
   viewOverride = v ? {h: 2.5, pitch: 0, ...v} : null;
   camera.fov = v?.fov || 60; camera.updateProjectionMatrix(); hero.root.visible = !v;
   if (v) { me.x = v.x; me.y = v.y; }
+  if (v?.hero) { [me.x, me.y] = v.hero; me.z = groundAt(me.x, me.y); hero.root.visible = true; } // pictures with the player in them
 }
-window.roc3d = {kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
+window.roc3d = {kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; return {ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
 start().catch(e => { $('loading').innerHTML = '<h2>3D view failed to start</h2><p>' + String(e.message || e) + '</p>'; console.error(e); });
 

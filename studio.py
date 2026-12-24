@@ -97,6 +97,7 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/optics.mjs":("optics.mjs","application/javascript; charset=utf-8"),
           "/lens.js":("lens.js","application/javascript; charset=utf-8"),
           "/surface.js":("surface.js","application/javascript; charset=utf-8"),
+          "/shafts.js":("shafts.js","application/javascript; charset=utf-8"),
           "/facade_layout.mjs":("facade_layout.mjs","application/javascript; charset=utf-8"),
           "/facade_fx.js":("facade_fx.js","application/javascript; charset=utf-8"),
           "/gameplay.js":("gameplay.js","application/javascript; charset=utf-8"),

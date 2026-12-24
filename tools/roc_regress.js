@@ -15,18 +15,18 @@ const [cmd, A, B] = process.argv.slice(2), opt = (k, d) => { const i = process.a
 const {chromium} = require('playwright');
 const launch = () => chromium.launch({args: process.env.ROC_GPU ? [] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']});
 
-async function open(quality) {
+async function open(quality, hold = '') {
   const browser = await launch(), page = await (await browser.newContext({viewport: {width: 1120, height: 630}, deviceScaleFactor: 1})).newPage(), errors = [];
   page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); if (/could not plan|form failed/i.test(m.text())) errors.push(m.text()); });
   await page.addInitScript(() => { localStorage.setItem('roc.settings.v1', JSON.stringify({season: 'fall', weather: 'sun', time: 'day', clock: 'frozen', look: 2, radio: false, hints: false, volume: 0})); localStorage.setItem('roc.missions.v1', '{"seenIntro":true}');
     for (const k of ['skipArea.city', 'skipArea.fairport', 'skipRelief', 'skipDefects']) localStorage.setItem('roc.' + k, '1'); });
-  await page.goto(`${BASE}/play/latest?start=0&fresh&quality=${quality}`, {timeout: 120000}); await page.waitForFunction(() => window.roc3d?.me?.ready, null, {timeout: 300000});
+  await page.goto(`${BASE}/play/latest?start=0&fresh&quality=${quality}${hold}`, {timeout: 120000}); await page.waitForFunction(() => window.roc3d?.me?.ready, null, {timeout: 300000});
   await page.addStyleTag({content: '#minimap,#gs-loc,#ow-vitals,#ow-status,#toast,.toast,#news,#where,#stats,#hud,#help,#nav,#ow-ringo-btn,#build,#prompt,#target,#card{display:none!important}'});
   return {browser, page, errors};
 }
 async function visit(page, v) {
   await page.evaluate(async v => { // the frozen clock does not repaint the sky by itself
-    const {skyAt} = await import('/world_sim.js'); roc3d.weather()?.setSky(skyAt(v.hour ?? 13)); const R = roc3d; R.clock().hour = v.hour ?? 13; R.clock().running = false; R.setView({x: v.x, y: v.y, h: v.h, yaw: v.yaw * Math.PI / 180, pitch: (v.pitch || 0) * Math.PI / 180, fov: v.fov || 60}); }, v);
+    const {skyAt} = await import('/world_sim.js'); roc3d.weather()?.setSky(skyAt(v.hour ?? 13)); const R = roc3d; R.clock().hour = v.hour ?? 13; R.clock().running = false; R.setView({x: v.x, y: v.y, h: v.h, yaw: v.yaw * Math.PI / 180, pitch: (v.pitch || 0) * Math.PI / 180, fov: v.fov || 60, hero: v.hero}); }, v);
   let last = '', same = 0; // loaded = every wanted chunk built and nothing new for 3 s
   for (let t = 0; t < 90 && (same < 3 || t < 4); t++) {
     await page.waitForTimeout(1000);
@@ -40,7 +40,7 @@ const wanted = () => { const only = opt('only'); return Object.entries(views).fi
 const machine = page => page.evaluate(() => { const g = roc3d.renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unknown'; });
 
 async function run(label) {
-  const quality = opt('quality', 'auto'), dir = path.join(OUT, label), {browser, page, errors} = await open(quality), report = {label, quality, server: BASE, taken: new Date().toISOString(), renderer: await machine(page), views: {}}; fs.mkdirSync(dir, {recursive: true});
+  const quality = opt('quality', 'auto'), dir = path.join(OUT, label), {browser, page, errors} = await open(quality, '&hold=1'), report = {label, quality, server: BASE, taken: new Date().toISOString(), renderer: await machine(page), views: {}}; fs.mkdirSync(dir, {recursive: true});
   for (const [name, v] of wanted()) {
     await visit(page, v); await page.waitForTimeout(1200); await page.screenshot({path: path.join(dir, name + '.png'), timeout: 240000});
     report.views[name] = await cost(page); console.log(name.padEnd(26), JSON.stringify(report.views[name])); report.errors = [...new Set(errors)]; fs.writeFileSync(path.join(dir, 'report.json'), JSON.stringify(report, null, 1));

@@ -24,6 +24,10 @@ Owner rule: imperfections must be **found in real life**, never random. Read [do
   - Positions carry the capture's GPS error (1–3 m). Potholes and facades are not detected yet.
   - Tests: `tests/test_defects.py`, `node tests/test_defects.mjs`. Validate on real photos with `ROC_KEEP_PHOTOS=1` and project lines back into them; a passing test is not a visual check.
 
+## Light and air (December 24, 2026)
+
+Read [docs/LIGHT_AND_AIR.md](docs/LIGHT_AND_AIR.md): light shafts (`shafts.js`), haze that glows toward the sun, light through leaves and skin, rim light on people, ripples of light in shallow water. New character materials need `material.userData.person`. Tests: `node --test tests/test_light.mjs`.
+
 ## Road surface (December 23, 2026)
 
 Read "Road surface" in [docs/STREET_RELIEF.md](docs/STREET_RELIEF.md).

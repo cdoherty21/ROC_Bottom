@@ -44,7 +44,7 @@ export function makeSkinned(look, {height = 1.78, shadows = true} = {}) {
     if (!o.isSkinnedMesh) return;
     o.castShadow = shadows; o.receiveShadow = true; o.frustumCulled = false;
     o.geometry = o.geometry.clone(); paint(o, colors);
-    o.material = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .78, metalness: 0});
+    o.material = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .78, metalness: 0}); o.material.userData.person = 'cloth';
   });
   model.rotation.y = Math.PI; // glTF faces +z; the game's characters face local -z
   const root = new THREE.Group(); root.add(model); root.scale.setScalar(height / MODEL_HEIGHT);
@@ -136,8 +136,9 @@ function refLum(tex, geometry, mode) {
   return n ? sum / n : .2;
 }
 // A recoloured copy of a textured material: the texture keeps its shading, the hue comes from `color`.
-function tinted(src, color, mode, ref) {
+function tinted(src, color, mode, ref, part = 'cloth') {
   const m = new THREE.MeshStandardMaterial({map: src.map, normalMap: src.normalMap || null, roughness: .82, metalness: 0, side: src.side});
+  m.userData.person = part; // surface.js: skin, cloth and hair catch the sun differently
   const u = {rocTint: {value: new THREE.Color(color)}, rocRef: {value: Math.max(ref, 1e-3)}, rocMode: {value: mode}};
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
@@ -173,12 +174,12 @@ function composePerson(look, {height, shadows}) {
   const skinPart = s.parts.find(p => p.role === 'skin');
   if (own) {
     const d = dress(model, bones, s.wardrobe, look, rebind, shadows);
-    model.add(rebind({...s.bodySrc, geometry: d.body}, bones, tinted(skinPart.material, look.skin, 0, skinPart.ref), shadows));
+    model.add(rebind({...s.bodySrc, geometry: d.body}, bones, tinted(skinPart.material, look.skin, 0, skinPart.ref, 'skin'), shadows));
   }
-  for (const p of s.parts) if (!(own && p.role === 'skin')) model.add(rebind(p, bones, p.role === 'skin' ? tinted(p.material, look.skin, 0, p.ref) : p.role === 'brows' ? tinted(p.material, look.hair, 0, p.ref) : p.material, shadows && p.role === 'skin'));
+  for (const p of s.parts) if (!(own && p.role === 'skin')) model.add(rebind(p, bones, p.role === 'skin' ? tinted(p.material, look.skin, 0, p.ref, 'skin') : p.role === 'brows' ? tinted(p.material, look.hair, 0, p.ref, 'hair') : p.material, shadows && p.role === 'skin'));
   const styles = look.female ? HAIR.female : HAIR.male;
   const style = own && look.outfit?.hat ? (look.female ? 'Hair_BuzzedFemale' : 'Hair_Buzzed') : people.hair[look.hairStyle] ? look.hairStyle : styles[0];
-  const hairMat = new THREE.MeshStandardMaterial({color: look.hair, roughness: .62, metalness: 0, side: THREE.DoubleSide});
+  const hairMat = new THREE.MeshStandardMaterial({color: look.hair, roughness: .62, metalness: 0, side: THREE.DoubleSide}); hairMat.userData.person = 'hair';
   for (const h of [style, ...(look.beard && !look.female ? ['Hair_Beard'] : [])]) for (const p of people.hair[h] || []) model.add(rebind(p, bones, hairMat, shadows));
   model.rotation.y = Math.PI; // glTF faces +z; the game's characters face local -z
   const root = new THREE.Group(); root.add(model); root.scale.setScalar(height / s.height);

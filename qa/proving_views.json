@@ -288,6 +288,122 @@
     1120,
     630
    ]
+  },
+  "pg-sun-trees": {
+   "note": "Trees between the camera and a low sun: leaves lit from behind, light shafts",
+   "x": -664,
+   "y": 95,
+   "h": 1.7,
+   "yaw": 112,
+   "pitch": 9,
+   "fov": 62,
+   "hour": 17.9,
+   "weather": "sun",
+   "season": "fall",
+   "time": "day",
+   "quality": "auto",
+   "resolution": [
+    1120,
+    630
+   ]
+  },
+  "pg-sun-street": {
+   "note": "Test Street toward the low sun: shafts between buildings, haze brighter near the sun",
+   "x": -700,
+   "y": 160,
+   "h": 1.7,
+   "yaw": 100,
+   "pitch": 6,
+   "fov": 62,
+   "hour": 17.5,
+   "weather": "sun",
+   "season": "fall",
+   "time": "day",
+   "quality": "auto",
+   "resolution": [
+    1120,
+    630
+   ]
+  },
+  "pg-pond-day": {
+   "note": "Pond edge at noon: light ripples in the shallows",
+   "x": -655,
+   "y": 20.5,
+   "h": 1.6,
+   "yaw": -8,
+   "pitch": -24,
+   "fov": 62,
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "time": "day",
+   "quality": "auto",
+   "resolution": [
+    1120,
+    630
+   ]
+  },
+  "pg-pond-dusk": {
+   "note": "Pond at dusk: the water must take the sky colour",
+   "x": -600,
+   "y": 20,
+   "h": 1.7,
+   "yaw": 60,
+   "pitch": -6,
+   "fov": 62,
+   "hour": 19,
+   "weather": "sun",
+   "season": "fall",
+   "time": "day",
+   "quality": "auto",
+   "resolution": [
+    1120,
+    630
+   ]
+  },
+  "pg-hero-backlit": {
+   "note": "Connor between the camera and a low sun: rim light and soft shadow edge on skin",
+   "x": -615,
+   "y": 100,
+   "h": 1.5,
+   "yaw": 118,
+   "pitch": 2,
+   "fov": 30,
+   "hour": 17.9,
+   "weather": "sun",
+   "season": "fall",
+   "time": "day",
+   "quality": "auto",
+   "resolution": [
+    1120,
+    630
+   ],
+   "hero": [
+    -619.6,
+    97.6
+   ]
+  },
+  "pg-hero-side": {
+   "note": "Connor side-lit, close: skin and cloth without sliding street grime",
+   "x": -618.2,
+   "y": 101.6,
+   "h": 1.5,
+   "yaw": 160,
+   "pitch": 2,
+   "fov": 26,
+   "hour": 16.8,
+   "weather": "sun",
+   "season": "fall",
+   "time": "day",
+   "quality": "auto",
+   "resolution": [
+    1120,
+    630
+   ],
+   "hero": [
+    -619.6,
+    97.6
+   ]
   }
  }
 }

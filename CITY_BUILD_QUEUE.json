@@ -1,7 +1,7 @@
 {
  "version": 1,
  "_note": "Work order for the whole city. District circles are approximate and only used to count progress; they are not neighborhood boundaries. Districts without a circle are not counted yet. Status is what is true today.",
- "updated": "2026-12-23",
+ "updated": "2026-12-24",
  "districts": [
   {
    "id": "downtown-core",
@@ -356,6 +356,20 @@
    "what": "I-490, I-590, NY-390 and Inner Loop decks and ramps as connected 3D roads.",
    "needs": "real data",
    "priority": 4,
+   "status": "open"
+  },
+  {
+   "id": "river-mirror",
+   "what": "Mirror the banks and bridges in calm river water with the pass that wet_reflect.js uses for streets, at the river level when the player is beside it.",
+   "needs": "code",
+   "priority": 3,
+   "status": "open"
+  },
+  {
+   "id": "shafts-cost",
+   "what": "Measure the light shafts on the UHD 620 and set the sample count or drop rule from the result.",
+   "needs": "owner's computer",
+   "priority": 1,
    "status": "open"
   }
  ]

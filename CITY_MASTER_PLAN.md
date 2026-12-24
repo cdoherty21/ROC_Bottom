@@ -2,6 +2,8 @@
 
 Owner goal (December 23, 2026): drive and walk anywhere in Rochester and know where you are without a map. Then all of Monroe County.
 
+Light, haze and water shading: `docs/LIGHT_AND_AIR.md`.
+
 ## How a building gets its look
 
 1. **Evidence first.** RealityScan model, landmark model or kit, hand-matched look, reviewed wall photo, mapped paint or material. Each of these wins over everything below.

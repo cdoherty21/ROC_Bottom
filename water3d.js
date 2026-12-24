@@ -6,6 +6,7 @@
 // (strong enough on falling water to carry you over High Falls), walkable bridge decks with
 // railings. Bridge looks keyed in world_water.BRIDGE_LOOKS are approximations from photos.
 import * as THREE from '/vendor/three.module.min.js';
+import {FX} from '/facade_fx.js';
 
 const NONE = -32768;
 const V = (x, y, h) => [x, h, -y];
@@ -69,8 +70,11 @@ function foamNoise(size = 256) {
   return t;
 }
 
-const uniforms = {uTime: {value: 0}, uRipples: {value: null}, uFoamTex: {value: null}};
+// uSun: how much of the daylight is direct sun (0 under cloud or at night), set by play3d.js. Sky colours are the weather's own.
+export const SUNNY = {value: 0};
+const uniforms = {uTime: {value: 0}, uRipples: {value: null}, uFoamTex: {value: null}, uSun: SUNNY, uSkyTop: {value: FX.skyTop}, uSkyLow: {value: FX.skyHorizon}};
 export const WATER = new THREE.MeshStandardMaterial({color: 0x4f5a3c, roughness: .08, metalness: 0, transparent: true, envMapIntensity: 1.1, side: THREE.DoubleSide});
+WATER.userData.clean = true; // surface.js: haze only, no street grime on moving water
 WATER.onBeforeCompile = shader => {
   Object.assign(shader.uniforms, uniforms);
   shader.vertexShader = shader.vertexShader
@@ -82,7 +86,7 @@ WATER.onBeforeCompile = shader => {
       vWPos = (modelMatrix * vec4(position, 1.0)).xyz; vWNormal = normalize(mat3(modelMatrix) * normal);`);
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', `#include <common>
-      uniform float uTime; uniform sampler2D uRipples; uniform sampler2D uFoamTex;
+      uniform float uTime, uSun; uniform vec3 uSkyTop, uSkyLow; uniform sampler2D uRipples; uniform sampler2D uFoamTex;
       varying vec2 vFlow; varying float vFoam; varying float vSteep; varying float vDepth; varying vec3 vWPos; varying vec3 vWNormal;
       vec3 gWaterN; float gWhite;
       // Two-phase flow map: ripples advected downstream without stretching.
@@ -121,7 +125,16 @@ WATER.onBeforeCompile = shader => {
         vec3 shallow = vec3(.30, .25, .15), deep = vec3(.11, .09, .055);   // Genesee: silty tea-brown (Commons photos)
         // Falling water reads tan-brown with white streaks; churned pool water is tan-white.
         vec3 white = mix(vec3(.86, .80, .68), vec3(.95, .94, .90), smoothstep(.55, .95, churn + streak * vSteep));
-        diffuseColor.rgb = mix(mix(shallow, deep, depth), white, foam);
+        vec3 body = mix(shallow, deep, depth);
+        // Caustics: ripples focus the sun into a moving net of light on the bed. The Genesee is silty, so the net is
+        // gone below about half a metre; this is an estimate from the river's colour, not a measured clarity.
+        float clear = exp(-vDepth / .38) * smoothstep(.02, .1, vDepth) * uSun * (1. - foam);
+        if (clear > .01) {
+          vec2 a = flowNormal(p, vFlow * .5, 4.3).xy, b = flowNormal(p.yx + 5.7, vFlow.yx * .5, 3.1).xy;
+          float net = 1. - smoothstep(0., .34, abs(a.x + b.y)), fine = 1. - smoothstep(0., .3, abs(a.y - b.x));
+          body *= 1. + clear * (.42 * net * net + .8 * fine * net + .22 * fine - .16);
+        }
+        diffuseColor.rgb = mix(body, white, foam);
         gWhite = foam;
         diffuseColor.a = mix(mix(.72, .96, depth), 1., foam) * smoothstep(0., .12, vDepth + vSteep);
       }`)
@@ -134,13 +147,13 @@ WATER.onBeforeCompile = shader => {
         vec3 V = normalize(cameraPosition - vWPos);
         vec3 R = reflect(-V, gWaterN);
         float fr = .02 + .98 * pow(1. - clamp(dot(gWaterN, V), 0., 1.), 5.);
-        vec3 sky = mix(vec3(.62, .69, .74), vec3(.32, .47, .70), clamp(R.y * 1.6, 0., 1.));
-        sky = mix(vec3(.16, .19, .12), sky, smoothstep(.02, .22, R.y)); // low angles reflect the wooded gorge walls
+        vec3 sky = mix(uSkyLow, uSkyTop, clamp(R.y * 1.6, 0., 1.));
+        sky = mix(vec3(.25, .27, .16) * dot(uSkyLow, vec3(.2126, .7152, .0722)), sky, smoothstep(.02, .22, R.y)); // low angles reflect the wooded gorge walls
         outgoingLight = mix(outgoingLight, sky, fr * (1. - gWhite) * .7);
       }
       #include <opaque_fragment>`);
 };
-WATER.customProgramCacheKey = () => 'roc-water-v4';
+WATER.customProgramCacheKey = () => 'roc-water-v5';
 
 // ---------------------------------------------------------------------------
 // Water surface mesh for one chunk: wet nodes at their level; dry nodes next to water at the
