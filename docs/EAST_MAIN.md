@@ -26,3 +26,18 @@ The design retains the older retail frontage where demolition began at
 | 508444507 | [Hotel](https://nydailyrecord.com/2025/07/07/downtown-rochester-hotel-facing-foreclosure/) limestone-colored piers and dark window strips |
 
 Run `node tests/test_kit.mjs` and `node tools/roc_kit_glb.mjs --east-main` with Studio massing available.
+
+## Street-level details
+
+The near model adds decorative doors, projecting trim, metal kick plates,
+paired handles and individual panes with small angle changes. When the
+game has an HDR environment, its existing glass shader reflects that map.
+Colors and partly lowered blinds use a stable seed per frontage. Under-sill
+shading is baked into vertex colors for GLB and includes runoff coordinates
+for the in-game weather shader. The far model omits lettering and hardware.
+
+Shop names, door positions and awnings are artistic interpretations.
+These doors do not create interactive interiors or move gameplay triggers.
+For visual review, inspect 130 East Main head-on to check the central pier
+clears the door leaves. Check glass at grazing angles along the sidewalk,
+and check signs on both sides of the street for reversed lettering.

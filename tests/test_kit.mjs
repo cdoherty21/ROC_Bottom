@@ -199,4 +199,47 @@ test('Street estimates never override explicit heights or mapped levels', () => 
   assert.equal(streetHeight('other',6),6);
 });
 
+test('Street detail is stable and lettering drops out at distance', () => {
+  const mass={base:90,tiers:[{top:116,polygons:[[sq(0,0,26)]]}]};
+  for(const id of Object.keys(MAIN_STREET)){
+    const spec=mainStreetSpec(id,mass);
+    if(!spec.tiers[0].front) continue;
+    const face=lo=>planBuilding(spec,mass,{lo}).modules['East_Main_'+spec.tiers[0].front+
+      (spec.tiers[0].front==='hotel'?'_2':'_0')];
+    const near=face(false),far=face(true);
+    assert.ok(near.parts.get('letter')?.pos.length);
+    assert.ok(!far.parts.has('letter'));
+    assert.ok(near.finish().vertices>far.finish().vertices);
+    assert.deepEqual(near.finish().ao,face(false).finish().ao);
+    assert.ok(near.parts.get('glass').ao.some(a=>a<.9));
+    assert.ok(near.finish().normal.every(Number.isFinite));
+  }
+});
+test('Runoff has sill coordinates and compact street tiers stay finite', () => {
+  for(const width of [4.2,27]) {
+    const mass={base:0,tiers:[{top:width===27?36:5.7,polygons:[[sq(0,0,width)]]}]};
+    for(const id of Object.keys(MAIN_STREET)) {
+      const spec=mainStreetSpec(id,mass);
+      const result=planBuilding(spec,mass);
+      for(const mod of Object.values(result.modules)) assert.ok(mod.finish().position.every(Number.isFinite));
+      if(id==='osm-way-230270675' && width===27)
+        assert.ok(result.modules.East_Main_granite_0.finish().kit.some((x,i)=>i%2 && x>0));
+    }
+  }
+});
+test('Granite door glazing clears the storefront pier at the center seam', () => {
+  const mass={base:0,tiers:[{top:36,polygons:[[sq(0,0,26)]]}]};
+  const spec=mainStreetSpec('osm-way-230270675',mass);
+  const face=planBuilding(spec,mass).modules.East_Main_granite_0;
+  const depth=key=>{
+    const p=face.parts.get(key).pos;
+    let d=0;
+    for(let i=0;i<p.length;i+=3){
+      if(Math.abs(p[i]-13)<.26 && p[i+2]<3) d=Math.max(d,-p[i+1]);
+    }
+    return d;
+  };
+  assert.ok(depth('trim')>.3);
+  assert.ok(depth('glass')>depth('trim'));
+});
 console.log(`kit: ${n} tests passed`);

@@ -281,6 +281,8 @@ export function mainStreetSpec(id, mass, tags = {}) {
       metal:{tex:'metal',color:'#9b9e9d',metal:.4}, dark:{tex:'metal',color:'#2a2a2a'},
       trim:{tex:'stone',color:stone?'#e1d3b6':'#bfa98a'},
       plinth:{tex:'stone',color:stone?'#c5ad8b':'#ad9980'},
+      enamel:{tex:'metal',color:'#174943',rough:.52}, wine:{tex:'metal',color:'#752d30'},
+      letter:{tex:'precast',color:'#ffedbe'}, blind:{tex:'precast',color:'#887e6e'},
       rose:{tex:'brick',color:'#c88877'}, copper:{tex:'metal',color:'#709788'},
       glass:{tex:'glass',color:glass,rough:.16,metal:.28}, frame:{tex:'metal',color:'#403a35'}},
     plinth:{w:stone?w*1.5:w,h:tiers[0].belt.at,pier:.68,pz:.11,recess:.58,head:.62,mull:2,transom:tiers[0].belt.at*.68},

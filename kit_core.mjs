@@ -644,6 +644,37 @@ export function streetEdges(ring, opposite = false) {
   return edges.filter(e=>front-e.depth < 1.5 && e.len >= 4);
 }
 
+// A compact stroke alphabet for the fictional shop signs. Local units are
+// one half-cap-height. Each pair of digits denotes one x,y coordinate.
+const SIGN_STROKES = {
+  A:'00 14 20/02 22', B:'00 04 23 12 02/12 21 20 00', C:'24 04 00 20',
+  D:'00 04 14 23 21 10 00', E:'24 04 00 20/02 22', F:'00 04 24/02 22',
+  G:'24 04 00 20 22 12', H:'00 04/20 24/02 22', I:'04 24/14 10/00 20',
+  K:'00 04/24 02 20', L:'04 00 20', M:'00 04 12 24 20', N:'00 04 20 24',
+  O:'00 04 24 20 00', P:'00 04 24 22 02', R:'00 04 24 22 02/12 20',
+  S:'24 04 02 22 20 00', T:'04 24/14 10', U:'04 00 20 24', V:'04 10 24',
+  W:'04 00 12 20 24', Y:'04 12 24/12 10', '0':'00 04 24 20 00',
+  '1':'03 14 10/00 20', '2':'04 24 22 02 00 20', '3':'04 24 20 00/02 22',
+  '4':'04 02 22/24 20', '5':'24 04 02 22 20 00', '9':'20 24 04 02 22'
+};
+
+function signLetters(g, label, center, z, depth, width, height) {
+  const scale = Math.min(height/4, width/(4*label.length-2));
+  const left = center - (2*label.length-1)*scale;
+  [...label].forEach((ch,i)=>{
+    if (ch === ' ') return;
+    for (const path of SIGN_STROKES[ch].split('/')) {
+      const points=path.split(' ');
+      for (let j=1;j<points.length;j++) {
+        const [x,y]=[...points[j-1]].map(Number), [u,v]=[...points[j]].map(Number);
+        const dx=u-x, dy=v-y, r=.17/Math.hypot(dx,dy);
+        const a=[left+scale*(4*i+x-r*dx+r*dy),-depth,z+scale*(y-2-r*dy-r*dx)];
+        g.rect('letter',a,[scale*dx*(1+2*r),0,scale*dy*(1+2*r)],[-2*r*dy*scale,0,2*r*dx*scale]);
+      }
+    }
+  });
+}
+
 // Architectural studies from street photographs. Distances are estimates in
 // metres. No photographic pixels are embedded. The back and sides retain bays.
 function streetFace(style, w, h, lo) {
@@ -651,8 +682,51 @@ function streetFace(style, w, h, lo) {
   const slab = (mat,x,X,z,Z,d=.08,back=0) => {
     if (X>x && Z>z) g.box(mat,x,X,-d,-back,z,Z,{skip:['y+']});
   };
+  // Offset the doors behind a projecting surround. Keep the existing walkable
+  // footprint and gameplay entrance coordinates independent of visual details.
+  const entry=(center,width,height,label,finish='enamel',canopy=false)=>{
+    if (lo || width<1.9 || height<2.55) return;
+    const a=center-width/2, b=center+width/2;
+    const top=Math.min(2.65,height-.6), door=Math.min(1.05,width*.41);
+    slab('dark',a,b,.02,top+.18,.35);
+    for(const side of [-1,1]) {
+      const u=center+side*door/2;
+      slab('glass',u-door/2+.05,u+door/2-.05,.18,top-.08,.365,.35);
+      slab('metal',u-door/2+.05,u+door/2-.05,.04,.19,.383,.35);
+      const handle=center+side*.14;
+      slab('letter',handle-.022,handle+.022,.82,1.37,.46,.39);
+      for(const z of [.85,1.31]) slab('metal',handle-.021,handle+.021,z,z+.03,.44,.36);
+    }
+    for(const u of [a,b-.15]) slab(finish,u,u+.15,0,top+.15,.55,.2);
+    slab(finish,a,b,top,top+.56,.56,.2);
+    signLetters(g,label,center,top+.28,.574,width*.88,.285);
+    if(canopy) {
+      slab(finish,a-.14,b+.14,top+.56,top+.69,1.2,.15);
+      slab('metal',a-.15,b+.15,top+.55,top+.59,1.22,1.19);
+    }
+  };
+  const awning=(a,b,z,label,mat)=>{
+    if (lo || b-a<1.4 || z<2.55) return;
+    const width=b-a;
+    g.rect(mat,[a,-1.12,z],[width,0,0],[0,.91,.49]);
+    slab(mat,a,b,z-.28,z,1.12,1.05);
+    slab('letter',a,b,z-.29,z-.265,1.13,1.1);
+    signLetters(g,label,(a+b)/2,z-.13,1.14,width*.85,.175);
+    for(const x of [a+.04,b-.04]) slab('frame',x-.025,x+.025,z-.02,z+.02,1.075,.14);
+  };
+  const noise=mulberry(hashStr(style));
   const grid = (x,X,z,Z,n,m,mat='glass',bars='frame',depth=.11) => {
-    slab(mat,x,X,z,Z,depth);
+    if (lo || mat!=='glass') slab(mat,x,X,z,Z,depth);
+    else {
+      // Separate panes, with shared materials. A slight change in plane angle
+      // breaks up HDR reflections across the mullions without extra draws.
+      const dx=(X-x)/n, dz=(Z-z)/m;
+      for(let i=0;i<n;i++) for(let j=0;j<m;j++) {
+        const t=.62+.38*noise(), tilt=(noise()-.5)*Math.min(.016,dx*.022);
+        g.rect(mat,[x+i*dx,-depth-tilt/2,z+j*dz],[dx,tilt,0],[0,0,dz],
+          [.69*t,.69*t,t,t]);
+      }
+    }
     const r=lo ? .045 : .033;
     for(let k=0;k<=n;k++) {
       const u=x+(X-x)*k/n;
@@ -675,7 +749,17 @@ function streetFace(style, w, h, lo) {
         const point=t=>[c+(b-a)*.5*Math.cos(t),-.036,top-radius+radius*Math.sin(t)];
         g.tri('glass',[c,-.036,top-radius],point(k*Math.PI/12),point((k+1)*Math.PI/12));
       }
-      if(!lo) slab('trim',a-.08,b+.08,low-.1,low,.24);
+      if(!lo) {
+        slab('trim',a-.08,b+.08,low-.1,low,.24);
+        // Runoff below the sill. AO also survives GLB export without shaders.
+        const drop=Math.min(.76,fh*.15), shade=.64+noise()*.19;
+        if(drop>.11) g.rect(mat,[a,-.019,low-drop],[b-a,0,0],[0,0,drop-.1],
+          [1,1,shade,shade],[[0,drop],[1,drop],[1,0],[0,0]]);
+        if(!arch && noise()<.38) {
+          const blind=(top-low)*(.18+noise()*.44);
+          slab('blind',a+.055,b-.055,top-blind,top-.045,.048,.032);
+        }
+      }
     }
     for(let i=0;i<=n;i++) {
       const c=x+i*bw, r=bw*(1-ratio)*.34;
@@ -689,6 +773,14 @@ function streetFace(style, w, h, lo) {
       slab(mat,Math.max(x,u-.24),Math.min(X,u+.24),0,z,.32);
     }
     slab(mat,x,X,z-.34,z,.41);
+    if(!lo) {
+      const bay=(X-x)/n;
+      for(let i=0;i<n;i++) {
+        const a=x+i*bay+.24,b=x+(i+1)*bay-.24;
+        slab('base',a,b,0,.37,.22);
+        slab('metal',a,b,.37,.41,.25);
+      }
+    }
   };
   const ground=Math.min(4.5,h*.32);
   switch(style) {
@@ -757,6 +849,34 @@ function streetFace(style, w, h, lo) {
       slab('metal',0,w,ground-.15,ground,1.15);
       break;
     default: throw new Error('Unknown street face '+style);
+  }
+  if (!lo && w>=6) {
+    const bay=w/6;
+    switch(style) {
+      case 'granite':
+        entry(w*.5,Math.min(4.1,w*.3),h*.16,'130 MAIN','dark',true);
+        awning(.22,bay*2-.22,3.1,'FLOUR CITY','enamel');
+        awning(4*bay+.22,w-.22,3.1,'COFFEE','enamel');
+        break;
+      case 'atrium': entry(w*.157,w*.216,ground,'ATRIUM','dark'); break;
+      case 'bronze': entry(w*.5,w*.155,ground,'150','dark'); break;
+      case 'retail':
+        entry(w*.5,bay*.94,ground,'MARKET','dark');
+        signLetters(g,'MAIN STREET MARKET',w*.5,ground+.19,.5,w*.78,.77);
+        break;
+      case 'loft': entry(w*.5,w*.31,ground,'190','enamel',true); break;
+      case 'arcade':
+        entry(w*.5,w*.25,ground,'200 EAST','dark');
+        slab('dark',w*.845,w*.995,h-1.55,h-.41,.15);
+      signLetters(g,'200',w*.92,h-.96,.17,w*.12,.73);
+        break;
+      case 'corner':
+        entry(w*.5,w*.18,ground,'DELI','enamel');
+        awning(.2,w*.27,3,'RECORDS','wine');
+        awning(w*.62,w-.2,3,'BAKERY','enamel');
+        break;
+      case 'hotel': entry(w*.5,w*.34,ground,'EAST MAIN HOTEL','dark',true); break;
+    }
   }
   return g;
 }
