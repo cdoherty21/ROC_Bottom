@@ -11,6 +11,7 @@ import {planBuilding, textureSet, ALBEDO_GAIN, KIT_DEFAULTS} from '/kit_core.mjs
 import {KIT_SPECS} from '/kit_specs.mjs';
 
 export {KIT_SPECS};
+export {MAIN_STREET, mainStreetSpec} from '/kit_specs.mjs';
 export const KIT = {built: new Map(), group: null, near: 280, stats: {buildings: 0, triangles: 0, draws: 0}};
 
 const TEX = new Map();
@@ -117,9 +118,9 @@ function level(plan, mat, castShadow) {
 }
 
 // Build one listed building (once). mass = LiDAR massing {base, tiers}; heightAt(x, y) = walkable ground.
-export function buildKit(scene, id, mass, heightAt = null) {
+export function buildKit(scene, id, mass, heightAt = null, spec = KIT_SPECS[id]) {
   if (KIT.built.has(id)) return KIT.built.get(id);
-  const spec = KIT_SPECS[id];
+
   if (!spec || !mass?.tiers?.length) return null;
   if (!KIT.group) { KIT.group = new THREE.Group(); KIT.group.name = 'landmark-kit'; KIT.group.rotation.x = -Math.PI / 2; scene.add(KIT.group); }
   let near, far;

@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import {MODULES, MeshBuilder, bayModule, plinthModule, planBuilding, textureSet, TEXTURE_KINDS, triangulate,
   ringArea, roundCorners, placement, apply, insideRing} from '../kit_core.mjs';
-import {KIT_SPECS, ZONE1} from '../kit_specs.mjs';
+import {KIT_SPECS, ZONE1, MAIN_STREET, mainStreetSpec} from '../kit_specs.mjs';
 import {toGLB, png} from '../tools/roc_kit_glb.mjs';
 
 let n = 0; const test = (name, f) => { f(); n++; console.log('ok', name); };
@@ -149,6 +149,28 @@ test('png encoder writes a valid header', () => {
 test('MeshBuilder groups are sorted by material and cover every vertex', () => {
   const g = new MeshBuilder(); g.rect('b', [0, 0, 0], [1, 0, 0], [0, 0, 1]); g.rect('a', [0, 0, 0], [1, 0, 0], [0, 0, 1]);
   const f = g.finish(); assert.deepEqual(f.groups.map(x => x.mat), ['a', 'b']); assert.equal(f.vertices, 12);
+});
+
+test('East Main keeps mapped heights, footprint, storey count and deterministic detail', () => {
+  const mass = {base: 10, tiers:[{top:46, polygons:[[sq(0,0,24)]]}]};
+  for (const id of Object.keys(MAIN_STREET)) {
+    assert.ok(!KIT_SPECS[id]);
+    const spec = mainStreetSpec(id,mass,{'building:levels':'12'});
+    const a = planBuilding(spec,mass), b = planBuilding(spec,mass,{lo:true});
+    assert.deepEqual(a.tiers[0].ring, sq(0,0,24));
+    assert.equal(a.tiers[0].top,46);
+    assert.deepEqual(a.instances,b.instances);
+    assert.ok(a.stats.triangles > b.stats.triangles);
+    assert.equal(spec.tiers[0].floors, 11);
+  }
+});
+test('East Main keeps unsupported massing on the original renderer', () => {
+  const id = 'osm-way-230270675', ring = sq(0,0,24);
+  for (const polygons of [[[ring, sq(2,2,4)]], [[ring],[ring]], []]) {
+    assert.equal(mainStreetSpec(id,{base:10,tiers:[{top:46,polygons}]}), null);
+  }
+  assert.equal(mainStreetSpec('other', MASS), null);
+  assert.equal(mainStreetSpec(id, MASS).tiers.length, 3);
 });
 
 console.log(`kit: ${n} tests passed`);

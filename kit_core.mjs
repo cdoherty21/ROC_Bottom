@@ -750,7 +750,7 @@ function fbm(size, base, octaves, seed, stretch = [1, 1]) {
 //   metal     brushed aluminium (fine horizontal brushing)
 //   glass     float glass with a very faint roller wave
 //   roof      membrane with seams and grit
-export const TEXTURE_KINDS = ['concrete', 'precast', 'granite', 'stone', 'metal', 'glass', 'roof'];
+export const TEXTURE_KINDS = ['brick', 'concrete', 'precast', 'granite', 'stone', 'metal', 'glass', 'roof'];
 export function textureSet(kind, size = 256) {
   const N = size * size, h = new Float32Array(N), col = new Float32Array(N * 3).fill(1), rough = new Float32Array(N);
   const seed = hashStr(kind), n1 = fbm(size, 4, 5, seed), n2 = fbm(size, 16, 3, seed + 7), r = mulberry(seed + 3);
@@ -758,6 +758,18 @@ export function textureSet(kind, size = 256) {
   for (let i = 0; i < N; i++) {
     const x = i % size, y = (i / size) | 0;
     switch (kind) {
+      case 'brick': {
+        // Nine stretchers by 24 courses per repeating two-metre tile.
+        const v = y / size * 24, row = Math.floor(v), u = x / size * 9 + .5 * (row % 2);
+        const mortar = v % 1 < .11 || u % 1 < .045;
+        const cell = (Math.floor(u) % 9) + 9 * row;
+        const tone = .91 + .085 * Math.sin(cell * 51.41) + .12 * (n2[i] - .5);
+        h[i] = mortar ? .15 : .49 + .05 * n1[i];
+        col[i*3] = mortar ? .85 : tone;
+        col[i*3+1] = mortar ? 1.12 : tone * .97;
+        col[i*3+2] = mortar ? 1.18 : tone * .94;
+        rough[i] = .86 + .08 * (n1[i] - .5); normalStrength = 1.4; break;
+      }
       case 'concrete': {
         const board = Math.abs(((y / size * 13) % 1) - .5) < .03 ? -.5 : 0; // form-board joints every ~15 cm
         const pit = r() < .012 ? -1 : 0;

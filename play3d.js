@@ -28,7 +28,7 @@ import {addPuddles, updateReflection} from '/wet_reflect.js';
 import {attach as attachRelief, detach as detachRelief, RELIEF as STREET_RELIEF} from '/relief3d.js';
 import {build as buildDefects} from '/defects3d.js';
 import {initPavement, attachPavement, detachPavement, pave, GRAIN, PAVE} from '/pavement3d.js';
-import {KIT, KIT_SPECS, buildKit} from '/kit3d.js';
+import {KIT, KIT_SPECS, buildKit, MAIN_STREET, mainStreetSpec} from '/kit3d.js';
 import {loadHumanoid, humanoidReady, makeSkinned, ClipAnimator} from '/humanoid.js';
 import {setCarQuality, tickCars} from '/car3d.js';
 import {createMover, stepMover, knockDown} from '/locomotion.js';
@@ -1340,6 +1340,19 @@ function buildChunk(id, features, d, streets) {
       const r0 = fullRings[0]; let cxh = 0, cyh = 0; for (const [x, y] of r0) { cxh += x / r0.length; cyh += y / r0.length; }
       if (cxh >= x0 && cxh < x1 && cyh >= y0 && cyh < y1) kitHouses.push({f, ring: r0, base, height: mass ? height : (m?.[0] ?? f.survey_height_m ?? null), cx: cxh, cy: cyh});
       continue;
+    }
+    // Only substitute after a successful build. Keep reviewed facades, scanned
+    // models, mapped paint, custom heights, split footprints and Low untouched.
+    const streetId = lookKey(f);
+    if (!LOW && !look && !exported && fix == null && !wallColour(f) &&
+        MAIN_STREET[streetId] && !KIT_SPECS[streetId] && fullRings.length === 1 &&
+        !String(f.id).includes('-part-') && f.geometry?.type !== 'MultiPolygon') {
+      const shape = mass || {base, tiers:[{top:base + height, polygons:[fullRings]}]};
+      const spec = mainStreetSpec(streetId, shape, f.tags);
+      if (spec && buildKit(scene, streetId, shape, null, spec)) {
+        colliders.push({f, rings:fullRings, box:bbox(fullRings[0]), top:base+height, base});
+        continue;
+      }
     }
     if (look) handMatched++;
     const baseStyle = styleFor(f, height), col = tint(f);

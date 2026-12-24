@@ -231,3 +231,52 @@ export const ZONE1 = {
 };
 
 export const KIT_SPECS = {...ZONE1};
+
+// East Main pilot. The allowlist bounds memory on integrated GPUs. Levels and known
+// materials from the mapped inputs. Other finishes and all window layouts are estimates.
+export const MAIN_STREET = {
+  'osm-way-230270675': [12, 'stone', '#cfb592'],
+  'osm-way-508444508': [6, 'brick', '#a9573e'],
+  'osm-way-508444510': [null, 'brick', '#c59768'],
+  'osm-way-290747645': [8, 'brick', '#804232'],
+  'osm-way-655507287': [null, 'stone', '#bdafa0'],
+  'osm-way-655507285': [null, 'brick', '#99503d'],
+  'osm-way-290747647': [6, 'stone', '#d0c3a6'],
+  'osm-way-298002689': [6, 'brick', '#a36147'],
+  'osm-way-508444507': [8, 'concrete', '#ccb79e'],
+};
+
+export function mainStreetSpec(id, mass, tags = {}) {
+  if (!Object.hasOwn(MAIN_STREET, id) || !Number.isFinite(mass?.base) || !mass.tiers?.length) return null;
+  const [levels, tex, color] = MAIN_STREET[id], stone = tex === 'stone';
+  const tiers = [];
+  let last = mass.base;
+  for (const [src, layer] of mass.tiers.entries()) {
+    // Let the regular renderer keep courtyards, disjoint roofs and offset subvolumes.
+    const polys = layer.polygons, ring = polys?.[0]?.[0], h = layer.top - last;
+    if (!Number.isFinite(h) || h <= 0 || (!src && h < 5.6) || h > 90 ||
+        polys?.length !== 1 || polys[0].length !== 1 || !ring || ring.length < 3 ||
+        ring.some(([x,y]) => !Number.isFinite(x) || !Number.isFinite(y)) ||
+        (layer.lows?.[0] != null && Math.abs(layer.lows[0] - last) > .1)) return null;
+    const count = mass.tiers.length === 1 ? Number(tags['building:levels']) || levels : null;
+    const floors = Number.isInteger(count) && h/count >= 2.5 && h/count <= 5 ? count : Math.round(h/3.3);
+    const t = {src, straight:false, simplify:0, plinth:src === 0, bay:'street',
+      floors:Math.max(1, floors - (src === 0 ? 1 : 0)), hvac:src === mass.tiers.length - 1 ? 2 : 0};
+    if (src && h < 2.6) t.kind = 'solid';
+    if (!src) t.belt = {at:Math.min(4.3, h*.54), profile:[[0,-.24],[.21,-.24],[.21,-.12],[.29,-.12],[.29,0],[0,0]]};
+    tiers.push(t);
+    last = layer.top;
+  }
+  const w = stone ? 2.65 : tex === 'brick' ? 3.75 : 3.15;
+  return {id, name:'East Main ' + id, evidence:'Estimated street architecture on mapped geometry',
+    apron:false, tiers,
+    palette:{wall:{tex,color}, roof:{tex:'roof',color:'#615f5c'}, base:{tex:'granite',color:'#565353'},
+      metal:{tex:'metal',color:'#9b9e9d',metal:.4}, dark:{tex:'metal',color:'#2a2a2a'},
+      trim:{tex:'stone',color:stone?'#e1d3b6':'#bfa98a'},
+      plinth:{tex:'stone',color:stone?'#c5ad8b':'#ad9980'},
+      glass:{tex:'glass',color:'#345168',rough:.16,metal:.28}, frame:{tex:'metal',color:'#403a35'}},
+    plinth:{w:stone?w*1.5:w,h:tiers[0].belt.at,pier:.68,pz:.11,recess:.58,head:.62,mull:2,transom:tiers[0].belt.at*.68},
+    bays:{street:{w,h:3.25,pier:stone?1.02:.84,pz:stone ? .13 : .065,sp:.76,hb:.53,
+      reveal:.31,mull:stone?0:2,frameW:.075,sill:.12}},
+    cornice:[[0,-.68],[.18,-.68],[.18,-.49],[.32,-.49],[.32,-.26],[.5,-.26],[.5,-.08],[.58,-.08],[.58,.19],[-.22,.19],[-.22,0]]};
+}

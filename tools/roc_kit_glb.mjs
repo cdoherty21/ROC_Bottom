@@ -17,7 +17,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import {fileURLToPath} from 'node:url';
 import {planBuilding, textureSet, ALBEDO_GAIN, KIT_DEFAULTS} from '../kit_core.mjs';
-import {KIT_SPECS} from '../kit_specs.mjs';
+import {KIT_SPECS, MAIN_STREET, mainStreetSpec} from '../kit_specs.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), REPO = path.dirname(HERE);
 const ROOT = process.env.ROC_WORLD_ROOT || path.join(REPO, 'data', 'world');
@@ -109,7 +109,7 @@ export function toGLB(plan, spec, {textureSize = 256} = {}) {
   const r0 = plan.tiers[0]?.ring || [[0, 0]], cx = r0.reduce((s, p) => s + p[0], 0) / r0.length, cy = r0.reduce((s, p) => s + p[1], 0) / r0.length;
   // Root: game position in y-up (x, elevation, -y) and the z-up -> y-up turn; children are shifted to the centroid.
   const root = {name: spec.name, translation: [cx, plan.base, -cy], rotation: [-Math.SQRT1_2, 0, 0, Math.SQRT1_2], children: [],
-    extras: {osm_id: spec.id, zone: spec.zone, evidence: spec.evidence, estimate: 'Approximate architecture from LiDAR tiers and street photos; not a survey.',
+    extras: {osm_id: spec.id, zone: spec.zone, evidence: spec.evidence, estimate: MAIN_STREET[spec.id] ? spec.evidence : 'Approximate architecture from LiDAR tiers and street photos; not a survey.',
       game_xy: [cx, cy], base: plan.base, top: plan.top, modules: plan.stats.instances, triangles: plan.stats.triangles}};
   g.json.nodes.push(root); g.json.scenes[0].nodes.push(0);
   const child = node => { g.json.nodes.push(node); root.children.push(g.json.nodes.length - 1); };
@@ -130,9 +130,10 @@ function main() {
   if (!fs.existsSync(massFile)) { console.error(`No LiDAR massing at ${massFile}: run the downtown detail job in Studio first.`); process.exit(1); }
   const mass = JSON.parse(fs.readFileSync(massFile, 'utf8')).buildings || {};
   const out = opt('--out') || path.join(ROOT, 'exports', 'kit'); fs.mkdirSync(out, {recursive: true});
-  const ids = opt('--id') ? [opt('--id')] : Object.keys(KIT_SPECS), manifest = [];
+  const ids = opt('--id') ? [opt('--id')] : Object.keys(args.includes('--east-main') ? MAIN_STREET : KIT_SPECS), manifest = [];
   for (const id of ids) {
-    const spec = KIT_SPECS[id];
+    const spec = KIT_SPECS[id] || mainStreetSpec(id, mass[id]);
+    if (!spec && MAIN_STREET[id]) { console.warn('Missing or unsupported East Main massing:', id); continue; }
     if (!spec) { console.error('Not a kit building:', id); process.exitCode = 1; continue; }
     if (!mass[id]) { console.error('No LiDAR massing for', id, '(skipped)'); continue; }
     const plan = planBuilding(spec, mass[id], {lo: args.includes('--lo')});
@@ -142,7 +143,7 @@ function main() {
     manifest.push({id, name: spec.name, file: path.basename(file), bytes: bytes.length, triangles: plan.stats.triangles, modules: plan.stats.instances});
     console.log(`${path.basename(file)}  ${(bytes.length / 1e6).toFixed(1)} MB  ${Math.round(plan.stats.triangles / 1000)}k triangles`);
   }
-  fs.writeFileSync(path.join(out, 'kit.json'), JSON.stringify({created: new Date().toISOString(), source: 'kit_core.mjs + kit_specs.mjs over world_massing.py LiDAR tiers',
+  fs.writeFileSync(path.join(out, 'kit.json'), JSON.stringify({created: new Date().toISOString(), source: 'kit_core.mjs + kit_specs.mjs over supplied building massing',
     note: 'Approximate architecture, not surveyed. Blender: File > Import > glTF 2.0. Unreal: drag the .glb into the Content Browser (Interchange).', buildings: manifest}, null, 1));
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
