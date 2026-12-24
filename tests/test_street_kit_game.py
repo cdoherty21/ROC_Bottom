@@ -79,7 +79,7 @@ class StreetKitGame(unittest.TestCase):
             self.assertIsNone(world_props.path_for('rochester_street', '../x.glb'))
 
     def test_every_role_names_a_kit_prop(self):
-        built = {'bench', 'bins', 'rack', 'hydrant', 'lamp', 'manhole0', 'manhole1', 'manhole2', 'utility', 'woodpole', 'drain', 'pay'}
+        built = {'bench', 'bins', 'rack', 'hydrant', 'lamp', 'manhole0', 'manhole1', 'manhole2', 'utility', 'woodpole', 'drain', 'pay', 'tree', 'planter'}
         self.assertTrue(set(kit.ROLES.values()) <= built)
         src = (Path(kit.SOURCE) / 'build.py').read_text(encoding='utf-8')
         for node in set(kit.ROLES.values()) - {'manhole0', 'manhole1', 'manhole2'}:
