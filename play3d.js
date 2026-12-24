@@ -1365,6 +1365,11 @@ function buildChunk(id, features, d, streets) {
   const nearStreet = (x, y) => roadSegs.some(([[ax, ay], [bx, by]]) => { const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)); return Math.hypot(ax + dx * t - x, ay + dy * t - y) < 10; });
   const heights = d.data?.heights || {};
   const exportedIds = new Set(d.game?.ids || []);
+  const rebuiltStreet = new Set();
+  // The legacy export batches lose individual building IDs. Only supersede
+  // a plain chunk if it contains no photo materials or scanned geometry.
+  const plainExport = !d.game?.scans?.length && !d.game?.materials?.some(batch => batch.photo);
+  const reviewedWalls = (d.reviewed || []).filter(Boolean);
   const kitHouses = [];
   // Plain building=yes footprints of house size count as houses unless they share a wall with a neighbour
   // (attached storefronts and row houses on Main Street keep the downtown treatment).
@@ -1394,25 +1399,28 @@ function buildChunk(id, features, d, streets) {
     if (RECON.ids.has(f.id)) { colliders.push({f,rings:fullRings,box:bbox(fullRings[0]),top:base+height,base}); continue; }
     // Landmark kit (kit3d.js): modules with real window depth over the LiDAR tiers replace the extrusion; not on Low.
     if (!LOW && mass && KIT_SPECS[lookKey(f)]) { colliders.push({f,rings:fullRings,box:bbox(fullRings[0]),top:base+height,base}); kitPending.add(lookKey(f)); continue; }
+    // Only substitute after a successful build. Keep reviewed facades, scanned
+    // models, mapped paint, custom heights, split footprints and Low untouched.
+    const streetId = lookKey(f);
+    if (!LOW && !look && (!exported || plainExport) && fix == null && !wallColour(f) &&
+        MAIN_STREET[streetId] && !KIT_SPECS[streetId] && fullRings.length === 1 &&
+        !String(f.id).includes('-part-') && f.geometry?.type !== 'MultiPolygon' &&
+        !reviewedWalls.some(({wall:[ax,ay,bx,by]}) =>
+          ringDistance(x0+(ax+bx)/2,y0+(ay+by)/2,fullRings[0])<1.5)) {
+      const shape = mass || {base, tiers:[{top:base + height, polygons:[fullRings]}]};
+      const spec = mainStreetSpec(streetId, shape, f.tags);
+      if (spec && buildKit(scene, streetId, shape, null, spec)) {
+        rebuiltStreet.add(f.id);
+        colliders.push({f, rings:fullRings, box:bbox(fullRings[0]), top:base+height, base});
+        continue;
+      }
+    }
     if (exported && !look) { colliders.push({f,rings:fullRings,box:bbox(fullRings[0]),top:base+height,base}); continue; }
     // Ordinary houses and garages: the house kit (houses3d.js), drawn once by the chunk holding the centroid.
     if (!look && fix == null && (!mass || mass.tiers.length <= 2) && isHouse(f, height)) {
       const r0 = fullRings[0]; let cxh = 0, cyh = 0; for (const [x, y] of r0) { cxh += x / r0.length; cyh += y / r0.length; }
       if (cxh >= x0 && cxh < x1 && cyh >= y0 && cyh < y1) kitHouses.push({f, ring: r0, base, height: mass ? height : (m?.[0] ?? f.survey_height_m ?? null), cx: cxh, cy: cyh});
       continue;
-    }
-    // Only substitute after a successful build. Keep reviewed facades, scanned
-    // models, mapped paint, custom heights, split footprints and Low untouched.
-    const streetId = lookKey(f);
-    if (!LOW && !look && !exported && fix == null && !wallColour(f) &&
-        MAIN_STREET[streetId] && !KIT_SPECS[streetId] && fullRings.length === 1 &&
-        !String(f.id).includes('-part-') && f.geometry?.type !== 'MultiPolygon') {
-      const shape = mass || {base, tiers:[{top:base + height, polygons:[fullRings]}]};
-      const spec = mainStreetSpec(streetId, shape, f.tags);
-      if (spec && buildKit(scene, streetId, shape, null, spec)) {
-        colliders.push({f, rings:fullRings, box:bbox(fullRings[0]), top:base+height, base});
-        continue;
-      }
     }
     if (look) handMatched++;
     const baseStyle = styleFor(f, height), col = tint(f);
@@ -1827,11 +1835,11 @@ function buildChunk(id, features, d, streets) {
     crowns.computeBoundingSphere(); trunks.computeBoundingSphere();
     group.add(crowns, trunks);
   }
-  // Exported meshes are merged per chunk: drop the triangles of buildings redrawn from LiDAR tiers.
-  const massed = features.filter(f => f.kind === 'building' && exportedIds.has(f.id) && (massingFor(f) || RECON.ids.has(f.id))).map(f => {
-    const r = rings(f)[0], [a, b, c, e] = bbox(r); return {r, box: [a - 1, b - 1, c + 1, e + 1]}; });
-  const keepTri = (x, y) => !massed.some(({r, box}) => x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3] &&
-    (insideRing(x, y, r) || r.some((p, i) => { const q = r[(i + 1) % r.length]; return segmentDistance(x, y, p, q) < 1.0; })));
+  // Remove only superseded geometry once the replacement has been built.
+  const massed = features.filter(f => f.kind === 'building' && exportedIds.has(f.id) && (rebuiltStreet.has(f.id) || massingFor(f) || RECON.ids.has(f.id))).map(f => {
+    const r = rings(f)[0], [a, b, c, e] = bbox(r); return {r, margin:rebuiltStreet.has(f.id) && !massingFor(f) ? .08 : 1, box: [a - 1, b - 1, c + 1, e + 1]}; });
+  const keepTri = (x, y) => !massed.some(({r, box, margin}) => x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3] &&
+    (insideRing(x, y, r) || r.some((p, i) => { const q = r[(i + 1) % r.length]; return segmentDistance(x, y, p, q) < margin; })));
   for (const batch of d.game?.materials || []) {
     const read = s => { const bytes = Uint8Array.from(atob(s), c=>c.charCodeAt(0)); return new Float32Array(bytes.buffer); };
     const geometry = new THREE.BufferGeometry();

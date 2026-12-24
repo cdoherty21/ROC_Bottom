@@ -242,4 +242,22 @@ test('Granite door glazing clears the storefront pier at the center seam', () =>
   assert.ok(depth('trim')>.3);
   assert.ok(depth('glass')>depth('trim'));
 });
+test('Granite has deep glazing, display cases and a cheaper distant mesh', () => {
+  const mass={base:0,tiers:[{top:36,polygons:[[sq(0,0,26)]]}]};
+  const spec=mainStreetSpec('osm-way-230270675',mass);
+  const plan=planBuilding(spec,mass);
+  const front=plan.modules.East_Main_granite_0;
+  const far=planBuilding(spec,mass,{lo:true}).modules.East_Main_granite_0;
+  assert.ok(front.parts.get('glass').pos.some((v,i)=>i%3===1 && v>.175));
+  assert.ok(front.parts.get('interior').pos.some((v,i)=>i%3===1 && v>1.4));
+  for(const key of ['display','light','interior']){
+    assert.ok(front.parts.has(key));
+    assert.ok(!far.parts.has(key));
+  }
+  assert.ok(front.finish().triangles>far.finish().triangles);
+  const glb=toGLB(plan,spec,{textureSize:32});
+  const doc=JSON.parse(glb.subarray(20,20+glb.readUInt32LE(12)).toString());
+  assert.equal(doc.materials.find(m=>m.name==='display').alphaMode,'BLEND');
+  assert.ok(doc.materials.find(m=>m.name==='light').emissiveFactor[0]>0);
+});
 console.log(`kit: ${n} tests passed`);

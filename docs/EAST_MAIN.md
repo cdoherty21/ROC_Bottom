@@ -56,3 +56,16 @@ Run `node tests/test_curb_layout.mjs` for intersection coordinates, curb
 support, slope, spacing, edge splits and exclusion checks. For in-game
 review check both directions of Main on normal and Low, especially
 where the block crosses chunk boundaries.
+
+## Detail at walking distance
+
+The Auto renderer uses the detailed street models within 145 metres of each
+building center, with hysteresis on the return trip. At 130 East Main, check
+the segmented stone arches, curved columns and awnings, window recesses,
+pendant lights and physical shop displays. The cases are shallow scenery.
+These are stylized estimates, not surveyed interiors. Collision remains at
+the original walls. Distant models omit the cases and curved trim.
+
+When the only other option is a plain building export, a successful kit
+build takes precedence. Keep a chunk's exported models if its batches
+contain scans or photos. Low retains its existing lightweight renderer.

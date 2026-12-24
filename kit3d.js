@@ -76,6 +76,8 @@ function materialsFor(spec, base) {
     // sun as scattered white specks on dark glass at skyline distance (specular aliasing seen in QA).
     const m = new THREE.MeshStandardMaterial({color: c, roughness: glassy ? Math.max(.1, p.rough ?? .1) : p.rough ?? .7,
       metalness: p.metal ?? 0, ...t, ...(glassy ? {normalMap: null} : {}), envMapIntensity: glassy ? 1.6 : 1});
+    if(p.opacity!=null){ m.transparent=true; m.opacity=p.opacity; m.depthWrite=false; }
+    if(p.emit) m.emissive.fromArray(p.emit);
     m.name = `kit:${spec.id}:${key}`;
     return weather(m, base, {dirt: !glassy, streaks: !glassy});
   };
@@ -134,7 +136,7 @@ export function buildKit(scene, id, mass, heightAt = null, spec = KIT_SPECS[id])
   const r0 = near.tiers[0]?.ring || [[0, 0]], cx = r0.reduce((s, p) => s + p[0], 0) / r0.length, cy = r0.reduce((s, p) => s + p[1], 0) / r0.length;
   const lod = new three.LOD(); lod.name = 'kit:' + id; lod.position.set(cx, cy, base);
   for (const r of [a.root, b.root]) r.position.set(-cx, -cy, -base);
-  lod.addLevel(a.root, 0); lod.addLevel(b.root, KIT.near);
+  lod.addLevel(a.root, 0); lod.addLevel(b.root, spec.tiers[0]?.front ? 145 : KIT.near, .09);
   KIT.group.add(lod);
   const rec = {id, name: spec.name, lod, triangles: [a.triangles, b.triangles], draws: [a.draws, b.draws], top: near.top, base};
   KIT.built.set(id, rec);

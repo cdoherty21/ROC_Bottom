@@ -708,7 +708,21 @@ function streetFace(style, w, h, lo) {
   const awning=(a,b,z,label,mat)=>{
     if (lo || b-a<1.4 || z<2.55) return;
     const width=b-a;
-    g.rect(mat,[a,-1.12,z],[width,0,0],[0,.91,.49]);
+    // Barrel-shaped fabric canopy with a scalloped hem and radial end caps.
+    const arc=(x,t)=>[x,-.21-.91*Math.cos(t),z+.6*Math.sin(t)];
+    for(let k=0;k<10;k++){
+      const t=k*Math.PI/20,u=(k+1)*Math.PI/20;
+      const P=arc(a,t), Q=arc(a,u);
+      g.rect(mat,P,[width,0,0],[0,Q[1]-P[1],Q[2]-P[2]]);
+      g.tri(mat,[a,-.21,z],P,Q);
+      g.tri(mat,[b,-.21,z],arc(b,u),arc(b,t));
+    }
+    const folds=Math.ceil(width/.28);
+    for(let i=0;i<folds;i++){
+      const x=a+width*(i+.5)/folds;
+      const hem=t=>[x-width*.5/folds*Math.cos(t),-1.118,z-.28-.085*Math.sin(t)];
+      for(let j=0;j<5;j++) g.tri(mat,[x,-1.118,z-.28],hem(j*Math.PI/5),hem((j+1)*Math.PI/5));
+    }
     slab(mat,a,b,z-.28,z,1.12,1.05);
     slab('letter',a,b,z-.29,z-.265,1.13,1.1);
     signLetters(g,label,(a+b)/2,z-.13,1.14,width*.85,.175);
@@ -737,17 +751,89 @@ function streetFace(style, w, h, lo) {
       slab(bars,x,X,v-r,v+r,depth+.045,depth);
     }
   };
+  // A segmented arch with an inner return, individual stone joints and
+  // a projecting keystone. The glass sits behind the masonry.
+  const archTrim=(c,z,rx,ry)=>{
+    const band=Math.min(.16,rx*.25), count=13;
+    const point=(angle,add,depth)=>[c+(rx+add)*Math.cos(angle),-depth,z+(ry+add)*Math.sin(angle)];
+    for(let i=0;i<count;i++){
+      const a=Math.PI*i/count,b=Math.PI*(i+1)/count, key=i===6;
+      const d=key ? .285 : .195, outer=band*(key?1.45:1);
+      const A=point(a,0,d),B=point(b,0,d),C=point(b,outer,d),D=point(a,outer,d);
+      const E=point(a,0,-.21),F=point(b,0,-.21);
+      g.tri('trim',A,D,C,undefined,[.92,1,1]);
+      g.tri('trim',A,C,B,undefined,[.92,1,.89]);
+      g.tri('trim',A,B,F,undefined,[.87,.87,.42]);
+      g.tri('trim',A,F,E,undefined,[.87,.42,.42]);
+      if(key) for(const [u,v] of [[A,D],[C,B]]){
+        const p=[u[0],-.17,u[2]],q=[v[0],-.17,v[2]];
+        g.tri('trim',u,p,q); g.tri('trim',u,q,v);
+      }
+      if(i>0) strut(g,A,D,.009,'base');
+    }
+  };
+  // A shallow display case rather than a painted pane. The frame, shelves,
+  // pendant lights and back wall move relative to one another as the player walks.
+  const display=(a,b,z,i)=>{
+    const span=b-a,mid=(a+b)/2;
+    const box=(mat,x,X,y,Y,l,h)=>g.box(mat,x,X,y,Y,l,h);
+    box('interior',a,b,1.48,1.54,.35,z);
+    box('frame',a,b,-.1,1.5,.33,.41);
+    box('frame',a,b,-.1,1.5,z-.22,z);
+    for(const x of [a,b-.055]) box('frame',x,x+.055,-.1,1.5,.36,z);
+    const top=Math.min(z-.38,2.75);
+    for(let j=0;j<3;j++){
+      const level=.7+j*.43;
+      box('trim',a+.11,b-.11,.85,1.43,level,level+.055);
+      for(let k=0;k<5;k++){
+        const c=a+span*(.16+k*.17);
+        const ht=.13+.19*noise();
+        box(['enamel','letter','wine','blind'][(j+k+i)%4],c-.105,c+.105,1,1.22,level+.055,level+.055+ht);
+      }
+    }
+    for(const x of [mid-span*.24,mid+span*.24]) {
+      strut(g,[x,.49,z-.2],[x,.49,top],.014,'frame');
+      g.prism('metal',circleRing([x,.49],.16,10),top-.1,top);
+      g.prism('light',circleRing([x,.49],.13,10),top-.17,top-.095);
+    }
+    g.rect('display',[a,-.11,.4],[span,0,0],[0,0,z-.6]);
+    slab('frame',mid-.032,mid+.032,.4,z,.16,.09);
+    slab('frame',a,b,top-.04,top+.035,.16,.09);
+  };
   const windows = (x,X,z,Z,n,m,mat,ratio=.55,arch=false) => {
     const bw=(X-x)/n, fh=(Z-z)/m;
-    slab(mat,x,X,z,Z,.015,-.22);
+    if(lo) slab(mat,x,X,z,Z,.015,-.22);
+    else slab('dark',x,X,z,Z,-.24,-.28);
     for(let j=0;j<m;j++) for(let i=0;i<n;i++) {
       const c=x+(i+.5)*bw, a=c-ratio*bw/2,b=c+ratio*bw/2;
       const low=z+(j+.16)*fh, top=z+(j+.86)*fh;
       const radius=arch?Math.min((b-a)/2,fh*.32):0;
-      grid(a,b,low,top-radius,1,lo?1:2,'glass','frame',.035);
+      const face=lo ? .035 : -.19;
+      if(!lo) {
+        const left=x+i*bw, right=left+bw, bottom=z+j*fh;
+        const block=(u,v,l,r)=>slab(mat,u,v,l,r,.015,-.245);
+        block(left,a,bottom,bottom+fh); block(b,right,bottom,bottom+fh);
+        block(a,b,bottom,low); block(a,b,top,bottom+fh);
+        if(arch) {
+          // Spandrel above the curved opening, cut to the same arc as the fanlight.
+          const arc=t=>[c+(b-a)*.5*Math.cos(t),-.015,top-radius+radius*Math.sin(t)];
+          for(let k=0;k<12;k++){
+            const P=arc(k*Math.PI/12),Q=arc((k+1)*Math.PI/12);
+            const U=[P[0],-.015,top],V=[Q[0],-.015,top];
+            g.tri(mat,P,U,V);g.tri(mat,P,V,Q);
+          }
+          archTrim(c,top-radius,(b-a)/2,radius);
+          for(const v of [-.72,0,.72]) strut(g,[c,.14,top-radius],[c+v*(b-a)/2,.14,top-radius+radius*Math.sqrt(1-v*v)],.022,'frame');
+        } else {
+          slab('trim',a-.1,b+.1,top,top+.1,.17,.014);
+          slab(mat,a-.16,b+.16,top+.1,top+.15,.23,.014);
+        }
+        for(const u of [a-.09,b]) slab('trim',u,u+.09,low,top-radius,.16,.01);
+      }
+      grid(a,b,low,top-radius,1,lo?1:2,'glass','frame',face);
       if(arch) for(let k=0;k<12;k++) {
-        const point=t=>[c+(b-a)*.5*Math.cos(t),-.036,top-radius+radius*Math.sin(t)];
-        g.tri('glass',[c,-.036,top-radius],point(k*Math.PI/12),point((k+1)*Math.PI/12));
+        const point=t=>[c+(b-a)*.5*Math.cos(t),-face-.001,top-radius+radius*Math.sin(t)];
+        g.tri('glass',[c,-face-.001,top-radius],point(k*Math.PI/12),point((k+1)*Math.PI/12));
       }
       if(!lo) {
         slab('trim',a-.08,b+.08,low-.1,low,.24);
@@ -757,7 +843,7 @@ function streetFace(style, w, h, lo) {
           [1,1,shade,shade],[[0,drop],[1,drop],[1,0],[0,0]]);
         if(!arch && noise()<.38) {
           const blind=(top-low)*(.18+noise()*.44);
-          slab('blind',a+.055,b-.055,top-blind,top-.045,.048,.032);
+          slab('blind',a+.055,b-.055,top-blind,top-.045,-.175,-.185);
         }
       }
     }
@@ -767,7 +853,13 @@ function streetFace(style, w, h, lo) {
     }
   };
   const shop=(x,X,z,n,mat='trim')=>{
-    grid(x,X,0,z,n*2,2);
+    const show=!lo && z>=3.35 && (X-x)/n>2.55 && ['granite','corner','loft','hotel'].includes(style);
+    if(!show) grid(x,X,0,z,n*2,2);
+    else for(let i=0;i<n;i++){
+      const width=(X-x)/n, a=x+i*width, b=a+width;
+      if(Math.abs(i+.5-n/2)<1) grid(a,b,0,z,2,2);
+      else display(a+.235,b-.235,z,i);
+    }
     for(let k=0;k<=n;k++){
       const u=x+(X-x)*k/n;
       slab(mat,Math.max(x,u-.24),Math.min(X,u+.24),0,z,.32);
@@ -787,6 +879,18 @@ function streetFace(style, w, h, lo) {
     case 'granite': {
       const podium=h*.32;
       shop(0,w,h*.16,6);
+      if(!lo && w>12 && h>18) {
+        for(const i of [0,1,2,4,5,6]){
+          const u=.22+(w-.44)*i/6;
+          for(const [r,l,v] of [[.34,0,.46],[.29,.46,.62],[.24,.62,h*.16-.78],[.29,h*.16-.78,h*.16-.61],[.36,h*.16-.61,h*.16-.38]])
+            g.prism('trim',circleRing([u,-.25],r,14),l,v);
+        }
+        for(let i=0;i<24;i++){
+          const u=w*(i+.5)/24;
+          slab('trim',u-.14,u+.14,h-.96,h-.22,.47);
+          slab('wall',u-.18,u+.18,h-.52,h-.27,.63);
+        }
+      }
       windows(0,w,h*.16,podium,10,2,'trim',.62,true);
       windows(0,w,podium,h*.9,11,7,'wall',.48);
       windows(0,w,h*.9,h,13,1,'wall',.49,true);
@@ -797,6 +901,16 @@ function streetFace(style, w, h, lo) {
     case 'atrium':
       slab('wall',0,w,0,h);
       grid(.045*w,.27*w,0,h,3,6);
+      if(!lo && w>=10){
+        const r=w*.1125;
+        for(let i=0;i<20;i++){
+          const p=t=>[w*.1575+r*Math.cos(t),-.15,h+.52+1.45*Math.sin(t)];
+          const P=p(i*Math.PI/20),Q=p((i+1)*Math.PI/20);
+          g.tri('glass',[w*.1575,-.15,h+.52],P,Q);
+          strut(g,P,Q,.066,'metal');
+        }
+        for(const u of [.045,.1575,.27]) strut(g,[u*w,-.215,ground],[u*w,-.215,h+(u===.1575?1.96:.54)],.055,'metal');
+      }
       grid(.32*w,.96*w,ground,h-.45,8,6);
       shop(0,w,ground,3,'wall');
       for(const u of [0,.27,.96]) slab('wall',u*w,(u+.04)*w,0,h,.38);
@@ -824,6 +938,13 @@ function streetFace(style, w, h, lo) {
     case 'arcade':
       slab('wall',0,w,0,h);
       grid(.31*w,.69*w,0,h-.4,8,7,'glass','metal');
+      if(!lo && w>=10) for(let j=0;j<3;j++){
+        const cx=w*(.375+j*.125), z=h*.74;
+        for(let i=0;i<24;i++){
+          const P=t=>[cx+.055*w*Math.cos(t),-.21,z+.055*w*Math.sin(t)];
+          strut(g,P(i*Math.PI/12),P((i+1)*Math.PI/12),.046,'metal');
+        }
+      }
       for(const u of [.16,.72]) {
         slab('trim',u*w,(u+.12)*w,ground,h,.17);
         for(const offset of [.015,.052,.089]) slab('metal',(u+offset)*w,(u+offset+.012)*w,ground,h,.21);

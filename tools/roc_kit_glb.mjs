@@ -88,7 +88,8 @@ export function toGLB(plan, spec, {textureSize = 256} = {}) {
     if (matIndex.has(key)) return matIndex.get(key);
     const p = spec.palette[key] || KIT_DEFAULTS[key] || spec.palette.wall, t = texturesFor(p.tex || 'concrete');
     const c = hex(p.color || '#999999').map(v => Math.min(1, v * ALBEDO_GAIN));
-    g.json.materials.push({name: `${key}`, pbrMetallicRoughness: {baseColorFactor: [...c, 1], baseColorTexture: {index: t.base},
+    g.json.materials.push({name: `${key}`, ...(p.opacity!=null?{alphaMode:'BLEND'}:{}),
+      ...(p.emit?{emissiveFactor:p.emit}:{}), pbrMetallicRoughness: {baseColorFactor: [...c, p.opacity??1], baseColorTexture: {index: t.base},
       metallicFactor: p.metal ?? 0, roughnessFactor: p.rough ?? .7, metallicRoughnessTexture: {index: t.mr}},
       normalTexture: {index: t.normal}, occlusionTexture: {index: t.ao}, extras: {texture: p.tex, metres_per_tile: t.metres}});
     matIndex.set(key, {index: g.json.materials.length - 1, metres: t.metres});
