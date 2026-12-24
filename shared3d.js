@@ -6,6 +6,7 @@
 // Frames: game metres x east / y north; Three.js x east, y up, z = -north. A prop's heading h points its
 // reading direction (+x) along game (cos h, sin h); its front faces game (sin h, -cos h).
 import * as THREE from '/vendor/three.module.min.js';
+import {sibleyClock} from '/landmarks3d.js';
 import {search, words} from '/shared_search.js';
 
 export {search, words};
@@ -44,51 +45,6 @@ const cyl = (r0, r1, h, m, y = 0, seg = 10) => { const o = new THREE.Mesh(new TH
 // ---------------------------------------------------------------------------
 // Recipes: one small group per asset, local +x = reading direction, front = +z, y up, origin at ground.
 
-function clockFace() {
-  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
-  g.fillStyle = '#d8ccb4'; g.fillRect(0, 0, 256, 256);
-  g.fillStyle = '#f2efe6'; g.beginPath(); g.arc(128, 128, 104, 0, Math.PI * 2); g.fill();
-  g.strokeStyle = '#2a2622'; g.lineWidth = 8; g.stroke();
-  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; g.lineWidth = i % 3 ? 4 : 9; g.beginPath(); g.moveTo(128 + Math.cos(a) * 86, 128 + Math.sin(a) * 86); g.lineTo(128 + Math.cos(a) * 100, 128 + Math.sin(a) * 100); g.stroke(); }
-  g.lineCap = 'round'; g.lineWidth = 9; g.beginPath(); g.moveTo(128, 128); g.lineTo(128 + 48, 128 - 30); g.stroke(); // ten to two: Rochester time
-  g.lineWidth = 6; g.beginPath(); g.moveTo(128, 128); g.lineTo(128 - 64, 128 - 40); g.stroke();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshStandardMaterial({map: t, roughness: .5});
-}
-function clockTower(b) {
-  // Sibley clock tower (matched to the 2019 Parcel 5 photo): a wider brick stage with an arched window on
-  // the wing roof, a tall brick shaft with stone quoins and a tall arched panel per face with the clock at
-  // its head, a stone cornice, a short drum and a verdigris copper dome with a lantern and finial.
-  const g = new THREE.Group(), brick = mat(b.brick || '#b98560', {roughness: .92}), stone = mat(b.stone || '#ddd2bc');
-  const copper = mat(b.copper || '#5f9b86', {roughness: .55, metalness: .25}), dark = mat('#2a2622'), recess = mat(b.recess || '#8f6448', {roughness: .95});
-  const [sw, sh] = b.stage || [10.5, 6], [w, , h] = b.shaft || [8, 8, 11], base = -2; // starts a little below the wing roof
-  const face = clockFace();
-  const onFaces = (half, fn) => { for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; fn(a, (dx, y, w0, h0, m, depth = .12) => { const o = box(w0, h0, depth, m, Math.sin(a) * half + Math.cos(a) * dx, y, Math.cos(a) * half - Math.sin(a) * dx); o.rotation.y = a; g.add(o); return o; }); } };
-  // Stage
-  g.add(box(sw, sh - base, sw, brick, 0, (sh + base) / 2, 0));
-  g.add(box(sw + .5, .6, sw + .5, stone, 0, sh - .3, 0));
-  onFaces(sw / 2 + .02, (a, add) => { add(0, sh * .45, sw * .22, sh * .5, dark); add(0, sh * .72, sw * .3, .35, stone); });
-  // Shaft
-  const s0 = sh, s1 = sh + h;
-  g.add(box(w, h, w, brick, 0, (s0 + s1) / 2, 0));
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(box(.75, h, .75, stone, sx * (w / 2 - .25), (s0 + s1) / 2, sz * (w / 2 - .25)));
-  onFaces(w / 2 + .02, (a, add) => {
-    add(0, s0 + h * .5, w * .5, h * .86, recess, .1);                     // tall recessed arched panel
-    add(0, s0 + h * .3, w * .16, h * .42, dark, .14);                     // slit window low in the panel
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(w * .44, w * .44), face);
-    p.position.set(Math.sin(a) * (w / 2 + .09), s0 + h * .76, Math.cos(a) * (w / 2 + .09)); p.rotation.y = a; g.add(p);
-  });
-  g.add(box(w + .8, .8, w + .8, stone, 0, s1 + .4, 0));
-  // Drum, dome, lantern, finial
-  const dw = w * .72, drum = b.drum ?? 2, dh = b.dome || 4.4, d0 = s1 + .8;
-  g.add(box(dw, drum, dw, brick, 0, d0 + drum / 2, 0));
-  onFaces(dw / 2 + .01, (a, add) => add(0, d0 + drum * .5, dw * .3, drum * .6, dark));
-  g.add(box(dw + .4, .35, dw + .4, stone, 0, d0 + drum + .17, 0));
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(dw * .56, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), copper);
-  dome.scale.y = dh / (dw * .56); dome.position.y = d0 + drum + .35; g.add(dome);
-  const top = d0 + drum + .35 + dh;
-  g.add(cyl(.5, .6, 1.4, copper, top + .5)); g.add(cyl(.06, .1, 2.4, dark, top + 2.3, 6));
-  return g;
-}
 function hydrant(b) {
   const g = new THREE.Group(), body = mat(b.body || '#b3261e', {roughness: .5}), cap = mat(b.cap || '#c9ccce', {metalness: .4, roughness: .4});
   g.add(cyl(.2, .22, .12, cap, .06)); g.add(cyl(.15, .16, .62, body, .43)); g.add(cyl(.17, .17, .08, cap, .76));
@@ -239,7 +195,7 @@ function fascia(b, p) {
   g.add(box(L + .1, .66, .12, mat(cols[0]), 0, p.elevation || 3.75, .07));
   return g;
 }
-const RECIPES = {clock_tower: clockTower, hydrant, bench, bin, shelter, cart, aframe, post_sign: postSign, marker, pothole, mural, cat, kiosk, street_sign: streetSign, fascia};
+const RECIPES = {clock_tower: sibleyClock, hydrant, bench, bin, shelter, cart, aframe, post_sign: postSign, marker, pothole, mural, cat, kiosk, street_sign: streetSign, fascia};
 // Circle colliders for solid street furniture (radius m, top above ground m).
 const SOLID = {hydrant: [.25, .85], bench: [.6, .9], bin: [.35, 1], cart: [1.1, 2.5], kiosk: [.45, 2.6], post_sign: [.08, 2.6], marker: [.1, 2.6], street_sign: [.08, 3], shelter: [.2, 2.6], aframe: [.35, 1]};
 
@@ -281,7 +237,7 @@ export class SharedWorld {
   place(item) {
     const p = item.p, a = this.asset(p.asset), b = a.browser || {}, recipe = RECIPES[b.recipe];
     if (!recipe) return null; // e.g. existing:* recipes drawn by play3d itself
-    const obj = batchByMaterial(recipe(b, p));
+    const obj = b.recipe === 'clock_tower' ? recipe(b, p) : batchByMaterial(recipe(b, p));
     const z = p.kind === 'landmark' && p.roof_z != null ? p.roof_z : p.snap === 'road' ? this.groundAt(p.x, p.y) : this.walkGroundAt(p.x, p.y);
     obj.position.set(p.x, z, -p.y); obj.rotation.y = p.heading || 0;
     obj.userData.id = p.id; obj.userData.recipe = b.recipe;

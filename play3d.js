@@ -8,7 +8,7 @@ import * as THREE from '/vendor/three.module.min.js';
 import {decodeHDR} from '/roc_hdr.js';
 import {EffectComposer, RenderPass, UnrealBloomPass, OutputPass, ShaderPass, GTAOPass, SMAAPass} from '/vendor/three_addons.js';
 import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, paintMask, lookKey, AUTO_LOOKS, CROWNS} from '/reference_looks.js';
-import {makeCrown, updateCrowns} from '/landmarks3d.js';
+import {makeCrown, updateCrowns, eastmanHQ, sibleySquare, sibleyClock, plazaMast} from '/landmarks3d.js';
 import {RECON, listReconstructions, loadReconstructions} from '/recon3d.js';
 import {isHouse, planHouse, buildHouses, blockFamily, storeysFor, roofColourFrom} from '/houses3d.js';
 import {photoOpenings, photoStrips, facadeLayout, mappedWall, streetEntrance, powersBands, powersTower, bankEntrance, libertyWall, sibleyParts, sibleyWall, mappedColour, finishEvidence} from '/facade_layout.mjs';
@@ -1403,6 +1403,42 @@ function buildChunk(id, features, d, streets) {
     // Only substitute after a successful build. Keep reviewed facades, scanned
     // models, mapped paint, custom heights, split footprints and Low untouched.
     const streetId = lookKey(f);
+    const kodak=streetId==='osm-way-108352105', sibleySite=streetId==='osm-way-108356292';
+    if (!LOW && (kodak || sibleySite) && !String(f.id).includes('-part-') &&
+        (!exported || plainExport) && fullRings.length===1 &&
+        !reviewedWalls.some(({wall:[ax,ay,bx,by]}) =>
+          ringDistance(x0+(ax+bx)/2,y0+(ay+by)/2,fullRings[0])<1.5) &&
+        !wallColour(f) && fix==null) {
+      const ring=fullRings[0], [west,south,east,north]=bbox(ring);
+      const fullHQ=kodak && west < -2010 && east > -1880 && south < 870 && north > 1020;
+      const H=height>=35 && height<=70 ? height : 51;
+      // Preserve measured Sibley tiers and registered photos when installed.
+      const tiers=sibleySite && !mass && !sibleyMaterials.size && sibleyParts(fullRings,0,H);
+      if(fullHQ || tiers) {
+        if(!civicModels.has(streetId)){
+          const root=new THREE.Group();
+          if(fullHQ) root.add(eastmanHQ(ring));
+          else {
+            const roof=tiers[0].top;
+            root.add(sibleySquare(ring,tiers[1].rs[0],roof,H));
+            const sharedClock=SHARED?.items?.find(it=>it.p.id==='lp.sibley-clock-tower');
+            if(sharedClock){
+              sharedClock.p.roof_z=base+roof;
+              if(sharedClock.obj)sharedClock.obj.position.y=base+roof;
+            }else{
+              const clock=sibleyClock();clock.position.set(-792,roof,-519);clock.rotation.y=.262;root.add(clock);
+            }
+          }
+          root.position.y=base;root.name=streetId;
+          civicModels.set(streetId,root);scene.add(root);
+        }
+        rebuiltStreet.add(f.id);
+        const collision=tiers || [{rs:fullRings,top:26},
+          {rs:[[[-1942,864],[-1913.5,890.7],[-1937,916.4],[-1965.8,890]]],top:79}];
+        for(const t of collision)colliders.push({f,rings:t.rs,box:bbox(t.rs[0]),base,top:base+t.top,civic:streetId});
+        continue;
+      }
+    }
     if (!LOW && !look && (!exported || plainExport) && fix == null && !wallColour(f) &&
         MAIN_STREET[streetId] && !KIT_SPECS[streetId] && fullRings.length === 1 &&
         !String(f.id).includes('-part-') && f.geometry?.type !== 'MultiPolygon' &&
@@ -1899,7 +1935,9 @@ function bbox(r) { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
 function disposeChunk(id) {
   const c = chunks.get(id); if (!c) return;
   if (c.group) { scene.remove(c.group); c.group.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); for (const d of c.disposables) d.dispose(); }
-  terrains.delete(id); chunks.delete(id); Water.unregister(id); detachRelief(id); detachPavement(id);
+  terrains.delete(id); chunks.delete(id);
+  if(c.colliders?.some(b=>b.civic)) placeCrowns();
+  Water.unregister(id); detachRelief(id); detachPavement(id);
   renderer.shadowMap.needsUpdate = true;
 }
 
@@ -2682,38 +2720,22 @@ function makeStreetSign(p) {
   return g;
 }
 const propsGroup = new THREE.Group(); scene.add(propsGroup);
-// The Liberty Pole (1965): a tall stainless steel mast whose stays fan out in a cone strung with lights.
-// Height, cable count and anchor ring are estimates from the walk-through video, not survey data.
+// The plaza is rebuilt when streamed chunks change. Keep a single mast
+// and its batched bulbs across those updates.
+const plazaPoles = new WeakMap();
 function makeLibertyPole(p) {
-  const g = new THREE.Group(), H = p.height || 58, R = p.radius || 10.5, n = p.cables || 48;
-  const steel = new THREE.MeshStandardMaterial({color: 0xd9dcdf, metalness: .85, roughness: .28});
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(.16, .55, H, 20), steel); mast.position.y = H / 2; mast.castShadow = true; g.add(mast);
-  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.45, .7, 8), new THREE.MeshStandardMaterial({color: 0xa7a39b, roughness: .9}));
-  plinth.position.y = .35; plinth.receiveShadow = plinth.castShadow = true; g.add(plinth);
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(.35, 12, 8), steel); cap.position.y = H + .2; g.add(cap);
-  const top = H - 1.5, pts = [], bulbs = [];
-  for (let i = 0; i < n; i++) {
-    const a = i / n * Math.PI * 2, x = Math.cos(a) * R, z = Math.sin(a) * R;
-    pts.push(0, top, 0, x, .5, z);
-    for (let k = 1; k < 40; k++) { const t = k / 40; bulbs.push(x * t, top + (.5 - top) * t, z * t); }
-  }
-  const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-  g.add(new THREE.LineSegments(cg, new THREE.LineBasicMaterial({color: 0xc9cdd1, transparent: true, opacity: .7})));
-  const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(bulbs, 3));
-  g.add(new THREE.Points(bg, new THREE.PointsMaterial({color: 0xfff4d6, size: .09, sizeAttenuation: true})));
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(R, .22, 6, 64), new THREE.MeshStandardMaterial({color: 0x9c988f, roughness: .9}));
-  ring.rotation.x = Math.PI / 2; ring.position.y = .3; ring.receiveShadow = true; g.add(ring);
-  return g;
+  if (!plazaPoles.has(p)) plazaPoles.set(p,plazaMast(p,LOW));
+  return plazaPoles.get(p);
 }
 function placeProps() {
-  for (const o of [...propsGroup.children]) { propsGroup.remove(o); o.traverse(m => m.geometry?.dispose()); }
+  for (const o of [...propsGroup.children]) { propsGroup.remove(o); if(o.userData.plazaMast) continue; o.traverse(m => m.geometry?.dispose()); }
   for (const p of [...PROPS, ...localLooks.props]) {
     // heading: the prop's +x (letters' reading direction / one-way arrow) points along game (cos h, sin h).
     if (p.kind === 'i_love_roc') {
       const sign = makeSign(); sign.position.set(p.x, groundAt(p.x, p.y), -p.y); sign.rotation.y = p.heading || 0; propsGroup.add(sign);
     } else if (p.kind === 'liberty_pole') {
       if (!loaded(p.x, p.y)) continue;
-      const pole = makeLibertyPole(p); pole.position.set(p.x, groundAt(p.x, p.y), -p.y); propsGroup.add(pole);
+      const pole = makeLibertyPole(p); pole.userData.plazaMast=true; pole.position.set(p.x, groundAt(p.x, p.y), -p.y); propsGroup.add(pole);
     } else if (p.kind === 'street_sign' && p.name) {
       if (!loaded(p.x, p.y)) continue;
       const sign = makeStreetSign(p); sign.position.set(p.x, walkGroundAt(p.x, p.y), -p.y); sign.rotation.y = p.heading || 0; propsGroup.add(sign);
@@ -2735,7 +2757,13 @@ function placeKits() {
   }
   kitPending.clear();
 }
+// One model per mapped landmark, even when several chunks share its footprint.
+const civicModels = new Map();
 function placeCrowns() {
+  const active = new Set();
+  for(const chunk of chunks.values()) for(const b of chunk.colliders || []) if(b.civic) active.add(b.civic);
+  for(const [id,model] of civicModels) model.visible=active.has(id);
+
   // Per landmark: the largest tier within 6 m of its highest roof, so a small penthouse never takes the crown.
   const tiers = new Map(), best = new Map();
   for (const c of chunks.values()) for (const b of c.colliders || []) {
