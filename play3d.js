@@ -9,7 +9,7 @@ import * as THREE from '/vendor/three.module.min.js';
 import {decodeHDR} from '/roc_hdr.js';
 import {EffectComposer, RenderPass, UnrealBloomPass, OutputPass, ShaderPass, GTAOPass, SMAAPass} from '/vendor/three_addons.js';
 import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, paintMask, lookKey, AUTO_BLANK, FITTED, CROWNS} from '/reference_looks.js';
-import {initPhotoreal, photoreal, photorealAround, photorealActive, tickPhotoreal, photorealStats} from '/photoreal3d.js';
+import {initPhotoreal, photoreal, photorealAround, photorealActive, photorealCovers, photorealPaving, tickPhotoreal, photorealStats} from '/photoreal3d.js';
 import {signMesh} from '/signs3d.js';
 import {boards, describe, inside, isBusiness, sameAddress} from '/city_places.mjs';
 import {makeCrown, updateCrowns, eastmanHQ, sibleySquare, sibleyClock, plazaMast} from '/landmarks3d.js';
@@ -1887,7 +1887,7 @@ function buildChunk(id, features, d, streets) {
   // LiDAR "trees" standing in the river or on a bridge deck are spray, rapids or steel, not trees.
   const tall = features.filter(f => f.kind === 'building').map(f => { const r = rings(f)[0]; if (!r) return null; const m = massingFor(f), H = m ? m.tiers.at(-1).top - m.base : f.height_m || 0; return H > 7 ? {r, H, box: bbox(r)} : null; }).filter(Boolean);
   const wallNear = (x, y, near) => tall.reduce((best, {r, H, box}) => H > best && x > box[0] - near && y > box[1] - near && x < box[2] + near && y < box[3] + near && (insideRing(x, y, r) || r.some((p, i) => segmentDistance(x, y, p, r[(i + 1) % r.length]) < near)) ? H : best, 0);
-  const trees = settleHeights(QUALITY.trees ? (d.data?.trees || []).filter(([x, y, h]) => { if (Water.waterAt(x, y)) return false; const deck = Water.nearDeck(x, y); return deck === null || groundAt(x, y) + h < deck - 6; }) : [], wallNear);
+  const trees = settleHeights(QUALITY.trees ? (d.data?.trees || []).filter(([x, y, h]) => { if (Water.waterAt(x, y) || photorealCovers(x, y)) return false; const deck = Water.nearDeck(x, y); return deck === null || groundAt(x, y) + h < deck - 6; }) : [], wallNear);
   if (trees.length) {
     plantTrees(trees, group, {groundAt, woodMat: TRUNK, leafMat: CROWN, seed: hash(id) % 4, shadows: !LOW}); // 3D trees (tree3d.js)
     treePits(trees.filter(([x, y]) => walkGroundAt(x, y, groundAt(x, y) + 1) - groundAt(x, y) > .15), group, {groundAt: (x, y) => walkGroundAt(x, y, groundAt(x, y) + 1)});
@@ -1979,6 +1979,7 @@ function syncChunks() {
         for (const batch of d.game?.materials || []) batch.photo?.dispose();
         return;
       }
+      if (data.streets && !data.streets.some(s => s.forecourt)) data.streets.push(...photorealPaving(id));
       const built = buildChunk(id, data.features, d, data.streets);
       chunks.set(id, built);
       if (d.defects && built.group) built.defects = buildDefects(built.group, d.defects, (x, y) => walkGroundAt(x, y), V, built.disposables);

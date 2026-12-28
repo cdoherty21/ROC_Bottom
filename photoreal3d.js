@@ -180,5 +180,15 @@ export function tickPhotoreal(camera) {
   for (const [f, p] of pictures) if (p.tex && p.use <= 0 && now-p.idle > 45000) { p.tex.dispose(); if (!p.tex.isCompressedTexture) p.tex.image?.close?.(); pictures.delete(f); }
 }
 export const photoreal = id => state.get(id) || null;
+// Paved forecourts round finished buildings, as sidewalk outlines of one map square.
+export function photorealPaving(id) { return [...entries].flatMap(e => (e.meta.paved?.[id] || []).map(rings => ({kind: 'sidewalk', rings, forecourt: true}))); }
+// Does (x, y) lie in a finished building, or closer to its wall than the margin? The LiDAR counts some roofs the map does not know as trees.
+export function photorealCovers(x, y, margin = .8) {
+  for (const e of entries) {
+    if (Math.hypot(e.x-x, e.y-y) > e.r+margin) continue;
+    for (const {ring} of e.meta.solids) { let inside = false; for (let i = 1; i < ring.length; i++) { const [ax, ay] = ring[i-1], [bx, by] = ring[i], dx = bx-ax, dy = by-ay, t = Math.max(0, Math.min(1, ((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy || 1))); if (Math.hypot(ax+t*dx-x, ay+t*dy-y) < margin) return true; if (ay > y !== by > y && x < ax+(y-ay)*dx/dy) inside = !inside; } if (inside) return true; }
+  }
+  return false;
+}
 export const photorealModels = () => [...state.entries()];
 export function photorealStats() { const o = {known: entries.size, block: 0, far: 0, near: 0, geometryMB: 0, shadeMB: 0, pictureMB: 0, pictures: 0, loading: running}; for (const e of entries) { if (e.root.visible) o[['block', 'far', 'near'][e.level]]++; o.geometryMB += ((e.bytes.far || 0)+(e.bytes.near || 0))/1e6; o.shadeMB += e.level ? (e.bytes.ao || 0)/1e6 : 0; } for (const p of pictures.values()) if (p.tex) { o.pictures++; o.pictureMB += p.tex.userData.bytes/1e6; } for (const k of ['geometryMB', 'shadeMB', 'pictureMB']) o[k] = +o[k].toFixed(1); return o; }

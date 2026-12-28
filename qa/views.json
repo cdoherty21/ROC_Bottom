@@ -2340,6 +2340,186 @@
     720
    ],
    "quality": "low"
+  },
+  "church-front": {
+   "note": "St. Luke and St. Simon Cyrene, straight on",
+   "x": -1434,
+   "y": 229,
+   "h": 1.7,
+   "yaw": 76,
+   "pitch": 30,
+   "fov": 90,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "church-door": {
+   "note": "St. Luke doors",
+   "x": -1440,
+   "y": 227,
+   "h": 1.7,
+   "yaw": 76,
+   "pitch": 12,
+   "fov": 72,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "church-south": {
+   "note": "St. Luke from the parking lot",
+   "x": -1452,
+   "y": 186,
+   "h": 1.7,
+   "yaw": 40,
+   "pitch": 20,
+   "fov": 84,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "terminal-corner": {
+   "note": "Terminal Building from Broad and Fitzhugh",
+   "x": -1415,
+   "y": 184,
+   "h": 1.7,
+   "yaw": 128,
+   "pitch": 28,
+   "fov": 84,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "terminal-fitzhugh": {
+   "note": "Terminal Building, Fitzhugh side",
+   "x": -1406,
+   "y": 143,
+   "h": 1.7,
+   "yaw": 62,
+   "pitch": 34,
+   "fov": 90,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "watts-front": {
+   "note": "Ebenezer Watts House",
+   "x": -1410,
+   "y": 122,
+   "h": 1.7,
+   "yaw": 78,
+   "pitch": 12,
+   "fov": 92,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "watts-plaza": {
+   "note": "Watts plaza columns and the county tower",
+   "x": -1407,
+   "y": 134,
+   "h": 1.7,
+   "yaw": 86,
+   "pitch": 26,
+   "fov": 96,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "cityplace-corner": {
+   "note": "City Place corner entrance",
+   "x": -1452,
+   "y": 300,
+   "h": 1.7,
+   "yaw": 58,
+   "pitch": 26,
+   "fov": 86,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "cityplace-door": {
+   "note": "City Place arch",
+   "x": -1463,
+   "y": 312,
+   "h": 1.7,
+   "yaw": 60,
+   "pitch": 18,
+   "fov": 74,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "cityplace-fitzhugh": {
+   "note": "City Place down Fitzhugh Street",
+   "x": -1479,
+   "y": 351,
+   "h": 1.7,
+   "yaw": 150,
+   "pitch": 26,
+   "fov": 92,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
   }
  }
 }

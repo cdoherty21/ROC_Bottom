@@ -917,6 +917,74 @@
    "model": "photographic model (photoreal/academy)",
    "current_status": "Apartments.",
    "next_step": "Owner review."
+  },
+  {
+   "id": "st-lukes",
+   "name": "St. Luke and St. Simon Cyrene Episcopal Church",
+   "district": "downtown-core",
+   "map_names": [
+    "st. luke and st. simon cyrene episcopal church"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://www.hmdb.org/m.asp?m=156185"
+   ],
+   "osm_id": "osm-way-136715906",
+   "model": "photographic model (photoreal/church)",
+   "current_status": "Active church.",
+   "next_step": "Owner review."
+  },
+  {
+   "id": "terminal-building",
+   "name": "Terminal Building",
+   "district": "downtown-core",
+   "map_names": [
+    "terminal building"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://npgallery.nps.gov/GetAsset/049ffa73-8147-4de0-9891-66ea3e0f79ec"
+   ],
+   "osm_id": "osm-way-108352137",
+   "model": "photographic model (photoreal/terminal)",
+   "current_status": "Apartments.",
+   "next_step": "Owner review."
+  },
+  {
+   "id": "watts-house",
+   "name": "Ebenezer Watts House",
+   "district": "downtown-core",
+   "map_names": [
+    "ebenezer watts house"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://en.wikipedia.org/wiki/Ebenezer_Watts_House"
+   ],
+   "osm_id": "osm-way-108352146",
+   "model": "photographic model (photoreal/watts)",
+   "current_status": "County-owned house and offices.",
+   "next_step": "Owner review."
+  },
+  {
+   "id": "city-place",
+   "name": "City Place (Duffy-Powers Building)",
+   "district": "downtown-core",
+   "map_names": [
+    "city place (duffy-powers building)"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://monroecounty.gov/planning"
+   ],
+   "osm_id": "osm-way-108352090",
+   "model": "photographic model (photoreal/cityplace)",
+   "current_status": "County offices.",
+   "next_step": "Owner review."
   }
  ]
 }

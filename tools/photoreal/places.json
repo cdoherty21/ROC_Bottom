@@ -1227,7 +1227,7 @@
   "monroe": {
    "use": "Being turned into apartments, with shop or office space to let",
    "address": "47 West Main Street",
-   "built": "Mid-20th century, year not confirmed",
+   "built": "1954, from a property listing",
    "about": "A marble bank branch built for Rochester Savings Bank, with a drive-through under the upper floor. Its developer is planning 23 apartments.",
    "tenants": [
     {
@@ -1246,7 +1246,8 @@
    "checked": "2026-12-28",
    "evidence": "Both street fronts, the cut corner and the drive-through follow photos from April 2024, before any conversion work. The south side is partly seen; the west side and roof are estimates.",
    "sources": [
-    "https://www.loopnet.com/Listing/47-W-Main-St-Rochester-NY/35706129"
+    "https://www.loopnet.com/Listing/47-W-Main-St-Rochester-NY/35706129",
+    "https://www.cityfeet.com/cont/listing/47-w-main-st-rochester-ny-14614/cs35706129"
    ],
    "signs": {
     "monroe": {
@@ -1384,6 +1385,155 @@
     "https://www.zillow.com/b/the-academy-building-rochester-ny-BKbCFh/"
    ],
    "signs": {}
+  },
+  "church": {
+   "use": "Church",
+   "address": "17 South Fitzhugh Street",
+   "built": "1824 to 1825, tower about 1855",
+   "about": "The oldest public building in Rochester, designed by Josiah Brady. Nathaniel Rochester helped found the parish. Two congregations merged here in the 1980s, and people call it Two Saints.",
+   "tenants": [
+    {
+     "name": "St. Luke and St. Simon Cyrene (Two Saints)",
+     "kind": "Episcopal church",
+     "where": "whole building",
+     "status": "open"
+    }
+   ],
+   "checked": "2026-12-28",
+   "evidence": "The front, tower and south side follow photos from April 2024. Window tracery is simplified. The north side copies the south; the back is an estimate. Sign text is shortened.",
+   "sources": [
+    "https://www.roccitymag.com/culture/state-of-the-church-18779693/",
+    "https://www.christianpost.com/living/travel-postcard-from-rochester.html?mobile=true",
+    "https://www.hmdb.org/m.asp?m=156185"
+   ],
+   "signs": {
+    "stluke": {
+     "text": "CHURCH OF|ST. LUKE &|ST. SIMON|CYRENE",
+     "style": "letters",
+     "fg": "#f0e6d4",
+     "bg": "",
+     "font": "serif",
+     "lit": 0
+    }
+   }
+  },
+  "terminal": {
+   "use": "Apartments over ground-floor offices and shops",
+   "address": "65 West Broad Street",
+   "built": "1924 to 1926",
+   "about": "An eight-storey brick and limestone office building, now rental apartments.",
+   "tenants": [
+    {
+     "name": "The Terminal Building",
+     "kind": "Apartments",
+     "where": "upper floors",
+     "status": "open"
+    },
+    {
+     "name": "First-floor office, about 3,000 sq ft",
+     "kind": "Space for lease",
+     "where": "ground floor",
+     "status": "vacant"
+    }
+   ],
+   "checked": "2026-12-28",
+   "evidence": "The Fitzhugh front follows photos from April 2024. A title company's name was on the corner windows then; its listed address is now elsewhere and the space is advertised for lease, so no name is shown. Broad Street was seen at a steep angle: its bays and door are estimates, as are the back and roof.",
+   "sources": [
+    "https://npgallery.nps.gov/GetAsset/049ffa73-8147-4de0-9891-66ea3e0f79ec",
+    "https://www.apartments.com/the-terminal-building-rochester-ny/9q9j8w4",
+    "https://www.crexi.com/lease/properties/1121085/new-york-the-terminal-building"
+   ],
+   "signs": {
+    "terminal": {
+     "text": "THE TERMINAL BUILDING",
+     "style": "letters",
+     "fg": "#e9e4d6",
+     "bg": "",
+     "font": "sans",
+     "lit": 0.5
+    }
+   }
+  },
+  "watts": {
+   "use": "District Attorney offices, with the historic Watts House in front",
+   "address": "47 South Fitzhugh Street",
+   "built": "House 1825 to 1827, remodelled in the 1850s; tower year not found",
+   "about": "The oldest surviving house downtown, built for hardware merchant Ebenezer Watts. The county bought it later; a 1990s account calls it a conference center. The office tower behind carries his name.",
+   "tenants": [
+    {
+     "name": "Monroe County District Attorney",
+     "kind": "County government",
+     "where": "tower, Suite 832",
+     "status": "open"
+    },
+    {
+     "name": "Ebenezer Watts House",
+     "kind": "County-owned; current use not confirmed",
+     "where": "the yellow house",
+     "status": "unknown"
+    }
+   ],
+   "checked": "2026-12-28",
+   "evidence": "The house, plaza columns and tower front follow photos from April 2024 and an older one. The house is not on the map: its position comes from the photos and laser points at roof height, good to about a metre. The other tower sides are estimates.",
+   "sources": [
+    "https://monroecounty.gov/da",
+    "https://en.wikipedia.org/wiki/Ebenezer_Watts_House",
+    "https://www.waymarking.com/waymarks/wmH3C7_Watts_Ebenezer_House_Rochester_NY",
+    "https://coord.info/WMH373"
+   ],
+   "signs": {
+    "watts49": {
+     "text": "49",
+     "style": "letters",
+     "fg": "#4a4033",
+     "bg": "",
+     "font": "serif",
+     "lit": 0
+    }
+   }
+  },
+  "cityplace": {
+   "use": "County government offices",
+   "address": "50 West Main Street",
+   "built": "Year not confirmed",
+   "about": "Long known as the Duffy-Powers Building, a white terracotta block with a great arch at the corner. Monroe County departments fill it now.",
+   "tenants": [
+    {
+     "name": "Monroe County Planning and Development",
+     "kind": "County government",
+     "where": "Suite 1150",
+     "status": "open"
+    },
+    {
+     "name": "Monroe County Information Services",
+     "kind": "County government",
+     "where": "6th floor",
+     "status": "open"
+    },
+    {
+     "name": "Monroe County GIS",
+     "kind": "County mapping office",
+     "where": "7th floor",
+     "status": "open"
+    }
+   ],
+   "checked": "2026-12-28",
+   "evidence": "The corner and both street fronts follow photos from April 2024. The number of bays was read at an angle: 7 on Main and 10 on Fitzhugh are close estimates. The west and north sides and the roof are estimates.",
+   "sources": [
+    "https://monroecounty.gov/planning",
+    "https://monroecounty.gov/is",
+    "https://www.monroecounty.gov/gis-contactus?lang=te"
+   ],
+   "signs": {
+    "cityplace": {
+     "text": "CITY PLACE|50 WEST MAIN STREET",
+     "style": "letters",
+     "fg": "#f2efe6",
+     "bg": "",
+     "font": "serif",
+     "lit": 0.8
+    }
+   }
   }
  }
 }
