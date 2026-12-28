@@ -27,6 +27,20 @@ const sourceSlides = fs.readdirSync('cloud/artwork/loading').filter(f=>/^\d+-[a-
 assert.equal(slides.length, sourceSlides.length); assert(slides.length >= 4);
 slides.forEach((slide,i)=>{assert.equal(slide[2],(i*7-1)+'s'); assert.deepEqual(fs.readFileSync(path.join(site,'artwork',slide[1])),fs.readFileSync(path.join('cloud/artwork/loading',sourceSlides[i])));});
 assert(fs.readFileSync(path.join(site,'game_theme.css'),'utf8').includes('roc-art-show '+slides.length*7+'s'));
+// Simulate repeated boot / play loading views using the genuine shuffle code.
+const vm = await import('node:vm'); const store = new Map();
+const sessionStorage = {getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)};
+const layer = {children:sourceSlides.map(f=>({style:{},getAttribute:()=>f})),querySelectorAll(){return this.children;},appendChild(img){this.children=this.children.filter(i=>i!==img);this.children.push(img);}};
+const ctx = vm.createContext({document:{querySelector:()=>layer},window:{},sessionStorage,Math:Object.create(Math)});
+ctx.Math.random=()=>0.999; // intentionally choose the same candidate repeatedly: de-dup must still work
+const shuffle=fs.readFileSync('cloud/loading_art.js','utf8');
+vm.runInContext(shuffle,ctx);
+const first=layer.children[0];ctx.window.rocRotateArt(layer);
+assert.notEqual(layer.children[0],first);
+const next=layer.children[0];vm.runInContext(shuffle,ctx);assert.notEqual(layer.children[0],next);
+assert.equal(new Set(layer.children).size,sourceSlides.length);
+layer.children.forEach((img,i)=>assert.equal(img.style.animationDelay,(i*7-1)+'s'));
+
 assert(html.includes('name="roc-menu-art" content="true"')); assert(shell.includes('gs-has-menu-art'));
 const hero=fs.readdirSync(path.join(site,'artwork')).find(f=>/^menu-[a-f0-9]+\.jpg$/.test(f));
 assert(hero); assert.deepEqual(fs.readFileSync(path.join(site,'artwork',hero)),fs.readFileSync('cloud/artwork/menu.jpg'));

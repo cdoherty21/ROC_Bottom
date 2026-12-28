@@ -199,7 +199,7 @@ export function createShell(api) {
   pause.addEventListener('input', e => { const k = e.target.dataset.k; if (k && e.target.type === 'range') { s[k] = Number(e.target.value); const out=pause.querySelector('[data-value="'+k+'"]'); if(out)out.textContent=formatRange(k,s[k],out.dataset.unit||''); saveSettings(s); api.apply?.(s, k); } });
   $('gs-play').onclick = () => {
     start.classList.add('gs-hide'); playing = true; api.onPause?.(false); api.onStart?.();
-    if (!api.ready()) { loading.classList.remove('gs-hide'); showTip(); }
+    if (!api.ready()) { window.rocRotateArt?.(loading.querySelector('.roc-art-layer')); loading.classList.remove('gs-hide'); showTip(); }
   };
   for (const [b, p] of [['gs-settings-btn', 'settings'], ['gs-controls-btn', 'controls'], ['gs-credits-btn', 'credits']]) $(b).onclick = () => { start.classList.add('gs-hide'); openPause(p, 'start'); };
   addEventListener('keydown', e => {

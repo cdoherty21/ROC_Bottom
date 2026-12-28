@@ -73,7 +73,7 @@ Interactive warning, error, health and selection colors must also have an icon o
 - Prefer a 16:9 landscape master (1920×1080 or higher when available); the supplied 1344×756 originals are approved. Supply a portrait-specific composition only when the owner requests one. Do not stretch or crop away the embedded logo.
 - Include enough negative space for controls/loading feedback. Preserve the original; export compressed delivery variants when justified and compare visually against the master.
 - Each artwork entry has an ID, subject, intended screen, source/rights, approval status, file path, dimensions and version. Record new approvals here or in a dedicated artwork manifest as the library grows. Keep only redistributable assets in public GitHub.
-- Main-menu art is a separate role from loading art; change it only at Connor's direction. The loading rotation discovers numbered files under `cloud/artwork/loading/`; new slide every seven seconds, smooth one-second crossfade, no artificial delay before the player enters the game.
+- Main-menu art is a separate role from loading art; change it only at Connor's direction. The loading rotation discovers numbered files under `cloud/artwork/loading/`; shuffle at each loading view (avoid repeating the previous first image in the same tab), new slide every seven seconds, smooth one-second crossfade, no artificial delay before the player enters the game.
 - Artwork in the repository is a visual target, NOT an in-engine screenshot. Promotional images should distinguish illustration from actual gameplay.
 
 ## 4. Interface art system
@@ -83,7 +83,7 @@ The game launches like a finished console title: branded startup/loading, main m
 | Screen | Visual rule |
 |---|---|
 | Main menu | High Falls hero, its native upper-left logo intact; cream primary **Play / Continue**, dark slate secondary **Settings**, **Controls**, **Credits** in the lower-left foreground. Keep falls/skyline clear. Portrait: full art above a compact button list. |
-| Loading | Entire approved illustration visible, unobtrusive spinner/progress and optional Rochester tip near bottom. Seven-second rotation, one-second crossfade, reduced-motion still. Never hold ready gameplay just to show another picture. |
+| Loading | Entire approved illustration visible, unobtrusive spinner/progress and optional Rochester tip near bottom. Randomized order per load, seven-second rotation, one-second crossfade, reduced-motion still. Never hold ready gameplay just to show another picture. |
 | Pause/settings | Same slate/cream language, readable hierarchy, translucent/solid contrast as needed, not an unrelated dashboard. |
 | Map | Geographic accuracy first. Dark coherent cartographic style, major/minor road hierarchy, building outlines near zoom, route and player markers with meaningful shapes. Consistent typography, no distracting black grid/borders. |
 | HUD | Minimal: minimap, street/location, essential health/action status and short readable prompts. No debug information; fade transient notices away. |
