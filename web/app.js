@@ -48,7 +48,7 @@ async function init() {
     shadowM: {value: new THREE.Matrix4()}, sunDir: {value: new THREE.Vector3(...meta.sun)}, sunCol: {value: new THREE.Vector3(...meta.sunColor)}, lightMax: {value: meta.lightMax}, skyMax: {value: meta.skyMax},
     time: {value: 0}, final: {value: 1}, capture: {value: 0}, shadowTexel: {value: 1/size}, exposure: {value: +(Q.get('ev') || 1.5)}, toneMappingExposure: {value: 1}});
   const SPEC = {   // texture, tile (m), defines, roughness, metal
-    brick: ['brick', [4.88, 3.2], 'BRICK WEATHER'], orange: ['brick', [4.88, 3.2], 'BRICK WEATHER', 0, 0, [1.30, 1.06, .74]], stone: ['stone', [4.8, 3.2], 'WEATHER'], concrete: ['concrete', [6, 6], 'WALK'], asphalt: ['asphalt', [3.1, 3.1], 'ROAD'],
+    brick: ['brick', [4.88, 3.2], 'BRICK WEATHER'], orange: ['brick', [4.88, 3.2], 'BRICK WEATHER', 0, 0, [1.30, 1.06, .74]], stone: ['stone', [4.8, 3.2], 'WEATHER'], concrete: ['concrete', [6, 6], 'WALK'], asphalt: ['asphalt', [1.45, 1.45], 'ROAD'],
     copper: ['copper', [3, 3], ''], dial: ['dial', [1, 1], 'DIALM'], flag: ['flag', [1, 1], 'FLAG'], glass: ['plain', [1, 1], 'GLASS'], cornice: ['plain', [2.5, 2.5], 'PLAIN', .55, .0], frame: ['plain', [2.5, 2.5], 'PLAIN', .52], tan: ['plain', [2.5, 2.5], 'PLAIN WEATHER', .8],
     black: ['plain', [2.5, 2.5], 'PLAIN NOTEX', .38], steel: ['plain', [2.5, 2.5], 'PLAIN NOTEX', .45, .3], white: ['plain', [2.5, 2.5], 'PLAIN WHITE', .6], yellow: ['plain', [2.5, 2.5], 'PLAIN', .4], paint: ['plain', [2.5, 2.5], 'PLAIN PAINT', .7], green: ['plain', [2.5, 2.5], 'PLAIN PAINT', .8],
     red: ['plain', [2.5, 2.5], 'PLAIN WEATHER', .85], stucco: ['plain', [2.5, 2.5], 'PLAIN WEATHER', .85], granite: ['plain', [1.1, 1.1], 'PLAIN', .7], roof: ['plain', [2.5, 2.5], 'PLAIN', .9], dark: ['plain', [2.5, 2.5], 'PLAIN', .7], bark: ['plain', [.6, .6], 'PLAIN NOTEX', .9]};
@@ -104,7 +104,7 @@ function draw() {
   let f = me.fov || 58; if (W < H) f = 2*Math.atan(Math.tan(f*Math.PI/360)*Math.min(1.35, 1.0/Math.sqrt(W/H)))*180/Math.PI; cam.fov = f;
   const cp = Math.cos(me.pitch); cam.position.set(me.x, me.y, me.z); cam.lookAt(me.x+Math.cos(me.yaw)*cp, me.y+Math.sin(me.yaw)*cp, me.z+Math.sin(me.pitch)); cam.updateProjectionMatrix();
   if (me.lens) { // shifted lens, like the straightened photograph (1051 x 789 px frame)
-    const [f, cx, cy] = me.lens, a = W/H, k = Math.max(1, 1051/789/a), h = 789*k, w = h*a, e = cam.projectionMatrix.elements; e[0] = 2*f/w; e[5] = 2*f/h; e[8] = 1-2*(cx+(w-1051)/2)/w; e[9] = 2*(cy+(h-789)*.2)/h-1; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); }
+    const [f, cx, cy] = me.lens, a = W/H, k = Math.max(1, 1051/789/a), h = 789*k, w = h*a, e = cam.projectionMatrix.elements; e[0] = 2*f/w; e[5] = 2*f/h; e[8] = 1-2*(cx+(w-1051)/2)/w; e[9] = 2*(cy+(h-789)*.42)/h-1; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); }
   cam.updateMatrixWorld();
   U.time.value = clock; gl.info.reset(); gl.setRenderTarget(null); gl.clear(); gl.render(scene, cam);
 }

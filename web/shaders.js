@@ -108,7 +108,7 @@ void main(){
       float gut=smoothstep(.9,0.,min(abs(vP.y+5.2),abs(vP.y+22.6))); a*=1.-.35*gut*step(-3.,vP.x);
     #endif
     #ifdef PAINT
-      float wear=texture2D(tMacro,vP.xy*.37).b*.6+texture2D(tMacro,vP.xy*.09).r*.6; float grain=texture2D(tN,vP.xy/1.1).b; palpha=(1.-smoothstep(.80,1.35,wear+grain*.5))*.95; a*=.80+.3*grain;
+      float wear=texture2D(tMacro,vP.xy*.37).b*.6+texture2D(tMacro,vP.xy*.09).r*.6; float grain=texture2D(tN,vP.xy/1.1).b; palpha=(1.-smoothstep(.93,1.16,wear*.55+grain*.62))*.95; a*=.80+.3*grain;
     #endif
     #ifdef WALK
       a*=.90+.22*m2.g; 
