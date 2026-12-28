@@ -30,7 +30,7 @@ SITES = {
     'main17': dict(id='osm-way-136719300', name='17 East Main Street', origin=fc.MP[0], deg=ang(fc.MP[0], fc.MP[1]), base=1.58, build=fc.main17, seed=1960, solids=[(20.6, fc.MO)]),
     'powers': dict(id='osm-way-108360405', name='Powers Building', origin=fc.PP[0], deg=ang(fc.PP[0], fc.PP[1]), base=2.12, build=fc.powers, seed=1869, solids=[(38., fc.PQ), (57., [(13.5, 4.1), (21.7, 4.1), (21.7, 12.3), (13.5, 12.3)])]),
     'firstfed': dict(id='osm-way-108356814', name='First Federal Plaza', origin=tw.FP[0], deg=ang(tw.FP[0], tw.FP[1]), base=tw.BASE, build=tw.firstfed, seed=1976, solids=[(9.8, tw.FO), (79., tw.TO), (89.9, tw.RINGO)]),
-    'crossroads': dict(id='osm-way-108360411', name='Crossroads Building', origin=tw.CP[0], deg=ang(tw.CP[0], tw.CP[1]), base=1.12, build=tw.crossroads, seed=1969, solids=[(58.6, tw.CO)]),
+    'crossroads': dict(id='osm-way-108360411', name='Crossroads Building', origin=tw.CP[0], deg=ang(tw.CP[0], tw.CP[1]), base=1.75, build=tw.crossroads, seed=1969, solids=[(58., tw.CO)]),
     'executive': dict(id='osm-relation-1538287', name='Executive Building', origin=tw.XP[0], deg=ang(tw.XP[0], tw.XP[1]), base=2.08, build=tw.executive, seed=1910, solids=[(32.6, tw.XO)]),
 }
 CLAY = ('cbrick', 'ybrick', 'cobrick', 'crbrick', 'pbrick', 'tbrick', 'mbrick', 'obrick', 'wbrick', 'slates', 'sbrick', 'longbrick', 'gbrick')

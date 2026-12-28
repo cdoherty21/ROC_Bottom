@@ -1746,6 +1746,24 @@
     720
    ],
    "quality": "low"
+  },
+  "crossroads-lobby": {
+   "note": "Under the open corner of the Crossroads Building",
+   "x": -1319,
+   "y": 356,
+   "h": 1.7,
+   "yaw": 28,
+   "pitch": 10,
+   "fov": 70,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
   }
  }
 }

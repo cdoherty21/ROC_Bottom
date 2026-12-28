@@ -127,7 +127,7 @@ def tower(s):
 
 # ------------------------------------------------------------------ Crossroads Building
 CP = [(-1324.013, 362.371), (-1307.757, 367.166), (-1322.328, 417.146), (-1350.39, 401.747)]; CO = local(CP, CP[0], CP[1])
-CG, CF, CH = 5.2, 3.74, 58.6; GX = 8.5                                 # glass on Main ends here, then the cut-back corner and the brick fins
+CG, CF, CH = 5.2, 3.7, 58.0; GX = 8.5                                 # glass on Main ends here, then the cut-back corner and the brick fins
 CFINS = [(11.4, .35, 13.0), (14.0, .0, 16.95)]                         # left edge, how far back it stands, right edge
 
 
@@ -138,7 +138,7 @@ def crossroads(s):
     st = edge(s, D, A, 0); L = math.dist(D, A); m = edge(s, A, (GX, 0), 60); ch = edge(s, (GX, 0), E, 75); no = edge(s, C, D, 90); LN = math.dist(C, D)
     curtain(st, 0, L, rows, 31, 0); curtain(m, .0, .45, rows, 1, 0); curtain(m, .45, GX-.45, rows, 5, 0); curtain(m, GX-.45, GX, rows, 1, 0); curtain(ch, 0, cut*1.414, rows, 2, 0); curtain(no, 0, LN, rows, 21, 0)
     for w, l in ((st, L), (m, GX), (ch, cut*1.414), (no, LN)): w.box(0, l, CH, CH+.12, -.4, .04, 'black', 'ftb', dens=.2)
-    H = 66.4                                                           # two tall brick fins on Main, then the plain lift and stair wall down the east side
+    H = 65.9                                                           # two tall brick fins on Main, then the plain lift and stair wall down the east side
     for x0, y0, x1 in CFINS:
         a, b, c, d = (x0, y0), (x1, y0), (x1, 9.), (x0, 9.)
         for p, q in ((a, b), (b, c), (d, a)): w = edge(s, p, q, x0*3); w.face(0, math.dist(p, q), 0, H, 0, g, dens=.1)
@@ -155,7 +155,9 @@ def crossroads(s):
         for i in range(n): fixed(w, u0+i*e, u0+(i+1)*e, .18, CG-.35, -.03, 'black', (u0, .1), 2, False)
         s.lite = False; w.face(u0, u1, CG-.35, CG, 0, 'black', dens=.2)
     P0 = tuple(st.pt(L-op, 0, 0)[:2]); Q0 = tuple(st.pt(L-op, 0, -dp)[:2]); Q1 = (dp*.9+1., dp); Q2 = (E[0], dp)
-    s.quad([(*p, CG-.02) for p in (P0, Q0, Q1, Q2)][::-1], 'stucco', dens=.15); s.quad([(*p, CG-.02) for p in (P0, Q2, (GX, 0), A)][::-1], 'stucco', dens=.15); s.quad([(*p, .03) for p in (P0, A, (GX, 0), Q2)], 'dgranite', dens=.12); s.quad([(*p, .03) for p in (P0, Q2, Q1, Q0)], 'dgranite', dens=.12)
+    def slab(p, z, mat, up):                                          # wound so that it faces up or down whatever the order of its corners
+        a = sum(u[0]*v[1]-v[0]*u[1] for u, v in zip(p, p[1:]+p[:1])); s.quad([(*q, z) for q in (p if (a > 0) == up else p[::-1])], mat, dens=.12)
+    for p in ([P0, Q0, Q1, Q2], [P0, Q2, (GX, 0), A]): slab(p, CG-.02, 'stucco', False); slab(p, .24, 'dgranite', True)
     edge(s, P0, Q0).face(0, dp, 0, CG, 0, 'dgranite', **K)
     w = edge(s, Q0, Q1, 7); l = math.dist(Q0, Q1); n = round(l/1.55); e = l/n; [(fixed(w, i*e, (i+1)*e, .05, 2.75, 0, 'gold', (0, .1), 2, True, .11), fixed(w, i*e, (i+1)*e, 2.75, CG, 0, 'black', (0, .1), 2, True)) for i in range(n)]
     w = edge(s, Q1, Q2, 7); l = math.dist(Q1, Q2); n = max(1, round(l/1.6)); e = l/n; [(fixed(w, i*e, (i+1)*e, .05, 2.75, 0, 'gold', (0, .1), 2, True, .11), fixed(w, i*e, (i+1)*e, 2.75, CG, 0, 'black', (0, .1), 2, True)) for i in range(n)]
