@@ -2,6 +2,7 @@
 // (season, weather, time of day, radio, quality, hints), controls and credits, and a clean HUD that keeps
 // only the minimap with your location under it. Everything else lives in the pause menu (Esc / P / Start).
 const $ = id => document.getElementById(id);
+const icon = name => '<span class="roc-icon" data-ui-icon="'+name+'" aria-hidden="true"></span>';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 
 // Loading-screen tips: true Rochester history (checked facts, plain wording) and original jokes.
@@ -79,13 +80,13 @@ export function createShell(api) {
   const mk = (id, html) => { const d = document.createElement('div'); d.id = id; d.className = 'gs-screen'; d.innerHTML = html; document.body.append(d); return d; };
   const title = '<h1>ROC <span>BOTTOM</span></h1><div class="gs-tag">It\'s all downhill from here.</div>';
   const saved = () => { try { return !!localStorage.getItem('roc.save.v1') || !!localStorage.getItem('roc.missions.v1'); } catch { return false; } };
-  const start = mk('gs-start', title + `<div class="gs-menu"><button id="gs-play">${saved() ? 'Continue' : 'Play'}</button><button id="gs-settings-btn">Settings</button><button id="gs-controls-btn">Controls</button><button id="gs-credits-btn">Credits</button></div>` + SKYLINE +
+  const start = mk('gs-start', title + `<div class="gs-menu"><button id="gs-play">${icon('play')}<span id="gs-play-label">${saved() ? 'Continue' : 'Play'}</span></button><button id="gs-settings-btn">${icon('settings')}<span>Settings</span></button><button id="gs-controls-btn">${icon('controller')}<span>Controls</span></button><button id="gs-credits-btn">${icon('info')}<span>Credits</span></button></div>` + SKYLINE +
     '<div class="gs-small">An original parody of Rochester, NY. All characters, businesses and broadcasts are fictional.</div>');
   if (document.querySelector('meta[name="roc-menu-art"]')) start.classList.add('gs-has-menu-art');
   const release = document.querySelector('meta[name="roc-release"]')?.content;
   const releaseTime = Date.parse(document.querySelector('meta[name="roc-release-time"]')?.content || '');
   const version = document.createElement('p'); version.className = 'gs-version'; version.textContent = release ? 'Version ' + release : ''; start.append(version);
-  const update = document.createElement('button'); update.id = 'gs-update'; update.hidden = true; update.textContent = 'Update available · reload'; start.querySelector('.gs-menu').append(update);
+  const update = document.createElement('button'); update.id = 'gs-update'; update.hidden = true; update.innerHTML = icon('refresh') + '<span>Update available · reload</span>'; start.querySelector('.gs-menu').append(update);
   let latest = null, checking = false, lastCheck = 0;
   async function checkRelease() {
     if (!release || checking || start.classList.contains('gs-hide') || Date.now() - lastCheck < 60000) return;
@@ -103,46 +104,69 @@ export function createShell(api) {
   const art = document.querySelector('#loading .roc-art-layer');
   if (art) loading.prepend(art.cloneNode(true));
   loading.classList.add('gs-hide');
-  const pause = mk('gs-pause', '<div class="gs-panel" id="gs-panel"></div>'); pause.classList.add('gs-hide');
+  const pause = mk('gs-pause', '<div class="gs-panel" id="gs-panel" role="dialog" aria-modal="true" aria-labelledby="gs-page-title"></div>'); pause.classList.add('gs-hide');
   let tipI = Math.floor(Math.random() * TIPS.length), tipTimer = 0, playing = false, paused = false;
   const showTip = () => { $('gs-tip').textContent = TIPS[tipI++ % TIPS.length]; };
 
+  const readQuality = () => { try { return new URLSearchParams(location.search).get('quality') || localStorage.getItem('roc.quality.v1') || window.roc3d?.quality || 'auto'; } catch { return 'auto'; } };
+  const field = (k, label, control) => `<div class="gs-row"><label for="gs-field-${k}">${esc(label)}</label>${control}</div>`;
+  const opt = (k, label, list) => field(k, label, `<select id="gs-field-${k}" data-k="${k}">${list.map(([v, l]) => `<option value="${v}"${String(k === 'quality' ? readQuality() : s[k]) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`);
+  const formatRange = (k,v,unit='') => k==='volume' ? Math.round(Number(v)*100)+'%' : Number(v)+unit;
+  const range = (k, label, min, max, step, unit = '') => field(k, label, `<div class="roc-range"><input id="gs-field-${k}" type="range" min="${min}" max="${max}" step="${step}" value="${esc(s[k])}" data-k="${k}"><output for="gs-field-${k}" data-value="${k}" data-unit="${unit}">${esc(formatRange(k,s[k],unit))}</output></div>`);
+  const group = (glyph, title, subtitle, fields) => `<section class="roc-ui-group"><div class="roc-ui-group-head">${icon(glyph)}<div><h3>${title}</h3><p>${subtitle}</p></div></div>${fields.join('')}</section>`;
   function settingsHtml() {
-    const opt = (k, list) => `<select data-k="${k}">${list.map(([v, l]) => `<option value="${v}"${String(s[k]) === String(v) ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
-    return `<h2>Settings</h2>
-<div class="gs-row"><label>Season</label>${opt('season', [['auto', 'Match the calendar'], ['spring', 'Spring (lilacs)'], ['summer', 'Summer'], ['fall', 'Fall'], ['winter', 'Winter']])}</div>
-<div class="gs-row"><label>Weather</label>${opt('weather', [['auto', 'Changes on its own'], ['sun', 'Sun'], ['gloom', 'Gloom (classic Rochester)'], ['rain', 'Rain'], ['wet', 'After the rain'], ['snow', 'Snow']])}</div>
-<div class="gs-row"><label>Time of day</label>${opt('time', [['day', 'Day'], ['golden', 'Golden hour'], ['dusk', 'Dusk'], ['night', 'Night']])}</div>
-<div class="gs-row"><label>Clock</label>${opt('clock', [['cycle', 'Day and night pass (72 min a day)'], ['frozen', 'Frozen at the time above']])}</div>
-<div class="gs-row"><label>Radio</label>${opt('radio', [['true', 'On (N toggles)'], ['false', 'Off']])}</div>
-<div class="gs-row"><label>Radio volume</label><input type="range" min="0" max="1" step=".05" value="${s.volume}" data-k="volume"></div>
-<div class="gs-row"><label>Estimated street wear</label>${opt('estimatedWear', [['true', 'On'], ['false', 'Off']])}</div>
-<div class="gs-row"><label>Street lens (mm)</label><input type="range" min="35" max="50" step="1" value="${s.lensMM}" data-k="lensMM"></div>
-<div class="gs-row"><label>Mouse sensitivity</label><input type="range" min=".3" max="2.5" step=".05" value="${s.mouse}" data-k="mouse"></div>
-<div class="gs-row"><label>Invert mouse look</label>${opt('invertY', [['false', 'Off'], ['true', 'On']])}</div>
-<div class="gs-row"><label>Slow motion in the weapon wheel</label>${opt('slowmo', [['true', 'On'], ['false', 'Off']])}</div>
-<div class="gs-row"><label>Graphics quality</label>${opt('quality', [['auto', 'Auto (best for this computer)'], ['low', 'Low (older laptops)']])}</div>
-<div class="gs-row"><label>Hints</label>${opt('hints', [['true', 'Show'], ['false', 'Hide']])}</div>
-<div class="gs-menu" style="margin-top:16px"><button data-go="back">Back</button></div>`;
+    return '<div class="roc-settings-grid">'+[
+      group('sun','Environment','Set the time, season and conditions.',[
+        opt('season','Season',[['auto','Match the calendar'],['spring','Spring (lilacs)'],['summer','Summer'],['fall','Fall'],['winter','Winter']]),
+        opt('weather','Weather',[['auto','Changes on its own'],['sun','Sun'],['gloom','Gloom (classic Rochester)'],['rain','Rain'],['wet','After the rain'],['snow','Snow']]),
+        opt('time','Time of day',[['day','Day'],['golden','Golden hour'],['dusk','Dusk'],['night','Night']]),
+        opt('clock','World clock',[['cycle','Cycle (72 min)'],['frozen','Frozen']])
+      ]),
+      group('display','Graphics','Auto adapts; Low is for older laptops.',[
+        opt('quality','Quality',[['auto','Auto'],['low','Low']]),
+        opt('estimatedWear','Estimated street wear',[['true','On'],['false','Off']]),
+        range('lensMM','Street lens',35,50,1,' mm')
+      ]),
+      group('audio','Audio','Tune the radio and volume.',[
+        opt('radio','Radio',[['true','On (N toggles)'],['false','Off']]),
+        range('volume','Radio volume',0,1,.05)
+      ]),
+      group('controller','Gameplay & input','Adjust camera comfort and gameplay hints.',[
+        range('mouse','Mouse sensitivity',.3,2.5,.05),
+        opt('invertY','Invert mouse look',[['false','Off'],['true','On']]),
+        opt('slowmo','Weapon wheel slow motion',[['true','On'],['false','Off']]),
+        opt('hints','Hints',[['true','Show'],['false','Hide']])
+      ])
+    ].join('')+'</div>';
   }
   const CONTROLS = [['W A S D', 'Jog / drive'], ['Shift', 'Sprint'], ['Alt (hold)', 'Walk'], ['Ctrl', 'Crouch (sneak) on / off'], ['Space', 'Jump · vault · climb · handbrake'], ['Mouse', 'Look (click to capture)'], ['Right mouse', 'Aim (over the shoulder)'], ['V', 'Camera: close / standard / far / first person'], ['E', 'Talk, use, enter / exit car'], ['H (driving)', 'Horn'], ['L (driving)', 'Headlights'], ['[ ] (driving)', 'Turn signals'], ['C (driving)', 'Cinematic camera'],
     ['C', 'Ringo commands'], ['Tab (hold)', 'Weapon wheel · LB on a controller'], ['Click / RT', 'Fire · punch when unarmed'], ['X (hold, still)', 'Hands up: surrender to nearby police'], ['Q', 'Reload'], ['N', 'Radio on / off'], [', .', 'Radio station'],
     ['M', 'Map · click a street for a purple route'], ['F', 'Find an address'], ['R', 'Respawn at Liberty Pole'], ['Esc / P', 'Pause']];
-  const controlsHtml = () => `<h2>Controls</h2><table>${CONTROLS.map(([k, v]) => `<tr><td><kbd>${esc(k)}</kbd></td><td>${esc(v)}</td></tr>`).join('')}</table><p style="opacity:.8">Gamepad (Classic): left stick move (tilt to walk), ✕ sprint, □ jump, L3 crouch, ○ reload, L2 aim, R2 fire, △ enter car; driving R2/L2 throttle/brake, R1 handbrake, L3 horn, ○ cinematic; LB hold wheel / tap map. Modern and custom layouts under Controls.</p><div class="gs-menu"><button data-go="back">Back</button></div>`;
-  const creditsHtml = () => `<h2>Credits</h2><p>ROC Bottom is an original parody. All characters, businesses, ads and radio shows are fictional; any resemblance is satire.</p>
-<p><b>Map data</b> © OpenStreetMap contributors (ODbL). <b>Heights and terrain</b> USGS 3DEP LiDAR 2018 (public domain). <b>Aerial reference</b> NYS ITS Geospatial Services (local copy). <b>Boundaries</b> U.S. Census (public domain).
-<b>Engine</b> three.js (MIT). <b>Materials</b> Poly Haven (CC0). Buildings, facades and street markings are estimates, not surveys.</p><div class="gs-menu"><button data-go="back">Back</button></div>`;
-  let back = 'pause';
+  const controlGroup = (glyph,title,items) => `<section class="roc-ui-group"><div class="roc-ui-group-head">${icon(glyph)}<div><h3>${title}</h3></div></div><dl class="roc-control-list">${items.map(([k,v])=>`<div><dt><kbd>${esc(k)}</kbd></dt><dd>${esc(v)}</dd></div>`).join('')}</dl></section>`;
+  const controlsHtml = () => '<div class="roc-settings-grid roc-controls-grid">'+[
+    controlGroup('walk','Movement & camera',CONTROLS.slice(0,9)),
+    controlGroup('vehicle','Driving',CONTROLS.slice(9,13)),
+    controlGroup('interact','Character & action',CONTROLS.slice(13,18)),
+    controlGroup('map','World & navigation',CONTROLS.slice(18)),
+    group('controller','Gamepad · Classic','',[`<p class="roc-credit-copy">Left stick move / steer · ✕ sprint · □ jump · L3 crouch · ○ reload · L2 aim · R2 action · △ enter car. Driving: R2/L2 throttle/brake, R1 handbrake, L3 horn, ○ cinematic. LB hold wheel / tap map.</p>`])
+  ].join('')+'</div>';
+  const creditsHtml = () => `<div class="roc-credits-brand"><span class="roc-ui-kicker">AN ORIGINAL ROCHESTER GAME</span><strong>ROC BOTTOM</strong><em>It's all downhill from here.</em><p>Set in Rochester, New York. Original characters, fictional missions and broadcasts satirize life in the city. Buildings and streets are geographic reconstructions, not surveys.</p></div><div class="roc-settings-grid">${[
+    group('map','World sources','',[`<p class="roc-credit-copy"><b>Map data</b> © OpenStreetMap contributors (ODbL).<br><b>Heights &amp; terrain</b> USGS 3DEP LiDAR 2018 (public domain).<br><b>Boundaries</b> U.S. Census (public domain).${window.ROC?.web ? '' : '<br><b>Aerial reference</b> NYS ITS Geospatial Services (local copy).'}</p>`]),
+    group('info','Technology & art','',[`<p class="roc-credit-copy"><b>Engine</b> three.js (MIT).<br><b>Materials</b> Poly Haven (CC0).<br><b>Illustrations and art direction</b> Owner-approved ROC Bottom artwork.<br><b>Development</b> ROC Bottom project and its contributors.</p>`])
+  ].join('')}</div>`;
+  const menuButton = (go,label,glyph,primary=false) => `<button type="button" data-go="${go}" class="${primary?'roc-primary':''}">${icon(glyph)}<span>${label}</span></button>`;
+  let back = 'pause', currentPage = 'pause';
+  const names = {pause:'Paused',settings:'Settings',controls:'Controls',credits:'Credits'};
   function page(name) {
-    const panel = $('gs-panel');
-    if (name === 'pause') panel.innerHTML = `<h2>Paused</h2><p class="gs-who">Connor · with Ringo</p><div class="gs-menu"><button data-go="resume">Resume</button><button data-go="settings">Settings</button><button data-go="controls">Controls</button><button data-go="credits">Credits</button><button data-go="respawn">Back to Liberty Pole</button><button data-go="title">Title screen</button></div>`;
-    if (name === 'settings') panel.innerHTML = settingsHtml();
-    if (name === 'controls') panel.innerHTML = controlsHtml();
-    if (name === 'credits') panel.innerHTML = creditsHtml();
-    panel.querySelector('button')?.focus();
+    const panel = $('gs-panel'); currentPage = name; panel.dataset.page = name;
+    const nav = name === 'pause' ? '' : '<nav class="roc-panel-tabs" aria-label="Game options">'+[['settings','Settings','settings'],['controls','Controls','controller'],['credits','Credits','info']].map(([id,label,glyph])=>`<button type="button" data-go="${id}" aria-pressed="${id===name}">${icon(glyph)}${label}</button>`).join('')+'</nav>';
+    const header = `<header class="roc-panel-header"><div><div class="roc-ui-kicker">ROC BOTTOM <span> / </span>${name==='pause'?'GAME MENU':'OPTIONS'}</div><h2 id="gs-page-title">${names[name]}</h2></div>${name==='pause'?menuButton('resume','Resume','play',true):menuButton('back','Back','back')}</header>`;
+    const contents = name === 'settings' ? settingsHtml() : name === 'controls' ? controlsHtml() : name === 'credits' ? creditsHtml() : `<p class="gs-who">Connor · with Ringo</p><div class="gs-menu roc-pause-actions">${menuButton('settings','Settings','settings')}${menuButton('controls','Controls','controller')}${menuButton('credits','Credits','info')}${menuButton('respawn','Back to Liberty Pole','pin')}${menuButton('title','Title screen','home')}</div>`;
+    panel.innerHTML = header+nav+`<div class="roc-panel-body">${contents}</div><footer class="roc-panel-footer"><span>${name==='settings'?'Changes are saved automatically.':name==='controls'?'Keyboard, mouse and controller support.':name==='credits'?'Made for the Flower City.':'Your progress stays saved.'}</span><span><kbd>Esc</kbd> ${name==='pause'?'Resume':'Back'}</span></footer>`;
+    (name==='pause'?panel.querySelector('[data-go="resume"]'):panel.querySelector('[data-go="back"]'))?.focus({preventScroll:true});
   }
   function openPause(name = 'pause', from = 'pause') {
-    back = from; paused = true; pause.classList.remove('gs-hide'); page(name);
+    back = from; paused = true; pause.classList.toggle('roc-from-title', from === 'start'); pause.classList.remove('gs-hide'); page(name);
     if (document.pointerLockElement) document.exitPointerLock?.();
     api.onPause?.(true);
   }
@@ -150,10 +174,21 @@ export function createShell(api) {
   pause.addEventListener('click', e => {
     const go = e.target.closest('[data-go]')?.dataset.go; if (!go) return;
     if (go === 'resume') closePause();
-    else if (go === 'back') { if (back === 'start') { closePause(); start.classList.remove('gs-hide'); } else page('pause'); }
+    else if (go === 'back') returnFromPage();
     else if (go === 'respawn') { closePause(); api.respawn?.(); }
-    else if (go === 'title') { api.onTitle?.(); playing = false; paused = false; pause.classList.add('gs-hide'); start.classList.remove('gs-hide'); $('gs-play').textContent = saved() ? 'Continue' : 'Play'; checkRelease(); }
+    else if (go === 'title') { api.onTitle?.(); playing = false; paused = false; pause.classList.add('gs-hide'); start.classList.remove('gs-hide'); $('gs-play-label').textContent = saved() ? 'Continue' : 'Play'; checkRelease(); }
     else page(go);
+  });
+  function returnFromPage() {
+    if (back === 'start') { closePause(); start.classList.remove('gs-hide'); $('gs-play').focus(); }
+    else page('pause');
+  }
+  pause.addEventListener('keydown', e => {
+    if (e.key !== 'Tab') return;
+    const focusable=[...pause.querySelectorAll('button:not(:disabled),select:not(:disabled),input:not(:disabled)')];
+    if (!focusable.length) return;
+    if ((e.shiftKey && document.activeElement===focusable[0]) || (!e.shiftKey && document.activeElement===focusable.at(-1))) { e.preventDefault(); (e.shiftKey?focusable.at(-1):focusable[0]).focus(); }
+    e.stopPropagation();
   });
   pause.addEventListener('change', e => {
     const k = e.target.dataset.k; if (!k) return;
@@ -161,7 +196,7 @@ export function createShell(api) {
     if (k === 'quality') { localStorage.setItem('roc.quality.v1', v); const u = new URL(location.href); u.searchParams.set('quality', v); location.href = u; return; }
     s[k] = v; saveSettings(s); api.apply?.(s, k);
   });
-  pause.addEventListener('input', e => { const k = e.target.dataset.k; if (k && e.target.type === 'range') { s[k] = Number(e.target.value); saveSettings(s); api.apply?.(s, k); } });
+  pause.addEventListener('input', e => { const k = e.target.dataset.k; if (k && e.target.type === 'range') { s[k] = Number(e.target.value); const out=pause.querySelector('[data-value="'+k+'"]'); if(out)out.textContent=formatRange(k,s[k],out.dataset.unit||''); saveSettings(s); api.apply?.(s, k); } });
   $('gs-play').onclick = () => {
     start.classList.add('gs-hide'); playing = true; api.onPause?.(false); api.onStart?.();
     if (!api.ready()) { loading.classList.remove('gs-hide'); showTip(); }
@@ -169,9 +204,9 @@ export function createShell(api) {
   for (const [b, p] of [['gs-settings-btn', 'settings'], ['gs-controls-btn', 'controls'], ['gs-credits-btn', 'credits']]) $(b).onclick = () => { start.classList.add('gs-hide'); openPause(p, 'start'); };
   addEventListener('keydown', e => {
     const k = e.key.toLowerCase();
-    if (!playing) { if (k === 'enter' && !start.classList.contains('gs-hide')) $('gs-play').click(); return; }
+    if (!playing) { if(k==='escape' && paused){e.preventDefault();returnFromPage();} else if (k === 'enter' && !start.classList.contains('gs-hide') && !['BUTTON','INPUT','SELECT'].includes(e.target?.tagName)) $('gs-play').click(); return; }
     if ((k === 'escape' || k === 'p') && !e.repeat && api.canPause?.() !== false) {
-      if (paused) closePause(); else if (k === 'p' || !document.pointerLockElement) openPause();
+      if (paused) { if(k==='escape' && currentPage!=='pause')returnFromPage();else closePause(); } else if (k === 'p' || !document.pointerLockElement) openPause();
     }
   });
   // Skip the start menu for automated tests and direct links (?start=0).

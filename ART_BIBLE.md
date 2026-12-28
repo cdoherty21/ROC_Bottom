@@ -91,7 +91,7 @@ The game launches like a finished console title: branded startup/loading, main m
 | Inventory / interaction / vehicle UI | Clear silhouette icons; consistent label and focus/selection states. Original assets, not screenshots or extracts from another game. |
 | Controller prompts | Match real available bindings; keyboard, touch and gamepad adapt automatically. Display accurate prompts for the active input. |
 
-Create a reusable UI component/token library (palette, typography, spacing, radii, shadow/contrast, focus states, transitions, icons). All interactive controls need keyboard and touch support where applicable; preserve safe areas, use responsive layouts, honor reduced motion and avoid clipping at desktop, phone portrait and landscape. Menu and artwork updates must not overwrite saves, force reload during active play or change the map.
+Use the [shared UI kit](docs/UI_KIT.md) for palette, typography, spacing, radii, shadow/contrast, focus states, transitions and icons. Extend those components instead of creating one-off styles. All interactive controls need keyboard and touch support where applicable; preserve safe areas, use responsive layouts, honor reduced motion and avoid clipping at desktop, phone portrait and landscape. Menu and artwork updates must not overwrite saves, force reload during active play or change the map.
 
 **Next UI asset set:** editable standalone logo and app icon; navigation/selection arrows; map pin/waypoint, mission, home, shop, interaction, vehicle and accessibility icons; keyboard/controller button glyphs; notification cards and pause/settings styles. Deliver each as shared source (SVG where appropriate) plus game-ready variant. Test at actual HUD size.
 

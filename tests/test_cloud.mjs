@@ -16,6 +16,12 @@ assert(!/href="[^"]*(?:studio|sibley-square)/i.test(html+shell), 'no developer/p
 assert(!has('studio.html') && !has('studio_viewer.js') && !has('browser_panel.js'), 'no Studio in game bundle');
 assert(shell.includes('id="gs-play"') && shell.includes('Title screen') && shell.includes('gs-update'));
 assert(shell.includes('roc.save.v1'), 'Continue uses the real world save');
+assert(html.includes('ui_kit.css?v='+release.version) && has('ui_kit.css'));
+const ui = fs.readFileSync(path.join(site,'ui_kit.css'),'utf8');
+for (const check of ['roc-panel-tabs','roc-ui-group','roc-control-list','roc-credits-brand','roc-interior-prompt','#gps-map','#ow-menu','#ow-status','prefers-reduced-motion']) assert(ui.includes(check) || shell.includes(check), 'UI kit '+check);
+for (const glyph of ['play','settings','controller','info','back','home','map','pin','close','paw']) assert(ui.includes('[data-ui-icon="'+glyph+'"]'), 'shared icon '+glyph);
+assert(shell.includes('for="gs-field-') && shell.includes('aria-pressed') && shell.includes('gs-play-label'));
+
 const slides = [...html.matchAll(/src="\.\/artwork\/(loading-[a-f0-9]+\.[a-z]+)\?v=[a-f0-9]+" style="animation-delay:([^"]+)"/g)];
 const sourceSlides = fs.readdirSync('cloud/artwork/loading').filter(f=>/^\d+-[a-z0-9-]+\.(?:jpg|jpeg|webp|png)$/.test(f)).sort();
 assert.equal(slides.length, sourceSlides.length); assert(slides.length >= 4);

@@ -68,6 +68,7 @@ export function interiors(T, world, renderer, canvas, inside, clear, ground, res
   world.add(marker);
   marker.visible=false;
   const hint=document.createElement('div');
+  hint.id='roc-interior-prompt';
   hint.style.cssText='position:fixed;bottom:14%;left:50%;transform:translateX(-50%);background:#10282eee;color:white;padding:9px 16px;border-radius:6px;z-index:99999;font:15px system-ui;pointer-events:none';
   hint.hidden=true;
   document.body.append(hint);
