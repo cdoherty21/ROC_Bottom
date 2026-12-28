@@ -35,3 +35,7 @@ NYS aerial photos and the pavement tones measured from them (redistribution righ
 ## Not moved
 
 ROC Studio, the City Development page, Blender/QGIS/Unreal exports and RealityScan stay desktop tools. Nothing in the web version needs them.
+
+## Updates and saved copies
+
+Browsers keep GitHub's files for about ten minutes. `cloud.mjs build` puts one version (`?v=`, a hash of the code and `photoreal/`) on every script, import and photographic building file, so an update never mixes old and new files. The page itself can still be the previous one for up to ten minutes; reload after that. A browser without WebGL 2 (the cloud browser is one) gets a plain message instead of an endless loading screen, so the live game cannot be played there.

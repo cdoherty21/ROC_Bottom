@@ -4,12 +4,12 @@
 import * as THREE from '/vendor/three.module.min.js';
 import {FX, FX_SKY} from '/facade_fx.js';
 import {NIGHT} from '/weather.js';
-const BASE = new URL('./photoreal/', import.meta.url).href, state = new Map(); // osm id -> {key, meta, root, failed}
+const BASE = new URL('./photoreal/', import.meta.url).href, V = new URL(import.meta.url).search /* the web build's version */, state = new Map(); // osm id -> {key, meta, root, failed}
 let shared = null, low = false;
 const night = {get value() { return NIGHT.value; }};
 async function gunzip(url) { const r = await fetch(url); if (!r.ok) throw Error(url+' '+r.status); const b = new Uint8Array(await r.arrayBuffer()); return b[0] === 31 && b[1] === 139 ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b.buffer; }
 const texLoader = new THREE.TextureLoader();
-async function tex(name, srgb, repeat = true) { const t = await texLoader.loadAsync(BASE+name); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = low ? 2 : 8; return t; }
+async function tex(name, srgb, repeat = true) { const t = await texLoader.loadAsync(BASE+name+V); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = low ? 2 : 8; return t; }
 
 // surface: texture, size of one tile in metres, roughness, weathering
 const SURFACE = {brick: ['brick', 4.88, 3.2, .88, 1, [1.22, 1.20, 1.16]], orange: ['brick', 4.88, 3.2, .88, 1, [1.58, 1.27, .86]], stone: ['stone', 4.8, 3.2, .85, 1, [1.2, 1.2, 1.2]], pale: ['pale', 4.8, 3.3, .72, 1, [1.3, 1.29, 1.28]], buff: ['buff', 4.88, 3.2, .88, 1, [1.62, 1.60, 1.52]], copper: ['copper', 3, 3, .7, 0], dial: ['dial', 1, 1, .5, 0], flag: ['flag', 1, 1, .8, 0]};
@@ -57,7 +57,7 @@ function glassMaterial(ao) {
   m.customProgramCacheKey = () => 'roc-photoreal-glass-1'; return m;
 }
 async function loadOne(entry) {
-  const dir = entry.key+'/', [buf, ao] = await Promise.all([gunzip(BASE+dir+'mesh.bin.gz'), tex(dir+'ao.png', false, false), shared]), meta = entry.meta; ao.flipY = false; ao.generateMipmaps = false; ao.minFilter = THREE.LinearFilter; ao.channel = 1; ao.needsUpdate = true; shared = await shared;
+  const dir = entry.key+'/', [buf, ao] = await Promise.all([gunzip(BASE+dir+'mesh.bin.gz'+V), tex(dir+'ao.png', false, false), shared]), meta = entry.meta; ao.flipY = false; ao.generateMipmaps = false; ao.minFilter = THREE.LinearFilter; ao.channel = 1; ao.needsUpdate = true; shared = await shared;
   const n = meta.quads*4, f = new Float32Array(buf), b = new Uint8Array(buf), pos = new Float32Array(n*3), uv = new Float32Array(n*2), nor = new Int8Array(n*4), luv = new Uint16Array(n*2), ex = new Uint8Array(n*4), u16 = new Uint16Array(buf);
   for (let i = 0; i < n; i++) { const w = i*8, o = i*32; pos[i*3] = f[w]; pos[i*3+1] = f[w+1]; pos[i*3+2] = f[w+2]; uv[i*2] = f[w+3]; uv[i*2+1] = f[w+4]; for (let k = 0; k < 4; k++) { nor[i*4+k] = b[o+20+k]; ex[i*4+k] = b[o+28+k]; } luv[i*2] = u16[i*16+12]; luv[i*2+1] = u16[i*16+13]; }
   const root = new THREE.Group(), at = {normal: new THREE.BufferAttribute(nor, 4, true), uv1: new THREE.BufferAttribute(luv, 2, true), extra: new THREE.BufferAttribute(ex, 4)}, position = new THREE.BufferAttribute(pos, 3);
@@ -71,8 +71,8 @@ async function loadOne(entry) {
 }
 // Reads the small index first (so chunks know which buildings to leave out), then streams the models in.
 export async function initPhotoreal(scene, {low: l = false, changed = () => {}} = {}) {
-  low = l; let index; try { const r = await fetch(BASE+'index.json'); if (!r.ok) return; index = await r.json(); } catch { return; }
-  await Promise.all(index.map(async e => { try { state.set(e.id, {key: e.key, meta: await (await fetch(BASE+e.key+'/meta.json')).json(), root: null, failed: false}); } catch { /* the ordinary building stays */ } }));
+  low = l; let index; try { const r = await fetch(BASE+'index.json'+V); if (!r.ok) return; index = await r.json(); } catch { return; }
+  await Promise.all(index.map(async e => { try { state.set(e.id, {key: e.key, meta: await (await fetch(BASE+e.key+'/meta.json'+V)).json(), root: null, failed: false}); } catch { /* the ordinary building stays */ } }));
   const pair = async n => [await tex(`tex/${n}_c.jpg`, true), await tex(`tex/${n}_n.jpg`, false)];
   shared = Promise.all([...['brick', 'stone', 'pale', 'buff', 'copper', 'plain'].map(pair), tex('tex/macro.png', false), tex('tex/dial_c.jpg', true), tex('tex/flag_c.jpg', true)]).then(([brick, stone, pale, buff, copper, plain, macro, dial, flag]) => ({brick, stone, pale, buff, copper, plain, macro, dial: [dial, null], flag: [flag, null]}));
   (async () => { for (const e of state.values()) { try { await loadOne(e); scene.add(e.root); } catch (err) { console.warn('Photographic building unavailable', e.key, err); e.failed = true; } changed(e); } })();

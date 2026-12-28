@@ -4,6 +4,7 @@
 //   node tools/cloud.mjs build [OUT]      game + map -> .cloud/site
 //   node tools/cloud.mjs serve [PORT]     build, then serve on http://127.0.0.1:8790 (also answers /play/latest for the QA tools)
 //   node tools/cloud.mjs shot OUT.jpg [x y yaw pitch h fov | saved view names]   daytime picture of the running game; --phone, --auto (slow)
+import {createHash} from 'node:crypto';
 import fs from 'node:fs'; import path from 'node:path'; import http from 'node:http'; import zlib from 'node:zlib'; import {execFileSync, execSync} from 'node:child_process'; import {createRequire} from 'node:module'; import {fileURLToPath} from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), WORK = path.join(ROOT, '.cloud'), read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 export const mapDir = () => process.env.ROC_MAP || path.join(WORK, 'map');
@@ -32,6 +33,9 @@ export function build(out = path.join(WORK, 'site'), map = mapDir()) {
   fs.cpSync(map, path.join(out, 'map'), {recursive: true}); fs.cpSync(path.join(ROOT, 'photoreal'), path.join(out, 'photoreal'), {recursive: true}); fs.cpSync(path.join(ROOT, 'web'), path.join(out, 'sibley-square'), {recursive: true}); fs.writeFileSync(path.join(out, '.nojekyll'), '');
   const left = []; for (const f of fs.readdirSync(out)) if (/\.(js|html)$/.test(f)) for (const m of fs.readFileSync(path.join(out, f), 'utf8').matchAll(/(?:from |import\(|src=|href=)['"]\/(?!api)[^'"]*/g)) left.push(f+': '+m[0]);
   if (left.length) throw Error('Addresses that need the desktop server:\n'+left.join('\n'));
+  // Browsers keep GitHub's files for ten minutes. A version on every code address stops old and new files from mixing after an update.
+  const code = ['', 'vendor'].flatMap(d => fs.readdirSync(path.join(out, d)).filter(f => /\.(js|css|html)$/.test(f)).map(f => path.join(out, d, f))).sort(), sum = createHash('sha256'); for (const f of code) sum.update(fs.readFileSync(f)); for (const f of fs.readdirSync(path.join(out, 'photoreal'), {recursive: true}).sort()) { const p = path.join(out, 'photoreal', f); if (fs.statSync(p).isFile()) sum.update(fs.readFileSync(p)); }
+  const tag = '?v='+sum.digest('hex').slice(0, 10); for (const f of code) if (!f.endsWith('.css')) { const s = fs.readFileSync(f, 'utf8'), t = s.replace(/((?:\bfrom|\bimport)\s*\(?\s*|\b(?:src|href)=)(["'])(\.\.?\/[\w./-]+\.(?:js|css))\2/g, `$1$2$3${tag}$2`); if (t !== s) fs.writeFileSync(f, t); }
   let n = 0, b = 0; const walk = d => fs.readdirSync(d, {withFileTypes: true}).forEach(e => { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else { n++; b += fs.statSync(p).size; } }); walk(out);
   console.log(`site: ${n} files, ${(b/1048576).toFixed(1)} MB in ${out}`); if (b > 950*1048576) throw Error('GitHub Pages allows 1 GB'); return out;
 }
