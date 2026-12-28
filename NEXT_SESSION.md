@@ -1,5 +1,7 @@
 # Next session: start here
 
+**December 27, 2026:** new visual work happens in `web/` (static, opens on any device). Start with [docs/WEB_VERSION.md](docs/WEB_VERSION.md). The rest of this file is about the older local game.
+
 Read this, then `CITY_MASTER_PLAN.md`, then the top task in `CITY_BUILD_QUEUE.json`.
 
 ## State on December 24, 2026

@@ -1,5 +1,7 @@
 # ROC Bottom agent handoff
 
+**Newest owner direction (December 27, 2026): build for the browser, on GitHub, not on the owner's desktop.** The owner reviews from any device, often a phone, through the static site in `web/` and through screenshots and playthrough videos in chat. Read [docs/WEB_VERSION.md](docs/WEB_VERSION.md). One building at a time must pass as a photograph before the method spreads. This replaces "reviews only through Studio" and "Update and restart" below for new visual work. Studio and the full local game stay as they are until their features move over.
+
 **Current owner direction (December 23, 2026): build the whole city, then Monroe County, in the browser game.** Start with [NEXT_SESSION.md](NEXT_SESSION.md), then [CITY_MASTER_PLAN.md](CITY_MASTER_PLAN.md). Districts and open work are in `CITY_BUILD_QUEUE.json`, landmarks in `LANDMARK_REGISTRY.json`. This replaces the older "Liberty Pole only" and "do not expand" lines further down; the spawn, the honesty rules, the evidence rules and the delivery rule still apply. Update the six city files at the end of every session. Work without asking routine questions; ask before spending money or replacing the engine.
 
 - City pages and tests: Studio `/city`, `python city_registry.py build`, `node tests/test_families.mjs`, `python -m unittest tests.test_city`.
