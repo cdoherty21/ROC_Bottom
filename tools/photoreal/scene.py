@@ -796,7 +796,7 @@ def build():
 
 def arrays(s):
     return (np.array(s.P, np.float32), np.array(s.N, np.float32), np.array(s.T, np.float32), np.array(s.UV, np.float32),
-            np.array(s.M, np.uint8), np.array(s.X, np.uint8), np.array(s.D, np.float32))
+            np.array(s.M, np.uint16), np.array(s.X, np.uint8), np.array(s.D, np.float32))
 
 
 if __name__ == '__main__':

@@ -111,11 +111,13 @@ export async function browser({w = 1280, h = 720, phone = false} = {}) {
   const b = await pw.chromium.launch({args: process.env.ROC_GPU ? [] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']});
   const p = await b.newPage(phone ? {viewport: {width: 390, height: 780}, hasTouch: true, isMobile: true} : {viewport: {width: w, height: h}}); p.on('pageerror', e => console.log('PAGE ERROR', e.message)); return {b, p};
 }
+// Newer buildings keep their cameras beside their model: tools/photoreal/sites/<key>.json
+export function savedViews() { const v = JSON.parse(read('qa/views.json')).views, d = 'tools/photoreal/sites'; for (const f of fs.readdirSync(path.join(ROOT, d))) if (f.endsWith('.json')) Object.assign(v, JSON.parse(read(d+'/'+f)).views); return v; }
 async function shot(args) {
-  const phone = args.includes('--phone'), a = args.filter(x => !x.startsWith('--')), high = args.includes('--auto'), s = await serve(build()), {b, p} = await browser({phone, w: 1120, h: 630}), bad = new Set(), views = JSON.parse(read('qa/views.json')).views;
+  const phone = args.includes('--phone'), a = args.filter(x => !x.startsWith('--')), high = args.includes('--auto'), s = await serve(build(), +process.env.ROC_PORT || 8790), {b, p} = await browser({phone, w: 1120, h: 630}), bad = new Set(), views = savedViews();
   p.on('response', r => { if (r.status() >= 400) bad.add(r.status()+' '+r.url()); }); p.on('console', m => { if (m.type() === 'error') bad.add(m.text().slice(0, 300)); });
   await p.addInitScript(() => localStorage.setItem('roc.settings.v1', JSON.stringify({season: 'fall', weather: 'sun', time: 'day', clock: 'frozen', look: 2, radio: false, hints: false, volume: 0})));
-  await p.goto(`http://127.0.0.1:8790/?start=0&fresh&hold=1&quality=${high ? 'auto' : 'low'}`); await p.waitForFunction(() => window.roc3d?.me?.ready, null, {timeout: 500000});
+  await p.goto(`http://127.0.0.1:${s.address().port}/?start=0&fresh&hold=1&quality=${high ? 'auto' : 'low'}`); await p.waitForFunction(() => window.roc3d?.me?.ready, null, {timeout: 500000});
   const n = a.slice(1).map(Number), list = n.length >= 2 && n.every(isFinite) ? [[a[0], {x: n[0], y: n[1], yaw: n[2] || 0, pitch: n[3] || 0, h: n[4] || 1.7, fov: n[5] || 62}]] : a.length > 1 ? a.slice(1).map(v => { if (!views[v]) throw Error('No saved view '+v); return [a.length > 2 ? a[0].replace(/(\.\w+)$/, `-${v}$1`) : a[0], views[v]]; }) : [[a[0], null]];
   for (const [file, v] of list) {
     if (v) { await p.addStyleTag({content: '#minimap,#gs-loc,#ow-vitals,#ow-status,#toast,#prompt,#card,#place,#placeCard,.tc{display:none!important}'}); await p.evaluate(async v => { const {skyAt} = await import('./world_sim.js'), R = roc3d; R.clock().hour = v.hour ?? 13; R.clock().running = false; R.weather()?.setSky(skyAt(v.hour ?? 13)); R.setView({x: v.x, y: v.y, h: v.h, yaw: v.yaw*Math.PI/180, pitch: (v.pitch || 0)*Math.PI/180, fov: v.fov || 60}); }, v); }

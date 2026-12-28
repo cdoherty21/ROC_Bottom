@@ -3,10 +3,10 @@
 Writes photoreal/<name>/ (far.bin.gz, near.bin.gz, ao.webp, meta.json) and photoreal/tex/. Unchanged buildings are skipped. The bake is neutral: a white sky and no sun, with the
 real neighbours standing around, so photoreal3d.js can light the building at any hour and in any weather.
 Needs the real map for the neighbours (node tools/cloud.mjs map)."""
-import gzip, hashlib, json, math, subprocess, sys, cv2, numpy as np
+import gzip, hashlib, importlib, json, math, os, subprocess, sys, cv2, numpy as np
 from pathlib import Path
 import scene as sc, pack, granite, downtown as dt, mainblock as mb, midtown as mt, fourcorners as fc, towers as tw, deco as de, westmain as wm, civic as cv, fitzhugh as fh, cityblock as cb
-HERE = Path(__file__).resolve().parent; ROOT = HERE.parents[1]; OUT = ROOT/'photoreal'; TMP = Path('/tmp/pr/game'); TMP.mkdir(parents=True, exist_ok=True); MAP = ROOT/'.cloud/map'
+HERE = Path(__file__).resolve().parent; ROOT = HERE.parents[1]; OUT = ROOT/'photoreal'; TMP = Path(os.environ.get('ROC_TMP', '/tmp/pr/game')); TMP.mkdir(parents=True, exist_ok=True); MAP = ROOT/'.cloud/map'
 QUICK = 'quick' in sys.argv
 box = lambda x0, x1, y0, y1: [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
 ang = lambda a, b: math.degrees(math.atan2(b[1]-a[1], b[0]-a[0]))
@@ -50,6 +50,13 @@ SITES = {
     'hoj': dict(id='osm-way-108352143', also=['osm-relation-7946081'], name='Hall of Justice', origin=cb.JP[0], deg=ang(cb.JP[0], cb.JP[1]), base=cb.JB, build=cb.hoj, seed=1963, solids=[(34.4, cb.JHIGH), (12.3, cb.JO), (21.9, cb.JMID), (21.9, cb.JBAND), (10.2, cb.JDRUM)]),
     'timessq': dict(id='osm-way-108360410', name='Times Square Building', origin=de.QP[0], deg=ang(de.QP[0], de.QP[1]), base=de.QB, build=de.timessq, seed=1929, solids=[(43.9, de.QO), (49., de.QT), (66., [(de.CX-5.8, de.CY-5.8), (de.CX+5.8, de.CY-5.8), (de.CX+5.8, de.CY+5.8), (de.CX-5.8, de.CY+5.8)])]),
 }
+# Newer buildings bring everything in two files of their own, so several can be written at the same time: sites/<key>.py (SITE, and optionally PAINT, ROUGH, TINT, PAVE)
+# and sites/<key>.json (place, photos, views, evidence). See sites/README.md.
+OWN = {f.stem: importlib.import_module('sites.'+f.stem) for f in sorted((HERE/'sites').glob('*.py')) if not f.stem.startswith('_')}; BASE = len(sc.MATS)
+for k, m in OWN.items():
+    assert k not in SITES, k+' twice'; SITES[k] = m.SITE
+    for n, v in getattr(m, 'TINT', {}).items(): assert n.startswith(k) and n not in pack.TINT, n+': name new colours <key>_something'; pack.TINT[n] = v
+    for n in sorted({*getattr(m, 'TINT', {}), *getattr(m, 'PAINT', {})}): sc.MAT[n] = len(sc.MATS); sc.MATS.append(n)
 CLAY = ('cbrick', 'ybrick', 'cobrick', 'crbrick', 'pbrick', 'tbrick', 'mbrick', 'obrick', 'wbrick', 'slates', 'sbrick', 'longbrick', 'gbrick', 'ubrick', 'abrick', 'nbrick', 'gorange')
 
 def surroundings(site, reach=70):
@@ -104,7 +111,7 @@ BAKE = 2                                                                       #
 def geometry(key):
     """The building's quads and a fingerprint of them: an unchanged building is never baked twice."""
     site = SITES[key]; sc.rng = np.random.default_rng(site['seed']); s = sc.Scene(); site['build'](s); a = sc.arrays(s); h = hashlib.sha1((f'{BAKE} {site["origin"]} {site["deg"]:.4f}'+site.get('light', '')).encode())
-    for v in (np.round(a[0], 3), np.round(a[3], 3), a[4], a[5]): h.update(np.ascontiguousarray(v+0).tobytes())
+    for v in (np.round(a[0], 3), np.round(a[3], 3), a[4].astype(np.uint8) if a[4].max() < BASE else np.array([hashlib.md5(n.encode()).digest()[0] if i >= BASE else i for i, n in enumerate(sc.MATS)], np.uint8)[a[4]], a[5]): h.update(np.ascontiguousarray(v+0).tobytes())
     return s, len(s.P), h.hexdigest()[:16]
 
 def one(key, force=False):
@@ -148,6 +155,7 @@ PAINT = {'brock': ('rockface', [.88, .47, .33], .9, .7), 'bsmooth': ('pale', [.8
          'ustone': ('pale', [1.16, .82, .64], .9, 1), 'indiana': ('stone', [1.5, 1.42, 1.26], .86, 1), 'brick': ('brick', [1.22, 1.20, 1.16], .88, 1), 'orange': ('brick', [1.58, 1.27, .86], .88, 1), 'stone': ('stone', [1.2]*3, .85, 1), 'lime': ('stone', [1.7, 1.72, 1.75], .85, .45), 'pale': ('pale', [1.3, 1.29, 1.28], .72, 1), 'brown': ('pale', [.62, .40, .30], .92, .7),
          'buff': ('buff', [1.62, 1.60, 1.52], .88, 1), 'copper': ('copper', [1.]*3, .7, 0), 'dial': ('dial', [1.]*3, .5, 0), 'flag': ('flag', [1.]*3, .8, 0), 'flaked': ('flaked', [1.3, 1.28, 1.26], .86, 1), 'osb': ('osb', [1.35]*3, .8, 0), 'rust': ('rust', [1.3]*3, .8, 0), 'rstone': ('pale', [.86, .63, .54], .92, 1), 'bstone': ('pale', [.98, .84, .66], .92, 1), 'rbrick': ('painted', 4.6, .75, 1), 'gbrick': ('painted', 4.6, .8, .7), **{k: ('common', 4.6, .88, 1) for k in CLAY}}
 ROUGH = {'hgreenm': .45, 'hgreend': .5, 'rustmetal': .55, 'gteal': .5, 'gblue': .45, 'belfry': .6, 'oakdoor': .55, 'tracery': .6, 'awnblack': .75, 'watrim': .6, 'stmarble': .45, 'mgran': .3, 'hroof': .5, 'clockg': .35, 'hbrown': .6, 'hgreen': .5, 'iron': .58, 'tower': .6, 'marble': .28, 'marblew': .4, 'cornice': .6, 'frame': .55, 'black': .5, 'steel': .4, 'bronze': .45, 'yellow': .4, 'panel': .42, 'mint': .58, 'blush': .58, 'white': .58, 'salmon': .6, 'gblock': .12, 'gravel': .95, 'terra': .82}
+for m in OWN.values(): PAINT.update(getattr(m, 'PAINT', {})); ROUGH.update(getattr(m, 'ROUGH', {}))
 OLD = {'wtrim', 'tan', 'terra', 'wood', 'stucco', 'wpaint', 'trim', 'teal', 'pink'}
 WEATHER = [0, .45, .7, 1]
 def paint(n):
@@ -194,6 +202,7 @@ def write(key, site, P, N, UV, M, X, R, used, digest, look):
     print(key, own, 'quads', parts['far']['quads'], 'far', [f'{f.name} {f.stat().st_size//1024} KB' for f in sorted(d.iterdir())])
 
 PAVE = {'county': 14, 'cityhall': 8, 'monroe': 16, 'church': 17, 'terminal': 9, 'watts': 28, 'cityplace': 8, 'newcityhall': 9, 'garage': 9, 'hoj': 24}   # metres of paved forecourt: photographs show paving where the map says nothing and the game would grow grass
+PAVE.update({k: m.PAVE for k, m in OWN.items() if getattr(m, 'PAVE', 0)})
 def paving():
     """The gaps between those buildings and the mapped sidewalks, cut into map squares; the game treats them as sidewalk."""
     out = {}; N = 2048; ring = lambda q, r: [(q['origin'][0]+x*math.cos(r)-y*math.sin(r), q['origin'][1]+x*math.sin(r)+y*math.cos(r)) for x, y in q['solids'][0][1]]
@@ -215,7 +224,7 @@ def paving():
                 rs = [cv2.approxPolyDP(r, 1.1, True)[:, 0] for r in rs]; out.setdefault(k, {}).setdefault(f'{size}:{i}:{j}', []).append([[[round(float(x+.5)/k_, 2), round(float(y+.5)/k_, 2)] for x, y in [*r, r[0]]] for r in rs if len(r) > 2])
     return out
 
-PLACES = json.load(open(HERE/'places.json'))['buildings']
+PLACES = {**json.load(open(HERE/'places.json'))['buildings'], **{k: json.load(open(HERE/f'sites/{k}.json'))['place'] for k in OWN if (HERE/f'sites/{k}.json').exists()}}
 def lettering(key):
     """Where the signs of a building hang, in its own frame (x east, y up, z south), joined with what they say."""
     site = SITES[key]; sc.rng = np.random.default_rng(site['seed']); s = sc.Scene(); site['build'](s); text = PLACES.get(key, {}).get('signs', {}); out = []; r = lambda v: [round(float(v[0]), 3), round(float(v[2]), 3), round(-float(v[1]), 3)]
