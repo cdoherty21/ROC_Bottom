@@ -1764,6 +1764,24 @@
     720
    ],
    "quality": "low"
+  },
+  "crossroads-fins": {
+   "note": "Brick fins of the Crossroads Building on Main Street",
+   "x": -1306,
+   "y": 353,
+   "h": 1.7,
+   "yaw": 28,
+   "pitch": 28,
+   "fov": 70,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
   }
  }
 }
