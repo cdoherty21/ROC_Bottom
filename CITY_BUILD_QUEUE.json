@@ -5,7 +5,7 @@
  "districts": [
   {
    "id": "downtown-core",
-   "interior_followup": "Verify the Clinton entry bay, gallery dimensions and tenant boundaries against measured plans. Check Low on Intel UHD 620 hardware.",
+   "interior_followup": "Check Sibley file 2016-4983 for certified plans. Reconcile the west roof with the full NextCorps footprint, then verify entrance offsets and tenant boundaries. Check Low on Intel UHD 620 hardware.",
    "name": "Downtown Core",
    "phase": 1,
    "lon": -77.6085,

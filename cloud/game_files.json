@@ -58,6 +58,7 @@
   "/shared_search.js": "shared_search.js",
   "/shops.js": "shops.js",
   "/sibley.js": "sibley.js",
+  "/sibley_levels.js": "sibley_levels.js",
   "/sidewalk.js": "sidewalk.js",
   "/signs3d.js": "signs3d.js",
   "/street_detail.js": "street_detail.js",

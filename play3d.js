@@ -2040,8 +2040,8 @@ function colliderHit(x, y, z) {
     for (const b of c.colliders) {
       const [a, bb, cc, d] = b.box;
       if (x < a - RADIUS || x > cc + RADIUS || y < bb - RADIUS || y > d + RADIUS || z > b.top - 0.2) continue;
-      if (b.civic==='osm-way-108356292' && z<16.6 && z>10 && !OW?.driving) {
-        const hit=sibleyHall.hit(x,y);
+      if (b.civic==='osm-way-108356292' && z<36.73 && z>10 && !OW?.driving) {
+        const hit=sibleyHall.hit(x,y,z);
         if(hit===true) return true;
         if(hit===false) continue;
       }
@@ -2089,7 +2089,10 @@ canvas.addEventListener('contextmenu', e => e.preventDefault());
 const input = ROCControls ? new ROCControls.Input(window.localStorage) : null;
 
 function walkGroundAt(x,y,z=Infinity){
-  if (x>-842 && x<-786 && y>505 && y<566 && (z<16.6 || z===Infinity) && sibleyHall.floor(x,y)) return 11.98;
+  if(x>-855&&x<-716&&y>505&&y<615){
+    const floor=sibleyHall.height(x,y,z);
+    if(floor!==null)return floor;
+  }
   const deck=Water.deckAt(x,y,z);
   const h=deck===null?groundAt(x,y):Math.max(groundAt(x,y),deck);
   if(deck!==null&&deck>groundAt(x,y)+.5)return deck;
@@ -2110,7 +2113,11 @@ function walkGroundAt(x,y,z=Infinity){
 }
 
 let WEATHER = null, RADIO = null, LIFE = null, SHELL = null;
-function writeSave() { if(REVIEW||sibleyTour)return; try { const s = OW?.save?.(CLOCK); if (s) localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch {} }
+function writeSave() { if(REVIEW||sibleyTour)return; try { const s = OW?.save?.(CLOCK); if (s) {
+    const floor=sibleyHall.height(me.x,me.y,me.z);
+    if(!s.driving && floor!==null && floor>12) s.player.sibleyZ=floor;
+    localStorage.setItem(SAVE_KEY, JSON.stringify(s));
+  } } catch {} }
 addEventListener('pagehide', () => { if (me.ready && SHELL?.playing) writeSave(); });
 function applySettings(st, key) {
   wear.value = REVIEW || st.estimatedWear===false ? 0 : 1;
@@ -2141,6 +2148,7 @@ function surfaceAt(x, y) {
 function update(dt) {
   if (!me.ready) return;
   if (OW?.preUpdate(dt)) { tapped.clear(); return; } // driving: the car moved the player
+  const riding=sibleyHall.advance(me,dt);
   const pad = name => input ? input.value('walk', name) : 0, padPressed = name => !!input?.pressed('walk', name);
   const turnX = pad('cameraRight') - pad('cameraLeft'), turnY = pad('cameraDown') - pad('cameraUp');
   if (Math.abs(turnX) + Math.abs(turnY) > .05) rig.touched(performance.now());
@@ -2191,7 +2199,7 @@ function update(dt) {
       if (loaded(nx, ny) && !colliderHit(nx, ny, me.z)) { me.x = nx; me.y = ny; }
     }
     const aiming = !!OW?.aiming && (cam.aimHeld || pad('aim') > .4 || (input?.current?.b6 || 0) > .4);
-    events = stepMover(me, {dx, dy, sprint: run, walk: keys.has('alt'), crouch: me.crouchOn, jump, aim: aiming, aimHeading: cam.yaw + Math.PI / 2}, dt, moveEnv);
+    if(!riding) events = stepMover(me, {dx, dy, sprint: run, walk: keys.has('alt'), crouch: me.crouchOn, jump, aim: aiming, aimHeading: cam.yaw + Math.PI / 2}, dt, moveEnv);
     me.aimZoom = aiming;
   }
   for (const e of events) {
@@ -2286,8 +2294,11 @@ function respawn(home = true) {
   const target = !home && SAVE ? [SAVE.player.x, SAVE.player.y] : spawnPoint;
   const s = findSpawn(target); if (!s) return false;
   me.x = s.x; me.y = s.y; me.z = walkGroundAt(s.x, s.y) + 0.5; me.vz = 0; me.ready = true;
-  if (!home && SAVE && !colliderHit(SAVE.player.x, SAVE.player.y, walkGroundAt(SAVE.player.x, SAVE.player.y) + .5)) { // exactly where they were
-    me.x = SAVE.player.x; me.y = SAVE.player.y; me.z = walkGroundAt(me.x, me.y) + .3; me.heading = SAVE.player.heading || 0; }
+  if (!home && SAVE) {
+    const {x,y,sibleyZ,heading}=SAVE.player;
+    const floor=(Number.isFinite(sibleyZ)?sibleyHall.height(x,y,sibleyZ):null)??walkGroundAt(x,y);
+    if (!colliderHit(x,y,floor+.5)) Object.assign(me,{x,y,z:floor+.3,heading:heading||0});
+  }
   if (!home && SAVE) OW?.restore?.(SAVE);
   return true;
 }

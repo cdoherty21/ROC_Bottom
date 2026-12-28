@@ -1,6 +1,6 @@
 # City progress
 
-December 28, 2026 • Two East Main entrances and a North Clinton entrance connect through the clock court and business lobby. The gallery is open off the connecting hall. Low uses 76,920 triangles for the interior. Interior dimensions and finishes remain approximate.
+December 28, 2026 • Two East Main entrances and a North Clinton entrance connect through the clock court and business lobby. The gallery and extended hall lead to a business lobby with working stairs and an elevator to partial levels 2–6. The Low approach has 69,438 visible interior triangles. Interior dimensions and finishes remain approximate.
 
 What is true today. Counts for the real city need one run of the registry on the owner's computer; none are guessed here.
 
