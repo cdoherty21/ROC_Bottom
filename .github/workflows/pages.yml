@@ -9,7 +9,8 @@ on:
   workflow_dispatch:
 concurrency:
   group: roc-pages-live
-  cancel-in-progress: true
+  # Allow an atomic Pages deployment to finish; keep only the latest pending deployment.
+  cancel-in-progress: false
 permissions:
   contents: read
   pages: write

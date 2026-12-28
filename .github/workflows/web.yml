@@ -6,14 +6,23 @@ on:
     paths-ignore: ['docs/**', '**.md', 'unreal/**']
   workflow_dispatch:
   workflow_call:
-concurrency: {group: web, cancel-in-progress: true}
+# Let the current bake finish; rapid edits replace only the pending job.
+# The pending job checks out main when it starts, not its stale trigger SHA.
+concurrency: {group: web, cancel-in-progress: false}
 permissions: {contents: write}
 jobs:
   publish:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Pin actual source revision
+        run: |
+          echo "ROC_SOURCE_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          echo "Building main $(git rev-parse HEAD) (trigger $GITHUB_SHA)"
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
       - run: node tools/cloud.mjs map  # Never publish a synthetic map in place of Rochester.
@@ -25,7 +34,10 @@ jobs:
       - run: python tools/photoreal/gamepack.py
       - run: node tests/test_photoreal.mjs --strict
       - run: node tools/cloud.mjs build /tmp/site
+      - name: Verify pinned source and map are packaged
+        run: |
+          node -e "const fs=require('fs'),r=JSON.parse(fs.readFileSync('/tmp/site/release.json'));if(r.commit!==process.env.ROC_SOURCE_SHA||!r.map_commit)throw Error('Release source/map provenance missing or incorrect');console.log('Verified '+r.version+' from '+r.commit+' with map '+r.map_commit)"
       - run: |
           cd /tmp/site && git init -q -b gh-pages && git add -A
-          git -c user.name=roc-bot -c user.email=roc-bot@users.noreply.github.com commit -qm "Browser version of ${GITHUB_SHA::7}"
+          git -c user.name=roc-bot -c user.email=roc-bot@users.noreply.github.com commit -qm "Browser version of ${ROC_SOURCE_SHA::7}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages
