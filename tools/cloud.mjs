@@ -67,7 +67,8 @@ export function build(out = path.join(WORK, 'site'), map = mapDir()) {
       fs.appendFileSync(path.join(out,'game_theme.css'),'\n.roc-art-layer img{animation:roc-art-show '+t+'s linear infinite both} @keyframes roc-art-show{0%{opacity:0} '+(100/t)+'%{opacity:1} '+(700/t)+'%{opacity:1} '+(800/t)+'%{opacity:0} 100%{opacity:0}}\n');
     }
     fs.appendFileSync(path.join(out,'game_theme.css'),'\n@media(prefers-reduced-motion:reduce){.roc-art-layer img{animation:none!important;opacity:0}.roc-art-layer img:first-child{opacity:1}}\n');
-    const layer = '<div class="roc-art-layer" aria-hidden="true">'+marks.join('')+'</div>';
+    const shuffle = read('cloud/loading_art.js'); sum.update(shuffle);
+    const layer = '<div class="roc-art-layer" aria-hidden="true">'+marks.join('')+'</div><script>'+shuffle+'</script>';
     const index = path.join(out,'index.html');
     fs.writeFileSync(index,fs.readFileSync(index,'utf8').replace('id="loading" class="roc-boot" role="status">','id="loading" class="roc-boot" role="status">'+layer));
   }

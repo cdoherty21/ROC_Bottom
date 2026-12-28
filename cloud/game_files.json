@@ -63,6 +63,7 @@
   "/street_detail.js": "street_detail.js",
   "/surface.js": "surface.js",
   "/tree3d.js": "tree3d.js",
+  "/ui_kit.css": "ui_kit.css",
   "/vehicle_physics.js": "vehicle_physics.js",
   "/vehicles.js": "vehicles.js",
   "/vendor/asphalt-grain.jpg": "vendor/asphalt-grain.jpg",
