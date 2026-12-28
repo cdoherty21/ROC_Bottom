@@ -60,6 +60,9 @@ A full build takes about 15 minutes on 2 cores. `web/car_core.js` is a copy of `
 | Wilder Building | `fourcorners.py`, `wilder()` | LeMay photos April 9, 2024 (looked at only): both street fronts read bay by bay; OSM outline; LiDAR 44.0 m. South and east walls, roof estimated |
 | 17 East Main | `fourcorners.py`, `main17()` | Only the strip next to Wilder shows in those photos; the rest of the front estimated. LiDAR 20.1 m: the higher tiers in the massing file are the Wilder Building's wall, so they are ignored |
 | Powers Building | `fourcorners.py`, `powers()` | LeMay photos April 9, 2024 (looked at only); OSM outline; LiDAR 38.4 m roof, 58.7 m tower. Number of windows on the far ends, back and roof estimated |
+| First Federal Plaza | `towers.py`, `firstfed()` | LeMay photos April 9, 2024 (looked at only); OSM outline; LiDAR tiers. The tower is square and stands at 45 degrees to the podium (both sources agree; the older kit called it round). The LiDAR base is the river walk, 2.4 m below Main Street, so `BASE` is set from the street. Lobby, back and name wall estimated |
+| Crossroads Building | `towers.py`, `crossroads()` | Same photo set: State and Main fronts; LiDAR 58.6 m glass, 66.6 m brick. North and east sides estimated |
+| Executive Building | `towers.py`, `executive()` | Undated leasing photo (LoopNet, looked at only): quoins and windows placed by perspective on both streets; LiDAR 32.6 m. Back, court and Fitzhugh doors estimated |
 
 **To add one:** write a function that fills a `Scene`, add it to `SITES` in `gamepack.py` (OSM id, corner, angle, ground height, solid outline), write what is in it in `places.json` (the build stops without it), run `python3 tools/photoreal/gamepack.py <name> quick`, look with `node tools/cloud.mjs shot`. Commit only the code: GitHub bakes it.
 
@@ -91,7 +94,8 @@ A full build takes about 15 minutes on 2 cores. `web/car_core.js` is a copy of `
 
 - **Shade:** the game's sky probe has no light bounced off sunlit pavement, so walls facing away from the sun get extra (`prBounce`). It fades at night.
 - **Surfaces** load when the first building needs them. `common` (neutral clay, tinted per building), `painted` and `flaked` brick share one set of joints.
-- Views: `powers-corner`, `-main`, `-close`, `-dormers`, `-night`, `wilder-corner`, `-main`, `-exchange`, `harpers-corner`, `-main`, `-night`, `brick-close`, `midtown-corner`, `midtown-main`, `seneca-clinton`, `mercantile`, `main-200`, `hilton-155`, `east-ave-shops`, `clinton-corner`, `-front`, `-night`, `alliance-corner`, `alliance-door`, `national-corner`, `-front`, `-street`, `main-night`.
+- Coated office glass: `sc.glass` kinds 4 (bronze), 6 (smoke) and 8 (panel between floors). `curtain()` in `towers.py` stores each pane's own edges, and the shader draws the metal bars from them, so they do not shimmer far away.
+- Views: `firstfed-bridge`, `-south`, `-bank`, `-top`, `-night`, `crossroads-corner`, `-entry`, `executive-corner`, `-main`, `powers-corner`, `-main`, `-close`, `-dormers`, `-night`, `wilder-corner`, `-main`, `-exchange`, `harpers-corner`, `-main`, `-night`, `brick-close`, `midtown-corner`, `midtown-main`, `seneca-clinton`, `mercantile`, `main-200`, `hilton-155`, `east-ave-shops`, `clinton-corner`, `-front`, `-night`, `alliance-corner`, `alliance-door`, `national-corner`, `-front`, `-street`, `main-night`.
 
 The walk-around preview in `web/` still shows the first Sibley, before the LiDAR corrections.
 

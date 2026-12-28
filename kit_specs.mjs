@@ -96,7 +96,7 @@ export const ZONE1 = {
   'osm-way-108356814': {
     id: 'osm-way-108356814', zone: 1, name: 'First Federal Plaza, 28 E Main St',
     evidence: 'LiDAR: a 12.3 m podium over the whole lot; the shaft to 81.5 m fills pi/4 of its 43.5 m bounding square, ' +
-      'i.e. it is round (photos, Jul 2026: a curving bronze curtain wall); the drum (former revolving restaurant) is a ' +
+      'because it is square and turned 45 degrees (corrected December 28; the photographic model in photoreal/firstfed replaces this kit); the drum (former revolving restaurant) is a ' +
       '37.6 m circle to 92.4 m with a small mechanical top to 96.8 m (318 ft; brief 309 ft). The brief\'s buff ' +
       'precast tower is the podium only; the tower is bronze reflective glass.',
     palette: {

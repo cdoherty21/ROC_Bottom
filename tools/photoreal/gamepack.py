@@ -5,7 +5,7 @@ real neighbours standing around, so photoreal3d.js can light the building at any
 Needs the real map for the neighbours (node tools/cloud.mjs map)."""
 import gzip, hashlib, json, math, subprocess, sys, cv2, numpy as np
 from pathlib import Path
-import scene as sc, pack, granite, downtown as dt, mainblock as mb, midtown as mt, fourcorners as fc
+import scene as sc, pack, granite, downtown as dt, mainblock as mb, midtown as mt, fourcorners as fc, towers as tw
 HERE = Path(__file__).resolve().parent; ROOT = HERE.parents[1]; OUT = ROOT/'photoreal'; TMP = Path('/tmp/pr/game'); TMP.mkdir(parents=True, exist_ok=True); MAP = ROOT/'.cloud/map'
 QUICK = 'quick' in sys.argv
 ang = lambda a, b: math.degrees(math.atan2(b[1]-a[1], b[0]-a[0]))
@@ -29,8 +29,11 @@ SITES = {
     'wilder': dict(id='osm-way-135715067', name='Wilder Building', origin=fc.WP[0], deg=ang(fc.WP[0], fc.WP[1]), base=1.78, build=fc.wilder, seed=1888, solids=[(44., fc.WO)]),
     'main17': dict(id='osm-way-136719300', name='17 East Main Street', origin=fc.MP[0], deg=ang(fc.MP[0], fc.MP[1]), base=1.58, build=fc.main17, seed=1960, solids=[(20.6, fc.MO)]),
     'powers': dict(id='osm-way-108360405', name='Powers Building', origin=fc.PP[0], deg=ang(fc.PP[0], fc.PP[1]), base=2.12, build=fc.powers, seed=1869, solids=[(38., fc.PQ), (57., [(13.5, 4.1), (21.7, 4.1), (21.7, 12.3), (13.5, 12.3)])]),
+    'firstfed': dict(id='osm-way-108356814', name='First Federal Plaza', origin=tw.FP[0], deg=ang(tw.FP[0], tw.FP[1]), base=tw.BASE, build=tw.firstfed, seed=1976, solids=[(9.8, tw.FO), (79., tw.TO), (89.9, tw.RINGO)]),
+    'crossroads': dict(id='osm-way-108360411', name='Crossroads Building', origin=tw.CP[0], deg=ang(tw.CP[0], tw.CP[1]), base=1.12, build=tw.crossroads, seed=1969, solids=[(58.6, tw.CO)]),
+    'executive': dict(id='osm-relation-1538287', name='Executive Building', origin=tw.XP[0], deg=ang(tw.XP[0], tw.XP[1]), base=2.08, build=tw.executive, seed=1910, solids=[(32.6, tw.XO)]),
 }
-CLAY = ('cbrick', 'ybrick', 'cobrick', 'crbrick', 'pbrick', 'tbrick', 'mbrick', 'obrick', 'wbrick', 'slates', 'sbrick', 'longbrick')
+CLAY = ('cbrick', 'ybrick', 'cobrick', 'crbrick', 'pbrick', 'tbrick', 'mbrick', 'obrick', 'wbrick', 'slates', 'sbrick', 'longbrick', 'gbrick')
 
 def surroundings(site, reach=70):
     """Neighbour prisms from the map, in the building's own frame."""

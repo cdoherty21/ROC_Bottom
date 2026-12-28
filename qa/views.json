@@ -1584,6 +1584,168 @@
     720
    ],
    "quality": "low"
+  },
+  "firstfed-bridge": {
+   "note": "First Federal Plaza from the Main Street bridge",
+   "x": -1165,
+   "y": 392,
+   "h": 12.6,
+   "yaw": 69,
+   "pitch": 27,
+   "fov": 76,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "firstfed-south": {
+   "note": "First Federal Plaza from South Water Street",
+   "x": -1205,
+   "y": 335,
+   "h": 1.7,
+   "yaw": 28,
+   "pitch": 26,
+   "fov": 72,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "firstfed-bank": {
+   "note": "M&T Bank corner of First Federal Plaza",
+   "x": -1204,
+   "y": 381,
+   "h": 1.7,
+   "yaw": 62,
+   "pitch": 5,
+   "fov": 62,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "crossroads-corner": {
+   "note": "Crossroads Building from across the Four Corners",
+   "x": -1343,
+   "y": 325,
+   "h": 1.7,
+   "yaw": -35,
+   "pitch": 28,
+   "fov": 64,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "crossroads-entry": {
+   "note": "Crossroads Building, open corner",
+   "x": -1336,
+   "y": 350,
+   "h": 1.7,
+   "yaw": -42,
+   "pitch": 4,
+   "fov": 58,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "executive-corner": {
+   "note": "Executive Building from Main and Fitzhugh",
+   "x": -1474,
+   "y": 300,
+   "h": 1.7,
+   "yaw": -36,
+   "pitch": 18,
+   "fov": 66,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "executive-main": {
+   "note": "Executive Building shop fronts on West Main",
+   "x": -1442,
+   "y": 310,
+   "h": 1.7,
+   "yaw": -6,
+   "pitch": 8,
+   "fov": 62,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "firstfed-top": {
+   "note": "First Federal round top and glass lift, from the air",
+   "x": -1195,
+   "y": 335,
+   "h": 62,
+   "yaw": 33,
+   "pitch": 14,
+   "fov": 56,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "firstfed-night": {
+   "note": "First Federal Plaza at night from the bridge",
+   "x": -1165,
+   "y": 392,
+   "h": 12.6,
+   "yaw": 69,
+   "pitch": 27,
+   "fov": 76,
+   "hour": 20.5,
+   "time": "night",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
   }
  }
 }

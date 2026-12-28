@@ -774,6 +774,164 @@
      "lit": 0.7
     }
    }
+  },
+  "firstfed": {
+   "use": "Offices, bank and radio studios; about 150 apartments planned",
+   "address": "28 East Main Street",
+   "built": "1976",
+   "about": "The round top floor was a revolving restaurant until the 1980s. A glass lift runs up the outside of the tower.",
+   "tenants": [
+    {
+     "name": "M&T Bank",
+     "kind": "Bank",
+     "where": "ground floor, Main Street and river corner",
+     "status": "open"
+    },
+    {
+     "name": "WFKL, WZNE and WRMM",
+     "kind": "Radio studios",
+     "where": "upper floor",
+     "status": "open"
+    },
+    {
+     "name": "Office tenants",
+     "kind": "Offices, much of it empty",
+     "where": "upper floors",
+     "status": "open"
+    },
+    {
+     "name": "Apartments",
+     "kind": "About 150 homes planned by Excelsior Communities",
+     "where": "tower",
+     "status": "planned"
+    }
+   ],
+   "checked": "2026-12-28",
+   "evidence": "Shape, glass, lift, round top and the bank front follow photos from April 2024; LiDAR confirms the tower stands at 45 degrees to its base. The bank sign is plain lettering. The lobby, the back and the wall with the name are estimates.",
+   "sources": [
+    "https://rbj.net/2026/08/12/excelsior-communities-buys-first-federal-plaza-rochester/",
+    "https://en.wikipedia.org/wiki/First_Federal_Plaza",
+    "https://www.costar.com/article/293731328/rochester-office-tower-sells-with-plans-for-residential-conversion"
+   ],
+   "signs": {
+    "firstfed": {
+     "text": "1|FIRST|FEDERAL|PLAZA",
+     "style": "letters",
+     "fg": "#3a2f24",
+     "bg": "",
+     "font": "sans",
+     "lit": 0.3
+    },
+    "mt": {
+     "text": "M&T Bank",
+     "style": "letters",
+     "fg": "#ffffff",
+     "bg": "",
+     "font": "sans",
+     "lit": 0.9
+    }
+   }
+  },
+  "crossroads": {
+   "use": "Offices",
+   "address": "2 State Street",
+   "built": "1969",
+   "about": "Fifteen storeys of dark glass with two tall brick fins on Main Street. An old Fleet bank sign shows again above the empty corner.",
+   "tenants": [
+    {
+     "name": "Trevett Cristo",
+     "kind": "Law firm",
+     "where": "upper floors",
+     "status": "open"
+    },
+    {
+     "name": "Brown Hutchinson",
+     "kind": "Law firm",
+     "where": "upper floors",
+     "status": "open"
+    },
+    {
+     "name": "Corner bank hall",
+     "kind": "Retail",
+     "where": "Main and State",
+     "status": "for lease"
+    }
+   ],
+   "checked": "2026-12-28",
+   "evidence": "Both street fronts follow photos from April 2024. The law firms are from the building's own website, which has no date. The north and east sides and the roof are estimates.",
+   "sources": [
+    "https://www.thecrossroadsbuilding.com/",
+    "https://www.crexi.com/lease/properties/657312/new-york-the-crossroads-building"
+   ],
+   "signs": {
+    "fleet": {
+     "text": "Fleet",
+     "style": "letters",
+     "fg": "#3f8f86",
+     "bg": "",
+     "font": "sans",
+     "lit": 0
+    },
+    "crossroads": {
+     "text": "CROSSROADS|BUILDING",
+     "style": "letters",
+     "fg": "#cfccc4",
+     "bg": "",
+     "font": "sans",
+     "lit": 0
+    }
+   }
+  },
+  "executive": {
+   "use": "Offices and shops",
+   "address": "36 West Main Street and 10 North Fitzhugh Street",
+   "built": "About 1910, refaced 1968-69",
+   "about": "Once the Powers Hotel, beside the Powers Building. Eight storeys round an inner court.",
+   "tenants": [
+    {
+     "name": "Monroe County Public Defender",
+     "kind": "Law office",
+     "where": "10 North Fitzhugh, second floor",
+     "status": "open"
+    },
+    {
+     "name": "Patrick Printing",
+     "kind": "Print shop",
+     "where": "corner of Main and Fitzhugh",
+     "status": "unknown"
+    },
+    {
+     "name": "Office and shop space",
+     "kind": "Offices",
+     "where": "several floors",
+     "status": "for lease"
+    }
+   ],
+   "checked": "2026-12-28",
+   "evidence": "Both street fronts follow the building's undated leasing photo. Directories disagree on whether Patrick Printing is still here or at 16 East Main, so its sign follows the photo. The back, the court and the doors on Fitzhugh Street are estimates.",
+   "sources": [
+    "https://www.monroecounty.gov/defender",
+    "https://www.loopnet.com/Listing/28-42-W-Main-St-Rochester-NY/25450604/",
+    "https://npgallery.nps.gov/GetAsset/430a4e54-10a7-420a-b91d-faba479cf1b9"
+   ],
+   "signs": {
+    "patrick": {
+     "text": "PATRICK PRINTING",
+     "style": "letters",
+     "fg": "#8a6a2c",
+     "bg": "",
+     "font": "serif",
+     "lit": 0.3
+    },
+    "executive": {
+     "text": "EXECUTIVE BUILDING",
+     "style": "letters",
+     "fg": "#8a6a2c",
+     "bg": "",
+     "font": "serif",
+     "lit": 0.3
+    }
+   }
   }
  }
 }

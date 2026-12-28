@@ -72,7 +72,7 @@ function wallMaterial(name, ao) {
 }
 const GLASS = `
 #include <emissivemap_fragment>
-{ vec3 Nw = normalize(prN), V = normalize(prP - cameraPosition), T = normalize(cross(vec3(0., 1., 0.), Nw)); float id = floor(prX.x + .5), kind = floor(prX.y + .5); bool shop = kind > 1.5; float lit = mod(kind, 2.);
+{ vec3 Nw = normalize(prN), V = normalize(prP - cameraPosition), T = normalize(cross(vec3(0., 1., 0.), Nw)); float id = floor(prX.x + .5), kind = floor(prX.y + .5); bool shop = kind > 1.5 && kind < 3.5; float lit = mod(kind, 2.);
   float h0 = prH(id), h2 = prH(id + 5.); lit = max(lit, prNight * step(h2, shop ? .85 : .42)) * prLived;
   vec2 q = prUv + id * 3.1; vec2 b = vec2(sin(q.x * 2.3 + 1.7 * sin(q.y * 1.1 + id)), sin(q.y * 2.7 + 1.5 * sin(q.x * 1.4 + id * 2.))) * .0009; vec3 n = normalize(Nw + T * (b.x + (h0 - .5) * .007) + vec3(0., b.y + (prH(id + 7.) - .5) * .007, 0.));
   vec3 R = reflect(V, n); float c = clamp(-dot(V, n), 0., 1.), F = .20 + .80 * pow(1. - c, 5.); vec3 sky = fxSky(R); float day = clamp(dot(fxSkyHorizon, vec3(.33)), 0., 1.2);
@@ -83,14 +83,19 @@ const GLASS = `
   else if (t == t3.z) { float x = fract(h.x / W.x + h0); col = mix(wall, vec3(.1, .08, .07), step(.3, x) * step(x, .47) * step(h.y, 2.2)); } else col = wall * .9;
   vec3 room = col * ((.012 + lit * .15) + day * .09 * exp(-h.z / 2.)) * mix(vec3(1.), lamp, lit * .7) + em;
   for (int i = 0; i < 2; i++) { float z = i == 0 ? 1.25 + h0 : 3.4 + h0, tt = z / max(r.z, 1e-4); if (tt > 0. && tt < t) { vec3 k = p + r * tt; float s = k.x / (shop ? .8 : 1.1) + float(i) * 3.7, cell = floor(s), top = (shop ? .9 : .72) + prH(cell + id) * (shop ? 1. : .55); if (k.y < top && fract(s) > .12 && prH(cell * 3.1 + id) > .3) { room = mix(vec3(.07), vec3(.32, .26, .2), prH(cell + 9.) * .8) * (.012 + lit * .15 + day * .1 * exp(-z / 2.)); t = tt; } } }
-  float cover = prX.z / 255.; vec3 cloth = vec3(.60, .57, .50) * (day * .62 + lit * prNight * .22) * (.9 + .2 * h2); room = mix(room, cloth, cover > .01 ? smoothstep(-.004, .004, prX.w / 255. - 1. + cover) * .96 : 0.);
-  totalEmissiveRadiance += room * vec3(.86, .93, .90) * (1. - F) + sky * F * mix(1., .55, smoothstep(0., .25, .25 - R.y) * .5); }`;
+  // coated office glass (4 bronze, 6 smoke, 8 the dark panel between floors): mostly mirror, every pane a slightly different batch
+  vec3 coat = vec3(1.), through = vec3(.86, .93, .90); if (kind > 3.5) { bool bronze = kind < 5.5, panel = kind > 7.5; F = (panel ? .2 : bronze ? .56 : .34) + (panel ? .5 : .4) * pow(1. - c, 5.);
+    coat = panel ? vec3(.50, .53, .52) : bronze ? (h0 < .09 ? vec3(.40, .47, .52) : h0 < .27 ? vec3(.86, .60, .68) : vec3(.70, .60, .63) * (.9 + .2 * h2)) : vec3(.72, .74, .71) * (.92 + .16 * h0); through = bronze ? vec3(.42, .33, .28) : vec3(.40, .43, .43); if (panel) room = vec3(.05, .056, .056) * (day + .02); }
+  float cover = kind > 3.5 ? 0. : prX.z / 255.; vec3 cloth = vec3(.60, .57, .50) * (day * .62 + lit * prNight * .22) * (.9 + .2 * h2); room = mix(room, cloth, cover > .01 ? smoothstep(-.004, .004, prX.w / 255. - 1. + cover) * .96 : 0.);
+  totalEmissiveRadiance += room * through * (1. - F) + sky * coat * F * mix(1., .55, smoothstep(0., .25, .25 - R.y) * .5);
+  // the metal bars of a glass skin, filtered to the size of a pixel
+  if (kind > 3.5) { vec2 e = prX.zw / 255., hw = vec2(.036, .022), f = max(fwidth(e), vec2(1e-4)), a = mix(clamp((hw - min(e, 1. - e)) / f + .5, 0., 1.), 2. * hw, smoothstep(.3, .9, f)); totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(.03) * day, 1. - (1. - a.x) * (1. - a.y)); } }`;
 function glassMaterial(ao, dark) {
   const m = new THREE.MeshStandardMaterial({color: 0x050607, roughness: .06, metalness: 0, emissive: 0xffffff, envMapIntensity: 0, aoMap: ao}); m.userData.clean = true;
   m.onBeforeCompile = p => { Object.assign(p.uniforms, {fxSkyTop: {value: FX.skyTop}, fxSkyHorizon: {value: FX.skyHorizon}, fxGround: {value: FX.ground}, prNight: night, prLived: {value: dark ? 0 : 1}});
     p.vertexShader = 'attribute vec4 extra; varying vec3 prP, prN; varying vec4 prX; varying vec2 prUv;\n'+p.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nprP = (modelMatrix * vec4(position, 1.)).xyz; prN = mat3(modelMatrix) * normal; prX = extra; prUv = uv;');
     p.fragmentShader = 'varying vec3 prP, prN; varying vec4 prX; varying vec2 prUv; uniform float prNight, prLived; float prH(float n) { return fract(sin(n * 127.1) * 43758.5453); }\n'+FX_SKY+p.fragmentShader.replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = vec3(0.);').replace('#include <emissivemap_fragment>', GLASS); };
-  m.customProgramCacheKey = () => 'roc-photoreal-glass-2'; return m;
+  m.customProgramCacheKey = () => 'roc-photoreal-glass-4'; return m;
 }
 
 // ---- files, unpacked in a worker

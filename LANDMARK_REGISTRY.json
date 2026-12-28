@@ -127,14 +127,14 @@
    "map_names": [
     "first federal plaza"
    ],
-   "model": "kit",
+   "model": "photographic model (photoreal/firstfed)",
    "published_height_m": 94.2,
-   "current_status": "Sold August 2026; about 150 apartments planned, exterior change not announced in the source.",
+   "current_status": "Sold August 2026; about 150 apartments planned. M&T Bank and radio studios.",
    "sources": [
-    "https://www.skyscrapercenter.com/city/rochester/buildings",
-    "https://rbj.net/2026/08/12/excelsior-communities-buys-first-federal-plaza-rochester/"
+    "https://rbj.net/2026/08/12/excelsior-communities-buys-first-federal-plaza-rochester/",
+    "https://www.skyscrapercenter.com/city/rochester/buildings"
    ],
-   "next_step": "Owner review of kit zone 1.",
+   "next_step": "Owner review.",
    "owner_reviewed": false
   },
   {
@@ -759,6 +759,40 @@
    "sources": [
     "https://squatchos585.com/"
    ],
+   "next_step": "Owner review."
+  },
+  {
+   "id": "crossroads-building",
+   "name": "Crossroads Building",
+   "district": "downtown-core",
+   "map_names": [
+    "crossroads building"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://www.thecrossroadsbuilding.com/"
+   ],
+   "osm_id": "osm-way-108360411",
+   "model": "photographic model (photoreal/crossroads)",
+   "current_status": "Offices; corner bank hall for lease.",
+   "next_step": "Owner review."
+  },
+  {
+   "id": "executive-building",
+   "name": "Executive Building",
+   "district": "downtown-core",
+   "map_names": [
+    "executive building"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://www.monroecounty.gov/defender"
+   ],
+   "osm_id": "osm-relation-1538287",
+   "model": "photographic model (photoreal/executive)",
+   "current_status": "Offices; Monroe County Public Defender; space for lease.",
    "next_step": "Owner review."
   }
  ]
