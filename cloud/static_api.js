@@ -2,11 +2,14 @@
 // Loaded before any game code. Studio itself never loads this file.
 'use strict';
 (() => {
-  const here = new URL('./', document.currentScript.src).href, real = window.fetch.bind(window), MAP = here+'map/', memo = new Map();
+  const source = new URL(document.currentScript.src), here = new URL('./',source).href, real = window.fetch.bind(window), memo = new Map();
+  const version=source.searchParams.get('v');
+  const asset = rel => {const u=new URL(rel,here);if(version)u.searchParams.set('v',version);return u.href;};
+  const mapAsset = rel => asset('map/'+rel);
   const cid = id => String(id).replace(/:/g, '_'), json = (v, status = 200) => new Response(JSON.stringify(v), {status, headers: {'Content-Type': 'application/json'}});
   // .json.gz is stored packed; some hosts unpack it on the way, so look at the first bytes.
   async function gz(rel) {
-    const r = await real(MAP+rel); if (!r.ok) return null; const b = new Uint8Array(await r.arrayBuffer());
+    const r = await real(mapAsset(rel)); if (!r.ok) return null; const b = new Uint8Array(await r.arrayBuffer());
     return b[0] === 31 && b[1] === 139 ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))) : new Response(b);
   }
   const once = (k, f) => memo.get(k) || memo.set(k, f()).get(k);
@@ -54,12 +57,14 @@
   // File addresses used by image and model loaders (see vendor/three.module.min.js in the built site).
   function url(u) {
     if (typeof u !== 'string') return u; const at = u.indexOf('/api/'); if (at < 0 || /^(data|blob):/.test(u)) return u; const x = new URL(u.slice(at), 'http://x'), q = x.searchParams;
-    if (x.pathname === '/api/material' && /^\w+$/.test(q.get('role')) && /^\w+$/.test(q.get('channel'))) return MAP+'materials/'+(q.get('channel') === 'hdr' ? 'urban-lighting.hdr' : `${q.get('role')}-${q.get('channel')}.jpg`);
-    if (x.pathname.startsWith('/api/prop/')) return MAP+'props/'+x.pathname.slice(10);
+    if (x.pathname === '/api/material' && /^\w+$/.test(q.get('role')) && /^\w+$/.test(q.get('channel'))) return mapAsset('materials/'+(q.get('channel') === 'hdr' ? 'urban-lighting.hdr' : `${q.get('role')}-${q.get('channel')}.jpg`));
+    if (x.pathname.startsWith('/api/prop/')) return mapAsset('props/'+x.pathname.slice(10));
     return 'data:,'; // photos that are not published: the game falls back to its painted look
   }
   window.ROC = {url, web: true};
-  window.fetch = (input, init) => { const u = typeof input === 'string' ? input : input instanceof URL ? input.href : null; if (u?.startsWith('/api/')) { const x = new URL(u, 'http://x'); return Promise.resolve(api(x.pathname, x.searchParams, (init?.method || 'GET').toUpperCase())); } return real(input, init); };
+  window.fetch = (input, init) => { const u = typeof input === 'string' ? input : input instanceof URL ? input.href : null; if (u?.startsWith('/api/')) { const x = new URL(u, 'http://x'); return Promise.resolve(api(x.pathname, x.searchParams, (init?.method || 'GET').toUpperCase())); } // Keep release.json uncached/version-independent so it always detects updates.
+    if(u){const local=new URL(u,here);if(local.href.startsWith(here)&&['gameplay.json','city_families.json'].includes(local.pathname.slice(new URL(here).pathname.length)))return real(asset(local.href),init);}
+    return real(input, init); };
   addEventListener('DOMContentLoaded', () => { // without 3D graphics the game code cannot even start: say so
     let ok = false; try { ok = !!document.createElement('canvas').getContext('webgl2'); } catch { /* blocked */ }
     if (!ok) document.getElementById('loading').innerHTML = '<h2>3D graphics are off in this browser</h2><p class="muted">Turn on hardware acceleration in the browser settings, or open this page in Chrome, Edge or Safari on another device.</p>'; });

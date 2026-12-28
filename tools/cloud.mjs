@@ -35,12 +35,21 @@ export function build(out = path.join(WORK, 'site'), map = mapDir()) {
   fs.copyFileSync(path.join(ROOT, "cloud/mercantile.html"), path.join(out, "mercantile.html"));
   const left = []; for (const f of fs.readdirSync(out)) if (/\.(js|html)$/.test(f)) for (const m of fs.readFileSync(path.join(out, f), 'utf8').matchAll(/(?:from |import\(|src=|href=)['"]\/(?!api)[^'"]*/g)) left.push(f+': '+m[0]);
   if (left.length) throw Error('Addresses that need the desktop server:\n'+left.join('\n'));
-  // Browsers keep GitHub's files for ten minutes. A version on every code address stops old and new files from mixing after an update.
-  const code = ['', 'vendor'].flatMap(d => fs.readdirSync(path.join(out, d)).filter(f => /\.(js|css|html)$/.test(f)).map(f => path.join(out, d, f))).sort(), sum = createHash('sha256'); for (const f of code) sum.update(fs.readFileSync(f)); for (const f of fs.existsSync(path.join(out, 'photoreal')) ? fs.readdirSync(path.join(out, 'photoreal'), {recursive: true}).sort() : []) { const p = path.join(out, 'photoreal', f); if (fs.statSync(p).isFile()) sum.update(fs.readFileSync(p)); }
-  // Local font assets are part of the release identity as well.
-  for (const f of fs.existsSync(path.join(out,'fonts')) ? fs.readdirSync(path.join(out,'fonts')).sort() : []) sum.update(fs.readFileSync(path.join(out,'fonts',f)));
-  // A map-only or artwork-only update must also get a different release ID.
-  for (const f of ['about.json', 'snapshot.json.gz']) if (fs.existsSync(path.join(map, f))) sum.update(fs.readFileSync(path.join(map, f)));
+  // Hash the whole assembled release, including data not referenced by imports
+  // (chunk payloads, game JSON, props, materials). A cache key changes whenever
+  // any of those files changes, not just when scripts or a snapshot index do.
+  const code = ['', 'vendor'].flatMap(d => fs.readdirSync(path.join(out, d)).filter(f => /\.(js|css|html)$/.test(f)).map(f => path.join(out, d, f))).sort(), sum = createHash('sha256');
+  function hashTree(dir) {
+    for (const name of fs.readdirSync(dir).sort()) {
+      const file = path.join(dir,name);
+      if(fs.statSync(file).isDirectory()) hashTree(file);
+      else {
+        const bytes=fs.readFileSync(file);
+        sum.update(path.relative(out,file).split(path.sep).join('/')+'\0'+bytes.length+'\0').update(bytes);
+      }
+    }
+  }
+  hashTree(out);
   for (const slot of ['menu','loading']) {
     const src = ['jpg','jpeg','webp','png'].map(ext=>path.join(ROOT,'cloud','artwork',slot+'.'+ext)).find(p=>fs.existsSync(p));
     if (!src) continue;
@@ -75,7 +84,7 @@ export function build(out = path.join(WORK, 'site'), map = mapDir()) {
     fs.writeFileSync(index,fs.readFileSync(index,'utf8').replace('id="loading" class="roc-boot" role="status">','id="loading" class="roc-boot" role="status">'+layer));
   }
   const version = sum.digest('hex').slice(0,10), tag = '?v='+version, builtAt = new Date().toISOString();
-  fs.writeFileSync(path.join(out,'release.json'), JSON.stringify({version, built_at: builtAt, commit: process.env.GITHUB_SHA || null}));
+  fs.writeFileSync(path.join(out,'release.json'), JSON.stringify({version, built_at: builtAt, commit: process.env.ROC_SOURCE_SHA || process.env.GITHUB_SHA || null, map_commit: fs.existsSync(path.join(map,'about.json')) ? JSON.parse(fs.readFileSync(path.join(map,'about.json'),'utf8')).commit || null : null}));
   const index = path.join(out,'index.html'); fs.writeFileSync(index, fs.readFileSync(index,'utf8').replace('</head>', '<meta name="roc-release" content="'+version+'"><meta name="roc-release-time" content="'+builtAt+'"></head>'));
   for (const f of code) if (!f.endsWith('.css')) { const s = fs.readFileSync(f, 'utf8'), t = s.replace(/((?:\bfrom|\bimport)\s*\(?\s*|\b(?:src|href)=)(["'])(\.\.?\/[\w./-]+\.(?:js|css|jpg|jpeg|webp|png))\2/g, `$1$2$3${tag}$2`); if (t !== s) fs.writeFileSync(f, t); }
   let n = 0, b = 0; const walk = d => fs.readdirSync(d, {withFileTypes: true}).forEach(e => { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else { n++; b += fs.statSync(p).size; } }); walk(out);

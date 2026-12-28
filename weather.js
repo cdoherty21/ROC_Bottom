@@ -108,13 +108,17 @@ export class Weather {
   apply() {
     const a = this.api, [top, haze, fogK] = SKIES[this.kind];
     // Everything that depends on the time preset, computed for one preset and blended between two.
+    // Urban skyglow is a diffuse-light estimate, not bright moonlight or a surveyed
+    // photometric measurement. Preserve the subdued night sky and the existing
+    // direct sunlight level, but allow reflected city light to reveal streets
+    // and silhouettes; the same meter and shaders still handle every preset.
     const look = time => {
       const [dir, sunC, skyTint, exposure] = TIMES[time], tint = new THREE.Color(skyTint);
       const topC = new THREE.Color(top).multiply(tint), hazeC = new THREE.Color(haze).lerp(new THREE.Color(skyTint), time === 'day' ? 0 : .35);
       if (time === 'dusk') { topC.multiplyScalar(.55); hazeC.multiplyScalar(.8); }
       if (time === 'night') { topC.multiplyScalar(.16); hazeC.multiplyScalar(.22); }
       return {dir: new THREE.Vector3(...dir).normalize(), sunC: new THREE.Color(sunC), tint, exposure, topC, hazeC, dark: {day: 0, golden: .15, dusk: .75, night: 1}[time] ?? 0,
-        sunK: {golden:.34,dusk:.002,night:.000001}[time] ?? 1, skyK: {golden:.46,dusk:.028,night:.000008}[time] ?? 1};
+        sunK: {golden:.34,dusk:.002,night:.000001}[time] ?? 1, skyK: {golden:.46,dusk:.028,night:.000045}[time] ?? 1};
     };
     const sky = this.sky && this.sky.a !== this.sky.b ? this.sky : null, A = look(sky ? sky.a : this.time), B = sky ? look(sky.b) : A, t = sky ? sky.t : 0, mix = (x, y) => x + (y - x) * t;
     const topC = A.topC.clone().lerp(B.topC, t), hazeC = A.hazeC.clone().lerp(B.hazeC, t), tint = A.tint.clone().lerp(B.tint, t), exposure = mix(A.exposure, B.exposure);

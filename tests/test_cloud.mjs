@@ -1,7 +1,12 @@
 // The version without a desktop: the site builds with no server addresses left, and browser GPS matches world_gps.py.
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import {execFileSync} from 'node:child_process';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'roc-cloud-')); process.env.ROC_MAP = path.join(tmp, 'map');
-execFileSync(process.execPath, ['tools/cloud.mjs', 'proving'], {env: process.env}); const {build} = await import('../tools/cloud.mjs'); build(path.join(tmp, 'site'));
+execFileSync(process.execPath, ['tools/cloud.mjs', 'proving'], {env: process.env});
+const actualSource = 'a'.repeat(40), triggerSource = 'b'.repeat(40);
+const previousSource = process.env.ROC_SOURCE_SHA, previousTrigger = process.env.GITHUB_SHA;
+process.env.ROC_SOURCE_SHA=actualSource;process.env.GITHUB_SHA=triggerSource;
+fs.writeFileSync(path.join(process.env.ROC_MAP,'about.json'),JSON.stringify({commit:'1234567'}));
+const {build} = await import('../tools/cloud.mjs'); build(path.join(tmp, 'site'));
 const has = f => fs.existsSync(path.join(tmp, 'site', f)); for (const f of ['index.html', 'mercantile.html', 'sibley.js', 'play3d.js', 'static_api.js', 'touch.js', 'gps_core.js', 'gameplay.json', 'map/snapshot.json.gz', 'sibley-square/index.html', 'vendor/three.core.js', '.nojekyll']) assert(has(f), f);
 for (const f of fs.readdirSync(path.join(tmp, 'site'))) if (f.endsWith('.js')) { const m = path.join(tmp, 'x.mjs'); fs.copyFileSync(path.join(tmp, 'site', f), m); execFileSync(process.execPath, ['--check', m]); for (const [, n] of fs.readFileSync(m, 'utf8').matchAll(/from ['"]\.\/([^'"?]+)[^'"]*['"]/g)) assert(has(n), `${f} imports ${n}`); }
 const tags = new Set(), site = path.join(tmp, 'site'); let links = 0; // every script and import carries the same version, or browsers mix old and new files
@@ -9,6 +14,18 @@ for (const f of ['index.html', 'mercantile.html', ...fs.readdirSync(site).filter
 assert(links > 100); assert.equal(tags.size, 1); assert.match([...tags][0] || '', /^[0-9a-f]{10}$/);
 const release = JSON.parse(fs.readFileSync(path.join(site, 'release.json'), 'utf8'));
 assert.equal(release.version, [...tags][0]); assert(Number.isFinite(Date.parse(release.built_at)));
+assert.equal(release.commit,actualSource,'use checked-out main, not delayed map trigger SHA');
+assert.equal(release.map_commit,'1234567');
+if(previousSource===undefined)delete process.env.ROC_SOURCE_SHA;else process.env.ROC_SOURCE_SHA=previousSource;
+if(previousTrigger===undefined)delete process.env.GITHUB_SHA;else process.env.GITHUB_SHA=previousTrigger;
+// Editing a map payload (not its index or about.json) must invalidate the release.
+const {gunzipSync,gzipSync}=await import('node:zlib');
+const chunkFolder=path.join(process.env.ROC_MAP,'chunks'),chunk=path.join(chunkFolder,fs.readdirSync(chunkFolder)[0]),originalChunk=fs.readFileSync(chunk);
+const changedChunk=JSON.parse(gunzipSync(originalChunk));changedChunk.releaseSyncProbe=true;
+fs.writeFileSync(chunk,gzipSync(JSON.stringify(changedChunk)));build(path.join(tmp,'changed'));
+const changedRelease=JSON.parse(fs.readFileSync(path.join(tmp,'changed','release.json'),'utf8'));
+assert.notEqual(changedRelease.version,release.version,'changed chunk must receive a fresh cache key');
+fs.writeFileSync(chunk,originalChunk);
 const html = fs.readFileSync(path.join(site, 'index.html'), 'utf8'), shell = fs.readFileSync(path.join(site, 'game_shell.js'), 'utf8');
 assert(html.includes('name="roc-release" content="'+release.version+'"'));
 assert(html.includes('roc-boot') && html.includes('game_theme.css?v='+release.version));
@@ -29,7 +46,25 @@ assert.equal(slides.length, sourceSlides.length); assert(slides.length >= 4);
 slides.forEach((slide,i)=>{assert.equal(slide[2],(i*7-1)+'s'); assert.deepEqual(fs.readFileSync(path.join(site,'artwork',slide[1])),fs.readFileSync(path.join('cloud/artwork/loading',sourceSlides[i])));});
 assert(fs.readFileSync(path.join(site,'game_theme.css'),'utf8').includes('roc-art-show '+slides.length*7+'s'));
 // Simulate repeated boot / play loading views using the genuine shuffle code.
-const vm = await import('node:vm'); const store = new Map();
+const vm = await import('node:vm');
+// Use the real static adapter and inspect the actual network URLs, including its
+// speculative loads. Only release.json should stay independent of the old build.
+const apiRequests=[],base='https://example.test/ROC_Bottom/';
+const apiWindow={fetch:async (u)=>{apiRequests.push(String(u));return new Response('{}');}};
+const adapterContext=vm.createContext({window:apiWindow,document:{currentScript:{src:base+'static_api.js?v='+release.version}},URL,Response,Blob,Uint8Array,DecompressionStream,addEventListener(){},localStorage:{setItem(){},getItem(){return null;}},matchMedia(){return {matches:false};}});
+vm.runInContext(fs.readFileSync(path.join(site,'static_api.js'),'utf8'),adapterContext);
+await apiWindow.fetch('/api/snapshot');
+await apiWindow.fetch('/api/chunk?snapshot=demo&id=256:0:0');
+await apiWindow.fetch('/api/massing?snapshot=demo');
+await apiWindow.fetch('./gameplay.json');
+await apiWindow.fetch(new URL(base+'city_families.json'));
+await apiWindow.fetch(new URL(base+'release.json?check=now'));
+for(const u of apiRequests.filter(u=>!u.includes('release.json')))assert.equal(new URL(u).searchParams.get('v'),release.version,u);
+assert(apiRequests.some(u=>u.includes('/map/chunks/256_0_0.json.gz')));
+assert(apiRequests.some(u=>u===base+'release.json?check=now'));
+assert.equal(apiWindow.ROC.url('/api/material?role=lighting&channel=hdr'),base+'map/materials/urban-lighting.hdr?v='+release.version);
+assert.equal(apiWindow.ROC.url('/api/prop/street/props.glb'),base+'map/props/street/props.glb?v='+release.version);
+const store = new Map();
 const sessionStorage = {getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)};
 const layer = {children:sourceSlides.map(f=>({style:{},getAttribute:()=>f})),querySelectorAll(){return this.children;},appendChild(img){this.children=this.children.filter(i=>i!==img);this.children.push(img);}};
 const ctx = vm.createContext({document:{querySelector:()=>layer},window:{},sessionStorage,Math:Object.create(Math)});
