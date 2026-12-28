@@ -11,7 +11,19 @@ const box = (w,h,d,x,y,z,material) => [new THREE.BoxGeometry(w,h,d).translate(x,
 const cyl = (a,b,h,n,x,y,z,material,rx=0,rz=0) =>
   [new THREE.CylinderGeometry(a,b,h,n).rotateX(rx).rotateZ(rz).translate(x,y,z),material];
 const lens = mat(0xc7bca1, .64, 0);
+const stopCanvas=document.createElement('canvas');stopCanvas.width=stopCanvas.height=128;
+const sc=stopCanvas.getContext('2d');sc.fillStyle='#bb101b';sc.beginPath();
+for(let i=0;i<8;i++){const a=Math.PI/8+i*Math.PI/4;sc.lineTo(64+Math.cos(a)*60,64+Math.sin(a)*60);}sc.closePath();sc.fill();sc.strokeStyle='#fff';sc.lineWidth=5;sc.stroke();sc.fillStyle='#fff';sc.font='bold 39px Arial';sc.textAlign='center';sc.textBaseline='middle';sc.fillText('STOP',64,66);
+const stopTexture=new THREE.CanvasTexture(stopCanvas);stopTexture.colorSpace=THREE.SRGBColorSpace;
+const stopFace=new THREE.MeshStandardMaterial({map:stopTexture,roughness:.5,transparent:true,alphaTest:.5});
 const plans = {
+  stop_sign: [
+    cyl(.026,.032,2.72,8,0,1.36,0,steel),
+    [new THREE.CircleGeometry(.38,8).rotateZ(Math.PI/8).rotateY(Math.PI).translate(0,2.34,-.013),steel],
+    [new THREE.PlaneGeometry(.76,.76).translate(0,2.34,.018),stopFace]
+  ],
+  meter: [cyl(.034,.041,1.21,10,0,.605,0,steel),box(.19,.28,.12,0,1.27,0,iron),box(.145,.12,.012,0,1.32,.065,lens)],
+
   power_pole: [
     cyl(.105,.18,9.8,12,0,4.9,0,cedar),box(1.8,.11,.16,0,9.2,0,cedar),
     ...[-.72,0,.72].map(x=>cyl(.075,.09,.14,10,x,9.33,0,steel))
@@ -72,17 +84,19 @@ const shapes = new Map(Object.entries(plans).map(([kind, parts]) => {
   const byMaterial = new Map();
   for (const [indexed, m] of parts) {
     const geometry = indexed.index ? indexed.toNonIndexed() : indexed;
-    const arrays = byMaterial.get(m) || [[], []];
+    const arrays = byMaterial.get(m) || [[], [], []];
     arrays[0].push(...geometry.attributes.position.array);
     arrays[1].push(...geometry.attributes.normal.array);
+    arrays[2].push(...geometry.attributes.uv.array);
     byMaterial.set(m, arrays);
     geometry.dispose();
     if (geometry !== indexed) indexed.dispose();
   }
-  return [kind, [...byMaterial].map(([m,[positions,normals]]) => {
+  return [kind, [...byMaterial].map(([m,[positions,normals,uvs]]) => {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
     g.computeBoundingSphere();
     return [g,m];
   })];
@@ -98,7 +112,7 @@ export function addSurveyObjects(group, records, height) {
     byKind.get(f.k).push([f,z]);
     accepted.push({...f,z});
   }
-  group.userData.surveyObjects = accepted;
+  group.userData.surveyObjects = [...(group.userData.surveyObjects||[]),...accepted];
   const xform = new THREE.Object3D();
   for (const [kind, items] of byKind) for (const [g, m] of shapes.get(kind)) {
     const mesh = new THREE.InstancedMesh(g,m,items.length);

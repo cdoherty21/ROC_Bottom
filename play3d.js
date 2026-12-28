@@ -31,6 +31,7 @@ import {facesNorth, streetEdges, ccw as curbRing} from '/kit_core.mjs';
 import {Dressing, lampGlow, tickStreet, parkedCars, tickParked} from '/street_detail.js';
 import {tickProps, loadProps, hasProp, placeProps as placeScanned} from '/props3d.js';
 import {addSurveyObjects} from '/survey_objects3d.js';
+import {mergedPoints} from '/street_asset_core.mjs';
 import {plantTrees, leafLitter, litterTexture, leafTexture, tickTrees, settleHeights, treePits} from '/tree3d.js';
 import {flagstones, flagAngle, flagUV} from '/sidewalk.js';
 import {addPuddles, updateReflection} from '/wet_reflect.js';
@@ -1223,7 +1224,7 @@ function buildChunk(id, features, d, streets) {
   add(curbs.geometry(),CURB,false,true);
   // Street furniture placed from evidence (world_furniture.py: Mapillary detections, then OSM points).
   // Where Mapillary saw the street lights, they replace the regular curb pattern in this chunk.
-  const furniture = (d.data?.furniture || []).filter(f => f.x >= x0 && f.x < x1 && f.y >= y0 && f.y < y1);
+  const furniture = mergedPoints(d.data?.furniture || [],[x0,y0,x1,y1]);
   const seenLamps = furniture.filter(f => f.k === 'lamp' && f.src === 'mapillary');
   if (seenLamps.length) { lamps.length = 0; for (const f of seenLamps) lamps.push([f.x, f.y]); }
   // Orientation: the nearest mapped carriageway within 25 m. Rochester street kit props (props3d isKit) face
@@ -1270,16 +1271,14 @@ function buildChunk(id, features, d, streets) {
     for(const [role,items] of Object.entries(groups)) placeScanned(role,items,group);
   }
   if (furniture.length) {
-    const built=new Set(['bench','bin','hydrant','manhole','power_pole','bike_rack','drain','utility_box','post_box']);
-    const mapped=furniture.filter(f=>built.has(f.k)).map(f=>({...f,rot:turn(f.k,f)}));
+    const built=new Set(['bench','bin','hydrant','manhole','power_pole','bike_rack','drain','utility_box','post_box','stop_sign','meter']);
+    const mapped=furniture.filter(f=>built.has(f.k)).map(f=>({...f,rot:turn(f.k,f)+(f.k==='stop_sign'?Math.PI/2:0)}));
     addSurveyObjects(group,mapped,(x,y,k)=>meshHeight(x,y)+(['manhole','drain'].includes(k)?.17:.28));
-    // Preserve any existing roles that don't yet have a hand-built model.
-    if(!LOW){
-      const meters=furniture.filter(f=>f.k==='meter').map(f=>({x:f.x,y:f.y,z:meshHeight(f.x,f.y)+.28,rot:turn(f.k,f)}));
-      placeScanned('meter',meters,group);
-    }
   }
-  if (lamps.length && hasProp('lamp')) {
+  if(seenLamps.length){
+    addSurveyObjects(group,seenLamps.map(f=>({...f,rot:turn('lamp',f)})),(x,y)=>meshHeight(x,y)+.28);
+    const glow=lampGlow(seenLamps.map(f=>({x:f.x,y:f.y,ground:meshHeight(f.x,f.y)+.28,head:4.45})),{low:LOW});group.add(glow.group);disposables.push(...glow.disposables);
+  } else if (lamps.length && hasProp('lamp')) {
     placeScanned('lamp', lamps.map(([x, y]) => ({x, y, z: meshHeight(x, y) + .28, rot: turn('lamp', {x, y})})), group);
     const glow = lampGlow(lamps.map(([x, y]) => ({x, y, ground: meshHeight(x, y) + .28, head: 4.15})), {low: LOW});
     group.add(glow.group); disposables.push(...glow.disposables);

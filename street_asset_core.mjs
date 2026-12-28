@@ -1,5 +1,6 @@
 // Pure visual placement: no changes to traffic routing, signal phases or building generation.
 import {COUNTY_SIGNALS} from './county_signals.mjs';
+import {MAPILLARY_STREET_POINTS} from './mapillary_street_points.mjs';
 const hypot=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const cells=new Map(), key=(x,y)=>Math.floor(x/64)+':'+Math.floor(y/64);
 for(const s of COUNTY_SIGNALS){const k=key(s.x,s.y);if(!cells.has(k))cells.set(k,[]);cells.get(k).push(s);}
@@ -18,7 +19,11 @@ export function matchCountySignals(graph,control){
   const [d,s]=choices[0];const previous=claims.get(s.id);
   if(!previous||d<previous.d)claims.set(s.id,{d,n,s});
  }
- for(const {n,s} of claims.values())matches.set(n.k,s);
+ const usedPoles=new Set();
+ for(const {n,s} of [...claims.values()].sort((a,b)=>a.d-b.d)){
+  if(s.poles.some(p=>usedPoles.has(p.id)))continue;
+  matches.set(n.k,s);for(const p of s.poles)usedPoles.add(p.id);
+ }
  return matches;
 }
 export function approach(e){
@@ -43,7 +48,7 @@ export function polePlan(site,n){
    const x=n.x+a.dy*1.7+a.dx*5,y=n.y-a.dx*1.7+a.dy*5;
    const length=Math.hypot(x-p.x,y-p.y);
    if(length<1||length>24)return null;
-   plans.push({kind:'mast',pole:p,x,y,e,heading:a.heading});used.add(p.id);
+   plans.push({kind:'mast',pole:p,x,y,e,heading:a.heading,repeat:p.dirs.length===1&&p.heads>=2});used.add(p.id);
   }else if(wire.length===2&&wire.some(p=>p.dirs.includes(a.dir))){
    const [p,q]=wire,L2=(q.x-p.x)**2+(q.y-p.y)**2;
    if(L2<25||L2>65**2)return null;
@@ -57,4 +62,21 @@ export function polePlan(site,n){
  }
  // Keep actual poles only, avoiding a second generic signal at a surveyed location.
  return plans.length?{site,poles:poles.filter(p=>used.has(p.id)),wire:plans.some(p=>p.kind==='wire')?wire:[],heads:plans}:null;
+}
+
+const pointCells=new Map();
+for(const f of MAPILLARY_STREET_POINTS){
+ const k=key(f.x,f.y);if(!pointCells.has(k))pointCells.set(k,[]);pointCells.get(k).push(f);
+}
+export function observedAt(x,y,r=8,kind=null){
+ const found=[];
+ for(let i=Math.floor((x-r)/64);i<=Math.floor((x+r)/64);i++)for(let j=Math.floor((y-r)/64);j<=Math.floor((y+r)/64);j++)
+  for(const p of pointCells.get(i+':'+j)||[])if((!kind||kind===p.k)&&Math.hypot(p.x-x,p.y-y)<=r)found.push(p);
+ return found;
+}
+export function mergedPoints(existing,bounds){
+ const [x0,y0,x1,y1]=bounds,inside=p=>p.x>=x0&&p.x<x1&&p.y>=y0&&p.y<y1;
+ const near=observedAt((x0+x1)/2,(y0+y1)/2,Math.hypot(x1-x0,y1-y0)/2+3);
+ const seen=near.filter(inside);
+ return [...seen,...existing.filter(p=>inside(p)&&!near.some(q=>q.k===p.k&&Math.hypot(p.x-q.x,p.y-q.y)<(p.k==='manhole'?.8:2)))];
 }

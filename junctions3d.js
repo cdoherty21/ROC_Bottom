@@ -12,7 +12,7 @@
 import * as THREE from '/vendor/three.module.min.js';
 import {junction, signalFor, crossName, bladeText, walkSignal, axisOf, onewaySigns} from '/gameplay.js';
 import {PROPS} from '/reference_looks.js';
-import {matchCountySignals, polePlan} from '/street_asset_core.mjs';
+import {matchCountySignals, polePlan, observedAt} from '/street_asset_core.mjs';
 
 const POLE = new THREE.MeshStandardMaterial({color: 0x2b2e31, metalness: .6, roughness: .45});
 const HOUSING = new THREE.MeshStandardMaterial({color: 0x1d1f12, roughness: .6});
@@ -221,6 +221,11 @@ function surveyedJunction(plan,groundAt,ctl){
      if(head.pole.pedestrians>1)h.userData.ped.push(pedHead(pg,2.75,-Math.PI/2));
    }
    h.userData.poleId=head.pole.id;g.userData.heads.push(h);
+   if(head.kind==='mast'&&head.repeat){
+     const anchor=anchors.get(head.pole.id),extra=anchor.clone().lerp(point,.18);
+     const repeat=surveyedHead(g,extra.x,extra.y-.68,extra.z,head.heading,head.pole.backplate,head.e,ctl);
+     repeat.userData.poleId=head.pole.id;g.userData.heads.push(repeat);
+   }
  }
  return g;
 }
@@ -246,6 +251,7 @@ export class Junctions3D {
           const a = e.pts.at(-2), b = e.pts.at(-1), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, fx = (b[0] - a[0]) / L, fy = (b[1] - a[1]) / L;
           const back = Math.max(...n.out.map(o => o.half), e.half) + .8, side = e.oneway ? e.half + .6 : e.half + .6; // right-hand corner, before the crossing
           const x = b[0] - fx * back + fy * side, y = b[1] - fy * back - fx * side;
+          if(ctl.kind==='stop'&&observedAt(x,y,7,'stop_sign').length)continue;
           const cross = crossName(e), own = bladeText(e.name);
           const post = ctl.kind === 'signal' ? signalPost(Math.min(5.5, e.oneway ? e.half : e.half * .6 + 1), cross) : stopPost(own, cross);
           post.position.set(x, this.groundAt(x, y), -y); post.rotation.y = Math.atan2(-fx, fy); // lamps (local +z) face oncoming traffic; the arm (local -x) reaches over the lane
