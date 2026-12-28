@@ -161,6 +161,11 @@ def plain(out, S=1024):
 def macro(out, S=512):
     a = np.dstack([noise(S, S, 4, 4, 7, .6, seed=70), noise(S, S, 3, 48, 5, .6, seed=71), noise(S, S, 24, 24, 5, .7, seed=72)]); cv2.imwrite(str(out/'macro.png'), (a[..., ::-1]*255).astype(np.uint8))
 
+def detail(out, S=512):
+    """Fine surface grain for close range, .42 m per tile, mean .5: sand grains, pinholes, trowel and saw marks. Laid over every wall so nothing goes soft up close."""
+    g = noise(S, S, 256, 256, 1, seed=400)-.5; f = noise(S, S, 90, 90, 3, .7, seed=401)-.5; m = noise(S, S, 14, 14, 4, .6, seed=402)-.5; h = .5*g+.7*f+.45*m; pit = np.clip((noise(S, S, 70, 70, 3, .7, seed=403)-.74)*8, 0, 1); h -= .55*pit
+    q = np.pad(h, 1, mode='wrap'); dx = q[1:-1, 2:]-q[1:-1, :-2]; dy = q[2:, 1:-1]-q[:-2, 1:-1]; c = np.dstack([.5+.55*h/h.std()*.22, .5-dx*.9, .5+dy*.9]); cv2.imwrite(str(out/'detail.png'), (np.clip(c, 0, 1)[..., ::-1]*255+.5).astype(np.uint8))
+
 def dial(out, S=1024):
     im = np.full((S, S, 3), (206, 224, 232), np.uint8); c = S//2; k = (38, 38, 40)
     n = noise(S, S, 5, 5, 6, seed=80); im = np.clip(im*(.86+.24*n)[..., None], 0, 255).astype(np.uint8)

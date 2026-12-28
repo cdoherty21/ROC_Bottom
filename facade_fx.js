@@ -144,3 +144,20 @@ export function applyFacadeFx(material, {mask, cell, tile = 1, f0 = .05, reflect
 }
 // A photo tile replaced the painting: its windows are not where the painted mask says.
 export function disableFacadeFx(material) { if (material.userData.fx) material.userData.fx.fxOn.value = 0; }
+
+// Every ordinary wall, on Low too: edges sharpened from the painting's own smaller copy, and fine grain close by, so walls stay crisp when you walk up to them.
+const grain = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); grain.needsUpdate = true; const crisp = {crGrain: {value: grain}}; let asked = false;
+export function crispWall(material) {
+  if (!asked) { asked = true; new THREE.TextureLoader().load(new URL('./photoreal/tex/detail.webp', import.meta.url).href, t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; crisp.crGrain.value = t; }, undefined, () => {}); }
+  const before = material.onBeforeCompile, key = material.customProgramCacheKey?.() || '';
+  material.onBeforeCompile = function (shader, r) {
+    before?.call(this, shader, r); Object.assign(shader.uniforms, crisp);
+    shader.vertexShader = 'varying vec3 vCrP, vCrN;\n'+shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCrP = (modelMatrix * vec4(position, 1.)).xyz; vCrN = normalize(mat3(modelMatrix) * objectNormal);');
+    shader.fragmentShader = 'uniform sampler2D crGrain; varying vec3 vCrP, vCrN;\n'+shader.fragmentShader.replace('#include <map_fragment>', `#ifdef USE_MAP
+{ vec4 c = texture2D(map, vMapUv, -.6); float crNear = 1. - smoothstep(18., 70., length(vViewPosition)); vec3 soft = texture2D(map, vMapUv, 1.6).rgb; c.rgb = max(vec3(0.), c.rgb + (c.rgb - soft) * .55 * crNear);
+  float solid = smoothstep(.02, .10, dot(c.rgb, vec3(.33))), g = 1. - smoothstep(4., 26., length(vViewPosition)); // glass is painted dark and stays smooth
+  if (g > .001) { vec2 q = (abs(vCrN.x) > abs(vCrN.z) ? vCrP.zy : vCrP.xy) * 2.38; if (abs(vCrN.y) > .7) q = vCrP.xz * 2.38; c.rgb *= 1. + (mix(texture2D(crGrain, q * .55).r, texture2D(crGrain, q * 2.1).r, .55) - .5) * .7 * g * solid; }
+  diffuseColor *= c; }
+#endif`); };
+  material.customProgramCacheKey = () => key+'crisp1'; material.needsUpdate = true; return material;
+}

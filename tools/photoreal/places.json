@@ -1,0 +1,623 @@
+{
+ "note": "What is in each modelled building. Every new building needs an entry here before it is published. Names are set in plain lettering, never as copies of logos. Status: open unless given.",
+ "buildings": {
+  "sibley": {
+   "use": "Apartments, offices, food hall and shops",
+   "address": "228-280 East Main Street",
+   "built": "1906, 1911, 1926",
+   "about": "Once the largest department store between New York and Chicago; now a mixed-use block.",
+   "tenants": [
+    {
+     "name": "The Mercantile on Main",
+     "kind": "Food hall",
+     "where": "240 East Main",
+     "status": "open"
+    },
+    {
+     "name": "The Duke",
+     "kind": "Bar",
+     "where": "in the Mercantile",
+     "status": "open"
+    },
+    {
+     "name": "La Bola",
+     "kind": "Food and bar",
+     "where": "in the Mercantile",
+     "status": "open"
+    },
+    {
+     "name": "Aker Club",
+     "kind": "Grocery",
+     "where": "252 East Main; opened December 2026",
+     "status": "open"
+    },
+    {
+     "name": "RIT City Art Space",
+     "kind": "Gallery",
+     "where": "250 East Main",
+     "status": "open"
+    },
+    {
+     "name": "Bank of America",
+     "kind": "Bank",
+     "where": "ground floor",
+     "status": "open"
+    },
+    {
+     "name": "Citizens Bank",
+     "kind": "Bank",
+     "where": "ground floor",
+     "status": "open"
+    },
+    {
+     "name": "Spectra at Sibley Square",
+     "kind": "280 apartments",
+     "where": "272 East Main",
+     "status": "open"
+    },
+    {
+     "name": "Liberty Lofts",
+     "kind": "Apartments",
+     "where": "upper floors",
+     "status": "open"
+    },
+    {
+     "name": "NextCorps",
+     "kind": "Start-up incubator",
+     "where": "6th floor",
+     "status": "open"
+    },
+    {
+     "name": "Bandwidth",
+     "kind": "Offices",
+     "where": "5th floor",
+     "status": "open"
+    },
+    {
+     "name": "Eastman Dental",
+     "kind": "Dentist",
+     "where": "ground floor",
+     "status": "open"
+    },
+    {
+     "name": "The Commissary",
+     "kind": "Shared kitchen",
+     "where": "ground floor",
+     "status": "open"
+    }
+   ],
+   "checked": "2026-12-27",
+   "evidence": "Tenants from news and the owners' pages. The Mercantile sign follows a 2021 photo. Which bay the banks, the gallery and the grocery use is an estimate.",
+   "sources": [
+    "https://www.visitrochester.com/blog/post/meet-the-mercantile-on-main/",
+    "https://nyrej.com/winncompanies-celebrates-ribbon-cutting-at-liberty-lofts-at-sibley-sq",
+    "https://spectrumlocalnews.com/rochester/news/2026/11/11/aker-club-downtown-grocery-store",
+    "https://www.rit.edu/artdesign/news/rit-open-gallery-space-historic-sibley-square",
+    "https://www.wxxinews.org/local-news/2024-04-02/rochesters-sibley-square-getting-six-new-tenants-as-overhaul-of-downtown-landmark-takes-shape"
+   ],
+   "signs": {
+    "mercantile": {
+     "text": "The|MERCANTILE",
+     "style": "letters",
+     "fg": "#d79c78",
+     "bg": "",
+     "font": "deco",
+     "lit": 1.4,
+     "script": 1
+    },
+    "mercantile-blade": {
+     "text": "M|M",
+     "style": "box",
+     "fg": "#2a6f83",
+     "bg": "#eef0ee",
+     "font": "deco",
+     "lit": 1.2,
+     "cut": 1
+    },
+    "mercantile-window": {
+     "text": "MERCANTILE ON MAIN",
+     "style": "letters",
+     "fg": "#f2efe6",
+     "bg": "",
+     "font": "deco",
+     "lit": 0.4
+    },
+    "duke": {
+     "text": "THE DUKE",
+     "style": "letters",
+     "fg": "#f2efe6",
+     "bg": "",
+     "font": "serif",
+     "lit": 0.6
+    },
+    "sibley": {
+     "text": "SIBLEY SQUARE",
+     "style": "letters",
+     "fg": "#f1ede2",
+     "bg": "",
+     "font": "serif",
+     "lit": 1.2
+    },
+    "spectra": {
+     "text": "SPECTRA",
+     "style": "letters",
+     "fg": "#f1ede2",
+     "bg": "",
+     "font": "sans",
+     "lit": 1.2
+    },
+    "boa": {
+     "text": "BANK OF AMERICA",
+     "style": "letters",
+     "fg": "#1c3f7c",
+     "bg": "",
+     "font": "sans",
+     "lit": 0.8
+    },
+    "citizens": {
+     "text": "Citizens Bank",
+     "style": "letters",
+     "fg": "#1f7a4a",
+     "bg": "",
+     "font": "sans",
+     "lit": 0.8
+    },
+    "rit": {
+     "text": "RIT CITY ART SPACE",
+     "style": "letters",
+     "fg": "#c65a1e",
+     "bg": "",
+     "font": "sans",
+     "lit": 0.8
+    },
+    "aker": {
+     "text": "AKER CLUB",
+     "style": "letters",
+     "fg": "#1d1d1d",
+     "bg": "",
+     "font": "sans",
+     "lit": 0.8
+    }
+   }
+  },
+  "granite": {
+   "use": "Offices",
+   "address": "130 East Main Street",
+   "built": "1893",
+   "about": "Rochester's first steel-framed skyscraper, built for the first Sibley store.",
+   "tenants": [
+    {
+     "name": "CGI Digital",
+     "kind": "Offices",
+     "where": "owner and main tenant",
+     "status": "open"
+    },
+    {
+     "name": "Office suites",
+     "kind": "Offices",
+     "where": "upper floors",
+     "status": "open"
+    }
+   ],
+   "checked": "2026-12-27",
+   "evidence": "Owner and use from news and sale listings. No street sign is modelled.",
+   "sources": [],
+   "signs": {}
+  },
+  "clinton": {
+   "use": "Apartments above shops",
+   "address": "216-226 East Main and 5-7 North Clinton",
+   "built": "1870s; restored 2025",
+   "about": "Four derelict buildings restored by Home Leasing: 11 apartments and 4 shops.",
+   "tenants": [
+    {
+     "name": "Harper's Corner",
+     "kind": "11 apartments",
+     "where": "upper floors, 1 North Clinton",
+     "status": "open"
+    },
+    {
+     "name": "Mizaj Cafe",
+     "kind": "Cafe",
+     "where": "216 East Main",
+     "status": "open"
+    },
+    {
+     "name": "Shop",
+     "kind": "Leased, name not published",
+     "where": "East Main",
+     "status": "open"
+    },
+    {
+     "name": "Shop",
+     "kind": "Leased, name not published",
+     "where": "East Main",
+     "status": "open"
+    },
+    {
+     "name": "Shop",
+     "kind": "For lease",
+     "where": "North Clinton",
+     "status": "vacant"
+    }
+   ],
+   "checked": "2026-12-27",
+   "evidence": "Fronts follow the owner's photograph taken after the work. Mizaj Cafe's lettering is a plain stand-in: its real sign was not found.",
+   "sources": [
+    "https://homeleasing.net/node/178",
+    "https://dos.ny.gov/node/88246"
+   ],
+   "signs": {
+    "harpers-lease": {"text": "FOR|LEASE", "style": "box", "fg": "#b5342a", "bg": "#f4f2ec", "font": "sans", "lit": 0.3},
+    "mizaj": {
+     "text": "MIZAJ CAFE",
+     "style": "letters",
+     "fg": "#23352b",
+     "bg": "",
+     "font": "deco",
+     "lit": 0.9
+    },
+    "harpers-now": {
+     "text": "NOW|LEASING",
+     "style": "box",
+     "fg": "#ffffff",
+     "bg": "#b5342a",
+     "font": "sans",
+     "lit": 0.3
+    },
+    "clinton-lease": {
+     "text": "FOR|LEASE",
+     "style": "box",
+     "fg": "#b5342a",
+     "bg": "#f4f2ec",
+     "font": "sans",
+     "lit": 0.3
+    }
+   }
+  },
+  "alliance": {
+   "use": "Apartments and an event venue",
+   "address": "183 East Main Street",
+   "built": "1926",
+   "about": "Former bank tower.",
+   "tenants": [
+    {
+     "name": "The Linc",
+     "kind": "132 apartments",
+     "where": "upper floors",
+     "status": "open"
+    },
+    {
+     "name": "Arbor Midtown",
+     "kind": "Event venue",
+     "where": "old banking hall, floors 2-3",
+     "status": "open"
+    }
+   ],
+   "checked": "2026-12-27",
+   "evidence": "Tenants from their own pages. The Arbor Midtown name does hang over the entrance; its lettering here is plain.",
+   "sources": [],
+   "signs": {
+    "arbor": {
+     "text": "ARBOR|MIDTOWN",
+     "style": "letters",
+     "fg": "#1f2a26",
+     "bg": "",
+     "font": "serif",
+     "lit": 0.8
+    },
+    "linc": {
+     "text": "THE LINC",
+     "style": "letters",
+     "fg": "#f0e6d2",
+     "bg": "",
+     "font": "serif",
+     "lit": 0.6
+    }
+   }
+  },
+  "national": {
+   "use": "Hotel",
+   "address": "155 East Main Street",
+   "built": "1924",
+   "about": "Former National Clothing Company store.",
+   "tenants": [
+    {
+     "name": "Hilton Garden Inn Rochester Downtown",
+     "kind": "Hotel",
+     "status": "open"
+    },
+    {
+     "name": "Drifters",
+     "kind": "Restaurant",
+     "where": "ground floor",
+     "status": "open"
+    }
+   ],
+   "checked": "2026-12-27",
+   "evidence": "The hotel fills both 155 East Main fronts. Sign places are estimates.",
+   "sources": [],
+   "signs": {
+    "hilton-side": {
+     "text": "Hilton Garden Inn",
+     "style": "letters",
+     "fg": "#f3f1ea",
+     "bg": "",
+     "font": "serif",
+     "lit": 1.3
+    },
+    "hilton-main": {
+     "text": "Hilton Garden Inn",
+     "style": "letters",
+     "fg": "#f3f1ea",
+     "bg": "",
+     "font": "serif",
+     "lit": 0.5
+    }
+   }
+  },
+  "main155": {
+   "use": "Hotel",
+   "address": "155 East Main Street",
+   "built": "1920s",
+   "about": "The low front of the hotel next door.",
+   "tenants": [
+    {
+     "name": "Hilton Garden Inn Rochester Downtown",
+     "kind": "Hotel",
+     "status": "open"
+    },
+    {
+     "name": "Drifters",
+     "kind": "Restaurant",
+     "where": "ground floor",
+     "status": "open"
+    }
+   ],
+   "checked": "2026-12-27",
+   "evidence": "Sign places are estimates.",
+   "sources": [],
+   "signs": {
+    "hilton": {
+     "text": "Hilton|Garden Inn",
+     "style": "letters",
+     "fg": "#1f5a43",
+     "bg": "",
+     "font": "serif",
+     "lit": 1.1
+    },
+    "drifters": {
+     "text": "DRIFTERS",
+     "style": "letters",
+     "fg": "#23272b",
+     "bg": "",
+     "font": "sans",
+     "lit": 0.8
+    }
+   }
+  },
+  "mainblock": {
+   "use": "Offices, apartments and a hotel project",
+   "address": "170-210 East Main Street",
+   "built": "1880s-1950s",
+   "about": "From west to east: a cleared lot, the Kresge store, the tiled Meng & Shafer front, the Glenny loft building and 200 East Main.",
+   "tenants": [
+    {
+     "name": "Main Street Commons",
+     "kind": "Public passage",
+     "where": "170-172, demolished 2026",
+     "status": "planned"
+    },
+    {
+     "name": "Former Kresge store",
+     "kind": "28-room hotel",
+     "where": "176-182",
+     "status": "planned"
+    },
+    {
+     "name": "Meng & Shafer building",
+     "kind": "Part of the hotel project",
+     "where": "186",
+     "status": "vacant"
+    },
+    {
+     "name": "Metro by T-Mobile",
+     "kind": "Phone shop",
+     "where": "190",
+     "status": "open"
+    },
+    {
+     "name": "The Glenny",
+     "kind": "Loft apartments",
+     "where": "190-194, upper floors",
+     "status": "open"
+    },
+    {
+     "name": "200 East Main",
+     "kind": "Government offices",
+     "where": "former McCrory's",
+     "status": "open"
+    },
+    {
+     "name": "Social Security Administration",
+     "kind": "Offices",
+     "where": "200 East Main",
+     "status": "open"
+    },
+    {
+     "name": "Parking & Traffic Violations Agency",
+     "kind": "City office",
+     "where": "200 East Main",
+     "status": "open"
+    },
+    {
+     "name": "NYS DMV",
+     "kind": "Motor vehicle office",
+     "where": "200 East Main",
+     "status": "open"
+    }
+   ],
+   "checked": "2026-12-27",
+   "evidence": "The big 200 is copied from a photo. The fence round the cleared lot is an estimate.",
+   "sources": [
+    "https://www.wxxinews.org/local-news/2026-03-18/city-to-spend-1-5-million-on-a-piece-by-piece-demo-of-this-small-downtown-building",
+    "https://www.wxxinews.org/local-news/2024-07-08/old-downtown-building-to-get-new-look-as-city-prepares-to-knock-down-another-one"
+   ],
+   "signs": {
+    "200": {
+     "text": "200",
+     "style": "stack",
+     "fg": "#17181a",
+     "bg": "",
+     "font": "deco",
+     "lit": 0.2,
+     "side": [
+      "EAST",
+      "MAIN"
+     ]
+    },
+    "metro": {
+     "text": "metro",
+     "style": "letters",
+     "fg": "#ffffff",
+     "bg": "",
+     "font": "sans",
+     "lit": 1.4,
+     "sub": "by T-Mobile"
+    },
+    "glenny": {
+     "text": "THE GLENNY",
+     "style": "letters",
+     "fg": "#e9e2d2",
+     "bg": "",
+     "font": "serif",
+     "lit": 0.6
+    }
+   }
+  },
+  "oneeast": {
+   "use": "Offices",
+   "address": "1 East Avenue",
+   "built": "1960s",
+   "about": "Former Security Trust bank tower.",
+   "tenants": [
+    {
+     "name": "Office tenants",
+     "kind": "Offices",
+     "where": "upper floors",
+     "status": "open"
+    },
+    {
+     "name": "Banking hall",
+     "kind": "Large ground-floor space",
+     "where": "ground floor",
+     "status": "vacant"
+    }
+   ],
+   "checked": "2026-12-27",
+   "evidence": "Use and vacancy from leasing pages. The name on the hall is an estimate.",
+   "sources": [
+    "https://www.commercialcafe.com/commercial-property/us/ny/rochester/one-east-avenue/"
+   ],
+   "signs": {
+    "oneeast": {
+     "text": "ONE EAST AVENUE",
+     "style": "letters",
+     "fg": "#2a2a2a",
+     "bg": "",
+     "font": "sans",
+     "lit": 0.5
+    }
+   }
+  },
+  "main245": {
+   "use": "Offices, for lease",
+   "address": "245 East Main Street",
+   "built": "2016",
+   "about": "Built for the Democrat and Chronicle, with a TV studio and restaurant space.",
+   "tenants": [
+    {
+     "name": "Former Democrat and Chronicle offices",
+     "kind": "Offices",
+     "where": "whole building",
+     "status": "vacant"
+    }
+   ],
+   "checked": "2026-12-27",
+   "evidence": "The newspaper left for Henrietta on August 31, 2026, so its big blue sign is not shown. The entrance is an estimate.",
+   "sources": [
+    "https://www.commercialcafe.com/commercial-property/us/ny/rochester/seneca-building/"
+   ],
+   "signs": {
+    "245": {
+     "text": "245 EAST MAIN",
+     "style": "letters",
+     "fg": "#3a3f44",
+     "bg": "",
+     "font": "sans",
+     "lit": 0.4
+    },
+    "245-lease": {
+     "text": "FOR|LEASE",
+     "style": "box",
+     "fg": "#1d4f52",
+     "bg": "#f2f3ee",
+     "font": "sans",
+     "lit": 0.2
+    }
+   }
+  },
+  "seneca": {
+   "use": "Offices",
+   "address": "20 South Clinton Avenue",
+   "built": "2013 on the frame of Midtown Plaza",
+   "about": "First building of the Midtown redevelopment.",
+   "tenants": [
+    {
+     "name": "Windstream",
+     "kind": "Offices",
+     "where": "three floors",
+     "status": "open"
+    },
+    {
+     "name": "Office space",
+     "kind": "Offices",
+     "where": "about 50,000 sq ft",
+     "status": "for lease"
+    }
+   ],
+   "checked": "2026-12-27",
+   "evidence": "Windstream from 2019 news and later listings. Lettering is plain and its place is an estimate.",
+   "sources": [
+    "https://rbj.net/2019/06/03/windstream-to-expand-on-south-clinton-avenue/",
+    "https://cityofrochester.gov/departments/nbd/midtown-parcels-and-tenants"
+   ],
+   "signs": {
+    "seneca": {
+     "text": "SENECA BUILDING",
+     "style": "letters",
+     "fg": "#3a3f44",
+     "bg": "",
+     "font": "sans",
+     "lit": 0.4
+    },
+    "windstream": {
+     "text": "windstream",
+     "style": "letters",
+     "fg": "#2b7a3f",
+     "bg": "",
+     "font": "sans",
+     "lit": 0.7
+    },
+    "seneca-num": {
+     "text": "20 S CLINTON",
+     "style": "letters",
+     "fg": "#3a3f44",
+     "bg": "",
+     "font": "sans",
+     "lit": 0.3
+    }
+   }
+  }
+ }
+}

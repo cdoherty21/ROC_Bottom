@@ -1,6 +1,10 @@
 # Next session: start here
 
-**December 27, 2026:** new visual work happens in `web/` (static, opens on any device). Start with [docs/WEB_VERSION.md](docs/WEB_VERSION.md). Photographic buildings in the game so far: Sibley, Granite, the Main and Clinton corner row, Alliance, National Company, 155 East Main, the block from Stone to Clinton, One East Avenue. Trees and sidewalks were rebuilt December 28. Next: the office block at Main and Clinton, then Wilder, Powers and Talman. The rest of this file is about the older local game.
+**December 28, 2026:** new visual work happens in the browser game. Read [docs/WEB_VERSION.md](docs/WEB_VERSION.md): how buildings stream, how to add one, and the rule that every building gets a researched purpose and real signs. Run `node tools/cloud.mjs map` and `node tools/cloud.mjs buildings` first.
+
+Done: Sibley, Granite, Harper's Corner, Alliance, National Company, 155 East Main, the block from Stone to Clinton, One East Avenue, 245 East Main, Seneca Building. Next: Wilder, Powers, Talman; then the glass Gateway building at 150-168 East Main (becoming apartments) and The Metropolitan. Still open: speed on the owner's own phone, Mizaj Cafe's real sign, which Sibley bay each bank uses.
+
+The rest of this file is about the older local game.
 
 Read this, then `CITY_MASTER_PLAN.md`, then the top task in `CITY_BUILD_QUEUE.json`.
 

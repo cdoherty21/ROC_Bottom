@@ -1,5 +1,6 @@
 // The whole game as a static site: no desktop, no Studio, no Python.
 //   node tools/cloud.mjs map              fetch the real Rochester map that GitHub built (branch map-data) into .cloud/map
+//   node tools/cloud.mjs buildings        fetch the baked photographic buildings and their textures (from the published site) into photoreal/
 //   node tools/cloud.mjs proving          make the small synthetic test map instead (labelled, never Rochester)
 //   node tools/cloud.mjs build [OUT]      game + map -> .cloud/site
 //   node tools/cloud.mjs serve [PORT]     build, then serve on http://127.0.0.1:8790 (also answers /play/latest for the QA tools)
@@ -30,11 +31,11 @@ export function build(out = path.join(WORK, 'site'), map = mapDir()) {
   let h = fix(read('play3d.html'), false).replace('initial-scale=1"', 'initial-scale=1,maximum-scale=1,viewport-fit=cover"').replace('<title>ROC Bottom | 3D Downtown</title>', '<title>ROC Bottom</title><link rel="icon" href="data:,">').replace(/<a href="\/play">.*?<\/a><a href="\/studio">.*?<\/a>/, '')
     .replace('Streaming local chunks — no internet needed.', 'Loading the streets around the Liberty Pole.').replace('<script src="./world.js">', '<script src="./gps_core.js"></script><script src="./static_api.js"></script><script src="./world.js">').replace('</body>', '<script type="module" src="./touch.js"></script></body>');
   if (!h.includes('static_api.js')) throw Error('play3d.html changed: could not add static_api.js'); fs.writeFileSync(path.join(out, 'index.html'), h);
-  fs.cpSync(map, path.join(out, 'map'), {recursive: true}); fs.cpSync(path.join(ROOT, 'photoreal'), path.join(out, 'photoreal'), {recursive: true}); fs.cpSync(path.join(ROOT, 'web'), path.join(out, 'sibley-square'), {recursive: true}); fs.writeFileSync(path.join(out, '.nojekyll'), '');
+  fs.cpSync(map, path.join(out, 'map'), {recursive: true}); if (fs.existsSync(path.join(ROOT, 'photoreal'))) fs.cpSync(path.join(ROOT, 'photoreal'), path.join(out, 'photoreal'), {recursive: true}); else console.warn('No photoreal/ folder: buildings will be plain. Run: node tools/cloud.mjs buildings'); fs.cpSync(path.join(ROOT, 'web'), path.join(out, 'sibley-square'), {recursive: true}); fs.writeFileSync(path.join(out, '.nojekyll'), '');
   const left = []; for (const f of fs.readdirSync(out)) if (/\.(js|html)$/.test(f)) for (const m of fs.readFileSync(path.join(out, f), 'utf8').matchAll(/(?:from |import\(|src=|href=)['"]\/(?!api)[^'"]*/g)) left.push(f+': '+m[0]);
   if (left.length) throw Error('Addresses that need the desktop server:\n'+left.join('\n'));
   // Browsers keep GitHub's files for ten minutes. A version on every code address stops old and new files from mixing after an update.
-  const code = ['', 'vendor'].flatMap(d => fs.readdirSync(path.join(out, d)).filter(f => /\.(js|css|html)$/.test(f)).map(f => path.join(out, d, f))).sort(), sum = createHash('sha256'); for (const f of code) sum.update(fs.readFileSync(f)); for (const f of fs.readdirSync(path.join(out, 'photoreal'), {recursive: true}).sort()) { const p = path.join(out, 'photoreal', f); if (fs.statSync(p).isFile()) sum.update(fs.readFileSync(p)); }
+  const code = ['', 'vendor'].flatMap(d => fs.readdirSync(path.join(out, d)).filter(f => /\.(js|css|html)$/.test(f)).map(f => path.join(out, d, f))).sort(), sum = createHash('sha256'); for (const f of code) sum.update(fs.readFileSync(f)); for (const f of fs.existsSync(path.join(out, 'photoreal')) ? fs.readdirSync(path.join(out, 'photoreal'), {recursive: true}).sort() : []) { const p = path.join(out, 'photoreal', f); if (fs.statSync(p).isFile()) sum.update(fs.readFileSync(p)); }
   const tag = '?v='+sum.digest('hex').slice(0, 10); for (const f of code) if (!f.endsWith('.css')) { const s = fs.readFileSync(f, 'utf8'), t = s.replace(/((?:\bfrom|\bimport)\s*\(?\s*|\b(?:src|href)=)(["'])(\.\.?\/[\w./-]+\.(?:js|css))\2/g, `$1$2$3${tag}$2`); if (t !== s) fs.writeFileSync(f, t); }
   let n = 0, b = 0; const walk = d => fs.readdirSync(d, {withFileTypes: true}).forEach(e => { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else { n++; b += fs.statSync(p).size; } }); walk(out);
   console.log(`site: ${n} files, ${(b/1048576).toFixed(1)} MB in ${out}`); if (b > 950*1048576) throw Error('GitHub Pages allows 1 GB'); return out;
@@ -67,14 +68,20 @@ async function shot(args) {
   await p.goto(`http://127.0.0.1:8790/?start=0&fresh&hold=1&quality=${high ? 'auto' : 'low'}`); await p.waitForFunction(() => window.roc3d?.me?.ready, null, {timeout: 500000});
   const n = a.slice(1).map(Number), list = n.length >= 2 && n.every(isFinite) ? [[a[0], {x: n[0], y: n[1], yaw: n[2] || 0, pitch: n[3] || 0, h: n[4] || 1.7, fov: n[5] || 62}]] : a.length > 1 ? a.slice(1).map(v => { if (!views[v]) throw Error('No saved view '+v); return [a.length > 2 ? a[0].replace(/(\.\w+)$/, `-${v}$1`) : a[0], views[v]]; }) : [[a[0], null]];
   for (const [file, v] of list) {
-    if (v) { await p.addStyleTag({content: '#minimap,#gs-loc,#ow-vitals,#ow-status,#toast,#prompt,#card,.tc{display:none!important}'}); await p.evaluate(async v => { const {skyAt} = await import('./world_sim.js'), R = roc3d; R.clock().hour = v.hour ?? 13; R.clock().running = false; R.weather()?.setSky(skyAt(v.hour ?? 13)); R.setView({x: v.x, y: v.y, h: v.h, yaw: v.yaw*Math.PI/180, pitch: (v.pitch || 0)*Math.PI/180, fov: v.fov || 60}); }, v); }
-    for (let t = 0, same = 0, last = ''; t < 60 && same < 3; t++) { await p.waitForTimeout(1500); const k = await p.evaluate(() => { const c = [...roc3d.chunks.values()], m = roc3d.renderer.info.memory; return (c.filter(x => x.group).length >= roc3d.stream().target.size ? 'all ' : '')+m.geometries; }); same = k === last && k.startsWith('all') ? same+1 : 0; last = k; }
+    if (v) { await p.addStyleTag({content: '#minimap,#gs-loc,#ow-vitals,#ow-status,#toast,#prompt,#card,#place,#placeCard,.tc{display:none!important}'}); await p.evaluate(async v => { const {skyAt} = await import('./world_sim.js'), R = roc3d; R.clock().hour = v.hour ?? 13; R.clock().running = false; R.weather()?.setSky(skyAt(v.hour ?? 13)); R.setView({x: v.x, y: v.y, h: v.h, yaw: v.yaw*Math.PI/180, pitch: (v.pitch || 0)*Math.PI/180, fov: v.fov || 60}); }, v); }
+    for (let t = 0, same = 0, last = ''; t < 60 && same < 3; t++) { await p.waitForTimeout(1500); const k = await p.evaluate(() => { const c = [...roc3d.chunks.values()], m = roc3d.renderer.info.memory; return (c.filter(x => x.group).length >= roc3d.stream().target.size ? 'all ' : '')+(roc3d.buildings().loading ? 'loading ' : '')+m.geometries; }); same = k === last && k.startsWith('all') ? same+1 : 0; last = k; }
     await p.screenshot({path: file, timeout: 240000, quality: 90, type: 'jpeg'}); console.log(file);
   }
   console.log(JSON.stringify(await p.evaluate(() => ({chunks: roc3d.chunks.size, build: document.getElementById('build').textContent})))); if (bad.size) console.log('PROBLEMS\n'+[...bad].slice(0, 25).join('\n')); await b.close(); s.close();
 }
+// The baked buildings live only on the published site; take them from there instead of storing them in main.
+export function fetchBuildings() {
+  const url = execFileSync('git', ['-C', ROOT, 'remote', 'get-url', 'origin']).toString().trim(), tmp = path.join(WORK, 'pages'), to = path.join(ROOT, 'photoreal'); fs.rmSync(tmp, {recursive: true, force: true}); fs.mkdirSync(WORK, {recursive: true});
+  execFileSync('git', ['clone', '-q', '--depth', '1', '--filter=blob:none', '--sparse', '--branch', 'gh-pages', url, tmp], {stdio: 'inherit'}); execFileSync('git', ['-C', tmp, 'sparse-checkout', 'set', 'photoreal'], {stdio: 'inherit'});
+  if (!fs.existsSync(path.join(tmp, 'photoreal/index.json'))) throw Error('No baked buildings on the published site'); fs.rmSync(to, {recursive: true, force: true}); fs.cpSync(path.join(tmp, 'photoreal'), to, {recursive: true}); fs.rmSync(tmp, {recursive: true, force: true}); console.log('photoreal/ ready');
+}
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [cmd, ...a] = process.argv.slice(2);
-  if (cmd === 'map') fetchMap(); else if (cmd === 'proving') await proving(); else if (cmd === 'build') build(a[0] && path.resolve(a[0])); else if (cmd === 'shot') await shot(a);
+  if (cmd === 'map') fetchMap(); else if (cmd === 'buildings') fetchBuildings(); else if (cmd === 'proving') await proving(); else if (cmd === 'build') build(a[0] && path.resolve(a[0])); else if (cmd === 'shot') await shot(a);
   else if (cmd === 'serve') { await serve(build(), Number(a[0] || 8790)); console.log(`ROC Bottom: http://127.0.0.1:${a[0] || 8790}/`); } else { console.log(read('tools/cloud.mjs').split('\n').slice(0, 7).join('\n')); process.exitCode = 1; }
 }

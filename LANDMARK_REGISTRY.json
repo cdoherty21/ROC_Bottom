@@ -589,19 +589,21 @@
   },
   {
    "id": "clinton-corner-row",
-   "name": "Main and Clinton corner row",
+   "name": "Harper's Corner",
    "district": "downtown-core",
    "osm_id": "osm-way-290747647",
    "map_names": [
+    "harper's corner",
     "main and clinton corner row"
    ],
    "model": "photographic model (photoreal/clinton)",
    "published_height_m": null,
-   "current_status": "Photographed vacant and boarded up April 9, 2024. Clinton Avenue beyond the corner building is estimated.",
+   "current_status": "Restored 2025: 11 apartments over 4 shops.",
    "sources": [
-    "https://commons.wikimedia.org/wiki/File:Main_Street_and_Clinton_Avenue,_Rochester,_NY_(54420884503).jpg"
+    "https://homeleasing.net/node/178",
+    "https://dos.ny.gov/node/88246"
    ],
-   "next_step": "Owner review.",
+   "next_step": "Find the real sign of Mizaj Cafe. Owner review.",
    "owner_reviewed": false
   },
   {
@@ -685,6 +687,40 @@
    "current_status": "Standing April 9, 2024. Ground floor, west side and banking-hall windows are estimated.",
    "sources": [
     "https://commons.wikimedia.org/wiki/File:One_East_Avenue_(Security_Trust_Building),_East_Avenue_and_Main_Street,_Rochester,_NY_(54420291290).jpg"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "main-245",
+   "name": "245 East Main Street",
+   "district": "downtown-core",
+   "osm_id": "osm-way-530960616",
+   "map_names": [
+    "245 east main street"
+   ],
+   "model": "photographic model (photoreal/main245)",
+   "published_height_m": null,
+   "current_status": "Offices, vacant since August 31, 2026; for lease.",
+   "sources": [
+    "https://www.commercialcafe.com/commercial-property/us/ny/rochester/seneca-building/"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "seneca-building",
+   "name": "Seneca Building",
+   "district": "downtown-core",
+   "osm_id": "osm-way-293094659",
+   "map_names": [
+    "seneca building"
+   ],
+   "model": "photographic model (photoreal/seneca)",
+   "published_height_m": null,
+   "current_status": "Offices; Windstream.",
+   "sources": [
+    "https://cityofrochester.gov/departments/nbd/midtown-parcels-and-tenants"
    ],
    "next_step": "Owner review.",
    "owner_reviewed": false

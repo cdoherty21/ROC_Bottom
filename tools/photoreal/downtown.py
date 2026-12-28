@@ -84,101 +84,88 @@ def loop(s, pts, z0, z1, mat, inside=False, dens=.3):
     for a, b in zip(pts, pts[1:]+pts[:1]): a, b = np.array(a, float), np.array(b, float); Wall(s, (*a, 0), (*(b-a), 0)).face(0, float(np.linalg.norm(b-a)), z0, z1, 0, mat, dens=dens)
 
 
-# ------------------------------------------------------------------ Main at Clinton: three old shop fronts and the corner
+# ------------------------------------------------------------------ Main at Clinton: Harper's Corner
 RL, RD = 22.36, 49.04
 A1, A2 = 7.4, 14.8
 
 
-def clinton_row(s):
-    m = Wall(s, (0, 0, 0), (1, 0, 0), 0); r = sc.rng
-    # ---- 1. the white front
-    T = 13.75; w = m
-    w.face(0, A1, 7.0, T, -.18, 'wpaint', dens=.12)
-    for a, b in ((0, .85), (A1-.85, A1)): w.box(a, b, 7.0, 12.55, -.18, 0, 'wpaint', 'flr', **K); w.box(a+.14, b-.14, 7.3, 12.2, 0, .03, 'wpaint', 'flrtb', **K)
-    for lo in (7.25, 9.95):
+def gooseneck(w, u, z, reach=.7, mat='black'):
+    """Barn lamp on a bent arm over a sign band."""
+    pts = [w.pt(u, z-.35, .03), w.pt(u, z, .12), w.pt(u, z+.12, reach*.55), w.pt(u, z+.02, reach)]; tube(w.s, pts, .016, mat, 5); lathe(w.s, w.pt(u, z-.2, reach), [(.17, 0), (.07, .13), (.04, .22)], mat, 8, dens=.12)
+
+
+def harpers(s):
+    """Harper's Corner: the four restored buildings at Main and Clinton, as photographed for Home Leasing after the 2025 rehabilitation."""
+    m = Wall(s, (0, 0, 0), (1, 0, 0), 0); r = sc.rng; w = m
+    # ---- 1. 216-218: white iron and timber front, three rows of windows, pale shop front
+    T = 13.75; w.face(0, A1, 4.2, T, -.18, 'wpaint', dens=.1)
+    for a, b in ((0, .85), (A1-.85, A1)): w.box(a, b, 4.2, 12.55, -.18, 0, 'wpaint', 'flr', **K); [w.box(a+.14, b-.14, z0, z1, 0, .03, 'wpaint', 'flrtb', **K) for z0, z1 in ((4.6, 6.7), (7.25, 9.4), (9.95, 12.1))]
+    for lo in (4.55, 7.25, 9.95):
         a, b = 1.05, A1-1.05; hi = lo+2.12; tr = hi-.5; back = -.18
-        w.box(a-.12, b+.12, lo-.2, lo, back, .06, 'wpaint', 'flrtb', **K); w.box(a-.08, b+.08, hi, hi+.16, back, .02, 'wpaint', 'flrtb', **K)
-        w.face(a, b, lo, hi, back+.005, 'black', dens=.3)
+        w.box(a-.12, b+.12, lo-.2, lo, back, .06, 'wpaint', 'flrtb', **K); w.box(a-.08, b+.08, hi, hi+.16, back, .02, 'wpaint', 'flrtb', **K); w.face(a, b, lo, hi, back+.005, 'black', dens=.3)
         for u in (a, a+1.35, b-1.35, b): w.box(u-.12, u+.12, lo, hi, back, .0, 'wpaint', 'flr', **K)
         w.box(a, b, tr-.09, tr, back, -.03, 'wpaint', 'ftb', **K)
         for x0, x1, n in ((a+.12, a+1.23, 1), (a+1.47, b-1.47, 2), (b-1.23, b-.12, 1)):
             e = (x1-x0)/n
             for i in range(n):
-                p, q = x0+i*e, x0+(i+1)*e; hole = r.random() < .15
-                sash(w, p, q, lo, tr-.09, back+.12, (p-1, lo-1), True, float(r.choice([0, .3, .5])), False, .06, 'wpaint'); w.face(p, q, tr, hi, back+.05, 'black', dens=.3) if hole else glass(w, p, q, tr, hi, back+.05, 0, (p-1, lo-1), 0, False)
-                N = 4
-                for j in range(1, N): u = p+j*(q-p)/N; w.box(u-.018, u+.018, tr, hi, back+.04, back+.09, 'wpaint', 'flr', dens=.12)
-                w.box(p, q, (tr+hi)/2-.018, (tr+hi)/2+.018, back+.04, back+.09, 'wpaint', 'ftb', dens=.12)
-    w.box(.85, A1-.85, 12.3, 12.42, -.18, -.06, 'wpaint', 'ftb', **K); w.box(1.05, A1-1.05, 12.6, 13.0, -.18, -.13, 'wpaint', 'flrtb', **K)
-    w.extrude(0, A1, [(-.18, 12.5), (.05, 12.52), (.05, 12.6)], 'wpaint', **K)
-    w.extrude(0, A1, [(-.18, 13.1), (.12, 13.16), (.12, 13.28), (.45, 13.4), (.5, 13.55), (.62, 13.62), (.66, 13.8), (0, 13.95), (-.4, 13.95)], 'wpaint', **K)
-    for u in (.25, .62, A1-.62, A1-.25): bracket(w, u, 12.55, 13.38, .42, .12, 'wpaint')
-    # ribbed black sheet over the old shop windows
-    w.face(0, A1, 3.15, 7.05, .05, 'black', dens=.15); n = 48; e = A1/n
-    for i in range(n): w.box((i+.2)*e, (i+.72)*e, 3.2, 7.0, .05, .09, 'black', 'flr', dens=.2)
-    w.box(0, A1, 7.0, 7.09, -.2, .12, 'black', 'ftb', **K); w.box(0, A1, 2.5, 3.18, -.2, .07, 'black', 'ftb', **K); w.box(0, .55, 0, 2.5, -.2, .06, 'black', 'fr', **K); w.box(A1-.2, A1, 0, 2.5, -.2, .06, 'black', 'fl', **K)
-    boards(w, .55, 4.2, .02, 2.42, -.02); w.box(4.2, 4.3, 0, 2.5, -.2, .03, 'black', 'flr', **K); w.face(4.3, 5.75, 0, 2.5, -.06, 'black', **K); w.box(4.5, 5.5, .03, 2.05, -.06, -.03, 'white', 'flrt', **K); boards(w, 5.85, A1-.2, .02, 2.45, 0)
-    # ---- 2. the red front
-    a0, b0 = A1, A2; T = 13.7; cs = [a0+1.42, a0+3.75, a0+6.1]
-    for z0, z1, lo, hi in ((6.8, 9.55, 7.15, 8.95), (9.55, 12.15, 9.8, 11.5)): row(w, a0, b0, z0, z1, [(c-.5, c+.5, lo, hi) for c in cs], 'rbrick', .24, 'trim', 'trim', 'trim', .35)
-    w.face(a0, b0, 12.15, 13.2, 0, 'rbrick', **K); w.box(a0, b0, 12.12, 12.24, 0, .08, 'trim', 'flrtb', **K); w.box(a0, b0, 12.98, 13.1, 0, .1, 'trim', 'flrtb', **K)
-    for i in range(8):
-        c = a0+.35+i*(b0-a0-.7)/7; bracket(w, c, 12.3, 13.12, .42, .09, 'trim')
-        if i < 7:
-            for j in range(5): u = c+.22+j*.115; w.box(u, u+.06, 12.42, 12.86, 0, .04, 'trim', 'flrtb', dens=.12)
-    w.extrude(a0, b0, [(0, 13.1), (.5, 13.14), (.5, 13.26), (.62, 13.36), (.66, 13.6), (.7, 13.7), (0, 13.82), (-.4, 13.82)], 'trim', 0, 0, **K); w.side(a0, 13.1, 13.75, 0, .6, 'trim', False, **K)
-    # turquoise enamel panels, an empty sign box, black board and plywood below
-    w.face(a0, b0, 3.8, 6.8, .02, 'teal', dens=.12)
-    for i in range(8): u = a0+i*(b0-a0)/7; w.box(max(a0, u-.025), min(b0, u+.025), 3.8, 6.8, .02, .055, 'steel', 'flr', dens=.12)
-    for z in (3.8, 5.72, 6.75): w.box(a0, b0, z, z+.07, .02, .07, 'steel', 'ftb', dens=.12)
-    w.box(a0+3.55, b0-.15, 3.95, 5.55, .02, .42, 'stucco', 'flrtb', **K); w.box(a0+3.5, b0-.1, 5.55, 5.65, .02, .5, 'dark', 'flrtb', **K); w.box(a0+3.5, b0-.1, 3.87, 3.97, .02, .5, 'dark', 'flrtb', **K)
-    for i in range(3): u = a0+4.5+i*.8; w.box(u, u+.07, 4.55, 5.15, .42, .47, 'bark', 'flrtb', dens=.1)
-    w.box(a0, a0+3.45, 2.5, 3.8, -.2, .04, 'black', 'flrb', **K); ring(w, a0+1.9, 2.55, 1.0, 1.12, .07, .04, 'dark', .1, math.pi-.1, 14); w.face(a0+3.45, b0, 2.75, 3.8, .0, 'teal', **K); w.box(a0+3.45, b0, 2.4, 2.75, -.2, .1, 'stucco', 'flrtb', **K)
-    w.box(a0, a0+.55, 0, 2.5, -.2, .05, 'black', 'flr', **K); boards(w, a0+.55, a0+2.7, .02, 2.45, 0); w.box(a0+2.75, a0+3.6, .02, 2.0, -.1, .03, 'white', 'flrt', **K); boards(w, a0+2.7, a0+3.7, 2.0, 2.5, -.03)
-    w.box(a0+3.7, a0+5.6, 0, .85, -.2, .03, 'stucco', 'flrt', **K); boards(w, a0+3.7, a0+5.6, .9, 2.4, .0); x0, x1 = a0+5.65, b0-.25
-    w.side(x0, 0, 2.4, -1.3, 0, 'teal', True, **K); w.side(x1, 0, 2.4, -1.3, 0, 'teal', False, **K); w.face(x0, x1, 0, 2.4, -1.3, 'dark', **K); w.box(x0+.2, x1-.2, 0, 2.05, -1.3, -1.26, 'black', 'flrt', **K); w.flat(x0, x1, 2.4, -1.3, 0, 'dark', False, **K); w.flat(x0, x1, .02, -1.3, 0, 'granite', True, **K); w.box(x1, b0, 0, 2.4, -.2, .06, 'teal', 'flr', **K)
-    # ---- 3. the corner, brick with a century of paint coming off
-    T = 14.95; CH = 2.06; X0 = A2; X1 = RL-CH; ch = Wall(s, (X1, 0, 0), (1, 1, 0), 31.); e = Wall(s, (RL, 0, 0), (0, 1, 0), 40.); LC = CH*math.sqrt(2); LE = 14.2; o0 = X0+.95; o1 = o0+3.7
-    w.face(X0, o0, 6.9, 12.55, 0, 'flaked', **K); w.face(o1, X1, 6.9, 12.55, 0, 'flaked', **K); w.face(o0, o1, 6.9, 7.35, 0, 'flaked', **K); w.face(o0, o1, 12.3, 12.55, 0, 'flaked', **K); w.face(o0, o1, 7.35, 12.3, -.6, 'black', dens=.4)
-    oriel(s, w, (o0+o1)/2, 3.7)
-    for z0, z1, lo, hi in ((6.9, 10.05, 7.95, 9.8), (10.05, 12.55, 10.75, 12.35)):
-        row(ch, 0, LC, z0, z1, [(LC/2-.62, LC/2+.62, lo, hi)], 'flaked', .22, 'frame', 'stucco', 'stucco', .7)
-        cs = [3.15+1.98*i for i in range(6)]; row(e, CH, LE, z0, z1, [(c-.46, c+.46, lo, hi) for c in cs[:-1]]+[(cs[-1]-.42, cs[-1]+.42, lo, hi)], 'flaked', .22, 'frame', 'stucco', 'bark', .45)
-        for j in range(9): z = lo+.12+j*(hi-lo-.2)/9; e.box(cs[-1]-.42, cs[-1]+.42, z, z+.03, -.12, .0, 'bark', 'ftb', dens=.12)
+                p, q = x0+i*e, x0+(i+1)*e; sash(w, p, q, lo, tr-.09, back+.12, (p-1, lo-1), True, float(r.choice([0, 0, .3, .6])), None, .055, 'black'); glass(w, p, q, tr, hi, back+.05, 0, (p-1, lo-1), 0, None)
+                for j in range(1, 4): u = p+j*(q-p)/4; w.box(u-.016, u+.016, tr, hi, back+.04, back+.09, 'black', 'flr', dens=.12)
+                w.box(p, q, (tr+hi)/2-.016, (tr+hi)/2+.016, back+.04, back+.09, 'black', 'ftb', dens=.12)
+    w.box(.85, A1-.85, 12.3, 12.42, -.18, -.06, 'wpaint', 'ftb', **K); w.box(1.05, A1-1.05, 12.6, 13.0, -.18, -.13, 'wpaint', 'flrtb', **K); w.extrude(0, A1, [(-.18, 12.5), (.05, 12.52), (.05, 12.6)], 'wpaint', **K)
+    w.extrude(0, A1, [(-.18, 13.1), (.12, 13.16), (.12, 13.28), (.45, 13.4), (.5, 13.55), (.62, 13.62), (.66, 13.8), (0, 13.95), (-.4, 13.95)], 'wpaint', **K); [bracket(w, u, 12.55, 13.38, .42, .12, 'wpaint') for u in (.25, .62, A1-.62, A1-.25)]
+    w.box(0, A1, 3.15, 4.05, -.2, .1, 'mint', 'flrb', **K); w.extrude(0, A1, [(.1, 4.05), (.24, 4.12), (.26, 4.22), (-.18, 4.3)], 'wpaint', **K); w.box(0, A1, 3.02, 3.15, -.3, .14, 'wpaint', 'flrtb', **K); [gooseneck(w, u, 4.38) for u in (1.5, 3.7, 5.9)]; w.sign('mizaj', A1/2, 3.6, .115, 3.4, .62)
+    for u in (.18, 4.95, A1-.18): w.box(u-.18, u+.18, 0, 3.05, -.35, .05, 'wpaint', 'flr', **K)
+    w.box(.36, 4.77, 0, .55, -.3, -.04, 'mint', 'ft', **K); [w.box(.5+i*1.45, 1.75+i*1.45, .1, .45, -.04, -.01, 'wpaint', 'flrtb', **K) for i in range(3)]; [fixed(w, .36+i*1.47, .36+(i+1)*1.47, .55, 3.02, -.12, 'wpaint', (0, .1), 2, True) for i in range(3)]
+    x0, x1 = 5.13, A1-.36; w.side(x0, 0, 3.02, -1.1, -.3, 'mint', True, **K); w.side(x1, 0, 3.02, -1.1, -.3, 'mint', False, **K); w.flat(x0, x1, 3.02, -1.1, -.2, 'wpaint', False, **K); w.flat(x0, x1, .02, -1.1, 0, 'granite', True, **K); fixed(w, x0, (x0+x1)/2+.3, .03, 2.3, -1.0, 'mint', (0, .1), 2, True, .12); fixed(w, (x0+x1)/2+.3, x1, .03, 2.3, -1.0, 'mint', (0, .1), 2, True, .08); fixed(w, x0, x1, 2.3, 3.02, -1.0, 'mint', (0, .1), 2, True)
+    # ---- 2. 220-222: red brick, one wide second-floor window, blush sign band and cornice
+    a0, b0 = A1, A2; cs = [a0+1.42, a0+3.75, a0+6.1]
+    w.face(a0, b0, 4.1, 4.45, 0, 'obrick', **K); openings(w, a0, b0, 4.45, 6.95, [(a0+.75, b0-.75, 4.55, 6.75)], 'obrick', dens=.07); reveal(w, a0+.75, b0-.75, 4.55, 6.75, .25, 'obrick'); w.box(a0+.6, b0-.6, 6.75, 6.98, 0, .06, 'wood', 'flrtb', **K); w.box(a0+.65, b0-.65, 4.42, 4.55, 0, .08, 'stucco', 'flrtb', **K)
+    a, b = a0+.75, b0-.75; sd = 1.15; fixed(w, a, a+sd, 4.56, 6.75, -.13, 'black', fr=.08); fixed(w, a+sd, b-sd, 4.56, 6.75, -.13, 'black', fr=.08); fixed(w, b-sd, b, 4.56, 6.75, -.13, 'black', fr=.08)
+    for z0, z1, lo, hi in ((6.95, 9.55, 7.35, 9.1), (9.55, 12.15, 9.95, 11.65)): row(w, a0, b0, z0, z1, [(c-.5, c+.5, lo, hi) for c in cs], 'obrick', .24, 'black', 'stucco', 'stucco')
+    w.face(a0, b0, 12.15, 13.2, 0, 'obrick', **K); w.box(a0, b0, 12.12, 12.24, 0, .08, 'blush', 'flrtb', **K); w.box(a0, b0, 12.98, 13.1, 0, .1, 'blush', 'flrtb', **K)
+    for i in range(8): bracket(w, a0+.35+i*(b0-a0-.7)/7, 12.3, 13.12, .42, .09, 'blush')
+    w.extrude(a0, b0, [(0, 13.1), (.5, 13.14), (.5, 13.26), (.62, 13.36), (.66, 13.6), (.7, 13.7), (0, 13.82), (-.4, 13.82)], 'blush', 0, 0, **K); w.side(a0, 13.1, 13.75, 0, .6, 'blush', False, **K)
+    w.box(a0, b0, 3.1, 4.0, -.2, .08, 'blush', 'flrb', **K); w.extrude(a0, b0, [(.08, 4.0), (.2, 4.05), (.2, 4.14), (0, 4.2)], 'wpaint', **K); [gooseneck(w, a0+u, 4.3) for u in (1.5, 3.7, 5.9)]; w.box(a0, b0, 2.98, 3.1, -.3, .12, 'wpaint', 'flrtb', **K)
+    for u in (a0+.16, a0+2.35, b0-.16): w.box(u-.16, u+.16, 0, 3.0, -.35, .04, 'blush', 'flr', **K)
+    x0, x1 = a0+.32, a0+2.19; w.side(x0, 0, 3., -1., -.3, 'blush', True, **K); w.side(x1, 0, 3., -1., -.3, 'blush', False, **K); w.flat(x0, x1, .02, -1., 0, 'granite', True, **K); w.flat(x0, x1, 2.98, -1., -.2, 'wpaint', False, **K); [fixed(w, *q, .03, 2.98, -.92, 'black', (a0, .1), 2) for q in ((x0, x0+.95), (x0+.95, x1))]
+    w.box(a0+2.5, b0-.32, 0, .5, -.3, -.04, 'blush', 'ft', **K); [fixed(w, a0+2.5+i*1.527, a0+2.5+(i+1)*1.527, .5, 2.98, -.12, 'black', (a0, .1), 2) for i in range(3)]; w.sign('harpers-lease', a0+5.6, 1.7, -.1, 1.0, .8)
+    # ---- 3. the corner: cleaned brick with ghosts of old paint, mint bay, cornice and band
+    CH = 2.06; X0 = A2; X1 = RL-CH; ch = Wall(s, (X1, 0, 0), (1, 1, 0), 31.); e = Wall(s, (RL, 0, 0), (0, 1, 0), 40.); LC = CH*math.sqrt(2); LE = 14.2; o0 = X0+.95; o1 = o0+3.7; B = 'mbrick'; P = 4.5
+    w.face(X0, o0, 6.9, 12.55, 0, B, **K); w.face(o1, X1, 6.9, 12.55, 0, B, **K); w.face(o0, o1, 6.9, 7.35, 0, B, **K); w.face(o0, o1, 12.3, 12.55, 0, B, **K); w.face(o0, o1, 7.35, 12.3, -.6, 'black', dens=.4); oriel(s, w, (o0+o1)/2, 3.7, 'mint', False)
+    openings(w, X0, X1, P, 6.9, [(X0+1.2, X1-1.0, P+.25, 6.55)], B, dens=.07); a, b = X0+1.2, X1-1.; reveal(w, a, b, P+.25, 6.55, .25, B); e3 = (b-a)/3; [fixed(w, a+i*e3, a+(i+1)*e3, P+.26, 6.55, -.12, 'black', fr=.08) for i in range(3)]; w.box(a-.1, b+.1, 6.55, 6.8, 0, .04, 'stucco', 'flrtb', **K); w.sign('harpers-now', (a+b)/2, 5.55, -.09, 1.0, 1.3)
+    cs = [3.15+1.98*i for i in range(6)]
+    for z0, z1, lo, hi in ((P, 6.9, P+.3, 6.45), (6.9, 10.05, 7.95, 9.8), (10.05, 12.55, 10.75, 12.35)):
+        row(ch, 0, LC, z0, z1, [(LC/2-.62, LC/2+.62, lo, hi)], B, .22, 'black', 'stucco', 'stucco')
+        if z0 == P: row(e, CH, LE, z0, z1, [(cs[0]-.46, cs[0]+2.44, lo, hi)]+[(c-.46, c+.46, lo, hi) for c in cs[2:]], B, .22, 'black', 'stucco', 'stucco')
+        else: row(e, CH, LE, z0, z1, [(c-.46, c+.46, lo, hi) for c in cs], B, .22, 'black', 'stucco', 'stucco')
     for q, L, n in ((w, None, 4), (ch, LC, 2), (e, None, 8)):
-        a, b = (X0, X1) if q is w else (0, LC) if q is ch else (CH, LE); q.face(a, b, 12.55, 14.4, 0, 'flaked', **K); q.box(a, b, 12.78, 12.92, 0, .09, 'stucco', 'ftb', **K); m0, m1 = (.0, .414) if q is w else (.414, .414) if q is ch else (.414, 0)
-        q.extrude(a, b, [(0, 13.18), (.05, 13.2), (.05, 13.86), (.1, 13.9)], 'dark', m0, m1, **K); dentils(q, a, b, 13.55, 13.78, .13, 'bark', .2, .05)
-        for i in range(n): c = a+(i+.5)*(b-a)/n; bracket(q, c, 13.05, 13.95, .62, .12, 'wood')
-        q.extrude(a, b, [(.05, 13.92), (.72, 13.96), (.74, 14.06), (.80, 14.10), (.80, 14.72), (.86, 14.76), (.86, 14.84)], 'trim', m0, m1, **K); q.extrude(a, b, [(.86, 14.84), (.2, 14.95), (-.3, 14.95)], 'roof', m0, m1, **K)
-    w.side(X0, 13.8, 14.9, -.3, .82, 'trim', False, **K); e.side(LE, 13.8, 14.9, -.3, .82, 'trim', True, **K)
-    # square lower floors: concrete band, grey sheets, new brick shop, recessed corner door
-    s.quad([(X1-1, -.02, 6.9), (RL+.04, -.02, 6.9), (RL+.04, 3, 6.9), (X1-1, 3, 6.98)], 'concrete', dens=.12)
-    for q, a, b in ((w, X0+4.0, RL), (e, 0, LE-1.2)):
-        q.box(a, b, 6.15, 6.9, -.1, .05, 'stucco', 'flrt', **K); q.face(a, b, 3.2, 6.15, .0, 'stucco', dens=.1); n = max(1, round((b-a)/2.1)); f = (b-a)/n
-        for i in range(n):
-            for z0, z1 in ((3.25, 4.65), (4.67, 6.1)): d = .03+float(r.uniform(0, .025)); q.box(a+i*f+.012, a+(i+1)*f-.012, z0, z1, 0, d, 'granite' if q is w else 'white', 'flrtb', dens=.09)
-        q.box(a, b, 3.05, 3.22, -.1, .14, 'stucco', 'flrtb', **K)
-    w.box(X0+4., X0+4.12, 3.2, 6.9, 0, .1, 'steel', 'flr', **K); e.face(LE-1.2, LE, 0, 6.9, -.05, 'dark', dens=.1); boards(e, LE-1.15, LE-.02, .02, 2.5, .0)
-    # rusted sign face
-    w.box(X0+.15, X0+3.95, 2.95, 6.75, 0, .4, 'dark', 'flrtb', **K); w.face(X0+.25, X0+3.85, 3.05, 6.65, .405, 'rust', dens=.1); w.box(X0+.15, X0+3.95, 6.65, 6.78, .3, .46, 'steel', 'flrtb', **K); w.face(X0, X0+4., 6.75, 6.9, 0, 'stucco', **K)
-    w.box(X0, X0+4., 2.45, 2.95, -.2, .08, 'stucco', 'flrtb', **K); boards(w, X0+.15, X0+2.9, .55, 2.45, 0); w.box(X0+.15, X0+2.9, 0, .55, -.2, .03, 'cream', 'flrt', **K); boards(w, X0+2.95, X0+3.95, .02, 2.45, -.05)
-    c0 = X0+4.0; w.face(c0, RL-.62, 2.6, 3.05, 0, 'cbrick', **K); w.face(c0, c0+2.0, 0, .75, 0, 'cbrick', **K); w.flat(c0, c0+2.0, .75, -.3, 0, 'cbrick', True, **K); w.box(c0+.06, c0+2.0, .78, 2.6, -.2, -.1, 'black', 'flrt', **K); w.box(c0+.14, c0+1.7, .9, 2.5, -.1, -.07, 'white', 'flrtb', **K)
-    w.side(c0+2.0, 0, 2.6, -1.6, 0, 'cbrick', True, **K); w.flat(c0+2., RL, 2.6, -1.6, 0, 'stucco', False, **K); Wall(s, (c0+2., 1.6, 0), (1, 0, 0)).face(0, RL-c0-2., 0, 2.6, 0, 'dark', **K); w.flat(c0+2., RL, .02, -1.6, 0, 'granite', True, **K)
-    q = Wall(s, (RL-.62, 0, 0), (1, 0, 0), 3); q.box(0, .62, 0, 3.05, -.62, 0, 'cbrick', 'flr', **K); p = Wall(s, (RL, .62, 0), (-1, 0, 0)); p.face(0, .62, 0, 3.05, 0, 'cbrick', **K)
-    e.face(.62, LE-1.2, 2.6, 3.05, 0, 'cbrick', **K); e.box(1.6, LE-1.2, 0, .8, -.3, 0, 'cbrick', 'flrt', **K)
-    for a, b, mt in ((1.6, 2.1, 'cbrick'), (6.5, 7.6, 'cbrick'), (10.8, LE-1.2, 'cbrick')): e.box(a, b, .8, 2.6, -.3, 0, mt, 'flr', **K)
-    for a, b in ((2.1, 6.5), (7.6, 10.8)): n = 3 if b-a > 4 else 2; [e.box(a+i*(b-a)/n+.01, a+(i+1)*(b-a)/n-.01, .82, 2.58, -.3, -.08-.01*(i % 2), 'cream', 'f', **K) for i in range(n)]
-    for a, b in ((1.6, 7.2), (7.35, 12.6)):                          # faded red awnings, rolled in
-        s.quad([e.pt(a, 2.62, .55), e.pt(b, 2.62, .55), e.pt(b, 3.02, .05), e.pt(a, 3.02, .05)], 'awning', dens=.1); s.quad([e.pt(b, 2.62, .55), e.pt(a, 2.62, .55), e.pt(a, 3.0, .04), e.pt(b, 3.0, .04)], 'awning', dens=.1); n = int((b-a)/.2)
-        for i in range(n): e.face(a+i*.2, a+i*.2+.19, 2.48+.05*(i % 2), 2.62, .55, 'awning', dens=.2)
-    # ---- Clinton Avenue beyond the corner (estimated depth): brick house with fire escape, timber bay, long two-storey shop
-    a, b = LE, 19.4; H = 10.7
-    for z0, z1, lo, hi in ((3.2, 6.6, 4.2, 6.0), (6.6, 9.6, 7.3, 9.0)): row(e, a, b, z0, z1, [(a+2.6, a+3.4, lo, hi), (a+4.0, a+4.8, lo, hi)], 'cobrick', .22, 'frame', 'stucco', 'stucco', .4)
-    e.face(a, b, 9.6, H, 0, 'cobrick', **K); e.extrude(a, b, [(0, 10.1), (.1, 10.15), (.25, 10.45), (.3, 10.7), (-.2, 10.75)], 'dark', **K); e.box(a, b, 2.7, 3.2, -.2, .15, 'dark', 'flrtb', **K); boards(e, a+.05, a+2.9, .02, 2.6, 0); shutter(e, a+3.0, b-.1, 0, 2.7, 'bark')
-    fire_escape(s, e, a+.15, a+2.2, (3.55, 6.75))
-    a, b = 19.4, 25.6; e.face(a, b, 2.9, H, -.02, 'cobrick', **K); c = (a+b)/2
-    for z in (3.5, 6.7): e.box(c-2.3, c+2.3, z, z+.7, 0, .42, 'wood', 'flrtb', **K); [e.box(c-2.2+j*1.5, c-.9+j*1.5, z+.14, z+.58, .42, .45, 'wood', 'flrtb', **K) for j in range(3)]; e.box(c-2.3, c+2.3, z+.7, z+2.75, 0, .28, 'wood', 'lr', **K); [fixed(e, c-2.3+j*4.6/3, c-2.3+(j+1)*4.6/3, z+.7, z+2.75, .36, 'wood', fr=.13) for j in range(3)]; e.box(c-2.4, c+2.4, z+2.75, z+3.0, 0, .5, 'wood', 'flrtb', **K)
-    e.extrude(a, b, [(0, 9.9), (.12, 9.95), (.12, 10.2), (.4, 10.4), (.45, 10.75), (-.2, 10.8)], 'wood', **K); e.box(a, b, 2.5, 2.95, -.2, .3, 'dark', 'flrtb', **K); shutter(e, a+.15, a+2.6, 0, 2.5, 'steel'); fixed(e, a+2.7, b-.15, .4, 2.5, 0, 'black', kind=2); e.box(a+2.7, b-.15, 0, .4, -.2, .02, 'black', 'ft', **K)
+        a, b = (X0, X1) if q is w else (0, LC) if q is ch else (CH, LE); q.face(a, b, 12.55, 14.4, 0, B, **K); m0, m1 = (.0, .414) if q is w else (.414, .414) if q is ch else (.414, 0)
+        q.extrude(a, b, [(0, 13.18), (.05, 13.2), (.05, 13.86), (.1, 13.9)], 'mint', m0, m1, **K); dentils(q, a, b, 13.55, 13.78, .13, 'mint', .2, .05)
+        for i in range(n*2): c = a+(i+.5)*(b-a)/n/2; bracket(q, c, 13.05, 13.95, .62, .09, 'mint')
+        q.extrude(a, b, [(.05, 13.92), (.72, 13.96), (.74, 14.06), (.80, 14.10), (.80, 14.72), (.86, 14.76), (.86, 14.84)], 'mint', m0, m1, **K); q.extrude(a, b, [(.86, 14.84), (.2, 14.95), (-.3, 14.95)], 'roof', m0, m1, **K)
+        # streamlined band round the corner: tall mint panel, three white ribs under it
+        q.extrude(a, b, [(0, 3.12), (.30, 3.14), (.30, 3.22), (.24, 3.24), (.24, 3.3), (.34, 3.32), (.34, 3.40), (.26, 3.42), (.26, 3.48), (.38, 3.5), (.38, 3.58)], 'white', m0, m1, **K); q.extrude(a, b, [(.38, 3.58), (.34, 3.62), (.34, 4.42), (.40, 4.46), (.40, 4.54), (0, 4.6)], 'mint', m0, m1, **K)
+    w.side(X0, 13.8, 14.9, -.3, .82, 'mint', False, **K); e.side(LE, 13.8, 14.9, -.3, .82, 'mint', True, **K); w.side(X0, 3.12, 4.6, 0, .38, 'mint', False, **K); e.side(LE, 3.12, 4.6, 0, .38, 'mint', True, **K)
+    # ground floor in new red brick: glass on Main, a recessed corner with glass block, high windows and doors on Clinton
+    def shop(q, L, u0, ops, frames=None):
+        x = u0
+        for a, b, lo, hi, kind in ops:
+            q.face(x, a, 0, 3.15, 0, 'cbrick', **K); q.face(a, b, hi, 3.15, 0, 'cbrick', **K); q.face(a, b, 0, lo, 0, 'cbrick', **K); reveal(q, a, b, lo, hi, .25, 'cbrick'); x = b
+            if kind == 'block':
+                q.face(a, b, lo, hi, -.12, 'gblock', dens=.08); n, k = max(1, round((b-a)/.2)), max(1, round((hi-lo)/.2)); [q.box(a+i*(b-a)/n-.008, a+i*(b-a)/n+.008, lo, hi, -.12, -.108, 'white', 'f', dens=.3) for i in range(1, n)]; [q.box(a, b, lo+i*(hi-lo)/k-.008, lo+i*(hi-lo)/k+.008, -.12, -.107, 'white', 'f', dens=.3) for i in range(1, k)]
+            else: n = max(1, round((b-a)/1.5)); [fixed(q, a+i*(b-a)/n, a+(i+1)*(b-a)/n, lo+.01, hi, -.14, 'black', (a-.5, .1), 2, None if kind == 'shop' else False, .09 if kind == 'door' else .06) for i in range(n)]
+        q.face(x, L, 0, 3.15, 0, 'cbrick', **K)
+    shop(w, X1, X0, [(X0+.5, X0+3.7, .5, 2.75, 'shop'), (X0+4.1, X0+5.1, .03, 2.6, 'door')]); shop(ch, LC, 0, [(.35, LC-.35, .5, 2.75, 'shop')]); [gooseneck(ch, u, 3.05, .55) for u in (.75, LC/2, LC-.75)]
+    shop(e, LE, CH, [(CH+.5, CH+2.7, .7, 2.7, 'block'), (6.3, 7.2, 1.1, 2.6, 'shop'), (8.0, 10.3, 1.7, 2.7, 'shop'), (11.2, 12.1, 1.7, 2.7, 'shop'), (12.9, 13.9, .03, 2.5, 'door')])
+    # ---- 5-7 North Clinton: lower red brick, then the salmon front with its timber bay
+    a, b = LE, 19.4; H = 9.6; e.face(a, b, 0, 3.4, 0, 'cobrick', **K); e.box(a+.4, a+1.5, .03, 2.4, 0, .02, 'black', 'flrt', **K); fixed(e, a+.45, a+1.45, .05, 2.35, .05, 'black', (a, .1), 2, None, .1); [fixed(e, a+u, a+u+1.0, 1.2, 2.6, .05, 'black', (a, .1), 2) for u in (2.2, 3.6)]
+    for z0, z1, lo, hi in ((3.4, 6.5, 4.5, 6.1), (6.5, 8.9, 7.0, 8.5)): row(e, a, b, z0, z1, [(a+1.1, a+1.95, lo, hi), (a+3.2, a+4.05, lo, hi)], 'cobrick', .22, 'black', 'stucco', 'stucco')
+    e.face(a, b, 8.9, H, 0, 'cobrick', **K); e.extrude(a, b, [(0, 9.3), (.1, 9.33), (.16, 9.55), (.16, 9.62), (-.2, 9.66)], 'dark', **K)
+    a, b = 19.4, 25.6; H = 10.7; e.face(a, b, 3.3, H, -.02, 'salmon', **K); c = (a+b)/2
+    for z in (3.6, 6.7): e.box(c-2.3, c+2.3, z, z+.7, 0, .42, 'salmon', 'flrtb', **K); [e.box(c-2.2+j*1.5, c-.9+j*1.5, z+.14, z+.58, .42, .45, 'blush', 'flrtb', **K) for j in range(3)]; e.box(c-2.3, c+2.3, z+.7, z+2.6, 0, .28, 'salmon', 'lr', **K); [fixed(e, c-2.3+j*4.6/3, c-2.3+(j+1)*4.6/3, z+.7, z+2.6, .36, 'salmon', fr=.13) for j in range(3)]; e.box(c-2.4, c+2.4, z+2.6, z+2.85, 0, .5, 'salmon', 'flrtb', **K)
+    e.extrude(a, b, [(0, 9.9), (.12, 9.95), (.12, 10.2), (.4, 10.4), (.45, 10.75), (-.2, 10.8)], 'salmon', **K); dentils(e, a, b, 10.2, 10.36, .3, 'salmon', .24, .1); e.box(a, b, 2.75, 3.35, -.2, .3, 'salmon', 'flrtb', **K); e.sign('clinton-lease', a+4.2, 1.7, .04, 1.1, .8)
+    for u in (a+.15, a+2.6, b-.15): e.box(u-.15, u+.15, 0, 2.75, -.3, .1, 'salmon', 'flr', **K)
+    fixed(e, a+.3, a+1.4, .03, 2.75, -.1, 'black', (a, .1), 2, None, .1); fixed(e, a+1.4, a+2.45, .03, 2.75, -.1, 'black', (a, .1), 2, None, .1); [fixed(e, a+2.75+i*1.1, a+2.75+(i+1)*1.1, .5, 2.75, -.02, 'black', (a, .1), 2) for i in range(3)]; e.box(a+2.75, b-.3, 0, .5, -.2, .02, 'salmon', 'ft', **K)
     a, b = 25.6, RD; H2 = 8.6; n = 2; e.face(a, b, 0, 4.1, 0, 'black', dens=.15); e.box(a, b, 3.75, 4.15, 0, .3, 'black', 'flrtb', **K); f = (b-a)/n
     ops = [(a+i*f+.5, a+(i+1)*f-.5, 4.75, 6.5) for i in range(n)]; openings(e, a, b, 4.15, H2, ops, 'stone', dens=.1)
     for x0, x1, lo, hi in ops: reveal(e, x0, x1, lo, hi, .22, 'stone'); [fixed(e, x0+j*(x1-x0)/8, x0+(j+1)*(x1-x0)/8, lo, hi, -.12, 'steel', (x0-1, 4.2), lit=False) for j in range(8)]
@@ -196,22 +183,22 @@ def shutter(w, a, b, z0, z1, mat):
     for i in range(n): z = z0+i*.09; w.extrude(a, b, [(.02, z), (.05, z+.045), (.02, z+.09)], mat, dens=.2, seg=20)
 
 
-def oriel(s, w, c, W):
-    """Rotten timber bay window, two storeys, on a tapering base."""
+def oriel(s, w, c, W, mat, rot):
+    """Timber bay window, two storeys, on a tapering base."""
     D = .85; h = W/2; f = h-D; pts = [(c-h, 0), (c-f, D), (c+f, D), (c+h, 0)]; z0, z1 = 6.95, 12.35
     sides = [Wall(s, w.pt(a[0], 0, a[1]), w.u*(b[0]-a[0])+w.n*(b[1]-a[1]), 5*i) for i, (a, b) in enumerate(zip(pts, pts[1:]))]; Ls = [math.dist(a, b) for a, b in zip(pts, pts[1:])]
     for q, L in zip(sides, Ls):
         n = 2 if L > 1.6 else 1
         for lo, z in ((7.95, 6.95), (10.55, 9.85)):
-            hi = lo+1.85; q.face(0, L, z, lo, -.02, 'wood', **K)
-            for i in range(n): x0, x1 = i*L/n+.12, (i+1)*L/n-.12; q.box(x0, x1, z+.18, lo-.2, -.02, .03, 'wood', 'flrtb', **K); q.face(x0+.1, x1-.1, z+.28, lo-.3, .032, 'osb' if sc.rng.random() < .35 else 'wood', **K)
-            q.box(0, L, lo-.1, lo, -.1, .07, 'wood', 'flrtb', **K); q.box(0, L, hi, hi+.14, -.1, .05, 'wood', 'flrtb', **K)
-            for i in range(n+1): u = i*L/n; q.box(max(0, u-.09), min(L, u+.09), lo, hi, -.15, .03, 'wood', 'flr', **K)
+            hi = lo+1.85; q.face(0, L, z, lo, -.02, mat, **K)
+            for i in range(n): x0, x1 = i*L/n+.12, (i+1)*L/n-.12; q.box(x0, x1, z+.18, lo-.2, -.02, .03, mat, 'flrtb', **K); q.face(x0+.1, x1-.1, z+.28, lo-.3, .032, mat, **K)
+            q.box(0, L, lo-.1, lo, -.1, .07, mat, 'flrtb', **K); q.box(0, L, hi, hi+.14, -.1, .05, mat, 'flrtb', **K)
+            for i in range(n+1): u = i*L/n; q.box(max(0, u-.09), min(L, u+.09), lo, hi, -.15, .03, mat, 'flr', **K)
             for i in range(n):
                 x0, x1 = i*L/n+.09, (i+1)*L/n-.09
-                if sc.rng.random() < .45: broken(q, x0, x1, lo, hi, 'wood', .1, 'wood')
-                else: sash(q, x0, x1, lo, hi, -.02, (x0-1, lo-1), True, 0, False, .06, 'wood')
-        q.extrude(0, L, [(-.35, 6.45), (-.2, 6.6), (-.02, 6.95)], 'wood', -.41, -.41, **K); q.extrude(0, L, [(0, 12.54), (.22, 12.6), (.26, 12.72)], 'wood', .41, .41, **K); q.extrude(0, L, [(.26, 12.72), (-.6, 12.98)], 'dark', .41, .41, **K)
+                if rot: broken(q, x0, x1, lo, hi, mat, .1, mat)
+                else: sash(q, x0, x1, lo, hi, -.02, (x0-1, lo-1), True, float(sc.rng.choice([0, .4, .7])), None, .06, mat)
+        q.extrude(0, L, [(-.35, 6.45), (-.2, 6.6), (-.02, 6.95)], mat, -.41, -.41, **K); q.extrude(0, L, [(0, 12.54), (.22, 12.6), (.26, 12.72)], mat, .41, .41, **K); q.extrude(0, L, [(.26, 12.72), (-.6, 12.98)], 'dark', .41, .41, **K)
 
 
 def fire_escape(s, w, a, b, floors):
@@ -273,6 +260,7 @@ def bank_front(w):
     for i, c in enumerate(c3):                                        # shop glass left and right, doors under the copper canopy
         q.side(c-hw, 0, 4.6, -.6, 0, 'lime', True, **k); q.side(c+hw, 0, 4.6, -.6, 0, 'lime', False, **k); q.flat(c-hw, c+hw, 4.6, -.6, 0, 'lime', False, **k); q.box(c-hw, c+hw, 0, .4, -.6, -.4, 'granite', 'ft', **k)
         for j in range(3): fixed(q, c-hw+j*2*hw/3, c-hw+(j+1)*2*hw/3, .4 if i != 1 else .02, 2.9, -.42, 'black' if i != 1 else 'bronze', (c-3, .1), 2, True if i == 1 else None); fixed(q, c-hw+j*2*hw/3, c-hw+(j+1)*2*hw/3, 2.95, 4.6, -.42, 'black', (c-3, .1), 2)
+    w.sign('arbor', c3[1], 5.72, -.185, 2.0, .62); w.sign('linc', (c3[2]+hw+L)/2, 2.625, 1.115, 1.5, .17)
     a, b = c3[1]-3.0, c3[1]+3.0; w.box(a, b, 3.55, 3.75, -.3, 1.9, 'copper', 'flrtb', **k); w.box(a+.04, b-.04, 3.75, 4.1, -.3, 1.86, 'copper', 'flrt', **k); n = int((b-a)/.24)
     for i in range(n): w.box(a+i*.24+.03, a+i*.24+.2, 4.1, 4.3-.05*(i % 2), 1.76, 1.86, 'copper', 'flrtb', dens=.15); w.box(a+i*.24+.05, a+i*.24+.18, 3.36, 3.55, 1.82, 1.86, 'copper', 'flrb', dens=.15)
     for u in (a+.3, b-.3): tube(w.s, [w.pt(u, 4.1, 1.7), w.pt(u, 6.6, .0)], .02, 'black', 4)
@@ -444,6 +432,7 @@ def national(s):
     for i in range(3): shopfront(st, x-3.6, x, []); st.box(x-4.5, x-3.6, 0, 5.75, -.5, 0, 'lime', 'flr', **k); x -= 4.5
     st.face(0, x, 0, 5.75, 0, 'lime', dens=.12); n = 10; e = L/n
     for i in range(int(x/4.2)): u = (i+.5)*4.2; st.box(u-.8, u+.8, 1.5, 3.9, .0, .02, 'black', 'flrtb', **k); [fixed(st, u-.8+j*.8, u+j*.8, 1.5, 3.9, .1, 'dkgreen', (u-3, .1), 2) for j in (0, 1)]
+    st.sign('hilton-side', 10.25, 3.85, 2.415, 3.4, .32); m.sign('hilton-main', 10.2, 1.7, -.29, 2.0, .45)
     st.box(8, 12.5, 3.6, 4.1, 0, 2.4, 'black', 'flrtb', **k)
     s.lite = True; H = (z[4]-z[0])/5
     for f in range(5): zz = z[0]+f*H; row(st, 0, L, zz, zz+H, [(c+sg-.52, c+sg+.52, zz+.75, zz+2.65) for c in [(i+.5)*e for i in range(n)] for sg in (-.68, .68)], 'crbrick', .22, 'bark', 'terra')
@@ -459,6 +448,7 @@ def main155(s):
     """155 East Main: two storeys of the same limestone with a slate roof behind a balustrade."""
     L, D, B = 14.1, 46., 6.5; m = Wall(s, (0, 0, 0), (1, 0, 0), 20.5); k = K; H = 11.0
     m.face(0, L, 5.75, B-.35, 0, 'lime', **k); m.extrude(0, L, [(0, B-.4), (.1, B-.36), (.1, B-.2), (.32, B-.08), (.34, B+.05), (0, B+.09)], 'terra', 0, 0, **k); m.face(0, L, 3.35, 5.75, -.12, 'cream', dens=.1); m.box(0, .35, 0, 5.75, -.5, 0, 'lime', 'flr', **k); m.box(L-.9, L, 0, 5.75, -.5, 0, 'lime', 'flr', **k); m.flat(0, L, 5.75, -.12, 0, 'lime', False, **k)
+    m.sign('hilton', 3.2, 4.55, -.1, 4.6, .95); m.sign('drifters', 12.05, 4.55, -.1, 1.8, .42)
     m.box(6.2, 7.1, 0, 3.35, -.5, -.1, 'cream', 'flr', **k); m.box(9.7, 10.9, 4.3, 5.0, -.12, -.05, 'steel', 'flrtb', **k); [m.box(9.75, 10.85, 4.36+j*.09, 4.39+j*.09, -.05, -.01, 'dark', 'ftb', dens=.15) for j in range(7)]
     for a, b, n in ((.35, 6.2, 5), (7.1, L-.9, 5)): e = (b-a)/n; m.box(a, b, 0, .4, -.5, -.18, 'cream', 'ft', **k); [fixed(m, a+i*e, a+(i+1)*e, .4 if not (a > 6 and i == 0) else .03, 3.35, -.25, 'black', (a-2, .1), 2) for i in range(n)]
     for a, b in ((.75, 6.5), (7.35, 13.1)):
@@ -478,5 +468,5 @@ def main155(s):
 
 
 if __name__ == '__main__':
-    for f in (clinton_row, alliance, national, main155):
+    for f in (harpers, alliance, national, main155):
         q = sc.Scene(); f(q); P, N, T, UV, M, X, D = sc.arrays(q); print(f.__name__, len(P), P.reshape(-1, 3).min(0).round(1), P.reshape(-1, 3).max(0).round(1), np.isfinite(P).all(), {sc.MATS[i]: int(c) for i, c in enumerate(np.bincount(M, minlength=len(sc.MATS))) if c})

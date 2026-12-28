@@ -39,3 +39,7 @@ ROC Studio, the City Development page, Blender/QGIS/Unreal exports and RealitySc
 ## Updates and saved copies
 
 Browsers keep GitHub's files for about ten minutes. `cloud.mjs build` puts one version (`?v=`, a hash of the code and `photoreal/`) on every script, import and photographic building file, so an update never mixes old and new files. The page itself can still be the previous one for up to ten minutes; reload after that. A browser without WebGL 2 (the cloud browser is one) gets a plain message instead of an endless loading screen, so the live game cannot be played there.
+
+## Modelled buildings
+
+They are generated, so `main` holds only their code. A new session runs `node tools/cloud.mjs map` and `node tools/cloud.mjs buildings` once. The publishing job bakes what changed: about one to four minutes a building, nothing when none changed. Everything runs on GitHub's free plan for public projects.

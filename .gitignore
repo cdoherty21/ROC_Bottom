@@ -120,3 +120,6 @@ node_modules/
 
 # cloud test copy of the game and map
 /.cloud/
+
+# Baked from code by tools/photoreal/gamepack.py; GitHub makes and publishes them (docs/WEB_VERSION.md)
+/photoreal/

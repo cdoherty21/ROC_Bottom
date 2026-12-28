@@ -9,12 +9,14 @@ import * as THREE from '/vendor/three.module.min.js';
 import {decodeHDR} from '/roc_hdr.js';
 import {EffectComposer, RenderPass, UnrealBloomPass, OutputPass, ShaderPass, GTAOPass, SMAAPass} from '/vendor/three_addons.js';
 import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, paintMask, lookKey, AUTO_BLANK, FITTED, CROWNS} from '/reference_looks.js';
-import {initPhotoreal, photoreal, photorealModels} from '/photoreal3d.js';
+import {initPhotoreal, photoreal, photorealAround, photorealActive, tickPhotoreal, photorealStats} from '/photoreal3d.js';
+import {signMesh} from '/signs3d.js';
+import {boards, describe, inside, isBusiness, sameAddress} from '/city_places.mjs';
 import {makeCrown, updateCrowns, eastmanHQ, sibleySquare, sibleyClock, plazaMast} from '/landmarks3d.js';
 import {RECON, listReconstructions, loadReconstructions} from '/recon3d.js';
 import {isHouse, planHouse, buildHouses, blockFamily, storeysFor, roofColourFrom} from '/houses3d.js';
 import {photoOpenings, photoStrips, facadeLayout, mappedWall, streetEntrance, powersBands, powersTower, bankEntrance, libertyWall, sibleyParts, sibleyWall, mappedColour, finishEvidence} from '/facade_layout.mjs';
-import {applyFacadeFx, disableFacadeFx, FX} from '/facade_fx.js';
+import {crispWall, applyFacadeFx, disableFacadeFx, FX} from '/facade_fx.js';
 import {SharedWorld} from '/shared3d.js';
 import * as Water from '/water3d.js';
 import {createOpenWorld} from '/open_world.js';
@@ -26,7 +28,7 @@ import {Life} from '/life.js';
 import {mainCurbPlan, curbPanels, roadJunctions} from '/curb_layout.mjs';
 import {facesNorth, streetEdges, ccw as curbRing} from '/kit_core.mjs';
 import {Dressing, lampGlow, tickStreet, parkedCars, tickParked} from '/street_detail.js';
-import {loadProps, hasProp, placeProps as placeScanned} from '/props3d.js';
+import {tickProps, loadProps, hasProp, placeProps as placeScanned} from '/props3d.js';
 import {plantTrees, leafLitter, litterTexture, leafTexture, tickTrees, settleHeights, treePits} from '/tree3d.js';
 import {flagstones, flagAngle, flagUV} from '/sidewalk.js';
 import {addPuddles, updateReflection} from '/wet_reflect.js';
@@ -73,7 +75,7 @@ const qualityMode = ['auto', 'low'].includes(qs.get('quality')) ? qs.get('qualit
 const LOW = qualityMode === 'low';
 setCarQuality(LOW);
 const QUALITY = LOW
-  ? {radius: 1, max_chunks: 9, ram_mb: 96, shadow: 0, pixelRatio: 1, shadowSpan: 0, trees: true, terrainStep: 2, treeDetail: 0, treeCards: 6, low: true}
+  ? {radius: 1, max_chunks: 9, ram_mb: 96, shadow: 0, pixelRatio: 1.25, shadowSpan: 0, trees: true, terrainStep: 2, treeDetail: 0, treeCards: 6, low: true}
   : profileName === 'Workstation'
   ? {radius: 4, max_chunks: 81, ram_mb: 512, shadow: 4096, pixelRatio: 2, shadowSpan: 220, trees: true, terrainStep: 1, treeDetail: 1, msaa: 4}
   : {radius: 2, max_chunks: 25, ram_mb: 160, shadow: 2048, pixelRatio: 1.5, shadowSpan: 140, trees: true, terrainStep: 2, treeDetail: 0, msaa: 4};
@@ -195,6 +197,7 @@ function setupPost() {
 let REFLECT_ON = true;
 function present() {
   if (QUALITY.trees) tickTrees(scene, camera, {woodMat: TRUNK, leafMat: CROWN, low: LOW, shadows: !LOW});
+  tickPhotoreal(camera); tickProps(camera); tickPlace(performance.now());
   coatScene(scene,LOW);
   const su = sky.material.uniforms, metered = probe.userData.meter;
   setSunlight(SUN_DIR, sun.color, {night: NIGHT.value, cover: su.cover.value});
@@ -326,6 +329,7 @@ function facadeFx(s) {
   if (!curtain && !LOOKS[s]?.photo) { mat.bumpMap = mat.map; mat.bumpScale = -1.2; }
 }
 if (!LOW) for (const s of STYLES) facadeFx(s);
+for (const s of STYLES) crispWall(FACADE[s]);
 // Building looks chosen in the in-game inspector (I) are kept in this browser until committed
 // to reference_looks.js. An empty string means "automatic" and overrides a committed look.
 const LOCAL_LOOKS = 'roc.buildingLooks.v1';
@@ -357,7 +361,7 @@ function paintedWall(style) {
         diffuseColor.rgb = mix(paint, diffuseColor.rgb, pane);
       `);
   };
-  mappedMaterials.get(style)?.dispose();
+  crispWall(mat); mappedMaterials.get(style)?.dispose();
   mappedMaterials.set(style, mat);
   return mat;
 }
@@ -823,6 +827,7 @@ function segmentDistance(x, y, p, q) {
 let world = null, stream = null, detail = null, detailSet = new Set(), reliefInfo = null, defectsInfo = null;
 
 async function detailFor(id) {
+  { const [size, i, j] = id.split(':').map(Number); await photorealAround((i + .5) * size, (j + .5) * size, size); } // which photographic buildings stand here (photoreal3d.js)
   const facades = await fetch('/api/facades?snapshot='+encodeURIComponent(world.id)+'&id='+encodeURIComponent(id)).then(r=>r.ok?r.json():[]).catch(()=>[]);
   const reviewed = await Promise.all(facades.map(async f=>{try{const texture=await loader.loadAsync('/api/facade/photo?key='+encodeURIComponent(f.key));texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=anisotropy;return {...f,texture};}catch{return null;}}));
   const game = await fetch('/api/game-buildings?snapshot='+encodeURIComponent(world.id)+'&id='+encodeURIComponent(id)).then(r=>r.ok?r.json():null).catch(()=>null);
@@ -1746,7 +1751,7 @@ function buildChunk(id, features, d, streets) {
             const shops = !family || CITY[family.family].shops || !!f.tags?.shop, stairs = !family || CITY[family.family].fire_escape;
             if (!against && (auto ? shopfront || stairs && street !== null : nearStreet(mx + ox2 * 3, my + oy2 * 3))) {
               const glassy = /glass|lobby/.test(style), brickish = /brick/.test(style);
-              if (shops && !glassy && top - base < 60) dress.storefront(a0, b0, g0, f.id + ':' + i);
+              if (shops && !glassy && top - base < 60) dress.storefront(a0, b0, g0, f.id + ':' + i, {signs: false}); // names come from the map, never invented (city_places.mjs)
               if (stairs && (brickish || /stone|arched/.test(style)) && top - base > 8 && top - base < 45 && (escapes.get(f.id) || 0) < 2 && L > 7 && (hash(f.id + ':' + i) % 3 !== 0)) { escapes.set(f.id, (escapes.get(f.id) || 0) + 1); dress.fireEscape(a0, b0, g0, top, f.id + ':' + i); }
             }
           }
@@ -1851,6 +1856,9 @@ function buildChunk(id, features, d, streets) {
   add(joints.geometry(),jointMat,false,true);
   add(gardenWalks.geometry(), WALK, false, true);
   dress?.build(group, disposables);
+  { // name boards of the real businesses mapped here; photographic buildings carry their own signs
+    const own = features.filter(q => isBusiness(q) && q.points[0][0] >= x0 && q.points[0][0] < x1 && q.points[0][1] >= y0 && q.points[0][1] < y1); if (own.length) { const hosts = colliders.filter(c => c.rings?.[0]?.length > 2 && !c.parked).map(c => ({ring: c.rings[0], top: c.top, tags: c.f?.tags, skip: !!c.civic || RECON.ids.has(c.f?.id)})), list = boards(own, hosts, groundAt); if (list.length) { const q = signMesh(list, {low: LOW}); group.add(q.root); disposables.push(q); } }
+  }
   forms.build(group, disposables);
   if (relief?.length) {
     const box = new THREE.BoxGeometry(1, 1, 1), mesh = new THREE.InstancedMesh(box, RELIEF, relief.length), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sc = new THREE.Vector3(), ps = new THREE.Vector3(), cc = new THREE.Color();
@@ -2411,6 +2419,11 @@ function loop(now) {
     const built = [...chunks.values()].filter(c => c.group);
     const measuredFps = fpsFrames/Math.max(fpsTime,.001);
     frameStats.push(measuredFps);
+    if(LOW&&!HOLD&&now-qualitySince>2500&&built.length>=Math.min(9,QUALITY.max_chunks)){
+      // Low starts near one pixel per point, which is soft on a phone's dense screen. A device with time to spare climbs toward its own sharpness; a slow one steps back.
+      const cap=Math.min(devicePixelRatio||1,2),next=measuredFps<38?Math.max(.85,currentPixelRatio-.15):measuredFps>50?Math.min(cap,currentPixelRatio+.15):currentPixelRatio;
+      if(Math.abs(next-currentPixelRatio)>.001){if(next<currentPixelRatio)lowCeiling=currentPixelRatio-.1;if(next<currentPixelRatio||next<=lowCeiling){currentPixelRatio=next;renderer.setPixelRatio(next);resize();present();}qualitySince=now;}
+    }
     if(!LOW&&!HOLD&&profileName==='Laptop'&&now-qualitySince>3000&&built.length>=Math.min(9,QUALITY.max_chunks)){
       // When slow, give up effects first (light shafts, ambient occlusion, then the puddle mirror), resolution last and
       // never below 0.85: a low render scale is what makes the whole picture look blocky.
@@ -2475,8 +2488,7 @@ async function start() {
   const gameplayData = await fetch('/gameplay.json').then(r => r.ok ? r.json() : null).catch(() => null);
   for (const p of Object.values(gameplayData?.spots || {})) if (Number.isFinite(p?.x) && Number.isFinite(p?.y)) PARK_CLEAR.push([p.x, p.y, 16]);
   if (gameplayData?.transit) PARK_CLEAR.push([gameplayData.transit.x, gameplayData.transit.y, 45]);
-  await initPhotoreal(scene, {low: LOW, changed: e => {
-    if (e.failed) return rebuildBuiltChunks();
+  await initPhotoreal(scene, {low: LOW, extensions: renderer.extensions, viewDistance, changed: e => {
     if (e.key === 'sibley') { const clock = SHARED?.items?.find(it => it.p.id === 'lp.sibley-clock-tower'); if (clock) { clock.obj?.removeFromParent?.(); clock.obj = new THREE.Object3D(); } } // the model has its own
     placeCrowns(); renderer.shadowMap.needsUpdate = true; }});
   await listReconstructions(); // before chunks: buildings with a RealityScan model skip their fallback
@@ -2790,7 +2802,7 @@ function placeCrowns() {
   const active = new Set();
   for(const chunk of chunks.values()) for(const b of chunk.colliders || []) if(b.civic) active.add(b.civic);
   for(const [id,model] of civicModels) model.visible=active.has(id);
-  for (const [id, e] of photorealModels()) if (e.root) e.root.visible = active.has(e.meta.id); // one model may stand on several outlines
+  photorealActive(active); // one model may stand on several outlines
 
   // Per landmark: the largest tier within 6 m of its highest roof, so a small penthouse never takes the crown.
   const tiers = new Map(), best = new Map();
@@ -2813,6 +2825,25 @@ function placeCrowns() {
   }
 }
 
+// What this building is: a small button when you stand at a wall, a card with its use and tenants when you press it (or B).
+const placeUI = {near: null, open: false, at: 0};
+function placeAround() {
+  let best = null; for (const c of chunks.values()) for (const b of c.colliders || []) { if (b.parked || !b.f || !b.rings?.[0]) continue; const [w, s, e, n] = b.box; if (me.x < w-9 || me.x > e+9 || me.y < s-9 || me.y > n+9) continue; const d = ringDistance(me.x, me.y, b.rings[0]); if (d < 9 && (!best || d < best.d)) best = {d, b}; }
+  if (!best) return null; const f = best.b.f, photo = photoreal(lookKey(f)), ids = photo ? new Set([photo.meta.id, ...photo.meta.also]) : new Set([lookKey(f)]), rs = [], near = new Map(); for (const c of chunks.values()) for (const b of c.colliders || []) if (b.f && b.rings?.[0] && ids.has(photo ? b.civic || lookKey(b.f) : lookKey(b.f))) rs.push(b.rings[0]);
+  for (const c of chunks.values()) for (const q of c.data?.features || []) if (isBusiness(q) && (rs.some(r => inside(q.points[0][0], q.points[0][1], r)) || sameAddress(f.tags, q.tags))) near.set(q.id, q);
+  return {key: photo?.meta.id || lookKey(f), ...describe(f, photo ? {name: photo.meta.name, ...photo.meta.place} : null, [...near.values()])};
+}
+function drawPlace() {
+  let pill = $('place'), card = $('placeCard'); const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+  if (!pill) { pill = document.createElement('button'); pill.id = 'place'; pill.className = 'panel'; pill.onclick = () => { placeUI.open = !placeUI.open; drawPlace(); pill.blur(); }; card = document.createElement('div'); card.id = 'placeCard'; card.className = 'panel'; card.setAttribute('role', 'dialog'); card.onclick = e => { if (e.target.closest('button')) { placeUI.open = false; drawPlace(); } }; document.body.append(pill, card);
+    const st = document.createElement('style'); st.textContent = '#place{left:50%;bottom:34px;transform:translateX(-50%);z-index:5;color:#eef2f3;font:600 13px system-ui,sans-serif;max-width:46vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;padding:8px 14px}#placeCard{left:50%;bottom:80px;transform:translateX(-50%);z-index:6;width:min(420px,calc(100vw - 24px));max-height:min(60vh,460px);overflow:auto;font-size:14px;line-height:1.45}#placeCard h3{margin:0 30px 2px 0;font-size:17px;color:#d1ed87}#placeCard p{margin:4px 0}#placeCard ul{margin:8px 0;padding:0;list-style:none}#placeCard li{padding:5px 0;border-top:1px solid #ffffff1f}#placeCard small{color:#a9b6bd}#placeCard button{position:absolute;right:8px;top:8px;width:34px;height:34px;border:0;background:none;color:#fff;font-size:20px}@media (pointer:coarse),(max-width:600px){#place{left:12px;bottom:auto;top:66px;transform:none;max-width:calc(100vw - 190px)}#placeCard{bottom:auto;top:112px}}#place[hidden],#placeCard[hidden]{display:none}'; document.head.append(st); }
+  const p = placeUI.near; pill.hidden = !p; card.hidden = !p || !placeUI.open; if (!p) return; pill.textContent = `ⓘ ${p.name}`;
+  if (placeUI.open) card.innerHTML = `<button aria-label="Close">×</button><h3>${esc(p.name)}</h3><p>${esc(p.use)}</p>${p.address || p.built ? `<p><small>${esc([p.address, p.built && 'built '+p.built].filter(Boolean).join(' · '))}</small></p>` : ''}${p.about ? `<p>${esc(p.about)}</p>` : ''}${p.tenants.length ? `<ul>${p.tenants.map(t => `<li><b>${esc(t.name)}</b>${t.status && t.status !== 'open' ? ` <small>(${esc(t.status)})</small>` : ''}<br><small>${esc([t.kind, t.where].filter(Boolean).join(' · '))}</small></li>`).join('')}</ul>` : ''}<p><small>${esc(p.evidence)}${p.checked ? ' Checked '+esc(p.checked)+'.' : ''}</small></p>`;
+}
+function tickPlace(now) {
+  if (now-placeUI.at < 400 || !me.ready) return; placeUI.at = now; const p = placeAround(); if (p?.key === placeUI.near?.key && p?.tenants.length === placeUI.near?.tenants.length) return; if (p?.key !== placeUI.near?.key) placeUI.open = false; placeUI.near = p; drawPlace();
+}
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'b' && !e.repeat && placeUI.near && !/INPUT|TEXTAREA/.test(e.target?.tagName || '')) { placeUI.open = !placeUI.open; drawPlace(); } });
 const inspector = {open: false, target: null};
 function pickBuilding() {
   const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
@@ -3005,6 +3036,7 @@ function setView(v) {
   if (v) { me.x = v.x; me.y = v.y; }
   if (v?.hero) { [me.x, me.y] = v.hero; me.z = groundAt(me.x, me.y); hero.root.visible = true; } // pictures with the player in them
 }
-window.roc3d = {kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; return {ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
+let lowCeiling = 9;
+window.roc3d = {buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; return {ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
 start().catch(e => { $('loading').innerHTML = '<h2>3D view failed to start</h2><p>' + String(e.message || e) + '</p>'; console.error(e); });
 

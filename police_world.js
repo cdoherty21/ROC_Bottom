@@ -108,7 +108,7 @@ export function createPolice(o) {
     o.toast('Roadblock ahead!', 2500); return true;
   }
   function removeCar(c) { o.root.remove(c.mesh); cars.splice(cars.indexOf(c), 1); }
-  function removeOfficer(f) { o.root.remove(f.mesh); foot.splice(foot.indexOf(f), 1); }
+  function removeOfficer(f) { o.root.remove(f.mesh); f.mesh.traverse(q => q.skeleton?.dispose()); foot.splice(foot.indexOf(f), 1); }
   function clearAll() { for (const c of [...cars]) removeCar(c); for (const f of [...foot]) removeOfficer(f); }
 
   // Something solid for the player's car (cruisers) and an impact report for the chase.

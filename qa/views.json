@@ -1081,24 +1081,6 @@
    ],
    "quality": "low"
   },
-  "clinton-close": {
-   "note": "Broken bay window, rusted sign face and peeling corner, close",
-   "x": -853,
-   "y": 486.5,
-   "h": 1.7,
-   "yaw": 14,
-   "pitch": 28,
-   "fov": 62,
-   "hour": 15.5,
-   "time": "day",
-   "weather": "sun",
-   "season": "fall",
-   "resolution": [
-    1280,
-    720
-   ],
-   "quality": "low"
-  },
   "alliance-door": {
    "note": "Alliance Building entrance under its copper canopy",
    "x": -912,
@@ -1269,6 +1251,204 @@
    "yaw": 84,
    "pitch": 20,
    "fov": 70,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "harpers-corner": {
+   "note": "Harper's Corner from across the junction",
+   "x": -829,
+   "y": 480,
+   "h": 1.7,
+   "yaw": 42,
+   "pitch": 14,
+   "fov": 60,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "harpers-main": {
+   "note": "Mizaj Cafe and the restored Main Street fronts",
+   "x": -858,
+   "y": 483,
+   "h": 1.7,
+   "yaw": 14,
+   "pitch": 12,
+   "fov": 60,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "midtown-corner": {
+   "note": "245 East Main, glass corner at Clinton",
+   "x": -834,
+   "y": 491,
+   "h": 1.7,
+   "yaw": -128,
+   "pitch": 12,
+   "fov": 60,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "midtown-main": {
+   "note": "245 East Main from the Sibley side",
+   "x": -800,
+   "y": 501,
+   "h": 1.7,
+   "yaw": 190,
+   "pitch": 10,
+   "fov": 60,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "seneca-clinton": {
+   "note": "Seneca Building on South Clinton",
+   "x": -822,
+   "y": 392,
+   "h": 1.7,
+   "yaw": -75,
+   "pitch": 12,
+   "fov": 60,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "mercantile": {
+   "note": "The Mercantile on Main, entrance and signs",
+   "x": -818,
+   "y": 497,
+   "h": 1.7,
+   "yaw": 0,
+   "pitch": 10,
+   "fov": 60,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "main-200": {
+   "note": "200 East Main and its big sign",
+   "x": -880,
+   "y": 470,
+   "h": 1.7,
+   "yaw": 14,
+   "pitch": 12,
+   "fov": 60,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "hilton-155": {
+   "note": "Hotel fronts and signs on Main",
+   "x": -955,
+   "y": 456,
+   "h": 1.7,
+   "yaw": 150,
+   "pitch": 10,
+   "fov": 60,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "harpers-night": {
+   "note": "Harper's Corner and its signs at night",
+   "x": -850,
+   "y": 478,
+   "h": 1.7,
+   "yaw": 12,
+   "pitch": 12,
+   "fov": 60,
+   "hour": 20.5,
+   "time": "night",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "east-ave-shops": {
+   "note": "Name boards of businesses from the map, East Avenue",
+   "x": 160,
+   "y": 256,
+   "h": 2.2,
+   "yaw": 60,
+   "pitch": 8,
+   "fov": 60,
+   "hour": 13,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "brick-close": {
+   "note": "Brick up close: texture sharpness",
+   "x": -846,
+   "y": 497,
+   "h": 1.7,
+   "yaw": 25,
+   "pitch": 6,
+   "fov": 50,
    "hour": 15.5,
    "time": "day",
    "weather": "sun",

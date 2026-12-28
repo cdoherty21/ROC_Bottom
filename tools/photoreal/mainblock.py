@@ -25,6 +25,14 @@ def ribbed(w, a, b, z0, z1, d, mat, step=.3, frac=.5):
     for i in range(n): w.box(a+(i+.25)*e, a+(i+.25+frac)*e, z0+.02, z1-.02, d, d+.05, mat, 'flr', dens=.2)
 
 
+def cleared(s):
+    """170-172 East Main: pulled down in autumn 2026, bare ground behind a fence until the next building starts."""
+    w = at(s, X[0]); L = X[1]; s.quad([(0, .1, .03), (L, .1, .03), (L, BD, .03), (0, BD, .03)], 'gravel', dens=.12); n = 2; e = L/n
+    for i in range(n): w.box(i*e+.05, (i+1)*e-.05, .12, 1.95, -.2, -.17, 'dkgreen', 'flrt', **K); q = Wall(s, (L, .18, 0), (-1, 0, 0)); q.face(i*e+.05, (i+1)*e-.05, .12, 1.95, 0, 'dkgreen', **K)
+    for i in range(n+1): u = min(L-.04, max(.04, i*e)); tube(s, [w.pt(u, 0, -.23), w.pt(u, 2.05, -.23)], .025, 'steel', 6); w.box(u-.04, u+.04, 0, .12, -.6, .1, 'steel', 'flrtb', **K)
+    tube(s, [w.pt(0, 2.0, -.23), w.pt(L, 2.0, -.23)], .018, 'steel', 5)
+
+
 def market(s):
     w = at(s, X[0]); L = X[1]; ribbed(w, 0, L, 3.0, 5.75, .1, 'tan'); w.box(0, L, 5.75, 5.9, -.3, .2, 'tan', 'flrtb', **K); w.box(0, L, 2.75, 3.0, -.2, .16, 'black', 'flrtb', **K)
     for a, b in ((0, .4), (L-.4, L)): w.box(a, b, 0, 2.75, -.3, .05, 'black', 'flr', **K)
@@ -96,7 +104,7 @@ def brownstone(s):
     # shop: black fascia, glass
     w.box(B, L-B, 3.2, 4.9, -.45, .0, 'black', 'fb', **k); w.box(B-.2, L-B+.2, 4.85, 5.05, -.45, .12, 'black', 'flrtb', **k); n = 6; e = (L-2*B)/n
     for i in range(n): fixed(w, B+i*e, B+(i+1)*e, .45 if i not in (2,) else .03, 2.55, -.3, 'black', (0, .1), 2); fixed(w, B+i*e, B+(i+1)*e, 2.55, 3.2, -.3, 'black', (0, .1), 2)
-    w.box(B, L-B, 0, .45, -.5, -.28, 'black', 'ft', **k)
+    w.box(B, L-B, 0, .45, -.5, -.28, 'black', 'ft', **k); w.sign('metro', L*.36, 4.05, .015, 3.6, .7); w.sign('glenny', L*.77, 4.05, .015, 1.9, .34)
     # side walls above the neighbours
     for x, u, h0 in ((X[4], 1, 13.), (X[3], -1, 13.8)):
         q = Wall(s, (x, 0 if u > 0 else 44, .25), (0, u, 0), 9); q.face(0, 44, h0-.6, H-.9, 0, 'cobrick', dens=.12); q.box(0, 44, H-.9, H-.7, -.3, .06, 'stucco', 'ft', **k)
@@ -130,6 +138,7 @@ def east200(s):
         lit = r.random() < .3
         for j in range(rows): fixed(w, gl+i*e+.09, gl+(i+1)*e-.09, C1+j*h, C1+(j+1)*h, -.1, 'black', (gl-1, C1+j*h-.3), lit=lit if j < 4 else None, fr=.04)
     for i in range(n+1): u = gl+i*e; w.box(max(gl, u-.11), min(gr, u+.11), C1, T, -.2, .22, 'dark', 'flr', **k)
+    w.sign('200', gr+4.91+2.75, T-1.75, .1, 3.7, 2.5)
     # canopy the whole width, glass entrance, brick below
     w.box(.2, L-.2, C0, C1, -.4, 1.35, 'steel', 'flrtb', dens=.1); [w.box(x-.015, x+.015, C0, C1, 1.35, 1.353, 'granite', 'f', dens=.3) for x in np.arange(2.2, L, 2.2)]; w.box(.2, L-.2, (C0+C1)/2-.3, (C0+C1)/2-.27, 1.35, 1.353, 'granite', 'f', dens=.3)
     for a, b in ((F, 7.6), (L-7.6, L-F)): w.box(a, b, 0, C0, -.6, .02, 'cbrick', 'flr', **k)
@@ -142,9 +151,9 @@ def east200(s):
 
 
 def mainblock(s):
-    market(s); kresge(s); tilefront(s); brownstone(s); east200(s)
-    q = Wall(s, (X[1], BD, 0), (0, -1, 0), 0); q.face(0, BD, 5.4, 14.1, 0, 'cobrick', dens=.25); s.quad([(X[1], 0, 13.9), (X[3], 0, 13.9), (X[3], BD, 13.9), (X[1], BD, 13.9)], 'roof', dens=.6); s.quad([(0, 0, 5.8), (X[1], 0, 5.8), (X[1], BD, 5.8), (0, BD, 5.8)], 'roof', dens=.6)
-    rear(s, (BL, BD), (X[4], BD), 14., 'cobrick', 3); rear(s, (X[4], BD), (X[1], BD), 14., 'crbrick', 4); rear(s, (X[1], BD), (0, BD), 5.9, 'cobrick', 5); Wall(s, (0, BD, 0), (0, -1, 0), 0).face(0, BD, -1.6, 5.9, 0, 'cobrick', dens=.3)
+    cleared(s); kresge(s); tilefront(s); brownstone(s); east200(s)
+    q = Wall(s, (X[1], BD, 0), (0, -1, 0), 0); q.face(0, BD, -1.6, 14.1, 0, 'cobrick', dens=.25); s.quad([(X[1], 0, 13.9), (X[3], 0, 13.9), (X[3], BD, 13.9), (X[1], BD, 13.9)], 'roof', dens=.6)
+    rear(s, (BL, BD), (X[4], BD), 14., 'cobrick', 3); rear(s, (X[4], BD), (X[1], BD), 14., 'crbrick', 4)
     skirt(s, [(0, 0), (BL, 0)], mat='granite')
 
 
@@ -206,7 +215,7 @@ def one_east(s):
         if L > 20:
             for i in (2, 3, 4, 8, 9, 10):                                # tall slot windows (estimated)
                 if (i+1)*e < L: fixed(w, i*e+.9, (i+1)*e-.9, .6, H1-1.0, .06, 'black', (i*e, .1), 2)
-    mansard_roof(s, P, 7.9); skirt(s, [(0, EW), (0, 0), (EL, 0)], mat='granite'); skirt(s, P+P[:1], mat='granite')
+    p, q = np.array(P[2]), np.array(P[3]); Wall(s, (*p, 0), (*(q-p), 0)).sign('oneeast', 8., 4.6, .02, 5.4, .5); mansard_roof(s, P, 7.9); skirt(s, [(0, EW), (0, 0), (EL, 0)], mat='granite'); skirt(s, P+P[:1], mat='granite')
 
 
 LOW = [(49.81, 14.74), (56.42, 9.27), (65.41, 22.1), (26.71, 50.37), (17.73, 39.22), (42.94, 19.98), (41.6, 18.21), (38.3, 18.2), (38.3, 13.9)]      # outline of the banking hall, OSM

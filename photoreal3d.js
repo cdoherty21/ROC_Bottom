@@ -1,26 +1,53 @@
-// Photographic landmark buildings: modelled facades with baked sky occlusion (tools/photoreal/gamepack.py).
-// Everything that depends on the hour or the weather comes from the game: sun, sky probe, night, haze.
-// Shapes are read from photographs and LiDAR; the rooms behind the glass are invented.
+// Photographic buildings: modelled facades with baked sky light (tools/photoreal/gamepack.py), streamed by location.
+//
+//   cells/<i>_<j>.json   what stands in one 1024 m square: ids, outlines for collision, mean colour. Loaded a square at a time, before its streets are built.
+//   block                the outline in the wall's mean colour: there at once, so the skyline never has a gap while a model loads.
+//   far.bin.gz           everything you can make out from down the street. Loaded within the view distance.
+//   near.bin.gz          sills, mouldings, sash bars. Loaded within REACH, dropped when you walk away.
+// Pictures (brick, stone ...) are shared by all buildings, counted, and freed when nothing on screen uses them.
+// Everything that depends on the hour or the weather comes from the game. Shapes are read from photographs and LiDAR; the rooms behind the glass are invented.
 import * as THREE from '/vendor/three.module.min.js';
 import {FX, FX_SKY} from '/facade_fx.js';
 import {NIGHT} from '/weather.js';
-const BASE = new URL('./photoreal/', import.meta.url).href, V = new URL(import.meta.url).search /* the web build's version */, state = new Map(); // osm id -> {key, meta, root, failed}
-const shared = {}; let low = false;
-const night = {get value() { return NIGHT.value; }};
-async function gunzip(url) { const r = await fetch(url); if (!r.ok) throw Error(url+' '+r.status); const b = new Uint8Array(await r.arrayBuffer()); return b[0] === 31 && b[1] === 139 ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b.buffer; }
-const texLoader = new THREE.TextureLoader();
-async function tex(name, srgb, repeat = true) { const t = await texLoader.loadAsync(BASE+name+V); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = low ? 2 : 8; return t; }
+import {loadSigns} from '/signs3d.js';
+const BASE = new URL('./photoreal/', import.meta.url).href, V = new URL(import.meta.url).search /* the web build's version */;
+const state = new Map(), entries = new Set(), cells = new Map(), shared = {}, night = {get value() { return NIGHT.value; }}; // state: osm id -> entry; one entry may stand on several outlines
+let gpu = '', index = null, low = false, scene = null, changed = () => {}, view = 500, active = null, white = null;
+const REACH = () => low ? 55 : 130;
 
-// surface: texture, size of one tile in metres, roughness, weathering
-const SURFACE = {brick: ['brick', 4.88, 3.2, .88, 1, [1.22, 1.20, 1.16]], orange: ['brick', 4.88, 3.2, .88, 1, [1.58, 1.27, .86]], stone: ['stone', 4.8, 3.2, .85, 1, [1.2, 1.2, 1.2]], pale: ['pale', 4.8, 3.3, .72, 1, [1.3, 1.29, 1.28]], buff: ['buff', 4.88, 3.2, .88, 1, [1.62, 1.60, 1.52]], copper: ['copper', 3, 3, .7, 0], dial: ['dial', 1, 1, .5, 0], flag: ['flag', 1, 1, .8, 0],
-  brown: ['pale', 4.8, 3.3, .92, .7, [.62, .40, .30]], lime: ['stone', 4.8, 3.2, .85, .45, [1.7, 1.72, 1.75]], flaked: ['flaked', 4.88, 3.25, .86, 1, [1.3, 1.28, 1.26]], osb: ['osb', 1.22, 1.22, .8, 0, [1.35, 1.35, 1.35]], rust: ['rust', 3, 3, .8, 0, [1.3, 1.3, 1.3]], rbrick: ['painted', 2.44, 1.625, .75, 1, 4.6], ...Object.fromEntries(['cbrick', 'ybrick', 'cobrick', 'crbrick'].map(k => [k, ['common', 2.44, 1.625, .88, 1, 4.6]]))};
-const OLD = new Set(['tan', 'terra', 'wood', 'stucco', 'wpaint', 'trim', 'teal', 'pink']), far = () => low ? 55 : 130; // weathered paint and stone; metres beyond which small parts are left out
-const ROUGH = {marble: .28, marblew: .4, cornice: .6, frame: .55, black: .5, steel: .4, bronze: .45, yellow: .4, terra: .82};
-const WALL_PARS = `uniform sampler2D prMacro; uniform vec2 prTile; uniform float prWeather;\n`;
+// ---- pictures
+const TILE = {brick: [4.88, 3.2], stone: [4.8, 3.2], pale: [4.8, 3.3], buff: [4.88, 3.2], copper: [3, 3], dial: [1, 1], flag: [1, 1], plain: [2.5, 2.5], flaked: [4.88, 3.25], osb: [1.22, 1.22], rust: [3, 3], painted: [2.44, 1.625], common: [2.44, 1.625]};
+const NORMAL = {painted: 'common', flaked: 'common', dial: null, flag: null}, SHRINK = {stone: 1024, pale: 1024, flaked: 1024}; // ordinary, painted and flaking brick share one set of joints; Low loads some pictures at half size
+const pictures = new Map(); // file -> {use, promise, tex, idle}
+async function picture(file, srgb, width = 0) {
+  let p = pictures.get(file);
+  if (!p) { p = {use: 0, idle: 0}; pictures.set(file, p); p.promise = (async () => {
+    if (gpu && (srgb || low) && !/macro|detail/.test(file)) try { // packed for the graphics card in the worker: an eighth of the memory
+      const d = await unpack('picture', BASE+'tex/'+file+V, width, gpu), t = new THREE.CompressedTexture(d.mips, d.width, d.height, gpu === 's3tc' ? THREE.RGB_S3TC_DXT1_Format : THREE.RGB_ETC2_Format); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = low ? 4 : 16; t.userData.bytes = d.mips.reduce((s, m) => s+m.data.length, 0); t.needsUpdate = true; p.tex = t; return t;
+    } catch (e) { gpu = ''; console.info('Pictures are used unpacked', e.message); }
+    const r = await fetch(BASE+'tex/'+file+V); if (!r.ok) throw Error(file+' '+r.status); const blob = await r.blob(), opt = {imageOrientation: 'flipY', colorSpaceConversion: 'none', premultiplyAlpha: 'none'};
+    let bmp = await createImageBitmap(blob, opt); if (width && bmp.width > width) { const h = Math.round(bmp.height*width/bmp.width); bmp.close(); bmp = await createImageBitmap(blob, {...opt, resizeWidth: width, resizeHeight: h, resizeQuality: 'high'}); }
+    const t = new THREE.Texture(bmp); t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = low ? 4 : 16; t.needsUpdate = true; t.userData.bytes = bmp.width*bmp.height*4*1.33; p.tex = t; return t; })().catch(e => { pictures.delete(file); throw e; }); }
+  return p.promise;
+}
+const filesOf = name => { const n = name in NORMAL ? NORMAL[name] : name; return [[name+'_c.webp', true, low ? SHRINK[name] : 0], ...(n ? [[n+'_n.jpg', false, 0]] : [])]; };
+const count = (names, by) => { for (const n of names) for (const [f] of filesOf(n)) { const p = pictures.get(f); if (p) { p.use += by; p.idle = performance.now(); } } };
+
+// ---- walls: one material per picture and building; paint colour, roughness, weathering and metal travel with each vertex
+const WALL_V = `attribute vec4 paint; varying vec3 prTint, prKind;\n`, WALL_V2 = `#include <begin_vertex>
+  prTint = paint.rgb * paint.rgb * 2.6; { float a = floor(paint.a * 255. + .5), metal = step(127.5, a); a -= metal * 128.; float w = floor(a / 32.); prKind = vec3((a - w * 32.) / 31., w < .5 ? 0. : w < 1.5 ? .45 : w < 2.5 ? .7 : 1., metal * .45); }`;
+const WALL_PARS = `uniform sampler2D prMacro, prDetail; uniform vec2 prTile; uniform float prBounce, prNight, prBias; varying vec3 prTint, prKind; vec3 prGrain; float prClose;\n`;
 const WALL = `
-#include <map_fragment>
-{ vec2 m = vMapUv * prTile; float sky = texture2D(aoMap, vAoMapUv).r; vec3 a = texture2D(prMacro, m * .043).rgb, b = texture2D(prMacro, m * .0113 + .37).rgb;
-  diffuseColor.rgb *= .80 + .26 * a.r + .14 * b.r;
+{ vec4 texel = texture2D(map, vMapUv, prBias); 
+#ifdef PR_PLAIN
+  float prSmooth = prKind.y < .1 && prKind.x < .62 ? .85 : 0.; texel.rgb = mix(texel.rgb, vec3(.227), prSmooth);
+#else
+  const float prSmooth = 0.;
+#endif
+  diffuseColor.rgb *= texel.rgb * prTint; vec2 m = vMapUv * prTile; float sky = texture2D(aoMap, vAoMapUv).r, prWeather = prKind.y; vec3 a = texture2D(prMacro, m * .043).rgb, b = texture2D(prMacro, m * .0113 + .37).rgb;
+  // fine grain up close: sand, pinholes, tool marks. Two scales, so no wall goes soft when you walk up to it.
+  prClose = 1. - smoothstep(3., 22., length(vViewPosition)); prGrain = prClose > .001 ? mix(texture2D(prDetail, m * .55).rgb, texture2D(prDetail, m * 2.4).rgb, .62) - .5 : vec3(0.); diffuseColor.rgb *= 1. + prGrain.r * .62 * prClose;
+  diffuseColor.rgb *= mix(.80 + .26 * a.r + .14 * b.r, 1., prSmooth); prGrain *= 1. - .7 * prSmooth;
   if (prWeather > .1) { // soot where the sky cannot reach, rain streaks, and the paler and darker patches of an old wall
     float streak = texture2D(prMacro, vec2(m.x * .16, m.y * .012)).g, soot = 1. - smoothstep(.20, .80, sky);
     diffuseColor.rgb *= mix(1., .50 + .30 * streak, soot * .8 * prWeather); diffuseColor.rgb *= 1. - .16 * smoothstep(.55, .85, streak);
@@ -32,12 +59,16 @@ const BOUNCE = `
   reflectedLight.indirectDiffuse *= 1. + prBounce * (1. - prNight) * mix(1., .25, sunny) * vec3(1.0, .93, .82); }`; // sunlit pavement and the buildings opposite light the shaded side; the game's sky probe does not know about them
 const SHADE = `
 { float open = texture2D(aoMap, vAoMapUv).r; reflectedLight.directDiffuse *= smoothstep(.12, .50, open); reflectedLight.directSpecular *= smoothstep(.12, .50, open); }`; // Low has no sun shadows: deep corners still go dark
-function wallMaterial(kind, tint, ao) {
-  const s = SURFACE[kind] || ['plain', 2.5, 2.5, ROUGH[kind] ?? .8, OLD.has(kind) ? 1 : 0], [name, w, h, roughness, weather, mul] = s, map = shared[name], c = Array.isArray(mul) ? mul : mul ? tint.map(v => v*mul) : (SURFACE[kind] ? [1, 1, 1] : tint.map(v => v*4.4));
-  const m = new THREE.MeshStandardMaterial({map: map[0], normalMap: low && name === 'plain' ? null : map[1], aoMap: ao, roughness, metalness: kind === 'steel' ? .5 : kind === 'bronze' ? .35 : 0, side: kind === 'flag' ? THREE.DoubleSide : THREE.FrontSide}); m.color.setRGB(...c); m.userData.clean = true;
-  if (map[1]) m.normalScale.setScalar(name === 'plain' ? .5 : 1);
-  m.onBeforeCompile = p => { p.uniforms.prMacro = {value: shared.macro}; p.uniforms.prTile = {value: new THREE.Vector2(w, h)}; p.uniforms.prWeather = {value: weather}; p.fragmentShader = WALL_PARS+p.fragmentShader.replace('#include <map_fragment>', WALL); p.uniforms.prBounce = {value: 2.3}; p.uniforms.prNight = night; p.fragmentShader = 'uniform float prBounce, prNight;\n'+p.fragmentShader.replace('#include <aomap_fragment>', BOUNCE+(low ? SHADE : '')); };
-  m.customProgramCacheKey = () => 'roc-photoreal-4'+low; return m;
+function wallMaterial(name, ao) {
+  const [c, n] = filesOf(name).map(([f]) => pictures.get(f).tex), flaked = name === 'flaked';
+  const m = new THREE.MeshStandardMaterial({map: c, normalMap: n || null, aoMap: ao, roughness: 1, metalness: 1, side: name === 'flag' ? THREE.DoubleSide : THREE.FrontSide}); m.userData.clean = true; m.normalScale.setScalar(name === 'plain' ? .5 : 1);
+  if (name === 'plain') m.defines.PR_PLAIN = 1;
+  m.onBeforeCompile = p => {
+    p.uniforms.prMacro = {value: shared.macro}; p.uniforms.prDetail = {value: shared.detail}; p.uniforms.prTile = {value: new THREE.Vector2(...TILE[name])}; p.uniforms.prBounce = {value: 2.3}; p.uniforms.prNight = night; p.uniforms.prBias = {value: low ? -.5 : -.75};
+    p.vertexShader = WALL_V+p.vertexShader.replace('#include <begin_vertex>', WALL_V2+(flaked ? '\nvNormalMapUv *= 2.;' : ''));
+    p.fragmentShader = WALL_PARS+p.fragmentShader.replace('#include <map_fragment>', WALL).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(prKind.x - prGrain.r * .3 * prClose, .05, 1.);').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = prKind.z;')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n#ifdef USE_NORMALMAP_TANGENTSPACE\nnormal = normalize(normal + tbn * vec3(prGrain.gb * .95 * prClose, 0.));\n#endif').replace('#include <aomap_fragment>', BOUNCE+(low ? SHADE : '')); };
+  m.customProgramCacheKey = () => 'roc-photoreal-5'+low+flaked; return m;
 }
 const GLASS = `
 #include <emissivemap_fragment>
@@ -61,36 +92,88 @@ function glassMaterial(ao, dark) {
     p.fragmentShader = 'varying vec3 prP, prN; varying vec4 prX; varying vec2 prUv; uniform float prNight, prLived; float prH(float n) { return fract(sin(n * 127.1) * 43758.5453); }\n'+FX_SKY+p.fragmentShader.replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = vec3(0.);').replace('#include <emissivemap_fragment>', GLASS); };
   m.customProgramCacheKey = () => 'roc-photoreal-glass-2'; return m;
 }
-// Surfaces are fetched when the first building needs them. Ordinary, painted and flaking brick share one set of joints.
-const NORMAL = {painted: 'common', flaked: 'common', dial: null, flag: null}, loads = new Map();
-function surface(name) {
-  if (!loads.has(name)) loads.set(name, (async () => {
-    if (name === 'macro') { shared.macro = await tex('tex/macro.png', false); return; }
-    const n = name in NORMAL ? NORMAL[name] : name; let nor = n ? await (n === name ? tex(`tex/${n}_n.jpg`, false) : surface(n).then(() => shared[n][1])) : null;
-    if (name === 'flaked') { nor = nor.clone(); nor.repeat.set(2, 2); nor.needsUpdate = true; }
-    shared[name] = [await tex(`tex/${name}_c.jpg`, true), nor]; })());
-  return loads.get(name);
+
+// ---- files, unpacked in a worker
+let worker = null, plain = null, calls = 0; const waiting = new Map();
+function start() { if (worker !== null) return; try { worker = new Worker(new URL('./photoreal_decode.js', import.meta.url).href+V, {type: 'module'}); worker.onmessage = ({data: {n, r, error}}) => { const w = waiting.get(n); waiting.delete(n); if (w) error ? w.no(Error(error)) : w.ok(r); }; worker.onerror = e => { e.preventDefault?.(); worker = false; for (const w of waiting.values()) w.redo(); waiting.clear(); }; } catch { worker = false; } }
+async function unpack(kind, ...args) {
+  start(); const here = async () => { plain ||= import('/photoreal_decode.js'); return (await plain)[{part: 'loadPart', shade: 'loadShade', picture: 'loadPicture'}[kind]](...args); };
+  return worker ? new Promise((ok, no) => { const n = ++calls; waiting.set(n, {ok, no, redo: () => here().then(ok, no)}); worker.postMessage({n, kind, args}); }) : here();
 }
-async function loadOne(entry) {
-  const meta = entry.meta, dir = entry.key+'/', names = new Set(['macro', ...meta.groups.filter(g => g.mat !== 'glass').map(g => SURFACE[g.mat]?.[0] || 'plain')]), [buf, ao] = await Promise.all([gunzip(BASE+dir+'mesh.bin.gz'+V), tex(dir+'ao.png', false, false), ...[...names].map(surface)]); ao.flipY = false; ao.generateMipmaps = false; ao.minFilter = THREE.LinearFilter; ao.channel = 1; ao.needsUpdate = true;
-  const n = meta.quads*4, f = new Float32Array(buf), b = new Uint8Array(buf), pos = new Float32Array(n*3), uv = new Float32Array(n*2), nor = new Int8Array(n*4), luv = new Uint16Array(n*2), ex = new Uint8Array(n*4), u16 = new Uint16Array(buf);
-  for (let i = 0; i < n; i++) { const w = i*8, o = i*32; pos[i*3] = f[w]; pos[i*3+1] = f[w+1]; pos[i*3+2] = f[w+2]; uv[i*2] = f[w+3]; uv[i*2+1] = f[w+4]; for (let k = 0; k < 4; k++) { nor[i*4+k] = b[o+20+k]; ex[i*4+k] = b[o+28+k]; } luv[i*2] = u16[i*16+12]; luv[i*2+1] = u16[i*16+13]; }
-  const root = new THREE.Group(), at = {normal: new THREE.BufferAttribute(nor, 4, true), uv1: new THREE.BufferAttribute(luv, 2, true), extra: new THREE.BufferAttribute(ex, 4)}, position = new THREE.BufferAttribute(pos, 3);
-  const ring = meta.solids.flatMap(q => q.ring), mid = k => (Math.min(...ring.map(p => p[k]))+Math.max(...ring.map(p => p[k])))/2, centre = new THREE.Vector3(mid(0), meta.base+Math.max(...meta.solids.map(q => q.top))/2, -mid(1)), reach = Math.max(...ring.map(p => Math.hypot(p[0]-mid(0), p[1]-mid(1))));
-  for (const g of meta.groups) {
-    const s = SURFACE[g.mat], glass = g.mat === 'glass', tile = s ? [s[1], s[2]] : [2.5, 2.5], geo = new THREE.BufferGeometry(), a = g.start*4, c = g.count*4, own = uv.slice(a*2, (a+c)*2); if (!glass) for (let i = 0; i < own.length; i += 2) { own[i] /= tile[0]; own[i+1] /= tile[1]; }
-    geo.setAttribute('position', new THREE.BufferAttribute(pos.slice(a*3, (a+c)*3), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor.slice(a*4, (a+c)*4), 4, true)); geo.setAttribute('uv', new THREE.BufferAttribute(own, 2)); geo.setAttribute('uv1', new THREE.BufferAttribute(luv.slice(a*2, (a+c)*2), 2, true)); if (glass) geo.setAttribute('extra', new THREE.BufferAttribute(ex.slice(a*4, (a+c)*4), 4));
-    const ix = new (c > 65535 ? Uint32Array : Uint16Array)(g.count*6); for (let i = 0; i < g.count; i++) { const k = i*4; ix.set([k, k+1, k+2, k, k+2, k+3], i*6); } geo.setIndex(new THREE.BufferAttribute(ix, 1));
-    const o = new THREE.Mesh(geo, glass ? glassMaterial(ao, meta.dark) : wallMaterial(g.mat, meta.tint[g.mat] || [.5, .5, .5], ao)); o.name = g.mat; o.castShadow = !low && !glass; o.receiveShadow = true; o.matrixAutoUpdate = false; root.add(o);
-    if (g.far < g.count) { o.onBeforeRender = (r, s, cam) => geo.setDrawRange(0, 6*(cam.position.distanceTo(centre) > far()+reach ? g.far : g.count)); o.onBeforeShadow = () => geo.setDrawRange(0, 6*g.far); }
+const url = (e, f) => `${BASE}${e.key}/${f}?v=${e.meta.v}`;
+
+// ---- geometry: every quad in the city uses the same index list
+let quads = null; const indexFor = n => { if (!quads || quads.count < n*6) { const N = Math.max(n, 16384, quads ? quads.count/3 : 0) | 0, a = new Uint32Array(N*6); for (let i = 0; i < N; i++) { const k = i*4, o = i*6; a[o] = k; a[o+1] = k+1; a[o+2] = k+2; a[o+3] = k; a[o+4] = k+2; a[o+5] = k+3; } quads = new THREE.BufferAttribute(a, 1); } return quads; };
+function meshes(e, part, d) {
+  const g = new THREE.Group(); g.name = part; let at = 0; d.bytes = 0;
+  for (const [name, n] of e.meta[part].groups) {
+    const geo = new THREE.BufferGeometry(), a = at*4, b = (at+n)*4, cut = (v, k) => { const c = v.slice(a*k, b*k); d.bytes += c.byteLength; return c; }; at += n;
+    geo.setAttribute('position', new THREE.BufferAttribute(cut(d.position, 3), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(cut(d.normal, 4), 4, true)); geo.setAttribute('uv', new THREE.BufferAttribute(cut(d.uv, 2), 2)); geo.setAttribute('uv1', new THREE.BufferAttribute(cut(d.uv1, 2), 2, true));
+    geo.setAttribute(name === 'glass' ? 'extra' : 'paint', new THREE.BufferAttribute(cut(d.extra, 4), 4, name !== 'glass')); geo.setIndex(indexFor(n)); geo.setDrawRange(0, n*6); geo.computeBoundingSphere();
+    for (const at of Object.values(geo.attributes)) at.onUpload(function () { if (this !== geo.attributes.position) this.array = null; }); // the graphics card has it now
+    const o = new THREE.Mesh(geo, e.materials[name] ||= name === 'glass' ? glassMaterial(e.ao, e.meta.dark) : wallMaterial(name, e.ao)); o.name = name; o.castShadow = !low && name !== 'glass' && part === 'far'; o.receiveShadow = true; o.matrixAutoUpdate = false; g.add(o);
   }
-  root.position.set(meta.origin[0], meta.base, -meta.origin[1]); root.rotation.y = meta.deg*Math.PI/180; root.name = 'photoreal '+meta.name; entry.root = root;
+  return g;
 }
-// Reads the small index first (so chunks know which buildings to leave out), then streams the models in.
-export async function initPhotoreal(scene, {low: l = false, changed = () => {}} = {}) {
-  low = l; let index; try { const r = await fetch(BASE+'index.json'+V); if (!r.ok) return; index = await r.json(); } catch { return; }
-  await Promise.all(index.map(async e => { try { state.set(e.id, {key: e.key, meta: await (await fetch(BASE+e.key+'/meta.json'+V)).json(), root: null, failed: false}); for (const o of state.get(e.id).meta.also || []) state.set(o, state.get(e.id)); /* one model can replace several outlines */ } catch { /* the ordinary building stays */ } }));
-  (async () => { for (const e of new Set(state.values())) { try { await loadOne(e); scene.add(e.root); } catch (err) { console.warn('Photographic building unavailable', e.key, err); e.failed = true; } changed(e); } })();
+function drop(e, part) { const g = e[part]; if (!g) return; e[part] = null; e.body.remove(g); for (const o of g.children) { o.geometry.index = null; o.geometry.dispose(); } e.bytes[part] = 0; }
+function release(e) { drop(e, 'near'); drop(e, 'far'); e.signs?.dispose(); if (e.signs) { e.body.remove(e.signs.root); e.signs = null; } for (const m of Object.values(e.materials)) m.dispose(); e.materials = {}; e.ao?.dispose(); e.ao = null; count(e.names, -1); e.level = 0; e.block.visible = true; }
+const wait = () => new Promise(r => setTimeout(r));
+async function loadFar(e) {
+  const names = e.names, need = names.flatMap(filesOf); shared.ready ||= Promise.all([picture('macro.webp', false), picture('detail.webp', false)]).then(([a, b]) => { shared.macro = a; shared.detail = b; pictures.get('macro.webp').use = pictures.get('detail.webp').use = 1; });
+  const [d, ao] = await Promise.all([unpack('part', url(e, 'far.bin.gz'), e.meta.far.quads, e.meta.atlas), unpack('shade', url(e, 'ao.webp')), shared.ready, ...need.map(f => picture(...f))]);
+  if (e.gone) return; const t = new THREE.DataTexture(ao.data, ao.width, ao.height, THREE.RedFormat); t.unpackAlignment = 1; t.minFilter = t.magFilter = THREE.LinearFilter; t.channel = 1; t.needsUpdate = true; e.ao = t; e.bytes.ao = ao.data.length; count(names, 1);
+  await wait(); e.far = meshes(e, 'far', d); e.bytes.far = d.bytes; e.body.add(e.far); e.block.visible = false; e.level = 1;
+  loadSigns(e, {low, BASE, V}).then(s => { if (s && e.level) { e.signs = s; e.body.add(s.root); } else s?.dispose(); }).catch(err => console.warn('Signs unavailable', e.key, err));
 }
-export const photoreal = id => { const e = state.get(id); return e && !e.failed ? e : null; };
+async function loadNear(e) { const d = await unpack('part', url(e, 'near.bin.gz'), e.meta.near.quads, e.meta.atlas); if (e.level < 1) return; await wait(); e.near = meshes(e, 'near', d); e.bytes.near = d.bytes; e.body.add(e.near); e.level = 2; }
+
+// ---- what stands where
+function blockOf(meta) {                                          // plain prisms from the collision outlines
+  const P = [], N = [], C = []; const push = (a, b, c, n) => { P.push(...a, ...b, ...c); N.push(...n, ...n, ...n); C.push(...meta.tone, ...meta.tone, ...meta.tone); };
+  for (const {top, ring} of meta.solids) {
+    const r = ring.slice(0, -1), area = r.reduce((s, p, i) => { const q = r[(i+1)%r.length]; return s+p[0]*q[1]-q[0]*p[1]; }, 0), o = area > 0 ? r : r.slice().reverse(), z0 = meta.base-1.5, z1 = meta.base+top;
+    o.forEach((p, i) => { const q = o[(i+1)%o.length], L = Math.hypot(q[0]-p[0], q[1]-p[1]) || 1, n = [(q[1]-p[1])/L, 0, (q[0]-p[0])/L], A = [p[0], z0, -p[1]], B = [q[0], z0, -q[1]], D = [q[0], z1, -q[1]], E = [p[0], z1, -p[1]]; push(A, B, D, n); push(A, D, E, n); });
+    for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(o.map(p => new THREE.Vector2(...p)), [])) push([o[a][0], z1, -o[a][1]], [o[b][0], z1, -o[b][1]], [o[c][0], z1, -o[c][1]], [0, 1, 0]);
+  }
+  const g = new THREE.BufferGeometry(); for (const [k, v] of [['position', P], ['normal', N], ['color', C]]) g.setAttribute(k, new THREE.Float32BufferAttribute(v, 3)); white ||= new THREE.MeshStandardMaterial({vertexColors: true, roughness: .9, side: THREE.DoubleSide});
+  const o = new THREE.Mesh(g, white); o.name = 'block'; o.castShadow = !low; o.receiveShadow = true; return o;
+}
+function register(meta) {
+  if (state.has(meta.id)) return; const xs = meta.solids.flatMap(s => s.ring.map(p => p[0])), ys = meta.solids.flatMap(s => s.ring.map(p => p[1])), x = (Math.min(...xs)+Math.max(...xs))/2, y = (Math.min(...ys)+Math.max(...ys))/2;
+  const e = {key: meta.key, meta, x, y, r: Math.max(...xs.map((v, i) => Math.hypot(v-x, ys[i]-y))), names: [...new Set([...meta.far.groups, ...meta.near.groups].map(g => g[0]))].filter(n => n !== 'glass'), level: 0, busy: false, fails: 0, materials: {}, bytes: {}, root: new THREE.Group(), body: new THREE.Group(), block: blockOf(meta)};
+  e.body.position.set(meta.origin[0], meta.base, -meta.origin[1]); e.body.rotation.y = meta.deg*Math.PI/180; e.root.name = 'photoreal '+meta.name; e.root.add(e.block, e.body); e.root.visible = false; scene.add(e.root); entries.add(e); for (const id of [meta.id, ...meta.also]) state.set(id, e); changed(e);
+}
+function cell(k) { if (!index?.has(k)) return null; if (!cells.has(k)) cells.set(k, (async () => { const r = await fetch(`${BASE}cells/${k}.json${V}`); if (!r.ok) throw Error('Buildings of '+k+' unavailable'); (await r.json()).forEach(register); })().catch(e => { console.warn(e.message); cells.delete(k); })); return cells.get(k); }
+// Streets call this before they build a square of map, so they know which buildings to leave out.
+export async function photorealAround(x, y, reach = 200) { if (!index) return; const C = index.cell, all = []; for (let i = Math.floor((x-reach)/C); i <= Math.floor((x+reach)/C); i++) for (let j = Math.floor((y-reach)/C); j <= Math.floor((y+reach)/C); j++) all.push(cell(i+'_'+j)); await Promise.all(all); }
+// A packed picture that this device draws wrongly would turn walls black. Ask it to draw a small one first and compare.
+async function trusted(format) {
+  try { const D = await (plain ||= import('/photoreal_decode.js')), n = 16, px = new Uint8ClampedArray(n*n*4); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) px.set([x*16, y*16, 255-x*8, 255], (y*n+x)*4);
+    const c = Object.assign(document.createElement('canvas'), {width: n, height: n}), g = c.getContext('webgl2'), e = g.getExtension(format === 'etc' ? 'WEBGL_compressed_texture_etc' : 'WEBGL_compressed_texture_s3tc'), f = format === 'etc' ? e.COMPRESSED_RGB8_ETC2 : e.COMPRESSED_RGB_S3TC_DXT1_EXT; g.bindTexture(g.TEXTURE_2D, g.createTexture()); g.compressedTexImage2D(g.TEXTURE_2D, 0, f, n, n, 0, D.packPicture(px, n, n, format)[0].data); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.NEAREST);
+    const p = g.createProgram(); for (const [k, t] of [[g.VERTEX_SHADER, '#version 300 es\nvoid main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1.; gl_Position = vec4(p, 0., 1.); }'], [g.FRAGMENT_SHADER, '#version 300 es\nprecision highp float; uniform sampler2D t; out vec4 o; void main() { o = texelFetch(t, ivec2(gl_FragCoord.xy), 0); }']]) { const q = g.createShader(k); g.shaderSource(q, t); g.compileShader(q); g.attachShader(p, q); }
+    g.linkProgram(p); g.useProgram(p); g.viewport(0, 0, n, n); g.drawArrays(g.TRIANGLES, 0, 3); const r = new Uint8Array(n*n*4); g.readPixels(0, 0, n, n, g.RGBA, g.UNSIGNED_BYTE, r); let d = 0; for (let i = 0; i < r.length; i++) d += Math.abs(r[i]-px[i]); const good = g.getError() === 0 && d/r.length < 14; g.getExtension('WEBGL_lose_context')?.loseContext(); return good; } catch { return false; }
+}
+export async function initPhotoreal(s, {low: l = false, changed: c = () => {}, viewDistance = 500, at = null, extensions = null} = {}) {
+  gpu = extensions?.has('WEBGL_compressed_texture_s3tc_srgb') && extensions.has('WEBGL_compressed_texture_s3tc') ? 's3tc' : extensions?.has('WEBGL_compressed_texture_etc') ? 'etc' : ''; if (new URLSearchParams(location.search).has('pack')) gpu = new URLSearchParams(location.search).get('pack'); if (gpu && !await trusted(gpu)) { console.info('Packed pictures not trusted here:', gpu); gpu = ''; } scene = s; low = l; changed = c; view = viewDistance; try { const r = await fetch(BASE+'index.json'+V), d = r.ok ? await r.json() : null; if (d?.format !== 2) return; index = new Set(d.cells); index.cell = d.cell; } catch { return; }
+  if (at) await photorealAround(at[0], at[1], view);
+}
+// Which outlines the loaded streets contain: only those buildings are drawn.
+export function photorealActive(ids) { active = ids; for (const e of entries) e.root.visible = ids.has(e.meta.id); }
+
+let last = 0, running = 0;
+export function tickPhotoreal(camera) {
+  const now = performance.now(); if (!index || now-last < 200) return; last = now; const x = camera.position.x, y = -camera.position.z, up = camera.position.y, near = REACH(), jobs = [];
+  for (const e of entries) {
+    const d = Math.max(0, Math.hypot(e.x-x, e.y-y)-e.r, up-e.meta.base-Math.max(...e.meta.solids.map(s => s.top))); e.d = d; if (e.busy) continue;
+    const on = e.root.visible;
+    if (e.level && (d > view+240 || !on && d > view*.5)) { release(e); continue; }
+    if (e.level === 2 && d > near*1.4+25) { drop(e, 'near'); e.level = 1; }
+    if (on && e.level === 0 && d < view+60 && e.fails < 3) jobs.push([d, e, loadFar]); else if (e.level === 1 && d < near && e.fails < 3) jobs.push([d*.5, e, loadNear]);
+  }
+  jobs.sort((a, b) => a[0]-b[0]);
+  for (const [, e, job] of jobs) { if (running >= 2) break; running++; e.busy = true; job(e).then(() => changed(e), err => { console.warn('Photographic building', e.key, err.message); e.fails++; }).finally(() => { e.busy = false; running--; last = 0; }); }
+  for (const [f, p] of pictures) if (p.tex && p.use <= 0 && now-p.idle > 45000) { p.tex.dispose(); if (!p.tex.isCompressedTexture) p.tex.image?.close?.(); pictures.delete(f); }
+}
+export const photoreal = id => state.get(id) || null;
 export const photorealModels = () => [...state.entries()];
+export function photorealStats() { const o = {known: entries.size, block: 0, far: 0, near: 0, geometryMB: 0, shadeMB: 0, pictureMB: 0, pictures: 0, loading: running}; for (const e of entries) { if (e.root.visible) o[['block', 'far', 'near'][e.level]]++; o.geometryMB += ((e.bytes.far || 0)+(e.bytes.near || 0))/1e6; o.shadeMB += e.level ? (e.bytes.ao || 0)/1e6 : 0; } for (const p of pictures.values()) if (p.tex) { o.pictures++; o.pictureMB += p.tex.userData.bytes/1e6; } for (const k of ['geometryMB', 'shadeMB', 'pictureMB']) o[k] = +o[k].toFixed(1); return o; }

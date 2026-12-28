@@ -1,11 +1,11 @@
-"""Photographic buildings for the game: python3 tools/photoreal/gamepack.py [sibley granite] [quick] [tex]
+"""Photographic buildings for the game: python3 tools/photoreal/gamepack.py [sibley granite] [quick] [tex] [cells]
 
-Writes photoreal/<name>/ (mesh.bin.gz, ao.png, meta.json) and photoreal/tex/. The bake is neutral: a white sky and no sun, with the
+Writes photoreal/<name>/ (far.bin.gz, near.bin.gz, ao.webp, meta.json) and photoreal/tex/. Unchanged buildings are skipped. The bake is neutral: a white sky and no sun, with the
 real neighbours standing around, so photoreal3d.js can light the building at any hour and in any weather.
 Needs the real map for the neighbours (node tools/cloud.mjs map)."""
-import gzip, json, math, subprocess, sys, cv2, numpy as np
+import gzip, hashlib, json, math, subprocess, sys, cv2, numpy as np
 from pathlib import Path
-import scene as sc, pack, granite, downtown as dt, mainblock as mb
+import scene as sc, pack, granite, downtown as dt, mainblock as mb, midtown as mt
 HERE = Path(__file__).resolve().parent; ROOT = HERE.parents[1]; OUT = ROOT/'photoreal'; TMP = Path('/tmp/pr/game'); TMP.mkdir(parents=True, exist_ok=True); MAP = ROOT/'.cloud/map'
 QUICK = 'quick' in sys.argv
 ang = lambda a, b: math.degrees(math.atan2(b[1]-a[1], b[0]-a[0]))
@@ -14,18 +14,20 @@ SITES = {
                    solids=[(24.1, [(0, 0), (95.7, 0), (132, 46.6), (106.1, 112.2), (88.4, 105), (88, 94.8), (56.9, 93.7), (55.6, 103.1), (-3, 101.2), (-1.4, 62.9)]), (50.3, sc.TALL), (45., [(34.7, .65), (42.7, .65), (42.7, 8.65), (34.7, 8.65)])]),
     'granite': dict(id='osm-way-230270675', name='Granite Building', origin=(-1028.013, 447.665), deg=ang((-1028.013, 447.665), (-1001.629, 454.958)), base=8.42, build=granite.granite, seed=1893,
                     solids=[(49.1, [(0, 0), (granite.LM, 0), (granite.LM, granite.LS), (0, granite.LS)])]),
-    'clinton': dict(id='osm-way-290747647', name='Main and Clinton corner row', origin=(-867.238, 494.66), deg=ang((-867.238, 494.66), (-845.77, 500.906)), base=11.15, build=dt.clinton_row, seed=1871, dark=True,
+    'clinton': dict(id='osm-way-290747647', name="Harper's Corner", origin=(-867.238, 494.66), deg=ang((-867.238, 494.66), (-845.77, 500.906)), base=11.15, build=dt.harpers, seed=1871,
                     solids=[(8.6, [(0, 0), (dt.RL, 0), (dt.RL, dt.RD), (0, dt.RD)]), (13.7, [(0, 0), (dt.RL-2.06, 0), (dt.RL, 2.06), (dt.RL, 14.2), (0, 14.2)])]),
     'alliance': dict(id='osm-way-108356291', name='Alliance Building', origin=(-895.79, 457.208), deg=ang((-895.79, 457.208), (-916.767, 451.602)), base=10.19, build=dt.alliance, seed=1926,
                      solids=[(23.8, [(0, 0), (dt.AL, 0), (dt.AL, dt.AD), (0, dt.AD)]), (57., [(0, 0), (11.4, 0), (11.4, dt.AD), (0, dt.AD)])]+[(57., [(11.4, a), (dt.AL, a), (dt.AL, b), (11.4, b)]) for a, b in ((0, 14.2), (26.5, 41.), (52.5, dt.AD))]),
     'national': dict(id='osm-way-508444507', name='National Company Building', origin=(-928.433, 449.653), deg=ang((-928.433, 449.653), (-948.164, 444.087)), base=9.66, build=dt.national, seed=1924, solids=[(25.6, [(0, 0), (dt.NL, 0), (dt.NL, dt.ND), (0, dt.ND)])]),
     'main155': dict(id='osm-way-608019952', name='155 East Main Street', origin=(-948.164, 444.087), deg=ang((-948.164, 444.087), (-961.769, 440.253)), base=9.4, build=dt.main155, seed=1925, solids=[(13., [(0, 0), (14.1, 0), (14.1, 46.), (0, 46.)])]),
     'mainblock': dict(id='osm-way-655507285', also=['osm-way-655507287', 'osm-way-290747645'], name='East Main Street, Stone to Clinton', origin=(-932.325, 474.176), deg=ang((-932.325, 474.176), (-867.238, 494.66)), base=9.96, build=mb.mainblock, seed=1955,
-                      solids=[(14.2, [(5.7, 0), (mb.BL, 0), (mb.BL, mb.BD), (5.7, mb.BD)]), (5.8, [(0, 0), (5.7, 0), (5.7, mb.BD), (0, mb.BD)]), (22.4, [(23.6, 0), (32.9, 0), (32.9, 44), (23.6, 44)])]),
+                      solids=[(14.2, [(5.7, 0), (mb.BL, 0), (mb.BL, mb.BD), (5.7, mb.BD)]), (2.05, [(0, 0), (5.7, 0), (5.7, .6), (0, .6)]), (22.4, [(23.6, 0), (32.9, 0), (32.9, 44), (23.6, 44)])]),
     'oneeast': dict(id='osm-way-608182368', name='One East Avenue', origin=(-679.089, 513.115), deg=ang((-679.089, 513.115), (-668.652, 477.662)), base=12.41, build=mb.one_east, seed=1963,
                     solids=[(44., [(0, 0), (mb.EL, 0), (mb.EL, mb.EW), (0, mb.EW)]), (54., [(mb.EL, 1.87), (51.16, 1.87), (51.16, 12.13), (mb.EL, 12.13)]), (8., mb.LOW)]),
+    'main245': dict(id='osm-way-530960616', name='245 East Main Street', origin=mt.DC[0], deg=ang(mt.DC[0], mt.DC[1]), base=11.45, build=mt.main245, seed=2016, solids=[(15.6, mt.DO)]),
+    'seneca': dict(id='osm-way-293094659', name='Seneca Building', origin=mt.SB[0], deg=ang(mt.SB[0], mt.SB[1]), base=11.57, build=mt.seneca, seed=2013, solids=[(14.6, mt.SO), (20., [(12, 14), (44, 14), (44, 41), (12, 41)])]),
 }
-CLAY = ('cbrick', 'ybrick', 'cobrick', 'crbrick')
+CLAY = ('cbrick', 'ybrick', 'cobrick', 'crbrick', 'pbrick', 'tbrick', 'mbrick', 'obrick')
 
 def surroundings(site, reach=70):
     """Neighbour prisms from the map, in the building's own frame."""
@@ -52,17 +54,30 @@ def surroundings(site, reach=70):
     print(n, 'neighbours'); return s
 
 def textures():
+    """Colour pictures are WebP at full size (Low shrinks them while loading); joints and relief stay 4:4:4 JPEG, because WebP blurs their colour channels."""
     import textures as tx
-    T = OUT/'tex'; tmp = TMP/'tex'; tmp.mkdir(exist_ok=True); T.mkdir(parents=True, exist_ok=True)
-    tx.brick(tmp, 'brick', [('a07c60', 5), ('937054', 4), ('ae8b6d', 3.5), ('85634a', 2.2), ('b99a7a', 1.5), ('775845', .7), ('a98164', 3)]); tx.stone(tmp); tx.pale(tmp); tx.buff(tmp); tx.copper(tmp); tx.plain(tmp); tx.macro(T); tx.common(T); tx.osb(T); tx.rust(T); tx.dial(T); tx.flag(T)
-    for n in ('brick', 'stone', 'pale', 'buff', 'copper', 'plain'):
-        big = n in ('brick', 'buff'); c = cv2.imread(str(tmp/f'{n}_c.jpg')); m = cv2.imread(str(tmp/f'{n}_n.jpg')).astype(np.float32)/255*2-1; m[..., 0] = np.sqrt(np.clip(1-m[..., 1]**2-m[..., 2]**2, .04, 1))
-        if not big: c, m = (cv2.resize(v, (1024, 1024) if n != 'copper' and n != 'plain' else (512, 512), interpolation=cv2.INTER_AREA) for v in (c, m))
-        cv2.imwrite(str(T/f'{n}_c.jpg'), c, [1, 86]); cv2.imwrite(str(T/f'{n}_n.jpg'), np.clip((m*.5+.5)*255, 0, 255).astype(np.uint8), [1, 84])
-    d = cv2.imread(str(T/'dial_c.jpg')); cv2.imwrite(str(T/'dial_c.jpg'), cv2.resize(d, (512, 512), interpolation=cv2.INTER_AREA), [1, 88])
+    T = OUT/'tex'; tmp = TMP/'tex'; tmp.mkdir(exist_ok=True); T.mkdir(parents=True, exist_ok=True); [f.unlink() for f in T.iterdir()]
+    tx.brick(tmp, 'brick', [('a07c60', 5), ('937054', 4), ('ae8b6d', 3.5), ('85634a', 2.2), ('b99a7a', 1.5), ('775845', .7), ('a98164', 3)]); tx.stone(tmp); tx.pale(tmp); tx.buff(tmp); tx.copper(tmp); tx.plain(tmp); tx.macro(tmp); tx.dial(tmp); tx.flag(tmp); tx.common(tmp); tx.osb(tmp); tx.rust(tmp); tx.detail(tmp)
+    size = {'copper': 512, 'plain': 512, 'dial': 512}; web = lambda n, im, q=86: cv2.imwrite(str(T/f'{n}.webp'), im, [cv2.IMWRITE_WEBP_QUALITY, q]); fit = lambda im, w: im if im.shape[1] <= w else cv2.resize(im, (w, w*im.shape[0]//im.shape[1]), interpolation=cv2.INTER_AREA)
+    for f in sorted(tmp.glob('*_c.jpg')): n = f.name[:-6]; web(n+'_c', fit(cv2.imread(str(f)), size.get(n, 2048)))
+    for f in sorted(tmp.glob('*_n.jpg')):
+        n = f.name[:-6]; m = cv2.imread(str(f)).astype(np.float32)
+        if n not in ('common', 'osb', 'rust'): v = m/255*2-1; v[..., 0] = np.sqrt(np.clip(1-v[..., 1]**2-v[..., 2]**2, .04, 1)); m = np.clip((v*.5+.5)*255, 0, 255)
+        cv2.imwrite(str(T/f'{n}_n.jpg'), fit(m.astype(np.uint8), size.get(n, 2048 if n in ('brick', 'buff') else 1024)), [1, 84, cv2.IMWRITE_JPEG_SAMPLING_FACTOR, cv2.IMWRITE_JPEG_SAMPLING_FACTOR_444])
+    web('macro', cv2.imread(str(tmp/'macro.png')), 92); web('detail', cv2.imread(str(tmp/'detail.png')), 92)
 
-def one(key):
-    site = SITES[key]; sc.rng = np.random.default_rng(site['seed']); s = sc.Scene(); site['build'](s); own = len(s.P); env = surroundings(site)
+BAKE = 2                                                                       # raise when bake.c or the light settings change
+def geometry(key):
+    """The building's quads and a fingerprint of them: an unchanged building is never baked twice."""
+    site = SITES[key]; sc.rng = np.random.default_rng(site['seed']); s = sc.Scene(); site['build'](s); a = sc.arrays(s); h = hashlib.sha1(f'{BAKE} {site["origin"]} {site["deg"]:.4f}'.encode())
+    for v in (np.round(a[0], 3), np.round(a[3], 3), a[4], a[5]): h.update(np.ascontiguousarray(v+0).tobytes())
+    return s, len(s.P), h.hexdigest()[:16]
+
+def one(key, force=False):
+    site = SITES[key]; s, own, digest = geometry(key); f = OUT/key/'meta.json'
+    old = json.load(open(f)) if f.exists() else {}; same = not force and old.get('src') == digest and (OUT/key/'ao.webp').exists(); look = hashlib.sha1(repr((PAINT, ROUGH, sorted(OLD), TEX, sorted(pack.TINT.items()))).encode()).hexdigest()[:12]
+    if same and old.get('look') == look: print(key, 'unchanged'); return
+    env = surroundings(site)
     for a in ('P', 'N', 'T', 'UV', 'M', 'X', 'D'): getattr(s, a).extend(getattr(env, a))
     P, N, T, UV, M, X, D = sc.arrays(s); Q = len(P); print(key, own, 'quads +', Q-own, 'around it')
     la = np.maximum(np.linalg.norm(P[:, 1]-P[:, 0], axis=1), np.linalg.norm(P[:, 2]-P[:, 3], axis=1)); lb = np.maximum(np.linalg.norm(P[:, 3]-P[:, 0], axis=1), np.linalg.norm(P[:, 2]-P[:, 1], axis=1)); S = 2048
@@ -74,8 +89,9 @@ def one(key):
             rh = max(rh, h[q]); R[q] = x, y, w[q], h[q]; x += w[q]
         if y+rh <= S: break
     used = (used+3)//4*4; print('atlas', S, 'x', used, 'scale', round(float(k), 2))
-    mm = {n: v for n, v in pack.means(OUT/'tex_means').items()} if False else {}
-    for n in ('brick', 'stone', 'pale', 'buff', 'copper', 'flaked', 'osb', 'rust'): a = cv2.imread(str(OUT/'tex'/f'{n}_c.jpg'))[..., ::-1]/255.; mm[n] = np.where(a <= .04045, a/12.92, ((a+.055)/1.055)**2.4).mean((0, 1))
+    if same and old.get('atlas') == [S, int(used)]: print(key, 'repainted, light kept'); write(key, site, P[:own], N[:own], UV[:own], M[:own], X[:own], R, used, digest, look); return
+    mm = {}
+    for n in ('brick', 'stone', 'pale', 'buff', 'copper', 'flaked', 'osb', 'rust'): a = cv2.imread(str(OUT/'tex'/f'{n}_c.webp'))[..., ::-1]/255.; mm[n] = np.where(a <= .04045, a/12.92, ((a+.055)/1.055)**2.4).mean((0, 1))
     alb = np.zeros((Q, 4), np.float32)
     for i, n in enumerate(sc.MATS):
         c = mm['brick']*[1.3, 1.06, .74] if n == 'orange' else mm['stone']*1.25 if n == 'lime' else mm[n] if n in mm else np.array([.4, .35, .35]) if n in ('flag', 'dial') else np.array([.06]*3) if n == 'glass' else np.array([.3]*3) if n in ('concrete', 'asphalt', 'proxy') else pack.hexl(pack.TINT[n])
@@ -85,18 +101,85 @@ def one(key):
     subprocess.check_call([str(TMP/'bake'), str(TMP), str(S), '0', '0', '1', '0', '0', '0', '16', '8', *(('1', '16', '32') if QUICK else ('1', '64', '200'))])
     L = np.fromfile(TMP/'light.f32', np.float32).reshape(S, S, 3)[:used].mean(2); nz = np.zeros((used, S), np.float32)
     for q in range(own): x, y, a, b = R[q]; nz[y:y+b, x:x+a] = N[q, :, 2].mean()
-    ao = np.clip(L/((1+nz)/2+(1-nz)/2*.28), 0, 1)**.62; d = OUT/key; d.mkdir(parents=True, exist_ok=True); cv2.imwrite(str(d/'ao.png'), (ao*63+.5).astype(np.uint8)*4, [cv2.IMWRITE_PNG_COMPRESSION, 9])
-    big = (M[:own] == sc.MATS.index('glass')) | ((np.maximum(la, lb)[:own] > .35) & (np.minimum(la, lb)[:own] > .075)); o = np.lexsort((~big, M[:own])); far = big[o]      # small parts go last in each group: far away they are not drawn
-    P, N, UV, M, X, R = P[o], N[o], UV[o], M[o], X[o], R[o]
-    dt = np.dtype([('p', '<f4', 3), ('uv', '<f4', 2), ('n', 'i1', 4), ('l', '<u2', 2), ('x', 'u1', 4)]); a = np.zeros((own, 4), dt)          # 32 bytes; axes as in the game: x east, y up, z south
-    a['p'] = np.stack([P[..., 0], P[..., 2], -P[..., 1]], -1); a['uv'] = UV; a['n'][..., :3] = np.round(np.stack([N[..., 0], N[..., 2], -N[..., 1]], -1)*127)
-    cx = np.stack([R[:, 0]+.5, R[:, 0]+R[:, 2]-.5, R[:, 0]+R[:, 2]-.5, R[:, 0]+.5], 1); cy = np.stack([R[:, 1]+.5, R[:, 1]+.5, R[:, 1]+R[:, 3]-.5, R[:, 1]+R[:, 3]-.5], 1); a['l'][..., 0] = np.round(cx/S*65535); a['l'][..., 1] = np.round(cy/used*65535); a['x'] = X
-    (d/'mesh.bin.gz').write_bytes(gzip.compress(a.tobytes(), 9, mtime=0)); c, k = math.cos(math.radians(site['deg'])), math.sin(math.radians(site['deg'])); W = lambda p: [round(site['origin'][0]+p[0]*c-p[1]*k, 3), round(site['origin'][1]+p[0]*k+p[1]*c, 3)]
-    json.dump(dict(id=site['id'], name=site['name'], origin=site['origin'], deg=round(site['deg'], 4), base=site['base'], quads=own, dark=bool(site.get('dark')), also=site.get('also', []), groups=[dict(mat=n, start=int(np.searchsorted(M, i)), count=int((M == i).sum()), far=int((far & (M == i)).sum())) for i, n in enumerate(sc.MATS) if (M == i).any()],
-                   solids=[dict(top=t, ring=[W(p) for p in r]+[W(r[0])]) for t, r in site['solids']], tint={n: pack.hexl(v).round(4).tolist() for n, v in pack.TINT.items()}), open(d/'meta.json', 'w'), separators=(',', ':'))
-    print(key, [f'{f.name} {f.stat().st_size//1024} KB' for f in d.iterdir()])
+    ao = np.clip(L/((1+nz)/2+(1-nz)/2*.28), 0, 1)**.62; d = OUT/key; d.mkdir(parents=True, exist_ok=True); cv2.imwrite(str(d/'ao.webp'), (ao*63+.5).astype(np.uint8)*4, [cv2.IMWRITE_WEBP_QUALITY, 80])
+    write(key, site, P[:own], N[:own], UV[:own], M[:own], X[:own], R, used, digest, look)
+
+# ---- file format 2. Quads are grouped by picture, not by paint: the paint colour, roughness and weathering travel with each quad, so a building needs
+# one draw per picture. Each building is two files: `far` (what can be seen from down the street, always loaded first) and `near` (sills, mouldings, sash bars).
+# name: picture, colour multiplier or factor on the paint colour, roughness, weathering, metal
+TEX = {'brick': (4.88, 3.2), 'stone': (4.8, 3.2), 'pale': (4.8, 3.3), 'buff': (4.88, 3.2), 'copper': (3, 3), 'dial': (1, 1), 'flag': (1, 1), 'plain': (2.5, 2.5), 'flaked': (4.88, 3.25), 'osb': (1.22, 1.22), 'rust': (3, 3), 'painted': (2.44, 1.625), 'common': (2.44, 1.625)}
+PAINT = {'brick': ('brick', [1.22, 1.20, 1.16], .88, 1), 'orange': ('brick', [1.58, 1.27, .86], .88, 1), 'stone': ('stone', [1.2]*3, .85, 1), 'lime': ('stone', [1.7, 1.72, 1.75], .85, .45), 'pale': ('pale', [1.3, 1.29, 1.28], .72, 1), 'brown': ('pale', [.62, .40, .30], .92, .7),
+         'buff': ('buff', [1.62, 1.60, 1.52], .88, 1), 'copper': ('copper', [1.]*3, .7, 0), 'dial': ('dial', [1.]*3, .5, 0), 'flag': ('flag', [1.]*3, .8, 0), 'flaked': ('flaked', [1.3, 1.28, 1.26], .86, 1), 'osb': ('osb', [1.35]*3, .8, 0), 'rust': ('rust', [1.3]*3, .8, 0), 'rbrick': ('painted', 4.6, .75, 1), 'gbrick': ('painted', 4.6, .8, .7), **{k: ('common', 4.6, .88, 1) for k in CLAY}}
+ROUGH = {'marble': .28, 'marblew': .4, 'cornice': .6, 'frame': .55, 'black': .5, 'steel': .4, 'bronze': .45, 'yellow': .4, 'panel': .42, 'mint': .58, 'blush': .58, 'white': .58, 'salmon': .6, 'gblock': .12, 'gravel': .95, 'terra': .82}
+OLD = {'tan', 'terra', 'wood', 'stucco', 'wpaint', 'trim', 'teal', 'pink'}
+WEATHER = [0, .45, .7, 1]
+def paint(n):
+    t, c, r, w = PAINT.get(n) or ('plain', 4.4, ROUGH.get(n, .8), 1 if n in OLD else 0); c = np.array(c if isinstance(c, list) else pack.hexl(pack.TINT[n])*c)
+    return t, [int(v) for v in np.round(255*np.sqrt(np.clip(c/2.6, 0, 1)))]+[round(r*31) | WEATHER.index(w) << 5 | (128 if n in ('steel', 'bronze') else 0)]
+
+def encode(P, N, UV, X, R):
+    """Columns of small differences, low bytes first: gzip packs that to about a third of raw vertices. Lengths in half millimetres, texture in 1/4096 tile."""
+    out = []
+    def col(v, bits):
+        v = np.asarray(v, np.int64); z = ((v << 1) ^ (v >> 63)).astype(np.uint64)
+        for k in range(0, bits, 8): out.append(((z >> np.uint64(k)) & np.uint64(255)).astype(np.uint8).tobytes())
+    def run(v, bits): v = np.asarray(v, np.int64); col(np.diff(v, prepend=0), bits)
+    for A, bits, k in ((np.round(P*2000), 24, 3), (np.round(UV*4096), 24, 2)):
+        A = A.astype(np.int64)
+        for c in range(k):
+            run(A[:, 0, c], bits)
+            for i in (1, 2, 3): col(A[:, i, c]-A[:, i-1, c], bits)
+    n = np.round(N*127).astype(np.int64)
+    for c in range(3):
+        run(n[:, 0, c], 16)
+        for i in (1, 2, 3): col(n[:, i, c]-n[:, i-1, c], 16)
+    for c in range(4): run(R[:, c], 24)
+    x = X.astype(np.int64)
+    for c in range(4):
+        run(x[:, 0, c], 16)
+        for i in (1, 2, 3): col(x[:, i, c]-x[:, i-1, c], 16)
+    return b''.join(out)
+
+def write(key, site, P, N, UV, M, X, R, used, digest, look):
+    d = OUT/key; own = len(P); names = np.array(sc.MATS)[M]; P = np.stack([P[..., 0], P[..., 2], -P[..., 1]], -1); N = np.stack([N[..., 0], N[..., 2], -N[..., 1]], -1); UV = UV.astype(np.float64).copy(); X = X.copy(); tex = np.empty(own, object)   # x east, y up, z south
+    for n in np.unique(names):
+        q = names == n
+        if n == 'glass': tex[q] = 'glass'; continue
+        t, x = paint(n); tex[q] = t; UV[q] /= TEX[t]; X[q] = x
+    e = np.linalg.norm(P-np.roll(P, -1, 1), axis=2); la, lb = np.maximum(e[:, 0], e[:, 2]), np.maximum(e[:, 1], e[:, 3]); big = (tex == 'glass') | ((np.maximum(la, lb) > .35) & (np.minimum(la, lb) > .075)); T = sorted(set(tex)); parts = {}; h = hashlib.sha1()
+    for f in ('mesh.bin.gz', 'ao.png'): (d/f).unlink(missing_ok=True)
+    for part, sel in (('far', big), ('near', ~big)):
+        ix = [np.flatnonzero(sel & (tex == t)) for t in T]; o = np.concatenate(ix); raw = gzip.compress(encode(P[o], N[o], UV[o], X[o], R[o]), 9, mtime=0); (d/f'{part}.bin.gz').write_bytes(raw); h.update(raw); parts[part] = dict(quads=len(o), groups=[[t, len(i)] for t, i in zip(T, ix) if len(i)])
+    h.update((d/'ao.webp').read_bytes()); c, k = math.cos(math.radians(site['deg'])), math.sin(math.radians(site['deg'])); W = lambda p: [round(site['origin'][0]+p[0]*c-p[1]*k, 3), round(site['origin'][1]+p[0]*k+p[1]*c, 3)]
+    area = la*lb*(tex != 'glass'); tone = [round(float(v), 3) for v in np.average(((X[:, 0, :3]/255.)**2*2.6)*np.where((tex == 'plain')[:, None], .5, .32), axis=0, weights=area)]
+    json.dump(dict(key=key, id=site['id'], also=site.get('also', []), name=site['name'], v=h.hexdigest()[:10], src=digest, look=look, origin=site['origin'], deg=round(site['deg'], 4), base=site['base'], dark=bool(site.get('dark')), atlas=[2048, int(used)], tone=tone,
+                   solids=[dict(top=t, ring=[W(p) for p in r]+[W(r[0])]) for t, r in site['solids']], **parts), open(d/'meta.json', 'w'), separators=(',', ':'))
+    print(key, own, 'quads', parts['far']['quads'], 'far', [f'{f.name} {f.stat().st_size//1024} KB' for f in sorted(d.iterdir())])
+
+PLACES = json.load(open(HERE/'places.json'))['buildings']
+def lettering(key):
+    """Where the signs of a building hang, in its own frame (x east, y up, z south), joined with what they say."""
+    site = SITES[key]; sc.rng = np.random.default_rng(site['seed']); s = sc.Scene(); site['build'](s); text = PLACES.get(key, {}).get('signs', {}); out = []; r = lambda v: [round(float(v[0]), 3), round(float(v[2]), 3), round(-float(v[1]), 3)]
+    for q in s.signs:
+        if q['id'] in text: out.append(dict(at=r(q['at']), n=r(q['n']), w=q['w'], h=q['h'], **text[q['id']]))
+        else: print('  no lettering for', key, q['id'])
+    return dict(signs=out)
+
+CELL = 1024                                                                     # metres; the game loads the list of buildings one square at a time
+def cells():
+    """photoreal/cells/<i>_<j>.json: everything the game must know about a building before it draws one, by map square."""
+    C = {}; (OUT/'cells').mkdir(exist_ok=True); [f.unlink() for f in (OUT/'cells').glob('*.json')]
+    for k in SITES:
+        f = OUT/k/'meta.json'
+        if not f.exists(): continue
+        m = json.load(open(f)); m.pop('src', None); m.pop('look', None); m.update(lettering(k)); own = PLACES.get(k)
+        if own is None: raise SystemExit(f'{k}: write what is in this building in places.json first')
+        m['place'] = {n: v for n, v in own.items() if n != 'signs'}; xs, ys = zip(*[p for q in m['solids'] for p in q['ring']]); C.setdefault((math.floor(sum(xs)/len(xs)/CELL), math.floor(sum(ys)/len(ys)/CELL)), []).append(m)
+    for (i, j), v in C.items(): json.dump(v, open(OUT/f'cells/{i}_{j}.json', 'w'), separators=(',', ':'))
+    json.dump(dict(format=2, cell=CELL, cells=[f'{i}_{j}' for i, j in sorted(C)], count=sum(map(len, C.values()))), open(OUT/'index.json', 'w'), separators=(',', ':')); print('cells', len(C), 'buildings', sum(map(len, C.values())))
 
 if __name__ == '__main__':
-    if 'tex' in sys.argv or not (OUT/'tex/common_c.jpg').exists(): textures()
-    for k in [a for a in sys.argv[1:] if a in SITES] or SITES: one(k)
-    json.dump([dict(key=k, id=v['id']) for k, v in SITES.items() if (OUT/k/'meta.json').exists()], open(OUT/'index.json', 'w'))
+    names = [a for a in sys.argv[1:] if a in SITES]; force = bool(names) or QUICK
+    if 'tex' in sys.argv or not (OUT/'tex/common_c.webp').exists(): textures()
+    if 'cells' not in sys.argv: [one(k, force) for k in names or SITES]
+    cells()

@@ -12,7 +12,8 @@ import numpy as np
 
 MATS = ['brick', 'stone', 'cornice', 'frame', 'glass', 'copper', 'concrete', 'asphalt', 'roof', 'dial',
         'dark', 'granite', 'bark', 'black', 'paint', 'green', 'tan', 'red', 'flag', 'white', 'steel', 'orange', 'yellow', 'stucco', 'proxy', 'pale', 'buff', 'terra', 'bronze', 'awning',
-        'rbrick', 'trim', 'teal', 'wood', 'wpaint', 'slate', 'dkgreen', 'cream', 'flaked', 'osb', 'rust', 'cbrick', 'ybrick', 'cobrick', 'crbrick', 'lime', 'pink', 'brown', 'rpink', 'marble', 'marblew']
+        'rbrick', 'trim', 'teal', 'wood', 'wpaint', 'slate', 'dkgreen', 'cream', 'flaked', 'osb', 'rust', 'cbrick', 'ybrick', 'cobrick', 'crbrick', 'lime', 'pink', 'brown', 'rpink', 'marble', 'marblew',
+        'pbrick', 'tbrick', 'mbrick', 'mint', 'blush', 'salmon', 'panel', 'gblock', 'gravel', 'obrick']
 MAT = {n: i for i, n in enumerate(MATS)}
 rng = np.random.default_rng(1904)
 
@@ -23,6 +24,7 @@ class Scene:
 
     def __init__(self):
         self.P, self.N, self.T, self.UV, self.M, self.X, self.D = [], [], [], [], [], [], []
+        self.signs = []                      # where lettering goes; what it says is in places.json
 
     def quad(self, p, mat, uv=None, n=None, extra=(128, 0, 0, 0), dens=.06, vv=None):
         p = np.asarray(p, float)
@@ -95,6 +97,10 @@ class Wall:
         if 'r' in faces: self.side(u1, z0, z1, d0, d1, mat, True, **k)
         if 't' in faces: self.flat(u0, u1, z1, d0, d1, mat, True, **k)
         if 'b' in faces: self.flat(u0, u1, z0, d0, d1, mat, False, **k)
+
+    def sign(self, id, u, z, d, w, h):
+        """A place for lettering: centre, size and which way it faces. Never baked; the game draws it from places.json."""
+        self.s.signs.append(dict(id=id, at=self.pt(u, z, d), n=self.n, w=w, h=h))
 
     def extrude(self, u0, u1, prof, mat, m0=0, m1=0, seg=8., **k):
         """Moulding: prof = [(d,z)...] from bottom to top. m0/m1 = 1 mitres an outside corner."""
@@ -257,6 +263,12 @@ def storefront(w, a, b, zt, room_z=0.15, entry=None):
     w.box(a+.2, b-.2, 3.44, 3.45, .3, 1.6, 'white', 'b', dens=.1)
     for x in (a+.1, b-.1):
         tube(w.s, [w.pt(x, 3.78, 1.6), w.pt(x, 5.7, .04)], .02, 'black')
+
+
+def blade(w, u, z, wd, h, id, d=.12, mat='black', t=.09):
+    """Sign hung square to the wall, lettered on both faces."""
+    w.box(u-t, u+t, z-h/2, z+h/2, d, d+wd, mat, 'flrtb', dens=.08); w.box(u-.02, u+.02, z+h*.3, z+h*.36, 0, d, mat, 'lrtb', dens=.2); w.box(u-.02, u+.02, z-h*.36, z-h*.3, 0, d, mat, 'lrtb', dens=.2)
+    for sg in (-1, 1): w.s.signs.append(dict(id=id, at=w.pt(u+sg*(t+.012), z, d+wd/2), n=w.u*sg, w=wd*.92, h=h*.94))
 
 
 def tube(s, pts, r, mat, n=6, r1=None, dens=.15, extra=(128, 0, 0, 0)):
@@ -475,7 +487,7 @@ def tower_block(s):
     A, B = TW, 95.7
     w = Wall(s, (A, 0, 0), (1, 0, 0), 59.15); L = B-A
     bays = [(.95+5.5*i, .95+5.5*i+4.1) for i in range(5)]
-    ground_floor(w, L, bays, 0, 1, {2: 'canopy'})
+    ground_floor(w, L, bays, 0, 1, {2: 'canopy'}); w.sign('spectra', sum(bays[2])/2, 3.615, 1.915, 3.0, .24)
     FT, nf = 3.76, 11; s.k = 1.7
     def stack(w, L, bays, f0, f1, z0, mat):
         s.lite = True
@@ -734,6 +746,11 @@ def liberty_pole(s, x=176., y=6.):
 
 def sibley(s):
     m = Wall(s, (0, 0, 0), (1, 0, 0)); c = Wall(s, (0, CLIN, 0), (0, -1, 0), 31.3)
+    # the food hall: copper letters standing on a dark ledge over the recessed doors, a lozenge sign on either pier (seen in the 2021 opening photo)
+    a, b = MAIN_BAYS[1]; m.box(a-.25, b+.25, 3.62, 3.9, 0, .85, 'black', 'flrtb', dens=.07); m.box(a-.35, b+.35, 3.9, 3.98, 0, .95, 'black', 'flrtb', dens=.07); m.sign('mercantile', (a+b)/2, 4.42, .8, 4.3, .9)
+    for u in (a-.75, b+.75): blade(m, u, 4.6, .8, 1.5, 'mercantile-blade')
+    a, b = MAIN_BAYS[5]; m.sign('sibley', (a+b)/2, 3.615, 1.915, 3.4, .25)
+    for i, n in ((2, 'mercantile-window'), (3, 'duke'), (4, 'boa'), (6, 'rit'), (7, 'aker'), (8, 'citizens')): a, b = MAIN_BAYS[i]; m.sign(n, (a+b)/2, 5.93 if n in ('boa', 'citizens', 'aker', 'rit') else 3.1, .015 if n in ('boa', 'citizens', 'aker', 'rit') else -.27, 3.2, .42)
     ground_floor(m, MAIN, MAIN_BAYS, 1, 0, {1: 'deep', 5: 'canopy'}); ground_floor(c, CLIN, CLIN_BAYS, 0, 1, {})
     top = upper_floors(m, MAIN, MAIN_BAYS, 1, 0, True); upper_floors(c, CLIN, CLIN_BAYS, 0, 1, False)
     for a, b in zip(MAIN_BAYS, MAIN_BAYS[1:]):                                        # small wall lights on the piers

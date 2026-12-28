@@ -38,7 +38,7 @@ A full build takes about 15 minutes on 2 cores. `web/car_core.js` is a copy of `
 
 - The real walls vary more: patched and paler brick, stains, uneven stone. Ours are too even at a distance.
 - Real windows show signs, blinds at odd heights and lit rooms; ours repeat a few kinds.
-- Storefronts, the entrance and the Clinton side are simplified. No street signs or people. No tenant signs on purpose.
+- Storefronts, the entrance and the Clinton side are simplified. No street signs or people. No tenant signs in this preview.
 - Clock tower scrolls and belfry screens are simpler than the real ones.
 
 ## Photographic buildings inside the game (December 28, 2026)
@@ -48,19 +48,47 @@ A full build takes about 15 minutes on 2 cores. `web/car_core.js` is a copy of `
 | Building | Model | Evidence |
 | --- | --- | --- |
 | Sibley Square | `scene.py`, `sibley()` | LeMay photo April 9, 2024; USGS LiDAR for the tall wing (starts 67.4 m from Clinton, 50.3 m high) and clock position. Rear walls estimated |
-| Granite Building | `granite.py` | LeMay photos April 9, 2024 (Commons, CC BY-SA 2.0, looked at only); OSM outline; LiDAR roof 48.5 m. North and east walls estimated. No building name or tenant signs |
-| Main and Clinton corner row | `downtown.py`, `clinton_row()` | LeMay photos April 9, 2024 (looked at only); OSM outline; LiDAR 14.9 m front, 10.7 m behind. Vacant, so its windows stay dark at night (`dark`). Clinton Avenue past the corner building is estimated. No shop names |
+| Granite Building | `granite.py` | LeMay photos April 9, 2024 (Commons, CC BY-SA 2.0, looked at only); OSM outline; LiDAR roof 48.5 m. North and east walls estimated. 
+| Harper's Corner (key `clinton`) | `downtown.py`, `harpers()` | The owner's photograph after the 2025 restoration (homeleasing.net, looked at only); OSM outline; LiDAR 14.9 m front, 10.7 m behind. The long shop past 7 North Clinton and all backs estimated |
 | Alliance Building | `downtown.py`, `alliance()` | Same photo set; LiDAR tiers for the three wings and roof houses (57.5 m, 61.7 m). Courts, east side and back estimated |
-| National Company Building | `downtown.py`, `national()` | Same photo set; LiDAR roof 24.9 m. Rear half of Stone Street, west side and back estimated. No hotel signs or flags |
+| National Company Building | `downtown.py`, `national()` | Same photo set; LiDAR roof 24.9 m. Rear half of Stone Street, west side and back estimated |
 | 155 East Main | `downtown.py`, `main155()` | Same photo set. No LiDAR height for this outline: height read from the photo |
-| East Main, Stone to Clinton | `mainblock.py`, `mainblock()` | Same photo set. One model on three OSM outlines (`also` in `SITES`): the outlines do not follow the party walls. Widths from the photos scaled by the LiDAR height of the Kresge front; they add up to the mapped 68.2 m. Brownstone height read from the photo. No signs, banners or graffiti |
+| East Main, Stone to Clinton | `mainblock.py`, `mainblock()` | Same photo set. One model on three OSM outlines (`also` in `SITES`): the outlines do not follow the party walls. Widths from the photos scaled by the LiDAR height of the Kresge front; they add up to the mapped 68.2 m. Brownstone height read from the photo. 170-172 was demolished in autumn 2026 and is a fenced lot; the fence is an estimate |
 | One East Avenue | `mainblock.py`, `one_east()` | Same photo set; LiDAR 45.7 m slab, 54.6 m service tower, 8.4 m hall. Ground floor, west side and hall windows estimated |
+| 245 East Main | `midtown.py`, `main245()` | Leasing photos (looked at only); OSM outline; LiDAR 16.5 m. Entrance, back and roof estimated. The newspaper left in August 2026, so its sign is not shown |
+| Seneca Building | `midtown.py`, `seneca()` | Same photos for the brick and windows; OSM outline; LiDAR 15.2 m and 20.2 m. Entrance, Elm Street side and window count estimated |
 
-To add one: write a module with a function that fills a `Scene`, add it to `SITES` in `gamepack.py` (OSM id, corner, angle, ground height, solid outline), run `python3 tools/photoreal/gamepack.py <name> quick`, look at it with `node tools/cloud.mjs shot`, then bake without `quick` and commit `photoreal/<name>/`. Views: `sibley-corner`, `granite-corner`, `granite-main`.
-- **Far away:** each group in `meta.json` has `far`, the quads worth drawing at a distance. Beyond 130 m (55 m on Low) only those are drawn, about a third.
+**To add one:** write a function that fills a `Scene`, add it to `SITES` in `gamepack.py` (OSM id, corner, angle, ground height, solid outline), write what is in it in `places.json` (the build stops without it), run `python3 tools/photoreal/gamepack.py <name> quick`, look with `node tools/cloud.mjs shot`. Commit only the code: GitHub bakes it.
+
+### Streaming (`photoreal3d.js`, `photoreal_decode.js`)
+
+- `photoreal/index.json` lists 1,024 m map squares. A square's file is loaded before the streets in it are built, so the ids to leave out and the collision outlines are always there first.
+- **Three levels.** A plain block in the wall's mean colour stands at once and keeps the skyline whole; `far` (what shows from down the street) comes within the view distance; `near` (sills, mouldings, sash bars) within 55 m on Low, 130 m on Auto. Each is freed again when you leave, a little later than it loads so nothing flickers.
+- **Collision** always uses the `solids` outlines, never the loaded mesh.
+- **Two files at a time**, nearest first, unpacked in a worker. A failed building keeps its block and is tried three times.
+- **Format 2:** quads grouped by picture; colour, roughness and weathering travel with each quad, so a building is one draw per picture. Differences, byte planes, gzip: about 240 KB a building including its baked light.
+- **Shared pictures** are counted and freed 45 seconds after the last building using them has gone. The worker packs them for the graphics card (S3TC on computers, ETC on phones): 147 MB became 21 MB on Low. A device first draws a small test picture; if the colours come out wrong it uses plain pictures (`trusted()`).
+- **Browser cache:** building files are kept between visits under a content fingerprint; an old version is deleted when the new one arrives.
+- `roc3d.buildings()` in the console reports what is loaded and how much memory it takes.
+
+### Baked files are not in `main`
+
+`photoreal/` is ignored by git. The publishing job takes the last published files back from `gh-pages`, bakes only buildings whose geometry changed, repaints those whose colours changed, tests them and publishes. In a new session run `node tools/cloud.mjs buildings` to get them.
+
+### What every building is for (owner rule, December 27, 2026)
+
+- Every modelled building needs a researched entry in `tools/photoreal/places.json`: use, address, tenants (shops, offices, homes), what is vacant, sources, the date checked, and what is a guess.
+- **Signs** (`signs3d.js`): real business names in the place and colours the real sign has when a photo shows it, else a plain stand-in marked as such in `evidence`. Plain lettering only, never a copy of a logo. `Wall.sign()` and `blade()` in `scene.py` say where; `places.json` says what. They are drawn on a canvas in the browser and glow after dark.
+- **All other buildings** (`city_places.mjs`): use and businesses come from their OpenStreetMap tags, with name boards on the nearest wall. The invented neon signs and shop names are gone. "Use not recorded" is shown where the map says nothing.
+- In the game: stand by a wall and press the button with the building's name, or B.
+
+### Crispness
+
+`detail.webp` adds fine grain within about 20 m on two scales, pictures are 2,048 px with sharper mip levels, and `crispWall()` in `facade_fx.js` sharpens every ordinary wall too. Low starts at 1.25 pixels per point and climbs toward the screen's own sharpness while the frame rate stays above 50, down to 0.85 below 38.
+
 - **Shade:** the game's sky probe has no light bounced off sunlit pavement, so walls facing away from the sun get extra (`prBounce`). It fades at night.
 - **Surfaces** load when the first building needs them. `common` (neutral clay, tinted per building), `painted` and `flaked` brick share one set of joints.
-- Views: `clinton-corner`, `-front`, `-close`, `-night`, `alliance-corner`, `alliance-door`, `national-corner`, `-front`, `-street`, `main-night`.
+- Views: `harpers-corner`, `-main`, `-night`, `brick-close`, `midtown-corner`, `midtown-main`, `seneca-clinton`, `mercantile`, `main-200`, `hilton-155`, `east-ave-shops`, `clinton-corner`, `-front`, `-night`, `alliance-corner`, `alliance-door`, `national-corner`, `-front`, `-street`, `main-night`.
 
 The walk-around preview in `web/` still shows the first Sibley, before the LiDAR corrections.
 

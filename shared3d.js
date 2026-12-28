@@ -212,7 +212,7 @@ export class SharedWorld {
     this.card = null; this.target = null; this.time = 0; this.lastCull = 0; this.inPothole = false;
     const props = (doc.props || []).map(p => ({...p, kind: 'prop'}));
     const landmarks = Object.values(doc.buildings || {}).flatMap(b => (b.landmarks || []).map(l => ({...l, kind: 'landmark'})));
-    for (const p of [...props, ...landmarks]) this.items.push({p, obj: null});
+    for (const p of [...props, ...landmarks]) if (p.asset !== 'roc.prop.storefront_sign') /* real shops carry real names now */ this.items.push({p, obj: null});
     for (const l of doc.lamps || []) {
       const cid = `${doc.area.size}:${Math.floor(l.x / doc.area.size)}:${Math.floor(l.y / doc.area.size)}`;
       if (!this.lampChunks.has(cid)) this.lampChunks.set(cid, {lamps: [], mesh: null});

@@ -58,7 +58,7 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/review_controls.mjs":("review_controls.mjs","application/javascript; charset=utf-8"),
           "/review_location.mjs":("review_location.mjs","application/javascript; charset=utf-8"),"/play3d":("play3d.html","text/html; charset=utf-8"),"/play3d.js":("play3d.js","application/javascript; charset=utf-8"),"/water3d.js":("water3d.js","application/javascript; charset=utf-8"),
           "/vendor/three.module.min.js":("vendor/three.module.min.js","application/javascript; charset=utf-8"),
-          "/sidewalk.js": ("sidewalk.js", "text/javascript; charset=utf-8"), "/tree3d.js":("tree3d.js","application/javascript; charset=utf-8"),
+          "/photoreal_decode.js": ("photoreal_decode.js", "text/javascript; charset=utf-8"), "/city_places.mjs": ("city_places.mjs", "text/javascript; charset=utf-8"), "/signs3d.js": ("signs3d.js", "text/javascript; charset=utf-8"), "/sidewalk.js": ("sidewalk.js", "text/javascript; charset=utf-8"), "/tree3d.js":("tree3d.js","application/javascript; charset=utf-8"),
           "/landmarks3d.js":("landmarks3d.js","application/javascript; charset=utf-8"),
           "/recon3d.js":("recon3d.js","application/javascript; charset=utf-8"),
           "/recon_panel.js":("recon_panel.js","application/javascript; charset=utf-8"),
@@ -253,7 +253,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_data((ROOT/path[1:]).read_bytes(), mime="application/javascript; charset=utf-8")
             if path == "/world_panel.js":
                 return self.send_data((ROOT/"world_panel.js").read_bytes(), mime="application/javascript; charset=utf-8")
-            if re.fullmatch(r"/photoreal/(?:[a-z]+/)?[a-z_]+\.(?:json|jpg|png|bin\.gz)", path) and (ROOT/path[1:]).is_file():
+            if re.fullmatch(r"/photoreal/(?:[a-z0-9]+/)?[-a-z0-9_]+\.(?:json|jpg|png|webp|bin\.gz)", path) and (ROOT/path[1:]).is_file():
                 return self.send_data((ROOT/path[1:]).read_bytes(), mime={"json":"application/json","jpg":"image/jpeg","png":"image/png"}.get(path.rsplit(".",1)[1],"application/octet-stream"))
             if path in STATIC:
                 name,mime=STATIC[path]
