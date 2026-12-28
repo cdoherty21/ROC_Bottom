@@ -60,3 +60,37 @@ Start Studio, then in the project folder:
     node tools/roc_regress.js bench laptop-auto --quality auto --only liberty-pole-plaza,main-st-bike-lane,zone1-skyline
 
 The report names the graphics card. A result marked software does not count.
+
+
+## December 28: eliminate unnecessary rendering without lowering quality
+
+Real Rochester cloud build, identical map and baked landmarks, 1120 × 630,
+Low, `hold=1` (locks the render scale), headless Chromium/SwiftShader.
+Baseline main `b0068f68`. Counts below are actual instrumented renderer calls
+over four-second windows; software rendering speed is not comparable to the
+owner's GPU. An initial ready-scene warmup is allowed; chunks and photographic
+meshes continue loading behind artwork.
+
+| Phase | Render calls before | After | Draw calls before | After |
+| --- | ---: | ---: | ---: | ---: |
+| Title | 18 | 0 | 2,763 | 0 |
+| Settings from title | 3 | 0 | 813 | 0 |
+| In-game pause | 7 | 4 | 2,310 | 1,316 |
+
+Once idle at the identical spawn, both versions had 29 registered landmark
+models, 8 visible far meshes and 2 near meshes, 13.6 MB geometry, 17.7 MB
+shading, 20.9 MB photographic image data and pixel ratio 1. The baseline rendered
+330 draw calls and 1,387,083 triangles in its typical gameplay frame; after,
+329 draw calls and 1,388,419 triangles per frame (moving objects vary).
+Visual comparison of real screenshots retained the same geometry and appearance.
+No geometry, texture, shadow, LOD or resolution settings were changed.
+Pause maintains a full-resolution backdrop (refresh at most once per second
+unless a resize/settings change requests a new frame). Quality adaptation and
+FPS history now use gameplay frames only, and periodic telemetry counts the
+normal frame instead of forcing a second scene render. Direct view/review
+rendering and legacy interior rendering remain unchanged.
+
+A separate stationary chunk-target microbenchmark of 100,000 ticks took
+391 ms on Low, 782 ms on Auto, 2,778 ms on Workstation. Because that averages
+under 0.03 ms per tick on this container, the stream scheduler was left alone.
+No measured gameplay FPS claim; actual Intel UHD 620 tests still needed.

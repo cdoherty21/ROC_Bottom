@@ -72,6 +72,14 @@ const SKYLINE = `<svg class="gs-skyline" viewBox="0 0 1200 300" preserveAspectRa
 <path fill="url(#gsg)" d="M0 300V210h60v-40h30v40h40v-90h50v90h30V150h20l10-30 10 30h20v60h50v-70h70v70h30V90h60v120h40V60h14v-40h12v40h14v150h50v-80h90v80h40v-50h60v50h30V140h70v70h50v-30h40v30h40v-90h60v90h40v-60h50v60h60v90z"/>
 <g fill="#f6c45399">${Array.from({length: 60}, (_, i) => `<rect x="${(i * 97) % 1180 + 10}" y="${150 + (i * 53) % 120}" width="5" height="7"/>`).join('')}</g></svg>`;
 
+// The world is fully covered by title/loading artwork; paused gameplay keeps
+// its full-resolution backdrop with an occasional refresh for streamed assets.
+export function worldFrameMode({opaque=false, paused=false, ready=true, warmed=false, dirty=false, previous='play', elapsed=Infinity}={}) {
+  if (opaque) return ready && !warmed ? 'warmup' : 'hidden';
+  if (!paused) return 'play';
+  return dirty || previous !== 'paused' || elapsed >= 1000 ? 'paused' : 'held';
+}
+
 export function createShell(api) {
   const s = loadSettings();
   const style = document.createElement('style'); style.textContent = CSS; document.head.append(style);
@@ -214,7 +222,7 @@ export function createShell(api) {
 
   let t = 0;
   const shell = {
-    settings: s, get paused() { return paused || !playing; }, get playing() { return playing; }, openPause, closePause,
+    settings: s, get paused() { return paused || !playing; }, get playing() { return playing; }, get opaqueMenu() { return !playing || !loading.classList.contains('gs-hide'); }, openPause, closePause,
     tick(dt) {
       t += dt;
       if (!loading.classList.contains('gs-hide')) {
