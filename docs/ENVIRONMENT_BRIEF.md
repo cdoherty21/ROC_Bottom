@@ -1,5 +1,7 @@
 # ROC Bottom environment art brief (owner direction, December 9, 2026)
 
+**Start with the [ROC Bottom Art Bible](../ART_BIBLE.md)** (December 28, 2026) for the owner-approved visual identity, interface, character and asset standards. This environment brief supplies the district-specific and source-evidence detail; keep both aligned.
+
 Standing direction from the owner for every environment, terrain, foliage, lighting and prop change. Read it
 before visual work, together with the visual QA workflow in AGENTS.md. It describes the target look; it does
 not replace the evidence rules. Geometry still comes from OSM, LiDAR and footprints, appearance from reference
