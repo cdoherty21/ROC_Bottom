@@ -38,3 +38,25 @@ for(let y=1;y<39;y+=.1) assert.ok(canWalk(portal.s,16,y));
 for(const [x,y] of [[4,7],[12.9,5],[10.3,19],[5,32],[28,19]])
   assert.equal(canWalk(portal.s,x,y),false);
 assert.ok(hall.children.some(m=>m.isInstancedMesh));
+
+import {mountSibley} from '../sibley.js';
+globalThis.document={createElement:()=>({getContext:()=>ctx})};
+const street=new T.Scene(), building=mountSibley(T,street);
+delete globalThis.document;
+const at=(u,v)=>[portal.px-u*portal.ny-v*portal.nx,portal.py+u*portal.nx-v*portal.ny];
+for(let i=.01;i<=15;i+=.05){
+  const point=at(0,i);
+  assert.equal(building.hit(...point),false,'centreline blocked at '+i);
+  assert.equal(building.floor(...point),true);
+}
+assert.equal(building.hit(...at(1.65,4.2)),true);
+assert.equal(building.hit(...at(3,2)),true);
+assert.equal(building.hit(...at(0,-8)),null);
+assert.equal(building.hit(...at(0,45)),null);
+const group=street.children[0], cam=new T.PerspectiveCamera();
+const leaf=group.children.find(o=>o.isGroup && o.children.some(m=>m.material?.transparent));
+for(const [depth,open] of [[-2,false],[4,true],[9,false],[4,true],[-2,false]]){
+  const [x,y]=at(0,depth);cam.position.set(x,13.6,-y);building.tick(cam,{x,y});
+  assert.equal(Math.abs(leaf.position.x-10)>1.5,open);
+  assert.equal(street.children[0],group);
+}

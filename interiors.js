@@ -1,4 +1,4 @@
-import {mercantileDoor,furnishSibley} from './sibley.js';
+import {mercantileDoor} from './sibley.js';
 // Local county suites. Match the intended lobby to a loaded exterior, never a parked car.
 // The fitted rectangle has no surveyed street side. Prefer the original
 // lobby, then try the other sides when it faces a blockage or setback.
@@ -72,7 +72,7 @@ export function interiors(T, world, renderer, canvas, inside, clear, ground, res
   hint.hidden=true;
   document.body.append(hint);
   const merc=mercantileDoor();
-  let hall;
+
   const touch=matchMedia('(pointer:coarse)').matches || new URLSearchParams(location.search).has('touch');
   hint.style.pointerEvents='auto';
   hint.style.cursor='pointer';
@@ -91,15 +91,6 @@ export function interiors(T, world, renderer, canvas, inside, clear, ground, res
   for(const k of ['pointerup','pointercancel']) canvas.addEventListener(k,e=>{if(drag?.id===e.pointerId)drag=null;});
   function enter() {
     canvas.dataset.interior='1';
-    if(door===merc) {
-      if(!hall) {
-        const room=new T.Scene();
-        hall={room,s:merc.s,update:furnishSibley(T,room,merc.s)};
-      }
-      x=16;y=1.35;yaw=0;pitch=.14;
-      reset();active={...hall,layer:canvas.style.zIndex};canvas.style.zIndex='99998';
-      return;
-    }
     const s=door.s, room=new T.Scene();
     room.background=new T.Color(0xefe9da);
     // Use the ceiling fixture locations. Keep the light count bounded in deep suites.
@@ -175,17 +166,18 @@ export function interiors(T, world, renderer, canvas, inside, clear, ground, res
           }
         }
         const distance=Math.hypot(me.x-merc.px,me.y-merc.py);
-        if(distance<4) door=merc;
-        marker.visible=!!door && door!==merc;
+        // Keep the generic suite marker away from the open arcade.
+        if(distance<6)door=null;
+        marker.visible=!!door;
         if (door) {
           const {px,py,nx,ny}=door;
           marker.position.set(px+.1*nx,ground(px+nx,py+ny),-py-.1*ny);
           marker.rotation.y=Math.atan2(nx,-ny);
         }
       }
-      hint.hidden=!enabled||!door||Math.hypot(me.x-door.px,me.y-door.py)>(door===merc?3.6:2.4)||
+      hint.hidden=!enabled||!door||Math.hypot(me.x-door.px,me.y-door.py)>2.4||
         (me.x-door.px)*door.nx+(me.y-door.py)*door.ny<0||Math.abs(me.z-marker.position.y)>1.5;
-      if (!hint.hidden) hint.textContent=(touch?'Tap':'J')+'  ·  Enter '+(door===merc?'The Mercantile':'building');
+      if (!hint.hidden) hint.textContent=(touch?'Tap':'J')+'  ·  Enter building';
     },
     draw(dt) {
       if (!active) return false;
@@ -203,7 +195,6 @@ export function interiors(T, world, renderer, canvas, inside, clear, ground, res
       camera.updateProjectionMatrix();
       camera.position.set(x,1.62,-y);
       camera.rotation.set(pitch,-yaw,0,'YXZ');
-      active.update?.();
       renderer.render(active.room,camera);
       hint.hidden=false;
       hint.textContent=touch?'Tap to return outside':atExit()?'J  ·  Return outside':'WASD  ·  Move     ← →  ·  Turn     Esc  ·  Return outside';

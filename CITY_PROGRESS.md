@@ -1,6 +1,6 @@
 # City progress
 
-December 28, 2026 • The Mercantile and clock atrium are walkable in an approximate interior scene. Browser preview tested separately. Street alignment awaits live review.
+December 28, 2026 • The East Main entrance to the Mercantile opens into a walkable clock court within the city scene. Interior dimensions and finishes remain approximate.
 
 What is true today. Counts for the real city need one run of the registry on the owner's computer; none are guessed here.
 

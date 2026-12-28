@@ -2,6 +2,7 @@ import {verticalFov} from '/optics.mjs';
 import {lens,grain} from '/lens.js';
 import {coat,air,coatScene,wear,setSunlight} from '/surface.js';
 import {ShaftPass} from '/shafts.js';
+import {mountSibley,mercantileDoor} from './sibley.js';
 import {interiors} from '/interiors.js';
 // ROC Bottom 3D street test: streamed county chunks + downtown LiDAR/aerial detail, third-person character.
 // World coordinates are metres east (x) / north (y) of the ROC origin; Three.js uses x east, y up, z south.
@@ -49,6 +50,7 @@ const $ = id => document.getElementById(id);
 import {pickReviewPosition, reviewPoint} from '/review_location.mjs';
 import {createReviewControls} from '/review_controls.mjs';
 const qs = new URLSearchParams(location.search);
+const sibleyTour=qs.get('tour')==='sibley';
 const REVIEW = reviewPoint(qs.get('review'));
 let reviewControls=null;
 const reviewChanges=new Map();
@@ -197,6 +199,7 @@ function setupPost() {
 let REFLECT_ON = true;
 function present() {
   if (QUALITY.trees) tickTrees(scene, camera, {woodMat: TRUNK, leafMat: CROWN, low: LOW, shadows: !LOW});
+  sibleyHall.tick(camera,me);
   tickPhotoreal(camera); tickProps(camera); tickPlace(performance.now());
   coatScene(scene,LOW);
   const su = sky.material.uniforms, metered = probe.userData.meter;
@@ -2016,6 +2019,11 @@ function colliderHit(x, y, z) {
     for (const b of c.colliders) {
       const [a, bb, cc, d] = b.box;
       if (x < a - RADIUS || x > cc + RADIUS || y < bb - RADIUS || y > d + RADIUS || z > b.top - 0.2) continue;
+      if (b.civic==='osm-way-108356292' && z<16.6 && z>10 && !OW?.driving) {
+        const hit=sibleyHall.hit(x,y);
+        if(hit===true) return true;
+        if(hit===false) continue;
+      }
       for (let k = 0; k < 9; k++) {
         const px = k ? x + Math.cos(k * Math.PI / 4) * RADIUS : x, py = k ? y + Math.sin(k * Math.PI / 4) * RADIUS : y;
         if (insideRing(px, py, b.rings[0]) && !b.rings.slice(1).some(r => insideRing(px, py, r))) return true;
@@ -2060,6 +2068,7 @@ canvas.addEventListener('contextmenu', e => e.preventDefault());
 const input = ROCControls ? new ROCControls.Input(window.localStorage) : null;
 
 function walkGroundAt(x,y,z=Infinity){
+  if (x>-842 && x<-786 && y>505 && y<566 && (z<16.6 || z===Infinity) && sibleyHall.floor(x,y)) return 11.98;
   const deck=Water.deckAt(x,y,z);
   const h=deck===null?groundAt(x,y):Math.max(groundAt(x,y),deck);
   if(deck!==null&&deck>groundAt(x,y)+.5)return deck;
@@ -2080,7 +2089,7 @@ function walkGroundAt(x,y,z=Infinity){
 }
 
 let WEATHER = null, RADIO = null, LIFE = null, SHELL = null;
-function writeSave() { if(REVIEW)return; try { const s = OW?.save?.(CLOCK); if (s) localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch {} }
+function writeSave() { if(REVIEW||sibleyTour)return; try { const s = OW?.save?.(CLOCK); if (s) localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch {} }
 addEventListener('pagehide', () => { if (me.ready && SHELL?.playing) writeSave(); });
 function applySettings(st, key) {
   wear.value = REVIEW || st.estimatedWear===false ? 0 : 1;
@@ -2246,6 +2255,13 @@ const hydroFx = new Water.Hydro(scene);
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => hydroFx.enableAudio(), {once: true});
 // home: Liberty Pole (R, busted, out cold); otherwise the saved position when there is one (first load).
 function respawn(home = true) {
+  if(!home && !REVIEW && sibleyTour){
+    const {px,py,nx,ny}=mercantileDoor(),x=px+nx*2.35,y=py+ny*2.35;
+    if(!loaded(x,y))return false;
+    cam.yaw=Math.atan2(nx,-ny);cam.pitch=0;rig.mode='first';
+    Object.assign(me,{x,y,z:walkGroundAt(x,y)+.08,heading:cam.yaw+Math.PI/2,vz:0,ready:true});
+    return true;
+  }
   const target = !home && SAVE ? [SAVE.player.x, SAVE.player.y] : spawnPoint;
   const s = findSpawn(target); if (!s) return false;
   me.x = s.x; me.y = s.y; me.z = walkGroundAt(s.x, s.y) + 0.5; me.vz = 0; me.ready = true;
@@ -2377,6 +2393,7 @@ function reviewFrame(now,dt){
   reviewControls.frame(now);
   requestAnimationFrame(loop);
 }
+const sibleyHall = mountSibley(THREE,scene);
 const rooms = interiors(THREE, scene, renderer, canvas, insideRing,
   (x,y) => !colliderHit(x,y,walkGroundAt(x,y)), walkGroundAt, () => {keys.clear(); tapped.clear(); reviewControls?.clearMotion();}, room=>coatScene(room,LOW,true));
 function loop(now) {
@@ -2463,6 +2480,9 @@ async function start() {
   world = d.world; detail = d.detail; reliefInfo = d.relief || null; defectsInfo = d.defects || null;
   detailSet = new Set(detail?.chunks || []);
   spawnPoint = d.spawn3d || world.spawn;
+  if(sibleyTour && !REVIEW){
+    const {px,py}=mercantileDoor();spawnPoint=[px,py];
+  }
   if(REVIEW){
     reviewHeader();
     const [x,y]=REVIEW.map(n=>Math.floor(n/world.size));
@@ -2471,7 +2491,7 @@ async function start() {
     }
     $('loading').textContent='Loading the latest build at this spot…';
   }
-  if (!REVIEW && !qs.get('fresh')) SAVE = readSave(localStorage.getItem(SAVE_KEY), {x: spawnPoint[0], y: spawnPoint[1]});
+  if (!REVIEW && !sibleyTour && !qs.get('fresh')) SAVE = readSave(localStorage.getItem(SAVE_KEY), {x: spawnPoint[0], y: spawnPoint[1]});
   if (detail?.stats?.ground_median != null) fallbackGround = detail.stats.ground_median - detail.elev_ref;
   $('sources').textContent = detail
     ? `Geometry © OpenStreetMap contributors (ODbL) · Heights & terrain: USGS 3DEP LiDAR ${detail.lidar.year} (public domain) · Aerial photos: ${detail.ortho.credit} (local reference copy) ${reliefInfo?.ready ? ` · Street relief and puddles: ${reliefInfo.source} (measured; repaving since 2017 not included)` : ''}${defectsInfo?.ready ? ` · Cracks: found in ${defectsInfo.source}` : ''} · Facades and street markings are estimates · Powered by Poly Haven (CC0 materials)`
