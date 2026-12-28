@@ -44,3 +44,19 @@ assert.equal(respawnSite('escaped', {x: 0, y: 0}, FAC), null);
 assert.match(wakeLines(respawnSite('outcold', {x: 0, y: 0}, FAC), 'outcold', 85)[1], /\$85/);
 assert.match(wakeLines(FAC.jail && {...FAC.jail, kind: 'jail'}, 'busted', 0)[1], /waived/);
 console.log('respawn sites ok');
+
+
+// Fully opaque menus keep streaming, allowing one ready-scene warmup.
+// Active play always renders. Paused backdrops redraw on enter/resize/settings
+// and once per second, without altering geometry, materials or resolution.
+const {worldFrameMode} = await import('../game_shell.js');
+assert.equal(worldFrameMode({opaque:true,ready:false}), 'hidden');
+assert.equal(worldFrameMode({opaque:true,ready:true,warmed:false}), 'warmup');
+assert.equal(worldFrameMode({opaque:true,ready:true,warmed:true,dirty:true}), 'hidden');
+assert.equal(worldFrameMode({paused:true,previous:'play'}), 'paused');
+assert.equal(worldFrameMode({paused:true,previous:'paused',elapsed:999}), 'held');
+assert.equal(worldFrameMode({paused:true,previous:'paused',elapsed:1000}), 'paused');
+assert.equal(worldFrameMode({paused:true,previous:'paused',elapsed:0,dirty:true}), 'paused');
+assert.equal(worldFrameMode({paused:false,previous:'hidden',elapsed:0}), 'play');
+assert.equal(worldFrameMode({paused:false,previous:'paused',elapsed:0}), 'play');
+console.log('world frame gate ok');

@@ -21,7 +21,7 @@ import {crispWall, applyFacadeFx, disableFacadeFx, FX} from '/facade_fx.js';
 import {SharedWorld} from '/shared3d.js';
 import * as Water from '/water3d.js';
 import {createOpenWorld} from '/open_world.js';
-import {createShell} from '/game_shell.js';
+import {createShell, worldFrameMode} from '/game_shell.js';
 import {GameClock, skyAt, density, START_HOUR, SAVE_KEY, readSave} from '/world_sim.js';
 import {Weather, SNOW, NIGHT, WET, SIGHT} from '/weather.js';
 import {Radio} from '/radio.js';
@@ -212,10 +212,14 @@ function setupPost() {
   resize();
 }
 let REFLECT_ON = true;
-function present() {
+let renderDirty = true, worldWarmed = false, lastPresented = -Infinity, lastFrameMode = 'hidden';
+function prepareStreaming() {
   if (QUALITY.trees) tickTrees(scene, camera, {woodMat: TRUNK, leafMat: CROWN, low: LOW, shadows: !LOW});
   sibleyHall.tick(camera,me);
   tickPhotoreal(camera); tickProps(camera); tickPlace(performance.now());
+}
+function present() {
+  prepareStreaming();
   coatScene(scene,LOW);
   const su = sky.material.uniforms, metered = probe.userData.meter;
   setSunlight(SUN_DIR, sun.color, {night: NIGHT.value, cover: su.cover.value});
@@ -232,6 +236,7 @@ function present() {
   KIT.night.value = NIGHT.value; tickForms(NIGHT.value);
   updateCrowns(WEATHER ? (WEATHER.targetNight ?? NIGHT.value) : 0); LITTER.visible = (WEATHER?.season || 'fall') === 'fall'; if (!LOW && me.ready) updateReflection(renderer, scene, camera, groundAt(me.x, me.y), REFLECT_ON); if (composer) { if (bloom) bloom.strength = .055 + .055 * NIGHT.value; composer.render(); } else renderer.render(scene, camera); }
 function resize() {
+  renderDirty = true;
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if(LOW&&!HOLD && w && h){
     const cap=lowCap(w,h);
@@ -2120,6 +2125,7 @@ function writeSave() { if(REVIEW||sibleyTour)return; try { const s = OW?.save?.(
   } } catch {} }
 addEventListener('pagehide', () => { if (me.ready && SHELL?.playing) writeSave(); });
 function applySettings(st, key) {
+  renderDirty = true;
   wear.value = REVIEW || st.estimatedWear===false ? 0 : 1;
   jointMat.visible = !!wear.value;
   streetMM = Number(st.lensMM) || 38; rig.fovBase=verticalFov(streetMM,camera.aspect); rig.fov=rig.fovBase; cam.sens = Number(st.mouse) || 1; cam.invertY = !!st.invertY;
@@ -2461,9 +2467,29 @@ function loop(now) {
   if (me.ready) hydroFx.tick(dt, me, camera);
   if (me.ready && SHARED) sharedTick(dt, now);
   if(!renderer.shadowMap.autoUpdate&&me.ready&&(me.speed>.1||!me.grounded)&&now-lastShadow>140){renderer.shadowMap.needsUpdate=true;lastShadow=now;}
-  present();
-  fpsFrames++; fpsTime += dt; hudTime += dt; newsTime += dt;
-  if (hudTime > 0.5 && me.ready) {
+  const mode = worldFrameMode({opaque:!!SHELL?.opaqueMenu, paused, ready:me.ready,
+    warmed:worldWarmed, dirty:renderDirty, previous:lastFrameMode, elapsed:now-lastPresented});
+  const activeFrame = mode === 'play' && me.ready && !TRAVEL;
+  // Capture the normal rendered frame, not a second copy solely for analytics.
+  const sample = activeFrame && hudTime + dt > .5 && now - perfAt > 15000;
+  let frameCost = null;
+  if (mode === 'hidden' || mode === 'held') prepareStreaming();
+  else {
+    const i=renderer.info, autoReset=i.autoReset;
+    if(sample){i.autoReset=false;i.reset();}
+    try {
+      present();
+      if(sample)frameCost={draws:i.render.calls,triangles:i.render.triangles};
+    } finally {if(sample)i.autoReset=autoReset;}
+    worldWarmed ||= me.ready;
+    lastPresented = now;
+    renderDirty = false;
+  }
+  lastFrameMode = mode === 'held' ? 'paused' : mode;
+  if(activeFrame){fpsFrames++;fpsTime+=dt;hudTime+=dt;}
+  else{fpsFrames=0;fpsTime=0;hudTime=0;}
+  newsTime += dt;
+  if (activeFrame && hudTime > 0.5) {
     hudTime = 0;
     const built = [...chunks.values()].filter(c => c.group);
     const measuredFps = fpsFrames/Math.max(fpsTime,.001);
@@ -2490,7 +2516,7 @@ function loop(now) {
         else if(quick&&currentPixelRatio>=cap-.001&&shafts&&!shafts.wanted&&measuredFps>45){shafts.wanted=true;qualitySince=now;}
       }
     }
-    if (now - perfAt > 15000) { perfAt = now; recordPerf(measuredFps); }
+    if (frameCost) { perfAt = now; recordPerf(measuredFps, frameCost); }
     $('where').textContent = regionMap ? `${nearestRoad()} · ${regionMap.describe(me.x, me.y)}` : nearestRoad();
     $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · quality ${LOW ? 'Low' : 'Auto'}${SHARED ? ` · found ${SHARED.found.size}/${SHARED.discoverable} Rochester oddities` : ''} · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR · Blender assets ${built.reduce((n,c)=>n+(c.exported||0),0)} · scanned ${built.reduce((n,c)=>n+(c.scans||0),0)} · reviewed facades ${built.reduce((n,c)=>n+(c.reviewed||0),0)} · hand-matched ${built.reduce((n,c)=>n+(c.handMatched||0),0)} · photo looks ${photoLooks} (video, approximate) · Sibley photo materials ${sibleyMaterials.size}/4 (approximate) · street relief measured (LiDAR 2017) ${STREET_RELIEF.chunks.size} chunks · generic materials (unverified) ${genericMaterials}/6${environmentReady?' · HDR lighting':''} · water & bridges: LiDAR/OSM estimate · ${me.swimming ? 'swimming' : me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
     fpsFrames = 0; fpsTime = 0;
@@ -2501,9 +2527,8 @@ function loop(now) {
 }
 
 // The City Development page (/city) shows this browser's last measured session. Nothing leaves the computer.
-let perfAt = 0, frameCost = null;
-function recordPerf(fps) {
-  const i = renderer.info; i.autoReset = false; i.reset(); present(); frameCost = {draws: i.render.calls, triangles: i.render.triangles}; i.autoReset = true; // one whole frame, shadows and effects included
+let perfAt = 0;
+function recordPerf(fps, frameCost) {
   const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'), recent = frameStats.slice(-60);
   try { localStorage.setItem('roc.perf.v1', JSON.stringify({at: Date.now(), fps: Math.round(recent.reduce((s, v) => s + v, 0) / (recent.length || 1)) || Math.round(fps), ...frameCost, heap_mb: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null, quality: LOW ? 'Low' : profileName === 'Workstation' ? 'Workstation' : 'Auto', gpu: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : null})); } catch { /* storage full or blocked */ }
 }
