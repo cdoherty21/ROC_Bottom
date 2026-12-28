@@ -48,3 +48,33 @@ test('people get rim light and no street grime; only skin gets the soft shadow e
   assert.doesNotMatch(wall.fragmentShader, /rocSunLit=/);
   assert.equal(new Set([cloth.key, skin.key, wall.key]).size, 3); // different shaders must not share a compiled program
 });
+
+// Exercise the real weather preset application, without needing a WebGL renderer.
+const {Weather} = await load('weather');
+function weatherLook(kind, time, sky = null) {
+  const color = () => new THREE.Color(), value = () => ({value: color()});
+  const api = { sky: {uniforms:{top:value(), bottom:value()}}, haze:color(),
+    fog:{color:color()}, fx:{skyTop:color(),skyHorizon:color()}, sunDir:new THREE.Vector3(),
+    sun:{color:color()}, renderer:{}, air:{value:0}, scene:{environment:null},
+    probe:new THREE.LightProbe(), viewDistance:1000 };
+  const w = {api,kind,time,sky,season:'fall',crownMat:{},rain:{},snow:{}};
+  Weather.prototype.apply.call(w);
+  return {m:api.probe.userData.meter, elevation:api.sunDir.y, dark:w.targetNight,
+    exposure:api.renderer.toneMappingExposure, sky:api.sky.uniforms.top.value};
+}
+test('urban night skyglow remains below dusk, while the original daytime meter is unchanged', () => {
+  for (const kind of ['sun','wet','gloom','rain','snow']) {
+    const day = weatherLook(kind,'day'), dusk = weatherLook(kind,'dusk'), night = weatherLook(kind,'night');
+    const originalNight = meter(kind,night.elevation,.000001,.000008);
+    assert.deepEqual(day.m, meter(kind,day.elevation,1,1), kind);
+    assert.equal(day.exposure,1.02);
+    assert.equal(night.dark,1);
+    assert.equal(night.exposure,.88); // don't brighten emissives or alter overall tone mapping
+    assert.equal(night.m.sunLux, originalNight.sunLux); // no additional direct moon/sun illumination
+    assert.ok(night.m.sky > originalNight.sky * 5, kind+' night legibility');
+    assert.ok(night.m.sky < dusk.m.sky * .5, kind+' remains noticeably darker than dusk');
+    assert.ok(night.sky.r < dusk.sky.r && night.sky.g < dusk.sky.g && night.sky.b < dusk.sky.b);
+    const twilight = weatherLook(kind,'dusk',{a:'dusk',b:'night',t:.5});
+    for(const k of ['skyLux','sunLux']) assert.ok(Math.abs(twilight.m[k]-(dusk.m[k]+night.m[k])*.5)<1e-9, kind+' continuous '+k);
+  }
+});
