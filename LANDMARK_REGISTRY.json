@@ -586,6 +586,74 @@
    ],
    "next_step": "Owner review.",
    "owner_reviewed": false
+  },
+  {
+   "id": "clinton-corner-row",
+   "name": "Main and Clinton corner row",
+   "district": "downtown-core",
+   "osm_id": "osm-way-290747647",
+   "map_names": [
+    "main and clinton corner row"
+   ],
+   "model": "photographic model (photoreal/clinton)",
+   "published_height_m": null,
+   "current_status": "Photographed vacant and boarded up April 9, 2024. Clinton Avenue beyond the corner building is estimated.",
+   "sources": [
+    "https://commons.wikimedia.org/wiki/File:Main_Street_and_Clinton_Avenue,_Rochester,_NY_(54420884503).jpg"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "alliance-building",
+   "name": "Alliance Building",
+   "district": "downtown-core",
+   "osm_id": "osm-way-108356291",
+   "map_names": [
+    "alliance building"
+   ],
+   "model": "photographic model (photoreal/alliance)",
+   "published_height_m": null,
+   "current_status": "Standing; 183 East Main St. Courts and the back are estimated.",
+   "sources": [
+    "https://commons.wikimedia.org/wiki/File:Alliance_Building_(Lincoln_Rochester_Trust_Building),_Main_Street_and_Stone_Street,_Rochester,_NY_(54420886468).jpg"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "national-company-building",
+   "name": "National Company Building",
+   "district": "downtown-core",
+   "osm_id": "osm-way-508444507",
+   "map_names": [
+    "national company building"
+   ],
+   "model": "photographic model (photoreal/national)",
+   "published_height_m": null,
+   "current_status": "Standing; a hotel in 2024. Hotel signs and flags left out. Rear half of Stone Street is estimated.",
+   "sources": [
+    "https://commons.wikimedia.org/wiki/File:National_Company_Building,_Main_Street_and_Stone_Street,_Rochester,_NY_(54420639956).jpg"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "155-east-main",
+   "name": "155 East Main Street",
+   "district": "downtown-core",
+   "osm_id": "osm-way-608019952",
+   "map_names": [
+    "155 east main street"
+   ],
+   "model": "photographic model (photoreal/main155)",
+   "published_height_m": null,
+   "current_status": "Standing; no LiDAR height, so about 14.4 m is read from the photo.",
+   "sources": [
+    "https://commons.wikimedia.org/wiki/File:National_Company_Building,_Main_Street_and_Stone_Street,_Rochester,_NY_(54419785712).jpg"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
   }
  ]
 }

@@ -990,6 +990,186 @@
     720
    ],
    "quality": "low"
+  },
+  "clinton-corner": {
+   "note": "The old corner row at Main and Clinton, as in the reference photograph",
+   "x": -834,
+   "y": 478,
+   "h": 1.7,
+   "yaw": 40,
+   "pitch": 14,
+   "fov": 66,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "clinton-front": {
+   "note": "The three old shop fronts from across Main Street",
+   "x": -857,
+   "y": 474,
+   "h": 1.7,
+   "yaw": 0,
+   "pitch": 14,
+   "fov": 76,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "alliance-corner": {
+   "note": "Alliance Building from Main and Stone, as in the reference photograph",
+   "x": -931,
+   "y": 469,
+   "h": 1.7,
+   "yaw": -136,
+   "pitch": 42,
+   "fov": 92,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "national-corner": {
+   "note": "National Company Building from Main and Stone, as in the reference photograph",
+   "x": -912,
+   "y": 474,
+   "h": 1.7,
+   "yaw": 142,
+   "pitch": 16,
+   "fov": 72,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "national-front": {
+   "note": "National Company Building and 155 East Main from across Main",
+   "x": -948,
+   "y": 473,
+   "h": 1.7,
+   "yaw": -171,
+   "pitch": 14,
+   "fov": 78,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "clinton-close": {
+   "note": "Broken bay window, rusted sign face and peeling corner, close",
+   "x": -853,
+   "y": 486.5,
+   "h": 1.7,
+   "yaw": 14,
+   "pitch": 28,
+   "fov": 62,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "alliance-door": {
+   "note": "Alliance Building entrance under its copper canopy",
+   "x": -912,
+   "y": 470,
+   "h": 1.7,
+   "yaw": -161,
+   "pitch": 14,
+   "fov": 66,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "national-street": {
+   "note": "National Company shop front and balconies, close",
+   "x": -936,
+   "y": 462,
+   "h": 1.7,
+   "yaw": -172,
+   "pitch": 16,
+   "fov": 74,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "main-night": {
+   "note": "Alliance and National Company after dark",
+   "x": -948,
+   "y": 473,
+   "h": 1.7,
+   "yaw": -171,
+   "pitch": 14,
+   "fov": 78,
+   "hour": 21.5,
+   "time": "night",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "clinton-night": {
+   "note": "The boarded-up row stays dark at night",
+   "x": -857,
+   "y": 474,
+   "h": 1.7,
+   "yaw": 0,
+   "pitch": 14,
+   "fov": 76,
+   "hour": 21.5,
+   "time": "night",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
   }
  }
 }

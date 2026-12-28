@@ -49,12 +49,21 @@ A full build takes about 15 minutes on 2 cores. `web/car_core.js` is a copy of `
 | --- | --- | --- |
 | Sibley Square | `scene.py`, `sibley()` | LeMay photo April 9, 2024; USGS LiDAR for the tall wing (starts 67.4 m from Clinton, 50.3 m high) and clock position. Rear walls estimated |
 | Granite Building | `granite.py` | LeMay photos April 9, 2024 (Commons, CC BY-SA 2.0, looked at only); OSM outline; LiDAR roof 48.5 m. North and east walls estimated. No building name or tenant signs |
+| Main and Clinton corner row | `downtown.py`, `clinton_row()` | LeMay photos April 9, 2024 (looked at only); OSM outline; LiDAR 14.9 m front, 10.7 m behind. Vacant, so its windows stay dark at night (`dark`). Clinton Avenue past the corner building is estimated. No shop names |
+| Alliance Building | `downtown.py`, `alliance()` | Same photo set; LiDAR tiers for the three wings and roof houses (57.5 m, 61.7 m). Courts, east side and back estimated |
+| National Company Building | `downtown.py`, `national()` | Same photo set; LiDAR roof 24.9 m. Rear half of Stone Street, west side and back estimated. No hotel signs or flags |
+| 155 East Main | `downtown.py`, `main155()` | Same photo set. No LiDAR height for this outline: height read from the photo |
 
 To add one: write a module with a function that fills a `Scene`, add it to `SITES` in `gamepack.py` (OSM id, corner, angle, ground height, solid outline), run `python3 tools/photoreal/gamepack.py <name> quick`, look at it with `node tools/cloud.mjs shot`, then bake without `quick` and commit `photoreal/<name>/`. Views: `sibley-corner`, `granite-corner`, `granite-main`.
+- **Far away:** each group in `meta.json` has `far`, the quads worth drawing at a distance. Beyond 130 m (55 m on Low) only those are drawn, about a third.
+- **Shade:** the game's sky probe has no light bounced off sunlit pavement, so walls facing away from the sun get extra (`prBounce`). It fades at night.
+- **Surfaces** load when the first building needs them. `common` (neutral clay, tinted per building), `painted` and `flaked` brick share one set of joints.
+- Views: `clinton-corner`, `-front`, `-close`, `-night`, `alliance-corner`, `alliance-door`, `national-corner`, `-front`, `-street`, `main-night`.
+
 The walk-around preview in `web/` still shows the first Sibley, before the LiDAR corrections.
 
 ## Next
 
 1. Owner review of the `corner` view against the reference photo.
-2. More buildings, one at a time. Good photo sets exist for the row across Main from Sibley, the National Company, Alliance, Wilder and Powers buildings.
+2. More buildings, one at a time. Good photo sets exist for 200 East Main (next to the corner row), One East Avenue, Wilder, Powers and Talman.
 3. Street trees and pavement now look weakest beside these buildings.

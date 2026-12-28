@@ -85,6 +85,43 @@ def buff(out, S=2048):
     g = np.clip((26-np.minimum(y, 400-y))/7, 0, 1)[:, None, None]; c = c*(1-.62*g); up = np.exp(-((y-27)/7)**2)[:, None]; dn = np.exp(-((400-y-27)/7)**2)[:, None]
     n[..., 1] = np.clip(n[..., 1]+95*(dn-up), 0, 255); cv2.imwrite(str(out/'buff_c.jpg'), c.astype(np.uint8), [1, 91]); cv2.imwrite(str(out/'buff_n.jpg'), n.astype(np.uint8), [1, 90]); return m
 
+def common(out):
+    """Ordinary 203 x 67.7 mm brick in running bond. common = neutral clay (tinted per building), painted = one coat of paint over it, both 2.44 x 1.625 m;
+    flaked = old white paint coming off red brick, 4.88 x 3.25 m. All three share common_n."""
+    def field(S, W, H, seed):
+        bl, ch = 203.33, 67.708; nx, ny = round(W/bl), round(H/ch); y, x = np.mgrid[0:S, 0:S].astype(np.float32); x = (x+.5)*W/S; y = (S-1-y+.5)*H/S; r = np.random.default_rng(seed)
+        row = np.floor(y/ch).astype(int) % ny; xs = x+(row % 2)*bl/2; c = np.floor(xs/bl).astype(int) % nx; e = np.minimum(np.minimum(xs % bl, bl-xs % bl), np.minimum(y % ch, ch-y % ch))-4.6+(noise(S, S, 200, 200, 2, seed=seed+1)-.5)*3
+        f = np.clip(e/2.4, 0, 1); return r, row, c, nx, ny, f*f*(3-2*f), xs % bl, y % ch
+    S = 1024; W, H = 2440., 1625.; r, row, c, nx, ny, f, fx, fy = field(S, W, H, 300); g = noise(S, S, 400, 400, 2, seed=301)-.5; m = noise(S, S, 40, 24, 4, seed=302)-.5
+    val = np.exp(r.normal(0, .16, (ny, nx)))[row, c]; warm = r.normal(0, .022, (ny, nx))[row, c]; col = np.dstack([.42*(1+warm), np.full((S, S), .40), .38*(1-warm)])*(val*(1+.5*g+.35*m))[..., None]
+    mort = .36*(1+.4*g)[..., None]*np.array([1., .97, .92]); h = f*5+g*1.0*f+r.normal(0, .5, (ny, nx))[row, c]*f+(r.normal(0, .010, (ny, nx))[row, c]*(fy-34)+r.normal(0, .003, (ny, nx))[row, c]*(fx-100))*f
+    save(out, 'common', col*f[..., None]+mort*(1-f)[..., None]*.72, h, np.clip(.84+.2*g, .5, 1), (W/S, H/S), .8, 90)
+    v = (noise(S, S, 5, 5, 6, .6, seed=303)-.5); col = .5*(1+.10*(val-1)+.16*v+.10*g)*(.70+.30*f); np.save('/tmp/pr/_p.npy', f); c8 = np.dstack([col]*3); cs = np.where(c8 <= .0031308, c8*12.92, 1.055*c8**(1/2.4)-.055); cv2.imwrite(str(out/'painted_c.jpg'), (cs*255+.5).astype(np.uint8), [1, 88])
+    S = 2048; W, H = 4880., 3250.; r, row, c, nx, ny, f, fx, fy = field(S, W, H, 310); g = noise(S, S, 800, 800, 2, seed=311)-.5; val = np.exp(r.normal(0, .17, (ny, nx)))[row, c]
+    clay = lin('8a4632')*(val*(1+.6*g+.4*(noise(S, S, 60, 40, 4, seed=312)-.5)))[..., None]; clay = clay*f[..., None]+lin('8c8174')*(.75*(1-f))[..., None]
+    big = noise(S, S, 3, 3, 5, .55, seed=313); fine = noise(S, S, 60, 34, 5, .62, seed=314); per = r.normal(0, .12, (ny, nx))[row, c]; keep = big*.75+fine*.55+per*f+(1-f)*.10; k = np.clip((keep-.62)*9, 0, 1)
+    edge = np.clip(1-np.abs(keep-.62)*22, 0, 1); paint = lin('cbc4ba')*(1+.16*g+.30*(noise(S, S, 6, 50, 5, seed=315)-.5))[..., None]*(.72+.28*f)[..., None]; col = clay*(1-k)[..., None]+paint*k[..., None]; col *= (1-.22*edge)[..., None]
+    s = np.clip(col, 0, 1); s = np.where(s <= .0031308, s*12.92, 1.055*np.maximum(s, 1e-6)**(1/2.4)-.055); cv2.imwrite(str(out/'flaked_c.jpg'), (s[..., ::-1]*255+.5).astype(np.uint8), [1, 86])
+
+def osb(out, S=1024):
+    """Strand board: overlapping pressed flakes. Tile 1.22 x 1.22 m."""
+    r = np.random.default_rng(320); im = np.full((S, S, 3), (92, 140, 176), np.uint8); hh = np.full((S, S), 128, np.uint8); P = [lin(h) for h in ('c79a5b', 'b98847', 'd6ad6e', 'a8773b', 'c9a066', 'dcb97f', '96683a')]
+    for _ in range(9000):
+        x, y = r.integers(0, S, 2); a = r.normal(0, .55); L, w = r.uniform(26, 75), r.uniform(5, 15); q = np.array([(-L, -w*.7), (-L*.7, -w), (L*.8, -w*.8), (L, w*.5), (L*.6, w), (-L*.8, w*.9)])/2*r.uniform(.8, 1.2, (6, 2)); q = q@np.array([[math_c(a), math_s(a)], [-math_s(a), math_c(a)]]); c = P[r.integers(7)]*r.uniform(.85, 1.12); c = tuple(int(v) for v in (np.clip(c, 0, 1)**(1/2.2)*255)[::-1]); hv = int(r.integers(90, 170))
+        for ox in (0, -S, S):
+            for oy in (0, -S, S):
+                if -80 < x+ox < S+80 and -80 < y+oy < S+80: z = np.int32((q+[x+ox, y+oy])*16); cv2.fillPoly(im, [z], c, cv2.LINE_AA, 4); cv2.polylines(im, [z], True, tuple(int(v*.86) for v in c), 1, cv2.LINE_AA, 4); cv2.fillPoly(hh, [z], hv, cv2.LINE_AA, 4)
+    c = (im[..., ::-1]/255.)**2.2*(1+.5*(noise(S, S, 500, 500, 2, seed=321)-.5)+.35*(noise(S, S, 3, 4, 5, seed=322)-.5))[..., None]
+    return save(out, 'osb', c, hh/255.*1.4, np.full((S, S), .75), (1220/S,)*2, .8, 86)
+
+math_c, math_s = np.cos, np.sin
+
+def rust(out, S=1024):
+    """Sheet steel sign face: old cream enamel lost to rust. Tile 3 x 3 m."""
+    m = noise(S, S, 5, 5, 7, .66, seed=330); v = noise(S, S, 5, 60, 5, seed=331); g = noise(S, S, 500, 500, 2, seed=332)-.5; f = noise(S, S, 30, 30, 5, .7, seed=333)
+    k = np.clip((.5*m+.25*v+.35*f-.44)*7, 0, 1)[..., None]; a = np.clip((f-.35)*2, 0, 1)[..., None]; ru = (lin('7a4526')*(1-a)+lin('9c6234')*a)*(1+.6*g+.5*(m-.5))[..., None]; dark = np.clip((noise(S, S, 24, 24, 5, seed=334)-.62)*5, 0, 1)[..., None]; ru = ru*(1-.6*dark)
+    cr = lin('b9ab90')*(1+.3*(v-.5)+.2*g)[..., None]; col = ru*k+cr*(1-k); return save(out, 'rust', col, -k[..., 0]*.6+g*.5*k[..., 0], np.clip(.55+.35*k[..., 0], 0, 1), (3000/S,)*2, .8, 87)
+
 def concrete(out, S=2048):
     """Sidewalk flags 1.5 m square with tooled edges, gum, stains. Tile 6 x 6 m."""
     W = 6000.; mm = (W/S, W/S); y, x = np.mgrid[0:S, 0:S].astype(np.float32); x = (x+.5)*mm[0]; y = (y+.5)*mm[1]

@@ -11,7 +11,8 @@ import math
 import numpy as np
 
 MATS = ['brick', 'stone', 'cornice', 'frame', 'glass', 'copper', 'concrete', 'asphalt', 'roof', 'dial',
-        'dark', 'granite', 'bark', 'black', 'paint', 'green', 'tan', 'red', 'flag', 'white', 'steel', 'orange', 'yellow', 'stucco', 'proxy', 'pale', 'buff', 'terra', 'bronze', 'awning']
+        'dark', 'granite', 'bark', 'black', 'paint', 'green', 'tan', 'red', 'flag', 'white', 'steel', 'orange', 'yellow', 'stucco', 'proxy', 'pale', 'buff', 'terra', 'bronze', 'awning',
+        'rbrick', 'trim', 'teal', 'wood', 'wpaint', 'slate', 'dkgreen', 'cream', 'flaked', 'osb', 'rust', 'cbrick', 'ybrick', 'cobrick', 'crbrick', 'lime']
 MAT = {n: i for i, n in enumerate(MATS)}
 rng = np.random.default_rng(1904)
 
