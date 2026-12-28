@@ -1,5 +1,7 @@
 # City progress
 
+December 28, 2026 • The Mercantile and clock atrium are walkable in an approximate interior scene. Browser preview tested separately. Street alignment awaits live review.
+
 What is true today. Counts for the real city need one run of the registry on the owner's computer; none are guessed here.
 
 ## December 24, 2026, session 2

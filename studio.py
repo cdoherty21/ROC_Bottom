@@ -81,6 +81,7 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/junctions3d.js":("junctions3d.js","application/javascript; charset=utf-8"),
           "/world_sim.js":("world_sim.js","application/javascript; charset=utf-8"),
           "/shops.js":("shops.js","application/javascript; charset=utf-8"),
+          "/sibley.js":("sibley.js","application/javascript; charset=utf-8"),
           "/interiors.js":("interiors.js","application/javascript; charset=utf-8"),
           "/jobs.js":("jobs.js","application/javascript; charset=utf-8"),
           "/wardrobe.js":("wardrobe.js","application/javascript; charset=utf-8"),

@@ -1,10 +1,11 @@
 {
  "version": 1,
  "_note": "Work order for the whole city. District circles are approximate and only used to count progress; they are not neighborhood boundaries. Districts without a circle are not counted yet. Status is what is true today.",
- "updated": "2026-12-24",
+ "updated": "2026-12-28",
  "districts": [
   {
    "id": "downtown-core",
+   "interior_followup": "Verify Sibley Mercantile street entry and extend the gallery corridor.",
    "name": "Downtown Core",
    "phase": 1,
    "lon": -77.6085,
