@@ -92,3 +92,28 @@ body #gs-start.gs-has-menu-art .gs-small { text-shadow:0 1px 5px #000; color:#e0
   body #gs-start.gs-has-menu-art .gs-menu button { min-height:46px; }
   body #gs-start.gs-has-menu-art .gs-small { position:static; margin-top:20px; text-align:left; padding:0; background:none; }
 }
+
+/* Hand-lettered tagline is anchored to the approved 16:9 High Falls image,
+   not the menu button stack. Keep the original wordmark untouched. */
+@font-face {
+  font-family:"ROC Script"; src:url("./fonts/LobsterTwo-BoldItalic.ttf") format("truetype"); font-weight:700; font-style:italic; font-display:swap;
+}
+@font-face {
+  font-family:"ROC Display"; src:url("./fonts/BarlowCondensed-Bold.ttf") format("truetype"); font-weight:700; font-style:normal; font-display:swap;
+}
+body #gs-start.gs-has-menu-art {
+  --roc-hero-w:min(100vw, calc(100dvh * 16 / 9));
+  --roc-hero-h:calc(var(--roc-hero-w) * 9 / 16);
+}
+body #gs-start.gs-has-menu-art .gs-tag {
+  position:absolute; top:calc((100dvh - var(--roc-hero-h)) / 2 + var(--roc-hero-h) * .367);
+  left:calc((100vw - var(--roc-hero-w)) / 2 + var(--roc-hero-w) * .059);
+  margin:0; color:#fff0d4; font:italic 700 clamp(12px,calc(var(--roc-hero-w) * .0255),40px)/1.12 "ROC Script","Segoe Script",Georgia,cursive;
+  transform:rotate(-7deg); transform-origin:left center; letter-spacing:.005em; white-space:nowrap;
+  text-shadow:0 1px 2px #0a101a,0 2px 6px #0a101a; -webkit-text-stroke:.18px #1b1714;
+  pointer-events:none;
+}
+@media (orientation:portrait) {
+  body #gs-start.gs-has-menu-art {--roc-hero-w:100vw;--roc-hero-h:calc(100vw * 9 / 16);}
+  body #gs-start.gs-has-menu-art .gs-tag {top:calc(var(--roc-hero-h) * .367);left:calc(var(--roc-hero-w)*.059);font-size:clamp(12px,calc(var(--roc-hero-w)*.026),25px);}
+}

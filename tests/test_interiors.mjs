@@ -67,7 +67,7 @@ const liteScene=new T.Scene(), lite=mountSibley(T,liteScene,true);
 delete globalThis.document;
 const triangles=root=>{
   let count=0;
-  root.traverse(o=>{if(o.geometry) count+=(o.geometry.index?.count??o.geometry.attributes.position.count)*(o.count||1)/3;});
+  root.traverseVisible(o=>{if(o.geometry) count+=(o.geometry.index?.count??o.geometry.attributes.position.count)*(o.count||1)/3;});
   return count;
 };
 assert.ok(triangles(liteScene)<80000);
@@ -108,4 +108,53 @@ for(const [i,frame] of frames.entries()){
   assert.ok(frame.children.every(o=>Math.abs(o.position.x)>1.5));
   assert.ok(frames[1-i].children.every(o=>Math.abs(o.position.x)<1));
   assert.ok(Math.abs(leaf.position.x-10)<1);
+}
+
+// Climb all five flights and walk back down. Follow each tread with the
+// previous foot height just as locomotion.js does. Check the elevator in transit.
+import {decks} from '../sibley_levels.js';
+for(const model of [lite,building]){
+  let z=11.98;
+  const leg=(a,b,c,d)=>{
+    const n=Math.ceil(Math.hypot(c-a,d-b)*12);
+    for(let j=0;j<=n;j++){
+      const x=a+(c-a)*j/n,y=b+(d-b)*j/n,p=roomPoint(x,y);
+      const h=model.height(...p,z);
+      assert.ok(h!==null&&Math.abs(h-z)<.12,'step '+[x,y,z,h]);
+      assert.equal(model.hit(...p,h+.35),false,'barrier '+[x,y,h]);
+      z=h;
+    }
+  };
+  leg(34.6,42.5,75.5,42.5);
+  for(const dir of [1,-1]){
+    const a=77-dir*1.5,b=77+dir*1.5;
+    for(let k=1;k<=5;k++){
+      leg(a,42.5,a,53.5);leg(a,53.5,b,53.5);leg(b,53.5,b,42.5);
+      assert.ok(Math.abs(z-11.98-decks[dir===1?k:5-k])<1e-5);
+      if(k<5)leg(b,42.5,a,42.5);
+    }
+  }
+  leg(75.5,42.5,84,42.5);leg(84,42.5,84,47);
+  const [x,y]=roomPoint(84,47), me={x,y,z,grounded:true};
+  assert.equal(model.select(3),false);
+  model.advance(me,1/30);
+  for(const i of [5,1,4,2,3,0]){
+    assert.ok(model.select(i));
+    assert.equal(model.select(0),false);
+    for(let j=0;j<340;j++){
+      const previous=me.z;
+      model.advance(me,1/30);
+      assert.ok(Math.abs(me.z-previous)<.16);
+      assert.ok(Math.abs(model.height(x,y,me.z)-me.z)<1e-5);
+    }
+    assert.ok(Math.abs(me.z-11.98-decks[i])<1e-5);
+    const p=roomPoint(84,42.5);
+    assert.equal(model.hit(...p,me.z+.35),false);
+    assert.equal(model.height(...p,me.z),me.z);
+    if(model===lite){
+      cam.position.set(x,me.z+1.6,-y);model.tick(cam,me);
+      assert.ok(liteScene.getObjectByName('Sibley '+(i+1)).visible);
+      assert.ok(triangles(liteScene)<80000);
+    }
+  }
 }

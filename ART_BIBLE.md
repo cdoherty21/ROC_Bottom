@@ -45,7 +45,7 @@ The five originals are preserved in GitHub on the game-first release branch ([PR
 - Text is always **ROC BOTTOM** (two words; uppercase in the wordmark). Do not substitute ROCK BOTTOM or use official GTA/Rockstar branding.
 - Approved logo design: stacked, bold, condensed cream letters, black outline and subtle distressed ink texture, slightly irregular graphic composition. Use the exact supplied artwork; do not redraw its logo merely to obtain a similar font.
 - Pending reusable asset: transparent PNG and SVG/vector master of the owner-approved logo, with one-color/inverted variants and standalone application icon. Obtain owner approval before replacing the embedded wordmark. Preserve the original graphic.
-- Use a strong condensed display face for headings, a clean legible sans-serif for UI and a restrained serif italic for the tagline. Current UI can use system type without downloads; select and bundle a properly licensed font if approved. No fake font matching or unlicensed commercial fonts.
+- Use a strong condensed display face for headings, a clean legible sans-serif for UI and a restrained serif italic for the tagline. The owner requested an angled, readable cursive tagline aligned directly below the logo. Use bundled Lobster Two Bold Italic (SIL OFL) for script and Barlow Condensed Bold (SIL OFL) for editorial modal headings; body and controls retain legible system sans-serif. Both original font files and licenses are stored locally under fonts/. No fake font matching or unlicensed commercial fonts.
 - Clear space around any standalone wordmark: at least one-quarter of its height. Never stretch, skew, blur or cover it with a button. Do not overlay another rendered logo over art that already contains one.
 
 ### 3.2 Palette (working design tokens)
@@ -73,7 +73,7 @@ Interactive warning, error, health and selection colors must also have an icon o
 - Prefer a 16:9 landscape master (1920×1080 or higher when available); the supplied 1344×756 originals are approved. Supply a portrait-specific composition only when the owner requests one. Do not stretch or crop away the embedded logo.
 - Include enough negative space for controls/loading feedback. Preserve the original; export compressed delivery variants when justified and compare visually against the master.
 - Each artwork entry has an ID, subject, intended screen, source/rights, approval status, file path, dimensions and version. Record new approvals here or in a dedicated artwork manifest as the library grows. Keep only redistributable assets in public GitHub.
-- Main-menu art is a separate role from loading art; change it only at Connor's direction. The loading rotation discovers numbered files under `cloud/artwork/loading/`; new slide every seven seconds, smooth one-second crossfade, no artificial delay before the player enters the game.
+- Main-menu art is a separate role from loading art; change it only at Connor's direction. The loading rotation discovers numbered files under `cloud/artwork/loading/`; shuffle at each loading view (avoid repeating the previous first image in the same tab), new slide every seven seconds, smooth one-second crossfade, no artificial delay before the player enters the game.
 - Artwork in the repository is a visual target, NOT an in-engine screenshot. Promotional images should distinguish illustration from actual gameplay.
 
 ## 4. Interface art system
@@ -83,7 +83,7 @@ The game launches like a finished console title: branded startup/loading, main m
 | Screen | Visual rule |
 |---|---|
 | Main menu | High Falls hero, its native upper-left logo intact; cream primary **Play / Continue**, dark slate secondary **Settings**, **Controls**, **Credits** in the lower-left foreground. Keep falls/skyline clear. Portrait: full art above a compact button list. |
-| Loading | Entire approved illustration visible, unobtrusive spinner/progress and optional Rochester tip near bottom. Seven-second rotation, one-second crossfade, reduced-motion still. Never hold ready gameplay just to show another picture. |
+| Loading | Entire approved illustration visible, unobtrusive spinner/progress and optional Rochester tip near bottom. Randomized order per load, seven-second rotation, one-second crossfade, reduced-motion still. Never hold ready gameplay just to show another picture. |
 | Pause/settings | Same slate/cream language, readable hierarchy, translucent/solid contrast as needed, not an unrelated dashboard. |
 | Map | Geographic accuracy first. Dark coherent cartographic style, major/minor road hierarchy, building outlines near zoom, route and player markers with meaningful shapes. Consistent typography, no distracting black grid/borders. |
 | HUD | Minimal: minimap, street/location, essential health/action status and short readable prompts. No debug information; fade transient notices away. |
@@ -91,7 +91,7 @@ The game launches like a finished console title: branded startup/loading, main m
 | Inventory / interaction / vehicle UI | Clear silhouette icons; consistent label and focus/selection states. Original assets, not screenshots or extracts from another game. |
 | Controller prompts | Match real available bindings; keyboard, touch and gamepad adapt automatically. Display accurate prompts for the active input. |
 
-Create a reusable UI component/token library (palette, typography, spacing, radii, shadow/contrast, focus states, transitions, icons). All interactive controls need keyboard and touch support where applicable; preserve safe areas, use responsive layouts, honor reduced motion and avoid clipping at desktop, phone portrait and landscape. Menu and artwork updates must not overwrite saves, force reload during active play or change the map.
+Use the [shared UI kit](docs/UI_KIT.md) for palette, typography, spacing, radii, shadow/contrast, focus states, transitions and icons. Extend those components instead of creating one-off styles. All interactive controls need keyboard and touch support where applicable; preserve safe areas, use responsive layouts, honor reduced motion and avoid clipping at desktop, phone portrait and landscape. Menu and artwork updates must not overwrite saves, force reload during active play or change the map.
 
 **Next UI asset set:** editable standalone logo and app icon; navigation/selection arrows; map pin/waypoint, mission, home, shop, interaction, vehicle and accessibility icons; keyboard/controller button glyphs; notification cards and pause/settings styles. Deliver each as shared source (SVG where appropriate) plus game-ready variant. Test at actual HUD size.
 

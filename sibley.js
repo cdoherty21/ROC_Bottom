@@ -1,3 +1,4 @@
+import {sibleyLevels} from './sibley_levels.js';
 // Streets use east/north. Inside, x runs across the hall and y runs away from Main.
 // See docs/INTERIOR_PROGRESS.md for sources and where the fit is approximate.
 export function mercantileDoor() {
@@ -10,15 +11,15 @@ export function mercantileDoor() {
 export function furnishSibley(T,scene,s,street=false,low=false) {
   s.parts=[];
   const brass=0xc58a48, black=0x252628, walnut=0x865130, cream=0xf7ebd6, teal=0x136d69;
-  const box=new T.BoxGeometry(), drum=new T.CylinderGeometry(.5,.5,1,low?12:32);
-  const ball=new T.SphereGeometry(.5,low?8:16,low?6:10), batches=new Map(), pose=new T.Object3D();
+  const box=new T.BoxGeometry(), drum=new T.CylinderGeometry(.5,.5,1,low?10:32);
+  const ball=new T.SphereGeometry(.5,low?6:16,low?5:10), batches=new Map(), pose=new T.Object3D();
   function part(shape,x,y,h,w,d,z,color,angle=0,lit=false) {
     const key=shape.id+':'+lit;
     if(!batches.has(key)) batches.set(key,{shape,lit,rows:[]});
     pose.position.set(x,h,-y); pose.scale.set(w,z,d); pose.rotation.y=angle; pose.updateMatrix();
     batches.get(key).rows.push([pose.matrix.clone(),color]);
   }
-  const small=new T.CylinderGeometry(.5,.5,1,low?6:12);
+  const small=new T.CylinderGeometry(.5,.5,1,low?5:12);
   const B=(...a)=>part(box,...a), C=(...a)=>part(a[3]<.36?small:drum,...a);
   const solid=(x,y,w,d)=>s.parts.push(['solid',x-w/2,y-d/2,x+w/2,y+d/2]);
   function panel(x,y,h,w,z,angle,paint) {
@@ -116,7 +117,7 @@ export function furnishSibley(T,scene,s,street=false,low=false) {
   passage(36,18.65,8,42.7);
   passage(34.6,-3.45,4.3,1.5);
   // Continuous stone wainscot and bronze reveals along the business arcade.
-  wall(39.9,21.3,.18,48,stone);
+  wall(39.9,18.65,.18,42.7,stone);
   wall(32,-1.35,.18,2.7);
   wall(32,32.95,.18,14.1);
   wall(19.5,45.2,41,.18,stone);
@@ -188,16 +189,12 @@ export function furnishSibley(T,scene,s,street=false,low=false) {
     C(x,42.65,4.18,.46,.46,.13,milk,0,true);
     B(x,45,2,.28,.25,4,cream);
   }
-  // Business lobby, directory and closed lift bank. No unbuilt floors selectable.
-  for(const x of [33.2,36.6]){
-    B(x,44.96,1.4,2.54,.2,2.8,bronze);
-    for(const side of [-1,1]) B(x+side*.51,44.82,1.24,1,.11,2.48,0x94867a);
-    B(x,44.78,2.65,.53,.07,.17,black);
-    B(x,44.73,2.65,.06,.04,.12,milk,0,true);
-  }
-  sign(35,44.76,3.35,6.7,'SIBLEY   /   BUSINESS LOBBY');
+  // The business bank is farther east along the cross-hall.
+  B(35,44.98,1.93,7.2,.14,2.72,walnut);
+  for(let j=0;j<36;j++)B(31.5+j*.2,44.89,1.93,.035,.06,2.72,brass);
+  sign(35,44.81,2.17,6.7,'BUSINESS LOBBY   •   LIFTS   →');
   sign(34.6,2,3.18,4.3,'260   EAST MAIN',Math.PI);
-  sign(35,37.6,3.18,5.5,'←  ATRIUM     •     LOBBY');
+  sign(35,37.6,3.18,5.5,'←  ATRIUM    •    LIFTS →');
   sign(5,42.4,3.18,4,'N  CLINTON   AVE',Math.PI/2);
   sign(4,40.2,3.18,5,'THE COMMISSARY',Math.PI);
   for(const [x,y] of [[34.6,2],[35,37.6],[5,42.4]])B(x,y,4,.04,.04,.84,bronze);
@@ -338,7 +335,7 @@ export function furnishSibley(T,scene,s,street=false,low=false) {
   C(16,27,4.25,.18,.18,.23,0xffe4a3,0,true);
   part(ball,16,27,4.12,.23,.23,.18,copper);
   dial.geometry=new T.CircleGeometry(.994,96);
-  const rim=new T.TorusGeometry(1,.056,low?6:12,low?40:80);
+  const rim=new T.TorusGeometry(1,.056,low?5:12,low?40:80);
   const metal=new T.MeshMatcapMaterial({color:0xd29258});
   const hands=[];
   for(let i=0;i<4;i++) {
@@ -410,6 +407,11 @@ export function furnishSibley(T,scene,s,street=false,low=false) {
         diffuseColor.rgb*=vec3(1.,.91,.79)*light*(.73+.32*n.y+.13*n.x-.09*n.z)
           *mix(.37+.63*contactLight,1.,smoothstep(.035,.62,p.y));
         if(abs(p.y)<.001 && n.y>.9){
+          vec3 r=reflect(-normalize(roomEye),n);
+          vec2 glass=p.xz+r.xz*9./max(.04,r.y)-vec2(16.,-27.);
+          float atrium=max(0.,1.-dot(glass,glass)*.006);
+          diffuseColor.rgb+=vec3(.094,.114,.132)*atrium;
+          diffuseColor.rgb*=.965+.045*sin(dot(floor(p.xz),vec2(73.,19.)));
           vec2 edge=abs(fract(p.xz)-.5);
           diffuseColor.rgb*=1.-.085*smoothstep(.485,.5,max(edge.x,edge.y));
         }
@@ -497,8 +499,13 @@ export function mountSibley(T,world,low=false) {
       (v>=-4.2&&v<=0&&Math.abs(u-10)<2.15) ||
       (v>=-4.2&&v<=-2.7&&Math.abs(u-34.6)<2.15);
   }
-  function hit(x,y) {
+  const streetMeshes=hall.children.slice();
+  const levels=sibleyLevels(T,hall,low);
+  function hit(x,y,z=11.98) {
     const [u,v]=local(x,y);
+    const level=levels.query(u,v,z,true);
+    if(level!==null)return level;
+    if(z>16.6)return null;
     if(v< -4.65||v>45.7||u< -2.8||u>40.4)return null;
     // The simplified collision footprint slopes past the vertical Clinton facade.
     if(u<-.15 && Math.abs(v-42.075)<1.92) return Math.abs(v-42.075)>.83;
@@ -511,7 +518,7 @@ export function mountSibley(T,world,low=false) {
       return v> -3.16 && Math.abs(u-34.6)>.86;
     }
     if(!area(u,v))return null;
-    if(u<.52&&v<40.4 || u<-.17 || v>44.3 || u>39.32)return true;
+    if(u<.52&&v<40.4 || u<-.17 || v>44.3 || (u>39.32&&(v<40.42||v>44.3)))return true;
     if(u<32.5&&u>31.48&&v<40.38)return true;
     if(v>39.5&&v<40.5&&u>23.5&&u<24.44)return true;
     return s.parts.some(([,a,b,c,e])=>u>a-.36&&u<c+.36&&v>b-.36&&v<e+.36);
@@ -528,12 +535,21 @@ export function mountSibley(T,world,low=false) {
     frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     return mouths.some(m=>frustum.intersectsSphere(m));
   }
-  return {hit,local,floor(x,y) {
+  return {hit,local,select:levels.select,advance(me,dt){
+    const [u,v]=local(me.x,me.y);
+    return levels.advance(u,v,me,dt);
+  },height(x,y,z){
+    const [u,v]=local(x,y);
+    return levels.query(u,v,z,false)??((z<16.6||z===Infinity)&&area(u,v)?11.98:null);
+  },floor(x,y) {
     return area(...local(x,y));
   },tick(camera,me) {
     const [u,v]=local(me.x,me.y);
     const [a,b]=local(camera.position.x,-camera.position.z);
-    hall.visible=visible(camera,a,b);
+    const z=me.z??11.98;
+    hall.visible=visible(camera,a,b)||(u>=3&&u<=105&&v>=14&&v<=72&&z<37);
+    for(const mesh of streetMeshes)mesh.visible=z<16.6&&u<105;
+    levels.show(u,v,z);
     if(hall.visible) {
 
       update(Math.min(Math.hypot(u-10,v),Math.hypot(a-10,b)),u,v,a,b);

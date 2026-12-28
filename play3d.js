@@ -21,7 +21,7 @@ import {crispWall, applyFacadeFx, disableFacadeFx, FX} from '/facade_fx.js';
 import {SharedWorld} from '/shared3d.js';
 import * as Water from '/water3d.js';
 import {createOpenWorld} from '/open_world.js';
-import {createShell} from '/game_shell.js';
+import {createShell, worldFrameMode} from '/game_shell.js';
 import {GameClock, skyAt, density, START_HOUR, SAVE_KEY, readSave} from '/world_sim.js';
 import {Weather, SNOW, NIGHT, WET, SIGHT} from '/weather.js';
 import {Radio} from '/radio.js';
@@ -212,10 +212,14 @@ function setupPost() {
   resize();
 }
 let REFLECT_ON = true;
-function present() {
+let renderDirty = true, worldWarmed = false, lastPresented = -Infinity, lastFrameMode = 'hidden';
+function prepareStreaming() {
   if (QUALITY.trees) tickTrees(scene, camera, {woodMat: TRUNK, leafMat: CROWN, low: LOW, shadows: !LOW});
   sibleyHall.tick(camera,me);
   tickPhotoreal(camera); tickProps(camera); tickPlace(performance.now());
+}
+function present() {
+  prepareStreaming();
   coatScene(scene,LOW);
   const su = sky.material.uniforms, metered = probe.userData.meter;
   setSunlight(SUN_DIR, sun.color, {night: NIGHT.value, cover: su.cover.value});
@@ -232,6 +236,7 @@ function present() {
   KIT.night.value = NIGHT.value; tickForms(NIGHT.value);
   updateCrowns(WEATHER ? (WEATHER.targetNight ?? NIGHT.value) : 0); LITTER.visible = (WEATHER?.season || 'fall') === 'fall'; if (!LOW && me.ready) updateReflection(renderer, scene, camera, groundAt(me.x, me.y), REFLECT_ON); if (composer) { if (bloom) bloom.strength = .055 + .055 * NIGHT.value; composer.render(); } else renderer.render(scene, camera); }
 function resize() {
+  renderDirty = true;
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if(LOW&&!HOLD && w && h){
     const cap=lowCap(w,h);
@@ -2040,8 +2045,8 @@ function colliderHit(x, y, z) {
     for (const b of c.colliders) {
       const [a, bb, cc, d] = b.box;
       if (x < a - RADIUS || x > cc + RADIUS || y < bb - RADIUS || y > d + RADIUS || z > b.top - 0.2) continue;
-      if (b.civic==='osm-way-108356292' && z<16.6 && z>10 && !OW?.driving) {
-        const hit=sibleyHall.hit(x,y);
+      if (b.civic==='osm-way-108356292' && z<36.73 && z>10 && !OW?.driving) {
+        const hit=sibleyHall.hit(x,y,z);
         if(hit===true) return true;
         if(hit===false) continue;
       }
@@ -2089,7 +2094,10 @@ canvas.addEventListener('contextmenu', e => e.preventDefault());
 const input = ROCControls ? new ROCControls.Input(window.localStorage) : null;
 
 function walkGroundAt(x,y,z=Infinity){
-  if (x>-842 && x<-786 && y>505 && y<566 && (z<16.6 || z===Infinity) && sibleyHall.floor(x,y)) return 11.98;
+  if(x>-855&&x<-716&&y>505&&y<615){
+    const floor=sibleyHall.height(x,y,z);
+    if(floor!==null)return floor;
+  }
   const deck=Water.deckAt(x,y,z);
   const h=deck===null?groundAt(x,y):Math.max(groundAt(x,y),deck);
   if(deck!==null&&deck>groundAt(x,y)+.5)return deck;
@@ -2110,9 +2118,14 @@ function walkGroundAt(x,y,z=Infinity){
 }
 
 let WEATHER = null, RADIO = null, LIFE = null, SHELL = null;
-function writeSave() { if(REVIEW||sibleyTour)return; try { const s = OW?.save?.(CLOCK); if (s) localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch {} }
+function writeSave() { if(REVIEW||sibleyTour)return; try { const s = OW?.save?.(CLOCK); if (s) {
+    const floor=sibleyHall.height(me.x,me.y,me.z);
+    if(!s.driving && floor!==null && floor>12) s.player.sibleyZ=floor;
+    localStorage.setItem(SAVE_KEY, JSON.stringify(s));
+  } } catch {} }
 addEventListener('pagehide', () => { if (me.ready && SHELL?.playing) writeSave(); });
 function applySettings(st, key) {
+  renderDirty = true;
   wear.value = REVIEW || st.estimatedWear===false ? 0 : 1;
   jointMat.visible = !!wear.value;
   streetMM = Number(st.lensMM) || 38; rig.fovBase=verticalFov(streetMM,camera.aspect); rig.fov=rig.fovBase; cam.sens = Number(st.mouse) || 1; cam.invertY = !!st.invertY;
@@ -2141,6 +2154,7 @@ function surfaceAt(x, y) {
 function update(dt) {
   if (!me.ready) return;
   if (OW?.preUpdate(dt)) { tapped.clear(); return; } // driving: the car moved the player
+  const riding=sibleyHall.advance(me,dt);
   const pad = name => input ? input.value('walk', name) : 0, padPressed = name => !!input?.pressed('walk', name);
   const turnX = pad('cameraRight') - pad('cameraLeft'), turnY = pad('cameraDown') - pad('cameraUp');
   if (Math.abs(turnX) + Math.abs(turnY) > .05) rig.touched(performance.now());
@@ -2191,7 +2205,7 @@ function update(dt) {
       if (loaded(nx, ny) && !colliderHit(nx, ny, me.z)) { me.x = nx; me.y = ny; }
     }
     const aiming = !!OW?.aiming && (cam.aimHeld || pad('aim') > .4 || (input?.current?.b6 || 0) > .4);
-    events = stepMover(me, {dx, dy, sprint: run, walk: keys.has('alt'), crouch: me.crouchOn, jump, aim: aiming, aimHeading: cam.yaw + Math.PI / 2}, dt, moveEnv);
+    if(!riding) events = stepMover(me, {dx, dy, sprint: run, walk: keys.has('alt'), crouch: me.crouchOn, jump, aim: aiming, aimHeading: cam.yaw + Math.PI / 2}, dt, moveEnv);
     me.aimZoom = aiming;
   }
   for (const e of events) {
@@ -2286,8 +2300,11 @@ function respawn(home = true) {
   const target = !home && SAVE ? [SAVE.player.x, SAVE.player.y] : spawnPoint;
   const s = findSpawn(target); if (!s) return false;
   me.x = s.x; me.y = s.y; me.z = walkGroundAt(s.x, s.y) + 0.5; me.vz = 0; me.ready = true;
-  if (!home && SAVE && !colliderHit(SAVE.player.x, SAVE.player.y, walkGroundAt(SAVE.player.x, SAVE.player.y) + .5)) { // exactly where they were
-    me.x = SAVE.player.x; me.y = SAVE.player.y; me.z = walkGroundAt(me.x, me.y) + .3; me.heading = SAVE.player.heading || 0; }
+  if (!home && SAVE) {
+    const {x,y,sibleyZ,heading}=SAVE.player;
+    const floor=(Number.isFinite(sibleyZ)?sibleyHall.height(x,y,sibleyZ):null)??walkGroundAt(x,y);
+    if (!colliderHit(x,y,floor+.5)) Object.assign(me,{x,y,z:floor+.3,heading:heading||0});
+  }
   if (!home && SAVE) OW?.restore?.(SAVE);
   return true;
 }
@@ -2450,9 +2467,29 @@ function loop(now) {
   if (me.ready) hydroFx.tick(dt, me, camera);
   if (me.ready && SHARED) sharedTick(dt, now);
   if(!renderer.shadowMap.autoUpdate&&me.ready&&(me.speed>.1||!me.grounded)&&now-lastShadow>140){renderer.shadowMap.needsUpdate=true;lastShadow=now;}
-  present();
-  fpsFrames++; fpsTime += dt; hudTime += dt; newsTime += dt;
-  if (hudTime > 0.5 && me.ready) {
+  const mode = worldFrameMode({opaque:!!SHELL?.opaqueMenu, paused, ready:me.ready,
+    warmed:worldWarmed, dirty:renderDirty, previous:lastFrameMode, elapsed:now-lastPresented});
+  const activeFrame = mode === 'play' && me.ready && !TRAVEL;
+  // Capture the normal rendered frame, not a second copy solely for analytics.
+  const sample = activeFrame && hudTime + dt > .5 && now - perfAt > 15000;
+  let frameCost = null;
+  if (mode === 'hidden' || mode === 'held') prepareStreaming();
+  else {
+    const i=renderer.info, autoReset=i.autoReset;
+    if(sample){i.autoReset=false;i.reset();}
+    try {
+      present();
+      if(sample)frameCost={draws:i.render.calls,triangles:i.render.triangles};
+    } finally {if(sample)i.autoReset=autoReset;}
+    worldWarmed ||= me.ready;
+    lastPresented = now;
+    renderDirty = false;
+  }
+  lastFrameMode = mode === 'held' ? 'paused' : mode;
+  if(activeFrame){fpsFrames++;fpsTime+=dt;hudTime+=dt;}
+  else{fpsFrames=0;fpsTime=0;hudTime=0;}
+  newsTime += dt;
+  if (activeFrame && hudTime > 0.5) {
     hudTime = 0;
     const built = [...chunks.values()].filter(c => c.group);
     const measuredFps = fpsFrames/Math.max(fpsTime,.001);
@@ -2479,7 +2516,7 @@ function loop(now) {
         else if(quick&&currentPixelRatio>=cap-.001&&shafts&&!shafts.wanted&&measuredFps>45){shafts.wanted=true;qualitySince=now;}
       }
     }
-    if (now - perfAt > 15000) { perfAt = now; recordPerf(measuredFps); }
+    if (frameCost) { perfAt = now; recordPerf(measuredFps, frameCost); }
     $('where').textContent = regionMap ? `${nearestRoad()} · ${regionMap.describe(me.x, me.y)}` : nearestRoad();
     $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · quality ${LOW ? 'Low' : 'Auto'}${SHARED ? ` · found ${SHARED.found.size}/${SHARED.discoverable} Rochester oddities` : ''} · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR · Blender assets ${built.reduce((n,c)=>n+(c.exported||0),0)} · scanned ${built.reduce((n,c)=>n+(c.scans||0),0)} · reviewed facades ${built.reduce((n,c)=>n+(c.reviewed||0),0)} · hand-matched ${built.reduce((n,c)=>n+(c.handMatched||0),0)} · photo looks ${photoLooks} (video, approximate) · Sibley photo materials ${sibleyMaterials.size}/4 (approximate) · street relief measured (LiDAR 2017) ${STREET_RELIEF.chunks.size} chunks · generic materials (unverified) ${genericMaterials}/6${environmentReady?' · HDR lighting':''} · water & bridges: LiDAR/OSM estimate · ${me.swimming ? 'swimming' : me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
     fpsFrames = 0; fpsTime = 0;
@@ -2490,9 +2527,8 @@ function loop(now) {
 }
 
 // The City Development page (/city) shows this browser's last measured session. Nothing leaves the computer.
-let perfAt = 0, frameCost = null;
-function recordPerf(fps) {
-  const i = renderer.info; i.autoReset = false; i.reset(); present(); frameCost = {draws: i.render.calls, triangles: i.render.triangles}; i.autoReset = true; // one whole frame, shadows and effects included
+let perfAt = 0;
+function recordPerf(fps, frameCost) {
   const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'), recent = frameStats.slice(-60);
   try { localStorage.setItem('roc.perf.v1', JSON.stringify({at: Date.now(), fps: Math.round(recent.reduce((s, v) => s + v, 0) / (recent.length || 1)) || Math.round(fps), ...frameCost, heap_mb: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null, quality: LOW ? 'Low' : profileName === 'Workstation' ? 'Workstation' : 'Auto', gpu: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : null})); } catch { /* storage full or blocked */ }
 }

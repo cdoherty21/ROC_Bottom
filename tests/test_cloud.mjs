@@ -16,11 +16,32 @@ assert(!/href="[^"]*(?:studio|sibley-square)/i.test(html+shell), 'no developer/p
 assert(!has('studio.html') && !has('studio_viewer.js') && !has('browser_panel.js'), 'no Studio in game bundle');
 assert(shell.includes('id="gs-play"') && shell.includes('Title screen') && shell.includes('gs-update'));
 assert(shell.includes('roc.save.v1'), 'Continue uses the real world save');
+assert(html.includes('ui_kit.css?v='+release.version) && has('ui_kit.css'));
+for (const f of ['LobsterTwo-BoldItalic.ttf','LobsterTwo-OFL.txt','BarlowCondensed-Bold.ttf','BarlowCondensed-OFL.txt']) assert(has('fonts/'+f), 'bundled font '+f);
+const ui = fs.readFileSync(path.join(site,'ui_kit.css'),'utf8');
+for (const check of ['roc-panel-tabs','roc-ui-group','roc-control-list','roc-credits-brand','roc-interior-prompt','#gps-map','#ow-menu','#ow-status','prefers-reduced-motion']) assert(ui.includes(check) || shell.includes(check), 'UI kit '+check);
+for (const glyph of ['play','settings','controller','info','back','home','map','pin','close','paw']) assert(ui.includes('[data-ui-icon="'+glyph+'"]'), 'shared icon '+glyph);
+assert(shell.includes('for="gs-field-') && shell.includes('aria-pressed') && shell.includes('gs-play-label'));
+
 const slides = [...html.matchAll(/src="\.\/artwork\/(loading-[a-f0-9]+\.[a-z]+)\?v=[a-f0-9]+" style="animation-delay:([^"]+)"/g)];
 const sourceSlides = fs.readdirSync('cloud/artwork/loading').filter(f=>/^\d+-[a-z0-9-]+\.(?:jpg|jpeg|webp|png)$/.test(f)).sort();
 assert.equal(slides.length, sourceSlides.length); assert(slides.length >= 4);
 slides.forEach((slide,i)=>{assert.equal(slide[2],(i*7-1)+'s'); assert.deepEqual(fs.readFileSync(path.join(site,'artwork',slide[1])),fs.readFileSync(path.join('cloud/artwork/loading',sourceSlides[i])));});
 assert(fs.readFileSync(path.join(site,'game_theme.css'),'utf8').includes('roc-art-show '+slides.length*7+'s'));
+// Simulate repeated boot / play loading views using the genuine shuffle code.
+const vm = await import('node:vm'); const store = new Map();
+const sessionStorage = {getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)};
+const layer = {children:sourceSlides.map(f=>({style:{},getAttribute:()=>f})),querySelectorAll(){return this.children;},appendChild(img){this.children=this.children.filter(i=>i!==img);this.children.push(img);}};
+const ctx = vm.createContext({document:{querySelector:()=>layer},window:{},sessionStorage,Math:Object.create(Math)});
+ctx.Math.random=()=>0.999; // intentionally choose the same candidate repeatedly: de-dup must still work
+const shuffle=fs.readFileSync('cloud/loading_art.js','utf8');
+vm.runInContext(shuffle,ctx);
+const first=layer.children[0];ctx.window.rocRotateArt(layer);
+assert.notEqual(layer.children[0],first);
+const next=layer.children[0];vm.runInContext(shuffle,ctx);assert.notEqual(layer.children[0],next);
+assert.equal(new Set(layer.children).size,sourceSlides.length);
+layer.children.forEach((img,i)=>assert.equal(img.style.animationDelay,(i*7-1)+'s'));
+
 assert(html.includes('name="roc-menu-art" content="true"')); assert(shell.includes('gs-has-menu-art'));
 const hero=fs.readdirSync(path.join(site,'artwork')).find(f=>/^menu-[a-f0-9]+\.jpg$/.test(f));
 assert(hero); assert.deepEqual(fs.readFileSync(path.join(site,'artwork',hero)),fs.readFileSync('cloud/artwork/menu.jpg'));
