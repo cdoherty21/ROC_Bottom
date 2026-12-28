@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {COUNTY_SIGNALS} from '../county_signals.mjs';
+import {polePlan,matchCountySignals,approach} from '../street_asset_core.mjs';
+assert(COUNTY_SIGNALS.length>500);
+assert(COUNTY_SIGNALS.every(s=>s.id.startsWith('mcdot-signal-')&&s.poles.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&['mast','wire'].includes(p.type))));
+const site=COUNTY_SIGNALS.find(s=>s.name==='MAIN @ STILLSON');
+assert(site&&site.poles.length===4&&site.poles.every(p=>p.type==='mast'));
+const e=(x,y)=>({pts:[[x,y],[0,0]]}),n={x:0,y:0,in:[e(-20,0),e(20,0)]};
+const wire={poles:[{id:'a',type:'wire',dirs:['EB','WB'],x:0,y:-10},{id:'b',type:'wire',dirs:['EB','WB'],x:0,y:10}]};
+const plan=polePlan(wire,n);assert(plan);assert.equal(plan.wire.length,2);assert.equal(plan.heads.length,2);
+assert(plan.heads.every(h=>h.kind==='wire'&&h.x===0&&Math.abs(h.y)<=10));
+assert.equal(polePlan({poles:wire.poles.slice(0,1)},n),null);
+assert.equal(polePlan({poles:[...wire.poles,{...wire.poles[0],id:'c'}]},n),null);
+assert.equal(approach(e(-20,0)).dir,'EB');
+const node={k:'real',x:site.x,y:site.y};
+assert.equal(matchCountySignals({nodes:new Map([['real',node]])},()=>({kind:'signal'})).get('real')?.id,site.id);
+assert.equal(matchCountySignals({nodes:new Map([['real',node]])},()=>({kind:'stop'})).size,0);
+console.log('Mapped signal source, actual coordinates, span-wire pairing, ambiguity and fallback tests passed');

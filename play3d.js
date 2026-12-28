@@ -30,6 +30,7 @@ import {mainCurbPlan, curbPanels, roadJunctions} from '/curb_layout.mjs';
 import {facesNorth, streetEdges, ccw as curbRing} from '/kit_core.mjs';
 import {Dressing, lampGlow, tickStreet, parkedCars, tickParked} from '/street_detail.js';
 import {tickProps, loadProps, hasProp, placeProps as placeScanned} from '/props3d.js';
+import {addSurveyObjects} from '/survey_objects3d.js';
 import {plantTrees, leafLitter, litterTexture, leafTexture, tickTrees, settleHeights, treePits} from '/tree3d.js';
 import {flagstones, flagAngle, flagUV} from '/sidewalk.js';
 import {addPuddles, updateReflection} from '/wet_reflect.js';
@@ -1262,19 +1263,21 @@ function buildChunk(id, features, d, streets) {
     const extras=mainCurbPlan(fronts,curbEdges,clear,walk,(x,y)=>meshHeight(x,y)+.28);
     const groups={};
     for(const item of extras){
+      if(['bench','bin','bike_rack','meter'].includes(item.k))continue; // unknown locations are not surveyed fixtures
       const role=['tree','planter'].includes(item.k)?'curb_'+item.k:item.k;
       (groups[role] ||= []).push(item);
     }
     for(const [role,items] of Object.entries(groups)) placeScanned(role,items,group);
   }
-  if (!LOW && furniture.length) {
-    const ROLE = {bench: 'bench', bin: 'bin', hydrant: 'hydrant', utility_box: 'utility_box', manhole: 'manhole', power_pole: 'power_pole', bike_rack: 'bike_rack', drain: 'drain', meter: 'meter'};
-    const byRole = {};
-    for (const f of furniture) { let role = ROLE[f.k]; if (!role) continue;
-      if (role === 'manhole') { const v = ['manhole', 'manhole_1', 'manhole_2'][Math.floor(hash2(f.x, f.y) * 3) % 3]; if (hasProp(v)) role = v; }
-      const flat = role.startsWith('manhole') || role === 'drain';
-      (byRole[role] ||= []).push({x: f.x, y: f.y, z: meshHeight(f.x, f.y) + (flat ? .01 : .28), rot: role.startsWith('manhole') ? hash2(f.x, f.y) * 6.283 : turn(ROLE[f.k], f)}); }
-    for (const [role, items] of Object.entries(byRole)) placeScanned(role, items, group, {shadows: !role.startsWith('manhole') && role !== 'drain'});
+  if (furniture.length) {
+    const built=new Set(['bench','bin','hydrant','manhole','power_pole','bike_rack','drain','utility_box','post_box']);
+    const mapped=furniture.filter(f=>built.has(f.k)).map(f=>({...f,rot:turn(f.k,f)}));
+    addSurveyObjects(group,mapped,(x,y,k)=>meshHeight(x,y)+(['manhole','drain'].includes(k)?.17:.28));
+    // Preserve any existing roles that don't yet have a hand-built model.
+    if(!LOW){
+      const meters=furniture.filter(f=>f.k==='meter').map(f=>({x:f.x,y:f.y,z:meshHeight(f.x,f.y)+.28,rot:turn(f.k,f)}));
+      placeScanned('meter',meters,group);
+    }
   }
   if (lamps.length && hasProp('lamp')) {
     placeScanned('lamp', lamps.map(([x, y]) => ({x, y, z: meshHeight(x, y) + .28, rot: turn('lamp', {x, y})})), group);

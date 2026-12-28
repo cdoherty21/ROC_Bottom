@@ -1,0 +1,12 @@
+# Evidence-led street assets (December 28, 2026)
+Original code-built meshes and source coordinates are separate for future Unreal import. No changes to building generation, traffic phases, road routing or projection.
+
+## Signal supports
+[Monroe County DOT 2026 public signal inventory](https://maps.monroecounty.gov/server/rest/services/Hosted/DOT_Traffic_Signal_Assets_2026_view/FeatureServer), layers 1 and 4, downloaded December 28. The raw query returned 1,941 poles and 797 intersection records; county_signals.mjs includes 603 sites / 1,855 associated pole entries after filtering unsupported, missing or spatially inconsistent records. Regenerate with python tools/street_assets/county_signals.py (pyproj). No control system, cabinet or conduit data is included. Source coordinates are transformed into the identical UTM metre coordinate system as existing roads. Mounting type and coordinates are evidence; model dimensions, cable sag, exact head offsets and finishes are visual estimates.
+
+A junction must match unambiguously within 24m, and approaches must agree with the reported directions. Otherwise preserve existing game visuals. Two known span-wire supports produce a sagging cable; complex multi-span sites are not approximated as verified. The current city-center road graph has 208 candidate matches, 181 complete visual plans including three confirmed two-support span-wire locations. Actual streamed graph eligibility varies with adjacent road availability. Signal and pedestrian phases remain unchanged.
+
+## Other fixtures
+The existing OSM map has 490 furniture records. Code-built batched meshes represent mapped bench, bin, bike rack, manhole, hydrant, power pole, utility cabinet, post box and drain records where present, including Low mode. Positions retain source x/y. Shapes are representative, not individual photo-matched models. Unobserved bench/bin/rack/meter curb extras are removed; older lamp and unsurveyed intersection fallbacks remain.
+
+The [city street lighting structure service](https://maps.cityofrochester.gov/server/rest/services/Open_Data/Street_Lighting_Open_Data/FeatureServer/0) returned HTTP 503. Next survey: actual light structures and Mapillary triangulated objects for hydrants, utility poles, stop signs and bins, then photo-review of styles. Never substitute camera locations for object positions. Preserve source IDs and attribution, and avoid publishing private imagery or credentials.
