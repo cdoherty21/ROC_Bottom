@@ -17,6 +17,7 @@ assert(!has('studio.html') && !has('studio_viewer.js') && !has('browser_panel.js
 assert(shell.includes('id="gs-play"') && shell.includes('Title screen') && shell.includes('gs-update'));
 assert(shell.includes('roc.save.v1'), 'Continue uses the real world save');
 assert(html.includes('ui_kit.css?v='+release.version) && has('ui_kit.css'));
+for (const f of ['LobsterTwo-BoldItalic.ttf','LobsterTwo-OFL.txt','BarlowCondensed-Bold.ttf','BarlowCondensed-OFL.txt']) assert(has('fonts/'+f), 'bundled font '+f);
 const ui = fs.readFileSync(path.join(site,'ui_kit.css'),'utf8');
 for (const check of ['roc-panel-tabs','roc-ui-group','roc-control-list','roc-credits-brand','roc-interior-prompt','#gps-map','#ow-menu','#ow-status','prefers-reduced-motion']) assert(ui.includes(check) || shell.includes(check), 'UI kit '+check);
 for (const glyph of ['play','settings','controller','info','back','home','map','pin','close','paw']) assert(ui.includes('[data-ui-icon="'+glyph+'"]'), 'shared icon '+glyph);

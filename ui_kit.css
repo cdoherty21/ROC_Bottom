@@ -185,3 +185,21 @@ body.game #gs-panel .roc-range input[type="range"]::-moz-range-thumb {width:15px
   .roc-controls-grid {columns:1;}
   body.game #gs-panel .gs-row {grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}
 }
+
+/* Actual option dialogs: editorial poster-inspired headline and restrained
+   double ink/cream rules echo the illustrated logo instead of a generic popup. */
+body.game #gs-pause.roc-from-title {background-image:linear-gradient(110deg,#0a101a78,#0a101ac7),var(--roc-menu-art);}
+body.game #gs-panel {border:1px solid #c5b18c99;border-top:3px solid var(--ui-cream);box-shadow:0 18px 50px #000a,inset 0 0 0 1px #0a101a;background:linear-gradient(145deg,#1c2e41,#111b27 78%);}
+body.game #gs-panel .roc-panel-header {background-image:repeating-linear-gradient(135deg,transparent 0 22px,#f0dfb909 22px 23px),linear-gradient(115deg,#26394d 0%,#182635 70%);border-bottom-color:#f0dfb945;}
+body.game #gs-panel h2 {font:700 clamp(31px,4.1vw,46px)/.95 "ROC Display","Arial Narrow",system-ui,sans-serif;text-transform:uppercase;letter-spacing:.025em;text-shadow:1px 2px 0 #0c1520;color:var(--ui-cream);}
+body.game #gs-panel .roc-ui-kicker {color:#ebd3a9;letter-spacing:.18em}
+body.game #gs-panel .roc-panel-tabs {background:#131d2a;border-bottom:1px solid #f0dfb940;}
+body.game #gs-panel .roc-panel-tabs button[aria-pressed="true"] {border-bottom:3px solid var(--ui-cream);background:linear-gradient(0deg,#d6b78020,#15202c);color:var(--ui-cream);}
+body.game #gs-panel .roc-ui-group {border-color:#bcab8852;border-top:1px solid #c7ab7866;background:#101a27a0;box-shadow:0 2px 6px #0002;}
+body.game #gs-panel .roc-ui-group-head h3 {font:700 20px/.98 "ROC Display","Arial Narrow",system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--ui-cream);}
+body.game #gs-panel .roc-ui-group-head .roc-icon {color:var(--ui-cream);width:19px;height:19px}
+body.game #gs-panel .roc-credits-brand {border-color:#bcab8870;background:linear-gradient(115deg,#29394a,#172234);}
+body.game #gs-panel .roc-credits-brand strong {font:700 clamp(32px,5vw,52px)/.96 "ROC Display","Arial Narrow",system-ui,sans-serif;letter-spacing:.025em;text-shadow:2px 2px 0 #0a101a;}
+body.game #gs-panel .roc-credits-brand em {font:italic 700 18px/1.2 "ROC Script",Georgia,cursive;color:var(--ui-cream);}
+body.game #gs-panel .roc-panel-footer {border-color:#f0dfb93b}
+@media(max-height:500px) and (orientation:landscape) {body.game #gs-panel h2 {font-size:29px!important}}

@@ -37,6 +37,8 @@ export function build(out = path.join(WORK, 'site'), map = mapDir()) {
   if (left.length) throw Error('Addresses that need the desktop server:\n'+left.join('\n'));
   // Browsers keep GitHub's files for ten minutes. A version on every code address stops old and new files from mixing after an update.
   const code = ['', 'vendor'].flatMap(d => fs.readdirSync(path.join(out, d)).filter(f => /\.(js|css|html)$/.test(f)).map(f => path.join(out, d, f))).sort(), sum = createHash('sha256'); for (const f of code) sum.update(fs.readFileSync(f)); for (const f of fs.existsSync(path.join(out, 'photoreal')) ? fs.readdirSync(path.join(out, 'photoreal'), {recursive: true}).sort() : []) { const p = path.join(out, 'photoreal', f); if (fs.statSync(p).isFile()) sum.update(fs.readFileSync(p)); }
+  // Local font assets are part of the release identity as well.
+  for (const f of fs.existsSync(path.join(out,'fonts')) ? fs.readdirSync(path.join(out,'fonts')).sort() : []) sum.update(fs.readFileSync(path.join(out,'fonts',f)));
   // A map-only or artwork-only update must also get a different release ID.
   for (const f of ['about.json', 'snapshot.json.gz']) if (fs.existsSync(path.join(map, f))) sum.update(fs.readFileSync(path.join(map, f)));
   for (const slot of ['menu','loading']) {
@@ -79,7 +81,7 @@ export function build(out = path.join(WORK, 'site'), map = mapDir()) {
   let n = 0, b = 0; const walk = d => fs.readdirSync(d, {withFileTypes: true}).forEach(e => { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else { n++; b += fs.statSync(p).size; } }); walk(out);
   console.log(`site: ${n} files, ${(b/1048576).toFixed(1)} MB in ${out}`); if (b > 950*1048576) throw Error('GitHub Pages allows 1 GB'); return out;
 }
-const MIME = {html: 'text/html', js: 'text/javascript', json: 'application/json', css: 'text/css', jpg: 'image/jpeg', webp: 'image/webp', png: 'image/png', gz: 'application/gzip', glb: 'model/gltf-binary', gltf: 'model/gltf+json'};
+const MIME = {html: 'text/html', js: 'text/javascript', json: 'application/json', css: 'text/css', jpg: 'image/jpeg', ttf: 'font/ttf', webp: 'image/webp', png: 'image/png', gz: 'application/gzip', glb: 'model/gltf-binary', gltf: 'model/gltf+json'};
 export function serve(dir, port = 8790) {
   const s = http.createServer((q, a) => { let u = decodeURIComponent(q.url.split('?')[0]); if (u === '/play/latest' || u === '/play3d') { a.writeHead(303, {Location: '/'+(q.url.includes('?') ? '?'+q.url.split('?')[1] : '')}); return a.end(); } if (u.endsWith('/')) u += 'index.html'; const f = path.join(dir, path.normalize(u)); fs.readFile(f, (e, d) => { a.writeHead(e ? 404 : 200, {'Content-Type': MIME[f.split('.').pop()] || 'application/octet-stream', 'Cache-Control': 'no-store'}); a.end(e ? 'Not found' : d); }); });
   return new Promise(done => s.listen(port, '127.0.0.1', () => done(s)));
