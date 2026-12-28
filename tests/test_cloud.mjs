@@ -21,6 +21,10 @@ const sourceSlides = fs.readdirSync('cloud/artwork/loading').filter(f=>/^\d+-[a-
 assert.equal(slides.length, sourceSlides.length); assert(slides.length >= 4);
 slides.forEach((slide,i)=>{assert.equal(slide[2],(i*7-1)+'s'); assert.deepEqual(fs.readFileSync(path.join(site,'artwork',slide[1])),fs.readFileSync(path.join('cloud/artwork/loading',sourceSlides[i])));});
 assert(fs.readFileSync(path.join(site,'game_theme.css'),'utf8').includes('roc-art-show '+slides.length*7+'s'));
+assert(html.includes('name="roc-menu-art" content="true"')); assert(shell.includes('gs-has-menu-art'));
+const hero=fs.readdirSync(path.join(site,'artwork')).find(f=>/^menu-[a-f0-9]+\.jpg$/.test(f));
+assert(hero); assert.deepEqual(fs.readFileSync(path.join(site,'artwork',hero)),fs.readFileSync('cloud/artwork/menu.jpg'));
+
 
 await import('../cloud/gps_core.js'); let seed = 5; const rnd = () => (seed = seed*16807%2147483647)/2147483647, kinds = ['primary', 'residential', 'service', 'secondary', 'motorway', 'tertiary', 'footway'], roads = [];
 for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) for (const [a, b] of [[1, 0], [0, 1]]) if (i+a < 9 && j+b < 9 && rnd() > .12) { const k = kinds[Math.floor(rnd()*7)], t = {highway: k}; if (rnd() < .2) t.oneway = rnd() < .5 ? 'yes' : '-1'; if (rnd() < .05) t.access = 'private'; roads.push({name: `Street ${a ? j : 'N'+i}`, points: [[i*130, j*110], [i*130+a*60+3, j*110+b*50+4], [(i+a)*130, (j+b)*110]], tags: t}); }

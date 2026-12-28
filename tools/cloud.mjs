@@ -39,11 +39,16 @@ export function build(out = path.join(WORK, 'site'), map = mapDir()) {
   const code = ['', 'vendor'].flatMap(d => fs.readdirSync(path.join(out, d)).filter(f => /\.(js|css|html)$/.test(f)).map(f => path.join(out, d, f))).sort(), sum = createHash('sha256'); for (const f of code) sum.update(fs.readFileSync(f)); for (const f of fs.existsSync(path.join(out, 'photoreal')) ? fs.readdirSync(path.join(out, 'photoreal'), {recursive: true}).sort() : []) { const p = path.join(out, 'photoreal', f); if (fs.statSync(p).isFile()) sum.update(fs.readFileSync(p)); }
   // A map-only or artwork-only update must also get a different release ID.
   for (const f of ['about.json', 'snapshot.json.gz']) if (fs.existsSync(path.join(map, f))) sum.update(fs.readFileSync(path.join(map, f)));
-  for (const [slot, file] of [['menu','menu.webp'], ['loading','loading.webp']]) {
-    const src = path.join(ROOT, 'cloud', 'artwork', file); if (!fs.existsSync(src)) continue;
-    const content = fs.readFileSync(src), name = slot+'-'+createHash('sha256').update(content).digest('hex').slice(0,10)+'.webp';
+  for (const slot of ['menu','loading']) {
+    const src = ['jpg','jpeg','webp','png'].map(ext=>path.join(ROOT,'cloud','artwork',slot+'.'+ext)).find(p=>fs.existsSync(p));
+    if (!src) continue;
+    const content = fs.readFileSync(src), name = slot+'-'+createHash('sha256').update(content).digest('hex').slice(0,10)+path.extname(src);
     fs.mkdirSync(path.join(out, 'artwork'), {recursive:true}); fs.writeFileSync(path.join(out,'artwork',name),content);
     fs.appendFileSync(path.join(out,'game_theme.css'), "\n:root{--roc-"+slot+"-art:url('./artwork/"+name+"')}\n"); sum.update(content);
+    if (slot === 'menu') {
+      const index = path.join(out,'index.html');
+      fs.writeFileSync(index,fs.readFileSync(index,'utf8').replace('</head>','<meta name="roc-menu-art" content="true"></head>'));
+    }
   }
   // Every approved loading illustration is a full, undistorted slide. Number files to append them.
   // CSS crossfades at seven-second intervals; loading finishes as soon as the world is ready.

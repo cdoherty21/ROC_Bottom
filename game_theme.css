@@ -55,3 +55,40 @@ body #gs-loading:has(.roc-art-layer) .gs-bar i { background:#f6e4c1; }
   .roc-art-layer::after { background:none; }
   #loading.roc-boot:has(.roc-art-layer), body #gs-loading:has(.roc-art-layer) { padding-bottom:max(75px,env(safe-area-inset-bottom)); }
 }
+
+/* High Falls hero supplied by the owner. The art already contains the game wordmark.
+   Anchor the controls below it, over the quiet left foreground, not the waterfall
+   or skyline. Keep the complete composition, including the logo, on narrow screens. */
+body #gs-start.gs-has-menu-art {
+  background-color:#131b27;
+  background-image:radial-gradient(ellipse at 0% 85%, #0a101ae8 0%, #0a101ab0 16%, transparent 46%), var(--roc-menu-art);
+  background-position:center;
+  background-repeat:no-repeat;
+  background-size:cover,contain;
+  justify-content:flex-end;
+  padding-left:clamp(24px,5.7vw,92px);
+  padding-bottom:clamp(46px,7.7vh,100px);
+}
+body #gs-start.gs-has-menu-art h1 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); margin:0; }
+body #gs-start.gs-has-menu-art .gs-tag { font-style:italic; font-size:clamp(13px,1.3vw,19px); color:#fff5df; text-shadow:0 2px 8px #000; margin:0 0 15px; }
+body #gs-start.gs-has-menu-art .gs-skyline { display:none; }
+body #gs-start.gs-has-menu-art .gs-menu { width:clamp(188px,22vw,310px); gap:7px; }
+body #gs-start.gs-has-menu-art .gs-menu button { padding:clamp(8px,1.45vh,13px) 17px; min-height:40px; border-color:#c5cfdd52; background:#111b29c9; font-size:clamp(14px,1.25vw,17px); backdrop-filter:blur(2px); border-radius:4px; box-shadow:0 2px 8px #0002; }
+body #gs-start.gs-has-menu-art .gs-menu button:first-child { background:var(--roc-title); color:#17202b; border-color:#f0dfb9; }
+body #gs-start.gs-has-menu-art .gs-menu button:not(:first-child):hover { background:#26384d; color:#fff; }
+body #gs-start.gs-has-menu-art .gs-version { margin:11px 0 0; text-shadow:0 1px 5px #000; }
+body #gs-start.gs-has-menu-art .gs-small { text-shadow:0 1px 5px #000; color:#e0dece; background:linear-gradient(0deg,#0a101a99,transparent); padding:8px 14px; bottom:0; }
+@media(max-height:580px) and (orientation:landscape) {
+  body #gs-start.gs-has-menu-art { padding-bottom:12px; }
+  body #gs-start.gs-has-menu-art .gs-tag { margin-bottom:7px; }
+  body #gs-start.gs-has-menu-art .gs-menu { gap:4px; }
+  body #gs-start.gs-has-menu-art .gs-menu button { min-height:30px; padding:5px 12px; }
+  body #gs-start.gs-has-menu-art .gs-small { position:absolute; left:auto; max-width:45%; text-align:right; background:none; margin:0; }
+  body #gs-start.gs-has-menu-art .gs-version { margin-top:5px; }
+}
+@media(orientation:portrait) {
+  body #gs-start.gs-has-menu-art { background-image:linear-gradient(0deg,#131b27 0%,#131b27 54%,transparent 70%), var(--roc-menu-art); background-size:100% 100%, 100% auto; background-position:top center; justify-content:flex-start; padding:calc(56.25vw + 26px) max(24px,env(safe-area-inset-right)) 32px max(24px,env(safe-area-inset-left)); }
+  body #gs-start.gs-has-menu-art .gs-menu { width:min(400px,100%); }
+  body #gs-start.gs-has-menu-art .gs-menu button { min-height:46px; }
+  body #gs-start.gs-has-menu-art .gs-small { position:static; margin-top:20px; text-align:left; padding:0; background:none; }
+}

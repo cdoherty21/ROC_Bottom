@@ -81,6 +81,7 @@ export function createShell(api) {
   const saved = () => { try { return !!localStorage.getItem('roc.save.v1') || !!localStorage.getItem('roc.missions.v1'); } catch { return false; } };
   const start = mk('gs-start', title + `<div class="gs-menu"><button id="gs-play">${saved() ? 'Continue' : 'Play'}</button><button id="gs-settings-btn">Settings</button><button id="gs-controls-btn">Controls</button><button id="gs-credits-btn">Credits</button></div>` + SKYLINE +
     '<div class="gs-small">An original parody of Rochester, NY. All characters, businesses and broadcasts are fictional.</div>');
+  if (document.querySelector('meta[name="roc-menu-art"]')) start.classList.add('gs-has-menu-art');
   const release = document.querySelector('meta[name="roc-release"]')?.content;
   const releaseTime = Date.parse(document.querySelector('meta[name="roc-release-time"]')?.content || '');
   const version = document.createElement('p'); version.className = 'gs-version'; version.textContent = release ? 'Version ' + release : ''; start.append(version);
