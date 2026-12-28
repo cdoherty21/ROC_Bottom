@@ -2,7 +2,7 @@
 
 Owner direction, December 28, 2026: ROC Bottom launches directly as a game. No player-facing Studio, separate preview buttons or local installation. Edit from a cloud session; test and publish the single shared game from GitHub.
 
-**Play:** https://cdoherty21.github.io/ROC_Bottom/ (needs GitHub Pages switched on once: Settings → Pages → Deploy from a branch → `gh-pages`, `/ (root)`).
+**Play:** https://cdoherty21.github.io/ROC_Bottom/ (needs GitHub Pages switched on once: Settings → Pages → Source → GitHub Actions).
 The old Sibley Square research preview remains accessible by its historical URL but is not part of the game menus.
 
 ## How it fits together
@@ -11,11 +11,12 @@ The old Sibley Square research preview remains accessible by its historical URL 
 | --- | --- | --- |
 | Game code | `main` | you, in any session |
 | Real Rochester map | branch `map-data` | `.github/workflows/map.yml` → `tools/cloud_map.py`, on GitHub's machine |
-| Finished site | branch `gh-pages` | `.github/workflows/web.yml` → `tools/cloud.mjs build`, after every push to `main` |
+| Generated browser release and reuse cache | branch `gh-pages` | `.github/workflows/web.yml` → `tools/cloud.mjs build`, after every relevant push to `main` |
+| Public game | GitHub Pages | `.github/workflows/pages.yml` deploys the verified generated release through the official Pages action after successful browser/map builds |
 
 - `cloud/static_api.js` answers every `/api/...` address from files, so `play3d.js` and the rest run unchanged. `cloud/gps_core.js` does the GPS routing in the browser. `cloud/touch.js` adds thumb controls.
 - `map-data` and `gh-pages` are generated and force-pushed. Never edit them by hand.
-- The map rebuilds only when its own code changes, or by hand: Actions → Build the Rochester map → Run workflow.
+- The map rebuilds only when its own code changes, or by hand: Actions → Build the Rochester map → Run workflow. A failed build never triggers a replacement live deployment. The Pages workflow can also redeploy the most recent valid generated release manually; don't force-push an empty branch or deploy the synthetic proving ground.
 
 ## In a cloud session
 
@@ -26,7 +27,7 @@ The old Sibley Square research preview remains accessible by its historical URL 
     node tests/test_cloud.mjs
     python tools/verify_game_launch.py            # optional Playwright check of actual desktop/phone menu and game
 
-Open the pictures, then push to `main`. The site updates by itself a minute or two later. `node tools/cloud.mjs proving` makes the synthetic map if `map-data` cannot be reached; never call it Rochester.
+Open the pictures, then push to `main`. The site updates automatically after the browser build and Pages deploy succeed. Allow a few minutes for propagation and verify with `/release.json`. `node tools/cloud.mjs proving` makes the synthetic map if `map-data` cannot be reached; never call it Rochester.
 Rendering in the cloud is software only. Never report its frame rate.
 
 ## Left out of the published map
