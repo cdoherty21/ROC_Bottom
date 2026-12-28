@@ -48,5 +48,8 @@
   }
   window.ROC = {url, web: true};
   window.fetch = (input, init) => { const u = typeof input === 'string' ? input : input instanceof URL ? input.href : null; if (u?.startsWith('/api/')) { const x = new URL(u, 'http://x'); return Promise.resolve(api(x.pathname, x.searchParams, (init?.method || 'GET').toUpperCase())); } return real(input, init); };
+  addEventListener('DOMContentLoaded', () => { // without 3D graphics the game code cannot even start: say so
+    let ok = false; try { ok = !!document.createElement('canvas').getContext('webgl2'); } catch { /* blocked */ }
+    if (!ok) document.getElementById('loading').innerHTML = '<h2>3D graphics are off in this browser</h2><p class="muted">Turn on hardware acceleration in the browser settings, or open this page in Chrome, Edge or Safari on another device.</p>'; });
   try { for (const k of ['roc.skipRelief', 'roc.skipDefects']) localStorage.setItem(k, '1'); if (matchMedia('(pointer:coarse)').matches && !localStorage.getItem('roc.quality.v1')) localStorage.setItem('roc.quality.v1', 'low'); /* phones start on Low; Settings can change it */ } catch { /* private mode */ }
 })();
