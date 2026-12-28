@@ -1,7 +1,7 @@
 # ROC Bottom
 **It's all downhill from here.**
 
-**Play in any browser:** https://cdoherty21.github.io/ROC_Bottom/ (first scene: Sibley Square). How it is made: [docs/WEB_VERSION.md](docs/WEB_VERSION.md).
+**Play in any browser:** https://cdoherty21.github.io/ROC_Bottom/ (first scene: Sibley Square; works once GitHub Pages is switched on, see the link). How it is made: [docs/WEB_VERSION.md](docs/WEB_VERSION.md).
 
 ROC Bottom is an original open-world action game set in Rochester, New York. The goal is a geographically faithful, realistic-looking recreation of the Rochester Metropolitan Planning Area with original local satire. **The current development target is the existing Liberty Pole block in Unreal Engine.** This is a development prototype, not a finished AAA game.
 

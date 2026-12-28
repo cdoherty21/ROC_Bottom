@@ -3,6 +3,7 @@
 Owner direction, December 27, 2026: stop building on the desktop. Work lives on GitHub and must open in any browser, phones included. Show screenshots and playthrough videos in chat.
 
 `web/` is a static site: no server, no Python, no Studio. `.github/workflows/web.yml` copies it to the `gh-pages` branch after every push to `main`.
+The site needs one switch by the owner, once: GitHub → Settings → Pages → Deploy from a branch → `gh-pages`, `/ (root)`. On December 27, 2026 it was still off.
 First scene: **Sibley Square**, East Main at Clinton.
 
 ## Why this one looks different
@@ -32,6 +33,13 @@ A full build takes about 15 minutes on 2 cores. `web/car_core.js` is a copy of `
 - **Estimated by eye:** moulding profiles, clock tower detail, colours, the Clinton Avenue side, storefronts.
 - **Invented:** every building across the streets, street trees, parked cars, street furniture positions, rooms behind the windows.
 - Not verified on the owner's laptop. Frame rate in the cloud means nothing (software rendering).
+
+## Known differences from the photograph (December 27, 2026)
+
+- The real walls vary more: patched and paler brick, stains, uneven stone. Ours are too even at a distance.
+- Real windows show signs, blinds at odd heights and lit rooms; ours repeat a few kinds.
+- Storefronts, the entrance and the Clinton side are simplified. No street signs or people. No tenant signs on purpose.
+- Clock tower scrolls and belfry screens are simpler than the real ones.
 
 ## Next
 
