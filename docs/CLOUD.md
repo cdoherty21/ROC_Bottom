@@ -21,7 +21,7 @@ The Sibley Square preview is at `/sibley-square/`.
 
     node tools/cloud.mjs map                      # real map from GitHub into .cloud/map (ignored by git)
     node tools/cloud.mjs serve                    # http://127.0.0.1:8790
-    node tools/cloud.mjs shot out.jpg             # picture at the spawn; add x y yaw pitch h fov for a spot, --phone, --low
+    node tools/cloud.mjs shot out.jpg             # picture at the spawn; add x y yaw pitch h fov, or names from qa/views.json; --phone, --auto
     ROC_URL=http://127.0.0.1:8790 node tools/roc_regress.js run mylabel     # the saved QA cameras work too
     node tests/test_cloud.mjs
 

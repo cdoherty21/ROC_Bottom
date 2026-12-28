@@ -3,7 +3,7 @@
 //   node tools/cloud.mjs proving          make the small synthetic test map instead (labelled, never Rochester)
 //   node tools/cloud.mjs build [OUT]      game + map -> .cloud/site
 //   node tools/cloud.mjs serve [PORT]     build, then serve on http://127.0.0.1:8790 (also answers /play/latest for the QA tools)
-//   node tools/cloud.mjs shot OUT.jpg [x y yaw pitch h fov]   picture of the running game; --phone for a phone screen
+//   node tools/cloud.mjs shot OUT.jpg [x y yaw pitch h fov | saved view names]   daytime picture of the running game; --phone, --auto (slow)
 import fs from 'node:fs'; import path from 'node:path'; import http from 'node:http'; import zlib from 'node:zlib'; import {execFileSync, execSync} from 'node:child_process'; import {createRequire} from 'node:module'; import {fileURLToPath} from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), WORK = path.join(ROOT, '.cloud'), read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 export const mapDir = () => process.env.ROC_MAP || path.join(WORK, 'map');
@@ -37,7 +37,7 @@ export function build(out = path.join(WORK, 'site'), map = mapDir()) {
 }
 const MIME = {html: 'text/html', js: 'text/javascript', json: 'application/json', css: 'text/css', jpg: 'image/jpeg', png: 'image/png', gz: 'application/gzip', glb: 'model/gltf-binary', gltf: 'model/gltf+json'};
 export function serve(dir, port = 8790) {
-  const s = http.createServer((q, a) => { let u = decodeURIComponent(q.url.split('?')[0]); if (u === '/play/latest' || u === '/play3d') u = '/'; if (u.endsWith('/')) u += 'index.html'; const f = path.join(dir, path.normalize(u)); fs.readFile(f, (e, d) => { a.writeHead(e ? 404 : 200, {'Content-Type': MIME[f.split('.').pop()] || 'application/octet-stream', 'Cache-Control': 'no-store'}); a.end(e ? 'Not found' : d); }); });
+  const s = http.createServer((q, a) => { let u = decodeURIComponent(q.url.split('?')[0]); if (u === '/play/latest' || u === '/play3d') { a.writeHead(303, {Location: '/'+(q.url.includes('?') ? '?'+q.url.split('?')[1] : '')}); return a.end(); } if (u.endsWith('/')) u += 'index.html'; const f = path.join(dir, path.normalize(u)); fs.readFile(f, (e, d) => { a.writeHead(e ? 404 : 200, {'Content-Type': MIME[f.split('.').pop()] || 'application/octet-stream', 'Cache-Control': 'no-store'}); a.end(e ? 'Not found' : d); }); });
   return new Promise(done => s.listen(port, '127.0.0.1', () => done(s)));
 }
 async function proving() {
@@ -57,11 +57,17 @@ export async function browser({w = 1280, h = 720, phone = false} = {}) {
   const p = await b.newPage(phone ? {viewport: {width: 390, height: 780}, hasTouch: true, isMobile: true} : {viewport: {width: w, height: h}}); p.on('pageerror', e => console.log('PAGE ERROR', e.message)); return {b, p};
 }
 async function shot(args) {
-  const phone = args.includes('--phone'), a = args.filter(x => !x.startsWith('--')), low = args.includes('--low'), s = await serve(build()), {b, p} = await browser({phone}), bad = [];
-  p.on('response', r => { if (r.status() >= 400) bad.push(r.status()+' '+r.url()); }); p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') bad.push(m.text().slice(0, 300)); });
-  await p.goto(`http://127.0.0.1:8790/?start=0&fresh&hold=1&quality=${low ? 'low' : 'auto'}`); await p.waitForFunction(() => window.roc3d?.me?.ready, null, {timeout: 400000}); await p.waitForTimeout(9000);
-  const n = a.slice(1).map(Number); if (n.length >= 3) await p.evaluate(([x, y, yaw, pitch = 0, h = 1.7, fov = 62]) => roc3d.setView({x, y, h, yaw, pitch, fov}), n); await p.waitForTimeout(15000);
-  await p.screenshot({path: a[0], timeout: 180000, quality: 90, type: 'jpeg'}); console.log(JSON.stringify(await p.evaluate(() => ({at: [roc3d.me.x, roc3d.me.y], chunks: roc3d.chunks.size, build: document.getElementById('build').textContent, sources: document.getElementById('sources').textContent})))); console.log([...new Set(bad)].slice(0, 25).join('\n')); await b.close(); s.close();
+  const phone = args.includes('--phone'), a = args.filter(x => !x.startsWith('--')), high = args.includes('--auto'), s = await serve(build()), {b, p} = await browser({phone, w: 1120, h: 630}), bad = new Set(), views = JSON.parse(read('qa/views.json')).views;
+  p.on('response', r => { if (r.status() >= 400) bad.add(r.status()+' '+r.url()); }); p.on('console', m => { if (m.type() === 'error') bad.add(m.text().slice(0, 300)); });
+  await p.addInitScript(() => localStorage.setItem('roc.settings.v1', JSON.stringify({season: 'fall', weather: 'sun', time: 'day', clock: 'frozen', look: 2, radio: false, hints: false, volume: 0})));
+  await p.goto(`http://127.0.0.1:8790/?start=0&fresh&hold=1&quality=${high ? 'auto' : 'low'}`); await p.waitForFunction(() => window.roc3d?.me?.ready, null, {timeout: 500000});
+  const n = a.slice(1).map(Number), list = n.length >= 2 && n.every(isFinite) ? [[a[0], {x: n[0], y: n[1], yaw: n[2] || 0, pitch: n[3] || 0, h: n[4] || 1.7, fov: n[5] || 62}]] : a.length > 1 ? a.slice(1).map(v => { if (!views[v]) throw Error('No saved view '+v); return [a.length > 2 ? a[0].replace(/(\.\w+)$/, `-${v}$1`) : a[0], views[v]]; }) : [[a[0], null]];
+  for (const [file, v] of list) {
+    if (v) { await p.addStyleTag({content: '#minimap,#gs-loc,#ow-vitals,#ow-status,#toast,#prompt,#card,.tc{display:none!important}'}); await p.evaluate(async v => { const {skyAt} = await import('./world_sim.js'), R = roc3d; R.clock().hour = v.hour ?? 13; R.clock().running = false; R.weather()?.setSky(skyAt(v.hour ?? 13)); R.setView({x: v.x, y: v.y, h: v.h, yaw: v.yaw*Math.PI/180, pitch: (v.pitch || 0)*Math.PI/180, fov: v.fov || 60}); }, v); }
+    for (let t = 0, same = 0, last = ''; t < 60 && same < 3; t++) { await p.waitForTimeout(1500); const k = await p.evaluate(() => { const c = [...roc3d.chunks.values()], m = roc3d.renderer.info.memory; return (c.filter(x => x.group).length >= roc3d.stream().target.size ? 'all ' : '')+m.geometries; }); same = k === last && k.startsWith('all') ? same+1 : 0; last = k; }
+    await p.screenshot({path: file, timeout: 240000, quality: 90, type: 'jpeg'}); console.log(file);
+  }
+  console.log(JSON.stringify(await p.evaluate(() => ({chunks: roc3d.chunks.size, build: document.getElementById('build').textContent})))); if (bad.size) console.log('PROBLEMS\n'+[...bad].slice(0, 25).join('\n')); await b.close(); s.close();
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [cmd, ...a] = process.argv.slice(2);

@@ -42,7 +42,7 @@
   // File addresses used by image and model loaders (see vendor/three.module.min.js in the built site).
   function url(u) {
     if (typeof u !== 'string') return u; const at = u.indexOf('/api/'); if (at < 0 || /^(data|blob):/.test(u)) return u; const x = new URL(u.slice(at), 'http://x'), q = x.searchParams;
-    if (x.pathname === '/api/material' && /^\w+$/.test(q.get('role')) && /^\w+$/.test(q.get('channel'))) return `${MAP}materials/${q.get('role')}-${q.get('channel')}.${q.get('channel') === 'hdr' ? 'hdr' : 'jpg'}`;
+    if (x.pathname === '/api/material' && /^\w+$/.test(q.get('role')) && /^\w+$/.test(q.get('channel'))) return MAP+'materials/'+(q.get('channel') === 'hdr' ? 'urban-lighting.hdr' : `${q.get('role')}-${q.get('channel')}.jpg`);
     if (x.pathname.startsWith('/api/prop/')) return MAP+'props/'+x.pathname.slice(10);
     return 'data:,'; // photos that are not published: the game falls back to its painted look
   }
