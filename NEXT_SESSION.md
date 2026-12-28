@@ -1,6 +1,6 @@
 # Next session: start here
 
-Sibley interior pass 1 uses the Mercantile sign at MAIN_BAYS[1]. Check the street entrance after any exterior change. See [interior progress](docs/INTERIOR_PROGRESS.md).
+Sibley uses a continuous street entrance at the Mercantile sign at MAIN_BAYS[1]. Check the street entrance after any exterior change. See [interior progress](docs/INTERIOR_PROGRESS.md).
 
 **December 28, 2026:** new visual work happens in the browser game. Read [docs/WEB_VERSION.md](docs/WEB_VERSION.md): how buildings stream, how to add one, and the rule that every building gets a researched purpose and real signs. Run `node tools/cloud.mjs map` and `node tools/cloud.mjs buildings` first.
 

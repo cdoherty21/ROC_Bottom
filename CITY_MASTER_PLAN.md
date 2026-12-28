@@ -1,6 +1,6 @@
 # City master plan
 
-Keep researched interiors separate from exterior bakes. Track the evidence and door alignment in [interior progress](docs/INTERIOR_PROGRESS.md).
+Keep interior geometry separate from exterior bakes and mount both in the same world. The Mercantile is the first example. Track the evidence and door alignment in [interior progress](docs/INTERIOR_PROGRESS.md).
 
 Owner goal (December 23, 2026): drive and walk anywhere in Rochester and know where you are without a map. Then all of Monroe County.
 
