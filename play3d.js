@@ -2,6 +2,7 @@ import {verticalFov} from '/optics.mjs';
 import {lens,grain} from '/lens.js';
 import {coat,air,coatScene,wear,setSunlight} from '/surface.js';
 import {ShaftPass} from '/shafts.js';
+import {mountSibley,mercantileDoor} from './sibley.js';
 import {interiors} from '/interiors.js';
 // ROC Bottom 3D street test: streamed county chunks + downtown LiDAR/aerial detail, third-person character.
 // World coordinates are metres east (x) / north (y) of the ROC origin; Three.js uses x east, y up, z south.
@@ -49,6 +50,7 @@ const $ = id => document.getElementById(id);
 import {pickReviewPosition, reviewPoint} from '/review_location.mjs';
 import {createReviewControls} from '/review_controls.mjs';
 const qs = new URLSearchParams(location.search);
+const sibleyTour=qs.get('tour')==='sibley';
 const REVIEW = reviewPoint(qs.get('review'));
 let reviewControls=null;
 const reviewChanges=new Map();
@@ -71,7 +73,17 @@ const HOLD = qs.get('hold') === '1'; // pictures only (tools/roc_regress.js run)
 // Quality: Auto (default; adapts resolution to the measured frame rate) or Low (no real-time shadows, smaller
 // view, fewer tree cards, no antialiasing). Saved in this browser; O switches it in game.
 const QUALITY_KEY = 'roc.quality.v1';
-const qualityMode = ['auto', 'low'].includes(qs.get('quality')) ? qs.get('quality') : (localStorage.getItem(QUALITY_KEY) === 'low' ? 'low' : 'auto');
+// Post-processing owns MSAA in Auto. Allocating another multisampled canvas
+// underneath it wastes memory, especially on high-DPI integrated graphics.
+const renderer = new THREE.WebGLRenderer({canvas, antialias:false, powerPreference:'high-performance'});
+function defaultQuality() {
+  if(profileName!=='Laptop'||HOLD)return 'auto';
+  const gl=renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info');
+  const gpu=ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : '';
+  return /Intel.*(?:UHD|HD) Graphics|SwiftShader|llvmpipe/i.test(gpu)?'low':'auto';
+}
+const choice=qs.get('quality') || localStorage.getItem(QUALITY_KEY);
+const qualityMode=['auto','low'].includes(choice)?choice:defaultQuality();
 const LOW = qualityMode === 'low';
 setCarQuality(LOW);
 const QUALITY = LOW
@@ -80,8 +92,13 @@ const QUALITY = LOW
   ? {radius: 4, max_chunks: 81, ram_mb: 512, shadow: 4096, pixelRatio: 2, shadowSpan: 220, trees: true, terrainStep: 1, treeDetail: 1, msaa: 4}
   : {radius: 2, max_chunks: 25, ram_mb: 160, shadow: 2048, pixelRatio: 1.5, shadowSpan: 140, trees: true, terrainStep: 2, treeDetail: 0, msaa: 4};
 if (qs.get('trees') === '0') QUALITY.trees = false;
-const renderer = new THREE.WebGLRenderer({canvas, antialias: !LOW, powerPreference: 'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, QUALITY.pixelRatio));
+// Bound total shaded pixels, even when Windows scaling or a 4K panel reports a high DPR.
+function lowCap(w,h) {
+  return Math.min(devicePixelRatio||1,1.5,Math.sqrt(1100000/Math.max(1,w*h)));
+}
+const initialCap=LOW&&!HOLD?lowCap(canvas.clientWidth||innerWidth,canvas.clientHeight||innerHeight):QUALITY.pixelRatio;
+let currentPixelRatio=Math.min(devicePixelRatio||1,initialCap,QUALITY.pixelRatio);
+renderer.setPixelRatio(currentPixelRatio);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.02;
@@ -197,6 +214,7 @@ function setupPost() {
 let REFLECT_ON = true;
 function present() {
   if (QUALITY.trees) tickTrees(scene, camera, {woodMat: TRUNK, leafMat: CROWN, low: LOW, shadows: !LOW});
+  sibleyHall.tick(camera,me);
   tickPhotoreal(camera); tickProps(camera); tickPlace(performance.now());
   coatScene(scene,LOW);
   const su = sky.material.uniforms, metered = probe.userData.meter;
@@ -215,6 +233,11 @@ function present() {
   updateCrowns(WEATHER ? (WEATHER.targetNight ?? NIGHT.value) : 0); LITTER.visible = (WEATHER?.season || 'fall') === 'fall'; if (!LOW && me.ready) updateReflection(renderer, scene, camera, groundAt(me.x, me.y), REFLECT_ON); if (composer) { if (bloom) bloom.strength = .055 + .055 * NIGHT.value; composer.render(); } else renderer.render(scene, camera); }
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
+  if(LOW&&!HOLD && w && h){
+    const cap=lowCap(w,h);
+    const ratio=Math.min(cap,Math.max(cap*.7,currentPixelRatio));
+    if(ratio!==currentPixelRatio){currentPixelRatio=ratio;renderer.setPixelRatio(ratio);}
+  }
   renderer.setSize(w, h, false);
   if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); }
   camera.aspect = w / Math.max(1, h);
@@ -789,7 +812,7 @@ async function loadPhotographicMaterials() {
   }
   await Promise.all([
     ...[['bark',TRUNK]].map(async ([role,mat])=>{
-      const [color,normal,rough] = await Promise.all(['color','normal','rough'].map(ch=>get(role,ch)));
+      const [color,normal,rough] = await Promise.all(['color','normal','rough'].map(ch=>LOW&&ch!=='color'?null:get(role,ch)));
       if(color){mat.map?.dispose();mat.map=color;mat.color.set(role==='bark'?0xb3a596:0xffffff);genericMaterials++;} // wet street-tree bark reads dark
       if(normal){mat.normalMap=normal;mat.normalScale.set(.55,.55);}
       if(rough)mat.roughnessMap=rough;
@@ -2017,6 +2040,11 @@ function colliderHit(x, y, z) {
     for (const b of c.colliders) {
       const [a, bb, cc, d] = b.box;
       if (x < a - RADIUS || x > cc + RADIUS || y < bb - RADIUS || y > d + RADIUS || z > b.top - 0.2) continue;
+      if (b.civic==='osm-way-108356292' && z<16.6 && z>10 && !OW?.driving) {
+        const hit=sibleyHall.hit(x,y);
+        if(hit===true) return true;
+        if(hit===false) continue;
+      }
       for (let k = 0; k < 9; k++) {
         const px = k ? x + Math.cos(k * Math.PI / 4) * RADIUS : x, py = k ? y + Math.sin(k * Math.PI / 4) * RADIUS : y;
         if (insideRing(px, py, b.rings[0]) && !b.rings.slice(1).some(r => insideRing(px, py, r))) return true;
@@ -2061,6 +2089,7 @@ canvas.addEventListener('contextmenu', e => e.preventDefault());
 const input = ROCControls ? new ROCControls.Input(window.localStorage) : null;
 
 function walkGroundAt(x,y,z=Infinity){
+  if (x>-842 && x<-786 && y>505 && y<566 && (z<16.6 || z===Infinity) && sibleyHall.floor(x,y)) return 11.98;
   const deck=Water.deckAt(x,y,z);
   const h=deck===null?groundAt(x,y):Math.max(groundAt(x,y),deck);
   if(deck!==null&&deck>groundAt(x,y)+.5)return deck;
@@ -2081,8 +2110,8 @@ function walkGroundAt(x,y,z=Infinity){
 }
 
 let WEATHER = null, RADIO = null, LIFE = null, SHELL = null;
-function writeSave() { if(REVIEW)return; try { const s = OW?.save?.(CLOCK); if (s) localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch {} }
-addEventListener('pagehide', () => { if (me.ready) writeSave(); });
+function writeSave() { if(REVIEW||sibleyTour)return; try { const s = OW?.save?.(CLOCK); if (s) localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch {} }
+addEventListener('pagehide', () => { if (me.ready && SHELL?.playing) writeSave(); });
 function applySettings(st, key) {
   wear.value = REVIEW || st.estimatedWear===false ? 0 : 1;
   jointMat.visible = !!wear.value;
@@ -2247,6 +2276,13 @@ const hydroFx = new Water.Hydro(scene);
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => hydroFx.enableAudio(), {once: true});
 // home: Liberty Pole (R, busted, out cold); otherwise the saved position when there is one (first load).
 function respawn(home = true) {
+  if(!home && !REVIEW && sibleyTour){
+    const {px,py,nx,ny}=mercantileDoor(),x=px+nx*2.35,y=py+ny*2.35;
+    if(!loaded(x,y))return false;
+    cam.yaw=Math.atan2(nx,-ny);cam.pitch=0;rig.mode='first';
+    Object.assign(me,{x,y,z:walkGroundAt(x,y)+.08,heading:cam.yaw+Math.PI/2,vz:0,ready:true});
+    return true;
+  }
   const target = !home && SAVE ? [SAVE.player.x, SAVE.player.y] : spawnPoint;
   const s = findSpawn(target); if (!s) return false;
   me.x = s.x; me.y = s.y; me.z = walkGroundAt(s.x, s.y) + 0.5; me.vz = 0; me.ready = true;
@@ -2303,7 +2339,7 @@ function drawMinimap() {
 }
 const frameStats = [];
 let loadWait = 0, savedMoved = false, fpsFrames = 0, fpsTime = 0, hudTime = 0, newsTime = 0, newsIndex = 0, last = performance.now();
-let lastShadow = 0, qualitySince = 0, currentPixelRatio=renderer.getPixelRatio();
+let lastShadow = 0, qualitySince = 0;
 function nearestRoad() {
   let best = null;
   for (const c of stream.cache.values()) for (const f of c.features) if (f.kind === 'road' && f.name) for (const [x, y] of f.points) { const d = Math.hypot(x - me.x, y - me.y); if (!best || d < best[0]) best = [d, f.name]; }
@@ -2378,6 +2414,7 @@ function reviewFrame(now,dt){
   reviewControls.frame(now);
   requestAnimationFrame(loop);
 }
+const sibleyHall = mountSibley(THREE,scene,LOW);
 const rooms = interiors(THREE, scene, renderer, canvas, insideRing,
   (x,y) => !colliderHit(x,y,walkGroundAt(x,y)), walkGroundAt, () => {keys.clear(); tapped.clear(); reviewControls?.clearMotion();}, room=>coatScene(room,LOW,true));
 function loop(now) {
@@ -2420,10 +2457,11 @@ function loop(now) {
     const built = [...chunks.values()].filter(c => c.group);
     const measuredFps = fpsFrames/Math.max(fpsTime,.001);
     frameStats.push(measuredFps);
-    if(LOW&&!HOLD&&now-qualitySince>2500&&built.length>=Math.min(9,QUALITY.max_chunks)){
+    if(LOW&&!HOLD&&now-qualitySince>2500&&built.length>=3){
       // Low starts near one pixel per point, which is soft on a phone's dense screen. A device with time to spare climbs toward its own sharpness; a slow one steps back.
-      const cap=Math.min(devicePixelRatio||1,2),next=measuredFps<38?Math.max(.85,currentPixelRatio-.15):measuredFps>50?Math.min(cap,currentPixelRatio+.15):currentPixelRatio;
-      if(Math.abs(next-currentPixelRatio)>.001){if(next<currentPixelRatio)lowCeiling=currentPixelRatio-.1;if(next<currentPixelRatio||next<=lowCeiling){currentPixelRatio=next;renderer.setPixelRatio(next);resize();present();}qualitySince=now;}
+      const cap=lowCap(canvas.clientWidth,canvas.clientHeight);
+      const next=measuredFps<28?Math.max(cap*.7,currentPixelRatio-.1):measuredFps>48?Math.min(cap,currentPixelRatio+.08):currentPixelRatio;
+      if(Math.abs(next-currentPixelRatio)>.001){if(next<currentPixelRatio)lowCeiling=currentPixelRatio-.025;if(next<currentPixelRatio||next<=lowCeiling){currentPixelRatio=next;renderer.setPixelRatio(next);resize();present();}qualitySince=now;}
     }
     if(!LOW&&!HOLD&&profileName==='Laptop'&&now-qualitySince>3000&&built.length>=Math.min(9,QUALITY.max_chunks)){
       // When slow, give up effects first (light shafts, ambient occlusion, then the puddle mirror), resolution last and
@@ -2460,10 +2498,13 @@ function recordPerf(fps) {
 }
 async function start() {
   const d = await fetch('/api/snapshot').then(r => r.json());
-  if (!d.world) { $('loading').innerHTML = '<h2>No world yet</h2><p>Build the county in ROC Studio first.</p><a href="/studio">Open ROC Studio</a>'; return; }
+  if (!d.world) { $('loading').innerHTML = '<h2>World unavailable</h2><p>Try again when the next game update is published.</p>'; return; }
   world = d.world; detail = d.detail; reliefInfo = d.relief || null; defectsInfo = d.defects || null;
   detailSet = new Set(detail?.chunks || []);
   spawnPoint = d.spawn3d || world.spawn;
+  if(sibleyTour && !REVIEW){
+    const {px,py}=mercantileDoor();spawnPoint=[px,py];
+  }
   if(REVIEW){
     reviewHeader();
     const [x,y]=REVIEW.map(n=>Math.floor(n/world.size));
@@ -2472,26 +2513,29 @@ async function start() {
     }
     $('loading').textContent='Loading the latest build at this spot…';
   }
-  if (!REVIEW && !qs.get('fresh')) SAVE = readSave(localStorage.getItem(SAVE_KEY), {x: spawnPoint[0], y: spawnPoint[1]});
+  if (!REVIEW && !sibleyTour && !qs.get('fresh')) SAVE = readSave(localStorage.getItem(SAVE_KEY), {x: spawnPoint[0], y: spawnPoint[1]});
   if (detail?.stats?.ground_median != null) fallbackGround = detail.stats.ground_median - detail.elev_ref;
   $('sources').textContent = detail
     ? `Geometry © OpenStreetMap contributors (ODbL) · Heights & terrain: USGS 3DEP LiDAR ${detail.lidar.year} (public domain) · Aerial photos: ${detail.ortho.credit} (local reference copy) ${reliefInfo?.ready ? ` · Street relief and puddles: ${reliefInfo.source} (measured; repaving since 2017 not included)` : ''}${defectsInfo?.ready ? ` · Cracks: found in ${defectsInfo.source}` : ''} · Facades and street markings are estimates · Powered by Poly Haven (CC0 materials)`
-    : 'Geometry © OpenStreetMap contributors (ODbL) · Download the city-centre 3D detail in ROC Studio for LiDAR heights, terrain and aerial photos · Facades are placeholders';
-  if (!REVIEW && !detail) offerDetail();
-  else if (!REVIEW && !LOW && !reliefInfo?.ready && qs.get('start') !== '0' && !localStorage.getItem('roc.skipRelief')) offerRelief();
-  else if (!REVIEW && !LOW && reliefInfo?.ready && defectsInfo && !defectsInfo.ready && !defectsInfo.chunks && qs.get('start') !== '0' && !localStorage.getItem('roc.skipDefects')) offerDefects();
-  else if (!REVIEW && d.detail_target && detail.area !== d.detail_target.area && !localStorage.getItem('roc.skipArea.' + d.detail_target.area)) offerDetail(d.detail_target);
+    : 'Geometry © OpenStreetMap contributors (ODbL) · City-centre measured terrain and heights not available · Facades are placeholders';
+  if (!window.ROC?.web && !REVIEW && !detail) offerDetail();
+  else if (!window.ROC?.web && !REVIEW && !LOW && !reliefInfo?.ready && qs.get('start') !== '0' && !localStorage.getItem('roc.skipRelief')) offerRelief();
+  else if (!window.ROC?.web && !REVIEW && !LOW && reliefInfo?.ready && defectsInfo && !defectsInfo.ready && !defectsInfo.chunks && qs.get('start') !== '0' && !localStorage.getItem('roc.skipDefects')) offerDefects();
+  else if (!window.ROC?.web && !REVIEW && d.detail_target && detail.area !== d.detail_target.area && !localStorage.getItem('roc.skipArea.' + d.detail_target.area)) offerDetail(d.detail_target);
   fetch('/api/world-regions').then(r => r.ok ? r.json() : null).then(data => { if (data && window.RegionMap) {regionMap = new window.RegionMap(data);gps.map=regionMap;} else $('minimap').hidden = true; }).catch(() => { $('minimap').hidden = true; });
-  await loadBuild(d);
-  await Promise.all([initPavement(loader,LOW,anisotropy),loadPhotographicMaterials(),loadUrbanLighting(),loadPhotoLooks(),loadSibley(),loadLibertyPhotos(),loadProps(),loadHumanoid().then(()=>{upgradeHero();if(!humanoidReady())offerAssets();}),
-    fetch('/api/massing?snapshot='+encodeURIComponent(world.id)).then(r=>r.ok?r.json():null).then(m=>{MASSING=m?.buildings||{};}).catch(()=>{})]);
-  // Gameplay spots (the player's car, mission stands, the transit center) stay free of parked cars.
-  const gameplayData = await fetch('/gameplay.json').then(r => r.ok ? r.json() : null).catch(() => null);
-  for (const p of Object.values(gameplayData?.spots || {})) if (Number.isFinite(p?.x) && Number.isFinite(p?.y)) PARK_CLEAR.push([p.x, p.y, 16]);
-  if (gameplayData?.transit) PARK_CLEAR.push([gameplayData.transit.x, gameplayData.transit.y, 45]);
-  await initPhotoreal(scene, {low: LOW, extensions: renderer.extensions, viewDistance, changed: e => {
+  const gameplayRequest=fetch('/gameplay.json').then(r=>r.ok?r.json():null).catch(()=>null);
+  const loadActor=()=>loadHumanoid().then(()=>{upgradeHero();if(!humanoidReady())offerAssets();});
+  const quickStart=LOW&&!HOLD&&!REVIEW;
+  const modelIndex=initPhotoreal(scene, {low: LOW, extensions: renderer.extensions, viewDistance, changed: e => {
     if (e.key === 'sibley') { const clock = SHARED?.items?.find(it => it.p.id === 'lp.sibley-clock-tower'); if (clock) { clock.obj?.removeFromParent?.(); clock.obj = new THREE.Object3D(); } } // the model has its own
     placeCrowns(); renderer.shadowMap.needsUpdate = true; }});
+  const buildReady=loadBuild(d);
+  await Promise.all([initPavement(loader,LOW,anisotropy),loadPhotographicMaterials(),quickStart?null:loadUrbanLighting(),loadPhotoLooks(),loadSibley(),loadLibertyPhotos(),loadProps(),quickStart?null:loadActor(),buildReady,modelIndex,
+    fetch('/api/massing?snapshot='+encodeURIComponent(world.id)).then(r=>r.ok?r.json():null).then(m=>{MASSING=m?.buildings||{};}).catch(()=>{})]);
+  // Gameplay spots (the player's car, mission stands, the transit center) stay free of parked cars.
+  const gameplayData = await gameplayRequest;
+  for (const p of Object.values(gameplayData?.spots || {})) if (Number.isFinite(p?.x) && Number.isFinite(p?.y)) PARK_CLEAR.push([p.x, p.y, 16]);
+  if (gameplayData?.transit) PARK_CLEAR.push([gameplayData.transit.x, gameplayData.transit.y, 45]);
   await listReconstructions(); // before chunks: buildings with a RealityScan model skip their fallback
   loadReconstructions(scene, {low: LOW}).catch(e => console.warn('RealityScan models unavailable', e));
   stream = new ChunkStream(world, {radius: QUALITY.radius, max_chunks: QUALITY.max_chunks, ram_mb: QUALITY.ram_mb, publish_ms: 200, streets: true}, () => {});
@@ -2515,6 +2559,7 @@ async function start() {
   } catch (e) { console.warn('Weather/life unavailable', e); }
   RADIO = new Radio();
   SHELL = createShell({ready: () => me.ready, respawn, onStart: () => { if (SHELL?.settings.radio && OW?.driving) RADIO.toggle(true); },
+    onTitle: () => { if (me.ready) writeSave(); },
     onPause: p => { keys.clear(); if (p && RADIO.on) RADIO.ctx?.suspend?.(); else if (RADIO.on) RADIO.ctx?.resume?.(); },
     canPause: () => !gps.opened,
     progress: () => Math.min(1, [...chunks.values()].filter(c => c.group).length / 3), loadNote: () => `Streaming downtown… ${[...chunks.values()].filter(c => c.group).length} blocks ready`,
@@ -2524,6 +2569,15 @@ async function start() {
   applySettings(SHELL.settings);
   resize();
   requestAnimationFrame(loop);
+  // Let nearby map chunks win the network queue. Connor's built-in rig can
+  // walk immediately and upgradeHero swaps only the model, preserving motion.
+  if(quickStart) {
+    const afterSpawn=()=>{
+      if(!me.ready){setTimeout(afterSpawn,300);return;}
+      loadActor().catch(err=>console.warn('Using procedural character',err));
+    };
+    setTimeout(afterSpawn,300);
+  }
 }
 // No LiDAR/photo detail yet: offer a one-click download here instead of a hint in a corner.
 // Without the free CC0 packs (characters, cars, street props) the game falls back to the old blocky Connor.
@@ -2915,9 +2969,9 @@ async function loadBuild(snapshotInfo) {
   const status = await fetch('/api/browser-build').then(r => r.ok ? r.json() : null).catch(() => null);
   const wanted = qs.get('build') || status?.latest?.id;
   const label = $('build');
-  if (!wanted) { label.textContent = 'No browser build yet — open it from ROC Studio (Play Browser Build).'; label.classList.add('stale'); return; }
+  if (!wanted) { label.textContent = 'Game world build unavailable.'; label.classList.add('stale'); return; }
   const doc = await fetch('/api/browser-build/world?id=' + encodeURIComponent(wanted)).then(r => r.ok ? r.json() : null).catch(() => null);
-  if (!doc) { label.textContent = `Browser build ${wanted} is missing. Open the latest from ROC Studio.`; label.classList.add('stale'); return; }
+  if (!doc) { label.textContent = `Browser build ${wanted} is missing. Reload the latest version.`; label.classList.add('stale'); return; }
   BUILD = doc.build;
   const when = new Date(BUILD.built_at), date = isNaN(when) ? BUILD.built_at : when.toLocaleString([], {year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'});
   const newer = status?.latest && status.latest.id !== BUILD.id;

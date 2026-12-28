@@ -1,26 +1,6 @@
-<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>ROC Bottom · The Mercantile</title>
-<style>body{margin:0;background:#152324}canvas{display:block;width:100vw;height:100dvh;touch-action:none}#title{position:fixed;top:16px;left:16px;z-index:100000;background:#122425dc;color:#f7e4bc;padding:10px 14px;font:600 12px system-ui;letter-spacing:2px;pointer-events:none}</style>
-<body><canvas id="view"></canvas><div id="title">SIBLEY SQUARE &nbsp; / &nbsp; 01</div>
-<script type="module">
-import * as T from './vendor/three.module.min.js';
-import {interiors} from './interiors.js';
-import {mercantileDoor} from './sibley.js';
-import { } from "./touch.js";
-const canvas=document.querySelector('canvas'),renderer=new T.WebGLRenderer({canvas,antialias:true});
-renderer.toneMapping=T.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.02;
-function resize(){renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,canvas.clientHeight,false);}
-resize();addEventListener('resize',resize);
-const d=mercantileDoor(),rooms=interiors(T,new T.Scene(),renderer,canvas,null,null,()=>0,()=>{});
-rooms.street(0,{x:d.px+d.nx,y:d.py+d.ny,z:0},new Map(),true);
-dispatchEvent(new KeyboardEvent('keydown',{key:'j'}));
-canvas.onclick=()=>canvas.requestPointerLock?.();
-let last=performance.now();
-function draw(now){
-  if(!rooms.draw(Math.min(.15,(now-last)/1000))){location.replace('./');return;}
-  last=now;requestAnimationFrame(draw);
-}
-requestAnimationFrame(draw);
-</script></body></html>
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<title>ROC Bottom · East Main Street</title>
+<meta http-equiv="refresh" content="0;url=./?start=0&amp;tour=sibley">
+<a href="./?start=0&amp;tour=sibley">Walk into the Mercantile from East Main Street</a>
+</html>

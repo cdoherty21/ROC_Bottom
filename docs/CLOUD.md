@@ -1,9 +1,9 @@
 # Working without the desktop
 
-Owner direction, December 27, 2026: the whole game moves off the desktop. Edit it from any cloud session; test it in a browser from GitHub.
+Owner direction, December 28, 2026: ROC Bottom launches directly as a game. No player-facing Studio, separate preview buttons or local installation. Edit from a cloud session; test and publish the single shared game from GitHub.
 
 **Play:** https://cdoherty21.github.io/ROC_Bottom/ (needs GitHub Pages switched on once: Settings → Pages → Deploy from a branch → `gh-pages`, `/ (root)`).
-The Sibley Square preview is at `/sibley-square/`.
+The old Sibley Square research preview remains accessible by its historical URL but is not part of the game menus.
 
 ## How it fits together
 
@@ -24,6 +24,7 @@ The Sibley Square preview is at `/sibley-square/`.
     node tools/cloud.mjs shot out.jpg             # picture at the spawn; add x y yaw pitch h fov, or names from qa/views.json; --phone, --auto
     ROC_URL=http://127.0.0.1:8790 node tools/roc_regress.js run mylabel     # the saved QA cameras work too
     node tests/test_cloud.mjs
+    python tools/verify_game_launch.py            # optional Playwright check of actual desktop/phone menu and game
 
 Open the pictures, then push to `main`. The site updates by itself a minute or two later. `node tools/cloud.mjs proving` makes the synthetic map if `map-data` cannot be reached; never call it Rochester.
 Rendering in the cloud is software only. Never report its frame rate.
@@ -32,13 +33,16 @@ Rendering in the cloud is software only. Never report its frame rate.
 
 NYS aerial photos and the pavement tones measured from them (redistribution rights not reviewed), the County street relief (puddles and dips), Mapillary photos and cracks, video and photo facades, and everything from the owner's own files. The game falls back to its own ground, roofs and painted looks. Map data on GitHub is allowed on the `map-data` branch only, by the owner's December 27 direction; raw downloads still never go on GitHub.
 
-## Not moved
+## Retired desktop workflow (kept for recovery)
 
-ROC Studio, the City Development page, Blender/QGIS/Unreal exports and RealityScan stay desktop tools. Nothing in the web version needs them.
+The old desktop and Unreal tooling remains in source control for future native development and recovery only; the game does not need it. The public site uses `cloud/game_files.json`, an independent allowlist. Register new browser modules there (and in the legacy local route table only if needed). `START-ROCBOTTOM.cmd` opens the public game, not the editor. Do not delete a desktop checkout until untracked photos, videos, Unreal projects, local map caches, and work not pushed to GitHub have been backed up. Browser saves are specific to the site's browser origin.
 
-## Updates and saved copies
+## Game art and updates
 
-Browsers keep GitHub's files for about ten minutes. `cloud.mjs build` puts one version (`?v=`, a hash of the code and `photoreal/`) on every script, import and photographic building file, so an update never mixes old and new files. The page itself can still be the previous one for up to ten minutes; reload after that. A browser without WebGL 2 (the cloud browser is one) gets a plain message instead of an endless loading screen, so the live game cannot be played there.
+The same theme covers startup, title and loading. When the owner supplies Gemini art, follow [artwork guidance](../cloud/artwork_README.md); do not substitute unrelated artwork. All approved artwork is versioned with the game.
+
+
+Browsers keep GitHub's files for about ten minutes. `cloud.mjs build` puts one version (`?v=`, a hash of the code and `photoreal/`) on every script, import and photographic building file, so an update never mixes old and new files. A release manifest records the version of the actual published site. The title menu checks it periodically and offers a reload when a new release becomes visible; an active game is never automatically reloaded. The page itself can still be cached for around ten minutes. Reopen/reload after publication if needed. A failed map download now fails the publish job rather than replacing the real city with a synthetic proving ground. A browser without WebGL 2 (the cloud browser is one) gets a plain message instead of an endless loading screen, so the live game cannot be played there.
 
 ## Modelled buildings
 

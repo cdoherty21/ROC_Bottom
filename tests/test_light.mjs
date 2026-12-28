@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {pathToFileURL} from 'node:url';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'roc-light-'));
 const files = {'vendor/three.module.min.js': 'three', 'vendor/three_addons.js': 'addons', 'weather.js': 'weather', 'optics.mjs': 'optics', 'facade_fx.js': 'facade', 'surface.js': 'surface', 'shafts.js': 'shafts'};
@@ -12,7 +13,7 @@ for (const [src, dst] of Object.entries(files)) {
   for (const [a, b] of Object.entries(files)) s = s.replace(new RegExp(`(['"])/${a.replaceAll('.', '\\.')}\\1`, 'g'), `'./${b}.mjs'`);
   fs.writeFileSync(path.join(dir, dst + '.mjs'), s);
 }
-const load = n => import(path.join(dir, n + '.mjs'));
+const load = n => import(pathToFileURL(path.join(dir, n + '.mjs')).href);
 const THREE = await load('three'), {phase, strongest, VISIBLE} = await load('shafts'), {coat, setSunlight, sunlight} = await load('surface'), {meter} = await load('optics');
 test.after(() => fs.rmSync(dir, {recursive: true, force: true}));
 
