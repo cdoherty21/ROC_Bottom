@@ -1,8 +1,6 @@
 # ROC Bottom — Claude Code
 @AGENTS.md
 
-Follow README.md for the current workflow. AGENTS.md governs all coding changes.
-The active target is the Liberty Pole asset-first native Unreal playtest, with
-Mapillary-guided matching of licensed local assets and safe fallback geometry.
-Exact photographic reconstruction is optional, not a prerequisite. Preserve
-the previous playable world; report tests actually run and pending visual review.
+Start with docs/CLOUD.md: the game is edited in cloud sessions and tested in a browser from GitHub. No desktop is needed.
+AGENTS.md governs all coding changes. The Unreal playtest and desktop Studio are older workflows, kept but not the active target.
+Report tests actually run and what still needs the owner's eyes.

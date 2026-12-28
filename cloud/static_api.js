@@ -48,5 +48,5 @@
   }
   window.ROC = {url, web: true};
   window.fetch = (input, init) => { const u = typeof input === 'string' ? input : input instanceof URL ? input.href : null; if (u?.startsWith('/api/')) { const x = new URL(u, 'http://x'); return Promise.resolve(api(x.pathname, x.searchParams, (init?.method || 'GET').toUpperCase())); } return real(input, init); };
-  try { for (const k of ['roc.skipRelief', 'roc.skipDefects']) localStorage.setItem(k, '1'); } catch { /* private mode */ }
+  try { for (const k of ['roc.skipRelief', 'roc.skipDefects']) localStorage.setItem(k, '1'); if (matchMedia('(pointer:coarse)').matches && !localStorage.getItem('roc.quality.v1')) localStorage.setItem('roc.quality.v1', 'low'); /* phones start on Low; Settings can change it */ } catch { /* private mode */ }
 })();

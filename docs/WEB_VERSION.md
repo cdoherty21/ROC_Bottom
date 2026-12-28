@@ -2,7 +2,7 @@
 
 Owner direction, December 27, 2026: stop building on the desktop. Work lives on GitHub and must open in any browser, phones included. Show screenshots and playthrough videos in chat.
 
-`web/` is a static site: no server, no Python, no Studio. `.github/workflows/web.yml` copies it to the `gh-pages` branch after every push to `main`.
+`web/` is the photographic preview scene, published at `/sibley-square/`. The game itself is at the site root: see [CLOUD.md](CLOUD.md).
 The site needs one switch by the owner, once: GitHub → Settings → Pages → Deploy from a branch → `gh-pages`, `/ (root)`. On December 27, 2026 it was still off.
 First scene: **Sibley Square**, East Main at Clinton.
 

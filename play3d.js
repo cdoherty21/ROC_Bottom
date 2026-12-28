@@ -2569,7 +2569,7 @@ function loadReport() {
     `${stream.lastError ? ' (last: ' + stream.lastError + ')' : ''}. World ${world?.id || 'none'}. Please send a screenshot of this box.`;
 }
 function offerAssets() {
-  if (qs.get('start') === '0' || document.getElementById('assetHint')) return;
+  if (window.ROC?.web || qs.get('start') === '0' || document.getElementById('assetHint')) return;
   const box = document.createElement('div'); box.id = 'assetHint';
   box.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:2147483000;max-width:560px;background:#182127f0;border:1px solid #40535e;border-radius:10px;padding:12px 16px;font:14px/1.45 system-ui,sans-serif;color:#e8eef0';
   box.innerHTML = '<b style="color:#d1ed87">New Connor, cars and street props not downloaded yet.</b> You are seeing the old blocky character. ' +
