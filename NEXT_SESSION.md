@@ -38,3 +38,5 @@ Take tasks marked `code` in the queue: distant skyline, Rochester double houses,
 
 - When Sibley photos are installed, the painted photo walls still replace the new 3D model. Which one should win?
 - The ballpark is now ESL Ballpark. The game needs a parody name for its sign.
+
+Reference photos: add a row to [docs/PHOTO_SOURCES.md](docs/PHOTO_SOURCES.md) for every new building (owner request, December 28, 2026).
