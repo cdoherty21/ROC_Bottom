@@ -1,0 +1,48 @@
+name: Deploy verified ROC Bottom to GitHub Pages
+# The builder retains gh-pages as a generated cache. Deploy the result using
+# the official Pages action: GITHUB_TOKEN branch pushes do not trigger Pages.
+on:
+  workflow_run:
+    workflows: ["Publish the browser version", "Build the Rochester map"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: roc-pages-live
+  cancel-in-progress: true
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  deploy:
+    if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout generated browser release
+        uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: site
+          persist-credentials: false
+      - name: Require real map and versioned game
+        run: |
+          test -s site/index.html
+          test -s site/map/snapshot.json.gz
+          test -s site/map/about.json
+          test -s site/release.json
+          node -e "const fs=require('fs');const release=JSON.parse(fs.readFileSync('site/release.json'));const map=JSON.parse(fs.readFileSync('site/map/about.json'));if(!/^[a-f0-9]{10}$/.test(release.version)||!/^[a-f0-9]{40}$/.test(release.commit)||!String(map.what).includes('ROC Bottom map for the web version')||!Number.isFinite(map.squares)||map.squares<1)throw Error('Missing verified release metadata or Rochester map');if(!fs.readFileSync('site/index.html','utf8').includes('name=\"roc-release\" content=\"'+release.version+'\"'))throw Error('Release version mismatch');console.log('Deploying '+release.version+' from '+release.commit+' with '+map.squares+' map squares')"
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Upload release for Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+          retention-days: 1
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
