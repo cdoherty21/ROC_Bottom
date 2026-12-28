@@ -174,15 +174,17 @@
    "id": "county-office",
    "name": "Monroe County Office Building",
    "district": "downtown-core",
-   "osm_id": null,
+   "osm_id": "osm-way-108352079",
    "map_names": [
     "monroe county office building"
    ],
-   "model": "none",
+   "model": "photographic model (photoreal/county)",
    "published_height_m": null,
-   "current_status": "Not researched yet.",
-   "sources": [],
-   "next_step": "Research current photos, then model.",
+   "current_status": "County offices.",
+   "sources": [
+    "https://www.monroecounty.gov/historian-cob-archived"
+   ],
+   "next_step": "Owner review.",
    "owner_reviewed": false
   },
   {
@@ -862,6 +864,57 @@
    "osm_id": "osm-way-135714936",
    "model": "photographic model (photoreal/telesca)",
    "current_status": "Four legal aid organisations.",
+   "next_step": "Owner review."
+  },
+  {
+   "id": "old-city-hall",
+   "name": "Old Rochester City Hall",
+   "district": "downtown-core",
+   "map_names": [
+    "old rochester city hall"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://rocwiki.org/The_Rockford"
+   ],
+   "osm_id": "osm-way-108356294",
+   "model": "photographic model (photoreal/cityhall)",
+   "current_status": "Apartments and offices.",
+   "next_step": "Owner review."
+  },
+  {
+   "id": "monroe-building",
+   "name": "The Monroe Building",
+   "district": "downtown-core",
+   "map_names": [
+    "the monroe building"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://www.loopnet.com/Listing/47-W-Main-St-Rochester-NY/35706129"
+   ],
+   "osm_id": "osm-way-136715071",
+   "model": "photographic model (photoreal/monroe)",
+   "current_status": "Apartments planned.",
+   "next_step": "Owner review."
+  },
+  {
+   "id": "academy-building",
+   "name": "The Academy Building",
+   "district": "downtown-core",
+   "map_names": [
+    "the academy building"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://communityp.com/transform-academy-building/"
+   ],
+   "osm_id": "osm-way-136715634",
+   "model": "photographic model (photoreal/academy)",
+   "current_status": "Apartments.",
    "next_step": "Owner review."
   }
  ]

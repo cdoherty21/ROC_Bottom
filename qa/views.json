@@ -2052,6 +2052,294 @@
     720
    ],
    "quality": "low"
+  },
+  "monroe-corner": {
+   "note": "Monroe Building from Main and Fitzhugh",
+   "x": -1444,
+   "y": 315,
+   "h": 1.7,
+   "yaw": 122,
+   "pitch": 14,
+   "fov": 74,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "monroe-fitzhugh": {
+   "note": "Monroe Building drive-through",
+   "x": -1438,
+   "y": 263,
+   "h": 1.7,
+   "yaw": 84,
+   "pitch": 14,
+   "fov": 86,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "county-front": {
+   "note": "Monroe County Office Building, straight on",
+   "x": -1429,
+   "y": 327,
+   "h": 1.7,
+   "yaw": -164,
+   "pitch": 30,
+   "fov": 98,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "county-corner": {
+   "note": "County building down Fitzhugh Street",
+   "x": -1466,
+   "y": 318,
+   "h": 1.7,
+   "yaw": -130,
+   "pitch": 22,
+   "fov": 76,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "county-arcade": {
+   "note": "County arcade on Fitzhugh Street",
+   "x": -1452,
+   "y": 226,
+   "h": 1.7,
+   "yaw": -55,
+   "pitch": 14,
+   "fov": 82,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "cityhall-corner": {
+   "note": "Old City Hall from Broad and Fitzhugh",
+   "x": -1441,
+   "y": 176,
+   "h": 1.7,
+   "yaw": -42,
+   "pitch": 26,
+   "fov": 84,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "cityhall-front": {
+   "note": "Old City Hall, Broad Street front",
+   "x": -1392,
+   "y": 168,
+   "h": 1.7,
+   "yaw": 16,
+   "pitch": 30,
+   "fov": 88,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "cityhall-door": {
+   "note": "Old City Hall entrance",
+   "x": -1394,
+   "y": 184,
+   "h": 1.7,
+   "yaw": 16,
+   "pitch": 14,
+   "fov": 70,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "academy-front": {
+   "note": "Academy Building, straight on",
+   "x": -1441,
+   "y": 240,
+   "h": 1.7,
+   "yaw": 64,
+   "pitch": 32,
+   "fov": 100,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "academy-corner": {
+   "note": "Academy Building from the south",
+   "x": -1439,
+   "y": 226,
+   "h": 1.7,
+   "yaw": 48,
+   "pitch": 30,
+   "fov": 88,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "monroe-door": {
+   "note": "Monroe Building corner door and clock",
+   "x": -1457,
+   "y": 304,
+   "h": 1.7,
+   "yaw": 145,
+   "pitch": 16,
+   "fov": 78,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "academy-door": {
+   "note": "Academy Building porch",
+   "x": -1443,
+   "y": 248,
+   "h": 1.7,
+   "yaw": 75,
+   "pitch": 9,
+   "fov": 72,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "county-door": {
+   "note": "County building porch",
+   "x": -1429,
+   "y": 318,
+   "h": 1.7,
+   "yaw": -164,
+   "pitch": 14,
+   "fov": 78,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "cityhall-tower": {
+   "note": "Old City Hall bell tower from Fitzhugh Street",
+   "x": -1448,
+   "y": 232,
+   "h": 1.7,
+   "yaw": -105,
+   "pitch": 42,
+   "fov": 80,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "county-gate": {
+   "note": "Arch between the county arcade and Old City Hall",
+   "x": -1438,
+   "y": 227,
+   "h": 1.7,
+   "yaw": -80,
+   "pitch": 10,
+   "fov": 74,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "monroe-pass": {
+   "note": "Under the Monroe Building",
+   "x": -1466,
+   "y": 266,
+   "h": 1.7,
+   "yaw": 70,
+   "pitch": 8,
+   "fov": 88,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
   }
  }
 }

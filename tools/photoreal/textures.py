@@ -194,6 +194,34 @@ def flag(out, W=1024, H=616):
             cv2.fillPoly(im, [np.array(p, np.int32)], (240, 240, 240), cv2.LINE_AA)
     cv2.imwrite(str(out/'flag_c.jpg'), im, [1, 90])
 
+def rubble(out, S=2048):
+    """Rock-faced grey limestone laid in broken courses of mixed heights and lengths, as on Old City Hall and the older churches. Tile 4.8 x 3.2 m."""
+    r = np.random.default_rng(4242); W, H = 4800., 3200.; mm = (W/S, H/S); X = lambda v: int(round(v/mm[0])); Y = lambda v: int(round(v/mm[1])); idm = np.zeros((S, S), np.int32); ed = np.zeros((S, S), np.float32); up = np.zeros((S, S), np.float32); k = 0
+    y, x = np.mgrid[0:S, 0:S].astype(np.float32); wx = (noise(S, S, 36, 24, 3, seed=401)-.5)*14; wy = (noise(S, S, 36, 24, 3, seed=402)-.5)*12
+    def stone_(x0, x1, y0, y1):
+        nonlocal k
+        k += 1; a, b, c, d = X(x0), X(x1), Y(y0), Y(y1); cols = np.arange(a, b) % S; e = np.minimum(np.minimum(np.arange(a, b)-a+.5, b-np.arange(a, b)-.5)*mm[0], np.minimum(np.arange(c, d)-c+.5, d-np.arange(c, d)-.5)[:, None]*mm[1])
+        idm[c:d, cols] = k; ed[c:d, cols] = e; up[c:d, cols] = ((np.arange(c, d)-c)/(d-c))[:, None]
+    hs = r.uniform(210, 400, 11); hs *= H/hs.sum(); z = 0.
+    for h in hs:
+        ws = []
+        while sum(ws) < W-420: ws.append(r.uniform(260, 780))
+        ws = np.array(ws)*W/sum(ws); p = r.uniform(0, W)
+        for w in ws:
+            if h > 270 and r.random() < .55:                              # two thin stones in place of one tall one
+                f = r.uniform(.38, .62); g = r.uniform(.35, .65); stone_(p, p+w, z, z+h*f)
+                if w > 480: stone_(p, p+w*g, z+h*f, z+h); stone_(p+w*g, p+w, z+h*f, z+h)
+                else: stone_(p, p+w, z+h*f, z+h)
+            else: stone_(p, p+w, z, z+h)
+            p += w
+        z += h
+    mp = lambda im, i: cv2.remap(im, ((x+wx/mm[0]) % S).astype(np.float32), ((y+wy/mm[1]) % S).astype(np.float32), i, borderMode=cv2.BORDER_WRAP)
+    idm = mp(idm.astype(np.float32), cv2.INTER_NEAREST).astype(int); ed = mp(ed, cv2.INTER_NEAREST); up = mp(up, cv2.INTER_NEAREST); g = noise(S, S, 520, 520, 2, seed=403)-.5; m = noise(S, S, 60, 44, 5, .62, seed=404)-.5; big = noise(S, S, 5, 6, 5, seed=405)-.5; lay = noise(S, S, 150, 26, 4, .6, seed=406)-.5
+    P = np.array([lin(h) for h in ('a9a496', 'b4ad9b', '9b968a', 'bdb5a1', 'a59d8b', '8f8b82', 'b0a68f', 'c2bba9')]); n = k+1; pick = P[r.integers(0, len(P), n)]*np.exp(r.normal(0, .10, (n, 1))); f = np.clip((ed-7)/5, 0, 1); f = f*f*(3-2*f); bulge = np.clip((ed-7)/70, 0, 1)**.6
+    rel = m*22+lay*13+g*3; col = pick[idm]*(1+.30*g+.42*m+.30*lay+.18*big)[..., None]*(1-.16*(up-.5))[..., None]; st = np.clip((noise(S, S, 4, 40, 5, seed=407)-.60)*3, 0, 1)[..., None]; col = col*(1-.2*st)+lin('5f5a50')*.2*st
+    col = col*(.72+.28*np.clip(bulge*1.6, 0, 1))[..., None]; mort = lin('a89f8c')*(1+.4*g+.3*m)[..., None]; col = col*f[..., None]+mort*.72*(1-f)[..., None]
+    return save(out, 'rubble', col, f*(6+26*bulge+rel*np.clip(bulge*1.5, 0, 1)), np.clip(.84+.2*g, .5, 1), mm, .62)
+
 if __name__ == '__main__':
     out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True); m = {}
     m['brick'] = brick(out, 'brick', [('a07c60', 5), ('937054', 4), ('ae8b6d', 3.5), ('85634a', 2.2), ('b99a7a', 1.5), ('775845', .7), ('a98164', 3)])

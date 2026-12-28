@@ -2,7 +2,11 @@
 
 **December 28, 2026:** new visual work happens in the browser game. Read [docs/WEB_VERSION.md](docs/WEB_VERSION.md): how buildings stream, how to add one, and the rule that every building gets a researched purpose and real signs. Run `node tools/cloud.mjs map` and `node tools/cloud.mjs buildings` first.
 
-Done: Sibley, Granite, Harper's Corner, Alliance, National Company, 155 East Main, the block from Stone to Clinton, One East Avenue, 245 East Main, Seneca Building, Wilder, 17 East Main, Powers, First Federal Plaza, Crossroads, Executive Building, Reynolds Arcade, Times Square Building, Talman, Union Trust, Telesca Center. Next: Rochester Savings Bank / Monroe Building (West Main and Fitzhugh), County Office Building, Old City Hall; then the glass Gateway building at 150-168 East Main (becoming apartments) and The Metropolitan. Still open: speed on the owner's own phone, Mizaj Cafe's real sign, which Sibley bay each bank uses.
+Done: Sibley, Granite, Harper's Corner, Alliance, National Company, 155 East Main, the block from Stone to Clinton, One East Avenue, 245 East Main, Seneca Building, Wilder, 17 East Main, Powers, First Federal Plaza, Crossroads, Executive Building, Reynolds Arcade, Times Square Building, Talman, Union Trust, Telesca Center, Monroe Building, County Office Building, Old City Hall, Academy Building (25 in all).
+
+**Owner decision, December 28, 2026: every building by hand, no automatic kits ("We will grind").** Keep going in batches without asking.
+
+Next: St. Luke and St. Simon Cyrene church (17 South Fitzhugh, still a plain brick box beside the Academy Building), Ebenezer Watts House, Terminal Building, Duffy-Powers / City Place, City Hall (old Post Office) on Church Street; then the glass Gateway building at 150-168 East Main (becoming apartments) and The Metropolitan. Still open: speed on the owner's own phone, Mizaj Cafe's real sign, which Sibley bay each bank uses.
 
 The rest of this file is about the older local game.
 

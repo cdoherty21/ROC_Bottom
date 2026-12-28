@@ -1223,6 +1223,167 @@
      "lit": 0.2
     }
    }
+  },
+  "monroe": {
+   "use": "Being turned into apartments, with shop or office space to let",
+   "address": "47 West Main Street",
+   "built": "Mid-20th century, year not confirmed",
+   "about": "A marble bank branch built for Rochester Savings Bank, with a drive-through under the upper floor. Its developer is planning 23 apartments.",
+   "tenants": [
+    {
+     "name": "Apartments (23 planned)",
+     "kind": "Homes",
+     "where": "upper floors",
+     "status": "planned"
+    },
+    {
+     "name": "Ground floor, about 5,000 sq ft",
+     "kind": "Shop or office space for lease",
+     "where": "West Main Street",
+     "status": "vacant"
+    }
+   ],
+   "checked": "2026-12-28",
+   "evidence": "Both street fronts, the cut corner and the drive-through follow photos from April 2024, before any conversion work. The south side is partly seen; the west side and roof are estimates.",
+   "sources": [
+    "https://www.loopnet.com/Listing/47-W-Main-St-Rochester-NY/35706129"
+   ],
+   "signs": {
+    "monroe": {
+     "text": "THE MONROE BUILDING",
+     "style": "letters",
+     "fg": "#d2cfc0",
+     "bg": "",
+     "font": "serif",
+     "lit": 0.35
+    },
+    "m47": {
+     "text": "47|MAIN STREET|WEST",
+     "style": "letters",
+     "fg": "#f0c766",
+     "bg": "",
+     "font": "serif",
+     "lit": 0.9
+    }
+   }
+  },
+  "county": {
+   "use": "County government offices",
+   "address": "39 West Main Street",
+   "built": "1894 to 1896",
+   "about": "The third courthouse on this spot, designed by J. Foster Warner in the Italian Renaissance style. It holds county offices now, around a marble atrium.",
+   "tenants": [
+    {
+     "name": "Monroe County Clerk",
+     "kind": "Records and filings",
+     "where": "Room 101",
+     "status": "open"
+    },
+    {
+     "name": "Monroe County Executive",
+     "kind": "County government",
+     "where": "Room 110",
+     "status": "open"
+    }
+   ],
+   "checked": "2026-12-28",
+   "evidence": "The Main and Fitzhugh fronts and the arcade follow photos from April 2024. The Irving Place side repeats Fitzhugh Street; it, the back and the roof are estimates. The rooftop fire stair is left out. Visitors enter from Fitzhugh Street or Irving Place.",
+   "sources": [
+    "https://www.monroecounty.gov/clerk-hours",
+    "https://www.monroecounty.gov/executive",
+    "https://www.monroecounty.gov/historian-cob-archived"
+   ],
+   "signs": {
+    "county": {
+     "text": "MONROE COUNTY|OFFICE BUILDING",
+     "style": "letters",
+     "fg": "#f0cf82",
+     "bg": "",
+     "font": "serif",
+     "lit": 0.9
+    },
+    "c39": {
+     "text": "39",
+     "style": "letters",
+     "fg": "#f0cf82",
+     "bg": "",
+     "font": "serif",
+     "lit": 0.9
+    }
+   }
+  },
+  "cityhall": {
+   "use": "Apartments and offices",
+   "address": "30 West Broad Street",
+   "built": "1874 to 1875",
+   "about": "Rochester's City Hall for about a century, designed by A. J. Warner. It is now The Rockford, with apartments above and office space on the first floor.",
+   "tenants": [
+    {
+     "name": "The Rockford",
+     "kind": "Apartments",
+     "where": "upper floors",
+     "status": "open"
+    },
+    {
+     "name": "Suite 102",
+     "kind": "Office space, listed from December 2026",
+     "where": "1st floor",
+     "status": "vacant"
+    }
+   ],
+   "checked": "2026-12-28",
+   "evidence": "Broad and Fitzhugh Street fronts and the tower follow photos from April 2024. Irving Place was seen at a steep angle; the north side, chimney positions and roof deck are estimates.",
+   "sources": [
+    "https://rocwiki.org/The_Rockford",
+    "https://loopnet.com/Listing/30-W-Broad-St-Rochester-NY/25420472",
+    "https://en.wikipedia.org/wiki/City_Hall_Historic_District_(Rochester,_New_York)"
+   ],
+   "signs": {
+    "cityhall": {
+     "text": "CITY HALL",
+     "style": "letters",
+     "fg": "#5d4c33",
+     "bg": "",
+     "font": "serif",
+     "lit": 0
+    },
+    "rockford": {
+     "text": "THE|ROCKFORD",
+     "style": "letters",
+     "fg": "#f0dca0",
+     "bg": "",
+     "font": "serif",
+     "lit": 0.9
+    }
+   }
+  },
+  "academy": {
+   "use": "Apartments",
+   "address": "13 South Fitzhugh Street",
+   "built": "1872 to 1873",
+   "about": "Built as the Rochester Free Academy, the city's first public high school, and designed by A. J. Warner. It later held the school board and a city court. Lofts since the 2012 conversion.",
+   "tenants": [
+    {
+     "name": "The Academy Building Lofts",
+     "kind": "Apartments, about 26",
+     "where": "upper floors",
+     "status": "open"
+    },
+    {
+     "name": "Founders Cafe",
+     "kind": "Cafe, opened 2014; not confirmed open now",
+     "where": "ground floor",
+     "status": "unknown"
+    }
+   ],
+   "checked": "2026-12-28",
+   "evidence": "The Fitzhugh Street front follows photos from April 2024. Carving is simplified. The sides, the rear tower and the roof of the back wing are estimates.",
+   "sources": [
+    "https://apartments.com/the-academy-building-lofts-rochester-ny/0k8dym3",
+    "https://communityp.com/transform-academy-building/",
+    "https://www.zillow.com/b/the-academy-building-rochester-ny-BKbCFh/"
+   ],
+   "signs": {}
   }
  }
 }

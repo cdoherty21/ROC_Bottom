@@ -5,7 +5,7 @@ real neighbours standing around, so photoreal3d.js can light the building at any
 Needs the real map for the neighbours (node tools/cloud.mjs map)."""
 import gzip, hashlib, json, math, subprocess, sys, cv2, numpy as np
 from pathlib import Path
-import scene as sc, pack, granite, downtown as dt, mainblock as mb, midtown as mt, fourcorners as fc, towers as tw, deco as de, westmain as wm
+import scene as sc, pack, granite, downtown as dt, mainblock as mb, midtown as mt, fourcorners as fc, towers as tw, deco as de, westmain as wm, civic as cv
 HERE = Path(__file__).resolve().parent; ROOT = HERE.parents[1]; OUT = ROOT/'photoreal'; TMP = Path('/tmp/pr/game'); TMP.mkdir(parents=True, exist_ok=True); MAP = ROOT/'.cloud/map'
 QUICK = 'quick' in sys.argv
 ang = lambda a, b: math.degrees(math.atan2(b[1]-a[1], b[0]-a[0]))
@@ -36,9 +36,13 @@ SITES = {
     'talman': dict(id='osm-way-136719312', name='Talman Building', origin=wm.AP[0], deg=ang(wm.AP[0], wm.AP[1]), base=wm.AB, build=wm.talman, seed=1847, solids=[(21., wm.AO)]),
     'uniontrust': dict(id='osm-way-555606757', also=['osm-way-555606758'], name='Union Trust Building', origin=wm.VP[0], deg=ang(wm.VP[0], wm.VP[1]), base=wm.VB, build=wm.uniontrust, seed=1899, solids=[(40.7, wm.VO)]),
     'telesca': dict(id='osm-way-135714936', name='Telesca Center for Justice', origin=wm.JP[0], deg=ang(wm.JP[0], wm.JP[1]), base=wm.JB, build=wm.telesca, seed=2005, solids=[(39.8, wm.JO)]),
+    'monroe': dict(id='osm-way-136715071', name='Monroe Building', origin=cv.EP[0], deg=ang(cv.EP[0], cv.EP[1]), base=cv.EB, build=cv.monroe, seed=1958, solids=[(15.2, cv.ELOW)]+[(5.3, q) for q in cv.EPOST]),
+    'county': dict(id='osm-way-108352079', also=['osm-way-136716422'], name='Monroe County Office Building', origin=cv.CP[0], deg=ang(cv.CP[0], cv.CP[1]), base=cv.CB, build=cv.county, seed=1894, solids=[(27.6, cv.CO), (10.4, cv.XO)]+[(7., q) for q in cv.CPIER]),
+    'cityhall': dict(id='osm-way-108356294', also=['osm-way-627669172'], name='Old City Hall', origin=cv.HP[0], deg=ang(cv.HP[0], cv.HP[1]), base=cv.HB, build=cv.cityhall, seed=1875, solids=[(28.2, cv.HO), (22., cv.HWING), (43.6, cv.HTOW)]),
+    'academy': dict(id='osm-way-136715634', name='Academy Building', origin=cv.YP[0], deg=ang(cv.YP[0], cv.YP[1]), base=cv.YB, build=cv.academy, seed=1873, solids=[(20.8, cv.YO), (30., cv.YTOW)]),
     'timessq': dict(id='osm-way-108360410', name='Times Square Building', origin=de.QP[0], deg=ang(de.QP[0], de.QP[1]), base=de.QB, build=de.timessq, seed=1929, solids=[(43.9, de.QO), (49., de.QT), (66., [(de.CX-5.8, de.CY-5.8), (de.CX+5.8, de.CY-5.8), (de.CX+5.8, de.CY+5.8), (de.CX-5.8, de.CY+5.8)])]),
 }
-CLAY = ('cbrick', 'ybrick', 'cobrick', 'crbrick', 'pbrick', 'tbrick', 'mbrick', 'obrick', 'wbrick', 'slates', 'sbrick', 'longbrick', 'gbrick', 'ubrick')
+CLAY = ('cbrick', 'ybrick', 'cobrick', 'crbrick', 'pbrick', 'tbrick', 'mbrick', 'obrick', 'wbrick', 'slates', 'sbrick', 'longbrick', 'gbrick', 'ubrick', 'abrick')
 
 def surroundings(site, reach=70):
     """Neighbour prisms from the map, in the building's own frame."""
@@ -79,7 +83,7 @@ def textures():
     """Colour pictures are WebP at full size (Low shrinks them while loading); joints and relief stay 4:4:4 JPEG, because WebP blurs their colour channels."""
     import textures as tx
     T = OUT/'tex'; tmp = TMP/'tex'; tmp.mkdir(exist_ok=True); T.mkdir(parents=True, exist_ok=True); [f.unlink() for f in T.iterdir()]
-    tx.brick(tmp, 'brick', [('a07c60', 5), ('937054', 4), ('ae8b6d', 3.5), ('85634a', 2.2), ('b99a7a', 1.5), ('775845', .7), ('a98164', 3)]); tx.stone(tmp); tx.pale(tmp); tx.buff(tmp); tx.copper(tmp); tx.plain(tmp); tx.macro(tmp); tx.dial(tmp); tx.flag(tmp); tx.common(tmp); tx.osb(tmp); tx.rust(tmp); tx.detail(tmp)
+    tx.brick(tmp, 'brick', [('a07c60', 5), ('937054', 4), ('ae8b6d', 3.5), ('85634a', 2.2), ('b99a7a', 1.5), ('775845', .7), ('a98164', 3)]); tx.stone(tmp); tx.pale(tmp); tx.buff(tmp); tx.copper(tmp); tx.plain(tmp); tx.macro(tmp); tx.dial(tmp); tx.flag(tmp); tx.common(tmp); tx.osb(tmp); tx.rust(tmp); tx.detail(tmp); tx.rubble(tmp)
     size = {'copper': 512, 'plain': 512, 'dial': 512}; web = lambda n, im, q=86: cv2.imwrite(str(T/f'{n}.webp'), im, [cv2.IMWRITE_WEBP_QUALITY, q]); fit = lambda im, w: im if im.shape[1] <= w else cv2.resize(im, (w, w*im.shape[0]//im.shape[1]), interpolation=cv2.INTER_AREA)
     for f in sorted(tmp.glob('*_c.jpg')): n = f.name[:-6]; web(n+'_c', fit(cv2.imread(str(f)), size.get(n, 2048)))
     for f in sorted(tmp.glob('*_n.jpg')):
@@ -113,7 +117,7 @@ def one(key, force=False):
     used = (used+3)//4*4; print('atlas', S, 'x', used, 'scale', round(float(k), 2))
     if same and old.get('atlas') == [S, int(used)]: print(key, 'repainted, light kept'); write(key, site, P[:own], N[:own], UV[:own], M[:own], X[:own], R, used, digest, look); return
     mm = {}
-    for n in ('brick', 'stone', 'pale', 'buff', 'copper', 'flaked', 'osb', 'rust'): a = cv2.imread(str(OUT/'tex'/f'{n}_c.webp'))[..., ::-1]/255.; mm[n] = np.where(a <= .04045, a/12.92, ((a+.055)/1.055)**2.4).mean((0, 1))
+    for n in ('brick', 'stone', 'pale', 'buff', 'copper', 'flaked', 'osb', 'rust', 'rubble'): a = cv2.imread(str(OUT/'tex'/f'{n}_c.webp'))[..., ::-1]/255.; mm[n] = np.where(a <= .04045, a/12.92, ((a+.055)/1.055)**2.4).mean((0, 1))
     alb = np.zeros((Q, 4), np.float32)
     for i, n in enumerate(sc.MATS):
         c = mm['brick']*[1.3, 1.06, .74] if n == 'orange' else mm['stone']*1.25 if n == 'lime' else mm[n] if n in mm else np.array([.4, .35, .35]) if n in ('flag', 'dial') else np.array([.06]*3) if n == 'glass' else np.array([.3]*3) if n in ('concrete', 'asphalt', 'proxy') else pack.hexl(pack.TINT[n])
@@ -129,10 +133,11 @@ def one(key, force=False):
 # ---- file format 2. Quads are grouped by picture, not by paint: the paint colour, roughness and weathering travel with each quad, so a building needs
 # one draw per picture. Each building is two files: `far` (what can be seen from down the street, always loaded first) and `near` (sills, mouldings, sash bars).
 # name: picture, colour multiplier or factor on the paint colour, roughness, weathering, metal
-TEX = {'brick': (4.88, 3.2), 'stone': (4.8, 3.2), 'pale': (4.8, 3.3), 'buff': (4.88, 3.2), 'copper': (3, 3), 'dial': (1, 1), 'flag': (1, 1), 'plain': (2.5, 2.5), 'flaked': (4.88, 3.25), 'osb': (1.22, 1.22), 'rust': (3, 3), 'painted': (2.44, 1.625), 'common': (2.44, 1.625)}
-PAINT = {'ustone': ('pale', [1.16, .82, .64], .9, 1), 'indiana': ('stone', [1.5, 1.42, 1.26], .86, 1), 'brick': ('brick', [1.22, 1.20, 1.16], .88, 1), 'orange': ('brick', [1.58, 1.27, .86], .88, 1), 'stone': ('stone', [1.2]*3, .85, 1), 'lime': ('stone', [1.7, 1.72, 1.75], .85, .45), 'pale': ('pale', [1.3, 1.29, 1.28], .72, 1), 'brown': ('pale', [.62, .40, .30], .92, .7),
+TEX = {'rubble': (4.8, 3.2), 'brick': (4.88, 3.2), 'stone': (4.8, 3.2), 'pale': (4.8, 3.3), 'buff': (4.88, 3.2), 'copper': (3, 3), 'dial': (1, 1), 'flag': (1, 1), 'plain': (2.5, 2.5), 'flaked': (4.88, 3.25), 'osb': (1.22, 1.22), 'rust': (3, 3), 'painted': (2.44, 1.625), 'common': (2.44, 1.625)}
+PAINT = {'cstone': ('pale', [1.56, 1.52, 1.40], .82, 1), 'gstone': ('rubble', [1.22, 1.21, 1.16], .9, .45), 'hstone': ('pale', [1.02, .93, .74], .88, 1), 'ochre': ('pale', [1.22, 1.03, .72], .88, 1), 'mmarble': ('stone', [2.3, 2.28, 2.18], .55, .45), 'acream': ('pale', [1.5, 1.38, 1.08], .85, 1),
+         'ustone': ('pale', [1.16, .82, .64], .9, 1), 'indiana': ('stone', [1.5, 1.42, 1.26], .86, 1), 'brick': ('brick', [1.22, 1.20, 1.16], .88, 1), 'orange': ('brick', [1.58, 1.27, .86], .88, 1), 'stone': ('stone', [1.2]*3, .85, 1), 'lime': ('stone', [1.7, 1.72, 1.75], .85, .45), 'pale': ('pale', [1.3, 1.29, 1.28], .72, 1), 'brown': ('pale', [.62, .40, .30], .92, .7),
          'buff': ('buff', [1.62, 1.60, 1.52], .88, 1), 'copper': ('copper', [1.]*3, .7, 0), 'dial': ('dial', [1.]*3, .5, 0), 'flag': ('flag', [1.]*3, .8, 0), 'flaked': ('flaked', [1.3, 1.28, 1.26], .86, 1), 'osb': ('osb', [1.35]*3, .8, 0), 'rust': ('rust', [1.3]*3, .8, 0), 'rstone': ('pale', [.86, .63, .54], .92, 1), 'bstone': ('pale', [.98, .84, .66], .92, 1), 'rbrick': ('painted', 4.6, .75, 1), 'gbrick': ('painted', 4.6, .8, .7), **{k: ('common', 4.6, .88, 1) for k in CLAY}}
-ROUGH = {'iron': .58, 'tower': .6, 'marble': .28, 'marblew': .4, 'cornice': .6, 'frame': .55, 'black': .5, 'steel': .4, 'bronze': .45, 'yellow': .4, 'panel': .42, 'mint': .58, 'blush': .58, 'white': .58, 'salmon': .6, 'gblock': .12, 'gravel': .95, 'terra': .82}
+ROUGH = {'mgran': .3, 'hroof': .5, 'clockg': .35, 'hbrown': .6, 'hgreen': .5, 'iron': .58, 'tower': .6, 'marble': .28, 'marblew': .4, 'cornice': .6, 'frame': .55, 'black': .5, 'steel': .4, 'bronze': .45, 'yellow': .4, 'panel': .42, 'mint': .58, 'blush': .58, 'white': .58, 'salmon': .6, 'gblock': .12, 'gravel': .95, 'terra': .82}
 OLD = {'wtrim', 'tan', 'terra', 'wood', 'stucco', 'wpaint', 'trim', 'teal', 'pink'}
 WEATHER = [0, .45, .7, 1]
 def paint(n):
@@ -202,6 +207,6 @@ def cells():
 
 if __name__ == '__main__':
     names = [a for a in sys.argv[1:] if a in SITES]; force = bool(names) or QUICK
-    if 'tex' in sys.argv or not (OUT/'tex/common_c.webp').exists(): textures()
+    if 'tex' in sys.argv or not (OUT/'tex/rubble_c.webp').exists(): textures()
     if 'cells' not in sys.argv: [one(k, force) for k in names or SITES]
     cells()
