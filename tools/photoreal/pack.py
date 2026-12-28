@@ -8,7 +8,7 @@ QUICK = 'quick' in sys.argv; SUN = np.array([-.80, -.40, .45]); SUN /= np.linalg
 hexl = lambda h: np.array([(lambda c: c/12.92 if c <= .04045 else ((c+.055)/1.055)**2.4)(int(h[i:i+2], 16)/255) for i in (0, 2, 4)])
 # colour multipliers for the shared "plain" texture (its mean is .5) and for tinted brick
 TINT = dict(cornice='3f3c3d', frame='4d4237', dark='4a443e', granite='8e8b88', bark='463c34', black='1b1c1e', paint='c9c7bf', green='4c9a55',
-            tan='7f6e5c', red='7e4436', white='d6d2c6', steel='9c9fa1', proxy='4a4a4a', yellow='d79a22', roof='6a6763', stucco='b3aa9a')
+            tan='7f6e5c', red='7e4436', white='d6d2c6', steel='9c9fa1', proxy='4a4a4a', terra='c3b69f', bronze='6b4e2c', awning='5e2329', pale='bcb5ab', buff='b39a76', yellow='d79a22', roof='6a6763', stucco='b3aa9a')
 
 def compile_():
     for n in ('sky', 'bake'):
@@ -63,4 +63,6 @@ def main():
     groups = [dict(mat=n, start=int(np.searchsorted(M, i)), count=int((M == i).sum())) for i, n in enumerate(sc.MATS) if (M == i).any()]; Q = len(P)
     json.dump(dict(quads=Q, stride=36, groups=groups, sun=SUN.tolist(), sunColor=SUNC.tolist(), lightMax=LM, skyMax=2., cars=[dict(zip(('body', 'paint', 'x', 'y', 'deg', 'wheel'), c)) for c in sc.CARS], tint={k: hexl(v).round(4).tolist() for k, v in TINT.items()}), open(WEB/'scene.json', 'w'))
     subprocess.call(['ls', '-la', str(WEB)])
-main()
+
+if __name__ == '__main__':
+    main()

@@ -11,12 +11,13 @@ import math
 import numpy as np
 
 MATS = ['brick', 'stone', 'cornice', 'frame', 'glass', 'copper', 'concrete', 'asphalt', 'roof', 'dial',
-        'dark', 'granite', 'bark', 'black', 'paint', 'green', 'tan', 'red', 'flag', 'white', 'steel', 'orange', 'yellow', 'stucco', 'proxy']
+        'dark', 'granite', 'bark', 'black', 'paint', 'green', 'tan', 'red', 'flag', 'white', 'steel', 'orange', 'yellow', 'stucco', 'proxy', 'pale', 'buff', 'terra', 'bronze', 'awning']
 MAT = {n: i for i, n in enumerate(MATS)}
 rng = np.random.default_rng(1904)
 
 
 class Scene:
+    lite = False                             # simpler window frames for upper floors nobody can get close to
     k = 1.                                   # lightmap texel size multiplier for far things
 
     def __init__(self):
@@ -123,6 +124,10 @@ def glass(w, u0, u1, z0, z1, d, kind, room, shade=None, lit=None):
 def sash(w, u0, u1, z0, z1, d, room, double, shade, lit, fr=.065, mat='frame', kind=0):
     """Painted frame plus glass. A double-hung pair has a meeting rail, the upper sash sits further out."""
     f = dict(dens=.05)
+    if w.s.lite:
+        w.box(u0, u0+fr, z0, z1, d-.1, d, mat, 'f', **f); w.box(u1-fr, u1, z0, z1, d-.1, d, mat, 'f', **f); w.box(u0+fr, u1-fr, z1-fr, z1, d-.1, d, mat, 'f', **f); w.box(u0+fr, u1-fr, z0, z0+fr*1.35, d-.1, d, mat, 'ft', **f)
+        if double: w.box(u0+fr, u1-fr, (z0+z1)/2-.03, (z0+z1)/2+.03, d-.08, d-.02, mat, 'fb', **f)
+        glass(w, u0+fr, u1-fr, z0+fr*1.35, z1-fr, d-.055, kind, room, shade, lit); return
     w.box(u0, u0+fr, z0, z1, d-.1, d, mat, 'fr', **f); w.box(u1-fr, u1, z0, z1, d-.1, d, mat, 'fl', **f)
     w.box(u0+fr, u1-fr, z1-fr, z1, d-.1, d, mat, 'fb', **f); w.box(u0+fr, u1-fr, z0, z0+fr*1.35, d-.1, d, mat, 'ft', **f)
     a, b, lo, hi = u0+fr, u1-fr, z0+fr*1.35, z1-fr
@@ -293,9 +298,8 @@ def lathe(s, c, prof, mat, n=32, dens=.08, a0=0., a1=2*np.pi, extra=(128, 0, 0, 
 
 G, FH, NF = 6.95, 3.55, 4            # ground floor with belt, upper storey, count
 WIN_LO, WIN_HI = 1.02, 3.2         # window inside each storey
-MAIN = 59.15
-MAIN_BAYS = [(1.55, 7.05)]+[(10.8+5.4*i-2.08, 10.8+5.4*i+2.08) for i in range(5)] + \
-            [(c-1.72, c+1.72) for c in (37.55, 42.2, 46.85, 51.5, 56.05)]
+MAIN = 67.4
+MAIN_BAYS = [(1.55, 7.2)]+[(11.05+6.15*i-2.15, 11.05+6.15*i+2.15) for i in range(9)]+[(63.7, 66.5)]      # re-solved with the LiDAR wing line, December 28
 CLIN = 62.89
 CLIN_BAYS = [(CLIN-1.5-5.35*i-3.95, CLIN-1.5-5.35*i) for i in range(10, -1, -1)]      # u runs from the rear to the corner
 
@@ -445,36 +449,59 @@ def arch(w, u, z, r0, r1, d0, d1, mat):
     ring(w, u, z, r0, r1, d1, d0, mat, 0, math.pi, 20)
 
 
+def rear(s, p0, p1, H, mat, seed, z0=0., fh=3.55, pitch=4.6):
+    """Plain back wall: punched windows only. The back of the block was not studied."""
+    p0, p1 = np.array([*p0, 0.]), np.array([*p1, 0.]); L = float(np.linalg.norm(p1-p0)); w = Wall(s, p0, p1-p0, seed*7.3); n = max(1, int(L/pitch)); p = L/n; f = max(1, int((H-z0-2.2)/fh))
+    w.face(0, L, z0-(1.6 if z0 == 0 else 0), z0+1.2, 0, mat, dens=.25); z = z0+1.2
+    for q in range(f):
+        ops = [((i+.5)*p-.95, (i+.5)*p+.95, z+.5, z+2.5) for i in range(n)]; top = z+fh if q < f-1 else H
+        openings(w, 0, L, z, top, ops, mat, dens=.2)
+        for a, b, lo, hi in ops:
+            for u, r in ((a, True), (b, False)): w.side(u, lo, hi, -.22, 0, mat, r, dens=.2)
+            w.flat(a, b, hi, -.22, 0, mat, False, dens=.2); w.box(a-.06, b+.06, lo-.12, lo, -.22, .05, 'tan', 'ft', dens=.2)
+            sash(w, a, b, lo, hi, -.1, (a-1, z-.4), True, 0, None, .07)
+        z = top
+    w.extrude(0, L, [(0, H-.5), (.12, H-.42), (.12, H), (-.3, H+.04)], 'cornice', dens=.25)
+
+
+TW = 67.4                                                             # the tall wing starts here (USGS LiDAR tier)
+TALL = [(TW, 0), (95.7, 0), (132.0, 46.6), (112.1, 97.), (106.1, 112.2), (88.4, 105.), (88., 94.8), (68.3, 94.3)]
+REAR = [(56.9, 93.7), (55.6, 103.1), (-3., 101.2), (-1.4, 62.9)]
+
+
 def tower_block(s):
-    """The taller 1911/1924 wing east of the store: same rhythm, more orange brick."""
-    zr = G+NF*FH
-    A, B = 59.15, 95.7
+    """The taller 1911/1924 wing: same rhythm, more orange brick. Outline and 50.3 m height from the USGS LiDAR tiers."""
+    A, B = TW, 95.7
     w = Wall(s, (A, 0, 0), (1, 0, 0), 59.15); L = B-A
-    bays = [(1.3+5.05*i, 1.3+5.05*i+3.75) for i in range(7)]
-    ground_floor(w, L, bays, 0, 1, {3: 'canopy'})
-    FT, nf = 3.45, 11; s.k = 1.7
+    bays = [(.95+5.5*i, .95+5.5*i+4.1) for i in range(5)]
+    ground_floor(w, L, bays, 0, 1, {2: 'canopy'})
+    FT, nf = 3.76, 11; s.k = 1.7
     def stack(w, L, bays, f0, f1, z0, mat):
+        s.lite = True
         for f in range(f0, f1):
             z = z0+f*FT; ops = [(a, b, z+.95, z+3.05) for a, b in bays]
             openings(w, 0, L, z, z+FT if f < f1-1 else z+FT+1.5, ops, mat, dens=.08)
             for a, b, lo, hi in ops:
                 chicago(w, a, b, lo, hi, z, .3, mat, 'tan')
                 if f: spandrel(w, a, b, z-FT+3.05+.35, lo-.2, mat)
+        s.lite = False
         return z0+(f1-1)*FT+3.05
     zt = stack(w, L, bays, 0, nf, G, 'orange')
     top = crown(w, L, zt, 1, 1, 'orange', .42, .8)
-    # west side, seen above the store roof
-    D = 46.
-    w = Wall(s, (A, D, 0), (0, -1, 0), 100); b2 = [(2+5.4*i, 2+5.4*i+3.9) for i in range(8)]
-    k0 = 5
-    for f in range(k0-1, k0):
-        w.face(0, D, G+f*FT, G+k0*FT, 0, 'orange', dens=.1)
-    stack(w, D, b2, k0, nf, G, 'orange'); crown(w, D, zt, 1, 1, 'orange', .42, .8)
-    w = Wall(s, (B, 0, 0), (0.6148, .7887, 0), 160); L2 = 59.1
-    b3 = [(2+5.4*i, 2+5.4*i+3.9) for i in range(10)]
-    ground_floor(w, L2, b3, 0, 0, {4: 'canopy'})
-    stack(w, L2, b3, 0, nf, G, 'orange'); crown(w, L2, zt, 0, 0, 'orange', .42, .8)
-    s.quad([(A, 0, top-.4), (B, 0, top-.4), (B+28, 46, top-.4), (A, D, top-.4)], 'roof', dens=.5); s.k = 1.
+    D = 94.3; k0 = 5                                                  # west side, above the store roof
+    w = Wall(s, (A, D, 0), (0, -1, 0), 100); n = 16; p = D/n; b2 = [(p*i+.95, p*(i+1)-.95) for i in range(n)]
+    w.face(0, D, G+(k0-1)*FT, G+k0*FT, 0, 'orange', dens=.1)
+    stack(w, D, b2, k0, nf, G, 'orange'); crown(w, D, zt, 0, 1, 'orange', .42, .8)
+    for (a, b), street in (((TALL[1], TALL[2]), True), ((TALL[2], TALL[3]), True)):
+        a, b = np.array(a), np.array(b); L2 = float(np.linalg.norm(b-a)); w = Wall(s, (*a, 0), (*(b-a), 0), 160+a[0]); n = round(L2/5.5); p = L2/n; b3 = [(p*i+.75, p*(i+1)-.75) for i in range(n)]
+        ground_floor(w, L2, b3, 0, 0, {4: 'canopy'} if a[0] < 100 else {}); stack(w, L2, b3, 0, nf, G, 'orange'); crown(w, L2, zt, 0, 0, 'orange', .42, .8)
+    for i in range(3, 7): rear(s, TALL[i], TALL[i+1], top, 'orange', i)
+    c = np.mean(TALL, axis=0)
+    for i in range(8): s.quad([(*TALL[i], top-.4), (*TALL[(i+1) % 8], top-.4), (*c, top-.4), (*c, top-.4)], 'roof', dens=.8)
+    for x, y, a, b, h in ((74, 49, 19, 15, 5.4), (119, 49, 8, 8, 5.4), (89, 80, 19, 7, 5.4)):
+        for p, u, l in (((x, y), (1, 0, 0), a), ((x+a, y), (0, 1, 0), b), ((x+a, y+b), (-1, 0, 0), a), ((x, y+b), (0, -1, 0), b)): Wall(s, (*p, 0), u).face(0, l, top-.4, top+h, 0, 'orange', dens=.3)
+        s.quad([(x, y, top+h), (x+a, y, top+h), (x+a, y+b, top+h), (x, y+b, top+h)], 'roof', dens=.6)
+    s.k = 1.
     return top
 
 
@@ -595,7 +622,6 @@ def street(s):
     hydrant(s, 14.6, N+.7)
     for x in (12.55, 13.35): bin_(s, x, N+1.0)
     for x in (30.3, 34.6, 58.6): planter(s, x, N+3.6)
-    for x, yy in ((8.35, -.02), (34.95, -.02), (58.9, -.02)): flag(s, x, yy, 8.6)
 
 
 def lamp(s, x, y, out):
@@ -687,10 +713,7 @@ def cars(s):
 
 
 def roofs(s, top):
-    A = [(0, 0), (MAIN, 0), (MAIN, 62), (0, 62)]; z = top-.55
-    s.quad([(x, y, z) for x, y in A], 'roof', uv=A, dens=.35)
-    for w in (Wall(s, (0, .35, 0), (-1, 0, 0)),):
-        pass
+    z = top-.55; s.quad([(0, 0, z), (MAIN, 0, z), (MAIN, 93.9, z), (-2.5, 100, z)], 'roof', uv=[(0, 0), (MAIN, 0), (MAIN, 94), (0, 100)], dens=.35)
     # parapet backs
     v = Wall(s, (MAIN, .36, 0), (-1, 0, 0)); v.face(0, MAIN-.36, z, top, 0, 'roof', dens=.3)
     v = Wall(s, (.36, .36, 0), (0, 1, 0)); v.face(0, 61.6, z, top, 0, 'roof', dens=.3)
@@ -708,14 +731,27 @@ def liberty_pole(s, x=176., y=6.):
         tube(s, [(x+R*math.cos(a), y+R*math.sin(a), 3), (x, y, 26+30*(i % 12)/12)], .03, 'steel', 3, dens=2.)
 
 
-def build():
-    s = Scene()
+def sibley(s):
     m = Wall(s, (0, 0, 0), (1, 0, 0)); c = Wall(s, (0, CLIN, 0), (0, -1, 0), 31.3)
     ground_floor(m, MAIN, MAIN_BAYS, 1, 0, {1: 'deep', 5: 'canopy'}); ground_floor(c, CLIN, CLIN_BAYS, 0, 1, {})
     top = upper_floors(m, MAIN, MAIN_BAYS, 1, 0, True); upper_floors(c, CLIN, CLIN_BAYS, 0, 1, False)
-    for x in (8.1, 13.45, 18.85, 24.3, 29.7, 35.3, 39.9, 44.5, 49.2, 53.8):          # small wall lights on the piers
-        lathe(s, (x, -.09, G+2.75), [(0, 0), (.06, 0), (.06, .2), (0, .2)], 'black', 10)
-    roofs(s, top); clock_tower(s, 32.4, 4.65, top-.1); tower_block(s)
+    for a, b in zip(MAIN_BAYS, MAIN_BAYS[1:]):                                        # small wall lights on the piers
+        lathe(s, ((a[1]+b[0])/2, -.09, G+2.75), [(0, 0), (.06, 0), (.06, .2), (0, .2)], 'black', 10)
+    roofs(s, top); clock_tower(s, 38.7, 4.65, top-.1); tower_block(s)
+    for a, b, q in ((TALL[7], REAR[0], 11), (REAR[0], REAR[1], 12), (REAR[1], REAR[2], 13), (REAR[2], REAR[3], 14)): rear(s, a, b, top, 'brick', q)
+    for x in (8.05, 32.6, 57.2): flag(s, x, -.02, 8.6)
+    skirt(s, [(0, 62.9), (0, 0), (95.7, 0), (132., 46.6), (112.1, 97.)])
+
+
+def skirt(s, pts, depth=1.6, mat='stone'):
+    """The street slopes; the plinth carries on below the model's zero so no gap can show."""
+    for a, b in zip(pts, pts[1:]):
+        a, b = np.array(a, float), np.array(b, float); L = float(np.linalg.norm(b-a)); n = max(1, round(L/9)); w = Wall(s, (*a, 0), (*(b-a), 0))
+        for i in range(n): w.face(L*i/n, L*(i+1)/n, -depth, 0, .06, mat, dens=.3)
+
+
+def build():
+    s = Scene(); sibley(s)
     # stand-ins across the streets
     y = -30.5; s.k = 1.6
     for x0, L, H, mt, sd, sh in ((-4, 17, 17.5, 'red', 1, 'stone'), (13, 22, 31, 'tan', 2, 'stone'), (35, 14, 14.5, 'brick', 3, 'tan'),

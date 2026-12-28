@@ -41,8 +41,20 @@ A full build takes about 15 minutes on 2 cores. `web/car_core.js` is a copy of `
 - Storefronts, the entrance and the Clinton side are simplified. No street signs or people. No tenant signs on purpose.
 - Clock tower scrolls and belfry screens are simpler than the real ones.
 
+## Photographic buildings inside the game (December 28, 2026)
+
+`photoreal3d.js` draws them; `tools/photoreal/gamepack.py` makes them. Same modelling code as the preview, but the bake is neutral (white sky, no sun, real neighbours around it), so the game's own sun, weather, haze and night light them. They replace every other look of that building, on Low too.
+
+| Building | Model | Evidence |
+| --- | --- | --- |
+| Sibley Square | `scene.py`, `sibley()` | LeMay photo April 9, 2024; USGS LiDAR for the tall wing (starts 67.4 m from Clinton, 50.3 m high) and clock position. Rear walls estimated |
+| Granite Building | `granite.py` | LeMay photos April 9, 2024 (Commons, CC BY-SA 2.0, looked at only); OSM outline; LiDAR roof 48.5 m. North and east walls estimated. No building name or tenant signs |
+
+To add one: write a module with a function that fills a `Scene`, add it to `SITES` in `gamepack.py` (OSM id, corner, angle, ground height, solid outline), run `python3 tools/photoreal/gamepack.py <name> quick`, look at it with `node tools/cloud.mjs shot`, then bake without `quick` and commit `photoreal/<name>/`. Views: `sibley-corner`, `granite-corner`, `granite-main`.
+The walk-around preview in `web/` still shows the first Sibley, before the LiDAR corrections.
+
 ## Next
 
 1. Owner review of the `corner` view against the reference photo.
-2. Bring this method to the next building, Liberty Pole plaza side first, then replace the invented neighbours.
-3. Move driving, people and missions over from `play3d.js`. That needs the map data exported to static files.
+2. More buildings, one at a time. Good photo sets exist for the row across Main from Sibley, the National Company, Alliance, Wilder and Powers buildings.
+3. Street trees and pavement now look weakest beside these buildings.

@@ -936,6 +936,60 @@
     720
    ],
    "quality": "auto"
+  },
+  "sibley-corner": {
+   "note": "Main and Clinton corner, near the reference photograph",
+   "x": -831,
+   "y": 474,
+   "h": 1.7,
+   "yaw": -43,
+   "pitch": 16,
+   "fov": 66,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "granite-corner": {
+   "note": "Main and St. Paul: the Granite Building from across Main, as in the reference photograph",
+   "x": -1056,
+   "y": 423,
+   "h": 1.7,
+   "yaw": -41,
+   "pitch": 27,
+   "fov": 68,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "granite-main": {
+   "note": "Granite Building from the Main Street sidewalk: storefront, awnings, columns",
+   "x": -1003,
+   "y": 432,
+   "h": 1.7,
+   "yaw": 28,
+   "pitch": 16,
+   "fov": 62,
+   "hour": 14,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
   }
  }
 }

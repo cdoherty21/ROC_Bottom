@@ -9,6 +9,7 @@ import * as THREE from '/vendor/three.module.min.js';
 import {decodeHDR} from '/roc_hdr.js';
 import {EffectComposer, RenderPass, UnrealBloomPass, OutputPass, ShaderPass, GTAOPass, SMAAPass} from '/vendor/three_addons.js';
 import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, paintMask, lookKey, AUTO_BLANK, FITTED, CROWNS} from '/reference_looks.js';
+import {initPhotoreal, photoreal, photorealModels} from '/photoreal3d.js';
 import {makeCrown, updateCrowns, eastmanHQ, sibleySquare, sibleyClock, plazaMast} from '/landmarks3d.js';
 import {RECON, listReconstructions, loadReconstructions} from '/recon3d.js';
 import {isHouse, planHouse, buildHouses, blockFamily, storeysFor, roofColourFrom} from '/houses3d.js';
@@ -1431,6 +1432,9 @@ function buildChunk(id, features, d, streets) {
     const look = lookFor(f), exported = exportedIds.has(f.id) && !mass;
     // A RealityScan model (recon3d.js) that passed its quality gate replaces the drawn building; collision stays the footprint.
     if (RECON.ids.has(f.id)) { colliders.push({f,rings:fullRings,box:bbox(fullRings[0]),top:base+height,base}); continue; }
+    // Photographic buildings (photoreal3d.js) replace every other look of that building, on Low too.
+    const photo = photoreal(lookKey(f));
+    if (photo) { rebuiltStreet.add(f.id); if (!String(f.id).includes('-part-') || !colliders.some(c => c.civic === photo.meta.id)) for (const s of photo.meta.solids) colliders.push({f, rings: [s.ring], box: bbox(s.ring), base, top: photo.meta.base + s.top, civic: photo.meta.id}); continue; }
     // Landmark kit (kit3d.js): modules with real window depth over the LiDAR tiers replace the extrusion; not on Low.
     if (!LOW && mass && KIT_SPECS[lookKey(f)]) { colliders.push({f,rings:fullRings,box:bbox(fullRings[0]),top:base+height,base}); kitPending.add(lookKey(f)); continue; }
     // Only substitute after a successful build. Keep reviewed facades, scanned
@@ -2522,6 +2526,10 @@ async function start() {
   const gameplayData = await fetch('/gameplay.json').then(r => r.ok ? r.json() : null).catch(() => null);
   for (const p of Object.values(gameplayData?.spots || {})) if (Number.isFinite(p?.x) && Number.isFinite(p?.y)) PARK_CLEAR.push([p.x, p.y, 16]);
   if (gameplayData?.transit) PARK_CLEAR.push([gameplayData.transit.x, gameplayData.transit.y, 45]);
+  await initPhotoreal(scene, {low: LOW, changed: e => {
+    if (e.failed) return rebuildBuiltChunks();
+    if (e.key === 'sibley') { const clock = SHARED?.items?.find(it => it.p.id === 'lp.sibley-clock-tower'); if (clock) { clock.obj?.removeFromParent?.(); clock.obj = new THREE.Object3D(); } } // the model has its own
+    placeCrowns(); renderer.shadowMap.needsUpdate = true; }});
   await listReconstructions(); // before chunks: buildings with a RealityScan model skip their fallback
   loadReconstructions(scene, {low: LOW}).catch(e => console.warn('RealityScan models unavailable', e));
   stream = new ChunkStream(world, {radius: QUALITY.radius, max_chunks: QUALITY.max_chunks, ram_mb: QUALITY.ram_mb, publish_ms: 200, streets: true}, () => {});
@@ -2833,6 +2841,7 @@ function placeCrowns() {
   const active = new Set();
   for(const chunk of chunks.values()) for(const b of chunk.colliders || []) if(b.civic) active.add(b.civic);
   for(const [id,model] of civicModels) model.visible=active.has(id);
+  for (const [id, e] of photorealModels()) if (e.root) e.root.visible = active.has(id);
 
   // Per landmark: the largest tier within 6 m of its highest roof, so a small penthouse never takes the crown.
   const tiers = new Map(), best = new Map();

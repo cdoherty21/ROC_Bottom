@@ -96,6 +96,7 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/reference_looks.js":("reference_looks.js","application/javascript; charset=utf-8"),
           "/optics.mjs":("optics.mjs","application/javascript; charset=utf-8"),
           "/lens.js":("lens.js","application/javascript; charset=utf-8"),
+          "/photoreal3d.js":("photoreal3d.js","application/javascript; charset=utf-8"),
           "/surface.js":("surface.js","application/javascript; charset=utf-8"),
           "/shafts.js":("shafts.js","application/javascript; charset=utf-8"),
           "/facade_layout.mjs":("facade_layout.mjs","application/javascript; charset=utf-8"),
@@ -252,6 +253,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_data((ROOT/path[1:]).read_bytes(), mime="application/javascript; charset=utf-8")
             if path == "/world_panel.js":
                 return self.send_data((ROOT/"world_panel.js").read_bytes(), mime="application/javascript; charset=utf-8")
+            if re.fullmatch(r"/photoreal/(?:[a-z]+/)?[a-z_]+\.(?:json|jpg|png|bin\.gz)", path) and (ROOT/path[1:]).is_file():
+                return self.send_data((ROOT/path[1:]).read_bytes(), mime={"json":"application/json","jpg":"image/jpeg","png":"image/png"}.get(path.rsplit(".",1)[1],"application/octet-stream"))
             if path in STATIC:
                 name,mime=STATIC[path]
                 return self.send_data((ROOT/name).read_bytes(), mime=mime)

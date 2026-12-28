@@ -43,11 +43,11 @@
    "map_names": [
     "sibley square"
    ],
-   "model": "own model",
+   "model": "photographic model (photoreal/sibley)",
    "published_height_m": null,
    "current_status": "Standing; mixed use.",
    "sources": [],
-   "next_step": "Owner review with LiDAR installed; wing height now comes from LiDAR.",
+   "next_step": "Owner review of the photographic model.",
    "owner_reviewed": false
   },
   {
@@ -568,6 +568,23 @@
    "current_status": "Two painted looks; facade evidence partial (see reference_looks.js).",
    "sources": [],
    "next_step": "Find an openly licensed photo of the Brew House front.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "granite-building",
+   "name": "Granite Building",
+   "district": "downtown-core",
+   "osm_id": "osm-way-230270675",
+   "map_names": [
+    "granite building"
+   ],
+   "model": "photographic model (photoreal/granite)",
+   "published_height_m": null,
+   "current_status": "Standing; 130 East Main St. Photographed April 9, 2024.",
+   "sources": [
+    "https://commons.wikimedia.org/wiki/File:Granite_Building,_Main_Street_and_St._Paul_Street,_Rochester,_NY_(54421026425).jpg"
+   ],
+   "next_step": "Owner review.",
    "owner_reviewed": false
   }
  ]

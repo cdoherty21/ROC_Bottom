@@ -68,6 +68,23 @@ def stone(out, S=2048):
     col = col*f[..., None]+lin('6d6457')*(1-f)[..., None]
     return save(out, 'stone', col, f*2.4+g*.55+m*1.2-pits*.9, np.clip(.78+.2*g+.1*m, .4, 1), mm, .8)
 
+def pale(out, S=2048):
+    """Light granite ashlar, 1.6 x 0.55 m blocks, fine speckle. Tile 4.8 x 3.3 m."""
+    W, H = 4800., 3300.; mm = (W/S, H/S); y, x = np.mgrid[0:S, 0:S].astype(np.float32); x = (x+.5)*mm[0]; y = (S-1-y+.5)*mm[1]
+    row = np.floor(y/550).astype(int) % 6; xs = x+(row % 2)*800; c = np.floor(xs/1600).astype(int) % 3
+    fx, fy = xs % 1600, y % 550; e = np.minimum(np.minimum(fx, 1600-fx), np.minimum(fy, 550-fy))-3.2+(noise(S, S, 256, 256, 2, seed=120)-.5)*2.5; f = np.clip(e/3, 0, 1)
+    tone = np.exp(R.normal(0, .045, (6, 3)))[row, c]; sp = noise(S, S, 900, 900, 1, seed=121)-.5; sp2 = noise(S, S, 420, 420, 2, seed=122)-.5; m = noise(S, S, 8, 10, 6, .62, seed=123)-.5; v = noise(S, S, 3, 70, 5, seed=124)-.5
+    col = lin('bdb4a9')*(tone*(1+.55*sp+.25*sp2+.22*m+.16*v))[..., None]; pink = np.clip(sp2*2.4, 0, 1)[..., None]; col = col*(1-.18*pink)+lin('b99a8a')*.18*pink
+    st = np.clip((noise(S, S, 3, 46, 5, seed=125)-.60)*3, 0, 1)[..., None]; col = col*(1-.20*st)+lin('6f675d')*.20*st
+    return save(out, 'pale', col*f[..., None]+lin('6a6259')*(1-f)[..., None], f*3+sp*.35+m*.8, np.clip(.62+.2*sp, .3, 1), mm, .8)
+
+def buff(out, S=2048):
+    """Buff Roman brick laid in rusticated bands: a deep groove every eighth course. Tile 4.88 x 3.2 m (8 bands of 0.4 m)."""
+    m = brick(out, 'buff', [('b79c76', 5), ('ab8f69', 4), ('c2a883', 3), ('9f8360', 2), ('c9b190', 1.2), ('927654', .7)])
+    c = cv2.imread(str(out/'buff_c.jpg')).astype(np.float32); n = cv2.imread(str(out/'buff_n.jpg')).astype(np.float32); y = (S-1-np.arange(S)+.5)*3200/S % 400
+    g = np.clip((26-np.minimum(y, 400-y))/7, 0, 1)[:, None, None]; c = c*(1-.62*g); up = np.exp(-((y-27)/7)**2)[:, None]; dn = np.exp(-((400-y-27)/7)**2)[:, None]
+    n[..., 1] = np.clip(n[..., 1]+95*(dn-up), 0, 255); cv2.imwrite(str(out/'buff_c.jpg'), c.astype(np.uint8), [1, 91]); cv2.imwrite(str(out/'buff_n.jpg'), n.astype(np.uint8), [1, 90]); return m
+
 def concrete(out, S=2048):
     """Sidewalk flags 1.5 m square with tooled edges, gum, stains. Tile 6 x 6 m."""
     W = 6000.; mm = (W/S, W/S); y, x = np.mgrid[0:S, 0:S].astype(np.float32); x = (x+.5)*mm[0]; y = (y+.5)*mm[1]
@@ -138,5 +155,4 @@ def flag(out, W=1024, H=616):
 if __name__ == '__main__':
     out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True); m = {}
     m['brick'] = brick(out, 'brick', [('a07c60', 5), ('937054', 4), ('ae8b6d', 3.5), ('85634a', 2.2), ('b99a7a', 1.5), ('775845', .7), ('a98164', 3)])
-    m['stone'] = stone(out); m['concrete'] = concrete(out); m['asphalt'] = asphalt(out); m['copper'] = copper(out); m['plain'] = plain(out); macro(out); dial(out); flag(out)
-    np.save('/tmp/pr/means.npy', m, allow_pickle=True)
+    m['stone'] = stone(out); m['concrete'] = concrete(out); m['pale'] = pale(out); m['buff'] = buff(out); m['asphalt'] = asphalt(out); m['copper'] = copper(out); m['plain'] = plain(out); macro(out); dial(out); flag(out)
