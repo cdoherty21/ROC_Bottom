@@ -4,11 +4,11 @@ Sibley has two East Main entrances (Mercantile at MAIN_BAYS[1] and business lobb
 
 **December 28, 2026:** new visual work happens in the browser game. Read [docs/WEB_VERSION.md](docs/WEB_VERSION.md): how buildings stream, how to add one, and the rule that every building gets a researched purpose and real signs. Run `node tools/cloud.mjs map` and `node tools/cloud.mjs buildings` first.
 
-Done: Sibley, Granite, Harper's Corner, Alliance, National Company, 155 East Main, the block from Stone to Clinton, One East Avenue, 245 East Main, Seneca Building, Wilder, 17 East Main, Powers, First Federal Plaza, Crossroads, Executive Building, Reynolds Arcade, Times Square Building, Talman, Union Trust, Telesca Center, Monroe Building, County Office Building, Old City Hall, Academy Building, St. Luke's church, Terminal Building, Watts House and county tower, City Place (29 in all).
+Done: Sibley, Granite, Harper's Corner, Alliance, National Company, 155 East Main, the block from Stone to Clinton, One East Avenue, 245 East Main, Seneca Building, Wilder, 17 East Main, Powers, First Federal Plaza, Crossroads, Executive Building, Reynolds Arcade, Times Square Building, Talman, Union Trust, Telesca Center, Monroe Building, County Office Building, Old City Hall, Academy Building, St. Luke's church, Terminal Building, Watts House and county tower, City Place, City Hall with its annex, Sister Cities Garage, Hall of Justice (32 in all).
 
 **Owner decision, December 28, 2026: every building by hand, no automatic kits ("We will grind").** Keep going in batches without asking.
 
-Next: City Hall (old Post Office, Church Street), Sister Cities Garage, Hall of Justice and the Civic Center plaza, Hochstein School, the county Crime Laboratory at 85 West Broad; then the glass Gateway building at 150-168 East Main (becoming apartments) and The Metropolitan. Still open: speed on the owner's own phone, Mizaj Cafe's real sign, which Sibley bay each bank uses.
+Next: Gannett Building (55 Exchange), Hochstein School, the State Street row (Ellwanger & Barry and neighbours), Keating Federal Building, the county Crime Laboratory at 85 West Broad; then the glass Gateway building at 150-168 East Main (becoming apartments) and The Metropolitan. Still open: speed on the owner's own phone, Mizaj Cafe's real sign, which Sibley bay each bank uses.
 
 The rest of this file is about the older local game.
 

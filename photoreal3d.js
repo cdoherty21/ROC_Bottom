@@ -16,8 +16,8 @@ let gpu = '', index = null, low = false, scene = null, changed = () => {}, view 
 const REACH = () => low ? 55 : 130;
 
 // ---- pictures
-const TILE = {rubble: [4.8, 3.2], brick: [4.88, 3.2], stone: [4.8, 3.2], pale: [4.8, 3.3], buff: [4.88, 3.2], copper: [3, 3], dial: [1, 1], flag: [1, 1], plain: [2.5, 2.5], flaked: [4.88, 3.25], osb: [1.22, 1.22], rust: [3, 3], painted: [2.44, 1.625], common: [2.44, 1.625]};
-const NORMAL = {painted: 'common', flaked: 'common', dial: null, flag: null}, SHRINK = {stone: 1024, pale: 1024, flaked: 1024, rubble: 1024}; // ordinary, painted and flaking brick share one set of joints; Low loads some pictures at half size
+const TILE = {rockface: [4.8, 3.2], rubble: [4.8, 3.2], brick: [4.88, 3.2], stone: [4.8, 3.2], pale: [4.8, 3.3], buff: [4.88, 3.2], copper: [3, 3], dial: [1, 1], flag: [1, 1], plain: [2.5, 2.5], flaked: [4.88, 3.25], osb: [1.22, 1.22], rust: [3, 3], painted: [2.44, 1.625], common: [2.44, 1.625]};
+const NORMAL = {painted: 'common', flaked: 'common', dial: null, flag: null}, SHRINK = {stone: 1024, pale: 1024, flaked: 1024, rubble: 1024, rockface: 1024}; // ordinary, painted and flaking brick share one set of joints; Low loads some pictures at half size
 const pictures = new Map(); // file -> {use, promise, tex, idle}
 async function picture(file, srgb, width = 0) {
   let p = pictures.get(file);

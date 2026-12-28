@@ -2520,6 +2520,186 @@
     720
    ],
    "quality": "low"
+  },
+  "newcityhall-corner": {
+   "note": "City Hall from Church and Fitzhugh",
+   "x": -1546,
+   "y": 443,
+   "h": 1.7,
+   "yaw": -32,
+   "pitch": 32,
+   "fov": 88,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "newcityhall-church": {
+   "note": "City Hall, Church Street side and carriage porch",
+   "x": -1499,
+   "y": 468,
+   "h": 1.7,
+   "yaw": 52,
+   "pitch": 34,
+   "fov": 100,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "newcityhall-porch": {
+   "note": "City Hall main entrance",
+   "x": -1507,
+   "y": 462,
+   "h": 1.7,
+   "yaw": 20,
+   "pitch": 12,
+   "fov": 78,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "newcityhall-fitzhugh": {
+   "note": "City Hall, Fitzhugh Street side",
+   "x": -1556,
+   "y": 474,
+   "h": 1.7,
+   "yaw": -78,
+   "pitch": 28,
+   "fov": 98,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "newcityhall-annex": {
+   "note": "City Hall annex and link",
+   "x": -1583,
+   "y": 500,
+   "h": 1.7,
+   "yaw": -50,
+   "pitch": 14,
+   "fov": 84,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "garage-fitzhugh": {
+   "note": "Sister Cities Garage down Fitzhugh Street",
+   "x": -1500,
+   "y": 374,
+   "h": 1.7,
+   "yaw": 18,
+   "pitch": 14,
+   "fov": 80,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "garage-front": {
+   "note": "Sister Cities Garage, straight on",
+   "x": -1522,
+   "y": 391,
+   "h": 1.7,
+   "yaw": -60,
+   "pitch": 18,
+   "fov": 92,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "hoj-corner": {
+   "note": "Hall of Justice and Civic Center entrance",
+   "x": -1252,
+   "y": 43,
+   "h": 1.7,
+   "yaw": 52,
+   "pitch": 16,
+   "fov": 78,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "hoj-door": {
+   "note": "Civic Center glass entrance",
+   "x": -1262,
+   "y": 62,
+   "h": 1.7,
+   "yaw": 60,
+   "pitch": 12,
+   "fov": 80,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "hoj-exchange": {
+   "note": "Hall of Justice, Exchange Boulevard side",
+   "x": -1272,
+   "y": 128,
+   "h": 1.7,
+   "yaw": 128,
+   "pitch": 20,
+   "fov": 84,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
   }
  }
 }

@@ -159,16 +159,18 @@
    "id": "city-hall",
    "name": "Rochester City Hall",
    "district": "downtown-core",
-   "osm_id": null,
+   "osm_id": "osm-way-108278437",
    "map_names": [
     "rochester city hall",
     "city hall"
    ],
-   "model": "none",
+   "model": "photographic model (photoreal/newcityhall)",
    "published_height_m": null,
-   "current_status": "Not researched yet.",
-   "sources": [],
-   "next_step": "Research current photos, then model.",
+   "current_status": "City government.",
+   "sources": [
+    "https://cityofrochester.gov/rochestercityhall"
+   ],
+   "next_step": "Owner review.",
    "owner_reviewed": false
   },
   {
@@ -984,6 +986,40 @@
    "osm_id": "osm-way-108352090",
    "model": "photographic model (photoreal/cityplace)",
    "current_status": "County offices.",
+   "next_step": "Owner review."
+  },
+  {
+   "id": "sister-cities-garage",
+   "name": "Sister Cities Garage",
+   "district": "downtown-core",
+   "map_names": [
+    "sister cities garage"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://www.nyrej.com/allpro-parking-awarded-contracts-for-parking-operations-in-rochester-market"
+   ],
+   "osm_id": "osm-way-108278446",
+   "model": "photographic model (photoreal/garage)",
+   "current_status": "Parking garage.",
+   "next_step": "Owner review."
+  },
+  {
+   "id": "hall-of-justice",
+   "name": "Monroe County Hall of Justice",
+   "district": "downtown-core",
+   "map_names": [
+    "monroe county hall of justice"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://ww2.nycourts.gov/courts/7jd/monroe"
+   ],
+   "osm_id": "osm-way-108352143",
+   "model": "photographic model (photoreal/hoj)",
+   "current_status": "Courts.",
    "next_step": "Owner review."
   }
  ]

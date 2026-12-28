@@ -1534,6 +1534,159 @@
      "lit": 0.8
     }
    }
+  },
+  "newcityhall": {
+   "use": "City government",
+   "address": "30 Church Street",
+   "built": "1885 to 1889, enlarged 1893 and 1907; link and annex 1978",
+   "about": "Built of brown Portland sandstone as the federal courthouse and post office. The city bought it for one dollar in 1975 and moved in three years later.",
+   "tenants": [
+    {
+     "name": "Mayor's office, City Council, City Clerk",
+     "kind": "City government",
+     "where": "3rd floor",
+     "status": "open"
+    },
+    {
+     "name": "Deputy Mayor, Budget, Communications",
+     "kind": "City government",
+     "where": "2nd floor",
+     "status": "open"
+    },
+    {
+     "name": "Link Gallery",
+     "kind": "Local art",
+     "where": "1st floor",
+     "status": "open"
+    }
+   ],
+   "checked": "2026-12-28",
+   "evidence": "Both street fronts and the tower follow photos from April 2024. Carved heads, the dragon and the eagle are simplified. The annex was seen only from a distance. The alley side, courts and roof are estimates.",
+   "sources": [
+    "https://cityofrochester.gov/rochestercityhall",
+    "https://en.wikipedia.org/wiki/Rochester_City_Hall_(New_York)",
+    "https://www.mcnygenealogy.com/book/10th-anniversary-city-hallmark.pdf"
+   ],
+   "signs": {
+    "ch30": {
+     "text": "30  CITY HALL",
+     "style": "letters",
+     "fg": "#efe3c4",
+     "bg": "",
+     "font": "serif",
+     "lit": 0.7
+    }
+   }
+  },
+  "garage": {
+   "use": "Public parking garage",
+   "address": "28 North Fitzhugh Street",
+   "built": "Year not found",
+   "about": "A city parking garage dressed in red-orange brick, with shop fronts along the sidewalk. About 1,000 spaces.",
+   "tenants": [
+    {
+     "name": "Sister Cities Garage",
+     "kind": "Parking, about 1,000 spaces",
+     "where": "upper levels",
+     "status": "open"
+    },
+    {
+     "name": "Shop fronts",
+     "kind": "Current shops not found",
+     "where": "Fitzhugh Street",
+     "status": "unknown"
+    }
+   ],
+   "checked": "2026-12-28",
+   "evidence": "The Fitzhugh side was seen at a steep angle in photos from April 2024: bay count, awnings and sign positions are close estimates. The other three sides are estimates. No shop names could be confirmed, so none are shown.",
+   "sources": [
+    "https://www.nyrej.com/allpro-parking-awarded-contracts-for-parking-operations-in-rochester-market"
+   ],
+   "signs": {
+    "sister": {
+     "text": "SISTER|CITIES|GARAGE",
+     "style": "letters",
+     "fg": "#f2efe2",
+     "bg": "",
+     "font": "serif",
+     "lit": 0.4
+    },
+    "park": {
+     "text": "PARK HERE",
+     "style": "letters",
+     "fg": "#ffffff",
+     "bg": "",
+     "font": "sans",
+     "lit": 0.6
+    }
+   }
+  },
+  "hoj": {
+   "use": "County and state courts",
+   "address": "99 Exchange Boulevard",
+   "built": "Opened 1963 to 1964; glass entrance later",
+   "about": "Monroe County's fourth courthouse. The courts moved here from West Main Street. An underground garage runs beneath the plaza.",
+   "tenants": [
+    {
+     "name": "Supreme and County Court",
+     "kind": "Courts",
+     "where": "Room 545",
+     "status": "open"
+    },
+    {
+     "name": "Family Court",
+     "kind": "Court",
+     "where": "Room 360",
+     "status": "open"
+    },
+    {
+     "name": "Rochester City Court, Civil Division",
+     "kind": "Court",
+     "where": "Room 6",
+     "status": "open"
+    }
+   ],
+   "checked": "2026-12-28",
+   "evidence": "The Exchange Boulevard side and the glass entrance follow one photo on Wikimedia Commons. The other sides repeat it. The low wings, gallery and roof are estimates from laser heights and glimpses in other photos.",
+   "sources": [
+    "https://ww2.nycourts.gov/courts/7jd/monroe",
+    "https://courthouses.co/?p=11803",
+    "https://www.nycourts.gov/courts/ad4/Chouse/history.html"
+   ],
+   "signs": {
+    "mc1": {
+     "text": "MONROE COUNTY",
+     "style": "letters",
+     "fg": "#e4e6e2",
+     "bg": "",
+     "font": "sans",
+     "lit": 0.6
+    },
+    "mc2": {
+     "text": "CIVIC CENTER",
+     "style": "letters",
+     "fg": "#e4e6e2",
+     "bg": "",
+     "font": "sans",
+     "lit": 0.6
+    },
+    "n99": {
+     "text": "99",
+     "style": "letters",
+     "fg": "#e4e6e2",
+     "bg": "",
+     "font": "sans",
+     "lit": 0.6
+    },
+    "hoj": {
+     "text": "HALL OF|JUSTICE",
+     "style": "letters",
+     "fg": "#e4e6e2",
+     "bg": "",
+     "font": "sans",
+     "lit": 0.6
+    }
+   }
   }
  }
 }
