@@ -7,21 +7,22 @@ export function mercantileDoor() {
     s:{id:'sibley',width:32,depth:40,parts:[]}};
 }
 
-export function furnishSibley(T,scene,s,street=false) {
+export function furnishSibley(T,scene,s,street=false,low=false) {
   s.parts=[];
   const brass=0xc58a48, black=0x252628, walnut=0x865130, cream=0xf7ebd6, teal=0x136d69;
-  const box=new T.BoxGeometry(), drum=new T.CylinderGeometry(.5,.5,1,32);
-  const ball=new T.SphereGeometry(.5,16,10), batches=new Map(), pose=new T.Object3D();
+  const box=new T.BoxGeometry(), drum=new T.CylinderGeometry(.5,.5,1,low?12:32);
+  const ball=new T.SphereGeometry(.5,low?8:16,low?6:10), batches=new Map(), pose=new T.Object3D();
   function part(shape,x,y,h,w,d,z,color,angle=0,lit=false) {
     const key=shape.id+':'+lit;
     if(!batches.has(key)) batches.set(key,{shape,lit,rows:[]});
     pose.position.set(x,h,-y); pose.scale.set(w,z,d); pose.rotation.y=angle; pose.updateMatrix();
     batches.get(key).rows.push([pose.matrix.clone(),color]);
   }
-  const B=(...a)=>part(box,...a), C=(...a)=>part(drum,...a);
+  const small=new T.CylinderGeometry(.5,.5,1,low?6:12);
+  const B=(...a)=>part(box,...a), C=(...a)=>part(a[3]<.36?small:drum,...a);
   const solid=(x,y,w,d)=>s.parts.push(['solid',x-w/2,y-d/2,x+w/2,y+d/2]);
   function panel(x,y,h,w,z,angle,paint) {
-    const c=document.createElement('canvas'); c.width=1024;c.height=Math.round(1024*z/w);
+    const c=document.createElement('canvas'); c.width=low&&w>3?512:1024;c.height=Math.round(c.width*z/w);
     paint(c.getContext('2d'),c.width,c.height);
     const map=new T.CanvasTexture(c); map.colorSpace=T.SRGBColorSpace;
     const face=new T.Mesh(new T.PlaneGeometry(w,z),new T.MeshBasicMaterial({map,toneMapped:false}));
@@ -35,7 +36,8 @@ export function furnishSibley(T,scene,s,street=false) {
     });
   }
   // Pale stone, brass inlays and a narrower, double-height clock court.
-  for(let x=0;x<32;x++) for(let y=0;y<40;y++)
+  if(low)B(16,20,-.05,32,40,.1,0xe3dacf);
+  else for(let x=0;x<32;x++) for(let y=0;y<40;y++)
     B(x+.5,y+.5,-.05,.995,.995,.1,[0xdfd5c7,0xe6ded2,0xded6c9][(x*17+y*11+x*y)%3]);
   for(const x of [12,20]) B(x,20,.004,.045,40,.008,brass);
   for(const side of [-1,1]) {
@@ -49,7 +51,7 @@ export function furnishSibley(T,scene,s,street=false) {
       for(let i=16;i<=40;i+=2) B(a-side*.12,i,h+1.5,.1,.07,3.2,black);
       B(a-side*.2,28,h,.4,24,.55,cream);
       B(a-side*.27,28,h+.36,.15,24,.08,brass);
-      for(let j=16;j<40;j+=.14) B(a-side*.37,j,h+.69,.022,.022,.94,0x54493c);
+      for(let j=16;j<40;j+=low?.28:.14) B(a-side*.37,j,h+.69,.022,.022,.94,0x54493c);
       B(a-side*.37,28,h+1.13,.07,24,.07,0x5b4434);
       for(let j=17;j<40;j+=3)B(a-side*.115,j,h+2.65,.07,1.13,.26,0xfff6da,0,true);
     }
@@ -57,7 +59,7 @@ export function furnishSibley(T,scene,s,street=false) {
       const a=16+side*(y<16?6.9:5.7),H=y<16?5.5:19.6;
       C(a,y,H/2,.67,.67,H,cream);
       C(a,y,.66,.68,.68,1.23,0xc1beb2);
-      for(let z=.11;z<1.3;z+=.09)C(a,y,z,.69,.69,.006,0x918e84);solid(a,y,.67,.67);
+      for(let z=.11;z<1.3;z+=low?.24:.09)C(a,y,z,.69,.69,.006,0x918e84);solid(a,y,.67,.67);
       for(const h of [.11,5.25,H-.24]) C(a,y,h,.71,.71,.13,h<1?0x999a96:cream);
     }
   }
@@ -198,7 +200,7 @@ export function furnishSibley(T,scene,s,street=false) {
   // Rolled copper case, turned collars and the pendant below the clock.
   const copper=0xa4592c;
   C(16,27,13.3,.16,.16,12,copper);
-  const shell=new T.SphereGeometry(.5,64,48);
+  const shell=new T.SphereGeometry(.5,low?32:64,low?20:48);
   const coords=shell.attributes.position;
   for(let i=0;i<coords.count;i++){
     const clamp=v=>Math.max(-.375,Math.min(.375,v));
@@ -213,7 +215,7 @@ export function furnishSibley(T,scene,s,street=false) {
   C(16,27,4.25,.18,.18,.23,0xffe4a3,0,true);
   part(ball,16,27,4.12,.23,.23,.18,copper);
   dial.geometry=new T.CircleGeometry(.994,96);
-  const rim=new T.TorusGeometry(1,.056,12,80);
+  const rim=new T.TorusGeometry(1,.056,low?6:12,low?40:80);
   const metal=new T.MeshMatcapMaterial({color:0xd29258});
   const hands=[];
   for(let i=0;i<4;i++) {
@@ -254,6 +256,7 @@ export function furnishSibley(T,scene,s,street=false) {
   const ao=new T.DataTexture(occlusion,W,H,T.RedFormat);
   ao.minFilter=ao.magFilter=T.LinearFilter;ao.needsUpdate=true;
   const finish=new T.MeshBasicMaterial();
+  finish.customProgramCacheKey=()=>low?'hall-lite':'hall-full';
   finish.onBeforeCompile=shader=>{
     const vars='varying vec3 roomP; varying vec3 roomN; varying vec3 roomEye;\n';
     shader.vertexShader=vars+shader.vertexShader.replace('#include <begin_vertex>',`
@@ -263,6 +266,25 @@ export function furnishSibley(T,scene,s,street=false) {
       roomEye=(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz-roomP;
     `);
     shader.uniforms.contact={value:ao};
+    if(low) {
+      // Reuse the baked contact map and compute the broad skylight falloff
+      // without the high frequency material noise and reflection passes.
+      shader.fragmentShader=vars+'uniform sampler2D contact;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        vec3 p=roomP;
+        vec2 offset=p.xz-vec2(16.,-27.);
+        float light=.67+max(0.,1.-dot(offset,offset)*.004)*.55;
+        float contactLight=texture2D(contact,vec2(p.x/32.,(5.-p.z)/45.)).r;
+        vec3 n=normalize(roomN);
+        diffuseColor.rgb*=vec3(1.,.91,.79)*light*(.73+.32*n.y+.13*n.x-.09*n.z)
+          *mix(.37+.63*contactLight,1.,smoothstep(.035,.62,p.y));
+        if(abs(p.y)<.001 && n.y>.9){
+          vec2 edge=abs(fract(p.xz)-.5);
+          diffuseColor.rgb*=1.-.085*smoothstep(.485,.5,max(edge.x,edge.y));
+        }
+      `);
+      return;
+    }
     shader.fragmentShader='uniform sampler2D contact;\n'+vars+`
       float grainAt(vec2 p) {
         vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));
@@ -322,14 +344,14 @@ export function furnishSibley(T,scene,s,street=false) {
 
 // This group stays resident from startup. One transform serves rendering, camera,
 // character and floor queries. The existing recessed arcade is 4.2 m deep.
-export function mountSibley(T,world) {
+export function mountSibley(T,world,low=false) {
   const d=mercantileDoor(), hall=new T.Group(), s=d.s;
   hall.name='Sibley • Mercantile';
   hall.rotation.y=Math.atan2(d.nx,-d.ny);
   hall.position.set(d.px,11.98,-d.py);
   hall.translateX(-10);hall.translateZ(-4.2);
   world.add(hall);
-  const update=furnishSibley(T,hall,s,true);
+  const update=furnishSibley(T,hall,s,true,low);
   const local=(x,y)=>[10-(x-d.px)*d.ny+(y-d.py)*d.nx,-4.2-(x-d.px)*d.nx-(y-d.py)*d.ny];
   function hit(x,y) {
     const [u,v]=local(x,y);
@@ -340,14 +362,26 @@ export function mountSibley(T,world) {
     }
     return u<.52||u>31.48||v>39.32||s.parts.some(([,a,b,c,e])=>u>a-.36&&u<c+.36&&v>b-.36&&v<e+.36);
   }
+  const mouth=new T.Vector3(d.px,13.65,-d.py);
+  const opening=new T.Sphere(mouth,3.5), clip=new T.Matrix4(), frustum=new T.Frustum();
+  function visible(camera,a,b) {
+    // An eye in or immediately beside the arcade can always see the room.
+    if(b>=-5.5 && b<=41 && a>=-1 && a<=33 && camera.position.y<32)return true;
+    if(b>0 || camera.position.distanceToSquared(mouth)>115*115)return false;
+    // The mouth bounds include the marquee lamps at the outer edge.
+    camera.updateMatrixWorld();
+    clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+    return frustum.setFromProjectionMatrix(clip).intersectsSphere(opening);
+  }
   return {hit,local,floor(x,y) {
     const [u,v]=local(x,y);
     return v>=-4.2&&v<=40&&u>=0&&u<=32&&(v>=0||Math.abs(u-10)<2.15);
   },tick(camera,me) {
     const [u,v]=local(me.x,me.y);
-    hall.visible=Math.hypot(camera.position.x-d.px,camera.position.z+d.py)<115;
+    const [a,b]=local(camera.position.x,-camera.position.z);
+    hall.visible=visible(camera,a,b);
     if(hall.visible) {
-      const [a,b]=local(camera.position.x,-camera.position.z);
+
       update(Math.min(Math.hypot(u-10,v),Math.hypot(a-10,b)));
     }
   }};

@@ -16,3 +16,9 @@ Walk through the Mercantile entrance on East Main in either direction. The old p
 - [Recessed entry](https://www.sibleysquareroc.com/uploads/posts/images/original/23865/Mercantile.jpg), [marquee lighting](https://labolarochester.com/mercantile.jpg), [food hall finishes](https://www.visitrochester.com/blog/post/meet-the-mercantile-on-main/) and [historical clock and skylight](https://www.rochestersubway.com/topics/2013/11/deep-inside-rochesters-big-old-sibley-building/) informed the second pass. Historical photos establish features, not current tenants.
 - The upper galleries and perimeter bays remain scenery. Gallery corridors, stall locations, accurate current tenant finishes, a measured floor survey and matching the full skylight cross-section are open work.
 - Run `node tests/test_interiors.mjs`. Verify the approach in both directions in the browser after a facade change.
+
+## Laptop pass
+
+The Low variant uses 70,176 triangles across the complete hall versus 249,852 in the previous version. This counts generated geometry, not frames per second. The hall stays resident and its visibility follows the doorway and camera. The player can walk through before the detailed character pack arrives.
+
+Use `?start=0&tour=sibley&quality=low` for a repeatable approach. Low caps the drawing buffer at approximately 1.1 megapixels, skips HDR environment processing and the two extra bark maps in normal play, and upgrades the procedural character after spawn. Use `quality=auto` to compare the full materials and effects. Intel HD and UHD graphics default to Low if the browser exposes that GPU name and the player has no explicit quality preference.

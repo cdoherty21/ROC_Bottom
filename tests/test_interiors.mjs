@@ -60,3 +60,24 @@ for(const [depth,open] of [[-2,false],[4,true],[9,false],[4,true],[-2,false]]){
   assert.equal(Math.abs(leaf.position.x-10)>1.5,open);
   assert.equal(street.children[0],group);
 }
+
+// Low retains the full layout and door mechanics with a much smaller mesh.
+globalThis.document={createElement:()=>({getContext:()=>ctx})};
+const liteScene=new T.Scene(), lite=mountSibley(T,liteScene,true);
+delete globalThis.document;
+const triangles=root=>{
+  let count=0;
+  root.traverse(o=>{if(o.geometry) count+=(o.geometry.index?.count??o.geometry.attributes.position.count)*(o.count||1)/3;});
+  return count;
+};
+assert.ok(triangles(liteScene)<80000);
+for(let u=-9;u<=21;u+=.5)for(let v=0;v<44;v+=.5)
+  assert.equal(lite.hit(...at(u,v)),building.hit(...at(u,v)));
+const [cx,cy]=at(0,-18);
+cam.position.set(cx,13.6,-cy);
+cam.lookAt(portal.px,13.6,-portal.py);
+lite.tick(cam,{x:cx,y:cy});
+assert.equal(liteScene.children[0].visible,true);
+cam.rotateY(Math.PI);
+lite.tick(cam,{x:cx,y:cy});
+assert.equal(liteScene.children[0].visible,false);

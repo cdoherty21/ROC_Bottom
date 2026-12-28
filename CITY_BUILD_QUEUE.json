@@ -5,7 +5,7 @@
  "districts": [
   {
    "id": "downtown-core",
-   "interior_followup": "Refine Mercantile stall positions and extend the gallery corridor.",
+   "interior_followup": "Refine Mercantile stall positions and extend the gallery corridor. Check Low on Intel UHD 620 hardware.",
    "name": "Downtown Core",
    "phase": 1,
    "lon": -77.6085,

@@ -11,6 +11,18 @@
   }
   const once = (k, f) => memo.get(k) || memo.set(k, f()).get(k);
   const packed = async (rel, miss = 'Not in this build') => await gz(rel) || json({error: miss}, 404);
+  // Start small city metadata requests while the browser parses the game modules.
+  // Each is consumed once; a failed speculative request falls back to normal fetch.
+  const early = new Map();
+  for (const name of ['snapshot','build','massing','props']) {
+    const file=name+'.json.gz';
+    early.set(file,gz(file).catch(()=>null));
+  }
+  async function first(file) {
+    const request=early.get(file);
+    early.delete(file);
+    return (await request) || packed(file);
+  }
   const graph = () => once('graph', async () => { const d = await (await gz('roads.json.gz')).json(), cells = new Set(d.chunks), s = d.size; return new window.ROCGps.RoadGraph(d.roads, (x, y) => cells.has(`${s}:${Math.floor(x/s)}:${Math.floor(y/s)}`)); });
   const houses = () => once('houses', async () => (await (await gz('footprints.json.gz'))?.json()) || []);
   async function gps(what, q) {
@@ -28,11 +40,11 @@
     if (method !== 'GET') return json({error: 'This is the web version: the map is already built.'}, 404);
     if (path.startsWith('/api/gps/')) return gps(path.slice(9), q);
     switch (path) {
-      case '/api/snapshot': return packed('snapshot.json.gz');
+      case '/api/snapshot': return first('snapshot.json.gz');
       case '/api/chunk': return packed(`chunks/${cid(id)}.json.gz`, 'Missing chunk');
       case '/api/detail/chunk': return packed(`detail/${cid(id)}.json.gz`, 'No 3D detail for this chunk');
-      case '/api/massing': return packed('massing.json.gz'); case '/api/interiors': return packed('interiors.json.gz'); case '/api/world-regions': return packed('regions.json.gz');
-      case '/api/props': return packed('props.json.gz'); case '/api/browser-build': return packed('build.json.gz'); case '/api/browser-build/world': return packed('world.json.gz');
+      case '/api/massing': return first('massing.json.gz'); case '/api/interiors': return packed('interiors.json.gz'); case '/api/world-regions': return packed('regions.json.gz');
+      case '/api/props': return once('props',()=>first('props.json.gz')).then(response=>response.clone()); case '/api/browser-build': return first('build.json.gz'); case '/api/browser-build/world': return packed('world.json.gz');
       case '/api/facades': return json([]); case '/api/game-buildings': return json({ids: [], materials: []}); case '/api/recon/models': return json({models: []});
       case '/api/job': return json({job: {}}); case '/api/health': return json({status: 'ok', web: true});
       case '/api/material': return real(url(path+'?'+q));
