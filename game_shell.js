@@ -52,7 +52,6 @@ body.game #ow-status:empty{display:none}
 .gs-screen h1 span{color:#e9e1d1}
 .gs-tag{font-style:italic;font-size:clamp(16px,2.2vw,24px);margin:6px 0 34px;color:#d9cfbd}
 .gs-menu{display:flex;flex-direction:column;gap:10px;min-width:280px}
-.gs-menu a.gs-studio{font:600 15px system-ui;padding:10px 20px;border-radius:999px;border:2px solid #8fb8ff66;background:#16202e;color:#cfe0ff;text-decoration:none;text-align:center}.gs-menu a.gs-studio:hover,.gs-menu a.gs-studio:focus{background:#8fb8ff;color:#0c1420;outline:0}
 .gs-menu button,.gs-row button,.gs-row select{font:600 17px system-ui;padding:12px 22px;border-radius:999px;border:2px solid #f6c45366;background:#20182a;color:#f5efe3;cursor:pointer;transition:.15s}
 .gs-menu button:hover,.gs-menu button:focus{background:#f6c453;color:#1b1208;border-color:#f6c453;outline:0;transform:scale(1.03)}
 .gs-skyline{position:absolute;bottom:0;left:0;right:0;height:34vh;pointer-events:none;opacity:.9}
@@ -79,10 +78,29 @@ export function createShell(api) {
   const loc = document.createElement('div'); loc.id = 'gs-loc'; document.body.append(loc);
   const mk = (id, html) => { const d = document.createElement('div'); d.id = id; d.className = 'gs-screen'; d.innerHTML = html; document.body.append(d); return d; };
   const title = '<h1>ROC <span>BOTTOM</span></h1><div class="gs-tag">It\'s all downhill from here.</div>';
-  const saved = !!localStorage.getItem('roc.missions.v1');
-  const start = mk('gs-start', title + `<div class="gs-menu"><button id="gs-play">${saved ? 'Continue' : 'Play'}</button><button id="gs-settings-btn">Settings</button><button id="gs-controls-btn">Controls</button><button id="gs-credits-btn">Credits</button><a class="gs-studio" href="/studio">ROC Studio</a></div>` + SKYLINE +
+  const saved = () => { try { return !!localStorage.getItem('roc.save.v1') || !!localStorage.getItem('roc.missions.v1'); } catch { return false; } };
+  const start = mk('gs-start', title + `<div class="gs-menu"><button id="gs-play">${saved() ? 'Continue' : 'Play'}</button><button id="gs-settings-btn">Settings</button><button id="gs-controls-btn">Controls</button><button id="gs-credits-btn">Credits</button></div>` + SKYLINE +
     '<div class="gs-small">An original parody of Rochester, NY. All characters, businesses and broadcasts are fictional.</div>');
+  const release = document.querySelector('meta[name="roc-release"]')?.content;
+  const releaseTime = Date.parse(document.querySelector('meta[name="roc-release-time"]')?.content || '');
+  const version = document.createElement('p'); version.className = 'gs-version'; version.textContent = release ? 'Version ' + release : ''; start.append(version);
+  const update = document.createElement('button'); update.id = 'gs-update'; update.hidden = true; update.textContent = 'Update available · reload'; start.querySelector('.gs-menu').append(update);
+  let latest = null, checking = false, lastCheck = 0;
+  async function checkRelease() {
+    if (!release || checking || start.classList.contains('gs-hide') || Date.now() - lastCheck < 60000) return;
+    checking = true; lastCheck = Date.now();
+    try { const url = new URL('./release.json', location.href); url.searchParams.set('check', Math.floor(Date.now()/60000));
+      const response = await fetch(url, {cache: 'no-store'});
+      if (!response.ok) return;
+      const data = await response.json();
+      if (/^[a-f0-9]{10}$/.test(data.version) && data.version !== release && Date.parse(data.built_at) > releaseTime) { latest = data.version; update.hidden = false; }
+      else { latest = null; update.hidden = true; }
+    } catch { /* Keep the installed session usable if offline. */ } finally { checking = false; }
+  }
+  update.onclick = () => { if (!latest || playing) return; const u = new URL(location.href); u.searchParams.set('release', latest); location.replace(u); };
   const loading = mk('gs-loading', title + '<div class="gs-bar"><i id="gs-bar"></i></div><div id="gs-tip"></div><div id="gs-load-note" class="gs-small"></div>' + SKYLINE);
+  const art = document.querySelector('#loading .roc-art-layer');
+  if (art) loading.prepend(art.cloneNode(true));
   loading.classList.add('gs-hide');
   const pause = mk('gs-pause', '<div class="gs-panel" id="gs-panel"></div>'); pause.classList.add('gs-hide');
   let tipI = Math.floor(Math.random() * TIPS.length), tipTimer = 0, playing = false, paused = false;
@@ -116,7 +134,7 @@ export function createShell(api) {
   let back = 'pause';
   function page(name) {
     const panel = $('gs-panel');
-    if (name === 'pause') panel.innerHTML = `<h2>Paused</h2><p class="gs-who">Connor · with Ringo</p><div class="gs-menu"><button data-go="resume">Resume</button><button data-go="settings">Settings</button><button data-go="controls">Controls</button><button data-go="credits">Credits</button><button data-go="respawn">Back to Liberty Pole</button><button data-go="title">Title screen</button><a class="gs-studio" href="/studio">ROC Studio</a></div>`;
+    if (name === 'pause') panel.innerHTML = `<h2>Paused</h2><p class="gs-who">Connor · with Ringo</p><div class="gs-menu"><button data-go="resume">Resume</button><button data-go="settings">Settings</button><button data-go="controls">Controls</button><button data-go="credits">Credits</button><button data-go="respawn">Back to Liberty Pole</button><button data-go="title">Title screen</button></div>`;
     if (name === 'settings') panel.innerHTML = settingsHtml();
     if (name === 'controls') panel.innerHTML = controlsHtml();
     if (name === 'credits') panel.innerHTML = creditsHtml();
@@ -133,7 +151,7 @@ export function createShell(api) {
     if (go === 'resume') closePause();
     else if (go === 'back') { if (back === 'start') { closePause(); start.classList.remove('gs-hide'); } else page('pause'); }
     else if (go === 'respawn') { closePause(); api.respawn?.(); }
-    else if (go === 'title') { closePause(); playing = false; start.classList.remove('gs-hide'); }
+    else if (go === 'title') { api.onTitle?.(); playing = false; paused = false; pause.classList.add('gs-hide'); start.classList.remove('gs-hide'); $('gs-play').textContent = saved() ? 'Continue' : 'Play'; checkRelease(); }
     else page(go);
   });
   pause.addEventListener('change', e => {
@@ -144,7 +162,7 @@ export function createShell(api) {
   });
   pause.addEventListener('input', e => { const k = e.target.dataset.k; if (k && e.target.type === 'range') { s[k] = Number(e.target.value); saveSettings(s); api.apply?.(s, k); } });
   $('gs-play').onclick = () => {
-    start.classList.add('gs-hide'); playing = true; api.onStart?.();
+    start.classList.add('gs-hide'); playing = true; api.onPause?.(false); api.onStart?.();
     if (!api.ready()) { loading.classList.remove('gs-hide'); showTip(); }
   };
   for (const [b, p] of [['gs-settings-btn', 'settings'], ['gs-controls-btn', 'controls'], ['gs-credits-btn', 'credits']]) $(b).onclick = () => { start.classList.add('gs-hide'); openPause(p, 'start'); };
@@ -156,7 +174,7 @@ export function createShell(api) {
     }
   });
   // Skip the start menu for automated tests and direct links (?start=0).
-  if (new URLSearchParams(location.search).get('start') === '0') { start.classList.add('gs-hide'); playing = true; }
+  if (new URLSearchParams(location.search).get('start') === '0') { start.classList.add('gs-hide'); playing = true; } else { checkRelease(); setInterval(checkRelease, 60000); }
 
   let t = 0;
   const shell = {

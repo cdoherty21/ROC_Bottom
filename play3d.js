@@ -2081,7 +2081,7 @@ function walkGroundAt(x,y,z=Infinity){
 
 let WEATHER = null, RADIO = null, LIFE = null, SHELL = null;
 function writeSave() { if(REVIEW)return; try { const s = OW?.save?.(CLOCK); if (s) localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch {} }
-addEventListener('pagehide', () => { if (me.ready) writeSave(); });
+addEventListener('pagehide', () => { if (me.ready && SHELL?.playing) writeSave(); });
 function applySettings(st, key) {
   wear.value = REVIEW || st.estimatedWear===false ? 0 : 1;
   jointMat.visible = !!wear.value;
@@ -2459,7 +2459,7 @@ function recordPerf(fps) {
 }
 async function start() {
   const d = await fetch('/api/snapshot').then(r => r.json());
-  if (!d.world) { $('loading').innerHTML = '<h2>No world yet</h2><p>Build the county in ROC Studio first.</p><a href="/studio">Open ROC Studio</a>'; return; }
+  if (!d.world) { $('loading').innerHTML = '<h2>World unavailable</h2><p>Try again when the next game update is published.</p>'; return; }
   world = d.world; detail = d.detail; reliefInfo = d.relief || null; defectsInfo = d.defects || null;
   detailSet = new Set(detail?.chunks || []);
   spawnPoint = d.spawn3d || world.spawn;
@@ -2475,11 +2475,11 @@ async function start() {
   if (detail?.stats?.ground_median != null) fallbackGround = detail.stats.ground_median - detail.elev_ref;
   $('sources').textContent = detail
     ? `Geometry © OpenStreetMap contributors (ODbL) · Heights & terrain: USGS 3DEP LiDAR ${detail.lidar.year} (public domain) · Aerial photos: ${detail.ortho.credit} (local reference copy) ${reliefInfo?.ready ? ` · Street relief and puddles: ${reliefInfo.source} (measured; repaving since 2017 not included)` : ''}${defectsInfo?.ready ? ` · Cracks: found in ${defectsInfo.source}` : ''} · Facades and street markings are estimates · Powered by Poly Haven (CC0 materials)`
-    : 'Geometry © OpenStreetMap contributors (ODbL) · Download the city-centre 3D detail in ROC Studio for LiDAR heights, terrain and aerial photos · Facades are placeholders';
-  if (!REVIEW && !detail) offerDetail();
-  else if (!REVIEW && !LOW && !reliefInfo?.ready && qs.get('start') !== '0' && !localStorage.getItem('roc.skipRelief')) offerRelief();
-  else if (!REVIEW && !LOW && reliefInfo?.ready && defectsInfo && !defectsInfo.ready && !defectsInfo.chunks && qs.get('start') !== '0' && !localStorage.getItem('roc.skipDefects')) offerDefects();
-  else if (!REVIEW && d.detail_target && detail.area !== d.detail_target.area && !localStorage.getItem('roc.skipArea.' + d.detail_target.area)) offerDetail(d.detail_target);
+    : 'Geometry © OpenStreetMap contributors (ODbL) · City-centre measured terrain and heights not available · Facades are placeholders';
+  if (!window.ROC?.web && !REVIEW && !detail) offerDetail();
+  else if (!window.ROC?.web && !REVIEW && !LOW && !reliefInfo?.ready && qs.get('start') !== '0' && !localStorage.getItem('roc.skipRelief')) offerRelief();
+  else if (!window.ROC?.web && !REVIEW && !LOW && reliefInfo?.ready && defectsInfo && !defectsInfo.ready && !defectsInfo.chunks && qs.get('start') !== '0' && !localStorage.getItem('roc.skipDefects')) offerDefects();
+  else if (!window.ROC?.web && !REVIEW && d.detail_target && detail.area !== d.detail_target.area && !localStorage.getItem('roc.skipArea.' + d.detail_target.area)) offerDetail(d.detail_target);
   fetch('/api/world-regions').then(r => r.ok ? r.json() : null).then(data => { if (data && window.RegionMap) {regionMap = new window.RegionMap(data);gps.map=regionMap;} else $('minimap').hidden = true; }).catch(() => { $('minimap').hidden = true; });
   await loadBuild(d);
   await Promise.all([initPavement(loader,LOW,anisotropy),loadPhotographicMaterials(),loadUrbanLighting(),loadPhotoLooks(),loadSibley(),loadLibertyPhotos(),loadProps(),loadHumanoid().then(()=>{upgradeHero();if(!humanoidReady())offerAssets();}),
@@ -2514,6 +2514,7 @@ async function start() {
   } catch (e) { console.warn('Weather/life unavailable', e); }
   RADIO = new Radio();
   SHELL = createShell({ready: () => me.ready, respawn, onStart: () => { if (SHELL?.settings.radio && OW?.driving) RADIO.toggle(true); },
+    onTitle: () => { if (me.ready) writeSave(); },
     onPause: p => { keys.clear(); if (p && RADIO.on) RADIO.ctx?.suspend?.(); else if (RADIO.on) RADIO.ctx?.resume?.(); },
     canPause: () => !gps.opened,
     progress: () => Math.min(1, [...chunks.values()].filter(c => c.group).length / 3), loadNote: () => `Streaming downtown… ${[...chunks.values()].filter(c => c.group).length} blocks ready`,
@@ -2914,9 +2915,9 @@ async function loadBuild(snapshotInfo) {
   const status = await fetch('/api/browser-build').then(r => r.ok ? r.json() : null).catch(() => null);
   const wanted = qs.get('build') || status?.latest?.id;
   const label = $('build');
-  if (!wanted) { label.textContent = 'No browser build yet — open it from ROC Studio (Play Browser Build).'; label.classList.add('stale'); return; }
+  if (!wanted) { label.textContent = 'Game world build unavailable.'; label.classList.add('stale'); return; }
   const doc = await fetch('/api/browser-build/world?id=' + encodeURIComponent(wanted)).then(r => r.ok ? r.json() : null).catch(() => null);
-  if (!doc) { label.textContent = `Browser build ${wanted} is missing. Open the latest from ROC Studio.`; label.classList.add('stale'); return; }
+  if (!doc) { label.textContent = `Browser build ${wanted} is missing. Reload the latest version.`; label.classList.add('stale'); return; }
   BUILD = doc.build;
   const when = new Date(BUILD.built_at), date = isNaN(when) ? BUILD.built_at : when.toLocaleString([], {year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'});
   const newer = status?.latest && status.latest.id !== BUILD.id;

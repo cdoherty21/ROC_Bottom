@@ -7,6 +7,21 @@ for (const f of fs.readdirSync(path.join(tmp, 'site'))) if (f.endsWith('.js')) {
 const tags = new Set(), site = path.join(tmp, 'site'); let links = 0; // every script and import carries the same version, or browsers mix old and new files
 for (const f of ['index.html', 'mercantile.html', ...fs.readdirSync(site).filter(f => f.endsWith('.js')), ...fs.readdirSync(path.join(site, 'vendor')).filter(f => f.endsWith('.js')).map(f => 'vendor/'+f)]) for (const [, u] of fs.readFileSync(path.join(site, f), 'utf8').matchAll(/(?:\bfrom|\bsrc=)\s*['"](\.\.?\/[^'"]+)['"]/g)) { links++; tags.add(u.split('?v=')[1]); }
 assert(links > 100); assert.equal(tags.size, 1); assert.match([...tags][0] || '', /^[0-9a-f]{10}$/);
+const release = JSON.parse(fs.readFileSync(path.join(site, 'release.json'), 'utf8'));
+assert.equal(release.version, [...tags][0]); assert(Number.isFinite(Date.parse(release.built_at)));
+const html = fs.readFileSync(path.join(site, 'index.html'), 'utf8'), shell = fs.readFileSync(path.join(site, 'game_shell.js'), 'utf8');
+assert(html.includes('name="roc-release" content="'+release.version+'"'));
+assert(html.includes('roc-boot') && html.includes('game_theme.css?v='+release.version));
+assert(!/href="[^"]*(?:studio|sibley-square)/i.test(html+shell), 'no developer/preview links on title or pause menu');
+assert(!has('studio.html') && !has('studio_viewer.js') && !has('browser_panel.js'), 'no Studio in game bundle');
+assert(shell.includes('id="gs-play"') && shell.includes('Title screen') && shell.includes('gs-update'));
+assert(shell.includes('roc.save.v1'), 'Continue uses the real world save');
+const slides = [...html.matchAll(/src="\.\/artwork\/(loading-[a-f0-9]+\.[a-z]+)\?v=[a-f0-9]+" style="animation-delay:([^"]+)"/g)];
+const sourceSlides = fs.readdirSync('cloud/artwork/loading').filter(f=>/^\d+-[a-z0-9-]+\.(?:jpg|jpeg|webp|png)$/.test(f)).sort();
+assert.equal(slides.length, sourceSlides.length); assert(slides.length >= 4);
+slides.forEach((slide,i)=>{assert.equal(slide[2],(i*7-1)+'s'); assert.deepEqual(fs.readFileSync(path.join(site,'artwork',slide[1])),fs.readFileSync(path.join('cloud/artwork/loading',sourceSlides[i])));});
+assert(fs.readFileSync(path.join(site,'game_theme.css'),'utf8').includes('roc-art-show '+slides.length*7+'s'));
+
 await import('../cloud/gps_core.js'); let seed = 5; const rnd = () => (seed = seed*16807%2147483647)/2147483647, kinds = ['primary', 'residential', 'service', 'secondary', 'motorway', 'tertiary', 'footway'], roads = [];
 for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) for (const [a, b] of [[1, 0], [0, 1]]) if (i+a < 9 && j+b < 9 && rnd() > .12) { const k = kinds[Math.floor(rnd()*7)], t = {highway: k}; if (rnd() < .2) t.oneway = rnd() < .5 ? 'yes' : '-1'; if (rnd() < .05) t.access = 'private'; roads.push({name: `Street ${a ? j : 'N'+i}`, points: [[i*130, j*110], [i*130+a*60+3, j*110+b*50+4], [(i+a)*130, (j+b)*110]], tags: t}); }
 const asks = Array.from({length: 40}, () => [[rnd()*1040, rnd()*880], [rnd()*1040, rnd()*880]]), py = `
