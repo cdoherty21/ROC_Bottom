@@ -95,7 +95,7 @@ def wilder(s):
     for z in [6.4+3.4*i for i in range(10)]: openings(S, 0, l, z, z+3.4, [(1.2, 2.1, z+.8, z+2.7), (6.0, 6.9, z+.8, z+2.7), (9.6, 10.5, z+.8, z+2.7)], B, dens=.15); [dh(S, a, a+.9, z+.8, z+2.7, B, .2, 'black') for a in (1.2, 6.0, 9.6)]
     S.face(0, l, 0, 6.4, 0, B, dens=.15); S.face(0, l, 40.4, 44.0, 0, B, dens=.15)
     for i in range(1, 9, 1): fire_escape(s, S, 3.0, 7.6, (7.0+3.4*i, 10.4+3.4*i))
-    for i in range(3, len(P)): rear(s, P[i], P[(i+1) % len(P)], 44.0, B, 5+i, 20. if i > 5 else 0., 3.4, 3.4)
+    for i in range(3, len(P)): rear(s, P[i], P[(i+1) % len(P)], 44.0, B if i < 6 else 'sbrick', 5+i, 20. if i > 5 else 0., 3.4, 3.4)
     for t in triangles(P): s.quad([(*t[0], 43.2), (*t[1], 43.2), (*t[2], 43.2), (*t[2], 43.2)], 'roof', dens=.7)
     loop(s, [(7, 12), (12, 12), (12, 19), (7, 19)], 43.1, 48.2, B, dens=.4); mansard_roof(s, [(7, 12), (12, 12), (12, 19), (7, 19)], 48.2); skirt(s, P[:4], mat='granite')
 

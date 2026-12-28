@@ -1926,6 +1926,132 @@
     720
    ],
    "quality": "low"
+  },
+  "talman-corner": {
+   "note": "Talman Building from Main and Aqueduct, as in the owner photo",
+   "x": -1261,
+   "y": 363,
+   "h": 1.7,
+   "yaw": 143,
+   "pitch": 17,
+   "fov": 82,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "talman-front": {
+   "note": "Talman Building, straight on",
+   "x": -1283,
+   "y": 363,
+   "h": 1.7,
+   "yaw": -164,
+   "pitch": 15,
+   "fov": 80,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "uniontrust-corner": {
+   "note": "Union Trust Building from Main and Irving Place",
+   "x": -1412,
+   "y": 327,
+   "h": 1.7,
+   "yaw": -125,
+   "pitch": 32,
+   "fov": 86,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "uniontrust-front": {
+   "note": "Union Trust Building, straight on",
+   "x": -1389,
+   "y": 341,
+   "h": 1.7,
+   "yaw": -164,
+   "pitch": 33,
+   "fov": 92,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "uniontrust-door": {
+   "note": "Union Trust Building porch",
+   "x": -1389,
+   "y": 335,
+   "h": 1.7,
+   "yaw": -164,
+   "pitch": 8,
+   "fov": 66,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "telesca-corner": {
+   "note": "Telesca Center from the Four Corners",
+   "x": -1321,
+   "y": 349,
+   "h": 1.7,
+   "yaw": 130,
+   "pitch": 24,
+   "fov": 78,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "telesca-sign": {
+   "note": "Telesca Center entrance and sign",
+   "x": -1331,
+   "y": 345,
+   "h": 1.7,
+   "yaw": 130,
+   "pitch": 12,
+   "fov": 62,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
   }
  }
 }

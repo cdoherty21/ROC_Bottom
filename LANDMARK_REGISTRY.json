@@ -812,6 +812,57 @@
    "model": "photographic model (photoreal/reynolds)",
    "current_status": "Offices and arcade shops; Galleria Pizza.",
    "next_step": "Owner review."
+  },
+  {
+   "id": "talman-building",
+   "name": "Talman Building",
+   "district": "downtown-core",
+   "map_names": [
+    "talman building"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://en.wikipedia.org/wiki/Talman_Building"
+   ],
+   "osm_id": "osm-way-136719312",
+   "model": "photographic model (photoreal/talman)",
+   "current_status": "Current tenants not found.",
+   "next_step": "Owner review."
+  },
+  {
+   "id": "union-trust",
+   "name": "Union Trust Building",
+   "district": "downtown-core",
+   "map_names": [
+    "union trust building"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://www.underbergkessler.com/"
+   ],
+   "osm_id": "osm-way-555606757",
+   "model": "photographic model (photoreal/uniontrust)",
+   "current_status": "Offices; King Law.",
+   "next_step": "Owner review."
+  },
+  {
+   "id": "telesca-center",
+   "name": "Telesca Center for Justice",
+   "district": "downtown-core",
+   "map_names": [
+    "telesca center for justice"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://www.lawny.org/page/50/rochester-location"
+   ],
+   "osm_id": "osm-way-135714936",
+   "model": "photographic model (photoreal/telesca)",
+   "current_status": "Four legal aid organisations.",
+   "next_step": "Owner review."
   }
  ]
 }

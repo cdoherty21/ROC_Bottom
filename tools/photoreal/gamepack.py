@@ -5,7 +5,7 @@ real neighbours standing around, so photoreal3d.js can light the building at any
 Needs the real map for the neighbours (node tools/cloud.mjs map)."""
 import gzip, hashlib, json, math, subprocess, sys, cv2, numpy as np
 from pathlib import Path
-import scene as sc, pack, granite, downtown as dt, mainblock as mb, midtown as mt, fourcorners as fc, towers as tw, deco as de
+import scene as sc, pack, granite, downtown as dt, mainblock as mb, midtown as mt, fourcorners as fc, towers as tw, deco as de, westmain as wm
 HERE = Path(__file__).resolve().parent; ROOT = HERE.parents[1]; OUT = ROOT/'photoreal'; TMP = Path('/tmp/pr/game'); TMP.mkdir(parents=True, exist_ok=True); MAP = ROOT/'.cloud/map'
 QUICK = 'quick' in sys.argv
 ang = lambda a, b: math.degrees(math.atan2(b[1]-a[1], b[0]-a[0]))
@@ -26,21 +26,31 @@ SITES = {
                     solids=[(44., [(0, 0), (mb.EL, 0), (mb.EL, mb.EW), (0, mb.EW)]), (54., [(mb.EL, 1.87), (51.16, 1.87), (51.16, 12.13), (mb.EL, 12.13)]), (8., mb.LOW)]),
     'main245': dict(id='osm-way-530960616', name='245 East Main Street', origin=mt.DC[0], deg=ang(mt.DC[0], mt.DC[1]), base=11.45, build=mt.main245, seed=2016, solids=[(15.6, mt.DO)]),
     'seneca': dict(id='osm-way-293094659', name='Seneca Building', origin=mt.SB[0], deg=ang(mt.SB[0], mt.SB[1]), base=11.57, build=mt.seneca, seed=2013, solids=[(14.6, mt.SO), (20., [(12, 14), (44, 14), (44, 41), (12, 41)])]),
-    'wilder': dict(id='osm-way-135715067', name='Wilder Building', origin=fc.WP[0], deg=ang(fc.WP[0], fc.WP[1]), base=1.78, build=fc.wilder, seed=1888, solids=[(44., fc.WO)]),
-    'main17': dict(id='osm-way-136719300', name='17 East Main Street', origin=fc.MP[0], deg=ang(fc.MP[0], fc.MP[1]), base=1.58, build=fc.main17, seed=1960, solids=[(20.6, fc.MO)]),
+    'wilder': dict(id='osm-way-135715067', name='Wilder Building', origin=fc.WP[0], deg=ang(fc.WP[0], fc.WP[1]), base=1.78, build=fc.wilder, seed=1888, light='2', solids=[(44., fc.WO)]),
+    'main17': dict(id='osm-way-136719300', name='17 East Main Street', origin=fc.MP[0], deg=ang(fc.MP[0], fc.MP[1]), base=1.58, build=fc.main17, seed=1960, light='2', solids=[(20.6, fc.MO)]),
     'powers': dict(id='osm-way-108360405', name='Powers Building', origin=fc.PP[0], deg=ang(fc.PP[0], fc.PP[1]), base=2.12, build=fc.powers, seed=1869, solids=[(38., fc.PQ), (57., [(13.5, 4.1), (21.7, 4.1), (21.7, 12.3), (13.5, 12.3)])]),
     'firstfed': dict(id='osm-way-108356814', name='First Federal Plaza', origin=tw.FP[0], deg=ang(tw.FP[0], tw.FP[1]), base=tw.BASE, build=tw.firstfed, seed=1976, solids=[(9.8, tw.FO), (79., tw.TO), (89.9, tw.RINGO)]),
     'crossroads': dict(id='osm-way-108360411', name='Crossroads Building', origin=tw.CP[0], deg=ang(tw.CP[0], tw.CP[1]), base=1.75, build=tw.crossroads, seed=1969, solids=[(58., tw.CO)]),
     'executive': dict(id='osm-relation-1538287', name='Executive Building', origin=tw.XP[0], deg=ang(tw.XP[0], tw.XP[1]), base=2.08, build=tw.executive, seed=1910, solids=[(32.6, tw.XO)]),
     'reynolds': dict(id='osm-way-108360412', name='Reynolds Arcade', origin=de.RP[0], deg=ang(de.RP[0], de.RP[1]), base=de.RB, build=de.reynolds, seed=1932, solids=[(8.2, de.RO), (34.5, de.RWING), (21.7, de.RREAR), (45., [(12.2, 11.8), (20.8, 11.8), (20., 20.), (13.2, 20.)])]),
+    'talman': dict(id='osm-way-136719312', name='Talman Building', origin=wm.AP[0], deg=ang(wm.AP[0], wm.AP[1]), base=wm.AB, build=wm.talman, seed=1847, solids=[(21., wm.AO)]),
+    'uniontrust': dict(id='osm-way-555606757', also=['osm-way-555606758'], name='Union Trust Building', origin=wm.VP[0], deg=ang(wm.VP[0], wm.VP[1]), base=wm.VB, build=wm.uniontrust, seed=1899, solids=[(40.7, wm.VO)]),
+    'telesca': dict(id='osm-way-135714936', name='Telesca Center for Justice', origin=wm.JP[0], deg=ang(wm.JP[0], wm.JP[1]), base=wm.JB, build=wm.telesca, seed=2005, solids=[(39.8, wm.JO)]),
     'timessq': dict(id='osm-way-108360410', name='Times Square Building', origin=de.QP[0], deg=ang(de.QP[0], de.QP[1]), base=de.QB, build=de.timessq, seed=1929, solids=[(43.9, de.QO), (49., de.QT), (66., [(de.CX-5.8, de.CY-5.8), (de.CX+5.8, de.CY-5.8), (de.CX+5.8, de.CY+5.8), (de.CX-5.8, de.CY+5.8)])]),
 }
-CLAY = ('cbrick', 'ybrick', 'cobrick', 'crbrick', 'pbrick', 'tbrick', 'mbrick', 'obrick', 'wbrick', 'slates', 'sbrick', 'longbrick', 'gbrick')
+CLAY = ('cbrick', 'ybrick', 'cobrick', 'crbrick', 'pbrick', 'tbrick', 'mbrick', 'obrick', 'wbrick', 'slates', 'sbrick', 'longbrick', 'gbrick', 'ubrick')
 
 def surroundings(site, reach=70):
     """Neighbour prisms from the map, in the building's own frame."""
     s = sc.Scene(); s.k = 12; c, k = math.cos(math.radians(site['deg'])), math.sin(math.radians(site['deg'])); o = np.array(site['origin']); own = np.array(site['solids'][0][1]); lo, hi = own.min(0)-reach, own.max(0)+reach; seen = {site['id'], *site.get('also', [])}; n = 0
-    mass = json.load(gzip.open(MAP/'massing.json.gz'))['buildings']
+    mass = json.load(gzip.open(MAP/'massing.json.gz'))['buildings']; done = {i: q for q in SITES.values() for i in [q['id'], *q.get('also', [])]}
+    def block(p, h):
+        if sum(a[0]*q[1]-q[0]*a[1] for a, q in zip(p, np.roll(p, -1, 0))) < 0: p = p[::-1]
+        for a, q in zip(p, np.roll(p, -1, 0)):
+            L = float(np.linalg.norm(q-a))
+            if L > .2: sc.Wall(s, (*a, 0), (*(q-a), 0)).face(0, L, -3, h, 0, 'proxy', dens=.5)
+        m0 = p.mean(0)
+        for a, q in zip(p, np.roll(p, -1, 0)): s.quad([(*a, h), (*q, h), (*m0, h), (*m0, h)], 'proxy', dens=.5)
     for f in MAP.glob('chunks/*.gz'):
         _, i, j = map(int, f.name.split('.')[0].split('_'))
         if math.hypot((i+.5)*256-o[0], (j+.5)*256-o[1]) > 420: continue
@@ -48,6 +58,10 @@ def surroundings(site, reach=70):
             if b['kind'] != 'building' or b['id'] in seen: continue
             seen.add(b['id']); p = np.array(b['points'])-o; p = np.c_[p@[c, k], p@[-k, c]]
             if (p.max(0) < lo).any() or (p.min(0) > hi).any(): continue
+            if b['id'] in done:                                            # a finished building: its own solids, not the raw LiDAR (which can catch a taller neighbour)
+                q = done[b['id']]; e, g = math.cos(math.radians(q['deg'])), math.sin(math.radians(q['deg'])); seen.update([q['id'], *q.get('also', [])]); n += 1
+                for h, pts in q['solids']: v = np.array(pts, float); v = np.c_[v@[e, -g], v@[g, e]]+np.array(q['origin'])-o; block(np.c_[v@[c, k], v@[-k, c]], h+q['base']-site['base'])
+                continue
             m = mass.get(b['id']); h = m['tiers'][-1]['top']-m['base'] if m else float(b.get('height_m') or 6); p = p[:-1] if np.allclose(p[0], p[-1]) else p
             if sum(a[0]*q[1]-q[0]*a[1] for a, q in zip(p, np.roll(p, -1, 0))) < 0: p = p[::-1]
             for a, q in zip(p, np.roll(p, -1, 0)):
@@ -77,7 +91,7 @@ def textures():
 BAKE = 2                                                                       # raise when bake.c or the light settings change
 def geometry(key):
     """The building's quads and a fingerprint of them: an unchanged building is never baked twice."""
-    site = SITES[key]; sc.rng = np.random.default_rng(site['seed']); s = sc.Scene(); site['build'](s); a = sc.arrays(s); h = hashlib.sha1(f'{BAKE} {site["origin"]} {site["deg"]:.4f}'.encode())
+    site = SITES[key]; sc.rng = np.random.default_rng(site['seed']); s = sc.Scene(); site['build'](s); a = sc.arrays(s); h = hashlib.sha1((f'{BAKE} {site["origin"]} {site["deg"]:.4f}'+site.get('light', '')).encode())
     for v in (np.round(a[0], 3), np.round(a[3], 3), a[4], a[5]): h.update(np.ascontiguousarray(v+0).tobytes())
     return s, len(s.P), h.hexdigest()[:16]
 
@@ -116,7 +130,7 @@ def one(key, force=False):
 # one draw per picture. Each building is two files: `far` (what can be seen from down the street, always loaded first) and `near` (sills, mouldings, sash bars).
 # name: picture, colour multiplier or factor on the paint colour, roughness, weathering, metal
 TEX = {'brick': (4.88, 3.2), 'stone': (4.8, 3.2), 'pale': (4.8, 3.3), 'buff': (4.88, 3.2), 'copper': (3, 3), 'dial': (1, 1), 'flag': (1, 1), 'plain': (2.5, 2.5), 'flaked': (4.88, 3.25), 'osb': (1.22, 1.22), 'rust': (3, 3), 'painted': (2.44, 1.625), 'common': (2.44, 1.625)}
-PAINT = {'indiana': ('stone', [1.5, 1.42, 1.26], .86, 1), 'brick': ('brick', [1.22, 1.20, 1.16], .88, 1), 'orange': ('brick', [1.58, 1.27, .86], .88, 1), 'stone': ('stone', [1.2]*3, .85, 1), 'lime': ('stone', [1.7, 1.72, 1.75], .85, .45), 'pale': ('pale', [1.3, 1.29, 1.28], .72, 1), 'brown': ('pale', [.62, .40, .30], .92, .7),
+PAINT = {'ustone': ('pale', [1.16, .82, .64], .9, 1), 'indiana': ('stone', [1.5, 1.42, 1.26], .86, 1), 'brick': ('brick', [1.22, 1.20, 1.16], .88, 1), 'orange': ('brick', [1.58, 1.27, .86], .88, 1), 'stone': ('stone', [1.2]*3, .85, 1), 'lime': ('stone', [1.7, 1.72, 1.75], .85, .45), 'pale': ('pale', [1.3, 1.29, 1.28], .72, 1), 'brown': ('pale', [.62, .40, .30], .92, .7),
          'buff': ('buff', [1.62, 1.60, 1.52], .88, 1), 'copper': ('copper', [1.]*3, .7, 0), 'dial': ('dial', [1.]*3, .5, 0), 'flag': ('flag', [1.]*3, .8, 0), 'flaked': ('flaked', [1.3, 1.28, 1.26], .86, 1), 'osb': ('osb', [1.35]*3, .8, 0), 'rust': ('rust', [1.3]*3, .8, 0), 'rstone': ('pale', [.86, .63, .54], .92, 1), 'bstone': ('pale', [.98, .84, .66], .92, 1), 'rbrick': ('painted', 4.6, .75, 1), 'gbrick': ('painted', 4.6, .8, .7), **{k: ('common', 4.6, .88, 1) for k in CLAY}}
 ROUGH = {'iron': .58, 'tower': .6, 'marble': .28, 'marblew': .4, 'cornice': .6, 'frame': .55, 'black': .5, 'steel': .4, 'bronze': .45, 'yellow': .4, 'panel': .42, 'mint': .58, 'blush': .58, 'white': .58, 'salmon': .6, 'gblock': .12, 'gravel': .95, 'terra': .82}
 OLD = {'wtrim', 'tan', 'terra', 'wood', 'stucco', 'wpaint', 'trim', 'teal', 'pink'}

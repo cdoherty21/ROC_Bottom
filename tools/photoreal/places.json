@@ -1086,6 +1086,143 @@
      "lit": 0.5
     }
    }
+  },
+  "talman": {
+   "use": "Offices, current tenants not found",
+   "address": "25 East Main Street",
+   "built": "Before 1847, front rebuilt later",
+   "about": "Frederick Douglass published The North Star here from 1847, and the building was a stop on the Underground Railroad.",
+   "tenants": [
+    {
+     "name": "Offices and shop fronts",
+     "kind": "Use not found",
+     "where": "all floors",
+     "status": "unknown"
+    }
+   ],
+   "checked": "2026-12-28",
+   "evidence": "The Main Street front and its corner follow two street photos supplied by the owner, one of them from 2022. The law firm often listed here moved to Brighton in 2021, so it is not shown. Small carvings are simplified. The back and the light court are estimates.",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Talman_Building",
+    "https://rbj.net/2021/10/26/mccm-departs-downtown-for-new-office-in-brighton/",
+    "https://mccmlaw.com/contact"
+   ],
+   "signs": {}
+  },
+  "uniontrust": {
+   "use": "Offices",
+   "address": "19 West Main Street",
+   "built": "Year not confirmed",
+   "about": "A brick office block on a brownstone base, with green copper bay windows down Irving Place. The law firm Underberg & Kessler began here in 1926.",
+   "tenants": [
+    {
+     "name": "King Law",
+     "kind": "Law firm",
+     "where": "Suite 250",
+     "status": "open"
+    },
+    {
+     "name": "Office tenants",
+     "kind": "Offices",
+     "where": "upper floors",
+     "status": "open"
+    },
+    {
+     "name": "Ground floor",
+     "kind": "Looked empty in April 2024",
+     "where": "Main Street",
+     "status": "unknown"
+    }
+   ],
+   "checked": "2026-12-28",
+   "evidence": "The Main Street front follows photos from April 2024. Window spacing on Irving Place was read at a steep angle and is approximate. The back and roof are estimates.",
+   "sources": [
+    "https://www.underbergkessler.com/",
+    "https://www.lawyers.com/rochester/new-york/king-law-300042795-f/"
+   ],
+   "signs": {
+    "ut": {
+     "text": "UNION TRUST BUILDING",
+     "style": "letters",
+     "fg": "#3c2a22",
+     "bg": "",
+     "font": "serif",
+     "lit": 0
+    },
+    "ut19": {
+     "text": "19|WEST MAIN",
+     "style": "letters",
+     "fg": "#26231f",
+     "bg": "",
+     "font": "sans",
+     "lit": 0.3
+    }
+   }
+  },
+  "telesca": {
+   "use": "Legal aid offices",
+   "address": "1 West Main Street",
+   "built": "Year not confirmed",
+   "about": "Four nonprofit law offices share this building at the Four Corners. The center opened in 2005 and is named for Judge Michael Telesca.",
+   "tenants": [
+    {
+     "name": "Empire Justice Center",
+     "kind": "Legal aid",
+     "where": "Suite 200",
+     "status": "open"
+    },
+    {
+     "name": "Legal Assistance of Western New York",
+     "kind": "Legal aid",
+     "where": "4th floor",
+     "status": "open"
+    },
+    {
+     "name": "Legal Aid Society of Rochester",
+     "kind": "Legal aid",
+     "where": "in the building",
+     "status": "open"
+    },
+    {
+     "name": "JustCause",
+     "kind": "Legal aid",
+     "where": "in the building",
+     "status": "open"
+    }
+   ],
+   "checked": "2026-12-28",
+   "evidence": "Street level and lower floors follow a 2023 news photo, the upper floors the edge of photos from April 2024. The number of bays, the back and the roof are estimates.",
+   "sources": [
+    "https://www.lawny.org/page/50/rochester-location",
+    "https://www.wxxinews.org/local-news/2023-10-25/local-legal-aid-organizations-work-to-enhance-services-for-low-income-clients",
+    "https://my.greaterrochesterchamber.com/memberdirectory/Details/telesca-center-for-justice-3913005"
+   ],
+   "signs": {
+    "telesca": {
+     "text": "TELESCA CENTER",
+     "style": "letters",
+     "fg": "#f4f4f2",
+     "bg": "",
+     "font": "sans",
+     "lit": 0.9
+    },
+    "justice": {
+     "text": "FOR JUSTICE",
+     "style": "letters",
+     "fg": "#f4f4f2",
+     "bg": "",
+     "font": "sans",
+     "lit": 0.9
+    },
+    "plaque": {
+     "text": "TELESCA|CENTER|FOR|JUSTICE",
+     "style": "letters",
+     "fg": "#e8e6df",
+     "bg": "",
+     "font": "sans",
+     "lit": 0.2
+    }
+   }
   }
  }
 }
