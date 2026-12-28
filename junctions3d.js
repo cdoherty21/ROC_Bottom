@@ -203,7 +203,7 @@ function surveyedJunction(plan,groundAt,ctl){
  }
  const cableAt=t=>{const [a,b]=plan.wire.map(p=>anchors.get(p.id));const pt=a.clone().lerp(b,t);pt.y-=.85*4*t*(1-t);return pt;};
  if(plan.wire.length===2){
-   for(let i=0;i<12;i++)segment(g,cableAt(i/12),cableAt((i+1)/12),.018,surveyBlack);
+   for(let i=0;i<12;i++)segment(g,cableAt(i/12),cableAt((i+1)/12),.033,surveyBlack); // readable at Low resolution
  }
  for(const head of plan.heads){
    let point;
@@ -223,6 +223,11 @@ function surveyedJunction(plan,groundAt,ctl){
    h.userData.poleId=head.pole.id;g.userData.heads.push(h);
    if(head.kind==='mast'&&head.repeat){
      const anchor=anchors.get(head.pole.id),extra=anchor.clone().lerp(point,.18);
+     const repeat=surveyedHead(g,extra.x,extra.y-.68,extra.z,head.heading,head.pole.backplate,head.e,ctl);
+     repeat.userData.poleId=head.pole.id;g.userData.heads.push(repeat);
+   } else if(head.kind==='wire'&&Math.max(...plan.wire.map(p=>p.heads||0))>=plan.heads.filter(p=>p.kind==='wire').length*2){
+     const [a,b]=plan.wire,L=Math.hypot(a.x-b.x,a.y-b.y),delta=Math.min(.10,1.65/L);
+     const t=Math.max(.08,Math.min(.92,head.t+(head.t>.5?-delta:delta))),extra=cableAt(t);
      const repeat=surveyedHead(g,extra.x,extra.y-.68,extra.z,head.heading,head.pole.backplate,head.e,ctl);
      repeat.userData.poleId=head.pole.id;g.userData.heads.push(repeat);
    }
