@@ -5,7 +5,7 @@ real neighbours standing around, so photoreal3d.js can light the building at any
 Needs the real map for the neighbours (node tools/cloud.mjs map)."""
 import gzip, hashlib, json, math, subprocess, sys, cv2, numpy as np
 from pathlib import Path
-import scene as sc, pack, granite, downtown as dt, mainblock as mb, midtown as mt
+import scene as sc, pack, granite, downtown as dt, mainblock as mb, midtown as mt, fourcorners as fc
 HERE = Path(__file__).resolve().parent; ROOT = HERE.parents[1]; OUT = ROOT/'photoreal'; TMP = Path('/tmp/pr/game'); TMP.mkdir(parents=True, exist_ok=True); MAP = ROOT/'.cloud/map'
 QUICK = 'quick' in sys.argv
 ang = lambda a, b: math.degrees(math.atan2(b[1]-a[1], b[0]-a[0]))
@@ -26,8 +26,11 @@ SITES = {
                     solids=[(44., [(0, 0), (mb.EL, 0), (mb.EL, mb.EW), (0, mb.EW)]), (54., [(mb.EL, 1.87), (51.16, 1.87), (51.16, 12.13), (mb.EL, 12.13)]), (8., mb.LOW)]),
     'main245': dict(id='osm-way-530960616', name='245 East Main Street', origin=mt.DC[0], deg=ang(mt.DC[0], mt.DC[1]), base=11.45, build=mt.main245, seed=2016, solids=[(15.6, mt.DO)]),
     'seneca': dict(id='osm-way-293094659', name='Seneca Building', origin=mt.SB[0], deg=ang(mt.SB[0], mt.SB[1]), base=11.57, build=mt.seneca, seed=2013, solids=[(14.6, mt.SO), (20., [(12, 14), (44, 14), (44, 41), (12, 41)])]),
+    'wilder': dict(id='osm-way-135715067', name='Wilder Building', origin=fc.WP[0], deg=ang(fc.WP[0], fc.WP[1]), base=1.78, build=fc.wilder, seed=1888, solids=[(44., fc.WO)]),
+    'main17': dict(id='osm-way-136719300', name='17 East Main Street', origin=fc.MP[0], deg=ang(fc.MP[0], fc.MP[1]), base=1.58, build=fc.main17, seed=1960, solids=[(20.6, fc.MO)]),
+    'powers': dict(id='osm-way-108360405', name='Powers Building', origin=fc.PP[0], deg=ang(fc.PP[0], fc.PP[1]), base=2.12, build=fc.powers, seed=1869, solids=[(38., fc.PQ), (57., [(13.5, 4.1), (21.7, 4.1), (21.7, 12.3), (13.5, 12.3)])]),
 }
-CLAY = ('cbrick', 'ybrick', 'cobrick', 'crbrick', 'pbrick', 'tbrick', 'mbrick', 'obrick')
+CLAY = ('cbrick', 'ybrick', 'cobrick', 'crbrick', 'pbrick', 'tbrick', 'mbrick', 'obrick', 'wbrick', 'slates', 'sbrick', 'longbrick')
 
 def surroundings(site, reach=70):
     """Neighbour prisms from the map, in the building's own frame."""
@@ -109,9 +112,9 @@ def one(key, force=False):
 # name: picture, colour multiplier or factor on the paint colour, roughness, weathering, metal
 TEX = {'brick': (4.88, 3.2), 'stone': (4.8, 3.2), 'pale': (4.8, 3.3), 'buff': (4.88, 3.2), 'copper': (3, 3), 'dial': (1, 1), 'flag': (1, 1), 'plain': (2.5, 2.5), 'flaked': (4.88, 3.25), 'osb': (1.22, 1.22), 'rust': (3, 3), 'painted': (2.44, 1.625), 'common': (2.44, 1.625)}
 PAINT = {'brick': ('brick', [1.22, 1.20, 1.16], .88, 1), 'orange': ('brick', [1.58, 1.27, .86], .88, 1), 'stone': ('stone', [1.2]*3, .85, 1), 'lime': ('stone', [1.7, 1.72, 1.75], .85, .45), 'pale': ('pale', [1.3, 1.29, 1.28], .72, 1), 'brown': ('pale', [.62, .40, .30], .92, .7),
-         'buff': ('buff', [1.62, 1.60, 1.52], .88, 1), 'copper': ('copper', [1.]*3, .7, 0), 'dial': ('dial', [1.]*3, .5, 0), 'flag': ('flag', [1.]*3, .8, 0), 'flaked': ('flaked', [1.3, 1.28, 1.26], .86, 1), 'osb': ('osb', [1.35]*3, .8, 0), 'rust': ('rust', [1.3]*3, .8, 0), 'rbrick': ('painted', 4.6, .75, 1), 'gbrick': ('painted', 4.6, .8, .7), **{k: ('common', 4.6, .88, 1) for k in CLAY}}
-ROUGH = {'marble': .28, 'marblew': .4, 'cornice': .6, 'frame': .55, 'black': .5, 'steel': .4, 'bronze': .45, 'yellow': .4, 'panel': .42, 'mint': .58, 'blush': .58, 'white': .58, 'salmon': .6, 'gblock': .12, 'gravel': .95, 'terra': .82}
-OLD = {'tan', 'terra', 'wood', 'stucco', 'wpaint', 'trim', 'teal', 'pink'}
+         'buff': ('buff', [1.62, 1.60, 1.52], .88, 1), 'copper': ('copper', [1.]*3, .7, 0), 'dial': ('dial', [1.]*3, .5, 0), 'flag': ('flag', [1.]*3, .8, 0), 'flaked': ('flaked', [1.3, 1.28, 1.26], .86, 1), 'osb': ('osb', [1.35]*3, .8, 0), 'rust': ('rust', [1.3]*3, .8, 0), 'rstone': ('pale', [.86, .63, .54], .92, 1), 'bstone': ('pale', [.98, .84, .66], .92, 1), 'rbrick': ('painted', 4.6, .75, 1), 'gbrick': ('painted', 4.6, .8, .7), **{k: ('common', 4.6, .88, 1) for k in CLAY}}
+ROUGH = {'iron': .58, 'tower': .6, 'marble': .28, 'marblew': .4, 'cornice': .6, 'frame': .55, 'black': .5, 'steel': .4, 'bronze': .45, 'yellow': .4, 'panel': .42, 'mint': .58, 'blush': .58, 'white': .58, 'salmon': .6, 'gblock': .12, 'gravel': .95, 'terra': .82}
+OLD = {'wtrim', 'tan', 'terra', 'wood', 'stucco', 'wpaint', 'trim', 'teal', 'pink'}
 WEATHER = [0, .45, .7, 1]
 def paint(n):
     t, c, r, w = PAINT.get(n) or ('plain', 4.4, ROUGH.get(n, .8), 1 if n in OLD else 0); c = np.array(c if isinstance(c, list) else pack.hexl(pack.TINT[n])*c)

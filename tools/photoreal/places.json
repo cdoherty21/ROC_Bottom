@@ -248,7 +248,14 @@
     "https://dos.ny.gov/node/88246"
    ],
    "signs": {
-    "harpers-lease": {"text": "FOR|LEASE", "style": "box", "fg": "#b5342a", "bg": "#f4f2ec", "font": "sans", "lit": 0.3},
+    "harpers-lease": {
+     "text": "FOR|LEASE",
+     "style": "box",
+     "fg": "#b5342a",
+     "bg": "#f4f2ec",
+     "font": "sans",
+     "lit": 0.3
+    },
     "mizaj": {
      "text": "MIZAJ CAFE",
      "style": "letters",
@@ -616,6 +623,155 @@
      "bg": "",
      "font": "sans",
      "lit": 0.3
+    }
+   }
+  },
+  "wilder": {
+   "use": "Offices and shops, to become apartments above",
+   "address": "1-9 East Main Street",
+   "built": "1887-1888",
+   "about": "One of the country's first tall steel or iron framed buildings, and home of the oldest surviving mail chute. OakGrove Companies bought it and plans apartments, offices and shops.",
+   "tenants": [
+    {
+     "name": "Peach Blossom",
+     "kind": "Mexican restaurant",
+     "where": "9 East Main",
+     "status": "open"
+    },
+    {
+     "name": "Offices and creative suites",
+     "kind": "Offices",
+     "where": "upper floors, partly empty",
+     "status": "for lease"
+    },
+    {
+     "name": "Shops",
+     "kind": "Retail",
+     "where": "Exchange Boulevard side",
+     "status": "for lease"
+    },
+    {
+     "name": "Apartments",
+     "kind": "Homes",
+     "where": "upper floors",
+     "status": "planned"
+    }
+   ],
+   "checked": "2026-12-28",
+   "evidence": "The front follows photos from April 2024. No current list of office tenants was found. The south and east walls and the roof are estimates.",
+   "sources": [
+    "https://13wham.com/news/local/reimagining-downtowns-four-corners-part-of-rochester-renaissance-development-powers-wilder-building",
+    "https://www.loopnet.com/Listing/1-E-Main-St-Rochester-NY/6478407",
+    "https://www.yelp.com/biz/peach-blossom-rochester"
+   ],
+   "signs": {
+    "peach": {
+     "text": "PEACH BLOSSOM",
+     "style": "letters",
+     "fg": "#d2365f",
+     "bg": "",
+     "font": "deco",
+     "lit": 0.8
+    },
+    "wilder": {
+     "text": "WILDER BUILDING",
+     "style": "letters",
+     "fg": "#5a4238",
+     "bg": "",
+     "font": "serif",
+     "lit": 0.2
+    },
+    "wilder-lease": {
+     "text": "FOR LEASE",
+     "style": "box",
+     "fg": "#ffffff",
+     "bg": "#2d63a8",
+     "font": "sans",
+     "lit": 0.2
+    }
+   }
+  },
+  "powers": {
+   "use": "Offices",
+   "address": "16 West Main Street",
+   "built": "1869, raised several times to 1891",
+   "about": "Daniel Powers kept adding floors and a tower so it would stay the tallest building in Rochester. Nine-storey atrium inside.",
+   "tenants": [
+    {
+     "name": "Ashley Management",
+     "kind": "Owner and offices",
+     "where": "Ashley companies",
+     "status": "open"
+    },
+    {
+     "name": "Office tenants",
+     "kind": "Offices",
+     "where": "upper floors",
+     "status": "open"
+    },
+    {
+     "name": "Corner shop",
+     "kind": "Retail",
+     "where": "Main and State",
+     "status": "for lease"
+    }
+   ],
+   "checked": "2026-12-28",
+   "evidence": "The fronts follow photos from April 2024, when the corner shop was for lease. No current tenant list was found. Window counts at the far ends, the back and the roof are estimates.",
+   "sources": [
+    "https://www.ashleyco.com/powersbuilding",
+    "https://en.wikipedia.org/wiki/Powers_Building"
+   ],
+   "signs": {
+    "powers": {
+     "text": "POWERS BUILDING",
+     "style": "letters",
+     "fg": "#4a4336",
+     "bg": "",
+     "font": "serif",
+     "lit": 0.5
+    },
+    "powers-lease": {
+     "text": "CORNER SPACE|AVAILABLE",
+     "style": "box",
+     "fg": "#ffffff",
+     "bg": "#1d1d1f",
+     "font": "sans",
+     "lit": 0.2
+    }
+   }
+  },
+  "main17": {
+   "use": "Restaurant and offices",
+   "address": "17 East Main Street",
+   "built": "Not found; modern front",
+   "about": "An older five-storey building behind a modern cream-brick front.",
+   "tenants": [
+    {
+     "name": "Squatcho's",
+     "kind": "Restaurant",
+     "where": "ground floor",
+     "status": "open"
+    },
+    {
+     "name": "Upper floors",
+     "kind": "Use not found",
+     "status": "unknown"
+    }
+   ],
+   "checked": "2026-12-28",
+   "evidence": "Only the part beside the Wilder Building shows in the 2024 photo; the rest of the front is an estimate. The restaurant is from OpenStreetMap and Visit Rochester's guide. Its lettering is a plain stand-in.",
+   "sources": [
+    "https://squatchos585.com/"
+   ],
+   "signs": {
+    "squatchos": {
+     "text": "SQUATCHO'S",
+     "style": "letters",
+     "fg": "#3a2f24",
+     "bg": "",
+     "font": "sans",
+     "lit": 0.7
     }
    }
   }

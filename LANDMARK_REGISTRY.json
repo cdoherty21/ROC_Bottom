@@ -192,11 +192,13 @@
    "map_names": [
     "powers building"
    ],
-   "model": "painted look and tower",
+   "model": "photographic model (photoreal/powers)",
    "published_height_m": null,
-   "current_status": "Standing.",
-   "sources": [],
-   "next_step": "Landmark kit: windows, mansard levels and tower as geometry.",
+   "current_status": "Offices.",
+   "sources": [
+    "https://www.ashleyco.com/powersbuilding"
+   ],
+   "next_step": "Owner review.",
    "owner_reviewed": false
   },
   {
@@ -724,6 +726,40 @@
    ],
    "next_step": "Owner review.",
    "owner_reviewed": false
+  },
+  {
+   "id": "wilder-building",
+   "name": "Wilder Building",
+   "district": "downtown-core",
+   "map_names": [
+    "wilder building"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "osm_id": "osm-way-135715067",
+   "model": "photographic model (photoreal/wilder)",
+   "current_status": "Offices and shops, partly empty; conversion to mixed use planned.",
+   "sources": [
+    "https://13wham.com/news/local/reimagining-downtowns-four-corners-part-of-rochester-renaissance-development-powers-wilder-building"
+   ],
+   "next_step": "Owner review."
+  },
+  {
+   "id": "main-17",
+   "name": "17 East Main Street",
+   "district": "downtown-core",
+   "map_names": [
+    "17 east main street"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "osm_id": "osm-way-136719300",
+   "model": "photographic model (photoreal/main17)",
+   "current_status": "Squatcho's restaurant; upper floors not known.",
+   "sources": [
+    "https://squatchos585.com/"
+   ],
+   "next_step": "Owner review."
   }
  ]
 }

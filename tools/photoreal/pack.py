@@ -12,7 +12,7 @@ TINT = dict(concrete='a39d92', asphalt='6b6966', cornice='3f3c3d', frame='4d4237
             rbrick='9c564b', trim='7c3b36', teal='76b0b1', wood='74675a', wpaint='dcd9d2', slate='575a60', dkgreen='26352f', cream='c9b78f',
             cbrick='84524a', ybrick='a28a68', cobrick='96664f', crbrick='b3a184',
             pink='bba295', brown='6e4c3c', rpink='8c7770', marble='4c3a3c', marblew='dcdbd6',
-            pbrick='8a5b48', tbrick='7f6a58', mbrick='8f5547', mint='b4c8b6', blush='dcc3ba', salmon='c08d7e', panel='bcc0c3', gblock='a9b8b6', gravel='8d877d', obrick='95594a')
+            pbrick='8a5b48', tbrick='7f6a58', mbrick='8f5547', mint='b4c8b6', blush='dcc3ba', salmon='c08d7e', panel='bcc0c3', gblock='a9b8b6', gravel='8d877d', obrick='95594a', wbrick='995643', wtrim='824b3c', rstone='96796b', iron='948b7b', bstone='8f7d66', slates='626c74', shopgrey='777d78', tower='bfa97e', sbrick='a8927a', longbrick='c0ab84')
 
 def compile_():
     for n in ('sky', 'bake'):

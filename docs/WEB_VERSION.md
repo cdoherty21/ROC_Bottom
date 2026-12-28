@@ -57,6 +57,9 @@ A full build takes about 15 minutes on 2 cores. `web/car_core.js` is a copy of `
 | One East Avenue | `mainblock.py`, `one_east()` | Same photo set; LiDAR 45.7 m slab, 54.6 m service tower, 8.4 m hall. Ground floor, west side and hall windows estimated |
 | 245 East Main | `midtown.py`, `main245()` | Leasing photos (looked at only); OSM outline; LiDAR 16.5 m. Entrance, back and roof estimated. The newspaper left in August 2026, so its sign is not shown |
 | Seneca Building | `midtown.py`, `seneca()` | Same photos for the brick and windows; OSM outline; LiDAR 15.2 m and 20.2 m. Entrance, Elm Street side and window count estimated |
+| Wilder Building | `fourcorners.py`, `wilder()` | LeMay photos April 9, 2024 (looked at only): both street fronts read bay by bay; OSM outline; LiDAR 44.0 m. South and east walls, roof estimated |
+| 17 East Main | `fourcorners.py`, `main17()` | Only the strip next to Wilder shows in those photos; the rest of the front estimated. LiDAR 20.1 m: the higher tiers in the massing file are the Wilder Building's wall, so they are ignored |
+| Powers Building | `fourcorners.py`, `powers()` | LeMay photos April 9, 2024 (looked at only); OSM outline; LiDAR 38.4 m roof, 58.7 m tower. Number of windows on the far ends, back and roof estimated |
 
 **To add one:** write a function that fills a `Scene`, add it to `SITES` in `gamepack.py` (OSM id, corner, angle, ground height, solid outline), write what is in it in `places.json` (the build stops without it), run `python3 tools/photoreal/gamepack.py <name> quick`, look with `node tools/cloud.mjs shot`. Commit only the code: GitHub bakes it.
 
@@ -88,7 +91,7 @@ A full build takes about 15 minutes on 2 cores. `web/car_core.js` is a copy of `
 
 - **Shade:** the game's sky probe has no light bounced off sunlit pavement, so walls facing away from the sun get extra (`prBounce`). It fades at night.
 - **Surfaces** load when the first building needs them. `common` (neutral clay, tinted per building), `painted` and `flaked` brick share one set of joints.
-- Views: `harpers-corner`, `-main`, `-night`, `brick-close`, `midtown-corner`, `midtown-main`, `seneca-clinton`, `mercantile`, `main-200`, `hilton-155`, `east-ave-shops`, `clinton-corner`, `-front`, `-night`, `alliance-corner`, `alliance-door`, `national-corner`, `-front`, `-street`, `main-night`.
+- Views: `powers-corner`, `-main`, `-close`, `-dormers`, `-night`, `wilder-corner`, `-main`, `-exchange`, `harpers-corner`, `-main`, `-night`, `brick-close`, `midtown-corner`, `midtown-main`, `seneca-clinton`, `mercantile`, `main-200`, `hilton-155`, `east-ave-shops`, `clinton-corner`, `-front`, `-night`, `alliance-corner`, `alliance-door`, `national-corner`, `-front`, `-street`, `main-night`.
 
 The walk-around preview in `web/` still shows the first Sibley, before the LiDAR corrections.
 
