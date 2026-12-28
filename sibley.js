@@ -4,7 +4,7 @@ export function mercantileDoor() {
   const angle=Math.atan2(530.48-507.279,-734.126+826.967);
   const nx=Math.sin(angle), ny=-Math.cos(angle);
   return {px:-826.967-11.05*ny,py:507.279+11.05*nx,nx,ny,
-    s:{id:'sibley',width:32,depth:40,parts:[]}};
+    s:{id:'sibley',width:40,depth:45.3,parts:[]}};
 }
 
 export function furnishSibley(T,scene,s,street=false,low=false) {
@@ -43,7 +43,8 @@ export function furnishSibley(T,scene,s,street=false,low=false) {
   for(const side of [-1,1]) {
     const x=16+side*12;
     B(16+side*16,13,3,.3,26,6,cream);
-    B(x,33,6,8,14,12,cream);solid(x,33,8,14);
+    if(side<0){B(x,33,6,8,14,12,cream);solid(x,33,8,14);}
+    else B(x,33,8.6,8,14,6.8,cream);
     B(16+side*10.95,20,5.7,10.18,40,.5,cream);
     for(let j=0;j<4;j++) {
       const a=16+side*6.1,h=6+j*3.4;
@@ -64,7 +65,7 @@ export function furnishSibley(T,scene,s,street=false,low=false) {
     }
   }
   B(16,8,5.7,12,16,.5,cream);B(16,16,12.5,12,.25,14.1,0x596b6f);
-  B(16,40,9.8,16,.25,19.6,cream);B(16,28,19.6,12,24,.18,0xfffcf1,0,true);
+  B(16,40,12,16,.25,15.2,cream);B(16,28,19.6,12,24,.18,0xfffcf1,0,true);
   for(let j=16;j<=40;j+=2) B(16,j,19.4,12,.1,.25,black);
   for(let j=10;j<=22;j+=2) B(j,28,19.4,.1,24,.25,black);
   // The baked entrance runs from the sidewalk to the inner sliding doors.
@@ -77,10 +78,11 @@ export function furnishSibley(T,scene,s,street=false,low=false) {
     const leaf=new T.Group();scene.add(leaf);doors.push({leaf,side});
     const glass=new T.Mesh(box,new T.MeshBasicMaterial({color:0x87b3b5,transparent:true,opacity:.16,depthWrite:false}));
     glass.scale.set(1.2,2.42,.022);leaf.add(glass);
-    for(const [x,y,w,h] of [[-.57,0,.06,2.42],[.57,0,.06,2.42],[0,1.17,1.2,.08],[0,-1.1,1.2,.2],[0,-.16,1.2,.09]]) {
-      const rail=new T.Mesh(box,new T.MeshBasicMaterial({color:0x594737}));
-      rail.position.set(x,y,0);rail.scale.set(w,h,.08);leaf.add(rail);
-    }
+    const rails=new T.InstancedMesh(box,new T.MeshBasicMaterial({color:0x594737}),5);
+    [[-.57,0,.06,2.42],[.57,0,.06,2.42],[0,1.17,1.2,.08],[0,-1.1,1.2,.2],[0,-.16,1.2,.09]].forEach(([x,y,w,h],i)=>{
+      rails.setMatrixAt(i,new T.Matrix4().makeScale(w,h,.08).setPosition(x,y,0));
+    });
+    leaf.add(rails);
     leaf.position.set(10+side*.6,1.21,.06);
   }
   B(10,0,3.96,4.3,.24,3.12,0x393531);
@@ -97,9 +99,130 @@ export function furnishSibley(T,scene,s,street=false,low=false) {
     B(8.6+i*.4,.2+j*.4,.009,.282,.282,.012,(i+j)%2?0x3e4142:0x232627,Math.PI/4);
   sign(10,5.55,4.43,6.2,'T H E    M E R C A N T I L E');
   for(const x of [7.3,12.7])B(x,5.55,4.99,.025,.025,.5,black);
-  sign(16,39.8,3.2,6,'S I B L E Y   S Q U A R E');
-  for(const x of [12,14,16,18,20]) {
-    B(x,39.74,1.25,1.85,.1,2.5,0x304949);B(x,39.65,1.22,.07,.1,2.44,brass);
+  // Cross-hall north of the clock and the parallel business entrance passage.
+  // In hall coordinates the west facade is x=-1.05 and Main is y=-4.2.
+  const bronze=0x775233, stone=0xd1bda0, ink=0x19363b, milk=0xfff2d0;
+  function wall(x,y,w,d,colour=cream) {
+    B(x,y,2.29,w,d,4.58,colour);
+    B(x,y,.13,w+.03,d+.03,.26,bronze);
+    B(x,y,3.64,w+.06,d+.06,.08,brass);
+    solid(x,y,w,d);
+  }
+  function passage(x,y,w,d){
+    B(x,y,-.055,w,d,.11,0xe3dacf);
+    B(x,y,4.52,w,d,.22,cream);
+  }
+  passage(19.475,42.65,41.05,5.3);
+  passage(36,18.65,8,42.7);
+  passage(34.6,-3.45,4.3,1.5);
+  // Continuous stone wainscot and bronze reveals along the business arcade.
+  wall(39.9,21.3,.18,48,stone);
+  wall(32,-1.35,.18,2.7);
+  wall(32,32.95,.18,14.1);
+  wall(19.5,45.2,41,.18,stone);
+  wall(38.36,-2.7,3.28,.16);
+  wall(32.23,-2.7,.46,.16);
+  wall(-.71,44.62,.65,1.32);
+  wall(-.71,40.06,.65,.24);
+  wall(3.5,40,9,.2);
+  wall(29.2,40,5.6,.2);
+  // The opening to the art space faces the cross-hall.
+  B(28,33,4.56,8,14,.18,cream);
+  wall(24,33,.18,14);
+  wall(28,26,8,.18);
+  B(28,33,.014,7.8,13.8,.022,0xbc976f);
+  for(let i=0;i<15;i++)B(24.5+i*.5,33,.026,.012,13.8,.004,walnut);
+  sign(26.5,40.14,3.1,4.6,'CITY ART SPACE',Math.PI);
+  sign(16,40.2,3.35,7,'THE MERCANTILE',Math.PI);
+  sign(16,39.78,3.35,7,'←  CLINTON     •     LOBBY  →');
+  for(const x of [12.8,19.2])B(x,40,3.93,.03,.03,.64,bronze);
+  // Original geometric prints on lit gallery walls, plus a centre bench.
+  const colours=[0x124853,0xce6c40,0xe2b769,0x3f5871,0x782f3c];
+  for(let i=0;i<4;i++){
+    const y=28+i*3.16;
+    for(const side of [-1,1]){
+      const x=28+side*3.81;
+      B(x,y,1.85,.10,2.12,2.44,black);
+      B(x-side*.055,y,1.85,.035,2.02,2.34,0xfdf5e8);
+      for(let j=0;j<6;j++) {
+        const h=.42+((j*17+i*23+side*5+10)%13)/9;
+        B(x-side*.086,y-.7+j*.28,1+h/2,.035,.275,h,colours[(i+j+side+5)%5]);
+      }
+      B(x-side*.15,y,3.24,.28,1.7,.07,milk,0,true);
+    }
+    B(28,y,4.41,6,.08,.12,black);
+    for(const x of [25,31])C(x,y,4.28,.22,.22,.22,milk,0,true);
+  }
+  B(28,33,.52,1,4,.15,walnut);solid(28,33,1,4);
+  for(const y of [31.4,34.6])B(28,y,.24,.76,.19,.48,bronze);
+  // Framed storefronts and light strips keep each end of the passage legible.
+  for(const x of [32.8,38.9]){
+    B(x,18.7,.007,.045,42.6,.014,brass);
+    B(x,18.7,4.38,.13,42.6,.045,milk,0,true);
+  }
+  for(const y of [40.55,44.63]) {
+    B(19.5,y,.008,40.9,.036,.016,brass);
+    B(19.5,y,4.38,40.9,.11,.05,milk,0,true);
+  }
+  for(let i=0;i<9;i++){
+    const y=.65+i*4.42;
+    // Stone piers, bronze sconces and a fluted timber dado opposite the benches.
+    B(32.18,y,2.2,.16,.47,4.4,stone);
+    B(32.27,y,2.38,.08,.24,1.14,bronze);
+    C(32.37,y,2.38,.14,.14,.83,milk,0,true);
+    B(32.18,y+2.2,.61,.08,4,.94,walnut);
+    B(32.23,y+2.2,1.09,.14,4,.045,brass);
+    for(let j=0;j<16;j++)B(32.23,y+.33+j*.25,.61,.04,.024,.94,bronze);
+    B(39.74,y,1.92,.12,3.95,3.28,ink);
+    for(const j of [-1.9,0,1.9]) B(39.63,y+j,1.94,.15,.065,3.32,bronze);
+    B(39.64,y,2.78,.1,3.95,.07,brass);
+    for(const x of [33.5,37.6]) C(x,y,4.34,.31,.31,.1,milk,0,true);
+    B(36,y,4.27,7.85,.13,.24,walnut);
+    if(i%2===0){
+      B(38.9,y,.49,.8,2.7,.14,walnut);solid(38.9,y,.8,2.7);
+      for(const j of [-1,1]) B(38.9,y+j,.23,.65,.14,.46,black);
+    }
+  }
+  for(const x of [3,7,11,15,19,23,27,31,35,39]){
+    B(x,42.65,4.33,.08,5.2,.16,bronze);
+    C(x,42.65,4.18,.46,.46,.13,milk,0,true);
+    B(x,45,2,.28,.25,4,cream);
+  }
+  // Business lobby, directory and closed lift bank. No unbuilt floors selectable.
+  for(const x of [33.2,36.6]){
+    B(x,44.96,1.4,2.54,.2,2.8,bronze);
+    for(const side of [-1,1]) B(x+side*.51,44.82,1.24,1,.11,2.48,0x94867a);
+    B(x,44.78,2.65,.53,.07,.17,black);
+    B(x,44.73,2.65,.06,.04,.12,milk,0,true);
+  }
+  sign(35,44.76,3.35,6.7,'SIBLEY   /   BUSINESS LOBBY');
+  sign(34.6,2,3.18,4.3,'260   EAST MAIN',Math.PI);
+  sign(35,37.6,3.18,5.5,'←  ATRIUM     •     LOBBY');
+  sign(5,42.4,3.18,4,'N  CLINTON   AVE',Math.PI/2);
+  sign(4,40.2,3.18,5,'THE COMMISSARY',Math.PI);
+  for(const [x,y] of [[34.6,2],[35,37.6],[5,42.4]])B(x,y,4,.04,.04,.84,bronze);
+  panel(32.24,29.38,1.94,3.15,2.28,Math.PI/2,(g,w,h)=>{
+    g.fillStyle='#112f31';g.fillRect(0,0,w,h);
+    g.fillStyle='#e4bb82';g.font='48px Georgia';g.fillText('S I B L E Y    S Q U A R E',58,103);
+    g.font='26px sans-serif';g.fillText('01    /    GROUND FLOOR',60,173);
+    g.fillStyle='#fff4e1';g.font='43px sans-serif';
+    ['Business Lobby','City Art Space','Clock Atrium','The Mercantile','N Clinton Avenue','East Main Street'].forEach((name,i)=>{
+      g.fillText(name,62,275+i*76);g.fillText(i===5?'←':'→',882,275+i*76);
+    });
+  });
+  // Doors are instanced from a common pair, each with its own proximity trigger.
+  const extra=[];
+  for(const [x,y,angle,label] of [[34.6,-2.7,0,'EAST MAIN'],[-.62,42.075,-Math.PI/2,'N CLINTON']]){
+    const frame=new T.Group();frame.name=label;frame.position.set(x,0,-y);frame.rotation.y=angle;scene.add(frame);
+    for(const {leaf,side} of doors){
+      const copy=leaf.clone();copy.position.set(side*.6,1.21,0);frame.add(copy);
+      extra.push({leaf:copy,side,x,y});
+      const off=side*1.63;
+      B(x+off*Math.cos(angle),y+off*Math.sin(angle),1.23,.86,.16,2.46,ink,angle);
+    }
+    B(x,y,3.38,4.18,.19,1.91,bronze,angle);
+    sign(x-Math.sin(angle)*.13,y+Math.cos(angle)*.13,2.92,3.7,'EXIT   /   '+label,angle+Math.PI);
+    sign(x+Math.sin(angle)*.14,y-Math.cos(angle)*.14,2.9,3.7,angle?'SIBLEY SQUARE':'BUSINESS LOBBY',angle);
   }
   // Walnut worktops and teal fluted counter fronts.
   for(const side of [-1,1]) for(const y of [7,19]) {
@@ -235,9 +358,9 @@ export function furnishSibley(T,scene,s,street=false,low=false) {
   // punctual lights to the city's forward renderer. UVs are in metres.
   // Bake contact shadows from the same furniture transforms as the meshes.
   // All chairs, legs and counter plinths share this 640 x 900 single channel map.
-  const W=640,H=900,occlusion=new Uint8Array(W*H).fill(255);
+  const W=840,H=1020,occlusion=new Uint8Array(W*H).fill(255);
   function shade(x,y,w,d,r,strength) {
-    const cx=x*20,cy=(y+5)*20,sx=w*10,sy=d*10,k=r*20;
+    const cx=(x+1.5)*20,cy=(y+5)*20,sx=w*10,sy=d*10,k=r*20;
     const x1=Math.max(0,Math.floor(cx-sx-k)),x2=Math.min(W,Math.ceil(cx+sx+k));
     const y1=Math.max(0,Math.floor(cy-sy-k)),y2=Math.min(H,Math.ceil(cy+sy+k));
     for(let j=y1;j<y2;j++)for(let i=x1;i<x2;i++){
@@ -274,8 +397,16 @@ export function furnishSibley(T,scene,s,street=false,low=false) {
         vec3 p=roomP;
         vec2 offset=p.xz-vec2(16.,-27.);
         float light=.67+max(0.,1.-dot(offset,offset)*.004)*.55;
-        float contactLight=texture2D(contact,vec2(p.x/32.,(5.-p.z)/45.)).r;
+        float contactLight=texture2D(contact,vec2((p.x+1.5)/42.,(5.-p.z)/51.)).r;
         vec3 n=normalize(roomN);
+        // Soft pools from the passage fixtures, no dynamic point lights.
+        if(p.x>32. || p.z< -40.){
+          vec2 delta=p.x>32. && p.z> -40.
+            ? vec2(min(abs(p.x-33.5),abs(p.x-37.6)),mod(-p.z+1.56,4.42)-2.21)
+            : vec2(mod(p.x-1.,4.)-2.,p.z+42.65);
+          light+=.66/(1.+dot(delta,delta)*.68);
+        }
+        light*=.78+.22*smoothstep(0.,1.15,p.y)+.22*max(n.y,0.);
         diffuseColor.rgb*=vec3(1.,.91,.79)*light*(.73+.32*n.y+.13*n.x-.09*n.z)
           *mix(.37+.63*contactLight,1.,smoothstep(.035,.62,p.y));
         if(abs(p.y)<.001 && n.y>.9){
@@ -321,7 +452,7 @@ export function furnishSibley(T,scene,s,street=false,low=false) {
       }
       diffuseColor.rgb=albedo*(.89+relief)*bounce*side*edge+
         highlight*(.018+.16*pow(1.-abs(dot(n,v)),3.)+(wood?.19:0.));
-      float occ=texture2D(contact,vec2(p.x/32.,(5.-p.z)/45.)).r;
+      float occ=texture2D(contact,vec2((p.x+1.5)/42.,(5.-p.z)/51.)).r;
       diffuseColor.rgb*=mix(.37+.63*occ,1.,smoothstep(.035,.62,p.y));
     `);
   };
@@ -331,7 +462,11 @@ export function furnishSibley(T,scene,s,street=false,low=false) {
   }
   const clock=new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'numeric',hourCycle:'h23',timeZone:'America/New_York'});
   let minute=-1;
-  return (distance=Infinity)=>{
+  return (distance=Infinity,u=0,v=0,a=0,b=0)=>{
+    for(const {leaf,side,x,y} of extra) {
+      const near=Math.min(Math.hypot(u-x,v-y),Math.hypot(a-x,b-y));
+      leaf.position.x=side*(.6+1.22*Math.max(0,Math.min(1,(3.65-near)/1.65)));
+    }
     const open=street?Math.max(0,Math.min(1,(3.65-distance)/1.65)):0;
     for(const {leaf,side} of doors)leaf.position.x=10+side*(.6+open*1.22);
     const now=Math.floor(Date.now()/60000);
@@ -353,36 +488,55 @@ export function mountSibley(T,world,low=false) {
   world.add(hall);
   const update=furnishSibley(T,hall,s,true,low);
   const local=(x,y)=>[10-(x-d.px)*d.ny+(y-d.py)*d.nx,-4.2-(x-d.px)*d.nx-(y-d.py)*d.ny];
+  // Local rectangles meet at open thresholds. Return null outside the public
+  // rooms so the normal street and building colliders keep their authority.
+  function area(u,v){
+    return (u>=0&&u<=32&&v>=0&&v<=40) ||
+      (u>=32&&u<=40&&v>=-2.7&&v<=40) ||
+      (u>=-1.05&&u<=40&&v>=40&&v<=45.3) ||
+      (v>=-4.2&&v<=0&&Math.abs(u-10)<2.15) ||
+      (v>=-4.2&&v<=-2.7&&Math.abs(u-34.6)<2.15);
+  }
   function hit(x,y) {
     const [u,v]=local(x,y);
-    if(v< -4.65||v>40.4||u<-.4||u>32.4)return null;
-    if(v<.4) {
+    if(v< -4.65||v>45.7||u< -2.8||u>40.4)return null;
+    // The simplified collision footprint slopes past the vertical Clinton facade.
+    if(u<-.15 && Math.abs(v-42.075)<1.92) return Math.abs(v-42.075)>.83;
+    if(v<.4 && u<32){
       if(Math.abs(u-10)>1.76)return v< -4.2?null:true;
       return v>-.46 && Math.abs(u-10)>.86;
     }
-    return u<.52||u>31.48||v>39.32||s.parts.some(([,a,b,c,e])=>u>a-.36&&u<c+.36&&v>b-.36&&v<e+.36);
+    if(v< -2.24 && u>=32){
+      if(Math.abs(u-34.6)>1.76)return v< -4.2?null:true;
+      return v> -3.16 && Math.abs(u-34.6)>.86;
+    }
+    if(!area(u,v))return null;
+    if(u<.52&&v<40.4 || u<-.17 || v>44.3 || u>39.32)return true;
+    if(u<32.5&&u>31.48&&v<40.38)return true;
+    if(v>39.5&&v<40.5&&u>23.5&&u<24.44)return true;
+    return s.parts.some(([,a,b,c,e])=>u>a-.36&&u<c+.36&&v>b-.36&&v<e+.36);
   }
-  const mouth=new T.Vector3(d.px,13.65,-d.py);
-  const opening=new T.Sphere(mouth,3.5), clip=new T.Matrix4(), frustum=new T.Frustum();
+  const mouths=[[10,-4.2],[34.6,-4.2],[-1.05,42.075]].map(([u,v])=>{
+    const center=new T.Vector3(u,1.65,-v);
+    return new T.Sphere(hall.localToWorld(center),3.5);
+  });
+  const clip=new T.Matrix4(), frustum=new T.Frustum();
   function visible(camera,a,b) {
-    // An eye in or immediately beside the arcade can always see the room.
-    if(b>=-5.5 && b<=41 && a>=-1 && a<=33 && camera.position.y<32)return true;
-    if(b>0 || camera.position.distanceToSquared(mouth)>115*115)return false;
-    // The mouth bounds include the marquee lamps at the outer edge.
+    if(b>=-5.5 && b<=46 && a>=-2 && a<=41 && camera.position.y<32)return true;
+    if(!mouths.some(m=>camera.position.distanceToSquared(m.center)<115*115))return false;
     camera.updateMatrixWorld();
-    clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
-    return frustum.setFromProjectionMatrix(clip).intersectsSphere(opening);
+    frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    return mouths.some(m=>frustum.intersectsSphere(m));
   }
   return {hit,local,floor(x,y) {
-    const [u,v]=local(x,y);
-    return v>=-4.2&&v<=40&&u>=0&&u<=32&&(v>=0||Math.abs(u-10)<2.15);
+    return area(...local(x,y));
   },tick(camera,me) {
     const [u,v]=local(me.x,me.y);
     const [a,b]=local(camera.position.x,-camera.position.z);
     hall.visible=visible(camera,a,b);
     if(hall.visible) {
 
-      update(Math.min(Math.hypot(u-10,v),Math.hypot(a-10,b)));
+      update(Math.min(Math.hypot(u-10,v),Math.hypot(a-10,b)),u,v,a,b);
     }
   }};
 }

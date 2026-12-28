@@ -109,15 +109,19 @@ const url = (e, f) => `${BASE}${e.key}/${f}?v=${e.meta.v}`;
 
 // ---- geometry: every quad in the city uses the same index list
 let quads = null; const indexFor = n => { if (!quads || quads.count < n*6) { const N = Math.max(n, 16384, quads ? quads.count/3 : 0) | 0, a = new Uint32Array(N*6); for (let i = 0; i < N; i++) { const k = i*4, o = i*6; a[o] = k; a[o+1] = k+1; a[o+2] = k+2; a[o+3] = k; a[o+4] = k+2; a[o+5] = k+3; } quads = new THREE.BufferAttribute(a, 1); } return quads; };
-// Remove only the baked door leaves and the low rail across the Mercantile bay.
+// Open the Mercantile, business lobby and Clinton arcade in both exterior meshes.
 // Each source quad has four private vertices. Collapse before upload so the shared
 // index, UV/lighting atlas and both levels of detail stay in sync.
 function openMercantile(p) {
   for(let i=0;i<p.length;i+=12) {
     const mid=k=>(p[i+k]+p[i+k+3]+p[i+k+6]+p[i+k+9])*.25;
     const x=mid(0),h=mid(1),z=mid(2);
-    if(x<8.89||x>13.21||h>3.61)continue;
-    if((z< -4 && z> -4.21) || (z< -.30 && z> -.40 && h<1.04))
+    if(h>3.61||h<0)continue;
+    const business=x>33.48&&x<37.82&&z< -1.26&&z> -1.51;
+    const clinton=z< -44.31&&z> -48.24&&x>.08&&x<.45;
+    const mercantile=x>=8.89&&x<=13.21&&
+      ((z< -4 && z> -4.21) || (z< -.30 && z> -.40 && h<1.04));
+    if(business||clinton||mercantile)
       for(let j=3;j<12;j++)p[i+j]=p[i+j%3];
   }
 }

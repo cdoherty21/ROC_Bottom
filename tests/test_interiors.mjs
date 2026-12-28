@@ -52,7 +52,7 @@ for(let i=.01;i<=15;i+=.05){
 assert.equal(building.hit(...at(1.65,4.2)),true);
 assert.equal(building.hit(...at(3,2)),true);
 assert.equal(building.hit(...at(0,-8)),null);
-assert.equal(building.hit(...at(0,45)),null);
+assert.equal(building.hit(...at(0,51)),null);
 const group=street.children[0], cam=new T.PerspectiveCamera();
 const leaf=group.children.find(o=>o.isGroup && o.children.some(m=>m.material?.transparent));
 for(const [depth,open] of [[-2,false],[4,true],[9,false],[4,true],[-2,false]]){
@@ -81,3 +81,31 @@ assert.equal(liteScene.children[0].visible,true);
 cam.rotateY(Math.PI);
 lite.tick(cam,{x:cx,y:cy});
 assert.equal(liteScene.children[0].visible,false);
+
+// Sample whole public routes, including the three thresholds and gallery turn.
+const roomPoint=(x,y)=>at(x-10,y+4.2);
+for(const model of [building,lite]){
+  for(const route of [
+    [[10,-4.1],[10,2],[16,2],[16,42.075],[34.6,42.075],[34.6,-4.1]],
+    [[-1,42.075],[16,42.075]],
+    [[25.25,42.075],[25.25,28]]
+  ])for(let i=1;i<route.length;i++){
+    const [x,y]=route[i-1], [dx,dy]=route[i].map((v,k)=>v-route[i-1][k]);
+    const steps=Math.ceil(Math.hypot(dx,dy)*10);
+    for(let j=0;j<=steps;j++){
+      const p=roomPoint(x+dx*j/steps,y+dy*j/steps);
+      assert.equal(model.hit(...p),false,'blocked at '+model.local(...p));
+      assert.equal(model.floor(...p),true);
+    }
+  }
+  for(const p of [[16,.3],[32,19],[28,33],[35,44.8],[-.6,43.5]])
+    assert.equal(model.hit(...roomPoint(...p)),true);
+}
+const frames=['EAST MAIN','N CLINTON'].map(name=>group.getObjectByName(name));
+for(const [i,frame] of frames.entries()){
+  const [x,y]=roomPoint(frame.position.x,-frame.position.z);
+  cam.position.set(x,13.6,-y);building.tick(cam,{x,y});
+  assert.ok(frame.children.every(o=>Math.abs(o.position.x)>1.5));
+  assert.ok(frames[1-i].children.every(o=>Math.abs(o.position.x)<1));
+  assert.ok(Math.abs(leaf.position.x-10)<1);
+}
