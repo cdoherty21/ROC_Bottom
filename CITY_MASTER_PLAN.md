@@ -1,5 +1,7 @@
 # City master plan
 
+Keep researched interiors separate from exterior bakes. Track the evidence and door alignment in [interior progress](docs/INTERIOR_PROGRESS.md).
+
 Owner goal (December 23, 2026): drive and walk anywhere in Rochester and know where you are without a map. Then all of Monroe County.
 
 Light, haze and water shading: `docs/LIGHT_AND_AIR.md`.

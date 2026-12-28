@@ -1,5 +1,7 @@
 # Next session: start here
 
+Sibley interior pass 1 uses the Mercantile sign at MAIN_BAYS[1]. Check the street entrance after any exterior change. See [interior progress](docs/INTERIOR_PROGRESS.md).
+
 **December 28, 2026:** new visual work happens in the browser game. Read [docs/WEB_VERSION.md](docs/WEB_VERSION.md): how buildings stream, how to add one, and the rule that every building gets a researched purpose and real signs. Run `node tools/cloud.mjs map` and `node tools/cloud.mjs buildings` first.
 
 Done: Sibley, Granite, Harper's Corner, Alliance, National Company, 155 East Main, the block from Stone to Clinton, One East Avenue, 245 East Main, Seneca Building, Wilder, 17 East Main, Powers, First Federal Plaza, Crossroads, Executive Building, Reynolds Arcade, Times Square Building, Talman, Union Trust, Telesca Center. Next: Rochester Savings Bank / Monroe Building (West Main and Fitzhugh), County Office Building, Old City Hall; then the glass Gateway building at 150-168 East Main (becoming apartments) and The Metropolitan. Still open: speed on the owner's own phone, Mizaj Cafe's real sign, which Sibley bay each bank uses.

@@ -21,3 +21,20 @@ const side=entrance(suite,b,inside,(x,y)=>x>10 && y===5);
 assert.deepEqual([side.px,side.py],[10,5]);
 assert.equal(entrance(suite,b,inside,()=>true).py,0);
 assert.equal(entrance(suite,{rings:[...b.rings,...b.rings]},inside,()=>true),null);
+
+// Use the actual scene builder to test the clear central route and collision layout.
+import * as T from '../vendor/three.module.min.js';
+import {mercantileDoor,furnishSibley} from '../sibley.js';
+const portal=mercantileDoor();
+assert.ok(Math.abs(portal.px+816.25)<.02 && Math.abs(portal.py-509.96)<.02);
+assert.ok(portal.ny<-.95);
+const ctx=new Proxy({}, {get:()=>()=>{}});
+globalThis.document={createElement:()=>({getContext:()=>ctx})};
+const hall=new T.Scene();
+const update=furnishSibley(T,hall,portal.s);
+update();
+delete globalThis.document;
+for(let y=1;y<39;y+=.1) assert.ok(canWalk(portal.s,16,y));
+for(const [x,y] of [[4,7],[12.9,5],[10.3,19],[5,32],[28,19]])
+  assert.equal(canWalk(portal.s,x,y),false);
+assert.ok(hall.children.some(m=>m.isInstancedMesh));

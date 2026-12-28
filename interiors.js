@@ -1,3 +1,4 @@
+import {mercantileDoor,furnishSibley} from './sibley.js';
 // Local county suites. Match the intended lobby to a loaded exterior, never a parked car.
 // The fitted rectangle has no surveyed street side. Prefer the original
 // lobby, then try the other sides when it faces a blockage or setback.
@@ -47,7 +48,7 @@ export function canWalk(s,x,y) {
 
 export function interiors(T, world, renderer, canvas, inside, clear, ground, reset, prepare = () => {}) {
   let suites=[], active=null, door=null, last=-Infinity, x,y,yaw,pitch;
-  fetch('/api/interiors').then(r=>r.ok?r.json():[]).then(rows=>{suites=rows;}).catch(()=>{});
+  if (inside) fetch('/api/interiors').then(r=>r.ok?r.json():[]).then(rows=>{suites=rows;}).catch(()=>{});
   const held=new Set(), camera=new T.PerspectiveCamera(74,1,.04,300);
   const cube=new T.BoxGeometry(), materials=new Map();
   const colors={floor:0xb39a7b,wall:0xe4decd,desk:0x965d37,leg:0x423932,seat:0x236463,
@@ -70,7 +71,35 @@ export function interiors(T, world, renderer, canvas, inside, clear, ground, res
   hint.style.cssText='position:fixed;bottom:14%;left:50%;transform:translateX(-50%);background:#10282eee;color:white;padding:9px 16px;border-radius:6px;z-index:99999;font:15px system-ui;pointer-events:none';
   hint.hidden=true;
   document.body.append(hint);
+  const merc=mercantileDoor();
+  let hall;
+  const touch=matchMedia('(pointer:coarse)').matches || new URLSearchParams(location.search).has('touch');
+  hint.style.pointerEvents='auto';
+  hint.style.cursor='pointer';
+  hint.onclick=()=>dispatchEvent(new KeyboardEvent('keydown',{key:active?'Escape':'j'}));
+  let drag=null;
+  canvas.addEventListener('pointerdown',e=>{
+    if(active && e.pointerType!=='mouse' && e.clientX>=innerWidth*.45)
+      drag={id:e.pointerId,x:e.clientX,y:e.clientY};
+  });
+  canvas.addEventListener('pointermove',e=>{
+    if(!active || drag?.id!==e.pointerId)return;
+    yaw+=(e.clientX-drag.x)*.005;
+    pitch=Math.max(-1.3,Math.min(1.3,pitch-(e.clientY-drag.y)*.005));
+    drag.x=e.clientX;drag.y=e.clientY;
+  });
+  for(const k of ['pointerup','pointercancel']) canvas.addEventListener(k,e=>{if(drag?.id===e.pointerId)drag=null;});
   function enter() {
+    canvas.dataset.interior='1';
+    if(door===merc) {
+      if(!hall) {
+        const room=new T.Scene();
+        hall={room,s:merc.s,update:furnishSibley(T,room,merc.s)};
+      }
+      x=16;y=1.35;yaw=0;pitch=.14;
+      reset();active={...hall,layer:canvas.style.zIndex};canvas.style.zIndex='99998';
+      return;
+    }
     const s=door.s, room=new T.Scene();
     room.background=new T.Color(0xefe9da);
     // Use the ceiling fixture locations. Keep the light count bounded in deep suites.
@@ -117,7 +146,7 @@ export function interiors(T, world, renderer, canvas, inside, clear, ground, res
     if (e.repeat) return;
     if (!active) enter();
     else if (k==='escape'||(k==='j'&&atExit())) {
-      canvas.style.zIndex=active.layer; active=null; held.clear(); reset(); hint.hidden=true; last=-Infinity;
+      delete canvas.dataset.interior; canvas.style.zIndex=active.layer; active=null; drag=null; held.clear(); reset(); hint.hidden=true; last=-Infinity;
     } else held.add(k);
   },true);
   addEventListener('keyup',e=>held.delete(e.key.toLowerCase()));
@@ -130,7 +159,7 @@ export function interiors(T, world, renderer, canvas, inside, clear, ground, res
   },true);
   return {
     street(now,me,chunks,enabled) {
-      if (!suites.length) return;
+
       if (now-last>350) {
         last=now; door=null;
         let nearest=35;
@@ -145,16 +174,18 @@ export function interiors(T, world, renderer, canvas, inside, clear, ground, res
             if (dist<nearest) {door=p; nearest=dist;}
           }
         }
-        marker.visible=!!door;
+        const distance=Math.hypot(me.x-merc.px,me.y-merc.py);
+        if(distance<4) door=merc;
+        marker.visible=!!door && door!==merc;
         if (door) {
           const {px,py,nx,ny}=door;
           marker.position.set(px+.1*nx,ground(px+nx,py+ny),-py-.1*ny);
           marker.rotation.y=Math.atan2(nx,-ny);
         }
       }
-      hint.hidden=!enabled||!door||Math.hypot(me.x-door.px,me.y-door.py)>2.4||
+      hint.hidden=!enabled||!door||Math.hypot(me.x-door.px,me.y-door.py)>(door===merc?3.6:2.4)||
         (me.x-door.px)*door.nx+(me.y-door.py)*door.ny<0||Math.abs(me.z-marker.position.y)>1.5;
-      if (!hint.hidden) hint.textContent='J  ·  Enter building';
+      if (!hint.hidden) hint.textContent=(touch?'Tap':'J')+'  ·  Enter '+(door===merc?'The Mercantile':'building');
     },
     draw(dt) {
       if (!active) return false;
@@ -172,9 +203,10 @@ export function interiors(T, world, renderer, canvas, inside, clear, ground, res
       camera.updateProjectionMatrix();
       camera.position.set(x,1.62,-y);
       camera.rotation.set(pitch,-yaw,0,'YXZ');
+      active.update?.();
       renderer.render(active.room,camera);
       hint.hidden=false;
-      hint.textContent=atExit()?'J  ·  Return outside':'WASD  ·  Move     ← →  ·  Turn     Esc  ·  Return outside';
+      hint.textContent=touch?'Tap to return outside':atExit()?'J  ·  Return outside':'WASD  ·  Move     ← →  ·  Turn     Esc  ·  Return outside';
       return true;
     }
   };
