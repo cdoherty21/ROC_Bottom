@@ -58,13 +58,14 @@
    "map_names": [
     "times square building"
    ],
-   "model": "painted look and crown",
+   "model": "photographic model (photoreal/timessq)",
    "published_height_m": 79,
-   "current_status": "Standing; opened 1930. Apartment conversion proposed (December 2024); outcome not checked.",
+   "current_status": "Mostly empty offices; 90 apartments planned.",
    "sources": [
+    "https://rbj.net/2025/05/22/restore-ny-finger-lakes-renovation-grants/",
     "https://www.wxxinews.org/local-news/2024-12-03/iconic-times-square-building-could-be-converted-to-apartments"
    ],
-   "next_step": "Landmark kit zone 2.",
+   "next_step": "Owner review.",
    "owner_reviewed": false
   },
   {
@@ -793,6 +794,23 @@
    "osm_id": "osm-relation-1538287",
    "model": "photographic model (photoreal/executive)",
    "current_status": "Offices; Monroe County Public Defender; space for lease.",
+   "next_step": "Owner review."
+  },
+  {
+   "id": "reynolds-arcade",
+   "name": "Reynolds Arcade",
+   "district": "downtown-core",
+   "map_names": [
+    "reynolds arcade"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://en.wikipedia.org/wiki/Reynolds_Arcade"
+   ],
+   "osm_id": "osm-way-108360412",
+   "model": "photographic model (photoreal/reynolds)",
+   "current_status": "Offices and arcade shops; Galleria Pizza.",
    "next_step": "Owner review."
   }
  ]

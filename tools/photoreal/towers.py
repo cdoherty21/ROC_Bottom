@@ -144,6 +144,8 @@ def crossroads(s):
         for p, q in ((a, b), (b, c), (d, a)): w = edge(s, p, q, x0*3); w.face(0, math.dist(p, q), 0, H, 0, g, dens=.1)
         s.quad([(*p, H) for p in (a, b, c, d)], 'roof', dens=.4); Wall(s, (x0, y0, 0), (1, 0, 0)).box(-.03, x1-x0+.03, H-.02, H+.12, -.3, .05, 'dark', 'flrtb', **K)
     for x0, x1, y in ((E[0], CFINS[0][0], cut), (CFINS[0][2], CFINS[1][0], 3.2)): Wall(s, (x0, y, 0), (1, 0, 0), 9).face(0, x1-x0, 0, H, 0, g, dens=.2); s.quad([(x0, y, H), (x1, y, H), (x1, 9., H), (x0, 9., H)], 'roof', dens=.4)      # back of the slots beside the fins
+    q = Wall(s, (CFINS[0][2], 0, 0), (1, 0, 0)); gw = CFINS[1][0]-CFINS[0][2]                          # fire balconies in the slot between the fins
+    for f in range(15): z = 4.9+f*CF; q.box(0, gw, z, z+.18, -3.1, -.9, 'dark', 'ftb', dens=.3); [q.box(0, gw, z+h, z+h+.05, -.98, -.93, 'black', 'ftb', dens=.3) for h in (.35, 1.05)]; [q.box(x, x+.03, z+.18, z+1.05, -.97, -.94, 'black', 'flr', dens=.4) for x in np.arange(.08, gw-.02, .13)]
     edge(s, E, (E[0], 9.), 5).face(0, 9-cut, 0, H, 0, g, dens=.2)
     ea = edge(s, B, C, 20); LE = math.dist(B, C); ea.face(0, 9.4, 0, H, .0, g, dens=.15); ea.face(9.4, 40, 0, H, 0, g, dens=.3); ea.face(40, LE, 0, CH, 0, g, dens=.3)
     k = lambda y: (C[0]-B[0])*y/C[1]                                   # the east side leans a little; the roof plant follows it

@@ -1782,6 +1782,150 @@
     720
    ],
    "quality": "low"
+  },
+  "reynolds-west": {
+   "note": "Reynolds Arcade from the Four Corners",
+   "x": -1324,
+   "y": 351,
+   "h": 1.7,
+   "yaw": -60,
+   "pitch": 28,
+   "fov": 76,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "reynolds-front": {
+   "note": "Reynolds Arcade, straight on",
+   "x": -1285,
+   "y": 346,
+   "h": 1.7,
+   "yaw": 17,
+   "pitch": 33,
+   "fov": 88,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "reynolds-door": {
+   "note": "Reynolds Arcade entrance",
+   "x": -1288,
+   "y": 357,
+   "h": 1.7,
+   "yaw": 20,
+   "pitch": 12,
+   "fov": 66,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "timessq-corner": {
+   "note": "Times Square Building from Exchange and Broad",
+   "x": -1290,
+   "y": 196,
+   "h": 1.7,
+   "yaw": 46,
+   "pitch": 34,
+   "fov": 86,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "timessq-bank": {
+   "note": "Times Square Building, Broad Street windows and corner sign",
+   "x": -1322,
+   "y": 195,
+   "h": 1.7,
+   "yaw": 8,
+   "pitch": 16,
+   "fov": 76,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "timessq-wings": {
+   "note": "Wings of Progress, from the air",
+   "x": -1285,
+   "y": 195,
+   "h": 60,
+   "yaw": 52,
+   "pitch": 5,
+   "fov": 42,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "timessq-night": {
+   "note": "Times Square Building at night",
+   "x": -1290,
+   "y": 196,
+   "h": 1.7,
+   "yaw": 46,
+   "pitch": 34,
+   "fov": 86,
+   "hour": 20.5,
+   "time": "night",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "timessq-door": {
+   "note": "Times Square Building entrance and corner sign",
+   "x": -1298,
+   "y": 215,
+   "h": 1.7,
+   "yaw": 68,
+   "pitch": 12,
+   "fov": 66,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
   }
  }
 }

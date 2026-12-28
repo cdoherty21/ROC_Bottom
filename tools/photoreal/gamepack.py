@@ -5,7 +5,7 @@ real neighbours standing around, so photoreal3d.js can light the building at any
 Needs the real map for the neighbours (node tools/cloud.mjs map)."""
 import gzip, hashlib, json, math, subprocess, sys, cv2, numpy as np
 from pathlib import Path
-import scene as sc, pack, granite, downtown as dt, mainblock as mb, midtown as mt, fourcorners as fc, towers as tw
+import scene as sc, pack, granite, downtown as dt, mainblock as mb, midtown as mt, fourcorners as fc, towers as tw, deco as de
 HERE = Path(__file__).resolve().parent; ROOT = HERE.parents[1]; OUT = ROOT/'photoreal'; TMP = Path('/tmp/pr/game'); TMP.mkdir(parents=True, exist_ok=True); MAP = ROOT/'.cloud/map'
 QUICK = 'quick' in sys.argv
 ang = lambda a, b: math.degrees(math.atan2(b[1]-a[1], b[0]-a[0]))
@@ -32,6 +32,8 @@ SITES = {
     'firstfed': dict(id='osm-way-108356814', name='First Federal Plaza', origin=tw.FP[0], deg=ang(tw.FP[0], tw.FP[1]), base=tw.BASE, build=tw.firstfed, seed=1976, solids=[(9.8, tw.FO), (79., tw.TO), (89.9, tw.RINGO)]),
     'crossroads': dict(id='osm-way-108360411', name='Crossroads Building', origin=tw.CP[0], deg=ang(tw.CP[0], tw.CP[1]), base=1.75, build=tw.crossroads, seed=1969, solids=[(58., tw.CO)]),
     'executive': dict(id='osm-relation-1538287', name='Executive Building', origin=tw.XP[0], deg=ang(tw.XP[0], tw.XP[1]), base=2.08, build=tw.executive, seed=1910, solids=[(32.6, tw.XO)]),
+    'reynolds': dict(id='osm-way-108360412', name='Reynolds Arcade', origin=de.RP[0], deg=ang(de.RP[0], de.RP[1]), base=de.RB, build=de.reynolds, seed=1932, solids=[(8.2, de.RO), (34.5, de.RWING), (21.7, de.RREAR), (45., [(12.2, 11.8), (20.8, 11.8), (20., 20.), (13.2, 20.)])]),
+    'timessq': dict(id='osm-way-108360410', name='Times Square Building', origin=de.QP[0], deg=ang(de.QP[0], de.QP[1]), base=de.QB, build=de.timessq, seed=1929, solids=[(43.9, de.QO), (49., de.QT), (66., [(de.CX-5.8, de.CY-5.8), (de.CX+5.8, de.CY-5.8), (de.CX+5.8, de.CY+5.8), (de.CX-5.8, de.CY+5.8)])]),
 }
 CLAY = ('cbrick', 'ybrick', 'cobrick', 'crbrick', 'pbrick', 'tbrick', 'mbrick', 'obrick', 'wbrick', 'slates', 'sbrick', 'longbrick', 'gbrick')
 
@@ -114,7 +116,7 @@ def one(key, force=False):
 # one draw per picture. Each building is two files: `far` (what can be seen from down the street, always loaded first) and `near` (sills, mouldings, sash bars).
 # name: picture, colour multiplier or factor on the paint colour, roughness, weathering, metal
 TEX = {'brick': (4.88, 3.2), 'stone': (4.8, 3.2), 'pale': (4.8, 3.3), 'buff': (4.88, 3.2), 'copper': (3, 3), 'dial': (1, 1), 'flag': (1, 1), 'plain': (2.5, 2.5), 'flaked': (4.88, 3.25), 'osb': (1.22, 1.22), 'rust': (3, 3), 'painted': (2.44, 1.625), 'common': (2.44, 1.625)}
-PAINT = {'brick': ('brick', [1.22, 1.20, 1.16], .88, 1), 'orange': ('brick', [1.58, 1.27, .86], .88, 1), 'stone': ('stone', [1.2]*3, .85, 1), 'lime': ('stone', [1.7, 1.72, 1.75], .85, .45), 'pale': ('pale', [1.3, 1.29, 1.28], .72, 1), 'brown': ('pale', [.62, .40, .30], .92, .7),
+PAINT = {'indiana': ('stone', [1.5, 1.42, 1.26], .86, 1), 'brick': ('brick', [1.22, 1.20, 1.16], .88, 1), 'orange': ('brick', [1.58, 1.27, .86], .88, 1), 'stone': ('stone', [1.2]*3, .85, 1), 'lime': ('stone', [1.7, 1.72, 1.75], .85, .45), 'pale': ('pale', [1.3, 1.29, 1.28], .72, 1), 'brown': ('pale', [.62, .40, .30], .92, .7),
          'buff': ('buff', [1.62, 1.60, 1.52], .88, 1), 'copper': ('copper', [1.]*3, .7, 0), 'dial': ('dial', [1.]*3, .5, 0), 'flag': ('flag', [1.]*3, .8, 0), 'flaked': ('flaked', [1.3, 1.28, 1.26], .86, 1), 'osb': ('osb', [1.35]*3, .8, 0), 'rust': ('rust', [1.3]*3, .8, 0), 'rstone': ('pale', [.86, .63, .54], .92, 1), 'bstone': ('pale', [.98, .84, .66], .92, 1), 'rbrick': ('painted', 4.6, .75, 1), 'gbrick': ('painted', 4.6, .8, .7), **{k: ('common', 4.6, .88, 1) for k in CLAY}}
 ROUGH = {'iron': .58, 'tower': .6, 'marble': .28, 'marblew': .4, 'cornice': .6, 'frame': .55, 'black': .5, 'steel': .4, 'bronze': .45, 'yellow': .4, 'panel': .42, 'mint': .58, 'blush': .58, 'white': .58, 'salmon': .6, 'gblock': .12, 'gravel': .95, 'terra': .82}
 OLD = {'wtrim', 'tan', 'terra', 'wood', 'stucco', 'wpaint', 'trim', 'teal', 'pink'}

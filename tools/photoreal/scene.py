@@ -13,7 +13,7 @@ import numpy as np
 MATS = ['brick', 'stone', 'cornice', 'frame', 'glass', 'copper', 'concrete', 'asphalt', 'roof', 'dial',
         'dark', 'granite', 'bark', 'black', 'paint', 'green', 'tan', 'red', 'flag', 'white', 'steel', 'orange', 'yellow', 'stucco', 'proxy', 'pale', 'buff', 'terra', 'bronze', 'awning',
         'rbrick', 'trim', 'teal', 'wood', 'wpaint', 'slate', 'dkgreen', 'cream', 'flaked', 'osb', 'rust', 'cbrick', 'ybrick', 'cobrick', 'crbrick', 'lime', 'pink', 'brown', 'rpink', 'marble', 'marblew',
-        'pbrick', 'tbrick', 'mbrick', 'mint', 'blush', 'salmon', 'panel', 'gblock', 'gravel', 'obrick', 'wbrick', 'wtrim', 'rstone', 'iron', 'bstone', 'slates', 'shopgrey', 'tower', 'sbrick', 'longbrick', 'aggr', 'tmetal', 'dbronze', 'mtgreen', 'gbrick', 'gold', 'epaint', 'xtrim', 'dgranite']
+        'pbrick', 'tbrick', 'mbrick', 'mint', 'blush', 'salmon', 'panel', 'gblock', 'gravel', 'obrick', 'wbrick', 'wtrim', 'rstone', 'iron', 'bstone', 'slates', 'shopgrey', 'tower', 'sbrick', 'longbrick', 'aggr', 'tmetal', 'dbronze', 'mtgreen', 'gbrick', 'gold', 'epaint', 'xtrim', 'dgranite', 'castgreen', 'pewter', 'blackglass', 'alum', 'indiana', 'verdi']
 MAT = {n: i for i, n in enumerate(MATS)}
 rng = np.random.default_rng(1904)
 

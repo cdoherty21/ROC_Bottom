@@ -932,6 +932,160 @@
      "lit": 0.3
     }
    }
+  },
+  "reynolds": {
+   "use": "Offices with shops along an indoor arcade",
+   "address": "16 East Main Street",
+   "built": "1932-33",
+   "about": "The second Reynolds Arcade. The first stood here from 1829 to 1932.",
+   "tenants": [
+    {
+     "name": "Galleria Pizza",
+     "kind": "Restaurant",
+     "where": "arcade, ground floor",
+     "status": "open"
+    },
+    {
+     "name": "1872 Cafe",
+     "kind": "Cafe",
+     "where": "ground floor",
+     "status": "open"
+    },
+    {
+     "name": "Center for Dispute Settlement",
+     "kind": "Mediation service",
+     "where": "eighth floor",
+     "status": "open"
+    },
+    {
+     "name": "Armed Forces Recruiting Center",
+     "kind": "Recruiting office",
+     "where": "Main Street shop, west",
+     "status": "unknown"
+    },
+    {
+     "name": "Office suites",
+     "kind": "Offices",
+     "where": "upper floors",
+     "status": "for lease"
+    }
+   ],
+   "checked": "2026-12-28",
+   "evidence": "The Main Street front follows photos from April 2024. The recruiting sign was up then, but a nearby window also said for lease, so it may have left. The carved eagle and winged heads are simplified. Sides, back and roof are estimates.",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Reynolds_Arcade",
+    "https://www.cdsadr.org/?q=monroe-county",
+    "https://galleriapizza.com"
+   ],
+   "signs": {
+    "arcade": {
+     "text": "REYNOLDS ARCADE",
+     "style": "letters",
+     "fg": "#24282a",
+     "bg": "",
+     "font": "sans",
+     "lit": 0.3
+    },
+    "number": {
+     "text": "16|REYNOLDS ARCADE",
+     "style": "letters",
+     "fg": "#e8e2cf",
+     "bg": "",
+     "font": "sans",
+     "lit": 0.8
+    },
+    "arcadetop": {
+     "text": "REYNOLDS|ARCADE",
+     "style": "letters",
+     "fg": "#8d8068",
+     "bg": "",
+     "font": "sans",
+     "lit": 0
+    },
+    "recruiting": {
+     "text": "ARMED FORCES  RECRUITING CENTER",
+     "style": "box",
+     "fg": "#2b4a86",
+     "bg": "#e9ecef",
+     "font": "sans",
+     "lit": 0.2
+    },
+    "suites": {
+     "text": "OFFICE SUITES",
+     "style": "box",
+     "fg": "#b3282d",
+     "bg": "#f2f0ea",
+     "font": "sans",
+     "lit": 0.2
+    },
+    "galleria": {
+     "text": "Galleria|PIZZA",
+     "style": "box",
+     "fg": "#ffffff",
+     "bg": "#b3202a",
+     "font": "sans",
+     "lit": 0.8
+    }
+   }
+  },
+  "timessq": {
+   "use": "Offices, mostly empty; 90 apartments planned",
+   "address": "45 Exchange Boulevard",
+   "built": "1929-30",
+   "about": "Built for the Genesee Valley Trust Company. The four aluminum Wings of Progress on top are each about 42 feet tall.",
+   "tenants": [
+    {
+     "name": "Office tenants",
+     "kind": "Offices, building mostly empty in 2025",
+     "where": "upper floors",
+     "status": "open"
+    },
+    {
+     "name": "Apartments",
+     "kind": "90 homes planned by Lahinch Group",
+     "where": "upper floors",
+     "status": "planned"
+    },
+    {
+     "name": "Ground-floor cafe",
+     "kind": "Cafe sign seen in 2024",
+     "where": "Exchange Boulevard",
+     "status": "unknown"
+    }
+   ],
+   "checked": "2026-12-28",
+   "evidence": "Both street fronts and the wings follow photos from April 2024; the wings match the published size. Carved panels are simplified. North and west sides and the roof are estimates. No current tenant list was found.",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Times_Square_Building_(Rochester)",
+    "https://rbj.net/2025/05/22/restore-ny-finger-lakes-renovation-grants/",
+    "https://www.wxxinews.org/local-news/2024-12-03/iconic-times-square-building-could-be-converted-to-apartments"
+   ],
+   "signs": {
+    "timessq": {
+     "text": "TIMES SQUARE",
+     "style": "letters",
+     "fg": "#5a4426",
+     "bg": "",
+     "font": "sans",
+     "lit": 0.3
+    },
+    "corner": {
+     "text": "TIMES|SQUARE|BUILDING",
+     "style": "letters",
+     "fg": "#efeadb",
+     "bg": "",
+     "font": "sans",
+     "lit": 0.9
+    },
+    "cafe": {
+     "text": "CAFE",
+     "style": "letters",
+     "fg": "#f0eee6",
+     "bg": "",
+     "font": "sans",
+     "lit": 0.5
+    }
+   }
   }
  }
 }
