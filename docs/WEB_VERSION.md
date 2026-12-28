@@ -53,6 +53,8 @@ A full build takes about 15 minutes on 2 cores. `web/car_core.js` is a copy of `
 | Alliance Building | `downtown.py`, `alliance()` | Same photo set; LiDAR tiers for the three wings and roof houses (57.5 m, 61.7 m). Courts, east side and back estimated |
 | National Company Building | `downtown.py`, `national()` | Same photo set; LiDAR roof 24.9 m. Rear half of Stone Street, west side and back estimated. No hotel signs or flags |
 | 155 East Main | `downtown.py`, `main155()` | Same photo set. No LiDAR height for this outline: height read from the photo |
+| East Main, Stone to Clinton | `mainblock.py`, `mainblock()` | Same photo set. One model on three OSM outlines (`also` in `SITES`): the outlines do not follow the party walls. Widths from the photos scaled by the LiDAR height of the Kresge front; they add up to the mapped 68.2 m. Brownstone height read from the photo. No signs, banners or graffiti |
+| One East Avenue | `mainblock.py`, `one_east()` | Same photo set; LiDAR 45.7 m slab, 54.6 m service tower, 8.4 m hall. Ground floor, west side and hall windows estimated |
 
 To add one: write a module with a function that fills a `Scene`, add it to `SITES` in `gamepack.py` (OSM id, corner, angle, ground height, solid outline), run `python3 tools/photoreal/gamepack.py <name> quick`, look at it with `node tools/cloud.mjs shot`, then bake without `quick` and commit `photoreal/<name>/`. Views: `sibley-corner`, `granite-corner`, `granite-main`.
 - **Far away:** each group in `meta.json` has `far`, the quads worth drawing at a distance. Beyond 130 m (55 m on Low) only those are drawn, about a third.
@@ -62,8 +64,16 @@ To add one: write a module with a function that fills a `Scene`, add it to `SITE
 
 The walk-around preview in `web/` still shows the first Sibley, before the LiDAR corrections.
 
+## Trees and sidewalks (December 28, 2026)
+
+- `tree3d.js`: four grown archetypes (trunk, limbs, branches, twigs, a leaf spray on every twig). `tickTrees` draws the nearest 36 trees (12 on Low) in detail, the rest as a light version. The leaf picture is painted in code. Species are unknown.
+- **Heights:** the LiDAR gives crowns beside a tall wall the wall's height (24 m "trees" in front of Sibley). `settleHeights` gives those the height a street tree of their width has; trees in the open keep the measured height.
+- `sidewalk.js`: concrete flags with tooled joints, square to the street grid, drawn in the shader so nothing repeats. Joint spacing, pour tone and the soil pits round trees are typical, not surveyed. No cracks, gum or stains are invented.
+- Keep `#include <map_fragment>` in ground shaders: snow and puddles attach to it.
+- Views: `street-trees`, `sidewalk-close`, `east-main-200`, `brownstone-close`, `one-east-main`, `one-east-avenue`.
+
 ## Next
 
 1. Owner review of the `corner` view against the reference photo.
-2. More buildings, one at a time. Good photo sets exist for 200 East Main (next to the corner row), One East Avenue, Wilder, Powers and Talman.
-3. Street trees and pavement now look weakest beside these buildings.
+2. More buildings, one at a time. Good photo sets exist for Wilder, Powers, Talman, Crossroads and Duffy-Powers, west of the river.
+3. The plain office block at Main and Clinton (Windstream / Democrat & Chronicle), the lamps on Low and the bright green bike lane now look weakest.

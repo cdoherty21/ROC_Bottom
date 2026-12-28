@@ -10,7 +10,8 @@ hexl = lambda h: np.array([(lambda c: c/12.92 if c <= .04045 else ((c+.055)/1.05
 TINT = dict(cornice='3f3c3d', frame='4d4237', dark='4a443e', granite='8e8b88', bark='463c34', black='1b1c1e', paint='c9c7bf', green='4c9a55',
             tan='7f6e5c', red='7e4436', white='d6d2c6', steel='9c9fa1', proxy='4a4a4a', terra='c3b69f', bronze='6b4e2c', awning='5e2329', pale='bcb5ab', buff='b39a76', yellow='d79a22', roof='6a6763', stucco='b3aa9a',
             rbrick='9c564b', trim='7c3b36', teal='76b0b1', wood='74675a', wpaint='dcd9d2', slate='575a60', dkgreen='26352f', cream='c9b78f',
-            cbrick='84524a', ybrick='a28a68', cobrick='9c5f45', crbrick='b3a184')
+            cbrick='84524a', ybrick='a28a68', cobrick='96664f', crbrick='b3a184',
+            pink='bba295', brown='6e4c3c', rpink='8c7770', marble='4c3a3c', marblew='dcdbd6')
 
 def compile_():
     for n in ('sky', 'bake'):

@@ -27,7 +27,8 @@ import {mainCurbPlan, curbPanels, roadJunctions} from '/curb_layout.mjs';
 import {facesNorth, streetEdges, ccw as curbRing} from '/kit_core.mjs';
 import {Dressing, lampGlow, tickStreet, parkedCars, tickParked} from '/street_detail.js';
 import {loadProps, hasProp, placeProps as placeScanned} from '/props3d.js';
-import {plantTrees, leafLitter, litterTexture} from '/tree3d.js';
+import {plantTrees, leafLitter, litterTexture, leafTexture, tickTrees, settleHeights, treePits} from '/tree3d.js';
+import {flagstones, flagAngle, flagUV} from '/sidewalk.js';
 import {addPuddles, updateReflection} from '/wet_reflect.js';
 import {attach as attachRelief, detach as detachRelief, RELIEF as STREET_RELIEF} from '/relief3d.js';
 import {build as buildDefects} from '/defects3d.js';
@@ -193,6 +194,7 @@ function setupPost() {
 }
 let REFLECT_ON = true;
 function present() {
+  if (QUALITY.trees) tickTrees(scene, camera, {woodMat: TRUNK, leafMat: CROWN, low: LOW, shadows: !LOW});
   coatScene(scene,LOW);
   const su = sky.material.uniforms, metered = probe.userData.meter;
   setSunlight(SUN_DIR, sun.color, {night: NIGHT.value, cover: su.cover.value});
@@ -406,12 +408,12 @@ function lawnMaterial(features, trees, x0, y0, size, disposables) {
   return material;
 }
 
-function pavementTexture(base, seed) {
+function pavementTexture(base, seed, k = 1) {
   const c = document.createElement('canvas'); c.width = c.height = 512;
   const g = c.getContext('2d'), r = rng(seed);
   g.fillStyle = base; g.fillRect(0,0,512,512);
   for (let i=0;i<96000;i++) {
-    g.fillStyle = r() < .5 ? 'rgba(255,255,255,.085)' : 'rgba(0,0,0,.12)';
+    g.fillStyle = r() < .5 ? `rgba(255,255,255,${.085 * k})` : `rgba(0,0,0,${.12 * k})`;
     g.fillRect(r()*512,r()*512,1+r()*1.5,1+r()*1.5);
   }
   const t = new THREE.CanvasTexture(c);
@@ -419,7 +421,7 @@ function pavementTexture(base, seed) {
   return t;
 }
 const ROAD = new THREE.MeshStandardMaterial({color: 0x656463, roughness: .97}); pave(ROAD, 'asphalt', LOW); // aged asphalt; tone per street in pavement3d.js
-const WALK = new THREE.MeshStandardMaterial({map: pavementTexture('#b7b2a7', 82), roughness: 1});
+const WALK = flagstones(new THREE.MeshStandardMaterial({map: pavementTexture('#ebebeb', 82, .07), roughness: .95})); // scored concrete (sidewalk.js)
 // Reuse one brick strip texture across all East Main chunks.
 let brickBand;
 function paverMaterial() {
@@ -470,7 +472,7 @@ function grassTexture() { // mown turf: uneven patches, blades in several greens
 }
 // Grain for the aerial-photo ground: the same stones as the streets.
 const GROUND_DETAIL = GRAIN;
-const PLAZA = new THREE.MeshStandardMaterial({map: pavementTexture('#bdb8ae', 85), roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1});
+const PLAZA = new THREE.MeshStandardMaterial({map: WALK.map, roughness: .95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1}); flagstones(PLAZA, {size: 1.83, tone: [.33, .305, .27]});
 // Puddles with reflections of the street (wet_reflect.js; invented puddle positions). Not on Low.
 if (!LOW) { addPuddles(ROAD, 1); addPuddles(WALK, .6); addPuddles(PLAZA, .7); }
 const GRASS = new THREE.MeshStandardMaterial({map: grassTexture(), roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2});
@@ -478,30 +480,6 @@ const isGrass = f => f.geometry?.type === 'Polygon' && (f.tags?.landuse === 'gra
 const WATER = new THREE.MeshStandardMaterial({color: 0x3d6378, roughness: 0.2, metalness: 0.1});
 const PARK = new THREE.MeshStandardMaterial({color: 0x587a46, roughness: 1});
 const TRUNK = new THREE.MeshStandardMaterial({color: 0x7a6552, roughness: 1}); // grey-brown bark (reads near-black under dense canopy if darker)
-// Alpha-tested foliage clusters replace solid spheres. A shared atlas and instanced cards
-// keep this affordable on the integrated GPU, while LiDAR supplies individual tree size.
-function foliageTexture() {
-  // A spray of leaves on one card: a dozen overlapping clumps, each lit from above (lighter top, darker
-  // underside) with only small per-leaf jitter, so the crown reads as soft masses rather than speckle.
-  const canvas=document.createElement('canvas'); canvas.width=canvas.height=512;
-  const g=canvas.getContext('2d'), random=rng(831);
-  const clumps=[]; for(let i=0;i<24;i++){const a=random()*Math.PI*2,r=Math.sqrt(random())*170; clumps.push([256+Math.cos(a)*r,256+Math.sin(a)*r*.85,34+random()*30,random()]);}
-  clumps.sort((p,q)=>p[1]-q[1]).reverse(); // lower clumps first, upper ones overlap them
-  for(const [cx,cy,cr,tone] of clumps){
-    for(let i=0;i<95;i++){
-      const a=random()*Math.PI*2, d=Math.sqrt(random())*cr, x=cx+Math.cos(a)*d, y=cy+Math.sin(a)*d*.8;
-      const up=(cy-y)/cr, size=4+random()*5, rotation=a+(random()-.5)*1.2;
-      const light=32+tone*12+up*18+(random()-.5)*14;
-      g.save();g.translate(x,y);g.rotate(rotation);
-      g.fillStyle=`hsl(${88+tone*18+(random()-.5)*6},${40+tone*14}%,${light}%)`;
-      g.beginPath();g.ellipse(0,0,size,size*.5,0,0,Math.PI*2);g.fill();
-      g.strokeStyle=`hsla(80,30%,${light+12}%,.35)`;g.lineWidth=1;
-      g.beginPath();g.moveTo(-size*.8,0);g.lineTo(size*.8,0);g.stroke();g.restore();
-    }
-  }
-  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
-  texture.anisotropy=anisotropy;return texture;
-}
 const LAMP_SPACING = 32, LAMP_METAL = new THREE.MeshStandardMaterial({color: 0x17191b, roughness: .45, metalness: .6});
 const footingGeo = new THREE.CylinderGeometry(.20,.25,.12,12);
 const footingMat = new THREE.MeshStandardMaterial({color:0x888479,roughness:.86});
@@ -512,7 +490,7 @@ const lampPoleGeo = new THREE.CylinderGeometry(.06, .11, 4.6, 8); lampPoleGeo.tr
 const lampHeadGeo = new THREE.CylinderGeometry(.22, .12, .55, 8); lampHeadGeo.translate(0, 4.85, 0);
 // Recessed lobbies (a look's base.recess): white soffit, paving and tapered square columns at the old wall line.
 const SOFFIT = new THREE.MeshStandardMaterial({color: 0xe6e5df, roughness: .85, side: THREE.DoubleSide});
-const LOBBY_FLOOR = new THREE.MeshStandardMaterial({map: WALK.map, roughness: 1, side: THREE.DoubleSide});
+const LOBBY_FLOOR = new THREE.MeshStandardMaterial({map: WALK.map, color: 0x9f9a90, roughness: 1, side: THREE.DoubleSide});
 const COLUMN = new THREE.MeshStandardMaterial({color: 0xeeede8, roughness: .7});
 const columnGeo = new THREE.CylinderGeometry(.55, .3, 1, 4); columnGeo.rotateY(Math.PI / 4); columnGeo.translate(0, .5, 0);
 const pierGeo = new THREE.BoxGeometry(.9, 1, .75); pierGeo.translate(0, .5, 0); // stone pier between recessed shop windows
@@ -563,7 +541,7 @@ function windowRects(style) {
   WINDOW_RECTS.set(style, rects); return rects;
 }
 const RELIEF = new THREE.MeshStandardMaterial({color: 0xffffff, roughness: .85}); // facade trim (instance colours)
-const CROWN = new THREE.MeshStandardMaterial({map:foliageTexture(),color:0xffffff,roughness:.92,alphaTest:.45,alphaToCoverage:!LOW,side:THREE.DoubleSide});
+const CROWN = new THREE.MeshStandardMaterial({map:leafTexture(),color:0xffffff,roughness:.92,alphaTest:.45,alphaToCoverage:!LOW,side:THREE.DoubleSide});
 CROWN.vertexColors = true;
 // Fallen leaves under the trees (fall only, toggled per frame from the season).
 const LITTER = new THREE.MeshStandardMaterial({map: litterTexture(), alphaTest: .5, alphaToCoverage: !LOW, roughness: .45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2});
@@ -806,7 +784,7 @@ async function loadPhotographicMaterials() {
     } catch { return null; }
   }
   await Promise.all([
-    ...[['walk',WALK],['bark',TRUNK]].map(async ([role,mat])=>{
+    ...[['bark',TRUNK]].map(async ([role,mat])=>{
       const [color,normal,rough] = await Promise.all(['color','normal','rough'].map(ch=>get(role,ch)));
       if(color){mat.map?.dispose();mat.map=color;mat.color.set(role==='bark'?0xb3a596:0xffffff);genericMaterials++;} // wet street-tree bark reads dark
       if(normal){mat.normalMap=normal;mat.normalScale.set(.55,.55);}
@@ -1002,7 +980,7 @@ function buildChunk(id, features, d, streets) {
     const polygon=clipRing([[ax+nx*hi,ay+ny*hi],[ax+nx*lo,ay+ny*lo],[bx+nx*lo,by+ny*lo],[bx+nx*hi,by+ny*hi]],x0,y0,x1,y1);
     if (polygon.length<3) return;
     const p=polygon.map(([x,y])=>V(x,y,meshHeight(x,y)+lift));
-    const uv=polygon.map(([x,y])=>[x/4,y/4]);
+    const uv=polygon.map(([x,y])=>builder===walks||builder===gardenWalks?flagUV(x,y):[x/4,y/4]);
     for(let k=1;k<p.length-1;k++) builder.tri(p[0],p[k],p[k+1],up,uv[0],uv[k],uv[k+1]);
   };
   const insideSurface=(x,y,rs)=>insideRing(x,y,rs[0])&&!rs.slice(1).some(h=>insideRing(x,y,h));
@@ -1109,6 +1087,7 @@ function buildChunk(id, features, d, streets) {
       const pts = rs.flat();
       const triangles = THREE.ShapeUtils.triangulateShape(rs[0].map(p=>new THREE.Vector2(...p)),
         rs.slice(1).map(r=>r.map(p=>new THREE.Vector2(...p))));
+      const paved=surface.kind==='sidewalk'||surface.kind==='plaza',turn=paved?flagAngle(rs):0;
       const draw = (a,b,c) => {
         const d1=Math.hypot(a[0]-b[0],a[1]-b[1]), d2=Math.hypot(b[0]-c[0],b[1]-c[1]), d3=Math.hypot(c[0]-a[0],c[1]-a[1]);
         if(terrain && Math.max(d1,d2,d3)>4){
@@ -1117,7 +1096,7 @@ function buildChunk(id, features, d, streets) {
           const m=[(a[0]+b[0])/2,(a[1]+b[1])/2]; draw(a,m,c); draw(m,b,c); return;
         }
         if((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])<0) [b,c]=[c,b];
-        const xyz=pt=>V(...pt,meshHeight(...pt)+(surface.lift??lift[surface.kind])), uv=pt=>pt.map(v=>v/4);
+        const xyz=pt=>V(...pt,meshHeight(...pt)+(surface.lift??lift[surface.kind])), uv=pt=>paved?flagUV(pt[0],pt[1],turn):pt.map(v=>v/4);
         builders[surface.kind]?.tri(xyz(a),xyz(b),xyz(c),up,uv(a),uv(b),uv(c));
       };
       for(const tri of triangles) draw(...tri.map(i=>pts[i]));
@@ -1434,7 +1413,7 @@ function buildChunk(id, features, d, streets) {
     if (RECON.ids.has(f.id)) { colliders.push({f,rings:fullRings,box:bbox(fullRings[0]),top:base+height,base}); continue; }
     // Photographic buildings (photoreal3d.js) replace every other look of that building, on Low too.
     const photo = photoreal(lookKey(f));
-    if (photo) { rebuiltStreet.add(f.id); if (!String(f.id).includes('-part-') || !colliders.some(c => c.civic === photo.meta.id)) for (const s of photo.meta.solids) colliders.push({f, rings: [s.ring], box: bbox(s.ring), base, top: photo.meta.base + s.top, civic: photo.meta.id}); continue; }
+    if (photo) { rebuiltStreet.add(f.id); if (!(String(f.id).includes('-part-') || photo.meta.also?.length) || !colliders.some(c => c.civic === photo.meta.id)) for (const s of photo.meta.solids) colliders.push({f, rings: [s.ring], box: bbox(s.ring), base, top: photo.meta.base + s.top, civic: photo.meta.id}); continue; }
     // Landmark kit (kit3d.js): modules with real window depth over the LiDAR tiers replace the extrusion; not on Low.
     if (!LOW && mass && KIT_SPECS[lookKey(f)]) { colliders.push({f,rings:fullRings,box:bbox(fullRings[0]),top:base+height,base}); kitPending.add(lookKey(f)); continue; }
     // Only substitute after a successful build. Keep reviewed facades, scanned
@@ -1898,43 +1877,13 @@ function buildChunk(id, features, d, streets) {
   add(roofs.geometry(), photo || ROOF_PLAIN, true, true);
   // Trees from LiDAR canopy (positions approximate, species unknown).
   // LiDAR "trees" standing in the river or on a bridge deck are spray, rapids or steel, not trees.
-  const trees = QUALITY.trees ? (d.data?.trees || []).filter(([x, y, h]) => { if (Water.waterAt(x, y)) return false; const deck = Water.nearDeck(x, y); return deck === null || groundAt(x, y) + h < deck - 6; }) : [];
-  if (trees.length && !LOW) {
-    plantTrees(trees, group, {groundAt, woodMat: TRUNK, leafMat: CROWN, seed: hash(id) % 4, shadows: true}); // 3D trees (tree3d.js)
-    leafLitter(trees, group, {groundAt: (x, y) => walkGroundAt(x, y, groundAt(x, y) + 1) + .015, material: LITTER, seed: hash(id)});
-  } else if (trees.length) {
-    const cards = QUALITY.treeCards || (QUALITY.treeDetail ? 26 : 15);
-    const crowns = new THREE.InstancedMesh(crownGeo, CROWN, trees.length * cards), trunks = new THREE.InstancedMesh(trunkGeo, TRUNK, trees.length * 4);
-    const axis = new THREE.Vector3(0, 1, 0), limb = new THREE.Vector3();
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
-    trees.forEach(([x, y, h, r], i) => {
-      const g = groundAt(x, y), crownH = Math.max(2, h * 0.55), rr = rng(hash(id + i));
-      const euler = new THREE.Euler();
-      for(let j=0;j<cards;j++){
-        const angle=j*2.39996, vertical=(j+.5)/cards*2-1, radial=Math.sqrt(1-vertical*vertical);
-        const offset=r*.37*radial;
-        p.set(x+Math.cos(angle)*offset,g+h-crownH*.5+vertical*crownH*.35,-y+Math.sin(angle)*offset);
-        euler.set((rr()-.5)*1.8,angle,(rr()-.5)*.8);
-        q.setFromEuler(euler);s.set(r*.73,crownH*.40,1);
-        m.compose(p,q,s); crowns.setMatrixAt(i*cards+j,m);
-        c.setHSL(.20+rr()*.06,.12+rr()*.14,.65+rr()*.32); crowns.setColorAt(i*cards+j,c);
-      }
-      const girth = Math.min(1.55, Math.max(.55, r * .29));
-      p.set(x, g, -y); q.identity(); s.set(girth, h - crownH * .44, girth);
-      m.compose(p, q, s); trunks.setMatrixAt(i * 4, m);
-      // The three forks share the trunk geometry, material and draw call.
-      for (let j = 0; j < 3; j++) {
-        const angle = j * 2.094 + i * 1.7;
-        p.set(x, g + h * (.37 + .07 * j), -y);
-        limb.set(Math.cos(angle) * r * .62, h * .25, Math.sin(angle) * r * .62);
-        s.set(girth * .4, limb.length(), girth * .4);
-        q.setFromUnitVectors(axis, limb.normalize());
-        trunks.setMatrixAt(i * 4 + 1 + j, m.compose(p, q, s));
-      }
-    });
-    crowns.castShadow = trunks.castShadow = true; crowns.receiveShadow = true;
-    crowns.computeBoundingSphere(); trunks.computeBoundingSphere();
-    group.add(crowns, trunks);
+  const tall = features.filter(f => f.kind === 'building').map(f => { const r = rings(f)[0]; if (!r) return null; const m = massingFor(f), H = m ? m.tiers.at(-1).top - m.base : f.height_m || 0; return H > 7 ? {r, H, box: bbox(r)} : null; }).filter(Boolean);
+  const wallNear = (x, y, near) => tall.reduce((best, {r, H, box}) => H > best && x > box[0] - near && y > box[1] - near && x < box[2] + near && y < box[3] + near && (insideRing(x, y, r) || r.some((p, i) => segmentDistance(x, y, p, r[(i + 1) % r.length]) < near)) ? H : best, 0);
+  const trees = settleHeights(QUALITY.trees ? (d.data?.trees || []).filter(([x, y, h]) => { if (Water.waterAt(x, y)) return false; const deck = Water.nearDeck(x, y); return deck === null || groundAt(x, y) + h < deck - 6; }) : [], wallNear);
+  if (trees.length) {
+    plantTrees(trees, group, {groundAt, woodMat: TRUNK, leafMat: CROWN, seed: hash(id) % 4, shadows: !LOW}); // 3D trees (tree3d.js)
+    treePits(trees.filter(([x, y]) => walkGroundAt(x, y, groundAt(x, y) + 1) - groundAt(x, y) > .15), group, {groundAt: (x, y) => walkGroundAt(x, y, groundAt(x, y) + 1)});
+    if (!LOW) leafLitter(trees, group, {groundAt: (x, y) => walkGroundAt(x, y, groundAt(x, y) + 1) + .015, material: LITTER, seed: hash(id)});
   }
   // Remove only superseded geometry once the replacement has been built.
   const massed = features.filter(f => f.kind === 'building' && exportedIds.has(f.id) && (rebuiltStreet.has(f.id) || massingFor(f) || RECON.ids.has(f.id))).map(f => {
@@ -2841,7 +2790,7 @@ function placeCrowns() {
   const active = new Set();
   for(const chunk of chunks.values()) for(const b of chunk.colliders || []) if(b.civic) active.add(b.civic);
   for(const [id,model] of civicModels) model.visible=active.has(id);
-  for (const [id, e] of photorealModels()) if (e.root) e.root.visible = active.has(id);
+  for (const [id, e] of photorealModels()) if (e.root) e.root.visible = active.has(e.meta.id); // one model may stand on several outlines
 
   // Per landmark: the largest tier within 6 m of its highest roof, so a small penthouse never takes the crown.
   const tiers = new Map(), best = new Map();

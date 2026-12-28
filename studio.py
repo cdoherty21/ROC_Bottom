@@ -58,7 +58,7 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/review_controls.mjs":("review_controls.mjs","application/javascript; charset=utf-8"),
           "/review_location.mjs":("review_location.mjs","application/javascript; charset=utf-8"),"/play3d":("play3d.html","text/html; charset=utf-8"),"/play3d.js":("play3d.js","application/javascript; charset=utf-8"),"/water3d.js":("water3d.js","application/javascript; charset=utf-8"),
           "/vendor/three.module.min.js":("vendor/three.module.min.js","application/javascript; charset=utf-8"),
-          "/tree3d.js":("tree3d.js","application/javascript; charset=utf-8"),
+          "/sidewalk.js": ("sidewalk.js", "text/javascript; charset=utf-8"), "/tree3d.js":("tree3d.js","application/javascript; charset=utf-8"),
           "/landmarks3d.js":("landmarks3d.js","application/javascript; charset=utf-8"),
           "/recon3d.js":("recon3d.js","application/javascript; charset=utf-8"),
           "/recon_panel.js":("recon_panel.js","application/javascript; charset=utf-8"),

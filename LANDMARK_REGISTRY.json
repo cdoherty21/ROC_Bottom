@@ -654,6 +654,40 @@
    ],
    "next_step": "Owner review.",
    "owner_reviewed": false
+  },
+  {
+   "id": "east-main-stone-clinton",
+   "name": "East Main Street, Stone to Clinton (200 East Main, brownstone loft, tile front, Kresge store)",
+   "district": "downtown-core",
+   "osm_id": "osm-way-655507285",
+   "map_names": [
+    "east main street, stone to clinton (200 east main, brownstone loft, tile front, kresge store)"
+   ],
+   "model": "photographic model (photoreal/mainblock)",
+   "published_height_m": null,
+   "current_status": "Standing April 9, 2024. One model over OSM ways 655507285, 655507287 and 290747645, whose outlines do not follow the party walls; front widths estimated from photos and LiDAR. Brownstone height (24 m) read from the photo.",
+   "sources": [
+    "https://commons.wikimedia.org/wiki/File:Main_Street,_Rochester,_NY_(54420834814).jpg"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "one-east-avenue",
+   "name": "One East Avenue (Security Trust Building)",
+   "district": "downtown-core",
+   "osm_id": "osm-way-608182368",
+   "map_names": [
+    "one east avenue (security trust building)"
+   ],
+   "model": "photographic model (photoreal/oneeast)",
+   "published_height_m": null,
+   "current_status": "Standing April 9, 2024. Ground floor, west side and banking-hall windows are estimated.",
+   "sources": [
+    "https://commons.wikimedia.org/wiki/File:One_East_Avenue_(Security_Trust_Building),_East_Avenue_and_Main_Street,_Rochester,_NY_(54420291290).jpg"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
   }
  ]
 }

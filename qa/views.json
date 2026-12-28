@@ -1170,6 +1170,114 @@
     720
    ],
    "quality": "low"
+  },
+  "street-trees": {
+   "note": "Street trees and sidewalk in front of Sibley",
+   "x": -812,
+   "y": 501,
+   "h": 1.7,
+   "yaw": -68,
+   "pitch": 8,
+   "fov": 66,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "sidewalk-close": {
+   "note": "Sidewalk joints, eye height, looking down the pavement",
+   "x": -880,
+   "y": 487,
+   "h": 1.7,
+   "yaw": -74,
+   "pitch": -14,
+   "fov": 62,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "east-main-200": {
+   "note": "200 East Main, the brownstone, tile and Kresge fronts from across Main",
+   "x": -880,
+   "y": 460,
+   "h": 1.7,
+   "yaw": 13,
+   "pitch": 15,
+   "fov": 84,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "brownstone-close": {
+   "note": "Brownstone loft and Kresge front",
+   "x": -904,
+   "y": 461,
+   "h": 1.7,
+   "yaw": 13,
+   "pitch": 24,
+   "fov": 76,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "one-east-main": {
+   "note": "One East Avenue from Main Street",
+   "x": -712,
+   "y": 541,
+   "h": 1.7,
+   "yaw": -122,
+   "pitch": 22,
+   "fov": 72,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "one-east-avenue": {
+   "note": "One East Avenue from East Avenue, as in the reference photograph",
+   "x": -590,
+   "y": 478,
+   "h": 1.7,
+   "yaw": 84,
+   "pitch": 20,
+   "fov": 70,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
   }
  }
 }

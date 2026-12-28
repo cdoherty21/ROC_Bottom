@@ -83,13 +83,16 @@ export class Weather {
             float keep = min((dc - 2.) / 3., t < .97 ? (off - 1.2) / 2.2 : 1.);
             if (n > keep) discard; }
           { float lum = dot(diffuseColor.rgb, vec3(.3,.59,.11)); float h = fract(sin(dot(floor(vTreePos.xz), vec2(12.9898,78.233))) * 43758.5453);
-            vec3 fall = h < .38 ? vec3(.86,.12,.08) : h < .72 ? vec3(1.,.40,.07) : vec3(1.,.66,.12); // saturated red, orange, gold like the reference streets
+            vec3 red = vec3(.56,.11,.06), orange = vec3(.76,.31,.07), gold = vec3(.82,.54,.13), green = vec3(.30,.36,.11);
+            float turn = fract(sin(dot(floor(vLeafW * 1.7), vec3(12.9898,78.233,37.719))) * 43758.5453), late = fract(h * 7.3); // a crown turns unevenly: neighbouring hues, a few sprays still green
+            vec3 fall = h < .30 ? mix(red, orange, turn * .55) : h < .66 ? mix(orange, turn < .5 ? red : gold, turn * .5) : mix(gold, orange, turn * .4); fall = mix(fall, green, step(.72, turn) * late * .75);
             vec3 bloom = h < .4 ? vec3(.74,.5,.9) : h < .6 ? vec3(.98,.76,.88) : vec3(.55,.85,.35);
-            float lit = clamp(lum * 2.8, .6, 1.2); vec3 c = mix(diffuseColor.rgb * sTint, lit * fall, sFall); c = mix(c, lit * bloom, sBloom);
-            c = mix(c, vec3(.93,.95,.98), sSnow * .35 * step(.5, lum * 3.));
-            diffuseColor.rgb = mix(diffuseColor.rgb, c, sMix); }`);
+            float lit = clamp(lum * 7., .35, 1.35); vec3 c = mix(diffuseColor.rgb * sTint, lit * fall, sFall); c = mix(c, lit * bloom, sBloom);
+            c = mix(c, vec3(.93,.95,.98), sSnow * .35 * step(.5, lum * 5.));
+            diffuseColor.rgb = mix(diffuseColor.rgb * 1.25, c, sMix); }`)
+        .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal), nonPerturbedNormal = normal;'); // both faces of a leaf card belong to the same crown surface
     };
-    m.customProgramCacheKey = () => 'roc-crown-season-v5'; m.needsUpdate = true;
+    m.customProgramCacheKey = () => 'roc-crown-season-v6'; m.needsUpdate = true;
     this.crownMat = m;
   }
   set(settings) {

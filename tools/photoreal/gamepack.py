@@ -5,7 +5,7 @@ real neighbours standing around, so photoreal3d.js can light the building at any
 Needs the real map for the neighbours (node tools/cloud.mjs map)."""
 import gzip, json, math, subprocess, sys, cv2, numpy as np
 from pathlib import Path
-import scene as sc, pack, granite, downtown as dt
+import scene as sc, pack, granite, downtown as dt, mainblock as mb
 HERE = Path(__file__).resolve().parent; ROOT = HERE.parents[1]; OUT = ROOT/'photoreal'; TMP = Path('/tmp/pr/game'); TMP.mkdir(parents=True, exist_ok=True); MAP = ROOT/'.cloud/map'
 QUICK = 'quick' in sys.argv
 ang = lambda a, b: math.degrees(math.atan2(b[1]-a[1], b[0]-a[0]))
@@ -20,12 +20,16 @@ SITES = {
                      solids=[(23.8, [(0, 0), (dt.AL, 0), (dt.AL, dt.AD), (0, dt.AD)]), (57., [(0, 0), (11.4, 0), (11.4, dt.AD), (0, dt.AD)])]+[(57., [(11.4, a), (dt.AL, a), (dt.AL, b), (11.4, b)]) for a, b in ((0, 14.2), (26.5, 41.), (52.5, dt.AD))]),
     'national': dict(id='osm-way-508444507', name='National Company Building', origin=(-928.433, 449.653), deg=ang((-928.433, 449.653), (-948.164, 444.087)), base=9.66, build=dt.national, seed=1924, solids=[(25.6, [(0, 0), (dt.NL, 0), (dt.NL, dt.ND), (0, dt.ND)])]),
     'main155': dict(id='osm-way-608019952', name='155 East Main Street', origin=(-948.164, 444.087), deg=ang((-948.164, 444.087), (-961.769, 440.253)), base=9.4, build=dt.main155, seed=1925, solids=[(13., [(0, 0), (14.1, 0), (14.1, 46.), (0, 46.)])]),
+    'mainblock': dict(id='osm-way-655507285', also=['osm-way-655507287', 'osm-way-290747645'], name='East Main Street, Stone to Clinton', origin=(-932.325, 474.176), deg=ang((-932.325, 474.176), (-867.238, 494.66)), base=9.96, build=mb.mainblock, seed=1955,
+                      solids=[(14.2, [(5.7, 0), (mb.BL, 0), (mb.BL, mb.BD), (5.7, mb.BD)]), (5.8, [(0, 0), (5.7, 0), (5.7, mb.BD), (0, mb.BD)]), (22.4, [(23.6, 0), (32.9, 0), (32.9, 44), (23.6, 44)])]),
+    'oneeast': dict(id='osm-way-608182368', name='One East Avenue', origin=(-679.089, 513.115), deg=ang((-679.089, 513.115), (-668.652, 477.662)), base=12.41, build=mb.one_east, seed=1963,
+                    solids=[(44., [(0, 0), (mb.EL, 0), (mb.EL, mb.EW), (0, mb.EW)]), (54., [(mb.EL, 1.87), (51.16, 1.87), (51.16, 12.13), (mb.EL, 12.13)]), (8., mb.LOW)]),
 }
 CLAY = ('cbrick', 'ybrick', 'cobrick', 'crbrick')
 
 def surroundings(site, reach=70):
     """Neighbour prisms from the map, in the building's own frame."""
-    s = sc.Scene(); s.k = 12; c, k = math.cos(math.radians(site['deg'])), math.sin(math.radians(site['deg'])); o = np.array(site['origin']); own = np.array(site['solids'][0][1]); lo, hi = own.min(0)-reach, own.max(0)+reach; seen = {site['id']}; n = 0
+    s = sc.Scene(); s.k = 12; c, k = math.cos(math.radians(site['deg'])), math.sin(math.radians(site['deg'])); o = np.array(site['origin']); own = np.array(site['solids'][0][1]); lo, hi = own.min(0)-reach, own.max(0)+reach; seen = {site['id'], *site.get('also', [])}; n = 0
     mass = json.load(gzip.open(MAP/'massing.json.gz'))['buildings']
     for f in MAP.glob('chunks/*.gz'):
         _, i, j = map(int, f.name.split('.')[0].split('_'))
@@ -88,7 +92,7 @@ def one(key):
     a['p'] = np.stack([P[..., 0], P[..., 2], -P[..., 1]], -1); a['uv'] = UV; a['n'][..., :3] = np.round(np.stack([N[..., 0], N[..., 2], -N[..., 1]], -1)*127)
     cx = np.stack([R[:, 0]+.5, R[:, 0]+R[:, 2]-.5, R[:, 0]+R[:, 2]-.5, R[:, 0]+.5], 1); cy = np.stack([R[:, 1]+.5, R[:, 1]+.5, R[:, 1]+R[:, 3]-.5, R[:, 1]+R[:, 3]-.5], 1); a['l'][..., 0] = np.round(cx/S*65535); a['l'][..., 1] = np.round(cy/used*65535); a['x'] = X
     (d/'mesh.bin.gz').write_bytes(gzip.compress(a.tobytes(), 9, mtime=0)); c, k = math.cos(math.radians(site['deg'])), math.sin(math.radians(site['deg'])); W = lambda p: [round(site['origin'][0]+p[0]*c-p[1]*k, 3), round(site['origin'][1]+p[0]*k+p[1]*c, 3)]
-    json.dump(dict(id=site['id'], name=site['name'], origin=site['origin'], deg=round(site['deg'], 4), base=site['base'], quads=own, dark=bool(site.get('dark')), groups=[dict(mat=n, start=int(np.searchsorted(M, i)), count=int((M == i).sum()), far=int((far & (M == i)).sum())) for i, n in enumerate(sc.MATS) if (M == i).any()],
+    json.dump(dict(id=site['id'], name=site['name'], origin=site['origin'], deg=round(site['deg'], 4), base=site['base'], quads=own, dark=bool(site.get('dark')), also=site.get('also', []), groups=[dict(mat=n, start=int(np.searchsorted(M, i)), count=int((M == i).sum()), far=int((far & (M == i)).sum())) for i, n in enumerate(sc.MATS) if (M == i).any()],
                    solids=[dict(top=t, ring=[W(p) for p in r]+[W(r[0])]) for t, r in site['solids']], tint={n: pack.hexl(v).round(4).tolist() for n, v in pack.TINT.items()}), open(d/'meta.json', 'w'), separators=(',', ':'))
     print(key, [f'{f.name} {f.stat().st_size//1024} KB' for f in d.iterdir()])
 

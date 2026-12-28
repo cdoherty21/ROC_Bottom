@@ -13,9 +13,9 @@ async function tex(name, srgb, repeat = true) { const t = await texLoader.loadAs
 
 // surface: texture, size of one tile in metres, roughness, weathering
 const SURFACE = {brick: ['brick', 4.88, 3.2, .88, 1, [1.22, 1.20, 1.16]], orange: ['brick', 4.88, 3.2, .88, 1, [1.58, 1.27, .86]], stone: ['stone', 4.8, 3.2, .85, 1, [1.2, 1.2, 1.2]], pale: ['pale', 4.8, 3.3, .72, 1, [1.3, 1.29, 1.28]], buff: ['buff', 4.88, 3.2, .88, 1, [1.62, 1.60, 1.52]], copper: ['copper', 3, 3, .7, 0], dial: ['dial', 1, 1, .5, 0], flag: ['flag', 1, 1, .8, 0],
-  lime: ['stone', 4.8, 3.2, .85, .45, [1.7, 1.72, 1.75]], flaked: ['flaked', 4.88, 3.25, .86, 1, [1.3, 1.28, 1.26]], osb: ['osb', 1.22, 1.22, .8, 0, [1.35, 1.35, 1.35]], rust: ['rust', 3, 3, .8, 0, [1.3, 1.3, 1.3]], rbrick: ['painted', 2.44, 1.625, .75, 1, 4.6], ...Object.fromEntries(['cbrick', 'ybrick', 'cobrick', 'crbrick'].map(k => [k, ['common', 2.44, 1.625, .88, 1, 4.6]]))};
-const OLD = new Set(['tan', 'terra', 'wood', 'stucco', 'wpaint', 'trim', 'teal']), far = () => low ? 55 : 130; // weathered paint and stone; metres beyond which small parts are left out
-const ROUGH = {cornice: .6, frame: .55, black: .5, steel: .4, bronze: .45, yellow: .4, terra: .82};
+  brown: ['pale', 4.8, 3.3, .92, .7, [.62, .40, .30]], lime: ['stone', 4.8, 3.2, .85, .45, [1.7, 1.72, 1.75]], flaked: ['flaked', 4.88, 3.25, .86, 1, [1.3, 1.28, 1.26]], osb: ['osb', 1.22, 1.22, .8, 0, [1.35, 1.35, 1.35]], rust: ['rust', 3, 3, .8, 0, [1.3, 1.3, 1.3]], rbrick: ['painted', 2.44, 1.625, .75, 1, 4.6], ...Object.fromEntries(['cbrick', 'ybrick', 'cobrick', 'crbrick'].map(k => [k, ['common', 2.44, 1.625, .88, 1, 4.6]]))};
+const OLD = new Set(['tan', 'terra', 'wood', 'stucco', 'wpaint', 'trim', 'teal', 'pink']), far = () => low ? 55 : 130; // weathered paint and stone; metres beyond which small parts are left out
+const ROUGH = {marble: .28, marblew: .4, cornice: .6, frame: .55, black: .5, steel: .4, bronze: .45, yellow: .4, terra: .82};
 const WALL_PARS = `uniform sampler2D prMacro; uniform vec2 prTile; uniform float prWeather;\n`;
 const WALL = `
 #include <map_fragment>
@@ -89,8 +89,8 @@ async function loadOne(entry) {
 // Reads the small index first (so chunks know which buildings to leave out), then streams the models in.
 export async function initPhotoreal(scene, {low: l = false, changed = () => {}} = {}) {
   low = l; let index; try { const r = await fetch(BASE+'index.json'+V); if (!r.ok) return; index = await r.json(); } catch { return; }
-  await Promise.all(index.map(async e => { try { state.set(e.id, {key: e.key, meta: await (await fetch(BASE+e.key+'/meta.json'+V)).json(), root: null, failed: false}); } catch { /* the ordinary building stays */ } }));
-  (async () => { for (const e of state.values()) { try { await loadOne(e); scene.add(e.root); } catch (err) { console.warn('Photographic building unavailable', e.key, err); e.failed = true; } changed(e); } })();
+  await Promise.all(index.map(async e => { try { state.set(e.id, {key: e.key, meta: await (await fetch(BASE+e.key+'/meta.json'+V)).json(), root: null, failed: false}); for (const o of state.get(e.id).meta.also || []) state.set(o, state.get(e.id)); /* one model can replace several outlines */ } catch { /* the ordinary building stays */ } }));
+  (async () => { for (const e of new Set(state.values())) { try { await loadOne(e); scene.add(e.root); } catch (err) { console.warn('Photographic building unavailable', e.key, err); e.failed = true; } changed(e); } })();
 }
 export const photoreal = id => { const e = state.get(id); return e && !e.failed ? e : null; };
 export const photorealModels = () => [...state.entries()];

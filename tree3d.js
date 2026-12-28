@@ -1,76 +1,72 @@
-// 3D street trees: a few branching archetypes (tapered trunk, main limbs, twigs) with leaf clusters at the
-// limb ends. Each archetype is one merged wood geometry and one merged leaf geometry, normalised to
-// height 1 with natural proportions, then instanced per tree (scaled to the LiDAR height).
-// Leaf normals point outward from the crown centre so the canopy shades as a volume, and inner leaves
-// are darker (vertex colour), which reads as depth. Shapes are generic deciduous trees (maple / honey
-// locust / linden silhouettes); species are unknown.
+// 3D street trees. Each archetype is grown: a trunk and leader, scaffold limbs, side branches and twigs, with a spray of real-sized
+// leaves on every twig. Normalised to height 1, instanced per tree at the LiDAR height. Two versions: `near` for the trees around the
+// camera (tickTrees picks them) and a light `far` one for all others. Leaf normals point out of the crown so it shades as a volume.
+// Shapes are generic (maple / linden / honey locust habit); species are unknown.
 import * as THREE from '/vendor/three.module.min.js';
 import {mergeGeometries} from '/vendor/three_addons.js';
 
 function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = Math.imul(s ^ (s >>> 15), 2246822519) ^ Math.imul(s ^ (s >>> 13), 3266489917), (s >>>= 0) / 4294967296)); }
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z), UP = V3(0, 1, 0);
 
-// Bark UVs: u goes twice around, v runs along the limb in tree-height units (x12, about one bark-texture
-// repeat per 1.3 m on a 15 m tree), so the photo bark is neither stretched nor missing.
+// Bark UVs: u goes twice around, v runs along the limb in tree-height units, so the photo bark is neither stretched nor missing.
 function limb(a, b, r0, r1, sides = 6, v0 = 0) {
-  const dir = new THREE.Vector3().subVectors(b, a), len = dir.length();
+  const dir = V3().subVectors(b, a), len = dir.length();
   const g = new THREE.CylinderGeometry(r1, r0, len, sides, 1, true); g.translate(0, len / 2, 0);
-  const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2, v0 + (1 - uv.getY(i)) * len * 12);
-  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize())); g.translate(a.x, a.y, a.z);
+  const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (sides > 6 ? 2 : 1), v0 + (1 - uv.getY(i)) * len * 8);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, dir.normalize())); g.translate(a.x, a.y, a.z);
   return g;
 }
 
-// One archetype. shape: 'round' (maple), 'vase' (elm / zelkova), 'oval' (linden / pear).
-function archetype(seed, shape) {
-  const r = rng(seed), wood = [], leaves = [], tips = [];
-  const trunkTop = shape === 'vase' ? .32 : .4, top = new THREE.Vector3((r() - .5) * .04, trunkTop, (r() - .5) * .04);
-  // Trunk ~0.65 m across at the base of a 20 m tree: a root flare, then three segments with a gentle bend.
-  const lean = new THREE.Vector3((r() - .5) * .03, 0, (r() - .5) * .03), at = f => new THREE.Vector3(0, trunkTop * f, 0).addScaledVector(lean, Math.sin(f * Math.PI * .8)).lerp(top, f * f);
-  const ring = [0, .04, .38, .72, 1].map(at), rad = [.026, .017, .0155, .0135, .012];
-  for (let i = 0; i < 4; i++) wood.push(limb(ring[i], ring[i + 1], rad[i], rad[i + 1], 10, ring[i].y * 12));
-  const limbs = 4 + Math.floor(r() * 3);
-  for (let i = 0; i < limbs; i++) {
-    const ang = i / limbs * Math.PI * 2 + r() * .6, spread = shape === 'vase' ? .75 : shape === 'oval' ? .45 : .65;
-    const up = shape === 'vase' ? .5 : .38 + r() * .2;
-    const mid = top.clone().add(new THREE.Vector3(Math.cos(ang) * spread * .5, up * .55, Math.sin(ang) * spread * .5));
-    const end = top.clone().add(new THREE.Vector3(Math.cos(ang) * spread, up + .1 + r() * .12, Math.sin(ang) * spread));
-    wood.push(limb(top, mid, .016, .011), limb(mid, end, .011, .005, 5));
-    tips.push(end, mid.clone().lerp(end, .5));
-    for (let k = 0; k < 2; k++) { // twigs
-      const a2 = ang + (r() - .5) * 1.6, t = mid.clone().lerp(end, .3 + r() * .4), e = t.clone().add(new THREE.Vector3(Math.cos(a2) * .25, .15 + r() * .15, Math.sin(a2) * .25));
-      wood.push(limb(t, e, .006, .003, 4)); tips.push(e);
+// habit: trunk = height of the first limb; crown(t) = half-width at height t (0 first limb, 1 top); rise = how steeply limbs climb.
+const HABIT = {
+  round: {trunk: .27, limbs: 11, rise: .75, crown: t => .40 * Math.sqrt(Math.max(.03, 1 - (t * 1.15 - .38) ** 2 * 1.25))},
+  vase: {trunk: .30, limbs: 9, rise: 1.25, crown: t => .20 + .26 * Math.sqrt(t) * (1 - .55 * t * t)},
+  oval: {trunk: .24, limbs: 13, rise: .95, crown: t => .29 * Math.sqrt(Math.max(.03, 1 - (t * 1.2 - .42) ** 2 * 1.3))},
+};
+function archetype(seed, kind) {
+  const r = rng(seed), hb = HABIT[kind], near = [], far = [], sprays = [], J = k => (r() - .5) * k;
+  // Trunk with a root flare and a slight lean, carrying on as the leader through the crown.
+  const lean = V3(J(.05), 0, J(.05)), axis = t => V3(lean.x * t + .012 * Math.sin(t * 9 + seed), t, lean.z * t + .012 * Math.cos(t * 7 + seed)), rad = t => .0205 * Math.pow(1 - t * .97, .85) + .002;
+  const stops = [0, .025, .1, hb.trunk * .6, hb.trunk, .42, .56, .70, .83, .93];
+  for (let i = 1; i < stops.length; i++) { const a = stops[i - 1], b = stops[i], k = a === 0 ? 1.55 : 1; near.push(limb(axis(a), axis(b), rad(a) * k, rad(b), i < 6 ? 9 : 5, a * 8)); if (i > 1) { if (i < 8) far.push(limb(axis(a), axis(b), rad(a), rad(b), i < 6 ? 6 : 4, a * 8)); } else far.push(limb(axis(0), axis(.1), rad(0) * 1.3, rad(.1), 6)); }
+  const spray = (p, dir, size) => sprays.push({p, dir: dir.clone().normalize(), size});
+  const twig = (a, d, len, rr) => { const m = a.clone().addScaledVector(d, len * .5), e = m.clone().addScaledVector(d.clone().add(V3(J(.5), .12, J(.5))).normalize(), len * .5); near.push(limb(a, m, rr, rr * .7, 3), limb(m, e, rr * .7, rr * .3, 3)); spray(m, d.clone().add(V3(J(.9), J(.4), J(.9))), .105 + r() * .03); spray(e, d, .115 + r() * .035); return e; };
+  for (let i = 0; i < hb.limbs; i++) {
+    const t = i / (hb.limbs - 1), h = hb.trunk + (.88 - hb.trunk) * t * .92, ang = i * 2.39996 + J(.5), out = V3(Math.cos(ang), 0, Math.sin(ang)), reach = hb.crown(t) * (.88 + r() * .24), rise = hb.rise * (1 - .25 * t) * reach;
+    const a = axis(h), r0 = rad(h) * .62, pts = [a]; for (let k = 1; k <= 3; k++) { const f = k / 3; pts.push(a.clone().addScaledVector(out, reach * f).add(V3(J(.035), rise * (f * .8 + .2 * f * f) , J(.035)))); }
+    for (let k = 1; k <= 3; k++) { near.push(limb(pts[k - 1], pts[k], r0 * (1.15 - k * .28), r0 * (.87 - k * .24), 5)); }
+    far.push(limb(a, pts[2], r0, r0 * .4, 3));
+    const side = V3(-out.z, 0, out.x), n = 5;
+    for (let k = 0; k < n; k++) {                                              // side branches left and right, then twigs off them
+      const f = .34 + .62 * k / (n - 1), q = Math.min(2, Math.floor(f * 3)), b = pts[q].clone().lerp(pts[q + 1], f * 3 - q), s = k % 2 ? 1 : -1, L = reach * (.50 - .24 * f) * (.8 + r() * .5);
+      const d = out.clone().multiplyScalar(.55).addScaledVector(side, s * (.75 + J(.3))).add(V3(0, .32 + J(.5), 0)).normalize(), e = b.clone().addScaledVector(d, L);
+      near.push(limb(b, e, r0 * .32, r0 * .14, 4)); twig(e, d, .05 + r() * .03, r0 * .13);
+      for (let j = 0; j < 2; j++) twig(b.clone().lerp(e, .35 + .4 * j + J(.15)), d.clone().addScaledVector(side, (j ? 1 : -1) * .8).add(V3(J(.6), .25 + J(.5), J(.6))).normalize(), .045 + r() * .03, r0 * .11);
     }
+    twig(pts[3], out.clone().add(V3(0, .6, 0)).normalize(), .06, r0 * .16);
   }
-  tips.push(top.clone().add(new THREE.Vector3(0, shape === 'oval' ? .55 : .45, 0)));
-  // Crown centre and size (normalised so the crown spans radius ~1 and the tree height ~1).
-  const center = new THREE.Vector3(0, shape === 'oval' ? .66 : .62, 0);
-  const card = new THREE.PlaneGeometry(1, 1), q = new THREE.Quaternion(), e = new THREE.Euler(), m = new THREE.Matrix4(), s = new THREE.Vector3();
-  const clusters = [];
-  for (const tip of tips) for (let k = 0; k < 9; k++) clusters.push(tip.clone().add(new THREE.Vector3((r() - .5) * .42, (r() - .5) * .3, (r() - .5) * .42)));
-  for (let k = 0; k < 70; k++) { // fill the crown volume
-    const u = r() * Math.PI * 2, v = Math.acos(2 * r() - 1), rad = Math.cbrt(r()) * .8;
-    clusters.push(center.clone().add(new THREE.Vector3(Math.sin(v) * Math.cos(u) * rad, Math.cos(v) * rad * .55, Math.sin(v) * Math.sin(u) * rad)));
+  for (let k = 0; k < 5; k++) twig(axis(.80 + k * .035), V3(Math.cos(k * 2.4), .9, Math.sin(k * 2.4)).normalize(), .06, .003);
+  // Crown centre for the shading normals.
+  const centre = V3(); let top = 0; for (const s of sprays) { centre.add(s.p); top = Math.max(top, s.p.y); } centre.divideScalar(sprays.length); const span = V3(); for (const s of sprays) { const d = s.p.clone().sub(centre); span.set(Math.max(span.x, Math.abs(d.x)), Math.max(span.y, Math.abs(d.y)), Math.max(span.z, Math.abs(d.z))); }
+  const shadeGeo = (P, UVs, I) => {
+    const n = P.length, nor = new Float32Array(n * 3), col = new Float32Array(n * 3), pos = new Float32Array(n * 3);
+    P.forEach((p, i) => { const d = V3((p.x - centre.x) / span.x, (p.y - centre.y) / span.y, (p.z - centre.z) / span.z), L = d.length() || 1; pos.set([p.x, p.y, p.z], i * 3); nor.set(V3(d.x / L, d.y / L * .85 + .3, d.z / L).normalize().toArray(), i * 3); const s = Math.min(1.08, .36 + Math.min(1, L) * .58 + d.y * .16); col.set([s, s, s], i * 3); });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(UVs.flat()), 2)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(I); return g;
+  };
+  // Near: each spray is a card folded along its twig and drooping at the tip. Left half of the leaf atlas.
+  const P = [], U = [], I = [];
+  for (const {p, dir, size} of sprays) {
+    const s = V3().crossVectors(dir, V3(J(1.6), 1, J(1.6))).normalize(), up = V3().crossVectors(s, dir).normalize(), w = size * .52, b = P.length, fold = size * .16;
+    for (let j = 0; j <= 2; j++) for (let i = -1; i <= 1; i++) { const f = j / 2; P.push(p.clone().addScaledVector(dir, size * (f - .12)).addScaledVector(s, w * i).addScaledVector(up, (i ? fold : 0)).add(V3(0, -size * .22 * f * f, 0))); U.push([(i + 1) / 4 + .002, f]); }
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const k = b + j * 3 + i; I.push(k, k + 1, k + 4, k, k + 4, k + 3); }
   }
-  for (const c of clusters) {
-    for (let k = 0; k < 2; k++) { // two crossed cards per cluster, each a spray of leaves ~1.5-2.5 m across
-      const g = card.clone(), size = .14 + r() * .08;
-      e.set(r() * Math.PI, k * Math.PI / 2 + r(), r() * Math.PI); q.setFromEuler(e); m.compose(c, q, s.set(size, size, size)); g.applyMatrix4(m);
-      // Normals point away from the crown centre; inner leaves are shaded darker.
-      const n = g.attributes.normal, p = g.attributes.position, col = new Float32Array(p.count * 3);
-      for (let i = 0; i < p.count; i++) {
-        const d = new THREE.Vector3(p.getX(i), p.getY(i), p.getZ(i)).sub(center), L = d.length() || 1;
-        n.setXYZ(i, d.x / L, d.y / L * .8 + .2, d.z / L);
-        const shade = Math.min(1, .45 + L * .7 + (p.getY(i) - center.y) * .25); col.set([shade, shade, shade], i * 3);
-      }
-      g.setAttribute('color', new THREE.BufferAttribute(col, 3)); leaves.push(g);
-    }
-  }
-  const woodGeo = mergeGeometries(wood), leafGeo = mergeGeometries(leaves);
-  // Normalise to height 1, keeping the natural crown proportions (scaling a tree into an arbitrary box
-  // stretches every leaf card and reads as a weeping willow).
-  leafGeo.computeBoundingBox(); const bb = leafGeo.boundingBox, H = bb.max.y, R = Math.max(-bb.min.x, bb.max.x, -bb.min.z, bb.max.z);
-  for (const g of [woodGeo, leafGeo]) g.scale(1 / H, 1 / H, 1 / H);
-  woodGeo.computeVertexNormals();
-  return {wood: woodGeo, leaves: leafGeo, trunkFrac: trunkTop, ratio: R / H};
+  // Far: groups of sprays drawn as one clump. Right half of the atlas.
+  const Pf = [], Uf = [], If = [], picks = sprays.filter((_, i) => i % 5 === 0);
+  for (const {p, size} of picks) { const s = V3(J(2), J(.7), J(2)).normalize(), up = V3().crossVectors(s, V3(J(1), J(.5), J(1)).normalize()).normalize(), w = size * 1.15, b = Pf.length; for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { Pf.push(p.clone().addScaledVector(s, w * i).addScaledVector(up, w * j)); Uf.push([.75 + i * .247, .5 + j * .495]); } If.push(b, b + 1, b + 2, b, b + 2, b + 3); }
+  const out = {near: {wood: mergeGeometries(near), leaves: shadeGeo(P, U, I)}, far: {wood: mergeGeometries(far), leaves: shadeGeo(Pf, Uf, If)}};
+  let R = 0; for (const s of sprays) R = Math.max(R, Math.hypot(s.p.x, s.p.z)); const H = top + .05;
+  for (const v of [out.near, out.far]) for (const g of [v.wood, v.leaves]) g.scale(1 / H, 1 / H, 1 / H);
+  return {...out, ratio: (R + .03) / H};
 }
 
 let ARCH = null;
@@ -79,29 +75,90 @@ export function treeArchetypes() {
   return ARCH;
 }
 
+// LiDAR crowns against a tall wall take the wall's height: a 24 m "tree" 3 m wide in front of Sibley is a 9 m street tree.
+// Where a building at least that tall stands within 6 m of the trunk, a crown much taller than it is wide gets the height a street tree
+// of that width has. Trees in the open keep what was measured. wallNear(x, y, d) = height above ground of the tallest building within d metres.
+export function settleHeights(trees, wallNear) {
+  return trees.map(t => { const [x, y, h, r] = t, own = 2.6 + 2.0 * Math.max(1.6, r || 0); return h > own * 1.25 && wallNear(x, y, 6) > h * .6 ? [x, y, own, ...t.slice(3)] : t; });
+}
+
+// The square opening in the paving round a street tree: soil inside a thin granite edge, set square to the grid. Size is typical, not surveyed.
+let pit = null;
+export function treePits(trees, group, {groundAt}) {
+  if (!trees.length) return;
+  if (!pit) { const soil = new THREE.PlaneGeometry(1.36, 1.36).rotateX(-Math.PI / 2).translate(0, .012, 0), edge = []; for (const [x, z, w, d] of [[0, .73, 1.56, .1], [0, -.73, 1.56, .1], [.73, 0, .1, 1.36], [-.73, 0, .1, 1.36]]) edge.push(new THREE.BoxGeometry(w, .05, d).translate(x, .005, z));
+    pit = [[soil, new THREE.MeshStandardMaterial({color: 0x3b2f25, roughness: 1})], [mergeGeometries(edge), new THREE.MeshStandardMaterial({color: 0x8d8a83, roughness: .85})]]; }
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion().setFromAxisAngle(UP, .2697), one = V3(1, 1, 1);
+  for (const [g, mat] of pit) { const o = new THREE.InstancedMesh(g, mat, trees.length); trees.forEach(([x, y], i) => o.setMatrixAt(i, m.compose(V3(x, groundAt(x, y), -y), q, one))); o.receiveShadow = true; o.computeBoundingSphere(); group.add(o); }
+}
+
+const planted = new Set(); // one record per chunk: {group, trees: [{matrix, x, z, k, wood, leaves, i}]}
+const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
 // trees [[x, y, h, r], ...] -> adds instanced wood and leaves per archetype to `group`. groundAt(x, y) in metres.
 // leafMat should have vertexColors on (CROWN in play3d.js); instance colours vary the foliage per tree.
 export function plantTrees(trees, group, {groundAt, woodMat, leafMat, seed = 1, shadows = true}) {
-  const arch = treeArchetypes(), buckets = arch.map(() => []);
-  trees.forEach((t, i) => buckets[(Math.floor(Math.abs(t[0] * 7.3 + t[1] * 3.1)) + seed) % arch.length].push(t));
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
+  const arch = treeArchetypes(), buckets = arch.map(() => []), rec = {group, trees: []};
+  trees.forEach(t => buckets[(Math.floor(Math.abs(t[0] * 7.3 + t[1] * 3.1)) + seed) % arch.length].push(t));
+  const q = new THREE.Quaternion(), s = V3(), p = V3(), c = new THREE.Color();
   buckets.forEach((list, k) => {
     if (!list.length) return;
-    const wood = new THREE.InstancedMesh(arch[k].wood, woodMat, list.length), leaves = new THREE.InstancedMesh(arch[k].leaves, leafMat, list.length);
+    const wood = new THREE.InstancedMesh(arch[k].far.wood, woodMat, list.length), leaves = new THREE.InstancedMesh(arch[k].far.leaves, leafMat, list.length);
     list.forEach(([x, y, h, r], i) => {
-      // Height from LiDAR; the crown width follows the measured radius but only within 20-25 % of the
-      // archetype's own shape, so leaves stay leaf-shaped.
-      const hh = Math.max(4, h), rr = Math.max(1.6, Math.min(6.5, r || hh * .3)), rot = ((x * 13.7 + y * 7.9) % 6.283);
-      const sxz = hh * Math.max(.8, Math.min(1.25, rr / (hh * arch[k].ratio)));
-      m.compose(p.set(x, groundAt(x, y), -y), q.setFromAxisAngle(up, rot), s.set(sxz, hh, sxz));
+      // Height from LiDAR; the crown width follows the measured radius but only within 25-30 % of the archetype's own shape.
+      const hh = Math.max(4, h), rr = Math.max(1.6, Math.min(7, r || hh * .3)), rot = ((x * 13.7 + y * 7.9) % 6.283);
+      const sxz = hh * Math.max(.75, Math.min(1.3, rr / (hh * arch[k].ratio))), m = new THREE.Matrix4().compose(p.set(x, groundAt(x, y) - .02, -y), q.setFromAxisAngle(UP, rot), s.set(sxz, hh, sxz));
       wood.setMatrixAt(i, m); leaves.setMatrixAt(i, m);
-      const v = Math.abs(Math.sin(x * 12.9898 + y * 78.233)) % 1;
-      c.setRGB(.78 + v * .22, .78 + v * .22, .78 + v * .22); leaves.setColorAt(i, c); // brightness only: the season shader picks each tree's hue
+      const v = Math.abs(Math.sin(x * 12.9898 + y * 78.233)) % 1, b = .80 + v * .2;
+      leaves.setColorAt(i, c.setRGB(b, b, b)); // brightness only: the season shader picks each tree's hue
+      rec.trees.push({matrix: m, x, z: -y, k, wood, leaves, i, b});
     });
-    wood.castShadow = leaves.castShadow = shadows; leaves.receiveShadow = true;
-    wood.computeBoundingSphere(); leaves.computeBoundingSphere();
-    group.add(wood, leaves);
+    wood.castShadow = leaves.castShadow = shadows; leaves.receiveShadow = true; wood.computeBoundingSphere(); leaves.computeBoundingSphere(); group.add(wood, leaves);
   });
+  planted.add(rec);
+}
+
+// The closest trees are drawn from the detailed set instead. Call every frame; it only works when the camera has moved.
+let pool = null, shown = [], lastAt = V3(1e9, 0, 0), lastTime = 0;
+export function tickTrees(scene, camera, {woodMat, leafMat, low = false, shadows = true}) {
+  const now = performance.now(); if (now - lastTime < 350) return; lastTime = now;
+  const cap = low ? 12 : 36, range = low ? 42 : 70, c = camera.position, arch = treeArchetypes();
+  if (!pool) { pool = arch.map(a => { const g = new THREE.Group(), w = new THREE.InstancedMesh(a.near.wood, woodMat, cap), l = new THREE.InstancedMesh(a.near.leaves, leafMat, cap); w.count = l.count = 0; w.frustumCulled = l.frustumCulled = false; w.castShadow = l.castShadow = shadows; l.receiveShadow = true; l.setColorAt(0, new THREE.Color(1, 1, 1)); g.add(w, l); g.name = 'near trees'; scene.add(g); return {w, l}; }); }
+  const near = []; for (const rec of planted) { if (!rec.group.parent) { if (rec.live) planted.delete(rec); continue; } rec.live = true; for (const t of rec.trees) { const d = Math.hypot(t.x - c.x, t.z - c.z); if (d < range) near.push([d, t]); } }
+  near.sort((a, b) => a[0] - b[0]); const next = near.slice(0, cap).map(n => n[1]);
+  if (next.length === shown.length && c.distanceTo(lastAt) < 2.5 && next.every((t, i) => t === shown[i])) return;
+  lastAt.copy(c); const keep = new Set(next), before = new Set(shown), touch = new Set();
+  const put = (t, m) => { for (const o of [t.wood, t.leaves]) { o.setMatrixAt(t.i, m); touch.add(o); } };
+  for (const t of shown) if (!keep.has(t)) put(t, t.matrix);
+  for (const t of next) if (!before.has(t)) put(t, HIDDEN);
+  for (const o of touch) o.instanceMatrix.needsUpdate = true;
+  const col = new THREE.Color();
+  pool.forEach(({w, l}, k) => { let n = 0; for (const t of next) if (t.k === k) { w.setMatrixAt(n, t.matrix); l.setMatrixAt(n, t.matrix); l.setColorAt(n, col.setRGB(t.b, t.b, t.b)); n++; } w.count = l.count = n; w.visible = l.visible = n > 0; w.instanceMatrix.needsUpdate = l.instanceMatrix.needsUpdate = l.instanceColor.needsUpdate = true; });
+  shown = next;
+}
+
+// Leaf atlas, 1024 x 512: left = one twig with its leaves, right = a clump of many twigs for distant trees. Painted here, not a photo.
+// Transparent texels keep a leaf colour (no dark outlines) and each smaller mip keeps the same leaf area (crowns do not thin out).
+export function leafTexture() {
+  const W = 1024, H = 512, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d', {willReadFrequently: true}), r = rng(831);
+  const leaf = (x, y, a, sz, light) => {
+    g.save(); g.translate(x, y); g.rotate(a); const hue = 84 + r() * 16, sat = 34 + r() * 12, L = light + (r() - .5) * 9;
+    const shape = () => { g.beginPath(); g.moveTo(0, 0); const lobes = [[.30, .10], [.62, .02], [.46, .30], [.74, .52], [.40, .58], [.30, .82], [0, 1.08]]; g.quadraticCurveTo(sz * .12, -sz * .02, sz * lobes[0][0], -sz * lobes[0][1]); for (let i = 1; i < lobes.length; i++) g.lineTo(sz * lobes[i][0], -sz * lobes[i][1]); for (let i = lobes.length - 2; i >= 0; i--) g.lineTo(-sz * lobes[i][0], -sz * lobes[i][1]); g.closePath(); };
+    const grd = g.createLinearGradient(-sz * .6, 0, sz * .6, 0); grd.addColorStop(0, `hsl(${hue},${sat}%,${L - 5}%)`); grd.addColorStop(.49, `hsl(${hue},${sat}%,${L}%)`); grd.addColorStop(.51, `hsl(${hue},${sat}%,${L + 7}%)`); grd.addColorStop(1, `hsl(${hue},${sat}%,${L + 2}%)`);
+    shape(); g.fillStyle = grd; g.fill(); g.lineJoin = 'round'; g.strokeStyle = `hsla(${hue},${sat}%,${L - 12}%,.7)`; g.lineWidth = Math.max(.8, sz * .018); g.stroke();
+    g.strokeStyle = `hsla(${hue - 14},30%,${L + 15}%,.75)`; g.lineWidth = Math.max(.7, sz * .022); g.beginPath(); for (const [u, v] of [[0, .95], [.55, .42], [-.55, .42], [.42, .08], [-.42, .08]]) { g.moveTo(0, 0); g.lineTo(sz * u, -sz * v); } g.stroke(); g.restore();
+  };
+  const twig = (x0, y0, x1, y1, n, sz, light) => { const bx = (x1 - x0), by = (y1 - y0), a0 = Math.atan2(bx, -by); g.strokeStyle = 'hsl(32,24%,24%)'; g.lineCap = 'round'; g.lineWidth = Math.max(1.5, sz * .07); g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(x0 + bx * .5 + by * .05, y0 + by * .5, x1, y1); g.stroke(); for (let i = 0; i < n; i++) { const f = (i + .6) / n, x = x0 + bx * f, y = y0 + by * f, s = i % 2 ? 1 : -1, a = a0 + s * (.95 - .55 * f) + (r() - .5) * .5, L = sz * (.28 + r() * .15); const px = x + Math.sin(a) * L, py = y - Math.cos(a) * L; g.lineWidth = Math.max(1, sz * .03); g.beginPath(); g.moveTo(x, y); g.lineTo(px, py); g.stroke(); leaf(px, py, a + (r() - .5) * .5, sz * (.8 + r() * .35), light + (r() - .5) * 8); } leaf(x1, y1, a0, sz, light + 4); };
+  g.save(); g.beginPath(); g.rect(0, 0, 512, 512); g.clip();
+  twig(256, 500, 120, 190, 5, 74, 31); twig(256, 500, 400, 205, 5, 74, 32); twig(256, 512, 256, 96, 9, 84, 36); g.restore();
+  g.save(); g.beginPath(); g.rect(514, 0, 510, 512); g.clip();
+  for (let i = 0; i < 46; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * 165, x = 768 + Math.cos(a) * d, y = 262 + Math.sin(a) * d, b = Math.atan2(y - 262, x - 768) + (r() - .5) * 1.2, L = 40 + r() * 30; twig(x, y, x + Math.cos(b) * L, y + Math.sin(b) * L, 4, 30, 27 + i / 46 * 9 - (y - 262) * .018); } g.restore();
+  const src = g.getImageData(0, 0, W, H).data, px = new Uint8Array(W * H * 4); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const a = (y * W + x) * 4, b = ((H - 1 - y) * W + x) * 4, al = src[a + 3]; if (al > 8) { px[b] = src[a]; px[b + 1] = src[a + 1]; px[b + 2] = src[a + 2]; } else { px[b] = 92; px[b + 1] = 108; px[b + 2] = 58; } px[b + 3] = al; }
+  const cover = (d, k) => { let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] * k > 115) n++; return n / (d.length / 4); }, want = cover(px, 1), mips = [{data: px, width: W, height: H}];
+  for (let w = W, h = H, prev = px; w > 1 || h > 1;) {
+    const nw = Math.max(1, w >> 1), nh = Math.max(1, h >> 1), d = new Uint8Array(nw * nh * 4); for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) { let R = 0, G = 0, B = 0, A = 0, S = 0; for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const k = (Math.min(h - 1, y * 2 + j) * w + Math.min(w - 1, x * 2 + i)) * 4, a = prev[k + 3] + 1; R += prev[k] * a; G += prev[k + 1] * a; B += prev[k + 2] * a; S += a; A += prev[k + 3]; } const o = (y * nw + x) * 4; d[o] = R / S; d[o + 1] = G / S; d[o + 2] = B / S; d[o + 3] = A / 4; }
+    prev = d; w = nw; h = nh; let lo = .5, hi = 6; for (let i = 0; i < 12; i++) { const k = (lo + hi) / 2; if (cover(d, k) < want) lo = k; else hi = k; } const o = new Uint8Array(d); for (let i = 3; i < o.length; i += 4) o[i] = Math.min(255, o[i] * hi); mips.push({data: o, width: w, height: h});
+  }
+  const t = new THREE.DataTexture(px, W, H, THREE.RGBAFormat); t.mipmaps = mips; t.generateMipmaps = false; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
 }
 
 // Fallen leaves (fall only; the caller hides the material in other seasons): flat clumps scattered under

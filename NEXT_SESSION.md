@@ -1,6 +1,6 @@
 # Next session: start here
 
-**December 27, 2026:** new visual work happens in `web/` (static, opens on any device). Start with [docs/WEB_VERSION.md](docs/WEB_VERSION.md). Photographic buildings in the game so far: Sibley, Granite, the Main and Clinton corner row, Alliance, National Company, 155 East Main. Next: 200 East Main, One East Avenue, then street trees and pavement. The rest of this file is about the older local game.
+**December 27, 2026:** new visual work happens in `web/` (static, opens on any device). Start with [docs/WEB_VERSION.md](docs/WEB_VERSION.md). Photographic buildings in the game so far: Sibley, Granite, the Main and Clinton corner row, Alliance, National Company, 155 East Main, the block from Stone to Clinton, One East Avenue. Trees and sidewalks were rebuilt December 28. Next: the office block at Main and Clinton, then Wilder, Powers and Talman. The rest of this file is about the older local game.
 
 Read this, then `CITY_MASTER_PLAN.md`, then the top task in `CITY_BUILD_QUEUE.json`.
 
