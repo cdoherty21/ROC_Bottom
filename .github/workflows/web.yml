@@ -1,19 +1,24 @@
 name: Publish the browser version
-# Copies web/ to the gh-pages branch, which GitHub Pages serves at https://cdoherty21.github.io/ROC_Bottom/
+# Puts the game and the map together and copies the result to gh-pages: https://cdoherty21.github.io/ROC_Bottom/
 on:
   push:
     branches: [main]
-    paths: ['web/**', '.github/workflows/web.yml']
+    paths-ignore: ['docs/**', '**.md', 'unreal/**']
   workflow_dispatch:
+  workflow_call:
 concurrency: {group: web, cancel-in-progress: true}
 permissions: {contents: write}
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: node tools/cloud.mjs map || node tools/cloud.mjs proving   # the synthetic test map only until the first real one exists
+      - run: node tools/cloud.mjs build /tmp/site
       - run: |
-          cd web && touch .nojekyll && git init -q -b gh-pages && git add -A
+          cd /tmp/site && git init -q -b gh-pages && git add -A
           git -c user.name=roc-bot -c user.email=roc-bot@users.noreply.github.com commit -qm "Browser version of ${GITHUB_SHA::7}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages

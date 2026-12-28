@@ -1,0 +1,52 @@
+// Stands in for the ROC Studio server on a static host (GitHub Pages): every /api address the game asks for is answered from map/.
+// Loaded before any game code. Studio itself never loads this file.
+'use strict';
+(() => {
+  const here = new URL('./', document.currentScript.src).href, real = window.fetch.bind(window), MAP = here+'map/', memo = new Map();
+  const cid = id => String(id).replace(/:/g, '_'), json = (v, status = 200) => new Response(JSON.stringify(v), {status, headers: {'Content-Type': 'application/json'}});
+  // .json.gz is stored packed; some hosts unpack it on the way, so look at the first bytes.
+  async function gz(rel) {
+    const r = await real(MAP+rel); if (!r.ok) return null; const b = new Uint8Array(await r.arrayBuffer());
+    return b[0] === 31 && b[1] === 139 ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))) : new Response(b);
+  }
+  const once = (k, f) => memo.get(k) || memo.set(k, f()).get(k);
+  const packed = async (rel, miss = 'Not in this build') => await gz(rel) || json({error: miss}, 404);
+  const graph = () => once('graph', async () => { const d = await (await gz('roads.json.gz')).json(), cells = new Set(d.chunks), s = d.size; return new window.ROCGps.RoadGraph(d.roads, (x, y) => cells.has(`${s}:${Math.floor(x/s)}:${Math.floor(y/s)}`)); });
+  const houses = () => once('houses', async () => (await (await gz('footprints.json.gz'))?.json()) || []);
+  async function gps(what, q) {
+    try {
+      const g = await graph(), n = k => JSON.parse(q.get(k) || 'null');
+      if (what === 'route') return json(g.route(n('start'), n('end'))); if (what === 'search') return json(g.search((q.get('q') || '').slice(0, 100)));
+      const b = n('bounds'), major = (q.get('major') ?? '1') === '1'; if (!Array.isArray(b) || b.length !== 4 || b[0] > b[2] || b[1] > b[3]) throw Error('Invalid map bounds');
+      if (what === 'roads') return json(g.map(b, major));
+      let buildings = []; if (!major && q.get('detail') === '1' && Math.max(b[2]-b[0], b[3]-b[1]) <= 9000) buildings = (await houses()).filter(p => { const r = p[0]; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of r) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return x1 >= b[0] && x0 <= b[2] && y1 >= b[1] && y0 <= b[3]; }).slice(0, 4200);
+      return json({roads: major ? g.overview(b) : g.map(b, false), buildings});
+    } catch (e) { return json({error: e.message}, 400); }
+  }
+  function api(path, q, method) {
+    const id = q.get('id');
+    if (method !== 'GET') return json({error: 'This is the web version: the map is already built.'}, 404);
+    if (path.startsWith('/api/gps/')) return gps(path.slice(9), q);
+    switch (path) {
+      case '/api/snapshot': return packed('snapshot.json.gz');
+      case '/api/chunk': return packed(`chunks/${cid(id)}.json.gz`, 'Missing chunk');
+      case '/api/detail/chunk': return packed(`detail/${cid(id)}.json.gz`, 'No 3D detail for this chunk');
+      case '/api/massing': return packed('massing.json.gz'); case '/api/interiors': return packed('interiors.json.gz'); case '/api/world-regions': return packed('regions.json.gz');
+      case '/api/props': return packed('props.json.gz'); case '/api/browser-build': return packed('build.json.gz'); case '/api/browser-build/world': return packed('world.json.gz');
+      case '/api/facades': return json([]); case '/api/game-buildings': return json({ids: [], materials: []}); case '/api/recon/models': return json({models: []});
+      case '/api/job': return json({job: {}}); case '/api/health': return json({status: 'ok', web: true});
+      case '/api/material': return real(url(path+'?'+q));
+      default: return json({error: 'Not in the web version'}, 404);
+    }
+  }
+  // File addresses used by image and model loaders (see vendor/three.module.min.js in the built site).
+  function url(u) {
+    if (typeof u !== 'string') return u; const at = u.indexOf('/api/'); if (at < 0 || /^(data|blob):/.test(u)) return u; const x = new URL(u.slice(at), 'http://x'), q = x.searchParams;
+    if (x.pathname === '/api/material' && /^\w+$/.test(q.get('role')) && /^\w+$/.test(q.get('channel'))) return `${MAP}materials/${q.get('role')}-${q.get('channel')}.${q.get('channel') === 'hdr' ? 'hdr' : 'jpg'}`;
+    if (x.pathname.startsWith('/api/prop/')) return MAP+'props/'+x.pathname.slice(10);
+    return 'data:,'; // photos that are not published: the game falls back to its painted look
+  }
+  window.ROC = {url, web: true};
+  window.fetch = (input, init) => { const u = typeof input === 'string' ? input : input instanceof URL ? input.href : null; if (u?.startsWith('/api/')) { const x = new URL(u, 'http://x'); return Promise.resolve(api(x.pathname, x.searchParams, (init?.method || 'GET').toUpperCase())); } return real(input, init); };
+  try { for (const k of ['roc.skipRelief', 'roc.skipDefects']) localStorage.setItem(k, '1'); } catch { /* private mode */ }
+})();

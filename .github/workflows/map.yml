@@ -1,0 +1,36 @@
+name: Build the Rochester map
+# Downloads public map data on GitHub's machine and saves the finished map to the map-data branch. No desktop involved.
+on:
+  push:
+    branches: [main]
+    paths: ['tools/cloud_map.py', '.github/workflows/map.yml', 'world_detail.py', 'world_streets.py', 'world_massing.py', 'world_shared.py', 'world_trees.py', 'world_water.py', 'shared_world/liberty_pole.json']
+  workflow_dispatch:
+    inputs:
+      area: {description: 'downtown or city', default: city}
+concurrency: {group: map, cancel-in-progress: true}
+permissions: {contents: write}
+jobs:
+  map:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    env: {ROC_WORLD_ROOT: /tmp/roc-world, ROC_NO_LOGON_RESUME: '1'}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: actions/cache@v4
+        with:
+          path: /tmp/roc-world
+          key: roc-world-${{ github.run_id }}
+          restore-keys: roc-world-
+      - run: python -m pip install -q -r requirements-world.txt
+      - run: python tools/cloud_map.py /tmp/map --area ${{ inputs.area || 'city' }}
+      - name: Save to the map-data branch
+        run: |
+          cd /tmp/map && git init -q -b map-data && git add -A
+          git -c user.name=roc-bot -c user.email=roc-bot@users.noreply.github.com commit -qm "Map built from ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" map-data
+  publish:
+    needs: map
+    uses: ./.github/workflows/web.yml
+    permissions: {contents: write}

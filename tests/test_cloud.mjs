@@ -1,0 +1,21 @@
+// The version without a desktop: the site builds with no server addresses left, and browser GPS matches world_gps.py.
+import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import {execFileSync} from 'node:child_process';
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'roc-cloud-')); process.env.ROC_MAP = path.join(tmp, 'map');
+execFileSync(process.execPath, ['tools/cloud.mjs', 'proving'], {env: process.env}); const {build} = await import('../tools/cloud.mjs'); build(path.join(tmp, 'site'));
+const has = f => fs.existsSync(path.join(tmp, 'site', f)); for (const f of ['index.html', 'play3d.js', 'static_api.js', 'touch.js', 'gps_core.js', 'gameplay.json', 'map/snapshot.json.gz', 'sibley-square/index.html', 'vendor/three.core.js', '.nojekyll']) assert(has(f), f);
+for (const f of fs.readdirSync(path.join(tmp, 'site'))) if (f.endsWith('.js')) { const m = path.join(tmp, 'x.mjs'); fs.copyFileSync(path.join(tmp, 'site', f), m); execFileSync(process.execPath, ['--check', m]); for (const [, n] of fs.readFileSync(m, 'utf8').matchAll(/from ['"]\.\/([\w./-]+)['"]/g)) assert(has(n), `${f} imports ${n}`); }
+await import('../cloud/gps_core.js'); let seed = 5; const rnd = () => (seed = seed*16807%2147483647)/2147483647, kinds = ['primary', 'residential', 'service', 'secondary', 'motorway', 'tertiary', 'footway'], roads = [];
+for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) for (const [a, b] of [[1, 0], [0, 1]]) if (i+a < 9 && j+b < 9 && rnd() > .12) { const k = kinds[Math.floor(rnd()*7)], t = {highway: k}; if (rnd() < .2) t.oneway = rnd() < .5 ? 'yes' : '-1'; if (rnd() < .05) t.access = 'private'; roads.push({name: `Street ${a ? j : 'N'+i}`, points: [[i*130, j*110], [i*130+a*60+3, j*110+b*50+4], [(i+a)*130, (j+b)*110]], tags: t}); }
+const asks = Array.from({length: 40}, () => [[rnd()*1040, rnd()*880], [rnd()*1040, rnd()*880]]), py = `
+import json,sys
+sys.path.insert(0,'.')
+from world_gps import RoadGraph
+d=json.load(sys.stdin);g=RoadGraph(d['roads'],lambda p:p[0]<900);out=[]
+for a,b in d['asks']:
+    try: out.append(g.route(a,b)['distance_m'])
+    except ValueError: out.append(None)
+print(json.dumps({'routes':out,'nodes':len(g.nodes),'edges':len(g.edges),'search':[r['name'] for r in g.search('street')],'map':len(g.map((100,100,700,700),False)),'over':[r['points'] for r in g.overview((0,0,2000,2000))]}))`;
+const want = JSON.parse(execFileSync(process.env.PYTHON || 'python3', ['-c', py], {input: JSON.stringify({roads, asks})})), g = new globalThis.ROCGps.RoadGraph(roads, x => x < 900), got = asks.map(([a, b]) => { try { return g.route(a, b).distance_m; } catch { return null; } });
+got.forEach((v, i) => assert(v === want.routes[i] || Math.abs(v-want.routes[i]) <= 1, `route ${i}: ${v} / ${want.routes[i]}`)); assert(got.filter(v => v).length > 10);
+assert.equal(g.nodes.length, want.nodes); assert.equal(g.edges.length, want.edges); assert.deepEqual(g.search('street').map(r => r.name), want.search); assert.equal(g.map([100, 100, 700, 700], false).length, want.map); assert.deepEqual(g.overview([0, 0, 2000, 2000]).map(r => r.points), want.over);
+fs.rmSync(tmp, {recursive: true, force: true}); console.log('cloud version ok:', got.filter(v => v).length, 'routes match');

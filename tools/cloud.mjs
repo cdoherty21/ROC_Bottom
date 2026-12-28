@@ -1,0 +1,70 @@
+// The whole game as a static site: no desktop, no Studio, no Python.
+//   node tools/cloud.mjs map              fetch the real Rochester map that GitHub built (branch map-data) into .cloud/map
+//   node tools/cloud.mjs proving          make the small synthetic test map instead (labelled, never Rochester)
+//   node tools/cloud.mjs build [OUT]      game + map -> .cloud/site
+//   node tools/cloud.mjs serve [PORT]     build, then serve on http://127.0.0.1:8790 (also answers /play/latest for the QA tools)
+//   node tools/cloud.mjs shot OUT.jpg [x y yaw pitch h fov]   picture of the running game; --phone for a phone screen
+import fs from 'node:fs'; import path from 'node:path'; import http from 'node:http'; import zlib from 'node:zlib'; import {execFileSync, execSync} from 'node:child_process'; import {createRequire} from 'node:module'; import {fileURLToPath} from 'node:url';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), WORK = path.join(ROOT, '.cloud'), read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+export const mapDir = () => process.env.ROC_MAP || path.join(WORK, 'map');
+// Studio's own list of game files, read from studio.py so the two versions never drift apart.
+export function routes() { const r = new Map([...read('studio.py').matchAll(/"(\/[\w./-]+)":\s*\("([\w./-]+)",\s*"([^"]+)"\)/g)].map(m => [m[1], m[2]])); for (const f of ['world.js', 'controls.js']) r.set('/'+f, f); return r; }
+const SKIP = /^\/(studio|browser_panel|recon_panel|city$|city\.js|play3d$|facades|unreal)/;
+
+export function build(out = path.join(WORK, 'site'), map = mapDir()) {
+  if (!fs.existsSync(path.join(map, 'snapshot.json.gz'))) throw Error(`No map in ${map}. Run: node tools/cloud.mjs map`);
+  fs.rmSync(out, {recursive: true, force: true}); fs.mkdirSync(path.join(out, 'vendor'), {recursive: true});
+  const r = routes(), name = u => u.slice(1).replace(/\.mjs$/, '.js'), known = new Set([...r.keys()].filter(u => !SKIP.test(u)));
+  // absolute game addresses -> relative ones, so the site works in any folder
+  const fix = (s, depth) => s.replace(/(['"`])(\/[\w./-]+\.(?:js|mjs|json|css|jpg))(?=['"`?])/g, (m, q, u) => known.has(u) ? q+(depth ? '../' : './')+name(u) : m).replace(/(['"`])\.\/([\w-]+)\.mjs\1/g, '$1./$2.js$1');
+  for (const u of known) {
+    const f = r.get(u), to = path.join(out, name(u)); fs.mkdirSync(path.dirname(to), {recursive: true});
+    if (/\.(js|mjs|css|json)$/.test(f)) { let s = read(f); if (!/three\.module/.test(f)) s = fix(s, u.startsWith('/vendor/')); if (f === 'game_shell.js') s = s.replaceAll('href="/studio">ROC Studio</a>', 'href="./sibley-square/">Sibley Square preview</a>').replace(' <b>Aerial reference</b> NYS ITS Geospatial Services (local copy).', ''); s = s.replace(/href="\/studio[^"]*"/g, 'href="./"'); if (f === 'play3d.js') s = s.replace(' · Aerial photos: ${detail.ortho.credit} (local reference copy) ', '').replace("'No browser build yet — open it from ROC Studio (Play Browser Build).'", "'Synthetic test map, not Rochester'"); fs.writeFileSync(to, s); }
+    else fs.copyFileSync(path.join(ROOT, f), to);
+  }
+  // three.js, with every loader address passed through static_api.js
+  fs.renameSync(path.join(out, 'vendor/three.module.min.js'), path.join(out, 'vendor/three.core.js'));
+  fs.writeFileSync(path.join(out, 'vendor/three.module.min.js'), "import {DefaultLoadingManager} from './three.core.js';\nDefaultLoadingManager.setURLModifier(u => window.ROC ? window.ROC.url(u) : u);\nexport * from './three.core.js';\n");
+  for (const f of ['gps_core.js', 'static_api.js', 'touch.js']) fs.copyFileSync(path.join(ROOT, 'cloud', f), path.join(out, f));
+  let h = fix(read('play3d.html'), false).replace('initial-scale=1"', 'initial-scale=1,maximum-scale=1,viewport-fit=cover"').replace('<title>ROC Bottom | 3D Downtown</title>', '<title>ROC Bottom</title><link rel="icon" href="data:,">').replace(/<a href="\/play">.*?<\/a><a href="\/studio">.*?<\/a>/, '')
+    .replace('Streaming local chunks — no internet needed.', 'Loading the streets around the Liberty Pole.').replace('<script src="./world.js">', '<script src="./gps_core.js"></script><script src="./static_api.js"></script><script src="./world.js">').replace('</body>', '<script type="module" src="./touch.js"></script></body>');
+  if (!h.includes('static_api.js')) throw Error('play3d.html changed: could not add static_api.js'); fs.writeFileSync(path.join(out, 'index.html'), h);
+  fs.cpSync(map, path.join(out, 'map'), {recursive: true}); fs.cpSync(path.join(ROOT, 'web'), path.join(out, 'sibley-square'), {recursive: true}); fs.writeFileSync(path.join(out, '.nojekyll'), '');
+  const left = []; for (const f of fs.readdirSync(out)) if (/\.(js|html)$/.test(f)) for (const m of fs.readFileSync(path.join(out, f), 'utf8').matchAll(/(?:from |import\(|src=|href=)['"]\/(?!api)[^'"]*/g)) left.push(f+': '+m[0]);
+  if (left.length) throw Error('Addresses that need the desktop server:\n'+left.join('\n'));
+  let n = 0, b = 0; const walk = d => fs.readdirSync(d, {withFileTypes: true}).forEach(e => { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else { n++; b += fs.statSync(p).size; } }); walk(out);
+  console.log(`site: ${n} files, ${(b/1048576).toFixed(1)} MB in ${out}`); if (b > 950*1048576) throw Error('GitHub Pages allows 1 GB'); return out;
+}
+const MIME = {html: 'text/html', js: 'text/javascript', json: 'application/json', css: 'text/css', jpg: 'image/jpeg', png: 'image/png', gz: 'application/gzip', glb: 'model/gltf-binary', gltf: 'model/gltf+json'};
+export function serve(dir, port = 8790) {
+  const s = http.createServer((q, a) => { let u = decodeURIComponent(q.url.split('?')[0]); if (u === '/play/latest' || u === '/play3d') u = '/'; if (u.endsWith('/')) u += 'index.html'; const f = path.join(dir, path.normalize(u)); fs.readFile(f, (e, d) => { a.writeHead(e ? 404 : 200, {'Content-Type': MIME[f.split('.').pop()] || 'application/octet-stream', 'Cache-Control': 'no-store'}); a.end(e ? 'Not found' : d); }); });
+  return new Promise(done => s.listen(port, '127.0.0.1', () => done(s)));
+}
+async function proving() {
+  const pg = await import('./roc_proving_ground.mjs'), s = await pg.serve(0), base = `http://127.0.0.1:${s.address().port}`, out = mapDir(), get = async u => (await fetch(base+u)).json(), put = (f, v) => { const p = path.join(out, f+'.json.gz'); fs.mkdirSync(path.dirname(p), {recursive: true}); fs.writeFileSync(p, zlib.gzipSync(JSON.stringify(v))); };
+  fs.rmSync(out, {recursive: true, force: true}); const snap = await get('/api/snapshot'); put('snapshot', snap); const roads = new Map(), homes = new Map();
+  for (const c of snap.world.chunks) { const d = await get('/api/chunk?id='+c.id), f = c.id.replace(/:/g, '_'); put('chunks/'+f, d); put('detail/'+f, await get('/api/detail/chunk?id='+c.id)); for (const x of d.features) if (x.kind === 'road') roads.set(x.id, x); else if (x.kind === 'building') homes.set(x.id, [x.points]); }
+  put('roads', {size: snap.world.size, chunks: snap.world.chunks.map(c => c.id), roads: [...roads.values()].map(({name, points, tags}) => ({name, points, tags}))}); put('footprints', [...homes.values()]); put('massing', await get('/api/massing')); put('interiors', []); put('props', {roles: {}}); put('build', {latest: null}); s.close(); console.log('synthetic test map in', out);
+}
+function fetchMap() {
+  const out = mapDir(); fs.rmSync(out, {recursive: true, force: true}); fs.mkdirSync(path.dirname(out), {recursive: true});
+  const url = execFileSync('git', ['-C', ROOT, 'remote', 'get-url', 'origin']).toString().trim(); execFileSync('git', ['clone', '-q', '--depth', '1', '--branch', 'map-data', url, out], {stdio: 'inherit'}); fs.rmSync(path.join(out, '.git'), {recursive: true, force: true});
+  console.log(fs.readFileSync(path.join(out, 'about.json'), 'utf8'));
+}
+export async function browser({w = 1280, h = 720, phone = false} = {}) {
+  let pw; try { pw = createRequire(path.join(execSync('npm root -g').toString().trim(), 'x.js'))('playwright'); } catch { pw = createRequire(import.meta.url)('playwright'); }
+  const b = await pw.chromium.launch({args: process.env.ROC_GPU ? [] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']});
+  const p = await b.newPage(phone ? {viewport: {width: 390, height: 780}, hasTouch: true, isMobile: true} : {viewport: {width: w, height: h}}); p.on('pageerror', e => console.log('PAGE ERROR', e.message)); return {b, p};
+}
+async function shot(args) {
+  const phone = args.includes('--phone'), a = args.filter(x => !x.startsWith('--')), low = args.includes('--low'), s = await serve(build()), {b, p} = await browser({phone}), bad = [];
+  p.on('response', r => { if (r.status() >= 400) bad.push(r.status()+' '+r.url()); }); p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') bad.push(m.text().slice(0, 300)); });
+  await p.goto(`http://127.0.0.1:8790/?start=0&fresh&hold=1&quality=${low ? 'low' : 'auto'}`); await p.waitForFunction(() => window.roc3d?.me?.ready, null, {timeout: 400000}); await p.waitForTimeout(9000);
+  const n = a.slice(1).map(Number); if (n.length >= 3) await p.evaluate(([x, y, yaw, pitch = 0, h = 1.7, fov = 62]) => roc3d.setView({x, y, h, yaw, pitch, fov}), n); await p.waitForTimeout(15000);
+  await p.screenshot({path: a[0], timeout: 180000, quality: 90, type: 'jpeg'}); console.log(JSON.stringify(await p.evaluate(() => ({at: [roc3d.me.x, roc3d.me.y], chunks: roc3d.chunks.size, build: document.getElementById('build').textContent, sources: document.getElementById('sources').textContent})))); console.log([...new Set(bad)].slice(0, 25).join('\n')); await b.close(); s.close();
+}
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [cmd, ...a] = process.argv.slice(2);
+  if (cmd === 'map') fetchMap(); else if (cmd === 'proving') await proving(); else if (cmd === 'build') build(a[0] && path.resolve(a[0])); else if (cmd === 'shot') await shot(a);
+  else if (cmd === 'serve') { await serve(build(), Number(a[0] || 8790)); console.log(`ROC Bottom: http://127.0.0.1:${a[0] || 8790}/`); } else { console.log(read('tools/cloud.mjs').split('\n').slice(0, 7).join('\n')); process.exitCode = 1; }
+}
