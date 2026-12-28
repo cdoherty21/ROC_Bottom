@@ -1,0 +1,94 @@
+/* Shared game presentation. Put owner-approved art in cloud/artwork; the web build supplies
+   the appropriate image variables. Nothing external is loaded. */
+:root {
+  --roc-menu-art: none;
+  --roc-loading-art: none;
+  --roc-title: #f0dfb9;
+  --roc-ink: #f6efe1;
+  --roc-shade: #131b27;
+}
+#loading.roc-boot, body .gs-screen {
+  background-color: var(--roc-shade);
+  background-image: linear-gradient(100deg, #0b0a0ef2 0%, #17121eb5 52%, #0b0a0e66 100%), var(--roc-menu-art), radial-gradient(ellipse at 74% 22%, #705a51, #293c54 39%, #131b27 80%);
+  background-size: cover;
+  background-position: center;
+  color: var(--roc-ink);
+}
+#loading.roc-boot, body #gs-loading {
+  background-image: linear-gradient(100deg, #0b0a0ee8, #17121e99), var(--roc-loading-art), radial-gradient(ellipse at 74% 22%, #705a51, #293c54 39%, #131b27 80%);
+}
+#loading.roc-boot { z-index: 9; text-align: center; padding: 24px; }
+.roc-boot h1, body .gs-screen h1 { font: 900 clamp(38px, 8vw, 96px)/.95 system-ui, sans-serif; letter-spacing: -.06em; margin: 0; color: var(--roc-title); text-shadow: 0 4px 22px #0009; }
+.roc-boot h1 span, body .gs-screen h1 span { color: var(--roc-ink); }
+.roc-boot-tag, body .gs-tag { margin: 12px 0 32px; font: italic clamp(14px, 2.2vw, 20px) Georgia, serif; color: #d9cfbd; }
+.roc-boot-status { font-size: 13px; color: #c1b8ab; }
+.roc-boot-spinner { width: 32px; height: 32px; border: 2px solid #fff3; border-top-color: var(--roc-title); border-radius: 50%; animation: roc-spin .8s linear infinite; }
+@keyframes roc-spin { to { transform: rotate(360deg); } }
+body .gs-screen { padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); overflow: auto; }
+body #gs-start { align-items: flex-start; padding-left: clamp(24px, 10vw, 140px); isolation: isolate; }
+body #gs-start .gs-skyline { z-index: -1; opacity: .48; }
+body #gs-start .gs-menu { width: min(340px, 100%); min-width: 0; gap: 8px; }
+body #gs-start .gs-menu button { border: 1px solid #fff3; border-radius: 5px; text-align: left; background: #15202caf; color: #f6efe1; padding: 13px 20px; }
+body #gs-start .gs-menu button:first-child { background: var(--roc-title); border-color: var(--roc-title); color: #20160d; font-weight: 800; }
+body #gs-start .gs-menu button:hover, body #gs-start .gs-menu button:focus-visible { border-color: var(--roc-title); outline: 2px solid var(--roc-title); outline-offset: 2px; transform: none; }
+body .gs-small { padding: 0 16px; }
+body .gs-version { font: 11px system-ui,sans-serif; opacity: .7; margin: 18px 0 0; }
+body .gs-panel { min-width: 0; width: min(600px, 100%); max-height: calc(100dvh - 40px); }
+body #gs-pause { background: #0b0a0ee6; }
+@media(max-height: 540px) { body #gs-start { justify-content: flex-start; } body .gs-tag { margin-bottom: 14px; } body .gs-small { position: static; margin-top: 14px; text-align: left; } body #gs-start .gs-menu button { padding: 8px 14px; } }
+@media(prefers-reduced-motion: reduce) { .roc-boot-spinner { animation: none; } body .gs-screen * { transition: none; } }
+
+/* The supplied illustrations contain their own ROC BOTTOM logo. Show the art intact;
+   never stretch/crop it or overlay another title on it. */
+.roc-art-layer { position:absolute; inset:0; z-index:-1; overflow:hidden; background:#131b27; pointer-events:none; }
+.roc-art-layer img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; object-position:center; opacity:0; }
+.roc-art-layer img:first-child { opacity:1; }
+.roc-art-layer::after { content:""; position:absolute; inset:0; background:linear-gradient(0deg,#0b1019f2 0%,#0b10198c 12%,transparent 37%); }
+#loading.roc-boot:has(.roc-art-layer), body #gs-loading:has(.roc-art-layer) { isolation:isolate; background:#131b27; justify-content:flex-end; padding-bottom:max(54px,env(safe-area-inset-bottom)); }
+#loading.roc-boot:has(.roc-art-layer) h1, #loading.roc-boot:has(.roc-art-layer) .roc-boot-tag, body #gs-loading:has(.roc-art-layer) h1, body #gs-loading:has(.roc-art-layer) .gs-tag { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); margin:0; }
+body #gs-loading:has(.roc-art-layer) .gs-skyline { display:none; }
+body #gs-loading:has(.roc-art-layer) #gs-tip { min-height:0; font-family:system-ui,sans-serif; font-size:clamp(13px,1.6vw,17px); text-shadow:0 2px 5px #000; }
+body #gs-loading:has(.roc-art-layer) .gs-bar { margin:10px 0; border-radius:3px; }
+body #gs-loading:has(.roc-art-layer) .gs-bar i { background:#f6e4c1; }
+@media (orientation:portrait) {
+  .roc-art-layer img { object-position:center 43%; }
+  .roc-art-layer::after { background:none; }
+  #loading.roc-boot:has(.roc-art-layer), body #gs-loading:has(.roc-art-layer) { padding-bottom:max(75px,env(safe-area-inset-bottom)); }
+}
+
+/* High Falls hero supplied by the owner. The art already contains the game wordmark.
+   Anchor the controls below it, over the quiet left foreground, not the waterfall
+   or skyline. Keep the complete composition, including the logo, on narrow screens. */
+body #gs-start.gs-has-menu-art {
+  background-color:#131b27;
+  background-image:radial-gradient(ellipse at 0% 85%, #0a101ae8 0%, #0a101ab0 16%, transparent 46%), var(--roc-menu-art);
+  background-position:center;
+  background-repeat:no-repeat;
+  background-size:cover,contain;
+  justify-content:flex-end;
+  padding-left:clamp(24px,5.7vw,92px);
+  padding-bottom:clamp(46px,7.7vh,100px);
+}
+body #gs-start.gs-has-menu-art h1 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); margin:0; }
+body #gs-start.gs-has-menu-art .gs-tag { font-style:italic; font-size:clamp(13px,1.3vw,19px); color:#fff5df; text-shadow:0 2px 8px #000; margin:0 0 15px; }
+body #gs-start.gs-has-menu-art .gs-skyline { display:none; }
+body #gs-start.gs-has-menu-art .gs-menu { width:clamp(188px,22vw,310px); gap:7px; }
+body #gs-start.gs-has-menu-art .gs-menu button { padding:clamp(8px,1.45vh,13px) 17px; min-height:40px; border-color:#c5cfdd52; background:#111b29c9; font-size:clamp(14px,1.25vw,17px); backdrop-filter:blur(2px); border-radius:4px; box-shadow:0 2px 8px #0002; }
+body #gs-start.gs-has-menu-art .gs-menu button:first-child { background:var(--roc-title); color:#17202b; border-color:#f0dfb9; }
+body #gs-start.gs-has-menu-art .gs-menu button:not(:first-child):hover { background:#26384d; color:#fff; }
+body #gs-start.gs-has-menu-art .gs-version { margin:11px 0 0; text-shadow:0 1px 5px #000; }
+body #gs-start.gs-has-menu-art .gs-small { text-shadow:0 1px 5px #000; color:#e0dece; background:linear-gradient(0deg,#0a101a99,transparent); padding:8px 14px; bottom:0; }
+@media(max-height:580px) and (orientation:landscape) {
+  body #gs-start.gs-has-menu-art { padding-bottom:12px; }
+  body #gs-start.gs-has-menu-art .gs-tag { margin-bottom:7px; }
+  body #gs-start.gs-has-menu-art .gs-menu { gap:4px; }
+  body #gs-start.gs-has-menu-art .gs-menu button { min-height:30px; padding:5px 12px; }
+  body #gs-start.gs-has-menu-art .gs-small { position:absolute; left:auto; max-width:45%; text-align:right; background:none; margin:0; }
+  body #gs-start.gs-has-menu-art .gs-version { margin-top:5px; }
+}
+@media(orientation:portrait) {
+  body #gs-start.gs-has-menu-art { background-image:linear-gradient(0deg,#131b27 0%,#131b27 54%,transparent 70%), var(--roc-menu-art); background-size:100% 100%, 100% auto; background-position:top center; justify-content:flex-start; padding:calc(56.25vw + 26px) max(24px,env(safe-area-inset-right)) 32px max(24px,env(safe-area-inset-left)); }
+  body #gs-start.gs-has-menu-art .gs-menu { width:min(400px,100%); }
+  body #gs-start.gs-has-menu-art .gs-menu button { min-height:46px; }
+  body #gs-start.gs-has-menu-art .gs-small { position:static; margin-top:20px; text-align:left; padding:0; background:none; }
+}

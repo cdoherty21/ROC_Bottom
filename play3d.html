@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ROC Bottom | 3D Downtown</title><style>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ROC Bottom</title><style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:#0d1114;color:#e9ecee;font:14px system-ui,sans-serif;overflow:hidden}
 #view{position:fixed;inset:0;width:100%;height:100%;display:block}
 .panel{position:fixed;background:#11191dcc;border:1px solid #41515a;border-radius:8px;padding:10px 14px;backdrop-filter:blur(4px)}
@@ -13,17 +13,17 @@
 #search{position:fixed;left:50%;top:12%;transform:translateX(-50%);width:min(560px,92%);z-index:7}#search input{width:100%;font:inherit;font-size:16px;padding:9px 11px;border-radius:7px;border:1px solid #567;background:#0d1418;color:#eef}#search ol{list-style:none;margin:8px 0 0;padding:0;max-height:50vh;overflow:auto}#search li{padding:6px 8px;border-radius:6px;cursor:pointer}#search li[aria-selected=true],#search li:hover{background:#2b3c46}#search li small{color:#a1afb6}
 #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);max-width:640px;font-size:14px;z-index:6}#target{position:fixed;left:50%;top:12px;transform:translateX(-50%);font-size:14px;white-space:nowrap}
 kbd{background:#28343c;border:1px solid #40535e;border-radius:4px;padding:0 5px}
-</style><link rel="stylesheet" href="/gps.css"></head><body>
+</style><link rel="stylesheet" href="/gps.css"><link rel="stylesheet" href="/game_theme.css"></head><body>
 <canvas id="view" aria-label="3D downtown Rochester with a walking character"></canvas>
 <div id="hud" class="panel"><h1>ROC BOTTOM</h1><small>3D downtown test · It's all downhill from here.</small><div id="where">Loading downtown…</div><div id="build" role="status">Checking build…</div><div id="stats"></div></div>
-<div id="nav" class="panel"><a id="open-map" href="#" role="button">Map · M</a><a href="/play">2D street test</a><a href="/studio">ROC Studio</a></div>
+<div id="nav" class="panel"><a id="open-map" href="#" role="button">Map · M</a></div>
 <div id="help" class="panel"><kbd>WASD</kbd> walk · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump<br>Click, then move the mouse to look · wheel to zoom<br><kbd>M</kbd> world map / GPS · <kbd>R</kbd> respawn · <kbd>B</kbd> what is this building · <kbd>I</kbd> inspect building · <kbd>H</kbd> hide help · gamepad supported<br><kbd>E</kbd> talk / read / look · <kbd>F</kbd> or <kbd>/</kbd> find an address or thing (try “oak”, “lamp”, “250 E Main”) · <kbd>T</kbd> go to found place · <kbd>O</kbd> quality Auto / Low</div>
 <div id="prompt" class="panel" hidden></div><div id="card" class="panel" role="dialog" aria-live="polite" hidden></div><div id="toast" class="panel" role="status" hidden></div><div id="target" class="panel" hidden></div>
 <div id="search" class="panel" role="search" hidden><input id="searchBox" type="search" placeholder="Address or thing: 250 E Main, oak, lamp, hydrant, white hot…" aria-label="Find an address or object" autocomplete="off"><ol id="searchResults" role="listbox"></ol><small class="muted">Enter: mark it · T: go there · Esc: close</small></div>
 <div id="detailHint" hidden><div class="dh-card"><h2>Photo-realistic downtown not downloaded yet</h2><p>Right now you would only see plain grey blocks at estimated heights (the old look). Download the real data once: building heights measured by USGS laser scanning, real terrain, trees, and New York State aerial photos on the ground and roofs.</p><p class="muted">About 70 MB · a few minutes · saved on this computer, plays offline afterwards.</p><div id="dhProgress"></div><div class="dh-actions"><button id="dhDownload">Download now</button> <button id="dhSkip" class="secondary">Continue with basic shapes</button></div></div></div>
 <div id="news" class="panel">ROC 585 FM — Downtown is open. Watch for the pothole near the Liberty Pole; it has seniority.</div>
 <canvas id="minimap" width="220" height="220" aria-label="Minimap"></canvas><div id="sources"></div>
-<div id="loading"><h2>Loading downtown Rochester…</h2><p class="muted">Streaming local chunks — no internet needed.</p></div>
+<div id="loading" class="roc-boot" role="status"><h1>ROC <span>BOTTOM</span></h1><p class="roc-boot-tag">It's all downhill from here.</p><div class="roc-boot-spinner" aria-hidden="true"></div><p class="roc-boot-status">Starting game…</p></div>
 <script src="/world.js"></script><script src="/region_map.js"></script><script src="/controls.js"></script><script src="/gps.js"></script><script type="module" src="/play3d.js"></script>
 </body></html>
 

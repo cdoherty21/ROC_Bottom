@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
-      - run: node tools/cloud.mjs map || node tools/cloud.mjs proving   # the synthetic test map only until the first real one exists
+      - run: node tools/cloud.mjs map  # Never publish a synthetic map in place of Rochester.
       # The modelled buildings are generated, so they are never stored in main. The last published ones are taken back and only changed ones are baked again.
       - run: node tools/cloud.mjs buildings || echo "nothing published yet, baking everything"
       - uses: actions/setup-python@v5
