@@ -22,6 +22,7 @@ R, T = 'brock', 'bsmooth'
 _h = [(-1548.867, 496.589), (-1529.81, 465.201), (-1521.366, 470.284), (-1522.945, 472.89), (-1496.468, 488.849), (-1513.938, 517.632)]; NP = [_h[0], _h[1]]+_h[2:]; NO = local(NP, NP[0], NP[1])
 NB, NC = 1.6, 16.0; NX, NY, TX0, TW = 33.71, 40.77, 26.86, 9.86; NBODY = [(0, 0), (NX, 0), (NX, NY), (0, NY)]; NTOW = box(TX0, TX0+TW+.04, 0, TW)
 NLINK = local([(-1563.931, 515.358), (-1552.777, 497.001), (-1513.46, 520.707), (-1524.652, 539.133)], NP[0], NP[1]); NANX = local([(-1578.072, 545.148), (-1562.935, 516.739), (-1549.826, 524.489), (-1554.058, 531.78), (-1530.891, 545.486), (-1543.04, 565.876)], NP[0], NP[1])
+NCLEAR = box(NX-.5, NX+7.2, 8.6, 20.4)
 NPORT = [[(NX+a, 14.5+b) for a, b in ((6.0-.55, g*4.6-.55), (6.0+.55, g*4.6-.55), (6.0+.55, g*4.6+.55), (6.0-.55, g*4.6+.55))] for g in (-1, 1)]
 
 
@@ -67,11 +68,15 @@ def gable(w, a, b, d, ap, wins, back):
     finial(s, w.pt(c, ap+.3, d+.05))
 
 
+PD = .55
+
+
 def portal(w, c, r, z, zs, d=0., hd=False, zt=7.4, a=None, b=None):
-    """Deep round doorway of stepped arches."""
-    a, b = a if a is not None else c-r-1.2, b if b is not None else c+r+1.2; w.face(a, c-r, 0, zt, d, R, **Q); w.face(c+r, b, 0, zt, d, R, **Q); over(w, curve(c, zs, r, 1, 8), zt, R, d, 1.1, T); w.side(c-r, 0, zs, d-1.1, d, T, True, **K); w.side(c+r, 0, zs, d-1.1, d, T, False, **K); w.box(c-r, c+r, 0, z, d-1.1, d+.02, 'granite', 'ft', **K)
+    """Round doorway of stepped arches in a slab standing PD out from the wall behind, with the doors against that wall."""
+    a, b = a if a is not None else c-r-1.2, b if b is not None else c+r+1.2; w.side(a, 0, zt, d-PD, d, R, False, **Q); w.side(b, 0, zt, d-PD, d, R, True, **Q); w.flat(a, b, zt, d-PD, d, T, True, **K)
+    w.face(a, c-r, 0, zt, d, R, **Q); w.face(c+r, b, 0, zt, d, R, **Q); over(w, curve(c, zs, r, 1, 8), zt, R, d, PD, T); w.side(c-r, 0, zs, d-PD, d, T, True, **K); w.side(c+r, 0, zs, d-PD, d, T, False, **K); w.box(c-r, c+r, 0, z, d-PD, d+.02, 'granite', 'ft', **K)
     for i, (p, q, o) in enumerate(((0, .3, .06), (.3, .62, .16), (.62, .8, .26))): hood(w, curve(c, zs, r+p, 1, 9), curve(c, zs, r+q, 1, 9), d+o, d, T); [w.box(c+g*(r+(p+q)/2)-(q-p)/2, c+g*(r+(p+q)/2)+(q-p)/2, 0, zs, d, d+o*.7, T, 'flrt', **K) for g in (-1, 1)]
-    e = d-1.0; [fixed(w, x, x+r, z, z+2.5, e, 'black', (c-r, z), 2, True, .1) for x in (c-r, c)]; sc.glass(w, c-r, c+r, z+2.5, zs+r, e-.05, 2, (c-r, z), None, True); w.box(c-r, c+r, z+2.45, z+2.62, e-.04, e+.06, 'black', 'fb', **K); [w.box(x-.03, x+.03, z+2.6, zs+r, e-.05, e+.02, 'black', 'flr', **K) for x in (c-r*.5, c, c+r*.5)]
+    e = d-PD+.3; [fixed(w, x, x+r, z, z+2.5, e, 'black', (c-r, z), 2, True, .1) for x in (c-r, c)]; sc.glass(w, c-r, c+r, z+2.5, zs+r, e-.05, 2, (c-r, z), None, True); w.box(c-r, c+r, z+2.45, z+2.62, e-.04, e+.06, 'black', 'fb', **K); [w.box(x-.03, x+.03, z+2.6, zs+r, e-.05, e+.02, 'black', 'flr', **K) for x in (c-r*.5, c, c+r*.5)]
     if hd:
         for g in (-1, 1): p = [(c+g*(r+1.25), zs-.3), (c, zs+r+1.75), (c, zs+r+1.35), (c+g*(r+.95), zs-.3)]; out(w, [w.pt(*v, d+.34) for v in p], T); up(w.s, [w.pt(*p[0], d+.34), w.pt(*p[1], d+.34), w.pt(*p[1], d), w.pt(*p[0], d)], T)
         finial(w.s, w.pt(c, zs+r+1.6, d+.2), .8)
@@ -95,11 +100,11 @@ def newcityhall(s):
     fz, ch = edge(s, (0, 0), (TX0+TW, 0), 0), edge(s, (NX, TW), (NX, NY), 50); L = NY-TW; P1 = 7.42; P2 = 19.36
     # Fitzhugh Street: gabled pavilion, recessed middle, the shoulder of the tower
     d = .35; storeys(fz, 0, P1, d, [(1.7, .5)], [(1.5, .5), (3.7, .5), (5.9, .5)], [(1.6, .5), (3.7, .5), (5.8, .5)], skip1=()); stone_eave(fz, 0, P1, d, 1, 0); gable(fz, 0, P1, d, 22.6, [(c, .24, 17.4, 19.0) for c in (2.7, 3.71, 4.72)], 11.); fz.side(P1, 0, NC, 0, d, R, True, **Q); fz.side(0, 0, NC, 0, d, R, False, **Q)
-    q = Wall(s, fz.pt(0, 0, d+.02), fz.u); portal(q, 5.35, 1.0, 1.75, 4.6, a=4.25, b=6.45, zt=7.2); steps(q, 5.35, 1.35, 1.75, .02)
+    q = Wall(s, fz.pt(0, 0, d+PD+.02), fz.u); portal(q, 5.05, 1.0, 1.75, 4.6, a=3.0, b=7.1, zt=7.2); steps(q, 5.05, 1.35, 1.75, .02)
     m = [(P1+1.4+i*2.35, .55) for i in range(5)]; storeys(fz, P1, P2, 0, m[:3], [(P1+1.3+i*2.1, .6) for i in range(5)], m); stone_eave(fz, P1, P2)
     # shoulder: two wide arches, a sloping parapet up against the tower
     storeys(fz, P2, TX0, 0, [(P2+5.9, .5)], [(P2+2.0, .75), (P2+5.3, .75)], [(P2+2.2, .7), (P2+5.2, .7)]); out(fz, [fz.pt(P2, NC, 0), fz.pt(TX0, NC, 0), fz.pt(TX0, 21.6, 0), fz.pt(P2, NC+.8, 0)], R); out(fz, [fz.pt(P2-.2, NC+.7, .2), fz.pt(TX0, 21.5, .2), fz.pt(TX0, 21.95, .2), fz.pt(P2-.2, NC+1.15, .2)], T); up(s, [fz.pt(P2-.2, NC+1.15, .2), fz.pt(TX0, 21.95, .2), fz.pt(TX0, 21.95, -.6), fz.pt(P2-.2, NC+1.15, -.6)], T)
-    q = Wall(s, fz.pt(0, 0, .3), fz.u); c = P2+.9; portal(q, c, 1.45, 1.75, 4.5, 0, True, 7.9, c-2.6, c+2.6); [fz.side(c+g*2.6, 0, 7.9, 0, .3, R, g > 0, **Q) for g in (-1, 1)]; fz.flat(c-2.6, c+2.6, 7.9, 0, .3, T, True, **K); steps(q, c, 1.9, 1.75, 0)
+    q = Wall(s, fz.pt(0, 0, PD+.02), fz.u); c = P2+.9; portal(q, c, 1.45, 1.75, 4.5, 0, True, 7.9, c-2.6, c+2.6); steps(q, c, 1.9, 1.75, 0)
     for a, b in ((c+2.75, TX0-.1),): fz.box(a, b, 7.5, 8.9, 0, .5, T, 'flrtb', **K); [fz.box(x-.12, x+.12, 7.75, 8.6, .5, .54, R, 'f', dens=.2) for x in np.arange(a+.35, b-.2, .5)]; [bracket(fz, x, 6.8, 7.5, .45, .16, T) for x in (a+.3, b-.3)]
     [sdormer(fz, x, NC+.45, -.15) for x in (P1+2.6, P1+9.2)]; fz.box(P1+4.0, P1+7.8, NC+.6, NC+2.1, -3.0, -.7, 'panel', 'flrt', **K); [fixed(fz, P1+4.05+i*.92, P1+4.95+i*.92, NC+.8, NC+2.0, -.66, 'black') for i in range(4)]
     # Church Street: five bays, a gabled pavilion, five bays and the round corner turret
@@ -117,12 +122,12 @@ def newcityhall(s):
         w.extrude(0, l, [(0, 16.2), (.12, 16.3), (.3, 16.55), (.34, 16.8), (.2, 16.9)], T, .2, .2, **K)
     lathe(s, (NX-1.1, NY-1.6, 16.8), [(2.75, 0), (2.6, .5), (2.2, 1.3), (1.6, 2.1), (.9, 2.8), (.2, 3.3)], 'slates', 16); finial(s, (NX-1.1, NY-1.6, 20.0))
     # carriage porch over the Church Street sidewalk
-    c = 14.5-TW; ap = c; D = 6.0; W = 5.1; q = Wall(s, ch.pt(0, 0, .02), ch.u); w = ch; portal(q, c, 1.75, 1.75, 4.2, zt=7.3, a=c-3.0, b=c+3.0); steps(q, c, 2.6, 1.75, 0, 6, .34, False)
+    c = 14.5-TW; ap = c; D = 6.0; W = 5.1; q = Wall(s, ch.pt(0, 0, PD+.02), ch.u); w = ch; portal(q, c, 1.75, 1.75, 4.2, zt=7.3, a=c-3.0, b=c+3.0); steps(q, c, 2.6, 1.75, 0, 6, .34, False)
     w.box(c-W, c+W, 6.55, 7.0, .1, D+.6, 'dconc', 'flrb', **K); w.box(c-W-.1, c+W+.1, 7.0, 8.9, 0, D+.7, R, 'flr', **K); w.extrude(c-W-.1, c+W+.1, [(D+.7, 8.75), (D+.85, 8.85), (D+.85, 9.15), (D+.6, 9.25), (0, 9.3)], T, 0, 0, **K); w.extrude(c-W-.1, c+W+.1, [(D+.7, 6.95), (D+.8, 7.0), (D+.8, 7.25), (D+.7, 7.3)], T, 0, 0, **K); [w.side(c+g*(W+.1), 8.7, 9.28, 0, D+.8, T, g > 0, **K) for g in (-1, 1)]; [lathe(s, w.pt(c-W+.4+i*.75, 6.72, D+.62), [(.07, 0), (.09, .06), (.07, .12)], 'wpaint', 6) for i in range(14)]
     for g in (-1, 1):
         x = c+g*4.6; w.box(x-.72, x+.72, 0, 2.2, D-.72, D+.72, R, 'flrt', **K); w.box(x-.72, x+.72, 0, 2.2, D-.72, D-.7, R, 'lr', **K); Wall(s, w.pt(x+.72, 0, D-.72), -w.u).face(0, 1.44, 0, 2.2, 0, R, **K); lathe(s, w.pt(x, 2.2, D), [(.62, 0), (.62, .15), (.5, .3), (.5, 3.7), (.62, 3.8), (.7, 4.2), (.7, 4.4)], T, 16); lathe(s, w.pt(x, 8.9, D+.2), [(.55, 0), (.55, .6), (.4, .75), (.4, 1.0), (.1, 1.25)], T, 12)
         lathe(s, w.pt(x-g*1.3, 0, D), [(.4, 0), (.4, 2.2), (.3, 2.35), (.3, 5.9), (.4, 6.1), (.45, 6.6)], T, 12)
-    w.sign('ch30', c, 4.62, -.88, 3.0, .3); [tube(s, [ch.pt(u, 0, 4.6), ch.pt(u, 13.5, 4.6)], .06, 'steel', 6, r1=.035) for u in (20.5, 23., 25.5)]
+    w.sign('ch30', c, 4.62, .42, 2.6, .3); [tube(s, [ch.pt(u, 0, 4.6), ch.pt(u, 13.5, 4.6)], .06, 'steel', 6, r1=.035) for u in (20.5, 23., 25.5)]
     x, y = ch.pt(20.5, 0, 4.6)[:2]; sc.flag(s, x, y, 13.4)
     # corner tower
     t = NTOW; Z = 31.0

@@ -37,7 +37,7 @@ SITES = {
     'talman': dict(id='osm-way-136719312', name='Talman Building', origin=wm.AP[0], deg=ang(wm.AP[0], wm.AP[1]), base=wm.AB, build=wm.talman, seed=1847, solids=[(21., wm.AO)]),
     'uniontrust': dict(id='osm-way-555606757', also=['osm-way-555606758'], name='Union Trust Building', origin=wm.VP[0], deg=ang(wm.VP[0], wm.VP[1]), base=wm.VB, build=wm.uniontrust, seed=1899, solids=[(40.7, wm.VO)]),
     'telesca': dict(id='osm-way-135714936', name='Telesca Center for Justice', origin=wm.JP[0], deg=ang(wm.JP[0], wm.JP[1]), base=wm.JB, build=wm.telesca, seed=2005, solids=[(39.8, wm.JO)]),
-    'monroe': dict(id='osm-way-136715071', name='Monroe Building', origin=cv.EP[0], deg=ang(cv.EP[0], cv.EP[1]), base=cv.EB, build=cv.monroe, seed=1958, solids=[(15.2, cv.ELOW)]+[(5.3, q) for q in cv.EPOST]),
+    'monroe': dict(id='osm-way-136715071', name='Monroe Building', origin=cv.EP[0], deg=ang(cv.EP[0], cv.EP[1]), base=cv.EB, build=cv.monroe, seed=1958, clear=[cv.EO], solids=[(15.2, cv.ELOW)]+[(5.3, q) for q in cv.EPOST]),
     'county': dict(id='osm-way-108352079', also=['osm-way-136716422'], name='Monroe County Office Building', origin=cv.CP[0], deg=ang(cv.CP[0], cv.CP[1]), base=cv.CB, build=cv.county, seed=1894, solids=[(27.6, cv.CO), (10.4, cv.XO)]+[(7., q) for q in cv.CPIER]),
     'cityhall': dict(id='osm-way-108356294', also=['osm-way-627669172'], name='Old City Hall', origin=cv.HP[0], deg=ang(cv.HP[0], cv.HP[1]), base=cv.HB, build=cv.cityhall, seed=1875, solids=[(28.2, cv.HO), (22., cv.HWING), (43.6, cv.HTOW)]),
     'academy': dict(id='osm-way-136715634', name='Academy Building', origin=cv.YP[0], deg=ang(cv.YP[0], cv.YP[1]), base=cv.YB, build=cv.academy, seed=1873, solids=[(20.8, cv.YO), (30., cv.YTOW)]),
@@ -45,7 +45,7 @@ SITES = {
     'terminal': dict(id='osm-way-108352137', name='Terminal Building', origin=fh.TP[0], deg=ang(fh.TP[0], fh.TP[1]), base=fh.TB, build=fh.terminal, seed=1924, solids=[(29.2, fh.TO)]),
     'watts': dict(id='osm-way-108352146', name='Ebenezer Watts Building and House', origin=fh.WP[0], deg=ang(fh.WP[0], fh.WP[1]), base=fh.WB, build=fh.watts, seed=1825, solids=[(32.4, fh.WO), (8.2, fh.WHOUSE), (4.4, fh.WLINK)]+[(6.7, q) for q in fh.WPOST]),
     'cityplace': dict(id='osm-way-108352090', name='City Place (Duffy-Powers Building)', origin=fh.DP_[0], deg=ang(fh.DP_[0], fh.DP_[1]), base=fh.DB, build=fh.cityplace, seed=1906, solids=[(36.6, fh.DO)]),
-    'newcityhall': dict(id='osm-way-108278437', also=['osm-way-136719301', 'osm-way-555604800'], name='Rochester City Hall', origin=cb.NP[0], deg=ang(cb.NP[0], cb.NP[1]), base=cb.NB, build=cb.newcityhall, seed=1889, solids=[(20.6, cb.NBODY), (37.5, cb.NTOW), (8.4, cb.NLINK), (16.6, cb.NANX)]+[(9., q) for q in cb.NPORT]),
+    'newcityhall': dict(id='osm-way-108278437', also=['osm-way-136719301', 'osm-way-555604800'], name='Rochester City Hall', origin=cb.NP[0], deg=ang(cb.NP[0], cb.NP[1]), base=cb.NB, build=cb.newcityhall, seed=1889, solids=[(20.6, cb.NBODY), (37.5, cb.NTOW), (8.4, cb.NLINK), (16.6, cb.NANX)]+[(9., q) for q in cb.NPORT], clear=[cb.NCLEAR]),
     'garage': dict(id='osm-way-108278446', name='Sister Cities Garage', origin=cb.GP[0], deg=ang(cb.GP[0], cb.GP[1]), base=cb.GB, build=cb.garage, seed=1990, solids=[(18.9, cb.GO)]),
     'hoj': dict(id='osm-way-108352143', also=['osm-relation-7946081'], name='Hall of Justice', origin=cb.JP[0], deg=ang(cb.JP[0], cb.JP[1]), base=cb.JB, build=cb.hoj, seed=1963, solids=[(34.4, cb.JHIGH), (12.3, cb.JO), (21.9, cb.JMID), (21.9, cb.JBAND), (10.2, cb.JDRUM)]),
     'timessq': dict(id='osm-way-108360410', name='Times Square Building', origin=de.QP[0], deg=ang(de.QP[0], de.QP[1]), base=de.QB, build=de.timessq, seed=1929, solids=[(43.9, de.QO), (49., de.QT), (66., [(de.CX-5.8, de.CY-5.8), (de.CX+5.8, de.CY-5.8), (de.CX+5.8, de.CY+5.8), (de.CX-5.8, de.CY+5.8)])]),
@@ -231,7 +231,9 @@ def cells():
     for k in SITES:
         f = OUT/k/'meta.json'
         if not f.exists(): continue
-        m = json.load(open(f)); m.pop('src', None); m.pop('look', None); m.update(lettering(k)); k in paved and m.update(paved=paved[k]); own = PLACES.get(k)
+        m = json.load(open(f)); m.pop('src', None); m.pop('look', None); m.update(lettering(k)); k in paved and m.update(paved=paved[k]); q = SITES[k]; e, g = math.cos(math.radians(q['deg'])), math.sin(math.radians(q['deg']))
+        if q.get('clear'): m['clear'] = [[[round(q['origin'][0]+x*e-y*g, 2), round(q['origin'][1]+x*g+y*e, 2)] for x, y in [*c, c[0]]] for c in q['clear']]   # porches and drive-throughs: open to walk in, but no tree may stand there
+        own = PLACES.get(k)
         if own is None: raise SystemExit(f'{k}: write what is in this building in places.json first')
         m['place'] = {n: v for n, v in own.items() if n != 'signs'}; xs, ys = zip(*[p for q in m['solids'] for p in q['ring']]); C.setdefault((math.floor(sum(xs)/len(xs)/CELL), math.floor(sum(ys)/len(ys)/CELL)), []).append(m)
     for (i, j), v in C.items(): json.dump(v, open(OUT/f'cells/{i}_{j}.json', 'w'), separators=(',', ':'))
