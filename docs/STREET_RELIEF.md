@@ -243,3 +243,26 @@ showed the photo-derived lines in the asphalt (zero before). Nine local relief
 tiles and all 15 initial lines loaded in that browser test, without uncaught
 JavaScript or shader errors. A second rain preview showed measured localized
 wear/ponding rather than a uniform wet surface. This is not a laptop FPS claim.
+
+### Retaining the verified street-photo lines across browser map refreshes
+
+The browser publishes only photo-confirmed line geometry, not the raw photographs.
+Previously the exact map-commit guard correctly rejected mismatched evidence, but
+also hid all previously reviewed cracks after an ordinary map refresh. The web
+release now runs `tools/surface_survey/revalidate.py` after road-grade repair:
+it checks the real Rochester map identity and coordinate convention, then uses
+the existing paved-support gate (at least 95% of each original line). It keeps
+the original image attribution and line coordinates unchanged and records both
+the original survey revision and the checked map revision. A rejected line
+stays absent. The existing strict pack-time revision gate still applies.
+
+In the December 29 map artifact `fd2f36e`, all 27 historical photo-derived
+lines across five chunks passed this review again (32 supporting credited
+images). This is limited coverage, not a claim that every road is surveyed.
+The older County relief raster is **not** automatically relabelled: its
+original support mask is not in the public artifact and it needs a new
+survey or equivalent independently verified raster support. Road tone and
+aggregate still use public-domain NAIP measurements and the CC0 Poly Haven
+stone-grain material. Grain contrast and normal response are stronger and
+vary modestly with measured tone; this is an approximate material response,
+not a map of asphalt age or the location of undocumented defects.
