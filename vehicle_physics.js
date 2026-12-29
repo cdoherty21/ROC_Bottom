@@ -81,7 +81,7 @@ function substep(v, P, inp, dt, solid, dims) {
   const Fzf = clamp(m * G * b / L - m * v.ax * P.h / L, m * G * .15, m * G * .85);
   const Fzr = clamp(m * G * a / L + m * v.ax * P.h / L, m * G * .15, m * G * .85);
   let muF = P.grip, muR = P.grip * (hb ? .38 : 1);
-  if (hb && Math.abs(v.vx) > .5) Fx -= sgn * Math.min(Math.abs(v.vx) / dt * m * .5, Fzr * .8); // locked rear wheels
+  if (hb && spd > 0) Fx -= sgn * Math.min(Math.abs(v.vx) / dt * m * .5, Fzr * .8); // locked rear wheels
   // Traction circle (rear-driven feel): a lot of throttle at low speed eats into rear side grip.
   const driveShare = clamp(Math.abs(Fx) / (muR * Fzr + 1), 0, 1); muR *= Math.sqrt(Math.max(.15, 1 - driveShare * driveShare * .6));
   if (spd < 2.5 && !hb) {
