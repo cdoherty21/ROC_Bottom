@@ -1,4 +1,6 @@
 {
   "map_data_sha": "6f011de8955fa9395fceab1cbf9519496c924912",
-  "extension_sha": "4a6745dcf6fe4c4bec7ea5773569ab8fe1d8479a"
+  "extension_sha": "4a6745dcf6fe4c4bec7ea5773569ab8fe1d8479a",
+  "expected_buildings": 247876,
+  "expected_tiles": 13630
 }
