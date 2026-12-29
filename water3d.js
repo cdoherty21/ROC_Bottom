@@ -8,7 +8,7 @@
 import {spanProjection, reachableDeck, bridgeNormal} from '/road_grade_core.mjs';
 import * as THREE from '/vendor/three.module.min.js';
 import {FX} from '/facade_fx.js';
-import {audio,ambienceOut} from '/sfx.js';
+import {waterAudio,soundCue} from '/sfx.js';
 
 const NONE = -32768;
 const V = (x, y, h) => [x, h, -y];
@@ -469,29 +469,16 @@ export class Hydro {
       for (let c = 0; c < 3; c++) this.p[k * 3 + c] += this.vel[k * 3 + c] * dt;
     }
     const g = this.points.geometry; g.attributes.position.needsUpdate = g.attributes.aLife.needsUpdate = g.attributes.aSize.needsUpdate = true;
-    // Rumble: brown noise loudest at the falls, a murmur along the river.
-    if (this.audio) {
-      const f = this.nearestFall(me.x, me.y), w = waterAt(me.x, me.y) || waterAt(camera.position.x, -camera.position.z);
-      const target = Math.min(.9, (f ? 1 / (1 + (f.d / 60) ** 2) : 0) + (w ? .08 : 0));
-      this.audio.gain.gain.setTargetAtTime(target, this.audio.ctx.currentTime, .4);
+    if(this.audio){
+      const f=this.nearestFall(me.x,me.y),w=waterAt(me.x,me.y)||waterAt(camera.position.x,-camera.position.z);
+      const fall=f?1/(1+(f.d/60)**2):0;
+      waterAudio(fall,w?.8:0);
     }
   }
-  sound(burst = 0) {
-    if (!this.audio) return;
-    const {ctx} = this.audio, n = ctx.createBufferSource(), g = ctx.createGain();
-    n.buffer = this.audio.noise; g.gain.value = burst; g.gain.setTargetAtTime(0, ctx.currentTime + .1, .25);
-    n.connect(g).connect(ambienceOut()); n.start(); n.stop(ctx.currentTime + 1.5);
-  }
-  quietAudio(){if(this.audio)this.audio.gain.gain.setTargetAtTime(0,this.audio.ctx.currentTime,.15);}
-  enableAudio() {
-    if (this.audio) return;
-    const ctx=audio();if(!ctx)return;const len = ctx.sampleRate * 4, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
-    let last = 0; for (let i = 0; i < len; i++) { last = (last + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }
-    const src = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), gain = ctx.createGain();
-    src.buffer = buf; src.loop = true; lp.type = 'lowpass'; lp.frequency.value = 700; gain.gain.value = 0;
-    src.connect(lp).connect(gain).connect(ambienceOut()); src.start();
-    this.audio = {ctx, gain, noise: buf};
-  }
+  sound(burst=0){if(this.audio)soundCue('water-entry',{gain:Math.min(1,burst),cooldown:.3});}
+  quietAudio(){if(this.audio)waterAudio(0,0);}
+  enableAudio(){this.audio=true;}
+
 }
 
 // Swimming: buoyancy toward a floating height, drag, river current, and no support on falling water.
