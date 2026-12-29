@@ -109,6 +109,7 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/street_asset_core.mjs":("street_asset_core.mjs","application/javascript; charset=utf-8"),
           "/county_signals.mjs":("county_signals.mjs","application/javascript; charset=utf-8"),
           "/mapillary_street_points.mjs":("mapillary_street_points.mjs","application/javascript; charset=utf-8"),
+          "/mapillary_signal_heads.mjs":("mapillary_signal_heads.mjs","application/javascript; charset=utf-8"),
           "/survey_objects3d.js":("survey_objects3d.js","application/javascript; charset=utf-8"),
           "/world_sim.js":("world_sim.js","application/javascript; charset=utf-8"),
           "/traffic_counts.mjs":("traffic_counts.mjs","application/javascript; charset=utf-8"),

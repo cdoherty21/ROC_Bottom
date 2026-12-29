@@ -229,11 +229,11 @@ function surveyedJunction(plan,groundAt,ctl){
      if(head.repeatPoint)extra=armPoint(head.repeatPoint);
    }
    const measured=head.kind==='wire'?plan.wire.find(p=>p.headInches&&(p.heads||0)>0)||head.pole:head.pole;
-   const add=pt=>{
+   const add=(pt,placement)=>{
      const h=surveyedHead(g,pt.x,pt.y,pt.z,head.heading,measured.backplate,head.e,ctl,measured.headInches||12);
-     h.userData.poleId=head.pole.id;h.userData.placement=head.placement;g.userData.heads.push(h);return h;
+     h.userData.poleId=head.pole.id;h.userData.placement=placement.placement;h.userData.evidenceId=placement.evidenceId||null;g.userData.heads.push(h);return h;
    };
-   add(point);if(extra)add(extra);
+   add(point,head);if(extra)add(extra,head.repeatPoint);
  }
  // Pedestrian housings also use the actual mapped support base. Associate
  // their game phases with the nearest compatible incoming edge.
