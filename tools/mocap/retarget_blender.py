@@ -2,6 +2,7 @@
 import argparse
 import json
 import math
+import re
 from pathlib import Path
 import sys
 
@@ -26,6 +27,34 @@ def mapping(profile):
     return common
 
 
+def source_mapping(source, target, base, source_profile="auto", target_profile="quaternius"):
+    """Resolve actual source names without renaming animated bones or guessing duplicate matches."""
+    names = list(source.data.bones.keys())
+    index = {}
+    for name in names:
+        # Mixamo has exported mixamorig:Hips, mixamorig1:Hips and Hips.
+        key = re.sub(r"^mixamorig\d*[:_\-]?", "", name, flags=re.I).lower()
+        index.setdefault(key, []).append(name)
+    is_mixamo = any(re.match(r"^mixamorig", n, flags=re.I) for n in names) or "spine2" in index
+    profile = ("mixamo" if is_mixamo else "canonical") if source_profile == "auto" else source_profile
+    if profile == "mixamo" and not is_mixamo:
+        raise ValueError("Requested Mixamo source but no Mixamo spine or namespace found")
+    actual, table = {}, dict(base)
+    for canonical in base:
+        key = "spine2" if canonical == "Chest" and profile == "mixamo" else canonical.lower()
+        candidates = index.get(key, []) if profile == "mixamo" else [canonical] if canonical in names else []
+        if len(candidates) != 1:
+            raise ValueError(f"Missing or ambiguous source bone {canonical}: {candidates}")
+        actual[canonical] = candidates[0]
+    # Preserve the extra animated torso segment when present in both rigs.
+    if profile == "mixamo":
+        mid_target = "spine_02" if target_profile == "quaternius" else "spine_03"
+        if len(index.get("spine1", [])) == 1 and mid_target in target.data.bones and mid_target not in table.values():
+            actual["SpineMid"] = index["spine1"][0]
+            table["SpineMid"] = mid_target
+    return actual, table, profile
+
+
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--input", required=True, type=Path, help="BVH/FBX file or recursive folder")
@@ -33,6 +62,7 @@ def parse_args():
     p.add_argument("--target", required=True, type=Path, help="Local target rig (.blend/.fbx/.glb/.gltf)")
     p.add_argument("--profile", required=True, choices=("quaternius", "manny"))
     p.add_argument("--target-armature", help="Armature object name if the target contains several")
+    p.add_argument("--source-profile", choices=("auto", "canonical", "mixamo"), default="auto", help="Recognize Mixamo namespaces and extra spine segment without editing source rig")
     p.add_argument("--source-armature", help="Armature object name if the source contains several")
     p.add_argument("--mapping", type=Path, help="JSON overrides canonical source name -> target name")
     p.add_argument("--source-scale", type=float, default=1., help="BVH unit multiplier (default metres)")
@@ -76,8 +106,10 @@ def is_ancestor(parent, bone):
     return any(p == parent for p in bone.parent_recursive)
 
 
-def validate(source, target, table):
-    missing_src = sorted(set(table) - set(source.data.bones.keys()))
+def validate(source, target, table, source_names=None):
+    source_names = source_names or {n:n for n in table}
+    by_actual = {v:k for k,v in source_names.items()}
+    missing_src = sorted(set(source_names.values()) - set(source.data.bones.keys()))
     missing_target = sorted(set(table.values()) - set(target.data.bones.keys()))
     if missing_src or missing_target:
         raise ValueError(f"Missing required bones. Source: {missing_src}; target: {missing_target}")
@@ -86,11 +118,11 @@ def validate(source, target, table):
     if "root" not in target.data.bones or not is_ancestor(target.data.bones["root"], target.data.bones[table["Hips"]]):
         raise ValueError("Target profile requires a separate root bone that is an ancestor of the pelvis")
     for name, target_name in table.items():
-        parent = source.data.bones[name].parent
-        while parent and parent.name not in table:
+        parent = source.data.bones[source_names[name]].parent
+        while parent and parent.name not in by_actual:
             parent = parent.parent
-        if parent and not is_ancestor(target.data.bones[table[parent.name]], target.data.bones[target_name]):
-            raise ValueError(f"Target hierarchy incompatible: {table[parent.name]} -> {target_name}")
+        if parent and not is_ancestor(target.data.bones[table[by_actual[parent.name]]], target.data.bones[target_name]):
+            raise ValueError(f"Target hierarchy incompatible: {table[by_actual[parent.name]]} -> {target_name}")
     for obj in (source, target):
         scales = obj.matrix_world.to_scale()
         if min(scales) <= 0 or max(scales) / min(scales) > 1.001 or obj.matrix_world.determinant() <= 0:
@@ -132,13 +164,14 @@ def frame_bounds(source):
     return math.floor(a), math.ceil(b)
 
 
-def retarget(source, target, table, in_place, clip_name):
-    validate(source, target, table)
+def retarget(source, target, table, in_place, clip_name, source_names=None):
+    source_names = source_names or {n:n for n in table}
+    validate(source, target, table, source_names)
     first, last = frame_bounds(source)
     if last - first > 36000:
         raise ValueError("Clip exceeds 36000 frames; trim the reference first")
     scene = bpy.context.scene
-    s_names = {n: n for n in table}
+    s_names = source_names
     ss = leg_length(source, s_names)
     ts = leg_length(target, table)
     if min(ss, ts) < 1e-6:
@@ -147,7 +180,7 @@ def retarget(source, target, table, in_place, clip_name):
     a, b = lateral(source, s_names), lateral(target, table)
     yaw = math.atan2(a.cross(b).z, a.dot(b))
     align = Quaternion(Vector((0., 0., 1.)), yaw)
-    s_rest_q = {n: rotation_in_world(source, source.data.bones[n].matrix_local) for n in table}
+    s_rest_q = {n: rotation_in_world(source, source.data.bones[s_names[n]].matrix_local) for n in table}
     t_rest_q = {n: rotation_in_world(target, target.data.bones[t].matrix_local) for n, t in table.items()}
     # Match the source T-pose to the target's reference pose before motion.
     # This matters for UE rigs authored in an A-pose: otherwise lowering a
@@ -156,7 +189,7 @@ def retarget(source, target, table, in_place, clip_name):
         for parent, child in (("Arm", "ForeArm"), ("ForeArm", "Hand"),
                               ("UpLeg", "Leg"), ("Leg", "Foot"), ("Foot", "ToeBase")):
             n, c = side + parent, side + child
-            source_direction = align @ (point(source, c) - point(source, n))
+            source_direction = align @ (point(source, s_names[c]) - point(source, s_names[n]))
             target_direction = point(target, table[c]) - point(target, table[n])
             if min(source_direction.length, target_direction.length) > 1e-6:
                 calibration = target_direction.normalized().rotation_difference(source_direction.normalized())
@@ -166,11 +199,11 @@ def retarget(source, target, table, in_place, clip_name):
         pb.matrix_basis = Matrix.Identity(4)
         pb.rotation_mode = "QUATERNION"
     target_world_inv = target.matrix_world.to_quaternion().inverted()
-    s_origin = point(source, "Hips")
+    s_origin = point(source, s_names["Hips"])
     # Clip deltas in world metres; move XY using root, vertical using pelvis.
     # Canonical BVH uses root OFFSET 0 and absolute root channels; translate its
     # negative rest floor to zero instead of adding the full hip height twice.
-    floor_z = min(point(source, name).z for name in ("LeftToeBase", "RightToeBase", "LeftFoot", "RightFoot"))
+    floor_z = min(point(source, s_names[name]).z for name in ("LeftToeBase", "RightToeBase", "LeftFoot", "RightFoot"))
     floor_correction = floor_z if abs(s_origin.z) < ss * .1 and floor_z < -ss * .5 else 0.
     root = target.pose.bones["root"]
     pelvis = target.pose.bones[table["Hips"]]
@@ -185,7 +218,7 @@ def retarget(source, target, table, in_place, clip_name):
     reverse = {v: k for k, v in table.items()}
     for index, frame in enumerate(range(first, last + 1), 1):
         scene.frame_set(frame)
-        delta = (source.matrix_world @ source.pose.bones["Hips"].head) - s_origin
+        delta = (source.matrix_world @ source.pose.bones[s_names["Hips"]].head) - s_origin
         delta = align @ delta * scale
         delta.z += floor_correction * scale
         # Include relative root trajectory but normalize clip's horizontal starting location.
@@ -205,7 +238,7 @@ def retarget(source, target, table, in_place, clip_name):
             base = parent_rot @ relative_rest
             if pb.name in reverse:
                 n = reverse[pb.name]
-                s_pose_q = rotation_in_world(source, source.pose.bones[n].matrix)
+                s_pose_q = rotation_in_world(source, source.pose.bones[s_names[n]].matrix)
                 change = align @ s_pose_q @ s_rest_q[n].inverted() @ align.inverted()
                 desired = target_world_inv @ change @ t_rest_q[n]
                 q = (base.inverted() @ desired).normalized()
@@ -298,7 +331,9 @@ def run(args):
             target = load_armature(args.target.resolve(), args.target_armature)
             select_target(target)
             source = load_armature(source_path.resolve(), args.source_armature, args.source_scale)
-            row.update(retarget(source, target, table, args.in_place, stem.name))
+            actual, clip_table, source_profile = source_mapping(source, target, table, args.source_profile, args.profile)
+            row["source_profile"] = source_profile
+            row.update(retarget(source, target, clip_table, args.in_place, stem.name, actual))
             paths = export(target, output / stem, args.profile)
             row.update(status="ok", outputs=[str(p.relative_to(output)) for p in paths])
         except Exception as exc:

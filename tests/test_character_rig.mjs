@@ -24,3 +24,18 @@ assert.ok(peak>.9&&nonzero<84&&nonzero>0);
 const mesh={morphTargetDictionary:{eyeBlinkLeft:0,EyeBlinkRight:1,smile:2,Blink_Dummy:3},morphTargetInfluences:[0,0,0,0]};
 assert.equal(supportedBlinkTargets({traverse(fn){fn(mesh);}}).length,2);
 console.log('character rig aliases, sparse motion blend, profiles, deterministic blink and unsupported morph filtering passed');
+const {validateAnimationPack}=await import('../character_rig.mjs');
+const digest='a'.repeat(64), known=new Set(['pelvis','head','root']);
+const pose={schemaVersion:1,targetSha256:digest,clips:[{name:'Idle_Looking_Around',duration:1,tracks:[{name:'head.quaternion',type:'quaternion',times:[0,1],values:[0,0,0,1,0,0,0,1]}]}]};
+assert.equal(validateAnimationPack(pose,digest,known).length,1);
+assert.throws(()=>validateAnimationPack(pose,'wrong',known));
+for(const change of [
+ p=>p.clips.push(p.clips[0]),
+ p=>p.clips[0].tracks[0].name='root.quaternion',
+ p=>p.clips[0].tracks[0].values[3]=2,
+ p=>p.clips[0].tracks[0].times[1]=0,
+ p=>p.clips[0].tracks[0].values[0]=Infinity,
+ p=>p.clips[0].tracks[0].name='fake.quaternion',
+ p=>p.clips[0].name='unsupported'
+]){const copy=structuredClone(pose);change(copy);assert.throws(()=>validateAnimationPack(copy,digest,known));}
+console.log('private animation pack exact rig, duplicate clip, root, quaternion and timeline validation passed');
