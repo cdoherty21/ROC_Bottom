@@ -1,0 +1,183 @@
+// Actual Rapier 3D WASM, in metres (ROC x east, y north, z altitude => x,+Y up,-Z north).
+// Query/collider lifecycle stays tied to loaded chunk objects and nearby live geometry.
+import {CHARACTER,hullRing,ringBounds} from './collision_core.mjs';
+import {CLASSES} from './vehicle_physics.js';
+import {initializeFuel,consumeFuel} from './vehicle_fuel.mjs';
+const DT=1/60, clamp=(x,a,b)=>Math.min(b,Math.max(a,x)), finite=Number.isFinite;
+const WORLD=1, VEHICLE=2, CHARACTER_GROUP=4, GROUND=8;
+const interact=(member,mask)=>(member<<16)|mask;
+const worldGroup=interact(WORLD,VEHICLE|CHARACTER_GROUP);
+const groundGroup=interact(GROUND,VEHICLE|CHARACTER_GROUP);
+const carGroup=interact(VEHICLE,WORLD|GROUND|VEHICLE|CHARACTER_GROUP);
+const characterGroup=interact(CHARACTER_GROUP,WORLD|GROUND|VEHICLE);
+const wheelGroup=interact(VEHICLE,GROUND);
+const vec=(x,y,z)=>({x,y,z});
+export const toPhysics=(x,y,z)=>vec(x,z,-y);
+export const fromPhysics=p=>({x:p.x,y:-p.z,z:p.y});
+const yawRotation=h=>({x:0,y:Math.sin((h+Math.PI/2)/2),z:0,w:Math.cos((h+Math.PI/2)/2)});
+const direction=q=>({x:2*(q.x*q.z+q.w*q.y),y:2*(q.y*q.z-q.w*q.x),z:1-2*(q.x*q.x+q.y*q.y)});
+function cleanRing(r){let out=r.filter((p,i)=>!i||p[0]!==r[i-1][0]||p[1]!==r[i-1][1]);if(out.length>2&&out[0][0]===out.at(-1)[0]&&out[0][1]===out.at(-1)[1])out=out.slice(0,-1);return out;}
+function insideBox(b,x,y,r){return !b||x>=b[0]-r&&x<=b[2]+r&&y>=b[1]-r&&y<=b[3]+r;}
+function prismMesh(b,triangulate){
+ const rings=b.rings.map(cleanRing).filter(r=>r.length>=3);if(!rings.length)return null;
+ const flat=rings.flat(),origin=flat[0],vertices=[],ids=[],n=flat.length;
+ for(const h of [b.base,b.top])for(const [x,y] of flat)vertices.push(x-origin[0],h-b.base,-(y-origin[1]));
+ for(const t of triangulate(rings))ids.push(...t.slice().reverse(),...t.map(i=>i+n));
+ let off=0;for(const r of rings){for(let j=0;j<r.length;j++){const a=off+j,c=off+(j+1)%r.length;ids.push(a,c,a+n,c,c+n,a+n);}off+=r.length;}
+ return {vertices:new Float32Array(vertices),indices:new Uint32Array(ids),origin:toPhysics(origin[0],origin[1],b.base)};
+}
+export class RapierWorld{
+ constructor(R,triangulate){
+  this.R=R;this.triangulate=triangulate;this.world=new R.World(vec(0,-9.81,0));this.world.timestep=DT;
+  this.static=new Map();this.mobile=new Map();this.ground=new Map();this.stepCount=0;this.car=null;
+  this.controller=this.world.createCharacterController(CHARACTER.skin);
+  this.controller.setUp(vec(0,1,0));this.controller.setSlideEnabled(true);
+  this.controller.enableAutostep(CHARACTER.stepHeight,CHARACTER.stepWidth,false);
+  this.controller.setMaxSlopeClimbAngle(CHARACTER.maxSlope);this.controller.setMinSlopeSlideAngle(CHARACTER.maxSlope);
+  this.controller.enableSnapToGround(.35);
+  this.characterBody=this.world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased());
+  this.character=this.world.createCollider(R.ColliderDesc.capsule(CHARACTER.height/2-CHARACTER.radius,CHARACTER.radius).setCollisionGroups(characterGroup).setFriction(0),this.characterBody);
+  this.character.setEnabled(false);
+ }
+ addPrism(b,group=worldGroup){
+   const R=this.R;
+   if(!finite(b.base)||!finite(b.top)||b.top-b.base<.015)return null;
+   let desc;
+   if(finite(b.r)&&b.r>0)desc=R.ColliderDesc.cylinder((b.top-b.base)/2,b.r).setTranslation(b.x,(b.base+b.top)/2,-b.y);
+   else if(b.rings?.length){
+     const mesh=prismMesh(b,this.triangulate);if(!mesh?.indices.length)return null;
+     desc=R.ColliderDesc.trimesh(mesh.vertices,mesh.indices).setTranslation(mesh.origin.x,mesh.origin.y,mesh.origin.z);
+   }
+   if(!desc)return null;
+   return this.world.createCollider(desc.setCollisionGroups(group).setFriction(0).setRestitution(.03));
+ }
+ syncStatics(list,x,y,r=38){
+   const live=new Set();for(const b of list){if(!insideBox(b.box||[b.x-b.r,b.y-b.r,b.x+b.r,b.y+b.r],x,y,r))continue;
+     live.add(b);if(!this.static.has(b)){const c=this.addPrism(b,b.group===VEHICLE?carGroup:worldGroup);if(c)this.static.set(b,c);}
+   }
+   for(const [b,c] of this.static)if(!live.has(b)){this.world.removeCollider(c,false);this.static.delete(b);}
+ }
+ syncMobile(list){
+   const live=new Set();for(const [i,b] of list.entries()){
+     const key=String(b.id??('mobile-'+i)),sig=JSON.stringify([b.rings,b.base,b.top]);
+     live.add(key);const old=this.mobile.get(key);if(old?.sig===sig)continue;
+     if(old)this.world.removeCollider(old.c,false);
+     const c=this.addPrism(b,carGroup);if(c)this.mobile.set(key,{c,sig});
+     else this.mobile.delete(key);
+   }
+   for(const [key,v] of this.mobile)if(!live.has(key)){this.world.removeCollider(v.c,false);this.mobile.delete(key);}
+ }
+ // Fine active terrain mesh, built from authoritative grade-aware map samples.
+ // Distinct height levels remain separate. Samples only where the game has a real loaded chunk.
+ syncGround(x,y,z,groundAt,loaded,mode='walk',radius=32){
+   const size=8,res=1,n=size/res+1,cx=Math.floor(x/size),cy=Math.floor(y/size),range=Math.ceil(radius/size),layer=Math.round(z/3),keys=new Set();
+   for(let i=cx-range;i<=cx+range;i++)for(let j=cy-range;j<=cy+range;j++){
+     if(Math.hypot((i+.5)*size-x,(j+.5)*size-y)>radius+size)continue;
+     const key=mode+':'+layer+':'+i+':'+j;
+     if(!loaded((i+.5)*size,(j+.5)*size))continue;
+     keys.add(key);if(this.ground.has(key))continue;
+     const vertices=[],indices=[],heights=[];
+     for(let b=0;b<n;b++)for(let a=0;a<n;a++){
+       const xx=i*size+a*res,yy=j*size+b*res,h=groundAt(xx,yy,z+.6);heights.push(h);
+       vertices.push(a*res,finite(h)?h-z:0,-b*res);
+     }
+     for(let b=0;b<n-1;b++)for(let a=0;a<n-1;a++){
+       const k=b*n+a,m=k+n;
+       for(const t of [[k,k+1,m],[m,k+1,m+1]])if(t.every(p=>finite(heights[p])))indices.push(...t);
+     }
+     if(!indices.length)continue;
+     const desc=this.R.ColliderDesc.trimesh(new Float32Array(vertices),new Uint32Array(indices)).setTranslation(i*size,z,-j*size).setCollisionGroups(groundGroup).setFriction(.8);
+     this.ground.set(key,this.world.createCollider(desc));
+   }
+   for(const [key,c] of this.ground)if(!keys.has(key)){this.world.removeCollider(c,false);this.ground.delete(key);}
+ }
+ syncCharacter(m,active=true){
+   this.character.setEnabled(active);
+   this.characterBody.setTranslation(toPhysics(m.x,m.y,m.z+CHARACTER.height/2+CHARACTER.skin),false);
+   this.characterBody.setNextKinematicTranslation(this.characterBody.translation());
+   this.world.propagateModifiedBodyPositionsToColliders();
+ }
+ moveCharacter(m,dx,dy,dz,grounded=m.grounded){
+   this.syncCharacter(m,true);
+   // Snap only while walking support, not throughout a rising jump.
+   if(grounded&&dz<=0)this.controller.enableSnapToGround(.35);else this.controller.disableSnapToGround();
+   this.controller.computeColliderMovement(this.character,toPhysics(dx,dy,dz),undefined,characterGroup);
+   const d=fromPhysics(this.controller.computedMovement());
+   const out={x:m.x+d.x,y:m.y+d.y,z:m.z+d.z,dx:d.x,dy:d.y,dz:d.z,blocked:Math.hypot(d.x-dx,d.y-dy)>1e-4||Math.abs(d.z-dz)>1e-4,grounded:this.controller.computedGrounded()};
+   this.syncCharacter(out,true);return out;
+ }
+ step(){this.world.step();this.stepCount++;}
+ disposeCar(){if(!this.car)return;this.world.removeVehicleController(this.car.controller);this.world.removeRigidBody(this.car.body);this.car=null;}
+ bindCar(v,dims,wheels){
+   this.disposeCar();const R=this.R,tune=dims.tune||CLASSES[v.kind]||CLASSES.sedan,h=dims.height||1.53,offset=h*.52,z=finite(v.z)?v.z:0;
+   const body=this.world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(v.x,z+offset,-v.y).setRotation(yawRotation(v.heading)).setCcdEnabled(true).setLinearDamping(.035).setAngularDamping(.85).setCanSleep(false));
+   // The game vehicle's true chamfered footprint, contracted only vertically for wheel clearance.
+   const ring=hullRing(0,0,Math.PI/2,dims),points=[];
+   for(const y of [.20-offset,h-offset])for(const [x,z] of ring)points.push(x,y,z);
+   const hull=R.ColliderDesc.convexHull(new Float32Array(points));if(!hull){this.world.removeRigidBody(body);throw Error('Rapier could not construct chassis hull');}
+   this.world.createCollider(hull.setMass(tune.mass).setCollisionGroups(carGroup).setFriction(0).setRestitution(.08),body);
+   const ctl=this.world.createVehicleController(body);ctl.indexUpAxis=1;ctl.setIndexForwardAxis=2;
+   const wheelList=wheels.length?wheels:[tune.wheelbase/2,-tune.wheelbase/2].flatMap(z=>[(dims.width||1.8)/2-.18,-(dims.width||1.8)/2+.18].map(x=>({x,z,y:dims.wheelR||.34})));
+   const soft=tune.soft||1,rest=.32,sag=.10*soft,maxForce=tune.mass*9.81*3.5/wheelList.length;
+   for(const [i,w] of wheelList.entries()){
+     const rad=w.y||dims.wheelR||.34;
+     ctl.addWheel(vec(w.x,rad+rest-sag-offset,w.z),vec(0,-1,0),vec(-1,0,0),rest,rad);
+     ctl.setWheelSuspensionStiffness(i,Math.max(12,9.81/sag));
+     ctl.setWheelSuspensionCompression(i,4.4/Math.sqrt(soft));ctl.setWheelSuspensionRelaxation(i,4.8/Math.sqrt(soft));
+     ctl.setWheelMaxSuspensionTravel(i,.24);ctl.setWheelMaxSuspensionForce(i,maxForce);
+     ctl.setWheelFrictionSlip(i,Math.max(1,3*tune.grip));
+   }
+   this.car={body,controller:ctl,dims,tune,offset,wheels:wheelList,acc:0,owner:v,lastX:v.x,lastY:v.y};
+   return this.car;
+ }
+ advanceCar(v,input,dt,dims,wheels,env){
+   let c=this.car;
+   if(!c||c.owner!==v||c.dims!==dims||Math.hypot(v.x-c.lastX,v.y-c.lastY)>2)c=this.bindCar(v,dims,wheels);
+   const {body,controller:ctl,tune}=c;let impact=0,steps=0;
+   initializeFuel(v,'player:'+v.x+':'+v.y);
+   c.acc+=clamp(dt,0,.25);
+   while(c.acc+1e-9>=DT){
+     c.acc=Math.max(0,c.acc-DT);steps++;
+     const pos=body.translation(),rot=body.rotation(),dir=direction(rot),vel=body.linvel(),sp=vel.x*dir.x+vel.y*dir.y+vel.z*dir.z;
+     const throttle=v.engine&&v.health>0&&v.fuelLitres>0?clamp(input.throttle||0,0,1):0, brake=clamp(input.brake||0,0,1),hb=!!input.handbrake,desired=clamp(input.steer||0,-1,1);
+     const speed=Math.hypot(vel.x,vel.z),fast=clamp(speed/28,0,1);
+     v.steer+=(desired-v.steer)*(1-Math.exp(-DT*(10-4*fast)));
+     v.wheelAngle=v.steer*tune.steerMax*(1-.48*fast);
+     const reverse=brake>.02&&sp<.35&&v.engine&&v.fuelLitres>0,braking=(brake>.02&&!reverse)||(throttle>.02&&sp<-.4);
+     const thrust=reverse?-Math.min(tune.mass*2.4,tune.power/8)*brake:(sp>tune.maxSpeed||sp<-.4?0:Math.min(tune.mass*4.2,tune.power/Math.max(4,speed))*throttle);
+     const rearCount=c.wheels.filter(w=>w.z<0).length||c.wheels.length;
+     for(const [i,w] of c.wheels.entries()){
+       ctl.setWheelSteering(i,w.z>0?v.wheelAngle:0);
+       ctl.setWheelEngineForce(i,w.z<0?thrust/rearCount:0);
+       const service=braking?tune.mass*tune.brake*Math.max(brake,throttle)*DT/c.wheels.length:0;
+       ctl.setWheelBrake(i,service+(hb&&w.z<0?tune.mass*.8:0)+(throttle<.02&&!reverse?tune.mass*.012:0));
+       ctl.setWheelFrictionSlip(i,Math.max(.7,3*tune.grip*(input.rain?.8:1)*(hb&&w.z<0?.35:1)));
+     }
+     ctl.updateVehicle(DT,undefined,wheelGroup);
+     // A loaded-boundary/closed bridge remains a semantic safety constraint.
+     // Rapier owns movement/contacts; do not let a high-speed body leave the loaded simulation.
+     const p=fromPhysics(pos),target=fromPhysics(vec(pos.x+vel.x*DT,pos.y,pos.z+vel.z*DT));
+     if(!env.loaded(target.x,target.y)||env.blocked?.(target.x,target.y,p))body.setLinvel(vec(0,vel.y,0),true);
+     const before=body.linvel();this.step();
+     const now=body.translation(),after=body.linvel(),q=body.rotation(),f=direction(q),p1=fromPhysics(now);
+     const dv=Math.hypot(after.x-before.x,after.z-before.z);impact=Math.max(impact,dv>2?dv:0);
+     const traveled=Math.hypot(now.x-pos.x,now.z-pos.z);
+     consumeFuel(v,{dt:DT,distance:traveled,speed:Math.hypot(after.x,after.y,after.z),load:Math.max(throttle,reverse?brake:0),engine:v.engine,rain:input.rain});
+     if(v.fuelLitres<=0)v.engine=false;
+     const newHeading=Math.atan2(-f.z,f.x);
+     v.x=p1.x;v.y=p1.y;v.heading=newHeading;v.chassisZ=now.y-c.offset;
+     const grade=env.ground(v.x,v.y,v.z+.6);if(finite(grade)&&Math.abs(grade-v.z)<2.2)v.z=grade;
+     v.vx=after.x*Math.cos(newHeading)-after.z*Math.sin(newHeading);
+     v.vy=-after.x*Math.sin(newHeading)-after.z*Math.cos(newHeading);
+     v.vz=after.y;v.speed=v.vx;v.r=body.angvel().y;v.ax=(v.vx-sp)/DT;v.ay=v.vx*v.r;
+     v.braking=braking;v.reversing=reverse;v.gear=clamp(Math.floor(Math.abs(v.vx)/9)+1,1,5);v.rpm=clamp(.15+(Math.abs(v.vx)%9)/9,.15,1);v.slip=clamp(Math.abs(v.vy)/Math.max(1,Math.abs(v.vx)),0,1);
+     v.pitch=Math.asin(clamp(-f.y,-1,1));
+     v.roll=Math.atan2(2*(q.x*q.y+q.w*q.z),1-2*(q.x*q.x+q.z*q.z));
+     c.lastX=v.x;c.lastY=v.y;
+   }
+   if(impact>6)v.health=Math.max(0,v.health-(impact-6)**2*.12*1500/tune.mass);
+   return {impact,steps};
+ }
+ pose(v){const c=this.car;if(!c)return null;return {heave:(v.chassisZ??v.z)-v.z,pitch:v.pitch,roll:v.roll,wheelHeights:c.wheels.map((w,i)=>w.y+.32-.10*(c.tune.soft||1)-(c.controller.wheelSuspensionLength(i)??.32))};}
+ stats(){return {engine:'Rapier '+this.R.version(),steps:this.stepCount,static:this.static.size,liveVehicles:this.mobile.size,ground:this.ground.size,activeChassis:!!this.car,characterController:true};}
+}

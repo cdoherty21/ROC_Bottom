@@ -123,3 +123,8 @@ node_modules/
 
 # Baked from code by tools/photoreal/gamepack.py; GitHub makes and publishes them (docs/WEB_VERSION.md)
 /photoreal/
+
+# Verified upstream Rapier vendor distribution (installed once, shipped in release)
+/vendor/rapier.mjs
+/vendor/rapier.LICENSE.txt
+/vendor/rapier*.part
