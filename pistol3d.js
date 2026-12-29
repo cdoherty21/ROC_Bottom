@@ -347,48 +347,284 @@ export function weaponIcon(w) {
   return `<svg viewBox="${left} ${w.stock?-79:-34} ${w.length-left} ${w.stock?290:170}" fill="currentColor"><rect x="0" y="-9" width="${w.length}" height="18"/>${profiles(w).map(p=>`<polygon opacity="${p.color===1?.76:1}" points="${p.points}"/>`).join('')}</svg>`;
 }
 
-export function buildFirearm(w, base) {
-  const group = new THREE.Group(), slide = new THREE.Group(), mag = new THREE.Group(), trigger = new THREE.Group();
-  const flash = base.flash.clone();
-  group.add(slide,mag,trigger,flash);
-  const mats = [0xadb3bd,0x51535a,0xffd594,0xbd915d,0xc0c7d1].map((color,i)=>{
-    const map = i<3 ? photoSurface(i===2) : null;
-    return new THREE.MeshStandardMaterial({color,map,metalness:i===0||i===4?.45:.06,roughness:i===4?.28:.52});
-  });
-  const trim = new THREE.MeshStandardMaterial({color:0x282d31,roughness:.46,metalness:.36});
-  for(const {points,width,color,joint} of profiles(w)) {
-    const shape = new THREE.Shape();
-    for(let i=0;i<points.length;i+=2) shape[i?'lineTo':'moveTo'](points[i]/1000,-points[i+1]/1000);
-    const geo = new THREE.ExtrudeGeometry(shape,{depth:width/1000,bevelThickness:.001,bevelSize:.001,bevelSegments:1});
-    geo.translate(0,0,-width/2000);
-    surfaceUV(geo,color===2);
-    ({body:group,mag,slide})[joint].add(new THREE.Mesh(basis(geo),mats[color]));
-  }
-  const muzzle = w.length/1000, sight = w.finish==='scope' ? .067 : w.id==='m249' ? .09 : w.stock ? (w.id==='famas' ? .09 : w.id==='m4' ? .078 : .055) : .032;
-  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(.01,.01,muzzle,12).rotateX(Math.PI/2),trim);
-  barrel.position.z=-muzzle/2; group.add(barrel); flash.position.z=-muzzle-.01;
-  function block(x,y,z,b,h,d,material=trim,parent=group) {
-    const part = new THREE.Mesh(new THREE.BoxGeometry(b,h,d),material);
-    part.position.set(x,y,-z); parent.add(part);
-  }
-  trigger.position.set(0,-.024,-.059); block(0,-.012,0,.009,.025,.006,trim,trigger);
-  const front=muzzle-.045;
-  if (w.finish==='scope') {
-    for (const z of [.024,.288]) {
-      const lens = new THREE.Mesh(new THREE.CylinderGeometry(.024,.024,.061,24).rotateX(Math.PI/2),trim);
-      lens.position.set(0,sight,-z); group.add(lens);
+// Each row describes a cross-section [distance, centre height, half height, half width].
+// Sweep rounded sections along the bore, or down a curved grip or magazine.
+function contour(rows, vertical=false, power=.6, sides=16) {
+  const positions=[], indices=[];
+  const curve = x => Math.sign(x)*Math.pow(Math.abs(x),power);
+  for (const [i,[d,c,h,b]] of rows.entries()) {
+    for (let j=0;j<sides;j++) {
+      const angle = 2*Math.PI*j/sides;
+      const y = c+h*curve(Math.cos(angle)), x = b*curve(Math.sin(angle));
+      positions.push(x/1000,(vertical?-d:y)/1000,-(vertical?y:d)/1000);
+      if (i) {
+        const a=(i-1)*sides+j, next=(i-1)*sides+(j+1)%sides;
+        indices.push(a,next,a+sides,next,next+sides,a+sides);
+      }
     }
-  } else if (['mp5','uzi','ak'].includes(w.id)) {
-    const hood = new THREE.Mesh(new THREE.TorusGeometry(.017,.0025,6,20),trim);
-    hood.position.set(0,sight,-front); group.add(hood);
   }
-  if (w.finish!=='scope') {
-    block(0,(sight-.012)/2,front,.012,sight-.012,.015);
-    block(0,sight-.006,front,.004,.012,.006,new THREE.MeshBasicMaterial({color:0xffbb54}));
-    block(0,(sight-.009)/2,.025,.03,sight-.009,.012);
-    for(const x of [-.011,.011]) block(x,sight-.003,.025,.008,.014,.012);
+  const last=(rows.length-1)*sides;
+  const geo=new THREE.BufferGeometry();
+  // Duplicate the end rings for crisp caps without faceting the curved sides.
+  positions.push(...positions.slice(0,sides*3),...positions.slice(last*3,(last+sides)*3));
+  const start=last+sides,end=start+sides;
+  for(let j=1;j<sides-1;j++) indices.push(start,start+j+1,start+j,end,end+j,end+j+1);
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(positions.length/3*2),2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Keep separate batches for moving parts so adding surface detail doesn't add draw calls.
+function batchParts(parent) {
+  const batches=new Map();
+  for(const part of [...parent.children]) {
+    if (!part.isMesh) continue;
+    part.updateMatrix();
+    const geo=part.geometry.applyMatrix4(part.matrix);
+    if(!batches.has(part.material)) batches.set(part.material,[]);
+    batches.get(part.material).push(geo);
+    parent.remove(part);
   }
-  return {group,slide,mag,trigger,flash,sight,fixedTube:w.finish==="pump" || w.finish==="launcher",pump:w.finish==="pump",muzzle,well:w.well/1000,stock:w.stock/1000};
+  for(const [material,geometries] of batches) {
+    const merged=new THREE.BufferGeometry();
+    const count=geometries.reduce((n,g)=>n+g.attributes.position.count,0);
+    for(const [name,size] of [['position',3],['normal',3],['uv',2]]) {
+      const values=new Float32Array(count*size);
+      let offset=0;
+      for(const g of geometries) {
+        values.set(g.attributes[name].array,offset);
+        offset+=g.attributes[name].array.length;
+      }
+      merged.setAttribute(name,new THREE.BufferAttribute(values,size));
+    }
+    const indices=[];
+    let base=0;
+    for(const g of geometries) {
+      const n=g.index?.count ?? g.attributes.position.count;
+      for(let i=0;i<n;i++) indices.push(base+(g.index?g.index.getX(i):i));
+      base+=g.attributes.position.count;
+    }
+    merged.setIndex(indices);
+    parent.add(new THREE.Mesh(merged,material));
+  }
+}
+
+export function buildFirearm(w, base) {
+  const group=new THREE.Group(), slide=new THREE.Group(), mag=new THREE.Group(), trigger=new THREE.Group();
+  const flash=base.flash.clone();
+  group.add(slide,mag,trigger,flash);
+  const {id,stock:S,length:L,well:M,finish}=w;
+  const ak=id==='ak', mp=id==='mp5', pump=finish==='pump', launcher=id==='m79', scoped=finish==='scope';
+  const metal=(color,roughness,metalness,map=null)=>new THREE.MeshStandardMaterial({color,roughness,metalness,map});
+  const steel=metal(0xbfc7ce,.39,.44,photoSurface(false));
+  const dark=metal(0x202329,.62,.18), edge=metal(0x505860,.34,.57), inset=metal(0x0c1014,.73,.04);
+  const wood=metal(0xffcb91,.37,.08,photoSurface(true));
+  const skin=finish==='sand'?metal(0xb0946d,.58,.19):dark;
+  const silver=id==='eagle'?metal(0xc3c6c7,.28,.6):steel;
+  const amber=new THREE.MeshBasicMaterial({color:0xffbc62});
+  const put=(geo,mat,parent=group,x=0,y=0,z=0)=>{
+    if(mat.map) surfaceUV(geo,mat===wood);
+    const mesh=new THREE.Mesh(geo,mat);
+    mesh.position.set(x/1000,y/1000,-z/1000);
+    parent.add(mesh);
+    return mesh;
+  };
+  const sweep=(rows,mat,parent=group,power=.6)=>put(contour(rows,false,power),mat,parent);
+  const down=(rows,mat,parent=group,power=.65)=>put(contour(rows,true,power),mat,parent);
+  const tube=(a,b,r,y,mat,parent=group)=>put(new THREE.CylinderGeometry(r/1000,r/1000,(b-a)/1000,20).rotateX(Math.PI/2),mat,parent,0,y,(a+b)/2);
+  const box=(z,y,length,height,width,mat,parent=group,x=0)=>put(new THREE.BoxGeometry(width/1000,height/1000,length/1000),mat,parent,x,y,z);
+  const pin=(z,y,width,r,mat,parent=group)=>put(new THREE.CylinderGeometry(r/1000,r/1000,width/1000,12).rotateZ(Math.PI/2),mat,parent,0,y,z);
+  const ring=(z,y,r,t,mat,parent=group)=>put(new THREE.TorusGeometry(r/1000,t/1000,6,24),mat,parent,0,y,z);
+  const rib=(z,y,h,width,mat,parent=group)=>box(z,y,3,h,width,mat,parent);
+  const classic=pump||launcher||id==='m24';
+  const stain=launcher||id==='r870'?wood:dark;
+
+  if (classic) {
+    sweep([[-S,-52,54,18],[-S+16,-51,57,23],[-S+65,-46,47,22],[-105,-41,25,17],[-64,-45,21,16],[-30,-48,28,17],[-12,-43,33,19],[14,-23,24,20],[142,-20,20,21],[172,-21,15,18]],stain);
+    sweep([[-S-9,-52,51,17],[-S,-52,55,20]],inset);
+  } else {
+    const grip=id==='vector'?inset:dark;
+    down([[12,17,28,14],[27,15,25,16],[39,10,21,15],[55,7,21,15],[77,0,23,16],[100,-6,23,16],[116,-8,24,15],[121,-8,22,13]],grip);
+    for(let j=0;j<10;j++) {
+      const y=58+j*5;
+      box(6-j*1.5,-y,30,1.6,32.6,inset);
+    }
+    pin(4,-64,33,3,edge); pin(-7,-105,33,3,edge);
+    if(S && id!=='uzi' && id!=='m82') {
+      const fixed=ak||mp||id==='fal'||id==='famas';
+      if(!fixed) {
+        tube(-S+12,4,15,5,dark);
+        tube(-20,0,18,5,edge);
+      }
+      const front=fixed?8:-95;
+      sweep([[-S,-39,57,18],[-S+13,-38,57,23],[-S+42,-24,44,23],[-S+70,-12,32,22],[(front-S+70)/2,-6,25,20],[front-16,-4,21,17],[front,-3,18,16]],ak?wood:skin);
+      sweep([[-S-10,-39,53,17],[-S-4,-39,57,21],[-S+2,-39,56,21]],inset);
+      for(let j=0;j<8;j++) box(-S-10,6-j*12,2,4,28,dark);
+      if(!fixed) {
+        box(-S+87,-28,92,9,25,skin).rotation.x=.16;
+        pin(-S+67,-22,47,5,edge);
+      }
+    }
+  }
+  // Rounded guard and curved trigger, independent of the sliding assembly.
+  const guard=classic?12:0;
+  sweep([[21+guard,-48,5,6],[32+guard,-56,3,6],[65+guard,-56,3,6],[74+guard,-51,4,6]],dark);
+  down([[19,78+guard,4,6],[43,78+guard,3,6],[53,73+guard,4,6]],dark);
+  trigger.position.set(0,-.022,-(.058+guard/1000));
+  down([[0,0,4,4],[10,-5,3,4],[19,-4,2.6,4],[25,1,2,4]],edge,trigger);
+
+  if(!S) {
+    sweep([[-11,0,9,10],[-6,-6,17,14],[44,-9,15,15],[82,-12,14,15],[100,-9,10,14],[L-15,-9,8,12]],dark);
+    sweep([[-6,4,9,12],[0,5,12,15],[L*.6,5,12,15],[L-14,5,id==='eagle'?16:12,15],[L-3,5,10,13],[L,5,9,12]],silver,slide,id==='1911' ? .75 : .37);
+    for(const x of [-15,15]) {
+      for(let i=0;i<9;i++) box(6+i*4,4,1.7,16,1.5,inset,slide,x).rotation.x=-.18;
+      box(75,7,41,10,1.8,inset,slide,x);
+      box(74,7,31,7,2,edge,slide,x);
+    }
+    pin(35,-17,32,3,edge);
+    box(30,-11,35,4,32,dark);
+    if(id==='1911') {
+      sweep([[-11,11,5,8],[-2,12,8,11],[L-12,12,8,11],[L,12,6,9]],edge,slide,1);
+      ring(-13,12,5,2,edge,slide).rotation.y=Math.PI/2;
+      for(const x of [-16,16]) {
+        const panel=down([[41,10,13,3],[49,10,17,4],[100,-6,17,4],[112,-8,13,3]],wood);
+        panel.position.x=x/1000;
+      }
+      pin(8,-52,42,3,edge); pin(-6,-100,42,3,edge);
+    }
+    if(id==='eagle') for(let i=0;i<8;i++) box(125+i*16,19,11,5,20,edge,slide);
+    sweep([[-34,-124,4,13],[-29,-124,5,16],[11,-124,5,16],[15,-124,3,13]],inset,mag);
+  } else if(classic) {
+    sweep([[0,0,16,17],[20,0,22,21],[157,0,22,21],[181,0,16,16]],steel,group,.65);
+    if(scoped) {
+      sweep([[145,-14,19,20],[342,-12,19,23],[435,-10,14,21]],dark);
+      box(113,-39,49,10,31,inset,mag);
+      pin(49,8,65,6,edge,slide);
+    } else {
+      tube(170,L-48,10,-23,edge,mag);
+      const a=launcher?175:221,b=launcher?312:432;
+      sweep([[a,-22,14,17],[a+12,-22,23,23],[b-15,-22,22,23],[b,-22,14,18]],stain,slide,.84);
+      if(pump) for(let z=a+18;z<b-14;z+=10) ring(z,-22,22,1.35,inset,slide);
+      if(launcher) tube(161,L,24,0,steel);
+    }
+  } else {
+    const end={m249:524,uzi:216,mp5:350,vector:293,ak:420,m4:421,scar:496,famas:425,fal:590,m82:544}[id];
+    const split=mp?183:Math.round(end*.54);
+    const body=finish==='sand'?skin:steel;
+    sweep([[0,0,22,18],[13,0,27,22],[split-15,0,27,22],[split,0,22,20]],body,group,.42);
+    tube(2,split,mp?20:17,mp?9:14,steel);
+    sweep([[split-6,-4,19,19],[split+10,-4,25,24],[end-20,0,mp?17:24,22],[end,0,16,17]],ak?wood:skin,group,mp ? .9 : .62);
+    if(ak) {
+      for(const z of [60,106,153]) pin(z,18,42,3,edge);
+      box(95,-6,122,7,48,edge).rotation.x=-.11;
+      tube(210,395,11,21,edge);
+      sweep([[245,21,9,15],[255,21,13,19],[344,21,13,19],[354,21,9,16]],wood);
+      down([[-32,374,10,12],[-4,397,14,13]],steel);
+      for(const z of [229,355,414]) tube(z,z+8,26,0,steel);
+    } else if(id==='m4') {
+      sweep([[9,33,6,12],[28,60,8,12],[42,62,7,12],[149,62,7,12],[165,59,7,12],[191,33,5,12]],dark);
+      pin(43,45,34,5,edge);
+      tube(split,end,25,-2,dark);
+      for(let z=split+12;z<end-10;z+=11) ring(z,-2,25,1.5,edge);
+      box(327,-29,163,7,14,dark);
+      for(let z=253;z<402;z+=12) box(z,-34,7,5,21,edge);
+      down([[-61,443,6,7],[0,418,7,8]],steel);
+      down([[-61,446,5,7],[0,461,7,8]],steel);
+    } else if(id==='uzi') {
+      for(const y of [0,-61]) tube(-S,4,5,y,edge);
+      down([[-8,-S,7,13],[36,-S+9,7,12],[84,-S,7,13]],dark);
+      sweep([[103,-11,17,21],[114,-13,22,23],[182,-13,22,23],[196,-11,17,21]],dark);
+      for(let i=0;i<6;i++) rib(114+i*13,-14,31,48,edge);
+      tube(16,182,6,30,edge); pin(87,38,41,7,dark);
+    } else if(id==='famas') {
+      sweep([[-159,16,8,14],[-142,61,11,16],[-116,67,10,16],[291,67,10,16],[319,61,10,16],[335,14,8,14]],dark);
+    } else if(id==='m82') {
+      tube(-S,4,19,10,steel);box(-S,-34,16,127,45,dark);box(-S/2,-89,S,13,27,dark);
+      down([[0,-78,11,13],[90,-92,12,13]],edge);
+    } else if(id==='vector') {
+      down([[8,137,72,26],[72,137,54,27],[115,119,40,23]],skin);
+    }
+    if(['m4','scar','vector','m82','m249'].includes(id)) {
+      box(end/2,30,end,6,17,edge);
+      for(let z=8;z<end;z+=12) box(z,35,7,5,22,dark);
+    }
+    if(!ak && !mp) for(let z=split+18;z<end-20;z+=19) box(z,7,11,8,47,inset);
+    if (id==='m249') {
+      down([[18,162,64,40],[121,162,69,42],[148,162,61,38]],dark,mag);
+      for(let z=111;z<220;z+=25) rib(z,-87,91,85,edge,mag);
+      for(const side of [-1,1]) {
+        const leg=tube(-85,103,5,0,edge);
+        leg.position.set(side*.042,-.091,-.54);leg.rotation.x=-1.33;leg.rotation.z=side*.35;
+      }
+    } else if(M) {
+      const curve=ak?73:mp?39:id==='m82'?0:13;
+      const half=id==='m82'?54:mp?21:31, height=id==='m82'?129:id==='scar'?150:201;
+      const path=(offset,width,depth)=>Array.from({length:10},(_,i)=>{
+        const t=i/9;
+        return [29+(height-29)*t,M+offset+curve*t*t,width,depth];
+      });
+      down(path(0,half,16),dark,mag,.38);
+      for(const k of [-.6,0,.6]) down(path(k*half,2,16.8),edge,mag,.4);
+      box(M+curve,-height,half*2+4,7,35,inset,mag);
+      down([[16,M,half+9,24],[46,M,half+6,22]],body);
+    } else down([[28,2,16,11],[172,-9,16,11],[180,-9,18,13]],dark,mag,.38);
+  }
+  if(S) {
+    for(const z of [17,39,104,159]) pin(z,-16,46,3.4,edge);
+    box(104,5,108,14,46,inset);
+    box(102,5,82,9,47,steel,slide);
+    pin(76,5,64,4,edge,slide);
+  }
+  const muzzle=L/1000, sight=scoped ? .067 : ['m249','famas'].includes(id) ? .09 : id==='m4' ? .078 : S ? .055 : .032;
+  const radius=launcher?24:id==='m82'?15:S?10:7;
+  tube(S?150:L-30,L-.5,radius,0,edge);
+  if(S && !launcher) {
+    tube(L-72,L-60,radius+3,0,dark);
+    if(id==='m82') {
+      box(L-43,0,86,48,55,steel);
+      for(let i=0;i<3;i++) box(L-16-25*i,0,14,35,56,inset);
+    } else {
+      tube(L-42,L-1,radius+3,0,steel);
+      for(let z=L-33;z<L-6;z+=8) ring(z,0,radius+3,1,inset);
+    }
+  }
+  tube(L-.7,L,radius*.77,0,inset);ring(L,0,radius*.86,.8,edge);
+  flash.position.z=-muzzle-.01;
+  if(id==='m249') {
+    const optic=new THREE.CylinderGeometry(.023,.023,.109,32,1,true).rotateX(Math.PI/2);
+    put(optic,dark,group,0,90,107);
+    put(new THREE.CylinderGeometry(.022,.022,.109,32,1,true).rotateX(Math.PI/2).scale(-1,1,1),inset,group,0,90,107);
+    for(const z of [52,61,153,162]) ring(z,90,23,3,edge);
+    for(const z of [75,136]) box(z,49,18,39,25,dark);
+    pin(109,118,24,7,edge);
+    box(157,90,1,2,2,amber);
+  } else if(scoped) {
+    const y=sight*1000;
+    const glass=metal(0x184658,.14,.5);
+    sweep([[18,y,22,22],[82,y,22,22],[113,y,14,14],[248,y,14,14],[299,y,27,27],[370,y,27,27]],dark,group,1);
+    for(const z of [105,229]) {
+      box(z,y/2,20,y,28,dark);ring(z,y,16,3,edge);
+    }
+    for(const z of [20,27,34,41,305,353,368]) ring(z,y,z>100?27:22,1.6,edge);
+    tube(16,18,19,y,glass);tube(370,371,24,y,glass);
+    pin(166,y,46,12,edge);
+    down([[-y-29,166,13,13],[-y-12,166,13,13]],edge,group,1);
+  } else {
+    const y=sight*1000, front=id==='m4'?445:L-(S?51:19), rear=S?25:11;
+    if(mp || id==='uzi' || ak) ring(front,y,17,2.4,edge);
+    down([[12-y,front,3,3],[S?-13:-14,front,6,6],[0,front,10,9]],dark);
+    box(front,y-7,6,11,4,dark);
+    box(front-3,y-3,2,5,3,amber);
+    down([[9-y,rear,7,15],[0,rear,10,17]],dark);
+    for(const x of [-11,11]) {
+      box(rear,y-3,12,13,8,dark,group,x);
+      box(rear-6.2,y-2,1,3,3,amber,group,x);
+    }
+  }
+  for(const parent of [group,slide,mag,trigger]) batchParts(parent);
+  return {group,slide,mag,trigger,flash,sight,fixedTube:pump||launcher,pump,muzzle,well:M/1000,stock:S/1000};
 }
 
 export class PistolPresenter {

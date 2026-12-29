@@ -38,15 +38,30 @@ a.update(2); assert.equal(a.ammo.dart, 12);
 a.ammo.dart = 0; a.reloading = 0; a.cool = 0; // e.g. weapon swapped mid-reload
 assert.equal(pullTrigger(a).result, 'dry'); assert.ok(a.reloading > 0, 'the click starts a reload, as before');
 const b = new Arsenal(); b.equip('dart'); assert.equal(pullTrigger(b).result, 'blocked', 'cooldown after equipping');
-console.log('pistol ok');
+
 
 const baseModel = buildPistol({low:true});
 for (const weapon of WEAPONS.filter(w => w.length)) {
   const model = buildFirearm(weapon, baseModel);
   assert.equal(model.flash.position.z, -weapon.length/1000-.01);
   assert.ok(model.mag.children.length && model.slide.children.length);
+  let meshes = 0, triangles = 0;
   model.group.traverse(o => {
-    if (o.isMesh) assert.ok(o.geometry.attributes.position.array.every(Number.isFinite), weapon.id);
+    if (!o.isMesh) return;
+    meshes++;
+    const {attributes, index} = o.geometry;
+    triangles += (index || attributes.position).count / 3;
+    for (const attr of [attributes.position, attributes.normal, attributes.uv]) {
+      assert.equal(attr.count, attributes.position.count, weapon.id);
+      assert.ok(attr.array.every(Number.isFinite), weapon.id);
+    }
+    if (index) assert.ok(index.array.every(i => i < attributes.position.count), weapon.id);
   });
+  assert.ok(meshes <= 16 && triangles <= 12000, weapon.id + ' mesh budget');
+  for (const part of model.mag.children) {
+    part.geometry.computeBoundingBox();
+    assert.ok(part.geometry.boundingBox.max.y < 0, weapon.id + ' magazine above bore');
+  }
   assert.match(weaponIcon(weapon), /polygon/);
 }
+console.log('pistol ok');
