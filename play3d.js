@@ -49,7 +49,8 @@ import {tickProps, loadProps, hasProp, placeProps as placeScanned} from '/props3
 import {addSurveyObjects,tickSurveyObjects,surveyDetailStats} from '/survey_objects3d.js';
 import {streetFixtureStyle,fixtureLampHeads} from '/street_fixture_style.mjs';
 import {treeTrunkRadius} from '/vegetation_core.mjs';
-import {mergedPoints} from '/street_asset_core.mjs';
+import {mergedPoints, observedAt, candidates as signalCandidates} from '/street_asset_core.mjs';
+import {regionalPoleCandidates, ordinaryRoadType} from '/regional_poles.mjs';
 import {registerTurf,tickGrass,setGrassScan,groundGrass} from '/foliage3d.js';
 import {turfNeedsConform} from '/vegetation_core.mjs';
 import {plantTrees, leafLitter, litterTexture, leafTexture, tickTrees, settleHeights, treePits} from '/tree3d.js';
@@ -1376,10 +1377,31 @@ function buildChunk(id, features, d, streets) {
       const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2)), px = ax + dx * t - x, py = ay + dy * t - y, d2 = px * px + py * py;
       if (d2 < best && d2 > 1e-6) { best = d2; nx = px; ny = py; nearest=f; }
     }
-    return nx || ny ? {angle:Math.atan2(nx,-ny),distance:Math.sqrt(best),name:nearest?.tags?.name||nearest?.name,highway:nearest?.tags?.highway} : null;
+    return nx || ny ? {angle:Math.atan2(nx,-ny),distance:Math.sqrt(best),name:nearest?.tags?.name||nearest?.name,highway:nearest?.tags?.highway,ordinaryPublic:!['private','no'].includes(nearest?.tags?.access)&&!['private','no'].includes(nearest?.tags?.vehicle)&&Number(nearest?.tags?.layer||0)===0} : null;
   };
   const streetInfo = faceStreet;
   const streetAngle=(x,y)=>streetInfo(x,y)?.angle??null;
+  // Public OSM point coordinates supplement sparse photographed pole locations.
+  // Revalidate against this exact loaded tile, because the map can change after
+  // the read-only regional source review. Never shift a disputed source point.
+  let regionPoleBlock;
+  const nearBlocks=(x,y)=>(regionPoleBlock??=features.filter(f=>['water','building'].includes(f.kind)).flatMap(f=>{
+    const polys=f.geometry?.type==='MultiPolygon'?f.geometry.coordinates:[rings(f)];
+    return polys.filter(rs=>rs.length&&rs[0].length>=3).map(rs=>({rs,box:bbox(rs[0])}));
+  })).some(c=>x>=c.box[0]&&x<=c.box[2]&&y>=c.box[1]&&y<=c.box[3]&&insideSurface(x,y,c.rs));
+  const regional=regionalPoleCandidates([x0,y0,x1,y1],furniture,{low:LOW,accept:p=>{
+    const road=streetInfo(p.x,p.y);
+    if(!road||!road.ordinaryPublic||!ordinaryRoadType(road.highway)||road.distance>14||!borders.some(s=>s.kind==='road'))return false;
+    if(observedAt(p.x,p.y,3,'power_pole').length||signalCandidates(p.x,p.y).some(site=>site.poles.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<1)))return false;
+    for(const [dx,dy] of [[0,0],[.22,0],[-.22,0],[0,.22],[0,-.22]]){
+      const x=p.x+dx,y=p.y+dy;
+      if(nearBlocks(x,y)||Water.waterAt(x,y)||
+         borders.some(s=>['road','parking'].includes(s.kind)&&insideSurface(x-x0,y-y0,s.rings)))return false;
+    }
+    if((d.data?.trees||[]).some(([x,y])=>Math.hypot(x-p.x,y-p.y)<.42))return false;
+    return true;
+  }});
+  furniture.push(...regional);
   const FACE_WALK = new Set(['bench', 'bin', 'bike_rack']);
   const turn = (role, f) => f.dir != null ? -f.dir * Math.PI / 180 : (() => { const a = streetAngle(f.x, f.y); return a == null ? hash2(f.x, f.y) * 6.283 : a + (FACE_WALK.has(role) ? Math.PI : 0); })();
   // Estimates are subordinate to observed props, lamp locations and tree crowns.

@@ -49,6 +49,8 @@
   "/sewer_layout.mjs": "sewer_layout.mjs",
   "/utility3d.js": "utility3d.js",
   "/utility_visual_core.mjs": "utility_visual_core.mjs",
+  "/regional_poles.mjs": "regional_poles.mjs",
+  "/osm_visible_poles.mjs": "osm_visible_poles.mjs",
   "/jobs.js": "jobs.js",
   "/junctions3d.js": "junctions3d.js",
   "/kit3d.js": "kit3d.js",
