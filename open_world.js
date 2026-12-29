@@ -996,7 +996,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     stopCar();pendingCar=null;carColor=kind==='pickup'?0x79c7d0:kind==='van'?0xf3f0e9:kind==='plow'?0xd9641a:0x5e6872;
     setCarBody(kind,carColor,0);Object.assign(car,createVehicle(kind,best.x,best.y,best.heading),{z:best.z,placed:true,engine:false,lights:false,signal:0});carMesh.visible=true;wreckSaid=false;return true;
   }
-  const storyLayer=createStory({root,store,gps,say,toast,keys,loaded,groundAt:walkGroundAt,makeActor:pedModel,assignVehicle:assignStoryVehicle,vehicleLocation:()=>car.placed?{x:car.x,y:car.y}:null,storyWeather:api.storyWeather,phoneHour:()=>api.world?.().hour,faceWork:t=>{if(Math.hypot(me.x-t.x,me.y-t.y)>.1)me.heading=Math.atan2(t.y-me.y,t.x-me.x);me.speed=0;me.vx=me.vy=0;},
+  const storyLayer=createStory({root,store,gps,say,toast,keys,loaded,previewMission:api.storyPreview,groundAt:walkGroundAt,makeActor:pedModel,assignVehicle:assignStoryVehicle,vehicleLocation:()=>car.placed?{x:car.x,y:car.y}:null,storyWeather:api.storyWeather,phoneHour:()=>api.world?.().hour,faceWork:t=>{if(Math.hypot(me.x-t.x,me.y-t.y)>.1)me.heading=Math.atan2(t.y-me.y,t.x-me.x);me.speed=0;me.vx=me.vy=0;},
     resolveWalk:(x,y)=>{
       if(!loaded(x,y))return null;
       const a=nav.nearestWalkable(x,y,5);

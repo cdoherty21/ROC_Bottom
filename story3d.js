@@ -10,7 +10,10 @@ const money=n=>'$'+Math.round(n).toLocaleString('en-US');
 const clock=n=>Math.max(0,Math.floor(n/60))+'m '+String(Math.max(0,Math.ceil(n)%60)).padStart(2,'0')+'s';
 export function createStory(api){
   const {root,store,player,gps,say,toast,loaded,groundAt,resolveWalk,makeActor,assignVehicle,keys,canOpen,isPlaying}=api;
-  const story=new Story(store), actorCache=new Map(), apps=new PhoneApps(store,CAST);
+  const preview=api.previewMission||null;
+  // A selected prototype is one isolated mission, never a canonical checkpoint.
+  // Rewards are zeroed here so replays cannot inflate even the playtest ledger.
+  const story=preview?new Story(null,[{...preview,reward:0}]):new Story(store), actorCache=new Map(), apps=new PhoneApps(store,CAST);
   const css=document.createElement('style');css.textContent=PHONE_CSS;document.head.append(css);
   const btn=Object.assign(document.createElement('button'),{id:'story-phone-btn',innerHTML:'<span class="dot"></span>ROC Phone · K',hidden:true});
   document.body.append(btn);btn.setAttribute('aria-label','Open ROC Phone');
@@ -54,7 +57,7 @@ export function createStory(api){
   }
   function clearRoute(){if(activeRoute){gps?.clear?.();activeRoute=false;}}
   const showLines=stage=>stage?.lines?.length&&say(stage.lines,10);
-  const phoneContext=()=>{const h=api.phoneHour?.();const min=Number.isFinite(h)?Math.floor(((h%24+24)%24)*60):9*60+41;return {enabled,m:story.mission,s:story.state,missions:story.missions,sites:STORY_SITES,time:String(Math.floor(min/60)).padStart(2,'0')+':'+String(min%60).padStart(2,'0')};};
+  const phoneContext=()=>{const h=api.phoneHour?.();const min=Number.isFinite(h)?Math.floor(((h%24+24)%24)*60):9*60+41;return {enabled,preview:!!preview,m:story.mission,s:story.state,missions:story.missions,sites:STORY_SITES,time:String(Math.floor(min/60)).padStart(2,'0')+':'+String(min%60).padStart(2,'0')};};
   function open(which='home',kind=null){
     if(!isPlaying()||!player().ready||!canOpen())return false;
     tab=which;modal=kind;phone.hidden=false;keys.clear();document.exitPointerLock?.();draw();phone.querySelector('[data-action=close]').focus();return true;
@@ -113,10 +116,12 @@ export function createStory(api){
     const head=m?`<div class="story-kicker">ACT ${m.act} · MISSION ${String(m.id).padStart(2,'0')}</div><h3>${esc(m.title)}</h3>`:'<div class="story-kicker">CAMPAIGN</div><h3>Clear Deed, Clean Slate</h3>';
     const action=(id,label,primary=false,arg='')=>`<button data-action="${id}" data-arg="${esc(arg)}" class="${primary?'primary':''}">${esc(label)}</button>`;
     const loc=m?`<small>Story region: ${esc(m.region)}<br>City playtest staging: ${esc(t?.site?.label||STORY_SITES[m.steps[0].site].label)}. Full regional sets and interiors are not available yet.</small>`:'';
+    if(tab==='journal'&&preview){content.innerHTML=`<div class="story-card"><div class="story-kicker">ISOLATED MISSION PLAYTEST</div><h3>${esc(preview.title)}</h3><p>${story.finished?'Prototype complete':'Play the existing prototype'}. Campaign saves and earnings are unchanged.</p></div>`;return;}
     if(tab==='journal'){content.innerHTML=ACTS.map(a=>`<div class="story-card"><div class="story-kicker">ACT ${a.id}</div><h3>${esc(a.title)}</h3>`+story.missions.filter(m=>m.act===a.id).map(m=>`<div class="story-mission ${m.id<=s.index?'done':m.id>s.index+1?'locked':''}">${m.id<=s.index?'✓':m.id>s.index+1?'🔒':'•'} ${String(m.id).padStart(2,'0')} · ${esc(m.title)}</div>`).join('')+'</div>').join('');return;}
+    if(!m&&preview){content.innerHTML='<div class="story-card"><h3>Mission playtest complete</h3><p>Your campaign progress and earnings are unchanged. Return to title to select another mission.</p></div>';return;}
     if(!m){content.innerHTML=`<div class="story-card">${head}<p>All 25 missions completed. Free roam, side jobs and Rochester remain open.</p></div>`;return;}
     if(modal==='restart'){content.innerHTML=`<div class="story-card">${head}<p>Restart this mission from its first objective? Completed missions and earnings remain intact.</p><div class="story-action">${action('yes-restart','Restart mission',true)}${action('no-restart','Cancel')}</div></div>`;return;}
-    if(!s.active){content.innerHTML=`<div class="story-card"><div class="story-kicker">INCOMING · ${esc(actorName)}</div>${head}<p>${esc(m.summary)}</p>${loc}<div class="story-action">${action('accept','Accept mission',true)}</div></div><small>Campaign progress: ${s.index}/25 · Free roam is always available from the title menu.</small>`;return;}
+    if(!s.active){content.innerHTML=`<div class="story-card"><div class="story-kicker">INCOMING · ${esc(actorName)}</div>${head}<p>${esc(m.summary)}</p>${loc}<div class="story-action">${action('accept','Accept mission',true)}</div></div><small>${preview?'Mission playtest · Progress and rewards are not saved.':'Campaign progress: '+s.index+'/25 · Free roam is always available from the title menu.'}</small>`;return;}
     const prog=Math.round(100*s.step/m.steps.length);
     let buttons=action('route','Set GPS route',true)+action('restart','Restart mission');
     if(stage?.type==='drive'&&!player().driving){buttons+=action('loan','Request nearby loan vehicle');buttons+=action('vehicle-route','Find your vehicle');}
@@ -131,7 +136,9 @@ export function createStory(api){
     if(ev.kind==='failed'){clearRoute();toast('Checkpoint failed: '+ev.reason+' · K to retry',4500);return;}
     resolved=null;sceneKey='';propKey='';
     if(ev.kind==='completed'){
-      if(ev.mission.id===10)mood(false);clearRoute();say([...(ev.previous?.lines||[]),ev.mission.title.toUpperCase(),'Mission complete'+(ev.reward?' · '+money(ev.reward)+' recorded':''),ev.finished?'The campaign is complete. Free roam remains open.':'New message on your ROC Phone (K).'],8);
+      if(ev.mission.id===10)mood(false);clearRoute();
+      if(preview){say([...(ev.previous?.lines||[]),ev.mission.title.toUpperCase(),'MISSION PLAYTEST COMPLETE','Campaign progress unchanged. Return to title to choose another.'],8);toast('Mission playtest complete · Return to title',4500);announced=true;return;}
+      say([...(ev.previous?.lines||[]),ev.mission.title.toUpperCase(),'Mission complete'+(ev.reward?' · '+money(ev.reward)+' recorded':''),ev.finished?'The campaign is complete. Free roam remains open.':'New message on your ROC Phone (K).'],8);
       toast(ev.finished?'ROC BOTTOM · STORY COMPLETE':'Mission complete · K for next mission',4500);announced=true;return;
     }
     if(ev.kind==='accepted'||ev.kind==='restarted'){mood(ev.mission.id===10);toast(ev.mission.title+' · Follow the gold marker',3500);}
@@ -193,7 +200,7 @@ export function createStory(api){
   function enable(value,quiet=false){enabled=!!value;announced=quiet;btn.hidden=!isPlaying();if(!enabled){workAction=null;close();clearRoute();group.visible=false;mood(false);}else if(!quiet&&player().ready&&!story.stage&&!story.finished){announced=true;open('mission');}else if(story.stage)route();}
   function hud(){
     if(!enabled)return null;
-    if(story.finished)return 'Story complete · <kbd>K</kbd> Journal';
+    if(story.finished)return preview?'Mission playtest complete · Return to title':'Story complete · <kbd>K</kbd> Journal';
     if(workAction)return 'Handling item… '+Math.min(100,Math.round(workAction.t/1.15*100))+'%';
     if(!story.stage)return 'New story mission · <kbd>K</kbd> Phone';
     if(story.state.failed)return 'Checkpoint failed · <kbd>K</kbd> Retry';

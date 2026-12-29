@@ -124,6 +124,7 @@
   "/vendor/grass-normal.jpg": "vendor/grass-normal.jpg",
   "/story_campaign.mjs": "story_campaign.mjs",
   "/story_core.mjs": "story_core.mjs",
+  "/story_menu.mjs": "story_menu.mjs",
   "/story_sites.mjs": "story_sites.mjs",
   "/phone_ui.mjs": "phone_ui.mjs",
   "/story3d.js": "story3d.js"
