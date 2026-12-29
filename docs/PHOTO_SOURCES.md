@@ -110,6 +110,10 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `metropolitan` | [commons.wikimedia.org](https://commons.wikimedia.org/wiki/File:The_Metropolitan_(Lincoln_First_Bank_Building),_Clinton_Avenue,_Rochester,_NY_(54420638101).jpg) | Wikimedia Commons (looked at only) | Curved foot, terrace, arch and drive |
 | `metropolitan` | [commons.wikimedia.org](https://commons.wikimedia.org/wiki/File:The_Metropolitan_(Lincoln_First_Bank_Building),_Clinton_Avenue,_Rochester,_NY_(54419782132).jpg) | Wikimedia Commons (looked at only) | Corner and fin tips |
 | `metropolitan` | [themetropolitanroc.com](https://themetropolitanroc.com/the-building/) | The Metropolitan (looked at only) | Arch, canopy and entrance close up |
+| `arena` | [en.wikipedia.org](https://en.wikipedia.org/wiki/Blue_Cross_Arena) | Wikimedia Commons (looked at only) | From the north-west: both glass sides, tower, drum |
+| `arena` | [stadiumjourney.com](https://www.stadiumjourney.com/stadiums/blue-cross-arena-at-the-war-memorial-s991) | Stadium Journey (looked at only) | Entrance and canopy close up; lobby lit at night |
+| `arena` | [iloveny.com](https://www.iloveny.com/listing/venuworks-blue-cross-arena/1404/) | I LOVE NY listing (looked at only) | River side with the east tower |
+| `arena` | [deeparrival.com](https://deeparrival.com/destinations/blue-cross-arena-guide/) | See the page (looked at only) | Whole Exchange Boulevard side |
 | `gateway` | [wxxinews.org](https://www.wxxinews.org/local-news/2026-06-22/heres-the-latest-on-changes-coming-to-east-main-this-summer) | WXXI News (looked at only) | East half stripped, 2026 |
 | `gateway` | [whec.com](https://www.whec.com/top-news/the-ugly-black-glass-is-gone-rochesters-gateway-building-on-east-main-street-is-being-restored-to-its-original-design-ahead-of-a-41-million-renovation/) | WHEC (looked at only) | Whole front stripped, June 2026 |
 | `gateway` | [swbr.com](https://www.swbr.com/news/gateway-apartments-breaks-ground-as-catalyst-for-east-main-street-revitalization/) | SWBR drawing (looked at only) | Finished design from the south-east |

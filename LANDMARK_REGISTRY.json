@@ -338,11 +338,15 @@
    "map_names": [
     "blue cross arena"
    ],
-   "model": "painted look",
+   "model": "photographic model (photoreal/arena)",
    "published_height_m": null,
-   "current_status": "Standing; riverside expansion described by the city. Completion not checked.",
-   "sources": [],
-   "next_step": "Model the glass front and fins; check the riverside addition.",
+   "current_status": "Open; home of the Amerks and Knighthawks. City electrical and ice-plant work under way in 2026.",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Blue_Cross_Arena",
+    "https://www.cityofrochester.gov/departments/department-environmental-services-des/blue-cross-arena-upgrades-project",
+    "https://www.stadiumjourney.com/stadiums/blue-cross-arena-at-the-war-memorial-s991"
+   ],
+   "next_step": "A photograph of the Court Street side, then owner review.",
    "owner_reviewed": false
   },
   {
