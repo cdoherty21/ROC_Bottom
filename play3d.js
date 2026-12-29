@@ -45,6 +45,7 @@ import {tickProps, loadProps, hasProp, placeProps as placeScanned} from '/props3
 import {addSurveyObjects} from '/survey_objects3d.js';
 import {mergedPoints} from '/street_asset_core.mjs';
 import {registerTurf,tickGrass,setGrassScan,groundGrass} from '/foliage3d.js';
+import {turfNeedsConform} from '/vegetation_core.mjs';
 import {plantTrees, leafLitter, litterTexture, leafTexture, tickTrees, settleHeights, treePits} from '/tree3d.js';
 import {flagstones, flagAngle, flagUV} from '/sidewalk.js';
 import {addPuddles, addLowRelief, updateReflection} from '/wet_reflect.js';
@@ -1248,6 +1249,10 @@ function buildChunk(id, features, d, streets) {
         if(terrain&&['road','sidewalk','parking','white','yellow','bike','crosswalk'].includes(surface.kind)){
           const heights=[a,b,c].map(pt=>meshHeight(...pt)),grid=terrain.grid*QUALITY.terrainStep;
           if(Math.max(...heights)-Math.min(...heights)>.32)pieces=conformTerrainTriangle([a,b,c],x0,y0,grid);
+        }else if(terrain&&surface.kind==='grass'&&turfNeedsConform([a,b,c],meshHeight,surface.lift??lift.grass)){
+          // Existing turf overlays cut through the LiDAR diagonal on the
+          // gorge bank, exposing dark facets. Split only risky grass triangles.
+          pieces=conformTerrainTriangle([a,b,c],x0,y0,terrain.grid*QUALITY.terrainStep);
         }
         for(const [p,q,r] of pieces)builders[surface.kind]?.tri(xyz(p),xyz(q),xyz(r),up,uv(p),uv(q),uv(r));
       };

@@ -59,3 +59,14 @@ export function natureKind(sample,slope=0,shore=false,season='summer'){
   if(season==='fall'&&r<.21)return {kind:'broadleaf',height:.012+.018*shape,spread:.13+.10*shape,hue:patch,litter:true};
   return {kind:'broadleaf',height:.035+.092*shape,spread:.085+.11*patch,hue:patch};
 }
+
+// A grass plane may cut into the terrain when its vertices straddle a
+// source-grid diagonal. Check actual rendered height at the three edge
+// midpoints, centre and three interior points; only split at-risk triangles.
+const turfWeights=[[.5,.5,0],[0,.5,.5],[.5,0,.5],[1/3,1/3,1/3],[.6,.2,.2],[.2,.6,.2],[.2,.2,.6]];
+export function turfNeedsConform(tri,heightAt,lift=.07){
+  const [a,b,c]=tri,h=[heightAt(...a),heightAt(...b),heightAt(...c)];
+  if(!h.every(Number.isFinite))return false;
+  const threshold=Math.max(.015,lift*.5);
+  return turfWeights.some(([u,v,w])=>heightAt(a[0]*u+b[0]*v+c[0]*w,a[1]*u+b[1]*v+c[1]*w)-(h[0]*u+h[1]*v+h[2]*w)>threshold);
+}
