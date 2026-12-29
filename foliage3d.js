@@ -1,7 +1,8 @@
 import * as THREE from '/vendor/three.module.min.js';
 import {SNOW,WET} from '/weather.js';
 import {coat} from '/surface.js';
-import {grassBudget,grassSample} from '/vegetation_core.mjs';
+import {grassBudget,grassSample,natureBudget,natureSample,natureKind} from '/vegetation_core.mjs';
+import {waterAt} from '/water3d.js';
 
 export const FOLIAGE_TIME={value:0};
 const turfScan={value:null};
@@ -57,10 +58,95 @@ function makePool(scene,low){
   coat(material,'grass',low);
   const m=new THREE.InstancedMesh(geometry,material,grassBudget(low)); m.count=0;m.frustumCulled=false;m.receiveShadow=!low;m.castShadow=false;m.name='near turf blades'; scene.add(m);return m;
 }
+// A few folded broad leaves (clover/plantain-like weeds), bent sedges and
+// weathered stones make the ground readable at walking height. All are
+// generic original geometry, not measured plants or geology locations.
+function floorPlant(tall=false){
+  const p=[],colors=[],indices=[],put=(x,y,z,v)=>{p.push(x,y,z);colors.push(v,v,v);};
+  const count=tall?7:6;
+  for(let i=0;i<count;i++){
+    const a=i*2.399963,x=Math.cos(a),z=Math.sin(a),nx=-z,nz=x,L=tall?.26+(i%3)*.06:.64+(i%3)*.13,w=tall?.036+(i%2)*.014:.15+(i%3)*.025,h=.75+(i%3)*.12,k=p.length/3;
+    // Five vertices along the leaf with a raised vein and tapered tip.
+    put(x*.035,0,z*.035,.56);
+    put(x*L*.51+nx*w,h*.58,z*L*.51+nz*w,.83);
+    put(x*L*.48,h*.66,z*L*.48,1.03);
+    put(x*L*.51-nx*w,h*.58,z*L*.51-nz*w,.80);
+    put(x*L,h*(tall?1:.67),z*L,.93);
+    indices.push(k,k+1,k+2,k,k+2,k+3,k+1,k+4,k+2,k+2,k+4,k+3);
+    if(tall&&i%3===0){const a=p.length/3;put(x*.11,h*.60,z*.11,.80);put(x*.18+nx*.026,h*.93,z*.18+nz*.026,.96);put(x*.18-nx*.026,h*.93,z*.18-nz*.026,.96);put(x*.20,h*1.05,z*.20,.88);indices.push(a,a+1,a+2,a+1,a+3,a+2);}
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setIndex(indices);g.computeVertexNormals();g.computeBoundingSphere();return g;
+}
+function naturalStone(){
+  const g=new THREE.IcosahedronGeometry(1,1),p=g.attributes.position,colors=[];
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i),r=.85+.12*Math.sin(x*6.3+y*4.8+z*7.1)+.07*Math.cos(x*12.3-z*9.6);
+    p.setXYZ(i,x*r,Math.max(-.065,(y+.62)*r*.67),z*r*.76);
+    const tone=.69+.16*Math.sin(x*9.2-y*4.5+z*6.1)+.14*(y+1)/2;colors.push(tone,tone*.98,tone*.92);
+  }
+  g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.computeVertexNormals();g.computeBoundingSphere();return g;
+}
+let naturePools=null;
+const leafA=new THREE.Color(0x5a753b),leafB=new THREE.Color(0x9caf56),sedgeA=new THREE.Color(0x939651),sedgeB=new THREE.Color(0x5f8050),stoneA=new THREE.Color(0x857c6b),stoneB=new THREE.Color(0xb0aca2),oldA=new THREE.Color(0x7e4b25),oldB=new THREE.Color(0xbb8c43);
+function makeNaturePools(scene,low){
+  const budget=natureBudget(low),out={};
+  for(const k of Object.keys(budget)){
+    const material=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.94,side:k==='stone'?THREE.FrontSide:THREE.DoubleSide});
+    if(k!=='stone'){
+      material.onBeforeCompile=s=>{
+        s.uniforms.rocNatureWind=FOLIAGE_TIME;s.uniforms.rocNatureWet=WET;
+        s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform float rocNatureWind,rocNatureWet;').replace('#include <begin_vertex>',`#include <begin_vertex>
+          vec2 loc=instanceMatrix[3].xz;float gust=sin(rocNatureWind*1.22+dot(loc,vec2(.23,.31)))+.3*sin(rocNatureWind*2.3+loc.y*.5);
+          transformed.xz+=vec2(.105,.06)*gust*position.y*position.y*(1.+rocNatureWet*.22);`);
+      };
+      material.customProgramCacheKey=()=> 'roc-understory-wind-v1';
+    }
+    coat(material,k==='stone'?'stone':'grass',low);
+    const m=new THREE.InstancedMesh(k==='stone'?naturalStone():floorPlant(k==='sedge'),material,budget[k]);
+    m.setColorAt(0,new THREE.Color(1,1,1)); // allocate color buffer even if this biome has zero accents of this kind
+    m.count=0;m.frustumCulled=false;m.receiveShadow=!low;m.castShadow=false;m.name='near nature '+k;scene.add(m);out[k]=m;
+  }
+  return out;
+}
+function tickNature(scene,active,x,y,range,season,low){
+  const selected={broadleaf:[],sedge:[],stone:[]},caps=natureBudget(low),cell=low?1.10:.92;
+  for(const a of active){
+    const [x0,y0,x1,y1]=a.bounds;
+    for(let i=Math.floor(Math.max(x-range,x0)/cell);i<=Math.ceil(Math.min(x+range,x1)/cell);i++)for(let j=Math.floor(Math.max(y-range,y0)/cell);j<=Math.ceil(Math.min(y+range,y1)/cell);j++){
+      const t=natureSample(i,j,cell);if(!t||t.x<x0||t.x>=x1||t.y<y0||t.y>=y1)continue;
+      const d=Math.hypot(t.x-x,t.y-y);if(d>=range)continue;
+      const ground=a.sample(t.x,t.y);if(!Number.isFinite(ground))continue;
+      // Reject surfaces too narrow for the accent. Estimate slope only from
+      // the same terrain/mask, and don't decorate steep walls or retaining cuts.
+      const sx=a.sample(t.x+.28,t.y)??a.sample(t.x-.28,t.y),sy=a.sample(t.x,t.y+.28)??a.sample(t.x,t.y-.28);
+      if(!Number.isFinite(sx)||!Number.isFinite(sy))continue;
+      const slope=Math.hypot(sx-ground,sy-ground)/.28;
+      let shore=false;
+      if(t.r<.63)for(const [dx,dy] of [[1.35,0],[-1.35,0],[0,1.35],[0,-1.35]]){
+        const w=waterAt(t.x+dx,t.y+dy);if(w&&w.steep<.3&&ground>=w.level-.10&&ground<=w.level+.72){shore=true;break;}
+      }
+      const k=natureKind(t,slope,shore,season);if(k)selected[k.kind].push({...t,...k,ground,d});
+    }
+  }
+  if(!naturePools&&Object.values(selected).some(a=>a.length))naturePools=makeNaturePools(scene,low);
+  if(!naturePools)return;
+  for(const [kind,m] of Object.entries(naturePools)){
+    const list=selected[kind].sort((a,b)=>a.d-b.d).slice(0,caps[kind]);
+    list.forEach((t,i)=>{
+      const fade=Math.max(.12,Math.min(1,(range-t.d)/2.6));
+      pos.set(t.x,t.ground-(kind==='stone'?.025:.008),-t.y);quat.setFromAxisAngle(axis,t.angle);scale.set(t.spread,t.height*fade,t.spread*(.75+.35*t.shape));
+      m.setMatrixAt(i,mat.compose(pos,quat,scale));
+      col.copy(kind==='stone'?stoneA:kind==='sedge'?sedgeA:t.litter?oldA:leafA).lerp(kind==='stone'?stoneB:kind==='sedge'?sedgeB:t.litter?oldB:leafB,t.hue);
+      if(season==='fall'&&kind==='sedge')col.lerp(autumn,.38);
+      m.setColorAt(i,col);
+    });
+    m.count=list.length;m.visible=list.length>0;m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true;
+  }
+}
 export function tickGrass(scene,camera,{low,dt,season,enabled=true}){
   FOLIAGE_TIME.value=(FOLIAGE_TIME.value+Math.min(.1,dt||0))%4096;
   for(const a of areas){if(!a.group.parent&&a.live)areas.delete(a);else if(a.group.parent)a.live=true;}
-  if(!enabled||season==='winter'||SNOW.value>.68){if(pool)pool.visible=false;return;}
+  if(!enabled||season==='winter'||SNOW.value>.68){if(pool)pool.visible=false;if(naturePools)for(const m of Object.values(naturePools))m.visible=false;return;}
   if(pool)pool.visible=true;
   const x=camera.position.x,y=-camera.position.z,now=performance.now();
   if(season===lastSeason&&(now-last<480||Math.hypot(x-lastX,y-lastY)<1.1&&now-last<1700))return;
@@ -76,6 +162,7 @@ export function tickGrass(scene,camera,{low,dt,season,enabled=true}){
       if(Number.isFinite(ground))candidates.push({...s,d,ground});
     }
   }
+  tickNature(scene,active,x,y,range,season||'summer',low);
   if(!candidates.length){if(pool)pool.count=0;return;}
   if(!pool)pool=makePool(scene,low);
   candidates.sort((a,b)=>a.d-b.d);
