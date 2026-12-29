@@ -84,6 +84,28 @@ vm.runInContext(fs.readFileSync('cloud/static_api.js','utf8'),guardContext);
 const invalid=await guardWindow.fetch('/api/gps/route?start='+encodeURIComponent('[0,0]')+'&end='+encodeURIComponent('[-15497,15734]'));
 assert.equal(invalid.status,400);
 assert.match((await invalid.json()).error,/Outside the ROC Bottom story region/);
+// Regional chart is display-only. Map outside the detailed city still has real roads,
+ // but the same destination must not become routable unless actual gameplay chunks exist.
+const chartRequests=[];
+const chartWindow={fetch:async u=>{
+ const pathname=new URL(u).pathname; chartRequests.push(pathname);
+ const tile=pathname.match(/cartography\/(.+\.json\.gz)$/);
+ if(tile) {const fp='cloud/road_chart/'+tile[1];return fs.existsSync(fp)?new Response(fs.readFileSync(fp)):new Response('{}',{status:404});}
+ if(pathname.endsWith('regions.json.gz'))return new Response(fs.readFileSync('cloud/roc_region.json','utf8'));
+ if(pathname.endsWith('roads.json.gz'))return new Response(JSON.stringify({size:256,chunks:['256:0:0'],roads:[{name:'Developed road',points:[[0,0],[100,0]],tags:{highway:'residential'}}]}));
+ return new Response('{}');
+}};
+const chartContext=vm.createContext({window:chartWindow,document:{currentScript:{src:base+'static_api.js?v='+release.version}},URL,Response,Blob,Uint8Array,DecompressionStream,addEventListener(){},localStorage:{setItem(){},getItem(){return null;}},matchMedia(){return {matches:false};}});
+for(const f of ['region_map.js','cloud/gps_core.js','cloud/static_api.js'])vm.runInContext(fs.readFileSync(f,'utf8'),chartContext);
+const chartQuery=async(level,bounds)=>await (await chartWindow.fetch('/api/gps/map?level='+level+'&bounds='+encodeURIComponent(JSON.stringify(bounds)))).json();
+const chartOverview=await chartQuery(0,[-20000,-20000,20000,20000]);
+assert(chartOverview.referenceRoads&&chartOverview.roads.length>200&&chartOverview.roads.every(r=>r.mapTier>=3));
+assert(chartOverview.roads.some(r=>r.points.some(p=>p[0]>10000)));
+const chartFairport=await chartQuery(3,[11000,-7300,13200,-5300]);assert(chartFairport.referenceRoads&&chartFairport.roads.length>30&&chartFairport.roads.some(r=>r.mapTier===1));
+assert(!chartRequests.some(u=>u.endsWith('/roads.json.gz')),'display chart never loads gameplay graph');
+const chartRoute=async(end)=>chartWindow.fetch('/api/gps/route?start='+encodeURIComponent('[0,0]')+'&end='+encodeURIComponent(JSON.stringify(end)));
+assert.equal((await chartRoute([90,0])).status,200);
+assert.equal((await chartRoute([12166,-6557])).status,400);
 const {STORY_SITES}=await import('../story_sites.mjs');
 const scopeMap=new guardWindow.RegionMap(JSON.parse(fs.readFileSync('cloud/roc_region.json','utf8')));
 for(const [name,site] of Object.entries(STORY_SITES))for(const point of [site.road,site.walk])assert(scopeMap.contains(...point),'story staging remains in bounds: '+name);
