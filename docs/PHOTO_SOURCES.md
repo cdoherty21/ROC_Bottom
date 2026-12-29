@@ -138,6 +138,12 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `strong` | [news.artnet.com](https://news.artnet.com/art-world/strong-museum-debuts-giant-donkey-kong-2339691) | Artnet (looked at only) | Patterned block and glass link from the north-west |
 | `strong` | [fingerlakes.org](https://www.fingerlakes.org/partners/the-strong-national-museum-of-play) | Finger Lakes Tourism Alliance (looked at only) | White stair tower and fins from the garden |
 | `strong` | [wxxinews.org](https://www.wxxinews.org/local-news/2022-09-26/donkey-kong-coming-strong-museum-rochester) | WXXI News (looked at only) | Steel of the silver ribbon and the fins |
+| `landing` | [dgabuilders.com](https://www.dgabuilders.com/fairport-retail-renovation-upgrades) | DGA Builders (looked at only) | Main Street front by day and night, columns, awning, sunken walk |
+| `landing` | [fairportlanding.com](https://www.fairportlanding.com/revitalization.html) | Fairport Village Landing (looked at only) | Car-park side, mall entrance, Main Street from the north |
+| `landing` | [fairportlanding.com](https://www.fairportlanding.com/leasing.html) | Fairport Village Landing (looked at only) | From the air over the canal |
+| `landing` | [fairportlanding.com](https://www.fairportlanding.com/) | Fairport Village Landing (looked at only) | Kennelley Park, water wheel and bandstand |
+| `landing` | [loopnet.com](https://www.loopnet.com/Listing/330-Packetts-Lndg-Fairport-NY/34213748/) | LoopNet listing (looked at only) | From the air, roofs along Main Street |
+| `porterhouse` | [loopnet.com](https://www.loopnet.com/Listing/330-Packetts-Lndg-Fairport-NY/34213748/) | LoopNet listing (looked at only) | South front, canal side with the deck, roofs from the air |
 | `gateway` | [wxxinews.org](https://www.wxxinews.org/local-news/2026-06-22/heres-the-latest-on-changes-coming-to-east-main-this-summer) | WXXI News (looked at only) | East half stripped, 2026 |
 | `gateway` | [whec.com](https://www.whec.com/top-news/the-ugly-black-glass-is-gone-rochesters-gateway-building-on-east-main-street-is-being-restored-to-its-original-design-ahead-of-a-41-million-renovation/) | WHEC (looked at only) | Whole front stripped, June 2026 |
 | `gateway` | [swbr.com](https://www.swbr.com/news/gateway-apartments-breaks-ground-as-catalyst-for-east-main-street-revitalization/) | SWBR drawing (looked at only) | Finished design from the south-east |

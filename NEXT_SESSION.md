@@ -38,7 +38,9 @@ Done December 29: the DeLand House on Main and Packett's Landing. Known gaps: po
 
 Done December 29: The Strong National Museum of Play with its garage and garden. Known gaps: no way into the garage or up its ramps; branded garden pieces left out on purpose; Chestnut Street wall, service yard and toy-block positions need photographs.
 
-Next: Fairport village (the Porterhouse building behind Packett's Landing, Village Landing, churches) and the Crescent Road area; the Bausch & Lomb library building downtown. Still open: speed on the owner's own phone, Mizaj Cafe's real sign, which Sibley bay each bank uses.
+Done December 29, afternoon: Fairport Village Landing (with Kennelley Park's bandstand and water wheel) and the Porterhouse building. Known gaps: decks and porches cannot be climbed; the west block, the south wall and the canal-side wall of Village Landing need photographs.
+
+Next: Fairport village churches (First Baptist first) and the Crescent Road area; the Bausch & Lomb library building downtown. Still open: speed on the owner's own phone, Mizaj Cafe's real sign, which Sibley bay each bank uses.
 
 The rest of this file is about the older local game.
 

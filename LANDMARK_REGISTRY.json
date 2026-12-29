@@ -153,7 +153,7 @@
     "the strong national museum of play",
     "the strong"
    ],
-   "model": "tools/photoreal/sites/strong.py",
+   "model": "photographic model (photoreal/strong)",
    "published_height_m": null,
    "current_status": "Modelled December 29, 2026 with its garage, butterfly wings, garden canopy and toy blocks. In game; awaiting owner review.",
    "sources": [
@@ -1448,6 +1448,46 @@
    "model": "photographic model (photoreal/packetts)",
    "current_status": "Shops and offices; space offered for lease in December 2026.",
    "next_step": "A photograph of the South Main Street end; owner review."
+  },
+  {
+   "id": "fairport-village-landing",
+   "name": "Fairport Village Landing",
+   "district": "fairport",
+   "map_names": [
+    "fairport village landing"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://www.fairportlanding.com/directory.html",
+    "https://www.fairportlanding.com/revitalization.html",
+    "https://www.dgabuilders.com/fairport-retail-renovation-upgrades",
+    "https://fairportoced.org/successstory/fairport-landing/"
+   ],
+   "osm_id": "osm-way-120067016",
+   "model": "photographic model (photoreal/landing)",
+   "current_status": "Modelled December 29, 2026. In game; awaiting owner review.",
+   "next_step": "Owner review."
+  },
+  {
+   "id": "porterhouse-building",
+   "name": "400 Packett's Landing (The Porterhouse)",
+   "district": "fairport",
+   "map_names": [
+    "400 packett's landing"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://www.loopnet.com/Listing/330-Packetts-Lndg-Fairport-NY/34213748/",
+    "https://rocwiki.org/Packett%27s_Landing",
+    "https://wish.org/node/134395",
+    "https://m.yelp.com/biz/the-porterhouse-steak-scotch-and-seafood-fairport-2"
+   ],
+   "osm_id": "osm-way-256176985",
+   "model": "photographic model (photoreal/porterhouse)",
+   "current_status": "Modelled December 29, 2026. In game; awaiting owner review.",
+   "next_step": "Owner review."
   },
   {
    "id": "genesee-crown",

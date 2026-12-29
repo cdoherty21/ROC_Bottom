@@ -103,3 +103,59 @@ def lights(w, l, r, lo, hi, d, frame, bar=None, n=3, split=.7, room=1., t=.07):
         if i: w.box(l+i*e-t*.8, l+i*e+t*.8, lo, hi, d-.08, d+.03, bar, 'flr', dens=.12)
     w.box(l, l+t, lo, hi, d-.08, d, frame, 'fr', dens=.12); w.box(r-t, r, lo, hi, d-.08, d, frame, 'fl', dens=.12); w.box(l, r, hi-t, hi, d-.08, d, frame, 'fb', dens=.12); w.box(l, r, lo, lo+t, d-.08, d, frame, 'ft', dens=.12)
     if m: w.box(l, r, m-t*.5, m+t*.5, d-.08, d-.005, frame, 'ftb', dens=.12)
+
+
+def framed(w, a, b, lo, hi, trim, n=1, d=0., kind=0, t=.1):
+    """Glazed opening with a flat casing round it."""
+    pane(w, a, b, lo, hi, trim, d-.06, .06, n, kind, None)
+    for q in ((a-t, a, lo-t, hi+t), (b, b+t, lo-t, hi+t), (a, b, hi, hi+t), (a, b, lo-t, lo)): w.box(*q, d-.07, d+.045, trim, 'flrtb', **K)
+
+
+def wgable(w, u0, u1, front, back, ev, zr, roof, trim, over=.35):
+    """Pitched roof whose gable looks along the wall's outward direction; front and back are distances from the wall plane."""
+    s = w.s; c = (u0+u1)/2; k = (zr-ev)/(c-u0); f = front+over; l = math.hypot(c-u0+over, zr-ev)
+    for g, e in ((-1, u0-over), (1, u1+over)):
+        lo = ev-k*over; q = [w.pt(e, lo, f), w.pt(c, zr, f), w.pt(c, zr, back), w.pt(e, lo, back)]; up(s, q, roof, uv=[(0, 0), (0, l), (f-back, l), (f-back, 0)] if np.cross(q[1]-q[0], q[3]-q[0])[2] > 0 else [(0, l), (0, 0), (f-back, 0), (f-back, l)], dens=.07)
+        v = [a-np.array([0, 0, .2]) for a in q]; n = np.cross(v[1]-v[0], v[3]-v[0])[2]; s.quad(v if n < 0 else [v[1], v[0], v[3], v[2]], trim, dens=.1)
+        for m, d in ((trim, f), (trim, f-.12)): b = [w.pt(e, lo-.24, d), w.pt(c, zr-.24, d), w.pt(c, zr+.02, d), w.pt(e, lo+.02, d)]; b = b if g < 0 else [b[1], b[0], b[3], b[2]]; s.quad(b if d == f else [b[1], b[0], b[3], b[2]], m, **K)
+        a_, b_ = (e, back) if g < 0 else (e, f), (e, f) if g < 0 else (e, back); x = edge(s, tuple(w.pt(a_[0], 0, a_[1])[:2]), tuple(w.pt(b_[0], 0, b_[1])[:2])); x.box(0, f-back, lo-.24, lo+.02, -.1, .04, trim, 'ftb', dens=.1)
+
+
+def gfront(w, u0, u1, z0, zs, ev, zr, low, high, brick, board, line, trim, h=.17, step=None):
+    """Gable wall: brick up to zs, a white band, boards above. low and high = openings (left, right, low, high, lights)."""
+    c = (u0+u1)/2; k = lambda y: (c-u0)*(y-ev)/(zr-ev)
+    if low is not None: cut(w, u0, u1, z0, zs, [o[:4] for o in low], brick, .12); [framed(w, *o[:4], trim, o[4], -.02, 2) for o in low]
+    w.box(u0, u1, zs, zs+.24, 0, .06, trim, 'flrtb', **K); H = [o[:4] for o in high]; clap(w, u0, u1, zs+.24, ev, board, line, H, 0, h); clap(w, u0, u1, ev, zr-.05, board, line, H, 0, h, lambda y: (u0+k(y), u1-k(y))); [framed(w, *o[:4], trim, o[4]) for o in high]
+    for u in (u0+.08, u1-.08): w.box(u-.08, u+.08, zs+.24, ev, 0, .045, trim, 'flr', **K)
+
+
+def vent(w, c, z, r, trim, slat):
+    """Arched gable vent; z is the foot of the arch."""
+    w.box(c-r, c+r, z-1.5*r, z, 0, .05, trim, 'flrb', **K); n = 8; P = [(c+r*math.cos(math.pi*i/n), z+r*math.sin(math.pi*i/n)) for i in range(n+1)]; [w.s.quad([w.pt(c, z, .05), w.pt(*a, .05), w.pt(*b, .05), w.pt(*b, .05)], trim, **K) for a, b in zip(P, P[1:])]; [w.box(c-r*.75, c+r*.75, z-1.3*r+i*r*.42, z-1.18*r+i*r*.42, .05, .07, slat, 'f', dens=.2) for i in range(5)]
+
+
+def dormer(s, w, c, z, half, ht, back, wall, trim, roof, d=0., rise=.5, n=1):
+    """Small gabled dormer: window, cheeks and roof. z = foot, back = how far it runs into the roof."""
+    X = Wall_at(w, d); b = half+.14; cut(X, c-b, c+b, z-.1, z+ht+.12, [(c-half, c+half, z+.05, z+ht)], trim, .08); pane(X, c-half, c+half, z+.05, z+ht, trim, -.05, .05, n, 0, None); t = z+ht+.12
+    for g in (-1, 1): X.side(c+g*b, z-.1, t, -back*.55, 0, wall, g > 0, **K)
+    q = [X.pt(c-b, t, 0), X.pt(c+b, t, 0), X.pt(c, t+rise, 0)]; s.quad([*q, q[2]], trim, **K); wgable(X, c-b, c+b, 0, -back, t, t+rise, roof, trim, .14)
+
+
+def Wall_at(w, d):
+    from scene import Wall
+    return Wall(w.s, w.pt(0, 0, d), w.u)
+
+
+def skirt(s, P, D, ev, zr, roof, trim, over=.35):
+    """Sloping roof round a polygon (counter-clockwise). D = how far each side's slope runs inward, 0 for none. Returns the inner edge."""
+    n = len(P); L = []
+    def line(i, d): a, b = np.array(P[i]), np.array(P[(i+1) % n]); u = (b-a)/np.linalg.norm(b-a); return a+np.array([-u[1], u[0]])*d, u
+    def meet(d):
+        R = []
+        for i in range(n): (a, u), (b, v) = line(i-1, d[i-1]), line(i, d[i]); x2 = lambda p, q: p[0]*q[1]-p[1]*q[0]; t = x2(b-a, v)/x2(u, v); R.append(tuple(a+u*t))
+        return R
+    I, O = meet(D), meet([-over if d else 0 for d in D])
+    for i in range(n):
+        if not D[i]: continue
+        j = (i+1) % n; lo = ev-(zr-ev)*over/D[i]; (_, u) = line(i, 0); f = lambda v: float(np.dot(np.array(v)-O[i], u)); l = math.hypot(D[i]+over, zr-lo); up(s, [(*O[i], lo), (*O[j], lo), (*I[j], zr), (*I[i], zr)], roof, uv=[(0, 0), (f(O[j]), 0), (f(I[j]), l), (f(I[i]), l)], dens=.07); r_ = [np.array(v, float) for v in ((*O[i], lo-.03), (*O[j], lo-.03), (*I[j], zr-.03), (*I[i], zr-.03))]; s.quad(r_[::-1], trim, dens=.05); w = edge(s, O[i], O[j]); w.box(0, f(O[j]), lo-.24, lo+.03, -.12, .03, trim, 'ftb', dens=.08); up(s, [(*O[i], lo-.2), (*O[j], lo-.2), (*P[j], lo-.2), (*P[i], lo-.2)], trim, dens=.1); s.quad([(*P[i], lo-.21), (*P[j], lo-.21), (*O[j], lo-.21), (*O[i], lo-.21)], trim, dens=.1)
+    return I
