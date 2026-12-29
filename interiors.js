@@ -95,7 +95,7 @@ export function interiors(T, world, renderer, canvas, inside, clear, ground, res
   for(const k of ['pointerup','pointercancel']) canvas.addEventListener(k,e=>{if(drag?.id===e.pointerId)drag=null;});
   const interiorSteps=new Footsteps();let stepDistance=0;
   function enter() {
-    soundCue('door-open',{gain:.8});stepDistance=0;
+    soundCue('room-door',{gain:.8});stepDistance=0;
     canvas.dataset.interior='1';
     const s=door.s, room=new T.Scene();
     room.background=new T.Color(0xefe9da);
@@ -145,7 +145,7 @@ export function interiors(T, world, renderer, canvas, inside, clear, ground, res
     if (e.repeat) return;
     if (!active) enter();
     else if (k==='escape'||(k==='j'&&atExit())) {
-      soundCue('door-close',{gain:.7});delete canvas.dataset.interior; canvas.style.zIndex=active.layer; active=null; drag=null; held.clear(); reset(); hint.hidden=true; last=-Infinity;
+      soundCue('room-door',{gain:.7});delete canvas.dataset.interior; canvas.style.zIndex=active.layer; active=null; drag=null; held.clear(); reset(); hint.hidden=true; last=-Infinity;
     } else held.add(k);
   },true);
   addEventListener('keyup',e=>held.delete(e.key.toLowerCase()));
