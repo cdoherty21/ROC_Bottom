@@ -13,7 +13,8 @@ function el(){
   setAttribute(k,v){this.attributes[k]=v},append(){},querySelector(sel){return all[sel]??=el()},querySelectorAll(){return []},
   addEventListener(k,cb){callbacks[k]=cb},emit(k,e){callbacks[k](e)}};
 }
-const document={createElement:el,head:el(),body:el(),exitPointerLock(){},activeElement:null};
+const appended=[];
+const document={createElement:el,head:el(),body:{...el(),append(node){appended.push(node)}},exitPointerLock(){},activeElement:null};
 class Mesh {constructor(){this.rotation={};this.position={};}add(){} }
 class Group extends Mesh {}
 class Geo {rotateX(){return this}}
@@ -26,6 +27,11 @@ const memory=new Map(),store={getItem:k=>memory.get(k),setItem:(k,v)=>memory.set
 let playing=true,routes=[];
 const layer=ctx.createStory({root:new Group(),store,player:()=>({ready:true,x:0,y:0,driving:false}),gps:{navigate:(p,name)=>routes.push({p,name}),clear(){}},say(){},toast(){},loaded:()=>false,groundAt:()=>0,keys:new Set(),canOpen:()=>true,isPlaying:()=>playing,phoneHour:()=>16.5});
 const content=all['#story-content'];
+assert(!appended.some(node=>node.id==='story-phone-btn'),'no persistent desktop launcher');
+let shortcutBlocked=false;
+const shortcut=()=>events.keydown({key:'k',repeat:false,target:{matches:()=>false},preventDefault(){shortcutBlocked=true},stopImmediatePropagation(){}});
+assert.equal(layer.phoneOpen,false);shortcut();assert.equal(layer.phoneOpen,true);assert(shortcutBlocked);
+shortcut();assert.equal(layer.phoneOpen,false,'K closes the phone as well as opens it');
 assert(layer.open());assert.match(content.innerHTML,/Messages/);assert.match(content.innerHTML,/16:30/);
 const trigger=(action,arg='',tab='')=>layer.phone.emit('click',{target:{closest:()=>({dataset:{tab,action,arg}})}});
 trigger('tab','mission');assert.match(content.innerHTML,/Story Bible campaign is being built/);trigger('accept');assert.equal(memory.has(STORY_KEY),false);
@@ -52,3 +58,28 @@ assert.equal(memory.get(STORY_KEY),normalSave);
 while(replay.story.stage)replay.story.advance();
 assert(replay.story.finished);assert.equal(replay.story.state.earned,0);assert.equal(memory.get(STORY_KEY),normalSave);
 console.log('Selected prototype uses isolated single-mission runtime and preserves campaign checkpoint.');
+
+
+// Touch-only players use the same K shortcut through the existing touch panel.
+function touchFixture(coarse){
+ const added=[],keyEvents=[];
+ function node(){
+  const handlers={};return {children:[],dataset:{},classList:{add(){},remove(){},toggle(){}},setAttribute(k,v){this[k]=v},
+   append(x){this.children.push(x)},addEventListener(k,fn){handlers[k]=fn},fire(k,event){handlers[k]?.(event)}};
+ }
+ const view=node();
+ const touch=vm.createContext({document:{createElement:node,head:node(),body:{append(n){added.push(n)}},getElementById:()=>view},
+  matchMedia:()=>({matches:coarse}),location:{search:''},URLSearchParams,window:{},addEventListener(){},setInterval(){},
+  dispatchEvent:e=>keyEvents.push({type:e.type,key:e.key}),KeyboardEvent:class{constructor(type,opts){this.type=type;this.key=opts.key;}}});
+ vm.runInContext(fs.readFileSync(new URL('../cloud/touch.js',import.meta.url),'utf8'),touch);
+ return {added,keyEvents};
+}
+assert.deepEqual(touchFixture(false).added,[],'desktop does not get a touch launcher');
+const mobile=touchFixture(true),phoneButton=mobile.added.find(n=>n.id==='tc-top').children.find(n=>n.textContent==='Phone');
+assert(phoneButton,'touch users have a phone control inside the existing panel');
+const tap={preventDefault(){},stopPropagation(){}};
+phoneButton.fire('pointerdown',tap);phoneButton.fire('pointerup',tap);
+assert.deepEqual(mobile.keyEvents,[{type:'keydown',key:'k'},{type:'keyup',key:'k'}]);
+mobile.keyEvents.length=0;phoneButton.fire('click',{detail:0,preventDefault(){}});
+assert.deepEqual(mobile.keyEvents,[{type:'keydown',key:'k'},{type:'keyup',key:'k'}],'keyboard or assistive click on touch control works');
+console.log('Persistent launcher absent; K and touch phone shortcut remain accessible.');
