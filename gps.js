@@ -171,6 +171,7 @@ class GPS {
     const project=p=>[w/2+(p[0]-center[0])*scale,h/2-(p[1]-center[1])*scale],p=this.position();
     const layer=this.map||new RegionMap({});
     layer.draw(ctx,w,h,project,scale,{roads,buildings:full?this.viewport.buildings:[],centerLabels:full,townLabels:full,streetLabels:full,labels:full});
+    if(full)this.subwayOverlay?.(ctx,project,scale);
     this.drawRoute(ctx,project);
     if(p){
       const [x,y]=project([p.x,p.y]);ctx.save();ctx.translate(x,y);ctx.rotate(-(p.heading||0));ctx.fillStyle='#ff8165';ctx.strokeStyle='#fff0e7';ctx.lineWidth=1.5;

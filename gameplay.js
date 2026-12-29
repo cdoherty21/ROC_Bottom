@@ -353,7 +353,8 @@ export function roadGraph(roads) {
   const uses = new Map(), drivable = roads.filter(r => DRIVABLE.has(r.highway) && r.points.length >= 2);
   for (const r of drivable) for (const p of new Set(r.points.map(key))) uses.set(p, (uses.get(p) || 0) + 1);
   const pieces = [];
-  for (const r of drivable) {
+  for (const r0 of drivable) {
+    const r={...r0, aadt:verifiedAADT(r0)};
     let start = 0;
     for (let i = 1; i < r.points.length; i++) if (i === r.points.length - 1 || uses.get(key(r.points[i])) > 1) { pieces.push({...r, points: r.points.slice(start, i + 1)}); start = i; }
   }
@@ -361,7 +362,7 @@ export function roadGraph(roads) {
     const a = node(r.points[0]), b = node(r.points.at(-1)), pts = r.points;
     const len = pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
     if (len < 4) continue;
-    const base = {road: r.id, name: r.name || '', highway: r.highway, speed: ROAD_SPEED[r.highway.replace('_link', '')] || 8, half: ROAD_HALF[r.highway] || 4.5, len, oneway: !!r.oneway};
+    const base = {road: r.id, aadt:r.aadt, name: r.name || '', highway: r.highway, speed: ROAD_SPEED[r.highway.replace('_link', '')] || 8, half: ROAD_HALF[r.highway] || 4.5, len, oneway: !!r.oneway};
     const e1 = {...base, id: edges.length, from: a, to: b, pts};
     edges.push(e1); a.out.push(e1); b.in.push(e1);
     if (!r.oneway) { const e2 = {...base, id: edges.length, from: b, to: a, pts: pts.slice().reverse()}; edges.push(e2); b.out.push(e2); a.in.push(e2); }
@@ -472,10 +473,21 @@ export function greenLeft(e, t) {
 }
 
 // Approximate traffic demand by mapped OSM road class; not measured vehicle counts.
-const TRAFFIC_DEMAND = {primary: .76, secondary: .68, tertiary: .53, residential: .25,
+const TRAFFIC_DEMAND = {primary: .74, secondary: .66, tertiary: .52, residential: .25,
   unclassified: .30, service: .12, living_street: .15, primary_link: .72, secondary_link: .62, tertiary_link: .49};
+// Reconfirm the full mapped way before carrying a historical count to its split
+// edges. A changed/reused OSM ID must not inherit stale data.
+export function trafficGeometrySignature(points){
+  if(!Array.isArray(points)||points.length<2||points.some(p=>!Array.isArray(p)||!p.slice(0,2).every(Number.isFinite)||p.length<2))return null;
+  const terms=points.map(([x,y])=>Math.round(x*100)+','+Math.round(y*100));
+  const forward=terms.join(';'),reverse=terms.reverse().join(';');return forward<reverse?forward:reverse;
+}
+export function verifiedAADT(road){
+  const row=Object.hasOwn(TRAFFIC_COUNTS,road.id)?TRAFFIC_COUNTS[road.id]:null;
+  return row&&row[4]===trafficGeometrySignature(road.points)?row[0]:null;
+}
 export function demandFor(e) {
-  const aadt = Object.hasOwn(TRAFFIC_COUNTS, e.road) ? TRAFFIC_COUNTS[e.road][0] : null;
+  const aadt = e.aadt;
   // Historical two-direction AADT informs relative demand only; the game does not
   // simulate exact hourly counts. Square-root compresses extremes on limited budgets.
   return aadt ? Math.max(.1, Math.min(1, Math.sqrt(aadt / 22000))) : TRAFFIC_DEMAND[e.highway] ?? .48;

@@ -51,6 +51,7 @@ jobs:
       - run: node tests/test_region_map.js
       - run: node tests/test_units.js
       - run: node tests/test_gps_waypoints.js
+      - run: node --test tests/test_subway.mjs
       - run: node tests/test_play3d_syntax.js
       - run: node tests/test_story.mjs
       - run: node tests/test_story_menu.mjs
