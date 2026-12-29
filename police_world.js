@@ -21,7 +21,7 @@ export function createPolice(o) {
   let cash = 60; try { cash = JSON.parse(store.getItem(WALLET) || '{"cash":60}').cash ?? 60; } catch {}
   const saveCash = () => { try { store.setItem(WALLET, JSON.stringify({cash})); } catch {} };
   const cars = [], foot = [];
-  let nextId = 1, health = 100, armor = 0, hurtT = 99, flashT = 0, lastStars = 0;
+  let nextId = 1, health = 100, armor = 0, hurtT = 99, flashT = 0, lastStars = 0, resolving = false;
   const DIMS = {len: KINDS.police.len, width: KINDS.police.width};
 
   // Line of sight at eye height, sampled every 1.5 m against building colliders.
@@ -125,13 +125,13 @@ export function createPolice(o) {
 
   // ---- health, armour, cash
   function hurt(amount, why = '') {
-    if (o.godMode) return;
+    if (o.godMode || resolving) return;
     if (amount <= 0 || health <= 0) return;
     const soak = Math.min(armor, amount * .6); armor -= soak; health = Math.max(0, health - (amount - soak)); hurtT = 0; flashT = .35;
     if (health <= 0) outcome('outcold', why);
   }
   function outcome(type, why) {
-    if (o.godMode) return;
+    if (o.godMode || resolving) return;
     const fines = {busted: 60 + lastStars * 45, surrendered: 30 + lastStars * 25, outcold: 85};
     const fee = Math.min(cash, fines[type] || 0); cash -= fee; saveCash();
     const text = {busted: `BUSTED. Booked, fined $${fee}, and released with a stern look and a pamphlet.`,
@@ -139,8 +139,15 @@ export function createPolice(o) {
       outcold: `Out cold${why === 'fall' ? ' after a nasty fall' : ''}. You wake up at the hospital. Bill: $${fee}.`,
       escaped: 'You lost them. Stars cleared.'}[type];
     if (type === 'escaped') { o.toast(text, 6000); return; }
-    health = type === 'outcold' ? 100 : Math.max(health, 60); armor = 0; wanted.clear('resolved'); clearAll();
-    if (!o.endChase?.(type, fee)) o.toast(text, 6000); // the game moves you to the jail or a hospital and says so itself
+    // Resolve exactly once. Preserve the scene and the zero-health HUD until the black frame.
+    resolving = true;
+    const finish = () => {
+      if (!resolving) return;
+      health = type === 'outcold' ? 100 : Math.max(health, 60); armor = 0; flashT = 0; hurtT = 99;
+      wanted.clear('resolved'); clearAll(); siren.update(0, null); resolving = false;
+    };
+    if (!o.endChase?.(type, fee, finish)) { finish(); o.toast(text, 6000); }
+
   }
   const addCash = n => { cash = Math.max(0, cash + n); saveCash(); };
 
@@ -166,6 +173,7 @@ export function createPolice(o) {
     get armor() { return armor; }, set armor(v) { armor = Math.max(0, Math.min(100, v)); },
     get cash() { return cash; },
     update(dt) {
+      if (resolving) return; // hold the pursuing units in the failure shot, no duplicate charges
       const P = o.player(), stars = wanted.stars, graph = o.graph();
       if (stars) lastStars = stars;
       // Regenerate slowly up to 60 after 8 s without damage.
@@ -188,6 +196,7 @@ export function createPolice(o) {
         if (ev.type === 'escaped') outcome('escaped');
         if (ev.type === 'busted' || ev.type === 'surrendered') { lastStars = ev.stars; outcome(ev.type); }
       }
+      if (resolving) return;
       if (before && !wanted.stars) for (const c of cars) c.mode = 'leave';
       // Cruisers.
       const target = wanted.seen || !wanted.lastSeen ? P : wanted.lastSeen;

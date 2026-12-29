@@ -382,6 +382,7 @@ export function createOpenWorld(api) {
   const bat = new THREE.Mesh(new THREE.CylinderGeometry(.035,.014,.83,14),mat(0x935b32));
   bat.geometry.translate(0,.32,0); bat.visible=false; root.add(bat);
   function viewWeapon() {
+    if(api.failureActive?.()){scopeOverlay.hidden=true;pistol.model.group.visible=false;return;}
     const w = arsenal.weapon, m = pistol.model;
     const scope = w.finish==='scope' && sights>.85 && !arsenal.reloading && !wheelOpen && !driving;
     scopeOverlay.hidden = !scope;
@@ -400,6 +401,7 @@ export function createOpenWorld(api) {
     m.flash.getWorldPosition(pistol.muzzleWorld);
   }
   function weaponPose(dt) {
+    if(api.failureActive?.())return;
     const f = new THREE.Vector3(); camera.getWorldDirection(f);
     const busy = !!boarding || ['climb', 'vault', 'knockdown', 'getup'].includes(me.action?.kind), w = arsenal.weapon;
     const hand = pistol.arms?.r.hand;
@@ -840,7 +842,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     entering=null;ow.autoMove=null;equipMotion=0;carBody.userData.setDoor?.(0);
   }
   function fire() {
-    if(boarding || driving || wheelOpen || me.swimming)return;equipMotion=0;
+    if(api.failureActive?.() || boarding || driving || wheelOpen || me.swimming)return;equipMotion=0;
     if (arsenal.weapon.kind === 'melee') { punch(); return; }
     const pull = pullTrigger(arsenal), w = pull.fired;
     if (!w) { if (pull.result === 'dry' && (arsenal.weapon.length || arsenal.current === 'dart')) pistol.dry(); if (arsenal.reloading) toast('Reloading…'); return; }
@@ -940,13 +942,19 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     officer: officerModel,
     player: () => ({x: driving ? car.x : me.x, y: driving ? car.y : me.y, speed: driving ? Math.abs(car.vx) : me.speed, driving, heading: driving ? car.heading : me.heading, crouch: !!me.crouch,
       down: me.action?.kind === 'knockdown' || me.action?.kind === 'getup', handsUp: !driving && keys.has('x')}),
-    knockPlayer: (fx, fy, strength) => { if (driving) return; api.knock?.(fx, fy, Math.min(8, strength)); },
+    knockPlayer: (fx, fy, strength) => { if (driving || api.failureActive?.()) return; api.knock?.(fx, fy, Math.min(8, strength)); },
     onRammed: impact => { api.shake?.(Math.min(1, impact / 14)); carAudio.crash(impact); input?.rumble('drive', Math.min(1, impact / 10), .5, 250); },
-    endChase: (type, fee) => { // busted/surrendered: wake at the county jail; out cold: at the nearest ER (world_sim respawnSite)
-      cancelInteraction();
+    endChase: (type, fee, settle) => {
+      // Capture the real failure location before getting the player out of a car.
       const site = respawnSite(type, {x: me.x, y: me.y}, DATA.facilities);
-      if (site && api.respawnAt) { api.respawnAt(site, wakeLines(site, type, fee), () => { ringo.x = me.x - 1; ringo.y = me.y - 1; ringoPlaced = false; }); return true; }
-      if (type !== 'surrendered') api.respawn?.(); return false;
+      const reset = done => {
+        settle?.();
+        const arrived=()=>{ringo.x=me.x-1;ringo.y=me.y-1;ringoPlaced=false;done?.();};
+        if (site && api.respawnAt) { api.respawnAt(site, wakeLines(site,type,fee), arrived); return; }
+        api.respawn?.(); arrived();
+      };
+      if(api.failure?.(type==='outcold'?'flatlined':'cuffed',reset))return true;
+      cancelInteraction();reset();return true;
     }});
   // Story loans reuse the same player vehicle holder/entry animation. Find a
   // real free street footprint before changing the current vehicle.
@@ -1002,10 +1010,10 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   }
   let punchT = 0, punchSide = 0;
   function punch() {
-    if (punchT > 0 || driving || boarding || me.action) return; equipMotion=0; punchT = .5; punchSide ^= 1;
+    if (api.failureActive?.() || punchT > 0 || driving || boarding || me.action) return; equipMotion=0; punchT = .5; punchSide ^= 1;
     anim()?.play?.(punchSide ? 'Punch_Cross' : 'Punch_Jab', .5);
     const reach = arsenal.weapon.reach || 1.5;
-    setTimeout(() => { const t = inReach(me.x, me.y, me.heading, reach, .5)[0]; if (t) { strike(t, me.x, me.y, 4); api.shake?.(.15); thump.thud(.4); } }, 180);
+    setTimeout(() => { if(api.failureActive?.())return;const t = inReach(me.x, me.y, me.heading, reach, .5)[0]; if (t) { strike(t, me.x, me.y, 4); api.shake?.(.15); thump.thud(.4); } }, 180);
   }
 
   // Engine smoke once the car is badly damaged (grey, then black when nearly wrecked).
@@ -1027,6 +1035,14 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   const rawPad = () => { const g = navigator.getGamepads?.() || []; for (const p of g) if (p?.connected) return p; return null; };
 
   const ow = {
+    beginFailure(){
+      closeWheel(true);closeShop();menu.hidden=true;talk.hidden=true;storyLayer.close();
+      held=false;lbDown=0;sights=0;scopeOverlay.hidden=true;bat.visible=false;
+      if(pistol.model) pistol.model.group.visible=false;
+      cancelInteraction();me.aimZoom=false;me.swimming=false;me.action=null;
+      me.speed=me.vx=me.vy=me.vz=0;me.crouchOn=false;
+      if(carBody.userData.driver)carBody.userData.driver.visible=false;
+    },
     get driving() { return driving; }, get carAction(){return boarding?.pose||storyLayer.workPose()||null;}, get equipProgress(){return equipMotion>0?1-equipMotion/.52:null;}, cancelInteraction, get seat() { const e = carBody?.userData.eye; return e && [e[0], e[1] - .3, e[2]]; }, get aiming() { return !driving && !boarding && arsenal.current !== 'unarmed'; }, get timeScale() { return wheelOpen && slowmo ? .25 : 1; },
     weaponPose, viewWeapon, get sights(){return sights;}, get wheelOpen(){return wheelOpen;}, pistol, get pistolStance() { return pistol.stance; },
     ringo, missions, story:storyLayer, car, traffic, arsenal, nav, targets, command, enterCar, exitCar, interact, fire, items, openWheel, closeWheel, police, junctions3d, graph: () => graph, punch, inReach, strike,
@@ -1150,7 +1166,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     },
     postUpdate(dt) {
       if (!me.ready) return;
-      const now = performance.now() / 1000, rdt = lastT ? Math.min(.1, now - lastT) : dt; lastT = now;
+      const now = performance.now() / 1000, rdt = api.failureActive?.()?dt:lastT ? Math.min(.1, now - lastT) : dt; lastT = now;
       pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pm);
       // Ringo
       ringo.update(dt, world());
@@ -1196,11 +1212,11 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       distractT += dt;
       pigeons.forEach((p, i) => { const a = i * 2.1, r = distracted ? .8 + distractT * 6 : .8, up = distracted ? Math.min(12, distractT * 5) : 0;
         p.visible = !distracted || distractT < 4; p.position.copy(V3(S.distract.x + Math.cos(a) * r, S.distract.y + Math.sin(a) * r, walkGroundAt(S.distract.x, S.distract.y) + .12 + up)); });
-      storyLayer.tick(dt);
+      if(!api.failureActive?.())storyLayer.tick(dt);
       const obj = storyLayer.enabled?null:missions.objective(); beam.visible = !!obj;
       if (obj) beam.position.copy(V3(obj.marker.x, obj.marker.y, walkGroundAt(obj.marker.x, obj.marker.y) + 20));
       // Plate Runner (on foot or by car)
-      const P = driving ? car : me, plate = missions.tickPlate(dt, P);
+      const P = driving ? car : me, plate = api.failureActive?.()?null:missions.tickPlate(dt, P);
       if (plate) say(plate.lines);
       // Weapons
       arsenal.update(dt);
@@ -1239,7 +1255,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       }
       for (const t of targets) { if (t.down > 0) t.down -= dt; t.card.rotation.x += ((t.down > 0 ? -Math.PI / 2 : 0) - t.card.rotation.x) * Math.min(1, dt * 10); }
       if (flashT > 0) flashT -= dt;
-      cross.hidden = sights > .5 || wheelOpen || driving || arsenal.current === 'unarmed';
+      cross.hidden = api.failureActive?.() || sights > .5 || wheelOpen || driving || arsenal.current === 'unarmed';
       // Traffic and pedestrians
       for (const c of commotion) c.t -= rdt; while (commotion.length && commotion[0].t <= 0) commotion.shift();
       const obstacles = [{x: me.x, y: me.y, r: .5}, {x: ringo.x, y: ringo.y, r: .3}];

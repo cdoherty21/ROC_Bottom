@@ -1,3 +1,5 @@
+import {FailureStateManager,failureOverlay} from '/failure_state.mjs';
+import {createFailureBody} from '/failure_body.mjs';
 import {verticalFov} from '/optics.mjs';
 import {lens,grain} from '/lens.js';
 import {coat,air,coatScene,wear,setSunlight} from '/surface.js';
@@ -2162,6 +2164,7 @@ function syncChunks() {
 function makeCharacter() { const holder = new THREE.Group(), rig = makeHuman(CONNOR, {shadows: true, detail: !LOW}); holder.name = CONNOR.name; holder.add(rig.root); scene.add(holder); return {root: holder, rig}; }
 const hero = makeCharacter(); let heroAnim = new Animator(hero.rig);
 function upgradeHero() {
+  if (failure.active) { upgradeAfterFailure=true;return; }
   if (!humanoidReady()) return;
   const s = makeSkinned(CONNOR, {height: 1.78, shadows: !LOW});
   hero.root.remove(hero.rig.root); hero.root.add(s.root); hero.rig = s; heroAnim = new ClipAnimator(s, {seed: 1});
@@ -2209,6 +2212,75 @@ function loaded(x, y) { if(regionMap&&!regionMap.contains(x,y))return false;cons
 // Input: keyboard + mouse (pointer lock) + standard gamepad via ROCControls
 
 const keys = new Set(), tapped = new Set(); // held keys; keys pressed since the last update
+// Failure controller owns one cinematic; the existing hospital/jail streaming
+// transition still owns relocation and its completion callback.
+const overlay=failureOverlay(canvas);
+let failureBody=null,failureCamera=null,upgradeAfterFailure=false;
+const failure=new FailureStateManager({
+  begin(kind,theme){
+    overlay.begin(kind,theme);
+    const velocity={x:me.vx||0,y:me.vz||0,z:-(me.vy||0)};
+    keys.clear();tapped.clear();gps.close();cam.aimHeld=false;
+    $('search').hidden=true;$('card').hidden=true;inspector.open=false;
+    OW?.beginFailure();
+    hero.root.position.set(me.x,me.z,-me.y);hero.root.rotation.set(0,me.heading-Math.PI/2,0);
+    hero.root.visible=true;
+    // Sample the animated body once, then let the cinematic take exclusive ownership.
+    failureBody=createFailureBody(THREE,hero,kind,(x,y,z)=>walkGroundAt(x,y,z),me.heading,velocity);
+    const at=new THREE.Vector3(me.x,me.z+.9,-me.y),delta=camera.position.clone().sub(at);
+    const angle=delta.lengthSq()>.25?Math.atan2(delta.x,delta.z):cam.yaw;
+    failureCamera={from:camera.position.clone(),quat:camera.quaternion.clone(),fov:camera.fov,angle};
+  },
+  render:s=>overlay.render(s),
+  lowPass:enabled=>failureAudio.lowPass(enabled),
+  impact:kind=>failureAudio.impact(kind),
+  restore(){
+    failureBody?.restore();failureBody=null;failureCamera=null;
+    me.drawZ=null;me.action=null;me.aimZoom=false;rig.pivot=null;
+  },
+  respawnPlayer:(respawn,complete)=>respawn(complete),
+  end(){
+    keys.clear();tapped.clear();rig.pivot=null;
+    if(upgradeAfterFailure){upgradeAfterFailure=false;upgradeHero();}
+  }
+});
+// Intentionally silent until audio is provided. Register handlers through
+// roc3d.failureAudio, without coupling the timeline to an audio implementation.
+const failureAudio={lowPass:enabled=>{},impact:kind=>{}};
+function controlsLocked(){return failure.active||!!TRAVEL;}
+for(const ev of ['keydown','keyup','mousedown','mouseup','mousemove','wheel','pointerdown','pointermove','pointerup','click','contextmenu']){
+  addEventListener(ev,e=>{if(!controlsLocked())return;e.stopImmediatePropagation();if(e.cancelable)e.preventDefault();},{capture:true,passive:false});
+}
+function placeFailureCamera(){
+  const shot=failure.sample(),f=failureCamera;if(!shot||!f)return;
+  const center=hero.root.position.clone().add(new THREE.Vector3(0,shot.kind==='cuffed'?.95:.72,0));
+  // The pelvis follows the physical tumble; camera targets its midpoint.
+  const pelvis=failureBody?.particles?.().pelvis;
+  if(pelvis)center.copy(pelvis).add(new THREE.Vector3(0,.22,0));
+  function boom(angle){
+    const want=center.clone().add(new THREE.Vector3(Math.sin(angle)*4.6,1.55,Math.cos(angle)*4.6));
+    const d=want.clone().sub(center),len=d.length();d.normalize();
+    for(let t=.35;t<len;t+=.25){const p=center.clone().addScaledVector(d,t);if(colliderHit(p.x,-p.z,p.y)||p.y<groundAt(p.x,-p.z)+.22)return center.clone().addScaledVector(d,Math.max(.65,t-.35));}
+    return want;
+  }
+  // First choose an open viewing side, rather than cropping the head against
+  // a wall. Continue the orbit there; only reselect if a wall closes the boom.
+  const desired=(f.openAngle??f.angle)+shot.orbit;
+  let want=boom(desired),distance=want.distanceTo(center);
+  if(distance<3.7){
+    for(const offset of [.55,-.55,1.1,-1.1,1.65,-1.65,Math.PI]){
+      const candidate=boom(desired+offset),d=candidate.distanceTo(center);
+      if(d>distance+.2){want=candidate;distance=d;f.openAngle=desired+offset-shot.orbit;}
+      if(distance>=4.5)break;
+    }
+  }
+  const blend=Math.min(1,shot.elapsed/.4);const k=blend*blend*(3-2*blend);
+  camera.position.copy(f.from).lerp(want,k);camera.lookAt(center);
+  camera.quaternion.slerp(f.quat,1-k);
+  camera.fov=Math.max(40,f.fov*(1-shot.zoom));camera.updateProjectionMatrix();
+  hero.root.visible=true;sky.position.copy(camera.position);underlay.position.set(camera.position.x,camera.position.y-40,camera.position.z);skyUniforms();
+  SIGHT.value.copy(center);
+}
 const gps=new window.GPS(()=>me.ready?me:null,()=>world,()=>{keys.clear();if(document.pointerLockElement)document.exitPointerLock?.();});
 $('open-map').onclick=e=>{e.preventDefault();gps.toggle();};
 addEventListener('keydown', e => { const k = e.key.toLowerCase(); if((k==='m'&&!e.repeat&&e.target?.tagName!=='INPUT')||(k==='escape'&&gps.opened)){e.preventDefault();gps.toggle();return;}if(gps.opened)return; if (['w', 'a', 's', 'd', ' ', 'shift', 'alt', 'x', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); if (!e.repeat) tapped.add(k); keys.add(k); } if (k === 'control' && !e.repeat) me.crouchOn = !me.crouchOn; if (k === 'v' && !e.repeat && !e.ctrlKey) { const m = rig.cycle(); toast('Camera: ' + {near: 'close', mid: 'standard', far: 'far', first: 'first person'}[m]); try { localStorage.setItem('roc.camera.v1', m); } catch {} } if (k === 'r' && !e.repeat) respawn(); if (k === 'h' && !e.repeat && !OW?.driving) $('help').hidden = !$('help').hidden; });
@@ -2264,7 +2336,7 @@ function vehicleGroundAt(x,y,z){
 }
 
 let WEATHER = null, RADIO = null, LIFE = null, SHELL = null;
-function writeSave() { if(REVIEW||sibleyTour||driveDemo)return; try { const s = OW?.save?.(CLOCK); if (s) {
+function writeSave() { if(REVIEW||sibleyTour||driveDemo||failure.active||TRAVEL)return; try { const s = OW?.save?.(CLOCK); if (s) {
     const floor=sibleyHall.height(me.x,me.y,me.z);
     if(!s.driving && floor!==null && floor>12) s.player.sibleyZ=floor;
     localStorage.setItem(SAVE_KEY, JSON.stringify(s));
@@ -2298,7 +2370,7 @@ function surfaceAt(x, y) {
   return (lift > .2 ? 'concrete' : lift > .1 ? 'asphalt' : 'grass') + (wet > .4 ? '-wet' : '');
 }
 function update(dt) {
-  if (!me.ready) return;
+  if (!me.ready || failure.active || TRAVEL) return;
   if (OW?.preUpdate(dt)) {
     tapped.clear();
     // Driving normally hides Connor. During a timed door transfer, however,
@@ -2373,6 +2445,7 @@ function update(dt) {
     else if (e === 'vault' || e === 'climb') steps.play(surfaceAt(me.x, me.y), .6);
     else if (e === 'jump') steps.play(surfaceAt(me.x, me.y), .4);
   }
+  if(failure.active)return;
   // Head look: Ringo or a nearby pedestrian in front, the aim point when aiming.
   lookTarget = null;
   if (OW?.aiming && me.aimZoom) { const f = new THREE.Vector3(); camera.getWorldDirection(f); lookTarget = camera.position.clone().addScaledVector(f, 30); }
@@ -2401,6 +2474,7 @@ function update(dt) {
 let viewOverride = null;
 let camDt = 1 / 60;
 function placeCamera() {
+  if(failure.cinematic){placeFailureCamera();return;}
   if (viewOverride) {
     const v = viewOverride, eye = new THREE.Vector3(v.x, v.altitude ?? (groundAt(v.x, v.y) + v.h), -v.y);
     camera.position.copy(eye);
@@ -2482,8 +2556,14 @@ function respawnAt(site, lines = [], done = null) {
   OW?.cancelInteraction?.();
   TRAVEL = {x: site.x, y: site.y, name: site.name, lines, done, t: 0};
   me.ready = false; me.action = null; me.vz = 0; me.speed = 0; keys.clear();
-  travelEl.innerHTML = `<b style="font-size:26px;letter-spacing:.5px">${esc(site.name)}</b><span style="opacity:.75">${site.address ? esc(site.address) : ''}</span>`;
+  // Every streamed travel uses the shared seven-second art/tip rotation.
+  window.rocLoading?.stop?.(travelEl);
+  travelEl.classList.add('roc-loading-view');
+  travelEl.innerHTML = '<p data-roc-tip>Tip: press M to plan your next route. The Inner Loop will not take it personally.</p>';
   travelEl.style.opacity = 1; travelEl.style.pointerEvents = 'auto';
+  if(failure.active)travelEl.style.transition='none';
+  window.rocLoading?.start?.(travelEl);
+  if(failure.active)document.getElementById('roc-failure').style.visibility='hidden';
   return true;
 }
 function travelTick(dt) {
@@ -2494,9 +2574,13 @@ function travelTick(dt) {
   const s = findSpawn([T.x, T.y]); if (!s && T.t < 25) return;
   const p = s && s.d < 250 ? s : {x: T.x, y: T.y};
   me.x = p.x; me.y = p.y; me.z = walkGroundAt(p.x, p.y) + .5; me.vz = 0; me.heading = Math.atan2(T.y - p.y, T.x - p.x) + Math.PI; me.ready = true;
-  TRAVEL = null; T.done?.();
+  TRAVEL = null;
+  window.rocLoading?.stop?.(travelEl);travelEl.classList.remove('roc-loading-view');
+  travelEl.style.transition='opacity .6s';
+  if(failure.active)document.getElementById('roc-failure').style.visibility='';
+  T.done?.();
   travelEl.innerHTML = `<b style="font-size:26px">${esc(T.lines[0] || T.name)}</b>` + T.lines.slice(1).map(l => `<span style="max-width:560px">${esc(l)}</span>`).join('');
-  setTimeout(() => { travelEl.style.opacity = 0; travelEl.style.pointerEvents = 'none'; }, 3200);
+  setTimeout(() => { if(!TRAVEL){travelEl.style.opacity = 0; travelEl.style.pointerEvents = 'none';} }, 3200);
 }
 // ---------------------------------------------------------------------------
 // Planning-area map (GTC reference layout): location label, minimap and full map (M)
@@ -2601,7 +2685,7 @@ const sibleyHall = mountSibley(THREE,scene,LOW);
 const rooms = interiors(THREE, scene, renderer, canvas, insideRing,
   (x,y) => !colliderHit(x,y,walkGroundAt(x,y)), walkGroundAt, () => {keys.clear(); tapped.clear(); reviewControls?.clearMotion();}, room=>coatScene(room,LOW,true));
 function loop(now) {
-  const dt = Math.min(0.25, (now - last) / 1000); last = now;
+  const realDt=Math.max(0,(now-last)/1000),dt=Math.min(.25,realDt); last=now;
   if (rooms.draw(dt)) { reviewControls?.frame(now); requestAnimationFrame(loop); return; }
   if(REVIEW){reviewFrame(now,dt);return;}
   const start = TRAVEL ? [TRAVEL.x, TRAVEL.y] : SAVE ? [SAVE.player.x, SAVE.player.y] : spawnPoint;
@@ -2617,25 +2701,30 @@ function loop(now) {
   }
   if (me.ready && loadWait) { loadWait = 0; document.getElementById('loadReport')?.remove(); }
   input?.poll(navigator.getGamepads?.(),'walk');
-  const paused=!!OW?.story?.phoneOpen||gps.tick(input,now,dt)||!!SHELL?.paused;if(paused)keys.clear();
-  rooms.street(now,me,chunks,me.ready && !paused && !TRAVEL && !OW?.driving && me.grounded);
-  SHELL?.tick(dt); if (!paused) { WEATHER?.tick(dt); LIFE?.tick(dt); }
-  if (!paused && CLOCK) { CLOCK.tick(dt); if (CLOCK.running && (skyT -= dt) <= 0) { skyT = 2; WEATHER?.setSky(skyAt(CLOCK.hour)); } }
-  if (!paused && me.ready && OW && (saveT += dt) > 20) { saveT = 0; writeSave(); } RADIO?.tick(dt); tickStreet(); tickCars(); tickParked(camera.position);
-  const sdt = dt * (OW?.timeScale ?? 1); // the weapon wheel can slow time
-  if(!paused)for (let left = sdt; left > 1e-4; left -= 1 / 30) update(Math.min(left, 1 / 30)); // fixed sub-steps: real-time speed even at low fps
+  failure.tick(realDt);
+  const failing=failure.active, paused=!failing&&(!!OW?.story?.phoneOpen||gps.tick(input,now,dt)||!!SHELL?.paused);
+  if(paused||controlsLocked()){keys.clear();tapped.clear();}
+  const sdt=dt*(failing?failure.timeScale:(OW?.timeScale??1)),ambientDt=failing?sdt:dt;
+  rooms.street(now,me,chunks,me.ready && !paused && !controlsLocked() && !OW?.driving && me.grounded);
+  SHELL?.tick(dt); if (!paused) { WEATHER?.tick(ambientDt); LIFE?.tick(ambientDt); }
+  if (!paused && CLOCK) { CLOCK.tick(ambientDt); if (CLOCK.running && (skyT -= ambientDt) <= 0) { skyT = 2; WEATHER?.setSky(skyAt(CLOCK.hour)); } }
+  if (!paused && !controlsLocked() && me.ready && OW && (saveT += dt) > 20) { saveT = 0; writeSave(); }
+  RADIO?.tick(ambientDt); tickStreet(); tickCars(); tickParked(camera.position);
+  if(failure.cinematic){failureBody?.tick(Math.min(.15,realDt*failure.timeScale));}
+  else if(!paused&&!controlsLocked())for (let left = sdt; left > 1e-4; left -= 1 / 30) update(Math.min(left, 1 / 30));
+  // A trigger during a movement substep takes effect before the next one.
   // Never stay under the street: a spawn height read before the terrain under it had loaded (or any other
   // slip) leaves the player below the walk surface, and nothing below it pushes back up.
-  if (me.ready && !OW?.driving && !OW?.carAction) { const g = walkGroundAt(me.x, me.y, me.z); if (me.z < g - .6) { me.z = g + .05; me.vz = 0; } }
-  if(!paused&&OW&&me.ready) OW.postUpdate(Math.min(sdt, .1));
+  if (me.ready && !failure.active && !OW?.driving && !OW?.carAction) { const g = walkGroundAt(me.x, me.y, me.z); if (me.z < g - .6) { me.z = g + .05; me.vz = 0; } }
+  if(!paused&&OW&&me.ready&&!TRAVEL) OW.postUpdate(Math.min(failure.active?dt*failure.timeScale:sdt,.1));
   input?.end();
-  camDt = dt; if (me.ready) placeCamera();
-  if (me.ready) hydroFx.tick(dt, me, camera);
-  if (me.ready && SHARED) sharedTick(dt, now);
-  if(!renderer.shadowMap.autoUpdate&&me.ready&&(me.speed>.1||!me.grounded)&&now-lastShadow>140){renderer.shadowMap.needsUpdate=true;lastShadow=now;}
+  camDt = failure.cinematic?sdt:dt; if (me.ready) placeCamera();
+  if (me.ready&&!failure.active) hydroFx.tick(dt, me, camera);
+  if (me.ready && SHARED && !controlsLocked()) sharedTick(dt, now);
+  if(!renderer.shadowMap.autoUpdate&&me.ready&&(failure.cinematic||me.speed>.1||!me.grounded)&&now-lastShadow>140){renderer.shadowMap.needsUpdate=true;lastShadow=now;}
   const mode = worldFrameMode({opaque:!!SHELL?.opaqueMenu, paused, ready:me.ready,
     warmed:worldWarmed, dirty:renderDirty, previous:lastFrameMode, elapsed:now-lastPresented});
-  const activeFrame = mode === 'play' && me.ready && !TRAVEL;
+  const activeFrame = mode === 'play' && me.ready && !TRAVEL && !failure.active;
   // Capture the normal rendered frame, not a second copy solely for analytics.
   const sample = activeFrame && hudTime + dt > .5 && now - perfAt > 15000;
   let frameCost = null;
@@ -2713,7 +2802,7 @@ async function start() {
     if(!world.chunks.some(c=>c.x===x&&c.y===y)){
       $('loading').textContent='This spot is not part of the latest local build. Return to the map and pick a mapped location.';return;
     }
-    $('loading').textContent='Loading the latest build at this spot…';
+    // Keep the shared loading artwork and tip visible while streaming the spot.
   }
   if (!REVIEW && !sibleyTour && !driveDemo && !qs.get('fresh')) SAVE = readSave(localStorage.getItem(SAVE_KEY), {x: spawnPoint[0], y: spawnPoint[1]});
   if (detail?.stats?.ground_median != null) fallbackGround = detail.stats.ground_median - detail.elev_ref;
@@ -2754,7 +2843,7 @@ async function start() {
   try {
     const data = gameplayData;
     if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, me, cam, keys, input, colliderHit, walkGroundAt, vehicleGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
-      stream: () => stream, sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, busy: () => inspector.open||!!SHELL?.paused, playing:()=>!!SHELL?.playing&&!SHELL?.paused, storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock: (fx, fy, s) => knockDown(me, fx, fy, s),
+      stream: () => stream, sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, busy: () => controlsLocked()||inspector.open||!!SHELL?.paused, playing:()=>!!SHELL?.playing&&!SHELL?.paused&&!controlsLocked(), failureActive:()=>failure.active, failure:(kind,reset)=>kind==='flatlined'?failure.TriggerFlatlined(reset):failure.TriggerCuffed(reset), storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock: (fx, fy, s) => knockDown(me, fx, fy, s),
       world: () => ({hour: CLOCK?.hour ?? 19, rain: WEATHER?.kind === 'rain', night: NIGHT.value, density: density(CLOCK?.hour ?? 19)})});
   } catch (e) { console.warn('Open-world layer unavailable', e); }
   try {
@@ -2772,7 +2861,7 @@ async function start() {
   SHELL = createShell({ready: () => me.ready, respawn, onStart: mode => { OW?.story?.enable(mode==='story'); if (SHELL?.settings.radio && OW?.driving) RADIO.toggle(true); },
     onTitle: () => { if (me.ready) writeSave(); OW?.story?.enable(false); },
     onPause: p => { keys.clear(); if (p && RADIO.on) RADIO.ctx?.suspend?.(); else if (RADIO.on) RADIO.ctx?.resume?.(); },
-    canPause: () => !gps.opened&&!OW?.story?.phoneOpen,
+    canPause: () => !controlsLocked()&&!gps.opened&&!OW?.story?.phoneOpen,
     progress: () => Math.min(1, [...chunks.values()].filter(c => c.group).length / 3), loadNote: () => `Streaming downtown… ${[...chunks.values()].filter(c => c.group).length} blocks ready`,
     where: () => ({street: nearestRoad(), area: (regionMap ? regionMap.describe(me.x, me.y) + ' · ' : '') + (CLOCK?.label || '')}),
     apply: applySettings});
@@ -3305,6 +3394,6 @@ function setView(v) {
   if (v?.hero) { [me.x, me.y] = v.hero; me.z = groundAt(me.x, me.y); hero.root.visible = true; } // pictures with the player in them
 }
 let lowCeiling = 9;
-window.roc3d = {buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, vehicleGroundAt, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; return {ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
+window.roc3d = {failure:()=>failure.sample(),failureAudio,buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, vehicleGroundAt, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; return {ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
 start().catch(e => { $('loading').innerHTML = '<h2>3D view failed to start</h2><p>' + String(e.message || e) + '</p>'; console.error(e); });
 

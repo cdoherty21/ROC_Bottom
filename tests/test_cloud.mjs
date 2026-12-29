@@ -52,12 +52,16 @@ for (const check of ['roc-panel-tabs','roc-ui-group','roc-control-list','roc-cre
 for (const glyph of ['play','settings','controller','info','back','home','map','pin','close','paw']) assert(ui.includes('[data-ui-icon="'+glyph+'"]'), 'shared icon '+glyph);
 assert(shell.includes('for="gs-field-') && shell.includes('aria-pressed') && shell.includes('gs-play-label'));
 
-const slides = [...html.matchAll(/src="\.\/artwork\/(loading-[a-f0-9]+\.[a-z]+)\?v=[a-f0-9]+" style="animation-delay:([^"]+)"/g)];
+const slides = [...html.matchAll(/src="\.\/artwork\/(loading-[a-f0-9]+\.[a-z]+)\?v=[a-f0-9]+" data-art="([^"]+)"/g)];
 const sourceSlides = fs.readdirSync('cloud/artwork/loading').filter(f=>/^\d+-[a-z0-9-]+\.(?:jpg|jpeg|webp|png)$/.test(f)).sort();
 assert.equal(slides.length, sourceSlides.length); assert(slides.length >= 4);
-slides.forEach((slide,i)=>{assert.equal(slide[2],(i*7-1)+'s'); assert.deepEqual(fs.readFileSync(path.join(site,'artwork',slide[1])),fs.readFileSync(path.join('cloud/artwork/loading',sourceSlides[i])));});
-assert(fs.readFileSync(path.join(site,'game_theme.css'),'utf8').includes('roc-art-show '+slides.length*7+'s'));
-// Simulate repeated boot / play loading views using the genuine shuffle code.
+slides.forEach((slide,i)=>{assert.equal(slide[2],sourceSlides[i].replace(/^\d+-/,'').replace(/\.[^.]+$/,''));assert.deepEqual(fs.readFileSync(path.join(site,'artwork',slide[1])),fs.readFileSync(path.join('cloud/artwork/loading',sourceSlides[i])));});
+const loadingCSS=fs.readFileSync(path.join(site,'game_theme.css'),'utf8');
+assert(loadingCSS.includes('transition:opacity 1s ease-in-out') && loadingCSS.includes('roc-current'));
+assert(html.includes('loading_art.js?v='+release.version) && has('loading_art.js'));
+assert.equal((html.match(/<script src="\.\/loading_art.js/g)||[]).length,1,'one boot controller');
+assert(shell.includes('window.rocLoading?.start(loading)') && shell.includes('window.rocLoading?.stop(loading)'));
+assert(shell.includes('id="gs-tip" data-roc-tip') && !shell.includes('tipTimer'));
 const vm = await import('node:vm');
 // Use the real static adapter and inspect the actual network URLs, including its
 // speculative loads. Only release.json should stay independent of the old build.
@@ -109,19 +113,35 @@ assert.equal((await chartRoute([12166,-6557])).status,400);
 const {STORY_SITES}=await import('../story_sites.mjs');
 const scopeMap=new guardWindow.RegionMap(JSON.parse(fs.readFileSync('cloud/roc_region.json','utf8')));
 for(const [name,site] of Object.entries(STORY_SITES))for(const point of [site.road,site.walk])assert(scopeMap.contains(...point),'story staging remains in bounds: '+name);
-const store = new Map();
-const sessionStorage = {getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)};
-const layer = {children:sourceSlides.map(f=>({style:{},getAttribute:()=>f})),querySelectorAll(){return this.children;},appendChild(img){this.children=this.children.filter(i=>i!==img);this.children.push(img);}};
-const ctx = vm.createContext({document:{querySelector:()=>layer},window:{},sessionStorage,Math:Object.create(Math)});
-ctx.Math.random=()=>0.999; // intentionally choose the same candidate repeatedly: de-dup must still work
-const shuffle=fs.readFileSync('cloud/loading_art.js','utf8');
-vm.runInContext(shuffle,ctx);
-const first=layer.children[0];ctx.window.rocRotateArt(layer);
-assert.notEqual(layer.children[0],first);
-const next=layer.children[0];vm.runInContext(shuffle,ctx);assert.notEqual(layer.children[0],next);
-assert.equal(new Set(layer.children).size,sourceSlides.length);
-layer.children.forEach((img,i)=>assert.equal(img.style.animationDelay,(i*7-1)+'s'));
-
+// Fake clock + real shipped controller: both art and caption advance inside
+// the same seven-second callback. Reopen, respawn, no artwork and reduced motion.
+const store = new Map(), sessionStorage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)};
+function classes(){const s=new Set();return {add:k=>s.add(k),contains:k=>s.has(k),toggle:(k,b)=>b?s.add(k):s.delete(k)};}
+const image=(file,subject)=>({classList:classes(),getAttribute:k=>k==='src'?file:k==='data-art'?subject:''});
+function mkLayer(){return {classList:classes(),children:slides.map(a=>image(a[1],a[2])),querySelectorAll(){return this.children;},cloneNode:mkLayer};}
+function mkScreen(withArt=true){return {layer:withArt?mkLayer():null,tip:{textContent:'',isConnected:true},hidden:false,isConnected:true,classList:classes(),querySelector(s){return s==='.roc-art-layer'?this.layer:s==='[data-roc-tip]'?this.tip:null;},prepend(l){this.layer=l;},append(t){this.tip=t;}};}
+const boot=mkScreen(),timers=new Map();let seq=0,reduced=false;
+const ctx=vm.createContext({document:{querySelector:()=>boot},window:{},sessionStorage,Math:Object.create(Math),
+  setInterval:(f,n)=>{assert.equal(n,7000);timers.set(++seq,f);return seq;},clearInterval:k=>timers.delete(k),
+  matchMedia:()=>({matches:reduced})});
+ctx.Math.random=()=>0.999; // force repeated identical RNG choices, ensuring no immediate repeat
+vm.runInContext(fs.readFileSync(path.join(site,'loading_art.js'),'utf8'),ctx);
+const api=ctx.window.rocLoading,photo=screen=>screen.layer.children.find(i=>i.classList.contains('roc-current'));
+assert.equal(api.period,7000);
+let first=photo(boot),firstTip=boot.tip.textContent;
+assert(first && firstTip);assert(api.byArt[first.getAttribute('data-art')].includes(firstTip),'initial tip matches art');
+const tick=()=>[...timers.values()].forEach(f=>f());
+tick();assert.notEqual(photo(boot),first);assert.notEqual(boot.tip.textContent,firstTip);assert(api.byArt[photo(boot).getAttribute('data-art')].includes(boot.tip.textContent));
+api.stop(boot);assert.equal(timers.size,0);
+const respawn=mkScreen(false);api.start(respawn);assert(photo(respawn),'shared respawn loads approved art');assert.notEqual(photo(respawn).getAttribute('src'),first.getAttribute('src'),'avoid repeated first image on next start');
+const before=respawn.tip.textContent;respawn.hidden=true;tick();assert.equal(timers.size,0);assert.equal(respawn.tip.textContent,before);
+respawn.hidden=false;reduced=true;api.start(respawn);assert(photo(respawn));assert.equal(timers.size,0,'reduced motion keeps still');
+reduced=false;api.start(respawn);assert.equal(timers.size,1);api.start(respawn);assert.equal(timers.size,1,'reopen cannot leave duplicate timer');api.stop(respawn);
+assert.equal(new Set(respawn.layer.children).size,sourceSlides.length);
+const plain=mkScreen(false),plainTimers=new Map();
+const plainCtx=vm.createContext({document:{querySelector:()=>plain},window:{},sessionStorage,Math,
+ setInterval:(f,n)=>{assert.equal(n,7000);plainTimers.set(1,f);return 1;},clearInterval:k=>plainTimers.delete(k),matchMedia:()=>({matches:false})});
+vm.runInContext(fs.readFileSync(path.join(site,'loading_art.js'),'utf8'),plainCtx);assert(plain.tip.textContent);assert(!plain.layer);const plainFirst=plain.tip.textContent;plainTimers.get(1)();assert.notEqual(plain.tip.textContent,plainFirst);plainCtx.window.rocLoading.stop(plain);assert.equal(plainTimers.size,0);
 assert(html.includes('name="roc-menu-art" content="true"')); assert(shell.includes('gs-has-menu-art'));
 const hero=fs.readdirSync(path.join(site,'artwork')).find(f=>/^menu-[a-f0-9]+\.jpg$/.test(f));
 assert(hero); assert.deepEqual(fs.readFileSync(path.join(site,'artwork',hero)),fs.readFileSync('cloud/artwork/menu.jpg'));

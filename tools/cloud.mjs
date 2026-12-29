@@ -30,9 +30,10 @@ export function build(out = path.join(WORK, 'site'), map = mapDir()) {
   // three.js, with every loader address passed through static_api.js
   fs.renameSync(path.join(out, 'vendor/three.module.min.js'), path.join(out, 'vendor/three.core.js'));
   fs.writeFileSync(path.join(out, 'vendor/three.module.min.js'), "import {DefaultLoadingManager} from './three.core.js';\nDefaultLoadingManager.setURLModifier(u => window.ROC ? window.ROC.url(u) : u);\nexport * from './three.core.js';\n");
-  for (const f of ['gps_core.js', 'static_api.js', 'touch.js', 'naip-pavement.json']) fs.copyFileSync(path.join(ROOT, 'cloud', f), path.join(out, f));
+  for (const f of ['gps_core.js', 'static_api.js', 'touch.js', 'naip-pavement.json', 'loading_art.js']) fs.copyFileSync(path.join(ROOT, 'cloud', f), path.join(out, f));
   let h = fix(read('play3d.html'), false).replace('initial-scale=1"', 'initial-scale=1,maximum-scale=1,viewport-fit=cover"').replace('<title>ROC Bottom</title>', '<title>ROC Bottom</title><link rel="icon" href="data:,">').replace(/<a href="\/play">.*?<\/a><a href="\/studio">.*?<\/a>/, '')
     .replace('Streaming local chunks — no internet needed.', 'Loading the streets around the Liberty Pole.').replace('<script src="./world.js">', '<script src="./gps_core.js"></script><script src="./static_api.js"></script><script src="./world.js">').replace('</body>', '<script type="module" src="./touch.js"></script></body>');
+  if (!h.includes('loading_art.js')) h = h.replace('<script src="./gps_core.js"></script>', '<script src="./loading_art.js"></script><script src="./gps_core.js"></script>');
   if (!h.includes('static_api.js')) throw Error('play3d.html changed: could not add static_api.js'); fs.writeFileSync(path.join(out, 'index.html'), h);
   fs.cpSync(map, path.join(out, 'map'), {recursive: true}); console.log('story region:',packRegion(path.join(out,'map'),path.join(ROOT,'cloud','roc_region.json'))); const regionFile=path.join(out,'map','regions.json.gz');if(fs.existsSync(regionFile)&&JSON.parse(zlib.gunzipSync(fs.readFileSync(regionFile))).label==='ROC Bottom — Rochester story region')fs.cpSync(path.join(ROOT,'cloud','road_chart'),path.join(out,'map','cartography'),{recursive:true}); console.log('parking paint:', packParking(path.join(out, 'map'))); console.log('measured surface data:',packSurfaces(path.join(out,'map'),path.join(ROOT,'cloud','surface'))); if (fs.existsSync(path.join(ROOT, 'photoreal'))) fs.cpSync(path.join(ROOT, 'photoreal'), path.join(out, 'photoreal'), {recursive: true}); else console.warn('No photoreal/ folder: buildings will be plain. Run: node tools/cloud.mjs buildings'); fs.cpSync(path.join(ROOT, 'web'), path.join(out, 'sibley-square'), {recursive: true}); fs.writeFileSync(path.join(out, '.nojekyll'), '');
   fs.copyFileSync(path.join(ROOT, "cloud/mercantile.html"), path.join(out, "mercantile.html"));
@@ -70,19 +71,14 @@ export function build(out = path.join(WORK, 'site'), map = mapDir()) {
   const slides = fs.existsSync(artFolder) ? fs.readdirSync(artFolder).filter(f => /^\d+-[a-z0-9-]+\.(?:jpg|jpeg|webp|png)$/.test(f)).sort() : [];
   if (slides.length) {
     fs.mkdirSync(path.join(out,'artwork'), {recursive:true});
-    const marks = slides.map((f,i) => {
+    const marks = slides.map(f => {
       const content = fs.readFileSync(path.join(artFolder,f)), ext = path.extname(f);
       const file = 'loading-'+createHash('sha256').update(content).digest('hex').slice(0,10)+ext;
       fs.writeFileSync(path.join(out,'artwork',file),content); sum.update(content);
-      return '<img alt="" draggable="false" src="./artwork/'+file+'" style="animation-delay:'+(i*7-1)+'s">';
+      const subject=f.replace(/^\d+-/,'').replace(/\.[^.]+$/,'');
+      return '<img alt="" draggable="false" src="./artwork/'+file+'" data-art="'+subject+'">';
     });
-    if (slides.length > 1) {
-      const t = slides.length*7;
-      fs.appendFileSync(path.join(out,'game_theme.css'),'\n.roc-art-layer img{animation:roc-art-show '+t+'s linear infinite both} @keyframes roc-art-show{0%{opacity:0} '+(100/t)+'%{opacity:1} '+(700/t)+'%{opacity:1} '+(800/t)+'%{opacity:0} 100%{opacity:0}}\n');
-    }
-    fs.appendFileSync(path.join(out,'game_theme.css'),'\n@media(prefers-reduced-motion:reduce){.roc-art-layer img{animation:none!important;opacity:0}.roc-art-layer img:first-child{opacity:1}}\n');
-    const shuffle = read('cloud/loading_art.js'); sum.update(shuffle);
-    const layer = '<div class="roc-art-layer" aria-hidden="true">'+marks.join('')+'</div><script>'+shuffle+'</script>';
+    const layer = '<div class="roc-art-layer" aria-hidden="true">'+marks.join('')+'</div>';
     const index = path.join(out,'index.html');
     fs.writeFileSync(index,fs.readFileSync(index,'utf8').replace('id="loading" class="roc-boot" role="status">','id="loading" class="roc-boot" role="status">'+layer));
   }
