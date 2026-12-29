@@ -305,3 +305,10 @@ class Job(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+class TestPublishedEvidence(unittest.TestCase):
+    def test_calibrated_separated_support(self):
+        cameras=np.array([[0.,0.],[.2,0.],[2.1,0.],[9.,9.]])
+        self.assertEqual(wd.separated_support([0,0,1],cameras),set())
+        self.assertEqual(wd.separated_support([0,1,2],cameras),{0,2})
+        self.assertEqual(wd.separated_support([1,2,3],cameras),{1,2,3})

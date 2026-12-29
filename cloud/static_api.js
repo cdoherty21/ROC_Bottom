@@ -71,6 +71,8 @@
       case '/api/snapshot': return first('snapshot.json.gz');
       case '/api/chunk': return packed(`chunks/${cid(id)}.json.gz`, 'Missing chunk');
       case '/api/detail/pavement': return pavement(id);
+      case '/api/detail/relief': return packed('relief/'+cid(id)+'.bin.gz','No measured relief for this chunk');
+      case '/api/detail/defects': return packed('defects/'+cid(id)+'.json.gz','No photo-confirmed lines for this chunk');
       case '/api/detail/chunk': return packed(`detail/${cid(id)}.json.gz`, 'No 3D detail for this chunk');
       case '/api/massing': return first('massing.json.gz'); case '/api/interiors': return packed('interiors.json.gz'); case '/api/world-regions': return packed('regions.json.gz');
       case '/api/props': return once('props',()=>first('props.json.gz')).then(response=>response.clone()); case '/api/browser-build': return first('build.json.gz'); case '/api/browser-build/world': return packed('world.json.gz');

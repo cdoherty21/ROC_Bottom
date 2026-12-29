@@ -1041,7 +1041,12 @@ def measure_height(views, ground, log=lambda *a: None):
     return float(np.clip(H0 / scale, *H_RANGE)), scale
 
 
-def run_capture(views, ground, h=None, log=lambda *a: None):
+def separated_support(indices, cameras, baseline=BASELINE):
+    """A line needs at least two different camera locations, not repeated frames."""
+    return {a for a in indices for b in indices if math.hypot(*(cameras[a] - cameras[b])) >= baseline}
+
+
+def run_capture(views, ground, h=None, log=lambda *a: None, strict_evidence=False):
     """Ground images, height, registration, detection and confirmation for one capture.
 
     Returns a dict with confirmed lines (game metres), the observed area as 25 cm cell keys,
@@ -1068,6 +1073,9 @@ def run_capture(views, ground, h=None, log=lambda *a: None):
             dx, dy, score, area = register(a, b, ta=ta, tb=tb)
             if score > .25 and area > 2:
                 pairs.append((i, j, (dx, dy), min(1.0, score * 2)))
+    if strict_evidence and (scale is None or len(pairs) < 2):
+        log(f'capture {views[0].seq}: uncalibrated or insufficient registered pairs; not used as negative evidence')
+        return None
     off = np.rint(solve_offsets(len(views), pairs)).astype(int)
     cam = np.array([[v.x, v.y] for v in views])
     # Capture-wide coarse mosaic (for registering other captures) and observed 25 cm cells.
@@ -1134,8 +1142,18 @@ def run_capture(views, ground, h=None, log=lambda *a: None):
         ln['along'] = along_travel(ln['xy'], cam)
     pattern = paver_pattern(lines, observed)
     lines = [ln for ln in lines if (int(ln['xy'][:, 0].mean()), int(ln['xy'][:, 1].mean())) not in pattern]
-    shadows, faint = colour_check(lines, views, [(float(o[0]) * CELL, float(o[1]) * CELL) for o in off], ground, h) \
-        if lines else (set(), set())
+    evidence = {} if strict_evidence else None
+    shadows, faint = colour_check(lines, views, [(float(o[0]) * CELL, float(o[1]) * CELL) for o in off], ground, h, evidence) if lines else (set(), set())
+    if strict_evidence:
+        # Published derived features need full-resolution colour confirmation
+        # in separated views with calibrated camera height and registration.
+        for i, ln in enumerate(lines):
+            ids = evidence.get(i, [])
+            support = separated_support(ids,cam)
+            if len(support) < 2 or scale is None or len(pairs) < 2:
+                faint.add(i)
+            else:
+                ln['img'] = [views[j].id for j in sorted(support)]
     lines = [ln for i, ln in enumerate(lines) if i not in shadows | faint]
     when = time.strftime('%Y-%m', time.gmtime(min(v.time for v in views) / 1000)) if views[0].time else ''
     log(f'capture {views[0].seq}: {len(views)} photos, camera height {h:.2f} m ({"measured" if scale else "assumed"}), '
@@ -1259,7 +1277,7 @@ def join(lines, gap=.25, bend=35):
     return [lines[i] for i in sorted(alive)]
 
 
-def colour_check(lines, views, offsets, ground, h):
+def colour_check(lines, views, offsets, ground, h, evidence=None):
     """Look at each line again in up to three full-resolution colour photos 3-8 m away, only where
     Mapillary's segmentation sees ground there, and return (shadows, faint): indices of lines to leave out.
 
@@ -1280,7 +1298,7 @@ def colour_check(lines, views, offsets, ground, h):
             d = math.hypot(v.x + offsets[vi][0] - mid[0], v.y + offsets[vi][1] - mid[1])
             if 3 <= d <= 8:
                 cands.append((abs(d - 5), vi))
-        for _, vi in sorted(cands)[:3]:
+        for _, vi in sorted(cands)[:(8 if evidence is not None else 3)]:
             by_view.setdefault(vi, []).append(li)
     looked, votes = set(), {}
     across = np.arange(-.06, .061, .01)
@@ -1332,6 +1350,8 @@ def colour_check(lines, views, offsets, ground, h):
             dark = float(np.median(inside.mean(1) / (side.mean(1) + 1)))
             blue = float(np.median(((inside[:, 2] + 1) / (inside[:, 0] + 1)) / ((side[:, 2] + 1) / (side[:, 0] + 1))))
             votes.setdefault(li, []).append((dark, blue))
+            if evidence is not None and dark < FAINT and blue <= SHADOW_BLUE:
+                evidence.setdefault(li, []).append(vi)
     shadows, faint = set(), set()
     for li in looked:
         vs = votes.get(li, [])
@@ -1436,9 +1456,9 @@ def merge(captures, cid, size=store.SIZE):
             if len(hit) >= .5 * len(keys):
                 for rec in {id(claimed[q]): claimed[q] for q in hit}.values():
                     rec['times'].add(cap['time'])
-                    rec['img'] = rec['img'] + [i for i in cap['photos'][:2] if i not in rec['img']]
+                    rec['img'] = rec['img'] + [i for i in ln.get('img', cap['photos'][:2]) if i not in rec['img']]
                 continue  # the same line, already kept from a newer capture: one more capture saw it
-            rec = {**ln, 'xy': xy, 'seq': cap['seq'], 'date': cap['date'], 'times': {cap['time']}, 'img': cap['photos'][:2]}
+            rec = {**ln, 'xy': xy, 'seq': cap['seq'], 'date': cap['date'], 'times': {cap['time']}, 'img': ln.get('img', cap['photos'][:2])}
             kept.append(rec)
             for q in keys:  # with the cells around it: captures disagree by a few centimetres after registration
                 for dx in (-1, 0, 1):
@@ -1625,8 +1645,8 @@ def wait(control):
 
 
 def process_chunk(cid, token, ground, log=lambda *a: None, control=None, discoverer=discover, loader=load_photo,
-                  masker=load_mask):
-    caps = select(discoverer(cid, token))
+                  masker=load_mask, selected_caps=None, strict_evidence=False):
+    caps = selected_caps if selected_caps is not None else select(discoverer(cid, token))
     results, used, creators = [], [], set()
     for ms in caps:
         wait(control)
@@ -1660,7 +1680,7 @@ def process_chunk(cid, token, ground, log=lambda *a: None, control=None, discove
             except (ValueError, KeyError, TypeError) as exc:
                 log(f'photo {m.get("id")}: {exc}')
         if len(vs) >= 2:
-            r = run_capture(vs, ground, log=log)
+            r = run_capture(vs, ground, log=log, strict_evidence=strict_evidence)
             if r:
                 results.append(r)
                 used.extend(r['photos'])

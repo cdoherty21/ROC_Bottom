@@ -86,5 +86,6 @@
   "/weather.js": "weather.js",
   "/wet_reflect.js": "wet_reflect.js",
   "/world.js": "world.js",
-  "/world_sim.js": "world_sim.js"
+  "/world_sim.js": "world_sim.js",
+  "/vendor/concrete-grain.jpg": "vendor/concrete-grain.jpg"
 }
