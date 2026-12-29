@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(os.environ.get('ROC_WORLD_ROOT', Path(__file__).parent / 'data' / 'world')).resolve()
 SIZE = 256
-PIPELINE_VERSION = 2  # 2: world area = Rochester planning area (Census, shoreline-clipped)
+PIPELINE_VERSION = 3  # 3: owner story region, Census shoreline and clipped Chili
 CRS = 'EPSG:32618'
 ORIGIN = (-77.596, 43.153)
 def _budget():

@@ -25,8 +25,8 @@ import world_regions as regions
 from downloader import Cancelled, DownloadError, Policy, hash_file
 
 LICENSE='ODbL 1.0; © OpenStreetMap contributors; https://www.openstreetmap.org/copyright'
-# The world (Rochester planning area: Monroe plus nearby Wayne, Ontario and Livingston
-# towns) lies entirely inside the NYS Finger Lakes region, so ROC Engine downloads only that
+# The owner story region (central and eastern Monroe County) lies entirely in
+# the NYS Finger Lakes region, so ROC Engine downloads only that
 # regional OpenStreetMap extract (~35 MB, ODbL).  Statewide extracts (~500 MB) were removed at
 # the user's request in v0.8.  If the mirror is unreachable the job waits and retries; the
 # saved world stays playable.  Advanced: ROC_WORLD_SOURCE_URL or --pbf for another extract.

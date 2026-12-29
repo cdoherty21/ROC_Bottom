@@ -36,6 +36,7 @@ import subprocess
 import sys
 import time
 import world_gps as gps
+import world_chart
 import world_streets as streets
 import world_relief as relief
 import world_pavement as pavement
@@ -273,7 +274,7 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     snapshot=query.get("snapshot",[None])[0] or store.active()
                     if not snapshot: raise ValueError("Build a county snapshot first")
-                    graph=gps.graph(snapshot)
+                    graph=None if path.endswith("/map") else gps.graph(snapshot)
                     if path.endswith("/route"):
                         data=graph.route(gps.point(json.loads(query.get("start",["null"])[0])),gps.point(json.loads(query.get("end",["null"])[0])))
                     elif path.endswith("/search"):
@@ -285,9 +286,15 @@ class Handler(BaseHTTPRequestHandler):
                         if bounds[0]>bounds[2] or bounds[1]>bounds[3]: raise ValueError("Invalid map bounds")
                         major=query.get("major",["1"])[0]=="1"
                         if path.endswith("/map"):
-                            data=graph.overview(bounds) if major else graph.map(bounds,False)
+                            default_level=0 if major else 4 if query.get("detail",["0"])[0]=="1" else 2
+                            level=max(0,min(4,int(query.get("level",[default_level])[0])))
+                            chart=world_chart.chart(bounds,level)
+                            if chart is None:
+                                graph=gps.graph(snapshot)
+                                data=graph.overview(bounds) if major else graph.map(bounds,False)
+                            else:data=chart
                             show_buildings=not major and query.get("detail",["0"])[0]=="1" and max(bounds[2]-bounds[0],bounds[3]-bounds[1])<=9000
-                            data={"roads":data,"buildings":gps.footprints(snapshot,bounds) if show_buildings else []}
+                            data={"roads":data,"buildings":gps.footprints(snapshot,bounds) if show_buildings else [],"referenceRoads":chart is not None}
                         else:
                             data=graph.map(bounds,major)
                     return self.send_data(data)
@@ -892,9 +899,10 @@ def ensure_regions():
             try:
                 regions.prepare(policy=__import__("downloader").Policy(give_up_after=20,backoff_max=5))
                 REGION_ERROR[0]=None
-            except Exception as e:  # offline: keep any older layers rather than nothing
+            except Exception as e:  # offline: use the packaged story-region layer, not the old broad plan
                 REGION_ERROR[0]=str(e)
-                return path.read_bytes() if path.is_file() else None
+                packaged=ROOT/'cloud'/'roc_region.json'
+                return packaged.read_bytes() if packaged.is_file() else None
     return path.read_bytes()
 
 def after_update():

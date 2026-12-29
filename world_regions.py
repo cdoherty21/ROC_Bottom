@@ -1,12 +1,10 @@
-"""Game world area: the Rochester Metropolitan Planning Area, by town, city and village.
+"""ROC Bottom story/playable region, by town, city and village.
 
-Design reference: Genesee Transportation Council, "Rochester Metropolitan Planning
-Area" map (April 2015). Towns (white on that map) are the surrounding areas;
-cities and villages (dark yellow) are the centres to develop first. The map image
-itself is not stored in the repository; this module rebuilds the same layers from
-public-domain U.S. Census Bureau cartographic boundary files (2024, 1:500,000),
-which are clipped to the Lake Ontario shoreline, so no lake water becomes playable
-area.
+Design reference: the owner's 2026-12-28 blue outline, derived using actual
+public-domain U.S. Census Bureau 2024 municipal boundaries (1:500,000).
+The southwest fringe of Chili is clipped to an approximate game-metre line;
+the rest follows selected municipal boundaries. Lake Ontario remains outside
+the playable land region.
 
 Lakes and bays come from Census TIGER/Line 2024 area-water files (public domain).
 
@@ -24,14 +22,70 @@ CENSUS = {'year': 2024, 'license': 'U.S. Census Bureau cartographic boundary fil
           'cousub': 'https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_36_cousub_500k.zip',
           'place': 'https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_36_place_500k.zip',
           'water': 'https://www2.census.gov/geo/tiger/TIGER2024/AREAWATER/tl_2024_36{county}_areawater.zip'}
-# County FIPS -> towns included (None = every town and city in the county).
-PLAN = {'055': ('Monroe', None),
-        '117': ('Wayne', ('Ontario', 'Williamson', 'Walworth', 'Marion', 'Macedon', 'Palmyra')),
-        '069': ('Ontario', ('Victor', 'Farmington', 'Manchester', 'West Bloomfield', 'East Bloomfield', 'Canandaigua', 'Hopewell', 'Gorham')),
-        '051': ('Livingston', ('Caledonia', 'Avon', 'Lima'))}
-REFERENCE = 'Genesee Transportation Council, Rochester Metropolitan Planning Area map, April 2015'
-LABEL = 'Rochester Metropolitan Planning Area'
-VERSION = 2  # 2: county outlines
+# Owner's 2026-12-28 rough outline. Municipality geometry and the shoreline
+# come from Census; only the southwest Chili cut is approximate.
+TOWNS = ('Brighton', 'Chili', 'East Rochester', 'Gates', 'Greece', 'Henrietta',
+         'Irondequoit', 'Penfield', 'Perinton', 'Pittsford', 'Rochester', 'Webster')
+PLAN = {'055': ('Monroe', TOWNS)}
+REFERENCE = 'Owner story-region outline (2026-12-28); Census 2024 municipal and shoreline geometry'
+LABEL = 'ROC Bottom — Rochester story region'
+VERSION = 3
+CHILI_CLIP = [(-30000, -10000), (-14500, -10400), (-12000, -12600),
+              (-7500, -15000), (0, -22000), (0, 10000), (-30000, 10000)]
+
+
+def _town_geom(name, geom):
+    if name == 'Chili':
+        from shapely.geometry import Polygon
+        return geom.intersection(Polygon(CHILI_CLIP))
+    return geom
+
+
+def _region_entry(x, tol):
+    p = x['geom'].representative_point()
+    return {k: v for k, v in x.items() if k != 'geom'} | {
+        'area_km2': round(x['geom'].area / 1e6, 2),
+        'label_at': [round(p.x), round(p.y)], 'polygons': _rings(x['geom'], tol)}
+
+
+def _assemble(towns, centers, water, region):
+    from shapely.geometry import box
+    frame = box(*region.bounds).buffer(5000, join_style=2)
+    water = [{'name': w.get('name'), 'geom': w['geom'].intersection(
+        frame if 'Ontario' in (w.get('name') or '') else region)} for w in water]
+    return {'version': VERSION, 'label': LABEL, 'reference': REFERENCE,
+            'source': {k: CENSUS[k] for k in ('year', 'license', 'cousub', 'place')},
+            'note': 'Owner story region, approximate Chili cut; Census municipality boundaries. Shoreline-clipped: no Lake Ontario water.',
+            'bounds': [round(v) for v in region.bounds], 'area_km2': round(region.area / 1e6, 1),
+            'towns': sorted((_region_entry(x, 8.0) for x in towns), key=lambda e: e['name']),
+            'centers': sorted((_region_entry(x, 4.0) for x in centers), key=lambda e: e['name']),
+            'water': [{'name': _water_name(w.get('name')), 'polygons': _rings(w['geom'], 20.0)}
+                      for w in water if w['geom'].area >= 300_000],
+            'counties': [{'name': 'Monroe', 'polygons': _rings(region, 10.0)}],
+            'outline': _rings(region, 15.0), 'created_at': store.now()}
+
+
+def restrict_legacy(data):
+    """Repack the previous public Census data for the existing city-centre build."""
+    from shapely.geometry import shape
+    from shapely import union_all
+    def decode(x):
+        return {k: v for k, v in x.items() if k not in ('polygons', 'area_km2', 'label_at')} | {
+            'geom': shape({'type': 'MultiPolygon', 'coordinates': x['polygons']}).buffer(0)}
+    towns = [decode(t) for t in data['towns'] if t.get('county') == 'Monroe' and t['name'] in TOWNS]
+    if {t['name'] for t in towns} != set(TOWNS):
+        raise ValueError('Missing story-region municipalities in old Census layer')
+    for t in towns:
+        t['geom'] = _town_geom(t['name'], t['geom'])
+    region = union_all([t['geom'] for t in towns]).buffer(0)
+    centers = []
+    for c in data['centers']:
+        c = decode(c); hit = c['geom'].intersection(region)
+        if hit.area > 0 and hit.area >= .25 * c['geom'].area:
+            centers.append({**c, 'geom': hit})
+    result = _assemble(towns, centers, [decode(w) for w in data.get('water', [])], region)
+    result['created_at'] = data.get('created_at')
+    return result
 
 
 def folder():
@@ -106,9 +160,9 @@ def prepare(progress=lambda *a: None, control=None, on_status=None, policy=None)
         if county is None or (allowed is not None and attrs['NAME'] not in allowed):
             continue  # e.g. Geneva city/town and other towns outside the planning area stay out
         towns.append({'id': 'cousub-' + attrs['GEOID'], 'name': attrs['NAME'], 'label': attrs['NAMELSAD'],
-                      'kind': 'city' if attrs['LSAD'] == '25' else 'town', 'county': county, 'geom': geom})
-    if len(towns) < 30:
-        raise ValueError(f'Census file is missing planning-area towns (found {len(towns)})')
+                      'kind': 'city' if attrs['LSAD'] == '25' else 'town', 'county': county, 'geom': _town_geom(attrs['NAME'], geom)})
+    if {t['name'] for t in towns} != set(TOWNS):
+        raise ValueError(f'Census file is missing story-region towns (found {len(towns)})')
     region = union_all([x['geom'] for x in towns]).buffer(0)
     centers = []
     for attrs, geom in rows(files['place']):
@@ -138,19 +192,7 @@ def prepare(progress=lambda *a: None, control=None, on_status=None, policy=None)
         lakes.setdefault(w['name'] or id(w), []).append(w['geom'])
     water = [{'name': (k if isinstance(k, str) else None), 'geom': union_all(v)} for k, v in lakes.items()]
 
-    def entry(x, tol):
-        p = x['geom'].representative_point()
-        return {k: v for k, v in x.items() if k != 'geom'} | {'area_km2': round(x['geom'].area / 1e6, 2),
-                                                            'label_at': [round(p.x), round(p.y)], 'polygons': _rings(x['geom'], tol)}
-    data = {'version': VERSION, 'label': LABEL, 'reference': REFERENCE, 'source': {k: CENSUS[k] for k in ('year', 'license', 'cousub', 'place')},
-            'note': 'Towns are surrounding areas; cities and villages are the centres to develop first. Shoreline-clipped: no Lake Ontario water.',
-            'bounds': [round(v) for v in region.bounds], 'area_km2': round(region.area / 1e6, 1),
-            'towns': sorted((entry(x, 8.0) for x in towns), key=lambda e: (e['county'], e['name'])),
-            'centers': sorted((entry(x, 4.0) for x in centers), key=lambda e: e['name']),
-            'water': [{'name': _water_name(w['name']), 'polygons': _rings(w['geom'], 20.0)} for w in water],
-            'counties': [{'name': name, 'polygons': _rings(union_all([t['geom'] for t in towns if t['county'] == name]), 10.0)}
-                         for name in sorted({t['county'] for t in towns})],
-            'outline': _rings(region, 15.0), 'created_at': store.now()}
+    data = _assemble(towns, centers, water, region)
     downloader.atomic_write(folder() / 'area.wkb', wkb.dumps(region))
     downloader.atomic_write(folder() / 'regions.json', json.dumps(data, separators=(',', ':')).encode())
     progress('planning area ready', len(towns))

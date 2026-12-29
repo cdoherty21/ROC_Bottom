@@ -4,7 +4,7 @@
 // Rules live in police.js (tested in node); this file draws, senses (line of sight) and wires them up.
 // Everything is non-lethal: officers tackle and cuff, cruisers box in and nudge.
 import * as THREE from '/vendor/three.module.min.js';
-import {Wanted, roadRoute, pursue, routeTarget, UNITS, FOOT} from '/police.js';
+import {Wanted, roadRoute, pursue, routeTarget, UNITS, FOOT, healthHUD} from '/police.js';
 import {createVehicle, stepVehicle} from '/vehicle_physics.js';
 import {vehicleModel, KINDS} from '/vehicles.js';
 import {Siren} from '/sfx.js';
@@ -295,9 +295,10 @@ export function createPolice(o) {
     },
     // HUD markup (health, armour, cash); the wanted row is rendered independently.
     hud() {
-      return `<div class="v-bar"><i style="width:${health.toFixed(0)}%;background:${health < 30 ? '#e5484d' : '#46a758'}"></i></div>` +
-        (armor > 0 ? `<div class="v-bar"><i style="width:${armor.toFixed(0)}%;background:#3e8ed0"></i></div>` : '') +
-        `<div class="v-row"><span class="v-cash">$${cash}</span></div>`;
+      const {percent,color}=healthHUD(health), balance=Number(cash);
+      return `<div class="v-health"><div class="v-bar" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><i style="width:${percent}%;background:${color}"></i></div><span class="v-percent">${percent}%</span></div>` +
+        `<div class="v-row"><span class="v-cash" aria-label="Cash balance">$${(Number.isFinite(balance)?balance:0).toLocaleString('en-US',{maximumFractionDigits:2})}</span></div>` +
+        (armor > 0 ? `<div class="v-armor"><div class="v-bar" role="meter" aria-label="Armor" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(armor)}"><i style="width:${armor.toFixed(0)}%;background:#3e8ed0"></i></div></div>` : '');
     },
     get flash() { return flashT; },
     drawMap(g, toScreen, scale) {

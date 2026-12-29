@@ -3,11 +3,11 @@ class GPS {
   constructor(position, snapshot, onOpen=()=>{}, showMini=false){
     this.position=position;this.snapshot=snapshot;this.onOpen=onOpen;this.map=null;this.viewport=new MapViewport(()=>this.draw(),e=>{if(!this.target)this.status.textContent=e.message;});this.route=null;this.target=null;this.center=[0,0];this.scale=.01;this.lastTick=0;this.lastReroute=0;this.request=0;this.roadRequest=0;this.searchRequest=0;this.initialized=false;
     this.box=document.createElement('section');this.box.id='gps-map';this.box.hidden=true;
-    this.box.innerHTML='<header><h2><span class="gps-eyebrow">ROC BOTTOM · ROCHESTER</span>World Map</h2><button id="gps-close"><span class="roc-icon" data-ui-icon="close" aria-hidden="true"></span>Close · M / Circle</button></header><div class="gps-main"><canvas id="gps-canvas" aria-label="Interactive road map"></canvas><div id="gps-legend"><span><i></i> Highway</span><span><i></i> Main road</span><span><i></i> Local street</span><span><i></i> Route</span><small>Drag to pan · Scroll to zoom · Select to route</small></div></div><aside><h3>Destination</h3><input id="gps-search" placeholder="Search town or street" aria-label="Search destinations"><div id="gps-results"></div><p id="gps-status" role="status">Select a road or search for a destination.</p><div class="gps-actions"><button id="gps-center">My location</button><button id="gps-fit">Overview</button><button id="gps-plus">Zoom +</button><button id="gps-minus">Zoom −</button><button id="gps-target">Set waypoint</button><button id="gps-clear">Clear route</button></div><small>Controller: left stick pans, right stick up/down zooms, Cross sets waypoint, Square clears, Circle closes. Destinations must be near the saved road network.</small></aside>';
+    this.box.innerHTML='<header><h2><span class="gps-eyebrow">ROC BOTTOM · ROCHESTER</span>World Map</h2><button id="gps-close"><span class="roc-icon" data-ui-icon="close" aria-hidden="true"></span>Close · M / Circle</button></header><div class="gps-main"><canvas id="gps-canvas" aria-label="Interactive road map"></canvas><div id="gps-legend"><span><i></i> Highway</span><span><i></i> Main road</span><span><i></i> Local street</span><span><i></i> Route</span><span class="gps-boundary"><i></i> Region edge</span><span class="gps-village"><i></i> Village</span><small class="gps-source">Regional reference roads (Census TIGER 2026). GPS routes only through developed streets. Drag to pan · Scroll to zoom</small></div></div><aside><h3>Destination</h3><input id="gps-search" placeholder="Search town or street" aria-label="Search destinations"><div id="gps-results"></div><p id="gps-status" role="status">Select a road or search for a destination.</p><div class="gps-actions"><button id="gps-center">My location</button><button id="gps-fit">Overview</button><button id="gps-plus">Zoom +</button><button id="gps-minus">Zoom −</button><button id="gps-target">Set waypoint</button><button id="gps-clear">Clear route</button></div><small>Controller: left stick pans, right stick up/down zooms, Cross sets waypoint, Square clears, Circle closes. Destinations must be near the saved road network.</small></aside>';
     document.body.append(this.box);
     this.hud=document.createElement('div');this.hud.id='gps-hud';this.hud.hidden=true;
     this.hud.innerHTML='<div id="gps-guidance"></div><canvas id="gps-mini" width="210" height="170" hidden aria-label="GPS route minimap"></canvas>';
-    document.body.append(this.hud);this.mini=this.hud.querySelector('canvas');this.showMini=showMini;
+    document.body.append(this.hud);this.mini=this.hud.querySelector('canvas');this.showMini=showMini;this.miniViewport=new MapViewport(()=>{});
     const el=id=>document.getElementById(id);
     this.canvas=el('gps-canvas');this.ctx=this.canvas.getContext('2d');this.status=el('gps-status');this.results=el('gps-results');
     el('gps-close').onclick=()=>this.close();el('gps-clear').onclick=()=>this.clear();el('gps-center').onclick=()=>this.recenter();el('gps-fit').onclick=()=>this.fit();el('gps-plus').onclick=()=>this.zoom(1.5);el('gps-minus').onclick=()=>this.zoom(1/1.5);el('gps-target').onclick=()=>this.navigate(this.center);
@@ -46,9 +46,10 @@ class GPS {
     this.changed();
   }
   unproject(x,y){return [this.center[0]+(x-this.canvas.clientWidth/2)/this.scale,this.center[1]-(y-this.canvas.clientHeight/2)/this.scale];}
-  zoom(factor,anchor=[this.canvas.clientWidth/2,this.canvas.clientHeight/2]){const before=this.unproject(...anchor);this.scale=Math.max(.0004,Math.min(3,this.scale*factor));const after=this.unproject(...anchor);this.center=[this.center[0]+before[0]-after[0],this.center[1]+before[1]-after[1]];this.changed();}
+  zoom(factor,anchor=[this.canvas.clientWidth/2,this.canvas.clientHeight/2]){const before=this.unproject(...anchor);const min=RegionMap.fit(this.map?.data.bounds,this.canvas.clientWidth,this.canvas.clientHeight,14)?.scale||.0004;this.scale=Math.max(min,Math.min(3,this.scale*factor));const after=this.unproject(...anchor);this.center=[this.center[0]+before[0]-after[0],this.center[1]+before[1]-after[1]];this.changed();}
   changed(){
     if(!this.opened)return;
+    const bnd=this.map?.data.bounds;if(bnd)this.center=[Math.max(bnd[0],Math.min(bnd[2],this.center[0])),Math.max(bnd[1],Math.min(bnd[3],this.center[1]))];
     this.draw();
     const a=this.unproject(0,this.canvas.clientHeight),b=this.unproject(this.canvas.clientWidth,0);
     this.viewport.update(this.snapshot()?.id,[...a,...b],this.scale);
@@ -58,11 +59,12 @@ class GPS {
     const q=query.trim().toLowerCase(),places=[...(this.map?.towns||[]),...(this.map?.centers||[])].filter(p=>p.name.toLowerCase().includes(q)).map(p=>({name:p.label||p.name,point:p.label_at})).slice(0,10);
     let roads=[];try{roads=await this.api('search',{q:query});}catch{}
     if(request!==this.searchRequest)return;
-    const seen=new Set();for(const result of [...places,...roads]){if(seen.has(result.name))continue;seen.add(result.name);const b=document.createElement('button');b.textContent=result.name;b.onclick=()=>{this.center=[...result.point];this.scale=.10;this.changed();this.navigate(result.point,result.name);};this.results.append(b);}
+    const seen=new Set();for(const result of [...places,...roads]){if(seen.has(result.name)||this.map&&!this.map.contains(...result.point))continue;seen.add(result.name);const b=document.createElement('button');b.textContent=result.name;b.onclick=()=>{this.center=[...result.point];this.scale=.10;this.changed();this.navigate(result.point,result.name);};this.results.append(b);}
     if(!seen.size)this.results.textContent='No matching destinations.';
   }
   async navigate(point,name='',reroute=false){
     const p=this.position();if(!p){this.status.textContent='Wait for the player to spawn.';return;}
+    if(this.map&&!this.map.contains(...point)){this.status.textContent='Outside the ROC Bottom story region.';return;}
     const request=++this.request;if(!reroute){this.target=null;this.route=null;this.hud.hidden=true;this.status.textContent='Calculating road route…';}
     try{const route=await this.api('route',{start:JSON.stringify([p.x,p.y]),end:JSON.stringify(point)});if(request!==this.request)return;this.target=route.destination;this.route=route;this.name=name||route.destination_name;this.lastReroute=performance.now();this.progress=0;this.guide();this.draw();}
     catch(e){if(request===this.request){if(!reroute){this.target=null;this.route=null;this.hud.hidden=true;}this.status.textContent=e.message;this.draw();}}
@@ -84,7 +86,7 @@ class GPS {
     }
     if(full)RegionMap.chrome(ctx,w,h,scale);
   }
-  draw(){if(!this.opened)return;const w=this.canvas.clientWidth,h=this.canvas.clientHeight;if(!w||!h)return;const d=Math.min(devicePixelRatio||1,2);this.canvas.width=w*d;this.canvas.height=h*d;this.ctx.setTransform(d,0,0,d,0,0);this.drawMap(this.ctx,w,h,this.center,this.scale,this.viewport.roads,true);}
+  draw(){if(!this.opened)return;const source=this.box.querySelector('.gps-source');if(source&&this.viewport.key)source.textContent=this.viewport.referenceRoads?'Regional reference roads (Census TIGER 2026). GPS routes only through developed streets. Drag to pan · Scroll to zoom':'Road coverage temporarily limited to developed streets. Drag to pan · Scroll to zoom';const w=this.canvas.clientWidth,h=this.canvas.clientHeight;if(!w||!h)return;const d=Math.min(devicePixelRatio||1,2);this.canvas.width=w*d;this.canvas.height=h*d;this.ctx.setTransform(d,0,0,d,0,0);this.drawMap(this.ctx,w,h,this.center,this.scale,this.viewport.roads,true);}
   guide(){
     const p=this.position(),route=this.route;if(!p||!route)return;
     const points=route.points;
@@ -96,7 +98,7 @@ class GPS {
     for(let i=idx+1;i<points.length-1;i++){const a=points[i-1],b=points[i],c=points[i+1],angle=Math.atan2(c[1]-b[1],c[0]-b[0])-Math.atan2(b[1]-a[1],b[0]-a[0]);const bend=Math.atan2(Math.sin(angle),Math.cos(angle));if(Math.abs(bend)>.60){const meters=Math.round(Math.hypot(b[0]-p.x,b[1]-p.y));turn=' · '+(bend>0?'Left':'Right')+' in '+meters+' m';break;}}
     const text=arrival?'Destination reached':this.name+' · '+(left>=1000?(left/1000).toFixed(1)+' km':Math.round(left)+' m')+' remaining · ~'+Math.max(1,Math.ceil(left/(p.driving?13.4:2.1)/60))+' min'+turn;
     this.status.textContent=text;this.hud.querySelector('div').textContent=text;this.hud.hidden=false;this.mini.hidden=!this.showMini;
-    if(this.showMini)this.drawMap(this.mini.getContext('2d'),210,170,[p.x,p.y],.25,this.viewport.roads,false);
+    if(this.showMini){this.miniViewport.update(this.snapshot()?.id,[p.x-420,p.y-340,p.x+420,p.y+340],.25);this.drawMap(this.mini.getContext('2d'),210,170,[p.x,p.y],.25,this.miniViewport.key?this.miniViewport.roads:this.viewport.roads,false);}
     if(arrival){this.target=null;this.route=null;return;}
     if(best>60&&performance.now()-this.lastReroute>3500){this.lastReroute=performance.now();this.navigate(this.target,this.name,true);}
   }

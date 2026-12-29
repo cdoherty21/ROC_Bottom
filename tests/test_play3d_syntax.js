@@ -46,3 +46,20 @@ try{
    }
    console.log('3D stale chunk completion and rejection regression tests passed');
  })().catch(e=>{console.error(e);process.exitCode=1;});
+
+
+// Test the real spawn and teleport entry points without changing the running world.
+{
+ const bounds={contains:(x,y)=>x>=0&&x<=100&&y>=0&&y<=100}, messages=[];
+ const context=vm.createContext({regionMap:bounds,stream:{cache:new Map([['test',{features:[
+   {kind:'road',tags:{},points:[[-2,10],[-1,10]]},
+   {kind:'road',tags:{},points:[[10,10],[20,10]]}
+ ]}]])},spawnPoint:[10,10],colliderHit:()=>false,toast:t=>messages.push(t)});
+ const select=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
+ vm.runInContext(select('function findSpawn(', 'const hydroFx'),context);
+ vm.runInContext(select('function gotoTarget(', 'function bearing('),context);
+ assert.equal(vm.runInContext('findSpawn([-1,10]).x',context),10);
+ assert.equal(vm.runInContext('gotoTarget({x:-1,y:10})',context),false);
+ assert.match(messages[0],/Outside the ROC Bottom story region/);
+ console.log('Story-region spawn and teleport boundaries passed');
+}

@@ -29,6 +29,13 @@ export function wantedHUD({stars, heat, chaseT, seen}) {
   return {level, next: approaching ? level + 1 : 0};
 }
 
+// Displayed integer percentage is the basis of the colour bands, so a
+// rounded 75% never looks yellow and a rounded 25% never looks red.
+export function healthHUD(health) {
+  const percent = Math.min(100, Math.max(0, Math.round(Number(health) || 0)));
+  return {percent, color: percent >= 75 ? '#45c268' : percent >= 25 ? '#e8cf42' : '#e5484d'};
+}
+
 export class Wanted {
   constructor() { this.stars = 0; this.heat = 0; this.reports = []; this.lastSeen = null; this.seen = false; this.unseenT = 0; this.searchR = 0; this.bustT = 0; this.chaseT = 0; this.events = []; this.surrenderT = 0; }
   // A crime at (x, y). witnesses: [{id, x, y, sees: bool}] (sees = line of sight to the crime), police: same for officers.

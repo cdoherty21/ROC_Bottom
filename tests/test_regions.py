@@ -45,6 +45,22 @@ class RegionTests(unittest.TestCase):
         with self.assertRaisesRegex(regions.CoverageError, 'East town'):
             store.build([ROAD_W], {}, coverage=area, validate=regions.town_check(DATA))
 
+    def test_packaged_owner_region(self):
+        import json
+        from shapely.geometry import Point, shape
+        data = json.loads((Path(__file__).parents[1] / 'cloud' / 'roc_region.json').read_text())
+        self.assertEqual(data['version'], regions.VERSION)
+        self.assertEqual({t['name'] for t in data['towns']}, set(regions.TOWNS))
+        self.assertEqual({c['name'] for c in data['centers']},
+                         {'Rochester','East Rochester','Pittsford','Fairport','Webster'})
+        outline = shape({'type':'MultiPolygon', 'coordinates':data['outline']})
+        self.assertTrue(outline.is_valid)
+        self.assertTrue(850 <= data['area_km2'] <= 900)
+        for point in [(0,0),(12166,-6557),(6246,-7246),(13749,6290),(-6732,11814)]:
+            self.assertTrue(outline.covers(Point(*point)), point)
+        for point in [(-15497,15734),(-16699,4765),(-23579,-4714),(-13352,-14385),(-175,-21867),(-17000,-11500)]:
+            self.assertFalse(outline.covers(Point(*point)), point)
+
     def test_region_mode_switch(self):
         with patch.dict(os.environ, {'ROC_REGION': 'osm-monroe'}):
             self.assertIsNone(acquire.region_coverage())
