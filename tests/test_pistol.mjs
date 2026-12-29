@@ -121,18 +121,18 @@ console.log('Weapon timing, socket selection, markers, cache, late loads and fal
 const {readFileSync} = await import('node:fs');
 const {createHash} = await import('node:crypto');
 const verified = {
-  '1911':['1911','267c2dc0652798aeac335e89c739111ace0ba1090a361c1de16d7bf09ab1b472'],
-  'r870':['r870','cc6e3dee173d845a032d6e12c9261caadaf47f7c56c34d4f780f472aa663f7f9'],
-  'famas':['famas','55d2040d95e550f0debd9104d8e470ae430ecf5f1fec5334bef937ff03fb61f9'],
-  'eagle':['eagle','dd03cc48a55e4b95dabc513d494e5d1516f6b6b5a37f9ecc824850b5784f7acb'],
-  'm24':['m24','a780e291a22babe8c3472ae9fd0c0f4b98f22382e25c7da3f5507a5761dffc5b'],
-  'ak':['ak','5cdb78109f81e2f31cd657bbd133c2c63c3bc0d55a4e7ba4264f09456452a5d7'],
-  'm82':['m82','095e918bd89823b1ca726eac0016d7c9daee15cc6f71010ab251fb0365819f02'],
-  'uzi':['uzi','c71d4c083e296cd8cbbbebb70d7016d399cd551af5aa293617443df765b54c40'],
-  'mp5':['mp5','69df22d1aa8603d66366d20c46755cca2a19e1cabe8c1db1b72edb491ae48699'],
-  g17:['pistol','4622ab2909aa0f4e88b74a13f52f9e28183a6ff5fca5896fc7e98d44008f2148'],
-  m4:['rifle','a6b90047927c65d0026bb19b5d4625b5ed3270e4ea5e39619cc50f0770aa6259'],
-  m590:['shotgun','128a0075192f82582e2e2acc363108cabcb32335086f16b1fa2f5e1186b2ff43'],
+  '1911':['1911','b3d827c7958b660f8909b7a0b0a357bc799696f96dbbe7ea553ee39f99ea4b05'],
+  'r870':['r870','378ab7a0a84d19c1b008339fe0d9dfdc640bd2c256fd0e16ffb47238d49b39a1'],
+  'famas':['famas','b3c466da8084f4a4bfe1bcdc08b85d16a91dfcc8909dcc48d24002390ba5e64e'],
+  'eagle':['eagle','63af2ff9d8543b3a4024982185bf0fc4fb14afe0d1238a8b9f710178374d4b86'],
+  'm24':['m24','578d3bc61c42d156aa41adf222c11ea2e227e5f3be4b1f4428721008282cd030'],
+  'ak':['ak','1faac2c7ac8a421127b3a9b7eb71e9ea934a32c10d4b1ce07d6695a59c22328c'],
+  'm82':['m82','82a73606eba6d4aceee5e35f5e89772a8d04e8ae170630db5bac407e5d0789fc'],
+  'uzi':['uzi','91efbeb63e7d52a5d007f3f645087c881590f4ca962fd1da01c7355852f3bdbd'],
+  'mp5':['mp5','f41411df6fba3f2ff5c7d6ec3470022ff9a90f4951547bca849bebd5c662f687'],
+  g17:['pistol','ac5316f5d96fbefd4d3589dcbec8ca4e380e14ecd975de592f3149b9a0442bef'],
+  m4:['rifle','ab0d04fc3d9dc9da8eb6cf67f8d746084624a6724e1d22c9c1da6532f1be9d55'],
+  m590:['shotgun','9caec58e4f6e057cafcdfca12a6c3545c960d6a2f49b09692ec9835d0b7b158b'],
 };
 for (const [id,[file,sha]] of Object.entries(verified)) {
   const bytes = readFileSync(new URL('../models/weapons/'+file+'.glb',import.meta.url));
@@ -141,7 +141,12 @@ for (const [id,[file,sha]] of Object.entries(verified)) {
   assert.equal(bytes.readUInt32LE(4),2,'GLB version');
   assert.equal(bytes.readUInt32LE(8),bytes.length,'GLB byte length');
   const json = JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)).toString());
-  assert.ok(json.meshes.length);
+  assert.ok(json.meshes.length && json.images.length);
+  for (const mesh of json.meshes) for (const primitive of mesh.primitives) {
+    for (const attr of ['NORMAL','TEXCOORD_0','COLOR_0']) {
+      assert.ok(Number.isInteger(primitive.attributes[attr]), file+' missing '+attr);
+    }
+  }
   assert.ok(json.buffers.every(b=>!b.uri) && (json.images||[]).every(i=>!i.uri),'fully embedded binary assets');
   const config = WEAPON_MODELS[id];
   assert.equal(config.file,file);

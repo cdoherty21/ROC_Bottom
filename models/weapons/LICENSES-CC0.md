@@ -8,12 +8,12 @@ Initial three retrieved 2026-12-29 from three individual Quaternius entries on P
 | rifle.glb | https://poly.pizza/m/Bgvuu4CUMV | https://static.poly.pizza/9a0e478c-de82-4773-9b70-a0219bb0057c.glb | 133980 | 1930 | a6b90047927c65d0026bb19b5d4625b5ed3270e4ea5e39619cc50f0770aa6259 |
 | shotgun.glb | https://poly.pizza/m/ZmPTnh7njL | https://static.poly.pizza/f71d6771-f512-4374-bd23-ba00b564db68.glb | 55352 | 978 | 128a0075192f82582e2e2acc363108cabcb32335086f16b1fa2f5e1186b2ff43 |
 
-Initial three total 243,108 bytes; 3,876 triangles. Original assets unchanged. Source previews visually checked for modern stylized appearance. These are not photorealistic assets.
+Initial three total 243,108 bytes; 3,876 triangles. Sizes and hashes above refer to the source files. Source previews visually checked for modern stylized appearance. These are not photorealistic assets.
 
 
 ## Additional Quaternius imports
 
-Poly Pizza lists each original below as Public Domain (CC0 1.0). Files are unmodified. Slot names describe gameplay. Silhouettes are approximate, especially the compact SMGs, bullpup and scoped rifles. Hashes are pinned in tests/test_pistol.mjs.
+Poly Pizza lists each original below as Public Domain (CC0 1.0). Downloads link to the unmodified originals. Slot names describe gameplay. Silhouettes are approximate, especially the compact SMGs, bullpup and scoped rifles. Hashes are pinned in tests/test_pistol.mjs.
 
 | Slot | Original | Download |
 | --- | --- | --- |
@@ -26,3 +26,11 @@ Poly Pizza lists each original below as Public Domain (CC0 1.0). Files are unmod
 | famas | [Bullpup](https://poly.pizza/m/iKAlIbHUFD) | [GLB](https://static.poly.pizza/44e99086-b803-4f8f-b1e4-302068cff16a.glb) |
 | r870 | [Shotgun](https://poly.pizza/m/DcNE0HVdW8) | [GLB](https://static.poly.pizza/032e6589-3188-41bc-b92b-e25528344275.glb) |
 | 1911 | [Pistol](https://poly.pizza/m/Jyn9qex4ba) | [GLB](https://static.poly.pizza/3b53f0fe-f86e-451c-816d-6ab9bd265cdc.glb) |
+
+## ROC Bottom material pass
+
+The shipped GLBs are CC0 adaptations with beveled edges, weighted normals, baked contact shading, grain textures and revised material finishes. The test hashes refer to the shipped files. To reproduce, use the twelve source GLBs from commit 225d25b in a separate directory, keeping their filenames. Run from the project root in Blender 4.3.2.
+
+```sh
+blender -b --python-exit-code 1 -P tools/finish_weapons.py -- /path/to/originals models/weapons
+```
