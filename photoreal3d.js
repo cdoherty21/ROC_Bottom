@@ -84,7 +84,8 @@ const WALL = `
 const BOUNCE = `
 #include <aomap_fragment>
 { float sunny = smoothstep(.0, .5, dot(reflectedLight.directDiffuse, vec3(.33)) / max(.02, dot(diffuseColor.rgb, vec3(.33))));
-  reflectedLight.indirectDiffuse *= 1. + prBounce * (1. - prNight) * mix(1., .25, sunny) * vec3(1.0, .93, .82); }`; // sunlit pavement and the buildings opposite light the shaded side; the game's sky probe does not know about them
+  reflectedLight.indirectDiffuse *= 1. + prBounce * (1. - prNight) * mix(1., .25, sunny) * vec3(1.0, .93, .82);
+  if (prKind.x < .01) reflectedLight.indirectDiffuse += diffuseColor.rgb * prNight * vec3(.012, .30, .27); }`; // roughness 0 = painted metal that is floodlit teal after dark (The Metropolitan); // sunlit pavement and the buildings opposite light the shaded side; the game's sky probe does not know about them
 const SHADE = `
 { float open = texture2D(aoMap, vAoMapUv).r; reflectedLight.directDiffuse *= smoothstep(.12, .50, open); reflectedLight.directSpecular *= smoothstep(.12, .50, open); }`; // Low has no sun shadows: deep corners still go dark
 function wallMaterial(name, ao) {
@@ -94,7 +95,7 @@ function wallMaterial(name, ao) {
   m.onBeforeCompile = p => {
     p.uniforms.prMacro = {value: shared.macro}; p.uniforms.prDetail = {value: shared.detail}; p.uniforms.prTile = {value: new THREE.Vector2(...TILE[name])}; p.uniforms.prBounce = {value: 2.3}; p.uniforms.prNight = night; p.uniforms.prBias = {value: low ? -.5 : -.75};
     p.vertexShader = WALL_V+p.vertexShader.replace('#include <begin_vertex>', WALL_V2+(flaked ? '\nvNormalMapUv *= 2.;' : ''));
-    p.fragmentShader = WALL_PARS+p.fragmentShader.replace('#include <map_fragment>', WALL).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(prKind.x - prGrain.r * .3 * prClose, .05, 1.);').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = prKind.z;')
+    p.fragmentShader = WALL_PARS+p.fragmentShader.replace('#include <map_fragment>', WALL).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp((prKind.x < .01 ? .5 : prKind.x) - prGrain.r * .3 * prClose, .05, 1.);').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = prKind.z;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n#ifdef USE_NORMALMAP_TANGENTSPACE\nnormal = normalize(normal + tbn * vec3(prGrain.gb * .95 * prClose, 0.));\n#endif').replace('#include <aomap_fragment>', BOUNCE+(low ? SHADE : '')); };
   m.customProgramCacheKey = () => 'roc-photoreal-5'+low+flaked; return m;
 }

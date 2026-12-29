@@ -26,7 +26,9 @@ Done December 29: 35 State (First National Bank, 1924) and the 47-55 State row; 
 
 Done December 29: Gateway Apartments (the black glass came off in June 2026, so it is modelled as the finished 2027 design) and the blue Atrium Building. East Main is hand-made from St. Paul to Clinton on the north side.
 
-Next: The Metropolitan, Blue Cross Arena, Rundel Library. Still open: speed on the owner's own phone, Mizaj Cafe's real sign, which Sibley bay each bank uses.
+Done December 29: The Metropolitan, with its teal night light. The kit and crown versions (fallback only) wrongly flare at the top.
+
+Next: Blue Cross Arena, Rundel Library. Still open: speed on the owner's own phone, Mizaj Cafe's real sign, which Sibley bay each bank uses.
 
 The rest of this file is about the older local game.
 

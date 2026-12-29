@@ -77,13 +77,18 @@
    "map_names": [
     "the metropolitan"
    ],
-   "model": "kit",
+   "model": "photographic model (photoreal/metropolitan)",
    "published_height_m": 119.5,
-   "current_status": "Standing; formerly Chase Tower.",
+   "current_status": "Offices and apartments; Bar Bantam in the lobby.",
    "sources": [
-    "https://www.skyscrapercenter.com/city/rochester/buildings"
+    "https://www.skyscrapercenter.com/city/rochester/buildings",
+    "https://en.wikipedia.org/wiki/The_Metropolitan_(Rochester,_New_York)",
+    "https://themetropolitanroc.com/the-building/",
+    "https://www.gallinadev.com/property/the-metropolitan/",
+    "https://www.iloveny.com/listing/bar-bantam/130839/",
+    "https://www.apartmentfinder.com/New-York/Rochester-Apartments/The-Metropolitan-Apartments-cdskweg"
    ],
-   "next_step": "Owner review of kit zone 1.",
+   "next_step": "Owner review by day and by night.",
    "owner_reviewed": false
   },
   {
