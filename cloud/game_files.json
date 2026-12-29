@@ -57,6 +57,7 @@
   "/relief_core.mjs": "relief_core.mjs",
   "/review_controls.mjs": "review_controls.mjs",
   "/review_location.mjs": "review_location.mjs",
+  "/road_grade_core.mjs": "road_grade_core.mjs",
   "/roc_hdr.js": "roc_hdr.js",
   "/sfx.js": "sfx.js",
   "/shafts.js": "shafts.js",

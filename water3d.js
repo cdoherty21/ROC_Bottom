@@ -5,6 +5,7 @@
 // a low rumble near the falls. Physics: swimming with buoyancy, drag and river current
 // (strong enough on falling water to carry you over High Falls), walkable bridge decks with
 // railings. Bridge looks keyed in world_water.BRIDGE_LOOKS are approximations from photos.
+import {spanProjection, reachableDeck, bridgeNormal} from '/road_grade_core.mjs';
 import * as THREE from '/vendor/three.module.min.js';
 import {FX} from '/facade_fx.js';
 
@@ -242,26 +243,43 @@ export function buildBridges(hydro, chunkBox, deckMaterials) {
   const group = new THREE.Group(); group.name = 'bridges';
   const [cx0, cy0, cx1, cy1] = chunkBox, owns = (x, y) => x >= cx0 && x < cx1 && y >= cy0 && y < cy1;
   for (const b of hydro?.bridges || []) {
-    const look = b.look || {}, w = b.width, half = w / 2, path = b.kind === 'path';
+    const look = b.look || {}, w = b.width, half = w / 2, path = b.kind === 'path', skyway=b.kind==='skyway';
     const steel = mat(look.steel || (b.kind === 'rail' ? '#5b5047' : '#8d8a83'), .55, look.steel ? .45 : 0);
     const railMat = mat(look.rail || (path ? '#2d3033' : '#a19d95'), .5, look.rail ? .5 : 0);
-    const deckTop = double(path ? deckMaterials.walk : b.kind === 'rail' ? mat('#4d4842', .95) : deckMaterials.road);
+    const deckTop = double(skyway ? mat('#8f8d83',.76) : path ? deckMaterials.walk : b.kind === 'rail' ? mat('#4d4842', .95) : deckMaterials.road);
     const slab = mat(look.deck || '#9d988e', .85);
     // One profile per bridge: the one collision uses (registerBridges), so every chunk draws the same deck.
-    const pts = densify(spans.get(b.id)?.pts || b.points, 3), top = [], sides = [], lines = [];
+    const pts = densify(spans.get(b.id)?.pts || b.points, 3), top = [], sides = [], lines = [], windows=[], metal=[], roof=[];
     const posts = new Members(), rails = new Members(), truss = new Members(), bents = new Members();
-    const thick = path ? .45 : .9;
+    const thick = path || skyway ? .45 : .9;
     for (let i = 1; i < pts.length; i++) {
       const [ax, ay, az] = pts[i - 1], [bx, by, bz] = pts[i];
       if (!owns((ax + bx) / 2, (ay + by) / 2)) continue;
       const L = Math.hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / L, ny = (bx - ax) / L;
-      const c = (x, y, z, sgn, dz = 0) => V(x + nx * half * sgn, y + ny * half * sgn, z + dz);
+      const na=bridgeNormal(pts,i-1),nb=bridgeNormal(pts,i);
+      const edge=(p,n,off,dz=0)=>V(p[0]+n[0]*off,p[1]+n[1]*off,p[2]+dz);
+      const c = (x,y,z,sgn,dz=0)=>edge([x,y,z],x===ax&&y===ay?na:nb,half*sgn,dz);
       top.push([c(ax, ay, az, 1), c(ax, ay, az, -1), c(bx, by, bz, -1), c(bx, by, bz, 1)]);
+      if(skyway){
+        // Real mapped building-to-building pedestrian corridor. Its exact glazing/height
+        // is a representative authored enclosure rather than a street or open footbridge.
+        const H=3.2, w0=half-.06;
+        roof.push([edge(pts[i-1],na,half,H),edge(pts[i-1],na,-half,H),edge(pts[i],nb,-half,H),edge(pts[i],nb,half,H)]);
+        for(const sign of [-1,1]){
+          const A=h=>edge(pts[i-1],na,w0*sign,h), B=h=>edge(pts[i],nb,w0*sign,h);
+          metal.push([A(0),B(0),B(.65),A(.65)],[A(2.85),B(2.85),B(H),A(H)]);
+          windows.push([A(.65),B(.65),B(2.85),A(2.85)]);
+          posts.add(A(.60),A(2.90),.11,.11);
+          rails.add(A(1.72),B(1.72),.055,.055);
+          if(i===pts.length-1)posts.add(B(.60),B(2.90),.11,.11);
+        }
+        continue; // no road paint, barriers or faux street-light fixtures inside an enclosed skyway
+      }
+
       if (b.kind === 'road' && w > 6) { // painted edge lines, 0.12 m wide, 0.4 m in from each parapet
         for (const sgn of [1, -1]) {
           const lift = .025;
-          lines.push([[ax + nx * (half - .4) * sgn, az + lift, -(ay + ny * (half - .4) * sgn)], [ax + nx * (half - .52) * sgn, az + lift, -(ay + ny * (half - .52) * sgn)],
-                      [bx + nx * (half - .52) * sgn, bz + lift, -(by + ny * (half - .52) * sgn)], [bx + nx * (half - .4) * sgn, bz + lift, -(by + ny * (half - .4) * sgn)]]);
+          lines.push([edge(pts[i-1],na,(half-.4)*sgn,lift),edge(pts[i-1],na,(half-.52)*sgn,lift),edge(pts[i],nb,(half-.52)*sgn,lift),edge(pts[i],nb,(half-.4)*sgn,lift)]);
         }
       }
       for (const sgn of [1, -1]) {
@@ -329,9 +347,14 @@ export function buildBridges(hydro, chunkBox, deckMaterials) {
       return m;
     };
     quads(lines, LINE_PAINT, false);
+    if(skyway){
+      const panel=mat(look.variant==='sibley'?'#b7aea0':'#b8c1c3',.56,.25);
+      const glazing=mat('#536e79',.26,.32);
+      quads(windows,glazing,false);quads(metal,panel,false);quads(roof,panel,false);
+    }
     quads(top, deckTop, false); quads(top.map(([a, b, c, d]) => [a, b, c, d].map(q => [q[0], q[1] - thick, q[2]])), slab, true);
     const sm = quads(sides, slab, false); if (sm) sm.material = slab;
-    for (const [mem, m] of [[posts, railMat], [rails, path || look.rail ? railMat : slab], [truss, steel], [bents, b.style === 'beam' ? slab : steel]]) { const x = mem.mesh(m); if (x) group.add(x); }
+    for (const [mem, m] of [[posts, skyway ? mat('#6d7476',.42,.4) : railMat], [rails, skyway||path||look.rail ? railMat : slab], [truss, steel], [bents, b.style === 'beam' ? slab : steel]]) { const x = mem.mesh(m); if (x) group.add(x); }
   }
   return group.children.length ? group : null;
 }
@@ -367,28 +390,15 @@ export function nearDeck(x, y, margin = 2) {
   return top;
 }
 // Highest bridge deck under (x, y) reachable from height z (walking onto it, not from far below).
-const spans = new Map(); // bridge id -> {half, pts}
-export function registerBridges(hydro) { for (const b of hydro?.bridges || []) if (!spans.has(b.id)) spans.set(b.id, {half: b.width / 2, pts: b.points, rail: b.kind === 'path' || !!b.look?.rail}); }
-function onSpan(sp, x, y) {
-  let best = null;
-  for (let i = 1; i < sp.pts.length; i++) {
-    const [ax, ay, az] = sp.pts[i - 1], [bx, by, bz] = sp.pts[i], dx = bx - ax, dy = by - ay, LL = dx * dx + dy * dy || 1;
-    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / LL)), d = Math.hypot(x - ax - dx * t, y - ay - dy * t);
-    if (!best || d < best.d) best = {d, z: az + (bz - az) * t, end: (i === 1 && t === 0) || (i === sp.pts.length - 1 && t === 1)};
-  }
-  return best;
-}
-export function deckAt(x, y, z) {
-  let top = null;
-  for (const sp of spans.values()) {
-    const s = onSpan(sp, x, y);
-    if (s && s.d <= sp.half && z > s.z - 2.2 && (top === null || s.z > top)) top = s.z;
-  }
-  return top;
-}
+const spans = new Map(); // stable physical bridge records, geometry and collision share one profile
+export function registerBridges(hydro) { for (const b of hydro?.bridges || []) if (!spans.has(b.id)) spans.set(b.id, {half:b.width/2,pts:b.points,kind:b.kind,ids:b.id.split('+'),rail:b.kind==='path'||!!b.look?.rail}); }
+const onSpan=spanProjection;
+export function deckAt(x,y,z){return reachableDeck(spans.values(),x,y,z,['road','path']);}
+export function roadDeckAt(x,y,z,sourceId=null){return reachableDeck(spans.values(),x,y,z,['road'],sourceId);}
 // Railings: a walker on a deck cannot step off its sides (a jump of ~1 m can clear them).
 export function railBlocks(x, y, nx, ny, z) {
   for (const sp of spans.values()) {
+    if(!['road','path'].includes(sp.kind))continue;
     const a = onSpan(sp, x, y); if (!a || a.d > sp.half || Math.abs(z - a.z) > 1.0) continue;
     const b = onSpan(sp, nx, ny);
     if (b && !b.end && b.d > sp.half - .3 && b.d > a.d) return true;

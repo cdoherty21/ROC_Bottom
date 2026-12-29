@@ -21,6 +21,7 @@ import {crispWall, applyFacadeFx, disableFacadeFx, FX} from '/facade_fx.js';
 import {SharedWorld} from '/shared3d.js';
 import * as Water from '/water3d.js';
 import {createOpenWorld} from '/open_world.js';
+import {conformTerrainTriangle} from '/road_grade_core.mjs';
 import {createShell, worldFrameMode} from '/game_shell.js';
 import {GameClock, skyAt, density, START_HOUR, SAVE_KEY, readSave} from '/world_sim.js';
 import {Weather, SNOW, NIGHT, WET, SIGHT} from '/weather.js';
@@ -1216,7 +1217,14 @@ function buildChunk(id, features, d, streets) {
         }
         if((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])<0) [b,c]=[c,b];
         const xyz=pt=>V(...pt,meshHeight(...pt)+(surface.lift??lift[surface.kind])), uv=pt=>paved?flagUV(pt[0],pt[1],turn):pt.map(v=>v/4);
-        builders[surface.kind]?.tri(xyz(a),xyz(b),xyz(c),up,uv(a),uv(b),uv(c));
+        // On steep terrain, intersect the pavement with the very same diagonal
+        // terrain mesh; otherwise thin road triangles cut into the grassy bank.
+        let pieces=[[a,b,c]];
+        if(terrain&&['road','sidewalk','parking','white','yellow','bike','crosswalk'].includes(surface.kind)){
+          const heights=[a,b,c].map(pt=>meshHeight(...pt)),grid=terrain.grid*QUALITY.terrainStep;
+          if(Math.max(...heights)-Math.min(...heights)>.32)pieces=conformTerrainTriangle([a,b,c],x0,y0,grid);
+        }
+        for(const [p,q,r] of pieces)builders[surface.kind]?.tri(xyz(p),xyz(q),xyz(r),up,uv(p),uv(q),uv(r));
       };
       for(const tri of triangles) draw(...tri.map(i=>pts[i]));
     }
@@ -1275,7 +1283,7 @@ function buildChunk(id, features, d, streets) {
   } else for (const f of features) {
     if(f.kind!=='road') continue;
     const tags=f.tags||{}, hw=tags.highway;
-    if(tags.bridge==='yes'||tags.tunnel==='yes'||['steps','construction','proposed'].includes(hw)) continue;
+    if((tags.bridge&&tags.bridge!=='no')||(tags.tunnel&&tags.tunnel!=='no')||tags.indoor==='yes'||(Number(tags.layer)<0)||(['footway','cycleway','path','pedestrian'].includes(hw)&&Number(tags.layer)>0)||['steps','construction','proposed'].includes(hw)) continue;
     const path=['footway','path','cycleway','pedestrian'].includes(hw);
     const major=['motorway','trunk','primary','secondary','tertiary'].includes(hw);
     const taggedWidth=Number(tags.width), lanes=Number(tags.lanes);
@@ -1313,7 +1321,7 @@ function buildChunk(id, features, d, streets) {
   if (seenLamps.length) { lamps.length = 0; for (const f of seenLamps) lamps.push([f.x, f.y]); }
   // Orientation: the nearest mapped carriageway within 25 m. Rochester street kit props (props3d isKit) face
   // traffic with their +Z (Blender -Y); benches, bins and racks turn to face the walk, as in tools/roc_street.
-  const carriageways = features.filter(f => f.kind === 'road' && !['footway', 'path', 'cycleway', 'pedestrian', 'steps', 'service'].includes(f.tags?.highway));
+  const carriageways = features.filter(f => f.kind === 'road' && !['footway', 'path', 'cycleway', 'pedestrian', 'steps', 'service'].includes(f.tags?.highway) && !(f.tags?.bridge&&f.tags.bridge!=='no')&&!(f.tags?.tunnel&&f.tags.tunnel!=='no')&&!(Number(f.tags?.layer)<0));
   const faceStreet = (x, y) => {
     let best = 625, nx = 0, ny = 0;
     for (const f of carriageways) for (let i = 1; i < f.points.length; i++) {
@@ -2179,14 +2187,10 @@ addEventListener('mouseup', e => { if (e.button === 2) cam.aimHeld = false; });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 const input = ROCControls ? new ROCControls.Input(window.localStorage) : null;
 
-function walkGroundAt(x,y,z=Infinity){
-  if(x>-855&&x<-716&&y>505&&y<615){
-    const floor=sibleyHall.height(x,y,z);
-    if(floor!==null)return floor;
-  }
-  const deck=Water.deckAt(x,y,z);
-  const h=deck===null?groundAt(x,y):Math.max(groundAt(x,y),deck);
-  if(deck!==null&&deck>groundAt(x,y)+.5)return deck;
+// Ground surfaces and elevated road/footbridge decks are separate. Default
+// street props and pedestrians stay on the ground unless a height is supplied.
+function groundSurfaceAt(x,y){
+  const h=groundAt(x,y);
   if(!stream||!world)return h;
   const size=world.size,cx=Math.floor(x/size),cy=Math.floor(y/size);
   const local=[x-cx*size,y-cy*size];
@@ -2201,6 +2205,20 @@ function walkGroundAt(x,y,z=Infinity){
   }
   if(hole&&lift===0) lift=.25;
   return h+lift;
+}
+function walkGroundAt(x,y,z){
+  const ground=groundSurfaceAt(x,y), ref=Number.isFinite(z)?z:(Water.waterAt(x,y)?Infinity:ground+.65);
+  if(x>-855&&x<-716&&y>505&&y<615){
+    const floor=sibleyHall.height(x,y,Number.isFinite(z)?z:ground+.65);
+    if(floor!==null)return floor;
+  }
+  const deck=Water.deckAt(x,y,ref);
+  return deck===null?ground:Math.max(ground,deck);
+}
+// Cars never snap onto a pedestrian skyway, railway or elevated sidewalk.
+function vehicleGroundAt(x,y,z){
+  const ground=groundSurfaceAt(x,y), deck=Water.roadDeckAt(x,y,Number.isFinite(z)?z:ground+.6);
+  return deck===null?ground:Math.max(ground,deck);
 }
 
 let WEATHER = null, RADIO = null, LIFE = null, SHELL = null;
@@ -2367,7 +2385,7 @@ function findSpawn(target = spawnPoint) {
   const [tx, ty] = target;
   let best = null;
   for (const c of stream.cache.values()) for (const f of c.features) {
-    if (f.kind !== 'road' || ['motorway', 'trunk', 'motorway_link'].includes(f.tags?.highway)) continue;
+    if (f.kind !== 'road' || ['motorway', 'trunk', 'motorway_link'].includes(f.tags?.highway)||(f.tags?.bridge&&f.tags.bridge!=='no')||(f.tags?.tunnel&&f.tags.tunnel!=='no')||Number(f.tags?.layer)||f.tags?.indoor==='yes') continue;
     for (const [x, y] of f.points) { const d = Math.hypot(x - tx, y - ty); if ((!best || d < best.d) && !colliderHit(x, y, 0)) best = {x, y, d, name: f.name}; }
   }
   return best;
@@ -2387,8 +2405,8 @@ function respawn(home = true) {
   const s = findSpawn(target); if (!s) return false;
   me.x = s.x; me.y = s.y; me.z = walkGroundAt(s.x, s.y) + 0.5; me.vz = 0; me.ready = true;
   if (!home && SAVE) {
-    const {x,y,sibleyZ,heading}=SAVE.player;
-    const floor=(Number.isFinite(sibleyZ)?sibleyHall.height(x,y,sibleyZ):null)??walkGroundAt(x,y);
+    const {x,y,z,sibleyZ,heading}=SAVE.player;
+    const floor=(Number.isFinite(sibleyZ)?sibleyHall.height(x,y,sibleyZ):null)??(SAVE.driving?vehicleGroundAt(x,y,Number.isFinite(z)?z+.6:undefined):walkGroundAt(x,y,Number.isFinite(z)?z+.6:undefined));
     if (!colliderHit(x,y,floor+.5)) Object.assign(me,{x,y,z:floor+.3,heading:heading||0});
   }
   if (!home && SAVE) OW?.restore?.(SAVE);
@@ -2664,7 +2682,7 @@ async function start() {
   // Open-world layer: optional; the walking game runs without it if its data cannot load.
   try {
     const data = gameplayData;
-    if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, me, cam, keys, input, colliderHit, walkGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
+    if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, me, cam, keys, input, colliderHit, walkGroundAt, vehicleGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
       stream: () => stream, data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, busy: () => inspector.open, anim: () => heroAnim, respawn, respawnAt, knock: (fx, fy, s) => knockDown(me, fx, fy, s),
       world: () => ({hour: CLOCK?.hour ?? 19, rain: WEATHER?.kind === 'rain', night: NIGHT.value, density: density(CLOCK?.hour ?? 19)})});
   } catch (e) { console.warn('Open-world layer unavailable', e); }
@@ -3129,7 +3147,7 @@ function gotoTarget(r = sharedTarget) {
   if (!r || !stream) return false;
   let best = null;
   for (const c of stream.cache.values()) for (const f of c.features) {
-    if (f.kind !== 'road' || ['motorway', 'trunk', 'motorway_link'].includes(f.tags?.highway)) continue;
+    if (f.kind !== 'road' || ['motorway', 'trunk', 'motorway_link'].includes(f.tags?.highway)||(f.tags?.bridge&&f.tags.bridge!=='no')||(f.tags?.tunnel&&f.tags.tunnel!=='no')||Number(f.tags?.layer)||f.tags?.indoor==='yes') continue;
     for (const [x, y] of f.points) { const d = Math.hypot(x - r.x, y - r.y); if ((!best || d < best.d) && !colliderHit(x, y, 0)) best = {x, y, d}; }
   }
   const spots = [];
@@ -3214,6 +3232,6 @@ function setView(v) {
   if (v?.hero) { [me.x, me.y] = v.hero; me.z = groundAt(me.x, me.y); hero.root.visible = true; } // pictures with the player in them
 }
 let lowCeiling = 9;
-window.roc3d = {buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; return {ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
+window.roc3d = {buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, vehicleGroundAt, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; return {ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
 start().catch(e => { $('loading').innerHTML = '<h2>3D view failed to start</h2><p>' + String(e.message || e) + '</p>'; console.error(e); });
 

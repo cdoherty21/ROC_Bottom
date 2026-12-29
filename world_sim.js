@@ -63,8 +63,8 @@ export function greeting(p, {rain = false, seed = 0} = {}) {
 // --- Save game: where the player is and what they drive; missions, Ringo and cash keep their own keys.
 export const SAVE_KEY = 'roc.save.v1';
 export function makeSave({me, car, driving, clock, health}) {
-  return {v: 1, at: Date.now(), player: {x: +me.x.toFixed(2), y: +me.y.toFixed(2), heading: +me.heading.toFixed(3)}, driving: !!driving,
-    car: car?.placed ? {x: +car.x.toFixed(2), y: +car.y.toFixed(2), heading: +car.heading.toFixed(3), kind: car.kind, color: car.color ?? null, variant: car.variant ?? 0, health: Math.round(car.health)} : null,
+  return {v: 1, at: Date.now(), player: {x: +me.x.toFixed(2), y: +me.y.toFixed(2), heading: +me.heading.toFixed(3), ...(Number.isFinite(me.z)?{z:+me.z.toFixed(2)}:{})}, driving: !!driving,
+    car: car?.placed ? {x: +car.x.toFixed(2), y: +car.y.toFixed(2), heading: +car.heading.toFixed(3), kind: car.kind, ...(Number.isFinite(car.z)?{z:+car.z.toFixed(2)}:{}), color: car.color ?? null, variant: car.variant ?? 0, health: Math.round(car.health)} : null,
     hour: clock ? +clock.hour.toFixed(3) : null, day: clock?.day ?? 0, health: Math.round(health ?? 100)};
 }
 // A save is used only when it is well formed and inside the planning area (maxFrom metres from the spawn).
@@ -73,6 +73,7 @@ export function readSave(text, spawn, maxFrom = 80000) {
   if (!s || s.v !== 1 || !s.player || !Number.isFinite(s.player.x) || !Number.isFinite(s.player.y)) return null;
   if (spawn && Math.hypot(s.player.x - spawn.x, s.player.y - spawn.y) > maxFrom) return null;
   if (s.car && !(Number.isFinite(s.car.x) && Number.isFinite(s.car.y))) s.car = null;
+  for(const p of [s.player,s.car])if(p&&(!Number.isFinite(p.z)||Math.abs(p.z)>500))delete p.z;
   if (s.hour != null && !(s.hour >= 0 && s.hour < 24)) s.hour = null;
   return s;
 }

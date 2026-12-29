@@ -134,7 +134,7 @@ function billboard(ad) {
 // ---------------------------------------------------------------------------
 
 export function createOpenWorld(api) {
-  const {scene, camera, me, cam, keys, input, colliderHit, walkGroundAt, groundAt, loaded, Water, hero, gps, toast} = api;
+  const {scene, camera, me, cam, keys, input, colliderHit, walkGroundAt, vehicleGroundAt=walkGroundAt, groundAt, loaded, Water, hero, gps, toast} = api;
   const anim = () => api.anim?.();
   const store = api.storage || window.localStorage, LOW = !!api.low;
   const DATA = api.data, S = DATA.spots;
@@ -159,13 +159,17 @@ export function createOpenWorld(api) {
     const roads = [], highways=[], seen = new Set();
     for (const c of chunks.values()) for (const f of c.features) {
       if(f.kind!=='road'||seen.has(f.id))continue;
-      const half=highwayHalf(f.tags||{});
-      if(half){
-        highways.push({points:f.points,half,highway:f.tags.highway,name:f.tags.name||''});
+      const t=f.tags||{},bridge=t.bridge&&t.bridge!=='no',tunnel=t.tunnel&&t.tunnel!=='no';
+      if(tunnel||t.indoor==='yes'||Number(t.layer)<0)continue;
+      seen.add(f.id);
+      const half=highwayHalf(t),drivable=DRIVABLE.has(t.highway);
+      if(half||bridge&&drivable){
+        const width=Number(t.width),lanes=Number(t.lanes),w=width>0&&width<=20?width/2:lanes>0&&lanes<=10?lanes*1.65:ROAD_HALF[t.highway]||4.5;
+        highways.push({id:f.id,points:f.points,half:half||w,bridge:!!bridge,highway:t.highway,name:t.name||''});
         continue;
       }
-      if (!DRIVABLE.has(f.tags?.highway) || f.tags?.bridge || f.tags?.tunnel || f.tags?.layer && f.tags.layer !== '0') continue;
-      seen.add(f.id); roads.push({id: f.id, points: f.points, highway: f.tags.highway, oneway: f.tags.oneway === 'yes', name: f.tags.name || ''});
+      if(!drivable||bridge||Number(t.layer)>0)continue;
+      roads.push({id:f.id,points:f.points,highway:t.highway,oneway:t.oneway==='yes',name:t.name||''});
     }
     graph = roadGraph(roads); segGrid = new Map();
     for (const r of roads.concat(highways)) for (let i = 1; i < r.points.length; i++) {
@@ -177,12 +181,16 @@ export function createOpenWorld(api) {
     }
     traffic.g = graph;
   }
-  const roadAt = (x, y) => { // nearest carriageway segment covering (x, y), or null
+  const roadAt = (x, y, z=groundAt(x,y)) => { // nearest carriageway at the vehicle's grade, not merely XY overlap
     let best = null;
     for (const [a, b, half, r] of segGrid.get(Math.floor(x / 20) + ':' + Math.floor(y / 20)) || []) {
       const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L2));
       const d = Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t);
-      if (d <= half + .6 && (!best || d < best.d)) best = {d, heading: Math.atan2(dy, dx), r};
+      if(d>half+.6)continue;
+      if(r.bridge){
+        if(Water.roadDeckAt(x,y,z+.65,r.id)===null)continue;
+      }else if(Math.abs(z-groundAt(x,y))>2.6)continue;
+      if(!best||d<best.d)best={d,heading:Math.atan2(dy,dx),r};
     }
     return best;
   };
@@ -369,10 +377,11 @@ export function createOpenWorld(api) {
       total += L;
     }
     if (dense.length < 2) return;
-    const pos = [], idx = [];
+    const pos = [], idx = [];let routeZ=driving?(car.z??me.z):me.z;
     dense.forEach(([x, y], i) => {
       const [px, py] = dense[Math.max(0, i - 1)], [nx, ny] = dense[Math.min(dense.length - 1, i + 1)], dx = nx - px, dy = ny - py, L = Math.hypot(dx, dy) || 1;
-      const ox = -dy / L * .7, oy = dx / L * .7, h = walkGroundAt(x, y) + .32;
+      routeZ=vehicleGroundAt(x,y,routeZ+.65);
+      const ox=-dy/L*.7,oy=dx/L*.7,h=routeZ+.32;
       pos.push(x + ox, h, -(y + oy), x - ox, h, -(y - oy));
       if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     });
@@ -565,6 +574,7 @@ export function createOpenWorld(api) {
 
   function enterCar() {
     driving = true; hero.root.visible = false; entering = null;
+    car.z=vehicleGroundAt(car.x,car.y,Math.max(car.z??-Infinity,me.z)+.6);
     car.engine = false; ignition = .75; carAudio.crank(car.health > 0); // turn the key; the engine catches a moment later
     if (Math.hypot(ringo.x - car.x, ringo.y - car.y) < 40) { ringo.enterCar(); toast('Ringo hops in. Passenger seat, obviously.'); }
     cam.pitch = .22;
@@ -653,8 +663,15 @@ export function createOpenWorld(api) {
   // The car stays on the carriageway: kerbs, buildings, other cars and the river are solid.
   // Height of a vehicle: bridge decks count when the vehicle drives onto one (not when it passes under it).
   // Each vehicle keeps its own z so it stays on the deck across the span and under it on the road below.
-  const rideZ = o => { const z = walkGroundAt(o.x, o.y, (o.z ?? groundAt(o.x, o.y)) + .6); o.z = z; return z; };
-  const carSolid = (x, y) => !loaded(x, y) || colliderHit(x, y, groundAt(x, y) + .6) || traffic.cars.some(c => Math.hypot(c.x - x, c.y - y) < 1.5) || police.solidAt(x, y) || (!roadAt(x, y) && 'soft');
+  const rideZ = o => { const z=vehicleGroundAt(o.x,o.y,(o.z??groundAt(o.x,o.y))+.6);o.z=z;return z; };
+  const carSolid = (x,y)=>{
+    const z=car.z??groundAt(car.x,car.y),at=vehicleGroundAt(x,y,z+.6);
+    if(!loaded(x,y)||Math.abs(at-z)>2.2||Water.railBlocks(car.x,car.y,x,y,z)||colliderHit(x,y,at+.6))return true;
+    if(traffic.cars.some(c=>Math.hypot(c.x-x,c.y-y)<1.5&&Math.abs((c.z??groundAt(c.x,c.y))-at)<1.9))return true;
+    // Existing police collision is street-level; don't block the deck above it.
+    if(Math.abs(at-groundAt(x,y))<2&&police.solidAt(x,y))return true;
+    return !roadAt(x,y,at)&&'soft';
+  };
 
   // --- police, health and cash (police_world.js), junction signals and signs (junctions3d.js)
   const police = createPolice({root, V3, groundAt, walkGroundAt, rideZ, colliderHit, walkBlocked, nav, traffic, graph: () => graph, roadAt, loaded, car, hidden, camera, store, toast, low: LOW, godMode: !!api.review,
@@ -733,9 +750,9 @@ export function createOpenWorld(api) {
       if (!me.ready) return false;
       if (api.reviewFlying?.()) { if ((roadsT -= dt) <= 0) { roadsT=2; refreshRoads(); } return false; }
       if ((roadsT -= dt) <= 0) { roadsT = driving && Math.abs(car.speed)>20 ? .35 : 2; refreshRoads(); if (!car.placed) placeCar(); }
-      if (pendingCar && loaded(pendingCar.x, pendingCar.y) && roadAt(pendingCar.x, pendingCar.y)) { // the car is where it was left
+      if (pendingCar && loaded(pendingCar.x, pendingCar.y) && roadAt(pendingCar.x, pendingCar.y,Number.isFinite(pendingCar.z)?pendingCar.z:undefined)) { // the car is where it was left
         const pc = pendingCar; pendingCar = null; if (pc.kind && (pc.kind !== car.kind || (pc.variant ?? 0) !== car.variant || (pc.color ?? carColor) !== carColor)) { carColor = pc.color ?? carColor; setCarBody(pc.kind, carColor, pc.variant ?? 0); }
-        Object.assign(car, {x: pc.x, y: pc.y, heading: pc.heading, health: pc.health ?? 100, vx: 0, vy: 0, r: 0, placed: true}); carMesh.visible = true; }
+        Object.assign(car, {x: pc.x, y: pc.y, z:vehicleGroundAt(pc.x,pc.y,Number.isFinite(pc.z)?pc.z+.6:undefined), heading: pc.heading, health: pc.health ?? 100, vx: 0, vy: 0, r: 0, placed: true}); carMesh.visible = true; }
       if (!plaquesPlaced && ringoPlaced) placePlaques();
       // Shops: signs light up while open (checked once a second); the menu closes when you walk away.
       if (plaquesPlaced && (shopLitT -= dt) <= 0) { shopLitT = 1; const ctx = shopCtx(); for (const sh of SHOPS) { sh.lit = shopState(sh, ctx).open; if (sh.signMat) sh.signMat.emissiveIntensity = sh.lit ? .55 : 0; } }
