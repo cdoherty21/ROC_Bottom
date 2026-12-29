@@ -116,3 +116,31 @@ assert.equal(asset.parent.scale.x,2);
 assert.deepEqual(adjusted.aim.toArray(),adjusted.aimPoint.getWorldPosition(new THREE.Vector3()).toArray());
 assert.equal(adjusted.muzzlePoint.getWorldPosition(new THREE.Vector3()).z,.04-.605);
 console.log('Weapon timing, socket selection, markers, cache, late loads and fallback passed');
+
+// The three bundled decorative assets are the reviewed CC0 binaries, not external URLs.
+const {readFileSync} = await import('node:fs');
+const {createHash} = await import('node:crypto');
+const verified = {
+  g17:['pistol','4622ab2909aa0f4e88b74a13f52f9e28183a6ff5fca5896fc7e98d44008f2148'],
+  m4:['rifle','a6b90047927c65d0026bb19b5d4625b5ed3270e4ea5e39619cc50f0770aa6259'],
+  m590:['shotgun','128a0075192f82582e2e2acc363108cabcb32335086f16b1fa2f5e1186b2ff43'],
+};
+for (const [id,[file,sha]] of Object.entries(verified)) {
+  const bytes = readFileSync(new URL('../models/weapons/'+file+'.glb',import.meta.url));
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),sha);
+  assert.equal(bytes.readUInt32LE(0),0x46546c67,'GLB magic');
+  assert.equal(bytes.readUInt32LE(4),2,'GLB version');
+  assert.equal(bytes.readUInt32LE(8),bytes.length,'GLB byte length');
+  const json = JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)).toString());
+  assert.ok(json.meshes.length);
+  assert.ok(json.buffers.every(b=>!b.uri) && (json.images||[]).every(i=>!i.uri),'fully embedded binary assets');
+  const config = WEAPON_MODELS[id];
+  assert.equal(config.file,file);
+  assert.ok(config.scale>0 && config.scale<1);
+  const forward = new THREE.Vector3(1,0,0).applyEuler(new THREE.Euler(...config.rotationOffset.map(THREE.MathUtils.degToRad)));
+  assert.ok(forward.distanceTo(new THREE.Vector3(0,0,-1)) <1e-5,'model forward aligns with the existing visual socket');
+  const mounted=weaponMount(WEAPONS.find(w=>w.id===id),new THREE.Group(),config);
+  assert.equal(mounted.flash.parent,mounted.muzzlePoint);
+  assert.ok(mounted.muzzlePoint.position.z<0);
+}
+console.log('Verified bundled CC0 model hashes, embedded resources, configuration, and visual socket orientation');
