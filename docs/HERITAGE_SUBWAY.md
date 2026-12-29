@@ -34,3 +34,29 @@ served via `cloud/game_files.json`.
 door sequencing, intermediate boarding, invalid destinations, and integration.
 Browser test: open ROC Bottom, select Free Roam, open world map, tap Heritage
 Subway, board, wait for a stop, alight, exit/return.
+
+## Rolling-stock reference and visual refinement
+
+The original model is inspired by the museum's preserved
+[1916 Car 60 specification and history](https://rgvrrm.org/about/railroad/rsb60/)
+and its illustrated reproduction of the
+[February 1917 Electric Railway Journal article](https://rgvrrm.org/quick-loading-interurban-cars/).
+Museum specifications ground its approximate dimensions: 2.56 m wide,
+14.83 m across the dashes, 0.89 m wheels and 8.13 m truck centres.
+The archival exterior and interior photographs informed the arched steel roof,
+rounded dash, narrow framed windows with transoms, vestibule doors, headlamp,
+paired transverse seats, cherry-toned trim and dark red/brown finish.
+The game models these shapes from original geometry and generated materials;
+no photographs, sound, copied textures or unlicensed models are packaged.
+The reversible fictional vehicle adapts the actual single-ended interurban
+for the simplified restored route; seat spacing, details and track alignment
+are illustrative, not a survey or an engineering model.
+
+The platform design is a generic imagined restoration, with tiled dado,
+cast-metal columns, decorative beams, tactile markings, timber benches,
+enamel signage and warm overhead lighting. It is shared across the service
+with updated station name signs, not separate historic architectural replicas.
+Small local procedural textures use metre-scale UV repeats rather than
+stretching one texture across walls. Repeated geometry is instanced, benches
+use a distance-based simpler mesh, and the subway scene runs independently
+of the city renderer. The route panel can be hidden to inspect the environment.
