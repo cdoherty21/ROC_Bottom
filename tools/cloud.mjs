@@ -28,10 +28,29 @@ export function packWeapons(out, source = path.join(ROOT, 'models/weapons')) {
   fs.writeFileSync(path.join(dest,'index.json'), JSON.stringify(files));
 }
 
+// Optional public assets only; do not copy all mocap/ (which includes local or restricted video).
+export function packCharacterRig(out,root=ROOT) {
+  const registry=path.join(root,'characters.json');
+  if(fs.existsSync(registry)&&fs.lstatSync(registry).isFile())fs.copyFileSync(registry,path.join(out,'characters.json'));
+  else fs.writeFileSync(path.join(out,'characters.json'),JSON.stringify({schemaVersion:1,characters:[]}));
+  const dest=path.join(out,'mocap','rigs');fs.mkdirSync(dest,{recursive:true});
+  fs.writeFileSync(path.join(dest,'browser.json'),JSON.stringify({schemaVersion:1,url:null}));
+  const folder=path.join(root,'mocap','rigs'), config=path.join(folder,'browser.json');
+  if(!fs.existsSync(config)||!fs.lstatSync(config).isFile())return false;
+  try{
+    const p=JSON.parse(fs.readFileSync(config,'utf8'));
+    if(p.schemaVersion!==1||typeof p.url!=='string'||!/^\/mocap\/rigs\/[a-zA-Z0-9_-]+\.glb$/.test(p.url))return false;
+    const file=path.join(folder,path.basename(p.url));
+    if(!fs.existsSync(file)||!fs.lstatSync(file).isFile()||path.dirname(fs.realpathSync(file))!==path.resolve(folder))return false;
+    fs.copyFileSync(config,path.join(dest,'browser.json'));fs.copyFileSync(file,path.join(dest,path.basename(file)));
+    return true;
+  }catch(e){console.warn('Optional browser rig not packed:',e.message);return false;}
+}
+
 export function build(out = path.join(WORK, 'site'), map = mapDir()) {
   if (!fs.existsSync(path.join(map, 'snapshot.json.gz'))) throw Error(`No map in ${map}. Run: node tools/cloud.mjs map`);
   fs.rmSync(out, {recursive: true, force: true}); fs.mkdirSync(path.join(out, 'vendor'), {recursive: true});
-  packWeapons(out);
+  packWeapons(out); packCharacterRig(out);
   const r = routes(), name = u => u.slice(1).replace(/\.mjs$/, '.js'), known = new Set([...r.keys()].filter(u => u !== "/play3d"));
   // absolute game addresses -> relative ones, so the site works in any folder
   const fix = (s, depth) => s.replace(/(['"`])(\/[\w./-]+\.(?:js|mjs|json|css|jpg))(?=['"`?])/g, (m, q, u) => known.has(u) ? q+(depth ? '../' : './')+name(u) : m).replace(/(['"`])\.\/([\w-]+)\.mjs\1/g, '$1./$2.js$1');

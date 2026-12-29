@@ -1374,6 +1374,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
         // Match clip cadence to actual translation: waiting, blocked walkers,
         // slow strollers, and joggers no longer all play the same walk loop.
         if (d < 70) {
+          m.userData.anim.setCharacterId?.(p.persona);
           m.userData.anim.update(dt, {speed, grounded: true, vz: 0, heading: p.heading, turnRate:dt>0?turn/dt:0,
             action: p.state === 'down' ? 'knockdown' : p.state === 'getup' ? 'getup' : null, actionT: 1.3 - (p.getT || 0),
             talking: p.act === 'talk' || p.act === 'listen', look: p.act === 'phone' ? phoneLook(p) : p.act === 'listen' ? V3(me.x, me.y, me.z + 1.6) : null});

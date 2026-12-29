@@ -16,41 +16,56 @@ import * as THREE from '/vendor/three.module.min.js';
 import {GLTFLoader, SkeletonUtils} from '/vendor/three_addons.js';
 import {analyseBody, dress} from '/wardrobe.js';
 import {reachArmTo} from '/connor.js';
+import {resolveBones, resolveClips, motionProfile, motionBlend, supportedBlinkTargets, BlinkClock} from '/character_rig.mjs';
 
-let base = null, people = null;
-const NATIVE = {Walk_Loop: 1.45, Jog_Fwd_Loop: 3.5, Sprint_Loop: 6.2}; // m/s each loop is authored for (estimated)
+let base = null, people = null, characterRegistry = null;
 const MODEL_HEIGHT = 1.83;
+const localAsset = rel => {const url=new URL(rel,import.meta.url),v=new URL(import.meta.url).searchParams.get('v');if(v)url.searchParams.set('v',v);return url;};
 
 export async function loadHumanoid() {
   try {
-    const m = await (await fetch('/api/props')).json();
+    const [m, registry, custom] = await Promise.all([fetch('/api/props').then(r=>r.json()), fetch(localAsset('./characters.json')).then(r=>r.ok?r.json():null).catch(()=>null), fetch(localAsset('./mocap/rigs/browser.json')).then(r=>r.ok?r.json():null).catch(()=>null)]);
+    if(registry?.schemaVersion===1)characterRegistry=registry;
+    if(custom?.schemaVersion===1&&typeof custom.url==='string'&&/^\/mocap\/rigs\/[a-zA-Z0-9_-]+\.glb$/.test(custom.url)&&!custom.url.includes('..'))try{base=await loadBakedHumanoid(localAsset('.'+custom.url).href,{...custom,preserveMaterials:true});people=null;return true;}catch(e){console.warn('Custom browser rig rejected, preserving standard character pack',e);}
     if (m.people) try { people = await loadPeople(m.people); return true; } catch (e) { console.warn('Character pack failed, trying the mannequin', e); people = null; }
     if (!m.humanoid) return false;
-    const gltf = await new GLTFLoader().loadAsync(m.humanoid);
-    // In-place locomotion: drop the root's own translation (the game moves the character).
-    for (const clip of gltf.animations) clip.tracks = clip.tracks.filter(t => t.name !== 'root.position');
-    base = {scene: gltf.scene, clips: Object.fromEntries(gltf.animations.map(c => [c.name, c]))};
+    base = await loadBakedHumanoid(m.humanoid,m.humanoidRig||{});
     return true;
   } catch (e) { console.warn('Humanoid unavailable, using the procedural rig', e); return false; }
+}
+// An optional local, self-contained GLB can provide the same baked states on its own
+// Mixamo/UE-style skeleton. Do not bind one rig's clips onto a different rest pose here.
+export async function loadBakedHumanoid(url, profile={}) {
+  const gltf=await new GLTFLoader().loadAsync(url);
+  const known=resolveBones(gltf.scene);
+  if(!known.head||!known.hips||!known.leftThigh||!known.rightThigh)throw Error('GLB lacks compatible humanoid bones');
+  const roots=new Set(['root.position',...(Array.isArray(profile.rootTranslationTracks)?profile.rootTranslationTracks:[])]);
+  for(const c of gltf.animations)c.tracks=c.tracks.filter(t=>!roots.has(t.name));
+  const clips=resolveClips(gltf.animations,profile.clipMap||{});
+  if(!LOCO.some(n=>clips[n]))throw Error('GLB lacks a recognized locomotion clip');
+  const measured=new THREE.Box3().setFromObject(gltf.scene).getSize(new THREE.Vector3()).y;
+  return {scene:gltf.scene,clips,profile,height:Number.isFinite(profile.heightM)&&profile.heightM>0?profile.heightM:(measured>.8&&measured<2.8?measured:MODEL_HEIGHT)};
 }
 export const humanoidReady = () => !!(people || base);
 
 // look: {hoodie, jeans, skin, hair, shoe} colours (hex), optional female (bool) and hairStyle; height in metres.
 export function makeSkinned(look, {height = 1.78, shadows = true} = {}) {
-  if (people) return composePerson(look, {height, shadows});
+  const motion=motionProfile(characterRegistry,look);
+  if (people) return {...composePerson(look, {height, shadows}),motion};
   const model = SkeletonUtils.clone(base.scene);
   const colors = {top: new THREE.Color(look.hoodie), legs: new THREE.Color(look.jeans), skin: new THREE.Color(look.skin),
     hair: new THREE.Color(look.hair), shoe: new THREE.Color(look.shoe)};
   model.traverse(o => {
     if (!o.isSkinnedMesh) return;
     o.castShadow = shadows; o.receiveShadow = true; o.frustumCulled = false;
+    if(base.profile.preserveMaterials){o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone();return;}
     o.geometry = o.geometry.clone(); paint(o, colors);
     o.material = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .78, metalness: 0}); o.material.userData.person = 'cloth';
   });
-  model.rotation.y = Math.PI; // glTF faces +z; the game's characters face local -z
-  const root = new THREE.Group(); root.add(model); root.scale.setScalar(height / MODEL_HEIGHT);
+  model.rotation.y = base.profile.forward==='-z'?0:Math.PI; // game actors face local -z
+  const root = new THREE.Group(); root.add(model); root.scale.setScalar(height / (base.profile.preserveMaterials?base.height:MODEL_HEIGHT));
   const mixer = new THREE.AnimationMixer(model);
-  return {root, model, mixer, skinned: true, clips: base.clips};
+  return {root, model, mixer, skinned: true, clips: base.clips,motion};
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -138,7 +153,7 @@ function refLum(tex, geometry, mode) {
 }
 // A recoloured copy of a textured material: the texture keeps its shading, the hue comes from `color`.
 function tinted(src, color, mode, ref, part = 'cloth') {
-  const m = new THREE.MeshStandardMaterial({map: src.map, normalMap: src.normalMap || null, roughness: .82, metalness: 0, side: src.side});
+  const m = new THREE.MeshStandardMaterial({map: src.map, normalMap: src.normalMap || null, roughness: part==='skin'?.57:.82, roughnessMap: src.roughnessMap||null, aoMap: src.aoMap||null, metalness: 0, side: src.side});
   m.userData.person = part; // surface.js: skin, cloth and hair catch the sun differently
   const u = {rocTint: {value: new THREE.Color(color)}, rocRef: {value: Math.max(ref, 1e-3)}, rocMode: {value: mode}};
   m.onBeforeCompile = s => {
@@ -177,7 +192,7 @@ function composePerson(look, {height, shadows}) {
     const d = dress(model, bones, s.wardrobe, look, rebind, shadows);
     model.add(rebind({...s.bodySrc, geometry: d.body}, bones, tinted(skinPart.material, look.skin, 0, skinPart.ref, 'skin'), shadows));
   }
-  for (const p of s.parts) if (!(own && p.role === 'skin')) model.add(rebind(p, bones, p.role === 'skin' ? tinted(p.material, look.skin, 0, p.ref, 'skin') : p.role === 'brows' ? tinted(p.material, look.hair, 0, p.ref, 'hair') : p.material, shadows && p.role === 'skin'));
+  for (const p of s.parts) if (!(own && p.role === 'skin')) model.add(rebind(p, bones, p.role === 'skin' ? tinted(p.material, look.skin, 0, p.ref, 'skin') : p.role === 'brows' ? tinted(p.material, look.hair, 0, p.ref, 'hair') : Object.assign(p.material.clone(),{roughness:.34,metalness:0}), shadows && p.role === 'skin'));
   const styles = look.female ? HAIR.female : HAIR.male;
   const style = own && look.outfit?.hat ? (look.female ? 'Hair_BuzzedFemale' : 'Hair_Buzzed') : people.hair[look.hairStyle] ? look.hairStyle : styles[0];
   const hairMat = new THREE.MeshStandardMaterial({color: look.hair, roughness: .62, metalness: 0, side: THREE.DoubleSide}); hairMat.userData.person = 'hair';
@@ -228,7 +243,7 @@ function twoBone(l, lift) {
 
 export class ClipAnimator {
   constructor(rig, {seed = 0} = {}) {
-    this.rig = rig; this.mixer = rig.mixer; this.a = {};
+    this.rig = rig; this.mixer = rig.mixer; this.a = {}; this.motion=rig.motion||motionProfile(null,null);this.seed=seed;this.characterId=null;
     for (const name of [...LOCO, 'Jump_Loop', 'Swim_Fwd_Loop', 'Swim_Idle_Loop', 'Pistol_Aim_Neutral', 'Driving_Loop', 'Sitting_Idle_Loop', 'Crouch_Idle_Loop', 'Crouch_Fwd_Loop', 'Death01', 'Idle_Talking_Loop', 'Interact']) {
       const clip = rig.clips[name]; if (!clip) continue;
       const act = this.mixer.clipAction(clip); act.play(); act.setEffectiveWeight(0); this.a[name] = act;
@@ -241,20 +256,33 @@ export class ClipAnimator {
     if(this.a.Interact)this.a.Interact.timeScale=0; // sampled interaction gesture, no looping
     if (this.a.Death01) { this.a.Death01.setLoop(THREE.LoopOnce, 1); this.a.Death01.clampWhenFinished = true; }
     this.w = Object.fromEntries(Object.keys(this.a).map(k => [k, k === 'Idle_Loop' ? 1 : 0]));
-    // Bones for the procedural layer (look-at, lean): names from the Unreal-style skeleton or the older rig.
-    const find = re => { let b = null; rig.model?.traverse(o => { if (!b && o.isBone && re.test(o.name)) b = o; }); return b; };
-    this.bones = {head: find(/^(Head|DEF-head|head)$/), neck: find(/^(neck_01|DEF-neck|neck)$/), spine: find(/^(spine_02|DEF-spine\.002|spine_01|spine)$/)};
-    // Relaxed-body layer: the library's idle and walk hold clenched fists and arms out from the body; at
-    // calm speeds the fingers ease back toward their rest pose, the arms settle in, and the chest breathes.
-    this.fingers = []; rig.model?.traverse(o => { if (o.isBone && /^(index|middle|ring|pinky)_0[123]_[lr]$|^thumb_0[23]_[lr]$/.test(o.name)) this.fingers.push([o, o.quaternion.clone()]); });
-    this.arms = ['l', 'r'].map(s => find(new RegExp(`^upperarm_${s}$`)));
-    this.reaching=['l','r'].map(s=>({upper:find(new RegExp(`^upperarm_${s}$`)),fore:find(new RegExp(`^lowerarm_${s}$`)),hand:find(new RegExp(`^hand_${s}$`))})); this.chest = find(/^spine_03$/); this.thighs = ['l', 'r'].map(s => find(new RegExp(`^thigh_${s}$`))); this.clav = ['l', 'r'].map(s => find(new RegExp(`^clavicle_${s}$`)));
-    this.calm = 1; this.breath = (seed * .61) % 1;
-    this.legs = ['l', 'r'].map(s => ({hip: find(new RegExp(`^thigh_${s}$`)), knee: find(new RegExp(`^calf_${s}$`)), ankle: find(new RegExp(`^foot_${s}$`)), ball: find(new RegExp(`^ball_${s}$`))})).filter(l => l.hip && l.knee && l.ankle);
+    // Resolve once, compatible aliases for the known skeleton families. A missing bone
+    // disables its procedural layer; never substitute an unrelated joint.
+    const b=resolveBones(rig.model);
+    this.bones={head:b.head,neck:b.neck,spine:b.spine};
+    this.eyes=[b.leftEye,b.rightEye].filter(Boolean);
+    this.blinkTargets=supportedBlinkTargets(rig.model);
+    this.blinkClock=new BlinkClock(seed,this.motion.blinkSeconds);
+    this.fingers=[];rig.model?.traverse(o=>{if(o.isBone && /^(index|middle|ring|pinky)_0[123]_[lr]$|^thumb_0[23]_[lr]$/.test(o.name))this.fingers.push([o,o.quaternion.clone()]);});
+    this.arms=[b.leftArm,b.rightArm];
+    this.reaching=['left','right'].map(k=>({upper:b[k+'Arm'],fore:b[k+'Forearm'],hand:b[k+'Hand']}));
+    this.chest=b.chest;this.thighs=[b.leftThigh,b.rightThigh];this.clav=[b.leftClavicle,b.rightClavicle];
+    this.calm=1;this.breath=(seed*.61)%1;
+    this.legs=['left','right'].map(k=>({hip:b[k+'Thigh'],knee:b[k+'Calf'],ankle:b[k+'Foot'],ball:b[k+'Toe']})).filter(l=>l.hip&&l.knee&&l.ankle);
+    const layerBones=[...Object.values(this.bones),...this.eyes,this.chest,...this.arms,...this.thighs,...this.clav,...this.fingers.map(([b])=>b),...this.legs.flatMap(l=>[l.hip,l.knee]),...this.reaching.flatMap(l=>[l.upper,l.fore,l.hand])];
+    this.layerBase=[...new Set(layerBones.filter(Boolean))].map(b=>[b,b.quaternion.clone()]);
+    this.layerApplied=false;
+    this.blinkBase=this.blinkTargets.map(t=>t.mesh.morphTargetInfluences[t.index]);
     this.drop = 0; this.footOff = [0, 0]; this.lift = 0; this.soles = null;
     this.lookYaw = 0; this.lookPitch = 0; this.lean = 0; this.wasAction = null;
     this.phase = (seed * .37) % 1; this.air = 0; this.wasGrounded = true; this.minVz = 0; this.shot = null; this.shotT = 0; this.wasBlocked = false;
     this.a.Idle_Loop?.setEffectiveWeight(1);
+  }
+  setCharacterId(id){
+    if(!id||id===this.characterId)return;
+    this.characterId=id;
+    this.motion=motionProfile(characterRegistry,{characterId:id});
+    this.blinkClock=new BlinkClock(this.seed,this.motion.blinkSeconds);
   }
   play(name, dur) { const act = this.once[name]; if (!act) return; act.reset().play(); this.shot = act; this.shotT = dur ?? act.getClip().duration; }
   update(dt, o) {
@@ -296,16 +324,13 @@ export class ClipAnimator {
       if (this.a.Crouch_Fwd_Loop) this.a.Crouch_Fwd_Loop.timeScale = Math.max(.5, speed / 1.3);
     }
     else {
-      // Speed bands blend into each other; the heaviest loop leads and the others follow its phase.
-      const bands = [['Idle_Loop', 0], ['Walk_Loop', NATIVE.Walk_Loop], ['Jog_Fwd_Loop', NATIVE.Jog_Fwd_Loop], ['Sprint_Loop', NATIVE.Sprint_Loop]];
-      if (speed <= .15) target.Idle_Loop = 1;
-      else {
-        let i = 1; while (i < bands.length - 1 && speed > bands[i][1]) i++;
-        const [loN, lo] = bands[i - 1], [hiN, hi] = bands[i], t = Math.min(1, Math.max(0, (speed - lo) / (hi - lo)));
-        target[loN] = 1 - t; target[hiN] = t;
-        lead = t >= .5 ? hiN : loN === 'Idle_Loop' ? hiN : loN;
-        rate = Math.min(1.7, Math.max(.55, speed / NATIVE[lead]));
-      }
+      const blend=motionBlend(speed,n=>!!this.a[n],this.motion);
+      Object.assign(target,blend.weights);lead=blend.lead;rate=blend.rate;
+    }
+    // Missing optional state clips fall back to the available locomotion pose rather
+    // than zeroing all animation weights. Keep the game mode/action state unchanged.
+    if(!Object.keys(this.a).some(n=>target[n]>0)){
+      const blend=motionBlend(0,n=>!!this.a[n],this.motion);Object.assign(target,blend.weights);
     }
     if(o.equipProgress!=null&&this.a.Interact&&!act&&!o.carAction&&!o.swimming&&!o.driving&&!this.shot&&o.grounded){
       const p=Math.max(0,Math.min(1,o.equipProgress)),w=Math.sin(Math.PI*p)*.72;
@@ -323,7 +348,14 @@ export class ClipAnimator {
     let shotW = 0;
     if (this.shot) { this.shotT -= dt; const d = this.shot.getClip().duration; shotW = Math.min(1, Math.max(0, this.shotT / .15), (d - this.shotT + .001) / .08); if (this.shotT <= 0) { this.shot.stop(); this.shot = null; shotW = 0; } else this.shot.setEffectiveWeight(shotW); }
     for (const name of Object.keys(this.a)) this.a[name].setEffectiveWeight(this.w[name] * (1 - shotW));
+    // Restore last frame's pre-layer transforms before the mixer. Bones not keyed by
+    // a sparse clip otherwise accumulate tiny procedural rotations every frame.
+    if(this.layerApplied)for(const [b,q] of this.layerBase)b.quaternion.copy(q);
+    for(let i=0;i<this.blinkTargets.length;i++){const t=this.blinkTargets[i];t.mesh.morphTargetInfluences[t.index]=this.blinkBase[i];}
     this.mixer.update(dt);
+    for(const [b,q] of this.layerBase)q.copy(b.quaternion);
+    for(let i=0;i<this.blinkTargets.length;i++){const t=this.blinkTargets[i];this.blinkBase[i]=t.mesh.morphTargetInfluences[t.index];}
+    this.layerApplied=true;
     this.procedural(dt, o, act);
     if(o.carAction?.handle){
       const c=o.carAction;reachArmTo(this.reaching[1],c.handle,c.reach*(1-c.seat));reachArmTo(this.reaching[0],c.handle,c.pull);
@@ -375,6 +407,8 @@ export class ClipAnimator {
   procedural(dt, o, act) {
     const {head, neck, spine} = this.bones; if (!head || !this.rig.root.parent) return;
     const free = !act && !o.swimming;
+    const blink=this.blinkClock.update(dt);
+    for(const t of this.blinkTargets)t.mesh.morphTargetInfluences[t.index]=Math.max(t.mesh.morphTargetInfluences[t.index],blink);
     let yaw = 0, pitch = 0;
     if (free && o.look) {
       const p = new THREE.Vector3(); head.getWorldPosition(p);
@@ -382,11 +416,12 @@ export class ClipAnimator {
       const bodyYaw = this.rig.root.parent.rotation.y + (this.rig.root.rotation?.y || 0);
       // World yaw of the target in three.js terms, relative to where the body faces (-z local).
       const rel = Math.atan2(Math.sin(Math.atan2(-dx, -dz) - bodyYaw), Math.cos(Math.atan2(-dx, -dz) - bodyYaw));
-      if (Math.abs(rel) < 1.9 && d > .3) { yaw = Math.max(-1.1, Math.min(1.1, rel)); pitch = Math.max(-.5, Math.min(.4, Math.atan2(o.look.y - p.y, d))); }
+      if (Math.abs(rel) < 1.9 && d > .3 && d<this.motion.lookAtRadiusM) { yaw = Math.max(-1.1, Math.min(1.1, rel)); pitch = Math.max(-.5, Math.min(.4, Math.atan2(o.look.y - p.y, d))); }
     }
     const k = 1 - Math.exp(-dt * 4);
     this.lookYaw += (yaw - this.lookYaw) * k; this.lookPitch += (pitch - this.lookPitch) * k;
-    const leanT = free && (o.speed || 0) > 1 ? Math.max(-.22, Math.min(.22, -(o.turnRate || 0) * (o.speed || 0) * .03)) : 0;
+    const leanMax=this.motion.leanDegrees*Math.PI/180;
+    const leanT = free && (o.speed || 0) > 1 ? Math.max(-leanMax, Math.min(leanMax, -(o.turnRate || 0) * (o.speed || 0) * .03)) : 0;
     this.lean += (leanT - this.lean) * (1 - Math.exp(-dt * 6));
     // Calm: idle and walking (not jogging, fighting, aiming, driving or in a scripted move).
     const calmT = free && !o.carAction && o.equipProgress==null && !o.aiming && !o.driving && !o.sitting && !o.crouch && !this.shot && (o.speed || 0) < 2.2 && this.air < .1 ? 1 : 0;
@@ -414,6 +449,7 @@ export class ClipAnimator {
     const fwd = new THREE.Vector3(); this.rig.root.parent.getWorldDirection(fwd); fwd.negate(); // the body faces local -z
     const side = new THREE.Vector3().crossVectors(up, fwd).normalize();
     turn(head, side, -this.lookPitch * .7);
+    for(const eye of this.eyes){turn(eye,up,Math.max(-.12,Math.min(.12,this.lookYaw*.13)));turn(eye,side,Math.max(-.08,Math.min(.08,-this.lookPitch*.2)));}
     turn(spine, fwd, this.lean);
   }
 }

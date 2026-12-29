@@ -42,6 +42,7 @@
   "/route_visual.mjs": "route_visual.mjs",
   "/houses3d.js": "houses3d.js",
   "/humanoid.js": "humanoid.js",
+  "/character_rig.mjs": "character_rig.mjs",
   "/interiors.js": "interiors.js",
   "/jobs.js": "jobs.js",
   "/junctions3d.js": "junctions3d.js",
