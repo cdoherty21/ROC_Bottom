@@ -12,9 +12,11 @@ TYPES = {"object--street-light":"lamp","object--fire-hydrant":"hydrant","object-
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs): return None
 
-def kind(v):
+def kind(v, signals_only=False):
+    if signals_only:
+        return "vehicle_signal" if v in {"object--traffic-light--general-upright","object--traffic-light--general-horizontal"} else None
     return TYPES.get(v) or ("stop_sign" if v.startswith("regulatory--stop--") else None)
-def collect(token, bbox, step=.003, max_pages=120):
+def collect(token, bbox, step=.003, max_pages=120, signals_only=False):
     op=build_opener(NoRedirect()); source="https://graph.mapillary.com/map_features"
     tr=Transformer.from_crs(4326,32618,always_xy=True); ox,oy=tr.transform(-77.596,43.153)
     rows={}; pages=0; w,s,e,n=bbox
@@ -31,7 +33,7 @@ def collect(token, bbox, step=.003, max_pages=120):
                 except (OSError,ValueError):raise RuntimeError("Mapillary request failed; response withheld") from None
                 pages+=1
                 for f in page.get("data",[]):
-                    v=f.get("object_value") or ""; k=kind(v); geometry=f.get("geometry") or {}
+                    v=f.get("object_value") or ""; k=kind(v,signals_only); geometry=f.get("geometry") or {}
                     if not k or geometry.get("type")!="Point": continue
                     coords=geometry.get("coordinates") or []
                     if len(coords)<2 or not all(type(c) in (int,float) and math.isfinite(c) for c in coords[:2]):continue
@@ -50,11 +52,11 @@ def collect(token, bbox, step=.003, max_pages=120):
                 time.sleep(.2)
     return {"source":"Mapillary map features","attribution":"https://www.mapillary.com/","derived_metadata_license":"ODbL 1.0","bbox":bbox,"pages":pages,"items":sorted(rows.values(),key=lambda r:r["id"])}
 def main():
-    ap=argparse.ArgumentParser();ap.add_argument("out",type=Path);args=ap.parse_args()
+    ap=argparse.ArgumentParser();ap.add_argument("out",type=Path);ap.add_argument("--signals-only",action="store_true");args=ap.parse_args()
     token=os.environ.get("MAPILLARY_ACCESS_TOKEN","").strip()
     if not token:raise SystemExit("Mapillary repository secret is unavailable")
     # Bounded downtown-first survey; do not imply full city coverage.
-    data=collect(token,[-77.621,43.146,-77.590,43.166])
+    data=collect(token,[-77.621,43.146,-77.590,43.166],signals_only=args.signals_only)
     if not data["items"]:raise SystemExit("No supported mapped fixtures returned")
     args.out.write_text(json.dumps(data,separators=(",",":")))
     print(f"Retrieved {len(data['items'])} positions in {data['pages']} requests.")
