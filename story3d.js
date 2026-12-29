@@ -16,8 +16,6 @@ export function createStory(api){
   // Rewards are zeroed here so replays cannot inflate even the playtest ledger.
   const story=preview?new Story(null,[{...preview,reward:0}]):new Story(store), actorCache=new Map(), apps=new PhoneApps(store,CAST);
   const css=document.createElement('style');css.textContent=PHONE_CSS;document.head.append(css);
-  const btn=Object.assign(document.createElement('button'),{id:'story-phone-btn',innerHTML:'<span class="dot"></span>ROC Phone · K',hidden:true});
-  document.body.append(btn);btn.setAttribute('aria-label','Open ROC Phone');
   const phone=Object.assign(document.createElement('div'),{id:'story-phone',hidden:true});
   phone.setAttribute('role','dialog');phone.setAttribute('aria-label','ROC Phone');phone.setAttribute('aria-modal','true');
   phone.innerHTML=PHONE_SHELL;
@@ -63,7 +61,7 @@ export function createStory(api){
     if(!isPlaying()||!player().ready||!canOpen())return false;
     tab=which;modal=kind;phone.hidden=false;keys.clear();document.exitPointerLock?.();draw();phone.querySelector('[data-action=close]').focus();return true;
   }
-  function close(){phone.hidden=true;modal=null;keys.clear();btn.blur();}
+  function close(){if(!phone.hidden&&phone.contains?.(document.activeElement))document.activeElement?.blur?.();phone.hidden=true;modal=null;keys.clear();}
   function act(name,arg){
     if(name==='close'){close();return;}
     if(name==='home'||name==='tab'){tab=name==='home'?'home':arg;modal=null;draw();return;}
@@ -92,7 +90,6 @@ export function createStory(api){
   }
   phone.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.tab){tab=b.dataset.tab;modal=null;draw();}else act(b.dataset.action,b.dataset.arg);});
   phone.addEventListener('submit',e=>{const form=e.target.closest('form[data-form]');if(!form)return;e.preventDefault();const next=apps.submit(form,phoneContext());if(next){tab=next;draw();if(next==='thread')content.scrollTop=content.scrollHeight;}});
-  btn.onclick=()=>phone.hidden?open():close();
   addEventListener('keydown',e=>{
     if(!isPlaying())return;
     const k=e.key.toLowerCase();
@@ -190,7 +187,7 @@ export function createStory(api){
     }else if(actor)actor.visible=false;
   }
   function tick(dt){
-    btn.hidden=!isPlaying();if(!enabled||!isPlaying()){group.visible=false;return;}
+    if(!enabled||!isPlaying()){group.visible=false;return;}
     if(!announced&&player().ready){announced=true;mood(story.state.active&&story.mission?.id===10);toast(story.finished?'Story complete · K opens the journal':story.stage?'Story resumed · K opens the phone':'Staging preview ready · K opens your phone',4000);if(story.stage)route();else if(!story.finished)open('mission');}
     if(story.stage&&!story.state.failed){
       const ev=story.tick(player(),dt,target());changed(ev);
@@ -198,7 +195,7 @@ export function createStory(api){
     }
     visuals(dt);
   }
-  function enable(value,quiet=false){enabled=!!value&&!!preview;announced=quiet;btn.hidden=!isPlaying();if(!enabled){workAction=null;close();clearRoute();group.visible=false;mood(false);}else if(!quiet&&player().ready&&!story.stage&&!story.finished){announced=true;open('mission');}else if(story.stage)route();}
+  function enable(value,quiet=false){enabled=!!value&&!!preview;announced=quiet;if(!enabled){workAction=null;close();clearRoute();group.visible=false;mood(false);}else if(!quiet&&player().ready&&!story.stage&&!story.finished){announced=true;open('mission');}else if(story.stage)route();}
   function hud(){
     if(!enabled)return null;
     if(story.finished)return preview?'Mission playtest complete · Return to title':'Story complete · <kbd>K</kbd> Journal';
