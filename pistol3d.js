@@ -214,6 +214,20 @@ function profiles(w) {
       poly([2,-25,25,-63,175,-63,194,-25,175,-25,162,-49,36,-49,22,-25],22);
       poly([end,-10,end+25,-62,end+34,-62,end+42,0],15);
     }
+    if (id==='uzi') {
+      rect(13,-35,166,10,32); rect(72,-48,33,15,18);
+      for(let i=0;i<6;i++) rect(117+i*15,6,7,26,54,0);
+    }
+    if (id==='mp5') rect(140,-33,206,15,22);
+    if (ak) {
+      poly([0,-24,18,-39,195,-39,217,-24],36);
+      rect(220,-34,44,16,32); rect(254,-31,116,17,37,2);
+      poly([370,-30,416,-30,462,0,397,0],21);
+    }
+    if (id==='scar' || id==='m4' || id==='vector') {
+      for(let i=0;i<end-8;i+=13) rect(i,-32,9,7,24);
+      if(id==='scar') rect(-236,-29,145,17,36,3);
+    }
     if(ak || id==='fal') rect(end-80,-18,L-end+25,11,15);
     for(let x=end*.6;x<end-12;x+=17) rect(x,-14,9,11,53,0);
     rect(85,-14,87,13,49,1); rect(107,-10,49,6,52,4,'slide');
@@ -223,6 +237,9 @@ function profiles(w) {
     const curve = ak?65:id==='mp5'?35:14;
     poly([M-32,20,M+32,20,M+35,99,M+32+curve,191,M-29+curve,208,M-31,110],31,1,'mag');
     rect(M-38,17,76,34,43,tan?3:0);
+    if (ak || id==='mp5') {
+      for (const x of [-20,-4,12]) poly([M+x,54,M+x+4,54,M+x+9,102,M+x+curve+4,184,M+x+curve,184,M+x+4,103],33,0,'mag');
+    }
   } else rect(-17,29,29,S?166:97,21,1,'mag');
   return parts;
 }
@@ -252,7 +269,7 @@ export function buildFirearm(w, base) {
     geo.translate(0,0,-width/2000);
     ({body:group,mag,slide})[joint].add(new THREE.Mesh(basis(geo),mats[color]));
   }
-  const muzzle = w.length/1000, sight = w.stock ? (w.id==='famas'?.09:.078) : .032;
+  const muzzle = w.length/1000, sight = w.stock ? (w.id==='famas' ? .09 : w.id==='m4' ? .078 : .055) : .032;
   const barrel = new THREE.Mesh(new THREE.CylinderGeometry(.01,.01,muzzle,12).rotateX(Math.PI/2),mats[0]);
   barrel.position.z=-muzzle/2; group.add(barrel); flash.position.z=-muzzle-.01;
   function block(x,y,z,b,h,d,material=mats[1],parent=group) {
@@ -261,6 +278,10 @@ export function buildFirearm(w, base) {
   }
   trigger.position.set(0,-.024,-.059); block(0,-.012,0,.009,.025,.006,mats[0],trigger);
   const front=muzzle-.045;
+  if (['mp5','uzi','ak'].includes(w.id)) {
+    const hood = new THREE.Mesh(new THREE.TorusGeometry(.017,.0025,6,20),mats[0]);
+    hood.position.set(0,sight,-front); group.add(hood);
+  }
   block(0,(sight-.012)/2,front,.012,sight-.012,.015);
   block(0,sight-.006,front,.004,.012,.006,new THREE.MeshBasicMaterial({color:0xffbb54}));
   block(0,(sight-.009)/2,.025,.03,sight-.009,.012);
