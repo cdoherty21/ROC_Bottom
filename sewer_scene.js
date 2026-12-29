@@ -136,14 +136,14 @@ export function createFictionalSewers(T,{R,renderer,canvas,low=false,reset=()=>{
  if(matchMedia('(pointer:coarse)').matches)pad.style.display='grid';
  for(const [k,label] of [['',''],['w','↑'],['',''],['a','←'],['s','↓'],['d','→']]){const b=document.createElement(k?'button':'span');b.textContent=label;if(k){b.style.cssText='height:48px;border-radius:9px;background:#182121b8;color:#fff;border:1px solid #79847c;font:24px system-ui;touch-action:none';b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture?.(e.pointerId);held.add(k);});for(const event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,()=>held.delete(k));}pad.append(b);}
  overlay.append(card,exit,pad);document.body.append(overlay);
- function leave(){if(!active)return false;soundCue('door-close',{gain:.7});const old=active;active=null;overlay.hidden=true;canvas.style.zIndex=old.layer;delete canvas.dataset.interior;held.clear();drag=null;reset();if(document.pointerLockElement===canvas)document.exitPointerLock?.();old.physics.dispose();old.room.dispose();return true;}
+ function leave(){if(!active)return false;soundCue('room-door',{gain:.7});const old=active;active=null;overlay.hidden=true;canvas.style.zIndex=old.layer;delete canvas.dataset.interior;held.clear();drag=null;reset();if(document.pointerLockElement===canvas)document.exitPointerLock?.();old.physics.dispose();old.room.dispose();return true;}
  exit.onclick=leave;
  function enter(){
    if(active||canvas.dataset.interior||!canEnter())return false;
    const room=createRoom(T,low),physics=createSewerPhysics(R,room.layout);
    const camera=new T.PerspectiveCamera(65,canvas.clientWidth/Math.max(1,canvas.clientHeight),.06,65);
    active={room,physics,camera,yaw:room.layout.start.yaw,pitch:0,acc:0,time:0,steps:0,layer:canvas.style.zIndex,walked:0,stepDistance:0};
-   reset();canvas.dataset.interior='fictional-sewer';canvas.style.zIndex='99998';overlay.hidden=false;soundCue('door-open',{gain:.7});return true;
+   reset();canvas.dataset.interior='fictional-sewer';canvas.style.zIndex='99998';overlay.hidden=false;soundCue('room-door',{gain:.7});return true;
  }
  addEventListener('keydown',e=>{if(!active||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.toLowerCase();if(k==='escape'||k==='u'){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)leave();return;}e.preventDefault();e.stopImmediatePropagation();if(['w','a','s','d','shift','arrowleft','arrowright','arrowup','arrowdown'].includes(k))held.add(k);},true);
  addEventListener('keyup',e=>{if(!active)return;held.delete(e.key.toLowerCase());e.stopImmediatePropagation();},true);
