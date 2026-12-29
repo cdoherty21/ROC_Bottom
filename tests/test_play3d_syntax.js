@@ -63,3 +63,46 @@ try{
  assert.match(messages[0],/Outside the ROC Bottom story region/);
  console.log('Story-region spawn and teleport boundaries passed');
 }
+
+// A fast-travel landing must be in a developed outdoor street and avoid water,
+ // highways, tunnels, bridges, building collisions and raw waypoint fallback.
+{
+ const context=vm.createContext({
+   me:{x:11,y:12,z:2,heading:0,ready:true},
+   stream:{id:()=> 'a',cache:new Map([['a',{features:[
+     {kind:'road',tags:{highway:'motorway'},points:[[-60,0],[60,0]]},
+     {kind:'road',tags:{highway:'residential',bridge:'yes'},points:[[-60,1],[60,1]]},
+     {kind:'road',tags:{highway:'residential'},points:[[-60,20],[60,20]]}
+   ]}]])},
+   world:{chunks:[{id:'a'}]},regionMap:{contains:(x,y)=>x>=-100&&x<=100&&y>=-100&&y<=100},
+   controlsLocked:()=>false,REVIEW:null,SHELL:null,loaded:()=>true,
+   Water:{waterAt:(x,y)=>y<17},groundSurfaceAt:(x,y)=>y===26?'sidewalk':'other',walkGroundAt:()=>2,
+   colliderHit:(x,y,z)=>y===24,respawnAt:(site,lines,done,options)=>options.strict&&site.x===0&&site.y===20
+ });
+ const select=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
+ vm.runInContext(select('function fastTravelWaypoint(', 'function respawnAt('),context);
+ assert.equal(vm.runInContext('fastTravelWaypoint([0,20],"Main")',context),true);
+ assert.equal(vm.runInContext('fastTravelWaypoint([101,20],"Outside")',context),false);
+ assert.equal(vm.runInContext('fastTravelWaypoint([NaN,20],"Invalid")',context),false);
+ assert.equal(vm.runInContext('safeWaypointSpawn(0,20).y',context),26);
+ vm.runInContext('colliderHit=()=>true',context);assert.equal(vm.runInContext('safeWaypointSpawn(0,20)',context),null);
+ console.log('Fast travel location eligibility and safe street landing tests passed');
+}
+
+// On a failed strict landing, re-stream original location; never use the raw target.
+{
+ const origin={x:4,y:5,z:3,heading:1},me={...origin,ready:false},fades=[],saved=[];
+ const context=vm.createContext({
+   TRAVEL:{strict:true,x:80,y:80,origin,t:25,serial:1,lines:[],done:()=>saved.push('write')},travelSerial:1,
+   me,stream:{id:(x,y)=>x===4?'origin':'target'},chunks:new Map([['origin',{group:true}],['target',{group:true}]]),
+   safeWaypointSpawn:()=>null,walkGroundAt:()=>99,window:{rocLoading:{stop(){}}},travelEl:{style:{},classList:{remove(){}}},failure:{active:false},
+   esc:String,setTimeout:fn=>fades.push(fn)
+ });
+ const select=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
+ vm.runInContext(select('function travelTick(', '// ---------------------------------------------------------------------------'),context);
+ vm.runInContext('travelTick(0.1)',context);
+ assert.equal(context.TRAVEL.returning,true);assert.equal(me.ready,false);assert.equal(me.x,4);
+ vm.runInContext('travelTick(2)',context);
+ assert.equal(context.TRAVEL,null);assert.equal(me.ready,true);assert.equal(me.x,4);assert.equal(me.y,5);assert.equal(me.z,3);assert.equal(saved.length,0);
+ console.log('Strict fast travel cancellation returned to original location');
+}

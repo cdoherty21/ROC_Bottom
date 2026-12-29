@@ -2289,7 +2289,7 @@ function placeFailureCamera(){
   hero.root.visible=true;sky.position.copy(camera.position);underlay.position.set(camera.position.x,camera.position.y-40,camera.position.z);skyUniforms();
   SIGHT.value.copy(center);
 }
-const gps=new window.GPS(()=>me.ready?me:null,()=>world,()=>{keys.clear();if(document.pointerLockElement)document.exitPointerLock?.();});
+const gps=new window.GPS(()=>me.ready?me:null,()=>world,()=>{keys.clear();if(document.pointerLockElement)document.exitPointerLock?.();},false,fastTravelWaypoint);
 $('open-map').onclick=e=>{e.preventDefault();gps.toggle();};
 addEventListener('keydown', e => { const k = e.key.toLowerCase(); if((k==='m'&&!e.repeat&&e.target?.tagName!=='INPUT')||(k==='escape'&&gps.opened)){e.preventDefault();gps.toggle();return;}if(gps.opened)return; if (['w', 'a', 's', 'd', ' ', 'shift', 'alt', 'x', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); if (!e.repeat) tapped.add(k); keys.add(k); } if (k === 'control' && !e.repeat) me.crouchOn = !me.crouchOn; if (k === 'v' && !e.repeat && !e.ctrlKey) { const m = rig.cycle(); toast('Camera: ' + {near: 'close', mid: 'standard', far: 'far', first: 'first person'}[m]); try { localStorage.setItem('roc.camera.v1', m); } catch {} } if (k === 'r' && !e.repeat) respawn(); if (k === 'h' && !e.repeat && !OW?.driving) $('help').hidden = !$('help').hidden; });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
@@ -2559,10 +2559,41 @@ let TRAVEL = null, travelSerial=0;
 const travelEl = Object.assign(document.createElement('div'), {id: 'travel-fade'});
 travelEl.style.cssText = 'position:fixed;inset:0;z-index:20;background:#05080a;color:#e8eef0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font:16px/1.5 system-ui;text-align:center;padding:0 24px;opacity:0;pointer-events:none;transition:opacity .6s';
 document.body.append(travelEl);
-function respawnAt(site, lines = [], done = null) {
-  if(regionMap&&!regionMap.contains(site.x,site.y)){site={x:spawnPoint[0],y:spawnPoint[1],name:'Liberty Pole'};lines=['Liberty Pole','Destination outside the story region; returned to the city.'];}
+// Fast travel uses the same fade/stream path as emergency travel, but never
+// falls back to an unvalidated coordinate when the target fails to load.
+function fastTravelWaypoint(point,name) {
+  if(!me.ready||!stream||controlsLocked()||REVIEW||SHELL?.paused||!Array.isArray(point)||point.length!==2||!point.every(Number.isFinite))return false;
+  const [x,y]=point;
+  if(regionMap&&!regionMap.contains(x,y))return false;
+  if(!world?.chunks?.some(c=>c.id===stream.id(x,y)))return false;
+  return respawnAt({x,y,name:name||'Waypoint'},[name||'Waypoint','Fast travel complete'],()=>writeSave(),{strict:true});
+}
+function safeWaypointSpawn(tx,ty) {
+  let best=null;
+  for(const chunk of stream.cache.values())for(const f of chunk.features){
+    const t=f.tags||{};
+    if(f.kind!=='road'||!t.highway||/motorway|trunk|_link|steps|path|track|footway|cycleway/.test(t.highway)||t.bridge&&t.bridge!=='no'||t.tunnel&&t.tunnel!=='no'||Number(t.layer)||t.indoor==='yes'||t.access==='private')continue;
+    for(let i=1;i<f.points.length;i++){
+      const a=f.points[i-1],b=f.points[i],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);if(len<.1)continue;
+      const nx=-dy/len,ny=dx/len,along=Math.max(0,Math.min(len,((tx-a[0])*dx+(ty-a[1])*dy)/len));
+      for(const offset of [-9,-6,-4,4,6,9]){
+        const x=a[0]+dx/len*along+nx*offset,y=a[1]+dy/len*along+ny*offset,d=Math.hypot(x-tx,y-ty);
+        if(d>70||!loaded(x,y)||Water.waterAt(x,y))continue;
+        const surface=groundSurfaceAt(x,y,true),score=d+(surface==='sidewalk'?0:surface==='vehicle'?25:10);
+        if(best&&score>=best.score)continue;
+        const z=walkGroundAt(x,y);
+        if(!Number.isFinite(z)||[.15,.9,1.65].some(h=>colliderHit(x,y,z+h,.45)))continue;
+        if(x>-855&&x<-716&&y>505&&y<615&&sibleyHall.height(x,y,z)!==null)continue;
+        best={x,y,z,score,heading:Math.atan2(dy,dx)};
+      }
+    }
+  }
+  return best;
+}
+function respawnAt(site, lines = [], done = null, options = {}) {
+  if(regionMap&&!regionMap.contains(site.x,site.y)){if(options.strict)return false;site={x:spawnPoint[0],y:spawnPoint[1],name:'Liberty Pole'};lines=['Liberty Pole','Destination outside the story region; returned to the city.'];}
   OW?.cancelInteraction?.();
-  TRAVEL = {x: site.x, y: site.y, name: site.name, lines, done, t: 0,serial:++travelSerial};
+  TRAVEL = {x: site.x, y: site.y, name: site.name, lines, done, t: 0,serial:++travelSerial,strict:!!options.strict,origin:options.strict?{x:me.x,y:me.y,z:me.z,heading:me.heading}:null};
   me.ready = false; me.action = null; me.vz = 0; me.speed = 0; keys.clear();
   // Every streamed travel uses the shared seven-second art/tip rotation.
   window.rocLoading?.stop?.(travelEl);
@@ -2579,9 +2610,20 @@ function travelTick(dt) {
   const T = TRAVEL; T.t += dt;
   const built = chunks.get(stream.id(T.x, T.y))?.group;
   if (!(built && T.t > 1.5) && T.t < 25) return; // after 25 s go with whatever has loaded
-  const s = findSpawn([T.x, T.y]); if (!s && T.t < 25) return;
-  const p = s && s.d < 250 ? s : {x: T.x, y: T.y};
-  me.x = p.x; me.y = p.y; me.z = walkGroundAt(p.x, p.y) + .5; me.vz = 0; me.heading = Math.atan2(T.y - p.y, T.x - p.x) + Math.PI; me.ready = true;
+  let p;
+  if(T.strict){
+    p=T.returning?(built?T.origin:null):safeWaypointSpawn(T.x,T.y);
+    if(!p){
+      if(T.t<25)return;
+      if(!T.returning){Object.assign(T,{x:T.origin.x,y:T.origin.y,t:0,returning:true,name:'Travel cancelled',lines:['Travel cancelled','No safe street landing was available. Returning you to your previous location.'],done:null});return;}
+      // The original coordinates are the only allowed fallback, not an unverified waypoint.
+      p=T.origin;
+    }
+  }else{
+    const s=findSpawn([T.x,T.y]);if(!s&&T.t<25)return;
+    p=s&&s.d<250?s:{x:T.x,y:T.y};
+  }
+  me.x=p.x;me.y=p.y;me.z=T.strict?p.z+(T.returning?0:.12):walkGroundAt(p.x,p.y)+.5;me.vz=0;if(T.strict){me.vx=me.vy=0;me.drawZ=null;me.speed=0;me.grounded=true;}me.heading=T.strict?p.heading:Math.atan2(T.y-p.y,T.x-p.x)+Math.PI;me.ready=true;
   TRAVEL = null;
   window.rocLoading?.stop?.(travelEl);travelEl.classList.remove('roc-loading-view');
   travelEl.style.transition='opacity .6s';
