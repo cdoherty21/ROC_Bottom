@@ -80,6 +80,7 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/police_world.js":("police_world.js","application/javascript; charset=utf-8"),
           "/junctions3d.js":("junctions3d.js","application/javascript; charset=utf-8"),
           "/road_grade_core.mjs":("road_grade_core.mjs","application/javascript; charset=utf-8"),
+          "/parking_layout.mjs":("parking_layout.mjs","application/javascript; charset=utf-8"),
           "/street_asset_core.mjs":("street_asset_core.mjs","application/javascript; charset=utf-8"),
           "/county_signals.mjs":("county_signals.mjs","application/javascript; charset=utf-8"),
           "/mapillary_street_points.mjs":("mapillary_street_points.mjs","application/javascript; charset=utf-8"),

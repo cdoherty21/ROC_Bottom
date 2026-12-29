@@ -257,7 +257,7 @@ export class SharedWorld {
     if (this.scanned && this.scanned('lamp', c.lamps.map(l => ({x: l.x, y: l.y, z: this.walkGroundAt(l.x, l.y), rot: l.heading})), this.group)) {
       c.mesh = true;
       if (this.lampFx) this.group.add(this.lampFx(c.lamps.map(l => ({x: l.x, y: l.y, ground: this.walkGroundAt(l.x, l.y), head: 4.15}))).group); // lantern of the 1.25x post lamp
-      for (const l of c.lamps) this.colliders.push({id: l.id, x: l.x, y: l.y, r: .16, top: 99, base: -99});
+      for (const l of c.lamps) this.colliders.push({id: l.id, x: l.x, y: l.y, r: .16, top: this.walkGroundAt(l.x,l.y)+4.2, base: this.walkGroundAt(l.x,l.y)-.2});
       return;
     }
     const mesh = new THREE.InstancedMesh(this.lampGeo, this.lampMat, c.lamps.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
@@ -265,11 +265,11 @@ export class SharedWorld {
     mesh.castShadow = !this.low; mesh.computeBoundingSphere(); mesh.userData.lamps = c.lamps.map(l => l.id);
     this.group.add(mesh); c.mesh = mesh;
     if (this.lampFx) this.group.add(this.lampFx(c.lamps.map(l => ({x: l.x + Math.cos(l.heading) * .85, y: l.y + Math.sin(l.heading) * .85, ground: this.walkGroundAt(l.x, l.y), head: 4.2}))).group);
-    for (const l of c.lamps) this.colliders.push({id: l.id, x: l.x, y: l.y, r: .14, top: 99, base: -99});
+    for (const l of c.lamps) this.colliders.push({id: l.id, x: l.x, y: l.y, r: .14, top: this.walkGroundAt(l.x,l.y)+4.2, base: this.walkGroundAt(l.x,l.y)-.2});
   }
   // Collision test for props (circles).
-  hit(x, y, z) {
-    for (const c of this.colliders) if (z < c.top - .3 && z > c.base - 2 && Math.hypot(x - c.x, y - c.y) < c.r + .3) return true;
+  hit(x, y, z, radius=.3) {
+    for (const c of this.colliders) if (z < c.top - .3 && z > c.base - .4 && Math.hypot(x - c.x, y - c.y) < c.r + radius) return true;
     return false;
   }
   tick(me, dt, now) {

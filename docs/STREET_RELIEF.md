@@ -169,3 +169,29 @@ after obtaining the game map (`node tools/cloud.mjs map`); requirements numpy, P
 pyproj. The script fails on missing imagery or insufficient observations.
 
 The USGS Identify reference tile near downtown was acquired October 5, 2019 at 0.6 m; individual other tiles are undated. This is historical relative evidence, not verified 2026 pavement condition.
+
+### Parking paint (December 28)
+
+The existing road generator produced a real mapped parking-lot outline, but no
+bay markings. The renderer therefore showed empty undifferentiated asphalt,
+even in lots with OSM-marked parking aisles and individual parking-space polygons.
+The new `parking_layout.mjs` uses two evidence levels:
+
+- Mapped rectangular parking-space polygons: paint their long side edges.
+- Where actual `service=parking_aisle` ways are mapped but individual bays are
+  not, estimate standard 2.6 × 5.3 m perpendicular bays adjacent to those ways.
+  Keep a minimum 6 m manoeuvring corridor plus clearance, leave aisle ends clear,
+  and reject any bay that crosses a mapped lot boundary, hole, sidewalk, road,
+  building footprint or known parking space. Do not invent a grid in a lot
+  without mapped aisles, or add lines to unpaved, street-side, underground,
+  multi-storey or rooftop parking.
+
+At browser publication `tools/parking_pack.mjs` packs the strokes into the
+assembled copy of the existing chunk street geometry as small `white` surfaces
+at 2.5 cm above the parking pavement, with a `parkingPaint` provenance field.
+No source map-data changes, runtime layout computation, extra per-stall draw calls,
+new props or collisions. Local Studio uses the same planner on demand. Geometry
+joins the existing texture/paint material and follows terrain. Paint placement
+adjacent to mapped aisles is an estimated layout, not a survey or photo-matched
+individual line. Explicit disability-symbol colors and curb barriers are not
+invented. This visual-only change does not alter vehicle access or physics.

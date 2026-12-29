@@ -56,6 +56,9 @@ function floorAt(env, x, y, z) {
   return g;
 }
 function free(env, x, y, z) {
+  // The game collider already tests the player capsule. Do not apply a
+  // second radius, which widened the player at a sidewalk or doorway.
+  if(env.bodySolid)return !env.bodySolid(x,y,z+.35);
   const r = MOVE.radius * .7;
   return !env.solid(x, y, z + .35) && !env.solid(x + r, y, z + .35) && !env.solid(x - r, y, z + .35) && !env.solid(x, y + r, z + .35) && !env.solid(x, y - r, z + .35);
 }

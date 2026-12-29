@@ -23,3 +23,34 @@ Downtown road tone uses the separate derived USGS NAIP atlas with 27,204 valid h
 
 ## Actual browser Low check
 At East Main / Inner Loop the smoothed game terrain had only 1.81 m deck-to-ground separation before repair, versus 6.02 m after. The same XY coordinate resolves to the lower Inner Loop way 605942556 at 0.41 m and upper East Main way 79146406 at 6.27 m. Actual car simulation drove 25.6 m through the crossing, ending at 9.67 m/s, with height staying between 0.21 and 0.42 m. Sibley/N. Clinton skyway had only 0.28 m separation before and 7.16 m after; vehicle elevation remains on the street at both queries, not on the pedestrian enclosure. Low screenshots use matching camera and time; cloud software-render counts are not the owner's laptop FPS.
+
+## Drivable ground and parking access (December 28)
+The AI traffic graph is not a physical road boundary. Previously, every
+footprint sample outside a buffered road centreline returned a soft collision;
+cars could be immobilized by an invisible fence in an open parking lot.
+The physical vehicle query now accepts loaded, reachable ground including
+driveways, parking, sidewalks and plazas. Real obstacles, bridge railings,
+deep water and large unsupported height transitions still stop cars.
+Traffic contact uses each rendered car's dimensions, not a universal circle.
+Visible non-Low highway barriers now use matching cross-section collision
+rings, rather than relying on an invisible centreline fence. A saved vehicle
+can be restored in a valid parking lot. No navigation-graph intersections
+or geographic coordinates were changed.
+
+Walking and driving use the same terrain triangles as the rendered quality
+level. The walking capsule is no longer inflated a second time in its
+movement probe. Bounds indexes built per loaded tile narrow the hot collision
+and street-surface queries; they retain all bounds that can intersect a probe.
+Shared lamp collisions stop at the model's actual height instead of extending
+through elevated streets. The improvement is not yet a full rigid-body
+suspension or a survey of every driveway/curb.
+
+**Real browser regression:** a mapped paved parking entry near the Liberty
+Pole, from game coordinate (-628.281, 684.725) toward (-623.967, 694.038),
+had a clear, loaded footprint. On the previous release, the same car and
+throttle moved 0.935 m before repeatedly stopping; with the collision policy
+repair it traveled the entire 10.36 m into the lot, retained 100 health, and
+was no longer on an AI road. This is an actual Low browser simulation, not
+an assertion of laptop frame rate. Tests cover physical walls, water,
+bridge rails/grades, narrow walking gaps, rendered height and contact bounds.
+See STREET_RELIEF.md for the parking-line bake and its evidence limits.
