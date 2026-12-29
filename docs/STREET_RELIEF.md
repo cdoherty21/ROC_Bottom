@@ -143,3 +143,29 @@ What a road is made of now:
 Limits: one photo on one sunny day, registered to about 1 m; repaving since then is not included; the shapes of the paint
 flakes are generated (only the amount is measured); green lane wear is not measured; wet darkening is a typical value.
 Views: `road-asphalt-close`, `road-tone-top`, `street-cracks-main`. Tests: `tests/test_pavement.py`, `node tests/test_pavement.mjs`.
+
+### Public browser pavement (December 28 update)
+
+GitHub Pages deliberately omits the local-only NYS orthophotos and Mapillary crack
+data. The public build now uses a **separate, public-domain USGS NAIP** measurement
+([imagery service](https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/),
+[public-domain source terms](https://www.usgs.gov/centers/eros/science/usgs-eros-archive-aerial-photography-national-agriculture-imagery-program-naip)).
+The generator samples the actual imagery in the game CRS over a 2 km × 2 km
+downtown pilot using existing mapped road interiors, excludes edges, modeled
+markings, vegetation, dark/color-biased shadows and bright outliers, and retains
+robust median estimates at 4 m resolution. Source imagery is not redistributed.
+The small derived `cloud/naip-pavement.json` stores source coordinates, date,
+review extent and observations. It is loaded once from the same deployed game,
+then interpolated into the existing pavement atlas; no new GPU textures,
+draw calls or external runtime network requests. Unknown cells remain neutral.
+Paint coverage is still the documented 70% fallback, not measured from NAIP;
+Low uses the same photo-derived CC0 aggregate grain to break its uniform paint
+opacity. NAIP is too coarse to locate individual cracks, potholes, small utility
+cuts or drainage depressions, and is not proof of current pavement condition.
+Do not invent these details. Local measured NYS maps remain unchanged.
+
+Regenerate with `python tools/measure_naip_pavement.py .cloud/map cloud/naip-pavement.json`
+after obtaining the game map (`node tools/cloud.mjs map`); requirements numpy, Pillow,
+pyproj. The script fails on missing imagery or insufficient observations.
+
+The USGS Identify reference tile near downtown was acquired October 5, 2019 at 0.6 m; individual other tiles are undated. This is historical relative evidence, not verified 2026 pavement condition.

@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {bridgeNormal,reachableDeck,spanProjection} from '../road_grade_core.mjs';
+const bridge={pts:[[-10,0,6],[10,0,6]],half:4,kind:'road',ids:['upper']};
+const sky={pts:[[0,-10,11],[0,10,11]],half:2,kind:'skyway',ids:['skyway']};
+const foot={pts:[[0,-10,5],[0,10,5]],half:2,kind:'path',ids:['foot']};
+const rail={pts:[[-10,0,7],[10,0,7]],half:3,kind:'rail',ids:['rail']};
+assert.equal(reachableDeck([bridge,sky,foot,rail],0,0,1,['road']),null);
+assert.equal(reachableDeck([bridge,sky,foot,rail],0,0,6.6,['road']),6);
+assert.equal(reachableDeck([bridge,sky,foot,rail],0,0,30,['road','path']),6);
+assert.equal(reachableDeck([bridge],0,0,6.6,['road'],'not-upper'),null);
+assert.equal(reachableDeck([bridge],0,0,6.6,['road'],'upper'),6);
+const points=[[0,0,3],[5,0,3],[5,5,3]];
+assert.deepEqual(bridgeNormal(points,0),[-0,1]);
+const mid=bridgeNormal(points,1);assert(Math.abs(mid[0]+1)<1e-8&&Math.abs(mid[1]-1)<1e-8);
+assert.equal(spanProjection(bridge,0,0).z,6);
+console.log('Grade-aware vehicle deck, skyway exclusion, shared bridge edge and source identity passed');
