@@ -28,7 +28,37 @@
   }
   const scope = () => once('scope',async()=>{const raw=window.RegionMap?await gz('regions.json.gz'):null;return raw?new window.RegionMap(await raw.json()):null;});
   const graph = () => once('graph', async () => { const d = await (await gz('roads.json.gz')).json(), cells = new Set(d.chunks), s = d.size; const region=await scope(); return new window.ROCGps.RoadGraph(d.roads, (x, y) => (!region||region.contains(x,y))&&cells.has(`${s}:${Math.floor(x/s)}:${Math.floor(y/s)}`)); });
+  // Large full-region routing is explicitly lazy and built on a worker, avoiding
+  // a multi-second walking/render hitch when opening GPS on the laptop.
+  let roadWorker=null,roadSeq=0;const roadPending=new Map();
+  function remoteGraph(method,...args){
+    if(typeof Worker==='undefined')return graph().then(g=>g[method](...args));
+    if(!roadWorker){
+      try{roadWorker=new Worker(asset('gps-worker.js'));}catch{return graph().then(g=>g[method](...args));}
+      roadWorker.onmessage=({data})=>{const p=roadPending.get(data.id);if(!p)return;roadPending.delete(data.id);clearTimeout(p.timer);data.error?p.reject(Error(data.error)):p.resolve(data.result);};
+      roadWorker.onerror=()=>{for(const p of roadPending.values()){clearTimeout(p.timer);p.reject(Error('Road worker unavailable'));}roadPending.clear();roadWorker.terminate();roadWorker=null;};
+    }
+    return new Promise((resolve,reject)=>{const id=++roadSeq,timer=setTimeout(()=>{roadPending.delete(id);reject(Error('Road graph is still loading; retry shortly'));},45000);roadPending.set(id,{resolve,reject,timer});roadWorker.postMessage({id,method,args});});
+  }
   const houses = () => once('houses', async () => (await (await gz('footprints.json.gz'))?.json()) || []);
+  // Large regional footprint coverage stays tiled even in the 2D map. The
+  // original build is still supported; never load the whole expanded dataset.
+  const footprintIndex=()=>once('footprint-index',async()=>{const r=await gz('footprint_tiles/index.json.gz');const d=r?await r.json():null;return d?.schema==='roc-building-tiles/1'&&Number.isFinite(d.tile_m)&&Array.isArray(d.tiles)?{...d,tileSet:new Set(d.tiles)}:null;});
+  const footprintCache=new Map();
+  async function footprintTile(id){
+    if(footprintCache.has(id)){const p=footprintCache.get(id);footprintCache.delete(id);footprintCache.set(id,p);return p;}
+    const p=(async()=>{const r=await gz('footprint_tiles/'+id+'.json.gz');if(!r)throw Error('Building footprint tile unavailable');return r.json();})();
+    footprintCache.set(id,p);while(footprintCache.size>40)footprintCache.delete(footprintCache.keys().next().value);
+    try{return await p;}catch(e){if(footprintCache.get(id)===p)footprintCache.delete(id);throw e;}
+  }
+  async function housesIn(b){
+    const idx=await footprintIndex().catch(()=>null);if(!idx)return houses();
+    const t=idx.tile_m,ids=[];
+    for(let x=Math.floor(b[0]/t);x<=Math.floor(b[2]/t);x++)for(let y=Math.floor(b[1]/t);y<=Math.floor(b[3]/t);y++){const id=x+'_'+y;if(idx.tileSet.has(id))ids.push(id);}
+    const lists=await Promise.all(ids.map(footprintTile)), unique=new Map();
+    for(const rows of lists)for(const [id,rings] of rows)unique.set(id,rings);
+    return [...unique.values()];
+  }
   // Regional roads are a separate display-only cartography dataset. These
   // records must never enter RoadGraph, snap(), search(), physics or traffic.
   const chartIndex=()=>once('chart-index',async()=>{const r=await gz('cartography/index.json.gz');const d=r?await r.json():null;return d?.schema==='roc-road-chart/1'?d:null;});
@@ -52,16 +82,16 @@
         const region=await scope(),start=n('start'),end=n('end');
         if(![start,end].every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)))throw Error('Invalid route endpoints');
         if(region&&(!region.contains(...start)||!region.contains(...end)))throw Error('Outside the ROC Bottom story region');
-        return json((await graph()).route(start,end));
+        return json(await remoteGraph('route',start,end));
       }
-      if(what==='search')return json((await graph()).search((q.get('q')||'').slice(0,100)));
+      if(what==='search')return json(await remoteGraph('search',(q.get('q')||'').slice(0,100)));
       const b=n('bounds'),major=(q.get('major')??'1')==='1';if(!Array.isArray(b)||b.length!==4||!b.every(Number.isFinite)||b[0]>b[2]||b[1]>b[3])throw Error('Invalid map bounds');
-      if(what==='roads')return json((await graph()).map(b,major));
+      if(what==='roads')return json(await remoteGraph('map',b,major));
       const requested=Number(q.get('level')),level=q.has('level')&&Number.isInteger(requested)&&requested>=0&&requested<=4?requested:major?0:q.get('detail')==='1'?4:2;
       let roadChart=null;try{roadChart=await chart(b,level);}catch{}
       // Missing chart is a fallback only; never blend duplicate TIGER and OSM strokes.
-      const roads=roadChart??(major?(await graph()).overview(b):(await graph()).map(b,false));
-      let buildings = []; if (!major && q.get('detail') === '1' && Math.max(b[2]-b[0], b[3]-b[1]) <= 9000) buildings = (await houses()).filter(p => { const r = p[0]; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of r) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return x1 >= b[0] && x0 <= b[2] && y1 >= b[1] && y0 <= b[3]; }).slice(0, 4200);
+      const roads=roadChart??(major?await remoteGraph('overview',b):await remoteGraph('map',b,false));
+      let buildings = []; if (!major && q.get('detail') === '1' && Math.max(b[2]-b[0], b[3]-b[1]) <= 9000) buildings = (await housesIn(b)).filter(p => { const r = p[0]; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of r) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return x1 >= b[0] && x0 <= b[2] && y1 >= b[1] && y0 <= b[3]; }).slice(0, 4200);
       return json({roads, buildings, referenceRoads:roadChart!==null});
     } catch (e) { return json({error: e.message}, 400); }
   }

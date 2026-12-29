@@ -3,6 +3,7 @@ import {packParking} from './parking_pack.mjs';
 import {packSurfaces} from './surface_pack.mjs';
 import {packRegion} from './region_pack.mjs';
 import {packDataROC} from './dataroc/pack_overlays.mjs';
+import {applyRegionExtension} from './region_extension.mjs';
 // The whole game as a static site: no desktop, no Studio, no Python.
 //   node tools/cloud.mjs map              fetch the real Rochester map that GitHub built (branch map-data) into .cloud/map
 //   node tools/cloud.mjs buildings        fetch the baked photographic buildings and their textures (from the published site) into photoreal/
@@ -14,6 +15,10 @@ import {createHash} from 'node:crypto';
 import fs from 'node:fs'; import path from 'node:path'; import http from 'node:http'; import zlib from 'node:zlib'; import {execFileSync, execSync} from 'node:child_process'; import {createRequire} from 'node:module'; import {fileURLToPath} from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), WORK = path.join(ROOT, '.cloud'), read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 export const mapDir = () => process.env.ROC_MAP || path.join(WORK, 'map');
+// An explicit local/test map is its own input. Only the default production map
+// implicitly consumes the compatible release pair; explicit extensions still
+// require their own verified base SHA.
+function regionPin(map=mapDir()){if(path.resolve(map)!==path.resolve(WORK,'map'))return null;const f=path.join(ROOT,'cloud/regional-release.json');if(!fs.existsSync(f))return null;const p=JSON.parse(fs.readFileSync(f));if(!['map_data_sha','extension_sha'].every(k=>/^[a-f0-9]{40}$/.test(p[k]||'')))throw Error('Invalid regional release pin');return p;}
 // The game owns its deployment manifest. Desktop tooling is not part of the public build.
 export function routes() { return new Map(Object.entries(JSON.parse(read('cloud/game_files.json')))); }
 
@@ -68,12 +73,12 @@ export function build(out = path.join(WORK, 'site'), map = mapDir()) {
   // three.js, with every loader address passed through static_api.js
   fs.renameSync(path.join(out, 'vendor/three.module.min.js'), path.join(out, 'vendor/three.core.js'));
   fs.writeFileSync(path.join(out, 'vendor/three.module.min.js'), "import {DefaultLoadingManager} from './three.core.js';\nDefaultLoadingManager.setURLModifier(u => window.ROC ? window.ROC.url(u) : u);\nexport * from './three.core.js';\n");
-  for (const f of ['gps_core.js', 'static_api.js', 'touch.js', 'naip-pavement.json', 'loading_art.js']) fs.copyFileSync(path.join(ROOT, 'cloud', f), path.join(out, f));
+  for (const f of ['gps_core.js', 'gps-worker.js', 'static_api.js', 'touch.js', 'naip-pavement.json', 'loading_art.js']) fs.copyFileSync(path.join(ROOT, 'cloud', f), path.join(out, f));
   let h = fix(read('play3d.html'), false).replace('initial-scale=1"', 'initial-scale=1,maximum-scale=1,viewport-fit=cover"').replace('<title>ROC Bottom</title>', '<title>ROC Bottom</title><link rel="icon" href="data:,">').replace(/<a href="\/play">.*?<\/a><a href="\/studio">.*?<\/a>/, '')
     .replace('Streaming local chunks — no internet needed.', 'Loading the streets around the Liberty Pole.').replace('<script src="./world.js">', '<script src="./gps_core.js"></script><script src="./static_api.js"></script><script src="./world.js">').replace('</body>', '<script type="module" src="./touch.js"></script></body>');
   if (!h.includes('loading_art.js')) h = h.replace('<script src="./gps_core.js"></script>', '<script src="./loading_art.js"></script><script src="./gps_core.js"></script>');
   if (!h.includes('static_api.js')) throw Error('play3d.html changed: could not add static_api.js'); fs.writeFileSync(path.join(out, 'index.html'), h);
-  fs.cpSync(map, path.join(out, 'map'), {recursive: true}); console.log('DataROC:',packDataROC(path.join(out,'map'),path.join(ROOT,'cloud','dataroc'),path.join(ROOT,'mapillary_street_points.mjs'))); console.log('story region:',packRegion(path.join(out,'map'),path.join(ROOT,'cloud','roc_region.json'))); const regionFile=path.join(out,'map','regions.json.gz');if(fs.existsSync(regionFile)&&JSON.parse(zlib.gunzipSync(fs.readFileSync(regionFile))).label==='ROC Bottom — Rochester story region')fs.cpSync(path.join(ROOT,'cloud','road_chart'),path.join(out,'map','cartography'),{recursive:true}); console.log('parking paint:', packParking(path.join(out, 'map'))); console.log('measured surface data:',packSurfaces(path.join(out,'map'),path.join(ROOT,'cloud','surface'),process.env.ROC_REVIEWED_DEFECTS || null)); if (fs.existsSync(path.join(ROOT, 'photoreal'))) fs.cpSync(path.join(ROOT, 'photoreal'), path.join(out, 'photoreal'), {recursive: true}); else console.warn('No photoreal/ folder: buildings will be plain. Run: node tools/cloud.mjs buildings'); fs.cpSync(path.join(ROOT, 'web'), path.join(out, 'sibley-square'), {recursive: true}); fs.writeFileSync(path.join(out, '.nojekyll'), '');
+  fs.cpSync(map, path.join(out, 'map'), {recursive: true}); console.log('DataROC:',packDataROC(path.join(out,'map'),path.join(ROOT,'cloud','dataroc'),path.join(ROOT,'mapillary_street_points.mjs'))); console.log('story region:',packRegion(path.join(out,'map'),path.join(ROOT,'cloud','roc_region.json'))); const regionFile=path.join(out,'map','regions.json.gz');if(fs.existsSync(regionFile)&&JSON.parse(zlib.gunzipSync(fs.readFileSync(regionFile))).label==='ROC Bottom — Rochester story region')fs.cpSync(path.join(ROOT,'cloud','road_chart'),path.join(out,'map','cartography'),{recursive:true}); console.log('parking paint:', packParking(path.join(out, 'map'))); console.log('measured surface data:',packSurfaces(path.join(out,'map'),path.join(ROOT,'cloud','surface'),process.env.ROC_REVIEWED_DEFECTS || null)); const regionRelease=regionPin(map),ext=process.env.ROC_REGION_EXTENSION||(regionRelease&&path.join(WORK,'region-extension'));if(ext) console.log('Verified regional extension:',applyRegionExtension(path.join(out,'map'),path.resolve(ext),process.env.ROC_REGION_BASE_MAP_SHA||regionRelease?.map_data_sha)); if (fs.existsSync(path.join(ROOT, 'photoreal'))) fs.cpSync(path.join(ROOT, 'photoreal'), path.join(out, 'photoreal'), {recursive: true}); else console.warn('No photoreal/ folder: buildings will be plain. Run: node tools/cloud.mjs buildings'); fs.cpSync(path.join(ROOT, 'web'), path.join(out, 'sibley-square'), {recursive: true}); fs.writeFileSync(path.join(out, '.nojekyll'), '');
   fs.copyFileSync(path.join(ROOT, "cloud/mercantile.html"), path.join(out, "mercantile.html"));
   const left = []; for (const f of fs.readdirSync(out)) if (/\.(js|html)$/.test(f)) for (const m of fs.readFileSync(path.join(out, f), 'utf8').matchAll(/(?:from |import\(|src=|href=)['"]\/(?!api)[^'"]*/g)) left.push(f+': '+m[0]);
   if (left.length) throw Error('Addresses that need the desktop server:\n'+left.join('\n'));
@@ -121,7 +126,7 @@ export function build(out = path.join(WORK, 'site'), map = mapDir()) {
     fs.writeFileSync(index,fs.readFileSync(index,'utf8').replace('id="loading" class="roc-boot" role="status">','id="loading" class="roc-boot" role="status">'+layer));
   }
   const version = sum.digest('hex').slice(0,10), tag = '?v='+version, builtAt = new Date().toISOString();
-  fs.writeFileSync(path.join(out,'release.json'), JSON.stringify({version, built_at: builtAt, commit: process.env.ROC_SOURCE_SHA || process.env.GITHUB_SHA || null, map_commit: fs.existsSync(path.join(map,'about.json')) ? JSON.parse(fs.readFileSync(path.join(map,'about.json'),'utf8')).commit || null : null}));
+  fs.writeFileSync(path.join(out,'release.json'), JSON.stringify({version, built_at: builtAt, commit: process.env.ROC_SOURCE_SHA || process.env.GITHUB_SHA || null, map_commit: fs.existsSync(path.join(map,'about.json')) ? JSON.parse(fs.readFileSync(path.join(map,'about.json'),'utf8')).commit || null : null, ...(regionRelease?{map_data_git_sha:regionRelease.map_data_sha,region_extension_sha:regionRelease.extension_sha}:{})}));
   const index = path.join(out,'index.html'); fs.writeFileSync(index, fs.readFileSync(index,'utf8').replace('</head>', '<meta name="roc-release" content="'+version+'"><meta name="roc-release-time" content="'+builtAt+'"></head>'));
   for (const f of code) if (!f.endsWith('.css')) { const s = fs.readFileSync(f, 'utf8'), t = s.replace(/((?:\bfrom|\bimport)\s*\(?\s*|\b(?:src|href)=)(["'])(\.\.?\/[\w./-]+\.(?:js|css|jpg|jpeg|webp|png))\2/g, `$1$2$3${tag}$2`); if (t !== s) fs.writeFileSync(f, t); }
   let n = 0, b = 0; const walk = d => fs.readdirSync(d, {withFileTypes: true}).forEach(e => { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else { n++; b += fs.statSync(p).size; } }); walk(out);
@@ -139,10 +144,13 @@ async function proving() {
   put('roads', {size: snap.world.size, chunks: snap.world.chunks.map(c => c.id), roads: [...roads.values()].map(({name, points, tags}) => ({name, points, tags}))}); put('footprints', [...homes.values()]); put('massing', await get('/api/massing')); put('interiors', []); put('props', {roles: {}}); put('build', {latest: null}); s.close(); console.log('synthetic test map in', out);
 }
 function fetchMap() {
-  const out = mapDir(); fs.rmSync(out, {recursive: true, force: true}); fs.mkdirSync(path.dirname(out), {recursive: true});
-  const url = execFileSync('git', ['-C', ROOT, 'remote', 'get-url', 'origin']).toString().trim(); execFileSync('git', ['clone', '-q', '--depth', '1', '--branch', 'map-data', url, out], {stdio: 'inherit'}); fs.rmSync(path.join(out, '.git'), {recursive: true, force: true});
-  console.log(fs.readFileSync(path.join(out, 'about.json'), 'utf8'));
+  const out=mapDir(),pin=regionPin(),url=execFileSync('git',['-C',ROOT,'remote','get-url','origin']).toString().trim();
+  const exact=(dir,sha)=>{fs.rmSync(dir,{recursive:true,force:true});fs.mkdirSync(dir,{recursive:true});execFileSync('git',['init','-q',dir]);execFileSync('git',['-C',dir,'fetch','--depth','1',url,sha],{stdio:'inherit'});execFileSync('git',['-C',dir,'checkout','-q','--detach','FETCH_HEAD']);if(execFileSync('git',['-C',dir,'rev-parse','HEAD']).toString().trim()!==sha)throw Error('Pinned regional data revision mismatch');fs.rmSync(path.join(dir,'.git'),{recursive:true,force:true});};
+  if(pin){exact(out,pin.map_data_sha);exact(path.join(WORK,'region-extension'),pin.extension_sha);}
+  else{fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(path.dirname(out),{recursive:true});execFileSync('git',['clone','-q','--depth','1','--branch','map-data',url,out],{stdio:'inherit'});fs.rmSync(path.join(out,'.git'),{recursive:true,force:true});}
+  console.log(fs.readFileSync(path.join(out,'about.json'),'utf8'));
 }
+
 export async function browser({w = 1280, h = 720, phone = false} = {}) {
   let pw; try { pw = createRequire(path.join(execSync('npm root -g').toString().trim(), 'x.js'))('playwright'); } catch { pw = createRequire(import.meta.url)('playwright'); }
   const b = await pw.chromium.launch({args: process.env.ROC_GPU ? [] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']});
