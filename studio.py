@@ -69,6 +69,12 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/city_forms.mjs":("city_forms.mjs","application/javascript; charset=utf-8"),
           "/city":("city.html","text/html; charset=utf-8"),"/city.js":("city.js","application/javascript; charset=utf-8"),
           "/forms3d.js":("forms3d.js","application/javascript; charset=utf-8"),
+          "/weapon_config.js":("weapon_config.js","application/javascript; charset=utf-8"),
+          "/weapon_models.js":("weapon_models.js","application/javascript; charset=utf-8"),
+          "/vendor/FBXLoader.js":("vendor/FBXLoader.js","application/javascript; charset=utf-8"),
+          "/vendor/NURBSCurve.js":("vendor/NURBSCurve.js","application/javascript; charset=utf-8"),
+          "/vendor/NURBSUtils.js":("vendor/NURBSUtils.js","application/javascript; charset=utf-8"),
+          "/vendor/fflate.module.js":("vendor/fflate.module.js","application/javascript; charset=utf-8"),
           "/pistol3d.js":("pistol3d.js","application/javascript; charset=utf-8"),
           "/wet_reflect.js":("wet_reflect.js","application/javascript; charset=utf-8"),
           "/failure_state.mjs":("failure_state.mjs","application/javascript; charset=utf-8"),
@@ -270,6 +276,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_data((ROOT/"world_panel.js").read_bytes(), mime="application/javascript; charset=utf-8")
             if re.fullmatch(r"/photoreal/(?:[a-z0-9]+/)?[-a-z0-9_]+\.(?:json|jpg|png|webp|bin\.gz)", path) and (ROOT/path[1:]).is_file():
                 return self.send_data((ROOT/path[1:]).read_bytes(), mime={"json":"application/json","jpg":"image/jpeg","png":"image/png"}.get(path.rsplit(".",1)[1],"application/octet-stream"))
+            if path.startswith("/models/weapons/"):
+                folder = ROOT / "models" / "weapons"
+                names = [f.name for f in folder.glob("*") if f.is_file() and not f.is_symlink()
+                         and re.fullmatch(r"[a-z0-9_-]+\.(glb|fbx|jpg|jpeg|png|webp)", f.name)]
+                if path == "/models/weapons/index.json":
+                    return self.send_data(sorted(names))
+                name = path.rsplit("/", 1)[-1]
+                if name in names:
+                    return self.send_data((folder/name).read_bytes(), mime="application/octet-stream")
             if path in STATIC:
                 name,mime=STATIC[path]
                 return self.send_data((ROOT/name).read_bytes(), mime=mime)

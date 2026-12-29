@@ -2845,7 +2845,7 @@ async function start() {
   // Open-world layer: optional; the walking game runs without it if its data cannot load.
   try {
     const data = gameplayData;
-    if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, me, cam, keys, input, colliderHit, walkGroundAt, vehicleGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
+    if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, renderer, me, cam, keys, input, colliderHit, walkGroundAt, vehicleGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
       stream: () => stream, sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, busy: () => controlsLocked()||inspector.open||!!SHELL?.paused, playing:()=>!!SHELL?.playing&&!SHELL?.paused&&!controlsLocked(), failureActive:()=>failure.active, failure:(kind,reset)=>kind==='flatlined'?failure.TriggerFlatlined(reset):failure.TriggerCuffed(reset), storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock: (fx, fy, s) => knockDown(me, fx, fy, s),
       world: () => ({hour: CLOCK?.hour ?? 19, rain: WEATHER?.kind === 'rain', night: NIGHT.value, density: density(CLOCK?.hour ?? 19)})});
   } catch (e) { console.warn('Open-world layer unavailable', e); }

@@ -6,8 +6,17 @@ const actualSource = 'a'.repeat(40), triggerSource = 'b'.repeat(40);
 const previousSource = process.env.ROC_SOURCE_SHA, previousTrigger = process.env.GITHUB_SHA;
 process.env.ROC_SOURCE_SHA=actualSource;process.env.GITHUB_SHA=triggerSource;
 fs.writeFileSync(path.join(process.env.ROC_MAP,'about.json'),JSON.stringify({commit:'1234567'}));
-const {build} = await import('../tools/cloud.mjs'); build(path.join(tmp, 'site'));
-const has = f => fs.existsSync(path.join(tmp, 'site', f)); for (const f of ['index.html', 'mercantile.html', 'sibley.js', 'play3d.js', 'static_api.js', 'touch.js', 'gps_core.js', 'gameplay.json', 'map/snapshot.json.gz', 'sibley-square/index.html', 'vendor/three.core.js', '.nojekyll']) assert(has(f), f);
+const {build,packWeapons} = await import('../tools/cloud.mjs');
+const imports = path.join(tmp,'imports'), dest = path.join(tmp,'pack');
+fs.mkdirSync(imports);
+for (const file of ['pistol.glb','rifle.fbx','grip.png','source.blend']) fs.writeFileSync(path.join(imports,file),file);
+packWeapons(dest,imports);
+const packedModels = path.join(dest,'models/weapons');
+assert.deepEqual(JSON.parse(fs.readFileSync(path.join(packedModels,'index.json'))),['grip.png','pistol.glb','rifle.fbx']);
+assert.equal(fs.readFileSync(path.join(packedModels,'rifle.fbx'),'utf8'),'rifle.fbx');
+assert.ok(!fs.existsSync(path.join(packedModels,'source.blend')));
+build(path.join(tmp, 'site'));
+const has = f => fs.existsSync(path.join(tmp, 'site', f)); for (const f of ['models/weapons/index.json','vendor/FBXLoader.js','weapon_models.js','index.html', 'mercantile.html', 'sibley.js', 'play3d.js', 'static_api.js', 'touch.js', 'gps_core.js', 'gameplay.json', 'map/snapshot.json.gz', 'sibley-square/index.html', 'vendor/three.core.js', '.nojekyll']) assert(has(f), f);
 for (const f of fs.readdirSync(path.join(tmp, 'site'))) if (f.endsWith('.js')) { const m = path.join(tmp, 'x.mjs'); fs.copyFileSync(path.join(tmp, 'site', f), m); execFileSync(process.execPath, ['--check', m]); for (const [, n] of fs.readFileSync(m, 'utf8').matchAll(/from ['"]\.\/([^'"?]+)[^'"]*['"]/g)) assert(has(n), `${f} imports ${n}`); }
 const tags = new Set(), site = path.join(tmp, 'site'); let links = 0; // every script and import carries the same version, or browsers mix old and new files
 for (const f of ['index.html', 'mercantile.html', ...fs.readdirSync(site).filter(f => f.endsWith('.js')), ...fs.readdirSync(path.join(site, 'vendor')).filter(f => f.endsWith('.js')).map(f => 'vendor/'+f)]) for (const [, u] of fs.readFileSync(path.join(site, f), 'utf8').matchAll(/(?:\bfrom|\bsrc=)\s*['"](\.\.?\/[^'"]+)['"]/g)) { links++; tags.add(u.split('?v=')[1]); }

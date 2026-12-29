@@ -376,8 +376,17 @@ export function createOpenWorld(api) {
   // --- weapons
   const arsenal = new Arsenal();
   let equipMotion=0;
-  // Foam Dart Pistol on the hero (presentation only; Arsenal still decides every shot): pistol3d.js.
-  const pistol = new PistolPresenter({parent: scene, low: LOW, ground: (x, y, z) => walkGroundAt(x, y, z), sound: pistolSound});
+  // Warm imported models before they are first drawn.
+  const pistol = new PistolPresenter({parent: scene, warm: async group => {
+    group.traverse(o => {
+      if (!o.isMesh) return;
+      o.raycast = () => {}; // A socketed weapon never intercepts the player's own shot.
+      for (const material of [o.material].flat()) {
+        for (const value of Object.values(material)) if (value?.isTexture && value.image) api.renderer?.initTexture(value);
+      }
+    });
+    if (!group.getObjectByName('MissingWeapon')) await api.renderer?.compileAsync(group,camera,scene);
+  }, ground: (x, y, z) => walkGroundAt(x, y, z), sound: pistolSound});
   let sights = 0, pose;
   const bat = new THREE.Mesh(new THREE.CylinderGeometry(.035,.014,.83,14),mat(0x935b32));
   bat.geometry.translate(0,.32,0); bat.visible=false; root.add(bat);
@@ -386,11 +395,13 @@ export function createOpenWorld(api) {
     const w = arsenal.weapon, m = pistol.model;
     const scope = w.finish==='scope' && sights>.85 && !arsenal.reloading && !wheelOpen && !driving;
     scopeOverlay.hidden = !scope;
-    if (scope) { m.group.visible=false; return; }
-    if (!pose || !w.length || driving || boarding || me.swimming || (!api.firstPerson?.() && sights < .01 && hero.rig.skinned)) return;
+    if (!pose || !pistol.models.has(w.id) || driving || boarding || me.swimming ||
+        (!api.firstPerson?.() && sights < .01 && pistol.socket)) return;
+    pistol.mountAt(pistol.parent);
     const lift = Math.sin((pose.reload ?? 0)*Math.PI), hip = 1-sights;
-    m.group.visible = pose.inHand;
-    m.group.position.set(.14*hip+.075*lift, -m.sight-.115*hip-.24*(1-pose.draw)+.025*lift, -.39+.04*pose.kick-.08*hip-.31*lift);
+    m.group.visible = pose.inHand && !scope;
+    m.group.position.set(.14*hip+.075*lift, -.115*hip-.24*(1-pose.draw)+.025*lift, -.39+.04*pose.kick-.08*hip-.31*lift);
+    m.group.position.addScaledVector(m.aim,-sights).addScaledVector(m.aimPoint.position,-hip);
     m.group.position.applyQuaternion(camera.quaternion).add(camera.position);
     m.group.quaternion.copy(camera.quaternion);
     m.group.rotateY(.14*hip+.35*lift); m.group.rotateX(.105*pose.kick-.08*lift); m.group.rotateZ(-.65*lift);
@@ -411,11 +422,11 @@ export function createOpenWorld(api) {
       bat.rotateZ(Math.PI/2);
     }
     pistol.select(w);
-    const zoom = w.length && me.aimZoom && !busy && !wheelOpen && !driving && !me.swimming;
+    const zoom = pistol.models.has(w.id) && me.aimZoom && !busy && !wheelOpen && !driving && !me.swimming;
     sights += Math.max(-dt*5, Math.min(dt*5, Number(!!zoom)-sights));
-    return pose = pistol.update(dt, {rig: hero.rig, equipped: !!arsenal.weapon.length || arsenal.current === 'dart', unarmed: arsenal.current === 'unarmed', away: driving || !!boarding || !!me.swimming, busy,
+    return pose = pistol.update(dt, {rig: hero.rig, equipped: pistol.models.has(w.id), unarmed: arsenal.current === 'unarmed', away: driving || !!boarding || !!me.swimming, busy,
       visible: hero.root.visible, aim: !!me.aimZoom, crouch: me.gait === 'crouch', aimPoint: camera.position.clone().addScaledVector(f, 25),
-      reload: (!!w.length || w.id === 'dart') && arsenal.reloading > 0 ? 1 - arsenal.reloading / w.reload : null});
+      reload: pistol.models.has(w.id) && arsenal.reloading > 0 ? 1 - arsenal.reloading / w.reload : null});
   }
   const shots = [];
   const snowMat = mat(0xf6f8fb, {roughness: .9}), snowGeo = new THREE.SphereGeometry(.1, 8, 6);
@@ -637,7 +648,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     const w = loadout.selected(wheelSel);
     if (cancel || w === arsenal.weapon) return;
     arsenal.equip(w.id);
-    equipMotion = (w.length || w.id==='dart') && hero.rig.skinned ? 0 : .52;
+    equipMotion = pistol.models.has(w.id) && hero.rig.skinned ? 0 : .52;
     toast(w.label + (w.mag ? ' · Q reload · RMB aim · click or RT fire' : ''));
   }
   addEventListener('mousemove', e => {
@@ -845,11 +856,17 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     if(api.failureActive?.() || boarding || driving || wheelOpen || me.swimming)return;equipMotion=0;
     if (arsenal.weapon.kind === 'melee') { punch(); return; }
     const pull = pullTrigger(arsenal), w = pull.fired;
-    if (!w) { if (pull.result === 'dry' && (arsenal.weapon.length || arsenal.current === 'dart')) pistol.dry(); if (arsenal.reloading) toast('Reloading…'); return; }
-    if (w.length || w.id === 'dart') { pistol.select(w); pistol.shot(); } // kick, flash and sound only for a shot the game accepted
+    if (!w) { if (pull.result === 'dry' && pistol.models.has(arsenal.current)) pistol.dry(); if (arsenal.reloading) toast('Reloading…'); return; }
+    if (pistol.models.has(w.id)) { pistol.select(w); pistol.shot(); } // kick, flash and sound only for a shot the game accepted
     const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
     const from = new THREE.Vector3(me.x, me.z + 1.4, -me.y).addScaledVector(dir, .6);
-    if (w.length && (sights > .01 || api.firstPerson?.())) from.copy(camera.position);
+    if (pistol.models.has(w.id) && (pistol.model.group.visible || sights>.85)) {
+      pistol.model.muzzlePoint.getWorldPosition(from);
+      if (sights>.01 || api.firstPerson?.()) {
+        const aim = camera.position.clone().addScaledVector(dir,w.range || 40);
+        dir.subVectors(aim,from).normalize();
+      }
+    }
     commotion.push({x: me.x, y: me.y, r: 18, t: 2});
     if (w.kind === 'projectile') {
       const color = w.paint ? PAINT[(paintI++) % PAINT.length] : null;
@@ -869,7 +886,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       if (person && (!wall || person.d < wall.distance) && (!best || person.d < best.d)) { strike(person.t, me.x, me.y, 2); best = null; }
       else if (best && (!wall || best.d < wall.distance)) hitTarget(best.t);
       else if (wall) splat(wall.point, wall.face?.normal ? wall.face.normal.clone().transformDirection(wall.object.matrixWorld) : new THREE.Vector3(0, 1, 0), 0xff8a1a, .12);
-      tracer(pistol.model.group.visible ? pistol.muzzleWorld.clone().addScaledVector(dir, .05) : from, wall ? wall.point : from.clone().addScaledVector(dir, w.range));
+      tracer(from, wall ? wall.point : from.clone().addScaledVector(dir, w.range));
     }
     else { // flashbulb: dazzle everything in a cone
       flashT = .12;
@@ -1039,6 +1056,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       closeWheel(true);closeShop();menu.hidden=true;talk.hidden=true;storyLayer.close();
       held=false;lbDown=0;sights=0;scopeOverlay.hidden=true;bat.visible=false;
       if(pistol.model) pistol.model.group.visible=false;
+      if(pistol.puff)pistol.puff.visible=false;
       cancelInteraction();me.aimZoom=false;me.swimming=false;me.action=null;
       me.speed=me.vx=me.vy=me.vz=0;me.crouchOn=false;
       if(carBody.userData.driver)carBody.userData.driver.visible=false;
