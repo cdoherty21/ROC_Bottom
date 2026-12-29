@@ -9,6 +9,11 @@ import {interiors} from '/interiors.js';
 // ROC Bottom 3D street test: streamed county chunks + downtown LiDAR/aerial detail, third-person character.
 // World coordinates are metres east (x) / north (y) of the ROC origin; Three.js uses x east, y up, z south.
 import * as THREE from '/vendor/three.module.min.js';
+import RAPIER from '/vendor/rapier.mjs';
+import {RapierWorld,RapierDriveAdapter} from '/rapier_world.mjs';
+await RAPIER.init();
+const physics=new RapierWorld(RAPIER,rings=>THREE.ShapeUtils.triangulateShape(rings[0].map(p=>new THREE.Vector2(...p)),rings.slice(1).map(r=>r.map(p=>new THREE.Vector2(...p)))));
+
 import {decodeHDR} from '/roc_hdr.js';
 import {EffectComposer, RenderPass, UnrealBloomPass, OutputPass, ShaderPass, GTAOPass, SMAAPass} from '/vendor/three_addons.js';
 import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, paintMask, lookKey, AUTO_BLANK, FITTED, CROWNS} from '/reference_looks.js';
@@ -2249,6 +2254,25 @@ function vehicleHullHit(poly,base,top){
  for(const b of SHARED?.colliders||[])if(polygonHitsPrism(poly,base,top,b))return true;
  return false;
 }
+// Only loaded, nearby physics shapes participate. Reconcile asynchronous
+// additions/unloads and preserve the same authoritative grade-aware selectors.
+function preparePhysics(actor,driving=false){
+ const x=actor.x,y=actor.y,z=actor.z, radius=driving?42:30, seen=new Set();
+ if(!Number.isFinite(z))return;
+ for(const c of chunks.values()){
+  if(!c.colliders)continue;
+  if(c.collisionCells){for(let i=Math.floor((x-radius)/16);i<=Math.floor((x+radius)/16);i++)for(let j=Math.floor((y-radius)/16);j<=Math.floor((y+radius)/16);j++)for(const b of c.collisionCells.get(i+':'+j)||[])seen.add(b);}
+  else for(const b of c.colliders)seen.add(b);
+  for(const b of c.group?.userData.runtimeColliders||[])seen.add(b);
+ }
+ for(const b of SHARED?.colliders||[])seen.add(b);
+ // Sibley's accessible interior uses its authored room/elevator collision,
+ // not an opaque building-envelope approximation.
+ const near=[...seen].filter(b=>interiorDecision(b,x,y,z)!==false);
+ physics.syncStatics(near,x,y,radius);
+ physics.syncMobile(OW?.vehicleCollisionShapes?.(x,y,z,driving?actor:null,false)||[]);
+ physics.syncGround(x,y,z,driving?vehicleGroundAt:walkGroundAt,loaded,driving?'drive':'walk',driving?32:24);
+}
 function ringDistance(x, y, p) {
   let best = Infinity;
   for (let i = 0; i < p.length; i++) {
@@ -2423,7 +2447,11 @@ addEventListener('keydown', e => {
 let OW = null; // open-world layer (open_world.js): Ringo, car, traffic, weapons, missions, GPS line
 const steps = new Footsteps();
 // Solid for the mover: buildings, parked cars and walls (colliderHit), and bridge rails.
-const moveEnv = {solid: characterPointSolid, capsuleSolid: characterSolid, rail: (x,y,nx,ny,z)=>Water.railBlocks(x,y,nx,ny,z), ground: (x, y, z) => walkGroundAt(x, y, z), loaded: (x, y) => loaded(x, y)};
+const moveEnv = {solid: characterPointSolid, capsuleSolid: characterSolid, physicsMove: (m,dx,dy,dz)=>{
+ if(!loaded(m.x+dx,m.y+dy)||Water.railBlocks(m.x,m.y,m.x+dx,m.y+dy,m.z))return {x:m.x,y:m.y,z:m.z,dx:0,dy:0,dz:0,blocked:true,grounded:m.grounded};
+ if(sibleyHall.height(m.x,m.y,m.z)!==null)return null; // authored interior/elevator
+ return physics.moveCharacter(m,dx,dy,dz);
+}, rail: (x,y,nx,ny,z)=>Water.railBlocks(x,y,nx,ny,z), ground: (x, y, z) => walkGroundAt(x, y, z), loaded: (x, y) => loaded(x, y)};
 let lookTarget = null; // where Connor's head turns (play3d sets it from points of interest)
 function surfaceAt(x, y) {
   if (Water.waterAt(x, y)) return 'water';
@@ -2432,6 +2460,10 @@ function surfaceAt(x, y) {
 }
 function update(dt) {
   if (!me.ready || failure.active || TRAVEL) return;
+  if(!OW?.driving){
+    physics.disposeCar();preparePhysics(me,false);physics.syncCharacter(me,true);
+    if(physics.dirty)physics.step();
+  }
   if (OW?.preUpdate(dt)) {
     tapped.clear();
     // Driving normally hides Connor. During a timed door transfer, however,
@@ -2476,12 +2508,12 @@ function update(dt) {
     if (mag > .05) {
       const want = Math.atan2(dy, dx); let diff = want - me.heading; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); me.heading += diff * Math.min(1, dt * 6);
       const step = me.speed * dt, nx = me.x + dx / mag * step, ny = me.y + dy / mag * step;
-      const move=sweepMove(me,nx-me.x,ny-me.y,(x,y)=>!loaded(x,y)||characterSolid(x,y,me.z));me.x=move.x;me.y=move.y;
+      const move=moveEnv.physicsMove(me,nx-me.x,ny-me.y,0)||sweepMove(me,nx-me.x,ny-me.y,(x,y)=>!loaded(x,y)||characterSolid(x,y,me.z));me.x=move.x;me.y=move.y;
     }
     me.vx = Math.cos(me.heading) * me.speed; me.vy = Math.sin(me.heading) * me.speed;
     const drift = Water.swimStep(me, water, dt, keys.has(' ') || pad('jump') > .5);
     const nx = me.x + drift.dx, ny = me.y + drift.dy;
-    const driftMove=sweepMove(me,nx-me.x,ny-me.y,(x,y)=>!loaded(x,y)||characterSolid(x,y,me.z));me.x=driftMove.x;me.y=driftMove.y;
+    const driftMove=moveEnv.physicsMove(me,nx-me.x,ny-me.y,0)||sweepMove(me,nx-me.x,ny-me.y,(x,y)=>!loaded(x,y)||characterSolid(x,y,me.z));me.x=driftMove.x;me.y=driftMove.y;
     // Climb out where the bank or a step is within reach of a swimmer.
     if ((keys.has(' ') || pad('jump') > .5) && walkGroundAt(me.x + Math.cos(me.heading) * .8, me.y + Math.sin(me.heading) * .8, me.z) > water.level - .9) me.vz = 5.2;
     me.z += me.vz * dt;
@@ -2490,12 +2522,13 @@ function update(dt) {
     // Wading: the current pushes in proportion to depth (full strength from ~1.2 m, or on falling water).
     if (water && depth > .25) {
       const push = water.steep > .5 ? 1 : Math.min(1, depth / 1.2), nx = me.x + water.u * push * dt, ny = me.y + water.v * push * dt;
-      const pushMove=sweepMove(me,nx-me.x,ny-me.y,(x,y)=>!loaded(x,y)||characterSolid(x,y,me.z));me.x=pushMove.x;me.y=pushMove.y;
+      const pushMove=moveEnv.physicsMove(me,nx-me.x,ny-me.y,0)||sweepMove(me,nx-me.x,ny-me.y,(x,y)=>!loaded(x,y)||characterSolid(x,y,me.z));me.x=pushMove.x;me.y=pushMove.y;
     }
     const aiming = !OW?.wheelOpen && !!OW?.aiming && (cam.aimHeld || pad('aim') > .4 || (input?.current?.b6 || 0) > .4);
     if(!riding) events = stepMover(me, {dx, dy, sprint: run, walk: keys.has('alt'), crouch: me.crouchOn, jump, aim: aiming, aimHeading: cam.yaw + Math.PI / 2}, dt, moveEnv);
     me.aimZoom = aiming;
   }
+  physics.syncCharacter(me,true);physics.stepWalking(dt);
   for (const e of events) {
     if (e === 'footstep') steps.play(surfaceAt(me.x, me.y), me.gait === 'sprint' ? 1 : me.gait === 'crouch' ? .25 : me.gait === 'walk' ? .5 : .75);
     else if (e === 'land' || e === 'step') { if (e === 'land' && (me.lastFall ?? 0) < -4) { steps.play(surfaceAt(me.x, me.y), .9); rig.shake(.12); } }
@@ -2769,7 +2802,7 @@ function reviewFrame(now,dt){
     if(reviewControls.flying){reviewControls.step(dt);OW?.preUpdate(Math.min(dt,.1));}
     else {
       input?.poll(navigator.getGamepads?.(),OW?.driving?'drive':'walk');
-      if(!SHELL?.paused)for(let left=Math.min(.12,dt);left>1e-4;left-=1/30)update(Math.min(left,1/30));
+      if(!SHELL?.paused)for(let left=Math.min(.12,dt);left>1e-4;left-=1/60)update(Math.min(left,1/60));
       input?.end();
     }
     WEATHER?.tick(dt);
@@ -2814,7 +2847,7 @@ function loop(now) {
   if (!paused && !controlsLocked() && me.ready && OW && (saveT += dt) > 20) { saveT = 0; writeSave(); }
   RADIO?.tick(ambientDt); tickStreet(); tickCars(); tickParked(camera.position);
   if(failure.cinematic){failureBody?.tick(Math.min(.15,realDt*failure.timeScale));}
-  else if(!paused&&!controlsLocked())for (let left = sdt; left > 1e-4; left -= 1 / 30) update(Math.min(left, 1 / 30));
+  else if(!paused&&!controlsLocked())for (let left = sdt; left > 1e-4; left -= 1 / 60) update(Math.min(left, 1 / 60));
   // A trigger during a movement substep takes effect before the next one.
   // Never stay under the street: a spawn height read before the terrain under it had loaded (or any other
   // slip) leaves the player below the walk surface, and nothing below it pushes back up.
@@ -2945,7 +2978,7 @@ async function start() {
   // Open-world layer: optional; the walking game runs without it if its data cannot load.
   try {
     const data = gameplayData;
-    if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, renderer, me, cam, keys, input, colliderHit, characterSolid, vehicleHullHit, walkGroundAt, vehicleGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
+    if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, renderer, physicsDrive:new RapierDriveAdapter(physics,preparePhysics), me, cam, keys, input, colliderHit, characterSolid, vehicleHullHit, walkGroundAt, vehicleGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
       stream: () => stream, sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, storyPreview, busy: () => controlsLocked()||inspector.open||!!SHELL?.paused, playing:()=>!!SHELL?.playing&&!SHELL?.paused&&!controlsLocked(), failureActive:()=>failure.active, failure:(kind,reset)=>kind==='flatlined'?failure.TriggerFlatlined(reset):failure.TriggerCuffed(reset), storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock: (fx, fy, s) => knockDown(me, fx, fy, s),
       world: () => ({hour: CLOCK?.hour ?? 19, rain: WEATHER?.kind === 'rain', night: NIGHT.value, density: density(CLOCK?.hour ?? 19)})});
   } catch (e) { console.warn('Open-world layer unavailable', e); }
@@ -3498,6 +3531,6 @@ function setView(v) {
   if (v?.hero) { [me.x, me.y] = v.hero; me.z = groundAt(me.x, me.y); hero.root.visible = true; } // pictures with the player in them
 }
 let lowCeiling = 9;
-window.roc3d = {failure:()=>failure.sample(),failureAudio,buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, vehicleGroundAt, characterSolid, vehicleHullHit, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; return {ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
+window.roc3d = {physics:()=>physics.stats(),failure:()=>failure.sample(),failureAudio,buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, vehicleGroundAt, characterSolid, vehicleHullHit, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; return {ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
 start().catch(e => { $('loading').innerHTML = '<h2>3D view failed to start</h2><p>' + String(e.message || e) + '</p>'; console.error(e); });
 

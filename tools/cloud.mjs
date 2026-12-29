@@ -49,6 +49,8 @@ export function packCharacterRig(out,root=ROOT) {
 
 export function build(out = path.join(WORK, 'site'), map = mapDir()) {
   if (!fs.existsSync(path.join(map, 'snapshot.json.gz'))) throw Error(`No map in ${map}. Run: node tools/cloud.mjs map`);
+  // Package the exact verified WASM module; runtime never contacts a CDN.
+  execFileSync(process.platform==='win32'?'python':'python3',[path.join(ROOT,'tools/vendor_rapier.py')],{stdio:'inherit'});
   fs.rmSync(out, {recursive: true, force: true}); fs.mkdirSync(path.join(out, 'vendor'), {recursive: true});
   packWeapons(out); packCharacterRig(out);
   const r = routes(), name = u => u.slice(1).replace(/\.mjs$/, '.js'), known = new Set([...r.keys()].filter(u => u !== "/play3d"));
@@ -56,7 +58,7 @@ export function build(out = path.join(WORK, 'site'), map = mapDir()) {
   const fix = (s, depth) => s.replace(/(['"`])(\/[\w./-]+\.(?:js|mjs|json|css|jpg))(?=['"`?])/g, (m, q, u) => known.has(u) ? q+(depth ? '../' : './')+name(u) : m).replace(/(['"`])\.\/([\w-]+)\.mjs\1/g, '$1./$2.js$1');
   for (const u of known) {
     const f = r.get(u), to = path.join(out, name(u)); fs.mkdirSync(path.dirname(to), {recursive: true});
-    if (/\.(js|mjs|css|json)$/.test(f)) { let s = read(f); if (!/three\.module/.test(f)) s = fix(s, u.startsWith('/vendor/')); if (f === 'game_shell.js') s = s.replace(' <b>Aerial reference</b> NYS ITS Geospatial Services (local copy).', ''); s = s.replace(/href="\/studio[^"]*"/g, 'href="./"'); if (f === 'play3d.js') s = s.replace(' · Aerial photos: ${detail.ortho.credit} (local reference copy) ', ''); fs.writeFileSync(to, s); }
+    if (/\.(js|mjs|css|json)$/.test(f)) { let s = read(f); if (!/three\.module|vendor\/rapier\.mjs/.test(f)) s = fix(s, u.startsWith('/vendor/')); if (f === 'game_shell.js') s = s.replace(' <b>Aerial reference</b> NYS ITS Geospatial Services (local copy).', ''); s = s.replace(/href="\/studio[^"]*"/g, 'href="./"'); if (f === 'play3d.js') s = s.replace(' · Aerial photos: ${detail.ortho.credit} (local reference copy) ', ''); fs.writeFileSync(to, s); }
     else fs.copyFileSync(path.join(ROOT, f), to);
   }
   // Export only the latest authoritative headings, never narrative prose or personal data.

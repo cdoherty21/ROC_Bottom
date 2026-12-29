@@ -1,6 +1,6 @@
 // Actual Rapier 3D WASM, in metres (ROC x east, y north, z altitude => x,+Y up,-Z north).
 // Query/collider lifecycle stays tied to loaded chunk objects and nearby live geometry.
-import {CHARACTER,hullRing,ringBounds} from './collision_core.mjs';
+import {CHARACTER,hullRing} from './collision_core.mjs';
 import {CLASSES} from './vehicle_physics.js';
 import {initializeFuel,consumeFuel} from './vehicle_fuel.mjs';
 const DT=1/60, clamp=(x,a,b)=>Math.min(b,Math.max(a,x)), finite=Number.isFinite;
@@ -32,12 +32,12 @@ export class RapierWorld{
   this.static=new Map();this.mobile=new Map();this.ground=new Map();this.stepCount=0;this.car=null;
   this.controller=this.world.createCharacterController(CHARACTER.skin);
   this.controller.setUp(vec(0,1,0));this.controller.setSlideEnabled(true);
-  this.controller.enableAutostep(CHARACTER.stepHeight,CHARACTER.stepWidth,false);
+  this.controller.enableAutostep(CHARACTER.stepHeight+CHARACTER.skin,CHARACTER.stepWidth,false);
   this.controller.setMaxSlopeClimbAngle(CHARACTER.maxSlope);this.controller.setMinSlopeSlideAngle(CHARACTER.maxSlope);
   this.controller.enableSnapToGround(.35);
   this.characterBody=this.world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased());
   this.character=this.world.createCollider(R.ColliderDesc.capsule(CHARACTER.height/2-CHARACTER.radius,CHARACTER.radius).setCollisionGroups(characterGroup).setFriction(0),this.characterBody);
-  this.character.setEnabled(false);
+  this.character.setEnabled(false);this.dirty=true;this.walkAccumulator=0;
  }
  addPrism(b,group=worldGroup){
    const R=this.R;
@@ -53,19 +53,19 @@ export class RapierWorld{
  }
  syncStatics(list,x,y,r=38){
    const live=new Set();for(const b of list){if(!insideBox(b.box||[b.x-b.r,b.y-b.r,b.x+b.r,b.y+b.r],x,y,r))continue;
-     live.add(b);if(!this.static.has(b)){const c=this.addPrism(b,b.group===VEHICLE?carGroup:worldGroup);if(c)this.static.set(b,c);}
+     live.add(b);if(!this.static.has(b)){const c=this.addPrism(b,b.group===VEHICLE?carGroup:worldGroup);if(c){this.static.set(b,c);this.dirty=true;}}
    }
-   for(const [b,c] of this.static)if(!live.has(b)){this.world.removeCollider(c,false);this.static.delete(b);}
+   for(const [b,c] of this.static)if(!live.has(b)){this.world.removeCollider(c,false);this.static.delete(b);this.dirty=true;}
  }
  syncMobile(list){
    const live=new Set();for(const [i,b] of list.entries()){
      const key=String(b.id??('mobile-'+i)),sig=JSON.stringify([b.rings,b.base,b.top]);
      live.add(key);const old=this.mobile.get(key);if(old?.sig===sig)continue;
-     if(old)this.world.removeCollider(old.c,false);
+     if(old)this.world.removeCollider(old.c,false);this.dirty=true;
      const c=this.addPrism(b,carGroup);if(c)this.mobile.set(key,{c,sig});
      else this.mobile.delete(key);
    }
-   for(const [key,v] of this.mobile)if(!live.has(key)){this.world.removeCollider(v.c,false);this.mobile.delete(key);}
+   for(const [key,v] of this.mobile)if(!live.has(key)){this.world.removeCollider(v.c,false);this.mobile.delete(key);this.dirty=true;}
  }
  // Fine active terrain mesh, built from authoritative grade-aware map samples.
  // Distinct height levels remain separate. Samples only where the game has a real loaded chunk.
@@ -83,13 +83,13 @@ export class RapierWorld{
      }
      for(let b=0;b<n-1;b++)for(let a=0;a<n-1;a++){
        const k=b*n+a,m=k+n;
-       for(const t of [[k,k+1,m],[m,k+1,m+1]])if(t.every(p=>finite(heights[p])))indices.push(...t);
+       for(const t of [[k,k+1,m],[m,k+1,m+1]])if(t.every(p=>finite(heights[p]))&&Math.max(...t.map(p=>heights[p]))-Math.min(...t.map(p=>heights[p]))<1.3)indices.push(...t);
      }
      if(!indices.length)continue;
      const desc=this.R.ColliderDesc.trimesh(new Float32Array(vertices),new Uint32Array(indices)).setTranslation(i*size,z,-j*size).setCollisionGroups(groundGroup).setFriction(.8);
-     this.ground.set(key,this.world.createCollider(desc));
+     this.ground.set(key,this.world.createCollider(desc));this.dirty=true;
    }
-   for(const [key,c] of this.ground)if(!keys.has(key)){this.world.removeCollider(c,false);this.ground.delete(key);}
+   for(const [key,c] of this.ground)if(!keys.has(key)){this.world.removeCollider(c,false);this.ground.delete(key);this.dirty=true;}
  }
  syncCharacter(m,active=true){
    this.character.setEnabled(active);
@@ -99,6 +99,7 @@ export class RapierWorld{
  }
  moveCharacter(m,dx,dy,dz,grounded=m.grounded){
    this.syncCharacter(m,true);
+   if(this.dirty&&!this.car)this.step();
    // Snap only while walking support, not throughout a rising jump.
    if(grounded&&dz<=0)this.controller.enableSnapToGround(.35);else this.controller.disableSnapToGround();
    this.controller.computeColliderMovement(this.character,toPhysics(dx,dy,dz),undefined,characterGroup);
@@ -106,8 +107,9 @@ export class RapierWorld{
    const out={x:m.x+d.x,y:m.y+d.y,z:m.z+d.z,dx:d.x,dy:d.y,dz:d.z,blocked:Math.hypot(d.x-dx,d.y-dy)>1e-4||Math.abs(d.z-dz)>1e-4,grounded:this.controller.computedGrounded()};
    this.syncCharacter(out,true);return out;
  }
- step(){this.world.step();this.stepCount++;}
- disposeCar(){if(!this.car)return;this.world.removeVehicleController(this.car.controller);this.world.removeRigidBody(this.car.body);this.car=null;}
+ step(){this.world.step();this.stepCount++;this.dirty=false;}
+ stepWalking(dt){this.walkAccumulator+=clamp(dt,0,.25);while(this.walkAccumulator+1e-9>=DT){this.walkAccumulator=Math.max(0,this.walkAccumulator-DT);this.step();}}
+ disposeCar(){if(!this.car)return;this.world.removeVehicleController(this.car.controller);this.world.removeRigidBody(this.car.body);this.car=null;this.dirty=true;}
  bindCar(v,dims,wheels){
    this.disposeCar();const R=this.R,tune=dims.tune||CLASSES[v.kind]||CLASSES.sedan,h=dims.height||1.53,offset=h*.52,z=finite(v.z)?v.z:0;
    const body=this.world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(v.x,z+offset,-v.y).setRotation(yawRotation(v.heading)).setCcdEnabled(true).setLinearDamping(.035).setAngularDamping(.85).setCanSleep(false));
@@ -166,13 +168,13 @@ export class RapierWorld{
      if(v.fuelLitres<=0)v.engine=false;
      const newHeading=Math.atan2(-f.z,f.x);
      v.x=p1.x;v.y=p1.y;v.heading=newHeading;v.chassisZ=now.y-c.offset;
-     const grade=env.ground(v.x,v.y,v.z+.6);if(finite(grade)&&Math.abs(grade-v.z)<2.2)v.z=grade;
+     const grade=env.ground(v.x,v.y,v.chassisZ+.6);if(finite(grade)&&grade<=v.chassisZ+.6)v.z=grade;
      v.vx=after.x*Math.cos(newHeading)-after.z*Math.sin(newHeading);
      v.vy=-after.x*Math.sin(newHeading)-after.z*Math.cos(newHeading);
      v.vz=after.y;v.speed=v.vx;v.r=body.angvel().y;v.ax=(v.vx-sp)/DT;v.ay=v.vx*v.r;
      v.braking=braking;v.reversing=reverse;v.gear=clamp(Math.floor(Math.abs(v.vx)/9)+1,1,5);v.rpm=clamp(.15+(Math.abs(v.vx)%9)/9,.15,1);v.slip=clamp(Math.abs(v.vy)/Math.max(1,Math.abs(v.vx)),0,1);
      v.pitch=Math.asin(clamp(-f.y,-1,1));
-     v.roll=Math.atan2(2*(q.x*q.y+q.w*q.z),1-2*(q.x*q.x+q.z*q.z));
+     const rightY=2*(q.x*q.y+q.w*q.z),upY=1-2*(q.x*q.x+q.z*q.z);v.roll=Math.atan2(rightY,upY);
      c.lastX=v.x;c.lastY=v.y;
    }
    if(impact>6)v.health=Math.max(0,v.health-(impact-6)**2*.12*1500/tune.mass);
@@ -180,4 +182,18 @@ export class RapierWorld{
  }
  pose(v){const c=this.car;if(!c)return null;return {heave:(v.chassisZ??v.z)-v.z,pitch:v.pitch,roll:v.roll,wheelHeights:c.wheels.map((w,i)=>w.y+.32-.10*(c.tune.soft||1)-(c.controller.wheelSuspensionLength(i)??.32))};}
  stats(){return {engine:'Rapier '+this.R.version(),steps:this.stepCount,static:this.static.size,liveVehicles:this.mobile.size,ground:this.ground.size,activeChassis:!!this.car,characterController:true};}
+}
+
+// Interface matches the existing player driving lifecycle; game data stays owned by its save.
+export class RapierDriveAdapter{
+ constructor(physics,prepare){this.physics=physics;this.prepare=prepare;this.wheels=[];this._initialized=false;}
+ configure(wheels){this.wheels=wheels||[];this.initialized=false;}
+ get initialized(){return this._initialized;}
+ set initialized(on){this._initialized=!!on;if(!on)this.physics.disposeCar();}
+ reset(v,z){this.physics.disposeCar();v.z=z;v.chassisZ=z;v.vz=0;this._initialized=true;}
+ advance(v,input,dt,solid,dims,ground,loaded){
+   this.prepare(v,true);this.physics.syncCharacter(v,false);
+   return this.physics.advanceCar(v,input,dt,dims,this.wheels,{ground,loaded,blocked:(x,y)=>solid.surface?.(x,y)});
+ }
+ pose(v){return this.physics.pose(v);}
 }
