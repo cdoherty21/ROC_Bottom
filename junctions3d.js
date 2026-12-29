@@ -1,8 +1,9 @@
-// Traffic lights and stop signs drawn at the junctions that Traffic (gameplay.js) controls: one post per
+// Traffic lights and stop signs drawn at the junctions that Traffic (gameplay.js) controls: mapped
+// municipal supports take priority, otherwise one representative post per
 // approach, on the right-hand corner before the junction, facing oncoming traffic. Only junctions near
 // the player are built (pooled by junction + approach); lamp states follow signalFor() every frame, so
 // what the player sees is exactly what traffic obeys. Generic shapes and colours (US-style 3-lamp heads,
-// red octagon stop signs); the real downtown signal positions are not surveyed. Street-name blades carry the
+// red octagon stop signs); municipal pole positions are surveyed; unsupported head geometry is estimated. Street-name blades carry the
 // OSM names of the streets that meet there (mast arms: the cross street, facing the driver; stop posts: both
 // streets, crossed on top). Blue with a white border, as on the blade in the downtown reference view; the
 // sign positions, sizes and lettering are estimates, not a survey of the real signs. Pedestrian heads (white
@@ -12,7 +13,7 @@
 import * as THREE from '/vendor/three.module.min.js';
 import {junction, signalFor, crossName, bladeText, walkSignal, axisOf, onewaySigns} from '/gameplay.js';
 import {PROPS} from '/reference_looks.js';
-import {matchCountySignals, polePlan, observedAt} from '/street_asset_core.mjs';
+import {observedAt} from '/street_asset_core.mjs';
 
 const POLE = new THREE.MeshStandardMaterial({color: 0x2b2e31, metalness: .6, roughness: .45});
 const HOUSING = new THREE.MeshStandardMaterial({color: 0x1d1f12, roughness: .6});
@@ -177,8 +178,10 @@ function segment(g, a, b, radius, material=surveySteel){
  const v=b.clone().sub(a),L=v.length();if(L<.001)return;
  const m=new THREE.Mesh(GEO.arm,material);m.scale.set(radius/.05,L,radius/.05);m.position.copy(a).addScaledVector(v,.5);m.quaternion.setFromUnitVectors(yAxis,v.normalize());g.add(m);
 }
-function surveyedHead(g,x,y,z,heading,backplate,edge,ctl){
- const h=new THREE.Group();h.position.set(x,y,z);h.rotation.y=heading;g.add(h);
+function surveyedHead(g,x,y,z,heading,backplate,edge,ctl,headInches=12){
+ const h=new THREE.Group(),scale=headInches*.0254/.24;
+ h.scale.setScalar(scale);
+ h.position.set(x,y-.85*scale,z);h.rotation.y=heading;g.add(h);
  if(backplate){const bp=new THREE.Mesh(plateGeo,surveyBlack);bp.position.z=-.155;h.add(bp);}
  const housing=new THREE.Mesh(GEO.head,surveyYellow);h.add(housing);
  const lamps={};
@@ -187,7 +190,7 @@ function surveyedHead(g,x,y,z,heading,backplate,edge,ctl){
    const visor=new THREE.Mesh(visorGeo,surveyBlack);visor.position.set(0,yy,.21);h.add(visor);
  });
  const hanger=new THREE.Mesh(GEO.arm,surveySteel);hanger.scale.set(.7,.34,.7);hanger.position.y=.68;h.add(hanger);
- h.userData={lamps,edge,axis:axisOf(ctl,edge),ped:[]};return h;
+ h.userData={lamps,edge,axis:axisOf(ctl,edge),ped:[],headInches,placement:'estimated'};return h;
 }
 function surveyedJunction(plan,groundAt,ctl){
  const g=new THREE.Group();g.name='County signal '+plan.site.name;g.userData.sourceId=plan.site.id;
@@ -195,7 +198,7 @@ function surveyedJunction(plan,groundAt,ctl){
  const anchors=new Map();
  for(const p of plan.poles){
    const h=p.type==='wire'?7.4:6.0,ground=groundAt(p.x,p.y),stem=new THREE.Mesh(p.type==='wire'?spanStem:mastStem,surveySteel);
-   stem.scale.y=h;stem.position.set(p.x,ground+h*.5,-p.y);g.add(stem);
+   stem.scale.y=h;stem.position.set(p.x,ground+h*.5,-p.y);stem.name='County support '+p.id;stem.userData={sourceId:p.id,mountType:p.type};g.add(stem);
    const base=new THREE.Mesh(basePlateGeo,surveySteel);base.position.set(p.x,ground+.045,-p.y);g.add(base);
    const foot=new THREE.Mesh(sleeve,surveySteel);foot.position.set(p.x,ground+.24,-p.y);g.add(foot);
    for(const dx of [-.14,.14])for(const dz of [-.14,.14]){const b=new THREE.Mesh(bolt,surveyBlack);b.position.set(p.x+dx,ground+.095,-p.y+dz);g.add(b);}
@@ -206,42 +209,57 @@ function surveyedJunction(plan,groundAt,ctl){
    for(let i=0;i<12;i++)segment(g,cableAt(i/12),cableAt((i+1)/12),.033,surveyBlack); // readable at Low resolution
  }
  for(const head of plan.heads){
-   let point;
-   if(head.kind==='wire')point=cableAt(head.t);
-   else {
-     const a=anchors.get(head.pole.id);point=new THREE.Vector3(head.x,a.y-.08,-head.y);
-     const shoulder=a.clone().lerp(point,.27);shoulder.y+=.22;
-     segment(g,a,shoulder,.085);segment(g,shoulder,point,.053);
-     const cap=new THREE.Mesh(armCap,surveySteel);cap.position.copy(point);g.add(cap);
+   let point, extra;
+   if(head.kind==='wire'){
+     point=cableAt(head.t);
+     if(head.repeatPoint)extra=cableAt(head.repeatPoint.t);
+   } else {
+     const a=anchors.get(head.pole.id),end=head.armEnd||head;
+     const tip=new THREE.Vector3(end.x,a.y-.08,-end.y),shoulder=a.clone().lerp(tip,.27);shoulder.y+=.22;
+     segment(g,a,shoulder,.085);segment(g,shoulder,tip,.053);
+     const cap=new THREE.Mesh(armCap,surveySteel);cap.position.copy(tip);g.add(cap);
+     // Keep every head hanging from the actual rendered arm, including a
+     // second head on the same arm; no floating or sidewalk-mounted repeats.
+     const armPoint=p=>{
+       const L2=(tip.x-a.x)**2+(tip.z-a.z)**2;
+       const t=Math.max(0,Math.min(1,((p.x-a.x)*(tip.x-a.x)+(-p.y-a.z)*(tip.z-a.z))/L2));
+       return t<=.27?a.clone().lerp(shoulder,t/.27):shoulder.clone().lerp(tip,(t-.27)/.73);
+     };
+     point=armPoint(head);
+     if(head.repeatPoint)extra=armPoint(head.repeatPoint);
    }
-   const h=surveyedHead(g,point.x,point.y-.68,point.z,head.heading,head.pole.backplate,head.e,ctl);
-   if(head.pole.pedestrians>0&&!g.userData.heads.some(h=>h.userData.poleId===head.pole.id)){
-     const pg=new THREE.Group(),ground=groundAt(head.pole.x,head.pole.y);pg.position.set(head.pole.x,ground,-head.pole.y);pg.rotation.y=head.heading;g.add(pg);
-     h.userData.ped=[pedHead(pg,2.75,Math.PI)];
-     if(head.pole.pedestrians>1)h.userData.ped.push(pedHead(pg,2.75,-Math.PI/2));
-   }
-   h.userData.poleId=head.pole.id;g.userData.heads.push(h);
-   if(head.kind==='mast'&&head.repeat){
-     const anchor=anchors.get(head.pole.id),extra=anchor.clone().lerp(point,.18);
-     const repeat=surveyedHead(g,extra.x,extra.y-.68,extra.z,head.heading,head.pole.backplate,head.e,ctl);
-     repeat.userData.poleId=head.pole.id;g.userData.heads.push(repeat);
-   } else if(head.kind==='wire'&&Math.max(...plan.wire.map(p=>p.heads||0))>=plan.heads.filter(p=>p.kind==='wire').length*2){
-     const [a,b]=plan.wire,L=Math.hypot(a.x-b.x,a.y-b.y),delta=Math.min(.10,1.65/L);
-     const t=Math.max(.08,Math.min(.92,head.t+(head.t>.5?-delta:delta))),extra=cableAt(t);
-     const repeat=surveyedHead(g,extra.x,extra.y-.68,extra.z,head.heading,head.pole.backplate,head.e,ctl);
-     repeat.userData.poleId=head.pole.id;g.userData.heads.push(repeat);
-   }
+   const measured=head.kind==='wire'?plan.wire.find(p=>p.headInches&&(p.heads||0)>0)||head.pole:head.pole;
+   const add=pt=>{
+     const h=surveyedHead(g,pt.x,pt.y,pt.z,head.heading,measured.backplate,head.e,ctl,measured.headInches||12);
+     h.userData.poleId=head.pole.id;h.userData.placement=head.placement;g.userData.heads.push(h);return h;
+   };
+   add(point);if(extra)add(extra);
  }
+ // Pedestrian housings also use the actual mapped support base. Associate
+ // their game phases with the nearest compatible incoming edge.
+ for(const p of plan.poles){
+   if(!(p.pedestrians>0))continue;
+   const possible=plan.heads.filter(h=>h.pole.id===p.id||h.kind==='wire'&&p.type==='wire')
+     .sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y));
+   const head=possible.find(h=>g.userData.heads.some(v=>v.userData.edge===h.e&&!v.userData.ped.length));
+   if(!head)continue;
+   const target=g.userData.heads.find(h=>h.userData.edge===head.e&&!h.userData.ped.length);
+   if(!target)continue;
+   const pg=new THREE.Group(),ground=groundAt(p.x,p.y);pg.position.set(p.x,ground,-p.y);pg.rotation.y=head.heading;g.add(pg);
+   target.userData.ped=[pedHead(pg,2.75,Math.PI)];
+   if(p.pedestrians>1)target.userData.ped.push(pedHead(pg,2.75,-Math.PI/2));
+ }
+
  return g;
 }
 
 export class Junctions3D {
-  constructor(root, {groundAt, low = false} = {}) { this.root = root; this.groundAt = groundAt; this.low = low; this.pool = new Map(); this.t = 0; this.graph = null; this.matches = new Map(); }
+  constructor(root, {groundAt, low = false} = {}) { this.root = root; this.groundAt = groundAt; this.low = low; this.pool = new Map(); this.t = 0; this.graph = null; }
   // graph: the traffic road graph; clock: Traffic.t (seconds); at: {x, y} of the player.
   update(dt, graph, clock, at) {
     this.t -= dt;
     if (this.t <= 0) { // rebuild the set near the player twice a second
-      this.t = .5; if(this.graph!==graph){this.graph=graph;this.matches=matchCountySignals(graph,junction);
+      this.t = .5; if(this.graph!==graph){this.graph=graph;
         for(const p of this.pool.values())this.root.remove(p);this.pool.clear();}
       const R = this.low ? 70 : 130, live = new Set();
       for (const n of graph.nodes.values()) {
@@ -249,7 +267,7 @@ export class Junctions3D {
         const ctl = junction(n);
         onewaySigns(n).forEach((sg, i) => { if (nearPlaced(sg)) return; const key = n.k + '|ow' + i + sg.kind; live.add(key); if (!this.pool.has(key)) { const g = regSign(sg, this.groundAt); this.root.add(g); this.pool.set(key, g); } });
         if (!ctl) continue;
-        const plan=ctl.kind==='signal'?polePlan(this.matches.get(n.k),n):null;
+        const plan=ctl.kind==='signal'?(n.signalPlan||null):null;
         if(plan){const key=n.k+'|survey';live.add(key);if(!this.pool.has(key)){const g=surveyedJunction(plan,this.groundAt,ctl);this.root.add(g);this.pool.set(key,g);}continue;}
         for (const e of n.in) {
           const key = n.k + '|' + e.id; live.add(key); if (this.pool.has(key)) continue;

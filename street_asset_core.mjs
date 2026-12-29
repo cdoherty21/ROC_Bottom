@@ -31,8 +31,41 @@ export function approach(e){
  const dx=(b[0]-a[0])/l,dy=(b[1]-a[1])/l;
  return {dx,dy,dir:Math.abs(dx)>Math.abs(dy)?dx>0?'EB':'WB':dy>0?'NB':'SB',heading:Math.atan2(-dx,dy)};
 }
-// Pair span-wire supports only when the inventory explicitly says span wire and
-// exactly two supports exist; do not invent the connections for multi-span sites.
+// Public inventory gives pole bases and support type, not individual head coordinates.
+// Align inferred heads to the actual mapped lane and support geometry. Never move
+// source poles, invent a second wire pair, or claim measured cable height.
+const LANE_OFFSET=1.45;
+const lanePoint=(n,a,offset=LANE_OFFSET)=>({x:n.x+a.dy*offset,y:n.y-a.dx*offset});
+const cross=(ax,ay,bx,by)=>ax*by-ay*bx;
+const wirePoint=(p,q,t)=>({x:p.x+t*(q.x-p.x),y:p.y+t*(q.y-p.y),t});
+export function wireLanePoint(p,q,n,a,offset=LANE_OFFSET){
+ const lane=lanePoint(n,a,offset),vx=q.x-p.x,vy=q.y-p.y,L2=vx*vx+vy*vy;
+ if(L2<25||L2>65**2)return null;
+ const den=cross(vx,vy,a.dx,a.dy);
+ // Prefer the intersection of the cable and lane line to orthogonal projection
+ // of the junction centre. This puts the head over the correct travelling lane.
+ if(Math.abs(den)>Math.sqrt(L2)*.18){
+  const t=cross(lane.x-p.x,lane.y-p.y,a.dx,a.dy)/den;
+  if(t>=.08&&t<=.92){
+   const h=wirePoint(p,q,t);
+   if(hypot(h,lane)<=22)return {...h,placement:'lane-intersection'};
+  }
+ }
+ // Uncertain/near-parallel geometry: retain bounded prior visual approximation.
+ const t=Math.max(.12,Math.min(.88,((lane.x-p.x)*vx+(lane.y-p.y)*vy)/L2));
+ const h=wirePoint(p,q,t);
+ return hypot(h,lane)<=16?{...h,placement:'estimated-projection'}:null;
+}
+function mastLanePoint(p,n,a,offset=LANE_OFFSET){
+ const lane=lanePoint(n,a,offset),along=(p.x-lane.x)*a.dx+(p.y-lane.y)*a.dy;
+ const h={x:lane.x+a.dx*along,y:lane.y+a.dy*along};
+ const L=hypot(p,h);
+ // Normally the mast crosses the approach at the longitudinal position of
+ // its actual base; very unusual alignments retain the old bounded estimate.
+ if(Math.abs(along)<=26 && L>=1&&L<=24)return {...h,placement:'lane-perpendicular'};
+ const prior={x:lane.x+a.dx*5,y:lane.y+a.dy*5};
+ return hypot(p,prior)>=1&&hypot(p,prior)<=24?{...prior,placement:'estimated-diagonal'}:null;
+}
 export function polePlan(site,n){
  if(!site)return null;
  const poles=site.poles.filter(p=>hypot(p,n)<55);
@@ -43,25 +76,48 @@ export function polePlan(site,n){
   const a=approach(e);
   const eligible=mast.filter(p=>p.dirs.includes(a.dir)).sort((p,q)=>hypot(p,n)-hypot(q,n));
   if(eligible.length){
-   const p=eligible[0];
-   // Arm endpoint is a visual estimate over the approach lane, anchored at surveyed pole.
-   const x=n.x+a.dy*1.7+a.dx*5,y=n.y-a.dx*1.7+a.dy*5;
-   const length=Math.hypot(x-p.x,y-p.y);
-   if(length<1||length>24)return null;
-   plans.push({kind:'mast',pole:p,x,y,e,heading:a.heading,repeat:p.dirs.length===1&&p.heads>=2});used.add(p.id);
+   const p=eligible[0],h=mastLanePoint(p,n,a);
+   if(!h)return null;
+   // Two heads serving this direction: place the extra toward the other
+   // lane centre, not arbitrarily near the sidewalk/pole.
+   const repeat=p.heads>=2*Math.max(1,p.dirs.length);
+   const extra=repeat?mastLanePoint(p,n,a,-LANE_OFFSET):null;
+   const repeatPoint=extra&&hypot(h,extra)>1?extra:null;
+   const armEnd=repeatPoint&&hypot(p,repeatPoint)>hypot(p,h)?repeatPoint:h;
+   plans.push({kind:'mast',pole:p,...h,e,heading:a.heading,repeat:!!repeatPoint,repeatPoint,armEnd});used.add(p.id);
   }else if(wire.length===2&&wire.some(p=>p.dirs.includes(a.dir))){
-   const [p,q]=wire,L2=(q.x-p.x)**2+(q.y-p.y)**2;
-   if(L2<25||L2>65**2)return null;
-   // Projection of the travel lane onto the cable. Exact head distances are not in GIS.
-   const x=n.x+a.dy*1.7,y=n.y-a.dx*1.7;
-   const t=Math.max(.12,Math.min(.88,((x-p.x)*(q.x-p.x)+(y-p.y)*(q.y-p.y))/L2));
-   const hx=p.x+t*(q.x-p.x),hy=p.y+t*(q.y-p.y);
-   if(Math.hypot(hx-x,hy-y)>16)return null;
-   plans.push({kind:'wire',pole:p,x:hx,y:hy,t,e,heading:a.heading});used.add(p.id);used.add(q.id);
+   const [p,q]=wire,h=wireLanePoint(p,q,n,a);
+   if(!h)return null;
+   plans.push({kind:'wire',pole:p,...h,e,heading:a.heading});used.add(p.id);used.add(q.id);
   }else return null;
  }
- // Keep actual poles only, avoiding a second generic signal at a surveyed location.
- return plans.length?{site,poles:poles.filter(p=>used.has(p.id)),wire:plans.some(p=>p.kind==='wire')?wire:[],heads:plans}:null;
+ const wireHeads=plans.filter(p=>p.kind==='wire');
+ // Counts may be duplicated at both supports; don't sum them. Only add an
+ // estimated second head where it fits the recorded count and does not overlap.
+ if(wireHeads.length&&Math.max(...wire.map(p=>p.heads||0))>=wireHeads.length*2){
+  const [p,q]=wire,L=hypot(p,q);
+  for(const h of wireHeads){
+   const a=approach(h.e),half=h.e.half||4.5;
+   const present=[...wireHeads,...wireHeads.map(v=>v.repeatPoint).filter(Boolean)];
+   // A second head may serve a different lane. Pick a non-overlapping
+   // candidate over the carriageway, with documented estimated placement.
+   const candidates=[Math.min(half-.5,3.15),0,-LANE_OFFSET,-Math.min(half-.5,3.15)]
+    .map(offset=>wireLanePoint(p,q,n,a,offset))
+    .filter(pt=>pt&&pt.placement==='lane-intersection'&&Math.abs(pt.t-h.t)*L<=5&&present.every(v=>Math.abs(v.t-pt.t)*L>=.72));
+   const extra=candidates[0];
+   if(extra){h.repeatPoint=extra;h.repeat=true;}
+  }
+ }
+ return plans.length?{site,poles:poles.filter(p=>used.has(p.id)),wire:wireHeads.length?wire:[],heads:plans}:null;
+}
+// A road-class heuristic used to label some real signalized intersections as
+// STOP junctions. Only promote a complete, unambiguous multi-axis municipal
+// match with physical vehicle heads. Pedestrian-only and unknown sites keep
+// their existing simulation. This remains fictional game signal timing.
+export function verifiedVehicleSite(plan){
+ if(!plan||/\b(PED|SCHOOL|RRFB|FLASHER)\b/i.test(plan.site.name||''))return false;
+ const headings=plan.heads.map(h=>approach(h.e));
+ return plan.poles.some(p=>Number(p.heads)>0)&&headings.some(a=>headings.some(b=>Math.abs(cross(a.dx,a.dy,b.dx,b.dy))>.6));
 }
 
 const pointCells=new Map();

@@ -32,3 +32,32 @@ assert(priority.some(p=>p.id===municipal.id&&p.x===municipal.x));
 assert(!priority.some(p=>p.id===first.id||p.id==='osm-example'));
 const seam=mergedPoints([municipal], [first.x-1,first.y-1,first.x+.05,first.y+1]);
 assert(!seam.some(p=>p.id===first.id||p.id===municipal.id),'municipal halo deduplicates across boundary');
+
+// True mounted positions come from the county inventory. Individual head
+// positions are geometrically estimated and remain on the selected support.
+import {wireLanePoint,verifiedVehicleSite} from '../street_asset_core.mjs';
+import {roadGraph,junction,signalFor} from '../gameplay.js';
+const diagonal={p:{x:-10,y:-10},q:{x:10,y:10}};
+const a=approach(e(-20,0));
+const cross=wireLanePoint(diagonal.p,diagonal.q,n,a);
+assert.equal(cross.placement,'lane-intersection');
+assert(Math.abs(cross.y+1.45)<1e-9 && Math.abs(cross.x-cross.y)<1e-9);
+assert(cross.t>=.08&&cross.t<=.92);
+assert(COUNTY_SIGNALS.flatMap(s=>s.poles).filter(p=>p.headInches===8||p.headInches===12).length>1800);
+const real=COUNTY_SIGNALS.find(s=>s.name==='CLINTON @ AVE A');
+const centre=[real.x,real.y];
+const street=(dir,i)=>({id:'test-real-'+i,highway:'residential',points:[[centre[0]+dir[0]*50,centre[1]+dir[1]*50],centre]});
+const realGraph=roadGraph([[1,0],[-1,0],[0,1],[0,-1]].map(street));
+const centreNode=[...realGraph.nodes.values()].find(n=>n.x===real.x&&n.y===real.y);
+assert.equal(junction(centreNode).kind,'signal','survey-backed intersection supersedes road-class stop guess');
+assert.equal(centreNode.signalPlan.site.id,real.id);
+assert(verifiedVehicleSite(centreNode.signalPlan));
+assert(centreNode.signalPlan.poles.every(p=>real.poles.some(q=>p===q)));
+for(const h of centreNode.signalPlan.heads){
+ const d=approach(h.e);
+ if(h.placement==='lane-perpendicular')assert(Math.abs((h.x-h.pole.x)*d.dx+(h.y-h.pole.y)*d.dy)<1e-8);
+ assert(['red','yellow','green'].includes(signalFor(h.e,3)));
+ if(h.repeatPoint)assert(Math.hypot(h.repeatPoint.x-h.x,h.repeatPoint.y-h.y)>1);
+}
+assert.equal(verifiedVehicleSite({...centreNode.signalPlan,site:{name:'CROSSING (PED)'}}),false);
+console.log('Signal lane intersections, surveyed mount preservation, lens diameter and game traffic agreement passed');
