@@ -94,5 +94,9 @@
   "/vegetation_core.mjs": "vegetation_core.mjs",
   "/tree_inventory.mjs": "tree_inventory.mjs",
   "/vendor/grass-scan.jpg": "vendor/grass-scan.jpg",
-  "/vendor/grass-normal.jpg": "vendor/grass-normal.jpg"
+  "/vendor/grass-normal.jpg": "vendor/grass-normal.jpg",
+  "/story_campaign.mjs": "story_campaign.mjs",
+  "/story_core.mjs": "story_core.mjs",
+  "/story_sites.mjs": "story_sites.mjs",
+  "/story3d.js": "story3d.js"
 }

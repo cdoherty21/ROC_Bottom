@@ -1,0 +1,27 @@
+import fs from 'node:fs';import {ACTS,CAMPAIGN,CAST,STORY_SITES} from '../../story_campaign.mjs';
+const header=`# ROC Bottom — Story Bible (public game edition)
+
+**Source:** Owner's *ROC Bottom Story Bible / Master Game Design Bible & Narrative Campaign Script*, Google Docs, reviewed December 28, 2026. This is the gameplay adaptation, not a verbatim republication of the private source. It preserves the five ordered acts, all 25 mission names and dramatic beats, original Rochester setting and blue-collar logistics focus. Real private addresses, identifiable supporting-character names, and real employers/companies implicated in fictional events have been removed or fictionalized. The original remains private and unchanged.
+
+**Fiction notice:** Every story character, fictional business, criminal faction, plot event and staging set is invented. Real streets and public geographic features are used only as setting; the narrative is not a claim about real people, businesses, or locations.
+
+## Creative direction
+
+Third-person open-world action-adventure: deadpan dark comedy, workday logistics, pressure between friendship, family and ambition, and consequences of escalating bad decisions. Build a 1:1 Rochester/Monroe County world; aim for realistic movement, vehicles, art, weather and distinct neighborhoods without sacrificing browser performance. Free roam and side jobs remain available independently of the story.
+
+- **Story flow:** 25 ordered missions, five acts, incoming contacts, dialogue, driving, deliveries, work and checkpoints, with a separate campaign journal and earnings ledger. The game opens to Story Mode / Continue Story and Free Roam.
+- **Phone:** ROC OS Inbox (accept, context, dialogue/choices), Journal (act/mission status), Bank (fictional campaign work receipts), GPS routing and checkpoint retry.
+- **Operations:** Blue pickup with planned 14-foot dump trailer, white commercial box truck for industrial restaurant equipment, regular sedan and winter plow. Existing pickup/van/plow models are the first prototype; accurate equipment hauler, trailer articulation, hydraulic liftgate/loading physics and bespoke character/cutscene assets remain production work.
+- **Locations:** Canonical geography alternates Fairport, Pittsford/Mendon, North Street, Greece, Irondequoit, Webster, Penfield, Rochester freight routes, fictional Genesee Crown at Parcel 5, and Lake Ontario. Florida episodes unfold remotely until the regional world exists. No private residences are mapped into criminal scenes.
+
+## Cast (fictionalized public game characters)
+
+- **Connor:** protagonist, pragmatic workwear-clad hauler, trying to keep ordinary work and relationships intact.
+- **Ringo:** orange-and-white companion cat, retained from existing game.
+`;
+const cast=Object.values(CAST).map(c=>'- **'+c.name+':** '+c.role+'.').join('\n');
+const stages=Object.values(STORY_SITES).map(s=>'- **'+s.canonical+'** → '+s.label+' ('+s.street+'); provisional public-road staging.').join('\n');
+let text=header+cast+'\n\n## Factions\n\n- **The Buffalo Brass:** fictional out-of-town crime faction whose lost ledger drives the escalation.\n- **The Waste Ninjas:** fictional rival hauling operation; competitive intimidation and the consequences of territorial pressure.\n\n## Campaign, in canonical order\n';
+for(const a of ACTS){text+='\n### Act '+['','I','II','III','IV','V'][a.id]+': '+a.title+'\n';for(const m of CAMPAIGN.filter(m=>m.act===a.id)){text+='\n#### Mission '+String(m.id).padStart(2,'0')+': '+m.title+'\n\n**Region:** '+m.region+'  \n**Contact:** '+CAST[m.contact].name+'  \n'+m.summary+'\n\n'+m.steps.map((s,i)=>(i+1)+'. '+s.text+(s.type==='work'?' ('+s.count+' items)':'')+'.').join('\n')+'\n';}}
+text+='\n## Playtest geography, not final level design\n\nThe browser map-data build 06c4098 covers Rochester city centre. To make the campaign playable without teleporting players into missing terrain, the following sites are marked **provisional** in the phone UI and use real mapped public roads and sidewalks. Names of fictional venues are descriptive staging labels, not claims about actual businesses or real addresses. The private document remains the reference for later owner-approved fictionalization and story-specific assets.\n\n'+stages+'\n\n## Production status\n\n- Implemented campaign state machine, 25 ordered mission sequences (116 objectives), persistent checkpoints, mission actors and work props with timed reach animations, interact/drive/phone/choice logic, vehicle loan/retry, route marker and themed phone. It is a playable campaign staging/prototype, not 25 finished cinematic missions.\n- Unbuilt: exact suburban/Florida/Lake Ontario maps, custom home/estate/warehouse/restaurant/casino interiors, bespoke character likenesses, full trailer and box-truck mechanics, full cargo carrying/liftgate physics, authored cinematics and advanced antagonist encounters. Do not mark these complete merely because their staging sequences are playable.\n- Preserve browser Low and existing world simulation; use stable mission/site IDs and the shared geographic frame for future Unreal adaptation. No external runtime cost.\n\nThe executable canonical definition is [story_campaign.mjs](../story_campaign.mjs) and [story_sites.mjs](../story_sites.mjs). Regenerate this document using tools/story/write_bible.mjs after any campaign edits.\n';
+fs.writeFileSync(new URL('../../docs/STORY_BIBLE.md',import.meta.url),text);

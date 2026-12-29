@@ -88,7 +88,8 @@ export function createShell(api) {
   const mk = (id, html) => { const d = document.createElement('div'); d.id = id; d.className = 'gs-screen'; d.innerHTML = html; document.body.append(d); return d; };
   const title = '<h1>ROC <span>BOTTOM</span></h1><div class="gs-tag">It\'s all downhill from here.</div>';
   const saved = () => { try { return !!localStorage.getItem('roc.save.v1') || !!localStorage.getItem('roc.missions.v1'); } catch { return false; } };
-  const start = mk('gs-start', title + `<div class="gs-menu"><button id="gs-play">${icon('play')}<span id="gs-play-label">${saved() ? 'Continue' : 'Play'}</span></button><button id="gs-settings-btn">${icon('settings')}<span>Settings</span></button><button id="gs-controls-btn">${icon('controller')}<span>Controls</span></button><button id="gs-credits-btn">${icon('info')}<span>Credits</span></button></div>` + SKYLINE +
+  const storySaved=()=>{try{const p=JSON.parse(localStorage.getItem('roc.story.v1')||'null');return !!p&&(p.active||p.index>0);}catch{return false;}};
+  const start = mk('gs-start', title + `<div class="gs-menu"><button id="gs-play">${icon('play')}<span id="gs-play-label">${storySaved() ? 'Continue Story' : 'Story Mode'}</span></button><button id="gs-free-roam">${icon('map')}<span id="gs-roam-label">${saved() ? 'Continue Free Roam' : 'Free Roam'}</span></button><button id="gs-settings-btn">${icon('settings')}<span>Settings</span></button><button id="gs-controls-btn">${icon('controller')}<span>Controls</span></button><button id="gs-credits-btn">${icon('info')}<span>Credits</span></button></div>` + SKYLINE +
     '<div class="gs-small">An original parody of Rochester, NY. All characters, businesses and broadcasts are fictional.</div>');
   if (document.querySelector('meta[name="roc-menu-art"]')) start.classList.add('gs-has-menu-art');
   const release = document.querySelector('meta[name="roc-release"]')?.content;
@@ -149,7 +150,7 @@ export function createShell(api) {
   }
   const CONTROLS = [['W A S D', 'Jog / drive'], ['Shift', 'Sprint'], ['Alt (hold)', 'Walk'], ['Ctrl', 'Crouch (sneak) on / off'], ['Space', 'Jump · vault · climb · handbrake'], ['Mouse', 'Look (click to capture)'], ['Right mouse', 'Aim (over the shoulder)'], ['V', 'Camera: close / standard / far / first person'], ['E', 'Talk, use, enter / exit car'], ['H (driving)', 'Horn'], ['L (driving)', 'Headlights'], ['[ ] (driving)', 'Turn signals'], ['C (driving)', 'Cinematic camera'],
     ['C', 'Ringo commands'], ['Tab (hold)', 'Weapon wheel · LB on a controller'], ['Click / RT', 'Fire · punch when unarmed'], ['X (hold, still)', 'Hands up: surrender to nearby police'], ['Q', 'Reload'], ['N', 'Radio on / off'], [', .', 'Radio station'],
-    ['M', 'Map · click a street for a purple route'], ['F', 'Find an address'], ['R', 'Respawn at Liberty Pole'], ['Esc / P', 'Pause']];
+    ['M', 'Map · click a street for a purple route'], ['F', 'Find an address'], ['K', 'ROC Phone · Story missions, journal and earnings'], ['R', 'Respawn at Liberty Pole'], ['Esc / P', 'Pause']];
   const controlGroup = (glyph,title,items) => `<section class="roc-ui-group"><div class="roc-ui-group-head">${icon(glyph)}<div><h3>${title}</h3></div></div><dl class="roc-control-list">${items.map(([k,v])=>`<div><dt><kbd>${esc(k)}</kbd></dt><dd>${esc(v)}</dd></div>`).join('')}</dl></section>`;
   const controlsHtml = () => '<div class="roc-settings-grid roc-controls-grid">'+[
     controlGroup('walk','Movement & camera',CONTROLS.slice(0,9)),
@@ -158,7 +159,7 @@ export function createShell(api) {
     controlGroup('map','World & navigation',CONTROLS.slice(18)),
     group('controller','Gamepad · Classic','',[`<p class="roc-credit-copy">Left stick move / steer · ✕ sprint · □ jump · L3 crouch · ○ reload · L2 aim · R2 action · △ enter car. Driving: R2/L2 throttle/brake, R1 handbrake, L3 horn, ○ cinematic. LB hold wheel / tap map.</p>`])
   ].join('')+'</div>';
-  const creditsHtml = () => `<div class="roc-credits-brand"><span class="roc-ui-kicker">AN ORIGINAL ROCHESTER GAME</span><strong>ROC BOTTOM</strong><em>It's all downhill from here.</em><p>Set in Rochester, New York. Original characters, fictional missions and broadcasts satirize life in the city. Buildings and streets are geographic reconstructions, not surveys.</p></div><div class="roc-settings-grid">${[
+  const creditsHtml = () => `<div class="roc-credits-brand"><span class="roc-ui-kicker">AN ORIGINAL ROCHESTER GAME</span><strong>ROC BOTTOM</strong><em>It's all downhill from here.</em><p>Set in Rochester, New York. All campaign characters, businesses and events are fictional; no allegations about real people or businesses. Story mode currently uses city staging locations while regional scenes and interiors are built. Buildings and streets are geographic reconstructions, not surveys.</p></div><div class="roc-settings-grid">${[
     group('map','World sources','',[`<p class="roc-credit-copy"><b>Map data</b> © OpenStreetMap contributors (ODbL).<br><b>Heights &amp; terrain</b> USGS 3DEP LiDAR 2018 (public domain).<br><b>Boundaries</b> U.S. Census (public domain).<br><b>Road tone</b> USGS NAIP aerial imagery (public domain; historical color estimates).<br><b>Signal supports</b> Monroe County DOT public inventory; models are original, visual dimensions estimated.<br><b>Mapped street features</b> <a href="https://www.mapillary.com/" target="_blank" rel="noopener">Mapillary contributors</a> (derived data, ODbL 1.0; triangulated positions, not a survey).<br><b>Tree species</b> City of Rochester Forestry Division, Department of Environmental Services; public DataROC inventory via Arborary (matched approximate locations; representative canopy models). <a href="https://data.cityofrochester.gov/pages/terms-of-use" target="_blank" rel="noopener">DataROC terms</a>.<br><b>Surface detail</b> County 2017 LiDAR-derived relief and modeled pooling; historical <a href="https://www.mapillary.com/" target="_blank" rel="noopener">Mapillary</a> photo-derived lines (CC BY-SA 4.0/ODbL; estimated positions, not a pavement survey).${window.ROC?.web ? '' : '<br><b>Aerial reference</b> NYS ITS Geospatial Services (local copy).'}</p>`]),
     group('info','Technology & art','',[`<p class="roc-credit-copy"><b>Engine</b> three.js (MIT).<br><b>Materials</b> Poly Haven (CC0).<br><b>Type</b> Lobster Two and Barlow Condensed (SIL OFL 1.1).<br><b>Illustrations and art direction</b> Owner-approved ROC Bottom artwork.<br><b>Development</b> ROC Bottom project and its contributors.</p>`])
   ].join('')}</div>`;
@@ -184,7 +185,7 @@ export function createShell(api) {
     if (go === 'resume') closePause();
     else if (go === 'back') returnFromPage();
     else if (go === 'respawn') { closePause(); api.respawn?.(); }
-    else if (go === 'title') { api.onTitle?.(); playing = false; paused = false; pause.classList.add('gs-hide'); start.classList.remove('gs-hide'); $('gs-play-label').textContent = saved() ? 'Continue' : 'Play'; checkRelease(); }
+    else if (go === 'title') { api.onTitle?.(); playing = false; paused = false; pause.classList.add('gs-hide'); start.classList.remove('gs-hide'); $('gs-play-label').textContent=storySaved()?'Continue Story':'Story Mode'; $('gs-roam-label').textContent=saved()?'Continue Free Roam':'Free Roam';checkRelease(); }
     else page(go);
   });
   function returnFromPage() {
@@ -205,10 +206,11 @@ export function createShell(api) {
     s[k] = v; saveSettings(s); api.apply?.(s, k);
   });
   pause.addEventListener('input', e => { const k = e.target.dataset.k; if (k && e.target.type === 'range') { s[k] = Number(e.target.value); const out=pause.querySelector('[data-value="'+k+'"]'); if(out)out.textContent=formatRange(k,s[k],out.dataset.unit||''); saveSettings(s); api.apply?.(s, k); } });
-  $('gs-play').onclick = () => {
-    start.classList.add('gs-hide'); playing = true; api.onPause?.(false); api.onStart?.();
+  const begin=mode=>{
+    start.classList.add('gs-hide'); playing=true; api.onPause?.(false); api.onStart?.(mode);
     if (!api.ready()) { window.rocRotateArt?.(loading.querySelector('.roc-art-layer')); loading.classList.remove('gs-hide'); showTip(); }
   };
+  $('gs-play').onclick=()=>begin('story'); $('gs-free-roam').onclick=()=>begin('free');
   for (const [b, p] of [['gs-settings-btn', 'settings'], ['gs-controls-btn', 'controls'], ['gs-credits-btn', 'credits']]) $(b).onclick = () => { start.classList.add('gs-hide'); openPause(p, 'start'); };
   addEventListener('keydown', e => {
     const k = e.key.toLowerCase();
@@ -218,7 +220,7 @@ export function createShell(api) {
     }
   });
   // Skip the start menu for automated tests and direct links (?start=0).
-  if (new URLSearchParams(location.search).get('start') === '0') { start.classList.add('gs-hide'); playing = true; } else { checkRelease(); setInterval(checkRelease, 60000); }
+  if (new URLSearchParams(location.search).get('start') === '0') { start.classList.add('gs-hide'); playing=true; if(new URLSearchParams(location.search).get('story')==='1')api.onStart?.('story'); } else { checkRelease(); setInterval(checkRelease, 60000); }
 
   let t = 0;
   const shell = {
