@@ -222,7 +222,7 @@ function composePerson(look, {height, shadows}) {
   }
   const skinPart = s.parts.find(p => p.role === 'skin');
   if (own) {
-    const d = dress(model, bones, s.wardrobe, look, rebind, shadows);
+    const d = dress(model, bones, s.wardrobe, look, rebind, shadows, s.parts.find(p => p.role === 'eyes'));
     model.add(rebind({...s.bodySrc, geometry: d.body}, bones, tinted(skinPart.material, look.skin, 0, skinPart.ref, 'skin'), shadows));
   }
   for (const p of s.parts) if (!(own && p.role === 'skin')) model.add(rebind(p, bones, p.role === 'skin' ? tinted(p.material, look.skin, 0, p.ref, 'skin') : p.role === 'brows' ? tinted(p.material, look.hair, 0, p.ref, 'hair') : eyeMaterial(p.material, look.iris), shadows && p.role === 'skin'));

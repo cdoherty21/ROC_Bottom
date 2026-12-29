@@ -483,7 +483,43 @@ function hoodMeshes(A, color, m) {
 }
 
 // ---- dress a person. look.outfit: {top, bottom, feet, hat}; colours from the look.
-export function dress(model, bones, A, look, rebindFn, shadows) {
+function eyewear(model, bones, A, eyes, style) {
+  // Eye vertices use a different bind transform from the body.
+  const bounds = new THREE.Box3(), v = new THREE.Vector3(), pos = eyes.geometry.attributes.position;
+  for (let i = 0; i < pos.count; i++) bounds.expandByPoint(v.fromBufferAttribute(pos, i).applyMatrix4(eyes.bindMatrix));
+  const at = bounds.getCenter(v);
+  at.z = bounds.max.z + .012 * A.m;
+  const frame = new THREE.Group(), round = style === 'red', tint = round || style === 'smoke';
+  const rim = new THREE.MeshStandardMaterial({color:style === 'metal' ? 0xd6bb85 : 0x221e1e, roughness:.4});
+  const glass = new THREE.MeshStandardMaterial({color:round ? 0xb20f14 : 0x26313b, transparent:true, opacity:tint ? .68 : .08, depthWrite:false});
+  rim.userData.person = glass.userData.person = 'cloth';
+  const add = (geo, mat, x, z) => {
+    const part = new THREE.Mesh(geo, mat);
+    part.position.set(x, 0, z);
+    frame.add(part);
+    return part;
+  };
+  const shape = new THREE.Shape();
+  if (round) shape.absarc(0,0,.027,0,2*Math.PI);
+  else {
+    shape.moveTo(-.024,.018); shape.lineTo(.024,.018); shape.quadraticCurveTo(.031,.018,.026,-.012);
+    shape.quadraticCurveTo(.026,-.022,-.022,-.018); shape.quadraticCurveTo(-.03,-.018,-.024,.018);
+  }
+  const path = new THREE.CatmullRomCurve3(shape.getPoints(12).map(p=>new THREE.Vector3(p.x,p.y,0)).slice(0,-1),true);
+  const ring = new THREE.TubeGeometry(path,40,style === 'metal' ? .0012 : .0024,5,true);
+  const lens = new THREE.ShapeGeometry(shape), arm = new THREE.BoxGeometry(.003,.004,.109);
+  for (const side of [-1,1]) {
+    add(ring,rim,side*.035,0);
+    add(lens,glass,side*.035,0);
+    add(arm,rim,side*.069,-.054).rotation.y = -side*.14;
+  }
+  add(new THREE.BoxGeometry(.019,.004,.004),rim,0,0);
+  frame.scale.setScalar(A.m);
+  attach(model,bones,A,'Head',frame,new THREE.Matrix4().makeTranslation(at.x,at.y,at.z));
+}
+
+export function dress(model, bones, A, look, rebindFn, shadows, eyes) {
+  if (eyes && look.glasses) eyewear(model, bones, A, eyes, look.glasses);
   const o = look.outfit || {}, m = A.m, kinds = [], meshes = [];
   const top = TOPS[o.top] ? o.top : 'hoodie', bottom = BOTTOMS[o.bottom] ? o.bottom : 'jeans', feet = FEET[o.feet] ? o.feet : 'sneakers';
   const C = c => new THREE.Color(c), dark = (c, k) => C(c).multiplyScalar(k);
