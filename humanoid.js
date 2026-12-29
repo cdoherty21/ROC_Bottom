@@ -16,18 +16,19 @@ import * as THREE from '/vendor/three.module.min.js';
 import {GLTFLoader, SkeletonUtils} from '/vendor/three_addons.js';
 import {analyseBody, dress} from '/wardrobe.js';
 import {reachArmTo} from '/connor.js';
-import {resolveBones, resolveClips, motionProfile, motionBlend, supportedBlinkTargets, BlinkClock} from '/character_rig.mjs';
+import {resolveBones, resolveClips, motionProfile, motionBlend, supportedBlinkTargets, BlinkClock, validateAnimationPack, readPersonalAnimations} from '/character_rig.mjs';
 
 let base = null, people = null, characterRegistry = null;
 const MODEL_HEIGHT = 1.83;
 const localAsset = rel => {const url=new URL(rel,import.meta.url),v=new URL(import.meta.url).searchParams.get('v');if(v)url.searchParams.set('v',v);return url;};
 
-export async function loadHumanoid() {
+export async function loadHumanoid({privateAnimationPacks=null}={}) {
   try {
+    if(!privateAnimationPacks)try{privateAnimationPacks=readPersonalAnimations(localStorage);}catch{}
     const [m, registry, custom] = await Promise.all([fetch('/api/props').then(r=>r.json()), fetch(localAsset('./characters.json')).then(r=>r.ok?r.json():null).catch(()=>null), fetch(localAsset('./mocap/rigs/browser.json')).then(r=>r.ok?r.json():null).catch(()=>null)]);
     if(registry?.schemaVersion===1)characterRegistry=registry;
     if(custom?.schemaVersion===1&&typeof custom.url==='string'&&/^\/mocap\/rigs\/[a-zA-Z0-9_-]+\.glb$/.test(custom.url)&&!custom.url.includes('..'))try{base=await loadBakedHumanoid(localAsset('.'+custom.url).href,{...custom,preserveMaterials:true});people=null;return true;}catch(e){console.warn('Custom browser rig rejected, preserving standard character pack',e);}
-    if (m.people) try { people = await loadPeople(m.people); return true; } catch (e) { console.warn('Character pack failed, trying the mannequin', e); people = null; }
+    if (m.people) try { people = await loadPeople(m.people, privateAnimationPacks); return true; } catch (e) { console.warn('Character pack failed, trying the mannequin', e); people = null; }
     if (!m.humanoid) return false;
     base = await loadBakedHumanoid(m.humanoid,m.humanoidRig||{});
     return true;
@@ -74,13 +75,32 @@ const HAIR = {male: ['Hair_SimpleParted', 'Hair_Buzzed'], female: ['Hair_Long', 
 const linLum = c => .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
 const toLin = v => v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4);
 
-async function loadPeople(urls) {
-  const loader = new GLTFLoader(), get = rel => loader.loadAsync(urls[rel]);
+// Animation-only overlays can be supplied by a private game build. Never fetch or publish proprietary source clips by default.
+export function applyAnimationPack(scene, existing, pack, targetSha256) {
+  const known=new Set();scene.traverse(o=>{if(o.isBone)known.add(o.name);});
+  const result={...existing};
+  for(const c of validateAnimationPack(pack,targetSha256,known)){
+    const clip=THREE.AnimationClip.parse(c); // JSON may omit UUID; mixer keys by UUID.
+    clip.uuid=THREE.MathUtils.generateUUID();result[c.name]=clip;
+  }
+  return result;
+}
+async function loadPeople(urls, packs=null) {
+  const loader = new GLTFLoader(), hashes={};
+  const get = async rel => {
+    const sex=rel==='outfits/Male_Peasant.glb'?'male':rel==='outfits/Female_Peasant.glb'?'female':null;
+    if(!sex||!packs?.[sex])return loader.loadAsync(urls[rel]);
+    try {
+      const r=await fetch(urls[rel]);if(!r.ok)throw Error('Private overlay target asset unavailable');
+      const bytes=await r.arrayBuffer();hashes[sex]=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+      return await loader.parseAsync(bytes,new URL('.',new URL(urls[rel],location.href)).href);
+    }catch(e){delete hashes[sex];return loader.loadAsync(urls[rel]);}
+  };
   const files = ['characters/Superhero_Male.glb', 'characters/Superhero_Female.glb', 'outfits/Male_Peasant.glb', 'outfits/Female_Peasant.glb', 'animations/UAL1.glb',
     ...[...HAIR.male, ...HAIR.female, 'Hair_Beard'].map(h => 'hair/' + h + '.glb')];
   const g = Object.fromEntries(await Promise.all(files.map(async f => [f.split('/')[1].replace('.glb', ''), await get(f)])));
   const ual = g.UAL1, ualPelvis = bonePos(ual.scene, 'pelvis');
-  const sex = (bodyName, outfitName) => {
+  const sex = (bodyName, outfitName, key) => {
     const body = g[bodyName].scene, outfit = g[outfitName].scene;
     const height = new THREE.Box3().setFromObject(body).getSize(new THREE.Vector3()).y;
     const parts = []; let bodySrc = null;
@@ -100,11 +120,12 @@ async function loadPeople(urls) {
       clips[c.name] = new THREE.AnimationClip(c.name, c.duration, tracks);
     }
     let wardrobe = null; try { if (bodySrc) wardrobe = analyseBody(bodySrc); } catch (e) { console.warn('Wardrobe unavailable, using the pack outfit', e); }
-    return {outfit, parts, dress, height, clips, bodySrc, wardrobe};
+    let activeClips=clips; if(packs?.[key])try{activeClips=applyAnimationPack(outfit,clips,packs[key],hashes[key]);}catch(e){console.warn('Private animation overlay rejected; keeping default clips',e);}
+    return {outfit, parts, dress, height, clips:activeClips, bodySrc, wardrobe};
   };
   const hair = {};
   for (const h of [...HAIR.male, ...HAIR.female, 'Hair_Beard']) { const list = []; g[h].scene.traverse(o => { if (o.isSkinnedMesh) list.push(skinSource(o, o.geometry)); }); hair[h] = list; }
-  const out = {male: sex('Superhero_Male', 'Male_Peasant'), female: sex('Superhero_Female', 'Female_Peasant'), hair};
+  const out = {male: sex('Superhero_Male', 'Male_Peasant','male'), female: sex('Superhero_Female', 'Female_Peasant','female'), hair};
   // Tint references: the average cloth / skin brightness each texture is recoloured against.
   for (const s of [out.male, out.female]) {
     for (const o of s.dress) o.userData.tint = tintRole(o);
@@ -174,6 +195,19 @@ function rebind(src, bones, material, shadows) {
   mesh.bind(new THREE.Skeleton(src.boneNames.map(n => bones[n]), src.boneInverses), src.bindMatrix);
   mesh.castShadow = shadows; mesh.receiveShadow = true; mesh.frustumCulled = false; return mesh;
 }
+function eyeMaterial(source, iris) {
+  const material = Object.assign(source.clone(), {roughness:.34, metalness:0});
+  if (iris == null) return material;
+  material.onBeforeCompile = shader => {
+    shader.uniforms.irisColor = {value:new THREE.Color(iris)};
+    shader.fragmentShader = 'uniform vec3 irisColor;\n' + shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      float eyeValue = dot(diffuseColor.rgb, vec3(.2126,.7152,.0722));
+      float ring = smoothstep(.003,.04,eyeValue) * (1. - smoothstep(.22,.48,eyeValue));
+      diffuseColor.rgb = mix(diffuseColor.rgb, irisColor * (.55 + 4. * eyeValue), ring);`);
+  };
+  return material;
+}
+
 function composePerson(look, {height, shadows}) {
   const s = look.female ? people.female : people.male;
   const model = SkeletonUtils.clone(s.outfit), bones = {};
@@ -189,16 +223,17 @@ function composePerson(look, {height, shadows}) {
   }
   const skinPart = s.parts.find(p => p.role === 'skin');
   if (own) {
-    const d = dress(model, bones, s.wardrobe, look, rebind, shadows);
+    const d = dress(model, bones, s.wardrobe, look, rebind, shadows, s.parts.find(p => p.role === 'eyes'));
     model.add(rebind({...s.bodySrc, geometry: d.body}, bones, tinted(skinPart.material, look.skin, 0, skinPart.ref, 'skin'), shadows));
   }
-  for (const p of s.parts) if (!(own && p.role === 'skin')) model.add(rebind(p, bones, p.role === 'skin' ? tinted(p.material, look.skin, 0, p.ref, 'skin') : p.role === 'brows' ? tinted(p.material, look.hair, 0, p.ref, 'hair') : Object.assign(p.material.clone(),{roughness:.34,metalness:0}), shadows && p.role === 'skin'));
+  for (const p of s.parts) if (!(own && p.role === 'skin')) model.add(rebind(p, bones, p.role === 'skin' ? tinted(p.material, look.skin, 0, p.ref, 'skin') : p.role === 'brows' ? tinted(p.material, look.hair, 0, p.ref, 'hair') : eyeMaterial(p.material, look.iris), shadows && p.role === 'skin'));
   const styles = look.female ? HAIR.female : HAIR.male;
   const style = own && look.outfit?.hat ? (look.female ? 'Hair_BuzzedFemale' : 'Hair_Buzzed') : people.hair[look.hairStyle] ? look.hairStyle : styles[0];
   const hairMat = new THREE.MeshStandardMaterial({color: look.hair, roughness: .62, metalness: 0, side: THREE.DoubleSide}); hairMat.userData.person = 'hair';
   for (const h of [style, ...(look.beard && !look.female ? ['Hair_Beard'] : [])]) for (const p of people.hair[h] || []) model.add(rebind(p, bones, hairMat, shadows));
   model.rotation.y = Math.PI; // glTF faces +z; the game's characters face local -z
   const root = new THREE.Group(); root.add(model); root.scale.setScalar(height / s.height);
+  if (look.build === 'stocky') model.scale.multiply(new THREE.Vector3(1.09, 1, 1.14));
   return {root, model, mixer: new THREE.AnimationMixer(model), skinned: true, clips: s.clips};
 }
 export const HAIR_STYLES = HAIR;
@@ -244,7 +279,7 @@ function twoBone(l, lift) {
 export class ClipAnimator {
   constructor(rig, {seed = 0} = {}) {
     this.rig = rig; this.mixer = rig.mixer; this.a = {}; this.motion=rig.motion||motionProfile(null,null);this.seed=seed;this.characterId=null;
-    for (const name of [...LOCO, 'Jump_Loop', 'Swim_Fwd_Loop', 'Swim_Idle_Loop', 'Pistol_Aim_Neutral', 'Driving_Loop', 'Sitting_Idle_Loop', 'Crouch_Idle_Loop', 'Crouch_Fwd_Loop', 'Death01', 'Idle_Talking_Loop', 'Interact']) {
+    for (const name of [...LOCO, 'Jump_Loop', 'Swim_Fwd_Loop', 'Swim_Idle_Loop', 'Pistol_Aim_Neutral', 'Driving_Loop', 'Sitting_Idle_Loop', 'Crouch_Idle_Loop', 'Crouch_Fwd_Loop', 'Death01', 'Idle_Talking_Loop', 'Idle_Looking_Around', 'Interact']) {
       const clip = rig.clips[name]; if (!clip) continue;
       const act = this.mixer.clipAction(clip); act.play(); act.setEffectiveWeight(0); this.a[name] = act;
     }
@@ -275,7 +310,7 @@ export class ClipAnimator {
     this.blinkBase=this.blinkTargets.map(t=>t.mesh.morphTargetInfluences[t.index]);
     this.drop = 0; this.footOff = [0, 0]; this.lift = 0; this.soles = null;
     this.lookYaw = 0; this.lookPitch = 0; this.lean = 0; this.wasAction = null;
-    this.phase = (seed * .37) % 1; this.air = 0; this.wasGrounded = true; this.minVz = 0; this.shot = null; this.shotT = 0; this.wasBlocked = false;
+    this.idleClock=0;this.phase = (seed * .37) % 1; this.air = 0; this.wasGrounded = true; this.minVz = 0; this.shot = null; this.shotT = 0; this.wasBlocked = false;
     this.a.Idle_Loop?.setEffectiveWeight(1);
   }
   setCharacterId(id){
@@ -301,6 +336,7 @@ export class ClipAnimator {
       if (act === 'vault' || act === 'climb') this.play('Jump_Start', .25);
     }
     this.wasAction = act;
+    this.idleClock=speed<.1&&o.grounded&&!o.talking&&!o.aiming&&!o.driving&&!o.sitting&&!o.crouch&&!act?this.idleClock+dt:0;
     let lead = null, rate = 1;
     if (act === 'knockdown') target.Death01 = 1;
     else if (act === 'getup') { target.Death01 = Math.max(0, 1 - (o.actionT || 0) * 1.3); target.Idle_Loop = 1 - target.Death01; }
@@ -319,6 +355,10 @@ export class ClipAnimator {
     else if (this.air > .12) target.Jump_Loop = 1;
     else if (o.aiming && speed < 1.2) target.Pistol_Aim_Neutral = 1;
     else if (o.talking && speed < .3 && this.a.Idle_Talking_Loop) target.Idle_Talking_Loop = 1;
+    else if (this.a.Idle_Looking_Around&&this.idleClock>6&&(this.idleClock-6)%24<this.a.Idle_Looking_Around.getClip().duration){
+      if(this.w.Idle_Looking_Around<.001)this.a.Idle_Looking_Around.reset().play();
+      target.Idle_Looking_Around=1;
+    }
     else if (o.crouch && this.a.Crouch_Idle_Loop) {
       const t = Math.min(1, speed / 1.3); target.Crouch_Idle_Loop = 1 - t; target.Crouch_Fwd_Loop = t;
       if (this.a.Crouch_Fwd_Loop) this.a.Crouch_Fwd_Loop.timeScale = Math.max(.5, speed / 1.3);

@@ -2,6 +2,7 @@ import {uiSound} from './sfx.js';
 import {STORY_CATALOG,missionMenu,previewURL,previewMissionFromQuery} from './story_menu.mjs';
 import {readStory,STORY_KEY} from './story_core.mjs';
 import {CANONICAL_ROSTER} from './story_campaign.mjs';
+import {readPersonalAnimations,installPersonalAnimations,removePersonalAnimations,PERSONAL_ANIMATION_LIMIT} from './character_rig.mjs';
 // Game front end for ROC Bottom: start menu, themed loading screen, pause menu with settings
 // (season, weather, time of day, radio, quality, hints), controls and credits, and a clean HUD that keeps
 // only the minimap with your location under it. Everything else lives in the pause menu (Esc / P / Start).
@@ -141,6 +142,11 @@ export function createShell(api) {
         opt('invertY','Invert mouse look',[['false','Off'],['true','On']]),
         opt('slowmo','Weapon wheel slow motion',[['true','On'],['false','Off']]),
         opt('hints','Hints',[['true','Show'],['false','Hide']])
+      ]),
+      group('controller','Personal animations','Optional local animation pack. Nothing is uploaded.',[
+        '<p id="gs-animation-status" role="status" aria-live="polite">'+(readPersonalAnimations(localStorage)?'Personal animations installed in this browser.':'Using standard game animations.')+'</p>',
+        '<div class="gs-row"><button type="button" id="gs-animation-import">Install pack</button><button type="button" id="gs-animation-remove">Clear pack</button></div>',
+        '<input type="file" id="gs-animation-file" accept="application/json,.json" hidden><p>Reload the game when you are ready to apply changes. Your saved progress is not changed.</p>'
       ])
     ].join('')+'</div>';
   }
@@ -178,6 +184,8 @@ export function createShell(api) {
   }
   function closePause() { uiSound('ui-close');paused = false; pause.classList.add('gs-hide'); api.onPause?.(false); }
   pause.addEventListener('click', e => {
+    const animationButton=e.target.closest('#gs-animation-import,#gs-animation-remove');
+    if(animationButton){const status=$('gs-animation-status');if(animationButton.id==='gs-animation-import')$('gs-animation-file')?.click();else try{removePersonalAnimations(localStorage);status.textContent='Pack cleared. Reload when ready to use standard animations.';}catch{status.textContent='Could not clear local storage.';}return;}
     const go = e.target.closest('[data-go]')?.dataset.go; if (!go) return;
     if(!['resume','back'].includes(go))uiSound('ui-select');
     if (go === 'resume') closePause();
@@ -193,12 +201,19 @@ export function createShell(api) {
   }
   pause.addEventListener('keydown', e => {
     if (e.key !== 'Tab') return;
-    const focusable=[...pause.querySelectorAll('button:not(:disabled),select:not(:disabled),input:not(:disabled)')];
+    const focusable=[...pause.querySelectorAll('button:not(:disabled),select:not(:disabled),input:not(:disabled):not([hidden])')];
     if (!focusable.length) return;
     if ((e.shiftKey && document.activeElement===focusable[0]) || (!e.shiftKey && document.activeElement===focusable.at(-1))) { e.preventDefault(); (e.shiftKey?focusable.at(-1):focusable[0]).focus(); }
     e.stopPropagation();
   });
-  pause.addEventListener('change', e => {
+  pause.addEventListener('change', async e => {
+    if(e.target.id==='gs-animation-file'){
+      const file=e.target.files?.[0],status=$('gs-animation-status');if(!file)return;
+      try{if(file.size>PERSONAL_ANIMATION_LIMIT)throw Error('Animation pack exceeds the 2 MB limit');
+          const n=installPersonalAnimations(await file.text(),localStorage);if(status?.isConnected)status.textContent='Installed '+n+' rig-specific clips. Reload when ready.';
+      }catch(err){if(status?.isConnected)status.textContent=err?.name==='QuotaExceededError'?'Browser storage is full. The previous pack was preserved.':String(err.message||'Could not install animation pack');}
+      e.target.value='';return;
+    }
     const k = e.target.dataset.k; if (!k) return;
     let v = e.target.value; if (v === 'true' || v === 'false') v = v === 'true'; if (e.target.type === 'range') v = Number(v);
     if (k === 'quality') { localStorage.setItem('roc.quality.v1', v); const u = new URL(location.href); u.searchParams.set('quality', v); location.href = u; return; }

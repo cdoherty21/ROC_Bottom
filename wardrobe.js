@@ -209,6 +209,26 @@ const FEET = {
     shape: (A, i, L) => (Y(A, i) < L.foot + .03 * A.m ? .008 : 0) + (region(A, i) === 'calf' ? .005 : 0),
     part: (A, i, L) => { const y = Y(A, i), m = A.m; if (y < L.foot + .03 * m) return PART.sole; if (region(A, i) === 'calf' && A.t[i] < .81) return PART.trim; return PART.cloth; } },
 };
+TOPS.fleece = {...TOPS.hoodie, thick:.022, ease:.068, hang:1};
+BOTTOMS.sweats = {
+  ...BOTTOMS.chinos, pattern:'knit', belt:false,
+  ease: (A, i) => region(A, i) === 'torso' ? .005 : .048,
+  part: (A, i) => region(A, i) === 'calf' && A.t[i] > .88 ? PART.trim : PART.cloth,
+};
+BOTTOMS.shorts = {
+  ...BOTTOMS.chinos,
+  cover: (A, i, L) => region(A, i) === 'torso' ? Y(A, i) < L.waist : region(A, i) === 'thigh' && A.t[i] < .83,
+};
+TOPS.contrast = {
+  ...TOPS.hoodie,
+  part: (A, i, L) => region(A, i) === 'torso' ? TOPS.hoodie.part(A, i, L) : PART.trim,
+};
+TOPS.vest = {
+  ...TOPS.puffer,
+  shape: (A, i, L) => region(A, i) === 'torso' ? TOPS.puffer.shape(A, i, L) : 0,
+  part: (A, i, L) => region(A, i) === 'torso' ? TOPS.puffer.part(A, i, L) : PART.trim,
+};
+
 export const WARDROBE = {tops: Object.keys(TOPS), bottoms: Object.keys(BOTTOMS), feet: Object.keys(FEET), hats: ['beanie', 'cap', 'police']};
 
 // ---- geometry
@@ -339,15 +359,26 @@ export function bodyUnder(A, kinds) {
 // ---- fabric shader
 const PATTERN = {knit: 0, denim: 1, jersey: 2, nylon: 3, twill: 4, leather: 5};
 const FABRIC = {knit: {rough: .92, sheen: 0}, denim: {rough: .88}, jersey: {rough: .9}, nylon: {rough: .38}, twill: {rough: .8}, leather: {rough: .5}};
+let clothMap;
+function fabricMap() {
+  if (!clothMap) {
+    clothMap = new THREE.TextureLoader().load(new URL('./vendor/roc-cloth.jpg', import.meta.url).href, undefined, undefined,
+      error => console.warn('Cloth texture unavailable', error));
+    clothMap.wrapS = clothMap.wrapT = THREE.RepeatWrapping;
+  }
+  return clothMap;
+}
+
 export function fabricMaterial(pattern, colors, m) {
   const mat = new THREE.MeshStandardMaterial({color: 0xffffff, roughness: FABRIC[pattern]?.rough ?? .85, metalness: 0, side: THREE.DoubleSide});
-  const u = {rocCol: {value: [0, 1, 2, 3, 4, 5, 6, 7].map(k => new THREE.Color(colors[k] ?? colors[0]))}, rocPat: {value: PATTERN[pattern] ?? 2}, rocM: {value: m}};
+  mat.userData.person = 'cloth';
+  const u = {rocWear: {value: fabricMap()}, rocCol: {value: [0, 1, 2, 3, 4, 5, 6, 7].map(k => new THREE.Color(colors[k] ?? colors[0]))}, rocPat: {value: PATTERN[pattern] ?? 2}, rocM: {value: m}};
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 rocRest; attribute vec3 rocRestN; attribute float rocPart; varying vec3 vRest; varying vec3 vRestN; varying float vPart;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = rocRest; vRestN = rocRestN; vPart = rocPart;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 rocRest; attribute vec3 rocRestN; attribute float rocPart; varying vec3 vRest; varying vec3 vRestN; varying vec4 vPartA, vPartB;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = rocRest; vRestN = rocRestN; vPartA = vec4(0.); vPartB = vec4(0.); int partId = int(rocPart + .5); if (partId < 4) vPartA[partId] = 1.; else vPartB[partId-4] = 1.;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      uniform vec3 rocCol[8]; uniform float rocPat, rocM; varying vec3 vRest; varying vec3 vRestN; varying float vPart;
+      uniform sampler2D rocWear; uniform vec3 rocCol[8]; uniform float rocPat, rocM; varying vec3 vRest; varying vec3 vRestN; varying vec4 vPartA, vPartB;
       float rocHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float rocNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
         return mix(mix(rocHash(i), rocHash(i + vec2(1, 0)), f.x), mix(rocHash(i + vec2(0, 1)), rocHash(i + vec2(1, 1)), f.x), f.y); }
@@ -369,9 +400,17 @@ export function fabricMaterial(pattern, colors, m) {
       }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float rocAA; float rocH = rocFabric(vRest, vRestN, rocAA);
-        int rocI = int(vPart + .5); vec3 rocC = rocCol[0];
+        // Vote by coverage. Interpolating numeric IDs creates unrelated metal stripes.
+        int rocI = 0; float best = 0.;
+        for (int k = 0; k < 4; k++) {
+          if (vPartA[k] > best) { best = vPartA[k]; rocI = k; }
+          if (vPartB[k] > best) { best = vPartB[k]; rocI = k + 4; }
+        }
+        vec3 rocC = rocCol[0];
         for (int k = 1; k < 8; k++) if (k == rocI) rocC = rocCol[k];
-        diffuseColor.rgb *= rocC * (.82 + .36 * rocH);
+        vec2 clothUV = (vRest.xy + vec2(.63, .27) * vRest.z) / (rocM * .32);
+        float wear = texture2D(rocWear, clothUV).r - .5;
+        diffuseColor.rgb *= rocC * (.82 + .36 * rocH + (rocI < 2 ? wear * .85 : 0.));
         if (rocPat > .5 && rocPat < 1.5 && rocI == 0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.78, .8, .85) * rocC * 2.2, .08 * rocNoise(vRest.xy / rocM * vec2(60., 6.)) * rocAA); // denim weft flecks
         if (!gl_FrontFacing) diffuseColor.rgb *= .35;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
@@ -385,7 +424,7 @@ export function fabricMaterial(pattern, colors, m) {
           float k = rocI == 4 ? .2 : rocPat > 2.5 && rocPat < 3.5 ? .3 : 1.;
           normal = normalize(abs(det) * normal - grad * .0007 * k * rocAA); }`);
   };
-  mat.customProgramCacheKey = () => 'roc-fabric-v1';
+  mat.customProgramCacheKey = () => 'roc-fabric-v2';
   return mat;
 }
 
@@ -415,7 +454,7 @@ function hatMeshes(kind, A, colors) {
     const crown = fabricMesh(new THREE.SphereGeometry(1, 30, 16, 0, Math.PI * 2, 0, Math.PI * .5), new THREE.Vector3(r * .93, h, r * .99), 'knit', [hc], m);
     const cuff = fabricMesh(new THREE.CylinderGeometry(1.0, 1.02, 1, 30, 1, true), new THREE.Vector3(r * .95, .05 * m, r * 1.01), 'knit', [new THREE.Color(hc).multiplyScalar(.85)], m);
     cuff.position.y = .012 * m;
-    const g = new THREE.Group(); g.add(crown, cuff); out.push([g, new THREE.Matrix4().makeTranslation(H.c.x, H.c.y + .01 * m, H.c.z - .006 * m)]);
+    const g = new THREE.Group(); g.add(crown, cuff); out.push([g, new THREE.Matrix4().makeTranslation(H.c.x, H.c.y + .065 * m, H.c.z - .006 * m)]);
   } else {
     const police = kind === 'police', c = police ? 0x141c2e : colors.hat;
     const crown = fabricMesh(new THREE.SphereGeometry(1, 28, 12, 0, Math.PI * 2, 0, Math.PI * .5), new THREE.Vector3(r * .97, (H.top - H.c.y) * (police ? 1.25 : 1.02), r * 1.02), 'twill', [c], m);
@@ -426,7 +465,7 @@ function hatMeshes(kind, A, colors) {
       const band = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.01, r * 1.01, .035 * m, 28, 1, true), new THREE.MeshStandardMaterial({color: 0x0b0b0d, roughness: .35})); band.position.y = .018 * m; g.add(band);
       const badge = new THREE.Mesh(new THREE.CircleGeometry(.018 * m, 6), new THREE.MeshStandardMaterial({color: 0xd4af37, metalness: .9, roughness: .25})); badge.position.set(0, (H.top - H.c.y) * .55, r * 1.0); g.add(badge);
     }
-    out.push([g, new THREE.Matrix4().makeTranslation(H.c.x, H.c.y + .03 * m, H.c.z)]);
+    out.push([g, new THREE.Matrix4().makeTranslation(H.c.x, H.c.y + .075 * m, H.c.z)]);
   }
   return out;
 }
@@ -444,13 +483,49 @@ function hoodMeshes(A, color, m) {
 }
 
 // ---- dress a person. look.outfit: {top, bottom, feet, hat}; colours from the look.
-export function dress(model, bones, A, look, rebindFn, shadows) {
+function eyewear(model, bones, A, eyes, style) {
+  // Eye vertices use a different bind transform from the body.
+  const bounds = new THREE.Box3(), v = new THREE.Vector3(), pos = eyes.geometry.attributes.position;
+  for (let i = 0; i < pos.count; i++) bounds.expandByPoint(v.fromBufferAttribute(pos, i).applyMatrix4(eyes.bindMatrix));
+  const at = bounds.getCenter(v);
+  at.z = bounds.max.z + .012 * A.m;
+  const frame = new THREE.Group(), round = style === 'red', tint = round || style === 'smoke';
+  const rim = new THREE.MeshStandardMaterial({color:style === 'metal' ? 0xd6bb85 : 0x221e1e, roughness:.4});
+  const glass = new THREE.MeshStandardMaterial({color:round ? 0xb20f14 : 0x26313b, transparent:true, opacity:tint ? .68 : .08, depthWrite:false});
+  rim.userData.person = glass.userData.person = 'cloth';
+  const add = (geo, mat, x, z) => {
+    const part = new THREE.Mesh(geo, mat);
+    part.position.set(x, 0, z);
+    frame.add(part);
+    return part;
+  };
+  const shape = new THREE.Shape();
+  if (round) shape.absarc(0,0,.027,0,2*Math.PI);
+  else {
+    shape.moveTo(-.024,.018); shape.lineTo(.024,.018); shape.quadraticCurveTo(.031,.018,.026,-.012);
+    shape.quadraticCurveTo(.026,-.022,-.022,-.018); shape.quadraticCurveTo(-.03,-.018,-.024,.018);
+  }
+  const path = new THREE.CatmullRomCurve3(shape.getPoints(12).map(p=>new THREE.Vector3(p.x,p.y,0)).slice(0,-1),true);
+  const ring = new THREE.TubeGeometry(path,40,style === 'metal' ? .0012 : .0024,5,true);
+  const lens = new THREE.ShapeGeometry(shape), arm = new THREE.BoxGeometry(.003,.004,.109);
+  for (const side of [-1,1]) {
+    add(ring,rim,side*.035,0);
+    add(lens,glass,side*.035,0);
+    add(arm,rim,side*.069,-.054).rotation.y = -side*.14;
+  }
+  add(new THREE.BoxGeometry(.019,.004,.004),rim,0,0);
+  frame.scale.setScalar(A.m);
+  attach(model,bones,A,'Head',frame,new THREE.Matrix4().makeTranslation(at.x,at.y,at.z));
+}
+
+export function dress(model, bones, A, look, rebindFn, shadows, eyes) {
+  if (eyes && look.glasses) eyewear(model, bones, A, eyes, look.glasses);
   const o = look.outfit || {}, m = A.m, kinds = [], meshes = [];
   const top = TOPS[o.top] ? o.top : 'hoodie', bottom = BOTTOMS[o.bottom] ? o.bottom : 'jeans', feet = FEET[o.feet] ? o.feet : 'sneakers';
   const C = c => new THREE.Color(c), dark = (c, k) => C(c).multiplyScalar(k);
   const topC = look.hoodie ?? 0x2f6f5e, botC = look.jeans ?? 0x33455e, shoeC = look.shoe ?? 0x1f1f22;
   const palettes = {
-    top: [topC, top === 'tee' ? dark(topC, .85) : dark(topC, .78), 0xc9ccd1, dark(topC, .55), 0xeeeeee, 0xd4af37, 0x2a1c12, top === 'uniform' ? 0xb98a2e : C(look.accent ?? 0xf2f0ea)],
+    top: [topC, look.sleeves != null ? look.sleeves : top === 'tee' ? dark(topC, .85) : dark(topC, .78), 0xc9ccd1, dark(topC, .55), 0xeeeeee, 0xd4af37, 0x2a1c12, top === 'uniform' ? 0xb98a2e : C(look.accent ?? 0xf2f0ea)],
     bottom: [botC, dark(botC, .8), 0xb08d57, bottom === 'jeans' ? C(0xa4824f).lerp(C(botC), .35) : dark(botC, .6), 0xeeeeee, 0xd4af37, bottom === 'slacks' ? 0x0b0b0c : 0x3b2616, bottom === 'slacks' ? 0x7a6a3a : dark(botC, .7)],
     feet: [shoeC, dark(shoeC, .7), 0xc9ccd1, feet === 'sneakers' ? 0xf2f0ea : dark(shoeC, .6), look.sole ?? (feet === 'sneakers' ? 0xf2f0ea : 0x1a1410), 0xd4af37, 0x2a1c12, 0xffffff]};
   for (const [kind, design, pal] of [[bottom, BOTTOMS[bottom], palettes.bottom], [top, TOPS[top], palettes.top], [feet, FEET[feet], palettes.feet]]) {

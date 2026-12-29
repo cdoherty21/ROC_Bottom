@@ -30,12 +30,12 @@ All primary cast members are in their mid-20s, rooted in lifelong regional famil
 ## **Extended Syndicate & Contacts**
 
 * **Pete the Gambler:** High-rolling, hyperactive residential real estate agent who feeds Garbage Gladiators exclusive cleanout contracts from foreclosures and estate sales while sanitizing gross cash receipts through escrow accounts. Visual design: swept-back brown hair, a moustache option, conspicuous round red-tinted glasses, and a cream linen jacket or patterned retro shirt.  
-* **Ryan "Headlocker" Haigh:** Childhood friend of Connor and Mario. Hulking enforcer and overnight FedEx hub driver who exploits internal blind spots at the distribution terminal to import un-serialized ghost gun component kits. Visual design: short ginger hair, full ginger beard and athletic silhouette; dark T-shirt, light blue shorts, cap and watch for off-duty scenes.  
+* **Ryan "Headlocker" Haigh:** Childhood friend of Connor and Mario. In the fictional story, Ryan is a hulking overnight freight worker and secretly works for the Buffalo Brass, moving illicit firearms through the mail. His divided loyalty becomes important when he recognizes the source of the discovered cash in Mission 04\. Visual design: short ginger hair, full ginger beard and athletic silhouette; dark T-shirt, light blue shorts, cap and watch for off-duty scenes.  
 * **Mario the Greek:** Sleazy, unhinged grey-market broker operating out of 40 Rossman Drive off Plank Rd in Webster, running an aggressive used-car enterprise across his residential front lawn. Handles title washing, vin swapping, and asset laundering. Visual design: thick, dark curly hair, light facial hair, narrow tinted glasses, gold-tone chain and a graphic T-shirt.  
-* **Christian the Guido:** High-gloss suburban door-to-door solicitor pitching dubious cosmetic dental veneers throughout the wealthiest estates of Pittsford; serves as the crew's chief social engineer, advance scout, and suburban casing asset. Visual design: short textured brown hair with a close fade, trimmed facial hair, thin metal-framed glasses, fitted shirts and gold-tone accessories.  
+* **Christian the Guido:** In the fictional campaign, Christian is a dual Canadian-American citizen and an energetic cosmetic dental-veneer salesperson. His Canadian connections make him the crew's fictional intermediary in the Canada storyline, connecting Connor's new predicament to a friend who can arrange the narrative side of the deal. He first enters the main story in the second mission of Act Two, inviting Connor on a veneers sales job after Mario tells him about the casino loss. He introduces his Canadian cousin as a fictional business contact. The full veneer mission takes place before Jimmy arrives. Visual design: short textured brown hair with a close fade, trimmed facial hair, thin metal-framed glasses, fitted shirts and gold-tone accessories.  
 * **Greg the Plower:** Heavyweight municipal and commercial snowplow fleet operator. Provides blunt-force hydraulic demolitions, road blockades, and winter extraction logistics. Visual design: tall, blond, broad silhouette; practical cold-weather workwear.  
-* **Zach (Miami):** Former Rochester native living in South Florida as a VIP concierge at the Fontainebleau Miami Beach. Capitalizes on access to an elite Colombian clientele to secure high-purity cocaine. Communicates via encrypted calls, urging Connor to move shipments up the I-95/I-81 corridor inside commercial kitchen equipment. Visual design: short dark hair and glasses; contrasting white-and-black hoodie, dark trousers and simple chain accessory.  
-* **Jimmy & Nina (Orlando):** Former ROC locals based in Central Florida. Jimmy is an Orlando commercial HVAC installation foreman; Nina is his hyper-observant partner. Together with their Akita, Sammy, and grey domestic cat, Lola, they run Miami product north under the radar, disguising high-level narcotics courier runs as periodic domestic trips to visit family in Upstate New York. Jimmy and Zach hold an active, mutual personal contempt. Visual design: Jimmy has a stockier silhouette, short dark hair, orange casual T-shirt and colorful shorts. Nina is tall and blond; her other visual details remain open for later reference.
+* **Zach (Miami):** Former Rochester native living in South Florida as a VIP concierge at the Fontainebleau Miami Beach. In the fictional story, he is connected to the cocaine trade. His first appearance in the campaign is an unexpected phone call during Connor's ordinary workday at the beginning of Act Two. Visual design: short dark hair and glasses; contrasting white-and-black hoodie, dark trousers and simple chain accessory.  
+* **Jimmy & Nina (Orlando):** Former ROC locals based in Central Florida. Jimmy is an Orlando commercial HVAC installation foreman; Nina is his hyper-observant partner. Together with their Akita, Sammy, and grey domestic cat, Lola, they run Miami product north under the radar, disguising high-level narcotics courier runs as periodic domestic trips to visit family in Upstate New York. Jimmy and Zach hold an active, mutual personal contempt. Jimmy is blunt, exasperated, extremely loyal to Connor, and swears constantly when frustrated, often at his own absurd situation. Nina counters him with dry, observant one-liners. Visual design: Jimmy has a stockier silhouette, short dark hair, orange casual T-shirt and colorful shorts. Nina is tall and blond; her other visual details remain open for later reference.
 
 # **Section 3: Antagonists & Rival Factions**
 
@@ -68,65 +68,113 @@ A predatory, cut-rate junk-removal enterprise dominating Monroe County. Clad in 
 
 * **Protagonist:** Connor  
 * **Location:** 160 Crescent Rd (Fairport) to 707 North St (RSF Restaurant Supply) to Delivery Route (Route 104 / Greece)  
-* **Overview:** Connor starts his morning at 160 Crescent Rd in Fairport in his signature oversized hoodie and sweatpants alongside Lauren and Wilkie. He takes his daily sedan on the morning commute down into the city to clock into his day job at RSF Restaurant Supply (707 North St). Introduces liftgate loading controls and heavy freight mechanics as Connor loads commercial deep fryers, stoves, and a multi-thousand-pound walk-in freezer compressor (strictly heavy hardware, zero food products) into the 24-foot white RSF commercial box truck. While navigating morning traffic on Route 104, Pete the Gambler calls Connor's in-game smartphone pitching an urgent cleanout run on a high-end Pittsford estate, instructing Connor to coordinate with Anthony ("DiLeo") as soon as his commercial shift wraps.
+* **Overview: Day One, morning. Connor starts at home in Fairport with Lauren and Wilkie, puts on his oversized hoodie and sweatpants, and drives his sedan to RSF on North Street. The player clocks in, prepares commercial restaurant equipment for delivery and performs the workday driving and freight objectives. During the shift, Pete calls Connor: he has awarded a Pittsford cleanout to Garbage Gladiators instead of the Waste Ninjas. Pete asks Connor to coordinate with DiLeo after work. The call sets up the next mission and establishes the rivalry before anyone confronts the crew.**  
+* **Pete (phone): "Connor, I got a good one for you guys after work. Waste Ninjas wanted it, but I gave it to you and DiLeo. You guys good for tonight?"**  
+* **Connor: "Yeah, I'll call Anthony when I'm done."**
 
 ### **Mission 02: After Hours: Garbage Gladiators**
 
 * **Protagonist:** Connor & DiLeo  
-* **Location:** 707 North St to 160 Crescent Rd to Pittsford Estate to Regional Scrap Yard  
-* **Overview:** Clocking out at RSF, Connor meets up with Anthony ("DiLeo") to hook up the Garbage Gladiators rig—the high-mileage robin egg blue pickup truck paired with the 14-foot galvanized dual-axle hydraulic dump trailer stored at Crescent Rd. Introduces towing physics, hitching, tongue weight balance, and trailer sway dynamics. Together they haul an abandoned hot tub, cast iron radiators, and demolition junk out of Pete the Gambler's Pittsford property. At the regional scrap yard scale, rival Waste Ninjas arrive in force to intimidate them off the territory; Connor diffuses the standoff with a crowbar, securing their payout. While rolling out, Zach calls from the Fontainebleau Miami Beach pitching his Florida cocaine pipeline through RSF commercial equipment, which Connor flatly shuts down—setting the stage for Pete's follow-up call regarding the Irondequoit bookmaker cleanout.
+* **Location: 707 North St to Crescent Rd (Fairport) to the fictional Pittsford estate**  
+* **Overview: Day One, after work. Connor meets Anthony ("DiLeo") at Crescent Rd, gets the robin egg blue Garbage Gladiators pickup and galvanized hydraulic dump trailer ready, and drives to Pete's Pittsford cleanout. They begin loading a hot tub, radiators and other junk. The Waste Ninjas show up angry because Pete gave their desired job to Garbage Gladiators. They confront the pair at the property; words escalate into a scripted unarmed fistfight, after which the rivals run off. Connor and DiLeo call Pete, report what happened and receive his apology. Pete promises a new job for tomorrow in Irondequoit. They finish the cleanout and return home; no scrapyard stop. The mission ends with Pete's promised next-day job.**  
+* **Phone scene (after the confrontation):**  
+* **Connor: "Pete, what the hell was that? The Waste Ninjas just showed up at our job."**  
+* **DiLeo: "We're working, and now we've got some idiots trying to fight us over a hot tub."**  
+* **Pete: "Boys, boys, are you all right? Seriously, I'm sorry. I didn't think they'd make it your problem. But listen, tomorrow I got another one for you. Irondequoit. Easy money."**  
+* **DiLeo: "Pete, you said that about this one."**  
+* **Pete: "Yeah, well. Can't win 'em all. I'll text you the details."**
 
 ### **Mission 03: The Irondequoit Estate**
 
 * **Protagonist:** Connor & DiLeo  
 * **Location:** East Ridge Rd, Irondequoit  
-* **Overview:** Pete the Gambler issues an urgent cleanout order for a foreclosed, sealed mid-century ranch home previously owned by an unlisted bookmaker for the Buffalo Brass. While clearing the damp basement, Connor and DiLeo discover a false floorboard beneath an immovable steel filing cabinet: \$250,000 in blue-banded federal reserve notes and an encrypted hand-written numbers ledger. Anthony wants to secure it immediately; Connor warns of the inevitable blowback.
+* **Overview: Day Two. Connor and DiLeo head to the foreclosed Irondequoit house Pete promised. While clearing the fictional basement, they discover \$250,000 in cash and a mysterious ledger. Neither knows the money belongs to the Buffalo Brass. After the cleanout, they bring the discovery to Pete at a fictional meeting spot and ask what to do. Pete initially jokes that he would keep it, then gets serious: whoever lost that much money will eventually come looking for it. He tells them not to assume the money is theirs, to be prepared to give it back, and suggests seeing Mario the Greek. His warning becomes foreshadowing for the later Buffalo Brass confrontation. The scene ends with the next contact unlocked; the visit to Mario takes place the following day.**  
+* **Closing scene:**  
+* **Connor: "Pete. Look what we found. What are we supposed to do with this?"**  
+* **Pete: "Holy shit, boys. Two hundred and fifty grand? If it were me, I'd be tempted to keep it. But somebody's gonna come looking for that. I'm telling you right now. Be ready to give it back if they do. Go see Mario. He might be able to help you figure this out."**  
+* **DiLeo: "Mario? That's your answer?"**  
+* **Pete: "Well, that's the guy I'd call."**
 
 ### **Mission 04: The Front Yard Dealership**
 
 * **Protagonist:** Connor, DiLeo, Mario the Greek  
 * **Location:** 40 Rossman Drive (off Plank Rd), Webster  
-* **Overview:** Seeking to sanitize a fraction of the discovered cash without setting off banking alarms, DiLeo guides the crew to Mario the Greek’s residential lawn lot in Webster. Mario inspects the currency, takes a heavy handling cut, and launders the sum through salvaged commercial titles while "Headlocker" Haigh drops off an unauthorized crate of un-serialized 9mm receiver components inside a rusted chassis.
+* **Overview: Day Three. Following Pete's advice, Connor and DiLeo visit Mario the Greek at his fictional front-yard dealership in Webster, where Ryan "Headlocker" Haigh is also present. Ryan secretly works for the Buffalo Brass in the fictional plot. When he hears where the money and ledger were found, he realizes the cash belongs to the Brass and warns the pair. Mario floats a reckless plan: take the \$250,000 to the Genesee Crown and try to double it before returning the original sum. He offers Connor and DiLeo some paid work at his dealership first, joking that they will need a little cash if things go badly at the casino.**  
+* **The second half of the mission is Mario's dubious vehicle-recovery job. Connor and DiLeo visit fictional game characters who have fallen behind on their financed cars. A scripted unarmed confrontation precedes recovering each marked game vehicle and driving it back to Mario's yard. These are fictional objective sequences, not real repossession procedures. The mission concludes with Mario paying their in-game earnings and urging them toward the casino. The casino visit is a separate mission.**  
+* **Reveal scene:**  
+* **DiLeo: "Pete sent us to a cleanout in Irondequoit. Two hundred and fifty grand, just sitting there with this book."**  
+* **Ryan: "Wait. Irondequoit? There was a ledger with it?"**  
+* **Connor: "Yeah. Why?"**  
+* **Ryan: "That's Buffalo Brass money. Boys, you have no idea what you just walked into."**  
+* **Mario: "Oh, this just got a lot more complicated. Or you could go to the Genesee Crown and try to double it. Worst case, come help me with a couple of cars first. I'll pay you a little cash in case your luck goes sideways."**  
+* **DiLeo: "That's probably the worst advice I've ever heard. What time does the casino open?"**
 
-### **Mission 05: Veneers & Floor Plans**
+### **Mission 05: Always Double Your 11s**
 
-* **Protagonist:** Connor & Christian the Guido  
-* **Location:** Mendon & Pittsford Enclaves  
-* **Overview:** Christian the Guido runs his aggressive door-to-door cosmetic veneer sales pitch along luxury corridors, subtly logging access codes, alarm configurations, and high-value private collections. Connor acts as his getaway driver and spotter in the daily sedan. A suspicious private security patrol intercepts them in a cul-de-sac; players must utilize Christian’s high-speed social engineering dialogue trees followed by an evasive suburban escape through subdivision access trails.
-
-### **Mission 06: Dinner at Joey's**
-
-* **Protagonist:** Connor (with Lauren, DiLeo, Lex)  
-* **Location:** Joey's Pasta House, Penfield  
-* **Overview:** Connor and Lauren arrive for dinner at Joey's Pasta House, joined unexpectedly by DiLeo and Lex. The tense domestic dinner balances social humor with hidden operational threats: Lauren mentions strange blacked-out SUVs idling near the Pittsford estate where she works, while DiLeo tries to keep Lex from noticing encrypted notifications popping up on his corporate smartphone. Connor realizes the Buffalo Brass are actively mapping their footprint.
+* **Protagonist: Connor & DiLeo (with Wilkie)**  
+* **Location: The Genesee Crown, Parcel 5, downtown Rochester**  
+* **Overview: Day Three, later. Acting on Mario's reckless suggestion after completing his vehicle-recovery job, Connor and Anthony (DiLeo) drive to the Genesee Crown, where Wilkie is working. They convince themselves they can double the \$250,000 and return the original amount to the Buffalo Brass. At the blackjack table, the final hand comes up with a total of eleven. Connor and DiLeo share their familiar inside joke, "Always double your 11s." They double down in the scripted scene, convinced it will work. The dealer slowly turns over the last card, bringing the dealer's hand to twenty-one and beating theirs. The remaining money is gone; the entire \$250,000 has been lost. Let the table go quiet for a beat before the punchline. This fixed story outcome makes the title ironic; it is not gambling advice. They exit the casino with nothing to return to the Brass. This is the crisis that leaves Connor desperate for a way to repay the money. Zach has not been introduced yet.**  
+* **Closing dialogue:**  
+* **DiLeo (seeing the eleven): "Always double your 11s\!"**  
+* **Connor (after the dealer makes twenty-one): "Never say that to me again."**
 
 ## **Act II: The Southern Corridor**
 
-### **Mission 07: Interstate Logistics**
+### **Mission 06: Interstate Logistics**
 
-Zach connects with Connor via secure line with an offer too lucrative to pass up; Connor yields on the condition that transport is handled entirely through custom fabricated commercial restaurant hulls.
+Overview: Act Two opens on a seemingly ordinary morning. Connor wakes up, commutes to RSF on North Street and begins his regular commercial restaurant equipment shift, just as he did in the first mission. This time a busy commercial delivery gives the player a complete job: collect the marked equipment, acquire the work vehicle, follow a delivery route, park at the receiving marker, and unload without damaging the vehicle. The dispatcher can react humorously to the player's performance. Keep the legitimate work entertaining and let the troubling phone conversation interrupt an otherwise normal day. While at work, his phone rings: Zach, an old friend now living in Miami, contacts him for the first time in the story. After the cheerful reunion, Zach reveals his connection to the cocaine trade and asks whether Connor would be interested in helping. Connor would normally refuse. With the \$250,000 debt hanging over him, he reluctantly agrees and says he will figure something out for Rochester and the surrounding counties. The conversation ends, and Connor finishes the normal workday, still unsure how he will resolve the situation. He has not made the Canada connection or had the fryer idea yet. After his shift, Connor calls Jimmy in Florida and asks him to speak to Zach about the fictional arrangement. Jimmy hates dealing with Zach and initially objects, but agrees because he is loyal to Connor. Connor offers him a cut. End with Jimmy reluctantly agreeing and a short fade; the next mission introduces Christian, while Jimmy's arrival follows as the third mission of Act Two.  
+Phone scene:  
+Zach: "Connor\! Long time no talk. How's Rochester treating you?"  
+Connor: "Same old. Just working. What's up?"  
+Zach: "I've got something going on down here, and I could use somebody back home. We're talking about coke. You interested?"  
+Connor: "Normally I'd tell you to go fuck yourself. But I'm in a spot right now. Give me a little time. I'll figure something out."  
+After the call, Connor returns to the last legitimate delivery objective. His new obligation is still on his mind, but he has not yet figured out what to do about it.  
+Final phone scene (after the shift):  
+Connor: "Jimmy, I need a favor. Can you talk to Zach for me?"  
+Jimmy: "Zach? Are you fucking kidding me, Connor? That fucking guy? You know I can't stand him."  
+Connor: "I know, but I'm in a bad spot. I'll give you a cut."  
+Jimmy: "For you? Fine. But if that asshole gives me any more shit, I'm throwing my fucking phone out the window."  
+Connor hangs up. Cut to black. Mission complete.
 
-### **Mission 08: Orlando Rendezvous**
+### **Mission 07: Veneers & Floor Plans**
 
-Jimmy, Nina, Sammy the Akita, and Lola the cat load the initial package into a customized commercial HVAC rig in Orlando, dodging local highway interdiction checkpoints before rolling north.
+Protagonist: Connor & Christian the Guido  
+Location: Fictional suburban sales appointment in the Rochester region  
+Overview: Christian approaches Connor for the first time in the campaign after hearing about the casino loss through Mario. Knowing Connor is desperate for cash, Christian invites him to help with his cosmetic-veneer sales calls. Connor collects Christian and drives to an authored fictional customer appointment. Christian's polished pitch quickly reveals his sleazy side: he pressures Connor into participating in a fictional theft during the sales visit. The scene uses a scripted, authored interaction at a fictional set and reveals Christian's dishonesty through the fallout, not through practical theft, distraction or real home-access techniques. Afterwards, Connor tells Christian about the predicament he's gotten into with Zach. Christian mentions his Canadian cousin as a potential buyer in the fictional storyline and offers to make the introduction. Connor initially assumes he may have to travel to Canada himself. He has not yet had the fryer idea. The mission introduces Christian as a Canadian-American friend and establishes the Canadian connection before Jimmy arrives.  
+Christian: "Mario told me you had a bit of a rough night. Come out with me today. We'll make a couple bucks."  
+Connor (later): "I've got a bigger problem than veneers. Do you know anybody up in Canada?"  
+Christian: "My cousin. Leave the introduction to me."
 
-### **Mission 09: Terminal Velocity**
+### **Mission 08: Garbage Plate or Bust**
 
-"Headlocker" Haigh orchestrates an internal diversion inside his overnight freight terminal, bypassing scanning hubs to supply Garbage Gladiators with heavy suppression weaponry for self-defense.
+Overview: Jimmy, Nina, Sammy the Akita and Lola the cat arrive at the Crescent Road home base after their off-screen trip from Florida. Jimmy is exhausted, starving and complaining about Zach. He refuses to drive his car another mile. Connor and DiLeo are thrilled to see the visitors, but Jimmy insists that the first thing they do is get him a Rochester garbage plate. A brief fictional cargo handoff at the home base is represented by abstract marked-item interactions; the player then collects the Garbage Gladiators work rig and drives with Jimmy to a fictional garbage-plate restaurant. After the food stop, the crew heads to the fictionalized RSF (Rochester Store Fixture) depot. At the home base, Connor tells Jimmy that nothing can remain at the house because Lauren would be furious if she discovered it. The crew finishes the fictional handoff at RSF. Only now, after meeting Christian and learning of his Canadian cousin, Connor notices a commercial fryer at work and has the idea that his equipment-delivery world could intersect with the Canadian deal. A close-up on the fryer and Connor's reaction conveys the realization before a fade; the practical details are not depicted. The cousin's eventual purchase and the Canada connection are story beats, and the player is not required to travel a real border route.  
+Arrival dialogue:  
+Jimmy: "I'm not driving another fucking mile. My ass is numb. I'm starving."  
+Connor: "You just drove all the way from Florida."  
+Jimmy: "Yeah, no shit, Connor. I was there for the whole goddamn thing."  
+Jimmy: "Get me a fucking garbage plate. Extra hot sauce. That's the only thing I'm doing until I eat."  
+Nina: "He's been saying that since Pennsylvania."  
+Connor: "We can't leave any of this at the house. Lauren would freak out. We'll go to RSF."  
+Jimmy: "Fine. Just get this shit out of my car and get me a fucking plate."   
+At the depot, Connor pauses at the fryer, recognizing a possible connection to Christian's cousin.  
+Connor: "Wait a second. I think I just figured something out."  
+Jimmy: "Good. I'm going the fuck to sleep."
 
-### **Mission 10: The Winter Incline**
+### **Mission 09: Oh, Canada\!**
 
-Greg the Plower provides heavy escort during a severe lake-effect blizzard, plowing a path through state police blockades to secure the transport into Monroe County.
+Overview: Connor arrives at a fictionalized airport set, expecting someone else to handle the Canada trip. A surprising reveal leaves him in the pilot's seat. The scene is an authored cinematic linked to the fictional equipment storyline, not a real airport or border procedure. Connor reacts in disbelief, then the camera follows the plane over the playable portion of Lake Ontario, with Canada in the distance. Fade to black before the actual map boundary. Toronto and Canada happen entirely off-screen. If a tested aircraft controller becomes available, allow a short bounded scenic flight within the mapped region; otherwise the sequence remains a cutscene. The next mission reveals that this fictional trip was a remarkable success.
 
-### **Mission 11: Hollow Stainless**
+### **Mission 10: We're Even, Right?**
 
-At 707 North St, Connor and DiLeo fabricate false-bottom commercial deep fryers and stainless refrigeration panels to seal the package directly inside heavy restaurant machinery.
+Overview: Connor returns to Rochester after the off-screen Toronto trip. It was a huge success, and Connor and DiLeo finally have enough to make the Buffalo Brass whole. They sit down to count the story money and debate whether to return it. Their fear has faded because the Brass has not yet come looking. They convince themselves nobody will ever find out and decide to keep going rather than stop. This is the moral turning point: for the first time they are doing it because they want the money, not because they have to pay off the debt. Act Two ends with their confidence and greed setting up the rise of Act Three.  
+DiLeo: "We could give it all back and be done. Or we could keep going. Nobody's come looking for us."  
+Connor: "You know what? Fuck it. Let's see how far this goes."
 
 ## **Act III: Turf War & Hostile Takeovers**
 
 ### **Mission 12: Ninja Ambush**
 
-Waste Ninjas stage an armed vehicular assault on the robin egg blue pickup truck along Route 590, demanding complete surrender of all east-side cleanout territories.
+The Waste Ninjas exploit the crew's growing reputation and renew the rivalry that began at the Pittsford cleanout. A road confrontation tests the crew's loyalty and puts their legitimate work at risk. The two rivalries now overlap: the Waste Ninjas resent their local success, while the Buffalo Brass remains unaware of who took the missing money at the start of Act Three. The crew's increasingly visible success is the dramatic risk.
 
 ### **Mission 13: Yard Annihilation**
 
@@ -134,7 +182,7 @@ Connor, DiLeo, and Greg the Plower execute an unsanctioned night raid against th
 
 ### **Mission 14: Escrow Bleed**
 
-Pete the Gambler falls behind on high-stakes sports bets; Declan Callahan’s Buffalo Brass collectors seize Pete’s commercial assets, freezing Connor and DiLeo’s money-laundering pipelines.
+Pete's gambling troubles pull him into the Buffalo Brass's orbit. Their collectors put pressure on him and the crew, exposing the consequences of the original missing money. Connor and DiLeo discover that replacing the cash alone may no longer be enough to end the conflict.
 
 ### **Mission 15: The Casino Conduit**
 
@@ -142,17 +190,17 @@ Wilkie opens an employee-only delivery route into The Genesee Crown at Parcel 5,
 
 ### **Mission 16: Domestic Breach**
 
-Connor races back to 160 Crescent Rd after Lauren reports unidentifiable spotters casing the property, resulting in a close-quarters tactical retreat and safehouse relocation.
+Overview: At the end of Act Three, Lauren's phone call brings Connor back to a fictional home-base or safe meeting scene. Connor hears that unusual visitors have been asking questions. Ryan then calls and confirms the worst: the Buffalo Brass has identified Connor and DiLeo as the people connected to the original Irondequoit money. The act ends on their shock as their earlier confidence collapses. This is the first definitive confirmation that the Brass knows; the paranoia phase begins in Act Four.
 
 ## **Act IV: The Buffalo Incursion**
 
 ### **Mission 17: Callahan's Notice**
 
-Buffalo Brass field boss Declan Callahan deploys an elite contingent of enforcers to Rochester, setting fire to one of Mario the Greek's auxiliary lots on Plank Road.
+Overview: Act Four opens after the definitive discovery at the end of Act Three. Callahan and the Buffalo Brass begin exerting pressure in Rochester. Mario faces the aftermath of an attack on a fictional business property, and the crew realizes their old confidence was misplaced. The act explores paranoia, strained relationships and the cost of continuing the business.
 
 ### **Mission 18: Title Cleanse**
 
-Mario the Greek and Christian the Guido stage an audacious distraction downtown, pulling local law enforcement away from North St while Connor secures the RSF warehouse.
+Christian the Guido returns in this later mission, having already been introduced as the crew's fictional Canadian contact in Act Two. His overconfident sales persona brings dark humor to a downtown meeting as Connor and DiLeo attempt to protect their remaining legitimate business. The earlier planned veneers storyline may return as optional character content outside the main campaign.
 
 ### **Mission 19: The Irondequoit Reckoning**
 
@@ -164,22 +212,89 @@ Jimmy and Nina encounter Callahan’s highway interceptors along the Thruway; Co
 
 ### **Mission 21: Cold Storage**
 
-Connor traps a hit squad inside an RSF walk-in commercial freezer staging facility at 707 North St, forcing a final communication channel open with Declan Callahan.
+Connor traps a hit squad inside an RSF walk-in commercial freezer staging facility at 707 North St, forcing a final communication channel open with Declan Callahan.  
+Act IV direction: The airport and Toronto sequence now takes place in Act Two (Mission 09). Act IV focuses on the consequences of the crew's decision to keep going once they had enough to repay the original debt. Do not repeat the solo flight unnecessarily.
 
 ## **Act V: ROC Bottom**
 
 ### **Mission 22: High Roller Protocol**
 
-Wilkie secures Connor and DiLeo unauthorized executive access to the top-tier private gaming floor of The Genesee Crown to confront Callahan’s regional financiers.
+Overview: Long after the successful Act Two Toronto trip, Connor and DiLeo have amassed the money but are now facing the consequences of the Brass discovery and Act Four pressure. They revisit the decision they made earlier: keeping the money led to more trouble, so this time they decide to return the full \$250,000. Wilkie meets them at the fictional Genesee Crown, where the original loss happened. The familiar location forces them to confront what has changed. They hope repayment will ease their nerves and finally end the trouble.
 
 ### **Mission 23: The Subterranean Vault**
 
-A full-scale tactical infiltration through Parcel 5's subterranean service bays; Connor and DiLeo recover their seized capital amid an all-out firefight between casino security and Buffalo goons.
+Overview: Connor and DiLeo put the decision into motion through a fictional meeting-arrangement scene. They gather the story records and confirm that the Buffalo Brass will come to Rochester to meet them; Connor and the crew do not travel to Buffalo. The anticipation builds because Pete warned that the owner would eventually come looking. The final settlement remains a later objective.
 
 ### **Mission 24: The Inner Loop Run**
 
-Connor drives the commercial RSF hauler in a high-speed running battle along the sunken Inner Loop expressway, protected by Greg the Plower and Headlocker against Callahan’s remaining convoy.
+Overview: Connor and DiLeo prepare for their final meeting with the Brass in Rochester. A driving sequence through the existing Rochester map takes them to the authored meeting area, with character banter, mounting tension and a moment to reflect on the original cleanout. The final confrontation is not an intercity trip; the Buffalo Brass comes to them.
 
 ### **Mission 25: Clear Deed, Clean Slate**
 
-The final standoff at dawn along the shores of Lake Ontario; Connor settles the ledger with Callahan, disbands the narcotics pipeline, and returns the Garbage Gladiators rig to 160 Crescent Rd.
+Overview: At a fictional authored meeting location in Rochester, the Buffalo Brass comes to Connor and DiLeo. They hand over the full \$250,000, believing they can finally be done with the situation. Callahan accepts the money but tells them that he wants their fictional cocaine operation to continue under the Brass. Connor and DiLeo refuse. The meeting erupts into the campaign's large fictional action-game shootout, with an authored encounter and cutscenes rather than real-world tactics. The conflict's resolution marks the birth of ROC Bottom as the crew's own independent identity. The familiar blue Garbage Gladiators rig returns home as a visual echo of the opening; the player sees how the original mistake changed everything.  
+Final exchange:  
+DiLeo: "Here's your money. Every fucking dollar. We're done."  
+Callahan: "That's not how this works. You're going to keep doing what you've been doing."  
+Connor: "No. We're done."  
+The refusal ends the conversation. The final fictional action sequence begins. Cut to the aftermath and the ROC Bottom crew identity.
+
+# **Section 6: Playable Campaign Direction**
+
+This section is the playable interpretation of the campaign above. The original plot, cast, act names and mission numbers remain canon. Every playable objective must use an implemented, tested mechanic and a reachable in-world location. Where the story requires something not implemented, keep it as a clearly marked future scene or a short dialogue/cinematic beat rather than presenting a fake playable objective. The entire campaign is fictional; private homes, workplaces and details of unlawful conduct should use fictionalized sets and non-instructional storytelling.  
+Current build baseline: the browser game supports waypoint drives (including arrival, time and vehicle-condition checks), walking to markers, acquiring prototype vehicles, conversations, phone prompts, counted object interactions and two-option dialogue. The earlier build contained sixteen isolated staging previews and nine unavailable missions. Mission 05 has been replaced with Always Double Your 11s, so its old veneers preview is no longer canonical and requires a new matching mission definition. None of the previews is yet a completed canonical campaign mission. Full cutscenes, casino interior/blackjack scene, mission-specific interiors, physical equipment loading, trailer controls, scripted escorts and campaign progression still need implementation or verification before their objectives become mandatory. Mission numbers 01–05 are Act I; Act II consists of 06 Interstate Logistics, 07 Veneers & Floor Plans, 08 Garbage Plate or Bust, 09 Oh, Canada\!, and 10 We're Even, Right? IDs 06–10 are revised or replaced and need explicit runtime catalog/staging updates before their canonical play; older progress must not be silently reassigned.  
+Mission structure: introduce a character's immediate goal with a brief conversation or phone message; return control to the player; give one clear waypoint or interaction at a time; finish with a consequence that motivates the next mission. Keep ordinary trips untimed; reserve timers and vehicle-health requirements for dramatic escapes where route length and conditions have been tested. Let the player pause or resume safely between objectives. Dialogue choices may change the tone of an exchange, but must not create divergent endings until the game can persist those outcomes.
+
+## **Act I — Establish the routine before things go wrong**
+
+01 — Morning Shift & Commercial Freight \[Not built\]. Day One morning: home conversation, drive to the North Street depot, collect the work vehicle, complete the marked freight/delivery objectives, and end with Pete's phone call. Pete explicitly says he gave the Pittsford cleanout to Garbage Gladiators instead of the Waste Ninjas. The dedicated box truck, liftgate and final delivery set remain dependencies; use abstract item interactions until verified.  
+02 — After Hours: Garbage Gladiators \[Not built\]. Day One evening: meet DiLeo, acquire the blue work rig, drive to the fictional Pittsford estate and begin loading marked junk. The Waste Ninjas arrive angry about the contract; the pair must win the scripted unarmed encounter before the rivals flee. Call Pete, receive the apology and tomorrow's offer, finish the job and return home. No scrapyard stop. Do not enable fight objectives until the existing melee system supports the authored opponents, victory state and fleeing behavior; no automatic mission completion for an unbuilt fight.  
+03 — The Irondequoit Estate \[Staging preview\]. Day Two: drive to the fictional house, clear marked junk and discover the cash and ledger through an interaction. The pair do not yet know its owner. Bring the discovery to Pete and hear Pete's warning that the owner will eventually come looking, and get the recommendation to visit Mario, then end the day. The basement set and closing Pete conversation are prerequisites for the full mission.  
+04 — The Front Yard Dealership \[Staging preview; revised scene not yet built\]. Day Three: travel to Mario's fictional vehicle yard. Meet Mario and Ryan; Ryan identifies the Buffalo Brass money and Mario suggests the casino. Next, complete Mario's fictional vehicle-recovery assignments, using marked characters and unarmed encounter scenes, then drive each designated vehicle back to the yard and receive the story payout. The current preview only supports the basic meeting and document interaction. The scripted fights, win/flee states, mission-owned target vehicles, recovery sequence and payout must be implemented before this revised mission is canonical. No real locations or repossession procedure are modeled.  
+05 — Always Double Your 11s \[Not built; replaces the old veneers staging preview\]. Day Three, after Mario's job: Connor and DiLeo drive to the Genesee Crown, meet Wilkie, and begin the scripted blackjack scene. The fixed final-hand cinematic uses the crew's real inside joke: an eleven appears, DiLeo says "Always double your 11s," and the dealer's last card makes twenty-one. They lose the entire \$250,000. It is a predetermined story outcome, not an outcome the player's luck can change. The casino interior and blackjack scene are future dependencies; use an authored cinematic or dialogue marker until available. The player leaves owing the Buffalo Brass the full amount.
+
+## **Act II — Expand the stakes without expanding the playable map off-screen**
+
+06 — Interstate Logistics \[Not built; revised ID and opening\]. Day begins with home-to-RSF commute, vehicle pickup, ordinary equipment loading and delivery, parking/unloading, and vehicle-condition check. Zach's incoming call is his first appearance; Connor reluctantly agrees because of the \$250,000 debt. Finish the legitimate workday and call Jimmy. He dislikes Zach but agrees out of loyalty to Connor. End on Jimmy's agreement. No fryer realization yet.  
+07 — Veneers & Floor Plans \[Not built\]. Meet Christian after Mario tells him about Connor's casino loss. Drive to the fictional suburban appointment, complete a scripted conversation and abstract item-marker interactions, and regroup. The scene reveals Christian's dishonest side. Connor asks about a possible Canadian contact; Christian mentions his cousin. No real theft, security or trafficking procedure should be simulated. The authored house set, encounter dialogue and revised mission definition must be implemented before canonical play.  
+08 — Garbage Plate or Bust \[Not built; replaces the former Orlando Rendezvous staging preview\]. Jimmy and Nina arrive by car at the Crescent Road home base; greet them through a conversation marker. Jimmy refuses to drive and demands a garbage plate. Complete counted abstract cargo interactions, acquire the work rig, drive to a fictional garbage-plate restaurant waypoint, stop for the food conversation, then drive to the fictional RSF depot and finish the handoff scene. At home, Connor makes clear that Lauren cannot be involved and insists they leave the fictional cargo at the depot. At RSF, after the Canadian connection was introduced in mission 07, Connor notices the fryer and has the story realization; use a visual prop-inspection/cinematic cue, not a practical concealment or evasion mechanic. The existing game supports driving, counted work markers and conversations, but this exact route, companion passenger/vehicle staging, restaurant stop, trailer and cargo scene must be authored and tested before canonical play. The future Canada plot is an off-screen or future-region story beat, not an actual border or trafficking mechanic.  
+09 — Oh, Canada\! \[Not built; Act Two airport sequence\]. Drive to the fictionalized airport set and meet the story contact through a marker. Connor is surprised to discover he is flying alone. Use an authored departure and scenic Lake Ontario cinematic that fades before the map boundary; Toronto exists only off-screen. A tested aircraft controller can later allow bounded fictional flight within the game map. No actual airport or border mechanics are necessary.  
+10 — We're Even, Right? \[Not built; Act Two finale\]. Connor returns after the successful off-screen Toronto story event, reunites with DiLeo, and checks the scripted story balance. The crew now has enough to return the \$250,000, but decides to keep making money on the assumption that the Brass will never find them. End with that canonical dialogue choice, not repayment. The actual settlement is reserved for Act Five.
+
+## **Act III — Make the pressure personal**
+
+12 — Ninja Ambush \[Staging preview\]. Collect the work rig, drive to the road checkpoint, encounter the rivals through a staged exchange and drive to safety within a tested time and condition limit. Finish with DiLeo's reaction. Do not claim active scripted pursuers until that encounter AI is implemented.  
+13 — Yard Annihilation \[Not built\]. Meet Greg, collect the recovery vehicle, retrieve marked equipment from the fictional yard and return it to safety. An aftermath reveal can carry the plot until a safe, authored destructible set exists; no destruction objective should appear in the present build.  
+14 — Escrow Bleed \[Staging preview\]. Pete calls, Connor meets him at the designated site, collects a story account statement and discusses its fallout with DiLeo. Present the disputed finances as narrative consequences rather than a simulated transaction.  
+15 — The Casino Conduit \[Staging preview\]. Drive to the Genesee Crown exterior, meet Wilkie, move two delivery crates and speak to him again. The fictional casino lobby, service interior and parking levels become available only after they are built and tested. Until then the scene ends at the exterior.  
+16 — Domestic Breach \[Staging preview; revised Act Three finale\]. Take Lauren's call, drive to the safe rendezvous, reunite with Lauren and Lex, and hear what happened. Ryan's follow-up call confirms to the crew that the Buffalo Brass has found out who they are. End Act Three on this reveal. No private-house encounter or unbuilt stealth mechanic is required.
+
+## **Act IV — Show consequences and movement rather than unsupported action systems**
+
+17 — Callahan's Notice \[Staging preview\]. Receive the faction's warning, drive to the fictional vehicle yard, recover two marked salvage items and meet Mario. A visual aftermath communicates the damage; any large fire effect remains a cinematic dependency.  
+18 — Title Cleanse \[Not built\]. Reunite with Christian, the established Canadian contact, through Mario at a public fictional meeting, then return to the depot and collect two story record items before speaking to DiLeo. Christian's high-energy sales persona provides humor. The earlier veneers story remains optional future content.  
+19 — The Irondequoit Reckoning \[Not built\]. Return to a fictional estate set, recover the remaining story evidence, face a brief conversation choice and regroup at the safe marker. The confrontation remains a dramatic beat until a suitable authored encounter is implemented.  
+20 — Highway Interdiction \[Staging preview\]. Jimmy calls; Connor collects the hauler, drives to the marked rendezvous and meets Nina, then escorts the visitors to safety. Use tested road checkpoints and vehicle condition. A scripted convoy encounter is future work; avoid making collision with other traffic the mandatory condition for success.  
+21 — Cold Storage \[Not built\]. Return to the depot, secure two equipment markers, take the Buffalo Brass call and talk to DiLeo. Communicate the turning point through an authored conversation until the interior set and encounter scripting are implemented.  
+Act IV direction: the solo Lake Ontario flight was already introduced in Act Two. Focus on the pressure on their businesses, friendships and home lives. Keep all later playable confrontations in Rochester.
+
+## **Act V — Finish at a place the player can actually reach**
+
+22 — High Roller Protocol \[Staging preview; revised scene not built\]. After the Act Two Toronto success and the escalating events of Acts Three and Four, the crew still has enough for the full \$250,000 repayment; meet DiLeo and Wilkie at the Genesee Crown exterior for the keep-or-return debate. This time, after experiencing the consequences of refusing to repay earlier, the canonical narrative outcome is to return the money. Use a conversation marker and scripted story balance; do not present the old preview as the finished scene.  
+23 — The Subterranean Vault \[Not built; revised scene\]. Arrange the meeting with the Brass via a fictional phone/conversation and marked story-record interactions in Rochester. The actual settlement and action encounter happen later. No Buffalo trip or unbuilt underground objective is mandatory; this placeholder title may be revised when Act Five is expanded.  
+24 — The Inner Loop Run \[Staging preview; revised scene\]. Take the work rig through tested Rochester road checkpoints and reach the authored rendezvous. The Brass is coming to Rochester. Keep the actual encounter at the finale and use driving, condition checks and dialogue before it; the current downtown preview is not the full scene.  
+25 — Clear Deed, Clean Slate \[Staging preview; revised finale not built\]. In a fictional Rochester set, complete the story repayment and conversation: Callahan demands the crew continue their operation; Connor refuses. Then an authored fictional action-game encounter resolves the conflict. The meeting, payout, encounter actors, success/failure state, cutscenes, and persistent ROC Bottom crew identity must all be implemented and tested before canonical completion. No mission requires travel to Buffalo.  
+Final readiness rule: before any mission is unlocked as canonical, verify the correct location, original cast, vehicle, every objective type, checkpoint restart, dialogue, transitions, reward and ending in the actual browser build. A scene is not complete merely because its outline, staging markers or assets exist. New systems can be added without rewriting the canon; promote the associated scene only after a successful playthrough.
+
+# **Section 7: Deferred Story Scenes**
+
+## **Dinner at Joey's (deferred scene; not in Act I)**
+
+Status: deferred, not part of the current main campaign. Act I ends with Mission 05: Always Double Your 11s. ID 06 now belongs to Act Two's opener (Interstate Logistics); the dinner scene can be restored later under a reserved side-scene identifier.  
+Protagonist: Connor (with Lauren, DiLeo, Lex)  
+Location: Joey's Pasta House, Penfield  
+Overview: Connor and Lauren arrive for dinner at Joey's Pasta House, joined unexpectedly by DiLeo and Lex. Both men are trying to act normal after losing the Buffalo Brass's \$250,000. The tense domestic dinner balances humor with an increasingly serious secret. Lauren mentions strange SUVs near the estate where she works, while DiLeo fidgets with his phone. The risk to their relationships becomes real. Connor realizes they cannot keep pretending this will blow over.  
+Deferred gameplay note: Drive to the fictional restaurant staging area and speak to Lauren, Lex and DiLeo in turn. Connor and DiLeo are hiding the fallout from the casino loss. Give Lauren and Lex genuine conversational agency and end the scene with the pressure of the unpaid money. Dining animations, the interior and Penfield location remain future requirements.
+
+## **Deferred Act Two concepts (not main campaign missions)**
+
+The original Terminal Velocity freight-terminal scene, The Winter Incline snowplow sequence and Hollow Stainless depot-montage concept are parked for possible later use. Ryan, Greg and the equipment motif remain part of the story. Former mission ID 11 is reserved for the planned Act Three revision; do not silently shift other IDs.  
