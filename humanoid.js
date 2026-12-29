@@ -16,7 +16,7 @@ import * as THREE from '/vendor/three.module.min.js';
 import {GLTFLoader, SkeletonUtils} from '/vendor/three_addons.js';
 import {analyseBody, dress} from '/wardrobe.js';
 import {reachArmTo} from '/connor.js';
-import {resolveBones, resolveClips, motionProfile, motionBlend, supportedBlinkTargets, BlinkClock, validateAnimationPack, readPersonalAnimations} from '/character_rig.mjs';
+import {resolveBones, resolveClips, motionProfile, motionBlend, supportedBlinkTargets, BlinkClock, validateAnimationPack, readPersonalAnimations, privateCarPose} from '/character_rig.mjs';
 
 let base = null, people = null, characterRegistry = null;
 const MODEL_HEIGHT = 1.83;
@@ -304,7 +304,22 @@ export class ClipAnimator {
     this.chest=b.chest;this.thighs=[b.leftThigh,b.rightThigh];this.clav=[b.leftClavicle,b.rightClavicle];
     this.calm=1;this.breath=(seed*.61)%1;
     this.legs=['left','right'].map(k=>({hip:b[k+'Thigh'],knee:b[k+'Calf'],ankle:b[k+'Foot'],ball:b[k+'Toe']})).filter(l=>l.hip&&l.knee&&l.ankle);
-    const layerBones=[...Object.values(this.bones),...this.eyes,this.chest,...this.arms,...this.thighs,...this.clav,...this.fingers.map(([b])=>b),...this.legs.flatMap(l=>[l.hip,l.knee]),...this.reaching.flatMap(l=>[l.upper,l.fore,l.hand])];
+    // Licensed vehicle animation is an optional rotation-only visual layer. Never
+    // apply file root/pelvis translation or replace the authoritative door/seat path.
+    const named=new Map();rig.model?.traverse(o=>{if(o.isBone)named.set(o.name,o);});
+    this.privateCarLayers={};
+    for(const name of ['Car_Enter','Car_Exit']){
+      const clip=rig.clips[name];if(!clip)continue;
+      const layers=[];
+      for(const t of clip.tracks){
+        const [bone,property]=t.name.split('.');
+        if(property!=='quaternion'||bone==='root'||bone==='pelvis'||!named.has(bone))continue;
+        layers.push({bone:named.get(bone),interpolant:t.createInterpolant(),q:new THREE.Quaternion()});
+      }
+      this.privateCarLayers[name]={duration:clip.duration,layers};
+    }
+    const carLayerBones=Object.values(this.privateCarLayers).flatMap(v=>v.layers.map(e=>e.bone));
+    const layerBones=[...carLayerBones,...Object.values(this.bones),...this.eyes,this.chest,...this.arms,...this.thighs,...this.clav,...this.fingers.map(([b])=>b),...this.legs.flatMap(l=>[l.hip,l.knee]),...this.reaching.flatMap(l=>[l.upper,l.fore,l.hand])];
     this.layerBase=[...new Set(layerBones.filter(Boolean))].map(b=>[b,b.quaternion.clone()]);
     this.layerApplied=false;
     this.blinkBase=this.blinkTargets.map(t=>t.mesh.morphTargetInfluences[t.index]);
@@ -396,6 +411,13 @@ export class ClipAnimator {
     for(const [b,q] of this.layerBase)q.copy(b.quaternion);
     for(let i=0;i<this.blinkTargets.length;i++){const t=this.blinkTargets[i];this.blinkBase[i]=t.mesh.morphTargetInfluences[t.index];}
     this.layerApplied=true;
+    const carSample=privateCarPose(o.carAction), carLayer=carSample&&this.privateCarLayers[carSample.clip];
+    if(carLayer&&carSample.weight>0){
+      for(const l of carLayer.layers){
+        const v=l.interpolant.evaluate(carSample.progress*carLayer.duration);
+        l.bone.quaternion.slerp(l.q.fromArray(v).normalize(),carSample.weight);
+      }
+    }
     this.procedural(dt, o, act);
     if(o.carAction?.handle){
       const c=o.carAction;reachArmTo(this.reaching[1],c.handle,c.reach*(1-c.seat));reachArmTo(this.reaching[0],c.handle,c.pull);

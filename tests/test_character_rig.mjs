@@ -56,3 +56,15 @@ removePersonalAnimations(mock);
 assert.equal(readPersonalAnimations(mock),null);
 assert.equal(storage.get('roc.settings.v1'),'keep');assert.equal(storage.get('roc.story.v1'),'keep');
 console.log('personal local animation installer persistence, rejection and safe removal passed');
+
+// Personal car motions are sampled against the gameplay-owned normalized action time.
+const {privateCarPose}=await import('../character_rig.mjs');
+assert.equal(privateCarPose({seat:.5,bend:1}),null); // story work gestures stay procedural
+assert.equal(privateCarPose({kind:'enter',progress:0}).weight,0);
+assert.equal(privateCarPose({kind:'enter',progress:.5}).clip,'Car_Enter');
+assert.equal(privateCarPose({kind:'exit',progress:.5}).clip,'Car_Exit');
+assert.ok(privateCarPose({kind:'enter',progress:2}).weight<1e-9);
+assert.equal(privateCarPose({kind:'enter',progress:NaN}),null);
+const car=structuredClone(male);car.clips[0].name='Car_Enter';
+assert.equal(parsePersonalAnimations(JSON.stringify({...personal,male:car})).male.clips[0].name,'Car_Enter');
+console.log('Optional visual boarding clips preserve the action state and story gestures');

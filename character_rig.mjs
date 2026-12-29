@@ -86,7 +86,7 @@ export class BlinkClock{
 // Validate all clips before altering any game rig.
 export function validateAnimationPack(pack,targetSha256,known){
   if (pack?.schemaVersion!==1 || !targetSha256 || pack.targetSha256!==targetSha256 || !Array.isArray(pack.clips) || pack.clips.length>64) throw Error('Animation pack does not match this exact rig');
-  const allowed=new Set(['Idle_Loop','Walk_Loop','Jog_Fwd_Loop','Sprint_Loop','Idle_Looking_Around']);
+  const allowed=new Set(['Idle_Loop','Walk_Loop','Jog_Fwd_Loop','Sprint_Loop','Idle_Looking_Around','Car_Enter','Car_Exit','Driving_Loop']);
   const clipNames=new Set();
   for(const c of pack.clips){
     if(clipNames.has(c.name)||!allowed.has(c.name)||!Array.isArray(c.tracks)||!c.tracks.length||c.tracks.length>128||!Number.isFinite(c.duration)||c.duration<=0||c.duration>120) throw Error('Invalid private animation clip');
@@ -99,6 +99,15 @@ export function validateAnimationPack(pack,targetSha256,known){
     }
   }
   return pack.clips;
+}
+
+// Visual-only vehicle pose clock. The existing boarding path and door remain authoritative.
+export function privateCarPose(action){
+  if(!action||!['enter','exit'].includes(action.kind)||!Number.isFinite(action.progress))return null;
+  const progress=Math.max(0,Math.min(1,action.progress));
+  // Blend in/out around the transitions to the already grounded idle/seated poses.
+  const weight=.64*Math.sin(Math.PI*progress);
+  return {clip:action.kind==='enter'?'Car_Enter':'Car_Exit',progress,weight};
 }
 
 // Personal licensed motion stays in this browser. No source files are uploaded,
