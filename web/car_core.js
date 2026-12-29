@@ -267,13 +267,13 @@ export function bodyFor(kind, variant = 0) {
 
 // --- mesh builder: triangles by material, smoothed across materials with a crease angle ---------------------
 class Mesh {
-  constructor() { this.tris = []; this.set = 0; }
+  constructor() { this.tris = []; this.set = 0; this.door=0; }
   tri(a, b, c, hint, mat, color, uv) {
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
     const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], L = Math.hypot(...n);
     if (L < 1e-8) return; // collapsed (a level clamped to the wheel arch, a fan's centre)
     const flip = hint && n[0] * hint[0] + n[1] * hint[1] + n[2] * hint[2] < 0;
-    this.tris.push({p: flip ? [a, c, b] : [a, b, c], uv: uv ? (flip ? [uv[0], uv[2], uv[1]] : uv) : null, n: flip ? n.map(x => -x) : n, L, mat, color, set: this.set});
+    this.tris.push({p: flip ? [a, c, b] : [a, b, c], uv: uv ? (flip ? [uv[0], uv[2], uv[1]] : uv) : null, n: flip ? n.map(x => -x) : n, L, mat, color, set: this.set, door:this.door});
   }
   quad(a, b, c, d, hint, mat, color, uv) {
     this.tri(a, b, c, hint, mat, color, uv && [uv[0], uv[1], uv[2]]); this.tri(a, c, d, hint, mat, color, uv && [uv[0], uv[2], uv[3]]);
@@ -299,19 +299,20 @@ class Mesh {
       this.quad(...q, [0, 1, 2].map(k => q.reduce((s, p) => s + p[k], 0) / 4 - [cx, cy, cz][k]), mat, color); }
   }
   // {material: {position, normal, uv, color}} as flat arrays.
-  build(crease = 38) {
+  build(crease = 38, doorFlags=false) {
     const cos = Math.cos(crease * Math.PI / 180), at = new Map(), key = (p, s) => s + ':' + Math.round(p[0] * 5e3) + ',' + Math.round(p[1] * 5e3) + ',' + Math.round(p[2] * 5e3);
     for (const t of this.tris) for (const p of t.p) { const k = key(p, t.set); (at.get(k) || at.set(k, []).get(k)).push(t); }
     const out = {};
     for (const t of this.tris) {
       const o = out[t.mat] ||= {position: [], normal: [], uv: [], color: []};
+      if(doorFlags)(o.doorZones||=[]).push(t.door||0);
       t.p.forEach((p, i) => {
         let x = 0, y = 0, z = 0;
         for (const q of at.get(key(p, t.set))) if ((q.n[0] * t.n[0] + q.n[1] * t.n[1] + q.n[2] * t.n[2]) / (q.L * t.L) > cos) { x += q.n[0]; y += q.n[1]; z += q.n[2]; }
         const L = Math.hypot(x, y, z) || 1; o.position.push(...p); o.normal.push(x / L, y / L, z / L); o.uv.push(...(t.uv ? t.uv[i] : [0, 0])); o.color.push(...(t.color || [1, 1, 1]));
       });
     }
-    for (const o of Object.values(out)) for (const k of Object.keys(o)) o[k] = new Float32Array(o[k]);
+    for (const o of Object.values(out)) for (const k of Object.keys(o)) o[k] = k==='doorZones'?new Uint8Array(o[k]):new Float32Array(o[k]);
     return out;
   }
 }
@@ -389,8 +390,10 @@ export function buildCar(name, {detail = 1} = {}) {
   m.set++; const bodySet = m.set;
   const ring = O.pts.map(p => { const T = topOf(p), b = bottom(p), a = p.nx > .6 ? archY(p.z) : 0; return L.map(v => wall(p, Math.max(lerp(b, T, v), a))); });
   for (let i = 0; i < O.pts.length - 1; i++) { const p = O.pts[i], q = O.pts[i + 1], h = [p.nx + q.nx, 0, p.nz + q.nz];
+    m.door=p.nx>.65&&q.nx>.65?1:0;
     for (let k = 0; k < L.length - 1; k++) m.quad2(ring[i][k], ring[i + 1][k], ring[i + 1][k + 1], ring[i][k + 1], h, 'paint'); }
 
+  m.door=0;
   // cabin outlines (base at the belt, top at the roof), matching point for point
   const baseW = half - (boxy ? .055 : .085), tumble = fastback ? .255 : wedge ? .239 : S.slab ? .10 : boxy ? .13 : S.height < 1.5 ? .20 : .17, roofW = half - (boxy ? .055 : .085) - tumble;
   const wins = S.windows, cabCols = [...new Set([0, 1, ...wins.flat(), ...range(0, 1, hi ? 16 : 4).filter(t => !wins.flat().some(w => Math.abs(w - t) < .025))])].sort((a, b) => a - b);
@@ -420,14 +423,16 @@ export function buildCar(name, {detail = 1} = {}) {
   m.set++; const cabinSet = m.set, inner = [];
   for (let i = 0; i < last; i++) {
     const a = base.pts[i], b = base.pts[i + 1], h = [a.nx + b.nx, .3, a.nz + b.nz], mat = cabMat(i), side = i >= base.front && i < base.rear;
+    m.door=side?2:0;
     for (let k = 0; k < VW.length - 1; k++) {
       const v = (VW[k] + VW[k + 1]) / 2, q = [cabin(i, VW[k]), cabin(i + 1, VW[k]), cabin(i + 1, VW[k + 1]), cabin(i, VW[k + 1])];
       const glassy = mat === 'glass' || mat === 'privacy', edge = v < .06 || v > .92;
       if (mat === 'paint' || (glassy && v > .92 && side)) m.quad2(...q, h, 'paint');
       else if (glassy && !edge) { m.quad2(...q, h, mat); continue; }
       else m.quad2(...q, h, 'gloss', C.black);
-      inner.push([q, h]);
+      inner.push([q, h,m.door]);
     }
+    m.door=0; // roof sill/rail always stays on the fixed body
     for (let k = 0; k < railRing[0].length - 1; k++) { const q = [railRing[i][k], railRing[i + 1][k], railRing[i + 1][k + 1], railRing[i][k + 1]]; m.quad2(...q, [h[0], 2, h[2]], 'paint'); inner.push([q.map(p => [p[0], p[1] - .012, p[2]]), [h[0], 2, h[2]]]); }
   }
 
@@ -512,6 +517,7 @@ export function buildCar(name, {detail = 1} = {}) {
   const gap = (z, y0, y1, lean = 0) => { m.set++; const rows = hi ? 8 : 3, w = .0045, e = range(y0, y1, rows).map(y => { const zz = z + lean * smooth(y0, y1, y); return [at(qS(zz + w), y, .0025).p, at(qS(zz - w), y, .0025).p]; });
     for (let i = 0; i < rows; i++) m.quad2(e[i][0], e[i][1], e[i + 1][1], e[i + 1][0], [1, 0, 0], 'trim', C.seam); };
   const beltY = z => topAt(z) - .02, rearArchTop = z => Math.max(sill + lowH, archY(z) + (S.clad ? .075 : .03));
+  m.door=1;
   S.seams.forEach((d, i) => gap(Z(d), rearArchTop(Z(d)), beltY(Z(d)), i === 0 ? -.03 : i === 2 && !S.slab ? -.06 : 0));
   if (hi) { patch(qS(Z(S.seams[0])), qS(Z(S.seams.at(-1))), sill + lowH + .035, sill + lowH + .041, 'trim', C.seam, {n: 8, off: .0025});
     const fd = Z(S.seams.at(-1) + .42), fy = beltY(fd) - .17; for (const [q0, q1, a, b] of [[fd + .085, fd - .085, fy - .08, fy - .075], [fd + .085, fd - .085, fy + .075, fy + .08], [fd + .087, fd + .081, fy - .08, fy + .08], [fd - .081, fd - .087, fy - .08, fy + .08]]) patch(qS(q0), qS(q1), a, b, 'trim', C.seam, {n: 2, off: .0025, mirror: false}); }
@@ -519,6 +525,7 @@ export function buildCar(name, {detail = 1} = {}) {
   const doors = S.slab ? [S.seams[1] - .16] : S.seams.slice(1, 3).map((d, i) => d - .12 - .02 * i);
   for (const d of doors) { const z = Z(d), y = beltY(z) - (boxy ? .13 : .115); patch(qS(z + .12), qS(z - .08), y - .03, y + .022, 'gloss', C.black, {n: 3, off: .003}); patch(qS(z + .115), qS(z - .075), y - .008, y + .02, 'paint', undefined, {n: 3, off: .026}); }
 
+  m.door=0;
   // --- face: grille, intake, lamps. Clear lamps: dark housing, silver reflector, round projectors, a thin running
   // light and the amber side marker US cars carry. Shapes follow the classes seen on Rochester street photos.
   const disc = (q, y, r, mat, col, off, n = 16) => { m.set++; const past = q => Math.abs(q) > total ? -Math.sign(q) * (2 * total - Math.abs(q)) : q, c0 = at(q, y, off), e = range(0, Math.PI * 2, hi ? n : 6).map(t => at(past(q + Math.sign(q || 1) * r * Math.cos(t)), y + r * Math.sin(t), off).p); for (let i = 0; i < e.length - 1; i++) m.tri(c0.p, e[i], e[i + 1], c0.n, mat, col); };
@@ -766,7 +773,9 @@ export function buildCar(name, {detail = 1} = {}) {
   // interior: seen through the glass (seats, dash, headliner)
   m.set++; const fy = topAt(Z(S.cowl + .9)) - .22, zf = Z(S.cowl + .1), zb = Z(S.glassEnd - .08), xi = baseW - .03;
   m.quad([-xi, fy, zf], [xi, fy, zf], [xi, fy, zb], [-xi, fy, zb], [0, 1, 0], 'trim', C.cabin);
+  m.door=1;
   for (const s of [-1, 1]) m.quad([s * xi, fy, zf - .1], [s * xi, fy, zb], [s * xi, topAt(zb) - .01, zb], [s * xi, topAt(zf) - .01, zf - .1], [-s, 0, 0], 'trim', C.cabin);
+  m.door=0;
   m.box(0, topAt(Z(S.cowl)) - .06, Z(S.cowl + .52), 2 * xi - .1, .16, .55, 'trim', C.cabin, {taper: .02, lean: -.02});
   const row = (d, xs, w, drop=0) => { const y = topAt(Z(d)) - .06 - drop, roomy = roofAt(clamp(Z(d), z1, z0)) - y - drop; for (const x of xs) { m.box(x, y + .02, Z(d), w, .5, .13, 'trim', C.seat, {taper: .12, lean: -.1}); m.blob(x, y + Math.min(.40, roomy - .16), Z(d) - .1, .25, .17, .1, 'trim', C.seat, hi ? 8 : 4); } };
   // Keep head restraints under the roof before the backlight slopes down.
@@ -775,20 +784,26 @@ export function buildCar(name, {detail = 1} = {}) {
   if (['suv3', 'police', 'minivan'].includes(name)) row(S.cowl + 3.05, [-.32, .32], .5);
   if (hi) { m.set++; const sx = .37, sy = topAt(Z(S.cowl)) + .04, sz = Z(S.cowl + .86), T = range(0, Math.PI * 2, 32), P = (t, r, k) => [sx + r * Math.cos(t), sy + r * Math.sin(t) * .92, sz + r * Math.sin(t) * .38 + k];
     for (let i = 0; i < 32; i++) { m.quad(P(T[i], .165, 0), P(T[i + 1], .165, 0), P(T[i + 1], .19, 0), P(T[i], .19, 0), [0, .4, -1], 'trim', C.black); m.quad(P(T[i], .165, 0), P(T[i + 1], .165, 0), P(T[i + 1], .19, 0), P(T[i], .19, 0), [0, -.4, 1], 'trim', C.black); } }
-  m.set++; for (const [q, h] of inner) { const k = q.map(p => [p[0] * .985, p[1], p[2]]); m.quad2(...k, h.map(v => -v), 'trim', C.liner); }
+  m.set++; for (const [q, h,zone] of inner) { m.door=zone||0;const k = q.map(p => [p[0] * .985, p[1], p[2]]); m.quad2(...k, h.map(v => -v), 'trim', C.liner); }
+  m.door=0;
   for (const q of roofQuads) m.quad2(...q.map(p => [p[0], p[1] - .02, p[2]]), [0, -1, 0], 'trim', C.liner);
 
   const wheels = []; for (const z of axles) for (const s of [1, -1]) wheels.push({x: s * (half - S.tyre / 2 - .022), y: R, z, s});
   const on = (q, y, off = .016) => { const e = at(q, y, off); return e.p; };
   const doorPanel = [Z(S.seams[0]) - .03, Z(S.seams[1]) + .03];
-  return {name, label: S.label, groups: m.build(), wheels, axles, dims: {len: S.len, width: S.width, height: S.height, wheelR: R}, plates,
+  const frontIndex=base.front+Math.max(0,cabCols.indexOf(wins[0][0]));
+  const rearIndex=base.front+Math.max(0,cabCols.indexOf(wins[0][1]));
+  const belt=(topAt(doorPanel[0])+topAt(doorPanel[1]))*.5;
+  const doorProfile={width:S.width,bottom:sill+lowH+.005,belt,top:Math.max(roofAt(roof.pts[frontIndex].z),roofAt(roof.pts[rearIndex].z))-.035,
+    front:doorPanel[0],rear:doorPanel[1],frontTop:roof.pts[frontIndex].z+.024,rearTop:roof.pts[rearIndex].z-.035};
+  return {name, label: S.label, groups: m.build(38,hi), wheels, axles, dims: {len: S.len, width: S.width, height: S.height, wheelR: R}, plates,
     lamps: {turnF: on(lerp(q0, lampOut, .86), (lampLo(.86) + lampHi(.86)) / 2, .02), turnR: on(lerp(qOut, qIn, .35), lerp(tLo(.35), tHi(.35), .5)), reverse: on(lerp(qOut, qIn, post ? .5 : .78), lerp(tLo(post ? .5 : .78), tHi(post ? .5 : .78), post ? .45 : .5)), headZ: N, headY: (lampLo(.3) + lampHi(.3)) / 2},
     roof: {y: roofAt(lerp(z0, z1, .3)), z: lerp(z0, z1, .3), half: roofW},
     // A lettering panel on the side: rows of points, bottom to top, front to back (left side; mirror x for the right).
     panel: (za, zb, y0, y1, n = 6, rows = 4, off = .006) => range(0, 1, n).map(t => range(0, 1, rows).map(r => { const z = lerp(za, zb, t), y = lerp(y0, y1, r);
       if (y < topAt(z) - .02) return at(qS(z), y, off).p; const tt = clamp((z - base.zSide[0]) / (base.zSide[1] - base.zSide[0])); let i = base.front; while (i < base.rear - 1 && cabT[i - base.front + 1] < tt) i++;
       const f = clamp((tt - cabT[i - base.front]) / (cabT[i - base.front + 1] - cabT[i - base.front] || 1)), yb = roofAt(z) - rail, ya = topAt(z) - .025, v = clamp((y - ya) / (yb - ya)); return [lerp(cabin(i, v, off)[0], cabin(i + 1, v, off)[0], f), y, z]; })),
-    eye: [.37, Math.min(topAt(Z(S.cowl) - 1.28) + .34, S.height - .22), Z(S.cowl) - 1.14], doorPanel, belt: topAt};
+    eye: [.37, Math.min(topAt(Z(S.cowl) - 1.28) + .34, S.height - .22), Z(S.cowl) - 1.14], doorPanel, doorProfile, belt: topAt};
 }
 
 // City bus, modelled on the 40 ft low-floor buses Rochester's transit service runs (street photos, April 2026): blue over
@@ -874,10 +889,10 @@ export function buildWheel(name, {detail = 1, style = 0} = {}) {
 }
 
 // A seated driver (left seat): head, hair, shoulders and arms to the wheel, enough to read through tinted glass.
-export function buildDriver(name, look = 0) {
+export function buildDriver(name, look = 0, player=false) {
   const bus = name === 'bus', S = bus ? BUS : SPECS[name], m = new Mesh(), N = S.len / 2, topAt = bus ? null : curve(S.top.map(([d, y]) => [N - d, y])), z = bus ? N - 1.45 : N - S.cowl - 1.28, x = bus ? .62 : .37, head = bus ? 1.98 : Math.min(topAt(z) + .36, S.height - .24);
   const skin = [[.42, .24, .16], [.16, .085, .05], [.55, .35, .25], [.28, .16, .10], [.5, .3, .21], [.45, .28, .2]][look], hair = [[.02, .015, .012], [.01, .01, .01], [.18, .10, .04], [.03, .02, .015], [.3, .29, .28], [.05, .03, .02]][look];
-  const coat = [[.05, .07, .12], [.15, .03, .03], [.09, .09, .1], [.03, .07, .05], [.2, .18, .15], [.06, .06, .07]][look];
+  const coat = player?[.028,.159,.112]:[[.05, .07, .12], [.15, .03, .03], [.09, .09, .1], [.03, .07, .05], [.2, .18, .15], [.06, .06, .07]][look];
   m.blob(x, head, z, .16, .23, .19, 'trim', skin, 12, .85); m.blob(x, head + .045, z - .018, .175, .18, .2, 'trim', hair, 12, .85); m.blob(x, head - .15, z - .01, .11, .14, .11, 'trim', skin, 8, .9);
   m.blob(x, head - .40, z - .03, .44, .42, .24, 'trim', coat, 12, .75);
   for (const s of [-1, 1]) { m.blob(x + s * .19, head - .40, z + .12, .11, .12, .42, 'trim', coat, 8, .8); m.blob(x + s * .15, head - .36, z + .36, .07, .08, .1, 'trim', skin, 8, .9); }

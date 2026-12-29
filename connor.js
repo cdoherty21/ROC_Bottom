@@ -77,6 +77,32 @@ export function makeHuman(look = CONNOR, {shadows = true, detail = true} = {}) {
   return rig;
 }
 
+// Two-bone reaching for timed environmental interactions. Works for both
+// bone-based and joint-group rigs. The hand tracks the actual moving handle;
+// if it is just out of reach the elbow straightens instead of stretching.
+export function reachArmTo(arm,point,weight){
+  if(!arm?.upper||!arm.fore||!arm.hand||!point||weight<.001)return;
+  const U=arm.upper,F=arm.fore,H=arm.hand;
+  U.updateWorldMatrix(true,true);
+  const shoulder=U.getWorldPosition(new THREE.Vector3()),elbow=F.getWorldPosition(new THREE.Vector3()),hand=H.getWorldPosition(new THREE.Vector3());
+  const target=new THREE.Vector3(point.x,point.y,point.z),delta=target.clone().sub(shoulder),len=delta.length();
+  const a=shoulder.distanceTo(elbow),b=elbow.distanceTo(hand);if(len<1e-4||a<1e-4||b<1e-4)return;
+  const d=clamp(len,Math.abs(a-b)+.001,a+b-.001),dir=delta.normalize(),along=(a*a-b*b+d*d)/(2*d);
+  let pole=new THREE.Vector3(0,-1,0);pole.addScaledVector(dir,-pole.dot(dir));
+  if(pole.lengthSq()<.001){pole=elbow.clone().sub(shoulder);pole.addScaledVector(dir,-pole.dot(dir));}
+  if(pole.lengthSq()<.001)pole.set(1,0,0);pole.normalize();
+  const wantElbow=shoulder.clone().addScaledVector(dir,along).addScaledVector(pole,Math.sqrt(Math.max(0,a*a-along*along)));
+  const wantHand=shoulder.clone().addScaledVector(dir,d);
+  const turn=(joint,child,want)=>{
+    const base=joint.getWorldPosition(new THREE.Vector3()),from=child.getWorldPosition(new THREE.Vector3()).sub(base).normalize(),to=want.clone().sub(base).normalize();
+    const q=new THREE.Quaternion().setFromUnitVectors(from,to),parent=joint.parent.getWorldQuaternion(new THREE.Quaternion()),world=joint.getWorldQuaternion(new THREE.Quaternion());
+    joint.quaternion.copy(parent.invert().multiply(q.multiply(world)));joint.updateMatrixWorld(true);
+  };
+  const u0=U.quaternion.clone(),f0=F.quaternion.clone();
+  turn(U,F,wantElbow);turn(F,H,wantHand);
+  U.quaternion.slerp(u0,1-weight); F.quaternion.slerp(f0,1-weight);U.updateMatrixWorld(true);
+}
+
 // The animator. Call update(dt, s) once per frame with the character's state:
 // {speed, run (0..1 target), grounded, vz, swimming, heading, blocked, aiming}
 export class Animator {
@@ -174,6 +200,24 @@ export class Animator {
     };
     armPose(r.armL, -1, p + Math.PI); armPose(r.armR, 1, p);
     if (st.aiming) { r.armR.upper.rotation.set(1.45, 0, .05); r.armR.fore.rotation.x = .1; r.armL.upper.rotation.set(1.25, 0, .45); r.armL.fore.rotation.x = .6; r.spine.rotation.y += .15; }
+    // Original fallback pose: reach toward the handle, lift the outside
+    // leg, fold at the hips, sit and turn with the vehicle trajectory.
+    if(st.carAction){
+      const c=st.carAction,reach=Math.max(c.reach,c.pull)*(1-c.seat), bend=Math.min(1,c.bend), sit=c.seat;
+      r.pelvis.position.y-=.53*sit+.24*bend*(1-sit);
+      r.legL.thigh.rotation.x+=1.24*sit+.70*c.step*(1-sit);
+      r.legR.thigh.rotation.x+=1.24*sit+.2*bend*(1-sit);
+      r.legL.shin.rotation.x-=1.38*sit+.84*c.step*(1-sit);
+      r.legR.shin.rotation.x-=1.38*sit+.4*bend*(1-sit);
+      r.spine.rotation.x-=.42*bend;
+      r.armR.upper.rotation.x=1.15*reach+.52*sit;r.armR.fore.rotation.x=.24+.45*sit;
+      r.armL.upper.rotation.x=.52*sit+.22*bend+.6*c.pull;r.armL.fore.rotation.x=.24+.45*sit;
+    }else if(st.equipProgress!=null&&!st.swimming&&st.grounded){
+      const t=Math.sin(Math.PI*st.equipProgress);
+      r.armR.upper.rotation.x=r.armR.upper.rotation.x*(1-t)-.30*t;
+      r.armR.upper.rotation.z=.3*t;r.armR.fore.rotation.x=.2+1.20*t;
+      r.armL.upper.rotation.x+=.42*t;r.spine.rotation.y+=.16*t;
+    }
     // Head: stays level (counters the lean and bank); glances around when standing.
     if ((this.lookTimer -= dt) <= 0) { this.lookTimer = 3 + (Math.sin(this.t * 12.9898) * .5 + .5) * 5; this.lookTarget = idle > .8 ? (Math.sin(this.t * 78.233) * .55) : 0; }
     const look = spring(s.idleLook, idle > .8 ? this.lookTarget : 0, .45, dt);
@@ -181,6 +225,9 @@ export class Animator {
     r.neck.rotation.z = -(r.lean.rotation.z + r.pelvis.rotation.z + r.spine.rotation.z) * .8;
     const breath = swim > .5 && Math.floor(this.t * 2.2 / TAU) % 3 === 0 ? Math.sin(((this.t * 2.2) % TAU) / 2) * .9 : 0; // breathe every third stroke
     r.neck.rotation.y = -r.spine.rotation.y * .7 + look + breath;
+    if(st.carAction?.handle){
+      const c=st.carAction;reachArmTo(r.armR,c.handle,c.reach*(1-c.seat));reachArmTo(r.armL,c.handle,c.pull);
+    }
     // The root only needs vertical placement from the caller; swimming tips the whole body forward.
     return {swim, cadence};
   }

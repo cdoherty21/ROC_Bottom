@@ -15,6 +15,7 @@
 import * as THREE from '/vendor/three.module.min.js';
 import {GLTFLoader, SkeletonUtils} from '/vendor/three_addons.js';
 import {analyseBody, dress} from '/wardrobe.js';
+import {reachArmTo} from '/connor.js';
 
 let base = null, people = null;
 const NATIVE = {Walk_Loop: 1.45, Jog_Fwd_Loop: 3.5, Sprint_Loop: 6.2}; // m/s each loop is authored for (estimated)
@@ -228,15 +229,16 @@ function twoBone(l, lift) {
 export class ClipAnimator {
   constructor(rig, {seed = 0} = {}) {
     this.rig = rig; this.mixer = rig.mixer; this.a = {};
-    for (const name of [...LOCO, 'Jump_Loop', 'Swim_Fwd_Loop', 'Swim_Idle_Loop', 'Pistol_Aim_Neutral', 'Driving_Loop', 'Sitting_Idle_Loop', 'Crouch_Idle_Loop', 'Crouch_Fwd_Loop', 'Death01', 'Idle_Talking_Loop']) {
+    for (const name of [...LOCO, 'Jump_Loop', 'Swim_Fwd_Loop', 'Swim_Idle_Loop', 'Pistol_Aim_Neutral', 'Driving_Loop', 'Sitting_Idle_Loop', 'Crouch_Idle_Loop', 'Crouch_Fwd_Loop', 'Death01', 'Idle_Talking_Loop', 'Interact']) {
       const clip = rig.clips[name]; if (!clip) continue;
       const act = this.mixer.clipAction(clip); act.play(); act.setEffectiveWeight(0); this.a[name] = act;
     }
     this.once = {};
-    for (const name of ['Jump_Start', 'Jump_Land', 'Hit_Chest', 'Interact', 'PickUp_Table', 'Roll', 'Punch_Jab', 'Punch_Cross']) {
+    for (const name of ['Jump_Start', 'Jump_Land', 'Hit_Chest', 'PickUp_Table', 'Roll', 'Punch_Jab', 'Punch_Cross']) {
       const clip = rig.clips[name]; if (!clip) continue;
       const act = this.mixer.clipAction(clip); act.setLoop(THREE.LoopOnce, 1); act.clampWhenFinished = true; this.once[name] = act;
     }
+    if(this.a.Interact)this.a.Interact.timeScale=0; // sampled interaction gesture, no looping
     if (this.a.Death01) { this.a.Death01.setLoop(THREE.LoopOnce, 1); this.a.Death01.clampWhenFinished = true; }
     this.w = Object.fromEntries(Object.keys(this.a).map(k => [k, k === 'Idle_Loop' ? 1 : 0]));
     // Bones for the procedural layer (look-at, lean): names from the Unreal-style skeleton or the older rig.
@@ -245,7 +247,8 @@ export class ClipAnimator {
     // Relaxed-body layer: the library's idle and walk hold clenched fists and arms out from the body; at
     // calm speeds the fingers ease back toward their rest pose, the arms settle in, and the chest breathes.
     this.fingers = []; rig.model?.traverse(o => { if (o.isBone && /^(index|middle|ring|pinky)_0[123]_[lr]$|^thumb_0[23]_[lr]$/.test(o.name)) this.fingers.push([o, o.quaternion.clone()]); });
-    this.arms = ['l', 'r'].map(s => find(new RegExp(`^upperarm_${s}$`))); this.chest = find(/^spine_03$/); this.thighs = ['l', 'r'].map(s => find(new RegExp(`^thigh_${s}$`))); this.clav = ['l', 'r'].map(s => find(new RegExp(`^clavicle_${s}$`)));
+    this.arms = ['l', 'r'].map(s => find(new RegExp(`^upperarm_${s}$`)));
+    this.reaching=['l','r'].map(s=>({upper:find(new RegExp(`^upperarm_${s}$`)),fore:find(new RegExp(`^lowerarm_${s}$`)),hand:find(new RegExp(`^hand_${s}$`))})); this.chest = find(/^spine_03$/); this.thighs = ['l', 'r'].map(s => find(new RegExp(`^thigh_${s}$`))); this.clav = ['l', 'r'].map(s => find(new RegExp(`^clavicle_${s}$`)));
     this.calm = 1; this.breath = (seed * .61) % 1;
     this.legs = ['l', 'r'].map(s => ({hip: find(new RegExp(`^thigh_${s}$`)), knee: find(new RegExp(`^calf_${s}$`)), ankle: find(new RegExp(`^foot_${s}$`)), ball: find(new RegExp(`^ball_${s}$`))})).filter(l => l.hip && l.knee && l.ankle);
     this.drop = 0; this.footOff = [0, 0]; this.lift = 0; this.soles = null;
@@ -275,6 +278,14 @@ export class ClipAnimator {
     else if (act === 'getup') { target.Death01 = Math.max(0, 1 - (o.actionT || 0) * 1.3); target.Idle_Loop = 1 - target.Death01; }
     else if (act === 'vault' || act === 'climb') target.Jump_Loop = 1;
     else if (o.swimming) target[speed > .3 ? 'Swim_Fwd_Loop' : 'Swim_Idle_Loop'] = 1;
+    else if (o.carAction) {
+      const c=o.carAction,seat=this.a.Sitting_Idle_Loop?c.seat:0;
+      const crouch=this.a.Crouch_Idle_Loop?Math.min(1-seat,(c.bend*1.45+c.step*.35)*(1-seat)):0;
+      target.Idle_Loop=Math.max(0,1-seat-crouch);
+      if(this.a.Sitting_Idle_Loop)target.Sitting_Idle_Loop=seat;
+      if(this.a.Crouch_Idle_Loop)target.Crouch_Idle_Loop=crouch;
+
+    }
     else if (o.driving) target.Driving_Loop = 1;
     else if (o.sitting) target.Sitting_Idle_Loop = 1;
     else if (this.air > .12) target.Jump_Loop = 1;
@@ -296,6 +307,11 @@ export class ClipAnimator {
         rate = Math.min(1.7, Math.max(.55, speed / NATIVE[lead]));
       }
     }
+    if(o.equipProgress!=null&&this.a.Interact&&!act&&!o.carAction&&!o.swimming&&!o.driving&&!this.shot&&o.grounded){
+      const p=Math.max(0,Math.min(1,o.equipProgress)),w=Math.sin(Math.PI*p)*.72;
+      for(const n of Object.keys(target))target[n]*=1-w;
+      target.Interact=w;this.a.Interact.time=p*this.a.Interact.getClip().duration;
+    }
     const k = 1 - Math.exp(-dt * 10);
     for (const name of Object.keys(this.a)) this.w[name] += (target[name] - this.w[name]) * k;
     // Locomotion cycles share one phase so feet stay in step while blending; playback speed follows real speed.
@@ -309,6 +325,9 @@ export class ClipAnimator {
     for (const name of Object.keys(this.a)) this.a[name].setEffectiveWeight(this.w[name] * (1 - shotW));
     this.mixer.update(dt);
     this.procedural(dt, o, act);
+    if(o.carAction?.handle){
+      const c=o.carAction;reachArmTo(this.reaching[1],c.handle,c.reach*(1-c.seat));reachArmTo(this.reaching[0],c.handle,c.pull);
+    }
   }
   // Foot planting (call after the character is placed): on a slope or a kerb each foot reaches for the
   // ground under it. The hips drop by the lower foot's gap and a two-bone IK (thigh, calf) lifts the other
@@ -370,7 +389,7 @@ export class ClipAnimator {
     const leanT = free && (o.speed || 0) > 1 ? Math.max(-.22, Math.min(.22, -(o.turnRate || 0) * (o.speed || 0) * .03)) : 0;
     this.lean += (leanT - this.lean) * (1 - Math.exp(-dt * 6));
     // Calm: idle and walking (not jogging, fighting, aiming, driving or in a scripted move).
-    const calmT = free && !o.aiming && !o.driving && !o.sitting && !o.crouch && !this.shot && (o.speed || 0) < 2.2 && this.air < .1 ? 1 : 0;
+    const calmT = free && !o.carAction && o.equipProgress==null && !o.aiming && !o.driving && !o.sitting && !o.crouch && !this.shot && (o.speed || 0) < 2.2 && this.air < .1 ? 1 : 0;
     this.calm += (calmT - this.calm) * (1 - Math.exp(-dt * 5)); this.breath = (this.breath + dt / 4.2) % 1;
     if (this.calm > .01) {
       const c = this.calm, idle = c * (this.w.Idle_Loop ?? 0);
