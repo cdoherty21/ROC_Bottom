@@ -84,7 +84,7 @@ export function weaponMount(w, flash, config = WEAPON_MODELS[w.id]) {
   muzzlePoint.add(flash);
   const aim = grip.position.clone().add(aimPoint.position);
   return {
-    group, grip, aim, aimPoint, muzzlePoint, flash, slide, mag, trigger, config,
+    group, grip, aim, aimPoint, muzzlePoint, flash, slide, mag, magRest:new THREE.Vector3(), trigger, config,
     muzzle:-config.muzzlePoint[2], stock:w.stock/1000 || 0, well:(w.well || 0)/1000,
     pump:w.finish==='pump', fixedTube:true, ready:false,
   };
@@ -112,6 +112,16 @@ export function installWeapon(mount, model) {
       if (part && part !== model && !part.isSkinnedMesh && !part.isBone) carrier.attach(part);
     }
     mount.fixedTube = !mount.mag.children.length;
+    if (!mount.fixedTube) {
+      // Authoring origins are at the grip. Carry and spin the magazine about its own centre.
+      const part = mount.mag.children[0];
+      const bounds = new THREE.Box3().setFromObject(part);
+      if (!bounds.isEmpty()) {
+        mount.mag.worldToLocal(bounds.getCenter(mount.magRest));
+        part.position.sub(mount.magRest);
+        mount.mag.position.copy(mount.magRest);
+      }
+    }
   }
   mount.ready = true;
 }

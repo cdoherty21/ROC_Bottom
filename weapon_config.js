@@ -68,5 +68,21 @@ export const WEAPON_MODELS = {
     positionOffset: [0, 0.03, 0], rotationOffset: [0, 90, 0], scale: 0.167,
     muzzlePoint: [0, 0.0362, -0.7264],
   }),
+  revolver: mount('revolver', .225, .087, {
+    positionOffset: [0, .005, 0], rotationOffset: [0, 90, 0], scale: .127,
+    muzzlePoint: [0, .054, -.225],
+  }),
+  compact: mount('compact', .567, .080, {
+    positionOffset: [0, .01, 0], rotationOffset: [0, 90, 0], scale: .14,
+    muzzlePoint: [0, .056, -.567],
+  }),
+  aks: mount('aks', .612, .143, {
+    positionOffset: [0, -.02, 0], rotationOffset: [0, 90, 0], scale: .16,
+    muzzlePoint: [0, .093, -.612],
+  }),
+  scout: mount('scout', .818, .11, {
+    positionOffset: [0, .026, 0], rotationOffset: [0, 90, 0], scale: .165,
+    muzzlePoint: [0, .034, -.818],
+  }),
   m79:    mount('m79', .422, .120),
 };

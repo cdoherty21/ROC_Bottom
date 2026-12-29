@@ -1015,6 +1015,10 @@ export const WEAPONS = [
     ['scar','SCAR-H',20,2.15,.115,165, 650,274,135,'sand'],
     ['famas','FAMAS',25,2,.068,120, 512,245,-124,'bullpup'],
     ['fal','FAL',20,2.25,.19,190, 785,285,135,'fixed'],
+    ['revolver','Trail Revolver',6,2.35,.41,75, 225,0,0,'walnut'],
+    ['compact','Short Stock 12',4,1.95,.72,32, 567,60,0,'pump'],
+    ['aks','AKS-47',30,2.15,.105,130, 612,266,147,'wood'],
+    ['scout','Scout Rifle',5,2.1,.86,265, 818,227,0,'scope'],
   ].map(([id,label,mag,reload,rate,range,length,stock,well,finish]) => ({
     id,label,mag,reload,rate,range,length,stock,well,finish,kind:id==='m79'?'projectile':'hitscan',speed:id==='m79'?38:undefined,paint:id==='m79',
     auto:rate < .15, note: !stock ? 'Sidearm' : length < 450 ? 'Submachine gun' : 'Rifle',
@@ -1022,12 +1026,12 @@ export const WEAPONS = [
 ];
 
 export const WHEEL = [
-  ['Handguns', 'g17', '1911', 'eagle', 'dart', 'flash'],
+  ['Handguns', 'g17', '1911', 'eagle', 'dart', 'flash', 'revolver'],
   ['Machine guns', 'uzi', 'mp5', 'vector', 'm249'],
-  ['Assault rifles', 'ak', 'm4', 'scar', 'famas', 'fal', 'paint'],
-  ['Sniper rifles', 'm24', 'm82'],
+  ['Assault rifles', 'ak', 'm4', 'scar', 'famas', 'fal', 'paint', 'aks'],
+  ['Sniper rifles', 'm24', 'm82', 'scout'],
   ['Unarmed & melee', 'unarmed', 'bat'],
-  ['Shotguns', 'm590', 'r870'],
+  ['Shotguns', 'm590', 'r870', 'compact'],
   ['Heavy weapons', 'm79', 'snowball'],
   ['Throwables', 'grenade', 'smoke'],
 ].map(([name,...ids]) => ({name, weapons:ids.map(id=>WEAPONS.find(w=>w.id===id))}));

@@ -122,6 +122,48 @@ def finish(obj):
             colors.data[loop].color = (*(occlusion[index]*(c+edge) for c in material.diffuse_color[:3]), 1)
 
 
+def separate_motion(obj, stem: str):
+    """Use disconnected islands in the original CC0 meshes, in source units."""
+    if stem in {'ak', 'aks', 'mp5', 'uzi', 'rifle'}:
+        name = 'Magazine'
+    elif stem in {'pistol', '1911', 'eagle'}:
+        name = 'Slide'
+    else:
+        return
+    bpy.ops.object.select_all(action='DESELECT')
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='DESELECT')
+    bm = bmesh.from_edit_mesh(obj.data)
+    remaining = set(bm.verts)
+    while remaining:
+        island = {remaining.pop()}
+        stack = list(island)
+        while stack:
+            vertex = stack.pop()
+            for edge in vertex.link_edges:
+                other = edge.other_vert(vertex)
+                if other in remaining:
+                    remaining.remove(other)
+                    island.add(other)
+                    stack.append(other)
+        bottom = min(v.co.z for v in island)
+        # Leave the fixed barrel inside the moving slide.
+        moving = bottom < -.60 if name == 'Magazine' else (
+            bottom > .37 and not (min(v.co.x for v in island) > .1
+                                   and max(v.co.z for v in island) < .69))
+        if moving:
+            for v in island:
+                v.select_set(True)
+    bm.select_flush(True)
+    bmesh.update_edit_mesh(obj.data)
+    bpy.ops.mesh.separate(type='SELECTED')
+    bpy.ops.object.mode_set(mode='OBJECT')
+    part, = [o for o in bpy.context.selected_objects if o != obj]
+    part.name = name
+
+
 source, dest = map(Path, sys.argv[sys.argv.index('--')+1:])
 if source.resolve() == dest.resolve():
     raise ValueError('Keep original meshes separate to avoid repeated bevels')
@@ -132,5 +174,6 @@ for path in sorted(source.glob('*.glb')):
     for obj in list(bpy.context.scene.objects):
         if obj.type == 'MESH':
             finish(obj)
+            separate_motion(obj, path.stem)
     bpy.ops.export_scene.gltf(filepath=str((dest/path.name).resolve()), export_format='GLB',
                               export_vertex_color='ACTIVE', export_animations=False)

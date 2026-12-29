@@ -4,6 +4,8 @@ Put the assets directly in `models/weapons/` at the repository root. Use one of 
 
 | Weapon | File stem | Weapon | File stem |
 |---|---|---|---|
+| Trail Revolver | revolver | Short Stock 12 | compact |
+| AKS-47 | aks | Scout Rifle | scout |
 | Glock 17 | pistol | M4 | rifle |
 | Mossberg 590A1 | shotgun | Remington 870 | r870 |
 | M1911 | 1911 | Desert Eagle | eagle |

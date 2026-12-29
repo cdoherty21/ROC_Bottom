@@ -46,6 +46,7 @@ const b = new Arsenal(); b.equip('dart'); assert.equal(pullTrigger(b).result, 'b
 for (const weapon of WEAPONS.filter(w=>w.length)) {
   assert.ok(WEAPON_MODELS[weapon.id]);
   assert.match(weaponIcon(weapon), /polygon/);
+  assert.doesNotMatch(weaponIcon(weapon), /NaN|undefined/);
 }
 const loads = [];
 let complete;
@@ -55,6 +56,10 @@ const assets = new WeaponAssets(async () => new Set(['pistol.glb','pistol.fbx','
   if (file==='pistol.glb') await waiting;
   const mesh = new THREE.Mesh();
   mesh.name = file;
+  const part = new THREE.Mesh(new THREE.BoxGeometry(.03,.08,.04));
+  part.name = file==='rifle.fbx' ? 'Magazine' : 'Slide';
+  part.position.set(0,-.03,-.12);
+  mesh.add(part);
   return mesh;
 });
 const scene = new THREE.Scene();
@@ -79,9 +84,23 @@ assert.equal(presenter.model,rifle);
 assert.equal(rifle.group.parent,hand);
 assert.equal(pistol.group.parent,null);
 assert.ok(rifle.group.getObjectByName('rifle.fbx'));
+assert.ok(rifle.magRest.length()>.01);
+presenter.update(.01,{...base,rig,reload:.18});
+assert.ok(rifle.mag.position.y < rifle.magRest.y);
+presenter.update(.01,{...base,rig,reload:.4});
+assert.equal(rifle.mag.visible,false);
+presenter.update(.01,{...base,rig,reload:.75});
+assert.equal(rifle.mag.visible,true);
+assert.deepEqual(rifle.mag.position,rifle.magRest);
 assert.ok(equip('m590').group.getObjectByName('MissingWeapon'));
 assert.equal(equip('g17'),pistol);
 assert.ok(pistol.group.getObjectByName('pistol.glb'));
+presenter.state.shot();
+presenter.update(.01,{...base,rig});
+presenter.update(.03,{...base,rig});
+assert.ok(pistol.slide.position.z>.02);
+presenter.update(.1,{...base,rig});
+assert.equal(pistol.slide.position.z,0);
 assert.equal(pistol.flash.parent,pistol.muzzlePoint);
 assert.deepEqual(loads.sort(),['pistol.glb','rifle.fbx']);
 assert.equal(assets.get('pistol'),assets.get('pistol'));
@@ -121,17 +140,21 @@ console.log('Weapon timing, socket selection, markers, cache, late loads and fal
 const {readFileSync} = await import('node:fs');
 const {createHash} = await import('node:crypto');
 const verified = {
-  '1911':['1911','b3d827c7958b660f8909b7a0b0a357bc799696f96dbbe7ea553ee39f99ea4b05'],
+  scout:['scout','5a5928dff7e7c9688dd6670cf5e2e729f4703b3972e715cef6c9e1b56c2bd762'],
+  revolver:['revolver','d4f1e62ed05575719b526866d8f59e4c6e509cec13b764ebbcedbd8c93f0c9cd'],
+  aks:['aks','19ce7d3e3f76845b4632fe32e4fe14ea4b68ec55883da07d6dcfcab3a8240ac1'],
+  compact:['compact','a865d57b42e71dbd9342aa8d8295126c8f9e41504e40b517255789ead394a591'],
+  '1911':['1911','8675b0f82031aafec7688c50eee63c174a357e38899031b130f45d9e675e569a'],
   'r870':['r870','378ab7a0a84d19c1b008339fe0d9dfdc640bd2c256fd0e16ffb47238d49b39a1'],
   'famas':['famas','b3c466da8084f4a4bfe1bcdc08b85d16a91dfcc8909dcc48d24002390ba5e64e'],
-  'eagle':['eagle','63af2ff9d8543b3a4024982185bf0fc4fb14afe0d1238a8b9f710178374d4b86'],
+  'eagle':['eagle','152733070079053ca1c9c5cfaad203c1d9a2471a3c3b9f700cdcf07b6a7d91d4'],
   'm24':['m24','578d3bc61c42d156aa41adf222c11ea2e227e5f3be4b1f4428721008282cd030'],
-  'ak':['ak','1faac2c7ac8a421127b3a9b7eb71e9ea934a32c10d4b1ce07d6695a59c22328c'],
+  'ak':['ak','17c5eb38e1174c54c1e406b8687d92c1c5fc7d955ef7910d4fc4ca1831533ca9'],
   'm82':['m82','82a73606eba6d4aceee5e35f5e89772a8d04e8ae170630db5bac407e5d0789fc'],
-  'uzi':['uzi','91efbeb63e7d52a5d007f3f645087c881590f4ca962fd1da01c7355852f3bdbd'],
-  'mp5':['mp5','f41411df6fba3f2ff5c7d6ec3470022ff9a90f4951547bca849bebd5c662f687'],
-  g17:['pistol','ac5316f5d96fbefd4d3589dcbec8ca4e380e14ecd975de592f3149b9a0442bef'],
-  m4:['rifle','ab0d04fc3d9dc9da8eb6cf67f8d746084624a6724e1d22c9c1da6532f1be9d55'],
+  'uzi':['uzi','bfc00d8b83e17becca471edbc523bac4d17e0dcf9f60beda979fdeab0c473318'],
+  'mp5':['mp5','7bca92103a146500d42288770bfc57079086f42e396e915785e0705ac176ab1a'],
+  g17:['pistol','550f6bb8e061de3ea390604002691a4ef4360d767d40b530da8e27f367a4e906'],
+  m4:['rifle','5b6e8655952ad484f8cbab700b7f6f20ed3da4abcaa7c4ae0eda562857d894c2'],
   m590:['shotgun','9caec58e4f6e057cafcdfca12a6c3545c960d6a2f49b09692ec9835d0b7b158b'],
 };
 for (const [id,[file,sha]] of Object.entries(verified)) {
@@ -148,6 +171,9 @@ for (const [id,[file,sha]] of Object.entries(verified)) {
     }
   }
   assert.ok(json.buffers.every(b=>!b.uri) && (json.images||[]).every(i=>!i.uri),'fully embedded binary assets');
+  const joint = ['ak','aks','rifle','mp5','uzi'].includes(file) ? 'Magazine'
+    : ['1911','eagle','pistol'].includes(file) ? 'Slide' : null;
+  if (joint) assert.ok(json.nodes.some(n=>n.name===joint && Number.isInteger(n.mesh)),file+' '+joint);
   const config = WEAPON_MODELS[id];
   assert.equal(config.file,file);
   assert.ok(config.scale>0 && config.scale<1);

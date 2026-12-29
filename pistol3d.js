@@ -112,7 +112,14 @@ function profiles(w) {
   const {id, length:L, stock:S, well:M, finish} = w, parts = [];
   const poly = (points, width, color=0, joint='body') => parts.push({points,width,color,joint});
   const rect = (x,y,l,h,width,color,joint) => poly([x,y,x+l,y,x+l,y+h,x,y+h],width,color,joint);
-  const ak = id==='ak', wood = ak || id==='1911', tan = finish==='sand';
+  const ak = id==='ak' || id==='aks', wood = ak || id==='1911', tan = finish==='sand';
+  if (id==='revolver') {
+    poly([-25,0,18,0,27,31,6,45,-4,111,-32,111,-25,47,-14,25],31,2);
+    rect(14,-15,L-14,24,24); rect(91,7,L-110,13,20);
+    poly([8,-19,74,-19,83,-10,83,24,73,32,8,32],45,1);
+    rect(13,49,52,6,12); rect(60,27,6,24,12); rect(L-23,-23,16,9,10);
+    return parts;
+  }
   if (['pump','launcher','scope'].includes(finish)) {
     const launcher = id==='m79', sniper = finish==='scope', heavy = id==='m82';
     const stain = launcher || id==='r870' ? 2 : 1;
@@ -124,8 +131,9 @@ function profiles(w) {
       for(let i=270;i<430;i+=28) rect(i,-20,15,17,58,1);
       for(let i=0;i<3;i++) rect(L-81+i*26,-19,15,38,50,1);
     } else {
-      poly([-S,-6,-S+54,-5,-92,28,-44,25,0,4,174,5,163,45,42,44,-18,75,-56,62,-96,58,-S,114],46,stain);
-      rect(-S-8,-6,12,119,49,1);
+      if (id==='compact') poly([-S,52,-22,5,23,8,14,46,-32,93,-S,87],40,2);
+      else poly([-S,-6,-S+54,-5,-92,28,-44,25,0,4,174,5,163,45,42,44,-18,75,-56,62,-96,58,-S,114],46,stain);
+      if (id!=='compact') rect(-S-8,-6,12,119,49,1);
       rect(0,-23,181,59,42);
     }
     rect(39,38,7,24,11);rect(39,59,54,6,11);rect(88,36,6,28,11);
@@ -152,8 +160,8 @@ function profiles(w) {
     if(id==='eagle') rect(90,-21,177,8,21,4,'slide');
     for(let x=3;x<45;x+=6) rect(x,-14,2,20,31,1,'slide');
   } else {
-    const end = {m249:524,uzi:216,mp5:350,vector:293,ak:420,m4:421,scar:496,famas:425,fal:590}[id];
-    if(id==='uzi') {
+    const end = {m249:524,uzi:216,mp5:350,vector:293,ak:420,aks:420,m4:421,scar:496,famas:425,fal:590}[id];
+    if(id==='uzi' || id==='aks') {
       rect(-S,0,S,10,14); rect(-S,65,S,10,14); rect(-S,0,14,86,25);
     } else if(id==='famas') {
       poly([-S,-26,0,-26,0,23,-S,74],55,1);
@@ -350,7 +358,14 @@ export class PistolPresenter {
       (input.equipped || st.mode === 'holster' || (this.carried && st.mode === 'stowed' && !m.stock));
     m.group.visible = show; this.stance = !this.socket || !input.equipped ? null : st.aim > .5 ? 'aim' : 'low';
     if (!show) { m.flash.visible = false; return st; }
+    m.slide.position.z = st.slide * .024;
     if (!this.arms) {
+      if (!m.fixedTube) {
+        const t = st.reload;
+        m.mag.visible = t == null || t < .25 || t > .51;
+        m.mag.position.copy(m.magRest);
+        if (t != null) m.mag.position.y -= .21 * smooth(Math.max(0, Math.min(1, (t-.06)/.19, (.7-t)/.19)));
+      }
       this.mountAt(this.socket);
       m.flash.visible = st.flash && st.inHand;
       m.muzzlePoint.getWorldPosition(this.muzzleWorld);
@@ -393,7 +408,6 @@ export class PistolPresenter {
     // Support hand: the grip, or the reload path (mag release, belt pouch, magazine well, slide, back to the grip).
     const grip = m.stock ? m.group.localToWorld(new THREE.Vector3(-.023,.01,m.pump ? -.32+st.slide*.024 : -Math.min(.25,m.muzzle*.55))) : F.pos.clone().add(V(WRIST_TO_LEFT, s).applyQuaternion(F.rot)), gripRot = F.rot.clone().multiply(qL);
     let target = grip, rot = gripRot, lw = st.support, magHand = false;
-    m.slide.position.z = st.slide * .024;
     if (r != null) {
       const up = new THREE.Vector3(0, 1, 0).applyQuaternion(F.rot), well = m.group.localToWorld(new THREE.Vector3(0, -.085, -(m.well ?? -.012))).addScaledVector(up, -.03);
       const pouch = toWorld(POUCH), rack = m.group.localToWorld(new THREE.Vector3(-.03, .095, .05));
@@ -411,7 +425,7 @@ export class PistolPresenter {
     m.mag.visible = this.magIn || magHand;
     if (magHand) { // carry the fresh magazine in the left hand, parallel to the gun
       const hp = wpos(this.arms.l.hand), local = m.group.worldToLocal(hp.addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(F.rot), .06));
-      m.mag.position.copy(local); } else m.mag.position.set(0,0,0);
+      m.mag.position.copy(local); } else m.mag.position.copy(m.magRest);
     // Fingers: wrapped grip on the right (index squeezes on the shot), support grip on the left.
     const wr = st.inHand ? 1 : st.ik, squeeze = Math.max(0, 1 - this.state.shotAge / .09);
     for (const f of this.fingers.r) { f.b.quaternion.slerp(f.q, wr); if (f.squeeze && squeeze > 0) f.b.quaternion.slerp(f.squeeze, .35 * squeeze); }
@@ -433,7 +447,9 @@ export class PistolPresenter {
   }
   drop() { // the empty magazine falls from the grip and stays on the ground for a few seconds
     const m = this.model, c = m.mag.clone(); c.traverse(o => { if (o.isMesh) o.frustumCulled = true; });
-    m.mag.getWorldPosition(c.position); m.mag.getWorldQuaternion(c.quaternion); this.parent.add(c);
+    m.mag.updateWorldMatrix(true,false); this.parent.updateWorldMatrix(true,false);
+    c.matrix.copy(this.parent.matrixWorld).invert().multiply(m.mag.matrixWorld).decompose(c.position,c.quaternion,c.scale);
+    this.parent.add(c);
     this.dropped.push({o: c, v: new THREE.Vector3(0, -.4, 0), spin: (Math.random() - .5) * 8, t: 0, rest: false}); if (this.dropped.length > 4) this.removeDropped(this.dropped.shift());
   }
   updateDropped(dt) {

@@ -26,10 +26,14 @@ Poly Pizza lists each original below as Public Domain (CC0 1.0). Downloads link 
 | famas | [Bullpup](https://poly.pizza/m/iKAlIbHUFD) | [GLB](https://static.poly.pizza/44e99086-b803-4f8f-b1e4-302068cff16a.glb) |
 | r870 | [Shotgun](https://poly.pizza/m/DcNE0HVdW8) | [GLB](https://static.poly.pizza/032e6589-3188-41bc-b92b-e25528344275.glb) |
 | 1911 | [Pistol](https://poly.pizza/m/Jyn9qex4ba) | [GLB](https://static.poly.pizza/3b53f0fe-f86e-451c-816d-6ab9bd265cdc.glb) |
+| revolver | [Revolver](https://poly.pizza/m/9C26wSpMS0) | [GLB](https://static.poly.pizza/9e728565-67a3-44db-9567-982320abff09.glb) |
+| compact | [Shotgun Short Stock](https://poly.pizza/m/MHv3uOV6ja) | [GLB](https://static.poly.pizza/08f27141-8e64-425a-9161-1bbd6956dfca.glb) |
+| aks | [Assault Rifle](https://poly.pizza/m/fpLucho45C) | [GLB](https://static.poly.pizza/db2d564c-63b2-4316-a89e-0f7d7a2416c9.glb) |
+| scout | [Sniper Rifle](https://poly.pizza/m/XCIC2Ae4Rb) | [GLB](https://static.poly.pizza/701c17ec-1b9b-4091-8c8b-54ed125078b9.glb) |
 
 ## ROC Bottom material pass
 
-The shipped GLBs are CC0 adaptations with beveled edges, weighted normals, baked contact shading, grain textures and revised material finishes. The test hashes refer to the shipped files. To reproduce, use the twelve source GLBs from commit 225d25b in a separate directory, keeping their filenames. Run from the project root in Blender 4.3.2.
+The shipped GLBs are CC0 adaptations with beveled edges, weighted normals, baked contact shading, grain textures and revised material finishes. The test hashes refer to the shipped files. To reproduce, use the twelve source GLBs from commit 225d25b in a separate directory, keeping their filenames. Add the four original downloads for revolver, compact, aks and scout, named after their slots. The Blender pass separates existing mesh islands for magazine and slide animation. Run from the project root in Blender 4.3.2.
 
 ```sh
 blender -b --python-exit-code 1 -P tools/finish_weapons.py -- /path/to/originals models/weapons
