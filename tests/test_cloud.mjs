@@ -34,6 +34,7 @@ assert(links > 100); assert.equal(tags.size, 1); assert.match([...tags][0] || ''
 const release = JSON.parse(fs.readFileSync(path.join(site, 'release.json'), 'utf8'));
 assert.equal(release.version, [...tags][0]); assert(Number.isFinite(Date.parse(release.built_at)));
 assert(has('sfx.js'),'offline sound module');
+const bank=JSON.parse(fs.readFileSync(path.join(site,'audio/field/sources.json'),'utf8'));for(const entry of Object.values(bank)){assert(has('audio/field/'+entry.file),entry.file);assert.equal(entry.license,'CC0-1.0');}
 for(const f of ['play3d.js','open_world.js','game_shell.js','water3d.js','interiors.js','subway3d.js','sewer_scene.js'])assert(fs.readFileSync(path.join(site,f),'utf8').includes('./sfx.js?v='+release.version),f+' must import revision-matched audio');
 assert.equal(release.commit,actualSource,'use checked-out main, not delayed map trigger SHA');
 assert.equal(release.map_commit,'1234567');
