@@ -66,6 +66,23 @@ jobs:
       - name: Verify pinned source and map are packaged
         run: |
           node -e "const fs=require('fs'),r=JSON.parse(fs.readFileSync('/tmp/site/release.json'));if(r.commit!==process.env.ROC_SOURCE_SHA||!r.map_commit)throw Error('Release source/map provenance missing or incorrect');console.log('Verified '+r.version+' from '+r.commit+' with map '+r.map_commit)"
+      - name: Validate the pinned expanded map before publishing
+        run: |
+          if [ -f cloud/regional-release.json ]; then
+            node --input-type=module <<'JS'
+          import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib';
+          const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
+          const pin=read('cloud/regional-release.json'), site='/tmp/site', release=read(site+'/release.json');
+          const report=read(site+'/map/region-placeholders.json'), about=read(site+'/map/about.json');
+          const snapshot=JSON.parse(zlib.gunzipSync(fs.readFileSync(site+'/map/snapshot.json.gz')));
+          if(release.map_data_git_sha!==pin.map_data_sha||release.region_extension_sha!==pin.extension_sha)throw Error('Wrong immutable regional source pair');
+          if(report.unique_buildings!==pin.expected_buildings||report.region_tiles!==pin.expected_tiles||about.buildings!==pin.expected_buildings||snapshot.world.chunks.length!==pin.expected_tiles)throw Error('Regional counts do not match the verified pin');
+          const bytes=dir=>fs.readdirSync(dir,{withFileTypes:true}).reduce((n,e)=>n+(e.isDirectory()?bytes(path.join(dir,e.name)):fs.statSync(path.join(dir,e.name)).size),0);
+          const total=bytes(site);
+          if(total>=1_000_000_000)throw Error('Regional candidate exceeds Pages published site limit');
+          console.log('Verified pinned regional release: '+report.unique_buildings+' structures, '+snapshot.world.chunks.length+' tiles, '+total+' bytes');
+          JS
+          fi
       - run: |
           cd /tmp/site && git init -q -b gh-pages && git add -A
           git -c user.name=roc-bot -c user.email=roc-bot@users.noreply.github.com commit -qm "Browser version of ${ROC_SOURCE_SHA::7}"
