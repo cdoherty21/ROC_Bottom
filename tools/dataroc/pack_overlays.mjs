@@ -117,6 +117,30 @@ export function applyZoningOverlay(map,doc){
   result.buildings=applied.size;result.skipped=rejected.size;result.unmatched=Object.keys(doc.records).length-seen.size;
   return result;
 }
+// Date/geometry guarded, stripped architectural hints only. Never a private floor plan.
+export function applyArchitectureOverlay(map,doc){
+  if(doc.version!==1)throw Error('Unsupported architectural overlay');
+  const result={buildings:0,chunks:0,skipped:0,sourceDate:doc.source_date};
+  if(!fs.existsSync(path.join(map,'about.json')))return {...result,reason:'synthetic map'};
+  const styles=new Set([null,'ranch','cape','colonial','old_style','bungalow']), groups=new Set(['residential','dining','retail','office','mixed']);
+  const dir=path.join(map,'chunks'),files=fs.readdirSync(dir).filter(v=>/^256_-?\d+_-?\d+\.json\.gz$/.test(v));
+  const rejected=new Set(),applied=new Set();
+  for(const file of files) for(const f of read(path.join(dir,file)).features){
+    const r=doc.records[f.id];if(f.kind==='building'&&r&&(!f.geometry||zoningFingerprint(f.geometry)!==r[0]))rejected.add(f.id);
+  }
+  for(const file of files){
+    const p=path.join(dir,file),d=read(p);let n=0;
+    for(const f of d.features){
+      const r=doc.records[f.id];if(f.kind!=='building'||!r||rejected.has(f.id))continue;
+      const [,style,group,era,storeys]=r;
+      if(!styles.has(style)||!groups.has(group)||!Number.isInteger(era)||era<1740||era>2000||!Number.isFinite(storeys)||storeys<1||storeys>50)throw Error('Invalid architectural hint');
+      f.architecture={style,group,era,storeys,date:doc.source_date,source:doc.source,confidence:'dated exact-address match; appearance estimate'};
+      applied.add(f.id);n++;
+    }
+    if(n){write(p,d);result.chunks++;}
+  }
+  result.buildings=applied.size;result.skipped=rejected.size;return result;
+}
 export function packDataROC(map,source,fixtureFile){
   const tf=path.join(source,'tree_overlay.json.gz'),rf=path.join(source,'road_overlay.json.gz');
   const result={};
@@ -125,6 +149,8 @@ export function packDataROC(map,source,fixtureFile){
   if(fs.existsSync(rf)){const d=read(rf);result.roads={...applyRoadOverlay(map,d),source:d.source,review:d.counts,sourceRows:d.source_rows};}
   const zf=path.join(source,'zoning_overlay.json.gz');
   if(fs.existsSync(zf)){const d=read(zf);result.zoning={...applyZoningOverlay(map,d),source:d.source,attribution:d.attribution,sourceRows:d.source_rows,groups:d.groups,review:d.counts};}
+  const af=path.join(source,'architecture_overlay.json.gz');
+  if(fs.existsSync(af)){const d=read(af);result.architecture={...applyArchitectureOverlay(map,d),source:d.source,attribution:d.attribution,sourceRows:d.source_rows,review:d.counts};}
   fs.writeFileSync(path.join(map,'dataroc.json'),JSON.stringify(result));
   return result;
 }

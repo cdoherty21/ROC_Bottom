@@ -20,6 +20,8 @@ export const FAMILIES = {
     palette: ['#efece3', '#ced4d7', '#e1d5bb', '#b6c1af', '#d9cdb5']},
   ranch: {storeys: 1, pitch: 22, roof: 'hip', porch: 'stoop', siding: 'vinyl',
     palette: ['#d6ccb7', '#c1c7c3', '#eee8db', '#b7a489', '#cfd6d2', '#e0d3b8']},
+  bungalow: {storeys: 1, pitch: 30, roof: 'gable', porch: 'full', siding: 'clapboard',
+    palette: ['#d9d0bb','#ccd2c5','#dbd9c9','#b5c5c9','#d9c0a5']},
   garage: {storeys: .9, pitch: 24, roof: 'gable', porch: null, siding: 'vinyl', palette: ['#d9d4c8', '#c9cdc9', '#e6e0d2']},
 };
 const HOUSE_TAGS = ['house', 'detached', 'semidetached_house', 'residential', 'bungalow', 'farm', 'cabin', 'terrace'];
