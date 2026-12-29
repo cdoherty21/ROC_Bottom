@@ -20,3 +20,32 @@ export function fuelUsed(kind,{dt,distance=0,speed=0,load=0,engine=false,rain=fa
  return moving+p.idleLph*dt/3600*Math.max(0,1-s/12)*(1+1.4*t);
 }
 export function consumeFuel(v,input){const used=fuelUsed(v.kind,input);if(!used||!finite(v.fuelLitres))return 0;const old=clamp(v.fuelLitres,0,fuelCapacity(v.kind));v.fuelLitres=Math.max(0,old-used);return old-v.fuelLitres;}
+
+// Only existing mapped amenity=fuel features. No invented stations.
+export function mappedFuelStation(f){
+ const t=f?.tags||{};
+ if(t.amenity!=='fuel'||t.disused==='yes'||t.abandoned==='yes'||t.access==='private'||t.access==='no'||Number(t.layer)<0||t.indoor==='yes'||!f.points?.length)return null;
+ const points=f.points.filter(p=>Array.isArray(p)&&finite(p[0])&&finite(p[1]));if(!points.length)return null;
+ return {id:f.id,name:t.name||t.brand||'Mapped fuel station',points};
+}
+function proximity(x,y,points){
+ if(points.length===1)return Math.hypot(x-points[0][0],y-points[0][1]);
+ let best=Infinity,inside=false;
+ for(let i=0,j=points.length-1;i<points.length;j=i++){
+  const a=points[j],b=points[i],dx=b[0]-a[0],dy=b[1]-a[1],d=dx*dx+dy*dy;
+  const k=d?clamp(((x-a[0])*dx+(y-a[1])*dy)/d,0,1):0;
+  best=Math.min(best,Math.hypot(x-a[0]-dx*k,y-a[1]-dy*k));
+  if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])inside=!inside;
+ }
+ return inside&&points.length>2?0:best;
+}
+// Eligibility includes actual loaded ground grade, so a bridge above the
+// station doesn't count. Refuelling is a free simulated convenience.
+export function fuelStop(v,stations,{speed,loaded,groundAt}){
+ if(!v?.placed||v.health<=0||!finite(speed)||speed<0||speed>.65||!loaded(v.x,v.y)||!finite(v.z)||!finite(v.fuelLitres)||v.fuelLitres>=fuelCapacity(v.kind)-.1)return null;
+ const grade=groundAt(v.x,v.y);if(!finite(grade)||Math.abs(v.z-grade)>1.25)return null;
+ let best=null,d=18;
+ for(const spot of stations){const n=proximity(v.x,v.y,spot.points);if(n<=d){best=spot;d=n;}}
+ return best;
+}
+export function refillAtStation(v,stations,context){const station=fuelStop(v,stations,context);if(!station)return null;v.fuelLitres=fuelCapacity(v.kind);return station;}

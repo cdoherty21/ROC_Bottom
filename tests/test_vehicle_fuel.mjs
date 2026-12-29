@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {initialFuel,normalizedFuel,consumeFuel,fuelUsed,fuelFraction,fuelCapacity,LOW_FUEL} from '../vehicle_fuel.mjs';
+import {initialFuel,normalizedFuel,consumeFuel,fuelUsed,fuelFraction,fuelCapacity,LOW_FUEL,mappedFuelStation,fuelStop,refillAtStation} from '../vehicle_fuel.mjs';
 import {PlayerVehicleController,DRIVE_STEP} from '../driving_core.mjs';
 import {createVehicle} from '../vehicle_physics.js';
 import {makeSave,readSave} from '../world_sim.js';
@@ -30,5 +30,14 @@ const ctx={player:{x:0,y:0},obstacles:[],hidden:()=>true,blocked:()=>false,densi
 for(let i=0;i<100;i++)traffic.update(.1,ctx);
 assert.ok(traffic.cars.length>1);assert.ok(traffic.cars.every(c=>Number.isFinite(c.fuelLitres)&&c.fuelLitres>0&&c.fuelLitres<=fuelCapacity(c.kind)));assert.ok(new Set(traffic.cars.map(c=>Math.round(c.fuelLitres))).size>1);
 const before=new Map(traffic.cars.map(c=>[c.id,c.fuelLitres]));for(let i=0;i<5;i++)traffic.update(.1,ctx);assert.ok(traffic.cars.some(c=>before.has(c.id)&&c.fuelLitres<before.get(c.id)));
+const station=mappedFuelStation({id:'osm-node-1',tags:{amenity:'fuel',name:'Mapped example'},points:[[10,10]]});assert.ok(station);
+assert.equal(mappedFuelStation({id:'x',tags:{amenity:'fuel',abandoned:'yes'},points:[[0,0]]}),null);
+const tank={kind:'sedan',placed:true,health:80,x:11,y:12,z:4,fuelLitres:2};
+const refuelContext={speed:0,loaded:()=>true,groundAt:()=>4};
+assert.equal(fuelStop(tank,[station],{...refuelContext,speed:4}),null);
+assert.equal(fuelStop({...tank,z:9},[station],refuelContext),null);
+assert.equal(fuelStop({...tank,x:100},[station],refuelContext),null);
+assert.equal(refillAtStation(tank,[station],refuelContext),station);assert.equal(tank.fuelLitres,60);
+assert.equal(fuelStop(tank,[station],refuelContext),null);
 assert.equal(LOW_FUEL,.12);
 console.log('Fuel: 100 km class estimates, one-hour idle, load/rain, no stalled/off drain, deterministic variation, empty propulsion, save and live traffic passed');
