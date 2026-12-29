@@ -1,3 +1,4 @@
+import {contactNormal} from './collision_core.mjs';
 // Vehicle handling (pure logic, tested in node by tests/test_vehicle_physics.mjs).
 // A "bicycle" model (one front and one rear axle) with tyre slip: lateral grip grows with slip angle and
 // saturates at the axle's friction limit, and that limit follows the load on the axle, so braking moves
@@ -152,15 +153,15 @@ function substep(v, P, inp, dt, solid, dims) {
     v.x=pose.x+dx*last;v.y=pose.y+dy*last;v.heading=pose.h+dh*last;
     // Estimate separating contact normal; retain the tangential velocity for a scrape.
     // No chassis-surface tangential friction is injected here; tyre slip remains in the solver.
-    let nx=0,ny=0;
-    for(let i=0;i<12;i++){const a=i*Math.PI/6,ux=Math.cos(a),uy=Math.sin(a);if(hitAt(v.x+ux*.075,v.y+uy*.075,v.heading)){nx-=ux;ny-=uy;}}
+    let [nx,ny]=contactNormal((ux,uy)=>hitAt(v.x+ux*.075,v.y+uy*.075,v.heading));
     const l=Math.hypot(nx,ny),speed=Math.hypot(wx,wy);
     let impact=speed;
     if(l>.05){
       nx/=l;ny/=l;
       const normal=Math.min(0,wx*nx+wy*ny);
       impact=-normal;
-      const slideX=wx-normal*nx*1.08,slideY=wy-normal*ny*1.08;
+      const separation=-normal*1.08+.002*Math.abs(wx*ny-wy*nx);
+      const slideX=wx+separation*nx,slideY=wy+separation*ny;
       const f=1-last,xx=v.x+(slideX*dt*f),yy=v.y+(slideY*dt*f);
       if(!hitAt(xx,yy,v.heading)){v.x=xx;v.y=yy;}
       const c1=Math.cos(v.heading),s1=Math.sin(v.heading);

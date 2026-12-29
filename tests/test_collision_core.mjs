@@ -59,3 +59,21 @@ v=createVehicle('sedan',0,0,.12);v.vx=12;
 for(let i=0;i<120;i++)stepVehicle(v,{throttle:.2,steer:0},1/60,scrape);
 assert.ok(v.x>8&&v.y<1.4&&v.health===100,'glancing chassis slides with forward motion: '+[v.x,v.y,v.health]);
 console.log('Swept capsule, exact prism/holes/ceiling, thin obstacles, diagonal slide, steps, slope, bridge grade, shared fixture and high-speed chamfer hull tests passed');
+
+// Rotate the same wall and input together. A compass-dependent normal can
+// turn a shallow scrape into a dead stop even on a perfectly straight wall.
+for(let deg=0;deg<360;deg++){
+ const angle=deg*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+ const walk=sweepMove({x:0,y:0},c-s,s+c,(x,y)=>x*c+y*s>1e-9);
+ assert.ok(walk.y*c-walk.x*s>.99 && walk.x*c+walk.y*s<=1e-9,'walk '+deg);
+ const car=createVehicle('sedan',0,0,angle+.12);
+ car.vx=12;
+ const edge=()=>false;
+ edge.surface=()=>false;
+ edge.hull=(x,y)=>y*c-x*s>.25;
+ for(let frame=0;frame<120;frame++){
+  stepVehicle(car,{throttle:.2,steer:0},1/60,edge);
+  assert.ok(!edge.hull(car.x,car.y),'crossed wall '+deg);
+ }
+ assert.ok(car.x*c+car.y*s>21 && car.health===100,'scrape '+deg);
+}

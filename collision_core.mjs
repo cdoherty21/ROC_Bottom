@@ -80,6 +80,30 @@ export function polygonHitsPrism(poly,base,top,shape,skin=.02){
  }
  return false;
 }
+// Integrate the occupied arcs on a small circle. Refine the two edges of
+// a single contact so shallow scrapes don't depend on compass direction.
+export function contactNormal(hit){
+ const step=Math.PI/4, sample=a=>!!hit(Math.cos(a),Math.sin(a));
+ let mask=0,nx=0,ny=0;
+ for(let i=0;i<8;i++){
+  const a=i*step;
+  if(sample(a)){mask|=1<<i;nx-=Math.cos(a);ny-=Math.sin(a);}
+ }
+ let enter,exit;
+ for(let i=0;i<8;i++){
+  const before=(mask>>i)&1,after=(mask>>((i+1)%8))&1;
+  if(before===after)continue;
+  if(after?enter!==undefined:exit!==undefined)return [nx,ny];
+  let lo=i*step,hi=lo+step;
+  for(let j=0;j<8;j++){
+   const mid=(lo+hi)/2;
+   if(sample(mid)===!!before)lo=mid;else hi=mid;
+  }
+  if(after)enter=(lo+hi)/2;else exit=(lo+hi)/2;
+ }
+ if(enter===undefined)return [nx,ny];
+ return [Math.sin(enter)-Math.sin(exit),Math.cos(exit)-Math.cos(enter)];
+}
 // Conservative bounded micro-sweep and contact-normal projection. The probe supplies actual geometry.
 // Return the last free position; never teleport through a blocked endpoint or snap away from obstacles.
 export function sweepMove(start,dx,dy,probe,{step=CHARACTER.substep,iterations=3}={}){
@@ -92,12 +116,11 @@ export function sweepMove(start,dx,dy,probe,{step=CHARACTER.substep,iterations=3
    blocked=true;let lo=0,hi=1;
    for(let j=0;j<8;j++){const t=(lo+hi)/2;if(free(x+rx*t,y+ry*t,ox,oy))lo=t;else hi=t;}
    x+=rx*lo;y+=ry*lo;rx*=1-lo;ry*=1-lo;
-   // Estimate the outward normal of the occupied boundary from local samples.
-   // Opposite normals cancel at a concave corner (then stay stopped).
-   let nx=0,ny=0;
-   for(let j=0;j<16;j++){const a=j*Math.PI/8,ux=Math.cos(a),uy=Math.sin(a);if(!free(x+ux*.045,y+uy*.045,x,y)){nx-=ux;ny-=uy;}}
+   let [nx,ny]=contactNormal((ux,uy)=>!free(x+ux*.045,y+uy*.045,x,y));
    const d=Math.hypot(nx,ny);if(d<.01)break;nx/=d;ny/=d;
    const into=rx*nx+ry*ny;if(into>=-1e-6)break;rx-=into*nx;ry-=into*ny;
+   // Clear the angular sampling uncertainty without adding forward speed.
+   const margin=.002*Math.hypot(rx,ry);rx+=margin*nx;ry+=margin*ny;
   }
  }
  return {x,y,blocked,dx:x-start.x,dy:y-start.y};
