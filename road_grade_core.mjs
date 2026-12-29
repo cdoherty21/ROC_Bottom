@@ -30,3 +30,30 @@ export function bridgeNormal(points,i){
  const nx=sx/n,ny=sy/n,scale=1/Math.max(.5,nx*b[0]+ny*b[1]);
  return [nx*scale,ny*scale];
 }
+
+// Intersect a road triangle with the actual terrain-grid triangles. Densifying
+// alone still lets road faces cut through the terrain on sharp embankments.
+function cut(poly, side){
+ const out=[];
+ for(let i=0;i<poly.length;i++){
+  const a=poly[i],b=poly[(i+1)%poly.length],u=side(a),v=side(b),inA=u>=-1e-8,inB=v>=-1e-8;
+  if(inA)out.push(a);
+  if(inA!==inB){const t=u/(u-v);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);}
+ }
+ return out;
+}
+const area2=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+export function conformTerrainTriangle(tri,x0,y0,grid){
+ const out=[],ix0=Math.floor((Math.min(...tri.map(p=>p[0]))-x0)/grid),ix1=Math.floor((Math.max(...tri.map(p=>p[0]))-x0-1e-8)/grid);
+ const iy0=Math.floor((Math.min(...tri.map(p=>p[1]))-y0)/grid),iy1=Math.floor((Math.max(...tri.map(p=>p[1]))-y0-1e-8)/grid);
+ for(let i=ix0;i<=ix1;i++)for(let j=iy0;j<=iy1;j++){
+  const x=x0+i*grid,y=y0+j*grid;
+  let cell=tri;for(const side of [p=>p[0]-x,p=>x+grid-p[0],p=>p[1]-y,p=>y+grid-p[1]]){cell=cut(cell,side);if(cell.length<3)break;}
+  if(cell.length<3)continue;
+  for(const sign of [-1,1]){
+   const half=cut(cell,p=>sign*((p[0]-x)-(p[1]-y)));
+   for(let k=1;k<half.length-1;k++)if(Math.abs(area2(half[0],half[k],half[k+1]))>1e-7)out.push([half[0],half[k],half[k+1]]);
+  }
+ }
+ return out.length?out:[tri];
+}

@@ -21,6 +21,7 @@ import {crispWall, applyFacadeFx, disableFacadeFx, FX} from '/facade_fx.js';
 import {SharedWorld} from '/shared3d.js';
 import * as Water from '/water3d.js';
 import {createOpenWorld} from '/open_world.js';
+import {conformTerrainTriangle} from '/road_grade_core.mjs';
 import {createShell, worldFrameMode} from '/game_shell.js';
 import {GameClock, skyAt, density, START_HOUR, SAVE_KEY, readSave} from '/world_sim.js';
 import {Weather, SNOW, NIGHT, WET, SIGHT} from '/weather.js';
@@ -1134,7 +1135,14 @@ function buildChunk(id, features, d, streets) {
         }
         if((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])<0) [b,c]=[c,b];
         const xyz=pt=>V(...pt,meshHeight(...pt)+(surface.lift??lift[surface.kind])), uv=pt=>paved?flagUV(pt[0],pt[1],turn):pt.map(v=>v/4);
-        builders[surface.kind]?.tri(xyz(a),xyz(b),xyz(c),up,uv(a),uv(b),uv(c));
+        // On steep terrain, intersect the pavement with the very same diagonal
+        // terrain mesh; otherwise thin road triangles cut into the grassy bank.
+        let pieces=[[a,b,c]];
+        if(terrain&&['road','sidewalk','parking','white','yellow','bike','crosswalk'].includes(surface.kind)){
+          const heights=[a,b,c].map(pt=>meshHeight(...pt)),grid=terrain.grid*QUALITY.terrainStep;
+          if(Math.max(...heights)-Math.min(...heights)>.32)pieces=conformTerrainTriangle([a,b,c],x0,y0,grid);
+        }
+        for(const [p,q,r] of pieces)builders[surface.kind]?.tri(xyz(p),xyz(q),xyz(r),up,uv(p),uv(q),uv(r));
       };
       for(const tri of triangles) draw(...tri.map(i=>pts[i]));
     }
