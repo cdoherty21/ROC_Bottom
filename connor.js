@@ -26,8 +26,21 @@ function spring(s, target, time, dt) {
 const S = (x = 0) => ({x, v: 0});
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-export const CONNOR = {characterId: 'connor', name: 'Connor', hoodie: 0x2f6f5e, jeans: 0x33455e, skin: 0xd9a682, hair: 0x4a3222, shoe: 0x1f1f22, sole: 0xf2f0ea, hairStyle: 'Hair_SimpleParted',
-  outfit: {top: 'hoodie', bottom: 'jeans', feet: 'sneakers'}};
+export const CONNOR = {characterId: 'connor', name: 'Connor', hoodie: 0x394737, jeans: 0x688099, skin: 0xb77a56, hair: 0x504942, shoe: 0x93623d, sole: 0x29211b, hairStyle: 'Hair_SimpleParted', beard: true,
+  outfit: {top: 'vest', bottom: 'jeans', feet: 'boots'}, sleeves: 0x34363a};
+
+export const CIVILIANS = [
+  {name:'Dre', height:1.79, skin:0x764329, hair:0x211914, hairStyle:'Hair_Buzzed', hoodie:0xe36928, jeans:0x212e41, shoe:0xe3ded4, outfit:{top:'hoodie',bottom:'chinos',feet:'sneakers'}},
+  {name:'Luz', height:1.60, female:true, skin:0xb87952, hair:0x493126, hairStyle:'Hair_Buns', hoodie:0xe2cba8, jeans:0x452526, shoe:0x362822, outfit:{top:'crew',bottom:'slacks',feet:'boots'}},
+  {name:'Hank', height:1.85, skin:0xe1af91, hair:0x99938a, beard:true, hoodie:0x245378, jeans:0x464a4e, shoe:0x734527, hat:0xbd4324, outfit:{top:'puffer',bottom:'jeans',feet:'boots',hat:'beanie'}},
+  {name:'Nia', height:1.76, female:true, skin:0x653b28, hair:0x231720, hairStyle:'Hair_Buns', hoodie:0x864479, jeans:0x2f2235, shoe:0xeae2da, outfit:{top:'puffer',bottom:'chinos',feet:'sneakers'}},
+  {name:'Ken', height:1.69, skin:0xd8a079, hair:0x77716c, hairStyle:'Hair_SimpleParted', hoodie:0x926135, jeans:0x34312b, shoe:0x40271c, outfit:{top:'crew',bottom:'slacks',feet:'boots'}},
+  {name:'Val', height:1.73, female:true, skin:0xb37a5e, hair:0x3b2419, hairStyle:'Hair_BuzzedFemale', hoodie:0x186268, jeans:0x1b3041, shoe:0x1c2022, outfit:{top:'uniform',bottom:'slacks',feet:'boots'}},
+  {name:'Mo', height:1.92, skin:0x895135, hair:0x221c18, beard:true, hairStyle:'Hair_Buzzed', hoodie:0x282832, jeans:0x161b22, shoe:0x201c1a, outfit:{top:'tee',bottom:'slacks',feet:'boots'}},
+  {name:'June', height:1.64, female:true, skin:0xe3b294, hair:0xb7aea3, hairStyle:'Hair_Long', hoodie:0x913a36, jeans:0x58483a, shoe:0x503629, outfit:{top:'puffer',bottom:'chinos',feet:'boots'}},
+  {name:'Rafi', height:1.77, skin:0x985c38, hair:0x271914, beard:true, hoodie:0xe7a829, sleeves:0x384052, jeans:0x374b59, shoe:0x875427, hat:0xe0a12c, outfit:{top:'vest',bottom:'jeans',feet:'boots',hat:'cap'}},
+  {name:'Tess', height:1.62, female:true, skin:0xe4ad89, hair:0x713922, hoodie:0x2d7667, jeans:0x647993, shoe:0x722f2c, hat:0xe4aa45, outfit:{top:'hoodie',bottom:'jeans',feet:'sneakers',hat:'beanie'}},
+];
 
 // Build a jointed human. Forward is local -z, right is +x, up is +y (the root is turned to face the heading).
 export function makeHuman(look = CONNOR, {shadows = true, detail = true} = {}) {
