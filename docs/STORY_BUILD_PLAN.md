@@ -8,7 +8,7 @@ The owner's script is [STORY_BIBLE.md](STORY_BIBLE.md). It is synced from a Goog
 | --- | --- | --- | --- | --- |
 | 1 | RSF Restaurant Supply warehouse | 1, 2, 7, 11, 18, 21 | 707 North Street | Built (`rsf`). The campaign's North Street missions start there |
 | 2 | Connor's house | 1, 2, 16, 25 | Crescent Road, Fairport | Built (`crescent`), on the phone's map as Connor's house. The missions still start on Franklin Street downtown: the real drive is about 12 km each way |
-| 3 | The Genesee Crown, a made-up casino | 15, 22, 23 | Parcel 5, East Main Street | Next. Design it, no real building to copy: hotel-casino front, loading dock, ramp to two parking levels |
+| 3 | The Genesee Crown, a made-up casino | 15, 22, 23 | Parcel 5, East Main Street | Outside done December 29 (`sites/casino.py`): hotel tower with a crown, dock, ramp door. Inside still to do: gaming floor, vault, two parking levels |
 | 4 | Inner Loop, the sunken expressway | 24 | City | Road exists; check that the box truck can drive the whole run |
 | 5 | Dinner in Penfield | 6 | Penfield | Map does not reach it yet. Real restaurant in the script: use a made-up name unless the owner has permission |
 | 6 | The front-yard car dealer | 4, 17 | Webster, off Plank Road | Map does not reach it yet. Private home: a similar house, not the real one |

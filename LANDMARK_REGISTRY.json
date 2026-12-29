@@ -1195,6 +1195,23 @@
    "model": "photographic model (photoreal/boxfactory)",
    "current_status": "Cafes, shops and offices.",
    "next_step": "A photograph of the Main Street front, then owner review."
+  },
+  {
+   "id": "genesee-crown",
+   "name": "The Genesee Crown",
+   "district": "downtown-core",
+   "map_names": [
+    "the genesee crown"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "docs/STORY_BIBLE.md"
+   ],
+   "osm_id": null,
+   "model": "photographic model (photoreal/casino)",
+   "current_status": "Fictional casino hotel of the story. The real Parcel 5 is a city park.",
+   "next_step": "Owner review; later an interior, the two parking levels and a working dock for missions 15, 22 and 23."
   }
  ]
 }

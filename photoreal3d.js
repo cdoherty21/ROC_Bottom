@@ -118,12 +118,39 @@ const GLASS = `
   totalEmissiveRadiance += room * through * (1. - F) + sky * coat * F * mix(1., .55, smoothstep(0., .25, .25 - R.y) * .5);
   // the metal bars of a glass skin, filtered to the size of a pixel
   if (kind > 3.5) { vec2 e = prX.zw / 255., hw = vec2(.036, .022), f = max(fwidth(e), vec2(1e-4)), a = mix(clamp((hw - min(e, 1. - e)) / f + .5, 0., 1.), 2. * hw, smoothstep(.3, .9, f)); totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(.03) * day, 1. - (1. - a.x) * (1. - a.y)); } }`;
+// Casino lights share the glass material, so they cost no extra draw: kind 10 chasing bulbs, 11 neon, 12 video wall, 13 polished gold, 14 jewel, 15 running tower light,
+// 16 the gaming hall behind the doors (a drawn room, like the shop windows), 17 polished floor that mirrors the bulbs overhead.
+// extra = (number, kind, colour 0-5, bulb spacing in cm or phase). Nothing blinks faster than about twice a second, and it stands still for people who ask for less motion.
+const LIGHTS = `
+#include <emissivemap_fragment>
+if (prX.y > 9.5) { float mode = floor(prX.y + .5) - 10., hue = floor(prX.z + .5), day = clamp(dot(fxSkyHorizon, vec3(.33)), 0., 1.2), glow = mix(.95, 1.35, prNight); vec3 N = normalize(prN), V = normalize(prP - cameraPosition), R = reflect(V, N), e = vec3(0.);
+  vec3 au = vec3(1., .60, .15), ruby = vec3(1., .03, .06), pink = vec3(1., .08, .48), c = hue < .5 ? au : hue < 1.5 ? ruby : hue < 2.5 ? pink : hue < 3.5 ? vec3(1., .60, .24) : hue < 4.5 ? vec3(.04, .85, .32) : vec3(.10, .28, 1.);
+  if (mode < .5) { vec2 g = prUv / (max(prX.w, 4.) * .01), id = floor(g), f = fract(g) - .5; float w = fwidth(g.x) + fwidth(g.y), r = length(f), on = mod(id.x + id.y - floor(prClock * 2.), 3.) < .5 ? .22 : 1.; e = c * .03 * (day + .1) + c * glow * mix((1. - smoothstep(.28, .32 + max(.06, w), r)) * on * (.8 + 1.3 * (1. - smoothstep(0., .24, r))), .34, smoothstep(.5, 1.4, w)); }
+  else if (mode < 1.5) e = c * glow * (.88 + .12 * sin(prClock * 1.3 + prX.w));
+  else if (mode < 2.5) { vec2 q = (floor(prUv / .11) + .5) * .11, l = abs(fract(prUv / .11) - .5); float a = atan(q.y, q.x), r = length(q), n = mod(prClock / 7., 3.), k = smoothstep(.86, 1., fract(n));
+    vec3 s0 = mix(ruby * .45, au, smoothstep(.3, .7, .5 + .5 * sin(a * 16. + prClock * .9))) * (.62 + .38 * sin(r * 1.3 - prClock * 1.8)); vec2 d = abs(fract(q / 1.7 + vec2(0., prClock * .2)) - .5); vec3 s1 = mix(vec3(.09, 0., .15), au, smoothstep(.37, .31, d.x + d.y)) + pink * .5 * smoothstep(.16, .12, d.x + d.y);
+    float w = sin(q.x * .55 + prClock * .8 + 1.5 * sin(q.y * .7 + prClock * .5)); vec3 s2 = mix(vec3(.20, 0., .30), vec3(1., .10, .30), .5 + .5 * w) + au * smoothstep(.9, 1., w); vec3 p = n < 1. ? mix(s0, s1, k) : n < 2. ? mix(s1, s2, k) : mix(s2, s0, k);
+    e = p * mix(.75, 1.35, prNight) * mix(1.15 - .8 * smoothstep(.30, .5, max(l.x, l.y)), .85, smoothstep(.05, .16, fwidth(prUv.x) + fwidth(prUv.y))); }
+  else if (mode < 3.5) { float f = pow(1. - clamp(-dot(V, N), 0., 1.), 4.), open = mix(.78, 1., texture2D(aoMap, vAoMapUv).r); vec3 g = mix(vec3(1., .52, .10), vec3(1., .86, .55), f), k = fxSky(R); k *= .35 + .75 * dot(k, vec3(.33)); e = g * open * (k * .8 + day * (.09 + .55 * pow(max(dot(N, vec3(-.45, .62, .64)), 0.), 2.)) + prNight * (.20 + .26 * abs(N.x) + .30 * max(-N.y, 0.) + .22 * f)); }
+  else if (mode < 4.5) e = c * mix(.40, 1.15, prNight) * (.72 + .28 * sin(prClock * 1.6 + prX.x)) + fxSky(R) * (.12 + .5 * pow(1. - clamp(-dot(V, N), 0., 1.), 3.));
+  else if (mode > 6.5) { bool rug = hue > 1.5; vec3 base = rug ? vec3(.24, .012, .02) : hue > .5 ? vec3(.42, .34, .23) : vec3(.035, .027, .03); float open = texture2D(aoMap, vAoMapUv).r, near = smoothstep(19., 5., length((prUv - vec2(23.5, 10.)) * vec2(.85, 1.)));
+    e = base * (day * (.16 + .62 * open) + prNight * (.05 + .75 * near) * vec3(1., .72, .42) + day * near * .10); float t = 4.7 / max(R.y, .08); vec2 g = (prP.xz + R.xz * t) / .7, h = fract(g) - .5; float w = fwidth(g.x) + fwidth(g.y), F = rug ? 0. : .06 + .5 * pow(1. - clamp(-dot(V, N), 0., 1.), 4.);
+    vec2 at = abs(prP.xz + R.xz * t - prP.xz); float under = near * smoothstep(16., 6., length(at) + length(prUv - vec2(23.5, 12.)) * .6); vec3 seen = mix(fxSky(R) * .8, vec3(1., .60, .24) * glow * mix(1. - smoothstep(.26, .36 + w, length(h)), .33, smoothstep(.5, 1.4, w)), under); e += seen * F * (rug ? 0. : 1.); }
+  else if (mode > 5.5) { vec3 T = normalize(cross(vec3(0., 1., 0.), N)), W = vec3(21.6, 3.9, 11.), r = vec3(dot(V, T), V.y, -dot(V, N)), p = vec3(prUv, 0.), t3 = (mix(vec3(0.), W, step(0., r)) - p) / (abs(r) + 1e-5) * sign(r + 1e-9); float t = min(min(t3.x, t3.y), t3.z); vec3 h = p + r * t; float m = .62;
+    if (t == t3.y) { if (r.y > 0.) { vec2 g = h.xz / .9, f = fract(g) - .5; e = vec3(.10, .045, .012) + vec3(1., .66, .30) * 1.5 * (1. - smoothstep(.16, .26, length(f))); } else { vec2 g = abs(fract(h.xz / 1.6) - .5); e = mix(vec3(.20, .012, .02), vec3(.42, .22, .05), smoothstep(.36, .30, g.x + g.y)) * .9; } } else { e = mix(vec3(.30, .14, .03), vec3(.52, .30, .09), step(.5, fract(h.x + h.z))) * (.5 + .22 * h.y); if (t == t3.z) e += vec3(1., .60, .24) * smoothstep(.12, .0, abs(h.y - 3.2)); }
+    for (int i = 0; i < 3; i++) { float z = 2.6 + 2.9 * float(i), tt = z / max(r.z, 1e-4); vec3 k = p + r * tt; float q = k.x / .95 + float(i) * 7.3, c = floor(q), f = fract(q); if (tt > 0. && tt < t && k.y < 1.95 && abs(f - .5) < .43 && mod(c, 6.) > .5) { float n = prH(c + floor(prClock * .8 + prH(c)) * 3.7 + float(i) * 31.), d = max(abs(f - .5) * 2.6, abs(k.y - 1.32) * 2.6); vec3 u = n < .25 ? au : n < .5 ? pink : n < .75 ? vec3(.12, .45, 1.) : vec3(.10, .9, .45);
+      e = d < 1. ? u * (.55 + .7 * step(.35, fract(k.y * 7. + n * 5.))) : k.y > 1.78 ? u * 1.3 : vec3(.055, .03, .035) + vec3(.35, .2, .05) * step(.39, abs(f - .5)); t = tt; } }
+    e *= mix(.75, 1., prNight); e = mix(e, fxSky(R) * .5, .08 + .5 * pow(1. - clamp(-dot(V, N), 0., 1.), 5.)); }
+  else { float t = fract(prUv.y / 34. - prClock * .15 + prX.w / 255.); e = mix(c, pink, .5 + .5 * sin(prClock * .2 + prUv.y * .035)) * glow * (.20 + 1.1 * smoothstep(.55, 1., t)); }
+  totalEmissiveRadiance += e; } else
+`;
+const clock = {value: 0}, still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 function glassMaterial(ao, dark) {
   const m = new THREE.MeshStandardMaterial({color: 0x050607, roughness: .06, metalness: 0, emissive: 0xffffff, envMapIntensity: 0, aoMap: ao}); m.userData.clean = true;
-  m.onBeforeCompile = p => { Object.assign(p.uniforms, {fxSkyTop: {value: FX.skyTop}, fxSkyHorizon: {value: FX.skyHorizon}, fxGround: {value: FX.ground}, prNight: night, prLived: {value: dark ? 0 : 1}});
+  m.onBeforeCompile = p => { Object.assign(p.uniforms, {fxSkyTop: {value: FX.skyTop}, fxSkyHorizon: {value: FX.skyHorizon}, fxGround: {value: FX.ground}, prNight: night, prClock: clock, prLived: {value: dark ? 0 : 1}});
     p.vertexShader = 'attribute vec4 extra; varying vec3 prP, prN; varying vec4 prX; varying vec2 prUv;\n'+p.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nprP = (modelMatrix * vec4(position, 1.)).xyz; prN = mat3(modelMatrix) * normal; prX = extra; prUv = uv;');
-    p.fragmentShader = 'varying vec3 prP, prN; varying vec4 prX; varying vec2 prUv; uniform float prNight, prLived; float prH(float n) { return fract(sin(n * 127.1) * 43758.5453); }\n'+FX_SKY+p.fragmentShader.replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = vec3(0.);').replace('#include <emissivemap_fragment>', GLASS); };
-  m.customProgramCacheKey = () => 'roc-photoreal-glass-4'; return m;
+    p.fragmentShader = 'varying vec3 prP, prN; varying vec4 prX; varying vec2 prUv; uniform float prNight, prLived, prClock; float prH(float n) { return fract(sin(n * 127.1) * 43758.5453); }\n'+FX_SKY+p.fragmentShader.replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = vec3(0.);').replace('#include <emissivemap_fragment>', LIGHTS+GLASS.replace('#include <emissivemap_fragment>', '')); };
+  m.customProgramCacheKey = () => 'roc-photoreal-glass-6'; return m;
 }
 
 // ---- files, unpacked in a worker
@@ -220,7 +247,7 @@ export function photorealActive(ids) {
 
 let last = 0, running = 0;
 export function tickPhotoreal(camera) {
-  const now = performance.now(); if (!index || now-last < 200) return; last = now; const x = camera.position.x, y = -camera.position.z, up = camera.position.y, near = REACH(), jobs = [];
+  const now = performance.now(); if (!still) clock.value = now/1000%4200; if (!index || now-last < 200) return; last = now; const x = camera.position.x, y = -camera.position.z, up = camera.position.y, near = REACH(), jobs = [];
   for (const e of entries) {
     const d = Math.max(0, Math.hypot(e.x-x, e.y-y)-e.r, up-e.meta.base-Math.max(...e.meta.solids.map(s => s.top))); e.d = d; if (e.busy) continue;
     const on = e.root.visible;

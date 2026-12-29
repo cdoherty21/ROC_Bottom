@@ -18,7 +18,9 @@ Done: Sibley, Granite, Harper's Corner, Alliance, National Company, 155 East Mai
 
 Done December 29: Fairport lift bridge and Box Factory by hand; canal at summer level; 3,962 houses OpenStreetMap lacks (`world_fill.py`, Microsoft outlines, ODbL); 2,436 houses and garages whose measured height was a tree over the roof now get a typical height (`roof_heights.py`). Known gaps: sawtooth water edge on the canal (2 m grid), lawns where village sidewalks should reach the shop fronts, a real picture of the Box Factory's Main Street side. Next in Fairport: the row at 9 to 49 North Main (Royal Cafe, Lift Bridge Yarns, Riki's, Shorts), then the canal's stone edges.
 
-Next: The Genesee Crown at Parcel 5 (story), then the rest of State Street (35 State, osm-way-136719302; the corner north of Ellwanger & Barry, osm-way-136719308), the glass Gateway building at 150-168 East Main (becoming apartments), The Metropolitan, Blue Cross Arena, Rundel Library. Still open: speed on the owner's own phone, Mizaj Cafe's real sign, which Sibley bay each bank uses.
+Done December 29: The Genesee Crown at Parcel 5, grand and flashy as the owner asked (exterior only). The game's starting point is on its plaza: keep it open.
+
+Next: Fairport's North Main row, then the rest of State Street (35 State, osm-way-136719302; the corner north of Ellwanger & Barry, osm-way-136719308), the glass Gateway building at 150-168 East Main (becoming apartments), The Metropolitan, Blue Cross Arena, Rundel Library. Still open: speed on the owner's own phone, Mizaj Cafe's real sign, which Sibley bay each bank uses.
 
 The rest of this file is about the older local game.
 

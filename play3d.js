@@ -1386,6 +1386,7 @@ function buildChunk(id, features, d, streets) {
     const groups={};
     for(const item of extras){
       if(['bench','bin','bike_rack','meter'].includes(item.k))continue; // unknown locations are not surveyed fixtures
+      if(photorealCovers(item.x,item.y))continue; // estimated trees and planters never stand in front of a finished building's entrance
       const role=['tree','planter'].includes(item.k)?'curb_'+item.k:item.k;
       (groups[role] ||= []).push(item);
     }
