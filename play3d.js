@@ -2221,6 +2221,9 @@ const failure=new FailureStateManager({
     overlay.begin(kind,theme);
     const velocity={x:me.vx||0,y:me.vz||0,z:-(me.vy||0)};
     keys.clear();tapped.clear();gps.close();cam.aimHeld=false;
+    // A new failure may happen just after an earlier arrival. Retire that
+    // previous notice and its delayed fade before showing the new cinematic.
+    if(!TRAVEL){travelSerial++;travelEl.style.opacity=0;travelEl.style.pointerEvents='none';travelEl.innerHTML='';}
     $('search').hidden=true;$('card').hidden=true;inspector.open=false;
     OW?.beginFailure();
     hero.root.position.set(me.x,me.z,-me.y);hero.root.rotation.set(0,me.heading-Math.PI/2,0);
@@ -2547,14 +2550,14 @@ function respawn(home = true) {
 }
 // Waking up somewhere else (the county jail after an arrest, the nearest hospital after a knockout): fade to
 // black, stream the chunks around the destination, put the player on the nearest street there, fade back in.
-let TRAVEL = null;
+let TRAVEL = null, travelSerial=0;
 const travelEl = Object.assign(document.createElement('div'), {id: 'travel-fade'});
 travelEl.style.cssText = 'position:fixed;inset:0;z-index:20;background:#05080a;color:#e8eef0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font:16px/1.5 system-ui;text-align:center;padding:0 24px;opacity:0;pointer-events:none;transition:opacity .6s';
 document.body.append(travelEl);
 function respawnAt(site, lines = [], done = null) {
   if(regionMap&&!regionMap.contains(site.x,site.y)){site={x:spawnPoint[0],y:spawnPoint[1],name:'Liberty Pole'};lines=['Liberty Pole','Destination outside the story region; returned to the city.'];}
   OW?.cancelInteraction?.();
-  TRAVEL = {x: site.x, y: site.y, name: site.name, lines, done, t: 0};
+  TRAVEL = {x: site.x, y: site.y, name: site.name, lines, done, t: 0,serial:++travelSerial};
   me.ready = false; me.action = null; me.vz = 0; me.speed = 0; keys.clear();
   // Every streamed travel uses the shared seven-second art/tip rotation.
   window.rocLoading?.stop?.(travelEl);
@@ -2580,7 +2583,7 @@ function travelTick(dt) {
   if(failure.active)document.getElementById('roc-failure').style.visibility='';
   T.done?.();
   travelEl.innerHTML = `<b style="font-size:26px">${esc(T.lines[0] || T.name)}</b>` + T.lines.slice(1).map(l => `<span style="max-width:560px">${esc(l)}</span>`).join('');
-  setTimeout(() => { if(!TRAVEL){travelEl.style.opacity = 0; travelEl.style.pointerEvents = 'none';} }, 3200);
+  setTimeout(() => { if(!TRAVEL&&travelSerial===T.serial){travelEl.style.opacity = 0; travelEl.style.pointerEvents = 'none';} }, 3200);
 }
 // ---------------------------------------------------------------------------
 // Planning-area map (GTC reference layout): location label, minimap and full map (M)
