@@ -7,6 +7,8 @@ import {ShaftPass} from '/shafts.js';
 import {mountSibley,mercantileDoor} from './sibley.js';
 import {interiors} from '/interiors.js';
 import {createSubway} from '/subway3d.js';
+import {createFictionalSewers} from '/sewer_scene.js';
+import {UtilityStreetscape} from '/utility3d.js';
 // ROC Bottom 3D street test: streamed county chunks + downtown LiDAR/aerial detail, third-person character.
 // World coordinates are metres east (x) / north (y) of the ROC origin; Three.js uses x east, y up, z south.
 import * as THREE from '/vendor/three.module.min.js';
@@ -211,6 +213,7 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
 const scene = new THREE.Scene();
+const utilityStreetscape=new UtilityStreetscape(scene,{low:LOW});let utilityRevision=-1;
 const viewDistance = QUALITY.radius * 256 + 160;
 const HAZE = new THREE.Color(0xd3dde6);
 scene.fog = new THREE.Fog(HAZE, viewDistance * 0.45, viewDistance);
@@ -1406,8 +1409,8 @@ function buildChunk(id, features, d, streets) {
   }
   if (furniture.length) {
     const built=new Set(['bench','bin','hydrant','manhole','power_pole','bike_rack','drain','utility_box','post_box','stop_sign','meter']);
-    const mapped=furniture.filter(f=>built.has(f.k)).map(f=>({...f,rot:turn(f.k,f)+(f.k==='stop_sign'?Math.PI/2:0)}));
-    addSurveyObjects(group,mapped,(x,y,k)=>meshHeight(x,y)+(['manhole','drain'].includes(k)?.17:.28));
+    const mapped=furniture.filter(f=>built.has(f.k)).map(f=>({...f,rot:(f.k==='power_pole'?(faceStreet(f.x,f.y)??turn(f.k,f)):turn(f.k,f))+(f.k==='stop_sign'?Math.PI/2:0),...(f.k==='power_pole'?{streetNormal:faceStreet(f.x,f.y)}:{})}));
+    addSurveyObjects(group,mapped,(x,y,k)=>k==='power_pole'||k==='manhole'||k==='drain'?groundSurfaceAt(x,y)+(['manhole','drain'].includes(k)?.006:0):meshHeight(x,y)+.28);
   }
   if(seenLamps.length){
     addSurveyObjects(group,seenLamps.map(f=>({...f,rot:turn('lamp',f)})),(x,y)=>meshHeight(x,y)+.28);
@@ -2154,6 +2157,18 @@ let building = 0;
 function syncChunks() {
   if (!stream) return;
   for (const id of [...chunks.keys()]) if (!stream.cache.has(id)) disposeChunk(id);
+  if(utilityRevision!==physicsSceneRevision){
+    utilityRevision=physicsSceneRevision;
+    utilityStreetscape.sync(chunks,(x,y)=>{
+      const kind=groundSurfaceAt(x,y,true);
+      if(!loaded(x,y)||(kind!=='sidewalk'&&kind!=='other'))return false;
+      const s=world.size,cx=Math.floor(x/s),cy=Math.floor(y/s),id=s+':'+cx+':'+cy,local=[x-cx*s,y-cy*s],built=chunks.get(id);
+      const surfaces=built?.surfaceCells?cellItems(built.surfaceCells,...local):stream.cache.get(id)?.streets||[];
+      // The visible carriageway wins even in an overlapping sidewalk polygon.
+      if(surfaces.some(q=>q.kind==='road'&&insideRing(...local,q.rings[0])&&!q.rings.slice(1).some(h=>insideRing(...local,h))))return false;
+      return !colliderHit(x,y,groundAt(x,y)+7,.08);
+    });
+  }
   for (const [id, data] of stream.cache) {
     if (chunks.has(id) || building >= 2) continue;
     const request = {pending: true};
@@ -2380,7 +2395,7 @@ function placeFailureCamera(){
 const gps=new window.GPS(()=>me.ready?me:null,()=>world,()=>{keys.clear();if(document.pointerLockElement)document.exitPointerLock?.();},false,fastTravelWaypoint);
 const subway=createSubway(THREE,renderer,canvas,gps,{
  position:()=>me,
- canEnter:()=>me.ready&&!REVIEW&&!controlsLocked()&&!SHELL?.paused&&!OW?.driving&&!OW?.carAction&&!OW?.story?.phoneOpen&&!OW?.wheelOpen,
+ canEnter:()=>me.ready&&!canvas.dataset.interior&&!REVIEW&&!controlsLocked()&&!SHELL?.paused&&!OW?.driving&&!OW?.carAction&&!OW?.story?.phoneOpen&&!OW?.wheelOpen,
  before:()=>{writeSave();keys.clear();tapped.clear();document.exitPointerLock?.();},
  reset:()=>{keys.clear();tapped.clear();cam.aimHeld=false;},
  canSurface:s=>(!regionMap||regionMap.contains(...s.point))&&!!world?.chunks?.some(c=>c.id===stream?.id(...s.point)),
@@ -2840,9 +2855,11 @@ function reviewFrame(now,dt){
 const sibleyHall = mountSibley(THREE,scene,LOW);
 const rooms = interiors(THREE, scene, renderer, canvas, insideRing,
   (x,y) => !colliderHit(x,y,walkGroundAt(x,y)), walkGroundAt, () => {keys.clear(); tapped.clear(); reviewControls?.clearMotion();}, room=>coatScene(room,LOW,true));
+const sewers=createFictionalSewers(THREE,{R:RAPIER,renderer,canvas,low:LOW,reset:()=>{keys.clear();tapped.clear();reviewControls?.clearMotion();},canEnter:()=>!!(me.ready&&SHELL?.playing&&!subway.active&&!OW?.driving&&!OW?.carAction&&!controlsLocked()&&!gps.opened&&!REVIEW)});
 function loop(now) {
   const realDt=Math.max(0,(now-last)/1000),dt=Math.min(.25,realDt); last=now;
   if (subway.draw(realDt)) { requestAnimationFrame(loop); return; }
+  if (sewers.draw(dt)) { requestAnimationFrame(loop); return; }
   if (rooms.draw(dt)) { reviewControls?.frame(now); requestAnimationFrame(loop); return; }
   if(REVIEW){reviewFrame(now,dt);return;}
   const start = TRAVEL ? [TRAVEL.x, TRAVEL.y] : SAVE ? [SAVE.player.x, SAVE.player.y] : spawnPoint;
@@ -3015,7 +3032,8 @@ async function start() {
     LIFE = new Life({scene, groundAt, player: () => me, low: LOW, anchor: {x: spawnPoint[0], y: spawnPoint[1]}, commotion: []});
   } catch (e) { console.warn('Weather/life unavailable', e); }
   RADIO = new Radio();
-  SHELL = createShell({ready: () => me.ready, respawn, onStart: mode => { OW?.story?.enable(mode==='story'); if (SHELL?.settings.radio && OW?.driving) RADIO.toggle(true); },
+  SHELL = createShell({ready: () => me.ready, respawn,
+    sewer:()=>{if(!sewers.enter())toast('The fictional underground area is available on foot during normal play.');}, onStart: mode => { OW?.story?.enable(mode==='story'); if (SHELL?.settings.radio && OW?.driving) RADIO.toggle(true); },
     onTitle: () => { if(storyPreview){location.replace(normalStoryURL(location.href).href);return;} if (me.ready) writeSave(); OW?.story?.enable(false); },
     onPause: p => { keys.clear(); if (p && RADIO.on) RADIO.ctx?.suspend?.(); else if (RADIO.on) RADIO.ctx?.resume?.(); },
     canPause: () => !controlsLocked()&&!gps.opened&&!OW?.story?.phoneOpen,
@@ -3552,6 +3570,6 @@ function setView(v) {
   if (v?.hero) { [me.x, me.y] = v.hero; me.z = groundAt(me.x, me.y); hero.root.visible = true; } // pictures with the player in them
 }
 let lowCeiling = 9;
-window.roc3d = {physics:()=>physics.stats(),failure:()=>failure.sample(),failureAudio,buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, vehicleGroundAt, characterSolid, vehicleHullHit, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; return {ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
+window.roc3d = {utilityStreetscape:()=>utilityStreetscape.stats(),sewer:()=>sewers,physics:()=>physics.stats(),failure:()=>failure.sample(),failureAudio,buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, vehicleGroundAt, characterSolid, vehicleHullHit, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; return {ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
 start().catch(e => { $('loading').innerHTML = '<h2>3D view failed to start</h2><p>' + String(e.message || e) + '</p>'; console.error(e); });
 
