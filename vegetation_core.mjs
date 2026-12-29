@@ -12,6 +12,24 @@ export function treeLook(x,y,h,r,record) {
   const b=.87+.17*v;
   return {k,angle:u*2*Math.PI,color:tints.map(t=>t*b),width:.91+.18*v,depth:.91+.18*u};
 }
+// Arborary Rochester documents DBH in inches. Only the new validated
+// DataROC overlay has a fifth field; the old fourth is matching distance.
+export function treeDiameter(record){
+ const value=record?.[4];
+ return Number.isFinite(value)&&value>0&&value<=120?value*.0254:null;
+}
+export function treeTrunkRadius(h,record){
+ const d=treeDiameter(record);
+ return d===null?Math.max(.08,Math.min(.40,h*.018)):Math.max(.045,Math.min(.60,d*.5));
+}
+export function trunkScale(h,crownScale,record,normalizedHeight=1){
+ const d=treeDiameter(record);
+ if(d===null)return 1;
+ // Our original trunk loft radius at 1.37 m (DBH), before instance scaling.
+ const t=Math.min(.96,1.37/Math.max(4,h)*normalizedHeight);
+ const original=(.0205*Math.pow(1-t*.97,.85)+.002)*2*crownScale/normalizedHeight;
+ return Math.max(.25,Math.min(2.65,(treeTrunkRadius(h,record)*2)/Math.max(.01,original)));
+}
 export const grassBudget=low=>low?2200:5500;
 export const nearTreeBudget=low=>low?12:36;
 export const natureBudget=low=>low?{broadleaf:105,sedge:55,stone:32}:{broadleaf:230,sedge:110,stone:75};
