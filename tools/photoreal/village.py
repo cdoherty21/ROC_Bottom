@@ -159,3 +159,38 @@ def skirt(s, P, D, ev, zr, roof, trim, over=.35):
         if not D[i]: continue
         j = (i+1) % n; lo = ev-(zr-ev)*over/D[i]; (_, u) = line(i, 0); f = lambda v: float(np.dot(np.array(v)-O[i], u)); l = math.hypot(D[i]+over, zr-lo); up(s, [(*O[i], lo), (*O[j], lo), (*I[j], zr), (*I[i], zr)], roof, uv=[(0, 0), (f(O[j]), 0), (f(I[j]), l), (f(I[i]), l)], dens=.07); r_ = [np.array(v, float) for v in ((*O[i], lo-.03), (*O[j], lo-.03), (*I[j], zr-.03), (*I[i], zr-.03))]; s.quad(r_[::-1], trim, dens=.05); w = edge(s, O[i], O[j]); w.box(0, f(O[j]), lo-.24, lo+.03, -.12, .03, trim, 'ftb', dens=.08); up(s, [(*O[i], lo-.2), (*O[j], lo-.2), (*P[j], lo-.2), (*P[i], lo-.2)], trim, dens=.1); s.quad([(*P[i], lo-.21), (*P[j], lo-.21), (*O[j], lo-.21), (*O[i], lo-.21)], trim, dens=.1)
     return I
+
+
+def gothic(w, a, b, z0, top, ops, mat, dep=.26, trim=None, tb=(), t=.2, bars='pewter', kind=0):
+    """Wall with pointed and round openings, any number above each other. top = height or a function of u (tb = its corners).
+    ops: (shape, centre, half width, low, spring); shapes p = pointed window, o = round (spring = centre height), b = blind pointed recess, d = pointed doorway."""
+    s = w.s; T = top if callable(top) else lambda u: top; pro = []
+    for o in ops:
+        sh, c, r, lo, sp = o[:5]
+        if sh == 'o': A = [math.pi*i/16 for i in range(17)]; pro.append(([c-r*math.cos(x) for x in A], [sp-r*math.sin(x) for x in A], [sp+r*math.sin(x) for x in A]))
+        else: A = [math.radians(60)*i/6 for i in range(7)]; R = [(c-r+2*r*math.cos(x), sp+2*r*math.sin(x)) for x in A]; P = [(2*c-u, z) for u, z in R]+R[-2::-1]; pro.append(([p[0] for p in P], [lo]*len(P), [p[1] for p in P]))
+    U = [a]
+    for u in sorted({b, *[u for u in tb if a < u < b], *[u for p in pro for u in p[0] if a < u < b]}):
+        if u-U[-1] > 1e-4: U.append(u)
+    for u0, u1 in zip(U, U[1:]):
+        m = (u0+u1)/2; H = sorted(((float(np.interp(m, p[0], p[1])), p) for p in pro if p[0][0] < m < p[0][-1]), key=lambda x: x[0]); c0 = c1 = z0
+        for lo0, lo1, hi0, hi1 in [tuple(float(np.interp(u, p[0], p[j])) for j in (1, 2) for u in (u0, u1)) for _, p in H]+[(T(u0), T(u1), 0, 0)]:
+            if max(lo0-c0, lo1-c1) > 1e-3: s.quad([w.pt(u0, c0, 0), w.pt(u1, c1, 0), w.pt(u1, lo1, 0), w.pt(u0, lo0, 0)], mat, uv=[(u0, c0), (u1, c1), (u1, lo1), (u0, lo0)], **Q)
+            c0, c1 = hi0, hi1
+    for o, (X, L, H) in zip(ops, pro):
+        sh, c, r, lo, sp = o[:5]; low, high = min(L), max(H)
+        for i in range(len(X)-1):
+            s.quad([w.pt(X[i], H[i], -dep), w.pt(X[i+1], H[i+1], -dep), w.pt(X[i+1], H[i+1], 0), w.pt(X[i], H[i], 0)], mat, dens=.12)
+            if sh == 'o': s.quad([w.pt(X[i+1], L[i+1], -dep), w.pt(X[i], L[i], -dep), w.pt(X[i], L[i], 0), w.pt(X[i+1], L[i+1], 0)], mat, dens=.12)
+        if sh != 'o': w.side(c-r, lo, sp, -dep, 0, mat, True, **K); w.side(c+r, lo, sp, -dep, 0, mat, False, **K); w.flat(c-r, c+r, lo, -dep, 0, trim or mat, True, dz=.02, **K)
+        if sh == 'b': continue
+        if sh in 'po': sc.glass(w, c-r, c+r, low, high, -dep, kind, (c-1.4, low-1.), None, None)
+        if sh == 'p' and r > .33: w.box(c-.03, c+.03, lo, high, -dep, -dep+.06, bars, 'flr', dens=.15); [w.box(c-r, c+r, z-.02, z+.02, -dep, -dep+.04, bars, 'ftb', dens=.15) for z in np.arange(lo+.8, sp+.2, .8)]
+        if not trim: continue
+        if sh == 'o': sc.ring(w, c, sp, r, r+t*1.4, .1, 0, trim, n=28); continue
+        e = math.acos(r/(2*r+t)); n = 6
+        for g in (-1, 1):
+            I = [w.pt(c-g*r+g*2*r*math.cos(x), sp+2*r*math.sin(x), .08) for x in (math.radians(60)*i/n for i in range(n+1))]; O_ = [w.pt(c-g*r+g*(2*r+t)*math.cos(x), sp+(2*r+t)*math.sin(x), .08) for x in (e*i/n for i in range(n+1))]; back = w.pt(0, 0, 0)-w.pt(0, 0, .08)
+            for i in range(n): q = [I[i], O_[i], O_[i+1], I[i+1]]; s.quad(q if g > 0 else q[::-1], trim, dens=.12); v = [O_[i], O_[i]+back, O_[i+1]+back, O_[i+1]]; s.quad(v if g > 0 else v[::-1], trim, dens=.08); v = [I[i+1], I[i+1]+back, I[i]+back, I[i]]; s.quad(v if g > 0 else v[::-1], trim, dens=.08)
+            l, h = sorted((c+g*r, c+g*(r+t))); w.box(l, h, sp-.28, sp, 0, .08, trim, 'flrb', **K)
+        if sh == 'p': w.box(c-r-.12, c+r+.12, lo-.15, lo, -.02, .1, trim, 'flrtb', **K)

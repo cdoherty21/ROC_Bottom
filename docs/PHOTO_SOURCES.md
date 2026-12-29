@@ -144,6 +144,9 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `landing` | [fairportlanding.com](https://www.fairportlanding.com/) | Fairport Village Landing (looked at only) | Kennelley Park, water wheel and bandstand |
 | `landing` | [loopnet.com](https://www.loopnet.com/Listing/330-Packetts-Lndg-Fairport-NY/34213748/) | LoopNet listing (looked at only) | From the air, roofs along Main Street |
 | `porterhouse` | [loopnet.com](https://www.loopnet.com/Listing/330-Packetts-Lndg-Fairport-NY/34213748/) | LoopNet listing (looked at only) | South front, canal side with the deck, roofs from the air |
+| `firstbaptist` | [commons.wikimedia.org](https://commons.wikimedia.org/wiki/File:First-baptist-church-of-fairport.JPG) | Wikimedia Commons (looked at only) | Whole church from the Four Corners |
+| `firstbaptist` | [jazzerstenhdr.wordpress.com](https://jazzerstenhdr.wordpress.com/2014/03/30/historic-four-corners-at-the-fairport-canal-days/) | Jazzersten (looked at only) | Tower and front close up |
+| `firstbaptist` | [13wham.com](https://13wham.com/news/local/historic-fairport-church-to-include-performing-arts-space) | 13WHAM (looked at only) | Rose window, corner pinnacle, north side and roofs |
 | `gateway` | [wxxinews.org](https://www.wxxinews.org/local-news/2026-06-22/heres-the-latest-on-changes-coming-to-east-main-this-summer) | WXXI News (looked at only) | East half stripped, 2026 |
 | `gateway` | [whec.com](https://www.whec.com/top-news/the-ugly-black-glass-is-gone-rochesters-gateway-building-on-east-main-street-is-being-restored-to-its-original-design-ahead-of-a-41-million-renovation/) | WHEC (looked at only) | Whole front stripped, June 2026 |
 | `gateway` | [swbr.com](https://www.swbr.com/news/gateway-apartments-breaks-ground-as-catalyst-for-east-main-street-revitalization/) | SWBR drawing (looked at only) | Finished design from the south-east |

@@ -1470,6 +1470,26 @@
    "next_step": "Owner review."
   },
   {
+   "id": "first-baptist-church-fairport",
+   "name": "First Baptist Church of Fairport",
+   "district": "fairport",
+   "map_names": [
+    "first baptist church of fairport"
+   ],
+   "published_height_m": 56.1,
+   "owner_reviewed": false,
+   "sources": [
+    "https://en.wikipedia.org/wiki/First_Baptist_Church_of_Fairport",
+    "https://npgallery.nps.gov/AssetDetail/NRIS/06000892",
+    "https://perinton.gov/wp-content/uploads/First-Baptist-Church.pdf",
+    "https://spectrumlocalnews.com/nc/triad/news/2016/07/29/first-baptist-church-fairport-"
+   ],
+   "osm_id": "osm-way-256180874",
+   "model": "photographic model (photoreal/firstbaptist)",
+   "current_status": "Modelled December 29, 2026. In game; awaiting owner review.",
+   "next_step": "Owner review. Photographs of the West Church Street side and the back."
+  },
+  {
    "id": "porterhouse-building",
    "name": "400 Packett's Landing (The Porterhouse)",
    "district": "fairport",

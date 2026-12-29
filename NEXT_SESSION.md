@@ -40,7 +40,11 @@ Done December 29: The Strong National Museum of Play with its garage and garden.
 
 Done December 29, afternoon: Fairport Village Landing (with Kennelley Park's bandstand and water wheel) and the Porterhouse building. Known gaps: decks and porches cannot be climbed; the west block, the south wall and the canal-side wall of Village Landing need photographs.
 
-Next: Fairport village churches (First Baptist first) and the Crescent Road area; the Bausch & Lomb library building downtown. Still open: speed on the owner's own phone, Mizaj Cafe's real sign, which Sibley bay each bank uses.
+Done December 29, evening: First Baptist Church of Fairport. `village.gothic` draws walls with pointed and round windows for the next churches.
+
+Waiting for photographs: First Congregational (26 East Church Street, whole tower and spire), Greystone Church (20 East Church Street, whole front), and the building next to First Baptist (92 South Main Street), which the map shows 16.8 m high though it was a car dealership; do not change it without evidence.
+
+Next: the rest of South Main Street in Fairport and the Crescent Road area; the Bausch & Lomb library building downtown. Still open: speed on the owner's own phone, Mizaj Cafe's real sign, which Sibley bay each bank uses.
 
 The rest of this file is about the older local game.
 
