@@ -114,6 +114,9 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `arena` | [stadiumjourney.com](https://www.stadiumjourney.com/stadiums/blue-cross-arena-at-the-war-memorial-s991) | Stadium Journey (looked at only) | Entrance and canopy close up; lobby lit at night |
 | `arena` | [iloveny.com](https://www.iloveny.com/listing/venuworks-blue-cross-arena/1404/) | I LOVE NY listing (looked at only) | River side with the east tower |
 | `arena` | [deeparrival.com](https://deeparrival.com/destinations/blue-cross-arena-guide/) | See the page (looked at only) | Whole Exchange Boulevard side |
+| `rundel` | [commons.wikimedia.org](https://commons.wikimedia.org/wiki/File:Rundel_Memorial_Library_Rochester_NY.jpg) | Wikimedia Commons (looked at only) | South Avenue front straight on |
+| `rundel` | [commons.wikimedia.org](https://commons.wikimedia.org/wiki/File:Rochester_NY_Rundel_Memorial_Building_2001.jpg) | Wikimedia Commons (looked at only) | River side straight on, 2001 |
+| `rundel` | [commons.wikimedia.org](https://commons.wikimedia.org/wiki/File:Rochester_-_Rundel_Memorial_Library_reverse.jpg) | Wikimedia Commons (looked at only) | River side |
 | `gateway` | [wxxinews.org](https://www.wxxinews.org/local-news/2026-06-22/heres-the-latest-on-changes-coming-to-east-main-this-summer) | WXXI News (looked at only) | East half stripped, 2026 |
 | `gateway` | [whec.com](https://www.whec.com/top-news/the-ugly-black-glass-is-gone-rochesters-gateway-building-on-east-main-street-is-being-restored-to-its-original-design-ahead-of-a-41-million-renovation/) | WHEC (looked at only) | Whole front stripped, June 2026 |
 | `gateway` | [swbr.com](https://www.swbr.com/news/gateway-apartments-breaks-ground-as-catalyst-for-east-main-street-revitalization/) | SWBR drawing (looked at only) | Finished design from the south-east |

@@ -317,17 +317,20 @@
    "id": "public-library",
    "name": "Rochester Public Library (Rundel and Bausch & Lomb buildings)",
    "district": "downtown-core",
-   "osm_id": null,
+   "osm_id": "osm-way-108280712",
    "map_names": [
     "rundel memorial library",
     "rundel memorial building",
     "central library of rochester and monroe county"
    ],
-   "model": "none",
+   "model": "photographic model of Rundel (photoreal/rundel); Bausch & Lomb building still generic",
    "published_height_m": null,
-   "current_status": "Not researched yet.",
-   "sources": [],
-   "next_step": "Research current photos, then model.",
+   "current_status": "Open. Library restoration page planned the stone and window work to finish in October 2026; completion not confirmed.",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Rundel_Memorial_Library",
+    "https://roccitylibrary.org/rundel-restoration/"
+   ],
+   "next_step": "A photograph of the south side; model the Bausch & Lomb building across South Avenue; owner review.",
    "owner_reviewed": false
   },
   {
