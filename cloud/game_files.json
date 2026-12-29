@@ -1,4 +1,5 @@
 {
+  "/action_core.mjs": "action_core.mjs",
   "/camera_rig.js": "camera_rig.js",
   "/car3d.js": "car3d.js",
   "/car_core.mjs": "car_core.mjs",
@@ -22,6 +23,7 @@
   "/game_shell.js": "game_shell.js",
   "/game_theme.css": "game_theme.css",
   "/gameplay.js": "gameplay.js",
+  "/traffic_counts.mjs": "traffic_counts.mjs",
   "/gameplay.json": "shared_world/gameplay_liberty_pole.json",
   "/gps.css": "gps.css",
   "/gps.js": "gps.js",

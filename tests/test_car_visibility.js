@@ -11,18 +11,40 @@ const car={placed:false,x:5,y:5,z:90,health:100};
 const carMesh={visible:false,userData:{name:'Sedan'}};
 const me={x:borrowed.x,y:borrowed.y,z:4};
 const hero={root:{visible:true}},traffic={cars:[borrowed]};
-const ctx=vm.createContext({car,carMesh,me,hero,traffic,driving:false,entering:null,pendingCar:{x:5,y:5},carColor:0,carColors:[0x112233],wreckSaid:false,
-  setCarBody:()=>{},TRAFFIC_MIX:['sedan'],idNum:Number,fleetVariant:()=>0,say:()=>{},vehicleGroundAt:(_x,_y,z)=>z-.6,
+const ctx=vm.createContext({car,carMesh,me,hero,traffic,driving:false,entering:null,boarding:null,pendingCar:{x:5,y:5},carColor:0,carColors:[0x112233],wreckSaid:false,
+  setCarBody:()=>{},carBody:{userData:{setDoor:()=>{}}},carDims:{len:4.6,width:1.8},ow:{},equipMotion:0,hornHeld:false,TRAFFIC_MIX:['sedan'],idNum:Number,fleetVariant:()=>0,say:()=>{},vehicleGroundAt:(_x,_y,z)=>z-.6,
   ignition:0,carAudio:{crank:()=>{},horn:()=>{},stop:()=>{}},ringo:{x:0,y:0},toast:()=>{},cam:{},
-  nav:{nearestWalkable:(x,y)=>({x,y})},walkGroundAt:()=>4,keys:new Set()});
-vm.runInContext(fn('interact','command')+fn('enterCar','exitCar')+fn('exitCar','fire'),ctx);
+  nav:{nearestWalkable:(x,y)=>({x,y})},walkGroundAt:()=>4,keys:new Set(),rideZ:()=>4,loaded:()=>true,colliderHit:()=>false,Water:{waterAt:()=>null},vehiclePoint:(car,s,f)=>({x:car.x-Math.sin(car.heading)*s+Math.cos(car.heading)*f,y:car.y+Math.cos(car.heading)*s+Math.sin(car.heading)*f}),});
+vm.runInContext(fn('interact','command')+fn('enterCar','stopCar')+fn('stopCar','fire'),ctx);
 assert.equal(vm.runInContext('interact()',ctx),true);
 assert.equal(traffic.cars.length,0,'borrowed traffic mesh is removed');
-assert.equal(ctx.driving,true); assert.equal(hero.root.visible,false);
+assert.equal(ctx.driving,false,'a borrowed car first walks to the door');assert.ok(ctx.entering);assert.equal(hero.root.visible,true);
 assert.equal(carMesh.visible,true,'replacement holder is visible before the home car has spawned');
 assert.ok(Math.abs(car.z-borrowed.z)<1e-6,'borrowed vehicle preserves the new road grade, not old vehicle elevation');
 assert.equal(ctx.pendingCar,null,'a remote pending restore must not overwrite the new vehicle');
-vm.runInContext('exitCar()',ctx);
-assert.equal(ctx.driving,false);assert.equal(hero.root.visible,true);
-assert.equal(carMesh.visible,true,'the parked borrowed car stays visible after exit');
-console.log('Car adoption, grade handoff and exit visibility passed');
+(async()=>{
+  Object.assign(ctx,await import('../action_core.mjs'));
+  let door=0; ctx.carBody.userData.setDoor=x=>door=x;
+  // Complete the collision-aware approach, then exercise the actual timed
+  // player transfer (not just the direct emergency/test helper).
+  vm.runInContext('Object.assign(me,entering.stand.p); beginBoarding("enter",entering.stand)',ctx);
+  for(let i=0;i<18;i++)vm.runInContext('advanceBoarding(1/30)',ctx);
+  assert.equal(ctx.driving,false);assert.equal(hero.root.visible,true);
+  assert.ok(door>.8,'the animated door swings before entry');
+  assert.ok(carMesh.visible,'the vehicle remains visible throughout the transfer');
+  for(let i=0;i<33;i++)if(ctx.boarding)vm.runInContext('advanceBoarding(1/30)',ctx);
+  assert.equal(ctx.driving,true);assert.equal(hero.root.visible,false);
+  assert.equal(door,0,'the actual hinge closes');
+  // At speed the driver remains in their seat; stopped, reverse the same
+  // choreography with the car and character both visible.
+  car.speed=8;vm.runInContext('startExit()',ctx);assert.equal(ctx.driving,true);
+  car.speed=0;vm.runInContext('startExit()',ctx);assert.equal(ctx.driving,false);
+  assert.ok(ctx.boarding);
+  for(let i=0;i<24;i++)vm.runInContext('advanceBoarding(1/30)',ctx);
+  assert.ok(door>.8);assert.equal(hero.root.visible,true);assert.equal(carMesh.visible,true);
+  for(let i=0;i<28;i++)if(ctx.boarding)vm.runInContext('advanceBoarding(1/30)',ctx);
+  assert.equal(ctx.boarding,null);assert.equal(door,0);assert.equal(hero.root.visible,true);
+  assert.ok(Math.hypot(me.x-car.x,me.y-car.y)>1);
+  assert.equal(carMesh.visible,true,'the parked borrowed car stays visible after exit');
+  console.log('Car adoption, grade handoff, timed entry, speed-gated exit and visibility passed');
+})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -2199,8 +2199,8 @@ const input = ROCControls ? new ROCControls.Input(window.localStorage) : null;
 
 // Ground surfaces and elevated road/footbridge decks are separate. Default
 // street props and pedestrians stay on the ground unless a height is supplied.
-function groundSurfaceAt(x,y){
-  if(!stream||!world)return groundAt(x,y);
+function groundSurfaceAt(x,y,kindOnly=false){
+  if(!stream||!world)return kindOnly?null:groundAt(x,y);
   const size=world.size,cx=Math.floor(x/size),cy=Math.floor(y/size);
   const terrain=terrains.get(`${size}:${cx}:${cy}`);
   const h=terrain?terrainMeshHeight(terrain,x,y,QUALITY.terrainStep):fallbackGround;
@@ -2215,6 +2215,9 @@ function groundSurfaceAt(x,y){
     if(!holes.some(r=>insideRing(...local,r))) lift=Math.max(lift,surface.kind==='sidewalk'?.28:surface.kind==='road'?.16:.12);
     else if(surface.kind==='sidewalk') hole=true; // a lawn set in paving (drawn at .25; buildings in holes have their own collision)
   }
+  // Pedestrian paths use the actual renderer's walk polygons, not estimated road
+  // widths. No pavement layer yet means unknown, rather than a negative observation.
+  if(kindOnly) return lift>=.28?'sidewalk':lift>0?'vehicle':hole?'other':(stream.cache.get(id)?.streets?.length?'other':null);
   if(hole&&lift===0) lift=.25;
   return h+lift;
 }
@@ -2269,7 +2272,17 @@ function surfaceAt(x, y) {
 }
 function update(dt) {
   if (!me.ready) return;
-  if (OW?.preUpdate(dt)) { tapped.clear(); return; } // driving: the car moved the player
+  if (OW?.preUpdate(dt)) {
+    tapped.clear();
+    // Driving normally hides Connor. During a timed door transfer, however,
+    // gameplay owns the player's position and the existing rig still animates.
+    if(OW.carAction || !OW.driving){
+      hero.root.position.set(me.x,me.z,-me.y);hero.root.rotation.y=me.heading-Math.PI/2;
+      heroAnim.update(dt,{speed:0,heading:me.heading,grounded:true,vz:0,carAction:OW.carAction,look:OW.carAction?.handle});
+      OW.weaponPose?.(dt);
+    }
+    return;
+  }
   const riding=sibleyHall.advance(me,dt);
   const pad = name => input ? input.value('walk', name) : 0, padPressed = name => !!input?.pressed('walk', name);
   const turnX = pad('cameraRight') - pad('cameraLeft'), turnY = pad('cameraDown') - pad('cameraUp');
@@ -2347,7 +2360,7 @@ function update(dt) {
   const moved = Math.hypot(me.x - x0, me.y - y0);
   heroAnim.update(dt, {speed: me.speed, grounded: me.grounded, vz: me.vz, swimming: me.swimming, heading: me.heading,
     blocked: false, aiming: !!OW?.aiming && (OW.pistolStance ?? 'aim') === 'aim', crouch: me.gait === 'crouch' || (me.crouchOn && me.speed < .2), action: me.action?.kind, actionT: me.action ? me.action.t / me.action.dur : 0,
-    turnRate: me.turnRate, look: lookTarget, events});
+    turnRate: me.turnRate, look: lookTarget, events,equipProgress:OW?.equipProgress});
   // Rendered height eases over steps (the physics snaps; the body should not).
   me.drawZ = me.swimming || !me.grounded || me.drawZ == null || Math.abs(me.drawZ - me.z) > .6 ? me.z : me.drawZ + (me.z - me.drawZ) * Math.min(1, dt * 14);
   hero.root.position.set(me.x, me.swimming ? water.level - .25 : me.drawZ, -me.y);
@@ -2372,7 +2385,7 @@ function placeCamera() {
   rig.fovBase=verticalFov(streetMM,camera.aspect);
   const v = rig.update(Math.min(.1, camDt), {x: me.x, y: me.y, z: OW?.driving ? me.z : (me.drawZ ?? me.z), heading: me.heading, speed: me.speed, grounded: me.grounded, driving: !!OW?.driving,
     carSpeed: OW?.car?.speed, carHeading: OW?.car?.heading, seat: OW?.seat, aiming: !!OW?.aiming, zoomAim: !!me.aimZoom && !OW?.driving, shoulder: OW?.shoulder || 0, now: performance.now(),
-    sprint: me.gait === 'sprint' && me.speed > 5, headHeight: me.gait === 'crouch' ? 1.05 : 1.55, eyeHeight: me.gait === 'crouch' ? 1.1 : 1.62,
+    sprint: me.gait === 'sprint' && me.speed > 5, headHeight: OW?.carAction ? 1.55 - .63*OW.carAction.seat - .18*OW.carAction.bend : me.gait === 'crouch' ? 1.05 : 1.55, eyeHeight: OW?.carAction ? 1.62 - .52*OW.carAction.seat - .18*OW.carAction.bend : me.gait === 'crouch' ? 1.1 : 1.62,
     solid: (x, y, z) => colliderHit(x, y, z), ground: (x, y) => groundAt(x, y)});
   camera.position.copy(v.position); camera.lookAt(v.lookAt); SIGHT.value.copy(rig.pivot);
   if (Math.abs(camera.fov - v.fov) > .01) { camera.fov = v.fov; camera.updateProjectionMatrix(); }
@@ -2415,6 +2428,7 @@ function respawn(home = true) {
   }
   const target = !home && SAVE ? [SAVE.player.x, SAVE.player.y] : spawnPoint;
   const s = findSpawn(target); if (!s) return false;
+  if(home)OW?.cancelInteraction?.();
   me.x = s.x; me.y = s.y; me.z = walkGroundAt(s.x, s.y) + 0.5; me.vz = 0; me.ready = true;
   if (!home && SAVE) {
     const {x,y,z,sibleyZ,heading}=SAVE.player;
@@ -2431,6 +2445,7 @@ const travelEl = Object.assign(document.createElement('div'), {id: 'travel-fade'
 travelEl.style.cssText = 'position:fixed;inset:0;z-index:20;background:#05080a;color:#e8eef0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font:16px/1.5 system-ui;text-align:center;padding:0 24px;opacity:0;pointer-events:none;transition:opacity .6s';
 document.body.append(travelEl);
 function respawnAt(site, lines = [], done = null) {
+  OW?.cancelInteraction?.();
   TRAVEL = {x: site.x, y: site.y, name: site.name, lines, done, t: 0};
   me.ready = false; me.action = null; me.vz = 0; me.speed = 0; keys.clear();
   travelEl.innerHTML = `<b style="font-size:26px;letter-spacing:.5px">${esc(site.name)}</b><span style="opacity:.75">${site.address ? esc(site.address) : ''}</span>`;
@@ -2576,7 +2591,7 @@ function loop(now) {
   if(!paused)for (let left = sdt; left > 1e-4; left -= 1 / 30) update(Math.min(left, 1 / 30)); // fixed sub-steps: real-time speed even at low fps
   // Never stay under the street: a spawn height read before the terrain under it had loaded (or any other
   // slip) leaves the player below the walk surface, and nothing below it pushes back up.
-  if (me.ready && !OW?.driving) { const g = walkGroundAt(me.x, me.y, me.z); if (me.z < g - .6) { me.z = g + .05; me.vz = 0; } }
+  if (me.ready && !OW?.driving && !OW?.carAction) { const g = walkGroundAt(me.x, me.y, me.z); if (me.z < g - .6) { me.z = g + .05; me.vz = 0; } }
   if(!paused&&OW&&me.ready) OW.postUpdate(Math.min(sdt, .1));
   input?.end();
   camDt = dt; if (me.ready) placeCamera();
@@ -2695,7 +2710,7 @@ async function start() {
   try {
     const data = gameplayData;
     if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, me, cam, keys, input, colliderHit, walkGroundAt, vehicleGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
-      stream: () => stream, data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, busy: () => inspector.open, anim: () => heroAnim, respawn, respawnAt, knock: (fx, fy, s) => knockDown(me, fx, fy, s),
+      stream: () => stream, sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, busy: () => inspector.open, anim: () => heroAnim, respawn, respawnAt, knock: (fx, fy, s) => knockDown(me, fx, fy, s),
       world: () => ({hour: CLOCK?.hour ?? 19, rain: WEATHER?.kind === 'rain', night: NIGHT.value, density: density(CLOCK?.hour ?? 19)})});
   } catch (e) { console.warn('Open-world layer unavailable', e); }
   try {

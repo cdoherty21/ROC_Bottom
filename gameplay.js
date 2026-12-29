@@ -1,4 +1,5 @@
 import {personaFor, paceFor, PERSONAS} from './world_sim.js';
+import {TRAFFIC_COUNTS} from './traffic_counts.mjs';
 // ROC Bottom gameplay rules for the browser build: Ringo the companion cat, missions, the drivable car,
 // traffic, pedestrians and the weapon wheel. Pure logic: no three.js, no DOM, no network. Positions are game
 // metres (x east, y north). Mission and spot data live in shared_world/gameplay_liberty_pole.json so another
@@ -358,7 +359,7 @@ export function roadGraph(roads) {
     const a = node(r.points[0]), b = node(r.points.at(-1)), pts = r.points;
     const len = pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
     if (len < 4) continue;
-    const base = {road: r.id, name: r.name || '', speed: ROAD_SPEED[r.highway.replace('_link', '')] || 8, half: ROAD_HALF[r.highway] || 4.5, len, oneway: !!r.oneway};
+    const base = {road: r.id, name: r.name || '', highway: r.highway, speed: ROAD_SPEED[r.highway.replace('_link', '')] || 8, half: ROAD_HALF[r.highway] || 4.5, len, oneway: !!r.oneway};
     const e1 = {...base, id: edges.length, from: a, to: b, pts};
     edges.push(e1); a.out.push(e1); b.in.push(e1);
     if (!r.oneway) { const e2 = {...base, id: edges.length, from: b, to: a, pts: pts.slice().reverse()}; edges.push(e2); b.out.push(e2); a.in.push(e2); }
@@ -468,6 +469,40 @@ export function greenLeft(e, t) {
   return ph < SIGNAL.green ? SIGNAL.green - ph : 0;
 }
 
+// Approximate traffic demand by mapped OSM road class; not measured vehicle counts.
+const TRAFFIC_DEMAND = {primary: .76, secondary: .68, tertiary: .53, residential: .25,
+  unclassified: .30, service: .12, living_street: .15, primary_link: .72, secondary_link: .62, tertiary_link: .49};
+export function demandFor(e) {
+  const aadt = Object.hasOwn(TRAFFIC_COUNTS, e.road) ? TRAFFIC_COUNTS[e.road][0] : null;
+  // Historical two-direction AADT informs relative demand only; the game does not
+  // simulate exact hourly counts. Square-root compresses extremes on limited budgets.
+  return aadt ? Math.max(.1, Math.min(1, Math.sqrt(aadt / 22000))) : TRAFFIC_DEMAND[e.highway] ?? .48;
+}
+const SPAWN_CELL = 100, SPAWN_MARGIN = 12, SPAWN_STEP = 20;
+const cellKey = (x, y) => Math.floor(x / SPAWN_CELL) + ':' + Math.floor(y / SPAWN_CELL);
+const laneFor = e => e.oneway ? 0 : LANE;
+// Use graph revision data, not player-centred random road selection on every frame.
+// Index finite legal lane slots by cell; each slot represents an equal-sized stretch
+// of carriageway. Short stretches get proportionately less demand.
+function carSpawnIndex(graph) {
+  const index = new Map();
+  for (const e of graph.edges) {
+    const margin = Math.max(SPAWN_MARGIN, e.half + 5), len = e.len - margin * 2;
+    if (len < 4) continue;
+    const n = Math.ceil(len / SPAWN_STEP), step = len / n;
+    for (let i = 0; i < n; i++) {
+      const s = margin + (i + .5) * step, p = along(e, s, laneFor(e)), key = cellKey(p.x, p.y);
+      if (!index.has(key)) index.set(key, []);
+      index.get(key).push({e, s, p, step, weight: demandFor(e) * step});
+    }
+  }
+  return index;
+}
+function weightedPick(a, total, rand) {
+  let r = rand() * total;
+  for (const s of a) { r -= s.weight; if (r <= 0) return s; }
+  return a.at(-1);
+}
 const BUS_EXTRA = 6; // bus riders may briefly push the crowd this far over maxPeds
 export class Traffic {
   // busHub {x, y}: the bus station. Buses start there, loop through nearby streets, stop every few hundred
@@ -476,13 +511,58 @@ export class Traffic {
     this.busHub = busHub; this.maxBuses = maxBuses; this.boarded = 0; this.alighted = 0;
     this.g = graph; this.maxCars = maxCars; this.maxPeds = maxPeds; this.cars = []; this.peds = []; this.nextId = 1; this.t = 0; this.events = [];
     let s = seed; this.rand = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    // Car arrivals/routes must not change pedestrian personality or conversation streams.
+    let carSeed = (seed * 48271) % 2147483647 || 1;
+    this.carRand = () => ((carSeed = (carSeed * 16807) % 2147483647) / 2147483647);
   }
   get g() { return this._g; }
   set g(graph) { // the road graph grows as chunks stream in: recompute the edges arriving at the bus hub
     this._g = graph; const H = this.busHub;
+    this.carSpawnGrid = carSpawnIndex(graph); this.carLocal = null;
     this.hubEdges = H ? graph.edges.filter(e => e.len > 25 && Math.hypot(e.pts.at(-1)[0] - H.x, e.pts.at(-1)[1] - H.y) < 90) : [];
   }
   get buses() { return this.cars.filter(c => c.bus); }
+  // Recompute only when the player moves into a new 25 m cell or the streamed roads change.
+  localCarDemand(P) {
+    const key = Math.floor(P.x / 25) + ':' + Math.floor(P.y / 25);
+    if (this.carLocal?.key === key) return this.carLocal;
+    const x = (Math.floor(P.x / 25) + .5) * 25, y = (Math.floor(P.y / 25) + .5) * 25;
+    const slots = []; let weight = 0, len = 0;
+    for (let gx = Math.floor((x - 220) / SPAWN_CELL); gx <= Math.floor((x + 220) / SPAWN_CELL); gx++)
+      for (let gy = Math.floor((y - 220) / SPAWN_CELL); gy <= Math.floor((y + 220) / SPAWN_CELL); gy++)
+        for (const slot of this.carSpawnGrid.get(gx + ':' + gy) || []) {
+          const d = Math.hypot(slot.p.x - x, slot.p.y - y);
+          if (d < 220) { slots.push(slot); weight += slot.weight; len += slot.step; }
+        }
+    // Sparse residential lanes support fewer active cars than a network of main streets.
+    // Rendering caps remain unchanged on Low and High.
+    const factor = len ? Math.min(1, (.45 + 1.4 * weight / len) * Math.min(1, .7 + len / 2400)) : 0;
+    return this.carLocal = {key, slots, weight, factor};
+  }
+  carSpawnClear(p, ctx, spacing = 12) {
+    if (!ctx.hidden(p.x, p.y) || (ctx.carSpawnAllowed && !ctx.carSpawnAllowed(p.x, p.y))) return false;
+    return !this.cars.some(c => Math.hypot(c.x - p.x, c.y - p.y) < spacing)
+      && !(ctx.obstacles || []).some(o => Math.hypot(o.x - p.x, o.y - p.y) < 5 + (o.r || 0));
+  }
+  pickCarSpot(P, ctx) {
+    const {slots, weight} = this.localCarDemand(P);
+    for (let k = 0; k < 8 && weight; k++) {
+      const slot = weightedPick(slots, weight, this.carRand), d = Math.hypot(slot.p.x - P.x, slot.p.y - P.y);
+      if (d > 45 && d < 200 && this.carSpawnClear(slot.p, ctx)) return slot;
+    }
+    return null;
+  }
+  // Through routes favour the same street and main roads. Service alleys are
+  // occasional destinations, not the default path. Existing pedestrian routing is separate.
+  nextCarEdge(e) {
+    const routes = e.to.out.filter(n => n.to !== e.from);
+    if (!routes.length) return e.to.out.length === 1 ? e.to.out[0] : null;
+    const a = bearingIn(e), choices = routes.map(n => {
+      const b = along(n, 0).heading, straight = Math.max(0, Math.cos(b - a));
+      return {edge: n, weight: (.3 + demandFor(n)) * (1 + 2.2 * straight + (e.name && e.name === n.name ? 1.8 : 0))};
+    });
+    return weightedPick(choices, choices.reduce((sum, n) => sum + n.weight, 0), this.carRand).edge;
+  }
   // Bus: pick the next edge, turning toward the hub once more than 320 m from it.
   busEdge(e) {
     const out = e.to.out.filter(n => n.to !== e.from || e.to.out.length === 1); if (!out.length) return null;
@@ -490,23 +570,25 @@ export class Traffic {
     if (!far) return out[Math.floor(this.rand() * out.length)];
     return out.reduce((b, n) => Math.hypot(n.to.x - H.x, n.to.y - H.y) < Math.hypot(b.to.x - H.x, b.to.y - H.y) ? n : b);
   }
-  busStop(c) {
+  busStop(c, ctx = {}) {
     c.state = 'stop'; c.dwell = 7; c.toStop = 230 + this.rand() * 140;
     const door = along(c.e, c.s, c.e.half + 1.6); c.door = {x: door.x, y: door.y};
     // Riders step off onto the sidewalk.
     const off = c.atHub ? 2 + Math.floor(this.rand() * 3) : Math.floor(this.rand() * 3);
     for (let i = 0; i < off && this.peds.length < this.maxPeds + BUS_EXTRA; i++) {
-      const sd = c.e.half + 2.2, q = along(c.e, Math.max(0, c.s - i * .8), sd);
-      this.peds.push(this.person({id: 'ped' + this.nextId++, e: c.e, s: Math.max(0, c.s - i * .8), side: sd, state: 'walk', flee: 0, look: Math.floor(this.rand() * 8), ...q, fromBus: c.id}));
+      const s=Math.max(0,c.s-i*1.0),q=this.pedPoint(c.e,s,c.e.half+2.2,ctx);
+      if(!q||this.peds.some(p=>Math.hypot(p.x-q.x,p.y-q.y)<.7))continue;
+      this.peds.push(this.person({id: 'ped' + this.nextId++, e: c.e, s, state: 'walk', flee: 0, look: Math.floor(this.rand() * 128), ...q, fromBus: c.id},ctx));
       this.alighted++;
     }
     // At the hub, a few people are already waiting on the platform.
     if (c.atHub) for (let i = 0, n = 1 + Math.floor(this.rand() * 3); i < n && this.peds.length < this.maxPeds + BUS_EXTRA; i++) {
-      const s = Math.min(c.e.len, c.s + 5 + i * 2.5), q = along(c.e, s, c.e.half + 2.6);
-      this.peds.push(this.person({id: 'ped' + this.nextId++, e: c.e, s, side: c.e.half + 2.2, state: 'board', bus: c.id, flee: 0, look: Math.floor(this.rand() * 8), ...q}));
+      const s=Math.min(c.e.len,c.s+5+i*2.5),q=this.pedPoint(c.e,s,c.e.half+2.2,ctx);
+      if(!q||!this.pedTrace(q,c.door,ctx)||this.peds.some(p=>Math.hypot(p.x-q.x,p.y-q.y)<.7))continue;
+      this.peds.push(this.person({id: 'ped' + this.nextId++, e: c.e, s, state: 'board', bus: c.id, flee: 0, look: Math.floor(this.rand() * 128), ...q},ctx));
     }
     // Waiting pedestrians nearby walk to the door.
-    for (const p of this.peds) if (p.state === 'walk' && !p.fromBus && Math.hypot(p.x - c.door.x, p.y - c.door.y) < 22 && this.rand() < .7) { p.state = 'board'; p.bus = c.id; }
+    for (const p of this.peds) if (p.state === 'walk' && !p.cross && !p.fromBus && Math.hypot(p.x - c.door.x, p.y - c.door.y) < 22 && this.pedTrace(p,c.door,ctx) && this.rand() < .7) { p.state = 'board'; p.bus = c.id; }
   }
   // A random point on a road between minD and maxD from `near`: {e, s} or null.
   pickSpot(near, minD, maxD) {
@@ -517,15 +599,140 @@ export class Traffic {
     }
     return null;
   }
+  // Bounded local activity estimate: road length and real connected junctions
+  // within a walkable neighborhood, plus the mapped transit center. The factor
+  // shapes the existing crowd budget; it is not a measured Rochester headcount.
+  pedActivity(P,ctx) {
+    if(!ctx.sidewalk)return 1; // callers without the mapped surface layer
+    const cached=this.pedActivityCache;
+    if(cached?.graph===this.g&&Math.hypot(P.x-cached.x,P.y-cached.y)<35)return cached.factor;
+    const R=135, seen=new Set();let length=0,majorLength=0,junctions=0;
+    for(const e of this.g.edges){
+      const id=e.road+':'+[e.from.k,e.to.k].sort().join('|');if(seen.has(id))continue;seen.add(id);
+      for(let i=1;i<e.pts.length;i++){
+        const [ax,ay]=e.pts[i-1],[bx,by]=e.pts[i],dx=bx-ax,dy=by-ay,L=Math.hypot(dx,dy);
+        if(L<.01)continue;
+        const px=ax-P.x,py=ay-P.y,b=(px*dx+py*dy)/L,disc=b*b-(px*px+py*py-R*R);
+        if(disc<=0)continue;
+        const root=Math.sqrt(disc),span=Math.max(0,Math.min(L,-b+root)-Math.max(0,-b-root));
+        length+=span;majorLength+=span*(e.speed>=11?1:e.speed>=10?.65:0);
+      }
+    }
+    for(const n of this.g.nodes.values()){
+      if(Math.hypot(n.x-P.x,n.y-P.y)>R)continue;
+      if(new Set([...n.out.map(e=>e.to.k),...n.in.map(e=>e.from.k)]).size>=3)junctions++;
+    }
+    const H=this.busHub,transit=H?Math.max(0,1-Math.hypot(H.x-P.x,H.y-P.y)/260):0;
+    // A dense residential grid is not automatically as busy on foot as the
+    // downtown main-street network. These are conservative activity proxies.
+    const score=Math.max(.35*Math.min(1,length/1000)+.35*Math.min(1,majorLength/400)+.30*Math.min(1,junctions/8),transit>.15?1:0);
+    const factor=.34+.66*score;
+    this.pedActivityCache={graph:this.g,x:P.x,y:P.y,factor};return factor;
+  }
+  pedestrianPersona(ctx={}) {
+    if(!Number.isFinite(ctx.hour))return personaFor(this.rand());
+    const h=((ctx.hour%24)+24)%24,rush=h>=7&&h<10||h>=16&&h<18.7,lunch=h>=11&&h<15;
+    const weights=[['commuter',rush?8:lunch?3:4],['stroller',ctx.rain?1:lunch?5:2],['phone',2],['talker',ctx.rain?1:lunch?4:2],['jogger',h>=6&&h<9?2:1]];
+    let n=this.rand()*weights.reduce((sum,[,w])=>sum+w,0);
+    for(const [k,w] of weights){n-=w;if(n<0)return k;}return 'commuter';
+  }
+  // Pedestrians use either side of a street regardless of motor-vehicle one-way restrictions.
+  // A journey retains its chosen consecutive streets until arrival; these are simulated trips,
+  // not claims about real Rochester commuters or businesses.
+  pedOut(e) {
+    const node = e.to, out = [...node.out];
+    for (const n of node.in || []) if (!out.some(o => o.to === n.from && o.road === n.road)) {
+      out.push({...n, from: node, to: n.from, pts: n.pts.slice().reverse()});
+    }
+    return out.filter(n => n.len > 9);
+  }
+  pedJourney(p) {
+    const route = []; let e = p.e;
+    for (let i = 0, count = 2 + Math.floor(this.rand() * 4); i < count; i++) {
+      const out = this.pedOut(e), forward = out.filter(n => n.to !== e.from && !route.some(q => q.from === n.to));
+      const choices = forward.length ? forward : out; if (!choices.length) break;
+      e = choices[Math.floor(this.rand() * choices.length)]; route.push(e);
+    }
+    p.journey = route; p.destination = route.at(-1)?.to.k || p.e.to.k;
+  }
+  // Choose an offset on a mapped sidewalk rather than assuming a fixed road width.
+  // An unavailable sidewalk layer permits the old roadside estimate; a mapped road
+  // or mapped non-sidewalk surface never counts as a pavement.
+  pedPoint(e, s, side, ctx, both = false) {
+    const sign = Math.sign(side) || 1, w = Math.abs(side) || e.half + 2.2;
+    const offsets = [w, w - .55, w + .55, e.half + 1.1, e.half + 2.9, e.half - .8, e.half - 1.8, e.half + 4.2].filter(v => v > 1);
+    for (const direction of both ? [sign, -sign] : [sign]) for (const off of offsets) {
+      const q = along(e, s, direction * off);
+      if (ctx.blocked?.(q.x, q.y) || ctx.sidewalk?.(q.x,q.y) === false) continue;
+      return {...q, side: direction * off};
+    }
+    return null;
+  }
+  pedTrace(a, b, ctx) {
+    const L = Math.hypot(b.x-a.x,b.y-a.y), n = Math.ceil(L/.55);
+    for(let i=1;i<=n;i++) if(ctx.blocked?.(a.x+(b.x-a.x)*i/n,a.y+(b.y-a.y)*i/n))return false;
+    return true;
+  }
+  // Cross from a real corner to a reachable pavement, using a continuous walking
+  // segment. No one teleports from the end of one street to the next.
+  pedTurn(p, ctx) {
+    if (!p.journey?.length) this.pedJourney(p);
+    const wanted=p.journey?.[0], alternatives=this.pedOut(p.e);
+    const options=wanted?[wanted,...alternatives.filter(e=>e.to!==wanted.to)]:alternatives;
+    for (const e of options) {
+      const s=Math.min(e.len*.45,Math.max(3,Math.abs(p.side)));
+      const points=[this.pedPoint(e,s,p.side,ctx),this.pedPoint(e,s,-p.side,ctx)].filter(Boolean).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y));
+      for(const q of points) {
+        const L=Math.hypot(q.x-p.x,q.y-p.y);
+        if(L>25 || !this.pedTrace(p,q,ctx))continue;
+        // The safe straight-through signal phase protects crossings of the
+        // intersecting street; other turns still give approaching cars priority.
+        const a=along(p.e,p.e.len-.01), b=along(e,.01), turn=Math.abs(Math.atan2(Math.sin(b.heading-a.heading),Math.cos(b.heading-a.heading)));
+        if (turn>1.0 && turn<2.15 && L<6) { /* same corner, no carriageway crossing */ }
+        else if (this.cars.some(c=>c.speed>.5 && Math.hypot(c.x-p.e.to.x,c.y-p.e.to.y)<12)) continue;
+        if(e===wanted) p.journey.shift(); else p.journey=[];
+        p.cross={...q,e,s,tripEnd:!p.journey.length}; p.state='walk'; return true;
+      }
+    }
+    return false;
+  }
+  // Walking motion is rate-limited and clearance-checked on every step, including
+  // after a conversation, a turn, a bus ride or fleeing. The renderer uses the
+  // distance actually travelled, not a constant guessed speed.
+  pedMove(p, q, speed, dt, ctx, sidewalk=false) {
+    const dx=q.x-p.x,dy=q.y-p.y,L=Math.hypot(dx,dy);
+    if(L<.0001)return true;
+    const step=Math.min(L,speed*dt), nx=p.x+dx/L*step,ny=p.y+dy/L*step;
+    if(ctx.blocked?.(nx,ny) || sidewalk && ctx.sidewalk?.(nx,ny)===false) return false;
+    // Yield only when approaching someone; a person already squeezed close can
+    // step apart rather than both getting permanently stuck.
+    if(sidewalk && this.peds.some(o=>o!==p&&Math.hypot(o.x-nx,o.y-ny)<.53&&Math.hypot(o.x-nx,o.y-ny)<Math.hypot(o.x-p.x,o.y-p.y)-.005))return false;
+    p.x=nx;p.y=ny;p.motion=dt>0?step/dt:0;
+    const h=Math.atan2(dy,dx), d=Math.atan2(Math.sin(h-p.heading),Math.cos(h-p.heading));
+    p.heading+=Math.max(-dt*9,Math.min(dt*9,d));
+    return step>=L-.0001;
+  }
+  // Returning from a reaction follows a nearby point on the original sidewalk;
+  // it cannot instantly snap the actor back to the pre-reaction location.
+  pedRejoin(p,ctx) {
+    if(!p.e)return false;
+    const candidates=[];
+    for(let ds of [0,-3,3,-6,6,-10,10,-16,16]) {
+      const s=Math.max(0,Math.min(p.e.len,p.s+ds)),q=this.pedPoint(p.e,s,p.side,ctx);
+      if(q)candidates.push({...q,s,e:p.e});
+    }
+    const q=candidates.sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y)).find(q=>this.pedTrace(p,q,ctx));
+    if(q){p.cross=q;p.state='walk';return true;}return false;
+  }
   // Personality (world_sim.PERSONAS): walking pace and what they do when they pause.
-  person(p) { p.persona = personaFor(this.rand()); p.pace = paceFor(p.persona) * (.9 + this.rand() * .2); p.speed = p.pace; p.act = null; p.actT = 0; p.wary = 0; return p; }
+  person(p,ctx={}) { p.persona = this.pedestrianPersona(ctx); p.pace = paceFor(p.persona) * (.9 + this.rand() * .2); p.speed = p.pace; p.act = null; p.actT = 0; p.wary = 0; p.motion = 0; this.pedJourney(p); return p; }
   // The player talks to a pedestrian: they stop, turn to face the player, and listen for a few seconds.
   talkTo(p, at) { if (!['walk', 'wait'].includes(p.state)) return false; p.act = 'listen'; p.actT = 4; p.heading = Math.atan2(at.y - p.y, at.x - p.x); return true; }
   // A pedestrian hit by a car or knocked over: falls, slides a little, lies there, gets up and runs off.
   knock(p, fromX, fromY, strength = 5) {
     if (p.state === 'down') return false;
     const dx = p.x - fromX, dy = p.y - fromY, L = Math.hypot(dx, dy) || 1, push = Math.min(7, strength * .5);
-    Object.assign(p, {state: 'down', downT: Math.min(9, 3 + strength * .25), getT: 0, vx: dx / L * push, vy: dy / L * push, from: {x: fromX, y: fromY}, heading: Math.atan2(-dy, -dx)});
+    Object.assign(p, {cross: null, act: null, motion: 0, state: 'down', downT: Math.min(9, 3 + strength * .25), getT: 0, vx: dx / L * push, vy: dy / L * push, from: {x: fromX, y: fromY}, heading: Math.atan2(-dy, -dx)});
     this.events.push({type: 'knocked', id: p.id, x: p.x, y: p.y, strength}); return true;
   }
   // A traffic car hit by the player: stops dead, the driver is shaken, then leans on the horn.
@@ -539,26 +746,47 @@ export class Traffic {
     const P = ctx.player; this.t += dt;
     // Spawn out of view, despawn far away: populations stay capped around the player.
     this.cars = this.cars.filter(c => Math.hypot(c.x - P.x, c.y - P.y) < (c.bus ? 420 : 260));
-    if (this.busHub && this.buses.length < this.maxBuses && Math.hypot(P.x - this.busHub.x, P.y - this.busHub.y) < 700 && this.hubEdges.length) {
-      const e = this.hubEdges[Math.floor(this.rand() * this.hubEdges.length)], s = Math.max(0, e.len - 30), p = along(e, s, e.oneway ? 0 : 1.8);
-      if (!this.cars.some(c => Math.hypot(c.x - p.x, c.y - p.y) < 16)) this.cars.push({id: 'bus' + this.nextId++, bus: true, kind: 'bus', e, s, speed: 0, wait: 0, ...p, color: 0, state: 'drive', toStop: 20, riders: 6, dwell: 0});
+    const dens = ctx.density || {cars: 1, peds: 1};
+    const busTarget = dens.cars < .25 ? 0 : dens.cars < .6 ? Math.ceil(this.maxBuses / 2) : this.maxBuses;
+    const excessBus = this.buses.length > busTarget && this.buses.find(c => c.state !== 'stop' && Math.hypot(c.x - P.x, c.y - P.y) > 90 && ctx.hidden(c.x, c.y));
+    if (excessBus) this.cars.splice(this.cars.indexOf(excessBus), 1);
+    if (this.busHub && this.buses.length < busTarget && Math.hypot(P.x - this.busHub.x, P.y - this.busHub.y) < 700 && this.hubEdges.length) {
+      const e = this.hubEdges[Math.floor(this.rand() * this.hubEdges.length)], s = Math.max(0, e.len - 30), p = along(e, s, laneFor(e));
+      if (Math.hypot(p.x - P.x, p.y - P.y) > 20 && this.carSpawnClear(p, ctx, 16)) this.cars.push({id: 'bus' + this.nextId++, bus: true, kind: 'bus', e, s, speed: 0, wait: 0, ...p, color: 0, state: 'drive', toStop: 20, riders: 6, dwell: 0});
     }
     this.peds = this.peds.filter(p => Math.hypot(p.x - P.x, p.y - P.y) < 170 || p.state === 'down');
     if (this.events.length > 50) this.events.splice(0, this.events.length - 50);
-    const dens = ctx.density || {cars: 1, peds: 1}, maxCars = Math.max(1, Math.round(this.maxCars * dens.cars)), maxPeds = Math.max(1, Math.round(this.maxPeds * dens.peds));
-    for (let tries = 0; this.cars.filter(c => !c.bus).length < maxCars && tries < 3; tries++) {
-      const spot = this.pickSpot(P, 45, 200); if (!spot) continue;
-      const {e, s} = spot, p = along(e, s, e.oneway ? 0 : 1.8);
-      if (!ctx.hidden(p.x, p.y) || this.cars.some(c => Math.hypot(c.x - p.x, c.y - p.y) < 12)) continue;
-      this.cars.push({id: 'car' + this.nextId++, e, s, speed: 0, wait: 0, ...p, color: Math.floor(this.rand() * 20)}); // index into car_core.mjs PAINTS
+    const maxCars = Math.max(0, Math.min(this.maxCars, Math.round(this.maxCars * dens.cars * this.localCarDemand(P).factor)));
+    const maxPeds = Math.max(1, Math.round(this.maxPeds * dens.peds * this.pedActivity(P,ctx)));
+    const carCount = this.cars.reduce((n, c) => n + !c.bus, 0);
+    // Population responds to time of day even if the player waits in one place.
+    // Never remove a car the player can see, or remove them all on one frame.
+    if (carCount > maxCars && this.maxCars > 0 && this.t >= (this.nextRetire || 0)) {
+      const retiring = this.cars.find(c => !c.bus && Math.hypot(c.x - P.x, c.y - P.y) > 65 && ctx.hidden(c.x, c.y));
+      if (retiring) { this.cars.splice(this.cars.indexOf(retiring), 1); this.nextRetire = this.t + 1.2; }
+    } else if (carCount < maxCars && this.t >= (this.nextCarSpawn || 0)) {
+      this.nextCarSpawn = this.t + .35;
+      const spot = this.pickCarSpot(P, ctx);
+      if (spot) {
+        const {e, s, p} = spot;
+        this.cars.push({id: 'car' + this.nextId++, e, s, speed: Math.min(5, e.speed * .5),
+          pace: .85 + this.carRand() * .15, wait: 0, ...p, color: Math.floor(this.carRand() * 20)});
+      }
+    }
+    this.pedRetireT=Math.max(0,(this.pedRetireT||0)-dt);
+    if(this.peds.length>maxPeds&&this.pedRetireT===0&&ctx.sidewalk){
+      const p=this.peds.find(p=>p.state==='walk'&&!p.cross&&!p.act&&!p.fromBus&&Math.hypot(p.x-P.x,p.y-P.y)>45&&ctx.hidden(p.x,p.y));
+      if(p){this.peds=this.peds.filter(q=>q!==p);this.pedRetireT=1.5;}
     }
     for (let tries = 0; this.peds.length < maxPeds && tries < 3; tries++) {
       const spot = this.pickSpot(P, 20, 140); if (!spot) continue;
-      const {e, s} = spot, side = e.half + 2.2, p = along(e, s, side);
-      if (!ctx.hidden(p.x, p.y) || (ctx.blocked && ctx.blocked(p.x, p.y))) continue;
-      this.peds.push(this.person({id: 'ped' + this.nextId++, e, s, side, state: 'walk', flee: 0, look: Math.floor(this.rand() * 8), ...p}));
+      const {e, s} = spot;
+      if(e.len<12 || s<Math.min(e.len*.35,e.half+2) || s>e.len-Math.min(e.len*.35,e.half+2))continue;
+      const p=this.pedPoint(e,s,(this.rand()<.5?-1:1)*(e.half+2.2),ctx,true);
+      if(!p||!ctx.hidden(p.x,p.y)||this.peds.some(o=>Math.hypot(o.x-p.x,o.y-p.y)<1.2))continue;
+      this.peds.push(this.person({id: 'ped' + this.nextId++, e, s, state: 'walk', flee: 0, look: Math.floor(this.rand() * 128), ...p},ctx));
     }
-    const obstacles = [...ctx.obstacles, ...this.peds.map(p => ({x: p.x, y: p.y, r: .4})), ...this.cars.map(c => ({x: c.x, y: c.y, r: c.bus ? 3 : 1.6, id: c.id}))];
+    const obstacles = [...ctx.obstacles, ...this.peds.map(p => ({x: p.x, y: p.y, r: .4})), ...this.cars.map(c => ({x: c.x, y: c.y, r: c.bus ? 3 : 1.6, id: c.id, heading: c.heading, vehicle: true, bus: c.bus}))];
     for (const c of this.cars) {
       // Look ahead along the lane: stop for anything in a 2.4 m corridor up to 10 m ahead.
       const ahead = 3 + Math.max(4, c.speed * 1.4), fx = Math.cos(c.heading), fy = Math.sin(c.heading);
@@ -566,7 +794,12 @@ export class Traffic {
       for (const o of obstacles) {
         if (o.id === c.id) continue;
         const dx = o.x - c.x, dy = o.y - c.y, f = dx * fx + dy * fy, side = Math.abs(-dx * fy + dy * fx);
-        if (f > 1 && f < ahead + 2.5 && side < 1.2 + (o.r || 0)) block = Math.min(block, f - (o.r || 0));
+        // Parallel, opposing traffic belongs to the other lane; don't brake
+        // for its body diagonally ahead unless it actually intrudes into our lane.
+        const parallel = o.vehicle && Math.abs(Math.cos(o.heading - c.heading)) > .85;
+        const halfWidth = o.bus ? 1.4 : 1.05;
+        if (f > 1 && f < ahead + 2.5 && side < (parallel ? 1.1 + halfWidth : 1.2 + (o.r || 0)))
+          block = Math.min(block, f - (o.r || 0));
       }
       if (c.bus && c.state === 'stop') { // doors open: wait, then pull away
         c.speed = Math.max(0, c.speed - 9 * dt); c.dwell -= dt;
@@ -578,9 +811,12 @@ export class Traffic {
         c.toStop -= c.speed * dt;
         if (nearHub && !c.servedHub) { c.servedHub = true; c.atHub = true; c.toStop = 0; }
         if (!nearHub) c.servedHub = false;
-        if (c.toStop <= 0 && c.speed < 6 && c.s > 12 && c.s < c.e.len - 15) { this.busStop(c); continue; }
+        if (c.toStop <= 0 && c.speed < 6 && c.s > 12 && c.s < c.e.len - 15) { this.busStop(c, ctx); continue; }
       }
-      let want = block < Infinity ? Math.max(0, (block - (c.bus ? 7 : 4)) * 1.2) : c.bus ? Math.min(c.e.speed, c.toStop < 25 ? 4 : 11) : c.e.speed;
+      const cruise = c.e.speed * (c.pace || 1) * (ctx.rain ? .86 : 1);
+      const clearance = (c.bus ? 7 : 4) + c.speed * (ctx.rain ? .75 : .45);
+      let want = c.bus ? Math.min(cruise, c.toStop < 25 ? 4 : 11) : cruise;
+      if (block < Infinity) want = Math.min(want, Math.max(0, (block - clearance) * 1.2));
       // Junction ahead: stop at the line for red (and for yellow when there is room to stop), and come to a
       // full stop at stop signs, then go when the junction is clear (first come, first served).
       const ctl = junction(c.e.to), line = c.e.len - c.s - (c.e.to.out.reduce((m, o) => Math.max(m, o.half), 0) + 1.5) - (c.bus ? 5 : 2.2);
@@ -608,14 +844,15 @@ export class Traffic {
       c.speed += Math.max(-9 * dt, Math.min(3 * dt, Math.min(want, c.e.speed) - c.speed));
       c.wait = c.speed < .2 && !c.held ? c.wait + dt : 0;
       c.s += c.speed * dt;
-      if (c.s >= c.e.len) { const n = c.bus ? this.busEdge(c.e) : this.nextEdge(c.e); if (!n) { c.gone = true; continue; } c.s -= c.e.len; c.e = n; c.stopDone = false; c.stopWait = 0; }
-      const lane = c.e.oneway ? 0 : LANE;
+      if (c.s >= c.e.len) { const n = c.bus ? this.busEdge(c.e) : this.nextCarEdge(c.e); if (!n) { c.gone = true; continue; } c.s -= c.e.len; c.e = n; c.stopDone = false; c.stopWait = 0; }
+      const lane = laneFor(c.e);
       Object.assign(c, along(c.e, c.s, lane + (c.pull || 0) * Math.max(0, c.e.half - 1.1 - lane)));
       // No pile-ups: a car stuck for a long time quietly leaves when nobody is looking.
       if (c.wait > (c.bus ? 30 : 9) && ctx.hidden(c.x, c.y)) c.gone = true;
     }
     this.cars = this.cars.filter(c => !c.gone);
     for (const p of this.peds) {
+      p.motion=0;
       if (p.state === 'down') { // on the ground: slide to a halt, lie there, get up
         const k = Math.exp(-5 * dt), nx = p.x + p.vx * dt, ny = p.y + p.vy * dt; p.vx *= k; p.vy *= k;
         if (!ctx.blocked || !ctx.blocked(nx, ny)) { p.x = nx; p.y = ny; }
@@ -624,52 +861,88 @@ export class Traffic {
       }
       if (p.state === 'getup') { if ((p.getT -= dt) <= 0) { p.state = 'flee'; p.flee = 4; } continue; }
       if (p.wary > 0) p.wary -= dt;
+      p.socialCooldown=Math.max(0,(p.socialCooldown||0)-dt);
       let near = ctx.commotion?.find(m => Math.hypot(m.x - p.x, m.y - p.y) < (m.r || 16));
       if (!near && p.wary > 0 && Math.hypot(P.x - p.x, P.y - p.y) < 7) near = {x: P.x, y: P.y}; // remembers the player: keeps a distance
-      if (near && p.state !== 'flee') { p.state = 'flee'; p.flee = 3.5; p.from = near; p.act = null; }
+      if (near && p.state !== 'flee') { p.state = 'flee'; p.flee = 3.5; p.from = near; p.act = null; p.cross = null; }
       if (p.state === 'flee') {
         p.flee -= dt;
         const dx = p.x - p.from.x, dy = p.y - p.from.y, L = Math.hypot(dx, dy) || 1, nx = p.x + dx / L * 3.6 * dt, ny = p.y + dy / L * 3.6 * dt;
-        if (!ctx.blocked || !ctx.blocked(nx, ny)) { p.x = nx; p.y = ny; }
+        if (!ctx.blocked || !ctx.blocked(nx, ny)) { p.x = nx; p.y = ny; p.motion = 3.6; }
         p.heading = Math.atan2(dy, dx);
-        if (p.flee <= 0) { p.state = 'walk'; p.s = Math.max(0, Math.min(p.e.len, p.s)); Object.assign(p, along(p.e, p.s, p.side)); }
+        if (p.flee <= 0) { p.state = 'walk'; if(!this.pedRejoin(p,ctx)) {p.state='recover';p.retry=1;} }
         continue;
       }
       if (p.state === 'board') { // walking to an open bus door
         const b = this.cars.find(c => c.id === p.bus);
-        if (!b || b.state !== 'stop') { p.state = 'walk'; p.bus = null; Object.assign(p, along(p.e, p.s, p.side)); continue; }
+        if (!b || b.state !== 'stop') { p.state = 'walk'; p.bus = null; if(!this.pedRejoin(p,ctx)){p.state='recover';p.retry=1;} continue; }
         const dx = b.door.x - p.x, dy = b.door.y - p.y, L = Math.hypot(dx, dy);
         if (L < .8) { p.gone = true; b.riders++; this.boarded++; continue; }
-        p.heading = Math.atan2(dy, dx); p.x += dx / L * Math.min(L, 1.7 * dt); p.y += dy / L * Math.min(L, 1.7 * dt);
+        this.pedMove(p,b.door,1.7,dt,ctx);
         continue;
       }
       if (p.state === 'wait') { // at the kerb: with signals, cross on the walk phase; otherwise when no car is close
         const node = p.e.to, ctl = junction(node);
         const walk = ctl?.kind === 'signal' ? greenLeft(p.e, this.t) > PED_CLEAR : !this.cars.some(c => Math.hypot(c.x - node.x, c.y - node.y) < 16 && c.speed > .5);
-        if (walk) { p.state = 'walk'; const n = this.nextEdge(p.e); if (n) { p.e = n; p.s = 0; } else p.s = 0; }
+        if (walk && (p.turnRetry||0)<=0) { if(!this.pedTurn(p,ctx))p.turnRetry=.8; } else p.turnRetry=Math.max(0,(p.turnRetry||0)-dt);
+        continue;
+      }
+      if(p.state==='recover') {
+        if((p.retry-=dt)<=0){p.retry=1;if(!this.pedRejoin(p,ctx)&&ctx.hidden(p.x,p.y))p.gone=true;}
+        continue;
+      }
+      if(p.cross){
+        const q=p.cross, pace=Math.max(1.1,p.pace||1.3);
+        if(this.pedMove(p,q,pace,dt,ctx,!!q.detour)){
+          p.e=q.e;p.s=q.s;p.side=q.side;p.cross=null;p.stuck=0;
+          if(q.tripEnd){p.act=p.persona==='phone'?'phone':'look';p.actT=2+this.rand()*4;}
+        }else if(!p.motion){
+          p.stuck=(p.stuck||0)+dt;
+          if(p.stuck>3){p.cross=null;p.state='recover';p.retry=.5;}
+        }
         continue;
       }
       // Pauses by personality: a phone call, a look in a shop window, a chat with someone passing.
       p.speed = (p.pace || 1.3) * (ctx.rain ? (p.persona === 'stroller' ? 1.45 : 1.2) : 1);
       if (p.act) {
-        if ((p.actT -= dt) <= 0) { if (p.act === 'talk' && p.with) { const o = this.peds.find(q => q.id === p.with); if (o?.act === 'talk') o.actT = Math.min(o.actT, .5); } p.act = null; p.with = null; Object.assign(p, along(p.e, p.s, p.side)); }
+        if ((p.actT -= dt) <= 0) { if (p.act === 'talk' && p.with) { const o = this.peds.find(q => q.id === p.with); if (o?.act === 'talk') o.actT = Math.min(o.actT, .5); p.socialCooldown=20; } p.act = null; p.with = null; }
         else if (p.act === 'talk') { const o = this.peds.find(q => q.id === p.with); if (!o || o.act !== 'talk') p.actT = 0; else p.heading = Math.atan2(o.y - p.y, o.x - p.x); }
         continue;
       }
       if (!ctx.rain && p.s > 4 && p.s < p.e.len - 10) for (const [act, perMin] of PERSONAS[p.persona]?.idle || []) {
-        if (this.rand() > perMin / 60 * dt * 6) continue;
         if (act === 'talk') {
-          const o = this.peds.find(q => q !== p && q.state === 'walk' && !q.act && Math.hypot(q.x - p.x, q.y - p.y) < 5);
-          if (!o) continue;
+          if(p.socialCooldown>0)continue;
+          // Social people pause when they actually encounter someone within
+          // speaking distance, not randomly shout across the carriageway.
+          const o=this.peds.find(q=>q!==p&&q.state==='walk'&&!q.act&&!q.cross&&!(q.socialCooldown>0)&&
+            Math.hypot(q.x-p.x,q.y-p.y)<3.5&&ctx.sidewalk?.((q.x+p.x)/2,(q.y+p.y)/2)!==false&&this.pedTrace(p,q,ctx));
+          if(!o||this.rand()>1-Math.exp(-perMin*1.2*dt))continue;
           const T = 6 + this.rand() * 6; p.act = o.act = 'talk'; p.actT = o.actT = T; p.with = o.id; o.with = p.id;
           p.heading = Math.atan2(o.y - p.y, o.x - p.x); o.heading = Math.atan2(p.y - o.y, p.x - o.x);
-        } else { p.act = act; p.actT = act === 'phone' ? 5 + this.rand() * 8 : 3 + this.rand() * 3; if (act === 'look') p.heading -= Math.PI / 2; } // shop windows are on the right
+        } else {
+          if(this.rand()>perMin/60*dt*6)continue;
+          p.act=act;p.actT=act==='phone'?5+this.rand()*8:3+this.rand()*3;if(act==='look')p.heading-=Math.sign(p.side)*Math.PI/2;
+        }
         break;
       }
       if (p.act) continue;
-      p.s += p.speed * dt;
-      if (p.s >= p.e.len - p.side) { p.state = 'wait'; continue; }
-      Object.assign(p, along(p.e, p.s, p.side));
+      const stop=Math.max(0,p.e.len-Math.min(p.e.len*.42,Math.abs(p.side)));
+      const next=Math.min(stop,p.s+p.speed*dt);
+      if(p.s>=stop){p.state='wait';continue;}
+      const q=this.pedPoint(p.e,next,p.side,ctx);
+      if(q&&this.pedMove(p,q,p.speed,dt,ctx,true)){p.s=next;p.side=q.side;p.stuck=0;}
+      else if(!p.motion){
+        p.stuck=(p.stuck||0)+dt;
+        // If a fixture or another walker obstructs the lane, try the inner or
+        // outer part of the same pavement; never walk through the obstruction.
+        if(p.stuck>.6)for(const side of [p.side-Math.sign(p.side)*.65,p.side+Math.sign(p.side)*.65]){
+          const alt=this.pedPoint(p.e,next,side,ctx);
+          if(alt&&Math.abs(alt.side-p.side)>.25&&this.pedTrace(p,alt,ctx)){
+            p.cross={...alt,e:p.e,s:next,detour:true};p.stuck=0;break;
+          }
+        }
+        if(p.stuck>5){p.state='recover';p.retry=.5;if(ctx.hidden(p.x,p.y))p.gone=true;}
+      }
     }
     this.peds = this.peds.filter(p => !p.gone);
   }
