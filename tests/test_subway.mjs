@@ -33,6 +33,6 @@ test('invalid stations and time input rejected',()=>{
 test('published browser integration and validated surface landing',()=>{
  const manifest=JSON.parse(fs.readFileSync(new URL('../cloud/game_files.json',import.meta.url)));
  assert.equal(manifest['/subway3d.js'],'subway3d.js');assert.equal(manifest['/subway_core.mjs'],'subway_core.mjs');
- const entry=fs.readFileSync(new URL('../play3d.js',import.meta.url),'utf8');assert.match(entry,/if \(subway\.draw\(dt\)\).*return/);
+ const entry=fs.readFileSync(new URL('../play3d.js',import.meta.url),'utf8');assert.match(entry,/if \(subway\.draw\(realDt\)\).*return/);
  assert.match(entry,/surface:s=>fastTravelWaypoint/);assert.match(entry,/canSurface:s=>.*regionMap.*world\?\.chunks/);
 });

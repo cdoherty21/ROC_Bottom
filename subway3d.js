@@ -3,7 +3,7 @@ import {STATIONS,closestStop,SubwayTrip,smooth,legDuration} from './subway_core.
 // Isolated fictional restored transit. No city collision/geometry mutation;
 // return to surface is routed through the existing validated fast travel path.
 export function createSubway(T,renderer,canvas,gps,api){
- let lastSign=-1,trip=null,room=null,camera=null,train=null,platform=null,tunnel=null,doors=[],stationSigns=[],chosen=0,held=new Set(),yaw=0,look=0,px=4.2,pz=5,drag=null;
+ let lastSign=-1,trip=null,room=null,camera=null,train=null,platform=null,tunnel=null,doors=[],stationSigns=[],sceneTextures=[],chosen=0,held=new Set(),yaw=0,look=0,px=4.2,pz=5,drag=null;
  const root=document.createElement('section');root.id='roc-subway';root.hidden=true;root.setAttribute('aria-label','Restored Rochester Subway');
  root.innerHTML='<aside><header><small>ROC BOTTOM · HERITAGE TRANSIT</small><h2 id="subway-station"></h2><p id="subway-status" role="status" aria-live="polite"></p></header><div class="subway-route" aria-label="Historical route"></div><label for="subway-destination">Travel to</label><select id="subway-destination"></select><div class="subway-actions"><button id="subway-board">Board train</button><button id="subway-alight">Get off train</button><button id="subway-exit">Exit to street</button><button id="subway-return">Return to entry</button></div><small>WASD / arrows · look with drag. Fictional restored service; historic stop names, not present-day access points.</small></aside><div class="subway-walk" role="group" aria-label="Platform movement"><button data-key="a" aria-label="Walk left">←</button><button data-key="w" aria-label="Walk forward">↑</button><button data-key="s" aria-label="Walk backward">↓</button><button data-key="d" aria-label="Walk right">→</button></div><div id="subway-tag">ROCHESTER SUBWAY <span>HERITAGE LINE</span></div>';
  const css=document.createElement('style');css.textContent=`
@@ -23,11 +23,11 @@ export function createSubway(T,renderer,canvas,gps,api){
  const button=document.createElement('button');button.id='gps-subway';button.textContent='Heritage Subway';button.title='Enter an imagined restored historical subway';gps.box.querySelector('header').insertBefore(button,gps.box.querySelector('#gps-close'));button.onclick=()=>{if(!api.canEnter()){gps.status.textContent='Leave your vehicle and finish the current interaction before boarding.';return;}const p=api.position();enter(closestStop(p.x,p.y));};
  // Only broad, fictional game service zones appear as markers, never old entrances.
  gps.subwayOverlay=(ctx,project,scale)=>{if(scale<.016)return;ctx.save();ctx.fillStyle='#edc47d';ctx.strokeStyle='#203536';ctx.font='11px system-ui';ctx.lineWidth=2;STATIONS.forEach(s=>{const [x,y]=project(s.point);ctx.beginPath();ctx.arc(x,y,5,0,Math.PI*2);ctx.fill();ctx.stroke();if(scale>.065){ctx.strokeText(s.name,x+8,y+4);ctx.fillText(s.name,x+8,y+4);}});ctx.restore();};
- function resetMotion(){held.clear();yaw=.75;look=0;px=4.2;pz=5;drag=null;api.reset();}
+ function resetMotion(){held.clear();yaw=.48;look=-.05;px=5.3;pz=12;drag=null;api.reset();}
  function enter(index){gps.close();api.before();trip=new SubwayTrip(index);chosen=index===STATIONS.length-1?index-1:index+1;build();resetMotion();root.hidden=false;document.body.dataset.subway='1';$('destination').value=chosen;refresh();$('destination').focus();}
  function exit(returnEntry=false){if(!trip||trip.seated)return;if(!returnEntry&&!api.canSurface(STATIONS[trip.station]))return;
  const s=STATIONS[trip.station];if(!returnEntry&&!api.surface(s))return;trip=null;root.hidden=true;delete document.body.dataset.subway;document.activeElement?.blur();resetMotion();dispose();}
- $('board').onclick=()=>{if(trip.board(chosen)){yaw=-Math.PI/2;look=0;px=0;pz=2;document.activeElement?.blur();refresh();}};
+ $('board').onclick=()=>{if(trip.board(chosen)){yaw=-.9;look=-.05;px=.1;pz=2;document.activeElement?.blur();refresh();}};
  $('alight').onclick=()=>{if(trip.alight()){document.activeElement?.blur(); resetMotion();refresh();}};
  $('exit').onclick=()=>exit(false);$('return').onclick=()=>exit(true);
  for(const type of ['keydown','keyup','mousedown','mouseup','mousemove','wheel','click','pointerdown','pointermove','pointerup','contextmenu']){
@@ -57,10 +57,21 @@ export function createSubway(T,renderer,canvas,gps,api){
  }
  function build(){
  room=new T.Scene();room.background=new T.Color(0x172126);room.fog=new T.Fog(0x172126,22,76);camera=new T.PerspectiveCamera(69,1,.05,110);
- room.add(new T.HemisphereLight(0xe7ddbd,0x383b39,1.65),new T.AmbientLight(0xabb5ab,.35));
+ room.add(new T.HemisphereLight(0xf7ecd2,0x827d71,2.35),new T.AmbientLight(0xd6dfd2,1.2));
+ const key=new T.DirectionalLight(0xffe7c4,2.0);key.position.set(6,6,8);room.add(key);
+ const fill=new T.DirectionalLight(0xb4d5db,1.1);fill.position.set(-3,2,-7);room.add(fill);
  const make=(color,roughness=.82,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness});
- const stone=make(0x78766b),concrete=make(0x383b3b),tile=make(0xa6a294,.73),trim=make(0x245052,.4,.25),steel=make(0x777c77,.36,.8),iron=make(0x343e40,.42,.65),wood=make(0x634834),yellow=make(0xc2a353),body=make(0x2b5554,.35,.45),cream=make(0xd4c7a2,.42,.15),seat=make(0x405b52,.77),black=make(0x10191d),light=new T.MeshBasicMaterial({color:0xffe3ac});
- const glass=make(0x4b7575,.15,.48);glass.transparent=true;glass.opacity=.19;glass.depthWrite=false;
+ const stone=make(0x78766b),concrete=make(0x383b3b),tile=make(0xa6a294,.73),trim=make(0x245052,.4,.25),steel=make(0x777c77,.44,.28),iron=make(0x445052,.48,.18),wood=make(0x634834),yellow=make(0xc2a353),body=make(0x44756d,.38,.2),cream=make(0xd4c7a2,.42,.15),seat=make(0x405b52,.77),black=make(0x10191d),light=new T.MeshBasicMaterial({color:0xffe3ac});
+ const glass=make(0x8ab0ab,.15,.08);glass.transparent=true;glass.opacity=.19;glass.depthWrite=false;
+ // Tiny, deterministic local surface textures. The restored station is
+ // fictional, so its patina is intentionally art directed, not measured.
+ function textured(mat,base,kind){const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');
+  g.fillStyle=base;g.fillRect(0,0,128,128);let seed=145827;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
+  for(let i=0;i<1700;i++){const x=rand()*128,y=rand()*128,b=rand();g.fillStyle=b>.5?'#ffffff13':'#00000015';g.fillRect(x,y,kind==='wood'?2+rand()*15:1+rand()*2,1);}
+  if(kind==='tile'){g.strokeStyle='#4a48444a';g.lineWidth=2;for(let i=0;i<=128;i+=32){g.beginPath();g.moveTo(i,0);g.lineTo(i,128);g.stroke();g.beginPath();g.moveTo(0,i);g.lineTo(128,i);g.stroke();}}
+  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=2;sceneTextures.push(t);mat.color.set(0xffffff);mat.map=t;
+ }
+ textured(stone,'#8d8b79','stone');textured(tile,'#d2c7af','tile');textured(wood,'#79593a','wood');textured(concrete,'#535651','stone');
  const box=new T.BoxGeometry(1,1,1),cyl=new T.CylinderGeometry(1,1,1,12),group=p=>{const o=new T.Group();p.add(o);return o;};
  function solid(p,m,x,y,z,w,h,d,geo=box){const mesh=new T.Mesh(geo,m);mesh.position.set(x,y,z);mesh.scale.set(w,h,d);p.add(mesh);return mesh;}
  tunnel=group(room);platform=group(room);train=group(room);
@@ -80,10 +91,12 @@ export function createSubway(T,renderer,canvas,gps,api){
   solid(platform,wood,6.7,1.62,z+2.1,.47,.14,1.85);solid(platform,wood,7.02,1.97,z+2.1,.12,.65,1.85);for(const zz of [-.65,.65])solid(platform,iron,6.7,1.4,z+2.1+zz,.11,.42,.14);
  }
  for(const z of [-14,0,14]){const c=document.createElement('canvas');c.width=768;c.height=120;const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;stationSigns.push(tex);const m=new T.Mesh(new T.PlaneGeometry(4,.64),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}));m.rotation.y=-Math.PI/2;m.position.set(7.44,3.22,z);platform.add(m);}
+ {const sign=new T.Mesh(new T.PlaneGeometry(3.9,.64),new T.MeshBasicMaterial({map:stationSigns[1],side:T.DoubleSide}));sign.position.set(4.6,4.14,-1);platform.add(sign);solid(platform,iron,4.6,4.65,-1,.06,.44,.06);}
  // Original two-ended railcar, built from a chassis, windows, vestibules,
  // separated sliding leaves, captive rails and recognizable period details.
  solid(train,iron,0,.56,0,2.78,.48,17.6);solid(train,wood,0,1.09,0,2.89,.24,17.7);solid(train,cream,0,3.55,0,3,.35,17.8);
  solid(train,body,0,3.72,0,2.75,.26,17.45);solid(train,cream,0,1.48,0,2.72,.12,17.6);
+ for(const x of [-1.46,1.46]){solid(train,cream,x,1.31,0,.045,.10,17.65);solid(train,steel,x,3.43,0,.06,.08,17.65);for(let i=0;i<16;i++)solid(train,cream,x,1.48,i-7.5,.045,.035,.035);}
  for(const x of [-1.45,1.45]){
   for(const z of [-7.9,-4.55,-1.22,2.12,5.45,8.1])solid(train,cream,x,2.39,z,.14,1.98,.18);
   for(const z of [-6.25,-2.9,.45,3.79,7.05]){
@@ -99,8 +112,8 @@ export function createSubway(T,renderer,canvas,gps,api){
  for(const z of [-8.85,8.85]){solid(train,body,0,2.14,z,2.86,2.6,.18);solid(train,glass,0,2.79,z*1.014,2.14,1,.06);solid(train,light,0,1.99,z*1.018,.3,.25,.08);solid(train,iron,0,.68,z*1.036,.42,.32,.5);}
  for(const z of [-7,-3,1,5]){solid(train,light,0,3.34,z,.8,.055,1.05);solid(train,steel,-.5,2.25,z,.045,1.95,.045);}
  }
- function dispose(){if(room){const g=new Set(),m=new Set(),textures=new Set(stationSigns);room.traverse(o=>{if(o.geometry)g.add(o.geometry);if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(x=>m.add(x));});g.forEach(x=>x.dispose());m.forEach(x=>x.dispose());textures.forEach(x=>x.dispose());}room=camera=train=platform=tunnel=null;doors=[];stationSigns=[];}
- function draw(dt){if(!trip)return false;const old=trip.phase+trip.station;trip.tick(Math.min(dt,.25));if(old!==trip.phase+trip.station)refresh();
+ function dispose(){if(room){const g=new Set(),m=new Set(),textures=new Set([...stationSigns,...sceneTextures]);room.traverse(o=>{if(o.geometry)g.add(o.geometry);if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(x=>m.add(x));});g.forEach(x=>x.dispose());m.forEach(x=>x.dispose());textures.forEach(x=>x.dispose());}room=camera=train=platform=tunnel=null;doors=[];stationSigns=[];sceneTextures=[];}
+ function draw(dt){if(!trip)return false;const old=trip.phase+trip.station;trip.tick(Math.min(dt,1));dt=Math.min(dt,.12);if(old!==trip.phase+trip.station)refresh();
  const p=trip.progress,move=trip.phase==='moving';let shift=0;
  if(move&&p>.75&&lastSign!==trip.next){lastSign=trip.next;updateSigns(STATIONS[trip.next]);}else if(!move)lastSign=trip.station;
  if(move){const metres=legDuration(trip.station,trip.next)*9;shift=-trip.direction*metres*smooth(p);}
