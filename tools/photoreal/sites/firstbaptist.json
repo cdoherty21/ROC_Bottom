@@ -50,7 +50,7 @@
  ],
  "evidence": "Three photographs, OSM outline, published height.",
  "views": {
-  "baptist-corner": {
+  "firstbaptist-corner": {
    "note": "From the Four Corners",
    "x": 12353,
    "y": -6421,
@@ -68,7 +68,7 @@
    ],
    "quality": "low"
   },
-  "baptist-front": {
+  "firstbaptist-front": {
    "note": "South Main Street front",
    "x": 12357,
    "y": -6394,
@@ -86,7 +86,7 @@
    ],
    "quality": "low"
   },
-  "baptist-north": {
+  "firstbaptist-north": {
    "note": "North side",
    "x": 12347,
    "y": -6374,
@@ -104,7 +104,7 @@
    ],
    "quality": "low"
   },
-  "baptist-village": {
+  "firstbaptist-village": {
    "note": "Over the village",
    "x": 12420,
    "y": -6350,
