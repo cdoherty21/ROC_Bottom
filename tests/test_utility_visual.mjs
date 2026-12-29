@@ -41,3 +41,22 @@ for(const m of motifs){
 assert.equal(decorativeFacadeCable({...frontage,garage:true,id:'test'}),null);
 assert.equal(decorativeFacadeCable({...frontage,frontEdge:null,id:'test'}),null);
 console.log('Layered decorative curve, per-strand rendered-height clearance, and facade-local motif tests passed.');
+
+import {OSM_VISIBLE_POLES,OSM_POLE_SOURCE} from '../osm_visible_poles.mjs';
+import {regionalPoleCandidates,regionalPoleSourceStats,ordinaryRoadType,REGIONAL_POLE_BUDGET} from '../regional_poles.mjs';
+assert.equal(OSM_VISIBLE_POLES.length,OSM_POLE_SOURCE.counts.accepted);
+assert.ok(OSM_VISIBLE_POLES.length>3900&&OSM_VISIBLE_POLES.length<7410);
+assert.equal(new Set(OSM_VISIBLE_POLES.map(p=>p.id)).size,OSM_VISIBLE_POLES.length);
+assert.ok(OSM_VISIBLE_POLES.every(p=>/^osm-node-\d+$/.test(p.id)&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.regionalPole&&p.k==='power_pole'&&p.src==='osm'));
+assert.ok(OSM_POLE_SOURCE.max_in_one_tile<=REGIONAL_POLE_BUDGET.low);
+assert.equal(regionalPoleSourceStats().tileCount,OSM_POLE_SOURCE.region_tiles_with_accepted);
+assert.ok(ordinaryRoadType('residential')&&!ordinaryRoadType('motorway')&&!ordinaryRoadType('service'));
+const observed=OSM_VISIBLE_POLES[0],cx=Math.floor(observed.x/256)*256,cy=Math.floor(observed.y/256)*256;
+const rect=[cx,cy,cx+256,cy+256];
+const accepted=regionalPoleCandidates(rect,[],{accept:()=>true});
+assert.ok(accepted.includes(observed),'retain canonical immutable source record and coordinates');
+assert.equal(regionalPoleCandidates(rect,[],{accept:()=>false}).length,0,'geometry rejection does not nudge');
+assert.ok(!regionalPoleCandidates(rect,[{id:'photo',k:'power_pole',x:observed.x+.75,y:observed.y}],{accept:()=>true}).some(p=>p.id===observed.id),'existing visible photo pole takes precedence');
+assert.ok(!regionalPoleCandidates(rect,[observed],{accept:()=>true}).some(p=>p.id===observed.id),'existing source ID is not repeated');
+assert.ok(!regionalPoleCandidates([cx-256,cy,cx,cy+256],[],{accept:()=>true}).includes(observed),'neighbor tile cannot claim same source point');
+console.log('Regional visual pole source IDs, dedup, tile ownership and geometry rejection passed.');
