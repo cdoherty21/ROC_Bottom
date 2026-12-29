@@ -892,9 +892,10 @@ def ensure_regions():
             try:
                 regions.prepare(policy=__import__("downloader").Policy(give_up_after=20,backoff_max=5))
                 REGION_ERROR[0]=None
-            except Exception as e:  # offline: keep any older layers rather than nothing
+            except Exception as e:  # offline: use the packaged story-region layer, not the old broad plan
                 REGION_ERROR[0]=str(e)
-                return path.read_bytes() if path.is_file() else None
+                packaged=ROOT/'cloud'/'roc_region.json'
+                return packaged.read_bytes() if packaged.is_file() else None
     return path.read_bytes()
 
 def after_update():

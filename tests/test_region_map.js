@@ -31,4 +31,15 @@ assert(byColor[colors.highway]>byColor[colors.main]&&byColor[colors.main]>byColo
 assert.equal(RegionMap.MapViewport.level(.459),2);
 assert.equal(RegionMap.MapViewport.level(.46),3);
 assert.deepEqual(RegionMap.fit([-500,-500,500,500],1000,500,20),{center:[0,0],scale:.46});
+const actual=require('../cloud/roc_region.json'), planned=new RegionMap(actual);
+assert.equal(actual.towns.length,12);
+assert.equal(actual.centers.filter(t=>t.kind==='village').length,4);
+assert(planned.contains(0,0)&&planned.contains(12166,-6557)&&planned.contains(13749,6290));
+assert(!planned.contains(-15497,15734)&&!planned.contains(-13352,-14385)&&!planned.contains(-175,-21867));
+assert(!planned.contains(-17000,-11500),'southwest Chili clipped');
+strokes.length=0;fills.length=0;const f=RegionMap.fit(actual.bounds,1000,760,20);
+planned.draw(ctx,1000,760,([x,y])=>[500+(x-f.center[0])*f.scale,380-(y-f.center[1])*f.scale],f.scale,{townLabels:true,centerLabels:true});
+assert(Object.values(RegionMap.townColors).every(c=>fills.includes(c)),'all district colors drawn');
+assert(strokes.some(([c])=>c===colors.villageEdge),'incorporated village edge');
+assert(strokes.some(([c])=>c===colors.boundary),'playable boundary edge');
 console.log('Region map tests passed: lookup, holes, centered fit, all-zoom highways, stroke hierarchy and close-up footprints');

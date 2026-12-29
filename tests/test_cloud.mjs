@@ -20,6 +20,18 @@ if(previousSource===undefined)delete process.env.ROC_SOURCE_SHA;else process.env
 if(previousTrigger===undefined)delete process.env.GITHUB_SHA;else process.env.GITHUB_SHA=previousTrigger;
 // Editing a map payload (not its index or about.json) must invalidate the release.
 const {gunzipSync,gzipSync}=await import('node:zlib');
+const {packRegion}=await import('../tools/region_pack.mjs');
+const scoped=path.join(tmp,'scope'); fs.mkdirSync(scoped);
+const oldRegion={version:2,label:'Rochester Metropolitan Planning Area',area_km2:3406.9};
+fs.writeFileSync(path.join(scoped,'regions.json.gz'),gzipSync(JSON.stringify(oldRegion)));
+const writeScoped=(chunks)=>fs.writeFileSync(path.join(scoped,'snapshot.json.gz'),gzipSync(JSON.stringify({world:{size:256,chunks}})));
+writeScoped([{x:0,y:0}]);
+const canonical=path.resolve('cloud/roc_region.json'), packed=packRegion(scoped,canonical);
+assert.equal(packed.towns,12); assert.equal(packed.retainedChunks,1);
+assert.equal(JSON.parse(gunzipSync(fs.readFileSync(path.join(scoped,'regions.json.gz')))).version,3);
+fs.writeFileSync(path.join(scoped,'regions.json.gz'),gzipSync(JSON.stringify(oldRegion)));
+writeScoped([{x:-100,y:40}]);
+assert.throws(()=>packRegion(scoped,canonical),/outside-region chunks/);
 const chunkFolder=path.join(process.env.ROC_MAP,'chunks'),chunk=path.join(chunkFolder,fs.readdirSync(chunkFolder)[0]),originalChunk=fs.readFileSync(chunk);
 const changedChunk=JSON.parse(gunzipSync(originalChunk));changedChunk.releaseSyncProbe=true;
 fs.writeFileSync(chunk,gzipSync(JSON.stringify(changedChunk)));build(path.join(tmp,'changed'));
@@ -64,6 +76,17 @@ assert(apiRequests.some(u=>u.includes('/map/chunks/256_0_0.json.gz')));
 assert(apiRequests.some(u=>u===base+'release.json?check=now'));
 assert.equal(apiWindow.ROC.url('/api/material?role=lighting&channel=hdr'),base+'map/materials/urban-lighting.hdr?v='+release.version);
 assert.equal(apiWindow.ROC.url('/api/prop/street/props.glb'),base+'map/props/street/props.glb?v='+release.version);
+// A click just outside the real area must never snap to an inside road.
+const guardWindow={fetch:async(u)=>new Response(String(u).includes('regions.json.gz')?fs.readFileSync('cloud/roc_region.json','utf8'):'{}')};
+const guardContext=vm.createContext({window:guardWindow,document:{currentScript:{src:base+'static_api.js?v='+release.version}},URL,Response,Blob,Uint8Array,DecompressionStream,addEventListener(){},localStorage:{setItem(){},getItem(){return null;}},matchMedia(){return {matches:false};}});
+vm.runInContext(fs.readFileSync('region_map.js','utf8'),guardContext);
+vm.runInContext(fs.readFileSync('cloud/static_api.js','utf8'),guardContext);
+const invalid=await guardWindow.fetch('/api/gps/route?start='+encodeURIComponent('[0,0]')+'&end='+encodeURIComponent('[-15497,15734]'));
+assert.equal(invalid.status,400);
+assert.match((await invalid.json()).error,/Outside the ROC Bottom story region/);
+const {STORY_SITES}=await import('../story_sites.mjs');
+const scopeMap=new guardWindow.RegionMap(JSON.parse(fs.readFileSync('cloud/roc_region.json','utf8')));
+for(const [name,site] of Object.entries(STORY_SITES))for(const point of [site.road,site.walk])assert(scopeMap.contains(...point),'story staging remains in bounds: '+name);
 const store = new Map();
 const sessionStorage = {getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)};
 const layer = {children:sourceSlides.map(f=>({style:{},getAttribute:()=>f})),querySelectorAll(){return this.children;},appendChild(img){this.children=this.children.filter(i=>i!==img);this.children.push(img);}};

@@ -20,3 +20,5 @@
 #gps-legend span:nth-child(4) i{background:#bd9aff}
 #gps-legend small{color:#afc2c4}
 @media(max-width:700px){#gps-map{inset:6px;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(150px,1fr) minmax(108px,30%)}#gps-map aside{border-left:none;border-top:1px solid #405058;padding:10px}#gps-legend small{display:none}}
+
+#gps-legend .gps-boundary i{height:2px;background:#d6b885}#gps-legend .gps-village i{height:9px;background:#62606b;border:1px solid #f0dfb9;border-radius:2px}

@@ -2203,7 +2203,7 @@ function densifyRing(r, step) {
     return Array.from({length: n}, (_, k) => [p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n]); });
 }
 function insideRing(x, y, p) { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[i], b = p[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
-function loaded(x, y) { const s = world.size; const c = chunks.get(`${s}:${Math.floor(x / s)}:${Math.floor(y / s)}`); return !!c?.group; }
+function loaded(x, y) { if(regionMap&&!regionMap.contains(x,y))return false;const s = world.size; const c = chunks.get(`${s}:${Math.floor(x / s)}:${Math.floor(y / s)}`); return !!c?.group; }
 
 // ---------------------------------------------------------------------------
 // Input: keyboard + mouse (pointer lock) + standard gamepad via ROCControls
@@ -2438,7 +2438,7 @@ function findSpawn(target = spawnPoint) {
   let best = null;
   for (const c of stream.cache.values()) for (const f of c.features) {
     if (f.kind !== 'road' || ['motorway', 'trunk', 'motorway_link'].includes(f.tags?.highway)||(f.tags?.bridge&&f.tags.bridge!=='no')||(f.tags?.tunnel&&f.tags.tunnel!=='no')||Number(f.tags?.layer)||f.tags?.indoor==='yes') continue;
-    for (const [x, y] of f.points) { const d = Math.hypot(x - tx, y - ty); if ((!best || d < best.d) && !colliderHit(x, y, 0)) best = {x, y, d, name: f.name}; }
+    for (const [x, y] of f.points) { const d = Math.hypot(x - tx, y - ty); if ((!best || d < best.d) && (!regionMap||regionMap.contains(x,y)) && !colliderHit(x, y, 0)) best = {x, y, d, name: f.name}; }
   }
   return best;
 }
@@ -2460,7 +2460,7 @@ function respawn(home = true) {
   if (!home && SAVE) {
     const {x,y,z,sibleyZ,heading}=SAVE.player;
     const floor=(Number.isFinite(sibleyZ)?sibleyHall.height(x,y,sibleyZ):null)??(SAVE.driving?vehicleGroundAt(x,y,Number.isFinite(z)?z+.6:undefined):walkGroundAt(x,y,Number.isFinite(z)?z+.6:undefined));
-    if (!colliderHit(x,y,floor+.5)) Object.assign(me,{x,y,z:floor+.3,heading:heading||0});
+    if ((!regionMap||regionMap.contains(x,y))&&!colliderHit(x,y,floor+.5)) Object.assign(me,{x,y,z:floor+.3,heading:heading||0});
   }
   if (!home && SAVE) OW?.restore?.(SAVE);
   return true;
@@ -2472,6 +2472,7 @@ const travelEl = Object.assign(document.createElement('div'), {id: 'travel-fade'
 travelEl.style.cssText = 'position:fixed;inset:0;z-index:20;background:#05080a;color:#e8eef0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font:16px/1.5 system-ui;text-align:center;padding:0 24px;opacity:0;pointer-events:none;transition:opacity .6s';
 document.body.append(travelEl);
 function respawnAt(site, lines = [], done = null) {
+  if(regionMap&&!regionMap.contains(site.x,site.y)){site={x:spawnPoint[0],y:spawnPoint[1],name:'Liberty Pole'};lines=['Liberty Pole','Destination outside the story region; returned to the city.'];}
   OW?.cancelInteraction?.();
   TRAVEL = {x: site.x, y: site.y, name: site.name, lines, done, t: 0};
   me.ready = false; me.action = null; me.vz = 0; me.speed = 0; keys.clear();
@@ -2716,7 +2717,7 @@ async function start() {
   else if (!window.ROC?.web && !REVIEW && !LOW && !reliefInfo?.ready && qs.get('start') !== '0' && !localStorage.getItem('roc.skipRelief')) offerRelief();
   else if (!window.ROC?.web && !REVIEW && !LOW && reliefInfo?.ready && defectsInfo && !defectsInfo.ready && !defectsInfo.chunks && qs.get('start') !== '0' && !localStorage.getItem('roc.skipDefects')) offerDefects();
   else if (!window.ROC?.web && !REVIEW && d.detail_target && detail.area !== d.detail_target.area && !localStorage.getItem('roc.skipArea.' + d.detail_target.area)) offerDetail(d.detail_target);
-  fetch('/api/world-regions').then(r => r.ok ? r.json() : null).then(data => { if (data && window.RegionMap) {regionMap = new window.RegionMap(data);gps.map=regionMap;} else $('minimap').hidden = true; }).catch(() => { $('minimap').hidden = true; });
+  const regionReady=fetch('/api/world-regions').then(r => r.ok ? r.json() : null).then(data => { if (data && window.RegionMap) {regionMap = new window.RegionMap(data);gps.map=regionMap;} else $('minimap').hidden = true; }).catch(() => { $('minimap').hidden = true; });
   const gameplayRequest=fetch('/gameplay.json').then(r=>r.ok?r.json():null).catch(()=>null);
   const loadActor=()=>loadHumanoid().then(()=>{upgradeHero();if(!humanoidReady())offerAssets();});
   const quickStart=LOW&&!HOLD&&!REVIEW;
@@ -2724,8 +2725,17 @@ async function start() {
     if (e.key === 'sibley') { const clock = SHARED?.items?.find(it => it.p.id === 'lp.sibley-clock-tower'); if (clock) { clock.obj?.removeFromParent?.(); clock.obj = new THREE.Object3D(); } } // the model has its own
     placeCrowns(); renderer.shadowMap.needsUpdate = true; }});
   const buildReady=loadBuild(d);
-  await Promise.all([initPavement(loader,LOW,anisotropy),loadPhotographicMaterials(),quickStart?null:loadUrbanLighting(),loadPhotoLooks(),loadSibley(),loadLibertyPhotos(),loadProps(),quickStart?null:loadActor(),buildReady,modelIndex,
+  await Promise.all([initPavement(loader,LOW,anisotropy),loadPhotographicMaterials(),quickStart?null:loadUrbanLighting(),loadPhotoLooks(),loadSibley(),loadLibertyPhotos(),loadProps(),quickStart?null:loadActor(),buildReady,modelIndex,regionReady,
     fetch('/api/massing?snapshot='+encodeURIComponent(world.id)).then(r=>r.ok?r.json():null).then(m=>{MASSING=m?.buildings||{};}).catch(()=>{})]);
+  if(REVIEW&&regionMap&&!regionMap.contains(...REVIEW)){
+    $('loading').textContent='This spot is outside the ROC Bottom story region. Return to the map and choose another location.';return;
+  }
+  // Retain progress and cash while moving old out-of-region position saves
+  // back to a valid start; never strand a player or car behind the new border.
+  if(SAVE&&regionMap){
+    if(!regionMap.contains(SAVE.player.x,SAVE.player.y)){SAVE.player={x:spawnPoint[0],y:spawnPoint[1],heading:0};SAVE.driving=false;SAVE.car=null;}
+    else if(SAVE.car&&!regionMap.contains(SAVE.car.x,SAVE.car.y)){SAVE.car=null;SAVE.driving=false;}
+  }
   // Gameplay spots (the player's car, mission stands, the transit center) stay free of parked cars.
   const gameplayData = await gameplayRequest;
   for (const p of Object.values(gameplayData?.spots || {})) if (Number.isFinite(p?.x) && Number.isFinite(p?.y)) PARK_CLEAR.push([p.x, p.y, 16]);
@@ -3187,6 +3197,7 @@ function showCard(c) {
 }
 let sharedTarget = null, targetBeam = null;
 function markTarget(r) {
+  if(r&&regionMap&&!regionMap.contains(r.x,r.y))r=null;
   sharedTarget = r;
   if (!targetBeam) {
     targetBeam = new THREE.Mesh(new THREE.CylinderGeometry(.6, .6, 60, 12, 1, true), new THREE.MeshBasicMaterial({color: 0xf2c230, transparent: true, opacity: .28, depthWrite: false, side: THREE.DoubleSide, fog: false}));
@@ -3199,10 +3210,11 @@ function markTarget(r) {
 function gotoTarget(r = sharedTarget) {
   // Teleport to the nearest open, walkable spot next to the target (buildings: the street in front).
   if (!r || !stream) return false;
+  if(regionMap&&!regionMap.contains(r.x,r.y)){toast('Outside the ROC Bottom story region.');return false;}
   let best = null;
   for (const c of stream.cache.values()) for (const f of c.features) {
     if (f.kind !== 'road' || ['motorway', 'trunk', 'motorway_link'].includes(f.tags?.highway)||(f.tags?.bridge&&f.tags.bridge!=='no')||(f.tags?.tunnel&&f.tags.tunnel!=='no')||Number(f.tags?.layer)||f.tags?.indoor==='yes') continue;
-    for (const [x, y] of f.points) { const d = Math.hypot(x - r.x, y - r.y); if ((!best || d < best.d) && !colliderHit(x, y, 0)) best = {x, y, d}; }
+    for (const [x, y] of f.points) { const d = Math.hypot(x - r.x, y - r.y); if ((!best || d < best.d) && (!regionMap||regionMap.contains(x,y)) && !colliderHit(x, y, 0)) best = {x, y, d}; }
   }
   const spots = [];
   for (let a = 0; a < 16; a++) for (const rad of [2.5, 4, 6, 9]) spots.push([r.x + Math.cos(a * Math.PI / 8) * rad, r.y + Math.sin(a * Math.PI / 8) * rad]);

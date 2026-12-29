@@ -26,12 +26,19 @@
     early.delete(file);
     return (await request) || packed(file);
   }
-  const graph = () => once('graph', async () => { const d = await (await gz('roads.json.gz')).json(), cells = new Set(d.chunks), s = d.size; return new window.ROCGps.RoadGraph(d.roads, (x, y) => cells.has(`${s}:${Math.floor(x/s)}:${Math.floor(y/s)}`)); });
+  const scope = () => once('scope',async()=>{const raw=window.RegionMap?await gz('regions.json.gz'):null;return raw?new window.RegionMap(await raw.json()):null;});
+  const graph = () => once('graph', async () => { const d = await (await gz('roads.json.gz')).json(), cells = new Set(d.chunks), s = d.size; const region=await scope(); return new window.ROCGps.RoadGraph(d.roads, (x, y) => (!region||region.contains(x,y))&&cells.has(`${s}:${Math.floor(x/s)}:${Math.floor(y/s)}`)); });
   const houses = () => once('houses', async () => (await (await gz('footprints.json.gz'))?.json()) || []);
   async function gps(what, q) {
     try {
-      const g = await graph(), n = k => JSON.parse(q.get(k) || 'null');
-      if (what === 'route') return json(g.route(n('start'), n('end'))); if (what === 'search') return json(g.search((q.get('q') || '').slice(0, 100)));
+      const n = k => JSON.parse(q.get(k) || 'null');
+      if(what==='route'){
+        const region=await scope(),start=n('start'),end=n('end');
+        if(![start,end].every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)))throw Error('Invalid route endpoints');
+        if(region&&(!region.contains(...start)||!region.contains(...end)))throw Error('Outside the ROC Bottom story region');
+        return json((await graph()).route(start,end));
+      }
+      const g = await graph(); if (what === 'search') return json(g.search((q.get('q') || '').slice(0, 100)));
       const b = n('bounds'), major = (q.get('major') ?? '1') === '1'; if (!Array.isArray(b) || b.length !== 4 || b[0] > b[2] || b[1] > b[3]) throw Error('Invalid map bounds');
       if (what === 'roads') return json(g.map(b, major));
       let buildings = []; if (!major && q.get('detail') === '1' && Math.max(b[2]-b[0], b[3]-b[1]) <= 9000) buildings = (await houses()).filter(p => { const r = p[0]; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of r) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return x1 >= b[0] && x0 <= b[2] && y1 >= b[1] && y0 <= b[3]; }).slice(0, 4200);
