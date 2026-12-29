@@ -488,9 +488,16 @@ export function createOpenWorld(api) {
 #ow-menu,#ow-wheel,#ow-talk{position:fixed;z-index:9;color:#eef3f5;font:14px/1.5 system-ui}
 #ow-menu{right:14px;top:390px;background:#111a20f0;border:1px solid #e08a3c;border-radius:10px;padding:10px 14px;min-width:240px}
 #ow-menu li{list-style:none;margin:3px 0;cursor:pointer}#ow-menu ul{padding:0;margin:6px 0}#ow-menu kbd,#ow-status kbd{background:#2b3a42;border-radius:4px;padding:0 5px}
-#ow-wheel,body.game #ow-wheel{--size:min(94vmin,720px);left:50%;top:50%;width:var(--size);height:var(--size);margin:0;transform:translate(-50%,-50%);border-radius:50%;font-size:calc(var(--size)*.021);background:conic-gradient(from var(--angle),#ffce78 45deg,transparent 45deg),repeating-conic-gradient(from -22.5deg,#617482 0 .2deg,transparent .2deg 45deg),#081520ee;border:2px solid #b3c2cb88;box-shadow:0 0 0 100vmax #020a135c,0 15px 70px #0009;pointer-events:none}
+#ow-wheel,body.game #ow-wheel{--size:min(94vmin,720px);left:50%;top:50%;width:var(--size);height:var(--size);margin:0;transform:translate(-50%,-50%);border-radius:50%;font-size:calc(var(--size)*.021);background:conic-gradient(from var(--angle),#ffce78 45deg,transparent 45deg),repeating-conic-gradient(from -22.5deg,#617482 0 .2deg,transparent .2deg 45deg),#081520ee;border:2px solid #b3c2cb88;box-shadow:0 0 0 100vmax #020a135c,0 15px 70px #0009;pointer-events:auto;touch-action:none}
+#ow-wheel[hidden]{display:none!important}
 #ow-wheel section,#ow-wheel article{position:absolute;transform:translate(-50%,-50%);text-align:center;display:grid;justify-items:center;align-content:center;line-height:1.2}
 #ow-wheel section{width:23%;font-size:.92em;gap:.2em}
+#ow-wheel section button{width:100%;display:grid;justify-items:center;gap:.2em;background:none;color:inherit;border:1px solid transparent;border-radius:9px;padding:.35em;cursor:pointer;font:inherit}
+#ow-wheel section button:focus-visible,#ow-wheel article button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#ow-wheel section.sel button{border-color:#161e24;background:#ffce78;color:#131c25}
+#ow-wheel article button{font:700 .86em system-ui;border:1px solid #cbb27b;border-radius:6px;background:#1f2c35;color:#f9e8c7;padding:.45em .65em;cursor:pointer}
+#ow-wheel article .wheel-actions{display:flex;gap:.4em;align-items:center}
+#ow-wheel article .wheel-hint{font-size:.72em;text-align:center}
 #ow-wheel svg{width:90%;height:3.5em}
 #ow-wheel section small{color:inherit;opacity:.78;font-size:.83em}
 #ow-wheel aside{position:absolute;bottom:1%;right:0;display:grid;justify-items:center;color:#ffcf78;font-size:.86em}
@@ -616,40 +623,54 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   }
   const SLOWKEY = 'roc.wheel.slowmo.v1';
   let slowmo = store.getItem(SLOWKEY) !== '0', wheelOpen = false, wheelSel = -1, wheelFrom = 'key', lbDown = 0;
-  let dx = 0, dy = 0, held = false, triggerDown = false;
+  let dx = 0, dy = 0, held = false, triggerDown = false, wheelKeyStarted=0, wheelChanged=false, wheelPadConfirm=false, wheelPadCancel=false, wheelPadDismissed=false, blockTrigger=false, wheelInitialIndices=null;
   const loadout = new Loadout();
   let padCycle = 0;
   const hasChute = () => store.getItem('roc.inventory.parachute') === '1';
+  const wheelButton=el('button','ow-wheel-btn','Equipment');
+  wheelButton.hidden=true;wheelButton.setAttribute('aria-label','Open equipment wheel');
+  css.textContent+='#ow-wheel-btn{position:fixed;bottom:22px;right:20px;z-index:7;background:#131d25e8;color:#f5d495;border:1px solid #cbb27b;border-radius:9px;padding:9px 12px;font:700 13px system-ui;cursor:pointer}#ow-wheel-btn[hidden]{display:none!important}';
+  wheelButton.onclick=()=>wheelOpen?closeWheel(true):openWheel('touch');
+  wheel.setAttribute('role','dialog');wheel.setAttribute('aria-label','Equipment wheel');
   function renderWheel() {
     const w = loadout.selected(wheelSel), category = WHEEL[wheelSel];
     const slots = WHEEL.map(({weapons},i) => {
       const a = i * Math.PI * 2 / WHEEL.length, item = loadout.selected(i);
-      return `<section style="left:${50+38*Math.sin(a)}%;top:${50-38*Math.cos(a)}%">${weaponIcon(item)}<b>${esc(item.label)}</b><small>${loadout.indices[i]+1} / ${weapons.length}</small></section>`;
+      return `<section style="left:${50+38*Math.sin(a)}%;top:${50-38*Math.cos(a)}%"><button type="button" data-slot="${i}" aria-label="Slot ${i+1}: ${esc(item.label)}" aria-pressed="${i===wheelSel}">${weaponIcon(item)}<b>${esc(item.label)}</b><small>${i+1} · ${loadout.indices[i]+1} / ${weapons.length}</small></button></section>`;
     }).join('');
     const preview = weaponPhoto(w) || weaponIcon(w);
     wheel.innerHTML = slots + `<article><small>${esc(category.name)}</small>
       ${preview}<strong>${esc(w.label)}</strong>
       <b>${w.mag ? arsenal.ammo[w.id]+' / '+w.mag : 'Melee'}${w.length ? w.auto?' · AUTO':w.finish==='pump'?' · PUMP':' · SEMI' : ''}</b>
-      <span>‹ &nbsp; ${wheelFrom==='pad'?'D-pad':'Scroll or ← →'} &nbsp; ${loadout.indices[wheelSel]+1} / ${category.weapons.length} &nbsp; ›</span>
+      <div class="wheel-actions"><button type="button" data-wheel="prev" aria-label="Previous item">‹</button><span>${loadout.indices[wheelSel]+1} / ${category.weapons.length}</span><button type="button" data-wheel="next" aria-label="Next item">›</button></div>
+      <div class="wheel-actions"><button type="button" data-wheel="equip">Equip</button><button type="button" data-wheel="cancel">Cancel</button></div>
+      <span class="wheel-hint">${wheelFrom==='pad'?'Right stick · D-pad · A confirm / B cancel':'1–8 select · ← → cycle · Enter equip / Esc cancel'}</span>
       <small>Z · Slow motion ${slowmo?'on':'off'}</small></article>` +
       (hasChute() ? '<aside aria-label="Parachute owned"><svg viewBox="0 0 48 48" stroke="currentColor" fill="none" stroke-width="2"><path d="M3 23a21 21 0 0 1 42 0H3L24 44 45 23M24 2Q6 18 24 44Q42 18 24 2Z"/></svg>Parachute</aside>' : '');
     wheel.children[wheelSel].className = 'sel';
     wheel.style.setProperty('--angle', (wheelSel-.5)*360/WHEEL.length+'deg');
   }
   function cycle(direction) {
-    loadout.cycle(wheelSel,direction);
+    wheelChanged=true;loadout.cycle(wheelSel,direction);
     renderWheel();
   }
+  function selectWheel(slot) {
+    if(!Number.isInteger(slot)||slot<0||slot>=WHEEL.length)return;
+    if(slot!==wheelSel){wheelSel=slot;wheelChanged=true;renderWheel();}
+  }
   function openWheel(from) {
-    if (driving || boarding || wheelOpen) return;
-    dx = dy = 0; held = false; wheelOpen = true; wheelFrom = from;
-    wheelSel = loadout.focus(arsenal.weapon); wheel.hidden = false; renderWheel();
+    if (driving || boarding || entering || wheelOpen || storyLayer?.phoneOpen || gps?.opened || shopOpen || !menu.hidden || api.busy?.() || api.playing?.()===false || !me.ready) return;
+    dx = dy = 0; held = false; keys.clear(); wheelOpen = true; wheelFrom = from;
+    wheelKeyStarted=performance.now();wheelChanged=false;blockTrigger=true;
+    wheelPadConfirm=!!rawPad()?.buttons[0]?.pressed;wheelPadCancel=!!rawPad()?.buttons[1]?.pressed;
+    wheelSel = loadout.focus(arsenal.weapon); wheelInitialIndices=loadout.indices.slice(); wheel.hidden = false; renderWheel();
   }
   function closeWheel(cancel=false) {
     if (!wheelOpen) return;
-    wheelOpen = false; wheel.hidden = true;
+    wheelOpen = false; wheel.hidden = true; held=false; keys.clear();
     const w = loadout.selected(wheelSel);
-    if (cancel || w === arsenal.weapon) return;
+    if(cancel){if(wheelInitialIndices)loadout.indices=wheelInitialIndices;wheelInitialIndices=null;return;}
+    wheelInitialIndices=null;if(w === arsenal.weapon) return;
     arsenal.equip(w.id);
     equipMotion = pistol.models.has(w.id) && hero.rig.skinned ? 0 : .52;
     toast(w.label + (w.mag ? ' · Q reload · RMB aim · click or RT fire' : ''));
@@ -661,13 +682,33 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       const scale = Math.max(1, Math.hypot(dx,dy)/90);
       dx /= scale; dy /= scale;
     } else { dx = e.clientX-innerWidth/2; dy = e.clientY-innerHeight/2; }
+    if(!document.pointerLockElement&&e.target?.closest?.('#ow-wheel article'))return;
     const s = wheelPick(dx,dy,WHEEL.length,18);
-    if (s >= 0 && s !== wheelSel) { wheelSel = s; renderWheel(); }
+    if (s >= 0) selectWheel(s);
   });
   addEventListener('wheel', e => {
     if (!wheelOpen || !e.deltaY) return;
-    cycle(Math.sign(e.deltaY));
+    e.preventDefault();e.stopImmediatePropagation();cycle(Math.sign(e.deltaY));
+  },{capture:true,passive:false});
+  wheel.addEventListener('click',e=>{
+    if(!wheelOpen)return;
+    const b=e.target.closest('button');if(!b)return;
+    e.preventDefault();e.stopPropagation();
+    if(b.dataset.slot!==undefined){selectWheel(Number(b.dataset.slot));closeWheel();return;}
+    if(b.dataset.wheel==='prev')cycle(-1);
+    else if(b.dataset.wheel==='next')cycle(1);
+    else if(b.dataset.wheel==='equip')closeWheel();
+    else if(b.dataset.wheel==='cancel')closeWheel(true);
   });
+  // Pointer-locked players confirm highlighted selection with a click; don't
+  // let that same click leak into the world interaction handler.
+  addEventListener('mousedown',e=>{
+    if(!wheelOpen)return;
+    if(e.button===2 || (document.pointerLockElement&&e.button===0)){
+      e.preventDefault();e.stopImmediatePropagation();closeWheel(e.button===2);
+    }
+  },true);
+  wheel.addEventListener('contextmenu',e=>e.preventDefault());
   addEventListener('mouseup', e => { if (!e.button) held = false; });
   addEventListener('blur', () => { held = false; closeWheel(true); });
   document.addEventListener('pointerlockchange', () => { held = false; });
@@ -686,13 +727,18 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       const i = Number(k) - 1; if (i >= 0 && i < COMMANDS.length) { command(COMMANDS[i][0]); menu.hidden = true; e.stopImmediatePropagation(); e.preventDefault(); return; }
       if (k === 'escape' || k === 'c') { menu.hidden = true; e.stopImmediatePropagation(); return; }
     }
-    if (wheelOpen && ['arrowleft','arrowright'].includes(k)) {
-      e.preventDefault(); e.stopImmediatePropagation(); cycle(k==='arrowleft'?-1:1); return;
+    if(wheelOpen){
+      e.preventDefault();e.stopImmediatePropagation();
+      if(k==='escape'){closeWheel(true);return;}
+      if((k==='enter'||k==='tab')&&!e.repeat){closeWheel();return;}
+      if(k==='arrowleft'||k==='arrowright'){cycle(k==='arrowleft'?-1:1);return;}
+      if(k==='arrowup'||k==='arrowdown'){selectWheel((wheelSel+(k==='arrowup'?-1:1)+WHEEL.length)%WHEEL.length);return;}
+      if(/^[1-8]$/.test(k)){selectWheel(Number(k)-1);return;}
+      if(k==='z'&&!e.repeat){slowmo=!slowmo;store.setItem(SLOWKEY,slowmo?'1':'0');renderWheel();}
+      return;
     }
-    if (!wheelOpen && k === 'c' && !e.repeat && !driving) { menu.hidden = false; e.stopImmediatePropagation(); return; }
-    if (k === 'tab') { e.preventDefault(); if (!e.repeat) openWheel('key'); return; }
-    if (k === 'z' && wheelOpen) { slowmo = !slowmo; store.setItem(SLOWKEY, slowmo ? '1' : '0'); renderWheel(); return; }
-    if (wheelOpen) { if(k==='escape') closeWheel(true); return; }
+    if (k === 'tab') { if(!driving && !boarding&&!entering&&!shopOpen&&menu.hidden){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)openWheel('key');} return; }
+    if (k === 'c' && !e.repeat && !driving) { menu.hidden = false; e.stopImmediatePropagation(); return; }
     if (k === 'q' && !e.repeat && arsenal.reload()) toast('Reloading…');
     if (k === 'e' && !e.repeat && interact()) { e.stopImmediatePropagation(); e.preventDefault(); }
     if (driving && ['w', 'a', 's', 'd', ' ', 'h', 'arrowup','arrowdown','arrowleft','arrowright'].includes(k)) { e.preventDefault(); keys.add(k); e.stopImmediatePropagation(); }
@@ -702,8 +748,13 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       if (k === 'c') { api.cinematic?.(); e.stopImmediatePropagation(); }
     }
   }, true);
-  addEventListener('keyup', e => { if (e.key === 'Tab' && wheelFrom === 'key') closeWheel(); });
-  addEventListener('mousedown', e => { if (e.button === 0 && !wheelOpen && !driving && document.pointerLockElement && !api.busy?.()) { held = true; if (arsenal.current !== 'unarmed') fire(); else punch(); } });
+  addEventListener('keyup', e => {
+    if (!wheelOpen || e.key.toLowerCase()!=='tab' || wheelFrom!=='key')return;
+    e.preventDefault();e.stopImmediatePropagation();
+    if(wheelChanged||performance.now()-wheelKeyStarted>280)closeWheel();
+    // A quick tap keeps the wheel open so keyboard/mouse/touch users can select.
+  },true);
+  addEventListener('mousedown', e => { if (e.button === 0 && !wheelOpen && !driving && document.pointerLockElement && !api.busy?.() && !storyLayer?.phoneOpen && !gps?.opened && !shopOpen && menu.hidden) { held = true; if (arsenal.current !== 'unarmed') fire(); else punch(); } });
 
   // E: the car, the stand, the plate shack (otherwise the shared world's own E handling runs).
   function interact() {
@@ -1054,7 +1105,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   // ---------------------------------------------------------------------------
   let roadsT = 0, lastT = 0;
   const pad = (ctx, name) => input ? input.value(ctx, name) : 0;
-  const rawPad = () => { const g = navigator.getGamepads?.() || []; for (const p of g) if (p?.connected) return p; return null; };
+  const rawPad = () => { if(input?.pad?.connected)return input.pad; const g=navigator.getGamepads?.()||[];for(const p of g)if(p?.connected&&p.mapping==='standard')return p;return null; };
 
   const ow = {
     beginFailure(){
@@ -1124,23 +1175,36 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
         return advanceBoarding(dt);
       }
       const gp = rawPad();
-      const storyPad=storyLayer.enabled&&!!gp?.buttons[3]?.pressed;if(storyPad&&!storyPadHeld&&!api.review)interact();storyPadHeld=storyPad;
+      const interactNow=!!(input?.value(driving?'drive':'walk','interact')>.55||(!input&&gp?.buttons[3]?.pressed));if(interactNow&&!storyPadHeld&&!api.review&&!wheelOpen&&!storyLayer.phoneOpen&&!gps?.opened&&!api.busy?.()&&!shopOpen&&menu.hidden)interact();storyPadHeld=interactNow;
       // LB: hold for the weapon wheel, tap for the map (the map keeps its button).
-      const lb = gp?.buttons[4]?.pressed;
-      if (lb && !lbDown) lbDown = performance.now();
-      if (lb && lbDown && performance.now() - lbDown > 220 && !wheelOpen) openWheel('pad');
-      if (!lb && lbDown) { if (wheelOpen && wheelFrom === 'pad') closeWheel(); else if (performance.now() - lbDown <= 220) gps?.toggle(); lbDown = 0; }
-      if (wheelOpen && !gp && wheelFrom==='pad') closeWheel(true);
-      if (wheelOpen && gp) { const s = wheelPick(gp.axes[2] || 0, gp.axes[3] || 0); if (s >= 0 && s !== wheelSel) { wheelSel = s; renderWheel(); } }
-      const direction = wheelOpen ? Number(!!gp?.buttons[15]?.pressed)-Number(!!gp?.buttons[14]?.pressed) : 0;
-      if (direction && direction !== padCycle) cycle(direction);
-      padCycle = direction;
-      const down = (gp?.buttons[7]?.value || 0) > .6;
-      if (!driving && !wheelOpen && arsenal.current !== 'unarmed' && ((down && (!triggerDown || arsenal.weapon.auto || !arsenal.weapon.length)) || (held && arsenal.weapon.auto)) && !arsenal.reloading && arsenal.cool <= 0) fire();
-      triggerDown = down;
-      if (gp && !driving && arsenal.current === 'unarmed' && (gp.buttons[7]?.value || 0) > .6 && !wheelOpen) punch();
+      const lb = !!gp?.buttons[4]?.pressed;
+      const modalBusy=storyLayer.phoneOpen||gps?.opened||shopOpen||!menu.hidden||api.busy?.();
+      if(!gp){if(wheelOpen&&wheelFrom==='pad')closeWheel(true);lbDown=0;wheelPadDismissed=false;}
+      else if(modalBusy){if(wheelOpen)closeWheel(true);lbDown=0;wheelPadDismissed=lb;}
+      else {
+        if(lb&&!lbDown&&!wheelPadDismissed)lbDown=performance.now();
+        if(lb&&lbDown&&performance.now()-lbDown>220&&!wheelOpen&&!wheelPadDismissed)openWheel('pad');
+        if(!lb&&lbDown){if(wheelOpen&&wheelFrom==='pad')closeWheel();else if(!wheelPadDismissed&&performance.now()-lbDown<=220&&input?.settings.bindings.global.map==='b4')gps?.toggle();lbDown=0;}
+        if(!lb)wheelPadDismissed=false;
+      }
+      if (wheelOpen && gp) {
+        const selection=wheelPick(gp.axes[2]||0,gp.axes[3]||0);
+        if(selection>=0)selectWheel(selection);
+        const confirm=!!gp.buttons[0]?.pressed,cancel=!!gp.buttons[1]?.pressed;
+        if((confirm&&!wheelPadConfirm)||(cancel&&!wheelPadCancel)){wheelPadDismissed=lb;closeWheel(cancel);}
+        wheelPadConfirm=confirm;wheelPadCancel=cancel;
+      }
+      const direction=wheelOpen?Number(!!gp?.buttons[15]?.pressed)-Number(!!gp?.buttons[14]?.pressed):0;
+      if(direction&&direction!==padCycle)cycle(direction);
+      padCycle=direction;
+      const down=(gp?.buttons[7]?.value||0)>.6;
+      if(!down&&!wheelOpen)blockTrigger=false;
+      if(!modalBusy&&!blockTrigger&&!driving&&!wheelOpen&&arsenal.current!=='unarmed'&&((down&&(!triggerDown||arsenal.weapon.auto||!arsenal.weapon.length))||(held&&arsenal.weapon.auto))&&!arsenal.reloading&&arsenal.cool<=0)fire();
+      triggerDown=down;
+      if(gp&&!modalBusy&&!blockTrigger&&!driving&&arsenal.current==='unarmed'&&down&&!wheelOpen)punch();
+      if(wheelOpen)return true;
       punchT = Math.max(0, punchT - dt);
-      if (!wheelOpen && input?.pressed('walk', 'reload') && arsenal.reload()) toast('Reloading…');
+      if (!wheelOpen && input?.takePressed('walk', 'reload') && arsenal.reload()) toast('Reloading…');
       // The approach uses the normal collision-aware walking controller.
       if (entering && !driving) {
         entering.t+=dt;
@@ -1181,7 +1245,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       if (car.health <= 0 && !wreckSaid) { wreckSaid = true; car.engine = false; carAudio.stop(); toast(`The ${carMesh.userData.name} is wrecked. Find another ride.`, 5000); }
       const hornNow = keys.has('h') || pad('drive', 'horn') > .5;
       if (hornNow !== hornHeld) { hornHeld = hornNow; carAudio.horn(hornNow); if (hornNow) commotion.push({x: car.x, y: car.y, r: 10, t: 1}); }
-      if (input?.pressed('drive', 'cinematic')) api.cinematic?.();
+      if (input?.takePressed('drive', 'cinematic')) api.cinematic?.();
       // Indicators cancel themselves once the turn is done.
       if (car.signal && Math.abs(Math.atan2(Math.sin(car.heading - car.signalAt), Math.cos(car.heading - car.signalAt))) > 1.2) car.signal = 0;
       me.x = car.x; me.y = car.y; me.z = (car.chassisZ??car.z) + .3; me.vz = 0; me.vx = me.vy = 0; me.speed = chassisSpeed(car); me.heading = car.heading;
@@ -1189,6 +1253,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     },
     postUpdate(dt) {
       speedHud.update(car,me.ready&&driving&&!boarding&&!api.failureActive?.());
+      wheelButton.hidden=!(matchMedia('(pointer:coarse)').matches&&me.ready&&!driving&&!boarding&&!wheelOpen&&!storyLayer.phoneOpen&&!gps?.opened&&!api.busy?.());
       if (!me.ready) return;
       const now = performance.now() / 1000, rdt = api.failureActive?.()?dt:lastT ? Math.min(.1, now - lastT) : dt; lastT = now;
       pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pm);

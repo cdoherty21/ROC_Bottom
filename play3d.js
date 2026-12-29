@@ -459,6 +459,8 @@ let localLooks = {buildings: {}, props: []};
 try { const saved = JSON.parse(localStorage.getItem(LOCAL_LOOKS) || 'null'); if (saved?.buildings) localLooks = {buildings: saved.buildings, props: Array.isArray(saved.props) ? saved.props : []}; } catch { /* ignore corrupt settings */ }
 function saveLocalLooks() { try { localStorage.setItem(LOCAL_LOOKS, JSON.stringify(localLooks)); } catch { /* storage unavailable */ } }
 // Look priority: this browser's inspector choice > shared world catalog (same data as the Unreal export) > reference_looks.js.
+// Estimated street lamps keep off bridge decks (and their ends) and away from finished buildings' porches and stairs.
+const lampFree = (x, y) => !photorealCovers(x, y) && ![[0,0],[3,0],[-3,0],[0,3],[0,-3]].some(([u, v]) => Water.nearDeck(x+u, y+v, .5) !== null);
 let SHARED = null; // SharedWorld for the loaded browser build (see shared3d.js)
 function lookFor(f) { const k = lookKey(f); const l = k in localLooks.buildings ? localLooks.buildings[k] : SHARED?.buildingLooks[k] ?? BUILDINGS[k]; return LOOKS[l] ? l : null; }
 const ROOF_PLAIN = new THREE.MeshStandardMaterial({color: 0x77736c, roughness: 0.95});
@@ -1146,6 +1148,7 @@ function buildChunk(id, features, d, streets) {
       return;
     }
   }
+  Water.registerBridges(d.data?.hydro); // before the lamps: none may stand where a bridge deck begins
   const lamps = [], curbEdges = [], fronts = [];
   if (!LOW && streets) for (const f of features) {
     if(f.kind!=='building') continue;
@@ -1214,7 +1217,7 @@ function buildChunk(id, features, d, streets) {
           for(;t<len;t+=LAMP_SPACING){
             const px=a[0]+dx*t/len,py=a[1]+dy*t/len;
             for(const side of [1,-1]){const qx=px+dy/len*.7*side,qy=py-dx/len*.7*side;
-              if(qx>=x0&&qx<x1&&qy>=y0&&qy<y1&&insideRing(qx,qy,ring)&&onRoad(px-dy/len*1.2*side,py+dx/len*1.2*side)){lamps.push([qx,qy]);break;}}
+              if(qx>=x0&&qx<x1&&qy>=y0&&qy<y1&&insideRing(qx,qy,ring)&&onRoad(px-dy/len*1.2*side,py+dx/len*1.2*side)&&lampFree(qx,qy)){lamps.push([qx,qy]);break;}}
           }
           lampRun=sharedLamps?0:t-len;
         }
@@ -1567,7 +1570,7 @@ function buildChunk(id, features, d, streets) {
     if (RECON.ids.has(f.id)) { colliders.push({f,rings:fullRings,box:bbox(fullRings[0]),top:base+height,base}); continue; }
     // Photographic buildings (photoreal3d.js) replace every other look of that building, on Low too.
     const photo = photoreal(lookKey(f));
-    if (photo) { rebuiltStreet.add(f.id); if (!(String(f.id).includes('-part-') || photo.meta.also?.length) || !colliders.some(c => c.civic === photo.meta.id)) for (const s of photo.meta.solids) colliders.push({f, rings: [s.ring], box: bbox(s.ring), base, top: photo.meta.base + s.top, civic: photo.meta.id}); continue; }
+    if (photo) { rebuiltStreet.add(f.id); if (!(String(f.id).includes('-part-') || photo.meta.also?.length) || !colliders.some(c => c.civic === photo.meta.id)) for (const s of photo.meta.solids) colliders.push({f, rings: [s.ring], box: bbox(s.ring), base: s.low === undefined ? base : photo.meta.base + s.low, top: photo.meta.base + s.top, civic: photo.meta.id, ...(s.low === undefined ? {} : {barrier: true})}); continue; }
     // Landmark kit (kit3d.js): modules with real window depth over the LiDAR tiers replace the extrusion; not on Low.
     if (!LOW && mass && KIT_SPECS[lookKey(f)]) { colliders.push({f,rings:fullRings,box:bbox(fullRings[0]),top:base+height,base}); kitPending.add(lookKey(f)); continue; }
     // Only substitute after a successful build. Keep reviewed facades, scanned
@@ -2293,15 +2296,16 @@ function placeFailureCamera(){
 }
 const gps=new window.GPS(()=>me.ready?me:null,()=>world,()=>{keys.clear();if(document.pointerLockElement)document.exitPointerLock?.();},false,fastTravelWaypoint);
 $('open-map').onclick=e=>{e.preventDefault();gps.toggle();};
-addEventListener('keydown', e => { const k = e.key.toLowerCase(); if((k==='m'&&!e.repeat&&e.target?.tagName!=='INPUT')||(k==='escape'&&gps.opened)){e.preventDefault();gps.toggle();return;}if(gps.opened)return; if (['w', 'a', 's', 'd', ' ', 'shift', 'alt', 'x', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); if (!e.repeat) tapped.add(k); keys.add(k); } if (k === 'control' && !e.repeat) me.crouchOn = !me.crouchOn; if (k === 'v' && !e.repeat && !e.ctrlKey) { const m = rig.cycle(); toast('Camera: ' + {near: 'close', mid: 'standard', far: 'far', first: 'first person'}[m]); try { localStorage.setItem('roc.camera.v1', m); } catch {} } if (k === 'r' && !e.repeat) respawn(); if (k === 'h' && !e.repeat && !OW?.driving) $('help').hidden = !$('help').hidden; });
+addEventListener('keydown', e => { if(e.target?.matches?.('input,textarea,select,[contenteditable=true]')||OW?.story?.phoneOpen||OW?.wheelOpen||SHELL?.paused)return; const k = e.key.toLowerCase(); if((k==='m'&&!e.repeat&&e.target?.tagName!=='INPUT')||(k==='escape'&&gps.opened)){e.preventDefault();gps.toggle();return;}if(gps.opened)return; if (['w', 'a', 's', 'd', ' ', 'shift', 'alt', 'x', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); if (!e.repeat) tapped.add(k); keys.add(k); } if (k === 'control' && !e.repeat) me.crouchOn = !me.crouchOn; if (k === 'v' && !e.repeat && !e.ctrlKey) { const m = rig.cycle(); toast('Camera: ' + {near: 'close', mid: 'standard', far: 'far', first: 'first person'}[m]); try { localStorage.setItem('roc.camera.v1', m); } catch {} } if (k === 'r' && !e.repeat) respawn(); if (k === 'h' && !e.repeat && !OW?.driving) $('help').hidden = !$('help').hidden; });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
-addEventListener('blur', () => keys.clear());
+addEventListener('blur', () => {keys.clear();tapped.clear();cam.aimHeld=false;});
 const cam = {yaw: Math.PI, pitch: 0.28, dist: 7, sens: 1, invertY: false, aimHeld: false};
 const rig = new CameraRig(cam, {camera: localStorage.getItem('roc.camera.v1') || 'mid'});
 canvas.addEventListener('click', () => { if (document.pointerLockElement !== canvas) canvas.requestPointerLock?.(); });
 addEventListener('mousemove', e => { if (!OW?.wheelOpen && document.pointerLockElement === canvas) { const k = cam.sens * (cam.aimHeld ? .6 : 1); cam.yaw -= e.movementX * 0.0028 * k; cam.pitch = Math.max(-0.6, Math.min(1.35, cam.pitch + e.movementY * 0.0024 * k * (cam.invertY ? -1 : 1))); rig.touched(performance.now()); } });
 canvas.addEventListener('wheel', e => { e.preventDefault(); if (!OW?.wheelOpen) rig.wheel(e.deltaY); }, {passive: false});
-addEventListener('mousedown', e => { if (e.button === 2) cam.aimHeld = true; });
+addEventListener('mousedown', e => { if (e.button === 2 && document.pointerLockElement===canvas && !OW?.wheelOpen&&!OW?.story?.phoneOpen&&!gps.opened&&!SHELL?.paused) cam.aimHeld = true; });
+document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==canvas){keys.clear();tapped.clear();cam.aimHeld=false;}});
 addEventListener('mouseup', e => { if (e.button === 2) cam.aimHeld = false; });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 const input = ROCControls ? new ROCControls.Input(window.localStorage) : null;
@@ -2393,7 +2397,7 @@ function update(dt) {
     return;
   }
   const riding=sibleyHall.advance(me,dt);
-  const pad = name => input ? input.value('walk', name) : 0, padPressed = name => !!input?.pressed('walk', name);
+  const pad = name => input ? input.value('walk', name) : 0, padPressed = name => !!input?.takePressed('walk', name);
   const turnX = OW?.wheelOpen ? 0 : pad('cameraRight') - pad('cameraLeft'), turnY = OW?.wheelOpen ? 0 : pad('cameraDown') - pad('cameraUp');
   if (Math.abs(turnX) + Math.abs(turnY) > .05) rig.touched(performance.now());
   cam.yaw -= turnX * dt * 2.4 * cam.sens;
@@ -2717,7 +2721,7 @@ function reviewFrame(now,dt){
     camDt=dt;
     if(reviewControls.flying){reviewControls.step(dt);OW?.preUpdate(Math.min(dt,.1));}
     else {
-      input?.poll(navigator.getGamepads?.(),'walk');
+      input?.poll(navigator.getGamepads?.(),OW?.driving?'drive':'walk');
       if(!SHELL?.paused)for(let left=Math.min(.12,dt);left>1e-4;left-=1/30)update(Math.min(left,1/30));
       input?.end();
     }
@@ -2752,9 +2756,9 @@ function loop(now) {
     if (loadWait > 35) loadReport();
   }
   if (me.ready && loadWait) { loadWait = 0; document.getElementById('loadReport')?.remove(); }
-  input?.poll(navigator.getGamepads?.(),'walk');
+  input?.poll(navigator.getGamepads?.(),OW?.driving?'drive':'walk');
   failure.tick(realDt);
-  const failing=failure.active, paused=!failing&&(!!OW?.story?.phoneOpen||gps.tick(input,now,dt)||!!SHELL?.paused);
+  const failing=failure.active, paused=!failing&&(!!OW?.story?.phoneOpen||gps.tick(OW?.wheelOpen||SHELL?.paused?null:input,now,dt)||!!SHELL?.paused);
   if(paused||controlsLocked()){keys.clear();tapped.clear();}
   const sdt=dt*(failing?failure.timeScale:(OW?.timeScale??1)),ambientDt=failing?sdt:dt;
   rooms.street(now,me,chunks,me.ready && !paused && !controlsLocked() && !OW?.driving && me.grounded);
@@ -3331,6 +3335,7 @@ async function loadBuild(snapshotInfo) {
   label.classList.toggle('stale', !!newer || doc.snapshot !== snapshotInfo.world?.id);
   document.title = `ROC Bottom ${BUILD.label} | ${doc.area.label}`;
   SHARED = new SharedWorld({scene, doc, groundAt, walkGroundAt, loaded, lowQuality: LOW, onToast: toast, storage:reviewStorage});
+  SHARED.lampFree = lampFree;
   SHARED.lampFx = lamps => lampGlow(lamps, {low: LOW});
   SHARED.scanned = (role, items, group) => !LOW && placeScanned(role, items, group);
 }

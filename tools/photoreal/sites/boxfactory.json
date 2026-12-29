@@ -1,0 +1,167 @@
+{
+ "place": {
+  "use": "Former box works: cafes, shops and offices",
+  "address": "6 North Main Street, Fairport",
+  "built": "1900 (property listing)",
+  "about": "The brick works at the foot of the lift bridge. The canal boats tie up right behind it.",
+  "tenants": [
+   {
+    "name": "Clementine Coffee",
+    "kind": "Cafe and brunch",
+    "where": "Suite 125",
+    "status": "open"
+   },
+   {
+    "name": "LULU Taqueria & Mezcal",
+    "kind": "Mexican restaurant",
+    "where": "ground floor",
+    "status": "open"
+   },
+   {
+    "name": "Fairport Artworks",
+    "kind": "Art studio and shop",
+    "where": "inside",
+    "status": "open"
+   }
+  ],
+  "checked": "2026-12-29",
+  "evidence": "The canal side follows two photographs; the outline comes from OpenStreetMap and the overall height from LiDAR. The Main Street front, the north side and the exact places of the signs are estimates. There are more tenants than the ones listed.",
+  "sources": [
+   "https://www.loopnet.com/Listing/6-N-Main-St-Fairport-NY/43209964/",
+   "https://bonniepagano.com/blog/fairports-coffee-map-just-changed-heres-where-the-village-gets-its-morning-cup-now",
+   "https://luluroc.com/",
+   "https://www.roccitymag.com/culture/lulu-brings-la-style-street-food-to-fairport-8767946/"
+  ],
+  "signs": {
+   "name": {
+    "text": "THE BOX FACTORY",
+    "style": "letters",
+    "fg": "#efe9dc",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "clementine": {
+    "text": "CLEMENTINE COFFEE",
+    "style": "letters",
+    "fg": "#f0ece2",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "lulu": {
+    "text": "LULU TAQUERIA",
+    "style": "letters",
+    "fg": "#f0ece2",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://www.loopnet.com/Listing/6-N-Main-St-Fairport-NY/43209964/",
+   "credit": "See the page (looked at only)",
+   "shows": "Canal side from the south bank"
+  },
+  {
+   "url": "https://commons.wikimedia.org/wiki/File:Lift_Bridge_at_Fairport_on_the_Erie_Canal_(9279964518).jpg",
+   "credit": "Adventure George, CC BY 2.0",
+   "shows": "Brick end beside the lift bridge"
+  }
+ ],
+ "evidence": "Two photographs of the canal side (looked at only), OSM outline, LiDAR height. Main Street front, north side and sign places estimated.",
+ "views": {
+  "boxfactory-canal": {
+   "note": "The canal side from the south bank, the angle of the listing photograph",
+   "x": 12444,
+   "y": -6114,
+   "h": 1.7,
+   "yaw": 38,
+   "pitch": 5,
+   "fov": 56,
+   "hour": 14,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "boxfactory-end": {
+   "note": "The brick end from the dock",
+   "x": 12384.5,
+   "y": -6080,
+   "h": 1.7,
+   "yaw": 14,
+   "pitch": 16,
+   "fov": 72,
+   "hour": 14,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "boxfactory-main": {
+   "note": "Main Street front from the far sidewalk",
+   "x": 12354.8,
+   "y": -6040,
+   "h": 1.7,
+   "yaw": -73,
+   "pitch": 7,
+   "fov": 74,
+   "hour": 14,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "boxfactory-entry": {
+   "note": "The corner entrance next to the bridge",
+   "x": 12367,
+   "y": -6049.5,
+   "h": 1.7,
+   "yaw": -103,
+   "pitch": 9,
+   "fov": 74,
+   "hour": 14,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "boxfactory-top": {
+   "note": "From above",
+   "x": 12440,
+   "y": -6110,
+   "h": 30,
+   "yaw": 39,
+   "pitch": -20,
+   "fov": 60,
+   "hour": 14,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

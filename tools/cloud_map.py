@@ -65,6 +65,12 @@ def main():
     log('world root', store.ROOT)
     meta = world_acquire.run(progress=progress)
     log('world', meta['id'], meta.get('feature_count'), 'features')
+    import canal_calm
+    import world_fill
+    filled, changed = world_fill.apply(detail.area_chunks(args.area), log)      # houses OpenStreetMap lacks; heights are measured below
+    log('buildings added to the map', filled, 'in', len(changed), 'squares')
+    for cid in changed:
+        (detail.detail_root() / 'chunks' / f'{detail.chunk_name(cid)}.json').unlink(missing_ok=True)
     detail.fetch_ortho = lambda *a, **k: None                       # see the module text: never downloaded here
     info = detail.acquire(progress, area=args.area)
     log('detail', info['stats'])
@@ -105,21 +111,37 @@ def main():
     det = {k: v for k, v in snap['detail'].items() if k not in ('ortho', 'chunks')}
     det.update(chunks=ids, ortho={'credit': 'not included in the web version'})
     put('snapshot', {'world': world, 'spawn3d': snap['spawn3d'], 'detail': det, 'relief': None, 'defects': None})
-    size = missing = 0
+    size = missing = gone = 0
+    shaded = set()
+    import roof_heights
+    standing = set()
     for n, cid in enumerate(ids):
         name = cid.replace(':', '_')
         data = get(f'/api/chunk?snapshot={world["id"]}&id={quote(cid)}&streets=1')
         if not data:
             raise SystemExit(f'chunk {cid} is missing from the new world')
-        size += put('chunks/' + name, data)
         d = get('/api/detail/chunk?id=' + quote(cid))
+        if d:                                                        # an added outline counts only if the LiDAR saw at least 2 m of building on it
+            tall = {k for k, v in (d.get('heights') or {}).items() if (v[0] or 0) >= 2}
+            keep = [f for f in data['features'] if not f['id'].startswith('msft-') or f['id'] in tall]
+            gone += len(data['features']) - len(keep)
+            data['features'] = keep
+            shaded.update(roof_heights.tame(d, data['features']))
+            canal_calm.calm(d.get('hydro'), data['features'])
+            canal_calm.dress(d.get('hydro'), canal_calm.ground_of(d) if d.get('terrain_cm') else None)
+            standing.update(f['id'] for f in keep if f['id'].startswith('msft-'))
+        size += put('chunks/' + name, data)
         if d:
             size += put('detail/' + name, d)
         else:
             missing += 1
         if n % 50 == 0:
             log('exporting map squares', n, 'of', len(ids), f'{size / 1e6:.1f} MB')
-    put('massing', get('/api/massing?snapshot=' + world['id']))
+    massing = get('/api/massing?snapshot=' + world['id'])
+    for k in shaded:
+        ((massing or {}).get('buildings') or {}).pop(k, None)
+    log('roofs under trees, height estimated', len(shaded))
+    put('massing', massing)
     put('interiors', get('/api/interiors') or [])
     put('regions', get('/api/world-regions'))
     put('props', get('/api/props'))
@@ -138,6 +160,8 @@ def main():
             roads.append({'name': f.get('name'), 'points': [[round(v, 3) for v in p[:2]] for p in f.get('points', [])], 'tags': {k: v for k, v in f.get('tags', {}).items() if k in keep}})
         for _, raw in db.execute(q, ('building',)):
             f = json.loads(zlib.decompress(raw))
+            if f['id'].startswith('msft-') and f['id'] not in standing:
+                continue
             g = f.get('geometry') or {}
             polys = [g['coordinates']] if g.get('type') == 'Polygon' else g.get('coordinates') if g.get('type') == 'MultiPolygon' else [[f.get('points', [])]]
             houses += [[[[round(p[0], 1), round(p[1], 1)] for p in r] for r in poly if len(r) >= 3] for poly in polys if poly and len(poly[0]) >= 3]
@@ -152,8 +176,8 @@ def main():
             shutil.copytree(d, out / 'props' / d.name, ignore=shutil.ignore_patterns('*.part*', '.complete'))
     total = sum(f.stat().st_size for f in out.rglob('*') if f.is_file())
     about = {'what': 'ROC Bottom map for the web version, built by tools/cloud_map.py', 'area': det.get('label'), 'built_at': store.now(), 'commit': os.environ.get('GITHUB_SHA', '')[:7],
-             'squares': len(ids), 'without_detail': missing, 'buildings': len(houses), 'roads': len(roads), 'mb': round(total / 1e6, 1), 'stats': info['stats'],
-             'credits': ['Map data (c) OpenStreetMap contributors, ODbL 1.0', 'Heights and terrain: USGS 3DEP LiDAR 2018, public domain', 'Boundaries: U.S. Census, public domain', 'Materials and props: Poly Haven, CC0', 'Characters: Quaternius, CC0'],
+             'squares': len(ids), 'without_detail': missing, 'buildings': len(houses), 'added_buildings': len(standing), 'not_standing': gone, 'roads': len(roads), 'mb': round(total / 1e6, 1), 'stats': info['stats'],
+             'credits': ['Map data (c) OpenStreetMap contributors, ODbL 1.0', world_fill.CREDIT, 'Heights and terrain: USGS 3DEP LiDAR 2018, public domain', 'Boundaries: U.S. Census, public domain', 'Materials and props: Poly Haven, CC0', 'Characters: Quaternius, CC0'],
              'left_out': ['NYS aerial photos', 'County street relief', 'Mapillary photos', 'owner photos and videos']}
     (out / 'about.json').write_text(json.dumps(about, indent=1), encoding='utf-8')
     server.shutdown()

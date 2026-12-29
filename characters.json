@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "692a52c94c7df56fb8398c1f21b133173e1c6f5c",
+  "sourceRevision": "df95d7124618eb3bf5881ce9375c1aa75c693e1e",
   "project": "ROC Bottom",
   "characters": [
     {
@@ -12,10 +12,9 @@
       "role": "Playable protagonist; commercial equipment and junk-removal worker",
       "sourceRefs": [
         "docs/STORY_BIBLE.md#primary-crew",
-        "story_campaign.mjs#CAMPAIGN",
         "connor.js#CONNOR"
       ],
-      "evidence": "Pragmatic, weary; oversized hoodie, sweatpants, work boots are narrative evidence. Current prototype uses green hoodie, jeans, sneakers. No real appearance inferred.",
+      "evidence": "Pragmatic, weary, oversized hoodies, sweatpants and work boots (script). Current renderer uses green hoodie/jeans/sneakers temporarily. No real appearance inferred.",
       "design": {
         "age": "Mid-20s (story); exact age unknown.",
         "build": "Medium build; slightly tired carriage; fictional face",
@@ -27,7 +26,7 @@
       },
       "narrative": {
         "motivation": "Keep work and family stable; increasing consequences force reassessment",
-        "relationships": "Nico equal partner; Lena partner; Rae sister counterpart; Wes roommate; Ringo companion"
+        "relationships": "Anthony equal partner; Lauren girlfriend; Lex sister; Wilkie roommate; Ringo existing game companion, not in script."
       },
       "motion": {
         "walkMps": 1.43,
@@ -69,29 +68,27 @@
         "emotion": "Dry humor, fatigue, restrained anger, relief",
         "sample": "That was supposed to be a quick job.",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "script-character"
     },
     {
       "id": "nico",
-      "name": "Nico “Ledger”",
+      "name": "Anthony \"DiLeo\" DiLeo",
       "aliases": [
-        "Nico",
-        "Ledger",
         "Anthony",
-        "DiLeo"
+        "DiLeo",
+        "Anthony DiLeo"
       ],
       "kind": "human",
       "tier": "named",
       "role": "Equal partner; logistics and administration",
       "sourceRefs": [
-        "docs/STORY_BIBLE.md#primary-crew",
-        "story_campaign.mjs#CAST",
-        "story_campaign.mjs#CAMPAIGN"
+        "docs/STORY_BIBLE.md#primary-crew"
       ],
-      "evidence": "Public campaign Nico; narrative counterpart clean-cut, short, sharp-tongued and high-strung; specified shorter stature and finance day job.",
+      "evidence": "Script: 5 ft 6 in, clean-cut, sharp-tongued and high-strung; mid-20s, corporate finance day job, equal business partner. Casual address DiLeo; Anthony in escalating situations. All other traits are design choices.",
       "design": {
         "age": "Mid-20s (story); exact age unknown.",
-        "build": "Compact, neat presentation; proportions deliberately fictional",
+        "build": "Script height 5 ft 6 in (approximately 1.68 m); compact, neatly presented; all other proportions are original art choices.",
         "wardrobe": "Clean slate button-up/office chinos, tidy work jacket and gloves after hours; leather belt and fabric seams",
         "skin": "Neutral tan; original generic complexion",
         "hair": "Neat cropped dark hair",
@@ -100,7 +97,7 @@
       },
       "narrative": {
         "motivation": "Protect business viability and partnership; pressure conflicts with caution",
-        "relationships": "Connor equal partner; Rae partner; Lena family circle"
+        "relationships": "Connor 50/50 business partner; Lex wife; Lauren close to Lex."
       },
       "motion": {
         "walkMps": 1.57,
@@ -142,23 +139,20 @@
         "emotion": "Wry impatience, worry, loyalty, remorse",
         "sample": "Can we please finish one job without a surprise?",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "script-character"
     },
     {
       "id": "lena",
-      "name": "Lena",
-      "aliases": [
-        "Lauren"
-      ],
+      "name": "Lauren",
+      "aliases": [],
       "kind": "human",
       "tier": "named",
       "role": "Domestic anchor; Connor’s partner",
       "sourceRefs": [
-        "docs/STORY_BIBLE.md#primary-crew",
-        "story_campaign.mjs#CAST",
-        "story_campaign.mjs#CAMPAIGN"
+        "docs/STORY_BIBLE.md#primary-crew"
       ],
-      "evidence": "Public Lena; grounded, sharp-witted narrative counterpart, childcare work and dinner scenes.",
+      "evidence": "Script: grounded and sharp-witted; Connor’s girlfriend, private nanny, close confidante of Lex; recurring date night.",
       "design": {
         "age": "Mid-20s (story); exact age unknown.",
         "build": "Average-height adult, relaxed balanced build",
@@ -170,7 +164,7 @@
       },
       "narrative": {
         "motivation": "Prioritize safety and ordinary relationship time",
-        "relationships": "Connor partner; Rae confidante; Wes roommate"
+        "relationships": "Connor boyfriend; Lex close confidante; Wilkie roommate."
       },
       "motion": {
         "walkMps": 1.36,
@@ -212,23 +206,20 @@
         "emotion": "Affection, skepticism, firm concern, relief",
         "sample": "I would like one evening without another crisis.",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "script-character"
     },
     {
       "id": "rae",
-      "name": "Rae",
-      "aliases": [
-        "Lex"
-      ],
+      "name": "Lex",
+      "aliases": [],
       "kind": "human",
       "tier": "named",
       "role": "Independent domestic reality check",
       "sourceRefs": [
-        "docs/STORY_BIBLE.md#primary-crew",
-        "story_campaign.mjs#CAST",
-        "story_campaign.mjs#CAMPAIGN"
+        "docs/STORY_BIBLE.md#primary-crew"
       ],
-      "evidence": "Narrative counterpart independent, Connor’s sister, Nico’s partner; campaign uses Rae.",
+      "evidence": "Script: fiercely independent; Connor’s sister and Anthony DiLeo’s wife; close to Lauren, separate from business operations.",
       "design": {
         "age": "Mid-20s (story); exact age unknown.",
         "build": "Average stature, strong grounded silhouette",
@@ -240,7 +231,7 @@
       },
       "narrative": {
         "motivation": "Keep loved ones honest and maintain independence",
-        "relationships": "Nico partner; Lena close friend; Connor sibling in narrative"
+        "relationships": "Connor brother; Anthony DiLeo husband; Lauren close friend."
       },
       "motion": {
         "walkMps": 1.35,
@@ -282,23 +273,20 @@
         "emotion": "Wry disbelief, firmness, concern",
         "sample": "I heard that. Start again, without the excuses.",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "script-character"
     },
     {
       "id": "wes",
-      "name": "Wes",
-      "aliases": [
-        "Wilkie"
-      ],
+      "name": "Wilkie",
+      "aliases": [],
       "kind": "human",
       "tier": "named",
       "role": "Roommate; fictional casino floor manager",
       "sourceRefs": [
-        "docs/STORY_BIBLE.md#primary-crew",
-        "story_campaign.mjs#CAST",
-        "story_campaign.mjs#CAMPAIGN"
+        "docs/STORY_BIBLE.md#primary-crew"
       ],
-      "evidence": "Roommate and floor manager in narrative; public campaign Wes, caution about colleagues.",
+      "evidence": "Script: Connor and Lauren’s third roommate; floor manager at the fictional Genesee Crown.",
       "design": {
         "age": "Mid-20s (story); exact age unknown.",
         "build": "Tall lean adult shape, composed presentation",
@@ -310,7 +298,7 @@
       },
       "narrative": {
         "motivation": "Maintain workplace boundaries and protect roommates",
-        "relationships": "Connor and Lena roommate; assigned colleagues at fictional casino"
+        "relationships": "Connor and Lauren roommates; casino colleagues."
       },
       "motion": {
         "walkMps": 1.3,
@@ -352,24 +340,22 @@
         "emotion": "Courtesy, discomfort, resolve",
         "sample": "I work here. Please keep my colleagues out of it.",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "script-character"
     },
     {
       "id": "broker",
-      "name": "The Broker",
+      "name": "Pete the Gambler",
       "aliases": [
-        "Pete",
-        "Pete the Gambler"
+        "Pete"
       ],
       "kind": "human",
       "tier": "named",
       "role": "Estate referral broker",
       "sourceRefs": [
-        "docs/STORY_BIBLE.md#extended-syndicate--contacts",
-        "story_campaign.mjs#CAST",
-        "story_campaign.mjs#CAMPAIGN"
+        "docs/STORY_BIBLE.md#extended-syndicate--contacts"
       ],
-      "evidence": "Narrative contact is hyperactive residential real estate agent and gambler; campaign broker loses control of debts.",
+      "evidence": "Script: high-rolling, hyperactive real estate agent, source of estate cleanout contracts and later financial pressure.",
       "design": {
         "age": "Adult; specific age unestablished.",
         "build": "Slender energetic adult; fictional silhouette",
@@ -381,7 +367,7 @@
       },
       "narrative": {
         "motivation": "Keep referrals alive and repair trust as debts escalate",
-        "relationships": "Connor and Nico business contacts; Brass creditor in fiction"
+        "relationships": "Connor and Anthony business contacts; Declan Callahan’s faction is a creditor in the plot."
       },
       "motion": {
         "walkMps": 1.62,
@@ -423,27 +409,28 @@
         "emotion": "Optimism, overconfidence, shame, anxiety",
         "sample": "I have a contract. Just hear me out.",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "script-character"
     },
     {
       "id": "brick",
-      "name": "Brick",
+      "name": "Ryan \"Headlocker\" Haigh",
       "aliases": [
         "Ryan",
-        "Headlocker"
+        "Headlocker",
+        "Haigh",
+        "Ryan Haigh"
       ],
       "kind": "human",
       "tier": "named",
       "role": "Longtime friend and freight worker",
       "sourceRefs": [
-        "docs/STORY_BIBLE.md#extended-syndicate--contacts",
-        "story_campaign.mjs#CAST",
-        "story_campaign.mjs#CAMPAIGN"
+        "docs/STORY_BIBLE.md#extended-syndicate--contacts"
       ],
-      "evidence": "Narrative counterpart hulking enforcer and overnight freight worker; campaign Brick shows concern.",
+      "evidence": "Script: childhood friend of Connor and Mario; hulking, overnight freight worker and enforcer. No operational methods included.",
       "design": {
         "age": "Adult; specific age unestablished.",
-        "build": "Large broad-shouldered fictional adult",
+        "build": "Script says hulking; broad-shouldered adult silhouette, exact height/build unestablished.",
         "wardrobe": "Heavy navy work jacket, utility trousers, worn boots, unbranded reflective strips",
         "skin": "Medium warm tan chosen",
         "hair": "Very short dark crop",
@@ -452,7 +439,7 @@
       },
       "narrative": {
         "motivation": "Protect old friends while facing consequences",
-        "relationships": "Connor longtime friend; Mick old acquaintance; depot contacts"
+        "relationships": "Connor and Mario childhood friends; crew contact."
       },
       "motion": {
         "walkMps": 1.25,
@@ -494,24 +481,22 @@
         "emotion": "Stoicism, loyalty, remorse",
         "sample": "This is bigger than a bad night at work.",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "script-character"
     },
     {
       "id": "mick",
-      "name": "Mick",
+      "name": "Mario the Greek",
       "aliases": [
-        "Mario",
-        "Mario the Greek"
+        "Mario"
       ],
       "kind": "human",
       "tier": "named",
       "role": "Used-vehicle dealer",
       "sourceRefs": [
-        "docs/STORY_BIBLE.md#extended-syndicate--contacts",
-        "story_campaign.mjs#CAST",
-        "story_campaign.mjs#CAMPAIGN"
+        "docs/STORY_BIBLE.md#extended-syndicate--contacts"
       ],
-      "evidence": "Narrative role is erratic used-car broker; campaign dealer overwhelmed by events. Nickname is fiction only, not evidence of ethnicity.",
+      "evidence": "Script: sleazy, unhinged used-car broker. Nickname is exact script text, not evidence of ethnicity or accent.",
       "design": {
         "age": "Adult; specific age unestablished.",
         "build": "Average adult with animated hand gestures",
@@ -523,7 +508,7 @@
       },
       "narrative": {
         "motivation": "Keep the fictional business and reputation intact",
-        "relationships": "Connor, Nico, Brick and Jules are acquaintances"
+        "relationships": "Connor and Anthony business contacts; Ryan childhood friend; Christian later scene partner."
       },
       "motion": {
         "walkMps": 1.46,
@@ -565,11 +550,12 @@
         "emotion": "Charm, agitation, fear, regret",
         "sample": "I said it was a deal. I did not say it was a good one.",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "script-character"
     },
     {
       "id": "jules",
-      "name": "Jules",
+      "name": "Christian the Guido",
       "aliases": [
         "Christian"
       ],
@@ -577,11 +563,9 @@
       "tier": "named",
       "role": "Door-to-door salesperson",
       "sourceRefs": [
-        "docs/STORY_BIBLE.md#extended-syndicate--contacts",
-        "story_campaign.mjs#CAST",
-        "story_campaign.mjs#CAMPAIGN"
+        "docs/STORY_BIBLE.md#extended-syndicate--contacts"
       ],
-      "evidence": "Narrative counterpart is high-gloss solicitor; campaign uses Jules. No ethnicity or accent assigned.",
+      "evidence": "Script: high-gloss door-to-door cosmetic veneer salesperson, involved in the crew’s plot. Name is exact script text; no ethnicity or accent inference.",
       "design": {
         "age": "Adult; specific age unestablished.",
         "build": "Lean, polished adult; expressive posture",
@@ -593,7 +577,7 @@
       },
       "narrative": {
         "motivation": "Maintain credibility and get through awkward encounters",
-        "relationships": "Connor and Mick contacts"
+        "relationships": "Connor accompanies Christian in mission 5; Mario scene partner in mission 18."
       },
       "motion": {
         "walkMps": 1.53,
@@ -635,27 +619,25 @@
         "emotion": "Confidence, embarrassment, worry",
         "sample": "Let me start with the least complicated part of the pitch.",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "script-character"
     },
     {
       "id": "hank",
-      "name": "Hank",
+      "name": "Greg the Plower",
       "aliases": [
-        "Greg",
-        "Greg the Plower"
+        "Greg"
       ],
       "kind": "human",
       "tier": "named",
       "role": "Plow operator and recovery helper",
       "sourceRefs": [
-        "docs/STORY_BIBLE.md#extended-syndicate--contacts",
-        "story_campaign.mjs#CAST",
-        "story_campaign.mjs#CAMPAIGN"
+        "docs/STORY_BIBLE.md#extended-syndicate--contacts"
       ],
-      "evidence": "Narrative counterpart is heavyweight plow fleet operator; public Hank assists winter recovery.",
+      "evidence": "Script: heavyweight snowplow fleet operator; winter escort and recovery work.",
       "design": {
         "age": "Adult; specific age unestablished.",
-        "build": "Broad heavyset adult silhouette, no health inference",
+        "build": "Script says heavyweight; broad heavyset adult silhouette, exact dimensions and health unestablished.",
         "wardrobe": "Layered canvas work coat, thermal hat, dark insulated gloves, waterproof insulated boots; reflective neutral stripes",
         "skin": "Fair warm chosen",
         "hair": "Brown-gray stubble; cap hides most hair",
@@ -664,7 +646,7 @@
       },
       "narrative": {
         "motivation": "Get crew and equipment safely through winter",
-        "relationships": "Connor and Nico work contacts; Brick ally"
+        "relationships": "Connor and Anthony crew contacts; Ryan participates in later sequence."
       },
       "motion": {
         "walkMps": 1.2,
@@ -706,24 +688,22 @@
         "emotion": "Calm, frustration, protective resolve",
         "sample": "Just enough snow to ruin everybody’s plans.",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "script-character"
     },
     {
       "id": "zeke",
-      "name": "Zeke",
+      "name": "Zach (Miami)",
       "aliases": [
-        "Zach",
-        "Zach (Miami)"
+        "Zach"
       ],
       "kind": "human",
       "tier": "named",
       "role": "Florida contact",
       "sourceRefs": [
-        "docs/STORY_BIBLE.md#extended-syndicate--contacts",
-        "story_campaign.mjs#CAST",
-        "story_campaign.mjs#CAMPAIGN"
+        "docs/STORY_BIBLE.md#extended-syndicate--contacts"
       ],
-      "evidence": "Narrative VIP concierge; public Zeke mostly remote calls. No location or employer-specific likeness.",
+      "evidence": "Script: former Rochester native and hospitality concierge in Miami; offers Connor an arrangement remotely.",
       "design": {
         "age": "Adult; specific age unestablished.",
         "build": "Lean composed adult, intentionally generic",
@@ -735,7 +715,7 @@
       },
       "narrative": {
         "motivation": "Maintain connection despite distance; conflicting goals create tension",
-        "relationships": "Connor former local contact; Cal rivalry in narrative"
+        "relationships": "Connor contact; Jimmy and Zach hold active mutual contempt in the script."
       },
       "motion": {
         "walkMps": 1.4,
@@ -777,23 +757,22 @@
         "emotion": "Warmth, persuasion, pressure, uncertainty",
         "sample": "Think about it. I will call tomorrow.",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "script-character"
     },
     {
       "id": "cal",
-      "name": "Cal",
+      "name": "Jimmy",
       "aliases": [
-        "Jimmy"
+        "Jimmy (Orlando)"
       ],
       "kind": "human",
       "tier": "named",
       "role": "HVAC foreman and traveling visitor",
       "sourceRefs": [
-        "docs/STORY_BIBLE.md#extended-syndicate--contacts",
-        "story_campaign.mjs#CAST",
-        "story_campaign.mjs#CAMPAIGN"
+        "docs/STORY_BIBLE.md#extended-syndicate--contacts"
       ],
-      "evidence": "Narrative former local HVAC foreman, partner and pets; public Cal travel updates and escort.",
+      "evidence": "Script: former Rochester local and Orlando HVAC installation foreman; Nina partner; Sammy and Lola pets; mutual contempt with Zach.",
       "design": {
         "age": "Adult; specific age unestablished.",
         "build": "Sturdy average-height adult with practical stance",
@@ -805,7 +784,7 @@
       },
       "narrative": {
         "motivation": "Protect partner and pets; find normalcy",
-        "relationships": "Noa partner; Sammy and Lola pets; Zeke mutual disagreement in narrative"
+        "relationships": "Nina partner; Sammy and Lola pets; Zach mutually disliked; Connor regional contact."
       },
       "motion": {
         "walkMps": 1.4,
@@ -847,23 +826,22 @@
         "emotion": "Protectiveness, frustration, relief",
         "sample": "Everyone accounted for? Good. Let’s keep moving.",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "script-character"
     },
     {
       "id": "noa",
-      "name": "Noa",
+      "name": "Nina",
       "aliases": [
-        "Nina"
+        "Nina (Orlando)"
       ],
       "kind": "human",
       "tier": "named",
-      "role": "Cal’s observant partner",
+      "role": "Jimmy’s observant partner",
       "sourceRefs": [
-        "docs/STORY_BIBLE.md#extended-syndicate--contacts",
-        "story_campaign.mjs#CAST",
-        "story_campaign.mjs#CAMPAIGN"
+        "docs/STORY_BIBLE.md#extended-syndicate--contacts"
       ],
-      "evidence": "Narrative counterpart hyper-observant partner; public Noa reports on pets and safety.",
+      "evidence": "Script: hyper-observant partner of Jimmy; former Rochester local, travels with Sammy and Lola.",
       "design": {
         "age": "Adult; specific age unestablished.",
         "build": "Average compact adult silhouette",
@@ -875,7 +853,7 @@
       },
       "narrative": {
         "motivation": "Keep travel group safe and together",
-        "relationships": "Cal partner; Sammy and Lola family pets"
+        "relationships": "Jimmy partner; Sammy and Lola pets."
       },
       "motion": {
         "walkMps": 1.34,
@@ -917,25 +895,25 @@
         "emotion": "Concern, humor, reassurance",
         "sample": "Please tell me where the cat carrier is.",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "script-character"
     },
     {
       "id": "callahan",
-      "name": "Callahan",
+      "name": "Declan Callahan",
       "aliases": [
         "Declan",
-        "Declan Callahan"
+        "Callahan"
       ],
       "kind": "human",
       "tier": "named",
       "role": "Fictional Buffalo Brass boss (future individual)",
       "sourceRefs": [
-        "docs/STORY_BIBLE.md#section-3-antagonists--rival-factions",
-        "story_campaign.mjs#CAMPAIGN"
+        "docs/STORY_BIBLE.md#section-3-antagonists--rival-factions"
       ],
-      "evidence": "Narrative boss is named; current campaign uses the Brass collective, no verified personal appearance.",
+      "evidence": "Script names Declan Callahan as leader of the Buffalo Brass, central antagonist and final encounter. Current runtime uses a collective faction stand-in; no visual biography given.",
       "design": {
-        "age": "Adult unless later script establishes otherwise.",
+        "age": "Adult; exact age unestablished.",
         "build": "Broad refined mature adult design; age not canonical",
         "wardrobe": "Dark charcoal wool coat, muted suit, plain gloves; no faction-coded ethnicity",
         "skin": "Light neutral chosen",
@@ -945,7 +923,7 @@
       },
       "narrative": {
         "motivation": "Retain authority in fiction; negotiate final conflict",
-        "relationships": "Brass representatives; Connor fictional antagonist"
+        "relationships": "Buffalo Brass authority; Connor and Anthony antagonists in the plot."
       },
       "motion": {
         "walkMps": 1.19,
@@ -987,25 +965,24 @@
         "emotion": "Cold restraint, annoyance, resignation",
         "sample": "We need to settle the conversation.",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "script-character"
     },
     {
       "id": "brass",
-      "name": "The Brass Representative",
+      "name": "The Buffalo Brass",
       "aliases": [
-        "The Brass",
-        "Buffalo Brass",
-        "Representative"
+        "Buffalo Brass"
       ],
       "kind": "human",
       "tier": "named",
-      "role": "Current campaign collective contact and antagonist stand-in",
+      "role": "Script faction; collective contact ID in current prototype",
       "sourceRefs": [
         "docs/STORY_BIBLE.md#section-3-antagonists--rival-factions",
         "story_campaign.mjs#CAMPAIGN",
         "story_campaign.mjs#CAST"
       ],
-      "evidence": "Collective in runtime; bosses, enforcers and financiers have separate future role profiles. No real society or individual portrayal.",
+      "evidence": "The script identifies the Buffalo Brass under Declan Callahan. Runtime uses a collective stand-in; not an individually named person.",
       "design": {
         "age": "Adult unless later script establishes otherwise.",
         "build": "Neutral adult build variation",
@@ -1059,24 +1036,24 @@
         "emotion": "Suspicion, impatience, measured resolve",
         "sample": "We can discuss this.",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "script-role"
     },
     {
       "id": "rival",
-      "name": "Rival Foreman",
+      "name": "The Waste Ninjas",
       "aliases": [
-        "Foreman",
-        "Waste Ninjas Foreman"
+        "Waste Ninjas"
       ],
       "kind": "human",
       "tier": "named",
-      "role": "Fictional competing hauling crew contact",
+      "role": "Script rival firm; collective contact ID in current prototype",
       "sourceRefs": [
         "docs/STORY_BIBLE.md#section-3-antagonists--rival-factions",
         "story_campaign.mjs#CAMPAIGN",
         "story_campaign.mjs#CAST"
       ],
-      "evidence": "Waste Ninjas use high-visibility gear; campaign uses Rival Foreman.",
+      "evidence": "The script names the Waste Ninjas and high-visibility clothing. A foreman is a runtime stand-in, not a named script character.",
       "design": {
         "age": "Adult unless later script establishes otherwise.",
         "build": "Stocky adult variation; no violence-linked physical assumptions",
@@ -1088,7 +1065,7 @@
       },
       "narrative": {
         "motivation": "Business rivalry and work territory tension",
-        "relationships": "Waste Ninjas workers; Connor and Nico rivals"
+        "relationships": "Waste Ninjas workers; Connor and Anthony rivals"
       },
       "motion": {
         "walkMps": 1.38,
@@ -1130,7 +1107,8 @@
         "emotion": "Irritation, competitiveness, de-escalation",
         "sample": "We can both finish our jobs if we stop arguing.",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "script-role"
     },
     {
       "id": "customer",
@@ -1146,7 +1124,7 @@
         "story_campaign.mjs#CAST",
         "story_campaign.mjs#CAMPAIGN-missions-1-2"
       ],
-      "evidence": "Current role reused for customer, signed receipt and dispatcher. Separate variants should remain ordinary NPCs.",
+      "evidence": "Current role reused for customer, signed receipt and dispatcher. Separate variants should remain ordinary NPCs. Runtime-only design template; not a script character.",
       "design": {
         "age": "Adult unless later script establishes otherwise.",
         "build": "Several adult sizes; neutral stance",
@@ -1200,7 +1178,8 @@
         "emotion": "Courtesy, impatience, appreciation",
         "sample": "Let me find the delivery ticket.",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "runtime-only"
     },
     {
       "id": "brass-enforcer",
@@ -1267,7 +1246,8 @@
         "emotion": "Contextual neutrality, interest, concern or relief",
         "sample": "Let’s talk this through.",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "script-role"
     },
     {
       "id": "brass-collector",
@@ -1334,7 +1314,8 @@
         "emotion": "Contextual neutrality, interest, concern or relief",
         "sample": "Let’s talk this through.",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "script-role"
     },
     {
       "id": "brass-tracker",
@@ -1401,20 +1382,20 @@
         "emotion": "Contextual neutrality, interest, concern or relief",
         "sample": "Let’s talk this through.",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "script-role"
     },
     {
       "id": "brass-financier",
-      "name": "Brass Financier",
+      "name": "Regional Financier",
       "aliases": [],
       "kind": "human",
       "tier": "crowd",
       "role": "Fictional decision-maker",
       "sourceRefs": [
-        "docs/STORY_BIBLE.md#section-3-antagonists--rival-factions",
-        "story_campaign.mjs#CAMPAIGN"
+        "docs/STORY_BIBLE.md#mission-22-high-roller-protocol"
       ],
-      "evidence": "Story mission 22 regional financiers; current representative stand-in.",
+      "evidence": "Script explicitly identifies regional financiers, not named people.",
       "design": {
         "age": "Adult unless later script establishes otherwise.",
         "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
@@ -1468,7 +1449,8 @@
         "emotion": "Contextual neutrality, interest, concern or relief",
         "sample": "Let’s talk this through.",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "script-role"
     },
     {
       "id": "waste-ninjas-worker",
@@ -1535,7 +1517,8 @@
         "emotion": "Contextual neutrality, interest, concern or relief",
         "sample": "Let’s talk this through.",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "script-role"
     },
     {
       "id": "casino-security",
@@ -1602,7 +1585,8 @@
         "emotion": "Contextual neutrality, interest, concern or relief",
         "sample": "Let’s talk this through.",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "script-role"
     },
     {
       "id": "casino-staff",
@@ -1669,7 +1653,8 @@
         "emotion": "Contextual neutrality, interest, concern or relief",
         "sample": "Let’s talk this through.",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "script-role"
     },
     {
       "id": "private-security",
@@ -1736,7 +1721,8 @@
         "emotion": "Contextual neutrality, interest, concern or relief",
         "sample": "Let’s talk this through.",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "script-role"
     },
     {
       "id": "state-police",
@@ -1803,7 +1789,8 @@
         "emotion": "Contextual neutrality, interest, concern or relief",
         "sample": "Let’s talk this through.",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "script-role"
     },
     {
       "id": "pittsford-employer",
@@ -1816,7 +1803,7 @@
         "docs/STORY_BIBLE.md#section-5-master-campaign-outline",
         "story_campaign.mjs#CAMPAIGN"
       ],
-      "evidence": "Story Lena/Lauren household employer implied; no physical biography.",
+      "evidence": "Story Lauren/Lauren household employer implied; no physical biography.",
       "design": {
         "age": "Adult unless later script establishes otherwise.",
         "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
@@ -1870,7 +1857,8 @@
         "emotion": "Contextual neutrality, interest, concern or relief",
         "sample": "Let’s talk this through.",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "script-role"
     },
     {
       "id": "estate-bookmaker",
@@ -1937,7 +1925,8 @@
         "emotion": "Contextual neutrality, interest, concern or relief",
         "sample": "Let’s talk this through.",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "script-role"
     },
     {
       "id": "commuter",
@@ -1950,7 +1939,7 @@
         "world_sim.js#PERSONAS",
         "world_sim.js#paceFor"
       ],
-      "evidence": "Runtime PERSONAS pace 1.5; phone idle chance .12.",
+      "evidence": "Runtime PERSONAS pace 1.5; phone idle chance .12. Runtime-only design template; not a script character.",
       "design": {
         "age": "Adult unless later script establishes otherwise.",
         "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
@@ -2004,7 +1993,8 @@
         "emotion": "Contextual neutrality, interest, concern or relief",
         "sample": "Sorry, I’m going to miss my bus.",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "runtime-only"
     },
     {
       "id": "stroller",
@@ -2017,7 +2007,7 @@
         "world_sim.js#PERSONAS",
         "world_sim.js#paceFor"
       ],
-      "evidence": "Runtime PERSONAS pace 1.05; look/talk idles.",
+      "evidence": "Runtime PERSONAS pace 1.05; look/talk idles. Runtime-only design template; not a script character.",
       "design": {
         "age": "Adult unless later script establishes otherwise.",
         "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
@@ -2071,7 +2061,8 @@
         "emotion": "Contextual neutrality, interest, concern or relief",
         "sample": "A good day to go for a walk.",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "runtime-only"
     },
     {
       "id": "phone",
@@ -2084,7 +2075,7 @@
         "world_sim.js#PERSONAS",
         "world_sim.js#paceFor"
       ],
-      "evidence": "Runtime PERSONAS pace 1.2; phone idle chance .45.",
+      "evidence": "Runtime PERSONAS pace 1.2; phone idle chance .45. Runtime-only design template; not a script character.",
       "design": {
         "age": "Adult unless later script establishes otherwise.",
         "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
@@ -2138,7 +2129,8 @@
         "emotion": "Contextual neutrality, interest, concern or relief",
         "sample": "I will call back in a minute.",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "runtime-only"
     },
     {
       "id": "talker",
@@ -2151,7 +2143,7 @@
         "world_sim.js#PERSONAS",
         "world_sim.js#paceFor"
       ],
-      "evidence": "Runtime PERSONAS pace 1.2; talk idle chance .4.",
+      "evidence": "Runtime PERSONAS pace 1.2; talk idle chance .4. Runtime-only design template; not a script character.",
       "design": {
         "age": "Adult unless later script establishes otherwise.",
         "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
@@ -2205,7 +2197,8 @@
         "emotion": "Contextual neutrality, interest, concern or relief",
         "sample": "How’s your day going?",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "runtime-only"
     },
     {
       "id": "jogger",
@@ -2218,7 +2211,7 @@
         "world_sim.js#PERSONAS",
         "world_sim.js#paceFor"
       ],
-      "evidence": "Runtime PERSONAS active pace 2.9 jogging; no idle list. 1.4 walk is fallback design.",
+      "evidence": "Runtime PERSONAS active pace 2.9 jogging; no idle list. 1.4 walk is fallback design. Runtime-only design template; not a script character.",
       "design": {
         "age": "Adult unless later script establishes otherwise.",
         "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
@@ -2272,7 +2265,8 @@
         "emotion": "Contextual neutrality, interest, concern or relief",
         "sample": "On your left!",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "runtime-only"
     },
     {
       "id": "traffic-driver",
@@ -2285,7 +2279,7 @@
         "gameplay.js#traffic",
         "open_world.js#traffic-car-interaction"
       ],
-      "evidence": "Current vehicle drivers react to interruptions.",
+      "evidence": "Current vehicle drivers react to interruptions. Runtime-only design template; not a script character.",
       "design": {
         "age": "Adult unless later script establishes otherwise.",
         "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
@@ -2339,7 +2333,8 @@
         "emotion": "Contextual neutrality, interest, concern or relief",
         "sample": "Can I help you?",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "runtime-only"
     },
     {
       "id": "police-officer",
@@ -2407,7 +2402,8 @@
         "emotion": "Contextual neutrality, interest, concern or relief",
         "sample": "Can I help you?",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "script-role"
     },
     {
       "id": "desk-sergeant",
@@ -2419,7 +2415,7 @@
       "sourceRefs": [
         "world_sim.js#wakeLines"
       ],
-      "evidence": "The release text mentions desk sergeant.",
+      "evidence": "The release text mentions desk sergeant. Runtime-only design template; not a script character.",
       "design": {
         "age": "Adult unless later script establishes otherwise.",
         "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
@@ -2473,7 +2469,8 @@
         "emotion": "Contextual neutrality, interest, concern or relief",
         "sample": "Can I help you?",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "runtime-only"
     },
     {
       "id": "nurse",
@@ -2485,7 +2482,7 @@
       "sourceRefs": [
         "world_sim.js#wakeLines"
       ],
-      "evidence": "Hospital wake line mentions nurse.",
+      "evidence": "Hospital wake line mentions nurse. Runtime-only design template; not a script character.",
       "design": {
         "age": "Adult unless later script establishes otherwise.",
         "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
@@ -2539,7 +2536,8 @@
         "emotion": "Contextual neutrality, interest, concern or relief",
         "sample": "Can I help you?",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "runtime-only"
     },
     {
       "id": "shop-clerk",
@@ -2552,7 +2550,7 @@
         "shops.js",
         "world_sim.js#openAt"
       ],
-      "evidence": "Shop opening and service functionality; no named actor required.",
+      "evidence": "Shop opening and service functionality; no named actor required. Runtime-only design template; not a script character.",
       "design": {
         "age": "Adult unless later script establishes otherwise.",
         "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
@@ -2606,7 +2604,8 @@
         "emotion": "Contextual neutrality, interest, concern or relief",
         "sample": "Can I help you?",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "runtime-only"
     },
     {
       "id": "service-worker",
@@ -2619,7 +2618,7 @@
         "jobs.js",
         "story_campaign.mjs#CAMPAIGN"
       ],
-      "evidence": "Job and cargo interactions imply background workers.",
+      "evidence": "Job and cargo interactions imply background workers. Runtime-only design template; not a script character.",
       "design": {
         "age": "Adult unless later script establishes otherwise.",
         "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
@@ -2673,7 +2672,8 @@
         "emotion": "Contextual neutrality, interest, concern or relief",
         "sample": "Can I help you?",
         "source": "Original suggested line; not canonical dialogue"
-      }
+      },
+      "sourceKind": "runtime-only"
     },
     {
       "id": "ringo",
@@ -2684,13 +2684,13 @@
       ],
       "kind": "quadruped",
       "tier": "animal",
-      "role": "Playable-world companion cat",
+      "role": "Existing game companion, outside the synced story cast",
       "sourceRefs": [
         "ART_BIBLE.md#5-character-art-and-motion",
         "gameplay.js#RINGO",
         "open_world.js#ringoModel"
       ],
-      "evidence": "Orange-and-white cat and lick behavior supported by existing art and code; current prototype green eyes and white paws. Preserve approved markings. No real pet likeness beyond specified visual identity.",
+      "evidence": "Orange-and-white companion supported by the existing game art and code; not named in the authoritative story script. Preserve the approved markings.",
       "design": {
         "age": "Adult or age unknown; exact age unestablished.",
         "build": "Compact domestic cat; current shape subject to revised approved model",
@@ -2744,23 +2744,25 @@
         "emotion": "Curiosity, comfort, startle through body language",
         "sample": "[soft meow]",
         "source": "Non-verbal proposed sound; no voice actor imitation"
-      }
+      },
+      "sourceKind": "runtime-only"
     },
     {
       "id": "sammy",
       "name": "Sammy",
-      "aliases": [],
+      "aliases": [
+        "Sammy the Akita"
+      ],
       "kind": "quadruped",
       "tier": "animal",
       "role": "Narrative family dog",
       "sourceRefs": [
-        "docs/STORY_BIBLE.md#extended-syndicate--contacts",
-        "story_campaign.mjs#CAMPAIGN-mission-8"
+        "docs/STORY_BIBLE.md#extended-syndicate--contacts"
       ],
-      "evidence": "Narrative Akita; campaign travel message only. Color/appearance unknown.",
+      "evidence": "Script names Sammy, an Akita traveling with Jimmy and Nina; specific fur colors and markings unknown.",
       "design": {
         "age": "Adult or age unknown; exact age unestablished.",
-        "build": "Original Akita-inspired silhouette, no real-pet markings inferred",
+        "build": "Script Akita breed; original Akita-inspired silhouette, no particular real markings inferred.",
         "wardrobe": "No clothes; optional plain collar only with art approval.",
         "skin": "Natural animal skin beneath fur; nose/pads with roughness.",
         "hair": "Cream and muted reddish topcoat design choice, soft undercoat card normals",
@@ -2769,7 +2771,7 @@
       },
       "narrative": {
         "motivation": "Stay comfortable near family",
-        "relationships": "Cal and Noa’s pet; Lola co-traveler"
+        "relationships": "Jimmy and Nina’s dog; Lola co-traveler."
       },
       "motion": {
         "walkMps": 1.4,
@@ -2811,32 +2813,34 @@
         "emotion": "Curiosity, comfort, startle through body language",
         "sample": "[gentle pant]",
         "source": "Non-verbal proposed sound; no voice actor imitation"
-      }
+      },
+      "sourceKind": "script-character"
     },
     {
       "id": "lola",
       "name": "Lola",
-      "aliases": [],
+      "aliases": [
+        "Lola the cat"
+      ],
       "kind": "quadruped",
       "tier": "animal",
       "role": "Narrative family cat",
       "sourceRefs": [
-        "docs/STORY_BIBLE.md#extended-syndicate--contacts",
-        "story_campaign.mjs#CAMPAIGN-mission-8"
+        "docs/STORY_BIBLE.md#extended-syndicate--contacts"
       ],
-      "evidence": "Narrative grey domestic cat; campaign travel message only. No exact markings.",
+      "evidence": "Script names Lola, a grey domestic cat traveling with Jimmy and Nina; exact markings unknown.",
       "design": {
         "age": "Adult or age unknown; exact age unestablished.",
         "build": "Original domestic cat shape",
         "wardrobe": "No clothes; optional plain collar only with art approval.",
         "skin": "Natural animal skin beneath fur; nose/pads with roughness.",
-        "hair": "Soft gray fur palette and subtle cool variation; not Ringo recolored silhouette",
+        "hair": "Script grey domestic cat; soft gray fur palette with subtle cool variation proposed.",
         "eyes": "Amber design choice",
         "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
       },
       "narrative": {
         "motivation": "Stay near familiar family",
-        "relationships": "Cal and Noa’s pet; Sammy co-traveler"
+        "relationships": "Jimmy and Nina’s cat; Sammy co-traveler."
       },
       "motion": {
         "walkMps": 1.35,
@@ -2878,7 +2882,209 @@
         "emotion": "Curiosity, comfort, startle through body language",
         "sample": "[quiet meow]",
         "source": "Non-verbal proposed sound; no voice actor imitation"
-      }
+      },
+      "sourceKind": "script-character"
+    },
+    {
+      "id": "unidentified-spotter",
+      "name": "Unidentified spotters",
+      "aliases": [],
+      "kind": "human",
+      "tier": "crowd",
+      "role": "Unnamed story-role template; no visual identity specified",
+      "sourceRefs": [
+        "docs/STORY_BIBLE.md#mission-16"
+      ],
+      "evidence": "Recurring unnamed role explicitly appears in story mission 16. No individual name or physical trait established.",
+      "design": {
+        "age": "Adult unless later script establishes otherwise.",
+        "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
+        "wardrobe": "Plain dark jacket, understated jeans and boots",
+        "skin": "Diverse, original skin tones; no identity inference",
+        "hair": "Modular short/long styles and hair colors; headwear optional",
+        "eyes": "Diverse natural eye colors",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Serve the narrative scene’s dramatic conflict without inventing a named character.",
+        "relationships": "Fictional role only; no asserted private identity."
+      },
+      "motion": {
+        "walkMps": 1.3,
+        "jogMps": 2.85,
+        "sprintMps": 4.7,
+        "leanDegrees": 4.5,
+        "blinkSeconds": {
+          "min": 2.5,
+          "max": 6
+        },
+        "lookAtRadiusM": 7
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            8500,
+            4000,
+            1200
+          ],
+          "textureMaxPx": 512,
+          "materialSlotsMax": 2,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 1024
+        }
+      },
+      "animation": {
+        "posture": "Natural balanced stance, small contextual gesture",
+        "facial": "Natural blink, gaze shift and expression appropriate to context; crowd LOD uses head movement only",
+        "environment": "Approach meeting, wait and walk away",
+        "vehicle": "Neutral passenger/driver entry only as needed",
+        "item": "Generic unbranded prop"
+      },
+      "voice": {
+        "cadence": "Natural role-appropriate pacing, no assigned regional or ethnic accent",
+        "emotion": "Contextual neutrality, interest, concern or relief",
+        "sample": "Let’s talk this through.",
+        "source": "Original suggested line; not canonical dialogue"
+      },
+      "sourceKind": "script-role"
+    },
+    {
+      "id": "brass-interceptor",
+      "name": "Callahan’s highway interceptors",
+      "aliases": [],
+      "kind": "human",
+      "tier": "crowd",
+      "role": "Unnamed Buffalo Brass story-role template",
+      "sourceRefs": [
+        "docs/STORY_BIBLE.md#mission-20"
+      ],
+      "evidence": "Recurring unnamed role explicitly appears in story mission 20. No individual name or physical trait established.",
+      "design": {
+        "age": "Adult unless later script establishes otherwise.",
+        "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
+        "wardrobe": "Plain dark jacket, understated jeans and boots",
+        "skin": "Diverse, original skin tones; no identity inference",
+        "hair": "Modular short/long styles and hair colors; headwear optional",
+        "eyes": "Diverse natural eye colors",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Serve the narrative scene’s dramatic conflict without inventing a named character.",
+        "relationships": "Fictional role only; no asserted private identity."
+      },
+      "motion": {
+        "walkMps": 1.3,
+        "jogMps": 2.85,
+        "sprintMps": 4.7,
+        "leanDegrees": 4.5,
+        "blinkSeconds": {
+          "min": 2.5,
+          "max": 6
+        },
+        "lookAtRadiusM": 7
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            8500,
+            4000,
+            1200
+          ],
+          "textureMaxPx": 512,
+          "materialSlotsMax": 2,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 1024
+        }
+      },
+      "animation": {
+        "posture": "Natural balanced stance, small contextual gesture",
+        "facial": "Natural blink, gaze shift and expression appropriate to context; crowd LOD uses head movement only",
+        "environment": "Approach meeting, wait and walk away",
+        "vehicle": "Neutral passenger/driver entry only as needed",
+        "item": "Generic unbranded prop"
+      },
+      "voice": {
+        "cadence": "Natural role-appropriate pacing, no assigned regional or ethnic accent",
+        "emotion": "Contextual neutrality, interest, concern or relief",
+        "sample": "Let’s talk this through.",
+        "source": "Original suggested line; not canonical dialogue"
+      },
+      "sourceKind": "script-role"
+    },
+    {
+      "id": "brass-hit-squad",
+      "name": "Hit squad",
+      "aliases": [],
+      "kind": "human",
+      "tier": "crowd",
+      "role": "Unnamed Buffalo Brass story-role template",
+      "sourceRefs": [
+        "docs/STORY_BIBLE.md#mission-21"
+      ],
+      "evidence": "Recurring unnamed role explicitly appears in story mission 21. No individual name or physical trait established.",
+      "design": {
+        "age": "Adult unless later script establishes otherwise.",
+        "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
+        "wardrobe": "Plain dark jacket, understated jeans and boots",
+        "skin": "Diverse, original skin tones; no identity inference",
+        "hair": "Modular short/long styles and hair colors; headwear optional",
+        "eyes": "Diverse natural eye colors",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Serve the narrative scene’s dramatic conflict without inventing a named character.",
+        "relationships": "Fictional role only; no asserted private identity."
+      },
+      "motion": {
+        "walkMps": 1.3,
+        "jogMps": 2.85,
+        "sprintMps": 4.7,
+        "leanDegrees": 4.5,
+        "blinkSeconds": {
+          "min": 2.5,
+          "max": 6
+        },
+        "lookAtRadiusM": 7
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            8500,
+            4000,
+            1200
+          ],
+          "textureMaxPx": 512,
+          "materialSlotsMax": 2,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 1024
+        }
+      },
+      "animation": {
+        "posture": "Natural balanced stance, small contextual gesture",
+        "facial": "Natural blink, gaze shift and expression appropriate to context; crowd LOD uses head movement only",
+        "environment": "Approach meeting, wait and walk away",
+        "vehicle": "Neutral passenger/driver entry only as needed",
+        "item": "Generic unbranded prop"
+      },
+      "voice": {
+        "cadence": "Natural role-appropriate pacing, no assigned regional or ethnic accent",
+        "emotion": "Contextual neutrality, interest, concern or relief",
+        "sample": "Let’s talk this through.",
+        "source": "Original suggested line; not canonical dialogue"
+      },
+      "sourceKind": "script-role"
     }
   ]
 }

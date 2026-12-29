@@ -1124,6 +1124,77 @@
    "model": "photographic model (photoreal/crimelab)",
    "current_status": "County forensic laboratory.",
    "next_step": "Owner review."
+  },
+  {
+   "id": "rsf-warehouse",
+   "name": "RSF Restaurant Supply",
+   "district": "remaining-city",
+   "map_names": [
+    "rsf restaurant supply"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://nysgeohub.ny.gov/arcgis/rest/services/Basemap/NYS_Building_Footprints/FeatureServer/1"
+   ],
+   "osm_id": null,
+   "model": "photographic model (photoreal/rsf)",
+   "current_status": "Story location: Connor's day job. The name is fictional.",
+   "next_step": "Owner review."
+  },
+  {
+   "id": "connors-house",
+   "name": "Connor's house",
+   "district": "fairport",
+   "map_names": [
+    "connor's house"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [],
+   "osm_id": "osm-way-296192847",
+   "model": "photographic model (photoreal/crescent)",
+   "current_status": "Story location in Fairport.",
+   "next_step": "Owner review."
+  },
+  {
+   "id": "fairport-lift-bridge",
+   "name": "Fairport Lift Bridge",
+   "district": "fairport",
+   "map_names": [
+    "fairport lift bridge"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://historicbridges.org/bridges/browser/?bridgebrowser=newyork/fairportmain/",
+    "https://loc.gov/pictures/item/ny2263",
+    "https://commons.wikimedia.org/wiki/File:Lift_Bridge_at_Fairport_on_the_Erie_Canal_(9279964518).jpg"
+   ],
+   "osm_id": "osm-way-1503796530",
+   "model": "photographic model (photoreal/liftbridge)",
+   "current_status": "Shown lowered.",
+   "next_step": "Owner review; later, make it lift for boats."
+  },
+  {
+   "id": "box-factory",
+   "name": "The Box Factory",
+   "district": "fairport",
+   "map_names": [
+    "the box factory"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://www.loopnet.com/Listing/6-N-Main-St-Fairport-NY/43209964/",
+    "https://bonniepagano.com/blog/fairports-coffee-map-just-changed-heres-where-the-village-gets-its-morning-cup-now",
+    "https://luluroc.com/",
+    "https://www.roccitymag.com/culture/lulu-brings-la-style-street-food-to-fairport-8767946/"
+   ],
+   "osm_id": "osm-way-120105986",
+   "model": "photographic model (photoreal/boxfactory)",
+   "current_status": "Cafes, shops and offices.",
+   "next_step": "A photograph of the Main Street front, then owner review."
   }
  ]
 }

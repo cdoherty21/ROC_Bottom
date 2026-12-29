@@ -186,8 +186,8 @@ async function loadNear(e) { const d = await unpack('part', url(e, 'near.bin.gz'
 // ---- what stands where
 function blockOf(meta) {                                          // plain prisms from the collision outlines
   const P = [], N = [], C = []; const push = (a, b, c, n) => { P.push(...a, ...b, ...c); N.push(...n, ...n, ...n); C.push(...meta.tone, ...meta.tone, ...meta.tone); };
-  for (const {top, ring} of meta.solids) {
-    const r = ring.slice(0, -1), area = r.reduce((s, p, i) => { const q = r[(i+1)%r.length]; return s+p[0]*q[1]-q[0]*p[1]; }, 0), o = area > 0 ? r : r.slice().reverse(), z0 = meta.base-1.5, z1 = meta.base+top;
+  for (const {top, ring, low: under} of meta.solids) {
+    const r = ring.slice(0, -1), area = r.reduce((s, p, i) => { const q = r[(i+1)%r.length]; return s+p[0]*q[1]-q[0]*p[1]; }, 0), o = area > 0 ? r : r.slice().reverse(), z0 = meta.base+(under ?? -1.5), z1 = meta.base+top;
     o.forEach((p, i) => { const q = o[(i+1)%o.length], L = Math.hypot(q[0]-p[0], q[1]-p[1]) || 1, n = [(q[1]-p[1])/L, 0, (q[0]-p[0])/L], A = [p[0], z0, -p[1]], B = [q[0], z0, -q[1]], D = [q[0], z1, -q[1]], E = [p[0], z1, -p[1]]; push(A, B, D, n); push(A, D, E, n); });
     for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(o.map(p => new THREE.Vector2(...p)), [])) push([o[a][0], z1, -o[a][1]], [o[b][0], z1, -o[b][1]], [o[c][0], z1, -o[c][1]], [0, 1, 0]);
   }

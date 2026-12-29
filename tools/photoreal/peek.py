@@ -18,6 +18,8 @@ if __name__ == '__main__':
     key, out, a = sys.argv[1], sys.argv[2], sys.argv[3:]; site = gp.SITES[key]; views = {**json.load(open(gp.ROOT/'qa/views.json'))['views'], **{n: v for f in (gp.HERE/'sites').glob('*.json') for n, v in json.load(open(f)).get('views', {}).items()}}; vs = []
     if a and a[0].lstrip('-').replace('.', '').isdigit(): n = [float(x) for x in a]; vs = [dict(x=n[0], y=n[1], yaw=n[2], pitch=n[3], h=n[4] if len(n) > 4 else 1.7, fov=n[5] if len(n) > 5 else 62)]
     else: vs = [views[x] for x in a]
+    if site['base'] < 0:                                                   # Fairport: the ground there is far from the model's zero, so stand on the real terrain
+        import terrain; vs = [{**v, 'h': (g if (g := terrain.height(v['x'], v['y'])) == g else site['base'])+v.get('h', 1.7)-site['base']} for v in vs]
     s, own, _ = gp.geometry(key); P, N, T, UV, M, X, D = sc.arrays(s); lin = np.zeros((len(sc.MATS), 3))
     for i in np.unique(M):
         n = sc.MATS[i]

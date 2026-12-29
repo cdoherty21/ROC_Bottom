@@ -68,6 +68,54 @@ def js_object_keys(path, name):
         raise ValueError(f"Could not locate {name} in {path.name}")
     return set(re.findall(r"^\s{2}([a-zA-Z0-9_]+)\s*:\s*\{", match.group(1), re.M))
 
+# Internal gameplay IDs predate the authoritative source-cast correction. They
+# are compatibility identifiers, not character labels. This mapping is reviewed
+# against the synced script, never against the old placeholder campaign.
+SCRIPT_CHARACTER_IDS = {
+    "connor": "Connor",
+    "nico": 'Anthony "DiLeo" DiLeo',
+    "lena": "Lauren",
+    "rae": "Lex",
+    "wes": "Wilkie",
+    "broker": "Pete the Gambler",
+    "brick": 'Ryan "Headlocker" Haigh',
+    "mick": "Mario the Greek",
+    "jules": "Christian the Guido",
+    "hank": "Greg the Plower",
+    "zeke": "Zach (Miami)",
+    "cal": "Jimmy",
+    "noa": "Nina",
+    "sammy": "Sammy",
+    "lola": "Lola",
+    "callahan": "Declan Callahan",
+}
+def script_character_names(root=ROOT):
+    """Derive names from the synced narrative, including its joint and pet entries.
+
+    A story-cast edit must be reviewed in registry data (no silently invented
+    substitute or omitted cast member). The antagonist and pets are explicitly
+    named in prose rather than their own bullet headings.
+    """
+    text = (root / "docs/STORY_BIBLE.md").read_text(encoding="utf-8").replace(chr(92) + '"', '"')
+    section2 = re.search(r"^# \*\*Section 2:.*?$(.*?)(?=^# \*\*Section 3:)", text, re.M | re.S)
+    section3 = re.search(r"^# \*\*Section 3:.*?$(.*?)(?=^# \*\*Section 4:)", text, re.M | re.S)
+    if not section2 or not section3:
+        raise ValueError("Synced story cast sections missing")
+    names = set()
+    for name in re.findall(r"^\* \*\*(.+?):\*\*", section2.group(1), re.M):
+        if " & " in name:
+            joint = re.sub(r" \(Orlando\)$", "", name)
+            names.update(joint.split(" & "))
+        else:
+            names.add(name)
+    pets = re.search(r"Akita,\s*([A-Za-z]+),\s*and grey domestic cat,\s*([A-Za-z]+),", section2.group(1))
+    boss = re.search(r"authority of ([A-Z][A-Za-z]+ [A-Z][A-Za-z]+)\.", section3.group(1))
+    if not pets or not boss:
+        raise ValueError("Synced story pets or antagonist not found")
+    names.update(pets.groups())
+    names.add(boss.group(1))
+    return names
+
 def validate(data, root=ROOT, schema=None):
     if schema is None:
         schema = strict_load(root / "docs/characters.schema.json")
@@ -108,6 +156,29 @@ def validate(data, root=ROOT, schema=None):
             rel = Path(ref.split("#",1)[0])
             if rel.is_absolute() or ".." in rel.parts or not (root / rel).is_file():
                 errors.append(f"{id}: invalid local source ref {ref!r}")
+    try:
+        canonical = script_character_names(root)
+    except (OSError, ValueError) as e:
+        errors.append(f"Cannot verify authoritative story cast: {e}")
+        canonical = set()
+    actual = {ch["name"] for ch in data["characters"] if ch["sourceKind"] == "script-character"}
+    if canonical != actual:
+        errors.append(f"Script roster differs: missing={sorted(canonical-actual)}, unexpected={sorted(actual-canonical)}")
+    if canonical != set(SCRIPT_CHARACTER_IDS.values()):
+        errors.append("Authoritative cast changed: review stable ID mapping")
+    for id, canonical_name in SCRIPT_CHARACTER_IDS.items():
+        entry = by_id.get(id)
+        if not entry or entry["name"] != canonical_name or entry["sourceKind"] != "script-character":
+            errors.append(f"{id}: exact authoritative display name {canonical_name!r} required")
+        elif not any(ref.startswith("docs/STORY_BIBLE.md#") for ref in entry["sourceRefs"]):
+            errors.append(f"{id}: named script character must cite authoritative story")
+    for id in ("ringo", "commuter", "stroller", "phone", "talker", "jogger", "customer"):
+        if by_id.get(id, {}).get("sourceKind") != "runtime-only":
+            errors.append(f"{id}: runtime-only profile is not a named story character")
+    for id, name in (("brass","The Buffalo Brass"), ("rival","The Waste Ninjas")):
+        ch = by_id.get(id, {})
+        if ch.get("name") != name or ch.get("sourceKind") != "script-role":
+            errors.append(f"{id}: script faction must retain exact name {name!r}")
     required = js_object_keys(root / "story_campaign.mjs","CAST") | js_object_keys(root / "world_sim.js","PERSONAS") | {"connor","ringo","sammy","lola","callahan"}
     missing = sorted(required - set(by_id))
     if missing:

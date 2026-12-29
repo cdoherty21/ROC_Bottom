@@ -100,3 +100,10 @@ test('world guidance fades around the player and supplies a subtle marker only a
   assert.equal(routeRibbonData([[0,0],[0,0]],0,{x:0,y:0},()=>0,0),null);
   assert.equal(routeRibbonData(route,0,{x:0,y:0},()=>NaN,0),null);
 });
+
+test('navigation mini canvas stays hidden unless explicitly enabled',()=>{
+ const css=require('node:fs').readFileSync(require('node:path').join(__dirname,'../gps.css'),'utf8');
+ assert.match(css,/#gps-hud\[hidden\],#gps-mini\[hidden\]\{display:none!important\}/);
+ assert.match(css,/#gps-map:not\(\[hidden\]\)~#gps-hud\{display:none\}/);
+ assert.match(css,/#gps-hud\{[^}]*pointer-events:none/);
+});

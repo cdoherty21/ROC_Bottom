@@ -1,0 +1,156 @@
+{
+ "place": {
+  "use": "Lift bridge: Main Street over the Erie Canal",
+  "address": "Main Street, Fairport",
+  "built": "1913-14",
+  "about": "The whole roadway rises straight up to let boats pass. It is skewed and it slopes, so no two of its corners have the same angle. People on foot can climb the stairs and cross while it is up.",
+  "tenants": [
+   {
+    "name": "Bridge operator",
+    "kind": "Control tower",
+    "where": "south-east corner",
+    "status": "open"
+   }
+  ],
+  "checked": "2026-12-29",
+  "evidence": "Size and form from the engineering record and the bridge inventory; colours, railings, stairs and control tower from three photographs. Member sizes, the number of panels, the tower's plan and the gates are estimates. The bridge does not lift in the game yet.",
+  "sources": [
+   "https://historicbridges.org/bridges/browser/?bridgebrowser=newyork/fairportmain/",
+   "https://loc.gov/pictures/item/ny2263",
+   "https://commons.wikimedia.org/wiki/File:Lift_Bridge_at_Fairport_on_the_Erie_Canal_(9279964518).jpg"
+  ],
+  "signs": {
+   "name": {
+    "text": "FAIRPORT",
+    "style": "letters",
+    "fg": "#f4f4f0",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://commons.wikimedia.org/wiki/File:Lift_Bridge_at_Fairport_on_the_Erie_Canal_(9279964518).jpg",
+   "credit": "Adventure George, CC BY 2.0",
+   "shows": "East side from the south bank, 2013"
+  },
+  {
+   "url": "https://historicbridges.org/bridges/browser/photos.php?bridgebrowser=newyork/fairportmain/&gallerynum=2&gallerysize=2",
+   "credit": "Marc Scotti, all rights reserved (looked at only)",
+   "shows": "Walk, truss end and control tower, 2008"
+  }
+ ],
+ "evidence": "HAER NY-456 and the National Bridge Inventory for size and form; three photographs for looks; OpenStreetMap and LiDAR for place. Member sizes, panel count, tower plan, gates and underside estimated.",
+ "views": {
+  "liftbridge-canal": {
+   "note": "The bridge from the south bank of the canal, the angle of the 2013 photograph",
+   "x": 12402,
+   "y": -6134,
+   "h": 2.2,
+   "yaw": 36,
+   "pitch": 0,
+   "fov": 66,
+   "hour": 14,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "liftbridge-walk": {
+   "note": "On the west walk at the south end, looking along the truss",
+   "x": 12353.2,
+   "y": -6106.5,
+   "h": 1.7,
+   "yaw": -10,
+   "pitch": 1,
+   "fov": 72,
+   "hour": 14,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "liftbridge-street": {
+   "note": "Driving north on Main Street onto the bridge",
+   "x": 12360.4,
+   "y": -6124,
+   "h": 1.7,
+   "yaw": -2,
+   "pitch": 3,
+   "fov": 70,
+   "hour": 14,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "liftbridge-tower": {
+   "note": "The control tower and the south stairs from the east walk",
+   "x": 12368.9,
+   "y": -6097,
+   "h": 8.9,
+   "yaw": -174,
+   "pitch": 5,
+   "fov": 74,
+   "hour": 14,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "liftbridge-north": {
+   "note": "From the north end, looking back south",
+   "x": 12365,
+   "y": -6046,
+   "h": 1.7,
+   "yaw": 178,
+   "pitch": 2,
+   "fov": 70,
+   "hour": 14,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "liftbridge-top": {
+   "note": "From above",
+   "x": 12415,
+   "y": -6120,
+   "h": 26,
+   "yaw": 54,
+   "pitch": -18,
+   "fov": 58,
+   "hour": 14,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

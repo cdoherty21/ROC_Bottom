@@ -1,6 +1,6 @@
 // 3D street trees. Each archetype is grown: a trunk and leader, scaffold limbs, side branches and twigs, with a spray of real-sized
 // leaves on every twig. Normalised to height 1, instanced per tree at the LiDAR height. Two versions: `near` for the trees around the
-// camera (tickTrees picks them) and a light `far` one for all others. Leaf normals point out of the crown so it shades as a volume.
+// camera (tickTrees picks them), a light `far` one for the rest of the street and a very light `dist` one beyond. Leaf normals point out of the crown so it shades as a volume.
 // Shapes are generic (maple / linden / honey locust habit); species are unknown.
 import * as THREE from '/vendor/three.module.min.js';
 import {treeLook,treeKey} from '/vegetation_core.mjs';
@@ -64,12 +64,15 @@ function archetype(seed, kind) {
     for (let j = 0; j <= 2; j++) for (let i = -1; i <= 1; i++) { const f = j / 2; P.push(p.clone().addScaledVector(dir, size * (f - .12)).addScaledVector(s, w * i).addScaledVector(up, (i ? fold : 0)).add(V3(0, -size * .22 * f * f, 0))); U.push([(i + 1) / 4 + .002, (hb.evergreen?0:.5)+.003+f*.494]); }
     for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const k = b + j * 3 + i; I.push(k, k + 1, k + 4, k, k + 4, k + 3); }
   }
-  // Far: groups of sprays drawn as one clump. Right half of the atlas.
-  const Pf = [], Uf = [], If = [], picks = sprays.filter((_, i) => i % 5 === 0);
-  for (const {p, size} of picks) { const s = V3(J(2), J(.7), J(2)).normalize(), up = V3().crossVectors(s, V3(J(1), J(.5), J(1)).normalize()).normalize(), w = size * (hb.airy?1.01:hb.evergreen?1.05:1.17), b = Pf.length; for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { Pf.push(p.clone().addScaledVector(s, w * i).addScaledVector(up, w * j)); Uf.push([.75 + i * .247, (hb.evergreen?.25:.75)+j*.247]); } If.push(b, b + 1, b + 2, b, b + 2, b + 3); }
-  const out = {near: {wood: mergeGeometries(near), leaves: shadeGeo(P, U, I)}, far: {wood: mergeGeometries(far), leaves: shadeGeo(Pf, Uf, If)}};
+  // Far: groups of sprays drawn as one clump. Right half of the atlas. The distant version has fewer, larger clumps covering about the same area.
+  const clumps = (every, grow) => {
+    const Pf = [], Uf = [], If = [], picks = sprays.filter((_, i) => i % every === 0);
+    for (const {p, size} of picks) { const s = V3(J(2), J(.7), J(2)).normalize(), up = V3().crossVectors(s, V3(J(1), J(.5), J(1)).normalize()).normalize(), w = grow * size * (hb.airy?1.01:hb.evergreen?1.05:1.17), b = Pf.length; for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { Pf.push(p.clone().addScaledVector(s, w * i).addScaledVector(up, w * j)); Uf.push([.75 + i * .247, (hb.evergreen?.25:.75)+j*.247]); } If.push(b, b + 1, b + 2, b, b + 2, b + 3); }
+    return shadeGeo(Pf, Uf, If);
+  };
+  const out = {near: {wood: mergeGeometries(near), leaves: shadeGeo(P, U, I)}, far: {wood: mergeGeometries(far), leaves: clumps(5, 1)}, dist: {wood: mergeGeometries([limb(axis(0), axis(hb.trunk), rad(0) * 1.2, rad(hb.trunk), 3), limb(axis(hb.trunk), axis(.8), rad(hb.trunk), rad(.8), 3)]), leaves: clumps(30, 1.75)}};
   let R = 0; for (const s of sprays) R = Math.max(R, Math.hypot(s.p.x, s.p.z)); const H = top + .05;
-  for (const v of [out.near, out.far]) for (const g of [v.wood, v.leaves]) g.scale(1 / H, 1 / H, 1 / H);
+  for (const v of [out.near, out.far, out.dist]) for (const g of [v.wood, v.leaves]) g.scale(1 / H, 1 / H, 1 / H);
   return {...out, ratio: (R + .03) / H};
 }
 
@@ -96,47 +99,52 @@ export function treePits(trees, group, {groundAt}) {
   for (const [g, mat] of pit) { const o = new THREE.InstancedMesh(g, mat, trees.length); trees.forEach(([x, y], i) => o.setMatrixAt(i, m.compose(V3(x, groundAt(x, y), -y), q, one))); o.receiveShadow = true; o.computeBoundingSphere(); group.add(o); }
 }
 
-const planted = new Set(); // one record per chunk: {group, trees: [{matrix, x, z, k, wood, leaves, i}]}
-const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
+// Every map square keeps two instanced sets per tree shape: `far` for trees within MID metres and `dist` (about a fifth of the triangles) beyond.
+// The few closest trees come from the shared detailed pool. sort() deals each tree to exactly one of the three.
+const planted = new Set(); // one record per chunk: {group, buckets: [{k, trees: [{matrix, x, z, k, color}], far: {wood, leaves}, dist: {wood, leaves}}]}
 // trees [[x, y, h, r], ...] -> adds instanced wood and leaves per archetype to `group`. groundAt(x, y) in metres.
 // leafMat should have vertexColors on (CROWN in play3d.js); instance colours vary the foliage per tree.
 export function plantTrees(trees, group, {groundAt, woodMat, leafMat, seed = 1, shadows = true}) {
-  const arch = treeArchetypes(), buckets = arch.map(() => []), rec = {group, trees: []};
-  trees.forEach(t => {const [x,y,h,r]=t; const look=treeLook(x,y,h,r||h*.3,t[5]||TREE_INVENTORY[treeKey(x,y)]);buckets[look.k].push({t,look});});
-  const q = new THREE.Quaternion(), s = V3(), p = V3(), c = new THREE.Color();
-  buckets.forEach((list, k) => {
+  const arch = treeArchetypes(), lists = arch.map(() => []), rec = {group, buckets: []};
+  trees.forEach(t => {const [x,y,h,r]=t; const look=treeLook(x,y,h,r||h*.3,t[5]||TREE_INVENTORY[treeKey(x,y)]);lists[look.k].push({t,look});});
+  const q = new THREE.Quaternion(), s = V3(), p = V3();
+  lists.forEach((list, k) => {
     if (!list.length) return;
-    const wood = new THREE.InstancedMesh(arch[k].far.wood, woodMat, list.length), leaves = new THREE.InstancedMesh(arch[k].far.leaves, leafMat, list.length);
-    list.forEach(({t:[x,y,h,r],look},i) => {
+    const B = {k, trees: list.map(({t:[x,y,h,r],look}) => {
       // Height from LiDAR; the crown width follows the measured radius but only within 25-30 % of the archetype's own shape.
-      const hh = Math.max(4, h), rr = Math.max(1.6, Math.min(7, r || hh * .3)), rot = look.angle;
-      const sxz = hh * Math.max(.75, Math.min(1.3, rr / (hh * arch[k].ratio))), m = new THREE.Matrix4().compose(p.set(x, groundAt(x, y) - .02, -y), q.setFromAxisAngle(UP, rot), s.set(sxz*look.width, hh, sxz*look.depth));
-      wood.setMatrixAt(i, m); leaves.setMatrixAt(i, m);
-      leaves.setColorAt(i,c.setRGB(...look.color));
-      rec.trees.push({matrix:m,x,z:-y,k,wood,leaves,i,color:look.color});
-    });
-    wood.castShadow = leaves.castShadow = shadows; leaves.receiveShadow = true; wood.computeBoundingSphere(); leaves.computeBoundingSphere(); group.add(wood, leaves);
+      const hh = Math.max(4, h), rr = Math.max(1.6, Math.min(7, r || hh * .3)), sxz = hh * Math.max(.75, Math.min(1.3, rr / (hh * arch[k].ratio)));
+      return {matrix: new THREE.Matrix4().compose(p.set(x, groundAt(x, y) - .02, -y), q.setFromAxisAngle(UP, look.angle), s.set(sxz*look.width, hh, sxz*look.depth)), x, z: -y, k, color: look.color, level: 1};
+    })};
+    for (const lod of ['far', 'dist']) {
+      const g = arch[k][lod], wood = new THREE.InstancedMesh(g.wood, woodMat, list.length), leaves = new THREE.InstancedMesh(g.leaves, leafMat, list.length); leaves.setColorAt(0, new THREE.Color(1, 1, 1));
+      B.trees.forEach((t, i) => { wood.setMatrixAt(i, t.matrix); leaves.setMatrixAt(i, t.matrix); }); wood.castShadow = leaves.castShadow = shadows; leaves.receiveShadow = true; wood.computeBoundingSphere(); leaves.computeBoundingSphere(); group.add(wood, leaves); B[lod] = {wood, leaves};
+    }
+    deal(B); rec.buckets.push(B);
   });
   planted.add(rec);
 }
+const tint = new THREE.Color();
+function deal(B, winter = false) {
+  for (const [lod, level] of [['far', 1], ['dist', 0]]) {
+    const {wood, leaves} = B[lod]; let n = 0;
+    for (const t of B.trees) if (t.level === level) { wood.setMatrixAt(n, t.matrix); leaves.setMatrixAt(n, t.matrix); leaves.setColorAt(n, tint.setRGB(...t.color)); n++; }
+    wood.count = leaves.count = n; wood.visible = n > 0; leaves.visible = n > 0 && (!winter || B.k === 4); wood.instanceMatrix.needsUpdate = leaves.instanceMatrix.needsUpdate = leaves.instanceColor.needsUpdate = true;
+  }
+}
 
-// The closest trees are drawn from the detailed set instead. Call every frame; it only works when the camera has moved.
-let pool = null, shown = [], lastWinter=null, lastAt = V3(1e9, 0, 0), lastTime = 0;
+// Called every frame; it only works when the camera has moved or a map square has arrived.
+let pool = null, lastAt = V3(1e9, 0, 0), lastTime = 0, lastWinter = null;
 export function tickTrees(scene, camera, {woodMat, leafMat, low = false, shadows = true,winter=false}) {
   const now = performance.now(); if (now - lastTime < 350) return; lastTime = now;
-  const cap = low ? 12 : 36, range = low ? 42 : 70, c = camera.position, arch = treeArchetypes();
+  const cap = low ? 12 : 36, range = low ? 42 : 70, mid = low ? 85 : 150, c = camera.position, arch = treeArchetypes();
   if (!pool) { pool = arch.map(a => { const g = new THREE.Group(), w = new THREE.InstancedMesh(a.near.wood, woodMat, cap), l = new THREE.InstancedMesh(a.near.leaves, leafMat, cap); w.count = l.count = 0; w.frustumCulled = l.frustumCulled = false; w.castShadow = l.castShadow = shadows; l.receiveShadow = true; l.setColorAt(0, new THREE.Color(1, 1, 1)); g.add(w, l); g.name = 'near trees'; scene.add(g); return {w, l}; }); }
-  const near = []; for (const rec of planted) { if (!rec.group.parent) { if (rec.live) planted.delete(rec); continue; } rec.live = true; if(rec.winter!==winter){for(const t of rec.trees)t.leaves.visible=!winter||t.k===4;rec.winter=winter;} for (const t of rec.trees) { const d = Math.hypot(t.x - c.x, t.z - c.z); if (d < range) near.push([d, t]); } }
-  near.sort((a, b) => a[0] - b[0]); const next = near.slice(0, cap).map(n => n[1]);
-  if (winter===lastWinter && next.length === shown.length && c.distanceTo(lastAt) < 2.5 && next.every((t, i) => t === shown[i])) return;
-  lastWinter=winter;lastAt.copy(c); const keep = new Set(next), before = new Set(shown), touch = new Set();
-  const put = (t, m) => { for (const o of [t.wood, t.leaves]) { o.setMatrixAt(t.i, m); touch.add(o); } };
-  for (const t of shown) if (!keep.has(t)) put(t, t.matrix);
-  for (const t of next) if (!before.has(t)) put(t, HIDDEN);
-  for (const o of touch) o.instanceMatrix.needsUpdate = true;
-  const col = new THREE.Color();
-  pool.forEach(({w, l}, k) => { let n = 0; for (const t of next) if (t.k === k) { w.setMatrixAt(n, t.matrix); l.setMatrixAt(n, t.matrix); l.setColorAt(n, col.setRGB(...t.color)); n++; } w.count = l.count = n; w.visible=n>0;l.visible=n>0&&(!winter||k===4); w.instanceMatrix.needsUpdate = l.instanceMatrix.needsUpdate = l.instanceColor.needsUpdate = true; });
-  shown = next;
+  let fresh = false; for (const rec of planted) { if (!rec.group.parent) { if (rec.live) planted.delete(rec); continue; } if (!rec.live) { rec.live = true; fresh = true; } }
+  if (!fresh && winter === lastWinter && c.distanceTo(lastAt) < 2.5) return;
+  const near = [], turned = winter !== lastWinter; lastWinter = winter; lastAt.copy(c);
+  for (const rec of planted) if (rec.live) for (const B of rec.buckets) for (const t of B.trees) { t.d = Math.hypot(t.x - c.x, t.z - c.z); if (t.d < range) near.push(t); }
+  near.sort((a, b) => a.d - b.d); near.length = Math.min(near.length, cap); const next = new Set(near);
+  for (const rec of planted) if (rec.live) for (const B of rec.buckets) { let moved = turned; for (const t of B.trees) { const l = next.has(t) ? 2 : t.d < mid + (t.level ? 8 : -8) ? 1 : 0; if (l !== t.level) { t.level = l; moved = true; } } if (moved) deal(B, winter); }
+  pool.forEach(({w, l}, k) => { let n = 0; for (const t of near) if (t.k === k) { w.setMatrixAt(n, t.matrix); l.setMatrixAt(n, t.matrix); l.setColorAt(n, tint.setRGB(...t.color)); n++; } w.count = l.count = n; w.visible=n>0;l.visible=n>0&&(!winter||k===4); w.instanceMatrix.needsUpdate = l.instanceMatrix.needsUpdate = l.instanceColor.needsUpdate = true; });
 }
 
 // Leaf atlas, 1024 x 512: left = one twig with its leaves, right = a clump of many twigs for distant trees. Painted here, not a photo.

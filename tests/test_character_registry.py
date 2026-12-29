@@ -31,6 +31,41 @@ class CharacterRegistry(unittest.TestCase):
         self.assertTrue(v.js_object_keys(ROOT / "world_sim.js","PERSONAS").issubset(ids))
         self.assertTrue({"connor","ringo","sammy","lola","callahan"}.issubset(ids))
 
+    def test_authoritative_roster_matches_source_and_bible(self):
+        named = [c for c in self.data["characters"] if c["sourceKind"] == "script-character"]
+        self.assertEqual(len(named),16)
+        self.assertEqual({c["name"] for c in named},v.script_character_names(ROOT))
+        self.assertEqual({c["id"]:c["name"] for c in named},v.SCRIPT_CHARACTER_IDS)
+        bible = (ROOT / "docs/CHARACTER_PRODUCTION_BIBLE.md").read_text(encoding="utf-8")
+        for c in named:
+            self.assertIn(f"### {c['name']} (`{c['id']}`)",bible)
+        old_placeholders = {"Nico “Ledger”","Lena","Rae","Wes","The Broker","Brick","Mick","Jules","Hank","Zeke","Cal","Noa","Rival Foreman"}
+        self.assertFalse(old_placeholders & {c["name"] for c in self.data["characters"]})
+        self.assertFalse(any(f"### {name} (" in bible for name in old_placeholders))
+        self.assertIn("## 3. Runtime-only templates",bible)
+        self.assertIn("## 2. Script factions and unnamed story roles",bible)
+
+    def test_source_origin_and_exact_name_not_placeholder(self):
+        d=self.candidate()
+        nico=next(c for c in d["characters"] if c["id"]=="nico")
+        nico["name"]="Nico"
+        self.assertIn("exact authoritative display name", " ".join(self.errors(d)))
+        d=self.candidate()
+        ringo=next(c for c in d["characters"] if c["id"]=="ringo")
+        ringo["sourceKind"]="script-character"
+        self.assertIn("runtime-only profile", " ".join(self.errors(d)))
+
+    def test_script_relationships_and_no_identity_guess(self):
+        by_id={c["id"]:c for c in self.data["characters"]}
+        self.assertIn("Connor brother",by_id["rae"]["narrative"]["relationships"])
+        self.assertIn("Anthony DiLeo husband",by_id["rae"]["narrative"]["relationships"])
+        self.assertIn("Lex wife",by_id["nico"]["narrative"]["relationships"])
+        self.assertIn("5 ft 6 in",by_id["nico"]["evidence"])
+        self.assertIn("Jimmy partner",by_id["noa"]["narrative"]["relationships"])
+        self.assertIn("Mario childhood friends",by_id["brick"]["narrative"]["relationships"])
+        self.assertEqual(by_id["brass"]["sourceKind"],"script-role")
+        self.assertEqual(by_id["customer"]["sourceKind"],"runtime-only")
+
     def test_missing_cast_role_rejected(self):
         d = self.candidate()
         d["characters"] = [c for c in d["characters"] if c["id"] != "nico"]

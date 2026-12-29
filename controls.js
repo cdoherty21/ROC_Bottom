@@ -41,7 +41,7 @@ const ROCControls = (() => {
   function label(token){return token?.startsWith('b')?names[Number(token.slice(1))]:axes[Number(token?.slice(1))]}
   function shape(v,deadzone,sensitivity){return clamp((Math.abs(v)-deadzone)/(1-deadzone)*sensitivity,0,1)*Math.sign(v)}
   class Input {
-    constructor(storage){this.storage=storage;this.settings=load(storage);this.pad=null;this.raw={};this.previous={};this.current={};this.held={};this.active=false;this.storageError=false;}
+    constructor(storage){this.storage=storage;this.settings=load(storage);this.pad=null;this.raw={};this.previous={};this.current={};this.held={};this.consumed=new Set();this.active=false;this.storageError=false;}
     save(){try{this.storage?.setItem('roc.controls.v1',JSON.stringify(this.settings));this.storageError=false;}catch{this.storageError=true;}}
     preset(name){if(!presets[name])return;this.settings.preset=name;this.settings.bindings=copy(presets[name]);this.save();}
     reset(){this.settings=fresh(this.settings.preset);this.save();}
@@ -50,7 +50,7 @@ const ROCControls = (() => {
       const available=Array.from(pads||[]).filter(p=>p?.connected&&p.mapping==='standard');
       const pad=available.find(p=>p.index===this.pad?.index)||available[0]||null;
       const changed=pad?.index!==this.pad?.index||pad?.id!==this.pad?.id;
-      this.pad=pad;this.raw={};this.current={};
+      this.pad=pad;this.raw={};this.current={};this.consumed.clear();
       const settings=this.settings[mode];
       if(pad){
         for(let i=0;i<names.length;i++){
@@ -70,6 +70,7 @@ const ROCControls = (() => {
     }
     value(group,action){return this.current[this.settings.bindings[group]?.[action]]||0;}
     pressed(group,action){return this.edge(this.settings.bindings[group]?.[action]);}
+    takePressed(group,action){const key=group+":"+action;if(this.consumed.has(key)||!this.pressed(group,action))return false;this.consumed.add(key);return true;}
     edge(token){return (this.raw[token]||0)>.55&&(this.previous[token]||0)<=.55;}
     capture(){return tokens.find(token=>this.edge(token));}
     end(){this.previous={...this.raw};}

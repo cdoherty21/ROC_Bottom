@@ -79,7 +79,7 @@ def surroundings(site, reach=70):
             if (p.max(0) < lo).any() or (p.min(0) > hi).any(): continue
             if b['id'] in done:                                            # a finished building: its own solids, not the raw LiDAR (which can catch a taller neighbour)
                 q = done[b['id']]; e, g = math.cos(math.radians(q['deg'])), math.sin(math.radians(q['deg'])); seen.update([q['id'], *q.get('also', [])]); n += 1
-                for h, pts in q['solids']: v = np.array(pts, float); v = np.c_[v@[e, -g], v@[g, e]]+np.array(q['origin'])-o; block(np.c_[v@[c, k], v@[-k, c]], h+q['base']-site['base'])
+                for h, pts, *_ in q['solids']: v = np.array(pts, float); v = np.c_[v@[e, -g], v@[g, e]]+np.array(q['origin'])-o; block(np.c_[v@[c, k], v@[-k, c]], h+q['base']-site['base'])
                 continue
             m = mass.get(b['id']); h = m['tiers'][-1]['top']-m['base'] if m else float(b.get('height_m') or 6); p = p[:-1] if np.allclose(p[0], p[-1]) else p
             if sum(a[0]*q[1]-q[0]*a[1] for a, q in zip(p, np.roll(p, -1, 0))) < 0: p = p[::-1]
@@ -198,7 +198,7 @@ def write(key, site, P, N, UV, M, X, R, used, digest, look):
     h.update((d/'ao.webp').read_bytes()); c, k = math.cos(math.radians(site['deg'])), math.sin(math.radians(site['deg'])); W = lambda p: [round(site['origin'][0]+p[0]*c-p[1]*k, 3), round(site['origin'][1]+p[0]*k+p[1]*c, 3)]
     area = la*lb*(tex != 'glass'); tone = [round(float(v), 3) for v in np.average(((X[:, 0, :3]/255.)**2*2.6)*np.where((tex == 'plain')[:, None], .5, .32), axis=0, weights=area)]
     json.dump(dict(key=key, id=site['id'], also=site.get('also', []), name=site['name'], v=h.hexdigest()[:10], src=digest, look=look, origin=site['origin'], deg=round(site['deg'], 4), base=site['base'], dark=bool(site.get('dark')), atlas=[2048, int(used)], tone=tone,
-                   solids=[dict(top=t, ring=[W(p) for p in r]+[W(r[0])]) for t, r in site['solids']], **parts), open(d/'meta.json', 'w'), separators=(',', ':'))
+                   solids=[dict(top=t, ring=[W(p) for p in r]+[W(r[0])], **({'low': low[0]} if low else {})) for t, r, *low in site['solids']], **parts), open(d/'meta.json', 'w'), separators=(',', ':'))
     print(key, own, 'quads', parts['far']['quads'], 'far', [f'{f.name} {f.stat().st_size//1024} KB' for f in sorted(d.iterdir())])
 
 PAVE = {'county': 14, 'cityhall': 8, 'monroe': 16, 'church': 17, 'terminal': 9, 'watts': 28, 'cityplace': 8, 'newcityhall': 9, 'garage': 9, 'hoj': 24}   # metres of paved forecourt: photographs show paving where the map says nothing and the game would grow grass
