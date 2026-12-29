@@ -183,10 +183,36 @@ export function leafTexture() {
   const W = 1024, H = 1024, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d', {willReadFrequently: true}), r = rng(831);
   const leaf = (x, y, a, sz, light) => {
     g.save(); g.translate(x, y); g.rotate(a); const hue = 84 + r() * 16, sat = 34 + r() * 12, L = light + (r() - .5) * 9;
-    const form=r(); const shape = () => { g.beginPath(); g.moveTo(0, 0); if(form<.43){g.bezierCurveTo(sz*.77,-sz*.22,sz*.56,-sz*.76,0,-sz*1.08);g.bezierCurveTo(-sz*.56,-sz*.76,-sz*.77,-sz*.22,0,0);g.closePath();return;} const lobes = [[.30, .10], [.62, .02], [.46, .30], [.74, .52], [.40, .58], [.30, .82], [0, 1.08]]; g.quadraticCurveTo(sz * .12, -sz * .02, sz * lobes[0][0], -sz * lobes[0][1]); for (let i = 1; i < lobes.length; i++) g.lineTo(sz * lobes[i][0], -sz * lobes[i][1]); for (let i = lobes.length - 2; i >= 0; i--) g.lineTo(-sz * lobes[i][0], -sz * lobes[i][1]); g.closePath(); };
-    const grd = g.createLinearGradient(-sz * .6, 0, sz * .6, 0); grd.addColorStop(0, `hsl(${hue},${sat}%,${L - 5}%)`); grd.addColorStop(.49, `hsl(${hue},${sat}%,${L}%)`); grd.addColorStop(.51, `hsl(${hue},${sat}%,${L + 7}%)`); grd.addColorStop(1, `hsl(${hue},${sat}%,${L + 2}%)`);
-    shape(); g.fillStyle = grd; g.fill(); g.lineJoin = 'round'; g.strokeStyle = `hsla(${hue},${sat}%,${L - 12}%,.7)`; g.lineWidth = Math.max(.8, sz * .018); g.stroke();
-    g.strokeStyle = `hsla(${hue - 14},30%,${L + 15}%,.75)`; g.lineWidth = Math.max(.7, sz * .022); g.beginPath(); for (const [u, v] of [[0, .95], [.55, .42], [-.55, .42], [.42, .08], [-.42, .08]]) { g.moveTo(0, 0); g.lineTo(sz * u, -sz * v); } g.stroke(); g.restore();
+    const form=r(),noise=n=>{const t=Math.sin(x*12.9898+y*78.233+a*37.719+n*19.19)*43758.5453;return t-Math.floor(t);};
+    const shape=()=>{
+      g.beginPath();g.moveTo(0,0);
+      if(form<.43){
+        // Slightly asymmetric oval/linden-like edge with tiny serrations;
+        // shape and venation are illustrative, not an identified species.
+        const edge=(t,side)=>{const w=sz*.57*Math.pow(Math.sin(Math.PI*t),.84)*(1+(side>0?.045:-.045)*Math.sin(t*5));return [side*w*(1+(Math.round(t*26)%2?.035:-.022)), -sz*1.08*t];};
+        for(let i=1;i<=26;i++)g.lineTo(...edge(i/26,1));
+        for(let i=25;i>=0;i--)g.lineTo(...edge(i/26,-1));
+      }else{
+        const lobes=[[0,0],[.30,.10],[.62,.02],[.46,.30],[.74,.52],[.40,.58],[.30,.82],[0,1.08]];
+        const outline=[...lobes,...lobes.slice(1,-1).reverse().map(([u,v])=>[-u,v]),[0,0]];
+        for(let i=1;i<outline.length;i++){
+          const [u,v]=outline[i-1],[q,w]=outline[i],dx=q-u,dy=w-v,L=Math.hypot(dx,dy)||1;
+          for(let j=1;j<=4;j++){const f=j/4,tooth=j===4?0:(j%2?.014:-.010);g.lineTo(sz*(u+dx*f-dy/L*tooth),-sz*(v+dy*f+dx/L*tooth));}
+        }
+      }
+      g.closePath();
+    };
+    const grd=g.createLinearGradient(-sz*.6,0,sz*.6,0);grd.addColorStop(0,`hsl(${hue},${sat}%,${L-6}%)`);grd.addColorStop(.35,`hsl(${hue+2},${sat}%,${L-1}%)`);grd.addColorStop(.50,`hsl(${hue},${sat}%,${L+4}%)`);grd.addColorStop(.73,`hsl(${hue-2},${sat}%,${L+1}%)`);grd.addColorStop(1,`hsl(${hue},${sat}%,${L-4}%)`);
+    shape();g.fillStyle=grd;g.fill();g.lineJoin='round';g.strokeStyle=`hsla(${hue},${sat}%,${L-11}%,.55)`;g.lineWidth=Math.max(.65,sz*.013);g.stroke();
+    g.save();g.clip();
+    // Subtle mottled mesophyll and secondary veins (clip to silhouette).
+    // Independent hash preserves the established twig positions and palette RNG.
+    for(let i=0;i<30;i++){g.fillStyle=i%3===0?`hsla(${hue-18},35%,${L-12}%,.10)`:`hsla(${hue+8},30%,${L+16}%,.08)`;g.beginPath();g.ellipse((noise(i*3+1)-.5)*sz*1.25,-noise(i*3+2)*sz*1.08,sz*(.014+noise(i*3+3)*.026),sz*.016,noise(i+74)*6.28,0,Math.PI*2);g.fill();}
+    g.strokeStyle=`hsla(${hue-12},28%,${L+13}%,.72)`;g.lineWidth=Math.max(.65,sz*.018);g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(sz*.035,-sz*.55,0,-sz*1.04);g.stroke();
+    g.lineWidth=Math.max(.5,sz*.010);g.beginPath();
+    if(form<.43){for(let i=0;i<6;i++){const t=.13+i*.12,w=Math.sin(Math.PI*t)*sz*.52;for(const side of [-1,1]){g.moveTo(0,-sz*t);g.quadraticCurveTo(side*w*.50,-sz*(t+.075),side*w,-sz*(t+.16));}}}
+    else for(const [u,v] of [[.58,.06],[-.58,.06],[.70,.52],[-.70,.52],[.29,.81],[-.29,.81]]){g.moveTo(0,0);g.quadraticCurveTo(sz*u*.35,-sz*v*.5,sz*u,-sz*v);}
+    g.stroke();g.restore();g.restore();
   };
   const twig = (x0, y0, x1, y1, n, sz, light) => { const bx = (x1 - x0), by = (y1 - y0), a0 = Math.atan2(bx, -by); g.strokeStyle = 'hsl(32,24%,24%)'; g.lineCap = 'round'; g.lineWidth = Math.max(1.5, sz * .07); g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(x0 + bx * .5 + by * .05, y0 + by * .5, x1, y1); g.stroke(); for (let i = 0; i < n; i++) { const f = (i + .6) / n, x = x0 + bx * f, y = y0 + by * f, s = i % 2 ? 1 : -1, a = a0 + s * (.95 - .55 * f) + (r() - .5) * .5, L = sz * (.28 + r() * .15); const px = x + Math.sin(a) * L, py = y - Math.cos(a) * L; g.lineWidth = Math.max(1, sz * .03); g.beginPath(); g.moveTo(x, y); g.lineTo(px, py); g.stroke(); leaf(px, py, a + (r() - .5) * .5, sz * (.8 + r() * .35), light + (r() - .5) * 8); } leaf(x1, y1, a0, sz, light + 4); };
   g.save(); g.beginPath(); g.rect(0, 0, 512, 512); g.clip();
