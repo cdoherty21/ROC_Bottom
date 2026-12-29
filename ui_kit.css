@@ -96,7 +96,7 @@ body.game #gs-panel .roc-pause-actions button {justify-content:flex-start;width:
 body.game #minimap {border-color:var(--ui-cream);box-shadow:0 3px 18px #0009}
 body.game #gs-loc {color:var(--ui-paper);font-family:var(--ui-type);font-weight:700;text-shadow:0 2px 5px #000,0 1px 12px #000}
 body.game #gs-loc small {color:#eee4d2}
-body.game #ow-vitals .v-bar {border-radius:2px;height:6px;background:#0a101ade;}
+body.game #ow-vitals .v-bar {border-radius:2px;background:#0a101ade;}
 body.game #ow-vitals .v-cash {color:var(--ui-good)}
 body.game #ow-status,body.game #ow-menu,body.game #ow-talk,body.game #ow-shop,body.game #prompt,body.game #card,body.game #search,body.game #toast,body.game #target,body.game #gps-hud {
   background:#131e2be8;color:var(--ui-paper);border:1px solid var(--ui-line);border-left:3px solid var(--ui-cream);border-radius:var(--ui-radius);box-shadow:0 4px 18px #0006;backdrop-filter:none;font-family:var(--ui-type);
@@ -145,7 +145,6 @@ body.game #roc-interior-prompt {background:#131e2be8!important;color:var(--ui-pa
   body.game #gs-panel .gs-row select {min-height:44px;font-size:13px;}
   body.game #gs-panel button[data-go="back"] {min-height:44px;}
   body.game #gps-map button {min-height:40px}
-  body.game #ow-vitals {width:150px;text-align:right}
   body.game #ow-menu {top:30vh;max-height:40vh}
   body.game #ow-wheel {transform:scale(.88)}
   body.game #ow-status {bottom:95px;left:50%;max-width:calc(100vw - 140px);text-align:center;padding:6px 9px;font-size:11px;}

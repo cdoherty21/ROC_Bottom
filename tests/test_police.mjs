@@ -1,5 +1,5 @@
 // Wanted level and police pursuit (police.js).
-import {Wanted, roadRoute, pursue, routeTarget, CRIMES, wantedHUD} from '../police.js';
+import {Wanted, roadRoute, pursue, routeTarget, CRIMES, wantedHUD, healthHUD} from '../police.js';
 import {createVehicle, stepVehicle} from '../vehicle_physics.js';
 import assert from 'node:assert/strict';
 const P = (x = 0, y = 0, speed = 3, driving = false) => ({x, y, speed, driving});
@@ -76,6 +76,11 @@ run(w, 1, {player: P(0, 0, 6), seen: false, nearestCop: 30});
 assert.deepEqual(wantedHUD(w), {level: 1, next: 0}, 'no chase-time flash while hidden');
 run(w, 9, {player: P(0, 0, 6), seen: true, nearestCop: 30});
 assert.deepEqual(wantedHUD(w), {level: 2, next: 0}, 'actual escalation fills star');
+
+// The HUD's numeric display, fill and exact requested color thresholds agree.
+for(const [v,percent,color] of [[100,100,'#45c268'],[75,75,'#45c268'],[74,74,'#e8cf42'],[25,25,'#e8cf42'],[24,24,'#e5484d'],[0,0,'#e5484d'],[74.8,75,'#45c268'],[24.7,25,'#e8cf42'],[-7,0,'#e5484d'],[107,100,'#45c268']]){
+  assert.deepEqual(healthHUD(v),{percent,color});
+}
 
 // Road routing: a square block with a diagonal shortcut missing; A* takes the shorter way round.
 const nodes = new Map(), edges = [];
