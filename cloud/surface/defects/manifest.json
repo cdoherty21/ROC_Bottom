@@ -1,0 +1,197 @@
+{
+ "source": "Mapillary contributors, image-derived surface lines",
+ "source_url": "https://www.mapillary.com/",
+ "license": "CC BY-SA 4.0 (derived line geometry), ODbL 1.0 derived metadata",
+ "map_commit": "06c4098",
+ "method": "multi-view projection on Monroe County LiDAR; calibrated camera height, separated registered views and colour checks; mapped-pavement gate",
+ "limits": "Historical inferred lines, not engineering survey; locations can be off by a few metres. Unknown areas have no lines.",
+ "chunks": {
+  "256:-2:2": {
+   "lines": 1,
+   "observed_m2": 750,
+   "captures": 3
+  },
+  "256:-3:1": {
+   "lines": 1,
+   "observed_m2": 16,
+   "captures": 3
+  },
+  "256:-3:2": {
+   "lines": 13,
+   "observed_m2": 483,
+   "captures": 3
+  },
+  "256:-3:3": {
+   "lines": 11,
+   "observed_m2": 447,
+   "captures": 3
+  },
+  "256:-5:1": {
+   "lines": 1,
+   "observed_m2": 330,
+   "captures": 3
+  }
+ },
+ "images": {
+  "1026367563538945": {
+   "creator": "Lanka6359",
+   "date": "2026-07-28",
+   "url": "https://www.mapillary.com/app/?pKey=1026367563538945"
+  },
+  "2009715689652393": {
+   "creator": "Lanka6359",
+   "date": "2026-07-28",
+   "url": "https://www.mapillary.com/app/?pKey=2009715689652393"
+  },
+  "1061736755764957": {
+   "creator": "Lanka6359",
+   "date": "2025-04-03",
+   "url": "https://www.mapillary.com/app/?pKey=1061736755764957"
+  },
+  "1368841270923000": {
+   "creator": "Lanka6359",
+   "date": "2025-04-03",
+   "url": "https://www.mapillary.com/app/?pKey=1368841270923000"
+  },
+  "1202247294927680": {
+   "creator": "Lanka6359",
+   "date": "2025-04-03",
+   "url": "https://www.mapillary.com/app/?pKey=1202247294927680"
+  },
+  "1676104046629742": {
+   "creator": "Lanka6359",
+   "date": "2025-04-03",
+   "url": "https://www.mapillary.com/app/?pKey=1676104046629742"
+  },
+  "1208687470627966": {
+   "creator": "Lanka6359",
+   "date": "2025-04-03",
+   "url": "https://www.mapillary.com/app/?pKey=1208687470627966"
+  },
+  "1552334238796028": {
+   "creator": "Lanka6359",
+   "date": "2025-04-03",
+   "url": "https://www.mapillary.com/app/?pKey=1552334238796028"
+  },
+  "1212888687029237": {
+   "creator": "Lanka6359",
+   "date": "2025-04-03",
+   "url": "https://www.mapillary.com/app/?pKey=1212888687029237"
+  },
+  "551098987556030": {
+   "creator": "Lanka6359",
+   "date": "2025-04-03",
+   "url": "https://www.mapillary.com/app/?pKey=551098987556030"
+  },
+  "4078138412462738": {
+   "creator": "Lanka6359",
+   "date": "2025-04-03",
+   "url": "https://www.mapillary.com/app/?pKey=4078138412462738"
+  },
+  "632426096230681": {
+   "creator": "Lanka6359",
+   "date": "2025-04-03",
+   "url": "https://www.mapillary.com/app/?pKey=632426096230681"
+  },
+  "1435967937583109": {
+   "creator": "Lanka6359",
+   "date": "2025-04-03",
+   "url": "https://www.mapillary.com/app/?pKey=1435967937583109"
+  },
+  "1201371668296630": {
+   "creator": "Lanka6359",
+   "date": "2025-04-03",
+   "url": "https://www.mapillary.com/app/?pKey=1201371668296630"
+  },
+  "1139871514611410": {
+   "creator": "Lanka6359",
+   "date": "2025-04-03",
+   "url": "https://www.mapillary.com/app/?pKey=1139871514611410"
+  },
+  "1154174522846569": {
+   "creator": "Lanka6359",
+   "date": "2025-04-03",
+   "url": "https://www.mapillary.com/app/?pKey=1154174522846569"
+  },
+  "1334247377856968": {
+   "creator": "Lanka6359",
+   "date": "2025-04-03",
+   "url": "https://www.mapillary.com/app/?pKey=1334247377856968"
+  },
+  "1325592999122274": {
+   "creator": "Lanka6359",
+   "date": "2026-04-23",
+   "url": "https://www.mapillary.com/app/?pKey=1325592999122274"
+  },
+  "2571932926535409": {
+   "creator": "Lanka6359",
+   "date": "2026-04-23",
+   "url": "https://www.mapillary.com/app/?pKey=2571932926535409"
+  },
+  "1485164553308470": {
+   "creator": "Lanka6359",
+   "date": "2026-04-23",
+   "url": "https://www.mapillary.com/app/?pKey=1485164553308470"
+  },
+  "1260579802464930": {
+   "creator": "Lanka6359",
+   "date": "2026-04-23",
+   "url": "https://www.mapillary.com/app/?pKey=1260579802464930"
+  },
+  "979793721679117": {
+   "creator": "Lanka6359",
+   "date": "2026-04-23",
+   "url": "https://www.mapillary.com/app/?pKey=979793721679117"
+  },
+  "1474708010770867": {
+   "creator": "Lanka6359",
+   "date": "2026-04-23",
+   "url": "https://www.mapillary.com/app/?pKey=1474708010770867"
+  },
+  "1460049641917534": {
+   "creator": "Lanka6359",
+   "date": "2026-04-23",
+   "url": "https://www.mapillary.com/app/?pKey=1460049641917534"
+  },
+  "1247553870782183": {
+   "creator": "Lanka6359",
+   "date": "2026-04-23",
+   "url": "https://www.mapillary.com/app/?pKey=1247553870782183"
+  },
+  "2086881148839487": {
+   "creator": "Lanka6359",
+   "date": "2026-04-23",
+   "url": "https://www.mapillary.com/app/?pKey=2086881148839487"
+  },
+  "1434144731356477": {
+   "creator": "Lanka6359",
+   "date": "2026-04-23",
+   "url": "https://www.mapillary.com/app/?pKey=1434144731356477"
+  },
+  "964374663124778": {
+   "creator": "Lanka6359",
+   "date": "2026-04-23",
+   "url": "https://www.mapillary.com/app/?pKey=964374663124778"
+  },
+  "2114960679346912": {
+   "creator": "Lanka6359",
+   "date": "2026-04-23",
+   "url": "https://www.mapillary.com/app/?pKey=2114960679346912"
+  },
+  "2170989357054178": {
+   "creator": "Lanka6359",
+   "date": "2026-04-23",
+   "url": "https://www.mapillary.com/app/?pKey=2170989357054178"
+  },
+  "1178453010610846": {
+   "creator": "Lanka6359",
+   "date": "2025-04-03",
+   "url": "https://www.mapillary.com/app/?pKey=1178453010610846"
+  },
+  "951869687020000": {
+   "creator": "Lanka6359",
+   "date": "2025-04-03",
+   "url": "https://www.mapillary.com/app/?pKey=951869687020000"
+  }
+ }
+}

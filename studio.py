@@ -94,6 +94,7 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/humanoid.js":("humanoid.js","application/javascript; charset=utf-8"),
           "/props3d.js":("props3d.js","application/javascript; charset=utf-8"),
           "/pavement3d.js":("pavement3d.js","application/javascript; charset=utf-8"),"/pavement_core.mjs":("pavement_core.mjs","application/javascript; charset=utf-8"),
+          "/vendor/concrete-grain.jpg":("vendor/concrete-grain.jpg","image/jpeg"),
           "/vendor/asphalt-grain.jpg":("vendor/asphalt-grain.jpg","image/jpeg"),"/vendor/asphalt-normal.jpg":("vendor/asphalt-normal.jpg","image/jpeg"),
           "/vendor/three_addons.js":("vendor/three_addons.js","application/javascript; charset=utf-8"),
           "/region_map.js":("region_map.js","application/javascript; charset=utf-8"),

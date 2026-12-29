@@ -64,6 +64,7 @@ jobs:
       - run: node tests/test_street_assets.mjs
       - run: node tests/test_road_grade.mjs
       - run: node tests/test_parking_layout.mjs
+      - run: node tests/test_surface_pack.mjs
       - run: node tests/test_families.mjs
       - run: node --test tests/test_light.mjs
       - run: node --check city.js

@@ -36,7 +36,7 @@ import {addSurveyObjects} from '/survey_objects3d.js';
 import {mergedPoints} from '/street_asset_core.mjs';
 import {plantTrees, leafLitter, litterTexture, leafTexture, tickTrees, settleHeights, treePits} from '/tree3d.js';
 import {flagstones, flagAngle, flagUV} from '/sidewalk.js';
-import {addPuddles, updateReflection} from '/wet_reflect.js';
+import {addPuddles, addLowRelief, updateReflection} from '/wet_reflect.js';
 import {attach as attachRelief, detach as detachRelief, RELIEF as STREET_RELIEF} from '/relief3d.js';
 import {build as buildDefects} from '/defects3d.js';
 import {initPavement, attachPavement, detachPavement, pave, GRAIN, PAVE} from '/pavement3d.js';
@@ -594,7 +594,7 @@ function grassTexture() { // mown turf: uneven patches, blades in several greens
 const GROUND_DETAIL = GRAIN;
 const PLAZA = new THREE.MeshStandardMaterial({map: WALK.map, roughness: .95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1}); flagstones(PLAZA, {size: 1.83, tone: [.33, .305, .27]});
 // Puddles with reflections of the street (wet_reflect.js; invented puddle positions). Not on Low.
-if (!LOW) { addPuddles(ROAD, 1); addPuddles(WALK, .6); addPuddles(PLAZA, .7); }
+if (!LOW) { addPuddles(ROAD, 1); addPuddles(WALK, .6); addPuddles(PLAZA, .7); } else { addLowRelief(ROAD,1); addLowRelief(WALK,.6); addLowRelief(PLAZA,.7); }
 const GRASS = new THREE.MeshStandardMaterial({map: grassTexture(), roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2});
 const isGrass = f => f.geometry?.type === 'Polygon' && (f.tags?.landuse === 'grass' || f.tags?.natural === 'grass' || f.tags?.leisure === 'pitch' && f.tags?.surface === 'grass');
 const WATER = new THREE.MeshStandardMaterial({color: 0x3d6378, roughness: 0.2, metalness: 0.1});
@@ -904,6 +904,11 @@ async function loadPhotographicMaterials() {
     } catch { return null; }
   }
   await Promise.all([
+    loader.loadAsync('/vendor/concrete-grain.jpg').then(t=>{
+      t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=anisotropy;
+      WALK.map?.dispose();WALK.map=t;PLAZA.map=t;CURB.map=t;
+      for(const m of [WALK,PLAZA,CURB])m.needsUpdate=true;
+    }).catch(()=>{}),
     ...[['bark',TRUNK]].map(async ([role,mat])=>{
       const [color,normal,rough] = await Promise.all(['color','normal','rough'].map(ch=>LOW&&ch!=='color'?null:get(role,ch)));
       if(color){mat.map?.dispose();mat.map=color;mat.color.set(role==='bark'?0xb3a596:0xffffff);genericMaterials++;} // wet street-tree bark reads dark
@@ -941,6 +946,7 @@ function segmentDistance(x, y, p, q) {
   return Math.hypot(x - p[0] - dx * t, y - p[1] - dy * t);
 }
 let world = null, stream = null, detail = null, detailSet = new Set(), reliefInfo = null, defectsInfo = null;
+const surfaceAvailable=(info,id)=>!!info?.ready&&(!Array.isArray(info.chunks)||info.chunks.includes(id));
 
 async function detailFor(id) {
   { const [size, i, j] = id.split(':').map(Number); await photorealAround((i + .5) * size, (j + .5) * size, size); } // which photographic buildings stand here (photoreal3d.js)
@@ -957,13 +963,13 @@ async function detailFor(id) {
     }));
   }
   // Cracks and joints found in Mapillary street photos (world_defects.py): not on Low.
-  const defects = !LOW && defectsInfo?.ready ? await fetch('/api/detail/defects?id=' + encodeURIComponent(id)).then(r => r.ok ? r.json() : null).catch(() => null) : null;
+  const defects = surfaceAvailable(defectsInfo,id) && (!LOW || window.ROC?.web) ? await fetch('/api/detail/defects?id=' + encodeURIComponent(id)).then(r => r.ok ? r.json() : null).catch(() => null) : null;
   if (!detailSet.has(id)) return {data: null, texture: null, game, reviewed, defects};
   const [data, texture, relief] = await Promise.all([
     fetch('/api/detail/chunk?id=' + encodeURIComponent(id)).then(r => r.ok ? r.json() : null).catch(() => null),
     loader.loadAsync('/api/detail/ortho?id=' + encodeURIComponent(id)).catch(() => null),
     // Measured street relief (County LiDAR 2017): puddles and uneven shading, not on Low.
-    !LOW && reliefInfo?.ready ? fetch('/api/detail/relief?id=' + encodeURIComponent(id)).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null) : null]);
+    surfaceAvailable(reliefInfo,id) && (!LOW || window.ROC?.web) ? fetch('/api/detail/relief?id=' + encodeURIComponent(id)).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null) : null]);
   if (texture) { texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = anisotropy; texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping; }
   return {data, texture, game, reviewed, relief, defects};
 }
@@ -2108,7 +2114,7 @@ function syncChunks() {
       if (data.streets && !data.streets.some(s => s.forecourt)) data.streets.push(...photorealPaving(id));
       const built = buildChunk(id, data.features, d, data.streets);
       chunks.set(id, built);
-      if (d.defects && built.group) built.defects = buildDefects(built.group, d.defects, (x, y) => walkGroundAt(x, y), V, built.disposables);
+      if (d.defects && built.group) built.defects = buildDefects(built.group, d.defects, (x, y) => groundSurfaceAt(x, y), V, built.disposables);
       if (d.relief) attachRelief(renderer, id, d.relief, other => { const [s, x, y] = other.split(':').map(Number); return Math.hypot((x + .5) * s - me.x, (y + .5) * s - me.y); });
       // Real tone of the asphalt from the aerial (made by Studio on first use, so it may arrive a moment later).
       if (detailSet.has(id)) fetch('/api/detail/pavement?id=' + encodeURIComponent(id)).then(r => r.ok ? r.arrayBuffer() : null).then(b => { if (b && chunks.get(id) === built) attachPavement(renderer, id, b, other => { const [s, x, y] = other.split(':').map(Number); return Math.hypot((x + .5) * s - me.x, (y + .5) * s - me.y); }); }).catch(() => {});

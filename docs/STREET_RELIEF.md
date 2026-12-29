@@ -195,3 +195,51 @@ joins the existing texture/paint material and follows terrain. Paint placement
 adjacent to mapped aisles is an estimated layout, not a survey or photo-matched
 individual line. Explicit disability-symbol colors and curb barriers are not
 invented. This visual-only change does not alter vehicle access or physics.
+
+## Browser street microdetail (December 28)
+This pass preserves geographic geometry, the car system and the photographic
+building models. It does not bake a new art style or fake damage into them.
+
+- County spring 2017 elevation (1 ft source) produces **0.5 m relative relief**
+  and *modeled* pooling, not present-day puddle observations. Source:
+  https://maps.monroecounty.gov/server/rest/services/LiDAR/Elevation/ImageServer .
+  Sixteen downtown 256 m cells contain measurements across about 462,085 m² of
+  mapped pavement. Only derived signed height deltas and potential pond depth
+  are redistributed. Absence of a raster remains neutral. No changes to
+  collision height or terrain geometry.
+- Browser Low now uses one relief lookup for localized dry shading and wet
+  pooled color/roughness, with no secondary reflection pass. Auto retains
+  its existing wet reflection system. Atlas chunks load only where measured.
+- The existing CC0 asphalt grain now carries the scanned normal information
+  in its same texture on Low. Sidewalk/curb micro-grain is cropped inside a
+  real Poly Haven concrete_pavement_02 slab (CC0), normalized and made
+  seamless, without copying its joints or arbitrary stains. The existing
+  flag geometry/shader represents the actual modeled joint layout.
+- Mapillary Main Street photo survey uses bounded local pose searches and
+  separate-image confirmation, measured camera height, overlap registration,
+  segmentation, dark-line/shadow checks and a second full-resolution color
+  test from cameras >2 m apart. Only derived lines with supporting image IDs
+  and contributor attribution pass the paved-surface gate. Source geometry
+  is approximate, especially positions and widths. No raw imagery is
+  committed. Historical source photos and contributor links are listed in
+  the per-chunk JSON and the published defects manifest; image-derived
+  geometry CC BY-SA 4.0, derived metadata ODbL 1.0.
+- The current map's revision is the data key. Publication refuses to overlay
+  measurements on an unrelated or synthetic map. Files are packed into the
+  browser release instead of fetching providers at gameplay time.
+- Reproduce the initial survey with tools/surface_survey/survey.py and
+  review_lines.py. County relief uses the same measure function as desktop
+  world_relief.py. The workflow uses the existing repository secret.
+
+This is a verified limited street-detail pass rather than a claim of
+photorealism or citywide crack coverage.
+
+The two bounded GitHub surveys (runs 52424797833 and 52425409313) reviewed
+nine focus tiles. 27 line candidates in five tiles passed the physical-pavement
+gate, supported by 32 distinct credited image IDs. Four searched tiles had no
+eligible lines; none was invented. The source capture dates span 2025–2026.
+In actual Browser Low at East Main/Liberty Pole, matching overhead previews
+showed the photo-derived lines in the asphalt (zero before). Nine local relief
+tiles and all 15 initial lines loaded in that browser test, without uncaught
+JavaScript or shader errors. A second rain preview showed measured localized
+wear/ponding rather than a uniform wet surface. This is not a laptop FPS claim.
