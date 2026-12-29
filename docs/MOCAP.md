@@ -237,3 +237,15 @@ The three actual downloaded Mixamo clips were retargeted and sampled on both
 65-joint Quaternius skeletons; source assets and standalone derived clips
 remain private. Retargeting and bounded key reduction are not evidence of
 perfect foot planting in every gameplay situation.
+
+### Personal animation packs in the public game (local browser only)
+
+The game Settings panel can install a privately prepared single JSON file:
+`{"schemaVersion":1,"male":<exact male browser pack>,"female":<exact female browser pack>}`.
+Both inputs must match the pinned target GLB SHA-256 and validate all tracks.
+The game stores this file only in local browser storage, not in network requests
+or the public repository. Select Settings → Personal animations → Install pack,
+choose the JSON, then reload when ready. Clear pack and reload to restore the
+default CC0 animations. These operations never modify game saves or settings.
+Each browser profile needs its own one-time install. No personal data is
+included in published game assets or GitHub Pages.
