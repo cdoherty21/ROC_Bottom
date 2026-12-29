@@ -169,3 +169,43 @@ retarget fixture tests also exercise root travel and missing-bone rejection.
 This is an interchange smoke test, not a visual quality approval or validation
 of every action category. Official Manny/Quinn, Windows execution, GPU
 inference and runtime animation playback still require target-machine tests.
+
+## Mixamo source FBX intake (no raw asset publication)
+
+Adobe's [Mixamo FAQ](https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html)
+permits royalty-free use in games. This is not permission to distribute the
+original animation library as a public asset pack. Store downloaded FBX files
+in ignored `mocap/input/locomotion/` (or another ignored folder); never commit
+them or their standalone retargeted files to public GitHub. Only publish
+game-integrated outputs after confirming the applicable terms. Keep existing
+CC0 character rig and per-character appearance; do not replace the city cast.
+
+For locomotion the initial download queue is standing idle, walking,
+jogging/running, sprinting, walking backward, standing left/right strafe,
+turning and crouched locomotion; then jumps/landing, seated idles, vehicle and
+ordinary interaction animations, vaults/climbs and NPC ambient gestures.
+Use FBX Binary, With/Without Skin as appropriate (Without Skin is preferable
+for animation-only source after a matching rig is known), 30 FPS and no
+keyframe reduction initially. Choose In Place for locomotion when available,
+because Rapier/character controller already owns travel and collisions.
+Do not remove vertical motion due to jumping or crouching.
+
+For an actual downloaded source clip, run the existing offline retargeter:
+
+```powershell
+blender -b --factory-startup -t 2 -P tools/mocap/retarget_blender.py -- --input mocap/input/locomotion --output mocap/output/mixamo --target mocap/rigs/Male_Peasant.glb --profile quaternius --source-profile mixamo --in-place
+```
+
+Swap in your local Manny/Quinn target and `--profile manny` for UE5.
+The retargeter recognizes the namespace-prefixed Mixamo hierarchy and maps
+the extra animated spine segment where a corresponding target exists. It
+does not rename source tracks or silently accept ambiguous joints. Rotation
+samples are baked as normalized quaternions with linear interpolation; the
+existing arm-rest alignment and in-place horizontal root option remain.
+Review the retarget report for bone count, actual frame rate/length and
+root travel. Test shoe contact and gait transitions from the actual target
+rig and in-game view before approval. Frame baking and in-place travel alone
+do not prove absence of sliding. Browser GLB conversion remains a separate
+validated step. The Mixamo-style regression fixture generated in tests is
+synthetic; it contains no downloaded Mixamo motion and does not establish
+quality on actual Mixamo clips.

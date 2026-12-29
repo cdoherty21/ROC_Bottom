@@ -96,6 +96,36 @@ bpy.ops.wm.save_as_mainfile(filepath={str(output)!r})
     run(blender, "--python-expr", code)
 
 
+def make_mixamo_fixture(blender, bvh, output):
+    """Synthetic motion only, with actual FBX export/import and Mixamo-style names."""
+    code = f"""
+import bpy, math
+bpy.ops.import_anim.bvh(filepath={str(bvh)!r}, axis_forward='-Z', axis_up='Y', update_scene_fps=True)
+arm=next(o for o in bpy.context.scene.objects if o.type=='ARMATURE')
+action=arm.animation_data.action
+bpy.context.view_layer.objects.active=arm
+bpy.ops.object.mode_set(mode='EDIT')
+spine=arm.data.edit_bones['Spine']; chest=arm.data.edit_bones['Chest']
+mid=arm.data.edit_bones.new('Spine1')
+mid.head=spine.head.lerp(chest.head,.5); mid.tail=chest.head;mid.parent=spine
+chest.use_connect=False;chest.parent=mid
+bpy.ops.object.mode_set(mode='OBJECT')
+for bone in arm.data.bones:
+    old=bone.name
+    new='mixamorig:'+('Spine2' if old=='Chest' else old)
+    bone.name=new
+    for f in action.fcurves:
+        f.data_path=f.data_path.replace('pose.bones["'+old+'"]', 'pose.bones["'+new+'"]')
+bpy.context.scene.frame_start=1
+bpy.context.scene.frame_end=30
+bpy.ops.object.select_all(action='DESELECT')
+arm.select_set(True)
+bpy.context.view_layer.objects.active=arm
+bpy.ops.export_scene.fbx(filepath={str(output)!r},use_selection=True,object_types={{'ARMATURE'}},apply_unit_scale=True,add_leaf_bones=False,bake_anim=True,bake_anim_use_all_bones=True,bake_anim_use_nla_strips=False,bake_anim_use_all_actions=False,bake_anim_simplify_factor=0.)
+"""
+    run(blender, "--python-expr", code)
+
+
 def check_roundtrip(blender, path, expected_bones, in_place):
     code = f"""
 import bpy, math
@@ -150,7 +180,18 @@ def main():
             run(args.blender, *cli, "--mapping", overrides, success=False)
             error = json.loads((tmp/"output"/profile/"retarget-report.json").read_text())["results"][0]
             assert error["status"] == "error" and "Missing required bones" in error["error"], error
-        print("PASS: both profile exports and missing-bone rejection")
+        mixamo = tmp / "mixamo-names.fbx"
+        make_mixamo_fixture(args.blender, src, mixamo)
+        for profile in ("manny", "quaternius"):
+            rig = (args.quaternius_rig if profile=="quaternius" else None) or tmp / f"{profile}.blend"
+            cli = ["-P", HERE / "retarget_blender.py", "--", "--input", mixamo, "--output", tmp / "mixamo-output", "--target", rig, "--profile", profile, "--source-profile", "mixamo", "--in-place"]
+            run(args.blender,*cli)
+            row=json.loads((tmp/"mixamo-output"/profile/"retarget-report.json").read_text())["results"][0]
+            assert row["status"]=="ok" and row["source_profile"]=="mixamo" and row["frames"]==30,row
+            assert row["max_root_travel_m"]<.001 and row["max_local_rotation_deg"]>20,row
+            if profile=="quaternius" and args.quaternius_rig: assert row["mapped_bones"]==22,row
+            check_roundtrip(args.blender,tmp/"mixamo-output"/profile/"mixamo-names.fbx",row["target_bones"],True)
+        print("PASS: canonical and prefixed Mixamo-style FBX to both profiles, root motion and missing-bone rejection")
 
 
 if __name__ == "__main__":
