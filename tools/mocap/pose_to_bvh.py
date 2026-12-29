@@ -201,6 +201,39 @@ def solve(points, confidence, fps, threshold=.5, max_gap=5, smooth=.07, foot_loc
                 length=np.linalg.norm(adjustment)
                 root[i,[0,2]]=adjustment*min(1,.08/max(length,1e-9))
         root[:,[0,2]]=gaussian_filter1d(root[:,[0,2]],sigma=max(1,smooth*fps),axis=0,mode="nearest")
+    # A real single-view walk can have very few reliable stance frames.
+    # Reject or attenuate corrections that worsen the measured candidate
+    # foot speed or floor residual instead of blindly forcing a foot lock.
+    raw_root = root.copy()
+    neutral = np.zeros_like(root)
+    neutral[:,1] = baseline
+    weights = (0.0, 0.0)
+    floor_before = None
+    if stance.any():
+        def metrics(r):
+            grounded = toes + r[:,None,:]
+            velocity = np.diff(grounded,axis=0)*fps
+            total = float(np.linalg.norm(velocity,axis=2)[stance].mean())
+            horizontal = float(np.linalg.norm(velocity[:,:,[0,2]],axis=2)[stance].mean())
+            floor = float(np.abs(grounded[1:,:,1][stance]).mean())
+            return total,horizontal,floor
+        base_metrics = metrics(neutral)
+        floor_before = base_metrics[2]
+        best = neutral
+        best_score = (base_metrics[1],base_metrics[2],base_metrics[0])
+        delta = raw_root-neutral
+        for hw in (1.,.75,.5,.25,0.):
+            for vw in (1.,.75,.5,.25,0.):
+                candidate = neutral + delta*np.array([hw,vw,hw])
+                values = metrics(candidate)
+                if any(a>b+1e-8 for a,b in zip(values,base_metrics)):
+                    continue
+                score=(values[1],values[2],values[0])
+                if score<best_score:
+                    best, best_score, weights = candidate, score, (hw,vw)
+        root = best
+    else:
+        root = neutral
     before = np.linalg.norm(np.diff(toes,axis=0),axis=2)*fps
     grounded = toes + root[:,None,:]
     after = np.linalg.norm(np.diff(grounded,axis=0),axis=2)*fps
@@ -210,12 +243,16 @@ def solve(points, confidence, fps, threshold=.5, max_gap=5, smooth=.07, foot_loc
                  "candidate_foot_speed_after_m_s":float(after[stance].mean()) if stance.any() else None,
                  "root_horizontal_motion":"bounded contact-derived stabilization (max 0.08m); not global travel" if foot_lock else "none; hip-relative monocular input",
                  "horizontal_correction_max_m":float(np.max(np.linalg.norm(root[:,[0,2]],axis=1))),
+                 "candidate_floor_residual_before_m":floor_before,
                  "candidate_floor_residual_mean_m":float(np.abs(grounded[1:,:,1][stance]).mean()) if stance.any() else None,
+                 "stabilization_weights":{"horizontal":weights[0],"vertical":weights[1]},
                  "candidate_horizontal_speed_before_m_s":float((np.linalg.norm(np.diff(toes[:,:,[0,2]],axis=0),axis=2)*fps)[stance].mean()) if stance.any() else None,
                  "candidate_horizontal_speed_after_m_s":float((np.linalg.norm(np.diff(grounded[:,:,[0,2]],axis=0),axis=2)*fps)[stance].mean()) if stance.any() else None,
                  "warnings":["No reliable global translation or camera calibration; in-place output.",
                              "Conservative contact-based stabilization; foot sliding, jumps and occlusions need visual review." if foot_lock else "Conservative vertical floor correction only; foot sliding, jumps and occlusions need visual review.",
                              "Bone axial twist, fingers and facial motion are not recovered."]})
+    if stance.any() and not np.allclose(root,raw_root):
+        diag["warnings"].append("Candidate contact corrections were attenuated or rejected when they worsened measured stance quality; manual cleanup may still be needed.")
     if diag["optional_endpoint_fallbacks"]:
         diag["warnings"].append("Some head, hand or toe orientations were estimated from proximal joints because endpoints were not visible.")
     return root, rotations, diag
