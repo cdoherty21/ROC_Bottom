@@ -11,6 +11,7 @@ export const WET = {value: 0};         // wet streets 0..1
 export const NIGHT = {value: 0};       // 0 day .. 1 night: street lamps, lit windows, neon
 export const SEASON = {tint: {value: new THREE.Color(1, 1, 1)}, mix: {value: 0}, fall: {value: 0}, blossom: {value: 0}};
 
+const TREE_WIND={value:0}, TREE_WINTER={value:0};
 const SKIES = { // [sky top, haze, fog factor]
   sun: [0x6fa3dc, 0xd3dde6, 1], gloom: [0x8b949c, 0xaab2b8, .62],
   rain: [0x66717b, 0x8b949a, .4], wet: [0x5f86b8, 0xd8c3a8, .85], snow: [0xaab6c1, 0xd5dbe0, .45]};
@@ -70,12 +71,13 @@ export class Weather {
     const prev = m.onBeforeCompile;
     m.onBeforeCompile = (shader, r) => {
       prev?.(shader, r);
-      Object.assign(shader.uniforms, {sSight: SIGHT, sTint: SEASON.tint, sMix: SEASON.mix, sFall: SEASON.fall, sBloom: SEASON.blossom, sSnow: SNOW});
-      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTreePos;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTreePos = (modelMatrix * instanceMatrix * vec4(0.,0.,0.,1.)).xyz;\nvLeafW = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz;')
+      Object.assign(shader.uniforms, {sSight: SIGHT, sTint: SEASON.tint, sMix: SEASON.mix, sFall: SEASON.fall, sBloom: SEASON.blossom, sSnow: SNOW,sWind:TREE_WIND,sWinter:TREE_WINTER});
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float rocEvergreen,rocBloom; uniform float sWind; varying float vEvergreen,vBloom; varying vec3 vTreePos;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTreePos = (modelMatrix * instanceMatrix * vec4(0.,0.,0.,1.)).xyz;\nvEvergreen=rocEvergreen;vBloom=rocBloom;\nfloat breeze=sin(sWind*1.3+dot(vTreePos.xz,vec2(.17,.11)))+.33*sin(sWind*2.7+vTreePos.x*.28);\ntransformed.xz+=vec2(.006,.004)*breeze*pow(max(0.,position.y),2.);\nvLeafW = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz;')
         .replace('varying vec3 vTreePos;', 'varying vec3 vTreePos; varying vec3 vLeafW;');
-      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 sTint, sSight; uniform float sMix, sFall, sBloom, sSnow; varying vec3 vTreePos; varying vec3 vLeafW;')
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 sTint, sSight; uniform float sMix, sFall, sBloom, sSnow,sWinter; varying vec3 vTreePos; varying vec3 vLeafW; varying float vEvergreen,vBloom;')
         .replace('#include <map_fragment>', `#include <map_fragment>
+          if(sWinter>.5 && vEvergreen<.5) discard;
           { // leaves near the camera or between it and the player dissolve (dithered) so the view stays clear
             vec3 ab = sSight - cameraPosition; float t = clamp(dot(vLeafW - cameraPosition, ab) / max(dot(ab, ab), 1e-3), 0., 1.);
             float off = distance(vLeafW, cameraPosition + ab * t), dc = distance(vLeafW, cameraPosition);
@@ -87,12 +89,12 @@ export class Weather {
             float turn = fract(sin(dot(floor(vLeafW * 1.7), vec3(12.9898,78.233,37.719))) * 43758.5453), late = fract(h * 7.3); // a crown turns unevenly: neighbouring hues, a few sprays still green
             vec3 fall = h < .30 ? mix(red, orange, turn * .55) : h < .66 ? mix(orange, turn < .5 ? red : gold, turn * .5) : mix(gold, orange, turn * .4); fall = mix(fall, green, step(.72, turn) * late * .75);
             vec3 bloom = h < .4 ? vec3(.74,.5,.9) : h < .6 ? vec3(.98,.76,.88) : vec3(.55,.85,.35);
-            float lit = clamp(lum * 7., .35, 1.35); vec3 c = mix(diffuseColor.rgb * sTint, lit * fall, sFall); c = mix(c, lit * bloom, sBloom);
+            float lit = clamp(lum * 7., .35, 1.35); vec3 c = mix(diffuseColor.rgb * sTint, lit * fall, sFall*(1.-vEvergreen)); c = mix(c, lit * bloom, sBloom*vBloom*smoothstep(.42,.8,turn));
             c = mix(c, vec3(.93,.95,.98), sSnow * .35 * step(.5, lum * 5.));
             diffuseColor.rgb = mix(diffuseColor.rgb * 1.25, c, sMix); }`)
         .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal), nonPerturbedNormal = normal;'); // both faces of a leaf card belong to the same crown surface
     };
-    m.customProgramCacheKey = () => 'roc-crown-season-v6'; m.needsUpdate = true;
+    m.customProgramCacheKey = () => 'roc-crown-season-v7'; m.needsUpdate = true;
     this.crownMat = m;
   }
   set(settings) {
@@ -134,13 +136,13 @@ export class Weather {
     const s = this.season;
     SEASON.mix.value = s === 'summer' ? 0 : 1; SEASON.fall.value = s === 'fall' ? 1 : 0; SEASON.blossom.value = s === 'spring' ? .85 : 0;
     SEASON.tint.value.set(s === 'spring' ? 0xc9f0a0 : 0xffffff);
-    this.crownMat.visible = s !== 'winter'; // bare trunks in winter
+    TREE_WINTER.value = s === 'winter' ? 1 : 0; this.crownMat.visible = true; // deciduous leaves hidden; evergreens remain
     this.targetSnow = this.kind === 'snow' ? 1 : s === 'winter' ? .7 : 0;
     this.targetWet = this.kind === 'rain' || this.kind === 'wet' ? 1 : this.kind === 'snow' ? .4 : 0; // wet: just after rain, puddles and reflections without falling rain
     this.rain.visible = this.kind === 'rain'; this.snow.visible = this.kind === 'snow';
   }
   tick(dt) {
-    const a = this.api, c = a.camera.position;
+    const a = this.api, c = a.camera.position; TREE_WIND.value=(TREE_WIND.value+Math.min(.1,dt))%4096;
     if (this.auto && (this.next -= dt) <= 0) { this.next = 180 + Math.random() * 240; const k = pickWeather(this.season); if (k !== this.kind) { this.kind = k; this.apply(); a.onChange?.(k); } }
     SNOW.value += ((this.targetSnow ?? 0) - SNOW.value) * Math.min(1, dt * .25);
     WET.value += ((this.targetWet ?? 0) - WET.value) * Math.min(1, dt * .3);

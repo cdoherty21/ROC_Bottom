@@ -89,5 +89,10 @@
   "/wet_reflect.js": "wet_reflect.js",
   "/world.js": "world.js",
   "/world_sim.js": "world_sim.js",
-  "/vendor/concrete-grain.jpg": "vendor/concrete-grain.jpg"
+  "/vendor/concrete-grain.jpg": "vendor/concrete-grain.jpg",
+  "/foliage3d.js": "foliage3d.js",
+  "/vegetation_core.mjs": "vegetation_core.mjs",
+  "/tree_inventory.mjs": "tree_inventory.mjs",
+  "/vendor/grass-scan.jpg": "vendor/grass-scan.jpg",
+  "/vendor/grass-normal.jpg": "vendor/grass-normal.jpg"
 }
