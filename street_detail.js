@@ -1,3 +1,4 @@
+import {shopKinds} from '/architecture_core.mjs';
 import {roadJunctions} from '/curb_layout.mjs';
 import {initialFuel} from '/vehicle_fuel.mjs';
 // Street-level detail for the browser build, aimed at the owner's reference pictures (dusk brick streets,
@@ -218,16 +219,17 @@ const AWNINGS = [[.55, .08, .08], [.08, .32, .16], [.08, .12, .35], [.38, .05, .
 export class Dressing {
   constructor() { this.shop = new Parts(); this.frame = new Parts(); this.sign = new Parts(); this.awn = new Parts(); this.iron = new Parts(); this.shopLights = []; }
   // a, b: wall ends (game metres, counter-clockwise ring so outward is to the right of a->b); base: ground height.
-  storefront(a, b, base, id, {signs = true} = {}) {
+  storefront(a, b, base, id, {signs = true, theme = null} = {}) {
     const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); if (L < 4.5) return;
     const t = [dx / L, dy / L], o = [t[1], -t[0]], r = rng(hash(id)), bays = Math.max(1, Math.floor(L / 5.2)), bw = L / bays;
-    const shopKind = Math.floor(r() * SHOPS.length), frameCol = FRAMES[Math.floor(r() * FRAMES.length)];
+    const pool=shopKinds(theme), select=()=>pool?pool[Math.floor(r()*pool.length)]:Math.floor(r()*SHOPS.length);
+    const shopKind = select(), frameCol = FRAMES[Math.floor(r() * FRAMES.length)];
     const doorAt = Math.floor(r() * bays); // the shop's entrance is in this bay (the next shown bay when it is a pier)
     let doorDone = false;
     for (let k = 0; k < bays; k++) {
       if (r() < .18) continue; // a plain pier (an entrance planned here moves to the next shop bay)
       const s0 = k * bw + .45, s1 = (k + 1) * bw - .45, P = (s, out) => [a[0] + t[0] * s + o[0] * out, a[1] + t[1] * s + o[1] * out];
-      const kind = r() < .7 ? shopKind : Math.floor(r() * SHOPS.length), seed = r();
+      const kind = r() < .7 ? shopKind : select(), seed = r();
       const lo = base + .45, hi = base + 3.05, tr = base + 2.4, n = new THREE.Vector3(o[0], 0, -o[1]);
       // Door: a 1 m glazed leaf, off-centre, in the entrance bay; the glass around it is split so nothing overlaps.
       const door = !doorDone && k >= doorAt ? (doorDone = true, s0 + (s1 - s0) * (.25 + .5 * r())) : null, d0 = door && door - .5, d1 = door && door + .5;

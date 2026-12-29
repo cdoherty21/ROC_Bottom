@@ -1,3 +1,4 @@
+import {interiorTheme} from './architecture_core.mjs';
 import {mercantileDoor} from './sibley.js';
 // Local county suites. Match the intended lobby to a loaded exterior, never a parked car.
 // The fitted rectangle has no surveyed street side. Prefer the original
@@ -18,7 +19,7 @@ export function entrance(s, building, inside, clear) {
       building.rings.slice(1).some(h => inside(x,y,h))) return null;
   for (const side of sides(s)) {
     const match=matchEdge(s,side,ring,inside,clear);
-    if (match) return match;
+    if (match) return {...match, theme:interiorTheme(building.f)};
   }
   return null;
 }
@@ -54,9 +55,10 @@ export function interiors(T, world, renderer, canvas, inside, clear, ground, res
   const colors={floor:0xb39a7b,wall:0xe4decd,desk:0x965d37,leg:0x423932,seat:0x236463,
     back:0x236463,door:0x145355,trim:0xd3ab69,ceiling:0xf5f3ef};
   materials.set('light',new T.MeshBasicMaterial({color:0xfff9df}));
-  function block(group,kind,l,b,r,t,lo,hi) {
-    if (!materials.has(kind)) materials.set(kind,new T.MeshStandardMaterial({color:colors[kind]}));
-    const m=new T.Mesh(cube,materials.get(kind));
+  function block(group,kind,l,b,r,t,lo,hi,theme=null) {
+    const color=theme?.colors?.[kind], key=color===undefined?kind:kind+'-'+color;
+    if (!materials.has(key)) materials.set(key,new T.MeshStandardMaterial({color:color??colors[kind],roughness:kind==='floor'?.84:.72}));
+    const m=new T.Mesh(cube,materials.get(key));
     m.scale.set(r-l,hi-lo,t-b);
     m.position.set((l+r)/2,(lo+hi)/2,-(b+t)/2);
     group.add(m);
@@ -103,9 +105,11 @@ export function interiors(T, world, renderer, canvas, inside, clear, ground, res
     bounce.sh.coefficients[0].set(1,.90,.74).multiplyScalar(reflected/.886227);
     room.add(bounce);
     for (const part of s.parts) {
-      block(room,...part);
+      block(room,...part,door.theme);
       const [kind,l,b,r,t]=part;
       if (kind==='wall') block(room,'leg',l-.01,b-.01,r+.01,t+.01,0,.14);
+      // Decorative wall trim only, within existing collision envelope.
+      if(kind==='wall'&&door.theme?.old) block(room,'trim',l-.002,b-.002,r+.002,t+.002,1.02,1.07,door.theme);
     }
     const mid=s.width/2;
     block(room,'seat',mid-.84,.15,mid+.84,s.depth-.17,0,.008);
@@ -127,7 +131,7 @@ export function interiors(T, world, renderer, canvas, inside, clear, ground, res
     block(room,'door',x-1,0,x+1,.12,0,3.2);
     block(room,'trim',x-.72,.12,x-.65,.2,.86,1.25);
     prepare(room);
-    reset(); active={room,s,layer:canvas.style.zIndex}; canvas.style.zIndex='99998';
+    reset(); active={room,s,theme:door.theme,layer:canvas.style.zIndex}; canvas.style.zIndex='99998';
   }
   const atExit=()=>Math.hypot(x-active.s.width/2,y)<2.25;
   addEventListener('keydown',e=>{
@@ -178,7 +182,7 @@ export function interiors(T, world, renderer, canvas, inside, clear, ground, res
       }
       hint.hidden=!enabled||!door||Math.hypot(me.x-door.px,me.y-door.py)>2.4||
         (me.x-door.px)*door.nx+(me.y-door.py)*door.ny<0||Math.abs(me.z-marker.position.y)>1.5;
-      if (!hint.hidden) hint.textContent=(touch?'Tap':'J')+'  ·  Enter building';
+      if (!hint.hidden) hint.textContent=(touch?'Tap':'J')+'  ·  Enter building'+(door.theme?' · Fictional interior':'');
     },
     draw(dt) {
       if (!active) return false;

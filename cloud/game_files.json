@@ -143,5 +143,6 @@
   "/phone_ui.mjs": "phone_ui.mjs",
   "/story3d.js": "story3d.js",
   "/subway_core.mjs": "subway_core.mjs",
-  "/subway3d.js": "subway3d.js"
+  "/subway3d.js": "subway3d.js",
+  "/architecture_core.mjs": "architecture_core.mjs"
 }
