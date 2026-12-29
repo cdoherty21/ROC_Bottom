@@ -67,7 +67,7 @@ import {demoCar,BODIES} from '/car_core.mjs';
 import {setCarQuality, tickCars, releaseShowroomCar} from '/car3d.js';
 import {createMover, stepMover, knockDown} from '/locomotion.js';
 import {CameraRig} from '/camera_rig.js';
-import {Footsteps} from '/sfx.js';
+import {Footsteps,configureSound,quietWorld,failureLowPass,soundCue,uiSound,sceneAudio,setAudioQuality,audioDiagnostics} from '/sfx.js';
 import {makeHuman, Animator, CONNOR} from '/connor.js';
 
 const $ = id => document.getElementById(id);
@@ -2391,9 +2391,8 @@ const failure=new FailureStateManager({
     if(upgradeAfterFailure){upgradeAfterFailure=false;upgradeHero();}
   }
 });
-// Intentionally silent until audio is provided. Register handlers through
-// roc3d.failureAudio, without coupling the timeline to an audio implementation.
-const failureAudio={lowPass:enabled=>{},impact:kind=>{}};
+// Original cinematic effects on the shared mixer: gameplay is muffled, impact stays clear.
+const failureAudio={lowPass:failureLowPass,impact:kind=>soundCue(kind==='cuffed'?'cuffed':'flatlined',{bus:'ui',gain:.9,cooldown:.4})};
 function controlsLocked(){return failure.active||!!TRAVEL;}
 for(const ev of ['keydown','keyup','mousedown','mouseup','mousemove','wheel','pointerdown','pointermove','pointerup','click','contextmenu']){
   addEventListener(ev,e=>{if(!controlsLocked())return;e.stopImmediatePropagation();if(e.cancelable)e.preventDefault();},{capture:true,passive:false});
@@ -2428,6 +2427,7 @@ function placeFailureCamera(){
   hero.root.visible=true;sky.position.copy(camera.position);underlay.position.set(camera.position.x,camera.position.y-40,camera.position.z);skyUniforms();
   SIGHT.value.copy(center);
 }
+window.rocUISound=uiSound;
 const gps=new window.GPS(()=>me.ready?me:null,()=>world,()=>{keys.clear();if(document.pointerLockElement)document.exitPointerLock?.();},false,fastTravelWaypoint);
 const subway=createSubway(THREE,renderer,canvas,gps,{
  position:()=>me,
@@ -2499,6 +2499,7 @@ function writeSave() { if(REVIEW||sibleyTour||driveDemo||storyPreview||failure.a
   } } catch {} }
 addEventListener('pagehide', () => { if (me.ready && SHELL?.playing) writeSave(); });
 function applySettings(st, key) {
+  configureSound(st);setAudioQuality(LOW);
   renderDirty = true;
   wear.value = REVIEW || st.estimatedWear===false ? 0 : 1;
   jointMat.visible = !!wear.value;
@@ -2516,7 +2517,7 @@ addEventListener('keydown', e => {
   if ((k === ',' || k === '.') && RADIO.on) { RADIO.tune(k === '.' ? 1 : -1); toast(RADIO.now); }
 });
 let OW = null; // open-world layer (open_world.js): Ringo, car, traffic, weapons, missions, GPS line
-const steps = new Footsteps();
+const steps = new Footsteps();let previousSwim=false,swimDistance=0,swimXY=null;
 // Solid for the mover: buildings, parked cars and walls (colliderHit), and bridge rails.
 const moveEnv = {solid: characterPointSolid, capsuleSolid: characterSolid, physicsMove: (m,dx,dy,dz)=>{
  if(!loaded(m.x+dx,m.y+dy)||Water.railBlocks(m.x,m.y,m.x+dx,m.y+dy,m.z))return {x:m.x,y:m.y,z:m.z,dx:0,dy:0,dz:0,blocked:true,grounded:m.grounded};
@@ -2525,9 +2526,11 @@ const moveEnv = {solid: characterPointSolid, capsuleSolid: characterSolid, physi
 }, rail: (x,y,nx,ny,z)=>Water.railBlocks(x,y,nx,ny,z), ground: (x, y, z) => walkGroundAt(x, y, z), loaded: (x, y) => loaded(x, y)};
 let lookTarget = null; // where Connor's head turns (play3d sets it from points of interest)
 function surfaceAt(x, y) {
-  if (Water.waterAt(x, y)) return 'water';
-  const wet = WEATHER ? WET.value : 0, z = walkGroundAt(x, y), lift = z - groundAt(x, y);
-  return (lift > .2 ? 'concrete' : lift > .1 ? 'asphalt' : 'grass') + (wet > .4 ? '-wet' : '');
+  const w=Water.waterAt(x,y);if(w&&me.z<w.level+.15)return 'water';
+  const wet=WEATHER?WET.value:0,kind=groundSurfaceAt(x,y,true);
+  if(sibleyHall.height(x,y,me.z)!==null)return 'concrete';
+  const surface=['vehicle','road','parking','driveway'].includes(kind)?'asphalt':kind==='sidewalk'||kind==='plaza'?'concrete':kind==='grass'||kind==='park'||kind==='other'?'grass':(walkGroundAt(x,y)-groundAt(x,y)>.1?'asphalt':'grass');
+  return surface+(wet>.4?'-wet':'');
 }
 function update(dt) {
   if (!me.ready || failure.active || TRAVEL) return;
@@ -2599,15 +2602,16 @@ function update(dt) {
     if(!riding) events = stepMover(me, {dx, dy, sprint: run, walk: keys.has('alt'), crouch: me.crouchOn, jump, aim: aiming, aimHeading: cam.yaw + Math.PI / 2}, dt, moveEnv);
     me.aimZoom = aiming;
   }
+  if(me.swimming){if(!previousSwim){soundCue('water-entry',{gain:.8});swimDistance=0;swimXY=null;}if(swimXY)swimDistance+=Math.min(.2,Math.hypot(me.x-swimXY[0],me.y-swimXY[1]));if(swimDistance>.75){swimDistance%=.75;soundCue('swim',{gain:.6,cooldown:.3});}swimXY=[me.x,me.y];}else{swimXY=null;if(previousSwim)soundCue('swim',{gain:.4});}previousSwim=me.swimming;
   physics.syncCharacter(me,true);physics.stepWalking(dt);
   for (const e of events) {
     if (e === 'footstep') steps.play(surfaceAt(me.x, me.y), me.gait === 'sprint' ? 1 : me.gait === 'crouch' ? .25 : me.gait === 'walk' ? .5 : .75);
     else if (e === 'land' || e === 'step') { if (e === 'land' && (me.lastFall ?? 0) < -4) { steps.play(surfaceAt(me.x, me.y), .9); rig.shake(.12); } }
-    else if (e === 'hardland') { rig.shake(.4); steps.play(surfaceAt(me.x, me.y), 1.2); input?.rumble('walk', .6, .3, 180); }
+    else if (e === 'hardland') { soundCue('land',{gain:.8});rig.shake(.4); steps.play(surfaceAt(me.x, me.y), 1.2); input?.rumble('walk', .6, .3, 180); }
     else if (e === 'knockdown') { rig.shake(.7); steps.thud(); input?.rumble('walk', 1, .5, 300); OW?.hurt?.(Math.min(40, -(me.lastFall ?? -12) * 2.2), 'fall'); }
     else if (e === 'stagger') { rig.shake(.35); steps.thud(.5); input?.rumble('walk', .5, .4, 160); }
-    else if (e === 'vault' || e === 'climb') steps.play(surfaceAt(me.x, me.y), .6);
-    else if (e === 'jump') steps.play(surfaceAt(me.x, me.y), .4);
+    else if (e === 'vault' || e === 'climb') {steps.play(surfaceAt(me.x, me.y), .6);soundCue('cloth',{gain:.7});}
+    else if (e === 'jump') {steps.play(surfaceAt(me.x, me.y), .4);soundCue('cloth',{gain:.4});}
   }
   if(failure.active)return;
   // Head look: Ringo or a nearby pedestrian in front, the aim point when aiming.
@@ -2722,7 +2726,7 @@ function fastTravelWaypoint(point,name) {
   const [x,y]=point;
   if(regionMap&&!regionMap.contains(x,y))return false;
   if(!world?.chunks?.some(c=>c.id===stream.id(x,y)))return false;
-  return respawnAt({x,y,name:name||'Waypoint'},[name||'Waypoint','Fast travel complete'],()=>writeSave(),{strict:true});
+  const accepted=respawnAt({x,y,name:name||'Waypoint'},[name||'Waypoint','Fast travel complete'],()=>writeSave(),{strict:true});if(accepted)globalThis.rocUISound?.('travel');return accepted;
 }
 function safeWaypointSpawn(tx,ty) {
   let best=null;
@@ -2894,8 +2898,11 @@ const rooms = interiors(THREE, scene, renderer, canvas, insideRing,
 const sewers=createFictionalSewers(THREE,{R:RAPIER,renderer,canvas,low:LOW,reset:()=>{keys.clear();tapped.clear();reviewControls?.clearMotion();},canEnter:()=>!!(me.ready&&SHELL?.playing&&!subway.active&&!OW?.driving&&!OW?.carAction&&!controlsLocked()&&!gps.opened&&!REVIEW)});
 function loop(now) {
   const realDt=Math.max(0,(now-last)/1000),dt=Math.min(.25,realDt); last=now;
-  if (subway.draw(realDt)) { requestAnimationFrame(loop); return; }
-  if (sewers.draw(dt)) { requestAnimationFrame(loop); return; }
+  if (subway.active)quietWorld(false);
+  if (subway.draw(realDt)) { hydroFx.quietAudio();requestAnimationFrame(loop); return; }
+  if (sewers.active)quietWorld(false);
+  if (sewers.draw(dt)) { hydroFx.quietAudio();requestAnimationFrame(loop); return; }
+  if (canvas.dataset.interior) {quietWorld(false);sceneAudio(dt,{active:true,indoor:true,rain:WEATHER?.kind==='rain'?1:0});hydroFx.quietAudio();}
   if (rooms.draw(dt)) { reviewControls?.frame(now); requestAnimationFrame(loop); return; }
   if(REVIEW){reviewFrame(now,dt);return;}
   const start = TRAVEL ? [TRAVEL.x, TRAVEL.y] : SAVE ? [SAVE.player.x, SAVE.player.y] : spawnPoint;
@@ -2913,6 +2920,8 @@ function loop(now) {
   input?.poll(navigator.getGamepads?.(),OW?.driving?'drive':'walk');
   failure.tick(realDt);
   const failing=failure.active, paused=!failing&&(!!OW?.story?.phoneOpen||gps.tick(OW?.wheelOpen||SHELL?.paused?null:input,now,dt)||!!SHELL?.paused);
+  const audioBlocked=paused||!!TRAVEL||!SHELL?.playing||!!SHELL?.opaqueMenu;
+  quietWorld(audioBlocked&&!failing);
   if(paused||controlsLocked()){keys.clear();tapped.clear();}
   const sdt=dt*(failing?failure.timeScale:(OW?.timeScale??1)),ambientDt=failing?sdt:dt;
   rooms.street(now,me,chunks,me.ready && !paused && !controlsLocked() && !OW?.driving && me.grounded);
@@ -2929,7 +2938,8 @@ function loop(now) {
   if(!paused&&OW&&me.ready&&!TRAVEL) OW.postUpdate(Math.min(failure.active?dt*failure.timeScale:sdt,.1));
   input?.end();
   camDt = failure.cinematic?sdt:dt; if (me.ready) placeCamera();
-  if (me.ready&&!failure.active) hydroFx.tick(dt, me, camera);
+  if (me.ready&&!failure.active&&!audioBlocked) hydroFx.tick(dt, me, camera); else hydroFx.quietAudio();
+  sceneAudio(dt,{active:me.ready&&!audioBlocked&&!failing,rain:WEATHER?.kind==='rain'?1:0,wind:WEATHER?.kind==='rain'?.8:.4,traffic:Math.min(1,(OW?.traffic?.cars?.length||0)/12),night:(CLOCK?.hour??12)<6||(CLOCK?.hour??12)>20,water:!!Water.waterAt(me.x,me.y)});
   if (me.ready && SHARED && !controlsLocked()) sharedTick(dt, now);
   if(!renderer.shadowMap.autoUpdate&&me.ready&&(failure.cinematic||me.speed>.1||!me.grounded)&&now-lastShadow>140){renderer.shadowMap.needsUpdate=true;lastShadow=now;}
   const mode = worldFrameMode({opaque:!!SHELL?.opaqueMenu, paused, ready:me.ready,
@@ -3606,6 +3616,6 @@ function setView(v) {
   if (v?.hero) { [me.x, me.y] = v.hero; me.z = groundAt(me.x, me.y); hero.root.visible = true; } // pictures with the player in them
 }
 let lowCeiling = 9;
-window.roc3d = {streetDetailStats:surveyDetailStats,utilityStreetscape:()=>utilityStreetscape.stats(),sewer:()=>sewers,physics:()=>physics.stats(),failure:()=>failure.sample(),failureAudio,buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, vehicleGroundAt, characterSolid, vehicleHullHit, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; return {ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
+window.roc3d = {audio:audioDiagnostics,streetDetailStats:surveyDetailStats,utilityStreetscape:()=>utilityStreetscape.stats(),sewer:()=>sewers,physics:()=>physics.stats(),failure:()=>failure.sample(),failureAudio,buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, vehicleGroundAt, characterSolid, vehicleHullHit, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; return {ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
 start().catch(e => { $('loading').innerHTML = '<h2>3D view failed to start</h2><p>' + String(e.message || e) + '</p>'; console.error(e); });
 

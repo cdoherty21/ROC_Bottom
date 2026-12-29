@@ -33,6 +33,8 @@ for (const f of ['index.html', 'mercantile.html', ...fs.readdirSync(site).filter
 assert(links > 100); assert.equal(tags.size, 1); assert.match([...tags][0] || '', /^[0-9a-f]{10}$/);
 const release = JSON.parse(fs.readFileSync(path.join(site, 'release.json'), 'utf8'));
 assert.equal(release.version, [...tags][0]); assert(Number.isFinite(Date.parse(release.built_at)));
+assert(has('sfx.js'),'offline sound module');
+for(const f of ['play3d.js','open_world.js','game_shell.js','water3d.js','interiors.js','subway3d.js','sewer_scene.js'])assert(fs.readFileSync(path.join(site,f),'utf8').includes('./sfx.js?v='+release.version),f+' must import revision-matched audio');
 assert.equal(release.commit,actualSource,'use checked-out main, not delayed map trigger SHA');
 assert.equal(release.map_commit,'1234567');
 if(previousSource===undefined)delete process.env.ROC_SOURCE_SHA;else process.env.ROC_SOURCE_SHA=previousSource;

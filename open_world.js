@@ -12,7 +12,7 @@ import {createSpeedometer} from '/drive_hud.mjs';
 import {initialFuel,normalizedFuel,initializeFuel,mappedFuelStation,fuelStop,refillAtStation} from '/vehicle_fuel.mjs';
 import {createVehicle, CLASSES, highwayHalf, footprint, vehicleGroundContact, vehicleContains} from '/vehicle_physics.js';
 import {CHARACTER,vehiclePrism,hullRing,polygonHitsPrism,vehicleContactEnabled,sweepVehiclePlayer} from '/collision_core.mjs';
-import {VehicleAudio, blip, Footsteps, pistolSound} from '/sfx.js';
+import {VehicleAudio, blip, Footsteps, pistolSound,soundCue,uiSound} from '/sfx.js';
 import {PistolPresenter, pullTrigger, weaponIcon, weaponPhoto} from '/pistol3d.js';
 import {carActionPose, CAR_ACTION_SECONDS, vehiclePoint, ease} from '/action_core.mjs';
 import {NIGHT} from '/weather.js';
@@ -271,6 +271,7 @@ export function createOpenWorld(api) {
   const car = Object.assign(createVehicle('hatch', S.car.x, S.car.y, 0), {placed: false, lights: false, signal: 0, signalAt: 0});
   const playerDrive = api.physicsDrive||new PlayerVehicleController(), speedHud=createSpeedometer(document,undefined,()=>refuelCar());
   const carAudio = new VehicleAudio(), thump = new Footsteps();
+  let signalClock=0,signalOn=false,lastGear=0;
   let carDims = {len: 4, width: 1.78}, carLights = null, entering = null, boarding = null, ignition = 0, wreckSaid = false, hornHeld = false;
   // The player's car is a holder group, so the body can change when Connor borrows a traffic car (E).
   const carMesh = new THREE.Group(); root.add(carMesh);
@@ -562,7 +563,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   menu.onclick = e => { const li = e.target.closest('li'); if (li) { command(li.dataset.cmd); menu.hidden = true; } };
   btn.onclick = () => { menu.hidden = !menu.hidden; };
   let talkTimer = 0;
-  function say(lines, seconds = 9) { if (!lines?.length) return; talk.innerHTML = lines.map(l => `<p style="margin:3px 0">${esc(l)}</p>`).join(''); talk.hidden = false; clearTimeout(talkTimer); talkTimer = setTimeout(() => { talk.hidden = true; }, seconds * 1000); }
+  function say(lines, seconds = 9) { if (!lines?.length) return; soundCue('talk',{gain:.48,cooldown:.35}); talk.innerHTML = lines.map(l => `<p style="margin:3px 0">${esc(l)}</p>`).join(''); talk.hidden = false; clearTimeout(talkTimer); talkTimer = setTimeout(() => { talk.hidden = true; }, seconds * 1000); }
   const shopCtx = () => ({cash: police.cash, health: police.health, armor: police.armor, hour: api.world?.().hour ?? 12, done: missions.state.rewards});
   function renderShop() {
     const c = shopCtx();
@@ -607,7 +608,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     const ev = job.update(dt, at);
     if (ev === 'late') toast('Running late: the tip is shrinking.', 3500);
     if (ev === 'expired') { toast(`${job.offer.to.address} gave up waiting. No pay.`, 5000); endJob(false); return; }
-    if (ev === 'delivered') {
+    if (ev === 'delivered') {uiSound('purchase');
       const lines = ['"Finally. Do you take tips in garbage plates?" They pay up.', '"Is that a cat?" Signed, paid.', '"Right on time. Ish."', '"You ran here? In this weather?" Paid in full.'];
       say([`Delivered to ${job.offer.to.address}: +$${job.paid}`, lines[jobStats.done % lines.length]], 6); toast(`+$${job.paid}`, 3000); endJob(true); return;
     }
@@ -615,15 +616,15 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   }
   function openShop(shop) {
     const st = shopState(shop, shopCtx()); if (!st.open) { say([shop.label, st.why], 6); return; }
-    shopOpen = shop; shopEl.hidden = false; if (shop.kind === 'courier') renderBoard(); else renderShop();
+    uiSound('ui-open');shopOpen = shop; shopEl.hidden = false; if (shop.kind === 'courier') renderBoard(); else renderShop();
   }
-  function closeShop() { shopOpen = null; shopEl.hidden = true; }
+  function closeShop() { if(shopOpen)uiSound('ui-close');shopOpen = null; shopEl.hidden = true; }
   function buyItem(i) {
     const it = shopOpen?.items[i]; if (!it) return null;
     if (it.id==='parachute' && hasChute()) { toast('Parachute already packed'); return null; }
     const c = shopCtx(), r = buy(shopOpen, it.id, c);
     if (r.ok) { if (it.id==='parachute') store.setItem('roc.inventory.parachute','1'); police.addCash(r.cash - c.cash); police.health = r.health; police.armor = r.armor; }
-    toast(r.message, 3500); renderShop(); return r;
+    uiSound(r.ok?'purchase':'error');toast(r.message, 3500); renderShop(); return r;
   }
   const SLOWKEY = 'roc.wheel.slowmo.v1';
   let slowmo = store.getItem(SLOWKEY) !== '0', wheelOpen = false, wheelSel = -1, wheelFrom = 'key', lbDown = 0;
@@ -655,23 +656,23 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     wheel.style.setProperty('--angle', (wheelSel-.5)*360/WHEEL.length+'deg');
   }
   function cycle(direction) {
-    wheelChanged=true;loadout.cycle(wheelSel,direction);
+    wheelChanged=true;loadout.cycle(wheelSel,direction);uiSound('ui-select');
     renderWheel();
   }
   function selectWheel(slot) {
     if(!Number.isInteger(slot)||slot<0||slot>=WHEEL.length)return;
-    if(slot!==wheelSel){wheelSel=slot;wheelChanged=true;renderWheel();}
+    if(slot!==wheelSel){uiSound('ui-select');wheelSel=slot;wheelChanged=true;renderWheel();}
   }
   function openWheel(from) {
     if (driving || boarding || entering || wheelOpen || storyLayer?.phoneOpen || gps?.opened || shopOpen || !menu.hidden || api.busy?.() || api.playing?.()===false || !me.ready) return;
-    dx = dy = 0; held = false; keys.clear(); wheelOpen = true; wheelFrom = from;
+    uiSound('ui-open');dx = dy = 0; held = false; keys.clear(); wheelOpen = true; wheelFrom = from;
     wheelKeyStarted=performance.now();wheelChanged=false;blockTrigger=true;
     wheelPadConfirm=!!rawPad()?.buttons[0]?.pressed;wheelPadCancel=!!rawPad()?.buttons[1]?.pressed;
     wheelSel = loadout.focus(arsenal.weapon); wheelInitialIndices=loadout.indices.slice(); wheel.hidden = false; renderWheel();
   }
   function closeWheel(cancel=false) {
     if (!wheelOpen) return;
-    wheelOpen = false; wheel.hidden = true; held=false; keys.clear();
+    uiSound('ui-close');wheelOpen = false; wheel.hidden = true; held=false; keys.clear();
     const w = loadout.selected(wheelSel);
     if(cancel){if(wheelInitialIndices)loadout.indices=wheelInitialIndices;wheelInitialIndices=null;return;}
     wheelInitialIndices=null;if(w === arsenal.weapon) return;
@@ -743,7 +744,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     }
     if (k === 'tab') { if(!driving && !boarding&&!entering&&!shopOpen&&menu.hidden){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)openWheel('key');} return; }
     if (k === 'c' && !e.repeat && !driving) { menu.hidden = false; e.stopImmediatePropagation(); return; }
-    if (k === 'q' && !e.repeat && arsenal.reload()) toast('Reloading…');
+    if (k === 'q' && !e.repeat && arsenal.reload()) {if(!pistol.models.has(arsenal.current))soundCue('cloth');toast('Reloading…');}
     if (k === 'e' && !e.repeat && interact()) { e.stopImmediatePropagation(); e.preventDefault(); }
     if (driving && ['w', 'a', 's', 'd', ' ', 'h', 'arrowup','arrowdown','arrowleft','arrowright'].includes(k)) { e.preventDefault(); keys.add(k); e.stopImmediatePropagation(); }
     if (driving && !e.repeat) {
@@ -762,6 +763,18 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   addEventListener('mousedown', e => { if (e.button === 0 && !wheelOpen && !driving && document.pointerLockElement && !api.busy?.() && !storyLayer?.phoneOpen && !gps?.opened && !shopOpen && menu.hidden) { held = true; if (arsenal.current !== 'unarmed') fire(); else punch(); } });
 
   // E: the car, the stand, the plate shack (otherwise the shared world's own E handling runs).
+  let npcAudioClock=0,npcStepPositions=new Map(),passingCars=new Map();
+  function npcAudioTick(dt){
+    npcAudioClock+=dt;if(npcAudioClock<.25)return;npcAudioClock=0;
+    const f=viewDir(),L=Math.hypot(f.x,f.y)||1,px=camera.position.x,py=-camera.position.z;
+    const nearby=traffic.peds.map(p=>({p,d:Math.hypot(p.x-px,p.y-py)})).filter(o=>o.d<18).sort((a,b)=>a.d-b.d).slice(0,LOW?3:6),next=new Map();
+    for(const {p} of nearby){const old=npcStepPositions.get(p.id),distance=old?Math.hypot(p.x-old.x,p.y-old.y):0,walked=(old?.walked||0)+Math.min(distance,1);let stride=walked;
+      if(walked>.7){stride=walked%.7;const dx=p.x-px,dy=p.y-py;soundCue('step-hard',{gain:.35,rel:{x:dx*f.y/L-dy*f.x/L,y:dx*f.x/L+dy*f.y/L}});}
+      next.set(p.id,{x:p.x,y:p.y,walked:stride});
+    }npcStepPositions=next;
+    const approaching=traffic.cars.map(c=>({c,d:Math.hypot(c.x-px,c.y-py)})).filter(o=>o.d<35).sort((a,b)=>a.d-b.d).slice(0,LOW?3:5),nextCars=new Map();
+    for(const {c,d} of approaching){const old=passingCars.get(c.id),dx=c.x-px,dy=c.y-py;let played=old?.played||false;if(!played&&d<14&&old&&old.d-d>.35){played=true;soundCue('traffic-pass',{gain:.48,rel:{x:dx*f.y/L-dy*f.x/L,y:dx*f.x/L+dy*f.y/L},cooldown:.5});}nextCars.set(c.id,{d,played});}passingCars=nextCars;
+  }
   function interact() {
     const P = driving ? car : me;
     if (boarding) return true; // complete the single active transition
@@ -809,7 +822,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     else if (cmd === 'fetch') arg = items().filter(i => Math.hypot(i.x - me.x, i.y - me.y) < 60).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0] || null;
     if (cmd === 'distract' && !distracted && Math.hypot(S.distract.x - me.x, S.distract.y - me.y) < 60) arg = S.distract;
     if (arg) { const p = nav.nearestWalkable(arg.x, arg.y, 6); if (p) arg = {...arg, x: p.x, y: p.y}; }
-    const r = ringo.command(cmd, arg, w); toast(r.message);
+    const r = ringo.command(cmd, arg, w);soundCue('cat',{gain:.72,cooldown:1});toast(r.message);
     return r;
   }
   // Fetchable things still out in the world (the token only once its clue is found; cap-1 only after the bin is knocked over).
@@ -822,7 +835,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     if(!driving||boarding||api.busy?.()||storyLayer.phoneOpen||gps?.opened)return false;
     const spot=refillAtStation(car,fuelStations,fuelContext());if(!spot)return false;
     car.fuelEmptyNotified=false;if(!car.engine){ignition=.75;carAudio.crank(true);}
-    toast('Tank refilled at '+spot.name+' (in-game, free).',3500);return true;
+    soundCue('fuel',{gain:.8});toast('Tank refilled at '+spot.name+' (in-game, free).',3500);return true;
   }
   function enterCar() {
     // The home car holder may still be hidden if a traffic car was borrowed
@@ -931,6 +944,9 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     const b=boarding;b.t=Math.min(CAR_ACTION_SECONDS,b.t+dt);
     const progress=b.t/CAR_ACTION_SECONDS,pose=b.pose=carActionPose(b.kind,progress), {p,seat}=b.stand;
     carBody.userData.setDoor?.(pose.door);
+    if(!b.soundOpen&&pose.door>.16){b.soundOpen=true;soundCue('door-open',{gain:.85});}
+    if(b.soundOpen&&!b.soundSeat&&progress>.39){b.soundSeat=true;soundCue('seat',{gain:.65});}
+    if(b.soundOpen&&!b.soundClose&&pose.door<.12&&progress>.55){b.soundClose=true;soundCue('door-close',{gain:.85});}
     const profile=carBody.userData.doorProfile;
     if(profile){
       const hx=profile.width*.5-.055,hz=profile.front,dx=.065,dz=profile.rear+.14-hz,a=-1.03*pose.door;
@@ -960,8 +976,8 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     if(api.failureActive?.() || boarding || driving || wheelOpen || me.swimming)return;equipMotion=0;
     if (arsenal.weapon.kind === 'melee') { punch(); return; }
     const pull = pullTrigger(arsenal), w = pull.fired;
-    if (!w) { if (pull.result === 'dry' && pistol.models.has(arsenal.current)) pistol.dry(); if (arsenal.reloading) toast('Reloading…'); return; }
-    if (pistol.models.has(w.id)) { pistol.select(w); pistol.shot(); } // kick, flash and sound only for a shot the game accepted
+    if (!w) { if (pull.result === 'dry') {if(pistol.models.has(arsenal.current))pistol.dry();else pistolSound('dry');} if (arsenal.reloading) toast('Reloading…'); return; }
+    if (pistol.models.has(w.id)) { pistol.select(w); pistol.shot(); } else if(w.kind==='projectile')soundCue(w.paint?'paint-pop':'snow-toss',{gain:.7});else if(w.kind==='hitscan')pistolSound('shot');else soundCue('flash-pop',{gain:.6}); // kick, flash and sound only for a shot the game accepted
     const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
     const from = new THREE.Vector3(me.x, me.z + 1.4, -me.y).addScaledVector(dir, .6);
     if (pistol.models.has(w.id) && (pistol.model.group.visible || sights>.85)) {
@@ -998,7 +1014,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       for (const f of police.foot) { const to = new THREE.Vector3(f.x, walkGroundAt(f.x, f.y) + 1.5, -f.y).sub(from); if (f.state !== 'down' && to.length() < w.range && to.normalize().dot(dir) > Math.cos(w.cone)) police.hitOfficer(f, 1, me.x, me.y); }
     }
   }
-  function hitTarget(t) { if (t.down > 0) return; t.down = 6; score++; if (targets.every(q => q.down > 0)) toast(`Range cleared! ${score} cardboard pigeons humbled.`); }
+  function hitTarget(t) { if (t.down > 0) return; t.down = 6; score++;soundCue('target-hit',{gain:.55}); if (targets.every(q => q.down > 0)) toast(`Range cleared! ${score} cardboard pigeons humbled.`); }
 
   const viewDir = () => { const d = new THREE.Vector3(); camera.getWorldDirection(d); return {x: d.x, y: -d.z}; };
   const world = () => { const v = viewDir(); return {player: {x: driving ? car.x : me.x, y: driving ? car.y : me.y, heading: driving ? car.heading : me.heading, speed: driving ? Math.abs(car.speed) : me.speed}, nav, viewer: {x: camera.position.x, y: -camera.position.z, dirX: v.x, dirY: v.y}}; };
@@ -1162,7 +1178,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   }
   let punchT = 0, punchSide = 0;
   function punch() {
-    if (api.failureActive?.() || punchT > 0 || driving || boarding || me.action) return; equipMotion=0; punchT = .5; punchSide ^= 1;
+    if (api.failureActive?.() || punchT > 0 || driving || boarding || me.action) return; equipMotion=0; punchT = .5; punchSide ^= 1;soundCue('cloth',{gain:.7});
     anim()?.play?.(punchSide ? 'Punch_Cross' : 'Punch_Jab', .5);
     const reach = arsenal.weapon.reach || 1.5;
     setTimeout(() => { if(api.failureActive?.())return;const t = inReach(me.x, me.y, me.heading, reach, .5)[0]; if (t) { strike(t, me.x, me.y, 4); api.shake?.(.15); thump.thud(.4); } }, 180);
@@ -1245,7 +1261,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       }
       if (plaquesPlaced && !driving) {
         const got = pickups.take(me.x, me.y, {health: police.health, armor: police.armor});
-        if (got) { if (got.kind === 'heal') police.health = police.health + got.amount; else police.armor = police.armor + got.amount; toast(`${got.label}: +${got.amount} ${got.kind === 'heal' ? 'health' : 'padding'}`, 2500); }
+        if (got) {soundCue('pickup',{gain:.8}); if (got.kind === 'heal') police.health = police.health + got.amount; else police.armor = police.armor + got.amount; toast(`${got.label}: +${got.amount} ${got.kind === 'heal' ? 'health' : 'padding'}`, 2500); }
       }
       if (!ringoPlaced) { const p = nav.nearestWalkable(ringo.x, ringo.y, 10); if (p) { ringo.x = p.x; ringo.y = p.y; ringoPlaced = true; } }
       equipMotion=Math.max(0,equipMotion-dt);
@@ -1283,7 +1299,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       if(gp&&!modalBusy&&!blockTrigger&&!driving&&arsenal.current==='unarmed'&&down&&!wheelOpen)punch();
       if(wheelOpen)return true;
       punchT = Math.max(0, punchT - dt);
-      if (!wheelOpen && input?.takePressed('walk', 'reload') && arsenal.reload()) toast('Reloading…');
+      if (!wheelOpen && input?.takePressed('walk', 'reload') && arsenal.reload()) {if(!pistol.models.has(arsenal.current))soundCue('cloth');toast('Reloading…');}
       // The approach uses the normal collision-aware walking controller.
       if (entering && !driving) {
         entering.t+=dt;
@@ -1301,8 +1317,10 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       if (ignition > 0 && (ignition -= dt) <= 0 && car.health > 0 && car.fuelLitres>0) { car.engine = true; carAudio.start(['bus', 'van', 'plow', 'pickup'].includes(car.kind) ? 'heavy' : car.kind === 'hatch' ? 'small' : 'car'); }
       const hb = ai ? ai.handbrake : keys.has(' ') || pad('drive', 'brake') > .5;
       const {impact} = playerDrive.advance(car, {throttle: thr, brake: brk, steer: Math.max(-1, Math.min(1, steer)), handbrake: hb,rain:!!api.world?.().rain}, dt, carSolid, carDims,vehicleGroundAt,loaded);
-      if(car.fuelLitres<=0&&!car.fuelEmptyNotified){car.fuelEmptyNotified=true;car.engine=false;carAudio.stop();toast('Out of fuel. Coast to a safe stop; refill at a mapped gas station or find another ride.',5000);}
+      if(car.fuelLitres<=0&&!car.fuelEmptyNotified){car.fuelEmptyNotified=true;car.engine=false;carAudio.stop();soundCue('engine-stop',{gain:.85});uiSound('low-fuel');toast('Out of fuel. Coast to a safe stop; refill at a mapped gas station or find another ride.',5000);}
       carAudio.update(car,car.engine?thr:0);
+      if(!car.signal){signalOn=false;signalClock=0;}else{if(!signalOn||((signalClock+=dt)>=.78)){signalOn=true;signalClock=0;soundCue('signal-tick',{gain:.65,cooldown:.3});}}
+      if(car.engine&&lastGear&&car.gear!==lastGear)soundCue('gear-shift',{gain:.48,cooldown:.2});lastGear=car.gear;
       if (impact > 2.5) {
         api.shake?.(Math.min(1, impact / 18)); carAudio.crash(impact); input?.rumble('drive', Math.min(1, impact / 12), .5, 250);
         if (impact > 6) commotion.push({x: car.x, y: car.y, r: 14, t: 2});
@@ -1343,7 +1361,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
         const lines = missions.onCompanion(ev);
         if (ev.type === 'unreachable') toast("Ringo can't find a way there. He looks at you like it's your fault.");
         if (ev.type === 'scouted' && !lines.length) toast('Ringo sniffs around. Nothing but a cigarette butt and civic decline.');
-        if (ev.type === 'distracted' && !distracted) { distracted = true; distractT = 0; tipRequested=true; commotion.push({x: S.distract.x, y: S.distract.y, r: 20, t: 2.5}); toast('CLANG. The bin goes over. The pigeon council adjourns in a hurry.'); }
+        if (ev.type === 'distracted' && !distracted) {soundCue('bin',{gain:.8});soundCue('bird-flap',{gain:.4});distracted = true; distractT = 0; tipRequested=true; commotion.push({x: S.distract.x, y: S.distract.y, r: 20, t: 2.5}); toast('CLANG. The bin goes over. The pigeon council adjourns in a hurry.'); }
         if (ev.type === 'delivered' && ev.item !== 'token' && !lines.length) toast('Ringo brings it back.');
         say(lines);
       }
@@ -1437,6 +1455,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       for (const c of police.cars) obstacles.push({x: c.v.x, y: c.v.y, r: 2.2, id: c.id});
       traffic.update(dt, {player: {x: me.x, y: me.y}, obstacles, hidden, carMotionAllowed:trafficMotionAllowed, carSpawnAllowed: (x,y) => loaded(x,y) && !colliderHit(x,y,groundAt(x,y)+.7), commotion: [...commotion, ...scared], blocked: walkBlocked, sidewalk:pedSidewalk, sirens: police.sirens, ...(api.world ? {density: api.world().density, rain: api.world().rain, hour:api.world().hour} : {})});
       for (const ev of traffic.events.splice(0)) if (ev.type === 'honk') { const d = camera.position, f = viewDir(), dx = ev.x - d.x, dy = ev.y + d.z, L = Math.hypot(f.x, f.y) || 1; blip('horn', {x: dx * f.y / L - dy * f.x / L, y: dx * f.x / L + dy * f.y / L}); }
+      npcAudioTick(dt);
       police.update(dt);
       junctions3d.update(dt, graph, traffic.t, me);
       const live = new Set();

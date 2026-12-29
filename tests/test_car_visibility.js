@@ -11,8 +11,8 @@ const car={placed:false,x:5,y:5,z:90,health:100};
 const carMesh={visible:false,userData:{name:'Sedan'}};
 const me={x:borrowed.x,y:borrowed.y,z:4};
 const hero={root:{visible:true}},traffic={cars:[borrowed]};
-const storyLayer={interact:()=>false};
-const ctx=vm.createContext({storyLayer,car,carMesh,me,hero,traffic,driving:false,entering:null,boarding:null,pendingCar:{x:5,y:5},carColor:0,carColors:[0x112233],wreckSaid:false,
+const storyLayer={interact:()=>false};const sounds=[];
+const ctx=vm.createContext({soundCue:n=>sounds.push(n),storyLayer,car,carMesh,me,hero,traffic,driving:false,entering:null,boarding:null,pendingCar:{x:5,y:5},carColor:0,carColors:[0x112233],wreckSaid:false,
   setCarBody:()=>{},carBody:{userData:{setDoor:()=>{}}},carDims:{len:4.6,width:1.8},ow:{},equipMotion:0,hornHeld:false,TRAFFIC_MIX:['sedan'],idNum:Number,fleetVariant:()=>0,say:()=>{},vehicleGroundAt:(_x,_y,z)=>z-.6,
   normalizedFuel:(_kind,v)=>v,initializeFuel:()=>{},playerDrive:{reset:()=>{},initialized:false},speedHud:{update:()=>{}},chasePitch:.3455,ignition:0,carAudio:{crank:()=>{},horn:()=>{},stop:()=>{}},ringo:{x:0,y:0},toast:()=>{},cam:{},
   nav:{nearestWalkable:(x,y)=>({x,y})},walkGroundAt:()=>4,keys:new Set(),rideZ:()=>4,loaded:()=>true,colliderHit:()=>false,Water:{waterAt:()=>null},vehiclePoint:(car,s,f)=>({x:car.x-Math.sin(car.heading)*s+Math.cos(car.heading)*f,y:car.y+Math.cos(car.heading)*s+Math.sin(car.heading)*f}),});
@@ -47,6 +47,7 @@ assert.equal(ctx.pendingCar,null,'a remote pending restore must not overwrite th
   for(let i=0;i<33;i++)if(ctx.boarding)vm.runInContext('advanceBoarding(1/30)',ctx);
   assert.equal(ctx.driving,true);assert.equal(hero.root.visible,false);
   assert.equal(door,0,'the actual hinge closes');
+  assert.deepEqual(sounds,['door-open','seat','door-close'],'timed entry plays one cue at each actual door phase');
   // At speed the driver remains in their seat; stopped, reverse the same
   // choreography with the car and character both visible.
   car.speed=8;vm.runInContext('startExit()',ctx);assert.equal(ctx.driving,true);
@@ -59,5 +60,6 @@ assert.equal(ctx.pendingCar,null,'a remote pending restore must not overwrite th
   assert.equal(ctx.boarding,null);assert.equal(door,0);assert.equal(hero.root.visible,true);
   assert.ok(Math.hypot(me.x-car.x,me.y-car.y)>1);
   assert.equal(carMesh.visible,true,'the parked borrowed car stays visible after exit');
+  assert.deepEqual(sounds,['door-open','seat','door-close','door-open','seat','door-close'],'blocked exit silent; successful exit emits only one cue per phase');
   console.log('Car adoption, grade handoff, timed entry, speed-gated exit and visibility passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
