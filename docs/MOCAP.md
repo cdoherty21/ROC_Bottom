@@ -249,3 +249,13 @@ choose the JSON, then reload when ready. Clear pack and reload to restore the
 default CC0 animations. These operations never modify game saves or settings.
 Each browser profile needs its own one-time install. No personal data is
 included in published game assets or GitHub Pages.
+
+### Optional personal vehicle action overlay (experimental)
+
+The exact-rig personal animation format accepts `Car_Enter`, `Car_Exit` and
+`Driving_Loop`. The entry and exit clip rotations are sampled against the
+existing door-action clock; the physics/collision checks, door hinge, character
+root, seat movement and hand-to-door IK remain authoritative. The animated
+seated-player mesh is not yet used by the in-world car driver; a driving clip
+alone does not change that existing presentation. Verify actual vehicle geometry
+and both character rigs before enabling the vehicle pack for players.

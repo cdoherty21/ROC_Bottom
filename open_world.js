@@ -917,7 +917,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   }
   function beginBoarding(kind, stand) {
     const {p,seat}=stand;
-    boarding={kind,t:0,stand,pose:carActionPose(kind,0),from:{...me},safe:p};
+    boarding={kind,t:0,stand,pose:{...carActionPose(kind,0),kind,progress:0},from:{...me},safe:p};
     entering=null;ow.autoMove=null;equipMotion=0;me.action=null;me.swimming=false;me.crouchOn=false;
     me.speed=me.vx=me.vy=me.vz=0;me.grounded=true;me.aimZoom=false;
     if(kind==='exit'){driving=false;stopCar();Object.assign(me,{x:seat.x,y:seat.y,z:seat.z,heading:seat.heading});}
@@ -930,7 +930,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   }
   function advanceBoarding(dt) {
     const b=boarding;b.t=Math.min(CAR_ACTION_SECONDS,b.t+dt);
-    const progress=b.t/CAR_ACTION_SECONDS,pose=b.pose=carActionPose(b.kind,progress), {p,seat}=b.stand;
+    const progress=b.t/CAR_ACTION_SECONDS,pose=b.pose={...carActionPose(b.kind,progress),kind:b.kind,progress}, {p,seat}=b.stand;
     carBody.userData.setDoor?.(pose.door);
     if(!b.soundOpen&&pose.door>.16){b.soundOpen=true;soundCue('door-open',{gain:.85});}
     if(b.soundOpen&&!b.soundSeat&&progress>.39){b.soundSeat=true;soundCue('seat',{gain:.65});}
