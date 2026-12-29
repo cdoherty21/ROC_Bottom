@@ -39,3 +39,20 @@ for(const change of [
  p=>p.clips[0].name='unsupported'
 ]){const copy=structuredClone(pose);change(copy);assert.throws(()=>validateAnimationPack(copy,digest,known));}
 console.log('private animation pack exact rig, duplicate clip, root, quaternion and timeline validation passed');
+const {parsePersonalAnimations,readPersonalAnimations,installPersonalAnimations,removePersonalAnimations,PERSONAL_ANIMATION_KEY}=await import('../character_rig.mjs');
+const male={...structuredClone(pose),targetSha256:'238caabab0ef8a752293b871c79f339437701bd9bffbb7df70cba0b7e469b5a1'};
+male.clips[0].tracks[0].name='Head.quaternion';
+const female={...structuredClone(male),targetSha256:'ef043794a197425f21c7e2fbb048117ab5380a0c8b4781026f021db26bde6506'};
+const personal={schemaVersion:1,male,female}, storage=new Map([['roc.settings.v1','keep'],['roc.story.v1','keep']]);
+const mock={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
+assert.equal(readPersonalAnimations(mock),null);
+assert.equal(installPersonalAnimations(JSON.stringify(personal),mock),2);
+assert.equal(readPersonalAnimations(mock).male.clips[0].name,'Idle_Looking_Around');
+const previous=storage.get(PERSONAL_ANIMATION_KEY);
+assert.throws(()=>installPersonalAnimations(JSON.stringify({...personal,male:{...male,targetSha256:'wrong'}}),mock));
+assert.throws(()=>parsePersonalAnimations('x'.repeat(2*1024*1024+1)));
+assert.equal(storage.get(PERSONAL_ANIMATION_KEY),previous);
+removePersonalAnimations(mock);
+assert.equal(readPersonalAnimations(mock),null);
+assert.equal(storage.get('roc.settings.v1'),'keep');assert.equal(storage.get('roc.story.v1'),'keep');
+console.log('personal local animation installer persistence, rejection and safe removal passed');

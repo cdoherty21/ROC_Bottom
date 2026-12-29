@@ -16,7 +16,7 @@ import * as THREE from '/vendor/three.module.min.js';
 import {GLTFLoader, SkeletonUtils} from '/vendor/three_addons.js';
 import {analyseBody, dress} from '/wardrobe.js';
 import {reachArmTo} from '/connor.js';
-import {resolveBones, resolveClips, motionProfile, motionBlend, supportedBlinkTargets, BlinkClock, validateAnimationPack} from '/character_rig.mjs';
+import {resolveBones, resolveClips, motionProfile, motionBlend, supportedBlinkTargets, BlinkClock, validateAnimationPack, readPersonalAnimations} from '/character_rig.mjs';
 
 let base = null, people = null, characterRegistry = null;
 const MODEL_HEIGHT = 1.83;
@@ -24,6 +24,7 @@ const localAsset = rel => {const url=new URL(rel,import.meta.url),v=new URL(impo
 
 export async function loadHumanoid({privateAnimationPacks=null}={}) {
   try {
+    if(!privateAnimationPacks)try{privateAnimationPacks=readPersonalAnimations(localStorage);}catch{}
     const [m, registry, custom] = await Promise.all([fetch('/api/props').then(r=>r.json()), fetch(localAsset('./characters.json')).then(r=>r.ok?r.json():null).catch(()=>null), fetch(localAsset('./mocap/rigs/browser.json')).then(r=>r.ok?r.json():null).catch(()=>null)]);
     if(registry?.schemaVersion===1)characterRegistry=registry;
     if(custom?.schemaVersion===1&&typeof custom.url==='string'&&/^\/mocap\/rigs\/[a-zA-Z0-9_-]+\.glb$/.test(custom.url)&&!custom.url.includes('..'))try{base=await loadBakedHumanoid(localAsset('.'+custom.url).href,{...custom,preserveMaterials:true});people=null;return true;}catch(e){console.warn('Custom browser rig rejected, preserving standard character pack',e);}

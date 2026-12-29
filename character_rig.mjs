@@ -100,3 +100,38 @@ export function validateAnimationPack(pack,targetSha256,known){
   }
   return pack.clips;
 }
+
+// Personal licensed motion stays in this browser. No source files are uploaded,
+// committed or served. The exact pinned rigs are checked again at actual load.
+export const PERSONAL_ANIMATION_KEY='roc.personalAnimations.v1';
+export const PERSONAL_ANIMATION_LIMIT=2*1024*1024;
+const PERSONAL_TARGETS=Object.freeze({
+  male:'238caabab0ef8a752293b871c79f339437701bd9bffbb7df70cba0b7e469b5a1',
+  female:'ef043794a197425f21c7e2fbb048117ab5380a0c8b4781026f021db26bde6506'
+});
+const PERSONAL_BONES=new Set(['root','pelvis','spine_01','spine_02','spine_03','neck_01','Head']);
+for(const side of ['l','r']){
+  for(const bone of ['clavicle','upperarm','lowerarm','hand','thigh','calf','foot','ball','ball_leaf'])PERSONAL_BONES.add(bone+'_'+side);
+  for(const finger of ['index','middle','pinky','ring','thumb']){
+    for(const segment of ['01','02','03','04_leaf'])PERSONAL_BONES.add(finger+'_'+segment+'_'+side);
+  }
+}
+export function parsePersonalAnimations(raw){
+  if(typeof raw!=='string'||!raw.length||raw.length>PERSONAL_ANIMATION_LIMIT)throw Error('Animation pack exceeds the 2 MB limit');
+  let data;try{data=JSON.parse(raw);}catch{throw Error('Choose a valid ROC Bottom animation JSON file');}
+  if(data?.schemaVersion!==1)throw Error('Unsupported animation pack version');
+  for(const sex of ['male','female']){
+    if(!data[sex]?.clips?.length)throw Error('Animation pack needs both character rigs');
+    validateAnimationPack(data[sex],PERSONAL_TARGETS[sex],PERSONAL_BONES);
+  }
+  return {schemaVersion:1,male:data.male,female:data.female};
+}
+export function readPersonalAnimations(store){
+  try{return parsePersonalAnimations(store.getItem(PERSONAL_ANIMATION_KEY));}catch{return null;}
+}
+export function installPersonalAnimations(raw,store){
+  const pack=parsePersonalAnimations(raw);
+  store.setItem(PERSONAL_ANIMATION_KEY,JSON.stringify(pack));
+  return pack.male.clips.length+pack.female.clips.length;
+}
+export function removePersonalAnimations(store){store.removeItem(PERSONAL_ANIMATION_KEY);}
