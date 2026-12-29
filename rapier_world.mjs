@@ -4,13 +4,14 @@ import {CHARACTER,hullRing} from './collision_core.mjs';
 import {CLASSES} from './vehicle_physics.js';
 import {initializeFuel,consumeFuel} from './vehicle_fuel.mjs';
 const DT=1/60, clamp=(x,a,b)=>Math.min(b,Math.max(a,x)), finite=Number.isFinite;
-const WORLD=1, VEHICLE=2, CHARACTER_GROUP=4, GROUND=8;
+const WORLD=1, VEHICLE=2, CHARACTER_GROUP=4, GROUND=8, PROP=16;
 const interact=(member,mask)=>(member<<16)|mask;
-const worldGroup=interact(WORLD,VEHICLE|CHARACTER_GROUP);
-const groundGroup=interact(GROUND,VEHICLE|CHARACTER_GROUP);
-const carGroup=interact(VEHICLE,WORLD|GROUND|VEHICLE|CHARACTER_GROUP);
-const characterGroup=interact(CHARACTER_GROUP,WORLD|GROUND|VEHICLE);
+const worldGroup=interact(WORLD,VEHICLE|CHARACTER_GROUP|PROP);
+const groundGroup=interact(GROUND,VEHICLE|CHARACTER_GROUP|PROP);
+const carGroup=interact(VEHICLE,WORLD|GROUND|VEHICLE|CHARACTER_GROUP|PROP);
+const characterGroup=interact(CHARACTER_GROUP,WORLD|GROUND|VEHICLE|PROP);
 const wheelGroup=interact(VEHICLE,GROUND);
+const propGroup=interact(PROP,WORLD|GROUND|VEHICLE|CHARACTER_GROUP|PROP);
 const vec=(x,y,z)=>({x,y,z});
 export const toPhysics=(x,y,z)=>vec(x,z,-y);
 export const fromPhysics=p=>({x:p.x,y:-p.z,z:p.y});
@@ -29,9 +30,9 @@ function prismMesh(b,triangulate){
 export class RapierWorld{
  constructor(R,triangulate){
   this.R=R;this.triangulate=triangulate;this.world=new R.World(vec(0,-9.81,0));this.world.timestep=DT;
-  this.static=new Map();this.mobile=new Map();this.ground=new Map();this.stepCount=0;this.car=null;
+  this.static=new Map();this.mobile=new Map();this.ground=new Map();this.props=new Map();this.propMemory=new Map();this.stepCount=0;this.car=null;
   this.controller=this.world.createCharacterController(CHARACTER.skin);
-  this.controller.setUp(vec(0,1,0));this.controller.setSlideEnabled(true);
+  this.controller.setUp(vec(0,1,0));this.controller.setSlideEnabled(true);this.controller.setApplyImpulsesToDynamicBodies(true);this.controller.setCharacterMass(75);
   this.controller.enableAutostep(CHARACTER.stepHeight+CHARACTER.skin,CHARACTER.stepWidth,false);
   this.controller.setMaxSlopeClimbAngle(CHARACTER.maxSlope);this.controller.setMinSlopeSlideAngle(CHARACTER.maxSlope);
   this.controller.enableSnapToGround(.35);
@@ -57,39 +58,93 @@ export class RapierWorld{
    }
    for(const [b,c] of this.static)if(!live.has(b)){this.world.removeCollider(c,false);this.static.delete(b);this.dirty=true;}
  }
+ removeMobile(entry){
+   if(entry.body)this.world.removeRigidBody(entry.body);
+   else this.world.removeCollider(entry.c,false);
+ }
  syncMobile(list){
    const live=new Set();for(const [i,b] of list.entries()){
-     const key=String(b.id??('mobile-'+i)),sig=JSON.stringify([b.rings,b.base,b.top]);
-     live.add(key);const old=this.mobile.get(key);if(old?.sig===sig)continue;
-     if(old)this.world.removeCollider(old.c,false);this.dirty=true;
-     const c=this.addPrism(b,carGroup);if(c)this.mobile.set(key,{c,sig});
-     else this.mobile.delete(key);
+     const key=String(b.physicsKey??b.id??('mobile-'+i));live.add(key);const old=this.mobile.get(key),pose=b.physicsPose;
+     if(pose){ // Route-following traffic is kinematic, not a second uncontrolled AI solver.
+       const {x,y,heading,dims}=pose,height=b.top-b.base,offset=height*.52;
+       const sig=JSON.stringify([dims.len,dims.width,height]),position=toPhysics(x,y,b.base+offset),rotation=yawRotation(heading);
+       if(old?.body&&old.sig===sig){
+         old.body.setNextKinematicTranslation(position);old.body.setNextKinematicRotation(rotation);
+         // Carry route velocity into Rapier contacts at the next physics tick.
+         continue;
+       }
+       if(old)this.removeMobile(old);
+       const points=[];for(const h of [-offset,height-offset])for(const [a,c] of hullRing(0,0,Math.PI/2,dims))points.push(a,h,c);
+       const shape=this.R.ColliderDesc.convexHull(new Float32Array(points));
+       if(shape){
+         const body=this.world.createRigidBody(this.R.RigidBodyDesc.kinematicPositionBased().setTranslation(position.x,position.y,position.z).setRotation(rotation));
+         const c=this.world.createCollider(shape.setCollisionGroups(carGroup).setFriction(0).setRestitution(.03),body);
+         this.mobile.set(key,{body,c,sig});this.dirty=true;
+       }else this.mobile.delete(key);
+     }else{ // Static proxy fallback for isolated geometry tests and authored shapes.
+       const sig=JSON.stringify([b.rings,b.base,b.top]);
+       if(old?.sig===sig)continue;
+       if(old)this.removeMobile(old);
+       const c=this.addPrism(b,carGroup);if(c)this.mobile.set(key,{c,sig});else this.mobile.delete(key);this.dirty=true;
+     }
    }
-   for(const [key,v] of this.mobile)if(!live.has(key)){this.world.removeCollider(v.c,false);this.mobile.delete(key);this.dirty=true;}
+   for(const [key,v] of this.mobile)if(!live.has(key)){this.removeMobile(v);this.mobile.delete(key);this.dirty=true;}
  }
  // Fine active terrain mesh, built from authoritative grade-aware map samples.
  // Distinct height levels remain separate. Samples only where the game has a real loaded chunk.
- syncGround(x,y,z,groundAt,loaded,mode='walk',radius=32){
-   const size=8,res=1,n=size/res+1,cx=Math.floor(x/size),cy=Math.floor(y/size),range=Math.ceil(radius/size),layer=Math.round(z/3),keys=new Set();
+ syncGround(x,y,z,groundAt,loaded,mode='walk',radius=32,revision=null){
+   const size=8,res=1,n=size/res+1,cx=Math.floor(x/size),cy=Math.floor(y/size),range=Math.ceil(radius/size),layer=Math.round(z/1.5),keys=new Set();
+   // Build the same tile set during all substeps within a cell, not 60 full
+   // ground reconciliations per second. Revision covers loaded-chunk changes.
+   const signature=mode+':'+layer+':'+cx+':'+cy+':'+radius+':'+revision;
+   if(revision!==null&&this.groundSignature===signature)return;
+   this.groundSignature=signature;
+   x=(cx+.5)*size;y=(cy+.5)*size;
    for(let i=cx-range;i<=cx+range;i++)for(let j=cy-range;j<=cy+range;j++){
      if(Math.hypot((i+.5)*size-x,(j+.5)*size-y)>radius+size)continue;
-     const key=mode+':'+layer+':'+i+':'+j;
+     const key=mode+':'+layer+':'+i+':'+j+':'+revision;
      if(!loaded((i+.5)*size,(j+.5)*size))continue;
      keys.add(key);if(this.ground.has(key))continue;
      const vertices=[],indices=[],heights=[];
      for(let b=0;b<n;b++)for(let a=0;a<n;a++){
-       const xx=i*size+a*res,yy=j*size+b*res,h=groundAt(xx,yy,z+.6);heights.push(h);
+       const xx=i*size+a*res,yy=j*size+b*res,h=loaded(xx,yy)?groundAt(xx,yy,z+.6):NaN;heights.push(h);
        vertices.push(a*res,finite(h)?h-z:0,-b*res);
      }
      for(let b=0;b<n-1;b++)for(let a=0;a<n-1;a++){
        const k=b*n+a,m=k+n;
-       for(const t of [[k,k+1,m],[m,k+1,m+1]])if(t.every(p=>finite(heights[p]))&&Math.max(...t.map(p=>heights[p]))-Math.min(...t.map(p=>heights[p]))<1.3)indices.push(...t);
+       for(const t of [[k,k+1,m],[m,k+1,m+1]])if(t.every(p=>finite(heights[p]))&&Math.max(...t.map(p=>heights[p]))-Math.min(...t.map(p=>heights[p]))<2.2)indices.push(...t);
      }
      if(!indices.length)continue;
      const desc=this.R.ColliderDesc.trimesh(new Float32Array(vertices),new Uint32Array(indices)).setTranslation(i*size,z,-j*size).setCollisionGroups(groundGroup).setFriction(.8);
      this.ground.set(key,this.world.createCollider(desc));this.dirty=true;
    }
    for(const [key,c] of this.ground)if(!keys.has(key)){this.world.removeCollider(c,false);this.ground.delete(key);this.dirty=true;}
+ }
+ // Only explicitly moveable scene objects receive dynamic bodies. Anchored
+ // city fixtures stay where the survey placed them. Unload and retain the last pose.
+ syncProp(id,desc,active){
+   let item=this.props.get(id);
+   if(!active){
+     if(item){const pos=item.body.translation(),rot=item.body.rotation();this.propMemory.set(id,{pos,rot});this.world.removeRigidBody(item.body);this.props.delete(id);this.dirty=true;}
+     return null;
+   }
+   if(!item){
+     if(this.props.size>=16)return null;
+     const {x,y,z,radius,height,mass}=desc,base=this.propMemory.get(id),pos=base?.pos||toPhysics(x,y,z+height/2),rotation=base?.rot||{x:0,y:0,z:0,w:1};
+     const R=this.R,body=this.world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(pos.x,pos.y,pos.z).setRotation(rotation).setCcdEnabled(true).setLinearDamping(.12).setAngularDamping(.4));
+     const c=this.world.createCollider(R.ColliderDesc.cylinder(height/2,radius).setMass(mass).setCollisionGroups(propGroup).setFriction(.65).setRestitution(.12),body);
+     item={body,c};this.props.set(id,item);this.dirty=true;
+   }
+   return {position:item.body.translation(),rotation:item.body.rotation()};
+ }
+ tipProp(id){
+   const item=this.props.get(id);if(!item)return false;
+   item.body.applyImpulse(vec(4,1.2,0),true);item.body.applyTorqueImpulse(vec(0,0,-7),true);return true;
+ }
+ propSolid(x,y,z){
+   if(!this.props.size)return false;
+   const R=this.R,shape=new R.Capsule(CHARACTER.height/2-CHARACTER.radius,CHARACTER.radius+CHARACTER.skin),handles=new Set([...this.props.values()].map(p=>p.c.handle));
+   let hit=false;this.world.intersectionsWithShape(toPhysics(x,y,z+CHARACTER.height/2),{x:0,y:0,z:0,w:1},shape,()=>{hit=true;return false;},undefined,characterGroup,undefined,undefined,c=>handles.has(c.handle));return hit;
  }
  syncCharacter(m,active=true){
    this.character.setEnabled(active);
@@ -159,7 +214,11 @@ export class RapierWorld{
      // A loaded-boundary/closed bridge remains a semantic safety constraint.
      // Rapier owns movement/contacts; do not let a high-speed body leave the loaded simulation.
      const p=fromPhysics(pos),target=fromPhysics(vec(pos.x+vel.x*DT,pos.y,pos.z+vel.z*DT));
-     if(!env.loaded(target.x,target.y)||env.blocked?.(target.x,target.y,p))body.setLinvel(vec(0,vel.y,0),true);
+     // Check the swept front corners as well as origin, since bridge-edge data
+     // remains an authored topology constraint even though contact solver is Rapier.
+     const heading=Math.atan2(-dir.z,dir.x),nextRing=hullRing(target.x,target.y,heading,dims);
+     const boundary=(!env.loaded(target.x,target.y)||env.blocked?.(target.x,target.y,p)||nextRing.some(([x,y])=>!env.loaded(x,y)||env.blocked?.(x,y,p)));
+     if(boundary)body.setLinvel(vec(0,vel.y,0),true);
      const before=body.linvel();this.step();
      const now=body.translation(),after=body.linvel(),q=body.rotation(),f=direction(q),p1=fromPhysics(now);
      const dv=Math.hypot(after.x-before.x,after.z-before.z);impact=Math.max(impact,dv>2?dv:0);
@@ -181,7 +240,7 @@ export class RapierWorld{
    return {impact,steps};
  }
  pose(v){const c=this.car;if(!c)return null;return {heave:(v.chassisZ??v.z)-v.z,pitch:v.pitch,roll:v.roll,wheelHeights:c.wheels.map((w,i)=>w.y+.32-.10*(c.tune.soft||1)-(c.controller.wheelSuspensionLength(i)??.32))};}
- stats(){return {engine:'Rapier '+this.R.version(),steps:this.stepCount,static:this.static.size,liveVehicles:this.mobile.size,ground:this.ground.size,activeChassis:!!this.car,characterController:true};}
+ stats(){return {engine:'Rapier '+this.R.version(),steps:this.stepCount,static:this.static.size,liveVehicles:this.mobile.size,ground:this.ground.size,dynamicProps:this.props.size,activeChassis:!!this.car,characterController:true};}
 }
 
 // Interface matches the existing player driving lifecycle; game data stays owned by its save.

@@ -215,7 +215,10 @@ def paving():
                 hard = np.zeros((N, N), np.uint8)
                 for q in json.load(gzip.open(f))['streets']:
                     if q['kind'] in ('sidewalk', 'road', 'parking'): m = np.zeros((N, N), np.uint8); cv2.fillPoly(m, [px(r) for r in q['rings']], 1, shift=4); hard |= m
-            m = np.zeros((N, N), np.uint8); cv2.fillPoly(m, [px(P)], 1, shift=4); cv2.polylines(m, [px(P)], True, 1, max(1, round(2*PAVE[k]*k_)), shift=4); m &= 1-hard
+            m = np.zeros((N, N), np.uint8); own = SITES[k].get('forecourt')               # an exact outline when the model has one, otherwise a band round the building
+            if own: cv2.fillPoly(m, [px(np.array(ring(dict(origin=SITES[k]['origin'], solids=[(0, own)]), math.radians(SITES[k]['deg'])))-[i*size, j*size])], 1, shift=4)
+            else: cv2.fillPoly(m, [px(P)], 1, shift=4); cv2.polylines(m, [px(P)], True, 1, max(1, round(2*PAVE[k]*k_)), shift=4)
+            m &= 1-hard
             m = cv2.dilate(cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)), np.ones((3, 3), np.uint8)); C, H = cv2.findContours(m, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
             for n, c in enumerate(C):
                 if H[0][n][3] >= 0 or cv2.contourArea(c) < 1.5*k_*k_: continue

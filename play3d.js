@@ -12,6 +12,7 @@ import * as THREE from '/vendor/three.module.min.js';
 import RAPIER from '/vendor/rapier.mjs';
 import {RapierWorld,RapierDriveAdapter} from '/rapier_world.mjs';
 await RAPIER.init();
+let physicsSceneRevision=0,physicsStaticKey=null;
 const physics=new RapierWorld(RAPIER,rings=>THREE.ShapeUtils.triangulateShape(rings[0].map(p=>new THREE.Vector2(...p)),rings.slice(1).map(r=>r.map(p=>new THREE.Vector2(...p)))));
 
 import {decodeHDR} from '/roc_hdr.js';
@@ -1391,10 +1392,11 @@ function buildChunk(id, features, d, streets) {
     const groups={};
     for(const item of extras){
       if(['bench','bin','bike_rack','meter'].includes(item.k))continue; // unknown locations are not surveyed fixtures
+      if(photorealCovers(item.x,item.y))continue; // estimated trees and planters never stand in front of a finished building's entrance
       const role=['tree','planter'].includes(item.k)?'curb_'+item.k:item.k;
       (groups[role] ||= []).push(item);
     }
-    for(const [role,items] of Object.entries(groups)) placeScanned(role,items,group,{onPlaced:()=>{const list=items.map(f=>fixturePrism({...f,k:role})).filter(Boolean);(group.userData.runtimeColliders??=[]).push(...list);}});
+    for(const [role,items] of Object.entries(groups)) placeScanned(role,items,group,{onPlaced:()=>{const list=items.map(f=>fixturePrism({...f,k:role})).filter(Boolean);(group.userData.runtimeColliders??=[]).push(...list);physicsSceneRevision++;}});
   }
   if (furniture.length) {
     const built=new Set(['bench','bin','hydrant','manhole','power_pole','bike_rack','drain','utility_box','post_box','stop_sign','meter']);
@@ -1406,7 +1408,7 @@ function buildChunk(id, features, d, streets) {
     const glow=lampGlow(seenLamps.map(f=>({x:f.x,y:f.y,ground:meshHeight(f.x,f.y)+.28,head:4.45})),{low:LOW});group.add(glow.group);disposables.push(...glow.disposables);
   } else if (lamps.length && hasProp('lamp')) {
     const lampItems=lamps.map(([x,y])=>({x,y,z:meshHeight(x,y)+.28,rot:turn('lamp',{x,y}),k:'lamp'}));
-    placeScanned('lamp',lampItems,group,{onPlaced:()=>{(group.userData.runtimeColliders??=[]).push(...lampItems.map(fixturePrism).filter(Boolean));}});
+    placeScanned('lamp',lampItems,group,{onPlaced:()=>{(group.userData.runtimeColliders??=[]).push(...lampItems.map(fixturePrism).filter(Boolean));physicsSceneRevision++;}});
     const glow = lampGlow(lamps.map(([x, y]) => ({x, y, ground: meshHeight(x, y) + .28, head: 4.15})), {low: LOW});
     group.add(glow.group); disposables.push(...glow.disposables);
   } else if (lamps.length) {
@@ -2136,7 +2138,7 @@ function bbox(r) { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
 function disposeChunk(id) {
   const c = chunks.get(id); if (!c) return;
   if (c.group) { scene.remove(c.group); c.group.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); for (const d of c.disposables) d.dispose(); }
-  terrains.delete(id); chunks.delete(id);
+  terrains.delete(id); chunks.delete(id);physicsSceneRevision++;
   if(c.colliders?.some(b=>b.civic)) placeCrowns();
   Water.unregister(id); detachRelief(id); detachPavement(id);
   renderer.shadowMap.needsUpdate = true;
@@ -2162,7 +2164,7 @@ function syncChunks() {
       if (data.streets && !data.streets.some(s => s.forecourt)) data.streets.push(...photorealPaving(id));
       for (const f of photorealUnmapped(id)) if (!data.features.some(q => q.id === f.id)) data.features.push(f);
       const built = buildChunk(id, data.features, d, data.streets);
-      chunks.set(id, built);
+      chunks.set(id, built);physicsSceneRevision++;
       if (d.defects && built.group) built.defects = buildDefects(built.group, d.defects, (x, y) => groundSurfaceAt(x, y), V, built.disposables);
       if (d.relief) attachRelief(renderer, id, d.relief, other => { const [s, x, y] = other.split(':').map(Number); return Math.hypot((x + .5) * s - me.x, (y + .5) * s - me.y); });
       // Real tone of the asphalt from the aerial (made by Studio on first use, so it may arrive a moment later).
@@ -2231,7 +2233,7 @@ function characterSolid(x,y,z,{ignoreVehicle=null,includeOccupied=false}={}){
    const interior=interiorDecision(b,x,y,z);
    if(interior!==false)return true;
  }
- return !!OW?.vehicleCollisionShapes?.(x,y,z,ignoreVehicle,includeOccupied).some(b=>capsuleHitsPrism(x,y,z,b));
+ return !!(typeof physics!=='undefined'&&physics.propSolid(x,y,z)) || !!OW?.vehicleCollisionShapes?.(x,y,z,ignoreVehicle,includeOccupied).some(b=>capsuleHitsPrism(x,y,z,b));
 }
 function characterPointSolid(x,y,z){
  for(const b of collisionCandidates(x,y)){
@@ -2259,9 +2261,12 @@ function vehicleHullHit(poly,base,top){
 function preparePhysics(actor,driving=false){
  const x=actor.x,y=actor.y,z=actor.z, radius=driving?42:30, seen=new Set();
  if(!Number.isFinite(z))return;
+ const staticKey=[driving,Math.floor(x/8),Math.floor(y/8),physicsSceneRevision,SHARED?.colliders?.length??0,sibleyHall.height(x,y,z)!==null].join(':');
+ if(staticKey!==physicsStaticKey){
+  physicsStaticKey=staticKey;
  for(const c of chunks.values()){
   if(!c.colliders)continue;
-  if(c.collisionCells){for(let i=Math.floor((x-radius)/16);i<=Math.floor((x+radius)/16);i++)for(let j=Math.floor((y-radius)/16);j<=Math.floor((y+radius)/16);j++)for(const b of c.collisionCells.get(i+':'+j)||[])seen.add(b);}
+  if(c.collisionCells){for(let i=Math.floor((x-radius-8)/16);i<=Math.floor((x+radius+8)/16);i++)for(let j=Math.floor((y-radius-8)/16);j<=Math.floor((y+radius+8)/16);j++)for(const b of c.collisionCells.get(i+':'+j)||[])seen.add(b);}
   else for(const b of c.colliders)seen.add(b);
   for(const b of c.group?.userData.runtimeColliders||[])seen.add(b);
  }
@@ -2269,9 +2274,10 @@ function preparePhysics(actor,driving=false){
  // Sibley's accessible interior uses its authored room/elevator collision,
  // not an opaque building-envelope approximation.
  const near=[...seen].filter(b=>interiorDecision(b,x,y,z)!==false);
- physics.syncStatics(near,x,y,radius);
- physics.syncMobile(OW?.vehicleCollisionShapes?.(x,y,z,driving?actor:null,false)||[]);
- physics.syncGround(x,y,z,driving?vehicleGroundAt:walkGroundAt,loaded,driving?'drive':'walk',driving?32:24);
+ physics.syncStatics(near,x,y,radius+8);
+ }
+ physics.syncMobile(OW?.vehicleCollisionShapes?.(x,y,z,driving?actor:null,false,driving?45:32)||[]);
+ physics.syncGround(x,y,z,driving?vehicleGroundAt:walkGroundAt,loaded,driving?'drive':'walk',driving?32:24,physicsSceneRevision);
 }
 function ringDistance(x, y, p) {
   let best = Infinity;
@@ -2449,7 +2455,7 @@ const steps = new Footsteps();
 // Solid for the mover: buildings, parked cars and walls (colliderHit), and bridge rails.
 const moveEnv = {solid: characterPointSolid, capsuleSolid: characterSolid, physicsMove: (m,dx,dy,dz)=>{
  if(!loaded(m.x+dx,m.y+dy)||Water.railBlocks(m.x,m.y,m.x+dx,m.y+dy,m.z))return {x:m.x,y:m.y,z:m.z,dx:0,dy:0,dz:0,blocked:true,grounded:m.grounded};
- if(sibleyHall.height(m.x,m.y,m.z)!==null)return null; // authored interior/elevator
+ if(sibleyHall.height(m.x,m.y,m.z)!==null||sibleyHall.height(m.x+dx,m.y+dy,m.z)!==null)return null; // authored interior/elevator
  return physics.moveCharacter(m,dx,dy,dz);
 }, rail: (x,y,nx,ny,z)=>Water.railBlocks(x,y,nx,ny,z), ground: (x, y, z) => walkGroundAt(x, y, z), loaded: (x, y) => loaded(x, y)};
 let lookTarget = null; // where Connor's head turns (play3d sets it from points of interest)
@@ -2978,7 +2984,7 @@ async function start() {
   // Open-world layer: optional; the walking game runs without it if its data cannot load.
   try {
     const data = gameplayData;
-    if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, renderer, physicsDrive:new RapierDriveAdapter(physics,preparePhysics), me, cam, keys, input, colliderHit, characterSolid, vehicleHullHit, walkGroundAt, vehicleGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
+    if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, renderer, physics, physicsDrive:new RapierDriveAdapter(physics,preparePhysics), me, cam, keys, input, colliderHit, characterSolid, vehicleHullHit, walkGroundAt, vehicleGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
       stream: () => stream, sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, storyPreview, busy: () => controlsLocked()||inspector.open||!!SHELL?.paused, playing:()=>!!SHELL?.playing&&!SHELL?.paused&&!controlsLocked(), failureActive:()=>failure.active, failure:(kind,reset)=>kind==='flatlined'?failure.TriggerFlatlined(reset):failure.TriggerCuffed(reset), storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock: (fx, fy, s) => knockDown(me, fx, fy, s),
       world: () => ({hour: CLOCK?.hour ?? 19, rain: WEATHER?.kind === 'rain', night: NIGHT.value, density: density(CLOCK?.hour ?? 19)})});
   } catch (e) { console.warn('Open-world layer unavailable', e); }
