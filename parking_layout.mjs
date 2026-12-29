@@ -94,7 +94,16 @@ export function parkingMarkings(features,streets,bounds){
   const aisles=features.filter(f=>mappedAisle(f.tags||{})&&f.points?.length>=2), accepted=[];
   for(const f of aisles){
     const tags=f.tags||{},raw=Number(tags.width),half=Math.max(3,(raw>0&&raw<=20?raw:3)/2);
-    const path=f.points;let run=0,total=0;
+    // Only remove redundant vertices along the same straight run. Keep
+    // corners and reversals so the existing bend clearances still apply.
+    const path=[];
+    for(const q of f.points){
+      const b=path.at(-1),a=path.at(-2);
+      if(b&&close(b,q))continue;
+      if(a&&pointDistance(b,a,q)<EPS)path.pop();
+      path.push(q);
+    }
+    let run=0,total=0;
     for(let i=1;i<path.length;i++)total+=Math.hypot(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]);
     for(let i=1;i<path.length;i++){
       const p=path[i-1],q=path[i],dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy);

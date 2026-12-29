@@ -38,3 +38,8 @@ for(let x=-4;x<60;x+=.35)for(let y=-2;y<60;y+=.61){
 }
 assert.ok(cellItems(bins,0,0).length<items.length);
 console.log('Tile collision index preserves cross-cell bounds and removes far candidates');
+
+// A repeated survey point must not collapse the bridge strip at a joint.
+const repeated=[points[0],points[1],[...points[1]],points[2]];
+assert.deepEqual(bridgeNormal(repeated,1),mid);
+assert.deepEqual(bridgeNormal(repeated,2),mid);

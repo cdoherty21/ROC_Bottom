@@ -37,3 +37,9 @@ try{
  assert.deepEqual(JSON.parse(zlib.gunzipSync(fs.readFileSync(file))), first,'idempotent packing; no duplicate stripes');
 }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 console.log('Parking layout regression tests passed');
+
+// Survey vertices on a straight aisle must not introduce gaps in the row.
+const segmented={...aisle,points:Array.from({length:36},(_,i)=>[5+2*i,30])};
+const grouped=parkingMarkings([lot,segmented,stall,block],streets,bounds);
+assert.equal(grouped.length,result.length,'same aisle, different vertex spacing');
+assert.deepEqual(grouped,result);

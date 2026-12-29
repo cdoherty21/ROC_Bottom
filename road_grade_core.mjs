@@ -22,10 +22,14 @@ export function reachableDeck(spans,x,y,z,kinds,sourceId=null){
 // Same joined deck boundary at a turn for adjacent strip faces (clamped miter).
 export function bridgeNormal(points,i){
  const normal=(a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1;return [-dy/L,dx/L]};
- const a=normal(points[Math.max(0,i-1)],points[i]===points[0]?points[1]:points[i]);
- if(i===0)return a;
- if(i===points.length-1)return a;
- const b=normal(points[i],points[i+1]),sx=a[0]+b[0],sy=a[1]+b[1],n=Math.hypot(sx,sy);
+ const p=points[i],same=q=>q[0]===p[0]&&q[1]===p[1];
+ let prev=i-1,next=i+1;
+ while(prev>=0&&same(points[prev]))prev--;
+ while(next<points.length&&same(points[next]))next++;
+ if(prev<0)return next<points.length?normal(p,points[next]):[0,0];
+ const a=normal(points[prev],p);
+ if(next===points.length)return a;
+ const b=normal(p,points[next]),sx=a[0]+b[0],sy=a[1]+b[1],n=Math.hypot(sx,sy);
  if(n<1e-6)return b;
  const nx=sx/n,ny=sy/n,scale=1/Math.max(.5,nx*b[0]+ny*b[1]);
  return [nx*scale,ny*scale];
