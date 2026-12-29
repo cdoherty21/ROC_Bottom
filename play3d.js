@@ -25,7 +25,7 @@ import {parkingMarkings} from '/parking_layout.mjs';
 import {conformTerrainTriangle, terrainMeshHeight, barrierRing, spatialCells, cellItems} from '/road_grade_core.mjs';
 import {createShell, worldFrameMode} from '/game_shell.js';
 import {GameClock, skyAt, density, START_HOUR, SAVE_KEY, readSave} from '/world_sim.js';
-import {Weather, SNOW, NIGHT, WET, SIGHT} from '/weather.js';
+import {Weather, SNOW, NIGHT, WET, SIGHT, snowify} from '/weather.js';
 import {Radio} from '/radio.js';
 import {Life} from '/life.js';
 import {mainCurbPlan, curbPanels, roadJunctions} from '/curb_layout.mjs';
@@ -34,6 +34,7 @@ import {Dressing, lampGlow, tickStreet, parkedCars, tickParked} from '/street_de
 import {tickProps, loadProps, hasProp, placeProps as placeScanned} from '/props3d.js';
 import {addSurveyObjects} from '/survey_objects3d.js';
 import {mergedPoints} from '/street_asset_core.mjs';
+import {registerTurf,tickGrass,setGrassScan,groundGrass} from '/foliage3d.js';
 import {plantTrees, leafLitter, litterTexture, leafTexture, tickTrees, settleHeights, treePits} from '/tree3d.js';
 import {flagstones, flagAngle, flagUV} from '/sidewalk.js';
 import {addPuddles, addLowRelief, updateReflection} from '/wet_reflect.js';
@@ -302,7 +303,8 @@ function setupPost() {
 let REFLECT_ON = true;
 let renderDirty = true, worldWarmed = false, lastPresented = -Infinity, lastFrameMode = 'hidden';
 function prepareStreaming() {
-  if (QUALITY.trees) tickTrees(scene, camera, {woodMat: TRUNK, leafMat: CROWN, low: LOW, shadows: !LOW});
+  if (QUALITY.trees) tickTrees(scene, camera, {woodMat: TRUNK, leafMat: CROWN, low: LOW, shadows: !LOW,winter:WEATHER?.season==='winter'});
+  tickGrass(scene,camera,{low:LOW,dt:camDt,season:WEATHER?.season,enabled:QUALITY.trees});
   sibleyHall.tick(camera,me);
   tickPhotoreal(camera); tickProps(camera); tickPlace(performance.now());
 }
@@ -523,6 +525,8 @@ function lawnMaterial(features, trees, x0, y0, size, disposables) {
   const material = GROUND_PLAIN.clone();
   material.color = GROUND_PLAIN.color; // share seasonal snow tint
   material.map = map;
+  // Clones do not inherit onBeforeCompile; give each tile the shared scan and snow hook.
+  delete material.userData.snowy; groundGrass(material); snowify(material,.9);
   coat(material,"grass",LOW);
   disposables.push(material, map);
   return material;
@@ -596,7 +600,7 @@ const PLAZA = new THREE.MeshStandardMaterial({map: WALK.map, roughness: .95, pol
 // Puddles with reflections of the street (wet_reflect.js; invented puddle positions). Not on Low.
 if (!LOW) { addPuddles(ROAD, 1); addPuddles(WALK, .6); addPuddles(PLAZA, .7); } else { addLowRelief(ROAD,1); addLowRelief(WALK,.6); addLowRelief(PLAZA,.7); }
 const GRASS = new THREE.MeshStandardMaterial({map: grassTexture(), roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2});
-const isGrass = f => f.geometry?.type === 'Polygon' && (f.tags?.landuse === 'grass' || f.tags?.natural === 'grass' || f.tags?.leisure === 'pitch' && f.tags?.surface === 'grass');
+const isGrass = f => f.geometry?.type === 'Polygon' && (f.tags?.landuse === 'grass' || ['grass','grassland'].includes(f.tags?.natural) || f.tags?.landuse === 'meadow' || f.tags?.leisure === 'pitch' && f.tags?.surface === 'grass');
 const WATER = new THREE.MeshStandardMaterial({color: 0x3d6378, roughness: 0.2, metalness: 0.1});
 const PARK = new THREE.MeshStandardMaterial({color: 0x587a46, roughness: 1});
 const TRUNK = new THREE.MeshStandardMaterial({color: 0x7a6552, roughness: 1}); // grey-brown bark (reads near-black under dense canopy if darker)
@@ -904,6 +908,13 @@ async function loadPhotographicMaterials() {
     } catch { return null; }
   }
   await Promise.all([
+    loader.loadAsync('/vendor/grass-scan.jpg').then(t=>{
+      t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=anisotropy;
+      const old=GRASS.map;GRASS.map=t;GRASS.needsUpdate=true;old?.dispose();setGrassScan(t);groundGrass(GROUND_PLAIN);groundGrass(PARK);
+    }).catch(()=>{}),
+    !LOW&&loader.loadAsync('/vendor/grass-normal.jpg').then(t=>{
+      t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=anisotropy;GRASS.normalMap=t;GRASS.normalScale.set(.55,.55);GRASS.needsUpdate=true;
+    }).catch(()=>{}),
     loader.loadAsync('/vendor/concrete-grain.jpg').then(t=>{
       t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=anisotropy;
       WALK.map?.dispose();WALK.map=t;PLAZA.map=t;CURB.map=t;
@@ -1143,6 +1154,7 @@ function buildChunk(id, features, d, streets) {
       fronts.push({a:outline[e.i],b:outline[(e.i+1)%outline.length],seed:hash(key),door:style==='atrium' ? .157 : .5});
     }
   }
+  let grassAreas=[];
   if (streets) {
     const parking = new Builder(), bike = new Builder(), grass = new Builder();
     const plaza = new Builder();
@@ -1159,8 +1171,9 @@ function buildChunk(id, features, d, streets) {
     const inPlaza = r => { if (!r || r.length < 3) return false; let cx = 0, cy = 0; r.forEach(([x, y]) => { cx += x / r.length; cy += y / r.length; });
       if (!insideRing(cx, cy, r)) [cx, cy] = r[0]; const lx = cx - x0, ly = cy - y0;
       return streets.some(sf => sf.kind === 'sidewalk' && insideRing(lx, ly, sf.rings[0]) && sf.rings.slice(1).some(h => insideRing(lx, ly, h))); };
-    const turf = lawns.flatMap(f => rings(f).slice(0, 1).map(r => clipRing(r, x0, y0, x1, y1)).map(r => [r, inPlaza(r)]))
-      .filter(([r]) => r.length >= 3).map(([r, raised]) => ({kind: 'grass', lift: raised ? .25 : undefined, rings: [r.map(([x, y]) => [x - x0, y - y0])]}));
+    const turf = lawns.map(f => rings(f).map(r=>clipRing(r,x0,y0,x1,y1)).filter(r=>r.length>=3))
+      .filter(rs=>rs.length).map(rs=>({kind:'grass',lift:inPlaza(rs[0])?.25:undefined,rings:rs.map(r=>r.map(([x,y])=>[x-x0,y-y0]))}));
+    grassAreas=turf;
     for (const surface of [...turf, ...streets]) {
       const rs = surface.rings.map(r=>r.map(([x,y])=>[x+x0,y+y0]));
       if(surface.kind==='sidewalk')for(const ring of rs){
@@ -1214,7 +1227,7 @@ function buildChunk(id, features, d, streets) {
           const m=[(a[0]+b[0])/2,(a[1]+b[1])/2]; draw(a,m,c); draw(m,b,c); return;
         }
         if((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])<0) [b,c]=[c,b];
-        const xyz=pt=>V(...pt,meshHeight(...pt)+(surface.lift??lift[surface.kind])), uv=pt=>paved?flagUV(pt[0],pt[1],turn):pt.map(v=>v/4);
+        const xyz=pt=>V(...pt,meshHeight(...pt)+(surface.lift??lift[surface.kind])), uv=pt=>paved?flagUV(pt[0],pt[1],turn):pt.map(v=>v/(surface.kind==='grass'?2:4));
         // On steep terrain, intersect the pavement with the very same diagonal
         // terrain mesh; otherwise thin road triangles cut into the grassy bank.
         let pieces=[[a,b,c]];
@@ -2064,6 +2077,20 @@ function buildChunk(id, features, d, streets) {
     mesh.position.set(x0+ax+dx*sm+dy/L*off,f.base+(z0+z1)/2,-(y0+ay+dy*sm-dx/L*off));
     mesh.rotation.y=Math.atan2(dy,dx);
     disposables.push(mat,f.texture);
+  }
+  if(QUALITY.trees&&grassAreas.length){
+    const masks=grassAreas.map(a=>({rings:a.rings,box:bbox(a.rings[0]),lift:a.lift??.07}));
+    const blocked=(streets||[]).filter(s=>['road','sidewalk','parking','plaza','bike'].includes(s.kind));
+    const blockCells=spatialCells(blocked,s=>bbox(s.rings[0]));
+    const buildings=colliders.filter(c=>!c.parked&&c.rings?.length),buildCells=spatialCells(buildings,c=>c.box,16,.3);
+    const localBoxes=masks.map(m=>[m.box[0]+x0,m.box[1]+y0,m.box[2]+x0,m.box[3]+y0]);
+    registerTurf(group,[x0,y0,x1,y1],localBoxes,(x,y)=>{
+      const a=x-x0,b=y-y0;
+      const m=masks.find(m=>a>m.box[0]+.09&&a<m.box[2]-.09&&b>m.box[1]+.09&&b<m.box[3]-.09&&insideSurface(a,b,m.rings));
+      if(!m||Water.waterAt(x,y)||photorealCovers(x,y)||cellItems(blockCells,a,b).some(s=>insideSurface(a,b,s.rings))||cellItems(buildCells,x,y).some(c=>insideSurface(x,y,c.rings)))return null;
+      // Keep every blade's root on the same mapped terrain as the grass surface.
+      return meshHeight(x,y)+m.lift;
+    });
   }
   scene.add(group);
   renderer.shadowMap.needsUpdate = true;
