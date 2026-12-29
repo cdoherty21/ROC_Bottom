@@ -27,14 +27,18 @@ jobs:
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
       - name: Fetch verified Rochester map with bounded retry
-        timeout-minutes: 12
+        # Abort genuinely stalled HTTP transfers, but allow a slow real map download to progress.
+        timeout-minutes: 30
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1024'
+          GIT_HTTP_LOW_SPEED_TIME: '90'
         run: |
           # A stuck clone must not hold the serialized publication queue for 90 minutes.
           # The map command removes a partial destination before each retry; never use a synthetic map.
-          if ! timeout --kill-after=15s 300s node tools/cloud.mjs map; then
+          if ! timeout --kill-after=15s 1200s node tools/cloud.mjs map; then
             echo '::warning::Map fetch failed or timed out; retrying once.'
             sleep 5
-            timeout --kill-after=15s 300s node tools/cloud.mjs map
+            timeout --kill-after=15s 480s node tools/cloud.mjs map
           fi
       # The modelled buildings are generated, so they are never stored in main. The last published ones are taken back and only changed ones are baked again.
       - run: node tools/cloud.mjs buildings || echo "nothing published yet, baking everything"
