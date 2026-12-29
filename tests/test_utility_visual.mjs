@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {poleProfile,decorativeSpans,decorativeCablePoint} from '../utility_visual_core.mjs';
+import {poleProfile,decorativeSpans,decorativeCablePoint,decorativeStrands,decorativeFacadeCable} from '../utility_visual_core.mjs';
 import {fixturePrism} from '../collision_core.mjs';
 const p=(id,x,y,rot=0)=>({id,x,y,z:4,streetNormal:rot,k:'power_pole',src:'synthetic'});
 const a=p('a',0,0),b=p('b',21,0),c=p('c',42,0),d=p('d',21,14,Math.PI),unseen={...p('unknown',50,0),streetNormal:null};
@@ -18,3 +18,26 @@ assert.equal(fixturePrism({...a,poleHeight:poleProfile(a).height}).top,4+polePro
 assert.equal(fixturePrism({k:'manhole',x:0,y:0,z:0}),null,'flush surface cover never blocks walking');
 assert.equal(fixturePrism({k:'drain',x:0,y:0,z:0}),null,'flush grate never blocks walking');
 console.log('Decorative utility scenery checks passed: source-visible poles, same side, sag, no seam duplicates, no road-crossing guess, correct pole collision and flush surface grates');
+
+const low=decorativeStrands(s,{low:true,clear:()=>true}),high=decorativeStrands(s,{clear:()=>true});
+assert.equal(low.length,2);assert.equal(high.length,3);
+assert.ok(decorativeCablePoint(s,.5,low[1]).z>decorativeCablePoint(s,.5,low[0]).z);
+for(const style of [...low,...high]){
+ const start=decorativeCablePoint(s,0,style),end=decorativeCablePoint(s,1,style),m=decorativeCablePoint(s,.5,style);
+ assert.ok(Math.hypot(start.x-s.a.x,start.y-s.a.y)<1e-8);
+ assert.ok(Math.hypot(end.x-s.b.x,end.y-s.b.y)<1e-8);
+ assert.ok(m.z<(start.z+end.z)/2);
+}
+let calledZ=false;const onlyLower=decorativeStrands(s,{low:true,clear:(x,y,z)=>{calledZ=true;return z<12;}});
+assert.ok(calledZ&&onlyLower.length===1&&onlyLower[0].tier===0,'upper rendered height checked independently');
+assert.equal(decorativeSpans([a,b],{clear:(x,y,z)=>Number.isFinite(z)&&z>20}).length,0,'actual curve height checked');
+const frontage={frontEdge:{ax:0,ay:0,bx:8,by:0,L:8,nx:0,ny:-1},base:3,eave:9,garage:false};
+const motifs=Array.from({length:30},(_,i)=>decorativeFacadeCable({...frontage,id:'example-'+i})).filter(Boolean);
+assert.ok(motifs.length>0&&motifs.length<30);
+for(const m of motifs){
+ assert.ok(m.evidence.includes('no service connection'));
+ assert.ok(m.points.every(([x,y,z])=>x>0&&x<8&&y<0&&y>=-.12&&z>=8&&z<=9));
+}
+assert.equal(decorativeFacadeCable({...frontage,garage:true,id:'test'}),null);
+assert.equal(decorativeFacadeCable({...frontage,frontEdge:null,id:'test'}),null);
+console.log('Layered decorative curve, per-strand rendered-height clearance, and facade-local motif tests passed.');

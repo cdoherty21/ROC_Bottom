@@ -2022,6 +2022,8 @@ function buildChunk(id, features, d, streets) {
     }
     const kit = buildHouses(plans, {V, ground: (x, y) => meshHeight(x, y), low: LOW});
     group.add(kit.group); disposables.push(...kit.disposables);
+    // Generic facade-local cable art, merged into the same utility silhouette draw.
+    group.userData.facadeCable=kit.facadeCable;
     const byId = new Map(kitHouses.map(h => [h.f.id, h.f]));
     for (const p of plans) colliders.push({f: byId.get(p.id), rings: [p.ring], box: bbox(p.ring), top: p.eave + p.rise, base: p.base});
   }
@@ -2171,14 +2173,14 @@ function syncChunks() {
   for (const id of [...chunks.keys()]) if (!stream.cache.has(id)) disposeChunk(id);
   if(utilityRevision!==physicsSceneRevision){
     utilityRevision=physicsSceneRevision;
-    utilityStreetscape.sync(chunks,(x,y)=>{
+    utilityStreetscape.sync(chunks,(x,y,z)=>{
       const kind=groundSurfaceAt(x,y,true);
       if(!loaded(x,y)||(kind!=='sidewalk'&&kind!=='other'))return false;
       const s=world.size,cx=Math.floor(x/s),cy=Math.floor(y/s),id=s+':'+cx+':'+cy,local=[x-cx*s,y-cy*s],built=chunks.get(id);
       const surfaces=built?.surfaceCells?cellItems(built.surfaceCells,...local):stream.cache.get(id)?.streets||[];
       // The visible carriageway wins even in an overlapping sidewalk polygon.
       if(surfaces.some(q=>q.kind==='road'&&insideRing(...local,q.rings[0])&&!q.rings.slice(1).some(h=>insideRing(...local,h))))return false;
-      return !colliderHit(x,y,groundAt(x,y)+7,.08);
+      return Number.isFinite(z)&&!colliderHit(x,y,z,.08);
     });
   }
   for (const [id, data] of stream.cache) {

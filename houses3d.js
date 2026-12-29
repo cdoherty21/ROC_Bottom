@@ -9,6 +9,7 @@
 // roof colour (sampled from the local aerial photo). What is estimated: style family, siding colour, porch,
 // door and window layout. planHouse() records this in plan.evidence; nothing here is a verified reconstruction.
 import * as THREE from './vendor/three.module.min.js';
+import {decorativeFacadeCable} from './utility_visual_core.mjs';
 
 const D = Math.PI / 180;
 export const FAMILIES = {
@@ -281,7 +282,7 @@ const WHITE = new THREE.Color(1, 1, 1);
  */
 export function buildHouses(plans, {V, ground, low = false}) {
   const M = mats(), group = new THREE.Group(); group.name = 'houses';
-  const walls = {}, roof = new Geo(), trim = [], doors = [], gdoors = [], porches = [], colliders = [];
+  const walls = {}, roof = new Geo(), trim = [], doors = [], gdoors = [], porches = [], colliders = [], facadeCable=[];
   const box = (list, x, y, z, w, h, dep, rot) => list.push({x, y, z, w, h, dep, rot});
   const foundation = new THREE.Color(0x928e86);
   for (const p of plans) {
@@ -336,6 +337,13 @@ export function buildHouses(plans, {V, ground, low = false}) {
     colliders.push({rings: [ring], top: p.eave + p.rise, base: p.base});
     // Front: door (and porch) on the street-facing edge.
     const fe = p.frontEdge;
+    const cable=decorativeFacadeCable(p);
+    // Facade-local only, no source pole and no outward cross-property wire.
+    // Batched with the shared streetscape line; low tier capped at 20 motifs per chunk.
+    if(cable&&facadeCable.length<(low?20:50)*30){
+      const pts=cable.points;
+      for(let k=1;k<pts.length;k++)facadeCable.push(...V(...pts[k-1]),...V(...pts[k]));
+    }
     if (fe) {
       const mx = (fe.ax + fe.bx) / 2, my = (fe.ay + fe.by) / 2, rot = Math.atan2(fe.by - fe.ay, fe.bx - fe.ax), floor = p.base + (p.garage ? .1 : .55);
       if (p.garage) { const w = Math.min(fe.L - .8, fe.L > 6.5 ? 5 : 2.6); box(gdoors, mx + fe.nx * .04, my + fe.ny * .04, floor + 1.05, w, 2.1, .08, rot); }
@@ -398,7 +406,7 @@ export function buildHouses(plans, {V, ground, low = false}) {
     im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); group.add(im);
   };
   inst(trim, M.trim); inst(doors, M.door); inst(gdoors, M.garageDoor); inst(porches, M.porch);
-  return {group, colliders, disposables};
+  return {group, colliders, disposables, facadeCable};
 }
 
 /** Median colour (#rrggbb) of the aerial photo inside a ring; sample(x, y) returns [r, g, b] 0-255 or null. */

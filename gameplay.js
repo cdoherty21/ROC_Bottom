@@ -2,6 +2,7 @@ import {personaFor, paceFor, PERSONAS} from './world_sim.js';
 import {TRAFFIC_COUNTS} from './traffic_counts.mjs';
 import {TRAFFIC_MIX} from './car_core.mjs';
 import {initialFuel,initializeFuel,consumeFuel} from './vehicle_fuel.mjs';
+import {matchCountySignals,polePlan,verifiedVehicleSite} from './street_asset_core.mjs';
 // ROC Bottom gameplay rules for the browser build: Ringo the companion cat, missions, the drivable car,
 // traffic, pedestrians and the weapon wheel. Pure logic: no three.js, no DOM, no network. Positions are game
 // metres (x east, y north). Mission and spot data live in shared_world/gameplay_liberty_pole.json so another
@@ -367,7 +368,21 @@ export function roadGraph(roads) {
     edges.push(e1); a.out.push(e1); b.in.push(e1);
     if (!r.oneway) { const e2 = {...base, id: edges.length, from: b, to: a, pts: pts.slice().reverse()}; edges.push(e2); b.out.push(e2); a.in.push(e2); }
   }
-  return {nodes, edges};
+  const graph={nodes,edges};
+  // Match the municipal records against real junctions, not merely the old
+  // road-class signal heuristic. Cache complete geometry on the graph node so
+  // renderer and game traffic cannot disagree about an inventory-backed light.
+  const matched=matchCountySignals(graph,n=>junction(n)?{kind:'signal'}:null);
+  for(const [k,site] of matched){
+    const n=nodes.get(k),plan=polePlan(site,n);
+    if(!plan)continue;
+    const ctl=junction(n);
+    if(ctl.kind==='signal'||verifiedVehicleSite(plan)){
+      n.signalPlan=plan;
+      if(ctl.kind==='stop')n.ctl={...ctl,kind:'signal'};
+    }
+  }
+  return graph;
 }
 // Position along an edge's polyline, offset to the right of travel by `off` metres.
 export function along(e, s, off = 0) {

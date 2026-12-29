@@ -36,7 +36,9 @@ def convert(poles, signals):
         a=r["attributes"]; p=point(r); typ={"MAST ARM":"mast","SPAN WIRE":"wire"}.get(a.get("poletype"))
         if p is None or not typ or not a.get("signal_id"): continue
         direction=sorted(set((a.get("directionserved") or "").split(",")) & {"NB","EB","SB","WB"})
-        byid[a["signal_id"]].append(dict(id="mcdot-pole-"+str(a["objectid"]),x=p[0],y=p[1],type=typ,dirs=direction,heads=a.get("numberofheads"),pedestrians=a.get("numpedsignalheads"),backplate=a.get("backplates")=="YES"))
+        rec=dict(id="mcdot-pole-"+str(a["objectid"]),x=p[0],y=p[1],type=typ,dirs=direction,heads=a.get("numberofheads"),pedestrians=a.get("numpedsignalheads"),backplate=a.get("backplates")=="YES")
+        if a.get("sizeofheads") in (8,12): rec["headInches"]=a["sizeofheads"]
+        byid[a["signal_id"]].append(rec)
     # Use the separately mapped signal centre only when it actually agrees with its poles.
     rows=[]
     for r in signals:
@@ -48,7 +50,7 @@ def convert(poles, signals):
     return sorted(rows,key=lambda q:q["id"])
 def main():
     ap=argparse.ArgumentParser();ap.add_argument("--poles",type=Path);ap.add_argument("--signals",type=Path);ap.add_argument("--out",type=Path,default=Path("county_signals.mjs"));a=ap.parse_args()
-    poles=json.loads(a.poles.read_text()) if a.poles else query(1,"objectid,signal_id,poletype,numberofheads,directionserved,backplates,numpedsignalheads")
+    poles=json.loads(a.poles.read_text()) if a.poles else query(1,"objectid,signal_id,poletype,numberofheads,directionserved,backplates,numpedsignalheads,sizeofheads")
     signals=json.loads(a.signals.read_text()) if a.signals else query(4,"objectid,signal_id,location,status")
     rows=convert(poles,signals)
     if not rows: raise ValueError("No usable poles")
