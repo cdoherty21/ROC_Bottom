@@ -67,3 +67,28 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `garage` | [54420841019](https://commons.wikimedia.org/wiki/File:Fitzhugh_Street,_Rochester,_NY_%2854420841019%29.jpg) | Warren LeMay, April 9, 2024, CC BY-SA 2.0 | Fitzhugh side at an angle |
 | `garage` | [54421031420](https://commons.wikimedia.org/wiki/File:Fitzhugh_Street,_Rochester,_NY_%2854421031420%29.jpg) | Warren LeMay, April 9, 2024, CC BY-SA 2.0 | Fitzhugh side at an angle |
 | `hoj` | [Civic Center and Hall of Justice](https://commons.wikimedia.org/wiki/File:Monroe_County_Civic_Center_and_Hall_of_Justice,_Rochester,_New_York.jpg) | See the file page | south-east corner and glass entrance |
+| `gannett` | [commons.wikimedia.org](https://commons.wikimedia.org/wiki/File:Gannett_Newspaper_Building,_Rochester,_New_York.jpg) | Kenneth C. Zirkel, CC BY 4.0 | Exchange Boulevard front, straight on |
+| `gannett` | [commons.wikimedia.org](https://commons.wikimedia.org/wiki/File:Gannett_Building,_Exchange_Boulevard_and_Broad_Street,_Rochester,_NY_(54420651276).jpg) | Warren LeMay, CC BY-SA 2.0 | Corner and the Broad Street side, April 2024 |
+| `gannett` | [www.taylorthebuilders.com](https://www.taylorthebuilders.com/projects/historic-gannett-building-the-edmond/) | Taylor, the Builders | Both street sides after the rebuilding, with flags and the empty sign frame |
+| `gannett` | [www.taylorthebuilders.com](https://www.taylorthebuilders.com/projects/gannett-building/) | Taylor, the Builders | Roof, annex and the second door on Broad Street, before the rebuilding |
+| `gannett` | [www.rochesterfirst.com](https://www.rochesterfirst.com/development/now-leasing-the-edmond-new-apartment-complex-in-old-gannett-building-in-rochester/) | RochesterFirst (WROC) | Front and annex, August 2024 |
+| `hochstein` | [www.visitrochester.com](https://www.visitrochester.com/listing/the-hochstein-school/6522/) | Visit Rochester listing, 2016 and 2018 | corner with Church Street, tall tower, name over the south windows |
+| `hochstein` | [rochester.kidsoutandabout.com](https://rochester.kidsoutandabout.com/content/hochstein-school) | Kids Out and About, June 2020 | tall tower and gate from the south |
+| `hochstein` | [commons.wikimedia.org](https://commons.wikimedia.org/wiki/File:Hochstein_Exterior.jpg) | Wikimedia Commons | entrance building, awning, stone base, iron gate |
+| `hochstein` | [freethought-trail.org](https://freethought-trail.org/trail-map/location:central-church-hochstein-music-school/) | Freethought Trail, undated | the whole Plymouth Avenue front and the main door |
+| `hochstein` | [hochstein.org](https://hochstein.org/events/closed-for-holiday-break/) | The Hochstein School, November 2023 | second porch, ramp, short tower, side of the entrance building |
+| `hochstein` | [hochstein.org](https://hochstein.org/about/history/) | The Hochstein School, old postcard | Church Street side |
+| `ellwanger` | [hb1872.build](https://hb1872.build/project/ellwanger/) | Hueber-Breuer Construction, 2024 | State Street front straight on, from the north-east with the north side, and from the air |
+| `ellwanger` | [commons.wikimedia.org](https://commons.wikimedia.org/wiki/File:Ellwanger_and_Barry_Building.jpg) | Wikimedia Commons | The front during the renovation, natural stone colour, number over the south door |
+| `ellwanger` | [images3.loopnet.com](https://images3.loopnet.com/d2/PfPMM5Z_VIHIZZckeyuPMSa07Ce_XQrJ5RB69qeTJ8I/document.pdf) | Buckingham Properties leasing sheet, older | The front and the south side |
+| `keating` | [www.fjc.gov](https://www.fjc.gov/history/courthouse/rochester-new-york-1973) | U.S. General Services Administration, 2007 | Tower from State Street: bays, slots, piers, roof slab |
+| `keating` | [www.wxxinews.org](https://www.wxxinews.org/local-news/2026-02-27/rochesters-federal-courthouse-could-double-as-immigrant-detention-center) | Max Schulte, WXXI News | Entrance court straight on: black panels, name, doors, planters |
+| `keating` | [stock.adobe.com](https://stock.adobe.com/images/exterior-of-the-kenneth-b-keating-federal-building-and-courthouse-in-downtown-rochester-new-york-serving-federal-judicial-and-government-functions-in-the-western-district-of-new-york/2213025432) | Pelow Media, Adobe Stock | Whole State Street side: tower, link and low block |
+| `keating` | [www.justice.gov](https://www.justice.gov/usao-wdny/rochester-branch) | U.S. Department of Justice | Low block, sculpture and the tower's roof storey from the south |
+| `keating` | [art.gsa.gov](https://art.gsa.gov/artworks/18564/equilateral-six) | GSA, Charlotte Cohen | Equilateral Six |
+| `crimelab` | [pikecs.com](https://pikecs.com/wp-content/uploads/2022/12/DPP_028_29_30_fused-1600x1200-1.jpg) | The Pike Company | Both street fronts and the entrance corner from Broad Street |
+| `crimelab` | [pikecs.com](https://pikecs.com/wp-content/uploads/2022/12/Monroe-County-Crime-Lab2790-x-1857-scaled.jpg) | The Pike Company | Entrance and the Plymouth Avenue front |
+| `crimelab` | [pikecs.com](https://pikecs.com/wp-content/uploads/2022/12/DPP_079_80_81_fused-1600x1200-1.jpg) | The Pike Company | Canopy lettering and sunshades from below |
+| `crimelab` | [www.taylorthebuilders.com](https://www.taylorthebuilders.com/wp-content/uploads/2022/10/Monroe-County-Crime-Lab-1.jpg) | Taylor, the Builders | Plymouth Avenue front from across the crossing |
+| `crimelab` | [www.taylorthebuilders.com](https://www.taylorthebuilders.com/wp-content/uploads/2022/10/Monroe-County-Crime-Lab-2.jpg) | Taylor, the Builders | Canopy, columns and lobby glass |
+| `crimelab` | [nydailyrecord.com](https://nydailyrecord.com/files/2011/02/MC-Crime-Lab-1vb.gif) | The Daily Record, 2011 | Entrance corner in winter |

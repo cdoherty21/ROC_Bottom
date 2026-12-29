@@ -1021,6 +1021,109 @@
    "model": "photographic model (photoreal/hoj)",
    "current_status": "Courts.",
    "next_step": "Owner review."
+  },
+  {
+   "id": "gannett-building",
+   "name": "The Edmond (Gannett Building)",
+   "district": "downtown-core",
+   "map_names": [
+    "gannett building"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://www.edmondbuilding.com/",
+    "https://www.taylorthebuilders.com/projects/historic-gannett-building-the-edmond/",
+    "https://www.rochesterfirst.com/development/now-leasing-the-edmond-new-apartment-complex-in-old-gannett-building-in-rochester/",
+    "https://www.loopnet.com/Listing/55-Exchange-Blvd-Rochester-NY/31641994/",
+    "https://en.wikipedia.org/wiki/Gannett_Building"
+   ],
+   "osm_id": "osm-way-108352061",
+   "model": "photographic model (photoreal/gannett)",
+   "current_status": "Apartments, with self-storage.",
+   "next_step": "Owner review."
+  },
+  {
+   "id": "hochstein-school",
+   "name": "Hochstein School",
+   "district": "downtown-core",
+   "map_names": [
+    "hochstein school"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://hochstein.org/about/history/",
+    "https://hochstein.org/contact/",
+    "https://585mag.com/magazines/living-in-a-landmark-5/",
+    "https://theclio.com/entry/55134"
+   ],
+   "osm_id": "osm-way-108352066",
+   "model": "photographic model (photoreal/hochstein)",
+   "current_status": "Music and dance school with a concert hall.",
+   "next_step": "Owner review."
+  },
+  {
+   "id": "ellwanger-barry-building",
+   "name": "Ellwanger & Barry Building",
+   "district": "downtown-core",
+   "map_names": [
+    "ellwanger & barry building"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://lahinchgroup.com/ellwanger-barry-building-39-state-street/",
+    "https://hb1872.build/project/ellwanger/",
+    "https://rbj.net/2022/08/05/rehab-of-ellwanger-and-barry-building-underway-by-syracuse-group/",
+    "https://www.apartments.com/oak-iron-lofts-rochester-ny/c39hf9f/"
+   ],
+   "osm_id": "osm-way-136719310",
+   "model": "photographic model (photoreal/ellwanger)",
+   "current_status": "Apartments over ground-floor commercial space.",
+   "next_step": "Owner review."
+  },
+  {
+   "id": "keating-federal-building",
+   "name": "Kenneth B. Keating Federal Building",
+   "district": "downtown-core",
+   "map_names": [
+    "kenneth b. keating federal building"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://www.fjc.gov/history/courthouse/rochester-new-york-1973",
+    "https://www.wxxinews.org/local-news/2026-02-27/rochesters-federal-courthouse-could-double-as-immigrant-detention-center",
+    "https://www.justice.gov/usao-wdny/rochester-branch",
+    "https://www.justice.gov/ust/ust-regions-r02/region-2-western-district-new-york-rochester-division",
+    "https://art.gsa.gov/artworks/18564/equilateral-six",
+    "https://en.wikipedia.org/wiki/Rochester_City_Hall_(New_York)"
+   ],
+   "osm_id": "osm-way-108280727",
+   "model": "photographic model (photoreal/keating)",
+   "current_status": "Federal courthouse and government offices.",
+   "next_step": "Owner review."
+  },
+  {
+   "id": "crime-laboratory",
+   "name": "Monroe County Crime Laboratory",
+   "district": "downtown-core",
+   "map_names": [
+    "monroe county crime laboratory"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://www.monroecounty.gov/safety-crimelab",
+    "https://pikecs.com/portfolio/monroe-county-crime-lab/",
+    "https://www.taylorthebuilders.com/projects/monroe-county-crime-lab/",
+    "https://nydailyrecord.com/2011/02/02/monroe-countys-new-crime-lab-goes-high-tech-and-green/"
+   ],
+   "osm_id": "osm-way-136987763",
+   "model": "photographic model (photoreal/crimelab)",
+   "current_status": "County forensic laboratory.",
+   "next_step": "Owner review."
   }
  ]
 }
