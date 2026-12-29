@@ -103,6 +103,7 @@ function makeNaturePools(scene,low){
     }
     coat(material,k==='stone'?'stone':'grass',low);
     const m=new THREE.InstancedMesh(k==='stone'?naturalStone():floorPlant(k==='sedge'),material,budget[k]);
+    m.setColorAt(0,new THREE.Color(1,1,1)); // allocate color buffer even if this biome has zero accents of this kind
     m.count=0;m.frustumCulled=false;m.receiveShadow=!low;m.castShadow=false;m.name='near nature '+k;scene.add(m);out[k]=m;
   }
   return out;
