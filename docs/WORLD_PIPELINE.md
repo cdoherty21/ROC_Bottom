@@ -92,6 +92,7 @@ Known limitations: facades are procedural placeholders; the 2018 LiDAR predates 
 |---|---|
 | Geofabrik OSM New York | Bulk acquisition and extraction, ODbL attribution |
 | NYS GIS building footprints | Existing bounded reference layer and county ZIP acquisition using NYS overview metadata; separate provenance, no automatic licensing assumption |
+| [DataROC](https://data.cityofrochester.gov/) | Official City of Rochester open-data portal; prioritize applicable verified exterior layers, with individual licensing, provenance and positional checks. See [DataROC reference](DATAROC.md). |
 | Monroe County GIS | Candidate for boundary/road/parcel comparisons. County footprint service is documented at https://maps.monroecounty.gov/server/rest/services/BaseLayers/Base_Layers/MapServer/5; rights and bulk endpoints need verification |
 | USGS 3DEP LiDAR (NY FEMA R2 Central 3, 2018) | Integrated for downtown heights, terrain and trees; public domain |
 | NYS orthoimagery (2022–2025) | Integrated for downtown ground and roof textures as a local reference cache; offered at no cost, redistribution not reviewed, never committed or exported |

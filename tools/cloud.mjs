@@ -16,9 +16,20 @@ export const mapDir = () => process.env.ROC_MAP || path.join(WORK, 'map');
 export function routes() { return new Map(Object.entries(JSON.parse(read('cloud/game_files.json')))); }
 
 
+export function packWeapons(out, source = path.join(ROOT, 'models/weapons')) {
+  const dest = path.join(out, 'models/weapons');
+  fs.mkdirSync(dest, {recursive:true});
+  const files = fs.existsSync(source) ? fs.readdirSync(source, {withFileTypes:true})
+    .filter(f => f.isFile() && /^[a-z0-9_-]+\.(glb|fbx|png|jpg|jpeg|webp)$/.test(f.name))
+    .map(f => f.name).sort() : [];
+  for (const file of files) fs.copyFileSync(path.join(source,file), path.join(dest,file));
+  fs.writeFileSync(path.join(dest,'index.json'), JSON.stringify(files));
+}
+
 export function build(out = path.join(WORK, 'site'), map = mapDir()) {
   if (!fs.existsSync(path.join(map, 'snapshot.json.gz'))) throw Error(`No map in ${map}. Run: node tools/cloud.mjs map`);
   fs.rmSync(out, {recursive: true, force: true}); fs.mkdirSync(path.join(out, 'vendor'), {recursive: true});
+  packWeapons(out);
   const r = routes(), name = u => u.slice(1).replace(/\.mjs$/, '.js'), known = new Set([...r.keys()].filter(u => u !== "/play3d"));
   // absolute game addresses -> relative ones, so the site works in any folder
   const fix = (s, depth) => s.replace(/(['"`])(\/[\w./-]+\.(?:js|mjs|json|css|jpg))(?=['"`?])/g, (m, q, u) => known.has(u) ? q+(depth ? '../' : './')+name(u) : m).replace(/(['"`])\.\/([\w-]+)\.mjs\1/g, '$1./$2.js$1');

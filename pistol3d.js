@@ -1,12 +1,7 @@
-// Foam Dart Pistol: an original, lightweight compact-pistol model and its presentation on the hero.
-// Gameplay is unchanged (gameplay.js Arsenal decides every shot); this module only shows it:
-// - buildPistol(): slide, frame with trigger guard and stippled grip, sights, trigger, removable magazine,
-//   orange safety tip (it is a foam dart blaster), muzzle flash cards and a puff. About 2k triangles.
-// - PistolState: pure timing (draw, low-ready, aim, kick, reload, holster); tested in node.
-// - PistolPresenter: places the gun in the right hand with two-bone arm IK, solves the left arm to the
-//   support grip, curls the fingers from the CC0 Quaternius pistol clips, and layers this over whatever
-//   the legs are doing (stand, walk, turn, crouch). The gun is always placed from the final right-hand
-//   bone, so it can never float away from the hand.
+// Weapon presentation on the animated hero. Arsenal owns shot timing and ammunition.
+import {WeaponAssets, weaponMount, installWeapon} from './weapon_models.js';
+import {WEAPON_MODELS} from './weapon_config.js';
+import {WEAPONS} from './gameplay.js';
 // Hand offsets were measured from UAL1.glb Pistol_Aim_Neutral (CC0) in the body frame (x right, y up,
 // -z forward, metres before the body scale).
 import * as THREE from './vendor/three.module.min.js';
@@ -65,93 +60,23 @@ export function pullTrigger(arsenal) {
 }
 
 // ---------------------------------------------------------------------------
-// Model. Model space: x right, y up, -z forward along the bore; origin at the slide rear on the bore axis.
+// Shared muzzle flash and smoke sprites.
 function canvasTex(w, h, draw) {
   const c = typeof document !== 'undefined' ? document.createElement('canvas') : null; if (!c) return null;
   c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
-// Frame texture laid on the side profile: polymer, stippled grip panel, a moulded border and thumb rest.
-const U0 = -.05, US = .26, V0 = -.15, VS = .16, px = (u, W) => (u - U0) / US * W, py = (v, H) => (1 - (v - V0) / VS) * H;
-function frameTexture() {
-  return canvasTex(256, 160, (g, W, H) => {
-    g.fillStyle = '#5a5d60'; g.fillRect(0, 0, W, H);
-    const grip = [[.031, -.066], [.011, -.118], [-.03, -.118], [-.012, -.062], [-.008, -.05], [.024, -.05]];
-    g.beginPath(); grip.forEach(([u, v], k) => g[k ? 'lineTo' : 'moveTo'](px(u, W), py(v, H))); g.closePath();
-    g.fillStyle = '#4c4f52'; g.fill(); g.save(); g.clip();
-    let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    for (let k = 0; k < 2600; k++) { g.fillStyle = rnd() < .5 ? '#2e3133' : '#6e7276'; g.fillRect(rnd() * W, rnd() * H, 1.2, 1.2); }
-    g.restore(); g.strokeStyle = '#3a3d40'; g.lineWidth = 1.5; g.stroke();
-    g.fillStyle = '#4a4d50'; g.fillRect(px(.06, W), py(-.014, H), px(.15, W) - px(.06, W), 3); // accessory rail line
-    g.font = 'bold 7px sans-serif'; g.fillStyle = '#6d7175'; g.fillText('ROC DART 12', px(.058, W), py(-.019, H));
-  });
-}
-function slideTexture() { // side serrations at the rear and front, read through the slide's side-wall UVs
-  return canvasTex(256, 32, (g, W, H) => {
-    g.fillStyle = '#8a8d91'; g.fillRect(0, 0, W, H);
-    for (const [a, b] of [[.02, .2], [.82, .93]]) for (let x = a * W; x < b * W; x += 5) { g.fillStyle = '#3c3e41'; g.fillRect(x, H * .2, 2, H * .62); }
-    g.fillStyle = '#505357'; g.fillRect(.45 * W, H * .25, .17 * W, H * .5); // ejection port shadow line
-  });
-}
 function radialTex(stops) {
   return canvasTex(64, 64, (g, W, H) => { const r = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W / 2); stops.forEach(([o, c]) => r.addColorStop(o, c)); g.fillStyle = r; g.fillRect(0, 0, W, H); });
 }
-function basis(geo) { geo.applyMatrix4(new THREE.Matrix4().set(0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 1)); return geo; } // shape (u fwd, v up, w across) -> model
-export function buildPistol({low = false} = {}) {
-  const group = new THREE.Group(); group.name = 'Foam Dart Pistol (original model)';
-  const segs = low ? 1 : 2, curve = low ? 3 : 6;
-  const steel = new THREE.MeshStandardMaterial({color: 0x34373b, roughness: .36, metalness: .82});
-  const frameMap = frameTexture();
-  const polymer = new THREE.MeshStandardMaterial({color: 0x3a3c3f, roughness: .82, metalness: 0, map: frameMap, bumpMap: frameMap, bumpScale: 2});
-  if (frameMap) { frameMap.repeat.set(1 / US, 1 / VS); frameMap.offset.set(-U0 / US, -V0 / VS); frameMap.wrapS = frameMap.wrapT = THREE.ClampToEdgeWrapping; }
-  const slideMap = slideTexture();
-  const slideMat = new THREE.MeshStandardMaterial({color: 0x3a3d41, roughness: .34, metalness: .85, map: slideMap});
-  const dark = new THREE.MeshStandardMaterial({color: 0x0d0e10, roughness: .55, metalness: .4});
-  const orange = new THREE.MeshStandardMaterial({color: 0xff6a13, roughness: .55});
-  const dot = new THREE.MeshBasicMaterial({color: 0xf4f1e6});
-  const mesh = (geo, mat, parent = group) => { const m = new THREE.Mesh(geo, mat); m.castShadow = !low; parent.add(m); return m; };
-  // Frame: side profile with the trigger guard opening, extruded across 26 mm.
-  const s = new THREE.Shape();
-  s.moveTo(-.026, -.013); s.lineTo(.168, -.013); s.lineTo(.168, -.026); s.lineTo(.108, -.027);
-  s.quadraticCurveTo(.104, -.058, .086, -.059); s.lineTo(.05, -.059); s.quadraticCurveTo(.038, -.058, .037, -.064);
-  s.lineTo(.031, -.075); s.lineTo(.034, -.083); s.lineTo(.027, -.093); s.lineTo(.029, -.1); s.lineTo(.013, -.124); // finger grooves on the front strap
-  s.lineTo(-.034, -.124); s.lineTo(-.014, -.062); s.quadraticCurveTo(-.017, -.032, -.03, -.022); s.quadraticCurveTo(-.034, -.016, -.026, -.013);
-  const hole = new THREE.Path(); hole.moveTo(.095, -.031); hole.quadraticCurveTo(.094, -.052, .083, -.053); hole.lineTo(.053, -.053); hole.quadraticCurveTo(.046, -.05, .046, -.043); hole.lineTo(.047, -.031); hole.closePath();
-  s.holes.push(hole);
-  const frame = new THREE.ExtrudeGeometry(s, {depth: .022, bevelEnabled: true, bevelThickness: .002, bevelSize: .0018, bevelSegments: segs, curveSegments: curve});
-  frame.translate(0, 0, -.011); mesh(basis(frame), polymer);
-  // Slide: chamfered cross-section along the bore.
-  const cs = new THREE.Shape(); cs.moveTo(-.0125, -.0125); cs.lineTo(.0125, -.0125); cs.lineTo(.0125, .011); cs.lineTo(.0075, .0175); cs.lineTo(-.0075, .0175); cs.lineTo(-.0125, .011); cs.closePath();
-  const slideGeo = new THREE.ExtrudeGeometry(cs, {depth: .184, bevelEnabled: true, bevelThickness: .0015, bevelSize: .0012, bevelSegments: segs});
-  slideGeo.translate(0, 0, -.184);
-  const slide = new THREE.Group(); slide.name = 'slide'; group.add(slide); mesh(slideGeo, slideMat, slide);
-  if (slideMap) { slideMap.wrapS = slideMap.wrapT = THREE.RepeatWrapping; }
-  mesh(new THREE.BoxGeometry(.0012, .011, .032), dark, slide).position.set(.0128, .004, -.07); // ejection port
-  mesh(new THREE.BoxGeometry(.004, .005, .007), steel, slide).position.set(0, .0195, -.172); // front sight
-  mesh(new THREE.BoxGeometry(.0018, .0018, .001), dot, slide).position.set(0, .0205, -.1755);
-  for (const x of [-.0055, .0055]) { mesh(new THREE.BoxGeometry(.005, .006, .008), steel, slide).position.set(x, .02, -.012); mesh(new THREE.BoxGeometry(.0016, .0016, .001), dot, slide).position.set(x, .0205, -.0165); } // rear sight posts
-  mesh(new THREE.CylinderGeometry(.0068, .0068, .006, curve * 2).rotateX(Math.PI / 2), steel, slide).position.set(0, 0, -.185);
-  mesh(new THREE.RingGeometry(.0042, .0075, curve * 2), orange, slide).position.set(0, 0, -.1885); // safety tip
-  mesh(new THREE.CircleGeometry(.0042, curve * 2), dark, slide).position.set(0, 0, -.1878);
-  mesh(new THREE.CylinderGeometry(.003, .003, .004, 8).rotateX(Math.PI / 2), dark).position.set(0, -.02, -.169); // spring guide
-  // Trigger and slide stop.
-  const tr = new THREE.Shape(); tr.moveTo(0, 0); tr.lineTo(.006, 0); tr.quadraticCurveTo(.004, -.012, .007, -.019); tr.lineTo(.002, -.02); tr.quadraticCurveTo(-.002, -.01, 0, 0);
-  const trigger = new THREE.Group(); trigger.position.set(0, -.031, -.072); group.add(trigger);
-  const tg = new THREE.ExtrudeGeometry(tr, {depth: .006, bevelEnabled: false, curveSegments: curve}); tg.translate(-.003, 0, -.003); mesh(basis(tg), dark, trigger);
-  mesh(new THREE.BoxGeometry(.003, .004, .016), steel).position.set(-.0122, -.017, -.035);
-  // Magazine along the grip axis (about 20 degrees back): steel body, polymer base plate, an orange dart on top.
-  const mag = new THREE.Group(); mag.name = 'magazine'; mag.position.set(0, -.03, -.022); mag.rotation.x = -.344; group.add(mag);
-  mesh(new THREE.BoxGeometry(.019, .098, .03), steel, mag).position.set(0, -.049, 0);
-  mesh(new THREE.BoxGeometry(.026, .008, .046), polymer, mag).position.set(0, -.101, .002);
-  mesh(new THREE.CylinderGeometry(.005, .005, .012, 8).rotateX(Math.PI / 2), orange, mag).position.set(0, .002, -.004);
+function effects() {
   // Muzzle flash: three crossed cards, additive, shown on accepted shots only.
   const flashTex = radialTex([[0, 'rgba(255,250,225,1)'], [.25, 'rgba(255,214,140,.95)'], [.6, 'rgba(255,140,40,.35)'], [1, 'rgba(255,100,20,0)']]);
   const flashMat = new THREE.MeshBasicMaterial({map: flashTex, color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide});
-  const flash = new THREE.Group(); flash.position.set(0, 0, -.2); flash.visible = false; group.add(flash);
+  const flash = new THREE.Group(); flash.visible = false;
   const card = new THREE.PlaneGeometry(.07, .13); card.translate(0, .045, 0); card.rotateX(-Math.PI / 2);
   for (const r of [0, Math.PI / 2]) { const m = new THREE.Mesh(card, flashMat); m.rotation.z = r; flash.add(m); }
   flash.add(new THREE.Mesh(new THREE.PlaneGeometry(.07, .07), flashMat));
-  group.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
-  return {group, slide, trigger, mag, flash, materials: {steel, polymer, orange}, puffTex: radialTex([[0, 'rgba(235,235,230,.55)'], [1, 'rgba(235,235,230,0)']])};
+  return {flash, puffTex: radialTex([[0, 'rgba(235,235,230,.55)'], [1, 'rgba(235,235,230,0)']])};
 }
 
 // ---------------------------------------------------------------------------
@@ -182,7 +107,7 @@ export function solveArm(arm, target, rot, hint) {
 const trackQ = (clip, name) => { const t = clip?.tracks.find(k => k.name === name + '.quaternion'); return t ? new THREE.Quaternion().fromArray(t.values, 0) : null; };
 
 // Side outlines in millimetres, measured forward and down from the rear of the receiver.
-// The wheel and the rig share these profiles, including moving parts.
+// These outlines are only used by the 2D wheel.
 function profiles(w) {
   const {id, length:L, stock:S, well:M, finish} = w, parts = [];
   const poly = (points, width, color=0, joint='body') => parts.push({points,width,color,joint});
@@ -306,32 +231,6 @@ export function weaponPhoto(w) {
   return `<figure><img src="${photo[0]}" alt="${w.label}"><figcaption>${photo[1]}</figcaption></figure>`;
 }
 
-// UV windows on the public-domain M79 stock and M249 receiver.
-const surfaces = new Map();
-function photoSurface(wood) {
-  if (typeof document === 'undefined') return null;
-  if (!surfaces.has(wood)) {
-    const tex = new THREE.TextureLoader().load(photos[wood?'m79':'m249'][0], undefined, undefined,
-      error => console.error('Weapon surface unavailable', error));
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
-    surfaces.set(wood,tex);
-  }
-  return surfaces.get(wood);
-}
-
-function surfaceUV(geo, wood) {
-  geo.computeBoundingBox();
-  const {min,max} = geo.boundingBox, {position,uv,normal} = geo.attributes;
-  for (let i=0;i<position.count;i++) {
-    const side = Math.abs(normal.getX(i))>.8, top = Math.abs(normal.getY(i))>.8;
-    const u = side ? (position.getZ(i)-min.z)/(max.z-min.z) : (position.getX(i)-min.x)/(max.x-min.x);
-    const v = top ? (position.getZ(i)-min.z)/(max.z-min.z) : (position.getY(i)-min.y)/(max.y-min.y);
-    if (wood) uv.setXY(i,.065+.21*u,.205+.14*v);
-    else uv.setXY(i,.26+.135*u,.477+.121*v+.04*u);
-  }
-}
-
 export function weaponIcon(w) {
   if (!w.length) {
     const marks = {bat:'M24 49L31 42L28 39L64 6Q77 1 78 15L37 45L34 42L27 52Z',
@@ -347,75 +246,85 @@ export function weaponIcon(w) {
   return `<svg viewBox="${left} ${w.stock?-79:-34} ${w.length-left} ${w.stock?290:170}" fill="currentColor"><rect x="0" y="-9" width="${w.length}" height="18"/>${profiles(w).map(p=>`<polygon opacity="${p.color===1?.76:1}" points="${p.points}"/>`).join('')}</svg>`;
 }
 
-export function buildFirearm(w, base) {
-  const group = new THREE.Group(), slide = new THREE.Group(), mag = new THREE.Group(), trigger = new THREE.Group();
-  const flash = base.flash.clone();
-  group.add(slide,mag,trigger,flash);
-  const mats = [0xadb3bd,0x51535a,0xffd594,0xbd915d,0xc0c7d1].map((color,i)=>{
-    const map = i<3 ? photoSurface(i===2) : null;
-    return new THREE.MeshStandardMaterial({color,map,metalness:i===0||i===4?.45:.06,roughness:i===4?.28:.52});
-  });
-  const trim = new THREE.MeshStandardMaterial({color:0x282d31,roughness:.46,metalness:.36});
-  for(const {points,width,color,joint} of profiles(w)) {
-    const shape = new THREE.Shape();
-    for(let i=0;i<points.length;i+=2) shape[i?'lineTo':'moveTo'](points[i]/1000,-points[i+1]/1000);
-    const geo = new THREE.ExtrudeGeometry(shape,{depth:width/1000,bevelThickness:.001,bevelSize:.001,bevelSegments:1});
-    geo.translate(0,0,-width/2000);
-    surfaceUV(geo,color===2);
-    ({body:group,mag,slide})[joint].add(new THREE.Mesh(basis(geo),mats[color]));
-  }
-  const muzzle = w.length/1000, sight = w.finish==='scope' ? .067 : w.id==='m249' ? .09 : w.stock ? (w.id==='famas' ? .09 : w.id==='m4' ? .078 : .055) : .032;
-  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(.01,.01,muzzle,12).rotateX(Math.PI/2),trim);
-  barrel.position.z=-muzzle/2; group.add(barrel); flash.position.z=-muzzle-.01;
-  function block(x,y,z,b,h,d,material=trim,parent=group) {
-    const part = new THREE.Mesh(new THREE.BoxGeometry(b,h,d),material);
-    part.position.set(x,y,-z); parent.add(part);
-  }
-  trigger.position.set(0,-.024,-.059); block(0,-.012,0,.009,.025,.006,trim,trigger);
-  const front=muzzle-.045;
-  if (w.finish==='scope') {
-    for (const z of [.024,.288]) {
-      const lens = new THREE.Mesh(new THREE.CylinderGeometry(.024,.024,.061,24).rotateX(Math.PI/2),trim);
-      lens.position.set(0,sight,-z); group.add(lens);
-    }
-  } else if (['mp5','uzi','ak'].includes(w.id)) {
-    const hood = new THREE.Mesh(new THREE.TorusGeometry(.017,.0025,6,20),trim);
-    hood.position.set(0,sight,-front); group.add(hood);
-  }
-  if (w.finish!=='scope') {
-    block(0,(sight-.012)/2,front,.012,sight-.012,.015);
-    block(0,sight-.006,front,.004,.012,.006,new THREE.MeshBasicMaterial({color:0xffbb54}));
-    block(0,(sight-.009)/2,.025,.03,sight-.009,.012);
-    for(const x of [-.011,.011]) block(x,sight-.003,.025,.008,.014,.012);
-  }
-  return {group,slide,mag,trigger,flash,sight,fixedTube:w.finish==="pump" || w.finish==="launcher",pump:w.finish==="pump",muzzle,well:w.well/1000,stock:w.stock/1000};
-}
-
 export class PistolPresenter {
   // parent: the scene; ground(x, y, z) -> walk height for a dropped magazine (game coordinates); sound(kind).
-  constructor({parent, low = false, ground = null, sound = null} = {}) {
-    this.parent = new THREE.Group(); this.parent.name = 'pistol'; parent.add(this.parent); this.low = low; this.ground = ground; this.sound = sound;
-    this.model = buildPistol({low}); this.parent.add(this.model.group); this.model.group.visible = false;
-    this.base = this.model; this.models = new Map();
+  constructor({parent, ground = null, sound = null, assets = new WeaponAssets(), warm} = {}) {
+    this.parent = new THREE.Group(); this.parent.name = 'pistol'; parent.add(this.parent); this.ground = ground; this.sound = sound;
+    const {flash,puffTex} = effects();
+    this.models = new Map();
+    const requests = [];
+    for (const w of WEAPONS) {
+      if (!WEAPON_MODELS[w.id]) continue;
+      const mount = weaponMount(w, flash.clone());
+      this.models.set(w.id,mount);
+      requests.push(assets.get(mount.config.file).then(async model => {
+        installWeapon(mount,model);
+        if (warm) await warm(mount.group);
+      }).catch(error => {
+        console.warn('Weapon preparation failed for '+w.id,error);
+        if (!mount.ready) installWeapon(mount,null);
+      }));
+    }
+    this.ready = Promise.all(requests);
+    this.model = this.models.get('dart');
+    this.parent.add(this.model.group);
+    this.model.group.visible = false;
     this.state = new PistolState(); this.rig = null; this.p = {pitch: -.8, yaw: 0, roll: 0, reach: .84};
     this.G = {pos: new THREE.Vector3(), rot: new THREE.Quaternion()}; this.dropped = []; this.magIn = true; this.carried = false; this.racked = false;
-    const pm = new THREE.SpriteMaterial({map: this.model.puffTex, transparent: true, depthWrite: false}); this.puff = new THREE.Sprite(pm); this.puff.visible = false; this.parent.add(this.puff); this.puffT = 9;
+    const pm = new THREE.SpriteMaterial({map: puffTex, transparent: true, depthWrite: false}); this.puff = new THREE.Sprite(pm); this.puff.visible = false; this.parent.add(this.puff); this.puffT = 9;
     this.stance = null; this.muzzleWorld = new THREE.Vector3();
   }
   select(w) {
-    if (!w.length && w.id !== 'dart' || this.selected === w.id) return;
+    if (!this.models.has(w.id) || this.selected === w.id) return;
     this.selected = w.id;
-    this.parent.remove(this.model.group);
-    if (w.length && !this.models.has(w.id)) this.models.set(w.id, buildFirearm(w,this.base));
-    this.model = this.models.get(w.id) || this.base;
+    this.model.group.removeFromParent();
+    this.model = this.models.get(w.id);
+    this.model.group.visible = false;
     this.parent.add(this.model.group);
     this.state = new PistolState();
     this.magIn = true; this.racked = false;
   }
+  mountAt(parent) {
+    const group = this.model.group;
+    if (group.parent === parent) return;
+    parent.add(group);
+    group.position.set(0,0,0);
+    group.quaternion.identity();
+    group.scale.setScalar(1);
+  }
   shot() { this.state.shot(); }
   dry() { this.state.dry(); }
   attach(rig) {
-    this.rig = rig; this.arms = null; if (!rig?.skinned || !rig.model) return;
+    this.mountAt(this.parent);
+    this.rig = rig; this.arms = null; this.socket = null;
+    if (rig?.armR?.hand && !rig.model) {
+      const hand = rig.armR.hand;
+      this.socket = hand.getObjectByName('WeaponSocket');
+      if (!this.socket) {
+        this.socket = new THREE.Group();
+        this.socket.name = 'WeaponSocket';
+        this.socket.position.y = -.04;
+        this.socket.rotation.x = -Math.PI/2;
+        hand.add(this.socket);
+      }
+      return;
+    }
+    if (!rig?.model) return;
+    this.socket = rig.model.getObjectByName('WeaponSocket') || rig.model.getObjectByName('RightHand');
+    const wrist = rig.model.getObjectByName('hand_r');
+    if (!this.socket && wrist) {
+      // The existing clip's wrist axes differ from the weapon's local -Z forward.
+      this.socket = new THREE.Group();
+      this.socket.name = 'WeaponSocket';
+      this.socket.quaternion.fromArray(Q_R).normalize().invert();
+      // Imported skeletons can carry centimetre scale on a parent bone.
+      const unit = rig.root.getWorldScale(new THREE.Vector3()).x / wrist.getWorldScale(new THREE.Vector3()).x;
+      this.socket.scale.setScalar(unit);
+      this.socket.position.fromArray(MODEL_FROM_WRIST).add(new THREE.Vector3(0,-.065,0))
+        .applyQuaternion(this.socket.quaternion).multiplyScalar(unit);
+      wrist.add(this.socket);
+    }
+    if (!rig.skinned) return;
     const named = {}; rig.model.traverse(o => { if (o.isBone) named[o.name] = o; });
     const arm = s => ({upper: named['upperarm_' + s], fore: named['lowerarm_' + s], hand: named['hand_' + s]});
     this.arms = {r: arm('r'), l: arm('l')}; this.pelvis = named.pelvis || named.thigh_r?.parent; this.shoulders = [named.upperarm_r, named.upperarm_l];
@@ -437,9 +346,16 @@ export class PistolPresenter {
     this.updateDropped(dt);
     // Drawn once, the pistol stays in its holster while unarmed; another weapon takes its place.
     this.carried = input.equipped || (this.carried && input.unarmed);
-    const show = !!this.arms && input.visible !== false && (input.equipped || st.mode === 'holster' || (this.carried && st.mode === 'stowed'));
-    m.group.visible = show; this.stance = !this.arms || !input.equipped ? null : st.aim > .5 ? 'aim' : 'low';
+    const show = !!this.socket && input.visible !== false && !input.away &&
+      (input.equipped || st.mode === 'holster' || (this.carried && st.mode === 'stowed' && !m.stock));
+    m.group.visible = show; this.stance = !this.socket || !input.equipped ? null : st.aim > .5 ? 'aim' : 'low';
     if (!show) { m.flash.visible = false; return st; }
+    if (!this.arms) {
+      this.mountAt(this.socket);
+      m.flash.visible = st.flash && st.inHand;
+      m.muzzlePoint.getWorldPosition(this.muzzleWorld);
+      return st;
+    }
     rig.root.updateMatrixWorld(true);
     const s = rig.root.getWorldScale(new THREE.Vector3()).x, body = wquat(rig.root), feet = wpos(rig.root);
     const toWorld = (a, k = s) => V(a, k).applyQuaternion(body).add(feet);
@@ -468,14 +384,19 @@ export class PistolPresenter {
     this.blendArm(this.arms.r, G.pos, G.rot.clone().multiply(qR), hintR, st.ik);
     // The gun follows the final right hand (or sits in the holster).
     const F = st.inHand ? {rot: wquat(this.arms.r.hand).multiply(qR.clone().invert()), pos: wpos(this.arms.r.hand)} : holster;
-    m.group.quaternion.copy(F.rot); m.group.position.copy(F.pos).add(V(MODEL_FROM_WRIST, s).applyQuaternion(F.rot)); m.group.updateMatrixWorld(true);
+    this.mountAt(st.inHand ? this.socket : this.parent);
+    if (!st.inHand) {
+      m.group.quaternion.copy(F.rot);
+      m.group.position.copy(F.pos).add(V(MODEL_FROM_WRIST,s).add(new THREE.Vector3(0,-.065*s,0)).applyQuaternion(F.rot));
+    }
+    m.group.updateWorldMatrix(true,true);
     // Support hand: the grip, or the reload path (mag release, belt pouch, magazine well, slide, back to the grip).
-    const grip = m.stock ? m.group.localToWorld(new THREE.Vector3(-.023,-.055,m.pump ? -.32+st.slide*.024 : -Math.min(.25,m.muzzle*.55))) : F.pos.clone().add(V(WRIST_TO_LEFT, s).applyQuaternion(F.rot)), gripRot = F.rot.clone().multiply(qL);
+    const grip = m.stock ? m.group.localToWorld(new THREE.Vector3(-.023,.01,m.pump ? -.32+st.slide*.024 : -Math.min(.25,m.muzzle*.55))) : F.pos.clone().add(V(WRIST_TO_LEFT, s).applyQuaternion(F.rot)), gripRot = F.rot.clone().multiply(qL);
     let target = grip, rot = gripRot, lw = st.support, magHand = false;
     m.slide.position.z = st.slide * .024;
     if (r != null) {
-      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(F.rot), well = m.group.localToWorld(new THREE.Vector3(0, -.15, -(m.well ?? -.012))).addScaledVector(up, -.03);
-      const pouch = toWorld(POUCH), rack = m.group.localToWorld(new THREE.Vector3(-.03, .03, .05));
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(F.rot), well = m.group.localToWorld(new THREE.Vector3(0, -.085, -(m.well ?? -.012))).addScaledVector(up, -.03);
+      const pouch = toWorld(POUCH), rack = m.group.localToWorld(new THREE.Vector3(-.03, .095, .05));
       const path = [[0, grip], [.1, grip], [.38, pouch], [.6, well.clone().addScaledVector(up, -.05)], [.7, well], [.8, rack], [.88, rack.clone().add(new THREE.Vector3(0, 0, .05).applyQuaternion(F.rot))], [1, grip]];
       let j = 1; while (j < path.length - 1 && r > path[j][0]) j++;
       const [t0, a] = path[j - 1], [t1, b] = path[j]; target = a.clone().lerp(b, smooth((r - t0) / Math.max(1e-3, t1 - t0)));
@@ -490,7 +411,7 @@ export class PistolPresenter {
     m.mag.visible = this.magIn || magHand;
     if (magHand) { // carry the fresh magazine in the left hand, parallel to the gun
       const hp = wpos(this.arms.l.hand), local = m.group.worldToLocal(hp.addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(F.rot), .06));
-      m.mag.position.copy(local); } else if (m.sight) m.mag.position.set(0,0,0); else m.mag.position.set(0, -.03, -.022);
+      m.mag.position.copy(local); } else m.mag.position.set(0,0,0);
     // Fingers: wrapped grip on the right (index squeezes on the shot), support grip on the left.
     const wr = st.inHand ? 1 : st.ik, squeeze = Math.max(0, 1 - this.state.shotAge / .09);
     for (const f of this.fingers.r) { f.b.quaternion.slerp(f.q, wr); if (f.squeeze && squeeze > 0) f.b.quaternion.slerp(f.squeeze, .35 * squeeze); }
@@ -499,7 +420,7 @@ export class PistolPresenter {
     m.trigger.rotation.x = .25 * squeeze;
     // Flash and puff at the muzzle.
     m.flash.visible = st.flash && st.inHand;
-    this.muzzleWorld.copy(m.group.localToWorld(new THREE.Vector3(0, 0, -(m.muzzle || .19))));
+    m.muzzlePoint.getWorldPosition(this.muzzleWorld);
     if (m.flash.visible) { m.flash.rotation.z = Math.random() * 6; m.flash.scale.setScalar(.8 + Math.random() * .5); if (this.state.shotAge < 1e-6 || this.puffT > .05) { this.puffT = 0; this.puff.position.copy(this.muzzleWorld); } }
     this.puffT += dt; this.puff.visible = this.puffT < .45; if (this.puff.visible) { const a = this.puffT / .45; this.puff.scale.setScalar(.05 + a * .35); this.puff.material.opacity = .5 * (1 - a); this.puff.position.y += dt * .15; }
     return st;

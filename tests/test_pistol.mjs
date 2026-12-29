@@ -1,7 +1,11 @@
 // Foam Dart Pistol presentation timing (pistol3d.js PistolState) and the trigger rules against the real Arsenal.
 import assert from 'node:assert/strict';
-import {PistolState, buildFirearm, buildPistol, weaponIcon, pullTrigger, recoil, slideTravel, TIMING} from '../pistol3d.js';
+import {PistolState, PistolPresenter, weaponIcon, pullTrigger, recoil, slideTravel, TIMING} from '../pistol3d.js';
 import {Arsenal, WEAPONS} from '../gameplay.js';
+
+import * as THREE from '../vendor/three.module.min.js';
+import {WeaponAssets, weaponMount, installWeapon} from '../weapon_models.js';
+import {WEAPON_MODELS} from '../weapon_config.js';
 
 const run = (st, secs, input, dt = 1 / 60) => { let out, ev = []; for (let t = 0; t < secs - 1e-9; t += dt) { out = st.step(dt, input); ev.push(...out.events); } return {out, ev}; };
 const base = {equipped: true, away: false, busy: false, aim: false, reload: null};
@@ -38,15 +42,77 @@ a.update(2); assert.equal(a.ammo.dart, 12);
 a.ammo.dart = 0; a.reloading = 0; a.cool = 0; // e.g. weapon swapped mid-reload
 assert.equal(pullTrigger(a).result, 'dry'); assert.ok(a.reloading > 0, 'the click starts a reload, as before');
 const b = new Arsenal(); b.equip('dart'); assert.equal(pullTrigger(b).result, 'blocked', 'cooldown after equipping');
-console.log('pistol ok');
 
-const baseModel = buildPistol({low:true});
-for (const weapon of WEAPONS.filter(w => w.length)) {
-  const model = buildFirearm(weapon, baseModel);
-  assert.equal(model.flash.position.z, -weapon.length/1000-.01);
-  assert.ok(model.mag.children.length && model.slide.children.length);
-  model.group.traverse(o => {
-    if (o.isMesh) assert.ok(o.geometry.attributes.position.array.every(Number.isFinite), weapon.id);
-  });
+for (const weapon of WEAPONS.filter(w=>w.length)) {
+  assert.ok(WEAPON_MODELS[weapon.id]);
   assert.match(weaponIcon(weapon), /polygon/);
 }
+const loads = [];
+let complete;
+const waiting = new Promise(resolve => { complete = resolve; });
+const assets = new WeaponAssets(async () => new Set(['pistol.glb','pistol.fbx','rifle.fbx']), async file => {
+  loads.push(file);
+  if (file==='pistol.glb') await waiting;
+  const mesh = new THREE.Mesh();
+  mesh.name = file;
+  return mesh;
+});
+const scene = new THREE.Scene();
+const presenter = new PistolPresenter({parent:scene,assets});
+const rig = {model:new THREE.Group()};
+const hand = new THREE.Group();
+hand.name = 'RightHand';
+rig.model.add(hand);
+const equip = id => {
+  presenter.select({id});
+  presenter.update(.01,{...base,rig});
+  presenter.update(.7,{...base,rig});
+  return presenter.model;
+};
+const pistol = equip('g17');
+assert.equal(pistol.ready,false);
+assert.equal(pistol.group.getObjectByName('MissingWeapon'),undefined);
+const rifle = equip('m4');
+complete();
+await presenter.ready;
+assert.equal(presenter.model,rifle);
+assert.equal(rifle.group.parent,hand);
+assert.equal(pistol.group.parent,null);
+assert.ok(rifle.group.getObjectByName('rifle.fbx'));
+assert.ok(equip('m590').group.getObjectByName('MissingWeapon'));
+assert.equal(equip('g17'),pistol);
+assert.ok(pistol.group.getObjectByName('pistol.glb'));
+assert.equal(pistol.flash.parent,pistol.muzzlePoint);
+assert.deepEqual(loads.sort(),['pistol.glb','rifle.fbx']);
+assert.equal(assets.get('pistol'),assets.get('pistol'));
+const socket = new THREE.Group();
+socket.name='WeaponSocket';
+hand.add(socket);
+presenter.attach(rig);
+assert.equal(equip('m4').group.parent,socket);
+
+const config = {...WEAPON_MODELS.ak,positionOffset:[.02,.03,.04],rotationOffset:[90,0,0],scale:2};
+const startup = {armR:{hand:new THREE.Group()}};
+presenter.update(.1,{...base,rig:startup});
+assert.equal(presenter.model.group.parent.parent,startup.armR.hand);
+const upgraded = {model:new THREE.Group(),root:new THREE.Group(),skinned:true};
+const wrist = new THREE.Bone();
+wrist.name='hand_r';
+upgraded.root.add(upgraded.model);
+upgraded.model.scale.setScalar(.01);
+upgraded.model.add(wrist);
+presenter.update(.1,{...base,rig:upgraded});
+assert.equal(presenter.model.group.parent.parent,wrist);
+assert.ok(Math.abs(presenter.model.group.getWorldScale(new THREE.Vector3()).x-1)<.001);
+
+const adjusted = weaponMount(WEAPONS.find(w=>w.id==='ak'),new THREE.Group(),config);
+const asset = new THREE.Group(), magazine=new THREE.Mesh();
+magazine.name='Magazine';
+asset.add(magazine);
+installWeapon(adjusted,asset);
+assert.equal(magazine.parent,adjusted.mag);
+assert.equal(asset.parent.rotation.x,Math.PI/2);
+assert.equal(asset.parent.scale.x,2);
+assert.deepEqual(adjusted.aim.toArray(),adjusted.aimPoint.getWorldPosition(new THREE.Vector3()).toArray());
+assert.equal(adjusted.muzzlePoint.getWorldPosition(new THREE.Vector3()).z,.04-.605);
+console.log('Weapon timing, socket selection, markers, cache, late loads and fallback passed');

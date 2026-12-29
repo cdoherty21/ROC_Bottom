@@ -1,6 +1,6 @@
 # Weapon references and photo credits
 
-Unmodified Wikimedia Commons thumbnails. Each image retains its original license. PD indicates public domain in the US. The M79 and M249 photos also supply surface samples for the procedural models. The Vector is a rendering.
+Unmodified Wikimedia Commons thumbnails. Each image retains its original license. PD indicates public domain in the US. The wheel uses these images independently of [imported weapon models](../models/weapons/README.md). The Vector is a rendering.
 
 - [Uzi](https://commons.wikimedia.org/wiki/File:Uzi_of_the_israeli_armed_forces.jpg) by Uziel Galishto, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) (`vendor/weapon-uzi.jpg`)
 - [Heckler %26 Koch MP5](https://commons.wikimedia.org/wiki/File:Heckler_%26_Koch_MP5-1.jpg) by Samuli Silvennoinen & Hic et nunc, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) (`vendor/weapon-mp5.jpg`)
