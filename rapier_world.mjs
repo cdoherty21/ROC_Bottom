@@ -3,7 +3,7 @@
 import {CHARACTER,hullRing} from './collision_core.mjs';
 import {CLASSES} from './vehicle_physics.js';
 import {initializeFuel,consumeFuel} from './vehicle_fuel.mjs';
-const DT=1/60, clamp=(x,a,b)=>Math.min(b,Math.max(a,x)), finite=Number.isFinite;
+const DT=1/60, SKIN=CHARACTER.skin+.002, clamp=(x,a,b)=>Math.min(b,Math.max(a,x)), finite=Number.isFinite;
 const WORLD=1, VEHICLE=2, CHARACTER_GROUP=4, GROUND=8, PROP=16;
 const interact=(member,mask)=>(member<<16)|mask;
 const worldGroup=interact(WORLD,VEHICLE|CHARACTER_GROUP|PROP);
@@ -31,9 +31,9 @@ export class RapierWorld{
  constructor(R,triangulate){
   this.R=R;this.triangulate=triangulate;this.world=new R.World(vec(0,-9.81,0));this.world.timestep=DT;
   this.static=new Map();this.mobile=new Map();this.ground=new Map();this.props=new Map();this.propMemory=new Map();this.stepCount=0;this.car=null;
-  this.controller=this.world.createCharacterController(CHARACTER.skin);
+  this.controller=this.world.createCharacterController(SKIN);
   this.controller.setUp(vec(0,1,0));this.controller.setSlideEnabled(true);this.controller.setApplyImpulsesToDynamicBodies(true);this.controller.setCharacterMass(75);
-  this.controller.enableAutostep(CHARACTER.stepHeight+CHARACTER.skin,CHARACTER.stepWidth,false);
+  this.controller.enableAutostep(CHARACTER.stepHeight+SKIN,CHARACTER.stepWidth,false);
   this.controller.setMaxSlopeClimbAngle(CHARACTER.maxSlope);this.controller.setMinSlopeSlideAngle(CHARACTER.maxSlope);
   this.controller.enableSnapToGround(.35);
   this.characterBody=this.world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased());
@@ -148,7 +148,7 @@ export class RapierWorld{
  }
  syncCharacter(m,active=true){
    this.character.setEnabled(active);
-   this.characterBody.setTranslation(toPhysics(m.x,m.y,m.z+CHARACTER.height/2+CHARACTER.skin),false);
+   this.characterBody.setTranslation(toPhysics(m.x,m.y,m.z+CHARACTER.height/2+SKIN),false);
    this.characterBody.setNextKinematicTranslation(this.characterBody.translation());
    this.world.propagateModifiedBodyPositionsToColliders();
  }

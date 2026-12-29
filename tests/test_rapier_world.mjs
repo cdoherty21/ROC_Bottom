@@ -19,9 +19,10 @@ assert.ok(m.y>2,'glancing wall slides instead of freezing: '+m.y);
 p.syncStatics([],0,0);p.syncMobile([car]);m=createMover(0,4,0,0);p.syncCharacter(m);p.step();
 for(let i=0;i<120;i++){Object.assign(m,p.moveCharacter(m,.06,0,0,true));p.step();}
 assert.ok(m.x>2.8&&m.x<3.45,'parked vehicle stopped capsule: '+m.x);
-assert.equal(capsuleHitsPrism(m.x,m.y,m.z,car,{skin:.015}),false,'no penetration');
+assert.equal(capsuleHitsPrism(m.x,m.y,m.z,car),false,'exact analytic 2cm skin remains clear');
 const moving={...car,physicsKey:'traffic:12',physicsPose:{x:6,y:4,heading:0,dims:{len:4.5,width:1.85,height:1.53}}};
 p.syncMobile([moving]);p.step();assert.equal(p.mobile.get('traffic:12').body.isKinematic(),true,'near traffic is actual Rapier kinematic body');
+m=createMover(0,4,0,0);p.syncCharacter(m);p.step();for(let i=0;i<120;i++){Object.assign(m,p.moveCharacter(m,.06,0,0,true));p.step();assert.equal(capsuleHitsPrism(m.x,m.y,m.z,car),false,'actual kinematic convex car preserves exact analytic skin');}
 p.syncMobile([{...moving,physicsPose:{...moving.physicsPose,x:7}}]);p.step();assert.ok(Math.abs(p.mobile.get('traffic:12').body.translation().x-7)<.01,'route advances kinematic body');
 p.syncMobile([]);p.step();const q=p.moveCharacter(m,.5,0,0,true);assert.ok(q.dx>.45,'unloaded car collider removed');
 const ceiling=rect(-1,-1,2,2,2.02,2.14);p.syncStatics([ceiling],0,0);m=createMover(0,0,0,0);p.syncCharacter(m);p.step();
@@ -29,8 +30,8 @@ const jumped=p.moveCharacter(m,0,0,2,false);assert.ok(jumped.z<.23&&jumped.z>.10
 p.syncStatics([],0,0);p.syncCharacter(m,false);p.step();
 for(const h of [.35,.42]){
  const curb=rect(1,-2,3,4,0,h);p.syncStatics([curb],0,0);m=createMover(0,0,0,0);p.syncCharacter(m);p.step();
- for(let i=0;i<130;i++){Object.assign(m,p.moveCharacter(m,.05,0,-.02,true));p.step();}
- if(h===.35)assert.ok(m.x>2&&m.z>.30,'35cm curb climbs with skin allowance '+m.x+'/'+m.z);
+ let crossed=false,maxZ=0;for(let i=0;i<130;i++){Object.assign(m,p.moveCharacter(m,.05,0,-.02,true));p.step();maxZ=Math.max(maxZ,m.z);if(m.x>2&&m.z>.30)crossed=true;}
+ if(h===.35)assert.ok(crossed&&maxZ>.34,'35cm curb climbs and traverses platform with skin allowance '+m.x+'/'+maxZ);
  else assert.ok(m.x<.7,'42cm curb blocks '+m.x);
 }
 p.syncStatics([],0,0);p.syncCharacter(m,false);p.step();
