@@ -52,12 +52,29 @@ def collect(token, bbox, step=.003, max_pages=120, signals_only=False):
                 time.sleep(.2)
     return {"source":"Mapillary map features","attribution":"https://www.mapillary.com/","derived_metadata_license":"ODbL 1.0","bbox":bbox,"pages":pages,"items":sorted(rows.values(),key=lambda r:r["id"])}
 def main():
-    ap=argparse.ArgumentParser();ap.add_argument("out",type=Path);ap.add_argument("--signals-only",action="store_true");args=ap.parse_args()
+    ap=argparse.ArgumentParser();ap.add_argument("out",type=Path);ap.add_argument("--signals-only",action="store_true");ap.add_argument("--wire-sites",action="store_true");args=ap.parse_args()
     token=os.environ.get("MAPILLARY_ACCESS_TOKEN","").strip()
     if not token:raise SystemExit("Mapillary repository secret is unavailable")
     # Bounded downtown-first survey; do not imply full city coverage.
-    data=collect(token,[-77.621,43.146,-77.590,43.166],signals_only=args.signals_only)
-    if not data["items"]:raise SystemExit("No supported mapped fixtures returned")
+    if args.wire_sites:
+        # Small, public street-scene reference areas around the five
+        # already-supported span-wire junctions in the current game map.
+        # This is a visual evidence survey only, never real traffic controls.
+        sites=json.loads((Path(__file__).resolve().parents[2]/"county_signals.mjs").read_text().split("export const COUNTY_SIGNALS = ",1)[1].rstrip().rstrip(";"))
+        names={"CHILI @ MAIN/WEST/YORK","CLINTON @ ELMWOOD","MAIN @ BROWN/GENESEE","EAST @ HIGHLAND DRIVE EXT","TURK HILL @ WHITNEY/WATSON"}
+        t=Transformer.from_crs(4326,32618,always_xy=True);inv=Transformer.from_crs(32618,4326,always_xy=True);ox,oy=t.transform(-77.596,43.153)
+        rows={};pages=0;boxes=[]
+        for site in sites:
+            if site["name"] not in names:continue
+            lon,lat=inv.transform(site["x"]+ox,site["y"]+oy)
+            box=[lon-.001,lat-.0008,lon+.001,lat+.0008]
+            result=collect(token,box,max_pages=20,signals_only=True)
+            pages+=result["pages"];boxes.append(box)
+            rows.update({row["id"]:row for row in result["items"]})
+        data={"source":"Mapillary map features","attribution":"https://www.mapillary.com/","derived_metadata_license":"ODbL 1.0","bboxes":boxes,"pages":pages,"items":sorted(rows.values(),key=lambda r:r["id"])}
+    else:
+        data=collect(token,[-77.621,43.146,-77.590,43.166],signals_only=args.signals_only)
+    if not data["items"] and not (args.signals_only or args.wire_sites):raise SystemExit("No supported mapped fixtures returned")
     args.out.write_text(json.dumps(data,separators=(",",":")))
     print(f"Retrieved {len(data['items'])} positions in {data['pages']} requests.")
 if __name__=="__main__":main()

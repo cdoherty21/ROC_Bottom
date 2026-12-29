@@ -61,3 +61,22 @@ for(const h of centreNode.signalPlan.heads){
 }
 assert.equal(verifiedVehicleSite({...centreNode.signalPlan,site:{name:'CROSSING (PED)'}}),false);
 console.log('Signal lane intersections, surveyed mount preservation, lens diameter and game traffic agreement passed');
+
+import {MAPILLARY_SIGNAL_HEADS} from '../mapillary_signal_heads.mjs';
+import {fitObservedHeads} from '../street_asset_core.mjs';
+assert.equal(MAPILLARY_SIGNAL_HEADS.length,139);
+assert.equal(new Set(MAPILLARY_SIGNAL_HEADS.map(p=>p.id)).size,139);
+const pair=[{x:-10,y:0,id:'p',type:'wire'},{x:10,y:0,id:'q',type:'wire'}];
+const evidencePlan=()=>({site:{id:'synthetic',x:0,y:0},poles:pair,wire:pair,heads:[{kind:'wire',x:-3,y:0,t:.35},{kind:'wire',x:3,y:0,t:.65}]});
+let exact=evidencePlan();fitObservedHeads(exact,[{id:'observed',x:-2.4,y:.15}]);
+assert.equal(exact.heads[0].evidenceId,'observed');
+assert(Math.abs(exact.heads[0].x+2.4)<1e-9);
+assert.equal(exact.heads[0].y,0);
+assert(Math.abs(exact.heads[0].t-.38)<1e-9);
+assert.deepEqual(exact.wire,pair);
+let rejected=evidencePlan();fitObservedHeads(rejected,[{id:'ambiguous',x:0,y:0},{id:'wrong-support',x:3,y:1}]);
+assert(rejected.heads.every(h=>!h.evidenceId));
+assert.equal(rejected.heads[1].x,3);
+let contested=evidencePlan();fitObservedHeads(contested,[{id:'one',x:-2.9,y:0},{id:'two',x:-3.15,y:0}]);
+assert(contested.heads.every(h=>!h.evidenceId));
+console.log('Mapillary signal observation gates, support projection and ambiguity tests passed');

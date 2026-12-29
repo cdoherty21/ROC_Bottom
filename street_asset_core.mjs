@@ -1,6 +1,7 @@
 // Pure visual placement: no changes to traffic routing, signal phases or building generation.
 import {COUNTY_SIGNALS} from './county_signals.mjs';
 import {MAPILLARY_STREET_POINTS} from './mapillary_street_points.mjs';
+import {MAPILLARY_SIGNAL_HEADS} from './mapillary_signal_heads.mjs';
 const hypot=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const cells=new Map(), key=(x,y)=>Math.floor(x/64)+':'+Math.floor(y/64);
 for(const s of COUNTY_SIGNALS){const k=key(s.x,s.y);if(!cells.has(k))cells.set(k,[]);cells.get(k).push(s);}
@@ -108,7 +109,52 @@ export function polePlan(site,n){
    if(extra){h.repeatPoint=extra;h.repeat=true;}
   }
  }
- return plans.length?{site,poles:poles.filter(p=>used.has(p.id)),wire:wireHeads.length?wire:[],heads:plans}:null;
+ return plans.length?fitObservedHeads({site,poles:poles.filter(p=>used.has(p.id)),wire:wireHeads.length?wire:[],heads:plans}):null;
+}
+// Triangulated observations support the horizontal head location only if a
+// unique predicted head is close AND the point agrees with the actual support
+// line. Don't transfer ambiguous or far-away observations across intersections.
+const headEvidenceCells=new Map();
+for(const pt of MAPILLARY_SIGNAL_HEADS){
+ const q=key(pt.x,pt.y);if(!headEvidenceCells.has(q))headEvidenceCells.set(q,[]);headEvidenceCells.get(q).push(pt);
+}
+function evidenceNear(site){
+ const out=[];
+ for(let i=Math.floor((site.x-35)/64);i<=Math.floor((site.x+35)/64);i++)
+  for(let j=Math.floor((site.y-35)/64);j<=Math.floor((site.y+35)/64);j++)
+   for(const p of headEvidenceCells.get(i+':'+j)||[]){
+    const sites=candidates(p.x,p.y).map(s=>[hypot(s,p),s]).filter(([d])=>d<=35).sort((a,b)=>a[0]-b[0]);
+    if(sites[0]?.[1].id===site.id&&(!sites[1]||sites[1][0]-sites[0][0]>=5))out.push(p);
+   }
+ return out;
+}
+export function fitObservedHeads(plan,observations=evidenceNear(plan.site)){
+ const slots=plan.heads.flatMap(h=>[{h,point:h},...(h.repeatPoint?[{h,point:h.repeatPoint}]:[])]);
+ const proposals=[];
+ for(const pt of observations){
+  if(!Number.isFinite(pt.x)||!Number.isFinite(pt.y))continue;
+  const choices=slots.map(slot=>({slot,d:hypot(slot.point,pt)})).sort((a,b)=>a.d-b.d);
+  if(!choices.length||choices[0].d>1.8||choices[1]&&choices[1].d-choices[0].d<.7)continue;
+  const {slot,d}=choices[0],h=slot.h,[p,q]=h.kind==='wire'?plan.wire:[h.pole,h.armEnd];
+  if(!p||!q)continue;
+  const vx=q.x-p.x,vy=q.y-p.y,L2=vx*vx+vy*vy;
+  if(L2<1)continue;
+  const t=((pt.x-p.x)*vx+(pt.y-p.y)*vy)/L2;
+  if(t<.08||t>(h.kind==='wire'?.92:1))continue;
+  const pos={x:p.x+t*vx,y:p.y+t*vy};
+  if(hypot(pos,pt)>.55)continue;
+  if(slots.some(s=>s!==slot&&hypot(s.point,pos)<.65))continue;
+  proposals.push({slot,pt,pos,t,d});
+ }
+ const seen=new Set();
+ for(const v of proposals.sort((a,b)=>a.d-b.d)){
+  if(seen.has(v.slot)||proposals.some(q=>q!==v&&q.slot===v.slot&&Math.abs(q.d-v.d)<.5))continue;
+  if(slots.some(s=>s!==v.slot&&hypot(s.point,v.pos)<.65))continue;
+  Object.assign(v.slot.point,v.pos,{placement:'mapillary-supported',evidenceId:v.pt.id});
+  if(v.slot.h.kind==='wire')v.slot.point.t=v.t;
+  seen.add(v.slot);
+ }
+ return plan;
 }
 // A road-class heuristic used to label some real signalized intersections as
 // STOP junctions. Only promote a complete, unambiguous multi-axis municipal

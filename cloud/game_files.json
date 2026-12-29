@@ -63,6 +63,7 @@
   "/vendor/rapier.mjs": "vendor/rapier.mjs",
   "/vendor/rapier.LICENSE.txt": "vendor/rapier.LICENSE.txt",
   "/mapillary_street_points.mjs": "mapillary_street_points.mjs",
+  "/mapillary_signal_heads.mjs": "mapillary_signal_heads.mjs",
   "/open_world.js": "open_world.js",
   "/optics.mjs": "optics.mjs",
   "/pavement3d.js": "pavement3d.js",
