@@ -49,7 +49,8 @@ import {tickProps, loadProps, hasProp, placeProps as placeScanned} from '/props3
 import {addSurveyObjects,tickSurveyObjects,surveyDetailStats} from '/survey_objects3d.js';
 import {streetFixtureStyle,fixtureLampHeads} from '/street_fixture_style.mjs';
 import {treeTrunkRadius} from '/vegetation_core.mjs';
-import {mergedPoints} from '/street_asset_core.mjs';
+import {mergedPoints, observedAt, candidates as signalCandidates} from '/street_asset_core.mjs';
+import {regionalPoleCandidates, ordinaryRoadType} from '/regional_poles.mjs';
 import {registerTurf,tickGrass,setGrassScan,groundGrass} from '/foliage3d.js';
 import {turfNeedsConform} from '/vegetation_core.mjs';
 import {plantTrees, leafLitter, litterTexture, leafTexture, tickTrees, settleHeights, treePits} from '/tree3d.js';
@@ -1376,10 +1377,31 @@ function buildChunk(id, features, d, streets) {
       const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2)), px = ax + dx * t - x, py = ay + dy * t - y, d2 = px * px + py * py;
       if (d2 < best && d2 > 1e-6) { best = d2; nx = px; ny = py; nearest=f; }
     }
-    return nx || ny ? {angle:Math.atan2(nx,-ny),distance:Math.sqrt(best),name:nearest?.tags?.name||nearest?.name,highway:nearest?.tags?.highway} : null;
+    return nx || ny ? {angle:Math.atan2(nx,-ny),distance:Math.sqrt(best),name:nearest?.tags?.name||nearest?.name,highway:nearest?.tags?.highway,ordinaryPublic:!['private','no'].includes(nearest?.tags?.access)&&!['private','no'].includes(nearest?.tags?.vehicle)&&Number(nearest?.tags?.layer||0)===0} : null;
   };
   const streetInfo = faceStreet;
   const streetAngle=(x,y)=>streetInfo(x,y)?.angle??null;
+  // Public OSM point coordinates supplement sparse photographed pole locations.
+  // Revalidate against this exact loaded tile, because the map can change after
+  // the read-only regional source review. Never shift a disputed source point.
+  let regionPoleBlock;
+  const nearBlocks=(x,y)=>(regionPoleBlock??=features.filter(f=>['water','building'].includes(f.kind)).flatMap(f=>{
+    const polys=f.geometry?.type==='MultiPolygon'?f.geometry.coordinates:[rings(f)];
+    return polys.filter(rs=>rs.length&&rs[0].length>=3).map(rs=>({rs,box:bbox(rs[0])}));
+  })).some(c=>x>=c.box[0]&&x<=c.box[2]&&y>=c.box[1]&&y<=c.box[3]&&insideSurface(x,y,c.rs));
+  const regional=regionalPoleCandidates([x0,y0,x1,y1],furniture,{low:LOW,accept:p=>{
+    const road=streetInfo(p.x,p.y);
+    if(!road||!road.ordinaryPublic||!ordinaryRoadType(road.highway)||road.distance>14||!borders.some(s=>s.kind==='road'))return false;
+    if(observedAt(p.x,p.y,3,'power_pole').length||signalCandidates(p.x,p.y).some(site=>site.poles.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<1)))return false;
+    for(const [dx,dy] of [[0,0],[.22,0],[-.22,0],[0,.22],[0,-.22]]){
+      const x=p.x+dx,y=p.y+dy;
+      if(nearBlocks(x,y)||Water.waterAt(x,y)||
+         borders.some(s=>['road','parking'].includes(s.kind)&&insideSurface(x-x0,y-y0,s.rings)))return false;
+    }
+    if((d.data?.trees||[]).some(([x,y])=>Math.hypot(x-p.x,y-p.y)<.42))return false;
+    return true;
+  }});
+  furniture.push(...regional);
   const FACE_WALK = new Set(['bench', 'bin', 'bike_rack']);
   const turn = (role, f) => f.dir != null ? -f.dir * Math.PI / 180 : (() => { const a = streetAngle(f.x, f.y); return a == null ? hash2(f.x, f.y) * 6.283 : a + (FACE_WALK.has(role) ? Math.PI : 0); })();
   // Estimates are subordinate to observed props, lamp locations and tree crowns.
@@ -1584,7 +1606,7 @@ function buildChunk(id, features, d, streets) {
     if (f.kind !== 'building') continue;
     const fullRings = rings(f); if (!fullRings.length) continue;
     const m = heights[f.id], mass = massingFor(f), fix = SHARED?.heightFor(lookKey(f));
-    f._downtown = !!d.data;
+    f._downtown = !!d.data && !d.data.coarseTerrain;
     // LiDAR massing: nested tiers (tower over store over podium) replace the single measured height.
     const base = mass ? mass.base : m ? m[1] : groundAt(fullRings[0][0][0], fullRings[0][0][1]);
     const height = fix ?? (mass ? mass.tiers.at(-1).top - mass.base : m?.[0] ?? f.survey_height_m ?? streetHeight(lookKey(f), f.height_m ?? 6, f.tags));
@@ -2143,7 +2165,7 @@ function buildChunk(id, features, d, streets) {
   coatScene(group,LOW,true);
   const collisionCells=spatialCells(colliders,b=>b.box,16,.4);
   const surfaceCells=streets?spatialCells(streets.filter(s=>['sidewalk','road','parking'].includes(s.kind)),s=>bbox(s.rings[0])):null;
-  return {group, colliders, collisionCells, surfaceCells, disposables, detail: !!d.data, photo: !!d.texture, exported: exportedIds.size, scans:d.game?.scans?.length||0, reviewed:(d.reviewed||[]).filter(Boolean).length, handMatched};
+  return {group, colliders, collisionCells, surfaceCells, disposables, detail: !!d.data && !d.data.coarseTerrain, coarseTerrain: !!d.data?.coarseTerrain, photo: !!d.texture, exported: exportedIds.size, scans:d.game?.scans?.length||0, reviewed:(d.reviewed||[]).filter(Boolean).length, handMatched};
 }
 
 function fillPolygon(builder, rs, h, uvOf, color) {
@@ -2961,7 +2983,7 @@ function loop(now) {
     }
     if (frameCost) { perfAt = now; recordPerf(measuredFps, frameCost); }
     $('where').textContent = regionMap ? `${nearestRoad()} · ${regionMap.describe(me.x, me.y)}` : nearestRoad();
-    $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · quality ${LOW ? 'Low' : 'Auto'}${SHARED ? ` · found ${SHARED.found.size}/${SHARED.discoverable} Rochester oddities` : ''} · ${built.length} chunks · ${built.filter(c => c.detail).length} with LiDAR · Blender assets ${built.reduce((n,c)=>n+(c.exported||0),0)} · scanned ${built.reduce((n,c)=>n+(c.scans||0),0)} · reviewed facades ${built.reduce((n,c)=>n+(c.reviewed||0),0)} · hand-matched ${built.reduce((n,c)=>n+(c.handMatched||0),0)} · photo looks ${photoLooks} (video, approximate) · Sibley photo materials ${sibleyMaterials.size}/4 (approximate) · street relief measured (LiDAR 2017) ${STREET_RELIEF.chunks.size} chunks · generic materials (unverified) ${genericMaterials}/6${environmentReady?' · HDR lighting':''} · water & bridges: LiDAR/OSM estimate · ${me.swimming ? 'swimming' : me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
+    $('stats').textContent = `${Math.round(fpsFrames / Math.max(fpsTime, 0.001))} fps · quality ${LOW ? 'Low' : 'Auto'}${SHARED ? ` · found ${SHARED.found.size}/${SHARED.discoverable} Rochester oddities` : ''} · ${built.length} chunks · ${built.filter(c => c.detail).length} fine LiDAR · ${built.filter(c => c.coarseTerrain).length} coarse terrain · Blender assets ${built.reduce((n,c)=>n+(c.exported||0),0)} · scanned ${built.reduce((n,c)=>n+(c.scans||0),0)} · reviewed facades ${built.reduce((n,c)=>n+(c.reviewed||0),0)} · hand-matched ${built.reduce((n,c)=>n+(c.handMatched||0),0)} · photo looks ${photoLooks} (video, approximate) · Sibley photo materials ${sibleyMaterials.size}/4 (approximate) · street relief measured (LiDAR 2017) ${STREET_RELIEF.chunks.size} chunks · generic materials (unverified) ${genericMaterials}/6${environmentReady?' · HDR lighting':''} · water & bridges: LiDAR/OSM estimate · ${me.swimming ? 'swimming' : me.speed > 3 ? 'running' : me.speed > 0.2 ? 'walking' : 'standing'}`;
     fpsFrames = 0; fpsTime = 0;
   }
   mapTime += dt; if (mapTime > 0.25) { mapTime = 0; drawMinimap(); }
@@ -2995,7 +3017,7 @@ async function start() {
   if (!REVIEW && !sibleyTour && !driveDemo && !storyPreview && !qs.get('fresh')) SAVE = readSave(localStorage.getItem(SAVE_KEY), {x: spawnPoint[0], y: spawnPoint[1]});
   if (detail?.stats?.ground_median != null) fallbackGround = detail.stats.ground_median - detail.elev_ref;
   $('sources').textContent = detail
-    ? `Geometry © OpenStreetMap contributors (ODbL) · Heights & terrain: USGS 3DEP LiDAR ${detail.lidar.year} (public domain) · Aerial photos: ${detail.ortho.credit} (local reference copy) ${reliefInfo?.ready ? ` · Street relief and puddles: ${reliefInfo.source} (measured; repaving since 2017 not included)` : ''}${defectsInfo?.ready ? ` · Cracks: found in ${defectsInfo.source}` : ''} · Facades and street markings are estimates · Powered by Poly Haven (CC0 materials)`
+    ? `Geometry © OpenStreetMap contributors (ODbL) · Heights & terrain: USGS 3DEP LiDAR ${detail.lidar.year} (public domain) · Aerial photos: ${detail.ortho.credit} (local reference copy) ${reliefInfo?.ready ? ` · Street relief and puddles: ${reliefInfo.source} (measured; repaving since 2017 not included)` : ''}${defectsInfo?.ready ? ` · Cracks: found in ${defectsInfo.source}` : ''}${detail.coarse_region?' · Regional footprints: Microsoft Open Building Footprints (CDLA-Permissive-2.0) and OSM/NYS (ODbL); outer 16m elevation samples: USGS 3DEP, building heights inferred where not measured':''} · Facades and street markings are estimates · Powered by Poly Haven (CC0 materials)`
     : 'Geometry © OpenStreetMap contributors (ODbL) · City-centre measured terrain and heights not available · Facades are placeholders';
   if (!window.ROC?.web && !REVIEW && !detail) offerDetail();
   else if (!window.ROC?.web && !REVIEW && !LOW && !reliefInfo?.ready && qs.get('start') !== '0' && !localStorage.getItem('roc.skipRelief')) offerRelief();

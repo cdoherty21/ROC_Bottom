@@ -226,6 +226,31 @@ const batchShapes=source=>new Map(Object.entries(source).map(([kind, parts]) => 
 }));
 
 const shapes=batchShapes(plans),closeShapes=batchShapes(details);
+// Ordinary public pole points have no known hardware style. Reuse the same
+// wood and modest fitting silhouette, but batch the entire loaded region in
+// only two material passes instead of per-chunk high-detail part groups.
+const regionalPoleShapes=batchShapes({pole:[
+ cyl(.10,.18,9.8,10,0,4.9,0,poleWood),
+ box(1.65,.13,.16,0,9.18,0,poleWood),
+ cyl(.18,.182,.23,10,0,.115,0,dark),
+ box(.26,.13,.14,0,7.25,0,dark),
+ ...[-.55,.55].map(x=>cyl(.045,.045,.12,6,x,9.31,0,dark)),
+]}).get('pole');
+export function regionalPoleMeshes(records){
+ if(!records.length)return [];
+ const transform=new THREE.Object3D();
+ return regionalPoleShapes.map(([geo,material])=>{
+   const mesh=new THREE.InstancedMesh(geo,material,records.length);
+   records.forEach((f,i)=>{
+     const profile=poleProfile(f);
+     transform.position.set(f.x,f.z,-f.y);transform.rotation.y=Number.isFinite(f.rot)?f.rot:0;
+     transform.scale.set(1,profile.scaleY,1);transform.updateMatrix();mesh.setMatrixAt(i,transform.matrix);
+   });
+   mesh.name='Mapped regional ordinary roadside poles';mesh.userData.featureIds=records.map(p=>p.id);
+   mesh.userData.evidence='OpenStreetMap visible pole positions; generic representative hardware only';
+   mesh.receiveShadow=true;mesh.castShadow=false;mesh.computeBoundingSphere();return mesh;
+ });
+}
 const detailSets=new Set();let lastDetail=0,lastX=1e9,lastY=1e9,dirty=false;
 export function tickSurveyObjects(camera,{low=true}={}){
  const now=performance.now();if(now-lastDetail<250&&!dirty)return;lastDetail=now;
@@ -246,8 +271,12 @@ export function addSurveyObjects(group, records, height) {
     if (!Number.isFinite(z)) continue;
     const profile=f.k==='power_pole'?poleProfile(f):null;
     const kind=profile?.variant?'power_pole_v'+profile.variant:(shapes.has(f.style)?f.style:f.k);
-    if (!byKind.has(kind)) byKind.set(kind,[]);
-    byKind.get(kind).push([f,z,profile]);
+    // Regional poles are drawn once by UtilityStreetscape across loaded tiles.
+    // Still retain the exact accepted record here for the identical fixture collider.
+    if(!f.regionalPole){
+      if (!byKind.has(kind)) byKind.set(kind,[]);
+      byKind.get(kind).push([f,z,profile]);
+    }
     accepted.push({...f,z,style:kind,...(f.k==='lamp'?{lampHeight:kind==='lamp_road'?7.02:kind==='lamp_main'?4.80:kind==='lamp_residential'?4.66:4.68}:{}),...(profile?{poleHeight:profile.height}:{} )});
   }
   group.userData.surveyObjects = [...(group.userData.surveyObjects||[]),...accepted];

@@ -1,9 +1,10 @@
 import * as THREE from '/vendor/three.module.min.js';
 import {decorativeSpans,decorativeCablePoint,decorativeStrands} from './utility_visual_core.mjs';
+import {regionalPoleMeshes} from './survey_objects3d.js';
 // A shared, batched exterior silhouette. No physical utility graph, network
 // simulation or access points. Rebuild only on streamed chunk changes.
 export class UtilityStreetscape {
- constructor(scene,{low=false}={}){this.scene=scene;this.low=low;this.group=new THREE.Group();this.group.name='Estimated decorative overhead cables';scene.add(this.group);this.material=new THREE.MeshStandardMaterial({color:0x292829,roughness:.74,metalness:.1});this.geo=new THREE.CylinderGeometry(1,1,1,5);this.lineMaterial=new THREE.LineBasicMaterial({color:0x292829,depthWrite:false});this.spanCount=0;this.strandCount=0;this.poleCount=0;this.pairedPoles=0;this.facadeMotifs=0;this.signature='';}
+ constructor(scene,{low=false}={}){this.scene=scene;this.low=low;this.group=new THREE.Group();this.group.name='Estimated decorative overhead cables';scene.add(this.group);this.material=new THREE.MeshStandardMaterial({color:0x292829,roughness:.74,metalness:.1});this.geo=new THREE.CylinderGeometry(1,1,1,5);this.lineMaterial=new THREE.LineBasicMaterial({color:0x292829,depthWrite:false});this.spanCount=0;this.strandCount=0;this.poleCount=0;this.pairedPoles=0;this.facadeMotifs=0;this.regionalPoles=0;this.regionalPoleDraws=0;this.signature='';}
  sync(chunks,clear){
    const poles=[],facade=[];
    for(const c of chunks.values()){
@@ -14,6 +15,9 @@ export class UtilityStreetscape {
    const signature=poles.map(p=>p.id||p.src+':'+p.x+','+p.y).sort().join('|')+';'+[...chunks.entries()].filter(([k,c])=>c.group).map(([k])=>k).sort().join('|');
    if(signature===this.signature)return;this.signature=signature;
    while(this.group.children.length){const child=this.group.children[0];child.removeFromParent();if(child.isLineSegments)child.geometry.dispose();else child.dispose?.();}
+   const regional=[...new Map(poles.filter(p=>p.regionalPole).map(p=>[p.id,p])).values()];
+   const regionalMeshes=regionalPoleMeshes(regional);this.regionalPoles=regional.length;this.regionalPoleDraws=regionalMeshes.length;
+   for(const mesh of regionalMeshes)this.group.add(mesh);
    const spans=decorativeSpans(poles,{clear,maxSpans:this.low?150:400});this.spanCount=spans.length;this.poleCount=new Set(poles.map(p=>p.id||p.src+':'+p.x+','+p.y)).size;this.pairedPoles=new Set(spans.flatMap(s=>[s.a.id||s.a.x+':'+s.a.y,s.b.id||s.b.x+':'+s.b.y])).size;
    // Two height-separated silhouettes in Low; three in higher quality. Same two draws.
    // Endpoint and curve clearance are checked per artistic strand.
@@ -32,5 +36,5 @@ export class UtilityStreetscape {
    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([...line,...facade],3));g.computeBoundingSphere();
    const silhouette=new THREE.LineSegments(g,this.lineMaterial);silhouette.name='Decorative cable subpixel visual continuity';silhouette.userData={overheadVertices:line.length/3,facadeMotifs:this.facadeMotifs,evidence:'Non-network cosmetic silhouettes only'};silhouette.renderOrder=1;this.group.add(silhouette);
  }
- stats(){return {visiblePoles:this.poleCount,pairedPoles:this.pairedPoles,unpairedPoles:this.poleCount-this.pairedPoles,decorativeSpans:this.spanCount,decorativeStrands:this.strandCount,facadeLocalMotifs:this.facadeMotifs,evidence:'Estimated multi-tier visual spans only; no network or verified wiring topology'};}
+ stats(){return {visiblePoles:this.poleCount,pairedPoles:this.pairedPoles,unpairedPoles:this.poleCount-this.pairedPoles,decorativeSpans:this.spanCount,decorativeStrands:this.strandCount,facadeLocalMotifs:this.facadeMotifs,regionalPoles:this.regionalPoles,regionalPoleDraws:this.regionalPoleDraws,evidence:'Estimated multi-tier visual spans only; no network or verified wiring topology'};}
 }
