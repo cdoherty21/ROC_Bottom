@@ -182,7 +182,7 @@ export function createStory(api){
     if(prop.visible){const k=stage.prop+story.state.work;if(propKey!==k){cargo(stage.prop,story.state.work);propKey=k;}prop.position.copy(V(t.x,t.y,h));prop.rotation.y=-t.site.heading;}
     const who=CAST[stage.actor];if(actor&&(!who||actor!==actorCache.get(stage.actor)))actor.visible=false;
     if(who&&Math.hypot(ctx.x-t.x,ctx.y-t.y)<75){
-      if(!actorCache.has(stage.actor)){const a=makeActor(who.look);a.name='story-actor-'+stage.actor;actorCache.set(stage.actor,a);group.add(a);}
+      if(!actorCache.has(stage.actor)){const a=makeActor(who.look);a.userData.anim?.setCharacterId?.(stage.actor);a.name='story-actor-'+stage.actor;actorCache.set(stage.actor,a);group.add(a);}
       actor=actorCache.get(stage.actor);const xx=t.x+Math.cos(t.site.heading)*1.9,yy=t.y+Math.sin(t.site.heading)*1.9;const p=resolveWalk(xx,yy);
       if(p){actor.visible=true;actor.position.copy(V(p.x,p.y,groundAt(p.x,p.y)));const head=Math.atan2(ctx.y-p.y,ctx.x-p.x);actor.rotation.y=head-Math.PI/2;actor.userData.anim?.update(dt,{speed:0,heading:head,grounded:true,vz:0,talking:Math.hypot(ctx.x-p.x,ctx.y-p.y)<3});}
       else actor.visible=false;

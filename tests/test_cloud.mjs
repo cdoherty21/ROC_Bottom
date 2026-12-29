@@ -6,7 +6,7 @@ const actualSource = 'a'.repeat(40), triggerSource = 'b'.repeat(40);
 const previousSource = process.env.ROC_SOURCE_SHA, previousTrigger = process.env.GITHUB_SHA;
 process.env.ROC_SOURCE_SHA=actualSource;process.env.GITHUB_SHA=triggerSource;
 fs.writeFileSync(path.join(process.env.ROC_MAP,'about.json'),JSON.stringify({commit:'1234567'}));
-const {build,packWeapons} = await import('../tools/cloud.mjs');
+const {build,packWeapons,packCharacterRig} = await import('../tools/cloud.mjs');
 const imports = path.join(tmp,'imports'), dest = path.join(tmp,'pack');
 fs.mkdirSync(imports);
 for (const file of ['pistol.glb','rifle.fbx','grip.png','source.blend']) fs.writeFileSync(path.join(imports,file),file);
@@ -15,8 +15,17 @@ const packedModels = path.join(dest,'models/weapons');
 assert.deepEqual(JSON.parse(fs.readFileSync(path.join(packedModels,'index.json'))),['grip.png','pistol.glb','rifle.fbx']);
 assert.equal(fs.readFileSync(path.join(packedModels,'rifle.fbx'),'utf8'),'rifle.fbx');
 assert.ok(!fs.existsSync(path.join(packedModels,'source.blend')));
+const charRoot=path.join(tmp,'characters-src'),charRigs=path.join(charRoot,'mocap','rigs'),charDest=path.join(tmp,'characters-dest');fs.mkdirSync(charRigs,{recursive:true});fs.mkdirSync(charDest);
+fs.writeFileSync(path.join(charRoot,'characters.json'),'{"schemaVersion":1,"characters":[]}');
+fs.writeFileSync(path.join(charRigs,'hero.glb'),'game-ready');fs.writeFileSync(path.join(charRigs,'private-source.blend'),'private');
+fs.writeFileSync(path.join(charRigs,'browser.json'),JSON.stringify({schemaVersion:1,url:'/mocap/rigs/hero.glb'}));
+assert.equal(packCharacterRig(charDest,charRoot),true);
+assert.deepEqual(fs.readdirSync(path.join(charDest,'mocap','rigs')).sort(),['browser.json','hero.glb']);
+assert.ok(fs.existsSync(path.join(charDest,'characters.json')));
+fs.writeFileSync(path.join(charRigs,'browser.json'),JSON.stringify({schemaVersion:1,url:'/mocap/rigs/../private.glb'}));
+assert.equal(packCharacterRig(charDest,charRoot),false);
 build(path.join(tmp, 'site'));
-const has = f => fs.existsSync(path.join(tmp, 'site', f)); for (const f of ['models/weapons/index.json','vendor/FBXLoader.js','weapon_models.js','index.html', 'mercantile.html', 'sibley.js', 'play3d.js', 'static_api.js', 'touch.js', 'gps_core.js', 'gameplay.json', 'map/snapshot.json.gz', 'sibley-square/index.html', 'vendor/three.core.js', '.nojekyll']) assert(has(f), f);
+const has = f => fs.existsSync(path.join(tmp, 'site', f)); for (const f of ['models/weapons/index.json','vendor/FBXLoader.js','weapon_models.js','character_rig.js','index.html', 'mercantile.html', 'sibley.js', 'play3d.js', 'static_api.js', 'touch.js', 'gps_core.js', 'gameplay.json', 'map/snapshot.json.gz', 'sibley-square/index.html', 'vendor/three.core.js', '.nojekyll']) assert(has(f), f);
 for (const f of fs.readdirSync(path.join(tmp, 'site'))) if (f.endsWith('.js')) { const m = path.join(tmp, 'x.mjs'); fs.copyFileSync(path.join(tmp, 'site', f), m); execFileSync(process.execPath, ['--check', m]); for (const [, n] of fs.readFileSync(m, 'utf8').matchAll(/from ['"]\.\/([^'"?]+)[^'"]*['"]/g)) assert(has(n), `${f} imports ${n}`); }
 const tags = new Set(), site = path.join(tmp, 'site'); let links = 0; // every script and import carries the same version, or browsers mix old and new files
 for (const f of ['index.html', 'mercantile.html', ...fs.readdirSync(site).filter(f => f.endsWith('.js')), ...fs.readdirSync(path.join(site, 'vendor')).filter(f => f.endsWith('.js')).map(f => 'vendor/'+f)]) for (const [, u] of fs.readFileSync(path.join(site, f), 'utf8').matchAll(/(?:\bfrom|\bsrc=)\s*['"](\.\.?\/[^'"]+)['"]/g)) { links++; tags.add(u.split('?v=')[1]); }

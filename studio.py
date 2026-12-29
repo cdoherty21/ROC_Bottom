@@ -107,6 +107,7 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/jobs.js":("jobs.js","application/javascript; charset=utf-8"),
           "/wardrobe.js":("wardrobe.js","application/javascript; charset=utf-8"),
           "/humanoid.js":("humanoid.js","application/javascript; charset=utf-8"),
+          "/character_rig.mjs":("character_rig.mjs","application/javascript; charset=utf-8"),
           "/props3d.js":("props3d.js","application/javascript; charset=utf-8"),
           "/pavement3d.js":("pavement3d.js","application/javascript; charset=utf-8"),"/pavement_core.mjs":("pavement_core.mjs","application/javascript; charset=utf-8"),
           "/vendor/concrete-grain.jpg":("vendor/concrete-grain.jpg","image/jpeg"),
@@ -279,6 +280,30 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_data((ROOT/"world_panel.js").read_bytes(), mime="application/javascript; charset=utf-8")
             if re.fullmatch(r"/photoreal/(?:[a-z0-9]+/)?[-a-z0-9_]+\.(?:json|jpg|png|webp|bin\.gz)", path) and (ROOT/path[1:]).is_file():
                 return self.send_data((ROOT/path[1:]).read_bytes(), mime={"json":"application/json","jpg":"image/jpeg","png":"image/png"}.get(path.rsplit(".",1)[1],"application/octet-stream"))
+            if path == "/characters.json":
+                character_file = ROOT / "characters.json"
+                if character_file.is_file() and not character_file.is_symlink():
+                    return self.send_data(character_file.read_bytes(), mime="application/json; charset=utf-8")
+                return self.send_data({"error":"Character registry unavailable"},404)
+            if path.startswith("/mocap/rigs/"):
+                # Only the explicitly opted-in, public browser GLB and its manifest.
+                # Never expose reference footage, project rigs or batch outputs.
+                folder = ROOT / "mocap" / "rigs"
+                manifest = folder / "browser.json"
+                if manifest.is_file() and not manifest.is_symlink():
+                    try:
+                        info = json.loads(manifest.read_text(encoding="utf-8"))
+                        url = info.get("url") if isinstance(info,dict) else None
+                        if isinstance(info,dict) and info.get("schemaVersion") == 1 and isinstance(url,str) and re.fullmatch(r"/mocap/rigs/[a-zA-Z0-9_-]+\.glb",url):
+                            glb = folder / url.rsplit("/",1)[1]
+                            if glb.is_file() and not glb.is_symlink() and glb.resolve().parent == folder.absolute():
+                                if path == "/mocap/rigs/browser.json":
+                                    return self.send_data(info)
+                                if path == url:
+                                    return self.send_data(glb.read_bytes(),mime="model/gltf-binary")
+                    except (OSError,ValueError,TypeError):
+                        pass
+                return self.send_data({"error":"No published browser character rig"},404)
             if path.startswith("/models/weapons/"):
                 folder = ROOT / "models" / "weapons"
                 names = [f.name for f in folder.glob("*") if f.is_file() and not f.is_symlink()
