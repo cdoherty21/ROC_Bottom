@@ -20,6 +20,18 @@ if(previousSource===undefined)delete process.env.ROC_SOURCE_SHA;else process.env
 if(previousTrigger===undefined)delete process.env.GITHUB_SHA;else process.env.GITHUB_SHA=previousTrigger;
 // Editing a map payload (not its index or about.json) must invalidate the release.
 const {gunzipSync,gzipSync}=await import('node:zlib');
+const {packRegion}=await import('../tools/region_pack.mjs');
+const scoped=path.join(tmp,'scope'); fs.mkdirSync(scoped);
+const oldRegion={version:2,label:'Rochester Metropolitan Planning Area',area_km2:3406.9};
+fs.writeFileSync(path.join(scoped,'regions.json.gz'),gzipSync(JSON.stringify(oldRegion)));
+const writeScoped=(chunks)=>fs.writeFileSync(path.join(scoped,'snapshot.json.gz'),gzipSync(JSON.stringify({world:{size:256,chunks}})));
+writeScoped([{x:0,y:0}]);
+const canonical=path.resolve('cloud/roc_region.json'), packed=packRegion(scoped,canonical);
+assert.equal(packed.towns,12); assert.equal(packed.retainedChunks,1);
+assert.equal(JSON.parse(gunzipSync(fs.readFileSync(path.join(scoped,'regions.json.gz')))).version,3);
+fs.writeFileSync(path.join(scoped,'regions.json.gz'),gzipSync(JSON.stringify(oldRegion)));
+writeScoped([{x:-100,y:40}]);
+assert.throws(()=>packRegion(scoped,canonical),/outside-region chunks/);
 const chunkFolder=path.join(process.env.ROC_MAP,'chunks'),chunk=path.join(chunkFolder,fs.readdirSync(chunkFolder)[0]),originalChunk=fs.readFileSync(chunk);
 const changedChunk=JSON.parse(gunzipSync(originalChunk));changedChunk.releaseSyncProbe=true;
 fs.writeFileSync(chunk,gzipSync(JSON.stringify(changedChunk)));build(path.join(tmp,'changed'));

@@ -2203,7 +2203,7 @@ function densifyRing(r, step) {
     return Array.from({length: n}, (_, k) => [p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n]); });
 }
 function insideRing(x, y, p) { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[i], b = p[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
-function loaded(x, y) { const s = world.size; const c = chunks.get(`${s}:${Math.floor(x / s)}:${Math.floor(y / s)}`); return !!c?.group; }
+function loaded(x, y) { if(regionMap&&!regionMap.contains(x,y))return false;const s = world.size; const c = chunks.get(`${s}:${Math.floor(x / s)}:${Math.floor(y / s)}`); return !!c?.group; }
 
 // ---------------------------------------------------------------------------
 // Input: keyboard + mouse (pointer lock) + standard gamepad via ROCControls

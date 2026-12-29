@@ -26,7 +26,7 @@
     early.delete(file);
     return (await request) || packed(file);
   }
-  const graph = () => once('graph', async () => { const d = await (await gz('roads.json.gz')).json(), cells = new Set(d.chunks), s = d.size; return new window.ROCGps.RoadGraph(d.roads, (x, y) => cells.has(`${s}:${Math.floor(x/s)}:${Math.floor(y/s)}`)); });
+  const graph = () => once('graph', async () => { const d = await (await gz('roads.json.gz')).json(), cells = new Set(d.chunks), s = d.size; const raw=await gz('regions.json.gz'), region=raw&&window.RegionMap?new window.RegionMap(await raw.json()):null; return new window.ROCGps.RoadGraph(d.roads, (x, y) => (!region||region.contains(x,y))&&cells.has(`${s}:${Math.floor(x/s)}:${Math.floor(y/s)}`)); });
   const houses = () => once('houses', async () => (await (await gz('footprints.json.gz'))?.json()) || []);
   async function gps(what, q) {
     try {

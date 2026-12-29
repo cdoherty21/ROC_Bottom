@@ -3,7 +3,7 @@ name: Build the Rochester map
 on:
   push:
     branches: [main]
-    paths: ['tools/cloud_map.py', '.github/workflows/map.yml', 'world_detail.py', 'world_streets.py', 'world_massing.py', 'world_shared.py', 'world_trees.py', 'world_water.py', 'shared_world/liberty_pole.json']
+    paths: ['tools/cloud_map.py', '.github/workflows/map.yml', 'world_detail.py', 'world_regions.py', 'world_store.py', 'world_acquire.py', 'world_streets.py', 'world_massing.py', 'world_shared.py', 'world_trees.py', 'world_water.py', 'shared_world/liberty_pole.json']
   workflow_dispatch:
     inputs:
       area: {description: 'downtown or city', default: city}
