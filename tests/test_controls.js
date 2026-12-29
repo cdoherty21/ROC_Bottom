@@ -22,3 +22,6 @@ input.poll([],'drive');assert.equal(input.value('drive','forward'),0);assert(!in
 assert.equal(label('b0'),'✕ Cross');assert.equal(shape(.12,.15,1),0);
 stored='bad json';assert.equal(new Input(storage).settings.preset,'Classic');
 console.log('Controller settings, presets, conflicts, persistence, analog input, edges and disconnect passed');
+
+// A polled edge can be consumed once across multiple fixed simulation substeps.
+pad.buttons[3].value=0;poll();input.end();pad.buttons[3].value=1;poll();assert(input.takePressed('drive','interact'));assert(!input.takePressed('drive','interact'));input.end();poll();assert(!input.takePressed('drive','interact'));
