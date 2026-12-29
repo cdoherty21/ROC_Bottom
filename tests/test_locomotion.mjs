@@ -51,3 +51,11 @@ m = createMover(0, 0, 0, 0); assert.ok(knockDown(m, -1, 0, 6)); ev = run(m, {dx:
 const dist = hz => { const q = createMover(0, 0, 0, 0); for (let t = 0; t < 3; t += 1 / hz) stepMover(q, east, 1 / hz, env); return q.x; };
 assert.ok(Math.abs(dist(60) - dist(20)) / dist(60) < .03, 'frame-rate independent');
 console.log('Locomotion tests passed: momentum, gaits, turning weight, coyote jump, knockdown, stairs, walls, vault, climb, stagger, footsteps, frame rate');
+
+// A narrow but physically walkable gap between two props used to fail
+// because both the game collider and free() expanded it by a body radius.
+const gap={ground:()=>0,solid:(_x,y)=>Math.abs(y)>.13,
+ bodySolid:(_x,y)=>Math.abs(y)>.16};
+m=createMover(0,0,0,0);
+for(let i=0;i<90;i++)stepMover(m,east,DT,gap);
+assert.ok(m.x>8,'body-sized collision probe passes a physically clear narrow path');

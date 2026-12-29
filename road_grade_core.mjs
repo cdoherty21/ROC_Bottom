@@ -57,3 +57,40 @@ export function conformTerrainTriangle(tri,x0,y0,grid){
  }
  return out.length?out:[tri];
 }
+
+// Exact height of the rendered terrain triangle, including the Low mesh stride.
+// A bilinear height on the finer source grid can make a vehicle hit a slope
+// that does not exist in the visible road or float above the visible curb.
+export function terrainMeshHeight(terrain,x,y,step=1){
+ const {n,grid:sourceGrid,h:H,x0,y0}=terrain,grid=sourceGrid*step;
+ const last=Math.floor((n-1)/step)-1;
+ if(last<0)return H[0];
+ const i=Math.min(last,Math.max(0,Math.floor((x-x0)/grid))),j=Math.min(last,Math.max(0,Math.floor((y-y0)/grid)));
+ const u=Math.max(0,Math.min(1,(x-x0)/grid-i)),v=Math.max(0,Math.min(1,(y-y0)/grid-j));
+ const k=j*step*n+i*step,a=H[k],b=H[k+step],c=H[k+step*n],d=H[k+step*n+step];
+ return u>=v?a+(b-a)*u+(d-b)*v:a+(d-c)*u+(c-a)*v;
+}
+
+// Same cross section as the rendered barrier; never use an arbitrary
+// centreline width as an invisible collision fence.
+export function barrierRing(a,b,nx,ny,half,profile){
+ const lo=half+Math.min(...profile.map(p=>p[0])),hi=half+Math.max(...profile.map(p=>p[0]));
+ const w=Math.max(.06,hi-lo),m=(lo+hi)/2;
+ return [[a,m-w/2],[b,m-w/2],[b,m+w/2],[a,m+w/2]].map(([p,o])=>[p[0]+nx*o,p[1]+ny*o]);
+}
+
+// Index actual bounds once when a tile is built. The hot physics loops
+// sample many footprint points per frame, and should not scan every wall
+// and every road/paint polygon in every loaded tile at each point.
+export function spatialCells(items,boxOf,cell=16,margin=0){
+ const bins=new Map();
+ for(const item of items){
+  const box=boxOf(item);if(!box||box.some(n=>!Number.isFinite(n)))continue;
+  for(let i=Math.floor((box[0]-margin)/cell);i<=Math.floor((box[2]+margin)/cell);i++)
+   for(let j=Math.floor((box[1]-margin)/cell);j<=Math.floor((box[3]+margin)/cell);j++){
+    const k=i+':'+j;if(!bins.has(k))bins.set(k,[]);bins.get(k).push(item);
+   }
+ }
+ return bins;
+}
+export function cellItems(bins,x,y,cell=16){return bins?.get(Math.floor(x/cell)+':'+Math.floor(y/cell))||[];}

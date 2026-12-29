@@ -85,3 +85,32 @@ for(const [id,s] of Object.entries(BODIES))if(s.make){
   }
   assert.ok(car.heading>.045&&car.heading<.45&&slide<3&&Math.abs(car.r)<.02,id+' highway release '+[car.heading,slide,car.r]);
 }
+
+// The old roadAt() gate treated everything beyond an AI centreline as a
+// wall, even a painted parking lot or a 12 cm curb. Exercise the same
+// production contact predicate throughout a real driving simulation.
+import {vehicleGroundContact,vehicleContains} from '../vehicle_physics.js';
+const env={
+ loaded:(x,y)=>x<50,
+ vehicleGroundAt:(x,y,z)=>x>=5&&x<9?.28:x>=9&&x<22?.12:0.16,
+ railBlocks:()=>false,waterAt:(x,y)=>x>=35?{level:1.2}:null,
+ colliderHit:(x,y,z,r)=>x>=28&&x<29, // actual wall
+};
+v=createVehicle('sedan');v.z=env.vehicleGroundAt(0,0);
+const contact=(x,y)=>vehicleGroundContact(x,y,v,env);
+for(let i=0;i<250;i++){stepVehicle(v,{throttle:.45},DT,contact);v.z=env.vehicleGroundAt(v.x,v.y);}
+assert.ok(v.x>12&&v.health===100,'drive across curb into parking lot '+v.x);
+for(let i=0;i<600;i++){stepVehicle(v,{throttle:.6},DT,contact);v.z=env.vehicleGroundAt(v.x,v.y);}
+assert.ok(v.x<28,'actual wall still blocks');
+const origin={x:0,y:0,z:.16};
+assert.equal(vehicleGroundContact(8,2,origin,env),false);
+assert.equal(vehicleGroundContact(15,2,origin,env),false);
+assert.equal(vehicleGroundContact(36,2,origin,env),'soft');
+assert.equal(vehicleGroundContact(51,2,origin,env),true);
+assert.equal(vehicleGroundContact(28,0,origin,env),true);
+assert.equal(vehicleGroundContact(3,0,origin,{...env,railBlocks:()=>true}),true);
+assert.equal(vehicleGroundContact(3,0,origin,{...env,vehicleGroundAt:()=>5}),true);
+assert.equal(vehicleGroundContact(36,0,{...origin,z:6},{...env,vehicleGroundAt:()=>6}),false,'road deck above river remains passable');
+assert.equal(vehicleContains({x:0,y:0,heading:0},{len:4.8,width:1.8},0,1.3),false,'no phantom circle in adjacent lane');
+assert.equal(vehicleContains({x:0,y:0,heading:0},{len:12.2,width:2.55},5.8,0),true,'bus actually blocks along its full visible length');
+console.log('Parking, sidewalk, obstacle, water, grade and actual traffic-footprint regression tests passed');

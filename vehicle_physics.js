@@ -159,3 +159,23 @@ export function highwayHalf(tags){
   if(width>0&&width<40)return width/2;
   return lanes>0&&lanes<=10?lanes*1.65:highway.endsWith('_link')?3.2:5;
 }
+
+// The routing graph is not a collision map: parking lots, driveways,
+// sidewalks, plazas and grass are all real ground. Only unreached terrain,
+// physical obstacles, guardrails, steep unsupported changes and deep water
+// block a car. Keep elevated roads separate using the vehicle's height.
+export function vehicleGroundContact(x,y,origin,env,at){
+ if(!env.loaded(x,y))return true;
+ const z=origin.z;at??=env.vehicleGroundAt(x,y,z+.6);
+ if(!Number.isFinite(at)||Math.abs(at-z)>2.2||env.railBlocks(origin.x,origin.y,x,y,z))return true;
+ const water=env.waterAt(x,y);
+ if(water&&water.level-at>.35)return 'soft';
+ return env.colliderHit(x,y,at+.6,.06)?true:false;
+}
+
+// Match the actual rendered model rather than treating every sedan, bus and
+// pickup as the same circular pad (which extended into adjacent lanes).
+export function vehicleContains(v,dims,x,y,margin=.08){
+ const dx=x-v.x,dy=y-v.y,c=Math.cos(v.heading),s=Math.sin(v.heading);
+ return Math.abs(dx*c+dy*s)<=dims.len/2+margin&&Math.abs(-dx*s+dy*c)<=dims.width/2+margin;
+}

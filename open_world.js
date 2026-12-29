@@ -7,7 +7,7 @@ import {makeHuman, Animator} from '/connor.js';
 import {humanoidReady, makeSkinned, ClipAnimator, HAIR_STYLES} from '/humanoid.js';
 import {vehicleModel, trafficModel, TRAFFIC_MIX, KINDS, bodyDims} from '/vehicles.js';
 import {PAINTS, BODIES, fleetVariant} from '/car_core.mjs';
-import {createVehicle, stepVehicle, CLASSES, highwayHalf, footprint} from '/vehicle_physics.js';
+import {createVehicle, stepVehicle, CLASSES, highwayHalf, footprint, vehicleGroundContact, vehicleContains} from '/vehicle_physics.js';
 import {VehicleAudio, blip, Footsteps, pistolSound} from '/sfx.js';
 import {PistolPresenter, pullTrigger} from '/pistol3d.js';
 import {NIGHT} from '/weather.js';
@@ -639,7 +639,8 @@ export function createOpenWorld(api) {
       const a=x+dx*10+dy*offset,b=y+dy*10-dx*offset,heading=Math.atan2(dy,dx);
       const d=Math.hypot(a-me.x,b-me.y),score=Math.min(len,130)-.3*d;
       if(d>160||score<=(best?.score??-Infinity)||!loaded(a,b))continue;
-      if(footprint(a,b,heading,carDims,.12).some(([px,py])=>carSolid(px,py)))continue;
+      const origin={x:a,y:b,z:vehicleGroundAt(a,b)};
+      if(footprint(a,b,heading,carDims,.12).some(([px,py])=>carSolid(px,py,origin)))continue;
       best={x:a,y:b,heading,score};
     }
     return best;
@@ -653,24 +654,30 @@ export function createOpenWorld(api) {
     carMesh.visible = true;
     if(demoPending){
       const start=testDriveStart();
-      if(start)Object.assign(car,{x:start.x,y:start.y,heading:start.heading});
+      if(start)Object.assign(car,{x:start.x,y:start.y,heading:start.heading,z:vehicleGroundAt(start.x,start.y)});
       demoPending=false;
       cam.yaw=car.heading-Math.PI/2;
       enterCar();
       toast(carMesh.userData.name+' • Test drive',3500);
     }
   }
-  // The car stays on the carriageway: kerbs, buildings, other cars and the river are solid.
-  // Height of a vehicle: bridge decks count when the vehicle drives onto one (not when it passes under it).
-  // Each vehicle keeps its own z so it stays on the deck across the span and under it on the road below.
+  // Cars may leave the traffic graph; driveable terrain and obstacles are
+  // independent of AI lane routing. Physical bridges/rails still protect grades.
   const rideZ = o => { const z=vehicleGroundAt(o.x,o.y,(o.z??groundAt(o.x,o.y))+.6);o.z=z;return z; };
-  const carSolid = (x,y)=>{
-    const z=car.z??groundAt(car.x,car.y),at=vehicleGroundAt(x,y,z+.6);
-    if(!loaded(x,y)||Math.abs(at-z)>2.2||Water.railBlocks(car.x,car.y,x,y,z)||colliderHit(x,y,at+.6))return true;
-    if(traffic.cars.some(c=>Math.hypot(c.x-x,c.y-y)<1.5&&Math.abs((c.z??groundAt(c.x,c.y))-at)<1.9))return true;
+  const contactEnv={loaded,vehicleGroundAt,railBlocks:Water.railBlocks,waterAt:Water.waterAt,colliderHit};
+  const carSolid = (x,y,origin=car)=>{
+    const atOrigin=Number.isFinite(origin.z)?origin:{...origin,z:vehicleGroundAt(origin.x,origin.y)};
+    const at=vehicleGroundAt(x,y,atOrigin.z+.6);
+    const hit=vehicleGroundContact(x,y,atOrigin,contactEnv,at);
+    if(hit)return hit;
+    if(traffic.cars.some(c=>{
+      if(Math.abs(c.x-x)>7||Math.abs(c.y-y)>7||Math.abs((c.z??groundAt(c.x,c.y))-at)>=1.9)return false;
+      const kind=c.kind||TRAFFIC_MIX[idNum(c.id)%TRAFFIC_MIX.length],variant=fleetVariant(kind,idNum(c.id));
+      return vehicleContains(c,bodyDims(kind,variant),x,y);
+    }))return true;
     // Existing police collision is street-level; don't block the deck above it.
     if(Math.abs(at-groundAt(x,y))<2&&police.solidAt(x,y))return true;
-    return !roadAt(x,y,at)&&'soft';
+    return false;
   };
 
   // --- police, health and cash (police_world.js), junction signals and signs (junctions3d.js)
@@ -750,9 +757,19 @@ export function createOpenWorld(api) {
       if (!me.ready) return false;
       if (api.reviewFlying?.()) { if ((roadsT -= dt) <= 0) { roadsT=2; refreshRoads(); } return false; }
       if ((roadsT -= dt) <= 0) { roadsT = driving && Math.abs(car.speed)>20 ? .35 : 2; refreshRoads(); if (!car.placed) placeCar(); }
-      if (pendingCar && loaded(pendingCar.x, pendingCar.y) && roadAt(pendingCar.x, pendingCar.y,Number.isFinite(pendingCar.z)?pendingCar.z:undefined)) { // the car is where it was left
-        const pc = pendingCar; pendingCar = null; if (pc.kind && (pc.kind !== car.kind || (pc.variant ?? 0) !== car.variant || (pc.color ?? carColor) !== carColor)) { carColor = pc.color ?? carColor; setCarBody(pc.kind, carColor, pc.variant ?? 0); }
-        Object.assign(car, {x: pc.x, y: pc.y, z:vehicleGroundAt(pc.x,pc.y,Number.isFinite(pc.z)?pc.z+.6:undefined), heading: pc.heading, health: pc.health ?? 100, vx: 0, vy: 0, r: 0, placed: true}); carMesh.visible = true; }
+      if(pendingCar&&loaded(pendingCar.x,pendingCar.y)){
+        const pc=pendingCar,origin={x:pc.x,y:pc.y,z:vehicleGroundAt(pc.x,pc.y,Number.isFinite(pc.z)?pc.z+.6:undefined)};
+        const dims=bodyDims(pc.kind||car.kind,pc.variant??car.variant);
+        // Wait for neighboring tiles and a real free place, not an AI lane.
+        if(!footprint(pc.x,pc.y,pc.heading,dims).some(([x,y])=>vehicleGroundContact(x,y,origin,contactEnv))) {
+          pendingCar=null;
+          if(pc.kind && (pc.kind !== car.kind || (pc.variant ?? 0) !== car.variant || (pc.color ?? carColor) !== carColor)) {
+            carColor=pc.color??carColor; setCarBody(pc.kind,carColor,pc.variant??0);
+          }
+          Object.assign(car,{x:pc.x,y:pc.y,z:origin.z,heading:pc.heading,health:pc.health??100,vx:0,vy:0,r:0,placed:true});
+          carMesh.visible=true;
+        }
+      }
       if (!plaquesPlaced && ringoPlaced) placePlaques();
       // Shops: signs light up while open (checked once a second); the menu closes when you walk away.
       if (plaquesPlaced && (shopLitT -= dt) <= 0) { shopLitT = 1; const ctx = shopCtx(); for (const sh of SHOPS) { sh.lit = shopState(sh, ctx).open; if (sh.signMat) sh.signMat.emissiveIntensity = sh.lit ? .55 : 0; } }

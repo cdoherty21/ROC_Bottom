@@ -21,7 +21,8 @@ import {crispWall, applyFacadeFx, disableFacadeFx, FX} from '/facade_fx.js';
 import {SharedWorld} from '/shared3d.js';
 import * as Water from '/water3d.js';
 import {createOpenWorld} from '/open_world.js';
-import {conformTerrainTriangle} from '/road_grade_core.mjs';
+import {parkingMarkings} from '/parking_layout.mjs';
+import {conformTerrainTriangle, terrainMeshHeight, barrierRing, spatialCells, cellItems} from '/road_grade_core.mjs';
 import {createShell, worldFrameMode} from '/game_shell.js';
 import {GameClock, skyAt, density, START_HOUR, SAVE_KEY, readSave} from '/world_sim.js';
 import {Weather, SNOW, NIGHT, WET, SIGHT} from '/weather.js';
@@ -1058,17 +1059,8 @@ function buildChunk(id, features, d, streets) {
   // Dimensions and markings are estimates unless supplied by OSM tags.
   const roads = new Builder(), walks = new Builder(), yellow = new Builder(), white = new Builder(), curbs = new Builder();
   const up = [0,1,0];
-  const meshHeight = (x,y) => {
-    // Match the actual rendered terrain triangles rather than the finer collision grid.
-    if (!terrain) return fallbackGround;
-    const step=QUALITY.terrainStep, grid=terrain.grid*step;
-    const i=Math.min(Math.floor((terrain.n-1)/step)-1,Math.max(0,Math.floor((x-x0)/grid)));
-    const j=Math.min(Math.floor((terrain.n-1)/step)-1,Math.max(0,Math.floor((y-y0)/grid)));
-    const u=Math.max(0,Math.min(1,(x-x0)/grid-i)), v=Math.max(0,Math.min(1,(y-y0)/grid-j));
-    const n=terrain.n,H=terrain.h,k=j*step*n+i*step;
-    const a=H[k],b=H[k+step],c=H[k+step*n],d=H[k+step*n+step];
-    return u>=v ? a+(b-a)*u+(d-b)*v : a+(d-c)*u+(c-a)*v;
-  };
+  const meshHeight = (x,y) => terrain ? terrainMeshHeight(terrain,x,y,QUALITY.terrainStep) : fallbackGround;
+  const barrierSolids=[];
   // Batch edge attenuation separately from the opaque curb. World coordinates
   // stay fixed through camera movement. Only place detail on a known support.
   const contacts=new Builder(), joints=new Builder();
@@ -1228,6 +1220,13 @@ function buildChunk(id, features, d, streets) {
       };
       for(const tri of triangles) draw(...tri.map(i=>pts[i]));
     }
+    // Parking paint is driven by mapped spaces or conservative bay estimates beside mapped aisles.
+    // No collision objects here. Batch into the existing paint mesh and follow the lot's surface.
+    for(const {a,b} of window.ROC?.web ? [] : parkingMarkings(features,streets,[x0,y0,x1,y1])){
+      const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy),n=Math.ceil(len/.75);
+      if(len<.01)continue;
+      for(let i=0;i<n;i++)strip(white,a[0]+dx*i/n,a[1]+dy*i/n,a[0]+dx*(i+1)/n,a[1]+dy*(i+1)/n,-dy/len,dx/len,-.055,.055,.145);
+    }
     // Motorways and ramps: a concrete barrier on the inner (left) edge of each one-way carriageway and a
     // guardrail on the outer edge; ramps get guardrails both sides. Ends of each way (30 m) stay open where
     // ramps merge. Widths follow world_streets.py (lanes x 3.3 m). Placement is estimated, not surveyed.
@@ -1239,6 +1238,9 @@ function buildChunk(id, features, d, streets) {
           if (L < .05 || !((ax + bx) / 2 >= x0 && (ax + bx) / 2 < x1 && (ay + by) / 2 >= y0 && (ay + by) / 2 < y1)) continue;
           const nx = -dy / L * side, ny = dx / L * side;
           const at = (x, y, k) => { const o = half + prof[k][0]; return V(x + nx * o, y + ny * o, meshHeight(x + nx * half, y + ny * half) + .16 + prof[k][1]); };
+          const ring=barrierRing([ax,ay],[bx,by],nx,ny,half,prof);
+          const h0=meshHeight(ax+nx*half,ay+ny*half)+.16,h1=meshHeight(bx+nx*half,by+ny*half)+.16;
+          barrierSolids.push({rings:[ring],box:bbox(ring),base:Math.min(h0,h1),top:Math.max(h0,h1)+Math.max(...prof.map(p=>p[1])),barrier:true});
           for (let k = 1; k < prof.length; k++) {
             const A = at(ax, ay, k - 1), B = at(bx, by, k - 1), C = at(bx, by, k), D = at(ax, ay, k);
             const e = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], f = [D[0] - A[0], D[1] - A[1], D[2] - A[2]];
@@ -1417,7 +1419,7 @@ function buildChunk(id, features, d, streets) {
   // Buildings: walls owned by the chunk containing each edge midpoint; roofs clipped to the chunk square.
   const swatchRoofs = new Builder(), painted = new Map();
   const libertyBatches = new Map(), sibleyBatches = new Map();
-  const walls = Object.fromEntries(STYLES.map(s => [s, new Builder()])), roofs = new Builder(), colliders = [...parkedSolid];
+  const walls = Object.fromEntries(STYLES.map(s => [s, new Builder()])), roofs = new Builder(), colliders = [...parkedSolid,...barrierSolids];
   const soffits = new Builder(), lobbyFloors = new Builder(), columns = [], parapets = new Builder(), units = [];
   let handMatched = 0;
   // Street detail (storefronts, awnings, signs, fire escapes) on walls that face a street, downtown only.
@@ -2060,7 +2062,9 @@ function buildChunk(id, features, d, streets) {
   scene.add(group);
   renderer.shadowMap.needsUpdate = true;
   coatScene(group,LOW,true);
-  return {group, colliders, disposables, detail: !!d.data, photo: !!d.texture, exported: exportedIds.size, scans:d.game?.scans?.length||0, reviewed:(d.reviewed||[]).filter(Boolean).length, handMatched};
+  const collisionCells=spatialCells(colliders,b=>b.box,16,.4);
+  const surfaceCells=streets?spatialCells(streets.filter(s=>['sidewalk','road','parking'].includes(s.kind)),s=>bbox(s.rings[0])):null;
+  return {group, colliders, collisionCells, surfaceCells, disposables, detail: !!d.data, photo: !!d.texture, exported: exportedIds.size, scans:d.game?.scans?.length||0, reviewed:(d.reviewed||[]).filter(Boolean).length, handMatched};
 }
 
 function fillPolygon(builder, rs, h, uvOf, color) {
@@ -2132,20 +2136,20 @@ function upgradeHero() {
 const me = Object.assign(createMover(), {phase: 0, ready: false, crouchOn: false, health: 100, armor: 0});
 const RADIUS = 0.35;
 
-function colliderHit(x, y, z) {
-  if (SHARED?.hit(x, y, z)) return true;
+function colliderHit(x, y, z, radius=RADIUS) {
+  if (SHARED?.hit(x, y, z, radius)) return true;
   for (const c of chunks.values()) {
     if (!c.colliders) continue;
-    for (const b of c.colliders) {
+    for (const b of radius<=.4&&c.collisionCells ? cellItems(c.collisionCells,x,y) : c.colliders) {
       const [a, bb, cc, d] = b.box;
-      if (x < a - RADIUS || x > cc + RADIUS || y < bb - RADIUS || y > d + RADIUS || z > b.top - 0.2) continue;
+      if (x < a - radius || x > cc + radius || y < bb - radius || y > d + radius || z > b.top - (b.barrier ? .02 : .2) || b.barrier && z < b.base - .2) continue;
       if (b.civic==='osm-way-108356292' && z<36.73 && z>10 && !OW?.driving) {
         const hit=sibleyHall.hit(x,y,z);
         if(hit===true) return true;
         if(hit===false) continue;
       }
-      for (let k = 0; k < 9; k++) {
-        const px = k ? x + Math.cos(k * Math.PI / 4) * RADIUS : x, py = k ? y + Math.sin(k * Math.PI / 4) * RADIUS : y;
+      for (let k = 0; k < (radius>0?9:1); k++) {
+        const px = k ? x + Math.cos(k * Math.PI / 4) * radius : x, py = k ? y + Math.sin(k * Math.PI / 4) * radius : y;
         if (insideRing(px, py, b.rings[0]) && !b.rings.slice(1).some(r => insideRing(px, py, r))) return true;
       }
     }
@@ -2190,11 +2194,13 @@ const input = ROCControls ? new ROCControls.Input(window.localStorage) : null;
 // Ground surfaces and elevated road/footbridge decks are separate. Default
 // street props and pedestrians stay on the ground unless a height is supplied.
 function groundSurfaceAt(x,y){
-  const h=groundAt(x,y);
-  if(!stream||!world)return h;
+  if(!stream||!world)return groundAt(x,y);
   const size=world.size,cx=Math.floor(x/size),cy=Math.floor(y/size);
+  const terrain=terrains.get(`${size}:${cx}:${cy}`);
+  const h=terrain?terrainMeshHeight(terrain,x,y,QUALITY.terrainStep):fallbackGround;
   const local=[x-cx*size,y-cy*size];
-  const surfaces=stream.cache.get(`${size}:${cx}:${cy}`)?.streets||[];
+  const id=`${size}:${cx}:${cy}`,built=chunks.get(id);
+  const surfaces=built?.surfaceCells?cellItems(built.surfaceCells,...local):stream.cache.get(id)?.streets||[];
   let lift=0,hole=false;
   for(const surface of surfaces){
     if(!['sidewalk','road','parking'].includes(surface.kind))continue;
@@ -2248,7 +2254,7 @@ addEventListener('keydown', e => {
 let OW = null; // open-world layer (open_world.js): Ringo, car, traffic, weapons, missions, GPS line
 const steps = new Footsteps();
 // Solid for the mover: buildings, parked cars and walls (colliderHit), and bridge rails.
-const moveEnv = {solid: (x, y, z) => colliderHit(x, y, z), ground: (x, y, z) => walkGroundAt(x, y, z), loaded: (x, y) => loaded(x, y)};
+const moveEnv = {solid: colliderHit, bodySolid: (x,y,z)=>colliderHit(x,y,z,.32), ground: (x, y, z) => walkGroundAt(x, y, z), loaded: (x, y) => loaded(x, y)};
 let lookTarget = null; // where Connor's head turns (play3d sets it from points of interest)
 function surfaceAt(x, y) {
   if (Water.waterAt(x, y)) return 'water';
