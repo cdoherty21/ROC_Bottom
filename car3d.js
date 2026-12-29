@@ -6,7 +6,7 @@
 // the time of day and slides over the panels as the car moves. Snow lies on flat panels in winter and road
 // grime climbs the lower body (heavier with snow: salt). All of it is illustrative.
 import * as THREE from '/vendor/three.module.min.js';
-import {buildCar, buildWheel, buildDriver} from '/car_core.mjs';
+import {buildCar, buildWheel, buildDriver, roadShell, carWorker} from '/car_core.mjs';
 import {FX} from '/facade_fx.js';
 import {NIGHT, SNOW, WET} from '/weather.js';
 
@@ -129,11 +129,46 @@ const geometry = (g, uv = false, tint = false) => {
   if (uv) b.setAttribute('uv', new THREE.BufferAttribute(g.uv, 2)); if (tint) b.setAttribute('color', new THREE.BufferAttribute(g.color, 3)); return b;
 };
 const TINTED = new Set(['trim', 'gloss', 'metal']);
-const bodies = (name, far) => once(`body:${name}:${far}`, () => {
-  const car = buildCar(name, {detail: far ? 0 : 1}), parts = [];
+function prepareBody(car){
+  const parts = [];
   for (const [role, g] of Object.entries(car.groups)) parts.push({role, geometry: geometry(g, role === 'plate', TINTED.has(role)), g});
   return {car, parts};
-});
+}
+const bodyKey=(name,far)=>'body:'+name+':'+far;
+const bodies=(name,far)=>once(bodyKey(name,far),()=>prepareBody(buildCar(name,{detail:far?0:1})));
+let builder;
+const waiting=new Set();
+function stopBuilder(){
+  builder?.terminate();
+  builder=false;
+  waiting.clear();
+}
+// Return immediately with the road shell while the detailed geometry cooks.
+// A blocked worker falls back to the synchronous builder as the car approaches.
+export function requestBody(name,low){
+  if(builder===false||LIVERY[name])return true;
+  let ready=true;
+  for(const far of low?[true]:[true,false]){
+    const key=bodyKey(name,far);
+    if(cache.has(key))continue;
+    ready=false;
+    if(waiting.has(key))continue;
+    try{
+      if(!builder){
+        builder=carWorker();
+        builder.onerror=builder.onmessageerror=stopBuilder;
+        builder.onmessage=({data:{name,far,car}})=>{
+          const key=bodyKey(name,far);
+          waiting.delete(key);
+          once(key,()=>prepareBody(car));
+        };
+      }
+      waiting.add(key);
+      builder.postMessage({name,far});
+    }catch{stopBuilder();return true;}
+  }
+  return ready;
+}
 const wheelParts = (name, style, far, side) => once(`wheel:${name}:${style}:${far}:${side}`, () => Object.entries(buildWheel(name, {detail: far ? 0 : 1, style})).map(([role, g]) => {
   if (side < 0) { // mirror across x and turn the triangles round again
     g = {...g, position: g.position.slice(), normal: g.normal.slice(), color: g.color.slice()};
@@ -216,4 +251,13 @@ export function carModel(name, color, variant = 0, {low = QUALITY_LOW, parked = 
   }
   Object.assign(g.userData, {wheels, body: name, dims: car.dims, lamps: car.lamps, eye: car.eye});
   return g;
+}
+
+// One shell per shape, shared by every distant traffic instance. No driver,
+// shadow pass or wheel animation at this range. Preserve the actual paint.
+export function distantCar(name,color,low) {
+  const meshes=once('road:'+name,()=>Object.entries(roadShell(name)).map(([role,g])=>[role,geometry(g,false,role==='trim')]));
+  const group=new THREE.Group();
+  for(const [role,geo] of meshes)group.add(new THREE.Mesh(geo,role==='paint'?paintMaterial(color,low):material(role,low,false)));
+  return group;
 }

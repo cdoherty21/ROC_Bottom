@@ -2,6 +2,7 @@
  "version": 1,
  "_note": "Work order for the whole city. District circles are approximate and only used to count progress; they are not neighborhood boundaries. Districts without a circle are not counted yet. Status is what is true today.",
  "updated": "2026-12-28",
+ "driving_followup": "Check high-speed streaming and deck transitions on I-490 and its ramps on Intel UHD 620 hardware.",
  "districts": [
   {
    "id": "downtown-core",

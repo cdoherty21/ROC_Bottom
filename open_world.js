@@ -5,9 +5,9 @@
 import * as THREE from '/vendor/three.module.min.js';
 import {makeHuman, Animator} from '/connor.js';
 import {humanoidReady, makeSkinned, ClipAnimator, HAIR_STYLES} from '/humanoid.js';
-import {vehicleModel, TRAFFIC_MIX, KINDS, bodyDims} from '/vehicles.js';
-import {PAINTS} from '/car_core.mjs';
-import {createVehicle, stepVehicle, CLASSES} from '/vehicle_physics.js';
+import {vehicleModel, trafficModel, TRAFFIC_MIX, KINDS, bodyDims} from '/vehicles.js';
+import {PAINTS, BODIES, trafficVariant} from '/car_core.mjs';
+import {createVehicle, stepVehicle, CLASSES, highwayHalf, footprint} from '/vehicle_physics.js';
 import {VehicleAudio, blip, Footsteps, pistolSound} from '/sfx.js';
 import {PistolPresenter, pullTrigger} from '/pistol3d.js';
 import {NIGHT} from '/weather.js';
@@ -151,16 +151,25 @@ export function createOpenWorld(api) {
   // Roads from the loaded chunks: graph for traffic and a segment grid for "is this carriageway?".
   let graph = {nodes: new Map(), edges: []}, segGrid = new Map(), roadSig = '';
   function refreshRoads() {
-    const roads = [], seen = new Set();
-    for (const c of api.stream().cache.values()) for (const f of c.features) {
-      if (f.kind !== 'road' || seen.has(f.id) || !DRIVABLE.has(f.tags?.highway) || f.tags?.bridge || f.tags?.tunnel || f.tags?.layer && f.tags.layer !== '0') continue;
+    const chunks=api.stream().cache;
+    // Compare actual loaded tile keys. Different tiles can have identical point counts.
+    const sig=[...chunks.keys()].sort().join('|');
+    if(sig===roadSig)return;
+    roadSig=sig;
+    const roads = [], highways=[], seen = new Set();
+    for (const c of chunks.values()) for (const f of c.features) {
+      if(f.kind!=='road'||seen.has(f.id))continue;
+      const half=highwayHalf(f.tags||{});
+      if(half){
+        highways.push({points:f.points,half,highway:f.tags.highway,name:f.tags.name||''});
+        continue;
+      }
+      if (!DRIVABLE.has(f.tags?.highway) || f.tags?.bridge || f.tags?.tunnel || f.tags?.layer && f.tags.layer !== '0') continue;
       seen.add(f.id); roads.push({id: f.id, points: f.points, highway: f.tags.highway, oneway: f.tags.oneway === 'yes', name: f.tags.name || ''});
     }
-    const sig = roads.length + ':' + roads.reduce((n, r) => n + r.points.length, 0);
-    if (sig === roadSig) return; roadSig = sig;
     graph = roadGraph(roads); segGrid = new Map();
-    for (const r of roads) for (let i = 1; i < r.points.length; i++) {
-      const [a, b] = [r.points[i - 1], r.points[i]], half = ROAD_HALF[r.highway] || 4.5;
+    for (const r of roads.concat(highways)) for (let i = 1; i < r.points.length; i++) {
+      const [a, b] = [r.points[i - 1], r.points[i]], half = r.half || ROAD_HALF[r.highway] || 4.5;
       for (let gx = Math.floor((Math.min(a[0], b[0]) - half) / 20); gx <= Math.floor((Math.max(a[0], b[0]) + half) / 20); gx++)
         for (let gy = Math.floor((Math.min(a[1], b[1]) - half) / 20); gy <= Math.floor((Math.max(a[1], b[1]) + half) / 20); gy++) {
           const k = gx + ':' + gy; if (!segGrid.has(k)) segGrid.set(k, []); segGrid.get(k).push([a, b, half, r]);
@@ -212,7 +221,9 @@ export function createOpenWorld(api) {
   function setCarBody(kind, color, variant = 0) {
     if (carBody) carMesh.remove(carBody);
     carBody = vehicleModel(kind, color, variant, {driver: 'player'}); car.variant = variant; carMesh.add(carBody); carMesh.userData.wheels = carBody.userData.wheels; carMesh.userData.name = carBody.userData.name;
-    car.kind = CLASSES[kind] ? kind : 'sedan'; carDims = bodyDims(kind, variant);
+    car.kind = CLASSES[kind] ? kind : 'sedan'; carDims = {...bodyDims(kind, variant)};
+    const spec=BODIES[carBody.userData.body];
+    carDims.tune=spec?.tune ? {...CLASSES[car.kind],...spec.tune,wheelbase:spec.wb,h:spec.height*.35} : null;
     for (const w of carBody.userData.wheels) w.rotation.order = 'YXZ'; // steer about y, then spin about the axle
     carLights = carLightRig(carBody, carDims);
   }
@@ -235,8 +246,10 @@ export function createOpenWorld(api) {
     if (!LOW) { const beam = new THREE.SpotLight(0xfff2d0, 0, 55, .55, .45, 1.2); beam.position.set(0, .75, d.len / 2); beam.target.position.set(0, -.6, d.len / 2 + 16); body.add(beam, beam.target); L.beam = beam; }
     return L;
   }
-  setCarBody('hatch', 0xb79ad8); carMesh.visible = false;
-  let carColor = 0xb79ad8, pendingCar = null;
+  let carColor = api.demoCar?.color ?? 0xb79ad8, pendingCar = null;
+  let demoPending=!!api.demoCar;
+  setCarBody(demoPending?'sedan':'hatch',carColor,api.demoCar?.variant);
+  carMesh.visible=false;
   const ringoSeat = ringoModel(); ringoSeat.scale.setScalar(.9); ringoSeat.position.set(-.38, .72, -.2); carMesh.add(ringoSeat); ringoSeat.visible = false; // passenger side (+x is the driver's left)
   let driving = false;
 
@@ -511,7 +524,7 @@ export function createOpenWorld(api) {
     if (tc) {
       traffic.cars.splice(traffic.cars.indexOf(tc), 1);
       Object.assign(car, {x: tc.x, y: tc.y, heading: tc.heading, speed: 0, steer: 0, vx: 0, vy: 0, r: 0, health: 100, placed: true}); wreckSaid = false;
-      carColor = carColors[tc.color]; setCarBody(tc.kind || TRAFFIC_MIX[idNum(tc.id) % TRAFFIC_MIX.length], carColor, idNum(tc.id) >> 3);
+      carColor = carColors[tc.color]; setCarBody(tc.kind || TRAFFIC_MIX[idNum(tc.id) % TRAFFIC_MIX.length], carColor, trafficVariant(idNum(tc.id)));
       const grumbles = ['"Only in Rochester." The driver hands over the keys and walks off toward the grocery store.', '"It\'s a lease anyway." The driver shrugs and leaves.',
         '"Bring it back with a full tank and no cat hair." Too late for the cat hair.', '"Fine. FINE. I was going to get frozen custard anyway."'];
       say([`Connor borrows the ${carMesh.userData.name}.`, grumbles[idNum(tc.id) % grumbles.length]], 7);
@@ -605,6 +618,22 @@ export function createOpenWorld(api) {
   const hidden = (x, y) => !frustum.containsPoint(V3(x, y, groundAt(x, y) + 1)) || Math.hypot(x - me.x, y - me.y) > 120;
 
   // Place the car on the nearest drivable street to its spot, along the road.
+  function testDriveStart(){
+    // Leave room in front of the car. Junction vertices can face the wrong
+    // cross street when the nearest segment is chosen by distance alone.
+    let best=null;
+    for(const e of graph.edges)for(let i=1;i<e.pts.length;i++){
+      const [x,y]=e.pts[i-1],[u,v]=e.pts[i],len=Math.hypot(u-x,v-y);
+      if(len<32||e.half<4)continue;
+      const dx=(u-x)/len,dy=(v-y)/len,offset=e.oneway?0:LANE;
+      const a=x+dx*10+dy*offset,b=y+dy*10-dx*offset,heading=Math.atan2(dy,dx);
+      const d=Math.hypot(a-me.x,b-me.y),score=Math.min(len,130)-.3*d;
+      if(d>160||score<=(best?.score??-Infinity)||!loaded(a,b))continue;
+      if(footprint(a,b,heading,carDims,.12).some(([px,py])=>carSolid(px,py)))continue;
+      best={x:a,y:b,heading,score};
+    }
+    return best;
+  }
   function placeCar() {
     let best = null;
     for (const e of graph.edges) for (const [x, y] of e.pts) { const d = Math.hypot(x - S.car.x, y - S.car.y); if (!best || d < best.d) best = {d, x, y, e}; }
@@ -612,6 +641,14 @@ export function createOpenWorld(api) {
     const r = roadAt(best.x, best.y);
     Object.assign(car, {x: best.x + Math.cos((r?.heading || 0) - Math.PI / 2) * LANE, y: best.y + Math.sin((r?.heading || 0) - Math.PI / 2) * LANE, heading: r?.heading || 0, placed: true});
     carMesh.visible = true;
+    if(demoPending){
+      const start=testDriveStart();
+      if(start)Object.assign(car,{x:start.x,y:start.y,heading:start.heading});
+      demoPending=false;
+      cam.yaw=car.heading-Math.PI/2;
+      enterCar();
+      toast(carMesh.userData.name+' • Test drive',3500);
+    }
   }
   // The car stays on the carriageway: kerbs, buildings, other cars and the river are solid.
   // Height of a vehicle: bridge decks count when the vehicle drives onto one (not when it passes under it).
@@ -695,7 +732,7 @@ export function createOpenWorld(api) {
     preUpdate(dt) {
       if (!me.ready) return false;
       if (api.reviewFlying?.()) { if ((roadsT -= dt) <= 0) { roadsT=2; refreshRoads(); } return false; }
-      if ((roadsT -= dt) <= 0) { roadsT = 2; refreshRoads(); if (!car.placed) placeCar(); }
+      if ((roadsT -= dt) <= 0) { roadsT = driving && Math.abs(car.speed)>20 ? .35 : 2; refreshRoads(); if (!car.placed) placeCar(); }
       if (pendingCar && loaded(pendingCar.x, pendingCar.y) && roadAt(pendingCar.x, pendingCar.y)) { // the car is where it was left
         const pc = pendingCar; pendingCar = null; if (pc.kind && (pc.kind !== car.kind || (pc.variant ?? 0) !== car.variant || (pc.color ?? carColor) !== carColor)) { carColor = pc.color ?? carColor; setCarBody(pc.kind, carColor, pc.variant ?? 0); }
         Object.assign(car, {x: pc.x, y: pc.y, heading: pc.heading, health: pc.health ?? 100, vx: 0, vy: 0, r: 0, placed: true}); carMesh.visible = true; }
@@ -860,9 +897,11 @@ export function createOpenWorld(api) {
       junctions3d.update(dt, graph, traffic.t, me);
       const live = new Set();
       for (const c of traffic.cars) {
-        live.add(c.id); const m = meshFor(carPool, c.id, () => vehicleModel(c.kind || TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length], carColors[c.color], idNum(c.id) >> 3));
+        live.add(c.id); const m = meshFor(carPool, c.id, () => trafficModel(c.kind || TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length], carColors[c.color], trafficVariant(idNum(c.id)), LOW));
         m.position.copy(V3(c.x, c.y, rideZ(c))); m.rotation.y = c.heading + Math.PI / 2; m.visible = true;
-        if (Math.hypot(c.x - me.x, c.y - me.y) < 60) for (const w of m.userData.wheels) w.rotation.x += c.speed * dt / (m.userData.dims?.wheelR || .34);
+        const d2=m.position.distanceToSquared(camera.position);
+        const close=m.userData.updateRange ? m.userData.updateRange(d2) : m;
+        if (close && d2<3600) for (const w of close.userData.wheels) w.rotation.x += c.speed * dt / (close.userData.dims?.wheelR || .34);
       }
       traffic.peds.forEach((p, i) => {
         live.add(p.id); const m = meshFor(pedPool, p.id, () => pedModel(p.look));

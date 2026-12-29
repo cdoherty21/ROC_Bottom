@@ -1,5 +1,7 @@
 # Next session: start here
 
+Vehicle work, December 28. Use the regular game for normal traffic. For a temporary test drive append `?start=0&drive=stradaSV&quality=low`. Other body ids are in PERFORMANCE_BENCHMARKS.md. Run node tests/test_cars.mjs, node tests/test_vehicle_physics.mjs and node tests/test_gameplay.mjs. Sibley work is paused.
+
 Sibley has two East Main entrances (Mercantile at MAIN_BAYS[1] and business lobby) and a North Clinton entrance. Check all three after any exterior change in both Low and Auto. Test the business elevator (1–6) and the return down the stairs. The upper routes are estimated and stop at the modeled tower roof boundary on level 6. Run node tests/test_interiors.mjs to compare collision and mesh cost. See [interior progress](docs/INTERIOR_PROGRESS.md).
 
 **December 28, 2026:** new visual work happens in the browser game. Read [docs/WEB_VERSION.md](docs/WEB_VERSION.md): how buildings stream, how to add one, and the rule that every building gets a researched purpose and real signs. Run `node tools/cloud.mjs map` and `node tools/cloud.mjs buildings` first.

@@ -33,7 +33,7 @@ const forwardOf = v => v.vx;
 // inp: {throttle 0..1, brake 0..1 (reverse when stopped), steer -1..1 (+ = left), handbrake bool}.
 // solid(x, y) -> bool for the footprint test. dims: {len, width}. Returns {impact (m/s into the obstacle), slide}.
 export function stepVehicle(v, inp, dt, solid, dims = {len: 4.5, width: 1.85}) {
-  const P = CLASSES[v.kind], n = Math.max(1, Math.ceil(dt / (1 / 120))), h = dt / n;
+  const P = dims.tune || CLASSES[v.kind], n = Math.max(1, Math.ceil(dt / (1 / 120))), h = dt / n;
   let impact = 0;
   for (let i = 0; i < n; i++) impact = Math.max(impact, substep(v, P, inp, h, solid, dims));
   // Body motion (renderer): pitch from longitudinal, roll from lateral acceleration; springy, damped.
@@ -61,7 +61,7 @@ function substep(v, P, inp, dt, solid, dims) {
   let Fx = 0; v.braking = false; v.reversing = false;
   if (throttle > .02) {
     if (v.vx < -.4) { Fx += P.brake * m * throttle; v.braking = true; }
-    else Fx += Math.min(m * 4.2, P.power / Math.max(4, spd)) * throttle * (v.vx > P.maxSpeed ? 0 : 1);
+    else Fx += Math.min(m * (P.accel || 4.2), P.power / Math.max(4, spd)) * throttle * (v.vx > P.maxSpeed ? 0 : 1);
   }
   if (brakeIn > .02) {
     if (v.vx > .4) { Fx -= P.brake * m * brakeIn; v.braking = true; }
@@ -128,4 +128,15 @@ export function bump(v, fromX, fromY, relSpeed) {
   const px = dx / L * relSpeed * .5, py = dy / L * relSpeed * .5;
   v.vx += px * c + py * s; v.vy += -px * s + py * c; v.r += (Math.random() - .5) * relSpeed * .15;
   if (relSpeed > 4) v.health = Math.max(0, v.health - (relSpeed - 4) * (relSpeed - 4) * .12);
+}
+
+// Match the game renderer's carriageway, including one-way motorway ramps.
+// Keep these out of the city AI graph, which assumes surface intersections.
+export function highwayHalf(tags){
+  const {highway,bridge,tunnel}=tags;
+  if(!['motorway','motorway_link','trunk','trunk_link'].includes(highway)||
+     (tunnel&&tunnel!=='no')||(Number(tags.layer)<0&&bridge!=='yes'))return 0;
+  const width=Number(tags.width), lanes=Number(tags.lanes);
+  if(width>0&&width<40)return width/2;
+  return lanes>0&&lanes<=10?lanes*1.65:highway.endsWith('_link')?3.2:5;
 }

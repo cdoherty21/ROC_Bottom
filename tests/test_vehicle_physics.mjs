@@ -46,3 +46,27 @@ v = createVehicle('sedan'); drive(v, {throttle: 1}, 15); assert.ok(v.gear >= 3 &
 const dist = dt => { const q = createVehicle('sedan'); drive(q, {throttle: 1, steer: .2}, 6, open, dt); return Math.hypot(q.x, q.y); };
 assert.ok(Math.abs(dist(1 / 20) - dist(1 / 60)) / dist(1 / 60) < .02, 'frame rate independent');
 console.log(`Vehicle physics tests passed (sedan 0-100 ${sedan.toFixed(1)} s, van ${van.toFixed(1)} s): accel, top speed, braking, reverse, pitch, steering, stable cornering, handbrake drift, class roll, crashes/damage, gears, frame rate`);
+
+// Same input and road, but with each trim's actual tuning and wheelbase.
+import {BODIES} from '../car_core.mjs';
+function trial(name,dt){
+  const s=BODIES[name],c=createVehicle('sedan');
+  const dims={len:s.len,width:s.width,tune:{...CLASSES.sedan,...s.tune,wheelbase:s.wb,h:s.height*.35}};
+  let time=0;
+  while(c.speed<27.78 && time<12){stepVehicle(c,{throttle:1},dt,open,dims);time+=dt;}
+  assert.ok(time<12);
+  for(let i=0;i<55/dt;i++)stepVehicle(c,{throttle:1,steer:Math.sin(i*dt)*.018},dt,open,dims);
+  assert.ok(c.speed>45 && c.speed<s.tune.maxSpeed+1 && Number.isFinite(c.heading));
+  return time;
+}
+for(const [street,sport] of [['summit','summitR'],['regent','regentS'],['seneca','senecaRS'],['strada','stradaSV']]){
+  const t=trial(sport,1/60);
+  assert.ok(t<trial(street,1/60));
+  assert.ok(Math.abs(trial(sport,1/30)-t)<.05);
+}
+import {highwayHalf} from '../vehicle_physics.js';
+assert.equal(highwayHalf({highway:'motorway',lanes:'2'}),3.3);
+assert.equal(highwayHalf({highway:'motorway_link',lanes:'1'}),1.65);
+assert.equal(highwayHalf({highway:'trunk',bridge:'yes',width:'10'}),5);
+assert.equal(highwayHalf({highway:'motorway',tunnel:'yes'}),0);
+assert.equal(highwayHalf({highway:'footway'}),0);

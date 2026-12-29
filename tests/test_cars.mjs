@@ -1,7 +1,7 @@
 // Pure checks of the car bodies (car_core.mjs): sizes, clean meshes at both detail levels, wheels in their
 // arches, trim lying on the body, and the traffic mix against the NY DMV counts it is taken from.
 import assert from 'node:assert/strict';
-import {BODIES, STYLES, DMV, PAINTS, TRAFFIC_MIX, PARK_MIX, bodyFor, buildCar, buildWheel, buildDriver, curve} from '../car_core.mjs';
+import {BODIES, STYLES, DMV, PAINTS, TRAFFIC_MIX, PARK_MIX, bodyFor, demoCar, trafficVariant, roadShell, buildCar, buildWheel, buildDriver, curve} from '../car_core.mjs';
 import {LANE} from '../gameplay.js';
 
 const count = g => Object.values(g).reduce((n, o) => n + o.position.length / 9, 0);
@@ -58,8 +58,34 @@ const widest = l => Math.max(...l.flatMap(k => (STYLES[k] || [[k]]).map(([b]) =>
 assert.ok(5 - .08 - widest(PARK_MIX) - .35 > LANE + widest(TRAFFIC_MIX.filter(k => k !== 'taxi')) / 2, 'traffic lane clear of parked cars');
 
 // Variants are stable, use every body, and roughly keep their weights.
-for (const [kind, list] of Object.entries(STYLES)) { const seen = {}; for (let v = 0; v < 4000; v++) { const b = bodyFor(kind, v); assert.equal(b, bodyFor(kind, v)); seen[b] = (seen[b] || 0) + 1; }
-  for (const [b, w] of list) assert.ok(Math.abs(seen[b] / 4000 - w / 20) < .06, `${kind}: ${b} ${seen[b]}`); }
+for(const [kind,list] of Object.entries(STYLES)){
+  const seen={},total=list.reduce((sum,[,w])=>sum+w,0);
+  for(let id=1;id<=100000;id++){
+    const v=trafficVariant(id),name=bodyFor(kind,v);
+    assert.equal(name,bodyFor(kind,v));
+    seen[name]=(seen[name]||0)+1;
+  }
+  for(const [name,w] of list){
+    const expected=100000*w/total;
+    assert.ok(seen[name]>0 && Math.abs(seen[name]-expected)<5*Math.sqrt(expected),name+' frequency '+seen[name]);
+  }
+}
+const rolls={};
+for(let id=0;id<250000;id++){
+  const name=bodyFor(TRAFFIC_MIX[id%TRAFFIC_MIX.length],trafficVariant(id));
+  rolls[name]=(rolls[name]||0)+1;
+}
+for(const [base,rare] of [['regent','regentS'],['summit','summitR'],['seneca','senecaRS'],['strada','stradaSV']])
+  assert.ok(rolls[base]>rolls[rare] && rolls[rare]>0,base+' more common than '+rare);
+assert.ok(rolls.strada+rolls.stradaSV<100);
+assert.equal(demoCar('bogus'),null);
+for(const [name,spec] of Object.entries(BODIES)){
+  if(spec.tune)assert.equal(bodyFor('sedan',demoCar(name).variant),name);
+  const shell=roadShell(name);
+  assert.equal(Object.keys(shell).length,4);
+  assert.ok(count(shell)<400,name+' highway budget');
+  for(const g of Object.values(shell))assert.ok(g.position.every(Number.isFinite)&&g.normal.every(Number.isFinite));
+}
 assert.equal(bodyFor('bus'), null); assert.equal(bodyFor('plow'), null);
 const c = curve([[0, 0], [1, 1], [2, 1]]); assert.ok(c(1.5) <= 1 + 1e-9 && c(-5) === 0 && c(9) === 1);
 console.log('Car tests passed: ' + Object.keys(BODIES).length + ' bodies, bus and plow at two detail levels, sizes, wheels, plates, DMV mix and paints');

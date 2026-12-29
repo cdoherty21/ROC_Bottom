@@ -94,3 +94,27 @@ A separate stationary chunk-target microbenchmark of 100,000 ticks took
 391 ms on Low, 782 ms on Auto, 2,778 ms on Workstation. Because that averages
 under 0.03 ms per tick on this container, the stream scheduler was left alone.
 No measured gameplay FPS claim; actual Intel UHD 620 tests still needed.
+
+## Fleet and driving, December 28, 2026
+
+The following results are from an isolated Chromium WebGL scene using software rendering. Nine sedan variants on the same sightline at 110 m, fixed lighting, shadows off, one scene pass. The comparison uses the previous vehicleModel render path and the new trafficModel path for the same car ids. These are renderer counts for vehicles alone. They do not predict city FPS or streaming latency.
+
+| Preset | Previous calls | New calls | Previous triangles | New triangles |
+|---|---:|---:|---:|---:|
+| Low | 162 | 36 | 45,604 | 2,880 |
+| Auto | 171 | 36 | 51,004 | 2,880 |
+
+The shell switches back to the existing body path within 48 m on Low or 70 m on Auto, with 10 m hysteresis. A module worker prepares bodies ahead of the switch when supported. Special liveries have their own path. The player always uses the detailed mesh. The temporary drive links use the same game, bypass the main save, and do not change normal odds.
+
+| Body id for drive query | In-game label | Weight per 10,000 sedan selections |
+|---|---|---:|
+| regent | Regent 350 | 620 |
+| summit | Summit 320 | 500 |
+| summitR | Summit R Competition | 105 |
+| regentS | Regent 63 Blackline | 80 |
+| seneca | Seneca Six | 65 |
+| senecaRS | Seneca RS | 25 |
+| strada | Strada V10 | 7 |
+| stradaSV | Strada SV12 | 3 |
+
+These are design weights within the sedan pool. The model split and tuning are estimates for gameplay. The overall traffic mix still uses four sedan slots per 25 ordinary traffic ids. The two Stradas together therefore target about one per 6,250 traffic ids. This is not a guaranteed encounter interval. Verify a full route with the same weather, speed, vehicle, traffic and camera before drawing conclusions about highway frame time.
