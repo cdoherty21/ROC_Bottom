@@ -138,3 +138,37 @@ body #gs-start.gs-has-menu-art .gs-tag {
   body #gs-start.gs-has-menu-art {--roc-hero-w:100vw;--roc-hero-h:calc(100vw * 9 / 16);}
   body #gs-start.gs-has-menu-art .gs-tag {top:calc(var(--roc-hero-h) * .367);left:calc(var(--roc-hero-w)*.059);font-size:clamp(12px,calc(var(--roc-hero-w)*.026),25px);}
 }
+
+/* Campaign selector: original game typography, clean readable chapters,
+   muted unavailable rows with no fake clickable affordance. */
+body #gs-story{background-image:linear-gradient(110deg,#080b14ed,#0a1721e6),var(--roc-menu-art);align-items:center;justify-content:center;}
+.roc-campaign-panel{display:flex;flex-direction:column;min-height:0;width:min(1080px,100%);max-height:100%;overflow:auto;background:#111d2bed;border:1px solid #c7ad7666;border-top:3px solid #e2c48c;border-radius:12px;color:#f6efe1;font:14px/1.5 system-ui;box-shadow:0 22px 60px #0008;scrollbar-width:thin;scroll-padding:12px;}
+.roc-campaign-header{display:flex;align-items:flex-start;justify-content:space-between;padding:22px 25px 12px;gap:14px}
+.roc-campaign-header h2{font:900 clamp(28px,4vw,47px)/1.05 system-ui;letter-spacing:-.04em;margin:4px 0;color:#f0dfb9}
+.roc-campaign-header p{margin:5px 0;color:#b7c4d2}
+.roc-campaign-intro{padding:0 25px 16px;border-bottom:1px solid #a9bac330}
+.roc-campaign-intro p{margin:0 0 11px;color:#d3dbe4}
+.roc-campaign-intro small{display:block;color:#9eabb9;margin-top:8px;font-size:11px}
+body #gs-story button{cursor:pointer;border:1px solid #96a8ba55;color:#f6efe1;background:#1c2b3d;font:600 14px/1.3 system-ui;border-radius:6px;padding:10px 13px;text-align:left;display:flex;align-items:center;gap:8px;min-height:42px}
+body #gs-story button:hover:not(:disabled){background:#2e435a;border-color:#f0dfb9}
+body #gs-story button:focus-visible{outline:2px solid #f0dfb9;outline-offset:2px}
+body #gs-story .roc-campaign-continue{background:#f0dfb9;color:#17202b;border-color:#f0dfb9;font-weight:800}
+body #gs-story button.roc-campaign-continue:hover:not(:disabled){background:#e6cd9d;color:#15202a}
+.roc-campaign-acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:18px 25px 24px;align-items:start}
+.roc-campaign-act{border:1px solid #a9bac338;border-radius:7px;overflow:hidden;background:#172332}
+.roc-campaign-act header{padding:13px 13px 11px;border-bottom:1px solid #a9bac338;background:#243347}
+.roc-campaign-act header>span{font:750 11px system-ui;letter-spacing:.12em;text-transform:uppercase;color:#d9bb88}
+.roc-campaign-act h3{font:800 18px/1.23 system-ui;margin:4px 0;color:#fff4e3}
+.roc-campaign-missions{padding:7px;display:grid;gap:6px}
+body #gs-story .roc-campaign-missions button{width:100%;padding:9px 10px;min-width:0;border-color:#61758d55}
+.roc-mission-number{font:800 16px system-ui;min-width:26px;color:#d9bb88}
+.roc-mission-info{flex:1;min-width:0}
+.roc-mission-info strong{display:block;overflow-wrap:anywhere;font:650 13px/1.27 system-ui}
+.roc-mission-info small{display:block;font:500 10px/1.25 system-ui;color:#a7bfce;margin-top:3px}
+.roc-mission-glyph{font:300 21px system-ui;color:#d9bb88}
+body #gs-story button[data-state=current]{border-color:#d7b878;background:#314257}
+body #gs-story button[data-state=complete] .roc-mission-info small{color:#83d2a5}
+body #gs-story button:disabled{cursor:default;background:#172230;color:#bcc6d1;border-color:#53607040;opacity:.74}
+body #gs-story button:disabled .roc-mission-number,body #gs-story button:disabled .roc-mission-glyph{color:#a0a9b5}
+body #gs-story button:disabled .roc-mission-info small{color:#b6bcc5}
+@media(max-width:670px){.roc-campaign-acts{grid-template-columns:1fr;gap:10px;padding:12px}.roc-campaign-header{padding:14px 13px 7px}.roc-campaign-intro{padding:0 13px 12px}.roc-campaign-panel{max-height:100dvh}.roc-campaign-header h2{font-size:28px}}

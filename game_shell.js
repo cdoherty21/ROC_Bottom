@@ -1,3 +1,5 @@
+import {STORY_CATALOG,missionMenu,previewURL,previewMissionFromQuery} from './story_menu.mjs';
+import {readStory,STORY_KEY} from './story_core.mjs';
 // Game front end for ROC Bottom: start menu, themed loading screen, pause menu with settings
 // (season, weather, time of day, radio, quality, hints), controls and credits, and a clean HUD that keeps
 // only the minimap with your location under it. Everything else lives in the pause menu (Esc / P / Start).
@@ -61,6 +63,13 @@ export function worldFrameMode({opaque=false, paused=false, ready=true, warmed=f
   return dirty || previous !== 'paused' || elapsed >= 1000 ? 'paused' : 'held';
 }
 
+// Accessible list of the Bible outline. Unknown/unmatched missions are disabled;
+ // matching runtime missions are explicitly staging prototypes, not final sets.
+export function storyMenuMarkup(progress={}) {
+  const acts=missionMenu(STORY_CATALOG,progress),all=acts.flatMap(a=>a.missions),count=all.filter(m=>m.available).length;
+  const status={unavailable:'Not built',complete:'Completed · replay',current:progress.active?'Resume checkpoint':'Start next prototype',prototype:'Playable prototype'};
+  return '<header class="roc-campaign-header"><div><span class="roc-ui-kicker">ROC BOTTOM / STORY MODE</span><h2 id="gs-story-title">The Campaign</h2><p>'+count+' playable staging missions · '+all.length+' Story Bible missions</p></div><button type="button" data-campaign="back" class="roc-campaign-back">'+icon('back')+' Back</button></header><div class="roc-campaign-intro"><p>The mission list follows the Story Bible. Playable prototypes use existing gameplay and mapped city staging; final regional scenes and interiors are still in development. Playtests outside your current checkpoint do not change your saves.</p><button type="button" data-campaign="continue" class="roc-campaign-continue">'+icon('play')+' '+(progress.active||progress.index>0?'Continue saved prototype campaign':'Start existing prototype campaign')+'</button><small>The existing campaign is a separate earlier prototype. '+(all.length-count?String(all.length-count)+' current Bible titles are not yet implemented.':'All current Bible titles have corresponding prototypes.')+'</small></div><div class="roc-campaign-acts">'+acts.map(a=>'<section class="roc-campaign-act"><header><span>'+esc(a.label)+'</span><h3>'+esc(a.title)+'</h3></header><div class="roc-campaign-missions">'+a.missions.map(m=>'<button type="button" data-mission="'+m.id+'" data-state="'+m.status+'" '+(m.available?'':'disabled aria-disabled="true"')+'><span class="roc-mission-number">'+String(m.id).padStart(2,'0')+'</span><span class="roc-mission-info"><strong>'+esc(m.title)+'</strong><small>'+status[m.status]+'</small></span><span class="roc-mission-glyph" aria-hidden="true">'+(m.available?'›':'—')+'</span></button>').join('')+'</div></section>').join('')+'</div>';
+}
 export function createShell(api) {
   const s = loadSettings();
   const style = document.createElement('style'); style.textContent = CSS; document.head.append(style);
@@ -69,8 +78,8 @@ export function createShell(api) {
   const mk = (id, html) => { const d = document.createElement('div'); d.id = id; d.className = 'gs-screen'; d.innerHTML = html; document.body.append(d); return d; };
   const title = '<h1>ROC <span>BOTTOM</span></h1><div class="gs-tag">It\'s all downhill from here.</div>';
   const saved = () => { try { return !!localStorage.getItem('roc.save.v1') || !!localStorage.getItem('roc.missions.v1'); } catch { return false; } };
-  const storySaved=()=>{try{const p=JSON.parse(localStorage.getItem('roc.story.v1')||'null');return !!p&&(p.active||p.index>0);}catch{return false;}};
-  const start = mk('gs-start', title + `<div class="gs-menu"><button id="gs-play">${icon('play')}<span id="gs-play-label">${storySaved() ? 'Continue Story' : 'Story Mode'}</span></button><button id="gs-free-roam">${icon('map')}<span id="gs-roam-label">${saved() ? 'Continue Free Roam' : 'Free Roam'}</span></button><button id="gs-settings-btn">${icon('settings')}<span>Settings</span></button><button id="gs-controls-btn">${icon('controller')}<span>Controls</span></button><button id="gs-credits-btn">${icon('info')}<span>Credits</span></button></div>` + SKYLINE +
+  const storyState=()=>{try{return readStory(localStorage.getItem(STORY_KEY));}catch{return readStory(null);}};
+  const start = mk('gs-start', title + `<div class="gs-menu"><button id="gs-play">${icon('play')}<span id="gs-play-label">Story Mode</span></button><button id="gs-free-roam">${icon('map')}<span id="gs-roam-label">${saved() ? 'Continue Free Roam' : 'Free Roam'}</span></button><button id="gs-settings-btn">${icon('settings')}<span>Settings</span></button><button id="gs-controls-btn">${icon('controller')}<span>Controls</span></button><button id="gs-credits-btn">${icon('info')}<span>Credits</span></button></div>` + SKYLINE +
     '<div class="gs-small">An original parody of Rochester, NY. All characters, businesses and broadcasts are fictional.</div>');
   if (document.querySelector('meta[name="roc-menu-art"]')) start.classList.add('gs-has-menu-art');
   const release = document.querySelector('meta[name="roc-release"]')?.content;
@@ -92,6 +101,10 @@ export function createShell(api) {
   update.onclick = () => { if (!latest || playing) return; const u = new URL(location.href); u.searchParams.set('release', latest); location.replace(u); };
   const loading = mk('gs-loading', title + '<div class="gs-bar"><i id="gs-bar"></i></div><p id="gs-tip" data-roc-tip>Press M to open the world map and plan a route.</p><div id="gs-load-note" class="gs-small" hidden></div>' + SKYLINE);
   loading.classList.add('gs-hide');
+  const storyMenu=mk('gs-story','<section class="roc-campaign-panel" role="dialog" aria-modal="true" aria-labelledby="gs-story-title"></section>'); storyMenu.classList.add('gs-hide');
+  const storyPanel=storyMenu.querySelector('.roc-campaign-panel');
+  function openStoryMenu(){storyPanel.innerHTML=storyMenuMarkup(storyState());start.classList.add('gs-hide');storyMenu.classList.remove('gs-hide');storyPanel.querySelector('[data-campaign=back]')?.focus({preventScroll:true});}
+  function closeStoryMenu(){storyMenu.classList.add('gs-hide');start.classList.remove('gs-hide');$('gs-play').focus({preventScroll:true});}
   const pause = mk('gs-pause', '<div class="gs-panel" id="gs-panel" role="dialog" aria-modal="true" aria-labelledby="gs-page-title"></div>'); pause.classList.add('gs-hide');
   let playing = false, paused = false;
 
@@ -163,7 +176,7 @@ export function createShell(api) {
     if (go === 'resume') closePause();
     else if (go === 'back') returnFromPage();
     else if (go === 'respawn') { closePause(); api.respawn?.(); }
-    else if (go === 'title') { api.onTitle?.(); playing = false; paused = false; pause.classList.add('gs-hide'); start.classList.remove('gs-hide'); $('gs-play-label').textContent=storySaved()?'Continue Story':'Story Mode'; $('gs-roam-label').textContent=saved()?'Continue Free Roam':'Free Roam';checkRelease(); }
+    else if (go === 'title') { api.onTitle?.(); playing = false; paused = false; pause.classList.add('gs-hide'); start.classList.remove('gs-hide'); $('gs-play-label').textContent='Story Mode'; $('gs-roam-label').textContent=saved()?'Continue Free Roam':'Free Roam';checkRelease(); }
     else page(go);
   });
   function returnFromPage() {
@@ -185,20 +198,28 @@ export function createShell(api) {
   });
   pause.addEventListener('input', e => { const k = e.target.dataset.k; if (k && e.target.type === 'range') { s[k] = Number(e.target.value); const out=pause.querySelector('[data-value="'+k+'"]'); if(out)out.textContent=formatRange(k,s[k],out.dataset.unit||''); saveSettings(s); api.apply?.(s, k); } });
   const begin=mode=>{
-    start.classList.add('gs-hide'); playing=true; api.onPause?.(false); api.onStart?.(mode);
+    start.classList.add('gs-hide'); storyMenu.classList.add('gs-hide'); playing=true; api.onPause?.(false); api.onStart?.(mode);
     if (!api.ready()) { loading.classList.remove('gs-hide'); window.rocLoading?.start(loading); }
   };
-  $('gs-play').onclick=()=>begin('story'); $('gs-free-roam').onclick=()=>begin('free');
+  $('gs-play').onclick=openStoryMenu; $('gs-free-roam').onclick=()=>begin('free');
+  storyMenu.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
+    if(b.dataset.campaign==='back')return closeStoryMenu();
+    if(b.dataset.campaign==='continue')return begin('story');
+    if(b.dataset.mission){const id=Number(b.dataset.mission),row=missionMenu(STORY_CATALOG,storyState()).flatMap(a=>a.missions).find(m=>m.id===id);if(!row?.available)return;if(row.current)return begin('story');const url=previewURL(location.href,id);if(url)location.assign(url.href);}
+  });
+  storyMenu.addEventListener('keydown',e=>{if(e.key!=='Tab')return;const items=[...storyPanel.querySelectorAll('button:not(:disabled)')];if(!items.length)return;if((e.shiftKey&&document.activeElement===items[0])||(!e.shiftKey&&document.activeElement===items.at(-1))){e.preventDefault();(e.shiftKey?items.at(-1):items[0]).focus();}});
   for (const [b, p] of [['gs-settings-btn', 'settings'], ['gs-controls-btn', 'controls'], ['gs-credits-btn', 'credits']]) $(b).onclick = () => { start.classList.add('gs-hide'); openPause(p, 'start'); };
   addEventListener('keydown', e => {
     const k = e.key.toLowerCase();
+    if(!playing&&!storyMenu.classList.contains('gs-hide')){if(k==='escape'){e.preventDefault();closeStoryMenu();}return;}
     if (!playing) { if(k==='escape' && paused){e.preventDefault();returnFromPage();} else if (k === 'enter' && !start.classList.contains('gs-hide') && !['BUTTON','INPUT','SELECT'].includes(e.target?.tagName)) $('gs-play').click(); return; }
     if ((k === 'escape' || k === 'p') && !e.repeat && api.canPause?.() !== false) {
       if (paused) { if(k==='escape' && currentPage!=='pause')returnFromPage();else closePause(); } else if (k === 'p' || !document.pointerLockElement) openPause();
     }
   });
   // Skip the start menu for automated tests and direct links (?start=0).
-  if (new URLSearchParams(location.search).get('start') === '0') { start.classList.add('gs-hide'); playing=true; if(new URLSearchParams(location.search).get('story')==='1')api.onStart?.('story'); } else { checkRelease(); setInterval(checkRelease, 60000); }
+  const launch=new URLSearchParams(location.search);
+  if (launch.get('start') === '0' && (!launch.has('mission')||previewMissionFromQuery(launch))) { start.classList.add('gs-hide'); playing=true; if(new URLSearchParams(location.search).get('story')==='1')api.onStart?.('story'); } else { checkRelease(); setInterval(checkRelease, 60000); }
 
   let t = 0;
   const shell = {

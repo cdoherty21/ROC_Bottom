@@ -124,7 +124,7 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/facade_fx.js":("facade_fx.js","application/javascript; charset=utf-8"),
           "/gameplay.js":("gameplay.js","application/javascript; charset=utf-8"),
           "/open_world.js":("open_world.js","application/javascript; charset=utf-8"),
-          "/story_campaign.mjs":("story_campaign.mjs","application/javascript; charset=utf-8"),"/story_core.mjs":("story_core.mjs","application/javascript; charset=utf-8"),"/story_sites.mjs":("story_sites.mjs","application/javascript; charset=utf-8"),"/phone_ui.mjs":("phone_ui.mjs","application/javascript; charset=utf-8"),"/story3d.js":("story3d.js","application/javascript; charset=utf-8"),"/gameplay.json":("shared_world/gameplay_liberty_pole.json","application/json; charset=utf-8"),
+          "/story_campaign.mjs":("story_campaign.mjs","application/javascript; charset=utf-8"),"/story_core.mjs":("story_core.mjs","application/javascript; charset=utf-8"),"/story_menu.mjs":("story_menu.mjs","application/javascript; charset=utf-8"),"/story_sites.mjs":("story_sites.mjs","application/javascript; charset=utf-8"),"/phone_ui.mjs":("phone_ui.mjs","application/javascript; charset=utf-8"),"/story3d.js":("story3d.js","application/javascript; charset=utf-8"),"/gameplay.json":("shared_world/gameplay_liberty_pole.json","application/json; charset=utf-8"),
           "/gps.css":("gps.css","text/css; charset=utf-8"),
           "/roc_hdr.js":("roc_hdr.js","application/javascript; charset=utf-8"),
           "/shared3d.js":("shared3d.js","application/javascript; charset=utf-8"),
