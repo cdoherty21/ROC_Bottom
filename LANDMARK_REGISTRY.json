@@ -1128,7 +1128,7 @@
   {
    "id": "rsf-warehouse",
    "name": "RSF Restaurant Supply",
-   "district": "north-street",
+   "district": "remaining-city",
    "map_names": [
     "rsf restaurant supply"
    ],
