@@ -1049,7 +1049,6 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       const base=Number.isFinite(v.z)?v.z:vehicleGroundAt(v.x,v.y,groundAt(v.x,v.y)+.6);
       if(!Number.isFinite(base))return;
       const shape=vehiclePrism({...v,kind},dims||bodyDims(kind,variant),base);
-      if(z+CHARACTER.height+.5<shape.base||z-3.5>shape.top)return;
       shapes.push(shape);
     };
     if(car.placed&&vehicleContactEnabled({own:true,seated:driving,boarding:!!boarding,ignore:car===ignoreVehicle,includeOccupied}))add(car,car.kind,car.variant,carDims);

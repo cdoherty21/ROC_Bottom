@@ -1389,7 +1389,7 @@ function buildChunk(id, features, d, streets) {
       const role=['tree','planter'].includes(item.k)?'curb_'+item.k:item.k;
       (groups[role] ||= []).push(item);
     }
-    for(const [role,items] of Object.entries(groups)) placeScanned(role,items,group);
+    for(const [role,items] of Object.entries(groups)) placeScanned(role,items,group,{onPlaced:()=>{const list=items.map(f=>fixturePrism({...f,k:role})).filter(Boolean);(group.userData.runtimeColliders??=[]).push(...list);}});
   }
   if (furniture.length) {
     const built=new Set(['bench','bin','hydrant','manhole','power_pole','bike_rack','drain','utility_box','post_box','stop_sign','meter']);
@@ -1400,7 +1400,8 @@ function buildChunk(id, features, d, streets) {
     addSurveyObjects(group,seenLamps.map(f=>({...f,rot:turn('lamp',f)})),(x,y)=>meshHeight(x,y)+.28);
     const glow=lampGlow(seenLamps.map(f=>({x:f.x,y:f.y,ground:meshHeight(f.x,f.y)+.28,head:4.45})),{low:LOW});group.add(glow.group);disposables.push(...glow.disposables);
   } else if (lamps.length && hasProp('lamp')) {
-    placeScanned('lamp', lamps.map(([x, y]) => ({x, y, z: meshHeight(x, y) + .28, rot: turn('lamp', {x, y})})), group);
+    const lampItems=lamps.map(([x,y])=>({x,y,z:meshHeight(x,y)+.28,rot:turn('lamp',{x,y}),k:'lamp'}));
+    placeScanned('lamp',lampItems,group,{onPlaced:()=>{(group.userData.runtimeColliders??=[]).push(...lampItems.map(fixturePrism).filter(Boolean));}});
     const glow = lampGlow(lamps.map(([x, y]) => ({x, y, ground: meshHeight(x, y) + .28, head: 4.15})), {low: LOW});
     group.add(glow.group); disposables.push(...glow.disposables);
   } else if (lamps.length) {
@@ -1446,7 +1447,7 @@ function buildChunk(id, features, d, streets) {
   const swatchRoofs = new Builder(), painted = new Map();
   const libertyBatches = new Map(), sibleyBatches = new Map();
   const mappedSolid=(group.userData.surveyObjects||[]).map(fixturePrism).filter(Boolean);
-  if(!seenLamps.length)for(const [x,y] of lamps){const q=fixturePrism({k:'lamp',x,y,z:meshHeight(x,y)+.28});if(q)mappedSolid.push(q);}
+  if(!seenLamps.length&&!hasProp('lamp'))for(const [x,y] of lamps){const q=fixturePrism({k:'lamp',x,y,z:meshHeight(x,y)+.28});if(q)mappedSolid.push(q);}
   const walls = Object.fromEntries(STYLES.map(s => [s, new Builder()])), roofs = new Builder(), colliders = [...parkedSolid,...barrierSolids,...mappedSolid];
   const soffits = new Builder(), lobbyFloors = new Builder(), columns = [], parapets = new Builder(), units = [];
   let handMatched = 0;
@@ -2013,7 +2014,7 @@ function buildChunk(id, features, d, streets) {
   add(gardenWalks.geometry(), WALK, false, true);
   dress?.build(group, disposables);
   { // name boards of the real businesses mapped here; photographic buildings carry their own signs
-    const own = features.filter(q => isBusiness(q) && q.points[0][0] >= x0 && q.points[0][0] < x1 && q.points[0][1] >= y0 && q.points[0][1] < y1); if (own.length) { const hosts = colliders.filter(c => c.rings?.[0]?.length > 2 && !c.parked).map(c => ({ring: c.rings[0], top: c.top, tags: c.f?.tags, skip: !!c.civic || RECON.ids.has(c.f?.id)})), list = boards(own, hosts, groundAt); if (list.length) { const q = signMesh(list, {low: LOW}); group.add(q.root); disposables.push(q); } }
+    const own = features.filter(q => isBusiness(q) && q.points[0][0] >= x0 && q.points[0][0] < x1 && q.points[0][1] >= y0 && q.points[0][1] < y1); if (own.length) { const hosts = colliders.filter(c => c.f && c.rings?.[0]?.length > 2 && !c.parked).map(c => ({ring: c.rings[0], top: c.top, tags: c.f?.tags, skip: !!c.civic || RECON.ids.has(c.f?.id)})), list = boards(own, hosts, groundAt); if (list.length) { const q = signMesh(list, {low: LOW}); group.add(q.root); disposables.push(q); } }
   }
   forms.build(group, disposables);
   if (relief?.length) {
@@ -2097,7 +2098,7 @@ function buildChunk(id, features, d, streets) {
     const masks=grassAreas.map(a=>({rings:a.rings,box:bbox(a.rings[0]),lift:a.lift??.07}));
     const blocked=(streets||[]).filter(s=>['road','sidewalk','parking','plaza','bike'].includes(s.kind));
     const blockCells=spatialCells(blocked,s=>bbox(s.rings[0]));
-    const buildings=colliders.filter(c=>!c.parked&&c.rings?.length),buildCells=spatialCells(buildings,c=>c.box,16,.3);
+    const buildings=colliders.filter(c=>!c.parked&&c.rings?.length&&c.group!==COLLISION_GROUPS.WORLD),buildCells=spatialCells(buildings,c=>c.box,16,.3);
     const localBoxes=masks.map(m=>[m.box[0]+x0,m.box[1]+y0,m.box[2]+x0,m.box[3]+y0]);
     registerTurf(group,[x0,y0,x1,y1],localBoxes,(x,y)=>{
       const a=x-x0,b=y-y0;
@@ -2190,6 +2191,7 @@ function colliderHit(x, y, z, radius=RADIUS) {
   if (SHARED?.hit(x, y, z, radius)) return true;
   for (const c of chunks.values()) {
     if (!c.colliders) continue;
+    for(const b of c.group?.userData.runtimeColliders||[])if(pointHitsPrism(x,y,z,b,radius))return true;
     for (const b of radius<=.4&&c.collisionCells ? cellItems(c.collisionCells,x,y) : c.colliders) {
       if(Number.isFinite(b.r)||b.group===COLLISION_GROUPS.VEHICLE||b.group===COLLISION_GROUPS.WORLD){if(pointHitsPrism(x,y,z,b,radius))return true;continue;}
       const [a, bb, cc, d] = b.box;
@@ -2210,7 +2212,7 @@ function colliderHit(x, y, z, radius=RADIUS) {
 // Shared collision query over exactly the streamed geometry, shared-world props,
 // and live vehicle hulls. Cell indexing matches the 0.37m capsule footprint.
 function* collisionCandidates(x,y){
- for(const c of chunks.values())if(c.colliders)yield* (c.collisionCells?cellItems(c.collisionCells,x,y):c.colliders);
+ for(const c of chunks.values())if(c.colliders){yield* (c.collisionCells?cellItems(c.collisionCells,x,y):c.colliders);yield* (c.group?.userData.runtimeColliders||[]);}
  if(SHARED?.colliders)yield* SHARED.colliders;
 }
 function interiorDecision(b,x,y,feet,height=CHARACTER.height){
@@ -2240,6 +2242,7 @@ function vehicleHullHit(poly,base,top){
  const box=ringBounds(poly),seen=new Set();
  for(const c of chunks.values()){
   if(!c.colliders)continue;
+  for(const b of c.group?.userData.runtimeColliders||[])if(polygonHitsPrism(poly,base,top,b))return true;
   if(c.collisionCells){for(let i=Math.floor((box[0]-.03)/16);i<=Math.floor((box[2]+.03)/16);i++)for(let j=Math.floor((box[1]-.03)/16);j<=Math.floor((box[3]+.03)/16);j++)for(const b of c.collisionCells.get(i+':'+j)||[])if(!seen.has(b)){seen.add(b);if(polygonHitsPrism(poly,base,top,b))return true;}}
   else for(const b of c.colliders)if(polygonHitsPrism(poly,base,top,b))return true;
  }
@@ -3308,7 +3311,7 @@ function pickBuilding() {
     const x = me.x + ux * t, y = me.y + uy * t;
     for (const b of all) {
       const [a, bb, cc, d] = b.box;
-      if (b.parked || x < a || x > cc || y < bb || y > d) continue;
+      if (b.parked || !b.f || !b.rings?.[0] || x < a || x > cc || y < bb || y > d) continue;
       if (insideRing(x, y, b.rings[0])) return {f: b.f, distance: t, height: b.top - b.base};
     }
   }
