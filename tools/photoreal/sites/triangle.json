@@ -1,0 +1,123 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-29",
+  "use": "Divinity school below, student apartments above",
+  "address": "20-30 East Avenue",
+  "built": "1897",
+  "about": "Flatiron-shaped Italian Renaissance block by J. Foster Warner, built for Hiram W. Sibley. On the National Register since 1985; reopened in June 2025 after a $9.2 million renovation.",
+  "tenants": [
+   {
+    "name": "Colgate Rochester Crozer Divinity School",
+    "kind": "School",
+    "where": "street floor",
+    "status": "open"
+   },
+   {
+    "name": "Student apartments",
+    "kind": "Apartments",
+    "where": "upper floors",
+    "status": "homes"
+   }
+  ],
+  "evidence": "The tip, the East Avenue side and the upper floors toward Stillson Street follow photographs of 2012 to 2023, before the renovation. The far part of the Main Street side, the lower floors on Stillson Street and the small north-east end are estimates. No sign of the school was seen, so none is shown.",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Sibley_Triangle_Building",
+   "https://www.monroecounty.gov/files/news2/06.05.25%20Triangle%20Building%20Ribbon%20Cutting%20-%20Press%20Release.pdf",
+   "https://www.wxxinews.org/local-news/2023-01-16/historic-sibley-triangle-building-could-become-student-apartments"
+  ],
+  "signs": {}
+ },
+ "photos": [
+  {
+   "url": "https://commons.wikimedia.org/wiki/File:Sibley_Triangle_Building.jpg",
+   "credit": "Wikimedia Commons, 2012 (looked at only)",
+   "shows": "Tip and East Avenue side"
+  },
+  {
+   "url": "https://commons.wikimedia.org/wiki/File:SibleyTriangleBuildingRochesterFromRiedmanTowerAtrium.jpg",
+   "credit": "Wikimedia Commons (looked at only)",
+   "shows": "East Avenue side and upper Stillson Street side"
+  },
+  {
+   "url": "https://www.wxxinews.org/local-news/2023-01-16/historic-sibley-triangle-building-could-become-student-apartments",
+   "credit": "Brian Sharp, WXXI News, 2023 (looked at only)",
+   "shows": "Tip and Main Street side"
+  }
+ ],
+ "evidence": "Three photographs, OSM outline, LiDAR height.",
+ "views": {
+  "triangle-tip": {
+   "note": "The tip from the Liberty Pole side",
+   "x": -652,
+   "y": 516,
+   "h": 1.7,
+   "yaw": 297,
+   "pitch": 22,
+   "fov": 78,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "triangle-avenue": {
+   "note": "East Avenue and Stillson Street corner",
+   "x": -577,
+   "y": 500,
+   "h": 4,
+   "yaw": 48,
+   "pitch": 20,
+   "fov": 88,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "triangle-main": {
+   "note": "Main Street side",
+   "x": -643,
+   "y": 549,
+   "h": 1.7,
+   "yaw": 233,
+   "pitch": 20,
+   "fov": 82,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "triangle-air": {
+   "note": "From above the avenue",
+   "x": -648,
+   "y": 500,
+   "h": 17,
+   "yaw": 318,
+   "pitch": -1,
+   "fov": 74,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

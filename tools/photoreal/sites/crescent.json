@@ -1,5 +1,6 @@
 {
  "place": {
+  "basis": "photos",
   "use": "House",
   "address": "Crescent Road, Fairport",
   "built": "1953",

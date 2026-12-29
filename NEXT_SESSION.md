@@ -44,7 +44,7 @@ Done December 29, evening: First Baptist Church of Fairport. `village.gothic` dr
 
 Waiting for photographs: First Congregational (26 East Church Street, whole tower and spire), Greystone Church (20 East Church Street, whole front), and the building next to First Baptist (92 South Main Street), which the map shows 16.8 m high though it was a car dealership; do not change it without evidence.
 
-Test street December 29, evening: 35 homes on Crescent Road generated from public records ([docs/HOUSES.md](docs/HOUSES.md)); waiting for the owner's verdict before covering more streets.
+Owner, December 29, evening: Crescent Road looks great; **build neighborhoods from records and photo-matched buildings at the same time**, and mark which are estimates ([docs/BUILDING_STATUS.md](docs/BUILDING_STATUS.md)). How to add a neighborhood: [docs/HOUSES.md](docs/HOUSES.md). Done so far: Crescent Road and the streets round it, the blocks west and south of the Four Corners, Sibley Triangle.
 
 Next: the rest of South Main Street in Fairport and the Crescent Road area; the Bausch & Lomb library building downtown. Still open: speed on the owner's own phone, Mizaj Cafe's real sign, which Sibley bay each bank uses.
 

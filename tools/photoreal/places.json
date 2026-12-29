@@ -2,6 +2,7 @@
  "note": "What is in each modelled building. Every new building needs an entry here before it is published. Names are set in plain lettering, never as copies of logos. Status: open unless given.",
  "buildings": {
   "sibley": {
+   "basis": "photos",
    "use": "Apartments, offices, food hall and shops",
    "address": "228-280 East Main Street",
    "built": "1906, 1911, 1926",
@@ -181,6 +182,7 @@
    }
   },
   "granite": {
+   "basis": "photos",
    "use": "Offices",
    "address": "130 East Main Street",
    "built": "1893",
@@ -205,6 +207,7 @@
    "signs": {}
   },
   "clinton": {
+   "basis": "photos",
    "use": "Apartments above shops",
    "address": "216-226 East Main and 5-7 North Clinton",
    "built": "1870s; restored 2025",
@@ -283,6 +286,7 @@
    }
   },
   "alliance": {
+   "basis": "photos",
    "use": "Apartments and an event venue",
    "address": "183 East Main Street",
    "built": "1926",
@@ -324,6 +328,7 @@
    }
   },
   "national": {
+   "basis": "photos",
    "use": "Hotel",
    "address": "155 East Main Street",
    "built": "1924",
@@ -364,6 +369,7 @@
    }
   },
   "main155": {
+   "basis": "photos",
    "use": "Hotel",
    "address": "155 East Main Street",
    "built": "1920s",
@@ -404,6 +410,7 @@
    }
   },
   "mainblock": {
+   "basis": "photos",
    "use": "Offices, apartments and a hotel project",
    "address": "170-210 East Main Street",
    "built": "1880s-1950s",
@@ -503,6 +510,7 @@
    }
   },
   "oneeast": {
+   "basis": "photos",
    "use": "Offices",
    "address": "1 East Avenue",
    "built": "1960s",
@@ -538,6 +546,7 @@
    }
   },
   "main245": {
+   "basis": "photos",
    "use": "Offices, for lease",
    "address": "245 East Main Street",
    "built": "2016",
@@ -575,6 +584,7 @@
    }
   },
   "seneca": {
+   "basis": "photos",
    "use": "Offices",
    "address": "20 South Clinton Avenue",
    "built": "2013 on the frame of Midtown Plaza",
@@ -627,6 +637,7 @@
    }
   },
   "wilder": {
+   "basis": "photos",
    "use": "Offices and shops, to become apartments above",
    "address": "1-9 East Main Street",
    "built": "1887-1888",
@@ -692,6 +703,7 @@
    }
   },
   "powers": {
+   "basis": "photos",
    "use": "Offices",
    "address": "16 West Main Street",
    "built": "1869, raised several times to 1891",
@@ -742,6 +754,7 @@
    }
   },
   "main17": {
+   "basis": "photos",
    "use": "Restaurant and offices",
    "address": "17 East Main Street",
    "built": "Not found; modern front",
@@ -776,6 +789,7 @@
    }
   },
   "firstfed": {
+   "basis": "photos",
    "use": "Offices, bank and radio studios; about 150 apartments planned",
    "address": "28 East Main Street",
    "built": "1976",
@@ -833,6 +847,7 @@
    }
   },
   "crossroads": {
+   "basis": "photos",
    "use": "Offices",
    "address": "2 State Street",
    "built": "1969",
@@ -883,6 +898,7 @@
    }
   },
   "executive": {
+   "basis": "photos",
    "use": "Offices and shops",
    "address": "36 West Main Street and 10 North Fitzhugh Street",
    "built": "About 1910, refaced 1968-69",
@@ -934,6 +950,7 @@
    }
   },
   "reynolds": {
+   "basis": "photos",
    "use": "Offices with shops along an indoor arcade",
    "address": "16 East Main Street",
    "built": "1932-33",
@@ -1029,6 +1046,7 @@
    }
   },
   "timessq": {
+   "basis": "photos",
    "use": "Offices, mostly empty; 90 apartments planned",
    "address": "45 Exchange Boulevard",
    "built": "1929-30",
@@ -1088,6 +1106,7 @@
    }
   },
   "talman": {
+   "basis": "photos",
    "use": "Offices, current tenants not found",
    "address": "25 East Main Street",
    "built": "Before 1847, front rebuilt later",
@@ -1110,6 +1129,7 @@
    "signs": {}
   },
   "uniontrust": {
+   "basis": "photos",
    "use": "Offices",
    "address": "19 West Main Street",
    "built": "Year not confirmed",
@@ -1160,6 +1180,7 @@
    }
   },
   "telesca": {
+   "basis": "photos",
    "use": "Legal aid offices",
    "address": "1 West Main Street",
    "built": "Year not confirmed",
@@ -1225,6 +1246,7 @@
    }
   },
   "monroe": {
+   "basis": "photos",
    "use": "Being turned into apartments, with shop or office space to let",
    "address": "47 West Main Street",
    "built": "1954, from a property listing",
@@ -1269,6 +1291,7 @@
    }
   },
   "county": {
+   "basis": "photos",
    "use": "County government offices",
    "address": "39 West Main Street",
    "built": "1894 to 1896",
@@ -1314,6 +1337,7 @@
    }
   },
   "cityhall": {
+   "basis": "photos",
    "use": "Apartments and offices",
    "address": "30 West Broad Street",
    "built": "1874 to 1875",
@@ -1359,6 +1383,7 @@
    }
   },
   "academy": {
+   "basis": "photos",
    "use": "Apartments",
    "address": "13 South Fitzhugh Street",
    "built": "1872 to 1873",
@@ -1387,6 +1412,7 @@
    "signs": {}
   },
   "church": {
+   "basis": "photos",
    "use": "Church",
    "address": "17 South Fitzhugh Street",
    "built": "1824 to 1825, tower about 1855",
@@ -1418,6 +1444,7 @@
    }
   },
   "terminal": {
+   "basis": "photos",
    "use": "Apartments over ground-floor offices and shops",
    "address": "65 West Broad Street",
    "built": "1924 to 1926",
@@ -1455,6 +1482,7 @@
    }
   },
   "watts": {
+   "basis": "photos",
    "use": "District Attorney offices, with the historic Watts House in front",
    "address": "47 South Fitzhugh Street",
    "built": "House 1825 to 1827, remodelled in the 1850s; tower year not found",
@@ -1493,6 +1521,7 @@
    }
   },
   "cityplace": {
+   "basis": "photos",
    "use": "County government offices",
    "address": "50 West Main Street",
    "built": "Year not confirmed",
@@ -1536,6 +1565,7 @@
    }
   },
   "newcityhall": {
+   "basis": "photos",
    "use": "City government",
    "address": "30 Church Street",
    "built": "1885 to 1889, enlarged 1893 and 1907; link and annex 1978",
@@ -1579,6 +1609,7 @@
    }
   },
   "garage": {
+   "basis": "photos",
    "use": "Public parking garage",
    "address": "28 North Fitzhugh Street",
    "built": "Year not found",
@@ -1622,6 +1653,7 @@
    }
   },
   "hoj": {
+   "basis": "photos",
    "use": "County and state courts",
    "address": "99 Exchange Boulevard",
    "built": "Opened 1963 to 1964; glass entrance later",

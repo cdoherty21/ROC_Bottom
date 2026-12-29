@@ -148,6 +148,10 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `firstbaptist` | [jazzerstenhdr.wordpress.com](https://jazzerstenhdr.wordpress.com/2014/03/30/historic-four-corners-at-the-fairport-canal-days/) | Jazzersten (looked at only) | Tower and front close up |
 | `firstbaptist` | [13wham.com](https://13wham.com/news/local/historic-fairport-church-to-include-performing-arts-space) | 13WHAM (looked at only) | Rose window, corner pinnacle, north side and roofs |
 | `rowa`, `rowb`, `rowc` | [nysgeohub.ny.gov](https://nysgeohub.ny.gov/arcgis/rest/services/Parcels/NYS_Tax_Parcel_Centroid_Points/FeatureServer/0) | New York State ITS Geospatial Services | No photographs: style, year and living area of each house |
+| `triangle` | [commons.wikimedia.org](https://commons.wikimedia.org/wiki/File:Sibley_Triangle_Building.jpg) | Wikimedia Commons, 2012 | Tip and East Avenue side |
+| `triangle` | [commons.wikimedia.org](https://commons.wikimedia.org/wiki/File:SibleyTriangleBuildingRochesterFromRiedmanTowerAtrium.jpg) | Wikimedia Commons | East Avenue side, upper Stillson Street side |
+| `triangle` | [www.wxxinews.org](https://www.wxxinews.org/local-news/2023-01-16/historic-sibley-triangle-building-could-become-student-apartments) | Brian Sharp, WXXI News, 2023 | Tip and Main Street side |
+| `crescentarea`, `village` | same state records as `rowa` | New York State ITS Geospatial Services | No photographs |
 | `gateway` | [wxxinews.org](https://www.wxxinews.org/local-news/2026-06-22/heres-the-latest-on-changes-coming-to-east-main-this-summer) | WXXI News (looked at only) | East half stripped, 2026 |
 | `gateway` | [whec.com](https://www.whec.com/top-news/the-ugly-black-glass-is-gone-rochesters-gateway-building-on-east-main-street-is-being-restored-to-its-original-design-ahead-of-a-41-million-renovation/) | WHEC (looked at only) | Whole front stripped, June 2026 |
 | `gateway` | [swbr.com](https://www.swbr.com/news/gateway-apartments-breaks-ground-as-catalyst-for-east-main-street-revitalization/) | SWBR drawing (looked at only) | Finished design from the south-east |

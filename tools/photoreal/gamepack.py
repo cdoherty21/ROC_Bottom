@@ -57,6 +57,8 @@ for k, m in OWN.items():
     assert k not in SITES, k+' twice'; SITES[k] = m.SITE
     for n, v in getattr(m, 'TINT', {}).items(): assert n.startswith(k) and n not in pack.TINT, n+': name new colours <key>_something'; pack.TINT[n] = v
     for n in sorted({*getattr(m, 'TINT', {}), *getattr(m, 'PAINT', {})}): sc.MAT[n] = len(sc.MATS); sc.MATS.append(n)
+import homes                                                                     # whole neighborhoods from public records: areas/*.json
+HOMES, (_t, _p, _r) = homes.sites(); assert not set(HOMES) & set(SITES); SITES.update(HOMES); pack.TINT.update(_t)
 CLAY = ('cbrick', 'ybrick', 'cobrick', 'crbrick', 'pbrick', 'tbrick', 'mbrick', 'obrick', 'wbrick', 'slates', 'sbrick', 'longbrick', 'gbrick', 'ubrick', 'abrick', 'nbrick', 'gorange')
 
 def surroundings(site, reach=70):
@@ -139,7 +141,7 @@ def one(key, force=False):
         alb[M == i, :3] = c; alb[M == i, 3] = n == 'flag'
     P.tofile(TMP/'P.f32'); N.tofile(TMP/'N.f32'); R.tofile(TMP/'rect.i32'); alb.tofile(TMP/'alb.f32'); np.ones((8, 16, 3), np.float32).tofile(TMP/'sky.f32')
     subprocess.check_call(['gcc', '-O3', '-march=native', '-ffast-math', '-fopenmp', str(HERE/'bake.c'), '-lm', '-o', str(TMP/'bake')])
-    subprocess.check_call([str(TMP/'bake'), str(TMP), str(S), '0', '0', '1', '0', '0', '0', '16', '8', *(('1', '16', '32') if QUICK else ('1', '64', '200'))])
+    subprocess.check_call([str(TMP/'bake'), str(TMP), str(S), '0', '0', '1', '0', '0', '0', '16', '8', *(('1', '16', '32') if QUICK else site.get('rays', ('1', '64', '200')))])
     L = np.fromfile(TMP/'light.f32', np.float32).reshape(S, S, 3)[:used].mean(2); nz = np.zeros((used, S), np.float32)
     for q in range(own): x, y, a, b = R[q]; nz[y:y+b, x:x+a] = N[q, :, 2].mean()
     ao = np.clip(L/((1+nz)/2+(1-nz)/2*.28), 0, 1)**.62; d = OUT/key; d.mkdir(parents=True, exist_ok=True); cv2.imwrite(str(d/'ao.webp'), (ao*63+.5).astype(np.uint8)*4, [cv2.IMWRITE_WEBP_QUALITY, 80])
@@ -156,6 +158,7 @@ PAINT = {'brock': ('rockface', [.88, .47, .33], .9, .7), 'bsmooth': ('pale', [.8
          'buff': ('buff', [1.62, 1.60, 1.52], .88, 1), 'copper': ('copper', [1.]*3, .7, 0), 'dial': ('dial', [1.]*3, .5, 0), 'flag': ('flag', [1.]*3, .8, 0), 'flaked': ('flaked', [1.3, 1.28, 1.26], .86, 1), 'osb': ('osb', [1.35]*3, .8, 0), 'rust': ('rust', [1.3]*3, .8, 0), 'rstone': ('pale', [.86, .63, .54], .92, 1), 'bstone': ('pale', [.98, .84, .66], .92, 1), 'rbrick': ('painted', 4.6, .75, 1), 'gbrick': ('painted', 4.6, .8, .7), **{k: ('common', 4.6, .88, 1) for k in CLAY}}
 ROUGH = {'hgreenm': .45, 'hgreend': .5, 'rustmetal': .55, 'gteal': .5, 'gblue': .45, 'belfry': .6, 'oakdoor': .55, 'tracery': .6, 'awnblack': .75, 'watrim': .6, 'stmarble': .45, 'mgran': .3, 'hroof': .5, 'clockg': .35, 'hbrown': .6, 'hgreen': .5, 'iron': .58, 'tower': .6, 'marble': .28, 'marblew': .4, 'cornice': .6, 'frame': .55, 'black': .5, 'steel': .4, 'bronze': .45, 'yellow': .4, 'panel': .42, 'mint': .58, 'blush': .58, 'white': .58, 'salmon': .6, 'gblock': .12, 'gravel': .95, 'terra': .82}
 for m in OWN.values(): PAINT.update(getattr(m, 'PAINT', {})); ROUGH.update(getattr(m, 'ROUGH', {}))
+PAINT.update(_p); ROUGH.update(_r)
 OLD = {'wtrim', 'tan', 'terra', 'wood', 'stucco', 'wpaint', 'trim', 'teal', 'pink'}
 WEATHER = [0, .45, .7, 1]
 def paint(n):
@@ -229,7 +232,7 @@ def paving():
                 rs = [cv2.approxPolyDP(r, 1.1, True)[:, 0] for r in rs]; out.setdefault(k, {}).setdefault(f'{size}:{i}:{j}', []).append([[[round(float(x+.5)/k_, 2), round(float(y+.5)/k_, 2)] for x, y in [*r, r[0]]] for r in rs if len(r) > 2])
     return out
 
-PLACES = {**json.load(open(HERE/'places.json'))['buildings'], **{k: json.load(open(HERE/f'sites/{k}.json'))['place'] for k in OWN if (HERE/f'sites/{k}.json').exists()}}
+PLACES = {**json.load(open(HERE/'places.json'))['buildings'], **{k: json.load(open(HERE/f'sites/{k}.json'))['place'] for k in OWN if (HERE/f'sites/{k}.json').exists()}, **homes.places()}
 def lettering(key):
     """Where the signs of a building hang, in its own frame (x east, y up, z south), joined with what they say."""
     site = SITES[key]; sc.rng = np.random.default_rng(site['seed']); s = sc.Scene(); site['build'](s); text = PLACES.get(key, {}).get('signs', {}); out = []; r = lambda v: [round(float(v[0]), 3), round(float(v[2]), 3), round(-float(v[1]), 3)]
@@ -247,6 +250,7 @@ def cells():
         if not f.exists(): continue
         m = json.load(open(f)); m.pop('src', None); m.pop('look', None); m.update(lettering(k)); k in paved and m.update(paved=paved[k]); q = SITES[k]; e, g = math.cos(math.radians(q['deg'])), math.sin(math.radians(q['deg']))
         if q.get('clear'): m['clear'] = [[[round(q['origin'][0]+x*e-y*g, 2), round(q['origin'][1]+x*g+y*e, 2)] for x, y in [*c, c[0]]] for c in q['clear']]   # porches and drive-throughs: open to walk in, but no tree may stand there
+        for s, z in zip(m['solids'], q.get('feet', ())): s['foot'] = z                       # homes on a slope each start at their own ground, not at the first home's
         if q.get('unmapped'): m['unmapped'] = True                                    # not in OpenStreetMap: the game adds the outline itself
         own = PLACES.get(k)
         if own is None: raise SystemExit(f'{k}: write what is in this building in places.json first')

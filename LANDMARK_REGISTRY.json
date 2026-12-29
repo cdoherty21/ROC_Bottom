@@ -1525,6 +1525,24 @@
    "model": "photographic model (photoreal/casino)",
    "current_status": "Fictional casino hotel of the story. The real Parcel 5 is a city park.",
    "next_step": "Owner review; later an interior, the two parking levels and a working dock for missions 15, 22 and 23."
+  },
+  {
+   "id": "sibley-triangle",
+   "name": "Sibley Triangle Building",
+   "district": "downtown-core",
+   "osm_id": "osm-way-127291703",
+   "map_names": [
+    "sibley triangle building"
+   ],
+   "model": "photographic model (photoreal/triangle)",
+   "published_height_m": null,
+   "current_status": "Colgate Rochester Crozer Divinity School on the street floor and student apartments above since June 2025.",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Sibley_Triangle_Building",
+    "https://www.monroecounty.gov/files/news2/06.05.25%20Triangle%20Building%20Ribbon%20Cutting%20-%20Press%20Release.pdf"
+   ],
+   "next_step": "A picture taken after the 2025 renovation, and one of the Stillson Street side; owner review.",
+   "owner_reviewed": false
   }
  ]
 }

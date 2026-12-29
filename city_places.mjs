@@ -18,14 +18,16 @@ export function useOf(t = {}, tenants = []) {
   if (homes && shops) return main+' above shops'; if (main) return main; if (shops) return tenants.length === 1 ? tenants[0].kind : 'Businesses'; return 'Use not recorded on the map';
 }
 const same = s => s.toLowerCase().replace(/^the /, '').replace(/[^a-z0-9]/g, '');
+/** How a building was made: from pictures of it, from public records without a picture, or invented for the story. Buildings with no mark are plain map shapes. */
+export const BASIS = {photos: ['Built from real pictures', '#9fd46b'], records: ['Estimate: no picture yet', '#f0b252'], invented: ['Invented for the story', '#9db8ff'], '': ['Plain map shape: not built yet', '#a9b6bd']};
 /** One record for the card: {name, use, address, about, tenants, evidence}. own = researched record or null, near = businesses inside. */
 export function describe(f, own, near = []) {
   const t = f.tags || {}, list = (own?.tenants || []).slice(), known = new Set(list.map(q => same(q.name)));
   for (const b of near) { const n = b.tags.name; if (!known.has(same(n))) { known.add(same(n)); list.push({name: n, kind: kindOf(b.tags), status: 'open', from: 'map'}); } }
   const addr = [t['addr:housenumber'], t['addr:street']].filter(Boolean).join(' '), units = t['addr:flats'] || t['building:flats'];
-  if (own) return {name: own.name || f.name || t.name || addr, use: own.use, address: own.address || addr, about: own.about || '', built: own.built || '', tenants: list, evidence: own.evidence || '', checked: own.checked || ''};
+  if (own) return {name: own.name || f.name || t.name || addr, use: own.use, address: own.address || addr, about: own.about || '', built: own.built || '', tenants: list, evidence: own.evidence || '', checked: own.checked || '', basis: own.basis || ''};
   const name = f.name || t.name || ''; if (name && kindOf(t) && !known.has(same(name))) list.unshift({name, kind: kindOf(t), status: 'open', from: 'map'});
-  return {name: name || addr || 'Building', use: useOf(t, near.map(b => ({kind: kindOf(b.tags)}))), address: name ? addr : '', about: units ? `Units: ${units}` : '', built: t.start_date || '', tenants: list, evidence: 'From OpenStreetMap; it may be out of date.', checked: ''};
+  return {name: name || addr || 'Building', use: useOf(t, near.map(b => ({kind: kindOf(b.tags)}))), address: name ? addr : '', about: units ? `Units: ${units}` : '', built: t.start_date || '', tenants: list, evidence: 'From OpenStreetMap; it may be out of date.', checked: '', basis: ''};
 }
 const STYLE = [['serif', '#f4eedd', '#23302b'], ['sans', '#ffffff', '#1f3e63'], ['deco', '#f2ead6', '#2b2422'], ['sans', '#fdf6e4', '#7c2a25'], ['serif', '#23272b', '#e9e2d0'], ['sans', '#f5f3ee', '#2f3336'], ['deco', '#fff4dc', '#3b5238']];
 const hash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };

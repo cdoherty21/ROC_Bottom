@@ -23,8 +23,8 @@ HERE = pathlib.Path(__file__).parent
 SIDING = {'white': 'aeada6', 'cream': '9f9882', 'grey': '777a7b', 'blue': '59636c', 'sage': '686f60', 'tan': '8c7d68', 'yellow': '9f9270', 'red': '6a2e28'}
 ROOF = {'charcoal': '3b3b3d', 'brown': '4a3f36', 'weathered': '5a564e'}
 DOORS = {'black': '1f2124', 'green': '27402f', 'burgundy': '50191d', 'navy': '20304a'}
-PITCH = {'Ranch': (.26, .5, .36), 'Cape': (.62, 1.0, .82), 'Colonial': (.35, .8, .52), 'Old': (.5, 1.1, .78), 'Split': (.26, .5, .36)}
-F2 = {'Ranch': 1., 'Cape': 1.55, 'Colonial': 2., 'Old': 2., 'Split': 1.5}
+PITCH = {'Ranch': (.26, .5, .36), 'Cape': (.62, 1.0, .82), 'Colonial': (.35, .8, .52), 'Old': (.5, 1.1, .78), 'Split': (.26, .5, .36), 'Raised': (.26, .5, .34), 'Bungalow': (.4, .75, .52), 'Garage': (.3, .8, .5)}
+F2 = {'Ranch': 1., 'Cape': 1.55, 'Colonial': 2., 'Old': 2., 'Split': 1.5, 'Raised': 1.8, 'Bungalow': 1.4, 'Garage': 1.}
 
 
 def dice(name, salt=''):
@@ -63,13 +63,13 @@ def rects(P):
 
 class House:
     def __init__(h, s, key, id, r, origin, base):
-        h.s, h.key, h.id, h.r, h.o, h.look = s, key, id, r, origin, r.get('look', {}); a, R = rects(r['points']); c, n = math.cos(a), math.sin(a); st = h.st = r['style']; m = R[0]; mid = ((m[0]+m[1])/2, (m[2]+m[3])/2); world = lambda u, v: (u*c-v*n, u*n+v*c)
+        h.strips = []; h.s, h.key, h.id, h.r, h.o, h.look = s, key, id, r, origin, r.get('look', {}); a, R = rects(r['points']); c, n = math.cos(a), math.sin(a); st = h.st = r['style']; m = R[0]; mid = ((m[0]+m[1])/2, (m[2]+m[3])/2); world = lambda u, v: (u*c-v*n, u*n+v*c)
         w = world(*mid); d = (r['road'][0]-w[0], r['road'][1]-w[1]); D = [(1, 0), (0, 1), (-1, 0), (0, -1)]; F = max(D, key=lambda q: world(*q)[0]*d[0]+world(*q)[1]*d[1]); t = (-F[1], F[0]); i = (-F[0], -F[1])    # F looks at the street
         fr = lambda q: (lambda A: (min(x[0] for x in A), max(x[0] for x in A), min(x[1] for x in A), max(x[1] for x in A)))([((u-mid[0])*t[0]+(v-mid[1])*t[1], (u-mid[0])*i[0]+(v-mid[1])*i[1]) for u in q[:2] for v in q[2:]])
         h.R = [fr(q) for q in R]; T = lambda x, y: world(mid[0]+x*t[0]+y*i[0], mid[1]+x*t[1]+y*i[1]); h.T = lambda x, y: tuple(np.array(T(x, y))-origin); h.G = lambda x, y: terrain.height(*T(x, y))-base
-        x0, x1, y0, y1 = h.R[0]; gs = [h.G(x, y) for x in (x0, x1) for y in (y0, y1)]; h.gz = sum(gs)/4; h.z = max(gs)+.38; h.low = min(gs)-.5
+        x0, x1, y0, y1 = h.R[0]; gs = [h.G(x, y) for x in (x0, x1) for y in (y0, y1)]; h.gz = sum(gs)/4; h.z = max(gs)+(.12 if st == 'Garage' else .38); h.low = min(gs)-.5
         A = sum((q[1]-q[0])*(q[3]-q[2]) for q in h.R); h.extra = A-r['living']/F2[st]; pick = lambda k, V: h.look.get(k) or V[int(dice(id, k)*len(V)*.999)]
-        old = r['built'] < 1940; h.col = {'side': pick('siding', ['white', 'white', 'cream', 'grey', 'blue', 'sage', 'tan', 'yellow'] if not old else ['white', 'yellow', 'sage', 'cream', 'grey', 'red']), 'roof': pick('roof', list(ROOF)), 'door': pick('door', list(DOORS)), 'shut': pick('shutters', ['black', 'black', 'green', 'burgundy', 'navy'])}
+        id = r.get('of', id); old = r['built'] < 1940; new = r['built'] > 1969; h.col = {'side': pick('siding', ['white', 'yellow', 'sage', 'cream', 'grey', 'red'] if old else ['tan', 'cream', 'grey', 'white', 'sage', 'blue', 'grey'] if new else ['white', 'white', 'cream', 'grey', 'blue', 'sage', 'tan', 'yellow']), 'roof': pick('roof', list(ROOF)), 'door': pick('door', list(DOORS)), 'shut': pick('shutters', ['black', 'black', 'green', 'burgundy', 'navy'])}
         h.S, h.RF, h.DO, h.SH = (key+'_'+v for v in (h.col['side'], h.col['roof'], 'd'+h.col['door'], 'd'+h.col['shut'])); h.W, h.LN, h.CO, h.BK = (key+'_'+v for v in ('trim', 'line', 'concrete', 'chimney'))
 
     def e(h, a, b): return edge(h.s, h.T(*a), h.T(*b), int(1000*dice(h.id)))
@@ -101,9 +101,19 @@ class House:
         w.box(a, b, z, z+2.15, -.04, .03, h.W, 'flrt', dens=.1); [w.box(a+.03, b-.03, z+.53*j, z+.53*j+.025, .03, .034, h.LN, 'f', dens=.15) for j in (1, 2, 3)]; n = max(4, round((b-a)/.6)); e = (b-a)/n; [w.box(a+(j+.12)*e, a+(j+.88)*e, z+1.7, z+2.02, .03, .036, key_glass(h), 'f', dens=.2) for j in range(n)]
         for q in ((a-.12, a, z, z+2.28), (b, b+.12, z, z+2.28), (a, b, z+2.15, z+2.28)): w.box(*q, -.04, .06, h.W, 'flrtb', dens=.12)
 
+    def lane(h, g, y):
+        """Where the driveway runs: to the detached garage when there is one beside or behind the house, else along side g."""
+        a, b = min(q[0] for q in h.R), max(q[1] for q in h.R); q = h.r.get('garages')
+        if q:
+            v = np.array(q[0][:2])-h.o-h.T(0, 0); X, Y = np.array(h.T(1, 0))-h.T(0, 0), np.array(h.T(0, 1))-h.T(0, 0); gx, gy = float(v@X), float(v@Y); s = q[0][2]/2
+            if gx > b+.9 or gx < a-.9: return gx, gy-s, 1.4 if s < 3 else 2.2
+            g = 1 if gx > (a+b)/2 else -1; y = max(y, gy-s-1)
+        return (b+1.9 if g > 0 else a-1.9), y, 1.35
+
     def drive(h, x, half, y0):
         """Driveway from the garage or the house's side to the road."""
         a = np.array(h.T(x, y0))+h.o; r = np.array(h.r['road']); f = np.array(h.T(x, y0-1))+h.o-a; reach = max(4., float(np.dot(r-a, f))-2.6); n = max(2, int(reach/2.5)); m = h.key+'_drive'; k = h.G
+        h.strips.append([h.T(x+s*(half+.5), v) for s, v in ((-1, y0-reach), (1, y0-reach), (1, y0), (-1, y0))])
         for j in range(n): p, q = y0-reach*j/n, y0-reach*(j+1)/n; up(h.s, [(*h.T(x+g*half, v), k(x+g*half, v)+.05) for g, v in ((-1, q), (1, q), (1, p), (-1, p))], m, dens=.3)
 
     def stoop(h, w, c, porch=False):
@@ -112,22 +122,36 @@ class House:
         if porch: wgable(w, c-.95, c+.95, 1.15, 0, h.z+2.35, h.z+2.95, h.RF, h.W, .12); w.s.quad([w.pt(c-.95, h.z+2.35, 1.12), w.pt(c+.95, h.z+2.35, 1.12), w.pt(c, h.z+2.93, 1.12), w.pt(c, h.z+2.93, 1.12)], h.W, dens=.12); [w.box(x-.06, x+.06, h.z-.04, h.z+2.35, .98, 1.1, h.W, 'flr', dens=.12) or w.side(x, h.z, h.z+.1, .9, 1., h.W, True, dens=.12) for x in (c-.78, c+.78)]
 
     def build(h):
+        if h.st == 'Garage': return h.outbuilding()
         getattr(h, 'split' if h.st == 'Split' else 'plain')(); h.wings()
+
+    def outbuilding(h):
+        """Detached garage or shed in the colours of its house."""
+        x0, x1, y0, y1 = h.R[0]; W, D = x1-x0, y1-y0; big = W > 2.9 and D > 4.4; along = W > D*1.25; ev = h.z+(2.45 if big else 2.05); half = (D if along else W)/2; k = h.pitch(ev, half); z = h.z; d = 4.9 if W > 6.4 else min(2.75, W-.7) if big else .9
+        w, _, _ = h.wall(0, (x0, y0), (x1, y0), ev, [(W/2-d/2, W/2+d/2, h.gz-.3 if big else z, z+2.0 if big else z+1.9, 0)])
+        if big: h.garagedoor(w, W/2-d/2, W/2+d/2, h.G((x0+x1)/2, y0)+.04)
+        else: w.box(W/2-d/2, W/2+d/2, z-.1, z+1.9, -.05, .02, h.W, 'flrt', dens=.12)
+        for a, b in (((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))): l = math.dist(a, b); h.wall(0, a, b, ev, [(l/2-.4, l/2+.4, z+1.05, z+1.85, 1)] if big and l > 5 else [])
+        h.roof(0, ev, k, along, over=.25); h.ridge = ev+k*half; h.eave = (ev, k); h.wings()
+
+    def frontdoor(h, c, lo, hi):
+        """The door's place, moved along the wall if a wing stands in front of it."""
+        x0, _, y0, _ = h.R[0]; ok = lambda u: all(h.free(0, x0+u+g, y0-.5) for g in (-.95, 0, .95)); X = [u for u in np.arange(lo+.9, hi-.85, .2) if ok(u)]; return c if ok(c) or not X else float(min(X, key=lambda u: abs(u-c)))
 
     def pitch(h, ev, half):
         """Slope that brings the ridge to the measured height, within what the style allows."""
         lo, hi, usual = PITCH[h.st]; H = h.r.get('height'); return min(hi, max(lo, (H-(ev-h.gz))/half)) if H else usual
 
-    def garage_here(h): return h.look.get('garage') != 'none' and h.extra > 16 and h.r['built'] >= 1940
+    def garage_here(h): return h.look.get('garage') != 'none' and not h.r.get('garages') and h.extra > 16 and h.r['built'] >= 1940
 
     def side_garage(h):
         """The wing most likely to be a garage: beside the main part, right size, opening to the street."""
-        x0, x1, y0, y1 = h.R[0]; c = [(q[1]-q[0], i) for i, q in enumerate(h.R) if i and (q[0] > x1-.6 or q[1] < x0+.6) and q[1]-q[0] > 3. and q[3]-q[2] > 4.6 and all(h.free(i, x, q[2]-.5) for x in np.linspace(q[0]+.4, q[1]-.4, 4))]; return max(c)[1] if c and h.garage_here() else None
+        x0, x1, y0, y1 = h.R[0]; c = [(q[1]-q[0], i) for i, q in enumerate(h.R) if i and (q[0] > x1-.6 or q[1] < x0+.6 or (q[3] < y0+.6 and q[1]-q[0] > 4.8 and h.r['built'] >= 1958)) and q[1]-q[0] > 3. and q[3]-q[2] > 4.6 and all(h.free(i, x, q[2]-.5) for x in np.linspace(q[0]+.4, q[1]-.4, 4))]; return max(c)[1] if c and h.garage_here() else None
 
     def plain(h):
         """Ranch, Cape, Colonial or old-style main part."""
-        x0, x1, y0, y1 = h.R[0]; W, D = x1-x0, y1-y0; two = h.st in ('Colonial', 'Old'); ev = h.z+(5.35 if two else 2.62); along = W >= D*.95 or h.st in ('Ranch', 'Cape'); half = (D if along else W)/2; k = h.pitch(ev, half); z = h.z; sh = h.r['built'] >= 1938; f0, f1 = 0., W
-        own = h.garage_here() and h.side_garage() is None and W > 11 and h.st in ('Ranch', 'Cape'); gw = 4.9 if h.extra > 34 and W > 15 else 2.75
+        x0, x1, y0, y1 = h.R[0]; W, D = x1-x0, y1-y0; raised = h.st == 'Raised'; two = h.st in ('Colonial', 'Old', 'Raised'); ev = h.z+(4.3 if raised else 5.35 if two else 2.62); lo, hi, u0, u1 = (.2, 1.15, 2.55, 3.75) if raised else (.62, 2.25, 3.3, 4.8) if h.st == 'Old' else (.7, 2.12, 3.45, 4.75); along = W >= D*.95 or h.st in ('Ranch', 'Cape'); half = (D if along else W)/2; k = h.pitch(ev, half); z = h.z; sh = h.r['built'] >= 1938; f0, f1 = 0., W
+        own = h.garage_here() and h.side_garage() is None and W > 11 and h.st in ('Ranch', 'Cape', 'Colonial', 'Raised'); gw = 4.9 if h.extra > 34 and W > 15 else 2.75
         if own: left = h.look.get('garage', 'left' if dice(h.id, 'garage') < .5 else 'right') == 'left'; f0, f1 = (gw+1.3, W) if left else (0., W-gw-1.3); g0 = .65 if left else W-gw-.65
         L = f1-f0; mid = f0+L/2; ops = []; mirror = dice(h.id, 'turn') < .5
         if h.st == 'Ranch' or not along or (h.st == 'Old' and L < 8.5):                                             # door off the middle, wide window in the living room
@@ -136,19 +160,20 @@ class House:
             x = c-1.9
             while x > f0+.45: ops.append((x, x+1.0, z+.95, z+2.1, 1, sh)); x -= 2.6
         else:
-            c = mid; n = max(1, int((L/2-1.0)/2.35)); e = (L/2-.95)/n; ops = [(c+g*(.95+e*(j+.5))-.5, c+g*(.95+e*(j+.5))+.5, z+.7, z+2.12, 1, sh) for g in (-1, 1) for j in range(n)]
+            c = mid; n = max(1, int((L/2-1.0)/2.35)); e = (L/2-.95)/n; ops = [(c+g*(.95+e*(j+.5))-.5, c+g*(.95+e*(j+.5))+.5, z+lo, z+hi, 1, sh) for g in (-1, 1) for j in range(n)]
         if mirror: ops = [(f0+f1-o[1], f0+f1-o[0], *o[2:]) for o in ops]; c = f0+f1-c
-        if two: m = max(2, round(W/2.7)); ops += [(W*(j+.5)/m-.48, W*(j+.5)/m+.48, z+3.45, z+4.75, 1, sh) for j in range(m)]
+        c = h.frontdoor(c, f0, f1); ops = [o for o in ops if o[1] < c-.62 or o[0] > c+.62]
+        if two: m = max(2, round(W/2.7)); ops += [(W*(j+.5)/m-.48, W*(j+.5)/m+.48, z+u0, z+u1, 1, sh) for j in range(m)]
         wide = [(c-.5, c+.5, z, z+2.1, 0)]+([(g0, g0+gw, h.gz, z+2.0, 0)] if own else [])
-        w, _, _ = h.wall(0, (x0, y0), (x1, y0), ev, ops+wide); door(w, c-.46, c+.46, z, z+2.06, h.DO, 0., .55 if dice(h.id, 'lite') < .6 else .72); [w.box(*q, -.05, .05, h.W, 'flrtb', dens=.12) for q in ((c-.58, c-.46, z, z+2.18), (c+.46, c+.58, z, z+2.18), (c-.46, c+.46, z+2.06, z+2.18))]; h.stoop(w, c, h.st != 'Old' and dice(h.id, 'hood') < .4)
+        w, _, _ = h.wall(0, (x0, y0), (x1, y0), ev, ops+wide); door(w, c-.46, c+.46, z, z+2.06, h.DO, 0., .55 if dice(h.id, 'lite') < .6 else .72); [w.box(*q, -.05, .05, h.W, 'flrtb', dens=.12) for q in ((c-.58, c-.46, z, z+2.18), (c+.46, c+.58, z, z+2.18), (c-.46, c+.46, z+2.06, z+2.18))]; h.stoop(w, c, h.st not in ('Old', 'Bungalow') and dice(h.id, 'hood') < .4)
         if own: h.garagedoor(w, g0, g0+gw, h.G(x0+g0+gw/2, y0)+.06); h.drive(x0+g0+gw/2, gw/2+.15, y0)
         for a, b in (((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))):
-            l = math.dist(a, b); m = max(1, round(l/3.6)); o = [(l*(j+.5)/m-.45, l*(j+.5)/m+.45, z+.9, z+2.1, 1) for j in range(m)]; o += [(l*(j+.5)/m-.45, l*(j+.5)/m+.45, z+3.45, z+4.75, 1) for j in range(m)] if two else []; h.wall(0, a, b, ev, o)
+            l = math.dist(a, b); m = max(1, round(l/3.6)); o = [(l*(j+.5)/m-.45, l*(j+.5)/m+.45, z+(lo if two else .9), z+(hi if two else 2.1), 1) for j in range(m)]; o += [(l*(j+.5)/m-.45, l*(j+.5)/m+.45, z+u0, z+u1, 1) for j in range(m)] if two else []; h.wall(0, a, b, ev, o)
         zr = h.roof(0, ev, k, along); h.ridge = zr; h.eave = (ev, k)
-        if h.st == 'Cape' and along and k > .55:                                                                    # two or three dormers on the street side
-            n = 2 if W < 13.5 else 3; d = 1.25; foot = ev+k*d-.05; ht = min(1.15, zr-.75-foot); [dormer(h.s, w, W*(j+.5)/n if n > 2 else W/2+(j*2-1)*W*.24, foot, .46, ht, (ht+.7)/k+.15, h.S, h.W, h.RF, -d, .5) for j in range(n) if ht > .7]
-        if h.st == 'Old': h.porch(w, W, ev)
-        if not own and h.side_garage() is None: g = 1 if dice(h.id, 'drive') < .5 else -1; X = max(q[1] for q in h.R)+1.9 if g > 0 else min(q[0] for q in h.R)-1.9; h.drive(X, 1.35, y0+D*.6)
+        if h.st in ('Cape', 'Bungalow') and along and k > .5:                                                                    # two or three dormers on the street side
+            n = 1 if h.st == 'Bungalow' else 2 if W < 13.5 else 3; d = 1.25; foot = ev+k*d-.05; ht = min(1.15, zr-.75-foot); [dormer(h.s, w, W*(j+.5)/n if n != 2 else W/2+(j*2-1)*W*.24, foot, .46 if n > 1 else .8, ht, (ht+.7)/k+.15, h.S, h.W, h.RF, -d, .5) for j in range(n) if ht > .7]
+        if h.st in ('Old', 'Bungalow') and all(h.free(0, x, y0-1.) for x in np.linspace(x0+.4, x1-.4, 6)): h.porch(w, W, ev)
+        if not own and h.side_garage() is None: g = 1 if dice(h.id, 'drive') < .5 else -1; X, Y, b = h.lane(g, y0+D*.6); h.drive(X, b, Y)
         h.chimney(along, x0, x1, y0, y1, zr, k)
 
     def porch(h, w, W, ev):
@@ -196,12 +221,17 @@ class House:
 def key_glass(h): return h.key+'_pane'
 
 
-def street(key, record, ids, name):
-    """SITE, TINT and ROUGH for a row of houses baked together."""
-    d = json.load(open(HERE/'records'/(record+'.json')))['houses']; H = [(i, d[i]) for i in ids]; o = np.array(H[0][1]['points'][0]); base = min(terrain.height(*p) for _, r in H for p in r['points'])-.05; hs = [House(None, key, i, r, o, base) for i, r in H]
+def street(key, record, ids, name, look={}):
+    """SITE, TINT, PAINT and ROUGH for a row of houses baked together. record: the name of a file in records/, or the houses themselves (homes.py), which share one palette."""
+    d = record if isinstance(record, dict) else json.load(open(HERE/'records'/(record+'.json')))['houses']; paint = 'home' if isinstance(record, dict) else key; H = [(i, d[i]) for i in ids]; o = np.array(H[0][1]['points'][0]); base = min(terrain.height(*p) for _, r in H for p in r['points'])-.05; hs = [House(None, paint, i, r, o, base) for i, r in H]
     def build(s):
-        for h in hs: h.s = s; h.__dict__.pop('ridge', None); h.build()
+        for h in hs: h.s = s; h.strips.clear(); h.__dict__.pop('ridge', None); h.build()
+    if paint == 'home': build(sc.Scene())                                      # a dry run, to know where the driveways lie
+    clear = [[h.T(x, y) for x, y in ((h.R[0][0]-1, h.R[0][2]-5), (h.R[0][1]+1, h.R[0][2]-5), (h.R[0][1]+1, h.R[0][2]), (h.R[0][0]-1, h.R[0][2]))] for h in hs if h.st != 'Garage']+([q for h in hs for q in h.strips] if paint == 'home' else [])
+    site = dict(id=ids[0], also=ids[1:], name=name, origin=tuple(o), deg=0., base=base, build=build, seed=len(ids), solids=[h.solid(2.4 if h.st == 'Garage' else 5.5 if h.st in ('Old', 'Colonial', 'Split', 'Raised') else 3.6) for h in hs], feet=[round(h.low, 2) for h in hs], clear=clear)
+    return site, *palette(paint), hs
+
+
+def palette(key):
     tint = {key+'_'+k: v for k, v in {**SIDING, **ROOF, **{'d'+a: b for a, b in DOORS.items()}, 'trim': 'c9c8c3', 'line': '7d7b74', 'concrete': '6f6c66', 'chimney': '6e4737', 'drive': '4a4947', 'pane': '232a30'}.items()}
-    clear = [[h.T(x, y) for x, y in ((h.R[0][0]-1, h.R[0][2]-5), (h.R[0][1]+1, h.R[0][2]-5), (h.R[0][1]+1, h.R[0][2]), (h.R[0][0]-1, h.R[0][2]))] for h in hs]
-    site = dict(id=ids[0], also=ids[1:], name=name, origin=tuple(o), deg=0., base=base, build=build, seed=len(ids), solids=[h.solid(5.5 if h.st in ('Old', 'Colonial', 'Split') else 3.6) for h in hs], clear=clear)
-    return site, tint, {key+'_chimney': ('common', 4.3, .9, .45)}, {**{key+'_'+k: .85 for k in SIDING}, **{key+'_'+k: .95 for k in ROOF}, key+'_pane': .2, key+'_drive': .95}, hs
+    return tint, {key+'_chimney': ('common', 4.3, .9, .45)}, {**{key+'_'+k: .85 for k in SIDING}, **{key+'_'+k: .95 for k in ROOF}, key+'_pane': .2, key+'_drive': .95}

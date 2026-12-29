@@ -12,9 +12,24 @@ Owner's goal (December 29, 2026): people should drive through their own neighbor
 | Street side, wings, roof pitch, storeys, garage | worked out from the above |
 | Colours, windows, doors, shutters, chimneys, high end of a split-level | **guessed**, always the same way for the same house |
 
-Rules: never store or show owner names, sale prices or house numbers. Ask the service only for the fields used. A `look` entry on a house in `records/*.json` replaces guesses, for example `{"siding": "white", "door": "burgundy", "garage": "left", "high": "right", "chimney": "none"}`.
+Rules: never store or show owner names, sale prices or house numbers. Ask the service only for the fields used. A `look` entry (`areas/look.json`, by map id) replaces guesses, for example `{"siding": "white", "door": "burgundy", "garage": "left", "high": "right", "chimney": "none"}`.
 
 Cost: about 500 quads and 3 KB of light picture per house; 35 houses light in about 3 minutes (quick) or 10 (full).
 
-Next: owner's verdict on the test street; a source for colours; fetch records for the whole map in a GitHub job; measure speed on a real phone before covering more streets.
+## Adding a neighborhood
+
+1. `python3 tools/photoreal/homes.py plan <area> <x> <y> <radius> ["Town"]` matches records to outlines and writes `areas/<area>.json`: every home, sorted into blocks lit together. Homes already built, without a usable record or with an odd outline are left as they were, and the reasons are printed.
+2. Give the area two to four `views` whose names start with `<area>-`, light it (`gamepack.py <block> ... quick`), look at the pictures, then light it fully.
+3. `python3 tools/photoreal/status.py` refreshes [BUILDING_STATUS.md](BUILDING_STATUS.md).
+
+`records/parcels.json.gz` holds the state's record for all 52,017 properties on the map (class, year, style, living area; no owners, prices or addresses). The "Fetch property records" action refreshes it on the `records` branch; copy the file from there.
+On Crescent Road the automatic match agreed with 34 of 35 homes matched by hand; the odd one is on a corner. Lighting takes about 40 seconds a block.
+
+Homes on a slope each carry their own ground level (`feet` in the SITE, `foot` in the published list); without it, homes below the first one in a block could be walked through.
+
+## Marks (owner's rule, December 29, 2026)
+
+Every building record carries `basis`: `photos` (at least the main front follows real pictures), `records` (estimate) or `invented` (story). The building card in the game shows it, and BUILDING_STATUS.md lists what still needs pictures. When a picture of a home turns up, put what it shows in `areas/look.json` with `"basis": "photos"`.
+
+Next: more of Fairport and the streets along the route; attached townhouses and apartments (no generator yet); a source for colours; speed on a real phone.
 Before the game is sold: a rights review of the map (ODbL), Mapillary-derived data, business names and logos.

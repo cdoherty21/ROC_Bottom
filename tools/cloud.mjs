@@ -157,7 +157,7 @@ export async function browser({w = 1280, h = 720, phone = false} = {}) {
   const p = await b.newPage(phone ? {viewport: {width: 390, height: 780}, hasTouch: true, isMobile: true} : {viewport: {width: w, height: h}}); p.on('pageerror', e => console.log('PAGE ERROR', e.message)); return {b, p};
 }
 // Newer buildings keep their cameras beside their model: tools/photoreal/sites/<key>.json
-export function savedViews() { const v = JSON.parse(read('qa/views.json')).views, d = 'tools/photoreal/sites'; for (const f of fs.readdirSync(path.join(ROOT, d))) if (f.endsWith('.json')) Object.assign(v, JSON.parse(read(d+'/'+f)).views); return v; }
+export function savedViews() { const v = JSON.parse(read('qa/views.json')).views, d = 'tools/photoreal/sites'; for (const f of fs.readdirSync(path.join(ROOT, d))) if (f.endsWith('.json')) Object.assign(v, JSON.parse(read(d+'/'+f)).views); for (const f of fs.readdirSync(path.join(ROOT, 'tools/photoreal/areas'))) if (f !== 'look.json') Object.assign(v, JSON.parse(read('tools/photoreal/areas/'+f)).views); return v; }
 async function shot(args) {
   const phone = args.includes('--phone'), a = args.filter(x => !x.startsWith('--')), high = args.includes('--auto'), s = await serve(build(), +process.env.ROC_PORT || 8790), {b, p} = await browser({phone, w: 1120, h: 630}), bad = new Set(), views = savedViews();
   p.on('response', r => { if (r.status() >= 400) bad.add(r.status()+' '+r.url()); }); p.on('console', m => { if (m.type() === 'error') bad.add(m.text().slice(0, 300)); });
