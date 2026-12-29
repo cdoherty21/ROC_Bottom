@@ -34,6 +34,28 @@ export function hullRing(x,y,h,dims,pad=0){const l=Math.max(.1,dims.len/2+pad),w
   return rotatedRing(x,y,h,[[l,w-ch],[l-ch,w],[-l+ch,w],[-l,w-ch],[-l,-w+ch],[-l+ch,-w],[l-ch,-w],[l,-w+ch]]);
 }
 export function vehiclePrism(v,dims,base){const ring=hullRing(v.x,v.y,v.heading||0,dims);return {group:COLLISION_GROUPS.VEHICLE,id:v.id??null,rings:[ring],box:ringBounds(ring),base,top:base+(dims.height??(v.kind==='bus'||v.kind==='plow'?3.1:v.kind==='van'?2.45:v.kind==='suv'||v.kind==='pickup'?1.95:1.53))};}
+// General character contacts include every external vehicle. The driver's
+// vehicle is ignored only for the seated mode, or the narrowly scoped scripted
+// own-door transfer probe. Exit candidates explicitly include it.
+export function vehicleContactEnabled({own=false,seated=false,boarding=false,ignore=false,includeOccupied=false}={}){
+ return !ignore&&(includeOccupied||!own||!seated||boarding);
+}
+export function sweepVehiclePlayer(from,to,dims,feet,gradeAt){
+ if(Math.min(Math.hypot(to.x-feet.x,to.y-feet.y),Math.hypot(from.x-feet.x,from.y-feet.y))>14)return true;
+ const oldBase=gradeAt(from.x,from.y,from.z);
+ if(!Number.isFinite(oldBase))return false;
+ const oldHit=capsuleHitsPrism(feet.x,feet.y,feet.z,vehiclePrism(from,dims,oldBase));
+ const delta=Math.atan2(Math.sin(to.heading-from.heading),Math.cos(to.heading-from.heading));
+ const n=Math.max(1,Math.ceil((Math.hypot(to.x-from.x,to.y-from.y)+Math.abs(delta)*dims.len*.5)/.15));
+ for(let i=1;i<=n;i++){
+  const t=i/n,x=from.x+(to.x-from.x)*t,y=from.y+(to.y-from.y)*t,heading=from.heading+delta*t,base=gradeAt(x,y,oldBase);
+  if(!Number.isFinite(base))return false;
+  if(capsuleHitsPrism(feet.x,feet.y,feet.z,vehiclePrism({x,y,heading,kind:to.kind},dims,base))){
+   if(!oldHit||Math.hypot(x-feet.x,y-feet.y)<=Math.hypot(from.x-feet.x,from.y-feet.y)+.001)return false;
+  }
+ }
+ return true;
+}
 export function fixturePrism(f){
  const specs={lamp:[.14,4.2],power_pole:[.18,9.8],stop_sign:[.04,2.72],meter:[.10,1.41],hydrant:[.19,.73],bin:[.265,.74],curb_tree:[.14,2.5],curb_planter:[.38,.62],post_box:[.56,.58,1.25],utility_box:[.67,.46,1.12],bench:[1.55,.46,.88],bike_rack:[.72,.09,.78]};
  const p=specs[f.k];if(!p||!Number.isFinite(f.z))return null;

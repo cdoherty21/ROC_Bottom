@@ -71,7 +71,7 @@ function free(env, x, y, z) {
 function terrainStep(env,ox,oy,x,y,z,g,rise){
   const dx=x-ox,dy=y-oy,len=Math.hypot(dx,dy);
   if(len<EPSILON)return false;
-  if(rise<=len*Math.tan(MOVE.maxSlope)+.014)return true;
+  if(rise<=len*(Math.tan(MOVE.maxSlope)+.002)+1e-6)return true;
   if(!env.capsuleSolid)return rise<=MOVE.stepUp; // legacy isolated point-query worlds, not the game
   const old=g-rise;let lo=0,hi=1;
   for(let j=0;j<7;j++){const t=(lo+hi)/2,h=env.ground(ox+dx*t,oy+dy*t,z);if(h<old+rise*.5)lo=t;else hi=t;}
@@ -91,7 +91,7 @@ export function sweepCharacter(m,dx,dy,env){
    if(!Number.isFinite(g)||!Number.isFinite(from))return true;
    const rise=g-from;
    if(m.grounded&&rise>MOVE.stepUp+EPSILON)return true;
-   if(m.grounded&&rise>.014&&!terrainStep(env,ox,oy,x,y,m.z,g,rise))return true;
+   if(m.grounded&&rise>1e-6&&!terrainStep(env,ox,oy,x,y,m.z,g,rise))return true;
    // Airborne characters don't climb ledges by probing their ground sample.
    const foot=m.grounded?Math.max(g,m.z-MOVE.stepDown):m.z;
    if(!m.grounded&&g>m.z+.02)return true;
@@ -121,9 +121,15 @@ export function stepMover(m, inp, dt, env) {
     if (a.kind === 'vault' || a.kind === 'climb') {
       const e = k * k * (3 - 2 * k); // ease in/out
       const lift = a.kind === 'vault' ? Math.sin(Math.PI * k) * (a.top + .25) : (k < .6 ? a.top * (k / .6) : a.top);
-      m.x = a.from.x + (a.to.x - a.from.x) * (a.kind === 'climb' ? Math.max(0, (k - .55) / .45) : e);
-      m.y = a.from.y + (a.to.y - a.from.y) * (a.kind === 'climb' ? Math.max(0, (k - .55) / .45) : e);
-      m.z = a.kind === 'vault' ? a.from.z + (a.to.z - a.from.z) * e + lift : a.from.z + lift;
+      const nx=a.from.x+(a.to.x-a.from.x)*(a.kind==='climb'?Math.max(0,(k-.55)/.45):e),ny=a.from.y+(a.to.y-a.from.y)*(a.kind==='climb'?Math.max(0,(k-.55)/.45):e),nz=a.kind==='vault'?a.from.z+(a.to.z-a.from.z)*e+lift:a.from.z+lift;
+      if(!env.capsuleSolid){m.x=nx;m.y=ny;m.z=nz;}
+      else{
+        // Scripted vault/climb retains its authored arc, but cannot teleport
+        // through a new obstacle in the way. Rise first when approaching a lip.
+        if(nz>=m.z){m.z=verticalSweep(m,nz,env).z;}
+        const move=sweepMove(m,nx-m.x,ny-m.y,(x,y)=>!free(env,x,y,m.z));m.x=move.x;m.y=move.y;
+        if(nz<m.z)m.z=verticalSweep(m,nz,env).z;
+      }
       m.speed = a.kind === 'vault' ? a.speed : 0;
     } else { // knocked down or staggering: slide to a stop, still blocked by walls
       const f = Math.max(0, 1 - 5 * dt); m.vx *= f; m.vy *= f; m.speed = Math.hypot(m.vx, m.vy);
@@ -132,8 +138,11 @@ export function stepMover(m, inp, dt, env) {
     }
     if (k >= 1) {
       if (a.kind === 'knockdown') { m.action = {kind: 'getup', t: 0, dur: 1.1}; ev.push('getup'); return ev; }
-      if (a.kind === 'vault' || a.kind === 'climb') { m.x = a.to.x; m.y = a.to.y; m.z = a.to.z; m.vz = 0; m.grounded = true; ev.push('land'); }
-      m.action = null; if (a.kind === 'vault') { m.vx = Math.cos(m.heading) * a.speed; m.vy = Math.sin(m.heading) * a.speed; }
+      if (a.kind === 'vault' || a.kind === 'climb') {
+        if(!env.capsuleSolid){m.x=a.to.x;m.y=a.to.y;m.z=a.to.z;m.vz=0;m.grounded=true;ev.push('land');}
+        else {const floor=floorAt(env,m.x,m.y,m.z);m.vz=0;m.grounded=Math.abs(m.z-floor)<.09;if(m.grounded){m.z=floor;ev.push('land');}}
+      }
+      m.action = null; if (a.kind === 'vault'&&m.grounded) { m.vx = Math.cos(m.heading) * a.speed; m.vy = Math.sin(m.heading) * a.speed; }
     }
     return ev;
   }
@@ -179,7 +188,7 @@ export function stepMover(m, inp, dt, env) {
   m.x=sweep.x;m.y=sweep.y;
   if(sweep.blocked){m.vx=sweep.dx/Math.max(dt,1e-4);m.vy=sweep.dy/Math.max(dt,1e-4);}
   const moved = Math.hypot(m.x - sx, m.y - sy), wanted = Math.hypot(wantX, wantY);
-  if (wanted > 1e-4 && moved < wanted * .25 && speedNow > MOVE.staggerSpeed && m.grounded) {
+  if (wanted > 1e-4 && sweep.blocked && moved < wanted * .78 && speedNow > MOVE.staggerSpeed && m.grounded) {
     m.action = {kind: 'stagger', t: 0, dur: .55}; m.vx = m.vy = 0; ev.push('stagger'); return ev;
   }
   m.speed = Math.hypot(m.vx, m.vy);
