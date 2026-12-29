@@ -20,10 +20,10 @@ try{
  (async()=>{
    for(const failOld of [false,true]){
      const chunks=new Map(),cache=new Map(),requests=[],built=[],errors=[];
-     let disposed=0;
+     let disposed=0,utilityUpdates=0;
      const context=vm.createContext({
-       chunks,stream:{cache},console:{error:e=>errors.push(e)},
-       disposeChunk:id=>chunks.delete(id),photorealUnmapped:()=>[],
+       chunks,stream:{cache},console:{error:e=>errors.push(e)},physicsSceneRevision:0,utilityRevision:-1,utilityStreetscape:{sync:()=>utilityUpdates++},detailSet:new Set(),placeProps:()=>{},
+       disposeChunk:id=>{chunks.delete(id);context.physicsSceneRevision++;},photorealUnmapped:()=>[],
        detailFor:()=>new Promise((resolve,reject)=>requests.push({resolve,reject})),
        buildChunk:(id,features)=>{built.push(features);return {group:true};}
      });
@@ -43,6 +43,8 @@ try{
      requests[1].resolve({});await settle();
      assert.deepEqual(built,[['new']]);
      assert.equal(chunks.get('c').group,true);
+     tick();const settledUpdates=utilityUpdates;tick();assert.equal(utilityUpdates,settledUpdates,'utility scenery only updates on stream revision');
+     assert.equal(errors.length,failOld?1:0,'latest valid chunk and utility sync complete without errors');
    }
    console.log('3D stale chunk completion and rejection regression tests passed');
  })().catch(e=>{console.error(e);process.exitCode=1;});
