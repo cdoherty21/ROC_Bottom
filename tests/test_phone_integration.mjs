@@ -1,0 +1,38 @@
+// Exercise the actual story3d phone event wiring with stub DOM and Three.js.
+// The full scene/rendering is covered by the browser QA pass when available.
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import fs from 'node:fs';
+import {Story,canReach,STORY_KEY} from '../story_core.mjs';
+import {ACTS,CAST,STORY_SITES} from '../story_campaign.mjs';
+import {PhoneApps,PHONE_SHELL,PHONE_CSS,phoneTitle} from '../phone_ui.mjs';
+const events={},all={};
+function el(){
+ const callbacks={};return {innerHTML:'',hidden:false,scrollTop:0,attributes:{},classList:{toggle(){}},focus(){},blur(){},
+  setAttribute(k,v){this.attributes[k]=v},append(){},querySelector(sel){return all[sel]??=el()},querySelectorAll(){return []},
+  addEventListener(k,cb){callbacks[k]=cb},emit(k,e){callbacks[k](e)}};
+}
+const document={createElement:el,head:el(),body:el(),exitPointerLock(){},activeElement:null};
+class Mesh {constructor(){this.rotation={};this.position={};}add(){} }
+class Group extends Mesh {}
+class Geo {rotateX(){return this}}
+const THREE={Group,Mesh,RingGeometry:Geo,ConeGeometry:Geo,CylinderGeometry:Geo,MeshBasicMaterial:Geo,MeshStandardMaterial:Geo};
+const ctx=vm.createContext({Story,canReach,ACTS,CAST,STORY_SITES,PhoneApps,PHONE_SHELL,PHONE_CSS,phoneTitle,THREE,document,
+ addEventListener:(n,cb)=>events[n]=cb,console,Math,Date});
+const code=fs.readFileSync(new URL('../story3d.js',import.meta.url),'utf8').replace(/^import .*;$/gm,'').replace('export function createStory','function createStory');
+vm.runInContext(code,ctx);
+const memory=new Map(),store={getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)};
+let playing=true,routes=[];
+const layer=ctx.createStory({root:new Group(),store,player:()=>({ready:true,x:0,y:0,driving:false}),gps:{navigate:(p,name)=>routes.push({p,name}),clear(){}},say(){},toast(){},loaded:()=>false,groundAt:()=>0,keys:new Set(),canOpen:()=>true,isPlaying:()=>playing,phoneHour:()=>16.5});
+const content=all['#story-content'];
+assert(layer.open());assert.match(content.innerHTML,/Messages/);assert.match(content.innerHTML,/16:30/);
+const trigger=(action,arg='',tab='')=>layer.phone.emit('click',{target:{closest:()=>({dataset:{tab,action,arg}})}});
+trigger('tab','mission');assert.match(content.innerHTML,/Continue the campaign/);trigger('accept');assert.equal(memory.has(STORY_KEY),false);
+trigger('home');trigger('tab','inbox');trigger('thread','nico');assert.match(content.innerHTML,/Text message/);
+let prevented=false,stopped=false;events.keydown({key:'k',repeat:false,target:{matches:()=>true},preventDefault(){prevented=true},stopImmediatePropagation(){stopped=true}});
+assert.equal(layer.phoneOpen,true);assert.equal(prevented,false);assert.equal(stopped,true);
+events.keydown({key:'Escape',repeat:false,target:{matches:()=>true},preventDefault(){},stopImmediatePropagation(){}});assert.equal(layer.phoneOpen,false);
+layer.enable(true);assert(layer.phoneOpen);assert.match(content.innerHTML,/Accept mission/);trigger('accept');assert.equal(layer.phoneOpen,false);assert.equal(layer.story.state.active,true);
+layer.open();trigger('tab','maps');trigger('place-route','dispatch');assert.equal(layer.phoneOpen,false);assert.equal(routes.at(-1).name,STORY_SITES.dispatch.label);
+layer.enable(false);assert(layer.open());assert.match(content.innerHTML,/Browser/);assert.equal(layer.story.state.active,true);
+playing=false;layer.close();assert(!layer.open());console.log('Story phone event wiring: free roam, mission accept, keypad typing, GPS, close and title guard passed.');
