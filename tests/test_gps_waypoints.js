@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const test=require('node:test');
-global.window={};
+global.window={ROCUnits:require('../units.js')};
 global.RegionMap=require('../region_map.js');
 global.MapViewport=class {};
 global.ResizeObserver=class {observe(){}};
@@ -53,4 +53,11 @@ test('fast travel is offered only for routed waypoints and clears route only aft
   gps.onFastTravel=()=>false;assert.equal(gps.fastTravel(),false);assert.deepEqual(gps.pin,[2,3]);assert.match(gps.status.textContent,/unavailable/);
   gps.onFastTravel=(target,name)=>{accepted.push([target,name]);return true;};
   assert.equal(gps.fastTravel(),true);assert.deepEqual(accepted,[[[4,5],'Main St']]);assert.equal(gps.pin,null);assert.equal(gps.closed,true);
+});
+
+test('GPS guidance converts metres to miles, feet and yards but keeps route data unchanged',()=>{
+ const gps=Object.create(window.GPS.prototype),route={points:[[0,0],[160,0],[160,1450]],destination:[160,1450]};
+ const status={},hud={querySelector:()=>({}),hidden:true};
+ Object.assign(gps,{position:()=>({x:0,y:0,driving:false}),route,target:route.destination,name:'Test road',status,hud,mini:{},showMini:false,lastReroute:0});
+ gps.guide();assert.match(status.textContent,/1 mi remaining/);assert.match(status.textContent,/Left in 175 yd/);assert.deepEqual(route.points,[[0,0],[160,0],[160,1450]]);
 });

@@ -129,7 +129,7 @@ if(qs.get('drive')==='garage'&&!REVIEW&&!sibleyTour){
     car=showroomModel(d.kind,d.color,d.variant,{parked:true,far:false});
     scene.add(car);
     dialog.querySelector('[data-title]').textContent=s.model;
-    dialog.querySelector('output').textContent=Math.round(s.tune.power/745.7)+' hp   /   '+Math.round(s.tune.mass*2.205).toLocaleString('en-US')+' lb   /   '+(s.electric?'Electric':s.kind==='pickup'?'Pickup':s.rear==='deck'&&s.seams.length===2?'Coupe':s.kind.toUpperCase());
+    dialog.querySelector('output').textContent=Math.round(s.tune.power/745.7)+' hp   /   '+window.ROCUnits.weight(s.tune.mass)+'   /   '+(s.electric?'Electric':s.kind==='pickup'?'Pickup':s.rear==='deck'&&s.seams.length===2?'Coupe':s.kind.toUpperCase());
     const url=new URL(location.href);url.searchParams.set('drive',id);url.searchParams.set('start','0');
     dialog.querySelector('#roadTest').href=url.href;
     const here=new URL(location.href);here.hash=id;history.replaceState(null,'',here.href);redraw();
@@ -3282,13 +3282,13 @@ function drawInspector(note = '') {
   const t = inspector.target, f = t?.f, key = f ? lookKey(f) : '', look = f ? lookFor(f) : null;
   const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   box.innerHTML = `<b>Building inspector</b> <small>(I to close)</small><br>` +
-    (f ? `<b>${esc(f.name || f.tags?.name || 'Unnamed building')}</b><br><code>${esc(key)}</code> · ${t.height.toFixed(1)} m tall · ${t.distance.toFixed(0)} m away<br>` +
+    (f ? `<b>${esc(f.name || f.tags?.name || 'Unnamed building')}</b><br><code>${esc(key)}</code> · ${window.ROCUnits.length(t.height)} tall · ${window.ROCUnits.distance(t.distance)} away<br>` +
       `Look · <b>${esc(look ? LOOKS[look].label : 'automatic estimate')}</b><br>` +
       finishEvidence(f).map(line => esc(line) + '<br>').join('')
       : 'No building in view. Face one and press <kbd>I</kbd> again.<br>') +
     PICKABLE.map((k, i) => `<kbd>${i + 1}</kbd> ${esc(LOOKS[k].label)}`).join('<br>') +
     `<br><kbd>0</kbd> automatic · <kbd>L</kbd> place I ♥ ROC sign here · <kbd>Del</kbd> remove my signs · <kbd>C</kbd> copy list<br>` +
-    `<small>Player at x ${me.x.toFixed(1)}, y ${me.y.toFixed(1)}. Looks are hand-painted to resemble the real buildings; they are not photographs.</small>` +
+    `<small>Player at GIS x ${me.x.toFixed(1)}, y ${me.y.toFixed(1)} (metres, for asset editing). Looks are hand-painted to resemble the real buildings; they are not photographs.</small>` +
     (note ? `<br><b>${esc(note)}</b>` : '') +
     `<textarea readonly style="width:100%;height:80px;margin-top:6px;font-size:11px">${esc(inspectorText())}</textarea>`;
 }
@@ -3304,7 +3304,7 @@ addEventListener('keydown', e => {
     saveLocalLooks(); rebuildBuiltChunks(); drawInspector(n === 0 ? 'Back to automatic.' : 'Saved in this browser. Press C and send me the list to make it permanent.');
   } else if (k === 'l' && !e.repeat) {
     localLooks.props.push({kind: 'i_love_roc', x: +(me.x - Math.sin(cam.yaw) * 6).toFixed(2), y: +(me.y + Math.cos(cam.yaw) * 6).toFixed(2), heading: +cam.yaw.toFixed(3)});
-    saveLocalLooks(); placeProps(); drawInspector('Sign placed 6 m in front of the camera.');
+    saveLocalLooks(); placeProps(); drawInspector('Sign placed about 20 ft in front of the camera.');
   } else if (k === 'delete' || k === 'backspace') {
     localLooks.props = []; saveLocalLooks(); placeProps(); drawInspector('Your placed signs were removed.');
   } else if (k === 'c' && !e.repeat) {
@@ -3383,7 +3383,7 @@ function sharedTick(dt, now) {
   if (SHARED.card && (!near || near.p.id !== SHARED.card.id)) { SHARED.closeCard(); showCard(null); }
   if (sharedTarget) {
     const dx = sharedTarget.x - me.x, dy = sharedTarget.y - me.y, d = Math.hypot(dx, dy);
-    $('target').textContent = `➜ ${sharedTarget.label} · ${d.toFixed(0)} m ${bearing(dx, dy)}${d > 12 ? ' · T to go there' : ' · here'}`;
+    $('target').textContent = `➜ ${sharedTarget.label} · ${window.ROCUnits.distance(d)} ${bearing(dx, dy)}${d > 12 ? ' · T to go there' : ' · here'}`;
   }
 }
 let searchHits = [], searchIndex = 0;
@@ -3396,7 +3396,7 @@ function renderSearch() {
   searchHits = SHARED ? SHARED.search($('searchBox').value, 10) : []; searchIndex = Math.min(searchIndex, Math.max(0, searchHits.length - 1));
   $('searchResults').innerHTML = searchHits.length ? searchHits.map((r, i) => {
     const dx = r.x - me.x, dy = r.y - me.y;
-    return `<li role="option" data-i="${i}" aria-selected="${i === searchIndex}">${esc(r.label)} <small>${esc(r.type)} · ${Math.hypot(dx, dy).toFixed(0)} m ${bearing(dx, dy)}</small></li>`;
+    return `<li role="option" data-i="${i}" aria-selected="${i === searchIndex}">${esc(r.label)} <small>${esc(r.type)} · ${window.ROCUnits.distance(Math.hypot(dx,dy))} ${bearing(dx, dy)}</small></li>`;
   }).join('') : `<li><small>${$('searchBox').value ? 'Nothing found in this build. Try a street number, a name, or a word like oak, lamp, hydrant.' : 'Type an address or a thing.'}</small></li>`;
 }
 function chooseSearch(i, go = false) {

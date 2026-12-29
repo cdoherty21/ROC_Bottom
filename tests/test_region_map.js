@@ -44,4 +44,6 @@ planned.draw(ctx,1000,760,([x,y])=>[500+(x-f.center[0])*f.scale,380-(y-f.center[
 assert(Object.values(RegionMap.townColors).every(c=>fills.includes(c)),'all district colors drawn');
 assert(strokes.some(([c])=>c===colors.villageEdge),'incorporated village edge');
 assert(strokes.some(([c])=>c===colors.boundary),'playable boundary edge');
+texts.length=0;RegionMap.chrome(ctx,1000,760,.02);assert(texts.some(t=>/ mi$/.test(t)));
+texts.length=0;RegionMap.chrome(ctx,1000,760,.6);assert(texts.some(t=>/ (ft|yd)$/.test(t)));
 console.log('Region map tests passed: lookup, holes, centered fit, all-zoom highways, stroke hierarchy and close-up footprints');

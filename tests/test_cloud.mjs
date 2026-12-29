@@ -98,6 +98,7 @@ assert.equal(apiWindow.ROC.url('/api/prop/street/props.glb'),base+'map/props/str
 // A click just outside the real area must never snap to an inside road.
 const guardWindow={fetch:async(u)=>new Response(String(u).includes('regions.json.gz')?fs.readFileSync('cloud/roc_region.json','utf8'):'{}')};
 const guardContext=vm.createContext({window:guardWindow,document:{currentScript:{src:base+'static_api.js?v='+release.version}},URL,Response,Blob,Uint8Array,DecompressionStream,addEventListener(){},localStorage:{setItem(){},getItem(){return null;}},matchMedia(){return {matches:false};}});
+vm.runInContext(fs.readFileSync('units.js','utf8'),guardContext);
 vm.runInContext(fs.readFileSync('region_map.js','utf8'),guardContext);
 vm.runInContext(fs.readFileSync('cloud/static_api.js','utf8'),guardContext);
 const invalid=await guardWindow.fetch('/api/gps/route?start='+encodeURIComponent('[0,0]')+'&end='+encodeURIComponent('[-15497,15734]'));
@@ -115,7 +116,7 @@ const chartWindow={fetch:async u=>{
  return new Response('{}');
 }};
 const chartContext=vm.createContext({window:chartWindow,document:{currentScript:{src:base+'static_api.js?v='+release.version}},URL,Response,Blob,Uint8Array,DecompressionStream,addEventListener(){},localStorage:{setItem(){},getItem(){return null;}},matchMedia(){return {matches:false};}});
-for(const f of ['region_map.js','cloud/gps_core.js','cloud/static_api.js'])vm.runInContext(fs.readFileSync(f,'utf8'),chartContext);
+for(const f of ['units.js','region_map.js','cloud/gps_core.js','cloud/static_api.js'])vm.runInContext(fs.readFileSync(f,'utf8'),chartContext);
 const chartQuery=async(level,bounds)=>await (await chartWindow.fetch('/api/gps/map?level='+level+'&bounds='+encodeURIComponent(JSON.stringify(bounds)))).json();
 const chartOverview=await chartQuery(0,[-20000,-20000,20000,20000]);
 assert(chartOverview.referenceRoads&&chartOverview.roads.length>200&&chartOverview.roads.every(r=>r.mapTier>=3));
