@@ -1,0 +1,123 @@
+{
+ "place": {
+  "checked": "2026-12-29",
+  "use": "Shops with apartments above",
+  "address": "1-13 North Main Street, Fairport",
+  "built": "1827, much altered",
+  "about": "Behind the shopfronts stands Fairport's first tavern, Mallett's, later the Fairport Hotel.",
+  "tenants": [
+   {
+    "name": "Fairport Craft Bits & Pieces",
+    "kind": "Craft shop",
+    "where": "shopfront",
+    "status": "open"
+   }
+  ],
+  "evidence": "Main Street and Lift Bridge Lane sides follow one listing photograph; the listing speaks of a later makeover with new doors and windows, so details may have changed. Other shops in the photograph could not be confirmed and carry no signs. Canal side, back and rear wing are estimates.",
+  "sources": [
+   "https://www.loopnet.com/Listing/1-13-Main-St-N-Fairport-NY/35044006/",
+   "https://cms9files.revize.com/fairport/Boards%20and%20Commissions/Planning/Reconnaissance-Level%20Survey%202014.pdf",
+   "https://finditinfairport.com/"
+  ],
+  "signs": {
+   "craft": {
+    "text": "CRAFT BITS & PIECES",
+    "style": "letters",
+    "fg": "#7a1d1d",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "block": {
+    "text": "THE MILLSTONE BLOCK",
+    "style": "letters",
+    "fg": "#3a2a20",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://www.loopnet.com/Listing/1-13-Main-St-N-Fairport-NY/35044006/",
+   "credit": "See the page (looked at only)",
+   "shows": "Main Street front and north side"
+  }
+ ],
+ "evidence": "One listing photograph, OSM outline, LiDAR height, village survey for the history.",
+ "views": {
+  "millstone-corner": {
+   "note": "From across North Main Street, the angle of the listing photograph",
+   "x": 12377,
+   "y": -5999,
+   "h": 1.7,
+   "yaw": 135,
+   "pitch": 6,
+   "fov": 60,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "millstone-front": {
+   "note": "Shopfronts from the sidewalk",
+   "x": 12361,
+   "y": -6012,
+   "h": 1.7,
+   "yaw": 150,
+   "pitch": 5,
+   "fov": 74,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "millstone-one": {
+   "note": "Number 1 and the bridge end of the block",
+   "x": 12362,
+   "y": -6046,
+   "h": 1.7,
+   "yaw": 45,
+   "pitch": 6,
+   "fov": 78,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "millstone-top": {
+   "note": "From above",
+   "x": 12392,
+   "y": -5985,
+   "h": 26,
+   "yaw": 132,
+   "pitch": -22,
+   "fov": 58,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

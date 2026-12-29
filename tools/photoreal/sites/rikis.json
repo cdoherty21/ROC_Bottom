@@ -1,0 +1,110 @@
+{
+ "place": {
+  "checked": "2026-12-29",
+  "use": "Family restaurant",
+  "address": "25 North Main Street, Fairport",
+  "built": "1930",
+  "about": "Opened as the Fairport Hotel, then Fairport Lunch, and Riki's since 1986.",
+  "tenants": [
+   {
+    "name": "Riki's Family Restaurant",
+    "kind": "Diner",
+    "where": "ground floor",
+    "status": "open"
+   }
+  ],
+  "evidence": "The front follows one older photograph; the restaurant was refitted in 2021, so the shopfront may look different today. The words on the stone tablet come from the village survey, not from the photograph. The back is an estimate.",
+  "sources": [
+   "https://rikisfairport.com/",
+   "https://www.tripadvisor.com/Restaurant_Review-g47698-d416099-Reviews-Riki_s_Family_Restaurant-Fairport_Finger_Lakes_New_York.html",
+   "https://cms9files.revize.com/fairport/Boards%20and%20Commissions/Planning/Reconnaissance-Level%20Survey%202014.pdf"
+  ],
+  "signs": {
+   "name": {
+    "text": "RIKI'S|Family Restaurant",
+    "style": "letters",
+    "fg": "#6e1b20",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "tablet": {
+    "text": "FAIRPORT HOTEL|1930",
+    "style": "letters",
+    "fg": "#6f6a5c",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://www.tripadvisor.com/Restaurant_Review-g47698-d416099-Reviews-Riki_s_Family_Restaurant-Fairport_Finger_Lakes_New_York.html",
+   "credit": "See the page (looked at only)",
+   "shows": "Main Street front, older view"
+  },
+  {
+   "url": "https://nyfibertrail.com/lby-shop-page/",
+   "credit": "NY Fiber Trail (looked at only)",
+   "shows": "South side beside the station"
+  }
+ ],
+ "evidence": "Two photographs, OSM outline, LiDAR height, village survey for the history.",
+ "views": {
+  "rikis-front": {
+   "note": "Across North Main Street",
+   "x": 12374,
+   "y": -5969,
+   "h": 1.7,
+   "yaw": 86,
+   "pitch": 6,
+   "fov": 56,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "rikis-corner": {
+   "note": "South-east corner from the sidewalk",
+   "x": 12362,
+   "y": -5981,
+   "h": 1.7,
+   "yaw": 39,
+   "pitch": 7,
+   "fov": 70,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "rikis-top": {
+   "note": "From above",
+   "x": 12385,
+   "y": -5985,
+   "h": 18,
+   "yaw": 65,
+   "pitch": -20,
+   "fov": 50,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

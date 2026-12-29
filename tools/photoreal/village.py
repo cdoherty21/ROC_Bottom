@@ -1,0 +1,84 @@
+"""Shared parts for small-town buildings (Fairport village): clapboards, brick walls with cut openings, sash windows, shopfronts, awnings, hipped roofs.
+Paint names are passed in, because every building brings its own colours (sites/<key>.py)."""
+import math
+import numpy as np
+import scene as sc
+import terrain
+from scene import tube
+from downtown import K
+from towers import edge
+from civic import Q
+from fitzhugh import up
+
+
+def frame_of(p0, p1):
+    d = math.atan2(p1[1]-p0[1], p1[0]-p0[0]); c, s = math.cos(d), math.sin(d)
+    return math.degrees(d), lambda x, y: (p0[0]+x*c-y*s, p0[1]+x*s+y*c)
+
+
+def walk(place, base): return lambda x, y: terrain.height(*place(x, y))+.28-base          # sidewalk level in the building's own heights
+
+
+def cut(w, a, b, z0, z1, ops, mat, dep=.2, d=0., side=None, k=None):
+    """A wall with rectangular openings (left, right, low, high), each with its reveals."""
+    k = k or Q; X = sorted({a, b, *[v for o in ops for v in o[:2] if a < v < b]})
+    for u, v in zip(X, X[1:]):
+        z = z0
+        for lo, hi in sorted((o[2], o[3]) for o in ops if o[0] <= u+1e-6 and o[1] >= v-1e-6):
+            if lo > z: w.face(u, v, z, lo, d, mat, **k)
+            z = max(z, hi)
+        if z < z1: w.face(u, v, z, z1, d, mat, **k)
+    m = side or mat
+    for l, r, lo, hi in (o[:4] for o in ops): w.side(l, lo, hi, d-dep, d, m, True, **K); w.side(r, lo, hi, d-dep, d, m, False, **K); w.flat(l, r, lo, d-dep, d, m, True, dz=.02, **K); w.flat(l, r, hi, d-dep, d, m, False, **K)
+
+
+def clap(w, a, b, z0, z1, mat, shade, ops=(), d=0., h=.14, top=None):
+    """Clapboards with a dark line under each. top(z) = (left, right) for a gable."""
+    for i in range(math.ceil((z1-z0)/h-1e-6)):
+        z, y = z0+i*h, min(z1, z0+(i+1)*h); l, r = (a, b) if top is None else top(y); u = l
+        if r-l < .05: break
+        for p, q in sorted((o[0], o[1]) for o in ops if o[2] < (z+y)/2 < o[3])+[(r, r)]:
+            if p-u > .01: w.s.quad([w.pt(u, z, d+.016), w.pt(p, z, d+.016), w.pt(p, y, d), w.pt(u, y, d)], mat, uv=[(u, z), (p, z), (p, y), (u, y)], **Q); w.face(u, p, z, z+.01, d+.018, shade, dens=.3)
+            u = max(u, q)
+
+
+def sash(w, c, h, lo, hi, trim, d=0., dep=.11, case=.11, rows=2, cols=1, sill=None):
+    """Double-hung window; case > 0 puts a casing on the wall (clapboard), 0 leaves it in the opening (brick)."""
+    e = d-dep+.09; sc.sash(w, c-h, c+h, lo, hi, e, (c-h-.8, lo-.9), True, float(sc.rng.choice([0, .2, .35, .5])), None, .06, trim); m = (lo+hi)/2
+    for i in range(1, cols): x = c-h+2*h*i/cols; w.face(x-.012, x+.012, lo+.08, hi-.05, e-.012, trim, dens=.2)
+    for i in range(1, rows):
+        z = lo+(hi-lo)*i/rows
+        if abs(z-m) > .1: w.face(c-h+.06, c+h-.06, z-.011, z+.011, e-.012, trim, dens=.2)
+    if case:
+        t = case
+        for q in ((c-h-t, c-h, lo-t, hi+t), (c+h, c+h+t, lo-t, hi+t), (c-h, c+h, hi, hi+t), (c-h, c+h, lo-t, lo)): w.box(*q, d-.02, d+.045, trim, 'flrtb', **K)
+    if sill: w.box(c-h-.08, c+h+.08, lo-.12, lo, d-.05, d+.06, sill, 'flrtb', **K)
+
+
+def pane(w, l, r, lo, hi, trim, d=-.12, fr=.06, n=1, kind=2, lit=None):
+    """Shop glass in n lights."""
+    e = (r-l)/n; [sc.sash(w, l+i*e, l+(i+1)*e, lo, hi, d, (l-1, lo-.6), False, 0., (sc.rng.random() < .7) if lit is None else lit, fr, trim, kind) for i in range(n)]
+
+
+def door(w, l, r, lo, hi, leaf, d=-.12, glass=.45):
+    """Panelled door with a glazed upper part; glass = where the glass starts, as a share of the height."""
+    g = lo+(hi-lo)*glass; w.box(l, r, lo, g, d-.05, d, leaf, 'ft', **K); sc.sash(w, l, r, g, hi, d, (l-1, lo-.1), False, 0., .5, .11, leaf, 0); w.box(l+.12, r-.12, lo+.15, g-.12, d, d+.015, leaf, 'flrtb', dens=.2); w.box(r-.13, r-.08, lo+.98, lo+1.02, d, d+.07, 'steel', 'flrtb', dens=.2)
+
+
+def awning(w, a, b, z0, z1, out, mats, val=.22, step=None, ends=True):
+    """Sloping shop awning from z1 at the wall down to z0, with a valance. Two paints make stripes of the given width."""
+    n = max(1, round((b-a)/step)) if step else 1; s = w.s
+    for i in range(n):
+        l, r = a+(b-a)*i/n, a+(b-a)*(i+1)/n; m = mats[i % len(mats)]; q = [w.pt(l, z0, out), w.pt(r, z0, out), w.pt(r, z1, .02), w.pt(l, z1, .02)]; up(s, q, m, dens=.12); s.quad([w.pt(l, z1-.03, .02), w.pt(r, z1-.03, .02), w.pt(r, z0-.02, out-.01), w.pt(l, z0-.02, out-.01)], m, dens=.2)
+        w.face(l, r, z0-val, z0, out, m, **K); s.quad([w.pt(r, z0-val, out-.01), w.pt(l, z0-val, out-.01), w.pt(l, z0, out-.01), w.pt(r, z0, out-.01)], m, dens=.2)
+    if ends:
+        for u, f in ((a, 1), (b, -1)): q = [w.pt(u, z0-val, out), w.pt(u, z0-val, .02), w.pt(u, z1, .02), w.pt(u, z0, out)]; [s.quad(k, mats[0], dens=.15) for k in (q, q[::-1])]
+
+
+def hip(s, box4, z, top, ridge, mat, fascia, over=0., under=None, seam=.0):
+    """Hipped roof over a rectangle (x0, x1, y0, y1): ridge = 'x' or 'y' along the longer side. Fascia board and soffit included."""
+    x0, x1, y0, y1 = box4; x0, x1, y0, y1 = x0-over, x1+over, y0-over, y1+over; h = min(x1-x0, y1-y0)/2; a, b = ((x0+h, (y0+y1)/2), (x1-h, (y0+y1)/2)) if ridge == 'x' else (((x0+x1)/2, y0+h), ((x0+x1)/2, y1-h)); C = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]; R = [a, b, b, a] if ridge == 'x' else [a, a, b, b]
+    for i in range(4):
+        p, q = C[i], C[(i+1) % 4]; r, t = R[i], R[(i+1) % 4]; L = math.dist(p, q); sl = math.hypot(h, top-z); o = lambda v: (v[0]-p[0])*(q[0]-p[0])/L+(v[1]-p[1])*(q[1]-p[1])/L; s.quad([(*p, z), (*q, z), (*t, top), (*r, top)], mat, uv=[(0, 0), (L, 0), (o(t), sl), (o(r), sl)], dens=.08); w = edge(s, p, q); w.face(0, L, z-.16, z, 0, fascia, **K)
+    if under: s.quad([(x0, y0, z-.16), (x0, y1, z-.16), (x1, y1, z-.16), (x1, y0, z-.16)], under, dens=.2)
+    return C

@@ -1197,6 +1197,83 @@
    "next_step": "A photograph of the Main Street front, then owner review."
   },
   {
+   "id": "millstone-block",
+   "name": "The Millstone Block",
+   "district": "fairport",
+   "map_names": [
+    "the millstone block"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://www.loopnet.com/Listing/1-13-Main-St-N-Fairport-NY/35044006/",
+    "https://cms9files.revize.com/fairport/Boards%20and%20Commissions/Planning/Reconnaissance-Level%20Survey%202014.pdf",
+    "https://finditinfairport.com/"
+   ],
+   "osm_id": "osm-way-1058403152",
+   "model": "photographic model (photoreal/millstone)",
+   "current_status": "Shops at street level, flats or offices above are not confirmed.",
+   "next_step": "A current photograph of the refitted front, the other shops, then owner review."
+  },
+  {
+   "id": "royal-cafe",
+   "name": "Royal Cafe",
+   "district": "fairport",
+   "map_names": [
+    "royal cafe"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://adventuresny.com/royal-cafe-gelato-fairport-ny/",
+    "https://m.yelp.com/biz/royal-cafe-fairport",
+    "https://cms9files.revize.com/fairport/Boards%20and%20Commissions/Planning/Reconnaissance-Level%20Survey%202014.pdf"
+   ],
+   "osm_id": "osm-way-1058403151",
+   "model": "photographic model (photoreal/royalcafe)",
+   "current_status": "Cafe and gelato shop.",
+   "next_step": "Owner review."
+  },
+  {
+   "id": "fairport-trolley-station",
+   "name": "Trolley Station (Lift Bridge Yarns)",
+   "district": "fairport",
+   "map_names": [
+    "trolley station (lift bridge yarns)"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://nyfibertrail.com/lby-shop-page/",
+    "https://www.liftbridgeyarns.com/",
+    "https://cms9files.revize.com/fairport/Boards%20and%20Commissions/Planning/Reconnaissance-Level%20Survey%202014.pdf",
+    "https://finditinfairport.com/"
+   ],
+   "osm_id": "osm-way-232448761",
+   "model": "photographic model (photoreal/depot)",
+   "current_status": "Yarn shop in the 1911 trolley station, a village landmark.",
+   "next_step": "Photographs of the long sides, then owner review."
+  },
+  {
+   "id": "rikis-fairport-hotel",
+   "name": "Riki's Family Restaurant",
+   "district": "fairport",
+   "map_names": [
+    "riki's family restaurant"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://rikisfairport.com/",
+    "https://www.tripadvisor.com/Restaurant_Review-g47698-d416099-Reviews-Riki_s_Family_Restaurant-Fairport_Finger_Lakes_New_York.html",
+    "https://cms9files.revize.com/fairport/Boards%20and%20Commissions/Planning/Reconnaissance-Level%20Survey%202014.pdf"
+   ],
+   "osm_id": "osm-way-285527126",
+   "model": "photographic model (photoreal/rikis)",
+   "current_status": "Family restaurant in the 1930 Fairport Hotel.",
+   "next_step": "A photograph after the 2021 refit, then owner review."
+  },
+  {
    "id": "genesee-crown",
    "name": "The Genesee Crown",
    "district": "downtown-core",

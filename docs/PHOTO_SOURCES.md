@@ -96,4 +96,10 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `liftbridge` | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Lift_Bridge_at_Fairport_on_the_Erie_Canal_(9279964518).jpg) | Adventure George, CC BY 2.0 | East side from the south bank, 2013 |
 | `liftbridge` | [HistoricBridges.org](https://historicbridges.org/bridges/browser/?bridgebrowser=newyork/fairportmain/) | Marc Scotti, all rights reserved (looked at only) | West walk, truss end, control tower |
 | `boxfactory` | [LoopNet listing](https://www.loopnet.com/Listing/6-N-Main-St-Fairport-NY/43209964/) | See the page (looked at only) | Canal side from the south bank |
+| `millstone` | [loopnet.com](https://www.loopnet.com/Listing/1-13-Main-St-N-Fairport-NY/35044006/) | See the page (looked at only) | Main Street front and north side |
+| `royalcafe` | [adventuresny.com](https://adventuresny.com/royal-cafe-gelato-fairport-ny/) | Adventures in New York (looked at only) | Front and patio, 2021 |
+| `royalcafe` | [tripadvisor.com](https://www.tripadvisor.com/Restaurant_Review-g47698-d895326-Reviews-Royal_Cafe-Fairport_Finger_Lakes_New_York.html) | See the page (looked at only) | Shopfront close up, older awning |
+| `depot` | [nyfibertrail.com](https://nyfibertrail.com/lby-shop-page/) | NY Fiber Trail (looked at only) | Main Street end |
+| `rikis` | [tripadvisor.com](https://www.tripadvisor.com/Restaurant_Review-g47698-d416099-Reviews-Riki_s_Family_Restaurant-Fairport_Finger_Lakes_New_York.html) | See the page (looked at only) | Main Street front, older view |
+| `rikis` | [nyfibertrail.com](https://nyfibertrail.com/lby-shop-page/) | NY Fiber Trail (looked at only) | South side beside the station |
 | `crescent` | Not linked: listing photographs of a private home | | street front, front door |

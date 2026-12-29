@@ -218,6 +218,8 @@ def paving():
             m = np.zeros((N, N), np.uint8); own = SITES[k].get('forecourt')               # an exact outline when the model has one, otherwise a band round the building
             if own: cv2.fillPoly(m, [px(np.array(ring(dict(origin=SITES[k]['origin'], solids=[(0, own)]), math.radians(SITES[k]['deg'])))-[i*size, j*size])], 1, shift=4)
             else: cv2.fillPoly(m, [px(P)], 1, shift=4); cv2.polylines(m, [px(P)], True, 1, max(1, round(2*PAVE[k]*k_)), shift=4)
+            if own:                                                                    # no slivers of lawn between an exact forecourt and the sidewalks beside it
+                e = np.ones((3, 3), np.uint8); r = max(1, round(1.4*k_)); both = cv2.dilate(m, e, iterations=round(4*k_)) & (m | hard); m |= cv2.morphologyEx(both, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2*r+1, 2*r+1)))
             m &= 1-hard
             m = cv2.dilate(cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)), np.ones((3, 3), np.uint8)); C, H = cv2.findContours(m, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
             for n, c in enumerate(C):

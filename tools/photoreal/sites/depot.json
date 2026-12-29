@@ -1,0 +1,124 @@
+{
+ "place": {
+  "checked": "2026-12-29",
+  "use": "Yarn shop in a trolley station",
+  "address": "23 North Main Street, Fairport",
+  "built": "1911",
+  "about": "Trolleys between Rochester and Syracuse stopped here until 1931. It is a village landmark.",
+  "tenants": [
+   {
+    "name": "Lift Bridge Yarns",
+    "kind": "Yarn shop",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "The Main Street end follows one photograph. The long sides repeat its bays and are estimates.",
+  "sources": [
+   "https://nyfibertrail.com/lby-shop-page/",
+   "https://www.liftbridgeyarns.com/",
+   "https://cms9files.revize.com/fairport/Boards%20and%20Commissions/Planning/Reconnaissance-Level%20Survey%202014.pdf",
+   "https://finditinfairport.com/"
+  ],
+  "signs": {
+   "number": {
+    "text": "2|3",
+    "style": "letters",
+    "fg": "#1e1f24",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "board": {
+    "text": "LIFT BRIDGE|YARNS|OPEN",
+    "style": "letters",
+    "fg": "#6e1a2c",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://nyfibertrail.com/lby-shop-page/",
+   "credit": "NY Fiber Trail (looked at only)",
+   "shows": "Main Street end"
+  }
+ ],
+ "evidence": "One photograph of the street end, OSM outline, LiDAR height, village survey for the history.",
+ "views": {
+  "depot-front": {
+   "note": "Main Street end, the angle of the photograph",
+   "x": 12358.8,
+   "y": -5989.5,
+   "h": 1.7,
+   "yaw": 55,
+   "pitch": 7,
+   "fov": 72,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "depot-side": {
+   "note": "South side from the lane",
+   "x": 12357,
+   "y": -5996,
+   "h": 1.7,
+   "yaw": 55,
+   "pitch": 5,
+   "fov": 66,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "depot-door": {
+   "note": "At the door",
+   "x": 12353.6,
+   "y": -5984.5,
+   "h": 1.7,
+   "yaw": 70,
+   "pitch": 7,
+   "fov": 78,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "depot-top": {
+   "note": "From above",
+   "x": 12370,
+   "y": -5999,
+   "h": 18,
+   "yaw": 58,
+   "pitch": -24,
+   "fov": 56,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

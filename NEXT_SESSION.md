@@ -20,7 +20,9 @@ Done December 29: Fairport lift bridge and Box Factory by hand; canal at summer 
 
 Done December 29: The Genesee Crown at Parcel 5, grand and flashy as the owner asked (exterior only). The game's starting point is on its plaza: keep it open.
 
-Next: Fairport's North Main row, then the rest of State Street (35 State, osm-way-136719302; the corner north of Ellwanger & Barry, osm-way-136719308), the glass Gateway building at 150-168 East Main (becoming apartments), The Metropolitan, Blue Cross Arena, Rundel Library. Still open: speed on the owner's own phone, Mizaj Cafe's real sign, which Sibley bay each bank uses.
+Done December 29: Fairport's North Main row: Millstone Block, Royal Cafe, the trolley station (Lift Bridge Yarns) and Riki's. Shared small-town parts are in `tools/photoreal/village.py`. Not built for want of a photograph: Shorts (35 North Main, osm-way-1058403154) and 49 North Main (osm-way-1058403157). `forecourt` paving now closes slivers of lawn beside it, and triangular roof faces no longer bake dark patches (rebake an older building with `force` to give it the same). Known gap: the lift bridge's west walk ends a little above the pavement by the Millstone Block (`dress` in `canal_calm.py`, needs a map build). A session without open network access cannot fetch Rapier (`tools/vendor_rapier.py`), so `cloud.mjs shot` fails there: use a worktree of 6c4c5e99 for pictures and let GitHub test the current physics.
+
+Next: the rest of State Street (35 State, osm-way-136719302; the corner north of Ellwanger & Barry, osm-way-136719308), the glass Gateway building at 150-168 East Main (becoming apartments), The Metropolitan, Blue Cross Arena, Rundel Library. Still open: speed on the owner's own phone, Mizaj Cafe's real sign, which Sibley bay each bank uses.
 
 The rest of this file is about the older local game.
 

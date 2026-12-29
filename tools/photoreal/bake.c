@@ -1,3 +1,4 @@
+#define TRI(q) (P[4*(q)+2].x==P[4*(q)+3].x&&P[4*(q)+2].y==P[4*(q)+3].y&&P[4*(q)+2].z==P[4*(q)+3].z)   /* a triangle is a quad with its last corner doubled: light it the way the game draws it */
 // Lightmap baker. Every quad has its own rectangle in the atlas. Each pass gathers sky + the previous pass at the hit point.
 // Direct sun is left out at the texel itself (the viewer adds it with a sharp shadow map) but is included in every bounce.
 // gcc -O3 -march=native -ffast-math -fopenmp bake.c -lm -o bake
@@ -52,7 +53,7 @@ int main(int c,char**A){ // dir atlas sx sy sz sunR sunG sunB skyW skyH spp1 spp
  #pragma omp parallel for schedule(dynamic,32)
  for(int q=0;q<Q;q++){int x0=R[4*q],y0=R[4*q+1],w=R[4*q+2],h=R[4*q+3];uint32_t rs=q*2654435761u+ps*77773u+1;rn(&rs);V fn=FN[q];
   for(int j=0;j<h;j++)for(int i=0;i<w;i++){float es=.12f/(w-1),et=.12f/(h-1),s=(float)i/(w-1),t=(float)j/(h-1);s=s<es?es:s>1-es?1-es:s;t=t<et?et:t>1-et?1-et:t;
-   float b0=(1-s)*(1-t),b1=s*(1-t),b2=s*t,b3=(1-s)*t;V o=add(add(mul(P[4*q],b0),mul(P[4*q+1],b1)),add(mul(P[4*q+2],b2),mul(P[4*q+3],b3)));
+   float b0=(1-s)*(1-t),b1=s*(1-t),b2=s*t,b3=(1-s)*t;if(TRI(q)){float v=t<s?t:s;b0=1-s;b1=s-v;b2=v;b3=0;}V o=add(add(mul(P[4*q],b0),mul(P[4*q+1],b1)),add(mul(P[4*q+2],b2),mul(P[4*q+3],b3)));
    V nr=norm(add(add(mul(N[4*q],b0),mul(N[4*q+1],b1)),add(mul(N[4*q+2],b2),mul(N[4*q+3],b3))));if(dot(nr,fn)<0)nr=mul(nr,-1);
    o=add(o,mul(fn,.002f));long px=(long)(y0+j)*S+x0+i;float U,W;
    if(ps==0){float nl=dot(nr,sun),tm=1e9;sv[px]=nl>0&&trace(o,sun,&tm,&U,&W,1)<0?nl:0;continue;}
@@ -62,7 +63,7 @@ int main(int c,char**A){ // dir atlas sx sy sz sunR sunG sunB skyW skyH spp1 spp
   for(int j=0;j<h;j++)for(int i=0;i<w;i++){float es=.12f/(w-1),et=.12f/(h-1),s0=(float)i/(w-1),t0=(float)j/(h-1);long px=(long)(y0+j)*S+x0+i;float sum[3]={0,0,0},vis=0;int back=0;
    float ju=rf(&rs),jv=rf(&rs);V nr0;
    for(int k=0;k<spp;k++){float s=s0+(rf(&rs)-.5f)*.7f/(w-1),t=t0+(rf(&rs)-.5f)*.7f/(h-1);s=s<es?es:s>1-es?1-es:s;t=t<et?et:t>1-et?1-et:t;
-    float b0=(1-s)*(1-t),b1=s*(1-t),b2=s*t,b3=(1-s)*t;V o=add(add(mul(P[4*q],b0),mul(P[4*q+1],b1)),add(mul(P[4*q+2],b2),mul(P[4*q+3],b3)));
+    float b0=(1-s)*(1-t),b1=s*(1-t),b2=s*t,b3=(1-s)*t;if(TRI(q)){float v=t<s?t:s;b0=1-s;b1=s-v;b2=v;b3=0;}V o=add(add(mul(P[4*q],b0),mul(P[4*q+1],b1)),add(mul(P[4*q+2],b2),mul(P[4*q+3],b3)));
     nr0=norm(add(add(mul(N[4*q],b0),mul(N[4*q+1],b1)),add(mul(N[4*q+2],b2),mul(N[4*q+3],b3))));if(dot(nr0,fn)<0)nr0=mul(nr0,-1);
     o=add(o,mul(fn,.002f));V tx=fabsf(nr0.z)<.9f?norm(cross(nr0,v(0,0,1))):norm(cross(nr0,v(1,0,0))),ty=cross(nr0,tx);
     float u1=(k+.5f)/spp+ju;u1-=floorf(u1);float u2=k*.6180339887f+jv;u2-=floorf(u2);float r=sqrtf(u1),ph=6.2831853f*u2;V d=add(add(mul(tx,r*cosf(ph)),mul(ty,r*sinf(ph))),mul(nr0,sqrtf(1-u1)));
