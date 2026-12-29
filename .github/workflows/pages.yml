@@ -20,10 +20,10 @@ jobs:
   deploy:
     if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
     steps:
       - name: Checkout generated browser release
         uses: actions/checkout@v4
@@ -49,7 +49,9 @@ jobs:
           retention-days: 1
       # A successful upload may be absent from the Actions artifact listing
       # briefly (observed on the civic-center publish). Wait for the exact
-      # uploaded artifact before deploy; never redeploy a previous attempt.
+      # uploaded artifact in both filtered and unfiltered listings. Require two
+      # consecutive observations because deploy-pages reads the unfiltered API.
+      # Never deploy the artifact of a previous attempt.
       - name: Wait for Pages artifact to become visible
         env:
           GH_TOKEN: ${{ github.token }}
@@ -57,18 +59,35 @@ jobs:
           ARTIFACT_NAME: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           test -n "$ARTIFACT_ID"
+          stable=0
           for delay in 0 2 4 8 16 32; do
             sleep "$delay"
             seen=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" -f name="$ARTIFACT_NAME" --jq '[.artifacts[] | select(.expired == false)] | if length == 1 then .[0].id else empty end' || true)
-            if [ "$seen" = "$ARTIFACT_ID" ]; then
-              echo "Verified Pages artifact $ARTIFACT_ID"
-              exit 0
+            all=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" -f per_page=100 --jq '.artifacts[] | select(.expired == false) | .id' || true)
+            if [ "$seen" = "$ARTIFACT_ID" ] && grep -Fxq "$ARTIFACT_ID" <<<"$all"; then
+              stable=$((stable + 1))
+              if [ "$stable" -ge 2 ]; then
+                echo "Verified Pages artifact $ARTIFACT_ID twice in both listings"
+                exit 0
+              fi
+            else
+              stable=0
             fi
           done
-          echo "::error::Uploaded Pages artifact was not visible after 62 seconds"
+          echo "::error::Uploaded Pages artifact was not consistently visible after 62 seconds"
           exit 1
       - name: Deploy to GitHub Pages
         id: deployment
+        continue-on-error: true # Retry the exact same verified release once if Pages is temporarily inconsistent.
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Wait before retrying Pages deployment
+        if: ${{ steps.deployment.outcome == 'failure' }}
+        run: sleep 15
+      - name: Retry deployment once (final failure is not suppressed)
+        id: deployment_retry
+        if: ${{ steps.deployment.outcome == 'failure' }}
         uses: actions/deploy-pages@v4
         with:
           artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}

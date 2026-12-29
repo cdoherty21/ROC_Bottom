@@ -380,7 +380,8 @@
      "price": 45,
      "armor": 100,
      "line": "\"You look like a marshmallow. A safe marshmallow.\""
-    }
+    },
+    {"id": "parachute", "label": "Parachute", "price": 40}
    ]
   }
  ],

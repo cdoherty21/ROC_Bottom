@@ -2218,8 +2218,8 @@ addEventListener('blur', () => keys.clear());
 const cam = {yaw: Math.PI, pitch: 0.28, dist: 7, sens: 1, invertY: false, aimHeld: false};
 const rig = new CameraRig(cam, {camera: localStorage.getItem('roc.camera.v1') || 'mid'});
 canvas.addEventListener('click', () => { if (document.pointerLockElement !== canvas) canvas.requestPointerLock?.(); });
-addEventListener('mousemove', e => { if (document.pointerLockElement === canvas) { const k = cam.sens * (cam.aimHeld ? .6 : 1); cam.yaw -= e.movementX * 0.0028 * k; cam.pitch = Math.max(-0.6, Math.min(1.35, cam.pitch + e.movementY * 0.0024 * k * (cam.invertY ? -1 : 1))); rig.touched(performance.now()); } });
-canvas.addEventListener('wheel', e => { e.preventDefault(); rig.wheel(e.deltaY); }, {passive: false});
+addEventListener('mousemove', e => { if (!OW?.wheelOpen && document.pointerLockElement === canvas) { const k = cam.sens * (cam.aimHeld ? .6 : 1); cam.yaw -= e.movementX * 0.0028 * k; cam.pitch = Math.max(-0.6, Math.min(1.35, cam.pitch + e.movementY * 0.0024 * k * (cam.invertY ? -1 : 1))); rig.touched(performance.now()); } });
+canvas.addEventListener('wheel', e => { e.preventDefault(); if (!OW?.wheelOpen) rig.wheel(e.deltaY); }, {passive: false});
 addEventListener('mousedown', e => { if (e.button === 2) cam.aimHeld = true; });
 addEventListener('mouseup', e => { if (e.button === 2) cam.aimHeld = false; });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -2313,7 +2313,7 @@ function update(dt) {
   }
   const riding=sibleyHall.advance(me,dt);
   const pad = name => input ? input.value('walk', name) : 0, padPressed = name => !!input?.pressed('walk', name);
-  const turnX = pad('cameraRight') - pad('cameraLeft'), turnY = pad('cameraDown') - pad('cameraUp');
+  const turnX = OW?.wheelOpen ? 0 : pad('cameraRight') - pad('cameraLeft'), turnY = OW?.wheelOpen ? 0 : pad('cameraDown') - pad('cameraUp');
   if (Math.abs(turnX) + Math.abs(turnY) > .05) rig.touched(performance.now());
   cam.yaw -= turnX * dt * 2.4 * cam.sens;
   cam.pitch = Math.max(-0.6, Math.min(1.35, cam.pitch + turnY * dt * 1.6 * cam.sens));
@@ -2361,7 +2361,7 @@ function update(dt) {
       const push = water.steep > .5 ? 1 : Math.min(1, depth / 1.2), nx = me.x + water.u * push * dt, ny = me.y + water.v * push * dt;
       if (loaded(nx, ny) && !colliderHit(nx, ny, me.z)) { me.x = nx; me.y = ny; }
     }
-    const aiming = !!OW?.aiming && (cam.aimHeld || pad('aim') > .4 || (input?.current?.b6 || 0) > .4);
+    const aiming = !OW?.wheelOpen && !!OW?.aiming && (cam.aimHeld || pad('aim') > .4 || (input?.current?.b6 || 0) > .4);
     if(!riding) events = stepMover(me, {dx, dy, sprint: run, walk: keys.has('alt'), crouch: me.crouchOn, jump, aim: aiming, aimHeading: cam.yaw + Math.PI / 2}, dt, moveEnv);
     me.aimZoom = aiming;
   }
@@ -2410,7 +2410,8 @@ function placeCamera() {
     sun.position.copy(eye).addScaledVector(SUN_DIR, 400); sun.target.position.copy(eye);
     return;
   }
-  rig.fovBase=verticalFov(streetMM,camera.aspect);
+  const scoped = OW?.arsenal.weapon.finish === 'scope' && !OW.arsenal.reloading;
+  rig.fovBase=verticalFov(streetMM,camera.aspect) * (scoped ? 1-.58*OW.sights : 1);
   const v = rig.update(Math.min(.1, camDt), {x: me.x, y: me.y, z: OW?.driving ? me.z : (me.drawZ ?? me.z), heading: me.heading, speed: me.speed, grounded: me.grounded, driving: !!OW?.driving,
     carSpeed: OW?.car?.speed, carHeading: OW?.car?.heading, seat: OW?.seat, aiming: !!OW?.aiming, zoomAim: !!me.aimZoom && !OW?.driving, shoulder: OW?.shoulder || 0, now: performance.now(),
     sprint: me.gait === 'sprint' && me.speed > 5, headHeight: OW?.carAction ? 1.55 - .63*OW.carAction.seat - .18*OW.carAction.bend : me.gait === 'crouch' ? 1.05 : 1.55, eyeHeight: OW?.carAction ? 1.62 - .52*OW.carAction.seat - .18*OW.carAction.bend : me.gait === 'crouch' ? 1.1 : 1.62,
@@ -2418,6 +2419,11 @@ function placeCamera() {
   camera.position.copy(v.position); camera.lookAt(v.lookAt); SIGHT.value.copy(rig.pivot);
   if (Math.abs(camera.fov - v.fov) > .01) { camera.fov = v.fov; camera.updateProjectionMatrix(); }
   hero.root.visible = !OW?.driving && !v.hideBody;
+  if (OW?.sights > .01 && !OW.driving) {
+    const eye = new THREE.Vector3(me.x, (me.drawZ ?? me.z) + (me.gait === "crouch" ? 1.1 : 1.62), -me.y);
+    camera.position.lerp(eye, OW.sights); hero.root.visible = false;
+  }
+  OW?.viewWeapon();
   sky.position.copy(camera.position); underlay.position.set(camera.position.x, camera.position.y - 40, camera.position.z); skyUniforms();
   // Under the river surface: murky green-brown and short visibility.
   const cw = Water.waterAt(camera.position.x, -camera.position.z), under = !!cw && camera.position.y < cw.level;

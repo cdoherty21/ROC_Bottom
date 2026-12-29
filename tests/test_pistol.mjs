@@ -1,7 +1,7 @@
 // Foam Dart Pistol presentation timing (pistol3d.js PistolState) and the trigger rules against the real Arsenal.
 import assert from 'node:assert/strict';
-import {PistolState, pullTrigger, recoil, slideTravel, TIMING} from '../pistol3d.js';
-import {Arsenal} from '../gameplay.js';
+import {PistolState, buildFirearm, buildPistol, weaponIcon, pullTrigger, recoil, slideTravel, TIMING} from '../pistol3d.js';
+import {Arsenal, WEAPONS} from '../gameplay.js';
 
 const run = (st, secs, input, dt = 1 / 60) => { let out, ev = []; for (let t = 0; t < secs - 1e-9; t += dt) { out = st.step(dt, input); ev.push(...out.events); } return {out, ev}; };
 const base = {equipped: true, away: false, busy: false, aim: false, reload: null};
@@ -39,3 +39,14 @@ a.ammo.dart = 0; a.reloading = 0; a.cool = 0; // e.g. weapon swapped mid-reload
 assert.equal(pullTrigger(a).result, 'dry'); assert.ok(a.reloading > 0, 'the click starts a reload, as before');
 const b = new Arsenal(); b.equip('dart'); assert.equal(pullTrigger(b).result, 'blocked', 'cooldown after equipping');
 console.log('pistol ok');
+
+const baseModel = buildPistol({low:true});
+for (const weapon of WEAPONS.filter(w => w.length)) {
+  const model = buildFirearm(weapon, baseModel);
+  assert.equal(model.flash.position.z, -weapon.length/1000-.01);
+  assert.ok(model.mag.children.length && model.slide.children.length);
+  model.group.traverse(o => {
+    if (o.isMesh) assert.ok(o.geometry.attributes.position.array.every(Number.isFinite), weapon.id);
+  });
+  assert.match(weaponIcon(weapon), /polygon/);
+}

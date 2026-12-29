@@ -181,15 +181,236 @@ export function solveArm(arm, target, rot, hint) {
 }
 const trackQ = (clip, name) => { const t = clip?.tracks.find(k => k.name === name + '.quaternion'); return t ? new THREE.Quaternion().fromArray(t.values, 0) : null; };
 
+// Side outlines in millimetres, measured forward and down from the rear of the receiver.
+// The wheel and the rig share these profiles, including moving parts.
+function profiles(w) {
+  const {id, length:L, stock:S, well:M, finish} = w, parts = [];
+  const poly = (points, width, color=0, joint='body') => parts.push({points,width,color,joint});
+  const rect = (x,y,l,h,width,color,joint) => poly([x,y,x+l,y,x+l,y+h,x,y+h],width,color,joint);
+  const ak = id==='ak', wood = ak || id==='1911', tan = finish==='sand';
+  if (['pump','launcher','scope'].includes(finish)) {
+    const launcher = id==='m79', sniper = finish==='scope', heavy = id==='m82';
+    const stain = launcher || id==='r870' ? 2 : 1;
+    if (heavy) {
+      rect(-S,-30,748,65,55); rect(-S,-25,20,133,44,1);
+      rect(-S,86,S-80,18,30); rect(-92,21,18,80,30);
+      poly([0,30,52,32,14,135,-27,129],32,1);
+      rect(70,25,116,119,48,1,'mag'); rect(L-90,-25,90,50,48);
+      for(let i=270;i<430;i+=28) rect(i,-20,15,17,58,1);
+      for(let i=0;i<3;i++) rect(L-81+i*26,-19,15,38,50,1);
+    } else {
+      poly([-S,-6,-S+54,-5,-92,28,-44,25,0,4,174,5,163,45,42,44,-18,75,-56,62,-96,58,-S,114],46,stain);
+      rect(-S-8,-6,12,119,49,1);
+      rect(0,-23,181,59,42);
+    }
+    rect(39,38,7,24,11);rect(39,59,54,6,11);rect(88,36,6,28,11);
+    rect(44,-15,112,21,44,1); rect(52,-13,88,15,46,0,'slide');
+    if (sniper) {
+      rect(38,-78,286,23,32,1); rect(24,-87,68,41,43,1); rect(288,-92,84,50,52,1);
+      for (const x of [105,235]) rect(x,-65,22,48,32);
+      rect(158,-100,30,42,32);
+      if (!heavy) {rect(160,-8,281,40,46,1);rect(95,35,46,13,24,1,'mag');}
+    } else {
+      rect(174,10,L-230,19,20,0,'mag');
+      rect(launcher?174:233,7,launcher?124:211,40,48,stain,'slide');
+      rect(172,launcher?-24:-11,L-172,launcher?48:22,launcher?48:22,0);
+      if (launcher) rect(195,-69,11,52,25);
+      else for(let i=240;i<440;i+=13) rect(i,11,4,35,50,0,'slide');
+    }
+    return parts;
+  }
+  poly([-9,13,43,19,14,123,-32,119],32,wood?2:1);
+  rect(18,53,62,6,12,1); rect(74,19,6,39,12,1);
+  if (!S) {
+    rect(-10,6,L*.8,19,27);
+    poly([-6,-15,L-12,-15,L,-8,L,8,-6,8],30,id==='eagle'?4:0,'slide');
+    if(id==='eagle') rect(90,-21,177,8,21,4,'slide');
+    for(let x=3;x<45;x+=6) rect(x,-14,2,20,31,1,'slide');
+  } else {
+    const end = {m249:524,uzi:216,mp5:350,vector:293,ak:420,m4:421,scar:496,famas:425,fal:590}[id];
+    if(id==='uzi') {
+      rect(-S,0,S,10,14); rect(-S,65,S,10,14); rect(-S,0,14,86,25);
+    } else if(id==='famas') {
+      poly([-S,-26,0,-26,0,23,-S,74],55,1);
+      rect(-160,-75,493,20,32); rect(-160,-56,24,33,32); rect(308,-56,25,34,32);
+    } else {
+      rect(-S,-10,S,27,30);
+      poly([-S,-17,-S*.12,-10,-S*.28,27,-S*.77,46,-S*.84,98,-S,98],44,ak?2:tan?3:1);
+      rect(-S-6,-18,10,118,47,1);
+    }
+    rect(0,-26,end*.57,59,47,tan?3:0);
+    rect(end*.54,-21,end*.46,47,51,ak?2:tan?3:1);
+    if (id==='vector') poly([55,7,211,7,185,114,76,114],50,3);
+    if (id==='m4') {
+      poly([2,-25,25,-63,175,-63,194,-25,175,-25,162,-49,36,-49,22,-25],22);
+      poly([end,-10,end+25,-62,end+34,-62,end+42,0],15);
+    }
+    if (id==='uzi') {
+      rect(13,-35,166,10,32); rect(72,-48,33,15,18);
+      for(let i=0;i<6;i++) rect(117+i*15,6,7,26,54,0);
+    }
+    if (id==='mp5') rect(140,-33,206,15,22);
+    if (ak) {
+      poly([0,-24,18,-39,195,-39,217,-24],36);
+      rect(220,-34,44,16,32); rect(254,-31,116,17,37,2);
+      poly([370,-30,416,-30,462,0,397,0],21);
+    }
+    if (id==='scar' || id==='m4' || id==='vector') {
+      for(let i=0;i<end-8;i+=13) rect(i,-32,9,7,24);
+      if(id==='scar') rect(-236,-29,145,17,36,3);
+    }
+    if(ak || id==='fal') rect(end-80,-18,L-end+25,11,15);
+    for(let x=end*.6;x<end-12;x+=17) rect(x,-14,9,11,53,0);
+    rect(85,-14,87,13,49,1); rect(107,-10,49,6,52,4,'slide');
+    rect(L-46,-13,46,26,26,1);
+  }
+  if (id==='m249') {
+    rect(92,25,143,125,81,1,'mag'); rect(103,42,120,92,83,0,'mag');
+    rect(210,-82,126,14,19); rect(326,-75,10,55,20);
+    rect(0,-44,204,17,50);rect(33,-76,124,32,42,1);
+    poly([509,8,530,8,581,192,565,195],17,1);
+  } else if (M) {
+    const curve = ak?65:id==='mp5'?35:14;
+    poly([M-32,20,M+32,20,M+35,99,M+32+curve,191,M-29+curve,208,M-31,110],31,1,'mag');
+    rect(M-38,17,76,34,43,tan?3:0);
+    if (ak || id==='mp5') {
+      for (const x of [-20,-4,12]) poly([M+x,54,M+x+4,54,M+x+9,102,M+x+curve+4,184,M+x+curve,184,M+x+4,103],33,0,'mag');
+    }
+  } else rect(-17,29,29,S?166:97,21,1,'mag');
+  return parts;
+}
+
+const photos = {
+  'uzi': ['./vendor/weapon-uzi.jpg', 'Uziel Galishto · BY-SA 3.0'],
+  'mp5': ['./vendor/weapon-mp5.jpg', 'Samuli Silvennoinen & Hic et nunc · BY-SA 3.0'],
+  'ak': ['./vendor/weapon-ak.png', 'Nemo5576 · BY-SA 4.0'],
+  'g17': ['./vendor/weapon-g17.jpg', 'Askild Antonsen · BY 2.0'],
+  'm4': ['./vendor/weapon-m4.png', 'PEO Soldier · PD'],
+  '1911': ['./vendor/weapon-1911.jpg', 'Dkamm · PD'],
+  'vector': ['./vendor/weapon-vector.png', 'Cristian Sánchez Reus · BY-SA 3.0'],
+  'eagle': ['./vendor/weapon-eagle.jpg', 'Bobbfwed · BY-SA 3.0'],
+  'scar': ['./vendor/weapon-scar.png', 'USSOCOM · PD'],
+  'famas': ['./vendor/weapon-famas.jpg', 'Joe Loong · BY-SA 2.0'],
+  'fal': ['./vendor/weapon-fal.jpg', 'Esquerroa · BY-SA 3.0'],
+  'm249': ['./vendor/weapon-m249.jpg', 'US Army · PD'],
+  'm79': ['./vendor/weapon-m79.jpg', 'US Air Force · PD'],
+  'm590': ['./vendor/weapon-m590.jpg', 'US Army · PD'],
+  'm24': ['./vendor/weapon-m24.png', 'MathKnight, Bukvoed & PEO Soldier · BY-SA 3.0'],
+  'm82': ['./vendor/weapon-m82.jpg', 'MathKnight & Zachi Evenor · BY-SA 4.0'],
+  'r870': ['./vendor/weapon-r870.jpg', 'Burnyburnout · BY-SA 4.0'],
+};
+
+export function weaponPhoto(w) {
+  const photo = photos[w.id];
+  if (!photo) return '';
+  return `<figure><img src="${photo[0]}" alt="${w.label}"><figcaption>${photo[1]}</figcaption></figure>`;
+}
+
+// UV windows on the public-domain M79 stock and M249 receiver.
+const surfaces = new Map();
+function photoSurface(wood) {
+  if (typeof document === 'undefined') return null;
+  if (!surfaces.has(wood)) {
+    const tex = new THREE.TextureLoader().load(photos[wood?'m79':'m249'][0], undefined, undefined,
+      error => console.error('Weapon surface unavailable', error));
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    surfaces.set(wood,tex);
+  }
+  return surfaces.get(wood);
+}
+
+function surfaceUV(geo, wood) {
+  geo.computeBoundingBox();
+  const {min,max} = geo.boundingBox, {position,uv,normal} = geo.attributes;
+  for (let i=0;i<position.count;i++) {
+    const side = Math.abs(normal.getX(i))>.8, top = Math.abs(normal.getY(i))>.8;
+    const u = side ? (position.getZ(i)-min.z)/(max.z-min.z) : (position.getX(i)-min.x)/(max.x-min.x);
+    const v = top ? (position.getZ(i)-min.z)/(max.z-min.z) : (position.getY(i)-min.y)/(max.y-min.y);
+    if (wood) uv.setXY(i,.065+.21*u,.205+.14*v);
+    else uv.setXY(i,.26+.135*u,.477+.121*v+.04*u);
+  }
+}
+
+export function weaponIcon(w) {
+  if (!w.length) {
+    const marks = {bat:'M24 49L31 42L28 39L64 6Q77 1 78 15L37 45L34 42L27 52Z',
+      grenade:'M42 14H59L65 25V42L58 51H42L35 42V25ZM45 14V5H63L73 23M36 29H64M36 39H64M50 15V51',
+      smoke:'M36 14H64V51H36ZM43 14V5H62L72 21M36 26H64M36 40H64',
+      unarmed:'M30 44V21Q34 15 38 21V32V12Q42 6 46 12V29V8Q50 2 54 8V29V12Q58 6 62 12V34L70 25Q78 24 74 33L59 52H38Z',
+      snowball:'M50 5V51M30 17L70 39M30 39L70 17M40 10L50 18L60 10M40 46L50 38L60 46',
+      flash:'M21 15H38L42 8H58L62 15H79V48H21ZM63 31A13 13 0 1 1 37 31A13 13 0 1 1 63 31',
+      dart:'M15 12H83V25H44L35 46H18L25 25H15Z',paint:'M5 21H95V29H45L35 49H22L29 29H5ZM33 4H71L54 20H44Z'};
+    return `<svg viewBox="0 0 100 56"><path d="${marks[w.id]}" fill="none" stroke="currentColor" stroke-width="4"/></svg>`;
+  }
+  const left = -Math.max(w.stock+10,35);
+  return `<svg viewBox="${left} ${w.stock?-79:-34} ${w.length-left} ${w.stock?290:170}" fill="currentColor"><rect x="0" y="-9" width="${w.length}" height="18"/>${profiles(w).map(p=>`<polygon opacity="${p.color===1?.76:1}" points="${p.points}"/>`).join('')}</svg>`;
+}
+
+export function buildFirearm(w, base) {
+  const group = new THREE.Group(), slide = new THREE.Group(), mag = new THREE.Group(), trigger = new THREE.Group();
+  const flash = base.flash.clone();
+  group.add(slide,mag,trigger,flash);
+  const mats = [0xadb3bd,0x51535a,0xffd594,0xbd915d,0xc0c7d1].map((color,i)=>{
+    const map = i<3 ? photoSurface(i===2) : null;
+    return new THREE.MeshStandardMaterial({color,map,metalness:i===0||i===4?.45:.06,roughness:i===4?.28:.52});
+  });
+  const trim = new THREE.MeshStandardMaterial({color:0x282d31,roughness:.46,metalness:.36});
+  for(const {points,width,color,joint} of profiles(w)) {
+    const shape = new THREE.Shape();
+    for(let i=0;i<points.length;i+=2) shape[i?'lineTo':'moveTo'](points[i]/1000,-points[i+1]/1000);
+    const geo = new THREE.ExtrudeGeometry(shape,{depth:width/1000,bevelThickness:.001,bevelSize:.001,bevelSegments:1});
+    geo.translate(0,0,-width/2000);
+    surfaceUV(geo,color===2);
+    ({body:group,mag,slide})[joint].add(new THREE.Mesh(basis(geo),mats[color]));
+  }
+  const muzzle = w.length/1000, sight = w.finish==='scope' ? .067 : w.id==='m249' ? .09 : w.stock ? (w.id==='famas' ? .09 : w.id==='m4' ? .078 : .055) : .032;
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(.01,.01,muzzle,12).rotateX(Math.PI/2),trim);
+  barrel.position.z=-muzzle/2; group.add(barrel); flash.position.z=-muzzle-.01;
+  function block(x,y,z,b,h,d,material=trim,parent=group) {
+    const part = new THREE.Mesh(new THREE.BoxGeometry(b,h,d),material);
+    part.position.set(x,y,-z); parent.add(part);
+  }
+  trigger.position.set(0,-.024,-.059); block(0,-.012,0,.009,.025,.006,trim,trigger);
+  const front=muzzle-.045;
+  if (w.finish==='scope') {
+    for (const z of [.024,.288]) {
+      const lens = new THREE.Mesh(new THREE.CylinderGeometry(.024,.024,.061,24).rotateX(Math.PI/2),trim);
+      lens.position.set(0,sight,-z); group.add(lens);
+    }
+  } else if (['mp5','uzi','ak'].includes(w.id)) {
+    const hood = new THREE.Mesh(new THREE.TorusGeometry(.017,.0025,6,20),trim);
+    hood.position.set(0,sight,-front); group.add(hood);
+  }
+  if (w.finish!=='scope') {
+    block(0,(sight-.012)/2,front,.012,sight-.012,.015);
+    block(0,sight-.006,front,.004,.012,.006,new THREE.MeshBasicMaterial({color:0xffbb54}));
+    block(0,(sight-.009)/2,.025,.03,sight-.009,.012);
+    for(const x of [-.011,.011]) block(x,sight-.003,.025,.008,.014,.012);
+  }
+  return {group,slide,mag,trigger,flash,sight,fixedTube:w.finish==="pump" || w.finish==="launcher",pump:w.finish==="pump",muzzle,well:w.well/1000,stock:w.stock/1000};
+}
+
 export class PistolPresenter {
   // parent: the scene; ground(x, y, z) -> walk height for a dropped magazine (game coordinates); sound(kind).
   constructor({parent, low = false, ground = null, sound = null} = {}) {
     this.parent = new THREE.Group(); this.parent.name = 'pistol'; parent.add(this.parent); this.low = low; this.ground = ground; this.sound = sound;
     this.model = buildPistol({low}); this.parent.add(this.model.group); this.model.group.visible = false;
+    this.base = this.model; this.models = new Map();
     this.state = new PistolState(); this.rig = null; this.p = {pitch: -.8, yaw: 0, roll: 0, reach: .84};
     this.G = {pos: new THREE.Vector3(), rot: new THREE.Quaternion()}; this.dropped = []; this.magIn = true; this.carried = false; this.racked = false;
     const pm = new THREE.SpriteMaterial({map: this.model.puffTex, transparent: true, depthWrite: false}); this.puff = new THREE.Sprite(pm); this.puff.visible = false; this.parent.add(this.puff); this.puffT = 9;
     this.stance = null; this.muzzleWorld = new THREE.Vector3();
+  }
+  select(w) {
+    if (!w.length && w.id !== 'dart' || this.selected === w.id) return;
+    this.selected = w.id;
+    this.parent.remove(this.model.group);
+    if (w.length && !this.models.has(w.id)) this.models.set(w.id, buildFirearm(w,this.base));
+    this.model = this.models.get(w.id) || this.base;
+    this.parent.add(this.model.group);
+    this.state = new PistolState();
+    this.magIn = true; this.racked = false;
   }
   shot() { this.state.shot(); }
   dry() { this.state.dry(); }
@@ -211,6 +432,7 @@ export class PistolPresenter {
   update(dt, input) {
     const rig = input.rig; if (rig !== this.rig) this.attach(rig);
     const m = this.model, st = this.state.step(dt, input);
+    if (m.pump) st.slide = 3.5*Math.sin(Math.PI*Math.min(1,Math.max(0,(this.state.shotAge-.12)/.38)));
     for (const e of st.events) this.sound?.(e === 'reload' ? 'magOut' : e);
     this.updateDropped(dt);
     // Drawn once, the pistol stays in its holster while unarmed; another weapon takes its place.
@@ -248,27 +470,27 @@ export class PistolPresenter {
     const F = st.inHand ? {rot: wquat(this.arms.r.hand).multiply(qR.clone().invert()), pos: wpos(this.arms.r.hand)} : holster;
     m.group.quaternion.copy(F.rot); m.group.position.copy(F.pos).add(V(MODEL_FROM_WRIST, s).applyQuaternion(F.rot)); m.group.updateMatrixWorld(true);
     // Support hand: the grip, or the reload path (mag release, belt pouch, magazine well, slide, back to the grip).
-    const grip = F.pos.clone().add(V(WRIST_TO_LEFT, s).applyQuaternion(F.rot)), gripRot = F.rot.clone().multiply(qL);
+    const grip = m.stock ? m.group.localToWorld(new THREE.Vector3(-.023,-.055,m.pump ? -.32+st.slide*.024 : -Math.min(.25,m.muzzle*.55))) : F.pos.clone().add(V(WRIST_TO_LEFT, s).applyQuaternion(F.rot)), gripRot = F.rot.clone().multiply(qL);
     let target = grip, rot = gripRot, lw = st.support, magHand = false;
     m.slide.position.z = st.slide * .024;
     if (r != null) {
-      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(F.rot), well = m.group.localToWorld(new THREE.Vector3(0, -.15, .012)).addScaledVector(up, -.03);
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(F.rot), well = m.group.localToWorld(new THREE.Vector3(0, -.15, -(m.well ?? -.012))).addScaledVector(up, -.03);
       const pouch = toWorld(POUCH), rack = m.group.localToWorld(new THREE.Vector3(-.03, .03, .05));
       const path = [[0, grip], [.1, grip], [.38, pouch], [.6, well.clone().addScaledVector(up, -.05)], [.7, well], [.8, rack], [.88, rack.clone().add(new THREE.Vector3(0, 0, .05).applyQuaternion(F.rot))], [1, grip]];
       let j = 1; while (j < path.length - 1 && r > path[j][0]) j++;
       const [t0, a] = path[j - 1], [t1, b] = path[j]; target = a.clone().lerp(b, smooth((r - t0) / Math.max(1e-3, t1 - t0)));
       rot = r < .1 || r > .92 ? gripRot : null; lw = 1;
-      if (this.magIn && r > .06 && r < .7) { this.magIn = false; this.drop(); }
+      if (!m.fixedTube && this.magIn && r > .06 && r < .7) { this.magIn = false; this.drop(); }
       if (!this.magIn && r >= .7) { this.magIn = true; this.sound?.('magIn'); }
       if (r > .8 && r < .88) m.slide.position.z = Math.max(m.slide.position.z, (r - .8) / .08 * .024);
       if (r >= .88 && !this.racked) { this.racked = true; this.sound?.('rack'); }
-      magHand = r > .36 && r < .7;
+      magHand = !m.fixedTube && r > .36 && r < .7;
     } else { if (!this.magIn) { this.magIn = true; } this.racked = false; }
     this.blendArm(this.arms.l, target, rot, hintL, lw);
     m.mag.visible = this.magIn || magHand;
     if (magHand) { // carry the fresh magazine in the left hand, parallel to the gun
       const hp = wpos(this.arms.l.hand), local = m.group.worldToLocal(hp.addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(F.rot), .06));
-      m.mag.position.copy(local); } else m.mag.position.set(0, -.03, -.022);
+      m.mag.position.copy(local); } else if (m.sight) m.mag.position.set(0,0,0); else m.mag.position.set(0, -.03, -.022);
     // Fingers: wrapped grip on the right (index squeezes on the shot), support grip on the left.
     const wr = st.inHand ? 1 : st.ik, squeeze = Math.max(0, 1 - this.state.shotAge / .09);
     for (const f of this.fingers.r) { f.b.quaternion.slerp(f.q, wr); if (f.squeeze && squeeze > 0) f.b.quaternion.slerp(f.squeeze, .35 * squeeze); }
@@ -277,7 +499,7 @@ export class PistolPresenter {
     m.trigger.rotation.x = .25 * squeeze;
     // Flash and puff at the muzzle.
     m.flash.visible = st.flash && st.inHand;
-    this.muzzleWorld.copy(m.group.localToWorld(new THREE.Vector3(0, 0, -.19)));
+    this.muzzleWorld.copy(m.group.localToWorld(new THREE.Vector3(0, 0, -(m.muzzle || .19))));
     if (m.flash.visible) { m.flash.rotation.z = Math.random() * 6; m.flash.scale.setScalar(.8 + Math.random() * .5); if (this.state.shotAge < 1e-6 || this.puffT > .05) { this.puffT = 0; this.puff.position.copy(this.muzzleWorld); } }
     this.puffT += dt; this.puff.visible = this.puffT < .45; if (this.puff.visible) { const a = this.puffT / .45; this.puff.scale.setScalar(.05 + a * .35); this.puff.material.opacity = .5 * (1 - a); this.puff.position.y += dt * .15; }
     return st;

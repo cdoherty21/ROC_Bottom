@@ -110,9 +110,6 @@ body.game #ow-shop .p {color:var(--ui-good)}
 body.game #ow-menu {top:min(390px,50vh);max-height:45vh;overflow:auto;max-width:calc(100vw - 28px)}
 body.game #ow-menu li {padding:4px;border-radius:3px;}
 body.game #ow-menu li:hover {background:var(--ui-steel)}
-body.game #ow-wheel {background:radial-gradient(#172638d9 30%,#101b28f2 31%);border-color:var(--ui-steel);box-shadow:var(--ui-shadow)}
-body.game #ow-wheel div {border-radius:var(--ui-radius)}
-body.game #ow-wheel div.sel {background:var(--ui-cream);color:var(--ui-ink)}
 body.game #search input {background:var(--ui-slate);color:var(--ui-paper);border-color:var(--ui-line);border-radius:4px;}
 body.game #search li[aria-selected=true],body.game #search li:hover {background:var(--ui-steel)}
 /* World map UI frame; all canvas/cartographic colors and route calculations stay unchanged. */
@@ -146,7 +143,6 @@ body.game #roc-interior-prompt {background:#131e2be8!important;color:var(--ui-pa
   body.game #gs-panel button[data-go="back"] {min-height:44px;}
   body.game #gps-map button {min-height:40px}
   body.game #ow-menu {top:30vh;max-height:40vh}
-  body.game #ow-wheel {transform:scale(.88)}
   body.game #ow-status {bottom:95px;left:50%;max-width:calc(100vw - 140px);text-align:center;padding:6px 9px;font-size:11px;}
   body.game #ow-talk {bottom:150px}
 }
@@ -159,7 +155,6 @@ body.game #roc-interior-prompt {background:#131e2be8!important;color:var(--ui-pa
   body.game #gs-panel .roc-panel-tabs {padding:3px 15px 0}
   body.game #gs-panel .roc-panel-tabs button {padding:5px;min-height:30px}
   body.game #ow-menu {top:20vh;max-height:55vh;}
-  body.game #ow-wheel {transform:scale(.78)}
 }
 @media(prefers-reduced-motion:reduce) {body.game #gs-panel *,body.game #gps-map *,body.game #ow-vitals * {transition:none!important}}
 body.game:has(.gs-screen:not(.gs-hide)) #roc-interior-prompt, body.game:has(#gps-map:not([hidden])) #roc-interior-prompt {display:none!important}
