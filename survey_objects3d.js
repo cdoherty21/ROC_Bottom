@@ -31,6 +31,7 @@ const poleParts=(variant)=>[
  // Decorative dark attachment; no electrical model or specific hardware type.
  cyl(.124,.124,.12,12,0,7.25,0,coal),
  box(.31,.13,.15,.03,7.25,0,dark),
+ [new THREE.TorusGeometry(.19,.018,6,16).scale(.72,1.1,1).translate(.12,6.98,.08),coal],
  ...(variant===1?[box(.13,.4,.07,.15,6.65,0,iron)]:[]),
  ...(variant===2?[box(.14,.26,.07,.15,5.95,0,steel)]:[]),
  box(.075,.14,.015,.10,1.75,.139,steel)

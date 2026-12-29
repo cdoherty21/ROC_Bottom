@@ -17,15 +17,15 @@ export function decorativeSpans(poles,{clear=()=>false,maxSpans=400}={}){
  const possible=[];
  for(const a of items){
    const best=[null,null],ax=Math.cos(a.streetNormal),ay=Math.sin(a.streetNormal);
-   for(let i=Math.floor((a.x-52)/48);i<=Math.floor((a.x+52)/48);i++)for(let j=Math.floor((a.y-52)/48);j<=Math.floor((a.y+52)/48);j++)
+   for(let i=Math.floor((a.x-60)/48);i<=Math.floor((a.x+60)/48);i++)for(let j=Math.floor((a.y-60)/48);j<=Math.floor((a.y+60)/48);j++)
    for(const b of cells.get(i+':'+j)||[]){
      if(a===b)continue;
-     const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d<9||d>52||Math.abs(a.z-b.z)>3.5)continue;
+     const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d<9||d>60||Math.abs(a.z-b.z)>3.5)continue;
      const line=(dx*ax+dy*ay)/d,other=(dx*Math.cos(b.streetNormal)+dy*Math.sin(b.streetNormal))/d;
      // Same observed curb side and close to its tangent. Do not connect
      // opposite-facing, corner, ambiguous or cross-carriageway candidates.
-     if(Math.abs(line)<.96||Math.abs(other)<.96||Math.cos(a.streetNormal-b.streetNormal)<.82)continue;
-     let allowed=true;for(let t=.10;t<=.90;t+=.10)if(!clear(a.x+dx*t,a.y+dy*t)){allowed=false;break;}
+     if(Math.abs(line)<.94||Math.abs(other)<.94||Math.cos(a.streetNormal-b.streetNormal)<.82)continue;
+     const samples=Math.ceil(d/1.5);let allowed=true;for(let k=1;k<samples;k++){const t=k/samples;if(!clear(a.x+dx*t,a.y+dy*t)){allowed=false;break;}}
      if(!allowed)continue;
      const side=line<0?0:1;
      if(!best[side]||d<best[side].d)best[side]={a,b,d};

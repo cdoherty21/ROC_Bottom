@@ -1404,7 +1404,7 @@ function buildChunk(id, features, d, streets) {
   if (furniture.length) {
     const built=new Set(['bench','bin','hydrant','manhole','power_pole','bike_rack','drain','utility_box','post_box','stop_sign','meter']);
     const mapped=furniture.filter(f=>built.has(f.k)).map(f=>({...f,rot:(f.k==='power_pole'?(faceStreet(f.x,f.y)??turn(f.k,f)):turn(f.k,f))+(f.k==='stop_sign'?Math.PI/2:0),...(f.k==='power_pole'?{streetNormal:faceStreet(f.x,f.y)}:{})}));
-    addSurveyObjects(group,mapped,(x,y,k)=>meshHeight(x,y)+(['manhole','drain'].includes(k)?.17:.28));
+    addSurveyObjects(group,mapped,(x,y,k)=>k==='power_pole'||k==='manhole'||k==='drain'?groundSurfaceAt(x,y)+(['manhole','drain'].includes(k)?.006:0):meshHeight(x,y)+.28);
   }
   if(seenLamps.length){
     addSurveyObjects(group,seenLamps.map(f=>({...f,rot:turn('lamp',f)})),(x,y)=>meshHeight(x,y)+.28);
@@ -2155,7 +2155,12 @@ function syncChunks() {
     utilityRevision=physicsSceneRevision;
     utilityStreetscape.sync(chunks,(x,y)=>{
       const kind=groundSurfaceAt(x,y,true);
-      return loaded(x,y)&&(kind==='sidewalk'||kind==='other')&&!colliderHit(x,y,groundAt(x,y)+7,.08);
+      if(!loaded(x,y)||(kind!=='sidewalk'&&kind!=='other'))return false;
+      const s=world.size,cx=Math.floor(x/s),cy=Math.floor(y/s),id=s+':'+cx+':'+cy,local=[x-cx*s,y-cy*s],built=chunks.get(id);
+      const surfaces=built?.surfaceCells?cellItems(built.surfaceCells,...local):stream.cache.get(id)?.streets||[];
+      // The visible carriageway wins even in an overlapping sidewalk polygon.
+      if(surfaces.some(q=>q.kind==='road'&&insideRing(...local,q.rings[0])&&!q.rings.slice(1).some(h=>insideRing(...local,h))))return false;
+      return !colliderHit(x,y,groundAt(x,y)+7,.08);
     });
   }
   for (const [id, data] of stream.cache) {

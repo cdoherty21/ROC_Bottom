@@ -10,6 +10,7 @@ const s=spans[0],head=decorativeCablePoint(s,0),tail=decorativeCablePoint(s,1),m
 assert.equal(head.z,a.z+poleProfile(a).attachment);assert.equal(tail.z,b.z+poleProfile(b).attachment);
 assert.ok(mid.z<(head.z+tail.z)/2,'gentle decorative sag');
 assert.equal(decorativeSpans([a,b],{clear:x=>x<9||x>13}).length,0,'no visual span across carriageway/unknown');
+assert.equal(decorativeSpans([p('far1',0,0),p('far2',48,0)],{clear:x=>x<22.2||x>24.2}).length,0,'dense samples catch narrow crossing');
 assert.equal(decorativeSpans([a,{...b,z:30}],{clear:()=>true}).length,0,'no unsupported tall grade change');
 assert.equal(decorativeSpans([a,p('corner',12,12,Math.PI/2)],{clear:()=>true}).length,0,'no unsupported corner wiring');
 assert.equal(decorativeSpans([a,{...b,streetNormal:Math.PI}],{clear:()=>true}).length,0,'no opposite side cable');
