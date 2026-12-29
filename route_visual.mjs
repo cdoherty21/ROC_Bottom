@@ -1,8 +1,9 @@
 // Rendering-only geometry for the in-world GPS route. The map and pathfinding
 // retain the complete route; the viewport shows only a quiet upcoming portion.
 export const ROUTE_VISUAL = Object.freeze({
-  maxDistance: 220, fadeDistance: 140, step: 2.5, groundOffset: .075,
-  color: 0x9b85d2, maxOpacity: .60,
+  maxDistance: 220, fadeDistance: 140, step: 2.5, groundOffset: .4572, // 1.5 feet
+  color: 0xb39be7, maxOpacity: .68, // softly luminous unlit lavender
+  markerOffset: .075, markerColor: 0x9b85d2, // endpoint ring stays grounded
 });
 
 const clamp = (n, a, b) => Math.max(a, Math.min(b,n));
@@ -71,7 +72,7 @@ export function routeRibbonData(points,progress,player,heightAt,startGround) {
   }
   const last=dense.at(-1);
   const marker=reachedEnd&&last.distance<cfg.maxDistance?{
-    x:last.x,y:last.y,z:ground+cfg.groundOffset,
+    x:last.x,y:last.y,z:ground+cfg.markerOffset,
     scale:1+.35*smoothstep(20,120,last.distance),
     opacity:.56*(1-smoothstep(cfg.fadeDistance,cfg.maxDistance,last.distance)),
   }:null;

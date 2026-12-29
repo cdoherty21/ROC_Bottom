@@ -449,10 +449,10 @@ export function createOpenWorld(api) {
   const commotion = [];
   let score = 0, flashT = 0;
 
-  // --- understated road-level GPS guidance, independent of map and navigation
+  // --- understated floating GPS guidance, independent of map and navigation
   const routeMat = new THREE.MeshBasicMaterial({color:ROUTE_VISUAL.color,vertexColors:true,
     transparent:true,opacity:1,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
-  const arrivalMat = new THREE.MeshBasicMaterial({color:ROUTE_VISUAL.color,transparent:true,opacity:.56,
+  const arrivalMat = new THREE.MeshBasicMaterial({color:ROUTE_VISUAL.markerColor,transparent:true,opacity:.56,
     depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
   const arrivalMarker = new THREE.Mesh(new THREE.RingGeometry(.72,.96,32).rotateX(-Math.PI/2),arrivalMat);
   arrivalMarker.name='gps-world-arrival';arrivalMarker.visible=false;arrivalMarker.renderOrder=3;root.add(arrivalMarker);

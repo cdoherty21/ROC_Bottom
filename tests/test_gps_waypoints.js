@@ -62,7 +62,7 @@ test('GPS guidance converts metres to miles, feet and yards but keeps route data
  gps.guide();assert.match(status.textContent,/1 mi remaining/);assert.match(status.textContent,/Left in 175 yd/);assert.deepEqual(route.points,[[0,0],[160,0],[160,1450]]);
 });
 
-test('world guidance is a slim road-level preview of the current route, not a new route',async()=>{
+test('world guidance is a slim elevated preview of the current route, not a new route',async()=>{
   const {ROUTE_VISUAL,routeRibbonData}=await import('../route_visual.mjs');
   const points=[[0,0],[100,0],[100,500]],snapshot=JSON.stringify(points),calls=[];
   const mesh=routeRibbonData(points,0,{x:30,y:12},(x,y,z)=>{calls.push([x,y,z]);return 4;},0);
@@ -106,4 +106,30 @@ test('navigation mini canvas stays hidden unless explicitly enabled',()=>{
  assert.match(css,/#gps-hud\[hidden\],#gps-mini\[hidden\]\{display:none!important\}/);
  assert.match(css,/#gps-map:not\(\[hidden\]\)~#gps-hud\{display:none\}/);
  assert.match(css,/#gps-hud\{[^}]*pointer-events:none/);
+});
+
+
+test('waypoint ribbon floats exactly 1.5 ft above every sampled surface while the arrival ring stays grounded',async()=>{
+  const {ROUTE_VISUAL,routeRibbonData}=await import('../route_visual.mjs');
+  assert.equal(ROUTE_VISUAL.groundOffset,.4572);
+  assert.equal(ROUTE_VISUAL.markerOffset,.075);
+  // Different sampled elevations stand in for sloping roads and the bridge
+  // deck already selected by the game's layer-aware ground resolver.
+  const surface=(x,y)=>12+x*.02+y*.03;
+  const points=[[0,0],[40,0],[40,20]];
+  const mesh=routeRibbonData(points,0,{x:0,y:0},surface,12);
+  for(let i=0;i<mesh.position.length;i+=12){
+    const x=(mesh.position[i]+mesh.position[i+9])/2;
+    const y=-(mesh.position[i+2]+mesh.position[i+11])/2;
+    for(let v=0;v<4;v++)assert.ok(Math.abs(mesh.position[i+v*3+1]-surface(x,y)-.4572)<1e-8);
+  }
+  assert.equal(mesh.marker.z,surface(40,20)+.075);
+  assert.ok(ROUTE_VISUAL.maxOpacity>.60&&ROUTE_VISUAL.maxOpacity<=.70);
+  assert.ok(mesh.color.some((v,i)=>i%4===3&&v>.60));
+  for(let i=0;i<mesh.color.length;i+=16){
+    assert.equal(mesh.color[i+3],0);assert.equal(mesh.color[i+15],0);
+  }
+  assert.ok((ROUTE_VISUAL.color>>16)>(ROUTE_VISUAL.markerColor>>16));
+  assert.equal(ROUTE_VISUAL.fadeDistance,140);
+  assert.equal(ROUTE_VISUAL.maxDistance,220);
 });
