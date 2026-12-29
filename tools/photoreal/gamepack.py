@@ -242,6 +242,7 @@ def cells():
         if not f.exists(): continue
         m = json.load(open(f)); m.pop('src', None); m.pop('look', None); m.update(lettering(k)); k in paved and m.update(paved=paved[k]); q = SITES[k]; e, g = math.cos(math.radians(q['deg'])), math.sin(math.radians(q['deg']))
         if q.get('clear'): m['clear'] = [[[round(q['origin'][0]+x*e-y*g, 2), round(q['origin'][1]+x*g+y*e, 2)] for x, y in [*c, c[0]]] for c in q['clear']]   # porches and drive-throughs: open to walk in, but no tree may stand there
+        if q.get('unmapped'): m['unmapped'] = True                                    # not in OpenStreetMap: the game adds the outline itself
         own = PLACES.get(k)
         if own is None: raise SystemExit(f'{k}: write what is in this building in places.json first')
         m['place'] = {n: v for n, v in own.items() if n != 'signs'}; xs, ys = zip(*[p for q in m['solids'] for p in q['ring']]); C.setdefault((math.floor(sum(xs)/len(xs)/CELL), math.floor(sum(ys)/len(ys)/CELL)), []).append(m)

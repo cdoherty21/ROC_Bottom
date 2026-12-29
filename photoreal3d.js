@@ -197,6 +197,8 @@ export function tickPhotoreal(camera) {
   for (const [f, p] of pictures) if (p.tex && p.use <= 0 && now-p.idle > 45000) { p.tex.dispose(); if (!p.tex.isCompressedTexture) p.tex.image?.close?.(); pictures.delete(f); }
 }
 export const photoreal = id => state.get(id) || null;
+// Finished buildings the street map does not know, as map buildings of one square, so collision, names and drawing work as for any other.
+export function photorealUnmapped(id) { const [size, i, j] = id.split(':').map(Number); return [...entries].filter(e => e.meta.unmapped && Math.floor(e.x/size) === i && Math.floor(e.y/size) === j).map(e => ({id: e.meta.id, asset_key: e.meta.id, kind: 'building', name: e.meta.name, points: e.meta.solids[0].ring, height_m: e.meta.solids[0].top, tags: {building: 'yes'}})); }
 // Paved forecourts round finished buildings, as sidewalk outlines of one map square.
 export function photorealPaving(id) { return [...entries].flatMap(e => (e.meta.paved?.[id] || []).map(rings => ({kind: 'sidewalk', rings, forecourt: true}))); }
 // Does (x, y) lie in a finished building, or closer to its wall than the margin? The LiDAR counts some roofs the map does not know as trees.

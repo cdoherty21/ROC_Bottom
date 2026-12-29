@@ -1,0 +1,122 @@
+{
+ "place": {
+  "use": "House",
+  "address": "160 Crescent Road, Fairport",
+  "built": "1953",
+  "about": "Home base in the ROC Bottom story: a grey Cape Cod where Connor, Lauren and Wilkie live, with the dump trailer parked in the driveway.",
+  "tenants": [
+   {
+    "name": "Connor, Lauren and Wilkie",
+    "kind": "Characters in the story",
+    "where": "whole house",
+    "status": "fictional"
+   }
+  ],
+  "checked": "2026-12-29",
+  "evidence": "The street front follows two old listing photographs of the outside. The back, the east end and the depth of the side porch are estimates. The people named are characters in the story.",
+  "sources": [
+   "https://nysgeohub.ny.gov/arcgis/rest/services/Basemap/NYS_Building_Footprints/FeatureServer/1"
+  ],
+  "signs": {}
+ },
+ "photos": [
+  {
+   "url": "https://nysgeohub.ny.gov/arcgis/rest/services/Basemap/NYS_Building_Footprints/FeatureServer/1",
+   "credit": "New York State ITS Geospatial Services",
+   "shows": "Outline; the front was read from listing photographs, not linked here because it is a private home"
+  }
+ ],
+ "evidence": "Two listing photographs of the street front (looked at only, not linked: private home); outline and place from NYS building footprints and address points. Back, east end and porch depth estimated. Outside only.",
+ "views": {
+  "crescent-front": {
+   "note": "The house from the lawn, the angle of the photograph",
+   "x": 9752.6,
+   "y": -6062.6,
+   "h": 1.7,
+   "yaw": 14,
+   "pitch": 4,
+   "fov": 52,
+   "hour": 13,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "crescent-door": {
+   "note": "Front door",
+   "x": 9750.2,
+   "y": -6050.0,
+   "h": 1.7,
+   "yaw": 16,
+   "pitch": 6,
+   "fov": 66,
+   "hour": 13,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "crescent-west": {
+   "note": "Side porch and driveway side",
+   "x": 9733,
+   "y": -6052,
+   "h": 1.7,
+   "yaw": -40,
+   "pitch": 5,
+   "fov": 62,
+   "hour": 13,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "crescent-back": {
+   "note": "Back of the house",
+   "x": 9741,
+   "y": -6019,
+   "h": 1.7,
+   "yaw": 192,
+   "pitch": 5,
+   "fov": 62,
+   "hour": 13,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "crescent-top": {
+   "note": "The house and its street from above",
+   "x": 9755,
+   "y": -6085,
+   "h": 24.0,
+   "yaw": 12,
+   "pitch": -22,
+   "fov": 60,
+   "hour": 13,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

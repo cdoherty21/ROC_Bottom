@@ -10,7 +10,7 @@ import * as THREE from '/vendor/three.module.min.js';
 import {decodeHDR} from '/roc_hdr.js';
 import {EffectComposer, RenderPass, UnrealBloomPass, OutputPass, ShaderPass, GTAOPass, SMAAPass} from '/vendor/three_addons.js';
 import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, paintMask, lookKey, AUTO_BLANK, FITTED, CROWNS} from '/reference_looks.js';
-import {initPhotoreal, photoreal, photorealAround, photorealActive, photorealCovers, photorealPaving, tickPhotoreal, photorealStats} from '/photoreal3d.js';
+import {initPhotoreal, photoreal, photorealAround, photorealActive, photorealCovers, photorealPaving, photorealUnmapped, tickPhotoreal, photorealStats} from '/photoreal3d.js';
 import {signMesh} from '/signs3d.js';
 import {boards, describe, inside, isBusiness, sameAddress} from '/city_places.mjs';
 import {makeCrown, updateCrowns, eastmanHQ, sibleySquare, sibleyClock, plazaMast} from '/landmarks3d.js';
@@ -2139,6 +2139,7 @@ function syncChunks() {
         return;
       }
       if (data.streets && !data.streets.some(s => s.forecourt)) data.streets.push(...photorealPaving(id));
+      for (const f of photorealUnmapped(id)) if (!data.features.some(q => q.id === f.id)) data.features.push(f);
       const built = buildChunk(id, data.features, d, data.streets);
       chunks.set(id, built);
       if (d.defects && built.group) built.defects = buildDefects(built.group, d.defects, (x, y) => groundSurfaceAt(x, y), V, built.disposables);
