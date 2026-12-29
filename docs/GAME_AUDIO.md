@@ -1,0 +1,25 @@
+# Game sound design
+
+The audio pass extends the existing Web Audio sound effects in `sfx.js`; it does not introduce a music soundtrack, a new engine, user recording, telemetry, native services, network assets, or subscriptions. All *new* sounds are original locally synthesized effects: filtered noise, damped tonal resonances, varied transients and envelopes. They are not recordings made in Rochester, not authentic recordings of a particular car, animal or business, and not an imitation of a commercial game soundtrack. Existing project radio logic is unmodified. The previously separate water effects now route to the same world ambience mixer.
+
+## Sound events and evidence
+
+- Surface steps: existing noise foley supplemented by harder sole, grass, wet/water and metal layers. Road vs sidewalk is taken from the actual loaded pavement classifier, with terrain fallback. Jump, vault, climb, hard landing, stumble, swim entry and distance-based swim strokes. Interior and fictional tunnel footsteps follow travelled distance, not key-repeat.
+- Vehicle: existing distinct engine classes, tyre slip/road speed audio, ignition/crash/horn; door/seat foley follows the actual door animation (one cue per phase), gear and turn indicator follow vehicle state, refuel and empty tank cues follow accepted game events. Nearby moving cars get a distance-attenuated/panned pass effect; NPC footsteps use travelled distance, with nearest 3/6 persons and 3/5 cars at 4 Hz. Existing emergency sirens and traffic horns preserved.
+- Environment: representative local wind, rain, road rumble, original bird chirp (day and dry conditions), mapped waterfall/river rumble controlled by the existing water system, fictional subway wheel/tunnel loop and train phase bell/door cues, fictional sewer hum/drips. No real-world bird identification, site-specific recordings or authentic train restoration recordings.
+- Interface: menu/pause/open and close, map open/close and selected destination, accepted travel, phone opening/closing, equipment selection, shop success/failure, job payment, pickups and text-interaction cue. No invented spoken dialogue. The existing fictional foam/cosmetic equipment audio remains, with accepted-shot fallback effects for previously silent projectile/flash items, toy trigger clicks, target hit and garment foley.
+- Companion: original synthetic cat-like response on actual command, bin clang and wing flutter on the existing distraction event.
+- Failure: actual FLATLINED/CUFFED sequence hooks engage a world low-pass, play separate original impact sounds, and reset filter when the existing manager restores the world. No music.
+- Settings: independently persisted World effects, Ambient sound and Interface sounds, with the existing Radio volume separate. Muting world effects does not mute the menu. No world bus playback during title/pause/map/phone/fast travel; background visibility ramps the shared output down.
+
+## Implementation and budgets
+
+One effects/ambience AudioContext created only after a trusted gesture, separate gain buses and compressor. No startup fetch for sound. New sounds use 24 kHz mono generated buffers cached lazily (three deterministic variations per family); 12 Low/20 higher simultaneous new one-shot voices, distance rejection and per-cue cooldown. Four maximum persistent generated environmental loops plus the pre-existing water/vehicle/emergency loops. No new render meshes or GPU draw calls, no paid service. Existing separate radio context follows its old controls. No camera, world geometry or gameplay-state architecture changed.
+
+## Verification
+
+`node tests/test_audio.mjs` checks every generated family for low/high numeric amplitude, silence, invalid values, clipping, finite length, zero-edge envelopes and deterministic variant differences. Mock Web Audio checks trusted gesture unlock, no premature context, persistence-compatible settings, one shared effects context, spatial rejection, cooldown, Low voice cap, ambient-loop budget and vehicle/horn cleanup. It runs in the existing CI suite. Existing JS syntax, offline-import, travel, phone, story, map, subway, world, sewer and vehicle tests should remain green; see PR CI for current results.
+
+The release builder already lists `sfx.js` and the modified gameplay modules in `cloud/game_files.json`. It rewrites import paths and uses its release-hash query tag, preserving offline gamepack and GitHub Pages cache invalidation. No separate binary assets are required. Browser tests are separate from generated-sample/logic tests; no laptop FPS or subjective realism grade is inferred from these tests.
+
+Future refinement: licensed multi-sample recordings for actual surfaces, vehicle classes, animals and rooms, spatial room acoustics/occlusion, more realistic voice acting synchronized to owner-approved story dialogue, and Unreal audio events. The free CC0 source pages were considered but no direct ungated file was available during this pass; none were bundled. Exact sound timing for unexercised actions still needs gameplay audition.

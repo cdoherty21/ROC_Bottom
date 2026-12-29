@@ -1,4 +1,6 @@
+import {Footsteps,soundCue,sceneAudio} from '/sfx.js';
 import {CELL,fictionalSewerLayout,createSewerPhysics} from './sewer_layout.mjs';
+const footsteps=new Footsteps();
 const DT=1/60,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function texture(T,kind){
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=256;
@@ -134,14 +136,14 @@ export function createFictionalSewers(T,{R,renderer,canvas,low=false,reset=()=>{
  if(matchMedia('(pointer:coarse)').matches)pad.style.display='grid';
  for(const [k,label] of [['',''],['w','↑'],['',''],['a','←'],['s','↓'],['d','→']]){const b=document.createElement(k?'button':'span');b.textContent=label;if(k){b.style.cssText='height:48px;border-radius:9px;background:#182121b8;color:#fff;border:1px solid #79847c;font:24px system-ui;touch-action:none';b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture?.(e.pointerId);held.add(k);});for(const event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,()=>held.delete(k));}pad.append(b);}
  overlay.append(card,exit,pad);document.body.append(overlay);
- function leave(){if(!active)return false;const old=active;active=null;overlay.hidden=true;canvas.style.zIndex=old.layer;delete canvas.dataset.interior;held.clear();drag=null;reset();if(document.pointerLockElement===canvas)document.exitPointerLock?.();old.physics.dispose();old.room.dispose();return true;}
+ function leave(){if(!active)return false;soundCue('door-close',{gain:.7});const old=active;active=null;overlay.hidden=true;canvas.style.zIndex=old.layer;delete canvas.dataset.interior;held.clear();drag=null;reset();if(document.pointerLockElement===canvas)document.exitPointerLock?.();old.physics.dispose();old.room.dispose();return true;}
  exit.onclick=leave;
  function enter(){
    if(active||canvas.dataset.interior||!canEnter())return false;
    const room=createRoom(T,low),physics=createSewerPhysics(R,room.layout);
    const camera=new T.PerspectiveCamera(65,canvas.clientWidth/Math.max(1,canvas.clientHeight),.06,65);
-   active={room,physics,camera,yaw:room.layout.start.yaw,pitch:0,acc:0,time:0,steps:0,layer:canvas.style.zIndex,walked:0};
-   reset();canvas.dataset.interior='fictional-sewer';canvas.style.zIndex='99998';overlay.hidden=false;return true;
+   active={room,physics,camera,yaw:room.layout.start.yaw,pitch:0,acc:0,time:0,steps:0,layer:canvas.style.zIndex,walked:0,stepDistance:0};
+   reset();canvas.dataset.interior='fictional-sewer';canvas.style.zIndex='99998';overlay.hidden=false;soundCue('door-open',{gain:.7});return true;
  }
  addEventListener('keydown',e=>{if(!active||e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key.toLowerCase();if(k==='escape'||k==='u'){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)leave();return;}e.preventDefault();e.stopImmediatePropagation();if(['w','a','s','d','shift','arrowleft','arrowright','arrowup','arrowdown'].includes(k))held.add(k);},true);
  addEventListener('keyup',e=>{if(!active)return;held.delete(e.key.toLowerCase());e.stopImmediatePropagation();},true);
@@ -158,12 +160,12 @@ export function createFictionalSewers(T,{R,renderer,canvas,low=false,reset=()=>{
      a.acc=Math.max(0,a.acc-DT);a.steps++;a.time+=DT;
      const forward=clamp(input.forward||0,-1,1),side=clamp(input.side||0,-1,1),mag=Math.max(1,Math.hypot(forward,side)),stride=(input.run?4.2:2.7)*DT/mag;
      const dx=(Math.sin(a.yaw)*forward+Math.cos(a.yaw)*side)*stride,dz=(-Math.cos(a.yaw)*forward+Math.sin(a.yaw)*side)*stride;
-     const moved=a.physics.step(dx,dz);a.walked+=moved.walked;
+     const moved=a.physics.step(dx,dz);a.walked+=moved.walked;a.stepDistance+=moved.walked;if(a.stepDistance>.8){a.stepDistance%=.8;footsteps.play('concrete-wet',.65);}
    }
    return true;
  }
  function draw(dt){
-   if(!active)return false;const a=active,pad=[...(navigator.getGamepads?.()||[])].find(Boolean),axis=(pos,neg)=>Number(held.has(pos))-Number(held.has(neg));
+   if(!active)return false;sceneAudio(dt,{active:true,indoor:true,sewer:true});const a=active,pad=[...(navigator.getGamepads?.()||[])].find(Boolean),axis=(pos,neg)=>Number(held.has(pos))-Number(held.has(neg));
    a.yaw+=axis('arrowright','arrowleft')*dt*2+(pad?.axes?.[2]||0)*dt*2;a.pitch=clamp(a.pitch+axis('arrowup','arrowdown')*dt+(pad?.axes?.[3]||0)*dt,-1.1,1.1);
    step({forward:axis('w','s')-(pad?.axes?.[1]||0),side:axis('d','a')+(pad?.axes?.[0]||0),run:held.has('shift')||pad?.buttons?.[10]?.pressed},dt);
    const p=a.physics.body.translation();a.camera.aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight);a.camera.updateProjectionMatrix();a.camera.position.set(p.x,p.y+.72,p.z);a.camera.rotation.set(a.pitch,-a.yaw,0,'YXZ');

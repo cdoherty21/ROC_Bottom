@@ -1,3 +1,4 @@
+import {uiSound} from './sfx.js';
 import {STORY_CATALOG,missionMenu,previewURL,previewMissionFromQuery} from './story_menu.mjs';
 import {readStory,STORY_KEY} from './story_core.mjs';
 import {CANONICAL_ROSTER} from './story_campaign.mjs';
@@ -12,7 +13,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', 
 const SETTINGS_KEY = 'roc.settings.v1';
 // The signature look (fall, just after rain, dusk) matches the art references; players can change it.
 export const LOOK_VERSION = 2;
-export const DEFAULTS = {season: 'fall', weather: 'wet', time: 'dusk', look: LOOK_VERSION, radio: true, volume: .6, hints: true, slowmo: true, lensMM: 38, estimatedWear: true, mouse: 1, invertY: false, clock: 'cycle'};
+export const DEFAULTS = {season: 'fall', weather: 'wet', time: 'dusk', look: LOOK_VERSION, radio: true, volume: .6, effects:.8, ambience:.65, interface:.55, hints: true, slowmo: true, lensMM: 38, estimatedWear: true, mouse: 1, invertY: false, clock: 'cycle'};
 export function loadSettings(store = localStorage) {
   try {
     const saved = JSON.parse(store.getItem(SETTINGS_KEY) || '{}') || {};
@@ -104,15 +105,15 @@ export function createShell(api) {
   loading.classList.add('gs-hide');
   const storyMenu=mk('gs-story','<section class="roc-campaign-panel" role="dialog" aria-modal="true" aria-labelledby="gs-story-title"></section>'); storyMenu.classList.add('gs-hide');
   const storyPanel=storyMenu.querySelector('.roc-campaign-panel');
-  function openStoryMenu(){storyPanel.innerHTML=storyMenuMarkup(storyState());start.classList.add('gs-hide');storyMenu.classList.remove('gs-hide');storyPanel.querySelector('[data-campaign=back]')?.focus({preventScroll:true});}
-  function closeStoryMenu(){storyMenu.classList.add('gs-hide');start.classList.remove('gs-hide');$('gs-play').focus({preventScroll:true});}
+  function openStoryMenu(){uiSound('ui-open');storyPanel.innerHTML=storyMenuMarkup(storyState());start.classList.add('gs-hide');storyMenu.classList.remove('gs-hide');storyPanel.querySelector('[data-campaign=back]')?.focus({preventScroll:true});}
+  function closeStoryMenu(){uiSound('ui-close');storyMenu.classList.add('gs-hide');start.classList.remove('gs-hide');$('gs-play').focus({preventScroll:true});}
   const pause = mk('gs-pause', '<div class="gs-panel" id="gs-panel" role="dialog" aria-modal="true" aria-labelledby="gs-page-title"></div>'); pause.classList.add('gs-hide');
   let playing = false, paused = false;
 
   const readQuality = () => { try { return new URLSearchParams(location.search).get('quality') || localStorage.getItem('roc.quality.v1') || window.roc3d?.quality || 'auto'; } catch { return 'auto'; } };
   const field = (k, label, control) => `<div class="gs-row"><label for="gs-field-${k}">${esc(label)}</label>${control}</div>`;
   const opt = (k, label, list) => field(k, label, `<select id="gs-field-${k}" data-k="${k}">${list.map(([v, l]) => `<option value="${v}"${String(k === 'quality' ? readQuality() : s[k]) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`);
-  const formatRange = (k,v,unit='') => k==='volume' ? Math.round(Number(v)*100)+'%' : k==='lensMM' ? window.ROCUnits.inches(Number(v)/1000) : Number(v)+unit;
+  const formatRange = (k,v,unit='') => ['volume','effects','ambience','interface'].includes(k) ? Math.round(Number(v)*100)+'%' : k==='lensMM' ? window.ROCUnits.inches(Number(v)/1000) : Number(v)+unit;
   const range = (k, label, min, max, step, unit = '') => field(k, label, `<div class="roc-range"><input id="gs-field-${k}" type="range" min="${min}" max="${max}" step="${step}" value="${esc(s[k])}" data-k="${k}"><output for="gs-field-${k}" data-value="${k}" data-unit="${unit}">${esc(formatRange(k,s[k],unit))}</output></div>`);
   const group = (glyph, title, subtitle, fields) => `<section class="roc-ui-group"><div class="roc-ui-group-head">${icon(glyph)}<div><h3>${title}</h3><p>${subtitle}</p></div></div>${fields.join('')}</section>`;
   function settingsHtml() {
@@ -128,9 +129,12 @@ export function createShell(api) {
         opt('estimatedWear','Estimated street wear',[['true','On'],['false','Off']]),
         range('lensMM','Street lens',35,50,1)
       ]),
-      group('audio','Audio','Tune the radio and volume.',[
+      group('audio','Audio','Balance sound effects, surroundings, interface and radio independently.',[
         opt('radio','Radio',[['true','On (N toggles)'],['false','Off']]),
-        range('volume','Radio volume',0,1,.05)
+        range('volume','Radio volume',0,1,.05),
+        range('effects','World effects',0,1,.05),
+        range('ambience','Ambient sound',0,1,.05),
+        range('interface','Interface sounds',0,1,.05)
       ]),
       group('controller','Gameplay & input','Adjust camera comfort and gameplay hints.',[
         range('mouse','Mouse sensitivity',.3,2.5,.05),
@@ -167,13 +171,15 @@ export function createShell(api) {
     (name==='pause'?panel.querySelector('[data-go="resume"]'):panel.querySelector('[data-go="back"]'))?.focus({preventScroll:true});
   }
   function openPause(name = 'pause', from = 'pause') {
+    uiSound('ui-open');
     back = from; paused = true; pause.classList.toggle('roc-from-title', from === 'start'); pause.classList.remove('gs-hide'); page(name);
     if (document.pointerLockElement) document.exitPointerLock?.();
     api.onPause?.(true);
   }
-  function closePause() { paused = false; pause.classList.add('gs-hide'); api.onPause?.(false); }
+  function closePause() { uiSound('ui-close');paused = false; pause.classList.add('gs-hide'); api.onPause?.(false); }
   pause.addEventListener('click', e => {
     const go = e.target.closest('[data-go]')?.dataset.go; if (!go) return;
+    if(!['resume','back'].includes(go))uiSound('ui-select');
     if (go === 'resume') closePause();
     else if (go === 'back') returnFromPage();
     else if (go === 'respawn') { closePause(); api.respawn?.(); }
@@ -200,6 +206,7 @@ export function createShell(api) {
   });
   pause.addEventListener('input', e => { const k = e.target.dataset.k; if (k && e.target.type === 'range') { s[k] = Number(e.target.value); const out=pause.querySelector('[data-value="'+k+'"]'); if(out)out.textContent=formatRange(k,s[k],out.dataset.unit||''); saveSettings(s); api.apply?.(s, k); } });
   const begin=mode=>{
+    uiSound('ui-open');
     start.classList.add('gs-hide'); storyMenu.classList.add('gs-hide'); playing=true; api.onPause?.(false); api.onStart?.(mode);
     if (!api.ready()) { loading.classList.remove('gs-hide'); window.rocLoading?.start(loading); }
   };

@@ -1,8 +1,10 @@
+import {soundCue,sceneAudio,Footsteps} from '/sfx.js';
 import {STATIONS,closestStop,SubwayTrip,smooth,legDuration} from './subway_core.mjs';
 
 // Isolated fictional restored transit. No city collision/geometry mutation;
 // return to surface is routed through the existing validated fast travel path.
 export function createSubway(T,renderer,canvas,gps,api){
+ const steps=new Footsteps();let stride=0;
  let lastSign=-1,trip=null,room=null,camera=null,train=null,platform=null,tunnel=null,doors=[],stationSigns=[],sceneTextures=[],chosen=0,held=new Set(),yaw=0,look=0,px=4.2,pz=5,drag=null;
  const root=document.createElement('section');root.id='roc-subway';root.hidden=true;root.setAttribute('aria-label','Restored Rochester Subway');
  root.innerHTML='<button id="subway-view" aria-expanded="true" aria-label="Hide or show route panel">Hide route</button><aside><header><small>ROC BOTTOM · HERITAGE TRANSIT</small><h2 id="subway-station"></h2><p id="subway-status" role="status" aria-live="polite"></p></header><div class="subway-route" aria-label="Historical route"></div><label for="subway-destination">Travel to</label><select id="subway-destination"></select><div class="subway-actions"><button id="subway-board">Board train</button><button id="subway-alight">Get off train</button><button id="subway-exit">Exit to street</button><button id="subway-return">Return to entry</button></div><small>WASD / arrows · look with drag. Fictional restored service; historic stop names, not present-day access points.</small></aside><div class="subway-walk" role="group" aria-label="Platform movement"><button data-key="a" aria-label="Walk left">←</button><button data-key="w" aria-label="Walk forward">↑</button><button data-key="s" aria-label="Walk backward">↓</button><button data-key="d" aria-label="Walk right">→</button></div><div id="subway-tag">ROCHESTER SUBWAY <span>HERITAGE LINE</span></div>';
@@ -28,8 +30,8 @@ export function createSubway(T,renderer,canvas,gps,api){
  function enter(index){root.querySelector('aside').hidden=false;$('view').textContent='Hide route';$('view').setAttribute('aria-expanded','true');gps.close();api.before();trip=new SubwayTrip(index);chosen=index===STATIONS.length-1?index-1:index+1;build();resetMotion();root.hidden=false;document.body.dataset.subway='1';$('destination').value=chosen;refresh();$('destination').focus();}
  function exit(returnEntry=false){if(!trip||trip.seated)return;if(!returnEntry&&!api.canSurface(STATIONS[trip.station]))return;
  const s=STATIONS[trip.station];if(!returnEntry&&!api.surface(s))return;trip=null;root.hidden=true;delete document.body.dataset.subway;document.activeElement?.blur();resetMotion();dispose();}
- $('board').onclick=()=>{if(trip.board(chosen)){yaw=.12;look=-.04;px=.02;pz=4.9;document.activeElement?.blur();refresh();}};
- $('alight').onclick=()=>{if(trip.alight()){document.activeElement?.blur(); resetMotion();refresh();}};
+ $('board').onclick=()=>{if(trip.board(chosen)){soundCue('train-bell',{gain:.7});yaw=.12;look=-.04;px=.02;pz=4.9;document.activeElement?.blur();refresh();}};
+ $('alight').onclick=()=>{if(trip.alight()){soundCue('step-metal',{gain:.6});document.activeElement?.blur(); resetMotion();refresh();}};
  $('exit').onclick=()=>exit(false);$('return').onclick=()=>exit(true);
  for(const type of ['keydown','keyup','mousedown','mouseup','mousemove','wheel','click','pointerdown','pointermove','pointerup','contextmenu']){
   addEventListener(type,e=>{if(!trip||root.contains(e.target))return;e.stopImmediatePropagation();if(e.cancelable)e.preventDefault();
@@ -203,15 +205,15 @@ export function createSubway(T,renderer,canvas,gps,api){
  batch(track);batch(tunnel);batch(platform);batch(train);
  }
  function dispose(){if(room){const g=new Set(),m=new Set(),textures=new Set([...stationSigns,...sceneTextures]);room.traverse(o=>{if(o.geometry)g.add(o.geometry);if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(x=>m.add(x));});g.forEach(x=>x.dispose());m.forEach(x=>x.dispose());textures.forEach(x=>x.dispose());}room=camera=train=platform=tunnel=null;doors=[];stationSigns=[];sceneTextures=[];}
- function draw(dt){if(!trip)return false;const old=trip.phase+trip.station;trip.tick(Math.min(dt,1));dt=Math.min(dt,.12);if(old!==trip.phase+trip.station)refresh();
- const p=trip.progress,move=trip.phase==='moving';let shift=0;
+ function draw(dt){if(!trip)return false;const old=trip.phase+trip.station;trip.tick(Math.min(dt,1));dt=Math.min(dt,.12);if(old!==trip.phase+trip.station){refresh();if(trip.phase==='closing')soundCue('train-close',{gain:.75});if(trip.phase==='opening')soundCue('train-open',{gain:.75});if(trip.phase==='arrived')soundCue('train-bell',{gain:.7});}
+ const p=trip.progress,move=trip.phase==='moving';let shift=0;sceneAudio(dt,{active:true,indoor:true,train:move?.9:.08});
  if(move&&p>.75&&lastSign!==trip.next){lastSign=trip.next;updateSigns(STATIONS[trip.next]);}else if(!move)lastSign=trip.station;
  if(move){const metres=legDuration(trip.station,trip.next)*9;shift=-trip.direction*metres*smooth(p);}
  platform.visible=!move||p<.25||p>.75;platform.position.z=move?(p<.5?shift:trip.direction*(1-smooth(p))*legDuration(trip.station,trip.next)*9):0;
  // Hide tunnel side walls while the platform is alongside the train.
  tunnel.visible=move&&p>.19&&p<.81;tunnel.position.z=move?((shift%7)+7)%7:0;
  doors.forEach(d=>{if(d.fold)d.leaf.rotation.y=d.dir*Math.PI*.48*trip.doors;else d.leaf.position.z=d.base+d.dir*trip.doors*.70;});
- if(!trip.seated){const a=(k,j)=>Number(held.has(k))-Number(held.has(j));yaw+=a('arrowleft','arrowright')*dt;const f=a('w','s'),s=a('d','a');px=Math.max(2.25,Math.min(6.2,px+(Math.sin(yaw)*f+Math.cos(yaw)*s)*dt*3));pz=Math.max(-20,Math.min(20,pz+(-Math.cos(yaw)*f+Math.sin(yaw)*s)*dt*3));}
+ if(!trip.seated){const beforeX=px,beforeZ=pz;const a=(k,j)=>Number(held.has(k))-Number(held.has(j));yaw+=a('arrowleft','arrowright')*dt;const f=a('w','s'),s=a('d','a');px=Math.max(2.25,Math.min(6.2,px+(Math.sin(yaw)*f+Math.cos(yaw)*s)*dt*3));pz=Math.max(-20,Math.min(20,pz+(-Math.cos(yaw)*f+Math.sin(yaw)*s)*dt*3));stride+=Math.hypot(px-beforeX,pz-beforeZ);if(stride>.75){stride%=.75;steps.play('concrete',.6);}}
  camera.aspect=Math.max(.2,canvas.clientWidth/Math.max(1,canvas.clientHeight));camera.updateProjectionMatrix();
  camera.position.set(px,trip.seated?2.78:2.58,pz);camera.rotation.set(look,yaw,0,'YXZ');renderer.render(room,camera);return true;
  }

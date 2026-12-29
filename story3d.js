@@ -59,9 +59,9 @@ export function createStory(api){
   const phoneContext=()=>{const h=api.phoneHour?.();const min=Number.isFinite(h)?Math.floor(((h%24+24)%24)*60):9*60+41;return {enabled,preview:!!preview,m:enabled?story.mission:null,s:enabled?story.state:{index:0,earned:0,active:false},missions:enabled?story.missions:[],sites:STORY_SITES,time:String(Math.floor(min/60)).padStart(2,'0')+':'+String(min%60).padStart(2,'0')};};
   function open(which='home',kind=null){
     if(!isPlaying()||!player().ready||!canOpen())return false;
-    tab=which;modal=kind;phone.hidden=false;keys.clear();document.exitPointerLock?.();draw();phone.querySelector('[data-action=close]').focus();return true;
+    globalThis.rocUISound?.('phone');tab=which;modal=kind;phone.hidden=false;keys.clear();document.exitPointerLock?.();draw();phone.querySelector('[data-action=close]').focus();return true;
   }
-  function close(){if(!phone.hidden&&phone.contains?.(document.activeElement))document.activeElement?.blur?.();phone.hidden=true;modal=null;keys.clear();}
+  function close(){if(!phone.hidden)globalThis.rocUISound?.('ui-close');if(!phone.hidden&&phone.contains?.(document.activeElement))document.activeElement?.blur?.();phone.hidden=true;modal=null;keys.clear();}
   function act(name,arg){
     if(name==='close'){close();return;}
     if(name==='home'||name==='tab'){tab=name==='home'?'home':arg;modal=null;draw();return;}

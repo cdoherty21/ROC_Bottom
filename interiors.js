@@ -1,3 +1,4 @@
+import {Footsteps,soundCue} from './sfx.js';
 import {interiorTheme} from './architecture_core.mjs';
 import {mercantileDoor} from './sibley.js';
 // Local county suites. Match the intended lobby to a loaded exterior, never a parked car.
@@ -92,7 +93,9 @@ export function interiors(T, world, renderer, canvas, inside, clear, ground, res
     drag.x=e.clientX;drag.y=e.clientY;
   });
   for(const k of ['pointerup','pointercancel']) canvas.addEventListener(k,e=>{if(drag?.id===e.pointerId)drag=null;});
+  const interiorSteps=new Footsteps();let stepDistance=0;
   function enter() {
+    soundCue('door-open',{gain:.8});stepDistance=0;
     canvas.dataset.interior='1';
     const s=door.s, room=new T.Scene();
     room.background=new T.Color(0xefe9da);
@@ -142,7 +145,7 @@ export function interiors(T, world, renderer, canvas, inside, clear, ground, res
     if (e.repeat) return;
     if (!active) enter();
     else if (k==='escape'||(k==='j'&&atExit())) {
-      delete canvas.dataset.interior; canvas.style.zIndex=active.layer; active=null; drag=null; held.clear(); reset(); hint.hidden=true; last=-Infinity;
+      soundCue('door-close',{gain:.7});delete canvas.dataset.interior; canvas.style.zIndex=active.layer; active=null; drag=null; held.clear(); reset(); hint.hidden=true; last=-Infinity;
     } else held.add(k);
   },true);
   addEventListener('keyup',e=>held.delete(e.key.toLowerCase()));
@@ -188,7 +191,7 @@ export function interiors(T, world, renderer, canvas, inside, clear, ground, res
       if (!active) return false;
       const axis=(a,b)=>Number(held.has(a))-Number(held.has(b));
       yaw+=axis('arrowright','arrowleft')*dt*2;
-      const f=axis('w','s'), side=axis('d','a');
+      const f=axis('w','s'), side=axis('d','a'),oldX=x,oldY=y;
       const steps=Math.max(1,Math.ceil(dt*30)), stride=3*dt/steps/Math.max(1,Math.hypot(f,side));
       const dx=(Math.sin(yaw)*f+Math.cos(yaw)*side)*stride;
       const dy=(Math.cos(yaw)*f-Math.sin(yaw)*side)*stride;
@@ -196,6 +199,7 @@ export function interiors(T, world, renderer, canvas, inside, clear, ground, res
         if(canWalk(active.s,x+dx,y)) x+=dx;
         if(canWalk(active.s,x,y+dy)) y+=dy;
       }
+      stepDistance+=Math.hypot(x-oldX,y-oldY);if(stepDistance>.75){stepDistance%=.75;interiorSteps.play('concrete',.55);}
       camera.aspect=canvas.clientWidth/canvas.clientHeight;
       camera.updateProjectionMatrix();
       camera.position.set(x,1.62,-y);
