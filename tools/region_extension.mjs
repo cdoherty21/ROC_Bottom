@@ -8,11 +8,12 @@ const gz=p=>JSON.parse(zlib.gunzipSync(fs.readFileSync(p)));
 const put=(p,obj)=>fs.writeFileSync(p,zlib.gzipSync(JSON.stringify(obj),{level:5}));
 const sha=p=>createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 const file=id=>id.replaceAll(':','_')+'.json.gz';
-export function applyRegionExtension(map, extension){
+export function applyRegionExtension(map, extension, rawMapGitSha){
   if(!extension)return null;
   const readF=name=>JSON.parse(fs.readFileSync(path.join(extension,name),'utf8'));
   const m=readF('manifest.json');
   if(m.schema!=='roc-region-extension/1')throw Error('Unknown region extension schema');
+  if(!/^[a-f0-9]{40}$/.test(rawMapGitSha||'')||m.base_map_git_sha!==rawMapGitSha)throw Error('Regional extension raw map-data Git SHA does not match pinned release');
   const aboutFile=path.join(map,'about.json'), about=JSON.parse(fs.readFileSync(aboutFile));
   const snapFile=path.join(map,'snapshot.json.gz'), snap=gz(snapFile);
   const keys=snap.world.chunks.map(c=>c.id).sort();

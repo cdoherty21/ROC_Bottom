@@ -14,7 +14,8 @@ def put(p,d):
 def sha(p):
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
-def delta(base,expanded,out):
+def delta(base,expanded,out,base_map_git_sha):
+    if len(base_map_git_sha)!=40 or any(c not in "0123456789abcdef" for c in base_map_git_sha):raise ValueError("Expected exact map-data Git commit")
     if out.exists():raise ValueError('Output must be new')
     out.mkdir(parents=True)
     report=json.loads((expanded/'region-placeholders.json').read_text())
@@ -40,7 +41,7 @@ def delta(base,expanded,out):
     put(out/'roads-additions.json.gz',newroads[len(oldroads):])
     shutil.copytree(expanded/'footprint_tiles',out/'footprint_tiles')
     (out/'manifest.json').write_text(json.dumps({'schema':'roc-region-extension/1',
-      'base_map_commit':report['base_map_commit'],'base_world_id':old['world']['id'],
+      'base_map_commit':report['base_map_commit'],'base_map_git_sha':base_map_git_sha,'base_world_id':old['world']['id'],
       'base_ids':sorted(old_ids),'new_chunks':[c for c in new['world']['chunks'] if c['id'] not in old_ids],
       'coarse_region':new['detail']['coarse_region'],'region_hash':sha(base/'regions.json.gz'),
       'report':report,'added_chunk_records':added},indent=2))
@@ -51,4 +52,4 @@ def delta(base,expanded,out):
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     for v in ('base','expanded','out'):p.add_argument(v,type=Path)
-    a=p.parse_args();delta(a.base,a.expanded,a.out)
+    p.add_argument('--base-map-git-sha',required=True);a=p.parse_args();delta(a.base,a.expanded,a.out,a.base_map_git_sha)
