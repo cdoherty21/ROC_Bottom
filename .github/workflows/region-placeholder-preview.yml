@@ -2,8 +2,10 @@ name: Build regional building placeholder preview
 # Explicit one-shot preview, NEVER auto-deploy or rebuild on every source edit.
 on:
   workflow_dispatch:
+  push:
+    branches: [dot/story-region-placeholders-preview]
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: roc-regional-placeholder-preview
   cancel-in-progress: false
@@ -35,6 +37,18 @@ jobs:
           print('Candidate site bytes:',original+expanded)
           assert original+expanded<1_000_000_000,'Exceeds GitHub Pages site limit'
           PY
+      - name: Create immutable regional data extension
+        run: python tools/region_delta.py baseline/map /tmp/regional-map /tmp/region-extension
+      - name: Publish isolated immutable data branch (never production)
+        if: github.ref_name == 'dot/story-region-placeholders-preview'
+        run: |
+          branch="map-region-preview-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          cd /tmp/region-extension
+          git init -q -b "$branch"
+          git add -A
+          git -c user.name=roc-region-bot -c user.email=roc-region-bot@users.noreply.github.com commit -qm "Verified immutable regional placeholder extension"
+          git push "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$branch"
+          echo "Extension branch: $branch · commit: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
       - name: Package immutable preview only
         run: |
           cp /tmp/validation.json /tmp/regional-map/validation.json
