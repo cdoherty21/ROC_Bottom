@@ -198,8 +198,8 @@ class GPS {
     this.progress=idx;let left=tail;for(let i=idx+1;i<points.length-1;i++)left+=Math.hypot(points[i+1][0]-points[i][0],points[i+1][1]-points[i][1]);
     const arrival=Math.hypot(p.x-this.target[0],p.y-this.target[1])<15;
     let turn='';
-    for(let i=idx+1;i<points.length-1;i++){const a=points[i-1],b=points[i],c=points[i+1],angle=Math.atan2(c[1]-b[1],c[0]-b[0])-Math.atan2(b[1]-a[1],b[0]-a[0]);const bend=Math.atan2(Math.sin(angle),Math.cos(angle));if(Math.abs(bend)>.60){const meters=Math.round(Math.hypot(b[0]-p.x,b[1]-p.y));turn=' · '+(bend>0?'Left':'Right')+' in '+meters+' m';break;}}
-    const text=arrival?'Destination reached':this.name+' · '+(left>=1000?(left/1000).toFixed(1)+' km':Math.round(left)+' m')+' remaining · ~'+Math.max(1,Math.ceil(left/(p.driving?13.4:2.1)/60))+' min'+turn;
+    for(let i=idx+1;i<points.length-1;i++){const a=points[i-1],b=points[i],c=points[i+1],angle=Math.atan2(c[1]-b[1],c[0]-b[0])-Math.atan2(b[1]-a[1],b[0]-a[0]);const bend=Math.atan2(Math.sin(angle),Math.cos(angle));if(Math.abs(bend)>.60){const metres=Math.hypot(b[0]-p.x,b[1]-p.y);turn=' · '+(bend>0?'Left':'Right')+' in '+window.ROCUnits.distance(metres);break;}}
+    const text=arrival?'Destination reached':this.name+' · '+window.ROCUnits.distance(left)+' remaining · ~'+Math.max(1,Math.ceil(left/(p.driving?13.4:2.1)/60))+' min'+turn;
     this.status.textContent=text;this.hud.querySelector('div').textContent=text;this.hud.hidden=false;this.mini.hidden=!this.showMini;
     if(this.showMini){this.miniViewport.update(this.snapshot()?.id,[p.x-420,p.y-340,p.x+420,p.y+340],.25);this.drawMap(this.mini.getContext('2d'),210,170,[p.x,p.y],.25,this.miniViewport.key?this.miniViewport.roads:this.viewport.roads,false);}
     if(arrival){this.target=null;this.route=null;this.pin=null;this.draw();return;}

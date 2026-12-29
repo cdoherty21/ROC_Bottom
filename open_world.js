@@ -565,7 +565,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     const head = `<b>${esc(COURIER.label)}</b> <small>· ${jobStats.done} delivered · $${jobStats.earned} earned</small><br>`;
     if (job) { shopEl.innerHTML = head + `Carrying ${esc(job.offer.item)} to <b>${esc(job.offer.to.address)}</b> · ${jobClock(job.remaining)} left · worth $${job.value}<br><div><kbd>4</kbd> Hand it back (no pay)</div><small>E or Esc leaves</small>`; return; }
     if (!board.length) board = jobOffers(DATA.dropoffs || [], COURIER, {seed: boardSeed});
-    shopEl.innerHTML = head + board.map((o, i) => `<div><kbd>${i + 1}</kbd> ${o.tier === 'rush' ? 'RUSH · ' : o.tier === 'fragile' ? 'FRAGILE · ' : ''}${esc(o.item)} → ${esc(o.to.address)} <small>(${(o.metres / 1000).toFixed(1)} km, ${jobClock(o.limit)})</small><span class="p">$${o.pay}</span></div>`).join('') +
+    shopEl.innerHTML = head + board.map((o, i) => `<div><kbd>${i + 1}</kbd> ${o.tier === 'rush' ? 'RUSH · ' : o.tier === 'fragile' ? 'FRAGILE · ' : ''}${esc(o.item)} → ${esc(o.to.address)} <small>(${window.ROCUnits.distance(o.metres)}, ${jobClock(o.limit)})</small><span class="p">$${o.pay}</span></div>`).join('') +
       `<small>Rush pays more but needs wheels; fragile loses 25% per crash. E or Esc leaves</small>`;
   }
   function takeJob(i) {
@@ -1319,7 +1319,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       const campaignHud=storyLayer.hud();if(campaignHud)bits.push(campaignHud);
       if (obj) bits.push(`<b>${esc(obj.id === 'plate' ? DATA.missions.plate.title : DATA.missions.whitehot.title)}</b> · ${esc(obj.text)}`);
       if (ringo.mode !== 'follow' || ringo.task?.failed) bits.push(`Ringo: ${esc(ringo.status)}`);
-      if (driving) bits.push(`${(Math.abs(car.speed) * 2.237).toFixed(0)} mph · <kbd>E</kbd> exit`);
+      if (driving) bits.push(`${window.ROCUnits.speed(car.speed)} · <kbd>E</kbd> exit`);
       else if (nearCar) bits.push('<kbd>E</kbd> drive');
       else if (!storyLayer.enabled && wh === 'available' && Math.hypot(me.x - S.stand.x, me.y - S.stand.y) < 6) bits.push('<kbd>E</kbd> talk to the white-hot stand');
       else if (!shopOpen) { const sh = shopAt(SHOPS, me.x, me.y, 3.5); if (sh) bits.push(`<kbd>E</kbd> ${esc(sh.label)}${sh.lit ? '' : ' (closed)'}`); }

@@ -1,5 +1,6 @@
 'use strict';
 // Shared offline cartography: gameplay, the HUD and ROC Studio use the same road hierarchy.
+const MAP_UNITS=typeof module!=='undefined'&&module.exports?require('./units.js'):window.ROCUnits;
 const MAP_COLOR = Object.freeze({outside:'#111a20', land:'#233238', city:'#2b3d42',
   water:'#173a51', shore:'#40758b', roof:'#43575c', roofEdge:'#92a6a5',
   minor:'#657675', local:'#8a9b96', arterial:'#a0aea4', main:'#bcc8b9', highway:'#e5cb86', route:'#bd9aff', focus:'#c9ee87', townEdge:'#8d9b94', village:'#62606b', villageEdge:'#f0dfb9', boundary:'#d6b885'});
@@ -72,9 +73,9 @@ class RegionMap {
     const x=w-29,y=top+15;ctx.fillStyle='#101a21';ctx.beginPath();ctx.arc(x,y,17,0,2*Math.PI);ctx.fill();
     ctx.fillStyle='#f1f4ef';ctx.beginPath();ctx.moveTo(x,y-9);ctx.lineTo(x-4,y+3);ctx.lineTo(x,y);ctx.lineTo(x+4,y+3);ctx.closePath();ctx.fill();
     ctx.textAlign='center';ctx.font='700 9px system-ui';ctx.fillText('N',x,y+12);
-    const maxMeters=89/scale,pow=10**Math.floor(Math.log10(maxMeters)),meters=(maxMeters/pow>=5?5:maxMeters/pow>=2?2:1)*pow,s=meters*scale,b=h-22,end=w-13,left=end-s;
+    const bar=MAP_UNITS.mapScale(89/scale),s=bar.metres*scale,b=h-22,end=w-13,left=end-s;
     ctx.fillStyle='#101a21';ctx.fillRect(left-9,b-14,s+16,27);
-    ctx.textAlign='left';ctx.font='600 10px system-ui';ctx.fillStyle='#eef4ee';ctx.fillText(meters>=1000?meters/1000+' km':meters+' m',left,b-3);
+    ctx.textAlign='left';ctx.font='600 10px system-ui';ctx.fillStyle='#eef4ee';ctx.fillText(bar.label,left,b-3);
     ctx.strokeStyle='#eef4ee';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(left,b+2);ctx.lineTo(left,b+6);ctx.lineTo(end,b+6);ctx.lineTo(end,b+2);ctx.stroke();ctx.restore();
   }
   draw(ctx,w,h,project,scale,opts={}) {
