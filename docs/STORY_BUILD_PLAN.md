@@ -6,17 +6,19 @@ The owner's script is [STORY_BIBLE.md](STORY_BIBLE.md). It is synced from a Goog
 
 | Order | Place in the story | Missions | Where | State |
 | --- | --- | --- | --- | --- |
-| 1 | RSF Restaurant Supply warehouse | 2, 7, 11, 18, 21 | 707 North Street | Built (`rsf`). The campaign's North Street missions start there |
-| 2 | Connor's house | 1, 16, 25 | Crescent Road, Fairport | Built (`crescent`), on the phone's map as Connor's house. The missions still start on Franklin Street downtown: the real drive is about 12 km each way |
+| 1 | RSF Restaurant Supply warehouse | 1, 2, 7, 11, 18, 21 | 707 North Street | Built (`rsf`). The campaign's North Street missions start there |
+| 2 | Connor's house | 1, 2, 16, 25 | Crescent Road, Fairport | Built (`crescent`), on the phone's map as Connor's house. The missions still start on Franklin Street downtown: the real drive is about 12 km each way |
 | 3 | The Genesee Crown, a made-up casino | 15, 22, 23 | Parcel 5, East Main Street | Next. Design it, no real building to copy: hotel-casino front, loading dock, ramp to two parking levels |
 | 4 | Inner Loop, the sunken expressway | 24 | City | Road exists; check that the box truck can drive the whole run |
 | 5 | Dinner in Penfield | 6 | Penfield | Map does not reach it yet. Real restaurant in the script: use a made-up name unless the owner has permission |
 | 6 | The front-yard car dealer | 4, 17 | Webster, off Plank Road | Map does not reach it yet. Private home: a similar house, not the real one |
 | 7 | The bookmaker's ranch house | 3, 19 | East Ridge Road, Irondequoit | Map does not reach it yet. Made-up house |
-| 8 | Pittsford estate, Mendon cul-de-sac | 1, 5 | Pittsford | Partly on the Fairport map. Made-up houses |
-| 9 | Diner on Route 104 | 2 | Greece | Map does not reach it yet |
-| 10 | Scrap yard, Waste Ninjas yard, freight terminal | 1, 9, 13 | City west side | Made-up yards on real industrial land |
+| 8 | Pittsford estate, Mendon cul-de-sac | 2, 5 | Pittsford | Partly on the Fairport map. Made-up houses |
+| 9 | Delivery stop on Route 104 | 1 | Greece | Map does not reach it yet |
+| 10 | Scrap yard, Waste Ninjas yard, freight terminal | 2, 9, 13 | City west side | Made-up yards on real industrial land |
 | 11 | Dawn on the lake | 25 | Lake Ontario shore | Map does not reach it yet |
+
+**Script update of December 29, 2026:** mission 1 is now the morning drive from the house to the warehouse, then the first delivery; the evening job with the trailer became mission 2. Both ends of that drive exist now (about 14 km). The playable campaign still has the older order.
 
 Between story places the downtown list in `NEXT_SESSION.md` continues.
 
