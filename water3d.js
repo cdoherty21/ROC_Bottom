@@ -246,7 +246,7 @@ export function buildBridges(hydro, chunkBox, deckMaterials) {
     const look = b.look || {}, w = b.width, half = w / 2, path = b.kind === 'path', skyway=b.kind==='skyway';
     const steel = mat(look.steel || (b.kind === 'rail' ? '#5b5047' : '#8d8a83'), .55, look.steel ? .45 : 0);
     const railMat = mat(look.rail || (path ? '#2d3033' : '#a19d95'), .5, look.rail ? .5 : 0);
-    const deckTop = double(skyway ? mat('#8f8d83',.76) : path ? deckMaterials.walk : b.kind === 'rail' ? mat('#4d4842', .95) : deckMaterials.road);
+    const deckTop = double(look.top ? mat(look.top, .8) : skyway ? mat('#8f8d83',.76) : path ? deckMaterials.walk : b.kind === 'rail' ? mat('#4d4842', .95) : deckMaterials.road);
     const slab = mat(look.deck || '#9d988e', .85);
     // One profile per bridge: the one collision uses (registerBridges), so every chunk draws the same deck.
     const pts = densify(spans.get(b.id)?.pts || b.points, 3), top = [], sides = [], lines = [], windows=[], metal=[], roof=[];
@@ -286,7 +286,8 @@ export function buildBridges(hydro, chunkBox, deckMaterials) {
         sides.push([c(ax, ay, az, sgn), c(bx, by, bz, sgn), c(bx, by, bz, sgn, -thick), c(ax, ay, az, sgn, -thick)]);
         const r = half - .08;
         const pa = [ax + nx * r * sgn, az, -(ay + ny * r * sgn)], pb = [bx + nx * r * sgn, bz, -(by + ny * r * sgn)];
-        if (path || look.rail) {
+        if (look.bare) { /* a hand-made model brings its own railings (tools/photoreal/sites); walkers are still kept on the deck */ }
+        else if (path || look.rail) {
           posts.add(pa, [pa[0], pa[1] + 1.12, pa[2]], .07);
           rails.add([pa[0], pa[1] + 1.1, pa[2]], [pb[0], pb[1] + 1.1, pb[2]], .07);
           rails.add([pa[0], pa[1] + .55, pa[2]], [pb[0], pb[1] + .55, pb[2]], .04);

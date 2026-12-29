@@ -65,6 +65,7 @@ def main():
     log('world root', store.ROOT)
     meta = world_acquire.run(progress=progress)
     log('world', meta['id'], meta.get('feature_count'), 'features')
+    import canal_calm
     import world_fill
     filled, changed = world_fill.apply(detail.area_chunks(args.area), log)      # houses OpenStreetMap lacks; heights are measured below
     log('buildings added to the map', filled, 'in', len(changed), 'squares')
@@ -119,10 +120,12 @@ def main():
             raise SystemExit(f'chunk {cid} is missing from the new world')
         d = get('/api/detail/chunk?id=' + quote(cid))
         if d:                                                        # an added outline counts only if the LiDAR saw at least 2 m of building on it
-            tall = {k for k, v in (d.get('heights') or {}).items() if v[0] >= 2}
+            tall = {k for k, v in (d.get('heights') or {}).items() if (v[0] or 0) >= 2}
             keep = [f for f in data['features'] if not f['id'].startswith('msft-') or f['id'] in tall]
             gone += len(data['features']) - len(keep)
             data['features'] = keep
+            canal_calm.calm(d.get('hydro'), data['features'])
+            canal_calm.dress(d.get('hydro'))
             standing.update(f['id'] for f in keep if f['id'].startswith('msft-'))
         size += put('chunks/' + name, data)
         if d:

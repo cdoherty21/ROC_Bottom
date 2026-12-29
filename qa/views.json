@@ -2718,24 +2718,96 @@
     720
    ],
    "quality": "low"
+  },
+  "fairport-main-north": {
+   "note": "North Main Street, Fairport, west side",
+   "x": 12362,
+   "y": -6035,
+   "h": 1.7,
+   "yaw": 6,
+   "pitch": 4,
+   "fov": 70,
+   "hour": 14,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "fairport-bridge": {
+   "note": "Lift bridge from the south",
+   "x": 12366,
+   "y": -6165,
+   "h": 1.7,
+   "yaw": 3,
+   "pitch": 4,
+   "fov": 66,
+   "hour": 14,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "fairport-boxfactory": {
+   "note": "The Box Factory",
+   "x": 12362,
+   "y": -6010,
+   "h": 1.7,
+   "yaw": -130,
+   "pitch": 5,
+   "fov": 74,
+   "hour": 14,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "fairport-top": {
+   "note": "Village centre from above",
+   "x": 12365,
+   "y": -6200,
+   "h": 60,
+   "yaw": 5,
+   "pitch": -24,
+   "fov": 66,
+   "hour": 14,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
   }
  },
-  "parcel-five-turf": {
-    "note": "Parcel 5 grass near its southwestern lawn, close view of blade and grain detail",
-    "x": -720,
-    "y": 443,
-    "h": 1.65,
-    "yaw": -15,
-    "pitch": -12,
-    "fov": 66,
-    "hour": 15.5,
-    "time": "day",
-    "weather": "sun",
-    "season": "summer",
-    "resolution": [
-      1280,
-      720
-    ],
-    "quality": "low"
-  }
+ "parcel-five-turf": {
+  "note": "Parcel 5 grass near its southwestern lawn, close view of blade and grain detail",
+  "x": -720,
+  "y": 443,
+  "h": 1.65,
+  "yaw": -15,
+  "pitch": -12,
+  "fov": 66,
+  "hour": 15.5,
+  "time": "day",
+  "weather": "sun",
+  "season": "summer",
+  "resolution": [
+   1280,
+   720
+  ],
+  "quality": "low"
+ }
 }
