@@ -102,7 +102,7 @@ const HIDDEN = new THREE.Matrix4().makeScale(0, 0, 0);
 // leafMat should have vertexColors on (CROWN in play3d.js); instance colours vary the foliage per tree.
 export function plantTrees(trees, group, {groundAt, woodMat, leafMat, seed = 1, shadows = true}) {
   const arch = treeArchetypes(), buckets = arch.map(() => []), rec = {group, trees: []};
-  trees.forEach(t => {const [x,y,h,r]=t; const look=treeLook(x,y,h,r||h*.3,TREE_INVENTORY[treeKey(x,y)]);buckets[look.k].push({t,look});});
+  trees.forEach(t => {const [x,y,h,r]=t; const look=treeLook(x,y,h,r||h*.3,t[5]||TREE_INVENTORY[treeKey(x,y)]);buckets[look.k].push({t,look});});
   const q = new THREE.Quaternion(), s = V3(), p = V3(), c = new THREE.Color();
   buckets.forEach((list, k) => {
     if (!list.length) return;

@@ -25,3 +25,10 @@ assert(observedAt(first.x,first.y,1,first.k).some(p=>p.id===first.id));
 const both=mergedPoints([{...first,id:'osm-example',src:'osm'}],bb);
 assert(both.some(p=>p.id===first.id)&&!both.some(p=>p.id==='osm-example'));
 assert(mergedPoints([],bb).every(p=>p.x>=bb[0]&&p.y>=bb[1]&&p.x<bb[2]&&p.y<bb[3]));
+
+const municipal={...first,x:first.x+.1,id:'dataroc-review-fixture',src:'dataroc'};
+const priority=mergedPoints([municipal,{...first,id:'osm-example',src:'osm'}],bb);
+assert(priority.some(p=>p.id===municipal.id&&p.x===municipal.x));
+assert(!priority.some(p=>p.id===first.id||p.id==='osm-example'));
+const seam=mergedPoints([municipal], [first.x-1,first.y-1,first.x+.05,first.y+1]);
+assert(!seam.some(p=>p.id===first.id||p.id===municipal.id),'municipal halo deduplicates across boundary');

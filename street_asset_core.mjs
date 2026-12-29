@@ -77,6 +77,12 @@ export function observedAt(x,y,r=8,kind=null){
 export function mergedPoints(existing,bounds){
  const [x0,y0,x1,y1]=bounds,inside=p=>p.x>=x0&&p.x<x1&&p.y>=y0&&p.y<y1;
  const near=observedAt((x0+x1)/2,(y0+y1)/2,Math.hypot(x1-x0,y1-y0)/2+3);
- const seen=near.filter(inside);
- return [...seen,...existing.filter(p=>inside(p)&&!near.some(q=>q.k===p.k&&Math.hypot(p.x-q.x,p.y-q.y)<(p.k==='manhole'?.8:2)))];
+ // Official municipal exterior records, when supplied by a verified importer,
+ // take priority over nearby triangulated sighting/OSM duplicates. Include
+ // sources just outside the cell for seam deduplication; never reposition them.
+ const official=existing.filter(p=>p.src==='dataroc'),nearOfficial=(p,q)=>q.k===p.k&&Math.hypot(p.x-q.x,p.y-q.y)<(['lamp','power_pole'].includes(p.k)?1.25:.85);
+ const matches=(p,q)=>q.k===p.k&&Math.hypot(p.x-q.x,p.y-q.y)<(['manhole','drain'].includes(p.k)?.8:2);
+ const observed=near.filter(p=>!official.some(q=>nearOfficial(p,q)));
+ const seen=observed.filter(inside);
+ return [...official.filter(inside),...seen,...existing.filter(p=>p.src!=='dataroc'&&inside(p)&&!official.some(q=>nearOfficial(p,q))&&!observed.some(q=>matches(p,q)))];
 }

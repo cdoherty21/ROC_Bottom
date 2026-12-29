@@ -18,5 +18,35 @@ Search the portal for parks, public streetscape features and other relevant civi
 
 - Confirm [DataROC terms of use](https://data.cityofrochester.gov/pages/terms-of-use) and each layer's exact license, update date, source, attribution and redistribution terms before downloading or distributing derived assets. Public access is not a blanket CC0 license; several layers list a custom license. Store raw downloads locally until rights are verified; do not publish personal/operational fields, credentials, or unnecessary private data.
 - Use bounded geographic queries, the existing WGS84 / UTM 18N (EPSG:32618) local metre transform, stable source identifiers, deduplication by kind and position, and source date/accuracy metadata. Preserve current verified assets and geometry; compare municipal measurements against LiDAR, OSM and authorized street imagery before changing a placement.
-- Use authoritative municipal exterior locations when verified and compatible. Use imagery for visual style, surface wear, and orientation, and label inferred geometry as an estimate. No new data is imported or placed by this documentation change.
+- Use authoritative municipal exterior locations when verified and compatible. Use imagery for visual style, surface wear, and orientation, and label inferred geometry as an estimate. Only accepted factual exterior coordinates, public names and visual attributes are imported. See the reproducible overhaul below.
 - Keep the same world coordinates and asset IDs for the browser and future Unreal build; no live per-player requests to DataROC. Rebuild only affected reviewed chunks, test collisions, and inspect matching views before publishing.
+
+
+## December 29, 2026: citywide evidence pass
+
+The official ArcGIS item metadata and the municipal [Terms of Use](https://data.cityofrochester.gov/pages/terms-of-use) were retrieved. The City's live building footprints, forestry, parks and street-lighting feature services were unavailable (HTTP 503); the hydrant item was unavailable and the portal export refused access. No live fixture locations were fabricated or substituted from unrelated jurisdictions. A catalog layer being public is not proof its endpoint is currently usable.
+
+**Tree reconstruction:** the publicly downloadable [Arborary Rochester tree inventory](https://arborary.world/cities/usroc.html) identifies the City of Rochester Forestry Division as its source; [Arborary licensing](https://arborary.world/licensing.html) instructs consumers to preserve source terms and exclude merged OSM/noncommercial prediction records where applicable. The city-source published-data timestamp is December 24, 2026. We retained 63,787 records with known species/coordinates after filtering nonmunicipal, OSM-merged, reported missing, and incomplete entries. On map-data commit `62fcfb0`, after the existing grade repair, 33,334 of those records sit outside currently streamed tiles.
+
+The accepted edits, packaged in `cloud/dataroc/tree_overlay.json.gz`, are **14,714 LiDAR-centre relocations to uniquely matched reported municipal trunk locations**, **30 existing locations enriched without relocation**, and **6,087 previously absent trees added** at reported coordinates; 499 chunks updated. Existing LiDAR heights and crown radii are preserved for matched trees. The newly placed trees use approximate heights and crowns based on the reported trunk diameter and species-form category; this source has no measured height or crown dimensions. No physical tree shape is a scan. Reject ambiguous matches or positions in mapped road/parking/water/building footprints, overlapping existing furniture or too close to other trees. Source IDs, species, match distances and recorded trunk diameters stay attached to each accepted row. Existing mapped OSM tree positions are not moved. Some reported coordinates may still be out of date. The renderer independently filters water, bridge-deck and detailed model conflicts.
+
+**Street names and grade review:** [NYS Streets](https://www.arcgis.com/home/item.html?id=fd837f0dffa24d328358c20680be08d3), catalogued by DataROC and maintained by NYS ITS Geospatial Services, returned all 5,711 active road centreline records in the streamed area's bounding envelope. Only public centreline geometry, IDs, road names, relative grade labels and source accuracy fields were requested. Against existing named/unnamed road segments, 2,225 had strong distance/direction and name-consistency matches; 2,122 already agreed. Twelve missing names (10 chunks, twelve matching GPS segments) are now filled from the state source in `cloud/dataroc/road_overlay.json.gz`. Ninety-one disagreements and 34 relative-grade review candidates remain explicitly recorded for manual comparison; no existing road name, topology, collision, speed, lane, direction or vertical geometry is overwritten.
+
+**Street fixtures:** the current browser map already has 4,208 accepted Mapillary observations and the separate Monroe County signal inventory. The street-asset merge now recognizes authoritative, reviewed municipal points ahead of nearly coincident Mapillary/OSM duplicates, and respects mapped OSM light positions where available rather than relying solely on Mapillary. No newly confirmed city hydrant or lamp records are included in this pass (direct endpoints remain unavailable). The City's 2022 permitted gardens and publicly hosted ARPA parks project points are historical/project information, not verified current fixture surveys; do not turn them into invented scenery. Recheck these and other appropriate DataROC datasets when the official services recover.
+
+### Reproduce
+
+```sh
+node tools/cloud.mjs map
+python -m pip install pyarrow pyproj shapely numpy
+python tools/road_grade_repair.py .cloud/map
+python tools/dataroc/fetch_sources.py .cloud/map .cloud/dataroc-raw
+python tools/dataroc/reconcile_trees.py .cloud/map .cloud/dataroc-raw/trees.parquet cloud/dataroc/tree_overlay.json.gz
+python tools/dataroc/reconcile_roads.py .cloud/map .cloud/dataroc-raw/nys_streets.json cloud/dataroc/road_overlay.json.gz
+node tools/cloud.mjs build
+node --test tests/test_dataroc.mjs
+```
+
+The source downloads remain local (do not commit .cloud). The derived, narrowly scoped factual overlays are versioned; each carries a source SHA-256 and map/chunk fingerprints. The publisher applies them only to its **copy** of the matching map, after the normal grade repair, with tree-list and street-geometry validation before any edit. A stale or mismatching tile is left unchanged. Re-run generation for any new map-data commit before treating the municipal overlay as current; the publisher deliberately will not silently apply obsolete geometry. Summary counts are packaged in `map/dataroc.json`. No API or paid service is called while playing. The overlay format is engine-independent and can be read in future Unreal export, but no native build has been changed.
+
+City-required application notice is in the game's World Sources credits. It is a public-use reference, not a city survey, warranty, or official endorsement. Preserve the City and Arborary attribution and NYS ITS Geospatial Services source credit.
