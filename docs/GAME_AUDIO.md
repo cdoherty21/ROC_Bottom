@@ -55,3 +55,30 @@ loop limits, vehicle cleanup and deliberate silence for unsupported cues.
 `node tests/test_cloud.mjs` checks each packed asset and the existing
 release-version checks. Browser decoding and audio capture are a separate
 quality gate; numerical validation is not a claim of subjective perfection.
+
+## Second recorded pass (Dec 29)
+
+Adds dedicated CC0 recordings of walking on asphalt, a metal grate, wet shoes,
+mud, faster concrete steps, actual turn-signal clicks, bird calls, drips,
+river flow, waterfall roar, heavy landings and tire slip. BigSoundBank and
+public CC0 Freesound listening previews are documented per clip. The game
+now selects footsteps by the existing mapped surface and gait, including wet
+variants, without replaying a full walking sequence per footfall.
+
+Vehicles use a sound profile selected by the existing body specification
+(electric, performance, heavy, small, ordinary). These are representative
+recordings, not sound recordings of each model. The mixer blends recorded
+idle and load loops with normalized RPM and throttle, uses a separately
+filtered road recording, smoothly fades the tire-squeal layer according to
+actual slip and speed, and plays a short recorded acceleration transient only
+on a new strong throttle input. Electric profiles omit combustion. No change
+to vehicle physics, camera, model, controls, or engine tuning. The old
+water-noise generator has been removed: mapped water/fall proximity controls
+real recorded water ambience, without altering the water surface or gameplay.
+
+Audio remains gesture-unlocked, local and batched. The additional sounds are
+less than 1 MB compressed; the total bank is approximately 1.6 MB. Up to four
+vehicle loops and six scene/water loops, with the existing 12/20 one-shot cap.
+No new rendering work. Birds are intermittent, suppressed by darkness/rain,
+and quieter around traffic; drips are restricted to the fictional sewer.
+Uncovered effects stay quiet until suitable recordings are sourced.
