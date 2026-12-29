@@ -268,7 +268,7 @@ export function photorealPaving(id) { return [...entries].flatMap(e => (e.meta.p
 // Does (x, y) lie in a finished building, or closer to its wall than the margin? The LiDAR counts some roofs the map does not know as trees.
 export function photorealCovers(x, y, margin = .8) {
   for (const e of entries) {
-    if (Math.hypot(e.x-x, e.y-y) > e.r+margin) continue;
+    e.reach ??= Math.max(e.r, ...(e.meta.clear || []).flat().map(([u, v]) => Math.hypot(u-e.x, v-e.y))); if (Math.hypot(e.x-x, e.y-y) > e.reach+margin) continue;
     for (const ring of [...e.meta.solids.map(s => s.ring), ...(e.meta.clear || [])]) { let inside = false; for (let i = 1; i < ring.length; i++) { const [ax, ay] = ring[i-1], [bx, by] = ring[i], dx = bx-ax, dy = by-ay, t = Math.max(0, Math.min(1, ((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy || 1))); if (Math.hypot(ax+t*dx-x, ay+t*dy-y) < margin) return true; if (ay > y !== by > y && x < ax+(y-ay)*dx/dy) inside = !inside; } if (inside) return true; }
   }
   return false;
