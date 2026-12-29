@@ -6,8 +6,8 @@ on:
     paths: ['tools/cloud_map.py', '.github/workflows/map.yml', 'world_detail.py', 'world_streets.py', 'world_massing.py', 'world_shared.py', 'world_trees.py', 'world_water.py', 'shared_world/liberty_pole.json']
   workflow_dispatch:
     inputs:
-      area: {description: 'downtown or city', default: city}
-concurrency: {group: map, cancel-in-progress: true}
+      area: {description: 'downtown, city or fairport', default: city}
+concurrency: {group: 'map-${{ github.ref }}', cancel-in-progress: true}
 permissions: {contents: write}
 jobs:
   map:
@@ -29,8 +29,10 @@ jobs:
         run: |
           cd /tmp/map && git init -q -b map-data && git add -A
           git -c user.name=roc-bot -c user.email=roc-bot@users.noreply.github.com commit -qm "Map built from ${GITHUB_SHA::7}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" map-data
+          # A run from any branch but main is a rehearsal: it goes to map-preview and nothing is published.
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" map-data:${{ github.ref == 'refs/heads/main' && 'map-data' || 'map-preview' }}
   publish:
+    if: github.ref == 'refs/heads/main'
     needs: map
     uses: ./.github/workflows/web.yml
     permissions: {contents: write}

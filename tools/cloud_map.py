@@ -4,7 +4,7 @@ Same pipeline as Studio: OpenStreetMap extract -> world snapshot -> USGS LiDAR h
 building tiers -> shared world build -> CC0 materials, characters and props. Then it asks the real Studio server for
 every answer the game needs and saves each one as a file, which cloud/static_api.js serves back in the browser.
 
-    python tools/cloud_map.py OUT [--area downtown|city]
+    python tools/cloud_map.py OUT [--area downtown|city|fairport]
 
 Left out on purpose: NYS aerial photos (redistribution rights not reviewed), everything measured from them
 (pavement tone), the County street relief, Mapillary photos and anything from the owner's own photos or videos.
@@ -50,7 +50,7 @@ class Progress:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('out', type=Path)
-    ap.add_argument('--area', default='city', choices=['downtown', 'city'])
+    ap.add_argument('--area', default='city', choices=['downtown', 'city', 'fairport'])
     args = ap.parse_args()
     out, progress = args.out.resolve(), Progress()
     import world_store as store
