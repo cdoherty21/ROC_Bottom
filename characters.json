@@ -1,0 +1,2884 @@
+{
+  "schemaVersion": 1,
+  "sourceRevision": "692a52c94c7df56fb8398c1f21b133173e1c6f5c",
+  "project": "ROC Bottom",
+  "characters": [
+    {
+      "id": "connor",
+      "name": "Connor",
+      "aliases": [],
+      "kind": "human",
+      "tier": "hero",
+      "role": "Playable protagonist; commercial equipment and junk-removal worker",
+      "sourceRefs": [
+        "docs/STORY_BIBLE.md#primary-crew",
+        "story_campaign.mjs#CAMPAIGN",
+        "connor.js#CONNOR"
+      ],
+      "evidence": "Pragmatic, weary; oversized hoodie, sweatpants, work boots are narrative evidence. Current prototype uses green hoodie, jeans, sneakers. No real appearance inferred.",
+      "design": {
+        "age": "Mid-20s (story); exact age unknown.",
+        "build": "Medium build; slightly tired carriage; fictional face",
+        "wardrobe": "Oversized faded teal fleece hoodie, charcoal sweatpants, scuffed leather work boots; prototype jeans/sneakers retained until approved. Separate fabric and rubber roughness.",
+        "skin": "Warm peach prototype tint; subtle pore roughness, no identifying marks",
+        "hair": "Short dark brown, textured side part matching prototype palette",
+        "eyes": "Muted hazel design choice",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Keep work and family stable; increasing consequences force reassessment",
+        "relationships": "Nico equal partner; Lena partner; Rae sister counterpart; Wes roommate; Ringo companion"
+      },
+      "motion": {
+        "walkMps": 1.43,
+        "jogMps": 3.1,
+        "sprintMps": 5.3,
+        "leanDegrees": 6,
+        "blinkSeconds": {
+          "min": 2.4,
+          "max": 5.8
+        },
+        "lookAtRadiusM": 7.5
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            22000,
+            11000,
+            3600
+          ],
+          "textureMaxPx": 1024,
+          "materialSlotsMax": 3,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 2048
+        }
+      },
+      "animation": {
+        "posture": "Relaxed shoulders, uneven work-day weight shifts; deliberate foot placement",
+        "facial": "Slow exhale, brow pinch, restrained smile, natural blinks",
+        "environment": "Clock in, reach handle, kneel near equipment, lift empty lightweight game proxy, sit for dinner",
+        "vehicle": "Reach door, lower into seat, wheel contact, exit and straighten; distinct sedan/work-truck poses",
+        "item": "Phone glances, receipt exchange; abstract fictional held prop only"
+      },
+      "voice": {
+        "cadence": "Measured, conversational, dry pauses; accent unspecified",
+        "emotion": "Dry humor, fatigue, restrained anger, relief",
+        "sample": "That was supposed to be a quick job.",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "nico",
+      "name": "Nico “Ledger”",
+      "aliases": [
+        "Nico",
+        "Ledger",
+        "Anthony",
+        "DiLeo"
+      ],
+      "kind": "human",
+      "tier": "named",
+      "role": "Equal partner; logistics and administration",
+      "sourceRefs": [
+        "docs/STORY_BIBLE.md#primary-crew",
+        "story_campaign.mjs#CAST",
+        "story_campaign.mjs#CAMPAIGN"
+      ],
+      "evidence": "Public campaign Nico; narrative counterpart clean-cut, short, sharp-tongued and high-strung; specified shorter stature and finance day job.",
+      "design": {
+        "age": "Mid-20s (story); exact age unknown.",
+        "build": "Compact, neat presentation; proportions deliberately fictional",
+        "wardrobe": "Clean slate button-up/office chinos, tidy work jacket and gloves after hours; leather belt and fabric seams",
+        "skin": "Neutral tan; original generic complexion",
+        "hair": "Neat cropped dark hair",
+        "eyes": "Brown",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Protect business viability and partnership; pressure conflicts with caution",
+        "relationships": "Connor equal partner; Rae partner; Lena family circle"
+      },
+      "motion": {
+        "walkMps": 1.57,
+        "jogMps": 3.25,
+        "sprintMps": 5.05,
+        "leanDegrees": 5,
+        "blinkSeconds": {
+          "min": 1.9,
+          "max": 4.8
+        },
+        "lookAtRadiusM": 7.0
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            18000,
+            9000,
+            3000
+          ],
+          "textureMaxPx": 1024,
+          "materialSlotsMax": 3,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 2048
+        }
+      },
+      "animation": {
+        "posture": "Brisk short stride, upright spine, quick turn to speaker",
+        "facial": "Fast glances at phone, small jaw set, brief eyebrow lift",
+        "environment": "Review paperwork, count receipts, shared cargo handoff, sit at table",
+        "vehicle": "Passenger seat, buckle, driver entry as assigned",
+        "item": "Clipboard, smartphone, invoice and keys"
+      },
+      "voice": {
+        "cadence": "Clipped and precise; quicker under stress; accent unspecified",
+        "emotion": "Wry impatience, worry, loyalty, remorse",
+        "sample": "Can we please finish one job without a surprise?",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "lena",
+      "name": "Lena",
+      "aliases": [
+        "Lauren"
+      ],
+      "kind": "human",
+      "tier": "named",
+      "role": "Domestic anchor; Connor’s partner",
+      "sourceRefs": [
+        "docs/STORY_BIBLE.md#primary-crew",
+        "story_campaign.mjs#CAST",
+        "story_campaign.mjs#CAMPAIGN"
+      ],
+      "evidence": "Public Lena; grounded, sharp-witted narrative counterpart, childcare work and dinner scenes.",
+      "design": {
+        "age": "Mid-20s (story); exact age unknown.",
+        "build": "Average-height adult, relaxed balanced build",
+        "wardrobe": "Oat knit sweater, dark straight trousers, casual shoes; rain shell; simple practical bag; knit normals",
+        "skin": "Medium neutral brown chosen for original art",
+        "hair": "Shoulder-length dark textured hair, tied variant",
+        "eyes": "Dark brown",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Prioritize safety and ordinary relationship time",
+        "relationships": "Connor partner; Rae confidante; Wes roommate"
+      },
+      "motion": {
+        "walkMps": 1.36,
+        "jogMps": 2.85,
+        "sprintMps": 4.8,
+        "leanDegrees": 4,
+        "blinkSeconds": {
+          "min": 2.5,
+          "max": 6.2
+        },
+        "lookAtRadiusM": 7
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            18000,
+            9000,
+            3000
+          ],
+          "textureMaxPx": 1024,
+          "materialSlotsMax": 3,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 2048
+        }
+      },
+      "animation": {
+        "posture": "Open stance, steady stride, pauses before responding",
+        "facial": "Warm eye contact, skeptical brow tilt, soft smile, stressed lip press",
+        "environment": "Dinner chair sit/stand, doorway greeting, bag pickup, phone dialogue",
+        "vehicle": "Passenger entry, seat belt, natural head turn to Connor",
+        "item": "Phone, mug, everyday bag"
+      },
+      "voice": {
+        "cadence": "Clear, warm, dry timing; accent unspecified",
+        "emotion": "Affection, skepticism, firm concern, relief",
+        "sample": "I would like one evening without another crisis.",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "rae",
+      "name": "Rae",
+      "aliases": [
+        "Lex"
+      ],
+      "kind": "human",
+      "tier": "named",
+      "role": "Independent domestic reality check",
+      "sourceRefs": [
+        "docs/STORY_BIBLE.md#primary-crew",
+        "story_campaign.mjs#CAST",
+        "story_campaign.mjs#CAMPAIGN"
+      ],
+      "evidence": "Narrative counterpart independent, Connor’s sister, Nico’s partner; campaign uses Rae.",
+      "design": {
+        "age": "Mid-20s (story); exact age unknown.",
+        "build": "Average stature, strong grounded silhouette",
+        "wardrobe": "Deep plum overshirt, cream tee, dark jeans; season-appropriate boots, cotton twill",
+        "skin": "Light olive chosen",
+        "hair": "Dark wavy bob",
+        "eyes": "Gray-green",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Keep loved ones honest and maintain independence",
+        "relationships": "Nico partner; Lena close friend; Connor sibling in narrative"
+      },
+      "motion": {
+        "walkMps": 1.35,
+        "jogMps": 2.9,
+        "sprintMps": 4.85,
+        "leanDegrees": 4.5,
+        "blinkSeconds": {
+          "min": 2.6,
+          "max": 6.0
+        },
+        "lookAtRadiusM": 7
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            18000,
+            9000,
+            3000
+          ],
+          "textureMaxPx": 1024,
+          "materialSlotsMax": 3,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 2048
+        }
+      },
+      "animation": {
+        "posture": "Balanced stance, weight mostly over heels, direct orientation to speaker",
+        "facial": "Raised eyebrow, brief half-smile, narrowed eyes, long exhale",
+        "environment": "Table sit/stand, quiet listening, domestic doorway talk",
+        "vehicle": "Passenger entry and exit",
+        "item": "Coffee cup, phone, bag"
+      },
+      "voice": {
+        "cadence": "Unhurried and direct; accent unspecified",
+        "emotion": "Wry disbelief, firmness, concern",
+        "sample": "I heard that. Start again, without the excuses.",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "wes",
+      "name": "Wes",
+      "aliases": [
+        "Wilkie"
+      ],
+      "kind": "human",
+      "tier": "named",
+      "role": "Roommate; fictional casino floor manager",
+      "sourceRefs": [
+        "docs/STORY_BIBLE.md#primary-crew",
+        "story_campaign.mjs#CAST",
+        "story_campaign.mjs#CAMPAIGN"
+      ],
+      "evidence": "Roommate and floor manager in narrative; public campaign Wes, caution about colleagues.",
+      "design": {
+        "age": "Mid-20s (story); exact age unknown.",
+        "build": "Tall lean adult shape, composed presentation",
+        "wardrobe": "Navy manager blazer, pale shirt, discreet fictional badge, polished shoes; casual home layer",
+        "skin": "Deep brown chosen",
+        "hair": "Short tightly curled hair",
+        "eyes": "Brown",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Maintain workplace boundaries and protect roommates",
+        "relationships": "Connor and Lena roommate; assigned colleagues at fictional casino"
+      },
+      "motion": {
+        "walkMps": 1.3,
+        "jogMps": 2.75,
+        "sprintMps": 4.65,
+        "leanDegrees": 3.5,
+        "blinkSeconds": {
+          "min": 2.8,
+          "max": 6.5
+        },
+        "lookAtRadiusM": 8
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            18000,
+            9000,
+            3000
+          ],
+          "textureMaxPx": 1024,
+          "materialSlotsMax": 3,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 2048
+        }
+      },
+      "animation": {
+        "posture": "Straight upright stance; controlled gestures and small precise turns",
+        "facial": "Measured gaze shift, half-blink before speaking, restrained discomfort",
+        "environment": "Welcome/greet, check clipboard, stand at service entry, discreet phone call",
+        "vehicle": "Passenger entry, stand near curb",
+        "item": "Badge and delivery clipboard, smartphone"
+      },
+      "voice": {
+        "cadence": "Quiet professional rhythm; accent unspecified",
+        "emotion": "Courtesy, discomfort, resolve",
+        "sample": "I work here. Please keep my colleagues out of it.",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "broker",
+      "name": "The Broker",
+      "aliases": [
+        "Pete",
+        "Pete the Gambler"
+      ],
+      "kind": "human",
+      "tier": "named",
+      "role": "Estate referral broker",
+      "sourceRefs": [
+        "docs/STORY_BIBLE.md#extended-syndicate--contacts",
+        "story_campaign.mjs#CAST",
+        "story_campaign.mjs#CAMPAIGN"
+      ],
+      "evidence": "Narrative contact is hyperactive residential real estate agent and gambler; campaign broker loses control of debts.",
+      "design": {
+        "age": "Adult; specific age unestablished.",
+        "build": "Slender energetic adult; fictional silhouette",
+        "wardrobe": "Muted burgundy sport jacket, busy patterned tie, dark trousers; clean coat for meetings",
+        "skin": "Fair neutral chosen",
+        "hair": "Swept-back ash brown; generic design",
+        "eyes": "Blue-gray",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Keep referrals alive and repair trust as debts escalate",
+        "relationships": "Connor and Nico business contacts; Brass creditor in fiction"
+      },
+      "motion": {
+        "walkMps": 1.62,
+        "jogMps": 3.05,
+        "sprintMps": 4.8,
+        "leanDegrees": 6.5,
+        "blinkSeconds": {
+          "min": 1.7,
+          "max": 4.7
+        },
+        "lookAtRadiusM": 8.0
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            18000,
+            9000,
+            3000
+          ],
+          "textureMaxPx": 1024,
+          "materialSlotsMax": 3,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 2048
+        }
+      },
+      "animation": {
+        "posture": "Fast alternating weight shifts, sudden stops, energetic hand gestures",
+        "facial": "Rapid speaking blinks, strained grin, gaze drifts when worried",
+        "environment": "Present contract, check phone, receipt handoff, queue wait",
+        "vehicle": "Sedan passenger, hurried door close",
+        "item": "Folder, receipt, phone"
+      },
+      "voice": {
+        "cadence": "Quick upbeat sales cadence, then halting; accent unspecified",
+        "emotion": "Optimism, overconfidence, shame, anxiety",
+        "sample": "I have a contract. Just hear me out.",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "brick",
+      "name": "Brick",
+      "aliases": [
+        "Ryan",
+        "Headlocker"
+      ],
+      "kind": "human",
+      "tier": "named",
+      "role": "Longtime friend and freight worker",
+      "sourceRefs": [
+        "docs/STORY_BIBLE.md#extended-syndicate--contacts",
+        "story_campaign.mjs#CAST",
+        "story_campaign.mjs#CAMPAIGN"
+      ],
+      "evidence": "Narrative counterpart hulking enforcer and overnight freight worker; campaign Brick shows concern.",
+      "design": {
+        "age": "Adult; specific age unestablished.",
+        "build": "Large broad-shouldered fictional adult",
+        "wardrobe": "Heavy navy work jacket, utility trousers, worn boots, unbranded reflective strips",
+        "skin": "Medium warm tan chosen",
+        "hair": "Very short dark crop",
+        "eyes": "Hazel",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Protect old friends while facing consequences",
+        "relationships": "Connor longtime friend; Mick old acquaintance; depot contacts"
+      },
+      "motion": {
+        "walkMps": 1.25,
+        "jogMps": 2.7,
+        "sprintMps": 4.55,
+        "leanDegrees": 5,
+        "blinkSeconds": {
+          "min": 2.3,
+          "max": 5.8
+        },
+        "lookAtRadiusM": 8.2
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            18000,
+            9000,
+            3000
+          ],
+          "textureMaxPx": 1024,
+          "materialSlotsMax": 3,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 2048
+        }
+      },
+      "animation": {
+        "posture": "Deliberate broad stride, squared shoulders, slower turn",
+        "facial": "Tired eyelids, jaw tension releasing, guarded glance",
+        "environment": "Lift and set game-safe cargo, lean on counter, check manifest",
+        "vehicle": "Work truck/van seat, slower door transitions",
+        "item": "Work gloves, clipboard, phone; abstract prop poses only"
+      },
+      "voice": {
+        "cadence": "Low measured register, short sentences; accent unspecified",
+        "emotion": "Stoicism, loyalty, remorse",
+        "sample": "This is bigger than a bad night at work.",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "mick",
+      "name": "Mick",
+      "aliases": [
+        "Mario",
+        "Mario the Greek"
+      ],
+      "kind": "human",
+      "tier": "named",
+      "role": "Used-vehicle dealer",
+      "sourceRefs": [
+        "docs/STORY_BIBLE.md#extended-syndicate--contacts",
+        "story_campaign.mjs#CAST",
+        "story_campaign.mjs#CAMPAIGN"
+      ],
+      "evidence": "Narrative role is erratic used-car broker; campaign dealer overwhelmed by events. Nickname is fiction only, not evidence of ethnicity.",
+      "design": {
+        "age": "Adult; specific age unestablished.",
+        "build": "Average adult with animated hand gestures",
+        "wardrobe": "Dark red track jacket, plain tee, work jeans, weathered sneakers; matte fabric",
+        "skin": "Medium olive chosen, independent of nickname",
+        "hair": "Short wavy dark hair",
+        "eyes": "Brown",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Keep the fictional business and reputation intact",
+        "relationships": "Connor, Nico, Brick and Jules are acquaintances"
+      },
+      "motion": {
+        "walkMps": 1.46,
+        "jogMps": 3.0,
+        "sprintMps": 4.8,
+        "leanDegrees": 6,
+        "blinkSeconds": {
+          "min": 2,
+          "max": 5
+        },
+        "lookAtRadiusM": 7.6
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            18000,
+            9000,
+            3000
+          ],
+          "textureMaxPx": 1024,
+          "materialSlotsMax": 3,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 2048
+        }
+      },
+      "animation": {
+        "posture": "Loose stance, frequent open-handed gestures, sidesteps during conversation",
+        "facial": "Broad smile, rapid side glances, tightened lips",
+        "environment": "Inspect vehicle finish, hand over keys, review paperwork",
+        "vehicle": "Lean beside car; driver entry and exit",
+        "item": "Keys, fictional documents, phone"
+      },
+      "voice": {
+        "cadence": "Quick, theatrical, playful delivery; not an accent imitation",
+        "emotion": "Charm, agitation, fear, regret",
+        "sample": "I said it was a deal. I did not say it was a good one.",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "jules",
+      "name": "Jules",
+      "aliases": [
+        "Christian"
+      ],
+      "kind": "human",
+      "tier": "named",
+      "role": "Door-to-door salesperson",
+      "sourceRefs": [
+        "docs/STORY_BIBLE.md#extended-syndicate--contacts",
+        "story_campaign.mjs#CAST",
+        "story_campaign.mjs#CAMPAIGN"
+      ],
+      "evidence": "Narrative counterpart is high-gloss solicitor; campaign uses Jules. No ethnicity or accent assigned.",
+      "design": {
+        "age": "Adult; specific age unestablished.",
+        "build": "Lean, polished adult; expressive posture",
+        "wardrobe": "Pale blue fitted shirt, navy trousers, tidy coat, understated shoes; satin tie optional",
+        "skin": "Medium warm brown chosen",
+        "hair": "Neat swept dark hair",
+        "eyes": "Dark brown",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Maintain credibility and get through awkward encounters",
+        "relationships": "Connor and Mick contacts"
+      },
+      "motion": {
+        "walkMps": 1.53,
+        "jogMps": 3.15,
+        "sprintMps": 5,
+        "leanDegrees": 5.5,
+        "blinkSeconds": {
+          "min": 2,
+          "max": 5.1
+        },
+        "lookAtRadiusM": 8
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            18000,
+            9000,
+            3000
+          ],
+          "textureMaxPx": 1024,
+          "materialSlotsMax": 3,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 2048
+        }
+      },
+      "animation": {
+        "posture": "Straight energetic posture, open hand gestures, animated pivot",
+        "facial": "Practiced smile, small head tilt, smile fades under pressure",
+        "environment": "Greet at doorway, present brochure, listen, end conversation politely",
+        "vehicle": "Sedan passenger, seat turn to driver",
+        "item": "Brochure, phone, fictional sample card"
+      },
+      "voice": {
+        "cadence": "Smooth and persuasive, pace accelerates under stress; accent unspecified",
+        "emotion": "Confidence, embarrassment, worry",
+        "sample": "Let me start with the least complicated part of the pitch.",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "hank",
+      "name": "Hank",
+      "aliases": [
+        "Greg",
+        "Greg the Plower"
+      ],
+      "kind": "human",
+      "tier": "named",
+      "role": "Plow operator and recovery helper",
+      "sourceRefs": [
+        "docs/STORY_BIBLE.md#extended-syndicate--contacts",
+        "story_campaign.mjs#CAST",
+        "story_campaign.mjs#CAMPAIGN"
+      ],
+      "evidence": "Narrative counterpart is heavyweight plow fleet operator; public Hank assists winter recovery.",
+      "design": {
+        "age": "Adult; specific age unestablished.",
+        "build": "Broad heavyset adult silhouette, no health inference",
+        "wardrobe": "Layered canvas work coat, thermal hat, dark insulated gloves, waterproof insulated boots; reflective neutral stripes",
+        "skin": "Fair warm chosen",
+        "hair": "Brown-gray stubble; cap hides most hair",
+        "eyes": "Gray",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Get crew and equipment safely through winter",
+        "relationships": "Connor and Nico work contacts; Brick ally"
+      },
+      "motion": {
+        "walkMps": 1.2,
+        "jogMps": 2.6,
+        "sprintMps": 4.15,
+        "leanDegrees": 4.5,
+        "blinkSeconds": {
+          "min": 2.7,
+          "max": 6.3
+        },
+        "lookAtRadiusM": 7.8
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            18000,
+            9000,
+            3000
+          ],
+          "textureMaxPx": 1024,
+          "materialSlotsMax": 3,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 2048
+        }
+      },
+      "animation": {
+        "posture": "Sturdy stance, shorter measured steps on wet/icy surfaces",
+        "facial": "Squint in snowfall, dry half-smile, visible breath gesture",
+        "environment": "Brush snow from sleeve, inspect worksite, lift light prop, warm hands",
+        "vehicle": "Plow seat, boot-step boarding, settle at controls",
+        "item": "Gloves, work radio prop, plain keys"
+      },
+      "voice": {
+        "cadence": "Unhurried deadpan; accent unspecified",
+        "emotion": "Calm, frustration, protective resolve",
+        "sample": "Just enough snow to ruin everybody’s plans.",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "zeke",
+      "name": "Zeke",
+      "aliases": [
+        "Zach",
+        "Zach (Miami)"
+      ],
+      "kind": "human",
+      "tier": "named",
+      "role": "Florida contact",
+      "sourceRefs": [
+        "docs/STORY_BIBLE.md#extended-syndicate--contacts",
+        "story_campaign.mjs#CAST",
+        "story_campaign.mjs#CAMPAIGN"
+      ],
+      "evidence": "Narrative VIP concierge; public Zeke mostly remote calls. No location or employer-specific likeness.",
+      "design": {
+        "age": "Adult; specific age unestablished.",
+        "build": "Lean composed adult, intentionally generic",
+        "wardrobe": "Crisp light shirt, dark hospitality slacks, linen casual layer; no real logo",
+        "skin": "Deep warm brown chosen",
+        "hair": "Short close crop",
+        "eyes": "Dark brown",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Maintain connection despite distance; conflicting goals create tension",
+        "relationships": "Connor former local contact; Cal rivalry in narrative"
+      },
+      "motion": {
+        "walkMps": 1.4,
+        "jogMps": 2.85,
+        "sprintMps": 4.8,
+        "leanDegrees": 4.5,
+        "blinkSeconds": {
+          "min": 2.8,
+          "max": 6
+        },
+        "lookAtRadiusM": 7
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            18000,
+            9000,
+            3000
+          ],
+          "textureMaxPx": 1024,
+          "materialSlotsMax": 3,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 2048
+        }
+      },
+      "animation": {
+        "posture": "Controlled stance and small economical gestures",
+        "facial": "Easy smile shifts to guarded stillness, brief gaze breaks",
+        "environment": "Remote phone scene, hotel-like original neutral set, greet and wait",
+        "vehicle": "Passenger entry only if physical future scene approved",
+        "item": "Phone, blank clipboard"
+      },
+      "voice": {
+        "cadence": "Polished measured voice, accent unspecified",
+        "emotion": "Warmth, persuasion, pressure, uncertainty",
+        "sample": "Think about it. I will call tomorrow.",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "cal",
+      "name": "Cal",
+      "aliases": [
+        "Jimmy"
+      ],
+      "kind": "human",
+      "tier": "named",
+      "role": "HVAC foreman and traveling visitor",
+      "sourceRefs": [
+        "docs/STORY_BIBLE.md#extended-syndicate--contacts",
+        "story_campaign.mjs#CAST",
+        "story_campaign.mjs#CAMPAIGN"
+      ],
+      "evidence": "Narrative former local HVAC foreman, partner and pets; public Cal travel updates and escort.",
+      "design": {
+        "age": "Adult; specific age unestablished.",
+        "build": "Sturdy average-height adult with practical stance",
+        "wardrobe": "Olive canvas work shirt, dark utility trousers, boots; road-trip hoodie",
+        "skin": "Medium peach chosen",
+        "hair": "Short sandy hair and light stubble",
+        "eyes": "Brown",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Protect partner and pets; find normalcy",
+        "relationships": "Noa partner; Sammy and Lola pets; Zeke mutual disagreement in narrative"
+      },
+      "motion": {
+        "walkMps": 1.4,
+        "jogMps": 3.0,
+        "sprintMps": 4.9,
+        "leanDegrees": 5,
+        "blinkSeconds": {
+          "min": 2.4,
+          "max": 5.7
+        },
+        "lookAtRadiusM": 7.3
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            18000,
+            9000,
+            3000
+          ],
+          "textureMaxPx": 1024,
+          "materialSlotsMax": 3,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 2048
+        }
+      },
+      "animation": {
+        "posture": "Grounded stride, hands free, purposeful lean while talking",
+        "facial": "Frown before checking family, relaxed smile, attentive glances",
+        "environment": "Check bags, carry lightweight props, handoff paperwork, visit group",
+        "vehicle": "Van/utility vehicle entry and passenger check",
+        "item": "Tool bag, phone, travel cup"
+      },
+      "voice": {
+        "cadence": "Practical, mildly irritable then reassuring; accent unspecified",
+        "emotion": "Protectiveness, frustration, relief",
+        "sample": "Everyone accounted for? Good. Let’s keep moving.",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "noa",
+      "name": "Noa",
+      "aliases": [
+        "Nina"
+      ],
+      "kind": "human",
+      "tier": "named",
+      "role": "Cal’s observant partner",
+      "sourceRefs": [
+        "docs/STORY_BIBLE.md#extended-syndicate--contacts",
+        "story_campaign.mjs#CAST",
+        "story_campaign.mjs#CAMPAIGN"
+      ],
+      "evidence": "Narrative counterpart hyper-observant partner; public Noa reports on pets and safety.",
+      "design": {
+        "age": "Adult; specific age unestablished.",
+        "build": "Average compact adult silhouette",
+        "wardrobe": "Weatherproof navy jacket, taupe top, dark travel trousers, practical walking shoes",
+        "skin": "Medium neutral chosen",
+        "hair": "Long dark hair, loosely tied",
+        "eyes": "Hazel",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Keep travel group safe and together",
+        "relationships": "Cal partner; Sammy and Lola family pets"
+      },
+      "motion": {
+        "walkMps": 1.34,
+        "jogMps": 2.85,
+        "sprintMps": 4.8,
+        "leanDegrees": 4.5,
+        "blinkSeconds": {
+          "min": 2.4,
+          "max": 5.9
+        },
+        "lookAtRadiusM": 8.5
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            18000,
+            9000,
+            3000
+          ],
+          "textureMaxPx": 1024,
+          "materialSlotsMax": 3,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 2048
+        }
+      },
+      "animation": {
+        "posture": "Observant upright stance, slow turn, purposeful step",
+        "facial": "Small gaze shifts and nods, restrained smile, tense focus",
+        "environment": "Check luggage and pets, seated ride, group conversations",
+        "vehicle": "Passenger entry/exit, look out window",
+        "item": "Bag, phone, pet carrier"
+      },
+      "voice": {
+        "cadence": "Clear observant cadence, deliberately unhurried; accent unspecified",
+        "emotion": "Concern, humor, reassurance",
+        "sample": "Please tell me where the cat carrier is.",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "callahan",
+      "name": "Callahan",
+      "aliases": [
+        "Declan",
+        "Declan Callahan"
+      ],
+      "kind": "human",
+      "tier": "named",
+      "role": "Fictional Buffalo Brass boss (future individual)",
+      "sourceRefs": [
+        "docs/STORY_BIBLE.md#section-3-antagonists--rival-factions",
+        "story_campaign.mjs#CAMPAIGN"
+      ],
+      "evidence": "Narrative boss is named; current campaign uses the Brass collective, no verified personal appearance.",
+      "design": {
+        "age": "Adult unless later script establishes otherwise.",
+        "build": "Broad refined mature adult design; age not canonical",
+        "wardrobe": "Dark charcoal wool coat, muted suit, plain gloves; no faction-coded ethnicity",
+        "skin": "Light neutral chosen",
+        "hair": "Short graying hair, optional clean-shaven variant",
+        "eyes": "Gray-blue",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Retain authority in fiction; negotiate final conflict",
+        "relationships": "Brass representatives; Connor fictional antagonist"
+      },
+      "motion": {
+        "walkMps": 1.19,
+        "jogMps": 2.7,
+        "sprintMps": 4.5,
+        "leanDegrees": 3.5,
+        "blinkSeconds": {
+          "min": 3,
+          "max": 7
+        },
+        "lookAtRadiusM": 8
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            18000,
+            9000,
+            3000
+          ],
+          "textureMaxPx": 1024,
+          "materialSlotsMax": 3,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 2048
+        }
+      },
+      "animation": {
+        "posture": "Still and economical, deliberate turns, minimal unnecessary movements",
+        "facial": "Soft controlled blink, gaze holds, restrained frown",
+        "environment": "Sit for negotiation; calm walk, turn, short hand gestures",
+        "vehicle": "Unbranded sedan passenger; door entry as needed",
+        "item": "Plain folder, phone"
+      },
+      "voice": {
+        "cadence": "Measured low cadence; accent not assigned by faction identity",
+        "emotion": "Cold restraint, annoyance, resignation",
+        "sample": "We need to settle the conversation.",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "brass",
+      "name": "The Brass Representative",
+      "aliases": [
+        "The Brass",
+        "Buffalo Brass",
+        "Representative"
+      ],
+      "kind": "human",
+      "tier": "named",
+      "role": "Current campaign collective contact and antagonist stand-in",
+      "sourceRefs": [
+        "docs/STORY_BIBLE.md#section-3-antagonists--rival-factions",
+        "story_campaign.mjs#CAMPAIGN",
+        "story_campaign.mjs#CAST"
+      ],
+      "evidence": "Collective in runtime; bosses, enforcers and financiers have separate future role profiles. No real society or individual portrayal.",
+      "design": {
+        "age": "Adult unless later script establishes otherwise.",
+        "build": "Neutral adult build variation",
+        "wardrobe": "Muted dark work coat or plain business layer; generic cloth/leather",
+        "skin": "Diverse authored neutral tint variants",
+        "hair": "Diverse original styles",
+        "eyes": "Diverse neutral options",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Represent faction’s story pressure",
+        "relationships": "Callahan fictional authority; Connor crew encounters"
+      },
+      "motion": {
+        "walkMps": 1.3,
+        "jogMps": 2.9,
+        "sprintMps": 4.7,
+        "leanDegrees": 4.5,
+        "blinkSeconds": {
+          "min": 2.5,
+          "max": 6.2
+        },
+        "lookAtRadiusM": 8
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            18000,
+            9000,
+            3000
+          ],
+          "textureMaxPx": 1024,
+          "materialSlotsMax": 3,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 2048
+        }
+      },
+      "animation": {
+        "posture": "Formal and composed, restrained gestures",
+        "facial": "Watchful gaze, brief frown, controlled blink",
+        "environment": "Neutral meeting, approach, dialogue choices, walk-away",
+        "vehicle": "Passenger/driver entry as context requires",
+        "item": "Phone, folder, neutral prop"
+      },
+      "voice": {
+        "cadence": "Matter-of-fact, no accent requirement",
+        "emotion": "Suspicion, impatience, measured resolve",
+        "sample": "We can discuss this.",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "rival",
+      "name": "Rival Foreman",
+      "aliases": [
+        "Foreman",
+        "Waste Ninjas Foreman"
+      ],
+      "kind": "human",
+      "tier": "named",
+      "role": "Fictional competing hauling crew contact",
+      "sourceRefs": [
+        "docs/STORY_BIBLE.md#section-3-antagonists--rival-factions",
+        "story_campaign.mjs#CAMPAIGN",
+        "story_campaign.mjs#CAST"
+      ],
+      "evidence": "Waste Ninjas use high-visibility gear; campaign uses Rival Foreman.",
+      "design": {
+        "age": "Adult unless later script establishes otherwise.",
+        "build": "Stocky adult variation; no violence-linked physical assumptions",
+        "wardrobe": "Safety vest in muted high-vis orange/lime, weathered sweatshirt, utility trousers, boots; fictional logo",
+        "skin": "Tan neutral chosen",
+        "hair": "Short hair partially hidden by cap",
+        "eyes": "Brown",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Business rivalry and work territory tension",
+        "relationships": "Waste Ninjas workers; Connor and Nico rivals"
+      },
+      "motion": {
+        "walkMps": 1.38,
+        "jogMps": 3.0,
+        "sprintMps": 4.85,
+        "leanDegrees": 5.4,
+        "blinkSeconds": {
+          "min": 2.2,
+          "max": 5.3
+        },
+        "lookAtRadiusM": 7.6
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            18000,
+            9000,
+            3000
+          ],
+          "textureMaxPx": 1024,
+          "materialSlotsMax": 3,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 2048
+        }
+      },
+      "animation": {
+        "posture": "Firm planted stance, brusque conversational gestures",
+        "facial": "Tight mouth, raised eyebrow, easing expression when disengaging",
+        "environment": "Yard check-in, confrontational dialogue, walk-away, work pickup",
+        "vehicle": "Work pickup boarding",
+        "item": "Clipboard, gloves, keys"
+      },
+      "voice": {
+        "cadence": "Blunt and impatient; accent unspecified",
+        "emotion": "Irritation, competitiveness, de-escalation",
+        "sample": "We can both finish our jobs if we stop arguing.",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "customer",
+      "name": "Customer / Dispatcher",
+      "aliases": [
+        "Customer",
+        "Dispatcher"
+      ],
+      "kind": "human",
+      "tier": "crowd",
+      "role": "Recurring legitimate mission client and depot contact",
+      "sourceRefs": [
+        "story_campaign.mjs#CAST",
+        "story_campaign.mjs#CAMPAIGN-missions-1-2"
+      ],
+      "evidence": "Current role reused for customer, signed receipt and dispatcher. Separate variants should remain ordinary NPCs.",
+      "design": {
+        "age": "Adult unless later script establishes otherwise.",
+        "build": "Several adult sizes; neutral stance",
+        "wardrobe": "Work polo/vest, simple casual client layers, practical shoes; unbranded",
+        "skin": "Varied tints",
+        "hair": "Modular hair styles",
+        "eyes": "Varied neutral palette",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Complete an ordinary delivery or service",
+        "relationships": "Connor and crew as legitimate workers"
+      },
+      "motion": {
+        "walkMps": 1.25,
+        "jogMps": 2.8,
+        "sprintMps": 4.6,
+        "leanDegrees": 4,
+        "blinkSeconds": {
+          "min": 2.7,
+          "max": 6.5
+        },
+        "lookAtRadiusM": 6.5
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            8500,
+            4000,
+            1200
+          ],
+          "textureMaxPx": 512,
+          "materialSlotsMax": 2,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 1024
+        }
+      },
+      "animation": {
+        "posture": "Friendly upright pause, small gestures",
+        "facial": "Attentive eye contact, blink, polite smile",
+        "environment": "Sign delivery ticket, show work area, exchange receipt, wait",
+        "vehicle": "Enter or exit ordinary car",
+        "item": "Clipboard, ticket, phone"
+      },
+      "voice": {
+        "cadence": "Clear ordinary conversational cadence; accent unspecified",
+        "emotion": "Courtesy, impatience, appreciation",
+        "sample": "Let me find the delivery ticket.",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "brass-enforcer",
+      "name": "Brass Enforcer",
+      "aliases": [],
+      "kind": "human",
+      "tier": "crowd",
+      "role": "Fictional background faction member",
+      "sourceRefs": [
+        "docs/STORY_BIBLE.md#section-3-antagonists--rival-factions",
+        "story_campaign.mjs#CAMPAIGN"
+      ],
+      "evidence": "Narrative repeated enforcer role; not a distinct named person.",
+      "design": {
+        "age": "Adult unless later script establishes otherwise.",
+        "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
+        "wardrobe": "Plain dark jacket, understated jeans and boots",
+        "skin": "Diverse, original skin tones; no identity inference",
+        "hair": "Modular short/long styles and hair colors; headwear optional",
+        "eyes": "Diverse natural eye colors",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Fulfill the recurring scene function without stereotyped appearance",
+        "relationships": "Scene contacts only; unique persistent instance ID when needed"
+      },
+      "motion": {
+        "walkMps": 1.3,
+        "jogMps": 2.85,
+        "sprintMps": 4.7,
+        "leanDegrees": 4.5,
+        "blinkSeconds": {
+          "min": 2.5,
+          "max": 6
+        },
+        "lookAtRadiusM": 7
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            8500,
+            4000,
+            1200
+          ],
+          "textureMaxPx": 512,
+          "materialSlotsMax": 2,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 1024
+        }
+      },
+      "animation": {
+        "posture": "Natural balanced stance, small contextual gesture",
+        "facial": "Natural blink, gaze shift and expression appropriate to context; crowd LOD uses head movement only",
+        "environment": "Approach meeting, wait and walk away",
+        "vehicle": "Neutral passenger/driver entry only as needed",
+        "item": "Generic unbranded prop"
+      },
+      "voice": {
+        "cadence": "Natural role-appropriate pacing, no assigned regional or ethnic accent",
+        "emotion": "Contextual neutrality, interest, concern or relief",
+        "sample": "Let’s talk this through.",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "brass-collector",
+      "name": "Brass Collector",
+      "aliases": [],
+      "kind": "human",
+      "tier": "crowd",
+      "role": "Fictional account collector",
+      "sourceRefs": [
+        "docs/STORY_BIBLE.md#section-3-antagonists--rival-factions",
+        "story_campaign.mjs#CAMPAIGN"
+      ],
+      "evidence": "Story mission 14 collectors; campaign has collective contact.",
+      "design": {
+        "age": "Adult unless later script establishes otherwise.",
+        "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
+        "wardrobe": "Plain work coat, slacks",
+        "skin": "Diverse, original skin tones; no identity inference",
+        "hair": "Modular short/long styles and hair colors; headwear optional",
+        "eyes": "Diverse natural eye colors",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Fulfill the recurring scene function without stereotyped appearance",
+        "relationships": "Scene contacts only; unique persistent instance ID when needed"
+      },
+      "motion": {
+        "walkMps": 1.3,
+        "jogMps": 2.85,
+        "sprintMps": 4.7,
+        "leanDegrees": 4.5,
+        "blinkSeconds": {
+          "min": 2.5,
+          "max": 6
+        },
+        "lookAtRadiusM": 7
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            8500,
+            4000,
+            1200
+          ],
+          "textureMaxPx": 512,
+          "materialSlotsMax": 2,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 1024
+        }
+      },
+      "animation": {
+        "posture": "Natural balanced stance, small contextual gesture",
+        "facial": "Natural blink, gaze shift and expression appropriate to context; crowd LOD uses head movement only",
+        "environment": "Stand, hand receipt, leave",
+        "vehicle": "Neutral passenger/driver entry only as needed",
+        "item": "Folder"
+      },
+      "voice": {
+        "cadence": "Natural role-appropriate pacing, no assigned regional or ethnic accent",
+        "emotion": "Contextual neutrality, interest, concern or relief",
+        "sample": "Let’s talk this through.",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "brass-tracker",
+      "name": "Brass Tracker",
+      "aliases": [],
+      "kind": "human",
+      "tier": "crowd",
+      "role": "Unnamed fictional antagonist representative",
+      "sourceRefs": [
+        "docs/STORY_BIBLE.md#section-3-antagonists--rival-factions",
+        "story_campaign.mjs#CAMPAIGN"
+      ],
+      "evidence": "Narrative mission 19 lead tracker; not an actual surveillance person.",
+      "design": {
+        "age": "Adult unless later script establishes otherwise.",
+        "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
+        "wardrobe": "Neutral rain shell, dark jeans",
+        "skin": "Diverse, original skin tones; no identity inference",
+        "hair": "Modular short/long styles and hair colors; headwear optional",
+        "eyes": "Diverse natural eye colors",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Fulfill the recurring scene function without stereotyped appearance",
+        "relationships": "Scene contacts only; unique persistent instance ID when needed"
+      },
+      "motion": {
+        "walkMps": 1.3,
+        "jogMps": 2.85,
+        "sprintMps": 4.7,
+        "leanDegrees": 4.5,
+        "blinkSeconds": {
+          "min": 2.5,
+          "max": 6
+        },
+        "lookAtRadiusM": 7
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            8500,
+            4000,
+            1200
+          ],
+          "textureMaxPx": 512,
+          "materialSlotsMax": 2,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 1024
+        }
+      },
+      "animation": {
+        "posture": "Natural balanced stance, small contextual gesture",
+        "facial": "Natural blink, gaze shift and expression appropriate to context; crowd LOD uses head movement only",
+        "environment": "Waiting, dialogue, leave",
+        "vehicle": "Neutral passenger/driver entry only as needed",
+        "item": "Phone (visual prop)"
+      },
+      "voice": {
+        "cadence": "Natural role-appropriate pacing, no assigned regional or ethnic accent",
+        "emotion": "Contextual neutrality, interest, concern or relief",
+        "sample": "Let’s talk this through.",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "brass-financier",
+      "name": "Brass Financier",
+      "aliases": [],
+      "kind": "human",
+      "tier": "crowd",
+      "role": "Fictional decision-maker",
+      "sourceRefs": [
+        "docs/STORY_BIBLE.md#section-3-antagonists--rival-factions",
+        "story_campaign.mjs#CAMPAIGN"
+      ],
+      "evidence": "Story mission 22 regional financiers; current representative stand-in.",
+      "design": {
+        "age": "Adult unless later script establishes otherwise.",
+        "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
+        "wardrobe": "Muted formal jacket and plain trousers",
+        "skin": "Diverse, original skin tones; no identity inference",
+        "hair": "Modular short/long styles and hair colors; headwear optional",
+        "eyes": "Diverse natural eye colors",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Fulfill the recurring scene function without stereotyped appearance",
+        "relationships": "Scene contacts only; unique persistent instance ID when needed"
+      },
+      "motion": {
+        "walkMps": 1.3,
+        "jogMps": 2.85,
+        "sprintMps": 4.7,
+        "leanDegrees": 4.5,
+        "blinkSeconds": {
+          "min": 2.5,
+          "max": 6
+        },
+        "lookAtRadiusM": 7
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            8500,
+            4000,
+            1200
+          ],
+          "textureMaxPx": 512,
+          "materialSlotsMax": 2,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 1024
+        }
+      },
+      "animation": {
+        "posture": "Natural balanced stance, small contextual gesture",
+        "facial": "Natural blink, gaze shift and expression appropriate to context; crowd LOD uses head movement only",
+        "environment": "Table seating, folder exchange, negotiation",
+        "vehicle": "Neutral passenger/driver entry only as needed",
+        "item": "Folder"
+      },
+      "voice": {
+        "cadence": "Natural role-appropriate pacing, no assigned regional or ethnic accent",
+        "emotion": "Contextual neutrality, interest, concern or relief",
+        "sample": "Let’s talk this through.",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "waste-ninjas-worker",
+      "name": "Waste Ninjas Worker",
+      "aliases": [],
+      "kind": "human",
+      "tier": "crowd",
+      "role": "Fictional rival crew worker",
+      "sourceRefs": [
+        "docs/STORY_BIBLE.md#section-3-antagonists--rival-factions",
+        "story_campaign.mjs#CAMPAIGN"
+      ],
+      "evidence": "Repeated role; high visibility apparel evidence only.",
+      "design": {
+        "age": "Adult unless later script establishes otherwise.",
+        "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
+        "wardrobe": "High-vis vest, faded sweatshirt and work boots",
+        "skin": "Diverse, original skin tones; no identity inference",
+        "hair": "Modular short/long styles and hair colors; headwear optional",
+        "eyes": "Diverse natural eye colors",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Fulfill the recurring scene function without stereotyped appearance",
+        "relationships": "Scene contacts only; unique persistent instance ID when needed"
+      },
+      "motion": {
+        "walkMps": 1.3,
+        "jogMps": 2.85,
+        "sprintMps": 4.7,
+        "leanDegrees": 4.5,
+        "blinkSeconds": {
+          "min": 2.5,
+          "max": 6
+        },
+        "lookAtRadiusM": 7
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            8500,
+            4000,
+            1200
+          ],
+          "textureMaxPx": 512,
+          "materialSlotsMax": 2,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 1024
+        }
+      },
+      "animation": {
+        "posture": "Natural balanced stance, small contextual gesture",
+        "facial": "Natural blink, gaze shift and expression appropriate to context; crowd LOD uses head movement only",
+        "environment": "Carry game proxy, yard stand, walk away",
+        "vehicle": "Neutral passenger/driver entry only as needed",
+        "item": "Gloves and clipboard"
+      },
+      "voice": {
+        "cadence": "Natural role-appropriate pacing, no assigned regional or ethnic accent",
+        "emotion": "Contextual neutrality, interest, concern or relief",
+        "sample": "Let’s talk this through.",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "casino-security",
+      "name": "Casino Security",
+      "aliases": [],
+      "kind": "human",
+      "tier": "crowd",
+      "role": "Fictional casino security staff",
+      "sourceRefs": [
+        "docs/STORY_BIBLE.md#section-5-master-campaign-outline",
+        "story_campaign.mjs#CAMPAIGN"
+      ],
+      "evidence": "Story mission 23 casino security; not real employee identity.",
+      "design": {
+        "age": "Adult unless later script establishes otherwise.",
+        "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
+        "wardrobe": "Fictional plain uniform and non-branded badge",
+        "skin": "Diverse, original skin tones; no identity inference",
+        "hair": "Modular short/long styles and hair colors; headwear optional",
+        "eyes": "Diverse natural eye colors",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Fulfill the recurring scene function without stereotyped appearance",
+        "relationships": "Scene contacts only; unique persistent instance ID when needed"
+      },
+      "motion": {
+        "walkMps": 1.3,
+        "jogMps": 2.85,
+        "sprintMps": 4.7,
+        "leanDegrees": 4.5,
+        "blinkSeconds": {
+          "min": 2.5,
+          "max": 6
+        },
+        "lookAtRadiusM": 7
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            8500,
+            4000,
+            1200
+          ],
+          "textureMaxPx": 512,
+          "materialSlotsMax": 2,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 1024
+        }
+      },
+      "animation": {
+        "posture": "Natural balanced stance, small contextual gesture",
+        "facial": "Natural blink, gaze shift and expression appropriate to context; crowd LOD uses head movement only",
+        "environment": "Greeting, attentive idle, guide visitor",
+        "vehicle": "Neutral passenger/driver entry only as needed",
+        "item": "Radio prop"
+      },
+      "voice": {
+        "cadence": "Natural role-appropriate pacing, no assigned regional or ethnic accent",
+        "emotion": "Contextual neutrality, interest, concern or relief",
+        "sample": "Let’s talk this through.",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "casino-staff",
+      "name": "Casino Staff",
+      "aliases": [],
+      "kind": "human",
+      "tier": "crowd",
+      "role": "Fictional guest/service employee",
+      "sourceRefs": [
+        "docs/STORY_BIBLE.md#section-5-master-campaign-outline",
+        "story_campaign.mjs#CAMPAIGN"
+      ],
+      "evidence": "Casino staff and colleagues recurring; representative not individually named.",
+      "design": {
+        "age": "Adult unless later script establishes otherwise.",
+        "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
+        "wardrobe": "Neutral dark hospitality uniform",
+        "skin": "Diverse, original skin tones; no identity inference",
+        "hair": "Modular short/long styles and hair colors; headwear optional",
+        "eyes": "Diverse natural eye colors",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Fulfill the recurring scene function without stereotyped appearance",
+        "relationships": "Scene contacts only; unique persistent instance ID when needed"
+      },
+      "motion": {
+        "walkMps": 1.3,
+        "jogMps": 2.85,
+        "sprintMps": 4.7,
+        "leanDegrees": 4.5,
+        "blinkSeconds": {
+          "min": 2.5,
+          "max": 6
+        },
+        "lookAtRadiusM": 7
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            8500,
+            4000,
+            1200
+          ],
+          "textureMaxPx": 512,
+          "materialSlotsMax": 2,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 1024
+        }
+      },
+      "animation": {
+        "posture": "Natural balanced stance, small contextual gesture",
+        "facial": "Natural blink, gaze shift and expression appropriate to context; crowd LOD uses head movement only",
+        "environment": "Greet, walk, show visitor queue",
+        "vehicle": "Neutral passenger/driver entry only as needed",
+        "item": "Tray or clipboard"
+      },
+      "voice": {
+        "cadence": "Natural role-appropriate pacing, no assigned regional or ethnic accent",
+        "emotion": "Contextual neutrality, interest, concern or relief",
+        "sample": "Let’s talk this through.",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "private-security",
+      "name": "Private Security",
+      "aliases": [],
+      "kind": "human",
+      "tier": "crowd",
+      "role": "Fictional suburb patrol role",
+      "sourceRefs": [
+        "docs/STORY_BIBLE.md#section-5-master-campaign-outline",
+        "story_campaign.mjs#CAMPAIGN"
+      ],
+      "evidence": "Story mission 05 private security role.",
+      "design": {
+        "age": "Adult unless later script establishes otherwise.",
+        "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
+        "wardrobe": "Plain fictional uniform; no existing company badges",
+        "skin": "Diverse, original skin tones; no identity inference",
+        "hair": "Modular short/long styles and hair colors; headwear optional",
+        "eyes": "Diverse natural eye colors",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Fulfill the recurring scene function without stereotyped appearance",
+        "relationships": "Scene contacts only; unique persistent instance ID when needed"
+      },
+      "motion": {
+        "walkMps": 1.3,
+        "jogMps": 2.85,
+        "sprintMps": 4.7,
+        "leanDegrees": 4.5,
+        "blinkSeconds": {
+          "min": 2.5,
+          "max": 6
+        },
+        "lookAtRadiusM": 7
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            8500,
+            4000,
+            1200
+          ],
+          "textureMaxPx": 512,
+          "materialSlotsMax": 2,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 1024
+        }
+      },
+      "animation": {
+        "posture": "Natural balanced stance, small contextual gesture",
+        "facial": "Natural blink, gaze shift and expression appropriate to context; crowd LOD uses head movement only",
+        "environment": "Greet, wait, step aside",
+        "vehicle": "Neutral passenger/driver entry only as needed",
+        "item": "Radio prop"
+      },
+      "voice": {
+        "cadence": "Natural role-appropriate pacing, no assigned regional or ethnic accent",
+        "emotion": "Contextual neutrality, interest, concern or relief",
+        "sample": "Let’s talk this through.",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "state-police",
+      "name": "State Police",
+      "aliases": [],
+      "kind": "human",
+      "tier": "crowd",
+      "role": "Fictional uniformed road authority role",
+      "sourceRefs": [
+        "docs/STORY_BIBLE.md#section-5-master-campaign-outline",
+        "story_campaign.mjs#CAMPAIGN"
+      ],
+      "evidence": "Story mission 10 role; generic design distinct from actual personnel.",
+      "design": {
+        "age": "Adult unless later script establishes otherwise.",
+        "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
+        "wardrobe": "Fictional outdoor uniform and reflective weather coat",
+        "skin": "Diverse, original skin tones; no identity inference",
+        "hair": "Modular short/long styles and hair colors; headwear optional",
+        "eyes": "Diverse natural eye colors",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Fulfill the recurring scene function without stereotyped appearance",
+        "relationships": "Scene contacts only; unique persistent instance ID when needed"
+      },
+      "motion": {
+        "walkMps": 1.3,
+        "jogMps": 2.85,
+        "sprintMps": 4.7,
+        "leanDegrees": 4.5,
+        "blinkSeconds": {
+          "min": 2.5,
+          "max": 6
+        },
+        "lookAtRadiusM": 7
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            8500,
+            4000,
+            1200
+          ],
+          "textureMaxPx": 512,
+          "materialSlotsMax": 2,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 1024
+        }
+      },
+      "animation": {
+        "posture": "Natural balanced stance, small contextual gesture",
+        "facial": "Natural blink, gaze shift and expression appropriate to context; crowd LOD uses head movement only",
+        "environment": "Stand, converse, enter/exit assigned vehicle",
+        "vehicle": "Neutral passenger/driver entry only as needed",
+        "item": "Radio prop"
+      },
+      "voice": {
+        "cadence": "Natural role-appropriate pacing, no assigned regional or ethnic accent",
+        "emotion": "Contextual neutrality, interest, concern or relief",
+        "sample": "Let’s talk this through.",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "pittsford-employer",
+      "name": "Household Employer",
+      "aliases": [],
+      "kind": "human",
+      "tier": "crowd",
+      "role": "Unnamed childcare employer (future scene role)",
+      "sourceRefs": [
+        "docs/STORY_BIBLE.md#section-5-master-campaign-outline",
+        "story_campaign.mjs#CAMPAIGN"
+      ],
+      "evidence": "Story Lena/Lauren household employer implied; no physical biography.",
+      "design": {
+        "age": "Adult unless later script establishes otherwise.",
+        "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
+        "wardrobe": "Neutral daywear with modest seasonal variation",
+        "skin": "Diverse, original skin tones; no identity inference",
+        "hair": "Modular short/long styles and hair colors; headwear optional",
+        "eyes": "Diverse natural eye colors",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Fulfill the recurring scene function without stereotyped appearance",
+        "relationships": "Scene contacts only; unique persistent instance ID when needed"
+      },
+      "motion": {
+        "walkMps": 1.3,
+        "jogMps": 2.85,
+        "sprintMps": 4.7,
+        "leanDegrees": 4.5,
+        "blinkSeconds": {
+          "min": 2.5,
+          "max": 6
+        },
+        "lookAtRadiusM": 7
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            8500,
+            4000,
+            1200
+          ],
+          "textureMaxPx": 512,
+          "materialSlotsMax": 2,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 1024
+        }
+      },
+      "animation": {
+        "posture": "Natural balanced stance, small contextual gesture",
+        "facial": "Natural blink, gaze shift and expression appropriate to context; crowd LOD uses head movement only",
+        "environment": "Doorway greeting, seated dialogue",
+        "vehicle": "Neutral passenger/driver entry only as needed",
+        "item": "Mug or bag"
+      },
+      "voice": {
+        "cadence": "Natural role-appropriate pacing, no assigned regional or ethnic accent",
+        "emotion": "Contextual neutrality, interest, concern or relief",
+        "sample": "Let’s talk this through.",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "estate-bookmaker",
+      "name": "Estate Bookmaker",
+      "aliases": [],
+      "kind": "human",
+      "tier": "crowd",
+      "role": "Deceased fictional former estate occupant; narrative only",
+      "sourceRefs": [
+        "docs/STORY_BIBLE.md#section-5-master-campaign-outline",
+        "story_campaign.mjs#CAMPAIGN"
+      ],
+      "evidence": "Story mission 03 deceased bookmaker; no on-screen model required, no appearance evidence.",
+      "design": {
+        "age": "Adult unless later script establishes otherwise.",
+        "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
+        "wardrobe": "Unknown; production placeholder neutral clothing only if flashback requested",
+        "skin": "Diverse, original skin tones; no identity inference",
+        "hair": "Modular short/long styles and hair colors; headwear optional",
+        "eyes": "Diverse natural eye colors",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Fulfill the recurring scene function without stereotyped appearance",
+        "relationships": "Scene contacts only; unique persistent instance ID when needed"
+      },
+      "motion": {
+        "walkMps": 1.3,
+        "jogMps": 2.85,
+        "sprintMps": 4.7,
+        "leanDegrees": 4.5,
+        "blinkSeconds": {
+          "min": 2.5,
+          "max": 6
+        },
+        "lookAtRadiusM": 7
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            8500,
+            4000,
+            1200
+          ],
+          "textureMaxPx": 512,
+          "materialSlotsMax": 2,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 1024
+        }
+      },
+      "animation": {
+        "posture": "Natural balanced stance, small contextual gesture",
+        "facial": "Natural blink, gaze shift and expression appropriate to context; crowd LOD uses head movement only",
+        "environment": "None in present-time gameplay; flashback requires separate approval",
+        "vehicle": "Neutral passenger/driver entry only as needed",
+        "item": "No item required"
+      },
+      "voice": {
+        "cadence": "Natural role-appropriate pacing, no assigned regional or ethnic accent",
+        "emotion": "Contextual neutrality, interest, concern or relief",
+        "sample": "Let’s talk this through.",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "commuter",
+      "name": "Commuter",
+      "aliases": [],
+      "kind": "human",
+      "tier": "crowd",
+      "role": "Pedestrian commuter",
+      "sourceRefs": [
+        "world_sim.js#PERSONAS",
+        "world_sim.js#paceFor"
+      ],
+      "evidence": "Runtime PERSONAS pace 1.5; phone idle chance .12.",
+      "design": {
+        "age": "Adult unless later script establishes otherwise.",
+        "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
+        "wardrobe": "Seasonally modular neutral street clothes; jogger gets athletic layer",
+        "skin": "Diverse, original skin tones; no identity inference",
+        "hair": "Modular short/long styles and hair colors; headwear optional",
+        "eyes": "Diverse natural eye colors",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Fulfill the recurring scene function without stereotyped appearance",
+        "relationships": "Scene contacts only; unique persistent instance ID when needed"
+      },
+      "motion": {
+        "walkMps": 1.5,
+        "jogMps": 2.8,
+        "sprintMps": 5,
+        "leanDegrees": 5,
+        "blinkSeconds": {
+          "min": 2.4,
+          "max": 6.3
+        },
+        "lookAtRadiusM": 6.8
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            8500,
+            4000,
+            1200
+          ],
+          "textureMaxPx": 512,
+          "materialSlotsMax": 2,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 1024
+        }
+      },
+      "animation": {
+        "posture": "Brisk path-directed walk, purposeful head turns",
+        "facial": "Natural blink, gaze shift and expression appropriate to context; crowd LOD uses head movement only",
+        "environment": "Crosswalk waits, station approach, phone glance",
+        "vehicle": "Ordinary seated travel if assigned",
+        "item": "Phone or bag"
+      },
+      "voice": {
+        "cadence": "Natural role-appropriate pacing, no assigned regional or ethnic accent",
+        "emotion": "Contextual neutrality, interest, concern or relief",
+        "sample": "Sorry, I’m going to miss my bus.",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "stroller",
+      "name": "Stroller",
+      "aliases": [],
+      "kind": "human",
+      "tier": "crowd",
+      "role": "Unhurried pedestrian",
+      "sourceRefs": [
+        "world_sim.js#PERSONAS",
+        "world_sim.js#paceFor"
+      ],
+      "evidence": "Runtime PERSONAS pace 1.05; look/talk idles.",
+      "design": {
+        "age": "Adult unless later script establishes otherwise.",
+        "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
+        "wardrobe": "Seasonally modular neutral street clothes; jogger gets athletic layer",
+        "skin": "Diverse, original skin tones; no identity inference",
+        "hair": "Modular short/long styles and hair colors; headwear optional",
+        "eyes": "Diverse natural eye colors",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Fulfill the recurring scene function without stereotyped appearance",
+        "relationships": "Scene contacts only; unique persistent instance ID when needed"
+      },
+      "motion": {
+        "walkMps": 1.05,
+        "jogMps": 2.8,
+        "sprintMps": 5,
+        "leanDegrees": 5,
+        "blinkSeconds": {
+          "min": 2.4,
+          "max": 6.3
+        },
+        "lookAtRadiusM": 6.8
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            8500,
+            4000,
+            1200
+          ],
+          "textureMaxPx": 512,
+          "materialSlotsMax": 2,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 1024
+        }
+      },
+      "animation": {
+        "posture": "Relaxed strolling and pauses, curious head tilt",
+        "facial": "Natural blink, gaze shift and expression appropriate to context; crowd LOD uses head movement only",
+        "environment": "Look at storefront, pause and chat",
+        "vehicle": "Ordinary seated travel if assigned",
+        "item": "Shopping bag"
+      },
+      "voice": {
+        "cadence": "Natural role-appropriate pacing, no assigned regional or ethnic accent",
+        "emotion": "Contextual neutrality, interest, concern or relief",
+        "sample": "A good day to go for a walk.",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "phone",
+      "name": "Phone User",
+      "aliases": [],
+      "kind": "human",
+      "tier": "crowd",
+      "role": "Pedestrian on phone",
+      "sourceRefs": [
+        "world_sim.js#PERSONAS",
+        "world_sim.js#paceFor"
+      ],
+      "evidence": "Runtime PERSONAS pace 1.2; phone idle chance .45.",
+      "design": {
+        "age": "Adult unless later script establishes otherwise.",
+        "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
+        "wardrobe": "Seasonally modular neutral street clothes; jogger gets athletic layer",
+        "skin": "Diverse, original skin tones; no identity inference",
+        "hair": "Modular short/long styles and hair colors; headwear optional",
+        "eyes": "Diverse natural eye colors",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Fulfill the recurring scene function without stereotyped appearance",
+        "relationships": "Scene contacts only; unique persistent instance ID when needed"
+      },
+      "motion": {
+        "walkMps": 1.2,
+        "jogMps": 2.8,
+        "sprintMps": 5,
+        "leanDegrees": 5,
+        "blinkSeconds": {
+          "min": 2.4,
+          "max": 6.3
+        },
+        "lookAtRadiusM": 6.8
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            8500,
+            4000,
+            1200
+          ],
+          "textureMaxPx": 512,
+          "materialSlotsMax": 2,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 1024
+        }
+      },
+      "animation": {
+        "posture": "One relaxed elbow, head near phone, stop before longer replies",
+        "facial": "Natural blink, gaze shift and expression appropriate to context; crowd LOD uses head movement only",
+        "environment": "Walk, stop, check phone, pocket phone",
+        "vehicle": "Ordinary seated travel if assigned",
+        "item": "Phone"
+      },
+      "voice": {
+        "cadence": "Natural role-appropriate pacing, no assigned regional or ethnic accent",
+        "emotion": "Contextual neutrality, interest, concern or relief",
+        "sample": "I will call back in a minute.",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "talker",
+      "name": "Talker",
+      "aliases": [],
+      "kind": "human",
+      "tier": "crowd",
+      "role": "Sociable pedestrian",
+      "sourceRefs": [
+        "world_sim.js#PERSONAS",
+        "world_sim.js#paceFor"
+      ],
+      "evidence": "Runtime PERSONAS pace 1.2; talk idle chance .4.",
+      "design": {
+        "age": "Adult unless later script establishes otherwise.",
+        "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
+        "wardrobe": "Seasonally modular neutral street clothes; jogger gets athletic layer",
+        "skin": "Diverse, original skin tones; no identity inference",
+        "hair": "Modular short/long styles and hair colors; headwear optional",
+        "eyes": "Diverse natural eye colors",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Fulfill the recurring scene function without stereotyped appearance",
+        "relationships": "Scene contacts only; unique persistent instance ID when needed"
+      },
+      "motion": {
+        "walkMps": 1.2,
+        "jogMps": 2.8,
+        "sprintMps": 5,
+        "leanDegrees": 5,
+        "blinkSeconds": {
+          "min": 2.4,
+          "max": 6.3
+        },
+        "lookAtRadiusM": 6.8
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            8500,
+            4000,
+            1200
+          ],
+          "textureMaxPx": 512,
+          "materialSlotsMax": 2,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 1024
+        }
+      },
+      "animation": {
+        "posture": "Turn shoulders toward conversational partner, open gesture",
+        "facial": "Natural blink, gaze shift and expression appropriate to context; crowd LOD uses head movement only",
+        "environment": "Stand chatting, nod, continue walk",
+        "vehicle": "Ordinary seated travel if assigned",
+        "item": "Cup or bag"
+      },
+      "voice": {
+        "cadence": "Natural role-appropriate pacing, no assigned regional or ethnic accent",
+        "emotion": "Contextual neutrality, interest, concern or relief",
+        "sample": "How’s your day going?",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "jogger",
+      "name": "Jogger",
+      "aliases": [],
+      "kind": "human",
+      "tier": "crowd",
+      "role": "Recreational runner",
+      "sourceRefs": [
+        "world_sim.js#PERSONAS",
+        "world_sim.js#paceFor"
+      ],
+      "evidence": "Runtime PERSONAS active pace 2.9 jogging; no idle list. 1.4 walk is fallback design.",
+      "design": {
+        "age": "Adult unless later script establishes otherwise.",
+        "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
+        "wardrobe": "Seasonally modular neutral street clothes; jogger gets athletic layer",
+        "skin": "Diverse, original skin tones; no identity inference",
+        "hair": "Modular short/long styles and hair colors; headwear optional",
+        "eyes": "Diverse natural eye colors",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Fulfill the recurring scene function without stereotyped appearance",
+        "relationships": "Scene contacts only; unique persistent instance ID when needed"
+      },
+      "motion": {
+        "walkMps": 1.4,
+        "jogMps": 2.9,
+        "sprintMps": 5,
+        "leanDegrees": 5,
+        "blinkSeconds": {
+          "min": 2.4,
+          "max": 6.3
+        },
+        "lookAtRadiusM": 6.8
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            8500,
+            4000,
+            1200
+          ],
+          "textureMaxPx": 512,
+          "materialSlotsMax": 2,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 1024
+        }
+      },
+      "animation": {
+        "posture": "Light athletic cadence, natural counter swing",
+        "facial": "Natural blink, gaze shift and expression appropriate to context; crowd LOD uses head movement only",
+        "environment": "Jog, walk recovery, wait at crosswalk",
+        "vehicle": "Ordinary seated travel if assigned",
+        "item": "Unbranded watch"
+      },
+      "voice": {
+        "cadence": "Natural role-appropriate pacing, no assigned regional or ethnic accent",
+        "emotion": "Contextual neutrality, interest, concern or relief",
+        "sample": "On your left!",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "traffic-driver",
+      "name": "Traffic Driver",
+      "aliases": [],
+      "kind": "human",
+      "tier": "crowd",
+      "role": "Traffic vehicle occupant",
+      "sourceRefs": [
+        "gameplay.js#traffic",
+        "open_world.js#traffic-car-interaction"
+      ],
+      "evidence": "Current vehicle drivers react to interruptions.",
+      "design": {
+        "age": "Adult unless later script establishes otherwise.",
+        "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
+        "wardrobe": "Seasonal everyday street layer",
+        "skin": "Diverse, original skin tones; no identity inference",
+        "hair": "Modular short/long styles and hair colors; headwear optional",
+        "eyes": "Diverse natural eye colors",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Fulfill the recurring scene function without stereotyped appearance",
+        "relationships": "Scene contacts only; unique persistent instance ID when needed"
+      },
+      "motion": {
+        "walkMps": 1.4,
+        "jogMps": 2.9,
+        "sprintMps": 4.8,
+        "leanDegrees": 4.7,
+        "blinkSeconds": {
+          "min": 2.6,
+          "max": 6
+        },
+        "lookAtRadiusM": 6.8
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            8500,
+            4000,
+            1200
+          ],
+          "textureMaxPx": 512,
+          "materialSlotsMax": 2,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 1024
+        }
+      },
+      "animation": {
+        "posture": "Contextual posture; seated comfort or normal standing and walking",
+        "facial": "Natural blink, gaze shift and expression appropriate to context; crowd LOD uses head movement only",
+        "environment": "Sit, look toward mirrors, step out, walk toward sidewalk",
+        "vehicle": "Ordinary vehicle entry/exit for movement-connected roles",
+        "item": "Keys"
+      },
+      "voice": {
+        "cadence": "Natural role-appropriate pacing, no assigned regional or ethnic accent",
+        "emotion": "Contextual neutrality, interest, concern or relief",
+        "sample": "Can I help you?",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "police-officer",
+      "name": "Police Officer",
+      "aliases": [],
+      "kind": "human",
+      "tier": "crowd",
+      "role": "Fictional public-order NPC",
+      "sourceRefs": [
+        "police.js",
+        "police_world.js",
+        "open_world.js#officerModel"
+      ],
+      "evidence": "Current officer role; do not model a real officer or agency accurately.",
+      "design": {
+        "age": "Adult unless later script establishes otherwise.",
+        "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
+        "wardrobe": "Fictional uniform and ordinary equipment silhouettes",
+        "skin": "Diverse, original skin tones; no identity inference",
+        "hair": "Modular short/long styles and hair colors; headwear optional",
+        "eyes": "Diverse natural eye colors",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Fulfill the recurring scene function without stereotyped appearance",
+        "relationships": "Scene contacts only; unique persistent instance ID when needed"
+      },
+      "motion": {
+        "walkMps": 1.4,
+        "jogMps": 2.9,
+        "sprintMps": 4.8,
+        "leanDegrees": 4.7,
+        "blinkSeconds": {
+          "min": 2.6,
+          "max": 6
+        },
+        "lookAtRadiusM": 6.8
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            8500,
+            4000,
+            1200
+          ],
+          "textureMaxPx": 512,
+          "materialSlotsMax": 2,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 1024
+        }
+      },
+      "animation": {
+        "posture": "Contextual posture; seated comfort or normal standing and walking",
+        "facial": "Natural blink, gaze shift and expression appropriate to context; crowd LOD uses head movement only",
+        "environment": "Walk, run, radio gesture, stand, dialogue, de-escalation",
+        "vehicle": "Ordinary vehicle entry/exit for movement-connected roles",
+        "item": "Radio prop"
+      },
+      "voice": {
+        "cadence": "Natural role-appropriate pacing, no assigned regional or ethnic accent",
+        "emotion": "Contextual neutrality, interest, concern or relief",
+        "sample": "Can I help you?",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "desk-sergeant",
+      "name": "Desk Sergeant",
+      "aliases": [],
+      "kind": "human",
+      "tier": "crowd",
+      "role": "Fictional booking/release contact",
+      "sourceRefs": [
+        "world_sim.js#wakeLines"
+      ],
+      "evidence": "The release text mentions desk sergeant.",
+      "design": {
+        "age": "Adult unless later script establishes otherwise.",
+        "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
+        "wardrobe": "Fictional uniform and plain name-free badge",
+        "skin": "Diverse, original skin tones; no identity inference",
+        "hair": "Modular short/long styles and hair colors; headwear optional",
+        "eyes": "Diverse natural eye colors",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Fulfill the recurring scene function without stereotyped appearance",
+        "relationships": "Scene contacts only; unique persistent instance ID when needed"
+      },
+      "motion": {
+        "walkMps": 1.4,
+        "jogMps": 2.9,
+        "sprintMps": 4.8,
+        "leanDegrees": 4.7,
+        "blinkSeconds": {
+          "min": 2.6,
+          "max": 6
+        },
+        "lookAtRadiusM": 6.8
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            8500,
+            4000,
+            1200
+          ],
+          "textureMaxPx": 512,
+          "materialSlotsMax": 2,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 1024
+        }
+      },
+      "animation": {
+        "posture": "Contextual posture; seated comfort or normal standing and walking",
+        "facial": "Natural blink, gaze shift and expression appropriate to context; crowd LOD uses head movement only",
+        "environment": "Sit behind desk, speak, stand",
+        "vehicle": "Ordinary vehicle entry/exit for movement-connected roles",
+        "item": "Blank paperwork"
+      },
+      "voice": {
+        "cadence": "Natural role-appropriate pacing, no assigned regional or ethnic accent",
+        "emotion": "Contextual neutrality, interest, concern or relief",
+        "sample": "Can I help you?",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "nurse",
+      "name": "Nurse",
+      "aliases": [],
+      "kind": "human",
+      "tier": "crowd",
+      "role": "Fictional hospital contact",
+      "sourceRefs": [
+        "world_sim.js#wakeLines"
+      ],
+      "evidence": "Hospital wake line mentions nurse.",
+      "design": {
+        "age": "Adult unless later script establishes otherwise.",
+        "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
+        "wardrobe": "Neutral scrubs, comfortable shoes",
+        "skin": "Diverse, original skin tones; no identity inference",
+        "hair": "Modular short/long styles and hair colors; headwear optional",
+        "eyes": "Diverse natural eye colors",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Fulfill the recurring scene function without stereotyped appearance",
+        "relationships": "Scene contacts only; unique persistent instance ID when needed"
+      },
+      "motion": {
+        "walkMps": 1.4,
+        "jogMps": 2.9,
+        "sprintMps": 4.8,
+        "leanDegrees": 4.7,
+        "blinkSeconds": {
+          "min": 2.6,
+          "max": 6
+        },
+        "lookAtRadiusM": 6.8
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            8500,
+            4000,
+            1200
+          ],
+          "textureMaxPx": 512,
+          "materialSlotsMax": 2,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 1024
+        }
+      },
+      "animation": {
+        "posture": "Contextual posture; seated comfort or normal standing and walking",
+        "facial": "Natural blink, gaze shift and expression appropriate to context; crowd LOD uses head movement only",
+        "environment": "Stand, walk, seated paperwork, reassure visitor",
+        "vehicle": "Ordinary vehicle entry/exit for movement-connected roles",
+        "item": "Clipboard"
+      },
+      "voice": {
+        "cadence": "Natural role-appropriate pacing, no assigned regional or ethnic accent",
+        "emotion": "Contextual neutrality, interest, concern or relief",
+        "sample": "Can I help you?",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "shop-clerk",
+      "name": "Shop Clerk",
+      "aliases": [],
+      "kind": "human",
+      "tier": "crowd",
+      "role": "Fictional shop interaction role",
+      "sourceRefs": [
+        "shops.js",
+        "world_sim.js#openAt"
+      ],
+      "evidence": "Shop opening and service functionality; no named actor required.",
+      "design": {
+        "age": "Adult unless later script establishes otherwise.",
+        "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
+        "wardrobe": "Generic store polo/apron, no real logos",
+        "skin": "Diverse, original skin tones; no identity inference",
+        "hair": "Modular short/long styles and hair colors; headwear optional",
+        "eyes": "Diverse natural eye colors",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Fulfill the recurring scene function without stereotyped appearance",
+        "relationships": "Scene contacts only; unique persistent instance ID when needed"
+      },
+      "motion": {
+        "walkMps": 1.4,
+        "jogMps": 2.9,
+        "sprintMps": 4.8,
+        "leanDegrees": 4.7,
+        "blinkSeconds": {
+          "min": 2.6,
+          "max": 6
+        },
+        "lookAtRadiusM": 6.8
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            8500,
+            4000,
+            1200
+          ],
+          "textureMaxPx": 512,
+          "materialSlotsMax": 2,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 1024
+        }
+      },
+      "animation": {
+        "posture": "Contextual posture; seated comfort or normal standing and walking",
+        "facial": "Natural blink, gaze shift and expression appropriate to context; crowd LOD uses head movement only",
+        "environment": "Stand behind counter, greet, handle generic item",
+        "vehicle": "Ordinary vehicle entry/exit for movement-connected roles",
+        "item": "Receipt"
+      },
+      "voice": {
+        "cadence": "Natural role-appropriate pacing, no assigned regional or ethnic accent",
+        "emotion": "Contextual neutrality, interest, concern or relief",
+        "sample": "Can I help you?",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "service-worker",
+      "name": "Service Worker",
+      "aliases": [],
+      "kind": "human",
+      "tier": "crowd",
+      "role": "Generic logistics or worksite extra",
+      "sourceRefs": [
+        "jobs.js",
+        "story_campaign.mjs#CAMPAIGN"
+      ],
+      "evidence": "Job and cargo interactions imply background workers.",
+      "design": {
+        "age": "Adult unless later script establishes otherwise.",
+        "build": "Diverse ordinary adult builds; no role-specific body or identity stereotype",
+        "wardrobe": "Weathered workwear, gloves and practical footwear",
+        "skin": "Diverse, original skin tones; no identity inference",
+        "hair": "Modular short/long styles and hair colors; headwear optional",
+        "eyes": "Diverse natural eye colors",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Fulfill the recurring scene function without stereotyped appearance",
+        "relationships": "Scene contacts only; unique persistent instance ID when needed"
+      },
+      "motion": {
+        "walkMps": 1.4,
+        "jogMps": 2.9,
+        "sprintMps": 4.8,
+        "leanDegrees": 4.7,
+        "blinkSeconds": {
+          "min": 2.6,
+          "max": 6
+        },
+        "lookAtRadiusM": 6.8
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            8500,
+            4000,
+            1200
+          ],
+          "textureMaxPx": 512,
+          "materialSlotsMax": 2,
+          "rig": "Quaternius universal humanoid or current compatible rig"
+        },
+        "unreal": {
+          "target": "UE5 MetaHuman-compatible original character, subject to retarget and licensing verification",
+          "textureMaxPx": 1024
+        }
+      },
+      "animation": {
+        "posture": "Contextual posture; seated comfort or normal standing and walking",
+        "facial": "Natural blink, gaze shift and expression appropriate to context; crowd LOD uses head movement only",
+        "environment": "Stand, walk, safe cargo handoff, clipboard",
+        "vehicle": "Ordinary vehicle entry/exit for movement-connected roles",
+        "item": "Clipboard"
+      },
+      "voice": {
+        "cadence": "Natural role-appropriate pacing, no assigned regional or ethnic accent",
+        "emotion": "Contextual neutrality, interest, concern or relief",
+        "sample": "Can I help you?",
+        "source": "Original suggested line; not canonical dialogue"
+      }
+    },
+    {
+      "id": "ringo",
+      "name": "ROC Ringo",
+      "aliases": [
+        "Ringo",
+        "roc.companion.ringo"
+      ],
+      "kind": "quadruped",
+      "tier": "animal",
+      "role": "Playable-world companion cat",
+      "sourceRefs": [
+        "ART_BIBLE.md#5-character-art-and-motion",
+        "gameplay.js#RINGO",
+        "open_world.js#ringoModel"
+      ],
+      "evidence": "Orange-and-white cat and lick behavior supported by existing art and code; current prototype green eyes and white paws. Preserve approved markings. No real pet likeness beyond specified visual identity.",
+      "design": {
+        "age": "Adult or age unknown; exact age unestablished.",
+        "build": "Compact domestic cat; current shape subject to revised approved model",
+        "wardrobe": "No clothes; optional plain collar only with art approval.",
+        "skin": "Natural animal skin beneath fur; nose/pads with roughness.",
+        "hair": "Orange tabby coat, white chest/muzzle/paws; preserve stripe placement across LOD; whisker cards or baked",
+        "eyes": "Green prototype choice",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Curious companion; stays near player",
+        "relationships": "Connor companion"
+      },
+      "motion": {
+        "walkMps": 1.5,
+        "jogMps": 4.4,
+        "sprintMps": 7.6,
+        "leanDegrees": 6,
+        "blinkSeconds": {
+          "min": 2.5,
+          "max": 8.0
+        },
+        "lookAtRadiusM": 7.5
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            7000,
+            3200,
+            1100
+          ],
+          "textureMaxPx": 512,
+          "materialSlotsMax": 2,
+          "rig": "Species-specific quadruped rig"
+        },
+        "unreal": {
+          "target": "UE5 species-specific skeletal mesh",
+          "textureMaxPx": 1024
+        }
+      },
+      "animation": {
+        "posture": "Quadruped head/neck/tail follow natural center of mass",
+        "facial": "Blink and slow blink; ear flick, whisker forward, sniff, head lick",
+        "environment": "Follow, come, stay, scout, fetch, sit, groom, idle, turn, climb approved small surfaces only",
+        "vehicle": "Hop safely into existing passenger position; seated or curled pose",
+        "item": "Carry light game token visually; no human rig"
+      },
+      "voice": {
+        "cadence": "No human voice; original short meows/purr if approved",
+        "emotion": "Curiosity, comfort, startle through body language",
+        "sample": "[soft meow]",
+        "source": "Non-verbal proposed sound; no voice actor imitation"
+      }
+    },
+    {
+      "id": "sammy",
+      "name": "Sammy",
+      "aliases": [],
+      "kind": "quadruped",
+      "tier": "animal",
+      "role": "Narrative family dog",
+      "sourceRefs": [
+        "docs/STORY_BIBLE.md#extended-syndicate--contacts",
+        "story_campaign.mjs#CAMPAIGN-mission-8"
+      ],
+      "evidence": "Narrative Akita; campaign travel message only. Color/appearance unknown.",
+      "design": {
+        "age": "Adult or age unknown; exact age unestablished.",
+        "build": "Original Akita-inspired silhouette, no real-pet markings inferred",
+        "wardrobe": "No clothes; optional plain collar only with art approval.",
+        "skin": "Natural animal skin beneath fur; nose/pads with roughness.",
+        "hair": "Cream and muted reddish topcoat design choice, soft undercoat card normals",
+        "eyes": "Dark brown design choice",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Stay comfortable near family",
+        "relationships": "Cal and Noa’s pet; Lola co-traveler"
+      },
+      "motion": {
+        "walkMps": 1.4,
+        "jogMps": 3.5,
+        "sprintMps": 6.8,
+        "leanDegrees": 6,
+        "blinkSeconds": {
+          "min": 2.8,
+          "max": 7.5
+        },
+        "lookAtRadiusM": 8
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            7000,
+            3200,
+            1100
+          ],
+          "textureMaxPx": 512,
+          "materialSlotsMax": 2,
+          "rig": "Species-specific quadruped rig"
+        },
+        "unreal": {
+          "target": "UE5 species-specific skeletal mesh",
+          "textureMaxPx": 1024
+        }
+      },
+      "animation": {
+        "posture": "Alert but relaxed canine quadruped",
+        "facial": "Ear flick, blink, pant, soft head tilt",
+        "environment": "Walk, trot, sit, lie, sniff, rest in safe family area",
+        "vehicle": "Board and rest in safe travel pose",
+        "item": "Toy or leash as visual prop"
+      },
+      "voice": {
+        "cadence": "No human voice; soft original dog sounds",
+        "emotion": "Curiosity, comfort, startle through body language",
+        "sample": "[gentle pant]",
+        "source": "Non-verbal proposed sound; no voice actor imitation"
+      }
+    },
+    {
+      "id": "lola",
+      "name": "Lola",
+      "aliases": [],
+      "kind": "quadruped",
+      "tier": "animal",
+      "role": "Narrative family cat",
+      "sourceRefs": [
+        "docs/STORY_BIBLE.md#extended-syndicate--contacts",
+        "story_campaign.mjs#CAMPAIGN-mission-8"
+      ],
+      "evidence": "Narrative grey domestic cat; campaign travel message only. No exact markings.",
+      "design": {
+        "age": "Adult or age unknown; exact age unestablished.",
+        "build": "Original domestic cat shape",
+        "wardrobe": "No clothes; optional plain collar only with art approval.",
+        "skin": "Natural animal skin beneath fur; nose/pads with roughness.",
+        "hair": "Soft gray fur palette and subtle cool variation; not Ringo recolored silhouette",
+        "eyes": "Amber design choice",
+        "identityPolicy": "Original fictional design; unconfirmed visual traits are choices, not a real-person likeness."
+      },
+      "narrative": {
+        "motivation": "Stay near familiar family",
+        "relationships": "Cal and Noa’s pet; Sammy co-traveler"
+      },
+      "motion": {
+        "walkMps": 1.35,
+        "jogMps": 3.8,
+        "sprintMps": 7,
+        "leanDegrees": 6,
+        "blinkSeconds": {
+          "min": 2.8,
+          "max": 8
+        },
+        "lookAtRadiusM": 6.8
+      },
+      "performance": {
+        "web": {
+          "format": "GLB",
+          "lodTriangles": [
+            7000,
+            3200,
+            1100
+          ],
+          "textureMaxPx": 512,
+          "materialSlotsMax": 2,
+          "rig": "Species-specific quadruped rig"
+        },
+        "unreal": {
+          "target": "UE5 species-specific skeletal mesh",
+          "textureMaxPx": 1024
+        }
+      },
+      "animation": {
+        "posture": "Relaxed cautious quadruped, tail balance",
+        "facial": "Blink, ear flick, sniff, groom",
+        "environment": "Walk, trot, sit, groom, carrier rest",
+        "vehicle": "Carrier/seat rest in travel scene; never uncontrolled movement during car action",
+        "item": "Toy visual only"
+      },
+      "voice": {
+        "cadence": "No human voice; original short cat sounds",
+        "emotion": "Curiosity, comfort, startle through body language",
+        "sample": "[quiet meow]",
+        "source": "Non-verbal proposed sound; no voice actor imitation"
+      }
+    }
+  ]
+}
