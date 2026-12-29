@@ -6,6 +6,7 @@ import {coat,air,coatScene,wear,setSunlight} from '/surface.js';
 import {ShaftPass} from '/shafts.js';
 import {mountSibley,mercantileDoor} from './sibley.js';
 import {interiors} from '/interiors.js';
+import {createSubway} from '/subway3d.js';
 // ROC Bottom 3D street test: streamed county chunks + downtown LiDAR/aerial detail, third-person character.
 // World coordinates are metres east (x) / north (y) of the ROC origin; Three.js uses x east, y up, z south.
 import * as THREE from '/vendor/three.module.min.js';
@@ -45,6 +46,7 @@ import {tickProps, loadProps, hasProp, placeProps as placeScanned} from '/props3
 import {addSurveyObjects} from '/survey_objects3d.js';
 import {mergedPoints} from '/street_asset_core.mjs';
 import {registerTurf,tickGrass,setGrassScan,groundGrass} from '/foliage3d.js';
+import {turfNeedsConform} from '/vegetation_core.mjs';
 import {plantTrees, leafLitter, litterTexture, leafTexture, tickTrees, settleHeights, treePits} from '/tree3d.js';
 import {flagstones, flagAngle, flagUV} from '/sidewalk.js';
 import {addPuddles, addLowRelief, updateReflection} from '/wet_reflect.js';
@@ -1248,6 +1250,10 @@ function buildChunk(id, features, d, streets) {
         if(terrain&&['road','sidewalk','parking','white','yellow','bike','crosswalk'].includes(surface.kind)){
           const heights=[a,b,c].map(pt=>meshHeight(...pt)),grid=terrain.grid*QUALITY.terrainStep;
           if(Math.max(...heights)-Math.min(...heights)>.32)pieces=conformTerrainTriangle([a,b,c],x0,y0,grid);
+        }else if(terrain&&surface.kind==='grass'&&turfNeedsConform([a,b,c],meshHeight,surface.lift??lift.grass)){
+          // Existing turf overlays cut through the LiDAR diagonal on the
+          // gorge bank, exposing dark facets. Split only risky grass triangles.
+          pieces=conformTerrainTriangle([a,b,c],x0,y0,terrain.grid*QUALITY.terrainStep);
         }
         for(const [p,q,r] of pieces)builders[surface.kind]?.tri(xyz(p),xyz(q),xyz(r),up,uv(p),uv(q),uv(r));
       };
@@ -2372,6 +2378,14 @@ function placeFailureCamera(){
   SIGHT.value.copy(center);
 }
 const gps=new window.GPS(()=>me.ready?me:null,()=>world,()=>{keys.clear();if(document.pointerLockElement)document.exitPointerLock?.();},false,fastTravelWaypoint);
+const subway=createSubway(THREE,renderer,canvas,gps,{
+ position:()=>me,
+ canEnter:()=>me.ready&&!REVIEW&&!controlsLocked()&&!SHELL?.paused&&!OW?.driving&&!OW?.carAction&&!OW?.story?.phoneOpen&&!OW?.wheelOpen,
+ before:()=>{writeSave();keys.clear();tapped.clear();document.exitPointerLock?.();},
+ reset:()=>{keys.clear();tapped.clear();cam.aimHeld=false;},
+ canSurface:s=>(!regionMap||regionMap.contains(...s.point))&&!!world?.chunks?.some(c=>c.id===stream?.id(...s.point)),
+ surface:s=>fastTravelWaypoint([...s.point],s.name+' · Heritage Subway')
+});
 $('open-map').onclick=e=>{e.preventDefault();gps.toggle();};
 addEventListener('keydown', e => { if(e.target?.matches?.('input,textarea,select,[contenteditable=true]')||OW?.story?.phoneOpen||OW?.wheelOpen||SHELL?.paused)return; const k = e.key.toLowerCase(); if((k==='m'&&!e.repeat&&e.target?.tagName!=='INPUT')||(k==='escape'&&gps.opened)){e.preventDefault();gps.toggle();return;}if(gps.opened)return; if (['w', 'a', 's', 'd', ' ', 'shift', 'alt', 'x', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); if (!e.repeat) tapped.add(k); keys.add(k); } if (k === 'control' && !e.repeat) me.crouchOn = !me.crouchOn; if (k === 'v' && !e.repeat && !e.ctrlKey) { const m = rig.cycle(); toast('Camera: ' + {near: 'close', mid: 'standard', far: 'far', first: 'first person'}[m]); try { localStorage.setItem('roc.camera.v1', m); } catch {} } if (k === 'r' && !e.repeat) respawn(); if (k === 'h' && !e.repeat && !OW?.driving) $('help').hidden = !$('help').hidden; });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
@@ -2828,6 +2842,7 @@ const rooms = interiors(THREE, scene, renderer, canvas, insideRing,
   (x,y) => !colliderHit(x,y,walkGroundAt(x,y)), walkGroundAt, () => {keys.clear(); tapped.clear(); reviewControls?.clearMotion();}, room=>coatScene(room,LOW,true));
 function loop(now) {
   const realDt=Math.max(0,(now-last)/1000),dt=Math.min(.25,realDt); last=now;
+  if (subway.draw(realDt)) { requestAnimationFrame(loop); return; }
   if (rooms.draw(dt)) { reviewControls?.frame(now); requestAnimationFrame(loop); return; }
   if(REVIEW){reviewFrame(now,dt);return;}
   const start = TRAVEL ? [TRAVEL.x, TRAVEL.y] : SAVE ? [SAVE.player.x, SAVE.player.y] : spawnPoint;

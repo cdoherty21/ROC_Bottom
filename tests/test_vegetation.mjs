@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {treeKey,vegetationHash,treeLook,grassSample,grassBudget} from '../vegetation_core.mjs';
+import {treeKey,vegetationHash,treeLook,grassSample,grassBudget,nearTreeBudget,natureBudget,patchNoise,growthPatch,barkRadius,natureSample,natureKind,turfNeedsConform} from '../vegetation_core.mjs';
 import {TREE_INVENTORY} from '../tree_inventory.mjs';
 const choices=new Set(),ids=new Set();
 for(const [key,record] of Object.entries(TREE_INVENTORY)){
@@ -22,3 +22,33 @@ for(let i=-50;i<50;i++)for(let j=-10;j<10;j++){
 }
 assert.equal(grassBudget(true),2200);assert.equal(grassBudget(false),5500);
 console.log('Foliage data, stable species keys, varied grass and fixed instance budgets passed:',ids.size);
+
+assert.equal(nearTreeBudget(true),12);assert.equal(nearTreeBudget(false),36);
+assert.deepEqual(natureBudget(true),{broadleaf:105,sedge:55,stone:32});
+assert.deepEqual(natureBudget(false),{broadleaf:230,sedge:110,stone:75});
+let count=0,spread=new Set();
+for(let i=-24;i<24;i++)for(let j=-24;j<24;j++){
+  const x=i*.31,y=j*.31,v=growthPatch(x,y);
+  assert.ok(v>=0&&v<=1);assert.equal(v,growthPatch(x,y));
+  assert.ok(Math.abs(patchNoise(x,y,5.7,83)-patchNoise(x+.001,y,5.7,83))<.002);
+  const n=natureSample(i,j);assert.deepEqual(n,natureSample(i,j));if(!n)continue;
+  count++;assert.ok(n.x>i*1.12&&n.x<(i+1)*1.12&&n.y>j*1.12&&n.y<(j+1)*1.12);
+  assert.equal(natureKind(n,.81,false),null);
+  const lawn=natureKind(n,0,false,'summer');if(lawn){assert.equal(lawn.kind,'broadleaf');assert.ok(lawn.height<.13);spread.add(lawn.spread.toFixed(3));}
+  const bank=natureKind(n,.24,true);if(bank&&bank.kind==='stone')assert.ok(bank.height<=.2);
+}
+assert.ok(count>300&&spread.size>30);
+const shape={r:.4,shape:.5,patch:.55};assert.equal(natureKind(shape,0,true).kind,'sedge');assert.equal(natureKind(shape,0,false).kind,'broadleaf');
+assert.equal(natureKind({...shape,r:.07},.22,true).kind,'stone');assert.equal(natureKind({...shape,r:.07},0,false,'fall').litter,true);
+for(let i=0;i<100;i++){const a=i/100*2*Math.PI;const radius=barkRadius(.02,a,.04,23,1);assert.ok(radius>=.015&&radius<=.04);assert.ok(Math.abs(barkRadius(.02,a,.04,23,0)-barkRadius(.02,a+2*Math.PI,.04,23,0))<1e-10);}
+assert.ok(barkRadius(.02,0,0,23,1)>barkRadius(.02,0,0,23,0));
+console.log('Organic bark radius, nonperiodic growth patches, deterministic nature accents, shore/slope gates and LOD caps passed');
+
+import {terrainMeshHeight,conformTerrainTriangle} from '../road_grade_core.mjs';
+const tr=[[0,0],[4,0],[0,4]],terrain={x0:0,y0:0,n:2,grid:4,h:[0,0,0,2]};
+const hh=(x,y)=>terrainMeshHeight(terrain,x,y,1);
+assert.equal(turfNeedsConform(tr,(x,y)=>x*.12+y*.04),false);
+assert.ok(turfNeedsConform(tr,hh),'ridge through diagonal needs alignment');
+const pieces=conformTerrainTriangle(tr,0,0,4);assert.ok(pieces.length>1);
+for(const p of pieces){const [x,y]=[0,1].map(i=>p.reduce((sum,q)=>sum+q[i],0)/3);assert.ok(Math.abs(p.reduce((sum,q)=>sum+hh(...q),0)/3-hh(x,y))<1e-8);}
+console.log('Grass overlay follows terrain diagonal only where needed.');

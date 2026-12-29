@@ -119,6 +119,11 @@ WATER.onBeforeCompile = shader => {
         float streak = texture2D(uFoamTex, vec2(p.x * .09 + p.y * .09, vWPos.y * .045 + uTime * 1.4)).r;
         float churn = foamAt(p, vFlow, 9.);
         float foam = clamp(vFoam * (.55 + churn * .9) - (1. - vFoam) * .2, 0., 1.);
+        // Existing depth field supplies shore proximity. Small, irregular
+        // shoal streaks only in moving water; calm canals do not turn white.
+        float shore=(1.-smoothstep(.10,.85,vDepth))*(1.-vSteep);
+        float lip=shore*smoothstep(.18,.70,length(vFlow))*smoothstep(.62,.91,churn);
+        foam=max(foam,lip*.11);
         // Curtain: tea-brown sheets with white streaks (High Falls in the Commons photos).
         float curtain = vSteep * (.35 + .65 * smoothstep(.4, .8, streak));
         foam = max(foam * (1. - vSteep), curtain);
@@ -127,6 +132,8 @@ WATER.onBeforeCompile = shader => {
         // Falling water reads tan-brown with white streaks; churned pool water is tan-white.
         vec3 white = mix(vec3(.86, .80, .68), vec3(.95, .94, .90), smoothstep(.55, .95, churn + streak * vSteep));
         vec3 body = mix(shallow, deep, depth);
+        float edgeRipple=sin(vDepth*17.-uTime*.9+churn*3.);
+        body*=mix(1.,.83+.11*churn+.045*edgeRipple,shore*.58);
         // Caustics: ripples focus the sun into a moving net of light on the bed. The Genesee is silty, so the net is
         // gone below about half a metre; this is an estimate from the river's colour, not a measured clarity.
         float clear = exp(-vDepth / .38) * smoothstep(.02, .1, vDepth) * uSun * (1. - foam);
