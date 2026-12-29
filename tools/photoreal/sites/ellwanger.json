@@ -1,0 +1,176 @@
+{
+ "place": {
+  "use": "Apartments over ground-floor commercial space",
+  "address": "39 State Street",
+  "built": "1888",
+  "about": "Built as the head office of the Ellwanger & Barry nursery business, in the years when Rochester owners raced to put up the tallest building. Offices for most of its life, it was turned into 64 apartments in 2024.",
+  "tenants": [
+   {
+    "name": "Oak & Iron Lofts",
+    "kind": "Apartments",
+    "where": "floors 2 to 8, 64 homes",
+    "status": "open"
+   },
+   {
+    "name": "Ground-floor commercial space",
+    "kind": "Tenant not confirmed",
+    "where": "street floor",
+    "status": "unknown"
+   }
+  ],
+  "checked": "2026-12-28",
+  "evidence": "The State Street front and the visible part of the north side follow photographs from 2024. The apartments are listed as Oak & Iron Lofts; no sign with that name was seen, so none is shown. Photographs show fitted shop rooms but no business could be confirmed, so the shops carry no name.",
+  "sources": [
+   "https://lahinchgroup.com/ellwanger-barry-building-39-state-street/",
+   "https://hb1872.build/project/ellwanger/",
+   "https://rbj.net/2022/08/05/rehab-of-ellwanger-and-barry-building-underway-by-syracuse-group/",
+   "https://www.apartments.com/oak-iron-lofts-rochester-ny/c39hf9f/"
+  ],
+  "signs": {
+   "ellwanger": {
+    "text": "ELLWANGER & BARRY BUILDING",
+    "style": "letters",
+    "fg": "#8a4f1f",
+    "bg": "",
+    "font": "serif",
+    "lit": 0.3
+   },
+   "ellwanger-39": {
+    "text": "39|STATE|STREET",
+    "style": "letters",
+    "fg": "#c9a24a",
+    "bg": "",
+    "font": "serif",
+    "lit": 0.4
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://hb1872.build/project/ellwanger/",
+   "credit": "Hueber-Breuer Construction, 2024",
+   "shows": "State Street front straight on, from the north-east with the north side, and from the air"
+  },
+  {
+   "url": "https://commons.wikimedia.org/wiki/File:Ellwanger_and_Barry_Building.jpg",
+   "credit": "Wikimedia Commons",
+   "shows": "The front during the renovation, natural stone colour, number over the south door"
+  },
+  {
+   "url": "https://images3.loopnet.com/d2/PfPMM5Z_VIHIZZckeyuPMSa07Ce_XQrJ5RB69qeTJ8I/document.pdf",
+   "credit": "Buckingham Properties leasing sheet, older",
+   "shows": "The front and the south side"
+  }
+ ],
+ "views": {
+  "ellwanger-front": {
+   "note": "Ellwanger & Barry Building, straight on from across State Street",
+   "x": -1377.8,
+   "y": 439.6,
+   "h": 1.7,
+   "yaw": 121.7,
+   "pitch": 24,
+   "fov": 82,
+   "hour": 9.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "summer",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "ellwanger-photo": {
+   "note": "From the north on State Street, front and north side as in the 2024 photograph",
+   "x": -1407.0,
+   "y": 464.0,
+   "h": 1.7,
+   "yaw": -176,
+   "pitch": 25,
+   "fov": 80,
+   "hour": 9.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "summer",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "ellwanger-door": {
+   "note": "On the sidewalk: the number 39 door and the main entrance",
+   "x": -1391.9,
+   "y": 426.3,
+   "h": 1.7,
+   "yaw": 121.7,
+   "pitch": 10,
+   "fov": 94,
+   "hour": 9.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "summer",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "ellwanger-south": {
+   "note": "From the south, across State Street at the Four Corners end",
+   "x": -1365.7,
+   "y": 414.3,
+   "h": 1.7,
+   "yaw": 97,
+   "pitch": 24,
+   "fov": 72,
+   "hour": 9.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "summer",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "ellwanger-roof": {
+   "note": "From the air over State Street: roof houses, cornice and north side",
+   "x": -1372,
+   "y": 463,
+   "h": 42,
+   "yaw": 140,
+   "pitch": -9,
+   "fov": 58,
+   "hour": 9.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "summer",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "ellwanger-top": {
+   "note": "Tower, cornice and arches",
+   "x": -1385.0,
+   "y": 435.0,
+   "h": 1.7,
+   "yaw": 121.7,
+   "pitch": 45,
+   "fov": 50,
+   "hour": 9.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "summer",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ },
+ "evidence": "Front, tower, cornice and north side: Hueber-Breuer photographs of 2024, checked with a Wikimedia Commons photograph and an older leasing sheet. Outline OSM, roof heights LiDAR. Back, south side behind the front, roof plant and the depth of the shop fronts are estimates."
+}

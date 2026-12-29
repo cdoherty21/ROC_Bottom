@@ -1,0 +1,192 @@
+{
+ "place": {
+  "use": "Federal courthouse and government offices",
+  "address": "100 State Street",
+  "built": "1973; architects Samuel Paul and Seymour Jarmul",
+  "about": "Rochester's federal building, home of the U.S. District Court since 1973. It took over from the old Federal Building across the street, now City Hall, and was named for Kenneth B. Keating in 1979. The yellow sculpture on the lawn is Equilateral Six.",
+  "tenants": [
+   {
+    "name": "U.S. District Court, Western District of New York",
+    "kind": "Court",
+    "where": "100 State Street",
+    "status": "open"
+   },
+   {
+    "name": "U.S. Attorney's Office, Rochester Branch",
+    "kind": "Government office",
+    "where": "in the building",
+    "status": "open"
+   },
+   {
+    "name": "Office of the United States Trustee",
+    "kind": "Government office",
+    "where": "in the building",
+    "status": "open"
+   },
+   {
+    "name": "U.S. Senate offices",
+    "kind": "Offices of senators Schumer and Gillibrand",
+    "where": "in the building",
+    "status": "open"
+   }
+  ],
+  "checked": "2026-12-28",
+  "evidence": "State Street front, entrance court, name and sculpture follow photos from 2007 to 2026. The old post office space was reported empty in February 2026. The south-east side, the rear and the roofs are estimates from laser heights.",
+  "sources": [
+   "https://www.fjc.gov/history/courthouse/rochester-new-york-1973",
+   "https://www.wxxinews.org/local-news/2026-02-27/rochesters-federal-courthouse-could-double-as-immigrant-detention-center",
+   "https://www.justice.gov/usao-wdny/rochester-branch",
+   "https://www.justice.gov/ust/ust-regions-r02/region-2-western-district-new-york-rochester-division",
+   "https://art.gsa.gov/artworks/18564/equilateral-six",
+   "https://en.wikipedia.org/wiki/Rochester_City_Hall_(New_York)"
+  ],
+  "signs": {
+   "keating_name": {
+    "text": "KENNETH B. KEATING FEDERAL BUILDING & U.S. COURTHOUSE",
+    "style": "letters",
+    "fg": "#e6e6e2",
+    "bg": "",
+    "font": "sans",
+    "lit": 0.5
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://www.fjc.gov/history/courthouse/rochester-new-york-1973",
+   "credit": "U.S. General Services Administration, 2007",
+   "shows": "Tower from State Street: bays, slots, piers, roof slab"
+  },
+  {
+   "url": "https://www.wxxinews.org/local-news/2026-02-27/rochesters-federal-courthouse-could-double-as-immigrant-detention-center",
+   "credit": "Max Schulte, WXXI News",
+   "shows": "Entrance court straight on: black panels, name, doors, planters"
+  },
+  {
+   "url": "https://stock.adobe.com/images/exterior-of-the-kenneth-b-keating-federal-building-and-courthouse-in-downtown-rochester-new-york-serving-federal-judicial-and-government-functions-in-the-western-district-of-new-york/2213025432",
+   "credit": "Pelow Media, Adobe Stock",
+   "shows": "Whole State Street side: tower, link and low block"
+  },
+  {
+   "url": "https://www.justice.gov/usao-wdny/rochester-branch",
+   "credit": "U.S. Department of Justice",
+   "shows": "Low block, sculpture and the tower's roof storey from the south"
+  },
+  {
+   "url": "https://art.gsa.gov/artworks/18564/equilateral-six",
+   "credit": "GSA, Charlotte Cohen",
+   "shows": "Equilateral Six"
+  }
+ ],
+ "views": {
+  "keating-corner": {
+   "note": "Same angle as the 2007 GSA photograph",
+   "x": -1455.3,
+   "y": 540.8,
+   "h": 1.7,
+   "yaw": -21.1,
+   "pitch": 21,
+   "fov": 72,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "keating-front": {
+   "note": "Across State Street, like the stock photograph",
+   "x": -1455.1,
+   "y": 525.8,
+   "h": 1.7,
+   "yaw": -57.8,
+   "pitch": 12,
+   "fov": 84,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "keating-door": {
+   "note": "Standing in the entrance court",
+   "x": -1433.2,
+   "y": 551.5,
+   "h": 1.7,
+   "yaw": -59.0,
+   "pitch": 7,
+   "fov": 72,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "keating-court": {
+   "note": "Entrance court from the sidewalk, like the news photograph",
+   "x": -1455.3,
+   "y": 537.9,
+   "h": 1.7,
+   "yaw": -58.6,
+   "pitch": 9,
+   "fov": 55,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "keating-lawn": {
+   "note": "Sculpture and low block from the south",
+   "x": -1422.5,
+   "y": 506.9,
+   "h": 1.7,
+   "yaw": -0.0,
+   "pitch": 9,
+   "fov": 70,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "keating-rear": {
+   "note": "Tower and low block from the car park behind",
+   "x": -1351.2,
+   "y": 593.8,
+   "h": 1.7,
+   "yaw": 106.8,
+   "pitch": 6,
+   "fov": 75,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ },
+ "evidence": "State Street side from five photographs (2007 to 2026), heights from LiDAR; the south-east side, rear, north-west ground floor and roofs are estimates."
+}

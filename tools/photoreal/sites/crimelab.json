@@ -1,0 +1,185 @@
+{
+ "place": {
+  "use": "County forensic laboratory",
+  "address": "85 West Broad Street",
+  "built": "2011",
+  "about": "Scientists here study evidence for police and courts in the region: DNA, drugs, fire debris, firearms and tool marks. It replaced an older laboratory in the Civic Center. The building holds the top green-building rating, LEED Platinum.",
+  "tenants": [
+   {
+    "name": "Monroe County Crime Laboratory",
+    "kind": "Forensic laboratory",
+    "where": "Whole building",
+    "status": "open"
+   }
+  ],
+  "checked": "2026-12-28",
+  "evidence": "Both street fronts, the entrance canopy and the three sunshades follow photos published by the builders. The south and east sides, the roof and small sizes are estimates.",
+  "sources": [
+   "https://www.monroecounty.gov/safety-crimelab",
+   "https://pikecs.com/portfolio/monroe-county-crime-lab/",
+   "https://www.taylorthebuilders.com/projects/monroe-county-crime-lab/",
+   "https://nydailyrecord.com/2011/02/02/monroe-countys-new-crime-lab-goes-high-tech-and-green/"
+  ],
+  "signs": {
+   "name": {
+    "text": "MONROE COUNTY CRIME LABORATORY",
+    "style": "letters",
+    "fg": "#8f9396",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "addr": {
+    "text": "85 West Broad Street",
+    "style": "letters",
+    "fg": "#57504a",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://pikecs.com/wp-content/uploads/2022/12/DPP_028_29_30_fused-1600x1200-1.jpg",
+   "credit": "The Pike Company",
+   "shows": "Both street fronts and the entrance corner from Broad Street"
+  },
+  {
+   "url": "https://pikecs.com/wp-content/uploads/2022/12/Monroe-County-Crime-Lab2790-x-1857-scaled.jpg",
+   "credit": "The Pike Company",
+   "shows": "Entrance and the Plymouth Avenue front"
+  },
+  {
+   "url": "https://pikecs.com/wp-content/uploads/2022/12/DPP_079_80_81_fused-1600x1200-1.jpg",
+   "credit": "The Pike Company",
+   "shows": "Canopy lettering and sunshades from below"
+  },
+  {
+   "url": "https://www.taylorthebuilders.com/wp-content/uploads/2022/10/Monroe-County-Crime-Lab-1.jpg",
+   "credit": "Taylor, the Builders",
+   "shows": "Plymouth Avenue front from across the crossing"
+  },
+  {
+   "url": "https://www.taylorthebuilders.com/wp-content/uploads/2022/10/Monroe-County-Crime-Lab-2.jpg",
+   "credit": "Taylor, the Builders",
+   "shows": "Canopy, columns and lobby glass"
+  },
+  {
+   "url": "https://nydailyrecord.com/files/2011/02/MC-Crime-Lab-1vb.gif",
+   "credit": "The Daily Record, 2011",
+   "shows": "Entrance corner in winter"
+  }
+ ],
+ "views": {
+  "crimelab-corner": {
+   "note": "Crime Laboratory from Broad and Plymouth, as in the Pike photo",
+   "x": -1528.82,
+   "y": 166.81,
+   "h": 1.7,
+   "yaw": -133.1,
+   "pitch": 15,
+   "fov": 67,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "crimelab-plymouth": {
+   "note": "Crime Laboratory, Plymouth Avenue front, close to the Taylor photo",
+   "x": -1540.94,
+   "y": 143.44,
+   "h": 1.7,
+   "yaw": -101.4,
+   "pitch": 13,
+   "fov": 74,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "crimelab-door": {
+   "note": "Crime Laboratory, under the canopy at the door",
+   "x": -1514.99,
+   "y": 155.82,
+   "h": 1.7,
+   "yaw": -134.3,
+   "pitch": 6,
+   "fov": 72,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "crimelab-bays": {
+   "note": "Crime Laboratory, ground-floor bays on Plymouth",
+   "x": -1520.78,
+   "y": 137.22,
+   "h": 1.7,
+   "yaw": -123.7,
+   "pitch": 12,
+   "fov": 72,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "crimelab-broad": {
+   "note": "Crime Laboratory, West Broad Street front",
+   "x": -1500.33,
+   "y": 174.42,
+   "h": 1.7,
+   "yaw": 177.7,
+   "pitch": 17,
+   "fov": 72,
+   "hour": 15.5,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "crimelab-dusk": {
+   "note": "Crime Laboratory entrance at dusk after rain",
+   "x": -1530.11,
+   "y": 161.67,
+   "h": 1.7,
+   "yaw": -122.4,
+   "pitch": 14,
+   "fov": 72,
+   "hour": 18.2,
+   "time": "dusk",
+   "weather": "wet",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ },
+ "evidence": "Fronts on Plymouth and West Broad, entrance corner, canopy and sunshades from six photographs by the builders and the Daily Record (2011 and later); two were solved together with the OSM outline for positions and heights. South and east sides, roof plant, glass depth and small sizes are estimates."
+}
