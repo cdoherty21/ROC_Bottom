@@ -81,6 +81,7 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/failure_body.mjs":("failure_body.mjs","application/javascript; charset=utf-8"),
           "/failure.css":("failure.css","text/css; charset=utf-8"),
           "/loading_art.js":("cloud/loading_art.js","application/javascript; charset=utf-8"),
+          "/vehicle_fuel.mjs":("vehicle_fuel.mjs","application/javascript; charset=utf-8"),
           "/driving_core.mjs":("driving_core.mjs","application/javascript; charset=utf-8"),
           "/drive_hud.mjs":("drive_hud.mjs","application/javascript; charset=utf-8"),
           "/action_core.mjs":("action_core.mjs","application/javascript; charset=utf-8"),

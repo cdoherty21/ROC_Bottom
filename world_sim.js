@@ -1,3 +1,4 @@
+import {normalizedFuel} from './vehicle_fuel.mjs';
 // Living-world rules (pure, tested in node by tests/test_world_sim.mjs): the game clock, how the sky
 // blends through the day, how busy the streets are at each hour, business hours, pedestrian personalities
 // and what they say, and the save-game record.
@@ -64,7 +65,7 @@ export function greeting(p, {rain = false, seed = 0} = {}) {
 export const SAVE_KEY = 'roc.save.v1';
 export function makeSave({me, car, driving, clock, health}) {
   return {v: 1, at: Date.now(), player: {x: +me.x.toFixed(2), y: +me.y.toFixed(2), heading: +me.heading.toFixed(3), ...(Number.isFinite(me.z)?{z:+me.z.toFixed(2)}:{})}, driving: !!driving,
-    car: car?.placed ? {x: +car.x.toFixed(2), y: +car.y.toFixed(2), heading: +car.heading.toFixed(3), kind: car.kind, ...(Number.isFinite(car.z)?{z:+car.z.toFixed(2)}:{}), color: car.color ?? null, variant: car.variant ?? 0, health: Math.round(car.health)} : null,
+    car: car?.placed ? {x: +car.x.toFixed(2), y: +car.y.toFixed(2), heading: +car.heading.toFixed(3), kind: car.kind, ...(Number.isFinite(car.z)?{z:+car.z.toFixed(2)}:{}), color: car.color ?? null, variant: car.variant ?? 0, health: Math.round(car.health), ...(Number.isFinite(car.fuelLitres)?{fuelLitres:+normalizedFuel(car.kind,car.fuelLitres).toFixed(5)}:{})} : null,
     hour: clock ? +clock.hour.toFixed(3) : null, day: clock?.day ?? 0, health: Math.round(health ?? 100)};
 }
 // A save is used only when it is well formed and inside the planning area (maxFrom metres from the spawn).
@@ -74,6 +75,7 @@ export function readSave(text, spawn, maxFrom = 80000) {
   if (spawn && Math.hypot(s.player.x - spawn.x, s.player.y - spawn.y) > maxFrom) return null;
   if (s.car && !(Number.isFinite(s.car.x) && Number.isFinite(s.car.y))) s.car = null;
   for(const p of [s.player,s.car])if(p&&(!Number.isFinite(p.z)||Math.abs(p.z)>500))delete p.z;
+  if(s.car){if(Number.isFinite(s.car.fuelLitres))s.car.fuelLitres=normalizedFuel(s.car.kind,s.car.fuelLitres);else delete s.car.fuelLitres;}
   if (s.hour != null && !(s.hour >= 0 && s.hour < 24)) s.hour = null;
   return s;
 }

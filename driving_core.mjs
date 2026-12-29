@@ -3,6 +3,7 @@
 // sample. This is a lightweight four-wheel heightfield suspension, not a full
 // six-DOF rigidbody engine; grade-aware map contacts remain authoritative.
 import {stepVehicle,CLASSES} from './vehicle_physics.js';
+import {initializeFuel,consumeFuel} from './vehicle_fuel.mjs';
 export const DRIVE_STEP = 1/60;
 export const GRAVITY = -9.81;
 export const REFERENCE_MASS_KG = 1500;
@@ -50,13 +51,19 @@ export class PlayerVehicleController {
   advance(v,input,dt,solid,dims,groundAt,loaded=()=>true){
     const tune=dims?.tune||CLASSES[v.kind]||CLASSES.sedan;
     const sample=groundAt||(()=>v.z||0);let impact=0,steps=0,probes=0;
+    initializeFuel(v,`player:${v.x}:${v.y}`);
     if(!this.initialized){const g=finite(v.z)?v.z:sample(v.x,v.y);this.reset(v,g);}
     const wheels=this.wheels.length?this.wheels:wheelOffsets(dims,tune);
     const settings=suspensionTuning(tune,wheels.length);
     this.accumulator+=clamp(finite(dt)?dt:0,0,.25); // bounded catch-up, no huge single physics frame
     while(this.accumulator+1e-9>=DRIVE_STEP){
       this.accumulator=Math.max(0,this.accumulator-DRIVE_STEP);steps++;
+      if(v.fuelLitres<=0)v.engine=false;
+      const beforeX=v.x,beforeY=v.y,engineWasOn=v.engine&&v.health>0;
+      const power=Math.max(input.throttle||0,v.vx<.5?(input.brake||0):0);
       impact=Math.max(impact,stepVehicle(v,input,DRIVE_STEP,solid,dims).impact);
+      consumeFuel(v,{dt:DRIVE_STEP,distance:Math.hypot(v.x-beforeX,v.y-beforeY),speed:chassisSpeed(v),load:power,engine:engineWasOn,rain:input.rain});
+      if(v.fuelLitres<=0)v.engine=false;
       const oldGrade=v.z;
       const at=sample(v.x,v.y,oldGrade+.6);probes++;
       // Never use suspension heave as the reference for choosing bridge vs ground.

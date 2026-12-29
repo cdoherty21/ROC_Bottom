@@ -9,6 +9,7 @@ import {vehicleModel, trafficModel, TRAFFIC_MIX, KINDS, bodyDims} from '/vehicle
 import {PAINTS, BODIES, fleetVariant} from '/car_core.mjs';
 import {PlayerVehicleController,chassisSpeed,chasePitch} from '/driving_core.mjs';
 import {createSpeedometer} from '/drive_hud.mjs';
+import {initialFuel,normalizedFuel,initializeFuel} from '/vehicle_fuel.mjs';
 import {createVehicle, CLASSES, highwayHalf, footprint, vehicleGroundContact, vehicleContains} from '/vehicle_physics.js';
 import {VehicleAudio, blip, Footsteps, pistolSound} from '/sfx.js';
 import {PistolPresenter, pullTrigger, weaponIcon, weaponPhoto} from '/pistol3d.js';
@@ -304,6 +305,7 @@ export function createOpenWorld(api) {
   let carColor = api.demoCar?.color ?? 0xb79ad8, pendingCar = null;
   let demoPending=!!api.demoCar;
   setCarBody(demoPending?api.demoCar.kind:'hatch',carColor,api.demoCar?.variant);
+  car.fuelLitres=initialFuel(car.kind,'home:'+S.car.x+':'+S.car.y,.38,.94);
   carMesh.visible=false;
   const ringoSeat = ringoModel(); ringoSeat.scale.setScalar(.9); ringoSeat.position.set(-.38, .72, -.2); carMesh.add(ringoSeat); ringoSeat.visible = false; // passenger side (+x is the driver's left)
   let driving = false;
@@ -770,6 +772,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       traffic.cars.splice(traffic.cars.indexOf(tc), 1);
       Object.assign(car, {x: tc.x, y: tc.y, z: tc.z ?? vehicleGroundAt(tc.x, tc.y, me.z + .6), heading: tc.heading, speed: 0, steer: 0, vx: 0, vy: 0, r: 0, health: 100, placed: true}); wreckSaid = false;
       carColor = carColors[tc.color]; setCarBody(tc.kind || TRAFFIC_MIX[idNum(tc.id) % TRAFFIC_MIX.length], carColor, fleetVariant(tc.kind || TRAFFIC_MIX[idNum(tc.id) % TRAFFIC_MIX.length],idNum(tc.id)));
+      car.fuelLitres=normalizedFuel(car.kind,tc.fuelLitres,'traffic:'+tc.id);car.fuelEmptyNotified=false;
       const grumbles = ['"Only in Rochester." The driver hands over the keys and walks off toward the grocery store.', '"It\'s a lease anyway." The driver shrugs and leaves.',
         '"Bring it back with a full tank and no cat hair." Too late for the cat hair.', '"Fine. FINE. I was going to get frozen custard anyway."'];
       say([`Connor borrows the ${carMesh.userData.name}.`, grumbles[idNum(tc.id) % grumbles.length]], 7);
@@ -819,7 +822,8 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     driving = true; hero.root.visible = false; entering = null; equipMotion=0;
     car.z=vehicleGroundAt(car.x,car.y,(Number.isFinite(car.z)?car.z:me.z)+.6);
     playerDrive.reset(car,car.z);
-    car.engine = false; ignition = .75; carAudio.crank(car.health > 0); // turn the key; the engine catches a moment later
+    initializeFuel(car,'player:'+car.x+':'+car.y);
+    car.engine=false;ignition=.75;carAudio.crank(car.health>0&&car.fuelLitres>0); // turn the key; the engine catches a moment later
     if (Math.hypot(ringo.x - car.x, ringo.y - car.y) < 40) { ringo.enterCar(); toast('Ringo hops in. Passenger seat, obviously.'); }
     cam.pitch = chasePitch;
   }
@@ -1050,7 +1054,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     }
     if(!best)return false;
     stopCar();pendingCar=null;carColor=kind==='pickup'?0x79c7d0:kind==='van'?0xf3f0e9:kind==='plow'?0xd9641a:0x5e6872;
-    setCarBody(kind,carColor,0);Object.assign(car,createVehicle(kind,best.x,best.y,best.heading),{z:best.z,placed:true,engine:false,lights:false,signal:0});carMesh.visible=true;wreckSaid=false;return true;
+    setCarBody(kind,carColor,0);Object.assign(car,createVehicle(kind,best.x,best.y,best.heading),{z:best.z,placed:true,engine:false,lights:false,signal:0,fuelLitres:initialFuel(kind,'assigned:'+best.x+':'+best.y,.65,.98),fuelEmptyNotified:false});carMesh.visible=true;wreckSaid=false;return true;
   }
   const storyLayer=createStory({root,store,gps,say,toast,keys,loaded,previewMission:api.storyPreview,groundAt:walkGroundAt,makeActor:pedModel,assignVehicle:assignStoryVehicle,vehicleLocation:()=>car.placed?{x:car.x,y:car.y}:null,storyWeather:api.storyWeather,phoneHour:()=>api.world?.().hour,faceWork:t=>{if(Math.hypot(me.x-t.x,me.y-t.y)>.1)me.heading=Math.atan2(t.y-me.y,t.x-me.x);me.speed=0;me.vx=me.vy=0;},
     resolveWalk:(x,y)=>{
@@ -1150,7 +1154,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
           if(pc.kind && (pc.kind !== car.kind || (pc.variant ?? 0) !== car.variant || (pc.color ?? carColor) !== carColor)) {
             carColor=pc.color??carColor; setCarBody(pc.kind,carColor,pc.variant??0);
           }
-          Object.assign(car,{x:pc.x,y:pc.y,z:origin.z,heading:pc.heading,health:pc.health??100,vx:0,vy:0,r:0,placed:true});
+          Object.assign(car,{x:pc.x,y:pc.y,z:origin.z,heading:pc.heading,health:pc.health??100,vx:0,vy:0,r:0,placed:true,fuelLitres:normalizedFuel(pc.kind||car.kind,pc.fuelLitres,'saved:'+pc.x+':'+pc.y),fuelEmptyNotified:false});
           carMesh.visible=true;
         }
       }
@@ -1219,10 +1223,11 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       const thr = ai ? ai.throttle : Math.min(1, (keys.has('w') || keys.has('arrowup') ? 1 : 0) + pad('drive', 'forward'));
       const brk = ai ? ai.brake : Math.min(1, (keys.has('s') || keys.has('arrowdown') ? 1 : 0) + pad('drive', 'backward'));
       const steer = ai ? ai.steer : (keys.has('a') || keys.has('arrowleft') ? 1 : 0) - (keys.has('d') || keys.has('arrowright') ? 1 : 0) + pad('drive', 'left') - pad('drive', 'right');
-      if (ignition > 0 && (ignition -= dt) <= 0 && car.health > 0) { car.engine = true; carAudio.start(['bus', 'van', 'plow', 'pickup'].includes(car.kind) ? 'heavy' : car.kind === 'hatch' ? 'small' : 'car'); }
+      if (ignition > 0 && (ignition -= dt) <= 0 && car.health > 0 && car.fuelLitres>0) { car.engine = true; carAudio.start(['bus', 'van', 'plow', 'pickup'].includes(car.kind) ? 'heavy' : car.kind === 'hatch' ? 'small' : 'car'); }
       const hb = ai ? ai.handbrake : keys.has(' ') || pad('drive', 'brake') > .5;
-      const {impact} = playerDrive.advance(car, {throttle: thr, brake: brk, steer: Math.max(-1, Math.min(1, steer)), handbrake: hb}, dt, carSolid, carDims,vehicleGroundAt,loaded);
-      carAudio.update(car, thr);
+      const {impact} = playerDrive.advance(car, {throttle: thr, brake: brk, steer: Math.max(-1, Math.min(1, steer)), handbrake: hb,rain:!!api.world?.().rain}, dt, carSolid, carDims,vehicleGroundAt,loaded);
+      if(car.fuelLitres<=0&&!car.fuelEmptyNotified){car.fuelEmptyNotified=true;car.engine=false;carAudio.stop();toast('Out of fuel. Coast to a safe stop and find another ride.',5000);}
+      carAudio.update(car,car.engine?thr:0);
       if (impact > 2.5) {
         api.shake?.(Math.min(1, impact / 18)); carAudio.crash(impact); input?.rumble('drive', Math.min(1, impact / 12), .5, 250);
         if (impact > 6) commotion.push({x: car.x, y: car.y, r: 14, t: 2});

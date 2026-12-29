@@ -1,5 +1,7 @@
 import {personaFor, paceFor, PERSONAS} from './world_sim.js';
 import {TRAFFIC_COUNTS} from './traffic_counts.mjs';
+import {TRAFFIC_MIX} from './car_core.mjs';
+import {initialFuel,initializeFuel,consumeFuel} from './vehicle_fuel.mjs';
 // ROC Bottom gameplay rules for the browser build: Ringo the companion cat, missions, the drivable car,
 // traffic, pedestrians and the weapon wheel. Pure logic: no three.js, no DOM, no network. Positions are game
 // metres (x east, y north). Mission and spot data live in shared_world/gameplay_liberty_pole.json so another
@@ -508,7 +510,7 @@ export class Traffic {
   // busHub {x, y}: the bus station. Buses start there, loop through nearby streets, stop every few hundred
   // metres (and at the hub) to let pedestrians off and on, and turn back toward the hub when far away.
   constructor(graph, {maxCars = 10, maxPeds = 16, seed = 7, busHub = null, maxBuses = 2} = {}) {
-    this.busHub = busHub; this.maxBuses = maxBuses; this.boarded = 0; this.alighted = 0;
+    this.fuelSeed=seed;this.busHub = busHub; this.maxBuses = maxBuses; this.boarded = 0; this.alighted = 0;
     this.g = graph; this.maxCars = maxCars; this.maxPeds = maxPeds; this.cars = []; this.peds = []; this.nextId = 1; this.t = 0; this.events = [];
     let s = seed; this.rand = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     // Car arrivals/routes must not change pedestrian personality or conversation streams.
@@ -752,7 +754,7 @@ export class Traffic {
     if (excessBus) this.cars.splice(this.cars.indexOf(excessBus), 1);
     if (this.busHub && this.buses.length < busTarget && Math.hypot(P.x - this.busHub.x, P.y - this.busHub.y) < 700 && this.hubEdges.length) {
       const e = this.hubEdges[Math.floor(this.rand() * this.hubEdges.length)], s = Math.max(0, e.len - 30), p = along(e, s, laneFor(e));
-      if (Math.hypot(p.x - P.x, p.y - P.y) > 20 && this.carSpawnClear(p, ctx, 16)) this.cars.push({id: 'bus' + this.nextId++, bus: true, kind: 'bus', e, s, speed: 0, wait: 0, ...p, color: 0, state: 'drive', toStop: 20, riders: 6, dwell: 0});
+      if (Math.hypot(p.x - P.x, p.y - P.y) > 20 && this.carSpawnClear(p, ctx, 16)) {const id='bus'+this.nextId++;this.cars.push({id,bus:true,kind:'bus',fuelLitres:initialFuel('bus',this.fuelSeed+':'+id),e,s,speed:0,wait:0,...p,color:0,state:'drive',toStop:20,riders:6,dwell:0});}
     }
     this.peds = this.peds.filter(p => Math.hypot(p.x - P.x, p.y - P.y) < 170 || p.state === 'down');
     if (this.events.length > 50) this.events.splice(0, this.events.length - 50);
@@ -769,7 +771,8 @@ export class Traffic {
       const spot = this.pickCarSpot(P, ctx);
       if (spot) {
         const {e, s, p} = spot;
-        this.cars.push({id: 'car' + this.nextId++, e, s, speed: Math.min(5, e.speed * .5),
+        const serial=this.nextId++,id='car'+serial,kind=TRAFFIC_MIX[serial%TRAFFIC_MIX.length];
+        this.cars.push({id,kind,fuelLitres:initialFuel(kind,this.fuelSeed+':'+id),e,s,speed:Math.min(5,e.speed*.5),
           pace: .85 + this.carRand() * .15, wait: 0, ...p, color: Math.floor(this.carRand() * 20)});
       }
     }
@@ -788,6 +791,8 @@ export class Traffic {
     }
     const obstacles = [...ctx.obstacles, ...this.peds.map(p => ({x: p.x, y: p.y, r: .4})), ...this.cars.map(c => ({x: c.x, y: c.y, r: c.bus ? 3 : 1.6, id: c.id, heading: c.heading, vehicle: true, bus: c.bus}))];
     for (const c of this.cars) {
+      c.kind ||= c.bus?'bus':TRAFFIC_MIX[(Number(String(c.id).replace(/\D/g,''))||0)%TRAFFIC_MIX.length];
+      initializeFuel(c,this.fuelSeed+':'+c.id);const beforeSpeed=c.speed;
       // Look ahead along the lane: stop for anything in a 2.4 m corridor up to 10 m ahead.
       const ahead = 3 + Math.max(4, c.speed * 1.4), fx = Math.cos(c.heading), fy = Math.sin(c.heading);
       let block = Infinity;
@@ -803,6 +808,7 @@ export class Traffic {
       }
       if (c.bus && c.state === 'stop') { // doors open: wait, then pull away
         c.speed = Math.max(0, c.speed - 9 * dt); c.dwell -= dt;
+        consumeFuel(c,{dt,engine:c.fuelLitres>0,rain:ctx.rain});
         if (c.dwell <= 0 && !this.peds.some(p => p.state === 'board' && p.bus === c.id && Math.hypot(p.x - c.door.x, p.y - c.door.y) < 6)) { c.state = 'drive'; c.atHub = false; }
         continue;
       }
@@ -841,7 +847,9 @@ export class Traffic {
       if (c.shaken > 0) { c.shaken -= dt; want = 0; c.held = true; if (c.shaken <= 0) this.events.push({type: 'honk', id: c.id, x: c.x, y: c.y}); }
       // Blocked by the player for a while: horn.
       if (!c.held && block < 8 && c.speed < .5) { c.honkT = (c.honkT || 0) + dt; if (c.honkT > 2.5) { c.honkT = -4; this.events.push({type: 'honk', id: c.id, x: c.x, y: c.y}); } } else if (c.honkT > 0) c.honkT = 0;
+      if(c.fuelLitres<=0)want=0;
       c.speed += Math.max(-9 * dt, Math.min(3 * dt, Math.min(want, c.e.speed) - c.speed));
+      consumeFuel(c,{dt,distance:Math.max(0,c.speed*dt),speed:c.speed,load:dt>0?Math.max(0,(c.speed-beforeSpeed)/(3*dt))*.85+.15:0,engine:c.fuelLitres>0,rain:ctx.rain});
       c.wait = c.speed < .2 && !c.held ? c.wait + dt : 0;
       c.s += c.speed * dt;
       if (c.s >= c.e.len) { const n = c.bus ? this.busEdge(c.e) : this.nextCarEdge(c.e); if (!n) { c.gone = true; continue; } c.s -= c.e.len; c.e = n; c.stopDone = false; c.stopWait = 0; }
