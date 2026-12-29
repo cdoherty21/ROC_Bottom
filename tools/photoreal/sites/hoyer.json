@@ -1,0 +1,185 @@
+{
+ "place": {
+  "checked": "2026-12-29",
+  "use": "Cafe, shop and offices",
+  "address": "24 North Main Street, Fairport",
+  "built": "about 1900, refitted 2022",
+  "about": "Village shop building refitted in 2022. Junction361 serves coffee and local beer beside the railroad and the canal; offices are upstairs.",
+  "tenants": [
+   {
+    "name": "Junction361",
+    "kind": "Coffee and beer",
+    "where": "south side, ground floor",
+    "status": "open"
+   },
+   {
+    "name": "Fizzy Bombz",
+    "kind": "Bath and gift shop",
+    "where": "street front",
+    "status": "listed; confirm on site"
+   },
+   {
+    "name": "Hoyer Building offices",
+    "kind": "Second floor office suites",
+    "where": "upstairs",
+    "status": "open"
+   }
+  ],
+  "evidence": "Street front and south side measured off one photograph, cafe front off two more. The extra width of the rear part, the north side and the back are estimates. Individual office tenants are not listed. Logos are plain lettering.",
+  "sources": [
+   "https://junction361.com/",
+   "https://www.loopnet.com/Listing/24-28-N-Main-St-Fairport-NY/27749465/",
+   "https://www.scarlet-fashions.com/contact-us"
+  ],
+  "signs": {
+   "fizzy": {
+    "text": "FIZZY BOMBZ",
+    "style": "letters",
+    "fg": "#f0a13a",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "fizzyl": {
+    "text": "BATH BOMBS · SOY CANDLES",
+    "style": "letters",
+    "fg": "#f2eee6",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "fizzyr": {
+    "text": "SHOWER STEAMERS · BAR SOAP",
+    "style": "letters",
+    "fg": "#f2eee6",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "number": {
+    "text": "24",
+    "style": "letters",
+    "fg": "#2a2a2c",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "hoyer": {
+    "text": "HOYER BUILDING|SECOND FLOOR OFFICE SUITES",
+    "style": "letters",
+    "fg": "#e8d9a8",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "cafe": {
+    "text": "JUNCTION361",
+    "style": "letters",
+    "fg": "#3a3b3d",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "coffee": {
+    "text": "COFFEE / BEER",
+    "style": "letters",
+    "fg": "#3a3b3d",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://www.loopnet.com/Listing/24-28-N-Main-St-Fairport-NY/27749465/",
+   "credit": "LoopNet listing (looked at only)",
+   "shows": "Street front and whole south side"
+  },
+  {
+   "url": "https://junction361.com/",
+   "credit": "Junction361 (looked at only)",
+   "shows": "Cafe front, office door, colours"
+  },
+  {
+   "url": "https://brewatlas.co/rochester/cafes/junction361-n-main-st",
+   "credit": "BrewAtlas (looked at only)",
+   "shows": "Cafe front with the cross gable"
+  }
+ ],
+ "evidence": "Three photographs, OSM outline; heights from the photographs.",
+ "views": {
+  "hoyer-front": {
+   "note": "From across North Main Street",
+   "x": 12364.2,
+   "y": -5991.3,
+   "h": 1.7,
+   "yaw": 307,
+   "pitch": 7,
+   "fov": 72,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "hoyer-cafe": {
+   "note": "At the cafe",
+   "x": 12397.2,
+   "y": -5992.4,
+   "h": 1.7,
+   "yaw": 20,
+   "pitch": 8,
+   "fov": 76,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "hoyer-street": {
+   "note": "Street front",
+   "x": 12366.5,
+   "y": -5975.3,
+   "h": 1.7,
+   "yaw": 271,
+   "pitch": 9,
+   "fov": 64,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "hoyer-top": {
+   "note": "From above",
+   "x": 12363.0,
+   "y": -6001.2,
+   "h": 17,
+   "yaw": 310,
+   "pitch": -20,
+   "fov": 60,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

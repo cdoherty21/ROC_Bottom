@@ -124,6 +124,10 @@ const GLASS = `
 // extra = (number, kind, colour 0-5, bulb spacing in cm or phase). Nothing blinks faster than about twice a second, and it stands still for people who ask for less motion.
 const LIGHTS = `
 #include <emissivemap_fragment>
+if (prX.y > 21.5) { // kind 22: water falling from an outlet, uv = metres, v = 0 at the river. Three layers of strands sliding down over a dark opening
+  float s = 0., day = clamp(dot(fxSkyHorizon, vec3(.33)), 0., 1.2); for (int i = 0; i < 3; i++) { float k = float(i), c = prUv.x * (7. + 6. * k) + prX.x + .25 * sin(prUv.y * 1.7 + k), id = floor(c), f = fract(c), v = prUv.y * (.55 + .3 * k) + prClock * (1.5 + .45 * k) + prH(id + k * 17.) * 9., u = fract(v), n = mix(prH(floor(v) + id * 3.1), prH(floor(v) + 1. + id * 3.1), u * u * (3. - 2. * u));
+    s += mix(n * smoothstep(0., .4, f) * smoothstep(1., .6, f) * 1.6, .5, smoothstep(.9, 2.4, fwidth(c))); }
+  float a = clamp(.52 * s - .02 + .5 * smoothstep(.7, 0., prUv.y), 0., 1.) * smoothstep(3.6, 2.9, prUv.y + .3 * sin(prUv.x * 6.3 + prX.x) + .15 * sin(prUv.x * 17.)); totalEmissiveRadiance += mix(vec3(.018, .022, .022), vec3(.60, .66, .67), a) * (day * .62 + .035); } else
 if (prX.y > 9.5 && prX.y < 19.5) { float mode = floor(prX.y + .5) - 10., hue = floor(prX.z + .5), day = clamp(dot(fxSkyHorizon, vec3(.33)), 0., 1.2), glow = mix(.95, 1.35, prNight); vec3 N = normalize(prN), V = normalize(prP - cameraPosition), R = reflect(V, N), e = vec3(0.);
   vec3 au = vec3(1., .60, .15), ruby = vec3(1., .03, .06), pink = vec3(1., .08, .48), c = hue < .5 ? au : hue < 1.5 ? ruby : hue < 2.5 ? pink : hue < 3.5 ? vec3(1., .60, .24) : hue < 4.5 ? vec3(.04, .85, .32) : vec3(.10, .28, 1.);
   if (mode < .5) { vec2 g = prUv / (max(prX.w, 4.) * .01), id = floor(g), f = fract(g) - .5; float w = fwidth(g.x) + fwidth(g.y), r = length(f), on = mod(id.x + id.y - floor(prClock * 2.), 3.) < .5 ? .22 : 1.; e = c * .03 * (day + .1) + c * glow * mix((1. - smoothstep(.28, .32 + max(.06, w), r)) * on * (.8 + 1.3 * (1. - smoothstep(0., .24, r))), .34, smoothstep(.5, 1.4, w)); }
@@ -151,7 +155,7 @@ function glassMaterial(ao, dark) {
   m.onBeforeCompile = p => { Object.assign(p.uniforms, {fxSkyTop: {value: FX.skyTop}, fxSkyHorizon: {value: FX.skyHorizon}, fxGround: {value: FX.ground}, prNight: night, prClock: clock, prLived: {value: dark ? 0 : 1}});
     p.vertexShader = 'attribute vec4 extra; varying vec3 prP, prN; varying vec4 prX; varying vec2 prUv;\n'+p.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nprP = (modelMatrix * vec4(position, 1.)).xyz; prN = mat3(modelMatrix) * normal; prX = extra; prUv = uv;');
     p.fragmentShader = 'varying vec3 prP, prN; varying vec4 prX; varying vec2 prUv; uniform float prNight, prLived, prClock; float prH(float n) { return fract(sin(n * 127.1) * 43758.5453); }\n'+FX_SKY+p.fragmentShader.replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = vec3(0.);').replace('#include <emissivemap_fragment>', LIGHTS+GLASS.replace('#include <emissivemap_fragment>', '')); };
-  m.customProgramCacheKey = () => 'roc-photoreal-glass-6'; return m;
+  m.customProgramCacheKey = () => 'roc-photoreal-glass-7'; return m;
 }
 
 // ---- files, unpacked in a worker

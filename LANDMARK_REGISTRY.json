@@ -1369,6 +1369,44 @@
    "next_step": "A photograph after the 2021 refit, then owner review."
   },
   {
+   "id": "hoyer-building",
+   "name": "Hoyer Building (Junction361)",
+   "district": "fairport",
+   "map_names": [
+    "hoyer building"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://junction361.com/",
+    "https://www.loopnet.com/Listing/24-28-N-Main-St-Fairport-NY/27749465/",
+    "https://www.scarlet-fashions.com/contact-us"
+   ],
+   "osm_id": "osm-way-1176635818",
+   "model": "photographic model (photoreal/hoyer)",
+   "current_status": "Open; Junction361 cafe and offices. The gift shop on the street front could not be confirmed for 2026.",
+   "next_step": "Confirm the street-front shop; owner review."
+  },
+  {
+   "id": "fairport-village-hall",
+   "name": "Fairport Village Hall",
+   "district": "fairport",
+   "map_names": [
+    "fairport village hall"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://www.hmdb.org/m.asp?m=115454",
+    "https://commons.wikimedia.org/wiki/File:Fairport,_New_York_village_hall.jpg",
+    "https://ecode360.com/FA0327/document/753202056.pdf"
+   ],
+   "osm_id": "osm-way-266546793",
+   "model": "photographic model (photoreal/villagehall)",
+   "current_status": "In use by the village and its police.",
+   "next_step": "A photograph of the back of the police wing; owner review."
+  },
+  {
    "id": "genesee-crown",
    "name": "The Genesee Crown",
    "district": "downtown-core",

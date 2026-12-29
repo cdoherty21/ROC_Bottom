@@ -2,7 +2,7 @@
 
 South Avenue front and river side were each measured off one straight-on photograph (Wikimedia Commons) and scaled to the mapped width; both agree with the LiDAR heights.
 Broad Street side follows a photograph too, more loosely. The south side, the roof parts and the planting beds are estimates. The carved figures on the two pylons are only
-suggested by plain draped shapes, and the sayings on the pylons and the wording on the river side are left out. Water in the arches stands still.
+suggested by plain draped shapes, and the sayings on the pylons and the wording on the river side are left out. The water in the arches is drawn by the game (glass kind 22).
 """
 import math
 import scene as sc
@@ -14,7 +14,7 @@ from fitzhugh import flat_roof
 from village import frame_of, walk, cut, arched
 
 P0, P1 = (-972.67, 128.47), (-988.065, 191.57); BASE = -1.55; DEG, AT = frame_of(P0, P1); G = walk(AT, BASE)
-M, MS, GR, BZ, BK, PU, WA, TE, GL, ST, WD = ('rundel_'+n for n in ('stone', 'smooth', 'granite', 'bronze', 'black', 'purple', 'water', 'teal', 'globe', 'step', 'deep'))
+M, MS, GR, BZ, BK, PU, TE, GL, ST = ('rundel_'+n for n in ('stone', 'smooth', 'granite', 'bronze', 'black', 'purple', 'teal', 'globe', 'step'))
 O = [(0, 0), (65, 0), (65.1, 41.2), (-.1, 40.9)]; C = 32.5; F = G(C, -1.5)+.04; z = lambda v: F+v
 WING, ATT, PYL = 30.3, 31.7, 32.6                                                       # tops: side parts, middle part, pylons
 S0, S1, S2, S3 = 14.9, 19.3, 21.2, 23.8; T0, T1 = 25.8, 28.1                            # tall windows with their metal panel; small top windows
@@ -131,11 +131,14 @@ def front(s):
     w.sign('library', C, z(10.72), .025, 12.6, .52); w.sign('name', C, z(13.95), .025, 14.2, .56); w.sign('gift', C, z(13.0), .025, 15.5, .95)
 
 
+LO = max(G(x, -12.1) for x in range(22, 44, 3))-.1
+
+
 def steps(s):
     """Two flights on the real slope of the ground, side walls, beds and lamps."""
-    q = lambda x0, x1, y0, y1, v: s.quad([(x0, y0, v), (x1, y0, v), (x1, y1, v), (x0, y1, v)], ST, dens=.07); lo = G(C, -12.2)+.02
-    w = edge(s, O[0], O[1], 0); mid = lo+.72; n1, n2 = 5, max(4, round((F-mid)/.15))
-    for (x0, x1), y0, y1, za, zb, n, deep in (((C-10.6, C+10.6), -12.1, -9.6, lo, mid, n1, -7.4), ((C-9, C+9), -7.4, -4.9, mid, F, n2, BACK*0+1.5)):
+    q = lambda x0, x1, y0, y1, v: s.quad([(x0, y0, v), (x1, y0, v), (x1, y1, v), (x0, y1, v)], ST, dens=.07); lo = LO
+    w = edge(s, O[0], O[1], 0); mid = lo+1.0; n1, n2 = 6, max(4, round((F-mid)/.15))
+    for (x0, x1), y0, y1, za, zb, n, deep in (((C-10.6, C+10.6), -12.4, -9.9, lo, mid, n1, -8), ((C-9, C+9), -8, -6, mid, F, n2, 1.5)):
         for i in range(n):
             f, g = za+(zb-za)*i/n, za+(zb-za)*(i+1)/n; y = y0+(y1-y0)*i/n; e = y0+(y1-y0)*(i+1)/n if i < n-1 else deep; w.face(x0, x1, f-(.4 if i == 0 else 0), g, -y, ST, **K); q(x0, x1, y, e, g)
             for u, r in ((x0, False), (x1, True)): w.side(u, lo-1, g, -e, -y, ST, r, **K)
@@ -154,8 +157,7 @@ def river(s):
     for v, a, b, cs, top in ((w, 0, A, arch[0], WING), (X, A, B, arch[1], ATT), (w, B, L, arch[2], WING)):
         arched(v, a, b, -1.5, gb, [(c, r, -1.4, 4.95) for c in cs], GR, 1.5)
         for c in cs:
-            v.face(c-r, c+r, -1.5, 6.5, -1.5, BK, **K); sc.ring(v, c, 4.95, r+.02, r+.5, .05, 0, GR, 0, math.pi, 16); n = 13; v.box(c-r+.08, c+r-.08, -1.4, 3.75, -.75, -.66, WD, 'flrt', dens=.15)
-            for i in range(n): u = c-r+.12+(2*r-.24)*(i+.5)/n; k = .045+.035*((i*7) % 3); t = 3.5+.25*((i*5) % 4); v.box(u-k, u+k, -1.4, t, -.62, -.5-.05*(i % 2), WA, 'flrt', dens=.15)
+            v.face(c-r, c+r, -1.5, 6.5, -1.5, BK, **K); sc.ring(v, c, 4.95, r+.02, r+.5, .05, 0, GR, 0, math.pi, 16); sc.glass(v, c-r+.03, c+r-.03, -1.5, 3.6, -.7, 22, (c-r, 0), None, False)
             v.box(c-r, c+r, 3.3, 3.55, -1.5, -.66, GR, 'ft', **K)
         v.extrude(a, b, [(0, gb-.05), (.16, gb), (.16, gb+.3), (0, gb+.42)], MS, *((1, 1) if v is X else (0, 0)), **K); mid = v is X
         side = [18.55, 45.7] if mid else []; ops = [(c-.72, c+.72, 9.8, 12.7) for c in (*cs, *side)]+[(c-.72, c+.72, T0, T1) for c in (*cs, *side)]+[(c-1.15, c+1.15, S0+.4*mid, S3) for c in cs]+[o for c in side for o in ((c-.72, c+.72, S0+.2, S1), (c-.72, c+.72, S2, S3))]
@@ -208,14 +210,13 @@ def build(s):
 
 
 PAVE = 1
-TINT = {M: 'cdbf9f', MS: 'c6b897', GR: '938c80', BZ: '2f2c27', BK: '17181a', PU: '44265f', WA: 'c6d2d5', TE: '3f7f78', WD: 'a3b2b5', GL: 'f3d795', ST: '9c968a', 'rundel_leaf': '4c5e2f'}
+TINT = {M: 'cdbf9f', MS: 'c6b897', GR: '938c80', BZ: '2f2c27', BK: '17181a', PU: '44265f', TE: '3f7f78', GL: 'f3d795', ST: '9c968a', 'rundel_leaf': '4c5e2f'}
 PAINT = {M: ('pale', [1.66, 1.46, 1.13], .75, .45), GR: ('pale', [1.02, .96, .86], .85, .7)}
-ROUGH = {MS: .75, GR: .85, BZ: .45, BK: .4, PU: .8, WA: .25, WD: .3, TE: .5, GL: .4, ST: .85, 'rundel_leaf': .9}
-_lo = G(C, -12.2)
+ROUGH = {MS: .75, GR: .85, BZ: .45, BK: .4, PU: .8, TE: .5, GL: .4, ST: .85, 'rundel_leaf': .9}
 SITE = dict(id='osm-way-108280712', name='Rundel Memorial Library', origin=P0, deg=DEG, base=BASE, build=build, seed=1936, forecourt=[(21.9, -17), (79, -17), (79, 40), (65.1, 40), (65.1, -12.5), (43.1, -12.5), (43.1, 0), (21.9, 0)],
             clear=[[(0, -13), (18, -13), (18, -17), (47, -17), (47, -13), (65, -13), (65, 0), (0, 0)], [(65, -9), (74, -9), (74, 41), (65, 41)], [(-12, 28), (0, 28), (0, 40), (-12, 40)]],
             solids=[(WING, [(0, 0), (PB, 0), (PB, 1.5), (2*C-PB, 1.5), (2*C-PB, 0), (65, 0), (65.1, 41.2), (-.1, 40.9)])]+[(PYL, [(C+l, -.6), (C+r, -.6), (C+r, 1.5), (C+l, 1.5)]) for l, r in ((-16.2, -11.55), (11.55, 16.2))]
             +[(WING, [(PB, 0), (2*C-PB, 0), (2*C-PB, 1.5), (PB, 1.5)], z(10))]+[(z(10), [(u-.5, .12), (u+.5, .12), (u+.5, 1.12), (u-.5, 1.12)]) for u in COL]
-            +[(_lo+1.3, [(C+l, -12.6), (C+r, -12.6), (C+r, -9.4), (C+l, -9.4)]) for l, r in ((-14, -10.6), (10.6, 14))]+[(_lo+.82, [(C+l, -12.4), (C+r, -12.4), (C+r, -12), (C+l, -12)]) for l, r in ((-30.5, -14), (14, 30.5))]
+            +[(LO+1.3, [(C+l, -12.6), (C+r, -12.6), (C+r, -9.4), (C+l, -9.4)]) for l, r in ((-14, -10.6), (10.6, 14))]+[(LO+.82, [(C+l, -12.4), (C+r, -12.4), (C+r, -12), (C+l, -12)]) for l, r in ((-30.5, -14), (14, 30.5))]
             +[(F+.35, [(C+g*9.9-.75, -5.6), (C+g*9.9+.75, -5.6), (C+g*9.9+.75, -4.1), (C+g*9.9-.75, -4.1)]) for g in (-1, 1)]
             +[(G(69, 30)+1.2, [(65.1, 38), (74, 38), (74, 40.6), (65.1, 40.6)]), (G(-5, 30)+1.1, [(-12, 31), (0, 31), (0, 39.8), (-12, 39.8)])]+[(G(69, y)+.6, [(66.1, y-r), (66.1+r*.45, y-r*.7), (66.1+r*.62, y), (66.1+r*.45, y+r*.7), (66.1, y+r)]) for y, r in BEDS])

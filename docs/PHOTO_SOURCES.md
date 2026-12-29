@@ -117,6 +117,12 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `rundel` | [commons.wikimedia.org](https://commons.wikimedia.org/wiki/File:Rundel_Memorial_Library_Rochester_NY.jpg) | Wikimedia Commons (looked at only) | South Avenue front straight on |
 | `rundel` | [commons.wikimedia.org](https://commons.wikimedia.org/wiki/File:Rochester_NY_Rundel_Memorial_Building_2001.jpg) | Wikimedia Commons (looked at only) | River side straight on, 2001 |
 | `rundel` | [commons.wikimedia.org](https://commons.wikimedia.org/wiki/File:Rochester_-_Rundel_Memorial_Library_reverse.jpg) | Wikimedia Commons (looked at only) | River side |
+| `hoyer` | [loopnet.com](https://www.loopnet.com/Listing/24-28-N-Main-St-Fairport-NY/27749465/) | LoopNet listing (looked at only) | Street front and whole south side |
+| `hoyer` | [junction361.com](https://junction361.com/) | Junction361 (looked at only) | Cafe front, office door, colours |
+| `hoyer` | [brewatlas.co](https://brewatlas.co/rochester/cafes/junction361-n-main-st) | BrewAtlas (looked at only) | Cafe front with the cross gable |
+| `villagehall` | [commons.wikimedia.org](https://commons.wikimedia.org/wiki/File:Fairport,_New_York_village_hall.jpg) | Wikimedia Commons (looked at only) | Front, tower and south side in summer |
+| `villagehall` | [hmdb.org](https://www.hmdb.org/m.asp?m=115454) | HMdb, Anton Schwarzmueller 2018 (looked at only) | Front from across the street, police wing |
+| `villagehall` | [city-data.com](https://www.city-data.com/picfilesc/picc18492.php) | City-Data, Doug Brei 2006 (looked at only) | Front, tower and north side in winter |
 | `gateway` | [wxxinews.org](https://www.wxxinews.org/local-news/2026-06-22/heres-the-latest-on-changes-coming-to-east-main-this-summer) | WXXI News (looked at only) | East half stripped, 2026 |
 | `gateway` | [whec.com](https://www.whec.com/top-news/the-ugly-black-glass-is-gone-rochesters-gateway-building-on-east-main-street-is-being-restored-to-its-original-design-ahead-of-a-41-million-renovation/) | WHEC (looked at only) | Whole front stripped, June 2026 |
 | `gateway` | [swbr.com](https://www.swbr.com/news/gateway-apartments-breaks-ground-as-catalyst-for-east-main-street-revitalization/) | SWBR drawing (looked at only) | Finished design from the south-east |

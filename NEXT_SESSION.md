@@ -30,9 +30,11 @@ Done December 29: The Metropolitan, with its teal night light. The kit and crown
 
 Done December 29: Blue Cross Arena. Signs now get the same street light in shade as walls (`signs3d.js`). Known gap: the riverside path by the arena is drawn as a zigzag down the bank (map data on a coarse grid).
 
-Done December 29: Rundel Memorial Library. Known gaps: arch water does not move; the pavement shows a little over the right end of the lower steps.
+Done December 29: Rundel Memorial Library. Its arch water now falls (glass kind 22) and the steps sit above the pavement.
 
-Next: Fairport village (Junction 361, Village Hall, Henry DeLand House) and the Crescent Road area; the Bausch & Lomb library building downtown. Still open: speed on the owner's own phone, Mizaj Cafe's real sign, which Sibley bay each bank uses.
+Done December 29: Hoyer Building (Junction361) and Fairport Village Hall with its police wing. Known gaps: porch steps at Village Hall cannot be climbed; the cafe's parking lot is drawn as paving, without marked spaces.
+
+Next: Fairport village (Henry DeLand House, Packett's Landing, churches) and the Crescent Road area; the Bausch & Lomb library building downtown. Still open: speed on the owner's own phone, Mizaj Cafe's real sign, which Sibley bay each bank uses.
 
 The rest of this file is about the older local game.
 

@@ -169,6 +169,24 @@
    ],
    "quality": "low"
   },
+  "rundel-water": {
+   "note": "River arches close up",
+   "x": -1035.1,
+   "y": 148.2,
+   "h": 6.5,
+   "yaw": 291,
+   "pitch": -1,
+   "fov": 54,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
   "rundel-top": {
    "note": "From above",
    "x": -954.0,

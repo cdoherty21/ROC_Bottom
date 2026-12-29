@@ -1,0 +1,165 @@
+{
+ "place": {
+  "checked": "2026-12-29",
+  "use": "Village offices and police",
+  "address": "31 South Main Street, Fairport",
+  "built": "1906, tower and wing after 1931",
+  "about": "Built as the Perinton town hall for about $20,000, with a jail in the basement and an auditorium upstairs. The village bought it in 1931 and replaced the tower.",
+  "tenants": [
+   {
+    "name": "Village of Fairport",
+    "kind": "Village offices and board room",
+    "where": "main building",
+    "status": "open"
+   },
+   {
+    "name": "Fairport Police Department",
+    "kind": "Village police",
+    "where": "wing, ground floor",
+    "status": "open"
+   }
+  ],
+  "evidence": "Front, tower and south side from three photographs; police wing from the edge of two. Its back, the flat link and the north side are estimates. The horse statue and the parking wall beside the drive are left out.",
+  "sources": [
+   "https://www.hmdb.org/m.asp?m=115454",
+   "https://commons.wikimedia.org/wiki/File:Fairport,_New_York_village_hall.jpg",
+   "https://ecode360.com/FA0327/document/753202056.pdf"
+  ],
+  "signs": {
+   "hall": {
+    "text": "FAIRPORT|VILLAGE HALL",
+    "style": "letters",
+    "fg": "#e9cf87",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "number": {
+    "text": "31",
+    "style": "letters",
+    "fg": "#2a2a2c",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "police": {
+    "text": "FAIRPORT|POLICE DEPARTMENT",
+    "style": "letters",
+    "fg": "#e9cf87",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://commons.wikimedia.org/wiki/File:Fairport,_New_York_village_hall.jpg",
+   "credit": "Wikimedia Commons (looked at only)",
+   "shows": "Front, tower and south side in summer"
+  },
+  {
+   "url": "https://www.hmdb.org/m.asp?m=115454",
+   "credit": "HMdb, Anton Schwarzmueller 2018 (looked at only)",
+   "shows": "Front from across the street, police wing"
+  },
+  {
+   "url": "https://www.city-data.com/picfilesc/picc18492.php",
+   "credit": "City-Data, Doug Brei 2006 (looked at only)",
+   "shows": "Front, tower and north side in winter"
+  }
+ ],
+ "evidence": "Three photographs, OSM outlines, LiDAR heights.",
+ "views": {
+  "villagehall-front": {
+   "note": "Across South Main Street",
+   "x": 12352.6,
+   "y": -6192.5,
+   "h": 1.7,
+   "yaw": 278,
+   "pitch": 14,
+   "fov": 64,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "villagehall-corner": {
+   "note": "From the south-west, with the police wing",
+   "x": 12356.7,
+   "y": -6209.7,
+   "h": 1.7,
+   "yaw": 315,
+   "pitch": 13,
+   "fov": 72,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "villagehall-door": {
+   "note": "At the steps",
+   "x": 12367.5,
+   "y": -6194.3,
+   "h": 1.7,
+   "yaw": 287,
+   "pitch": 14,
+   "fov": 72,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "villagehall-top": {
+   "note": "From above",
+   "x": 12351.1,
+   "y": -6220.5,
+   "h": 20,
+   "yaw": 312,
+   "pitch": -12,
+   "fov": 56,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "villagehall-north": {
+   "note": "From the north",
+   "x": 12363.8,
+   "y": -6170.0,
+   "h": 1.7,
+   "yaw": 228,
+   "pitch": 15,
+   "fov": 70,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}
