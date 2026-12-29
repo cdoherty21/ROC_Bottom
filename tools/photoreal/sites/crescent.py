@@ -16,7 +16,20 @@ from civic import Q, box
 from fitzhugh import up, out
 
 P = [(9741.81, -6044.7), (9754.54, -6041.3), (9751.82, -6031.22), (9739.09, -6034.62)]
-O = local(P, P[0], P[1]); L, D = O[1][0], O[2][1]; F = .72; BASE = 0.
+O = local(P, P[0], P[1]); L, D = O[1][0], O[2][1]; F = .72; BASE, LIFT = -24.52, .5
+# game ground west of the house, cm below -24 m: rows every 4 m from y = -24 (the road) to 4, at x = -8, -4 and 0 (sampled December 29, 2026)
+LAWN = [[75, 73, 72], [73, 72, 71], [72, 71, 69], [70, 68, 64], [67, 62, 57], [63, 57, 52], [62, 54, 49], [64, 54, 49]]
+
+
+def ground(x, y):
+    a, b = min(max((x+8)/4, 0), 1.999), min(max((y+24)/4, 0), 6.999); i, j = int(b), int(a); u, v = a-j, b-i
+    return -24-((LAWN[i][j]*(1-u)+LAWN[i][j+1]*u)*(1-v)+(LAWN[i+1][j]*(1-u)+LAWN[i+1][j+1]*u)*v)/100-BASE
+
+
+def strip(s, x0, x1, y0, y1, mat, lift):
+    n = max(1, round((y1-y0)/2)); g = lambda x, y: (x, y, ground(x, y)+lift)
+    for i in range(n): a, b = y0+(y1-y0)*i/n, y0+(y1-y0)*(i+1)/n; s.quad([g(x0, a), g(x1, a), g(x1, b), g(x0, b)], mat, uv=[(x0, a), (x1, a), (x1, b), (x0, b)], dens=.25)
+
 S, W, R, B, SH = 'crescent_siding', 'crescent_trim', 'crescent_roof', 'crescent_black', 'crescent_shade'
 RY, RZ, SL = D/2, 6.85, .67; roof = lambda y: RZ-SL*abs(RY-y); XB, IN = 7.94, .95     # ridge; the left part of the front stands back under the roof as far as XB
 
@@ -95,11 +108,14 @@ def build(s):
     # planting bed behind a low block wall, brick path to the steps
     for a, b in ((-.6, 5.55), (7.95, L+.3)): w = edge(s, (a, -1.75), (b, -1.75)); w.box(0, b-a, -.3, .3, -.24, 0, 'crescent_wall', 'flrt', **K); w.box(0, b-a, .3, .36, -.28, .04, 'crescent_wall', 'flrtb', **K); up(s, [(a, -1.5, .24), (b, -1.5, .24), (b, .0, .26), (a, 0., .26)], 'crescent_mulch', dens=.15); [w.box(x, x+.012, -.05, .3, 0, .003, SH, 'f', dens=.4) for x in np.arange(.4, b-a, .4)]; w.box(0, b-a, .14, .152, 0, .003, SH, 'f', dens=.4)
     for x, y, r_ in [(.5, -.9, .3), (1.5, -.8, .34), (2.6, -.95, .3), (3.6, -.8, .33), (4.7, -.9, .38), (9.0, -.9, .36), (10.1, -.8, .4), (11.3, -.9, .36), (12.4, -.8, .42)]: sc.lathe(s, (x, y, .22), [(r_*.5, 0), (r_, r_*.5), (r_*.85, r_*1.0), (r_*.35, r_*1.35), (.02, r_*1.4)], 'crescent_leaf', 9, dens=.2)
+    strip(s, -7.4, -3.7, -25.5, 5.5, 'crescent_drive', .06); strip(s, -3.7, 0., -3.3, -2.2, 'crescent_path', .07); up(s, [(0, -3.3, .1), (7.9, -3.3, .1), (7.9, -2.2, .1), (0, -2.2, .1)], 'crescent_path'); up(s, [(5.65, -2.2, .1), (7.85, -2.2, .1), (7.85, -.9, .1), (5.65, -.9, .1)], 'crescent_path')
     skirt(s, O+O[:1], 1.0, 'dconc')
     for w, l in ((f, L), (edge(s, O[1], O[2]), D), (r, L), (edge(s, O[3], O[0]), D)): w.box(0, l, -.6, .13, -.1, -.02 if w is not f else -.02, 'dconc', 'ft', **Q)
+    for q in s.P: q[:, 2] += LIFT                                       # the light bake puts its ground at zero; the driveway lies a little lower than the house
+    for q in s.signs: q['at'][2] += LIFT
 
 
-TINT = {'crescent_siding': 'a7abb3', 'crescent_shade': '5f636b', 'crescent_trim': 'e3e4e4', 'crescent_roof': '57524f', 'crescent_black': '1d1f27', 'crescent_deck': '77726f', 'crescent_riser': '4b494b', 'crescent_brick': '74473c', 'crescent_wall': 'a59782', 'crescent_mulch': '35291f', 'crescent_leaf': '55733a'}
-PAINT = {'crescent_roof': ('common', 4.6, .92, 1), 'crescent_brick': ('common', 4.6, .9, 1)}
-SITE = dict(id='nys-building-6366922', unmapped=True, name="Connor's House", origin=P[0], deg=math.degrees(math.atan2(P[1][1]-P[0][1], P[1][0]-P[0][0])), base=BASE, build=build, seed=1953,
-            solids=[(3.2, O), (RZ-.6, box(0, L, RY-2.4, RY+2.4)), (2.2, box(XB+.3, L+.3, -1.75, -.05))], clear=[box(-3.4, L, -2, 7)])
+TINT = {'crescent_drive': '434241', 'crescent_path': '94705c', 'crescent_siding': '868b95', 'crescent_shade': '4d5058', 'crescent_trim': 'e3e4e4', 'crescent_roof': '474240', 'crescent_black': '1d1f27', 'crescent_deck': '77726f', 'crescent_riser': '4b494b', 'crescent_brick': '74473c', 'crescent_wall': 'a59782', 'crescent_mulch': '35291f', 'crescent_leaf': '3a5026'}
+PAINT = {'crescent_path': ('common', 4.6, .9, 1), 'crescent_roof': ('common', 4.6, .92, 1), 'crescent_brick': ('common', 4.6, .9, 1)}
+SITE = dict(id='osm-way-296192847', name="Connor's House", origin=P[0], deg=math.degrees(math.atan2(P[1][1]-P[0][1], P[1][0]-P[0][0])), base=BASE-LIFT, build=build, seed=1953,
+            solids=[(3.2+LIFT, O), (RZ-.6+LIFT, box(0, L, RY-2.4, RY+2.4))], clear=[box(-8, L+1, -22, 0), box(-8, 0, 0, 8)])

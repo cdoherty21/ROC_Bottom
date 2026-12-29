@@ -360,6 +360,7 @@ The browser map-data build 06c4098 covers Rochester city centre. To make the cam
 - **Fictional safe location** → South Union staging (South Union Street); provisional public-road staging.
 - **Regional expressway** → Andrews Street staging (Andrews Street); provisional public-road staging.
 - **Lake Ontario finale** → Genesee riverside staging (Exchange Boulevard); provisional public-road staging.
+- **Fairport home base** → Connor's house (Crescent Road, Fairport); at the real place, with its own modelled building.
 
 ## Production status
 

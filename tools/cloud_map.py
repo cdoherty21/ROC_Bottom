@@ -50,7 +50,7 @@ class Progress:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('out', type=Path)
-    ap.add_argument('--area', default='city', choices=['downtown', 'city', 'fairport'])
+    ap.add_argument('--area', default='fairport', choices=['downtown', 'city', 'fairport'])
     args = ap.parse_args()
     out, progress = args.out.resolve(), Progress()
     import world_store as store

@@ -224,5 +224,20 @@ export const STORY_SITES = {
     "label": "Genesee riverside staging",
     "canonical": "Lake Ontario finale",
     "provisional": true
+  },
+  "home": {
+    "road": [
+      9743.66,
+      -6073.38
+    ],
+    "walk": [
+      9742.6,
+      -6067.98
+    ],
+    "heading": 0.1933,
+    "street": "Crescent Road, Fairport",
+    "label": "Connor's house",
+    "canonical": "Fairport home base",
+    "provisional": false
   }
 };
