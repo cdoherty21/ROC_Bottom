@@ -18,15 +18,15 @@ function createRoom(T,low){
  const layout=fictionalSewerLayout(),scene=new T.Scene();scene.background=new T.Color(0x141b1c);scene.fog=new T.FogExp2(0x141b1c,.036);
  const brickTex=texture(T,'brick'),concreteTex=texture(T,'concrete');brickTex.repeat.set(2.6,1.5);
  const materials={
-  brick:new T.MeshStandardMaterial({color:0xd4c1aa,map:brickTex,roughness:.85}),
+  brick:new T.MeshStandardMaterial({color:0xc7b8a8,map:brickTex,roughness:.85}),
   floor:new T.MeshStandardMaterial({color:0x838989,map:concreteTex,roughness:.59}),
   concrete:new T.MeshStandardMaterial({color:0xa09b8e,map:concreteTex,roughness:.86}),
   seam:new T.MeshStandardMaterial({color:0x3b403e,roughness:.88}),
   rust:new T.MeshStandardMaterial({color:0x654b36,roughness:.77,metalness:.24}),
   metal:new T.MeshStandardMaterial({color:0x41494a,roughness:.58,metalness:.55}),
-  water:new T.MeshStandardMaterial({color:0x293c38,roughness:.25,metalness:.28,transparent:true,opacity:.88}),
+  water:new T.MeshStandardMaterial({color:0x69867c,roughness:.34,metalness:.10,emissive:0x30433e,emissiveIntensity:.24,transparent:true,opacity:.96}),
   light:new T.MeshBasicMaterial({color:0xf8db96}),
-  black:new T.MeshStandardMaterial({color:0x17201e,roughness:.96})
+  black:new T.MeshStandardMaterial({color:0x2d3a35,roughness:.84})
  };
  const bins=new Map();
  const add=(g,name)=>{
@@ -40,27 +40,30 @@ function createRoom(T,low){
    if(axis==='x')g.rotateZ(Math.PI/2);if(axis==='z')g.rotateX(Math.PI/2);add(g.translate(x,y,z),m);
  };
  const arch=(tile)=>{
-   const seg=low?14:24,positions=[],uv=[],indices=[],r=CELL/2-.12;
-   for(let i=0;i<=seg;i++){const a=i/seg*Math.PI,side=Math.cos(a)*r,y=2.12+Math.sin(a)*r*.83;
-     for(const along of [-CELL/2,CELL/2]){
-       positions.push(tile.x+(tile.axis==='x'?along:side),y,tile.z+(tile.axis==='x'?side:along));uv.push(i/seg*1.5,along/CELL+0.5);
+   const seg=low?20:32;
+   function shell(radius,along0,along1,name){
+     const positions=[],uv=[],indices=[];
+     for(let i=0;i<=seg;i++){const angle=i/seg*Math.PI,side=Math.cos(angle)*radius,y=2.12+Math.sin(angle)*radius*.83;
+       for(const along of [along0,along1]){
+         positions.push(tile.x+(tile.axis==='x'?along:side),y,tile.z+(tile.axis==='x'?side:along));uv.push(i/seg*1.5,along/CELL+.5);
+       }
      }
+     for(let i=0;i<seg;i++){const a=i*2,b=a+1,c=a+2,d=c+1;indices.push(a,c,b,b,c,d);}
+     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();
+     materials[name].side=T.DoubleSide;add(g,name);
    }
-   for(let i=0;i<seg;i++){const a=i*2,b=a+1,c=a+2,d=c+1;indices.push(a,c,b,b,c,d);}
-   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals();
-   materials.brick.side=T.DoubleSide;add(g,'brick');
-   // Thick visual lining ribs at module joins; not operational specifications.
-   for(const along of [-CELL/2+.1,CELL/2-.1])for(let i=0;i<seg;i++){
-      const a=(i+.5)/seg*Math.PI,side=Math.cos(a)*(r-.055),y=2.12+Math.sin(a)*(r-.055)*.83;
-      const g=new T.BoxGeometry(.15,.25,.30);if(tile.axis==='x')g.rotateX(a-Math.PI/2);else g.rotateZ(Math.PI/2-a);
-      g.translate(tile.x+(tile.axis==='x'?along:side),y,tile.z+(tile.axis==='x'?side:along));add(g,'concrete');
-   }
+   const r=CELL/2-.12;
+   shell(r,-CELL/2,CELL/2,'brick');
+   // Continuous curved concrete bands; no disconnected blocks or open seams.
+   shell(r-.075,-CELL/2,-CELL/2+.19,'concrete');shell(r-.075,CELL/2-.19,CELL/2,'concrete');
  };
  const waterTiles=[];
  for(const tile of layout.tiles){
    const {x,z,axis,index}=tile;
    box(x,-.14,z,CELL,.28,CELL,'floor');
    box(x,-.005,z,CELL-.12,.012,CELL-.12,'concrete');
+   // Every module has a closed upper backing behind the visual arch.
+   box(x,4.5,z,CELL+.02,.22,CELL+.02,'concrete');
    if(axis){
      arch(tile);
      // Shallow decorative damp channel, flanked by dry walking strips.
@@ -78,14 +81,20 @@ function createRoom(T,low){
        for(const along of [-1.4,1.4])cyl(xx+(axis==='x'?along:0),1.23,zz+(axis==='z'?along:0),.16,.16,.12,'metal',axis);
      }
    }else{
-     box(x,4.35,z,CELL,.24,CELL,'concrete');
+     
      // Broad fictional junction/chamber with a damp central feature.
-     box(x,.009,z,2.35,.012,2.0,'black');waterTiles.push({x,z,w:2.3,d:1.95,axis:null});
+     box(x,.009,z,1.28,.012,1.28,'black');waterTiles.push({x,z,w:1.25,d:1.25,axis:null});
+     for(const [side,[dx,dz]] of Object.entries({east:[1,0],west:[-1,0],north:[0,-1],south:[0,1]})){
+       if(!tile.neighbors[side])continue;
+       const length=CELL/2-.63,xx=x+dx*(.63+length/2),zz=z+dz*(.63+length/2);
+       const w=dx?length:1.28,d=dz?length:1.28;
+       box(xx,.009,zz,w,.012,d,'black');waterTiles.push({x:xx,z:zz,w:w-.012,d:d-.012,axis:dx?'x':'z'});
+     }
      for(const side of [-1,1])box(x+side*1.75,4.11,z,.23,.22,CELL-.1,'concrete');
    }
    if(index%3===0){
      box(x,2.58,z,.50,.16,.28,'metal');box(x,2.485,z,.42,.025,.23,'light');
-     if(index%6===0){const lamp=new T.PointLight(0xffd5a0,26,10,1.8);lamp.position.set(x,2.43,z);scene.add(lamp);}
+     const lamp=new T.PointLight(0xffd5a0,34,12,1.5);lamp.position.set(x,2.43,z);scene.add(lamp);
    }
  }
  for(const wall of layout.walls){
@@ -94,8 +103,8 @@ function createRoom(T,low){
    box(x,.16,z,width+.055,.32,depth+.055,'concrete');
    box(x,2.16,z,width+.055,.20,depth+.055,'concrete');
    // Full closure at a blind end; the room has no disguised real-world shaft.
-   const tile=layout.tiles.find(t=>t.id===wall.tile),end=tile.axis!==null&&tile.axis!==axis;
-   if(!tile.axis||!end)box(x,3.2,z,width,2.1,depth,'brick');
+   const tile=layout.tiles.find(t=>t.id===wall.tile);
+   box(x,3.3,z,width,2.3,depth,'brick');
    if((tile.index+wall.side.length)%7===0){
      const dx=wall.side==='east'?-.15:wall.side==='west'?.15:0,dz=wall.side==='south'?-.15:wall.side==='north'?.15:0;
      cyl(x+dx,1.03,z+dz,.38,.38,.06,'metal',axis);cyl(x+dx*1.2,1.03,z+dz*1.2,.29,.29,.065,'black',axis);
@@ -111,8 +120,8 @@ function createRoom(T,low){
  const waterGeo=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),waters=new T.InstancedMesh(waterGeo,waterMaterial,waterTiles.length),dummy=new T.Object3D();
  waterTiles.forEach((t,i)=>{dummy.position.set(t.x,.021,t.z);dummy.scale.set(t.w,1,t.d);dummy.updateMatrix();waters.setMatrixAt(i,dummy.matrix);});waters.computeBoundingSphere();scene.add(waters);
  for(const [name,a] of bins){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(a[0],3));g.setAttribute('normal',new T.Float32BufferAttribute(a[1],3));g.setAttribute('uv',new T.Float32BufferAttribute(a[2],2));g.computeBoundingSphere();const mesh=new T.Mesh(g,materials[name]);mesh.name='Fictional sewer gallery: '+name;scene.add(mesh);}
- scene.add(new T.HemisphereLight(0xd8dec9,0x46504c,.8));
- const head=new T.PointLight(0xe5e0d1,10,13,1.6);scene.add(head);
+ scene.add(new T.HemisphereLight(0xc9d1c5,0x536460,1.5));
+ const head=new T.PointLight(0xe5e0d1,5.7,16,1.35);scene.add(head);
  return {layout,scene,head,ripple,dispose(){scene.traverse(o=>{o.geometry?.dispose();});for(const m of Object.values(materials))m.dispose();waterMaterial.dispose();brickTex.dispose();concreteTex.dispose();ripple.dispose();}};
 }
 export function createFictionalSewers(T,{R,renderer,canvas,low=false,reset=()=>{},canEnter=()=>true}){
