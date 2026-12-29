@@ -18,12 +18,12 @@ The owner's script is [STORY_BIBLE.md](STORY_BIBLE.md). It is synced from a Goog
 | 10 | Scrap yard, Waste Ninjas yard, freight terminal | 2, 9, 13 | City west side | Made-up yards on real industrial land |
 | 11 | Dawn on the lake | 25 | Lake Ontario shore | Map does not reach it yet |
 
-**Script update of December 29, 2026:** mission 1 is now the morning drive from the house to the warehouse, then the first delivery; the evening job with the trailer became mission 2. Both ends of that drive exist now (about 14 km). The playable campaign still has the older order.
+**Script update of December 29, 2026:** mission 1 is now the morning drive from the house to the warehouse, then the first delivery; the evening job with the trailer became mission 2. Both ends of that drive exist now (about 14 km). The old mechanics are retained internally for testing. Earlier missions that do not match the source are not selectable from Story Mode.
 
 Between story places the downtown list in `NEXT_SESSION.md` continues.
 
 **Rules for story places**
-- The game's text follows the public edition ([STORY_CAMPAIGN_IMPLEMENTATION.md](STORY_CAMPAIGN_IMPLEMENTATION.md)): its character names, no house numbers of private homes, no real business in a crime scene. RSF is the script's own company; the real shop at that address is not named.
+- The synced [STORY_BIBLE.md](STORY_BIBLE.md) is the sole narrative authority. Runtime staging is not a competing story; only matching partial mechanics are made available as clearly labeled previews. Use the exact source cast names, no private identifying details or real-world allegations.
 - Model the outside of a private home only when the owner asks for that address.
 - Buildings the street map does not know: take the outline from the state's building footprints and set `unmapped=True` in `SITE`. The game then adds outline, name and collision itself.
 - `story_sites.mjs`: when a place is built, move its site there, set `provisional: false`, run `node tools/story/check_routes.mjs` and give timed drives a fair limit for the new distance.

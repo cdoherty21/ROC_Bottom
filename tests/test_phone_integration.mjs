@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import fs from 'node:fs';
 import {Story,canReach,STORY_KEY} from '../story_core.mjs';
-import {ACTS,CAST,STORY_SITES,CAMPAIGN} from '../story_campaign.mjs';
+import {CAST,STORY_SITES,CAMPAIGN} from '../story_campaign.mjs';
+import {STORY_CATALOG,missionMenu,selectableMission} from '../story_menu.mjs';
 import {PhoneApps,PHONE_SHELL,PHONE_CSS,phoneTitle} from '../phone_ui.mjs';
 const events={},all={};
 function el(){
@@ -17,7 +18,7 @@ class Mesh {constructor(){this.rotation={};this.position={};}add(){} }
 class Group extends Mesh {}
 class Geo {rotateX(){return this}}
 const THREE={Group,Mesh,RingGeometry:Geo,ConeGeometry:Geo,CylinderGeometry:Geo,MeshBasicMaterial:Geo,MeshStandardMaterial:Geo};
-const ctx=vm.createContext({Story,canReach,ACTS,CAST,STORY_SITES,PhoneApps,PHONE_SHELL,PHONE_CSS,phoneTitle,THREE,document,
+const ctx=vm.createContext({Story,canReach,CAST,STORY_SITES,STORY_CATALOG,missionMenu,selectableMission,PhoneApps,PHONE_SHELL,PHONE_CSS,phoneTitle,THREE,document,
  addEventListener:(n,cb)=>events[n]=cb,console,Math,Date});
 const code=fs.readFileSync(new URL('../story3d.js',import.meta.url),'utf8').replace(/^import .*;$/gm,'').replace('export function createStory','function createStory');
 vm.runInContext(code,ctx);
@@ -27,22 +28,24 @@ const layer=ctx.createStory({root:new Group(),store,player:()=>({ready:true,x:0,
 const content=all['#story-content'];
 assert(layer.open());assert.match(content.innerHTML,/Messages/);assert.match(content.innerHTML,/16:30/);
 const trigger=(action,arg='',tab='')=>layer.phone.emit('click',{target:{closest:()=>({dataset:{tab,action,arg}})}});
-trigger('tab','mission');assert.match(content.innerHTML,/Continue the campaign/);trigger('accept');assert.equal(memory.has(STORY_KEY),false);
+trigger('tab','mission');assert.match(content.innerHTML,/Story Bible campaign is being built/);trigger('accept');assert.equal(memory.has(STORY_KEY),false);
 trigger('home');trigger('tab','inbox');trigger('thread','nico');assert.match(content.innerHTML,/Text message/);
 let prevented=false,stopped=false;events.keydown({key:'k',repeat:false,target:{matches:()=>true},preventDefault(){prevented=true},stopImmediatePropagation(){stopped=true}});
 assert.equal(layer.phoneOpen,true);assert.equal(prevented,false);assert.equal(stopped,true);
 events.keydown({key:'Escape',repeat:false,target:{matches:()=>true},preventDefault(){},stopImmediatePropagation(){}});assert.equal(layer.phoneOpen,false);
-layer.enable(true);assert(layer.phoneOpen);assert.match(content.innerHTML,/Accept mission/);trigger('accept');assert.equal(layer.phoneOpen,false);assert.equal(layer.story.state.active,true);
+layer.enable(true);assert.equal(layer.enabled,false);assert.equal(memory.has(STORY_KEY),false);
 layer.open();trigger('tab','maps');trigger('place-route','dispatch');assert.equal(layer.phoneOpen,false);assert.equal(routes.at(-1).name,STORY_SITES.dispatch.label);
-layer.enable(false);assert(layer.open());assert.match(content.innerHTML,/Browser/);assert.equal(layer.story.state.active,true);
+layer.enable(false);assert(layer.open());assert.match(content.innerHTML,/Browser/);assert.equal(layer.story.state.active,false);
 playing=false;layer.close();assert(!layer.open());console.log('Story phone event wiring: free roam, mission accept, keypad typing, GPS, close and title guard passed.');
 
 // One selected mission uses the same live story event wiring without writing
 // the normal checkpoint or awarding its campaign reward.
-playing=true;const normalSave=memory.get(STORY_KEY);
+playing=true;const oldSave=JSON.stringify({v:1,index:2,step:1,active:true,work:0});memory.set(STORY_KEY,oldSave);const normalSave=memory.get(STORY_KEY);
+const hiddenLegacy=ctx.createStory({root:new Group(),store,player:()=>({ready:true,x:0,y:0,driving:false}),gps:{navigate(){},clear(){}},say(){},toast(){},loaded:()=>false,groundAt:()=>0,keys:new Set(),canOpen:()=>true,isPlaying:()=>playing});
+hiddenLegacy.enable(true);assert.equal(hiddenLegacy.enabled,false);hiddenLegacy.save();assert.equal(memory.get(STORY_KEY),normalSave);
 const replay=ctx.createStory({root:new Group(),store,previewMission:CAMPAIGN[2],player:()=>({ready:true,x:0,y:0,driving:false}),gps:{navigate(){},clear(){}},say(){},toast(){},loaded:()=>false,groundAt:()=>0,keys:new Set(),canOpen:()=>true,isPlaying:()=>playing});
 replay.enable(true);assert.match(content.innerHTML,/The Irondequoit Estate/);
-assert.match(content.innerHTML,/Progress and rewards are not saved/);
+assert.match(content.innerHTML,/Progress and rewards are not saved/);assert.match(content.innerHTML,/staging preview/i);
 replay.phone.emit('click',{target:{closest:()=>({dataset:{action:'accept'}})}});
 assert.equal(replay.story.mission.id,3);assert.equal(replay.story.missions.length,1);assert.equal(replay.story.mission.reward,0);
 assert.equal(memory.get(STORY_KEY),normalSave);

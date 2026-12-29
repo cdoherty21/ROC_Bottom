@@ -1,9 +1,11 @@
-# ROC Bottom — creative bible
+# ROC Bottom — historical world-tone design notes
+
+These original non-narrative notes are retained for ambient satire and world design only. They do not define characters, missions or campaign. The sole narrative authority is [STORY_BIBLE.md](STORY_BIBLE.md).
 
 **It's all downhill from here.** Take the geography seriously, not the game. The world must feel like an affectionate roast of Rochester, not a reproduction of another game's intellectual property.
 
 ## Tone
-Deadpan local news, absurd bureaucratic systems, fictional satire, weather whiplash, potholes, plate culture, stubborn optimism, suburban rivalries, and industrial history. Do not portray actual private individuals as criminals. Invent characters and businesses for crime storylines. Use real places as geography with rights-reviewed assets.
+Deadpan local news, absurd bureaucratic systems, fictional satire, weather whiplash, potholes, plate culture, stubborn optimism, suburban rivalries, and industrial history. Keep the fictional narrative distinct from allegations about real people or businesses. Use real places as geography with rights-reviewed assets.
 
 ## Original concepts
 - ROC 585 FM: a traffic report stuck in traffic, weather changing halfway through the forecast, a financial show that rates potholes as investment properties.

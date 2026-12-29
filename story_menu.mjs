@@ -1,5 +1,4 @@
-// Story Bible headings are display data only. Runtime mission scripts remain
-// independently authored and tested. The web build refreshes these headings.
+// The Story Bible is the only outline. Reviewed staging previews test mechanics, not a completed narrative.
 import {CAMPAIGN,STORY_SITES} from './story_campaign.mjs';
 export function parseStoryBible(markdown) {
   const acts=[],seen=new Set();let inOutline=false,act=null;
@@ -22,15 +21,13 @@ export function selectableMission(id,catalog=STORY_CATALOG,campaign=CAMPAIGN,sit
   if(!Number.isSafeInteger(id))return null;
   const outline=catalog.flatMap(a=>a.missions).find(m=>m.id===id);
   const m=campaign.find(m=>m.id===id);
-  return outline&&m&&sameTitle(outline.title,m.title)&&Array.isArray(m.steps)&&m.steps.length>0&&m.steps.every(s=>Object.hasOwn(sites,s.site)&&['talk','vehicle','drive','work','call','walk','choice'].includes(s.type))?m:null;
+  return outline&&m&&m.staging===true&&sameTitle(outline.title,m.title)&&Array.isArray(m.steps)&&m.steps.length>0&&m.steps.every(s=>Object.hasOwn(sites,s.site)&&['talk','vehicle','drive','work','call','walk','choice'].includes(s.type))?m:null;
 }
 export function missionMenu(catalog=STORY_CATALOG,progress={},campaign=CAMPAIGN,sites=STORY_SITES){
-  const index=Number.isSafeInteger(progress.index)?progress.index:0;
-  const current=campaign[index]?.id;
+  // Legacy checkpoints cannot count as completed missions in the current script.
   return catalog.map(a=>({...a,missions:a.missions.map(m=>{
-    const runtime=selectableMission(m.id,catalog,campaign,sites),completed=runtime&&campaign.indexOf(runtime)<index;
-    return {...m,available:!!runtime,completed:!!completed,current:!!runtime&&m.id===current,
-      status:!runtime?'unavailable':completed?'complete':m.id===current?'current':'prototype'};
+    const runtime=selectableMission(m.id,catalog,campaign,sites);
+    return {...m,available:!!runtime,completed:false,current:false,status:runtime?'staging':'unavailable'};
   })}));
 }
 export function previewMissionFromQuery(query){
