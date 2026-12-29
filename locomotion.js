@@ -84,6 +84,8 @@ const EPSILON=1e-6;
 // Shared swept horizontal motion. The probe uses a full capsule when available,
 // samples exact grade at each microstep, and projects movement along contacts.
 export function sweepCharacter(m,dx,dy,env){
+ const physical=env.physicsMove?.(m,dx,dy,0);
+ if(physical){if(Number.isFinite(physical.z))m.z=physical.z;return physical;}
  return sweepMove(m,dx,dy,(x,y,ox,oy)=>{
    if(env.loaded&&!env.loaded(x,y))return true;
    if(env.rail?.(ox,oy,x,y,m.z))return true;
@@ -99,6 +101,8 @@ export function sweepCharacter(m,dx,dy,env){
  });
 }
 function verticalSweep(m,target,env){
+ const physical=env.physicsMove?.(m,0,0,target-m.z);
+ if(physical)return {z:physical.z,blocked:physical.blocked};
  const dz=target-m.z,n=Math.max(1,Math.ceil(Math.abs(dz)/CHARACTER.substep));let z=m.z;
  for(let i=1;i<=n;i++){
   const next=m.z+dz*i/n;
@@ -127,7 +131,7 @@ export function stepMover(m, inp, dt, env) {
         // Scripted vault/climb retains its authored arc, but cannot teleport
         // through a new obstacle in the way. Rise first when approaching a lip.
         if(nz>=m.z){m.z=verticalSweep(m,nz,env).z;}
-        const move=sweepMove(m,nx-m.x,ny-m.y,(x,y)=>!free(env,x,y,m.z));m.x=move.x;m.y=move.y;
+        const move=env.physicsMove?.(m,nx-m.x,ny-m.y,0)||sweepMove(m,nx-m.x,ny-m.y,(x,y)=>!free(env,x,y,m.z));m.x=move.x;m.y=move.y;
         if(nz<m.z)m.z=verticalSweep(m,nz,env).z;
       }
       m.speed = a.kind === 'vault' ? a.speed : 0;
@@ -195,7 +199,7 @@ export function stepMover(m, inp, dt, env) {
   // Vertical: gravity, ground snapping on stairs and kerbs, landings.
   const g = floorAt(env, m.x, m.y, m.z);
   if (m.grounded && m.vz <= 0) {
-    if (g >= m.z - MOVE.stepDown && g <= m.z + MOVE.stepUp) { if (Math.abs(g - m.z) > .05) ev.push('step'); m.z = g; m.vz = 0; }
+    if (g >= m.z - MOVE.stepDown && g <= m.z + MOVE.stepUp) { if (Math.abs(g - m.z) > .05) ev.push('step'); m.z = env.physicsMove ? verticalSweep(m,g,env).z : g; m.vz = 0; }
     else if (g < m.z - MOVE.stepDown) { m.grounded = false; m.airTime = 0; m.minVz = 0; } // ran off an edge
   }
   if (!m.grounded) {

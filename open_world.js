@@ -269,7 +269,7 @@ export function createOpenWorld(api) {
 
   // --- the car
   const car = Object.assign(createVehicle('hatch', S.car.x, S.car.y, 0), {placed: false, lights: false, signal: 0, signalAt: 0});
-  const playerDrive = new PlayerVehicleController(), speedHud=createSpeedometer(document,undefined,()=>refuelCar());
+  const playerDrive = api.physicsDrive||new PlayerVehicleController(), speedHud=createSpeedometer(document,undefined,()=>refuelCar());
   const carAudio = new VehicleAudio(), thump = new Footsteps();
   let carDims = {len: 4, width: 1.78}, carLights = null, entering = null, boarding = null, ignition = 0, wreckSaid = false, hornHeld = false;
   // The player's car is a holder group, so the body can change when Connor borrows a traffic car (E).
@@ -370,7 +370,7 @@ export function createOpenWorld(api) {
   const caps = Object.fromEntries(DATA.collectibles.map(c => { const m = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .015, 12), mat(0xb0b4b8, {metalness: .8, roughness: .3})); root.add(m); return [c.id, m]; }));
   const bin = new THREE.Mesh(new THREE.CylinderGeometry(.3, .26, .8, 12), mat(0x2f3d33, {metalness: .3})); bin.castShadow = true; root.add(bin);
   const pigeons = [0, 1, 2].map(i => { const p = new THREE.Mesh(new THREE.SphereGeometry(.12, 8, 6), mat(0x7b7f88)); p.scale.set(1, .8, 1.4); root.add(p); return p; });
-  let distracted = false, distractT = 0;
+  let distracted = false, distractT = 0, tipRequested=false;
   const pin = new THREE.Group(); { const stick = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, 1.4, 6), mat(0xdddddd)); stick.position.y = .7; pin.add(stick); const head = new THREE.Mesh(new THREE.SphereGeometry(.14, 10, 8), mat(0xd62828, {emissive: 0x5a0d0d})); head.position.y = 1.45; pin.add(head); } root.add(pin);
   const beamMat = new THREE.MeshBasicMaterial({color: 0xffd23f, transparent: true, opacity: .35, depthWrite: false});
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(.6, .6, 40, 16, 1, true), beamMat); beam.renderOrder = 2; root.add(beam);
@@ -1042,18 +1042,18 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   // Cars may leave the traffic graph; driveable terrain and obstacles are
   // independent of AI lane routing. Physical bridges/rails still protect grades.
   const rideZ = o => { const z=vehicleGroundAt(o.x,o.y,(o.z??groundAt(o.x,o.y))+.6);o.z=z;return z; };
-  function vehicleCollisionShapes(x,y,z,ignoreVehicle=null,includeOccupied=false){
+  function vehicleCollisionShapes(x,y,z,ignoreVehicle=null,includeOccupied=false,near=16){
     const shapes=[];
-    const add=(v,kind,variant,dims)=>{
-      if(!v||v===ignoreVehicle||Math.abs(v.x-x)>16||Math.abs(v.y-y)>16)return;
+    const add=(v,kind,variant,dims,key)=>{
+      if(!v||v===ignoreVehicle||Math.abs(v.x-x)>near||Math.abs(v.y-y)>near)return;
       const base=Number.isFinite(v.z)?v.z:vehicleGroundAt(v.x,v.y,groundAt(v.x,v.y)+.6);
       if(!Number.isFinite(base))return;
-      const shape=vehiclePrism({...v,kind},dims||bodyDims(kind,variant),base);
-      shapes.push(shape);
+      const size=dims||bodyDims(kind,variant),shape=vehiclePrism({...v,kind},size,base);
+      shape.physicsKey=key;shape.physicsPose={x:v.x,y:v.y,heading:v.heading||0,dims:size};shapes.push(shape);
     };
-    if(car.placed&&vehicleContactEnabled({own:true,seated:driving,boarding:!!boarding,ignore:car===ignoreVehicle,includeOccupied}))add(car,car.kind,car.variant,carDims);
-    for(const c of traffic.cars){const kind=c.kind||TRAFFIC_MIX[idNum(c.id)%TRAFFIC_MIX.length];add(c,kind,fleetVariant(kind,idNum(c.id)));}
-    for(const c of police.cars)add(c.v,c.v.kind||'police',c.v.variant||0);
+    if(car.placed&&vehicleContactEnabled({own:true,seated:driving,boarding:!!boarding,ignore:car===ignoreVehicle,includeOccupied}))add(car,car.kind,car.variant,carDims,"own");
+    for(const c of traffic.cars){const kind=c.kind||TRAFFIC_MIX[idNum(c.id)%TRAFFIC_MIX.length];add(c,kind,fleetVariant(kind,idNum(c.id)),null,"traffic:"+c.id);}
+    for(const [i,c] of police.cars.entries())add(c.v,c.v.kind||'police',c.v.variant||0,null,"police:"+(c.v.id??i));
     return shapes;
   }
   // Road AI uses the same live vehicle prism to avoid sweeping into a walking
@@ -1343,7 +1343,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
         const lines = missions.onCompanion(ev);
         if (ev.type === 'unreachable') toast("Ringo can't find a way there. He looks at you like it's your fault.");
         if (ev.type === 'scouted' && !lines.length) toast('Ringo sniffs around. Nothing but a cigarette butt and civic decline.');
-        if (ev.type === 'distracted' && !distracted) { distracted = true; distractT = 0; commotion.push({x: S.distract.x, y: S.distract.y, r: 20, t: 2.5}); toast('CLANG. The bin goes over. The pigeon council adjourns in a hurry.'); }
+        if (ev.type === 'distracted' && !distracted) { distracted = true; distractT = 0; tipRequested=true; commotion.push({x: S.distract.x, y: S.distract.y, r: 20, t: 2.5}); toast('CLANG. The bin goes over. The pigeon council adjourns in a hurry.'); }
         if (ev.type === 'delivered' && ev.item !== 'token' && !lines.length) toast('Ringo brings it back.');
         say(lines);
       }
@@ -1378,7 +1378,10 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       if (token.visible) { token.position.copy(V3(S.token.x, S.token.y, walkGroundAt(S.token.x, S.token.y) + .25 + Math.sin(now * 3) * .05)); token.rotation.y = now * 2; token.rotation.x = Math.PI / 2; }
       for (const c of DATA.collectibles) { const m = caps[c.id]; m.visible = missions.available(c.id) && (!c.hidden_by || distracted) && ringo.carrying !== c.id; if (m.visible) m.position.copy(V3(c.x, c.y, walkGroundAt(c.x, c.y) + .03)); }
       pin.visible = wh === 'fetch'; if (pin.visible) pin.position.copy(V3(S.token.x + 1, S.token.y, walkGroundAt(S.token.x + 1, S.token.y)));
-      bin.position.copy(V3(S.distract.x, S.distract.y, walkGroundAt(S.distract.x, S.distract.y) + (distracted ? .3 : .4))); bin.rotation.z = distracted ? Math.PI / 2 : 0;
+      const binNear=loaded(S.distract.x,S.distract.y)&&Math.hypot(me.x-S.distract.x,me.y-S.distract.y)<27;
+      const binPose=api.physics?.syncProp('story-distraction-bin',{x:S.distract.x,y:S.distract.y,z:walkGroundAt(S.distract.x,S.distract.y),radius:.30,height:.8,mass:10},binNear);
+      if(binPose){bin.position.set(binPose.position.x,binPose.position.y,binPose.position.z);bin.quaternion.set(binPose.rotation.x,binPose.rotation.y,binPose.rotation.z,binPose.rotation.w);if(tipRequested&&api.physics.tipProp('story-distraction-bin'))tipRequested=false;}
+      else{bin.position.copy(V3(S.distract.x,S.distract.y,walkGroundAt(S.distract.x,S.distract.y)+(distracted?.3:.4)));bin.rotation.set(0,0,distracted?Math.PI/2:0);}
       distractT += dt;
       pigeons.forEach((p, i) => { const a = i * 2.1, r = distracted ? .8 + distractT * 6 : .8, up = distracted ? Math.min(12, distractT * 5) : 0;
         p.visible = !distracted || distractT < 4; p.position.copy(V3(S.distract.x + Math.cos(a) * r, S.distract.y + Math.sin(a) * r, walkGroundAt(S.distract.x, S.distract.y) + .12 + up)); });

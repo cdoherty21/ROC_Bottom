@@ -29,7 +29,7 @@ import studio_inventory
 import world_photo_cache
 import world_development
 import world_reconstruction
-from tools import asset_sources
+from tools import asset_sources, vendor_rapier
 import world_export as exporter
 import unreal_bridge
 import subprocess
@@ -88,6 +88,9 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/car_core.mjs":("car_core.mjs","application/javascript; charset=utf-8"),
           "/car3d.js":("car3d.js","application/javascript; charset=utf-8"),
           "/locomotion.js":("locomotion.js","application/javascript; charset=utf-8"),
+          "/rapier_world.mjs":("rapier_world.mjs","application/javascript; charset=utf-8"),
+          "/vendor/rapier.mjs":("vendor/rapier.mjs","application/javascript; charset=utf-8"),
+          "/vendor/rapier.LICENSE.txt":("vendor/rapier.LICENSE.txt","text/plain; charset=utf-8"),
           "/collision_core.mjs":("collision_core.mjs","application/javascript; charset=utf-8"),
           "/camera_rig.js":("camera_rig.js","application/javascript; charset=utf-8"),
           "/sfx.js":("sfx.js","application/javascript; charset=utf-8"),
@@ -319,6 +322,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_data((folder/name).read_bytes(), mime="application/octet-stream")
             if path in STATIC:
                 name,mime=STATIC[path]
+                if path.startswith("/vendor/rapier") and not (ROOT/name).is_file(): vendor_rapier.ensure()
                 return self.send_data((ROOT/name).read_bytes(), mime=mime)
             if path in ("/api/gps/route", "/api/gps/roads", "/api/gps/search", "/api/gps/map"):
                 query=parse_qs(urlsplit(self.path).query)
