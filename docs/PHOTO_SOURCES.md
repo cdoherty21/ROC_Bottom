@@ -102,4 +102,7 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `depot` | [nyfibertrail.com](https://nyfibertrail.com/lby-shop-page/) | NY Fiber Trail (looked at only) | Main Street end |
 | `rikis` | [tripadvisor.com](https://www.tripadvisor.com/Restaurant_Review-g47698-d416099-Reviews-Riki_s_Family_Restaurant-Fairport_Finger_Lakes_New_York.html) | See the page (looked at only) | Main Street front, older view |
 | `rikis` | [nyfibertrail.com](https://nyfibertrail.com/lby-shop-page/) | NY Fiber Trail (looked at only) | South side beside the station |
+| `firstnational` | [commons.wikimedia.org](https://commons.wikimedia.org/wiki/File:First_National_Bank_of_Rochester%E2%80%93Old_Monroe_County_Savings_Bank_Building.jpg) | Wikimedia Commons (looked at only) | State Street front straight on |
+| `firstnational` | [commons.wikimedia.org](https://commons.wikimedia.org/wiki/File:MonroeCountySavingsBankBuildingFromAbove.jpg) | Wikimedia Commons (looked at only) | Front and roof from above |
+| `lovehate` | [loopnet.com](https://www.loopnet.com/Listing/47-State-St-Rochester-NY/34345746/) | See the page (looked at only) | All three fronts from above across State Street |
 | `crescent` | Not linked: listing photographs of a private home | | street front, front door |

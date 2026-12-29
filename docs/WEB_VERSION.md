@@ -91,6 +91,8 @@ A full build takes about 15 minutes on 2 cores. `web/car_core.js` is a copy of `
 | Royal Cafe, 15 North Main, Fairport | `sites/royalcafe.py` | Two photographs of the front, OSM outline, LiDAR height. Sides and rear estimated. |
 | Trolley Station (Lift Bridge Yarns), 23 North Main, Fairport | `sites/depot.py` | One photograph of the street end, OSM outline, LiDAR height. Long sides and rear estimated. |
 | Riki's Family Restaurant (1930 Fairport Hotel), 25 North Main, Fairport | `sites/rikis.py` | Two photographs, both before the 2021 refit, OSM outline, LiDAR height. Rear estimated. |
+| First National Bank Building, 35 State | `sites/firstnational.py` | Front measured off one straight-on photograph, roof from one taken above, heights from LiDAR. Low part behind the hall and rear block estimated; gable eagle simplified. |
+| 47 to 55 State (Love Hate Tattoo row) | `sites/lovehate.py` | Fronts from one listing photograph. Four real murals left out on purpose. Sides, backs and the place of the nonprofit's sign estimated. |
 | The Genesee Crown, Parcel 5 (fictional) | `sites/casino.py` | Invented for the story; the real lot is a park. Lit parts are glass quads of kind 10 to 17 (`LIGHTS` in `photoreal3d.js`): bulbs, neon, video wall, gold, jewels, tower lights, gaming hall, mirror floor. They cost no extra draws and stand still for people who ask for less motion. Ramp and dock are doors only. |
 | Connor's house, Crescent Road, Fairport | `sites/crescent.py` | Two listing photographs of the street front (looked at only, not linked: private home); outline and place from NYS building footprints and address points. Back, east end and porch depth estimated. Outside only. |
 

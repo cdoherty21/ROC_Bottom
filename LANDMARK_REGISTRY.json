@@ -1084,6 +1084,49 @@
    "next_step": "Owner review."
   },
   {
+   "id": "first-national-bank",
+   "name": "First National Bank Building",
+   "district": "downtown-core",
+   "map_names": [
+    "first national bank building"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://en.wikipedia.org/wiki/First_National_Bank_of_Rochester%E2%80%93Old_Monroe_County_Savings_Bank_Building",
+    "https://www.mcnygenealogy.com/book/first-national-bank.pdf",
+    "https://www.idealist.org/en/nonprofit/b1a52f316765491cab94e263cee64005-preserving-visual-history-of-35-state-street-inc-rochester",
+    "https://www.cityofrochester.gov/departments/neighborhood-and-business-development/neighbors-action-nia-2026-grant-awardees"
+   ],
+   "osm_id": "osm-way-136719302",
+   "model": "photographic model (photoreal/firstnational)",
+   "current_status": "Former bank hall, being restored by a nonprofit.",
+   "next_step": "A photograph of the rear, then owner review."
+  },
+  {
+   "id": "state-street-47-55",
+   "name": "47 to 55 State Street",
+   "district": "downtown-core",
+   "map_names": [
+    "47 to 55 state street"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://www.lovehatetattoo.com/",
+    "https://www.yelp.com/biz/love-hate-tattoo-rochester",
+    "https://www.loopnet.com/Listing/47-State-St-Rochester-NY/34345746/",
+    "https://www.loopnet.com/Listing/51-State-St-Rochester-NY/32473165/",
+    "https://www.propertyshark.com/mason/Property/6531573/55-State-St-Rochester-NY-14614/",
+    "https://my.greaterrochesterchamber.com/memberdirectory/FindStartsWith?term=M",
+    "https://www.visitrochester.com/blog/post/top-spots-public-art-rochester/"
+   ],
+   "osm_id": "osm-way-136719308",
+   "model": "photographic model (photoreal/lovehate)",
+   "current_status": "Love Hate Tattoo at 47; Mission Fulfilled 2030 listed at 55; 51 was offered for lease.",
+   "next_step": "Photographs of the storefronts from the sidewalk, then owner review."
+  },
+  {
    "id": "keating-federal-building",
    "name": "Kenneth B. Keating Federal Building",
    "district": "downtown-core",

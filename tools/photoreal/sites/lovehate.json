@@ -1,0 +1,149 @@
+{
+ "place": {
+  "checked": "2026-12-29",
+  "use": "Tattoo studio, offices and shops",
+  "address": "47 to 55 State Street",
+  "built": "about 1880 to 1900",
+  "about": "Three narrow downtown shopfronts. Love Hate Tattoo has worked in Rochester since 2001. The north wall of 55 carries a large John Lewis mural in real life.",
+  "tenants": [
+   {
+    "name": "Love Hate Tattoo",
+    "kind": "Tattoo studio",
+    "where": "47",
+    "status": "open"
+   },
+   {
+    "name": "Mission Fulfilled 2030",
+    "kind": "Youth development nonprofit",
+    "where": "55",
+    "status": "listed; confirm on site"
+   }
+  ],
+  "evidence": "Fronts from one listing photograph; the 47 awning lettering is replaced by the shop name, and the nonprofit has a plain sign in an estimated place. The storefront of 51 was offered for lease, so it has only its number. Four real murals are left out. Backs and sides are estimates.",
+  "sources": [
+   "https://www.lovehatetattoo.com/",
+   "https://www.yelp.com/biz/love-hate-tattoo-rochester",
+   "https://www.loopnet.com/Listing/47-State-St-Rochester-NY/34345746/",
+   "https://www.loopnet.com/Listing/51-State-St-Rochester-NY/32473165/",
+   "https://www.propertyshark.com/mason/Property/6531573/55-State-St-Rochester-NY-14614/",
+   "https://my.greaterrochesterchamber.com/memberdirectory/FindStartsWith?term=M",
+   "https://www.visitrochester.com/blog/post/top-spots-public-art-rochester/"
+  ],
+  "signs": {
+   "name": {
+    "text": "LOVE HATE TATTOO",
+    "style": "letters",
+    "fg": "#ffd05a",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "n51": {
+    "text": "51",
+    "style": "letters",
+    "fg": "#c9a24a",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "number": {
+    "text": "55",
+    "style": "letters",
+    "fg": "#2a2a2c",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "mission": {
+    "text": "MISSION FULFILLED 2030",
+    "style": "letters",
+    "fg": "#ffffff",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://www.loopnet.com/Listing/47-State-St-Rochester-NY/34345746/",
+   "credit": "See the page (looked at only)",
+   "shows": "All three fronts from above across State Street"
+  }
+ ],
+ "evidence": "One photograph, OSM outline, LiDAR height, listing data.",
+ "views": {
+  "lovehate-front": {
+   "note": "Across State Street",
+   "x": -1396,
+   "y": 455,
+   "h": 1.7,
+   "yaw": 121,
+   "pitch": 14,
+   "fov": 66,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "lovehate-door": {
+   "note": "Sidewalk in front of the tattoo studio",
+   "x": -1400.5,
+   "y": 438,
+   "h": 1.7,
+   "yaw": 95,
+   "pitch": 10,
+   "fov": 70,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "lovehate-north": {
+   "note": "From the north, with the parking lot wall",
+   "x": -1406,
+   "y": 466,
+   "h": 1.7,
+   "yaw": 150,
+   "pitch": 13,
+   "fov": 66,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "lovehate-top": {
+   "note": "From above across the street",
+   "x": -1386,
+   "y": 452,
+   "h": 19,
+   "yaw": 107,
+   "pitch": -17,
+   "fov": 55,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}
