@@ -6,7 +6,7 @@ ROC Bottom already has exterior street-feature records from its existing Mapilla
 
 The renderer may draw one (Low) or two (other modes) thin, gently sagging strands between very unambiguous nearby same-curb visible poles. This is an estimated, non-operational streetscape silhouette, **not a utility network, surveyed cable topology, technical specification, or proof that a connection exists**. Candidates must agree with nearby road-facing orientation, curb side, grade and spacing and pass samples against loaded roadway surfaces and building solids. No guessed street crossing, service wire or other connectivity is introduced where evidence is absent or ambiguous; an individual pole may remain unwired. The visual spans are computed at runtime from existing streamed observations, not exported as a new infrastructure data set. Existing surveyed manholes and drainage grates remain solely visual surface objects with no actual access interaction or underground connection.
 
-The pure utility_visual_core.mjs tests artificial pole examples; utility3d.js batches the estimated cable silhouettes into one instanced draw and reconciles only when exterior chunks change. Low mode caps the mesh budget and uses fewer segments; no change to live map, roads, routing, photo assets, shadow quality, or traffic.
+The pure utility_visual_core.mjs tests artificial pole examples; utility3d.js batches the estimated cable silhouettes into one instanced 3D draw plus one thin silhouette draw for subpixel continuity and reconciles only when exterior chunks change. Low mode caps the mesh budget and uses fewer segments; no change to live map, roads, routing, photo assets, shadow quality, or traffic.
 
 ## Brickworks Galleries
 
