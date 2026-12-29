@@ -44,7 +44,8 @@
           "motion",
           "performance",
           "animation",
-          "voice"
+          "voice",
+          "sourceKind"
         ],
         "properties": {
           "id": {
@@ -383,6 +384,14 @@
                 "maxLength": 700
               }
             }
+          },
+          "sourceKind": {
+            "type": "string",
+            "enum": [
+              "script-character",
+              "script-role",
+              "runtime-only"
+            ]
           }
         }
       },
