@@ -3,7 +3,7 @@
 // camera (tickTrees picks them), a light `far` one for the rest of the street and a very light `dist` one beyond. Leaf normals point out of the crown so it shades as a volume.
 // Shapes are generic (maple / linden / honey locust habit); species are unknown.
 import * as THREE from '/vendor/three.module.min.js';
-import {treeLook,treeKey} from '/vegetation_core.mjs';
+import {treeLook,treeKey,barkRadius,nearTreeBudget} from '/vegetation_core.mjs';
 import {TREE_INVENTORY} from '/tree_inventory.mjs';
 import {mergeGeometries} from '/vendor/three_addons.js';
 
@@ -19,6 +19,28 @@ function limb(a, b, r0, r1, sides = 6, v0 = 0) {
   return g;
 }
 
+// Continuous ring-loft for close trunks and primary branches. The older
+// separate cylinders met with visible seams; shared rings supply a continuous
+// silhouette/normal and continuous axial UVs for the existing bark material.
+function barkTube(points,radii,sides,seed,flare=false){
+  const pos=[],uv=[],index=[],q=new THREE.Quaternion(),v=V3(),dir=V3();let along=0;
+  for(let i=0;i<points.length;i++){
+    const a=points[i],prev=points[Math.max(0,i-1)],next=points[Math.min(points.length-1,i+1)];
+    if(i)along+=a.distanceTo(prev);
+    dir.subVectors(next,prev).normalize();q.setFromUnitVectors(UP,dir);
+    for(let j=0;j<=sides;j++){
+      const theta=j/sides*Math.PI*2,r=barkRadius(radii[i],theta,along,seed,flare?Math.exp(-a.y*44):0);
+      v.set(Math.cos(theta)*r,0,Math.sin(theta)*r).applyQuaternion(q).add(a);
+      pos.push(v.x,v.y,v.z);uv.push(j/sides*(sides>8?2:1),along*8);
+    }
+    if(i){const ring=(i-1)*(sides+1);for(let j=0;j<sides;j++){const k=ring+j,l=k+sides+1;index.push(k,l,k+1,k+1,l,l+1);}}
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(index);g.computeVertexNormals();
+  // Weld the normals at the duplicated UV seam without welding the UVs.
+  const n=g.attributes.normal;for(let i=0;i<points.length;i++){const a=i*(sides+1),b=a+sides;v.set(n.getX(a)+n.getX(b),n.getY(a)+n.getY(b),n.getZ(a)+n.getZ(b)).normalize();n.setXYZ(a,v.x,v.y,v.z);n.setXYZ(b,v.x,v.y,v.z);}
+  return g;
+}
+
 // habit: trunk = height of the first limb; crown(t) = half-width at height t (0 first limb, 1 top); rise = how steeply limbs climb.
 const HABIT = {
   round: {trunk: .25, limbs: 11, rise: .65, crown: t => .43 * Math.sqrt(Math.max(.03, 1 - (t * 1.15 - .38) ** 2 * 1.25))},
@@ -31,14 +53,18 @@ function archetype(seed, kind) {
   const r = rng(seed), hb = HABIT[kind], near = [], far = [], sprays = [], J = k => (r() - .5) * k;
   // Trunk with a root flare and a slight lean, carrying on as the leader through the crown.
   const lean = V3(J(.05), 0, J(.05)), axis = t => V3(lean.x * t + .012 * Math.sin(t * 9 + seed), t, lean.z * t + .012 * Math.cos(t * 7 + seed)), rad = t => .0205 * Math.pow(1 - t * .97, .85) + .002;
-  const stops = [0, .025, .1, hb.trunk * .6, hb.trunk, .42, .56, .70, .83, .93];
-  for (let i = 1; i < stops.length; i++) { const a = stops[i - 1], b = stops[i], k = a === 0 ? 1.55 : 1; near.push(limb(axis(a), axis(b), rad(a) * k, rad(b), i < 6 ? 9 : 5, a * 8)); if (i > 1) { if (i < 8) far.push(limb(axis(a), axis(b), rad(a), rad(b), i < 6 ? 6 : 4, a * 8)); } else far.push(limb(axis(0), axis(.1), rad(0) * 1.3, rad(.1), 6)); }
+  const stops = [...new Set([0, .025, .1, hb.trunk * .6, hb.trunk, .42, .56, .70, .83, .93])].sort((a,b)=>a-b);
+  near.push(barkTube(stops.map(axis),stops.map(t=>rad(t)*(t===0?1.25:1)),12,seed,true));
+  // Low buttress roots fade into the soil, independently seeded so neither
+  // the established branch layout nor distant canopy changes.
+  const roots=rng(seed*971+39);for(let i=0,n=hb.evergreen?4:5;i<n;i++){const a=i*2*Math.PI/n+(roots()-.5)*.48,d=V3(Math.cos(a),0,Math.sin(a)),len=.032+roots()*.037;const start=axis(.022).addScaledVector(d,.010),mid=axis(.008).addScaledVector(d,len*.5),end=axis(-.004).addScaledVector(d,len);near.push(barkTube([start,mid,end],[.017,.010,.0016],6,seed+i));}
+  for (let i = 1; i < stops.length; i++) { const a = stops[i - 1], b = stops[i], k = a === 0 ? 1.55 : 1; if (i > 1) { if (i < 8) far.push(limb(axis(a), axis(b), rad(a), rad(b), i < 6 ? 6 : 4, a * 8)); } else far.push(limb(axis(0), axis(.1), rad(0) * 1.3, rad(.1), 6)); }
   const spray = (p, dir, size) => sprays.push({p, dir: dir.clone().normalize(), size});
   const twig = (a, d, len, rr) => { const m = a.clone().addScaledVector(d, len * .5), e = m.clone().addScaledVector(d.clone().add(V3(J(.5), .12, J(.5))).normalize(), len * .5); near.push(limb(a, m, rr, rr * .7, 3), limb(m, e, rr * .7, rr * .3, 3)); spray(m, d.clone().add(V3(J(.9), J(.4), J(.9))), .105 + r() * .03); spray(e, d, .115 + r() * .035); return e; };
   for (let i = 0; i < hb.limbs; i++) {
     const t = i / (hb.limbs - 1), h = hb.trunk + (.90 - hb.trunk) * t * .95, ang = i * 2.39996 + J(.5), out = V3(Math.cos(ang), 0, Math.sin(ang)), reach = hb.crown(t) * (.77 + r() * .46), rise = hb.rise * (1 - .25 * t) * reach;
     const a = axis(h), r0 = rad(h) * .62, pts = [a]; for (let k = 1; k <= 3; k++) { const f = k / 3; pts.push(a.clone().addScaledVector(out, reach * f).add(V3(J(.035), rise * (f * .8 + .2 * f * f) , J(.035)))); }
-    for (let k = 1; k <= 3; k++) { near.push(limb(pts[k - 1], pts[k], r0 * (1.15 - k * .28), r0 * (.87 - k * .24), 5)); }
+    near.push(barkTube(pts,[r0*.87,r0*.63,r0*.39,r0*.15],6,seed+i));
     far.push(limb(a, pts[2], r0, r0 * .4, 3));
     const side = V3(-out.z, 0, out.x), n = hb.evergreen ? 3 : 5;
     for (let k = 0; k < n; k++) {                                              // side branches left and right, then twigs off them
@@ -52,17 +78,21 @@ function archetype(seed, kind) {
   for (let k = 0; k < 5; k++) twig(axis(.80 + k * .035), V3(Math.cos(k * 2.4), .9, Math.sin(k * 2.4)).normalize(), .06, .003);
   // Crown centre for the shading normals.
   const centre = V3(); let top = 0; for (const s of sprays) { centre.add(s.p); top = Math.max(top, s.p.y); } centre.divideScalar(sprays.length); const span = V3(); for (const s of sprays) { const d = s.p.clone().sub(centre); span.set(Math.max(span.x, Math.abs(d.x)), Math.max(span.y, Math.abs(d.y)), Math.max(span.z, Math.abs(d.z))); }
-  const shadeGeo = (P, UVs, I) => {
+  const shadeGeo = (P, UVs, I, varied=false) => {
     const n = P.length, nor = new Float32Array(n * 3), col = new Float32Array(n * 3), pos = new Float32Array(n * 3);
-    P.forEach((p, i) => { const d = V3((p.x - centre.x) / span.x, (p.y - centre.y) / span.y, (p.z - centre.z) / span.z), L = d.length() || 1; pos.set([p.x, p.y, p.z], i * 3); nor.set(V3(d.x / L, d.y / L * .85 + .3, d.z / L).normalize().toArray(), i * 3); const s = Math.min(1.08, .33 + Math.min(1, L) * .60 + d.y * .19); col.set([s,s,s],i*3); });
+    P.forEach((p, i) => { const d = V3((p.x - centre.x) / span.x, (p.y - centre.y) / span.y, (p.z - centre.z) / span.z), L = d.length() || 1; pos.set([p.x, p.y, p.z], i * 3); nor.set(V3(d.x / L, d.y / L * .85 + .3, d.z / L).normalize().toArray(), i * 3); const s = Math.min(1.08, .33 + Math.min(1, L) * .60 + d.y * .19); const v=varied?.035*Math.sin(p.x*173+p.y*221+p.z*113+seed):0;col.set([s*(1+v),s*(1+v*.4),s*(1-v*.6)],i*3); });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(UVs.flat()), 2)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('rocEvergreen',new THREE.Float32BufferAttribute(new Float32Array(n).fill(hb.evergreen?1:0),1)); g.setAttribute('rocBloom',new THREE.Float32BufferAttribute(new Float32Array(n).fill(hb.bloom?1:0),1));g.setIndex(I); return g;
   };
   // Near: each spray is a card folded along its twig and drooping at the tip. Left half of the leaf atlas.
-  const P = [], U = [], I = [];
+  const P = [], U = [], I = [];let sprayIndex=0;
   for (const {p, dir, size} of sprays) {
     const s = V3().crossVectors(dir, V3(J(1.6), 1, J(1.6))).normalize(), up = V3().crossVectors(s, dir).normalize(), w = size * (hb.airy?.43:hb.evergreen?.40:.52), b = P.length, fold = size * .16;
     for (let j = 0; j <= 2; j++) for (let i = -1; i <= 1; i++) { const f = j / 2; P.push(p.clone().addScaledVector(dir, size * (f - .12)).addScaledVector(s, w * i).addScaledVector(up, (i ? fold : 0)).add(V3(0, -size * .22 * f * f, 0))); U.push([(i + 1) / 4 + .002, (hb.evergreen?0:.5)+.003+f*.494]); }
     for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const k = b + j * 3 + i; I.push(k, k + 1, k + 4, k, k + 4, k + 3); }
+    // A smaller off-axis spray on every fifth twig disrupts the obvious
+    // single-card silhouettes without increasing the far/distant meshes.
+    if(!hb.evergreen&&sprayIndex++%5===0){const n=P.length,a=dir.clone().addScaledVector(s,.65).normalize(),side=V3().crossVectors(a,up).normalize();
+      for(const [u,v] of [[-1,0],[1,0],[1,1],[-1,1]]){P.push(p.clone().addScaledVector(dir,size*.18).addScaledVector(a,v*size*.57).addScaledVector(side,u*size*.29).addScaledVector(up,.015+v*size*.10));U.push([.002+(u+1)*.249,.503+v*.494]);}I.push(n,n+1,n+2,n,n+2,n+3);}
   }
   // Far: groups of sprays drawn as one clump. Right half of the atlas. The distant version has fewer, larger clumps covering about the same area.
   const clumps = (every, grow) => {
@@ -70,7 +100,7 @@ function archetype(seed, kind) {
     for (const {p, size} of picks) { const s = V3(J(2), J(.7), J(2)).normalize(), up = V3().crossVectors(s, V3(J(1), J(.5), J(1)).normalize()).normalize(), w = grow * size * (hb.airy?1.01:hb.evergreen?1.05:1.17), b = Pf.length; for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { Pf.push(p.clone().addScaledVector(s, w * i).addScaledVector(up, w * j)); Uf.push([.75 + i * .247, (hb.evergreen?.25:.75)+j*.247]); } If.push(b, b + 1, b + 2, b, b + 2, b + 3); }
     return shadeGeo(Pf, Uf, If);
   };
-  const out = {near: {wood: mergeGeometries(near), leaves: shadeGeo(P, U, I)}, far: {wood: mergeGeometries(far), leaves: clumps(5, 1)}, dist: {wood: mergeGeometries([limb(axis(0), axis(hb.trunk), rad(0) * 1.2, rad(hb.trunk), 3), limb(axis(hb.trunk), axis(.8), rad(hb.trunk), rad(.8), 3)]), leaves: clumps(30, 1.75)}};
+  const out = {near: {wood: mergeGeometries(near), leaves: shadeGeo(P, U, I,true)}, far: {wood: mergeGeometries(far), leaves: clumps(5, 1)}, dist: {wood: mergeGeometries([limb(axis(0), axis(hb.trunk), rad(0) * 1.2, rad(hb.trunk), 3), limb(axis(hb.trunk), axis(.8), rad(hb.trunk), rad(.8), 3)]), leaves: clumps(30, 1.75)}};
   let R = 0; for (const s of sprays) R = Math.max(R, Math.hypot(s.p.x, s.p.z)); const H = top + .05;
   for (const v of [out.near, out.far, out.dist]) for (const g of [v.wood, v.leaves]) g.scale(1 / H, 1 / H, 1 / H);
   return {...out, ratio: (R + .03) / H};
@@ -136,7 +166,7 @@ function deal(B, winter = false) {
 let pool = null, lastAt = V3(1e9, 0, 0), lastTime = 0, lastWinter = null;
 export function tickTrees(scene, camera, {woodMat, leafMat, low = false, shadows = true,winter=false}) {
   const now = performance.now(); if (now - lastTime < 350) return; lastTime = now;
-  const cap = low ? 12 : 36, range = low ? 42 : 70, mid = low ? 85 : 150, c = camera.position, arch = treeArchetypes();
+  const cap = nearTreeBudget(low), range = low ? 42 : 70, mid = low ? 85 : 150, c = camera.position, arch = treeArchetypes();
   if (!pool) { pool = arch.map(a => { const g = new THREE.Group(), w = new THREE.InstancedMesh(a.near.wood, woodMat, cap), l = new THREE.InstancedMesh(a.near.leaves, leafMat, cap); w.count = l.count = 0; w.frustumCulled = l.frustumCulled = false; w.castShadow = l.castShadow = shadows; l.receiveShadow = true; l.setColorAt(0, new THREE.Color(1, 1, 1)); g.add(w, l); g.name = 'near trees'; scene.add(g); return {w, l}; }); }
   let fresh = false; for (const rec of planted) { if (!rec.group.parent) { if (rec.live) planted.delete(rec); continue; } if (!rec.live) { rec.live = true; fresh = true; } }
   if (!fresh && winter === lastWinter && c.distanceTo(lastAt) < 2.5) return;

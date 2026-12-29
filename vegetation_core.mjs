@@ -13,12 +13,49 @@ export function treeLook(x,y,h,r,record) {
   return {k,angle:u*2*Math.PI,color:tints.map(t=>t*b),width:.91+.18*v,depth:.91+.18*u};
 }
 export const grassBudget=low=>low?2200:5500;
+export const nearTreeBudget=low=>low?12:36;
+export const natureBudget=low=>low?{broadleaf:105,sedge:55,stone:32}:{broadleaf:230,sedge:110,stone:75};
+const mix=(a,b,t)=>a+(b-a)*t, smooth=t=>t*t*(3-2*t), clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+// Non-periodic continuous value noise. Adjacent tufts share a growth patch
+// without the wave-like striping of a sine mixture or a uniform lawn grid.
+export function patchNoise(x,y,metres=3,salt=0){
+  const fx=x/metres,fy=y/metres,i=Math.floor(fx),j=Math.floor(fy),u=smooth(fx-i),v=smooth(fy-j);
+  return mix(mix(vegetationHash(i,j,salt),vegetationHash(i+1,j,salt),u),mix(vegetationHash(i,j+1,salt),vegetationHash(i+1,j+1,salt),u),v);
+}
+export function growthPatch(x,y){return .58*patchNoise(x,y,5.7,83)+.29*patchNoise(x,y,1.7,91)+.13*patchNoise(x,y,.54,109);}
 export function grassSample(i,j,cell=.32){
   const u=vegetationHash(i,j,1),v=vegetationHash(i,j,2),s=vegetationHash(i,j,3);
-  const x=(i+.15+.7*u)*cell,y=(j+.15+.7*v)*cell;
-  // Coherent variation at ~1-5 metres; no actual wear locations are claimed.
-  const patch=.5+.24*Math.sin(x*.63+y*.41)+.17*Math.sin(x*1.4-y*.92);
-  if(s> .45+.5*patch)return null;
-  return {x,y,height:.048+(.035+.105*patch)*s,spread:.65+.5*u,angle:6.283185307*v,
-    hue:Math.min(1,Math.max(0,.35*s+.65*patch))};
+  const x=(i+.06+.88*u)*cell,y=(j+.06+.88*v)*cell;
+  const patch=growthPatch(x,y);
+  if(s>.40+.58*patch)return null;
+  return {x,y,height:clamp(.04+.116*patch+.026*s,.04,.185),spread:.59+.62*u,angle:6.283185307*v,
+    hue:clamp(.25*s+.75*patch,0,1)};
+}
+// Representative root asymmetry and vertically persistent bark ridges; never
+// changes measured tree height, trunk location or collision geometry.
+export function barkRadius(radius,angle,t,seed,flare=0){
+  const ridge=1+.10*Math.sin(angle*5+seed*.37+t*2)+.055*Math.sin(angle*9-seed*.19+t*3.2);
+  const buttress=1+flare*(.18+.48*Math.pow(.5+.5*Math.cos(angle*4+seed),3));
+  return Math.max(radius*.75,radius*ridge*buttress);
+}
+// Sparse nature accents sampled on an independent metre lattice. Actual mask,
+// slope and shoreline validation belongs to the renderer; inferred details
+// are decorative and small enough not to become false gameplay obstacles.
+export function natureSample(i,j,cell=1.12){
+  const u=vegetationHash(i,j,131),v=vegetationHash(i,j,137),r=vegetationHash(i,j,151);
+  const x=(i+.12+.76*u)*cell,y=(j+.12+.76*v)*cell,patch=growthPatch(x,y);
+  if(r>.17+.38*patch)return null;
+  return {x,y,patch,r:vegetationHash(i,j,163),shape:vegetationHash(i,j,181),angle:v*2*Math.PI};
+}
+export function natureKind(sample,slope=0,shore=false,season='summer'){
+  if(!sample||!Number.isFinite(slope)||slope<0||slope>.8)return null;
+  const {r,shape,patch}=sample;
+  // Tall wet-edge sedges only where actual shoreline is near at ground grade;
+  // on ordinary mown turf keep low weeds and clover-like leaves.
+  if((shore&&r<.14||slope>.18&&r<.22))return {kind:'stone',height:.055+.145*shape,spread:.11+.23*shape,hue:patch};
+  if(shore&&r<.59)return {kind:'sedge',height:.28+.48*shape,spread:.18+.19*patch,hue:.47+.45*patch};
+  if(slope>.30&&r<.59)return {kind:'sedge',height:.15+.26*shape,spread:.12+.13*shape,hue:patch};
+  if(r>.77||shore&&r>.86)return null;
+  if(season==='fall'&&r<.21)return {kind:'broadleaf',height:.012+.018*shape,spread:.13+.10*shape,hue:patch,litter:true};
+  return {kind:'broadleaf',height:.035+.092*shape,spread:.085+.11*patch,hue:patch};
 }
