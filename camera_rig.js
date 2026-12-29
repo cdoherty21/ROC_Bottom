@@ -7,8 +7,9 @@
 // - Never inside walls: the boom is shortened instantly when something is in the way and eases back out.
 // - Field of view from settings, widened a little at sprint and with car speed.
 // - Shake ("trauma", decays) from landings, impacts and shots, plus a speed rumble when driving.
-// - Driving: chase camera that swings behind the car, pulls back with speed; cinematic shots on demand.
+// - Driving: chase camera that swings behind the car, widens FOV with speed; cinematic shots on demand.
 import * as THREE from '/vendor/three.module.min.js';
+import {drivingFov,chasePitch,chaseBoom} from '/driving_core.mjs';
 
 export const CAMERA_MODES = ['near', 'mid', 'far', 'first'];
 const DIST = {near: 4.2, mid: 6.2, far: 9.5};
@@ -32,12 +33,15 @@ export class CameraRig {
   //     solid(x, y, z), ground(x, y), headHeight}
   update(dt, o) {
     const cam = this.cam; this.t += dt;
-    const head = new THREE.Vector3(o.x, o.z + (o.driving ? Math.max(1.02,(o.seat?.[1]??1)*.94) : (o.headHeight ?? 1.55)), -o.y);
-    if (!this.pivot) this.pivot = head.clone();
+    const chase=o.driving&&!this.first&&!this.cinematic;
+    const head = new THREE.Vector3(o.x, chase?(o.carCenterZ??o.z+.3):o.z + (o.driving ? Math.max(1.02,(o.seat?.[1]??1)*.94) : (o.headHeight ?? 1.55)), -o.y);
+    if (!this.pivot||this.wasChase!==chase) {this.pivot=head.clone(); if(chase)cam.pitch=chasePitch;}
+    this.wasChase=chase;
     // Spring-smoothed pivot: tight sideways, softer vertically (stairs, kerbs, landings).
-    const kxy = 1 - Math.exp(-dt * (o.driving ? 21 : 20)), kz = 1 - Math.exp(-dt * (o.grounded === false ? 14 : 8));
+    const kxy = 1 - Math.exp(-dt * (chase ? 12 : 20)), kz = 1 - Math.exp(-dt * (o.grounded === false ? 14 : 8));
     this.pivot.x += (head.x - this.pivot.x) * kxy; this.pivot.z += (head.z - this.pivot.z) * kxy; this.pivot.y += (head.y - this.pivot.y) * kz;
     if (Math.abs(head.y - this.pivot.y) > .7) this.pivot.y = head.y - Math.sign(head.y - this.pivot.y) * .7;
+    if(chase){const dx=head.x-this.pivot.x,dz=head.z-this.pivot.z,d=Math.hypot(dx,dz);if(d>.65){this.pivot.x=head.x-dx*.65/d;this.pivot.z=head.z-dz*.65/d;}}
     if (this.pivot.distanceTo(head) > 6) this.pivot.copy(head); // teleports, respawns
     // Recentre behind the walker after a pause in camera input (never while aiming).
     const idle = o.now - this.lastInput > 1600;
@@ -50,14 +54,13 @@ export class CameraRig {
       const behind = (o.carHeading ?? o.heading) - Math.PI / 2 + ((o.carSpeed ?? 0) < -.5 ? Math.PI : 0);
       const rate = idle ? 3.1 + Math.min(2.3,Math.abs(o.carSpeed ?? 0)*.075) : .6;
       cam.yaw += wrap(behind - cam.yaw) * -Math.expm1(-dt * rate * Math.min(1, .3 + Math.abs(o.carSpeed ?? 0) / 8));
-      if (idle) cam.pitch += (.2 - cam.pitch) * Math.min(1, dt * 1.2);
+      if (idle && !this.first) cam.pitch += (chasePitch - cam.pitch) * Math.min(1, dt * 1.2);
     }
     // Field of view.
-    const sp = Math.abs(o.carSpeed ?? 0);
-    const speedBlend = o.driving && this.mode !== 'first' && !o.zoomAim ? Math.min(1, Math.max(0, (sp-12)/36)) : 0;
-    const baseAngle=o.driving && !this.first ? Math.max(this.fovBase,49) : this.fovBase;
-    const fovTarget = baseAngle * (o.zoomAim ? .74 : 1) + 9*speedBlend*speedBlend*(3-2*speedBlend);
-    this.fov += (fovTarget - this.fov) * Math.min(1, dt * 5);
+    const sp = Number.isFinite(o.carLinearSpeed)?o.carLinearSpeed:Math.abs(o.carSpeed??0);
+    // Three.js camera.fov is vertical, UE equivalents are documented.
+    const fovTarget = chase&&!o.zoomAim?drivingFov(sp):this.fovBase*(o.zoomAim?.74:1);
+    this.fov += (fovTarget - this.fov) * -Math.expm1(-dt * 5);
     // Shake.
     this.trauma = Math.max(0, this.trauma - dt * 1.4);
     const rumble = o.driving ? Math.min(.13, sp / 225) : 0, s = this.trauma * this.trauma + rumble * rumble;
@@ -75,7 +78,7 @@ export class CameraRig {
     if (o.driving && this.cinematic) return this.cinematicShot(dt, o, head, shake);
     // Boom: preset distance, aim pulls in, car speed pushes out; shoulder offset to the right of the head.
     let want = (DIST[this.mode] || DIST.mid) * this.zoom;
-    if (o.driving) want = Math.max(7.1, want * 1.29) + Math.min(1.15, sp * .036);
+    if (chase) want = chaseBoom() * ({near:.85,mid:1,far:1.55}[this.mode]||1) * this.zoom;
     if (o.zoomAim) want = 2.2;
     const sh = o.zoomAim ? .7 : (o.shoulder || 0);
     const pivot = this.pivot.clone().add(new THREE.Vector3(Math.cos(cam.yaw) * sh, o.zoomAim ? .1 : 0, -Math.sin(cam.yaw) * sh));
