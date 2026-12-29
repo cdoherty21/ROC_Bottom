@@ -105,31 +105,139 @@ SPECS.taxi = {...SPECS.sedanM, label: 'taxi sedan'};
 const tour = (label, mass, power, maxSpeed, grip, accel) => ({
   label, tune:{mass,power:power*1000,maxSpeed,grip,accel,brake:9.3*grip,soft:1/grip,drag:.305}
 });
-SPECS.regent = {...SPECS.sedanM,...tour('Marsten E350',1770,185,59,1.02,4.9),
+SPECS.regent = {...SPECS.sedanM,...tour('Merceden-Benz E350',1770,185,59,1.02,4.9),
   len:5.02,width:1.91,height:1.48,wb:2.98,over:.91,rim:.26,
   top:[[0,.76],[.23,.85],[1.48,.958],[3,.99],[4.53,1.04],[5.02,.98]],
   cowl:1.47,header:2.29,tail:3.62,glassEnd:4.52,seams:[1.53,2.62,3.72],face:'crest',tailStyle:'slim'};
-SPECS.regentS = {...SPECS.regent,...tour('Marsten E63 Nacht',1820,412,78,1.17,7.1),
+SPECS.regentS = {...SPECS.regent,...tour('Merceden-Benz E63 AMG-X',1820,412,78,1.17,7.1),
   height:1.436,rim:.279,tyre:.27,chrome:false,face:'blade',tailStyle:'bar',aero:'lip'};
-SPECS.summit = {...SPECS.sedanC,...tour('Eisenwerk 330T',1510,154,58,1.04,5.1),
+SPECS.summit = {...SPECS.sedanC,...tour('BMV 330i',1510,154,58,1.04,5.1),
   len:4.73,width:1.835,height:1.43,wb:2.85,over:.82,chrome:true,
   top:[[0,.71],[.25,.8],[1.33,.92],[2.4,.94],[4.3,.99],[4.73,.95]],
   cowl:1.42,header:2.13,tail:3.48,glassEnd:4.23,seams:[1.44,2.46,3.45],face:'twin',tailStyle:'slim'};
-SPECS.summitR = {...SPECS.summit,...tour('Eisenwerk R3 Clubsport',1610,365,75,1.19,7.5),
+SPECS.summitR = {...SPECS.summit,...tour('BMV M3 Competition',1610,365,75,1.19,7.5),
   width:1.92,height:1.395,rim:.271,tyre:.27,chrome:false,face:'twinR',aero:'lip',tailStyle:'corner'};
-SPECS.seneca = {...SPECS.sedanC,...tour('Falkenried 916 S',1460,285,73,1.17,6.6),
+SPECS.seneca = {...SPECS.sedanC,...tour('Porsen 911 Carrera S',1460,285,73,1.17,6.6),
   len:4.48,width:1.88,height:1.306,wb:2.47,over:.98,wheelR:.34,tyre:.27,rim:.263,sill:.19,
   top:[[0,.663],[.28,.756],[.98,.858],[1.8,.836],[2.83,.866],[3.52,.94],[4.48,.83]],
   cowl:1.19,header:1.89,tail:2.74,glassEnd:4.19,windows:[[.014,.57],[.607,.89]],seams:[1.34,2.73],face:'oval',tailStyle:'bar'};
-SPECS.senecaRS = {...SPECS.seneca,...tour('Falkenried 916 RS',1390,383,83,1.28,8.2),
+SPECS.senecaRS = {...SPECS.seneca,...tour('Porsen 911 GT3 RS',1390,383,83,1.28,8.2),
   width:1.94,tyre:.298,rim:.275,height:1.277,aero:'wing'};
-SPECS.strada = {...SPECS.sedanC,...tour('Valdieri Tempesta V10',1500,445,87,1.23,8.3),
+SPECS.strada = {...SPECS.sedanC,...tour('Lambardini Huracano V10',1500,445,87,1.23,8.3),
   len:4.58,width:1.96,height:1.205,wb:2.65,over:1.04,wheelR:.336,tyre:.294,rim:.272,sill:.19,
   top:[[0,.56],[.3,.646],[1.04,.814],[1.62,.806],[2.55,.855],[3.35,.977],[4.58,.918]],
   cowl:.84,header:2.07,tail:2.78,glassEnd:3.49,windows:[[.014,.67],[.71,.863]],seams:[1.44,2.79],face:'wedge',tailStyle:'slim',aero:'vent'};
-SPECS.stradaSV = {...SPECS.strada,...tour('Valdieri Tempesta SV12',1550,545,93,1.29,8.9),
+SPECS.stradaSV = {...SPECS.strada,...tour('Lambardini Aventador SV-X',1550,545,93,1.29,8.9),
   len:4.83,width:2.02,wb:2.78,over:1.07,tyre:.309,rim:.28,glassEnd:3.55,
   top:[[0,.58],[.27,.65],[1.07,.83],[1.6,.805],[2.6,.88],[3.5,.98],[4.83,.91]],aero:'wing',tailStyle:'bar'};
+// Model keys, not badges or row order, identify saved cars. Sizes and performance
+// are gameplay targets. Each row sets a donor, L/W/H/wheelbase (cm), kW and traffic weight.
+const ranges = [
+ ['Merceden-Benz','blade','bar',[
+ ['c300','C300', 'regent',475,182,144,287,190,38],['g63','G63 AMG-X','offroad',486,198,189,290,430,2],['gle','GLE 450','suv3',493,196,177,299,280,22],['s580','S580','regent',527,193,150,321,365,8]]],
+ ['BMV','twin','corner',[
+ ['m5','M5 CS','summitR',501,195,145,300,475,4],['x5','X5 40i','crossoverB',494,200,175,298,280,30],['x3','X3 30i','crossover',472,190,166,286,185,48]]],
+ ['Porsen','oval','bar',[
+ ['cayman','Caymen GT4','senecaRS',443,181,127,248,305,3],['taycan','Taykan Turbo','regentS',497,197,139,290,510,4,'slim'],['cayenne','Cayen S','crossCoupe',491,198,168,290,344,15,'wide']]],
+ ['Lambardini','wedge','slim',[
+ ['urus','Urusso S','crossCoupe',511,201,164,300,480,1,'split'],['revu','Revolto V12','strada',493,204,117,278,690,1]]],
+ ['Toyoda','slim','corner',[
+ ['camry','Camri SE','sedanM',489,184,144,282,168,280],['corolla','Corola LE','sedanC',463,178,144,270,125,255],['rav','RAV-5','crossoverB',460,186,169,269,150,310],['highland','Highlander X','suv3',496,193,175,285,195,136],['tacoma','Tacomo TRD','midpickup',542,196,188,335,208,190],['tundra','Tundro','pickup',590,204,197,370,290,82],['supra','GR Supria','seneca',439,186,129,247,285,6,'split'],['sienna','Siena XLE','minivan',518,199,177,306,182,66]]],
+ ['Hondo','wide','corner',[
+ ['civic','Civik Sport','sedanC',467,180,141,274,135,245],['typeR','Civik Type R','hatch',456,189,141,274,235,9],['accord','Acord EX','sedanM',497,186,145,283,150,195],['crv','CR-XV','crossover',470,187,168,270,148,280],['pilot','Pilote','suv3',508,199,180,289,215,92],['odyssey','Odyssei','minivan',521,200,177,300,207,80]]],
+ ['Forde','bold','box',[
+ ['f150','F-155 XLT','pickup',589,203,195,369,290,390],['raptor','F-155 Raptor R','pickupB',594,213,202,369,520,19],['ranger','Rangr','midpickup',536,192,186,327,202,110],['mustang','Mustangue GT','summitR',481,192,138,272,360,35,'bold'],['bronco','Bronko','offroad',481,193,187,295,228,52],['explorer','Explor XLT','suv3',505,200,178,302,224,157],['escape','Escapade','crossover',460,188,166,271,135,138]]],
+ ['Chevrolett','split','box',[
+ ['silver','Silverado 1550','pickup',589,206,193,375,265,315],['colorado','Colorada','midpickup',541,191,181,333,228,104],['tahoe','Tahoe LT-X','suvXL',535,206,193,307,265,90],['equinox','Equinex','crossover',466,185,168,273,130,190],['malibu','Malibu LT-X','sedanM',492,185,146,283,120,94],['camaro','Camero SS','summitR',478,190,135,281,338,20,'slim'],['vette','Corvetta C8','strada',464,194,123,272,370,9,'wedge']]],
+ ['GMCX','xl','box',[['sierra','Sierra 1550','pickup',591,206,195,375,315,192],['yukon','Yukon Denali X','suvXL',534,206,195,307,315,54],['terrain','Terrain X','crossoverB',465,184,167,273,131,69]]],
+ ['Ramm','truckB','box',[['ram15','1500 Rebel X','pickupB',593,208,198,367,310,255],['ram25','2500 Hemi X','pickup',605,209,202,379,320,60]]],
+ ['Dodje','slim','bar',[['charger','Charger RT-X','regentS',505,192,147,305,275,49],['hellcat','Challenger Hellkat','summitR',503,199,145,295,535,10,'bold'],['durango','Durango RT-X','suv3',509,194,181,305,268,57]]],
+ ['Jeepe','round','box',[['wrangler','Wranglr Rubicon','offroad',479,190,186,301,213,141],['cherokee','Grand Cheroki','crossoverB',493,197,180,296,220,166,'bold'],['gladiator','Gladiator X','midpickup',553,188,189,349,215,46],['compass','Kompass','crossover',441,182,165,264,145,81,'bold']]],
+ ['Chryslar','wide','slim',[['c300s','300 S','regent',504,191,149,305,225,34],['pacifica','Pacifica S','minivan',518,202,177,309,216,61]]],
+ ['Nissin','hex','corner',[['altima','Altima SR-X','sedanM',490,185,145,282,141,148],['sentra','Sentro','sedanC',464,182,144,271,118,104],['rogue','Rouge SV','crossoverB',465,184,169,271,150,175],['gtr','GT-R35','summitR',471,190,137,278,422,4],['z400','Z 400','seneca',439,185,132,255,298,7,'wide']]],
+ ['Subara','hex','corner',[['wrx','WR-X STI','summitR',466,183,145,267,232,45],['outback','Outbak XT','wagon',487,188,167,275,193,204],['forester','Forestr','crossoverB',465,182,173,267,135,175],['cross','Crosstrek X','wagon',448,180,161,267,130,163],['brz','BR-Z','seneca',428,178,131,258,170,11,'wide']]],
+ ['Mazdo','hex','slim',[['mx5','MX-5 Miatta','seneca',401,175,125,232,135,21,'slim'],['maz3','3 Sport','hatch',446,180,144,273,140,88],['cx5','CX-50S','crossover',458,185,168,270,141,138]]],
+ ['Hyundia','split','bar',[['elantra','Elantra N-X','sedanC',470,183,142,272,144,122],['sonata','Sonatta','sedanM',491,186,145,284,158,95],['tucson','Tucson X','crossoverB',464,187,167,276,139,146],['ioniq','Ioniq Five','crossCoupe',464,189,161,300,235,35]]],
+ ['Kiya','bold','bar',[['k5','K5 GT-X','sedanM',490,186,144,285,216,67],['soul','Soul X','hatch',423,180,158,260,114,120],['sportage','Sportaj','crossover',467,187,166,276,141,123],['telluride','Telluride SX-X','suv3',501,199,175,290,217,74]]],
+ ['Volkswagenz','wide','slim',[['golf','Golf GT-X','hatch',429,179,145,263,180,155],['jetta','Jetta GL-X','sedanC',474,180,146,269,117,90],['tiguan','Tiguan S-X','crossover',473,184,168,279,139,64]]],
+ ['Audin','hex','corner',[['a4','A4 Quatra','sedanC',476,185,143,282,190,42],['rs6','RS6 Avante','wagon',500,195,149,293,450,4],['q5','Q5 Quatra','crossover',469,189,166,282,195,46],['r8','R8 V10 Plus-X','strada',445,194,124,265,450,2,'wedge']]],
+ ['Lexis','hex','slim',[['is','IS 350X','summit',471,184,144,280,231,33],['es','ES 350X','regent',497,187,145,287,226,46],['rx','RX 350X','crossover',489,192,170,285,205,57],['lx','LX 600X','suvXL',510,199,189,285,305,7]]],
+ ['Acuro','hex','corner',[['tlx','TL-X Type S','summitR',495,191,143,287,265,23],['mdx','MD-X','suv3',504,200,171,289,215,49],['integra','Integra S-X','hatch',459,183,141,273,210,28]]],
+ ['Infinité','wide','corner',[['q50','Q50 Red S','regent',480,182,144,285,298,27],['qx60','QX60 Luxe-X','suv3',503,198,177,290,220,32]]],
+ ['Cadillax','bold','post',[['escalade','Escalade V-X','suvXL',539,206,194,307,510,19],['ct5','CT5 Darkwing','regentS',495,189,145,295,495,7],['xt5','XT5 Luxe','crossover',482,190,168,286,231,31]]],
+ ['Lincolne','crest','bar',[['navigator','Navigator L-X','suvXL',552,205,194,322,330,15],['aviator','Aviator X','suv3',506,202,177,302,298,16]]],
+ ['Buicke','wide','slim',[['encore','Encore GX-S','crossover',443,181,164,266,116,60],['enclave','Enclave X','suv3',518,202,177,307,230,40]]],
+ ['Volva','wide','post',[['xc90','XC90 T-X','suv3',495,193,178,298,240,27],['xc60','XC60 T-X','crossover',472,190,166,286,192,36],['v60','V60 Cross X','wagon',478,187,154,287,190,18]]],
+ ['Teslo','slim','bar',[['model3','Model III','sedanC',472,185,144,288,235,116],['modely','Model YX','crossCoupe',476,192,163,289,270,127],['plaid','Model S Plaide','regentS',502,199,144,296,685,8]]],
+ ['Rivion','round','bar',[['r1t','R1-T','midpickup',551,201,188,345,445,12],['r1s','R1-S','suvXL',510,201,195,307,445,12]]],
+ ['Range Rovera','xl','slim',[['range','Vogue P530X','suvXL',505,205,187,300,390,12],['defender','Defendr 110','offroad',495,200,194,302,295,16]]],
+ ['Jaguaro','wide','slim',[['ftype','F-Type R-X','seneca',447,192,131,262,425,3],['fpace','F-Pace S-X','crossCoupe',475,194,166,287,290,10]]],
+ ['Mitsuboshi','split','corner',[['evo','Lancer Evo XI','summitR',457,181,148,265,225,9],['outlander','Outlandr','suv3',472,186,175,271,138,52]]],
+ ['Genesys','hex','slim',[['g70','G70T','summit',468,185,140,284,270,15],['gv80','GV80T','crossoverB',494,198,172,296,278,15]]],
+ ['Minni','round','box',[['cooper','Cooper S-X','hatch',395,176,144,250,149,68],['countryman','Countryman X','crossoverB',444,184,166,269,180,24]]],
+ ['Ferraro','slim','corner',[['f8','F8 Tributa','strada',461,198,122,265,530,2],['sf90','SF90 Strado','stradaSV',470,197,121,266,650,1],['roma','Roma GT-X','seneca',466,197,131,267,456,2]]],
+ ['McLarenne','split','slim',[['720','720-X','strada',454,193,120,267,535,2],['p1','P-1 GTR','stradaSV',465,197,119,267,680,1]]],
+ ['Bugattié','oval','bar',[['chiron','Chiron X','strada',455,204,123,271,850,1,'crest'],['veyron','Veyronne','strada',448,200,123,271,740,1,'crest']]],
+ ['Aston Marten','wide','slim',[['db12','DB-12 GT','seneca',476,195,130,281,500,2],['vantage','Vantaj','seneca',449,194,128,270,480,2]]],
+ ['Bentleigh','crest','slim',[['continental','Continental GT-X','regentS',485,197,140,285,480,3],['bentayga','Bentayga S-X','crossoverB',513,200,174,300,405,3]]],
+ ['Rolls-Royse','blade','slim',[['phantom','Phantom VIII-X','regent',557,202,162,345,415,1],['cullinan','Cullinan X','suvXL',535,200,184,329,421,2]]],
+ ['Maseratti','blade','corner',[['ghibli','Ghibli S-X','regent',497,195,146,300,316,6],['levante','Levante X','crossCoupe',499,198,169,300,335,5]]],
+ ['Alfa Roméo','hex','corner',[['giulia','Giulia Quadra','summitR',464,187,143,282,375,10],['stelvio','Stelvio X','crossover',469,191,168,282,208,13]]]
+];
+const keyed=new Map(), pools={};
+const codeOf=text=>[...text].reduce((v,c)=>Math.imul(v^c.charCodeAt(0),16777619)>>>0,2166136261);
+const paints=[0x294e75,0xac1918,0xadb8bd,0x343941,0xdce0df,0x295444,0x24458e,0x864130];
+for(const [make,nose,tail,models] of ranges) for(const [id,model,base,L,W,H,B,kw,weight,custom] of models){
+  const d=SPECS[base],len=L/100,width=W/100,height=H/100,wb=B/100;
+  const kind=d.bed?'pickup':base==='hatch'?'hatch':d.rear==='hatch'?'suv':'sedan';
+  const x=n=>n*len/d.len, y=n=>n*height/d.height;
+
+  const exotic=base.startsWith('strada'),coupe=['mustang','camaro','hellcat','gtr','continental'].includes(id);
+  const electric=['Teslo','Rivion'].includes(make)||id==='ioniq';
+  // Curb mass estimate from the body envelope in cubic metres.
+  const density=kind==='pickup'?99:kind==='suv'?113:kind==='hatch'?109:121;
+  const mass=Math.round(len*width*height*density+(electric?315:0)+(kw>=300?98:0));
+  const ratio=kw/mass;
+  const face=custom||(kind==='pickup'&&!['Jeepe','Rivion'].includes(make)?d.face:nose);
+  const tune=tour(make+' '+model,mass,kw,Math.round(Math.min(kind==='pickup'?56:kind==='suv'?78:106,35+ratio*163)),
+    Math.min(1.33,(kind==='suv'?.85:kind==='pickup'?.82:.94)+ratio*1.24),
+    Math.min(electric?10:9.2,1.65+ratio*(electric?36:29)));
+  tune.tune.drag=kind==='pickup'?.48:kind==='suv'?.405:electric?.235:.305;
+  const code=codeOf(id);
+  if(SPECS[id]||keyed.has(code))throw Error('Duplicate model '+id);
+  const s={...d,...tune,make,model,kind,weight,code,face,base,electric,len,width,height,wb,
+    over:(len-wb)*d.over/(d.len-d.wb),bed:d.bed?.map(x),top:d.top.map(([a,b])=>[x(a),y(b)]),
+    cowl:x(d.cowl),header:x(d.header),tail:x(d.tail),glassEnd:x(d.glassEnd),seams:d.seams.map(x),
+    tailStyle:d.bed?'post':tail,chrome:kw<300&&!electric&&d.chrome,
+    rim:Math.min(d.wheelR-.056,d.rim+(kw>290?.015:0)),tyre:d.tyre*(kw>290?1.05:1),
+    paint:exotic?0xd51b16:paints[code%paints.length]};
+  if(coupe){
+    s.cowl+=.11;s.header+=.09;s.tail-=.31;s.glassEnd-=.12;
+    s.windows=[[.014,.60],[.65,.91]];s.seams=[s.cowl+.11,s.cowl+1.54];
+  }
+  if(['wrx','evo','typeR','gtr'].includes(id))s.aero='wing';
+  if(['f8','sf90','chiron','veyron','720','revu'].includes(id))s.aero='vent';
+  if(['g63','defender'].includes(id))s.spare=true;
+  if(['mx5','brz','supra','z400','roma','db12','vantage','ftype'].includes(id)){
+    s.cowl+=.19;s.header+=.15;s.tail+=.12;s.glassEnd-=.16;
+    s.seams=s.seams.map(v=>v+.18);
+  }
+  SPECS[id]=s; keyed.set(code,id);
+  const pool=pools[kind]??={sum:0,entries:[]};
+  pool.sum+=weight;pool.entries.push([pool.sum,s]);
+}
+for(const [name,make] of Object.entries({regent:'Merceden-Benz',regentS:'Merceden-Benz',summit:'BMV',summitR:'BMV',seneca:'Porsen',senecaRS:'Porsen',strada:'Lambardini',stradaSV:'Lambardini'})){
+  const s=SPECS[name];s.kind='sedan';s.make=make;s.model=s.label.slice(make.length+1);
+}
+// Reserve numbers beyond all old uint32 variants. The low byte keeps wheel and plate variety.
+const encoded=(s,seed)=>4294967296+s.code*256+(seed&255);
+export function fleetVariant(kind,id){
+  const seed=trafficVariant(id),pool=pools[kind];
+  if(!pool||SPECS[bodyFor(kind,seed)]?.tune||seed%5===0)return seed;
+  const n=trafficVariant(seed^0x9e3779b9)%pool.sum;
+  return encoded(pool.entries.find(([end])=>n<end)[1],seed);
+}
+
 export const BODIES = {...SPECS};
 // Municipal plow truck: a big conventional cab with the same doors, glass and lamps, plus dump box and blade (heavy()).
 SPECS.plow = {label: 'plow truck', len: 6.60, width: 2.36, height: 2.72, wb: 3.95, over: 1.25, wheelR: .52, tyre: .30, rim: .29, sill: .78, clad: true, rails: false, steel: true, heavy: true, chrome: false,
@@ -147,6 +255,10 @@ export function trafficVariant(id) {
 }
 const weights=Object.fromEntries(Object.entries(STYLES).map(([k,l])=>[k,l.reduce((n,[,w])=>n+w,0)]));
 export function bodyFor(kind, variant = 0) {
+  if(variant>=4294967296){
+    const id=keyed.get(Math.floor((variant-4294967296)/256));
+    if(id&&SPECS[id].kind===kind)return id;
+  }
   const list = STYLES[kind]; if (!list) return null;
   let n = Math.abs(Math.imul((variant | 0) + 7, 2654435761 | 0) >>> 8) % weights[kind];
   for (const [name, w] of list) if ((n -= w) < 0) return name;
@@ -231,6 +343,7 @@ const SECTION = {
   side: curve([[0, .075], [.10, .03], [.20, .004], [.28, .010], [.42, .021], [.60, .013], [.72, .0], [.755, .005], [.79, .021], [.90, .025], [.96, .037], [1, .062]]),
   sideBoxy: curve([[0, .05], [.08, .018], [.2, .002], [.28, .008], [.45, .016], [.62, .011], [.72, .0], [.755, .004], [.79, .016], [.9, .019], [.965, .03], [1, .052]]),
   front: curve([[0, .085], [.12, .02], [.34, .0], [.5, .008], [.62, .022], [.82, .045], [.92, .065], [.97, .09], [1, .13]]),
+  wedge: curve([[0,.036],[.10,.004],[.28,0],[.49,.038],[.62,.056],[.76,.11],[.97,.218],[1,.242]]),
   frontBoxy: curve([[0, .07], [.12, .01], [.32, .0], [.40, .03], [.9, .045], [.96, .07], [1, .12]]),
   rear: curve([[0, .09], [.14, .02], [.36, .0], [.44, .035], [.58, .055], [.92, .045], [.97, .055], [1, .085]]),
   rearDeck: curve([[0, .10], [.14, .02], [.42, .0], [.54, .035], [.75, .05], [.93, .012], [.97, .012], [1, .05]]),
@@ -246,11 +359,12 @@ export function buildCar(name, {detail = 1} = {}) {
   const sec = {side: boxy ? SECTION.sideBoxy : SECTION.side, front: boxy ? SECTION.frontBoxy : SECTION.front, rear: S.rear === 'deck' ? SECTION.rearDeck : SECTION.rear};
   const body = {F: N, B: -N, W: half, wF: half - (boxy ? .035 : .065), wR: half - (boxy ? .02 : .05), bowF: boxy ? .10 : .15, bowR: boxy ? .035 : .085, rF: boxy ? .2 : .30, rR: boxy ? .1 : .24};
   // Each family has its own footprint. The outline also drives seams and lenses.
-  const fastback=S.face==='oval', wedge=S.face==='wedge', sport=S.face.startsWith('twin');
+  const fastback=S.face==='oval'||S.base==='seneca'||S.base==='senecaRS', wedge=S.face==='wedge'||S.base?.startsWith('strada'), sport=S.face.startsWith('twin');
   if(fastback)Object.assign(body,{rF:.39,rR:.33,bowF:.196,bowR:.134,wF:half-.105});
+  if(wedge)sec.front=SECTION.wedge;
   if(wedge)Object.assign(body,{rF:.175,rR:.118,bowF:.202,bowR:.037,wR:half-.016});
   if(sport)Object.assign(body,{rF:.23,rR:.164,bowF:.116,bowR:.056});
-  const nEnd = hi ? 8 : 3, nCorner = hi ? 7 : 3;
+  const nEnd = hi ? 8 : 3, nCorner = hi ? 7 : S.code ? 2 : 3;
   // side columns: dense round the wheel arches, sparse along the doors
   const probe = outline(body, 2, 2, [0, 1]).zSide, frac = z => (z - probe[0]) / (probe[1] - probe[0]), cols = new Set([0, 1]);
   for (const a of axles) for (const t of range(0, Math.PI, hi ? 20 : 8)) cols.add(frac(a + arch * Math.cos(t)));
@@ -416,7 +530,7 @@ export function buildCar(name, {detail = 1} = {}) {
     twin: {hx:.43,out:.39,mid:[.75,.81],h:.19,sq:.46,grille:[.41,.51,.84,.05,0],intake:[.53,.09,.36,.07]},
     twinR: {hx:.43,out:.42,mid:[.75,.81],h:.17,sq:.33,grille:[.39,.08,.84,.12,0],intake:null},
     oval: {hx:.54,out:.28,mid:[.77,.84],h:.16,sq:.3,grille:[.31,.17,.35,0,2],intake:[.77,.09,.29,.05]},
-    wedge: {hx:.46,out:.68,mid:[.65,.89],h:.155,sq:.18,grille:[.26,.1,.25,0,0],intake:[.79,.08,.44,.26]},
+    wedge: {hx:.415,out:.74,mid:[.625,.91],h:.23,sq:.18,grille:[.26,.1,.25,0,0],intake:[.79,.08,.44,.26]},
     wide:   {hx: .50, out: .56, mid: [.77, .87], h: .19, sq: .15, grille: [.46, .56, .86, .09, 6], intake: [.60, .10, .36, .05]},
     hex:    {hx: .50, out: .50, mid: [.83, .87], h: .13, sq: .35, grille: [.47, .44, .82, .16, 7], intake: [.52, .10, .30, .04]},
     split:  {hx: .46, out: .60, mid: [.86, .92], h: .085, sq: .3, grille: [.52, .30, .62, -.08, 6], intake: [.50, .10, .22, .03]},
@@ -433,7 +547,9 @@ export function buildCar(name, {detail = 1} = {}) {
   const lampLo = t => mid(t) - lampH(t) * .5, lampHi = t => mid(t) + lampH(t) * .5;
   const strip = (x, y0, y1, mat, col, off, taper = 0) => patch(-qF(x), qF(x), t => y0 + taper * H0 * Math.abs(2 * t - 1) ** 3, t => y1 + (taper < 0 ? taper * H0 * Math.abs(2 * t - 1) ** 3 * .6 : 0), mat, col, {n: 16, rows: 2, off, mirror: false});
   const [gx, g0, g1, gt, gb] = F.grille, GX = gx * half / .93;
-  if (S.face !== 'round') {
+  if(S.electric){
+    patch(0,qF(half*.82),yF(.72),yF(.756),'head',undefined,{n:10,off:.024});
+  }else if (S.face !== 'round') {
     strip(GX, yF(g0), yF(g1), 'gloss', C.black, .006, gt);
     { const n = !hi ? (S.chrome ? 2 : 0) : S.face === 'xl' || S.face === 'truck' ? gb : gb + 2, col = S.chrome && S.face !== 'sedan' ? silver : C.dark; // slats, cut to the grille's shape
       for (let i = 1; i <= n; i++) { const y = lerp(yF(g0), yF(g1), i / (n + 1)), low = (y - yF(g0)) / (Math.abs(gt) * H0 || 1), x = GX * (gt > 0 ? Math.min(.97, Math.max(0, low) ** (1 / 3)) : .97) - .012; if (x > .08) patch(-qF(x), qF(x), y - (S.chrome ? .009 : .006), y + (S.chrome ? .009 : .006), 'metal', col, {n: 10, off: .014, mirror: false}); }
@@ -485,10 +601,41 @@ export function buildCar(name, {detail = 1} = {}) {
     lamp(.16,.77,.11,.24,'head',undefined,.023);
     lamp(.73,.79,.19,.84,'head',undefined,.024,2);
   }
-  if(wedge){
+  if(S.face==='wedge'){
     lamp(.04,.51,.42,.56,'head',undefined,.024,4);
     for(const dir of [-1,1])patch(lerp(q0,lampOut,.49),lerp(q0,lampOut,.89),
       t=>mid(.49+t*.4)+dir*t*.034-.007,t=>mid(.49+t*.4)+dir*t*.034+.007,'head',undefined,{off:.025,n:4});
+  }
+  // Manufacturer signatures are cut onto the sampled body surface at close range.
+  if(hi){
+    if(S.make==='Lambardini'&&wedge){
+      patch(qF(half*.42),qS(N-.36),t=>yF(.04+.03*t),t=>yF(.1+.4*Math.sin(t*2.9)),'gloss',C.black,{off:.036,n:12});
+      patch(qF(half*.55),qF(half*.89),t=>yF(.07+.26*t),t=>yF(.13+.26*t),'paint',undefined,{off:.052});
+    }
+    if(S.make==='Jeepe' || S.make==='Ramm' || S.make==='Merceden-Benz'&&S.boxy){
+      const slots=S.make==='Jeepe'?4:7;
+      for(let j=0;j<slots;j++){
+        const x=(j+.5)*half*.48/slots,w=.16*half/slots;
+        patch(qF(x-w),qF(x+w),yF(.44),yF(.88),'gloss',C.black,{off:.028,n:2});
+      }
+    }
+    if(['Audin','Lexis','Acuro','Cadillax','Volva'].includes(S.make)){
+      for(let i=0;i<5;i++)lamp(.09+i*.119,.155+i*.119,.22,.62,'head',undefined,.025,2);
+      if(S.make==='Cadillax')patch(qF(half*.86),qF(half*.895),yF(.31),yF(.78),'head',undefined,{off:.032,n:2});
+    }
+    if(S.make==='Rivion'||S.make==='Minni')for(let j=0;j<14;j++){
+      const angle=j*Math.PI/7;
+      discs(qF(half*.66)+.081*Math.cos(angle),yF(.73)+.085*Math.sin(angle),.021,'head',undefined,.025,6);
+    }
+    if(S.make==='Porsen'&&fastback){
+      patch(qF(half*.51),qF(half*.84),yF(.13),t=>yF(.4-.076*t),'gloss',C.black,{off:.022});
+      for(const f of [.21,.28])patch(qF(half*.56),qF(half*.81),yF(f),yF(f+.022),'metal',C.dark,{off:.031});
+    }
+    if(wedge&&S.make!=='Lambardini'){
+      patch(qF(half*.39),qF(half*.9),t=>yF(.09+.04*t),t=>yF(.16+.34*t),'gloss',C.black,{off:.028,rows:2});
+      patch(qF(half*.56),qF(half*.87),t=>yF(.14+.24*t),t=>yF(.17+.24*t),'paint',undefined,{off:.036});
+    }
+    if(S.make==='Forde'&&bed)lamp(.08,.2,.04,.9,'head',undefined,.03);
   }
   // bumper corners: a dark pocket with a fog lamp; the bumper joint; a silver skid plate under crossovers
   if (S.face !== 'round') { const y = yF(S.boxy ? .20 : .36), q = qF(half * .80); if (!S.face.startsWith('truck')) patch(qF(half * .70), qS(N - .40), t => y - .035 + .02 * t, t => y + .05 - .035 * t, 'gloss', C.black, {n: 6, off: .006});
@@ -510,10 +657,10 @@ export function buildCar(name, {detail = 1} = {}) {
     }else m.box(0,h+.021,z,1.52,.074,.154,'gloss',C.black);
     if(hi)for(let j=-3;j<=3;j++)m.box(j*.135,.233,-N+.115,.02,.115,.24,'trim',C.black);
   }
-  if(S.face==='wedge'){
-    patch(qS(Z(2.81)),qS(Z(3.18)),t=>.51-t*.145,t=>.64+t*.151,'gloss',C.black,{n:3,off:.014});
+  if(S.face==='wedge'||S.base?.startsWith('strada')){
+    patch(qS(Z(S.len*.602)),qS(Z(S.len*.682)),t=>.51-t*.145,t=>.64+t*.151,'gloss',C.black,{n:3,off:.014});
     if(hi)for(let j=0;j<5;j++){
-      const z=Z(S.glassEnd+.13+j*.155);
+      const z=Z(S.glassEnd+(.13+j*.155)*(S.len-S.glassEnd)/1.13);
       m.box(0,topAt(z)+.013,z,1.24,.043,.102,'gloss',C.black);
     }
   }
@@ -524,7 +671,18 @@ export function buildCar(name, {detail = 1} = {}) {
   const tLo = t => yR(tl[1]) + tall * (post ? 0 : TS === 'corner' ? .30 * (1 - smooth(0, .4, t)) + .52 * smooth(.42, 1, t) : .32 * (1 - smooth(0, .3, t)) + .30 * smooth(.5, 1, t)), tHi = t => yR(tl[2]) - (TS === 'corner' ? .10 * tall * t : 0);
   const led = (a, b, f0, f1, n = 6, mat = 'tail', col, off = .013) => patch(lerp(qOut, qIn, a), lerp(qOut, qIn, b), t => { const u = lerp(a, b, t); return lerp(tLo(u), tHi(u), f0); }, t => { const u = lerp(a, b, t); return lerp(tLo(u), tHi(u), f1); }, mat, col, {n, off});
   led(0, 1, 0, 1, hi ? 14 : 6, 'gloss', C.redLens, .009);
-  if(wedge){
+  if(hi&&['mustang','camaro','gtr','f8','sf90','roma','z400'].includes(name)){
+    if(name==='mustang'||name==='camaro'){
+      for(const t of [.33,.54,.75])led(t,t+.124,.1,.95,3);
+    }else{
+      for(const x of [.51,.739]){
+        const q=qR(half*x),y=yR(.79);
+        discs(q,y,.079,'gloss',C.black,.025,18);
+        discs(q,y,.066,'tail',undefined,.031,18);
+        discs(q,y,.042,'gloss',C.redLens,.035,16);
+      }
+    }
+  }else if(wedge){
     // Two broken swept blades per side, with a vent below the light cluster.
     led(.01,.99,0,1,10,'gloss',C.black,.014);
     for(const a of [.16,.55]){
@@ -549,7 +707,7 @@ export function buildCar(name, {detail = 1} = {}) {
   if (TS === 'slim' && !wedge && !sport) patch(qIn, total, yR(.80), yR(.86), 'gloss', C.black, {n: 6, off: .008});
   { const y = S.clad && !bed ? sill + .16 : yR(.22); patch(qR(half * .84), qR(half * .62), y, y + .035, 'gloss', C.redLens, {n: 2, off: .018}); } // bumper reflectors
   if (hi && !bed && !S.slab && !S.boxy) { if (S.clad) patch(qR(half * .56), total, sill + .05, sill + .125, 'metal', silver, {n: 6, off: .018}); // skid plate and tail pipe
-    if(S.tune){
+    if(S.electric){ patch(qR(half*.83),total,sill+.008,sill+.058,'gloss',C.black,{off:.02}); }else if(S.tune){
       const outlets=wedge?[.137,.265]:fastback?(S.aero?[.079]:[.59]):S.aero?[.50,.636]:[.607];
       for(const x of outlets){
         const q=qR(x),y=sill+(wedge?.157:.087),r=wedge?.063:.053;
@@ -771,10 +929,12 @@ export function roadShell(name) {
 // resolver as a car borrowed on the street.
 export function demoCar(name) {
   if(!BODIES[name]?.tune)return null;
+  const s=BODIES[name];
+  if(s.code!==undefined)return {kind:s.kind,variant:encoded(s,s.code),color:s.paint};
   const palette={regent:0xc7cbd1,regentS:0x36404a,summit:0x1a3865,summitR:0x1458ce,
     seneca:0x96bdca,senecaRS:0xcc1610,strada:0xff5b0a,stradaSV:0xf6c20d};
   for(let variant=0;variant<100000;variant++){
-    if(bodyFor('sedan',variant)===name)return {variant,color:palette[name]};
+    if(bodyFor('sedan',variant)===name)return {kind:"sedan",variant,color:palette[name]};
   }
   return null;
 }

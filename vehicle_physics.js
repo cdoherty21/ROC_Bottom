@@ -53,10 +53,16 @@ function substep(v, P, inp, dt, solid, dims) {
   const L = P.wheelbase, a = L * P.cg, b = L - a, m = P.mass, Iz = m * (L * L) * .33;
   const disabled = !v.engine || v.health <= 0;
   const throttle = disabled ? 0 : clamp(inp.throttle || 0, 0, 1), brakeIn = clamp(inp.brake || 0, 0, 1), hb = !!inp.handbrake;
-  // Steering: speed-sensitive rack (less lock at speed), rate-limited.
-  const spd = Math.abs(v.vx), lock = P.steerMax / (1 + spd / 14);
-  v.steer += (clamp(inp.steer || 0, -1, 1) - v.steer) * Math.min(1, dt * (Math.abs(inp.steer || 0) > Math.abs(v.steer) ? 5 : 8));
-  const delta = v.steer * lock;
+  // A fast rack around town, finer near centre at highway speeds. Steering
+  // release and countersteer should catch a slide faster than a fresh input.
+  const spd=Math.abs(v.vx), input=clamp(inp.steer || 0,-1,1);
+  const fast=clamp((spd-12)/25,0,1), lock=P.steerMax/(1+spd/14);
+  const target=input*(1-.33*fast*(1-Math.abs(input)));
+  const catching=target*v.steer<0 || Math.abs(target)<Math.abs(v.steer);
+  const rate=catching?15:hb?10:8.6-3.8*fast;
+  v.steer+=(target-v.steer)*(-Math.expm1(-dt*rate));
+  const delta=v.steer*lock*(hb?1:1-.48*fast);
+  v.wheelAngle=delta;
   // Longitudinal: drive (power-limited), service brake, reverse when stopped, rolling resistance and drag.
   let Fx = 0; v.braking = false; v.reversing = false;
   if (throttle > .02) {
@@ -95,6 +101,19 @@ function substep(v, P, inp, dt, solid, dims) {
     v.ax = axB - v.vy * v.r; v.ay = ayB + v.vx * v.r;
     v.slip = Math.max(Math.abs(alphaR), Math.abs(alphaF) * .7) * Math.min(1, spd / 6);
     v.vy *= Math.max(0, 1 - dt * .4); v.r *= Math.max(0, 1 - dt * .3); // scrub
+  }
+  // Soft yaw limit based on available lateral grip. Releasing the handbrake
+  // smoothly brings the rear axle back in line without snapping the heading.
+  if(v.vx>6 && !hb){
+    const cap=P.grip*G*(1.18+.16*(1-fast))/spd;
+    const settle=1-Math.exp(-dt*(6+fast*7));
+    v.r+=(clamp(v.r,-cap,cap)-v.r)*settle;
+    const slipLimit=(.045-.022*fast)*spd;
+    v.vy+=(clamp(v.vy,-slipLimit,slipLimit)-v.vy)*settle;
+    if(Math.abs(input)<.03){
+      v.r*=Math.exp(-dt*(2+fast*4));
+      v.vy*=Math.exp(-dt*(2+fast*3));
+    }
   }
   // Move, then test the footprint.
   const c = Math.cos(v.heading), s = Math.sin(v.heading);

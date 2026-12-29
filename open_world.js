@@ -6,7 +6,7 @@ import * as THREE from '/vendor/three.module.min.js';
 import {makeHuman, Animator} from '/connor.js';
 import {humanoidReady, makeSkinned, ClipAnimator, HAIR_STYLES} from '/humanoid.js';
 import {vehicleModel, trafficModel, TRAFFIC_MIX, KINDS, bodyDims} from '/vehicles.js';
-import {PAINTS, BODIES, trafficVariant} from '/car_core.mjs';
+import {PAINTS, BODIES, fleetVariant} from '/car_core.mjs';
 import {createVehicle, stepVehicle, CLASSES, highwayHalf, footprint} from '/vehicle_physics.js';
 import {VehicleAudio, blip, Footsteps, pistolSound} from '/sfx.js';
 import {PistolPresenter, pullTrigger} from '/pistol3d.js';
@@ -248,7 +248,7 @@ export function createOpenWorld(api) {
   }
   let carColor = api.demoCar?.color ?? 0xb79ad8, pendingCar = null;
   let demoPending=!!api.demoCar;
-  setCarBody(demoPending?'sedan':'hatch',carColor,api.demoCar?.variant);
+  setCarBody(demoPending?api.demoCar.kind:'hatch',carColor,api.demoCar?.variant);
   carMesh.visible=false;
   const ringoSeat = ringoModel(); ringoSeat.scale.setScalar(.9); ringoSeat.position.set(-.38, .72, -.2); carMesh.add(ringoSeat); ringoSeat.visible = false; // passenger side (+x is the driver's left)
   let driving = false;
@@ -524,7 +524,7 @@ export function createOpenWorld(api) {
     if (tc) {
       traffic.cars.splice(traffic.cars.indexOf(tc), 1);
       Object.assign(car, {x: tc.x, y: tc.y, heading: tc.heading, speed: 0, steer: 0, vx: 0, vy: 0, r: 0, health: 100, placed: true}); wreckSaid = false;
-      carColor = carColors[tc.color]; setCarBody(tc.kind || TRAFFIC_MIX[idNum(tc.id) % TRAFFIC_MIX.length], carColor, trafficVariant(idNum(tc.id)));
+      carColor = carColors[tc.color]; setCarBody(tc.kind || TRAFFIC_MIX[idNum(tc.id) % TRAFFIC_MIX.length], carColor, fleetVariant(tc.kind || TRAFFIC_MIX[idNum(tc.id) % TRAFFIC_MIX.length],idNum(tc.id)));
       const grumbles = ['"Only in Rochester." The driver hands over the keys and walks off toward the grocery store.', '"It\'s a lease anyway." The driver shrugs and leaves.',
         '"Bring it back with a full tank and no cat hair." Too late for the cat hair.', '"Fine. FINE. I was going to get frozen custard anyway."'];
       say([`Connor borrows the ${carMesh.userData.name}.`, grumbles[idNum(tc.id) % grumbles.length]], 7);
@@ -832,7 +832,7 @@ export function createOpenWorld(api) {
         carMesh.position.copy(V3(car.x, car.y, rideZ(car))); carMesh.rotation.y = car.heading + Math.PI / 2;
         // Body on its springs (pitch under braking/acceleration, roll in corners), wheels spin and steer.
         carBody.rotation.x = car.pitch; carBody.rotation.z = car.roll; carBody.position.y = -Math.abs(car.pitch) * .3;
-        for (const w of carMesh.userData.wheels) { w.rotation.x += car.speed * dt / (carDims.wheelR || .34); if (w.position.z > 0) w.rotation.y = car.steer * (CLASSES[car.kind]?.steerMax || .55) / (1 + Math.abs(car.vx) / 14); }
+        for (const w of carMesh.userData.wheels) { w.rotation.x += car.speed * dt / (carDims.wheelR || .34); if (w.position.z > 0) w.rotation.y = car.wheelAngle || 0; }
         // Lamps: headlights at night (L forces them on), brake, reverse, indicators blink.
         if (carLights) {
           const on = driving && (car.lights || NIGHT.value > .35) && car.health > 0, blink = Math.floor(now * 3) % 2 === 0;
@@ -897,7 +897,7 @@ export function createOpenWorld(api) {
       junctions3d.update(dt, graph, traffic.t, me);
       const live = new Set();
       for (const c of traffic.cars) {
-        live.add(c.id); const m = meshFor(carPool, c.id, () => trafficModel(c.kind || TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length], carColors[c.color], trafficVariant(idNum(c.id)), LOW));
+        live.add(c.id); const m = meshFor(carPool, c.id, () => trafficModel(c.kind || TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length], carColors[c.color], fleetVariant(c.kind || TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length],idNum(c.id)), LOW));
         m.position.copy(V3(c.x, c.y, rideZ(c))); m.rotation.y = c.heading + Math.PI / 2; m.visible = true;
         const d2=m.position.distanceToSquared(camera.position);
         const close=m.userData.updateRange ? m.userData.updateRange(d2) : m;

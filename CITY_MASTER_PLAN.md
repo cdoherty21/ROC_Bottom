@@ -1,6 +1,6 @@
 # City master plan
 
-Keep traffic geometry in car_core.mjs at real-world scale for later export. The distant traffic mesh is for browser rendering only. Preserve the detailed body, wheel centres, vehicle type, stable body key, display name and variant when exporting.
+Keep traffic geometry in car_core.mjs at real-world scale for later export. The distant traffic mesh is for browser rendering only. Preserve the detailed body, wheel centres, vehicle type, permanent model key and catalog variant, display name and variant when exporting.
 
 Keep interior geometry separate from exterior bakes and mount both in the same world. Sibley links two East Main doors to Clinton through a common ground floor. Its business core serves six floors in one scene. Keep the shared elevations aligned with the tower during any exterior revisions. All three entrances use the same collision layout on both graphics settings while Low uses simpler geometry. Track the evidence and door alignment in [interior progress](docs/INTERIOR_PROGRESS.md).
 

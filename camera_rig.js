@@ -48,19 +48,19 @@ export class CameraRig {
     }
     if (o.driving && !this.cinematic) { // chase camera: swing behind the direction of travel
       const behind = (o.carHeading ?? o.heading) - Math.PI / 2 + ((o.carSpeed ?? 0) < -.5 ? Math.PI : 0);
-      const rate = idle ? 2.6 : .6;
-      cam.yaw += wrap(behind - cam.yaw) * Math.min(1, dt * rate * Math.min(1, .3 + Math.abs(o.carSpeed ?? 0) / 8));
+      const rate = idle ? 3.1 + Math.min(2.3,Math.abs(o.carSpeed ?? 0)*.075) : .6;
+      cam.yaw += wrap(behind - cam.yaw) * -Math.expm1(-dt * rate * Math.min(1, .3 + Math.abs(o.carSpeed ?? 0) / 8));
       if (idle) cam.pitch += (.2 - cam.pitch) * Math.min(1, dt * 1.2);
     }
     // Field of view.
     const sp = Math.abs(o.carSpeed ?? 0);
     const speedBlend = o.driving && this.mode !== 'first' && !o.zoomAim ? Math.min(1, Math.max(0, (sp-12)/36)) : 0;
     const baseAngle=o.driving && !this.first ? Math.max(this.fovBase,49) : this.fovBase;
-    const fovTarget = baseAngle * (o.zoomAim ? .74 : 1) + 6*speedBlend*speedBlend*(3-2*speedBlend);
+    const fovTarget = baseAngle * (o.zoomAim ? .74 : 1) + 9*speedBlend*speedBlend*(3-2*speedBlend);
     this.fov += (fovTarget - this.fov) * Math.min(1, dt * 5);
     // Shake.
     this.trauma = Math.max(0, this.trauma - dt * 1.4);
-    const rumble = o.driving ? Math.min(.25, sp / 120) : 0, s = this.trauma * this.trauma + rumble * rumble;
+    const rumble = o.driving ? Math.min(.13, sp / 225) : 0, s = this.trauma * this.trauma + rumble * rumble;
     const n = (k) => Math.sin(this.t * (13.1 + k) + k * 7) * .6 + Math.sin(this.t * (29.7 + k * 3) + k) * .4;
     const shake = new THREE.Vector3(n(1), n(2), n(3)).multiplyScalar(s * .35);
     const dir = new THREE.Vector3(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch));

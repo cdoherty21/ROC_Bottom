@@ -42,8 +42,8 @@ import {FAMILIES as CITY, classify, lookOf} from '/city_families.mjs';
 import {FormBatch, tickForms} from '/forms3d.js';
 import {KIT, KIT_SPECS, buildKit, MAIN_STREET, mainStreetSpec, streetHeight} from '/kit3d.js';
 import {loadHumanoid, humanoidReady, makeSkinned, ClipAnimator} from '/humanoid.js';
-import {demoCar} from '/car_core.mjs';
-import {setCarQuality, tickCars} from '/car3d.js';
+import {demoCar,BODIES} from '/car_core.mjs';
+import {setCarQuality, tickCars, releaseShowroomCar} from '/car3d.js';
 import {createMover, stepMover, knockDown} from '/locomotion.js';
 import {CameraRig} from '/camera_rig.js';
 import {Footsteps} from '/sfx.js';
@@ -55,6 +55,88 @@ import {createReviewControls} from '/review_controls.mjs';
 const qs = new URLSearchParams(location.search);
 const sibleyTour=qs.get('tour')==='sibley';
 const REVIEW = reviewPoint(qs.get('review'));
+// Standalone garage. Stop before city startup so browsing spends no map or save budget.
+import {vehicleModel as showroomModel} from '/vehicles.js';
+if(qs.get('drive')==='garage'&&!REVIEW&&!sibleyTour){
+  const dialog=document.createElement('dialog');
+  dialog.id='rocGarage';
+  dialog.innerHTML=`<style>
+  #rocGarage{color:#faf7ee;background:#101417;box-sizing:border-box;max-width:none;max-height:none;width:100vw;height:100dvh;border:0;margin:0;padding:clamp(14px,3vw,46px);font:16px Arial,sans-serif;overflow:auto;color-scheme:dark;display:flex;flex-direction:column;gap:12px;text-align:left}
+  #rocGarage *{box-sizing:border-box}
+  #rocGarage header,#rocGarage footer,#rocGarage section{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  #rocGarage strong{font:bold italic clamp(20px,3vw,36px) Arial;letter-spacing:-1px}
+  #rocGarage small{font:bold 11px Arial;letter-spacing:1.6px;color:#ffbf56;text-transform:uppercase}
+  #rocGarage a{color:#ebe9df;text-decoration:none;font-weight:bold}
+  #rocGarage select,#rocGarage button{margin:0;padding:11px;border:1px solid #4c5055;border-radius:5px;background:#20272d;color:white;font:600 16px Arial;cursor:pointer}
+  #rocGarage label{min-width:0;flex:1;display:grid;gap:5px}
+  #rocGarage select{width:100%;min-width:0}
+  #rocGarage article{position:relative;flex:1;min-height:196px;overflow:hidden;border-radius:9px;background:radial-gradient(ellipse at 50% 65%,#7d8791,#384147 55%,#1b2227)}
+  #rocGarage canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+  #rocGarage aside{position:absolute;bottom:9px;left:14px;font:12px Arial;color:#eee;pointer-events:none}
+  #rocGarage output{font:bold 15px Arial;color:#cbd3d9;line-height:1.6}
+  #rocGarage #roadTest{padding:15px 24px;border-radius:5px;background:#ffbd51;color:#15181b;text-transform:uppercase;letter-spacing:1px}
+  @media(max-height:580px){#rocGarage{padding:10px 18px;gap:6px}#rocGarage strong{font-size:19px}#rocGarage select,#rocGarage button,#rocGarage #roadTest{padding:7px}#rocGarage article{min-height:175px}#rocGarage>small:last-child{display:none}}
+  @media(max-width:550px){#rocGarage{gap:10px}#rocGarage #roadTest{width:100%;text-align:center}#rocGarage section{gap:8px}#rocGarage aside{font-size:11px}}
+  </style>
+  <header><strong>ROC BOTTOM &nbsp; / &nbsp; GARAGE</strong><a href="./">Main menu</a></header>
+  <small data-count></small>
+  <section><label><small>Make</small><select aria-label="Make"></select></label><label><small>Model</small><select aria-label="Model"></select></label></section>
+  <article><canvas aria-label="3D vehicle preview"></canvas><aside>Drag to rotate</aside></article>
+  <section><button aria-label="Previous vehicle">←</button><strong data-title></strong><button aria-label="Next vehicle">→</button></section>
+  <footer><output></output><a id="roadTest">Test drive →</a></footer>
+  <small style="color:#abb5bb;letter-spacing:.6px">Fictional models · Test drives leave your save untouched</small>`;
+  document.body.append(dialog);dialog.showModal();
+  dialog.querySelector('select').focus();
+  dialog.oncancel=e=>{e.preventDefault();location.assign('./')};
+  const [make,model]=dialog.querySelectorAll('select'), stage=dialog.querySelector('article'),surface=dialog.querySelector('canvas');
+  const cars=Object.keys(BODIES).filter(k=>BODIES[k].make).sort((a,b)=>BODIES[a].label.localeCompare(BODIES[b].label));
+  const makes=[...new Set(cars.map(k=>BODIES[k].make))];
+  dialog.querySelector('[data-count]').textContent=makes.length+' makes   /   '+cars.length+' models';
+  for(const m of makes)make.add(new Option(m,m));
+  const view=new THREE.WebGLRenderer({canvas:surface,alpha:true,antialias:true});
+  view.setPixelRatio(Math.min(1.5,devicePixelRatio));view.toneMapping=THREE.ACESFilmicToneMapping;
+  const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(30,1,.05,60);
+  scene.add(new THREE.HemisphereLight(0xe7f3ff,0xccb49f,1.8));
+  for(const [x,y,z,c,i] of [[3,6,4,0xfff3da,2.7],[-4,3,-4,0xd4eaff,2.4]]){
+    const key=new THREE.DirectionalLight(c,i);key.position.set(x,y,z);scene.add(key);
+  }
+  let car,angle=.94,frame=0,previous;
+  function draw(){
+    frame=0;
+    const w=stage.clientWidth,h=stage.clientHeight,s=BODIES[model.value];
+    if(!w||!h||!car)return;
+    if(surface.width!==Math.floor(w*view.getPixelRatio())||surface.height!==Math.floor(h*view.getPixelRatio()))view.setSize(w,h,false);
+    cam.aspect=w/h;cam.updateProjectionMatrix();
+    const radius=Math.hypot(s.len,s.width)*.5;
+    const distance=Math.max(1.74*radius+2.38*s.height,4.45*radius/cam.aspect);
+    cam.position.set(Math.sin(angle)*distance,s.height*.48+distance*.176,Math.cos(angle)*distance);
+    cam.lookAt(0,s.height*.42,0);tickCars();view.render(scene,cam);
+  }
+  const redraw=()=>{if(!frame)frame=requestAnimationFrame(draw)};
+  function choose(id){
+    const s=BODIES[id],d=demoCar(id);
+    make.value=s.make;model.replaceChildren();
+    for(const k of cars)if(BODIES[k].make===s.make)model.add(new Option(BODIES[k].model,k));
+    model.value=id;
+    if(car){scene.remove(car);releaseShowroomCar(car);}
+    car=showroomModel(d.kind,d.color,d.variant,{parked:true,far:false});
+    scene.add(car);
+    dialog.querySelector('[data-title]').textContent=s.model;
+    dialog.querySelector('output').textContent=Math.round(s.tune.power/745.7)+' hp   /   '+Math.round(s.tune.mass*2.205).toLocaleString('en-US')+' lb   /   '+(s.electric?'Electric':s.kind==='pickup'?'Pickup':s.rear==='deck'&&s.seams.length===2?'Coupe':s.kind.toUpperCase());
+    const url=new URL(location.href);url.searchParams.set('drive',id);url.searchParams.set('start','0');
+    dialog.querySelector('#roadTest').href=url.href;
+    const here=new URL(location.href);here.hash=id;history.replaceState(null,'',here.href);redraw();
+  }
+  make.onchange=()=>choose(cars.find(k=>BODIES[k].make===make.value));
+  model.onchange=()=>choose(model.value);
+  dialog.querySelectorAll('button').forEach((btn,i)=>btn.onclick=()=>choose(cars[(cars.indexOf(model.value)+2*i-1+cars.length)%cars.length]));
+  surface.onpointerdown=e=>{previous=e.clientX;surface.setPointerCapture(e.pointerId)};
+  surface.onpointermove=e=>{if(surface.hasPointerCapture(e.pointerId)){angle-=(e.clientX-previous)*.012;previous=e.clientX;redraw()}};
+  new ResizeObserver(redraw).observe(stage);
+  const wanted=location.hash.slice(1);choose(cars.includes(wanted)?wanted:'stradaSV');
+  // Selection links navigate to the normal game entry point in a fresh document.
+  await new Promise(resolve=>dialog.addEventListener('close',resolve,{once:true}));
+}
 const driveDemo=REVIEW||sibleyTour?null:demoCar(qs.get('drive'));
 let reviewControls=null;
 const reviewChanges=new Map();

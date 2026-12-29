@@ -108,13 +108,19 @@ The shell switches back to the existing body path within 48 m on Low or 70 m on 
 
 | Body id for drive query | In-game label | Weight per 10,000 sedan selections |
 |---|---|---:|
-| regent | Marsten E350 | 620 |
-| summit | Eisenwerk 330T | 500 |
-| summitR | Eisenwerk R3 Clubsport | 105 |
-| regentS | Marsten E63 Nacht | 80 |
-| seneca | Falkenried 916 S | 65 |
-| senecaRS | Falkenried 916 RS | 25 |
-| strada | Valdieri Tempesta V10 | 7 |
-| stradaSV | Valdieri Tempesta SV12 | 3 |
+| regent | Merceden-Benz E350 | 620 |
+| summit | BMV 330i | 500 |
+| summitR | BMV M3 Competition | 105 |
+| regentS | Merceden-Benz E63 AMG-X | 80 |
+| seneca | Porsen 911 Carrera S | 65 |
+| senecaRS | Porsen 911 GT3 RS | 25 |
+| strada | Lambardini Huracano V10 | 7 |
+| stradaSV | Lambardini Aventador SV-X | 3 |
 
-These are design weights within the sedan pool. The model split and tuning are estimates for gameplay. The overall traffic mix still uses four sedan slots per 25 ordinary traffic ids. The two Tempestas together therefore target about one per 6,250 traffic ids. This is not a guaranteed encounter interval. Verify a full route with the same weather, speed, vehicle, traffic and camera before drawing conclusions about highway frame time.
+These are design weights within the sedan pool. The model split and tuning are estimates for gameplay. The overall traffic mix still uses four sedan slots per 25 ordinary traffic ids. The original two Lambardini coupes together therefore target about one per 6,250 traffic ids. This is not a guaranteed encounter interval. Verify a full route with the same weather, speed, vehicle, traffic and camera before drawing conclusions about highway frame time.
+
+## Garage and steering, December 28
+
+Open the main site with `?drive=garage&quality=low` to browse 42 fictional makes and 141 models. The garage only renders on selection, resizing and rotation. It discards previous model geometry when switching. The 133 added models use per-model dimensions, shared part families and approximate power, mass and grip. The game keeps the existing parked pool and body class mix. Moving cars use fleetVariant, keeping legacy special variants and replacing roughly four out of five generic eligible traffic selections. An encoded model key and cosmetic byte are stored outside the legacy uint32 range. Do not change model IDs.
+
+Reproduction for steering test in tests/test_vehicle_physics.mjs: 40 m/s on an open plane, quarter throttle, 0.5 seconds full left, then release steering for 2.5 seconds at 60 Hz. For regent the original 55 degree heading change and 7.7 m/s peak side speed became 7 degrees and 1.2 m/s. This measures input response only. No road-streaming FPS or laptop hardware claim.

@@ -129,10 +129,20 @@ const geometry = (g, uv = false, tint = false) => {
   if (uv) b.setAttribute('uv', new THREE.BufferAttribute(g.uv, 2)); if (tint) b.setAttribute('color', new THREE.BufferAttribute(g.color, 3)); return b;
 };
 const TINTED = new Set(['trim', 'gloss', 'metal']);
+// Only the isolated showroom calls this. No other active cars share its buffers.
+export function releaseShowroomCar(car){
+  const name=car.userData.body;
+  car.traverse(o=>{if(o.geometry)o.geometry.dispose()});
+  for(const key of cache.keys()){
+    if(['body','wheel','plate'].some(prefix=>key.startsWith(prefix+':'+name+':')))cache.delete(key);
+  }
+}
 function prepareBody(car){
   const parts = [];
-  for (const [role, g] of Object.entries(car.groups)) parts.push({role, geometry: geometry(g, role === 'plate', TINTED.has(role)), g});
-  return {car, parts};
+  for (const [role, g] of Object.entries(car.groups)) parts.push({role, geometry: geometry(g, role === 'plate', TINTED.has(role))});
+  // Drop the raw channels once the used typed arrays belong to Three.js.
+  const {groups,...metadata}=car;
+  return {car:metadata, parts};
 }
 const bodyKey=(name,far)=>'body:'+name+':'+far;
 const bodies=(name,far)=>once(bodyKey(name,far),()=>prepareBody(buildCar(name,{detail:far?0:1})));

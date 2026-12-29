@@ -70,3 +70,18 @@ assert.equal(highwayHalf({highway:'motorway_link',lanes:'1'}),1.65);
 assert.equal(highwayHalf({highway:'trunk',bridge:'yes',width:'10'}),5);
 assert.equal(highwayHalf({highway:'motorway',tunnel:'yes'}),0);
 assert.equal(highwayHalf({highway:'footway'}),0);
+
+// Every production profile should be plausible and able to reach city speeds.
+for(const [id,s] of Object.entries(BODIES))if(s.make){
+  const car=createVehicle(s.kind),dims={...s,tune:{...CLASSES[s.kind],...s.tune,wheelbase:s.wb,h:s.height*.35}};
+  assert.ok(s.tune.mass>850&&s.tune.mass<3400,id+' curb mass '+s.tune.mass);
+  for(let i=0;i<300;i++)stepVehicle(car,{throttle:1},1/30,open,dims);
+  assert.ok(car.speed>20&&car.speed<100,id+' launch '+car.speed);
+  car.vx=40;car.vy=car.r=car.steer=0;
+  let slide=0;
+  for(let i=0;i<180;i++){
+    stepVehicle(car,{throttle:.25,steer:i<30?1:0},1/60,open,dims);
+    slide=Math.max(slide,Math.abs(car.vy));
+  }
+  assert.ok(car.heading>.045&&car.heading<.45&&slide<3&&Math.abs(car.r)<.02,id+' highway release '+[car.heading,slide,car.r]);
+}
