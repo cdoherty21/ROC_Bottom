@@ -27,6 +27,7 @@ try{
  write(path.join(refreshed,'manifest.json'),{map_commit:'wrong',source:'test',chunks:{[id]:{}}});
  assert.deepEqual(packSurfaces(map,src,refreshed),{relief:1});
  write(path.join(src,'defects','manifest.json'),{map_commit:'real',source:'test',chunks:{[id]:{}}});
+ assert.deepEqual(packSurfaces(map,src,path.join(tmp,'incompatible-review')),{relief:1},'explicit incompatible review cannot fall back to original coordinates');
  // No fabricated/unattributed single-view data can become a published line.
  data.lines[0].img=['123'];write(path.join(src,'defects',stem+'.json'),data);
  assert.throws(()=>packSurfaces(map,src),/Invalid photo-derived line/);
