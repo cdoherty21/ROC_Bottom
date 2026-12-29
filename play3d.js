@@ -1,3 +1,4 @@
+import {assessedHouseFamily, assessedCommercialTheme} from '/architecture_core.mjs';
 import {FailureStateManager,failureOverlay} from '/failure_state.mjs';
 import {createFailureBody} from '/failure_body.mjs';
 import {verticalFov} from '/optics.mjs';
@@ -1924,7 +1925,7 @@ function buildChunk(id, features, d, streets) {
             const shops = !family || CITY[family.family].shops || !!f.tags?.shop, stairs = !family || CITY[family.family].fire_escape;
             if (!against && (auto ? shopfront || stairs && street !== null : nearStreet(mx + ox2 * 3, my + oy2 * 3))) {
               const glassy = /glass|lobby/.test(style), brickish = /brick/.test(style);
-              if (shops && !glassy && top - base < 60) dress.storefront(a0, b0, g0, f.id + ':' + i, {signs: false}); // names come from the map, never invented (city_places.mjs)
+              if (shops && !glassy && top - base < 60) dress.storefront(a0, b0, g0, f.id + ':' + i, {signs: false, theme: !look && !mappedPaint ? assessedCommercialTheme(f) : null}); // names come from the map, never invented (city_places.mjs)
               if (stairs && (brickish || /stone|arched/.test(style)) && top - base > 8 && top - base < 45 && (escapes.get(f.id) || 0) < 2 && L > 7 && (hash(f.id + ':' + i) % 3 !== 0)) { escapes.set(f.id, (escapes.get(f.id) || 0) + 1); dress.fireEscape(a0, b0, g0, top, f.id + ':' + i); }
             }
           }
@@ -1995,13 +1996,19 @@ function buildChunk(id, features, d, streets) {
     }
     const plans = [];
     for (const h of kitHouses) {
-      const family = h.garage ? 'garage' : blockFamily(blocks.get(h.key) || [h]);
+      const inferred = h.garage ? 'garage' : blockFamily(blocks.get(h.key) || [h]);
+      const assessed = !h.garage && !h.f._zoningProtected && !wallColour(h.f) ? assessedHouseFamily(h.f,h.height,h.area) : null;
+      const family = assessed || inferred;
       const roofTag = taggedRoof(h.f);
       const sampled = !roofTag && sample ? roofColourFrom(h.ring, sample) : null;
-      const plan = planHouse({id: h.f.id, ring: h.ring, base: h.base, height: h.height, front: h.front, family, key: h.key,
+      const args = {id: h.f.id, ring: h.ring, base: h.base, height: h.height, front: h.front, family, key: h.key,
         roofColour: roofTag || sampled || h.f.roof_swatch, garage: h.garage,
         roofSource: roofTag ? 'OSM roof:colour' : sampled ? 'aerial photo sample' : h.f.roof_swatch ? 'NYS aerial estimate' : null,
-        wallColour: wallColour(h.f), wallMaterial: mappedWall(h.f.tags), roofShape: h.f.tags?.['roof:shape']});
+        wallColour: wallColour(h.f), wallMaterial: mappedWall(h.f.tags), roofShape: h.f.tags?.['roof:shape']};
+      let plan = planHouse(args);
+      // A dated style must not displace the measured roof height.
+      if (assessed && plan && h.height!=null && Math.abs(plan.eave+plan.rise-h.base-h.height)>.35) plan=planHouse({...args,family:inferred});
+      if (assessed && plan?.family===assessed) plan.evidence.style='2012 municipal assessment; compatible estimated house form';
       if (plan?.frontEdge && !plan.garage) {
         const e = plan.frontEdge;
         frontWalk((e.ax + e.bx) / 2, (e.ay + e.by) / 2, e.nx, e.ny);
