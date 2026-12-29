@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       area: {description: 'downtown or city', default: city}
-concurrency: {group: map, cancel-in-progress: true}
+concurrency: {group: 'map-${{ github.ref }}', cancel-in-progress: true}
 permissions: {contents: write}
 jobs:
   map:
@@ -29,8 +29,10 @@ jobs:
         run: |
           cd /tmp/map && git init -q -b map-data && git add -A
           git -c user.name=roc-bot -c user.email=roc-bot@users.noreply.github.com commit -qm "Map built from ${GITHUB_SHA::7}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" map-data
+          # Non-main branches are rehearsals and cannot change production map-data.
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" map-data:${{ github.ref == 'refs/heads/main' && 'map-data' || 'map-preview' }}
   publish:
+    if: github.ref == 'refs/heads/main'
     needs: map
     uses: ./.github/workflows/web.yml
     permissions: {contents: write}

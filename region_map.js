@@ -2,18 +2,19 @@
 // Shared offline cartography: gameplay, the HUD and ROC Studio use the same road hierarchy.
 const MAP_COLOR = Object.freeze({outside:'#111a20', land:'#233238', city:'#2b3d42',
   water:'#173a51', shore:'#40758b', roof:'#43575c', roofEdge:'#92a6a5',
-  local:'#839692', arterial:'#bbcdc0', main:'#e0d6b2', highway:'#f0c67b', route:'#bd9aff', focus:'#c9ee87', townEdge:'#8d9b94', village:'#62606b', villageEdge:'#f0dfb9', boundary:'#d6b885'});
+  minor:'#657675', local:'#8a9b96', arterial:'#a0aea4', main:'#bcc8b9', highway:'#e5cb86', route:'#bd9aff', focus:'#c9ee87', townEdge:'#8d9b94', village:'#62606b', villageEdge:'#f0dfb9', boundary:'#d6b885'});
 // Muted, color-blind-considered district palette; strong white/gold road hierarchy remains dominant.
 const TOWN_COLOR=Object.freeze({Brighton:'#38565b',Chili:'#38516b','East Rochester':'#66524e',Gates:'#5a5940',Greece:'#365b4d',Henrietta:'#614850',Irondequoit:'#615a3d',Penfield:'#3b566b',Perinton:'#3c5b48',Pittsford:'#635a40',Rochester:'#495961',Webster:'#63505c'});
 
 class MapViewport {
-  static level(scale) { return scale < .040 ? 0 : scale < .23 ? 1 : scale < .46 ? 2 : 3; }
+  static level(scale) { return scale < .04 ? 0 : scale < .09 ? 1 : scale < .22 ? 2 : scale < .46 ? 3 : 4; }
+  static minTier(level){return [3,2,1,0,0][Math.max(0,Math.min(4,level))];}
   constructor(redraw, failure=()=>{}) {
     this.redraw=redraw; this.failure=failure; this.roads=[]; this.buildings=[]; this.key='';
   }
-  update(snapshot,bounds,scale) {
+  update(snapshot,bounds,scale,detailLevel=MapViewport.level(scale)) {
     if(!snapshot || !bounds.every(Number.isFinite) || bounds[2]<=bounds[0] || bounds[3]<=bounds[1]) return;
-    const level=MapViewport.level(scale), key=snapshot+':'+level;
+    const level=detailLevel, key=snapshot+':'+level;
     if(this.snapshot!==snapshot){this.snapshot=snapshot;this.roads=[];this.buildings=[];this.key='';}
     const covers=(box)=>box&&bounds.every((v,i)=>i<2?v>=box[i]:v<=box[i]);
     if(this.key===key&&covers(this.bounds)) { clearTimeout(this.timer);this.controller?.abort();this.pendingKey='';return; }
@@ -24,12 +25,12 @@ class MapViewport {
       const padded=bounds.map((v,i)=>Math.max(-1e7,Math.min(1e7,v+(i<2?-1:1)*(i%2?dy:dx))));
       this.controller?.abort();const controller=new AbortController();this.controller=controller;
       this.pendingKey=key;this.pendingBounds=padded;
-      const query=new URLSearchParams({snapshot, bounds:JSON.stringify(padded),major:level<=1?'1':'0',detail:level===3?'1':'0'});
+      const query=new URLSearchParams({snapshot, bounds:JSON.stringify(padded),major:level<=1?'1':'0',detail:level===4?'1':'0',level:String(level)});
       try {
         const r=await fetch('/api/gps/map?'+query,{signal:controller.signal}), d=await r.json();
         if(controller.signal.aborted||this.snapshot!==snapshot)return;
         if(!r.ok)throw Error(d.error||'Road data unavailable');
-        this.key=key;this.bounds=padded;this.roads=d.roads;this.buildings=d.buildings;this.redraw();
+        this.key=key;this.bounds=padded;this.roads=d.roads;this.buildings=d.buildings;this.referenceRoads=d.referenceRoads===true;this.redraw();
       } catch(err) { if(!controller.signal.aborted&&this.snapshot===snapshot)this.failure(err); }
       finally { if(this.controller===controller){this.pendingKey='';this.pendingBounds=null;} }
     },85);
@@ -61,9 +62,9 @@ class RegionMap {
   }
   static roadClass(highway='') {
     const k=highway.replace(/_link$/,'');
-    return k==='motorway'||k==='trunk'?3:k==='primary'||k==='secondary'?2:k==='tertiary'?1:0;
+    return k==='motorway'||k==='trunk'?4:k==='primary'||k==='secondary'?3:k==='tertiary'?2:['residential','unclassified','living_street','road'].includes(k)?1:0;
   }
-  static roadWidth(tier,scale) {const t=Math.max(0,Math.min(1,(Math.log2(scale)+7)/7));return [.66+1.05*t, .9+1.5*t,1.25+2.5*t,1.9+3.2*t][tier];}
+  static roadWidth(tier,scale) {const t=Math.max(0,Math.min(1,(Math.log2(scale)+7)/7));return [.45+.70*t,.55+1.0*t,.78+1.25*t,1.05+1.70*t,1.75+2.6*t][tier];}
   static path(ctx,points,project,close=false) {points.forEach((p,i)=>i?ctx.lineTo(...project(p)):ctx.moveTo(...project(p)));if(close)ctx.closePath();}
   static chrome(ctx,w,h,scale,top=16) {
     if(w<220||h<130)return;
@@ -94,16 +95,16 @@ class RegionMap {
     fillItems(this.water.filter(i=>!/Ontario/i.test(i.name)),MAP_COLOR.water,MAP_COLOR.shore);
     ctx.save();
     if(this.outline.length){ctx.beginPath();for(const it of this.outline)for(const poly of it.polygons)for(const ring of poly)RegionMap.path(ctx,ring,project,true);ctx.clip('evenodd');}
-    if(MapViewport.level(scale)===3&&opts.buildings?.length){
+    if(MapViewport.level(scale)===4&&opts.buildings?.length){
       ctx.beginPath();for(const polygon of opts.buildings)for(const ring of polygon)RegionMap.path(ctx,ring,project,true);
       ctx.fillStyle=MAP_COLOR.roof;ctx.fill('evenodd');ctx.strokeStyle=MAP_COLOR.roofEdge;ctx.lineWidth=.66;ctx.stroke();
     }
-    const buckets=[[],[],[],[]];
-    for(const f of opts.roads||[]){if(!f.points||f.points.length<2)continue;const tier=RegionMap.roadClass(f.tags?.highway);if(scale<.040&&tier===0)continue;buckets[tier].push(f);}
+    const buckets=[[],[],[],[],[]],minTier=MapViewport.minTier(MapViewport.level(scale));
+    for(const f of opts.roads||[]){if(!f.points||f.points.length<2)continue;const tier=Number.isInteger(f.mapTier)?f.mapTier:RegionMap.roadClass(f.tags?.highway);if(tier<minTier||tier>4)continue;buckets[tier].push(f);}
     buckets.forEach((group,tier)=>{
       if(!group.length)return;ctx.beginPath();for(const f of group)RegionMap.path(ctx,f.points,project);
-      ctx.strokeStyle=[MAP_COLOR.local,MAP_COLOR.arterial,MAP_COLOR.main,MAP_COLOR.highway][tier];
-      ctx.lineWidth=RegionMap.roadWidth(tier,scale);ctx.globalAlpha=tier===0?.55:tier===1?.82:1;ctx.stroke();
+      ctx.strokeStyle=opts.minimap?['#617577','#bfcdc6','#d0d8ca','#e5e5d1','#dec58b'][tier]:[MAP_COLOR.minor,MAP_COLOR.local,MAP_COLOR.arterial,MAP_COLOR.main,MAP_COLOR.highway][tier];
+      ctx.lineWidth=opts.minimap?[.55,1.05,1.45,1.9,2.65][tier]:RegionMap.roadWidth(tier,scale);ctx.globalAlpha=opts.minimap?[.45,.82,.88,.95,.92][tier]:[.44,.72,.78,.88,.94][tier];ctx.stroke();
     });ctx.globalAlpha=1;ctx.restore();
     if(this.outline.length){ctx.beginPath();for(const it of this.outline)for(const poly of it.polygons)for(const ring of poly)RegionMap.path(ctx,ring,project,true);ctx.strokeStyle=MAP_COLOR.boundary;ctx.lineWidth=1.65;ctx.stroke();}
     if(opts.labels!==false){
@@ -143,4 +144,4 @@ class RegionMap {
   }
 }
 if(typeof module!=='undefined') { module.exports=RegionMap;module.exports.MapViewport=MapViewport;module.exports.colors=MAP_COLOR;module.exports.townColors=TOWN_COLOR; }
-if(typeof window!=='undefined')window.RegionMap=RegionMap;
+if(typeof window!=='undefined'){window.RegionMap=RegionMap;window.MapViewport=MapViewport;}

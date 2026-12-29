@@ -2495,7 +2495,7 @@ function travelTick(dt) {
 // ---------------------------------------------------------------------------
 // Planning-area map (GTC reference layout): location label, minimap and full map (M)
 
-let regionMap = null, mapTime = 0;
+let regionMap = null, mapTime = 0; const miniRoads=new window.MapViewport(()=>{});
 function visibleRoads(cx, cy, span) {
   const out = [], seen = new Set();
   for (const c of stream.cache.values()) for (const f of c.features) {
@@ -2507,9 +2507,10 @@ function visibleRoads(cx, cy, span) {
 }
 function drawMinimap() {
   if (!regionMap || !me.ready) return;
-  const c = $('minimap'), g = c.getContext('2d'), w = c.width, h = c.height, scale = 0.13; // pixels per metre (~1.7 km across)
+  const c = $('minimap'), g = c.getContext('2d'), w = c.width, h = c.height, scale = 0.20; // pixels per metre (~1.1 km across)
+  miniRoads.update(world?.id,[me.x-w/2/scale,me.y-h/2/scale,me.x+w/2/scale,me.y+h/2/scale],scale,3);
   regionMap.draw(g, w, h, p => [w / 2 + (p[0] - me.x) * scale, h / 2 - (p[1] - me.y) * scale], scale,
-    {roads: visibleRoads(me.x, me.y, w / scale), player: {x: me.x, y: me.y, heading: me.heading}, centerLabels: true});
+    {roads:miniRoads.key?miniRoads.roads:visibleRoads(me.x,me.y,w/scale), player: {x: me.x, y: me.y, heading: me.heading}, minimap: true, labels: false});
   gps.drawRoute(g,p=>[w/2+(p[0]-me.x)*scale,h/2-(p[1]-me.y)*scale]);
   OW?.drawMap?.(g, p => [w / 2 + (p[0] - me.x) * scale, h / 2 - (p[1] - me.y) * scale], scale);
 }

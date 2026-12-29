@@ -29,6 +29,22 @@
   const scope = () => once('scope',async()=>{const raw=window.RegionMap?await gz('regions.json.gz'):null;return raw?new window.RegionMap(await raw.json()):null;});
   const graph = () => once('graph', async () => { const d = await (await gz('roads.json.gz')).json(), cells = new Set(d.chunks), s = d.size; const region=await scope(); return new window.ROCGps.RoadGraph(d.roads, (x, y) => (!region||region.contains(x,y))&&cells.has(`${s}:${Math.floor(x/s)}:${Math.floor(y/s)}`)); });
   const houses = () => once('houses', async () => (await (await gz('footprints.json.gz'))?.json()) || []);
+  // Regional roads are a separate display-only cartography dataset. These
+  // records must never enter RoadGraph, snap(), search(), physics or traffic.
+  const chartIndex=()=>once('chart-index',async()=>{const r=await gz('cartography/index.json.gz');const d=r?await r.json():null;return d?.schema==='roc-road-chart/1'?d:null;});
+  const chartTile=id=>once('chart:'+id,async()=>{const r=await gz('cartography/'+id+'.json.gz');if(!r)throw Error('Road chart tile unavailable');return r.json();});
+  async function chart(b,level){
+    const idx=await chartIndex();if(!idx)return null;
+    let raw;
+    if(level<2)raw=level===0?idx.overview:idx.major;
+    else{
+      const t=idx.tile_m,ids=idx.tiles.filter(id=>{const [x,y]=id.split('_').map(Number);return (x+1)*t>=b[0]&&x*t<=b[2]&&(y+1)*t>=b[1]&&y*t<=b[3];});
+      raw=(await Promise.all(ids.map(chartTile))).flat();
+    }
+    const min=[3,2,1,0,0][level],types=['service','residential','tertiary','primary','motorway'];
+    return raw.filter(([tier,name,pts])=>tier>=min&&pts.some(([x,y],i)=>!i?x>=b[0]&&x<=b[2]&&y>=b[1]&&y<=b[3]:Math.max(x,pts[i-1][0])>=b[0]&&Math.min(x,pts[i-1][0])<=b[2]&&Math.max(y,pts[i-1][1])>=b[1]&&Math.min(y,pts[i-1][1])<=b[3])).map(([mapTier,name,points])=>({mapTier,name,points,tags:{highway:types[mapTier]}}));
+  }
+
   async function gps(what, q) {
     try {
       const n = k => JSON.parse(q.get(k) || 'null');
@@ -38,11 +54,15 @@
         if(region&&(!region.contains(...start)||!region.contains(...end)))throw Error('Outside the ROC Bottom story region');
         return json((await graph()).route(start,end));
       }
-      const g = await graph(); if (what === 'search') return json(g.search((q.get('q') || '').slice(0, 100)));
-      const b = n('bounds'), major = (q.get('major') ?? '1') === '1'; if (!Array.isArray(b) || b.length !== 4 || b[0] > b[2] || b[1] > b[3]) throw Error('Invalid map bounds');
-      if (what === 'roads') return json(g.map(b, major));
+      if(what==='search')return json((await graph()).search((q.get('q')||'').slice(0,100)));
+      const b=n('bounds'),major=(q.get('major')??'1')==='1';if(!Array.isArray(b)||b.length!==4||!b.every(Number.isFinite)||b[0]>b[2]||b[1]>b[3])throw Error('Invalid map bounds');
+      if(what==='roads')return json((await graph()).map(b,major));
+      const requested=Number(q.get('level')),level=q.has('level')&&Number.isInteger(requested)&&requested>=0&&requested<=4?requested:major?0:q.get('detail')==='1'?4:2;
+      let roadChart=null;try{roadChart=await chart(b,level);}catch{}
+      // Missing chart is a fallback only; never blend duplicate TIGER and OSM strokes.
+      const roads=roadChart??(major?(await graph()).overview(b):(await graph()).map(b,false));
       let buildings = []; if (!major && q.get('detail') === '1' && Math.max(b[2]-b[0], b[3]-b[1]) <= 9000) buildings = (await houses()).filter(p => { const r = p[0]; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of r) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return x1 >= b[0] && x0 <= b[2] && y1 >= b[1] && y0 <= b[3]; }).slice(0, 4200);
-      return json({roads: major ? g.overview(b) : g.map(b, false), buildings});
+      return json({roads, buildings, referenceRoads:roadChart!==null});
     } catch (e) { return json({error: e.message}, 400); }
   }
   // Public-domain NAIP pavement fallback. 4m observations are interpolated
