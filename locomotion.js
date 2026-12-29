@@ -203,8 +203,9 @@ export function stepMover(m, inp, dt, env) {
     else if (g < m.z - MOVE.stepDown) { m.grounded = false; m.airTime = 0; m.minVz = 0; } // ran off an edge
   }
   if (!m.grounded) {
+    const startVz=m.vz;
     m.vz -= MOVE.gravity * dt; m.airTime += dt; m.minVz = Math.min(m.minVz, m.vz);
-    const proposed=m.z+m.vz*dt;let land=proposed<=g;
+    const proposed=m.z+(startVz+m.vz)*.5*dt;let land=proposed<=g;
     if(env.capsuleSolid){const swept=verticalSweep(m,land?g:proposed,env);m.z=swept.z;if(swept.blocked){if(m.vz>0)m.vz=0;else land=true;}}
     else m.z=proposed;
     if (land) {

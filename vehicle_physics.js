@@ -1,4 +1,3 @@
-import {contactNormal} from './collision_core.mjs';
 // Vehicle handling (pure logic, tested in node by tests/test_vehicle_physics.mjs).
 // A "bicycle" model (one front and one rear axle) with tyre slip: lateral grip grows with slip angle and
 // saturates at the axle's friction limit, and that limit follows the load on the axle, so braking moves
@@ -8,7 +7,7 @@ import {contactNormal} from './collision_core.mjs';
 // Body pitch and roll are springs driven by the accelerations (for the renderer only).
 // Units: metres, seconds, kilograms, newtons. Game coordinates: x east, y north, heading = atan2(dy, dx).
 
-import {hullRing,diskHitsRings} from './collision_core.mjs';
+import {contactNormal,hullRing,diskHitsRings} from './collision_core.mjs';
 const G = 9.81;
 // len, width, wheelbase, cg = fraction of wheelbase from the front axle to the centre of mass, h = CoM height.
 export const CLASSES = {
@@ -44,7 +43,11 @@ export function stepVehicle(v, inp, dt, solid, dims = {len: 4.5, width: 1.85}) {
   }
   v.speed = forwardOf(v);
   // Engine note: gear and revs from road speed (5 gears), for audio.
-  const sp = Math.abs(v.vx), tops = [0, 7, 14, 23, 33, 99]; let g = 1; while (g < 5 && sp > tops[g]) g++;
+  const sp = Math.abs(v.vx), tops = [0, 7, 14, 23, 33, 99]; let g = 1;
+  // Separate upshift/downshift thresholds so small speed fluctuations
+  // around a gear boundary cannot repeatedly trigger the shift sound.
+  while (g < 5 && sp > tops[g]) g++;
+  if(v.gear===g+1 && sp>tops[g]-.8)g++;
   v.gear = v.vx < -.3 ? -1 : g; const lo = tops[g - 1], hi = Math.min(tops[g], P.maxSpeed);
   v.rpm = clamp(.18 + .78 * (sp - lo) / Math.max(1, hi - lo) * (g === 1 ? 1 : .85) + (g > 1 ? .12 : 0), .15, 1) * (v.engine ? 1 : 0);
   if (inp.throttle > .1 && sp < 1) v.rpm = Math.max(v.rpm, .25 + .6 * inp.throttle) * (v.engine ? 1 : 0);
@@ -71,19 +74,43 @@ function substep(v, P, inp, dt, solid, dims) {
     if (v.vx < -.4) { Fx += P.brake * m * throttle; v.braking = true; }
     else Fx += Math.min(m * (P.accel || 4.2), P.power / Math.max(4, spd)) * throttle * (v.vx > P.maxSpeed ? 0 : 1);
   }
+  // Brake to a complete stop before engaging reverse. A fresh press at
+  // rest still backs up immediately for deliberate parking manoeuvres.
+  if (brakeIn <= .02) v.reverseDelay=0;
   if (brakeIn > .02) {
-    if (v.vx > .4) { Fx -= P.brake * m * brakeIn; v.braking = true; }
+    if (v.vx > 0) {
+      v.reverseDelay=.22;
+      Fx -= P.brake * m * brakeIn;
+      v.braking = true;
+    } else if (v.reverseDelay>0) {
+      v.reverseDelay=Math.max(0,v.reverseDelay-dt);
+      v.braking=true;
+    }
     else if (!disabled) { Fx -= Math.min(m * 2.4, P.power / 8) * brakeIn * (v.vx < -9 ? 0 : 1); v.reversing = true; }
   }
+  // Wet asphalt reduces peak tyre force. Keep gentle pedal inputs linear.
+  const grip=P.grip*(inp.rain ? .76 : 1);
+  const traction=grip*G*m;
+  Fx=clamp(Fx,-traction,traction);
   const sgn = Math.sign(v.vx);
   Fx -= sgn * (m * G * .013 + P.drag * v.vx * v.vx * 1.2);
   // Weight transfer from the last step's acceleration.
   const Fzf = clamp(m * G * b / L - m * v.ax * P.h / L, m * G * .15, m * G * .85);
   const Fzr = clamp(m * G * a / L + m * v.ax * P.h / L, m * G * .15, m * G * .85);
-  let muF = P.grip, muR = P.grip * (hb ? .38 : 1);
+  let muF = grip, muR = grip * (hb ? .38 : 1);
   if (hb && spd > 0) Fx -= sgn * Math.min(Math.abs(v.vx) / dt * m * .5, Fzr * .8); // locked rear wheels
   // Traction circle (rear-driven feel): a lot of throttle at low speed eats into rear side grip.
   const driveShare = clamp(Math.abs(Fx) / (muR * Fzr + 1), 0, 1); muR *= Math.sqrt(Math.max(.15, 1 - driveShare * driveShare * .6));
+  // Under service braking both axles share the remaining lateral grip.
+  // Keep a small steering reserve for controlled emergency braking.
+  if(v.braking&&!hb){
+    const reserve=Math.sqrt(Math.max(.12,1-(Fx/traction)**2));
+    muF=muR=grip*reserve;
+  }
+  // Gravity acts independently of the tyres. Hold at rest to avoid creep
+  // on uneven pavement and ease in the slope force over the first 1 m/s.
+  if(Number.isFinite(inp.gradePitch)&&!hb)
+    Fx+=m*G*Math.sin(inp.gradePitch)*Math.min(1,spd);
   if (spd < 2.5 && !hb) {
     // Parking speeds: kinematic steering, no slip.
     const ax = Fx / m; v.vx += ax * dt;
@@ -107,7 +134,7 @@ function substep(v, P, inp, dt, solid, dims) {
   // Soft yaw limit based on available lateral grip. Releasing the handbrake
   // smoothly brings the rear axle back in line without snapping the heading.
   if(v.vx>6 && !hb){
-    const cap=P.grip*G*(1.18+.16*(1-fast))/spd;
+    const cap=grip*G*(1.18+.16*(1-fast))/spd;
     const settle=1-Math.exp(-dt*(6+fast*7));
     v.r+=(clamp(v.r,-cap,cap)-v.r)*settle;
     const slipLimit=(.045-.022*fast)*spd;
@@ -117,6 +144,7 @@ function substep(v, P, inp, dt, solid, dims) {
       v.vy*=Math.exp(-dt*(2+fast*3));
     }
   }
+  if(v.braking&&v.reverseDelay>0&&v.vx<.001&&sgn>=0)v.vx=0;
   // Continuous conservative chassis sweep at 120 Hz, including corner travel
   // from yaw. Actual browser callers provide a full convex-hull overlap query;
   // old point-only callers retain the chamfered perimeter safety samples.

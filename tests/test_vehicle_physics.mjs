@@ -124,3 +124,21 @@ for(const hz of [20,60,144])for(const sign of [-1,1]){
  drive(parked,{throttle:1},1,open,1/hz);
  assert.ok(parked.vx>1,'brake releases');
 }
+
+const stop=createVehicle('sedan');
+stop.vx=10;
+for(let i=0;i<120&&stop.vx>0;i++)stepVehicle(stop,{brake:1},DT,open);
+assert.equal(stop.vx,0);
+drive(stop,{brake:1},.15);
+assert.equal(stop.vx,0);
+drive(stop,{brake:1},.25);
+assert.ok(stop.vx<0);
+const shift=createVehicle('sedan');
+for(const speed of [14.1,13.99,14.02,13.9]){
+ shift.vx=speed;
+ stepVehicle(shift,{},DT,open);
+ assert.equal(shift.gear,3);
+}
+shift.vx=13;
+stepVehicle(shift,{},DT,open);
+assert.equal(shift.gear,2);

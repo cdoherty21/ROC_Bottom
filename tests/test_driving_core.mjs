@@ -49,3 +49,23 @@ hud.update({kind:'sedan',vx:0,health:18,fuelLitres:3},true);assert.equal(fields.
 assert.equal(fields.get('.roc-fuel-reading').textContent,'LOW 5%');hud.update({kind:'sedan',health:0,fuelLitres:0},true);assert.equal(fields.get('.roc-fuel-reading').textContent,'EMPTY');
 hud.update({},false);assert.equal(hud.element.hidden,true);assert.match(SPEED_HUD_CSS,/bottom:28px;right:32px/);assert.match(SPEED_HUD_CSS,/pointer-events:none/);
 console.log('Driving: deterministic 20/60/144 Hz, suspension equilibrium, curb/grade/deck/seam/collision, speed, FOV, camera dimensions and HUD passed');
+
+// Same road, grade and weather at different render rates.
+function roadRun(rate,slope,rain,brake){
+ const car=createVehicle('sedan'),controller=new PlayerVehicleController();
+ car.vx=25;
+ for(let i=0;i<rate*4&&car.vx>0;i++)
+  controller.advance(car,{rain,brake},1/rate,clear,dims,x=>x*slope);
+ return car;
+}
+const dryStop=roadRun(60,0,false,1),wetStop=roadRun(60,0,true,1);
+assert.equal(dryStop.vx,0);
+assert.equal(wetStop.vx,0);
+assert.ok(wetStop.x>dryStop.x*1.15&&wetStop.x<dryStop.x*1.35);
+const downhill=roadRun(60,-.08,false,0),uphill=roadRun(60,.08,false,0);
+assert.ok(downhill.vx>26&&uphill.vx<22);
+for(const rate of [20,144]){
+ near(roadRun(rate,.08,false,0).vx,uphill.vx);
+ near(roadRun(rate,0,true,1).x,wetStop.x);
+}
+console.log('90 km/h stopping distances (dry, wet)',dryStop.x,wetStop.x);
