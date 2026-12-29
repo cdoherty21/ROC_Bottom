@@ -97,7 +97,6 @@ body.game #minimap {border-color:var(--ui-cream);box-shadow:0 3px 18px #0009}
 body.game #gs-loc {color:var(--ui-paper);font-family:var(--ui-type);font-weight:700;text-shadow:0 2px 5px #000,0 1px 12px #000}
 body.game #gs-loc small {color:#eee4d2}
 body.game #ow-vitals .v-bar {border-radius:2px;height:6px;background:#0a101ade;}
-body.game #ow-vitals .v-stars {color:var(--ui-cream);text-shadow:0 1px 3px #000}
 body.game #ow-vitals .v-cash {color:var(--ui-good)}
 body.game #ow-status,body.game #ow-menu,body.game #ow-talk,body.game #ow-shop,body.game #prompt,body.game #card,body.game #search,body.game #toast,body.game #target,body.game #gps-hud {
   background:#131e2be8;color:var(--ui-paper);border:1px solid var(--ui-line);border-left:3px solid var(--ui-cream);border-radius:var(--ui-radius);box-shadow:0 4px 18px #0006;backdrop-filter:none;font-family:var(--ui-type);

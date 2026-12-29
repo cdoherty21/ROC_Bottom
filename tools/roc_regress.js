@@ -21,7 +21,7 @@ async function open(quality, hold = '') {
   await page.addInitScript(() => { localStorage.setItem('roc.settings.v1', JSON.stringify({season: 'fall', weather: 'sun', time: 'day', clock: 'frozen', look: 2, radio: false, hints: false, volume: 0})); localStorage.setItem('roc.missions.v1', '{"seenIntro":true}');
     for (const k of ['skipArea.city', 'skipArea.fairport', 'skipRelief', 'skipDefects']) localStorage.setItem('roc.' + k, '1'); });
   await page.goto(`${BASE}/play/latest?start=0&fresh&quality=${quality}${hold}`, {timeout: 120000}); await page.waitForFunction(() => window.roc3d?.me?.ready, null, {timeout: 300000});
-  await page.addStyleTag({content: '#minimap,#gs-loc,#ow-vitals,#ow-status,#toast,.toast,#news,#where,#stats,#hud,#help,#nav,#ow-ringo-btn,#build,#prompt,#target,#card{display:none!important}'});
+  await page.addStyleTag({content: '#minimap,#gs-loc,#ow-vitals,#ow-wanted,#ow-status,#toast,.toast,#news,#where,#stats,#hud,#help,#nav,#ow-ringo-btn,#build,#prompt,#target,#card{display:none!important}'});
   return {browser, page, errors};
 }
 async function visit(page, v) {

@@ -1,5 +1,5 @@
 // Wanted level and police pursuit (police.js).
-import {Wanted, roadRoute, pursue, routeTarget, CRIMES} from '../police.js';
+import {Wanted, roadRoute, pursue, routeTarget, CRIMES, wantedHUD} from '../police.js';
 import {createVehicle, stepVehicle} from '../vehicle_physics.js';
 import assert from 'node:assert/strict';
 const P = (x = 0, y = 0, speed = 3, driving = false) => ({x, y, speed, driving});
@@ -45,6 +45,37 @@ run(w, 3, {player: P(0, 0, 0), seen: true, nearestCop: 10, handsUp: true}); asse
 w = new Wanted(); w.report('assault', 0, 0);
 run(w, 50, {player: P(0, 0, 6), seen: true, nearestCop: 30}, .1); assert.equal(w.stars, 2, 'escalated');
 assert.ok(Object.values(CRIMES).every(c => c.heat > 0 && c.min >= 1));
+
+// The HUD reflects existing earned levels; it never invents or sets heat.
+w = new Wanted();
+assert.deepEqual(wantedHUD(w), {level: 0, next: 0});
+w.report('hit_pedestrian', 0, 0);
+assert.deepEqual(wantedHUD(w), {level: 1, next: 0});
+w.report('vandalism', 0, 0);
+assert.deepEqual(wantedHUD(w), {level: 2, next: 0});
+w.report('vandalism', 0, 0);
+w.report('reckless', 0, 0);
+assert.deepEqual(wantedHUD(w), {level: 3, next: 0});
+w.report('reckless', 0, 0);
+assert.deepEqual(wantedHUD(w), {level: 3, next: 0});
+w.report('reckless', 0, 0);
+assert.deepEqual(wantedHUD(w), {level: 4, next: 0});
+w.report('reckless', 0, 0);
+w.report('vandalism', 0, 0);
+assert.deepEqual(wantedHUD(w), {level: 5, next: 0});
+w.clear('escaped');
+assert.deepEqual(wantedHUD(w), {level: 0, next: 0});
+w.report('vandalism', 0, 0); w.report('vandalism', 0, 0); w.report('vandalism', 0, 0);
+assert.deepEqual(wantedHUD(w), {level: 1, next: 2}, 'only next star flashes when heat is close');
+w.report('reckless', 0, 0);
+assert.deepEqual(wantedHUD(w), {level: 2, next: 0}, 'next star is now solid');
+w.clear('escaped'); w.report('assault', 0, 0);
+run(w, 37, {player: P(0, 0, 6), seen: true, nearestCop: 30});
+assert.deepEqual(wantedHUD(w), {level: 1, next: 2}, 'visible chase is close to escalation');
+run(w, 1, {player: P(0, 0, 6), seen: false, nearestCop: 30});
+assert.deepEqual(wantedHUD(w), {level: 1, next: 0}, 'no chase-time flash while hidden');
+run(w, 9, {player: P(0, 0, 6), seen: true, nearestCop: 30});
+assert.deepEqual(wantedHUD(w), {level: 2, next: 0}, 'actual escalation fills star');
 
 // Road routing: a square block with a diagonal shortcut missing; A* takes the shorter way round.
 const nodes = new Map(), edges = [];
