@@ -5,7 +5,7 @@ import subprocess
 import unittest
 
 APP = pathlib.Path(__file__).resolve().parent.parent
-SUITES = ["test_gameplay.mjs", "test_locomotion.mjs", "test_vehicle_physics.mjs", "test_police.mjs", "test_traffic_control.mjs", "test_world_sim.mjs", "test_shops.mjs", "test_jobs.mjs"]
+SUITES = ["test_gameplay.mjs", "test_locomotion.mjs", "test_vehicle_physics.mjs", "test_car_visibility.js", "test_police.mjs", "test_traffic_control.mjs", "test_world_sim.mjs", "test_shops.mjs", "test_jobs.mjs"]
 
 
 @unittest.skipUnless(shutil.which("node"), "node is not installed")
