@@ -14,6 +14,7 @@ import {carActionPose, CAR_ACTION_SECONDS, vehiclePoint, ease} from '/action_cor
 import {NIGHT} from '/weather.js';
 import {Nav, Companion, Missions, roadGraph, Traffic, Arsenal, wheelPick, WEAPONS, DRIVABLE, ROAD_HALF, LANE} from '/gameplay.js';
 import {createPolice} from '/police_world.js';
+import {wantedHUD} from '/police.js';
 import {Junctions3D} from '/junctions3d.js';
 import {makeSave, greeting, respawnSite, wakeLines} from '/world_sim.js';
 import {shopState, buy, shopAt, hoursLabel, Pickups} from '/shops.js';
@@ -447,7 +448,13 @@ export function createOpenWorld(api) {
 #ow-talk{left:50%;bottom:110px;transform:translateX(-50%);max-width:640px;background:#111a20f2;border:1px solid #f2c46d;border-radius:10px;padding:10px 16px}
 #ow-vitals{position:fixed;right:12px;top:296px;width:220px;z-index:5;font:600 15px system-ui;color:#e8eef0;text-shadow:0 1px 2px #000}
 #ow-vitals .v-bar{height:7px;background:#0009;border-radius:4px;margin-bottom:4px;overflow:hidden}#ow-vitals .v-bar i{display:block;height:100%;transition:width .2s}
-#ow-vitals .v-row{display:flex;justify-content:space-between}#ow-vitals .v-stars{color:#f2c46d;letter-spacing:2px}#ow-vitals .v-stars.dim{opacity:.45}#ow-vitals .off{color:#fff3}#ow-vitals .v-cash{color:#7fd17f}
+#ow-vitals .v-row{display:flex;justify-content:flex-end}#ow-vitals .v-cash{color:#7fd17f}
+#ow-wanted{position:fixed;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));display:flex;gap:4px;z-index:5;pointer-events:none;color:#fff}
+#ow-wanted svg{display:block;width:clamp(18px,4vw,24px);height:clamp(18px,4vw,24px);fill:transparent;stroke:#fff;stroke-width:1.5;stroke-linejoin:round;filter:drop-shadow(0 1px 1px #000) drop-shadow(0 0 2px #000)}
+#ow-wanted svg.lit{fill:#fff}#ow-wanted svg.next{animation:ow-wanted-pulse 1s ease-in-out infinite}
+@keyframes ow-wanted-pulse{0%,100%{fill:transparent}50%{fill:#fff}}
+@media(prefers-reduced-motion:reduce){#ow-wanted svg.next{animation:none;fill:#fff7}}
+body:not(.game) #hud{top:46px}body:has(#loading:not([hidden])) #ow-wanted{display:none}
 #ow-hurt{position:fixed;inset:0;pointer-events:none;z-index:3;opacity:0;background:radial-gradient(ellipse at center,transparent 55%,#a0000088 100%)}
 #ow-shop{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:9;background:#111a20f2;border:1px solid #f2c46d;border-radius:10px;padding:10px 16px;min-width:300px;color:#eef3f5;font:14px/1.6 system-ui}
 #ow-shop kbd{background:#2b3a42;border-radius:4px;padding:0 5px}#ow-shop .p{float:right;color:#7fd17f;margin-left:14px}#ow-shop .no{opacity:.45}
@@ -455,6 +462,23 @@ export function createOpenWorld(api) {
   document.head.append(css);
   const el = (tag, id, html = '') => { const e = document.createElement(tag); e.id = id; e.innerHTML = html; document.body.append(e); return e; };
   const vitals = el('div', 'ow-vitals'), hurtFx = el('div', 'ow-hurt'), status = el('div', 'ow-status'), btn = el('button', 'ow-ringo-btn', 'Ringo · C'), menu = el('div', 'ow-menu'), wheel = el('div', 'ow-wheel'), talk = el('div', 'ow-talk'), cross = el('div', 'ow-cross'), shopEl = el('div', 'ow-shop');
+  // Keep the five-star row mounted even at level zero; only changed states
+  // touch the DOM. It is independent of health, cash, and the minimap.
+  const star = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 14.9 8.7 21.7 9.5 16.7 14.2 18 21 12 17.5 6 21 7.3 14.2 2.3 9.5 9.1 8.7Z"/></svg>';
+  const wantedRow = el('div', 'ow-wanted', star.repeat(5));
+  wantedRow.setAttribute('role', 'img');
+  const wantedStars = [...wantedRow.children];
+  let wantedKey = '';
+  function renderWanted() {
+    const {level, next} = wantedHUD(police.wanted), key = level + ':' + next;
+    if (key === wantedKey) return;
+    wantedKey = key;
+    wantedRow.setAttribute('aria-label', 'Wanted level ' + level + ' of 5' + (next ? ', approaching level ' + next : ''));
+    wantedStars.forEach((icon, i) => {
+      icon.classList.toggle('lit', i < level);
+      icon.classList.toggle('next', i + 1 === next);
+    });
+  }
   menu.hidden = wheel.hidden = talk.hidden = cross.hidden = shopEl.hidden = true;
   const COMMANDS = [['follow', 'Follow'], ['stay', 'Stay'], ['come', 'Come here'], ['scout', 'Scout'], ['fetch', 'Fetch'], ['distract', 'Distract'], ['cancel', 'Cancel / recall']];
   menu.innerHTML = '<b>Ringo</b> <span id="ow-ringo-state"></span><ul>' + COMMANDS.map(([id, label], i) => `<li data-cmd="${id}"><kbd>${i + 1}</kbd> ${label}</li>`).join('') + '</ul><small>C or Esc closes</small>';
@@ -1148,6 +1172,7 @@ export function createOpenWorld(api) {
       const html = bits.join(' · ') + (heat != null ? `<div id="ow-heat"><i style="width:${heat.toFixed(0)}%"></i></div>` : '');
       if (html !== status._html) { status.innerHTML = html; status._html = html; }
       if (police.wanted.stars && !driving && me.speed < .3 && !keys.has('x') && !status._surrHint) { status._surrHint = true; toast('Hold X with police nearby to surrender (smaller fine).', 4000); }
+      renderWanted();
       const vh = police.hud(); if (vh !== vitals._html) { vitals.innerHTML = vh; vitals._html = vh; }
       hurtFx.style.opacity = Math.min(.8, police.flash * 2.2 + (police.health < 25 ? .25 + .1 * Math.sin(now * 5) : 0)).toFixed(2);
       if (!menu.hidden) $('ow-ringo-state').textContent = '— ' + ringo.status;
@@ -1155,6 +1180,7 @@ export function createOpenWorld(api) {
     // Over-the-shoulder offset (metres to the right of the head) for the walking camera.
     get shoulder() { return driving ? 0 : arsenal.current !== 'unarmed' ? .75 : .45; },
   };
+  renderWanted();
   // The static Ringo prop is replaced by the companion.
   if (gps) gps.padMapDeferred = true; // LB: tap = map (handled above), hold = weapon wheel
   const hideProp = () => { const g = scene.getObjectByName('shared-world'); g?.traverse(o => { if (o.userData?.id === 'lp.ringo') o.visible = false; }); };

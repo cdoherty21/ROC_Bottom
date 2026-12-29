@@ -293,12 +293,11 @@ export function createPolice(o) {
         siren.update(dt, {x: dx * ay - dy * ax, y: dx * ax + dy * ay});
       } else siren.update(dt, null);
     },
-    // HUD markup (health, armour, stars, cash) and the minimap overlay.
+    // HUD markup (health, armour, cash); the wanted row is rendered independently.
     hud() {
-      const s = wanted.stars, blink = !wanted.seen && s && Math.floor(performance.now() / 400) % 2;
       return `<div class="v-bar"><i style="width:${health.toFixed(0)}%;background:${health < 30 ? '#e5484d' : '#46a758'}"></i></div>` +
         (armor > 0 ? `<div class="v-bar"><i style="width:${armor.toFixed(0)}%;background:#3e8ed0"></i></div>` : '') +
-        `<div class="v-row"><span class="v-stars${blink ? ' dim' : ''}">${'★'.repeat(s)}<span class="off">${'★'.repeat(5 - s)}</span></span><span class="v-cash">$${cash}</span></div>`;
+        `<div class="v-row"><span class="v-cash">$${cash}</span></div>`;
     },
     get flash() { return flashT; },
     drawMap(g, toScreen, scale) {

@@ -20,6 +20,15 @@ export const CRIMES = { // stars added (to at least `min`) and message
 export const UNITS = [0, 1, 2, 3, 4, 5]; // police cars per star level
 export const FOOT = [0, 0, 1, 2, 3, 4]; // officers on foot near the player
 
+// Presentation only: light earned stars, and warn when heat or a visible chase
+// approaches the existing next-level threshold. Never change police behavior.
+export function wantedHUD({stars, heat, chaseT, seen}) {
+  const level = Math.max(0, Math.min(5, Math.floor(stars)));
+  const approaching = level < 5 && (heat >= level + .75 ||
+    (level > 0 && seen && chaseT >= 45 * level * .8));
+  return {level, next: approaching ? level + 1 : 0};
+}
+
 export class Wanted {
   constructor() { this.stars = 0; this.heat = 0; this.reports = []; this.lastSeen = null; this.seen = false; this.unseenT = 0; this.searchR = 0; this.bustT = 0; this.chaseT = 0; this.events = []; this.surrenderT = 0; }
   // A crime at (x, y). witnesses: [{id, x, y, sees: bool}] (sees = line of sight to the crime), police: same for officers.
