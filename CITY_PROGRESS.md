@@ -1,6 +1,6 @@
 # City progress
 
-December 28, 2026 • The shared fleet now has 25 original body variants plus the bus and plow. Player road checks include motorways, trunk roads and their ramps. The surface traffic graph remains separate. Hardware performance on the Spectre still needs measurement.
+December 28, 2026 • The shared fleet now has 25 original body variants including paired Marsten, Eisenwerk, Falkenried and Valdieri trims plus the bus and plow. Player road checks include motorways, trunk roads and their ramps. The surface traffic graph remains separate. Hardware performance on the Spectre still needs measurement.
 
 December 28, 2026 • Two East Main entrances and a North Clinton entrance connect through the clock court and business lobby. The gallery and extended hall lead to a business lobby with working stairs and an elevator to partial levels 2–6. The Low approach has 69,438 visible interior triangles. Interior dimensions and finishes remain approximate.
 

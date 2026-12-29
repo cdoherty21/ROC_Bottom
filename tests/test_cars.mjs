@@ -79,6 +79,16 @@ for(const [base,rare] of [['regent','regentS'],['summit','summitR'],['seneca','s
   assert.ok(rolls[base]>rolls[rare] && rolls[rare]>0,base+' more common than '+rare);
 assert.ok(rolls.strada+rolls.stradaSV<100);
 assert.equal(demoCar('bogus'),null);
+// Stable save and demo keys are independent of the display name.
+const families = {regent:'Marsten',summit:'Eisenwerk',seneca:'Falkenried',strada:'Valdieri'};
+const labels=new Set();
+for(const [key,spec] of Object.entries(BODIES))if(spec.tune){
+  const family=Object.keys(families).find(id=>key.startsWith(id));
+  if(!family) continue;
+  assert.ok(spec.label.startsWith(families[family]+' '));
+  labels.add(spec.label);
+}
+assert.equal(labels.size,8);
 for(const [name,spec] of Object.entries(BODIES)){
   if(spec.tune)assert.equal(bodyFor('sedan',demoCar(name).variant),name);
   const shell=roadShell(name);

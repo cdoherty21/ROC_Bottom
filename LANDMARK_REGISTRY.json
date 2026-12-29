@@ -1,6 +1,6 @@
 {
  "version": 1,
- "_note": "Landmarks the owner asked for. Moving vehicles belong to the separate car_core.mjs fleet. \"model\" says what the game draws today: own model, kit, painted look, terrain and water, or none (automatic family). \"Not researched yet\" means exactly that. Outlines without osm_id are looked up by map_names when city_registry.py runs. owner_reviewed is set only by the owner.",
+ "_note": "Landmarks the owner asked for. Moving vehicles belong to the separate car_core.mjs fleet with stable body keys independent of display names. \"model\" says what the game draws today: own model, kit, painted look, terrain and water, or none (automatic family). \"Not researched yet\" means exactly that. Outlines without osm_id are looked up by map_names when city_registry.py runs. owner_reviewed is set only by the owner.",
  "researched_at": "2026-12-23",
  "landmarks": [
   {

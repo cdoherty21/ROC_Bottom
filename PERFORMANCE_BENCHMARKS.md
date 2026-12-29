@@ -108,13 +108,13 @@ The shell switches back to the existing body path within 48 m on Low or 70 m on 
 
 | Body id for drive query | In-game label | Weight per 10,000 sedan selections |
 |---|---|---:|
-| regent | Regent 350 | 620 |
-| summit | Summit 320 | 500 |
-| summitR | Summit R Competition | 105 |
-| regentS | Regent 63 Blackline | 80 |
-| seneca | Seneca Six | 65 |
-| senecaRS | Seneca RS | 25 |
-| strada | Strada V10 | 7 |
-| stradaSV | Strada SV12 | 3 |
+| regent | Marsten E350 | 620 |
+| summit | Eisenwerk 330T | 500 |
+| summitR | Eisenwerk R3 Clubsport | 105 |
+| regentS | Marsten E63 Nacht | 80 |
+| seneca | Falkenried 916 S | 65 |
+| senecaRS | Falkenried 916 RS | 25 |
+| strada | Valdieri Tempesta V10 | 7 |
+| stradaSV | Valdieri Tempesta SV12 | 3 |
 
-These are design weights within the sedan pool. The model split and tuning are estimates for gameplay. The overall traffic mix still uses four sedan slots per 25 ordinary traffic ids. The two Stradas together therefore target about one per 6,250 traffic ids. This is not a guaranteed encounter interval. Verify a full route with the same weather, speed, vehicle, traffic and camera before drawing conclusions about highway frame time.
+These are design weights within the sedan pool. The model split and tuning are estimates for gameplay. The overall traffic mix still uses four sedan slots per 25 ordinary traffic ids. The two Tempestas together therefore target about one per 6,250 traffic ids. This is not a guaranteed encounter interval. Verify a full route with the same weather, speed, vehicle, traffic and camera before drawing conclusions about highway frame time.
