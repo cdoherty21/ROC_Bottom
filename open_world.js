@@ -446,15 +446,19 @@ export function createOpenWorld(api) {
 #ow-wheel div{position:absolute;width:120px;margin-left:-60px;text-align:center;padding:8px;border-radius:10px}#ow-wheel div.sel{background:#f2c46d;color:#1a1408}
 #ow-wheel p{position:absolute;left:0;right:0;top:150px;text-align:center;margin:0;font-size:12px;opacity:.8}
 #ow-talk{left:50%;bottom:110px;transform:translateX(-50%);max-width:640px;background:#111a20f2;border:1px solid #f2c46d;border-radius:10px;padding:10px 16px}
-#ow-vitals{position:fixed;right:12px;top:296px;width:220px;z-index:5;font:600 15px system-ui;color:#e8eef0;text-shadow:0 1px 2px #000}
-#ow-vitals .v-bar{height:7px;background:#0009;border-radius:4px;margin-bottom:4px;overflow:hidden}#ow-vitals .v-bar i{display:block;height:100%;transition:width .2s}
-#ow-vitals .v-row{display:flex;justify-content:flex-end}#ow-vitals .v-cash{color:#7fd17f}
+#ow-vitals{position:fixed;left:max(12px,env(safe-area-inset-left));top:calc(max(12px,env(safe-area-inset-top)) + clamp(18px,4vw,24px) + 7px);width:calc(5 * clamp(18px,4vw,24px) + 60px);z-index:5;font:700 14px/1.25 system-ui;color:#fff;text-shadow:0 1px 3px #000,0 0 2px #000;pointer-events:none;font-variant-numeric:tabular-nums}
+#ow-vitals .v-health,#ow-vitals .v-armor{display:grid;grid-template-columns:minmax(0,1fr) 36px;gap:8px;align-items:center}
+#ow-vitals .v-bar{height:8px;background:#111c;border-radius:3px;overflow:hidden;box-shadow:0 1px 3px #0009}
+#ow-vitals .v-bar i{display:block;height:100%;transition:width .2s}
+#ow-vitals .v-percent{text-align:right;white-space:nowrap;font-size:13px}
+#ow-vitals .v-row{margin-top:3px;text-align:left}#ow-vitals .v-cash{color:#7fd17f;font-size:16px}
+#ow-vitals .v-armor{margin-top:4px}#ow-vitals .v-armor .v-bar{height:4px}
 #ow-wanted{position:fixed;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));display:flex;gap:4px;z-index:5;pointer-events:none;color:#fff}
 #ow-wanted svg{display:block;width:clamp(18px,4vw,24px);height:clamp(18px,4vw,24px);fill:transparent;stroke:#fff;stroke-width:1.5;stroke-linejoin:round;filter:drop-shadow(0 1px 1px #000) drop-shadow(0 0 2px #000)}
 #ow-wanted svg.lit{fill:#fff}#ow-wanted svg.next{animation:ow-wanted-pulse 1s ease-in-out infinite}
 @keyframes ow-wanted-pulse{0%,100%{fill:transparent}50%{fill:#fff}}
 @media(prefers-reduced-motion:reduce){#ow-wanted svg.next{animation:none;fill:#fff7}}
-body:not(.game) #hud{top:46px}body:has(#loading:not([hidden])) #ow-wanted{display:none}
+body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:has(#loading:not([hidden])) #ow-vitals{display:none}
 #ow-hurt{position:fixed;inset:0;pointer-events:none;z-index:3;opacity:0;background:radial-gradient(ellipse at center,transparent 55%,#a0000088 100%)}
 #ow-shop{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:9;background:#111a20f2;border:1px solid #f2c46d;border-radius:10px;padding:10px 16px;min-width:300px;color:#eef3f5;font:14px/1.6 system-ui}
 #ow-shop kbd{background:#2b3a42;border-radius:4px;padding:0 5px}#ow-shop .p{float:right;color:#7fd17f;margin-left:14px}#ow-shop .no{opacity:.45}
