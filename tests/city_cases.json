@@ -20,4 +20,13 @@
 {"in":{"tags":{"building":"yes","abandoned":"no"},"height":9,"area":400,"x":-692,"y":499},"family":"commercial_historic"},
 {"in":{"tags":{"building":"retail"},"height":6,"area":3000,"x":6000,"y":0},"family":"strip_mall"},
 {"in":{"tags":{"building":"barn"},"height":8,"area":240,"x":9000,"y":0},"family":"agricultural"},
-{"in":{"tags":{},"height":null,"area":0,"x":9000,"y":0},"family":"commercial_historic"}]}
+{"in":{"tags":{},"height":null,"area":0,"x":9000,"y":0},"family":"commercial_historic"},
+  {"in":{"tags":{"building":"yes"},"area":400,"height":6,"x":0,"y":0,"zoning":{"group":"industrial","coverage":1}},"family":"industrial"},
+  {"in":{"tags":{"building":"yes"},"area":400,"height":5,"x":2000,"y":1000,"zoning":{"group":"commercial","coverage":1}},"family":"commercial_historic"},
+  {"in":{"tags":{"building":"yes"},"area":90,"height":6,"x":-692,"y":499,"zoning":{"group":"residential_low","coverage":1}},"family":"house_suburban"},
+  {"in":{"tags":{"building":"school"},"area":300,"height":6,"x":0,"y":0,"zoning":{"group":"industrial","coverage":1}},"family":"school"},
+  {"in":{"tags":{"building":"yes"},"name":"Example School","area":200,"height":6,"x":0,"y":0,"zoning":{"group":"commercial","coverage":1}},"family":"school"},
+  {"in":{"tags":{"building":"yes"},"area":200,"height":5,"x":2000,"y":1000,"zoning":{"group":"commercial","coverage":0.9}},"family":"house_victorian"},
+  {"in":{"tags":{"building":"yes"},"area":200,"height":5,"x":2000,"y":1000,"zoning":{"group":"commercial","coverage":1}},"family":"house_victorian"},
+  {"in":{"tags":{"building":"yes","building:material":"brick"},"area":200,"height":5,"x":2000,"y":1000,"zoning":{"group":"industrial","coverage":1}},"family":"house_victorian"}
+]}

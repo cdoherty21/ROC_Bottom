@@ -84,12 +84,47 @@ export function applyRoadOverlay(map,doc){
   if(result.gpsSegments)write(aggregate,gps);
   result.named=applied.size;return result;
 }
+// The zoning record is independent of the map release date: only an exact
+// building ID AND matching complete geometry can inherit the dated overlay.
+const roundCoords=v=>Array.isArray(v)?v.map(roundCoords):Math.round(v*1000);
+export const zoningFingerprint=g=>sha(JSON.stringify([g.type,roundCoords(g.coordinates)]));
+const ZONE_GROUPS=new Set(['unknown','industrial','residential_multi','residential_low','residential','commercial','office']);
+export function applyZoningOverlay(map,doc){
+  if(doc.version!==1)throw Error('Unsupported zoning overlay version');
+  const result={buildings:0,chunks:0,unmatched:0,skipped:0,sourceDate:doc.source_date};
+  if(!fs.existsSync(path.join(map,'about.json')))return {...result,reason:'synthetic map'};
+  const applied=new Set(),rejected=new Set(),seen=new Set();
+  // Multiple chunks can contain a building. Conflicting copies must never get differing metadata.
+  const dir=path.join(map,'chunks'),files=fs.readdirSync(dir).filter(v=>/^256_-?\d+_-?\d+\.json\.gz$/.test(v));
+  for(const file of files){
+    for(const f of read(path.join(dir,file)).features){
+      const rec=doc.records[f.id]; if(f.kind!=='building'||!rec)continue;
+      seen.add(f.id);
+      if(!f.geometry||zoningFingerprint(f.geometry)!==rec[0])rejected.add(f.id);
+    }
+  }
+  for(const file of files){
+    const p=path.join(dir,file),d=read(p);let n=0;
+    for(const f of d.features){
+      const rec=doc.records[f.id];if(f.kind!=='building'||!rec||rejected.has(f.id))continue;
+      const [sig,municipality,code,label,group,coverage]=rec;
+      if(![municipality,code,label].every(v=>typeof v==='string'&&v.length<=180)||!ZONE_GROUPS.has(group)||!Number.isFinite(coverage)||coverage<.98||coverage>1.0001)throw Error('Invalid zoning record '+f.id);
+      f.zoning={municipality,code,label,group,coverage,date:doc.source_date,source:doc.source};
+      applied.add(f.id);n++;
+    }
+    if(n){write(p,d);result.chunks++;}
+  }
+  result.buildings=applied.size;result.skipped=rejected.size;result.unmatched=Object.keys(doc.records).length-seen.size;
+  return result;
+}
 export function packDataROC(map,source,fixtureFile){
   const tf=path.join(source,'tree_overlay.json.gz'),rf=path.join(source,'road_overlay.json.gz');
   const result={};
   if(fs.existsSync(tf)){const d=read(tf);result.trees={...applyTreeOverlay(map,d,sha(fs.readFileSync(fixtureFile))),source:d.source,export:d.export,inventoryDates:d.source_dates,review:d.counts};}
   // Tree edits leave chunk geography untouched. Road labels may modify chunk metadata.
   if(fs.existsSync(rf)){const d=read(rf);result.roads={...applyRoadOverlay(map,d),source:d.source,review:d.counts,sourceRows:d.source_rows};}
+  const zf=path.join(source,'zoning_overlay.json.gz');
+  if(fs.existsSync(zf)){const d=read(zf);result.zoning={...applyZoningOverlay(map,d),source:d.source,attribution:d.attribution,sourceRows:d.source_rows,groups:d.groups,review:d.counts};}
   fs.writeFileSync(path.join(map,'dataroc.json'),JSON.stringify(result));
   return result;
 }

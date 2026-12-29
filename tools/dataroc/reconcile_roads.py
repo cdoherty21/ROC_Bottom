@@ -89,7 +89,7 @@ def reconcile(root,source):
             k=p.name.removesuffix('.json.gz');entry=chunks.setdefault(k,{'sha256':sha(p),'names':{}})
             entry['names'][id]=m['name']
     about=json.loads((root/'about.json').read_text())
-    return dict(version=1,map_commit=about['commit'],source=doc['source'],source_sha256=sha(source),source_rows=len(doc['rows']),counts=dict(counts),roads_sha256=sha(root/'roads.json.gz'),changes=changes,chunks=chunks,name_conflicts=conflicts,grade_review=grade_review)
+    return dict(version=1,map_commit=about['commit'],map_built_at=about.get('built_at'),source=doc['source'],source_sha256=sha(source),source_rows=len(doc['rows']),counts=dict(counts),roads_sha256=sha(root/'roads.json.gz'),changes=changes,chunks=chunks,name_conflicts=conflicts,grade_review=grade_review)
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('map',type=Path);p.add_argument('source',type=Path);p.add_argument('output',type=Path);a=p.parse_args();d=reconcile(a.map,a.source)
     a.output.write_bytes(gzip.compress(json.dumps(d,separators=(',',':'),ensure_ascii=True).encode(),mtime=0))

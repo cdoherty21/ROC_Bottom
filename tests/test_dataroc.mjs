@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import zlib from 'node:zlib';import {createHash} from 'node:crypto';
-import {applyTreeOverlay,applyRoadOverlay,treeFingerprint,roadSignature} from '../tools/dataroc/pack_overlays.mjs';
+import {applyTreeOverlay,applyRoadOverlay,treeFingerprint,roadSignature,applyZoningOverlay,zoningFingerprint} from '../tools/dataroc/pack_overlays.mjs';
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const put=(p,d)=>fs.writeFileSync(p,zlib.gzipSync(JSON.stringify(d)));
 const read=p=>JSON.parse(zlib.gunzipSync(fs.readFileSync(p)));
@@ -37,5 +37,23 @@ test('road reconciliation fills only missing official road names; geometry and r
   const doc={version:1,map_commit:'test',roads_sha256:sha(fs.readFileSync(f.gps)),changes:{'osm-way-9':{name:'Test Avenue',signature:roadSignature(f.points)}},chunks:{[f.k]:{sha256:sha(fs.readFileSync(f.chunk)),names:{'osm-way-9':'Test Avenue'}}}};
   const r=applyRoadOverlay(f.dir,doc);assert.equal(r.named,1);assert.equal(r.gpsSegments,1);
   const g=read(f.chunk).features[0];assert.equal(g.name,'Test Avenue');assert.deepEqual(g.geometry.coordinates,f.points);assert.equal(g.tags.highway,'residential');assert.equal(read(f.gps).roads[0].name,'Test Avenue');
+ }finally{fs.rmSync(f.dir,{recursive:true,force:true});}
+});
+
+test('zoning only applies to exact footprints across map revisions and never changes geometry or tags',()=>{
+ const f=fixture();try {
+  const g={type:'Polygon',coordinates:[[[1,1],[10,1],[10,10],[1,10],[1,1]]]};
+  const b={kind:'building',id:'osm-way-12',geometry:g,tags:{building:'yes'},height_m:7};
+  const changed={...b,id:'osm-way-13'};
+  const second=path.join(f.dir,'chunks','256_1_0.json.gz');
+  put(f.chunk,{features:[b,changed]});put(second,{features:[b,{...changed,geometry:{...g,coordinates:[[[1,1],[12,1],[10,10],[1,10],[1,1]]]}}]});
+  const data={version:1,map_commit:'older',source:'test',source_date:'2020-11-11',records:{
+    'osm-way-12':[zoningFingerprint(g),'Rochester','R-1','Residential - Low Density','residential_low',1],
+    'osm-way-13':[zoningFingerprint(g),'Rochester','R-1','Residential - Low Density','residential_low',1]}};
+  const r=applyZoningOverlay(f.dir,data);
+  assert.equal(r.buildings,1);assert.equal(r.skipped,1);assert.equal(r.chunks,2);
+  for(const p of [f.chunk,second]){
+   const [a,c]=read(p).features;assert.equal(a.zoning.date,'2020-11-11');assert.deepEqual(a.tags,b.tags);assert.deepEqual(a.geometry,g);assert.equal(a.height_m,7);assert.equal(c.zoning,undefined);
+  }
  }finally{fs.rmSync(f.dir,{recursive:true,force:true});}
 });

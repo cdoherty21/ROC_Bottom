@@ -188,7 +188,7 @@ def reconcile(map_dir,source):
         p,c,d=cells[xy]
         chunks[root_key(*xy)]={**e,'detail_sha256':sha(p),'tree_fingerprint':tree_fingerprint(d.get('trees',[])),'geometry_sha256':sha(c)}
     about=json.loads((map_dir/'about.json').read_text())
-    return {'version':1,'map_commit':about['commit'],'source':SOURCE,'export':EXPORT,'source_sha256':sha(source),'fixture_reference_sha256':sha(Path(__file__).resolve().parents[2]/'mapillary_street_points.mjs'),
+    return {'version':1,'map_commit':about['commit'],'map_built_at':about.get('built_at'),'source':SOURCE,'export':EXPORT,'source_sha256':sha(source),'fixture_reference_sha256':sha(Path(__file__).resolve().parents[2]/'mapillary_street_points.mjs'),
             'source_dates':dict(dates),'municipal_rows':len(rows),'counts':dict(counts),'chunks':chunks}
 
 def main():
