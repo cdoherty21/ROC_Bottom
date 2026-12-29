@@ -18,16 +18,31 @@ MODELLED = {
     'osm-way-960916575': {'width': 2.8, 'look': {'deck': '#5f3a2e', 'top': '#6d4138', 'bare': 1}},
     'osm-way-960916576': {'width': 2.8, 'look': {'deck': '#5f3a2e', 'top': '#6d4138', 'bare': 1}},
 }
+REACH = 5.0                                  # metres the walks run on at each end, to meet the sidewalks (the mapped lines stop at the canal wall)
 
 
-def dress(hydro):
+def dress(hydro, ground=None):
     """Marks the decks that belong to a hand-made bridge. Returns how many."""
     k = 0
     for b in (hydro or {}).get('bridges') or []:
         if b['id'] in MODELLED:
-            b.update(MODELLED[b['id']])
+            p = b['points']
+            if b['kind'] == 'path' and not (b.get('look') or {}).get('bare'):
+                for q, r, at in ((p[0], p[1], 0), (p[-1], p[-2], len(p) + 1)):
+                    d = float(np.hypot(q[0] - r[0], q[1] - r[1])) or 1.0
+                    p.insert(at, [round(q[0] + (q[0] - r[0]) / d * REACH, 2), round(q[1] + (q[1] - r[1]) / d * REACH, 2), q[2]])
+                    if ground:
+                        p[at if at == 0 else -1][2] = round(min(q[2], ground(*p[at if at == 0 else -1][:2]) + .1), 2)
+                        q[2] = round(min(q[2], max(ground(*q[:2]) + .3, r[2] - .25)), 2)
+            b.update(MODELLED[b['id']], piers=[])
             k += 1
     return k
+
+
+def ground_of(d):
+    """Terrain height lookup for one square's detail record."""
+    t, n, g, (x0, y0) = np.frombuffer(base64.b64decode(d['terrain_cm']), '<i2').reshape(d['n'], d['n']), d['n'], d['grid'], d['origin']
+    return lambda x, y: float(t[min(n - 1, max(0, round((y - y0) / g))), min(n - 1, max(0, round((x - x0) / g)))]) / 100
 
 
 def inside(X, Y, ring):
@@ -102,7 +117,7 @@ if __name__ == '__main__':
         d = json.load(gzip.open(f))
         if not d.get('hydro'):
             continue
-        k = calm(d['hydro'], json.load(gzip.open(f.replace('/detail/', '/chunks/')))['features']) + dress(d['hydro'])
+        k = calm(d['hydro'], json.load(gzip.open(f.replace('/detail/', '/chunks/')))['features']) + dress(d['hydro'], ground_of(d))
         if k:
             total += k
             with open(f, 'wb') as h:

@@ -166,6 +166,6 @@ line = lambda y, a, b, w=.3: box(a, b, y-w, y+w)
 SOLIDS = [(TE, TOWER)]+[(deck(u0)+3.6, line(y, u0-.4, u0+SPAN+.4), deck(u0+SPAN)-1.) for y, u0 in (EAST, WEST)]+[(deck(a)+1.6, line(o*5.94, a, b, .12), deck(b)-.8) for o, u0 in ((-1, EAST[1]), (1, WEST[1])) for a, b in ((u0-5.5, u0-.4), (u0+SPAN+.4, u0+SPAN+5.5))]
 SOLIDS += [(Z(-1.7), box(-7.2-14*.28, -7.15, -10.3, -8.6)), (Z(-1.7), box(-7.2, -4.7, -10.35, -9.95)), (Z(-3.4), box(42.25, 42.3+14*.28, -10.3, -8.6)), (Z(-3.4), box(39.8, 42.3, -10.35, -9.95))]
 PAVE = 0
-TINT = {'liftbridge_red': '7c4433', 'liftbridge_dark': '56342a', 'liftbridge_rivet': '9a5e4b', 'liftbridge_siding': '8393a3', 'liftbridge_shade': '56616d', 'liftbridge_trim': 'dfe2e2', 'liftbridge_shingle': '6a4636', 'liftbridge_blue': '1f4f9c', 'liftbridge_gate': '9aa0a2', 'liftbridge_stop': 'b3272b'}
+TINT = {'liftbridge_red': '653f33', 'liftbridge_dark': '482e27', 'liftbridge_rivet': '805547', 'liftbridge_siding': '68757f', 'liftbridge_shade': '48515a', 'liftbridge_trim': 'dfe2e2', 'liftbridge_shingle': '6a4636', 'liftbridge_blue': '1f4f9c', 'liftbridge_gate': '9aa0a2', 'liftbridge_stop': 'b3272b'}
 ROUGH = {'liftbridge_red': .55, 'liftbridge_dark': .7, 'liftbridge_rivet': .5, 'liftbridge_trim': .6, 'liftbridge_gate': .5}
 SITE = dict(id='roc-fairport-lift-bridge', unmapped=True, name='Fairport Lift Bridge', origin=A, deg=math.degrees(math.atan2(B[1]-A[1], B[0]-A[0])), base=BASE, build=build, seed=1914, solids=SOLIDS, clear=[[(-14, -13), (48, -11), (54, 9.5), (-3, 9.5)]])

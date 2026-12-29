@@ -249,6 +249,8 @@ export class SharedWorld {
   }
   placeLamps(cid) {
     const c = this.lampChunks.get(cid); if (!c || c.mesh) return;
+    if (this.lampFree) c.lamps = c.lamps.filter(l => this.lampFree(l.x, l.y)); // these positions are estimates: never on a bridge deck or in a finished building's doorway
+    if (!c.lamps.length) return;
     const feet=new THREE.InstancedMesh(this.footGeo,this.footMat,c.lamps.length);
     c.lamps.forEach((l,i)=>feet.setMatrixAt(i,new THREE.Matrix4().makeTranslation(l.x,this.walkGroundAt(l.x,l.y),-l.y)));
     feet.receiveShadow=true;

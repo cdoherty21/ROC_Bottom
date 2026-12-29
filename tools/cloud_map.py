@@ -112,6 +112,8 @@ def main():
     det.update(chunks=ids, ortho={'credit': 'not included in the web version'})
     put('snapshot', {'world': world, 'spawn3d': snap['spawn3d'], 'detail': det, 'relief': None, 'defects': None})
     size = missing = gone = 0
+    shaded = set()
+    import roof_heights
     standing = set()
     for n, cid in enumerate(ids):
         name = cid.replace(':', '_')
@@ -124,8 +126,9 @@ def main():
             keep = [f for f in data['features'] if not f['id'].startswith('msft-') or f['id'] in tall]
             gone += len(data['features']) - len(keep)
             data['features'] = keep
+            shaded.update(roof_heights.tame(d, data['features']))
             canal_calm.calm(d.get('hydro'), data['features'])
-            canal_calm.dress(d.get('hydro'))
+            canal_calm.dress(d.get('hydro'), canal_calm.ground_of(d) if d.get('terrain_cm') else None)
             standing.update(f['id'] for f in keep if f['id'].startswith('msft-'))
         size += put('chunks/' + name, data)
         if d:
@@ -134,7 +137,11 @@ def main():
             missing += 1
         if n % 50 == 0:
             log('exporting map squares', n, 'of', len(ids), f'{size / 1e6:.1f} MB')
-    put('massing', get('/api/massing?snapshot=' + world['id']))
+    massing = get('/api/massing?snapshot=' + world['id'])
+    for k in shaded:
+        ((massing or {}).get('buildings') or {}).pop(k, None)
+    log('roofs under trees, height estimated', len(shaded))
+    put('massing', massing)
     put('interiors', get('/api/interiors') or [])
     put('regions', get('/api/world-regions'))
     put('props', get('/api/props'))

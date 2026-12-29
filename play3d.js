@@ -457,6 +457,8 @@ let localLooks = {buildings: {}, props: []};
 try { const saved = JSON.parse(localStorage.getItem(LOCAL_LOOKS) || 'null'); if (saved?.buildings) localLooks = {buildings: saved.buildings, props: Array.isArray(saved.props) ? saved.props : []}; } catch { /* ignore corrupt settings */ }
 function saveLocalLooks() { try { localStorage.setItem(LOCAL_LOOKS, JSON.stringify(localLooks)); } catch { /* storage unavailable */ } }
 // Look priority: this browser's inspector choice > shared world catalog (same data as the Unreal export) > reference_looks.js.
+// Estimated street lamps keep off bridge decks (and their ends) and away from finished buildings' porches and stairs.
+const lampFree = (x, y) => !photorealCovers(x, y) && ![[0,0],[3,0],[-3,0],[0,3],[0,-3]].some(([u, v]) => Water.nearDeck(x+u, y+v, .5) !== null);
 let SHARED = null; // SharedWorld for the loaded browser build (see shared3d.js)
 function lookFor(f) { const k = lookKey(f); const l = k in localLooks.buildings ? localLooks.buildings[k] : SHARED?.buildingLooks[k] ?? BUILDINGS[k]; return LOOKS[l] ? l : null; }
 const ROOF_PLAIN = new THREE.MeshStandardMaterial({color: 0x77736c, roughness: 0.95});
@@ -1144,6 +1146,7 @@ function buildChunk(id, features, d, streets) {
       return;
     }
   }
+  Water.registerBridges(d.data?.hydro); // before the lamps: none may stand where a bridge deck begins
   const lamps = [], curbEdges = [], fronts = [];
   if (!LOW && streets) for (const f of features) {
     if(f.kind!=='building') continue;
@@ -1212,7 +1215,7 @@ function buildChunk(id, features, d, streets) {
           for(;t<len;t+=LAMP_SPACING){
             const px=a[0]+dx*t/len,py=a[1]+dy*t/len;
             for(const side of [1,-1]){const qx=px+dy/len*.7*side,qy=py-dx/len*.7*side;
-              if(qx>=x0&&qx<x1&&qy>=y0&&qy<y1&&insideRing(qx,qy,ring)&&onRoad(px-dy/len*1.2*side,py+dx/len*1.2*side)){lamps.push([qx,qy]);break;}}
+              if(qx>=x0&&qx<x1&&qy>=y0&&qy<y1&&insideRing(qx,qy,ring)&&onRoad(px-dy/len*1.2*side,py+dx/len*1.2*side)&&lampFree(qx,qy)){lamps.push([qx,qy]);break;}}
           }
           lampRun=sharedLamps?0:t-len;
         }
@@ -3283,6 +3286,7 @@ async function loadBuild(snapshotInfo) {
   label.classList.toggle('stale', !!newer || doc.snapshot !== snapshotInfo.world?.id);
   document.title = `ROC Bottom ${BUILD.label} | ${doc.area.label}`;
   SHARED = new SharedWorld({scene, doc, groundAt, walkGroundAt, loaded, lowQuality: LOW, onToast: toast, storage:reviewStorage});
+  SHARED.lampFree = lampFree;
   SHARED.lampFx = lamps => lampGlow(lamps, {low: LOW});
   SHARED.scanned = (role, items, group) => !LOW && placeScanned(role, items, group);
 }

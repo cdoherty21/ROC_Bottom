@@ -4,7 +4,14 @@
   "address": "Main Street, Fairport",
   "built": "1913-14",
   "about": "The whole roadway rises straight up to let boats pass. It is skewed and it slopes, so no two of its corners have the same angle. People on foot can climb the stairs and cross while it is up.",
-  "tenants": [],
+  "tenants": [
+   {
+    "name": "Bridge operator",
+    "kind": "Control tower",
+    "where": "south-east corner",
+    "status": "open"
+   }
+  ],
   "checked": "2026-12-29",
   "evidence": "Size and form from the engineering record and the bridge inventory; colours, railings, stairs and control tower from three photographs. Member sizes, the number of panels, the tower's plan and the gates are estimates. The bridge does not lift in the game yet.",
   "sources": [
@@ -39,12 +46,12 @@
  "views": {
   "liftbridge-canal": {
    "note": "The bridge from the south bank of the canal, the angle of the 2013 photograph",
-   "x": 12432,
-   "y": -6160,
-   "h": 1.8,
-   "yaw": 39,
+   "x": 12402,
+   "y": -6134,
+   "h": 2.2,
+   "yaw": 36,
    "pitch": 0,
-   "fov": 46,
+   "fov": 66,
    "hour": 14,
    "time": "day",
    "weather": "sun",
@@ -95,7 +102,7 @@
    "note": "The control tower and the south stairs from the east walk",
    "x": 12368.9,
    "y": -6097,
-   "h": 1.7,
+   "h": 8.9,
    "yaw": -174,
    "pitch": 5,
    "fov": 74,

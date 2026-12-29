@@ -14,6 +14,10 @@ Done: Sibley, Granite, Harper's Corner, Alliance, National Company, 155 East Mai
 
 **Owner rules, December 28, 2026 (late):** no films, only a few still pictures of what is new. No agents, to save usage (the five-agent trial used up the 5-hour limit; [docs/BUILDING_AGENTS.md](docs/BUILDING_AGENTS.md) keeps the method). Plan builds along the script: [docs/STORY_BUILD_PLAN.md](docs/STORY_BUILD_PLAN.md).
 
+**Owner direction, December 29, 2026:** build downtown and Fairport side by side: Fairport village, the Crescent Road neighbourhood, and everything within 300 yards of the drive between them. Keep work fast: `python3 tools/photoreal/terrain.py` reads ground heights in milliseconds, `peek.py` previews in 2 s, `tools/cloud.mjs shot` no longer draws while a place loads, and a map rebuild takes about 15 minutes on GitHub (the LiDAR download is cached), so do not wait for it. `python3 canal_calm.py .cloud/map` and `python3 roof_heights.py .cloud/map` bring a downloaded map up to date.
+
+Done December 29: Fairport lift bridge and Box Factory by hand; canal at summer level; 3,962 houses OpenStreetMap lacks (`world_fill.py`, Microsoft outlines, ODbL); 2,436 houses and garages whose measured height was a tree over the roof now get a typical height (`roof_heights.py`). Known gaps: sawtooth water edge on the canal (2 m grid), lawns where village sidewalks should reach the shop fronts, a real picture of the Box Factory's Main Street side. Next in Fairport: the row at 9 to 49 North Main (Royal Cafe, Lift Bridge Yarns, Riki's, Shorts), then the canal's stone edges.
+
 Next: The Genesee Crown at Parcel 5 (story), then the rest of State Street (35 State, osm-way-136719302; the corner north of Ellwanger & Barry, osm-way-136719308), the glass Gateway building at 150-168 East Main (becoming apartments), The Metropolitan, Blue Cross Arena, Rundel Library. Still open: speed on the owner's own phone, Mizaj Cafe's real sign, which Sibley bay each bank uses.
 
 The rest of this file is about the older local game.
