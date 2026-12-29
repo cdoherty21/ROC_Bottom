@@ -26,6 +26,7 @@ import {createOpenWorld} from '/open_world.js';
 import {parkingMarkings} from '/parking_layout.mjs';
 import {conformTerrainTriangle, terrainMeshHeight, barrierRing, spatialCells, cellItems} from '/road_grade_core.mjs';
 import {createShell, worldFrameMode} from '/game_shell.js';
+import {previewMissionFromQuery,normalStoryURL} from '/story_menu.mjs';
 import {GameClock, skyAt, density, START_HOUR, SAVE_KEY, readSave} from '/world_sim.js';
 import {Weather, SNOW, NIGHT, WET, SIGHT, snowify} from '/weather.js';
 import {Radio} from '/radio.js';
@@ -43,7 +44,7 @@ import {addPuddles, addLowRelief, updateReflection} from '/wet_reflect.js';
 import {attach as attachRelief, detach as detachRelief, RELIEF as STREET_RELIEF} from '/relief3d.js';
 import {build as buildDefects} from '/defects3d.js';
 import {initPavement, attachPavement, detachPavement, pave, GRAIN, PAVE} from '/pavement3d.js';
-import {FAMILIES as CITY, classify, lookOf} from '/city_families.mjs';
+import {FAMILIES as CITY, classify, lookOf, zoneEligible} from '/city_families.mjs';
 import {FormBatch, tickForms} from '/forms3d.js';
 import {KIT, KIT_SPECS, buildKit, MAIN_STREET, mainStreetSpec, streetHeight} from '/kit3d.js';
 import {loadHumanoid, humanoidReady, makeSkinned, ClipAnimator} from '/humanoid.js';
@@ -58,6 +59,7 @@ const $ = id => document.getElementById(id);
 import {pickReviewPosition, reviewPoint} from '/review_location.mjs';
 import {createReviewControls} from '/review_controls.mjs';
 const qs = new URLSearchParams(location.search);
+const storyPreview=previewMissionFromQuery(qs);
 const sibleyTour=qs.get('tour')==='sibley';
 const REVIEW = reviewPoint(qs.get('review'));
 // Standalone garage. Stop before city startup so browsing spends no map or save budget.
@@ -127,7 +129,7 @@ if(qs.get('drive')==='garage'&&!REVIEW&&!sibleyTour){
     car=showroomModel(d.kind,d.color,d.variant,{parked:true,far:false});
     scene.add(car);
     dialog.querySelector('[data-title]').textContent=s.model;
-    dialog.querySelector('output').textContent=Math.round(s.tune.power/745.7)+' hp   /   '+Math.round(s.tune.mass*2.205).toLocaleString('en-US')+' lb   /   '+(s.electric?'Electric':s.kind==='pickup'?'Pickup':s.rear==='deck'&&s.seams.length===2?'Coupe':s.kind.toUpperCase());
+    dialog.querySelector('output').textContent=Math.round(s.tune.power/745.7)+' hp   /   '+window.ROCUnits.weight(s.tune.mass)+'   /   '+(s.electric?'Electric':s.kind==='pickup'?'Pickup':s.rear==='deck'&&s.seams.length===2?'Coupe':s.kind.toUpperCase());
     const url=new URL(location.href);url.searchParams.set('drive',id);url.searchParams.set('start','0');
     dialog.querySelector('#roadTest').href=url.href;
     const here=new URL(location.href);here.hash=id;history.replaceState(null,'',here.href);redraw();
@@ -145,7 +147,7 @@ if(qs.get('drive')==='garage'&&!REVIEW&&!sibleyTour){
 const driveDemo=REVIEW||sibleyTour?null:demoCar(qs.get('drive'));
 let reviewControls=null;
 const reviewChanges=new Map();
-const reviewStorage=REVIEW||driveDemo ? { getItem:key=>reviewChanges.has(key)?reviewChanges.get(key):localStorage.getItem(key),
+const reviewStorage=REVIEW||driveDemo||storyPreview ? { getItem:key=>reviewChanges.has(key)?reviewChanges.get(key):localStorage.getItem(key),
   setItem:(key,value)=>reviewChanges.set(key,String(value)) } : undefined;
 const ChunkStream = window.ChunkStream, ROCControls = window.ROCControls;
 const NEWS = [
@@ -694,7 +696,7 @@ function styleFor(f, height) {
 function familyOf(f, height) {
   if (f._family) return f._family;
   const r = f.points, n = r?.length || 1, x = r ? r.reduce((s, p) => s + p[0], 0) / n : 0, y = r ? r.reduce((s, p) => s + p[1], 0) / n : 0;
-  return f._family = classify({tags: f.tags || {}, name: f.name, height, area: r ? Math.abs(ringArea(r)) : 0, x, y});
+  return f._family = classify({tags: f.tags || {}, name: f.name, height, area: r ? Math.abs(ringArea(r)) : 0, x, y, zoning: f._zoningProtected ? null : f.zoning});
 }
 const wallColour = f => mappedColour(f.tags?.['building:colour'] || f.color, THREE.Color.NAMES);
 const taggedRoof = f => mappedColour(f.tags?.['roof:colour'], THREE.Color.NAMES);
@@ -1562,6 +1564,8 @@ function buildChunk(id, features, d, streets) {
     const base = mass ? mass.base : m ? m[1] : groundAt(fullRings[0][0][0], fullRings[0][0][1]);
     const height = fix ?? (mass ? mass.tiers.at(-1).top - mass.base : m?.[0] ?? f.survey_height_m ?? streetHeight(lookKey(f), f.height_m ?? 6, f.tags));
     const look = lookFor(f), exported = exportedIds.has(f.id) && !mass;
+    if (f.zoning) f._zoningProtected = !!(look || exported || fix != null || wallColour(f) ||
+      reviewedWalls.some(({wall:[ax,ay,bx,by]}) => ringDistance(x0+(ax+bx)/2,y0+(ay+by)/2,fullRings[0])<1.5));
     // A RealityScan model (recon3d.js) that passed its quality gate replaces the drawn building; collision stays the footprint.
     if (RECON.ids.has(f.id)) { colliders.push({f,rings:fullRings,box:bbox(fullRings[0]),top:base+height,base}); continue; }
     // Photographic buildings (photoreal3d.js) replace every other look of that building, on Low too.
@@ -1625,7 +1629,9 @@ function buildChunk(id, features, d, streets) {
     }
     if (exported && !look) { colliders.push({f,rings:fullRings,box:bbox(fullRings[0]),top:base+height,base}); continue; }
     // Ordinary houses and garages: the house kit (houses3d.js), drawn once by the chunk holding the centroid.
-    if (!look && fix == null && (!mass || mass.tiers.length <= 2) && isHouse(f, height)) {
+    const zoningKind = !f._zoningProtected && zoneEligible({tags:f.tags,name:f.name,zoning:f.zoning}) && Math.abs(ringArea(fullRings[0]))>=180 ? familyOf(f,height) : null;
+    const zoningNonHouse = zoningKind?.why?.startsWith('dated zoning') && ['industrial','commercial_historic','office_midcentury','apartments'].includes(zoningKind.family);
+    if (!look && fix == null && (!mass || mass.tiers.length <= 2) && isHouse(f, height) && !zoningNonHouse) {
       const r0 = fullRings[0]; let cxh = 0, cyh = 0; for (const [x, y] of r0) { cxh += x / r0.length; cyh += y / r0.length; }
       if (cxh >= x0 && cxh < x1 && cyh >= y0 && cyh < y1) kitHouses.push({f, ring: r0, base, height: mass ? height : (m?.[0] ?? f.survey_height_m ?? null), cx: cxh, cy: cyh});
       continue;
@@ -2288,7 +2294,7 @@ function placeFailureCamera(){
   hero.root.visible=true;sky.position.copy(camera.position);underlay.position.set(camera.position.x,camera.position.y-40,camera.position.z);skyUniforms();
   SIGHT.value.copy(center);
 }
-const gps=new window.GPS(()=>me.ready?me:null,()=>world,()=>{keys.clear();if(document.pointerLockElement)document.exitPointerLock?.();});
+const gps=new window.GPS(()=>me.ready?me:null,()=>world,()=>{keys.clear();if(document.pointerLockElement)document.exitPointerLock?.();},false,fastTravelWaypoint);
 $('open-map').onclick=e=>{e.preventDefault();gps.toggle();};
 addEventListener('keydown', e => { const k = e.key.toLowerCase(); if((k==='m'&&!e.repeat&&e.target?.tagName!=='INPUT')||(k==='escape'&&gps.opened)){e.preventDefault();gps.toggle();return;}if(gps.opened)return; if (['w', 'a', 's', 'd', ' ', 'shift', 'alt', 'x', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); if (!e.repeat) tapped.add(k); keys.add(k); } if (k === 'control' && !e.repeat) me.crouchOn = !me.crouchOn; if (k === 'v' && !e.repeat && !e.ctrlKey) { const m = rig.cycle(); toast('Camera: ' + {near: 'close', mid: 'standard', far: 'far', first: 'first person'}[m]); try { localStorage.setItem('roc.camera.v1', m); } catch {} } if (k === 'r' && !e.repeat) respawn(); if (k === 'h' && !e.repeat && !OW?.driving) $('help').hidden = !$('help').hidden; });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
@@ -2343,7 +2349,7 @@ function vehicleGroundAt(x,y,z){
 }
 
 let WEATHER = null, RADIO = null, LIFE = null, SHELL = null;
-function writeSave() { if(REVIEW||sibleyTour||driveDemo||failure.active||TRAVEL)return; try { const s = OW?.save?.(CLOCK); if (s) {
+function writeSave() { if(REVIEW||sibleyTour||driveDemo||storyPreview||failure.active||TRAVEL)return; try { const s = OW?.save?.(CLOCK); if (s) {
     const floor=sibleyHall.height(me.x,me.y,me.z);
     if(!s.driving && floor!==null && floor>12) s.player.sibleyZ=floor;
     localStorage.setItem(SAVE_KEY, JSON.stringify(s));
@@ -2493,9 +2499,9 @@ function placeCamera() {
   const scoped = OW?.arsenal.weapon.finish === 'scope' && !OW.arsenal.reloading;
   rig.fovBase=verticalFov(streetMM,camera.aspect) * (scoped ? 1-.58*OW.sights : 1);
   const v = rig.update(Math.min(.1, camDt), {x: me.x, y: me.y, z: OW?.driving ? me.z : (me.drawZ ?? me.z), heading: me.heading, speed: me.speed, grounded: me.grounded, driving: !!OW?.driving,
-    carSpeed: OW?.car?.speed, carHeading: OW?.car?.heading, seat: OW?.seat, aiming: !!OW?.aiming, zoomAim: !!me.aimZoom && !OW?.driving, shoulder: OW?.shoulder || 0, now: performance.now(),
+    carSpeed: OW?.car?.speed, carLinearSpeed:OW?.carLinearSpeed, carCenterZ:OW?.carCenterZ, carHeading: OW?.car?.heading, seat: OW?.seat, aiming: !!OW?.aiming, zoomAim: !!me.aimZoom && !OW?.driving, shoulder: OW?.shoulder || 0, now: performance.now(),
     sprint: me.gait === 'sprint' && me.speed > 5, headHeight: OW?.carAction ? 1.55 - .63*OW.carAction.seat - .18*OW.carAction.bend : me.gait === 'crouch' ? 1.05 : 1.55, eyeHeight: OW?.carAction ? 1.62 - .52*OW.carAction.seat - .18*OW.carAction.bend : me.gait === 'crouch' ? 1.1 : 1.62,
-    solid: (x, y, z) => colliderHit(x, y, z), ground: (x, y) => groundAt(x, y)});
+    solid: (x, y, z) => colliderHit(x, y, z), ground: (x, y) => OW?.driving?vehicleGroundAt(x,y,(OW.car.z??me.z)+.6):groundAt(x, y)});
   camera.position.copy(v.position); camera.lookAt(v.lookAt); SIGHT.value.copy(rig.pivot);
   if (Math.abs(camera.fov - v.fov) > .01) { camera.fov = v.fov; camera.updateProjectionMatrix(); }
   hero.root.visible = !OW?.driving && !v.hideBody;
@@ -2558,10 +2564,41 @@ let TRAVEL = null, travelSerial=0;
 const travelEl = Object.assign(document.createElement('div'), {id: 'travel-fade'});
 travelEl.style.cssText = 'position:fixed;inset:0;z-index:20;background:#05080a;color:#e8eef0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font:16px/1.5 system-ui;text-align:center;padding:0 24px;opacity:0;pointer-events:none;transition:opacity .6s';
 document.body.append(travelEl);
-function respawnAt(site, lines = [], done = null) {
-  if(regionMap&&!regionMap.contains(site.x,site.y)){site={x:spawnPoint[0],y:spawnPoint[1],name:'Liberty Pole'};lines=['Liberty Pole','Destination outside the story region; returned to the city.'];}
+// Fast travel uses the same fade/stream path as emergency travel, but never
+// falls back to an unvalidated coordinate when the target fails to load.
+function fastTravelWaypoint(point,name) {
+  if(!me.ready||!stream||controlsLocked()||REVIEW||SHELL?.paused||!Array.isArray(point)||point.length!==2||!point.every(Number.isFinite))return false;
+  const [x,y]=point;
+  if(regionMap&&!regionMap.contains(x,y))return false;
+  if(!world?.chunks?.some(c=>c.id===stream.id(x,y)))return false;
+  return respawnAt({x,y,name:name||'Waypoint'},[name||'Waypoint','Fast travel complete'],()=>writeSave(),{strict:true});
+}
+function safeWaypointSpawn(tx,ty) {
+  let best=null;
+  for(const chunk of stream.cache.values())for(const f of chunk.features){
+    const t=f.tags||{};
+    if(f.kind!=='road'||!t.highway||/motorway|trunk|_link|steps|path|track|footway|cycleway/.test(t.highway)||t.bridge&&t.bridge!=='no'||t.tunnel&&t.tunnel!=='no'||Number(t.layer)||t.indoor==='yes'||t.access==='private')continue;
+    for(let i=1;i<f.points.length;i++){
+      const a=f.points[i-1],b=f.points[i],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);if(len<.1)continue;
+      const nx=-dy/len,ny=dx/len,along=Math.max(0,Math.min(len,((tx-a[0])*dx+(ty-a[1])*dy)/len));
+      for(const offset of [-9,-6,-4,4,6,9]){
+        const x=a[0]+dx/len*along+nx*offset,y=a[1]+dy/len*along+ny*offset,d=Math.hypot(x-tx,y-ty);
+        if(d>70||!loaded(x,y)||Water.waterAt(x,y))continue;
+        const surface=groundSurfaceAt(x,y,true),score=d+(surface==='sidewalk'?0:surface==='vehicle'?25:10);
+        if(best&&score>=best.score)continue;
+        const z=walkGroundAt(x,y);
+        if(!Number.isFinite(z)||[.15,.9,1.65].some(h=>colliderHit(x,y,z+h,.45)))continue;
+        if(x>-855&&x<-716&&y>505&&y<615&&sibleyHall.height(x,y,z)!==null)continue;
+        best={x,y,z,score,heading:Math.atan2(dy,dx)};
+      }
+    }
+  }
+  return best;
+}
+function respawnAt(site, lines = [], done = null, options = {}) {
+  if(regionMap&&!regionMap.contains(site.x,site.y)){if(options.strict)return false;site={x:spawnPoint[0],y:spawnPoint[1],name:'Liberty Pole'};lines=['Liberty Pole','Destination outside the story region; returned to the city.'];}
   OW?.cancelInteraction?.();
-  TRAVEL = {x: site.x, y: site.y, name: site.name, lines, done, t: 0,serial:++travelSerial};
+  TRAVEL = {x: site.x, y: site.y, name: site.name, lines, done, t: 0,serial:++travelSerial,strict:!!options.strict,origin:options.strict?{x:me.x,y:me.y,z:me.z,heading:me.heading}:null};
   me.ready = false; me.action = null; me.vz = 0; me.speed = 0; keys.clear();
   // Every streamed travel uses the shared seven-second art/tip rotation.
   window.rocLoading?.stop?.(travelEl);
@@ -2578,9 +2615,20 @@ function travelTick(dt) {
   const T = TRAVEL; T.t += dt;
   const built = chunks.get(stream.id(T.x, T.y))?.group;
   if (!(built && T.t > 1.5) && T.t < 25) return; // after 25 s go with whatever has loaded
-  const s = findSpawn([T.x, T.y]); if (!s && T.t < 25) return;
-  const p = s && s.d < 250 ? s : {x: T.x, y: T.y};
-  me.x = p.x; me.y = p.y; me.z = walkGroundAt(p.x, p.y) + .5; me.vz = 0; me.heading = Math.atan2(T.y - p.y, T.x - p.x) + Math.PI; me.ready = true;
+  let p;
+  if(T.strict){
+    p=T.returning?(built?T.origin:null):safeWaypointSpawn(T.x,T.y);
+    if(!p){
+      if(T.t<25)return;
+      if(!T.returning){Object.assign(T,{x:T.origin.x,y:T.origin.y,t:0,returning:true,name:'Travel cancelled',lines:['Travel cancelled','No safe street landing was available. Returning you to your previous location.'],done:null});return;}
+      // The original coordinates are the only allowed fallback, not an unverified waypoint.
+      p=T.origin;
+    }
+  }else{
+    const s=findSpawn([T.x,T.y]);if(!s&&T.t<25)return;
+    p=s&&s.d<250?s:{x:T.x,y:T.y};
+  }
+  me.x=p.x;me.y=p.y;me.z=T.strict?p.z+(T.returning?0:.12):walkGroundAt(p.x,p.y)+.5;me.vz=0;if(T.strict){me.vx=me.vy=0;me.drawZ=null;me.speed=0;me.grounded=true;}me.heading=T.strict?p.heading:Math.atan2(T.y-p.y,T.x-p.x)+Math.PI;me.ready=true;
   TRAVEL = null;
   window.rocLoading?.stop?.(travelEl);travelEl.classList.remove('roc-loading-view');
   travelEl.style.transition='opacity .6s';
@@ -2811,7 +2859,7 @@ async function start() {
     }
     // Keep the shared loading artwork and tip visible while streaming the spot.
   }
-  if (!REVIEW && !sibleyTour && !driveDemo && !qs.get('fresh')) SAVE = readSave(localStorage.getItem(SAVE_KEY), {x: spawnPoint[0], y: spawnPoint[1]});
+  if (!REVIEW && !sibleyTour && !driveDemo && !storyPreview && !qs.get('fresh')) SAVE = readSave(localStorage.getItem(SAVE_KEY), {x: spawnPoint[0], y: spawnPoint[1]});
   if (detail?.stats?.ground_median != null) fallbackGround = detail.stats.ground_median - detail.elev_ref;
   $('sources').textContent = detail
     ? `Geometry © OpenStreetMap contributors (ODbL) · Heights & terrain: USGS 3DEP LiDAR ${detail.lidar.year} (public domain) · Aerial photos: ${detail.ortho.credit} (local reference copy) ${reliefInfo?.ready ? ` · Street relief and puddles: ${reliefInfo.source} (measured; repaving since 2017 not included)` : ''}${defectsInfo?.ready ? ` · Cracks: found in ${defectsInfo.source}` : ''} · Facades and street markings are estimates · Powered by Poly Haven (CC0 materials)`
@@ -2850,7 +2898,7 @@ async function start() {
   try {
     const data = gameplayData;
     if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, renderer, me, cam, keys, input, colliderHit, walkGroundAt, vehicleGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
-      stream: () => stream, sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, busy: () => controlsLocked()||inspector.open||!!SHELL?.paused, playing:()=>!!SHELL?.playing&&!SHELL?.paused&&!controlsLocked(), failureActive:()=>failure.active, failure:(kind,reset)=>kind==='flatlined'?failure.TriggerFlatlined(reset):failure.TriggerCuffed(reset), storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock: (fx, fy, s) => knockDown(me, fx, fy, s),
+      stream: () => stream, sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, storyPreview, busy: () => controlsLocked()||inspector.open||!!SHELL?.paused, playing:()=>!!SHELL?.playing&&!SHELL?.paused&&!controlsLocked(), failureActive:()=>failure.active, failure:(kind,reset)=>kind==='flatlined'?failure.TriggerFlatlined(reset):failure.TriggerCuffed(reset), storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock: (fx, fy, s) => knockDown(me, fx, fy, s),
       world: () => ({hour: CLOCK?.hour ?? 19, rain: WEATHER?.kind === 'rain', night: NIGHT.value, density: density(CLOCK?.hour ?? 19)})});
   } catch (e) { console.warn('Open-world layer unavailable', e); }
   try {
@@ -2866,7 +2914,7 @@ async function start() {
   } catch (e) { console.warn('Weather/life unavailable', e); }
   RADIO = new Radio();
   SHELL = createShell({ready: () => me.ready, respawn, onStart: mode => { OW?.story?.enable(mode==='story'); if (SHELL?.settings.radio && OW?.driving) RADIO.toggle(true); },
-    onTitle: () => { if (me.ready) writeSave(); OW?.story?.enable(false); },
+    onTitle: () => { if(storyPreview){location.replace(normalStoryURL(location.href).href);return;} if (me.ready) writeSave(); OW?.story?.enable(false); },
     onPause: p => { keys.clear(); if (p && RADIO.on) RADIO.ctx?.suspend?.(); else if (RADIO.on) RADIO.ctx?.resume?.(); },
     canPause: () => !controlsLocked()&&!gps.opened&&!OW?.story?.phoneOpen,
     progress: () => Math.min(1, [...chunks.values()].filter(c => c.group).length / 3), loadNote: () => `Streaming downtown… ${[...chunks.values()].filter(c => c.group).length} blocks ready`,
@@ -3237,13 +3285,13 @@ function drawInspector(note = '') {
   const t = inspector.target, f = t?.f, key = f ? lookKey(f) : '', look = f ? lookFor(f) : null;
   const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   box.innerHTML = `<b>Building inspector</b> <small>(I to close)</small><br>` +
-    (f ? `<b>${esc(f.name || f.tags?.name || 'Unnamed building')}</b><br><code>${esc(key)}</code> · ${t.height.toFixed(1)} m tall · ${t.distance.toFixed(0)} m away<br>` +
+    (f ? `<b>${esc(f.name || f.tags?.name || 'Unnamed building')}</b><br><code>${esc(key)}</code> · ${window.ROCUnits.length(t.height)} tall · ${window.ROCUnits.distance(t.distance)} away<br>` +
       `Look · <b>${esc(look ? LOOKS[look].label : 'automatic estimate')}</b><br>` +
       finishEvidence(f).map(line => esc(line) + '<br>').join('')
       : 'No building in view. Face one and press <kbd>I</kbd> again.<br>') +
     PICKABLE.map((k, i) => `<kbd>${i + 1}</kbd> ${esc(LOOKS[k].label)}`).join('<br>') +
     `<br><kbd>0</kbd> automatic · <kbd>L</kbd> place I ♥ ROC sign here · <kbd>Del</kbd> remove my signs · <kbd>C</kbd> copy list<br>` +
-    `<small>Player at x ${me.x.toFixed(1)}, y ${me.y.toFixed(1)}. Looks are hand-painted to resemble the real buildings; they are not photographs.</small>` +
+    `<small>Player at GIS x ${me.x.toFixed(1)}, y ${me.y.toFixed(1)} (metres, for asset editing). Looks are hand-painted to resemble the real buildings; they are not photographs.</small>` +
     (note ? `<br><b>${esc(note)}</b>` : '') +
     `<textarea readonly style="width:100%;height:80px;margin-top:6px;font-size:11px">${esc(inspectorText())}</textarea>`;
 }
@@ -3259,7 +3307,7 @@ addEventListener('keydown', e => {
     saveLocalLooks(); rebuildBuiltChunks(); drawInspector(n === 0 ? 'Back to automatic.' : 'Saved in this browser. Press C and send me the list to make it permanent.');
   } else if (k === 'l' && !e.repeat) {
     localLooks.props.push({kind: 'i_love_roc', x: +(me.x - Math.sin(cam.yaw) * 6).toFixed(2), y: +(me.y + Math.cos(cam.yaw) * 6).toFixed(2), heading: +cam.yaw.toFixed(3)});
-    saveLocalLooks(); placeProps(); drawInspector('Sign placed 6 m in front of the camera.');
+    saveLocalLooks(); placeProps(); drawInspector('Sign placed about 20 ft in front of the camera.');
   } else if (k === 'delete' || k === 'backspace') {
     localLooks.props = []; saveLocalLooks(); placeProps(); drawInspector('Your placed signs were removed.');
   } else if (k === 'c' && !e.repeat) {
@@ -3339,7 +3387,7 @@ function sharedTick(dt, now) {
   if (SHARED.card && (!near || near.p.id !== SHARED.card.id)) { SHARED.closeCard(); showCard(null); }
   if (sharedTarget) {
     const dx = sharedTarget.x - me.x, dy = sharedTarget.y - me.y, d = Math.hypot(dx, dy);
-    $('target').textContent = `➜ ${sharedTarget.label} · ${d.toFixed(0)} m ${bearing(dx, dy)}${d > 12 ? ' · T to go there' : ' · here'}`;
+    $('target').textContent = `➜ ${sharedTarget.label} · ${window.ROCUnits.distance(d)} ${bearing(dx, dy)}${d > 12 ? ' · T to go there' : ' · here'}`;
   }
 }
 let searchHits = [], searchIndex = 0;
@@ -3352,7 +3400,7 @@ function renderSearch() {
   searchHits = SHARED ? SHARED.search($('searchBox').value, 10) : []; searchIndex = Math.min(searchIndex, Math.max(0, searchHits.length - 1));
   $('searchResults').innerHTML = searchHits.length ? searchHits.map((r, i) => {
     const dx = r.x - me.x, dy = r.y - me.y;
-    return `<li role="option" data-i="${i}" aria-selected="${i === searchIndex}">${esc(r.label)} <small>${esc(r.type)} · ${Math.hypot(dx, dy).toFixed(0)} m ${bearing(dx, dy)}</small></li>`;
+    return `<li role="option" data-i="${i}" aria-selected="${i === searchIndex}">${esc(r.label)} <small>${esc(r.type)} · ${window.ROCUnits.distance(Math.hypot(dx,dy))} ${bearing(dx, dy)}</small></li>`;
   }).join('') : `<li><small>${$('searchBox').value ? 'Nothing found in this build. Try a street number, a name, or a word like oak, lamp, hydrant.' : 'Type an address or a thing.'}</small></li>`;
 }
 function chooseSearch(i, go = false) {

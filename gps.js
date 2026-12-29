@@ -1,7 +1,7 @@
 'use strict';
 class GPS {
-  constructor(position, snapshot, onOpen=()=>{}, showMini=false){
-    this.position=position;this.snapshot=snapshot;this.onOpen=onOpen;this.map=null;this.viewport=new MapViewport(()=>this.draw(),e=>{if(!this.target)this.status.textContent=e.message;});this.route=null;this.target=null;this.center=[0,0];this.scale=.01;this.lastTick=0;this.lastReroute=0;this.request=0;this.roadRequest=0;this.searchRequest=0;this.initialized=false;
+  constructor(position, snapshot, onOpen=()=>{}, showMini=false,onFastTravel=null){
+    this.onFastTravel=onFastTravel;this.position=position;this.snapshot=snapshot;this.onOpen=onOpen;this.map=null;this.viewport=new MapViewport(()=>this.draw(),e=>{if(!this.target)this.status.textContent=e.message;});this.route=null;this.target=null;this.center=[0,0];this.scale=.01;this.lastTick=0;this.lastReroute=0;this.request=0;this.roadRequest=0;this.searchRequest=0;this.initialized=false;
     this.box=document.createElement('section');this.box.id='gps-map';this.box.hidden=true;
     this.box.innerHTML=`
       <header>
@@ -14,6 +14,7 @@ class GPS {
           <button id="gps-center">My location</button><button id="gps-fit">Overview</button>
           <button id="gps-minus" aria-label="Zoom out">−</button><button id="gps-plus" aria-label="Zoom in">+</button>
         </div>
+        <button id="gps-travel" hidden>Fast Travel to Waypoint</button>
         <button id="gps-close" aria-label="Close map">Close</button>
       </header>
       <div class="gps-main">
@@ -34,6 +35,7 @@ class GPS {
     document.body.append(this.hud);this.mini=this.hud.querySelector('canvas');this.showMini=showMini;this.miniViewport=new MapViewport(()=>{});
     const el=id=>document.getElementById(id);
     this.canvas=el('gps-canvas');this.ctx=this.canvas.getContext('2d');this.status=el('gps-status');this.results=el('gps-results');
+    this.travelButton=el('gps-travel');this.travelButton.onclick=()=>this.fastTravel();
     el('gps-close').onclick=()=>this.close();el('gps-center').onclick=()=>this.recenter();el('gps-fit').onclick=()=>this.fit();el('gps-plus').onclick=()=>this.zoom(1.5);el('gps-minus').onclick=()=>this.zoom(1/1.5);
     el('gps-search').oninput=e=>{clearTimeout(this.searchTimer);const query=e.target.value;++this.searchRequest;this.searchTimer=setTimeout(()=>this.search(query),250);};
     this.box.addEventListener('pointerdown',e=>{
@@ -152,6 +154,13 @@ class GPS {
     try{const route=await this.api('route',{start:JSON.stringify([p.x,p.y]),end:JSON.stringify(point)});if(request!==this.request)return;this.target=route.destination;this.route=route;this.name=name||route.destination_name;this.lastReroute=performance.now();this.progress=0;this.guide();this.draw();}
     catch(e){if(request===this.request){if(!reroute){this.target=null;this.route=null;this.hud.hidden=true;}this.status.textContent='Waypoint marked. '+e.message;this.draw();}}
   }
+  canFastTravel(){return !!(this.onFastTravel&&this.pin&&this.route&&Array.isArray(this.target)&&this.target.length===2&&this.target.every(Number.isFinite)&&(!this.map||this.map.contains(...this.target)));}
+  fastTravel(){
+    if(!this.canFastTravel())return false;
+    const accepted=this.onFastTravel([...this.target],this.name);
+    if(!accepted){this.status.textContent="Fast travel unavailable here. Choose a developed street and try again.";return false;}
+    this.clear();this.close();return true;
+  }
   clear(){++this.request;this.pin=null;this.target=null;this.route=null;this.hud.hidden=true;this.status.textContent='Waypoint cleared. Click to place another.';this.draw();}
   drawRoute(ctx,project){
     if(!this.route?.points.length)return;
@@ -176,6 +185,7 @@ class GPS {
     if(full)RegionMap.chrome(ctx,w,h,scale);
   }
   draw(){if(!this.opened)return;
+    this.travelButton.hidden=!this.canFastTravel();
     if(this.pointer)this.cursor(this.pointer);
     const source=this.box.querySelector('.gps-source');
     if(this.viewport.key)source.textContent=this.viewport.referenceRoads?'Census TIGER 2026 · Routes follow developed streets.':'Showing developed streets only.';
@@ -188,8 +198,8 @@ class GPS {
     this.progress=idx;let left=tail;for(let i=idx+1;i<points.length-1;i++)left+=Math.hypot(points[i+1][0]-points[i][0],points[i+1][1]-points[i][1]);
     const arrival=Math.hypot(p.x-this.target[0],p.y-this.target[1])<15;
     let turn='';
-    for(let i=idx+1;i<points.length-1;i++){const a=points[i-1],b=points[i],c=points[i+1],angle=Math.atan2(c[1]-b[1],c[0]-b[0])-Math.atan2(b[1]-a[1],b[0]-a[0]);const bend=Math.atan2(Math.sin(angle),Math.cos(angle));if(Math.abs(bend)>.60){const meters=Math.round(Math.hypot(b[0]-p.x,b[1]-p.y));turn=' · '+(bend>0?'Left':'Right')+' in '+meters+' m';break;}}
-    const text=arrival?'Destination reached':this.name+' · '+(left>=1000?(left/1000).toFixed(1)+' km':Math.round(left)+' m')+' remaining · ~'+Math.max(1,Math.ceil(left/(p.driving?13.4:2.1)/60))+' min'+turn;
+    for(let i=idx+1;i<points.length-1;i++){const a=points[i-1],b=points[i],c=points[i+1],angle=Math.atan2(c[1]-b[1],c[0]-b[0])-Math.atan2(b[1]-a[1],b[0]-a[0]);const bend=Math.atan2(Math.sin(angle),Math.cos(angle));if(Math.abs(bend)>.60){const metres=Math.hypot(b[0]-p.x,b[1]-p.y);turn=' · '+(bend>0?'Left':'Right')+' in '+window.ROCUnits.distance(metres);break;}}
+    const text=arrival?'Destination reached':this.name+' · '+window.ROCUnits.distance(left)+' remaining · ~'+Math.max(1,Math.ceil(left/(p.driving?13.4:2.1)/60))+' min'+turn;
     this.status.textContent=text;this.hud.querySelector('div').textContent=text;this.hud.hidden=false;this.mini.hidden=!this.showMini;
     if(this.showMini){this.miniViewport.update(this.snapshot()?.id,[p.x-420,p.y-340,p.x+420,p.y+340],.25);this.drawMap(this.mini.getContext('2d'),210,170,[p.x,p.y],.25,this.miniViewport.key?this.miniViewport.roads:this.viewport.roads,false);}
     if(arrival){this.target=null;this.route=null;this.pin=null;this.draw();return;}

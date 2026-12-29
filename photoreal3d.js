@@ -18,17 +18,45 @@ const REACH = () => low ? 55 : 130;
 // ---- pictures
 const TILE = {rockface: [4.8, 3.2], rubble: [4.8, 3.2], brick: [4.88, 3.2], stone: [4.8, 3.2], pale: [4.8, 3.3], buff: [4.88, 3.2], copper: [3, 3], dial: [1, 1], flag: [1, 1], plain: [2.5, 2.5], flaked: [4.88, 3.25], osb: [1.22, 1.22], rust: [3, 3], painted: [2.44, 1.625], common: [2.44, 1.625]};
 const NORMAL = {painted: 'common', flaked: 'common', dial: null, flag: null}, SHRINK = {stone: 1024, pale: 1024, flaked: 1024, rubble: 1024, rockface: 1024}; // ordinary, painted and flaking brick share one set of joints; Low loads some pictures at half size
-const pictures = new Map(); // file -> {use, promise, tex, idle}
+const pictures = new Map(); // file -> {use, pending, promise, tex, idle}
+const RETRY_LIMIT = 5;
+const retryDelay = fails => Math.min(30000,2000*2**Math.max(0,fails-1));
 async function picture(file, srgb, width = 0) {
   let p = pictures.get(file);
-  if (!p) { p = {use: 0, idle: 0}; pictures.set(file, p); p.promise = (async () => {
+  if (!p) { p = {use: 0, pending: 0, idle: performance.now()}; pictures.set(file, p); p.promise = (async () => {
     if (gpu && (srgb || low) && !/macro|detail/.test(file)) try { // packed for the graphics card in the worker: an eighth of the memory
-      const d = await unpack('picture', BASE+'tex/'+file+V, width, gpu), t = new THREE.CompressedTexture(d.mips, d.width, d.height, gpu === 's3tc' ? THREE.RGB_S3TC_DXT1_Format : THREE.RGB_ETC2_Format); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = low ? 4 : 16; t.userData.bytes = d.mips.reduce((s, m) => s+m.data.length, 0); t.needsUpdate = true; p.tex = t; return t;
+      const format=gpu, d = await unpack('picture', BASE+'tex/'+file+V, width, format), t = new THREE.CompressedTexture(d.mips, d.width, d.height, format === 's3tc' ? THREE.RGB_S3TC_DXT1_Format : THREE.RGB_ETC2_Format); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = low ? 4 : 16; t.userData.bytes = d.mips.reduce((s, m) => s+m.data.length, 0); t.needsUpdate = true; p.tex = t; p.idle=performance.now(); return t;
     } catch (e) { gpu = ''; console.info('Pictures are used unpacked', e.message); }
     const r = await fetch(BASE+'tex/'+file+V); if (!r.ok) throw Error(file+' '+r.status); const blob = await r.blob(), opt = {imageOrientation: 'flipY', colorSpaceConversion: 'none', premultiplyAlpha: 'none'};
     let bmp = await createImageBitmap(blob, opt); if (width && bmp.width > width) { const h = Math.round(bmp.height*width/bmp.width); bmp.close(); bmp = await createImageBitmap(blob, {...opt, resizeWidth: width, resizeHeight: h, resizeQuality: 'high'}); }
-    const t = new THREE.Texture(bmp); t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = low ? 4 : 16; t.needsUpdate = true; t.userData.bytes = bmp.width*bmp.height*4*1.33; p.tex = t; return t; })().catch(e => { pictures.delete(file); throw e; }); }
-  return p.promise;
+    const t = new THREE.Texture(bmp); t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = low ? 4 : 16; t.needsUpdate = true; t.userData.bytes = bmp.width*bmp.height*4*1.33; p.tex = t; p.idle=performance.now(); return t; })().catch(e => { if(pictures.get(file)===p)pictures.delete(file); throw e; }); }
+  p.idle=performance.now();return p.promise;
+}
+// Hold the exact record during async fetch, decoding, material creation and
+// the next draw. A freshly loaded texture may arrive after 45 seconds on a
+// slow laptop; no active decode or material dependency is eligible for GC.
+function holdPicture(...args) {
+  const promise=picture(...args),record=pictures.get(args[0]);record.pending++;
+  return {promise,record,release(){record.pending--;record.idle=performance.now();}};
+}
+function sharedPictures() {
+  if(shared.ready)return shared.ready;
+  const leases=[holdPicture('macro.webp',false),holdPicture('detail.webp',false)];
+  const request=Promise.all(leases.map(l=>l.promise)).then(([a,b])=>{
+    shared.macro=a;shared.detail=b;
+    for(const lease of leases)lease.record.use++;
+    shared.fails=0;shared.retryAt=0;
+  }).catch(err=>{
+    if(shared.ready===request)shared.ready=null;
+    shared.fails=(shared.fails||0)+1;shared.retryAt=performance.now()+retryDelay(shared.fails);
+    throw err;
+  }).finally(()=>leases.forEach(l=>l.release()));
+  shared.ready=request;return request;
+}
+function prunePictures(now) {
+  for(const [f,p] of pictures)if(p.tex&&p.pending===0&&p.use<=0&&now-p.idle>45000){
+    p.tex.dispose();if(!p.tex.isCompressedTexture)p.tex.image?.close?.();pictures.delete(f);
+  }
 }
 const filesOf = name => { const n = name in NORMAL ? NORMAL[name] : name; return [[name+'_c.webp', true, low ? SHRINK[name] : 0], ...(n ? [[n+'_n.jpg', false, 0]] : [])]; };
 const count = (names, by) => { for (const n of names) for (const [f] of filesOf(n)) { const p = pictures.get(f); if (p) { p.use += by; p.idle = performance.now(); } } };
@@ -141,11 +169,17 @@ function drop(e, part) { const g = e[part]; if (!g) return; e[part] = null; e.bo
 function release(e) { drop(e, 'near'); drop(e, 'far'); e.signs?.dispose(); if (e.signs) { e.body.remove(e.signs.root); e.signs = null; } for (const m of Object.values(e.materials)) m.dispose(); e.materials = {}; e.ao?.dispose(); e.ao = null; count(e.names, -1); e.level = 0; e.block.visible = true; }
 const wait = () => new Promise(r => setTimeout(r));
 async function loadFar(e) {
-  const names = e.names, need = names.flatMap(filesOf); shared.ready ||= Promise.all([picture('macro.webp', false), picture('detail.webp', false)]).then(([a, b]) => { shared.macro = a; shared.detail = b; pictures.get('macro.webp').use = pictures.get('detail.webp').use = 1; });
-  const [d, ao] = await Promise.all([unpack('part', url(e, 'far.bin.gz'), e.meta.far.quads, e.meta.atlas), unpack('shade', url(e, 'ao.webp')), shared.ready, ...need.map(f => picture(...f))]);
-  if (e.gone) return; const t = new THREE.DataTexture(ao.data, ao.width, ao.height, THREE.RedFormat); t.unpackAlignment = 1; t.minFilter = t.magFilter = THREE.LinearFilter; t.channel = 1; t.needsUpdate = true; e.ao = t; e.bytes.ao = ao.data.length; count(names, 1);
-  await wait(); e.far = meshes(e, 'far', d); e.bytes.far = d.bytes; e.body.add(e.far); e.block.visible = false; e.level = 1;
-  loadSigns(e, {low, BASE, V}).then(s => { if (s && e.level) { e.signs = s; e.body.add(s.root); } else s?.dispose(); }).catch(err => console.warn('Signs unavailable', e.key, err));
+  const names=e.names,leases=names.flatMap(filesOf).map(f=>holdPicture(...f));
+  try{
+    const [d,ao]=await Promise.all([unpack('part',url(e,'far.bin.gz'),e.meta.far.quads,e.meta.atlas),unpack('shade',url(e,'ao.webp')),sharedPictures(),...leases.map(l=>l.promise)]);
+    if(e.gone)return;const t=new THREE.DataTexture(ao.data,ao.width,ao.height,THREE.RedFormat);t.unpackAlignment=1;t.minFilter=t.magFilter=THREE.LinearFilter;t.channel=1;t.needsUpdate=true;e.ao=t;e.bytes.ao=ao.data.length;
+    await wait();e.far=meshes(e,'far',d);e.bytes.far=d.bytes;e.body.add(e.far);count(names,1);e.block.visible=false;e.level=1;
+    loadSigns(e,{low,BASE,V}).then(s=>{if(s&&e.level){e.signs=s;e.body.add(s.root);}else s?.dispose();}).catch(err=>console.warn('Signs unavailable',e.key,err));
+  }catch(err){
+    // A partially built far mesh never owns permanent picture references.
+    if(!e.level){drop(e,'far');for(const m of Object.values(e.materials))m.dispose();e.materials={};e.ao?.dispose();e.ao=null;e.bytes.ao=0;}
+    throw err;
+  }finally{leases.forEach(l=>l.release());}
 }
 async function loadNear(e) { const d = await unpack('part', url(e, 'near.bin.gz'), e.meta.near.quads, e.meta.atlas); if (e.level < 1) return; await wait(); e.near = meshes(e, 'near', d); e.bytes.near = d.bytes; e.body.add(e.near); e.level = 2; }
 
@@ -180,7 +214,9 @@ export async function initPhotoreal(s, {low: l = false, changed: c = () => {}, v
   if (at) await photorealAround(at[0], at[1], view);
 }
 // Which outlines the loaded streets contain: only those buildings are drawn.
-export function photorealActive(ids) { active = ids; for (const e of entries) e.root.visible = ids.has(e.meta.id); }
+export function photorealActive(ids) {
+  active=ids;for(const e of entries){const on=ids.has(e.meta.id);if(on&&!e.root.visible){e.fails=0;e.retryAt=0;}e.root.visible=on;}
+}
 
 let last = 0, running = 0;
 export function tickPhotoreal(camera) {
@@ -190,11 +226,12 @@ export function tickPhotoreal(camera) {
     const on = e.root.visible;
     if (e.level && (d > view+240 || !on && d > view*.5)) { release(e); continue; }
     if (e.level === 2 && d > near*1.4+25) { drop(e, 'near'); e.level = 1; }
-    if (on && e.level === 0 && d < view+60 && e.fails < 3) jobs.push([d, e, loadFar]); else if (e.level === 1 && d < near && e.fails < 3) jobs.push([d*.5, e, loadNear]);
+    if(e.fails>=RETRY_LIMIT||now<(e.retryAt||0))continue;
+    if(on&&e.level===0&&d<view+60&&now>=(shared.retryAt||0))jobs.push([d,e,loadFar]);else if(e.level===1&&d<near)jobs.push([d*.5,e,loadNear]);
   }
   jobs.sort((a, b) => a[0]-b[0]);
-  for (const [, e, job] of jobs) { if (running >= 2) break; running++; e.busy = true; job(e).then(() => changed(e), err => { console.warn('Photographic building', e.key, err.message); e.fails++; }).finally(() => { e.busy = false; running--; last = 0; }); }
-  for (const [f, p] of pictures) if (p.tex && p.use <= 0 && now-p.idle > 45000) { p.tex.dispose(); if (!p.tex.isCompressedTexture) p.tex.image?.close?.(); pictures.delete(f); }
+  for (const [, e, job] of jobs) { if (running >= 2) break; running++; e.busy = true; job(e).then(() => {e.fails=0;e.retryAt=0;changed(e);}, err => {console.warn('Photographic building',e.key,err.message);e.fails++;e.retryAt=performance.now()+retryDelay(e.fails);}).finally(() => { e.busy = false; running--; last = 0; }); }
+  prunePictures(now);
 }
 export const photoreal = id => state.get(id) || null;
 // Finished buildings the street map does not know, as map buildings of one square, so collision, names and drawing work as for any other.

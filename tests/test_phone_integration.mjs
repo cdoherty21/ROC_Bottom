@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import fs from 'node:fs';
 import {Story,canReach,STORY_KEY} from '../story_core.mjs';
-import {ACTS,CAST,STORY_SITES} from '../story_campaign.mjs';
+import {ACTS,CAST,STORY_SITES,CAMPAIGN} from '../story_campaign.mjs';
 import {PhoneApps,PHONE_SHELL,PHONE_CSS,phoneTitle} from '../phone_ui.mjs';
 const events={},all={};
 function el(){
@@ -36,3 +36,16 @@ layer.enable(true);assert(layer.phoneOpen);assert.match(content.innerHTML,/Accep
 layer.open();trigger('tab','maps');trigger('place-route','dispatch');assert.equal(layer.phoneOpen,false);assert.equal(routes.at(-1).name,STORY_SITES.dispatch.label);
 layer.enable(false);assert(layer.open());assert.match(content.innerHTML,/Browser/);assert.equal(layer.story.state.active,true);
 playing=false;layer.close();assert(!layer.open());console.log('Story phone event wiring: free roam, mission accept, keypad typing, GPS, close and title guard passed.');
+
+// One selected mission uses the same live story event wiring without writing
+// the normal checkpoint or awarding its campaign reward.
+playing=true;const normalSave=memory.get(STORY_KEY);
+const replay=ctx.createStory({root:new Group(),store,previewMission:CAMPAIGN[2],player:()=>({ready:true,x:0,y:0,driving:false}),gps:{navigate(){},clear(){}},say(){},toast(){},loaded:()=>false,groundAt:()=>0,keys:new Set(),canOpen:()=>true,isPlaying:()=>playing});
+replay.enable(true);assert.match(content.innerHTML,/The Irondequoit Estate/);
+assert.match(content.innerHTML,/Progress and rewards are not saved/);
+replay.phone.emit('click',{target:{closest:()=>({dataset:{action:'accept'}})}});
+assert.equal(replay.story.mission.id,3);assert.equal(replay.story.missions.length,1);assert.equal(replay.story.mission.reward,0);
+assert.equal(memory.get(STORY_KEY),normalSave);
+while(replay.story.stage)replay.story.advance();
+assert(replay.story.finished);assert.equal(replay.story.state.earned,0);assert.equal(memory.get(STORY_KEY),normalSave);
+console.log('Selected prototype uses isolated single-mission runtime and preserves campaign checkpoint.');

@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import {parseStoryBible,STORY_CATALOG,missionMenu,selectableMission,previewMissionFromQuery,previewURL,normalStoryURL} from '../story_menu.mjs';
+import {storyMenuMarkup} from '../game_shell.js';
+import {CAMPAIGN,STORY_SITES} from '../story_campaign.mjs';
+const headings='## **Act I: Fiction**\n# **Section 5: Master Campaign Outline**\n## **Prologue & Act I: Sample**\n### **Mission 01: Example**\nIgnore body content & personal data\n### **Mission 02: Future**\n# Section 6: Other\n### Mission 99: Ignore';
+assert.deepEqual(parseStoryBible(headings),[{label:'Prologue & Act I',title:'Sample',missions:[{id:1,title:'Example'},{id:2,title:'Future'}]}]);
+assert.throws(()=>parseStoryBible('No outline'));
+const fresh=missionMenu(STORY_CATALOG,{index:0});
+assert.equal(fresh.length,5);
+const rows=fresh.flatMap(a=>a.missions),titles=rows.map(m=>m.title);
+assert.equal(rows.length,25);assert.equal(titles[0],'Morning Shift & Commercial Freight');assert.equal(titles[1],'After Hours: Garbage Gladiators');
+assert.equal(rows[0].status,'unavailable');assert.equal(rows[1].status,'unavailable');
+assert.equal(rows.filter(m=>m.available).length,23);
+assert.equal(selectableMission(1),null);assert.equal(selectableMission(2),null);assert.equal(selectableMission(3),CAMPAIGN[2]);assert.equal(selectableMission(6),CAMPAIGN[5]); // straight versus curly apostrophe
+assert.equal(selectableMission(3,STORY_CATALOG,[{...CAMPAIGN[2],steps:[]}]),null);
+const incompleteSites={...STORY_SITES};delete incompleteSites[CAMPAIGN[2].steps[0].site];assert.equal(selectableMission(3,STORY_CATALOG,CAMPAIGN,incompleteSites),null);
+const saved=missionMenu(STORY_CATALOG,{index:5,active:true}).flatMap(a=>a.missions);
+assert.equal(saved[2].status,'complete');assert.equal(saved[5].status,'current');assert.equal(saved[6].status,'prototype');
+const markup=storyMenuMarkup({index:5,active:true});
+assert.match(markup,/Morning Shift &amp; Commercial Freight/);assert.match(markup,/data-mission="1" data-state="unavailable" disabled/);assert.match(markup,/data-mission="6" data-state="current"/);assert.match(markup,/Continue saved prototype campaign/);
+assert.equal(previewMissionFromQuery(new URLSearchParams('mission=1')),null);assert.equal(previewMissionFromQuery(new URLSearchParams('mission=3.5')),null);
+assert.equal(previewMissionFromQuery(new URLSearchParams('mission=3')),CAMPAIGN[2]);
+assert.equal(previewURL('https://example.test/ROC_Bottom/?start=0',1),null);
+const url=previewURL('https://example.test/ROC_Bottom/?quality=low&fresh&review=1',3);assert.equal(url.searchParams.get('mission'),'3');assert.equal(url.searchParams.get('start'),'0');assert.equal(url.searchParams.get('story'),'1');assert(!url.searchParams.has('review'));assert(!url.searchParams.has('fresh'));
+const normal=normalStoryURL(url.href);assert(!normal.searchParams.has('mission'));assert(!normal.searchParams.has('story'));assert.equal(normal.searchParams.get('quality'),'low');
+console.log('Story menu: Bible headings, 25 entries, 23 validated staged prototypes, disabled mismatches, progress labels and isolated URL handling passed.');

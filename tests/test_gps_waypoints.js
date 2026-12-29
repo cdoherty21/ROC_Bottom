@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const test=require('node:test');
-global.window={};
+global.window={ROCUnits:require('../units.js')};
 global.RegionMap=require('../region_map.js');
 global.MapViewport=class {};
 global.ResizeObserver=class {observe(){}};
@@ -41,4 +41,62 @@ test('zoom keeps the selected street, dragging pans, clearing cancels pending gu
   fire('pointerdown');fire('pointermove',600);fire('pointerup',600);
   assert.ok(gps.center[0]<before);
   assert.equal(gps.pin,null);
+});
+
+test('fast travel is offered only for routed waypoints and clears route only after accepted',()=>{
+  const accepted=[];
+  const gps=Object.create(window.GPS.prototype);
+  Object.assign(gps,{onFastTravel:(target,name)=>{accepted.push([target,name]);return true;},pin:[2,3],target:null,route:null,map:{contains:(x,y)=>x>=0&&y>=0},status:{},clear(){this.pin=this.route=this.target=null;},close(){this.closed=true;}});
+  assert.equal(gps.canFastTravel(),false);assert.equal(gps.fastTravel(),false);
+  gps.route={points:[[0,0],[2,3]]};gps.target=[-1,3];assert.equal(gps.fastTravel(),false);
+  gps.target=[4,5];gps.name='Main St';assert.equal(gps.canFastTravel(),true);
+  gps.onFastTravel=()=>false;assert.equal(gps.fastTravel(),false);assert.deepEqual(gps.pin,[2,3]);assert.match(gps.status.textContent,/unavailable/);
+  gps.onFastTravel=(target,name)=>{accepted.push([target,name]);return true;};
+  assert.equal(gps.fastTravel(),true);assert.deepEqual(accepted,[[[4,5],'Main St']]);assert.equal(gps.pin,null);assert.equal(gps.closed,true);
+});
+
+test('GPS guidance converts metres to miles, feet and yards but keeps route data unchanged',()=>{
+ const gps=Object.create(window.GPS.prototype),route={points:[[0,0],[160,0],[160,1450]],destination:[160,1450]};
+ const status={},hud={querySelector:()=>({}),hidden:true};
+ Object.assign(gps,{position:()=>({x:0,y:0,driving:false}),route,target:route.destination,name:'Test road',status,hud,mini:{},showMini:false,lastReroute:0});
+ gps.guide();assert.match(status.textContent,/1 mi remaining/);assert.match(status.textContent,/Left in 175 yd/);assert.deepEqual(route.points,[[0,0],[160,0],[160,1450]]);
+});
+
+test('world guidance is a slim road-level preview of the current route, not a new route',async()=>{
+  const {ROUTE_VISUAL,routeRibbonData}=await import('../route_visual.mjs');
+  const points=[[0,0],[100,0],[100,500]],snapshot=JSON.stringify(points),calls=[];
+  const mesh=routeRibbonData(points,0,{x:30,y:12},(x,y,z)=>{calls.push([x,y,z]);return 4;},0);
+  assert.equal(JSON.stringify(points),snapshot,'GPS path is untouched');
+  assert.equal(mesh.distance,ROUTE_VISUAL.maxDistance);
+  assert.equal(mesh.marker,null,'arrival ring never appears at a truncated preview');
+  assert.ok(mesh.position.length/3<400,'bounded geometry independent of full route length');
+  assert.ok(mesh.color.every(Number.isFinite)&&mesh.position.every(Number.isFinite));
+  assert.equal(calls[0][0],30);
+  assert.equal(calls[0][1],0,'start projects to road segment, never behind the player');
+  assert.equal(calls[1][2],4.65,'keep the previous surface/deck when sampling terrain');
+  for(let i=0;i<mesh.position.length;i+=12){
+    const width=Math.hypot(mesh.position[i]-mesh.position[i+9],mesh.position[i+2]-mesh.position[i+11]);
+    assert.ok(width<=.67&&width>=.42,'guidance is less than half the old 1.4m width');
+    assert.ok(Math.abs(mesh.position[i+1]-4-ROUTE_VISUAL.groundOffset)<1e-8);
+  }
+  for(let i=0;i<mesh.color.length;i+=16){
+    assert.equal(mesh.color[i+3],0,'feathered left edge');
+    assert.equal(mesh.color[i+15],0,'feathered right edge');
+    assert.ok(mesh.color[i+7]<=ROUTE_VISUAL.maxOpacity);
+  }
+  assert.equal(mesh.color.at(-9),0,'long-distance ribbon fades completely rather than ending abruptly');
+});
+
+test('world guidance fades around the player and supplies a subtle marker only at the actual end',async()=>{
+  const {routeRibbonData}=await import('../route_visual.mjs');
+  const route=[[0,0],[25,0],[25,0],[25,20]];
+  const mesh=routeRibbonData(route,0,{x:0,y:0},()=>3,3);
+  assert.equal(mesh.color[7],0,'fade immediately around the player');
+  assert.ok(mesh.color.some((v,i)=>i%4===3&&v>.4));
+  assert.deepEqual([mesh.marker.x,mesh.marker.y],[25,20]);
+  assert.equal(mesh.marker.z,3.075);
+  assert.ok(mesh.marker.opacity<.6);
+  assert.ok(mesh.position.every(Number.isFinite),'duplicate route points do not corrupt geometry');
+  assert.equal(routeRibbonData([[0,0],[0,0]],0,{x:0,y:0},()=>0,0),null);
+  assert.equal(routeRibbonData(route,0,{x:0,y:0},()=>NaN,0),null);
 });

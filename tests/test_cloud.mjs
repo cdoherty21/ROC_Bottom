@@ -53,6 +53,12 @@ assert(html.includes('roc-boot') && html.includes('game_theme.css?v='+release.ve
 assert(!/href="[^"]*(?:studio|sibley-square)/i.test(html+shell), 'no developer/preview links on title or pause menu');
 assert(!has('studio.html') && !has('studio_viewer.js') && !has('browser_panel.js'), 'no Studio in game bundle');
 assert(shell.includes('id="gs-play"') && shell.includes('Title screen') && shell.includes('gs-update'));
+const {parseStoryBible}=await import('../story_menu.mjs');
+const currentOutline=parseStoryBible(fs.readFileSync('docs/STORY_BIBLE.md','utf8'));
+const bakedMenu=fs.readFileSync(path.join(site,'story_menu.js'),'utf8').match(/\/\* CATALOG_START \*\/\s*(.*?)\s*\/\* CATALOG_END \*\//s);
+assert.deepEqual(JSON.parse(bakedMenu[1]),currentOutline,'built menu must use current Bible headings');
+assert(shell.includes('id="gs-story-title"')&&shell.includes('data-mission=')&&shell.includes('Not built'));
+
 assert(shell.includes('roc.save.v1'), 'Continue uses the real world save');
 assert(html.includes('ui_kit.css?v='+release.version) && has('ui_kit.css'));
 for (const f of ['LobsterTwo-BoldItalic.ttf','LobsterTwo-OFL.txt','BarlowCondensed-Bold.ttf','BarlowCondensed-OFL.txt']) assert(has('fonts/'+f), 'bundled font '+f);
@@ -92,6 +98,7 @@ assert.equal(apiWindow.ROC.url('/api/prop/street/props.glb'),base+'map/props/str
 // A click just outside the real area must never snap to an inside road.
 const guardWindow={fetch:async(u)=>new Response(String(u).includes('regions.json.gz')?fs.readFileSync('cloud/roc_region.json','utf8'):'{}')};
 const guardContext=vm.createContext({window:guardWindow,document:{currentScript:{src:base+'static_api.js?v='+release.version}},URL,Response,Blob,Uint8Array,DecompressionStream,addEventListener(){},localStorage:{setItem(){},getItem(){return null;}},matchMedia(){return {matches:false};}});
+vm.runInContext(fs.readFileSync('units.js','utf8'),guardContext);
 vm.runInContext(fs.readFileSync('region_map.js','utf8'),guardContext);
 vm.runInContext(fs.readFileSync('cloud/static_api.js','utf8'),guardContext);
 const invalid=await guardWindow.fetch('/api/gps/route?start='+encodeURIComponent('[0,0]')+'&end='+encodeURIComponent('[-15497,15734]'));
@@ -109,7 +116,7 @@ const chartWindow={fetch:async u=>{
  return new Response('{}');
 }};
 const chartContext=vm.createContext({window:chartWindow,document:{currentScript:{src:base+'static_api.js?v='+release.version}},URL,Response,Blob,Uint8Array,DecompressionStream,addEventListener(){},localStorage:{setItem(){},getItem(){return null;}},matchMedia(){return {matches:false};}});
-for(const f of ['region_map.js','cloud/gps_core.js','cloud/static_api.js'])vm.runInContext(fs.readFileSync(f,'utf8'),chartContext);
+for(const f of ['units.js','region_map.js','cloud/gps_core.js','cloud/static_api.js'])vm.runInContext(fs.readFileSync(f,'utf8'),chartContext);
 const chartQuery=async(level,bounds)=>await (await chartWindow.fetch('/api/gps/map?level='+level+'&bounds='+encodeURIComponent(JSON.stringify(bounds)))).json();
 const chartOverview=await chartQuery(0,[-20000,-20000,20000,20000]);
 assert(chartOverview.referenceRoads&&chartOverview.roads.length>200&&chartOverview.roads.every(r=>r.mapTier>=3));

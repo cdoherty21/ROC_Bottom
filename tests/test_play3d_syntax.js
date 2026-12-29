@@ -3,7 +3,7 @@
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{execFileSync}=require('node:child_process');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'roc3d-'));
 try{
-  for(const name of ['failure_state.mjs','failure_body.mjs','action_core.mjs','play3d.js','photoreal3d.js','shafts.js','surface.js','water3d.js','road_grade_core.mjs','facade_fx.js','open_world.js','story_campaign.mjs','story_core.mjs','story_sites.mjs','story3d.js','phone_ui.mjs','gameplay.js','street_detail.js','curb_layout.mjs','relief3d.js','pavement3d.js','defects3d.js','kit3d.js','connor.js','vehicles.js','game_shell.js','weather.js','radio.js','life.js','props3d.js','humanoid.js','tree3d.js','foliage3d.js','tree_inventory.mjs','vegetation_core.mjs','sidewalk.js','photoreal_decode.js','signs3d.js','landmarks3d.js','recon3d.js','houses3d.js','forms3d.js','city_forms.mjs','city_families.mjs','pistol3d.js','wet_reflect.js','car3d.js','car_core.mjs','locomotion.js','camera_rig.js','sfx.js','vehicle_physics.js','police.js','police_world.js','junctions3d.js','street_asset_core.mjs','county_signals.mjs','survey_objects3d.js','world_sim.js','shops.js','jobs.js','wardrobe.js','studio_update.js','vendor/three.module.min.js']){const out=path.join(dir,path.basename(name).replace(/\.js$/,'.mjs'));fs.copyFileSync(name,out);execFileSync(process.execPath,['--check',out]);}
+  for(const name of ['driving_core.mjs','drive_hud.mjs','failure_state.mjs','failure_body.mjs','action_core.mjs','play3d.js','photoreal3d.js','shafts.js','surface.js','water3d.js','road_grade_core.mjs','facade_fx.js','open_world.js','story_campaign.mjs','story_core.mjs','story_menu.mjs','story_sites.mjs','story3d.js','phone_ui.mjs','gameplay.js','street_detail.js','curb_layout.mjs','relief3d.js','pavement3d.js','defects3d.js','kit3d.js','connor.js','vehicles.js','game_shell.js','weather.js','radio.js','life.js','props3d.js','humanoid.js','tree3d.js','foliage3d.js','tree_inventory.mjs','vegetation_core.mjs','sidewalk.js','photoreal_decode.js','signs3d.js','landmarks3d.js','recon3d.js','houses3d.js','forms3d.js','city_forms.mjs','city_families.mjs','pistol3d.js','wet_reflect.js','car3d.js','car_core.mjs','locomotion.js','camera_rig.js','sfx.js','vehicle_physics.js','police.js','police_world.js','junctions3d.js','street_asset_core.mjs','county_signals.mjs','survey_objects3d.js','world_sim.js','shops.js','jobs.js','wardrobe.js','studio_update.js','vendor/three.module.min.js']){const out=path.join(dir,path.basename(name).replace(/\.js$/,'.mjs'));fs.copyFileSync(name,out);execFileSync(process.execPath,['--check',out]);}
   const src=fs.readFileSync('play3d.js','utf8');
   if(!src.includes("from '/vendor/three.module.min.js'"))throw Error('play3d.js must import the locally bundled three.js');
   if(/https?:\/\//.test(src.replace(/\/\/.*$/gm,'')))throw Error('play3d.js must not reference external URLs (offline play)');
@@ -62,4 +62,47 @@ try{
  assert.equal(vm.runInContext('gotoTarget({x:-1,y:10})',context),false);
  assert.match(messages[0],/Outside the ROC Bottom story region/);
  console.log('Story-region spawn and teleport boundaries passed');
+}
+
+// A fast-travel landing must be in a developed outdoor street and avoid water,
+ // highways, tunnels, bridges, building collisions and raw waypoint fallback.
+{
+ const context=vm.createContext({
+   me:{x:11,y:12,z:2,heading:0,ready:true},
+   stream:{id:()=> 'a',cache:new Map([['a',{features:[
+     {kind:'road',tags:{highway:'motorway'},points:[[-60,0],[60,0]]},
+     {kind:'road',tags:{highway:'residential',bridge:'yes'},points:[[-60,1],[60,1]]},
+     {kind:'road',tags:{highway:'residential'},points:[[-60,20],[60,20]]}
+   ]}]])},
+   world:{chunks:[{id:'a'}]},regionMap:{contains:(x,y)=>x>=-100&&x<=100&&y>=-100&&y<=100},
+   controlsLocked:()=>false,REVIEW:null,SHELL:null,loaded:()=>true,
+   Water:{waterAt:(x,y)=>y<17},groundSurfaceAt:(x,y)=>y===26?'sidewalk':'other',walkGroundAt:()=>2,
+   colliderHit:(x,y,z)=>y===24,respawnAt:(site,lines,done,options)=>options.strict&&site.x===0&&site.y===20
+ });
+ const select=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
+ vm.runInContext(select('function fastTravelWaypoint(', 'function respawnAt('),context);
+ assert.equal(vm.runInContext('fastTravelWaypoint([0,20],"Main")',context),true);
+ assert.equal(vm.runInContext('fastTravelWaypoint([101,20],"Outside")',context),false);
+ assert.equal(vm.runInContext('fastTravelWaypoint([NaN,20],"Invalid")',context),false);
+ assert.equal(vm.runInContext('safeWaypointSpawn(0,20).y',context),26);
+ vm.runInContext('colliderHit=()=>true',context);assert.equal(vm.runInContext('safeWaypointSpawn(0,20)',context),null);
+ console.log('Fast travel location eligibility and safe street landing tests passed');
+}
+
+// On a failed strict landing, re-stream original location; never use the raw target.
+{
+ const origin={x:4,y:5,z:3,heading:1},me={...origin,ready:false},fades=[],saved=[];
+ const context=vm.createContext({
+   TRAVEL:{strict:true,x:80,y:80,origin,t:25,serial:1,lines:[],done:()=>saved.push('write')},travelSerial:1,
+   me,stream:{id:(x,y)=>x===4?'origin':'target'},chunks:new Map([['origin',{group:true}],['target',{group:true}]]),
+   safeWaypointSpawn:()=>null,walkGroundAt:()=>99,window:{rocLoading:{stop(){}}},travelEl:{style:{},classList:{remove(){}}},failure:{active:false},
+   esc:String,setTimeout:fn=>fades.push(fn)
+ });
+ const select=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
+ vm.runInContext(select('function travelTick(', '// ---------------------------------------------------------------------------'),context);
+ vm.runInContext('travelTick(0.1)',context);
+ assert.equal(context.TRAVEL.returning,true);assert.equal(me.ready,false);assert.equal(me.x,4);
+ vm.runInContext('travelTick(2)',context);
+ assert.equal(context.TRAVEL,null);assert.equal(me.ready,true);assert.equal(me.x,4);assert.equal(me.y,5);assert.equal(me.z,3);assert.equal(saved.length,0);
+ console.log('Strict fast travel cancellation returned to original location');
 }

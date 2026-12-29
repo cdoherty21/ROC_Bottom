@@ -1,3 +1,4 @@
+import {parseStoryBible} from '../story_menu.mjs';
 import {packParking} from './parking_pack.mjs';
 import {packSurfaces} from './surface_pack.mjs';
 import {packRegion} from './region_pack.mjs';
@@ -39,6 +40,10 @@ export function build(out = path.join(WORK, 'site'), map = mapDir()) {
     if (/\.(js|mjs|css|json)$/.test(f)) { let s = read(f); if (!/three\.module/.test(f)) s = fix(s, u.startsWith('/vendor/')); if (f === 'game_shell.js') s = s.replace(' <b>Aerial reference</b> NYS ITS Geospatial Services (local copy).', ''); s = s.replace(/href="\/studio[^"]*"/g, 'href="./"'); if (f === 'play3d.js') s = s.replace(' · Aerial photos: ${detail.ortho.credit} (local reference copy) ', ''); fs.writeFileSync(to, s); }
     else fs.copyFileSync(path.join(ROOT, f), to);
   }
+  // Export only the latest authoritative headings, never narrative prose or personal data.
+  const storyFile=path.join(out,'story_menu.js');
+  const storyCatalog=parseStoryBible(read('docs/STORY_BIBLE.md'));
+  fs.writeFileSync(storyFile,fs.readFileSync(storyFile,'utf8').replace(/\/\* CATALOG_START \*\/.*?\/\* CATALOG_END \*\//s,()=> '/* CATALOG_START */ '+JSON.stringify(storyCatalog)+' /* CATALOG_END */'));
   // three.js, with every loader address passed through static_api.js
   fs.renameSync(path.join(out, 'vendor/three.module.min.js'), path.join(out, 'vendor/three.core.js'));
   fs.writeFileSync(path.join(out, 'vendor/three.module.min.js'), "import {DefaultLoadingManager} from './three.core.js';\nDefaultLoadingManager.setURLModifier(u => window.ROC ? window.ROC.url(u) : u);\nexport * from './three.core.js';\n");

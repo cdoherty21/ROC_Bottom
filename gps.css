@@ -50,3 +50,8 @@
   #gps-map .gps-actions{grid-column:1/-1}
   #gps-map .gps-actions button{flex:auto}
 }
+
+#gps-map #gps-travel{background:#bd9aff;color:#211934;border-color:#dbc3ff;font-weight:700;white-space:nowrap}
+#gps-map #gps-travel:hover{background:#d6bcff}
+#gps-map #gps-travel[hidden]{display:none!important}
+@media(max-width:820px){#gps-travel{grid-column:1/-1;justify-self:stretch}}

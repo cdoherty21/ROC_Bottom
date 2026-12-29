@@ -48,6 +48,8 @@ jobs:
       - run: node tests/test_play.js
       - run: node tests/test_panel.js
       - run: node tests/test_region_map.js
+      - run: node tests/test_units.js
+      - run: node tests/test_gps_waypoints.js
       - run: node tests/test_play3d_syntax.js
       - run: node tests/test_reference_looks.mjs
       - run: node tests/test_shared_search.mjs
@@ -59,6 +61,7 @@ jobs:
       - run: node tests/test_pistol.mjs
       - run: node tests/test_web.mjs
       - run: node tests/test_photoreal.mjs
+      - run: node tests/test_photoreal_stream.mjs
       - run: node tests/test_places.mjs
       - run: node tests/test_cloud.mjs
       - run: node tests/test_civic.mjs

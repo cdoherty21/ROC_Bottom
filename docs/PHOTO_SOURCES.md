@@ -93,4 +93,7 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `crimelab` | [www.taylorthebuilders.com](https://www.taylorthebuilders.com/wp-content/uploads/2022/10/Monroe-County-Crime-Lab-2.jpg) | Taylor, the Builders | Canopy, columns and lobby glass |
 | `crimelab` | [nydailyrecord.com](https://nydailyrecord.com/files/2011/02/MC-Crime-Lab-1vb.gif) | The Daily Record, 2011 | Entrance corner in winter |
 | `rsf` | [Yelp page of the shop at 707 North Street](https://m.yelp.com/biz/rochester-store-fixture-rochester) | See the page | North Street front and lot |
+| `liftbridge` | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Lift_Bridge_at_Fairport_on_the_Erie_Canal_(9279964518).jpg) | Adventure George, CC BY 2.0 | East side from the south bank, 2013 |
+| `liftbridge` | [HistoricBridges.org](https://historicbridges.org/bridges/browser/?bridgebrowser=newyork/fairportmain/) | Marc Scotti, all rights reserved (looked at only) | West walk, truss end, control tower |
+| `boxfactory` | [LoopNet listing](https://www.loopnet.com/Listing/6-N-Main-St-Fairport-NY/43209964/) | See the page (looked at only) | Canal side from the south bank |
 | `crescent` | Not linked: listing photographs of a private home | | street front, front door |

@@ -172,7 +172,7 @@ function showPane(name){for(const tab of tabs){const active=tab.dataset.pane===n
 for(const tab of tabs){tab.onclick=()=>showPane(tab.dataset.pane);tab.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const i=tabs.indexOf(tab),next=tabs[e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length];showPane(next.dataset.pane);next.focus()})}
 $('job-indicator').onclick=()=>showPane('jobs');$('focus-assets').onclick=()=>showPane('assets');$('focus-play').onclick=()=>showPane('play');$('focus-jobs').onclick=()=>showPane('jobs');showPane(new URLSearchParams(location.search).has('asset_settings')?'assets':'world');new ResizeObserver(resize).observe(canvas);resize();
 </script>
-<script src="/region_map.js"></script>
+<script src="/units.js"></script><script src="/region_map.js"></script>
 <script src="/studio_activity.js"></script>
 <script src="/world_panel.js"></script>
 <script src="/unreal_panel.js"></script>

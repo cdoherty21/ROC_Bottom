@@ -1,3 +1,5 @@
+import {STORY_CATALOG,missionMenu,previewURL,previewMissionFromQuery} from './story_menu.mjs';
+import {readStory,STORY_KEY} from './story_core.mjs';
 // Game front end for ROC Bottom: start menu, themed loading screen, pause menu with settings
 // (season, weather, time of day, radio, quality, hints), controls and credits, and a clean HUD that keeps
 // only the minimap with your location under it. Everything else lives in the pause menu (Esc / P / Start).
@@ -61,6 +63,13 @@ export function worldFrameMode({opaque=false, paused=false, ready=true, warmed=f
   return dirty || previous !== 'paused' || elapsed >= 1000 ? 'paused' : 'held';
 }
 
+// Accessible list of the Bible outline. Unknown/unmatched missions are disabled;
+ // matching runtime missions are explicitly staging prototypes, not final sets.
+export function storyMenuMarkup(progress={}) {
+  const acts=missionMenu(STORY_CATALOG,progress),all=acts.flatMap(a=>a.missions),count=all.filter(m=>m.available).length;
+  const status={unavailable:'Not built',complete:'Completed · replay',current:progress.active?'Resume checkpoint':'Start next prototype',prototype:'Playable prototype'};
+  return '<header class="roc-campaign-header"><div><span class="roc-ui-kicker">ROC BOTTOM / STORY MODE</span><h2 id="gs-story-title">The Campaign</h2><p>'+count+' playable staging missions · '+all.length+' Story Bible missions</p></div><button type="button" data-campaign="back" class="roc-campaign-back">'+icon('back')+' Back</button></header><div class="roc-campaign-intro"><p>The mission list follows the Story Bible. Playable prototypes use existing gameplay and mapped city staging; final regional scenes and interiors are still in development. Playtests outside your current checkpoint do not change your saves.</p><button type="button" data-campaign="continue" class="roc-campaign-continue">'+icon('play')+' '+(progress.active||progress.index>0?'Continue saved prototype campaign':'Start existing prototype campaign')+'</button><small>The existing campaign is a separate earlier prototype. '+(all.length-count?String(all.length-count)+' current Bible titles are not yet implemented.':'All current Bible titles have corresponding prototypes.')+'</small></div><div class="roc-campaign-acts">'+acts.map(a=>'<section class="roc-campaign-act"><header><span>'+esc(a.label)+'</span><h3>'+esc(a.title)+'</h3></header><div class="roc-campaign-missions">'+a.missions.map(m=>'<button type="button" data-mission="'+m.id+'" data-state="'+m.status+'" '+(m.available?'':'disabled aria-disabled="true"')+'><span class="roc-mission-number">'+String(m.id).padStart(2,'0')+'</span><span class="roc-mission-info"><strong>'+esc(m.title)+'</strong><small>'+status[m.status]+'</small></span><span class="roc-mission-glyph" aria-hidden="true">'+(m.available?'›':'—')+'</span></button>').join('')+'</div></section>').join('')+'</div>';
+}
 export function createShell(api) {
   const s = loadSettings();
   const style = document.createElement('style'); style.textContent = CSS; document.head.append(style);
@@ -69,8 +78,8 @@ export function createShell(api) {
   const mk = (id, html) => { const d = document.createElement('div'); d.id = id; d.className = 'gs-screen'; d.innerHTML = html; document.body.append(d); return d; };
   const title = '<h1>ROC <span>BOTTOM</span></h1><div class="gs-tag">It\'s all downhill from here.</div>';
   const saved = () => { try { return !!localStorage.getItem('roc.save.v1') || !!localStorage.getItem('roc.missions.v1'); } catch { return false; } };
-  const storySaved=()=>{try{const p=JSON.parse(localStorage.getItem('roc.story.v1')||'null');return !!p&&(p.active||p.index>0);}catch{return false;}};
-  const start = mk('gs-start', title + `<div class="gs-menu"><button id="gs-play">${icon('play')}<span id="gs-play-label">${storySaved() ? 'Continue Story' : 'Story Mode'}</span></button><button id="gs-free-roam">${icon('map')}<span id="gs-roam-label">${saved() ? 'Continue Free Roam' : 'Free Roam'}</span></button><button id="gs-settings-btn">${icon('settings')}<span>Settings</span></button><button id="gs-controls-btn">${icon('controller')}<span>Controls</span></button><button id="gs-credits-btn">${icon('info')}<span>Credits</span></button></div>` + SKYLINE +
+  const storyState=()=>{try{return readStory(localStorage.getItem(STORY_KEY));}catch{return readStory(null);}};
+  const start = mk('gs-start', title + `<div class="gs-menu"><button id="gs-play">${icon('play')}<span id="gs-play-label">Story Mode</span></button><button id="gs-free-roam">${icon('map')}<span id="gs-roam-label">${saved() ? 'Continue Free Roam' : 'Free Roam'}</span></button><button id="gs-settings-btn">${icon('settings')}<span>Settings</span></button><button id="gs-controls-btn">${icon('controller')}<span>Controls</span></button><button id="gs-credits-btn">${icon('info')}<span>Credits</span></button></div>` + SKYLINE +
     '<div class="gs-small">An original parody of Rochester, NY. All characters, businesses and broadcasts are fictional.</div>');
   if (document.querySelector('meta[name="roc-menu-art"]')) start.classList.add('gs-has-menu-art');
   const release = document.querySelector('meta[name="roc-release"]')?.content;
@@ -92,13 +101,17 @@ export function createShell(api) {
   update.onclick = () => { if (!latest || playing) return; const u = new URL(location.href); u.searchParams.set('release', latest); location.replace(u); };
   const loading = mk('gs-loading', title + '<div class="gs-bar"><i id="gs-bar"></i></div><p id="gs-tip" data-roc-tip>Press M to open the world map and plan a route.</p><div id="gs-load-note" class="gs-small" hidden></div>' + SKYLINE);
   loading.classList.add('gs-hide');
+  const storyMenu=mk('gs-story','<section class="roc-campaign-panel" role="dialog" aria-modal="true" aria-labelledby="gs-story-title"></section>'); storyMenu.classList.add('gs-hide');
+  const storyPanel=storyMenu.querySelector('.roc-campaign-panel');
+  function openStoryMenu(){storyPanel.innerHTML=storyMenuMarkup(storyState());start.classList.add('gs-hide');storyMenu.classList.remove('gs-hide');storyPanel.querySelector('[data-campaign=back]')?.focus({preventScroll:true});}
+  function closeStoryMenu(){storyMenu.classList.add('gs-hide');start.classList.remove('gs-hide');$('gs-play').focus({preventScroll:true});}
   const pause = mk('gs-pause', '<div class="gs-panel" id="gs-panel" role="dialog" aria-modal="true" aria-labelledby="gs-page-title"></div>'); pause.classList.add('gs-hide');
   let playing = false, paused = false;
 
   const readQuality = () => { try { return new URLSearchParams(location.search).get('quality') || localStorage.getItem('roc.quality.v1') || window.roc3d?.quality || 'auto'; } catch { return 'auto'; } };
   const field = (k, label, control) => `<div class="gs-row"><label for="gs-field-${k}">${esc(label)}</label>${control}</div>`;
   const opt = (k, label, list) => field(k, label, `<select id="gs-field-${k}" data-k="${k}">${list.map(([v, l]) => `<option value="${v}"${String(k === 'quality' ? readQuality() : s[k]) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`);
-  const formatRange = (k,v,unit='') => k==='volume' ? Math.round(Number(v)*100)+'%' : Number(v)+unit;
+  const formatRange = (k,v,unit='') => k==='volume' ? Math.round(Number(v)*100)+'%' : k==='lensMM' ? window.ROCUnits.inches(Number(v)/1000) : Number(v)+unit;
   const range = (k, label, min, max, step, unit = '') => field(k, label, `<div class="roc-range"><input id="gs-field-${k}" type="range" min="${min}" max="${max}" step="${step}" value="${esc(s[k])}" data-k="${k}"><output for="gs-field-${k}" data-value="${k}" data-unit="${unit}">${esc(formatRange(k,s[k],unit))}</output></div>`);
   const group = (glyph, title, subtitle, fields) => `<section class="roc-ui-group"><div class="roc-ui-group-head">${icon(glyph)}<div><h3>${title}</h3><p>${subtitle}</p></div></div>${fields.join('')}</section>`;
   function settingsHtml() {
@@ -112,7 +125,7 @@ export function createShell(api) {
       group('display','Graphics','Auto adapts; Low is for older laptops.',[
         opt('quality','Quality',[['auto','Auto'],['low','Low']]),
         opt('estimatedWear','Estimated street wear',[['true','On'],['false','Off']]),
-        range('lensMM','Street lens',35,50,1,' mm')
+        range('lensMM','Street lens',35,50,1)
       ]),
       group('audio','Audio','Tune the radio and volume.',[
         opt('radio','Radio',[['true','On (N toggles)'],['false','Off']]),
@@ -138,7 +151,7 @@ export function createShell(api) {
     group('controller','Gamepad · Classic','',[`<p class="roc-credit-copy">Left stick move / steer · ✕ sprint · □ jump · L3 crouch · ○ reload · L2 aim · R2 action · △ enter car. Driving: R2/L2 throttle/brake, R1 handbrake, L3 horn, ○ cinematic. LB hold wheel / tap map.</p>`])
   ].join('')+'</div>';
   const creditsHtml = () => `<div class="roc-credits-brand"><span class="roc-ui-kicker">AN ORIGINAL ROCHESTER GAME</span><strong>ROC BOTTOM</strong><em>It's all downhill from here.</em><p>Set in Rochester, New York. All campaign characters, businesses and events are fictional; no allegations about real people or businesses. Story mode currently uses city staging locations while regional scenes and interiors are built. Buildings and streets are geographic reconstructions, not surveys.</p></div><div class="roc-settings-grid">${[
-    group('map','World sources','',[`<p class="roc-credit-copy"><b>Map data</b> (extra building outlines: Microsoft, ODbL) © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL).<br><b>Heights &amp; terrain</b> USGS 3DEP LiDAR 2018 (public domain).<br><b>Boundaries</b> U.S. Census (public domain).<br><b>Regional road cartography (when present)</b> <a href="https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html" target="_blank" rel="noopener">U.S. Census TIGER/Line roads</a> (public domain; overview only, not playable-road geometry).<br><b>Road tone</b> USGS NAIP aerial imagery (public domain; historical color estimates).<br><b>Signal supports</b> Monroe County DOT public inventory; models are original, visual dimensions estimated.<br><b>Mapped street features</b> <a href="https://www.mapillary.com/" target="_blank" rel="noopener">Mapillary contributors</a> (derived data, ODbL 1.0; triangulated positions, not a survey).<br><b>Municipal streetscape</b> City of Rochester Forestry Division, Department of Environmental Services; public DataROC tree inventory via Arborary (reported tree positions, LiDAR sizes where matched; diameter-based estimated sizes otherwise). NYS ITS Geospatial Services street names via DataROC; only verified geometric matches. The data made available here has been modified for use from its original source, which is the official website of the City of Rochester, NY. The City of Rochester makes no claims as to the accuracy, timeliness, content, or completeness of any of the data provided in this application. The City of Rochester makes no warranty of the accuracy or fitness for any particular use; nor are any such warranties to be implied or inferred with respect to the information or data furnished herein. The data is subject to change as modifications and updates are complete. <a href="https://data.cityofrochester.gov/pages/terms-of-use" target="_blank" rel="noopener">DataROC terms</a>.<br><b>Surface detail</b> County 2017 LiDAR-derived relief and modeled pooling; historical <a href="https://www.mapillary.com/" target="_blank" rel="noopener">Mapillary</a> photo-derived lines (CC BY-SA 4.0/ODbL; estimated positions, not a pavement survey).${window.ROC?.web ? '' : '<br><b>Aerial reference</b> NYS ITS Geospatial Services (local copy).'}</p>`, `<p class="roc-credit-copy"><b>Current build sources and estimates</b><br>${esc($('sources')?.textContent || 'Source information is available after the game world loads.')}</p>`]),
+    group('map','World sources','',[`<p class="roc-credit-copy"><b>Map data</b> (extra building outlines: Microsoft, ODbL) © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL).<br><b>Heights &amp; terrain</b> USGS 3DEP LiDAR 2018 (public domain).<br><b>Boundaries</b> U.S. Census (public domain).<br><b>Regional road cartography (when present)</b> <a href="https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html" target="_blank" rel="noopener">U.S. Census TIGER/Line roads</a> (public domain; overview only, not playable-road geometry).<br><b>Road tone</b> USGS NAIP aerial imagery (public domain; historical color estimates).<br><b>Signal supports</b> Monroe County DOT public inventory; models are original, visual dimensions estimated.<br><b>Mapped street features</b> <a href="https://www.mapillary.com/" target="_blank" rel="noopener">Mapillary contributors</a> (derived data, ODbL 1.0; triangulated positions, not a survey).<br><b>Municipal streetscape</b> City of Rochester Forestry Division, Department of Environmental Services; public DataROC tree inventory via Arborary (reported tree positions, LiDAR sizes where matched; diameter-based estimated sizes otherwise). NYS ITS Geospatial Services street names via DataROC; only verified geometric matches. The data made available here has been modified for use from its original source, which is the official website of the City of Rochester, NY. The City of Rochester makes no claims as to the accuracy, timeliness, content, or completeness of any of the data provided in this application. The City of Rochester makes no warranty of the accuracy or fitness for any particular use; nor are any such warranties to be implied or inferred with respect to the information or data furnished herein. The data is subject to change as modifications and updates are complete. <a href="https://data.cityofrochester.gov/pages/terms-of-use" target="_blank" rel="noopener">DataROC terms</a>.<br><b>Dated zoning evidence</b> Monroe County Department of Planning and Development, Planning Division (November 11, 2020), hosted by the <a href="https://www.arcgis.com/home/item.html?id=6d47036b9b0549f6ad1b5d290fc865f1" target="_blank" rel="noopener">University of Rochester</a>; historical boundaries are a weak visual hint, not current legal use.<br><b>Surface detail</b> County 2017 LiDAR-derived relief and modeled pooling; historical <a href="https://www.mapillary.com/" target="_blank" rel="noopener">Mapillary</a> photo-derived lines (CC BY-SA 4.0/ODbL; estimated positions, not a pavement survey).${window.ROC?.web ? '' : '<br><b>Aerial reference</b> NYS ITS Geospatial Services (local copy).'}</p>`, `<p class="roc-credit-copy"><b>Current build sources and estimates</b><br>${esc($('sources')?.textContent || 'Source information is available after the game world loads.')}</p>`]),
     group('info','Technology & art','',[`<p class="roc-credit-copy"><b>Engine</b> three.js (MIT).<br><b>Materials</b> Poly Haven (CC0).<br><b>Type</b> Lobster Two and Barlow Condensed (SIL OFL 1.1).<br><b>Illustrations and art direction</b> Owner-approved ROC Bottom artwork.<br><b>Development</b> ROC Bottom project and its contributors.</p>`])
   ].join('')}</div>`;
   const menuButton = (go,label,glyph,primary=false) => `<button type="button" data-go="${go}" class="${primary?'roc-primary':''}">${icon(glyph)}<span>${label}</span></button>`;
@@ -163,7 +176,7 @@ export function createShell(api) {
     if (go === 'resume') closePause();
     else if (go === 'back') returnFromPage();
     else if (go === 'respawn') { closePause(); api.respawn?.(); }
-    else if (go === 'title') { api.onTitle?.(); playing = false; paused = false; pause.classList.add('gs-hide'); start.classList.remove('gs-hide'); $('gs-play-label').textContent=storySaved()?'Continue Story':'Story Mode'; $('gs-roam-label').textContent=saved()?'Continue Free Roam':'Free Roam';checkRelease(); }
+    else if (go === 'title') { api.onTitle?.(); playing = false; paused = false; pause.classList.add('gs-hide'); start.classList.remove('gs-hide'); $('gs-play-label').textContent='Story Mode'; $('gs-roam-label').textContent=saved()?'Continue Free Roam':'Free Roam';checkRelease(); }
     else page(go);
   });
   function returnFromPage() {
@@ -185,20 +198,28 @@ export function createShell(api) {
   });
   pause.addEventListener('input', e => { const k = e.target.dataset.k; if (k && e.target.type === 'range') { s[k] = Number(e.target.value); const out=pause.querySelector('[data-value="'+k+'"]'); if(out)out.textContent=formatRange(k,s[k],out.dataset.unit||''); saveSettings(s); api.apply?.(s, k); } });
   const begin=mode=>{
-    start.classList.add('gs-hide'); playing=true; api.onPause?.(false); api.onStart?.(mode);
+    start.classList.add('gs-hide'); storyMenu.classList.add('gs-hide'); playing=true; api.onPause?.(false); api.onStart?.(mode);
     if (!api.ready()) { loading.classList.remove('gs-hide'); window.rocLoading?.start(loading); }
   };
-  $('gs-play').onclick=()=>begin('story'); $('gs-free-roam').onclick=()=>begin('free');
+  $('gs-play').onclick=openStoryMenu; $('gs-free-roam').onclick=()=>begin('free');
+  storyMenu.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
+    if(b.dataset.campaign==='back')return closeStoryMenu();
+    if(b.dataset.campaign==='continue')return begin('story');
+    if(b.dataset.mission){const id=Number(b.dataset.mission),row=missionMenu(STORY_CATALOG,storyState()).flatMap(a=>a.missions).find(m=>m.id===id);if(!row?.available)return;if(row.current)return begin('story');const url=previewURL(location.href,id);if(url)location.assign(url.href);}
+  });
+  storyMenu.addEventListener('keydown',e=>{if(e.key!=='Tab')return;const items=[...storyPanel.querySelectorAll('button:not(:disabled)')];if(!items.length)return;if((e.shiftKey&&document.activeElement===items[0])||(!e.shiftKey&&document.activeElement===items.at(-1))){e.preventDefault();(e.shiftKey?items.at(-1):items[0]).focus();}});
   for (const [b, p] of [['gs-settings-btn', 'settings'], ['gs-controls-btn', 'controls'], ['gs-credits-btn', 'credits']]) $(b).onclick = () => { start.classList.add('gs-hide'); openPause(p, 'start'); };
   addEventListener('keydown', e => {
     const k = e.key.toLowerCase();
+    if(!playing&&!storyMenu.classList.contains('gs-hide')){if(k==='escape'){e.preventDefault();closeStoryMenu();}return;}
     if (!playing) { if(k==='escape' && paused){e.preventDefault();returnFromPage();} else if (k === 'enter' && !start.classList.contains('gs-hide') && !['BUTTON','INPUT','SELECT'].includes(e.target?.tagName)) $('gs-play').click(); return; }
     if ((k === 'escape' || k === 'p') && !e.repeat && api.canPause?.() !== false) {
       if (paused) { if(k==='escape' && currentPage!=='pause')returnFromPage();else closePause(); } else if (k === 'p' || !document.pointerLockElement) openPause();
     }
   });
   // Skip the start menu for automated tests and direct links (?start=0).
-  if (new URLSearchParams(location.search).get('start') === '0') { start.classList.add('gs-hide'); playing=true; if(new URLSearchParams(location.search).get('story')==='1')api.onStart?.('story'); } else { checkRelease(); setInterval(checkRelease, 60000); }
+  const launch=new URLSearchParams(location.search);
+  if (launch.get('start') === '0' && (!launch.has('mission')||previewMissionFromQuery(launch))) { start.classList.add('gs-hide'); playing=true; if(new URLSearchParams(location.search).get('story')==='1')api.onStart?.('story'); } else { checkRelease(); setInterval(checkRelease, 60000); }
 
   let t = 0;
   const shell = {
