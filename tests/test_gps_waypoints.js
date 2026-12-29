@@ -42,3 +42,15 @@ test('zoom keeps the selected street, dragging pans, clearing cancels pending gu
   assert.ok(gps.center[0]<before);
   assert.equal(gps.pin,null);
 });
+
+test('fast travel is offered only for routed waypoints and clears route only after accepted',()=>{
+  const accepted=[];
+  const gps=Object.create(window.GPS.prototype);
+  Object.assign(gps,{onFastTravel:(target,name)=>{accepted.push([target,name]);return true;},pin:[2,3],target:null,route:null,map:{contains:(x,y)=>x>=0&&y>=0},status:{},clear(){this.pin=this.route=this.target=null;},close(){this.closed=true;}});
+  assert.equal(gps.canFastTravel(),false);assert.equal(gps.fastTravel(),false);
+  gps.route={points:[[0,0],[2,3]]};gps.target=[-1,3];assert.equal(gps.fastTravel(),false);
+  gps.target=[4,5];gps.name='Main St';assert.equal(gps.canFastTravel(),true);
+  gps.onFastTravel=()=>false;assert.equal(gps.fastTravel(),false);assert.deepEqual(gps.pin,[2,3]);assert.match(gps.status.textContent,/unavailable/);
+  gps.onFastTravel=(target,name)=>{accepted.push([target,name]);return true;};
+  assert.equal(gps.fastTravel(),true);assert.deepEqual(accepted,[[[4,5],'Main St']]);assert.equal(gps.pin,null);assert.equal(gps.closed,true);
+});
