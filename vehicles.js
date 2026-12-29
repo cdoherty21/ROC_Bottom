@@ -21,7 +21,7 @@ export const KINDS = {
 };
 export {TRAFFIC_MIX};
 const NAMES = {crossoverB: 'Seabreeze Trail', crossCoupe: 'East Ave Coupe SUV', suvXL: 'Lake Avenue Land Yacht', offroad: 'Bristol Hills 4x4', pickupB: 'Plowmaster Midnight', suv3: 'Irondequoit Three-Row', wagon: 'Finger Lakes Wagon', minivan: 'Carpool Lane Minivan', sedanC: 'Park Ave Compact', midpickup: 'Charlotte Pickup'};
-export function bodyDims(kind, variant = 0) { const b = BODIES[bodyFor(kind, variant)]; return b ? {len: b.len, width: b.width, wheelR: b.wheelR} : KINDS[kind] || KINDS.sedan; }
+export function bodyDims(kind, variant = 0) { const b = BODIES[bodyFor(kind, variant)]; return b ? {len: b.len, width: b.width, height:b.height, wheelR: b.wheelR} : KINDS[kind] || KINDS.sedan; }
 
 // One soft contact mesh per vehicle, independent of wheel rotation.
 const contactShapes=new Map();

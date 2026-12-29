@@ -422,5 +422,5 @@ export function parkedCars(roads, [x0, y0, x1, y1], groundAt, seed = 1, clear = 
     sets.push({list, near: build(false), far: build(true), state: ''});
   }
   group.userData.sets = sets; if (items.length) PARKED.add(group); sortParked(group, null);
-  return {group, colliders: items.map(({x, y, heading, kind, variant}) => { const d = bodyDims(kind, variant); return {x, y, heading, len: d.len, width: d.width}; })};
+  return {group, colliders: items.map(({x, y, heading, kind, variant}) => { const d = bodyDims(kind, variant); return {x, y, heading, len: d.len, width: d.width, height:d.height}; })};
 }

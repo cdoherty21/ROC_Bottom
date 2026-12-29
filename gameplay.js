@@ -843,10 +843,12 @@ export class Traffic {
       if (!c.held && block < 8 && c.speed < .5) { c.honkT = (c.honkT || 0) + dt; if (c.honkT > 2.5) { c.honkT = -4; this.events.push({type: 'honk', id: c.id, x: c.x, y: c.y}); } } else if (c.honkT > 0) c.honkT = 0;
       c.speed += Math.max(-9 * dt, Math.min(3 * dt, Math.min(want, c.e.speed) - c.speed));
       c.wait = c.speed < .2 && !c.held ? c.wait + dt : 0;
+      const beforeMotion=ctx.carMotionAllowed?{x:c.x,y:c.y,heading:c.heading,s:c.s,e:c.e,stopDone:c.stopDone,stopWait:c.stopWait}:null;
       c.s += c.speed * dt;
       if (c.s >= c.e.len) { const n = c.bus ? this.busEdge(c.e) : this.nextCarEdge(c.e); if (!n) { c.gone = true; continue; } c.s -= c.e.len; c.e = n; c.stopDone = false; c.stopWait = 0; }
       const lane = laneFor(c.e);
       Object.assign(c, along(c.e, c.s, lane + (c.pull || 0) * Math.max(0, c.e.half - 1.1 - lane)));
+      if(beforeMotion&&!ctx.carMotionAllowed(c,beforeMotion)){Object.assign(c,beforeMotion);c.speed=0;c.held=true;}
       // No pile-ups: a car stuck for a long time quietly leaves when nobody is looking.
       if (c.wait > (c.bus ? 30 : 9) && ctx.hidden(c.x, c.y)) c.gone = true;
     }
