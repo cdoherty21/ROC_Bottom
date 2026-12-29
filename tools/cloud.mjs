@@ -15,7 +15,10 @@ import {createHash} from 'node:crypto';
 import fs from 'node:fs'; import path from 'node:path'; import http from 'node:http'; import zlib from 'node:zlib'; import {execFileSync, execSync} from 'node:child_process'; import {createRequire} from 'node:module'; import {fileURLToPath} from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), WORK = path.join(ROOT, '.cloud'), read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 export const mapDir = () => process.env.ROC_MAP || path.join(WORK, 'map');
-// An explicit local/test map is its own input. Only the default production map\n// implicitly consumes the compatible release pair; explicit extensions still\n// require their own verified base SHA.\nfunction regionPin(map=mapDir()){if(path.resolve(map)!==path.resolve(WORK,'map'))return null;const f=path.join(ROOT,'cloud/regional-release.json');if(!fs.existsSync(f))return null;const p=JSON.parse(fs.readFileSync(f));if(!['map_data_sha','extension_sha'].every(k=>/^[a-f0-9]{40}$/.test(p[k]||'')))throw Error('Invalid regional release pin');return p;}
+// An explicit local/test map is its own input. Only the default production map
+// implicitly consumes the compatible release pair; explicit extensions still
+// require their own verified base SHA.
+function regionPin(map=mapDir()){if(path.resolve(map)!==path.resolve(WORK,'map'))return null;const f=path.join(ROOT,'cloud/regional-release.json');if(!fs.existsSync(f))return null;const p=JSON.parse(fs.readFileSync(f));if(!['map_data_sha','extension_sha'].every(k=>/^[a-f0-9]{40}$/.test(p[k]||'')))throw Error('Invalid regional release pin');return p;}
 // The game owns its deployment manifest. Desktop tooling is not part of the public build.
 export function routes() { return new Map(Object.entries(JSON.parse(read('cloud/game_files.json')))); }
 
