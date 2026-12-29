@@ -46,7 +46,9 @@ import {mainCurbPlan, curbPanels, roadJunctions} from '/curb_layout.mjs';
 import {facesNorth, streetEdges, ccw as curbRing} from '/kit_core.mjs';
 import {Dressing, lampGlow, tickStreet, parkedCars, tickParked} from '/street_detail.js';
 import {tickProps, loadProps, hasProp, placeProps as placeScanned} from '/props3d.js';
-import {addSurveyObjects} from '/survey_objects3d.js';
+import {addSurveyObjects,tickSurveyObjects,surveyDetailStats} from '/survey_objects3d.js';
+import {streetFixtureStyle,fixtureLampHeads} from '/street_fixture_style.mjs';
+import {treeTrunkRadius} from '/vegetation_core.mjs';
 import {mergedPoints} from '/street_asset_core.mjs';
 import {registerTurf,tickGrass,setGrassScan,groundGrass} from '/foliage3d.js';
 import {turfNeedsConform} from '/vegetation_core.mjs';
@@ -323,7 +325,7 @@ function prepareStreaming() {
   if (QUALITY.trees) tickTrees(scene, camera, {woodMat: TRUNK, leafMat: CROWN, low: LOW, shadows: !LOW,winter:WEATHER?.season==='winter'});
   tickGrass(scene,camera,{low:LOW,dt:camDt,season:WEATHER?.season,enabled:QUALITY.trees});
   sibleyHall.tick(camera,me);
-  tickPhotoreal(camera); tickProps(camera); tickPlace(performance.now());
+  tickPhotoreal(camera); tickProps(camera); tickSurveyObjects(camera,{low:LOW}); tickPlace(performance.now());
 }
 function present() {
   prepareStreaming();
@@ -1368,16 +1370,18 @@ function buildChunk(id, features, d, streets) {
   // traffic with their +Z (Blender -Y); benches, bins and racks turn to face the walk, as in tools/roc_street.
   const carriageways = features.filter(f => f.kind === 'road' && !['footway', 'path', 'cycleway', 'pedestrian', 'steps', 'service'].includes(f.tags?.highway) && !(f.tags?.bridge&&f.tags.bridge!=='no')&&!(f.tags?.tunnel&&f.tags.tunnel!=='no')&&!(Number(f.tags?.layer)<0));
   const faceStreet = (x, y) => {
-    let best = 625, nx = 0, ny = 0;
+    let best = 625, nx = 0, ny = 0, nearest = null;
     for (const f of carriageways) for (let i = 1; i < f.points.length; i++) {
       const [ax, ay] = f.points[i - 1], [bx, by] = f.points[i], dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1;
       const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2)), px = ax + dx * t - x, py = ay + dy * t - y, d2 = px * px + py * py;
-      if (d2 < best && d2 > 1e-6) { best = d2; nx = px; ny = py; }
+      if (d2 < best && d2 > 1e-6) { best = d2; nx = px; ny = py; nearest=f; }
     }
-    return nx || ny ? Math.atan2(nx, -ny) : null;
+    return nx || ny ? {angle:Math.atan2(nx,-ny),distance:Math.sqrt(best),name:nearest?.tags?.name||nearest?.name,highway:nearest?.tags?.highway} : null;
   };
+  const streetInfo = faceStreet;
+  const streetAngle=(x,y)=>streetInfo(x,y)?.angle??null;
   const FACE_WALK = new Set(['bench', 'bin', 'bike_rack']);
-  const turn = (role, f) => f.dir != null ? -f.dir * Math.PI / 180 : (() => { const a = faceStreet(f.x, f.y); return a == null ? hash2(f.x, f.y) * 6.283 : a + (FACE_WALK.has(role) ? Math.PI : 0); })();
+  const turn = (role, f) => f.dir != null ? -f.dir * Math.PI / 180 : (() => { const a = streetAngle(f.x, f.y); return a == null ? hash2(f.x, f.y) * 6.283 : a + (FACE_WALK.has(role) ? Math.PI : 0); })();
   // Estimates are subordinate to observed props, lamp locations and tree crowns.
   if (curbEdges.length) {
     const approaches=roadJunctions(carriageways).map(([x,y])=>[x,y,12]);
@@ -1410,12 +1414,13 @@ function buildChunk(id, features, d, streets) {
   }
   if (furniture.length) {
     const built=new Set(['bench','bin','hydrant','manhole','power_pole','bike_rack','drain','utility_box','post_box','stop_sign','meter']);
-    const mapped=furniture.filter(f=>built.has(f.k)).map(f=>({...f,rot:(f.k==='power_pole'?(faceStreet(f.x,f.y)??turn(f.k,f)):turn(f.k,f))+(f.k==='stop_sign'?Math.PI/2:0),...(f.k==='power_pole'?{streetNormal:faceStreet(f.x,f.y)}:{})}));
+    const mapped=furniture.filter(f=>built.has(f.k)).map(f=>({...f,style:streetFixtureStyle(f,streetInfo(f.x,f.y)),rot:(f.k==='power_pole'?(streetAngle(f.x,f.y)??turn(f.k,f)):turn(f.k,f))+(f.k==='stop_sign'?Math.PI/2:0),...(f.k==='power_pole'?{streetNormal:streetAngle(f.x,f.y)}:{})}));
     addSurveyObjects(group,mapped,(x,y,k)=>k==='power_pole'||k==='manhole'||k==='drain'?groundSurfaceAt(x,y)+(['manhole','drain'].includes(k)?.006:0):meshHeight(x,y)+.28);
   }
   if(seenLamps.length){
-    addSurveyObjects(group,seenLamps.map(f=>({...f,rot:turn('lamp',f)})),(x,y)=>meshHeight(x,y)+.28);
-    const glow=lampGlow(seenLamps.map(f=>({x:f.x,y:f.y,ground:meshHeight(f.x,f.y)+.28,head:4.45})),{low:LOW});group.add(glow.group);disposables.push(...glow.disposables);
+    const placed=seenLamps.map(f=>({...f,rot:turn('lamp',f),style:streetFixtureStyle(f,streetInfo(f.x,f.y))}));
+    addSurveyObjects(group,placed,(x,y)=>meshHeight(x,y)+.28);
+    const glow=lampGlow(placed.flatMap(f=>fixtureLampHeads(f.style,f.rot).map(q=>({x:f.x+q.dx,y:f.y+q.dy,ground:meshHeight(f.x,f.y)+.28,head:q.head}))),{low:LOW});group.add(glow.group);disposables.push(...glow.disposables);
   } else if (lamps.length && hasProp('lamp')) {
     const lampItems=lamps.map(([x,y])=>({x,y,z:meshHeight(x,y)+.28,rot:turn('lamp',{x,y}),k:'lamp'}));
     placeScanned('lamp',lampItems,group,{onPlaced:()=>{(group.userData.runtimeColliders??=[]).push(...lampItems.map(fixturePrism).filter(Boolean));physicsSceneRevision++;}});
@@ -2071,7 +2076,7 @@ function buildChunk(id, features, d, streets) {
   if (trees.length) {
     plantTrees(trees, group, {groundAt, woodMat: TRUNK, leafMat: CROWN, seed: hash(id) % 4, shadows: !LOW}); // 3D trees (tree3d.js)
     // Conservative trunk only, never the canopy radius. Include only trees actually rendered.
-    for(const [x,y,h] of trees){const r=Math.max(.08,Math.min(.40,h*.018)),z=groundAt(x,y)-.02;colliders.push({group:COLLISION_GROUPS.WORLD,x,y,r,box:[x-r,y-r,x+r,y+r],base:z,top:z+Math.max(1.8,h*.22)});}
+    for(const [x,y,h,,,record] of trees){const r=treeTrunkRadius(h,record),z=groundAt(x,y)-.02;colliders.push({group:COLLISION_GROUPS.WORLD,x,y,r,box:[x-r,y-r,x+r,y+r],base:z,top:z+Math.max(1.8,h*.22)});}
     treePits(trees.filter(([x, y]) => walkGroundAt(x, y, groundAt(x, y) + 1) - groundAt(x, y) > .15), group, {groundAt: (x, y) => walkGroundAt(x, y, groundAt(x, y) + 1)});
     if (!LOW) leafLitter(trees, group, {groundAt: (x, y) => walkGroundAt(x, y, groundAt(x, y) + 1) + .015, material: LITTER, seed: hash(id)});
   }
@@ -3577,6 +3582,6 @@ function setView(v) {
   if (v?.hero) { [me.x, me.y] = v.hero; me.z = groundAt(me.x, me.y); hero.root.visible = true; } // pictures with the player in them
 }
 let lowCeiling = 9;
-window.roc3d = {utilityStreetscape:()=>utilityStreetscape.stats(),sewer:()=>sewers,physics:()=>physics.stats(),failure:()=>failure.sample(),failureAudio,buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, vehicleGroundAt, characterSolid, vehicleHullHit, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; return {ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
+window.roc3d = {streetDetailStats:surveyDetailStats,utilityStreetscape:()=>utilityStreetscape.stats(),sewer:()=>sewers,physics:()=>physics.stats(),failure:()=>failure.sample(),failureAudio,buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, vehicleGroundAt, characterSolid, vehicleHullHit, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; return {ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
 start().catch(e => { $('loading').innerHTML = '<h2>3D view failed to start</h2><p>' + String(e.message || e) + '</p>'; console.error(e); });
 

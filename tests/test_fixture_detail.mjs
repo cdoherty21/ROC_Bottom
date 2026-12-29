@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import {streetFixtureStyle,fixtureLampHeads,closeFixtureSelection,STREET_FIXTURE_BUDGET} from '../street_fixture_style.mjs';
+import {treeDiameter,trunkScale,treeTrunkRadius} from '../vegetation_core.mjs';
+import {fixturePrism} from '../collision_core.mjs';
+const f={id:'mapillary-1',k:'bench',src:'mapillary',x:-801,y:513};
+const main={name:'East Main Street',highway:'primary',distance:8};
+assert.equal(streetFixtureStyle(f,main),'bench_stone');
+assert.equal(streetFixtureStyle({...f,k:'bin'},main),'bin_aggregate');
+assert.equal(streetFixtureStyle({...f,k:'lamp'},main),'lamp_main');
+assert.equal(streetFixtureStyle({...f,src:'estimated'},main),'bench');
+assert.equal(streetFixtureStyle({...f,x:-900},main),'bench');
+assert.equal(streetFixtureStyle(f,{...main,distance:40}),'bench');
+assert.equal(streetFixtureStyle({...f,k:'lamp',x:500},{name:'Other',highway:'primary',distance:9}),'lamp_road');
+assert.equal(streetFixtureStyle({...f,k:'lamp',x:500},{name:'Other',highway:'residential',distance:9}),'lamp_residential');
+assert.equal(streetFixtureStyle({...f,k:'lamp',x:500},null),'lamp');
+for(const a of [0,Math.PI/2,Math.PI]){
+ const q=fixtureLampHeads('lamp_road',a)[0];
+ assert.ok(Math.abs(Math.hypot(q.dx,q.dy)-1.55)<1e-8);assert.equal(q.head,6.91);
+}
+assert.equal(fixtureLampHeads('lamp',0).length,2);
+const items=Array.from({length:100},(_,i)=>({id:String(i),x:i*.1,y:0}));
+assert.equal(closeFixtureSelection(items,0,0,true).length,STREET_FIXTURE_BUDGET.low);
+assert.equal(closeFixtureSelection(items,0,0,false).length,STREET_FIXTURE_BUDGET.auto);
+assert.equal(closeFixtureSelection(items,500,0,true).length,0);
+assert.equal(closeFixtureSelection(items,0,0,true)[0].id,'0');
+assert.equal(treeDiameter([0,'roc-1','Acer',1]),null);
+assert.equal(treeDiameter([0,'roc-1','Acer',1,20]),.508);
+assert.equal(treeDiameter([0,'roc-1','Acer',1,999]),null);
+assert.equal(treeTrunkRadius(12,[0,'roc-1','Acer',1,20]),.254);
+assert.ok(trunkScale(12,12,[0,'roc-1','Acer',1,6])<trunkScale(12,12,[0,'roc-1','Acer',1,36]));
+assert.equal(trunkScale(12,12,[0,'roc-1','Acer',1]),1);
+const p=fixturePrism({k:'lamp',x:1,y:2,z:3,lampHeight:7.02});assert.ok(Math.abs(p.top-10.02)<1e-8);
+console.log('Photo-context styles, exact retained placements, lens alignment, close LOD caps and municipal DBH/collision passed.');

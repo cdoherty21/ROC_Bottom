@@ -2,6 +2,7 @@
 // are representative, not individual photogrammetric models. No photos at runtime.
 import * as THREE from '/vendor/three.module.min.js';
 import {poleProfile} from './utility_visual_core.mjs';
+import {closeFixtureSelection} from './street_fixture_style.mjs';
 
 const mat = (color, roughness = .83, metalness = .12) =>
   new THREE.MeshStandardMaterial({color, roughness, metalness});
@@ -41,7 +42,84 @@ const sc=stopCanvas.getContext('2d');sc.fillStyle='#bb101b';sc.beginPath();
 for(let i=0;i<8;i++){const a=Math.PI/8+i*Math.PI/4;sc.lineTo(64+Math.cos(a)*60,64+Math.sin(a)*60);}sc.closePath();sc.fill();sc.strokeStyle='#fff';sc.lineWidth=5;sc.stroke();sc.fillStyle='#fff';sc.font='bold 39px Arial';sc.textAlign='center';sc.textBaseline='middle';sc.fillText('STOP',64,66);
 const stopTexture=new THREE.CanvasTexture(stopCanvas);stopTexture.colorSpace=THREE.SRGBColorSpace;
 const stopFace=new THREE.MeshStandardMaterial({map:stopTexture,roughness:.5,transparent:true,alphaTest:.5});
+// Original procedural PBR maps: weathering is representative and shared, not
+// a photo of any individual object. Fine relief is millimetre-scale.
+const materialTex=(kind)=>{
+ const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');
+ const noise=kind==='wood'?['#ae9a83','#796552','#c9bca1']:kind==='aggregate'?['#c1beb4','#777670','#e3e1d7']:['#bdbdbb','#6e6e6e','#e2e2dd'];
+ g.fillStyle=noise[0];g.fillRect(0,0,128,128);
+ let v=kind==='wood'?123:kind==='aggregate'?907:433;
+ const n=()=>((v=Math.imul(v,1664525)+1013904223|0)>>>0)/4294967296;
+ for(let i=0;i<1000;i++){g.fillStyle=noise[1+(i&1)];g.globalAlpha=.08+n()*.28;const x=n()*128,y=n()*128;
+   if(kind==='wood'){g.fillRect(x,y,.4+n()*1.5,8+n()*45);}else{g.beginPath();g.ellipse(x,y,.5+n()*1.5,.4+n()*1.2,n()*6.28,0,6.28);g.fill();}
+ }g.globalAlpha=1;const m=new THREE.CanvasTexture(c);m.colorSpace=THREE.SRGBColorSpace;m.wrapS=m.wrapT=THREE.RepeatWrapping;
+ const b=new THREE.CanvasTexture(c);b.wrapS=b.wrapT=THREE.RepeatWrapping;
+ return [m,b];
+};
+const [metalMap,metalBump]=materialTex('metal'),[benchMap,benchBump]=materialTex('wood'),[stoneMap,stoneBump]=materialTex('aggregate');
+const coated=new THREE.MeshStandardMaterial({color:0x353b3b,map:metalMap,bumpMap:metalBump,bumpScale:.0013,roughness:.61,metalness:.28});
+const galvanized=new THREE.MeshStandardMaterial({color:0x999e9f,map:metalMap,bumpMap:metalBump,bumpScale:.0006,roughness:.57,metalness:.56});
+const hardwood=new THREE.MeshStandardMaterial({color:0x907251,map:benchMap,bumpMap:benchBump,bumpScale:.0025,roughness:.82});
+const aggregate=new THREE.MeshStandardMaterial({color:0xbbb8aa,map:stoneMap,bumpMap:stoneBump,bumpScale:.006,roughness:.95});
+const basalt=new THREE.MeshStandardMaterial({color:0x535353,map:stoneMap,bumpMap:stoneBump,bumpScale:.004,roughness:.94});
+const hydrantPaint=new THREE.MeshStandardMaterial({color:0x9c3630,map:metalMap,bumpMap:metalBump,bumpScale:.0013,roughness:.62,metalness:.12});
+const hydrantDark=new THREE.MeshStandardMaterial({color:0x71352d,map:metalMap,bumpMap:metalBump,bumpScale:.001,roughness:.72,metalness:.14});
+const lathe=(profile,n,material,x=0,y=0,z=0)=>[new THREE.LatheGeometry(profile.map(([r,h])=>new THREE.Vector2(r,h)),n).translate(x,y,z),material];
+const tube=(points,r,n,material)=>[new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p))),Math.max(4,points.length*2),r,n,false),material];
+const ellipse=(rx,ry,rz,x,y,z,material,n=12)=>[new THREE.SphereGeometry(1,n,8).scale(rx,ry,rz).translate(x,y,z),material];
+const fasteners=(r,y,material,n=4)=>Array.from({length:n},(_,i)=>{const a=(i+.5)*6.283/n;return cyl(.014,.014,.012,6,r*Math.cos(a),y,r*Math.sin(a),material);});
+const lampBase=(height,wide=.14)=>[
+ lathe([[0,0],[wide,0],[wide,.055],[wide*.88,.07],[wide*.88,.14],[wide*.68,.18],[wide*.58,.35],[wide*.45,.52],[wide*.44,.55],[wide*.38,height],[0,height]],10,coated),
+ box(.082,.18,.009,0,.37,.1,coated)
+];
+const lampTop=(x,y,z)=>[
+ ellipse(.14,.072,.24,x,y+.02,z,coated),
+ ellipse(.112,.027,.20,x,y-.035,z,lens),
+];
+const supportLamp=(kind)=>kind==='lamp_road'?[
+ ...lampBase(6.78,.14),
+ tube([[0,6.63,0],[0,6.89,.36],[0,6.96,.98],[0,6.93,1.55]],.052,8,coated),
+ ...lampTop(0,6.945,1.55)
+]:kind==='lamp_main'?[
+ ...lampBase(4.61,.14),
+ tube([[0,4.35,0],[0,4.64,.15],[0,4.73,.42],[0,4.71,.66]],.042,8,coated),
+ ...lampTop(0,4.705,.66),
+ box(.052,.052,.55,0,3.37,.26,coated),box(.052,.052,.32,0,4.05,.15,coated)
+]:[
+ ...lampBase(4.22,.13),
+ lathe([[0,0],[.13,0],[.20,.07],[.19,.18],[.11,.32],[.05,.36],[0,.36]],12,lens,0,4.19,0),
+ lathe([[.18,0],[.22,.025],[.11,.10],[.03,.14],[0,.17]],12,coated,0,4.49,0)
+];
+const stoneBench=()=>{
+ const p=[box(1.55,.37,.46,0,.185,0,basalt),box(1.55,.045,.46,0,.397,0,aggregate)];
+ for(let j=0;j<5;j++)p.push(box(1.52,.034,.072,0,.438,-.172+j*.082,hardwood));
+ for(let i=0;i<4;i++)p.push(box(1.52,.072,.034,0,.57+i*.089,-.192,hardwood));
+ for(const x of [-.64,.64])p.push(box(.035,.44,.04,x,.64,-.202,galvanized),tube([[x,.45,.16],[x,.61,.16],[x,.64,.08],[x,.64,-.16]],.018,6,galvanized));
+ return p;
+};
+const aggregateBin=()=>[
+ lathe([[0,0],[.225,0],[.246,.03],[.248,.50],[.252,.528],[.252,.55],[0,.55]],24,aggregate),
+ lathe([[0,.53],[.253,.53],[.253,.58],[.24,.632],[.20,.677],[.13,.716],[.055,.736],[0,.738]],24,coated),
+ // Shadowed aperture and rim are decorative, non-operational, and flush with the housing.
+ box(.31,.112,.01,0,.593,.23,dark),
+ box(.338,.014,.012,0,.531,.24,coated),box(.338,.014,.012,0,.657,.218,coated),
+];
+const hydrantBody=()=>[
+ lathe([[0,0],[.18,0],[.19,.020],[.187,.040],[.158,.055],[.14,.078],[.125,.095],[.112,.19],[.106,.39],[.115,.47],[.14,.495],[.146,.535],[.13,.552],[0,.552]],24,hydrantPaint),
+ lathe([[.138,.53],[.142,.55],[.135,.584],[.113,.62],[.083,.655],[.045,.668],[.035,.68],[0,.68]],24,hydrantPaint),
+ cyl(.033,.038,.038,6,0,.70,0,hydrantDark),
+ ...[-1,1].flatMap(i=>[
+  cyl(.064,.083,.065,16,i*.108,.37,0,hydrantPaint,0,Math.PI/2),
+  cyl(.079,.079,.047,20,i*.15,.37,0,hydrantPaint,0,Math.PI/2),
+  cyl(.032,.039,.027,6,i*.17,.37,0,hydrantDark,0,Math.PI/2)
+ ]),
+ cyl(.085,.095,.075,20,0,.40,.12,hydrantPaint,Math.PI/2),
+ cyl(.076,.076,.027,16,0,.40,.164,hydrantPaint,Math.PI/2),
+ cyl(.042,.047,.027,6,0,.40,.181,hydrantDark,Math.PI/2)
+];
 const plans = {
+  lamp_main:supportLamp('lamp_main'),lamp_road:supportLamp('lamp_road'),lamp_residential:supportLamp('lamp_residential'),
+  bench_stone:stoneBench(),bin_aggregate:aggregateBin(),
   stop_sign: [
     cyl(.026,.032,2.72,8,0,1.36,0,steel),
     [new THREE.CircleGeometry(.38,8).rotateZ(Math.PI/8).rotateY(Math.PI).translate(0,2.34,-.013),steel],
@@ -75,18 +153,12 @@ const plans = {
     ...Array.from({length:16},(_,i)=>{const a=i*Math.PI/8;return [new THREE.BoxGeometry(.035,.006,.014).rotateY(-a).translate(.27*Math.cos(a),.021,.27*Math.sin(a)),rim];})
   ],
   drain: [box(.47,.018,.60,0,.007,0,rim),box(.41,.009,.53,0,.016,0,dark),...[-.17,-.085,0,.085,.17].map(x=>box(.036,.009,.52,x,.022,0,cast)),...[-.19,0,.19].map(z=>box(.4,.008,.025,0,.024,z,rim))],
-  hydrant: [
-    cyl(.16,.19,.07,12,0,.035,0,red), cyl(.10,.12,.49,12,0,.29,0,red),
-    cyl(.145,.145,.057,12,0,.54,0,cap), cyl(.095,.132,.10,12,0,.61,0,red),
-    cyl(.031,.039,.047,6,0,.68,0,cap), cyl(.088,.092,.09,10,0,.41,.13,cap,Math.PI/2),
-    cyl(.07,.074,.058,10,.122,.39,0,cap,0,Math.PI/2),
-    cyl(.07,.074,.058,10,-.122,.39,0,cap,0,Math.PI/2)
-  ],
+  hydrant:hydrantBody(),
   bench: [
     ...[-.68,.68].flatMap(x => [box(.065,.46,.074,x,.23,-.17,iron),
       box(.065,.79,.074,x,.4,.19,iron), box(.06,.05,.46,x,.42,0,iron)]),
-    ...[-.18,-.066,.048,.162].map(z=>box(1.55,.043,.092,0,.46,z,cedar)),
-    ...[.62,.73,.84].map(y=>box(1.55,.085,.035,0,y,.205,cedar))
+    ...[-.18,-.066,.048,.162].map(z=>box(1.55,.043,.092,0,.46,z,hardwood)),
+    ...[.62,.73,.84].map(y=>box(1.55,.085,.035,0,y,.205,hardwood))
   ],
   bin: [
     cyl(.255,.205,.65,14,0,.355,0,iron),cyl(.265,.265,.055,14,0,.697,0,steel),
@@ -103,9 +175,35 @@ const plans = {
   ],
 };
 
+// Close-only physical details; no change to position, baseline envelope, or
+// collision except the taller lamp's vertical envelope (supplied separately).
+const details={
+ lamp_main:[...fasteners(.093,.075,galvanized),box(.064,.112,.010,0,1.83,.055,steel),cyl(.059,.059,.042,12,0,4.58,0,coated)],
+ lamp_road:[...fasteners(.093,.075,galvanized),box(.06,.12,.010,0,1.83,.061,steel),cyl(.064,.064,.035,12,0,6.70,0,galvanized)],
+ lamp_residential:[...fasteners(.085,.075,galvanized),box(.06,.11,.01,0,1.83,.06,steel),...Array.from({length:4},(_,i)=>{const a=i*Math.PI/2;return cyl(.014,.014,.25,6,.166*Math.cos(a),4.39,.166*Math.sin(a),coated);})],
+ lamp:[lathe([[.14,0],[.14,.04],[.12,.075],[.11,.19],[.09,.27],[.08,.34]],16,coated),...fasteners(.10,.042,galvanized),
+   ...[-1,1].flatMap(i=>[lathe([[.065,0],[.13,.025],[.145,.075],[.105,.12],[.035,.16]],16,coated,i*.92,4.50,0),cyl(.034,.034,.035,8,i*.92,4.665,0,galvanized)])],
+ hydrant:[...fasteners(.13,.548,hydrantDark,6),
+   [new THREE.TorusGeometry(.073,.004,5,20).translate(0,.40,.181),hydrantDark],
+   box(.046,.02,.008,0,.235,.112,hydrantDark)],
+ bench:[...[-.68,.68].flatMap(x=>[tube([[x,.43,-.16],[x,.62,-.16],[x,.68,-.11],[x,.68,.15]],.019,8,coated),box(.10,.018,.11,x,.01,-.17,galvanized),box(.10,.018,.11,x,.01,.19,galvanized)]),
+   ...[-.65,.65].flatMap(x=>[-.18,-.066,.048,.162].map(z=>cyl(.008,.008,.003,6,x,.484,z,galvanized)))],
+ bench_stone:[...[-.64,.64].flatMap(x=>[...Array.from({length:4},(_,i)=>cyl(.007,.007,.003,6,x,.456,-.17+i*.082,galvanized))])],
+ bin:[...Array.from({length:18},(_,i)=>{const a=i*6.283/18;return [new THREE.BoxGeometry(.014,.51,.014).rotateY(a).translate(.249*Math.sin(a),.36,.249*Math.cos(a)),coated];}),
+   [new THREE.TorusGeometry(.229,.013,6,24).rotateX(Math.PI/2).translate(0,.11,0),coated],
+   [new THREE.TorusGeometry(.235,.017,6,24).rotateX(Math.PI/2).translate(0,.67,0),coated]],
+ bin_aggregate:[box(.295,.014,.013,0,.544,.246,galvanized),box(.039,.04,.008,.15,.43,.246,coated)],
+ meter:[box(.105,.045,.008,0,1.25,.064,dark),box(.065,.02,.009,0,1.18,.065,steel),box(.12,.04,.025,0,1.09,.063,coated)],
+ bike_rack:[...[-.33,.33].map(x=>cyl(.053,.053,.022,12,x,.012,0,galvanized)),...[-.33,.33].map(x=>cyl(.013,.013,.009,6,x,.028,.035,coated))],
+ utility_box:[...[-1,1].map(a=>box(.028,.085,.025,a*.21,.7,.22,galvanized)),...Array.from({length:7},(_,i)=>box(.19,.008,.014,0,.17+.018*i,.228,coated))],
+ post_box:[box(.43,.026,.017,0,.81,.306,galvanized),box(.064,.025,.02,.16,.64,.301,galvanized)],
+ manhole:[...Array.from({length:24},(_,i)=>{const a=i*Math.PI/12;return [new THREE.BoxGeometry(.021,.003,.009).rotateY(-a).translate(.303*Math.cos(a),.024,.303*Math.sin(a)),cast];})],
+ drain:[...Array.from({length:6},(_,i)=>box(.36,.004,.012,0,.025,-.23+i*.092,cast))],
+ stop_sign:[box(.071,.022,.012,0,2.17,-.02,galvanized),box(.071,.022,.012,0,2.5,-.02,galvanized)]
+};
 // Combine same-material parts once. Each populated class emits a small fixed
 // number of instanced draws per chunk, regardless of the number of detections.
-const shapes = new Map(Object.entries(plans).map(([kind, parts]) => {
+const batchShapes=source=>new Map(Object.entries(source).map(([kind, parts]) => {
   const byMaterial = new Map();
   for (const [indexed, m] of parts) {
     const geometry = indexed.index ? indexed.toNonIndexed() : indexed;
@@ -127,6 +225,19 @@ const shapes = new Map(Object.entries(plans).map(([kind, parts]) => {
   })];
 }));
 
+const shapes=batchShapes(plans),closeShapes=batchShapes(details);
+const detailSets=new Set();let lastDetail=0,lastX=1e9,lastY=1e9,dirty=false;
+export function tickSurveyObjects(camera,{low=true}={}){
+ const now=performance.now();if(now-lastDetail<250&&!dirty)return;lastDetail=now;
+ const x=camera.position.x,y=-camera.position.z;
+ const live=[];for(const set of detailSets){if(!set.group.parent){if(set.live)detailSets.delete(set);continue;}if(!set.live){set.live=true;dirty=true;}live.push(set);}
+ if(!dirty&&Math.hypot(x-lastX,y-lastY)<1.4)return;dirty=false;lastX=x;lastY=y;
+ const wanted=new Set(closeFixtureSelection(live.flatMap(s=>s.items),x,y,low));
+ for(const s of live){const selected=s.items.filter(f=>wanted.has(f));
+   for(const mesh of s.meshes){let n=0;for(const item of selected)mesh.setMatrixAt(n++,item.matrix);mesh.count=n;mesh.visible=n>0;mesh.instanceMatrix.needsUpdate=true;}
+ }
+}
+export function surveyDetailStats(){return [...detailSets].reduce((r,s)=>({sets:r.sets+(s.live?1:0),visible:r.visible+(s.meshes[0]?.count||0)}),{sets:0,visible:0});}
 export function addSurveyObjects(group, records, height) {
   const byKind = new Map(), accepted = [];
   for (const f of records) {
@@ -134,10 +245,10 @@ export function addSurveyObjects(group, records, height) {
     const z = height(f.x,f.y,f.k);
     if (!Number.isFinite(z)) continue;
     const profile=f.k==='power_pole'?poleProfile(f):null;
-    const kind=profile?.variant?'power_pole_v'+profile.variant:f.k;
+    const kind=profile?.variant?'power_pole_v'+profile.variant:(shapes.has(f.style)?f.style:f.k);
     if (!byKind.has(kind)) byKind.set(kind,[]);
     byKind.get(kind).push([f,z,profile]);
-    accepted.push({...f,z,...(profile?{poleHeight:profile.height}:{} )});
+    accepted.push({...f,z,style:kind,...(f.k==='lamp'?{lampHeight:kind==='lamp_road'?7.02:kind==='lamp_main'?4.80:kind==='lamp_residential'?4.66:4.68}:{}),...(profile?{poleHeight:profile.height}:{} )});
   }
   group.userData.surveyObjects = [...(group.userData.surveyObjects||[]),...accepted];
   const xform = new THREE.Object3D();
@@ -153,6 +264,12 @@ export function addSurveyObjects(group, records, height) {
     mesh.userData.featureIds = items.map(([f])=>f.id || f.src+'-'+f.k+'-'+f.x.toFixed(2)+'-'+f.y.toFixed(2));
     mesh.computeBoundingSphere(); mesh.receiveShadow = true;
     group.add(mesh);
+  }
+  for(const [kind,items] of byKind){
+    const parts=closeShapes.get(kind);if(!parts)continue;
+    const rows=items.map(([f,z,profile])=>{xform.position.set(f.x,z,-f.y);xform.rotation.y=Number.isFinite(f.rot)?f.rot:0;xform.scale.set(1,profile?.scaleY??1,1);xform.updateMatrix();return {...f,matrix:xform.matrix.clone()};});
+    const meshes=parts.map(([g,m])=>{const mesh=new THREE.InstancedMesh(g,m,rows.length);mesh.name='Close street detail: '+kind;mesh.count=0;mesh.visible=false;mesh.receiveShadow=true;mesh.frustumCulled=false;group.add(mesh);return mesh;});
+    detailSets.add({group,items:rows,meshes,live:false});dirty=true;
   }
   return accepted.length;
 }

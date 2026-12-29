@@ -60,6 +60,7 @@ export function fixturePrism(f){
  const specs={lamp:[.14,4.2],power_pole:[.18,9.8],stop_sign:[.04,2.72],meter:[.10,1.41],hydrant:[.19,.73],bin:[.265,.74],curb_tree:[.14,2.5],curb_planter:[.38,.62],post_box:[.56,.58,1.25],utility_box:[.67,.46,1.12],bench:[1.55,.46,.88],bike_rack:[.72,.09,.78]};
  let p=specs[f.k];if(!p||!Number.isFinite(f.z))return null;p=p.map(v=>v*(Number.isFinite(f.scale)?clamp(f.scale,.5,2):1));
  if(f.k==='power_pole'&&Number.isFinite(f.poleHeight))p[1]=f.poleHeight;
+ if(f.k==='lamp'&&Number.isFinite(f.lampHeight))p[1]=f.lampHeight;
  if(p.length===2)return {group:COLLISION_GROUPS.WORLD,x:f.x,y:f.y,r:p[0],base:f.z,top:f.z+p[1],box:[f.x-p[0],f.y-p[0],f.x+p[0],f.y+p[0]]};
  const [w,d,h]=p,ring=rotatedRing(f.x,f.y,f.rot||0,[[w/2,d/2],[-w/2,d/2],[-w/2,-d/2],[w/2,-d/2]]);
  return {group:COLLISION_GROUPS.WORLD,rings:[ring],box:ringBounds(ring),base:f.z,top:f.z+h};
