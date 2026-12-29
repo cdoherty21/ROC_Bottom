@@ -7,6 +7,7 @@ import math
 from pathlib import Path
 import hashlib
 import urllib.request
+import platform
 import warnings
 
 import numpy as np
@@ -216,7 +217,9 @@ def ensure_model(path, offline):
         tmp.unlink(missing_ok=True)
 
 
-def infer(video, model):
+def infer(video, model, delegate="cpu"):
+    if delegate=="gpu" and platform.system()!="Linux":
+        raise RuntimeError("MediaPipe Python GPU delegate is supported on Ubuntu Linux only; use --delegate cpu on Windows")
     import cv2
     import mediapipe as mp
     from mediapipe.tasks import python
@@ -230,7 +233,7 @@ def infer(video, model):
             raise ValueError("invalid source FPS; convert to constant-FPS MP4")
         options = vision.PoseLandmarkerOptions(
             base_options=python.BaseOptions(model_asset_path=str(model),
-                                           delegate=python.BaseOptions.Delegate.CPU),
+                                           delegate=(python.BaseOptions.Delegate.GPU if delegate=="gpu" else python.BaseOptions.Delegate.CPU)),
             running_mode=vision.RunningMode.VIDEO,num_poses=1)
         frames, conf = [], []
         last_stamp = -1
@@ -268,12 +271,15 @@ def main():
     ap.add_argument("--output",required=True,type=Path)
     ap.add_argument("--model",type=Path,default=Path(__file__).parent/"models"/"pose_landmarker_full.task")
     ap.add_argument("--offline",action="store_true")
+    ap.add_argument("--delegate",choices=("cpu","gpu"),default="cpu",help="GPU requires a compatible Ubuntu MediaPipe runtime; CPU works on Windows")
     ap.add_argument("--confidence",type=float,default=.5)
     ap.add_argument("--max-gap",type=int,default=5)
     ap.add_argument("--smooth",type=float,default=.07,help="Gaussian smoothing sigma in seconds; 0 disables")
     args=ap.parse_args()
     if not args.input.is_dir() or not 0<=args.confidence<=1 or args.max_gap<0 or args.smooth<0:
         ap.error("invalid input directory or filter configuration")
+    if args.delegate=="gpu" and platform.system()!="Linux":
+        ap.error("GPU delegate is supported on Ubuntu Linux only; use --delegate cpu on this OS")
     clips=sorted(p for p in args.input.rglob("*") if p.is_file() and p.suffix.lower()==".mp4")
     if not clips:
         ap.error("no MP4 clips found")
@@ -286,9 +292,9 @@ def main():
         target=args.output/rel.with_suffix(".bvh")
         target.parent.mkdir(parents=True,exist_ok=True)
         report={"input":rel.as_posix(),"model_sha256":model_hash,"units":"meters",
-                "axes":"Y up, +Z forward; +X anatomical left","delegate":"CPU"}
+                "axes":"Y up, +Z forward; +X anatomical left","delegate":args.delegate}
         try:
-            p,c,fps=infer(clip,args.model)
+            p,c,fps=infer(clip,args.model,args.delegate)
             root,rot,diag=solve(p,c,fps,args.confidence,args.max_gap,args.smooth)
             tmp=target.with_suffix(".bvh.tmp")
             tmp.write_text(bvh_text(root,rot,fps),encoding="utf-8")
