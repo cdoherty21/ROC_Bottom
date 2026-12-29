@@ -194,6 +194,19 @@ function rebind(src, bones, material, shadows) {
   mesh.bind(new THREE.Skeleton(src.boneNames.map(n => bones[n]), src.boneInverses), src.bindMatrix);
   mesh.castShadow = shadows; mesh.receiveShadow = true; mesh.frustumCulled = false; return mesh;
 }
+function eyeMaterial(source, iris) {
+  const material = Object.assign(source.clone(), {roughness:.34, metalness:0});
+  if (iris == null) return material;
+  material.onBeforeCompile = shader => {
+    shader.uniforms.irisColor = {value:new THREE.Color(iris)};
+    shader.fragmentShader = 'uniform vec3 irisColor;\n' + shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      float eyeValue = dot(diffuseColor.rgb, vec3(.2126,.7152,.0722));
+      float ring = smoothstep(.003,.04,eyeValue) * (1. - smoothstep(.22,.48,eyeValue));
+      diffuseColor.rgb = mix(diffuseColor.rgb, irisColor * (.55 + 4. * eyeValue), ring);`);
+  };
+  return material;
+}
+
 function composePerson(look, {height, shadows}) {
   const s = look.female ? people.female : people.male;
   const model = SkeletonUtils.clone(s.outfit), bones = {};
@@ -212,13 +225,14 @@ function composePerson(look, {height, shadows}) {
     const d = dress(model, bones, s.wardrobe, look, rebind, shadows);
     model.add(rebind({...s.bodySrc, geometry: d.body}, bones, tinted(skinPart.material, look.skin, 0, skinPart.ref, 'skin'), shadows));
   }
-  for (const p of s.parts) if (!(own && p.role === 'skin')) model.add(rebind(p, bones, p.role === 'skin' ? tinted(p.material, look.skin, 0, p.ref, 'skin') : p.role === 'brows' ? tinted(p.material, look.hair, 0, p.ref, 'hair') : Object.assign(p.material.clone(),{roughness:.34,metalness:0}), shadows && p.role === 'skin'));
+  for (const p of s.parts) if (!(own && p.role === 'skin')) model.add(rebind(p, bones, p.role === 'skin' ? tinted(p.material, look.skin, 0, p.ref, 'skin') : p.role === 'brows' ? tinted(p.material, look.hair, 0, p.ref, 'hair') : eyeMaterial(p.material, look.iris), shadows && p.role === 'skin'));
   const styles = look.female ? HAIR.female : HAIR.male;
   const style = own && look.outfit?.hat ? (look.female ? 'Hair_BuzzedFemale' : 'Hair_Buzzed') : people.hair[look.hairStyle] ? look.hairStyle : styles[0];
   const hairMat = new THREE.MeshStandardMaterial({color: look.hair, roughness: .62, metalness: 0, side: THREE.DoubleSide}); hairMat.userData.person = 'hair';
   for (const h of [style, ...(look.beard && !look.female ? ['Hair_Beard'] : [])]) for (const p of people.hair[h] || []) model.add(rebind(p, bones, hairMat, shadows));
   model.rotation.y = Math.PI; // glTF faces +z; the game's characters face local -z
   const root = new THREE.Group(); root.add(model); root.scale.setScalar(height / s.height);
+  if (look.build === 'stocky') model.scale.multiply(new THREE.Vector3(1.09, 1, 1.14));
   return {root, model, mixer: new THREE.AnimationMixer(model), skinned: true, clips: s.clips};
 }
 export const HAIR_STYLES = HAIR;

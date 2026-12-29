@@ -3,7 +3,7 @@
 // ads, the white-hot token mission and Plate Runner, and the purple GPS line on the street. Rules come from
 // gameplay.js and data from shared_world/gameplay_liberty_pole.json; this file only draws and wires input.
 import * as THREE from '/vendor/three.module.min.js';
-import {makeHuman, Animator, CIVILIANS} from '/connor.js';
+import {makeHuman, Animator, CIVILIANS, STORY_LOOKS} from '/connor.js';
 import {humanoidReady, makeSkinned, ClipAnimator} from '/humanoid.js';
 import {vehicleModel, trafficModel, TRAFFIC_MIX, KINDS, bodyDims} from '/vehicles.js';
 import {PAINTS, BODIES, fleetVariant} from '/car_core.mjs';
@@ -91,8 +91,10 @@ function animateRingo(m, anim, speed, dt) {
   tail.forEach((s, i) => { s.rotation.y = Math.sin(t * (f ? 6 : 1.6) - i * .6) * swish * (i + 1) / 6; s.rotation.x = i ? (sit ? -.05 : -.25 - (f ? .1 : 0)) : (sit ? -1.5 : f ? -.6 : -1.1); });
 }
 
-function pedModel(i) {
-  const look = CIVILIANS[i % CIVILIANS.length];
+function pedModel(i, actorId) {
+  const look = actorId && STORY_LOOKS[actorId]
+    ? {...STORY_LOOKS[actorId], characterId:actorId}
+    : CIVILIANS[i % CIVILIANS.length];
   const s = look.height / 1.78;
   if (humanoidReady()) { // skinned humanoid with real clips (humanoid.js) when downloaded
     const rig = makeSkinned(look, {height: 1.78 * s, shadows: false}), g = new THREE.Group(); g.add(rig.root);
@@ -1133,7 +1135,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     stopCar();pendingCar=null;carColor=kind==='pickup'?0x79c7d0:kind==='van'?0xf3f0e9:kind==='plow'?0xd9641a:0x5e6872;
     setCarBody(kind,carColor,0);Object.assign(car,createVehicle(kind,best.x,best.y,best.heading),{z:best.z,placed:true,engine:false,lights:false,signal:0,fuelLitres:initialFuel(kind,'assigned:'+best.x+':'+best.y,.65,.98),fuelEmptyNotified:false});carMesh.visible=true;wreckSaid=false;return true;
   }
-  const storyLayer=createStory({root,store,gps,say,toast,keys,loaded,previewMission:api.storyPreview,groundAt:walkGroundAt,makeActor:pedModel,assignVehicle:assignStoryVehicle,vehicleLocation:()=>car.placed?{x:car.x,y:car.y}:null,storyWeather:api.storyWeather,phoneHour:()=>api.world?.().hour,faceWork:t=>{if(Math.hypot(me.x-t.x,me.y-t.y)>.1)me.heading=Math.atan2(t.y-me.y,t.x-me.x);me.speed=0;me.vx=me.vy=0;},
+  const storyLayer=createStory({root,store,gps,say,toast,keys,loaded,previewMission:api.storyPreview,groundAt:walkGroundAt,makeActor:pedModel,humanoidReady,assignVehicle:assignStoryVehicle,vehicleLocation:()=>car.placed?{x:car.x,y:car.y}:null,storyWeather:api.storyWeather,phoneHour:()=>api.world?.().hour,faceWork:t=>{if(Math.hypot(me.x-t.x,me.y-t.y)>.1)me.heading=Math.atan2(t.y-me.y,t.x-me.x);me.speed=0;me.vx=me.vy=0;},
     resolveWalk:(x,y)=>{
       if(!loaded(x,y))return null;
       const a=nav.nearestWalkable(x,y,5);

@@ -102,7 +102,7 @@ def script_character_names(root=ROOT):
     if not section2 or not section3:
         raise ValueError("Synced story cast sections missing")
     names = set()
-    for name in re.findall(r"^\* \*\*(.+?):\*\*", section2.group(1), re.M):
+    for name in re.findall(r"^\* \*\*([^:\n]+):(?:\*\*|[^\n]+\*\*\s*$)", section2.group(1), re.M):
         if " & " in name:
             joint = re.sub(r" \(Orlando\)$", "", name)
             names.update(joint.split(" & "))

@@ -26,8 +26,8 @@ function spring(s, target, time, dt) {
 const S = (x = 0) => ({x, v: 0});
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-export const CONNOR = {characterId: 'connor', name: 'Connor', hoodie: 0x394737, jeans: 0x688099, skin: 0xb77a56, hair: 0x504942, shoe: 0x93623d, sole: 0x29211b, hairStyle: 'Hair_SimpleParted', beard: true,
-  outfit: {top: 'vest', bottom: 'jeans', feet: 'boots'}, sleeves: 0x34363a};
+export const CONNOR = {characterId: 'connor', name: 'Connor', hoodie: 0x366760, jeans: 0x37393d, skin: 0xe6b8a0, hair: 0x241c19, shoe: 0x8c5836, sole: 0x29211b, hairStyle: 'Hair_SimpleParted', beard: true,
+  outfit: {top: 'fleece', bottom: 'sweats', feet: 'boots'}, build: 'stocky', iris: 0x673c20};
 
 export const CIVILIANS = [
   {name:'Dre', height:1.79, skin:0x764329, hair:0x211914, hairStyle:'Hair_Buzzed', hoodie:0xe36928, jeans:0x212e41, shoe:0xe3ded4, outfit:{top:'hoodie',bottom:'chinos',feet:'sneakers'}},
@@ -41,6 +41,32 @@ export const CIVILIANS = [
   {name:'Rafi', height:1.77, skin:0x985c38, hair:0x271914, beard:true, hoodie:0xe7a829, sleeves:0x384052, jeans:0x374b59, shoe:0x875427, hat:0xe0a12c, outfit:{top:'vest',bottom:'jeans',feet:'boots',hat:'cap'}},
   {name:'Tess', height:1.62, female:true, skin:0xe4ad89, hair:0x713922, hoodie:0x2d7667, jeans:0x647993, shoe:0x722f2c, hat:0xe4aa45, outfit:{top:'hoodie',bottom:'jeans',feet:'sneakers',hat:'beanie'}},
 ];
+
+// Stable campaign IDs follow the script even when two contacts share a pedestrian seed.
+function castLook(base, height, hoodie, jeans, top, bottom, overrides = {}) {
+  const source = CIVILIANS[base];
+  return {...source, name:undefined, height, hoodie, jeans, ...overrides,
+    outfit: {top, bottom, feet: overrides.feet ?? source.outfit.feet, hat: overrides.headwear}};
+}
+
+export const STORY_LOOKS = {
+  nico: castLook(4, 1.6764, 0x63788c, 0xb59c7e, 'crew', 'chinos', {hair:0x29201a}),
+  lena: castLook(7, 1.67, 0xd6be99, 0x302d31, 'crew', 'slacks', {hair:0x513527, feet:'sneakers'}),
+  rae: castLook(3, 1.71, 0x562e4e, 0x252f40, 'crew', 'jeans', {feet:'boots'}),
+  wes: castLook(0, 1.81, 0x192e49, 0x1a2535, 'uniform', 'slacks', {shoe:0x211c19, feet:'boots'}),
+  broker: castLook(4, 1.76, 0x70283c, 0x26232b, 'crew', 'slacks', {hair:0x533832}),
+  brick: castLook(2, 1.91, 0x202328, 0x88b8dc, 'tee', 'shorts', {build:'stocky',hair:0xa44f24,headwear:'cap',hat:0x252d39,feet:'sneakers'}),
+  mick: castLook(8, 1.77, 0x83272a, 0x465b77, 'puffer', 'jeans', {feet:'sneakers',hairStyle:'Hair_Buzzed'}),
+  jules: castLook(0, 1.84, 0x99c7de, 0x1d2c42, 'tee', 'slacks', {shoe:0x382820}),
+  hank: castLook(2, 1.88, 0x86532c, 0x3a3932, 'puffer', 'chinos', {build:'stocky',headwear:'beanie',hat:0x262e39}),
+  zeke: castLook(4, 1.8, 0xedece7, 0x1b2029, 'contrast', 'slacks', {hair:0x201813,sleeves:0x18191b,feet:'sneakers'}),
+  cal: castLook(6, 1.83, 0x535d36, 0x272f31, 'crew', 'chinos'),
+  noa: castLook(1, 1.69, 0x213b59, 0x363238, 'puffer', 'chinos'),
+  callahan: castLook(4, 1.86, 0x343438, 0x202028, 'puffer', 'slacks'),
+  brass: castLook(6, 1.87, 0x313232, 0x252427, 'puffer', 'slacks'),
+  rival: castLook(8, 1.78, 0xe06b21, 0x454539, 'vest', 'chinos', {headwear:'cap'}),
+  customer: castLook(5, 1.7, 0x447368, 0x383331, 'crew', 'jeans'),
+};
 
 // Build a jointed human. Forward is local -z, right is +x, up is +y (the root is turned to face the heading).
 export function makeHuman(look = CONNOR, {shadows = true, detail = true} = {}) {

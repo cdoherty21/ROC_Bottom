@@ -209,6 +209,20 @@ const FEET = {
     shape: (A, i, L) => (Y(A, i) < L.foot + .03 * A.m ? .008 : 0) + (region(A, i) === 'calf' ? .005 : 0),
     part: (A, i, L) => { const y = Y(A, i), m = A.m; if (y < L.foot + .03 * m) return PART.sole; if (region(A, i) === 'calf' && A.t[i] < .81) return PART.trim; return PART.cloth; } },
 };
+TOPS.fleece = {...TOPS.hoodie, thick:.022, ease:.068, hang:1};
+BOTTOMS.sweats = {
+  ...BOTTOMS.chinos, pattern:'knit', belt:false,
+  ease: (A, i) => region(A, i) === 'torso' ? .005 : .048,
+  part: (A, i) => region(A, i) === 'calf' && A.t[i] > .88 ? PART.trim : PART.cloth,
+};
+BOTTOMS.shorts = {
+  ...BOTTOMS.chinos,
+  cover: (A, i, L) => region(A, i) === 'torso' ? Y(A, i) < L.waist : region(A, i) === 'thigh' && A.t[i] < .83,
+};
+TOPS.contrast = {
+  ...TOPS.hoodie,
+  part: (A, i, L) => region(A, i) === 'torso' ? TOPS.hoodie.part(A, i, L) : PART.trim,
+};
 TOPS.vest = {
   ...TOPS.puffer,
   shape: (A, i, L) => region(A, i) === 'torso' ? TOPS.puffer.shape(A, i, L) : 0,
@@ -475,7 +489,7 @@ export function dress(model, bones, A, look, rebindFn, shadows) {
   const C = c => new THREE.Color(c), dark = (c, k) => C(c).multiplyScalar(k);
   const topC = look.hoodie ?? 0x2f6f5e, botC = look.jeans ?? 0x33455e, shoeC = look.shoe ?? 0x1f1f22;
   const palettes = {
-    top: [topC, top === 'vest' ? look.sleeves : top === 'tee' ? dark(topC, .85) : dark(topC, .78), 0xc9ccd1, dark(topC, .55), 0xeeeeee, 0xd4af37, 0x2a1c12, top === 'uniform' ? 0xb98a2e : C(look.accent ?? 0xf2f0ea)],
+    top: [topC, look.sleeves != null ? look.sleeves : top === 'tee' ? dark(topC, .85) : dark(topC, .78), 0xc9ccd1, dark(topC, .55), 0xeeeeee, 0xd4af37, 0x2a1c12, top === 'uniform' ? 0xb98a2e : C(look.accent ?? 0xf2f0ea)],
     bottom: [botC, dark(botC, .8), 0xb08d57, bottom === 'jeans' ? C(0xa4824f).lerp(C(botC), .35) : dark(botC, .6), 0xeeeeee, 0xd4af37, bottom === 'slacks' ? 0x0b0b0c : 0x3b2616, bottom === 'slacks' ? 0x7a6a3a : dark(botC, .7)],
     feet: [shoeC, dark(shoeC, .7), 0xc9ccd1, feet === 'sneakers' ? 0xf2f0ea : dark(shoeC, .6), look.sole ?? (feet === 'sneakers' ? 0xf2f0ea : 0x1a1410), 0xd4af37, 0x2a1c12, 0xffffff]};
   for (const [kind, design, pal] of [[bottom, BOTTOMS[bottom], palettes.bottom], [top, TOPS[top], palettes.top], [feet, FEET[feet], palettes.feet]]) {
