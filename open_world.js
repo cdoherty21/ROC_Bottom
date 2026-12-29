@@ -22,6 +22,7 @@ import {makeSave, greeting, respawnSite, wakeLines} from '/world_sim.js';
 import {shopState, buy, shopAt, hoursLabel, Pickups} from '/shops.js';
 import {createStory} from '/story3d.js';
 import {offers as jobOffers, Delivery, clock as jobClock} from '/jobs.js';
+import {ROUTE_VISUAL, routeRibbonData} from '/route_visual.mjs';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -448,35 +449,33 @@ export function createOpenWorld(api) {
   const commotion = [];
   let score = 0, flashT = 0;
 
-  // --- purple GPS line on the street
-  const routeMat = new THREE.MeshBasicMaterial({color: 0x8a4dff, transparent: true, opacity: .82, depthWrite: false});
-  let routeMesh = null, routeKey = '';
+  // --- understated road-level GPS guidance, independent of map and navigation
+  const routeMat = new THREE.MeshBasicMaterial({color:ROUTE_VISUAL.color,vertexColors:true,
+    transparent:true,opacity:1,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+  const arrivalMat = new THREE.MeshBasicMaterial({color:ROUTE_VISUAL.color,transparent:true,opacity:.56,
+    depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+  const arrivalMarker = new THREE.Mesh(new THREE.RingGeometry(.72,.96,32).rotateX(-Math.PI/2),arrivalMat);
+  arrivalMarker.name='gps-world-arrival';arrivalMarker.visible=false;arrivalMarker.renderOrder=3;root.add(arrivalMarker);
+  let routeMesh=null,routeKey='',routeRef=null;
   function updateRoute() {
-    const r = gps?.route, pts = r?.points?.slice(Math.max(0, (gps.progress || 0) - 1)) || [];
-    const p0 = gps?.position?.() || me;
-    const key = r ? r.points.length + ':' + (gps.progress || 0) + ':' + Math.round(p0.x / 4) + ':' + Math.round(p0.y / 4) : '';
-    if (key === routeKey) return; routeKey = key;
-    if (routeMesh) { root.remove(routeMesh); routeMesh.geometry.dispose(); routeMesh = null; }
-    if (!r || pts.length < 1) return;
-    // Densify, then a 1.4 m ribbon 0.3 m above the street from the player to the destination (first 900 m).
-    const line = [[p0.x, p0.y], ...pts.map(p => Array.isArray(p) ? p : [p.x, p.y])], dense = [];
-    let total = 0;
-    for (let i = 1; i < line.length && total < 900; i++) {
-      const [ax, ay] = line[i - 1], [bx, by] = line[i], L = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.ceil(L / 3));
-      for (let k = i === 1 ? 0 : 1; k <= n; k++) dense.push([ax + (bx - ax) * k / n, ay + (by - ay) * k / n]);
-      total += L;
+    const r=gps?.route,p0=gps?.position?.()||me,ground=driving?(car.z??me.z):me.z;
+    const key=r?(gps.progress||0)+':'+Math.round(p0.x/3)+':'+Math.round(p0.y/3)+':'+Math.round(ground):'';
+    if(r===routeRef&&key===routeKey)return;
+    routeRef=r;routeKey=key;
+    if(routeMesh){root.remove(routeMesh);routeMesh.geometry.dispose();routeMesh=null;}
+    arrivalMarker.visible=false;
+    if(!r||!r.points?.length)return;
+    const model=routeRibbonData(r.points,gps.progress||0,p0,vehicleGroundAt,ground);
+    if(!model)return;
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(model.position,3));
+    geo.setAttribute('color',new THREE.Float32BufferAttribute(model.color,4));
+    geo.setIndex(model.index);
+    routeMesh=new THREE.Mesh(geo,routeMat);routeMesh.name='gps-world-ribbon';routeMesh.renderOrder=3;root.add(routeMesh);
+    if(model.marker){
+      const i=model.marker;arrivalMarker.position.set(i.x,i.z,-i.y);arrivalMarker.scale.setScalar(i.scale);
+      arrivalMat.opacity=i.opacity;arrivalMarker.visible=i.opacity>.02;
     }
-    if (dense.length < 2) return;
-    const pos = [], idx = [];let routeZ=driving?(car.z??me.z):me.z;
-    dense.forEach(([x, y], i) => {
-      const [px, py] = dense[Math.max(0, i - 1)], [nx, ny] = dense[Math.min(dense.length - 1, i + 1)], dx = nx - px, dy = ny - py, L = Math.hypot(dx, dy) || 1;
-      routeZ=vehicleGroundAt(x,y,routeZ+.65);
-      const ox=-dy/L*.7,oy=dx/L*.7,h=routeZ+.32;
-      pos.push(x + ox, h, -(y + oy), x - ox, h, -(y - oy));
-      if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-    });
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
-    routeMesh = new THREE.Mesh(geo, routeMat); routeMesh.renderOrder = 3; root.add(routeMesh);
   }
 
   // ---------------------------------------------------------------------------
