@@ -46,3 +46,71 @@ v = createVehicle('sedan'); drive(v, {throttle: 1}, 15); assert.ok(v.gear >= 3 &
 const dist = dt => { const q = createVehicle('sedan'); drive(q, {throttle: 1, steer: .2}, 6, open, dt); return Math.hypot(q.x, q.y); };
 assert.ok(Math.abs(dist(1 / 20) - dist(1 / 60)) / dist(1 / 60) < .02, 'frame rate independent');
 console.log(`Vehicle physics tests passed (sedan 0-100 ${sedan.toFixed(1)} s, van ${van.toFixed(1)} s): accel, top speed, braking, reverse, pitch, steering, stable cornering, handbrake drift, class roll, crashes/damage, gears, frame rate`);
+
+// Same input and road, but with each trim's actual tuning and wheelbase.
+import {BODIES} from '../car_core.mjs';
+function trial(name,dt){
+  const s=BODIES[name],c=createVehicle('sedan');
+  const dims={len:s.len,width:s.width,tune:{...CLASSES.sedan,...s.tune,wheelbase:s.wb,h:s.height*.35}};
+  let time=0;
+  while(c.speed<27.78 && time<12){stepVehicle(c,{throttle:1},dt,open,dims);time+=dt;}
+  assert.ok(time<12);
+  for(let i=0;i<55/dt;i++)stepVehicle(c,{throttle:1,steer:Math.sin(i*dt)*.018},dt,open,dims);
+  assert.ok(c.speed>45 && c.speed<s.tune.maxSpeed+1 && Number.isFinite(c.heading));
+  return time;
+}
+for(const [street,sport] of [['summit','summitR'],['regent','regentS'],['seneca','senecaRS'],['strada','stradaSV']]){
+  const t=trial(sport,1/60);
+  assert.ok(t<trial(street,1/60));
+  assert.ok(Math.abs(trial(sport,1/30)-t)<.05);
+}
+import {highwayHalf} from '../vehicle_physics.js';
+assert.equal(highwayHalf({highway:'motorway',lanes:'2'}),3.3);
+assert.equal(highwayHalf({highway:'motorway_link',lanes:'1'}),1.65);
+assert.equal(highwayHalf({highway:'trunk',bridge:'yes',width:'10'}),5);
+assert.equal(highwayHalf({highway:'motorway',tunnel:'yes'}),0);
+assert.equal(highwayHalf({highway:'footway'}),0);
+
+// Every production profile should be plausible and able to reach city speeds.
+for(const [id,s] of Object.entries(BODIES))if(s.make){
+  const car=createVehicle(s.kind),dims={...s,tune:{...CLASSES[s.kind],...s.tune,wheelbase:s.wb,h:s.height*.35}};
+  assert.ok(s.tune.mass>850&&s.tune.mass<3400,id+' curb mass '+s.tune.mass);
+  for(let i=0;i<300;i++)stepVehicle(car,{throttle:1},1/30,open,dims);
+  assert.ok(car.speed>20&&car.speed<100,id+' launch '+car.speed);
+  car.vx=40;car.vy=car.r=car.steer=0;
+  let slide=0;
+  for(let i=0;i<180;i++){
+    stepVehicle(car,{throttle:.25,steer:i<30?1:0},1/60,open,dims);
+    slide=Math.max(slide,Math.abs(car.vy));
+  }
+  assert.ok(car.heading>.045&&car.heading<.45&&slide<3&&Math.abs(car.r)<.02,id+' highway release '+[car.heading,slide,car.r]);
+}
+
+// The old roadAt() gate treated everything beyond an AI centreline as a
+// wall, even a painted parking lot or a 12 cm curb. Exercise the same
+// production contact predicate throughout a real driving simulation.
+import {vehicleGroundContact,vehicleContains} from '../vehicle_physics.js';
+const env={
+ loaded:(x,y)=>x<50,
+ vehicleGroundAt:(x,y,z)=>x>=5&&x<9?.28:x>=9&&x<22?.12:0.16,
+ railBlocks:()=>false,waterAt:(x,y)=>x>=35?{level:1.2}:null,
+ colliderHit:(x,y,z,r)=>x>=28&&x<29, // actual wall
+};
+v=createVehicle('sedan');v.z=env.vehicleGroundAt(0,0);
+const contact=(x,y)=>vehicleGroundContact(x,y,v,env);
+for(let i=0;i<250;i++){stepVehicle(v,{throttle:.45},DT,contact);v.z=env.vehicleGroundAt(v.x,v.y);}
+assert.ok(v.x>12&&v.health===100,'drive across curb into parking lot '+v.x);
+for(let i=0;i<600;i++){stepVehicle(v,{throttle:.6},DT,contact);v.z=env.vehicleGroundAt(v.x,v.y);}
+assert.ok(v.x<28,'actual wall still blocks');
+const origin={x:0,y:0,z:.16};
+assert.equal(vehicleGroundContact(8,2,origin,env),false);
+assert.equal(vehicleGroundContact(15,2,origin,env),false);
+assert.equal(vehicleGroundContact(36,2,origin,env),'soft');
+assert.equal(vehicleGroundContact(51,2,origin,env),true);
+assert.equal(vehicleGroundContact(28,0,origin,env),true);
+assert.equal(vehicleGroundContact(3,0,origin,{...env,railBlocks:()=>true}),true);
+assert.equal(vehicleGroundContact(3,0,origin,{...env,vehicleGroundAt:()=>5}),true);
+assert.equal(vehicleGroundContact(36,0,{...origin,z:6},{...env,vehicleGroundAt:()=>6}),false,'road deck above river remains passable');
+assert.equal(vehicleContains({x:0,y:0,heading:0},{len:4.8,width:1.8},0,1.3),false,'no phantom circle in adjacent lane');
+assert.equal(vehicleContains({x:0,y:0,heading:0},{len:12.2,width:2.55},5.8,0),true,'bus actually blocks along its full visible length');
+console.log('Parking, sidewalk, obstacle, water, grade and actual traffic-footprint regression tests passed');

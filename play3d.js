@@ -21,18 +21,23 @@ import {crispWall, applyFacadeFx, disableFacadeFx, FX} from '/facade_fx.js';
 import {SharedWorld} from '/shared3d.js';
 import * as Water from '/water3d.js';
 import {createOpenWorld} from '/open_world.js';
+import {parkingMarkings} from '/parking_layout.mjs';
+import {conformTerrainTriangle, terrainMeshHeight, barrierRing, spatialCells, cellItems} from '/road_grade_core.mjs';
 import {createShell, worldFrameMode} from '/game_shell.js';
 import {GameClock, skyAt, density, START_HOUR, SAVE_KEY, readSave} from '/world_sim.js';
-import {Weather, SNOW, NIGHT, WET, SIGHT} from '/weather.js';
+import {Weather, SNOW, NIGHT, WET, SIGHT, snowify} from '/weather.js';
 import {Radio} from '/radio.js';
 import {Life} from '/life.js';
 import {mainCurbPlan, curbPanels, roadJunctions} from '/curb_layout.mjs';
 import {facesNorth, streetEdges, ccw as curbRing} from '/kit_core.mjs';
 import {Dressing, lampGlow, tickStreet, parkedCars, tickParked} from '/street_detail.js';
 import {tickProps, loadProps, hasProp, placeProps as placeScanned} from '/props3d.js';
+import {addSurveyObjects} from '/survey_objects3d.js';
+import {mergedPoints} from '/street_asset_core.mjs';
+import {registerTurf,tickGrass,setGrassScan,groundGrass} from '/foliage3d.js';
 import {plantTrees, leafLitter, litterTexture, leafTexture, tickTrees, settleHeights, treePits} from '/tree3d.js';
 import {flagstones, flagAngle, flagUV} from '/sidewalk.js';
-import {addPuddles, updateReflection} from '/wet_reflect.js';
+import {addPuddles, addLowRelief, updateReflection} from '/wet_reflect.js';
 import {attach as attachRelief, detach as detachRelief, RELIEF as STREET_RELIEF} from '/relief3d.js';
 import {build as buildDefects} from '/defects3d.js';
 import {initPavement, attachPavement, detachPavement, pave, GRAIN, PAVE} from '/pavement3d.js';
@@ -40,7 +45,8 @@ import {FAMILIES as CITY, classify, lookOf} from '/city_families.mjs';
 import {FormBatch, tickForms} from '/forms3d.js';
 import {KIT, KIT_SPECS, buildKit, MAIN_STREET, mainStreetSpec, streetHeight} from '/kit3d.js';
 import {loadHumanoid, humanoidReady, makeSkinned, ClipAnimator} from '/humanoid.js';
-import {setCarQuality, tickCars} from '/car3d.js';
+import {demoCar,BODIES} from '/car_core.mjs';
+import {setCarQuality, tickCars, releaseShowroomCar} from '/car3d.js';
 import {createMover, stepMover, knockDown} from '/locomotion.js';
 import {CameraRig} from '/camera_rig.js';
 import {Footsteps} from '/sfx.js';
@@ -52,9 +58,92 @@ import {createReviewControls} from '/review_controls.mjs';
 const qs = new URLSearchParams(location.search);
 const sibleyTour=qs.get('tour')==='sibley';
 const REVIEW = reviewPoint(qs.get('review'));
+// Standalone garage. Stop before city startup so browsing spends no map or save budget.
+import {vehicleModel as showroomModel} from '/vehicles.js';
+if(qs.get('drive')==='garage'&&!REVIEW&&!sibleyTour){
+  const dialog=document.createElement('dialog');
+  dialog.id='rocGarage';
+  dialog.innerHTML=`<style>
+  #rocGarage{color:#faf7ee;background:#101417;box-sizing:border-box;max-width:none;max-height:none;width:100vw;height:100dvh;border:0;margin:0;padding:clamp(14px,3vw,46px);font:16px Arial,sans-serif;overflow:auto;color-scheme:dark;display:flex;flex-direction:column;gap:12px;text-align:left}
+  #rocGarage *{box-sizing:border-box}
+  #rocGarage header,#rocGarage footer,#rocGarage section{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  #rocGarage strong{font:bold italic clamp(20px,3vw,36px) Arial;letter-spacing:-1px}
+  #rocGarage small{font:bold 11px Arial;letter-spacing:1.6px;color:#ffbf56;text-transform:uppercase}
+  #rocGarage a{color:#ebe9df;text-decoration:none;font-weight:bold}
+  #rocGarage select,#rocGarage button{margin:0;padding:11px;border:1px solid #4c5055;border-radius:5px;background:#20272d;color:white;font:600 16px Arial;cursor:pointer}
+  #rocGarage label{min-width:0;flex:1;display:grid;gap:5px}
+  #rocGarage select{width:100%;min-width:0}
+  #rocGarage article{position:relative;flex:1;min-height:196px;overflow:hidden;border-radius:9px;background:radial-gradient(ellipse at 50% 65%,#7d8791,#384147 55%,#1b2227)}
+  #rocGarage canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+  #rocGarage aside{position:absolute;bottom:9px;left:14px;font:12px Arial;color:#eee;pointer-events:none}
+  #rocGarage output{font:bold 15px Arial;color:#cbd3d9;line-height:1.6}
+  #rocGarage #roadTest{padding:15px 24px;border-radius:5px;background:#ffbd51;color:#15181b;text-transform:uppercase;letter-spacing:1px}
+  @media(max-height:580px){#rocGarage{padding:10px 18px;gap:6px}#rocGarage strong{font-size:19px}#rocGarage select,#rocGarage button,#rocGarage #roadTest{padding:7px}#rocGarage article{min-height:175px}#rocGarage>small:last-child{display:none}}
+  @media(max-width:550px){#rocGarage{gap:10px}#rocGarage #roadTest{width:100%;text-align:center}#rocGarage section{gap:8px}#rocGarage aside{font-size:11px}}
+  </style>
+  <header><strong>ROC BOTTOM &nbsp; / &nbsp; GARAGE</strong><a href="./">Main menu</a></header>
+  <small data-count></small>
+  <section><label><small>Make</small><select aria-label="Make"></select></label><label><small>Model</small><select aria-label="Model"></select></label></section>
+  <article><canvas aria-label="3D vehicle preview"></canvas><aside>Drag to rotate</aside></article>
+  <section><button aria-label="Previous vehicle">←</button><strong data-title></strong><button aria-label="Next vehicle">→</button></section>
+  <footer><output></output><a id="roadTest">Test drive →</a></footer>
+  <small style="color:#abb5bb;letter-spacing:.6px">Fictional models · Test drives leave your save untouched</small>`;
+  document.body.append(dialog);dialog.showModal();
+  dialog.querySelector('select').focus();
+  dialog.oncancel=e=>{e.preventDefault();location.assign('./')};
+  const [make,model]=dialog.querySelectorAll('select'), stage=dialog.querySelector('article'),surface=dialog.querySelector('canvas');
+  const cars=Object.keys(BODIES).filter(k=>BODIES[k].make).sort((a,b)=>BODIES[a].label.localeCompare(BODIES[b].label));
+  const makes=[...new Set(cars.map(k=>BODIES[k].make))];
+  dialog.querySelector('[data-count]').textContent=makes.length+' makes   /   '+cars.length+' models';
+  for(const m of makes)make.add(new Option(m,m));
+  const view=new THREE.WebGLRenderer({canvas:surface,alpha:true,antialias:true});
+  view.setPixelRatio(Math.min(1.5,devicePixelRatio));view.toneMapping=THREE.ACESFilmicToneMapping;
+  const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(30,1,.05,60);
+  scene.add(new THREE.HemisphereLight(0xe7f3ff,0xccb49f,1.8));
+  for(const [x,y,z,c,i] of [[3,6,4,0xfff3da,2.7],[-4,3,-4,0xd4eaff,2.4]]){
+    const key=new THREE.DirectionalLight(c,i);key.position.set(x,y,z);scene.add(key);
+  }
+  let car,angle=.94,frame=0,previous;
+  function draw(){
+    frame=0;
+    const w=stage.clientWidth,h=stage.clientHeight,s=BODIES[model.value];
+    if(!w||!h||!car)return;
+    if(surface.width!==Math.floor(w*view.getPixelRatio())||surface.height!==Math.floor(h*view.getPixelRatio()))view.setSize(w,h,false);
+    cam.aspect=w/h;cam.updateProjectionMatrix();
+    const radius=Math.hypot(s.len,s.width)*.5;
+    const distance=Math.max(1.74*radius+2.38*s.height,4.45*radius/cam.aspect);
+    cam.position.set(Math.sin(angle)*distance,s.height*.48+distance*.176,Math.cos(angle)*distance);
+    cam.lookAt(0,s.height*.42,0);tickCars();view.render(scene,cam);
+  }
+  const redraw=()=>{if(!frame)frame=requestAnimationFrame(draw)};
+  function choose(id){
+    const s=BODIES[id],d=demoCar(id);
+    make.value=s.make;model.replaceChildren();
+    for(const k of cars)if(BODIES[k].make===s.make)model.add(new Option(BODIES[k].model,k));
+    model.value=id;
+    if(car){scene.remove(car);releaseShowroomCar(car);}
+    car=showroomModel(d.kind,d.color,d.variant,{parked:true,far:false});
+    scene.add(car);
+    dialog.querySelector('[data-title]').textContent=s.model;
+    dialog.querySelector('output').textContent=Math.round(s.tune.power/745.7)+' hp   /   '+Math.round(s.tune.mass*2.205).toLocaleString('en-US')+' lb   /   '+(s.electric?'Electric':s.kind==='pickup'?'Pickup':s.rear==='deck'&&s.seams.length===2?'Coupe':s.kind.toUpperCase());
+    const url=new URL(location.href);url.searchParams.set('drive',id);url.searchParams.set('start','0');
+    dialog.querySelector('#roadTest').href=url.href;
+    const here=new URL(location.href);here.hash=id;history.replaceState(null,'',here.href);redraw();
+  }
+  make.onchange=()=>choose(cars.find(k=>BODIES[k].make===make.value));
+  model.onchange=()=>choose(model.value);
+  dialog.querySelectorAll('button').forEach((btn,i)=>btn.onclick=()=>choose(cars[(cars.indexOf(model.value)+2*i-1+cars.length)%cars.length]));
+  surface.onpointerdown=e=>{previous=e.clientX;surface.setPointerCapture(e.pointerId)};
+  surface.onpointermove=e=>{if(surface.hasPointerCapture(e.pointerId)){angle-=(e.clientX-previous)*.012;previous=e.clientX;redraw()}};
+  new ResizeObserver(redraw).observe(stage);
+  const wanted=location.hash.slice(1);choose(cars.includes(wanted)?wanted:'stradaSV');
+  // Selection links navigate to the normal game entry point in a fresh document.
+  await new Promise(resolve=>dialog.addEventListener('close',resolve,{once:true}));
+}
+const driveDemo=REVIEW||sibleyTour?null:demoCar(qs.get('drive'));
 let reviewControls=null;
 const reviewChanges=new Map();
-const reviewStorage=REVIEW ? { getItem:key=>reviewChanges.has(key)?reviewChanges.get(key):localStorage.getItem(key),
+const reviewStorage=REVIEW||driveDemo ? { getItem:key=>reviewChanges.has(key)?reviewChanges.get(key):localStorage.getItem(key),
   setItem:(key,value)=>reviewChanges.set(key,String(value)) } : undefined;
 const ChunkStream = window.ChunkStream, ROCControls = window.ROCControls;
 const NEWS = [
@@ -214,7 +303,8 @@ function setupPost() {
 let REFLECT_ON = true;
 let renderDirty = true, worldWarmed = false, lastPresented = -Infinity, lastFrameMode = 'hidden';
 function prepareStreaming() {
-  if (QUALITY.trees) tickTrees(scene, camera, {woodMat: TRUNK, leafMat: CROWN, low: LOW, shadows: !LOW});
+  if (QUALITY.trees) tickTrees(scene, camera, {woodMat: TRUNK, leafMat: CROWN, low: LOW, shadows: !LOW,winter:WEATHER?.season==='winter'});
+  tickGrass(scene,camera,{low:LOW,dt:camDt,season:WEATHER?.season,enabled:QUALITY.trees});
   sibleyHall.tick(camera,me);
   tickPhotoreal(camera); tickProps(camera); tickPlace(performance.now());
 }
@@ -435,6 +525,8 @@ function lawnMaterial(features, trees, x0, y0, size, disposables) {
   const material = GROUND_PLAIN.clone();
   material.color = GROUND_PLAIN.color; // share seasonal snow tint
   material.map = map;
+  // Clones do not inherit onBeforeCompile; give each tile the shared scan and snow hook.
+  delete material.userData.snowy; groundGrass(material); snowify(material,.9);
   coat(material,"grass",LOW);
   disposables.push(material, map);
   return material;
@@ -506,9 +598,9 @@ function grassTexture() { // mown turf: uneven patches, blades in several greens
 const GROUND_DETAIL = GRAIN;
 const PLAZA = new THREE.MeshStandardMaterial({map: WALK.map, roughness: .95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1}); flagstones(PLAZA, {size: 1.83, tone: [.33, .305, .27]});
 // Puddles with reflections of the street (wet_reflect.js; invented puddle positions). Not on Low.
-if (!LOW) { addPuddles(ROAD, 1); addPuddles(WALK, .6); addPuddles(PLAZA, .7); }
+if (!LOW) { addPuddles(ROAD, 1); addPuddles(WALK, .6); addPuddles(PLAZA, .7); } else { addLowRelief(ROAD,1); addLowRelief(WALK,.6); addLowRelief(PLAZA,.7); }
 const GRASS = new THREE.MeshStandardMaterial({map: grassTexture(), roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2});
-const isGrass = f => f.geometry?.type === 'Polygon' && (f.tags?.landuse === 'grass' || f.tags?.natural === 'grass' || f.tags?.leisure === 'pitch' && f.tags?.surface === 'grass');
+const isGrass = f => f.geometry?.type === 'Polygon' && (f.tags?.landuse === 'grass' || ['grass','grassland'].includes(f.tags?.natural) || f.tags?.landuse === 'meadow' || f.tags?.leisure === 'pitch' && f.tags?.surface === 'grass');
 const WATER = new THREE.MeshStandardMaterial({color: 0x3d6378, roughness: 0.2, metalness: 0.1});
 const PARK = new THREE.MeshStandardMaterial({color: 0x587a46, roughness: 1});
 const TRUNK = new THREE.MeshStandardMaterial({color: 0x7a6552, roughness: 1}); // grey-brown bark (reads near-black under dense canopy if darker)
@@ -816,6 +908,18 @@ async function loadPhotographicMaterials() {
     } catch { return null; }
   }
   await Promise.all([
+    loader.loadAsync('/vendor/grass-scan.jpg').then(t=>{
+      t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=anisotropy;
+      const old=GRASS.map;GRASS.map=t;GRASS.needsUpdate=true;old?.dispose();setGrassScan(t);groundGrass(GROUND_PLAIN);groundGrass(PARK);
+    }).catch(()=>{}),
+    !LOW&&loader.loadAsync('/vendor/grass-normal.jpg').then(t=>{
+      t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=anisotropy;GRASS.normalMap=t;GRASS.normalScale.set(.55,.55);GRASS.needsUpdate=true;
+    }).catch(()=>{}),
+    loader.loadAsync('/vendor/concrete-grain.jpg').then(t=>{
+      t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=anisotropy;
+      WALK.map?.dispose();WALK.map=t;PLAZA.map=t;CURB.map=t;
+      for(const m of [WALK,PLAZA,CURB])m.needsUpdate=true;
+    }).catch(()=>{}),
     ...[['bark',TRUNK]].map(async ([role,mat])=>{
       const [color,normal,rough] = await Promise.all(['color','normal','rough'].map(ch=>LOW&&ch!=='color'?null:get(role,ch)));
       if(color){mat.map?.dispose();mat.map=color;mat.color.set(role==='bark'?0xb3a596:0xffffff);genericMaterials++;} // wet street-tree bark reads dark
@@ -853,6 +957,7 @@ function segmentDistance(x, y, p, q) {
   return Math.hypot(x - p[0] - dx * t, y - p[1] - dy * t);
 }
 let world = null, stream = null, detail = null, detailSet = new Set(), reliefInfo = null, defectsInfo = null;
+const surfaceAvailable=(info,id)=>!!info?.ready&&(!Array.isArray(info.chunks)||info.chunks.includes(id));
 
 async function detailFor(id) {
   { const [size, i, j] = id.split(':').map(Number); await photorealAround((i + .5) * size, (j + .5) * size, size); } // which photographic buildings stand here (photoreal3d.js)
@@ -869,13 +974,13 @@ async function detailFor(id) {
     }));
   }
   // Cracks and joints found in Mapillary street photos (world_defects.py): not on Low.
-  const defects = !LOW && defectsInfo?.ready ? await fetch('/api/detail/defects?id=' + encodeURIComponent(id)).then(r => r.ok ? r.json() : null).catch(() => null) : null;
+  const defects = surfaceAvailable(defectsInfo,id) && (!LOW || window.ROC?.web) ? await fetch('/api/detail/defects?id=' + encodeURIComponent(id)).then(r => r.ok ? r.json() : null).catch(() => null) : null;
   if (!detailSet.has(id)) return {data: null, texture: null, game, reviewed, defects};
   const [data, texture, relief] = await Promise.all([
     fetch('/api/detail/chunk?id=' + encodeURIComponent(id)).then(r => r.ok ? r.json() : null).catch(() => null),
     loader.loadAsync('/api/detail/ortho?id=' + encodeURIComponent(id)).catch(() => null),
     // Measured street relief (County LiDAR 2017): puddles and uneven shading, not on Low.
-    !LOW && reliefInfo?.ready ? fetch('/api/detail/relief?id=' + encodeURIComponent(id)).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null) : null]);
+    surfaceAvailable(reliefInfo,id) && (!LOW || window.ROC?.web) ? fetch('/api/detail/relief?id=' + encodeURIComponent(id)).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null) : null]);
   if (texture) { texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = anisotropy; texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping; }
   return {data, texture, game, reviewed, relief, defects};
 }
@@ -971,17 +1076,8 @@ function buildChunk(id, features, d, streets) {
   // Dimensions and markings are estimates unless supplied by OSM tags.
   const roads = new Builder(), walks = new Builder(), yellow = new Builder(), white = new Builder(), curbs = new Builder();
   const up = [0,1,0];
-  const meshHeight = (x,y) => {
-    // Match the actual rendered terrain triangles rather than the finer collision grid.
-    if (!terrain) return fallbackGround;
-    const step=QUALITY.terrainStep, grid=terrain.grid*step;
-    const i=Math.min(Math.floor((terrain.n-1)/step)-1,Math.max(0,Math.floor((x-x0)/grid)));
-    const j=Math.min(Math.floor((terrain.n-1)/step)-1,Math.max(0,Math.floor((y-y0)/grid)));
-    const u=Math.max(0,Math.min(1,(x-x0)/grid-i)), v=Math.max(0,Math.min(1,(y-y0)/grid-j));
-    const n=terrain.n,H=terrain.h,k=j*step*n+i*step;
-    const a=H[k],b=H[k+step],c=H[k+step*n],d=H[k+step*n+step];
-    return u>=v ? a+(b-a)*u+(d-b)*v : a+(d-c)*u+(c-a)*v;
-  };
+  const meshHeight = (x,y) => terrain ? terrainMeshHeight(terrain,x,y,QUALITY.terrainStep) : fallbackGround;
+  const barrierSolids=[];
   // Batch edge attenuation separately from the opaque curb. World coordinates
   // stay fixed through camera movement. Only place detail on a known support.
   const contacts=new Builder(), joints=new Builder();
@@ -1058,6 +1154,7 @@ function buildChunk(id, features, d, streets) {
       fronts.push({a:outline[e.i],b:outline[(e.i+1)%outline.length],seed:hash(key),door:style==='atrium' ? .157 : .5});
     }
   }
+  let grassAreas=[];
   if (streets) {
     const parking = new Builder(), bike = new Builder(), grass = new Builder();
     const plaza = new Builder();
@@ -1074,8 +1171,9 @@ function buildChunk(id, features, d, streets) {
     const inPlaza = r => { if (!r || r.length < 3) return false; let cx = 0, cy = 0; r.forEach(([x, y]) => { cx += x / r.length; cy += y / r.length; });
       if (!insideRing(cx, cy, r)) [cx, cy] = r[0]; const lx = cx - x0, ly = cy - y0;
       return streets.some(sf => sf.kind === 'sidewalk' && insideRing(lx, ly, sf.rings[0]) && sf.rings.slice(1).some(h => insideRing(lx, ly, h))); };
-    const turf = lawns.flatMap(f => rings(f).slice(0, 1).map(r => clipRing(r, x0, y0, x1, y1)).map(r => [r, inPlaza(r)]))
-      .filter(([r]) => r.length >= 3).map(([r, raised]) => ({kind: 'grass', lift: raised ? .25 : undefined, rings: [r.map(([x, y]) => [x - x0, y - y0])]}));
+    const turf = lawns.map(f => rings(f).map(r=>clipRing(r,x0,y0,x1,y1)).filter(r=>r.length>=3))
+      .filter(rs=>rs.length).map(rs=>({kind:'grass',lift:inPlaza(rs[0])?.25:undefined,rings:rs.map(r=>r.map(([x,y])=>[x-x0,y-y0]))}));
+    grassAreas=turf;
     for (const surface of [...turf, ...streets]) {
       const rs = surface.rings.map(r=>r.map(([x,y])=>[x+x0,y+y0]));
       if(surface.kind==='sidewalk')for(const ring of rs){
@@ -1129,10 +1227,24 @@ function buildChunk(id, features, d, streets) {
           const m=[(a[0]+b[0])/2,(a[1]+b[1])/2]; draw(a,m,c); draw(m,b,c); return;
         }
         if((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])<0) [b,c]=[c,b];
-        const xyz=pt=>V(...pt,meshHeight(...pt)+(surface.lift??lift[surface.kind])), uv=pt=>paved?flagUV(pt[0],pt[1],turn):pt.map(v=>v/4);
-        builders[surface.kind]?.tri(xyz(a),xyz(b),xyz(c),up,uv(a),uv(b),uv(c));
+        const xyz=pt=>V(...pt,meshHeight(...pt)+(surface.lift??lift[surface.kind])), uv=pt=>paved?flagUV(pt[0],pt[1],turn):pt.map(v=>v/(surface.kind==='grass'?2:4));
+        // On steep terrain, intersect the pavement with the very same diagonal
+        // terrain mesh; otherwise thin road triangles cut into the grassy bank.
+        let pieces=[[a,b,c]];
+        if(terrain&&['road','sidewalk','parking','white','yellow','bike','crosswalk'].includes(surface.kind)){
+          const heights=[a,b,c].map(pt=>meshHeight(...pt)),grid=terrain.grid*QUALITY.terrainStep;
+          if(Math.max(...heights)-Math.min(...heights)>.32)pieces=conformTerrainTriangle([a,b,c],x0,y0,grid);
+        }
+        for(const [p,q,r] of pieces)builders[surface.kind]?.tri(xyz(p),xyz(q),xyz(r),up,uv(p),uv(q),uv(r));
       };
       for(const tri of triangles) draw(...tri.map(i=>pts[i]));
+    }
+    // Parking paint is driven by mapped spaces or conservative bay estimates beside mapped aisles.
+    // No collision objects here. Batch into the existing paint mesh and follow the lot's surface.
+    for(const {a,b} of window.ROC?.web ? [] : parkingMarkings(features,streets,[x0,y0,x1,y1])){
+      const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy),n=Math.ceil(len/.75);
+      if(len<.01)continue;
+      for(let i=0;i<n;i++)strip(white,a[0]+dx*i/n,a[1]+dy*i/n,a[0]+dx*(i+1)/n,a[1]+dy*(i+1)/n,-dy/len,dx/len,-.055,.055,.145);
     }
     // Motorways and ramps: a concrete barrier on the inner (left) edge of each one-way carriageway and a
     // guardrail on the outer edge; ramps get guardrails both sides. Ends of each way (30 m) stay open where
@@ -1145,6 +1257,9 @@ function buildChunk(id, features, d, streets) {
           if (L < .05 || !((ax + bx) / 2 >= x0 && (ax + bx) / 2 < x1 && (ay + by) / 2 >= y0 && (ay + by) / 2 < y1)) continue;
           const nx = -dy / L * side, ny = dx / L * side;
           const at = (x, y, k) => { const o = half + prof[k][0]; return V(x + nx * o, y + ny * o, meshHeight(x + nx * half, y + ny * half) + .16 + prof[k][1]); };
+          const ring=barrierRing([ax,ay],[bx,by],nx,ny,half,prof);
+          const h0=meshHeight(ax+nx*half,ay+ny*half)+.16,h1=meshHeight(bx+nx*half,by+ny*half)+.16;
+          barrierSolids.push({rings:[ring],box:bbox(ring),base:Math.min(h0,h1),top:Math.max(h0,h1)+Math.max(...prof.map(p=>p[1])),barrier:true});
           for (let k = 1; k < prof.length; k++) {
             const A = at(ax, ay, k - 1), B = at(bx, by, k - 1), C = at(bx, by, k), D = at(ax, ay, k);
             const e = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], f = [D[0] - A[0], D[1] - A[1], D[2] - A[2]];
@@ -1189,7 +1304,7 @@ function buildChunk(id, features, d, streets) {
   } else for (const f of features) {
     if(f.kind!=='road') continue;
     const tags=f.tags||{}, hw=tags.highway;
-    if(tags.bridge==='yes'||tags.tunnel==='yes'||['steps','construction','proposed'].includes(hw)) continue;
+    if((tags.bridge&&tags.bridge!=='no')||(tags.tunnel&&tags.tunnel!=='no')||tags.indoor==='yes'||(Number(tags.layer)<0)||(['footway','cycleway','path','pedestrian'].includes(hw)&&Number(tags.layer)>0)||['steps','construction','proposed'].includes(hw)) continue;
     const path=['footway','path','cycleway','pedestrian'].includes(hw);
     const major=['motorway','trunk','primary','secondary','tertiary'].includes(hw);
     const taggedWidth=Number(tags.width), lanes=Number(tags.lanes);
@@ -1222,12 +1337,12 @@ function buildChunk(id, features, d, streets) {
   add(curbs.geometry(),CURB,false,true);
   // Street furniture placed from evidence (world_furniture.py: Mapillary detections, then OSM points).
   // Where Mapillary saw the street lights, they replace the regular curb pattern in this chunk.
-  const furniture = (d.data?.furniture || []).filter(f => f.x >= x0 && f.x < x1 && f.y >= y0 && f.y < y1);
+  const furniture = mergedPoints(d.data?.furniture || [],[x0,y0,x1,y1]);
   const seenLamps = furniture.filter(f => f.k === 'lamp' && f.src === 'mapillary');
   if (seenLamps.length) { lamps.length = 0; for (const f of seenLamps) lamps.push([f.x, f.y]); }
   // Orientation: the nearest mapped carriageway within 25 m. Rochester street kit props (props3d isKit) face
   // traffic with their +Z (Blender -Y); benches, bins and racks turn to face the walk, as in tools/roc_street.
-  const carriageways = features.filter(f => f.kind === 'road' && !['footway', 'path', 'cycleway', 'pedestrian', 'steps', 'service'].includes(f.tags?.highway));
+  const carriageways = features.filter(f => f.kind === 'road' && !['footway', 'path', 'cycleway', 'pedestrian', 'steps', 'service'].includes(f.tags?.highway) && !(f.tags?.bridge&&f.tags.bridge!=='no')&&!(f.tags?.tunnel&&f.tags.tunnel!=='no')&&!(Number(f.tags?.layer)<0));
   const faceStreet = (x, y) => {
     let best = 625, nx = 0, ny = 0;
     for (const f of carriageways) for (let i = 1; i < f.points.length; i++) {
@@ -1262,21 +1377,21 @@ function buildChunk(id, features, d, streets) {
     const extras=mainCurbPlan(fronts,curbEdges,clear,walk,(x,y)=>meshHeight(x,y)+.28);
     const groups={};
     for(const item of extras){
+      if(['bench','bin','bike_rack','meter'].includes(item.k))continue; // unknown locations are not surveyed fixtures
       const role=['tree','planter'].includes(item.k)?'curb_'+item.k:item.k;
       (groups[role] ||= []).push(item);
     }
     for(const [role,items] of Object.entries(groups)) placeScanned(role,items,group);
   }
-  if (!LOW && furniture.length) {
-    const ROLE = {bench: 'bench', bin: 'bin', hydrant: 'hydrant', utility_box: 'utility_box', manhole: 'manhole', power_pole: 'power_pole', bike_rack: 'bike_rack', drain: 'drain', meter: 'meter'};
-    const byRole = {};
-    for (const f of furniture) { let role = ROLE[f.k]; if (!role) continue;
-      if (role === 'manhole') { const v = ['manhole', 'manhole_1', 'manhole_2'][Math.floor(hash2(f.x, f.y) * 3) % 3]; if (hasProp(v)) role = v; }
-      const flat = role.startsWith('manhole') || role === 'drain';
-      (byRole[role] ||= []).push({x: f.x, y: f.y, z: meshHeight(f.x, f.y) + (flat ? .01 : .28), rot: role.startsWith('manhole') ? hash2(f.x, f.y) * 6.283 : turn(ROLE[f.k], f)}); }
-    for (const [role, items] of Object.entries(byRole)) placeScanned(role, items, group, {shadows: !role.startsWith('manhole') && role !== 'drain'});
+  if (furniture.length) {
+    const built=new Set(['bench','bin','hydrant','manhole','power_pole','bike_rack','drain','utility_box','post_box','stop_sign','meter']);
+    const mapped=furniture.filter(f=>built.has(f.k)).map(f=>({...f,rot:turn(f.k,f)+(f.k==='stop_sign'?Math.PI/2:0)}));
+    addSurveyObjects(group,mapped,(x,y,k)=>meshHeight(x,y)+(['manhole','drain'].includes(k)?.17:.28));
   }
-  if (lamps.length && hasProp('lamp')) {
+  if(seenLamps.length){
+    addSurveyObjects(group,seenLamps.map(f=>({...f,rot:turn('lamp',f)})),(x,y)=>meshHeight(x,y)+.28);
+    const glow=lampGlow(seenLamps.map(f=>({x:f.x,y:f.y,ground:meshHeight(f.x,f.y)+.28,head:4.45})),{low:LOW});group.add(glow.group);disposables.push(...glow.disposables);
+  } else if (lamps.length && hasProp('lamp')) {
     placeScanned('lamp', lamps.map(([x, y]) => ({x, y, z: meshHeight(x, y) + .28, rot: turn('lamp', {x, y})})), group);
     const glow = lampGlow(lamps.map(([x, y]) => ({x, y, ground: meshHeight(x, y) + .28, head: 4.15})), {low: LOW});
     group.add(glow.group); disposables.push(...glow.disposables);
@@ -1323,7 +1438,7 @@ function buildChunk(id, features, d, streets) {
   // Buildings: walls owned by the chunk containing each edge midpoint; roofs clipped to the chunk square.
   const swatchRoofs = new Builder(), painted = new Map();
   const libertyBatches = new Map(), sibleyBatches = new Map();
-  const walls = Object.fromEntries(STYLES.map(s => [s, new Builder()])), roofs = new Builder(), colliders = [...parkedSolid];
+  const walls = Object.fromEntries(STYLES.map(s => [s, new Builder()])), roofs = new Builder(), colliders = [...parkedSolid,...barrierSolids];
   const soffits = new Builder(), lobbyFloors = new Builder(), columns = [], parapets = new Builder(), units = [];
   let handMatched = 0;
   // Street detail (storefronts, awnings, signs, fire escapes) on walls that face a street, downtown only.
@@ -1963,10 +2078,26 @@ function buildChunk(id, features, d, streets) {
     mesh.rotation.y=Math.atan2(dy,dx);
     disposables.push(mat,f.texture);
   }
+  if(QUALITY.trees&&grassAreas.length){
+    const masks=grassAreas.map(a=>({rings:a.rings,box:bbox(a.rings[0]),lift:a.lift??.07}));
+    const blocked=(streets||[]).filter(s=>['road','sidewalk','parking','plaza','bike'].includes(s.kind));
+    const blockCells=spatialCells(blocked,s=>bbox(s.rings[0]));
+    const buildings=colliders.filter(c=>!c.parked&&c.rings?.length),buildCells=spatialCells(buildings,c=>c.box,16,.3);
+    const localBoxes=masks.map(m=>[m.box[0]+x0,m.box[1]+y0,m.box[2]+x0,m.box[3]+y0]);
+    registerTurf(group,[x0,y0,x1,y1],localBoxes,(x,y)=>{
+      const a=x-x0,b=y-y0;
+      const m=masks.find(m=>a>m.box[0]+.09&&a<m.box[2]-.09&&b>m.box[1]+.09&&b<m.box[3]-.09&&insideSurface(a,b,m.rings));
+      if(!m||Water.waterAt(x,y)||photorealCovers(x,y)||cellItems(blockCells,a,b).some(s=>insideSurface(a,b,s.rings))||cellItems(buildCells,x,y).some(c=>insideSurface(x,y,c.rings)))return null;
+      // Keep every blade's root on the same mapped terrain as the grass surface.
+      return meshHeight(x,y)+m.lift;
+    });
+  }
   scene.add(group);
   renderer.shadowMap.needsUpdate = true;
   coatScene(group,LOW,true);
-  return {group, colliders, disposables, detail: !!d.data, photo: !!d.texture, exported: exportedIds.size, scans:d.game?.scans?.length||0, reviewed:(d.reviewed||[]).filter(Boolean).length, handMatched};
+  const collisionCells=spatialCells(colliders,b=>b.box,16,.4);
+  const surfaceCells=streets?spatialCells(streets.filter(s=>['sidewalk','road','parking'].includes(s.kind)),s=>bbox(s.rings[0])):null;
+  return {group, colliders, collisionCells, surfaceCells, disposables, detail: !!d.data, photo: !!d.texture, exported: exportedIds.size, scans:d.game?.scans?.length||0, reviewed:(d.reviewed||[]).filter(Boolean).length, handMatched};
 }
 
 function fillPolygon(builder, rs, h, uvOf, color) {
@@ -2010,7 +2141,7 @@ function syncChunks() {
       if (data.streets && !data.streets.some(s => s.forecourt)) data.streets.push(...photorealPaving(id));
       const built = buildChunk(id, data.features, d, data.streets);
       chunks.set(id, built);
-      if (d.defects && built.group) built.defects = buildDefects(built.group, d.defects, (x, y) => walkGroundAt(x, y), V, built.disposables);
+      if (d.defects && built.group) built.defects = buildDefects(built.group, d.defects, (x, y) => groundSurfaceAt(x, y), V, built.disposables);
       if (d.relief) attachRelief(renderer, id, d.relief, other => { const [s, x, y] = other.split(':').map(Number); return Math.hypot((x + .5) * s - me.x, (y + .5) * s - me.y); });
       // Real tone of the asphalt from the aerial (made by Studio on first use, so it may arrive a moment later).
       if (detailSet.has(id)) fetch('/api/detail/pavement?id=' + encodeURIComponent(id)).then(r => r.ok ? r.arrayBuffer() : null).then(b => { if (b && chunks.get(id) === built) attachPavement(renderer, id, b, other => { const [s, x, y] = other.split(':').map(Number); return Math.hypot((x + .5) * s - me.x, (y + .5) * s - me.y); }); }).catch(() => {});
@@ -2038,20 +2169,20 @@ function upgradeHero() {
 const me = Object.assign(createMover(), {phase: 0, ready: false, crouchOn: false, health: 100, armor: 0});
 const RADIUS = 0.35;
 
-function colliderHit(x, y, z) {
-  if (SHARED?.hit(x, y, z)) return true;
+function colliderHit(x, y, z, radius=RADIUS) {
+  if (SHARED?.hit(x, y, z, radius)) return true;
   for (const c of chunks.values()) {
     if (!c.colliders) continue;
-    for (const b of c.colliders) {
+    for (const b of radius<=.4&&c.collisionCells ? cellItems(c.collisionCells,x,y) : c.colliders) {
       const [a, bb, cc, d] = b.box;
-      if (x < a - RADIUS || x > cc + RADIUS || y < bb - RADIUS || y > d + RADIUS || z > b.top - 0.2) continue;
+      if (x < a - radius || x > cc + radius || y < bb - radius || y > d + radius || z > b.top - (b.barrier ? .02 : .2) || b.barrier && z < b.base - .2) continue;
       if (b.civic==='osm-way-108356292' && z<36.73 && z>10 && !OW?.driving) {
         const hit=sibleyHall.hit(x,y,z);
         if(hit===true) return true;
         if(hit===false) continue;
       }
-      for (let k = 0; k < 9; k++) {
-        const px = k ? x + Math.cos(k * Math.PI / 4) * RADIUS : x, py = k ? y + Math.sin(k * Math.PI / 4) * RADIUS : y;
+      for (let k = 0; k < (radius>0?9:1); k++) {
+        const px = k ? x + Math.cos(k * Math.PI / 4) * radius : x, py = k ? y + Math.sin(k * Math.PI / 4) * radius : y;
         if (insideRing(px, py, b.rings[0]) && !b.rings.slice(1).some(r => insideRing(px, py, r))) return true;
       }
     }
@@ -2093,18 +2224,16 @@ addEventListener('mouseup', e => { if (e.button === 2) cam.aimHeld = false; });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 const input = ROCControls ? new ROCControls.Input(window.localStorage) : null;
 
-function walkGroundAt(x,y,z=Infinity){
-  if(x>-855&&x<-716&&y>505&&y<615){
-    const floor=sibleyHall.height(x,y,z);
-    if(floor!==null)return floor;
-  }
-  const deck=Water.deckAt(x,y,z);
-  const h=deck===null?groundAt(x,y):Math.max(groundAt(x,y),deck);
-  if(deck!==null&&deck>groundAt(x,y)+.5)return deck;
-  if(!stream||!world)return h;
+// Ground surfaces and elevated road/footbridge decks are separate. Default
+// street props and pedestrians stay on the ground unless a height is supplied.
+function groundSurfaceAt(x,y,kindOnly=false){
+  if(!stream||!world)return kindOnly?null:groundAt(x,y);
   const size=world.size,cx=Math.floor(x/size),cy=Math.floor(y/size);
+  const terrain=terrains.get(`${size}:${cx}:${cy}`);
+  const h=terrain?terrainMeshHeight(terrain,x,y,QUALITY.terrainStep):fallbackGround;
   const local=[x-cx*size,y-cy*size];
-  const surfaces=stream.cache.get(`${size}:${cx}:${cy}`)?.streets||[];
+  const id=`${size}:${cx}:${cy}`,built=chunks.get(id);
+  const surfaces=built?.surfaceCells?cellItems(built.surfaceCells,...local):stream.cache.get(id)?.streets||[];
   let lift=0,hole=false;
   for(const surface of surfaces){
     if(!['sidewalk','road','parking'].includes(surface.kind))continue;
@@ -2113,12 +2242,29 @@ function walkGroundAt(x,y,z=Infinity){
     if(!holes.some(r=>insideRing(...local,r))) lift=Math.max(lift,surface.kind==='sidewalk'?.28:surface.kind==='road'?.16:.12);
     else if(surface.kind==='sidewalk') hole=true; // a lawn set in paving (drawn at .25; buildings in holes have their own collision)
   }
+  // Pedestrian paths use the actual renderer's walk polygons, not estimated road
+  // widths. No pavement layer yet means unknown, rather than a negative observation.
+  if(kindOnly) return lift>=.28?'sidewalk':lift>0?'vehicle':hole?'other':(stream.cache.get(id)?.streets?.length?'other':null);
   if(hole&&lift===0) lift=.25;
   return h+lift;
 }
+function walkGroundAt(x,y,z){
+  const ground=groundSurfaceAt(x,y), ref=Number.isFinite(z)?z:(Water.waterAt(x,y)?Infinity:ground+.65);
+  if(x>-855&&x<-716&&y>505&&y<615){
+    const floor=sibleyHall.height(x,y,Number.isFinite(z)?z:ground+.65);
+    if(floor!==null)return floor;
+  }
+  const deck=Water.deckAt(x,y,ref);
+  return deck===null?ground:Math.max(ground,deck);
+}
+// Cars never snap onto a pedestrian skyway, railway or elevated sidewalk.
+function vehicleGroundAt(x,y,z){
+  const ground=groundSurfaceAt(x,y), deck=Water.roadDeckAt(x,y,Number.isFinite(z)?z:ground+.6);
+  return deck===null?ground:Math.max(ground,deck);
+}
 
 let WEATHER = null, RADIO = null, LIFE = null, SHELL = null;
-function writeSave() { if(REVIEW||sibleyTour)return; try { const s = OW?.save?.(CLOCK); if (s) {
+function writeSave() { if(REVIEW||sibleyTour||driveDemo)return; try { const s = OW?.save?.(CLOCK); if (s) {
     const floor=sibleyHall.height(me.x,me.y,me.z);
     if(!s.driving && floor!==null && floor>12) s.player.sibleyZ=floor;
     localStorage.setItem(SAVE_KEY, JSON.stringify(s));
@@ -2144,7 +2290,7 @@ addEventListener('keydown', e => {
 let OW = null; // open-world layer (open_world.js): Ringo, car, traffic, weapons, missions, GPS line
 const steps = new Footsteps();
 // Solid for the mover: buildings, parked cars and walls (colliderHit), and bridge rails.
-const moveEnv = {solid: (x, y, z) => colliderHit(x, y, z), ground: (x, y, z) => walkGroundAt(x, y, z), loaded: (x, y) => loaded(x, y)};
+const moveEnv = {solid: colliderHit, bodySolid: (x,y,z)=>colliderHit(x,y,z,.32), ground: (x, y, z) => walkGroundAt(x, y, z), loaded: (x, y) => loaded(x, y)};
 let lookTarget = null; // where Connor's head turns (play3d sets it from points of interest)
 function surfaceAt(x, y) {
   if (Water.waterAt(x, y)) return 'water';
@@ -2153,7 +2299,17 @@ function surfaceAt(x, y) {
 }
 function update(dt) {
   if (!me.ready) return;
-  if (OW?.preUpdate(dt)) { tapped.clear(); return; } // driving: the car moved the player
+  if (OW?.preUpdate(dt)) {
+    tapped.clear();
+    // Driving normally hides Connor. During a timed door transfer, however,
+    // gameplay owns the player's position and the existing rig still animates.
+    if(OW.carAction || !OW.driving){
+      hero.root.position.set(me.x,me.z,-me.y);hero.root.rotation.y=me.heading-Math.PI/2;
+      heroAnim.update(dt,{speed:0,heading:me.heading,grounded:true,vz:0,carAction:OW.carAction,look:OW.carAction?.handle});
+      OW.weaponPose?.(dt);
+    }
+    return;
+  }
   const riding=sibleyHall.advance(me,dt);
   const pad = name => input ? input.value('walk', name) : 0, padPressed = name => !!input?.pressed('walk', name);
   const turnX = pad('cameraRight') - pad('cameraLeft'), turnY = pad('cameraDown') - pad('cameraUp');
@@ -2231,7 +2387,7 @@ function update(dt) {
   const moved = Math.hypot(me.x - x0, me.y - y0);
   heroAnim.update(dt, {speed: me.speed, grounded: me.grounded, vz: me.vz, swimming: me.swimming, heading: me.heading,
     blocked: false, aiming: !!OW?.aiming && (OW.pistolStance ?? 'aim') === 'aim', crouch: me.gait === 'crouch' || (me.crouchOn && me.speed < .2), action: me.action?.kind, actionT: me.action ? me.action.t / me.action.dur : 0,
-    turnRate: me.turnRate, look: lookTarget, events});
+    turnRate: me.turnRate, look: lookTarget, events,equipProgress:OW?.equipProgress});
   // Rendered height eases over steps (the physics snaps; the body should not).
   me.drawZ = me.swimming || !me.grounded || me.drawZ == null || Math.abs(me.drawZ - me.z) > .6 ? me.z : me.drawZ + (me.z - me.drawZ) * Math.min(1, dt * 14);
   hero.root.position.set(me.x, me.swimming ? water.level - .25 : me.drawZ, -me.y);
@@ -2256,7 +2412,7 @@ function placeCamera() {
   rig.fovBase=verticalFov(streetMM,camera.aspect);
   const v = rig.update(Math.min(.1, camDt), {x: me.x, y: me.y, z: OW?.driving ? me.z : (me.drawZ ?? me.z), heading: me.heading, speed: me.speed, grounded: me.grounded, driving: !!OW?.driving,
     carSpeed: OW?.car?.speed, carHeading: OW?.car?.heading, seat: OW?.seat, aiming: !!OW?.aiming, zoomAim: !!me.aimZoom && !OW?.driving, shoulder: OW?.shoulder || 0, now: performance.now(),
-    sprint: me.gait === 'sprint' && me.speed > 5, headHeight: me.gait === 'crouch' ? 1.05 : 1.55, eyeHeight: me.gait === 'crouch' ? 1.1 : 1.62,
+    sprint: me.gait === 'sprint' && me.speed > 5, headHeight: OW?.carAction ? 1.55 - .63*OW.carAction.seat - .18*OW.carAction.bend : me.gait === 'crouch' ? 1.05 : 1.55, eyeHeight: OW?.carAction ? 1.62 - .52*OW.carAction.seat - .18*OW.carAction.bend : me.gait === 'crouch' ? 1.1 : 1.62,
     solid: (x, y, z) => colliderHit(x, y, z), ground: (x, y) => groundAt(x, y)});
   camera.position.copy(v.position); camera.lookAt(v.lookAt); SIGHT.value.copy(rig.pivot);
   if (Math.abs(camera.fov - v.fov) > .01) { camera.fov = v.fov; camera.updateProjectionMatrix(); }
@@ -2281,7 +2437,7 @@ function findSpawn(target = spawnPoint) {
   const [tx, ty] = target;
   let best = null;
   for (const c of stream.cache.values()) for (const f of c.features) {
-    if (f.kind !== 'road' || ['motorway', 'trunk', 'motorway_link'].includes(f.tags?.highway)) continue;
+    if (f.kind !== 'road' || ['motorway', 'trunk', 'motorway_link'].includes(f.tags?.highway)||(f.tags?.bridge&&f.tags.bridge!=='no')||(f.tags?.tunnel&&f.tags.tunnel!=='no')||Number(f.tags?.layer)||f.tags?.indoor==='yes') continue;
     for (const [x, y] of f.points) { const d = Math.hypot(x - tx, y - ty); if ((!best || d < best.d) && !colliderHit(x, y, 0)) best = {x, y, d, name: f.name}; }
   }
   return best;
@@ -2299,10 +2455,11 @@ function respawn(home = true) {
   }
   const target = !home && SAVE ? [SAVE.player.x, SAVE.player.y] : spawnPoint;
   const s = findSpawn(target); if (!s) return false;
+  if(home)OW?.cancelInteraction?.();
   me.x = s.x; me.y = s.y; me.z = walkGroundAt(s.x, s.y) + 0.5; me.vz = 0; me.ready = true;
   if (!home && SAVE) {
-    const {x,y,sibleyZ,heading}=SAVE.player;
-    const floor=(Number.isFinite(sibleyZ)?sibleyHall.height(x,y,sibleyZ):null)??walkGroundAt(x,y);
+    const {x,y,z,sibleyZ,heading}=SAVE.player;
+    const floor=(Number.isFinite(sibleyZ)?sibleyHall.height(x,y,sibleyZ):null)??(SAVE.driving?vehicleGroundAt(x,y,Number.isFinite(z)?z+.6:undefined):walkGroundAt(x,y,Number.isFinite(z)?z+.6:undefined));
     if (!colliderHit(x,y,floor+.5)) Object.assign(me,{x,y,z:floor+.3,heading:heading||0});
   }
   if (!home && SAVE) OW?.restore?.(SAVE);
@@ -2315,6 +2472,7 @@ const travelEl = Object.assign(document.createElement('div'), {id: 'travel-fade'
 travelEl.style.cssText = 'position:fixed;inset:0;z-index:20;background:#05080a;color:#e8eef0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font:16px/1.5 system-ui;text-align:center;padding:0 24px;opacity:0;pointer-events:none;transition:opacity .6s';
 document.body.append(travelEl);
 function respawnAt(site, lines = [], done = null) {
+  OW?.cancelInteraction?.();
   TRAVEL = {x: site.x, y: site.y, name: site.name, lines, done, t: 0};
   me.ready = false; me.action = null; me.vz = 0; me.speed = 0; keys.clear();
   travelEl.innerHTML = `<b style="font-size:26px;letter-spacing:.5px">${esc(site.name)}</b><span style="opacity:.75">${site.address ? esc(site.address) : ''}</span>`;
@@ -2460,7 +2618,7 @@ function loop(now) {
   if(!paused)for (let left = sdt; left > 1e-4; left -= 1 / 30) update(Math.min(left, 1 / 30)); // fixed sub-steps: real-time speed even at low fps
   // Never stay under the street: a spawn height read before the terrain under it had loaded (or any other
   // slip) leaves the player below the walk surface, and nothing below it pushes back up.
-  if (me.ready && !OW?.driving) { const g = walkGroundAt(me.x, me.y, me.z); if (me.z < g - .6) { me.z = g + .05; me.vz = 0; } }
+  if (me.ready && !OW?.driving && !OW?.carAction) { const g = walkGroundAt(me.x, me.y, me.z); if (me.z < g - .6) { me.z = g + .05; me.vz = 0; } }
   if(!paused&&OW&&me.ready) OW.postUpdate(Math.min(sdt, .1));
   input?.end();
   camDt = dt; if (me.ready) placeCamera();
@@ -2549,7 +2707,7 @@ async function start() {
     }
     $('loading').textContent='Loading the latest build at this spot…';
   }
-  if (!REVIEW && !sibleyTour && !qs.get('fresh')) SAVE = readSave(localStorage.getItem(SAVE_KEY), {x: spawnPoint[0], y: spawnPoint[1]});
+  if (!REVIEW && !sibleyTour && !driveDemo && !qs.get('fresh')) SAVE = readSave(localStorage.getItem(SAVE_KEY), {x: spawnPoint[0], y: spawnPoint[1]});
   if (detail?.stats?.ground_median != null) fallbackGround = detail.stats.ground_median - detail.elev_ref;
   $('sources').textContent = detail
     ? `Geometry © OpenStreetMap contributors (ODbL) · Heights & terrain: USGS 3DEP LiDAR ${detail.lidar.year} (public domain) · Aerial photos: ${detail.ortho.credit} (local reference copy) ${reliefInfo?.ready ? ` · Street relief and puddles: ${reliefInfo.source} (measured; repaving since 2017 not included)` : ''}${defectsInfo?.ready ? ` · Cracks: found in ${defectsInfo.source}` : ''} · Facades and street markings are estimates · Powered by Poly Haven (CC0 materials)`
@@ -2578,8 +2736,8 @@ async function start() {
   // Open-world layer: optional; the walking game runs without it if its data cannot load.
   try {
     const data = gameplayData;
-    if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, me, cam, keys, input, colliderHit, walkGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
-      stream: () => stream, data, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, busy: () => inspector.open, anim: () => heroAnim, respawn, respawnAt, knock: (fx, fy, s) => knockDown(me, fx, fy, s),
+    if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, me, cam, keys, input, colliderHit, walkGroundAt, vehicleGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
+      stream: () => stream, sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, busy: () => inspector.open, anim: () => heroAnim, respawn, respawnAt, knock: (fx, fy, s) => knockDown(me, fx, fy, s),
       world: () => ({hour: CLOCK?.hour ?? 19, rain: WEATHER?.kind === 'rain', night: NIGHT.value, density: density(CLOCK?.hour ?? 19)})});
   } catch (e) { console.warn('Open-world layer unavailable', e); }
   try {
@@ -3043,7 +3201,7 @@ function gotoTarget(r = sharedTarget) {
   if (!r || !stream) return false;
   let best = null;
   for (const c of stream.cache.values()) for (const f of c.features) {
-    if (f.kind !== 'road' || ['motorway', 'trunk', 'motorway_link'].includes(f.tags?.highway)) continue;
+    if (f.kind !== 'road' || ['motorway', 'trunk', 'motorway_link'].includes(f.tags?.highway)||(f.tags?.bridge&&f.tags.bridge!=='no')||(f.tags?.tunnel&&f.tags.tunnel!=='no')||Number(f.tags?.layer)||f.tags?.indoor==='yes') continue;
     for (const [x, y] of f.points) { const d = Math.hypot(x - r.x, y - r.y); if ((!best || d < best.d) && !colliderHit(x, y, 0)) best = {x, y, d}; }
   }
   const spots = [];
@@ -3128,6 +3286,6 @@ function setView(v) {
   if (v?.hero) { [me.x, me.y] = v.hero; me.z = groundAt(me.x, me.y); hero.root.visible = true; } // pictures with the player in them
 }
 let lowCeiling = 9;
-window.roc3d = {buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; return {ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
+window.roc3d = {buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, vehicleGroundAt, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; return {ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
 start().catch(e => { $('loading').innerHTML = '<h2>3D view failed to start</h2><p>' + String(e.message || e) + '</p>'; console.error(e); });
 

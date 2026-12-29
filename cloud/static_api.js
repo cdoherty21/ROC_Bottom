@@ -38,6 +38,31 @@
       return json({roads: major ? g.overview(b) : g.map(b, false), buildings});
     } catch (e) { return json({error: e.message}, 400); }
   }
+  // Public-domain NAIP pavement fallback. 4m observations are interpolated
+  // into the existing pavement API's byte layout; no runtime external requests
+  // or new GPU textures. Unknown cells are neutral. No paint wear measurement
+  // at this resolution, so retain the desktop's documented 70% fallback.
+  async function pavement(id) {
+    const data = await once('naip-pavement', async () => {
+      try { const r = await real(asset('naip-pavement.json')); return r.ok ? await r.json() : null; }
+      catch { return null; }
+    });
+    const encoded = data?.chunks?.[cid(id)];
+    if (!encoded || data.cellMetres !== 4) return json({error:'No pavement measurement for this chunk'},404);
+    const q=atob(encoded), n=1024, m=256, s=64;
+    if(q.length!==s*s)return json({error:'Invalid pavement measurement'},404);
+    const coarse=Uint8Array.from(q,v=>v.charCodeAt(0)||128),bytes=new Uint8Array(n*n+2*m*m);
+    bytes.fill(128,n*n,n*n+m*m);bytes.fill(179,n*n+m*m);
+    const indices=Array.from({length:n},(_,i)=>Math.max(0,Math.min(s-1,(i+.5)/16-.5)));
+    for(let y=0;y<n;y++){
+      const v=indices[y],j=Math.floor(v),j1=Math.min(s-1,j+1),fy=v-j;
+      for(let x=0;x<n;x++){
+        const u=indices[x],i=Math.floor(u),i1=Math.min(s-1,i+1),fx=u-i;
+        bytes[y*n+x]=Math.round((1-fy)*(coarse[j*s+i]*(1-fx)+coarse[j*s+i1]*fx)+fy*(coarse[j1*s+i]*(1-fx)+coarse[j1*s+i1]*fx));
+      }
+    }
+    return new Response(bytes,{headers:{'Content-Type':'application/octet-stream'}});
+  }
   function api(path, q, method) {
     const id = q.get('id');
     if (method !== 'GET') return json({error: 'This is the web version: the map is already built.'}, 404);
@@ -45,6 +70,9 @@
     switch (path) {
       case '/api/snapshot': return first('snapshot.json.gz');
       case '/api/chunk': return packed(`chunks/${cid(id)}.json.gz`, 'Missing chunk');
+      case '/api/detail/pavement': return pavement(id);
+      case '/api/detail/relief': return packed('relief/'+cid(id)+'.bin.gz','No measured relief for this chunk');
+      case '/api/detail/defects': return packed('defects/'+cid(id)+'.json.gz','No photo-confirmed lines for this chunk');
       case '/api/detail/chunk': return packed(`detail/${cid(id)}.json.gz`, 'No 3D detail for this chunk');
       case '/api/massing': return first('massing.json.gz'); case '/api/interiors': return packed('interiors.json.gz'); case '/api/world-regions': return packed('regions.json.gz');
       case '/api/props': return once('props',()=>first('props.json.gz')).then(response=>response.clone()); case '/api/browser-build': return first('build.json.gz'); case '/api/browser-build/world': return packed('world.json.gz');

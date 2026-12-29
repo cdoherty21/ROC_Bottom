@@ -83,3 +83,26 @@ export function addPuddles(m, amount = 1) {
   };
   m.customProgramCacheKey = () => (prevKey ? prevKey() : '') + '|puddles4' + amount; m.needsUpdate = true;
 }
+
+// Low quality: measured relative terrain detail and puddle colour/roughness,
+// without the expensive mirror pass. One relief lookup and no additional draws.
+export function addLowRelief(m,amount=1){
+  if(!m||m.userData.puddles)return;
+  m.userData.puddles=true;
+  const prev=m.onBeforeCompile,key=m.customProgramCacheKey?.bind(m);
+  m.onBeforeCompile=(shader,r)=>{
+    prev?.call(m,shader,r);
+    Object.assign(shader.uniforms,{rocReliefTex:RELIEF.atlas,rocReliefTab:RELIEF.table,rocLowRain:WET,rocLowAmt:{value:amount}});
+    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 rocLowXY;').replace('#include <begin_vertex>','#include <begin_vertex>\n{vec4 wp=modelMatrix*vec4(transformed,1.);rocLowXY=vec2(wp.x,-wp.z);}');
+    shader.fragmentShader=shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 rocLowXY; uniform float rocLowRain,rocLowAmt; float rocPool,rocRim;\n'+RELIEF_GLSL)
+      .replace('#include <map_fragment>',`#include <map_fragment>
+       {vec3 rel=rocRelief(rocLowXY);float th=mix(.007,.003,rocLowAmt);
+       rocPool=smoothstep(th,th+.003,rel.y)*rocLowRain*rel.z;
+       rocRim=smoothstep(th*.2,th,rel.y)*(1.-rocPool)*rocLowRain*rel.z;
+       // Subtle measured relative relief: low spots shade slightly darker.
+       diffuseColor.rgb *= (1.+clamp(rel.x*2.,-.10,.10))*(1.-.30*rocPool)*(1.-.22*rocRim);}`)
+      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.12,rocPool);roughnessFactor=min(roughnessFactor,mix(1.,.55,rocRim));');
+  };
+  m.customProgramCacheKey=()=> (key?key():'')+'|measuredLowRelief1:'+amount;
+  m.needsUpdate=true;
+}

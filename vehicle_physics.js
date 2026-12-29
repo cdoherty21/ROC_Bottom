@@ -33,7 +33,7 @@ const forwardOf = v => v.vx;
 // inp: {throttle 0..1, brake 0..1 (reverse when stopped), steer -1..1 (+ = left), handbrake bool}.
 // solid(x, y) -> bool for the footprint test. dims: {len, width}. Returns {impact (m/s into the obstacle), slide}.
 export function stepVehicle(v, inp, dt, solid, dims = {len: 4.5, width: 1.85}) {
-  const P = CLASSES[v.kind], n = Math.max(1, Math.ceil(dt / (1 / 120))), h = dt / n;
+  const P = dims.tune || CLASSES[v.kind], n = Math.max(1, Math.ceil(dt / (1 / 120))), h = dt / n;
   let impact = 0;
   for (let i = 0; i < n; i++) impact = Math.max(impact, substep(v, P, inp, h, solid, dims));
   // Body motion (renderer): pitch from longitudinal, roll from lateral acceleration; springy, damped.
@@ -53,15 +53,21 @@ function substep(v, P, inp, dt, solid, dims) {
   const L = P.wheelbase, a = L * P.cg, b = L - a, m = P.mass, Iz = m * (L * L) * .33;
   const disabled = !v.engine || v.health <= 0;
   const throttle = disabled ? 0 : clamp(inp.throttle || 0, 0, 1), brakeIn = clamp(inp.brake || 0, 0, 1), hb = !!inp.handbrake;
-  // Steering: speed-sensitive rack (less lock at speed), rate-limited.
-  const spd = Math.abs(v.vx), lock = P.steerMax / (1 + spd / 14);
-  v.steer += (clamp(inp.steer || 0, -1, 1) - v.steer) * Math.min(1, dt * (Math.abs(inp.steer || 0) > Math.abs(v.steer) ? 5 : 8));
-  const delta = v.steer * lock;
+  // A fast rack around town, finer near centre at highway speeds. Steering
+  // release and countersteer should catch a slide faster than a fresh input.
+  const spd=Math.abs(v.vx), input=clamp(inp.steer || 0,-1,1);
+  const fast=clamp((spd-12)/25,0,1), lock=P.steerMax/(1+spd/14);
+  const target=input*(1-.33*fast*(1-Math.abs(input)));
+  const catching=target*v.steer<0 || Math.abs(target)<Math.abs(v.steer);
+  const rate=catching?15:hb?10:8.6-3.8*fast;
+  v.steer+=(target-v.steer)*(-Math.expm1(-dt*rate));
+  const delta=v.steer*lock*(hb?1:1-.48*fast);
+  v.wheelAngle=delta;
   // Longitudinal: drive (power-limited), service brake, reverse when stopped, rolling resistance and drag.
   let Fx = 0; v.braking = false; v.reversing = false;
   if (throttle > .02) {
     if (v.vx < -.4) { Fx += P.brake * m * throttle; v.braking = true; }
-    else Fx += Math.min(m * 4.2, P.power / Math.max(4, spd)) * throttle * (v.vx > P.maxSpeed ? 0 : 1);
+    else Fx += Math.min(m * (P.accel || 4.2), P.power / Math.max(4, spd)) * throttle * (v.vx > P.maxSpeed ? 0 : 1);
   }
   if (brakeIn > .02) {
     if (v.vx > .4) { Fx -= P.brake * m * brakeIn; v.braking = true; }
@@ -96,6 +102,19 @@ function substep(v, P, inp, dt, solid, dims) {
     v.slip = Math.max(Math.abs(alphaR), Math.abs(alphaF) * .7) * Math.min(1, spd / 6);
     v.vy *= Math.max(0, 1 - dt * .4); v.r *= Math.max(0, 1 - dt * .3); // scrub
   }
+  // Soft yaw limit based on available lateral grip. Releasing the handbrake
+  // smoothly brings the rear axle back in line without snapping the heading.
+  if(v.vx>6 && !hb){
+    const cap=P.grip*G*(1.18+.16*(1-fast))/spd;
+    const settle=1-Math.exp(-dt*(6+fast*7));
+    v.r+=(clamp(v.r,-cap,cap)-v.r)*settle;
+    const slipLimit=(.045-.022*fast)*spd;
+    v.vy+=(clamp(v.vy,-slipLimit,slipLimit)-v.vy)*settle;
+    if(Math.abs(input)<.03){
+      v.r*=Math.exp(-dt*(2+fast*4));
+      v.vy*=Math.exp(-dt*(2+fast*3));
+    }
+  }
   // Move, then test the footprint.
   const c = Math.cos(v.heading), s = Math.sin(v.heading);
   const nx = v.x + (v.vx * c - v.vy * s) * dt, ny = v.y + (v.vx * s + v.vy * c) * dt, nh = v.heading + v.r * dt;
@@ -128,4 +147,35 @@ export function bump(v, fromX, fromY, relSpeed) {
   const px = dx / L * relSpeed * .5, py = dy / L * relSpeed * .5;
   v.vx += px * c + py * s; v.vy += -px * s + py * c; v.r += (Math.random() - .5) * relSpeed * .15;
   if (relSpeed > 4) v.health = Math.max(0, v.health - (relSpeed - 4) * (relSpeed - 4) * .12);
+}
+
+// Match the game renderer's carriageway, including one-way motorway ramps.
+// Keep these out of the city AI graph, which assumes surface intersections.
+export function highwayHalf(tags){
+  const {highway,bridge,tunnel}=tags;
+  if(!['motorway','motorway_link','trunk','trunk_link'].includes(highway)||
+     (tunnel&&tunnel!=='no')||(Number(tags.layer)<0&&bridge!=='yes'))return 0;
+  const width=Number(tags.width), lanes=Number(tags.lanes);
+  if(width>0&&width<40)return width/2;
+  return lanes>0&&lanes<=10?lanes*1.65:highway.endsWith('_link')?3.2:5;
+}
+
+// The routing graph is not a collision map: parking lots, driveways,
+// sidewalks, plazas and grass are all real ground. Only unreached terrain,
+// physical obstacles, guardrails, steep unsupported changes and deep water
+// block a car. Keep elevated roads separate using the vehicle's height.
+export function vehicleGroundContact(x,y,origin,env,at){
+ if(!env.loaded(x,y))return true;
+ const z=origin.z;at??=env.vehicleGroundAt(x,y,z+.6);
+ if(!Number.isFinite(at)||Math.abs(at-z)>2.2||env.railBlocks(origin.x,origin.y,x,y,z))return true;
+ const water=env.waterAt(x,y);
+ if(water&&water.level-at>.35)return 'soft';
+ return env.colliderHit(x,y,at+.6,.06)?true:false;
+}
+
+// Match the actual rendered model rather than treating every sedan, bus and
+// pickup as the same circular pad (which extended into adjacent lanes).
+export function vehicleContains(v,dims,x,y,margin=.08){
+ const dx=x-v.x,dy=y-v.y,c=Math.cos(v.heading),s=Math.sin(v.heading);
+ return Math.abs(dx*c+dy*s)<=dims.len/2+margin&&Math.abs(-dx*s+dy*c)<=dims.width/2+margin;
 }

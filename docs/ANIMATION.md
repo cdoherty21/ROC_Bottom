@@ -79,3 +79,22 @@ and a Lake-Effect Plow. Traffic mixes them. All names are parody.
 Weapons (Tab wheel): Lake-Effect Launcher (snowballs), Flashbulb Camera, Foam Dart Pistol (instant,
 leaves a dart mark) and Paintball Marker (fast, flat shots that leave coloured splats on walls and
 the ground, the oldest 120 are cleared).
+
+## Door and equipment actions (December 28, 2026)
+The browser now uses a reversible 1.65-second vehicle transfer: walking to the
+driver's door using the normal mover, reaching, swinging it on its hinge,
+turning and sitting into the cabin, then closing it. Exiting reverses the
+sequence once nearly stopped. The existing procedural player-car geometry is
+partitioned only once on demand; the actual paint, glass and trim move as one
+panel and the unchanged original body draws while the door is closed. No
+articulated geometry is added to traffic or parked background cars. The public
+bus retains its fixed door shell; the boarding path uses its passenger side.
+Door openings and hinge positions are procedural estimates, not measurements.
+Obstructed entrances/exits are refused; emergency resets bypass animation, and
+saves during a transition retain the safe adjacent sidewalk/road position.
+
+The regular skinned idle/crouch/sitting and interaction clips (if installed) are
+blended for the transfer; the built-in procedural rig gets an original reaching,
+stepping and sitting pose. Weapon-wheel changes keep existing fictional prop
+logic and foam-dart presentation; other selections use a brief interaction pose
+rather than an instant stance change. This is not a new or real weapon model.

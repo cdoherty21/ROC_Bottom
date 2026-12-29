@@ -96,5 +96,16 @@ print(json.dumps({'routes':out,'nodes':len(g.nodes),'edges':len(g.edges),'search
 const want = JSON.parse(execFileSync(process.env.PYTHON || 'python3', ['-c', py], {input: JSON.stringify({roads, asks})})), g = new globalThis.ROCGps.RoadGraph(roads, x => x < 900), got = asks.map(([a, b]) => { try { return g.route(a, b).distance_m; } catch { return null; } });
 got.forEach((v, i) => assert(v === want.routes[i] || Math.abs(v-want.routes[i]) <= 1, `route ${i}: ${v} / ${want.routes[i]}`)); assert(got.filter(v => v).length > 10);
 assert.equal(g.nodes.length, want.nodes); assert.equal(g.edges.length, want.edges); assert.deepEqual(g.search('street').map(r => r.name), want.search); assert.equal(g.map([100, 100, 700, 700], false).length, want.map); assert.deepEqual(g.overview([0, 0, 2000, 2000]).map(r => r.points), want.over);
+// Explicit topology regression: overpass intersects in 2D only; the ramp alone joins levels.
+const upper = {name:'Elevated avenue',points:[[-100,0],[100,0]],tags:{highway:'residential',bridge:'yes',layer:'1'}};
+const lower = {name:'Expressway',points:[[0,-100],[0,100]],tags:{highway:'motorway',oneway:'no'}};
+const ramp = {name:'Ramp',points:[[100,0],[100,100],[0,100]],tags:{highway:'motorway_link',oneway:'yes'}};
+const crossing = new globalThis.ROCGps.RoadGraph([upper,lower]);
+assert.equal(crossing.route([-80,0],[80,0]).distance_m,160);
+assert.equal(crossing.route([0,-80],[0,80]).distance_m,160);
+assert.throws(()=>crossing.route([-80,0],[0,80]), /No connected road route/);
+const connected = new globalThis.ROCGps.RoadGraph([upper,lower,ramp]);
+assert.equal(connected.route([-80,0],[0,90]).distance_m,390);
+assert.throws(()=>connected.route([0,50],[-80,0]), /No connected road route/);
 assert.match(fs.readFileSync('sidewalk.js', 'utf8'), /#include <map_fragment>`/, 'snow and puddles attach to this include');
 fs.rmSync(tmp, {recursive: true, force: true}); console.log('cloud version ok:', got.filter(v => v).length, 'routes match');

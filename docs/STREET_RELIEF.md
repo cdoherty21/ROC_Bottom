@@ -143,3 +143,103 @@ What a road is made of now:
 Limits: one photo on one sunny day, registered to about 1 m; repaving since then is not included; the shapes of the paint
 flakes are generated (only the amount is measured); green lane wear is not measured; wet darkening is a typical value.
 Views: `road-asphalt-close`, `road-tone-top`, `street-cracks-main`. Tests: `tests/test_pavement.py`, `node tests/test_pavement.mjs`.
+
+### Public browser pavement (December 28 update)
+
+GitHub Pages deliberately omits the local-only NYS orthophotos and Mapillary crack
+data. The public build now uses a **separate, public-domain USGS NAIP** measurement
+([imagery service](https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/),
+[public-domain source terms](https://www.usgs.gov/centers/eros/science/usgs-eros-archive-aerial-photography-national-agriculture-imagery-program-naip)).
+The generator samples the actual imagery in the game CRS over a 2 km × 2 km
+downtown pilot using existing mapped road interiors, excludes edges, modeled
+markings, vegetation, dark/color-biased shadows and bright outliers, and retains
+robust median estimates at 4 m resolution. Source imagery is not redistributed.
+The small derived `cloud/naip-pavement.json` stores source coordinates, date,
+review extent and observations. It is loaded once from the same deployed game,
+then interpolated into the existing pavement atlas; no new GPU textures,
+draw calls or external runtime network requests. Unknown cells remain neutral.
+Paint coverage is still the documented 70% fallback, not measured from NAIP;
+Low uses the same photo-derived CC0 aggregate grain to break its uniform paint
+opacity. NAIP is too coarse to locate individual cracks, potholes, small utility
+cuts or drainage depressions, and is not proof of current pavement condition.
+Do not invent these details. Local measured NYS maps remain unchanged.
+
+Regenerate with `python tools/measure_naip_pavement.py .cloud/map cloud/naip-pavement.json`
+after obtaining the game map (`node tools/cloud.mjs map`); requirements numpy, Pillow,
+pyproj. The script fails on missing imagery or insufficient observations.
+
+The USGS Identify reference tile near downtown was acquired October 5, 2019 at 0.6 m; individual other tiles are undated. This is historical relative evidence, not verified 2026 pavement condition.
+
+### Parking paint (December 28)
+
+The existing road generator produced a real mapped parking-lot outline, but no
+bay markings. The renderer therefore showed empty undifferentiated asphalt,
+even in lots with OSM-marked parking aisles and individual parking-space polygons.
+The new `parking_layout.mjs` uses two evidence levels:
+
+- Mapped rectangular parking-space polygons: paint their long side edges.
+- Where actual `service=parking_aisle` ways are mapped but individual bays are
+  not, estimate standard 2.6 × 5.3 m perpendicular bays adjacent to those ways.
+  Keep a minimum 6 m manoeuvring corridor plus clearance, leave aisle ends clear,
+  and reject any bay that crosses a mapped lot boundary, hole, sidewalk, road,
+  building footprint or known parking space. Do not invent a grid in a lot
+  without mapped aisles, or add lines to unpaved, street-side, underground,
+  multi-storey or rooftop parking.
+
+At browser publication `tools/parking_pack.mjs` packs the strokes into the
+assembled copy of the existing chunk street geometry as small `white` surfaces
+at 2.5 cm above the parking pavement, with a `parkingPaint` provenance field.
+No source map-data changes, runtime layout computation, extra per-stall draw calls,
+new props or collisions. Local Studio uses the same planner on demand. Geometry
+joins the existing texture/paint material and follows terrain. Paint placement
+adjacent to mapped aisles is an estimated layout, not a survey or photo-matched
+individual line. Explicit disability-symbol colors and curb barriers are not
+invented. This visual-only change does not alter vehicle access or physics.
+
+## Browser street microdetail (December 28)
+This pass preserves geographic geometry, the car system and the photographic
+building models. It does not bake a new art style or fake damage into them.
+
+- County spring 2017 elevation (1 ft source) produces **0.5 m relative relief**
+  and *modeled* pooling, not present-day puddle observations. Source:
+  https://maps.monroecounty.gov/server/rest/services/LiDAR/Elevation/ImageServer .
+  Sixteen downtown 256 m cells contain measurements across about 462,085 m² of
+  mapped pavement. Only derived signed height deltas and potential pond depth
+  are redistributed. Absence of a raster remains neutral. No changes to
+  collision height or terrain geometry.
+- Browser Low now uses one relief lookup for localized dry shading and wet
+  pooled color/roughness, with no secondary reflection pass. Auto retains
+  its existing wet reflection system. Atlas chunks load only where measured.
+- The existing CC0 asphalt grain now carries the scanned normal information
+  in its same texture on Low. Sidewalk/curb micro-grain is cropped inside a
+  real Poly Haven concrete_pavement_02 slab (CC0), normalized and made
+  seamless, without copying its joints or arbitrary stains. The existing
+  flag geometry/shader represents the actual modeled joint layout.
+- Mapillary Main Street photo survey uses bounded local pose searches and
+  separate-image confirmation, measured camera height, overlap registration,
+  segmentation, dark-line/shadow checks and a second full-resolution color
+  test from cameras >2 m apart. Only derived lines with supporting image IDs
+  and contributor attribution pass the paved-surface gate. Source geometry
+  is approximate, especially positions and widths. No raw imagery is
+  committed. Historical source photos and contributor links are listed in
+  the per-chunk JSON and the published defects manifest; image-derived
+  geometry CC BY-SA 4.0, derived metadata ODbL 1.0.
+- The current map's revision is the data key. Publication refuses to overlay
+  measurements on an unrelated or synthetic map. Files are packed into the
+  browser release instead of fetching providers at gameplay time.
+- Reproduce the initial survey with tools/surface_survey/survey.py and
+  review_lines.py. County relief uses the same measure function as desktop
+  world_relief.py. The workflow uses the existing repository secret.
+
+This is a verified limited street-detail pass rather than a claim of
+photorealism or citywide crack coverage.
+
+The two bounded GitHub surveys (runs 52424797833 and 52425409313) reviewed
+nine focus tiles. 27 line candidates in five tiles passed the physical-pavement
+gate, supported by 32 distinct credited image IDs. Four searched tiles had no
+eligible lines; none was invented. The source capture dates span 2025–2026.
+In actual Browser Low at East Main/Liberty Pole, matching overhead previews
+showed the photo-derived lines in the asphalt (zero before). Nine local relief
+tiles and all 15 initial lines loaded in that browser test, without uncaught
+JavaScript or shader errors. A second rain preview showed measured localized
+wear/ponding rather than a uniform wet surface. This is not a laptop FPS claim.

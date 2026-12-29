@@ -53,7 +53,7 @@ Filled in phase by phase below; each phase lists what its tests cover.
 | Head look-at (Ringo, nearby people, aim point), lean into turns | done | `ClipAnimator.procedural` |
 | Footsteps by surface (concrete, asphalt, grass, water, wet variants) | done | `sfx.js` synthesised, no samples |
 | Camera: spring pivot, lag, recentring, wall collision, presets (V), first person, aim zoom, FOV setting, shake | done | `camera_rig.js`; FOV/sensitivity/invert in Settings |
-| Door opening when getting into a car | partial | the player walks to the driver's door and the ignition cranks; kit cars have no separate door meshes |
+| Animated entry/exit and driver-door hinge | partial | Timed reversible entry/exit for the player, car's own hinged panel, safe clearance checks; public bus fixed shell and generic building door animations still pending. See [animation](ANIMATION.md). |
 
 ### Phase 2 — vehicles (commit 0675ff8)
 
@@ -101,8 +101,8 @@ between sessions (busted/fines are, through the wallet).
 | --- | --- | --- |
 | Continuous game clock (one day = 72 real minutes, or frozen in settings), clock in the HUD | done | `world_sim.js` `GameClock`; `tests/test_world_sim.mjs`; in game it showed 7:26 pm at dusk |
 | Sky blends between the day/golden/dusk/night looks as the hour changes | done | `skyAt` + `weather.js` `setSky` |
-| Traffic and pedestrian numbers follow the hour (morning/evening rush, lunch, quiet nights) | done | `density`; caps in `Traffic` |
-| Pedestrian personalities (commuter, stroller, phone, talker, jogger): pace, idle actions (phone calls, looking around, talking in pairs) | done | traffic-control test; in game all five were present and phone calls seen; a talking pair was not seen in that 20 s window |
+| Traffic and pedestrian numbers follow hour and local street activity | done | Historical NYSDOT AADT on 856 road ways; modeled hours, local sidewalk-network activity, gradual hidden retirement; same caps. See [World Life](WORLD_LIFE.md). |
+| Pedestrian personalities, connected trips, continuous crossings, nearby phone gestures and conversation | done | `test_pedestrian_life.mjs` and traffic-control test; actual browser actor observations and matched Franklin Street phone screenshots. |
 | Rain hurries pedestrians; witnesses stay wary and back off from the player | done | |
 | Talk to a pedestrian (E): original lines per personality, wary or rain lines | done | in game the pedestrian turned to listen |
 | Save and restore: position, car, hour, health (autosave every 20 s and on leaving the page; `?fresh` ignores it) | done | in game a reload restored the exact position and hour |

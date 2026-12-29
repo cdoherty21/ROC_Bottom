@@ -3,7 +3,7 @@
 // and the plow. Names are parody; no real makes, models or badges.
 import * as THREE from '/vendor/three.module.min.js';
 import {TRAFFIC_MIX, bodyFor, BODIES} from '/car_core.mjs';
-import {carModel} from '/car3d.js';
+import {carModel,distantCar,requestBody} from '/car3d.js';
 
 const M = {};
 const mat = (key, make) => M[key] || (M[key] = make());
@@ -56,5 +56,28 @@ function grounded(car,key) {
 export function vehicleModel(kindId, color, variant = 0, opts = {}) {
   const k = KINDS[kindId] || KINDS.sedan, name = kindId === 'bus' || kindId === 'plow' ? kindId : bodyFor(KINDS[kindId] ? kindId : 'sedan', variant);
   const car = carModel(name, k.color ?? color, variant, opts);
-  car.userData.kind = kindId; car.userData.name = NAMES[name] || k.name; return grounded(car, 'body:' + name);
+  car.userData.kind = kindId; car.userData.name = NAMES[name] || (BODIES[name]?.tune ? BODIES[name].label : k.name); return grounded(car, 'body:' + name);
+}
+
+// Build the close model only as it approaches the camera. Hysteresis keeps
+// cars moving alongside the player from swapping back and forth every frame.
+export function trafficModel(kind,color,variant,low){
+  const name=bodyFor(kind,variant);
+  if(!name||kind==='taxi'||kind==='police')return vehicleModel(kind,color,variant,{low});
+  const root=new THREE.Group(), far=distantCar(name,color,low);
+  root.add(far);
+  let near;
+  root.userData.updateRange=d2=>{
+    const threshold=(low?48:70)+(near?.visible?10:0);
+    const ready=near || (d2<(threshold+54)**2 && requestBody(name,low));
+    const close=!!ready && d2<threshold*threshold;
+    if(close&&!near){
+      near=vehicleModel(kind,color,variant,{low});
+      root.add(near);
+    }
+    if(near)near.visible=close;
+    far.visible=!close;
+    return close?near:null;
+  };
+  return root;
 }

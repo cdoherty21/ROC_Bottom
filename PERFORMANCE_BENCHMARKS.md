@@ -94,3 +94,33 @@ A separate stationary chunk-target microbenchmark of 100,000 ticks took
 391 ms on Low, 782 ms on Auto, 2,778 ms on Workstation. Because that averages
 under 0.03 ms per tick on this container, the stream scheduler was left alone.
 No measured gameplay FPS claim; actual Intel UHD 620 tests still needed.
+
+## Fleet and driving, December 28, 2026
+
+The following results are from an isolated Chromium WebGL scene using software rendering. Nine sedan variants on the same sightline at 110 m, fixed lighting, shadows off, one scene pass. The comparison uses the previous vehicleModel render path and the new trafficModel path for the same car ids. These are renderer counts for vehicles alone. They do not predict city FPS or streaming latency.
+
+| Preset | Previous calls | New calls | Previous triangles | New triangles |
+|---|---:|---:|---:|---:|
+| Low | 162 | 36 | 45,604 | 2,880 |
+| Auto | 171 | 36 | 51,004 | 2,880 |
+
+The shell switches back to the existing body path within 48 m on Low or 70 m on Auto, with 10 m hysteresis. A module worker prepares bodies ahead of the switch when supported. Special liveries have their own path. The player always uses the detailed mesh. The temporary drive links use the same game, bypass the main save, and do not change normal odds.
+
+| Body id for drive query | In-game label | Weight per 10,000 sedan selections |
+|---|---|---:|
+| regent | Merceden-Benz E350 | 620 |
+| summit | BMV 330i | 500 |
+| summitR | BMV M3 Competition | 105 |
+| regentS | Merceden-Benz E63 AMG-X | 80 |
+| seneca | Porsen 911 Carrera S | 65 |
+| senecaRS | Porsen 911 GT3 RS | 25 |
+| strada | Lambardini Huracano V10 | 7 |
+| stradaSV | Lambardini Aventador SV-X | 3 |
+
+These are design weights within the sedan pool. The model split and tuning are estimates for gameplay. The overall traffic mix still uses four sedan slots per 25 ordinary traffic ids. The original two Lambardini coupes together therefore target about one per 6,250 traffic ids. This is not a guaranteed encounter interval. Verify a full route with the same weather, speed, vehicle, traffic and camera before drawing conclusions about highway frame time.
+
+## Garage and steering, December 28
+
+Open the main site with `?drive=garage&quality=low` to browse 42 fictional makes and 141 models. The garage only renders on selection, resizing and rotation. It discards previous model geometry when switching. The 133 added models use per-model dimensions, shared part families and approximate power, mass and grip. The game keeps the existing parked pool and body class mix. Moving cars use fleetVariant, keeping legacy special variants and replacing roughly four out of five generic eligible traffic selections. An encoded model key and cosmetic byte are stored outside the legacy uint32 range. Do not change model IDs.
+
+Reproduction for steering test in tests/test_vehicle_physics.mjs: 40 m/s on an open plane, quarter throttle, 0.5 seconds full left, then release steering for 2.5 seconds at 60 Hz. For regent the original 55 degree heading change and 7.7 m/s peak side speed became 7 degrees and 1.2 m/s. This measures input response only. No road-streaming FPS or laptop hardware claim.

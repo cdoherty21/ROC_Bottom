@@ -2719,5 +2719,23 @@
    ],
    "quality": "low"
   }
- }
+ },
+  "parcel-five-turf": {
+    "note": "Parcel 5 grass near its southwestern lawn, close view of blade and grain detail",
+    "x": -720,
+    "y": 443,
+    "h": 1.65,
+    "yaw": -15,
+    "pitch": -12,
+    "fov": 66,
+    "hour": 15.5,
+    "time": "day",
+    "weather": "sun",
+    "season": "summer",
+    "resolution": [
+      1280,
+      720
+    ],
+    "quality": "low"
+  }
 }

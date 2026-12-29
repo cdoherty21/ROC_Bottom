@@ -32,10 +32,10 @@ export class CameraRig {
   //     solid(x, y, z), ground(x, y), headHeight}
   update(dt, o) {
     const cam = this.cam; this.t += dt;
-    const head = new THREE.Vector3(o.x, o.z + (o.headHeight ?? 1.55) + (o.driving ? .6 : 0), -o.y);
+    const head = new THREE.Vector3(o.x, o.z + (o.driving ? Math.max(1.02,(o.seat?.[1]??1)*.94) : (o.headHeight ?? 1.55)), -o.y);
     if (!this.pivot) this.pivot = head.clone();
     // Spring-smoothed pivot: tight sideways, softer vertically (stairs, kerbs, landings).
-    const kxy = 1 - Math.exp(-dt * (o.driving ? 14 : 20)), kz = 1 - Math.exp(-dt * (o.grounded === false ? 14 : 8));
+    const kxy = 1 - Math.exp(-dt * (o.driving ? 21 : 20)), kz = 1 - Math.exp(-dt * (o.grounded === false ? 14 : 8));
     this.pivot.x += (head.x - this.pivot.x) * kxy; this.pivot.z += (head.z - this.pivot.z) * kxy; this.pivot.y += (head.y - this.pivot.y) * kz;
     if (Math.abs(head.y - this.pivot.y) > .7) this.pivot.y = head.y - Math.sign(head.y - this.pivot.y) * .7;
     if (this.pivot.distanceTo(head) > 6) this.pivot.copy(head); // teleports, respawns
@@ -48,17 +48,19 @@ export class CameraRig {
     }
     if (o.driving && !this.cinematic) { // chase camera: swing behind the direction of travel
       const behind = (o.carHeading ?? o.heading) - Math.PI / 2 + ((o.carSpeed ?? 0) < -.5 ? Math.PI : 0);
-      const rate = idle ? 2.6 : .6;
-      cam.yaw += wrap(behind - cam.yaw) * Math.min(1, dt * rate * Math.min(1, .3 + Math.abs(o.carSpeed ?? 0) / 8));
+      const rate = idle ? 3.1 + Math.min(2.3,Math.abs(o.carSpeed ?? 0)*.075) : .6;
+      cam.yaw += wrap(behind - cam.yaw) * -Math.expm1(-dt * rate * Math.min(1, .3 + Math.abs(o.carSpeed ?? 0) / 8));
       if (idle) cam.pitch += (.2 - cam.pitch) * Math.min(1, dt * 1.2);
     }
     // Field of view.
     const sp = Math.abs(o.carSpeed ?? 0);
-    const fovTarget = this.fovBase * (o.zoomAim ? .74 : 1);
+    const speedBlend = o.driving && this.mode !== 'first' && !o.zoomAim ? Math.min(1, Math.max(0, (sp-12)/36)) : 0;
+    const baseAngle=o.driving && !this.first ? Math.max(this.fovBase,49) : this.fovBase;
+    const fovTarget = baseAngle * (o.zoomAim ? .74 : 1) + 9*speedBlend*speedBlend*(3-2*speedBlend);
     this.fov += (fovTarget - this.fov) * Math.min(1, dt * 5);
     // Shake.
     this.trauma = Math.max(0, this.trauma - dt * 1.4);
-    const rumble = o.driving ? Math.min(.25, sp / 120) : 0, s = this.trauma * this.trauma + rumble * rumble;
+    const rumble = o.driving ? Math.min(.13, sp / 225) : 0, s = this.trauma * this.trauma + rumble * rumble;
     const n = (k) => Math.sin(this.t * (13.1 + k) + k * 7) * .6 + Math.sin(this.t * (29.7 + k * 3) + k) * .4;
     const shake = new THREE.Vector3(n(1), n(2), n(3)).multiplyScalar(s * .35);
     const dir = new THREE.Vector3(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch));
@@ -73,16 +75,20 @@ export class CameraRig {
     if (o.driving && this.cinematic) return this.cinematicShot(dt, o, head, shake);
     // Boom: preset distance, aim pulls in, car speed pushes out; shoulder offset to the right of the head.
     let want = (DIST[this.mode] || DIST.mid) * this.zoom;
-    if (o.driving) want = want * 1.25 + Math.min(3, sp * .12);
+    if (o.driving) want = Math.max(7.1, want * 1.29) + Math.min(1.15, sp * .036);
     if (o.zoomAim) want = 2.2;
     const sh = o.zoomAim ? .7 : (o.shoulder || 0);
     const pivot = this.pivot.clone().add(new THREE.Vector3(Math.cos(cam.yaw) * sh, o.zoomAim ? .1 : 0, -Math.sin(cam.yaw) * sh));
     // Collision: march along the boom with a small body (centre plus four offsets); cut in at once, ease out.
     let hit = want;
-    const right = new THREE.Vector3(Math.cos(cam.yaw), 0, -Math.sin(cam.yaw)), up = new THREE.Vector3(0, 1, 0);
+    const rx=Math.cos(cam.yaw)*.22, ry=Math.sin(cam.yaw)*.22;
+    const probe=(x,y,z)=>o.solid(x,y,z)||z<o.ground(x,y)+.25;
+    // Same five collision probes without allocating hundreds of temporary
+    // vectors and offset arrays per frame at highway speed.
     for (let t = .5; t <= want + .01; t += .25) {
-      const p = pivot.clone().addScaledVector(dir, t);
-      const blocked = [[0, 0], [.22, 0], [-.22, 0], [0, .18], [0, -.18]].some(([a, b]) => { const q = p.clone().addScaledVector(right, a).addScaledVector(up, b); return o.solid(q.x, -q.z, q.y) || q.y < o.ground(q.x, -q.z) + .25; });
+      const x=pivot.x+t*dir.x, y=-pivot.z-t*dir.z, z=pivot.y+t*dir.y;
+      const blocked=probe(x,y,z)||probe(x+rx,y+ry,z)||probe(x-rx,y-ry,z)||
+        probe(x,y,z+.18)||probe(x,y,z-.18);
       if (blocked) { hit = Math.max(.6, t - .35); break; }
     }
     this.boom = hit < this.boom ? hit : this.boom + (hit - this.boom) * Math.min(1, dt * 3);

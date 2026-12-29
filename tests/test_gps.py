@@ -42,6 +42,26 @@ class GPSTests(unittest.TestCase):
         self.assertEqual(len(graph.edges),1)
         self.assertEqual(point([1,2]),(1,2))
         with self.assertRaises(ValueError):point([float('nan'),0])
+    def test_grade_separated_crossing_does_not_create_junction(self):
+        # An OSM bridge crosses the highway between vertices, not at a shared node.
+        upper=road([(-100,0),(100,0)],'Elevated avenue',bridge='yes',layer='1')
+        lower=road([(0,-100),(0,100)],'Expressway',highway='motorway')
+        graph=RoadGraph([upper,lower])
+        self.assertEqual(graph.route((-80,0),(80,0))['distance_m'],160)
+        self.assertEqual(graph.route((0,-80),(0,80))['distance_m'],160)
+        with self.assertRaises(ValueError):graph.route((-80,0),(0,80))
+
+    def test_ramp_joins_explicit_shared_vertices_across_layer_changes(self):
+        upper=road([(-100,0),(100,0)],'Elevated avenue',bridge='yes',layer='1')
+        lower=road([(0,-100),(0,100)],'Expressway',highway='motorway',oneway='no')
+        ramp=road([(100,0),(100,100),(0,100)],'Ramp',highway='motorway_link',oneway='yes')
+        graph=RoadGraph([upper,lower,ramp])
+        self.assertEqual(graph.route((-80,0),(50,0))['distance_m'],130)
+        # ramp starts at the elevated deck's endpoint and joins the lower road
+        # at a mapped vertex; a route must traverse that ramp, not turn at the cross.
+        self.assertEqual(graph.route((-80,0),(0,90))['distance_m'],390)
+        with self.assertRaises(ValueError):graph.route((0,50),(-80,0))
+
     def test_shortest_route(self):
         graph=RoadGraph([road([(0,0),(100,0),(200,0)]),road([(0,0),(0,100),(200,100),(200,0)])])
         self.assertEqual(graph.route((0,0),(200,0))['distance_m'],200)

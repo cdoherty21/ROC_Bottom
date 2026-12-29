@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import {COUNTY_SIGNALS} from '../county_signals.mjs';
+import {polePlan,matchCountySignals,approach,mergedPoints,observedAt} from '../street_asset_core.mjs';
+assert(COUNTY_SIGNALS.length>500);
+assert(COUNTY_SIGNALS.every(s=>s.id.startsWith('mcdot-signal-')&&s.poles.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&['mast','wire'].includes(p.type))));
+const site=COUNTY_SIGNALS.find(s=>s.name==='MAIN @ STILLSON');
+assert(site&&site.poles.length===4&&site.poles.every(p=>p.type==='mast'));
+const e=(x,y)=>({pts:[[x,y],[0,0]]}),n={x:0,y:0,in:[e(-20,0),e(20,0)]};
+const wire={poles:[{id:'a',type:'wire',dirs:['EB','WB'],x:0,y:-10},{id:'b',type:'wire',dirs:['EB','WB'],x:0,y:10}]};
+const plan=polePlan(wire,n);assert(plan);assert.equal(plan.wire.length,2);assert.equal(plan.heads.length,2);
+assert(plan.heads.every(h=>h.kind==='wire'&&h.x===0&&Math.abs(h.y)<=10));
+assert.equal(polePlan({poles:wire.poles.slice(0,1)},n),null);
+assert.equal(polePlan({poles:[...wire.poles,{...wire.poles[0],id:'c'}]},n),null);
+assert.equal(approach(e(-20,0)).dir,'EB');
+const node={k:'real',x:site.x,y:site.y};
+assert.equal(matchCountySignals({nodes:new Map([['real',node]])},()=>({kind:'signal'})).get('real')?.id,site.id);
+assert.equal(matchCountySignals({nodes:new Map([['real',node]])},()=>({kind:'stop'})).size,0);
+console.log('Mapped signal source, actual coordinates, span-wire pairing, ambiguity and fallback tests passed');
+
+import {MAPILLARY_STREET_POINTS} from '../mapillary_street_points.mjs';
+assert.equal(MAPILLARY_STREET_POINTS.length,4208);
+assert.equal(new Set(MAPILLARY_STREET_POINTS.map(p=>p.id)).size,4208);
+const first=MAPILLARY_STREET_POINTS[0], bb=[first.x-3,first.y-3,first.x+3,first.y+3];
+assert(observedAt(first.x,first.y,1,first.k).some(p=>p.id===first.id));
+const both=mergedPoints([{...first,id:'osm-example',src:'osm'}],bb);
+assert(both.some(p=>p.id===first.id)&&!both.some(p=>p.id==='osm-example'));
+assert(mergedPoints([],bb).every(p=>p.x>=bb[0]&&p.y>=bb[1]&&p.x<bb[2]&&p.y<bb[3]));

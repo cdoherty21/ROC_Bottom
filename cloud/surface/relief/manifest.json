@@ -1,0 +1,122 @@
+{
+ "source": "Monroe County LiDAR spring 2017 (1 ft DEM, derived relief only)",
+ "source_url": "https://maps.monroecounty.gov/server/rest/services/LiDAR/Elevation/ImageServer",
+ "map_commit": "06c4098",
+ "year": 2017,
+ "cell_m": 0.5,
+ "license_note": "Factual derived local relief and modeled ponding; original elevation rasters not distributed. Accuracy/currency limited.",
+ "chunks": {
+  "256:-5:1": {
+   "paved_m2": 14666,
+   "relief_p95_mm": 17,
+   "pond_m2": 165.0,
+   "pond_max_mm": 40,
+   "missing": 0
+  },
+  "256:-5:2": {
+   "paved_m2": 18136,
+   "relief_p95_mm": 14,
+   "pond_m2": 164.5,
+   "pond_max_mm": 40,
+   "missing": 0
+  },
+  "256:-5:3": {
+   "paved_m2": 34364,
+   "relief_p95_mm": 16,
+   "pond_m2": 231.8,
+   "pond_max_mm": 40,
+   "missing": 0
+  },
+  "256:-5:4": {
+   "paved_m2": 16503,
+   "relief_p95_mm": 15,
+   "pond_m2": 302.2,
+   "pond_max_mm": 40,
+   "missing": 0
+  },
+  "256:-4:1": {
+   "paved_m2": 21825,
+   "relief_p95_mm": 14,
+   "pond_m2": 248.2,
+   "pond_max_mm": 40,
+   "missing": 0
+  },
+  "256:-4:2": {
+   "paved_m2": 24626,
+   "relief_p95_mm": 14,
+   "pond_m2": 174.2,
+   "pond_max_mm": 40,
+   "missing": 0
+  },
+  "256:-4:3": {
+   "paved_m2": 37216,
+   "relief_p95_mm": 15,
+   "pond_m2": 248.0,
+   "pond_max_mm": 40,
+   "missing": 0
+  },
+  "256:-4:4": {
+   "paved_m2": 31244,
+   "relief_p95_mm": 16,
+   "pond_m2": 302.8,
+   "pond_max_mm": 40,
+   "missing": 0
+  },
+  "256:-3:1": {
+   "paved_m2": 34676,
+   "relief_p95_mm": 14,
+   "pond_m2": 467.2,
+   "pond_max_mm": 40,
+   "missing": 0
+  },
+  "256:-3:2": {
+   "paved_m2": 37904,
+   "relief_p95_mm": 14,
+   "pond_m2": 485.2,
+   "pond_max_mm": 40,
+   "missing": 0
+  },
+  "256:-3:3": {
+   "paved_m2": 40386,
+   "relief_p95_mm": 14,
+   "pond_m2": 422.2,
+   "pond_max_mm": 40,
+   "missing": 0
+  },
+  "256:-3:4": {
+   "paved_m2": 24792,
+   "relief_p95_mm": 17,
+   "pond_m2": 181.2,
+   "pond_max_mm": 40,
+   "missing": 0
+  },
+  "256:-2:1": {
+   "paved_m2": 35131,
+   "relief_p95_mm": 15,
+   "pond_m2": 420.0,
+   "pond_max_mm": 40,
+   "missing": 0
+  },
+  "256:-2:2": {
+   "paved_m2": 29121,
+   "relief_p95_mm": 14,
+   "pond_m2": 321.0,
+   "pond_max_mm": 40,
+   "missing": 0
+  },
+  "256:-2:3": {
+   "paved_m2": 31760,
+   "relief_p95_mm": 16,
+   "pond_m2": 342.2,
+   "pond_max_mm": 40,
+   "missing": 0
+  },
+  "256:-2:4": {
+   "paved_m2": 29735,
+   "relief_p95_mm": 17,
+   "pond_m2": 366.5,
+   "pond_max_mm": 40,
+   "missing": 0
+  }
+ }
+}

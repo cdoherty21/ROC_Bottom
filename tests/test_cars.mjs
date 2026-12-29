@@ -1,7 +1,7 @@
 // Pure checks of the car bodies (car_core.mjs): sizes, clean meshes at both detail levels, wheels in their
 // arches, trim lying on the body, and the traffic mix against the NY DMV counts it is taken from.
 import assert from 'node:assert/strict';
-import {BODIES, STYLES, DMV, PAINTS, TRAFFIC_MIX, PARK_MIX, bodyFor, buildCar, buildWheel, buildDriver, curve} from '../car_core.mjs';
+import {BODIES, STYLES, DMV, PAINTS, TRAFFIC_MIX, PARK_MIX, bodyFor, demoCar, fleetVariant, trafficVariant, roadShell, buildCar, buildWheel, buildDriver, curve} from '../car_core.mjs';
 import {LANE} from '../gameplay.js';
 
 const count = g => Object.values(g).reduce((n, o) => n + o.position.length / 9, 0);
@@ -34,7 +34,7 @@ for (const [name, S] of Object.entries(BODIES)) for (const detail of [1, 0]) {
   assert.ok(out / all > .97, `${tag}: outward normals ${out}/${all}`);
 }
 // Every body is used by some kind, so nothing modelled is never seen; the bus and the plow build at both levels too.
-const used = new Set(Object.values(STYLES).flat().map(([b]) => b)); for (const b of Object.keys(BODIES)) assert.ok(used.has(b), b + ' is on the road');
+const used = new Set(Object.values(STYLES).flat().map(([b]) => b)); for (const b of Object.keys(BODIES)) assert.ok(used.has(b)||BODIES[b].weight>0, b + ' is on the road');
 for (const [name, len, width] of [['bus', 12.2, 2.55], ['plow', 6.6, 2.36]]) for (const detail of [1, 0]) {
   const v = buildCar(name, {detail}), n = count(v.groups); assert.ok(Math.abs(v.dims.len - len) < .01 && v.dims.width === width && v.wheels.length === 4 && v.plates.length === 2);
   for (const [role, g] of Object.entries(v.groups)) assert.ok(g.position.every(Number.isFinite) && g.normal.every(Number.isFinite), `${name}/${role}: finite`);
@@ -58,8 +58,60 @@ const widest = l => Math.max(...l.flatMap(k => (STYLES[k] || [[k]]).map(([b]) =>
 assert.ok(5 - .08 - widest(PARK_MIX) - .35 > LANE + widest(TRAFFIC_MIX.filter(k => k !== 'taxi')) / 2, 'traffic lane clear of parked cars');
 
 // Variants are stable, use every body, and roughly keep their weights.
-for (const [kind, list] of Object.entries(STYLES)) { const seen = {}; for (let v = 0; v < 4000; v++) { const b = bodyFor(kind, v); assert.equal(b, bodyFor(kind, v)); seen[b] = (seen[b] || 0) + 1; }
-  for (const [b, w] of list) assert.ok(Math.abs(seen[b] / 4000 - w / 20) < .06, `${kind}: ${b} ${seen[b]}`); }
+for(const [kind,list] of Object.entries(STYLES)){
+  const seen={},total=list.reduce((sum,[,w])=>sum+w,0);
+  for(let id=1;id<=100000;id++){
+    const v=trafficVariant(id),name=bodyFor(kind,v);
+    assert.equal(name,bodyFor(kind,v));
+    seen[name]=(seen[name]||0)+1;
+  }
+  for(const [name,w] of list){
+    const expected=100000*w/total;
+    assert.ok(seen[name]>0 && Math.abs(seen[name]-expected)<5*Math.sqrt(expected),name+' frequency '+seen[name]);
+  }
+}
+const rolls={};
+for(let id=0;id<250000;id++){
+  const name=bodyFor(TRAFFIC_MIX[id%TRAFFIC_MIX.length],trafficVariant(id));
+  rolls[name]=(rolls[name]||0)+1;
+}
+for(const [base,rare] of [['regent','regentS'],['summit','summitR'],['seneca','senecaRS'],['strada','stradaSV']])
+  assert.ok(rolls[base]>rolls[rare] && rolls[rare]>0,base+' more common than '+rare);
+assert.ok(rolls.strada+rolls.stradaSV<100);
+assert.equal(demoCar('bogus'),null);
+// Stable save and demo keys are independent of the display name.
+const families = {regent:'Merceden-Benz',summit:'BMV',seneca:'Porsen',strada:'Lambardini'};
+const labels=new Set();
+for(const [key,spec] of Object.entries(BODIES))if(spec.tune){
+  const family=Object.keys(families).find(id=>key.startsWith(id));
+  if(!family) continue;
+  assert.ok(spec.label.startsWith(families[family]+' '));
+  labels.add(spec.label);
+}
+assert.equal(labels.size,8);
+for(const [name,spec] of Object.entries(BODIES)){
+  if(spec.tune)assert.equal(bodyFor(spec.kind,demoCar(name).variant),name);
+  const shell=roadShell(name);
+  assert.equal(Object.keys(shell).length,4);
+  assert.ok(count(shell)<400,name+' highway budget');
+  for(const g of Object.values(shell))assert.ok(g.position.every(Number.isFinite)&&g.normal.every(Number.isFinite));
+}
 assert.equal(bodyFor('bus'), null); assert.equal(bodyFor('plow'), null);
 const c = curve([[0, 0], [1, 1], [2, 1]]); assert.ok(c(1.5) <= 1 + 1e-9 && c(-5) === 0 && c(9) === 1);
 console.log('Car tests passed: ' + Object.keys(BODIES).length + ' bodies, bus and plow at two detail levels, sizes, wheels, plates, DMV mix and paints');
+
+const catalog=Object.keys(BODIES).filter(id=>BODIES[id].make);
+assert.ok(new Set(catalog.map(id=>BODIES[id].make)).size>=42);
+assert.equal(new Set(catalog.map(id=>BODIES[id].label)).size,catalog.length);
+const encountered=new Set();
+for(let i=0;i<500000;i++){
+  const kind=TRAFFIC_MIX[i%TRAFFIC_MIX.length],v=fleetVariant(kind,i);
+  encountered.add(bodyFor(kind,v));
+}
+for(const id of catalog){
+  assert.ok(encountered.has(id),id+' missing from moving traffic');
+  const {kind,variant}=JSON.parse(JSON.stringify(demoCar(id)));
+  assert.equal(bodyFor(kind,variant),id);
+}
+for(const [old,key] of [[10,'regent'],[76,'regentS'],[12,'summit'],[60,'summitR'],[92,'seneca'],[108,'senecaRS'],[3697,'strada'],[830,'stradaSV']])
+  assert.equal(bodyFor('sedan',old),key);

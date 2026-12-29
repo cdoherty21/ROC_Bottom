@@ -28,7 +28,7 @@ export async function initPavement(loader, low, anisotropy = 4) {
   // Grain and bumps in one texture (red: the nearly grey stones, green and blue: slope), so a pixel reads it once, not twice.
   const image = name => loader.loadAsync(name).then(t => t.image);
   try {
-    const [grain, slope] = await Promise.all([image('/vendor/asphalt-grain.jpg'), low ? null : image('/vendor/asphalt-normal.jpg')]), side = grain.width;
+    const [grain, slope] = await Promise.all([image('/vendor/asphalt-grain.jpg'), image('/vendor/asphalt-normal.jpg').catch(()=>null)]), side = grain.width;
     const pixels = img => { const c = document.createElement('canvas'); c.width = c.height = side; const g = c.getContext('2d', {willReadFrequently: true}); g.translate(0, side); g.scale(1, -1); g.drawImage(img, 0, 0, side, side); return g.getImageData(0, 0, side, side).data; };
     const data = pixels(grain), n = slope && pixels(slope);
     for (let k = 0; k < data.length; k += 4) { data[k] = data[k + 1]; data[k + 1] = n ? n[k] : 128; data[k + 2] = n ? n[k + 1] : 128; }
@@ -97,7 +97,7 @@ export function pave(m, kind = 'asphalt', low = false) {
           vec3 stone = mix(vec3(1.), gGrain, .62 + .3 * rocPaveWet), tone = exp(gPave.x + gPave.y * vec3(.5, 0., -.5));
           ${paint ? `float lum = dot(gGrain, vec3(.2126, .7152, .0722));
           // How much is left is measured (world_pavement.py); it wears off in flakes, stone tops first. None left: no marking there.
-          float left = ${kind === 'lane' ? '.86' : 'smoothstep(.08, .24, gPave.z) * mix(.42, 1., gPave.z)'}, flake = ${low ? '.5' : 'rocPaveNoise(xy * 9.) * .45 + rocPaveNoise(xy * 31.) * .3 + rocPaveNoise(xy * 83.) * .25'};
+          float left = ${kind === 'lane' ? '.86' : 'smoothstep(.08, .24, gPave.z) * mix(.42, 1., gPave.z)'}, flake = ${low ? 'clamp(.5 + (lum - 1.) * .63, 0., 1.)' : 'rocPaveNoise(xy * 9.) * .45 + rocPaveNoise(xy * 31.) * .3 + rocPaveNoise(xy * 83.) * .25'};
           // Worn-off paint is see-through, so the real road (its tone, puddles and wetness) shows there.
           float bare = max(1. - smoothstep(0., .16, left * 1.12 - .06 - (flake - .5) * 1.5 - ${low ? '.42' : '.36'} + .12 * (1. - lum)), 1. - smoothstep(0., .05, left));
           diffuseColor.rgb *= mix(1., lum, .2) * mix(.74, .95, left); diffuseColor.a *= 1. - bare;`
@@ -106,8 +106,8 @@ export function pave(m, kind = 'asphalt', low = false) {
           diffuseColor.rgb *= mix(1., .62 - .12 * clamp(gPave.x, -.5, .5), rocPaveWet);`} }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = clamp(roughnessFactor + .1 * min(gPave.x, 0.) - .1 * (gGrain.g - 1.), .3, 1.);`);
-    if (!low) shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        normal = normalize(normal + (viewMatrix * vec4(gSlope.x, 0., -gSlope.y, 0.)).xyz * ${paint ? '.5' : '.9'});`);
+    if (!low || !paint) shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        normal = normalize(normal + (viewMatrix * vec4(gSlope.x, 0., -gSlope.y, 0.)).xyz * ${paint ? '.5' : low ? '.55' : '.9'});`);
   };
-  m.customProgramCacheKey = () => (prevKey ? prevKey() : '') + '|pave7' + kind + low; m.needsUpdate = true;
+  m.customProgramCacheKey = () => (prevKey ? prevKey() : '') + '|pave9' + kind + low; m.needsUpdate = true;
 }
