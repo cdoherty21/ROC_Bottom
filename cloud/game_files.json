@@ -39,6 +39,7 @@
   "/gameplay.json": "shared_world/gameplay_liberty_pole.json",
   "/gps.css": "gps.css",
   "/gps.js": "gps.js",
+  "/route_visual.mjs": "route_visual.mjs",
   "/houses3d.js": "houses3d.js",
   "/humanoid.js": "humanoid.js",
   "/interiors.js": "interiors.js",
