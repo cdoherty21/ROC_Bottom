@@ -153,7 +153,7 @@ body #gs-story button{cursor:pointer;border:1px solid #96a8ba55;color:#f6efe1;ba
 body #gs-story button:hover:not(:disabled){background:#2e435a;border-color:#f0dfb9}
 body #gs-story button:focus-visible{outline:2px solid #f0dfb9;outline-offset:2px}
 body #gs-story .roc-campaign-continue{background:#f0dfb9;color:#17202b;border-color:#f0dfb9;font-weight:800}
-body #gs-story .roc-campaign-continue:hover{background:#e6cd9d;color:#15202a}
+body #gs-story button.roc-campaign-continue:hover:not(:disabled){background:#e6cd9d;color:#15202a}
 .roc-campaign-acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:18px 25px 24px;align-items:start}
 .roc-campaign-act{border:1px solid #a9bac338;border-radius:7px;overflow:hidden;background:#172332}
 .roc-campaign-act header{padding:13px 13px 11px;border-bottom:1px solid #a9bac338;background:#243347}
