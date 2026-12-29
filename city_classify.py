@@ -45,10 +45,30 @@ def matches(when, f):
     return all(key not in when or _within(f[key], when[key]) for key in ('height', 'area', 'year'))
 
 
-def classify(**given):
+def zoning_family(zoning, f, i):
+    t = f['tags']
+    if (i < 38 or not zoning or zoning.get('coverage', 0) < .98 or t.get('building') != 'yes'
+            or f['name'] or any(t.get(k) for k in ('amenity','shop','office','tourism','craft','industrial','landuse','building:use','building:part','building:material','building:colour','roof:shape','roof:colour','start_date','heritage','historic','religion','abandoned','disused:building','ruins'))):
+        return None
+    z,h,a = zoning.get('group'),f['height'],f['area']
+    if h is None or not math.isfinite(h):
+        return None
+    if z == 'industrial' and 3 <= h <= 18 and a >= 350: return 'industrial'
+    if z == 'commercial' and 3 <= h <= 24 and a >= 350 and RULES[i]['family'] != 'strip_mall': return 'commercial_historic'
+    if z == 'office' and 6 <= h <= 24 and a >= 350: return 'office_midcentury'
+    if z == 'residential_multi' and 10 <= h <= 29 and a >= 300: return 'apartments'
+    if z in ('residential_low','residential','residential_multi') and 3 <= h < 14 and 45 <= a <= 260:
+        return 'house_suburban' if h < 7 else 'house_victorian'
+    return None
+
+
+def classify(zoning=None, **given):
     f = facts(**given)
     for i, rule in enumerate(RULES):
         if matches(rule['when'], f):
+            z = zoning_family(zoning, f, i)
+            if z and z != rule['family']:
+                return {'family': z, 'confidence': .4, 'why': 'dated zoning + footprint dimensions; actual use unknown', 'rule': i}
             return {'family': rule['family'], 'confidence': rule['confidence'], 'why': rule['why'], 'rule': i}
     raise ValueError('The last rule must match every building')
 

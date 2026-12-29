@@ -32,6 +32,16 @@ jobs:
         with: {python-version: '3.12'}
       - run: python -m pip install -q 'numpy<3' opencv-python-headless shapely
       - run: python tools/road_grade_repair.py .cloud/map
+      - name: Refresh dated streetscape evidence when the map revision changes
+        timeout-minutes: 15
+        run: |
+          if ! python tools/dataroc/refresh_for_publish.py .cloud/map --check; then
+            if python -m pip install -q pyproj pyarrow; then
+              timeout 720 python tools/dataroc/refresh_for_publish.py .cloud/map || echo "::warning::DataROC refresh interrupted; map/dataroc.json records withheld evidence."
+            else
+              echo "::warning::DataROC refresh dependencies unavailable; stale evidence remains guarded."
+            fi
+          fi
       - run: python tools/photoreal/gamepack.py
       - run: node tests/test_photoreal.mjs --strict
       - run: node tools/cloud.mjs build /tmp/site

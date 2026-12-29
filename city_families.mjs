@@ -22,8 +22,26 @@ export function matches(when, f) {
   if (when.core !== undefined && when.core !== f.core) return false;
   return (!when.height || within(f.height, when.height)) && (!when.area || within(f.area, when.area)) && (!when.year || within(f.year, when.year));
 }
+// A dated district is a weak appearance hint, never an assertion of use.
+export function zoneEligible(input) {
+  const t=input.tags||{},z=input.zoning;
+  return z && z.coverage>=.98 && t.building==='yes' && !input.name && !t.name &&
+    !['amenity','shop','office','tourism','craft','industrial','landuse','building:use','building:part','building:material','building:colour','roof:shape','roof:colour','start_date','heritage','historic','religion','abandoned','disused:building','ruins'].some(k=>t[k]);
+}
+function zoningFamily(input,f,i) {
+  if(i<38||!zoneEligible(input)||!Number.isFinite(f.height))return null;
+  const z=input.zoning.group,h=f.height,a=f.area;
+  if(z==='industrial'&&h>=3&&h<=18&&a>=350)return 'industrial';
+  if(z==='commercial'&&h>=3&&h<=24&&a>=350&&RULES[i].family!=='strip_mall')return 'commercial_historic';
+  if(z==='office'&&h>=6&&h<=24&&a>=350)return 'office_midcentury';
+  if(z==='residential_multi'&&h>=10&&h<=29&&a>=300)return 'apartments';
+  if((z==='residential_low'||z==='residential'||z==='residential_multi')&&h>=3&&h<14&&a>=45&&a<=260)return h<7?'house_suburban':'house_victorian';
+  return null;
+}
 export function classify(input) {
   const f = facts(input), i = RULES.findIndex(r => matches(r.when, f)), r = RULES[i];
+  const z=zoningFamily(input,f,i);
+  if(z&&z!==r.family)return {family:z,confidence:.4,why:'dated zoning + footprint dimensions; actual use unknown',rule:i};
   return {family: r.family, confidence: r.confidence, why: r.why, rule: i};
 }
 export const lookOf = (id, family) => pick(id, 'look', FAMILIES[family].looks);
