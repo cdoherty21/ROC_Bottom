@@ -1,6 +1,7 @@
 // Lightweight metre-scale meshes for photo-detected placements. Shapes and finishes
 // are representative, not individual photogrammetric models. No photos at runtime.
 import * as THREE from '/vendor/three.module.min.js';
+import {poleProfile} from './utility_visual_core.mjs';
 
 const mat = (color, roughness = .83, metalness = .12) =>
   new THREE.MeshStandardMaterial({color, roughness, metalness});
@@ -11,6 +12,29 @@ const box = (w,h,d,x,y,z,material) => [new THREE.BoxGeometry(w,h,d).translate(x,
 const cyl = (a,b,h,n,x,y,z,material,rx=0,rz=0) =>
   [new THREE.CylinderGeometry(a,b,h,n).rotateX(rx).rotateZ(rz).translate(x,y,z),material];
 const lens = mat(0xc7bca1, .64, 0);
+const grain=document.createElement('canvas');grain.width=96;grain.height=256;
+const gc=grain.getContext('2d');gc.fillStyle='#655344';gc.fillRect(0,0,96,256);let seed=21;
+const rand=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
+for(let i=0;i<100;i++){const x=rand()*96;gc.strokeStyle=rand()<.5?'#322b26':'#917762';gc.globalAlpha=.10+rand()*.19;gc.lineWidth=.5+rand()*1.8;gc.beginPath();gc.moveTo(x,0);gc.bezierCurveTo(x+(rand()-.5)*4,85,x+(rand()-.5)*4,170,x+(rand()-.5)*3,256);gc.stroke();}
+gc.globalAlpha=1;
+for(const [x,y] of [[26,71],[75,162],[43,218]]){gc.strokeStyle='#49372a88';for(let i=1;i<5;i++){gc.beginPath();gc.ellipse(x,y,i*1.4,i*3,.1,0,Math.PI*2);gc.stroke();}}
+const woodMap=new THREE.CanvasTexture(grain);woodMap.colorSpace=THREE.SRGBColorSpace;woodMap.wrapS=THREE.RepeatWrapping;woodMap.wrapT=THREE.RepeatWrapping;
+const poleWood=new THREE.MeshStandardMaterial({color:0xddd6ca,map:woodMap,roughness:.95});
+const paleWood=new THREE.MeshStandardMaterial({color:0xb6ae95,map:woodMap,roughness:.95});
+const porcelain=mat(0xa6a79d,.38,.03),coal=mat(0x343433,.9,0),weatherBase=mat(0x4c463e,.96,0);
+const poleParts=(variant)=>[
+ cyl(.102,.18,9.8,12,0,4.9,0,variant===2?paleWood:poleWood),
+ cyl(.18,.182,.25,12,0,.125,0,weatherBase),
+ box(variant===1?1.5:1.85,.13,.16,0,9.18,0,poleWood),
+ ...[-.68,.68].flatMap(x=>[cyl(.055,.062,.12,8,x,9.32,0,porcelain),cyl(.075,.075,.055,8,x,9.37,0,porcelain)]),
+ box(.08,.35,.17,-.09,8.85,0,iron),box(.08,.35,.17,.09,8.85,0,iron),
+ // Decorative dark attachment; no electrical model or specific hardware type.
+ cyl(.124,.124,.12,12,0,7.25,0,coal),
+ box(.31,.13,.15,.03,7.25,0,dark),
+ ...(variant===1?[box(.13,.4,.07,.15,6.65,0,iron)]:[]),
+ ...(variant===2?[box(.14,.26,.07,.15,5.95,0,steel)]:[]),
+ box(.075,.14,.015,.10,1.75,.139,steel)
+];
 const stopCanvas=document.createElement('canvas');stopCanvas.width=stopCanvas.height=128;
 const sc=stopCanvas.getContext('2d');sc.fillStyle='#bb101b';sc.beginPath();
 for(let i=0;i<8;i++){const a=Math.PI/8+i*Math.PI/4;sc.lineTo(64+Math.cos(a)*60,64+Math.sin(a)*60);}sc.closePath();sc.fill();sc.strokeStyle='#fff';sc.lineWidth=5;sc.stroke();sc.fillStyle='#fff';sc.font='bold 39px Arial';sc.textAlign='center';sc.textBaseline='middle';sc.fillText('STOP',64,66);
@@ -24,10 +48,9 @@ const plans = {
   ],
   meter: [cyl(.034,.041,1.21,10,0,.605,0,steel),box(.19,.28,.12,0,1.27,0,iron),box(.145,.12,.012,0,1.32,.065,lens)],
 
-  power_pole: [
-    cyl(.105,.18,9.8,12,0,4.9,0,cedar),box(1.8,.11,.16,0,9.2,0,cedar),
-    ...[-.72,0,.72].map(x=>cyl(.075,.09,.14,10,x,9.33,0,steel))
-  ],
+  power_pole: poleParts(0),
+  power_pole_v1: poleParts(1),
+  power_pole_v2: poleParts(2),
   post_box: [
     box(.56,.82,.58,0,.53,0,mat(0x24466c)),cyl(.28,.28,.58,14,0,.94,0,mat(0x24466c),Math.PI/2),
     ...[-.19,.19].map(x=>box(.07,.22,.40,x,.11,0,steel)),box(.44,.075,.018,0,.91,.30,dark)
@@ -47,9 +70,10 @@ const plans = {
     cyl(.356,.356,.018,20,0,.004,0,rim), cyl(.319,.319,.012,20,0,.012,0,cast),
     ...[-.16,-.08,0,.08,.16].map(z => box(.45,.006,.014,0,.02,z,rim)),
     ...[-.12,0,.12].map(x => box(.012,.006,.38,x,.021,0,rim)),
-    box(.077,.007,.031,.15,.022,.12,dark)
+    box(.077,.007,.031,.15,.022,.12,dark),[new THREE.TorusGeometry(.338,.011,5,32).rotateX(-Math.PI/2).translate(0,.018,0),rim],
+    ...Array.from({length:16},(_,i)=>{const a=i*Math.PI/8;return [new THREE.BoxGeometry(.035,.006,.014).rotateY(-a).translate(.27*Math.cos(a),.021,.27*Math.sin(a)),rim];})
   ],
-  drain: [box(.45,.018,.58,0,.007,0,cast),...[-.17,-.085,0,.085,.17].map(x=>box(.036,.006,.52,x,.02,0,dark))],
+  drain: [box(.47,.018,.60,0,.007,0,rim),box(.41,.009,.53,0,.016,0,dark),...[-.17,-.085,0,.085,.17].map(x=>box(.036,.009,.52,x,.022,0,cast)),...[-.19,0,.19].map(z=>box(.4,.008,.025,0,.024,z,rim))],
   hydrant: [
     cyl(.16,.19,.07,12,0,.035,0,red), cyl(.10,.12,.49,12,0,.29,0,red),
     cyl(.145,.145,.057,12,0,.54,0,cap), cyl(.095,.132,.10,12,0,.61,0,red),
@@ -108,20 +132,23 @@ export function addSurveyObjects(group, records, height) {
     if (!shapes.has(f.k) || !Number.isFinite(f.x) || !Number.isFinite(f.y)) continue;
     const z = height(f.x,f.y,f.k);
     if (!Number.isFinite(z)) continue;
-    if (!byKind.has(f.k)) byKind.set(f.k,[]);
-    byKind.get(f.k).push([f,z]);
-    accepted.push({...f,z});
+    const profile=f.k==='power_pole'?poleProfile(f):null;
+    const kind=profile?.variant?'power_pole_v'+profile.variant:f.k;
+    if (!byKind.has(kind)) byKind.set(kind,[]);
+    byKind.get(kind).push([f,z,profile]);
+    accepted.push({...f,z,...(profile?{poleHeight:profile.height}:{} )});
   }
   group.userData.surveyObjects = [...(group.userData.surveyObjects||[]),...accepted];
   const xform = new THREE.Object3D();
   for (const [kind, items] of byKind) for (const [g, m] of shapes.get(kind)) {
     const mesh = new THREE.InstancedMesh(g,m,items.length);
-    items.forEach(([f,z],i) => {
+    items.forEach(([f,z,profile],i) => {
       xform.position.set(f.x,z,-f.y);
-      xform.rotation.y = Number.isFinite(f.rot) ? f.rot : 0; // heading from nearest mapped street, not exact observed orientation
+      xform.rotation.y = Number.isFinite(f.rot) ? f.rot : 0;
+      xform.scale.set(1,profile?.scaleY??1,1); // heading from nearest mapped street, not exact observed orientation
       xform.updateMatrix(); mesh.setMatrixAt(i,xform.matrix);
     });
-    mesh.name = 'Mapped street asset: ' + kind;
+    mesh.name = 'Mapped street asset: ' + (kind.startsWith('power_pole')?'power_pole':kind);
     mesh.userData.featureIds = items.map(([f])=>f.id || f.src+'-'+f.k+'-'+f.x.toFixed(2)+'-'+f.y.toFixed(2));
     mesh.computeBoundingSphere(); mesh.receiveShadow = true;
     group.add(mesh);
