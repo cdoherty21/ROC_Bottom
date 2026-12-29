@@ -12,8 +12,9 @@ jobs:
     timeout-minutes: 24
     strategy:
       fail-fast: false
+      max-parallel: 3
       matrix:
-        chunk: ["256:-3:2", "256:-3:1", "256:-2:2"]
+        chunk: ["256:-5:1", "256:-5:2", "256:-4:1", "256:-4:2", "256:-2:1", "256:-3:3"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

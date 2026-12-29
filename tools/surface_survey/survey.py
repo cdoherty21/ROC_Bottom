@@ -17,7 +17,9 @@ import world_store as store
 from downloader import Policy
 from tools import asset_sources
 
-FOCUS={'256:-3:2':(-640,538),'256:-3:1':(-716,500),'256:-2:2':(-430,595)}
+FOCUS={'256:-3:2':(-640,538),'256:-3:1':(-716,500),'256:-2:2':(-430,595),
+       '256:-5:1':(-1105,413),'256:-5:2':(-1084,625),'256:-4:1':(-900,367),
+       '256:-4:2':(-884,684),'256:-2:1':(-391,426),'256:-3:3':(-664,888)}
 POLICY=Policy(read_timeout=20,max_read_timeout=25,give_up_after=45,backoff_max=4)
 def chunk_doc(mapdir,cid):
     with gzip.open(mapdir/'chunks'/f"{cid.replace(':','_')}.json.gz",'rt') as f:
@@ -94,7 +96,7 @@ def collect_defects(mapdir,cid,out,token):
     images={i:{'creator':(used_metas[i].get('creator') or {}).get('username',''),'date':time.strftime('%Y-%m-%d',time.gmtime(used_metas[i]['captured_at']/1000)),
                'url':'https://www.mapillary.com/app/?pKey='+i} for i in sorted({str(i) for ln in doc['lines'] for i in ln['img']}) if i in used_metas}
     doc.update({'method':'separated, registered multi-view plus full-resolution colour confirmation; County 2017 ground; OSM pavement mask',
-                'images':images,'license':'CC BY-SA 4.0 (image-derived line geometry); ODbL 1.0 for derived metadata','coverage':'bounded pilot near Main Street; inferred position, not surveyed'})
+                'images':images,'license':'CC BY-SA 4.0 (image-derived line geometry); ODbL 1.0 for derived metadata','coverage':'bounded downtown pilot; inferred position, not surveyed','focus':list(FOCUS[cid])})
     out.mkdir(parents=True,exist_ok=True)
     (out/(cid.replace(':','_')+'.json')).write_text(json.dumps(doc,separators=(',',':')))
     print(f'{cid}: processed {len(used)} photos, {len(notes)} captures, {doc["observed_m2"]} m2 observed, {len(doc["lines"])} eligible lines',flush=True)
