@@ -7,6 +7,7 @@
 // Body pitch and roll are springs driven by the accelerations (for the renderer only).
 // Units: metres, seconds, kilograms, newtons. Game coordinates: x east, y north, heading = atan2(dy, dx).
 
+import {hullRing,diskHitsRings} from './collision_core.mjs';
 const G = 9.81;
 // len, width, wheelbase, cg = fraction of wheelbase from the front axle to the centre of mass, h = CoM height.
 export const CLASSES = {
@@ -115,31 +116,66 @@ function substep(v, P, inp, dt, solid, dims) {
       v.vy*=Math.exp(-dt*(2+fast*3));
     }
   }
-  // Move, then test the footprint.
-  const c = Math.cos(v.heading), s = Math.sin(v.heading);
-  const nx = v.x + (v.vx * c - v.vy * s) * dt, ny = v.y + (v.vx * s + v.vy * c) * dt, nh = v.heading + v.r * dt;
-  // solid(x, y) is truthy where the car cannot go; 'soft' (a kerb or the road edge) stops it without damage.
-  const hits = footprint(nx, ny, nh, dims).map(([x, y]) => solid(x, y));
-  // A car that already touches something (parked tight, nudged by another car) may drive clear of it: only points
-  // of the outline that were free before count as a hit, so walls still stop it.
-  if (hits.some(Boolean) && Math.hypot(v.vx, v.vy) < 4) { const now = footprint(v.x, v.y, v.heading, dims); for (let i = 0; i < hits.length; i++) if (hits[i] && solid(...now[i]) && now.some(([x, y]) => !solid(x, y))) hits[i] = false; }
-  if (hits.some(Boolean)) {
-    const hitSpeed = Math.hypot(v.vx, v.vy), hard = hits.some(h => h && h !== 'soft');
-    // Scrape: keep the turn if only rotating is free; bounce back a little; lose most speed.
-    if (!footprint(v.x, v.y, nh, dims).some(([x, y]) => solid(x, y))) v.heading = nh;
-    v.vx = -v.vx * .22; v.vy *= -.3; v.r *= .3;
-    // Damage grows with the square of the impact speed above ~13 mph. A sedan into a wall: ~34 mph costs ~10%,
-    // ~56 mph ~45%, a head-on at ~78 mph wrecks it.
-    if (hard && hitSpeed > 6) v.health = Math.max(0, v.health - (hitSpeed - 6) * (hitSpeed - 6) * .12 * 1500 / P.mass);
-    return hitSpeed;
+  // Continuous conservative chassis sweep at 120 Hz, including corner travel
+  // from yaw. Actual browser callers provide a full convex-hull overlap query;
+  // old point-only callers retain the chamfered perimeter safety samples.
+  const c=Math.cos(v.heading),s=Math.sin(v.heading),wx=v.vx*c-v.vy*s,wy=v.vx*s+v.vy*c;
+  const dx=wx*dt,dy=wy*dt,dh=v.r*dt;
+  const pose={x:v.x,y:v.y,h:v.heading};
+  const surface=solid.surface||solid;
+  const hitAt=(x,y,h)=>{
+    if(solid.hull?.(x,y,h,dims))return true;
+    for(const [px,py] of footprint(x,y,h,dims)) {const a=surface(px,py);if(a)return a;}
+    return false;
+  };
+  if(Math.hypot(dx,dy)+Math.abs(dh)<1e-7)return 0;
+  let oldHit=null,hit=false,last=0;
+  const n=Math.max(1,Math.ceil((Math.hypot(dx,dy)+Math.abs(dh)*Math.hypot(dims.len,dims.width)*.5)/.16));
+  for(let i=1;i<=n;i++){
+    const t=i/n,x=pose.x+dx*t,y=pose.y+dy*t,h=pose.h+dh*t;
+    hit=hitAt(x,y,h);
+    // A low-speed vehicle already touching an object can back away; never
+    // allow a new outline sample to become occupied as part of this recovery.
+    if(hit&&Math.hypot(v.vx,v.vy)<4&&(oldHit??=hitAt(pose.x,pose.y,pose.h))){
+      const before=footprint(pose.x,pose.y,pose.h,dims),after=footprint(x,y,h,dims);
+      let beforeFree=0,newHit=false,less=0,bx=0,by=0;
+      for(let j=0;j<before.length;j++){const a=solid(...before[j]),b=solid(...after[j]);if(!a)beforeFree++;else{bx+=pose.x-before[j][0];by+=pose.y-before[j][1];}if(!a&&b)newHit=true;if(a&&!b)less++;}
+      if(beforeFree&&!newHit&&(less>0||dx*bx+dy*by>1e-6))hit=false;
+    }
+    if(hit){
+      let lo=last,hi=t;
+      for(let j=0;j<6;j++){const a=(lo+hi)/2;if(hitAt(pose.x+dx*a,pose.y+dy*a,pose.h+dh*a))hi=a;else lo=a;}
+      last=lo;break;
+    }last=t;
   }
-  v.x = nx; v.y = ny; v.heading = Math.atan2(Math.sin(nh), Math.cos(nh));
+  if(hit){
+    v.x=pose.x+dx*last;v.y=pose.y+dy*last;v.heading=pose.h+dh*last;
+    // Estimate separating contact normal; retain the tangential velocity for a scrape.
+    // No chassis-surface tangential friction is injected here; tyre slip remains in the solver.
+    let nx=0,ny=0;
+    for(let i=0;i<12;i++){const a=i*Math.PI/6,ux=Math.cos(a),uy=Math.sin(a);if(hitAt(v.x+ux*.075,v.y+uy*.075,v.heading)){nx-=ux;ny-=uy;}}
+    const l=Math.hypot(nx,ny),speed=Math.hypot(wx,wy);
+    let impact=speed;
+    if(l>.05){
+      nx/=l;ny/=l;
+      const normal=Math.min(0,wx*nx+wy*ny);
+      impact=-normal;
+      const slideX=wx-normal*nx*1.08,slideY=wy-normal*ny*1.08;
+      const f=1-last,xx=v.x+(slideX*dt*f),yy=v.y+(slideY*dt*f);
+      if(!hitAt(xx,yy,v.heading)){v.x=xx;v.y=yy;}
+      const c1=Math.cos(v.heading),s1=Math.sin(v.heading);
+      v.vx=slideX*c1+slideY*s1;v.vy=-slideX*s1+slideY*c1;
+      v.r*=.55;
+    }else {v.vx=-v.vx*.12;v.vy*=.25;v.r*=.3;}
+    if(hit!=='soft'&&impact>6)v.health=Math.max(0,v.health-(impact-6)*(impact-6)*.12*1500/P.mass);
+    return impact;
+  }
+  v.x=pose.x+dx;v.y=pose.y+dy;v.heading=Math.atan2(Math.sin(pose.h+dh),Math.cos(pose.h+dh));
   return 0;
 }
-export function footprint(x, y, heading, {len, width}, pad = 0) {
-  const hl = len / 2 + pad, hw = width / 2 + pad, cs = Math.cos(heading), sn = Math.sin(heading);
-  return [[hl, hw], [hl, -hw], [-hl, hw], [-hl, -hw], [hl, 0], [-hl, 0], [0, hw], [0, -hw], [hl * .5, hw], [hl * .5, -hw], [-hl * .5, hw], [-hl * .5, -hw]]
-    .map(([p, q]) => [x + p * cs - q * sn, y + p * sn + q * cs]);
+export function footprint(x,y,heading,dims,pad=0){
+ const ring=hullRing(x,y,heading,dims,pad);
+ return ring.flatMap((a,i)=>{const b=ring[(i+1)%ring.length];return [a,[(a[0]+b[0])/2,(a[1]+b[1])/2]];});
 }
 // Hit by something (another car): push and spin, damage by relative speed.
 export function bump(v, fromX, fromY, relSpeed) {
@@ -176,6 +212,5 @@ export function vehicleGroundContact(x,y,origin,env,at){
 // Match the actual rendered model rather than treating every sedan, bus and
 // pickup as the same circular pad (which extended into adjacent lanes).
 export function vehicleContains(v,dims,x,y,margin=.08){
- const dx=x-v.x,dy=y-v.y,c=Math.cos(v.heading),s=Math.sin(v.heading);
- return Math.abs(dx*c+dy*s)<=dims.len/2+margin&&Math.abs(-dx*s+dy*c)<=dims.width/2+margin;
+ return diskHitsRings(x,y,.0001,[hullRing(v.x,v.y,v.heading,dims,margin)]);
 }

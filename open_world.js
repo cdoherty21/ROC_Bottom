@@ -11,6 +11,7 @@ import {PlayerVehicleController,chassisSpeed,chasePitch} from '/driving_core.mjs
 import {createSpeedometer} from '/drive_hud.mjs';
 import {initialFuel,normalizedFuel,initializeFuel,mappedFuelStation,fuelStop,refillAtStation} from '/vehicle_fuel.mjs';
 import {createVehicle, CLASSES, highwayHalf, footprint, vehicleGroundContact, vehicleContains} from '/vehicle_physics.js';
+import {CHARACTER,vehiclePrism,hullRing,polygonHitsPrism,vehicleContactEnabled,sweepVehiclePlayer} from '/collision_core.mjs';
 import {VehicleAudio, blip, Footsteps, pistolSound} from '/sfx.js';
 import {PistolPresenter, pullTrigger, weaponIcon, weaponPhoto} from '/pistol3d.js';
 import {carActionPose, CAR_ACTION_SECONDS, vehiclePoint, ease} from '/action_core.mjs';
@@ -179,7 +180,7 @@ function billboard(ad) {
 // ---------------------------------------------------------------------------
 
 export function createOpenWorld(api) {
-  const {scene, camera, me, cam, keys, input, colliderHit, walkGroundAt, vehicleGroundAt=walkGroundAt, groundAt, loaded, Water, hero, gps, toast} = api;
+  const {scene, camera, me, cam, keys, input, colliderHit, characterSolid=(x,y,z)=>colliderHit(x,y,z+.35,.35), vehicleHullHit=()=>false, walkGroundAt, vehicleGroundAt=walkGroundAt, groundAt, loaded, Water, hero, gps, toast} = api;
   const anim = () => api.anim?.();
   const store = api.storage || window.localStorage, LOW = !!api.low;
   const DATA = api.data, S = DATA.spots;
@@ -843,17 +844,45 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     for (const k of ['w', 'a', 's', 'd', ' ', 'h', 'arrowup','arrowdown','arrowleft','arrowright']) keys.delete(k);
     carAudio.horn(false); hornHeld=false; carAudio.stop(); car.engine = false; car.vx = car.vy = car.r = 0; car.lights = false; car.signal = 0;
   }
-  function finishOutside(p, heading=me.heading) {
+  // Test candidate outside positions with the full capsule at the car's grade.
+  // The car becomes solid again for each candidate even if the driver is seated.
+  function safeOutside(q){
+    if(!q||!loaded(q.x,q.y))return null;
+    const grade=Number.isFinite(car.z)?car.z:vehicleGroundAt(car.x,car.y);
+    const z=walkGroundAt(q.x,q.y,grade+.6),water=Water.waterAt(q.x,q.y);
+    return Number.isFinite(z)&&Math.abs(z-grade)<.65&&!(water&&water.level>z+.55)&&!characterSolid(q.x,q.y,z,{includeOccupied:true})?{...q,z}:null;
+  }
+  function findSafeOutside(preferred){
+    const found=safeOutside(preferred);if(found)return found;
+    // Near side, opposite side, bumpers, then a modest ring of accessible locations.
+    const width=carDims.width*.5+.62,len=carDims.len*.5+.62;
+    for(const r of [0,.6,1.2,2.5,4.5,7.5]){
+      for(const [side,front] of [[width+r,0],[-width-r,0],[width+r,len],[-width-r,len],[0,len+r],[0,-len-r],[width+r,-len],[-width-r,-len]]){
+        const q=safeOutside(vehiclePoint(car,side,front));if(q)return q;
+      }
+    }return null;
+  }
+  function finishOutside(p, heading=me.heading, remote=false) {
+    const settled=remote?p:findSafeOutside(p);
+    if(!settled){ // obstruction arrived while the door animation was running
+      if(boarding?.kind==='enter'&&safeOutside(boarding.from)){p=safeOutside(boarding.from);}
+      else {boarding=null;entering=null;ow.autoMove=null;carBody.userData.setDoor?.(0);enterCar();toast('Exit blocked. Move the car to a clear spot first.');return false;}
+    }else p=settled;
     boarding=null; entering=null; ow.autoMove=null; carBody.userData.setDoor?.(0);
     driving = false; me.x = p.x; me.y = p.y; me.z = p.z ?? walkGroundAt(p.x, p.y, (car.z ?? me.z) + .6); me.vz = 0; me.vx = me.vy = 0; me.action = null; me.grounded = true; me.drawZ = null; me.speed=0;me.heading=heading;hero.root.visible = true;
     if (ringo.mode === 'riding') ringo.exitCar(car, nav);
-    stopCar();
+    stopCar();return true;
   }
   function exitCar() {
     // Immediate release for emergency travel/respawn/test entry points only.
     const side = [car.x + Math.cos(car.heading + Math.PI / 2) * 2.4, car.y + Math.sin(car.heading + Math.PI / 2) * 2.4];
-    const p = nav.nearestWalkable(side[0], side[1], 10) || nav.nearestWalkable(car.x, car.y, 12) || {x: car.x, y: car.y};
-    finishOutside(p);
+    const p=findSafeOutside({x:side[0],y:side[1]});
+    if(!p){toast('Exit blocked. Move the car to a clear spot first.');return false;}
+    return finishOutside(p);
+  }
+  function releaseAt(p){
+    if(!loaded(p.x,p.y)||characterSolid(p.x,p.y,p.z,{includeOccupied:true}))return false;
+    return finishOutside(p,p.heading,true);
   }
   function carDoorStand() {
     const spec=carBody.userData.doorProfile, side=car.kind==='bus'?-1:1;
@@ -861,10 +890,11 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     const z=rideZ(car), eye=carBody.userData.eye||[.37,1.3,.2];
     const p=vehiclePoint(car,side*(carDims.width*.5+.62),forward);
     p.z=walkGroundAt(p.x,p.y,z+.6);p.heading=car.heading-side*Math.PI/2;
-    const safe=(q)=>loaded(q.x,q.y)&&Math.abs(walkGroundAt(q.x,q.y,z+.6)-z)<.65&&!colliderHit(q.x,q.y,walkGroundAt(q.x,q.y,z+.6)+.4,.32)&&!(Water.waterAt(q.x,q.y)?.level>walkGroundAt(q.x,q.y,z+.6)+.55);
+    const safe=(q)=>!!safeOutside(q);
+    const hingeClear=q=>{const g=walkGroundAt(q.x,q.y,z+.6);return loaded(q.x,q.y)&&Math.abs(g-z)<.65&&!characterSolid(q.x,q.y,g,{ignoreVehicle:car,includeOccupied:true});};
     if(!safe(p))return null;
     // Sample the actual hinge sweep before moving the driver door.
-    if(spec){for(const t of [.4,.8]){const swing=vehiclePoint(car,carDims.width*.5+(spec.front-spec.rear)*Math.sin(t)*.85,spec.front-(spec.front-spec.rear)*Math.cos(t)*.85);if(!safe(swing))return null;}}
+    if(spec){for(const t of [.4,.8]){const swing=vehiclePoint(car,carDims.width*.5+(spec.front-spec.rear)*Math.sin(t)*.85,spec.front-(spec.front-spec.rear)*Math.cos(t)*.85);if(!hingeClear(swing))return null;}}
     const seat=vehiclePoint(car,eye[0],eye[2]);seat.z=z+Math.max(.08,eye[1]-1.10);seat.heading=car.heading;
     return {p,seat,side,forward,safe};
   }
@@ -910,7 +940,11 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     // A small ease to the approach point, then turn and slide down into the
     // real driver's seat. Reverse exactly this path for exiting the car.
     const settle=b.kind==='enter'?ease(progress/.13):1, x=p.x+(b.from.x-p.x)*(1-settle), y=p.y+(b.from.y-p.y)*(1-settle),z=p.z+(b.from.z-p.z)*(1-settle);
-    me.x=x+(seat.x-x)*pose.seat;me.y=y+(seat.y-y)*pose.seat;me.z=z+(seat.z-z)*pose.seat;
+    const px=x+(seat.x-x)*pose.seat,py=y+(seat.y-y)*pose.seat,pz=z+(seat.z-z)*pose.seat;
+    // Only the scripted seat transfer may enter its own car; every external
+    // world/vehicle collider remains active during that transition.
+    if(characterSolid(px,py,pz,{ignoreVehicle:car,includeOccupied:true})){finishOutside(b.safe,b.safe.heading);return true;}
+    me.x=px;me.y=py;me.z=pz;
     const angle=(a,d,t)=>a+Math.atan2(Math.sin(d-a),Math.cos(d-a))*t;
     me.heading=angle(angle(b.kind==='enter'?b.from.heading:p.heading,p.heading,settle),seat.heading,pose.seat);
     me.drawZ=me.z;me.speed=0;me.vx=me.vy=me.vz=0;hero.root.visible=true;
@@ -1008,7 +1042,30 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   // Cars may leave the traffic graph; driveable terrain and obstacles are
   // independent of AI lane routing. Physical bridges/rails still protect grades.
   const rideZ = o => { const z=vehicleGroundAt(o.x,o.y,(o.z??groundAt(o.x,o.y))+.6);o.z=z;return z; };
+  function vehicleCollisionShapes(x,y,z,ignoreVehicle=null,includeOccupied=false){
+    const shapes=[];
+    const add=(v,kind,variant,dims)=>{
+      if(!v||v===ignoreVehicle||Math.abs(v.x-x)>16||Math.abs(v.y-y)>16)return;
+      const base=Number.isFinite(v.z)?v.z:vehicleGroundAt(v.x,v.y,groundAt(v.x,v.y)+.6);
+      if(!Number.isFinite(base))return;
+      const shape=vehiclePrism({...v,kind},dims||bodyDims(kind,variant),base);
+      shapes.push(shape);
+    };
+    if(car.placed&&vehicleContactEnabled({own:true,seated:driving,boarding:!!boarding,ignore:car===ignoreVehicle,includeOccupied}))add(car,car.kind,car.variant,carDims);
+    for(const c of traffic.cars){const kind=c.kind||TRAFFIC_MIX[idNum(c.id)%TRAFFIC_MIX.length];add(c,kind,fleetVariant(kind,idNum(c.id)));}
+    for(const c of police.cars)add(c.v,c.v.kind||'police',c.v.variant||0);
+    return shapes;
+  }
+  // Road AI uses the same live vehicle prism to avoid sweeping into a walking
+  // player. Street-level cars never block a player on a separated bridge deck.
+  function trafficMotionAllowed(c,from){
+    if(driving&&!boarding)return true;
+    const kind=c.kind||TRAFFIC_MIX[idNum(c.id)%TRAFFIC_MIX.length],dims=bodyDims(kind,fleetVariant(kind,idNum(c.id)));
+    const z=Number.isFinite(c.z)?c.z:vehicleGroundAt(from.x,from.y,groundAt(from.x,from.y)+.6);
+    return sweepVehiclePlayer({...from,z,kind},c,dims,me,(x,y,ref)=>vehicleGroundAt(x,y,(ref??z)+.6));
+  }
   const contactEnv={loaded,vehicleGroundAt,railBlocks:Water.railBlocks,waterAt:Water.waterAt,colliderHit};
+  const terrainContactEnv={...contactEnv,colliderHit:()=>false};
   const carSolid = (x,y,origin=car)=>{
     const atOrigin=Number.isFinite(origin.z)?origin:{...origin,z:vehicleGroundAt(origin.x,origin.y)};
     const at=vehicleGroundAt(x,y,atOrigin.z+.6);
@@ -1024,6 +1081,14 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     return false;
   };
 
+  carSolid.surface=(x,y)=>vehicleGroundContact(x,y,car,terrainContactEnv,vehicleGroundAt(x,y,(car.z??groundAt(car.x,car.y))+.6));
+  carSolid.hull=(x,y,heading,dims)=>{
+    const base=vehicleGroundAt(x,y,(car.z??groundAt(car.x,car.y))+.6);
+    if(!Number.isFinite(base))return true;
+    const poly=hullRing(x,y,heading,dims,.02),top=base+(dims.height||1.53);
+    if(vehicleHullHit(poly,base+.05,top))return true;
+    return vehicleCollisionShapes(x,y,base,car,true).some(b=>polygonHitsPrism(poly,base+.05,top,b));
+  };
   // --- police, health and cash (police_world.js), junction signals and signs (junctions3d.js)
   const police = createPolice({root, V3, groundAt, walkGroundAt, rideZ, colliderHit, walkBlocked, nav, traffic, graph: () => graph, roadAt, loaded, car, hidden, camera, store, toast, low: LOW, godMode: !!api.review,
     officer: officerModel,
@@ -1133,7 +1198,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     },
     get driving() { return driving; }, get carLinearSpeed(){return chassisSpeed(car);}, get carCenterZ(){return (car.chassisZ??car.z??me.z)+(carDims.tune?.h??CLASSES[car.kind]?.h??.55);}, get carAction(){return boarding?.pose||storyLayer.workPose()||null;}, get equipProgress(){return equipMotion>0?1-equipMotion/.52:null;}, cancelInteraction, get seat() { const e = carBody?.userData.eye; return e && [e[0], e[1] - .3, e[2]]; }, get aiming() { return !driving && !boarding && arsenal.current !== 'unarmed'; }, get timeScale() { return wheelOpen && slowmo ? .25 : 1; },
     weaponPose, viewWeapon, get sights(){return sights;}, get wheelOpen(){return wheelOpen;}, pistol, get pistolStance() { return pistol.stance; },
-    ringo, missions, story:storyLayer, car, traffic, arsenal, nav, targets, command, enterCar, exitCar, interact, fire, items, openWheel, closeWheel, police, junctions3d, graph: () => graph, punch, inReach, strike,
+    ringo, missions, story:storyLayer, car, traffic, arsenal, nav, targets, command, enterCar, exitCar, releaseAt, vehicleCollisionShapes, interact, fire, items, openWheel, closeWheel, police, junctions3d, graph: () => graph, punch, inReach, strike,
     hurt: (amount, why) => police.hurt(amount, why),
     save: clock => makeSave({me:boarding?{...me,...boarding.safe}:me, car: {...car, color: carColor}, driving, clock, health: police.health}),
     // Restore a save (play3d calls this once the world around the saved spot has loaded).
@@ -1367,7 +1432,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       if (car.placed) obstacles.push({x: car.x, y: car.y, r: 2.2});
       const scared = driving && Math.abs(car.speed) > 4 ? [{x: car.x, y: car.y, r: 7, t: 1}] : [];
       for (const c of police.cars) obstacles.push({x: c.v.x, y: c.v.y, r: 2.2, id: c.id});
-      traffic.update(dt, {player: {x: me.x, y: me.y}, obstacles, hidden, carSpawnAllowed: (x,y) => loaded(x,y) && !colliderHit(x,y,groundAt(x,y)+.7), commotion: [...commotion, ...scared], blocked: walkBlocked, sidewalk:pedSidewalk, sirens: police.sirens, ...(api.world ? {density: api.world().density, rain: api.world().rain, hour:api.world().hour} : {})});
+      traffic.update(dt, {player: {x: me.x, y: me.y}, obstacles, hidden, carMotionAllowed:trafficMotionAllowed, carSpawnAllowed: (x,y) => loaded(x,y) && !colliderHit(x,y,groundAt(x,y)+.7), commotion: [...commotion, ...scared], blocked: walkBlocked, sidewalk:pedSidewalk, sirens: police.sirens, ...(api.world ? {density: api.world().density, rain: api.world().rain, hour:api.world().hour} : {})});
       for (const ev of traffic.events.splice(0)) if (ev.type === 'honk') { const d = camera.position, f = viewDir(), dx = ev.x - d.x, dy = ev.y + d.z, L = Math.hypot(f.x, f.y) || 1; blip('horn', {x: dx * f.y / L - dy * f.x / L, y: dx * f.x / L + dy * f.y / L}); }
       police.update(dt);
       junctions3d.update(dt, graph, traffic.t, me);

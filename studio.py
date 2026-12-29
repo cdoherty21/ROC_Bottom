@@ -88,6 +88,7 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/car_core.mjs":("car_core.mjs","application/javascript; charset=utf-8"),
           "/car3d.js":("car3d.js","application/javascript; charset=utf-8"),
           "/locomotion.js":("locomotion.js","application/javascript; charset=utf-8"),
+          "/collision_core.mjs":("collision_core.mjs","application/javascript; charset=utf-8"),
           "/camera_rig.js":("camera_rig.js","application/javascript; charset=utf-8"),
           "/sfx.js":("sfx.js","application/javascript; charset=utf-8"),
           "/vehicle_physics.js":("vehicle_physics.js","application/javascript; charset=utf-8"),

@@ -54,6 +54,7 @@
   "/lens.js": "lens.js",
   "/life.js": "life.js",
   "/locomotion.js": "locomotion.js",
+  "/collision_core.mjs": "collision_core.mjs",
   "/mapillary_street_points.mjs": "mapillary_street_points.mjs",
   "/open_world.js": "open_world.js",
   "/optics.mjs": "optics.mjs",

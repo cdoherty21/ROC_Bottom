@@ -25,6 +25,7 @@ import * as Water from '/water3d.js';
 import {createOpenWorld} from '/open_world.js';
 import {parkingMarkings} from '/parking_layout.mjs';
 import {conformTerrainTriangle, terrainMeshHeight, barrierRing, spatialCells, cellItems} from '/road_grade_core.mjs';
+import {CHARACTER,COLLISION_GROUPS,capsuleHitsPrism,pointHitsPrism,polygonHitsPrism,ringBounds,hullRing,fixturePrism,sweepMove} from '/collision_core.mjs';
 import {createShell, worldFrameMode} from '/game_shell.js';
 import {previewMissionFromQuery,normalStoryURL} from '/story_menu.mjs';
 import {GameClock, skyAt, density, START_HOUR, SAVE_KEY, readSave} from '/world_sim.js';
@@ -1388,7 +1389,7 @@ function buildChunk(id, features, d, streets) {
       const role=['tree','planter'].includes(item.k)?'curb_'+item.k:item.k;
       (groups[role] ||= []).push(item);
     }
-    for(const [role,items] of Object.entries(groups)) placeScanned(role,items,group);
+    for(const [role,items] of Object.entries(groups)) placeScanned(role,items,group,{onPlaced:()=>{const list=items.map(f=>fixturePrism({...f,k:role})).filter(Boolean);(group.userData.runtimeColliders??=[]).push(...list);}});
   }
   if (furniture.length) {
     const built=new Set(['bench','bin','hydrant','manhole','power_pole','bike_rack','drain','utility_box','post_box','stop_sign','meter']);
@@ -1399,7 +1400,8 @@ function buildChunk(id, features, d, streets) {
     addSurveyObjects(group,seenLamps.map(f=>({...f,rot:turn('lamp',f)})),(x,y)=>meshHeight(x,y)+.28);
     const glow=lampGlow(seenLamps.map(f=>({x:f.x,y:f.y,ground:meshHeight(f.x,f.y)+.28,head:4.45})),{low:LOW});group.add(glow.group);disposables.push(...glow.disposables);
   } else if (lamps.length && hasProp('lamp')) {
-    placeScanned('lamp', lamps.map(([x, y]) => ({x, y, z: meshHeight(x, y) + .28, rot: turn('lamp', {x, y})})), group);
+    const lampItems=lamps.map(([x,y])=>({x,y,z:meshHeight(x,y)+.28,rot:turn('lamp',{x,y}),k:'lamp'}));
+    placeScanned('lamp',lampItems,group,{onPlaced:()=>{(group.userData.runtimeColliders??=[]).push(...lampItems.map(fixturePrism).filter(Boolean));}});
     const glow = lampGlow(lamps.map(([x, y]) => ({x, y, ground: meshHeight(x, y) + .28, head: 4.15})), {low: LOW});
     group.add(glow.group); disposables.push(...glow.disposables);
   } else if (lamps.length) {
@@ -1420,9 +1422,8 @@ function buildChunk(id, features, d, streets) {
     const parked = parkedCars(features.filter(f => f.kind === 'road'), [x0, y0, x1, y1], (x, y) => meshHeight(x, y) + .16, hash(id), PARK_CLEAR);
     group.add(parked.group);
     for (const p of parked.colliders) {
-      const c = Math.cos(p.heading), sn = Math.sin(p.heading), hl = p.len / 2, hw = p.width / 2, g = meshHeight(p.x, p.y);
-      const ring = [[hl, hw], [-hl, hw], [-hl, -hw], [hl, -hw]].map(([a, b]) => [p.x + a * c - b * sn, p.y + a * sn + b * c]);
-      parkedSolid.push({rings: [ring], box: bbox(ring), top: g + 1.5, base: g - .5, parked: true});
+      const g = meshHeight(p.x,p.y)+.16, ring=hullRing(p.x,p.y,p.heading,p);
+      parkedSolid.push({group:COLLISION_GROUPS.VEHICLE,rings:[ring],box:bbox(ring),top:g+(p.height||1.53),base:g,parked:true});
     }
   }
   add(walks.geometry(),WALK,false,true); add(roads.geometry(),ROAD,false,true);
@@ -1445,7 +1446,9 @@ function buildChunk(id, features, d, streets) {
   // Buildings: walls owned by the chunk containing each edge midpoint; roofs clipped to the chunk square.
   const swatchRoofs = new Builder(), painted = new Map();
   const libertyBatches = new Map(), sibleyBatches = new Map();
-  const walls = Object.fromEntries(STYLES.map(s => [s, new Builder()])), roofs = new Builder(), colliders = [...parkedSolid,...barrierSolids];
+  const mappedSolid=(group.userData.surveyObjects||[]).map(fixturePrism).filter(Boolean);
+  if(!seenLamps.length&&!hasProp('lamp'))for(const [x,y] of lamps){const q=fixturePrism({k:'lamp',x,y,z:meshHeight(x,y)+.28});if(q)mappedSolid.push(q);}
+  const walls = Object.fromEntries(STYLES.map(s => [s, new Builder()])), roofs = new Builder(), colliders = [...parkedSolid,...barrierSolids,...mappedSolid];
   const soffits = new Builder(), lobbyFloors = new Builder(), columns = [], parapets = new Builder(), units = [];
   let handMatched = 0;
   // Street detail (storefronts, awnings, signs, fire escapes) on walls that face a street, downtown only.
@@ -2011,7 +2014,7 @@ function buildChunk(id, features, d, streets) {
   add(gardenWalks.geometry(), WALK, false, true);
   dress?.build(group, disposables);
   { // name boards of the real businesses mapped here; photographic buildings carry their own signs
-    const own = features.filter(q => isBusiness(q) && q.points[0][0] >= x0 && q.points[0][0] < x1 && q.points[0][1] >= y0 && q.points[0][1] < y1); if (own.length) { const hosts = colliders.filter(c => c.rings?.[0]?.length > 2 && !c.parked).map(c => ({ring: c.rings[0], top: c.top, tags: c.f?.tags, skip: !!c.civic || RECON.ids.has(c.f?.id)})), list = boards(own, hosts, groundAt); if (list.length) { const q = signMesh(list, {low: LOW}); group.add(q.root); disposables.push(q); } }
+    const own = features.filter(q => isBusiness(q) && q.points[0][0] >= x0 && q.points[0][0] < x1 && q.points[0][1] >= y0 && q.points[0][1] < y1); if (own.length) { const hosts = colliders.filter(c => c.f && c.rings?.[0]?.length > 2 && !c.parked).map(c => ({ring: c.rings[0], top: c.top, tags: c.f?.tags, skip: !!c.civic || RECON.ids.has(c.f?.id)})), list = boards(own, hosts, groundAt); if (list.length) { const q = signMesh(list, {low: LOW}); group.add(q.root); disposables.push(q); } }
   }
   forms.build(group, disposables);
   if (relief?.length) {
@@ -2044,6 +2047,8 @@ function buildChunk(id, features, d, streets) {
   const trees = settleHeights(QUALITY.trees ? (d.data?.trees || []).filter(([x, y, h]) => { if (Water.waterAt(x, y) || photorealCovers(x, y)) return false; const deck = Water.nearDeck(x, y); return deck === null || groundAt(x, y) + h < deck - 6; }) : [], wallNear);
   if (trees.length) {
     plantTrees(trees, group, {groundAt, woodMat: TRUNK, leafMat: CROWN, seed: hash(id) % 4, shadows: !LOW}); // 3D trees (tree3d.js)
+    // Conservative trunk only, never the canopy radius. Include only trees actually rendered.
+    for(const [x,y,h] of trees){const r=Math.max(.08,Math.min(.40,h*.018)),z=groundAt(x,y)-.02;colliders.push({group:COLLISION_GROUPS.WORLD,x,y,r,box:[x-r,y-r,x+r,y+r],base:z,top:z+Math.max(1.8,h*.22)});}
     treePits(trees.filter(([x, y]) => walkGroundAt(x, y, groundAt(x, y) + 1) - groundAt(x, y) > .15), group, {groundAt: (x, y) => walkGroundAt(x, y, groundAt(x, y) + 1)});
     if (!LOW) leafLitter(trees, group, {groundAt: (x, y) => walkGroundAt(x, y, groundAt(x, y) + 1) + .015, material: LITTER, seed: hash(id)});
   }
@@ -2093,7 +2098,7 @@ function buildChunk(id, features, d, streets) {
     const masks=grassAreas.map(a=>({rings:a.rings,box:bbox(a.rings[0]),lift:a.lift??.07}));
     const blocked=(streets||[]).filter(s=>['road','sidewalk','parking','plaza','bike'].includes(s.kind));
     const blockCells=spatialCells(blocked,s=>bbox(s.rings[0]));
-    const buildings=colliders.filter(c=>!c.parked&&c.rings?.length),buildCells=spatialCells(buildings,c=>c.box,16,.3);
+    const buildings=colliders.filter(c=>!c.parked&&c.rings?.length&&c.group!==COLLISION_GROUPS.WORLD),buildCells=spatialCells(buildings,c=>c.box,16,.3);
     const localBoxes=masks.map(m=>[m.box[0]+x0,m.box[1]+y0,m.box[2]+x0,m.box[3]+y0]);
     registerTurf(group,[x0,y0,x1,y1],localBoxes,(x,y)=>{
       const a=x-x0,b=y-y0;
@@ -2186,9 +2191,11 @@ function colliderHit(x, y, z, radius=RADIUS) {
   if (SHARED?.hit(x, y, z, radius)) return true;
   for (const c of chunks.values()) {
     if (!c.colliders) continue;
+    for(const b of c.group?.userData.runtimeColliders||[])if(pointHitsPrism(x,y,z,b,radius))return true;
     for (const b of radius<=.4&&c.collisionCells ? cellItems(c.collisionCells,x,y) : c.colliders) {
+      if(Number.isFinite(b.r)||b.group===COLLISION_GROUPS.VEHICLE||b.group===COLLISION_GROUPS.WORLD){if(pointHitsPrism(x,y,z,b,radius))return true;continue;}
       const [a, bb, cc, d] = b.box;
-      if (x < a - radius || x > cc + radius || y < bb - radius || y > d + radius || z > b.top - (b.barrier ? .02 : .2) || b.barrier && z < b.base - .2) continue;
+      if (x < a - radius || x > cc + radius || y < bb - radius || y > d + radius || z > b.top - (b.barrier ? .02 : .2) || Number.isFinite(b.base) && z < b.base - .2) continue;
       if (b.civic==='osm-way-108356292' && z<36.73 && z>10 && !OW?.driving) {
         const hit=sibleyHall.hit(x,y,z);
         if(hit===true) return true;
@@ -2201,6 +2208,46 @@ function colliderHit(x, y, z, radius=RADIUS) {
     }
   }
   return false;
+}
+// Shared collision query over exactly the streamed geometry, shared-world props,
+// and live vehicle hulls. Cell indexing matches the 0.37m capsule footprint.
+function* collisionCandidates(x,y){
+ for(const c of chunks.values())if(c.colliders){yield* (c.collisionCells?cellItems(c.collisionCells,x,y):c.colliders);yield* (c.group?.userData.runtimeColliders||[]);}
+ if(SHARED?.colliders)yield* SHARED.colliders;
+}
+function interiorDecision(b,x,y,feet,height=CHARACTER.height){
+ if(b.civic!=='osm-way-108356292'||feet>=36.73||feet<=10||OW?.driving)return null;
+ const q=[feet+.35,feet+height*.5,feet+height-.35].map(z=>sibleyHall.hit(x,y,z));
+ return q.includes(true)?true:q.every(v=>v===false)?false:null;
+}
+function characterSolid(x,y,z,{ignoreVehicle=null,includeOccupied=false}={}){
+ for(const b of collisionCandidates(x,y)){
+   if(!capsuleHitsPrism(x,y,z,b))continue;
+   const interior=interiorDecision(b,x,y,z);
+   if(interior!==false)return true;
+ }
+ return !!OW?.vehicleCollisionShapes?.(x,y,z,ignoreVehicle,includeOccupied).some(b=>capsuleHitsPrism(x,y,z,b));
+}
+function characterPointSolid(x,y,z){
+ for(const b of collisionCandidates(x,y)){
+  if(!pointHitsPrism(x,y,z,b))continue;
+  if(b.civic==='osm-way-108356292'&&z<36.73&&z>10&&!OW?.driving&&sibleyHall.hit(x,y,z)===false)continue;
+  return true;
+ }
+ return !!OW?.vehicleCollisionShapes?.(x,y,z).some(b=>pointHitsPrism(x,y,z,b));
+}
+// Chassis prism uses the same static world collision shapes as the player.
+// Query all touched 16m grid cells and deduplicate without scanning all buildings.
+function vehicleHullHit(poly,base,top){
+ const box=ringBounds(poly),seen=new Set();
+ for(const c of chunks.values()){
+  if(!c.colliders)continue;
+  for(const b of c.group?.userData.runtimeColliders||[])if(polygonHitsPrism(poly,base,top,b))return true;
+  if(c.collisionCells){for(let i=Math.floor((box[0]-.03)/16);i<=Math.floor((box[2]+.03)/16);i++)for(let j=Math.floor((box[1]-.03)/16);j<=Math.floor((box[3]+.03)/16);j++)for(const b of c.collisionCells.get(i+':'+j)||[])if(!seen.has(b)){seen.add(b);if(polygonHitsPrism(poly,base,top,b))return true;}}
+  else for(const b of c.colliders)if(polygonHitsPrism(poly,base,top,b))return true;
+ }
+ for(const b of SHARED?.colliders||[])if(polygonHitsPrism(poly,base,top,b))return true;
+ return false;
 }
 function ringDistance(x, y, p) {
   let best = Infinity;
@@ -2376,7 +2423,7 @@ addEventListener('keydown', e => {
 let OW = null; // open-world layer (open_world.js): Ringo, car, traffic, weapons, missions, GPS line
 const steps = new Footsteps();
 // Solid for the mover: buildings, parked cars and walls (colliderHit), and bridge rails.
-const moveEnv = {solid: colliderHit, bodySolid: (x,y,z)=>colliderHit(x,y,z,.32), ground: (x, y, z) => walkGroundAt(x, y, z), loaded: (x, y) => loaded(x, y)};
+const moveEnv = {solid: characterPointSolid, capsuleSolid: characterSolid, rail: (x,y,nx,ny,z)=>Water.railBlocks(x,y,nx,ny,z), ground: (x, y, z) => walkGroundAt(x, y, z), loaded: (x, y) => loaded(x, y)};
 let lookTarget = null; // where Connor's head turns (play3d sets it from points of interest)
 function surfaceAt(x, y) {
   if (Water.waterAt(x, y)) return 'water';
@@ -2429,13 +2476,12 @@ function update(dt) {
     if (mag > .05) {
       const want = Math.atan2(dy, dx); let diff = want - me.heading; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); me.heading += diff * Math.min(1, dt * 6);
       const step = me.speed * dt, nx = me.x + dx / mag * step, ny = me.y + dy / mag * step;
-      if (loaded(nx, me.y) && !colliderHit(nx, me.y, me.z)) me.x = nx;
-      if (loaded(me.x, ny) && !colliderHit(me.x, ny, me.z)) me.y = ny;
+      const move=sweepMove(me,nx-me.x,ny-me.y,(x,y)=>!loaded(x,y)||characterSolid(x,y,me.z));me.x=move.x;me.y=move.y;
     }
     me.vx = Math.cos(me.heading) * me.speed; me.vy = Math.sin(me.heading) * me.speed;
     const drift = Water.swimStep(me, water, dt, keys.has(' ') || pad('jump') > .5);
     const nx = me.x + drift.dx, ny = me.y + drift.dy;
-    if (loaded(nx, ny) && !colliderHit(nx, ny, me.z)) { me.x = nx; me.y = ny; }
+    const driftMove=sweepMove(me,nx-me.x,ny-me.y,(x,y)=>!loaded(x,y)||characterSolid(x,y,me.z));me.x=driftMove.x;me.y=driftMove.y;
     // Climb out where the bank or a step is within reach of a swimmer.
     if ((keys.has(' ') || pad('jump') > .5) && walkGroundAt(me.x + Math.cos(me.heading) * .8, me.y + Math.sin(me.heading) * .8, me.z) > water.level - .9) me.vz = 5.2;
     me.z += me.vz * dt;
@@ -2444,7 +2490,7 @@ function update(dt) {
     // Wading: the current pushes in proportion to depth (full strength from ~1.2 m, or on falling water).
     if (water && depth > .25) {
       const push = water.steep > .5 ? 1 : Math.min(1, depth / 1.2), nx = me.x + water.u * push * dt, ny = me.y + water.v * push * dt;
-      if (loaded(nx, ny) && !colliderHit(nx, ny, me.z)) { me.x = nx; me.y = ny; }
+      const pushMove=sweepMove(me,nx-me.x,ny-me.y,(x,y)=>!loaded(x,y)||characterSolid(x,y,me.z));me.x=pushMove.x;me.y=pushMove.y;
     }
     const aiming = !OW?.wheelOpen && !!OW?.aiming && (cam.aimHeld || pad('aim') > .4 || (input?.current?.b6 || 0) > .4);
     if(!riding) events = stepMover(me, {dx, dy, sprint: run, walk: keys.has('alt'), crouch: me.crouchOn, jump, aim: aiming, aimHeading: cam.yaw + Math.PI / 2}, dt, moveEnv);
@@ -2588,7 +2634,7 @@ function safeWaypointSpawn(tx,ty) {
         const surface=groundSurfaceAt(x,y,true),score=d+(surface==='sidewalk'?0:surface==='vehicle'?25:10);
         if(best&&score>=best.score)continue;
         const z=walkGroundAt(x,y);
-        if(!Number.isFinite(z)||[.15,.9,1.65].some(h=>colliderHit(x,y,z+h,.45)))continue;
+        if(!Number.isFinite(z)||(typeof characterSolid==='function'?characterSolid(x,y,z,{includeOccupied:true}):[.15,.9,1.65].some(h=>colliderHit(x,y,z+h,.45))))continue;
         if(x>-855&&x<-716&&y>505&&y<615&&sibleyHall.height(x,y,z)!==null)continue;
         best={x,y,z,score,heading:Math.atan2(dy,dx)};
       }
@@ -2630,6 +2676,7 @@ function travelTick(dt) {
     p=s&&s.d<250?s:{x:T.x,y:T.y};
   }
   me.x=p.x;me.y=p.y;me.z=T.strict?p.z+(T.returning?0:.12):walkGroundAt(p.x,p.y)+.5;me.vz=0;if(T.strict){me.vx=me.vy=0;me.drawZ=null;me.speed=0;me.grounded=true;}me.heading=T.strict?p.heading:Math.atan2(T.y-p.y,T.x-p.x)+Math.PI;me.ready=true;
+  if(typeof OW!=='undefined'&&OW?.driving&&!T.returning)OW.releaseAt?.({x:me.x,y:me.y,z:me.z,heading:me.heading});
   TRAVEL = null;
   window.rocLoading?.stop?.(travelEl);travelEl.classList.remove('roc-loading-view');
   travelEl.style.transition='opacity .6s';
@@ -2898,7 +2945,7 @@ async function start() {
   // Open-world layer: optional; the walking game runs without it if its data cannot load.
   try {
     const data = gameplayData;
-    if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, renderer, me, cam, keys, input, colliderHit, walkGroundAt, vehicleGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
+    if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, renderer, me, cam, keys, input, colliderHit, characterSolid, vehicleHullHit, walkGroundAt, vehicleGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
       stream: () => stream, sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, storyPreview, busy: () => controlsLocked()||inspector.open||!!SHELL?.paused, playing:()=>!!SHELL?.playing&&!SHELL?.paused&&!controlsLocked(), failureActive:()=>failure.active, failure:(kind,reset)=>kind==='flatlined'?failure.TriggerFlatlined(reset):failure.TriggerCuffed(reset), storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock: (fx, fy, s) => knockDown(me, fx, fy, s),
       world: () => ({hour: CLOCK?.hour ?? 19, rain: WEATHER?.kind === 'rain', night: NIGHT.value, density: density(CLOCK?.hour ?? 19)})});
   } catch (e) { console.warn('Open-world layer unavailable', e); }
@@ -3264,7 +3311,7 @@ function pickBuilding() {
     const x = me.x + ux * t, y = me.y + uy * t;
     for (const b of all) {
       const [a, bb, cc, d] = b.box;
-      if (b.parked || x < a || x > cc || y < bb || y > d) continue;
+      if (b.parked || !b.f || !b.rings?.[0] || x < a || x > cc || y < bb || y > d) continue;
       if (insideRing(x, y, b.rings[0])) return {f: b.f, distance: t, height: b.top - b.base};
     }
   }
@@ -3451,6 +3498,6 @@ function setView(v) {
   if (v?.hero) { [me.x, me.y] = v.hero; me.z = groundAt(me.x, me.y); hero.root.visible = true; } // pictures with the player in them
 }
 let lowCeiling = 9;
-window.roc3d = {failure:()=>failure.sample(),failureAudio,buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, vehicleGroundAt, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; return {ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
+window.roc3d = {failure:()=>failure.sample(),failureAudio,buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, vehicleGroundAt, characterSolid, vehicleHullHit, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; return {ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
 start().catch(e => { $('loading').innerHTML = '<h2>3D view failed to start</h2><p>' + String(e.message || e) + '</p>'; console.error(e); });
 

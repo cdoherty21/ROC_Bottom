@@ -16,7 +16,11 @@ const ctx=vm.createContext({storyLayer,car,carMesh,me,hero,traffic,driving:false
   setCarBody:()=>{},carBody:{userData:{setDoor:()=>{}}},carDims:{len:4.6,width:1.8},ow:{},equipMotion:0,hornHeld:false,TRAFFIC_MIX:['sedan'],idNum:Number,fleetVariant:()=>0,say:()=>{},vehicleGroundAt:(_x,_y,z)=>z-.6,
   normalizedFuel:(_kind,v)=>v,initializeFuel:()=>{},playerDrive:{reset:()=>{},initialized:false},speedHud:{update:()=>{}},chasePitch:.3455,ignition:0,carAudio:{crank:()=>{},horn:()=>{},stop:()=>{}},ringo:{x:0,y:0},toast:()=>{},cam:{},
   nav:{nearestWalkable:(x,y)=>({x,y})},walkGroundAt:()=>4,keys:new Set(),rideZ:()=>4,loaded:()=>true,colliderHit:()=>false,Water:{waterAt:()=>null},vehiclePoint:(car,s,f)=>({x:car.x-Math.sin(car.heading)*s+Math.cos(car.heading)*f,y:car.y+Math.cos(car.heading)*s+Math.sin(car.heading)*f}),});
-vm.runInContext(fn('interact','command')+fn('enterCar','stopCar')+fn('stopCar','fire'),ctx);
+(async()=>{
+  const {vehiclePrism,capsuleHitsPrism,vehicleContactEnabled}=await import('../collision_core.mjs');
+  let externalBlock=false;
+  ctx.characterSolid=(x,y,z,{ignoreVehicle=null,includeOccupied=false}={})=>externalBlock||car.placed&&vehicleContactEnabled({own:true,seated:ctx.driving,boarding:!!ctx.boarding,ignore:ignoreVehicle===car,includeOccupied})&&capsuleHitsPrism(x,y,z,vehiclePrism(car,ctx.carDims,car.z));
+  vm.runInContext(fn('interact','command')+fn('enterCar','stopCar')+fn('stopCar','fire'),ctx);
 // A marked campaign interaction must get first refusal before borrowing a
 // nearby vehicle; free roam still uses exactly the original car path.
 storyLayer.interact=()=>true;
@@ -31,7 +35,6 @@ assert.equal(carMesh.visible,true,'replacement holder is visible before the home
 assert.ok(Math.abs(car.z-borrowed.z)<1e-6,'borrowed vehicle preserves the new road grade, not old vehicle elevation');
 assert.equal(car.fuelLitres,17.25,'adopted car keeps its existing tank');
 assert.equal(ctx.pendingCar,null,'a remote pending restore must not overwrite the new vehicle');
-(async()=>{
   Object.assign(ctx,await import('../action_core.mjs'));
   let door=0; ctx.carBody.userData.setDoor=x=>door=x;
   // Complete the collision-aware approach, then exercise the actual timed
@@ -47,7 +50,8 @@ assert.equal(ctx.pendingCar,null,'a remote pending restore must not overwrite th
   // At speed the driver remains in their seat; stopped, reverse the same
   // choreography with the car and character both visible.
   car.speed=8;vm.runInContext('startExit()',ctx);assert.equal(ctx.driving,true);
-  car.speed=0;vm.runInContext('startExit()',ctx);assert.equal(ctx.driving,false);
+  car.speed=0;externalBlock=true;vm.runInContext('startExit()',ctx);assert.equal(ctx.driving,true,'blocked exterior keeps player seated');assert.equal(ctx.boarding,null);externalBlock=false;
+  vm.runInContext('startExit()',ctx);assert.equal(ctx.driving,false);
   assert.ok(ctx.boarding);
   for(let i=0;i<24;i++)vm.runInContext('advanceBoarding(1/30)',ctx);
   assert.ok(door>.8);assert.equal(hero.root.visible,true);assert.equal(carMesh.visible,true);

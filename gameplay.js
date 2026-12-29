@@ -851,10 +851,12 @@ export class Traffic {
       c.speed += Math.max(-9 * dt, Math.min(3 * dt, Math.min(want, c.e.speed) - c.speed));
       consumeFuel(c,{dt,distance:Math.max(0,c.speed*dt),speed:c.speed,load:dt>0?Math.max(0,(c.speed-beforeSpeed)/(3*dt))*.85+.15:0,engine:c.fuelLitres>0,rain:ctx.rain});
       c.wait = c.speed < .2 && !c.held ? c.wait + dt : 0;
+      const beforeMotion=ctx.carMotionAllowed?{x:c.x,y:c.y,heading:c.heading,s:c.s,e:c.e,stopDone:c.stopDone,stopWait:c.stopWait}:null;
       c.s += c.speed * dt;
       if (c.s >= c.e.len) { const n = c.bus ? this.busEdge(c.e) : this.nextCarEdge(c.e); if (!n) { c.gone = true; continue; } c.s -= c.e.len; c.e = n; c.stopDone = false; c.stopWait = 0; }
       const lane = laneFor(c.e);
       Object.assign(c, along(c.e, c.s, lane + (c.pull || 0) * Math.max(0, c.e.half - 1.1 - lane)));
+      if(beforeMotion&&!ctx.carMotionAllowed(c,beforeMotion)){Object.assign(c,beforeMotion);c.speed=0;c.held=true;}
       // No pile-ups: a car stuck for a long time quietly leaves when nobody is looking.
       if (c.wait > (c.bus ? 30 : 9) && ctx.hidden(c.x, c.y)) c.gone = true;
     }

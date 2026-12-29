@@ -60,7 +60,7 @@ function split(s) { let a = 0, b = 0; for (const m of s.at) { if (Math.hypot(m.e
 
 // items: [{x, y, z, rot, scale}] in game coordinates (x east, y north, z up). Adds instanced meshes to
 // ``group`` when the model is ready. Returns false at once when the role is not available.
-export function placeProps(role, items, group, {shadows = true} = {}) {
+export function placeProps(role, items, group, {shadows = true,onPlaced=null} = {}) {
   if (!roles[role] || !items.length) return false;
   proto(role).then(parts => {
     if (!parts) return;
@@ -75,6 +75,7 @@ export function placeProps(role, items, group, {shadows = true} = {}) {
       group.add(mesh); if (!part.light) continue;
       const plain = new THREE.InstancedMesh(part.light, part.material, items.length); at.forEach((q, i) => plain.setMatrixAt(i, q)); plain.castShadow = shadows; plain.receiveShadow = true; plain.computeBoundingSphere(); group.add(plain); const set = {fine: mesh, plain, at}; sets.add(set); split(set);
     }
+    if(parts.length)onPlaced?.();
   });
   return true;
 }
