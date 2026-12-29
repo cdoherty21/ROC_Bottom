@@ -70,7 +70,7 @@ export function build(out = path.join(WORK, 'site'), map = mapDir()) {
   // three.js, with every loader address passed through static_api.js
   fs.renameSync(path.join(out, 'vendor/three.module.min.js'), path.join(out, 'vendor/three.core.js'));
   fs.writeFileSync(path.join(out, 'vendor/three.module.min.js'), "import {DefaultLoadingManager} from './three.core.js';\nDefaultLoadingManager.setURLModifier(u => window.ROC ? window.ROC.url(u) : u);\nexport * from './three.core.js';\n");
-  for (const f of ['gps_core.js', 'static_api.js', 'touch.js', 'naip-pavement.json', 'loading_art.js']) fs.copyFileSync(path.join(ROOT, 'cloud', f), path.join(out, f));
+  for (const f of ['gps_core.js', 'gps-worker.js', 'static_api.js', 'touch.js', 'naip-pavement.json', 'loading_art.js']) fs.copyFileSync(path.join(ROOT, 'cloud', f), path.join(out, f));
   let h = fix(read('play3d.html'), false).replace('initial-scale=1"', 'initial-scale=1,maximum-scale=1,viewport-fit=cover"').replace('<title>ROC Bottom</title>', '<title>ROC Bottom</title><link rel="icon" href="data:,">').replace(/<a href="\/play">.*?<\/a><a href="\/studio">.*?<\/a>/, '')
     .replace('Streaming local chunks — no internet needed.', 'Loading the streets around the Liberty Pole.').replace('<script src="./world.js">', '<script src="./gps_core.js"></script><script src="./static_api.js"></script><script src="./world.js">').replace('</body>', '<script type="module" src="./touch.js"></script></body>');
   if (!h.includes('loading_art.js')) h = h.replace('<script src="./gps_core.js"></script>', '<script src="./loading_art.js"></script><script src="./gps_core.js"></script>');
