@@ -58,6 +58,10 @@ jobs:
           fi
       - run: python tools/photoreal/gamepack.py
       - run: node tests/test_photoreal.mjs --strict
+      - name: Revalidate existing photo-confirmed road defects for the current map
+        run: |
+          python tools/surface_survey/revalidate.py .cloud/map cloud/surface/defects /tmp/reviewed-defects
+          echo 'ROC_REVIEWED_DEFECTS=/tmp/reviewed-defects' >> "$GITHUB_ENV"
       - run: node tools/cloud.mjs build /tmp/site
       - name: Verify pinned source and map are packaged
         run: |

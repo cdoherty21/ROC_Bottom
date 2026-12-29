@@ -4,13 +4,13 @@ import zlib from 'node:zlib';
 const validId=id=>/^256:-?\d+:-?\d+$/.test(id);
 const name=id=>id.replace(/:/g,'_');
 const read=(p)=>JSON.parse(fs.readFileSync(p,'utf8'));
-export function packSurfaces(outMap,sourceRoot){
+export function packSurfaces(outMap,sourceRoot,reviewedDefects=null){
   const snapshotFile=path.join(outMap,'snapshot.json.gz'),about=path.join(outMap,'about.json');
   if(!fs.existsSync(about)||!fs.existsSync(snapshotFile))return {};
   const revision=read(about).commit,snapshot=JSON.parse(zlib.gunzipSync(fs.readFileSync(snapshotFile)));
   const result={};
   for(const kind of ['relief','defects']){
-    const dir=path.join(sourceRoot,kind),mf=path.join(dir,'manifest.json');
+    const dir=kind==='defects'&&reviewedDefects ? reviewedDefects : path.join(sourceRoot,kind),mf=path.join(dir,'manifest.json');
     if(!fs.existsSync(mf))continue;
     const meta=read(mf);
     if(!revision||meta.map_commit!==revision)continue; // never insert real data into a synthetic/stale map

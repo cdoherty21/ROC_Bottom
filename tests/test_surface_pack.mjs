@@ -18,6 +18,15 @@ try{
  const s=JSON.parse(zlib.gunzipSync(fs.readFileSync(snap)));
  assert.deepEqual(s.relief.chunks,[id]);assert.deepEqual(s.defects.chunks,[id]);
  const d=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(map,'defects',stem+'.json.gz'))));assert.deepEqual(d,data);
+ // A reviewed copy is still subject to the exact current revision gate.
+ const refreshed=path.join(tmp,'reviewed');fs.mkdirSync(refreshed);
+ write(path.join(refreshed,'manifest.json'),{map_commit:'real',survey_map_commit:'old',source:'test',chunks:{[id]:{}}});
+ write(path.join(refreshed,stem+'.json'),data);
+ write(path.join(src,'defects','manifest.json'),{map_commit:'old',source:'test',chunks:{[id]:{}}});
+ assert.deepEqual(packSurfaces(map,src,refreshed),{relief:1,defects:1});
+ write(path.join(refreshed,'manifest.json'),{map_commit:'wrong',source:'test',chunks:{[id]:{}}});
+ assert.deepEqual(packSurfaces(map,src,refreshed),{relief:1});
+ write(path.join(src,'defects','manifest.json'),{map_commit:'real',source:'test',chunks:{[id]:{}}});
  // No fabricated/unattributed single-view data can become a published line.
  data.lines[0].img=['123'];write(path.join(src,'defects',stem+'.json'),data);
  assert.throws(()=>packSurfaces(map,src),/Invalid photo-derived line/);

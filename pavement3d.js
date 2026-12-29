@@ -94,7 +94,11 @@ export function pave(m, kind = 'asphalt', low = false) {
       .replace('#include <map_fragment>', `#include <map_fragment>
         { vec2 xy = vec2(vPaveW.x, -vPaveW.z); gPave = rocPave(xy);
           vec3 grain = ${low ? 'texture2D(rocGrainTex, xy * .5)' : 'rocUntile(rocGrainTex, xy)'}.rgb; gGrain = grain.r * vec3(1.97, 1.985, 2.004); gSlope = grain.gb * 2. - 1.;
-          vec3 stone = mix(vec3(1.), gGrain, .62 + .3 * rocPaveWet), tone = exp(gPave.x + gPave.y * vec3(.5, 0., -.5));
+          // Asphalt aggregate becomes exposed as the binder ages. Use the
+          // measured tone as a weak age proxy, not a claim about pavement age.
+          // Unknown cells retain the neutral, photographed aggregate material.
+          float exposed = clamp(.78 + .24 * gPave.x, .68, .94);
+          vec3 stone = mix(vec3(1.), gGrain, mix(exposed, .96, rocPaveWet)), tone = exp(gPave.x + gPave.y * vec3(.5, 0., -.5));
           ${paint ? `float lum = dot(gGrain, vec3(.2126, .7152, .0722));
           // How much is left is measured (world_pavement.py); it wears off in flakes, stone tops first. None left: no marking there.
           float left = ${kind === 'lane' ? '.86' : 'smoothstep(.08, .24, gPave.z) * mix(.42, 1., gPave.z)'}, flake = ${low ? 'clamp(.5 + (lum - 1.) * .63, 0., 1.)' : 'rocPaveNoise(xy * 9.) * .45 + rocPaveNoise(xy * 31.) * .3 + rocPaveNoise(xy * 83.) * .25'};
@@ -105,9 +109,9 @@ export function pave(m, kind = 'asphalt', low = false) {
           // Rain fills the pores: asphalt goes much darker (with weather.js about half as bright as dry), a new dark overlay less so.
           diffuseColor.rgb *= mix(1., .62 - .12 * clamp(gPave.x, -.5, .5), rocPaveWet);`} }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor = clamp(roughnessFactor + .1 * min(gPave.x, 0.) - .1 * (gGrain.g - 1.), .3, 1.);`);
+        roughnessFactor = clamp(roughnessFactor + .15 * clamp(gPave.x, -.5, .5) - .12 * (gGrain.g - 1.), .3, 1.);`);
     if (!low || !paint) shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        normal = normalize(normal + (viewMatrix * vec4(gSlope.x, 0., -gSlope.y, 0.)).xyz * ${paint ? '.5' : low ? '.55' : '.9'});`);
+        normal = normalize(normal + (viewMatrix * vec4(gSlope.x, 0., -gSlope.y, 0.)).xyz * ${paint ? '.5' : low ? '.72' : '1.0'});`);
   };
-  m.customProgramCacheKey = () => (prevKey ? prevKey() : '') + '|pave9' + kind + low; m.needsUpdate = true;
+  m.customProgramCacheKey = () => (prevKey ? prevKey() : '') + '|pave10' + kind + low; m.needsUpdate = true;
 }
