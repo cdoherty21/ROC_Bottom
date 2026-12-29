@@ -64,6 +64,8 @@ class PoseTests(unittest.TestCase):
         self.assertLessEqual(d["horizontal_correction_max_m"],.080001)
         self.assertGreater(d["horizontal_correction_max_m"],0)
         self.assertLess(d["candidate_horizontal_speed_after_m_s"],d["candidate_horizontal_speed_before_m_s"])
+        self.assertLessEqual(d["candidate_foot_speed_after_m_s"],d["candidate_foot_speed_before_m_s"]+1e-8)
+        self.assertLessEqual(d["candidate_floor_residual_mean_m"],d["candidate_floor_residual_before_m"]+1e-8)
     def test_missing_clip(self):
         p,c=fixture(); c[:]=0
         with self.assertRaises(ValueError): solve(p,c,30)
