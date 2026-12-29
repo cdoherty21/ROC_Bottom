@@ -3,7 +3,7 @@
 // duplicate rewards; car handling, traffic stopping, weapons and the wheel.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {Nav, Companion, Missions, stepCar, roadGraph, Traffic, Arsenal, wheelPick, WEAPONS, along} from '../gameplay.js';
+import {Nav, Companion, Missions, stepCar, roadGraph, Traffic, Arsenal, wheelPick, Loadout, WHEEL, WEAPONS, along} from '../gameplay.js';
 
 const data = JSON.parse(fs.readFileSync(new URL('../shared_world/gameplay_liberty_pole.json', import.meta.url)));
 const memory = () => { const m = new Map(); return {getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), m}; };
@@ -178,13 +178,20 @@ let shots = 0; for (let t = 0; t < 3; t += .1) { ar.update(.1); if (ar.fire()) s
 assert.equal(shots, 3); assert.ok(ar.reloading > 0 || ar.ammo.flash === 3);
 for (let t = 0; t < 3; t += .1) ar.update(.1); assert.equal(ar.ammo.flash, 3, 'reloaded');
 assert.equal(wheelPick(0, -1, 3), 0); assert.equal(wheelPick(1, .6, 3), 1); assert.equal(wheelPick(-1, .6, 3), 2); assert.equal(wheelPick(.1, .1), -1);
-assert.equal(new Set(WEAPONS.map(w => w.id)).size, 16);
-WEAPONS.forEach((w,i) => {
-  const a = 2*Math.PI*i/WEAPONS.length;
+const loadout = new Loadout();
+assert.deepEqual(WHEEL.map(c=>c.weapons[0].id), ['g17','uzi','ak','m24','unarmed','m590','m79','grenade']);
+assert.deepEqual(WHEEL.flatMap(c=>c.weapons.map(w=>w.id)).sort(), WEAPONS.map(w=>w.id).sort());
+WHEEL.forEach(({weapons},i)=>{
+  const a = 2*Math.PI*i/WHEEL.length;
   assert.equal(wheelPick(Math.sin(a), -Math.cos(a)), i);
+  assert.equal(loadout.cycle(i,-1),weapons.at(-1));
+  assert.equal(loadout.cycle(i,1),weapons[0]);
+  for(const w of weapons) { assert.equal(loadout.focus(w),i); assert.equal(loadout.selected(i),w); }
+});
+WEAPONS.forEach(w => {
   if (!w.length) return;
   ar.equip(w.id); ar.update(1); assert.equal(ar.fire(), w); assert.equal(ar.fire(), null);
-  assert.ok(ar.reload()); ar.update(w.reload); assert.equal(ar.ammo[w.id], w.mag);
+  assert.ok(ar.reloading || ar.reload()); ar.update(w.reload); assert.equal(ar.ammo[w.id], w.mag);
 });
 ar.equip('dart'); ar.cool = 0; assert.ok(ar.fire()); assert.equal(ar.ammo.dart, 11);
 console.log('Gameplay tests passed: buses, follow, stay, recall around a wall, obstructed and unreachable routes, catch-up, riding, scout+fetch mission, reload without duplicate rewards, plate runner, car, traffic, weapons, wheel');

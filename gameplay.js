@@ -957,7 +957,16 @@ export const WEAPONS = [
   {id: 'flash', label: 'Flashbulb Camera', note: 'Short-range dazzle in a cone. 3 bulbs, quick to swap.', mag: 3, reload: 2.4, rate: .8, range: 14, cone: .35, kind: 'cone'},
   {id: 'dart', label: 'Foam Dart Pistol', note: 'Point and click. 12 darts, quick reload. Mostly embarrassing to be hit by.', mag: 12, reload: 1.2, rate: .18, range: 60, kind: 'hitscan'},
   {id: 'paint', label: 'Paintball Marker', note: 'Fast, flat paintballs; 20 per hopper. Leaves art behind.', mag: 20, reload: 2.0, rate: .12, speed: 55, kind: 'projectile', paint: true},
+  {id:'bat',label:'Baseball bat',kind:'melee',reach:2.3},
+  {id:'grenade',label:'Paint grenade',kind:'projectile',mag:3,reload:2,rate:.7,speed:15,paint:true},
+  {id:'smoke',label:'Smoke grenade',kind:'projectile',mag:2,reload:2,rate:.7,speed:14},
   ...[
+    ['m249','M249',100,4,.082,150, 714,270,141,'belt'],
+    ['m24','M24',5,2.65,1.05,310, 795,285,111,'scope'],
+    ['m82','Barrett M82',10,3.4,.75,390, 1100,292,139,'scope'],
+    ['m590','Mossberg 590A1',8,3,.76,42, 715,290,0,'pump'],
+    ['r870','Remington 870',5,2.45,.83,48, 810,301,0,'pump'],
+    ['m79','M79',1,2.4,.9,72, 422,310,0,'launcher'],
     ['g17','Glock 17',17,1.35,.16,55, 202,0,0, 'polymer'],
     ['1911','M1911',7,1.25,.2,60, 216,0,0,'walnut'],
     ['eagle','Desert Eagle',7,1.65,.34,82, 270,0,0,'silver'],
@@ -970,10 +979,37 @@ export const WEAPONS = [
     ['famas','FAMAS',25,2,.068,120, 512,245,-124,'bullpup'],
     ['fal','FAL',20,2.25,.19,190, 785,285,135,'fixed'],
   ].map(([id,label,mag,reload,rate,range,length,stock,well,finish]) => ({
-    id,label,mag,reload,rate,range,length,stock,well,finish,kind:'hitscan',
+    id,label,mag,reload,rate,range,length,stock,well,finish,kind:id==='m79'?'projectile':'hitscan',speed:id==='m79'?38:undefined,paint:id==='m79',
     auto:rate < .15, note: !stock ? 'Sidearm' : length < 450 ? 'Submachine gun' : 'Rifle',
   })),
 ];
+
+export const WHEEL = [
+  ['Handguns', 'g17', '1911', 'eagle', 'dart', 'flash'],
+  ['Machine guns', 'uzi', 'mp5', 'vector', 'm249'],
+  ['Assault rifles', 'ak', 'm4', 'scar', 'famas', 'fal', 'paint'],
+  ['Sniper rifles', 'm24', 'm82'],
+  ['Unarmed & melee', 'unarmed', 'bat'],
+  ['Shotguns', 'm590', 'r870'],
+  ['Heavy weapons', 'm79', 'snowball'],
+  ['Throwables', 'grenade', 'smoke'],
+].map(([name,...ids]) => ({name, weapons:ids.map(id=>WEAPONS.find(w=>w.id===id))}));
+
+export class Loadout {
+  constructor() { this.indices = WHEEL.map(()=>0); }
+  selected(slot) { return WHEEL[slot].weapons[this.indices[slot]]; }
+  focus(weapon) {
+    const slot = WHEEL.findIndex(category=>category.weapons.includes(weapon));
+    this.indices[slot] = WHEEL[slot].weapons.indexOf(weapon);
+    return slot;
+  }
+  cycle(slot, direction) {
+    const n = WHEEL[slot].weapons.length;
+    this.indices[slot] = (this.indices[slot]+direction+n)%n;
+    return this.selected(slot);
+  }
+}
+
 export class Arsenal {
   constructor() { this.current = 'unarmed'; this.ammo = Object.fromEntries(WEAPONS.map(w => [w.id, w.mag || 0])); this.cool = 0; this.reloading = 0; }
   get weapon() { return WEAPONS.find(w => w.id === this.current); }
@@ -990,7 +1026,7 @@ export class Arsenal {
   }
 }
 // Wheel slots are spread clockwise from the top. dx right, dy down (screen); returns a slot index or -1 in the dead zone.
-export function wheelPick(dx, dy, n = WEAPONS.length, dead = .35) {
+export function wheelPick(dx, dy, n = WHEEL.length, dead = .35) {
   if (Math.hypot(dx, dy) < dead) return -1;
   const a = (Math.atan2(dx, -dy) + Math.PI * 2 + Math.PI / n) % (Math.PI * 2);
   return Math.floor(a / (Math.PI * 2 / n));

@@ -9,10 +9,10 @@ import {vehicleModel, trafficModel, TRAFFIC_MIX, KINDS, bodyDims} from '/vehicle
 import {PAINTS, BODIES, fleetVariant} from '/car_core.mjs';
 import {createVehicle, stepVehicle, CLASSES, highwayHalf, footprint, vehicleGroundContact, vehicleContains} from '/vehicle_physics.js';
 import {VehicleAudio, blip, Footsteps, pistolSound} from '/sfx.js';
-import {PistolPresenter, pullTrigger, weaponIcon} from '/pistol3d.js';
+import {PistolPresenter, pullTrigger, weaponIcon, weaponPhoto} from '/pistol3d.js';
 import {carActionPose, CAR_ACTION_SECONDS, vehiclePoint, ease} from '/action_core.mjs';
 import {NIGHT} from '/weather.js';
-import {Nav, Companion, Missions, roadGraph, Traffic, Arsenal, wheelPick, WEAPONS, DRIVABLE, ROAD_HALF, LANE} from '/gameplay.js';
+import {Nav, Companion, Missions, roadGraph, Traffic, Arsenal, wheelPick, Loadout, WHEEL, DRIVABLE, ROAD_HALF, LANE} from '/gameplay.js';
 import {createPolice} from '/police_world.js';
 import {wantedHUD} from '/police.js';
 import {Junctions3D} from '/junctions3d.js';
@@ -379,8 +379,13 @@ export function createOpenWorld(api) {
   // Foam Dart Pistol on the hero (presentation only; Arsenal still decides every shot): pistol3d.js.
   const pistol = new PistolPresenter({parent: scene, low: LOW, ground: (x, y, z) => walkGroundAt(x, y, z), sound: pistolSound});
   let sights = 0, pose;
+  const bat = new THREE.Mesh(new THREE.CylinderGeometry(.035,.014,.83,14),mat(0x935b32));
+  bat.geometry.translate(0,.32,0); bat.visible=false; root.add(bat);
   function viewWeapon() {
     const w = arsenal.weapon, m = pistol.model;
+    const scope = w.finish==='scope' && sights>.85 && !arsenal.reloading && !wheelOpen && !driving;
+    scopeOverlay.hidden = !scope;
+    if (scope) { m.group.visible=false; return; }
     if (!pose || !w.length || driving || boarding || me.swimming || (!api.firstPerson?.() && sights < .01 && hero.rig.skinned)) return;
     const lift = Math.sin((pose.reload ?? 0)*Math.PI), hip = 1-sights;
     m.group.visible = pose.inHand;
@@ -389,7 +394,7 @@ export function createOpenWorld(api) {
     m.group.quaternion.copy(camera.quaternion);
     m.group.rotateY(.14*hip+.35*lift); m.group.rotateX(.105*pose.kick-.08*lift); m.group.rotateZ(-.65*lift);
     m.mag.visible = true;
-    m.mag.position.set(0,-.24*Math.sin(Math.PI*Math.min(1,(pose.reload||0)/.72)),0);
+    m.mag.position.set(0,m.fixedTube ? 0 : -.24*Math.sin(Math.PI*Math.min(1,(pose.reload||0)/.72)),0);
     m.slide.position.z = pose.slide*.024;
     m.flash.visible = pose.flash;
     m.flash.getWorldPosition(pistol.muzzleWorld);
@@ -397,14 +402,20 @@ export function createOpenWorld(api) {
   function weaponPose(dt) {
     const f = new THREE.Vector3(); camera.getWorldDirection(f);
     const busy = !!boarding || ['climb', 'vault', 'knockdown', 'getup'].includes(me.action?.kind), w = arsenal.weapon;
+    const hand = pistol.arms?.r.hand;
+    bat.visible = w.id==='bat' && !!hand && hero.root.visible && !driving && !busy;
+    if (bat.visible) {
+      hand.getWorldPosition(bat.position); hand.getWorldQuaternion(bat.quaternion);
+      bat.rotateZ(Math.PI/2);
+    }
     pistol.select(w);
     const zoom = w.length && me.aimZoom && !busy && !wheelOpen && !driving && !me.swimming;
     sights += Math.max(-dt*5, Math.min(dt*5, Number(!!zoom)-sights));
-    return pose = pistol.update(dt, {rig: hero.rig, equipped: arsenal.weapon.kind === 'hitscan', unarmed: arsenal.current === 'unarmed', away: driving || !!boarding || !!me.swimming, busy,
+    return pose = pistol.update(dt, {rig: hero.rig, equipped: !!arsenal.weapon.length || arsenal.current === 'dart', unarmed: arsenal.current === 'unarmed', away: driving || !!boarding || !!me.swimming, busy,
       visible: hero.root.visible, aim: !!me.aimZoom, crouch: me.gait === 'crouch', aimPoint: camera.position.clone().addScaledVector(f, 25),
-      reload: arsenal.weapon.kind === 'hitscan' && arsenal.reloading > 0 ? 1 - arsenal.reloading / w.reload : null});
+      reload: (!!w.length || w.id === 'dart') && arsenal.reloading > 0 ? 1 - arsenal.reloading / w.reload : null});
   }
-  const shots = []; // live snowballs
+  const shots = [];
   const snowMat = mat(0xf6f8fb, {roughness: .9}), snowGeo = new THREE.SphereGeometry(.1, 8, 6);
   // Paintballs and foam darts leave marks: splats are small decals laid on whatever they hit (capped, oldest removed).
   const PAINT = [0xff2d55, 0x2dd4ff, 0xffd400, 0x7cff4d, 0xb04dff], paintGeo = new THREE.SphereGeometry(.05, 6, 5); let paintI = 0;
@@ -461,14 +472,20 @@ export function createOpenWorld(api) {
 #ow-menu,#ow-wheel,#ow-talk{position:fixed;z-index:9;color:#eef3f5;font:14px/1.5 system-ui}
 #ow-menu{right:14px;top:390px;background:#111a20f0;border:1px solid #e08a3c;border-radius:10px;padding:10px 14px;min-width:240px}
 #ow-menu li{list-style:none;margin:3px 0;cursor:pointer}#ow-menu ul{padding:0;margin:6px 0}#ow-menu kbd,#ow-status kbd{background:#2b3a42;border-radius:4px;padding:0 5px}
-#ow-wheel,body.game #ow-wheel{--size:min(94vmin,720px);left:50%;top:50%;width:var(--size);height:var(--size);margin:0;transform:translate(-50%,-50%);border-radius:50%;font-size:calc(var(--size)*.021);background:conic-gradient(from var(--angle),#ffce78 22.5deg,transparent 22.5deg),repeating-conic-gradient(from -11.25deg,#617482 0 .2deg,transparent .2deg 22.5deg),#081520ee;border:2px solid #b3c2cb88;box-shadow:0 0 0 100vmax #020a135c,0 15px 70px #0009;pointer-events:none}
+#ow-wheel,body.game #ow-wheel{--size:min(94vmin,720px);left:50%;top:50%;width:var(--size);height:var(--size);margin:0;transform:translate(-50%,-50%);border-radius:50%;font-size:calc(var(--size)*.021);background:conic-gradient(from var(--angle),#ffce78 45deg,transparent 45deg),repeating-conic-gradient(from -22.5deg,#617482 0 .2deg,transparent .2deg 45deg),#081520ee;border:2px solid #b3c2cb88;box-shadow:0 0 0 100vmax #020a135c,0 15px 70px #0009;pointer-events:none}
 #ow-wheel section,#ow-wheel article{position:absolute;transform:translate(-50%,-50%);text-align:center;display:grid;justify-items:center;align-content:center;line-height:1.2}
-#ow-wheel section{width:14%;font-size:.87em;gap:.2em}
-#ow-wheel svg{width:90%;height:2.55em}
+#ow-wheel section{width:23%;font-size:.92em;gap:.2em}
+#ow-wheel svg{width:90%;height:3.5em}
+#ow-wheel section small{color:inherit;opacity:.78;font-size:.83em}
+#ow-wheel aside{position:absolute;bottom:1%;right:0;display:grid;justify-items:center;color:#ffcf78;font-size:.86em}
+#ow-wheel aside svg{width:3em}
+#ow-wheel figure{display:grid;place-items:center;background:#f3f1ea;border-radius:.55em;width:86%;height:7.6em;margin:0;overflow:hidden;color:#26313a}
+#ow-wheel figure img{height:6.2em;width:96%;object-fit:contain;mix-blend-mode:multiply}
+#ow-wheel figcaption{font-size:.65em}
 #ow-wheel .sel{color:#131c25}
-#ow-wheel article{inset:50% auto auto 50%;width:59%;aspect-ratio:1;background:radial-gradient(#203747,#0b1620);border:2px solid #526676;border-radius:50%;gap:.52em;padding:5%}
+#ow-wheel article{inset:50% auto auto 50%;width:51%;aspect-ratio:1;background:radial-gradient(#203747,#0b1620);border:2px solid #526676;border-radius:50%;gap:.38em;padding:2%}
 #ow-wheel article svg{height:5em;width:70%;color:#fff4db}
-#ow-wheel strong{font-size:1.68em}
+#ow-wheel strong{font-size:1.36em}
 #ow-wheel article small{text-transform:uppercase;letter-spacing:.12em;color:#faca75;font-weight:700}
 #ow-wheel article span{color:#c1d2dd;font-size:.9em}
 
@@ -489,9 +506,11 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
 #ow-hurt{position:fixed;inset:0;pointer-events:none;z-index:3;opacity:0;background:radial-gradient(ellipse at center,transparent 55%,#a0000088 100%)}
 #ow-shop{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:9;background:#111a20f2;border:1px solid #f2c46d;border-radius:10px;padding:10px 16px;min-width:300px;color:#eef3f5;font:14px/1.6 system-ui}
 #ow-shop kbd{background:#2b3a42;border-radius:4px;padding:0 5px}#ow-shop .p{float:right;color:#7fd17f;margin-left:14px}#ow-shop .no{opacity:.45}
+#ow-scope{position:fixed;left:50%;top:50%;width:85vmin;height:85vmin;transform:translate(-50%,-50%);border:1vmin solid #151718;border-radius:50%;box-shadow:0 0 0 100vmax #060708f5,inset 0 0 5vmin #000b;pointer-events:none;z-index:4;background:linear-gradient(#111,#111) center/1px 100% no-repeat,linear-gradient(#111,#111) center/100% 1px no-repeat,radial-gradient(circle,#fa5431 2px,transparent 3px)}
 #ow-cross{position:fixed;left:50%;top:50%;width:16px;height:16px;margin:-8px;border:2px solid #fffd;border-radius:50%;z-index:4;pointer-events:none}`;
   document.head.append(css);
   const el = (tag, id, html = '') => { const e = document.createElement(tag); e.id = id; e.innerHTML = html; document.body.append(e); return e; };
+  const scopeOverlay = el('div','ow-scope'); scopeOverlay.hidden=true;
   const vitals = el('div', 'ow-vitals'), hurtFx = el('div', 'ow-hurt'), status = el('div', 'ow-status'), btn = el('button', 'ow-ringo-btn', 'Ringo · C'), menu = el('div', 'ow-menu'), wheel = el('div', 'ow-wheel'), talk = el('div', 'ow-talk'), cross = el('div', 'ow-cross'), shopEl = el('div', 'ow-shop');
   // Keep the five-star row mounted even at level zero; only changed states
   // touch the DOM. It is independent of health, cash, and the minimap.
@@ -574,39 +593,49 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   function closeShop() { shopOpen = null; shopEl.hidden = true; }
   function buyItem(i) {
     const it = shopOpen?.items[i]; if (!it) return null;
+    if (it.id==='parachute' && hasChute()) { toast('Parachute already packed'); return null; }
     const c = shopCtx(), r = buy(shopOpen, it.id, c);
-    if (r.ok) { police.addCash(r.cash - c.cash); police.health = r.health; police.armor = r.armor; }
+    if (r.ok) { if (it.id==='parachute') store.setItem('roc.inventory.parachute','1'); police.addCash(r.cash - c.cash); police.health = r.health; police.armor = r.armor; }
     toast(r.message, 3500); renderShop(); return r;
   }
   const SLOWKEY = 'roc.wheel.slowmo.v1';
   let slowmo = store.getItem(SLOWKEY) !== '0', wheelOpen = false, wheelSel = -1, wheelFrom = 'key', lbDown = 0;
   let dx = 0, dy = 0, held = false, triggerDown = false;
-  const slots = WEAPONS.map((w,i) => {
-    const a = i * Math.PI * 2 / WEAPONS.length;
-    return `<section style="left:${50+40*Math.sin(a)}%;top:${50-40*Math.cos(a)}%">${weaponIcon(w)}<b>${esc(w.length?w.label:['Hands','Snow','Flash','Dart','Paint'][i])}</b></section>`;
-  }).join('');
+  const loadout = new Loadout();
+  let padCycle = 0;
+  const hasChute = () => store.getItem('roc.inventory.parachute') === '1';
   function renderWheel() {
-    const w = WEAPONS[wheelSel];
-    wheel.innerHTML = slots + `<article><small>${esc(w.length?w.note:'Equipment')} · ${String(wheelSel+1).padStart(2,'0')} / 16</small>
-      ${weaponIcon(w)}<strong>${esc(w.label)}</strong>
-      <b>${w.mag ? arsenal.ammo[w.id]+' / '+w.mag : 'Hands free'}${w.length ? w.auto?' · AUTO':' · SEMI' : ''}</b>
-      <span>${w.length ? w.range+' m  ·  '+w.reload+' s reload' : esc(w.note)}</span>
-      <small>Z · Slow motion ${slowmo?'on':'off'}</small></article>`;
+    const w = loadout.selected(wheelSel), category = WHEEL[wheelSel];
+    const slots = WHEEL.map(({weapons},i) => {
+      const a = i * Math.PI * 2 / WHEEL.length, item = loadout.selected(i);
+      return `<section style="left:${50+38*Math.sin(a)}%;top:${50-38*Math.cos(a)}%">${weaponIcon(item)}<b>${esc(item.label)}</b><small>${loadout.indices[i]+1} / ${weapons.length}</small></section>`;
+    }).join('');
+    const preview = weaponPhoto(w) || weaponIcon(w);
+    wheel.innerHTML = slots + `<article><small>${esc(category.name)}</small>
+      ${preview}<strong>${esc(w.label)}</strong>
+      <b>${w.mag ? arsenal.ammo[w.id]+' / '+w.mag : 'Melee'}${w.length ? w.auto?' · AUTO':w.finish==='pump'?' · PUMP':' · SEMI' : ''}</b>
+      <span>‹ &nbsp; ${wheelFrom==='pad'?'D-pad':'Scroll or ← →'} &nbsp; ${loadout.indices[wheelSel]+1} / ${category.weapons.length} &nbsp; ›</span>
+      <small>Z · Slow motion ${slowmo?'on':'off'}</small></article>` +
+      (hasChute() ? '<aside aria-label="Parachute owned"><svg viewBox="0 0 48 48" stroke="currentColor" fill="none" stroke-width="2"><path d="M3 23a21 21 0 0 1 42 0H3L24 44 45 23M24 2Q6 18 24 44Q42 18 24 2Z"/></svg>Parachute</aside>' : '');
     wheel.children[wheelSel].className = 'sel';
-    wheel.style.setProperty('--angle', (wheelSel-.5)*360/WEAPONS.length+'deg');
+    wheel.style.setProperty('--angle', (wheelSel-.5)*360/WHEEL.length+'deg');
+  }
+  function cycle(direction) {
+    loadout.cycle(wheelSel,direction);
+    renderWheel();
   }
   function openWheel(from) {
     if (driving || boarding || wheelOpen) return;
     dx = dy = 0; held = false; wheelOpen = true; wheelFrom = from;
-    wheelSel = WEAPONS.indexOf(arsenal.weapon); wheel.hidden = false; renderWheel();
+    wheelSel = loadout.focus(arsenal.weapon); wheel.hidden = false; renderWheel();
   }
   function closeWheel(cancel=false) {
     if (!wheelOpen) return;
     wheelOpen = false; wheel.hidden = true;
-    const w = WEAPONS[wheelSel];
+    const w = loadout.selected(wheelSel);
     if (cancel || w === arsenal.weapon) return;
     arsenal.equip(w.id);
-    equipMotion = w.kind === 'hitscan' && hero.rig.skinned ? 0 : .52;
+    equipMotion = (w.length || w.id==='dart') && hero.rig.skinned ? 0 : .52;
     toast(w.label + (w.mag ? ' · Q reload · RMB aim · click or RT fire' : ''));
   }
   addEventListener('mousemove', e => {
@@ -616,13 +645,12 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       const scale = Math.max(1, Math.hypot(dx,dy)/90);
       dx /= scale; dy /= scale;
     } else { dx = e.clientX-innerWidth/2; dy = e.clientY-innerHeight/2; }
-    const s = wheelPick(dx,dy,WEAPONS.length,18);
+    const s = wheelPick(dx,dy,WHEEL.length,18);
     if (s >= 0 && s !== wheelSel) { wheelSel = s; renderWheel(); }
   });
   addEventListener('wheel', e => {
     if (!wheelOpen || !e.deltaY) return;
-    wheelSel = (wheelSel + Math.sign(e.deltaY) + WEAPONS.length) % WEAPONS.length;
-    dx = dy = 0; renderWheel();
+    cycle(Math.sign(e.deltaY));
   });
   addEventListener('mouseup', e => { if (!e.button) held = false; });
   addEventListener('blur', () => { held = false; closeWheel(true); });
@@ -642,7 +670,10 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       const i = Number(k) - 1; if (i >= 0 && i < COMMANDS.length) { command(COMMANDS[i][0]); menu.hidden = true; e.stopImmediatePropagation(); e.preventDefault(); return; }
       if (k === 'escape' || k === 'c') { menu.hidden = true; e.stopImmediatePropagation(); return; }
     }
-    if (k === 'c' && !e.repeat && !driving) { menu.hidden = false; e.stopImmediatePropagation(); return; }
+    if (wheelOpen && ['arrowleft','arrowright'].includes(k)) {
+      e.preventDefault(); e.stopImmediatePropagation(); cycle(k==='arrowleft'?-1:1); return;
+    }
+    if (!wheelOpen && k === 'c' && !e.repeat && !driving) { menu.hidden = false; e.stopImmediatePropagation(); return; }
     if (k === 'tab') { e.preventDefault(); if (!e.repeat) openWheel('key'); return; }
     if (k === 'z' && wheelOpen) { slowmo = !slowmo; store.setItem(SLOWKEY, slowmo ? '1' : '0'); renderWheel(); return; }
     if (wheelOpen) { if(k==='escape') closeWheel(true); return; }
@@ -810,9 +841,10 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   }
   function fire() {
     if(boarding || driving || wheelOpen || me.swimming)return;equipMotion=0;
+    if (arsenal.weapon.kind === 'melee') { punch(); return; }
     const pull = pullTrigger(arsenal), w = pull.fired;
-    if (!w) { if (pull.result === 'dry' && arsenal.weapon.kind === 'hitscan') pistol.dry(); if (arsenal.reloading) toast('Reloading…'); return; }
-    if (w.kind === 'hitscan') { pistol.select(w); pistol.shot(); }; // kick, flash and sound only for a shot the game accepted
+    if (!w) { if (pull.result === 'dry' && (arsenal.weapon.length || arsenal.current === 'dart')) pistol.dry(); if (arsenal.reloading) toast('Reloading…'); return; }
+    if (w.length || w.id === 'dart') { pistol.select(w); pistol.shot(); } // kick, flash and sound only for a shot the game accepted
     const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
     const from = new THREE.Vector3(me.x, me.z + 1.4, -me.y).addScaledVector(dir, .6);
     if (w.length && (sights > .01 || api.firstPerson?.())) from.copy(camera.position);
@@ -820,7 +852,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     if (w.kind === 'projectile') {
       const color = w.paint ? PAINT[(paintI++) % PAINT.length] : null;
       const m = new THREE.Mesh(w.paint ? paintGeo : snowGeo, w.paint ? paintMats[color] : snowMat); m.position.copy(from); root.add(m);
-      shots.push({m, v: dir.multiplyScalar(w.speed).add(new THREE.Vector3(0, w.paint ? .4 : 2.2, 0)), life: 4, paint: color, last: from.clone()});
+      shots.push({m, v: dir.multiplyScalar(w.speed).add(new THREE.Vector3(0, w.paint ? .4 : 2.2, 0)), life: 4, paint: color, type:w.id, last: from.clone()});
     } else if (w.kind === 'hitscan') { // foam dart: instant, hits the first thing along the aim line
       ray.set(from, dir); ray.far = w.range; ray.camera = camera;
       let best = null;
@@ -972,7 +1004,8 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   function punch() {
     if (punchT > 0 || driving || boarding || me.action) return; equipMotion=0; punchT = .5; punchSide ^= 1;
     anim()?.play?.(punchSide ? 'Punch_Cross' : 'Punch_Jab', .5);
-    setTimeout(() => { const t = inReach(me.x, me.y, me.heading, 1.5, .5)[0]; if (t) { strike(t, me.x, me.y, 4); api.shake?.(.15); thump.thud(.4); } }, 180);
+    const reach = arsenal.weapon.reach || 1.5;
+    setTimeout(() => { const t = inReach(me.x, me.y, me.heading, reach, .5)[0]; if (t) { strike(t, me.x, me.y, 4); api.shake?.(.15); thump.thud(.4); } }, 180);
   }
 
   // Engine smoke once the car is badly damaged (grey, then black when nearly wrecked).
@@ -980,7 +1013,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   const puffs = Array.from({length: 18}, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({map: smokeTex, transparent: true, depthWrite: false, opacity: 0})); s.visible = false; root.add(s); return {s, t: 0}; });
   let puffT = 0, puffI = 0;
   function smokeFrom(v, dt) {
-    if (v.health < 40) {
+    if (v.health < 40 && carBody) {
       puffT -= dt;
       if (puffT <= 0) { puffT = v.health < 15 ? .07 : .16; const p = puffs[puffI++ % puffs.length], f = carDims.len / 2 - .6;
         p.t = 2.2; p.s.visible = true; p.s.position.copy(V3(v.x + Math.cos(v.heading) * f, v.y + Math.sin(v.heading) * f, groundAt(v.x, v.y) + 1.1)); p.s.material.color.set(v.health < 15 ? 0x222222 : 0x9a9a9a); }
@@ -1058,13 +1091,17 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       if (lb && !lbDown) lbDown = performance.now();
       if (lb && lbDown && performance.now() - lbDown > 220 && !wheelOpen) openWheel('pad');
       if (!lb && lbDown) { if (wheelOpen && wheelFrom === 'pad') closeWheel(); else if (performance.now() - lbDown <= 220) gps?.toggle(); lbDown = 0; }
+      if (wheelOpen && !gp && wheelFrom==='pad') closeWheel(true);
       if (wheelOpen && gp) { const s = wheelPick(gp.axes[2] || 0, gp.axes[3] || 0); if (s >= 0 && s !== wheelSel) { wheelSel = s; renderWheel(); } }
+      const direction = wheelOpen ? Number(!!gp?.buttons[15]?.pressed)-Number(!!gp?.buttons[14]?.pressed) : 0;
+      if (direction && direction !== padCycle) cycle(direction);
+      padCycle = direction;
       const down = (gp?.buttons[7]?.value || 0) > .6;
       if (!driving && !wheelOpen && arsenal.current !== 'unarmed' && ((down && (!triggerDown || arsenal.weapon.auto || !arsenal.weapon.length)) || (held && arsenal.weapon.auto)) && !arsenal.reloading && arsenal.cool <= 0) fire();
       triggerDown = down;
       if (gp && !driving && arsenal.current === 'unarmed' && (gp.buttons[7]?.value || 0) > .6 && !wheelOpen) punch();
       punchT = Math.max(0, punchT - dt);
-      if (input?.pressed('walk', 'reload') && arsenal.reload()) toast('Reloading…');
+      if (!wheelOpen && input?.pressed('walk', 'reload') && arsenal.reload()) toast('Reloading…');
       // The approach uses the normal collision-aware walking controller.
       if (entering && !driving) {
         entering.t+=dt;
@@ -1147,8 +1184,8 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
           for (const m of carLights.left) m.emissiveIntensity = (car.signal === 1 || car.health < 15 && driving) && blink ? 3 : 0;
           for (const m of carLights.right) m.emissiveIntensity = (car.signal === -1 || car.health < 15 && driving) && blink ? 3 : 0;
         }
-        smokeFrom(car, dt);
       }
+      smokeFrom(car, dt);
       // Mission props
       const wh = missions.wh.stage;
       token.visible = missions.available('token') && ringo.carrying !== 'token';
@@ -1187,7 +1224,19 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       }
       for (const tr of tracers) if ((tr.t -= dt) <= 0) { root.remove(tr.l); tr.l.geometry.dispose(); }
       for (let i = tracers.length - 1; i >= 0; i--) if (tracers[i].t <= 0) tracers.splice(i, 1);
-      for (const s of shots.filter(s => s.life <= 0)) { root.remove(s.m); shots.splice(shots.indexOf(s), 1); }
+      for (const s of shots.filter(s => s.life <= 0)) {
+        if (s.type==='smoke') {
+          for(let i=0;i<12;i++) {
+            const p=puffs[puffI++ % puffs.length];
+            p.s.visible=true; p.t=2.2; p.s.material.color.set(0xc9d0d1);
+            p.s.position.copy(s.m.position);
+            p.s.position.x+=Math.cos(i)*.85; p.s.position.z+=Math.sin(i)*.85;
+          }
+        } else if (s.type==='grenade' || s.type==='m79') {
+          splat(s.last,new THREE.Vector3(0,1,0),s.paint,1.4);
+        }
+        root.remove(s.m); shots.splice(shots.indexOf(s), 1);
+      }
       for (const t of targets) { if (t.down > 0) t.down -= dt; t.card.rotation.x += ((t.down > 0 ? -Math.PI / 2 : 0) - t.card.rotation.x) * Math.min(1, dt * 10); }
       if (flashT > 0) flashT -= dt;
       cross.hidden = sights > .5 || wheelOpen || driving || arsenal.current === 'unarmed';
