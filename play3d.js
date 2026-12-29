@@ -2496,9 +2496,9 @@ function placeCamera() {
   const scoped = OW?.arsenal.weapon.finish === 'scope' && !OW.arsenal.reloading;
   rig.fovBase=verticalFov(streetMM,camera.aspect) * (scoped ? 1-.58*OW.sights : 1);
   const v = rig.update(Math.min(.1, camDt), {x: me.x, y: me.y, z: OW?.driving ? me.z : (me.drawZ ?? me.z), heading: me.heading, speed: me.speed, grounded: me.grounded, driving: !!OW?.driving,
-    carSpeed: OW?.car?.speed, carHeading: OW?.car?.heading, seat: OW?.seat, aiming: !!OW?.aiming, zoomAim: !!me.aimZoom && !OW?.driving, shoulder: OW?.shoulder || 0, now: performance.now(),
+    carSpeed: OW?.car?.speed, carLinearSpeed:OW?.carLinearSpeed, carCenterZ:OW?.carCenterZ, carHeading: OW?.car?.heading, seat: OW?.seat, aiming: !!OW?.aiming, zoomAim: !!me.aimZoom && !OW?.driving, shoulder: OW?.shoulder || 0, now: performance.now(),
     sprint: me.gait === 'sprint' && me.speed > 5, headHeight: OW?.carAction ? 1.55 - .63*OW.carAction.seat - .18*OW.carAction.bend : me.gait === 'crouch' ? 1.05 : 1.55, eyeHeight: OW?.carAction ? 1.62 - .52*OW.carAction.seat - .18*OW.carAction.bend : me.gait === 'crouch' ? 1.1 : 1.62,
-    solid: (x, y, z) => colliderHit(x, y, z), ground: (x, y) => groundAt(x, y)});
+    solid: (x, y, z) => colliderHit(x, y, z), ground: (x, y) => OW?.driving?vehicleGroundAt(x,y,(OW.car.z??me.z)+.6):groundAt(x, y)});
   camera.position.copy(v.position); camera.lookAt(v.lookAt); SIGHT.value.copy(rig.pivot);
   if (Math.abs(camera.fov - v.fov) > .01) { camera.fov = v.fov; camera.updateProjectionMatrix(); }
   hero.root.visible = !OW?.driving && !v.hideBody;

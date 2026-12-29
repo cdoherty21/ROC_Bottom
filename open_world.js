@@ -7,7 +7,9 @@ import {makeHuman, Animator} from '/connor.js';
 import {humanoidReady, makeSkinned, ClipAnimator, HAIR_STYLES} from '/humanoid.js';
 import {vehicleModel, trafficModel, TRAFFIC_MIX, KINDS, bodyDims} from '/vehicles.js';
 import {PAINTS, BODIES, fleetVariant} from '/car_core.mjs';
-import {createVehicle, stepVehicle, CLASSES, highwayHalf, footprint, vehicleGroundContact, vehicleContains} from '/vehicle_physics.js';
+import {PlayerVehicleController,chassisSpeed,chasePitch} from '/driving_core.mjs';
+import {createSpeedometer} from '/drive_hud.mjs';
+import {createVehicle, CLASSES, highwayHalf, footprint, vehicleGroundContact, vehicleContains} from '/vehicle_physics.js';
 import {VehicleAudio, blip, Footsteps, pistolSound} from '/sfx.js';
 import {PistolPresenter, pullTrigger, weaponIcon, weaponPhoto} from '/pistol3d.js';
 import {carActionPose, CAR_ACTION_SECONDS, vehiclePoint, ease} from '/action_core.mjs';
@@ -263,6 +265,7 @@ export function createOpenWorld(api) {
 
   // --- the car
   const car = Object.assign(createVehicle('hatch', S.car.x, S.car.y, 0), {placed: false, lights: false, signal: 0, signalAt: 0});
+  const playerDrive = new PlayerVehicleController(), speedHud=createSpeedometer();
   const carAudio = new VehicleAudio(), thump = new Footsteps();
   let carDims = {len: 4, width: 1.78}, carLights = null, entering = null, boarding = null, ignition = 0, wreckSaid = false, hornHeld = false;
   // The player's car is a holder group, so the body can change when Connor borrows a traffic car (E).
@@ -274,7 +277,8 @@ export function createOpenWorld(api) {
     car.kind = CLASSES[kind] ? kind : 'sedan'; carDims = {...bodyDims(kind, variant)};
     const spec=BODIES[carBody.userData.body];
     carDims.tune=spec?.tune ? {...CLASSES[car.kind],...spec.tune,wheelbase:spec.wb,h:spec.height*.35} : null;
-    for (const w of carBody.userData.wheels) w.rotation.order = 'YXZ'; // steer about y, then spin about the axle
+    for (const w of carBody.userData.wheels) { w.rotation.order = 'YXZ'; w.userData.driveBaseY=w.position.y; }
+    playerDrive.configure(carBody.userData.wheels.map(w=>({x:w.position.x,z:w.position.z,y:w.position.y}))); // steer about y, then spin about the axle
     carLights = carLightRig(carBody, carDims);
   }
   // The player's car gets its own lamp materials (brake, reverse, indicators, headlights with a beam).
@@ -764,12 +768,14 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     boarding = null; carBody.userData.setDoor?.(0); ow.autoMove=null;
     driving = true; hero.root.visible = false; entering = null; equipMotion=0;
     car.z=vehicleGroundAt(car.x,car.y,(Number.isFinite(car.z)?car.z:me.z)+.6);
+    playerDrive.reset(car,car.z);
     car.engine = false; ignition = .75; carAudio.crank(car.health > 0); // turn the key; the engine catches a moment later
     if (Math.hypot(ringo.x - car.x, ringo.y - car.y) < 40) { ringo.enterCar(); toast('Ringo hops in. Passenger seat, obviously.'); }
-    cam.pitch = .22;
+    cam.pitch = chasePitch;
   }
   function stopCar() {
-    car.speed = 0; ignition=0;
+    car.speed = 0; ignition=0; speedHud.update(car,false);
+    car.pitch=car.roll=car.pv=car.rv=car.vz=0; playerDrive.initialized=false;
     for (const k of ['w', 'a', 's', 'd', ' ', 'h', 'arrowup','arrowdown','arrowleft','arrowright']) keys.delete(k);
     carAudio.horn(false); hornHeld=false; carAudio.stop(); car.engine = false; car.vx = car.vy = car.r = 0; car.lights = false; car.signal = 0;
   }
@@ -1061,7 +1067,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       me.speed=me.vx=me.vy=me.vz=0;me.crouchOn=false;
       if(carBody.userData.driver)carBody.userData.driver.visible=false;
     },
-    get driving() { return driving; }, get carAction(){return boarding?.pose||storyLayer.workPose()||null;}, get equipProgress(){return equipMotion>0?1-equipMotion/.52:null;}, cancelInteraction, get seat() { const e = carBody?.userData.eye; return e && [e[0], e[1] - .3, e[2]]; }, get aiming() { return !driving && !boarding && arsenal.current !== 'unarmed'; }, get timeScale() { return wheelOpen && slowmo ? .25 : 1; },
+    get driving() { return driving; }, get carLinearSpeed(){return chassisSpeed(car);}, get carCenterZ(){return (car.chassisZ??car.z??me.z)+(carDims.tune?.h??CLASSES[car.kind]?.h??.55);}, get carAction(){return boarding?.pose||storyLayer.workPose()||null;}, get equipProgress(){return equipMotion>0?1-equipMotion/.52:null;}, cancelInteraction, get seat() { const e = carBody?.userData.eye; return e && [e[0], e[1] - .3, e[2]]; }, get aiming() { return !driving && !boarding && arsenal.current !== 'unarmed'; }, get timeScale() { return wheelOpen && slowmo ? .25 : 1; },
     weaponPose, viewWeapon, get sights(){return sights;}, get wheelOpen(){return wheelOpen;}, pistol, get pistolStance() { return pistol.stance; },
     ringo, missions, story:storyLayer, car, traffic, arsenal, nav, targets, command, enterCar, exitCar, interact, fire, items, openWheel, closeWheel, police, junctions3d, graph: () => graph, punch, inReach, strike,
     hurt: (amount, why) => police.hurt(amount, why),
@@ -1152,7 +1158,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       const steer = ai ? ai.steer : (keys.has('a') || keys.has('arrowleft') ? 1 : 0) - (keys.has('d') || keys.has('arrowright') ? 1 : 0) + pad('drive', 'left') - pad('drive', 'right');
       if (ignition > 0 && (ignition -= dt) <= 0 && car.health > 0) { car.engine = true; carAudio.start(['bus', 'van', 'plow', 'pickup'].includes(car.kind) ? 'heavy' : car.kind === 'hatch' ? 'small' : 'car'); }
       const hb = ai ? ai.handbrake : keys.has(' ') || pad('drive', 'brake') > .5;
-      const {impact} = stepVehicle(car, {throttle: thr, brake: brk, steer: Math.max(-1, Math.min(1, steer)), handbrake: hb}, dt, carSolid, carDims);
+      const {impact} = playerDrive.advance(car, {throttle: thr, brake: brk, steer: Math.max(-1, Math.min(1, steer)), handbrake: hb}, dt, carSolid, carDims,vehicleGroundAt,loaded);
       carAudio.update(car, thr);
       if (impact > 2.5) {
         api.shake?.(Math.min(1, impact / 18)); carAudio.crash(impact); input?.rumble('drive', Math.min(1, impact / 12), .5, 250);
@@ -1179,10 +1185,11 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       if (input?.pressed('drive', 'cinematic')) api.cinematic?.();
       // Indicators cancel themselves once the turn is done.
       if (car.signal && Math.abs(Math.atan2(Math.sin(car.heading - car.signalAt), Math.cos(car.heading - car.signalAt))) > 1.2) car.signal = 0;
-      me.x = car.x; me.y = car.y; me.z = rideZ(car) + .3; me.vz = 0; me.vx = me.vy = 0; me.speed = Math.abs(car.speed); me.heading = car.heading;
+      me.x = car.x; me.y = car.y; me.z = (car.chassisZ??car.z) + .3; me.vz = 0; me.vx = me.vy = 0; me.speed = chassisSpeed(car); me.heading = car.heading;
       return true;
     },
     postUpdate(dt) {
+      speedHud.update(car,me.ready&&driving&&!boarding&&!api.failureActive?.());
       if (!me.ready) return;
       const now = performance.now() / 1000, rdt = api.failureActive?.()?dt:lastT ? Math.min(.1, now - lastT) : dt; lastT = now;
       pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pm);
@@ -1204,10 +1211,11 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       // Car: placement is the source of truth, including adopted traffic cars.
       carMesh.visible = car.placed;
       if (car.placed) {
-        carMesh.position.copy(V3(car.x, car.y, rideZ(car))); carMesh.rotation.y = car.heading + Math.PI / 2;
+        carMesh.position.copy(V3(car.x, car.y, driving?car.z:rideZ(car))); carMesh.rotation.y = car.heading + Math.PI / 2;
         // Body on its springs (pitch under braking/acceleration, roll in corners), wheels spin and steer.
-        carBody.rotation.x = car.pitch; carBody.rotation.z = car.roll; carBody.position.y = -Math.abs(car.pitch) * .3;
-        for (const w of carMesh.userData.wheels) { w.rotation.x += car.speed * dt / (carDims.wheelR || .34); if (w.position.z > 0) w.rotation.y = car.wheelAngle || 0; }
+        const pose=driving?playerDrive.pose(car):null;
+        carBody.rotation.x = pose?.pitch??car.pitch; carBody.rotation.z = pose?.roll??car.roll; carBody.position.y = pose?.heave??(-Math.abs(car.pitch) * .3);
+        for (const [i,w] of carMesh.userData.wheels.entries()) { w.position.y=pose?.wheelHeights[i]??w.userData.driveBaseY; w.rotation.x += car.speed * dt / (carDims.wheelR || .34); if (w.position.z > 0) w.rotation.y = car.wheelAngle || 0; }
         // Lamps: headlights at night (L forces them on), brake, reverse, indicators blink.
         if (carLights) {
           const on = driving && (car.lights || NIGHT.value > .35) && car.health > 0, blink = Math.floor(now * 3) % 2 === 0;
@@ -1319,7 +1327,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       const campaignHud=storyLayer.hud();if(campaignHud)bits.push(campaignHud);
       if (obj) bits.push(`<b>${esc(obj.id === 'plate' ? DATA.missions.plate.title : DATA.missions.whitehot.title)}</b> · ${esc(obj.text)}`);
       if (ringo.mode !== 'follow' || ringo.task?.failed) bits.push(`Ringo: ${esc(ringo.status)}`);
-      if (driving) bits.push(`${window.ROCUnits.speed(car.speed)} · <kbd>E</kbd> exit`);
+      if (driving) bits.push('<kbd>E</kbd> exit vehicle');
       else if (nearCar) bits.push('<kbd>E</kbd> drive');
       else if (!storyLayer.enabled && wh === 'available' && Math.hypot(me.x - S.stand.x, me.y - S.stand.y) < 6) bits.push('<kbd>E</kbd> talk to the white-hot stand');
       else if (!shopOpen) { const sh = shopAt(SHOPS, me.x, me.y, 3.5); if (sh) bits.push(`<kbd>E</kbd> ${esc(sh.label)}${sh.lit ? '' : ' (closed)'}`); }
