@@ -123,6 +123,13 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `villagehall` | [commons.wikimedia.org](https://commons.wikimedia.org/wiki/File:Fairport,_New_York_village_hall.jpg) | Wikimedia Commons (looked at only) | Front, tower and south side in summer |
 | `villagehall` | [hmdb.org](https://www.hmdb.org/m.asp?m=115454) | HMdb, Anton Schwarzmueller 2018 (looked at only) | Front from across the street, police wing |
 | `villagehall` | [city-data.com](https://www.city-data.com/picfilesc/picc18492.php) | City-Data, Doug Brei 2006 (looked at only) | Front, tower and north side in winter |
+| `deland` | [commons.wikimedia.org](https://commons.wikimedia.org/wiki/File:Green-lantern-inn-fairport-ny.JPG) | Wikimedia Commons (looked at only) | Church Street side straight on |
+| `deland` | [delandonmain.com](https://www.delandonmain.com/) | The DeLand House on Main (looked at only) | From the south-east, 2021: tower, canopy, sunroom, door, wing |
+| `deland` | [flickr.com](https://www.flickr.com/photos/onasill/50503120851) | Bill Badzo, Flickr (looked at only) | From the south-east with the brick part behind |
+| `deland` | [weddingwire.com](https://www.weddingwire.com/biz/the-green-lantern-inn-fairport/e3e6633c7ec1a85d.html) | WeddingWire (looked at only) | Roofs, chimney and cornices |
+| `packetts` | [loopnet.com](https://www.loopnet.com/Listing/330-Packetts-Lndg-Fairport-NY/34213748/) | LoopNet listing (looked at only) | From the air: south side, corner pavilion, east end |
+| `packetts` | [parkandberkeley.com](https://www.parkandberkeley.com/property/packetts-landing) | Park & Berkeley (looked at only) | From the air over the canal: east and north sides |
+| `packetts` | [view.ricoh360.com](https://view.ricoh360.com/b644f93e-e553-4f5c-bb4c-cd9c6f3a26d2) | Ricoh360 tour (looked at only) | Gallery, shop signs and stair from the walk |
 | `gateway` | [wxxinews.org](https://www.wxxinews.org/local-news/2026-06-22/heres-the-latest-on-changes-coming-to-east-main-this-summer) | WXXI News (looked at only) | East half stripped, 2026 |
 | `gateway` | [whec.com](https://www.whec.com/top-news/the-ugly-black-glass-is-gone-rochesters-gateway-building-on-east-main-street-is-being-restored-to-its-original-design-ahead-of-a-41-million-renovation/) | WHEC (looked at only) | Whole front stripped, June 2026 |
 | `gateway` | [swbr.com](https://www.swbr.com/news/gateway-apartments-breaks-ground-as-catalyst-for-east-main-street-revitalization/) | SWBR drawing (looked at only) | Finished design from the south-east |

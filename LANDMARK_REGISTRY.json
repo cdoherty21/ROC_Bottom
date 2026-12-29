@@ -1407,6 +1407,44 @@
    "next_step": "A photograph of the back of the police wing; owner review."
   },
   {
+   "id": "henry-deland-house",
+   "name": "Henry DeLand House (The DeLand House on Main)",
+   "district": "fairport",
+   "map_names": [
+    "henry deland house"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://en.wikipedia.org/wiki/Henry_DeLand_House",
+    "https://perinton.gov/wp-content/uploads/A-Surprise-in-the-History-of-Henry-DeLand.pdf",
+    "https://www.commercialcafe.com/commercial-property/us/ny/fairport/the-deland-house-on-main/"
+   ],
+   "osm_id": "osm-way-295996469",
+   "model": "photographic model (photoreal/deland)",
+   "current_status": "Event venue; offered for sale in 2026. Current operation not confirmed.",
+   "next_step": "Photographs of the west and north sides; confirm status; owner review."
+  },
+  {
+   "id": "packetts-landing",
+   "name": "Packett's Landing",
+   "district": "fairport",
+   "map_names": [
+    "packett's landing"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://www.loopnet.com/Listing/330-Packetts-Lndg-Fairport-NY/34213748/",
+    "https://rocwiki.org/Packett%27s_Landing",
+    "https://www.menupix.com/rochester/restaurants/3208374/China-King-Fairport-NY"
+   ],
+   "osm_id": "osm-way-256176986",
+   "model": "photographic model (photoreal/packetts)",
+   "current_status": "Shops and offices; space offered for lease in December 2026.",
+   "next_step": "A photograph of the South Main Street end; owner review."
+  },
+  {
    "id": "genesee-crown",
    "name": "The Genesee Crown",
    "district": "downtown-core",

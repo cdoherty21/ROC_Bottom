@@ -34,7 +34,9 @@ Done December 29: Rundel Memorial Library. Its arch water now falls (glass kind 
 
 Done December 29: Hoyer Building (Junction361) and Fairport Village Hall with its police wing. Known gaps: porch steps at Village Hall cannot be climbed; the cafe's parking lot is drawn as paving, without marked spaces.
 
-Next: Fairport village (Henry DeLand House, Packett's Landing, churches) and the Crescent Road area; the Bausch & Lomb library building downtown. Still open: speed on the owner's own phone, Mizaj Cafe's real sign, which Sibley bay each bank uses.
+Done December 29: the DeLand House on Main and Packett's Landing. Known gaps: porches, steps and the gallery stair cannot be climbed; the South Main Street end of Packett's Landing needs a photograph.
+
+Next: Fairport village (the Porterhouse building behind Packett's Landing, Village Landing, churches) and the Crescent Road area; the Bausch & Lomb library building downtown. Still open: speed on the owner's own phone, Mizaj Cafe's real sign, which Sibley bay each bank uses.
 
 The rest of this file is about the older local game.
 
