@@ -38,12 +38,13 @@ test('articulated death falls under gravity, joints respect floor and restore',(
   const h=fixture();const original=h.root.quaternion.clone();
   const b=createFailureBody(THREE,h,'flatlined',()=>0,0);
   assert(b.particles);const start=b.particles();
-  for(let i=0;i<120;i++)b.tick(1/120);
+  for(let i=0;i<96;i++)b.tick(1/120);
   const result=b.particles();
-  assert(result.pelvis.y<.55,JSON.stringify(result.pelvis));
+  assert(result.pelvis.y<.35,JSON.stringify(result.pelvis));
+  assert(result.head.y<.35,JSON.stringify(result.head));
   assert(Object.values(result).every(v=>v.y>=0&&Number.isFinite(v.x+v.y+v.z)));
   assert(Math.abs(start.lElbow.distanceTo(start.lHand)-result.lElbow.distanceTo(result.lHand))<.055);
-  assert(h.root.quaternion.angleTo(original)>.4);
+  assert(h.root.quaternion.angleTo(original)>1.0);
   b.restore();assert(h.root.quaternion.angleTo(original)<1e-6);assert.equal(h.root.position.y,0);
 });
 test('cuffed locks both raised arms without permanent transform changes',()=>{

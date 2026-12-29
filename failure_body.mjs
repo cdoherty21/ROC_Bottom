@@ -56,8 +56,9 @@ export function createFailureBody(T,hero,kind,ground,heading,velocity={x:0,y:0,z
   for(const [k,n] of Object.entries(j)){
     p[k]=n.getWorldPosition(V(T));initial[k]=p[k].clone();prev[k]=p[k].clone();
     // A small off-centre impulse starts the tumble instead of a perfectly vertical stack.
-    const upper=core.includes(k)?1:.35;
-    prev[k].addScaledVector(V(T,Math.cos(heading)*1.6,0,-Math.sin(heading)*1.6),STEP*upper);
+    const lever=k==='head'?1.45:k.includes('Shoulder')?1.1:k.includes('Elbow')?.8:k.includes('Hand')?.7:k==='pelvis'?.35:k.includes('Hip')?.3:.04;
+    const side=heading+.35;
+    prev[k].addScaledVector(V(T,Math.cos(side)*3.2,0,-Math.sin(side)*3.2),STEP*lever);
     prev[k].addScaledVector(V(T,velocity.x||0,velocity.y||0,velocity.z||0),-STEP*.25);
   }
   const links=[];
