@@ -284,7 +284,7 @@ class Handler(BaseHTTPRequestHandler):
                 character_file = ROOT / "characters.json"
                 if character_file.is_file() and not character_file.is_symlink():
                     return self.send_data(character_file.read_bytes(), mime="application/json; charset=utf-8")
-                return self.send_data({"error":"Character registry unavailable"},404)
+                return self.send_data({"schemaVersion":1,"characters":[]})
             if path.startswith("/mocap/rigs/"):
                 # Only the explicitly opted-in, public browser GLB and its manifest.
                 # Never expose reference footage, project rigs or batch outputs.
@@ -303,6 +303,8 @@ class Handler(BaseHTTPRequestHandler):
                                     return self.send_data(glb.read_bytes(),mime="model/gltf-binary")
                     except (OSError,ValueError,TypeError):
                         pass
+                if path == "/mocap/rigs/browser.json":
+                    return self.send_data({"schemaVersion":1,"url":None})
                 return self.send_data({"error":"No published browser character rig"},404)
             if path.startswith("/models/weapons/"):
                 folder = ROOT / "models" / "weapons"

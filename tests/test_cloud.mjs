@@ -24,6 +24,7 @@ assert.deepEqual(fs.readdirSync(path.join(charDest,'mocap','rigs')).sort(),['bro
 assert.ok(fs.existsSync(path.join(charDest,'characters.json')));
 fs.writeFileSync(path.join(charRigs,'browser.json'),JSON.stringify({schemaVersion:1,url:'/mocap/rigs/../private.glb'}));
 assert.equal(packCharacterRig(charDest,charRoot),false);
+assert.equal(JSON.parse(fs.readFileSync(path.join(charDest,'mocap','rigs','browser.json'))).url,null);
 build(path.join(tmp, 'site'));
 const has = f => fs.existsSync(path.join(tmp, 'site', f)); for (const f of ['models/weapons/index.json','vendor/FBXLoader.js','weapon_models.js','character_rig.js','index.html', 'mercantile.html', 'sibley.js', 'play3d.js', 'static_api.js', 'touch.js', 'gps_core.js', 'gameplay.json', 'map/snapshot.json.gz', 'sibley-square/index.html', 'vendor/three.core.js', '.nojekyll']) assert(has(f), f);
 for (const f of fs.readdirSync(path.join(tmp, 'site'))) if (f.endsWith('.js')) { const m = path.join(tmp, 'x.mjs'); fs.copyFileSync(path.join(tmp, 'site', f), m); execFileSync(process.execPath, ['--check', m]); for (const [, n] of fs.readFileSync(m, 'utf8').matchAll(/from ['"]\.\/([^'"?]+)[^'"]*['"]/g)) assert(has(n), `${f} imports ${n}`); }

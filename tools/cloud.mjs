@@ -32,6 +32,9 @@ export function packWeapons(out, source = path.join(ROOT, 'models/weapons')) {
 export function packCharacterRig(out,root=ROOT) {
   const registry=path.join(root,'characters.json');
   if(fs.existsSync(registry)&&fs.lstatSync(registry).isFile())fs.copyFileSync(registry,path.join(out,'characters.json'));
+  else fs.writeFileSync(path.join(out,'characters.json'),JSON.stringify({schemaVersion:1,characters:[]}));
+  const dest=path.join(out,'mocap','rigs');fs.mkdirSync(dest,{recursive:true});
+  fs.writeFileSync(path.join(dest,'browser.json'),JSON.stringify({schemaVersion:1,url:null}));
   const folder=path.join(root,'mocap','rigs'), config=path.join(folder,'browser.json');
   if(!fs.existsSync(config)||!fs.lstatSync(config).isFile())return false;
   try{
@@ -39,7 +42,6 @@ export function packCharacterRig(out,root=ROOT) {
     if(p.schemaVersion!==1||typeof p.url!=='string'||!/^\/mocap\/rigs\/[a-zA-Z0-9_-]+\.glb$/.test(p.url))return false;
     const file=path.join(folder,path.basename(p.url));
     if(!fs.existsSync(file)||!fs.lstatSync(file).isFile()||path.dirname(fs.realpathSync(file))!==path.resolve(folder))return false;
-    const dest=path.join(out,'mocap','rigs');fs.mkdirSync(dest,{recursive:true});
     fs.copyFileSync(config,path.join(dest,'browser.json'));fs.copyFileSync(file,path.join(dest,path.basename(file)));
     return true;
   }catch(e){console.warn('Optional browser rig not packed:',e.message);return false;}
