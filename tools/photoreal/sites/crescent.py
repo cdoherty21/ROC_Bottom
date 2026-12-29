@@ -1,4 +1,4 @@
-"""160 Crescent Road, Fairport: Connor's house in the story, a 1953 Cape Cod.
+"""Crescent Road, Fairport: Connor's house in the story, a 1953 Cape Cod.
 
 Outline and position: New York State building footprints (object 6366922) and address points. The street front follows two old listing photographs of the
 outside (looked at only): widths scaled by the mapped 13.2 m front, heights by the door and the four steps. The back, the east end and the depth of the side
@@ -101,5 +101,5 @@ def build(s):
 
 TINT = {'crescent_siding': 'a7abb3', 'crescent_shade': '5f636b', 'crescent_trim': 'e3e4e4', 'crescent_roof': '57524f', 'crescent_black': '1d1f27', 'crescent_deck': '77726f', 'crescent_riser': '4b494b', 'crescent_brick': '74473c', 'crescent_wall': 'a59782', 'crescent_mulch': '35291f', 'crescent_leaf': '55733a'}
 PAINT = {'crescent_roof': ('common', 4.6, .92, 1), 'crescent_brick': ('common', 4.6, .9, 1)}
-SITE = dict(id='nys-building-6366922', unmapped=True, name='160 Crescent Road', origin=P[0], deg=math.degrees(math.atan2(P[1][1]-P[0][1], P[1][0]-P[0][0])), base=BASE, build=build, seed=1953,
+SITE = dict(id='nys-building-6366922', unmapped=True, name="Connor's House", origin=P[0], deg=math.degrees(math.atan2(P[1][1]-P[0][1], P[1][0]-P[0][0])), base=BASE, build=build, seed=1953,
             solids=[(3.2, O), (RZ-.6, box(0, L, RY-2.4, RY+2.4)), (2.2, box(XB+.3, L+.3, -1.75, -.05))], clear=[box(-3.4, L, -2, 7)])

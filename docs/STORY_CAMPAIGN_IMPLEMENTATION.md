@@ -348,7 +348,7 @@ The browser map-data build 06c4098 covers Rochester city centre. To make the cam
 - **Fairport operations hub** → East End dispatch (Franklin Street); provisional public-road staging.
 - **Pittsford estate** → East Avenue staging (East Avenue); provisional public-road staging.
 - **Regional scrap yard** → Westside work zone (Brown Street); provisional public-road staging.
-- **North Street equipment depot** → North Street depot (North Street); provisional public-road staging.
+- **North Street equipment depot** → RSF warehouse (North Street); at the real place, with its own modelled building.
 - **Greece diner delivery** → West Main staging (West Main Street); provisional public-road staging.
 - **Irondequoit estate** → North-side staging (Scio Street); provisional public-road staging.
 - **Webster vehicle yard** → University Avenue staging (University Avenue); provisional public-road staging.

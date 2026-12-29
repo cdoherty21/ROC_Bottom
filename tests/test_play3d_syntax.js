@@ -23,7 +23,7 @@ try{
      let disposed=0;
      const context=vm.createContext({
        chunks,stream:{cache},console:{error:e=>errors.push(e)},
-       disposeChunk:id=>chunks.delete(id),
+       disposeChunk:id=>chunks.delete(id),photorealUnmapped:()=>[],
        detailFor:()=>new Promise((resolve,reject)=>requests.push({resolve,reject})),
        buildChunk:(id,features)=>{built.push(features);return {group:true};}
      });

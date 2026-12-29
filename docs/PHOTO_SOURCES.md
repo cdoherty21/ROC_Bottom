@@ -92,3 +92,5 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `crimelab` | [www.taylorthebuilders.com](https://www.taylorthebuilders.com/wp-content/uploads/2022/10/Monroe-County-Crime-Lab-1.jpg) | Taylor, the Builders | Plymouth Avenue front from across the crossing |
 | `crimelab` | [www.taylorthebuilders.com](https://www.taylorthebuilders.com/wp-content/uploads/2022/10/Monroe-County-Crime-Lab-2.jpg) | Taylor, the Builders | Canopy, columns and lobby glass |
 | `crimelab` | [nydailyrecord.com](https://nydailyrecord.com/files/2011/02/MC-Crime-Lab-1vb.gif) | The Daily Record, 2011 | Entrance corner in winter |
+| `rsf` | [Yelp page of the shop at 707 North Street](https://m.yelp.com/biz/rochester-store-fixture-rochester) | See the page | North Street front and lot |
+| `crescent` | Not linked: listing photographs of a private home | | street front, front door |

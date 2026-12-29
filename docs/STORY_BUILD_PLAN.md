@@ -1,0 +1,27 @@
+# Building the places of the story
+
+The owner's script is [STORY_BIBLE.md](STORY_BIBLE.md). It is synced from a Google Doc and will keep changing in detail, but the rough story line stays (owner, December 28, 2026). So buildings are picked in the order the story needs them, and nothing is modelled that depends on one line of dialogue.
+
+**Before every batch:** read the bible again and compare it with this list. If a place was renamed or dropped, change this list first.
+
+| Order | Place in the story | Missions | Where | State |
+| --- | --- | --- | --- | --- |
+| 1 | RSF Restaurant Supply warehouse | 2, 7, 11, 18, 21 | 707 North Street | Built (`rsf`). The campaign's North Street missions start there |
+| 2 | Connor's house | 1, 16, 25 | Crescent Road, Fairport | Built (`crescent`). Needs the Fairport map (`--area fairport`) |
+| 3 | The Genesee Crown, a made-up casino | 15, 22, 23 | Parcel 5, East Main Street | Next. Design it, no real building to copy: hotel-casino front, loading dock, ramp to two parking levels |
+| 4 | Inner Loop, the sunken expressway | 24 | City | Road exists; check that the box truck can drive the whole run |
+| 5 | Dinner in Penfield | 6 | Penfield | Map does not reach it yet. Real restaurant in the script: use a made-up name unless the owner has permission |
+| 6 | The front-yard car dealer | 4, 17 | Webster, off Plank Road | Map does not reach it yet. Private home: a similar house, not the real one |
+| 7 | The bookmaker's ranch house | 3, 19 | East Ridge Road, Irondequoit | Map does not reach it yet. Made-up house |
+| 8 | Pittsford estate, Mendon cul-de-sac | 1, 5 | Pittsford | Partly on the Fairport map. Made-up houses |
+| 9 | Diner on Route 104 | 2 | Greece | Map does not reach it yet |
+| 10 | Scrap yard, Waste Ninjas yard, freight terminal | 1, 9, 13 | City west side | Made-up yards on real industrial land |
+| 11 | Dawn on the lake | 25 | Lake Ontario shore | Map does not reach it yet |
+
+Between story places the downtown list in `NEXT_SESSION.md` continues.
+
+**Rules for story places**
+- The game's text follows the public edition ([STORY_CAMPAIGN_IMPLEMENTATION.md](STORY_CAMPAIGN_IMPLEMENTATION.md)): its character names, no house numbers of private homes, no real business in a crime scene. RSF is the script's own company; the real shop at that address is not named.
+- Model the outside of a private home only when the owner asks for that address.
+- Buildings the street map does not know: take the outline from the state's building footprints and set `unmapped=True` in `SITE`. The game then adds outline, name and collision itself.
+- `story_sites.mjs`: when a place is built, move its site there, set `provisional: false`, run `node tools/story/check_routes.mjs` and give timed drives a fair limit for the new distance.

@@ -114,7 +114,7 @@ m(10,'The Winter Incline','hank','Regional winter route',
  T('winter','hank','Meet the plow operator',['Hank: “A dusting, they said. Rochester translation: abandon all hope.”']),
  V('winter','plow','Collect the work plow'),
  D('north','Navigate to North Street through the winter route',270,50),
- D('terminal','Reach the next freight checkpoint',210,45),
+ D('terminal','Reach the next freight checkpoint',300,45),
  T('terminal','hank','Check in safely',['Hank: “Still got all four wheels? That counts as a good day.”'])
  ]),
 m(11,'Hollow Stainless','nico','North Street',
@@ -186,7 +186,7 @@ m(20,'Highway Interdiction','cal','Thruway',
  'Cal and Noa have a frightening encounter on the journey north. Connor must reach and escort them.',[
  P('north','Read the visitors’ emergency message','cal',['Cal: “We need help getting the family somewhere safe.”']),
  V('north','van','Collect the equipment hauler'),
- D('highway','Reach the expressway staging checkpoint',140,50),
+ D('highway','Reach the expressway staging checkpoint',215,50),
  T('highway','noa','Check on the arrivals',['Noa: “We’re all here. Just get us out of this.”']),
  D('safe','Escort the visitors to safety',120,45)
  ]),
@@ -214,7 +214,7 @@ m(23,'The Subterranean Vault','nico','Parcel 5 underground (future set)',
 m(24,'The Inner Loop Run','hank','Inner Loop',
  'A tense final road sequence tests the crew’s driving and teamwork.',[
  V('north','van','Collect the white hauler (prototype van)'),
- D('highway','Reach the first expressway staging checkpoint',95,55),
+ D('highway','Reach the first expressway staging checkpoint',170,55),
  D('winter','Reach the second road checkpoint',225,45),
  D('finale','Arrive at the final rendezvous',200,35),
  T('finale','hank','Make sure everyone arrived',['Hank: “That is enough driving for one lifetime.”'])

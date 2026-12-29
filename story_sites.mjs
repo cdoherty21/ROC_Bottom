@@ -47,18 +47,18 @@ export const STORY_SITES = {
   },
   "north": {
     "road": [
-      -444.74,
-      1153.75
+      -62.2,
+      2010.0
     ],
     "walk": [
-      -441.11,
-      1152.08
+      -66.5,
+      2012.0
     ],
     "heading": 1.1393,
     "street": "North Street",
-    "label": "North Street depot",
+    "label": "RSF warehouse",
     "canonical": "North Street equipment depot",
-    "provisional": true
+    "provisional": false
   },
   "diner": {
     "road": [

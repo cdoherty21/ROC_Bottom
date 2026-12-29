@@ -1,12 +1,12 @@
 {
  "place": {
   "use": "House",
-  "address": "160 Crescent Road, Fairport",
+  "address": "Crescent Road, Fairport",
   "built": "1953",
-  "about": "Home base in the ROC Bottom story: a grey Cape Cod where Connor, Lauren and Wilkie live, with the dump trailer parked in the driveway.",
+  "about": "Home base in the ROC Bottom story: a grey Cape Cod where Connor, Lena and Wes live, with the dump trailer parked in the driveway.",
   "tenants": [
    {
-    "name": "Connor, Lauren and Wilkie",
+    "name": "Connor, Lena and Wes",
     "kind": "Characters in the story",
     "where": "whole house",
     "status": "fictional"
