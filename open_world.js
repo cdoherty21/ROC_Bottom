@@ -12,7 +12,7 @@ import {createSpeedometer} from '/drive_hud.mjs';
 import {initialFuel,normalizedFuel,initializeFuel,mappedFuelStation,fuelStop,refillAtStation} from '/vehicle_fuel.mjs';
 import {createVehicle, CLASSES, highwayHalf, footprint, vehicleGroundContact, vehicleContains} from '/vehicle_physics.js';
 import {CHARACTER,vehiclePrism,hullRing,polygonHitsPrism,vehicleContactEnabled,sweepVehiclePlayer} from '/collision_core.mjs';
-import {VehicleAudio, blip, Footsteps, pistolSound,soundCue,uiSound} from '/sfx.js';
+import {VehicleAudio, vehicleSoundProfile, blip, Footsteps, pistolSound,soundCue,uiSound} from '/sfx.js';
 import {PistolPresenter, pullTrigger, weaponIcon, weaponPhoto} from '/pistol3d.js';
 import {carActionPose, CAR_ACTION_SECONDS, vehiclePoint, ease} from '/action_core.mjs';
 import {NIGHT} from '/weather.js';
@@ -281,6 +281,7 @@ export function createOpenWorld(api) {
     carBody = vehicleModel(kind, color, variant, {driver: 'player'}); car.variant = variant; carMesh.add(carBody); carMesh.userData.wheels = carBody.userData.wheels; carMesh.userData.name = carBody.userData.name;
     car.kind = CLASSES[kind] ? kind : 'sedan'; carDims = {...bodyDims(kind, variant)};
     const spec=BODIES[carBody.userData.body];
+    carAudio.kind=vehicleSoundProfile(car.kind,spec);
     carDims.tune=spec?.tune ? {...CLASSES[car.kind],...spec.tune,wheelbase:spec.wb,h:spec.height*.35} : null;
     for (const w of carBody.userData.wheels) { w.rotation.order = 'YXZ'; w.userData.driveBaseY=w.position.y; }
     playerDrive.configure(carBody.userData.wheels.map(w=>({x:w.position.x,z:w.position.z,y:w.position.y}))); // steer about y, then spin about the axle
@@ -1314,7 +1315,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       const thr = ai ? ai.throttle : Math.min(1, (keys.has('w') || keys.has('arrowup') ? 1 : 0) + pad('drive', 'forward'));
       const brk = ai ? ai.brake : Math.min(1, (keys.has('s') || keys.has('arrowdown') ? 1 : 0) + pad('drive', 'backward'));
       const steer = ai ? ai.steer : (keys.has('a') || keys.has('arrowleft') ? 1 : 0) - (keys.has('d') || keys.has('arrowright') ? 1 : 0) + pad('drive', 'left') - pad('drive', 'right');
-      if (ignition > 0 && (ignition -= dt) <= 0 && car.health > 0 && car.fuelLitres>0) { car.engine = true; carAudio.start(['bus', 'van', 'plow', 'pickup'].includes(car.kind) ? 'heavy' : car.kind === 'hatch' ? 'small' : 'car'); }
+      if (ignition > 0 && (ignition -= dt) <= 0 && car.health > 0 && car.fuelLitres>0) { car.engine = true; carAudio.start(carAudio.kind); }
       const hb = ai ? ai.handbrake : keys.has(' ') || pad('drive', 'brake') > .5;
       const {impact} = playerDrive.advance(car, {throttle: thr, brake: brk, steer: Math.max(-1, Math.min(1, steer)), handbrake: hb,rain:!!api.world?.().rain}, dt, carSolid, carDims,vehicleGroundAt,loaded);
       if(car.fuelLitres<=0&&!car.fuelEmptyNotified){car.fuelEmptyNotified=true;car.engine=false;carAudio.stop();soundCue('engine-stop',{gain:.85});uiSound('low-fuel');toast('Out of fuel. Coast to a safe stop; refill at a mapped gas station or find another ride.',5000);}

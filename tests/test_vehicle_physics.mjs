@@ -114,3 +114,31 @@ assert.equal(vehicleGroundContact(36,0,{...origin,z:6},{...env,vehicleGroundAt:(
 assert.equal(vehicleContains({x:0,y:0,heading:0},{len:4.8,width:1.8},0,1.3),false,'no phantom circle in adjacent lane');
 assert.equal(vehicleContains({x:0,y:0,heading:0},{len:12.2,width:2.55},5.8,0),true,'bus actually blocks along its full visible length');
 console.log('Parking, sidewalk, obstacle, water, grade and actual traffic-footprint regression tests passed');
+
+// Handbrake must keep braking through the last half metre per second.
+for(const hz of [20,60,144])for(const sign of [-1,1]){
+ const parked=createVehicle('sedan');
+ parked.vx=sign*.45;
+ drive(parked,{handbrake:true},2,open,1/hz);
+ assert.ok(Math.abs(parked.x)<.06 && parked.vx===0,'parking creep '+hz+' '+parked.x);
+ drive(parked,{throttle:1},1,open,1/hz);
+ assert.ok(parked.vx>1,'brake releases');
+}
+
+const stop=createVehicle('sedan');
+stop.vx=10;
+for(let i=0;i<120&&stop.vx>0;i++)stepVehicle(stop,{brake:1},DT,open);
+assert.equal(stop.vx,0);
+drive(stop,{brake:1},.15);
+assert.equal(stop.vx,0);
+drive(stop,{brake:1},.25);
+assert.ok(stop.vx<0);
+const shift=createVehicle('sedan');
+for(const speed of [14.1,13.99,14.02,13.9]){
+ shift.vx=speed;
+ stepVehicle(shift,{},DT,open);
+ assert.equal(shift.gear,3);
+}
+shift.vx=13;
+stepVehicle(shift,{},DT,open);
+assert.equal(shift.gear,2);

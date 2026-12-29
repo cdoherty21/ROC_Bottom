@@ -45,7 +45,7 @@ export class PlayerVehicleController {
   constructor(){this.accumulator=0;this.wheels=[];this.contacts=[];this.pitch=0;this.roll=0;this.steps=0;this.probes=0;this.initialized=false;}
   configure(wheels){this.wheels=(wheels||[]).map(w=>({x:w.x,z:w.z,y:w.y}));this.initialized=false;this.accumulator=0;}
   reset(v,ground=v.z){
-    this.accumulator=0;this.contacts=[];this.pitch=this.roll=0;this.steps=0;this.probes=0;
+    this.accumulator=0;this.contacts=[];this.gradePitch=this.pitch=this.roll=0;this.steps=0;this.probes=0;
     v.z=finite(ground)?ground:0;v.chassisZ=v.z;v.vz=0;this.initialized=true;
   }
   advance(v,input,dt,solid,dims,groundAt,loaded=()=>true){
@@ -61,7 +61,7 @@ export class PlayerVehicleController {
       if(v.fuelLitres<=0)v.engine=false;
       const beforeX=v.x,beforeY=v.y,engineWasOn=v.engine&&v.health>0;
       const power=Math.max(input.throttle||0,v.vx<.5?(input.brake||0):0);
-      impact=Math.max(impact,stepVehicle(v,input,DRIVE_STEP,solid,dims).impact);
+      impact=Math.max(impact,stepVehicle(v,{...input,gradePitch:this.gradePitch},DRIVE_STEP,solid,dims).impact);
       consumeFuel(v,{dt:DRIVE_STEP,distance:Math.hypot(v.x-beforeX,v.y-beforeY),speed:chassisSpeed(v),load:power,engine:engineWasOn,rain:input.rain});
       if(v.fuelLitres<=0)v.engine=false;
       const oldGrade=v.z;
@@ -70,7 +70,7 @@ export class PlayerVehicleController {
       if(finite(at)&&Math.abs(at-oldGrade)<=2.2)v.z=at;
       const grade=v.z;
       if(Math.abs(v.chassisZ-grade)>1.1){ // teleport/seam outside suspension travel, not a physical jump
-        v.chassisZ=grade;v.vz=0;this.contacts=[];this.pitch=this.roll=0;
+        v.chassisZ=grade;v.vz=0;this.contacts=[];this.gradePitch=this.pitch=this.roll=0;
       }
       const hits=wheels.map((w,i)=>{
         const p=wheelWorld(v,w);
@@ -99,6 +99,8 @@ export class PlayerVehicleController {
       if(v.chassisZ!==next&&Math.sign(v.vz)===Math.sign(next-v.chassisZ))v.vz=0;
       const front=avg(hits,1,'z'),rear=avg(hits,-1,'z'),left=avg(hits,1,'x'),right=avg(hits,-1,'x');
       const pitchTarget=front!==null&&rear!==null?clamp(-Math.atan2(front-rear,tune.wheelbase||2.8),-.20,.20):this.pitch;
+      // Never reuse a stale slope when an axle loses support at a deck edge.
+      this.gradePitch=front!==null&&rear!==null?this.pitch:0;
       const rollTarget=left!==null&&right!==null?clamp(Math.atan2(left-right,Math.max(.8,(dims?.width||1.85)-.35)),-.18,.18):this.roll;
       const blend=1-Math.exp(-DRIVE_STEP*12);this.pitch+=(pitchTarget-this.pitch)*blend;this.roll+=(rollTarget-this.roll)*blend;
       this.contacts=hits;

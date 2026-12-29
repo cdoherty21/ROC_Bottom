@@ -59,3 +59,14 @@ const gap={ground:()=>0,solid:(_x,y)=>Math.abs(y)>.13,
 m=createMover(0,0,0,0);
 for(let i=0;i<90;i++)stepMover(m,east,DT,gap);
 assert.ok(m.x>8,'body-sized collision probe passes a physically clear narrow path');
+
+for(const hz of [20,60,144]){
+ const jumper=createMover(0,0,0,0);
+ let apex=0;
+ for(let i=0;i<2*hz;i++){
+  stepMover(jumper,{dx:0,dy:0,jump:i===0},1/hz,env);
+  apex=Math.max(apex,jumper.z);
+ }
+ assert.ok(Math.abs(apex-MOVE.jump**2/(2*MOVE.gravity))<.001);
+ assert.ok(jumper.grounded);
+}
