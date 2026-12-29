@@ -9,7 +9,7 @@ import {vehicleModel, trafficModel, TRAFFIC_MIX, KINDS, bodyDims} from '/vehicle
 import {PAINTS, BODIES, fleetVariant} from '/car_core.mjs';
 import {createVehicle, stepVehicle, CLASSES, highwayHalf, footprint, vehicleGroundContact, vehicleContains} from '/vehicle_physics.js';
 import {VehicleAudio, blip, Footsteps, pistolSound} from '/sfx.js';
-import {PistolPresenter, pullTrigger} from '/pistol3d.js';
+import {PistolPresenter, pullTrigger, weaponIcon} from '/pistol3d.js';
 import {carActionPose, CAR_ACTION_SECONDS, vehiclePoint, ease} from '/action_core.mjs';
 import {NIGHT} from '/weather.js';
 import {Nav, Companion, Missions, roadGraph, Traffic, Arsenal, wheelPick, WEAPONS, DRIVABLE, ROAD_HALF, LANE} from '/gameplay.js';
@@ -378,12 +378,31 @@ export function createOpenWorld(api) {
   let equipMotion=0;
   // Foam Dart Pistol on the hero (presentation only; Arsenal still decides every shot): pistol3d.js.
   const pistol = new PistolPresenter({parent: scene, low: LOW, ground: (x, y, z) => walkGroundAt(x, y, z), sound: pistolSound});
+  let sights = 0, pose;
+  function viewWeapon() {
+    const w = arsenal.weapon, m = pistol.model;
+    if (!pose || !w.length || driving || boarding || me.swimming || (!api.firstPerson?.() && sights < .01 && hero.rig.skinned)) return;
+    const lift = Math.sin((pose.reload ?? 0)*Math.PI), hip = 1-sights;
+    m.group.visible = pose.inHand;
+    m.group.position.set(.14*hip, -m.sight-.115*hip-.24*(1-pose.draw)+.055*lift, -.39+.04*pose.kick-.08*hip);
+    m.group.position.applyQuaternion(camera.quaternion).add(camera.position);
+    m.group.quaternion.copy(camera.quaternion);
+    m.group.rotateY(.14*hip+.35*lift); m.group.rotateX(.105*pose.kick-.22*lift); m.group.rotateZ(-.65*lift);
+    m.mag.visible = true;
+    m.mag.position.set(0,-.24*Math.sin(Math.PI*Math.min(1,(pose.reload||0)/.72)),0);
+    m.slide.position.z = pose.slide*.024;
+    m.flash.visible = pose.flash;
+    m.flash.getWorldPosition(pistol.muzzleWorld);
+  }
   function weaponPose(dt) {
     const f = new THREE.Vector3(); camera.getWorldDirection(f);
     const busy = !!boarding || ['climb', 'vault', 'knockdown', 'getup'].includes(me.action?.kind), w = arsenal.weapon;
-    return pistol.update(dt, {rig: hero.rig, equipped: arsenal.current === 'dart', unarmed: arsenal.current === 'unarmed', away: driving || !!boarding || !!me.swimming, busy,
+    pistol.select(w);
+    const zoom = w.length && me.aimZoom && !busy && !wheelOpen && !driving && !me.swimming;
+    sights += Math.max(-dt*5, Math.min(dt*5, Number(!!zoom)-sights));
+    return pose = pistol.update(dt, {rig: hero.rig, equipped: arsenal.weapon.kind === 'hitscan', unarmed: arsenal.current === 'unarmed', away: driving || !!boarding || !!me.swimming, busy,
       visible: hero.root.visible, aim: !!me.aimZoom, crouch: me.gait === 'crouch', aimPoint: camera.position.clone().addScaledVector(f, 25),
-      reload: arsenal.current === 'dart' && arsenal.reloading > 0 ? 1 - arsenal.reloading / w.reload : null});
+      reload: arsenal.weapon.kind === 'hitscan' && arsenal.reloading > 0 ? 1 - arsenal.reloading / w.reload : null});
   }
   const shots = []; // live snowballs
   const snowMat = mat(0xf6f8fb, {roughness: .9}), snowGeo = new THREE.SphereGeometry(.1, 8, 6);
@@ -442,9 +461,17 @@ export function createOpenWorld(api) {
 #ow-menu,#ow-wheel,#ow-talk{position:fixed;z-index:9;color:#eef3f5;font:14px/1.5 system-ui}
 #ow-menu{right:14px;top:390px;background:#111a20f0;border:1px solid #e08a3c;border-radius:10px;padding:10px 14px;min-width:240px}
 #ow-menu li{list-style:none;margin:3px 0;cursor:pointer}#ow-menu ul{padding:0;margin:6px 0}#ow-menu kbd,#ow-status kbd{background:#2b3a42;border-radius:4px;padding:0 5px}
-#ow-wheel{left:50%;top:50%;width:340px;height:340px;margin:-170px;border-radius:50%;background:radial-gradient(#0b1216cc 30%,#0b1216ee 31%);border:2px solid #5e7480}
-#ow-wheel div{position:absolute;width:120px;margin-left:-60px;text-align:center;padding:8px;border-radius:10px}#ow-wheel div.sel{background:#f2c46d;color:#1a1408}
-#ow-wheel p{position:absolute;left:0;right:0;top:150px;text-align:center;margin:0;font-size:12px;opacity:.8}
+#ow-wheel,body.game #ow-wheel{--size:min(94vmin,720px);left:50%;top:50%;width:var(--size);height:var(--size);margin:0;transform:translate(-50%,-50%);border-radius:50%;font-size:calc(var(--size)*.021);background:conic-gradient(from var(--angle),#ffce78 22.5deg,transparent 22.5deg),repeating-conic-gradient(from -11.25deg,#617482 0 .2deg,transparent .2deg 22.5deg),#081520ee;border:2px solid #b3c2cb88;box-shadow:0 0 0 100vmax #020a135c,0 15px 70px #0009;pointer-events:none}
+#ow-wheel section,#ow-wheel article{position:absolute;transform:translate(-50%,-50%);text-align:center;display:grid;justify-items:center;align-content:center;line-height:1.2}
+#ow-wheel section{width:14%;font-size:.87em;gap:.2em}
+#ow-wheel svg{width:90%;height:2.55em}
+#ow-wheel .sel{color:#131c25}
+#ow-wheel article{inset:50% auto auto 50%;width:59%;aspect-ratio:1;background:radial-gradient(#203747,#0b1620);border:2px solid #526676;border-radius:50%;gap:.52em;padding:5%}
+#ow-wheel article svg{height:5em;width:70%;color:#fff4db}
+#ow-wheel strong{font-size:1.68em}
+#ow-wheel article small{text-transform:uppercase;letter-spacing:.12em;color:#faca75;font-weight:700}
+#ow-wheel article span{color:#c1d2dd;font-size:.9em}
+
 #ow-talk{left:50%;bottom:110px;transform:translateX(-50%);max-width:640px;background:#111a20f2;border:1px solid #f2c46d;border-radius:10px;padding:10px 16px}
 #ow-vitals{position:fixed;left:max(12px,env(safe-area-inset-left));top:calc(max(12px,env(safe-area-inset-top)) + clamp(18px,4vw,24px) + 7px);width:calc(5 * clamp(18px,4vw,24px) + 60px);z-index:5;font:700 14px/1.25 system-ui;color:#fff;text-shadow:0 1px 3px #000,0 0 2px #000;pointer-events:none;font-variant-numeric:tabular-nums}
 #ow-vitals .v-health,#ow-vitals .v-armor{display:grid;grid-template-columns:minmax(0,1fr) 36px;gap:8px;align-items:center}
@@ -553,15 +580,53 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   }
   const SLOWKEY = 'roc.wheel.slowmo.v1';
   let slowmo = store.getItem(SLOWKEY) !== '0', wheelOpen = false, wheelSel = -1, wheelFrom = 'key', lbDown = 0;
+  let dx = 0, dy = 0, held = false, triggerDown = false;
+  const slots = WEAPONS.map((w,i) => {
+    const a = i * Math.PI * 2 / WEAPONS.length;
+    return `<section style="left:${50+40*Math.sin(a)}%;top:${50-40*Math.cos(a)}%">${weaponIcon(w)}<b>${esc(w.length?w.label:['Hands','Snow','Flash','Dart','Paint'][i])}</b></section>`;
+  }).join('');
   function renderWheel() {
-    const n = WEAPONS.length;
-    wheel.innerHTML = WEAPONS.map((w, i) => { const a = i / n * Math.PI * 2, x = 170 + Math.sin(a) * 115, y = 170 - Math.cos(a) * 115 - 22;
-      return `<div class="${i === wheelSel ? 'sel' : ''}" style="left:${x}px;top:${y}px"><b>${esc(w.label)}</b><br><small>${w.mag ? arsenal.ammo[w.id] + '/' + w.mag : '—'}</small></div>`; }).join('') +
-      `<p>${esc(WEAPONS[Math.max(0, wheelSel)]?.note || '')}<br>Slow motion ${slowmo ? 'on' : 'off'} (Z)</p>`;
+    const w = WEAPONS[wheelSel];
+    wheel.innerHTML = slots + `<article><small>${esc(w.length?w.note:'Equipment')} · ${String(wheelSel+1).padStart(2,'0')} / 16</small>
+      ${weaponIcon(w)}<strong>${esc(w.label)}</strong>
+      <b>${w.mag ? arsenal.ammo[w.id]+' / '+w.mag : 'Hands free'}${w.length ? w.auto?' · AUTO':' · SEMI' : ''}</b>
+      <span>${w.length ? w.range+' m  ·  '+w.reload+' s reload' : esc(w.note)}</span>
+      <small>Z · Slow motion ${slowmo?'on':'off'}</small></article>`;
+    wheel.children[wheelSel].className = 'sel';
+    wheel.style.setProperty('--angle', (wheelSel-.5)*360/WEAPONS.length+'deg');
   }
-  function openWheel(from) { if (driving || boarding || wheelOpen) return; wheelOpen = true; wheelFrom = from; wheelSel = WEAPONS.findIndex(w => w.id === arsenal.current); wheel.hidden = false; renderWheel(); }
-  function closeWheel() { if (!wheelOpen) return; wheelOpen = false; wheel.hidden = true; if (wheelSel >= 0) { const before=arsenal.current; arsenal.equip(WEAPONS[wheelSel].id); if(before!==arsenal.current) equipMotion=(before==='dart'&&hero.rig.skinned || arsenal.current==='dart'&&hero.rig.skinned)?0:.52; toast(WEAPONS[wheelSel].label + (WEAPONS[wheelSel].mag ? ' · Q reloads · click or RT fires' : '')); } }
-  addEventListener('mousemove', e => { if (!wheelOpen) return; const s = wheelPick(e.clientX - innerWidth / 2, e.clientY - innerHeight / 2, WEAPONS.length, 40); if (s >= 0 && s !== wheelSel) { wheelSel = s; renderWheel(); } });
+  function openWheel(from) {
+    if (driving || boarding || wheelOpen) return;
+    dx = dy = 0; held = false; wheelOpen = true; wheelFrom = from;
+    wheelSel = WEAPONS.indexOf(arsenal.weapon); wheel.hidden = false; renderWheel();
+  }
+  function closeWheel(cancel=false) {
+    if (!wheelOpen) return;
+    wheelOpen = false; wheel.hidden = true;
+    const w = WEAPONS[wheelSel];
+    if (cancel || w === arsenal.weapon) return;
+    arsenal.equip(w.id);
+    equipMotion = w.kind === 'hitscan' && hero.rig.skinned ? 0 : .52;
+    toast(w.label + (w.mag ? ' · Q reload · RMB aim · click or RT fire' : ''));
+  }
+  addEventListener('mousemove', e => {
+    if (!wheelOpen) return;
+    if (document.pointerLockElement) {
+      dx += e.movementX; dy += e.movementY;
+      const scale = Math.max(1, Math.hypot(dx,dy)/90);
+      dx /= scale; dy /= scale;
+    } else { dx = e.clientX-innerWidth/2; dy = e.clientY-innerHeight/2; }
+    const s = wheelPick(dx,dy,WEAPONS.length,18);
+    if (s >= 0 && s !== wheelSel) { wheelSel = s; renderWheel(); }
+  });
+  addEventListener('wheel', e => {
+    if (!wheelOpen || !e.deltaY) return;
+    wheelSel = (wheelSel + Math.sign(e.deltaY) + WEAPONS.length) % WEAPONS.length;
+    dx = dy = 0; renderWheel();
+  });
+  addEventListener('mouseup', e => { if (!e.button) held = false; });
+  addEventListener('blur', () => { held = false; closeWheel(true); });
+  document.addEventListener('pointerlockchange', () => { held = false; });
 
   // Keyboard (capture phase, so menus get first refusal on number keys and E).
   addEventListener('keydown', e => {
@@ -580,6 +645,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     if (k === 'c' && !e.repeat && !driving) { menu.hidden = false; e.stopImmediatePropagation(); return; }
     if (k === 'tab') { e.preventDefault(); if (!e.repeat) openWheel('key'); return; }
     if (k === 'z' && wheelOpen) { slowmo = !slowmo; store.setItem(SLOWKEY, slowmo ? '1' : '0'); renderWheel(); return; }
+    if (wheelOpen) { if(k==='escape') closeWheel(true); return; }
     if (k === 'q' && !e.repeat && arsenal.reload()) toast('Reloading…');
     if (k === 'e' && !e.repeat && interact()) { e.stopImmediatePropagation(); e.preventDefault(); }
     if (driving && ['w', 'a', 's', 'd', ' ', 'h', 'arrowup','arrowdown','arrowleft','arrowright'].includes(k)) { e.preventDefault(); keys.add(k); e.stopImmediatePropagation(); }
@@ -590,7 +656,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     }
   }, true);
   addEventListener('keyup', e => { if (e.key === 'Tab' && wheelFrom === 'key') closeWheel(); });
-  addEventListener('mousedown', e => { if (e.button === 0 && !driving && document.pointerLockElement) { if (arsenal.current !== 'unarmed') fire(); else punch(); } });
+  addEventListener('mousedown', e => { if (e.button === 0 && !wheelOpen && !driving && document.pointerLockElement && !api.busy?.()) { held = true; if (arsenal.current !== 'unarmed') fire(); else punch(); } });
 
   // E: the car, the stand, the plate shack (otherwise the shared world's own E handling runs).
   function interact() {
@@ -743,12 +809,13 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     entering=null;ow.autoMove=null;equipMotion=0;carBody.userData.setDoor?.(0);
   }
   function fire() {
-    if(boarding)return;equipMotion=0;
+    if(boarding || driving || wheelOpen || me.swimming)return;equipMotion=0;
     const pull = pullTrigger(arsenal), w = pull.fired;
-    if (!w) { if (pull.result === 'dry' && arsenal.current === 'dart') pistol.dry(); if (arsenal.reloading) toast('Reloading…'); return; }
-    if (w.id === 'dart') pistol.shot(); // kick, flash and sound only for a shot the game accepted
+    if (!w) { if (pull.result === 'dry' && arsenal.weapon.kind === 'hitscan') pistol.dry(); if (arsenal.reloading) toast('Reloading…'); return; }
+    if (w.kind === 'hitscan') { pistol.select(w); pistol.shot(); }; // kick, flash and sound only for a shot the game accepted
     const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
     const from = new THREE.Vector3(me.x, me.z + 1.4, -me.y).addScaledVector(dir, .6);
+    if (w.length && (sights > .01 || api.firstPerson?.())) from.copy(camera.position);
     commotion.push({x: me.x, y: me.y, r: 18, t: 2});
     if (w.kind === 'projectile') {
       const color = w.paint ? PAINT[(paintI++) % PAINT.length] : null;
@@ -928,7 +995,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
 
   const ow = {
     get driving() { return driving; }, get carAction(){return boarding?.pose||storyLayer.workPose()||null;}, get equipProgress(){return equipMotion>0?1-equipMotion/.52:null;}, cancelInteraction, get seat() { const e = carBody?.userData.eye; return e && [e[0], e[1] - .3, e[2]]; }, get aiming() { return !driving && !boarding && arsenal.current !== 'unarmed'; }, get timeScale() { return wheelOpen && slowmo ? .25 : 1; },
-    weaponPose, pistol, get pistolStance() { return pistol.stance; },
+    weaponPose, viewWeapon, get sights(){return sights;}, get wheelOpen(){return wheelOpen;}, pistol, get pistolStance() { return pistol.stance; },
     ringo, missions, story:storyLayer, car, traffic, arsenal, nav, targets, command, enterCar, exitCar, interact, fire, items, openWheel, closeWheel, police, junctions3d, graph: () => graph, punch, inReach, strike,
     hurt: (amount, why) => police.hurt(amount, why),
     save: clock => makeSave({me:boarding?{...me,...boarding.safe}:me, car: {...car, color: carColor}, driving, clock, health: police.health}),
@@ -992,7 +1059,9 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       if (lb && lbDown && performance.now() - lbDown > 220 && !wheelOpen) openWheel('pad');
       if (!lb && lbDown) { if (wheelOpen && wheelFrom === 'pad') closeWheel(); else if (performance.now() - lbDown <= 220) gps?.toggle(); lbDown = 0; }
       if (wheelOpen && gp) { const s = wheelPick(gp.axes[2] || 0, gp.axes[3] || 0); if (s >= 0 && s !== wheelSel) { wheelSel = s; renderWheel(); } }
-      if (gp && !driving && arsenal.current !== 'unarmed' && (gp.buttons[7]?.value || 0) > .6 && !wheelOpen) fire();
+      const down = (gp?.buttons[7]?.value || 0) > .6;
+      if (!driving && !wheelOpen && arsenal.current !== 'unarmed' && ((down && (!triggerDown || arsenal.weapon.auto || !arsenal.weapon.length)) || (held && arsenal.weapon.auto)) && !arsenal.reloading && arsenal.cool <= 0) fire();
+      triggerDown = down;
       if (gp && !driving && arsenal.current === 'unarmed' && (gp.buttons[7]?.value || 0) > .6 && !wheelOpen) punch();
       punchT = Math.max(0, punchT - dt);
       if (input?.pressed('walk', 'reload') && arsenal.reload()) toast('Reloading…');
@@ -1121,7 +1190,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       for (const s of shots.filter(s => s.life <= 0)) { root.remove(s.m); shots.splice(shots.indexOf(s), 1); }
       for (const t of targets) { if (t.down > 0) t.down -= dt; t.card.rotation.x += ((t.down > 0 ? -Math.PI / 2 : 0) - t.card.rotation.x) * Math.min(1, dt * 10); }
       if (flashT > 0) flashT -= dt;
-      cross.hidden = driving || arsenal.current === 'unarmed';
+      cross.hidden = sights > .5 || wheelOpen || driving || arsenal.current === 'unarmed';
       // Traffic and pedestrians
       for (const c of commotion) c.t -= rdt; while (commotion.length && commotion[0].t <= 0) commotion.shift();
       const obstacles = [{x: me.x, y: me.y, r: .5}, {x: ringo.x, y: ringo.y, r: .3}];

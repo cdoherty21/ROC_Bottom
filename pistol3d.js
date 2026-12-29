@@ -181,15 +181,113 @@ export function solveArm(arm, target, rot, hint) {
 }
 const trackQ = (clip, name) => { const t = clip?.tracks.find(k => k.name === name + '.quaternion'); return t ? new THREE.Quaternion().fromArray(t.values, 0) : null; };
 
+// Side outlines in millimetres, measured forward and down from the rear of the receiver.
+// The wheel and the rig share these profiles, including moving parts.
+function profiles(w) {
+  const {id, length:L, stock:S, well:M, finish} = w, parts = [];
+  const poly = (points, width, color=0, joint='body') => parts.push({points,width,color,joint});
+  const rect = (x,y,l,h,width,color,joint) => poly([x,y,x+l,y,x+l,y+h,x,y+h],width,color,joint);
+  const ak = id==='ak', wood = ak || id==='1911', tan = finish==='sand';
+  poly([-9,13,43,19,14,123,-32,119],32,wood?2:1);
+  rect(18,53,62,6,12,1); rect(74,19,6,39,12,1);
+  if (!S) {
+    rect(-10,6,L*.8,19,27);
+    poly([-6,-15,L-12,-15,L,-8,L,8,-6,8],30,id==='eagle'?4:0,'slide');
+    if(id==='eagle') rect(90,-21,177,8,21,4,'slide');
+    for(let x=3;x<45;x+=6) rect(x,-14,2,20,31,1,'slide');
+  } else {
+    const end = {uzi:216,mp5:350,vector:293,ak:420,m4:421,scar:496,famas:425,fal:590}[id];
+    if(id==='uzi') {
+      rect(-S,0,S,10,14); rect(-S,65,S,10,14); rect(-S,0,14,86,25);
+    } else if(id==='famas') {
+      poly([-S,-26,0,-26,0,23,-S,74],55,1);
+      rect(-160,-75,493,20,32); rect(-160,-56,24,33,32); rect(308,-56,25,34,32);
+    } else {
+      rect(-S,-10,S,27,30);
+      poly([-S,-17,-S*.12,-10,-S*.28,27,-S*.77,46,-S*.84,98,-S,98],44,ak?2:tan?3:1);
+      rect(-S-6,-18,10,118,47,1);
+    }
+    rect(0,-26,end*.57,59,47,tan?3:0);
+    rect(end*.54,-21,end*.46,47,51,ak?2:tan?3:1);
+    if (id==='vector') poly([55,7,211,7,185,114,76,114],50,3);
+    if (id==='m4') {
+      poly([2,-25,25,-63,175,-63,194,-25,175,-25,162,-49,36,-49,22,-25],22);
+      poly([end,-10,end+25,-62,end+34,-62,end+42,0],15);
+    }
+    if(ak || id==='fal') rect(end-80,-18,L-end+25,11,15);
+    for(let x=end*.6;x<end-12;x+=17) rect(x,-14,9,11,53,0);
+    rect(85,-14,87,13,49,1); rect(107,-10,49,6,52,4,'slide');
+    rect(L-46,-13,46,26,26,1);
+  }
+  if (M) {
+    const curve = ak?65:id==='mp5'?35:14;
+    poly([M-32,20,M+32,20,M+35,99,M+32+curve,191,M-29+curve,208,M-31,110],31,1,'mag');
+    rect(M-38,17,76,34,43,tan?3:0);
+  } else rect(-17,29,29,S?166:97,21,1,'mag');
+  return parts;
+}
+
+export function weaponIcon(w) {
+  if (!w.length) {
+    const marks = {unarmed:'M30 44V21Q34 15 38 21V32V12Q42 6 46 12V29V8Q50 2 54 8V29V12Q58 6 62 12V34L70 25Q78 24 74 33L59 52H38Z',
+      snowball:'M50 5V51M30 17L70 39M30 39L70 17M40 10L50 18L60 10M40 46L50 38L60 46',
+      flash:'M21 15H38L42 8H58L62 15H79V48H21ZM63 31A13 13 0 1 1 37 31A13 13 0 1 1 63 31',
+      dart:'M15 12H83V25H44L35 46H18L25 25H15Z',paint:'M5 21H95V29H45L35 49H22L29 29H5ZM33 4H71L54 20H44Z'};
+    return `<svg viewBox="0 0 100 56"><path d="${marks[w.id]}" fill="none" stroke="currentColor" stroke-width="4"/></svg>`;
+  }
+  const left = -Math.max(w.stock+10,35);
+  return `<svg viewBox="${left} ${w.stock?-79:-34} ${w.length-left} ${w.stock?290:170}" fill="currentColor"><rect x="0" y="-9" width="${w.length}" height="18"/>${profiles(w).map(p=>`<polygon opacity="${p.color===1?.76:1}" points="${p.points}"/>`).join('')}</svg>`;
+}
+
+export function buildFirearm(w, base) {
+  const group = new THREE.Group(), slide = new THREE.Group(), mag = new THREE.Group(), trigger = new THREE.Group();
+  const flash = base.flash.clone();
+  group.add(slide,mag,trigger,flash);
+  const mats = [0x48515a,0x22252b,0xa05026,0xae895c,0xaeb7bb].map((color,i)=>
+    new THREE.MeshStandardMaterial({color,metalness:i===0||i===4?.58:.08,roughness:i===4?.28:.55}));
+  for(const {points,width,color,joint} of profiles(w)) {
+    const shape = new THREE.Shape();
+    for(let i=0;i<points.length;i+=2) shape[i?'lineTo':'moveTo'](points[i]/1000,-points[i+1]/1000);
+    const geo = new THREE.ExtrudeGeometry(shape,{depth:width/1000,bevelThickness:.001,bevelSize:.001,bevelSegments:1});
+    geo.translate(0,0,-width/2000);
+    ({body:group,mag,slide})[joint].add(new THREE.Mesh(basis(geo),mats[color]));
+  }
+  const muzzle = w.length/1000, sight = w.stock ? (w.id==='famas'?.09:.078) : .032;
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(.01,.01,muzzle,12).rotateX(Math.PI/2),mats[0]);
+  barrel.position.z=-muzzle/2; group.add(barrel); flash.position.z=-muzzle-.01;
+  function block(x,y,z,b,h,d,material=mats[1],parent=group) {
+    const part = new THREE.Mesh(new THREE.BoxGeometry(b,h,d),material);
+    part.position.set(x,y,-z); parent.add(part);
+  }
+  trigger.position.set(0,-.024,-.059); block(0,-.012,0,.009,.025,.006,mats[0],trigger);
+  const front=muzzle-.045;
+  block(0,(sight-.012)/2,front,.012,sight-.012,.015);
+  block(0,sight-.006,front,.004,.012,.006,new THREE.MeshBasicMaterial({color:0xffbb54}));
+  block(0,(sight-.009)/2,.025,.03,sight-.009,.012);
+  for(const x of [-.011,.011]) block(x,sight-.003,.025,.008,.014,.012);
+  return {group,slide,mag,trigger,flash,sight,muzzle,well:w.well/1000,stock:w.stock/1000};
+}
+
 export class PistolPresenter {
   // parent: the scene; ground(x, y, z) -> walk height for a dropped magazine (game coordinates); sound(kind).
   constructor({parent, low = false, ground = null, sound = null} = {}) {
     this.parent = new THREE.Group(); this.parent.name = 'pistol'; parent.add(this.parent); this.low = low; this.ground = ground; this.sound = sound;
     this.model = buildPistol({low}); this.parent.add(this.model.group); this.model.group.visible = false;
+    this.base = this.model; this.models = new Map();
     this.state = new PistolState(); this.rig = null; this.p = {pitch: -.8, yaw: 0, roll: 0, reach: .84};
     this.G = {pos: new THREE.Vector3(), rot: new THREE.Quaternion()}; this.dropped = []; this.magIn = true; this.carried = false; this.racked = false;
     const pm = new THREE.SpriteMaterial({map: this.model.puffTex, transparent: true, depthWrite: false}); this.puff = new THREE.Sprite(pm); this.puff.visible = false; this.parent.add(this.puff); this.puffT = 9;
     this.stance = null; this.muzzleWorld = new THREE.Vector3();
+  }
+  select(w) {
+    if (!w.length && w.id !== 'dart' || this.selected === w.id) return;
+    this.selected = w.id;
+    this.parent.remove(this.model.group);
+    if (w.length && !this.models.has(w.id)) this.models.set(w.id, buildFirearm(w,this.base));
+    this.model = this.models.get(w.id) || this.base;
+    this.parent.add(this.model.group);
+    this.state = new PistolState();
+    this.magIn = true; this.racked = false;
   }
   shot() { this.state.shot(); }
   dry() { this.state.dry(); }
@@ -248,11 +346,11 @@ export class PistolPresenter {
     const F = st.inHand ? {rot: wquat(this.arms.r.hand).multiply(qR.clone().invert()), pos: wpos(this.arms.r.hand)} : holster;
     m.group.quaternion.copy(F.rot); m.group.position.copy(F.pos).add(V(MODEL_FROM_WRIST, s).applyQuaternion(F.rot)); m.group.updateMatrixWorld(true);
     // Support hand: the grip, or the reload path (mag release, belt pouch, magazine well, slide, back to the grip).
-    const grip = F.pos.clone().add(V(WRIST_TO_LEFT, s).applyQuaternion(F.rot)), gripRot = F.rot.clone().multiply(qL);
+    const grip = m.stock ? m.group.localToWorld(new THREE.Vector3(-.023,-.055,-Math.min(.25,m.muzzle*.55))) : F.pos.clone().add(V(WRIST_TO_LEFT, s).applyQuaternion(F.rot)), gripRot = F.rot.clone().multiply(qL);
     let target = grip, rot = gripRot, lw = st.support, magHand = false;
     m.slide.position.z = st.slide * .024;
     if (r != null) {
-      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(F.rot), well = m.group.localToWorld(new THREE.Vector3(0, -.15, .012)).addScaledVector(up, -.03);
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(F.rot), well = m.group.localToWorld(new THREE.Vector3(0, -.15, -(m.well ?? -.012))).addScaledVector(up, -.03);
       const pouch = toWorld(POUCH), rack = m.group.localToWorld(new THREE.Vector3(-.03, .03, .05));
       const path = [[0, grip], [.1, grip], [.38, pouch], [.6, well.clone().addScaledVector(up, -.05)], [.7, well], [.8, rack], [.88, rack.clone().add(new THREE.Vector3(0, 0, .05).applyQuaternion(F.rot))], [1, grip]];
       let j = 1; while (j < path.length - 1 && r > path[j][0]) j++;
@@ -268,7 +366,7 @@ export class PistolPresenter {
     m.mag.visible = this.magIn || magHand;
     if (magHand) { // carry the fresh magazine in the left hand, parallel to the gun
       const hp = wpos(this.arms.l.hand), local = m.group.worldToLocal(hp.addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(F.rot), .06));
-      m.mag.position.copy(local); } else m.mag.position.set(0, -.03, -.022);
+      m.mag.position.copy(local); } else if (m.sight) m.mag.position.set(0,0,0); else m.mag.position.set(0, -.03, -.022);
     // Fingers: wrapped grip on the right (index squeezes on the shot), support grip on the left.
     const wr = st.inHand ? 1 : st.ik, squeeze = Math.max(0, 1 - this.state.shotAge / .09);
     for (const f of this.fingers.r) { f.b.quaternion.slerp(f.q, wr); if (f.squeeze && squeeze > 0) f.b.quaternion.slerp(f.squeeze, .35 * squeeze); }
@@ -277,7 +375,7 @@ export class PistolPresenter {
     m.trigger.rotation.x = .25 * squeeze;
     // Flash and puff at the muzzle.
     m.flash.visible = st.flash && st.inHand;
-    this.muzzleWorld.copy(m.group.localToWorld(new THREE.Vector3(0, 0, -.19)));
+    this.muzzleWorld.copy(m.group.localToWorld(new THREE.Vector3(0, 0, -(m.muzzle || .19))));
     if (m.flash.visible) { m.flash.rotation.z = Math.random() * 6; m.flash.scale.setScalar(.8 + Math.random() * .5); if (this.state.shotAge < 1e-6 || this.puffT > .05) { this.puffT = 0; this.puff.position.copy(this.muzzleWorld); } }
     this.puffT += dt; this.puff.visible = this.puffT < .45; if (this.puff.visible) { const a = this.puffT / .45; this.puff.scale.setScalar(.05 + a * .35); this.puff.material.opacity = .5 * (1 - a); this.puff.position.y += dt * .15; }
     return st;
