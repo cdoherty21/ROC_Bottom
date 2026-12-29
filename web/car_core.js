@@ -100,17 +100,55 @@ SPECS.sedanM.face = 'sedan';
 for (const S of Object.values(SPECS)) if (S.windows[0][0] > .02 && !S.slab) S.windows = [[.014, S.windows[0][1]], ...S.windows.slice(1)]; // slim windscreen pillars
 SPECS.police = {...SPECS.suv3, label: 'patrol SUV', rails: false, steel: true};
 SPECS.taxi = {...SPECS.sedanM, label: 'taxi sedan'};
+// Original unbadged designs. Longitudinal stations are measured from the nose.
+// Power and handling are game tuning, not manufacturer specifications.
+const tour = (label, mass, power, maxSpeed, grip, accel) => ({
+  label, tune:{mass,power:power*1000,maxSpeed,grip,accel,brake:9.3*grip,soft:1/grip,drag:.305}
+});
+SPECS.regent = {...SPECS.sedanM,...tour('Regent 350',1770,185,59,1.02,4.9),
+  len:5.02,width:1.91,height:1.48,wb:2.98,over:.91,rim:.26,
+  top:[[0,.76],[.23,.85],[1.48,.958],[3,.99],[4.53,1.04],[5.02,.98]],
+  cowl:1.39,header:2.19,tail:3.75,glassEnd:4.52,seams:[1.53,2.62,3.72],face:'crest',tailStyle:'slim'};
+SPECS.regentS = {...SPECS.regent,...tour('Regent 63 Blackline',1820,412,78,1.17,7.1),
+  height:1.436,rim:.279,tyre:.27,chrome:false,face:'blade',tailStyle:'bar',aero:'lip'};
+SPECS.summit = {...SPECS.sedanC,...tour('Summit 320',1510,154,58,1.04,5.1),
+  len:4.73,width:1.835,height:1.43,wb:2.85,over:.82,chrome:true,
+  top:[[0,.71],[.25,.8],[1.33,.92],[2.4,.94],[4.3,.99],[4.73,.95]],
+  cowl:1.33,header:2.08,tail:3.55,glassEnd:4.23,seams:[1.44,2.46,3.45],face:'twin',tailStyle:'slim'};
+SPECS.summitR = {...SPECS.summit,...tour('Summit R Competition',1610,365,75,1.19,7.5),
+  width:1.92,height:1.395,rim:.271,tyre:.27,chrome:false,face:'twinR',aero:'lip',tailStyle:'corner'};
+SPECS.seneca = {...SPECS.sedanC,...tour('Seneca Six',1460,285,73,1.17,6.6),
+  len:4.48,width:1.88,height:1.306,wb:2.47,over:.98,wheelR:.34,tyre:.27,rim:.263,sill:.19,
+  top:[[0,.663],[.28,.756],[.98,.858],[1.8,.836],[2.83,.866],[3.52,.94],[4.48,.83]],
+  cowl:1.23,header:1.97,tail:2.82,glassEnd:4.04,windows:[[.014,.57],[.607,.89]],seams:[1.34,2.73],face:'oval',tailStyle:'bar'};
+SPECS.senecaRS = {...SPECS.seneca,...tour('Seneca RS',1390,383,83,1.28,8.2),
+  width:1.94,tyre:.298,rim:.275,height:1.277,aero:'wing'};
+SPECS.strada = {...SPECS.sedanC,...tour('Strada V10',1500,445,87,1.23,8.3),
+  len:4.58,width:1.96,height:1.205,wb:2.65,over:1.04,wheelR:.336,tyre:.294,rim:.272,sill:.19,
+  top:[[0,.56],[.3,.646],[1.04,.814],[1.62,.806],[2.55,.855],[3.35,.977],[4.58,.918]],
+  cowl:.90,header:1.99,tail:2.71,glassEnd:3.45,windows:[[.014,.67],[.71,.863]],seams:[1.44,2.79],face:'wedge',tailStyle:'slim',aero:'vent'};
+SPECS.stradaSV = {...SPECS.strada,...tour('Strada SV12',1550,545,93,1.29,8.9),
+  len:4.83,width:2.02,wb:2.78,over:1.07,tyre:.309,rim:.28,glassEnd:3.55,
+  top:[[0,.58],[.27,.65],[1.07,.83],[1.6,.805],[2.6,.88],[3.5,.98],[4.83,.91]],aero:'wing',tailStyle:'bar'};
 export const BODIES = {...SPECS};
 // Municipal plow truck: a big conventional cab with the same doors, glass and lamps, plus dump box and blade (heavy()).
 SPECS.plow = {label: 'plow truck', len: 6.60, width: 2.36, height: 2.72, wb: 3.95, over: 1.25, wheelR: .52, tyre: .30, rim: .29, sill: .78, clad: true, rails: false, steel: true, heavy: true, chrome: false,
   top: [[0, 1.60], [.15, 1.70], [1.4, 1.86], [2.1, 1.82], [3.2, 1.82], [6.60, 1.50]], cowl: 1.55, header: 1.95, tail: 3.10, glassEnd: 3.20, rear: 'bed', bed: [3.34, 6.5],
   windows: [[.02, .90]], privacy: 9, seams: [1.72, 2.96], face: 'truckB', tailStyle: 'box', boxy: true};
-// Game kind -> bodies with weights out of 20 (an estimate inside each DMV body type).
-export const STYLES = {suv: [['crossover', 5], ['crossoverB', 5], ['crossCoupe', 2], ['suv3', 3], ['wagon', 2], ['suvXL', 1], ['offroad', 1], ['minivan', 1]], sedan: [['sedanM', 11], ['sedanC', 9]], hatch: [['hatch', 20]],
+// Game kind -> bodies with relative weights (an estimate inside each DMV body type).
+export const STYLES = {suv: [['crossover', 5], ['crossoverB', 5], ['crossCoupe', 2], ['suv3', 3], ['wagon', 2], ['suvXL', 1], ['offroad', 1], ['minivan', 1]], sedan: [['sedanM',4585],['sedanC',4010],['regent',620],['summit',500],
+    ['summitR',105],['regentS',80],['seneca',65],['senecaRS',25],['strada',7],['stradaSV',3]], hatch: [['hatch', 20]],
   pickup: [['pickup', 8], ['pickupB', 7], ['midpickup', 5]], van: [['van', 20]], police: [['police', 20]], taxi: [['taxi', 20]]};
+// Mix the entire spawn id so adjacent traffic slots don't share trims.
+export function trafficVariant(id) {
+  let x=Math.imul(id ^ (id>>>16),0x7feb352d);
+  x=Math.imul(x ^ (x>>>15),0x846ca68b);
+  return (x ^ (x>>>16))>>>0;
+}
+const weights=Object.fromEntries(Object.entries(STYLES).map(([k,l])=>[k,l.reduce((n,[,w])=>n+w,0)]));
 export function bodyFor(kind, variant = 0) {
   const list = STYLES[kind]; if (!list) return null;
-  let n = Math.abs(Math.imul((variant | 0) + 7, 2654435761 | 0) >>> 8) % 20;
+  let n = Math.abs(Math.imul((variant | 0) + 7, 2654435761 | 0) >>> 8) % weights[kind];
   for (const [name, w] of list) if ((n -= w) < 0) return name;
   return list[0][0];
 }
@@ -366,6 +404,12 @@ export function buildCar(name, {detail = 1} = {}) {
   const discs = (q, ...a) => { disc(q, ...a); disc(-q, ...a); };
   const yF = f => lerp(sill, frontH, f), F = {
     //        lamp inner x, wrap, mid height in/out, height, squareness, grille [x, lo, hi, taper, bars], intake [x, lo, hi, taper]
+    crest: {hx:.54,out:.57,mid:[.79,.88],h:.14,sq:.36,grille:[.50,.32,.82,.1,3],intake:[.64,.06,.23,.04]},
+    blade: {hx:.54,out:.57,mid:[.79,.88],h:.13,sq:.36,grille:[.50,.26,.84,.09,0],intake:[.69,.04,.23,-.04]},
+    twin: {hx:.43,out:.49,mid:[.78,.87],h:.15,sq:.46,grille:[.41,.51,.84,.05,0],intake:[.53,.09,.36,.07]},
+    twinR: {hx:.43,out:.52,mid:[.79,.86],h:.14,sq:.33,grille:[.39,.08,.84,.12,0],intake:null},
+    oval: {hx:.54,out:.28,mid:[.77,.84],h:.16,sq:.3,grille:[.31,.17,.35,0,2],intake:[.77,.09,.29,.05]},
+    wedge: {hx:.46,out:.68,mid:[.65,.89],h:.155,sq:.18,grille:[.26,.1,.25,0,0],intake:[.79,.08,.44,.26]},
     wide:   {hx: .50, out: .56, mid: [.77, .87], h: .19, sq: .15, grille: [.46, .56, .86, .09, 6], intake: [.60, .10, .36, .05]},
     hex:    {hx: .50, out: .50, mid: [.83, .87], h: .13, sq: .35, grille: [.47, .44, .82, .16, 7], intake: [.52, .10, .30, .04]},
     split:  {hx: .46, out: .60, mid: [.86, .92], h: .085, sq: .3, grille: [.52, .30, .62, -.08, 6], intake: [.50, .10, .22, .03]},
@@ -395,7 +439,20 @@ export function buildCar(name, {detail = 1} = {}) {
   if (S.face.startsWith('truck') || S.face === 'round') { patch(0, qS(N - .26), yF(.10), yF(S.face === 'round' ? .30 : .35), S.chrome ? 'metal' : 'trim', S.chrome ? C.chrome : C.plastic, {n: 14, rows: 2, off: .02}); // steel bumper
     if (hi) for (const s of [-1, 1]) m.box(s * .52, sill + .05, N + .02, .05, .07, .10, 'trim', [.09, .006, .006]); } // tow hooks
   const q0 = qF(HX), lamp = (a, b, f0, f1, mat, col, off, n = 6) => patch(lerp(q0, lampOut, a), lerp(q0, lampOut, b), t => lerp(lampLo(lerp(a, b, t)), lampHi(lerp(a, b, t)), f0), t => lerp(lampLo(lerp(a, b, t)), lampHi(lerp(a, b, t)), f1), mat, col, {n, off});
-  if (S.face === 'round') {
+  if (S.face.startsWith('twin') || S.face==='blade') {
+    if(S.face!=='blade')strip(.027,yF(g0),yF(g1),'paint',undefined,.027);
+    if(hi)for(let j=1;j<9;j++){
+      const x=GX*j/9;
+      patch(qF(x-.007),qF(x+.007),yF(g0+gt*(x/GX)**3),yF(g1),'metal',S.chrome?C.silver:[.138,.14,.142],{n:1,off:.022});
+    }
+  }
+  if(S.face==='oval'){
+    const q=qF(half*.684),y=yF(.756);
+    discs(q,y,.117,'gloss',C.black,.009,24);
+    discs(q,y,.101,'metal',C.chrome,.016,22);
+    discs(q,y,.084,'gloss',C.lens,.021,18);
+    for(const k of [-1,1])for(const j of [-1,1])discs(q+.038*j,y+k*.04,.017,'head',undefined,.026,8);
+  } else if (S.face === 'round') {
     const q = qF(half * .66), y = yF(.73), r = .098; discs(q, y, r + .014, 'gloss', C.black, .007, 24); discs(q, y, r, 'metal', C.silver, .010, 24); discs(q, y, r * .56, 'head', undefined, .014, 20);
     patch(qS(axles[0] + .10), qS(axles[0] - .02), R + arch + .012, R + arch + .045, 'gloss', amber, {n: 2, off: .022});
   } else {
@@ -407,12 +464,38 @@ export function buildCar(name, {detail = 1} = {}) {
     if (boxyLamp && hi) lamp(.03, .075, .05, .95, 'head', undefined, .013, 1);
     lamp(.83, .96, .18, .82, 'gloss', amber, .012, 2);
   }
+  if(S.face==='wedge'){
+    lamp(.04,.51,.42,.56,'head',undefined,.024,4);
+    for(const dir of [-1,1])patch(lerp(q0,lampOut,.49),lerp(q0,lampOut,.89),
+      t=>mid(.49+t*.4)+dir*t*.034-.007,t=>mid(.49+t*.4)+dir*t*.034+.007,'head',undefined,{off:.025,n:4});
+  }
   // bumper corners: a dark pocket with a fog lamp; the bumper joint; a silver skid plate under crossovers
   if (S.face !== 'round') { const y = yF(S.boxy ? .20 : .36), q = qF(half * .80); if (!S.face.startsWith('truck')) patch(qF(half * .70), qS(N - .40), t => y - .035 + .02 * t, t => y + .05 - .035 * t, 'gloss', C.black, {n: 6, off: .006});
     if (hi) { discs(q, y + .004, .034, 'metal', C.silver, S.face.startsWith('truck') ? .026 : .012, 14); discs(q, y + .004, .024, 'gloss', C.lens, S.face.startsWith('truck') ? .03 : .015, 14); } }
   if (hi) { const y = lampLo(1) - .01; patch(lampOut, qS(axles[0] + arch + .012), y, y + .005, 'trim', C.seam, {n: 3, off: .003}); }
   if (S.clad && !S.face.startsWith('truck') && S.face !== 'round') strip(half * .5, sill + .012, sill + .07, 'metal', silver, .016);
 
+  if(S.aero){
+    patch(-qF(half*.81),qF(half*.81),sill-.011,sill+.032,'gloss',C.black,{n:10,off:.022,mirror:false});
+    const length=S.wb-arch*2-.12;
+    for(const side of [-1,1])m.box(side*(half-.036),.183,(axles[0]+axles[1])/2,.11,.047,length,'gloss',C.black);
+    const z=-N+.22,h=topAt(z);
+    if(S.aero==='wing'){
+      for(const side of [-1,1]){
+        m.box(side*.48,h+.106,z,.04,.286,.125,'trim',C.dark,{lean:-.075});
+        m.box(side*.86,h+.26,z-.04,.024,.158,.33,'gloss',C.black);
+      }
+      m.box(0,h+.248,z-.04,1.73,.047,.265,'gloss',C.black);
+    }else m.box(0,h+.021,z,1.52,.074,.154,'gloss',C.black);
+    if(hi)for(let j=-3;j<=3;j++)m.box(j*.135,.233,-N+.115,.02,.115,.24,'trim',C.black);
+  }
+  if(S.face==='wedge'){
+    patch(qS(Z(2.81)),qS(Z(3.18)),t=>.51-t*.145,t=>.64+t*.151,'gloss',C.black,{n:3,off:.014});
+    if(hi)for(let j=0;j<5;j++){
+      const z=Z(S.glassEnd+.13+j*.155);
+      m.box(0,topAt(z)+.013,z,1.24,.043,.102,'gloss',C.black);
+    }
+  }
   // --- tail: lamps, plate recess, badge bar, exhaust-side reflectors
   const yR = f => lerp(sill, rearH, f), TS = S.tailStyle, tl = {corner: [.58, .64, .93], bar: [.60, .76, .92], slim: [.44, .73, .90], post: [.80, .50, .93], box: [.80, .56, .80]}[TS], post = TS === 'post' || TS === 'box';
   const qOut = qS(-N + (post ? .10 : TS === 'corner' ? .46 : .36)), qIn = qR(half * tl[0]), tall = (tl[2] - tl[1]) * (rearH - sill);
@@ -482,7 +565,7 @@ export function buildCar(name, {detail = 1} = {}) {
   for (const s of [-1, 1]) m.quad([s * xi, fy, zf - .1], [s * xi, fy, zb], [s * xi, topAt(zb) - .01, zb], [s * xi, topAt(zf) - .01, zf - .1], [-s, 0, 0], 'trim', C.cabin);
   m.box(0, topAt(Z(S.cowl)) - .06, Z(S.cowl + .52), 2 * xi - .1, .16, .55, 'trim', C.cabin, {taper: .02, lean: -.02});
   const row = (d, xs, w) => { const y = topAt(Z(d)) - .06, roomy = roofAt(clamp(Z(d), z1, z0)) - y; for (const x of xs) { m.box(x, y + .02, Z(d), w, .5, .13, 'trim', C.seat, {taper: .12, lean: -.1}); m.blob(x, y + Math.min(.40, roomy - .16), Z(d) - .1, .25, .17, .1, 'trim', C.seat, hi ? 8 : 4); } };
-  row(S.cowl + 1.42, [-.37, .37], .5); if (!S.slab) row(S.cowl + 2.32, [-.36, .36], .56); if (['suv3', 'police', 'minivan'].includes(name)) row(S.cowl + 3.05, [-.32, .32], .5);
+  row(S.cowl + 1.42, [-.37, .37], .5); if (!S.slab && S.seams.length>2) row(S.cowl + 2.32, [-.36, .36], .56); if (['suv3', 'police', 'minivan'].includes(name)) row(S.cowl + 3.05, [-.32, .32], .5);
   if (hi) { m.set++; const sx = .37, sy = topAt(Z(S.cowl)) + .04, sz = Z(S.cowl + .86), T = range(0, Math.PI * 2, 32), P = (t, r, k) => [sx + r * Math.cos(t), sy + r * Math.sin(t) * .92, sz + r * Math.sin(t) * .38 + k];
     for (let i = 0; i < 32; i++) { m.quad(P(T[i], .165, 0), P(T[i + 1], .165, 0), P(T[i + 1], .19, 0), P(T[i], .19, 0), [0, .4, -1], 'trim', C.black); m.quad(P(T[i], .165, 0), P(T[i + 1], .165, 0), P(T[i + 1], .19, 0), P(T[i], .19, 0), [0, -.4, 1], 'trim', C.black); } }
   m.set++; for (const [q, h] of inner) { const k = q.map(p => [p[0] * .985, p[1], p[2]]); m.quad2(...k, h.map(v => -v), 'trim', C.liner); }
@@ -592,4 +675,70 @@ export function buildDriver(name, look = 0) {
   m.blob(x, head - .40, z - .03, .44, .42, .24, 'trim', coat, 12, .75);
   for (const s of [-1, 1]) { m.blob(x + s * .19, head - .40, z + .12, .11, .12, .42, 'trim', coat, 8, .8); m.blob(x + s * .15, head - .36, z + .36, .07, .08, .1, 'trim', skin, 8, .9); }
   return m.build(70);
+}
+
+// Beyond readable plate distance keep the same wheelbase, roof rake and belt.
+// Static tyre discs, tinted windows and bumper inserts share one vertex-colour
+// batch. Separate lamp groups still follow the game's time of day.
+export function roadShell(name) {
+  const S=BODIES[name], m=new Mesh(), N=S.len/2, W=S.width/2, R=S.wheelR;
+  const at=curve(S.top), z=d=>N-d, trim='trim';
+  const stations=[...new Set([0,.22,S.cowl,S.header,S.tail,S.glassEnd,S.len-.2,S.len])].sort((a,b)=>a-b);
+  const side=(d)=>W-(d===0?.16:d===S.len?.11:.023);
+  const line=d=>[[side(d)-.05,S.sill,z(d)],[side(d),at(d)-.105,z(d)],[side(d)-.066,at(d),z(d)]];
+  for(let i=1;i<stations.length;i++){
+    const a=stations[i-1],b=stations[i],p=line(a),q=line(b);
+    for(let j=0;j<2;j++)m.quad2(p[j],q[j],q[j+1],p[j+1],[1,j,0],'paint');
+    if(b<=S.cowl||a>=S.glassEnd)m.quad2(p[2],q[2],[0,at(b),z(b)],[0,at(a),z(a)],[0,1,0],S.bed&&a>=S.glassEnd?trim:'paint',C.plastic);
+  }
+  const glass=[.029,.05,.069], roof=W-(S.boxy?.16:.29), h=S.height-.035;
+  const pane=(x,d)=>[x,h,z(d)];
+  for(const [d,r,s] of [[S.cowl,S.header,1],[S.glassEnd,S.tail,-1]]){
+    const p=line(d)[2];
+    m.quad2(p,pane(roof,r),pane(0,r),[0,p[1],p[2]],[0,1,s],trim,glass);
+  }
+  m.quad2(line(S.cowl)[2],line(S.glassEnd)[2],pane(roof,S.tail),pane(roof,S.header),[1,0,0],trim,glass);
+  m.quad2(pane(roof,S.header),pane(roof,S.tail),pane(0,S.tail),pane(0,S.header),[0,1,0],'paint');
+  for(const s of [-1,1]){
+    const d=s>0?0:S.len,p=line(d);
+    for(let j=0;j<2;j++)m.quad2(p[j],p[j+1],[0,p[j+1][1],s*N],[0,p[j][1],s*N],[0,0,s],'paint');
+    const y=at(d)-.145, end=(x,t)=>[x,t,s*(N+.01)];
+    m.quad2(end(W*.48,y),end(W-.135,y),end(W-.135,y+.095),end(W*.48,y+.075),[0,0,s],s===1?'head':'tail');
+    m.quad2(end(0,S.sill+.04),end(W*.48,S.sill+.04),end(W*.42,y-.045),end(0,y-.045),[0,0,s],trim,C.black);
+  }
+  if(S.aero==='wing')m.box(0,at(S.len-.22)+.248,-N+.18,1.73,.06,.26,trim,C.black);
+  for(const axle of [S.over,S.over+S.wb]){
+    const P=(x,r,i)=>[x,R+r*Math.cos(i*Math.PI/5),z(axle)+r*Math.sin(i*Math.PI/5)];
+    for(let i=0;i<10;i++){
+      m.quad2(P(W,R,i),P(W,R,i+1),P(W-.22,R,i+1),P(W-.22,R,i),[0,Math.cos((i+.5)*Math.PI/5),Math.sin((i+.5)*Math.PI/5)],trim,C.tyre);
+      m.quad2(P(W,R,i),P(W,R,i+1),P(W,S.rim,i+1),P(W,S.rim,i),[1,0,0],trim,C.tyre);
+      m.quad2(P(W,0,i),P(W,S.rim,i),P(W,S.rim,i+1),P(W,0,i),[1,0,0],trim,[.13,.14,.15]);
+    }
+  }
+  return m.build();
+}
+
+// Test drives are isolated from the normal save and use the same variant
+// resolver as a car borrowed on the street.
+export function demoCar(name) {
+  if(!BODIES[name]?.tune)return null;
+  const palette={regent:0xc7cbd1,regentS:0x36404a,summit:0x1a3865,summitR:0x1458ce,
+    seneca:0x96bdca,senecaRS:0xcc1610,strada:0xff5b0a,stradaSV:0xf6c20d};
+  for(let variant=0;variant<100000;variant++){
+    if(bodyFor('sedan',variant)===name)return {variant,color:palette[name]};
+  }
+  return null;
+}
+
+// Run this same versioned module as a background geometry builder. No second
+// dependency graph or separate mesh downloads. Livery panels stay on the main thread.
+export function carWorker(){
+  return new Worker(import.meta.url,{type:'module',name:'roc-car-bodies'});
+}
+if(typeof DedicatedWorkerGlobalScope!=='undefined' && self instanceof DedicatedWorkerGlobalScope && self.location.href===import.meta.url){
+  self.onmessage=({data:{name,far}})=>{
+    const {panel,belt,...car}=buildCar(name,{detail:far?0:1});
+    const buffers=Object.values(car.groups).flatMap(g=>Object.values(g).map(a=>a.buffer));
+    self.postMessage({name,far,car},buffers);
+  };
 }
