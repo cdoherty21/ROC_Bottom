@@ -3,22 +3,102 @@ class GPS {
   constructor(position, snapshot, onOpen=()=>{}, showMini=false){
     this.position=position;this.snapshot=snapshot;this.onOpen=onOpen;this.map=null;this.viewport=new MapViewport(()=>this.draw(),e=>{if(!this.target)this.status.textContent=e.message;});this.route=null;this.target=null;this.center=[0,0];this.scale=.01;this.lastTick=0;this.lastReroute=0;this.request=0;this.roadRequest=0;this.searchRequest=0;this.initialized=false;
     this.box=document.createElement('section');this.box.id='gps-map';this.box.hidden=true;
-    this.box.innerHTML='<header><h2><span class="gps-eyebrow">ROC BOTTOM · ROCHESTER</span>World Map</h2><button id="gps-close"><span class="roc-icon" data-ui-icon="close" aria-hidden="true"></span>Close · M / Circle</button></header><div class="gps-main"><canvas id="gps-canvas" aria-label="Interactive road map"></canvas><div id="gps-legend"><span><i></i> Highway</span><span><i></i> Main road</span><span><i></i> Local street</span><span><i></i> Route</span><span class="gps-boundary"><i></i> Region edge</span><span class="gps-village"><i></i> Village</span><small class="gps-source">Regional reference roads (Census TIGER 2026). GPS routes only through developed streets. Drag to pan · Scroll to zoom</small></div></div><aside><h3>Destination</h3><input id="gps-search" placeholder="Search town or street" aria-label="Search destinations"><div id="gps-results"></div><p id="gps-status" role="status">Select a road or search for a destination.</p><div class="gps-actions"><button id="gps-center">My location</button><button id="gps-fit">Overview</button><button id="gps-plus">Zoom +</button><button id="gps-minus">Zoom −</button><button id="gps-target">Set waypoint</button><button id="gps-clear">Clear route</button></div><small>Controller: left stick pans, right stick up/down zooms, Cross sets waypoint, Square clears, Circle closes. Destinations must be near the saved road network.</small></aside>';
+    this.box.innerHTML=`
+      <header>
+        <h2><span class="gps-eyebrow">ROC BOTTOM · ROCHESTER</span>World Map</h2>
+        <div class="gps-find">
+          <input id="gps-search" type="search" placeholder="Search town or street" aria-label="Search destinations" autocomplete="off">
+          <div id="gps-results"></div>
+        </div>
+        <div class="gps-actions">
+          <button id="gps-center">My location</button><button id="gps-fit">Overview</button>
+          <button id="gps-minus" aria-label="Zoom out">−</button><button id="gps-plus" aria-label="Zoom in">+</button>
+        </div>
+        <button id="gps-close" aria-label="Close map">Close</button>
+      </header>
+      <div class="gps-main">
+        <canvas id="gps-canvas" tabindex="0" aria-label="Road map. Drag to pan, scroll to zoom. Click or press Enter to toggle a waypoint."></canvas>
+        <div id="gps-reticle" aria-hidden="true"></div>
+        <details id="gps-legend"><summary>Legend</summary>
+          <div><span><i></i>Highway</span><span><i></i>Main road</span><span><i></i>Local street</span>
+          <span><i></i>Route</span><span class="gps-boundary"><i></i>Region edge</span><span class="gps-village"><i></i>Village</span></div>
+          <small class="gps-source">Census TIGER 2026 · Routes follow developed streets.</small>
+        </details>
+      </div>
+      <div class="gps-bar"><span id="gps-status" role="status">Click to place a waypoint. Click the pin to clear it.</span>
+        <span class="gps-help">Drag to pan · Scroll to zoom</span>
+      </div>`;
     document.body.append(this.box);
     this.hud=document.createElement('div');this.hud.id='gps-hud';this.hud.hidden=true;
     this.hud.innerHTML='<div id="gps-guidance"></div><canvas id="gps-mini" width="210" height="170" hidden aria-label="GPS route minimap"></canvas>';
     document.body.append(this.hud);this.mini=this.hud.querySelector('canvas');this.showMini=showMini;this.miniViewport=new MapViewport(()=>{});
     const el=id=>document.getElementById(id);
     this.canvas=el('gps-canvas');this.ctx=this.canvas.getContext('2d');this.status=el('gps-status');this.results=el('gps-results');
-    el('gps-close').onclick=()=>this.close();el('gps-clear').onclick=()=>this.clear();el('gps-center').onclick=()=>this.recenter();el('gps-fit').onclick=()=>this.fit();el('gps-plus').onclick=()=>this.zoom(1.5);el('gps-minus').onclick=()=>this.zoom(1/1.5);el('gps-target').onclick=()=>this.navigate(this.center);
+    el('gps-close').onclick=()=>this.close();el('gps-center').onclick=()=>this.recenter();el('gps-fit').onclick=()=>this.fit();el('gps-plus').onclick=()=>this.zoom(1.5);el('gps-minus').onclick=()=>this.zoom(1/1.5);
     el('gps-search').oninput=e=>{clearTimeout(this.searchTimer);const query=e.target.value;++this.searchRequest;this.searchTimer=setTimeout(()=>this.search(query),250);};
-    this.canvas.addEventListener('pointerdown',e=>{this.drag={x:e.clientX,y:e.clientY,center:[...this.center],moved:false};this.canvas.setPointerCapture(e.pointerId);});
-    this.canvas.addEventListener('pointermove',e=>{if(!this.drag)return;const dx=e.clientX-this.drag.x,dy=e.clientY-this.drag.y;this.drag.moved||=Math.hypot(dx,dy)>4;if(this.drag.moved){this.center=[this.drag.center[0]-dx/this.scale,this.drag.center[1]+dy/this.scale];this.changed();}});
-    this.canvas.addEventListener('pointerup',e=>{if(this.drag&&!this.drag.moved){const r=this.canvas.getBoundingClientRect();this.navigate(this.unproject(e.clientX-r.left,e.clientY-r.top));}this.drag=null;});
-    this.canvas.addEventListener('pointercancel',()=>this.drag=null);
-    this.box.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const delta={ArrowLeft:[-90,0],ArrowRight:[90,0],ArrowUp:[0,90],ArrowDown:[0,-90]}[e.key];if(delta){e.preventDefault();this.center=[this.center[0]+delta[0]/this.scale,this.center[1]+delta[1]/this.scale];this.changed();}else if(e.key==='+'||e.key==='='){e.preventDefault();this.zoom(1.5);}else if(e.key==='-'){e.preventDefault();this.zoom(1/1.5);}});
-    this.canvas.addEventListener('wheel',e=>{e.preventDefault();const r=this.canvas.getBoundingClientRect();this.zoom(Math.exp(-e.deltaY*.001),[e.clientX-r.left,e.clientY-r.top]);},{passive:false});
-    new ResizeObserver(()=>{if(this.opened)this.changed();}).observe(this.canvas);
+    this.box.addEventListener('pointerdown',e=>{
+      if(!e.target.closest('.gps-find'))this.dismissSearch();
+    });
+    this.reticle=el('gps-reticle');
+    const local=e=>{
+      const r=this.canvas.getBoundingClientRect();
+      return [e.clientX-r.left,e.clientY-r.top];
+    };
+    this.canvas.addEventListener('pointerdown',e=>{
+      if(!e.isPrimary||e.button!==0)return;
+      this.drag={id:e.pointerId,x:e.clientX,y:e.clientY,center:[...this.center],moved:false};
+      this.canvas.setPointerCapture(e.pointerId);
+      this.cursor(local(e));
+    });
+    this.canvas.addEventListener('pointermove',e=>{
+      if(!e.isPrimary)return;
+      if(this.drag){
+        const dx=e.clientX-this.drag.x,dy=e.clientY-this.drag.y;
+        this.drag.moved||=Math.hypot(dx,dy)>5;
+        if(this.drag.moved){
+          this.center=[this.drag.center[0]-dx/this.scale,this.drag.center[1]+dy/this.scale];
+          this.changed();
+        }
+      }
+      this.cursor(local(e));
+    });
+    this.canvas.addEventListener('pointerup',e=>{
+      if(this.drag?.id!==e.pointerId)return;
+      const click=!this.drag.moved&&Math.hypot(e.clientX-this.drag.x,e.clientY-this.drag.y)<=5;
+      this.drag=null;
+      this.cursor(local(e));
+      if(click)this.togglePin(this.unproject(...this.pointer));
+    });
+    this.canvas.addEventListener('lostpointercapture',()=>{this.drag=null;});
+    this.canvas.addEventListener('pointerleave',e=>{if(!this.drag&&e.pointerType!=='touch')this.cursor();});
+    this.box.addEventListener('keydown',e=>{
+      if(e.target.tagName==='INPUT')return;
+      const delta={ArrowLeft:[-90,0],ArrowRight:[90,0],ArrowUp:[0,90],ArrowDown:[0,-90]}[e.key];
+      if(delta){
+        e.preventDefault();this.canvas.focus();this.cursor();
+        this.center=[this.center[0]+delta[0]/this.scale,this.center[1]+delta[1]/this.scale];this.changed();
+      }else if(e.key==='Enter'&&e.target===this.canvas){
+        e.preventDefault();if(!e.repeat)this.togglePin(this.unproject(...this.pointer));
+      }else if(e.key==='+'||e.key==='='){e.preventDefault();this.zoom(1.5);}
+      else if(e.key==='-'){e.preventDefault();this.zoom(1/1.5);}
+    });
+    this.canvas.addEventListener('wheel',e=>{
+      e.preventDefault();if(this.drag)return;
+      this.cursor(local(e));this.zoom(Math.exp(-e.deltaY*.001),this.pointer);
+    },{passive:false});
+    new ResizeObserver(()=>{if(this.opened){this.cursor();this.changed();}}).observe(this.canvas);
+  }
+  cursor(point=[this.canvas.clientWidth/2,this.canvas.clientHeight/2]){
+    this.pointer=point;
+    this.reticle.style.transform=`translate(${point[0]}px,${point[1]}px)`;
+    this.reticle.classList.toggle('on-pin',this.hitsPin(this.unproject(...point)));
+  }
+  hitsPin(point){
+    return !!this.pin&&Math.hypot(point[0]-this.pin[0],point[1]-this.pin[1])*this.scale<=14;
+  }
+  togglePin(point){
+    if(this.hitsPin(point))this.clear();
+    else this.navigate(point);
   }
   get opened(){return !this.box.hidden}
   async api(path,params={}){
@@ -27,14 +107,17 @@ class GPS {
     const r=await fetch('/api/gps/'+path+'?'+qs),d=await r.json();if(!r.ok)throw Error(d.error||'GPS unavailable');return d;
   }
   async open(){
-    if(this.opened)return;this.box.hidden=false;this.onOpen();this.recenter(false);document.getElementById('gps-close').focus();
+    if(this.opened)return;this.box.hidden=false;this.onOpen();this.recenter(false);this.cursor();this.canvas.focus();
     if(!this.initialized){
       this.initialized=true;
       if(!this.map)try{const r=await fetch('/api/world-regions');if(r.ok)this.map=new RegionMap(await r.json());}catch{}
       this.fit();
     }else this.changed();
   }
-  close(){this.box.hidden=true;}
+  dismissSearch(){
+    clearTimeout(this.searchTimer);++this.searchRequest;this.results.replaceChildren();
+  }
+  close(){this.dismissSearch();this.drag=null;this.box.hidden=true;}
   toggle(){this.opened?this.close():this.open();}
   recenter(refresh=true){const p=this.position();if(p){this.center=[p.x,p.y];this.scale=.12;}if(refresh)this.changed();}
   fit(){
@@ -59,21 +142,21 @@ class GPS {
     const q=query.trim().toLowerCase(),places=[...(this.map?.towns||[]),...(this.map?.centers||[])].filter(p=>p.name.toLowerCase().includes(q)).map(p=>({name:p.label||p.name,point:p.label_at})).slice(0,10);
     let roads=[];try{roads=await this.api('search',{q:query});}catch{}
     if(request!==this.searchRequest)return;
-    const seen=new Set();for(const result of [...places,...roads]){if(seen.has(result.name)||this.map&&!this.map.contains(...result.point))continue;seen.add(result.name);const b=document.createElement('button');b.textContent=result.name;b.onclick=()=>{this.center=[...result.point];this.scale=.10;this.changed();this.navigate(result.point,result.name);};this.results.append(b);}
+    const seen=new Set();for(const result of [...places,...roads]){if(seen.has(result.name)||this.map&&!this.map.contains(...result.point))continue;seen.add(result.name);const b=document.createElement('button');b.textContent=result.name;b.onclick=()=>{this.results.replaceChildren();this.canvas.focus();this.cursor();this.center=[...result.point];this.scale=.10;this.changed();this.navigate(result.point,result.name);};this.results.append(b);}
     if(!seen.size)this.results.textContent='No matching destinations.';
   }
   async navigate(point,name='',reroute=false){
     const p=this.position();if(!p){this.status.textContent='Wait for the player to spawn.';return;}
     if(this.map&&!this.map.contains(...point)){this.status.textContent='Outside the ROC Bottom story region.';return;}
-    const request=++this.request;if(!reroute){this.target=null;this.route=null;this.hud.hidden=true;this.status.textContent='Calculating road route…';}
+    const request=++this.request;if(!reroute){this.pin=[...point];this.target=null;this.route=null;this.hud.hidden=true;this.draw();this.status.textContent='Calculating road route…';}
     try{const route=await this.api('route',{start:JSON.stringify([p.x,p.y]),end:JSON.stringify(point)});if(request!==this.request)return;this.target=route.destination;this.route=route;this.name=name||route.destination_name;this.lastReroute=performance.now();this.progress=0;this.guide();this.draw();}
-    catch(e){if(request===this.request){if(!reroute){this.target=null;this.route=null;this.hud.hidden=true;}this.status.textContent=e.message;this.draw();}}
+    catch(e){if(request===this.request){if(!reroute){this.target=null;this.route=null;this.hud.hidden=true;}this.status.textContent='Waypoint marked. '+e.message;this.draw();}}
   }
-  clear(){++this.request;this.target=null;this.route=null;this.hud.hidden=true;this.status.textContent='Route cleared.';this.draw();}
+  clear(){++this.request;this.pin=null;this.target=null;this.route=null;this.hud.hidden=true;this.status.textContent='Waypoint cleared. Click to place another.';this.draw();}
   drawRoute(ctx,project){
     if(!this.route?.points.length)return;
     const points=this.route.points.slice(this.progress||0);
-    if(!points.length)return;ctx.save();ctx.beginPath();points.forEach((p,i)=>{const q=project(p);i?ctx.lineTo(...q):ctx.moveTo(...q);});ctx.lineJoin='round';ctx.lineCap='round';ctx.strokeStyle='#30214e';ctx.lineWidth=8;ctx.stroke();ctx.strokeStyle=MAP_COLOR.route;ctx.lineWidth=4;ctx.stroke();const end=project(this.target);ctx.fillStyle=MAP_COLOR.route;ctx.beginPath();ctx.arc(...end,7,0,Math.PI*2);ctx.fill();ctx.restore();
+    if(!points.length)return;ctx.save();ctx.beginPath();points.forEach((p,i)=>{const q=project(p);i?ctx.lineTo(...q):ctx.moveTo(...q);});ctx.lineJoin='round';ctx.lineCap='round';ctx.strokeStyle='#30214e';ctx.lineWidth=8;ctx.stroke();ctx.strokeStyle=MAP_COLOR.route;ctx.lineWidth=4;ctx.stroke();ctx.restore();
   }
   drawMap(ctx,w,h,center,scale,roads,full){
     const project=p=>[w/2+(p[0]-center[0])*scale,h/2-(p[1]-center[1])*scale],p=this.position();
@@ -84,9 +167,19 @@ class GPS {
       const [x,y]=project([p.x,p.y]);ctx.save();ctx.translate(x,y);ctx.rotate(-(p.heading||0));ctx.fillStyle='#ff8165';ctx.strokeStyle='#fff0e7';ctx.lineWidth=1.5;
       ctx.beginPath();ctx.moveTo(10,0);ctx.lineTo(-6,6);ctx.lineTo(-3,0);ctx.lineTo(-6,-6);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
     }
+    if(this.pin){
+      const [x,y]=project(this.pin);
+      ctx.save();ctx.translate(x,y);ctx.fillStyle=MAP_COLOR.route;ctx.strokeStyle='#221e39';ctx.lineWidth=3;
+      ctx.beginPath();ctx.arc(0,0,full?10:6,0,Math.PI*2);ctx.fill();ctx.stroke();
+      ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,0,full?4:2,0,Math.PI*2);ctx.fill();ctx.restore();
+    }
     if(full)RegionMap.chrome(ctx,w,h,scale);
   }
-  draw(){if(!this.opened)return;const source=this.box.querySelector('.gps-source');if(source&&this.viewport.key)source.textContent=this.viewport.referenceRoads?'Regional reference roads (Census TIGER 2026). GPS routes only through developed streets. Drag to pan · Scroll to zoom':'Road coverage temporarily limited to developed streets. Drag to pan · Scroll to zoom';const w=this.canvas.clientWidth,h=this.canvas.clientHeight;if(!w||!h)return;const d=Math.min(devicePixelRatio||1,2);this.canvas.width=w*d;this.canvas.height=h*d;this.ctx.setTransform(d,0,0,d,0,0);this.drawMap(this.ctx,w,h,this.center,this.scale,this.viewport.roads,true);}
+  draw(){if(!this.opened)return;
+    if(this.pointer)this.cursor(this.pointer);
+    const source=this.box.querySelector('.gps-source');
+    if(this.viewport.key)source.textContent=this.viewport.referenceRoads?'Census TIGER 2026 · Routes follow developed streets.':'Showing developed streets only.';
+    const w=this.canvas.clientWidth,h=this.canvas.clientHeight;if(!w||!h)return;const d=Math.min(devicePixelRatio||1,2);this.canvas.width=w*d;this.canvas.height=h*d;this.ctx.setTransform(d,0,0,d,0,0);this.drawMap(this.ctx,w,h,this.center,this.scale,this.viewport.roads,true);}
   guide(){
     const p=this.position(),route=this.route;if(!p||!route)return;
     const points=route.points;
@@ -99,16 +192,17 @@ class GPS {
     const text=arrival?'Destination reached':this.name+' · '+(left>=1000?(left/1000).toFixed(1)+' km':Math.round(left)+' m')+' remaining · ~'+Math.max(1,Math.ceil(left/(p.driving?13.4:2.1)/60))+' min'+turn;
     this.status.textContent=text;this.hud.querySelector('div').textContent=text;this.hud.hidden=false;this.mini.hidden=!this.showMini;
     if(this.showMini){this.miniViewport.update(this.snapshot()?.id,[p.x-420,p.y-340,p.x+420,p.y+340],.25);this.drawMap(this.mini.getContext('2d'),210,170,[p.x,p.y],.25,this.miniViewport.key?this.miniViewport.roads:this.viewport.roads,false);}
-    if(arrival){this.target=null;this.route=null;return;}
+    if(arrival){this.target=null;this.route=null;this.pin=null;this.draw();return;}
     if(best>60&&performance.now()-this.lastReroute>3500){this.lastReroute=performance.now();this.navigate(this.target,this.name,true);}
   }
   tick(input,now,dt){
     if(input?.pressed('global','map')&&!(this.padMapDeferred&&input.settings.bindings.global.map==='b4'))this.toggle();
     if(this.opened&&input){
       if(input.pressed('menu','back'))this.close();
-      else if(input.pressed('menu','confirm'))this.navigate(this.center);
+      else if(input.pressed('menu','confirm')){this.cursor();this.togglePin(this.center);}
       else if(input.edge('b2'))this.clear();
       const x=(input.current.a1||0)-(input.current.a0||0),y=(input.current.a2||0)-(input.current.a3||0),z=(input.current.a6||0)-(input.current.a7||0);
+      if(x||y||z)this.cursor();
       if(x||y){this.center=[this.center[0]+x*dt*230/this.scale,this.center[1]+y*dt*230/this.scale];this.changed();}
       if(z)this.zoom(Math.exp(z*dt*1.6));
     }

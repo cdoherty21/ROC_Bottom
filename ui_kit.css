@@ -59,8 +59,8 @@ body.game #gs-panel h2 {margin:3px 0 0;color:var(--ui-paper);font:800 clamp(24px
 body.game #gs-panel button, body.game #gs-panel select, body.game #gps-map button, body.game #gps-map input {font:600 13px/1.3 var(--ui-type);padding:10px 12px;border-radius:var(--ui-radius);border:1px solid var(--ui-line);background:var(--ui-slate);color:var(--ui-paper);cursor:pointer;transition:background .12s,border-color .12s;min-height:38px;}
 body.game #gs-panel button:hover,body.game #gs-panel select:hover,body.game #gps-map button:hover {background:var(--ui-steel);color:var(--ui-paper);border-color:var(--ui-cream);transform:none;}
 body.game #gs-panel button:focus-visible,body.game #gs-panel select:focus-visible,body.game #gs-panel input:focus-visible,body.game #gps-map button:focus-visible,body.game #gps-map input:focus-visible,body.game #search input:focus-visible {outline:2px solid var(--ui-focus);outline-offset:2px;transform:none;}
-body.game #gs-panel button.roc-primary, body.game #gps-map #gps-target {background:var(--ui-cream);color:var(--ui-ink);border-color:var(--ui-cream);}
-body.game #gs-panel button.roc-primary:hover,body.game #gps-map #gps-target:hover {background:#fff0ce;color:var(--ui-ink)}
+body.game #gs-panel button.roc-primary{background:var(--ui-cream);color:var(--ui-ink);border-color:var(--ui-cream);}
+body.game #gs-panel button.roc-primary:hover{background:#fff0ce;color:var(--ui-ink)}
 body.game #gs-panel button[data-go="back"] {min-width:84px;justify-content:center}
 body.game #gs-panel .roc-panel-tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;flex:0 0 auto;padding:8px 24px 0;background:#111b28;border-bottom:1px solid var(--ui-line);}
 body.game #gs-panel .roc-panel-tabs button {background:transparent;border:1px solid transparent;border-radius:4px 4px 0 0;padding:10px;justify-content:center;gap:7px;color:var(--ui-muted);border-bottom:3px solid transparent;}
@@ -114,14 +114,12 @@ body.game #search input {background:var(--ui-slate);color:var(--ui-paper);border
 body.game #search li[aria-selected=true],body.game #search li:hover {background:var(--ui-steel)}
 /* World map UI frame; all canvas/cartographic colors and route calculations stay unchanged. */
 body.game #gps-map {background:var(--ui-slate);border-color:var(--ui-line);border-top:3px solid var(--ui-cream);border-radius:var(--ui-radius);box-shadow:var(--ui-shadow)}
-body.game #gps-map header,body.game #gps-map aside {background:var(--ui-panel);border-color:var(--ui-line)}
+body.game #gps-map header {background:var(--ui-panel);border-color:var(--ui-line)}
 body.game #gps-map h2,body.game #gps-map h3 {color:var(--ui-paper);font-family:var(--ui-type)}
 body.game #gps-map h2 {font-weight:800;letter-spacing:-.02em}
 body.game #gps-map .gps-eyebrow {color:var(--ui-cream)}
-body.game #gps-map #gps-status {padding:10px;color:var(--ui-paper);background:#101a27;border-radius:3px;border-left:2px solid var(--ui-cream);}
-body.game #gps-map aside input {cursor:text;}
+body.game #gps-map .gps-bar {color:var(--ui-paper);background:var(--ui-panel);border-color:var(--ui-line)}
 body.game #gps-map .gps-actions button {flex:1 1 auto}
-body.game #gps-map #gps-target {flex-basis:100%}
 body.game #gps-map #gps-legend {background:#111d2aef;border-color:var(--ui-line);border-radius:var(--ui-radius)}
 body.game #gps-map #gps-legend small {color:var(--ui-muted)}
 body.game #gps-map #gps-close {display:flex;align-items:center;gap:8px}
