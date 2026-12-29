@@ -1,4 +1,8 @@
 {
+  "/failure_state.mjs": "failure_state.mjs",
+  "/failure_body.mjs": "failure_body.mjs",
+  "/failure.css": "failure.css",
+  "/loading_art.js": "cloud/loading_art.js",
   "/weapon_config.js": "weapon_config.js",
   "/weapon_models.js": "weapon_models.js",
   "/vendor/FBXLoader.js": "vendor/FBXLoader.js",

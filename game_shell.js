@@ -5,26 +5,7 @@ const $ = id => document.getElementById(id);
 const icon = name => '<span class="roc-icon" data-ui-icon="'+name+'" aria-hidden="true"></span>';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 
-// Loading-screen tips: true Rochester history (checked facts, plain wording) and original jokes.
-export const TIPS = [
-  'You are Connor. Ringo is the cat. Ringo is also, legally speaking, in charge.',
-  'Rochester was "the Flour City" for its mills on the Genesee before it became "the Flower City" for its nurseries.',
-  'Daredevil Sam Patch jumped High Falls in 1829. He toured with a pet bear. The second jump did not go well.',
-  'Susan B. Anthony voted in Rochester in 1872 and was arrested for it. She did not pay the fine. Ever.',
-  'Frederick Douglass published The North Star in Rochester, starting in 1847.',
-  'Under Broad Street there is a subway. It closed in 1956. The city keeps meaning to do something about it.',
-  'The Erie Canal once crossed the Genesee on an aqueduct downtown. You can still walk over it.',
-  'Rochester gets roughly a hundred inches of snow a year. The plows have names. The potholes have seniority.',
-  'The Liberty Pole you spawn under is the 1965 stainless-steel version. The first one went up in 1846.',
-  'Tip: hold Tab (or LB) for the weapon wheel. Ringo will judge your choices either way.',
-  'Tip: press C to talk to Ringo. He understands every word. He chooses which ones to obey.',
-  'Tip: N turns the radio on. The talk station will not stop talking about the Inner Loop.',
-  'Tip: crimes only count if someone sees them. Break line of sight and leave the red circle to lose the police.',
-  'Tip: the $ signs on the minimap are shops. Food heals, a puffer jacket soaks up bumps, and some shops close at night.',
-  'Tip: open the map (M), click a street, and follow the purple line. It disappears when you arrive.',
-  'Loading lake-effect clouds… loading more lake-effect clouds… cancelling your plans…',
-  'Fun fact: every Rochesterian has an opinion about which plate is best. All of them are wrong except yours.',
-];
+// The boot, gameplay loading and respawn share the classic loading_art.js controller.
 const SETTINGS_KEY = 'roc.settings.v1';
 // The signature look (fall, just after rain, dusk) matches the art references; players can change it.
 export const LOOK_VERSION = 2;
@@ -109,13 +90,10 @@ export function createShell(api) {
     } catch { /* Keep the installed session usable if offline. */ } finally { checking = false; }
   }
   update.onclick = () => { if (!latest || playing) return; const u = new URL(location.href); u.searchParams.set('release', latest); location.replace(u); };
-  const loading = mk('gs-loading', title + '<div class="gs-bar"><i id="gs-bar"></i></div><div id="gs-tip"></div><div id="gs-load-note" class="gs-small"></div>' + SKYLINE);
-  const art = document.querySelector('#loading .roc-art-layer');
-  if (art) loading.prepend(art.cloneNode(true));
+  const loading = mk('gs-loading', title + '<div class="gs-bar"><i id="gs-bar"></i></div><p id="gs-tip" data-roc-tip>Press M to open the world map and plan a route.</p><div id="gs-load-note" class="gs-small" hidden></div>' + SKYLINE);
   loading.classList.add('gs-hide');
   const pause = mk('gs-pause', '<div class="gs-panel" id="gs-panel" role="dialog" aria-modal="true" aria-labelledby="gs-page-title"></div>'); pause.classList.add('gs-hide');
-  let tipI = Math.floor(Math.random() * TIPS.length), tipTimer = 0, playing = false, paused = false;
-  const showTip = () => { $('gs-tip').textContent = TIPS[tipI++ % TIPS.length]; };
+  let playing = false, paused = false;
 
   const readQuality = () => { try { return new URLSearchParams(location.search).get('quality') || localStorage.getItem('roc.quality.v1') || window.roc3d?.quality || 'auto'; } catch { return 'auto'; } };
   const field = (k, label, control) => `<div class="gs-row"><label for="gs-field-${k}">${esc(label)}</label>${control}</div>`;
@@ -208,7 +186,7 @@ export function createShell(api) {
   pause.addEventListener('input', e => { const k = e.target.dataset.k; if (k && e.target.type === 'range') { s[k] = Number(e.target.value); const out=pause.querySelector('[data-value="'+k+'"]'); if(out)out.textContent=formatRange(k,s[k],out.dataset.unit||''); saveSettings(s); api.apply?.(s, k); } });
   const begin=mode=>{
     start.classList.add('gs-hide'); playing=true; api.onPause?.(false); api.onStart?.(mode);
-    if (!api.ready()) { window.rocRotateArt?.(loading.querySelector('.roc-art-layer')); loading.classList.remove('gs-hide'); showTip(); }
+    if (!api.ready()) { loading.classList.remove('gs-hide'); window.rocLoading?.start(loading); }
   };
   $('gs-play').onclick=()=>begin('story'); $('gs-free-roam').onclick=()=>begin('free');
   for (const [b, p] of [['gs-settings-btn', 'settings'], ['gs-controls-btn', 'controls'], ['gs-credits-btn', 'credits']]) $(b).onclick = () => { start.classList.add('gs-hide'); openPause(p, 'start'); };
@@ -230,8 +208,7 @@ export function createShell(api) {
       if (!loading.classList.contains('gs-hide')) {
         const p = api.progress?.() ?? 0; $('gs-bar').style.width = Math.round(p * 100) + '%';
         $('gs-load-note').textContent = api.loadNote?.() || '';
-        if ((tipTimer += dt) > 6) { tipTimer = 0; showTip(); }
-        if (api.ready()) loading.classList.add('gs-hide');
+        if (api.ready()) { window.rocLoading?.stop(loading); loading.classList.add('gs-hide'); }
       }
       if (t > .5) {
         t = 0; const w = api.where?.() || {};
