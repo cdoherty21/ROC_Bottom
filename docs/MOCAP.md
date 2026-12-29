@@ -209,3 +209,31 @@ do not prove absence of sliding. Browser GLB conversion remains a separate
 validated step. The Mixamo-style regression fixture generated in tests is
 synthetic; it contains no downloaded Mixamo motion and does not establish
 quality on actual Mixamo clips.
+
+### Exact browser tracks and bounded key reduction
+
+For a private game build, the optional animation-only exporter converts
+retargeted world poses back to the exact original Quaternius GLB joint space.
+It validates rest and animated joint positions against the target GLB and
+includes its SHA-256 digest. Do not substitute matching bone names for matching
+bind transforms. Export independently for the male and female targets:
+
+```powershell
+blender -b --factory-startup -t 2 -P tools/mocap/export_browser_tracks.py -- --target mocap/rigs/Male_Peasant.glb --input mocap/input/locomotion --output mocap/output/browser-male.json --source-profile mixamo --clip walk.fbx=Walk_Loop --clip run.fbx=Sprint_Loop --clip idle-look.fbx=Idle_Looking_Around
+python tools/mocap/optimize_browser_tracks.py --input mocap/output/browser-male.json --output mocap/output/browser-male-optimized.json
+```
+
+The optimizer retains exact clip bounds and reduces keys only within 0.15°
+rotation and 0.4 mm translation error at every original sampled frame. It
+writes a measured report and compressed copy. Motion stays on the original
+rig, not the source Mixamo avatar. Private builds can pass parsed manifests
+by sex using `loadHumanoid({privateAnimationPacks:{male,female}})`. The loader
+verifies the exact original GLB digest, names, finite values, normalized
+quaternions, and permitted animation states, then falls back to the original
+clips if validation fails. An optional long idle look-around blends in only
+after standing still. Public builds receive no private packs by default.
+
+The three actual downloaded Mixamo clips were retargeted and sampled on both
+65-joint Quaternius skeletons; source assets and standalone derived clips
+remain private. Retargeting and bounded key reduction are not evidence of
+perfect foot planting in every gameplay situation.

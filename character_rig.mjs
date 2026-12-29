@@ -82,3 +82,21 @@ export class BlinkClock{
     return Math.sin(Math.PI*x)**2;
   }
 }
+
+// Validate all clips before altering any game rig.
+export function validateAnimationPack(pack,targetSha256,known){
+  if (pack?.schemaVersion!==1 || !targetSha256 || pack.targetSha256!==targetSha256 || !Array.isArray(pack.clips) || pack.clips.length>64) throw Error('Animation pack does not match this exact rig');
+  const allowed=new Set(['Idle_Loop','Walk_Loop','Jog_Fwd_Loop','Sprint_Loop','Idle_Looking_Around']);
+  const clipNames=new Set();
+  for(const c of pack.clips){
+    if(clipNames.has(c.name)||!allowed.has(c.name)||!Array.isArray(c.tracks)||!c.tracks.length||c.tracks.length>128||!Number.isFinite(c.duration)||c.duration<=0||c.duration>120) throw Error('Invalid private animation clip');
+    clipNames.add(c.name);const seen=new Set();
+    for(const t of c.tracks){
+      const [bone,property,...extra]=String(t.name).split('.'),q=property==='quaternion',dim=q?4:3;
+      if(extra.length||!known.has(bone)||bone==='root'||(!q&&(bone!=='pelvis'||property!=='position'))||t.type!==(q?'quaternion':'vector')||seen.has(t.name)||!Array.isArray(t.times)||!Array.isArray(t.values)||t.times.length<2||t.times.length>3601||t.values.length!==dim*t.times.length||t.times[0]!==0||Math.abs(t.times.at(-1)-c.duration)>1e-5||t.times.some((x,i)=>!Number.isFinite(x)||(i>0&&x<=t.times[i-1]))||t.values.some(x=>!Number.isFinite(x))) throw Error('Invalid private animation track');
+      if(q)for(let i=0;i<t.values.length;i+=4)if(Math.abs(Math.hypot(...t.values.slice(i,i+4))-1)>1e-4)throw Error('Non-unit private animation quaternion');
+      seen.add(t.name);
+    }
+  }
+  return pack.clips;
+}
