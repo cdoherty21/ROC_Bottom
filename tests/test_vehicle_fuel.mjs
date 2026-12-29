@@ -24,7 +24,7 @@ near(readSave(JSON.stringify(saved)).car.fuelLitres,13.45679);
 saved.car.fuelLitres=0;assert.equal(readSave(JSON.stringify(saved)).car.fuelLitres,0);
 delete saved.car.fuelLitres;assert.equal(readSave(JSON.stringify(saved)).car.fuelLitres,undefined);
 saved.car.fuelLitres=1000;assert.equal(readSave(JSON.stringify(saved)).car.fuelLitres,fuelCapacity('sedan'));
-const roads=[{id:'a',kind:'road',points:[[-180,0],[0,0],[180,0]],tags:{highway:'primary'}},{id:'b',kind:'road',points:[[0,-180],[0,0],[0,180]],tags:{highway:'primary'}}];
+const roads=[{id:'a',highway:'primary',points:[[-180,0],[0,0],[180,0]]},{id:'b',highway:'primary',points:[[0,-180],[0,0],[0,180]]}];
 const graph=roadGraph(roads),traffic=new Traffic(graph,{maxCars:6,maxPeds:0,seed:17});
 const ctx={player:{x:0,y:0},obstacles:[],hidden:()=>true,blocked:()=>false,density:{cars:1,peds:0},carSpawnAllowed:()=>true};
 for(let i=0;i<100;i++)traffic.update(.1,ctx);
