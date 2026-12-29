@@ -28,4 +28,4 @@
     inches:(m,d=2)=>fmt(m/IN,'in',d)});
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   if(root)root.ROCUnits=api;
-})(typeof window!=='undefined'?window:null);
+})(typeof window!=='undefined'?window:typeof module==='undefined'?globalThis:null);

@@ -11,6 +11,7 @@ function element(id){if(!elements.has(id))elements.set(id,{id,hidden:false,disab
 const ctx=new Proxy({},{get:()=>()=>{}});
 const context=vm.createContext({console,document:{getElementById:element,createElement:()=>({style:{}}),activeElement:null},canvas:{addEventListener(){},getBoundingClientRect:()=>({left:0,top:0})},ctx,draw(){},screen:p=>p,polygon(){},path(){},inside(){return false},width:800,height:600,zoom:1,ox:0,oy:0,tilt:false,features:[],reference:null,
   fetch:async()=>({ok:true,json:async()=>({job:{state:'idle'},snapshots:[],used:0,budget:1,free:1,hardware:{},world:null})}),setTimeout:()=>0,setInterval:()=>0,localStorage:{getItem:()=>null,setItem(){}},clearTimeout(){},confirm:()=>true,URLSearchParams,location:{},Option:class{constructor(t,v){this.text=t;this.value=v}}});
+vm.runInContext(fs.readFileSync('units.js','utf8'),context);
 vm.runInContext(fs.readFileSync('region_map.js','utf8')+';globalThis.RegionMap=RegionMap;globalThis.MapViewport=MapViewport;',context);
 vm.runInContext(fs.readFileSync('world_panel.js','utf8')+';globalThis.__u=describeUpdate;globalThis.__p={describeJob,fmtBytes,fmtDuration,renderJob};',context);
 const {describeJob,fmtBytes,fmtDuration,renderJob}=context.__p;

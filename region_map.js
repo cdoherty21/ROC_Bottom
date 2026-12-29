@@ -1,6 +1,6 @@
 'use strict';
 // Shared offline cartography: gameplay, the HUD and ROC Studio use the same road hierarchy.
-const MAP_UNITS=typeof module!=='undefined'&&module.exports?require('./units.js'):window.ROCUnits;
+const MAP_UNITS=typeof module!=='undefined'&&module.exports?require('./units.js'):(typeof window!=='undefined'?window:globalThis).ROCUnits;
 const MAP_COLOR = Object.freeze({outside:'#111a20', land:'#233238', city:'#2b3d42',
   water:'#173a51', shore:'#40758b', roof:'#43575c', roofEdge:'#92a6a5',
   minor:'#657675', local:'#8a9b96', arterial:'#a0aea4', main:'#bcc8b9', highway:'#e5cb86', route:'#bd9aff', focus:'#c9ee87', townEdge:'#8d9b94', village:'#62606b', villageEdge:'#f0dfb9', boundary:'#d6b885'});
