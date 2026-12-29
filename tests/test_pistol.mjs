@@ -114,13 +114,22 @@ assert.equal(magazine.parent,adjusted.mag);
 assert.equal(asset.parent.rotation.x,Math.PI/2);
 assert.equal(asset.parent.scale.x,2);
 assert.deepEqual(adjusted.aim.toArray(),adjusted.aimPoint.getWorldPosition(new THREE.Vector3()).toArray());
-assert.equal(adjusted.muzzlePoint.getWorldPosition(new THREE.Vector3()).z,.04-.605);
+assert.equal(adjusted.muzzlePoint.getWorldPosition(new THREE.Vector3()).z,.04+config.muzzlePoint[2]);
 console.log('Weapon timing, socket selection, markers, cache, late loads and fallback passed');
 
-// The three bundled decorative assets are the reviewed CC0 binaries, not external URLs.
+// The bundled decorative assets are the reviewed CC0 binaries, not external URLs.
 const {readFileSync} = await import('node:fs');
 const {createHash} = await import('node:crypto');
 const verified = {
+  '1911':['1911','267c2dc0652798aeac335e89c739111ace0ba1090a361c1de16d7bf09ab1b472'],
+  'r870':['r870','cc6e3dee173d845a032d6e12c9261caadaf47f7c56c34d4f780f472aa663f7f9'],
+  'famas':['famas','55d2040d95e550f0debd9104d8e470ae430ecf5f1fec5334bef937ff03fb61f9'],
+  'eagle':['eagle','dd03cc48a55e4b95dabc513d494e5d1516f6b6b5a37f9ecc824850b5784f7acb'],
+  'm24':['m24','a780e291a22babe8c3472ae9fd0c0f4b98f22382e25c7da3f5507a5761dffc5b'],
+  'ak':['ak','5cdb78109f81e2f31cd657bbd133c2c63c3bc0d55a4e7ba4264f09456452a5d7'],
+  'm82':['m82','095e918bd89823b1ca726eac0016d7c9daee15cc6f71010ab251fb0365819f02'],
+  'uzi':['uzi','c71d4c083e296cd8cbbbebb70d7016d399cd551af5aa293617443df765b54c40'],
+  'mp5':['mp5','69df22d1aa8603d66366d20c46755cca2a19e1cabe8c1db1b72edb491ae48699'],
   g17:['pistol','4622ab2909aa0f4e88b74a13f52f9e28183a6ff5fca5896fc7e98d44008f2148'],
   m4:['rifle','a6b90047927c65d0026bb19b5d4625b5ed3270e4ea5e39619cc50f0770aa6259'],
   m590:['shotgun','128a0075192f82582e2e2acc363108cabcb32335086f16b1fa2f5e1186b2ff43'],
