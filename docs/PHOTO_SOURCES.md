@@ -130,6 +130,14 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `packetts` | [loopnet.com](https://www.loopnet.com/Listing/330-Packetts-Lndg-Fairport-NY/34213748/) | LoopNet listing (looked at only) | From the air: south side, corner pavilion, east end |
 | `packetts` | [parkandberkeley.com](https://www.parkandberkeley.com/property/packetts-landing) | Park & Berkeley (looked at only) | From the air over the canal: east and north sides |
 | `packetts` | [view.ricoh360.com](https://view.ricoh360.com/b644f93e-e553-4f5c-bb4c-cd9c6f3a26d2) | Ricoh360 tour (looked at only) | Gallery, shop signs and stair from the walk |
+| `strong` | [instagram.com](https://www.instagram.com/reel/DfHev0uxHzX/) | R3D Media, link from the owner (looked at only) | Drone video, October 2026: garage, white tower, silver entrance, garden, butterfly wings |
+| `strong` | [museumofplay.org](https://www.museumofplay.org/) | The Strong (looked at only) | New wing, silver entrance and rainbow fins from the air |
+| `strong` | [museumofplay.org](https://www.museumofplay.org/press-image/building-exterior/) | The Strong (looked at only) | Toy blocks and old entrance |
+| `strong` | [labellapc.com](https://labellapc.com/projects/neighborhood-of-play/) | LaBella Associates (looked at only) | Silver entrance and patterned block at dusk |
+| `strong` | [lechase.com](https://www.lechase.com/portfolio/strong-museum-of-play/) | LeChase Construction (looked at only) | Whole south side from the air |
+| `strong` | [news.artnet.com](https://news.artnet.com/art-world/strong-museum-debuts-giant-donkey-kong-2339691) | Artnet (looked at only) | Patterned block and glass link from the north-west |
+| `strong` | [fingerlakes.org](https://www.fingerlakes.org/partners/the-strong-national-museum-of-play) | Finger Lakes Tourism Alliance (looked at only) | White stair tower and fins from the garden |
+| `strong` | [wxxinews.org](https://www.wxxinews.org/local-news/2022-09-26/donkey-kong-coming-strong-museum-rochester) | WXXI News (looked at only) | Steel of the silver ribbon and the fins |
 | `gateway` | [wxxinews.org](https://www.wxxinews.org/local-news/2026-06-22/heres-the-latest-on-changes-coming-to-east-main-this-summer) | WXXI News (looked at only) | East half stripped, 2026 |
 | `gateway` | [whec.com](https://www.whec.com/top-news/the-ugly-black-glass-is-gone-rochesters-gateway-building-on-east-main-street-is-being-restored-to-its-original-design-ahead-of-a-41-million-renovation/) | WHEC (looked at only) | Whole front stripped, June 2026 |
 | `gateway` | [swbr.com](https://www.swbr.com/news/gateway-apartments-breaks-ground-as-catalyst-for-east-main-street-revitalization/) | SWBR drawing (looked at only) | Finished design from the south-east |

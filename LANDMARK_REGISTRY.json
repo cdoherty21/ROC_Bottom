@@ -148,16 +148,21 @@
    "id": "strong-museum",
    "name": "The Strong National Museum of Play",
    "district": "downtown-core",
-   "osm_id": null,
+   "osm_id": "osm-way-108277015",
    "map_names": [
     "the strong national museum of play",
     "the strong"
    ],
-   "model": "none",
+   "model": "tools/photoreal/sites/strong.py",
    "published_height_m": null,
-   "current_status": "Not researched yet.",
-   "sources": [],
-   "next_step": "Research current photos, then model.",
+   "current_status": "Modelled December 29, 2026 with its garage, butterfly wings, garden canopy and toy blocks. In game; awaiting owner review.",
+   "sources": [
+    "https://www.instagram.com/reel/DfHev0uxHzX/",
+    "https://www.museumofplay.org/press-image/building-exterior/",
+    "https://labellapc.com/projects/neighborhood-of-play/",
+    "https://en.wikipedia.org/wiki/The_Strong_National_Museum_of_Play"
+   ],
+   "next_step": "Owner review. Photographs of the Chestnut Street wall, the service yard and the toy blocks from the lawn would replace estimates.",
    "owner_reviewed": false
   },
   {
