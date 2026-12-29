@@ -2920,7 +2920,8 @@ function loop(now) {
   input?.poll(navigator.getGamepads?.(),OW?.driving?'drive':'walk');
   failure.tick(realDt);
   const failing=failure.active, paused=!failing&&(!!OW?.story?.phoneOpen||gps.tick(OW?.wheelOpen||SHELL?.paused?null:input,now,dt)||!!SHELL?.paused);
-  quietWorld((paused||!!TRAVEL)&&!failing);
+  const audioBlocked=paused||!!TRAVEL||!SHELL?.playing||!!SHELL?.opaqueMenu;
+  quietWorld(audioBlocked&&!failing);
   if(paused||controlsLocked()){keys.clear();tapped.clear();}
   const sdt=dt*(failing?failure.timeScale:(OW?.timeScale??1)),ambientDt=failing?sdt:dt;
   rooms.street(now,me,chunks,me.ready && !paused && !controlsLocked() && !OW?.driving && me.grounded);
@@ -2937,8 +2938,8 @@ function loop(now) {
   if(!paused&&OW&&me.ready&&!TRAVEL) OW.postUpdate(Math.min(failure.active?dt*failure.timeScale:sdt,.1));
   input?.end();
   camDt = failure.cinematic?sdt:dt; if (me.ready) placeCamera();
-  if (me.ready&&!failure.active&&!paused&&!TRAVEL) hydroFx.tick(dt, me, camera); else hydroFx.quietAudio();
-  sceneAudio(dt,{active:me.ready&&!paused&&!TRAVEL&&!failing,rain:WEATHER?.kind==='rain'?1:0,wind:WEATHER?.kind==='rain'?.8:.4,traffic:Math.min(1,(OW?.traffic?.cars?.length||0)/12),night:(CLOCK?.hour??12)<6||(CLOCK?.hour??12)>20,water:!!Water.waterAt(me.x,me.y)});
+  if (me.ready&&!failure.active&&!audioBlocked) hydroFx.tick(dt, me, camera); else hydroFx.quietAudio();
+  sceneAudio(dt,{active:me.ready&&!audioBlocked&&!failing,rain:WEATHER?.kind==='rain'?1:0,wind:WEATHER?.kind==='rain'?.8:.4,traffic:Math.min(1,(OW?.traffic?.cars?.length||0)/12),night:(CLOCK?.hour??12)<6||(CLOCK?.hour??12)>20,water:!!Water.waterAt(me.x,me.y)});
   if (me.ready && SHARED && !controlsLocked()) sharedTick(dt, now);
   if(!renderer.shadowMap.autoUpdate&&me.ready&&(failure.cinematic||me.speed>.1||!me.grounded)&&now-lastShadow>140){renderer.shadowMap.needsUpdate=true;lastShadow=now;}
   const mode = worldFrameMode({opaque:!!SHELL?.opaqueMenu, paused, ready:me.ready,

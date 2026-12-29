@@ -119,7 +119,7 @@ class GPS {
   dismissSearch(){
     clearTimeout(this.searchTimer);++this.searchRequest;this.results.replaceChildren();
   }
-  close(){if(this.opened)window.rocUISound?.('ui-close');this.dismissSearch();this.drag=null;this.box.hidden=true;}
+  close(silent=false){if(this.opened&&!silent)window.rocUISound?.('ui-close');this.dismissSearch();this.drag=null;this.box.hidden=true;}
   toggle(){this.opened?this.close():this.open();}
   recenter(refresh=true){const p=this.position();if(p){this.center=[p.x,p.y];this.scale=.12;}if(refresh)this.changed();}
   fit(){
@@ -160,9 +160,9 @@ class GPS {
     if(!this.canFastTravel())return false;
     const accepted=this.onFastTravel([...this.target],this.name);
     if(!accepted){this.status.textContent="Fast travel unavailable here. Choose a developed street and try again.";return false;}
-    this.clear();this.close();return true;
+    this.clear(true);this.close(true);return true;
   }
-  clear(){if(this.pin&&this.opened)window.rocUISound?.('ui-close');++this.request;this.pin=null;this.target=null;this.route=null;this.hud.hidden=true;this.status.textContent='Waypoint cleared. Click to place another.';this.draw();}
+  clear(silent=false){if(this.pin&&this.opened&&!silent)window.rocUISound?.('ui-close');++this.request;this.pin=null;this.target=null;this.route=null;this.hud.hidden=true;this.status.textContent='Waypoint cleared. Click to place another.';this.draw();}
   drawRoute(ctx,project){
     if(!this.route?.points.length)return;
     const points=this.route.points.slice(this.progress||0);

@@ -144,7 +144,7 @@ export class Siren {
   constructor() { this.on = false; this.t = 0; }
   update(dt, rel) { // rel {x, y} from the listener (x right, y ahead), or null when no unit is running its siren
     const a = audio(); if (!a || a.state !== 'running') return;
-    if (!rel) { if (this.on) { this.g.gain.setTargetAtTime(0, a.currentTime, .3); this.on = false; } return; }
+    if (!rel) { if (this.on) { this.g.gain.setTargetAtTime(0, a.currentTime, .12); this.on = false;const o=this.o,g=this.g,pan=this.pan;setTimeout(()=>{if(!this.on&&this.o===o){try{o.stop();}catch{}o.disconnect();g.disconnect();pan.disconnect();this.o=null;}},650); } return; }
     if (!this.o) {
       this.o = a.createOscillator(); this.o.type = 'sawtooth'; const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400;
       this.g = a.createGain(); this.g.gain.value = 0; this.pan = a.createStereoPanner(); this.o.connect(lp).connect(this.g).connect(this.pan).connect(master); this.o.start();
