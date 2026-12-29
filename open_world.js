@@ -17,6 +17,7 @@ import {createPolice} from '/police_world.js';
 import {Junctions3D} from '/junctions3d.js';
 import {makeSave, greeting, respawnSite, wakeLines} from '/world_sim.js';
 import {shopState, buy, shopAt, hoursLabel, Pickups} from '/shops.js';
+import {createStory} from '/story3d.js';
 import {offers as jobOffers, Delivery, clock as jobClock} from '/jobs.js';
 
 const $ = id => document.getElementById(id);
@@ -257,7 +258,7 @@ export function createOpenWorld(api) {
   const ringoMesh = ringoModel(); root.add(ringoMesh);
   const ringo = new Companion(store, {x: DATA.companion.start[0], y: DATA.companion.start[1]});
   const missions = new Missions(DATA, store);
-  let ringoPlaced = false;
+  let ringoPlaced = false,storyPadHeld=false;
 
   // --- the car
   const car = Object.assign(createVehicle('hatch', S.car.x, S.car.y, 0), {placed: false, lights: false, signal: 0, signalAt: 0});
@@ -536,7 +537,7 @@ export function createOpenWorld(api) {
 
   // Keyboard (capture phase, so menus get first refusal on number keys and E).
   addEventListener('keydown', e => {
-    if (e.target?.tagName === 'INPUT' || e.target?.tagName === 'TEXTAREA' || gps?.opened || !me.ready || api.busy?.()) return;
+    if (storyLayer?.phoneOpen || e.target?.tagName === 'INPUT' || e.target?.tagName === 'TEXTAREA' || gps?.opened || !me.ready || api.busy?.() || api.playing?.()===false) return;
     const k = e.key.toLowerCase();
     if (shopOpen) {
       const i = Number(k) - 1;
@@ -569,6 +570,7 @@ export function createOpenWorld(api) {
     if (boarding) return true; // complete the single active transition
     if (driving) { startExit(); return true; }
     if (entering) { entering = null; ow.autoMove=null; return true; }
+    if(storyLayer?.interact())return true;
     if (!me.swimming && !me.action && car.placed && Math.hypot(me.x - car.x, me.y - car.y) < Math.max(3.6,carDims.len/2+1.2)) { startApproach(); return true; }
     // Borrow a traffic car (GTA-style, but polite): the driver hops out and walks off grumbling.
     const tc = traffic.cars.filter(c => Math.hypot(me.x - c.x, me.y - c.y) < 3.6).sort((a, b) => Math.hypot(me.x - a.x, me.y - a.y) - Math.hypot(me.x - b.x, me.y - b.y))[0];
@@ -819,6 +821,42 @@ export function createOpenWorld(api) {
       if (site && api.respawnAt) { api.respawnAt(site, wakeLines(site, type, fee), () => { ringo.x = me.x - 1; ringo.y = me.y - 1; ringoPlaced = false; }); return true; }
       if (type !== 'surrendered') api.respawn?.(); return false;
     }});
+  // Story loans reuse the same player vehicle holder/entry animation. Find a
+  // real free street footprint before changing the current vehicle.
+  function assignStoryVehicle(kind){
+    if(driving||boarding||entering||me.swimming||!CLASSES[kind])return false;
+    const dims=bodyDims(kind,0);let best=null;
+    for(const e of graph.edges)for(let i=1;i<e.pts.length;i++){
+      const [x,y]=e.pts[i-1],[u,v]=e.pts[i],len=Math.hypot(u-x,v-y);
+      if(len<dims.len+8||e.half<3.2)continue;
+      const dx=(u-x)/len,dy=(v-y)/len,offset=e.oneway?0:Math.min(LANE,e.half*.48);
+      for(const f of [.28,.5,.72]){
+        const a=x+dx*len*f+dy*offset,b=y+dy*len*f-dx*offset,d=Math.hypot(a-me.x,b-me.y);
+        if(d<5||d>65||!loaded(a,b))continue;
+        const heading=Math.atan2(dy,dx),score=d+Math.abs(len*f-len/2)*.15;
+        if(best&&score>=best.score)continue;
+        const origin={x:a,y:b,z:vehicleGroundAt(a,b)};
+        if(footprint(a,b,heading,dims,.20).some(([px,py])=>carSolid(px,py,origin)))continue;
+        best={x:a,y:b,z:origin.z,heading,score};
+      }
+    }
+    if(!best)return false;
+    stopCar();pendingCar=null;carColor=kind==='pickup'?0x79c7d0:kind==='van'?0xf3f0e9:kind==='plow'?0xd9641a:0x5e6872;
+    setCarBody(kind,carColor,0);Object.assign(car,createVehicle(kind,best.x,best.y,best.heading),{z:best.z,placed:true,engine:false,lights:false,signal:0});carMesh.visible=true;wreckSaid=false;return true;
+  }
+  const storyLayer=createStory({root,store,gps,say,toast,keys,loaded,groundAt:walkGroundAt,makeActor:pedModel,assignVehicle:assignStoryVehicle,vehicleLocation:()=>car.placed?{x:car.x,y:car.y}:null,storyWeather:api.storyWeather,faceWork:t=>{if(Math.hypot(me.x-t.x,me.y-t.y)>.1)me.heading=Math.atan2(t.y-me.y,t.x-me.x);me.speed=0;me.vx=me.vy=0;},
+    resolveWalk:(x,y)=>{
+      if(!loaded(x,y))return null;
+      const a=nav.nearestWalkable(x,y,5);
+      if(a&&api.sidewalkAt?.(a.x,a.y)!=='vehicle')return a;
+      for(let r=.5;r<5;r+=.5)for(let j=0;j<16;j++){
+        const xx=x+Math.cos(j*Math.PI/8)*r,yy=y+Math.sin(j*Math.PI/8)*r;
+        if(nav.walkable(xx,yy)&&api.sidewalkAt?.(xx,yy)!=='vehicle')return{x:xx,y:yy};
+      }return null;
+    },
+    player:()=>({ready:me.ready,x:driving?car.x:me.x,y:driving?car.y:me.y,driving,kind:car.kind,z:driving?car.z:me.z,speed:driving?car.speed:me.speed,health:car.health,busy:!!(boarding||entering||me.action||me.swimming)}),
+    canOpen:()=>!gps?.opened&&!api.busy?.()&&!shopOpen&&!boarding&&!entering&&!wheelOpen&&menu.hidden&&!storyLayer?.working,
+    isPlaying:()=>api.playing?.()!==false});
   const junctions3d = new Junctions3D(root, {groundAt:walkGroundAt, low: LOW});
   { const award = missions.award.bind(missions); missions.award = (id, text) => { const ok = award(id, text); if (ok) { police.addCash(50); toast('+$50'); } return ok; }; }
   // Who is in front of the player within reach (pedestrians and officers), nearest first.
@@ -861,9 +899,9 @@ export function createOpenWorld(api) {
   const rawPad = () => { const g = navigator.getGamepads?.() || []; for (const p of g) if (p?.connected) return p; return null; };
 
   const ow = {
-    get driving() { return driving; }, get carAction(){return boarding?.pose||null;}, get equipProgress(){return equipMotion>0?1-equipMotion/.52:null;}, cancelInteraction, get seat() { const e = carBody?.userData.eye; return e && [e[0], e[1] - .3, e[2]]; }, get aiming() { return !driving && !boarding && arsenal.current !== 'unarmed'; }, get timeScale() { return wheelOpen && slowmo ? .25 : 1; },
+    get driving() { return driving; }, get carAction(){return boarding?.pose||storyLayer.workPose()||null;}, get equipProgress(){return equipMotion>0?1-equipMotion/.52:null;}, cancelInteraction, get seat() { const e = carBody?.userData.eye; return e && [e[0], e[1] - .3, e[2]]; }, get aiming() { return !driving && !boarding && arsenal.current !== 'unarmed'; }, get timeScale() { return wheelOpen && slowmo ? .25 : 1; },
     weaponPose, pistol, get pistolStance() { return pistol.stance; },
-    ringo, missions, car, traffic, arsenal, nav, targets, command, enterCar, exitCar, interact, fire, items, openWheel, closeWheel, police, junctions3d, graph: () => graph, punch, inReach, strike,
+    ringo, missions, story:storyLayer, car, traffic, arsenal, nav, targets, command, enterCar, exitCar, interact, fire, items, openWheel, closeWheel, police, junctions3d, graph: () => graph, punch, inReach, strike,
     hurt: (amount, why) => police.hurt(amount, why),
     save: clock => makeSave({me:boarding?{...me,...boarding.safe}:me, car: {...car, color: carColor}, driving, clock, health: police.health}),
     // Restore a save (play3d calls this once the world around the saved spot has loaded).
@@ -873,7 +911,8 @@ export function createOpenWorld(api) {
     }, drawMap: (g, toScreen, scale) => {
       g.font = 'bold 10px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
       for (const sh of SHOPS) { const [x, y] = toScreen([sh.x, sh.y]); g.fillStyle = sh.lit ? '#f2c46d' : '#8a8f94'; g.beginPath(); g.arc(x, y, 5, 0, Math.PI * 2); g.fill(); g.fillStyle = '#16232b'; g.fillText('$', x, y + .5); }
-      police.drawMap(g, toScreen, scale);
+      police.drawMap(g,toScreen,scale);storyLayer.drawMap(g,toScreen);
+      if(storyLayer.enabled&&storyLayer.story.stage?.type==='drive'&&!driving&&car.placed){const [x,y]=toScreen([car.x,car.y]);g.fillStyle='#78d1e4';g.fillRect(x-4,y-4,8,8);}
     },
     shops: SHOPS, pickups, openShop, closeShop, buyItem, get shopOpen() { return shopOpen; },
     jobs: {get board() { return board; }, get active() { return job; }, get stats() { return jobStats; }, take: takeJob, depot: COURIER},
@@ -881,6 +920,7 @@ export function createOpenWorld(api) {
     // Called before the walking update; returns true when this layer moved the player (driving).
     preUpdate(dt) {
       if (!me.ready) return false;
+      if(storyLayer.working&&storyLayer.advanceWork(dt))return true;
       if (api.reviewFlying?.()) { if(boarding||entering)cancelInteraction(); if ((roadsT -= dt) <= 0) { roadsT=2; refreshRoads(); } return false; }
       if ((roadsT -= dt) <= 0) { roadsT = driving && Math.abs(car.speed)>20 ? .35 : 2; refreshRoads(); if (!car.placed && !boarding) placeCar(); }
       if(!boarding&&!entering&&pendingCar&&loaded(pendingCar.x,pendingCar.y)){
@@ -917,6 +957,7 @@ export function createOpenWorld(api) {
         return advanceBoarding(dt);
       }
       const gp = rawPad();
+      const storyPad=storyLayer.enabled&&!!gp?.buttons[3]?.pressed;if(storyPad&&!storyPadHeld&&!api.review)interact();storyPadHeld=storyPad;
       // LB: hold for the weapon wheel, tap for the map (the map keeps its button).
       const lb = gp?.buttons[4]?.pressed;
       if (lb && !lbDown) lbDown = performance.now();
@@ -1021,7 +1062,8 @@ export function createOpenWorld(api) {
       distractT += dt;
       pigeons.forEach((p, i) => { const a = i * 2.1, r = distracted ? .8 + distractT * 6 : .8, up = distracted ? Math.min(12, distractT * 5) : 0;
         p.visible = !distracted || distractT < 4; p.position.copy(V3(S.distract.x + Math.cos(a) * r, S.distract.y + Math.sin(a) * r, walkGroundAt(S.distract.x, S.distract.y) + .12 + up)); });
-      const obj = missions.objective(); beam.visible = !!obj;
+      storyLayer.tick(dt);
+      const obj = storyLayer.enabled?null:missions.objective(); beam.visible = !!obj;
       if (obj) beam.position.copy(V3(obj.marker.x, obj.marker.y, walkGroundAt(obj.marker.x, obj.marker.y) + 20));
       // Plate Runner (on foot or by car)
       const P = driving ? car : me, plate = missions.tickPlate(dt, P);
@@ -1094,11 +1136,12 @@ export function createOpenWorld(api) {
       // Minimal status: only what matters right now (objective, prompts, plate heat, ammo, Ringo when busy).
       const nearCar = !driving && car.placed && Math.hypot(me.x - car.x, me.y - car.y) < 3.2;
       const bits = [];
+      const campaignHud=storyLayer.hud();if(campaignHud)bits.push(campaignHud);
       if (obj) bits.push(`<b>${esc(obj.id === 'plate' ? DATA.missions.plate.title : DATA.missions.whitehot.title)}</b> · ${esc(obj.text)}`);
       if (ringo.mode !== 'follow' || ringo.task?.failed) bits.push(`Ringo: ${esc(ringo.status)}`);
       if (driving) bits.push(`${(Math.abs(car.speed) * 2.237).toFixed(0)} mph · <kbd>E</kbd> exit`);
       else if (nearCar) bits.push('<kbd>E</kbd> drive');
-      else if (wh === 'available' && Math.hypot(me.x - S.stand.x, me.y - S.stand.y) < 6) bits.push('<kbd>E</kbd> talk to the white-hot stand');
+      else if (!storyLayer.enabled && wh === 'available' && Math.hypot(me.x - S.stand.x, me.y - S.stand.y) < 6) bits.push('<kbd>E</kbd> talk to the white-hot stand');
       else if (!shopOpen) { const sh = shopAt(SHOPS, me.x, me.y, 3.5); if (sh) bits.push(`<kbd>E</kbd> ${esc(sh.label)}${sh.lit ? '' : ' (closed)'}`); }
       if (job) bits.push(`<b>Delivery</b> · ${esc(job.offer.to.address)} · ${jobClock(job.remaining)}${job.remaining < 0 ? ' late' : ''} · $${job.value}`);
       if (w.mag) bits.push(`${esc(w.label)} ${arsenal.reloading ? 'reloading…' : arsenal.ammo[w.id] + '/' + w.mag}`);

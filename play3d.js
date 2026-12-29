@@ -2609,7 +2609,7 @@ function loop(now) {
   }
   if (me.ready && loadWait) { loadWait = 0; document.getElementById('loadReport')?.remove(); }
   input?.poll(navigator.getGamepads?.(),'walk');
-  const paused=gps.tick(input,now,dt)||!!SHELL?.paused;if(paused)keys.clear();
+  const paused=!!OW?.story?.phoneOpen||gps.tick(input,now,dt)||!!SHELL?.paused;if(paused)keys.clear();
   rooms.street(now,me,chunks,me.ready && !paused && !TRAVEL && !OW?.driving && me.grounded);
   SHELL?.tick(dt); if (!paused) { WEATHER?.tick(dt); LIFE?.tick(dt); }
   if (!paused && CLOCK) { CLOCK.tick(dt); if (CLOCK.running && (skyT -= dt) <= 0) { skyT = 2; WEATHER?.setSky(skyAt(CLOCK.hour)); } }
@@ -2737,7 +2737,7 @@ async function start() {
   try {
     const data = gameplayData;
     if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, me, cam, keys, input, colliderHit, walkGroundAt, vehicleGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
-      stream: () => stream, sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, busy: () => inspector.open, anim: () => heroAnim, respawn, respawnAt, knock: (fx, fy, s) => knockDown(me, fx, fy, s),
+      stream: () => stream, sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, busy: () => inspector.open||!!SHELL?.paused, playing:()=>!!SHELL?.playing&&!SHELL?.paused, storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock: (fx, fy, s) => knockDown(me, fx, fy, s),
       world: () => ({hour: CLOCK?.hour ?? 19, rain: WEATHER?.kind === 'rain', night: NIGHT.value, density: density(CLOCK?.hour ?? 19)})});
   } catch (e) { console.warn('Open-world layer unavailable', e); }
   try {
@@ -2752,10 +2752,10 @@ async function start() {
     LIFE = new Life({scene, groundAt, player: () => me, low: LOW, anchor: {x: spawnPoint[0], y: spawnPoint[1]}, commotion: []});
   } catch (e) { console.warn('Weather/life unavailable', e); }
   RADIO = new Radio();
-  SHELL = createShell({ready: () => me.ready, respawn, onStart: () => { if (SHELL?.settings.radio && OW?.driving) RADIO.toggle(true); },
-    onTitle: () => { if (me.ready) writeSave(); },
+  SHELL = createShell({ready: () => me.ready, respawn, onStart: mode => { OW?.story?.enable(mode==='story'); if (SHELL?.settings.radio && OW?.driving) RADIO.toggle(true); },
+    onTitle: () => { if (me.ready) writeSave(); OW?.story?.enable(false); },
     onPause: p => { keys.clear(); if (p && RADIO.on) RADIO.ctx?.suspend?.(); else if (RADIO.on) RADIO.ctx?.resume?.(); },
-    canPause: () => !gps.opened,
+    canPause: () => !gps.opened&&!OW?.story?.phoneOpen,
     progress: () => Math.min(1, [...chunks.values()].filter(c => c.group).length / 3), loadNote: () => `Streaming downtown… ${[...chunks.values()].filter(c => c.group).length} blocks ready`,
     where: () => ({street: nearestRoad(), area: (regionMap ? regionMap.describe(me.x, me.y) + ' · ' : '') + (CLOCK?.label || '')}),
     apply: applySettings});
