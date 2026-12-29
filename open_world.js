@@ -384,10 +384,10 @@ export function createOpenWorld(api) {
     if (!pose || !w.length || driving || boarding || me.swimming || (!api.firstPerson?.() && sights < .01 && hero.rig.skinned)) return;
     const lift = Math.sin((pose.reload ?? 0)*Math.PI), hip = 1-sights;
     m.group.visible = pose.inHand;
-    m.group.position.set(.14*hip, -m.sight-.115*hip-.24*(1-pose.draw)+.055*lift, -.39+.04*pose.kick-.08*hip);
+    m.group.position.set(.14*hip+.075*lift, -m.sight-.115*hip-.24*(1-pose.draw)+.025*lift, -.39+.04*pose.kick-.08*hip-.31*lift);
     m.group.position.applyQuaternion(camera.quaternion).add(camera.position);
     m.group.quaternion.copy(camera.quaternion);
-    m.group.rotateY(.14*hip+.35*lift); m.group.rotateX(.105*pose.kick-.22*lift); m.group.rotateZ(-.65*lift);
+    m.group.rotateY(.14*hip+.35*lift); m.group.rotateX(.105*pose.kick-.08*lift); m.group.rotateZ(-.65*lift);
     m.mag.visible = true;
     m.mag.position.set(0,-.24*Math.sin(Math.PI*Math.min(1,(pose.reload||0)/.72)),0);
     m.slide.position.z = pose.slide*.024;
