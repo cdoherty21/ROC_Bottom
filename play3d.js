@@ -1338,9 +1338,9 @@ function buildChunk(id, features, d, streets) {
   }
   add(curbs.geometry(),CURB,false,true);
   // Street furniture placed from evidence (world_furniture.py: Mapillary detections, then OSM points).
-  // Where Mapillary saw the street lights, they replace the regular curb pattern in this chunk.
+  // Observed municipal, OSM, and Mapillary lights replace estimated curb patterns where mapped.
   const furniture = mergedPoints(d.data?.furniture || [],[x0,y0,x1,y1]);
-  const seenLamps = furniture.filter(f => f.k === 'lamp' && f.src === 'mapillary');
+  const seenLamps = furniture.filter(f => f.k === 'lamp' && ['mapillary','osm','dataroc'].includes(f.src));
   if (seenLamps.length) { lamps.length = 0; for (const f of seenLamps) lamps.push([f.x, f.y]); }
   // Orientation: the nearest mapped carriageway within 25 m. Rochester street kit props (props3d isKit) face
   // traffic with their +Z (Blender -Y); benches, bins and racks turn to face the walk, as in tools/roc_street.
