@@ -1,4 +1,5 @@
 import {roadJunctions} from '/curb_layout.mjs';
+import {initialFuel} from '/vehicle_fuel.mjs';
 // Street-level detail for the browser build, aimed at the owner's reference pictures (dusk brick streets,
 // glowing lamps, wet reflective asphalt, colourful storefronts with fire escapes and signs):
 //  - lamp glow: lit lanterns, soft halos, warm light pools on the pavement and long reflection streaks on wet roads;
@@ -401,7 +402,7 @@ export function parkedCars(roads, [x0, y0, x1, y1], groundAt, seed = 1, clear = 
           const off = side * (half - bodyDims(kind, variant).width / 2 - .08), x = ax + dx * s - dy * off, y = ay + dy * s + dx * off; // tyres just off the kerb
           if (x < x0 || x >= x1 || y < y0 || y >= y1 || clear.some(([cx, cy, cr]) => Math.hypot(x - cx, y - cy) < cr) || junctions.some(([jx, jy]) => Math.hypot(x - jx, y - jy) < 13)) continue;
           const heading = Math.atan2(dy, dx) + (side > 0 && !oneway ? Math.PI : 0) + (r() - .5) * .04;
-          items.push({x, y, heading, kind, color, variant});
+          items.push({x,y,heading,kind,color,variant,fuelLitres:initialFuel(kind,'park:'+seed+':'+f.id+':'+side+':'+Math.round(along*10))});
         }
       }
     }
@@ -422,5 +423,5 @@ export function parkedCars(roads, [x0, y0, x1, y1], groundAt, seed = 1, clear = 
     sets.push({list, near: build(false), far: build(true), state: ''});
   }
   group.userData.sets = sets; if (items.length) PARKED.add(group); sortParked(group, null);
-  return {group, colliders: items.map(({x, y, heading, kind, variant}) => { const d = bodyDims(kind, variant); return {x, y, heading, len: d.len, width: d.width}; })};
+  return {group, colliders: items.map(({x,y,heading,kind,variant,fuelLitres})=>{const d=bodyDims(kind,variant);return {x,y,heading,kind,variant,fuelLitres,len:d.len,width:d.width};})};
 }

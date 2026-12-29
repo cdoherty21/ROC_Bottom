@@ -140,15 +140,15 @@ export function createShell(api) {
       ])
     ].join('')+'</div>';
   }
-  const CONTROLS = [['W A S D', 'Jog / drive'], ['Shift', 'Sprint'], ['Alt (hold)', 'Walk'], ['Ctrl', 'Crouch (sneak) on / off'], ['Space', 'Jump · vault · climb · handbrake'], ['Mouse', 'Look (click to capture)'], ['Right mouse', 'Aim (over the shoulder)'], ['V', 'Camera: close / standard / far / first person'], ['E', 'Talk, use, enter / exit car'], ['H (driving)', 'Horn'], ['L (driving)', 'Headlights'], ['[ ] (driving)', 'Turn signals'], ['C (driving)', 'Cinematic camera'],
+  const CONTROLS = [['W A S D', 'Jog / drive'], ['Shift', 'Sprint'], ['Alt (hold)', 'Walk'], ['Ctrl', 'Crouch (sneak) on / off'], ['Space', 'Jump · vault · climb · handbrake'], ['Mouse', 'Look (click to capture)'], ['Right mouse', 'Aim (over the shoulder)'], ['V', 'Camera: close / standard / far / first person'], ['E', 'Talk, use, enter / exit car'], ['H (driving)', 'Horn'], ['L (driving)', 'Headlights'], ['[ ] (driving)', 'Turn signals'], ['C (driving)', 'Cinematic camera'], ['G (stopped)', 'Free virtual refill near a mapped fuel station'],
     ['C', 'Ringo commands'], ['Tab (tap / hold)', 'Equipment wheel · mouse or 1–8 selects slot; ← → cycles items; Enter/click equips, Esc cancels. Hold Tab and release to equip.'], ['Click / RT', 'Fire · punch when unarmed'], ['X (hold, still)', 'Hands up: surrender to nearby police'], ['Q', 'Reload'], ['N', 'Radio on / off'], [', .', 'Radio station'],
     ['M', 'Map · click a street for a purple route'], ['F', 'Find an address'], ['K', 'ROC Phone · Story missions, journal and earnings'], ['R', 'Respawn at Liberty Pole'], ['Esc / P', 'Pause']];
   const controlGroup = (glyph,title,items) => `<section class="roc-ui-group"><div class="roc-ui-group-head">${icon(glyph)}<div><h3>${title}</h3></div></div><dl class="roc-control-list">${items.map(([k,v])=>`<div><dt><kbd>${esc(k)}</kbd></dt><dd>${esc(v)}</dd></div>`).join('')}</dl></section>`;
   const controlsHtml = () => '<div class="roc-settings-grid roc-controls-grid">'+[
     controlGroup('walk','Movement & camera',CONTROLS.slice(0,9)),
-    controlGroup('vehicle','Driving',CONTROLS.slice(9,13)),
-    controlGroup('interact','Character & action',CONTROLS.slice(13,18)),
-    controlGroup('map','World & navigation',CONTROLS.slice(18)),
+    controlGroup('vehicle','Driving',CONTROLS.slice(9,14)),
+    controlGroup('interact','Character & action',CONTROLS.slice(14,19)),
+    controlGroup('map','World & navigation',CONTROLS.slice(19)),
     group('controller','Gamepad · Classic','',[`<p class="roc-credit-copy">Left stick move / steer · ✕ sprint · □ jump · L3 crouch · ○ reload · L2 aim · R2 action · △ enter car. Driving: R2/L2 throttle/brake, R1 handbrake, L3 horn, ○ cinematic. LB hold wheel / tap map · right stick selects slot, D-pad ←/→ cycles; release LB or ✕ equips, ○ cancels.</p>`])
   ].join('')+'</div>';
   const creditsHtml = () => `<div class="roc-credits-brand"><span class="roc-ui-kicker">AN ORIGINAL ROCHESTER GAME</span><strong>ROC BOTTOM</strong><em>It's all downhill from here.</em><p>Set in Rochester, New York. All campaign characters, businesses and events are fictional; no allegations about real people or businesses. Story Mode follows the owner’s Story Bible. Available previews test staging mechanics while the actual scenes and interiors are built. Buildings and streets are geographic reconstructions, not surveys.</p></div><div class="roc-settings-grid">${[

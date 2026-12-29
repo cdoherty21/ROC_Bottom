@@ -6,7 +6,7 @@ function fn(name,next) {
   const begin=source.indexOf('  function '+name+'('),end=source.indexOf('  function '+next+'(',begin);
   assert(begin>=0&&end>begin); return source.slice(begin,end);
 }
-const borrowed={id:'17',x:2010,y:3050,z:4,heading:1,kind:'sedan',color:0};
+const borrowed={id:'17',x:2010,y:3050,z:4,heading:1,kind:'sedan',color:0,fuelLitres:17.25};
 const car={placed:false,x:5,y:5,z:90,health:100};
 const carMesh={visible:false,userData:{name:'Sedan'}};
 const me={x:borrowed.x,y:borrowed.y,z:4};
@@ -14,7 +14,7 @@ const hero={root:{visible:true}},traffic={cars:[borrowed]};
 const storyLayer={interact:()=>false};
 const ctx=vm.createContext({storyLayer,car,carMesh,me,hero,traffic,driving:false,entering:null,boarding:null,pendingCar:{x:5,y:5},carColor:0,carColors:[0x112233],wreckSaid:false,
   setCarBody:()=>{},carBody:{userData:{setDoor:()=>{}}},carDims:{len:4.6,width:1.8},ow:{},equipMotion:0,hornHeld:false,TRAFFIC_MIX:['sedan'],idNum:Number,fleetVariant:()=>0,say:()=>{},vehicleGroundAt:(_x,_y,z)=>z-.6,
-  playerDrive:{reset:()=>{},initialized:false},speedHud:{update:()=>{}},chasePitch:.3455,ignition:0,carAudio:{crank:()=>{},horn:()=>{},stop:()=>{}},ringo:{x:0,y:0},toast:()=>{},cam:{},
+  normalizedFuel:(_kind,v)=>v,initializeFuel:()=>{},playerDrive:{reset:()=>{},initialized:false},speedHud:{update:()=>{}},chasePitch:.3455,ignition:0,carAudio:{crank:()=>{},horn:()=>{},stop:()=>{}},ringo:{x:0,y:0},toast:()=>{},cam:{},
   nav:{nearestWalkable:(x,y)=>({x,y})},walkGroundAt:()=>4,keys:new Set(),rideZ:()=>4,loaded:()=>true,colliderHit:()=>false,Water:{waterAt:()=>null},vehiclePoint:(car,s,f)=>({x:car.x-Math.sin(car.heading)*s+Math.cos(car.heading)*f,y:car.y+Math.cos(car.heading)*s+Math.sin(car.heading)*f}),});
 vm.runInContext(fn('interact','command')+fn('enterCar','stopCar')+fn('stopCar','fire'),ctx);
 // A marked campaign interaction must get first refusal before borrowing a
@@ -29,6 +29,7 @@ assert.equal(traffic.cars.length,0,'borrowed traffic mesh is removed');
 assert.equal(ctx.driving,false,'a borrowed car first walks to the door');assert.ok(ctx.entering);assert.equal(hero.root.visible,true);
 assert.equal(carMesh.visible,true,'replacement holder is visible before the home car has spawned');
 assert.ok(Math.abs(car.z-borrowed.z)<1e-6,'borrowed vehicle preserves the new road grade, not old vehicle elevation');
+assert.equal(car.fuelLitres,17.25,'adopted car keeps its existing tank');
 assert.equal(ctx.pendingCar,null,'a remote pending restore must not overwrite the new vehicle');
 (async()=>{
   Object.assign(ctx,await import('../action_core.mjs'));
