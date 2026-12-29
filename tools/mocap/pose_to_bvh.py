@@ -37,7 +37,8 @@ for side, sign in (("Left", 1), ("Right", -1)):
 OFFSETS = {name: np.array(offset, float) for name, _, offset in BONES}
 PARENTS = {name: parent for name, parent, _ in BONES}
 CHILDREN = {name: [n for n, p, _ in BONES if p == name] for name in PARENTS}
-REQUIRED = (0, 7, 8, 11, 12, 13, 14, 15, 16, 19, 20, 23, 24, 25, 26, 27, 28, 31, 32)
+REQUIRED = (11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28)
+OPTIONAL = (7, 8, 19, 20, 31, 32)
 
 def unit(v):
     length = np.linalg.norm(v)
@@ -90,8 +91,29 @@ def repair_landmarks(points, confidence, threshold=.5, max_gap=5):
                 weight = (k-a)/(b-a)
                 points[k, joint] = (1-weight)*points[a, joint] + weight*points[b, joint]
                 diagnostics["interpolated_landmarks"] += 1
-    # Non-required points aren't used in the solve; avoid propagating NaN in filters.
-    points[:, [i for i in range(33) if i not in REQUIRED]] = 0
+    # Optional endpoints can be hidden by an avatar's body, hair or clothing.
+    optional_fallbacks = 0
+    for k,p in enumerate(points):
+        if bad[k,7] or bad[k,8]:
+            mid=(p[11]+p[12])/2
+            up=unit(mid-(p[23]+p[24])/2)
+            sideways=unit(p[11]-p[12])
+            p[7]=mid+.16*up+.065*sideways
+            p[8]=mid+.16*up-.065*sideways
+            optional_fallbacks+=2
+        for finger, wrist, elbow in ((19,15,13),(20,16,14)):
+            if bad[k,finger]:
+                p[finger]=p[wrist]+.08*unit(p[wrist]-p[elbow])
+                optional_fallbacks+=1
+        for toe,ankle in ((31,27),(32,28)):
+            if bad[k,toe]:
+                side=unit(p[23]-p[24])
+                up=unit((p[11]+p[12]-p[23]-p[24])/2)
+                forward=unit(np.cross(side,up))
+                p[toe]=p[ankle]+.13*forward-.045*up
+                optional_fallbacks+=1
+    diagnostics["optional_endpoint_fallbacks"]=optional_fallbacks
+    points[:, [i for i in range(33) if i not in REQUIRED+OPTIONAL]] = 0
     return points, diagnostics
 
 
@@ -137,7 +159,7 @@ def solve_frame(p):
     return local, positions
 
 
-def solve(points, confidence, fps, threshold=.5, max_gap=5, smooth=.07):
+def solve(points, confidence, fps, threshold=.5, max_gap=5, smooth=.07, foot_lock=False):
     if not math.isfinite(fps) or fps <= 0 or smooth < 0:
         raise ValueError("invalid FPS or smoothing")
     points, diag = repair_landmarks(points, confidence, threshold, max_gap)
@@ -161,6 +183,24 @@ def solve(points, confidence, fps, threshold=.5, max_gap=5, smooth=.07):
     support = np.r_[stance[0].any(), stance.any(axis=1)]
     vertical = np.where(support,np.clip(-low-baseline,-.12,.12),0.0)
     root[:,1] = baseline + gaussian_filter1d(vertical,sigma=max(1,smooth*fps),mode="nearest")
+    # Opt-in bounded local contact stabilization, not measured camera/world translation.
+    if foot_lock:
+        contacts=np.vstack([stance[:1],stance])
+        anchor=[None,None]
+        for i in range(len(points)):
+            corrections=[]
+            for j in range(2):
+                if not contacts[i,j]:
+                    anchor[j]=None
+                else:
+                    if anchor[j] is None:
+                        anchor[j]=toes[i,j,[0,2]].copy()
+                    corrections.append(anchor[j]-toes[i,j,[0,2]])
+            if corrections:
+                adjustment=np.mean(corrections,axis=0)
+                length=np.linalg.norm(adjustment)
+                root[i,[0,2]]=adjustment*min(1,.08/max(length,1e-9))
+        root[:,[0,2]]=gaussian_filter1d(root[:,[0,2]],sigma=max(1,smooth*fps),axis=0,mode="nearest")
     before = np.linalg.norm(np.diff(toes,axis=0),axis=2)*fps
     grounded = toes + root[:,None,:]
     after = np.linalg.norm(np.diff(grounded,axis=0),axis=2)*fps
@@ -168,10 +208,16 @@ def solve(points, confidence, fps, threshold=.5, max_gap=5, smooth=.07):
                  "estimated_floor_vertical_correction_max_m":float(np.max(np.abs(root[:,1]-baseline))),
                  "candidate_foot_speed_before_m_s":float(before[stance].mean()) if stance.any() else None,
                  "candidate_foot_speed_after_m_s":float(after[stance].mean()) if stance.any() else None,
-                 "root_horizontal_motion":"none; hip-relative monocular input",
+                 "root_horizontal_motion":"bounded contact-derived stabilization (max 0.08m); not global travel" if foot_lock else "none; hip-relative monocular input",
+                 "horizontal_correction_max_m":float(np.max(np.linalg.norm(root[:,[0,2]],axis=1))),
+                 "candidate_floor_residual_mean_m":float(np.abs(grounded[1:,:,1][stance]).mean()) if stance.any() else None,
+                 "candidate_horizontal_speed_before_m_s":float((np.linalg.norm(np.diff(toes[:,:,[0,2]],axis=0),axis=2)*fps)[stance].mean()) if stance.any() else None,
+                 "candidate_horizontal_speed_after_m_s":float((np.linalg.norm(np.diff(grounded[:,:,[0,2]],axis=0),axis=2)*fps)[stance].mean()) if stance.any() else None,
                  "warnings":["No reliable global translation or camera calibration; in-place output.",
-                             "Conservative vertical floor correction only; foot sliding, jumps and occlusions need visual review.",
+                             "Conservative contact-based stabilization; foot sliding, jumps and occlusions need visual review." if foot_lock else "Conservative vertical floor correction only; foot sliding, jumps and occlusions need visual review.",
                              "Bone axial twist, fingers and facial motion are not recovered."]})
+    if diag["optional_endpoint_fallbacks"]:
+        diag["warnings"].append("Some head, hand or toe orientations were estimated from proximal joints because endpoints were not visible.")
     return root, rotations, diag
 
 
@@ -274,6 +320,7 @@ def main():
     ap.add_argument("--delegate",choices=("cpu","gpu"),default="cpu",help="GPU requires a compatible Ubuntu MediaPipe runtime; CPU works on Windows")
     ap.add_argument("--confidence",type=float,default=.5)
     ap.add_argument("--max-gap",type=int,default=5)
+    ap.add_argument("--foot-lock",action="store_true",help="opt-in bounded local contact stabilization (not global root motion)")
     ap.add_argument("--smooth",type=float,default=.07,help="Gaussian smoothing sigma in seconds; 0 disables")
     args=ap.parse_args()
     if not args.input.is_dir() or not 0<=args.confidence<=1 or args.max_gap<0 or args.smooth<0:
@@ -295,7 +342,7 @@ def main():
                 "axes":"Y up, +Z forward; +X anatomical left","delegate":args.delegate}
         try:
             p,c,fps=infer(clip,args.model,args.delegate)
-            root,rot,diag=solve(p,c,fps,args.confidence,args.max_gap,args.smooth)
+            root,rot,diag=solve(p,c,fps,args.confidence,args.max_gap,args.smooth,args.foot_lock)
             tmp=target.with_suffix(".bvh.tmp")
             tmp.write_text(bvh_text(root,rot,fps),encoding="utf-8")
             tmp.replace(target)

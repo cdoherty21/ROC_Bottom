@@ -50,6 +50,20 @@ class PoseTests(unittest.TestCase):
         p[8:,13,2]=-.15; p[8:,15,2]=-.3; p[8:,19,2]=-.36
         _,r,_=solve(p,c,30)
         self.assertGreater((r[-1]["LeftArm"]*r[0]["LeftArm"].inv()).magnitude(),.2)
+    def test_optional_missing(self):
+        p,c=fixture()
+        c[:,[0,7,8,19,20,31,32]]=0
+        p[:,[7,8,19,20,31,32]]=np.nan
+        _,rot,d=solve(p,c,30)
+        self.assertEqual(d["optional_endpoint_fallbacks"],18*6)
+        self.assertEqual(len(rot),18)
+    def test_bounded_contact_lock(self):
+        p,c=fixture(40)
+        p[:,[25,26,27,28,31,32],0]+=np.linspace(0,.10,len(p))[:,None]
+        root,rot,d=solve(p,c,30,foot_lock=True)
+        self.assertLessEqual(d["horizontal_correction_max_m"],.080001)
+        self.assertGreater(d["horizontal_correction_max_m"],0)
+        self.assertLess(d["candidate_horizontal_speed_after_m_s"],d["candidate_horizontal_speed_before_m_s"])
     def test_missing_clip(self):
         p,c=fixture(); c[:]=0
         with self.assertRaises(ValueError): solve(p,c,30)
