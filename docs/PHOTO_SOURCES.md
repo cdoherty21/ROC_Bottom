@@ -105,4 +105,9 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `firstnational` | [commons.wikimedia.org](https://commons.wikimedia.org/wiki/File:First_National_Bank_of_Rochester%E2%80%93Old_Monroe_County_Savings_Bank_Building.jpg) | Wikimedia Commons (looked at only) | State Street front straight on |
 | `firstnational` | [commons.wikimedia.org](https://commons.wikimedia.org/wiki/File:MonroeCountySavingsBankBuildingFromAbove.jpg) | Wikimedia Commons (looked at only) | Front and roof from above |
 | `lovehate` | [loopnet.com](https://www.loopnet.com/Listing/47-State-St-Rochester-NY/34345746/) | See the page (looked at only) | All three fronts from above across State Street |
+| `atrium` | [elliman.com](https://www.elliman.com/listing/140-east-main-st-rochester-ny-14604/12503120) | Listing photographs (looked at only) | Whole front from across the street; entrance and canopy close up |
+| `gateway` | [wxxinews.org](https://www.wxxinews.org/local-news/2026-06-22/heres-the-latest-on-changes-coming-to-east-main-this-summer) | WXXI News (looked at only) | East half stripped, 2026 |
+| `gateway` | [whec.com](https://www.whec.com/top-news/the-ugly-black-glass-is-gone-rochesters-gateway-building-on-east-main-street-is-being-restored-to-its-original-design-ahead-of-a-41-million-renovation/) | WHEC (looked at only) | Whole front stripped, June 2026 |
+| `gateway` | [swbr.com](https://www.swbr.com/news/gateway-apartments-breaks-ground-as-catalyst-for-east-main-street-revitalization/) | SWBR drawing (looked at only) | Finished design from the south-east |
+| `gateway` | [rbj.net](https://rbj.net/2025/10/29/gateway-building-rochester-mixed-income-housing/) | SWBR drawing in RBJ (looked at only) | Whole Main Street front as designed |
 | `crescent` | Not linked: listing photographs of a private home | | street front, front door |

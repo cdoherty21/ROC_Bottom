@@ -1127,6 +1127,46 @@
    "next_step": "Photographs of the storefronts from the sidewalk, then owner review."
   },
   {
+   "id": "atrium-building",
+   "name": "Atrium Building",
+   "district": "downtown-core",
+   "map_names": [
+    "atrium building"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://www.loopnet.com/Listing/140-E-Main-St-Rochester-NY/39189054/",
+    "https://www.wxxinews.org/local-news/2023-02-15/frederick-douglass-museum-plans-for-downtown-rochester",
+    "https://rochesterbeacon.com/2023/04/20/museum-momentum/",
+    "https://www.firstfridayrochester.org/locations/frederick-douglass-family-initiatives/"
+   ],
+   "osm_id": "osm-way-508444508",
+   "model": "photographic model (photoreal/atrium)",
+   "current_status": "Frederick Douglass Family Initiatives listed here; a museum was announced in 2023; for sale in 2026.",
+   "next_step": "Check the current owner and tenant, then owner review."
+  },
+  {
+   "id": "gateway-apartments",
+   "name": "Gateway Apartments",
+   "district": "downtown-core",
+   "map_names": [
+    "gateway apartments"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://www.whec.com/top-news/the-ugly-black-glass-is-gone-rochesters-gateway-building-on-east-main-street-is-being-restored-to-its-original-design-ahead-of-a-41-million-renovation/",
+    "https://www.swbr.com/news/gateway-apartments-breaks-ground-as-catalyst-for-east-main-street-revitalization/",
+    "https://christa.com/news/groundbreaking-ceremony-marks-new-beginning-for-the-gateway-apartments-rochester-ny/",
+    "https://www.wxxinews.org/local-news/2026-06-22/heres-the-latest-on-changes-coming-to-east-main-this-summer"
+   ],
+   "osm_id": "osm-way-508444510",
+   "model": "photographic model (photoreal/gateway)",
+   "current_status": "Under reconstruction in 2026; shown as designed, due to open fall 2027.",
+   "next_step": "Compare with the finished building in 2027, then owner review."
+  },
+  {
    "id": "keating-federal-building",
    "name": "Kenneth B. Keating Federal Building",
    "district": "downtown-core",

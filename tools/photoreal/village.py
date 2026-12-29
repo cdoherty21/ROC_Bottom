@@ -82,3 +82,24 @@ def hip(s, box4, z, top, ridge, mat, fascia, over=0., under=None, seam=.0):
         p, q = C[i], C[(i+1) % 4]; r, t = R[i], R[(i+1) % 4]; L = math.dist(p, q); sl = math.hypot(h, top-z); o = lambda v: (v[0]-p[0])*(q[0]-p[0])/L+(v[1]-p[1])*(q[1]-p[1])/L; s.quad([(*p, z), (*q, z), (*t, top), (*r, top)], mat, uv=[(0, 0), (L, 0), (o(t), sl), (o(r), sl)], dens=.08); w = edge(s, p, q); w.face(0, L, z-.16, z, 0, fascia, **K)
     if under: s.quad([(x0, y0, z-.16), (x0, y1, z-.16), (x1, y1, z-.16), (x1, y0, z-.16)], under, dens=.2)
     return C
+
+
+def arched(w, a, b, z0, z1, ops, mat, dep=.4, n=14, moulding=None):
+    """A wall with tall round-headed openings (centre, half width, low, height where the curve starts), with their reveals."""
+    X = [a]+[v for c, r, *_ in ops for v in (c-r, c+r)]+[b]
+    for i in range(0, len(X), 2): w.face(X[i], X[i+1], z0, z1, 0, mat, **Q)
+    for c, r, lo, sp in ops:
+        top = sp+r; w.face(c-r, c+r, z0, lo, 0, mat, **Q); w.face(c-r, c+r, top, z1, 0, mat, **Q); P = [(c-r*math.cos(math.pi*i/n), sp+r*math.sin(math.pi*i/n)) for i in range(n+1)]
+        for (u0, y0), (u1, y1) in zip(P, P[1:]): w.s.quad([w.pt(u0, y0, 0), w.pt(u1, y1, 0), w.pt(u1, top, 0), w.pt(u0, top, 0)], mat, uv=[(u0, y0), (u1, y1), (u1, top), (u0, top)], **K); w.s.quad([w.pt(u0, y0, -dep), w.pt(u1, y1, -dep), w.pt(u1, y1, 0), w.pt(u0, y0, 0)], mat, dens=.12)
+        w.side(c-r, lo, sp, -dep, 0, mat, True, **K); w.side(c+r, lo, sp, -dep, 0, mat, False, **K); w.flat(c-r, c+r, lo, -dep, 0, mat, True, dz=.02, **K)
+        if moulding: sc.ring(w, c, sp, r+.02, r+.24, .09, 0, moulding, 0, math.pi, n+4); [w.box(c+g*(r+.13)-.11, c+g*(r+.13)+.11, lo, sp, 0, .09, moulding, 'flr', **K) for g in (-1, 1)]
+
+
+def lights(w, l, r, lo, hi, d, frame, bar=None, n=3, split=.7, room=1., t=.07):
+    """Modern metal window: n lights side by side, a cross bar at the given share of the height; bar = colour of the posts between the lights."""
+    bar = bar or frame; e = (r-l)/n; m = lo+(hi-lo)*split if split else None
+    for i in range(n):
+        for a, b in ([(lo, m), (m, hi)] if m else [(lo, hi)]): sc.glass(w, l+i*e, l+(i+1)*e, a, b, d-.06, 0, (l-room, lo-.9), None, None)
+        if i: w.box(l+i*e-t*.8, l+i*e+t*.8, lo, hi, d-.08, d+.03, bar, 'flr', dens=.12)
+    w.box(l, l+t, lo, hi, d-.08, d, frame, 'fr', dens=.12); w.box(r-t, r, lo, hi, d-.08, d, frame, 'fl', dens=.12); w.box(l, r, hi-t, hi, d-.08, d, frame, 'fb', dens=.12); w.box(l, r, lo, lo+t, d-.08, d, frame, 'ft', dens=.12)
+    if m: w.box(l, r, m-t*.5, m+t*.5, d-.08, d-.005, frame, 'ftb', dens=.12)

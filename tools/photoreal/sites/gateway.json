@@ -1,0 +1,131 @@
+{
+ "place": {
+  "checked": "2026-12-29",
+  "use": "Apartments with shops below (being rebuilt)",
+  "address": "150 to 168 East Main Street",
+  "built": "1905 and earlier, glass front 1970s, rebuilt 2026-2027",
+  "about": "Two old commercial buildings that spent about fifty years behind black glass. The glass came off in 2026 and 129 apartments are due to open in fall 2027.",
+  "tenants": [
+   {
+    "name": "Gateway Apartments",
+    "kind": "129 mixed-income apartments",
+    "where": "upper floors",
+    "status": "planned, due to open fall 2027"
+   }
+  ],
+  "evidence": "Shown as designed, not as the building site it was in 2026. Arches, bays and storeys measured off June 2026 photographs; finishes, windows and street doors from the architects' drawings. The planned wall painting is left out. The wording over the main door, rear, west wall and roof are estimates.",
+  "sources": [
+   "https://www.whec.com/top-news/the-ugly-black-glass-is-gone-rochesters-gateway-building-on-east-main-street-is-being-restored-to-its-original-design-ahead-of-a-41-million-renovation/",
+   "https://www.swbr.com/news/gateway-apartments-breaks-ground-as-catalyst-for-east-main-street-revitalization/",
+   "https://christa.com/news/groundbreaking-ceremony-marks-new-beginning-for-the-gateway-apartments-rochester-ny/",
+   "https://www.wxxinews.org/local-news/2026-06-22/heres-the-latest-on-changes-coming-to-east-main-this-summer"
+  ],
+  "signs": {
+   "name": {
+    "text": "GATEWAY|APARTMENTS",
+    "style": "letters",
+    "fg": "#3a3b3e",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://www.wxxinews.org/local-news/2026-06-22/heres-the-latest-on-changes-coming-to-east-main-this-summer",
+   "credit": "WXXI News (looked at only)",
+   "shows": "East half stripped, 2026"
+  },
+  {
+   "url": "https://www.whec.com/top-news/the-ugly-black-glass-is-gone-rochesters-gateway-building-on-east-main-street-is-being-restored-to-its-original-design-ahead-of-a-41-million-renovation/",
+   "credit": "WHEC (looked at only)",
+   "shows": "Whole front stripped, June 2026"
+  },
+  {
+   "url": "https://www.swbr.com/news/gateway-apartments-breaks-ground-as-catalyst-for-east-main-street-revitalization/",
+   "credit": "SWBR drawing (looked at only)",
+   "shows": "Finished design from the south-east"
+  },
+  {
+   "url": "https://rbj.net/2025/10/29/gateway-building-rochester-mixed-income-housing/",
+   "credit": "SWBR drawing in RBJ (looked at only)",
+   "shows": "Whole Main Street front as designed"
+  }
+ ],
+ "evidence": "Two 2026 photographs, three architects' drawings, OSM outline, LiDAR height.",
+ "views": {
+  "gateway-front": {
+   "note": "Across East Main Street",
+   "x": -956,
+   "y": 447,
+   "h": 1.7,
+   "yaw": 9,
+   "pitch": 20,
+   "fov": 92,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "gateway-corner": {
+   "note": "From the plaza corner",
+   "x": -917,
+   "y": 452,
+   "h": 1.7,
+   "yaw": 52,
+   "pitch": 16,
+   "fov": 74,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "gateway-doors": {
+   "note": "Shop doors under the copper canopies",
+   "x": -936,
+   "y": 462,
+   "h": 1.7,
+   "yaw": 45,
+   "pitch": 10,
+   "fov": 70,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "gateway-top": {
+   "note": "From above",
+   "x": -912,
+   "y": 456,
+   "h": 27,
+   "yaw": 55,
+   "pitch": -12,
+   "fov": 68,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

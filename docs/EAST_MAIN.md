@@ -18,7 +18,7 @@ The design retains the older retail frontage where demolition began at
 | --- | --- |
 | 230270675 | [Granite](https://www.hmdb.org/m.asp?m=153992) pale base, arched windows and projecting cornice |
 | 508444508 | [Atrium](https://edelpros.com/estate_property/140-east-main-street-rochester/) blue curtain wall and asymmetric vertical frame |
-| 508444510 | [150](https://saacanopy.com/portfolio/gateway-apartments/) bronze mirrored grid before redevelopment |
+| 508444510 | [150](https://saacanopy.com/portfolio/gateway-apartments/) bronze mirrored grid before redevelopment (glass removed 2026; now `sites/gateway.py`, the finished design) |
 | 290747645 | [Retail row](https://www.zillow.com/b/190-e-main-st-rochester-ny-9PQhWr/) broad pale panels and dark storefront fascia, grouped on one footprint |
 | 655507287 | [190](https://www.zillow.com/b/190-e-main-st-rochester-ny-9PQhWr/) dark loft frame |
 | 655507285 | [200](https://www.cityfeet.com/cont/listing/196-210-e-main-st-rochester-ny-14604/cs26991960) orange panels, ornamental strips and glazed central opening |

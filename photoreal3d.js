@@ -100,7 +100,7 @@ function wallMaterial(name, ao) {
 }
 const GLASS = `
 #include <emissivemap_fragment>
-{ vec3 Nw = normalize(prN), V = normalize(prP - cameraPosition), T = normalize(cross(vec3(0., 1., 0.), Nw)); float id = floor(prX.x + .5), kind = floor(prX.y + .5); bool shop = kind > 1.5 && kind < 3.5; float lit = mod(kind, 2.);
+{ vec3 Nw = normalize(prN), V = normalize(prP - cameraPosition), T = normalize(cross(vec3(0., 1., 0.), Nw)); float id = floor(prX.x + .5), kind = floor(prX.y + .5); bool blue = kind > 19.5; if (blue) kind -= 14.; bool shop = kind > 1.5 && kind < 3.5; float lit = mod(kind, 2.);
   float h0 = prH(id), h2 = prH(id + 5.); lit = max(lit, prNight * step(h2, shop ? .85 : .42)) * prLived;
   vec2 q = prUv + id * 3.1; vec2 b = vec2(sin(q.x * 2.3 + 1.7 * sin(q.y * 1.1 + id)), sin(q.y * 2.7 + 1.5 * sin(q.x * 1.4 + id * 2.))) * .0009; vec3 n = normalize(Nw + T * (b.x + (h0 - .5) * .007) + vec3(0., b.y + (prH(id + 7.) - .5) * .007, 0.));
   vec3 R = reflect(V, n); float c = clamp(-dot(V, n), 0., 1.), F = .20 + .80 * pow(1. - c, 5.); vec3 sky = fxSky(R); float day = clamp(dot(fxSkyHorizon, vec3(.33)), 0., 1.2);
@@ -111,9 +111,9 @@ const GLASS = `
   else if (t == t3.z) { float x = fract(h.x / W.x + h0); col = mix(wall, vec3(.1, .08, .07), step(.3, x) * step(x, .47) * step(h.y, 2.2)); } else col = wall * .9;
   vec3 room = col * ((.012 + lit * .15) + day * .09 * exp(-h.z / 2.)) * mix(vec3(1.), lamp, lit * .7) + em;
   for (int i = 0; i < 2; i++) { float z = i == 0 ? 1.25 + h0 : 3.4 + h0, tt = z / max(r.z, 1e-4); if (tt > 0. && tt < t) { vec3 k = p + r * tt; float s = k.x / (shop ? .8 : 1.1) + float(i) * 3.7, cell = floor(s), top = (shop ? .9 : .72) + prH(cell + id) * (shop ? 1. : .55); if (k.y < top && fract(s) > .12 && prH(cell * 3.1 + id) > .3) { room = mix(vec3(.07), vec3(.32, .26, .2), prH(cell + 9.) * .8) * (.012 + lit * .15 + day * .1 * exp(-z / 2.)); t = tt; } } }
-  // coated office glass (4 bronze, 6 smoke, 8 the dark panel between floors): mostly mirror, every pane a slightly different batch
-  vec3 coat = vec3(1.), through = vec3(.86, .93, .90); if (kind > 3.5) { bool bronze = kind < 5.5, panel = kind > 7.5; F = (panel ? .2 : bronze ? .56 : .34) + (panel ? .5 : .4) * pow(1. - c, 5.);
-    coat = panel ? vec3(.50, .53, .52) : bronze ? (h0 < .09 ? vec3(.40, .47, .52) : h0 < .27 ? vec3(.86, .60, .68) : vec3(.70, .60, .63) * (.9 + .2 * h2)) : vec3(.72, .74, .71) * (.92 + .16 * h0); through = bronze ? vec3(.42, .33, .28) : vec3(.40, .43, .43); if (panel) room = vec3(.05, .056, .056) * (day + .02); }
+  // coated office glass (4 bronze, 6 smoke, 8 the dark panel between floors, 20 blue mirror): mostly mirror, every pane a slightly different batch
+  vec3 coat = vec3(1.), through = vec3(.86, .93, .90); if (kind > 3.5) { bool bronze = kind < 5.5, panel = kind > 7.5; F = (panel ? .2 : bronze ? .56 : blue ? .62 : .34) + (panel ? .5 : .4) * pow(1. - c, 5.);
+    coat = panel ? vec3(.50, .53, .52) : bronze ? (h0 < .09 ? vec3(.40, .47, .52) : h0 < .27 ? vec3(.86, .60, .68) : vec3(.70, .60, .63) * (.9 + .2 * h2)) : (blue ? vec3(.30, .50, .74) : vec3(.72, .74, .71)) * (.92 + .16 * h0); through = blue ? vec3(.12, .20, .30) : bronze ? vec3(.42, .33, .28) : vec3(.40, .43, .43); if (panel) room = vec3(.05, .056, .056) * (day + .02); }
   float cover = kind > 3.5 ? 0. : prX.z / 255.; vec3 cloth = vec3(.60, .57, .50) * (day * .62 + lit * prNight * .22) * (.9 + .2 * h2); room = mix(room, cloth, cover > .01 ? smoothstep(-.004, .004, prX.w / 255. - 1. + cover) * .96 : 0.);
   totalEmissiveRadiance += room * through * (1. - F) + sky * coat * F * mix(1., .55, smoothstep(0., .25, .25 - R.y) * .5);
   // the metal bars of a glass skin, filtered to the size of a pixel
@@ -123,7 +123,7 @@ const GLASS = `
 // extra = (number, kind, colour 0-5, bulb spacing in cm or phase). Nothing blinks faster than about twice a second, and it stands still for people who ask for less motion.
 const LIGHTS = `
 #include <emissivemap_fragment>
-if (prX.y > 9.5) { float mode = floor(prX.y + .5) - 10., hue = floor(prX.z + .5), day = clamp(dot(fxSkyHorizon, vec3(.33)), 0., 1.2), glow = mix(.95, 1.35, prNight); vec3 N = normalize(prN), V = normalize(prP - cameraPosition), R = reflect(V, N), e = vec3(0.);
+if (prX.y > 9.5 && prX.y < 19.5) { float mode = floor(prX.y + .5) - 10., hue = floor(prX.z + .5), day = clamp(dot(fxSkyHorizon, vec3(.33)), 0., 1.2), glow = mix(.95, 1.35, prNight); vec3 N = normalize(prN), V = normalize(prP - cameraPosition), R = reflect(V, N), e = vec3(0.);
   vec3 au = vec3(1., .60, .15), ruby = vec3(1., .03, .06), pink = vec3(1., .08, .48), c = hue < .5 ? au : hue < 1.5 ? ruby : hue < 2.5 ? pink : hue < 3.5 ? vec3(1., .60, .24) : hue < 4.5 ? vec3(.04, .85, .32) : vec3(.10, .28, 1.);
   if (mode < .5) { vec2 g = prUv / (max(prX.w, 4.) * .01), id = floor(g), f = fract(g) - .5; float w = fwidth(g.x) + fwidth(g.y), r = length(f), on = mod(id.x + id.y - floor(prClock * 2.), 3.) < .5 ? .22 : 1.; e = c * .03 * (day + .1) + c * glow * mix((1. - smoothstep(.28, .32 + max(.06, w), r)) * on * (.8 + 1.3 * (1. - smoothstep(0., .24, r))), .34, smoothstep(.5, 1.4, w)); }
   else if (mode < 1.5) e = c * glow * (.88 + .12 * sin(prClock * 1.3 + prX.w));
