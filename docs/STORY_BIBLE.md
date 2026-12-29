@@ -64,17 +64,17 @@ A predatory, cut-rate junk-removal enterprise dominating Monroe County. Clad in 
 
 ## **Prologue & Act I: Scrap Iron & Suburban Concrete**
 
-### **Mission 01: Low Volume, High Scrap**
-
-* **Protagonist:** Connor (with DiLeo)  
-* **Location:** 160 Crescent Rd, Fairport to Pittsford Estate to Regional Scrap Yard  
-* **Overview:** Introduces core handling of the robin egg blue pickup and loaded 14-foot galvanized dump trailer. Connor and DiLeo pick up an abandoned hot tub, cast iron radiators, and renovation junk from a Pittsford property cleared by Pete the Gambler. DiLeo calculates scrap yield while Connor wrestles heavy iron. At the scrap scale, Waste Ninjas show up to intimidate them off the route; Connor uses a crowbar to defuse the standoff, delivering their first modest payday.
-
-### **Mission 02: Freight & Fabrication**
+### **Mission 01: Morning Shift & Commercial Freight**
 
 * **Protagonist:** Connor  
-* **Location:** 707 North St (RSF Restaurant Supply) to Greece Commercial Diner  
-* **Overview:** Connor clocks into his day job at the RSF warehouse, loading a multi-thousand-pound commercial walk-in freezer compressor and industrial deep fryers using the hydraulic liftgate. While navigating congested routes along Route 104, Connor receives an encrypted call from Zach at the Fontainebleau Miami Beach, pitching a logistics corridor for Florida product. Connor flatly refuses, emphasizing that he hauls steel, not narcotics. Delivery completes cleanly, highlighting Connor's blue-collar mastery.
+* **Location:** 160 Crescent Rd (Fairport) to 707 North St (RSF Restaurant Supply) to Delivery Route (Route 104 / Greece)  
+* **Overview:** Connor starts his morning at 160 Crescent Rd in Fairport in his signature oversized hoodie and sweatpants alongside Lauren and Wilkie. He takes his daily sedan on the morning commute down into the city to clock into his day job at RSF Restaurant Supply (707 North St). Introduces liftgate loading controls and heavy freight mechanics as Connor loads commercial deep fryers, stoves, and a multi-thousand-pound walk-in freezer compressor (strictly heavy hardware, zero food products) into the 24-foot white RSF commercial box truck. While navigating morning traffic on Route 104, Pete the Gambler calls Connor's in-game smartphone pitching an urgent cleanout run on a high-end Pittsford estate, instructing Connor to coordinate with Anthony ("DiLeo") as soon as his commercial shift wraps.
+
+### **Mission 02: After Hours: Garbage Gladiators**
+
+* **Protagonist:** Connor & DiLeo  
+* **Location:** 707 North St to 160 Crescent Rd to Pittsford Estate to Regional Scrap Yard  
+* **Overview:** Clocking out at RSF, Connor meets up with Anthony ("DiLeo") to hook up the Garbage Gladiators rig—the high-mileage robin egg blue pickup truck paired with the 14-foot galvanized dual-axle hydraulic dump trailer stored at Crescent Rd. Introduces towing physics, hitching, tongue weight balance, and trailer sway dynamics. Together they haul an abandoned hot tub, cast iron radiators, and demolition junk out of Pete the Gambler's Pittsford property. At the regional scrap yard scale, rival Waste Ninjas arrive in force to intimidate them off the territory; Connor diffuses the standoff with a crowbar, securing their payout. While rolling out, Zach calls from the Fontainebleau Miami Beach pitching his Florida cocaine pipeline through RSF commercial equipment, which Connor flatly shuts down—setting the stage for Pete's follow-up call regarding the Irondequoit bookmaker cleanout.
 
 ### **Mission 03: The Irondequoit Estate**
 
