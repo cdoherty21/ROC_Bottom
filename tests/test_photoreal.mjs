@@ -2,6 +2,16 @@
 // The baked files are made by GitHub and are not in main; without them only the source is checked. --strict (the publishing job) insists on them.
 import fs from 'fs'; import zlib from 'zlib'; import assert from 'assert/strict'; import {decode, encodeBC1, packPicture} from '../photoreal_decode.js'; const D = new URL('../photoreal/', import.meta.url), read = f => fs.readFileSync(new URL(f, D)), src = f => fs.readFileSync(new URL('../'+f, import.meta.url), 'utf8');
 { const n = 16, px = new Uint8ClampedArray(n*n*4).fill(255); for (let i = 0; i < n*n; i++) px.set([i%n*16, (i/n | 0)*16, 90], i*4); for (const f of ['s3tc', 'etc']) { const m = packPicture(px, n, n, f); assert.deepEqual(m.map(q => q.data.length), [128, 32, 8]); } const flat = encodeBC1(new Uint8ClampedArray(64).fill(255), 4, 4); assert.deepEqual([...flat.slice(0, 4)], [255, 255, 255, 255]); }
+// The Metropolitan's floodlighting must never use roughness alone as a global lamp flag.
+{
+  const wall = src('photoreal3d.js'), bounce = wall.slice(wall.indexOf('const BOUNCE ='), wall.indexOf('const SHADE ='));
+  assert.match(bounce, /#ifdef PR_METROPOLITAN[\s\S]*smoothstep\(2\., 46\., max\(0\., prHeight\)\)[\s\S]*prKind\.x < \.01[\s\S]*prNight \* wash \* vec3\(\.014, \.048, \.040\)[\s\S]*#endif/);
+  assert.match(wall, /if \(metropolitan\) m\.defines\.PR_METROPOLITAN = 1;/);
+  assert.match(wall, /name === 'glass' \? glassMaterial\(e\.ao, e\.meta\.dark\) : wallMaterial\(name, e\.ao, e\.key === 'metropolitan'\)/);
+  assert.match(wall, /#ifdef PR_METROPOLITAN\s+prHeight = position\.y;\s+#endif/);
+  assert.match(wall, /'roc-photoreal-6'\+low\+flaked\+metropolitan/);
+  assert(!bounce.includes('vec3(.012, .30, .27)'), 'overbright constant wash returned');
+}
 const own = fs.readdirSync(new URL('../tools/photoreal/sites/', import.meta.url)).filter(f => f.endsWith('.py')).map(f => f.slice(0, -3)), ownData = Object.fromEntries(own.map(k => [k, JSON.parse(src(`tools/photoreal/sites/${k}.json`))]));
 for (const [k, d] of Object.entries(ownData)) { assert(d.evidence && Array.isArray(d.photos) && Object.keys(d.views || {}).length && Object.keys(d.views).every(v => v.startsWith(k+'-')), k+' needs evidence, photos and views'); }
 const areas = fs.readdirSync(new URL('../tools/photoreal/areas/', import.meta.url)).filter(f => f !== 'look.json').map(f => JSON.parse(src('tools/photoreal/areas/'+f))), blocks = areas.flatMap(a => a.blocks.map(b => b.key));
