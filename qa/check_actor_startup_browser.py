@@ -26,7 +26,9 @@ try:
     results={}
     with sync_playwright() as pw:
         chrome=os.environ.get("ROC_CHROME") or shutil.which("google-chrome") or shutil.which("chromium")
+        cases=os.environ.get("ROC_STARTUP_QA_CASES","normal,delayed,failed,timeout").split(",")
         for case,quality in [("normal","low"),("delayed","low"),("failed","auto"),("timeout","low")]:
+            if case not in cases:continue
             browser=pw.chromium.launch(executable_path=chrome,headless=True,args=["--no-sandbox","--disable-dev-shm-usage","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--ignore-gpu-blocklist"])
             page=browser.new_page(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,device_scale_factor=1)
             page.set_default_timeout(120000);errors=[];pending=[];requests=[];hold=case in ("delayed","timeout")
@@ -57,7 +59,10 @@ try:
                 page.keyboard.down("w");page.wait_for_timeout(3000);page.keyboard.up("w")
                 unchanged=page.evaluate(SAMPLE)
                 assert unchanged["pos"]==status["pos"] and unchanged["opaque"],unchanged
-                page.screenshot(path=str(out/f"{case}-cover.png"),timeout=30000)
+                # Screenshots are supporting evidence; a software-renderer
+                # capture must never consume the bounded actor wait itself.
+                try:page.screenshot(path=str(out/f"{case}-cover.png"),timeout=1500)
+                except Exception as e:print("Cover screenshot unavailable:",type(e).__name__,flush=True)
                 if case=="delayed":
                     for r in pending:r.continue_()
                     pending.clear();hold=False
@@ -67,8 +72,10 @@ try:
             expect_native=case in ("normal","delayed")
             assert first=={"native":expect_native,"skinned":True},(case,first)
             assert not errors,errors
-            page.screenshot(path=str(out/f"{case}-first-play.png"),timeout=30000)
-            result={"quality":quality,"first":first,"requests":len(requests),"title_to_world_s":round(world-start,3),"world_to_visible_s":round(visible-world,3)}
+            if case!="failed":
+                try:page.screenshot(path=str(out/f"{case}-first-play.png"),timeout=45000)
+                except Exception as e:print("Gameplay screenshot unavailable:",type(e).__name__,flush=True)
+            result={"quality":quality,"first":first,"requests":len(requests),"navigation_to_world_s":round(world-start,3),"world_to_visible_s":round(visible-world,3)}
             if case=="timeout":
                 # Allow the delayed model to finish after showing fallback. It
                 # must never replace the now-visible hero for this page load.
