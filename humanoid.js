@@ -138,6 +138,13 @@ async function loadPeople(urls, packs=null) {
     for (const o of s.dress) o.userData.tint = tintRole(o);
     for (const p of s.parts) if (p.role !== 'eyes') p.ref = refLum(p.material.map, p.geometry, 0);
   }
+  return out;
+}
+// The caller schedules optional native art after the initial playable world.
+// Legacy rig/wardrobe remain usable while these additional downloads finish.
+export async function loadNativeHumanoids(){
+  if(!people)return false;
+  const out=people,loader=new GLTFLoader();
   // Optional anatomical templates are independently loaded; malformed or missing
   // assets do not prevent the original rig from working.
   await Promise.all(['male','female'].map(async key=>{
@@ -154,7 +161,7 @@ async function loadPeople(urls, packs=null) {
       out[key].native=parts;
     }catch(e){console.warn('Optional native person unavailable; standard character preserved',key,e);}
   }));
-  return out;
+  return !!out.male.native;
 }
 function bonePos(scene, name) { let v = new THREE.Vector3(); scene.traverse(o => { if (o.isBone && o.name === name) v = o.position.clone(); }); return v; }
 function skinSource(o, geometry) {
