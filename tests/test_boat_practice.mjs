@@ -12,10 +12,11 @@ const drive=rate=>{
   const target=b.target,dx=target.x-b.x,dy=target.y+(b.stage<b.course.gates.length?3:0)-b.y,dist=Math.hypot(dx,dy);
   const turn=Math.atan2(Math.sin(Math.atan2(dy,dx)-b.heading),Math.cos(Math.atan2(dy,dx)-b.heading));
   b.tick(1/rate,{forward:b.stage===b.course.gates.length&&dist<4?0:Math.abs(turn)>.65?.45:dist<10?.55:1,
-   steer:Math.max(-1,Math.min(1,turn*2.8)),brake:b.stage===b.course.gates.length&&dist<3.5});
+   steer:Math.abs(turn*2.8)>.13?Math.max(-1,Math.min(1,turn*2.8)):0,brake:b.stage===b.course.gates.length&&dist<3.5});
  }return b;
 };
 const b=drive(60);assert(b.finished?.success,JSON.stringify(b));assert.equal(b.stage,5);assert.equal(b.contacts,0);assert(b.finished.score>700);
+const slow=drive(10);assert(slow.finished?.success&&slow.contacts===0,'slow render cadence still completes via actual analog input');
 const blocked=new BoatPractice();blocked.x=-6;blocked.y=17;
 for(let i=0;i<60*6;i++)blocked.tick(1/60,{forward:1});
 assert(blocked.contacts>0);assert.equal(blocked.stage,0);

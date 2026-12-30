@@ -120,9 +120,12 @@ export function openBoatActivity(id,{host=document.body,onFinish=()=>{},onCancel
  $('.claim').onclick=()=>{if(closed||claimed||!b.finished?.success)return;claimed=true;const result=b.finished;close();onFinish(result);};
  function loop(now){if(closed)return;const dt=last===null?0:Math.min(.1,Math.max(0,(now-last)/1000));last=now;const wasRunning=running;if(running&&focus&&!d.hidden)b.tick(dt,read());
   if(b.finished&&running){running=false;clear();$('.retry').hidden=false;$('.claim').hidden=!b.finished.success;}
-  const target=b.target,angle=Math.atan2(Math.sin(Math.atan2(target.y-b.y,target.x-b.x)-b.heading),Math.cos(Math.atan2(target.y-b.y,target.x-b.x)-b.heading));
+  const target=b.target,dy=target.y+(b.stage<b.course.gates.length?3:0)-b.y,dx=target.x-b.x,angle=Math.atan2(Math.sin(Math.atan2(dy,dx)-b.heading),Math.cos(Math.atan2(dy,dx)-b.heading));
+  // Read-only HUD telemetry (no control or position mutation API). This also
+  // gives browser input tests the same steering cue a player sees.
+  const status=$('.status');status.dataset.gate=String(b.stage);status.dataset.headingError=String(angle);status.dataset.targetDistance=String(Math.hypot(dx,dy));
   const guide=Math.abs(angle)<.18?'straight':angle>0?'left':'right',s=b.finished?b.finished.reason+' Score '+b.finished.score+'.': 'Gates '+b.stage+'/5 · '+Math.round(b.speed*2.23694)+' MPH · '+Math.ceil(Math.max(0,b.course.limit-b.time))+'s · '+b.contacts+' contacts · Target '+Math.round(Math.hypot(target.x-b.x,target.y-b.y)*3.28084)+' ft '+guide+'. '+b.goal;
-  if($('.status').textContent!==s)$('.status').textContent=s;if(wasRunning)view.draw(b,onboard);frame=w.requestAnimationFrame(loop);
+  if(status.textContent!==s)status.textContent=s;if(wasRunning)view.draw(b,onboard);frame=w.requestAnimationFrame(loop);
  }
  d.addEventListener('keydown',down,true);d.addEventListener('keyup',up,true);d.addEventListener('visibilitychange',clear);w.addEventListener('blur',pause);w.addEventListener('focus',resume);
  try{view.draw(b);}catch(e){close();throw e;}$('.start').focus();frame=w.requestAnimationFrame(loop);return {close};

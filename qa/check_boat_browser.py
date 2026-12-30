@@ -2,7 +2,7 @@
 Only reposition the real player to a collision-safe authored contact fixture.
 Actual phone UI, input, camera, cancellation and wallet are exercised.
 """
-import os, re, shutil, socket, subprocess, sys, time
+import os, shutil, socket, subprocess, sys, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -53,9 +53,41 @@ try:
             after=page.evaluate("({x:roc3d.me.x,y:roc3d.me.y,z:roc3d.me.z})")
             assert abs(after["x"]-where["x"])<.1 and abs(after["y"]-where["y"])<.1,(after,where)
             page.get_by_role("button",name="Start activity",exact=True).click();modal.wait_for()
-            modal.get_by_role("button",name="Leave").click();modal.wait_for(state="detached")
+            # Feed an actual standard analog input device using read-only HUD
+            # telemetry, not a state shortcut. This reproduces the full course
+            # through the same input, fixed-step and claim paths as a player.
+            page.evaluate("""()=>{const original=navigator.getGamepads.bind(navigator);window.__boatRestorePad=()=>Object.defineProperty(navigator,'getGamepads',{configurable:true,value:original});
+             const pad={connected:true,id:'QA standard controller',index:0,mapping:'standard',timestamp:0,axes:[0,0,0,0],buttons:Array.from({length:18},()=>({value:0,pressed:false,touched:false}))};
+             Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>{const s=document.querySelector('.roc-boat .status');if(!s)return original();
+              const stage=Number(s.dataset.gate||0),dist=Number(s.dataset.targetDistance||20),turn=Number(s.dataset.headingError||0);
+              pad.axes[0]=-Math.max(-1,Math.min(1,turn*2.8));
+              pad.buttons[7].value=stage===5&&dist<4?0:Math.abs(turn)>.65?.45:dist<10?.55:1;
+              pad.buttons[0].value=stage===5&&dist<3.5?1:0;pad.buttons[0].pressed=pad.buttons[0].value>0;
+              return [pad,null,null,null];}});
+             }""")
+            modal.get_by_role("button",name="Start practice").click()
+            modal.get_by_role("button",name="Return with score").wait_for(timeout=300_000)
+            assert "Course complete" in modal.locator(".status").inner_text()
+            print("Actual analog course result:",modal.locator(".status").inner_text(),flush=True)
+            page.screenshot(path=str(out/"boat-completed.png"),timeout=90_000)
+            assert page.evaluate("roc3d.ow().police.cash")==initial
+            modal.get_by_role("button",name="Return with score").click()
+            modal.wait_for(state="detached")
+            page.evaluate("window.__boatRestorePad()")
+            page.wait_for_function("roc3d.ow().sideMissions.core.status('SM07')==='completed'")
+            assert page.evaluate("roc3d.ow().police.cash")==initial+70
+            persisted=page.evaluate("""()=>({wallet:JSON.parse(localStorage.getItem('roc.wallet.v1')),side:JSON.parse(localStorage.getItem('roc.side.missions.v1'))})""")
+            assert persisted["wallet"]["rewards"].count("side:SM07")==1
+            assert persisted["side"]["records"]["SM07"]["claimed"] is True
+            after=page.evaluate("({x:roc3d.me.x,y:roc3d.me.y})")
+            assert abs(after["x"]-where["x"])<.1 and abs(after["y"]-where["y"])<.1
+            page.reload(wait_until="domcontentloaded",timeout=120_000)
+            page.wait_for_selector("#gs-start:not(.gs-hide)",timeout=240_000);page.locator("#gs-free-roam").click()
+            page.wait_for_function("window.roc3d?.me?.ready && !!roc3d.ow()?.sideMissions?.core",timeout=240_000)
+            assert page.evaluate("roc3d.ow().sideMissions.core.status('SM07')")=="completed"
+            assert page.evaluate("roc3d.ow().police.cash")==initial+70
             assert not errors,errors
-            print("Real game Bay contact, actual phone, 3D WebGL boat, keyboard movement, camera swap, safe cancellation and repeated open PASS.",flush=True)
+            print("Real game Bay contact, actual phone, 3D WebGL boat, keyboard movement, camera swap, safe cancellation, complete analog run, one-time reward and reload persistence PASS.",flush=True)
         except BaseException:
             try: page.screenshot(path=str(out/"failure.png"),timeout=20_000)
             except Exception: pass
