@@ -5,7 +5,7 @@
 // a low rumble near the falls. Physics: swimming with buoyancy, drag and river current
 // (strong enough on falling water to carry you over High Falls), walkable bridge decks with
 // railings. Bridge looks keyed in world_water.BRIDGE_LOOKS are approximations from photos.
-import {spanProjection, reachableDeck, bridgeNormal, densifyBridge as densify} from '/road_grade_core.mjs';
+import {spanProjection, reachableDeck, bridgeNormal, densifyBridge as densify, BridgeSpatialIndex} from '/road_grade_core.mjs';
 import {bridgeVisualJoints} from '/highway_visual_core.mjs';
 import * as THREE from '/vendor/three.module.min.js';
 import {FX} from '/facade_fx.js';
@@ -397,18 +397,23 @@ export function waterAt(x, y) {
 // "trees" that are really the porous steel of a bridge.
 export function nearDeck(x, y, margin = 2) {
   let top = null;
-  for (const sp of spans.values()) { const s = onSpan(sp, x, y); if (s && s.d <= sp.half + margin && (top === null || s.z > top)) top = s.z; }
+  for (const sp of spanIndex.around(x,y,margin)) { const s = onSpan(sp, x, y); if (s && s.d <= sp.half + margin && (top === null || s.z > top)) top = s.z; }
   return top;
 }
 // Highest bridge deck under (x, y) reachable from height z (walking onto it, not from far below).
-const spans = new Map(); // stable physical bridge records, geometry and collision share one profile
-export function registerBridges(hydro) { for (const b of hydro?.bridges || []) if (!spans.has(b.id)) spans.set(b.id, {half:b.width/2,pts:b.points,kind:b.kind,ids:b.id.split('+'),rail:b.kind==='path'||!!b.look?.rail}); }
+const spans = new Map(),spanIndex=new BridgeSpatialIndex(); // stable physical bridge profiles + local query index
+export function registerBridges(hydro) {
+ for(const b of hydro?.bridges||[])if(!spans.has(b.id)){
+  const sp={half:b.width/2,pts:b.points,kind:b.kind,ids:b.id.split('+'),rail:b.kind==='path'||!!b.look?.rail};
+  spans.set(b.id,sp);spanIndex.add(sp);
+ }
+}
 const onSpan=spanProjection;
-export function deckAt(x,y,z){return reachableDeck(spans.values(),x,y,z,['road','path']);}
-export function roadDeckAt(x,y,z,sourceId=null){return reachableDeck(spans.values(),x,y,z,['road'],sourceId);}
+export function deckAt(x,y,z){return reachableDeck(spanIndex.around(x,y),x,y,z,['road','path']);}
+export function roadDeckAt(x,y,z,sourceId=null){return reachableDeck(spanIndex.around(x,y),x,y,z,['road'],sourceId);}
 // Railings: a walker on a deck cannot step off its sides (a jump of ~1 m can clear them).
 export function railBlocks(x, y, nx, ny, z) {
-  for (const sp of spans.values()) {
+  for (const sp of spanIndex.around(x,y)) {
     if(!['road','path'].includes(sp.kind))continue;
     const a = onSpan(sp, x, y); if (!a || a.d > sp.half || Math.abs(z - a.z) > 1.0) continue;
     const b = onSpan(sp, nx, ny);

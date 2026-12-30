@@ -72,3 +72,22 @@ for(const p of densifyBridge(ramp.pts)){
 }
 assert.equal(reachableDeck([ramp],6,0,-4,['road']),null,'do not snap from a lower carriageway');
 console.log('Published Inner Loop bridge endpoint, miter corner, and ramp continuity regression passed');
+
+// Thousands of previously visited bridge profiles must not make a local
+// movement query scan the entire remembered region. Compare against the
+// original full scan, including wide miter corners and negative grid cells.
+import {BridgeSpatialIndex} from '../road_grade_core.mjs';
+const spanIndex=new BridgeSpatialIndex(),profiles=[innerLoop,flatCorner,ramp,bridge,sky,foot,rail];
+for(let i=0;i<1600;i++){
+ const x=1200+(i%40)*190,y=1200+Math.floor(i/40)*175;
+ profiles.push({pts:[[x,y,5],[x+30,y-8,6],[x+40,y+12,7]],half:4,kind:i%3?'road':'path',ids:['far-'+i]});
+}
+for(const sp of profiles)spanIndex.add(sp);
+const near=(spans,x,y,margin)=>{let top=null;for(const sp of spans){const p=spanProjection(sp,x,y);if(p&&p.d<=sp.half+margin&&(top===null||p.z>top))top=p.z;}return top;};
+for(const sp of profiles.filter((_,i)=>i<12||i%47===0))for(const p of sp.pts)for(const [dx,dy] of [[0,0],[-.01,.01],[2,-3],[-6,4],[62,0],[130,-20]]){
+ const x=p[0]+dx,y=p[1]+dy,z=p[2]+.5,margin=dx===130?140:2;
+ assert.equal(reachableDeck(spanIndex.around(x,y),x,y,z,['road','path']),reachableDeck(profiles,x,y,z,['road','path']),'same deck grade at spatial boundary');
+ assert.equal(near(spanIndex.around(x,y,margin),x,y,margin),near(profiles,x,y,margin),'same round projection, including non-default query margins');
+}
+assert([...spanIndex.around(0,0)].length<15,'local deck query excludes 1600 distant remembered records');
+console.log('Bridge spatial index preserves exact local deck and near-bridge results; bounded candidates after 1,600 distant profiles.');

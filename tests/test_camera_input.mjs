@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url),{Input}=require('../controls.js');
+const source=fs.readFileSync(new URL('../camera_rig.js',import.meta.url),'utf8')
+ .replace('/vendor/three.module.min.js',new URL('../vendor/three.module.min.js',import.meta.url).href)
+ .replace('/driving_core.mjs',new URL('../driving_core.mjs',import.meta.url).href);
+const {CameraRig}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const input=new Input(),cam={yaw:0,pitch:.22,sens:1},rig=new CameraRig(cam);
+const pad={index:0,id:'test pad',mapping:'standard',connected:true,axes:[0,0,0,0],buttons:Array.from({length:18},()=>({value:0}))};
+const poll=(mode)=>input.poll([pad],mode);
+const equalAngle=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)))<1e-8;
+poll('drive');input.end();pad.axes[2]=1;poll('drive');
+rig.padLook(.1,input,{driving:true,heading:0,now:2000});
+assert(Math.abs(cam.yaw+.24)<1e-8,'drive right-stick turns camera');
+assert.equal(rig.lastInput,2000);
+pad.axes[2]=0;pad.buttons[11].value=1;poll('drive');
+rig.padLook(.1,input,{driving:true,heading:1.2,now:2100});
+assert(equalAngle(cam.yaw,1.2-Math.PI/2),'drive R3 recenter');
+cam.yaw=.6;rig.padLook(.1,input,{driving:true,heading:1.2,now:2100});
+assert.equal(cam.yaw,.6,'one-shot recenter not repeated in a catch-up substep');
+input.end();pad.buttons[11].value=0;poll('walk');input.end();pad.buttons[11].value=1;poll('walk');
+rig.padLook(.1,input,{heading:.3,now:2200});assert(equalAngle(cam.yaw,.3-Math.PI/2));
+
+const options={x:0,y:0,z:0,heading:0,speed:4,driving:true,carHeading:0,carSpeed:-3,carLinearSpeed:3,solid:()=>false,ground:()=>-10,now:5000};
+rig.mode='first';rig.update(1/60,options);
+for(let i=1;i<=120;i++)rig.update(1/60,{...options,now:5000+i*1000/60});
+assert(equalAngle(cam.yaw,-Math.PI/2),'first-person reverse always faces forward by default');
+rig.touched(7500);cam.yaw+=.4;
+rig.update(1/60,{...options,carHeading:.5,now:7500});
+assert(equalAngle(cam.yaw,.5-Math.PI/2+.4),'cockpit rotates with the vehicle, preserving manual relative view');
+rig.mode='mid';rig.touched(8000);cam.yaw=.8;
+rig.update(1/60,{...options,now:8000});
+assert.equal(cam.yaw,.8,'chase does not wrestle the stick during recent manual input');
+rig.mode='first';cam.yaw=.5;rig.lastInput=0;
+rig.update(1/60,{...options,driving:false,heading:Math.PI,now:10000});
+assert.equal(cam.yaw,.5,'first-person strafe does not auto-steer the camera');
+
+const play=fs.readFileSync(new URL('../play3d.js',import.meta.url),'utf8');
+assert(play.indexOf('rig.padLook(dt,input')<play.indexOf('if (OW?.preUpdate(dt))'),'shared camera input runs before seated/boarding early return');
+console.log('Actual camera rig: walk & drive right stick, one-shot recenter, reverse cockpit, turn-relative head, manual chase and first-person strafe passed.');
