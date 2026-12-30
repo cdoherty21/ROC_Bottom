@@ -62,9 +62,12 @@ const filesOf = name => { const n = name in NORMAL ? NORMAL[name] : name; return
 const count = (names, by) => { for (const n of names) for (const [f] of filesOf(n)) { const p = pictures.get(f); if (p) { p.use += by; p.idle = performance.now(); } } };
 
 // ---- walls: one material per picture and building; paint colour, roughness, weathering and metal travel with each vertex
-const WALL_V = `attribute vec4 paint; varying vec3 prTint, prKind;\n`, WALL_V2 = `#include <begin_vertex>
+const WALL_V = `attribute vec4 paint; varying vec3 prTint, prKind;\n#ifdef PR_METROPOLITAN\nvarying float prHeight;\n#endif\n`, WALL_V2 = `#include <begin_vertex>
+#ifdef PR_METROPOLITAN
+  prHeight = position.y;
+#endif
   prTint = paint.rgb * paint.rgb * 2.6; { float a = floor(paint.a * 255. + .5), metal = step(127.5, a); a -= metal * 128.; float w = floor(a / 32.); prKind = vec3((a - w * 32.) / 31., w < .5 ? 0. : w < 1.5 ? .45 : w < 2.5 ? .7 : 1., metal * .45); }`;
-const WALL_PARS = `uniform sampler2D prMacro, prDetail; uniform vec2 prTile; uniform float prBounce, prNight, prBias; varying vec3 prTint, prKind; vec3 prGrain; float prClose;\n`;
+const WALL_PARS = `uniform sampler2D prMacro, prDetail; uniform vec2 prTile; uniform float prBounce, prNight, prBias; varying vec3 prTint, prKind; vec3 prGrain; float prClose;\n#ifdef PR_METROPOLITAN\nvarying float prHeight;\n#endif\n`;
 const WALL = `
 { vec4 texel = texture2D(map, vMapUv, prBias); 
 #ifdef PR_PLAIN
@@ -85,19 +88,26 @@ const BOUNCE = `
 #include <aomap_fragment>
 { float sunny = smoothstep(.0, .5, dot(reflectedLight.directDiffuse, vec3(.33)) / max(.02, dot(diffuseColor.rgb, vec3(.33))));
   reflectedLight.indirectDiffuse *= 1. + prBounce * (1. - prNight) * mix(1., .25, sunny) * vec3(1.0, .93, .82);
-  if (prKind.x < .01) reflectedLight.indirectDiffuse += diffuseColor.rgb * prNight * vec3(.012, .30, .27); }`; // roughness 0 = painted metal that is floodlit teal after dark (The Metropolitan); // sunlit pavement and the buildings opposite light the shaded side; the game's sky probe does not know about them
+#ifdef PR_METROPOLITAN
+  // Painted fins, not the glass/arch: a faint local wash largely falling away up the tower.
+  // Its teal hue follows the model's photo references; intensity and reach are estimates.
+  float wash = mix(.25, 1., 1. - smoothstep(2., 46., max(0., prHeight)));
+  if (prKind.x < .01) reflectedLight.indirectDiffuse += diffuseColor.rgb * prNight * wash * vec3(.014, .048, .040);
+#endif
+}`; // sunlit pavement and the buildings opposite light the shaded side; the game's sky probe does not know about them
 const SHADE = `
 { float open = texture2D(aoMap, vAoMapUv).r; reflectedLight.directDiffuse *= smoothstep(.12, .50, open); reflectedLight.directSpecular *= smoothstep(.12, .50, open); }`; // Low has no sun shadows: deep corners still go dark
-function wallMaterial(name, ao) {
+function wallMaterial(name, ao, metropolitan = false) {
   const [c, n] = filesOf(name).map(([f]) => pictures.get(f).tex), flaked = name === 'flaked';
   const m = new THREE.MeshStandardMaterial({map: c, normalMap: n || null, aoMap: ao, roughness: 1, metalness: 1, side: name === 'flag' ? THREE.DoubleSide : THREE.FrontSide}); m.userData.clean = true; m.normalScale.setScalar(name === 'plain' ? .5 : 1);
   if (name === 'plain') m.defines.PR_PLAIN = 1;
+  if (metropolitan) m.defines.PR_METROPOLITAN = 1;
   m.onBeforeCompile = p => {
     p.uniforms.prMacro = {value: shared.macro}; p.uniforms.prDetail = {value: shared.detail}; p.uniforms.prTile = {value: new THREE.Vector2(...TILE[name])}; p.uniforms.prBounce = {value: 2.3}; p.uniforms.prNight = night; p.uniforms.prBias = {value: low ? -.5 : -.75};
     p.vertexShader = WALL_V+p.vertexShader.replace('#include <begin_vertex>', WALL_V2+(flaked ? '\nvNormalMapUv *= 2.;' : ''));
     p.fragmentShader = WALL_PARS+p.fragmentShader.replace('#include <map_fragment>', WALL).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp((prKind.x < .01 ? .5 : prKind.x) - prGrain.r * .3 * prClose, .05, 1.);').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = prKind.z;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n#ifdef USE_NORMALMAP_TANGENTSPACE\nnormal = normalize(normal + tbn * vec3(prGrain.gb * .95 * prClose, 0.));\n#endif').replace('#include <aomap_fragment>', BOUNCE+(low ? SHADE : '')); };
-  m.customProgramCacheKey = () => 'roc-photoreal-5'+low+flaked; return m;
+  m.customProgramCacheKey = () => 'roc-photoreal-6'+low+flaked+metropolitan; return m;
 }
 const GLASS = `
 #include <emissivemap_fragment>
@@ -193,7 +203,7 @@ function meshes(e, part, d) {
     geo.setAttribute('position', new THREE.BufferAttribute(cut(d.position, 3), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(cut(d.normal, 4), 4, true)); geo.setAttribute('uv', new THREE.BufferAttribute(cut(d.uv, 2), 2)); geo.setAttribute('uv1', new THREE.BufferAttribute(cut(d.uv1, 2), 2, true));
     geo.setAttribute(name === 'glass' ? 'extra' : 'paint', new THREE.BufferAttribute(cut(d.extra, 4), 4, name !== 'glass')); geo.setIndex(indexFor(n)); geo.setDrawRange(0, n*6); geo.computeBoundingSphere();
     for (const at of Object.values(geo.attributes)) at.onUpload(function () { if (this !== geo.attributes.position) this.array = null; }); // the graphics card has it now
-    const o = new THREE.Mesh(geo, e.materials[name] ||= name === 'glass' ? glassMaterial(e.ao, e.meta.dark) : wallMaterial(name, e.ao)); o.name = name; o.castShadow = !low && name !== 'glass' && part === 'far'; o.receiveShadow = true; o.matrixAutoUpdate = false; g.add(o);
+    const o = new THREE.Mesh(geo, e.materials[name] ||= name === 'glass' ? glassMaterial(e.ao, e.meta.dark) : wallMaterial(name, e.ao, e.key === 'metropolitan')); o.name = name; o.castShadow = !low && name !== 'glass' && part === 'far'; o.receiveShadow = true; o.matrixAutoUpdate = false; g.add(o);
   }
   return g;
 }
