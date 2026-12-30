@@ -43,7 +43,7 @@ def face(s, a, b, n, sign, seed):
         w.box(u0, u1, ZT, TOP-.55, -.45, .05, C, 'flr', dens=.3)
     w.box(-.08, L+.08, TOP-.55, TOP, -.6, .12, C, 'flrtb', **K)
     if sign:
-        width, height, z = min(26., L*.72), 3.4, (ZT+TOP)/2-.3
+        width, height, z = min(25.25, L*.72), 3.4, (ZT+TOP)/2-.3 # identical letters share one atlas pair
         # Individual raised letters have a narrow dark return behind them;
         # they must stay legible over the white ribs in bright daylight.
         w.sign('name_return', L/2, z, .086, width*1.035, height*1.09)

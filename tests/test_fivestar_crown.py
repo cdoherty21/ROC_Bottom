@@ -19,6 +19,9 @@ class FiveStarCrownTests(unittest.TestCase):
         # Same per-site registration as gamepack, without baking textures or
         # downloading map data on the ordinary Python CI runners.
         prior_mats, prior_mat = list(sc.MATS), dict(sc.MAT)
+        prior_rng = sc.rng
+        sc.rng = np.random.default_rng(1970)
+        signed_widths = []
         try:
             for name in fs.TINT:
                 if name not in sc.MAT:
@@ -51,10 +54,13 @@ class FiveStarCrownTests(unittest.TestCase):
                         self.assertGreater(return_sign['w'], q['w'])
                         self.assertGreater(return_sign['h'], q['h'])
                         self.assertLess(return_sign['w'], q['w'] * 1.04)
+                        signed_widths.append((q['w'], q['h'], return_sign['w'], return_sign['h']))
                         self.assertGreater((q['at'][:2]-a) @ outward, .05)
                         self.assertGreater(q['at'][2]-q['h']/2, fs.ZT)
                         self.assertLess(q['at'][2]+q['h']/2, fs.TOP-.55)
+            self.assertEqual(len(set(signed_widths)), 1, "both faces must share the two sign textures")
         finally:
+            sc.rng = prior_rng
             sc.MATS[:] = prior_mats
             sc.MAT.clear()
             sc.MAT.update(prior_mat)
