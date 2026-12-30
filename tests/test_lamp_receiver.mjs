@@ -1,39 +1,29 @@
 import assert from 'node:assert/strict';
-import {projectGroundLights} from '../lamp_receiver_core.mjs';
-
-const rec=(p,index)=>({positions:new Float32Array(p.flat()),index:index?new Uint32Array(index):undefined});
-const lamp=[{x:0,y:0}];
-// Actual slope y=.3*x+.2*z with the clip crossing a long triangle.
-const slope=rec([[-20,-10,-20],[20,2,-20],[20,10,20],[-20,-2,20]],[0,2,1,0,3,2]);
-const result=projectGroundLights([slope],lamp,5.5);
-assert(result.triangles>0&&result.clipped>0&&!result.capped);
-for(let i=0;i<result.position.length;i+=3){
-  const [x,y,z]=result.position.slice(i,i+3);
-  assert(Math.abs(x)<=5.50001&&Math.abs(z)<=5.50001);
-  assert(Math.abs(y-.3*x-.2*z)<1e-5,[x,y,z]);
-}
-// Separate rendered sidewalk/road surface faces; do not interpolate a fake ramp
-// over the curb or raise the entire light to the higher lamp base.
-const road=rec([[-4,.16,-4],[-4,.16,4],[0,.16,4],[-4,.16,-4],[0,.16,4],[0,.16,-4]]);
-const walk=rec([[0,.28,-4],[0,.28,4],[4,.28,4],[0,.28,-4],[4,.28,4],[4,.28,-4]]);
-const step=projectGroundLights([road,walk],lamp,3);
-for(let i=0;i<step.position.length;i+=3){
-  const [x,y]=step.position.slice(i,i+2);
-  assert(Math.abs(y-(x<0?.16:x>0?.28:y))<1e-6);
-  assert(Math.abs(y-.16)<1e-6||Math.abs(y-.28)<1e-6);
-}
-assert(step.triangles>0);
-assert.deepEqual(projectGroundLights([road],[{x:50,y:50}],5.5).triangles,0);
-assert.equal(projectGroundLights([road],[],5.5).triangles,0);
-const distant=projectGroundLights([rec([[18,2,-10],[18,2,10],[22,2,10]])],[{x:20,y:0}],5.5);
-assert(distant.triangles>0&&distant.origin[0]===20&&distant.origin[1]===0);
-for(const u of distant.uv)assert(u>=-1e-6&&u<=1+1e-6);
-// Wet streak projection uses the wider 14m support, same receiver heights.
-const wet=projectGroundLights([slope],lamp,14);
-assert(wet.triangles>0);
-for(let i=0;i<wet.position.length;i+=3){const [x,y,z]=wet.position.slice(i,i+3);assert(Math.abs(y-.3*x-.2*z)<1e-5)}
-// Pathological geometry remains bounded without making extra draw calls.
-const dense=rec(Array.from({length:5000},()=>[[0,.16,0],[1,.16,0],[0,.16,1]]).flat());
-const bounded=projectGroundLights([dense],lamp,5.5);
-assert.equal(bounded.triangles,4096);assert.equal(bounded.capped,true);
-console.log('Ground light receiver projection: actual slope/curb faces, wet reach, UV/position, bounds and work cap PASS');
+import {rasterGroundLights,touchesLight,POOL_RADIUS,WET_REACH} from '../lamp_receiver_core.mjs';
+const b=[-16,-16,16,16],res=256,src={x:0,y:0,radius:POOL_RADIUS,reflect:true};
+const read=(r,x,y,bounds=b,n=res)=>{const i=Math.floor((x-bounds[0])/(bounds[2]-bounds[0])*n),j=Math.floor((bounds[3]-y)/(bounds[3]-bounds[1])*n);return [...r.rgba.slice(4*(j*n+i),4*(j*n+i)+4)]};
+const low=rasterGroundLights([src],b,res,true);
+assert.equal(low.used,1);assert(read(low,0,0)[0]>115);assert(read(low,3,0)[0]>15);assert.equal(read(low,6,0)[0],0);
+assert.equal(read(low,0,0)[3],0);
+// Receiver-only light contains no position/height or triangles. Each
+// material samples XZ on its own actual geometry, including curb elevations.
+assert.equal(low.rgba.length,res*res*4);
+const repeated=rasterGroundLights([src,src,src],b,res,true);assert.equal(read(repeated,0,0)[0],255);
+const wet=rasterGroundLights([src],b,res,false),q=read(wet,7,0);
+assert.equal(q[0],0);assert.equal(q[3],255);assert(Math.abs((q[1]/255*2-1)*14+7)<.25);assert(Math.abs((q[2]/255*2-1)*14)<.25);
+assert.equal(read(wet,15,0)[3],0);
+const shop=rasterGroundLights([{...src,radius:2.5,reflect:false}],b,res,false);
+assert(read(shop,1,0)[0]>0);assert.equal(read(shop,3,0)[0],0);assert.equal(read(shop,1,0)[3],0);
+// The same mapped light crossing a tile boundary paints both receivers,
+// independent of whether the lamp and the sampled pavement are in one tile.
+const lamp={x:-.2,y:0,radius:POOL_RADIUS},a=[-16,-8,0,8],c=[0,-8,16,8];
+assert(touchesLight(lamp,a,true)&&touchesLight(lamp,c,true));
+const al=rasterGroundLights([lamp],a,128,true),cl=rasterGroundLights([lamp],c,128,true);
+assert(Math.abs(read(al,-.1,0,a,128)[0]-read(cl,.1,0,c,128)[0])<10);
+assert(!touchesLight(src,[6,6,16,16],true));assert(touchesLight(src,[6,6,16,16],false));
+assert.throws(()=>rasterGroundLights([src],b,513,true));
+assert.throws(()=>rasterGroundLights([src],[0,0,0,1],100,true));
+const lamps=Array.from({length:40},(_,i)=>({x:3+(i%8)*16,y:3+Math.floor(i/8)*23,reflect:true}));
+const start=performance.now();let raster;
+for(let i=0;i<10;i++)raster=rasterGroundLights(lamps,[0,0,128,128],233,true);
+console.log('Ground-lamp field: radial falloff, wet offsets, shop exclusion, cross-tile, cap PASS; 40-light Low tile average',((performance.now()-start)/10).toFixed(2),'ms, texture',raster.rgba.byteLength,'bytes');

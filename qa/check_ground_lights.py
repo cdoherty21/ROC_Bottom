@@ -44,19 +44,27 @@ try:
               r.clock().running=false;r.clock().hour=20.85;
               r.weather().set({...r.shell().settings,time:'night',weather:'sun',season:'fall',clock:'frozen'});
               r.weather().setSky(skyAt(20.85));
-              const lamps=[];r.scene.traverse(o=>{if(o.name==='street-lamp-glow'&&o.getObjectByName('street-lamp-ground-pool'))for(const l of o.userData.lightSources)lamps.push(l)});
+              const lamps=[];r.scene.traverse(o=>{if(o.name==='street-lamp-glow')for(const l of o.userData.lightSources)lamps.push(l)});
               lamps.sort((a,b)=>Math.hypot(a.x-r.me.x,a.y-r.me.y)-Math.hypot(b.x-r.me.x,b.y-r.me.y));
               const points=[];
-              for(const l of lamps.slice(0,16))for(const dist of [2.4,3.1,1.8])for(let i=0;i<16;i++){
-                const a=i*Math.PI/8,dx=Math.cos(a),dy=Math.sin(a),x=l.x-dx*dist,y=l.y-dy*dist,z=r.walkGround(x,y,l.ground+.6);
+              const car=r.ow()?.car,segmentDistance=(px,py,x,y,X,Y)=>{
+                const a=X-x,b=Y-y,t=Math.max(0,Math.min(1,((px-x)*a+(py-y)*b)/(a*a+b*b||1)));return Math.hypot(px-x-a*t,py-y-b*t);
+              };
+              for(const l of lamps.slice(0,20))for(const dist of [1.8,2.4,3.1])for(let i=0;i<16;i++){
+                const a=i*Math.PI/8,sx=Math.cos(a),sy=Math.sin(a),x=l.x-sx*dist,y=l.y-sy*dist,z=r.walkGround(x,y,l.ground+.6);
                 if(!Number.isFinite(z)||l.ground+.32-z<.22||l.ground+.32-z>.75||r.characterSolid(x,y,z,{includeOccupied:true}))continue;
-                const cameraX=x-dx*4.8,cameraY=y-dy*4.8,alt=z+2.1;
-                if(!r.region()?.contains(cameraX,cameraY)||r.colliderHit(cameraX,cameraY,alt))continue;
-                if([1,2,3,4].some(d=>r.colliderHit(x-dx*d,y-dy*d,z+1.2+d*.16)))continue;
-                const f=r.walkGround(cameraX,cameraY,alt);
-                if(Math.abs(f-z)>.6)continue;
-                points.push({x,y,z,l,cameraX,cameraY,alt,heading:Math.atan2(dy,dx),yaw:Math.atan2(-dx,dy),pitch:Math.atan2(.85-2.1,4.8),dist,
-                  score:.1*Math.hypot(x+663.6000427178961,y-538.1378709830383)+dist*2+Math.abs((l.ground+.32-z)-.42)*12});
+                for(const turn of [Math.PI*.67,-Math.PI*.67,Math.PI*.5,-Math.PI*.5,0]){
+                  const angle=a+turn,dx=Math.cos(angle),dy=Math.sin(angle),cameraX=x-dx*4.8,cameraY=y-dy*4.8,alt=z+2.1;
+                  // Keep the actual parked personal car out of the entire camera
+                  // sightline. The earlier fixture showed only the actor's head.
+                  if(car?.placed&&segmentDistance(car.x,car.y,x,y,cameraX,cameraY)<3.7)continue;
+                  if(!r.region()?.contains(cameraX,cameraY)||r.colliderHit(cameraX,cameraY,alt))continue;
+                  if([.7,1.4,2.1,2.8,3.5,4.2].some(d=>r.colliderHit(x-dx*d,y-dy*d,z+1.0+d*.23)||r.characterSolid(x-dx*d,y-dy*d,r.walkGround(x-dx*d,y-dy*d,z+.6),{includeOccupied:true})))continue;
+                  const f=r.walkGround(cameraX,cameraY,alt);
+                  if(Math.abs(f-z)>.6)continue;
+                  points.push({x,y,z,l,cameraX,cameraY,alt,heading:angle,yaw:Math.atan2(-dx,dy),pitch:Math.atan2(.85-2.1,4.8),dist,
+                    score:.13*Math.hypot(x+663.6000427178961,y-538.1378709830383)+dist*2+Math.abs((l.ground+.32-z)-.42)*12+(turn===0?1:0)});
+                }
               }
               points.sort((a,b)=>a.score-b.score);const f=points[0];
               if(!f)throw Error('No safe actual lamp fixture, nearby lamps '+lamps.length);
@@ -75,12 +83,12 @@ try:
               const projected=(x,y,z)=>{const q=new THREE.Vector3(x,y,z).project(r.camera);return [(q.x*.5+.5)*r.renderer.domElement.width,(.5-q.y*.5)*r.renderer.domElement.height]};
               const lowFoot=projected(r.me.x,b.min.y,-r.me.y),highHead=projected(r.me.x,b.max.y,-r.me.y);
               const actors={native,grounded:r.me.grounded,ground,drawZ:r.me.drawZ,rootY:rig.root.getWorldPosition(new THREE.Vector3()).y,sole:b.min.y,head:b.max.y,footPx:lowFoot,headPx:highHead};
-              const pairs=[],meshes=[];r.scene.traverse(o=>{
-                if(o.name==='street-lamp-glow'&&o.userData.lightSources){pairs.push([o,null]);}
-                if(o.name==='street-lamp-ground-pool'||o.name==='street-lamp-wet-reflection'||o.name==='shop-ground-spill')meshes.push(o);
-              });
-              const stats={pools:meshes.filter(o=>o.name==='street-lamp-ground-pool').length,triangles:meshes.reduce((n,o)=>n+(o.userData.projectedTriangles||0),0),capped:meshes.filter(o=>o.userData.capped).length,
-                sourceCount:pairs.reduce((n,[o])=>n+o.userData.lightSources.length,0)};
+              const pairs=[];r.scene.traverse(o=>{if(o.name==='street-lamp-glow'&&o.userData.lightSources)pairs.push([o,null]);});
+              const layers=[...r.chunks.values()].map(c=>c.groundLight).filter(Boolean);
+              const stats={layers:layers.length,receivers:layers.reduce((n,l)=>n+l.bindings.length,0),textureBytes:layers.reduce((n,l)=>n+l.texture.image.data.byteLength,0),
+                sourceCount:pairs.reduce((n,[o])=>n+o.userData.lightSources.length,0),extraGeometry:0};
+              const groundEnabled=value=>layers.forEach(l=>l.uniforms.rocGroundEnabled.value=value);
+              const wetEnabled=value=>layers.forEach(l=>l.uniforms.rocWetStreakEnabled.value=value);
               const capture=()=>{
                 const info=r.renderer.info,reset=info.autoReset;info.autoReset=false;info.reset();
                 try{r.renderReview();return {image:r.renderer.domElement.toDataURL('image/png'),calls:info.render.calls,triangles:info.render.triangles};}
@@ -88,21 +96,31 @@ try:
               };
               const after=capture();
               const rigRoot=rig.root;rigRoot.visible=false;const noActor=capture();rigRoot.visible=true;
-              meshes.forEach(o=>o.visible=false);const noGroundLight=capture();meshes.forEach(o=>o.visible=true);
+              groundEnabled(0);const noGroundLight=capture();
               for(const pair of pairs){const [o]=pair;const oldGroup=old.lampGlow(o.userData.lightSources,{low}).group;o.parent.add(oldGroup);o.visible=false;pair[1]=oldGroup;}
               old.tickStreet();
-              const before=capture();
               const oldPool=pairs[0]?.[1].children.find(o=>o.isInstancedMesh&&o.material.transparent);
+              const oldShops=[];
+              if(oldPool&&!low)for(const c of r.chunks.values()){
+                const lights=(c.group?.userData.groundLightSources||[]).filter(l=>l.reflect===false);
+                if(!lights.length)continue;
+                const g=new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),p=new THREE.InstancedMesh(g,oldPool.material,lights.length);
+                const m=new THREE.Matrix4(),q=new THREE.Quaternion();
+                lights.forEach((l,i)=>p.setMatrixAt(i,m.compose(new THREE.Vector3(l.x,l.ground+.32,-l.y),q,new THREE.Vector3(5,1,5))));
+                p.computeBoundingSphere();p.renderOrder=2;c.group.add(p);oldShops.push(p);
+              }
+              const before=capture();
               stats.baselineOpacity=oldPool?.material.opacity;stats.night=NIGHT.value;
               for(const [o,oldGroup] of pairs){o.visible=true;oldGroup.parent.remove(oldGroup);}
+              for(const p of oldShops){p.parent.remove(p);p.geometry.dispose();p.dispose();}
+              groundEnabled(1);
               let wetAfter=null,wetNoStreak=null;
               if(!low){
                 // Exercise the real wet-streak shader at fully wet pavement on
                 // this same frozen pose. Both frames have identical wet uniform.
                 const savedWet=WET.value;WET.value=1;
-                const streaks=meshes.filter(o=>o.name==='street-lamp-wet-reflection');
-                wetAfter=capture();streaks.forEach(o=>o.visible=false);wetNoStreak=capture();
-                streaks.forEach(o=>o.visible=true);WET.value=savedWet;
+                wetAfter=capture();wetEnabled(0);wetNoStreak=capture();
+                wetEnabled(1);WET.value=savedWet;
               }
               return {before,after,noActor,noGroundLight,wetAfter,wetNoStreak,actors,stats};
             }""",{"low":not args.auto,"tag":tag})
@@ -114,9 +132,9 @@ try:
             assert payload["actors"]["native"] and payload["actors"]["grounded"]
             assert abs(payload["actors"]["drawZ"]-payload["actors"]["ground"])<.035,payload["actors"]
             assert abs(payload["actors"]["sole"]-payload["actors"]["ground"])<.15,payload["actors"]
-            assert payload["stats"]["pools"]>0 and payload["stats"]["triangles"]>0
-            assert not payload["stats"]["capped"],payload["stats"]
+            assert payload["stats"]["layers"]>0 and payload["stats"]["receivers"]>0
             assert payload["after"]["calls"]<=payload["before"]["calls"]+2,(payload["after"],payload["before"])
+            assert payload["after"]["triangles"]<=payload["before"]["triangles"]+1000,(payload["after"],payload["before"])
             assert not errors and not shader_errors,(errors,shader_errors)
             # Mask actual visible actor pixels via a same-frame render without the
             # rig. Compare only lower silhouette pixels, not surrounding pavement.
@@ -138,7 +156,9 @@ try:
                         elif change>6:wet_ground+=1
             delta.sort();median=delta[len(delta)//2] if delta else 0
             payload["visual"]={"lowerActorPixels":len(delta),"lowerActorMedianExcessBrightnessBefore":median,"lowerActorPixelsImprovedBy20":sum(d>20 for d in delta),"groundPixelsStillLit":ground_lit}
-            if wet_actor:payload["visual"].update(wetActorMedianBrightnessChange=sorted(wet_actor)[len(wet_actor)//2],wetGroundPixelsStillLit=wet_ground)
+            if wet_actor:
+                wet_ground=sum(lum(wet_a.getpixel((x,y)))-lum(wet_b.getpixel((x,y)))>6 for y in range(int(.45*h),h) for x in range(w))
+                payload["visual"].update(wetActorMedianBrightnessChange=sorted(wet_actor)[len(wet_actor)//2],wetGroundPixelsStillLit=wet_ground)
             (out/f"{quality}-measurements.json").write_text(json.dumps({"fixture":fixture,**payload},indent=2))
             assert len(delta)>30 and sum(d>20 for d in delta)>10,payload["visual"]
             assert ground_lit>20,payload["visual"]

@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Receiver slope, curbs and caps
+      - name: Receiver light field, wet offsets and cross-tile continuity
         run: node tests/test_lamp_receiver.mjs
       - name: Prepare pinned game dependencies and browser
         run: |
