@@ -11,6 +11,7 @@
   "/vendor/fflate.module.js": "vendor/fflate.module.js",
   "/vehicle_fuel.mjs": "vehicle_fuel.mjs",
   "/personal_progression.mjs": "personal_progression.mjs",
+  "/personal_garage.mjs": "personal_garage.mjs",
   "/driving_core.mjs": "driving_core.mjs",
   "/drive_hud.mjs": "drive_hud.mjs",
   "/flight_core.mjs": "flight_core.mjs",

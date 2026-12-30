@@ -1,4 +1,5 @@
 import {normalizedFuel} from './vehicle_fuel.mjs';
+import {readGarage,garageWithCurrent,validGarageId} from './personal_garage.mjs';
 // Living-world rules (pure, tested in node by tests/test_world_sim.mjs): the game clock, how the sky
 // blends through the day, how busy the streets are at each hour, business hours, pedestrian personalities
 // and what they say, and the save-game record.
@@ -63,10 +64,11 @@ export function greeting(p, {rain = false, seed = 0} = {}) {
 
 // --- Save game: where the player is and what they drive; missions, Ringo and cash keep their own keys.
 export const SAVE_KEY = 'roc.save.v1';
-export function makeSave({me, car, driving, clock, health}) {
+export function makeSave({me, car, driving, clock, health, garage}) {
+  const g=garageWithCurrent(garage,car),garageId=validGarageId(car?.garageId,g,car);
   return {v: 1, at: Date.now(), player: {x: +me.x.toFixed(2), y: +me.y.toFixed(2), heading: +me.heading.toFixed(3), ...(Number.isFinite(me.z)?{z:+me.z.toFixed(2)}:{})}, driving: !!driving,
-    car: car?.placed ? {x: +car.x.toFixed(2), y: +car.y.toFixed(2), heading: +car.heading.toFixed(3), kind: car.kind, ...(Number.isFinite(car.z)?{z:+car.z.toFixed(2)}:{}), color: car.color ?? null, variant: car.variant ?? 0, health: Math.round(car.health), ...(Number.isFinite(car.fuelLitres)?{fuelLitres:+normalizedFuel(car.kind,car.fuelLitres).toFixed(5)}:{})} : null,
-    hour: clock ? +clock.hour.toFixed(3) : null, day: clock?.day ?? 0, health: Math.round(health ?? 100)};
+    car: car?.placed ? {x: +car.x.toFixed(2), y: +car.y.toFixed(2), heading: +car.heading.toFixed(3), kind: car.kind, ...(Number.isFinite(car.z)?{z:+car.z.toFixed(2)}:{}), color: car.color ?? null, variant: car.variant ?? 0, ...(garageId?{garageId}:{}), health: Math.round(car.health), ...(Number.isFinite(car.fuelLitres)?{fuelLitres:+normalizedFuel(car.kind,car.fuelLitres).toFixed(5)}:{})} : null,
+    ...(Object.keys(g.slots).length?{garage:g}:{}), hour: clock ? +clock.hour.toFixed(3) : null, day: clock?.day ?? 0, health: Math.round(health ?? 100)};
 }
 // A save is used only when it is well formed and inside the planning area (maxFrom metres from the spawn).
 export function readSave(text, spawn, maxFrom = 80000) {
@@ -77,6 +79,8 @@ export function readSave(text, spawn, maxFrom = 80000) {
   s.driving=s.driving===true&&!!s.car;
   for(const p of [s.player,s.car])if(p&&(!Number.isFinite(p.z)||Math.abs(p.z)>500))delete p.z;
   if(s.car){if(Number.isFinite(s.car.fuelLitres))s.car.fuelLitres=normalizedFuel(s.car.kind,s.car.fuelLitres);else delete s.car.fuelLitres;}
+  if(s.garage)s.garage=readGarage(s.garage);
+  if(s.car?.garageId&&!validGarageId(s.car.garageId,s.garage,s.car))delete s.car.garageId;
   if (s.hour != null && !(s.hour >= 0 && s.hour < 24)) s.hour = null;
   return s;
 }

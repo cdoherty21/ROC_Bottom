@@ -24,6 +24,7 @@ import {makeSave, greeting, respawnSite, wakeLines} from '/world_sim.js';
 import {shopState, buy, shopAt, hoursLabel, Pickups} from '/shops.js';
 import {createStory} from '/story3d.js';
 import {PALETTES,canPaintKind,serviceReason,repairQuote,renderPersonalGarage} from '/personal_progression.mjs';
+import {readGarage,garageWithCurrent,validGarageId,garagePlan,garageLabel,renderGarageCollection} from '/personal_garage.mjs';
 import {createSideMissions} from '/side_mission3d.js';
 import {createExplorer,captureExplorerPhoto} from '/collectibles3d.js';
 import {offers as jobOffers, Delivery, clock as jobClock} from '/jobs.js';
@@ -296,7 +297,7 @@ export function createOpenWorld(api) {
     if (!LOW) { const beam = new THREE.SpotLight(0xfff2d0, 0, 55, .55, .45, 1.2); beam.position.set(0, .75, d.len / 2); beam.target.position.set(0, -.6, d.len / 2 + 16); body.add(beam, beam.target); L.beam = beam; }
     return L;
   }
-  let carColor = api.demoCar?.color ?? 0xb79ad8, pendingCar = null;
+  let carColor = api.demoCar?.color ?? 0xb79ad8, pendingCar = null, garage=readGarage(null);
   let demoPending=!!api.demoCar;
   setCarBody(demoPending?api.demoCar.kind:'hatch',carColor,api.demoCar?.variant);
   car.fuelLitres=initialFuel(car.kind,'home:'+S.car.x+':'+S.car.y,.38,.94);
@@ -779,7 +780,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     // Borrow a traffic car (GTA-style, but polite): the driver hops out and walks off grumbling.
     const tc = traffic.cars.filter(c => Math.hypot(me.x - c.x, me.y - c.y) < 3.6).sort((a, b) => Math.hypot(me.x - a.x, me.y - a.y) - Math.hypot(me.x - b.x, me.y - b.y))[0];
     if (tc && !me.swimming && !me.action) {
-      traffic.cars.splice(traffic.cars.indexOf(tc), 1);
+      archiveOwnedRide();traffic.cars.splice(traffic.cars.indexOf(tc), 1);
       Object.assign(car, {x: tc.x, y: tc.y, z: tc.z ?? vehicleGroundAt(tc.x, tc.y, me.z + .6), heading: tc.heading, speed: 0, steer: 0, vx: 0, vy: 0, r: 0, health: 100, placed: true}); wreckSaid = false;
       carColor = carColors[tc.color]; setCarBody(tc.kind || TRAFFIC_MIX[idNum(tc.id) % TRAFFIC_MIX.length], carColor, fleetVariant(tc.kind || TRAFFIC_MIX[idNum(tc.id) % TRAFFIC_MIX.length],idNum(tc.id)));
       car.fuelLitres=normalizedFuel(car.kind,tc.fuelLitres,'traffic:'+tc.id);car.fuelEmptyNotified=false;
@@ -1138,7 +1139,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       }
     }
     if(!best)return false;
-    stopCar();pendingCar=null;carColor=kind==='pickup'?0x79c7d0:kind==='van'?0xf3f0e9:kind==='plow'?0xd9641a:0x5e6872;
+    archiveOwnedRide();stopCar();pendingCar=null;carColor=kind==='pickup'?0x79c7d0:kind==='van'?0xf3f0e9:kind==='plow'?0xd9641a:0x5e6872;
     setCarBody(kind,carColor,0);Object.assign(car,createVehicle(kind,best.x,best.y,best.heading),{z:best.z,placed:true,engine:false,lights:false,signal:0,fuelLitres:initialFuel(kind,'assigned:'+best.x+':'+best.y,.65,.98),fuelEmptyNotified:false});carMesh.visible=true;wreckSaid=false;return true;
   }
   const sideSafeWalk=(x,y)=>loaded(x,y)&&nav.walkable(x,y)&&api.sidewalkAt?.(x,y)!=='vehicle';
@@ -1159,6 +1160,62 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     useGear:kind=>{if(kind==='health')police.health+=25;else if(kind==='armor')police.armor+=25;else if(kind==='repair')car.health=Math.min(100,car.health+30);else if(kind==='fuel'){car.fuelLitres=Math.min(fuelCapacity(car.kind),car.fuelLitres+15);car.fuelEmptyNotified=false;}api.saveNow?.();}});
   // Personal services share the existing parked vehicle, physics and persistent
   // wallet. No new vehicle holder, company ledger, shop business claim or fuel fees.
+  function garageCurrent(){return {...car,color:carColor};}
+  // Preserve a purchased ride before a loaner or story vehicle replaces the
+  // single live holder. An unregistered temporary ride never becomes a slot.
+  function archiveOwnedRide(){
+    garage=garageWithCurrent(garage,car.placed?garageCurrent():pendingCar);
+    car.garageId=null;
+  }
+  function garageParking(v){
+    if(api.sidewalkAt&&api.sidewalkAt(car.x,car.y)!=='vehicle')return null;
+    const road=roadAt(car.x,car.y,car.z)?.r;
+    if(road&&(road.bridge||road.tunnel||['motorway','motorway_link','trunk','trunk_link','primary','primary_link'].includes(road.highway)))return null;
+    const origin={x:car.x,y:car.y,z:vehicleGroundAt(car.x,car.y,car.z+.6)};
+    if(!Number.isFinite(origin.z)||Math.abs(origin.z-car.z)>.65)return null;
+    const dims=bodyDims(v.kind,v.variant),heading=car.heading;
+    if(!Number.isFinite(heading))return null;
+    const poly=hullRing(origin.x,origin.y,heading,dims),top=origin.z+(dims.height||1.53);
+    if(footprint(origin.x,origin.y,heading,dims,.1).some(([x,y])=>{
+      const z=vehicleGroundAt(x,y,origin.z+.6);
+      return !Number.isFinite(z)||Math.abs(origin.z-z)>.65||!!vehicleGroundContact(x,y,origin,contactEnv,z);
+    })||vehicleHullHit(poly,origin.z+.05,top)||vehicleCollisionShapes(origin.x,origin.y,origin.z,car,true).some(b=>polygonHitsPrism(poly,origin.z+.05,top,b))||
+      capsuleHitsPrism(me.x,me.y,me.z,vehiclePrism({...origin,heading},dims,origin.z)))return null;
+    return {...origin,heading};
+  }
+  function garageAction(action,id){
+    const current=garageCurrent(),plan=garagePlan(garage,current,action,id,key=>police.hasPersonal(key));
+    if(!plan){toast('That ride or title is unavailable.');return false;}
+    // The same safe loaded parking space must fit the replacement vehicle
+    // and its full hull; never create another scene holder or move the player.
+    const park=garageParking(plan.vehicle);
+    if(!park){toast('Park off busy roads on level, open ground and stand clear of the car.');return false;}
+    if(plan.title){
+      const receipt=police.unlockPersonal(plan.title,plan.price);
+      if(!receipt.ok){toast(receipt.reason==='cash'?'Not enough personal cash.':'Could not save the vehicle title.');return false;}
+    }
+    const oldGarage=garage,oldCar={...car,garageId:car.garageId??null},oldColor=carColor,oldWreck=wreckSaid;
+    try{
+      garage=plan.garage;
+      if(plan.register)car.garageId=plan.id;
+      else{
+        stopCar();pendingCar=null;
+        carColor=plan.vehicle.color;setCarBody(plan.vehicle.kind,carColor,plan.vehicle.variant);
+        Object.assign(car,createVehicle(plan.vehicle.kind,park.x,park.y,park.heading),park,plan.vehicle,{garageId:plan.id,placed:true,engine:false,lights:false,signal:0,fuelEmptyNotified:false});
+        carMesh.visible=true;wreckSaid=false;
+      }
+      if(api.saveNow?.()!==true)throw Error('garage save failed');
+    }catch{
+      garage=oldGarage;carColor=oldColor;
+      if(!plan.register)setCarBody(oldCar.kind,oldColor,oldCar.variant);
+      Object.assign(car,oldCar);wreckSaid=oldWreck;
+      // An acquired title remains an idempotent receipt. If the current
+      // save failed, retry with no further charge instead of awarding a copy.
+      toast(plan.title?'Title saved. Retry to finish with no additional charge.':'Could not save the exchange. Your previous ride is unchanged.');
+      return false;
+    }
+    uiSound('purchase');toast(plan.register?'Current ride registered.':garageLabel(plan.vehicle)+' retrieved.');return true;
+  }
   function personalContext(){
     return {enabled:!api.review&&!api.demoCar&&!api.storyPreview,
       blocked:!!(api.busy?.()||api.failureActive?.()||storyLayer?.working||storyLayer?.enabled&&storyLayer.story.state.active||!!sideLayer?.core?.mission||!!job||police.wanted.stars>0),
@@ -1167,10 +1224,12 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       cash:police.cash,health:car.health,kind:car.kind,color:carColor,name:carMesh.userData.name,hasPersonal:id=>police.hasPersonal(id)};
   }
   const personalProgression={
-    render:()=>renderPersonalGarage(personalContext()),
+    render:()=>{const c=personalContext(),blocked=!!serviceReason(c);return renderPersonalGarage(c,renderGarageCollection(garage,{current:garageCurrent(),cash:police.cash,hasTitle:key=>police.hasPersonal(key),canPark:v=>!blocked&&!!garageParking(v)},blocked));},
+    parkingReady:v=>!serviceReason(personalContext())&&!!garageParking(v||garageCurrent()),
     paintUnlock:id=>PALETTES.some(p=>p.id===id)?police.unlockPersonal('paint:'+id,0):{ok:false},
     act(name,arg){
       const c=personalContext(),reason=serviceReason(c);if(reason){toast(reason);return false;}
+      if(name.startsWith('personal-garage-'))return garageAction(name.slice('personal-garage-'.length),arg);
       if(name==='personal-paint'){
         const p=PALETTES.find(p=>p.id===arg);if(!p||!canPaintKind(c.kind)||c.color===p.color)return false;
         const r=police.unlockPersonal('paint:'+p.id,p.price);
@@ -1223,7 +1282,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     if(kind!==car.kind||variant!==car.variant||(pc.color??carColor)!==carColor){
       carColor=pc.color??carColor;setCarBody(kind,carColor,variant);
     }
-    Object.assign(car,{x:pc.x,y:pc.y,z:origin.z,heading,health:pc.health??100,vx:0,vy:0,vz:0,r:0,speed:0,steer:0,pitch:0,roll:0,engine:false,placed:true,fuelLitres:normalizedFuel(kind,pc.fuelLitres,'saved:'+pc.x+':'+pc.y),fuelEmptyNotified:false});
+    Object.assign(car,{x:pc.x,y:pc.y,z:origin.z,heading,garageId:pc.garageId??null,health:pc.health??100,vx:0,vy:0,vz:0,r:0,speed:0,steer:0,pitch:0,roll:0,engine:false,placed:true,fuelLitres:normalizedFuel(kind,pc.fuelLitres,'saved:'+pc.x+':'+pc.y),fuelEmptyNotified:false});
     carMesh.visible=true;
     if(resume){
       enterCar();
@@ -1301,9 +1360,10 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     weaponPose, viewWeapon, get sights(){return sights;}, get wheelOpen(){return wheelOpen;}, pistol, get pistolStance() { return pistol.stance; },
     ringo, missions, story:storyLayer, personalProgression, sideMissions:sideLayer, explorer, car, traffic, arsenal, nav, targets, command, enterCar, exitCar, releaseAt, vehicleCollisionShapes, interact, fire, items, openWheel, closeWheel, police, junctions3d, graph: () => graph, punch, inReach, strike,
     hurt: (amount, why) => police.hurt(amount, why),
-    save: clock => makeSave({me:boarding?{...me,...boarding.safe}:me, car: {...car, color: carColor}, driving, clock, health: police.health}),
+    save: clock => makeSave({me:boarding?{...me,...boarding.safe}:me, car:car.placed?garageCurrent():pendingCar?{...pendingCar,placed:true}:garageCurrent(), driving:driving||(!car.placed&&pendingCar?.resumeDriving===true), clock, health:police.health, garage}),
     // Restore a save (play3d calls this once the world around the saved spot has loaded).
     restore(sv) {
+      garage=readGarage(sv.garage);
       if (sv.health) police.health = Math.max(40, sv.health);
       if(sv.car)pendingCar={...sv.car,resumeDriving:sv.driving===true&&Math.hypot(sv.player.x-sv.car.x,sv.player.y-sv.car.y)<=1.25};
     }, drawMap: (g, toScreen, scale) => {
