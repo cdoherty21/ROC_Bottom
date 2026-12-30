@@ -41,10 +41,12 @@ try{
   const raw=zlib.gzipSync(Buffer.concat(['a','b'].map(id=>Buffer.from(toneKey(id)+'667078','hex'))));
   fs.writeFileSync(path.join(source,'roof-0.bin.gz'),raw);
   fs.writeFileSync(path.join(source,'roof-tones.json'),JSON.stringify({schema:'roc-roof-tone/1',base_map_commit:'a',world_id:'world',files:[{file:'roof-0.bin.gz',records:2,sha256:sha(raw)}],counts:{sampled:2}}));
-  const result=packMediumRoof(map,source);assert.equal(result.applied_ids,1);assert.equal(result.preserved_prior_roofs,1);
+  fs.writeFileSync(path.join(map,'about.json'),JSON.stringify({commit:'new-paint'}));
+  assert.match(packMediumRoof(map,source).skipped,/not derived/);
+  const result=packMediumRoof(map,source,{verifiedExtensionBaseCommit:'a'});assert.equal(result.applied_ids,1);assert.equal(result.preserved_prior_roofs,1);assert.equal(result.base_map_commit,'a');assert.equal(result.published_map_commit,'new-paint');
   const newFeatures=read(tile).features;assert.equal(newFeatures[0].roof_photo_swatch,'#667078');
   assert.deepEqual({...newFeatures[0],roof_photo_swatch:undefined},{...features[0],roof_photo_swatch:undefined});
   assert.deepEqual(newFeatures.slice(1),features.slice(1));assert.notEqual(read(path.join(map,'snapshot.json.gz')).world.chunks[0].hash,'before');
-  const repeat=packMediumRoof(map,source);assert.equal(repeat.changed_chunks,0);
+  const repeat=packMediumRoof(map,source,{verifiedExtensionBaseCommit:'a'});assert.equal(repeat.changed_chunks,0);
 }finally{fs.rmSync(root,{recursive:true,force:true});}
 console.log('Medium-building: source heights, stable footprints, bounded trim, licensed atlas, immutable roof evidence merge passed.');
