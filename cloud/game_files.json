@@ -1,4 +1,5 @@
 {
+  "/ambient_stops.mjs": "ambient_stops.mjs",
   "/failure_state.mjs": "failure_state.mjs",
   "/failure_body.mjs": "failure_body.mjs",
   "/failure.css": "failure.css",

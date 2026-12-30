@@ -153,6 +153,7 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/shafts.js":("shafts.js","application/javascript; charset=utf-8"),
           "/facade_layout.mjs":("facade_layout.mjs","application/javascript; charset=utf-8"),
           "/facade_fx.js":("facade_fx.js","application/javascript; charset=utf-8"),
+          "/ambient_stops.mjs":("ambient_stops.mjs","application/javascript; charset=utf-8"),
           "/gameplay.js":("gameplay.js","application/javascript; charset=utf-8"),
           "/open_world.js":("open_world.js","application/javascript; charset=utf-8"),
           "/highway_visual_core.mjs":("highway_visual_core.mjs","application/javascript; charset=utf-8"),"/highway_visuals3d.js":("highway_visuals3d.js","application/javascript; charset=utf-8"),

@@ -795,7 +795,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     const shop = shopAt(SHOPS, me.x, me.y, 3.5); if (shop) { openShop(shop); return true; }
     // Talk to the pedestrian in front (what they say depends on who they are, the weather, and what they saw).
     const pt = inReach(me.x, me.y, me.heading, 2.4, .3).find(t => t.kind === 'ped');
-    if (pt && traffic.talkTo(pt.p, me)) { say([greeting(pt.p, {rain: api.world?.().rain, seed: idNum(pt.p.id) + Math.floor(performance.now() / 9000)})], 5); return true; }
+    if (pt && traffic.talkTo(pt.p, me)) { say([greeting(pt.p, {rain: api.world?.().rain, hour: api.world?.().hour, seed: idNum(pt.p.id) + Math.floor(performance.now() / 9000)})], 5); return true; }
     const lore = (DATA.lore || []).map(l => ({...l, d: Math.hypot(me.x - l.x, me.y - l.y)})).filter(l => l.d < 3).sort((a, b) => a.d - b.d)[0];
     if (lore) {
       const key = 'lore:' + lore.id, first = !missions.state.collected.includes(key);
@@ -1621,7 +1621,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       if (car.placed) obstacles.push({x: car.x, y: car.y, r: 2.2});
       const scared = driving && Math.abs(car.speed) > 4 ? [{x: car.x, y: car.y, r: 7, t: 1}] : [];
       for (const c of police.cars) obstacles.push({x: c.v.x, y: c.v.y, r: 2.2, id: c.id});
-      traffic.update(dt, {player: {x: me.x, y: me.y}, obstacles, hidden, carMotionAllowed:trafficMotionAllowed, carSpawnAllowed: (x,y) => loaded(x,y) && !colliderHit(x,y,groundAt(x,y)+.7), commotion: [...commotion, ...scared], blocked: walkBlocked, sidewalk:pedSidewalk, sirens: police.sirens, ...(api.world ? {density: api.world().density, rain: api.world().rain, hour:api.world().hour, day:api.world().day} : {})});
+      traffic.update(dt, {player: {x: me.x, y: me.y}, obstacles, hidden, carMotionAllowed:trafficMotionAllowed, carSpawnAllowed: (x,y) => loaded(x,y) && !colliderHit(x,y,groundAt(x,y)+.7), commotion: [...commotion, ...scared], blocked: walkBlocked, sidewalk:pedSidewalk, ambientShops:plaquesPlaced?SHOPS.filter(sh=>sh.kind!=='courier'&&sh.lit):[], sirens: police.sirens, ...(api.world ? {density: api.world().density, rain: api.world().rain, hour:api.world().hour, day:api.world().day} : {})});
       for (const ev of traffic.events.splice(0)) if (ev.type === 'honk') { const d = camera.position, f = viewDir(), dx = ev.x - d.x, dy = ev.y + d.z, L = Math.hypot(f.x, f.y) || 1; blip('horn', {x: dx * f.y / L - dy * f.x / L, y: dx * f.x / L + dy * f.y / L}); }
       npcAudioTick(dt);
       police.update(dt);
