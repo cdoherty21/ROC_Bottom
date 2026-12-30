@@ -3385,6 +3385,7 @@ function placeCrowns() {
   for (const c of chunks.values()) for (const b of c.colliders || []) {
     const key = b.f && lookKey(b.f); if (!key || !CROWNS[key] || (LOW && CROWNS[key] !== 'savingsBank') || !b.rings?.[0]) continue;
     if (KIT.built.get(key)) continue; // the kit model carries its own crown
+    if (photoreal(key)) continue; // so does a building made from photographs
     (tiers.get(key) || tiers.set(key, []).get(key)).push(b);
   }
   const area = r => Math.abs(r.reduce((s, p, i) => { const q = r[(i + 1) % r.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;

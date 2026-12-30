@@ -4,7 +4,7 @@ Made by `python3 tools/photoreal/status.py`; do not edit by hand. The same mark 
 
 | Mark | Meaning | Count |
 |---|---|---|
-| Built from real pictures | At least the main front follows photographs or video of that building | 63 buildings, 0 homes |
+| Built from real pictures | At least the main front follows photographs or video of that building | 65 buildings, 0 homes |
 | Estimate | Real outline, style, year and size from public records; no picture was used for its looks | 8624 homes |
 | Invented | Made for the story | 1 |
 | Plain map shape | Not built yet | everything else |
@@ -904,6 +904,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 
 | Building | Still estimated |
 |---|---|
+| 10 Franklin Street (`tenfranklin`) | The two backs are estimates. |
 | 155 East Main Street (`main155`) | Sign places are estimates. |
 | 17 East Main Street (`main17`) | the rest of the front is an estimate. Its lettering is a plain stand-in. |
 | 245 East Main Street (`main245`) | The entrance is an estimate. |
@@ -946,6 +947,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Reynolds Arcade (`reynolds`) | The carved eagle and winged heads are simplified. Sides, back and roof are estimates. |
 | Riki's Family Restaurant (`rikis`) | The back is an estimate. |
 | Rochester City Hall (`newcityhall`) | Carved heads, the dragon and the eagle are simplified. The alley side, courts and roof are estimates. |
+| Rochester Savings Bank (`savingsbank`) | Carving, medallions and the bronze scrollwork are simplified. The far bays, the west side beyond the bend, the back and the roof are estimates. |
 | Royal Cafe (`royalcafe`) | Sides and back are estimates. |
 | Rundel Memorial Library (`rundel`) | South side, roof parts, planting and steps are estimates. |
 | Seneca Building (`seneca`) | Lettering is plain and its place is an estimate. |

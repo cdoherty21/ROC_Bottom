@@ -1561,6 +1561,40 @@
    ],
    "next_step": "A picture of the street floor on Franklin Street to read the shop names; owner review.",
    "owner_reviewed": false
+  },
+  {
+   "id": "rochester-savings-bank",
+   "name": "Rochester Savings Bank",
+   "district": "downtown-core",
+   "osm_id": "osm-way-127291730",
+   "map_names": [
+    "rochester savings bank"
+   ],
+   "model": "photographic model (photoreal/savingsbank)",
+   "published_height_m": null,
+   "current_status": "RIT building with the Center for Urban Entrepreneurship.",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Rochester_Savings_Bank"
+   ],
+   "next_step": "A present-day picture of the signs; owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "ten-franklin",
+   "name": "10 Franklin Street (old Monroe County Savings Bank)",
+   "district": "downtown-core",
+   "osm_id": "osm-way-555398506",
+   "map_names": [
+    "10 franklin street (old monroe county savings bank)"
+   ],
+   "model": "photographic model (photoreal/tenfranklin)",
+   "published_height_m": null,
+   "current_status": "Present tenant not confirmed.",
+   "sources": [
+    "https://www.templebuilding.com/"
+   ],
+   "next_step": "A present-day picture of the signs; owner review.",
+   "owner_reviewed": false
   }
  ]
 }
