@@ -95,7 +95,7 @@ def surroundings(site, reach=70):
             n += 1
     x0, y0 = lo-60; x1, y1 = hi+60; N = 14
     for i in range(N):
-        for j in range(N): a, b = x0+(x1-x0)*i/N, x0+(x1-x0)*(i+1)/N; d, e = y0+(y1-y0)*j/N, y0+(y1-y0)*(j+1)/N; s.quad([(a, d, -.05), (b, d, -.05), (b, e, -.05), (a, e, -.05)], 'proxy', dens=.2)
+        for j in range(N): a, b = x0+(x1-x0)*i/N, x0+(x1-x0)*(i+1)/N; d, e = y0+(y1-y0)*j/N, y0+(y1-y0)*(j+1)/N; z = site.get('floor', -.05); s.quad([(a, d, z), (b, d, z), (b, e, z), (a, e, z)], 'proxy', dens=.2)
     print(n, 'neighbours'); return s
 
 def textures():

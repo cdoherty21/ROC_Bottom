@@ -119,6 +119,14 @@ def squares(x0, y0, x1, y1):
 def areas(): return [json.loads(f.read_text()) for f in sorted(AREAS.glob('*.json')) if f.stem != 'look']
 
 
+def floor(s, H):
+    """Where the ground falls away toward the road, the lighting's ground has to lie lower, or the end of a driveway would be buried in it and turn black."""
+    import terrain
+    z = min(terrain.height(*(h['road'][k]+(P[k]-h['road'][k])*t for k in (0, 1))) for h in H for P in h['points'] for t in (.1, .4, .7))-s['base']
+    if z > -.1: return []
+    s['floor'] = round(z-.3, 2); s['light'] = 'homes2'; return [s['floor']]
+
+
 def sites():
     """What gamepack.py needs: key -> SITE, and the shared palette."""
     from house import street, palette
@@ -128,7 +136,7 @@ def sites():
     look = json.loads((AREAS/'look.json').read_text()) if (AREAS/'look.json').exists() else {}; out = {}
     for a in areas():
         d = {k: {**v, 'look': look.get(k, {})} for k, v in a['homes'].items()}
-        for b in a['blocks']: s = street(b['key'], d, b['ids'], b['name'])[0]; s['rays'] = ('1', '32', '64'); s['light'] = 'homes1'; s['fine'] = .72; s['quick'] = hashlib.sha1(json.dumps([code, s['base'], s['feet'], b['ids'], [d[i] for i in b['ids']]], sort_keys=True).encode()).hexdigest()[:16]; out[b['key']] = s
+        for b in a['blocks']: s = street(b['key'], d, b['ids'], b['name'])[0]; s['rays'] = ('1', '32', '64'); s['light'] = 'homes1'; s['fine'] = .72; low = floor(s, [d[i] for i in b['ids']]); s['quick'] = hashlib.sha1(json.dumps([code, s['base'], s['feet'], b['ids'], [d[i] for i in b['ids']]]+low, sort_keys=True).encode()).hexdigest()[:16]; out[b['key']] = s
     return out, shared
 
 
