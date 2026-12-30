@@ -27,7 +27,7 @@ for (const id of ids) {
     assert.ok(st > .8, id + ' never stalled'); assert.ok(vStall < T.vs * 1.45, id + ' stalled fast'); assert.ok(a.z < 2400, id + ' sinks'); fly(a, 14, p => { const e = F.angles(p.q); return {throttle: 1, gear: false, pitch: p.airspeed < T.vs * 1.35 ? -.5 : .25, roll: Math.max(-1, Math.min(1, -e.bank * 2))}; }); assert.ok(!a.crashed && a.stall < .3, id + ' recovers'); }
   { // lands: down a 3 degree path, flare, wheels, brakes
     const v = T.vapp, a = F.createAircraft(id, 0, 0, 120, 0, {speed: v, throttle: .35, flaps: 1, gear: 1}); let down = null, thr = .3; a.v[2] = -v * .052;
-    const ev = fly(a, 110, p => { if (p.onGround && down == null) down = p.x; if (down != null) return {throttle: 0, brake: .8, flaps: 1, gear: true, pitch: T.tail ? .3 : 0};
+    const ev = fly(a, 110, p => { if (p.wheels[1] + p.wheels[2] > 0 && down == null) down = p.x; if (down != null) return {throttle: 0, brake: .8, flaps: 1, gear: true, pitch: T.tail && p.airspeed < T.vs * .8 ? .3 : 0};
       const agl = p.z - T.h, flare = agl < T.h * 2.4 + 5, e = F.angles(p.q), sink = flare ? -.6 - agl * .1 : -v * .055; thr = Math.max(0, Math.min(1, thr + (v - p.airspeed) * .01 * dt * 6 - (p.airspeed - v) * .002)); return {throttle: flare ? 0 : thr, flaps: 1, gear: true, pitch: Math.max(-.6, Math.min(.8, (sink - p.v[2]) * .22 + p.w[1] * .8)), roll: Math.max(-1, Math.min(1, -e.bank * 2))}; });
     assert.ok(down != null && !a.crashed, `${id} landed: ${ev.crash} z ${a.z}`); assert.ok(ev.touchdown < 3.5, `${id} touchdown ${ev.touchdown}`); assert.ok(Math.hypot(...a.v) < 3, id + ' stops'); assert.ok(a.x - down < 1900, `${id} landing roll ${a.x - down}`); assert.ok(a.health > 95); }
 }

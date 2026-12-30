@@ -18,8 +18,8 @@ const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t
 // main/nose = wheel positions [x forward, half track], h = height of the centre of mass above the ground on its wheels.
 export const TYPES = {
   skylark: {name: 'Skylark 172', real: 'Cessna 172', kind: 'prop', mass: 1050, S: 16.2, b: 11, len: 8.28, power: 134e3, static: 2900, cl0: .32, clMax: 1.55, clFlap: 2.1, cd0: .031, e: .76, roll: 1.35, pitchF: 2.9, g: 3.2, gMin: -1.2, vne: 84, main: [-.45, 1.27], nose: 1.25, h: 1.15, fixedGear: true, seats: 4, brake: .42},
-  comet: {name: 'Comet 300', real: 'Extra 300 aerobatic', kind: 'prop', mass: 870, S: 10.4, b: 8, len: 6.95, power: 224e3, static: 5200, cl0: .02, clMax: 1.5, clFlap: 1.5, cd0: .028, e: .78, roll: 6.2, pitchF: 4.6, g: 8, gMin: -6, vne: 113, main: [.75, .92], nose: -4.3, h: 1.35, fixedGear: true, tail: true, noFlaps: true, seats: 2, brake: .4, wild: true},
-  warbird: {name: 'Geneseo Mustang', real: 'P-51D Mustang', kind: 'prop', mass: 4170, S: 21.8, b: 11.28, len: 9.83, power: 1.1e6, static: 15500, cl0: .12, clMax: 1.5, clFlap: 1.95, cd0: .0185, e: .8, roll: 1.9, pitchF: 3.4, g: 6.5, gMin: -3, vne: 225, main: [.85, 1.8], nose: -5.4, h: 2.0, tail: true, seats: 1, brake: .38, wild: true},
+  comet: {name: 'Comet 300', real: 'Extra 300 aerobatic', kind: 'prop', mass: 870, S: 10.4, b: 8, len: 6.95, power: 224e3, static: 5200, cl0: .02, clMax: 1.5, clFlap: 1.5, cd0: .028, e: .78, roll: 6.2, pitchF: 4.6, g: 8, gMin: -6, vne: 113, main: [.75, .92], nose: -3.1, h: 1.35, fixedGear: true, tail: true, noFlaps: true, seats: 2, brake: .2, wild: true},
+  warbird: {name: 'Geneseo Mustang', real: 'P-51D Mustang', kind: 'prop', mass: 4170, S: 21.8, b: 11.28, len: 9.83, power: 1.1e6, static: 15500, cl0: .12, clMax: 1.5, clFlap: 1.95, cd0: .0185, e: .8, roll: 1.9, pitchF: 3.4, g: 6.5, gMin: -3, vne: 225, main: [.85, 1.8], nose: -3.95, h: 2.0, tail: true, seats: 1, brake: .2, wild: true},
   regent: {name: 'Regent 350', real: 'Beechcraft King Air 350', kind: 'prop', engines: 2, mass: 6000, S: 28.8, b: 17.65, len: 14.22, power: 1.3e6, static: 24500, cl0: .26, clMax: 1.6, clFlap: 2.3, cd0: .026, e: .8, roll: 1.05, pitchF: 2.4, g: 2.9, gMin: -1, vne: 135, main: [-.55, 2.6], nose: 4.35, h: 1.95, seats: 11, brake: .42},
   envoy: {name: 'Envoy CJ', real: 'Cessna Citation CJ4', kind: 'jet', engines: 2, mass: 6700, S: 30.7, b: 15.5, len: 16.26, thrust: 32.2e3, cl0: .2, clMax: 1.5, clFlap: 2.15, cd0: .021, e: .8, roll: 1.35, pitchF: 2.5, g: 3, gMin: -1, vne: 215, main: [-.7, 1.9], nose: 5.6, h: 1.55, seats: 10, brake: .42},
   shuttle145: {name: 'Shuttle 145', real: 'Embraer ERJ-145', kind: 'jet', engines: 2, mass: 18500, S: 51.2, b: 20.04, len: 29.87, thrust: 66e3, cl0: .22, clMax: 1.5, clFlap: 2.25, cd0: .021, e: .8, roll: .8, pitchF: 1.7, g: 2.3, gMin: -.4, vne: 195, main: [-1.1, 2.05], nose: 13.35, h: 2.2, seats: 50, brake: .4},
@@ -53,11 +53,11 @@ export const compass = heading => ((90 - heading * 180 / Math.PI) % 360 + 360) %
 export function createAircraft(type = 'skylark', x = 0, y = 0, z = 0, heading = 0, o = {}) {
   const T = TYPES[type]; if (!T) throw Error('Unknown aircraft ' + type);
   const tilt = T.tail ? restPitch(T) : 0, q = fromAngles(heading, o.pitch ?? (o.speed ? 0 : tilt), 0), s = o.speed || 0, f = rotate(q, [1, 0, 0]);
-  return {type, x, y, z: z + (o.speed ? 0 : T.h * (T.tail ? .97 : 1)), v: [f[0] * s, f[1] * s, f[2] * s], q, w: [0, 0, 0],
+  return {type, x, y, z: z + (o.speed ? 0 : T.h * (T.tail ? Math.cos(tilt) : 1) + (T.tail ? T.main[0] * Math.sin(tilt) * -1 : 0)), v: [f[0] * s, f[1] * s, f[2] * s], q, w: [0, 0, 0],
     throttle: o.throttle ?? 0, spool: o.throttle ?? 0, engine: o.engine ?? true, flaps: o.flaps ?? 0, flapSet: o.flaps ?? 0, gear: o.gear ?? 1, gearDown: (o.gear ?? 1) > .5, brake: false,
     stick: [0, 0, 0], alpha: 0, beta: 0, airspeed: s, load: 1, stall: 0, onGround: !o.speed, wheels: [0, 0, 0], health: 100, crashed: false, spoiler: 0, reverse: 0, t: 0, prop: 0};
 }
-function restPitch(T) { return Math.atan2(T.h - (T.h - .55), T.main[0] - T.nose) * 1.9; } // tail-wheel aircraft sit nose up
+export function restPitch(T) { return Math.atan2(.62 * T.h, T.main[0] - T.nose); } // tail-wheel aircraft sit nose up
 function wheelPoints(T) { const g = T.tail ? .62 : 0; return [[T.nose, 0, -T.h + (T.tail ? T.h * g : 0)], [T.main[0], T.main[1], -T.h], [T.main[0], -T.main[1], -T.h]]; }
 function hullPoints(T) { const L = T.len, up = T.kind === 'jet' ? .02 : .05, belly = T.h > 2.9 ? -T.h * .55 : -T.h * .5; return [[L * .46, 0, 0, 'nose'], [-L * .5, 0, L * .06, 'tail'], [-L * .1, T.b / 2, T.b * up, 'wing'], [-L * .1, -T.b / 2, T.b * up, 'wing'], [L * .12, 0, belly, 'belly'], [-L * .16, 0, belly, 'belly'], [-L * .1, 0, L * .2, 'fin']]; }
 
@@ -131,7 +131,7 @@ function substep(a, inp, dt, env, out) {
     if (d <= 0) continue; if (env.water?.(px, py)) return crash(a, out, 'went into the water');
     const ww = R(a.w), vp = [a.v[0] + ww[1] * p[2] - ww[2] * p[1], a.v[1] + ww[2] * p[0] - ww[0] * p[2], a.v[2] + ww[0] * p[1] - ww[1] * p[0]];
     const mw = Math.max(.06, fr[i]) * m, sag = T.mass > 15000 ? .22 : .12, k = mw * G / sag, c = 2 * .55 * Math.sqrt(k * mw), N = clamp(k * d - c * vp[2], 0, mw * G * 7);
-    if (i && wasUp) out.touchdown = Math.max(out.touchdown, -vp[2]);
+    if (i && wasUp) out.touchdown = Math.max(out.touchdown, -a.v[2]);
     load += N; let dir = Math.atan2(fw[1], fw[0]); if (i === 0) dir += -clamp(inp.yaw || inp.roll || 0, -1, 1) * mix(.95, .04, smooth(2, 32, V)); // nose (or tail) wheel steers
     if (i === 0 && T.tail) dir += 2 * clamp(inp.yaw || inp.roll || 0, -1, 1) * mix(.95, .04, smooth(2, 32, V));
     const cx = Math.cos(dir), cy = Math.sin(dir), along = vp[0] * cx + vp[1] * cy, across = -vp[0] * cy + vp[1] * cx, wet = env.wet ? .7 : 1;
