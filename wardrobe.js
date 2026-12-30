@@ -373,6 +373,10 @@ export function fabricMaterial(pattern, colors, m) {
   const mat = new THREE.MeshStandardMaterial({color: 0xffffff, roughness: FABRIC[pattern]?.rough ?? .85, metalness: 0, side: THREE.DoubleSide});
   mat.userData.person = 'cloth';
   const u = {rocWear: {value: fabricMap()}, rocCol: {value: [0, 1, 2, 3, 4, 5, 6, 7].map(k => new THREE.Color(colors[k] ?? colors[0]))}, rocPat: {value: PATTERN[pattern] ?? 2}, rocM: {value: m}};
+  // Recolour the already bound garment: the uniform objects stay alive even
+  // after shader compilation, so no rig rebuild or material recompilation.
+  mat.userData.setFabricPalette=next=>{for(let k=0;k<8;k++)u.rocCol.value[k].set(next[k]??next[0]);};
+  mat.userData.fabricColor=()=>u.rocCol.value[0].getHex();
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 rocRest; attribute vec3 rocRestN; attribute float rocPart; varying vec3 vRest; varying vec3 vRestN; varying vec4 vPartA, vPartB;')
@@ -518,22 +522,37 @@ function eyewear(model, bones, A, eyes, style) {
   attach(model,bones,A,'Head',frame,new THREE.Matrix4().makeTranslation(at.x,at.y,at.z));
 }
 
+function wardrobePalettes(look,top,bottom,feet){
+  const C = c => new THREE.Color(c), dark = (c, k) => C(c).multiplyScalar(k);
+  const topC = look.hoodie ?? 0x2f6f5e, botC = look.jeans ?? 0x33455e, shoeC = look.shoe ?? 0x1f1f22;
+  return {
+    top: [topC, look.sleeves != null ? look.sleeves : top === 'tee' ? dark(topC, .85) : dark(topC, .78), 0xc9ccd1, dark(topC, .55), 0xeeeeee, 0xd4af37, 0x2a1c12, top === 'uniform' ? 0xb98a2e : C(look.accent ?? 0xf2f0ea)],
+    bottom: [botC, dark(botC, .8), 0xb08d57, bottom === 'jeans' ? C(0xa4824f).lerp(C(botC), .35) : dark(botC, .6), 0xeeeeee, 0xd4af37, bottom === 'slacks' ? 0x0b0b0c : 0x3b2616, bottom === 'slacks' ? 0x7a6a3a : dark(botC, .7)],
+    feet: [shoeC, dark(shoeC, .7), 0xc9ccd1, feet === 'sneakers' ? 0xf2f0ea : dark(shoeC, .6), look.sole ?? (feet === 'sneakers' ? 0xf2f0ea : 0x1a1410), 0xd4af37, 0x2a1c12, 0xffffff]};
+}
 export function dress(model, bones, A, look, rebindFn, shadows, eyes) {
   if (eyes && look.glasses) eyewear(model, bones, A, eyes, look.glasses);
   const o = look.outfit || {}, m = A.m, kinds = [], meshes = [];
   const top = TOPS[o.top] ? o.top : 'hoodie', bottom = BOTTOMS[o.bottom] ? o.bottom : 'jeans', feet = FEET[o.feet] ? o.feet : 'sneakers';
-  const C = c => new THREE.Color(c), dark = (c, k) => C(c).multiplyScalar(k);
-  const topC = look.hoodie ?? 0x2f6f5e, botC = look.jeans ?? 0x33455e, shoeC = look.shoe ?? 0x1f1f22;
-  const palettes = {
-    top: [topC, look.sleeves != null ? look.sleeves : top === 'tee' ? dark(topC, .85) : dark(topC, .78), 0xc9ccd1, dark(topC, .55), 0xeeeeee, 0xd4af37, 0x2a1c12, top === 'uniform' ? 0xb98a2e : C(look.accent ?? 0xf2f0ea)],
-    bottom: [botC, dark(botC, .8), 0xb08d57, bottom === 'jeans' ? C(0xa4824f).lerp(C(botC), .35) : dark(botC, .6), 0xeeeeee, 0xd4af37, bottom === 'slacks' ? 0x0b0b0c : 0x3b2616, bottom === 'slacks' ? 0x7a6a3a : dark(botC, .7)],
-    feet: [shoeC, dark(shoeC, .7), 0xc9ccd1, feet === 'sneakers' ? 0xf2f0ea : dark(shoeC, .6), look.sole ?? (feet === 'sneakers' ? 0xf2f0ea : 0x1a1410), 0xd4af37, 0x2a1c12, 0xffffff]};
+  const palettes=wardrobePalettes(look,top,bottom,feet),topC=look.hoodie??0x2f6f5e;
+  let hoodMaterial=null;
   for (const [kind, design, pal] of [[bottom, BOTTOMS[bottom], palettes.bottom], [top, TOPS[top], palettes.top], [feet, FEET[feet], palettes.feet]]) {
     const {geo} = garmentGeometry(A, kind, design); kinds.push(kind);
     const mesh = rebindFn({...A.src, geometry: geo}, bones, fabricMaterial(design.pattern, pal, m), shadows); mesh.name = 'garment:' + kind; meshes.push(mesh); model.add(mesh);
   }
-  if (TOPS[top].hood && !o.hat) for (const [b, mesh, at] of hoodMeshes(A, topC, m)) { mesh.castShadow = shadows; attach(model, bones, A, b, mesh, at); }
+  if (TOPS[top].hood && !o.hat) for (const [b, mesh, at] of hoodMeshes(A, topC, m)) { if(mesh.material?.userData?.setFabricPalette)hoodMaterial=mesh.material;mesh.castShadow = shadows; attach(model, bones, A, b, mesh, at); }
   else if (TOPS[top].strings) for (const [b, mesh, at] of hoodMeshes(A, topC, m).slice(1)) attach(model, bones, A, b, mesh, at);
   if (o.hat) for (const [mesh, at] of hatMeshes(o.hat, A, {hat: look.hat ?? 0x2b2b30})) { mesh.traverse(x => { if (x.isMesh) x.castShadow = shadows; }); attach(model, bones, A, 'Head', mesh, at); }
-  return {body: bodyUnder(A, kinds), meshes};
+  return {body:bodyUnder(A,kinds),meshes,
+    setWardrobeColors(palette){
+      if(!palette||![palette.hoodie,palette.jeans,palette.shoe].every(Number.isInteger))return false;
+      const colors=wardrobePalettes({...look,...palette},top,bottom,feet);
+      // Mesh order and bind matrices are unchanged.
+      meshes[0].material.userData.setFabricPalette(colors.bottom);
+      meshes[1].material.userData.setFabricPalette(colors.top);
+      meshes[2].material.userData.setFabricPalette(colors.feet);
+      hoodMaterial?.userData.setFabricPalette([palette.hoodie]);return true;
+    },
+    wardrobeColors:()=>({hoodie:meshes[1].material.userData.fabricColor(),jeans:meshes[0].material.userData.fabricColor(),shoe:meshes[2].material.userData.fabricColor()})
+  };
 }

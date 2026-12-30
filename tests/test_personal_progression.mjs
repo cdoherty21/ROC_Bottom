@@ -65,7 +65,7 @@ test('actual open-world hooks charge once, repaint shared shell by replacement, 
   const inner={isMesh:true,userData:{doorInnerPaint:true},material:{color:{copy(c){this.applied=c.value}}}};
   class Color {constructor(value){this.value=value}multiplyScalar(n){this.value*=n;return this}}
   let saveOk=true,calls=0;
-  const o={api:{saveNow:()=>{calls++;return saveOk}},sideLayer:{core:{mission:null}},job:null,storyLayer:{enabled:false,working:false,story:{state:{}}},police:{wanted:{stars:0},get cash(){return w.cash},hasPersonal:id=>w.hasPersonal(id),unlockPersonal:(id,p)=>w.unlockPersonal(id,p),spendPersonal:p=>w.spend(p),refundPersonal:p=>w.refund(p)},
+  const o={restoreWardrobe:()=>false,api:{saveNow:()=>{calls++;return saveOk}},sideLayer:{core:{mission:null}},job:null,storyLayer:{enabled:false,working:false,story:{state:{}}},police:{wanted:{stars:0},get cash(){return w.cash},hasPersonal:id=>w.hasPersonal(id),unlockPersonal:(id,p)=>w.unlockPersonal(id,p),spendPersonal:p=>w.spend(p),refundPersonal:p=>w.refund(p)},
     car:{placed:true,x:10,y:10,z:2,health:40,kind:'hatch'},
     carColor:123,carMesh:{userData:{name:'Test hatch'}},wreckSaid:true,me:{x:11,y:12,z:2,swimming:false},driving:false,boarding:null,entering:null,loaded:()=>true,chassisSpeed:()=>0,
     PALETTES,canPaintKind,serviceReason,repairQuote,renderPersonalGarage,

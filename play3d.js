@@ -2313,12 +2313,13 @@ function syncChunks() {
 // Connor starts on the procedural rig (connor.js) and switches to the skinned, clip-animated humanoid
 // (humanoid.js) as soon as it has loaded; both share one holder so positioning code does not change.
 function makeCharacter() { const holder = new THREE.Group(), rig = makeHuman(CONNOR, {shadows: true, detail: !LOW}); holder.name = CONNOR.name; holder.add(rig.root); scene.add(holder); return {root: holder, rig}; }
-const hero = makeCharacter(); let heroAnim = new Animator(hero.rig);
+const hero = makeCharacter(); let heroAnim = new Animator(hero.rig),actorWardrobeSettled=false;
 function upgradeHero() {
   if (failure.active) { upgradeAfterFailure=true;return; }
   if (!humanoidReady()) return;
   const s = makeSkinned(CONNOR, {height: 1.78, shadows: !LOW});
   hero.root.remove(hero.rig.root); hero.root.add(s.root); hero.rig = s; heroAnim = new ClipAnimator(s, {seed: 1});
+  OW?.personalProgression?.restoreWardrobe?.();
 }
 const me = Object.assign(createMover(), {phase: 0, ready: false, crouchOn: false, health: 100, armor: 0});
 const RADIUS = 0.35;
@@ -3161,7 +3162,7 @@ async function start() {
   const regionReady=fetch('/api/world-regions').then(r => r.ok ? r.json() : null).then(data => { if (data && window.RegionMap) {regionMap = new window.RegionMap(data);gps.map=regionMap;} else $('minimap').hidden = true; }).catch(() => { $('minimap').hidden = true; });
   const airportRequest=!REVIEW&&!sibleyTour&&!driveDemo?fetch('/airport_roc.json').then(r=>r.ok?r.json():null).catch(()=>null):null;
   const gameplayRequest=fetch('/gameplay.json').then(r=>r.ok?r.json():null).catch(()=>null);
-  const loadActor=()=>loadHumanoid().then(()=>{upgradeHero();if(!humanoidReady())offerAssets();});
+  const loadActor=()=>loadHumanoid().then(()=>{upgradeHero();if(!humanoidReady())offerAssets();}).finally(()=>{actorWardrobeSettled=true;OW?.personalProgression?.restoreWardrobe?.();});
   const quickStart=LOW&&!HOLD&&!REVIEW;
   function primeStream(point){
     stream = new ChunkStream(world,{radius:QUALITY.radius,max_chunks:QUALITY.max_chunks,ram_mb:QUALITY.ram_mb,publish_ms:200,streets:true},()=>{});
@@ -3212,7 +3213,7 @@ async function start() {
   try {
     const data = gameplayData;
     if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, renderer, physics, physicsDrive:new RapierDriveAdapter(physics,preparePhysics), me, cam, keys, input, colliderHit, characterSolid, vehicleHullHit, walkGroundAt, vehicleGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
-      saveNow:writeSave, stream: () => stream, sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, storyPreview, busy: () => controlsLocked()||inspector.open||!!SHELL?.paused||!!FLIGHT?.active, playing:()=>!!SHELL?.playing&&!SHELL?.paused&&!controlsLocked(), failureActive:()=>failure.active, failure:(kind,reset)=>kind==='flatlined'?failure.TriggerFlatlined(reset):failure.TriggerCuffed(reset), storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock: (fx, fy, s) => knockDown(me, fx, fy, s),
+      saveNow:writeSave, wardrobeReady:()=>actorWardrobeSettled, stream: () => stream, sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, storyPreview, busy: () => controlsLocked()||inspector.open||!!SHELL?.paused||!!FLIGHT?.active, playing:()=>!!SHELL?.playing&&!SHELL?.paused&&!controlsLocked(), failureActive:()=>failure.active, failure:(kind,reset)=>kind==='flatlined'?failure.TriggerFlatlined(reset):failure.TriggerCuffed(reset), storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock: (fx, fy, s) => knockDown(me, fx, fy, s),
       world: () => ({day: CLOCK?.day ?? 0, hour: CLOCK?.hour ?? 19, rain: WEATHER?.kind === 'rain', weather: WEATHER?.kind, season: WEATHER?.season, night: NIGHT.value, density: density(CLOCK?.hour ?? 19)})});
   } catch (e) { console.warn('Open-world layer unavailable', e); }
   try {

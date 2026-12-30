@@ -6,9 +6,20 @@ export const WALLET='roc.wallet.v1';
 const safeId=v=>typeof v==='string'&&/^[A-Za-z0-9:_-]{1,100}$/.test(v);
 const safeMoney=n=>Number.isFinite(n)&&n>=0&&n<=1e9;
 const ids=v=>Array.isArray(v)?[...new Set(v.filter(safeId))]:[];
+// Genuine colourways of the existing hoodie/fleece, pants and footwear —
+// never claim new garment meshes or home furniture.
+export const WARDROBE=Object.freeze([
+  {id:'default',name:'Original Connor',hoodie:0x366760,jeans:0x37393d,shoe:0x8c5836,price:0},
+  {id:'lake-effect',name:'Lake Effect',hoodie:0xd6bd91,jeans:0x2d3642,shoe:0x443428,price:24},
+  {id:'flower-city',name:'Flower City',hoodie:0x8e3a53,jeans:0x21272e,shoe:0x61472e,price:28},
+  {id:'canal-navy',name:'Canal Navy',hoodie:0x244a78,jeans:0xaaa092,shoe:0x514034,price:32}
+].map(Object.freeze));
+export const wardrobeById=id=>WARDROBE.find(p=>p.id===id)||null;
+export const wardrobeColorsMatch=(a,b)=>!!a&&!!b&&['hoodie','jeans','shoe'].every(k=>a[k]===b[k]);
 export function readWallet(raw) {
   let v;try{v=JSON.parse(raw)}catch{}
-  return {cash:safeMoney(v?.cash)?v.cash:60,rewards:ids(v?.rewards),personal:ids(v?.personal)};
+  const personal=ids(v?.personal),selected=wardrobeById(v?.wardrobe);
+  return {cash:safeMoney(v?.cash)?v.cash:60,rewards:ids(v?.rewards),personal,wardrobe:selected&&(selected.id==='default'||personal.includes('wardrobe:'+selected.id))?selected.id:'default'};
 }
 export class Wallet {
   constructor(store){this.store=store;try{this.state=readWallet(store?.getItem(WALLET))}catch{this.state=readWallet(null)}}
@@ -41,6 +52,15 @@ export class Wallet {
     if(prev.cash<price)return {ok:false,already:false,cash:prev.cash,reason:'cash'};
     const next={...prev,cash:prev.cash-price,personal:[...prev.personal,id]};
     const ok=this.commit(next);return {ok,already:false,cash:ok?next.cash:prev.cash}
+  }
+  chooseWardrobe(id){
+    const prev=this.latest(),p=wardrobeById(id);
+    if(!prev||!p)return {ok:false,already:false,cash:this.cash};
+    const key='wardrobe:'+id,owned=id==='default'||prev.personal.includes(key),price=owned?0:p.price;
+    if(prev.cash<price)return {ok:false,already:false,cash:prev.cash,reason:'cash'};
+    if(prev.wardrobe===id&&owned){this.state=prev;return {ok:true,already:true,cash:prev.cash};}
+    const next={...prev,cash:prev.cash-price,wardrobe:id,personal:owned?prev.personal:[...prev.personal,key]};
+    const ok=this.commit(next);return {ok,already:owned,cash:ok?next.cash:prev.cash};
   }
   spend(price){
     const prev=this.latest();
@@ -90,4 +110,15 @@ export function renderPersonalGarage(c,collectionHTML=""){
     return '<div class="story-card"><b><span aria-hidden="true" style="display:inline-block;border:1px solid #526173;border-radius:5px;width:18px;height:18px;background:#'+p.color.toString(16).padStart(6,'0')+';vertical-align:middle;margin-right:8px"></span>'+p.name+'</b><small style="display:block">'+(owned?'Unlocked for future compatible rides':'Permanent palette unlock')+'</small><div class="ph-actions">'+button('personal-paint',active?'Applied':owned?'Apply':currency(p.price)+' · Unlock & apply',p.id,blocked||active||(!owned&&c.cash<p.price))+'</div></div>';
   }).join(''):'<p class="ph-muted">This vehicle class keeps its existing livery.</p>';
   return '<h2 class="ph-h1">My Garage</h2><p class="ph-muted">Use your personal game cash; no real purchases or business funds. Vehicle care applies to the current parked ride. Your collection stores rides individually.</p><div class="ph-bankhero"><small>PERSONAL WALLET</small><h3>'+currency(c.cash)+'</h3><small>Current ride · '+esc(c.name||'Not available')+' · '+(Number.isFinite(c.health)?Math.round(c.health)+'% condition':'—')+'</small></div>'+(reason?'<p class="ph-notice">'+esc(reason)+'</p>':'')+collectionHTML+'<h3>Vehicle care</h3>'+(repair||'<p class="ph-muted">No repair needed.</p>')+'<h3>Paint palette</h3>'+paint+'<p class="ph-muted">Fuel remains free at mapped filling stations. Purchased palettes can be reused without paying again.</p>';
+}
+
+export function renderWardrobe(c){
+  const active=wardrobeById(c.active)||WARDROBE[0],blocked=!!c.reason;
+  const swatch=color=>'<span aria-hidden="true" style="display:inline-block;width:22px;height:22px;border:1px solid #516274;border-radius:5px;margin-right:5px;background:#'+color.toString(16).padStart(6,'0')+'"></span>';
+  const rows=WARDROBE.map(p=>{
+    const owned=p.id==='default'||c.hasPersonal('wardrobe:'+p.id),selected=p.id===active.id;
+    const label=selected?'Selected':owned?'Wear':currency(p.price)+' · Unlock & wear';
+    return '<div class="story-card"><b>'+esc(p.name)+'</b><div style="margin-top:7px">'+swatch(p.hoodie)+swatch(p.jeans)+swatch(p.shoe)+'</div><small>'+ (selected?'Saved colorway':owned?'Unlocked':'Permanent colorway unlock')+'</small><div class="ph-actions">'+button('personal-wardrobe-wear',label,p.id,blocked||selected||(!owned&&c.cash<p.price))+'</div></div>';
+  }).join('');
+  return '<h2 class="ph-h1">Wardrobe</h2><p class="ph-muted">Change the colors of your existing fleece, pants and shoes. No new character model or garment shape. Use third-person view to see your outfit.</p><div class="ph-bankhero"><small>PERSONAL WALLET</small><h3>'+currency(c.cash)+'</h3><small>Saved outfit · '+esc(active.name)+'</small></div>'+(blocked?'<p class="ph-notice">'+esc(c.reason)+'</p>':'')+rows+'<div class="story-card"><b>Home furnishings · Not available</b><p class="ph-muted">The game has public interiors, but no owned residence with editable furniture. No purchase is available.</p></div>';
 }

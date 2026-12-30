@@ -115,6 +115,7 @@ export function createStory(api){
   },true);
   function draw(){
     const ctx=phoneContext();phone.querySelector('.ph-screen').classList.toggle('ph-home',tab==='home');phone.querySelector('#ph-time').textContent=ctx.time;phone.querySelector('#ph-app-title').textContent=phoneTitle(tab);
+    if(tab==='wardrobe'){content.scrollTop=0;content.innerHTML=!preview&&api.personalProgression?.renderWardrobe?api.personalProgression.renderWardrobe():'<p class="ph-muted">Wardrobe is available in normal free roam.</p>';return;}
     if(tab==='personal'){content.scrollTop=0;content.innerHTML=!preview&&api.personalProgression?api.personalProgression.render():'<p class="ph-muted">Personal Garage is available in ordinary free roam.</p>';return;}
     content.scrollTop=0;if(tab==='social'){content.innerHTML=social.render();return;}if(tab==='side-missions'&&api.sideMissions){content.innerHTML=preview?'<div class="story-card"><h3>Side Missions</h3><p>Optional missions are available in normal free roam, not isolated story previews.</p></div>':api.sideMissions.render();return;}const html=apps.render(tab,ctx);if(html!==null){content.innerHTML=html;return;}
     if(tab==='mission'&&!enabled){content.innerHTML='<div class="story-card"><h3>Story mode</h3><p>The Story Bible campaign is being built. Choose available staging previews from the title menu. Free roam remains open.</p></div>';return;}
