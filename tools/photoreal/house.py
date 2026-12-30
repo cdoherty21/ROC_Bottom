@@ -112,9 +112,9 @@ class House:
 
     def drive(h, x, half, y0):
         """Driveway from the garage or the house's side to the road."""
-        a = np.array(h.T(x, y0))+h.o; r = np.array(h.r['road']); f = np.array(h.T(x, y0-1))+h.o-a; reach = max(4., float(np.dot(r-a, f))-2.6); n = max(2, int(reach/2.5)); m = h.key+'_drive'; k = h.G
+        a = np.array(h.T(x, y0))+h.o; r = np.array(h.r['road']); f = np.array(h.T(x, y0-1))+h.o-a; reach = max(4., float(np.dot(r-a, f))-2.6); n = max(2, int(reach/1.8)); m = h.key+'_drive'; k = lambda x_, v: max(h.G(x_+a_, v+b_) for a_ in (-.35, 0, .35) for b_ in (-.45, 0, .45))   # just above the highest ground near each corner, so no lawn shows through
         h.strips.append([h.T(x+s*(half+.5), v) for s, v in ((-1, y0-reach), (1, y0-reach), (1, y0), (-1, y0))])
-        for j in range(n): p, q = y0-reach*j/n, y0-reach*(j+1)/n; up(h.s, [(*h.T(x+g*half, v), k(x+g*half, v)+.05) for g, v in ((-1, q), (1, q), (1, p), (-1, p))], m, dens=.3)
+        for j in range(n): p, q = y0-reach*j/n, y0-reach*(j+1)/n; [up(h.s, [(*h.T(x+g*half, v), k(x+g*half, v)+.06) for g, v in ((l, q), (l+1, q), (l+1, p), (l, p))], m, dens=.3) for l in (-1, 0)]
 
     def stoop(h, w, c, porch=False):
         """Steps and landing at the door, with a small roof on some houses."""

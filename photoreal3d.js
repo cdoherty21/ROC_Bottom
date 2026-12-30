@@ -255,11 +255,11 @@ export function tickPhotoreal(camera) {
   const now = performance.now(); if (!still) clock.value = now/1000%4200; if (!index || now-last < 200) return; last = now; const x = camera.position.x, y = -camera.position.z, up = camera.position.y, near = REACH(), jobs = [];
   for (const e of entries) {
     const d = Math.max(0, Math.hypot(e.x-x, e.y-y)-e.r, up-e.meta.base-Math.max(...e.meta.solids.map(s => s.top))); e.d = d; if (e.busy) continue;
-    const on = e.root.visible;
-    if (e.level && (d > view+240 || !on && d > view*.5)) { release(e); continue; }
+    const on = e.root.visible, reach = low && e.meta.place?.basis === 'records' ? Math.min(view, 300) : view; // whole neighborhoods: phones keep only the nearer streets in memory
+    if (e.level && (d > reach+(reach < view ? 90 : 240) || !on && d > view*.5)) { release(e); continue; }
     if (e.level === 2 && d > near*1.4+25) { drop(e, 'near'); e.level = 1; }
     if(e.fails>=RETRY_LIMIT||now<(e.retryAt||0))continue;
-    if(on&&e.level===0&&d<view+60&&now>=(shared.retryAt||0))jobs.push([d,e,loadFar]);else if(e.level===1&&d<near)jobs.push([d*.5,e,loadNear]);
+    if(on&&e.level===0&&d<reach+(reach<view?0:60)&&now>=(shared.retryAt||0))jobs.push([d,e,loadFar]);else if(e.level===1&&d<near)jobs.push([d*.5,e,loadNear]);
   }
   jobs.sort((a, b) => a[0]-b[0]);
   for (const [, e, job] of jobs) { if (running >= 2) break; running++; e.busy = true; job(e).then(() => {e.fails=0;e.retryAt=0;changed(e);}, err => {console.warn('Photographic building',e.key,err.message);e.fails++;e.retryAt=performance.now()+retryDelay(e.fails);}).finally(() => { e.busy = false; running--; last = 0; }); }

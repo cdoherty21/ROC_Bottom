@@ -125,6 +125,7 @@ jobs:
         with: {pattern: 'lit-*', path: photoreal, merge-multiple: true}
       - run: python tools/photoreal/gamepack.py
       - run: node tests/test_photoreal.mjs --strict
+      - run: python tools/photoreal/check_homes.py
       - name: Revalidate existing photo-confirmed road defects for the current map
         run: |
           python tools/surface_survey/revalidate.py .cloud/map cloud/surface/defects /tmp/reviewed-defects

@@ -27,9 +27,26 @@ On Crescent Road the automatic match agreed with 34 of 35 homes matched by hand;
 
 Homes on a slope each carry their own ground level (`feet` in the SITE, `foot` in the published list); without it, homes below the first one in a block could be walked through.
 
+For a whole district use `homes.py squares <x0> <y0> <x1> <y1>` in game kilometres: one file for each square, each with its own camera.
+
+## How GitHub lights them
+
+`web.yml` first lists the blocks that changed (`gamepack.py plan`), shares them between up to 18 machines, then publishes. 270 blocks took 12 minutes; nothing changed adds about 2 minutes. If a machine fails, the publishing job lights what is missing itself.
+To test a big batch before it goes live, push it to another branch and start "Publish the browser version" on that branch: the lit buildings arrive on `preview-buildings` and nothing is published. Copy them into `photoreal/`, then run `gamepack.py cells`, `node tests/test_photoreal.mjs --strict` and `python3 tools/photoreal/check_homes.py`.
+
+## Speed (December 29, 2026, software renderer, Low, East Ivy Street in East Rochester)
+
+| | Draw calls | Triangles | Homes data in memory |
+|---|---|---|---|
+| Before | 214 | 808,000 | 0 MB |
+| 41 blocks in reach | 222 | 967,000 | 116 MB |
+| Low keeps them within 300 m | 222 | 971,000 | 91 MB |
+
+Not measured on a real phone or laptop graphics chip.
+
 ## Marks (owner's rule, December 29, 2026)
 
 Every building record carries `basis`: `photos` (at least the main front follows real pictures), `records` (estimate) or `invented` (story). The building card in the game shows it, and BUILDING_STATUS.md lists what still needs pictures. When a picture of a home turns up, put what it shows in `areas/look.json` with `"basis": "photos"`.
 
-Next: more of Fairport and the streets along the route; attached townhouses and apartments (no generator yet); a source for colours; speed on a real phone.
+Next: the streets along the route from East Rochester to downtown, then the city; attached townhouses and apartments (no generator yet); a source for colours; speed on a real phone.
 Before the game is sold: a rights review of the map (ODbL), Mapillary-derived data, business names and logos.

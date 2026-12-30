@@ -151,6 +151,10 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `triangle` | [commons.wikimedia.org](https://commons.wikimedia.org/wiki/File:Sibley_Triangle_Building.jpg) | Wikimedia Commons, 2012 | Tip and East Avenue side |
 | `triangle` | [commons.wikimedia.org](https://commons.wikimedia.org/wiki/File:SibleyTriangleBuildingRochesterFromRiedmanTowerAtrium.jpg) | Wikimedia Commons | East Avenue side, upper Stillson Street side |
 | `triangle` | [www.wxxinews.org](https://www.wxxinews.org/local-news/2023-01-16/historic-sibley-triangle-building-could-become-student-apartments) | Brian Sharp, WXXI News, 2023 | Tip and Main Street side |
+| `eastman` | [commons.wikimedia.org](https://commons.wikimedia.org/wiki/File:Rochester_Eastman_Theatre_-_Exterior.jpg) | Wikimedia Commons | Corner and both ends, daytime |
+| `eastman` | [commons.wikimedia.org](https://commons.wikimedia.org/wiki/File:EastmanTheatre2021BeforeTheShow.jpg) | Wikimedia Commons, 2021 | Marquee, doors, night |
+| `eastman` | [spectrumlocalnews.com](https://spectrumlocalnews.com/nys/rochester/news/2025/12/21/1m-state-grant-awarded-for-kodak-hall-at-eastman-theatre-renovations-) | Spectrum News, 2025 | Whole corner, Gibbs Street |
+| `eastman` | [cinematreasures.org](https://cinematreasures.org/theaters/5230) | Cinema Treasures, November 25, 1921 | Full length of Gibbs Street |
 | `crescentarea`, `village` | same state records as `rowa` | New York State ITS Geospatial Services | No photographs |
 | `gateway` | [wxxinews.org](https://www.wxxinews.org/local-news/2026-06-22/heres-the-latest-on-changes-coming-to-east-main-this-summer) | WXXI News (looked at only) | East half stripped, 2026 |
 | `gateway` | [whec.com](https://www.whec.com/top-news/the-ugly-black-glass-is-gone-rochesters-gateway-building-on-east-main-street-is-being-restored-to-its-original-design-ahead-of-a-41-million-renovation/) | WHEC (looked at only) | Whole front stripped, June 2026 |
