@@ -1,0 +1,115 @@
+"""Actual mapped mobile-portrait night comparison. Same actor pose, camera,
+mapped terrain and weather; only the previous lampGlow renderer is swapped."""
+import argparse,base64,json,math,os,shutil,socket,subprocess,sys,time
+from pathlib import Path
+from PIL import Image
+from playwright.sync_api import sync_playwright
+parser=argparse.ArgumentParser()
+parser.add_argument("--before",type=Path,required=True)
+parser.add_argument("--auto",action="store_true")
+parser.add_argument("--site",type=Path,default=Path(".cloud/site"))
+args=parser.parse_args();site=args.site.resolve()
+assert (site/"release.json").is_file()
+print("Exact release",(site/"release.json").read_text(),flush=True)
+(site/"qa-before-street.js").write_text(args.before.read_text().replace("from '/","from './").replace(".mjs';",".js';"))
+with socket.socket() as s:s.bind(("127.0.0.1",0));port=s.getsockname()[1]
+server=subprocess.Popen([sys.executable,"-m","http.server",str(port),"--bind","127.0.0.1","--directory",str(site)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+out=Path("qa-ground-lights-output");out.mkdir(exist_ok=True)
+quality="auto" if args.auto else "low"
+try:
+    time.sleep(.3)
+    with sync_playwright() as p:
+        browser=p.chromium.launch(executable_path=os.environ.get("ROC_CHROME") or shutil.which("google-chrome") or shutil.which("chromium"),headless=True,
+            args=["--no-sandbox","--disable-dev-shm-usage","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--ignore-gpu-blocklist"])
+        try:
+            ctx=browser.new_context(viewport={"width":390,"height":700},device_scale_factor=1,is_mobile=True,has_touch=True)
+            page=ctx.new_page();page.set_default_timeout(120_000);errors=[];shader_errors=[]
+            page.on("pageerror",lambda e:errors.append(str(e)))
+            page.on("console",lambda m:shader_errors.append(m.text) if "Shader Error" in m.text or "VALIDATE_STATUS" in m.text else None)
+            page.goto(f"http://127.0.0.1:{port}/?quality={quality}&fresh=1",wait_until="domcontentloaded",timeout=180_000)
+            page.wait_for_selector("#gs-start:not(.gs-hide)",timeout=240_000);page.locator("#gs-free-roam").tap()
+            page.wait_for_function("window.roc3d?.me?.ready && roc3d.anim()?.rig?.nativeAnatomy===true && document.getElementById('gs-loading').classList.contains('gs-hide')",timeout=300_000)
+            # Same verified downtown area as previous mapped collision tests;
+            # discover actual loaded lamp sources, never fabricate a lamp.
+            page.evaluate("roc3d.respawnAt({x:-663.6000427178961,y:538.1378709830383,name:'East Main lighting QA'},['East Main lighting QA'])")
+            page.wait_for_function("roc3d.me.ready && !roc3d.travel()",timeout=180_000)
+            fixture=page.evaluate("""async()=>{
+              const r=roc3d,{skyAt}=await import('./world_sim.js');
+              r.clock().running=false;r.clock().hour=20.85;
+              r.weather().set({...r.shell().settings,time:'night',weather:'sun',season:'fall',clock:'frozen'});
+              r.weather().setSky(skyAt(20.85));
+              const lamps=[];r.scene.traverse(o=>{if(o.name==='street-lamp-glow'&&o.getObjectByName('street-lamp-ground-pool'))for(const l of o.userData.lightSources)lamps.push(l)});
+              lamps.sort((a,b)=>Math.hypot(a.x-r.me.x,a.y-r.me.y)-Math.hypot(b.x-r.me.x,b.y-r.me.y));
+              const points=[];
+              for(const l of lamps.slice(0,16))for(const dist of [2.4,3.1,1.8])for(let i=0;i<16;i++){
+                const a=i*Math.PI/8,dx=Math.cos(a),dy=Math.sin(a),x=l.x-dx*dist,y=l.y-dy*dist,z=r.walkGround(x,y,l.ground+.6);
+                if(!Number.isFinite(z)||l.ground+.32-z<.22||l.ground+.32-z>.75||r.characterSolid(x,y,z,{includeOccupied:true}))continue;
+                const cameraX=x-dx*4.8,cameraY=y-dy*4.8,alt=z+2.1;
+                if(!r.region()?.contains(cameraX,cameraY)||r.colliderHit(cameraX,cameraY,alt))continue;
+                if([1,2,3,4].some(d=>r.colliderHit(x-dx*d,y-dy*d,z+1.2+d*.16)))continue;
+                const f=r.walkGround(cameraX,cameraY,alt);
+                if(Math.abs(f-z)>.6)continue;
+                points.push({x,y,z,l,cameraX,cameraY,alt,heading:Math.atan2(dy,dx),yaw:Math.atan2(-dx,dy),pitch:Math.atan2(.85-2.1,4.8),dist,
+                  score:Math.hypot(x+663.6000427178961,y-538.1378709830383)+Math.abs((l.ground+.32-z)-.42)*12});
+              }
+              points.sort((a,b)=>a.score-b.score);const f=points[0];
+              if(!f)throw Error('No safe actual lamp fixture, nearby lamps '+lamps.length);
+              r.keys.clear();r.setView({x:f.cameraX,y:f.cameraY,yaw:f.yaw,pitch:f.pitch,altitude:f.alt,fov:52,hero:[f.x,f.y]});
+              Object.assign(r.me,{x:f.x,y:f.y,z:f.z,drawZ:f.z,heading:f.heading,vx:0,vy:0,vz:0,speed:0,grounded:true});
+              return f;
+            }""")
+            print(quality,"mapped fixture",fixture,flush=True)
+            page.wait_for_function("Math.abs(roc3d.me.z-roc3d.walkGround(roc3d.me.x,roc3d.me.y,roc3d.me.z+.5))<.025 && roc3d.me.grounded",timeout=120_000)
+            page.wait_for_timeout(700)
+            payload=page.evaluate("""async({low})=>{
+              const r=roc3d,old=await import('./qa-before-street.js'),THREE=await import('./vendor/three.module.min.js'),rig=r.anim().rig;
+              r.scene.updateMatrixWorld(true);r.camera.updateMatrixWorld(true);
+              const native=!!rig.nativeAnatomy;if(!native)throw Error('Native actor not loaded');
+              const b=new THREE.Box3().setFromObject(rig.root,true),ground=r.walkGround(r.me.x,r.me.y,r.me.z+.5);
+              const projected=(x,y,z)=>{const q=new THREE.Vector3(x,y,z).project(r.camera);return [(q.x*.5+.5)*r.renderer.domElement.width,(.5-q.y*.5)*r.renderer.domElement.height]};
+              const lowFoot=projected(r.me.x,b.min.y,-r.me.y),highHead=projected(r.me.x,b.max.y,-r.me.y);
+              const actors={native,grounded:r.me.grounded,ground,drawZ:r.me.drawZ,rootY:rig.root.getWorldPosition(new THREE.Vector3()).y,sole:b.min.y,head:b.max.y,footPx:lowFoot,headPx:highHead};
+              const pairs=[],meshes=[];r.scene.traverse(o=>{
+                if(o.name==='street-lamp-glow'&&o.userData.lightSources){pairs.push([o,null]);}
+                if(o.name==='street-lamp-ground-pool'||o.name==='street-lamp-wet-reflection'||o.name==='shop-ground-spill')meshes.push(o);
+              });
+              const stats={pools:meshes.filter(o=>o.name==='street-lamp-ground-pool').length,triangles:meshes.reduce((n,o)=>n+(o.userData.projectedTriangles||0),0),capped:meshes.filter(o=>o.userData.capped).length,
+                sourceCount:pairs.reduce((n,[o])=>n+o.userData.lightSources.length,0)};
+              const capture=()=>{r.renderer.render(r.scene,r.camera);return {image:r.renderer.domElement.toDataURL('image/png'),calls:r.renderer.info.render.calls,triangles:r.renderer.info.render.triangles}};
+              const after=capture();
+              const rigRoot=rig.root;rigRoot.visible=false;const noActor=capture();rigRoot.visible=true;
+              meshes.forEach(o=>o.visible=false);const noGroundLight=capture();meshes.forEach(o=>o.visible=true);
+              for(const pair of pairs){const [o]=pair;const oldGroup=old.lampGlow(o.userData.lightSources,{low}).group;o.parent.add(oldGroup);o.visible=false;pair[1]=oldGroup;}
+              old.tickStreet();
+              const before=capture();
+              for(const [o,oldGroup] of pairs){o.visible=true;oldGroup.parent.remove(oldGroup);}
+              return {before,after,noActor,noGroundLight,actors,stats};
+            }""",{"low":not args.auto})
+            for key in ["before","after","noActor","noGroundLight"]:
+                data=payload[key].pop("image");(out/f"{quality}-{key}.png").write_bytes(base64.b64decode(data.split(",",1)[1]))
+            assert payload["actors"]["native"] and payload["actors"]["grounded"]
+            assert abs(payload["actors"]["drawZ"]-payload["actors"]["ground"])<.035,payload["actors"]
+            assert abs(payload["actors"]["sole"]-payload["actors"]["ground"])<.15,payload["actors"]
+            assert payload["stats"]["pools"]>0 and payload["stats"]["triangles"]>0
+            assert not payload["stats"]["capped"],payload["stats"]
+            assert payload["after"]["calls"]<=payload["before"]["calls"]+2,(payload["after"],payload["before"])
+            assert not errors and not shader_errors,(errors,shader_errors)
+            # Mask actual visible actor pixels via a same-frame render without the
+            # rig. Compare only lower silhouette pixels, not surrounding pavement.
+            before=Image.open(out/f"{quality}-before.png").convert("RGB");after=Image.open(out/f"{quality}-after.png").convert("RGB");empty=Image.open(out/f"{quality}-noActor.png").convert("RGB");dark=Image.open(out/f"{quality}-noGroundLight.png").convert("RGB")
+            w,h=after.size;fx,fy=payload["actors"]["footPx"];hx,hy=payload["actors"]["headPx"];height=fy-hy
+            lum=lambda p:sum(p)/3
+            delta=[];ground_lit=0
+            for y in range(max(0,int(fy-.42*height)),min(h,int(fy+height*.04)+1)):
+                for x in range(max(0,int(fx-.30*height)),min(w,int(fx+.30*height)+1)):
+                    a=after.getpixel((x,y));b=before.getpixel((x,y));e=empty.getpixel((x,y));d=dark.getpixel((x,y))
+                    if max(abs(a[k]-e[k]) for k in range(3))>16:delta.append(lum(b)-lum(a))
+                    elif lum(a)-lum(d)>6:ground_lit+=1
+            delta.sort();median=delta[len(delta)//2] if delta else 0
+            payload["visual"]={"lowerActorPixels":len(delta),"lowerActorMedianExcessBrightnessBefore":median,"lowerActorPixelsImprovedBy20":sum(d>20 for d in delta),"groundPixelsStillLit":ground_lit}
+            assert len(delta)>30 and sum(d>20 for d in delta)>10,payload["visual"]
+            assert ground_lit>20,payload["visual"]
+            print(quality,"same-frame actual ground light PASS",json.dumps(payload),flush=True)
+            (out/f"{quality}-measurements.json").write_text(json.dumps({"fixture":fixture,**payload},indent=2))
+        finally:browser.close()
+finally:server.terminate()

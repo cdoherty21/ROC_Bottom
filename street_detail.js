@@ -1,6 +1,7 @@
 import {shopKinds} from '/architecture_core.mjs';
 import {roadJunctions} from '/curb_layout.mjs';
 import {initialFuel} from '/vehicle_fuel.mjs';
+import {projectGroundLights} from '/lamp_receiver_core.mjs';
 // Street-level detail for the browser build, aimed at the owner's reference pictures (dusk brick streets,
 // glowing lamps, wet reflective asphalt, colourful storefronts with fire escapes and signs):
 //  - lamp glow: lit lanterns, soft halos, warm light pools on the pavement and long reflection streaks on wet roads;
@@ -171,43 +172,63 @@ function materials() {
     awning: new THREE.MeshStandardMaterial({vertexColors: true, roughness: .85, side: THREE.DoubleSide}),
     iron: new THREE.MeshStandardMaterial({color: 0x1b1c1e, roughness: .55, metalness: .7, side: THREE.DoubleSide}),
     lantern: new THREE.MeshStandardMaterial({color: 0xfff1cf, emissive: WARM, emissiveIntensity: 0, roughness: .3}),
-    pool: new THREE.MeshBasicMaterial({map: radial(), color: WARM, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, fog: true}),
+    pool: new THREE.MeshBasicMaterial({map: radial(), color: WARM, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, depthTest: true, fog: true}),
     halo: new THREE.ShaderMaterial({transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       uniforms: {night: NIGHT, wet: WET, color: {value: WARM}, scale: {value: 600}},
       vertexShader: `uniform float scale; varying float vFade; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.); gl_Position = projectionMatrix * mv; gl_PointSize = scale * 2.6 / -mv.z; vFade = 1. - smoothstep(160., 320., -mv.z); }`,
       fragmentShader: `uniform float night, wet; uniform vec3 color; varying float vFade; void main(){ vec2 d = gl_PointCoord - .5; float r = length(d) * 2.; float a = exp(-r * r * 6.) * .9 + exp(-r * 28.) * .9; gl_FragColor = vec4(color * a * night * (1. + .4 * wet) * vFade, 1.); }`}),
-    streak: new THREE.ShaderMaterial({transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    streak: new THREE.ShaderMaterial({transparent: true, depthTest: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
       uniforms: {night: NIGHT, wet: WET, color: {value: WARM}},
-      // A vertical light reflected in wet asphalt smears into a long streak pointing at the viewer.
-      vertexShader: `varying vec2 vUv; void main(){ vec3 o = (modelMatrix * instanceMatrix * vec4(0.,0.,0.,1.)).xyz; vec2 d = cameraPosition.xz - o.xz; float L = length(d); d = L > .01 ? d / L : vec2(0.,1.);
-        vec2 s = vec2(-d.y, d.x); float len = min(14., L * .8); vec3 p = o + vec3(s.x, 0., s.y) * position.x * .9 + vec3(d.x, 0., d.y) * position.y * len; vUv = position.xy + vec2(.5, 0.); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
-      fragmentShader: `uniform float night, wet; uniform vec3 color; varying vec2 vUv; void main(){ float a = (1. - abs(vUv.x - .5) * 2.); a *= a; a *= (1. - vUv.y) * smoothstep(0., .08, vUv.y); float n = .75 + .25 * sin(vUv.y * 90.); gl_FragColor = vec4(color * a * n * night * wet * .55, 1.); }`}),
+      // Same wet-asphalt reflection, projected onto the actual receiver rather
+      // than an elevated strip through the wheels, feet and street furniture.
+      vertexShader: `attribute vec2 lampOrigin; varying vec2 vXZ, vLamp; void main(){vXZ=position.xz;vLamp=lampOrigin;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader: `uniform float night, wet; uniform vec3 color; varying vec2 vXZ,vLamp;
+        void main(){vec2 d=cameraPosition.xz-vLamp;float L=length(d);d=L>.01?d/L:vec2(0.,1.);
+          vec2 s=vec2(-d.y,d.x),p=vXZ-vLamp;float len=min(14.,L*.8);
+          float u=dot(p,s)/.45,v=dot(p,d)/max(.01,len);
+          if(abs(u)>=1.||v<=0.||v>=1.)discard;
+          float a=1.-abs(u);a=a*a*(1.-v)*smoothstep(0.,.08,v);float n=.75+.25*sin(v*90.);
+          gl_FragColor=vec4(color*a*n*night*wet*.55,1.);}`}),
   };
   return M;
 }
-const poolGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), streakGeo = new THREE.PlaneGeometry(1, 1).translate(0, .5, 0);
 const lanternGeo = new THREE.SphereGeometry(.17, 10, 8);
 
+// The receiver buffer is in world coordinates. Keep the source triangle's
+// exact height and a one-depth-unit bias for coplanar pavement; depth testing
+// still hides it behind feet, cars and poles. No real-time lights or shadows.
+function projectedLightMesh(lights,receivers,radius,material,name){
+  if(!lights.length||!receivers.length)return null;
+  const data=projectGroundLights(receivers.map(g=>({positions:g.attributes.position.array,index:g.index?.array})),lights,radius);
+  if(!data.triangles)return null;
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.BufferAttribute(data.position,3));
+  geo.setAttribute('uv',new THREE.BufferAttribute(data.uv,2));
+  geo.setAttribute('lampOrigin',new THREE.BufferAttribute(data.origin,2));
+  geo.computeBoundingSphere();
+  const mesh=new THREE.Mesh(geo,material);mesh.name=name;mesh.renderOrder=2;
+  mesh.userData.projectedTriangles=data.triangles;mesh.userData.capped=data.capped;
+  return mesh;
+}
 // Lamps: [{x, y, ground, head}] in game metres (head = height of the lantern above the ground).
-export function lampGlow(lamps, {low = false} = {}) {
+export function lampGlow(lamps, {low = false, receivers = []} = {}) {
   const m = materials(), group = new THREE.Group(), disposables = [];
   if (!lamps.length) return {group, disposables};
+  group.name='street-lamp-glow';group.userData.lightSources=lamps;
   const pos = new Float32Array(lamps.length * 3); lamps.forEach((l, i) => pos.set([l.x, l.ground + l.head, -l.y], i * 3));
   const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); hg.computeBoundingSphere(); disposables.push(hg);
   const halo = new THREE.Points(hg, m.halo); halo.renderOrder = 3; group.add(halo);
-  const mx = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
-  const lan = new THREE.InstancedMesh(lanternGeo, m.lantern, lamps.length), pools = new THREE.InstancedMesh(poolGeo, m.pool, lamps.length);
-  lamps.forEach((l, i) => {
-    lan.setMatrixAt(i, mx.makeTranslation(l.x, l.ground + l.head - .12, -l.y));
-    pools.setMatrixAt(i, mx.compose(new THREE.Vector3(l.x, l.ground + .32, -l.y), q, new THREE.Vector3(11, 1, 11)));
-  });
-  pools.renderOrder = 2; group.add(lan, pools);
-  if (!low) {
-    const st = new THREE.InstancedMesh(streakGeo, m.streak, lamps.length);
-    lamps.forEach((l, i) => st.setMatrixAt(i, mx.makeTranslation(l.x, l.ground + .3, -l.y)));
-    st.frustumCulled = false; st.renderOrder = 2; group.add(st);
+  const mx = new THREE.Matrix4();
+  const lan = new THREE.InstancedMesh(lanternGeo, m.lantern, lamps.length);
+  lamps.forEach((l, i) => lan.setMatrixAt(i, mx.makeTranslation(l.x, l.ground + l.head - .12, -l.y)));
+  lan.computeBoundingSphere();group.add(lan);
+  const pool=projectedLightMesh(lamps,receivers,5.5,m.pool,'street-lamp-ground-pool');
+  if(pool){group.add(pool);disposables.push(pool.geometry);}
+  if(!low){
+    const streak=projectedLightMesh(lamps,receivers,14,m.streak,'street-lamp-wet-reflection');
+    if(streak){group.add(streak);disposables.push(streak.geometry);}
   }
-  for (const o of group.children) if (o.isInstancedMesh) o.computeBoundingSphere();
   return {group, disposables};
 }
 
@@ -305,7 +326,7 @@ export class Dressing {
     }
     if (floors) { const p = P(w / 2 - .4, d * .7); this.iron.box(p[0], p[1], base + 3.3, t, .45, .04, 2.4); } // drop ladder, pulled up
   }
-  build(group, disposables) {
+  build(group, disposables, receivers = []) {
     const m = materials();
     for (const [parts, mat, shadow] of [[this.shop, m.shop, false], [this.frame, m.frame, true], [this.sign, m.sign, true], [this.awn, m.awning, true], [this.iron, m.iron, true]]) {
       const g = parts.geometry(); if (!g) continue;
@@ -314,9 +335,8 @@ export class Dressing {
     }
     // shop light spilling onto the pavement at night
     if (this.shopLights.length) {
-      const pools = new THREE.InstancedMesh(poolGeo, m.pool, this.shopLights.length), mx = new THREE.Matrix4(), q = new THREE.Quaternion();
-      this.shopLights.forEach(([x, y, g], i) => pools.setMatrixAt(i, mx.compose(new THREE.Vector3(x, g + .32, -y), q, new THREE.Vector3(5, 1, 5))));
-      pools.computeBoundingSphere(); pools.renderOrder = 2; group.add(pools);
+      const pools=projectedLightMesh(this.shopLights.map(([x,y])=>({x,y})),receivers,2.5,m.pool,'shop-ground-spill');
+      if(pools){group.add(pools);disposables.push(pools.geometry);}
     }
   }
 }
