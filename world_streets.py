@@ -7,7 +7,7 @@ from shapely.ops import unary_union
 
 from world_trees import road_width
 
-VERSION = 10  # 4: double yellow centre lines, dashed lane lines, stop bars; 5: pedestrian areas (plazas) paved whole;
+VERSION = 11  # 11: lane paint stops where two streets that are both split at the junction cross; 4: double yellow centre lines, dashed lane lines, stop bars; 5: pedestrian areas (plazas) paved whole;
 #              6: downtown core paved kerb to building (gaps up to 8 m closed); parks with mapped lawns paved between them;
 #              7: paint ends square at the cross street's kerb (no round cuts; none where a street is merely split into two
 #                 ways); bike lanes continue as dashed green through junctions; stop bars sit where the paint ends
@@ -284,7 +284,8 @@ def junction_cuts(ways, touches, interior):
             for j in others:
                 if _same_street(ways[i], ways[j], at):
                     continue
-                if through and _ends_at(ways[j], at):
+                carried = any(k != j and _same_street(ways[j], ways[k], at) for k in others)   # split at the junction, but it crosses
+                if through and _ends_at(ways[j], at) and not carried:
                     parts.append(ways[j]['surface'].difference(own).buffer(2.0, join_style=2))   # side-street mouth
                 else:
                     parts.append(ways[j]['surface'].buffer(1.0, join_style=2))                   # cross street
