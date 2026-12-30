@@ -982,29 +982,27 @@ let world = null, stream = null, detail = null, detailSet = new Set(), reliefInf
 const surfaceAvailable=(info,id)=>!!info?.ready&&(!Array.isArray(info.chunks)||info.chunks.includes(id));
 
 async function detailFor(id) {
-  { const [size, i, j] = id.split(':').map(Number); await photorealAround((i + .5) * size, (j + .5) * size, size); } // which photographic buildings stand here (photoreal3d.js)
-  const facades = await fetch('/api/facades?snapshot='+encodeURIComponent(world.id)+'&id='+encodeURIComponent(id)).then(r=>r.ok?r.json():[]).catch(()=>[]);
-  const reviewed = await Promise.all(facades.map(async f=>{try{const texture=await loader.loadAsync('/api/facade/photo?key='+encodeURIComponent(f.key));texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=anisotropy;return {...f,texture};}catch{return null;}}));
-  const game = await fetch('/api/game-buildings?snapshot='+encodeURIComponent(world.id)+'&id='+encodeURIComponent(id)).then(r=>r.ok?r.json():null).catch(()=>null);
-  if(game?.materials){
-    await Promise.all(game.materials.map(async batch=>{
-      if(!batch.texture)return;
-      try{
-        batch.photo=await loader.loadAsync('/api/game-texture?name='+encodeURIComponent(batch.texture));
-        batch.photo.colorSpace=THREE.SRGBColorSpace;batch.photo.anisotropy=anisotropy;
-      }catch{}
-    }));
-  }
-  // Cracks and joints found in Mapillary street photos (world_defects.py): not on Low.
-  const defects = surfaceAvailable(defectsInfo,id) && (!LOW || window.ROC?.web) ? await fetch('/api/detail/defects?id=' + encodeURIComponent(id)).then(r => r.ok ? r.json() : null).catch(() => null) : null;
-  if (!detailSet.has(id)) return {data: null, texture: null, game, reviewed, defects};
-  const [data, texture, relief] = await Promise.all([
-    fetch('/api/detail/chunk?id=' + encodeURIComponent(id)).then(r => r.ok ? r.json() : null).catch(() => null),
-    loader.loadAsync('/api/detail/ortho?id=' + encodeURIComponent(id)).catch(() => null),
-    // Measured street relief (County LiDAR 2017): puddles and uneven shading, not on Low.
-    surfaceAvailable(reliefInfo,id) && (!LOW || window.ROC?.web) ? fetch('/api/detail/relief?id=' + encodeURIComponent(id)).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null) : null]);
-  if (texture) { texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = anisotropy; texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping; }
-  return {data, texture, game, reviewed, relief, defects};
+  // These reads are independent; load each in parallel, but never publish a
+  // chunk until its geometry and all existing photographic inputs have settled.
+  const [size, i, j] = id.split(':').map(Number),
+    photorealReady = photorealAround((i+.5)*size,(j+.5)*size,size),
+    addr = '?snapshot='+encodeURIComponent(world.id)+'&id='+encodeURIComponent(id),
+    facadeReady = fetch('/api/facades'+addr).then(r=>r.ok?r.json():[]).catch(()=>[]).then(facades=>Promise.all(facades.map(async f=>{try{const texture=await loader.loadAsync('/api/facade/photo?key='+encodeURIComponent(f.key));texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=anisotropy;return {...f,texture};}catch{return null;}}))),
+    gameReady = fetch('/api/game-buildings'+addr).then(r=>r.ok?r.json():null).catch(()=>null).then(async game=>{
+      if(game?.materials)await Promise.all(game.materials.map(async batch=>{
+        if(!batch.texture)return;
+        try{batch.photo=await loader.loadAsync('/api/game-texture?name='+encodeURIComponent(batch.texture));batch.photo.colorSpace=THREE.SRGBColorSpace;batch.photo.anisotropy=anisotropy;}catch{}
+      }));
+      return game;
+    }),
+    defectsReady = surfaceAvailable(defectsInfo,id) && (!LOW || window.ROC?.web) ? fetch('/api/detail/defects?id='+encodeURIComponent(id)).then(r=>r.ok?r.json():null).catch(()=>null) : null,
+    hasDetail = detailSet.has(id),
+    dataReady = hasDetail ? fetch('/api/detail/chunk?id='+encodeURIComponent(id)).then(r=>r.ok?r.json():null).catch(()=>null) : null,
+    textureReady = hasDetail ? loader.loadAsync('/api/detail/ortho?id='+encodeURIComponent(id)).catch(()=>null) : null,
+    reliefReady = hasDetail && surfaceAvailable(reliefInfo,id) && (!LOW || window.ROC?.web) ? fetch('/api/detail/relief?id='+encodeURIComponent(id)).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null) : null;
+  const [, reviewed, game, defects, data, texture, relief] = await Promise.all([photorealReady,facadeReady,gameReady,defectsReady,dataReady,textureReady,reliefReady]);
+  if(texture){texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=anisotropy;texture.wrapS=texture.wrapT=THREE.ClampToEdgeWrapping;}
+  return {data,texture,game,reviewed,relief,defects};
 }
 
 const trimMaterial = new THREE.MeshStandardMaterial({color:0xaaa599,roughness:.65});
@@ -2681,12 +2679,30 @@ function placeCamera() {
 // Spawn, HUD, loop
 
 let spawnPoint = null, SAVE = null, CLOCK = null, skyT = 0, saveT = 0;
+// Spawn probes use loaded terrain and the same upright capsule as movement.
+// A fixed z=0 probe misses any collider above sea level. Keep valid deck
+// heights and, if low overhead blocks the usual drop, place feet directly
+// above the surface instead of rejecting an otherwise walkable road.
+function clearSpawnHeight(x,y,floor,drop=.5,allowWater=false){
+  if(!loaded(x,y)||!Number.isFinite(floor))return null;
+  const water=allowWater?null:Water.waterAt(x,y);
+  if(water&&water.level>floor+.55)return null;
+  const feet=floor+.05,opts={includeOccupied:true};
+  if(characterSolid(x,y,feet,opts))return null;
+  const lifted=floor+drop;
+  return characterSolid(x,y,lifted,opts)?feet:lifted;
+}
 function findSpawn(target = spawnPoint) {
   const [tx, ty] = target;
   let best = null;
   for (const c of stream.cache.values()) for (const f of c.features) {
     if (f.kind !== 'road' || ['motorway', 'trunk', 'motorway_link'].includes(f.tags?.highway)||(f.tags?.bridge&&f.tags.bridge!=='no')||(f.tags?.tunnel&&f.tags.tunnel!=='no')||Number(f.tags?.layer)||f.tags?.indoor==='yes') continue;
-    for (const [x, y] of f.points) { const d = Math.hypot(x - tx, y - ty); if ((!best || d < best.d) && (!regionMap||regionMap.contains(x,y)) && !colliderHit(x, y, 0)) best = {x, y, d, name: f.name}; }
+    for (const [x,y] of f.points) {
+      const d=Math.hypot(x-tx,y-ty);
+      if((best&&d>=best.d)||(regionMap&&!regionMap.contains(x,y))||!loaded(x,y))continue;
+      const z=clearSpawnHeight(x,y,walkGroundAt(x,y));
+      if(z!==null)best={x,y,z,d,name:f.name};
+    }
   }
   return best;
 }
@@ -2703,12 +2719,19 @@ function respawn(home = true) {
   }
   const target = !home && SAVE ? [SAVE.player.x, SAVE.player.y] : spawnPoint;
   const s = findSpawn(target); if (!s) return false;
-  if(home)OW?.cancelInteraction?.();
-  me.x = s.x; me.y = s.y; me.z = walkGroundAt(s.x, s.y) + 0.5; me.vz = 0; me.ready = true;
+  if(home){
+    OW?.cancelInteraction?.();
+    // A blocked door may leave the old car occupied. Explicit respawn can
+    // release to the already validated destination without forcing a walk
+    // through that door; otherwise do not pretend the reset completed.
+    if(OW?.driving&&!OW.releaseAt?.({x:s.x,y:s.y,z:s.z,heading:me.heading}))return false;
+  }
+  me.x=s.x;me.y=s.y;me.z=s.z;me.vz=0;me.ready=true;
   if (!home && SAVE) {
     const {x,y,z,sibleyZ,heading}=SAVE.player;
     const floor=(Number.isFinite(sibleyZ)?sibleyHall.height(x,y,sibleyZ):null)??(SAVE.driving?vehicleGroundAt(x,y,Number.isFinite(z)?z+.6:undefined):walkGroundAt(x,y,Number.isFinite(z)?z+.6:undefined));
-    if ((!regionMap||regionMap.contains(x,y))&&!colliderHit(x,y,floor+.5)) Object.assign(me,{x,y,z:floor+.3,heading:heading||0});
+    const savedZ=(!regionMap||regionMap.contains(x,y))?clearSpawnHeight(x,y,floor,.3,true):null;
+    if(savedZ!==null)Object.assign(me,{x,y,z:savedZ,heading:heading||0});
   }
   if (!home && SAVE) OW?.restore?.(SAVE);
   return true;
@@ -2783,7 +2806,7 @@ function travelTick(dt) {
     const s=findSpawn([T.x,T.y]);if(!s&&T.t<25)return;
     p=s&&s.d<250?s:{x:T.x,y:T.y};
   }
-  me.x=p.x;me.y=p.y;me.z=T.strict?p.z+(T.returning?0:.12):walkGroundAt(p.x,p.y)+.5;me.vz=0;if(T.strict){me.vx=me.vy=0;me.drawZ=null;me.speed=0;me.grounded=true;}me.heading=T.strict?p.heading:Math.atan2(T.y-p.y,T.x-p.x)+Math.PI;me.ready=true;
+  me.x=p.x;me.y=p.y;me.z=T.strict?p.z+(T.returning?0:.12):(p.z??walkGroundAt(p.x,p.y)+.5);me.vz=0;if(T.strict){me.vx=me.vy=0;me.drawZ=null;me.speed=0;me.grounded=true;}me.heading=T.strict?p.heading:Math.atan2(T.y-p.y,T.x-p.x)+Math.PI;me.ready=true;
   if(typeof OW!=='undefined'&&OW?.driving&&!T.returning)OW.releaseAt?.({x:me.x,y:me.y,z:me.z,heading:me.heading});
   TRAVEL = null;
   window.rocLoading?.stop?.(travelEl);travelEl.classList.remove('roc-loading-view');
@@ -2919,7 +2942,11 @@ function loop(now) {
   if (me.ready && loadWait) { loadWait = 0; document.getElementById('loadReport')?.remove(); }
   input?.poll(navigator.getGamepads?.(),OW?.driving?'drive':'walk');
   failure.tick(realDt);
-  const failing=failure.active, paused=!failing&&(!!OW?.story?.phoneOpen||gps.tick(OW?.wheelOpen||SHELL?.paused?null:input,now,dt)||!!SHELL?.paused);
+  const failing=failure.active;
+  // Consume the shell transition before stepping gameplay. Returning from a
+  // controller menu cannot also trigger movement/interact on this frame.
+  const shellInputHandled=!failing&&(!OW?.wheelOpen&&!OW?.shopOpen||SHELL?.paused)&&!!SHELL?.controller(input);
+  const paused=!failing&&(shellInputHandled||!!OW?.story?.phoneOpen||gps.tick(OW?.wheelOpen||SHELL?.paused?null:input,now,dt)||!!SHELL?.paused);
   const audioBlocked=paused||!!TRAVEL||!SHELL?.playing||!!SHELL?.opaqueMenu;
   quietWorld(audioBlocked&&!failing);
   if(paused||controlsLocked()){keys.clear();tapped.clear();}
@@ -3008,8 +3035,20 @@ function recordPerf(fps, frameCost) {
   try { localStorage.setItem('roc.perf.v1', JSON.stringify({at: Date.now(), fps: Math.round(recent.reduce((s, v) => s + v, 0) / (recent.length || 1)) || Math.round(fps), ...frameCost, heap_mb: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null, quality: LOW ? 'Low' : profileName === 'Workstation' ? 'Workstation' : 'Auto', gpu: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : null})); } catch { /* storage full or blocked */ }
 }
 async function start() {
+  // The existing menu and settings are available while map/materials prepare.
+  // A choice queues once; the world cannot be interacted with before me.ready.
+  let selectedMode=null;
+  const initShell=()=>SHELL = createShell({ready: () => me.ready, respawn,
+    sewer:()=>{if(!sewers.enter())toast('The fictional underground area is available on foot during normal play.');}, onStart: mode => { selectedMode=mode; OW?.story?.enable(mode==='story'); if (SHELL?.settings.radio && OW?.driving) RADIO.toggle(true); },
+    onTitle: () => { selectedMode=null; if(storyPreview){location.replace(normalStoryURL(location.href).href);return;} if (me.ready) writeSave(); OW?.story?.enable(false); },
+    onPause: p => { keys.clear(); if (p && RADIO?.on) RADIO.ctx?.suspend?.(); else if (RADIO?.on) RADIO.ctx?.resume?.(); },
+    canPause: () => me.ready&&!controlsLocked()&&!gps.opened&&!OW?.story?.phoneOpen,
+    progress: () => Math.min(1, [...chunks.values()].filter(c => c.group).length / 3), loadNote: () => `Streaming Rochester… ${[...chunks.values()].filter(c => c.group).length} blocks ready`,
+    where: () => ({street: stream?nearestRoad():'Loading Rochester…', area: (regionMap ? regionMap.describe(me.x, me.y) + ' · ' : '') + (CLOCK?.label || '')}),
+    apply: applySettings});
+  if(window.ROC?.web)initShell();
   const d = await fetch('/api/snapshot').then(r => r.json());
-  if (!d.world) { $('loading').innerHTML = '<h2>World unavailable</h2><p>Try again when the next game update is published.</p>'; return; }
+  if (!d.world) { if(SHELL)SHELL.bootFailed?.('World unavailable. Try again when the next game update is published.');else $('loading').textContent='World unavailable. Try again when the next game update is published.';return; }
   world = d.world; detail = d.detail; reliefInfo = d.relief || null; defectsInfo = d.defects || null;
   detailSet = new Set(detail?.chunks || []);
   spawnPoint = d.spawn3d || world.spawn;
@@ -3037,12 +3076,20 @@ async function start() {
   const gameplayRequest=fetch('/gameplay.json').then(r=>r.ok?r.json():null).catch(()=>null);
   const loadActor=()=>loadHumanoid().then(()=>{upgradeHero();if(!humanoidReady())offerAssets();});
   const quickStart=LOW&&!HOLD&&!REVIEW;
+  function primeStream(point){
+    stream = new ChunkStream(world,{radius:QUALITY.radius,max_chunks:QUALITY.max_chunks,ram_mb:QUALITY.ram_mb,publish_ms:200,streets:true},()=>{});
+    stream.tick(...point);
+  }
+  // Default spawn is part of the published snapshot; start it immediately.
+  // Saved/review positions are validated against the exact region first.
+  if(!SAVE&&!REVIEW)primeStream(spawnPoint);
   const modelIndex=initPhotoreal(scene, {low: LOW, extensions: renderer.extensions, viewDistance, changed: e => {
     if (e.key === 'sibley') { const clock = SHARED?.items?.find(it => it.p.id === 'lp.sibley-clock-tower'); if (clock) { clock.obj?.removeFromParent?.(); clock.obj = new THREE.Object3D(); } } // the model has its own
     placeCrowns(); renderer.shadowMap.needsUpdate = true; }});
   const buildReady=loadBuild(d);
-  await Promise.all([initPavement(loader,LOW,anisotropy),loadPhotographicMaterials(),quickStart?null:loadUrbanLighting(),loadPhotoLooks(),loadSibley(),loadLibertyPhotos(),loadProps(),quickStart?null:loadActor(),buildReady,modelIndex,regionReady,
-    fetch('/api/massing?snapshot='+encodeURIComponent(world.id)).then(r=>r.ok?r.json():null).then(m=>{MASSING=m?.buildings||{};}).catch(()=>{})]);
+  const assetsReady=Promise.all([initPavement(loader,LOW,anisotropy),loadPhotographicMaterials(),quickStart?null:loadUrbanLighting(),loadPhotoLooks(),loadSibley(),loadLibertyPhotos(),loadProps(),quickStart?null:loadActor(),buildReady,modelIndex,
+    fetch('/api/massing?snapshot='+encodeURIComponent(world.id)).then(r=>r.ok?r.json():null).then(m=>{MASSING=m?.buildings||{};}).catch(()=>{})]).then(()=>null,error=>({error}));
+  await regionReady;
   if(REVIEW&&regionMap&&!regionMap.contains(...REVIEW)){
     $('loading').textContent='This spot is outside the ROC Bottom story region. Return to the map and choose another location.';return;
   }
@@ -3052,13 +3099,18 @@ async function start() {
     if(!regionMap.contains(SAVE.player.x,SAVE.player.y)){SAVE.player={x:spawnPoint[0],y:spawnPoint[1],heading:0};SAVE.driving=false;SAVE.car=null;}
     else if(SAVE.car&&!regionMap.contains(SAVE.car.x,SAVE.car.y)){SAVE.car=null;SAVE.driving=false;}
   }
+  // Prime exactly the same spawn-local stream used by loop(). Its first three
+  // requests overlap the remaining asset reads without building a single mesh
+  // early (massing, facade registry, textures and collision data stay coherent).
+  if(!stream)primeStream(REVIEW || (SAVE?[SAVE.player.x,SAVE.player.y]:spawnPoint));
+  const assetFailure=await assetsReady;if(assetFailure)throw assetFailure.error;
   // Gameplay spots (the player's car, mission stands, the transit center) stay free of parked cars.
   const gameplayData = await gameplayRequest;
   for (const p of Object.values(gameplayData?.spots || {})) if (Number.isFinite(p?.x) && Number.isFinite(p?.y)) PARK_CLEAR.push([p.x, p.y, 16]);
   if (gameplayData?.transit) PARK_CLEAR.push([gameplayData.transit.x, gameplayData.transit.y, 45]);
   await listReconstructions(); // before chunks: buildings with a RealityScan model skip their fallback
   loadReconstructions(scene, {low: LOW}).catch(e => console.warn('RealityScan models unavailable', e));
-  stream = new ChunkStream(world, {radius: QUALITY.radius, max_chunks: QUALITY.max_chunks, ram_mb: QUALITY.ram_mb, publish_ms: 200, streets: true}, () => {});
+
   // Open-world layer: optional; the walking game runs without it if its data cannot load.
   try {
     const data = gameplayData;
@@ -3078,14 +3130,8 @@ async function start() {
     LIFE = new Life({scene, groundAt, player: () => me, low: LOW, anchor: {x: spawnPoint[0], y: spawnPoint[1]}, commotion: []});
   } catch (e) { console.warn('Weather/life unavailable', e); }
   RADIO = new Radio();
-  SHELL = createShell({ready: () => me.ready, respawn,
-    sewer:()=>{if(!sewers.enter())toast('The fictional underground area is available on foot during normal play.');}, onStart: mode => { OW?.story?.enable(mode==='story'); if (SHELL?.settings.radio && OW?.driving) RADIO.toggle(true); },
-    onTitle: () => { if(storyPreview){location.replace(normalStoryURL(location.href).href);return;} if (me.ready) writeSave(); OW?.story?.enable(false); },
-    onPause: p => { keys.clear(); if (p && RADIO.on) RADIO.ctx?.suspend?.(); else if (RADIO.on) RADIO.ctx?.resume?.(); },
-    canPause: () => !controlsLocked()&&!gps.opened&&!OW?.story?.phoneOpen,
-    progress: () => Math.min(1, [...chunks.values()].filter(c => c.group).length / 3), loadNote: () => `Streaming downtown… ${[...chunks.values()].filter(c => c.group).length} blocks ready`,
-    where: () => ({street: nearestRoad(), area: (regionMap ? regionMap.describe(me.x, me.y) + ' · ' : '') + (CLOCK?.label || '')}),
-    apply: applySettings});
+
+  if(!SHELL)initShell();else if(selectedMode)OW?.story?.enable(selectedMode==='story');
   CLOCK = new GameClock(SAVE?.hour ?? START_HOUR[SHELL.settings.time] ?? START_HOUR.dusk, {running: SHELL.settings.clock !== 'frozen'});
   applySettings(SHELL.settings);
   resize();
@@ -3618,5 +3664,5 @@ function setView(v) {
 }
 let lowCeiling = 9;
 window.roc3d = {audio:audioDiagnostics,streetDetailStats:surveyDetailStats,utilityStreetscape:()=>utilityStreetscape.stats(),sewer:()=>sewers,physics:()=>physics.stats(),failure:()=>failure.sample(),failureAudio,buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, vehicleGroundAt, characterSolid, vehicleHullHit, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; return {ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
-start().catch(e => { $('loading').innerHTML = '<h2>3D view failed to start</h2><p>' + String(e.message || e) + '</p>'; console.error(e); });
+start().catch(e => { if(SHELL)SHELL.bootFailed?.(String(e.message||e));else $('loading').textContent='3D view failed to start: '+String(e.message||e);console.error(e); });
 

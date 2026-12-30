@@ -46,6 +46,7 @@ jobs:
       - run: node tests/test_stream.js
       - run: node tests/test_controls.js
       - run: node tests/test_controls_menu.js
+      - run: node --test tests/test_shell_controller.mjs
       - run: node tests/test_play.js
       - run: node tests/test_panel.js
       - run: node tests/test_region_map.js
@@ -53,6 +54,7 @@ jobs:
       - run: node tests/test_gps_waypoints.js
       - run: node --test tests/test_subway.mjs
       - run: node tests/test_play3d_syntax.js
+      - run: node --test tests/test_startup_overlap.mjs
       - run: node tests/test_story.mjs
       - run: node tests/test_story_menu.mjs
       - run: node tests/test_phone.mjs

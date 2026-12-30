@@ -17,7 +17,7 @@
   // Start small city metadata requests while the browser parses the game modules.
   // Each is consumed once; a failed speculative request falls back to normal fetch.
   const early = new Map();
-  for (const name of ['snapshot','build','massing','props']) {
+  for (const name of ['snapshot','build','massing','props','world','regions']) {
     const file=name+'.json.gz';
     early.set(file,gz(file).catch(()=>null));
   }
@@ -26,7 +26,8 @@
     early.delete(file);
     return (await request) || packed(file);
   }
-  const scope = () => once('scope',async()=>{const raw=window.RegionMap?await gz('regions.json.gz'):null;return raw?new window.RegionMap(await raw.json()):null;});
+  const regionResponse=()=>once('region-response',()=>first('regions.json.gz')).then(r=>{if(!r.ok)memo.delete('region-response');return r.clone();},error=>{memo.delete('region-response');throw error;});
+  const scope = () => once('scope',async()=>{const raw=window.RegionMap?await regionResponse():null;return raw?.ok?new window.RegionMap(await raw.json()):null;});
   const graph = () => once('graph', async () => { const d = await (await gz('roads.json.gz')).json(), cells = new Set(d.chunks), s = d.size; const region=await scope(); return new window.ROCGps.RoadGraph(d.roads, (x, y) => (!region||region.contains(x,y))&&cells.has(`${s}:${Math.floor(x/s)}:${Math.floor(y/s)}`)); });
   // Large full-region routing is explicitly lazy and built on a worker, avoiding
   // a multi-second walking/render hitch when opening GPS on the laptop.
@@ -131,8 +132,8 @@
       case '/api/detail/relief': return packed('relief/'+cid(id)+'.bin.gz','No measured relief for this chunk');
       case '/api/detail/defects': return packed('defects/'+cid(id)+'.json.gz','No photo-confirmed lines for this chunk');
       case '/api/detail/chunk': return packed(`detail/${cid(id)}.json.gz`, 'No 3D detail for this chunk');
-      case '/api/massing': return first('massing.json.gz'); case '/api/interiors': return packed('interiors.json.gz'); case '/api/world-regions': return packed('regions.json.gz');
-      case '/api/props': return once('props',()=>first('props.json.gz')).then(response=>response.clone()); case '/api/browser-build': return first('build.json.gz'); case '/api/browser-build/world': return packed('world.json.gz');
+      case '/api/massing': return first('massing.json.gz'); case '/api/interiors': return packed('interiors.json.gz'); case '/api/world-regions': return regionResponse();
+      case '/api/props': return once('props',()=>first('props.json.gz')).then(response=>response.clone()); case '/api/browser-build': return first('build.json.gz'); case '/api/browser-build/world': return first('world.json.gz');
       case '/api/facades': return json([]); case '/api/game-buildings': return json({ids: [], materials: []}); case '/api/recon/models': return json({models: []});
       case '/api/job': return json({job: {}}); case '/api/health': return json({status: 'ok', web: true});
       case '/api/material': return real(url(path+'?'+q));
