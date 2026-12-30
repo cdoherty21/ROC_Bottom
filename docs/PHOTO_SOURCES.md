@@ -228,6 +228,14 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `chestnut33` | [The whole row from the air](https://www.loopnet.com/Listing/35-Chestnut-St-Rochester-NY/27500668/) | LoopNet, looked at only |
 | `chestnut35` | [The whole row from the air](https://www.loopnet.com/Listing/35-Chestnut-St-Rochester-NY/27500668/) | LoopNet, looked at only |
 | `chestnut41` | [The whole row from the air](https://www.loopnet.com/Listing/35-Chestnut-St-Rochester-NY/27500668/) | LoopNet, looked at only |
+| `innbroadway` | [Front and north side](https://en.wikipedia.org/wiki/University_Club_(Rochester,_New_York)) | Wikimedia Commons, looked at only |
+| `innbroadway` | [Front at night](https://www.visitrochester.com/listing/the-inn-on-broadway/6812/) | Visit Rochester, looked at only |
+| `unionsquare` | [Corner, East Avenue shops and Union Street side](https://www.apartments.com/union-square-rochester-ny/4ettcqj/) | Apartments.com, looked at only |
+| `unionsquare` | [Both sides from the corner](https://www.swbr.com/design/union-square/) | SWBR architects, looked at only |
+| `east270` | [Corner, whole Union Street side from the air, entrance](https://christa.com/project/270-on-east-apartments-inner-loop-112-units/) | Christa Construction, looked at only |
+| `winthrop10` | [Winthrop Street front](https://540westmain.org/what-harts-closing-means-for-downtown-development-blog-by-calvin-eaton/) | 540 West Main, looked at only |
+| `winthrop10` | [Front close up and south wall](https://www.wxxinews.org/business/2021-08-12/former-harts-local-grocers-building-to-house-new-office-space) | WXXI News, looked at only |
+| `winthrop10` | [Pitkin Street end from the air](https://www.crexi.com/lease/properties/1244870/new-york-the-winthrop) | Crexi, looked at only |
 | `rge` | [West side and roof from the air](https://riedman.com/commercial-real-estate/riedman-tower/) | Riedman, looked at only |
 | `crescentarea`, `village` | same state records as `rowa` | New York State ITS Geospatial Services | No photographs |
 | `gateway` | [wxxinews.org](https://www.wxxinews.org/local-news/2026-06-22/heres-the-latest-on-changes-coming-to-east-main-this-summer) | WXXI News (looked at only) | East half stripped, 2026 |

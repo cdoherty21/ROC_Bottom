@@ -1,5 +1,6 @@
 // Ambient life: gulls circling over downtown, pigeons that scatter when you get close, a dog on its walk,
 // and the ROC 585 news helicopter circling the river. Original low-poly.
+import {birdStep} from './ambient_stops.mjs';
 import * as THREE from '/vendor/three.module.min.js';
 
 const mat = (c, o = {}) => new THREE.MeshStandardMaterial({color: c, roughness: .8, ...o});
@@ -46,21 +47,29 @@ export class Life {
   }
   tick(dt) {
     const a = this.api, A = a.anchor, P = a.player(); this.t += dt; const t = this.t;
-    for (const g of this.gulls) { const ang = t * g.w + g.a; g.b.position.set(A.x + Math.cos(ang) * g.r, g.h + Math.sin(t + g.a) * 3, -(A.y + Math.sin(ang) * g.r)); g.b.rotation.y = -ang; const f = Math.sin(t * 6 + g.a) * .35; g.b.userData.wl.rotation.z = f; g.b.userData.wr.rotation.z = -f; }
-    for (const p of this.pigeons) { // peck around; scatter when you come within 4 m (or anything loud happens)
-      const near = Math.hypot(P.x - p.x, P.y - p.y) < 4 || a.commotion?.some(c => Math.hypot(c.x - p.x, c.y - p.y) < 15);
-      if (near && p.up <= 0) { p.up = 6 + Math.random() * 3; p.vy = 4; p.dir = Math.random() * Math.PI * 2; }
-      const g = a.groundAt(p.x, p.y);
-      if (p.up > 0) { p.up -= dt; p.x += Math.cos(p.dir) * 5 * dt; p.y += Math.sin(p.dir) * 5 * dt; p.alt = (p.alt || 0) + p.vy * dt; p.vy = Math.max(-.5, p.vy - dt * 1.5);
-        if (p.up <= 0) { [p.x, p.y] = p.home; p.alt = 0; } const f = Math.sin(t * 22 + p.a) * .7; p.b.userData.wl.rotation.z = f; p.b.userData.wr.rotation.z = -f; }
-      else { p.alt = 0; p.b.userData.wl.rotation.z = p.b.userData.wr.rotation.z = -.1; p.b.rotation.x = Math.sin(t * 4 + p.a * 3) > .7 ? .5 : 0; if (Math.random() < dt * .3) { p.x += (Math.random() - .5) * .6; p.y += (Math.random() - .5) * .6; } }
-      p.b.position.set(p.x, g + .12 + (p.alt || 0), -p.y); p.b.rotation.y = p.up > 0 ? -p.dir + Math.PI / 2 : p.a;
+    const dist=Math.hypot(P.x-A.x,P.y-A.y);
+    for (const g of this.gulls) {
+      g.b.visible=dist<350;if(!g.b.visible)continue;
+      const ang=t*g.w+g.a;g.b.position.set(A.x+Math.cos(ang)*g.r,g.h+Math.sin(t+g.a)*3,-(A.y+Math.sin(ang)*g.r));g.b.rotation.y=-ang;
+      const f=Math.sin(t*6+g.a)*.35;g.b.userData.wl.rotation.z=f;g.b.userData.wr.rotation.z=-f;
+    }
+    for (const p of this.pigeons) {
+      p.b.visible=dist<145;if(!p.b.visible)continue;
+      const disturbance=!!a.commotion?.some(c=>Math.hypot(c.x-p.x,c.y-p.y)<15);
+      const flying=birdStep(p,dt,P,disturbance);
+      const f=flying?Math.sin(t*22+p.a)*.7:-.1;
+      p.b.userData.wl.rotation.z=f;p.b.userData.wr.rotation.z=flying?-f:f;
+      p.b.rotation.x=flying?0:Math.sin(t*4+p.a*3)>.7?.5:0;
+      p.b.rotation.y=-(p.dir??p.a)+Math.PI/2;
+      p.b.position.set(p.x,a.groundAt(p.x,p.y)+.12+(p.alt||0),-p.y);
     }
     // The dog walks a loop around the Liberty Pole plaza.
-    this.dogT += dt * .05; const da = this.dogT, dx = A.x + 18 + Math.cos(da) * 14, dy = A.y + 2 + Math.sin(da) * 9;
+    this.dog.visible=dist<150;
+    if(this.dog.visible){this.dogT += dt * .05; const da = this.dogT, dx = A.x + 18 + Math.cos(da) * 14, dy = A.y + 2 + Math.sin(da) * 9;
     this.dog.position.set(dx, a.groundAt(dx, dy), -dy); this.dog.rotation.y = -da; const sw = Math.sin(t * 9) * .5;
-    this.dog.userData.legs.forEach((l, i) => { l.rotation.x = i % 3 ? sw : -sw; }); this.dog.userData.tail.rotation.z = Math.sin(t * 12) * .5;
+    this.dog.userData.legs.forEach((l, i) => { l.rotation.x = i % 3 ? sw : -sw; }); this.dog.userData.tail.rotation.z = Math.sin(t * 12) * .5;}
     // News helicopter circling downtown.
+    this.heli.visible=dist<900;if(!this.heli.visible)return;
     const ha = t * .05; this.heli.position.set(A.x - 150 + Math.cos(ha) * 260, 140, -(A.y + 150 + Math.sin(ha) * 260)); this.heli.rotation.y = -ha; this.heli.rotation.z = .12;
     this.heli.userData.rotor.rotation.y = t * 30; this.heli.userData.tr.rotation.x = t * 40;
   }

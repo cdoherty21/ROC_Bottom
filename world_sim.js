@@ -55,10 +55,13 @@ export function paceFor(persona, {rain = false, night = 0} = {}) {
   return p.pace * (rain ? (persona === 'stroller' ? 1.45 : 1.2) : 1) * (1 - night * .08);
 }
 // A greeting when the player talks to a pedestrian (E): wary people back off, rain changes the subject.
-export function greeting(p, {rain = false, seed = 0} = {}) {
+export function greeting(p, {rain = false, seed = 0, hour = 12} = {}) {
   const pick = a => a[Math.abs(Math.floor(seed)) % a.length];
   if (p.wary > 0) return pick(WARY_LINES);
   if (rain && p.persona !== 'jogger') return pick(RAIN_LINES);
+  if(p.visit?.phase==='browse')return pick(['"Just taking a quick break."', '"Looking at the menu."','"Be with you in a second."']);
+  if(p.state==='wait')return pick(['"Waiting for the light."', '"Should change soon."']);
+  if(hour>=22||hour<5)return pick(['"Quiet out tonight."', '"Heading home. Have a good night."']);
   return pick((PERSONAS[p.persona] || PERSONAS.commuter).lines);
 }
 

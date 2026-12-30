@@ -2192,6 +2192,79 @@
    ],
    "next_step": "Owner review. Sides and back are estimates.",
    "owner_reviewed": false
+  },
+  {
+   "id": "innbroadway",
+   "name": "Inn on Broadway",
+   "district": "downtown-core",
+   "osm_id": "osm-way-127291684",
+   "map_names": [
+    "inn on broadway"
+   ],
+   "model": "photographic model (photoreal/innbroadway)",
+   "current_status": "Hotel with Prime 26 and a jazz lounge, open.",
+   "sources": [
+    "https://innonbroadway.com/about/",
+    "https://www.democratandchronicle.com/story/lifestyle/food-and-drink/2026/11/13/prime-26-steakhouse-rochester-ny-new-look/92449479007/",
+    "https://greaterrochesterchamber.com/2025/08/06/a-legacy-renewed-the-inn-on-broadwaybegins-a-new-chapter-with-the-lidestri-family"
+   ],
+   "next_step": "Owner review. South and east walls are estimates; look of the terrace signs too.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "unionsquare",
+   "name": "Union Square, 275 East Avenue",
+   "district": "downtown-core",
+   "osm_id": "osm-way-1559859330",
+   "map_names": [
+    "union square, 275 east avenue"
+   ],
+   "model": "photographic model (photoreal/unionsquare)",
+   "current_status": "Apartments over shops, open.",
+   "sources": [
+    "https://www.apartments.com/union-square-rochester-ny/4ettcqj/",
+    "https://www.swbr.com/design/union-square/",
+    "https://dreamtowndeli.com/",
+    "https://www.homeleasing.net/union-square"
+   ],
+   "next_step": "Owner review. South and west walls are estimates; shops on Union Street unnamed.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "east270",
+   "name": "270 on East",
+   "district": "downtown-core",
+   "osm_id": "osm-way-1559859328",
+   "map_names": [
+    "270 on east"
+   ],
+   "model": "photographic model (photoreal/east270)",
+   "current_status": "Apartments, open.",
+   "sources": [
+    "https://christa.com/project/270-on-east-apartments-inner-loop-112-units/",
+    "https://rochestermanagement.com/properties/270-on-east-apartments/",
+    "https://hcr.ny.gov/news/governor-hochul-announces-completion-31-million-affordable-housing-development-rochesters"
+   ],
+   "next_step": "Owner review. North and west walls are estimates; far windows placed by eye.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "winthrop10",
+   "name": "The Winthrop, 10 Winthrop Street",
+   "district": "downtown-core",
+   "osm_id": "osm-way-127291699",
+   "map_names": [
+    "the winthrop, 10 winthrop street"
+   ],
+   "model": "photographic model (photoreal/winthrop10)",
+   "current_status": "Offices, open.",
+   "sources": [
+    "https://www.crexi.com/lease/properties/1244870/new-york-the-winthrop",
+    "https://rbj.net/2022/01/19/rdgpartners-relocates-to-former-harts-building-in-the-east-end/",
+    "https://www.wxxinews.org/business/2021-08-12/former-harts-local-grocers-building-to-house-new-office-space"
+   ],
+   "next_step": "Owner review. Windows on the long sides are estimates.",
+   "owner_reviewed": false
   }
  ]
 }

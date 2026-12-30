@@ -4,7 +4,7 @@ Made by `python3 tools/photoreal/status.py`; do not edit by hand. The same mark 
 
 | Mark | Meaning | Count |
 |---|---|---|
-| Built from real pictures | At least the main front follows photographs or video of that building | 101 buildings, 0 homes |
+| Built from real pictures | At least the main front follows photographs or video of that building | 105 buildings, 0 homes |
 | Estimate | Real outline, style, year and size from public records; no picture was used for its looks | 8435 homes |
 | Invented | Made for the story | 1 |
 | Plain map shape | Not built yet | everything else |
@@ -863,6 +863,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | 234 East Avenue (`east234`) | The back, the east side and hidden parts of the roof house are estimates. |
 | 245 East Main Street (`main245`) | The entrance is an estimate. |
 | 27 to 33 Chestnut Street (`chestnut33`) | South and west walls are estimates. |
+| 270 on East (`east270`) | North and west walls are estimates. |
 | 318 to 328 East Avenue (`eastrow`) | the back and most of the Lawrence Street side are estimates. |
 | 344 East Avenue (`iron344`) | the western bay repeats them. Ornament is simplified. Sides and back are estimates. |
 | 360 East Avenue (`east360`) | Sides and back are estimates. |
@@ -909,6 +910,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Hotel Cadillac (`cadillac`) | The two back walls are estimates. |
 | Hoyer Building (`hoyer`) | The extra width of the rear part, the north side and the back are estimates. |
 | Hyatt Regency Rochester (`hyatt`) | The west side repeats the east. The back of the base, the inside of the drive and the panel sizes are estimates. |
+| Inn on Broadway (`innbroadway`) | their look is an estimate, as the photographs show the old restaurant name. South and east walls are estimates. |
 | Innovation Square (`xerox`) | The number of ribs is an estimate and all four sides are treated alike. The lobby under the tower and the low east wing are estimates. |
 | Kenneth B. Keating Federal Building (`keating`) | The south-east side, the rear and the roofs are estimates from laser heights. |
 | Legacy Tower (`legacy`) | The low wings toward Stone Street, the back and the inside of the arcade are estimates. |
@@ -948,9 +950,11 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | The Metropolitan (`metropolitan`) | the exact curve and the terrace edges are estimates. |
 | The Millstone Block (`millstone`) | Canal side, back and rear wing are estimates. |
 | The Strong National Museum of Play (`strong`) | The wave roof curve, the service yard, the Chestnut Street wall and several heights are estimates. |
+| The Winthrop, 10 Winthrop Street (`winthrop10`) | Windows on the long sides are estimates. |
 | Times Square Building (`timessq`) | Carved panels are simplified. North and west sides and the roof are estimates. |
 | Tower 280 at Midtown (`tower280`) | The podium toward Broad Street and Chestnut Street and the rhythm of its windows are estimates. |
 | Trolley Station (Lift Bridge Yarns) (`depot`) | The long sides repeat its bays and are estimates. |
+| Union Square, 275 East Avenue (`unionsquare`) | South and west walls are estimates. |
 | Union Trust Building (`uniontrust`) | Window spacing on Irving Place was read at a steep angle and is approximate. The back and roof are estimates. |
 | University Place (`unplace`) | The rest of the front repeats the same bays. The east end, the rear and the shop fronts are estimates, and no shop names could be confirmed. |
 | Valley Building (`valley`) | South and east walls and the rear of the Anson Place side are estimates. |
