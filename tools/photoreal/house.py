@@ -70,7 +70,7 @@ class House:
         x0, x1, y0, y1 = h.R[0]; gs = [h.G(x, y) for x in (x0, x1) for y in (y0, y1)]; h.gz = sum(gs)/4; h.z = max(gs)+(.12 if st == 'Garage' else .38); h.low = min(gs)-.5
         A = sum((q[1]-q[0])*(q[3]-q[2]) for q in h.R); h.extra = A-r['living']/F2[st]; pick = lambda k, V: h.look.get(k) or V[int(dice(id, k)*len(V)*.999)]
         id = r.get('of', id); old = r['built'] < 1940; new = r['built'] > 1969; h.col = {'side': pick('siding', ['white', 'yellow', 'sage', 'cream', 'grey', 'red'] if old else ['tan', 'cream', 'grey', 'white', 'sage', 'blue', 'grey'] if new else ['white', 'white', 'cream', 'grey', 'blue', 'sage', 'tan', 'yellow']), 'roof': pick('roof', list(ROOF)), 'door': pick('door', list(DOORS)), 'shut': pick('shutters', ['black', 'black', 'green', 'burgundy', 'navy'])}
-        h.S, h.RF, h.DO, h.SH = (key+'_'+v for v in (h.col['side'], h.col['roof'], 'd'+h.col['door'], 'd'+h.col['shut'])); h.W, h.LN, h.CO, h.BK = (key+'_'+v for v in ('trim', 'line', 'concrete', 'chimney'))
+        h.S, h.RF, h.DO, h.SH = (key+'_'+v for v in (h.col['side'], h.col['roof'], 'd'+h.col['door'], 'd'+h.col['shut'])); h.W, h.LN, h.CO, h.BK = (key+'_'+v for v in ('trim', 'redline' if h.col['side'] == 'red' else 'line', 'concrete', 'chimney'))
 
     def e(h, a, b): return edge(h.s, h.T(*a), h.T(*b), int(1000*dice(h.id)))
 
@@ -225,13 +225,13 @@ def street(key, record, ids, name, look={}):
     """SITE, TINT, PAINT and ROUGH for a row of houses baked together. record: the name of a file in records/, or the houses themselves (homes.py), which share one palette."""
     d = record if isinstance(record, dict) else json.load(open(HERE/'records'/(record+'.json')))['houses']; paint = 'home' if isinstance(record, dict) else key; H = [(i, d[i]) for i in ids]; o = np.array(H[0][1]['points'][0]); base = min(terrain.height(*p) for _, r in H for p in r['points'])-.05; hs = [House(None, paint, i, r, o, base) for i, r in H]
     def build(s):
-        for h in hs: h.s = s; h.strips.clear(); h.__dict__.pop('ridge', None); h.build()
-    if paint == 'home': build(sc.Scene())                                      # a dry run, to know where the driveways lie
-    clear = [[h.T(x, y) for x, y in ((h.R[0][0]-1, h.R[0][2]-5), (h.R[0][1]+1, h.R[0][2]-5), (h.R[0][1]+1, h.R[0][2]), (h.R[0][0]-1, h.R[0][2]))] for h in hs if h.st != 'Garage']+([q for h in hs for q in h.strips] if paint == 'home' else [])
+        for h in hs: h.s = s; h.strips.clear(); h.__dict__.pop('ridge', None); h.build(); h.s = None       # let the finished block go: hundreds of them do not fit in memory
+    clear = lambda: [[h.T(x, y) for x, y in ((h.R[0][0]-1, h.R[0][2]-5), (h.R[0][1]+1, h.R[0][2]-5), (h.R[0][1]+1, h.R[0][2]), (h.R[0][0]-1, h.R[0][2]))] for h in hs if h.st != 'Garage']+([q for h in hs for q in h.strips] if paint == 'home' else [])   # driveways are known once the houses are built
+    if paint != 'home': clear = clear()
     site = dict(id=ids[0], also=ids[1:], name=name, origin=tuple(o), deg=0., base=base, build=build, seed=len(ids), solids=[h.solid(2.4 if h.st == 'Garage' else 5.5 if h.st in ('Old', 'Colonial', 'Split', 'Raised') else 3.6) for h in hs], feet=[round(h.low, 2) for h in hs], clear=clear)
     return site, *palette(paint), hs
 
 
 def palette(key):
-    tint = {key+'_'+k: v for k, v in {**SIDING, **ROOF, **{'d'+a: b for a, b in DOORS.items()}, 'trim': 'c9c8c3', 'line': '7d7b74', 'concrete': '6f6c66', 'chimney': '6e4737', 'drive': '4a4947', 'pane': '232a30'}.items()}
+    tint = {key+'_'+k: v for k, v in {**SIDING, **ROOF, **{'d'+a: b for a, b in DOORS.items()}, 'trim': 'c9c8c3', 'line': '7d7b74', 'redline': '43201b', 'concrete': '6f6c66', 'chimney': '6e4737', 'drive': '4a4947', 'pane': '232a30'}.items()}
     return tint, {key+'_chimney': ('common', 4.3, .9, .45)}, {**{key+'_'+k: .85 for k in SIDING}, **{key+'_'+k: .95 for k in ROOF}, key+'_pane': .2, key+'_drive': .95}

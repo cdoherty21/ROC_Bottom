@@ -1,11 +1,12 @@
 """Whole neighborhoods from public records.
 
     python3 tools/photoreal/homes.py plan <area> <x> <y> <radius> ["Town"]   writes areas/<area>.json: every home there, sorted into blocks of about a dozen that are lit together
+    python3 tools/photoreal/homes.py squares <x0> <y0> <x1> <y1>            the same for every square kilometre in a rectangle (game kilometres): areas/sq<east><north>.json
     python3 tools/photoreal/homes.py look                                  how many homes are covered
 
 Matches records/parcels.json.gz (records.py) to the mapped outlines. Homes that are already modelled, that have no record, or whose outline is too odd are left as they were.
 areas/look.json overrides guesses for one home, by its map id: {"osm-way-1": {"siding": "white", "door": "burgundy", "garage": "left"}}. See docs/HOUSES.md."""
-import collections, functools, gzip, json, math, pathlib, re, sys
+import collections, functools, gzip, hashlib, json, math, pathlib, re, sys
 HERE = pathlib.Path(__file__).resolve().parent; AREAS = HERE/'areas'; MAP = HERE.parents[1]/'.cloud/map'
 STYLE = {'Old style': 'Old', 'Colonial': 'Colonial', 'Ranch': 'Ranch', 'Cape cod': 'Cape', 'Split level': 'Split', 'Raised ranch': 'Raised', 'Bungalow': 'Bungalow', 'Cottage': 'Bungalow', 'Duplex': '', 'Contemporary': '', 'Other style': '', 'Mansion': 'Old', '': ''}
 SOURCE = 'https://nysgeohub.ny.gov/arcgis/rest/services/Parcels/NYS_Tax_Parcel_Centroid_Points/FeatureServer/0'
@@ -29,7 +30,7 @@ def on_line(L, p):
     return best
 
 
-def plan(area, x, y, r, town='Fairport'):
+def plan(area, x, y, r, town='Fairport', square=None):
     from house import rects
     import terrain
     B, roads, H = {}, {}, {}; far = lambda f, m: math.hypot((int(f.name.split('_')[1])+.5)*256-x, (int(f.name.split('.')[0].split('_')[2])+.5)*256-y) > r+m
@@ -58,7 +59,7 @@ def plan(area, x, y, r, town='Fairport'):
     for k, n in mate.items():
         P, c, A = C[k]
         if k in done: why['already modelled'] += 1; continue
-        if math.dist(c, (x, y)) > r: continue
+        if (math.floor(c[0]/1000), math.floor(c[1]/1000)) != square if square else math.dist(c, (x, y)) > r: continue
         if any(math.isnan(terrain.height(*p)) for p in P): why['no measured ground'] += 1; continue
         q = R[n]; st = STYLE.get(q[4], None); living = round(q[5]*.0929); h = H.get(k); tall = h[0] if h and h[2] == 'lidar' else None
         if st is None or not q[3] or not living: why['no usable record: '+(q[4] or 'blank')] += 1; continue
@@ -72,12 +73,14 @@ def plan(area, x, y, r, town='Fairport'):
         name = B[k]['tags'].get('addr:street'); near = min((on_line(L, c) for L in roads.get(name, [])), default=(1e9, None))
         if near[0] > 120: near, name = min(((on_line(L, c), s) for s, V in roads.items() for L in V), default=((1e9, None), None))
         if near[0] > 130: why['far from a road'] += 1; continue
+        if any(math.isnan(terrain.height(p[0]+g, p[1]+e)) for p in [*P, near[1], ((near[1][0]+c[0])/2, (near[1][1]+c[1])/2)] for g in (-9, 0, 9) for e in (-9, 0, 9)): why['at the edge of the measured ground'] += 1; continue
         homes[k] = dict(style=st, built=q[3], living=living, height=tall, road=[round(v, 1) for v in near[1]], street=name, points=[[round(v, 2) for v in p] for p in P])
+    if not homes: print(area, 'no homes', dict(why)); return 0
     main = list(homes); extra = {}
     for k, (P, c, A) in C.items():                                             # garages and sheds go with the nearest home
         if k in mate or k in done or not 5 < A < 80 or tag(k) in NOT_HOMES or not main: continue
         o = min(main, key=lambda m: math.dist(C[m][1], c))
-        if math.dist(C[o][1], c) > 38 or not (S := rects(P)[1]) or min(S[0][1]-S[0][0], S[0][3]-S[0][2]) < 1.6: continue
+        if math.dist(C[o][1], c) > 38 or any(math.isnan(terrain.height(p[0]+g, p[1]+e)) for p in P for g in (-9, 9) for e in (-9, 9)) or not (S := rects(P)[1]) or min(S[0][1]-S[0][0], S[0][3]-S[0][2]) < 1.6: continue
         h = H.get(k); m = homes[o]; extra[k] = dict(style='Garage', of=o, built=m['built'], living=0, height=h[0] if h and h[2] == 'lidar' and h[0] < 6 else None, road=m['road'], street=m['street'], points=[[round(v, 2) for v in p] for p in P])
         if A > 16: m.setdefault('garages', []).append([round(c[0], 1), round(c[1], 1), round(math.sqrt(A), 1)])
     blocks = []; by = collections.defaultdict(list); [by[homes[k]['street']].append(k) for k in main]
@@ -90,10 +93,26 @@ def plan(area, x, y, r, town='Fairport'):
         if near and min(near)[0] < 90: blocks[min(near)[1]][1].extend(q[1]); blocks.remove(q)
     out = []; count = collections.Counter(s for s, _ in blocks); n = collections.Counter()
     for i, (s, g) in enumerate(blocks): n[s] += 1; out.append(dict(key=f'{area}{i+1:02d}', name=f'Homes on {s}, {town}'+(f' ({n[s]})' if count[s] > 1 else ''), street=s, ids=g+[e for e in extra if extra[e]['of'] in g]))
+    def look_down(b):                                                          # a camera on the road, looking along the street of a block
+        R = [homes[i]['road'] for i in b['ids'] if i in homes and homes[i]['street'] == b['street']]; p, q = max(((p, q) for p in R for q in R), key=lambda v: math.dist(*v)); return dict(note=f"{b['street']}, {town}", x=round(p[0]), y=round(p[1]), h=1.7, yaw=round(math.degrees(math.atan2(p[0]-q[0], q[1]-p[1]))) % 360, pitch=3, fov=75, hour=11, time='day', weather='sun', season='fall', resolution=[1280, 720], quality='low')
     AREAS.mkdir(exist_ok=True); f = AREAS/(area+'.json'); old = json.loads(f.read_text()) if f.exists() else {}
-    body = dict(area=area, town=town, centre=[x, y], radius=r, checked=read(HERE/'records/parcels.json.gz')['checked'], source='NYS tax parcel centroid points (year, style, living area); outlines OpenStreetMap contributors (ODbL) and Microsoft Building Footprints (ODbL); heights USGS LiDAR', views=old.get('views', {}), blocks=out)
+    body = dict(area=area, town=town, centre=[x, y], radius=r, checked=read(HERE/'records/parcels.json.gz')['checked'], source='NYS tax parcel centroid points (year, style, living area); outlines OpenStreetMap contributors (ODbL) and Microsoft Building Footprints (ODbL); heights USGS LiDAR', views=old.get('views') or {area+'-street': look_down(max(out, key=lambda b: len([i for i in b['ids'] if i in homes])))}, blocks=out)
     f.write_text(json.dumps(body, indent=1, ensure_ascii=False)[:-2]+',\n "homes": {\n'+',\n'.join(f'  {json.dumps(k)}: {json.dumps(v, separators=(",", ":"))}' for k, v in {**homes, **extra}.items())+'\n }\n}\n')
+    if square: print(area, town, len(homes), 'homes', len(extra), 'garages', len(out), 'blocks', dict(why)); return len(homes)
     print(area, len(homes), 'homes', len(extra), 'garages and sheds in', len(out), 'blocks;', 'left out:', dict(why)); print(collections.Counter(h['style'] for h in homes.values())); print({s: len([k for k in homes if homes[k]['street'] == s]) for s in by})
+
+
+def squares(x0, y0, x1, y1):
+    """Every square kilometre from (x0, y0) up to (x1, y1), in kilometres. The town is the commonest postal town or municipality among its buildings."""
+    total = 0; T = collections.defaultdict(collections.Counter)
+    for f in (MAP/'chunks').glob('*.json.gz'):
+        for q in read(f)['features']:
+            if q['kind'] == 'building': p = q['points'][0]; T[math.floor(p[0]/1000), math.floor(p[1]/1000)][q['tags'].get('addr:city') or (q.get('zoning') or {}).get('municipality') or ''] += 1
+    for i in range(int(x0), int(x1)):
+        for j in range(int(y0), int(y1)):
+            if (i, j) not in T: continue
+            names = [n for n, _ in T[i, j].most_common() if n]; k = lambda v, a, b: (a if v >= 0 else b)+f'{abs(v):02d}'; total += plan('sq'+k(i, 'e', 'w')+k(j, 'n', 's'), i*1000+500, j*1000+500, 720, names[0] if names else 'Rochester', (i, j)) or 0
+    print(total, 'homes')
 
 
 @functools.lru_cache(None)
@@ -105,10 +124,11 @@ def sites():
     from house import street, palette
     import scene as sc
     shared = palette('home'); [(sc.MAT.__setitem__(n, len(sc.MATS)), sc.MATS.append(n)) for n in sorted({*shared[0], *shared[1]}) if n not in sc.MAT]
+    code = (HERE/'house.py').read_text()                                       # with the records, the fingerprint that lets an unchanged block be skipped without building it
     look = json.loads((AREAS/'look.json').read_text()) if (AREAS/'look.json').exists() else {}; out = {}
     for a in areas():
         d = {k: {**v, 'look': look.get(k, {})} for k, v in a['homes'].items()}
-        for b in a['blocks']: s = street(b['key'], d, b['ids'], b['name'])[0]; s['rays'] = ('1', '32', '64'); s['light'] = 'homes1'; out[b['key']] = s
+        for b in a['blocks']: s = street(b['key'], d, b['ids'], b['name'])[0]; s['rays'] = ('1', '32', '64'); s['light'] = 'homes1'; s['fine'] = .72; s['quick'] = hashlib.sha1(json.dumps([code, s['base'], s['feet'], b['ids'], [d[i] for i in b['ids']]], sort_keys=True).encode()).hexdigest()[:16]; out[b['key']] = s
     return out, shared
 
 
@@ -123,5 +143,6 @@ def places():
 
 
 if __name__ == '__main__':
-    if sys.argv[1] == 'plan': plan(sys.argv[2], *map(float, sys.argv[3:6]), *sys.argv[6:7])
+    if sys.argv[1] == 'squares': squares(*map(float, sys.argv[2:6]))
+    elif sys.argv[1] == 'plan': plan(sys.argv[2], *map(float, sys.argv[3:6]), *sys.argv[6:7])
     else: print({a['area']: (len(a['blocks']), sum(h['style'] != 'Garage' for h in a['homes'].values())) for a in areas()})

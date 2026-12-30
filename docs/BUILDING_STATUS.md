@@ -4,8 +4,8 @@ Made by `python3 tools/photoreal/status.py`; do not edit by hand. The same mark 
 
 | Mark | Meaning | Count |
 |---|---|---|
-| Built from real pictures | At least the main front follows photographs or video of that building | 61 buildings, 0 homes |
-| Estimate | Real outline, style, year and size from public records; no picture was used for its looks | 223 homes |
+| Built from real pictures | At least the main front follows photographs or video of that building | 62 buildings, 0 homes |
+| Estimate | Real outline, style, year and size from public records; no picture was used for its looks | 2566 homes |
 | Invented | Made for the story | 1 |
 | Plain map shape | Not built yet | everything else |
 
@@ -15,32 +15,266 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 
 | Street | Homes | Fixed from pictures |
 |---|---|---|
+| Amsterdam Drive, Fairport | 1 | 0 |
+| Baird Road, Fairport | 9 | 0 |
+| Barnum Street, Fairport | 7 | 0 |
+| Barratt Place, Fairport | 2 | 0 |
+| Barratt Place, Fairport | 3 | 0 |
+| Baumer Place, Fairport | 2 | 0 |
 | Baumer Place, Fairport | 5 | 0 |
+| Beardsley Street, Fairport | 7 | 0 |
+| Beardsley Street, Fairport | 1 | 0 |
+| Beaufort Place, East Rochester | 5 | 0 |
 | Beaufort Place, Fairport | 4 | 0 |
+| Birch Lane, Fairport | 5 | 0 |
 | Blossom Lane, Fairport | 5 | 0 |
+| Blue Spruce Lane, Fairport | 4 | 0 |
+| Blue Spruce Lane, Perinton | 4 | 0 |
+| Bradford Hill Road, Fairport | 14 | 0 |
+| Briggs Avenue, Fairport | 26 | 0 |
+| Brizee Street, East Rochester | 23 | 0 |
+| Buckwheat Drive, Fairport | 10 | 0 |
+| Butternut Circle, Fairport | 1 | 0 |
+| Butternut Circle, Perinton | 3 | 0 |
+| Callingham Road, East Rochester | 9 | 0 |
+| Callingham Road, East Rochester | 39 | 0 |
+| Charmwood Road, East Rochester | 18 | 0 |
+| Clifford Street, Fairport | 3 | 0 |
 | Clinton Place, Fairport | 2 | 0 |
+| Cobb's Lane, Perinton | 1 | 0 |
+| Cole Street, Fairport | 1 | 0 |
+| Cole Street, Fairport | 4 | 0 |
+| Creek Bend Drive, Fairport | 7 | 0 |
 | Creek Bend Drive, Fairport | 7 | 0 |
 | Crescent Road, Fairport | 35 | 0 |
 | Crest Road, Fairport | 14 | 0 |
+| Crossover Road, East Rochester | 5 | 0 |
 | Crossover Road, Fairport | 15 | 0 |
+| DeLand Park A, Fairport | 20 | 0 |
+| DeLand Park B, Fairport | 17 | 0 |
 | Dell Road, Fairport | 5 | 0 |
+| Dewey Avenue, Fairport | 9 | 0 |
+| Dewey Avenue, Fairport | 29 | 0 |
+| Durant Place, Fairport | 5 | 0 |
+| Durant Place, Fairport | 1 | 0 |
+| Eaglehead Road, East Rochester | 14 | 0 |
+| East Avenue, Fairport | 11 | 0 |
 | East Church Street, Fairport | 9 | 0 |
+| East Church Street, Fairport | 9 | 0 |
+| East Church Street, Perinton | 1 | 0 |
+| East Filbert Street, East Rochester | 6 | 0 |
+| East Hickory Street, East Rochester | 10 | 0 |
+| East Hickory Street, East Rochester | 14 | 0 |
+| East Ivy Street, East Rochester | 14 | 0 |
+| East Pointe, Fairport | 5 | 0 |
+| East Pointe, Perinton | 24 | 0 |
+| East Spruce Street, East Rochester | 22 | 0 |
+| East Street, Fairport | 5 | 0 |
+| Edendery Circle, Fairport | 4 | 0 |
+| Edendery Circle, Rochester | 3 | 0 |
+| Elm Street, Fairport | 9 | 0 |
+| Elm Street, Fairport | 5 | 0 |
+| Erie Crescent, Fairport | 23 | 0 |
+| Erie Crescent, Fairport | 6 | 0 |
+| Erie Drive, Fairport | 6 | 0 |
+| Fair Oaks Drive, East Rochester | 8 | 0 |
+| Fair Oaks Drive, East Rochester | 10 | 0 |
+| Fairport Road, East Rochester | 22 | 0 |
+| Fairport Road, East Rochester | 1 | 0 |
 | Fairport Road, Fairport | 16 | 0 |
+| Fairport-Nine Mile Point Road, Fairport | 1 | 0 |
+| Fairport-Nine Mile Point Road, Fairport | 3 | 0 |
+| Fifth Avenue, Fairport | 10 | 0 |
+| Filbert Place, East Rochester | 11 | 0 |
+| Filkins Street, Fairport | 11 | 0 |
 | Filkins Street, Fairport | 16 | 0 |
+| Fiora Drive, East Rochester | 9 | 0 |
+| Fiora Drive, Fairport | 7 | 0 |
+| Fireside Lane, Fairport | 4 | 0 |
+| Fourth Avenue, Fairport | 12 | 0 |
+| Frank Street, Fairport | 6 | 0 |
+| Freshfield Rise, Fairport | 12 | 0 |
+| Freshfield Rise, Perinton | 1 | 0 |
+| Galusha Street, Fairport | 5 | 0 |
+| Garden Circle, Fairport | 22 | 0 |
+| Garden Circle, Fairport | 2 | 0 |
+| Garden Drive, Fairport | 3 | 0 |
+| Garden Drive, Fairport | 8 | 0 |
+| Garden Drive, Fairport | 7 | 0 |
+| Garfield Street, East Rochester | 11 | 0 |
+| Garfield Street, East Rochester | 15 | 0 |
 | George Street, Fairport | 6 | 0 |
+| Glendower Circle, East Rochester | 4 | 0 |
+| Grand Erie Way, Fairport | 2 | 0 |
+| Grant Street, East Rochester | 17 | 0 |
+| Great Wood Court, Perinton | 2 | 0 |
+| Greenhouse Circle, Fairport | 9 | 0 |
+| Hart Street, Fairport | 4 | 0 |
+| High Gate Trail, Perinton | 1 | 0 |
+| High Street Extension, Fairport | 13 | 0 |
+| High Street, Fairport | 3 | 0 |
+| High Street, Fairport | 17 | 0 |
+| Hilloway Drive, Fairport | 1 | 0 |
+| Hillsborough Street, Fairport | 2 | 0 |
+| Hillsborough Street, Perinton | 6 | 0 |
+| Homestead Drive, Fairport | 3 | 0 |
+| Homestead Drive, Fairport | 7 | 0 |
+| Hulburt Avenue, Fairport | 27 | 0 |
+| Hulburt Road, Fairport | 9 | 0 |
+| Hulburt Road, Fairport | 2 | 0 |
+| Hulburt Road, Perinton | 1 | 0 |
+| Indian Trail, Fairport | 9 | 0 |
 | Jackson Place, Fairport | 7 | 0 |
+| James Street, Fairport | 9 | 0 |
+| James Street, Fairport | 3 | 0 |
+| Jefferson Avenue, Fairport | 14 | 0 |
+| Kirklees Road, East Rochester | 14 | 0 |
+| Lake Crescent Drive, East Rochester | 3 | 0 |
+| Lake Crescent Drive, East Rochester | 8 | 0 |
+| Latchmere Court, East Rochester | 12 | 0 |
+| Latchmere Court, East Rochester | 7 | 0 |
+| Lewis Street, Fairport | 1 | 0 |
+| Lewis Street, Fairport | 1 | 0 |
+| Liftbridge Lane East, Fairport | 13 | 0 |
+| Log Cabin Circle, Fairport | 12 | 0 |
+| Lonesome Road, Fairport | 4 | 0 |
+| Macedon Center Road, Perinton | 2 | 0 |
+| Madison Street, East Rochester | 7 | 0 |
+| Madison Street, East Rochester | 7 | 0 |
+| Main Street, East Rochester | 27 | 0 |
+| Manor Hill Drive, Perinton | 21 | 0 |
+| Maple Street, Fairport | 8 | 0 |
+| Maridana Drive, Fairport | 2 | 0 |
+| Melnotte Lane, Fairport | 4 | 0 |
+| Midvale Drive, Fairport | 9 | 0 |
+| Miles Avenue, Fairport | 15 | 0 |
+| Miles Circle, Fairport | 2 | 0 |
+| Misty Pine Road, Fairport | 1 | 0 |
+| Misty Pine Road, Fairport | 8 | 0 |
+| Misty Pine Road, Perinton | 30 | 0 |
+| Monroe Street, Fairport | 5 | 0 |
+| Mount Vernon Circle, Fairport | 9 | 0 |
+| Nelson Street, Fairport | 14 | 0 |
+| Nelson Street, Fairport | 2 | 0 |
+| North Main Street, Fairport | 6 | 0 |
+| North Passage, Fairport | 17 | 0 |
+| North Water Street, Fairport | 1 | 0 |
+| Northwood Avenue, East Rochester | 17 | 0 |
+| O'Connor Road, Fairport | 1 | 0 |
+| Old Macedon Center Road, Perinton | 1 | 0 |
+| Olde Orchard Lane, Fairport | 8 | 0 |
+| Olde Orchard Lane, Fairport | 1 | 0 |
 | Orchard Lane, Fairport | 7 | 0 |
 | Orchard Street, Fairport | 1 | 0 |
+| Oxbow Road, Fairport | 1 | 0 |
+| Packet Boat Drive, Fairport | 6 | 0 |
+| Packet Boat Drive, Fairport | 23 | 0 |
+| Packetts Grove, Fairport | 2 | 0 |
+| Parce Avenue, Fairport | 4 | 0 |
+| Parce Place, Fairport | 3 | 0 |
+| Park Circle Drive, Perinton | 31 | 0 |
+| Park Drive, East Rochester | 5 | 0 |
+| Park Street, Fairport | 12 | 0 |
 | Parker Street, Fairport | 5 | 0 |
+| Parker Street, Fairport | 3 | 0 |
+| Parkland Drive, Fairport | 13 | 0 |
+| Pebble Hill Road, Fairport | 4 | 0 |
 | Perrin Street, Fairport | 7 | 0 |
+| Perrin Street, Fairport | 4 | 0 |
+| Pilgrim Circle, Fairport | 8 | 0 |
+| Pioneer Drive, Fairport | 14 | 0 |
+| Pittsford Manor Lane, East Rochester | 5 | 0 |
+| Pittsford Manor Lane, East Rochester | 15 | 0 |
 | Pleasant Street, Fairport | 2 | 0 |
+| Pond Bridge Way, East Rochester | 2 | 0 |
+| Pond Bridge Way, East Rochester | 10 | 0 |
+| Potter Place, Fairport | 5 | 0 |
+| Potter Place, Fairport | 10 | 0 |
+| Prospect Street, Fairport | 1 | 0 |
+| Prospect Street, Fairport | 3 | 0 |
+| Railroad Street, Fairport | 1 | 0 |
+| Red Maple Drive, Fairport | 5 | 0 |
+| Red Maple Drive, Fairport | 2 | 0 |
+| Red Maple Drive, Perinton | 2 | 0 |
+| Regency Drive, East Rochester | 1 | 0 |
+| Regency Drive, East Rochester | 2 | 0 |
+| Ridgeview Drive, East Rochester | 13 | 0 |
+| Ridgeview Drive, East Rochester | 51 | 0 |
 | Ridgeview Drive, Fairport | 16 | 0 |
+| Rippingale Road, East Rochester | 8 | 0 |
+| Rippingale Road, East Rochester | 9 | 0 |
+| Rockford Lane, Fairport | 1 | 0 |
+| Rockford Lane, Fairport | 6 | 0 |
+| Roselawn Avenue, Fairport | 39 | 0 |
+| Roselawn Avenue, Fairport | 14 | 0 |
+| Roselawn Crescent, Fairport | 24 | 0 |
+| Roselawn Crescent, Fairport | 11 | 0 |
+| Sandy Hill Drive, Fairport | 12 | 0 |
+| Sherwood Drive, East Rochester | 4 | 0 |
+| Shire Oaks Drive, East Rochester | 20 | 0 |
+| Silver Birch Circle, Perinton | 5 | 0 |
+| South Avenue, Fairport | 2 | 0 |
 | South Avenue, Fairport | 9 | 0 |
+| South Lincoln Road, East Rochester | 35 | 0 |
 | South Lincoln Road, Fairport | 2 | 0 |
+| South Main Street, Fairport | 3 | 0 |
 | South Main Street, Fairport | 8 | 0 |
+| South Main Street, Perinton | 8 | 0 |
+| South Washington Street, East Rochester | 17 | 0 |
+| South Water Street, Fairport | 1 | 0 |
+| Suffolk Street, Fairport | 13 | 0 |
+| Suffolk Street, Perinton | 1 | 0 |
 | Summit Street, Fairport | 1 | 0 |
+| Summit Street, Fairport | 16 | 0 |
+| Summit Street, Perinton | 5 | 0 |
+| Sunnybrook Lane, Fairport | 8 | 0 |
+| Sunset Trail West, Fairport | 14 | 0 |
+| Sunset Trail West, Fairport | 3 | 0 |
 | Sunset Trail West, Fairport | 13 | 0 |
+| Sunset Trail, Fairport | 3 | 0 |
+| Sunset Trail, Fairport | 32 | 0 |
+| Terrace Drive, Fairport | 26 | 0 |
+| Turk Hill Road, Fairport | 23 | 0 |
+| Turk Hill Road, Fairport | 18 | 0 |
+| Turk Hill Road, Perinton | 8 | 0 |
+| Tuxford Road, East Rochester | 6 | 0 |
+| Tuxford Road, East Rochester | 3 | 0 |
+| Victoria Rise, Fairport | 6 | 0 |
+| Waitefield Avenue, East Rochester | 3 | 0 |
+| Waterworks Drive, East Rochester | 1 | 0 |
+| Watson Road, Fairport | 8 | 0 |
+| West Avenue, East Rochester | 2 | 0 |
+| West Avenue, Fairport | 22 | 0 |
+| West Avenue, Fairport | 8 | 0 |
 | West Church Street, Fairport | 6 | 0 |
+| West Church Street, Fairport | 1 | 0 |
+| West Church Street, Fairport | 22 | 0 |
+| West Filbert Street, East Rochester | 33 | 0 |
+| West Hickory Street, East Rochester | 38 | 0 |
+| West Hickory Street, East Rochester | 35 | 0 |
+| West Ivy Street, East Rochester | 12 | 0 |
+| West Ivy Street, East Rochester | 69 | 0 |
+| West Spruce Street, East Rochester | 29 | 0 |
+| West Spruce Street, East Rochester | 14 | 0 |
+| West Street, Fairport | 7 | 0 |
+| West Street, Fairport | 8 | 0 |
+| Westwood Drive, East Rochester | 23 | 0 |
+| Wheatstone Circle, Fairport | 12 | 0 |
+| Wheatstone Circle, Fairport | 8 | 0 |
+| White Alder Circle, Perinton | 6 | 0 |
+| White Pine Circle, Rochester | 1 | 0 |
+| Whitney Farms Circle, Fairport | 4 | 0 |
+| Whitney Road, Fairport | 12 | 0 |
+| Whitney Road, Fairport | 28 | 0 |
+| Whitney Road, Fairport | 10 | 0 |
+| William Street, East Rochester | 19 | 0 |
+| Williamsburg Drive, Fairport | 17 | 0 |
+| Winding Brook Drive, Fairport | 2 | 0 |
+| Winding Brook Drive, Perinton | 19 | 0 |
+| Woodbine Avenue, East Rochester | 30 | 0 |
+| Woodbury Way, Fairport | 1 | 0 |
+| Woodlawn Avenue, Fairport | 9 | 0 |
+| Worthing Terrace, East Rochester | 13 | 0 |
 
 ## Built from real pictures, with the parts that are still estimates
 
@@ -59,6 +293,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Connor's House (`crescent`) | The back, the east end and the depth of the side porch are estimates. |
 | Crossroads Building (`crossroads`) | The north and east sides and the roof are estimates. |
 | East Main Street, Stone to Clinton (`mainblock`) | The fence round the cleared lot is an estimate. |
+| Eastman Theatre and School of Music (`eastman`) | its street doors are estimates. The rear, the alley side, the stage house and the roofs are estimates from laser heights. Carving is simplified and the poster cases are empty. |
 | Ebenezer Watts Building and House (`watts`) | The other tower sides are estimates. |
 | Ellwanger & Barry Building (`ellwanger`) | nothing noted |
 | Executive Building (`executive`) | The back, the court and the doors on Fitzhugh Street are estimates. |

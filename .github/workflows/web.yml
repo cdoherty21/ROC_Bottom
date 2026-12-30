@@ -9,17 +9,80 @@ on:
   workflow_call:
 # Let the current bake finish; rapid edits replace only the pending job.
 # The pending job checks out main when it starts, not its stale trigger SHA.
-concurrency: {group: web, cancel-in-progress: false}
+concurrency: {group: 'web-${{ github.ref }}', cancel-in-progress: false}
 permissions: {contents: write}
 jobs:
+  # Which buildings must be lit again, shared out over as many machines as needed.
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs: {sha: '${{ steps.pin.outputs.sha }}', shards: '${{ steps.plan.outputs.shards }}'}
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: '${{ github.ref_name }}'}
+      - id: pin
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: node tools/cloud.mjs map || node tools/cloud.mjs map
+        env: {GIT_HTTP_LOW_SPEED_LIMIT: '1024', GIT_HTTP_LOW_SPEED_TIME: '90'}
+      - run: node tools/cloud.mjs buildings || echo "nothing published yet"
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: python -m pip install -q 'numpy<3' opencv-python-headless shapely
+      - id: plan
+        run: |
+          python tools/photoreal/gamepack.py plan > /tmp/plan.txt || { cat /tmp/plan.txt; exit 1; }
+          tail -1 /tmp/plan.txt; echo "shards=$(tail -1 /tmp/plan.txt)" >> "$GITHUB_OUTPUT"
+  light:
+    needs: plan
+    if: needs.plan.outputs.shards != '[]' && needs.plan.outputs.shards != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix: {keys: '${{ fromJSON(needs.plan.outputs.shards) }}'}
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: '${{ needs.plan.outputs.sha }}'}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: node tools/cloud.mjs map || node tools/cloud.mjs map
+        env: {GIT_HTTP_LOW_SPEED_LIMIT: '1024', GIT_HTTP_LOW_SPEED_TIME: '90'}
+      - run: node tools/cloud.mjs buildings || echo "nothing published yet"
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: python -m pip install -q 'numpy<3' opencv-python-headless shapely
+      - name: Light this share
+        env: {KEYS: '${{ matrix.keys }}'}
+        run: |
+          python tools/photoreal/gamepack.py $KEYS nocells
+          mkdir -p /tmp/lit; for k in $KEYS; do cp -r "photoreal/$k" /tmp/lit/; done
+      - uses: actions/upload-artifact@v4
+        with: {name: 'lit-${{ strategy.job-index }}', path: /tmp/lit, retention-days: 1}
+  # Started by hand on another branch: the lit buildings go to the branch `preview-buildings` for testing, and nothing is published.
+  preview:
+    needs: [plan, light]
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {pattern: 'lit-*', path: /tmp/lit/photoreal, merge-multiple: true}
+      - run: |
+          cd /tmp/lit && git init -q -b preview-buildings && git add -A
+          git -c user.name=roc-bot -c user.email=roc-bot@users.noreply.github.com commit -qm "Lit buildings of ${{ needs.plan.outputs.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" preview-buildings
   publish:
-    if: github.ref == 'refs/heads/main'
+    # Runs even if a share failed: whatever is missing is then lit here.
+    needs: [plan, light]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.plan.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ needs.plan.outputs.sha }}
       - name: Pin actual source revision
         run: |
           echo "ROC_SOURCE_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
@@ -56,6 +119,10 @@ jobs:
               echo "::warning::DataROC refresh dependencies unavailable; stale evidence remains guarded."
             fi
           fi
+      - uses: actions/download-artifact@v4
+        if: needs.plan.outputs.shards != '[]'
+        continue-on-error: true
+        with: {pattern: 'lit-*', path: photoreal, merge-multiple: true}
       - run: python tools/photoreal/gamepack.py
       - run: node tests/test_photoreal.mjs --strict
       - name: Revalidate existing photo-confirmed road defects for the current map

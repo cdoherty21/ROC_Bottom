@@ -3,11 +3,13 @@
 Writes photoreal/<name>/ (far.bin.gz, near.bin.gz, ao.webp, meta.json) and photoreal/tex/. Unchanged buildings are skipped. The bake is neutral: a white sky and no sun, with the
 real neighbours standing around, so photoreal3d.js can light the building at any hour and in any weather.
 Needs the real map for the neighbours (node tools/cloud.mjs map)."""
-import gzip, hashlib, importlib, json, math, os, subprocess, sys, cv2, numpy as np
+import functools, gzip, hashlib, importlib, json, math, os, subprocess, sys, cv2, numpy as np
 from pathlib import Path
 import scene as sc, pack, granite, downtown as dt, mainblock as mb, midtown as mt, fourcorners as fc, towers as tw, deco as de, westmain as wm, civic as cv, fitzhugh as fh, cityblock as cb
 HERE = Path(__file__).resolve().parent; ROOT = HERE.parents[1]; OUT = ROOT/'photoreal'; TMP = Path(os.environ.get('ROC_TMP', '/tmp/pr/game')); TMP.mkdir(parents=True, exist_ok=True); MAP = ROOT/'.cloud/map'
-QUICK = 'quick' in sys.argv
+QUICK = 'quick' in sys.argv; NEED = [] if 'plan' in sys.argv else None                # plan: only list what must be lit again
+@functools.lru_cache(400)
+def read(f): return json.load(gzip.open(f))
 box = lambda x0, x1, y0, y1: [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
 ang = lambda a, b: math.degrees(math.atan2(b[1]-a[1], b[0]-a[0]))
 SITES = {
@@ -64,7 +66,7 @@ CLAY = ('cbrick', 'ybrick', 'cobrick', 'crbrick', 'pbrick', 'tbrick', 'mbrick', 
 def surroundings(site, reach=70):
     """Neighbour prisms from the map, in the building's own frame."""
     s = sc.Scene(); s.k = 12; c, k = math.cos(math.radians(site['deg'])), math.sin(math.radians(site['deg'])); o = np.array(site['origin']); own = np.array(site['solids'][0][1]); lo, hi = own.min(0)-reach, own.max(0)+reach; seen = {site['id'], *site.get('also', [])}; n = 0
-    mass = json.load(gzip.open(MAP/'massing.json.gz'))['buildings']; done = {i: q for q in SITES.values() for i in [q['id'], *q.get('also', [])]}
+    mass = read(MAP/'massing.json.gz')['buildings']; done = {i: q for q in SITES.values() for i in [q['id'], *q.get('also', [])]}
     def block(p, h):
         if sum(a[0]*q[1]-q[0]*a[1] for a, q in zip(p, np.roll(p, -1, 0))) < 0: p = p[::-1]
         for a, q in zip(p, np.roll(p, -1, 0)):
@@ -75,7 +77,7 @@ def surroundings(site, reach=70):
     for f in MAP.glob('chunks/*.gz'):
         _, i, j = map(int, f.name.split('.')[0].split('_'))
         if math.hypot((i+.5)*256-o[0], (j+.5)*256-o[1]) > 420: continue
-        for b in json.load(gzip.open(f))['features']:
+        for b in read(f)['features']:
             if b['kind'] != 'building' or b['id'] in seen: continue
             seen.add(b['id']); p = np.array(b['points'])-o; p = np.c_[p@[c, k], p@[-k, c]]
             if (p.max(0) < lo).any() or (p.min(0) > hi).any(): continue
@@ -117,14 +119,20 @@ def geometry(key):
     return s, len(s.P), h.hexdigest()[:16]
 
 def one(key, force=False):
-    site = SITES[key]; s, own, digest = geometry(key); f = OUT/key/'meta.json'
-    old = json.load(open(f)) if f.exists() else {}; same = not force and old.get('src') == digest and (OUT/key/'ao.webp').exists(); look = hashlib.sha1(repr((PAINT, ROUGH, sorted(OLD), TEX, sorted(pack.TINT.items()))).encode()).hexdigest()[:12]
+    site = SITES[key]; f = OUT/key/'meta.json'; old = json.load(open(f)) if f.exists() else {}
+    if site.get('quick') and not force and old.get('quick') == site['quick'] and old.get('look') == HOMELOOK and (OUT/key/'ao.webp').exists(): return
+    if NEED is not None and not old: NEED.append(key); return
+    s, own, digest = geometry(key); same = not force and old.get('src') == digest and (OUT/key/'ao.webp').exists(); look = hashlib.sha1(repr((PAINT, ROUGH, sorted(OLD), TEX, sorted(pack.TINT.items()))).encode()).hexdigest()[:12] if not site.get('quick') else HOMELOOK
+    if NEED is not None:
+        if not same: NEED.append(key)
+        return
     if same and old.get('look') == look: print(key, 'unchanged'); return
+    if not all(np.isfinite(np.asarray(v, float)).all() for v in (s.P, s.UV)) or not math.isfinite(site['base']): raise SystemExit(f'{key}: broken numbers in the geometry')
     env = surroundings(site)
     for a in ('P', 'N', 'T', 'UV', 'M', 'X', 'D'): getattr(s, a).extend(getattr(env, a))
     P, N, T, UV, M, X, D = sc.arrays(s); Q = len(P); print(key, own, 'quads +', Q-own, 'around it')
     la = np.maximum(np.linalg.norm(P[:, 1]-P[:, 0], axis=1), np.linalg.norm(P[:, 2]-P[:, 3], axis=1)); lb = np.maximum(np.linalg.norm(P[:, 3]-P[:, 0], axis=1), np.linalg.norm(P[:, 2]-P[:, 1], axis=1)); S = 2048
-    for k in np.arange(1., .2, -.04):                                          # finest texels that still fit a phone-safe 2048 atlas
+    for k in np.arange(site.get('fine', 1.), .2, -.04):                                          # finest texels that still fit a phone-safe 2048 atlas
         w = np.clip(np.ceil(la/D*k).astype(int)+1, 2, 256); h = np.clip(np.ceil(lb/D*k).astype(int)+1, 2, 256); order = np.lexsort((-w, -h)); order = np.r_[order[order < own], order[order >= own]]; R = np.zeros((Q, 4), np.int32); x = y = rh = 0
         for q in order:
             if q == order[own]: y += rh; x = rh = 0; used = y
@@ -158,7 +166,7 @@ PAINT = {'brock': ('rockface', [.88, .47, .33], .9, .7), 'bsmooth': ('pale', [.8
          'buff': ('buff', [1.62, 1.60, 1.52], .88, 1), 'copper': ('copper', [1.]*3, .7, 0), 'dial': ('dial', [1.]*3, .5, 0), 'flag': ('flag', [1.]*3, .8, 0), 'flaked': ('flaked', [1.3, 1.28, 1.26], .86, 1), 'osb': ('osb', [1.35]*3, .8, 0), 'rust': ('rust', [1.3]*3, .8, 0), 'rstone': ('pale', [.86, .63, .54], .92, 1), 'bstone': ('pale', [.98, .84, .66], .92, 1), 'rbrick': ('painted', 4.6, .75, 1), 'gbrick': ('painted', 4.6, .8, .7), **{k: ('common', 4.6, .88, 1) for k in CLAY}}
 ROUGH = {'hgreenm': .45, 'hgreend': .5, 'rustmetal': .55, 'gteal': .5, 'gblue': .45, 'belfry': .6, 'oakdoor': .55, 'tracery': .6, 'awnblack': .75, 'watrim': .6, 'stmarble': .45, 'mgran': .3, 'hroof': .5, 'clockg': .35, 'hbrown': .6, 'hgreen': .5, 'iron': .58, 'tower': .6, 'marble': .28, 'marblew': .4, 'cornice': .6, 'frame': .55, 'black': .5, 'steel': .4, 'bronze': .45, 'yellow': .4, 'panel': .42, 'mint': .58, 'blush': .58, 'white': .58, 'salmon': .6, 'gblock': .12, 'gravel': .95, 'terra': .82}
 for m in OWN.values(): PAINT.update(getattr(m, 'PAINT', {})); ROUGH.update(getattr(m, 'ROUGH', {}))
-PAINT.update(_p); ROUGH.update(_r)
+PAINT.update(_p); ROUGH.update(_r); HOMELOOK = hashlib.sha1(repr((sorted(_t.items()), sorted(_p.items()), sorted(_r.items()), TEX)).encode()).hexdigest()[:12]
 OLD = {'wtrim', 'tan', 'terra', 'wood', 'stucco', 'wpaint', 'trim', 'teal', 'pink'}
 WEATHER = [0, .45, .7, 1]
 def paint(n):
@@ -201,7 +209,7 @@ def write(key, site, P, N, UV, M, X, R, used, digest, look):
     h.update((d/'ao.webp').read_bytes()); c, k = math.cos(math.radians(site['deg'])), math.sin(math.radians(site['deg'])); W = lambda p: [round(site['origin'][0]+p[0]*c-p[1]*k, 3), round(site['origin'][1]+p[0]*k+p[1]*c, 3)]
     area = la*lb*(tex != 'glass'); tone = [round(float(v), 3) for v in np.average(((X[:, 0, :3]/255.)**2*2.6)*np.where((tex == 'plain')[:, None], .5, .32), axis=0, weights=area)]
     json.dump(dict(key=key, id=site['id'], also=site.get('also', []), name=site['name'], v=h.hexdigest()[:10], src=digest, look=look, origin=site['origin'], deg=round(site['deg'], 4), base=site['base'], dark=bool(site.get('dark')), atlas=[2048, int(used)], tone=tone,
-                   solids=[dict(top=t, ring=[W(p) for p in r]+[W(r[0])], **({'low': low[0]} if low else {})) for t, r, *low in site['solids']], **parts), open(d/'meta.json', 'w'), separators=(',', ':'))
+                   solids=[dict(top=t, ring=[W(p) for p in r]+[W(r[0])], **({'low': low[0]} if low else {})) for t, r, *low in site['solids']], **({'quick': site['quick'], 'clear': [[*map(W, c), W(c[0])] for c in site['clear']()]} if site.get('quick') else {}), **parts), open(d/'meta.json', 'w'), separators=(',', ':'))
     print(key, own, 'quads', parts['far']['quads'], 'far', [f'{f.name} {f.stat().st_size//1024} KB' for f in sorted(d.iterdir())])
 
 PAVE = {'county': 14, 'cityhall': 8, 'monroe': 16, 'church': 17, 'terminal': 9, 'watts': 28, 'cityplace': 8, 'newcityhall': 9, 'garage': 9, 'hoj': 24}   # metres of paved forecourt: photographs show paving where the map says nothing and the game would grow grass
@@ -248,8 +256,8 @@ def cells():
     for k in SITES:
         f = OUT/k/'meta.json'
         if not f.exists(): continue
-        m = json.load(open(f)); m.pop('src', None); m.pop('look', None); m.update(lettering(k)); k in paved and m.update(paved=paved[k]); q = SITES[k]; e, g = math.cos(math.radians(q['deg'])), math.sin(math.radians(q['deg']))
-        if q.get('clear'): m['clear'] = [[[round(q['origin'][0]+x*e-y*g, 2), round(q['origin'][1]+x*g+y*e, 2)] for x, y in [*c, c[0]]] for c in q['clear']]   # porches and drive-throughs: open to walk in, but no tree may stand there
+        m = json.load(open(f)); m.pop('src', None); m.pop('look', None); m.pop('quick', None); m.update(dict(signs=[]) if k in HOMES else lettering(k)); k in paved and m.update(paved=paved[k]); q = SITES[k]; e, g = math.cos(math.radians(q['deg'])), math.sin(math.radians(q['deg']))
+        if q.get('clear') and k not in HOMES: m['clear'] = [[[round(q['origin'][0]+x*e-y*g, 2), round(q['origin'][1]+x*g+y*e, 2)] for x, y in [*c, c[0]]] for c in q['clear']]   # porches and drive-throughs: open to walk in, but no tree may stand there
         for s, z in zip(m['solids'], q.get('feet', ())): s['foot'] = z                       # homes on a slope each start at their own ground, not at the first home's
         if q.get('unmapped'): m['unmapped'] = True                                    # not in OpenStreetMap: the game adds the outline itself
         own = PLACES.get(k)
@@ -260,6 +268,8 @@ def cells():
 
 if __name__ == '__main__':
     names = [a for a in sys.argv[1:] if a in SITES]; force = bool(names) or QUICK
-    if 'tex' in sys.argv or not (OUT/'tex/rockface_c.webp').exists(): textures()
+    if NEED is None and ('tex' in sys.argv or not (OUT/'tex/rockface_c.webp').exists()): textures()
+    if NEED is not None:                                                        # how the publishing job shares the work out: one line of JSON, a list of lists
+        [one(k) for k in SITES]; n = max(1, math.ceil(len(NEED)/max(4, math.ceil(len(NEED)/18)))); print(json.dumps([' '.join(NEED[i::n]) for i in range(n)] if NEED else [])); sys.exit()
     if 'cells' not in sys.argv: [one(k, force) for k in names or SITES]
-    cells()
+    if 'nocells' not in sys.argv: cells()

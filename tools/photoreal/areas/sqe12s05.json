@@ -1,0 +1,67 @@
+{
+ "area": "sqe12s05",
+ "town": "Fairport",
+ "centre": [
+  12500,
+  -4500
+ ],
+ "radius": 720,
+ "checked": "2026-12-29",
+ "source": "NYS tax parcel centroid points (year, style, living area); outlines OpenStreetMap contributors (ODbL) and Microsoft Building Footprints (ODbL); heights USGS LiDAR",
+ "views": {
+  "sqe12s05-street": {
+   "note": "Wheatstone Circle, Fairport",
+   "x": 12677,
+   "y": -4902,
+   "h": 1.7,
+   "yaw": 216,
+   "pitch": 3,
+   "fov": 75,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ },
+ "blocks": [
+  {
+   "key": "sqe12s0501",
+   "name": "Homes on Fairport-Nine Mile Point Road, Fairport",
+   "street": "Fairport-Nine Mile Point Road",
+   "ids": [
+    "msft-184527-0"
+   ]
+  },
+  {
+   "key": "sqe12s0502",
+   "name": "Homes on Wheatstone Circle, Fairport",
+   "street": "Wheatstone Circle",
+   "ids": [
+    "osm-way-933027457",
+    "osm-way-933027458",
+    "osm-way-933027456",
+    "osm-way-933027455",
+    "osm-way-933027459",
+    "osm-way-933033424",
+    "osm-way-933033423",
+    "osm-way-932937755"
+   ]
+  }
+ ],
+ "homes": {
+  "osm-way-933033423": {"style":"Colonial","built":1968,"living":161,"height":6.4,"road":[12676.7,-4904.7],"street":"Wheatstone Circle","points":[[12705.25,-4905.86],[12705.0,-4915.07],[12714.08,-4915.32],[12714.17,-4912.08],[12717.31,-4912.17],[12717.46,-4906.52],[12713.86,-4906.41],[12714.16,-4895.51],[12706.36,-4895.29],[12706.07,-4905.89]]},
+  "osm-way-933027459": {"style":"Colonial","built":1967,"living":164,"height":null,"road":[12676.8,-4902.1],"street":"Wheatstone Circle","points":[[12639.53,-4892.27],[12639.12,-4909.71],[12646.98,-4909.89],[12647.12,-4903.83],[12648.47,-4903.85],[12648.73,-4892.49]]},
+  "osm-way-933027458": {"style":"Colonial","built":1969,"living":180,"height":7.8,"road":[12675.8,-4928.5],"street":"Wheatstone Circle","points":[[12636.76,-4937.57],[12644.41,-4938.14],[12644.96,-4930.94],[12646.24,-4931.03],[12647.25,-4917.64],[12638.32,-4916.96]]},
+  "osm-way-933033424": {"style":"Ranch","built":1968,"living":169,"height":4.9,"road":[12708.4,-4966.1],"street":"Wheatstone Circle","points":[[12713.88,-4938.16],[12719.96,-4942.09],[12719.0,-4943.58],[12724.66,-4947.23],[12725.72,-4945.61],[12731.24,-4949.17],[12736.84,-4940.55],[12728.81,-4935.36],[12730.25,-4933.15],[12726.46,-4930.7],[12725.2,-4932.65],[12719.75,-4929.13]]},
+  "osm-way-933027455": {"style":"Colonial","built":1968,"living":163,"height":8.1,"road":[12704.5,-4963.6],"street":"Wheatstone Circle","points":[[12676.04,-4991.56],[12691.75,-5001.57],[12695.54,-4995.67],[12690.61,-4992.52],[12691.32,-4991.41],[12683.05,-4986.15],[12682.37,-4987.22],[12679.86,-4985.62]]},
+  "osm-way-932937755": {"style":"Colonial","built":1968,"living":184,"height":6.6,"road":[12735.3,-4983.0],"street":"Wheatstone Circle","points":[[12740.82,-4958.28],[12747.95,-4963.13],[12751.86,-4957.39],[12760.14,-4963.01],[12764.43,-4956.74],[12753.9,-4949.58],[12752.5,-4951.63],[12747.64,-4948.32]]},
+  "osm-way-933027457": {"style":"Colonial","built":1968,"living":169,"height":7.1,"road":[12676.8,-4941.4],"street":"Wheatstone Circle","points":[[12639.32,-4949.88],[12644.83,-4960.38],[12645.59,-4959.98],[12648.41,-4965.35],[12654.64,-4962.11],[12646.32,-4946.24]]},
+  "osm-way-933027456": {"style":"Colonial","built":1968,"living":198,"height":6.9,"road":[12686.6,-4952.4],"street":"Wheatstone Circle","points":[[12655.24,-4974.94],[12663.03,-4981.27],[12659.12,-4986.05],[12666.41,-4991.96],[12671.05,-4986.27],[12670.04,-4985.46],[12673.85,-4980.8],[12668.9,-4976.78],[12669.64,-4975.88],[12660.52,-4968.47]]},
+  "msft-184527-0": {"style":"Old","built":1930,"living":154,"height":6.4,"road":[12407.5,-4969.8],"street":"Fairport-Nine Mile Point Road","points":[[12435.01,-4975.77],[12450.06,-4976.21],[12450.35,-4966.22],[12435.3,-4965.78]]}
+ }
+}
