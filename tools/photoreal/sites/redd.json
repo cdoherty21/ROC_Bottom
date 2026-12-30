@@ -1,0 +1,129 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-30",
+  "use": "Restaurant",
+  "address": "24 Winthrop Street",
+  "built": "not checked",
+  "about": "Upscale American restaurant that opened here in 2019, in the building that was 2 Vine for 19 years.",
+  "tenants": [
+   {
+    "name": "REDD",
+    "kind": "Restaurant",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "South and west walls, corner sign, entry pavilion and patio follow four pictures the owner sent; the roof, side wing and patio outline follow the State aerial. The number of windows on the south wall, the north and east walls and the side wing are estimates.",
+  "sources": [
+   "https://reddrochester.com/",
+   "https://www.roccitymag.com/culture/act-two-18928509/",
+   "https://www.democratandchronicle.com/story/news/2018/02/01/2-vine-restaurant-closes-rochesters-east-end/1089110001/"
+  ],
+  "signs": {
+   "blade": {
+    "text": "REDD",
+    "style": "letters",
+    "fg": "#d8d3c8",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "board": {
+    "text": "REDD",
+    "style": "letters",
+    "fg": "#2b2c2e",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://reddrochester.com/",
+   "credit": "Four pictures sent by the owner, December 30, 2026 (looked at only, not stored)",
+   "shows": "South wall, west wall, corner sign, patio"
+  },
+  {
+   "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer",
+   "credit": "NYS ITS Geospatial Services (looked at only)",
+   "shows": "Roof and patio from the air"
+  }
+ ],
+ "evidence": "Four photographs, State aerial, OSM outline, LiDAR height.",
+ "views": {
+  "redd-corner": {
+   "note": "South-west corner from the walk",
+   "x": -114.5,
+   "y": 461.5,
+   "h": 1.7,
+   "yaw": 325,
+   "pitch": 8,
+   "fov": 75,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "redd-walk": {
+   "note": "Along the south walk",
+   "x": -107.5,
+   "y": 465.8,
+   "h": 1.7,
+   "yaw": 262,
+   "pitch": 4,
+   "fov": 72,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "redd-patio": {
+   "note": "On the patio",
+   "x": -117,
+   "y": 481.5,
+   "h": 1.7,
+   "yaw": 232,
+   "pitch": 4,
+   "fov": 82,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "redd-top": {
+   "note": "From above Winthrop Street",
+   "x": -125,
+   "y": 463,
+   "h": 17,
+   "yaw": 297,
+   "pitch": -24,
+   "fov": 65,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

@@ -2387,6 +2387,24 @@
    ],
    "next_step": "Owner review. West wall is an estimate; the wall painting is our own.",
    "owner_reviewed": false
+  },
+  {
+   "id": "redd",
+   "name": "REDD, 24 Winthrop Street",
+   "district": "downtown-core",
+   "osm_id": "osm-way-127291711",
+   "map_names": [
+    "redd"
+   ],
+   "model": "photographic model (photoreal/redd)",
+   "current_status": "Restaurant, open.",
+   "sources": [
+    "https://reddrochester.com/",
+    "https://www.roccitymag.com/culture/act-two-18928509/",
+    "https://www.democratandchronicle.com/story/news/2018/02/01/2-vine-restaurant-closes-rochesters-east-end/1089110001/"
+   ],
+   "next_step": "Owner review. North and east walls are estimates.",
+   "owner_reviewed": false
   }
  ]
 }

@@ -4,7 +4,7 @@ Made by `python3 tools/photoreal/status.py`; do not edit by hand. The same mark 
 
 | Mark | Meaning | Count |
 |---|---|---|
-| Built from real pictures | At least the main front follows photographs or video of that building | 112 buildings, 0 homes |
+| Built from real pictures | At least the main front follows photographs or video of that building | 113 buildings, 0 homes |
 | Estimate | Real outline, style, year and size from public records; no picture was used for its looks | 8435 homes |
 | Invented | Made for the story | 1 |
 | Plain map shape | Not built yet | everything else |
@@ -904,7 +904,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | First Federal Plaza (`firstfed`) | The lobby, the back and the wall with the name are estimates. |
 | First National Bank Building (`firstnational`) | The parts behind the hall are estimates. The gable eagle is simplified and the tablet over the door is blank because its words cannot be read. |
 | Fitch Building (Murphy's Law) (`murphys`) | The northern half of the Alexander Street side repeats the pattern and is an estimate, as is the back. |
-| Five Star Bank Plaza (`fivestar`) | north and east repeat them. The number of ribs and the ground floor glass are estimates. |
+| Five Star Bank Plaza (`fivestar`) | north and east repeat them. The number and depth of pale precast ribs, recessed louvred crown backing and the ground-floor glass are estimates. The sign is plain illuminated sans-serif lettering with a narrow dark return, estimated; |
 | Gateway Apartments (`gateway`) | The wording over the main door, rear, west wall and roof are estimates. |
 | Gibbs Place, 35 Chestnut Street (`chestnut35`) | South and west walls are estimates. |
 | Granite Building (`granite`) | nothing noted |
@@ -930,6 +930,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | One East Avenue (`oneeast`) | The name on the hall is an estimate. |
 | Packett's Landing (`packetts`) | The South Main Street ends and the canal windows of the north wing are estimates. |
 | Powers Building (`powers`) | Window counts at the far ends, the back and the roof are estimates. |
+| REDD, 24 Winthrop Street (`redd`) | The number of windows on the south wall, the north and east walls and the side wing are estimates. |
 | RG&E Building (`rge`) | The east side and rear are estimates. |
 | RSF Restaurant Supply (`rsf`) | The loading doors, the other sides, the roof and the parking stalls are estimates. |
 | Reynolds Arcade (`reynolds`) | The carved eagle and winged heads are simplified. Sides, back and roof are estimates. |

@@ -21,7 +21,7 @@
   ],
   "signs": {
    "front": {
-    "text": "THE LITTLE",
+    "text": "AMERICAN, INDEPENDENT & FOREIGN FILMS",
     "style": "letters",
     "fg": "#f6efe0",
     "bg": "",
@@ -67,6 +67,30 @@
     "bg": "",
     "font": "sans",
     "lit": 0
+   },
+   "neon": {
+    "text": "LITTLE THEATRE",
+    "style": "letters",
+    "fg": "#ff5a4e",
+    "bg": "",
+    "font": "sans",
+    "lit": 1
+   },
+   "poster": {
+    "text": "NOW PLAYING",
+    "style": "letters",
+    "fg": "#f1efe6",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "soon": {
+    "text": "COMING SOON",
+    "style": "letters",
+    "fg": "#3a3a3c",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
    }
   }
  },
@@ -80,6 +104,16 @@
    "url": "https://drivingfordeco.com/a-little-rochester-art-deco-the-little-theatre/",
    "credit": "Driving for Deco, 2024 (looked at only)",
    "shows": "Blade sign, marquee, tile"
+  },
+  {
+   "url": "https://assets.simpleviewinc.com/simpleview/image/upload/c_limit,q_75,w_1200/v1/crm/rochester/IMG_6162-2-_AB7F3A68-8DD6-40C1-AD6842A8607DCD72_7b659644-424b-4079-ae27ae10e0a0fad7.jpg",
+   "credit": "Visit Rochester (looked at only)",
+   "shows": "Front straight on, under the marquee"
+  },
+  {
+   "url": "https://www.whec.com/wp-content/uploads/2025/09/Little-Theatre.png",
+   "credit": "WHEC, 2025 (looked at only)",
+   "shows": "Whole front with racks and posts at the curb"
   }
  ],
  "evidence": "Two photographs, OSM outline.",

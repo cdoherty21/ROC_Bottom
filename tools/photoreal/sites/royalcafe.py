@@ -66,7 +66,7 @@ def build(s):
         a, b = O[i], O[(i+1) % 4]; w = edge(s, a, b, 60*i); l = math.dist(a, b); q = [(c-.45, c+.45, F+.95, F+2.35) for c in ((3., 7., 11.) if i != 2 else (1.5,))]; dr = [(3.6, 4.5, F, F+2.1)] if i == 2 else []
         cut(w, 0, l, 0, E, q+dr, BR); [sash(w, (o[0]+o[1])/2, .45, o[2], o[3], MA, 0, .2, 0, sill='concrete') for o in q]; dr and door(w, *dr[0], MA)
         w.box(0, l, E, E+.08, -.3, .05, CP, 'flrtb', **K)
-    flat_roof(s, O, E-.25); prism(s, box(1.5, 3., 8, 9.6), E-.3, E+.75, 'panel', .3, 'steel')
+    flat_roof(s, O, E-.25)
 
 
 PAVE = 1
