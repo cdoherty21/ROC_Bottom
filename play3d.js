@@ -28,6 +28,8 @@ import {BASIS, boards, describe, inside, isBusiness, sameAddress} from '/city_pl
 import {makeCrown, updateCrowns, eastmanHQ, sibleySquare, sibleyClock, plazaMast} from '/landmarks3d.js';
 import {RECON, listReconstructions, loadReconstructions} from '/recon3d.js';
 import {isHouse, planHouse, buildHouses, blockFamily, storeysFor, roofColourFrom} from '/houses3d.js';
+import {mediumPhotoSurface} from '/medium_building_photo.js';
+import {estimatedRoof, roofPhotoTone, MEDIUM_SOURCE, regionalHouseFamily, representativeHouseWall} from '/medium_building_core.mjs';
 import {photoOpenings, photoStrips, facadeLayout, mappedWall, streetEntrance, powersBands, powersTower, bankEntrance, libertyWall, sibleyParts, sibleyWall, mappedColour, finishEvidence} from '/facade_layout.mjs';
 import {crispWall, applyFacadeFx, disableFacadeFx, FX} from '/facade_fx.js';
 import {SharedWorld} from '/shared3d.js';
@@ -522,7 +524,7 @@ function facadeFx(s) {
   if (!curtain && !LOOKS[s]?.photo) { mat.bumpMap = mat.map; mat.bumpScale = -1.2; }
 }
 if (!LOW) for (const s of STYLES) facadeFx(s);
-for (const s of STYLES) crispWall(FACADE[s]);
+for (const s of STYLES) {crispWall(FACADE[s]); if (/^(?:auto_|fam_)/.test(s) || GENERIC.has(s)) mediumPhotoSurface(FACADE[s],s,{mode:'facade',gain:.92,low:LOW});}
 // Building looks chosen in the in-game inspector (I) are kept in this browser until committed
 // to reference_looks.js. An empty string means "automatic" and overrides a committed look.
 const LOCAL_LOOKS = 'roc.buildingLooks.v1';
@@ -535,7 +537,7 @@ const lampFree = (x, y) => !photorealCovers(x, y) && ![[0,0],[3,0],[-3,0],[0,3],
 let SHARED = null; // SharedWorld for the loaded browser build (see shared3d.js)
 function lookFor(f) { const k = lookKey(f); const l = k in localLooks.buildings ? localLooks.buildings[k] : SHARED?.buildingLooks[k] ?? BUILDINGS[k]; return LOOKS[l] ? l : null; }
 const ROOF_PLAIN = new THREE.MeshStandardMaterial({color: 0x77736c, roughness: 0.95});
-const ROOF_SWATCH = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .94});
+const ROOF_SWATCH = mediumPhotoSurface(new THREE.MeshStandardMaterial({vertexColors: true, roughness: .94}),'aggregate',{gain:.75,low:LOW});
 // The mapped paint replaces the wall hue, leaving glass and blinds alone.
 // Keep the relief in the shared maps, with one material per style.
 const mappedMaterials = new Map();
@@ -556,7 +558,7 @@ function paintedWall(style) {
         diffuseColor.rgb = mix(paint, diffuseColor.rgb, pane);
       `);
   };
-  crispWall(mat); mappedMaterials.get(style)?.dispose();
+  crispWall(mat); mediumPhotoSurface(mat,style,{mode:'facade',gain:.85,low:LOW}); mappedMaterials.get(style)?.dispose();
   mappedMaterials.set(style, mat);
   return mat;
 }
@@ -1647,7 +1649,7 @@ function buildChunk(id, features, d, streets) {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, x = (a[0] + b[0]) / 2 + (b[1] - a[1]) / L * 1.5, y = (a[1] + b[1]) / 2 - (b[0] - a[0]) / L * 1.5;
     return plots.some(p => p.f !== f && x > p.bounds[0] && x < p.bounds[2] && y > p.bounds[1] && y < p.bounds[3] && insideRing(x, y, p.ring));
   };
-  const forms = new FormBatch(LOW);
+  const forms = new FormBatch(LOW); let mediumEntryBudget=LOW?8:64, mediumTrimBudget=LOW?80:0;
   const heights = d.data?.heights || {};
   const exportedIds = new Set(d.game?.ids || []);
   const rebuiltStreet = new Set();
@@ -1750,9 +1752,9 @@ function buildChunk(id, features, d, streets) {
     // Ordinary houses and garages: the house kit (houses3d.js), drawn once by the chunk holding the centroid.
     const zoningKind = !f._zoningProtected && zoneEligible({tags:f.tags,name:f.name,zoning:f.zoning}) && Math.abs(ringArea(fullRings[0]))>=180 ? familyOf(f,height) : null;
     const zoningNonHouse = zoningKind?.why?.startsWith('dated zoning') && ['industrial','commercial_historic','office_midcentury','apartments'].includes(zoningKind.family);
-    if (!look && fix == null && (!mass || mass.tiers.length <= 2) && isHouse(f, height) && !zoningNonHouse) {
+    if (!look && fix == null && (!mass || mass.tiers.length <= 2) && isHouse(f, height) && (!f.regional_placeholder || fullRings.length===1) && !zoningNonHouse) {
       const r0 = fullRings[0]; let cxh = 0, cyh = 0; for (const [x, y] of r0) { cxh += x / r0.length; cyh += y / r0.length; }
-      if (cxh >= x0 && cxh < x1 && cyh >= y0 && cyh < y1) kitHouses.push({f, ring: r0, base, height: mass ? height : (m?.[0] ?? f.survey_height_m ?? null), cx: cxh, cy: cyh});
+      if (cxh >= x0 && cxh < x1 && cyh >= y0 && cyh < y1) kitHouses.push({f, ring: r0, base, height: mass ? height : (m?.[0] ?? f.survey_height_m ?? (f.regional_placeholder ? height : null)), heightEvidence:mass||m?.[0]!=null?'USGS 3DEP LiDAR height':f.survey_height_m!=null?'source surveyed height':f.height_status, cx: cxh, cy: cyh});
       continue;
     }
     if (look) handMatched++;
@@ -1766,7 +1768,7 @@ function buildChunk(id, features, d, streets) {
       // The body is the highest measured level that covers a good part of the footprint; a small higher one is the tower.
       const body = mass ? mass.tiers.filter(t => t.polygons.reduce((s, p) => s + Math.abs(ringArea(p[0])), 0) > area * .35).at(-1) || mass.tiers[0] : null;
       const e = streetEntrance(ring, roadSegs), p = ring[e], q = ring[(e + 1) % ring.length], E = e >= 0 ? Math.hypot(q[0] - p[0], q[1] - p[1]) : 1;
-      const made = forms.add(form, {id: lookKey(f), ring, base, height: body ? body.top - base : height, peak: base + height, front: e >= 0 ? [(q[1] - p[1]) / E, (p[0] - q[0]) / E] : null, tags: f.tags || {}, family: family.family, rooms: !!dress},
+      const made = forms.add(form, {id: lookKey(f), ring, base, height: body ? body.top - base : height, peak: base + height, front: e >= 0 ? [(q[1] - p[1]) / E, (p[0] - q[0]) / E] : null, tags: f.tags || {}, family: family.family, rooms: !!dress,roofColour:taggedRoof(f)||f.roof_swatch||roofPhotoTone(f)||estimatedRoof(f,height)},
         cx >= x0 && cx < x1 && cy >= y0 && cy < y1);
       if (made) { for (const w of made.rooms) dress.room(w.a, w.b, w.lo, w.hi, w.id); for (const r of made.solids || [ring]) colliders.push({f, rings: [r], box: bbox(r), top: base + height, base}); continue; }
     }
@@ -1836,7 +1838,8 @@ function buildChunk(id, features, d, streets) {
       }
     }
     // Chosen by the program, so it may differ per wall: shops only on the street, blank walls against a neighbour.
-    const auto = !look && !exported && FITTED.has(style), entryKind = family && !LOW ? CITY[family.family].entry : null;
+    const auto = !look && !exported && FITTED.has(style), hintedEntry=family && CITY[family.family].entry;
+    const entryKind = !LOW ? hintedEntry : !look && !exported && !mass && top-base>=4.5 && mediumEntryBudget>0 && ['lobby','docks'].includes(hintedEntry) ? hintedEntry : null;
     const frontEdge = entryKind && part.lo == null && rs[0] ? streetEntrance(edgeRings[0], roadSegs) : -1;
     const walkRings = []; // a recessed lobby lets the player walk under the overhang, up to the inset glass
     for (const r of edgeRings) {
@@ -1868,8 +1871,9 @@ function buildChunk(id, features, d, streets) {
           const street = auto && part.lo == null ? facesStreet(a0, b0) : null, against = auto && L > 1 && nextDoor(f, a0, b0), blank = against && AUTO_BLANK[style];
           const shopfront = auto && ground && street !== null && !against;
           const own = !auto || shopfront || (!ground && !blank) ? edgeBands : plainBands.filter(b => b[0] !== ground?.style).map((b, n) => [n || !blank ? b[0] : blank, n ? b[1] : bottom, b[2], n ? b[3] : base]);
-          if (i === frontEdge && r === edgeRings[0] && !against && facesStreet(a0, b0, 40) !== null)
-            forms.entrance(entryKind, {id: lookKey(f), a: a0, b: b0, base: Math.max(base, groundAt(mx, my)), top, room: Math.max(.4, Math.min(3, facesStreet(a0, b0, 40) - 8.5))});
+          if (i === frontEdge && r === edgeRings[0] && !against && facesStreet(a0, b0, 40) !== null && (!LOW||mediumEntryBudget>0)){
+            forms.entrance(entryKind, {id: lookKey(f), a: a0, b: b0, base: Math.max(base, groundAt(mx, my)), top, room: LOW ? .4 : Math.max(.4, Math.min(3, facesStreet(a0, b0, 40) - 8.5))}); if(LOW)mediumEntryBudget--;
+          }
           for (const [s, lo, hi, o, rows] of own) {
             if (hi - lo < 0.01) continue;
             const [bw, bh] = BAY[s];
@@ -1941,7 +1945,8 @@ function buildChunk(id, features, d, streets) {
                 }
               }
             }
-            const rects = !textured && !powers && !LOW && d.data && fit?.columns !== 0 && !exported && !covered && L > 2.5 && hi - lo > rbh * .9 ? windowRects(s) : [];
+            const mediumTrim=LOW && mediumTrimBudget>0 && !look && !mass && !apartment && auto && street!==null && !against;
+            const rects = !textured && !powers && (!LOW && d.data || mediumTrim) && fit?.columns !== 0 && !exported && !covered && L > 2.5 && hi - lo > rbh * .9 ? windowRects(s) : [];
             if (rects.length && rects.length <= 48) {
               const dx = (b[0] - a[0]) / L, dy = (b[1] - a[1]) / L, ox = dy, oy = -dx, trim = TRIM[s] ?? 0xdcd3c2;
               const f0 = Math.ceil((lo - origin) / rbh - .001), f1 = Math.floor((hi - origin) / rbh + .001);
@@ -1953,14 +1958,19 @@ function buildChunk(id, features, d, streets) {
                   if (apartment && i === entryEdge && r === edgeRings[0] && fl === 0 &&
                       Math.round(t / rbw) === Math.floor((fit.columns - 1) / 2)) continue;
                   if (wl < .35 || zTop - zBot < .5) continue;
+                  if(LOW){ // Small ground/front-only sill relief; existing instanced trim batch, no per-window draw.
+                    if(fl!==f0||mediumTrimBudget<=0||wl>.95*rbw)continue;
+                    addBox(a[0],a[1],dx,dy,ox,oy,c0,base0+zBot-.05,wl+.15,.08,.13,trim);mediumTrimBudget--;
+                    continue;
+                  }
                   addBox(a[0], a[1], dx, dy, ox, oy, c0, base0 + zBot - .05, wl + .22, .09, .16, trim);           // sill
                   if (!/arched|mill/.test(s)) addBox(a[0], a[1], dx, dy, ox, oy, c0, base0 + zTop + .07, wl + .18, .16, .09, trim); // lintel (arches are painted)
                   addBox(a[0], a[1], dx, dy, ox, oy, c0 - wl / 2 - .03, base0 + (zTop + zBot) / 2, .07, zTop - zBot, .07, trim); // frames
                   addBox(a[0], a[1], dx, dy, ox, oy, c0 + wl / 2 + .03, base0 + (zTop + zBot) / 2, .07, zTop - zBot, .07, trim);
                 }
               }
-              if (part.lo == null && lo <= base + .5 && hi > base + 5) addBox(a[0], a[1], dx, dy, ox, oy, L / 2, o + Math.max(1, f0) * rbh, L + .1, .24, .14, trim); // band over the shop floor
-              if (!apartment && Math.abs(hi - top) < .05 && top - base > 6) { // cornice at the roofline, two steps
+              if (!LOW && part.lo == null && lo <= base + .5 && hi > base + 5) addBox(a[0], a[1], dx, dy, ox, oy, L / 2, o + Math.max(1, f0) * rbh, L + .1, .24, .14, trim); // band over the shop floor
+              if (!LOW && !apartment && Math.abs(hi - top) < .05 && top - base > 6) { // cornice at the roofline, two steps
                 addBox(a[0], a[1], dx, dy, ox, oy, L / 2, top - .3, L + .5, .42, .5, trim);
                 addBox(a[0], a[1], dx, dy, ox, oy, L / 2, top - .75, L + .25, .22, .28, trim);
               }
@@ -2062,7 +2072,7 @@ function buildChunk(id, features, d, streets) {
     }
     const clipped = rs.map(r => clipRing(r, x0, y0, x1, y1)).filter(r => r.length >= 3);
     if (clipped.length && ringArea(clipped[0]) > 0.05) {
-      const tone = !exported && (taggedRoof(f) || (!photo && f.roof_swatch));
+      const tone = !exported && (taggedRoof(f) || (!photo && (f.roof_swatch || (!look && (roofPhotoTone(f) || estimatedRoof(f,height))))));
       if (tone) fillPolygon(swatchRoofs, clipped, top, uvOf, new THREE.Color(tone));
       else fillPolygon(roofs, clipped, top + (exported ? 0.08 : 0), uvOf);
     }
@@ -2097,13 +2107,15 @@ function buildChunk(id, features, d, streets) {
     for (const h of kitHouses) {
       const inferred = h.garage ? 'garage' : blockFamily(blocks.get(h.key) || [h]);
       const assessed = !h.garage && !h.f._zoningProtected && !wallColour(h.f) ? assessedHouseFamily(h.f,h.height,h.area) : null;
-      const family = assessed || inferred;
+      const family = assessed || (h.f.regional_placeholder&&!h.garage ? regionalHouseFamily(h.f,{height:h.height,area:h.area,blockFamily:inferred}) : inferred);
+      const mappedMaterial=mappedWall(h.f.tags), representative=h.f.regional_placeholder&&!h.garage&&!mappedMaterial?representativeHouseWall(h.f,h.height,h.area,h.cx,h.cy):null;
       const roofTag = taggedRoof(h.f);
       const sampled = !roofTag && sample ? roofColourFrom(h.ring, sample) : null;
       const args = {id: h.f.id, ring: h.ring, base: h.base, height: h.height, front: h.front, family, key: h.key,
-        roofColour: roofTag || sampled || h.f.roof_swatch, garage: h.garage,
-        roofSource: roofTag ? 'OSM roof:colour' : sampled ? 'aerial photo sample' : h.f.roof_swatch ? 'NYS aerial estimate' : null,
-        wallColour: wallColour(h.f), wallMaterial: mappedWall(h.f.tags), roofShape: h.f.tags?.['roof:shape']};
+        roofColour: roofTag || sampled || h.f.roof_swatch || roofPhotoTone(h.f) || (h.f.regional_placeholder?estimatedRoof(h.f,h.height):null), garage: h.garage,
+        preserveHeight:!!h.f.regional_placeholder, heightEvidence:h.heightEvidence,
+        roofSource: roofTag ? 'OSM roof:colour' : sampled ? 'aerial photo sample' : h.f.roof_swatch ? 'NYS aerial estimate' : roofPhotoTone(h.f) ? MEDIUM_SOURCE : h.f.regional_placeholder ? "estimated representative roof finish" : null,
+        wallColour: wallColour(h.f), wallMaterial: mappedMaterial || representative, wallMaterialSource:representative ? "representative neighborhood material estimate" : null, roofShape: h.f.tags?.['roof:shape']};
       let plan = planHouse(args);
       // A dated style must not displace the measured roof height.
       if (assessed && plan && h.height!=null && Math.abs(plan.eave+plan.rise-h.base-h.height)>.35) plan=planHouse({...args,family:inferred});
@@ -3612,7 +3624,7 @@ function drawInspector(note = '') {
       : 'No building in view. Face one and press <kbd>I</kbd> again.<br>') +
     PICKABLE.map((k, i) => `<kbd>${i + 1}</kbd> ${esc(LOOKS[k].label)}`).join('<br>') +
     `<br><kbd>0</kbd> automatic · <kbd>L</kbd> place I ♥ ROC sign here · <kbd>Del</kbd> remove my signs · <kbd>C</kbd> copy list<br>` +
-    `<small>Player at GIS x ${me.x.toFixed(1)}, y ${me.y.toFixed(1)} (metres, for asset editing). Looks are hand-painted to resemble the real buildings; they are not photographs.</small>` +
+    `<small>Player at GIS x ${me.x.toFixed(1)}, y ${me.y.toFixed(1)} (metres, for asset editing). Generic facades use representative photo-derived material detail and estimated geometry; they are not individually surveyed.</small>` +
     (note ? `<br><b>${esc(note)}</b>` : '') +
     `<textarea readonly style="width:100%;height:80px;margin-top:6px;font-size:11px">${esc(inspectorText())}</textarea>`;
 }

@@ -1,0 +1,44 @@
+{
+  "counts": {
+    "existing_photo_or_record_model": 9685,
+    "automatic_medium_eligible": 238156,
+    "prior_roof_color": 4722,
+    "new_naip_roof_hint": 24949,
+    "mapped_wall_material": 127,
+    "existing_airport_model": 29,
+    "existing_hand_matched_facade": 6,
+    "total": 247876
+  },
+  "classified_fallback_families": {
+    "commercial_historic": 10362,
+    "strip_mall": 2432,
+    "house_suburban": 185446,
+    "outbuilding": 23089,
+    "house_victorian": 12688,
+    "school": 405,
+    "apartments": 2174,
+    "hospital": 113,
+    "parking_garage": 23,
+    "municipal": 117,
+    "canopy": 264,
+    "restaurant": 297,
+    "industrial": 368,
+    "church": 221,
+    "hotel": 58,
+    "agricultural": 42,
+    "abandoned": 9,
+    "office_midcentury": 12,
+    "house_double": 15,
+    "warehouse_brick": 10,
+    "worship_other": 8,
+    "gas_station": 3
+  },
+  "height_evidence": {
+    "placeholder estimate": 32416,
+    "estimated from reported levels": 4095,
+    "Microsoft ML height estimate; not measured": 195770,
+    "placeholder estimate from footprint size": 5571,
+    "OSM reported; not independently verified": 304
+  },
+  "limits": "Estimated classification at published source-height/footprint; exact runtime family can vary by LiDAR tier, mapped paint and local block shape. Individually authored, airport and photo/record models remain authoritative."
+}

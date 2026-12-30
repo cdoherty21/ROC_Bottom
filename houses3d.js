@@ -10,6 +10,8 @@
 // door and window layout. planHouse() records this in plan.evidence; nothing here is a verified reconstruction.
 import * as THREE from './vendor/three.module.min.js';
 import {decorativeFacadeCable} from './utility_visual_core.mjs';
+import {fitHeight, frontageDetails} from './medium_building_core.mjs';
+import {mediumPhotoSurface} from './medium_building_photo.js';
 
 const D = Math.PI / 180;
 export const FAMILIES = {
@@ -78,21 +80,22 @@ export function storeysFor(height, area) {
  * height: LiDAR top above base or null; front: unit vector toward the street (or null); family: from blockFamily;
  * key: block key for the siding palette; roofColour: '#rrggbb' from the aerial photo or null.
  */
-export function planHouse({id, ring, base, height, front, family, key, roofColour, garage, wallColour, wallMaterial, roofSource, roofShape}) {
+export function planHouse({id, ring, base, height, front, family, key, roofColour, garage, wallColour, wallMaterial, roofSource, roofShape, preserveHeight=false, heightEvidence=null, wallMaterialSource=null}) {
   const fam = FAMILIES[garage ? 'garage' : family] || FAMILIES.ranch;
   const box = orientedBox(ring); if (!box) return null;
   const area = Math.abs(ringArea(ring));
-  const storeys = garage ? fam.storeys : fam.storeys;
-  const foundation = garage ? .15 : .55;
-  const eave = base + foundation + storeys * 2.75;
+  let storeys = fam.storeys;
+  const foundation = preserveHeight && Number.isFinite(height) ? Math.min(garage ? .15 : .55,height*.18) : garage ? .15 : .55;
+  let eave = base + foundation + storeys * 2.75;
   // Roof rise: the LiDAR top when it is plausible for this footprint, else the family pitch.
   const span = box.hs + .35, maxRise = span * Math.tan(52 * D), minRise = span * Math.tan(14 * D);
   const famRise = span * Math.tan(fam.pitch * D);
   let rise = famRise, source = 'family pitch (estimated)';
   if (height != null) { const r = base + height - eave; if (r >= minRise && r <= maxRise) { rise = r; source = 'LiDAR roof height'; } }
+  if (preserveHeight && Number.isFinite(height)) { ({eave,rise,storeys}=fitHeight({height,foundation,eave,base,rise,storeys,garage})); source=heightEvidence || 'source height estimate'; }
   const n = hashStr(id + '|' + key), pal = fam.palette;
   const masonry = ['brick', 'stone', 'concrete'].includes(wallMaterial);
-  const siding = wallColour || (masonry ? {brick:'#914933',stone:'#b7aa91',concrete:'#aaa7a0'}[wallMaterial] : null) || pal[(hashStr(key) + n % 3) % pal.length];
+  const siding = wallColour || (masonry ? {brick:'#914933',stone:'#b7aa91',concrete:'#aaa7a0'}[wallMaterial] : null) || pal[(hashStr(key) + (preserveHeight ? n % pal.length : n % 3)) % pal.length];
   // Front: the footprint edge facing the street most (outward normal, length-weighted).
   const ccw = ringArea(ring) > 0;
   let frontEdge = null;
@@ -101,11 +104,12 @@ export function planHouse({id, ring, base, height, front, family, key, roofColou
     const nx = (ccw ? by - ay : ay - by) / L, ny = (ccw ? ax - bx : bx - ax) / L, s = (nx * front[0] + ny * front[1]) * Math.min(L, 12);
     if (s > .5 && (!frontEdge || s > frontEdge.score)) frontEdge = {i, ax, ay, bx, by, nx, ny, L, score: s};
   }
-  return {id, ring, base, eave, rise, box, area, storeys, garage: !!garage, family: garage ? 'garage' : family, roof: roofShape === 'hipped' ? 'hip' : roofShape === 'gabled' ? 'gable' : fam.roof,
+  if (preserveHeight && !frontEdge) for(let i=0;i<ring.length;i++){const [ax,ay]=ring[i],[bx,by]=ring[(i+1)%ring.length],L=Math.hypot(bx-ax,by-ay);if(L>=1.65&&(!frontEdge||L>frontEdge.L)){frontEdge={i,ax,ay,bx,by,L,nx:(ccw?by-ay:ay-by)/L,ny:(ccw?ax-bx:bx-ax)/L,score:0,estimated:true};}}
+  return {id, ring, base, eave, rise, box, area, storeys, foundation, preserveHeight, garage: !!garage, family: garage ? 'garage' : family, roof: roofShape === 'hipped' ? 'hip' : roofShape === 'gabled' ? 'gable' : fam.roof,
     overhang: .35, siding, sidingKind: masonry ? wallMaterial : fam.siding, shutters: !!fam.shutters, roofColour: roofColour || ['#4a4a4c', '#5a4f46', '#41464b', '#665f55', '#34373b'][n % 5],
     porch: frontEdge && fam.porch ? fam.porch : null, frontEdge,
     evidence: {footprint: 'OpenStreetMap', height: source, roof_colour: roofSource || (roofColour ? 'aerial photo sample' : 'estimated'),
-      style: 'estimated from block (storeys, footprint size)', siding: wallColour ? 'OSM building:colour' : 'estimated', material: masonry ? 'OSM building:material' : 'estimated', porch: 'estimated', windows: 'estimated'}};
+      style: 'estimated from block (storeys, footprint size)', siding: wallColour ? 'OSM building:colour' : 'estimated', material: masonry ? (wallMaterialSource || 'OSM building:material') : 'estimated', porch: 'estimated', windows: 'estimated'}};
 }
 
 // ---------------------------------------------------------------------------
@@ -265,9 +269,10 @@ function mats() {
         diffuseColor.rgb *= mix(vColor.rgb, vec3(1.), trim);
       `);
     };
+    mediumPhotoSurface(wall,kind,{mode:"house",shutters:sh,gain:1.15});
     MATS.wall[kind + sh] = wall;
   }
-  MATS.roof = new THREE.MeshStandardMaterial({map: shingleTex(), vertexColors: true, roughness: .92, side: THREE.DoubleSide});
+  MATS.roof = mediumPhotoSurface(new THREE.MeshStandardMaterial({map: shingleTex(), vertexColors: true, roughness: .92, side: THREE.DoubleSide}),"aggregate",{gain:.95});
   MATS.trim = new THREE.MeshStandardMaterial({color: 0xf4f2ec, roughness: .6});
   MATS.door = new THREE.MeshStandardMaterial({map: entryTex(), roughness: .55});
   MATS.garageDoor = new THREE.MeshStandardMaterial({map: garageDoorTex(), roughness: .6});
@@ -284,7 +289,7 @@ export function buildHouses(plans, {V, ground, low = false}) {
   const M = mats(), group = new THREE.Group(); group.name = 'houses';
   const walls = {}, roof = new Geo(), trim = [], doors = [], gdoors = [], porches = [], colliders = [], facadeCable=[];
   const box = (list, x, y, z, w, h, dep, rot) => list.push({x, y, z, w, h, dep, rot});
-  const foundation = new THREE.Color(0x928e86);
+  const foundation = new THREE.Color(0x928e86); let detailBudget=low?120:480;
   for (const p of plans) {
     const R = roofFn(p), wcol = new THREE.Color(p.siding), rcol = new THREE.Color(p.roofColour);
     const key = p.sidingKind + p.shutters, wg = walls[key] ||= new Geo();
@@ -302,11 +307,11 @@ export function buildHouses(plans, {V, ground, low = false}) {
       for (let k = 1; k < ts.length; k++) {
         const t0 = ts[k - 1], t1 = ts[k]; if (t1 - t0 < 1e-4) continue;
         const P = [a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0], Q = [a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1];
-        const zp = R.z(...P), zq = R.z(...Q), floor = p.base + (p.garage ? .15 : .55);
+        const zp = R.z(...P), zq = R.z(...Q), floor = p.base + p.foundation;
         const entry = p.frontEdge?.i === i, bays = houseBays(L, entry);
         const solid = !bays || (entry && (p.garage || bays === 1));
         const courses = Math.max(1, Math.floor(p.storeys));
-        const lintel = floor + Math.min(2.75 * courses, p.eave - floor);
+        const lintel = floor + Math.max(.02,Math.min(2.75 * courses, p.eave - floor));
         const strip = (lo, left, right, u, v, color) => {
           wg.quad(V(...P, lo), V(...Q, lo), V(...Q, right), V(...P, left),
             [u(t0), v(lo)], [u(t1), v(lo)], [u(t1), v(right)], [u(t0), v(left)], color);
@@ -344,12 +349,14 @@ export function buildHouses(plans, {V, ground, low = false}) {
       const pts=cable.points;
       for(let k=1;k<pts.length;k++)facadeCable.push(...V(...pts[k-1]),...V(...pts[k]));
     }
-    if (fe) {
-      const mx = (fe.ax + fe.bx) / 2, my = (fe.ay + fe.by) / 2, rot = Math.atan2(fe.by - fe.ay, fe.bx - fe.ax), floor = p.base + (p.garage ? .1 : .55);
-      if (p.garage) { const w = Math.min(fe.L - .8, fe.L > 6.5 ? 5 : 2.6); box(gdoors, mx + fe.nx * .04, my + fe.ny * .04, floor + 1.05, w, 2.1, .08, rot); }
+    if (fe && p.eave-p.base-p.foundation>.65) {
+      const mx = (fe.ax + fe.bx) / 2, my = (fe.ay + fe.by) / 2, rot = Math.atan2(fe.by - fe.ay, fe.bx - fe.ax), floor = p.base + p.foundation;
+      const doorH=Math.min(2.1,Math.max(.35,p.eave-floor-.1));
+      if (p.garage) { const w = Math.min(fe.L - .8, fe.L > 6.5 ? 5 : 2.6); box(gdoors, mx + fe.nx * .04, my + fe.ny * .04, floor + doorH/2, Math.max(.2,w), doorH, .08, rot); }
       else {
-        box(doors, mx + fe.nx * .05, my + fe.ny * .05, floor + 1.05, .95, 2.1, .1, rot);
-        box(trim, mx + fe.nx * .04, my + fe.ny * .04, floor + 1.1, 1.25, 2.35, .07, rot);
+        box(doors, mx + fe.nx * .05, my + fe.ny * .05, floor + doorH/2, Math.min(.95,fe.L*.58), doorH, .1, rot);
+        box(trim, mx + fe.nx * .04, my + fe.ny * .04, floor + (doorH+.15)/2, Math.min(1.25,fe.L*.7), Math.min(doorH+.20,p.eave-floor), .07, rot);
+        if(detailBudget>0)for(const d of frontageDetails(p,houseBays(fe.L,true),Math.min(8,detailBudget))){box(trim,d.x,d.y,d.z,d.w,d.h,d.depth,d.rot);detailBudget--;}
         const landing = low || !p.porch ? .8 : p.porch === 'full' ? 2.2 : p.porch === 'portico' ? 1.6 : 1.3;
         const grade = ground(mx + fe.nx * landing, my + fe.ny * landing);
         const rise = floor - grade;
@@ -362,7 +369,13 @@ export function buildHouses(plans, {V, ground, low = false}) {
           const run = landing + (j - .5) * .28, h = rise * (1 - j / steps);
           box(porches, mx + fe.nx * run, my + fe.ny * run, grade + h / 2, 1.32, h, .28, rot);
         }
-        if (!low && p.porch) {
+        if (low && p.preserveHeight && p.porch && p.porch!=="stoop" && p.eave-floor>2.4 && detailBudget>=3 && !fe.estimated) {
+          const w=Math.min(fe.L*.8,p.porch==="full"?3.4:1.9), z=Math.min(p.eave-.13,floor+2.45);
+          box(trim,mx+fe.nx*.18,my+fe.ny*.18,z,w,.13,.42,rot);
+          box(trim,mx+fe.nx*.19+Math.cos(rot)*(w*.45),my+fe.ny*.19+Math.sin(rot)*(w*.45),z-.24,.12,.44,.20,rot);
+          box(trim,mx+fe.nx*.19-Math.cos(rot)*(w*.45),my+fe.ny*.19-Math.sin(rot)*(w*.45),z-.24,.12,.44,.20,rot); detailBudget-=3;
+        }
+        if (!low && p.porch && p.eave-floor>2.4) {
           const depth = landing;
           const w = p.porch === 'full' ? Math.min(fe.L * .92, 12) : p.porch === 'portico' ? 2.6 : 1.8;
           const cx = mx + fe.nx * depth / 2, cy = my + fe.ny * depth / 2, g = ground(cx + fe.nx * depth / 2, cy + fe.ny * depth / 2);

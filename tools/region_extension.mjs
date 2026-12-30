@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import {createHash} from 'node:crypto';
+import {packMediumRoof} from './medium_roof_pack.mjs';
 const gz=p=>JSON.parse(zlib.gunzipSync(fs.readFileSync(p)));
 const put=(p,obj)=>fs.writeFileSync(p,zlib.gzipSync(JSON.stringify(obj),{level:5}));
 const sha=p=>createHash('sha256').update(fs.readFileSync(p)).digest('hex');
@@ -52,5 +53,6 @@ export function applyRegionExtension(map, extension, rawMapGitSha){
   Object.assign(about,{region_placeholders:m.report,area:'Rochester story region (detailed corridor + source-backed placeholders)',buildings:m.report.unique_buildings,squares:snap.world.chunks.length,roads:roads.roads.length});
   about.credits=[...new Set([...(about.credits||[]),'OpenStreetMap contributors — ODbL 1.0','Microsoft GlobalMLBuildingFootprints (2026-11-12) — CDLA Permissive 2.0; included text','Microsoft building footprints via NYS ITS — ODbL 1.0','USGS 3DEP elevation — public domain; coarse 16m terrain'])];
   fs.writeFileSync(aboutFile,JSON.stringify(about,null,2));
+  const roofEvidence=packMediumRoof(map); console.log("Regional roof photo evidence:",roofEvidence);
   return m.report;
 }
