@@ -32,7 +32,7 @@ let shortcutBlocked=false;
 const shortcut=()=>events.keydown({key:'k',repeat:false,target:{matches:()=>false},preventDefault(){shortcutBlocked=true},stopImmediatePropagation(){}});
 assert.equal(layer.phoneOpen,false);shortcut();assert.equal(layer.phoneOpen,true);assert(shortcutBlocked);
 shortcut();assert.equal(layer.phoneOpen,false,'K closes the phone as well as opens it');
-assert(layer.open());assert.match(content.innerHTML,/Messages/);assert.match(content.innerHTML,/16:30/);
+assert(layer.open());assert.match(content.innerHTML,/Messages/);assert.match(content.innerHTML,/16:30/);assert.match(content.innerHTML,/My Garage/);
 const trigger=(action,arg='',tab='')=>layer.phone.emit('click',{target:{closest:()=>({dataset:{tab,action,arg}})}});
 trigger('tab','mission');assert.match(content.innerHTML,/Story Bible campaign is being built/);trigger('accept');assert.equal(memory.has(STORY_KEY),false);
 trigger('home');trigger('tab','inbox');trigger('thread','nico');assert.match(content.innerHTML,/Text message/);

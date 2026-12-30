@@ -10,7 +10,7 @@ import {vehicleModel, KINDS} from '/vehicles.js';
 import {Siren} from '/sfx.js';
 import {NIGHT} from '/weather.js';
 
-const WALLET = 'roc.wallet.v1';
+import {Wallet} from '/personal_progression.mjs';
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 // o: {root, V3, groundAt, walkGroundAt, colliderHit, walkBlocked, nav, traffic, graph(), roadAt, loaded,
@@ -18,8 +18,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 //     knockPlayer(fromX, fromY, strength), endChase(why), toast, low, store, camera}
 export function createPolice(o) {
   const wanted = new Wanted(), siren = new Siren(), store = o.store;
-  let cash = 60; try { cash = JSON.parse(store.getItem(WALLET) || '{"cash":60}').cash ?? 60; } catch {}
-  const saveCash = () => { try { store.setItem(WALLET, JSON.stringify({cash})); } catch {} };
+  const wallet = new Wallet(store);
   const cars = [], foot = [];
   let nextId = 1, health = 100, armor = 0, hurtT = 99, flashT = 0, lastStars = 0, resolving = false;
   const DIMS = {len: KINDS.police.len, width: KINDS.police.width};
@@ -133,7 +132,7 @@ export function createPolice(o) {
   function outcome(type, why) {
     if (o.godMode || resolving) return;
     const fines = {busted: 60 + lastStars * 45, surrendered: 30 + lastStars * 25, outcold: 85};
-    const fee = Math.min(cash, fines[type] || 0); cash -= fee; saveCash();
+    const fee = Math.min(wallet.cash, fines[type] || 0); wallet.adjust(-fee);
     const text = {busted: `BUSTED. Booked, fined $${fee}, and released with a stern look and a pamphlet.`,
       surrendered: `You surrender. Fined $${fee}. The officer compliments your cooperation, sarcastically.`,
       outcold: `Out cold${why === 'fall' ? ' after a nasty fall' : ''}. You wake up at the hospital. Bill: $${fee}.`,
@@ -149,7 +148,7 @@ export function createPolice(o) {
     if (!o.endChase?.(type, fee, finish)) { finish(); o.toast(text, 6000); }
 
   }
-  const addCash = n => { cash = Math.max(0, cash + n); saveCash(); };
+  const addCash = n => wallet.adjust(n);
 
   // ---- movement of officers on foot
   function moveTo(f, tx, ty, speed, dt) {
@@ -171,7 +170,10 @@ export function createPolice(o) {
     wanted, cars, foot, crime, silenced, hurt, hitOfficer, solidAt, nearestCar, addCash, sees, clearAll, aheadOnRoad, roadblock,
     get health() { return health; }, set health(v) { health = Math.max(0, Math.min(100, v)); },
     get armor() { return armor; }, set armor(v) { armor = Math.max(0, Math.min(100, v)); },
-    get cash() { return cash; },
+    get cash() { return wallet.cash; },
+    claimReward: (id,amount) => wallet.claimReward(id,amount),
+    hasPersonal: id => wallet.hasPersonal(id), unlockPersonal: (id,price) => wallet.unlockPersonal(id,price),
+    spendPersonal: price => wallet.spend(price), refundPersonal: price => wallet.refund(price),
     update(dt) {
       if (resolving) return; // hold the pursuing units in the failure shot, no duplicate charges
       const P = o.player(), stars = wanted.stars, graph = o.graph();
@@ -304,7 +306,7 @@ export function createPolice(o) {
     },
     // HUD markup (health, armour, cash); the wanted row is rendered independently.
     hud() {
-      const {percent,color}=healthHUD(health), balance=Number(cash);
+      const {percent,color}=healthHUD(health), balance=Number(wallet.cash);
       return `<div class="v-health"><div class="v-bar" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><i style="width:${percent}%;background:${color}"></i></div><span class="v-percent">${percent}%</span></div>` +
         `<div class="v-row"><span class="v-cash" aria-label="Cash balance">$${(Number.isFinite(balance)?balance:0).toLocaleString('en-US',{maximumFractionDigits:2})}</span></div>` +
         (armor > 0 ? `<div class="v-armor"><div class="v-bar" role="meter" aria-label="Armor" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(armor)}"><i style="width:${armor.toFixed(0)}%;background:#3e8ed0"></i></div></div>` : '');

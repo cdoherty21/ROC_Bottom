@@ -57,6 +57,7 @@ jobs:
       - run: node tests/test_story_menu.mjs
       - run: node tests/test_phone.mjs
       - run: node tests/test_phone_integration.mjs
+      - run: node --test tests/test_personal_progression.mjs
       - run: node tests/test_reference_looks.mjs
       - run: node tests/test_shared_search.mjs
       - run: node tests/test_relief.mjs

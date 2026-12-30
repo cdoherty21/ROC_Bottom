@@ -66,6 +66,7 @@ export function createStory(api){
     if(name==='close'){close();return;}
     if(name==='home'||name==='tab'){tab=name==='home'?'home':arg;modal=null;draw();return;}
     if(name==='place-route'&&Object.hasOwn(STORY_SITES,arg)){const p=STORY_SITES[arg];activeRoute=false;close();gps?.navigate?.(p.road,p.label);return;}
+    if(name?.startsWith('personal-')){if(!preview)api.personalProgression?.act(name,arg);draw();return;}
     const next=apps.action(name,arg,phoneContext());if(next){tab=next;modal=null;draw();return;}
     if(!enabled)return;
     if(name==='accept'){const ev=story.accept();if(ev){close();changed(ev);}return;}
@@ -108,6 +109,7 @@ export function createStory(api){
   },true);
   function draw(){
     const ctx=phoneContext();phone.querySelector('.ph-screen').classList.toggle('ph-home',tab==='home');phone.querySelector('#ph-time').textContent=ctx.time;phone.querySelector('#ph-app-title').textContent=phoneTitle(tab);
+    if(tab==='personal'){content.scrollTop=0;content.innerHTML=!preview&&api.personalProgression?api.personalProgression.render():'<p class="ph-muted">Personal Garage is available in ordinary free roam.</p>';return;}
     content.scrollTop=0;const html=apps.render(tab,ctx);if(html!==null){content.innerHTML=html;return;}
     if(tab==='mission'&&!enabled){content.innerHTML='<div class="story-card"><h3>Story mode</h3><p>The Story Bible campaign is being built. Choose available staging previews from the title menu. Free roam remains open.</p></div>';return;}
     const s=story.state,m=story.mission,stage=story.stage,t=target(),actorName=m?CAST[m.contact].name:'ROC OS',near=stage&&canReach(player(),t,stage.type==='call'?9:3.6)&&!player().driving;
