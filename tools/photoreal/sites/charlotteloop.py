@@ -97,6 +97,14 @@ def build(s):
     for i in range(2, n):
         a, b = O[i], O[(i+1) % n]; v = edge(s, a, b, 40+i); l = math.dist(a, b); k = int(l//4.6); op = [((j+.5)*l/k-.6, (j+.5)*l/k+.6, z+.85, z+2.45) for j in range(k) for z in (.4,)+F] if k else []; cut(v, 0, l, G, H, op, CM if i % 2 else GY, .12); put(v, op); v.box(0, l, H, H+.12, -.3, .05, SE, 'flrtb', **K)
     flat_roof(s, O, H-.05); r = [(xo, -OV), (L+.5, -OV), (L+.5, yo), (xo, yo)]; flat_roof(s, r, HO); [edge(s, a, b, 60).face(0, math.dist(a, b), H-.1, HO, 0, OR, **K) for a, b in ((r[2], r[3]), (r[3], r[0]))]; r = [(L-10., 14.), (L-4., 14.), (L-4., 19.), (L-10., 19.)]; [edge(s, r[i], r[(i+1) % 4], 62).face(0, math.dist(r[i], r[(i+1) % 4]), H-.1, H+2.6, 0, BK, **Q) for i in range(4)]; flat_roof(s, r, H+2.6)
+    green(s)
+
+
+def green(s):
+    """Picnic tables on their pads and benches on the lawn across Charlotte Street, as in a news photograph of June 2026 (Rochester Beacon, looked at only); exact spots are estimates."""
+    import streetlife as sl, terrain
+    for x, y, a in ((6., 463.5, 20), (-2.5, 467., 20)): (u, v), = local([(x, y)], P[0], P[1]); z = terrain.height(x, y)-BASE; sl.slab(s, u-1.9, u+1.9, v-1.5, v+1.5, z-.2, z+.07, 'concrete'); sl.picnic(s, u, v, z+.07, a, 'black')
+    for x, y, a in ((-24., 476.5, 70), (-26., 471.8, 70), (-28., 467.1, 70), (-20., 477.5, -20)): (u, v), = local([(x, y)], P[0], P[1]); z = terrain.height(x, y)-BASE; sl.slab(s, u-1.1, u+1.1, v-.7, v+.7, z-.2, z+.05, 'concrete'); sl.bench(s, u, v, z+.05, a, 'woodslat', 'black')
 
 
 SITE = dict(id='osm-way-975966254', name='Charlotte Square on the Loop', origin=P[0], deg=frame_of(P[0], P[1])[0], base=BASE, build=build, seed=2019, solids=[(H, O)])

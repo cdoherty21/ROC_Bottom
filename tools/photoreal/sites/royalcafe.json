@@ -14,7 +14,7 @@
     "status": "open"
    }
   ],
-  "evidence": "Front and patio follow two photographs. Sides and back are estimates.",
+  "evidence": "Front and patio follow two photographs. Sides and back are estimates. The patio follows a newer customer photograph: red umbrellas, posts and chains.",
   "sources": [
    "https://adventuresny.com/royal-cafe-gelato-fairport-ny/",
    "https://m.yelp.com/biz/royal-cafe-fairport",
@@ -41,6 +41,14 @@
     "text": "GELATO",
     "style": "letters",
     "fg": "#f0f0ea",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "feather": {
+    "text": "GELATO",
+    "style": "letters",
+    "fg": "#ffe04a",
     "bg": "",
     "font": "sans",
     "lit": 0

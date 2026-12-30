@@ -89,7 +89,7 @@ def upper(s):
     for x in (a+.9, m[1]+.1):
         o = [(x+.3, x+1.2, z+.75, z+2.4) for z in F]+[(x+wd-1.7, x+wd-.2, z+.1, z+2.4) for z in F]; cut(g, x, x+wd, 3.95, H-1.1, o, WH, .1, dq); [window(g, *k, FR, dq-.08, 1) for k in o]
         for z in F: z > 4.5 and g.box(x, x+wd, z-.26, z+.03, dq, -.05, SL, 'fltrb', **K); rail(g, x+.02, x+wd-.02, z+.03, 0, -.08, RL, RL, 1.05, .15, False)
-    g.face(b, D-28.5, G, H, -.6, WH, **Q); g.side(b, G, H, -.6, 0, RD, False, **K)
+    g.face(b, D-28.5, G, H, -.02, WH, **Q)
     # alley side: stone street floor, white and grey walls with red frames
     n = edge(s, (XR, D), (0, D), 21); no = [(3.+i*5.4, 5.6+i*5.4, .9, 2.9) for i in range(17)]; cut(n, 0, XR, G, 4.2, no, SM, .2); [window(n, *o, FR, -.15, 3) for o in no]; n.box(0, XR, 4.1, 4.3, -.3, .08, SM, 'flrtb', **K); s.quad([(0, YN, T0), (L-2, YN, T0), (L-2, D, T0), (0, D, T0)], SL, dens=.2)
     b_ = edge(s, (XR, YN), (0, YN), 22); RR = [(16.+i*10.8, 21.4+i*10.8) for i in range(6)]; u = 0
@@ -102,9 +102,27 @@ def upper(s):
 
 
 def build(s):
-    podium(s); upper(s); flat_roof(s, [(1.5, YF), (XE, YF), (XE, D-3), (1.5, D-3)], H-.1); flat_roof(s, [(XE-2, 28.5), (97., 28.5), (97., D), (86., D), (86., D-3.1)], H-.1)
-    for y in (12., 24.):                                              # solar panels in rows
-        for i in range(6): x = 14.+i*11.; [s.quad([(x, y+j*1.5, H+.15), (x+10., y+j*1.5, H+.15), (x+10., y+j*1.5+1.2, H+.5), (x, y+j*1.5+1.2, H+.5)], PV, dens=.1) for j in range(4)]
+    podium(s); upper(s); flat_roof(s, [(1.5, YB), (XE, YB), (XE, D-3), (1.5, D-3)], H-.1); [flat_roof(s, [(a, YF), (b, YF), (b, YB), (a, YB)], H-.1) for a, b in ((1.5, 13.5), (80.4, XE))]; flat_roof(s, [(XE-2, 28.5), (97., 28.5), (97., D), (86., D), (86., D-3.1)], H-.1)
+    planting(s)
+
+
+def planting(s):
+    """Terrace trees and tables, and the beds, low walls and lamps of the plaza, after the owners' photograph. The plaza's wheat sculpture is an artist's work and is left out; bed outlines are estimates."""
+    import streetlife as sl, terrain
+    from village import frame_of
+    W = frame_of(P[0], P[1])[1]; g = lambda x, y: terrain.height(*W(x, y))-BASE
+    for i in range(7): sl.conifer(s, XE+1.4, 7.6+i*.8, T0+.02, 'concrete', sl.GREEN, 60+i, 1.35, .3)
+    for i in range(6): sl.conifer(s, 73.+i*.9, 1.1, T0+.02, 'concrete', sl.GREEN, 80+i, 1.2, .28)
+    for x, y, u in ((L-1.9, 4.2, None), (L-2.2, 9.6, 'cream'), (87.5, 1.9, None), (21.5, 1.7, 'conered'), (43.5, 1.7, None)): sl.table(s, x, y, T0+.02, .8, .8, 'black', 4); u and sl.umbrella(s, x, y, T0+.02, 1.2, u)
+    # plaza: dark seat walls, a long bed of lavender and grass along the curb, lamps
+    for a, b, c, d in ((L+1.6, L+10.5, 1.2, 1.65), (L+1.6, L+13., 21.6, 22.)): z = g((a+b)/2, c); sl.slab(s, a, b, c, d, z-.4, z+.5, 'aggr')
+    k = 0
+    for i in range(24):
+        x = L-1.+i*.82; y = -2.3-.1*i*.2; k += 1; z = g(x, y); (sl.grass(s, x, y, z, 1.15, 200+k) if i % 4 == 1 else sl.bush(s, x, y, z-.05, .5, .5, sl.GREEN, 200+k, 46, 'lavender'))
+    for i in range(9): x = L+1.2+i*1.05; z = g(x, .6); sl.grass(s, x, .55, z, 1.2, 300+i)
+    for i in range(7): x = L+2.6+i*1.5; z = g(x, 21.); sl.grass(s, x, 21., z, 1.2, 330+i)
+    for x, y in ((L+8.6, -1.2), (L+9.5, 13.)): sl.post(s, x, y, g(x, y), 5.2)
+    for x, y, a in ((L+6.2, 4.8, 180), (L+6.2, 16.5, 0)): sl.bench(s, x, y, g(x, y)+.03, a, 'woodslat', 'black')
 
 
 SITE = dict(id='osm-way-450923779', name='Charlotte Square, 50 Charlotte Street', origin=P[0], deg=frame_of(P[0], P[1])[0], base=BASE, build=build, seed=50, solids=[(H, O)])

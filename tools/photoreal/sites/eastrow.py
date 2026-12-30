@@ -92,6 +92,8 @@ def build(s):
     x = edge(s, (C, YE), (C, y0), 72); x.face(0, y0-YE, 5.0, HA, 0, B, **Q)
     x = edge(s, O[2], O[3], 80); k = math.dist(O[2], O[3]); x.face(0, k, G, 5.1, 0, B, **Q); x.box(0, k, 5.05, 5.2, -.3, .06, CP, 'ftb', **K); x = edge(s, O[3], O[0], 85); k = math.dist(O[3], O[0]); x.face(0, k-y0, G, 5.1, 0, B, **Q); x.face(k-y0, k, G, HV, 0, ST, **Q); x.box(0, k-y0, 5.05, 5.2, -.3, .06, CP, 'ftb', **K)
     flat_roof(s, [(0., 0.), (A, 0.), (A, y0), (0., y0)], HV-.02); flat_roof(s, [(A, 0.), (C, 0.), (C, y0), (A, y0)], HA-.02); flat_roof(s, [(C, 0.), O[1], (L, YE), (C, YE)], HB-.02); flat_roof(s, [(0., y0), (C, y0), (C, YE), (L, YE), O[2], O[3]], 5.08)
+    import streetlife as sl                                             # sidewalk board and meters, seen from inside the wine bar (its own post, looked at only)
+    sl.board(s, 13.4, -2.5, 0, -70, 'black', 'open'); [sl.parking(s, x, -3.5, 0) for x in (4.5, 11.2, 17.6)]
 
 
 SITE = dict(id='osm-way-127291679', name='318 to 328 East Avenue', origin=P[0], deg=frame_of(P[0], P[1])[0], base=BASE, build=build, seed=320, solids=[(HB, [(0., 0.), O[1], (L, YE), (0., 20.)]), (5.1, O)])

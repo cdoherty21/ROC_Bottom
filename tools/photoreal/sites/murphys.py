@@ -61,6 +61,18 @@ def build(s):
     flat_roof(s, O, H-.02); R = local([(121.6, 250.6), (131.2, 246.9), (134.2, 254.6), (124.6, 258.3)], P[0], P[1])
     for i in range(4): x = edge(s, R[i], R[(i+1) % 4], 80+i); x.face(0, math.dist(R[i], R[(i+1) % 4]), H-.05, 16.4, 0, B, **Q)
     flat_roof(s, R, 16.4)
+    street_life(s, w, v)
+
+
+def street_life(s, w, v):
+    """Flags between the arches, bowl lights under the second floor, sidewalk tables, board and bike rack on East Avenue (listing photographs, looked at only)."""
+    import streetlife as sl
+    e = (L-1.9)/6; f = (D-1.9)/11; X = [.95+e*i for i in range(7)]; Y = [.95+f*i for i in range(12)]
+    for q, U in ((w, X), (v, Y)):
+        for i, u in enumerate(U[:7]): u = min(max(u, .5), (L if q is w else D)-.5); sl.flag(q, u, ZT-.35, 'us' if i % 2 == (1 if q is v else 0) else 'ie')
+        for u in U[1::2]: sl.floodlight(q, u, ZT+.02)
+    for i, u in enumerate((1.9, 4.6, 7.3, 10.)): p = w.pt(u, 0, 2.3); sl.round_table(s, *p[:2], 0, 'black', 3 if i % 2 else 4, 'black', .38, .5+i)
+    p = w.pt(L-2.7, 0, 2.6); sl.board(s, *p[:2], 0, math.degrees(math.atan2(w.n[1], w.n[0]))+20, 'dkgreen'); [sl.hoop(s, *w.pt(-.2+.9*i, 0, 3.6)[:2], 0, 90, 'black') for i in range(2)]; a = math.degrees(math.atan2(w.u[1], w.u[0])); sl.news(s, *w.pt(L+.4, 0, 3.4)[:2], 0, a, ['flagblue', 'white'], 2)
 
 
 SITE = dict(id='osm-way-127291634', name="Fitch Building (Murphy's Law)", origin=P[0], deg=frame_of(P[0], P[1])[0], base=BASE, build=build, seed=370, solids=[(H, O)])

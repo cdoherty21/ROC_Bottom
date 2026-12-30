@@ -54,6 +54,8 @@ SITES = {
 }
 # Newer buildings bring everything in two files of their own, so several can be written at the same time: sites/<key>.py (SITE, and optionally PAINT, ROUGH, TINT, PAVE)
 # and sites/<key>.json (place, photos, views, evidence). See sites/README.md.
+import rooftops, streetlife                                                     # units on the roofs, small things on the sidewalk: shared paints
+pack.TINT.update(rooftops.TINT); pack.TINT.update(streetlife.TINT)
 OWN = {f.stem: importlib.import_module('sites.'+f.stem) for f in sorted((HERE/'sites').glob('*.py')) if not f.stem.startswith('_')}; BASE = len(sc.MATS)
 for k, m in OWN.items():
     assert k not in SITES, k+' twice'; SITES[k] = m.SITE
@@ -114,7 +116,7 @@ def textures():
 BAKE = 2                                                                       # raise when bake.c or the light settings change
 def geometry(key):
     """The building's quads and a fingerprint of them: an unchanged building is never baked twice."""
-    site = SITES[key]; sc.rng = np.random.default_rng(site['seed']); s = sc.Scene(); site['build'](s); a = sc.arrays(s); h = hashlib.sha1((f'{BAKE} {site["origin"]} {site["deg"]:.4f}'+site.get('light', '')).encode())
+    site = SITES[key]; sc.rng = np.random.default_rng(site['seed']); s = sc.Scene(); site['build'](s); rooftops.add(s, key); a = sc.arrays(s); h = hashlib.sha1((f'{BAKE} {site["origin"]} {site["deg"]:.4f}'+site.get('light', '')).encode())
     for v in (np.round(a[0], 3), np.round(a[3], 3), a[4].astype(np.uint8) if a[4].max() < BASE else np.array([hashlib.md5(n.encode()).digest()[0] if i >= BASE else i for i, n in enumerate(sc.MATS)], np.uint8)[a[4]], a[5]): h.update(np.ascontiguousarray(v+0).tobytes())
     return s, len(s.P), h.hexdigest()[:16]
 
@@ -175,6 +177,7 @@ PAINT = {'brock': ('rockface', [.88, .47, .33], .9, .7), 'bsmooth': ('pale', [.8
          'ustone': ('pale', [1.16, .82, .64], .9, 1), 'indiana': ('stone', [1.5, 1.42, 1.26], .86, 1), 'brick': ('brick', [1.22, 1.20, 1.16], .88, 1), 'orange': ('brick', [1.58, 1.27, .86], .88, 1), 'stone': ('stone', [1.2]*3, .85, 1), 'lime': ('stone', [1.7, 1.72, 1.75], .85, .45), 'pale': ('pale', [1.3, 1.29, 1.28], .72, 1), 'brown': ('pale', [.62, .40, .30], .92, .7),
          'buff': ('buff', [1.62, 1.60, 1.52], .88, 1), 'copper': ('copper', [1.]*3, .7, 0), 'dial': ('dial', [1.]*3, .5, 0), 'flag': ('flag', [1.]*3, .8, 0), 'flaked': ('flaked', [1.3, 1.28, 1.26], .86, 1), 'osb': ('osb', [1.35]*3, .8, 0), 'rust': ('rust', [1.3]*3, .8, 0), 'rstone': ('pale', [.86, .63, .54], .92, 1), 'bstone': ('pale', [.98, .84, .66], .92, 1), 'rbrick': ('painted', 4.6, .75, 1), 'gbrick': ('painted', 4.6, .8, .7), **{k: ('common', 4.6, .88, 1) for k in CLAY}}
 ROUGH = {'hgreenm': .45, 'hgreend': .5, 'rustmetal': .55, 'gteal': .5, 'gblue': .45, 'belfry': .6, 'oakdoor': .55, 'tracery': .6, 'awnblack': .75, 'watrim': .6, 'stmarble': .45, 'mgran': .3, 'hroof': .5, 'clockg': .35, 'hbrown': .6, 'hgreen': .5, 'iron': .58, 'tower': .6, 'marble': .28, 'marblew': .4, 'cornice': .6, 'frame': .55, 'black': .5, 'steel': .4, 'bronze': .45, 'yellow': .4, 'panel': .42, 'mint': .58, 'blush': .58, 'white': .58, 'salmon': .6, 'gblock': .12, 'gravel': .95, 'terra': .82}
+ROUGH.update(rooftops.ROUGH)
 for m in OWN.values(): PAINT.update(getattr(m, 'PAINT', {})); ROUGH.update(getattr(m, 'ROUGH', {}))
 PAINT.update(_p); ROUGH.update(_r); HOMELOOK = hashlib.sha1(repr((sorted(_t.items()), sorted(_p.items()), sorted(_r.items()), TEX)).encode()).hexdigest()[:12]
 OLD = {'wtrim', 'tan', 'terra', 'wood', 'stucco', 'wpaint', 'trim', 'teal', 'pink'}

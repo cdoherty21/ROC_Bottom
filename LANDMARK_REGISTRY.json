@@ -2335,6 +2335,58 @@
    ],
    "next_step": "Owner review. North wing and back are estimates.",
    "owner_reviewed": false
+  },
+  {
+   "id": "eastendgarage",
+   "name": "East End Garage",
+   "district": "downtown-core",
+   "osm_id": "osm-relation-17356322",
+   "map_names": [
+    "east end garage"
+   ],
+   "model": "photographic model (photoreal/eastendgarage)",
+   "current_status": "Parking garage, open.",
+   "sources": [
+    "https://www.sas.rochester.edu/his/sites/campus-history/ESM/EEG.htm",
+    "https://www.rochesterfirst.com/rochester/university-of-rochester-buys-east-end-garage/"
+   ],
+   "next_step": "Owner review. Where the Scio Street entrances sit, the Swan Street side and the south end are estimates.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "chicknout",
+   "name": "Chick'n Out, 37 Charlotte Street",
+   "district": "downtown-core",
+   "osm_id": "osm-way-380300568",
+   "map_names": [
+    "chick'n out, 37 charlotte street"
+   ],
+   "model": "photographic model (photoreal/chicknout)",
+   "current_status": "Restaurant, open.",
+   "sources": [
+    "https://www.chicknoutroc.com/",
+    "https://chicknout.restaurants-info.com/",
+    "https://www.visitrochester.com/listing/chickn-out/7712/"
+   ],
+   "next_step": "Owner review. East end of the front mirrors the west; sides and back are estimates.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "uglyduck",
+   "name": "Ugly Duck Coffee",
+   "district": "downtown-core",
+   "osm_id": "osm-way-127291693",
+   "map_names": [
+    "ugly duck coffee"
+   ],
+   "model": "photographic model (photoreal/uglyduck)",
+   "current_status": "Coffee shop, open.",
+   "sources": [
+    "https://www.uglyduckcoffee.com/",
+    "https://www.happycow.net/reviews/ugly-duck-coffee-rochester-254549"
+   ],
+   "next_step": "Owner review. West wall is an estimate; the wall painting is our own.",
+   "owner_reviewed": false
   }
  ]
 }

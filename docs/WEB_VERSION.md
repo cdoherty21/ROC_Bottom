@@ -159,6 +159,9 @@ A full build takes about 15 minutes on 2 cores. `web/car_core.js` is a copy of `
 | Charlotte Square on the Loop (key `charlotteloop`) | `sites/charlotteloop.py` | three pictures, looked at only; OSM outline, USGS LiDAR heights | The two back walls are estimates |
 | Charlotte Square row houses (key `charlotterow`) | `sites/charlotterow.py` | three pictures, looked at only; OSM outline, USGS LiDAR heights | Order of the middle houses approximate; court side an estimate |
 | 30 North Union Street (key `union30`) | `sites/union30.py` | two pictures, looked at only; OSM outline, USGS LiDAR heights | North wing and back are estimates |
+| East End Garage (key `eastendgarage`) | `sites/eastendgarage.py` | pictures and the State aerial, looked at only; OSM outline, USGS LiDAR heights | Where the Scio Street entrances sit, the Swan Street side and the south end are estimates. |
+| Chick'n Out, 37 Charlotte Street (key `chicknout`) | `sites/chicknout.py` | pictures and the State aerial, looked at only; OSM outline, USGS LiDAR heights | East end of the front mirrors the west; sides and back are estimates. |
+| Ugly Duck Coffee (key `uglyduck`) | `sites/uglyduck.py` | pictures and the State aerial, looked at only; OSM outline, USGS LiDAR heights | West wall is an estimate; the wall painting is our own. |
 | The Genesee Crown, Parcel 5 (fictional) | `sites/casino.py` | Invented for the story; the real lot is a park. Lit parts are glass quads of kind 10 to 17 (`LIGHTS` in `photoreal3d.js`): bulbs, neon, video wall, gold, jewels, tower lights, gaming hall, mirror floor. They cost no extra draws and stand still for people who ask for less motion. Ramp and dock are doors only. |
 | Connor's house, Crescent Road, Fairport | `sites/crescent.py` | Two listing photographs of the street front (looked at only, not linked: private home); outline and place from NYS building footprints and address points. Back, east end and porch depth estimated. Outside only. |
 
@@ -219,3 +222,10 @@ See [AIRPORT.md](AIRPORT.md). The site build also packs `map/far/`, the light la
 1. Owner review of the `corner` view against the reference photo.
 2. More buildings, one at a time. Good photo sets exist for Wilder, Powers, Talman, Crossroads and Duffy-Powers, west of the river.
 3. The plain office block at Main and Clinton (Windstream / Democrat & Chronicle), the lamps on Low and the bright green bike lane now look weakest.
+
+## Rooftops and sidewalk details (December 30, 2026, owner rule)
+
+- **Leave nothing out that a photograph shows**: patio tables, umbrellas, planters, vines, railings, bike racks, sandwich boards, lamps, meters, flags. Use `tools/photoreal/streetlife.py`. Logos, mascots and other people's murals and sculptures are the only exception; names stay in plain lettering.
+- **Roofs are seen from a plane.** `tools/photoreal/roofs.json` lists what stands on each roof (`[kind, x, y, width, length]` in the building's own frame) and the colour of the roofing (`white`, `sand`, `dark`). `rooftops.py` puts each thing on the roof under it and skips what would cut into a penthouse. Kinds: a air conditioner, c rows of condensers, s skylight, p solar panels, q walled well, d duct, v vent, f cooling towers, h dark bulkhead, r penthouse, u table with umbrella.
+- Read positions off the State's public aerial map (address in `world_detail.py`, `ORTHO`). Only look at it: never store or ship the picture. Heights of units are estimates.
+- Still plain from above: hand-built roofs not in `roofs.json`, and every generated building.

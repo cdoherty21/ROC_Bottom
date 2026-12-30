@@ -1,0 +1,147 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-30",
+  "use": "Coffee shop",
+  "address": "89 Charlotte Street",
+  "built": "not checked",
+  "about": "A small block building with a grape vine over the door, a patio with a shade sail on one side and a painted wall on the other.",
+  "tenants": [
+   {
+    "name": "Ugly Duck Coffee",
+    "kind": "Coffee shop",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "Pitkin Street front, patio side and painted wall follow three photographs. The wall painting is our own design, because the real mural is an artist's work, and the shop's diamond mark is left out. The west wall is an estimate.",
+  "sources": [
+   "https://www.uglyduckcoffee.com/",
+   "https://www.happycow.net/reviews/ugly-duck-coffee-rochester-254549"
+  ],
+  "signs": {
+   "name": {
+    "text": "UGLY DUCK",
+    "style": "letters",
+    "fg": "#e6e6e2",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "b1": {
+    "text": "UGLY DUCK",
+    "style": "letters",
+    "fg": "#d9dadb",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "b2": {
+    "text": "COFFEE",
+    "style": "letters",
+    "fg": "#eceded",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "b3": {
+    "text": "89 Charlotte St",
+    "style": "letters",
+    "fg": "#c9cacb",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "transom": {
+    "text": "c o f f e e",
+    "style": "letters",
+    "fg": "#e8e6df",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "board": {
+    "text": "COFFEE",
+    "style": "letters",
+    "fg": "#e6e6e2",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://www.uglyduckcoffee.com/",
+   "credit": "Ugly Duck Coffee (looked at only)",
+   "shows": "Front and patio side from across Pitkin Street"
+  },
+  {
+   "url": "https://www.happycow.net/reviews/ugly-duck-coffee-rochester-254549",
+   "credit": "HappyCow (looked at only)",
+   "shows": "Front with the painted wall; patio doors"
+  },
+  {
+   "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer",
+   "credit": "NYS ITS Geospatial Services (looked at only)",
+   "shows": "Roof from the air"
+  }
+ ],
+ "evidence": "Three photographs, State aerial, OSM outline, LiDAR height.",
+ "views": {
+  "uglyduck-front": {
+   "note": "Pitkin Street sidewalk from the south",
+   "x": -41.5,
+   "y": 470.5,
+   "h": 1.7,
+   "yaw": 38,
+   "pitch": 9,
+   "fov": 72,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "uglyduck-corner": {
+   "note": "From the green across Pitkin Street",
+   "x": -36,
+   "y": 490,
+   "h": 1.7,
+   "yaw": 122,
+   "pitch": 7,
+   "fov": 60,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "uglyduck-patio": {
+   "note": "On the patio side",
+   "x": -49.5,
+   "y": 497,
+   "h": 1.7,
+   "yaw": 163,
+   "pitch": 5,
+   "fov": 80,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

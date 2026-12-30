@@ -131,6 +131,14 @@
     "bg": "",
     "font": "sans",
     "lit": 0
+   },
+   "open": {
+    "text": "OPEN",
+    "style": "letters",
+    "fg": "#f2e36a",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
    }
   }
  },

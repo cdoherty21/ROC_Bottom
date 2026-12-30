@@ -1,0 +1,111 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-30",
+  "use": "Restaurant",
+  "address": "37 Charlotte Street",
+  "built": "not checked",
+  "about": "Fried chicken restaurant that opened here in 2024. Before that this was the East End Tavern.",
+  "tenants": [
+   {
+    "name": "Chick'n Out",
+    "kind": "Fried chicken",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "Middle and west end of the front follow one photograph, with the patio as it shows there. The east end mirrors the west; sides and back are estimates. The restaurant's cartoon chicken is left out: plain lettering only.",
+  "sources": [
+   "https://www.chicknoutroc.com/",
+   "https://chicknout.restaurants-info.com/",
+   "https://www.visitrochester.com/listing/chickn-out/7712/"
+  ],
+  "signs": {
+   "name": {
+    "text": "CHICK'N OUT",
+    "style": "letters",
+    "fg": "#e0453c",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "open": {
+    "text": "OPEN",
+    "style": "letters",
+    "fg": "#ff9a86",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://chicknout.restaurants-info.com/",
+   "credit": "restaurants-info.com (looked at only)",
+   "shows": "Front with the patio"
+  },
+  {
+   "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer",
+   "credit": "NYS ITS Geospatial Services (looked at only)",
+   "shows": "Roof from the air"
+  }
+ ],
+ "evidence": "One photograph, State aerial, OSM outline, LiDAR height.",
+ "views": {
+  "chicknout-front": {
+   "note": "Across Charlotte Street",
+   "x": -160.8,
+   "y": 567.0,
+   "h": 1.7,
+   "yaw": 155,
+   "pitch": 6,
+   "fov": 92,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "chicknout-patio": {
+   "note": "On the sidewalk by the patio",
+   "x": -155.5,
+   "y": 559.8,
+   "h": 1.7,
+   "yaw": 83,
+   "pitch": 3,
+   "fov": 72,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "chicknout-top": {
+   "note": "From above the street",
+   "x": -150,
+   "y": 578,
+   "h": 20,
+   "yaw": 147,
+   "pitch": -26,
+   "fov": 62,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

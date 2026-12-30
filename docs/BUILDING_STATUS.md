@@ -4,7 +4,7 @@ Made by `python3 tools/photoreal/status.py`; do not edit by hand. The same mark 
 
 | Mark | Meaning | Count |
 |---|---|---|
-| Built from real pictures | At least the main front follows photographs or video of that building | 109 buildings, 0 homes |
+| Built from real pictures | At least the main front follows photographs or video of that building | 112 buildings, 0 homes |
 | Estimate | Real outline, style, year and size from public records; no picture was used for its looks | 8435 homes |
 | Invented | Made for the story | 1 |
 | Plain map shape | Not built yet | everything else |
@@ -881,6 +881,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Charlotte Square on the Loop (`charlotteloop`) | The two back walls are estimates. |
 | Charlotte Square row houses (`charlotterow`) | The order of the middle houses is approximate. The court side is an estimate. |
 | Charlotte Square, 50 Charlotte Street (`charlottesq`) | The alley side is simplified and the west end is an estimate. |
+| Chick'n Out, 37 Charlotte Street (`chicknout`) | sides and back are estimates. |
 | Christ Church (`christchurch`) | The height of the tower roof, the foot of the tower, the side away from East Avenue and the parish house are estimates. |
 | City Place (Duffy-Powers Building) (`cityplace`) | The number of bays was read at an angle: 7 on Main and 10 on Fitzhugh are close estimates. The west and north sides and the roof are estimates. |
 | Clinton Square (`clintonsq`) | north and east repeat them. |
@@ -888,6 +889,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Connor's House (`crescent`) | The back, the east end and the depth of the side porch are estimates. |
 | Court Street Garage (`courtgarage`) | Bays west of the skyway repeat the photographed ones. The skyway is missing and the back is an estimate. |
 | Crossroads Building (`crossroads`) | The north and east sides and the roof are estimates. |
+| East End Garage (`eastendgarage`) | Where the entrances sit along Scio Street is worked out from the stair heads and is an estimate, like the Swan Street side and the south end. |
 | East Main Street, Stone to Clinton (`mainblock`) | The fence round the cleared lot is an estimate. |
 | Eastman Theatre and School of Music (`eastman`) | its street doors are estimates. The rear, the alley side, the stage house and the roofs are estimates from laser heights. Carving is simplified and the poster cases are empty. |
 | Ebenezer Watts Building and House (`watts`) | The other tower sides are estimates. |
@@ -958,6 +960,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Times Square Building (`timessq`) | Carved panels are simplified. North and west sides and the roof are estimates. |
 | Tower 280 at Midtown (`tower280`) | The podium toward Broad Street and Chestnut Street and the rhythm of its windows are estimates. |
 | Trolley Station (Lift Bridge Yarns) (`depot`) | The long sides repeat its bays and are estimates. |
+| Ugly Duck Coffee (`uglyduck`) | The west wall is an estimate. |
 | Union Square, 275 East Avenue (`unionsquare`) | South and west walls are estimates. |
 | Union Trust Building (`uniontrust`) | Window spacing on Irving Place was read at a steep angle and is approximate. The back and roof are estimates. |
 | University Place (`unplace`) | The rest of the front repeats the same bays. The east end, the rear and the shop fronts are estimates, and no shop names could be confirmed. |

@@ -245,6 +245,19 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `charlotterow` | [Pitkin Street corner from the air](https://thenyhc.org/projects/charlotte-square-development/) | New York Housing Conference, looked at only |
 | `union30` | [Union Street front and south wall](https://www.schweigerderm.com/location/new-york/rochester-14607/) | Schweiger Dermatology Group, looked at only |
 | `union30` | [Side windows](https://www.crexi.com/lease/properties/602919/new-york-30-north-union-street) | Crexi, looked at only |
+| `eastendgarage` | [Scio North entrance](https://www.sas.rochester.edu/his/sites/campus-history/ESM/EEG.htm) | University of Rochester campus history, Morris A. Pierce, looked at only |
+| `eastendgarage` | [Scio South entrance and glass stair](https://www.rochesterfirst.com/rochester/university-of-rochester-buys-east-end-garage/) | RochesterFirst, looked at only |
+| `eastendgarage` | [Main Street front](https://maps.apple.com/place?place-id=I42098D18D89EA63B) | Foursquare on Apple Maps, looked at only |
+| `eastendgarage` | [Roof from the air](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only |
+| `chicknout` | [Front with the patio](https://chicknout.restaurants-info.com/) | restaurants-info.com, looked at only |
+| `chicknout` | [Roof from the air](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only |
+| `uglyduck` | [Front and patio side from across Pitkin Street](https://www.uglyduckcoffee.com/) | Ugly Duck Coffee, looked at only |
+| `uglyduck` | [Front with the painted wall; patio doors](https://www.happycow.net/reviews/ugly-duck-coffee-rochester-254549) | HappyCow, looked at only |
+| `uglyduck` | [Roof from the air](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only |
+| `roofs.json` (46 roofs) | [Rooftop units, skylights, solar panels, roofing colour](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only; no aerial pixels are stored or shipped |
+| `murphys` | [Flags, sidewalk tables, lamps](https://www.premiumparking.com/city/rochester/murphys-law-irish-pub) | Premium Parking, looked at only |
+| `royalcafe` | [Patio as it is now](https://www.tripadvisor.com/Restaurant_Review-g47698-d895326-Reviews-Royal_Cafe-Fairport_Finger_Lakes_New_York.html) | Tripadvisor customer photograph, looked at only |
+| `charlotteloop` | [Picnic tables and benches on the green](https://rochesterbeacon.com/2026/06/16/charlotte-street-developer-hopes-to-break-ground-next-spring/) | Rochester Beacon, looked at only |
 | `rge` | [West side and roof from the air](https://riedman.com/commercial-real-estate/riedman-tower/) | Riedman, looked at only |
 | `crescentarea`, `village` | same state records as `rowa` | New York State ITS Geospatial Services | No photographs |
 | `gateway` | [wxxinews.org](https://www.wxxinews.org/local-news/2026-06-22/heres-the-latest-on-changes-coming-to-east-main-this-summer) | WXXI News (looked at only) | East half stripped, 2026 |

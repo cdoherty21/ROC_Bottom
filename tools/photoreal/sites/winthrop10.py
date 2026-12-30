@@ -50,7 +50,7 @@ def build(s):
         else:
             mat = SU if i in (1, 2, 3) else B; c = int(l//6.); op = [((j+.5)*l/c-1., (j+.5)*l/c+1., 6., 8.4) for j in range(c)]+[((j+.5)*l/c-1., (j+.5)*l/c+1., 1.6, 3.4) for j in range(c)] if c else []; cut(x, 0, l, G, H-.1, op, mat, .2); [multi(x, *t, 3, 3, -.14) for t in op]
         x.box(0, l, H-.15, H+.02, -.35, .05, ST, 'flrtb', **K)
-    flat_roof(s, O, H-.4); c = edge(s, O[0], O[1], 60); [c.box(u, u+2.2, H-.4, H+1., -y-2., -y, FR, 'flrt', **K) for u, y in ((6., 14.), (16., 22.), (9., 40.), (18., 58.))]
+    flat_roof(s, O, H-.4)
 
 
 SITE = dict(id='osm-way-127291699', name='The Winthrop, 10 Winthrop Street', origin=P[0], deg=frame_of(P[0], P[1])[0], base=BASE, build=build, seed=10, also=['osm-way-127291674'], solids=[(H, O)])

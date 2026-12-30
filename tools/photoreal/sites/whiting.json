@@ -158,6 +158,24 @@
     720
    ],
    "quality": "low"
+  },
+  "whiting-air": {
+   "note": "From a plane over East Avenue",
+   "x": 48,
+   "y": 196,
+   "h": 66,
+   "yaw": 350,
+   "pitch": -34,
+   "fov": 72,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
   }
  }
 }
