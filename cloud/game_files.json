@@ -123,6 +123,7 @@
   "/street_detail.js": "street_detail.js",
   "/surface.js": "surface.js",
   "/survey_objects3d.js": "survey_objects3d.js",
+  "/models/trees/broadleaf-photo.webp": "models/trees/broadleaf-photo.webp",
   "/models/street/bench.glb": "models/street/bench.glb",
   "/models/street/hydrant.glb": "models/street/hydrant.glb",
   "/models/street/stop-sign.glb": "models/street/stop-sign.glb",

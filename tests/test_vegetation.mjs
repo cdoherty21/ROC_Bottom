@@ -52,3 +52,25 @@ assert.ok(turfNeedsConform(tr,hh),'ridge through diagonal needs alignment');
 const pieces=conformTerrainTriangle(tr,0,0,4);assert.ok(pieces.length>1);
 for(const p of pieces){const [x,y]=[0,1].map(i=>p.reduce((sum,q)=>sum+q[i],0)/3);assert.ok(Math.abs(p.reduce((sum,q)=>sum+hh(...q),0)/3-hh(x,y))<1e-8);}
 console.log('Grass overlay follows terrain diagonal only where needed.');
+
+// Actual atlas upgrade preserves the existing lower (evergreen) texture and
+// all its mip levels, while writing the photographed broadleaf rows bottom-up.
+import fs from 'node:fs';
+const treeSource=fs.readFileSync(new URL('../tree3d.js',import.meta.url),'utf8');
+const helpers=treeSource.slice(treeSource.indexOf('function coverageMips('),treeSource.indexOf('// Keep the exact existing texture'));
+const {coverageMips,applyPhotoBroadleaf}=new Function(helpers+'return {coverageMips,applyPhotoBroadleaf}')();
+const w=1024,old=new Uint8Array(w*w*4);
+for(let j=0;j<old.length;j+=4){old[j]=15;old[j+1]=81;old[j+2]=19;old[j+3]=(j/4)%3?255:0;}
+const original=coverageMips(old,w,w),map={image:{data:old},mipmaps:original,userData:{}};
+const photo=new Uint8ClampedArray(w*512*4);photo.set([80,115,45,255],0);
+assert.equal(applyPhotoBroadleaf(map,new Uint8Array(5)),false);
+assert.equal(applyPhotoBroadleaf(map,photo),true);
+assert.equal(map.userData.rocPhotoBroadleaf,true);
+assert.equal(map.image.data[(1023*w)*4],80);
+assert.equal(map.image.data[(1023*w)*4+3],255);
+for(let k=0;k<map.mipmaps.length-1;k++){const d=map.mipmaps[k].data;assert.deepEqual(d.subarray(0,d.length/2),original[k].data.subarray(0,d.length/2));}
+assert.ok(treeSource.includes('setTimeout(load,3000)'));
+const manifest=JSON.parse(fs.readFileSync(new URL('../cloud/game_files.json',import.meta.url),'utf8'));
+assert.equal(manifest['/models/trees/broadleaf-photo.webp'],'models/trees/broadleaf-photo.webp');
+assert.ok(fs.statSync(new URL('../models/trees/broadleaf-photo.webp',import.meta.url)).size<180000);
+console.log('Optional 135KB photographic foliage atlas: orientation, fallback, exact evergreen mip preservation and route passed.');

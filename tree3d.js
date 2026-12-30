@@ -181,7 +181,8 @@ export function tickTrees(scene, camera, {woodMat, leafMat, low = false, shadows
   pool.forEach(({w, stem, l}, k) => { let n = 0; for (const t of near) if (t.k === k) { w.setMatrixAt(n, t.matrix); stem.setMatrixAt(n,t.stem); l.setMatrixAt(n, t.matrix); l.setColorAt(n, tint.setRGB(...t.color)); n++; } w.count = stem.count = l.count = n; w.visible=stem.visible=n>0;l.visible=n>0&&(!winter||k===4); w.instanceMatrix.needsUpdate = stem.instanceMatrix.needsUpdate = l.instanceMatrix.needsUpdate = l.instanceColor.needsUpdate = true; });
 }
 
-// Leaf atlas, 1024 x 512: left = one twig with its leaves, right = a clump of many twigs for distant trees. Painted here, not a photo.
+// Leaf atlas, 1024 x 1024: left = twig, right = clump; top = broadleaf, bottom = needles.
+// Paint a fallback immediately; the optional CC0 photographic broadleaf atlas replaces only the top half.
 // Transparent texels keep a leaf colour (no dark outlines) and each smaller mip keeps the same leaf area (crowns do not thin out).
 export function leafTexture() {
   const W = 1024, H = 1024, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d', {willReadFrequently: true}), r = rng(831);
@@ -237,12 +238,47 @@ export function leafTexture() {
   g.save();g.beginPath();g.rect(514,514,510,510);g.clip();
   for(let i=0;i<34;i++){const a=r()*6.283,d=Math.sqrt(r())*148,x=768+Math.cos(a)*d,y=768+Math.sin(a)*d,L=75+r()*48;needles(x,y,x+Math.cos(a)*L,y+Math.sin(a)*L,20+r()*12);}g.restore();
   const src = g.getImageData(0, 0, W, H).data, px = new Uint8Array(W * H * 4); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const a = (y * W + x) * 4, b = ((H - 1 - y) * W + x) * 4, al = src[a + 3]; if (al > 8) { px[b] = src[a]; px[b + 1] = src[a + 1]; px[b + 2] = src[a + 2]; } else { px[b] = 92; px[b + 1] = 108; px[b + 2] = 58; } px[b + 3] = al; }
+  const mips=coverageMips(px,W,H);
+  const t = new THREE.DataTexture(px, W, H, THREE.RGBAFormat); t.mipmaps = mips; t.generateMipmaps = false; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; queuePhotoBroadleaf(t); return t;
+}
+
+function coverageMips(px,W,H){
   const cover = (d, k) => { let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] * k > 115) n++; return n / (d.length / 4); }, want = cover(px, 1), mips = [{data: px, width: W, height: H}];
   for (let w = W, h = H, prev = px; w > 1 || h > 1;) {
     const nw = Math.max(1, w >> 1), nh = Math.max(1, h >> 1), d = new Uint8Array(nw * nh * 4); for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) { let R = 0, G = 0, B = 0, A = 0, S = 0; for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const k = (Math.min(h - 1, y * 2 + j) * w + Math.min(w - 1, x * 2 + i)) * 4, a = prev[k + 3] + 1; R += prev[k] * a; G += prev[k + 1] * a; B += prev[k + 2] * a; S += a; A += prev[k + 3]; } const o = (y * nw + x) * 4; d[o] = R / S; d[o + 1] = G / S; d[o + 2] = B / S; d[o + 3] = A / 4; }
     prev = d; w = nw; h = nh; let lo = .5, hi = 6; for (let i = 0; i < 12; i++) { const k = (lo + hi) / 2; if (cover(d, k) < want) lo = k; else hi = k; } const o = new Uint8Array(d); for (let i = 3; i < o.length; i += 4) o[i] = Math.min(255, o[i] * hi); mips.push({data: o, width: w, height: h});
   }
-  const t = new THREE.DataTexture(px, W, H, THREE.RGBAFormat); t.mipmaps = mips; t.generateMipmaps = false; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
+  return mips;
+}
+
+// Atlas pixels use bottom-up GL rows. Preserve the entire evergreen half
+// at every mip >= 2x2, not merely the full-resolution image.
+function applyPhotoBroadleaf(t,a){
+  if(a.length!==1024*512*4)return false;
+  const px=new Uint8Array(t.image.data);
+  for(let y=0;y<512;y++)for(let x=0;x<1024;x++){const i=(y*1024+x)*4,j=((1023-y)*1024+x)*4,al=a[i+3];px[j]=al>8?a[i]:92;px[j+1]=al>8?a[i+1]:108;px[j+2]=al>8?a[i+2]:58;px[j+3]=al;}
+  const mips=coverageMips(px,1024,1024);
+  for(let k=1;k<mips.length-1;k++){const d=mips[k].data;d.set(t.mipmaps[k].data.subarray(0,d.length/2),0);}
+  t.image.data=px;t.mipmaps=mips;t.userData.rocPhotoBroadleaf=true;t.needsUpdate=true;
+  return true;
+}
+
+// Keep the exact existing texture, material, geometry, evergreen pixels and
+// seasonal shader. Optional download and deferred replacement, never awaited
+// by the game startup or tile streaming pipeline. Failed loads retain the art.
+function queuePhotoBroadleaf(t){
+  if(typeof Image==='undefined'||typeof window==='undefined')return;
+  const load=()=>{
+    const img=new Image();img.onload=()=>{
+      const apply=()=>{try{
+        if(img.naturalWidth!==1024||img.naturalHeight!==512)return;
+        const c=document.createElement('canvas');c.width=1024;c.height=512;const ctx=c.getContext('2d',{willReadFrequently:true});
+        ctx.drawImage(img,0,0);const a=ctx.getImageData(0,0,1024,512).data;
+        applyPhotoBroadleaf(t,a);
+      }catch(e){/* optional art keeps its painted fallback */}};
+      if(typeof requestIdleCallback==='function')requestIdleCallback(apply,{timeout:3000});else setTimeout(apply,0);
+    };img.src=new URL('./models/trees/broadleaf-photo.webp',import.meta.url).href;
+  };setTimeout(load,3000);
 }
 
 // Fallen leaves (fall only; the caller hides the material in other seasons): flat clumps scattered under
