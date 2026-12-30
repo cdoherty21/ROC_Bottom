@@ -2363,7 +2363,7 @@ function makeCharacter() { const holder = new THREE.Group(), rig = makeHuman(CON
 const hero = makeCharacter(); let heroAnim = new Animator(hero.rig),actorWardrobeSettled=false;
 const actorStartup=createActorStartupGate();
 function upgradeHero() {
-  if (failure.active) { upgradeAfterFailure=true;return; }
+  if (failure.active||impactBody) { upgradeAfterFailure=true;return; }
   if (!humanoidReady()) return;
   const s = makeSkinned(CONNOR, {height: 1.78, shadows: !LOW});
   hero.root.remove(hero.rig.root); hero.root.add(s.root); hero.rig = s; heroAnim = new ClipAnimator(s, {seed: 1});
@@ -2491,7 +2491,21 @@ const keys = new Set(), tapped = new Set(); // held keys; keys pressed since the
 // Failure controller owns one cinematic; the existing hospital/jail streaming
 // transition still owns relocation and its completion callback.
 const overlay=failureOverlay(canvas);
-let failureBody=null,failureCamera=null,upgradeAfterFailure=false;
+let failureBody=null,failureCamera=null,upgradeAfterFailure=false,impactBody=null;
+function finishImpact(){if(impactBody){impactBody.body.restore();rig.mode=impactBody.cameraMode;rig.pivot=null;}impactBody=null;}
+function physicalKnock(fx,fy,strength,impulse=null){
+  if(failure.active||OW?.driving||impactBody||!me.ready||TRAVEL)return false;
+  // Scripted transfers, mission poses and menus retain ownership of the rig.
+  if(impulse&&(!SHELL?.playing||SHELL?.opaqueMenu||SHELL?.paused||OW?.carAction||OW?.story?.working||OW?.sideMissions?.working||OW?.wheelOpen||gps?.opened))return false;
+  if(!knockDown(me,fx,fy,strength))return false;
+  if(!impulse)return true;
+  const direction=Math.hypot(impulse.x,impulse.z);if(direction>.001){me.vx=impulse.x/direction*strength;me.vy=-impulse.z/direction*strength;}
+  me.action.physicalImpact=true;me.crouchOn=false;me.aimZoom=false;keys.clear();tapped.clear();
+  hero.root.position.set(me.x,me.z,-me.y);hero.root.rotation.set(0,me.heading-Math.PI/2,0);hero.root.updateMatrixWorld(true);
+  const body=createFailureBody(THREE,hero,'flatlined',(x,y,z)=>walkGroundAt(x,y,z),me.heading,{x:0,y:0,z:0},{impact:impulse,solid:colliderHit});
+  impactBody={body,pose:null,impulse,cameraMode:rig.mode};if(rig.first)rig.mode='mid';rig.pivot=null;hero.root.visible=true;
+  return true;
+}
 const failure=new FailureStateManager({
   begin(kind,theme){
     overlay.begin(kind,theme);
@@ -2502,10 +2516,11 @@ const failure=new FailureStateManager({
     if(!TRAVEL){travelSerial++;travelEl.style.opacity=0;travelEl.style.pointerEvents='none';travelEl.innerHTML='';}
     $('search').hidden=true;$('card').hidden=true;inspector.open=false;
     OW?.beginFailure();
-    hero.root.position.set(me.x,me.z,-me.y);hero.root.rotation.set(0,me.heading-Math.PI/2,0);
     hero.root.visible=true;
-    // Sample the animated body once, then let the cinematic take exclusive ownership.
-    failureBody=createFailureBody(THREE,hero,kind,(x,y,z)=>walkGroundAt(x,y,z),me.heading,velocity);
+    // Reuse the same articulated body on lethal vehicle contact, rather than
+    // snapping upright and applying a duplicate impulse. Arrest retains its pose.
+    if(kind==='flatlined'&&impactBody){failureBody=impactBody.body;rig.mode=impactBody.cameraMode;impactBody=null;}
+    else {finishImpact();hero.root.position.set(me.x,me.z,-me.y);hero.root.rotation.set(0,me.heading-Math.PI/2,0);failureBody=createFailureBody(THREE,hero,kind,(x,y,z)=>walkGroundAt(x,y,z),me.heading,velocity,{solid:colliderHit});}
     const at=new THREE.Vector3(me.x,me.z+.9,-me.y),delta=camera.position.clone().sub(at);
     const angle=delta.lengthSq()>.25?Math.atan2(delta.x,delta.z):cam.yaw;
     failureCamera={from:camera.position.clone(),quat:camera.quaternion.clone(),fov:camera.fov,angle};
@@ -2748,6 +2763,18 @@ function update(dt) {
     else if (e === 'jump') {steps.play(surfaceAt(me.x, me.y), .4);soundCue('cloth',{gain:.4});}
   }
   if(failure.active)return;
+  if(impactBody){
+    const reaction=impactBody;
+    if(me.action?.kind==='knockdown'){reaction.body.tick(dt,me);hero.root.visible=true;return;}
+    if(me.action?.kind==='getup'&&reaction.body.snapshot){
+      reaction.pose||=reaction.body.snapshot();reaction.body.restore();
+      hero.root.position.set(me.x,me.z,-me.y);hero.root.rotation.set(0,me.heading-Math.PI/2,0);
+      const p=Math.min(1,me.action.t/me.action.dur),ease=p*p*(3-2*p);
+      heroAnim.update(dt,{speed:0,grounded:true,vz:0,heading:me.heading,crouch:p<.72});
+      reaction.body.blendFrom(reaction.pose,ease);hero.root.visible=true;return;
+    }
+    finishImpact();rig.pivot=null;if(upgradeAfterFailure){upgradeAfterFailure=false;upgradeHero();}
+  }
   // Head look: Ringo or a nearby pedestrian in front, the aim point when aiming.
   lookTarget = null;
   if (OW?.aiming && me.aimZoom) { const f = new THREE.Vector3(); camera.getWorldDirection(f); lookTarget = camera.position.clone().addScaledVector(f, 30); }
@@ -2798,8 +2825,8 @@ function placeCamera() {
     solid: (x, y, z) => colliderHit(x, y, z), ground: (x, y) => OW?.driving?vehicleGroundAt(x,y,(OW.car.z??me.z)+.6):groundAt(x, y)});
   camera.position.copy(v.position); camera.lookAt(v.lookAt); SIGHT.value.copy(rig.pivot);
   if (Math.abs(camera.fov - v.fov) > .01) { camera.fov = v.fov; camera.updateProjectionMatrix(); }
-  hero.root.visible = !OW?.driving && !v.hideBody;
-  if (OW?.sights > .01 && !OW.driving) {
+  hero.root.visible = !OW?.driving && (!v.hideBody||!!impactBody);
+  if (OW?.sights > .01 && !OW.driving&&!impactBody) {
     const eye = new THREE.Vector3(me.x, (me.drawZ ?? me.z) + (me.gait === "crouch" ? 1.1 : 1.62), -me.y);
     camera.position.lerp(eye, OW.sights); hero.root.visible = false;
   }
@@ -2851,6 +2878,7 @@ const hydroFx = new Water.Hydro(scene);
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => hydroFx.enableAudio(), {once: true});
 // home: Liberty Pole (R, busted, out cold); otherwise the saved position when there is one (first load).
 function respawn(home = true) {
+  finishImpact();
   if(!home && !REVIEW && sibleyTour){
     const {px,py,nx,ny}=mercantileDoor(),x=px+nx*2.35,y=py+ny*2.35;
     if(!loaded(x,y))return false;
@@ -2915,6 +2943,7 @@ function safeWaypointSpawn(tx,ty) {
   return best;
 }
 function respawnAt(site, lines = [], done = null, options = {}) {
+  finishImpact();
   if(regionMap&&!regionMap.contains(site.x,site.y)){if(options.strict)return false;site={x:spawnPoint[0],y:spawnPoint[1],name:'Liberty Pole'};lines=['Liberty Pole','Destination outside the story region; returned to the city.'];}
   OW?.cancelInteraction?.();
   TRAVEL = {x: site.x, y: site.y, name: site.name, lines, done, t: 0,serial:++travelSerial,strict:!!options.strict,spot:options.spot||null,origin:options.strict?{x:me.x,y:me.y,z:me.z,heading:me.heading}:null};
@@ -3278,7 +3307,7 @@ async function start() {
   try {
     const data = gameplayData;
     if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, renderer, physics, physicsDrive:new RapierDriveAdapter(physics,preparePhysics), me, cam, keys, input, colliderHit, characterSolid, vehicleHullHit, walkGroundAt, vehicleGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
-      saveNow:writeSave, wardrobeReady:()=>actorWardrobeSettled, stream: () => stream, sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, storyPreview, busy: () => controlsLocked()||inspector.open||!!SHELL?.paused||!!FLIGHT?.active, playing:()=>!!SHELL?.playing&&!SHELL?.paused&&!controlsLocked(), failureActive:()=>failure.active, failure:(kind,reset)=>kind==='flatlined'?failure.TriggerFlatlined(reset):failure.TriggerCuffed(reset), storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock: (fx, fy, s) => knockDown(me, fx, fy, s),
+      saveNow:writeSave, wardrobeReady:()=>actorWardrobeSettled, stream: () => stream, sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, storyPreview, busy: () => controlsLocked()||!!impactBody||inspector.open||!!SHELL?.paused||!!FLIGHT?.active, playing:()=>!!SHELL?.playing&&!SHELL?.paused&&!controlsLocked(), failureActive:()=>failure.active, failure:(kind,reset)=>kind==='flatlined'?failure.TriggerFlatlined(reset):failure.TriggerCuffed(reset), storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock:physicalKnock,
       world: () => ({day: CLOCK?.day ?? 0, hour: CLOCK?.hour ?? 19, rain: WEATHER?.kind === 'rain', weather: WEATHER?.kind, season: WEATHER?.season, night: NIGHT.value, density: density(CLOCK?.hour ?? 19)})});
   } catch (e) { console.warn('Open-world layer unavailable', e); }
   try {
@@ -3290,7 +3319,12 @@ async function start() {
       grass:[PARK,GRASS,GROUND_PLAIN],leaf:[CROWN]
     })) for(const m of mats) coat(m,kind,LOW);
     setupPost();
-    LIFE = new Life({scene, groundAt, player: () => me, low: LOW, anchor: {x: spawnPoint[0], y: spawnPoint[1]}, commotion: []});
+    const birdFrustum=new THREE.Frustum(),birdProjection=new THREE.Matrix4(),birdProbe=new THREE.Sphere(new THREE.Vector3(),.7);
+    LIFE = new Life({scene, groundAt, player: () => me, low: LOW, anchor: {x: spawnPoint[0], y: spawnPoint[1]}, commotion: [],
+      hour:()=>CLOCK?.hour??12,birdGroundAt:walkGroundAt,
+      parks:()=>{const found=new Map();for(const c of stream.cache.values())for(const f of c.features)if(f.tags?.leisure==='park')found.set(f.id,f);birdProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);birdFrustum.setFromProjectionMatrix(birdProjection);return [...found.values()];},
+      hidden:(x,y)=>{birdProbe.center.set(x,groundAt(x,y)+.3,-y);return !birdFrustum.intersectsSphere(birdProbe);},
+      safe:(x,y)=>loaded(x,y)&&!colliderHit(x,y,groundAt(x,y)+.3)&&!Water.waterAt(x,y)});
   } catch (e) { console.warn('Weather/life unavailable', e); }
   RADIO = new Radio();
 
