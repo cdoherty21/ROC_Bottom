@@ -14,8 +14,8 @@ export function reachableDeck(spans,x,y,z,kinds,sourceId=null){
  let top=null;
  for(const sp of spans){
   if(!kinds.includes(sp.kind)||sourceId&&!sp.ids?.includes(sourceId))continue;
-  const s=spanProjection(sp,x,y);
-  if(s&&s.d<=sp.half&&z>s.z-2.2&&(top===null||s.z>top))top=s.z;
+  const s=deckStripHeight(sp,x,y);
+  if(s!==null&&z>s-2.2&&(top===null||s>top))top=s;
  }
  return top;
 }
@@ -33,6 +33,63 @@ export function bridgeNormal(points,i){
  if(n<1e-6)return b;
  const nx=sx/n,ny=sy/n,scale=1/Math.max(.5,nx*b[0]+ny*b[1]);
  return [nx*scale,ny*scale];
+}
+
+// Shared profile subdivision for the visible bridge strip and its collision surface.
+// Preserve source vertices, including irregular turns and changing deck heights.
+export function densifyBridge(points,step=3){
+ const out=[];let run=0;
+ for(let i=1;i<points.length;i++){
+  const [ax,ay,az]=points[i-1],[bx,by,bz]=points[i],L=Math.hypot(bx-ax,by-ay),n=Math.max(1,Math.ceil(L/step));
+  for(let k=i===1?0:1;k<=n;k++){const t=k/n;out.push([ax+(bx-ax)*t,ay+(by-ay)*t,az+(bz-az)*t,run+L*t]);}
+  run+=L;
+ }
+ return out;
+}
+const strips=new WeakMap(), bounds=new WeakMap();
+function spanBounds(sp){
+ let box=bounds.get(sp);if(!box){
+  box=[Infinity,Infinity,-Infinity,-Infinity];const margin=2*sp.half+1e-6;
+  for(const p of sp.pts){box[0]=Math.min(box[0],p[0]-margin);box[1]=Math.min(box[1],p[1]-margin);box[2]=Math.max(box[2],p[0]+margin);box[3]=Math.max(box[3],p[1]+margin);}
+  bounds.set(sp,box);
+ }return box;
+}
+const contains=(box,x,y)=>x>=box[0]-1e-7&&x<=box[2]+1e-7&&y>=box[1]-1e-7&&y<=box[3]+1e-7;
+function stripTriangles(sp){
+ let mesh=strips.get(sp);if(mesh)return mesh;
+ const pts=densifyBridge(sp.pts),edges=pts.map((p,i)=>{
+  const [nx,ny]=bridgeNormal(pts,i),h=sp.half;
+  return [[p[0]+nx*h,p[1]+ny*h,p[2]],[p[0]-nx*h,p[1]-ny*h,p[2]]];
+ });
+ const triangles=[];
+ function add(a,b,c){
+  const minX=Math.min(a[0],b[0],c[0]),maxX=Math.max(a[0],b[0],c[0]),minY=Math.min(a[1],b[1],c[1]),maxY=Math.max(a[1],b[1],c[1]);
+  triangles.push({a,b,c,box:[minX,minY,maxX,maxY]});
+ }
+ for(let i=1;i<edges.length;i++){
+  const [a,b]=edges[i-1],[d,c]=edges[i];add(a,b,c);add(a,c,d);
+ }
+ // Bounded spatial lookup, computed once per stable registered bridge profile.
+ const box=[Math.min(...triangles.map(t=>t.box[0])),Math.min(...triangles.map(t=>t.box[1])),Math.max(...triangles.map(t=>t.box[2])),Math.max(...triangles.map(t=>t.box[3]))];
+ mesh={box,cells:spatialCells(triangles,t=>t.box,16,1e-6)};
+ strips.set(sp,mesh);return mesh;
+}
+// Unlike a distance-to-centreline capsule, the rendered deck has flat ends
+// and mitered corners. Match its exact two triangles per subdivided strip.
+export function deckStripHeight(sp,x,y){
+ if(!contains(spanBounds(sp),x,y))return null;
+ const {box,cells}=stripTriangles(sp);
+ if(!contains(box,x,y))return null;
+ let result=null;
+ for(const {a,b,c} of cellItems(cells,x,y)){
+  const abx=b[0]-a[0],aby=b[1]-a[1],acx=c[0]-a[0],acy=c[1]-a[1],det=abx*acy-aby*acx;
+  if(Math.abs(det)<1e-10)continue;
+  const dx=x-a[0],dy=y-a[1],u=(dx*acy-dy*acx)/det,v=(abx*dy-aby*dx)/det;
+  if(u< -1e-7||v< -1e-7||u+v>1+1e-7)continue;
+  const z=a[2]+u*(b[2]-a[2])+v*(c[2]-a[2]);
+  if(result===null||z>result)result=z;
+ }
+ return result;
 }
 
 // Intersect a road triangle with the actual terrain-grid triangles. Densifying

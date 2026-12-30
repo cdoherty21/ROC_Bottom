@@ -1,3 +1,4 @@
+import {BLOCKS, PLACES} from './street_activity.mjs';
 import {personaFor, paceFor, PERSONAS} from './world_sim.js';
 import {TRAFFIC_COUNTS} from './traffic_counts.mjs';
 import {TRAFFIC_MIX} from './car_core.mjs';
@@ -507,13 +508,60 @@ export function demandFor(e) {
   // simulate exact hourly counts. Square-root compresses extremes on limited budgets.
   return aadt ? Math.max(.1, Math.min(1, Math.sqrt(aadt / 22000))) : TRAFFIC_DEMAND[e.highway] ?? .48;
 }
+// Counted traffic × hourly share × seconds on this road / seconds per hour.
+// Two directed edges represent one combined-direction counter.
+// NY 31, station 004341. Monday starts the simulated week.
+const weekday = [49.0, 24.97, 16.02, 22.98, 63.98, 145.21, 394.66, 955.75, 1114.85, 988.31, 1054.83, 1214.57, 1277.76, 1227.76, 1230.83, 1315.1, 1357.57, 1350.9, 1002.74, 746.61, 541.89, 329.64, 177.6, 108.93];
+const weekend = [81.84, 42.63, 29.75, 25.76, 46.15, 57.26, 130.62, 247.93, 471.32, 756.16, 990.09, 1150.85, 1197.63, 1176.22, 1129.02, 1079.8, 1020.97, 904.79, 736.78, 577.23, 421.51, 289.01, 187.42, 121.47];
+const annualDaily = weekday.reduce((sum,v,i) => sum + (261*v + 104*weekend[i])/365, 0);
+export function hourlyShare(hour, day = 0) {
+  const start = Math.floor(hour), blend = hour - start;
+  const sample = h => ((day + Math.floor(h/24))%7 >= 5 ? weekend : weekday)[h%24];
+  return (sample(start)*(1-blend) + sample(start+1)*blend) / annualDaily;
+}
+export function vehicleLoad(edge, metres, intensity) {
+  const daily = edge.aadt ?? 22000 * demandFor(edge) ** 2;
+  const travelSeconds = metres / (.75 * edge.speed);
+  return daily * intensity * travelSeconds / 3600 / (edge.oneway ? 1 : 2);
+}
+
+export function streetLife(x, y, hour, rain = false, day = 0) {
+  const bx = Math.floor(x/200), by = Math.floor(y/200);
+  const i = Math.floor(x/20), j = Math.floor(y/20);
+  let residents = 0, jobs = 0, park = 0, shops = 0, parking = 0;
+  for (let dx=-1; dx<=1; dx++) for (let dy=-1; dy<=1; dy++) {
+    const block = BLOCKS[(bx+dx)+':'+(by+dy)];
+    if (block) {
+      residents += block[0];
+      jobs += block[1];
+    }
+  }
+  // A park attracts people to the sidewalk outside its boundary too.
+  for (let dx=-2; dx<=2; dx++) for (let dy=-2; dy<=2; dy++) {
+    const kind = PLACES[(i+dx)+':'+(j+dy)];
+    if (kind === 1) park++;
+    if (kind === 2) parking++;
+    if (kind === 3) shops++;
+  }
+  const work = Math.max(0, Math.min(1,(hour-6)/3,(20-hour)/3));
+  const light = Math.max(0, Math.min(1,(hour-5)/3,(22-hour)/3));
+  const recreation = Math.min(1,park/6) * light * (rain ? .28 : 1);
+  const retail = Math.min(1,shops/5) * (hour>=8 && hour<22 ? 1 : .12);
+  const homes = Math.min(1,Math.sqrt(residents/1800));
+  const offices = Math.min(1,Math.sqrt(jobs/2500)) * work * (day%7 >= 5 ? .38 : 1);
+  const lot = PLACES[i+':'+j] === 2;
+  const access = lot ? .12 : Math.max(.27,1-parking/25);
+  const activity = (.25 + .41*homes + .56*offices + .8*recreation + .45*retail) * access;
+  return {activity, recreation, lot, residents, jobs};
+}
+
 const SPAWN_CELL = 100, SPAWN_MARGIN = 12, SPAWN_STEP = 20;
 const cellKey = (x, y) => Math.floor(x / SPAWN_CELL) + ':' + Math.floor(y / SPAWN_CELL);
 const laneFor = e => e.oneway ? 0 : LANE;
 // Use graph revision data, not player-centred random road selection on every frame.
 // Index finite legal lane slots by cell; each slot represents an equal-sized stretch
 // of carriageway. Short stretches get proportionately less demand.
-function carSpawnIndex(graph) {
+function carSpawnIndex(graph, regional) {
   const index = new Map();
   for (const e of graph.edges) {
     const margin = Math.max(SPAWN_MARGIN, e.half + 5), len = e.len - margin * 2;
@@ -522,7 +570,7 @@ function carSpawnIndex(graph) {
     for (let i = 0; i < n; i++) {
       const s = margin + (i + .5) * step, p = along(e, s, laneFor(e)), key = cellKey(p.x, p.y);
       if (!index.has(key)) index.set(key, []);
-      index.get(key).push({e, s, p, step, weight: demandFor(e) * step});
+      index.get(key).push({e, s, p, step, weight: regional ? vehicleLoad(e, e.len/n, 1) : demandFor(e) * step});
     }
   }
   return index;
@@ -536,7 +584,8 @@ const BUS_EXTRA = 6; // bus riders may briefly push the crowd this far over maxP
 export class Traffic {
   // busHub {x, y}: the bus station. Buses start there, loop through nearby streets, stop every few hundred
   // metres (and at the hub) to let pedestrians off and on, and turn back toward the hub when far away.
-  constructor(graph, {maxCars = 10, maxPeds = 16, seed = 7, busHub = null, maxBuses = 2} = {}) {
+  constructor(graph, {maxCars = 10, maxPeds = 16, seed = 7, busHub = null, maxBuses = 2, regional = false} = {}) {
+    this.regional = regional;
     this.fuelSeed=seed;this.busHub = busHub; this.maxBuses = maxBuses; this.boarded = 0; this.alighted = 0;
     this.g = graph; this.maxCars = maxCars; this.maxPeds = maxPeds; this.cars = []; this.peds = []; this.nextId = 1; this.t = 0; this.events = [];
     let s = seed; this.rand = () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -547,7 +596,7 @@ export class Traffic {
   get g() { return this._g; }
   set g(graph) { // the road graph grows as chunks stream in: recompute the edges arriving at the bus hub
     this._g = graph; const H = this.busHub;
-    this.carSpawnGrid = carSpawnIndex(graph); this.carLocal = null;
+    this.carSpawnGrid = carSpawnIndex(graph, this.regional); this.carLocal = null;
     this.hubEdges = H ? graph.edges.filter(e => e.len > 25 && Math.hypot(e.pts.at(-1)[0] - H.x, e.pts.at(-1)[1] - H.y) < 90) : [];
   }
   get buses() { return this.cars.filter(c => c.bus); }
@@ -565,7 +614,7 @@ export class Traffic {
         }
     // Sparse residential lanes support fewer active cars than a network of main streets.
     // Rendering caps remain unchanged on Low and High.
-    const factor = len ? Math.min(1, (.45 + 1.4 * weight / len) * Math.min(1, .7 + len / 2400)) : 0;
+    const factor = this.regional ? Math.min(1,weight*hourlyShare(17)/Math.max(1,this.maxCars)) : len ? Math.min(1, (.45 + 1.4 * weight / len) * Math.min(1, .7 + len / 2400)) : 0;
     return this.carLocal = {key, slots, weight, factor};
   }
   carSpawnClear(p, ctx, spacing = 12) {
@@ -680,7 +729,14 @@ export class Traffic {
     for (let i = 0, count = 2 + Math.floor(this.rand() * 4); i < count; i++) {
       const out = this.pedOut(e), forward = out.filter(n => n.to !== e.from && !route.some(q => q.from === n.to));
       const choices = forward.length ? forward : out; if (!choices.length) break;
-      e = choices[Math.floor(this.rand() * choices.length)]; route.push(e);
+      if (this.regional && choices.length > 1) {
+        const options = choices.map(edge => {
+          const place = streetLife(edge.to.x,edge.to.y,this.hour,this.rain,this.day);
+          return {edge,weight:place.activity * (edge.highway === 'service' ? .15 : 1)};
+        });
+        e = weightedPick(options,options.reduce((sum,q)=>sum+q.weight,0),this.rand).edge;
+      } else e = choices[Math.floor(this.rand() * choices.length)];
+      route.push(e);
     }
     p.journey = route; p.destination = route.at(-1)?.to.k || p.e.to.k;
   }
@@ -754,7 +810,11 @@ export class Traffic {
     if(q){p.cross=q;p.state='walk';return true;}return false;
   }
   // Personality (world_sim.PERSONAS): walking pace and what they do when they pause.
-  person(p,ctx={}) { p.persona = this.pedestrianPersona(ctx); p.pace = paceFor(p.persona) * (.9 + this.rand() * .2); p.speed = p.pace; p.act = null; p.actT = 0; p.wary = 0; p.motion = 0; this.pedJourney(p); return p; }
+  person(p,ctx={}) {
+    p.persona = this.pedestrianPersona(ctx);
+    if (this.regional && this.rand() < streetLife(p.x,p.y,this.hour,this.rain,this.day).recreation*.75)
+      p.persona = this.rand()<.35 ? 'jogger' : 'stroller';
+    p.pace = paceFor(p.persona) * (.9 + this.rand() * .2); p.speed = p.pace; p.act = null; p.actT = 0; p.wary = 0; p.motion = 0; this.pedJourney(p); return p; }
   // The player talks to a pedestrian: they stop, turn to face the player, and listen for a few seconds.
   talkTo(p, at) { if (!['walk', 'wait'].includes(p.state)) return false; p.act = 'listen'; p.actT = 4; p.heading = Math.atan2(at.y - p.y, at.x - p.x); return true; }
   // A pedestrian hit by a car or knocked over: falls, slides a little, lies there, gets up and runs off.
@@ -773,6 +833,13 @@ export class Traffic {
   // ctx = {player:{x,y}, obstacles:[{x,y,r}], hidden(x,y) -> true when out of the camera's view, commotion:[{x,y,t}]}
   update(dt, ctx) {
     const P = ctx.player; this.t += dt;
+    this.hour = ctx.hour ?? 12;
+    this.day = ctx.day ?? 0;
+    this.rain = ctx.rain;
+    if (this.regional) {
+      const key = [Math.floor(P.x/20), Math.floor(P.y/20), Math.floor(this.hour*4), this.day, !!ctx.rain].join(':');
+      if (this.localLife?.key !== key) this.localLife = {key,...streetLife(P.x,P.y,this.hour,ctx.rain,this.day)};
+    }
     // Spawn out of view, despawn far away: populations stay capped around the player.
     this.cars = this.cars.filter(c => Math.hypot(c.x - P.x, c.y - P.y) < (c.bus ? 420 : 260));
     const dens = ctx.density || {cars: 1, peds: 1};
@@ -785,8 +852,20 @@ export class Traffic {
     }
     this.peds = this.peds.filter(p => Math.hypot(p.x - P.x, p.y - P.y) < 170 || p.state === 'down');
     if (this.events.length > 50) this.events.splice(0, this.events.length - 50);
-    const maxCars = Math.max(0, Math.min(this.maxCars, Math.round(this.maxCars * dens.cars * this.localCarDemand(P).factor)));
-    const maxPeds = Math.max(1, Math.round(this.maxPeds * dens.peds * this.pedActivity(P,ctx)));
+    const local = this.localCarDemand(P);
+    const target = this.regional ? local.weight * hourlyShare(this.hour,ctx.day)
+      : this.maxCars * dens.cars * local.factor;
+    // A fractional overnight target should produce occasional arrivals, not an empty street.
+    const interval = Math.floor(this.t / 35);
+    if (this.regional && interval !== this.arrivalInterval) {
+      this.arrivalInterval = interval;
+      this.arrivalPhase = this.carRand();
+    }
+    const maxCars = Math.max(0, Math.min(this.maxCars,
+      this.regional ? Math.floor(target + this.arrivalPhase) : Math.round(target)));
+    const network = this.pedActivity(P,ctx);
+    const activity = this.regional ? Math.min(1, (.45 + .55*network) * this.localLife.activity) : network;
+    const maxPeds = Math.min(this.maxPeds, Math.max(1, Math.round(this.maxPeds * dens.peds * activity)));
     const carCount = this.cars.reduce((n, c) => n + !c.bus, 0);
     // Population responds to time of day even if the player waits in one place.
     // Never remove a car the player can see, or remove them all on one frame.
@@ -808,12 +887,19 @@ export class Traffic {
       const p=this.peds.find(p=>p.state==='walk'&&!p.cross&&!p.act&&!p.fromBus&&Math.hypot(p.x-P.x,p.y-P.y)>45&&ctx.hidden(p.x,p.y));
       if(p){this.peds=this.peds.filter(q=>q!==p);this.pedRetireT=1.5;}
     }
-    for (let tries = 0; this.peds.length < maxPeds && tries < 3; tries++) {
+    const allowArrival = !this.regional || this.t >= (this.nextPedSpawn || 0);
+    if (allowArrival && this.regional) this.nextPedSpawn = this.t + .14;
+    for (let tries = 0; allowArrival && this.peds.length < maxPeds && tries < 3; tries++) {
       const spot = this.pickSpot(P, 20, 140); if (!spot) continue;
       const {e, s} = spot;
       if(e.len<12 || s<Math.min(e.len*.35,e.half+2) || s>e.len-Math.min(e.len*.35,e.half+2))continue;
       const p=this.pedPoint(e,s,(this.rand()<.5?-1:1)*(e.half+2.2),ctx,true);
       if(!p||!ctx.hidden(p.x,p.y)||this.peds.some(o=>Math.hypot(o.x-p.x,o.y-p.y)<1.2))continue;
+      if (this.regional) {
+        const place = streetLife(p.x,p.y,this.hour,ctx.rain,this.day);
+        const preference = place.activity * (e.highway === 'service' ? .1 : 1);
+        if (place.lot || this.rand()*1.9 > preference) continue;
+      }
       this.peds.push(this.person({id: 'ped' + this.nextId++, e, s, state: 'walk', flee: 0, look: Math.floor(this.rand() * 128), ...p},ctx));
     }
     const obstacles = [...ctx.obstacles, ...this.peds.map(p => ({x: p.x, y: p.y, r: .4})), ...this.cars.map(c => ({x: c.x, y: c.y, r: c.bus ? 3 : 1.6, id: c.id, heading: c.heading, vehicle: true, bus: c.bus}))];
@@ -847,7 +933,7 @@ export class Traffic {
         if (c.toStop <= 0 && c.speed < 6 && c.s > 12 && c.s < c.e.len - 15) { this.busStop(c, ctx); continue; }
       }
       const cruise = c.e.speed * (c.pace || 1) * (ctx.rain ? .86 : 1);
-      const clearance = (c.bus ? 7 : 4) + c.speed * (ctx.rain ? .75 : .45);
+      const clearance = (c.bus ? 7 : 4) + c.speed * (this.regional ? (ctx.rain ? 1.65 : 1.1) : (ctx.rain ? .75 : .45));
       let want = c.bus ? Math.min(cruise, c.toStop < 25 ? 4 : 11) : cruise;
       if (block < Infinity) want = Math.min(want, Math.max(0, (block - clearance) * 1.2));
       // Junction ahead: stop at the line for red (and for yellow when there is room to stop), and come to a

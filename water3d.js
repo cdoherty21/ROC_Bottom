@@ -5,7 +5,7 @@
 // a low rumble near the falls. Physics: swimming with buoyancy, drag and river current
 // (strong enough on falling water to carry you over High Falls), walkable bridge decks with
 // railings. Bridge looks keyed in world_water.BRIDGE_LOOKS are approximations from photos.
-import {spanProjection, reachableDeck, bridgeNormal} from '/road_grade_core.mjs';
+import {spanProjection, reachableDeck, bridgeNormal, densifyBridge as densify} from '/road_grade_core.mjs';
 import {bridgeVisualJoints} from '/highway_visual_core.mjs';
 import * as THREE from '/vendor/three.module.min.js';
 import {FX} from '/facade_fx.js';
@@ -234,17 +234,6 @@ class Members { // instanced boxes between two points
     m.castShadow = m.receiveShadow = true; m.computeBoundingSphere();
     return m;
   }
-}
-
-// Points along a span every ~step metres with deck height: [x, y, z, s].
-function densify(points, step) {
-  const out = []; let s = 0;
-  for (let i = 1; i < points.length; i++) {
-    const [ax, ay, az] = points[i - 1], [bx, by, bz] = points[i], L = Math.hypot(bx - ax, by - ay), c = Math.max(1, Math.ceil(L / step));
-    for (let k = i === 1 ? 0 : 1; k <= c; k++) { const t = k / c; out.push([ax + (bx - ax) * t, ay + (by - ay) * t, az + (bz - az) * t, s + L * t]); }
-    s += L;
-  }
-  return out;
 }
 
 const ROAD_JOINT = new THREE.MeshStandardMaterial({color:0x393937,roughness:.88,metalness:.06,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
