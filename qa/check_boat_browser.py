@@ -45,6 +45,13 @@ try:
             page.keyboard.up("w")
             page.screenshot(path=str(out/"boat-chase.png"),timeout=90_000)
             page.keyboard.press("v");assert "ONBOARD CAMERA" in modal.locator(".badge").inner_text()
+            # Phone-wide hover/focus rules must not turn the boat controls
+            # white-on-white. Inspect real rendered button contrast.
+            page.keyboard.press("Tab")
+            colors=page.evaluate(r"""()=>{const e=document.querySelector('.roc-boat .camera');e.focus();
+              const s=getComputedStyle(e),rgb=v=>v.match(/\d+/g).slice(0,3).map(Number),lum=v=>rgb(v).reduce((a,c,i)=>a+[.2126,.7152,.0722][i]*c,0);
+              return {foreground:s.color,background:s.backgroundColor,contrast:Math.abs(lum(s.color)-lum(s.backgroundColor))};}""")
+            assert colors["contrast"]>=90,colors
             page.screenshot(path=str(out/"boat-onboard.png"),timeout=90_000)
             # Leaving is non-rewarding and returns the unchanged character.
             page.keyboard.press("Escape");modal.wait_for(state="detached")

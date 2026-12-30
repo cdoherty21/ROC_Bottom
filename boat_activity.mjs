@@ -9,7 +9,7 @@ const css=`
 .roc-boat canvas{display:block;width:100%;height:100%}.roc-boat .badge{position:absolute;top:10px;left:10px;padding:5px 8px;background:#10202bbd;color:#f4d7a2;border-radius:4px;font-size:12px;pointer-events:none}
 .roc-boat .status{margin:9px 0 5px;min-height:2.7em;font-variant-numeric:tabular-nums;font-weight:600}.roc-boat .controls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:8px 0}
 .roc-boat button{font:inherit;min-height:39px;color:#eef4f1;background:#28434a;border:1px solid #77989a;border-radius:6px;cursor:pointer;touch-action:none}
-.roc-boat button:focus-visible,.roc-boat button[data-held="1"]{outline:2px solid #f4d7a2;background:#52747a}.roc-boat .primary{background:#ebcf99;color:#17252a;font-weight:700}.roc-boat .actions{display:flex;gap:7px;flex-wrap:wrap}.roc-boat .actions button{padding:6px 12px}
+.story-device .roc-boat button:hover,.story-device .roc-boat button:focus-visible,.roc-boat button[data-held="1"]{outline:2px solid #f4d7a2;background:#36545c;color:#eef4f1}.story-device .roc-boat button.primary,.roc-boat .primary{background:#ebcf99;color:#17252a;font-weight:700}.story-device .roc-boat button.primary:hover,.story-device .roc-boat button.primary:focus-visible{background:#ffe4b2;color:#17252a}.roc-boat .actions{display:flex;gap:7px;flex-wrap:wrap}.roc-boat .actions button{padding:6px 12px}
 @media(max-width:520px){.roc-boat{padding:5px;font-size:12px}.roc-boat .viewport{height:36vh}.roc-boat button{padding:4px}.roc-boat .actions button{padding:5px}}
 `;
 const pos=(x,y,z)=>new THREE.Vector3(x,z,-y);

@@ -12,7 +12,7 @@ export class BoatPractice{
  }
  get speed(){return length(this.vx,this.vy);}
  get target(){return this.course.gates[this.stage]||this.course.finish;}
- get goal(){return this.stage<this.course.gates.length?'Pass the numbered gate between its two buoys.':'Stop in the green buoy circle.';}
+ get goal(){return this.stage<this.course.gates.length?'Pass the next gate between its two buoys.':'Stop in the green buoy circle.';}
  // Small waves are representative game water, not a real water-depth model.
  wave(x=this.x,y=this.y,t=this.time){return .065*Math.sin(y*.55-t*1.8)+.035*Math.sin(x*.85+y*.18+t*1.2);}
  tick(dt,input={}){
