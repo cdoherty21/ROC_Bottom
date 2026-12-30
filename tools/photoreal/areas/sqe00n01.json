@@ -158,14 +158,6 @@
    ]
   },
   {
-   "key": "sqe00n0109",
-   "name": "Homes on Hayward Avenue, Rochester",
-   "street": "Hayward Avenue",
-   "ids": [
-    "osm-way-816701765"
-   ]
-  },
-  {
    "key": "sqe00n0110",
    "name": "Homes on Hebard Street, Rochester",
    "street": "Hebard Street",
@@ -802,7 +794,6 @@
   "osm-way-1267112945": {"style":"Colonial","built":2014,"living":133,"height":8.4,"road":[35.1,1113.7],"street":"Brotsch Place","points":[[39.91,1105.93],[46.06,1103.31],[49.98,1112.46],[43.83,1115.08]]},
   "osm-way-1327763144": {"style":"Old","built":1920,"living":205,"height":14.7,"road":[699.7,1781.9],"street":"First Street","points":[[713.26,1788.82],[713.19,1775.37],[724.1,1775.31],[724.17,1788.76]]},
   "osm-way-1161196174": {"style":"Bungalow","built":1900,"living":129,"height":4.5,"road":[689.8,1209.5],"street":"Railroad Street","points":[[691.44,1218.92],[698.96,1213.17],[720.91,1241.72],[713.39,1247.46]]},
-  "osm-way-816701765": {"style":"Old","built":1910,"living":157,"height":7.2,"road":[852.2,1196.4],"street":"Hayward Avenue","points":[[829.48,1177.71],[839.2,1170.02],[848.28,1181.6],[838.74,1189.29]]},
   "osm-way-1267707184": {"style":"Colonial","built":1986,"living":124,"height":10.6,"road":[446.4,1774.9],"street":"Central Park","points":[[429.45,1749.71],[437.03,1746.22],[445.39,1764.22],[437.81,1767.72]]},
   "osm-way-1238117088": {"style":"Garage","of":"osm-way-1238117087","built":1991,"living":0,"height":null,"road":[13.7,1406.9],"street":"Davis Street","points":[[-17.11,1422.45],[-17.12,1421.07],[-16.81,1421.08],[-13.22,1421.05],[-13.19,1426.53],[-13.19,1427.11],[-16.77,1427.13],[-16.79,1422.44]]},
   "osm-way-1238117089": {"style":"Garage","of":"osm-way-1238117087","built":1991,"living":0,"height":null,"road":[13.7,1406.9],"street":"Davis Street","points":[[-13.19,1426.53],[-13.22,1421.05],[-13.22,1420.4],[-9.46,1420.38],[-9.45,1421.9],[-9.77,1421.9],[-9.75,1426.51]]},

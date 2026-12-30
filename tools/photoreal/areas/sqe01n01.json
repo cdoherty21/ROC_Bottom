@@ -396,8 +396,7 @@
    "name": "Homes on North Goodman Street, Rochester",
    "street": "North Goodman Street",
    "ids": [
-    "msft-304719-0",
-    "osm-way-888234664"
+    "msft-304719-0"
    ]
   },
   {
@@ -630,7 +629,6 @@
   "osm-way-365632882": {"style":"Ranch","built":1940,"living":145,"height":4.7,"road":[1776.2,1963.2],"street":"Bay Street","points":[[1771.45,1956.45],[1771.27,1940.43],[1781.23,1940.32],[1781.41,1956.35]]},
   "msft-274671-0": {"style":"Old","built":1900,"living":120,"height":7.5,"road":[1671.8,1551.8],"street":"Webster Avenue","points":[[1659.66,1557.66],[1669.31,1564.48],[1656.98,1581.64],[1647.41,1574.82]]},
   "osm-way-1161201087": {"style":"Old","built":1900,"living":111,"height":8.2,"road":[1442.6,1850.3],"street":"Heidelberg Street","points":[[1432.15,1858.53],[1433.16,1857.08],[1450.77,1856.91],[1450.91,1869.24],[1436.79,1869.43]]},
-  "osm-way-888234664": {"style":"Old","built":1900,"living":184,"height":10.8,"road":[1259.2,1485.4],"street":"North Goodman Street","points":[[1271.84,1481.89],[1271.69,1468.8],[1293.99,1468.54],[1294.05,1472.97],[1295.62,1472.95],[1295.7,1479.53],[1293.59,1479.55],[1293.61,1481.64]]},
   "osm-way-358539593": {"style":"Colonial","built":1958,"living":107,"height":null,"road":[1665.6,1912.4],"street":"Ackerman Street","points":[[1675.7,1916.49],[1675.53,1908.68],[1690.56,1908.36],[1690.73,1916.17]]},
   "osm-way-365235702": {"style":"Old","built":1900,"living":199,"height":8.0,"road":[1480.5,1962.6],"street":"Bay Street","points":[[1474.82,1951.12],[1474.62,1942.35],[1486.46,1942.07],[1486.66,1950.86]]},
   "osm-way-365160254": {"style":"Colonial","built":2024,"living":127,"height":14.4,"road":[1741.9,1818.5],"street":"Copeland Street","points":[[1719.59,1822.16],[1719.58,1814.47],[1729.22,1814.45],[1729.23,1822.14]]},

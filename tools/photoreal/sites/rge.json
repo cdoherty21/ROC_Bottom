@@ -14,11 +14,12 @@
     "status": "customer counter closed; confirm on site"
    }
   ],
-  "evidence": "The East Avenue front follows a straight-on photograph, the entrance a photograph of 2026. Sides and rear are estimates.",
+  "evidence": "The East Avenue front follows a straight-on photograph, the entrance a photograph of 2026, the west side and red roof an aerial photograph of 2025. The east side and rear are estimates. The company's logo is left out.",
   "sources": [
    "https://www.loopnet.com/Listing/89-East-Ave-Rochester-NY/33249676/",
    "https://www.roccitymag.com/culture/as-rge-modernizes-rochesters-aging-grid-a-larger-question-looms-who-pays-for-it/",
-   "https://13wham.com/news/local/rge-relocating-in-rochester"
+   "https://13wham.com/news/local/rge-relocating-in-rochester",
+   "https://riedman.com/commercial-real-estate/riedman-tower/"
   ],
   "signs": {
    "name": {
@@ -49,9 +50,14 @@
    "url": "https://www.roccitymag.com/culture/as-rge-modernizes-rochesters-aging-grid-a-larger-question-looms-who-pays-for-it/",
    "credit": "CITY Magazine (looked at only)",
    "shows": "Entrance bay and clock"
+  },
+  {
+   "url": "https://riedman.com/commercial-real-estate/riedman-tower/",
+   "credit": "Riedman (looked at only)",
+   "shows": "West side and roof from the air"
   }
  ],
- "evidence": "Two photographs, OSM outline, LiDAR heights.",
+ "evidence": "Three photographs, OSM outline, LiDAR heights.",
  "views": {
   "rge-front": {
    "note": "Front across East Avenue",
@@ -97,6 +103,24 @@
    "yaw": 158,
    "pitch": -2,
    "fov": 60,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "rge-west": {
+   "note": "West side from the air",
+   "x": -560,
+   "y": 385,
+   "h": 42,
+   "yaw": 300,
+   "pitch": 4,
+   "fov": 75,
    "hour": 11,
    "time": "day",
    "weather": "sun",

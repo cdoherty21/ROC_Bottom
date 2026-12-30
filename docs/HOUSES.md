@@ -50,3 +50,7 @@ Every building record carries `basis`: `photos` (at least the main front follows
 
 Coverage: every square kilometre of the map that has records. Next: attached townhouses, rows and apartments (no generator yet), odd outlines; a source for colours; speed on a real phone.
 Before the game is sold: a rights review of the map (ODbL), Mapillary-derived data, business names and logos.
+
+## Not every building on a home lot is a home
+
+Tax records list a home on some lots that hold a shop, a church or a fire station. `homes.elsewhere()` leaves out every building that the map names or marks as a shop, amenity, office, museum, church or barn (guest houses and buildings mapped as houses stay). On December 30, 2026 this took out 51 buildings that had been drawn as houses; they keep the older look until someone models them.

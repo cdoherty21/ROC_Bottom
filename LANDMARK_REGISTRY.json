@@ -1727,6 +1727,57 @@
    ],
    "next_step": "Owner review; entrance pavilion simplified, ground floor and south end estimated, skyway missing.",
    "owner_reviewed": false
+  },
+  {
+   "id": "riedman",
+   "name": "Riedman Tower, 45 East Avenue",
+   "district": "downtown-core",
+   "osm_id": "osm-way-287656387",
+   "map_names": [
+    "riedman tower"
+   ],
+   "model": "photographic model (photoreal/riedman)",
+   "current_status": "Offices.",
+   "sources": [
+    "https://riedman.com/commercial-real-estate/riedman-tower/"
+   ],
+   "next_step": "Owner review; east side is an estimate, skyway missing.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "appellate",
+   "name": "M. Dolores Denman Courthouse and Cutler Building, 50 East Avenue",
+   "district": "downtown-core",
+   "osm_id": "osm-way-108356302",
+   "map_names": [
+    "m. dolores denman courthouse and cutler building"
+   ],
+   "model": "photographic model (photoreal/appellate)",
+   "current_status": "State appeals court.",
+   "sources": [
+    "https://en.wikipedia.org/wiki/New_York_Supreme_Court,_Appellate_Division,_Fourth_Department",
+    "https://courthouses.co/us-states/n/new-york/monroe-county/",
+    "https://nyheritage.contentdm.oclc.org/digital/collection/VRT/id/614/"
+   ],
+   "next_step": "Owner review; Cutler Building window spacing and the rear are estimates.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "christchurch",
+   "name": "Christ Church, 141 East Avenue",
+   "district": "downtown-core",
+   "osm_id": "osm-way-127291654",
+   "map_names": [
+    "christ church"
+   ],
+   "model": "photographic model (photoreal/christchurch)",
+   "current_status": "Church.",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Christ_Church_(Rochester,_New_York)",
+    "https://www.instagram.com/p/DaNWnMpFD3k/"
+   ],
+   "next_step": "Owner review; foot of the tower, far side and parish house are estimates.",
+   "owner_reviewed": false
   }
  ]
 }

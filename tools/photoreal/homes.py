@@ -30,6 +30,13 @@ def on_line(L, p):
     return best
 
 
+def elsewhere(q):
+    """True when the map says this building is a shop, a church, a school and so on: tax lots often list a home beside it, but it must not be drawn as one."""
+    t = q['tags']; kind = t.get('building')
+    if t.get('tourism') == 'guest_house' or kind in ('house', 'detached', 'semidetached_house', 'residential'): return False
+    return kind in ('barn', 'farm_auxiliary') or bool(q.get('name') or t.get('name')) or any(t.get(k) for k in ('amenity', 'shop', 'office', 'tourism', 'leisure', 'craft', 'healthcare', 'religion'))
+
+
 def plan(area, x, y, r, town='Fairport', square=None):
     from house import rects
     import terrain
@@ -48,7 +55,7 @@ def plan(area, x, y, r, town='Fairport', square=None):
         P = [tuple(p[:2]) for p in b['points']]; P = P[:-1] if P[0] == P[-1] else P; C[k] = (P, middle(P), size(P))
     pairs = []; tag = lambda k: B[k]['tags'].get('building')
     for k, (P, c, A) in C.items():
-        if A < 55 or A > 520 or tag(k) in NOT_HOMES | {'garage', 'shed'}: continue
+        if A < 55 or A > 520 or tag(k) in NOT_HOMES | {'garage', 'shed'} or elsewhere(B[k]): continue
         for n, q in enumerate(R):
             d = math.dist(c, q[:2])
             if d < 55: pairs.append((d+(12 if q[5] and q[5]*.0929 > 3.2*A else 0)+(8 if A < 75 else 0), k, n))

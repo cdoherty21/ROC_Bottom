@@ -8,7 +8,80 @@
  "radius": 330.0,
  "checked": "2026-12-29",
  "source": "NYS tax parcel centroid points (year, style, living area); outlines OpenStreetMap contributors (ODbL) and Microsoft Building Footprints (ODbL); heights USGS LiDAR",
- "views": {"village-perrin": {"note": "Perrin Street, looking south", "x": 12199, "y": -6190, "h": 1.7, "yaw": 170, "pitch": 2, "fov": 70, "hour": 11, "time": "day", "weather": "sun", "season": "fall", "resolution": [1280, 720], "quality": "low"}, "village-filkins": {"note": "Filkins Street, looking north", "x": 12083, "y": -6640, "h": 1.7, "yaw": 12, "pitch": 2, "fov": 70, "hour": 11, "time": "day", "weather": "sun", "season": "fall", "resolution": [1280, 720], "quality": "low"}, "village-south": {"note": "South Avenue, looking south", "x": 12183, "y": -6540, "h": 1.7, "yaw": 192, "pitch": 2, "fov": 70, "hour": 11, "time": "day", "weather": "sun", "season": "fall", "resolution": [1280, 720], "quality": "low"}, "village-air": {"note": "West side of the village from the air", "x": 12120, "y": -6720, "h": 45, "yaw": 335, "pitch": -28, "fov": 70, "hour": 11, "time": "day", "weather": "sun", "season": "fall", "resolution": [1280, 720], "quality": "low"}},
+ "views": {
+  "village-perrin": {
+   "note": "Perrin Street, looking south",
+   "x": 12199,
+   "y": -6190,
+   "h": 1.7,
+   "yaw": 170,
+   "pitch": 2,
+   "fov": 70,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "village-filkins": {
+   "note": "Filkins Street, looking north",
+   "x": 12083,
+   "y": -6640,
+   "h": 1.7,
+   "yaw": 12,
+   "pitch": 2,
+   "fov": 70,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "village-south": {
+   "note": "South Avenue, looking south",
+   "x": 12183,
+   "y": -6540,
+   "h": 1.7,
+   "yaw": 192,
+   "pitch": 2,
+   "fov": 70,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "village-air": {
+   "note": "West side of the village from the air",
+   "x": 12120,
+   "y": -6720,
+   "h": 45,
+   "yaw": 335,
+   "pitch": -28,
+   "fov": 70,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ },
  "blocks": [
   {
    "key": "village01",
@@ -196,7 +269,6 @@
    "name": "Homes on West Church Street, Fairport",
    "street": "West Church Street",
    "ids": [
-    "osm-way-1083788650",
     "msft-185216-0",
     "osm-way-1202908143",
     "osm-way-1161231521",
@@ -280,7 +352,6 @@
   "msft-305404-0": {"style":"Old","built":1885,"living":189,"height":null,"road":[12477.8,-6318.9],"street":"Pleasant Street","points":[[12471.05,-6361.71],[12470.71,-6367.92],[12481.2,-6368.56],[12481.54,-6362.35]]},
   "osm-way-1176635820": {"style":"Old","built":1885,"living":242,"height":9.3,"road":[12194.5,-6269.2],"street":"Perrin Street","points":[[12207.47,-6281.59],[12216.0,-6281.85],[12216.1,-6278.73],[12226.83,-6279.05],[12227.4,-6260.14],[12220.47,-6259.94],[12220.5,-6259.08],[12213.3,-6258.86],[12213.27,-6259.69],[12208.14,-6259.53]]},
   "osm-way-496536230": {"style":"Colonial","built":1987,"living":180,"height":9.1,"road":[12351.9,-6327.3],"street":"South Main Street","points":[[12367.69,-6321.17],[12367.34,-6335.61],[12377.64,-6335.86],[12377.68,-6334.37],[12382.78,-6334.48],[12383.06,-6322.69],[12375.9,-6322.52],[12375.92,-6321.37]]},
-  "osm-way-1083788650": {"style":"Old","built":1873,"living":429,"height":10.4,"road":[12033.5,-6407.8],"street":"West Church Street","points":[[12025.88,-6465.19],[12034.75,-6465.69],[12035.41,-6453.72],[12026.54,-6453.23]]},
   "msft-188014-0": {"style":"Bungalow","built":1840,"living":165,"height":5.0,"road":[12641.9,-6434.5],"street":"East Church Street","points":[[12647.8,-6377.64],[12639.66,-6377.4],[12639.39,-6386.51],[12647.53,-6386.74]]},
   "msft-183793-0": {"style":"Bungalow","built":1911,"living":171,"height":4.4,"road":[12171.3,-6680.8],"street":"South Avenue","points":[[12127.49,-6674.2],[12127.21,-6683.75],[12134.12,-6683.95],[12134.4,-6674.4]],"garages":[[12119.6,-6683.9,5.5],[12115.2,-6694.9,5.3]]},
   "osm-way-1161231522": {"style":"Bungalow","built":1925,"living":148,"height":3.3,"road":[12192.9,-6320.0],"street":"Perrin Street","points":[[12230.5,-6317.98],[12230.33,-6324.5],[12239.06,-6324.74],[12239.23,-6318.21]]},

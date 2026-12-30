@@ -1,7 +1,7 @@
 """RG&E Building, 89 East Avenue (1926): pale stone office block with flat arches at the street, paired windows and a two-storey colonnade under the cornice.
 
 Outline: OSM way 127291695 (ODbL). Heights: USGS LiDAR (front 46.3 m, rear 37.1 m, penthouse 60 m). The front is read by eye off a straight-on photograph on LoopNet and an entrance photograph in CITY Magazine (December 2026);
-no photo pixels are used. Sides and rear are estimates: the same windows without the ornament.
+no photo pixels are used. The west side and the red roof follow an aerial photograph on Riedman's site (2025); the east side and the rear are estimates in the same brick.
 Building frame: origin at the east end of the East Avenue front, x west along it, y into the block, z from the sidewalk.
 """
 import math
@@ -16,10 +16,10 @@ from deco import prism
 from village import lights, frame_of
 
 P = [(-449.652, 437.413), (-479.035, 448.553), (-495.428, 405.575), (-466.043, 394.445)]; O = local(P, P[0], P[1]); BASE = 11.6
-S, SD, MB, SP, FR, IR = ('rge_'+n for n in ('stone', 'trim', 'marble', 'spandrel', 'frame', 'iron'))
-TINT = {S: 'aca79c', SD: 'b5b0a5', MB: 'b7bab4', SP: '33383c', FR: '2e3134', IR: '1d1f21'}
-PAINT = {S: ('pale', [1.06, 1.03, .97], .8, 1), SD: ('pale', [1.1, 1.07, 1.0], .8, 1), MB: ('pale', [1.05, 1.1, 1.06], .35, .45)}
-ROUGH = {SP: .45, FR: .45, IR: .4}
+S, SD, MB, SP, FR, IR, BK, RT = ('rge_'+n for n in ('stone', 'trim', 'marble', 'spandrel', 'frame', 'iron', 'brick', 'tile'))
+TINT = {S: 'aca79c', SD: 'b5b0a5', MB: 'b7bab4', SP: '33383c', FR: '2e3134', IR: '1d1f21', BK: '8f826f', RT: '6e2b26'}
+PAINT = {S: ('pale', [1.06, 1.03, .97], .8, 1), SD: ('pale', [1.1, 1.07, 1.0], .8, 1), MB: ('pale', [1.05, 1.1, 1.06], .35, .45), BK: ('pale', [.92, .84, .72], .9, 1)}
+ROUGH = {SP: .45, FR: .45, IR: .4, RT: .5}
 L = O[1][0]; Y = O[2][1]; YF = 26.; TOP, REAR = 46.3, 37.1; E5 = (L-1.4)/5; B5 = [.7+(i+.5)*E5 for i in range(5)]; W10 = [c+g*1.33 for c in B5 for g in (-1, 1)]
 ROWS = ((15.0, 17.4), (19.1, 21.5), (23.2, 25.6), (27.3, 29.7), (31.4, 33.8))
 
@@ -31,10 +31,10 @@ def win(w, c, lo, hi, h=.95, d=0.):
 def seg(c, z, h, r): return [(c-h+2*h*i/10, z+r*(1-((i-5)/5)**2)) for i in range(11)]
 
 
-def middle(w, l, C, panels=True):
+def middle(w, l, C, panels=True, mat=S):
     zs = [14.6]+[(ROWS[i][1]+ROWS[i+1][0])/2 for i in range(4)]+[35.0]
     for (lo, hi), a, b in zip(ROWS, zs, zs[1:]):
-        cells(w, 0, l, a, b, S, [(c, .95, lo, hi, 0) for c in C], 0, .28); [win(w, c, lo, hi) for c in C]; [w.box(c-1.05, c+1.05, lo-.16, lo, 0, .1, SD, 'flrtb', **K) for c in C]
+        cells(w, 0, l, a, b, mat, [(c, .95, lo, hi, 0) for c in C], 0, .28); [win(w, c, lo, hi) for c in C]; [w.box(c-1.05, c+1.05, lo-.16, lo, 0, .1, SD, 'flrtb', **K) for c in C]
     if panels: [w.box(c-.8, c+.8, a[1]+.45, b[0]-.5, 0, .05, SD, 'flrtb', **K) for c in C for a, b in zip(ROWS, ROWS[1:])]
 
 
@@ -65,18 +65,26 @@ def crown(w, l):
 
 
 def plain(s, a, b, z, seed, C0=1.6):
-    w = edge(s, a, b, seed); l = math.dist(a, b); n = max(1, round(l/4.6)); C = [(i+.5)*l/n for i in range(n)]; w.face(0, l, -.6, 6.4, 0, S, **Q)
-    for p, q, (lo, hi) in ((6.4, 10.2, (6.9, 9.2)), (10.2, 14.6, (11., 13.3))): cells(w, 0, l, p, q, S, [(c, .95, lo, hi, 0) for c in C], 0, .28); [win(w, c, lo, hi) for c in C]
-    middle(w, l, C, False)
-    if z > 40: cells(w, 0, l, 35., 39.2, S, [(c, .95, 35.8, 38.1, 0) for c in C], 0, .28); cells(w, 0, l, 39.2, 43.2, S, [(c, .95, 40., 42.3, 0) for c in C], 0, .28); [win(w, c, *r) for c in C for r in ((35.8, 38.1), (40., 42.3))]; crown(w, l)
-    else: w.face(0, l, 35., z, 0, S, **Q); w.box(0, l, z-.4, z+.15, -.4, .25, SD, 'flrtb', **K)
+    w = edge(s, a, b, seed); l = math.dist(a, b); n = max(1, round(l/4.6)); C = [(i+.5)*l/n for i in range(n)]; w.face(0, l, -.6, 6.4, 0, BK, **Q)
+    for p, q, (lo, hi) in ((6.4, 10.2, (6.9, 9.2)), (10.2, 14.6, (11., 13.3))): cells(w, 0, l, p, q, BK, [(c, .95, lo, hi, 0) for c in C], 0, .28); [win(w, c, lo, hi) for c in C]
+    middle(w, l, C, False, BK)
+    if z > 40: cells(w, 0, l, 35., 39.2, BK, [(c, .95, 35.8, 38.1, 0) for c in C], 0, .28); cells(w, 0, l, 39.2, 43.2, BK, [(c, .95, 40., 42.3, 0) for c in C], 0, .28); [win(w, c, *r) for c in C for r in ((35.8, 38.1), (40., 42.3))]; crown(w, l)
+    else: w.face(0, l, 35., z, 0, BK, **Q); w.box(0, l, z-.4, z+.15, -.4, .25, SD, 'flrtb', **K)
+
+
+def west(s):
+    """West side, off an aerial photograph: tan brick with light bands, two single columns of windows, then groups of three at the lower rear."""
+    w = edge(s, O[1], O[2], 11); l = math.dist(O[1], O[2]); zs = [(lo, hi) for lo, hi in ((6.9, 9.2), (11., 13.3))+ROWS]; T3 = [YF+(i+.5)*(l-YF)/3+g*1.95 for i in range(3) for g in (-1, 0, 1)]; z = 6.2; w.face(0, l, -.6, z, 0, BK, **Q)
+    for i, (lo, hi) in enumerate(zs): t = (hi+zs[i+1][0])/2 if i < len(zs)-1 else REAR; C = [3., 23.4]+(T3 if i else T3); cells(w, 0, l, z, t, BK, [(c, .8, lo, hi, 0) for c in C], 0, .25); [win(w, c, lo, hi, .8) for c in C]; z = t
+    for lo, hi, t in ((38.2, 40.4, 41.), (41.4, 43.2, 44.)): cells(w, 0, YF, z, t, BK, [(c, .8, lo, hi, 0) for c in (3., 23.4)], 0, .25); [win(w, c, lo, hi, .8) for c in (3., 23.4)]; z = t
+    w.face(0, YF, z, 45.2, 0, BK, **Q); w.box(0, YF, 45.15, TOP, -.4, .05, SD, 'flrtb', **K); [w.box(a, b, q, q+.5, 0, .03, SD, 'flrtb', **K) for a, b, q in ((0, YF, 10.), (0, YF, 34.6), (0, YF, 43.4))]; w.box(YF, l, REAR-.3, REAR+.15, -.4, .15, SD, 'flrtb', **K); [w.box(u-.35, u+.35, .5, 43.4, 0, .025, SD, 'flr', **K) for u in (6.2, YF)]
 
 
 def build(s):
-    front(s); plain(s, O[1], (L, YF), TOP, 11); plain(s, (L, YF), O[2], REAR, 13); plain(s, O[2], O[3], REAR, 15); plain(s, O[3], (0, YF), REAR, 17); plain(s, (0, YF), O[0], TOP, 19)
+    front(s); west(s); plain(s, O[2], O[3], REAR, 15); plain(s, O[3], (0, YF), REAR, 17); plain(s, (0, YF), O[0], TOP, 19)
     w = edge(s, (L, YF), (0, YF), 21); w.face(0, L, REAR-.4, 45.2, 0, S, **Q); w.box(0, L, 45.15, TOP, -.3, .05, SD, 'flrtb', **K)
     flat_roof(s, [(0, 0), (L, 0), (L, YF), (0, YF)], 45.2, 'roof'); flat_roof(s, [(0, YF), (L, YF), O[2], O[3]], REAR-.2, 'roof'); prism(s, [(4, 6), (L-3, 6), (L-3, 22), (4, 22)], 45.1, 49.4, S, .2, 'roof')
-    H = [(18.5, 6.5), (29.3, 6.5), (29.3, 22.5), (18.5, 22.5)]; prism(s, H, 49.3, 60., S, .35, 'roof'); w = edge(s, H[0], H[1], 23); c = 5.4; f = [w.pt(c+.75*math.cos(t*math.pi/8), 56.2+.75*math.sin(t*math.pi/8), .04) for t in range(16)]; m = w.pt(c, 56.2, .04); [s.quad([m, f[t], f[(t+1) % 16], f[(t+1) % 16]], SP, **K) for t in range(16)]; x, y, _ = w.pt(2.2, 0, -2); tube(s, [(x, y, 60), (x, y, 73)], .1, IR, 5, .04)
+    H = [(18.5, 6.5), (L-.02, 6.5), (L-.02, 22.5), (18.5, 22.5)]; prism(s, H, 45.1, 57.5, BK, .2, 'roof'); r0 = [(18.1, 6.1, 57.6), (L+.4, 6.1, 57.6), (L+.4, 22.9, 57.6), (18.1, 22.9, 57.6)]; a, b = ((18.5+L)/2, 11.5, 60.8), ((18.5+L)/2, 17.5, 60.8); s.quad(r0[::-1], SD, **K); [s.quad(q, RT, **K) for q in ([r0[0], r0[1], a, a], [r0[1], r0[2], b, a], [r0[2], r0[3], b, b], [r0[3], r0[0], a, b])]; w = edge(s, H[0], H[1], 23); c = 5.4; f = [w.pt(c+.75*math.cos(t*math.pi/8), 54.2+.75*math.sin(t*math.pi/8), .04) for t in range(16)]; m = w.pt(c, 54.2, .04); [s.quad([m, f[t], f[(t+1) % 16], f[(t+1) % 16]], SP, **K) for t in range(16)]; x, y, _ = w.pt(2.2, 0, -2); tube(s, [(x, y-2, 58), (x, y-2, 73)], .1, IR, 5, .04)
 
 
-SITE = dict(id='osm-way-127291695', name='RG&E Building', origin=P[0], deg=frame_of(P[0], P[1])[0], base=BASE, build=build, seed=1926, solids=[(REAR, O), (TOP, [(0, 0), (L, 0), (L, YF), (0, YF)]), (60., [(18.5, 6.5), (29.3, 6.5), (29.3, 22.5), (18.5, 22.5)])])
+SITE = dict(id='osm-way-127291695', name='RG&E Building', origin=P[0], deg=frame_of(P[0], P[1])[0], base=BASE, build=build, seed=1926, solids=[(REAR, O), (TOP, [(0, 0), (L, 0), (L, YF), (0, YF)]), (60., [(18.5, 6.5), (L, 6.5), (L, 22.5), (18.5, 22.5)])])

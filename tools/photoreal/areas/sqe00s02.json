@@ -145,7 +145,6 @@
    "name": "Homes on Beaufort Street, Rochester (1)",
    "street": "Beaufort Street",
    "ids": [
-    "osm-way-556470636",
     "osm-way-556470637",
     "osm-way-556470638",
     "osm-way-1159457030",
@@ -429,8 +428,7 @@
     "osm-way-545640193",
     "osm-way-545631893",
     "osm-way-545640191",
-    "osm-way-545631882",
-    "osm-way-545631884"
+    "osm-way-545631882"
    ]
   },
   {
@@ -571,7 +569,6 @@
    "street": "Monroe Avenue",
    "ids": [
     "osm-way-926423722",
-    "osm-way-1125755992",
     "osm-way-1590806350"
    ]
   },
@@ -1041,14 +1038,11 @@
   "osm-way-545640179": {"style":"Old","built":1910,"living":183,"height":9.3,"road":[487.5,-1445.8],"street":"Henrietta Street","points":[[483.52,-1453.86],[483.47,-1462.57],[491.54,-1462.93],[491.6,-1453.9]]},
   "osm-way-1159457027": {"style":"Old","built":1900,"living":205,"height":10.3,"road":[67.1,-1689.1],"street":"South Clinton Avenue","points":[[40.17,-1698.63],[44.55,-1706.29],[60.06,-1697.49],[56.62,-1691.47],[52.05,-1694.06],[50.12,-1692.98]]},
   "osm-way-555921426": {"style":"Bungalow","built":1925,"living":155,"height":4.1,"road":[550.8,-1527.9],"street":"Benton Street","points":[[546.71,-1510.78],[546.46,-1522.54],[554.61,-1522.73],[554.86,-1510.96]]},
-  "osm-way-1125755992": {"style":"Old","built":1920,"living":192,"height":10.9,"road":[832.9,-1277.5],"street":"Monroe Avenue","points":[[841.96,-1247.02],[842.83,-1260.51],[864.0,-1259.15],[863.13,-1245.67]]},
   "osm-way-545631873": {"style":"Old","built":1900,"living":133,"height":8.4,"road":[113.8,-1459.0],"street":"Henrietta Street","points":[[106.61,-1444.65],[116.21,-1447.68],[121.03,-1432.49],[111.43,-1429.46]]},
   "osm-way-1044613012": {"style":"Bungalow","built":1875,"living":108,"height":10.2,"road":[552.8,-1046.7],"street":"Monroe Avenue","points":[[528.56,-1074.18],[538.24,-1078.55],[547.03,-1058.43],[542.28,-1056.19],[544.19,-1051.62],[540.11,-1048.28]]},
   "osm-way-556470639": {"style":"Old","built":1900,"living":79,"height":8.5,"road":[122.0,-1654.4],"street":"Beaufort Street","points":[[102.61,-1626.41],[106.42,-1633.64],[112.91,-1630.25],[109.1,-1623.01]]},
   "msft-307501-0": {"style":"Bungalow","built":1910,"living":188,"height":5.1,"road":[952.0,-1018.2],"street":"Barrington Street","points":[[914.92,-1006.34],[918.0,-998.87],[910.52,-995.75],[907.36,-1003.21]],"garages":[[921.8,-973.9,7.1]]},
   "osm-way-1159457028": {"style":"Old","built":1884,"living":130,"height":8.9,"road":[62.7,-1680.9],"street":"South Clinton Avenue","points":[[37.07,-1690.01],[40.73,-1696.56],[54.89,-1688.69],[52.42,-1684.28],[49.28,-1686.03],[48.09,-1683.89]]},
-  "osm-way-556470636": {"style":"Old","built":1900,"living":112,"height":7.5,"road":[82.5,-1675.9],"street":"Beaufort Street","points":[[67.15,-1666.94],[71.67,-1675.43],[87.93,-1666.84],[83.41,-1658.35]]},
-  "osm-way-545631884": {"style":"Bungalow","built":1900,"living":120,"height":9.1,"road":[177.7,-1434.8],"street":"Allmeroth Street","points":[[177.97,-1444.47],[180.77,-1449.24],[193.22,-1449.29],[199.5,-1434.32],[184.81,-1428.2]]},
   "osm-way-545631880": {"style":"Bungalow","built":1920,"living":114,"height":10.3,"road":[142.3,-1459.1],"street":"Henrietta Street","points":[[136.89,-1423.47],[136.48,-1447.72],[147.68,-1448.17],[148.35,-1424.2]]},
   "osm-way-555921471": {"style":"Bungalow","built":1880,"living":91,"height":3.7,"road":[248.6,-1521.9],"street":"Beaufort Street","points":[[269.48,-1517.47],[269.52,-1525.18],[278.33,-1525.14],[278.3,-1517.42]]},
   "osm-way-556470651": {"style":"Bungalow","built":1870,"living":71,"height":6.1,"road":[249.0,-1541.1],"street":"Beaufort Street","points":[[228.86,-1537.95],[229.31,-1545.5],[242.88,-1544.7],[242.44,-1537.15]]},

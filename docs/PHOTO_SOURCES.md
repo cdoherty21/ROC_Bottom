@@ -177,6 +177,13 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `courtgarage` | [Court Street front; entrance arch](https://cityofrochester.smugmug.com/City-Facilities/Parking-Garages/Court-Street-Parking-Garage) | City of Rochester, looked at only |
 | `excellus` | [River front above the trees](https://commons.wikimedia.org/wiki/File:Bausch_%26_Lomb_Place,_World_Headquarters_Building,_Rochester,_New_York.jpg) | Wikimedia Commons, looked at only |
 | `excellus` | [Glass side and Court Street end](https://m.yelp.com/biz/excellus-bluecross-blueshield-rochester-3) | Yelp, looked at only |
+| `riedman` | [East Avenue side; south and west sides from the air; entrance](https://riedman.com/commercial-real-estate/riedman-tower/) | Riedman, looked at only |
+| `appellate` | [Whole corner and Cutler tower](https://commons.wikimedia.org/wiki/File:Supreme_Court_of_the_State_of_New_York,_Appellate_Division,_Fourth_Judicial_Department_2024_jeh.jpg) | Wikimedia Commons, 2024, looked at only |
+| `appellate` | [Entrance straight on](https://courthouses.co/us-states/n/new-york/monroe-county/) | courthouses.co, looked at only |
+| `christchurch` | [Tower](https://commons.wikimedia.org/wiki/File:Rochester-NY-Christ-Church-Tower.JPG) | Wikimedia Commons, looked at only |
+| `christchurch` | [Transept, nave and aisle from the lawn](https://www.rochestersubway.com/topics/2010/01/rochester_christ_church_organ_in_ny_times/) | RochesterSubway, looked at only |
+| `christchurch` | [Nave, aisle and porch](https://www.tripadvisor.com/Attraction_Review-g48503-d9605531-Reviews-Christ_Church-Rochester_Finger_Lakes_New_York.html) | Tripadvisor, looked at only |
+| `rge` | [West side and roof from the air](https://riedman.com/commercial-real-estate/riedman-tower/) | Riedman, looked at only |
 | `crescentarea`, `village` | same state records as `rowa` | New York State ITS Geospatial Services | No photographs |
 | `gateway` | [wxxinews.org](https://www.wxxinews.org/local-news/2026-06-22/heres-the-latest-on-changes-coming-to-east-main-this-summer) | WXXI News (looked at only) | East half stripped, 2026 |
 | `gateway` | [whec.com](https://www.whec.com/top-news/the-ugly-black-glass-is-gone-rochesters-gateway-building-on-east-main-street-is-being-restored-to-its-original-design-ahead-of-a-41-million-renovation/) | WHEC (looked at only) | Whole front stripped, June 2026 |
