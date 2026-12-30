@@ -79,6 +79,8 @@ jobs:
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.plan.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    env:
+      ROC_REQUIRE_PREPARED_MAP: "1"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -108,13 +110,16 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - run: python -m pip install -q 'numpy<3' opencv-python-headless shapely
-      - run: python tools/road_grade_repair.py .cloud/map
+      - name: Verify pristine map and prepare road-grade repaired publication copy
+        run: |
+          node tools/cloud.mjs prepare
+          echo "ROC_PREPARED_MAP=$PWD/.cloud/prepared-map" >> "$GITHUB_ENV"
       - name: Refresh dated streetscape evidence when the map revision changes
         timeout-minutes: 15
         run: |
-          if ! python tools/dataroc/refresh_for_publish.py .cloud/map --check; then
+          if ! python tools/dataroc/refresh_for_publish.py "$ROC_PREPARED_MAP" --check; then
             if python -m pip install -q pyproj pyarrow; then
-              timeout 720 python tools/dataroc/refresh_for_publish.py .cloud/map || echo "::warning::DataROC refresh interrupted; map/dataroc.json records withheld evidence."
+              timeout 720 python tools/dataroc/refresh_for_publish.py "$ROC_PREPARED_MAP" || echo "::warning::DataROC refresh interrupted; map/dataroc.json records withheld evidence."
             else
               echo "::warning::DataROC refresh dependencies unavailable; stale evidence remains guarded."
             fi
@@ -128,7 +133,7 @@ jobs:
       - run: python tools/photoreal/check_homes.py
       - name: Revalidate existing photo-confirmed road defects for the current map
         run: |
-          python tools/surface_survey/revalidate.py .cloud/map cloud/surface/defects /tmp/reviewed-defects
+          python tools/surface_survey/revalidate.py "$ROC_PREPARED_MAP" cloud/surface/defects /tmp/reviewed-defects
           echo 'ROC_REVIEWED_DEFECTS=/tmp/reviewed-defects' >> "$GITHUB_ENV"
       - run: node tools/cloud.mjs build /tmp/site
       - name: Verify pinned source and map are packaged

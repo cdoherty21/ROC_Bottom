@@ -1,6 +1,6 @@
 // A paint-only map update may keep the regional extension; any other change must not.
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import zlib from 'node:zlib';
-import {mapContentSha, extensionBase} from '../tools/region_extension.mjs';
+import {mapContentSha, extensionBase, mapTreeSha, recordPreparedMap, verifyPreparedMap} from '../tools/region_extension.mjs';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'roc-pin-')), put = (f, d) => fs.writeFileSync(path.join(tmp, f), zlib.gzipSync(JSON.stringify(d)));
 fs.mkdirSync(path.join(tmp, 'chunks'));
 const chunk = {id: '256:0:0', features: [{id: 'a', kind: 'building'}], streets: [{kind: 'road'}]};
@@ -15,4 +15,26 @@ put('chunks/256_0_0.json.gz', {...chunk, features: [{id: 'a', kind: 'building', 
 assert.throws(() => extensionBase(pin, tmp), /content changed/, 'a changed building is refused');
 put('chunks/256_0_0.json.gz', chunk); put('roads.json.gz', {roads: [1, 2]});
 assert.throws(() => extensionBase(pin, tmp), /content changed/, 'a changed road is refused');
-fs.rmSync(tmp, {recursive: true}); console.log('Regional pin checks passed.');
+// Road-grade repair is a real, allowed preprocessing stage, not a change to
+// the raw compatibility rule. Keep its input immutable, verify output exactly.
+put('roads.json.gz',{roads:[1]});
+const prepared=tmp+'-prepared',rawTree=mapTreeSha(tmp),repairSha='1'.repeat(64);
+fs.cpSync(tmp,prepared,{recursive:true});
+fs.mkdirSync(path.join(prepared,'detail'));
+fs.writeFileSync(path.join(prepared,'detail','256_0_0.json.gz'),zlib.gzipSync(JSON.stringify({terrain:'grade corrected'})));
+fs.writeFileSync(path.join(prepared,'road_grade_repair.json'),JSON.stringify({version:1,terrain_cells_corrected:1}));
+assert.throws(()=>extensionBase(pin,prepared),/content changed/,'a modified map cannot masquerade as pristine raw');
+recordPreparedMap(tmp,prepared,pin,rawTree,repairSha);
+assert.deepEqual(verifyPreparedMap(tmp,prepared,pin,repairSha),{sha:B,commit:'bbbbbbb'});
+assert.throws(()=>verifyPreparedMap(tmp,prepared,pin,'2'.repeat(64)),/receipt does not match/,'repair implementation changed');
+const detail=path.join(prepared,'detail','256_0_0.json.gz'),detailBytes=fs.readFileSync(detail);fs.writeFileSync(detail,'tampered');
+assert.throws(()=>verifyPreparedMap(tmp,prepared,pin,repairSha),/changed after road grade repair/);
+fs.writeFileSync(detail,detailBytes);
+const paintPath=path.join(tmp,'chunks','256_0_0.json.gz'),paint=fs.readFileSync(paintPath);
+put('chunks/256_0_0.json.gz',{...chunk,streets:[{kind:'new paint'}]});
+assert.equal(mapContentSha(tmp),want,'compatible paint remains allowed on raw map');
+assert.throws(()=>verifyPreparedMap(tmp,prepared,pin,repairSha),/Pristine map changed/,'even paint cannot change after preparation');
+fs.writeFileSync(paintPath,paint);assert.deepEqual(verifyPreparedMap(tmp,prepared,pin,repairSha),{sha:B,commit:'bbbbbbb'});
+put('chunks/256_0_0.json.gz',{...chunk,features:[{id:'a',kind:'building',height:11}]});
+assert.throws(()=>verifyPreparedMap(tmp,prepared,pin,repairSha),/content changed/,'real building mutation still refused');
+fs.rmSync(tmp,{recursive:true});fs.rmSync(prepared,{recursive:true});fs.rmSync(prepared+'.receipt.json');console.log('Regional pin and strict prepared map checks passed.');

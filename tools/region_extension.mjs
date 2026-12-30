@@ -9,6 +9,40 @@ const gz=p=>JSON.parse(zlib.gunzipSync(fs.readFileSync(p)));
 const put=(p,obj)=>fs.writeFileSync(p,zlib.gzipSync(JSON.stringify(obj),{level:5}));
 const sha=p=>createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 const file=id=>id.replaceAll(':','_')+'.json.gz';
+// Exact byte-for-byte input tree hash (includes all streets/paint, stamps,
+// repair markers and compression bytes). This is separate from the compatible
+// *raw content* fingerprint below: it detects even an allowed paint change
+// after a reviewed source copy was prepared for this particular publication.
+export function mapTreeSha(map){
+  const hashes=createHash('sha256'),files=[];
+  const walk=d=>{for(const e of fs.readdirSync(path.join(map,d),{withFileTypes:true})){
+    if(e.name==='.git')continue;
+    const f=d?d+'/'+e.name:e.name;if(e.isDirectory())walk(f);
+    else if(e.isFile())files.push(f);else throw Error('Unexpected non-file in regional map: '+f);
+  }};walk('');
+  for(const f of files.sort())hashes.update(f+'\0'+sha(path.join(map,f))+'\n');
+  return hashes.digest('hex');
+}
+const prepReceipt=prepared=>prepared+'.receipt.json';
+const pinHash=pin=>createHash('sha256').update(JSON.stringify(pin)).digest('hex');
+// A successful deterministic preparation records its exact input/output tree
+// and the repair implementation. The receipt lives outside both map trees.
+// The original compatibility check is still required on the pristine raw map.
+export function recordPreparedMap(raw,prepared,pin,rawTree,repairSha){
+  extensionBase(pin,raw);
+  if(mapTreeSha(raw)!==rawTree)throw Error('Raw map changed during publication preparation');
+  if(!fs.existsSync(path.join(prepared,'road_grade_repair.json')))throw Error('Prepared map has no road grade repair evidence');
+  const receipt={schema:'roc-prepared-regional-map/1',pin_sha256:pinHash(pin),raw_tree_sha256:rawTree,prepared_tree_sha256:mapTreeSha(prepared),repair_sha256:repairSha};
+  fs.writeFileSync(prepReceipt(prepared),JSON.stringify(receipt,null,2));return receipt;
+}
+export function verifyPreparedMap(raw,prepared,pin,repairSha){
+  const base=extensionBase(pin,raw);
+  const p=JSON.parse(fs.readFileSync(prepReceipt(prepared),'utf8'));
+  if(p.schema!=='roc-prepared-regional-map/1'||p.pin_sha256!==pinHash(pin)||p.repair_sha256!==repairSha)throw Error('Prepared regional map receipt does not match this release or road grade repair');
+  if(p.raw_tree_sha256!==mapTreeSha(raw))throw Error('Pristine map changed after regional preparation');
+  if(p.prepared_tree_sha256!==mapTreeSha(prepared)||!fs.existsSync(path.join(prepared,'road_grade_repair.json')))throw Error('Prepared regional map changed after road grade repair; prepare again');
+  return base;
+}
 // Fingerprint of everything an extension relies on in a raw map: every building, road, height, prop and boundary.
 // Only the painted street surfaces, build stamps and dates are left out, so a paint-only map update keeps it.
 export function mapContentSha(map){
@@ -77,6 +111,6 @@ export function applyRegionExtension(map, extension, rawMapGitSha, baseCommit){
   Object.assign(about,{region_placeholders:m.report,area:'Rochester story region (detailed corridor + source-backed placeholders)',buildings:m.report.unique_buildings,squares:snap.world.chunks.length,roads:roads.roads.length});
   about.credits=[...new Set([...(about.credits||[]),'OpenStreetMap contributors — ODbL 1.0','Microsoft GlobalMLBuildingFootprints (2026-11-12) — CDLA Permissive 2.0; included text','Microsoft building footprints via NYS ITS — ODbL 1.0','USGS 3DEP elevation — public domain; coarse 16m terrain'])];
   fs.writeFileSync(aboutFile,JSON.stringify(about,null,2));
-  const roofEvidence=packMediumRoof(map); console.log("Regional roof photo evidence:",roofEvidence);
+  const roofEvidence=packMediumRoof(map,undefined,{verifiedExtensionBaseCommit:baseCommit}); console.log("Regional roof photo evidence:",roofEvidence);
   return m.report;
 }

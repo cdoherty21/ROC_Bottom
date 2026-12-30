@@ -7,12 +7,14 @@ const read=p=>JSON.parse(fs.readFileSync(p,'utf8')),gz=p=>JSON.parse(zlib.gunzip
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const put=(p,d)=>fs.writeFileSync(p,zlib.gzipSync(JSON.stringify(d),{level:5}));
 export const toneKey=id=>createHash('sha256').update(id).digest('hex').slice(0,16);
-export function packMediumRoof(map,source=defaultSource){
+export function packMediumRoof(map,source=defaultSource,{verifiedExtensionBaseCommit=null}={}){
   const manifest=path.join(source,'roof-tones.json');
   if(!fs.existsSync(manifest))return {skipped:'No NAIP roof tone source'};
   const m=read(manifest),aboutFile=path.join(map,'about.json'),snapFile=path.join(map,'snapshot.json.gz'),about=read(aboutFile),snap=gz(snapFile);
   if(m.schema!=='roc-roof-tone/1')throw Error('Unknown roof-photo source schema');
-  if(m.base_map_commit!==about.commit||m.world_id!==snap.world.id)return {skipped:'Roof photo hints not derived from this map revision'};
+  // A verified paint-only compatible extension may carry the original source
+  // commit. The caller has already checked raw geometry, world and boundaries.
+  if(m.base_map_commit!==(verifiedExtensionBaseCommit||about.commit)||m.world_id!==snap.world.id)return {skipped:'Roof photo hints not derived from this map revision'};
   const tones=new Map();
   for(const item of m.files){
     if(!/^roof-[0-9a-f]\.bin\.gz$/.test(item.file))throw Error('Invalid roof-photo shard');
@@ -41,7 +43,7 @@ export function packMediumRoof(map,source=defaultSource){
   }
   if(found.size!==tones.size)throw Error('Roof-photo keys do not match immutable building inventory');
   snap.world.chunks=snap.world.chunks.map(c=>meta.get(c.id));put(snapFile,snap);
-  const summary={source:m.source,source_license:m.license,license_url:m.license_url,resolution_m:m.resolution_m,
+  const summary={base_map_commit:m.base_map_commit,published_map_commit:about.commit,source:m.source,source_license:m.license,license_url:m.license_url,resolution_m:m.resolution_m,
     images:m.source_images,sample_keys:tones.size,applied_ids:applied.size,preserved_prior_roofs:preserved.size,changed_chunks:changed,
     caveats:m.limitations,coverage:m.counts};
   about.roof_photo_evidence=summary;about.credits=[...new Set([...(about.credits||[]),'USDA NAIP public-domain aerial color hints via USGS National Map; capture date varies'])];

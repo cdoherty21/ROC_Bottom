@@ -4,9 +4,10 @@ import {packSurfaces} from './surface_pack.mjs';
 import {packRegion} from './region_pack.mjs';
 import {packFar} from './far_pack.mjs';
 import {packDataROC} from './dataroc/pack_overlays.mjs';
-import {applyRegionExtension,extensionBase} from './region_extension.mjs';
+import {applyRegionExtension,extensionBase,mapTreeSha,recordPreparedMap,verifyPreparedMap} from './region_extension.mjs';
 // The whole game as a static site: no desktop, no Studio, no Python.
 //   node tools/cloud.mjs map              fetch the real Rochester map that GitHub built (branch map-data) into .cloud/map
+//   node tools/cloud.mjs prepare          validate pristine pinned map and repair a separate publication copy
 //   node tools/cloud.mjs buildings        fetch the baked photographic buildings and their textures (from the published site) into photoreal/
 //   node tools/cloud.mjs proving          make the small synthetic test map instead (labelled, never Rochester)
 //   node tools/cloud.mjs build [OUT]      game + map -> .cloud/site
@@ -66,8 +67,32 @@ export function copyPublishedMap(map, dest) {
   fs.rmSync(path.join(dest,'props','rochester_street','build.log'), {force:true});
 }
 
+const preparedDir=()=>path.join(WORK,'prepared-map');
+const repairScript=()=>path.join(ROOT,'tools/road_grade_repair.py');
+const repairSha=()=>createHash('sha256').update(fs.readFileSync(repairScript())).digest('hex');
+export function preparePublicationMap(map=mapDir()){
+  const pin=regionPin(map),prepared=preparedDir();
+  if(!pin)throw Error('Publication preparation requires the default pristine pinned regional map');
+  // Check pristine raw data before any controlled transformation. Never run
+  // road grade repair directly on the fetched raw immutable source.
+  extensionBase(pin,map);const original=mapTreeSha(map);
+  fs.rmSync(prepared,{recursive:true,force:true});fs.rmSync(prepared+'.receipt.json',{force:true});
+  copyPublishedMap(map,prepared);
+  execFileSync(process.platform==='win32'?'python':'python3',[repairScript(),prepared],{stdio:'inherit'});
+  const receipt=recordPreparedMap(map,prepared,pin,original,repairSha());
+  console.log('Verified immutable raw source and deterministic prepared map:',receipt);return prepared;
+}
+
 export function build(out = path.join(WORK, 'site'), map = mapDir()) {
   if (!fs.existsSync(path.join(map, 'snapshot.json.gz'))) throw Error(`No map in ${map}. Run: node tools/cloud.mjs map`);
+  const regionRelease=regionPin(map),ext=process.env.ROC_REGION_EXTENSION||(regionRelease&&path.join(WORK,'region-extension'));
+  let publishedSource=map,extBase=null;
+  if(process.env.ROC_REQUIRE_PREPARED_MAP==='1'&&!process.env.ROC_PREPARED_MAP)throw Error('Publication requires a verified prepared map');
+  if(process.env.ROC_PREPARED_MAP){
+    publishedSource=path.resolve(process.env.ROC_PREPARED_MAP);
+    if(!regionRelease||publishedSource!==path.resolve(preparedDir())||process.env.ROC_REGION_BASE_MAP_SHA)throw Error('Prepared regional map requires the default immutable release pin');
+    extBase=verifyPreparedMap(map,publishedSource,regionRelease,repairSha());
+  }else if(ext&&!process.env.ROC_REGION_BASE_MAP_SHA&&regionRelease)extBase=extensionBase(regionRelease,map);
   // Package the exact verified WASM module; runtime never contacts a CDN.
   execFileSync(process.platform==='win32'?'python':'python3',[path.join(ROOT,'tools/vendor_rapier.py')],{stdio:'inherit'});
   fs.rmSync(out, {recursive: true, force: true}); fs.mkdirSync(path.join(out, 'vendor'), {recursive: true});
@@ -92,7 +117,7 @@ export function build(out = path.join(WORK, 'site'), map = mapDir()) {
     .replace('Streaming local chunks — no internet needed.', 'Loading the streets around the Liberty Pole.').replace('<script src="./world.js">', '<script src="./gps_core.js"></script><script src="./static_api.js"></script><script src="./world.js">').replace('</body>', '<script type="module" src="./touch.js"></script></body>');
   if (!h.includes('loading_art.js')) h = h.replace('<script src="./gps_core.js"></script>', '<script src="./loading_art.js"></script><script src="./gps_core.js"></script>');
   if (!h.includes('static_api.js')) throw Error('play3d.html changed: could not add static_api.js'); fs.writeFileSync(path.join(out, 'index.html'), h);
-  copyPublishedMap(map, path.join(out, 'map')); console.log('DataROC:',packDataROC(path.join(out,'map'),path.join(ROOT,'cloud','dataroc'),path.join(ROOT,'mapillary_street_points.mjs'))); console.log('story region:',packRegion(path.join(out,'map'),path.join(ROOT,'cloud','roc_region.json'))); const regionFile=path.join(out,'map','regions.json.gz');if(fs.existsSync(regionFile)&&JSON.parse(zlib.gunzipSync(fs.readFileSync(regionFile))).label==='ROC Bottom — Rochester story region')fs.cpSync(path.join(ROOT,'cloud','road_chart'),path.join(out,'map','cartography'),{recursive:true}); console.log('parking paint:', packParking(path.join(out, 'map'))); console.log('measured surface data:',packSurfaces(path.join(out,'map'),path.join(ROOT,'cloud','surface'),process.env.ROC_REVIEWED_DEFECTS || null)); const regionRelease=regionPin(map),ext=process.env.ROC_REGION_EXTENSION||(regionRelease&&path.join(WORK,'region-extension'));const extBase=ext&&!process.env.ROC_REGION_BASE_MAP_SHA&&regionRelease?extensionBase(regionRelease,map):null;if(ext) console.log('Verified regional extension:',applyRegionExtension(path.join(out,'map'),path.resolve(ext),process.env.ROC_REGION_BASE_MAP_SHA||extBase?.sha,extBase?.commit)); console.log('far landscape:', packFar(path.join(out, 'map'), path.join(ROOT, 'shared_world/airport_roc.json'))); if (fs.existsSync(path.join(ROOT, 'photoreal'))) fs.cpSync(path.join(ROOT, 'photoreal'), path.join(out, 'photoreal'), {recursive: true}); else console.warn('No photoreal/ folder: buildings will be plain. Run: node tools/cloud.mjs buildings'); fs.cpSync(path.join(ROOT, 'web'), path.join(out, 'sibley-square'), {recursive: true}); fs.writeFileSync(path.join(out, '.nojekyll'), '');
+  copyPublishedMap(publishedSource, path.join(out, 'map')); console.log('DataROC:',packDataROC(path.join(out,'map'),path.join(ROOT,'cloud','dataroc'),path.join(ROOT,'mapillary_street_points.mjs'))); console.log('story region:',packRegion(path.join(out,'map'),path.join(ROOT,'cloud','roc_region.json'))); const regionFile=path.join(out,'map','regions.json.gz');if(fs.existsSync(regionFile)&&JSON.parse(zlib.gunzipSync(fs.readFileSync(regionFile))).label==='ROC Bottom — Rochester story region')fs.cpSync(path.join(ROOT,'cloud','road_chart'),path.join(out,'map','cartography'),{recursive:true}); console.log('parking paint:', packParking(path.join(out, 'map'))); console.log('measured surface data:',packSurfaces(path.join(out,'map'),path.join(ROOT,'cloud','surface'),process.env.ROC_REVIEWED_DEFECTS || null)); if(ext) console.log('Verified regional extension:',applyRegionExtension(path.join(out,'map'),path.resolve(ext),process.env.ROC_REGION_BASE_MAP_SHA||extBase?.sha,extBase?.commit)); console.log('far landscape:', packFar(path.join(out, 'map'), path.join(ROOT, 'shared_world/airport_roc.json'))); if (fs.existsSync(path.join(ROOT, 'photoreal'))) fs.cpSync(path.join(ROOT, 'photoreal'), path.join(out, 'photoreal'), {recursive: true}); else console.warn('No photoreal/ folder: buildings will be plain. Run: node tools/cloud.mjs buildings'); fs.cpSync(path.join(ROOT, 'web'), path.join(out, 'sibley-square'), {recursive: true}); fs.writeFileSync(path.join(out, '.nojekyll'), '');
   fs.copyFileSync(path.join(ROOT, "cloud/mercantile.html"), path.join(out, "mercantile.html"));
   const left = []; for (const f of fs.readdirSync(out)) if (/\.(js|html)$/.test(f)) for (const m of fs.readFileSync(path.join(out, f), 'utf8').matchAll(/(?:from |import\(|src=|href=)['"]\/(?!api)[^'"]*/g)) left.push(f+': '+m[0]);
   if (left.length) throw Error('Addresses that need the desktop server:\n'+left.join('\n'));
@@ -195,6 +220,6 @@ export function fetchBuildings() {
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [cmd, ...a] = process.argv.slice(2);
-  if (cmd === 'map') fetchMap(); else if (cmd === 'buildings') fetchBuildings(); else if (cmd === 'proving') await proving(); else if (cmd === 'build') build(a[0] && path.resolve(a[0])); else if (cmd === 'shot') await shot(a);
+  if (cmd === 'map') fetchMap(); else if (cmd === 'prepare') preparePublicationMap(); else if (cmd === 'buildings') fetchBuildings(); else if (cmd === 'proving') await proving(); else if (cmd === 'build') build(a[0] && path.resolve(a[0])); else if (cmd === 'shot') await shot(a);
   else if (cmd === 'serve') { await serve(build(), Number(a[0] || 8790)); console.log(`ROC Bottom: http://127.0.0.1:${a[0] || 8790}/`); } else { console.log(read('tools/cloud.mjs').split('\n').slice(0, 7).join('\n')); process.exitCode = 1; }
 }

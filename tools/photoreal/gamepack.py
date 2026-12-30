@@ -6,7 +6,7 @@ Needs the real map for the neighbours (node tools/cloud.mjs map)."""
 import functools, gzip, hashlib, importlib, shutil, json, math, os, subprocess, sys, cv2, numpy as np
 from pathlib import Path
 import scene as sc, pack, granite, downtown as dt, mainblock as mb, midtown as mt, fourcorners as fc, towers as tw, deco as de, westmain as wm, civic as cv, fitzhugh as fh, cityblock as cb
-HERE = Path(__file__).resolve().parent; ROOT = HERE.parents[1]; OUT = ROOT/'photoreal'; TMP = Path(os.environ.get('ROC_TMP', '/tmp/pr/game')); TMP.mkdir(parents=True, exist_ok=True); MAP = ROOT/'.cloud/map'
+HERE = Path(__file__).resolve().parent; ROOT = HERE.parents[1]; OUT = ROOT/'photoreal'; TMP = Path(os.environ.get('ROC_TMP', '/tmp/pr/game')); TMP.mkdir(parents=True, exist_ok=True); MAP = Path(os.environ.get('ROC_PREPARED_MAP', str(ROOT/'.cloud/map')))
 QUICK = 'quick' in sys.argv; NEED = [] if 'plan' in sys.argv else None                # plan: only list what must be lit again
 @functools.lru_cache(400)
 def read(f): return json.load(gzip.open(f))
