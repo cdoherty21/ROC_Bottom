@@ -121,6 +121,7 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/mapillary_street_points.mjs":("mapillary_street_points.mjs","application/javascript; charset=utf-8"),
           "/mapillary_signal_heads.mjs":("mapillary_signal_heads.mjs","application/javascript; charset=utf-8"),
           "/survey_objects3d.js":("survey_objects3d.js","application/javascript; charset=utf-8"),
+          "/models/trees/broadleaf-photo.webp":("models/trees/broadleaf-photo.webp","image/webp"),
           "/models/street/bench.glb":("models/street/bench.glb","model/gltf-binary"),
           "/models/street/hydrant.glb":("models/street/hydrant.glb","model/gltf-binary"),
           "/models/street/stop-sign.glb":("models/street/stop-sign.glb","model/gltf-binary"),
