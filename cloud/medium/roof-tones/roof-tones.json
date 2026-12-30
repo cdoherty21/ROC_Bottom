@@ -1,0 +1,127 @@
+{
+  "schema": "roc-roof-tone/1",
+  "base_map_commit": "fd2f36e",
+  "world_id": "78fabc0d3f3143a5a30f90512a75f3ef",
+  "source": "https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/exportImage",
+  "license": "USDA NAIP public domain via USGS National Map",
+  "license_url": "https://www.usgs.gov/centers/eros/science/usgs-eros-archive-aerial-photography-national-agriculture-imagery-program-naip",
+  "resolution_m": 3,
+  "pixels_per_image": 2048,
+  "source_images": 2,
+  "offline_cache_only": true,
+  "image_acquisition": "rolling NAIP image service; exact imagery capture date varies and not asserted",
+  "sources": [
+    {
+      "tile": [
+        -0.5,
+        -0.5
+      ],
+      "sha256": "5e6a94215872373f0d5af5836c5d6280bdddcb8f32c7a626fadbbc49cf3a2215",
+      "bytes": 1278542,
+      "url": "https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/exportImage?bbox=285853.3201323707%2C4778005.059462476%2C291997.3201323707%2C4784149.059462476&bboxSR=32618&imageSR=32618&size=2048%2C2048&format=jpg&pixelType=U8&interpolation=RSP_BilinearInterpolation&f=image"
+    },
+    {
+      "tile": [
+        -1,
+        1
+      ],
+      "sha256": "917c7d529823958b830d4145418bb3480acbf25edee49dba01525914f69e40e4",
+      "bytes": 1217850,
+      "url": "https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/exportImage?bbox=282781.3201323707%2C4787221.059462476%2C288925.3201323707%2C4793365.059462476&bboxSR=32618&imageSR=32618&size=2048%2C2048&format=jpg&pixelType=U8&interpolation=RSP_BilinearInterpolation&f=image"
+    }
+  ],
+  "counts": {
+    "sampled": 27194,
+    "variable_sample": 7764,
+    "vegetation_shadow_or_mixed": 8831,
+    "small_sample": 4118,
+    "small_interior": 22,
+    "source_unavailable": 190262,
+    "protected_photo_or_records": 9685,
+    "total_building_ids": 247876
+  },
+  "files": [
+    {
+      "file": "roof-0.bin.gz",
+      "records": 1753,
+      "sha256": "274dbd06ae90db2cdd0fb5c7033f389cf20609f91df239229d1172e0850f4258"
+    },
+    {
+      "file": "roof-1.bin.gz",
+      "records": 1721,
+      "sha256": "4d11a231d5c1ab1f37e5e972788d6a5fd77ffe3b6f68c7f7c1e1c1e290a5e544"
+    },
+    {
+      "file": "roof-2.bin.gz",
+      "records": 1726,
+      "sha256": "8e4a16a729e4abf93986c7e55e03329f0768cb57ce0d6157caab440052d37773"
+    },
+    {
+      "file": "roof-3.bin.gz",
+      "records": 1669,
+      "sha256": "59346ec7219fe3d5e4ec1b7679f9d7746e05c9d74fb3bac6bf270814d0b7cf5d"
+    },
+    {
+      "file": "roof-4.bin.gz",
+      "records": 1712,
+      "sha256": "362c660b51fffaa08042c6eee7c1215aec740b6bb67b5c7eb6849e52a22103b6"
+    },
+    {
+      "file": "roof-5.bin.gz",
+      "records": 1680,
+      "sha256": "9ba97210cce5d937135368394c285440c33ff4c56bf219670f528f234ec07225"
+    },
+    {
+      "file": "roof-6.bin.gz",
+      "records": 1728,
+      "sha256": "318837fde7e3031758d8bdae5dd42a66e64296db02814ad8938950cbca228145"
+    },
+    {
+      "file": "roof-7.bin.gz",
+      "records": 1645,
+      "sha256": "278903ad26ee2876abb8feb499b14e15e1bda1068f20d223b69189a1225689b2"
+    },
+    {
+      "file": "roof-8.bin.gz",
+      "records": 1659,
+      "sha256": "b6b2e2faea2b72d77020cc84d2e6a38643b8130b74ffd97fdee7324594a8f307"
+    },
+    {
+      "file": "roof-9.bin.gz",
+      "records": 1664,
+      "sha256": "bf377ade79303b1b789cc6179b55450e9e1504ba2277051f4c8644a5a5fe802c"
+    },
+    {
+      "file": "roof-a.bin.gz",
+      "records": 1718,
+      "sha256": "21e0d7a2846d3f7e942f2d0e8072ff9f2151fad3efa304657ccd82e68f5dedff"
+    },
+    {
+      "file": "roof-b.bin.gz",
+      "records": 1687,
+      "sha256": "948a6542618929a25bb9d15702168450d3e832db485c602bff329c61f33e56ca"
+    },
+    {
+      "file": "roof-c.bin.gz",
+      "records": 1728,
+      "sha256": "8673ae87333c8e7cdde96e7209f0e4037e004cafaccedadee80f83691c676201"
+    },
+    {
+      "file": "roof-d.bin.gz",
+      "records": 1704,
+      "sha256": "65a839df5d7690a2e6d247bd3b9a9948bb06913e52c06bcbbe22a018c12aa683"
+    },
+    {
+      "file": "roof-e.bin.gz",
+      "records": 1695,
+      "sha256": "09264422d6b97fb42e6f633ed2d43502f9951e959a24f0db642a181ece7b1248"
+    },
+    {
+      "file": "roof-f.bin.gz",
+      "records": 1705,
+      "sha256": "c9c5b19fdfd27bed052fb5cb29c81cad5cbdfc495fea65df99eebe4c7c68ce66"
+    }
+  ],
+  "format": "fixed 11-byte rows: SHA256(building id)[0:8], quantized RGB; gzip",
+  "limitations": "Interior aerial pixel colour hint only, not measured surface material; withheld for small, mixed, vegetated or shadowed samples. No photos, addresses or private reference images distributed. Source-mapped roof colors and prior matches remain authoritative."
+}

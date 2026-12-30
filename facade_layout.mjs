@@ -90,7 +90,7 @@ export function finishEvidence(f) {
   const wall = [tags['building:material'], tags['building:colour'] || f.color].filter(Boolean);
   const roof = tags['roof:colour'] ? 'mapped ' + tags['roof:colour']
     : f._house?.roof_colour === 'aerial photo sample' ? 'local aerial sample'
-    : f.roof_swatch ? 'aerial estimate ' + f.roof_swatch : 'unknown';
+    : f.roof_swatch ? 'aerial estimate ' + f.roof_swatch : /^#[0-9a-f]{6}$/i.test(f.roof_photo_swatch||'') ? 'USGS NAIP color hint '+f.roof_photo_swatch+' (not a measured material)' : 'unknown';
   return ['Wall records · ' + (wall.length ? wall.join(' · ') : 'unknown'), 'Roof color · ' + roof];
 }
 
