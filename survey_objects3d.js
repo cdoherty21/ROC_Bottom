@@ -193,14 +193,6 @@ const plans = {
       cyl(.08,.095,.069,10,side*.92,4.435,0,lens)
     ])
   ],
-  manhole: [
-    cyl(.356,.356,.018,20,0,.004,0,rim), cyl(.319,.319,.012,20,0,.012,0,cast),
-    ...[-.16,-.08,0,.08,.16].map(z => box(.45,.006,.014,0,.02,z,rim)),
-    ...[-.12,0,.12].map(x => box(.012,.006,.38,x,.021,0,rim)),
-    box(.077,.007,.031,.15,.022,.12,dark),[new THREE.TorusGeometry(.338,.011,5,32).rotateX(-Math.PI/2).translate(0,.018,0),rim],
-    ...Array.from({length:16},(_,i)=>{const a=i*Math.PI/8;return [new THREE.BoxGeometry(.035,.006,.014).rotateY(-a).translate(.27*Math.cos(a),.021,.27*Math.sin(a)),rim];})
-  ],
-  drain: [box(.47,.018,.60,0,.007,0,rim),box(.41,.009,.53,0,.016,0,dark),...[-.17,-.085,0,.085,.17].map(x=>box(.036,.009,.52,x,.022,0,cast)),...[-.19,0,.19].map(z=>box(.4,.008,.025,0,.024,z,rim))],
   hydrant:hydrantBody(),
   bench: [
     ...[-.68,.68].flatMap(x => [box(.065,.46,.074,x,.23,-.17,iron),
@@ -245,8 +237,6 @@ const details={
  bike_rack:[...[-.33,.33].map(x=>cyl(.053,.053,.022,12,x,.012,0,galvanized)),...[-.33,.33].map(x=>cyl(.013,.013,.009,6,x,.028,.035,coated))],
  utility_box:[...[-1,1].map(a=>box(.028,.085,.025,a*.21,.7,.22,galvanized)),...Array.from({length:7},(_,i)=>box(.19,.008,.014,0,.17+.018*i,.228,coated))],
  post_box:[box(.43,.026,.017,0,.81,.306,galvanized),box(.064,.025,.02,.16,.64,.301,galvanized)],
- manhole:[...Array.from({length:24},(_,i)=>{const a=i*Math.PI/12;return [new THREE.BoxGeometry(.021,.003,.009).rotateY(-a).translate(.303*Math.cos(a),.024,.303*Math.sin(a)),cast];})],
- drain:[...Array.from({length:6},(_,i)=>box(.36,.004,.012,0,.025,-.23+i*.092,cast))],
  stop_sign:[box(.071,.022,.012,0,2.17,-.02,galvanized),box(.071,.022,.012,0,2.5,-.02,galvanized)]
 };
 // Combine same-material parts once. Each populated class emits a small fixed

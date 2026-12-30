@@ -49,6 +49,7 @@ import {mainCurbPlan, curbPanels, roadJunctions} from '/curb_layout.mjs';
 import {facesNorth, streetEdges, ccw as curbRing} from '/kit_core.mjs';
 import {Dressing, lampGlow, tickStreet, parkedCars, tickParked} from '/street_detail.js';
 import {GroundLightLayer} from '/ground_light3d.js';
+import {addRoadSurfaceDetails} from '/road_surface3d.js';
 import {touchesLight,POOL_RADIUS} from '/lamp_receiver_core.mjs';
 import {tickProps, loadProps, hasProp, placeProps as placeScanned} from '/props3d.js';
 import {addSurveyObjects,tickSurveyObjects,surveyDetailStats,loadSurveyArt} from '/survey_objects3d.js';
@@ -1098,7 +1099,7 @@ function refreshGroundLightTiles(sources,skip=null){
 function buildChunk(id, features, d, streets) {
   const [size, cx, cy] = id.split(':').map(Number), x0 = cx * size, y0 = cy * size, x1 = x0 + size, y1 = y0 + size;
   const group = new THREE.Group(); group.name = id;
-  const disposables = [], lampReceivers=[];
+  const disposables = [], lampReceivers=[], roadDetailLayers=[];
   group.userData.groundLightSources=[];
   const add = (geo, mat, cast = true, receive = true, lampGround = false) => { if (!geo) return; const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = receive; group.add(m); disposables.push(geo); if(lampGround)lampReceivers.push(m); return m; };
   const layPaint = (m, order) => { if (m) m.renderOrder = order; }; // see-through road paint: before other transparent things, green under white
@@ -1429,7 +1430,7 @@ function buildChunk(id, features, d, streets) {
       const highwayVisuals=buildHighwayVisuals({features,bounds:[x0,y0,x1,y1],ground:meshHeight,onRoad:visualRoad,safeSupport,low:LOW});
       if(highwayVisuals.group.children.length){group.add(highwayVisuals.group);disposables.push(...highwayVisuals.disposables);}
     }
-    add(parking.geometry(),ROAD,false,true,true); layPaint(add(bike.geometry(),BIKE_LANE,false,true,true),-3); add(grass.geometry(),GRASS,false,true,true); add(plaza.geometry(),PLAZA,false,true,true);
+    roadDetailLayers.push({mesh:add(parking.geometry(),ROAD,false,true,true),kind:'parking'}); layPaint(add(bike.geometry(),BIKE_LANE,false,true,true),-3); add(grass.geometry(),GRASS,false,true,true); add(plaza.geometry(),PLAZA,false,true,true);
   } else for (const f of features) {
     if(f.kind!=='road') continue;
     const tags=f.tags||{}, hw=tags.highway;
@@ -1538,9 +1539,9 @@ function buildChunk(id, features, d, streets) {
     for(const [role,items] of Object.entries(groups)) placeScanned(role,items,group,{onPlaced:()=>{const list=items.map(f=>fixturePrism({...f,k:role})).filter(Boolean);(group.userData.runtimeColliders??=[]).push(...list);physicsSceneRevision++;}});
   }
   if (furniture.length) {
-    const built=new Set(['bench','bin','hydrant','manhole','power_pole','bike_rack','drain','utility_box','post_box','stop_sign','meter']);
+    const built=new Set(['bench','bin','hydrant','power_pole','bike_rack','utility_box','post_box','stop_sign','meter']);
     const mapped=furniture.filter(f=>built.has(f.k)).map(f=>({...f,style:streetFixtureStyle(f,streetInfo(f.x,f.y)),rot:(f.k==='power_pole'?(streetAngle(f.x,f.y)??turn(f.k,f)):turn(f.k,f))+(f.k==='stop_sign'?Math.PI/2:0),...(f.k==='power_pole'?{streetNormal:streetAngle(f.x,f.y)}:{})}));
-    addSurveyObjects(group,mapped,(x,y,k)=>k==='power_pole'||k==='manhole'||k==='drain'?groundSurfaceAt(x,y)+(['manhole','drain'].includes(k)?.006:0):meshHeight(x,y)+.28);
+    addSurveyObjects(group,mapped,(x,y,k)=>k==='power_pole'?groundSurfaceAt(x,y):meshHeight(x,y)+.28);
   }
   if(seenLamps.length){
     const placed=seenLamps.map(f=>({...f,rot:turn('lamp',f),style:streetFixtureStyle(f,streetInfo(f.x,f.y))}));
@@ -1573,7 +1574,16 @@ function buildChunk(id, features, d, streets) {
       parkedSolid.push({group:COLLISION_GROUPS.VEHICLE,rings:[ring],box:bbox(ring),top:g+(p.height||1.53),base:g,parked:true});
     }
   }
-  add(walks.geometry(),WALK,false,true,true); add(roads.geometry(),ROAD,false,true,true);
+  roadDetailLayers.push({mesh:add(walks.geometry(),WALK,false,true,true),kind:'walk'},
+    {mesh:add(roads.geometry(),ROAD,false,true,true),kind:'road'});
+  // Decorative, photo-sourced surface art clipped onto the actual paved
+  // triangles. No new collisions, underground records or artificial slopes.
+  const paintCells=spatialCells((streets||[]).filter(s=>['white','yellow','bike','crosswalk'].includes(s.kind)),s=>bbox(s.rings[0]));
+  const surfaceDetail=addRoadSurfaceDetails(group,{layers:roadDetailLayers,mapped:furniture,features,bounds:[x0,y0,x1,y1],low:LOW,
+    blocked:(x,y)=>nearBlocks(x,y)||Water.waterAt(x,y)||Water.nearDeck(x,y,.5)!==null||photorealCovers(x,y),
+    paint:(x,y)=>cellItems(paintCells,x-x0,y-y0).some(s=>insideSurface(x-x0,y-y0,s.rings)),
+    junctions:roadJunctions(carriageways)});
+  if(surfaceDetail){disposables.push(surfaceDetail.geometry);lampReceivers.push(surfaceDetail);}
   layPaint(add(yellow.geometry(),CENTER_LINE,false,true),-2); layPaint(add(white.geometry(),EDGE_LINE,false,true),-1);
   if(!terrain&&!photo){
     const water=new Builder(),parks=new Builder();

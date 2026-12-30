@@ -148,6 +148,7 @@ jobs:
           const bytes=dir=>fs.readdirSync(dir,{withFileTypes:true}).reduce((n,e)=>n+(e.isDirectory()?bytes(path.join(dir,e.name)):fs.statSync(path.join(dir,e.name)).size),0);
           const total=bytes(site);
           if(total>=1_000_000_000)throw Error('Regional candidate exceeds Pages published site limit');
+          if(total>=850_000_000)console.log('::warning::Published asset budget over 850 MB; review storage before adding more assets (do not reduce quality automatically)');
           console.log('Verified pinned regional release: '+report.unique_buildings+' structures, '+snapshot.world.chunks.length+' tiles, '+total+' bytes');
           JS
           fi
