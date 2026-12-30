@@ -13,6 +13,8 @@
   "/driving_core.mjs": "driving_core.mjs",
   "/drive_hud.mjs": "drive_hud.mjs",
   "/action_core.mjs": "action_core.mjs",
+  "/outdoor_challenge_core.mjs": "outdoor_challenge_core.mjs",
+  "/outdoor_activity.mjs": "outdoor_activity.mjs",
   "/camera_rig.js": "camera_rig.js",
   "/car3d.js": "car3d.js",
   "/car_core.mjs": "car_core.mjs",
