@@ -34,7 +34,7 @@ export function bikeRoutes(features) {
     const dedicated=hw==='cycleway'||['path','footway','pedestrian'].includes(hw)&&['yes','designated','permissive'].includes(t.bicycle);
     const reverseOnly=t['oneway:bicycle']==='-1'||t.oneway==='-1'&&t['oneway:bicycle']!=='no';
     const one=t['oneway:bicycle']==='no'?false:oneway(t['oneway:bicycle'])||oneway(t.oneway);
-    const add=(pts,kind,key,rev)=>{const r=route(f.id+':'+key,pts,kind,rev);if(r)out.push(r);};
+    const add=(pts,kind,key,rev)=>{const r=route(f.id+':'+key,pts,kind,rev);if(r){r.name=t.name||'';out.push(r);}};
     if(dedicated){
       // Offset opposite directions on wider paths. Keep narrow trails centered.
       const half=num(t.width,2,20)/2,off=half>1?.35:0;
@@ -73,7 +73,29 @@ export function bikeDemand(cap,hour,rain,snow,network){
 export class BikeTraffic {
   constructor({seed=7362}={}){this.seed=seed;this.routes=[];this.actors=[];this.t=0;this.serial=0;this.next=0;this.target=0;this.cache=null;}
   rand(){this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;return this.seed/4294967296;}
-  setRoutes(routes){this.routes=routes;this.cache=null;const ids=new Map(routes.map(r=>[r.id,r]));for(const b of this.actors){const r=ids.get(b.r.id);if(r&&Math.abs(r.len-b.r.len)<.05)b.r=r;else b.orphan=true;if(b.link){b.link=ids.get(b.link.id)||null;}}}
+  setRoutes(routes){
+    this.routes=routes;this.cache=null;const ids=new Map(routes.map(r=>[r.id,r])),starts=new Map();
+    for(const r of routes){const p=bikeAt(r,0),k=Math.floor(p.x/5)+':'+Math.floor(p.y/5);if(!starts.has(k))starts.set(k,[]);starts.get(k).push({r,p});}
+    for(const r of routes){
+      const end=bikeAt(r,r.len),gx=Math.floor(end.x/5),gy=Math.floor(end.y/5),links=[];
+      for(let x=gx-1;x<=gx+1;x++)for(let y=gy-1;y<=gy+1;y++)for(const o of starts.get(x+':'+y)||[]){
+        if(o.r===r||o.r.kind!==r.kind)continue;
+        const turn=Math.abs(Math.atan2(Math.sin(o.p.heading-end.heading),Math.cos(o.p.heading-end.heading))),d=dist(o.p,end);
+        // Only a clearly same-name/same-direction marked lane can bridge a
+        // small width taper; every metre still needs actual pavement and clearance.
+        const taper=r.kind==='lane'&&r.name&&r.name===o.r.name&&turn<.28;
+        if(d>(taper?4:1.5)||turn>1.2&&r.kind!=='path')continue;
+        links.push({...o,cost:d+turn*2});
+      }
+      r.links=links.sort((a,b)=>a.cost-b.cost).slice(0,4);
+    }
+    for(const b of this.actors){const r=ids.get(b.r.id);if(r&&Math.abs(r.len-b.r.len)<.05)b.r=r;else b.orphan=true;if(b.link){b.link=ids.get(b.link.id)||null;}}
+  }
+  linkAllowed(from,o,r,ctx,b){
+    const d=dist(from,o.p),n=Math.max(1,Math.ceil(d/.25));
+    for(let i=1;i<=n;i++){const u=i/n;if(!this.clear({x:from.x+(o.p.x-from.x)*u,y:from.y+(o.p.y-from.y)*u},r,ctx,b))return false;}
+    return true;
+  }
   clear(p,r,ctx,self=null){
     if(!ctx.allowed(p.x,p.y,r.kind)||!ctx.clear(p.x,p.y))return false;
     return !this.actors.some(b=>b!==self&&dist(b,p)<1.5);
@@ -123,8 +145,13 @@ export class BikeTraffic {
         continue;
       }
       const rem=b.r.len-b.s,sp=b.cruise*(ctx.rain?.7:1);
+      const end=bikeAt(b.r,Math.max(0,b.r.len-.5)),links=b.r.links||[];
+      // At a dead/blocked road link, wait clear of the junction rather than
+      // hold a cyclist on the last half-metre of a motor-traffic crossing.
+      const canContinue=rem>12||links.some(o=>this.linkAllowed(end,o,b.r,ctx,b));
+      const stopGap=b.r.kind!=='path'&&!canContinue?4.0:.5;
       // Brake for route ends, pedestrians/cars and mapped-surface boundaries.
-      let want=Math.min(sp,Math.sqrt(Math.max(0,2*2.4*(rem-.5))));
+      let want=Math.min(sp,Math.sqrt(Math.max(0,2*2.4*(rem-stopGap))));
       for(let d=.6;d<Math.min(rem,Math.max(2,b.speed*1.3+1));d+=.65){
         const p=bikeAt(b.r,b.s+d);if(!this.clear(p,b.r,ctx,b)){want=Math.min(want,Math.max(0,(d-.8)*1.5));break;}
       }
@@ -141,12 +168,7 @@ export class BikeTraffic {
       // endpoint connection. Otherwise stop and retire off-camera; no U-turn
       // across traffic, no teleport, no inferred route.
       if(rem<.65&&b.wait>.4){
-        const options=this.routes.filter(r=>r!==b.r&&r.kind===b.r.kind).map(r=>({r,p:bikeAt(r,0)})).filter(o=>{
-          const d=dist(b,o.p),turn=Math.abs(Math.atan2(Math.sin(o.p.heading-b.heading),Math.cos(o.p.heading-b.heading)));o.cost=d+turn*2;
-          if(d>1.5||(turn>1.2&&b.r.kind!=='path'))return false;
-          for(let i=1;i<=Math.ceil(d/.25);i++){const u=i/Math.ceil(d/.25);if(!this.clear({x:b.x+(o.p.x-b.x)*u,y:b.y+(o.p.y-b.y)*u},b.r,ctx,b))return false;}
-          return true;
-        }).sort((a,c)=>a.cost-c.cost);
+        const options=links.filter(o=>this.linkAllowed(b,o,b.r,ctx,b));
         if(options.length){b.link=options[0].r;b.wait=0;}
       }
     }
