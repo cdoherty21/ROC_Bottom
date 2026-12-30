@@ -1,0 +1,81 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-30",
+  "use": "Offices",
+  "address": "10 Winthrop Street",
+  "built": "not checked",
+  "about": "Runs the whole block from Winthrop Street to Pitkin Street. Hart's Local Grocers was here from 2014 to 2019.",
+  "tenants": [
+   {
+    "name": "RDG+Partners",
+    "kind": "Accountants",
+    "where": "first floor",
+    "status": "open"
+   }
+  ],
+  "evidence": "Winthrop front follows three photographs and the Pitkin Street end one from the air. No outdoor sign for the present tenant was seen, so none is shown, and the old grocery lettering is left off. Windows on the long sides are estimates.",
+  "sources": [
+   "https://www.crexi.com/lease/properties/1244870/new-york-the-winthrop",
+   "https://rbj.net/2022/01/19/rdgpartners-relocates-to-former-harts-building-in-the-east-end/",
+   "https://www.wxxinews.org/business/2021-08-12/former-harts-local-grocers-building-to-house-new-office-space"
+  ],
+  "signs": {}
+ },
+ "photos": [
+  {
+   "url": "https://540westmain.org/what-harts-closing-means-for-downtown-development-blog-by-calvin-eaton/",
+   "credit": "540 West Main (looked at only)",
+   "shows": "Winthrop Street front"
+  },
+  {
+   "url": "https://www.wxxinews.org/business/2021-08-12/former-harts-local-grocers-building-to-house-new-office-space",
+   "credit": "WXXI News (looked at only)",
+   "shows": "Front close up and south wall"
+  },
+  {
+   "url": "https://www.crexi.com/lease/properties/1244870/new-york-the-winthrop",
+   "credit": "Crexi (looked at only)",
+   "shows": "Pitkin Street end from the air"
+  }
+ ],
+ "evidence": "Three photographs, OSM outline, LiDAR height.",
+ "views": {
+  "winthrop10-front": {
+   "note": "Across Winthrop Street",
+   "x": -165,
+   "y": 429,
+   "h": 1.7,
+   "yaw": 248,
+   "pitch": 14,
+   "fov": 85,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "winthrop10-street": {
+   "note": "Along Winthrop Street",
+   "x": -168,
+   "y": 405,
+   "h": 1.7,
+   "yaw": 290,
+   "pitch": 14,
+   "fov": 80,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}
