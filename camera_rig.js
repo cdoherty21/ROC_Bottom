@@ -46,14 +46,47 @@ export class CameraRig {
     cam.yaw-=x*dt*2.4*sensitivity;
     cam.pitch=Math.max(-.6,Math.min(1.35,cam.pitch+y*dt*1.6*sensitivity));
   }
+  // Choose an unobstructed view on the actual door side rather than
+  // inheriting the chase camera behind the hatch. This is camera-only:
+  // the authored seat path and its collision-safe door stay authoritative.
+  boardingAngle(o,pivot,boarding){
+    const h=boarding.heading,side=boarding.side===-1?-1:1;
+    const dx=-Math.sin(h)*side+Math.cos(h)*.20,dy=Math.cos(h)*side+Math.sin(h)*.20;
+    const base=Math.atan2(dx,-dy),pitch=.27,want=Math.min(6.2,(DIST[this.mode]||DIST.mid)*this.zoom);
+    let best=null;
+    for(const offset of [0,-.48,.48]){
+      const yaw=base+offset,sx=Math.sin(yaw)*Math.cos(pitch),sy=-Math.cos(yaw)*Math.cos(pitch),sz=Math.sin(pitch);
+      let clear=want;
+      for(let d=.6;d<=want;d+=.5){const x=pivot.x+d*sx,y=-pivot.z+d*sy,z=pivot.y+d*sz;
+        if(o.solid(x,y,z)||z<o.ground(x,y)+.25){clear=d-.35;break;}
+      }
+      const score=clear-Math.abs(offset)*.4;
+      if(!best||score>best.score)best={yaw,score,clear};
+    }
+    // Don't push a camera into the wall just to see the door; the normal
+    // collision boom and existing orbit remain in charge on tight streets.
+    return best?.clear>=Math.min(2.3,want*.8)?best.yaw:this.cam.yaw;
+  }
   // o: {x, y, z (feet), heading, speed, driving, carSpeed, carHeading, aiming, zoomAim, shoulder, now, sprint,
   //     solid(x, y, z), ground(x, y), headHeight}
   update(dt, o) {
     const cam = this.cam; this.t += dt;
-    const chase=o.driving&&!this.first&&!this.cinematic;
+    const chase=o.driving&&!this.first&&!this.cinematic,boarding=o.boarding,manual=o.now-this.lastInput<=1600;
+    const frameDoor=!!boarding&&!this.first&&!manual;
     const head = new THREE.Vector3(o.x, chase?(o.carCenterZ??o.z+.3):o.z + (o.driving ? Math.max(1.02,(o.seat?.[1]??1)*.94) : (o.headHeight ?? 1.55)), -o.y);
-    if (!this.pivot||this.wasChase!==chase) {this.pivot=head.clone(); if(chase)cam.pitch=chasePitch;}
-    this.wasChase=chase;
+    if(frameDoor){
+      // Blend the focus between the moving actor and the cabin, so the
+      // open door, legs and torso all fit rather than staring into the trunk.
+      head.lerp(new THREE.Vector3(boarding.x,boarding.z+.95,-boarding.y),.30);
+      if(!this.boardingShot||this.boardingShot.kind!==boarding.kind)
+        this.boardingShot={kind:boarding.kind,yaw:this.boardingAngle(o,head,boarding)};
+      cam.yaw+=wrap(this.boardingShot.yaw-cam.yaw)*-Math.expm1(-dt*8.5);
+      cam.pitch+=(.27-cam.pitch)*-Math.expm1(-dt*7);
+    }else if(!boarding)this.boardingShot=null;
+    // Keep the already moving pivot as the seated state changes during
+    // entry/exit. Only ordinary teleports/other chase changes reset it.
+    if (!this.pivot||this.wasChase!==chase&&!boarding&&!this.wasBoarding) {this.pivot=head.clone(); if(chase)cam.pitch=chasePitch;}
+    this.wasChase=chase;this.wasBoarding=!!boarding;
     // Spring-smoothed pivot: tight sideways, softer vertically (stairs, kerbs, landings).
     const kxy = 1 - Math.exp(-dt * (chase ? 12 : 20)), kz = 1 - Math.exp(-dt * (o.grounded === false ? 14 : 8));
     this.pivot.x += (head.x - this.pivot.x) * kxy; this.pivot.z += (head.z - this.pivot.z) * kxy; this.pivot.y += (head.y - this.pivot.y) * kz;
@@ -62,7 +95,7 @@ export class CameraRig {
     if (this.pivot.distanceTo(head) > 6) this.pivot.copy(head); // teleports, respawns
     // Recentre behind the walker after a pause in camera input (never while aiming).
     const idle = o.now - this.lastInput > 1600;
-    if (!o.driving && !this.first && !o.aiming && idle && o.speed > 1.2) {
+    if (!boarding && !o.driving && !this.first && !o.aiming && idle && o.speed > 1.2) {
       const behind = o.heading - Math.PI / 2;
       cam.yaw += wrap(behind - cam.yaw) * Math.min(1, dt * .9 * Math.min(1, o.speed / 4));
       cam.pitch += (.22 - cam.pitch) * Math.min(1, dt * .6);

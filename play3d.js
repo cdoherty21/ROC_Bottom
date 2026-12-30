@@ -2612,7 +2612,7 @@ function update(dt) {
   if (FLIGHT?.active) { tapped.clear(); FLIGHT.step(dt); return; }
   // Before the open-world drive/boarding early return: right stick and R3
   // must work both on foot and seated. Modals own their controls.
-  if(!OW?.wheelOpen&&!OW?.shopOpen&&!OW?.carAction)rig.padLook(dt,input,{driving:!!OW?.driving,heading:OW?.driving?OW.car.heading:me.heading,now:performance.now()});
+  if(!OW?.wheelOpen&&!OW?.shopOpen&&(!OW?.carAction||OW?.boardingView))rig.padLook(dt,input,{driving:!!OW?.driving,heading:OW?.driving?OW.car.heading:me.heading,now:performance.now()});
   if(!OW?.driving){
     physics.disposeCar();preparePhysics(me,false);physics.syncCharacter(me,true);
     if(physics.dirty)physics.step();
@@ -2734,7 +2734,7 @@ function placeCamera() {
   const scoped = OW?.arsenal.weapon.finish === 'scope' && !OW.arsenal.reloading;
   rig.fovBase=verticalFov(streetMM,camera.aspect) * (scoped ? 1-.58*OW.sights : 1);
   const v = rig.update(Math.min(.1, camDt), {x: me.x, y: me.y, z: OW?.driving ? me.z : (me.drawZ ?? me.z), heading: me.heading, speed: me.speed, grounded: me.grounded, driving: !!OW?.driving,
-    carSpeed: OW?.car?.speed, carLinearSpeed:OW?.carLinearSpeed, carCenterZ:OW?.carCenterZ, carHeading: OW?.car?.heading, seat: OW?.seat, aiming: !!OW?.aiming, zoomAim: !!me.aimZoom && !OW?.driving, shoulder: OW?.shoulder || 0, now: performance.now(),
+    carSpeed: OW?.car?.speed, carLinearSpeed:OW?.carLinearSpeed, carCenterZ:OW?.carCenterZ, carHeading: OW?.car?.heading, seat: OW?.seat, boarding: OW?.boardingView, aiming: !!OW?.aiming, zoomAim: !!me.aimZoom && !OW?.driving, shoulder: OW?.shoulder || 0, now: performance.now(),
     sprint: me.gait === 'sprint' && me.speed > 5, headHeight: OW?.carAction ? 1.55 - .63*OW.carAction.seat - .18*OW.carAction.bend : me.gait === 'crouch' ? 1.05 : 1.55, eyeHeight: OW?.carAction ? 1.62 - .52*OW.carAction.seat - .18*OW.carAction.bend : me.gait === 'crouch' ? 1.1 : 1.62,
     solid: (x, y, z) => colliderHit(x, y, z), ground: (x, y) => OW?.driving?vehicleGroundAt(x,y,(OW.car.z??me.z)+.6):groundAt(x, y)});
   camera.position.copy(v.position); camera.lookAt(v.lookAt); SIGHT.value.copy(rig.pivot);
