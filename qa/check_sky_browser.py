@@ -81,16 +81,28 @@ with sync_playwright() as p:
                     return r.renderer.domElement.toDataURL('image/png');
                 };
                 const old=capture(window.qaOldSky),updated=capture(proposed);
-                return {old,updated};
+                // True sky visibility mask: identical city geometry with solid
+                // white vs black sky. It measures sky behind the actual 3D
+                // skyline rather than applying an arbitrary full-frame score.
+                const white=capture('void main(){gl_FragColor=vec4(1.0);}');
+                const black=capture('void main(){gl_FragColor=vec4(0.,0.,0.,1.);}');
+                mat.fragmentShader=proposed;mat.needsUpdate=true;
+                return {old,updated,white,black};
             }""", {"proposed": proposed})
-            a,b=[Image.open(io.BytesIO(base64.b64decode(images[k].split(",",1)[1]))).convert("RGB") for k in ("old","updated")]
-            assert a.size == b.size
-            delta = ImageStat.Stat(ImageChops.difference(a,b)).mean
-            assert max(delta) > 2., f"Shader failed to change visible output: {kind} {clock} {delta}"
+            a,b,white,black=[Image.open(io.BytesIO(base64.b64decode(images[k].split(",",1)[1]))).convert("RGB") for k in ("old","updated","white","black")]
+            assert a.size == b.size == white.size == black.size
+            delta_img=ImageChops.difference(a,b)
+            delta=ImageStat.Stat(delta_img).mean
+            mask=ImageChops.difference(white,black).convert("L").point(lambda v:255 if v>=64 else 0)
+            coverage=mask.histogram()[255]/(a.width*a.height)
+            sky_delta=ImageStat.Stat(delta_img,mask).mean
             name=f"{kind}-{clock}"
             a.save(out/(name+"-before.png")); b.save(out/(name+"-after.png"))
+            mask.save(out/(name+"-sky-mask.png"))
+            assert coverage>.035, f"Sky obscured by skyline: {kind} {clock} {coverage}"
+            assert max(sky_delta)>1.5, f"Shader did not change visible sky: {kind} {clock} {sky_delta}"
             results.append((name,a,b))
-            print(name,"mean absolute RGB change",delta,flush=True)
+            print(name,"visible sky fraction",round(coverage,3),"sky-only mean absolute RGB change",sky_delta,"full frame",delta,flush=True)
         # A small matched contact sheet of actual game renders for review.
         w,h=560,350; sheet=Image.new("RGB",(w*2,(h+26)*len(results)), "#12181c");draw=ImageDraw.Draw(sheet)
         for i,(name,a,b) in enumerate(results):
