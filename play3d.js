@@ -3159,6 +3159,7 @@ async function start() {
   else if (!window.ROC?.web && !REVIEW && !LOW && reliefInfo?.ready && defectsInfo && !defectsInfo.ready && !defectsInfo.chunks && qs.get('start') !== '0' && !localStorage.getItem('roc.skipDefects')) offerDefects();
   else if (!window.ROC?.web && !REVIEW && d.detail_target && detail.area !== d.detail_target.area && !localStorage.getItem('roc.skipArea.' + d.detail_target.area)) offerDetail(d.detail_target);
   const regionReady=fetch('/api/world-regions').then(r => r.ok ? r.json() : null).then(data => { if (data && window.RegionMap) {regionMap = new window.RegionMap(data);gps.map=regionMap;} else $('minimap').hidden = true; }).catch(() => { $('minimap').hidden = true; });
+  const airportRequest=!REVIEW&&!sibleyTour&&!driveDemo?fetch('/airport_roc.json').then(r=>r.ok?r.json():null).catch(()=>null):null;
   const gameplayRequest=fetch('/gameplay.json').then(r=>r.ok?r.json():null).catch(()=>null);
   const loadActor=()=>loadHumanoid().then(()=>{upgradeHero();if(!humanoidReady())offerAssets();});
   const quickStart=LOW&&!HOLD&&!REVIEW;
@@ -3199,7 +3200,7 @@ async function start() {
 
   // The airport and flying: optional too. Made before the open world, so E gets in a plane when you stand beside one.
   if (!REVIEW && !sibleyTour && !driveDemo) try {
-    const data = await fetch('/airport_roc.json').then(r => r.ok ? r.json() : null).catch(() => null);
+    const data = await airportRequest;
     FLIGHT = createFlight({scene, camera, me, cam, hero, low: LOW, toast, data, viewDistance, wantFar: true, grass: GROUND_PLAIN.color, chunks, colliderHit, walkGroundAt, groundAt, loaded, waterAt: (x, y) => Water.waterAt(x, y),
       hard: (x, y) => groundSurfaceAt(x, y, true) === 'vehicle', contains: (x, y) => !regionMap || regionMap.contains(x, y), input: () => input, hurt: (n, why) => OW?.hurt?.(n, why), driving: () => !!OW?.driving || !!OW?.carAction,
       busy: () => controlsLocked() || inspector.open || !!SHELL?.paused || !!gps.opened || !!OW?.story?.phoneOpen || !!OW?.wheelOpen, playing: () => !!SHELL?.playing || HOLD, season: () => WEATHER?.season, pixels: () => canvas.height,
