@@ -68,8 +68,16 @@ const ROCControls = (() => {
       if(Object.values(this.raw).some(v=>v>.55))this.active=true;
       if(!pad)this.active=false;
     }
-    value(group,action){return this.current[this.settings.bindings[group]?.[action]]||0;}
-    pressed(group,action){return this.edge(this.settings.bindings[group]?.[action]);}
+    token(group,action){
+      // Invert the camera action, not the physical axis. This also honors
+      // custom bindings without inverting movement or menu navigation.
+      const settings=this.settings[group];
+      if(settings?.invertX){if(action==='cameraLeft')action='cameraRight';else if(action==='cameraRight')action='cameraLeft';}
+      if(settings?.invertY){if(action==='cameraUp')action='cameraDown';else if(action==='cameraDown')action='cameraUp';}
+      return this.settings.bindings[group]?.[action];
+    }
+    value(group,action){return this.current[this.token(group,action)]||0;}
+    pressed(group,action){return this.edge(this.token(group,action));}
     takePressed(group,action){const key=group+":"+action;if(this.consumed.has(key)||!this.pressed(group,action))return false;this.consumed.add(key);return true;}
     edge(token){return (this.raw[token]||0)>.55&&(this.previous[token]||0)<=.55;}
     capture(){return tokens.find(token=>this.edge(token));}

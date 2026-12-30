@@ -2610,6 +2610,9 @@ function surfaceAt(x, y) {
 function update(dt) {
   if (!me.ready || failure.active || TRAVEL) return;
   if (FLIGHT?.active) { tapped.clear(); FLIGHT.step(dt); return; }
+  // Before the open-world drive/boarding early return: right stick and R3
+  // must work both on foot and seated. Modals own their controls.
+  if(!OW?.wheelOpen&&!OW?.shopOpen&&!OW?.carAction)rig.padLook(dt,input,{driving:!!OW?.driving,heading:OW?.driving?OW.car.heading:me.heading,now:performance.now()});
   if(!OW?.driving){
     physics.disposeCar();preparePhysics(me,false);physics.syncCharacter(me,true);
     if(physics.dirty)physics.step();
@@ -2627,10 +2630,6 @@ function update(dt) {
   }
   const riding=sibleyHall.advance(me,dt);
   const pad = name => input ? input.value('walk', name) : 0, padPressed = name => !!input?.takePressed('walk', name);
-  const turnX = OW?.wheelOpen ? 0 : pad('cameraRight') - pad('cameraLeft'), turnY = OW?.wheelOpen ? 0 : pad('cameraDown') - pad('cameraUp');
-  if (Math.abs(turnX) + Math.abs(turnY) > .05) rig.touched(performance.now());
-  cam.yaw -= turnX * dt * 2.4 * cam.sens;
-  cam.pitch = Math.max(-0.6, Math.min(1.35, cam.pitch + turnY * dt * 1.6 * cam.sens));
   let fx = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0) + pad('right') - pad('left');
   let fy = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0) + pad('forward') - pad('backward');
   const mag = Math.min(1, Math.hypot(fx, fy));
@@ -3170,8 +3169,8 @@ async function start() {
       void loadNativeHumanoids().then(ok=>{
         if(!ok)return;
         const whenIdle=()=>{
-          if(failure.active||me.action||me.swimming||!me.grounded||me.speed>.10||OW?.driving||OW?.carAction||SHELL?.paused){setTimeout(whenIdle,300);return;}
-          if(!hero.rig.nativeAnatomy)upgradeHero();
+          if(controlsLocked()||me.action||me.swimming||!me.grounded||me.crouchOn||me.speed>.10||OW?.driving||OW?.carAction||OW?.aiming||OW?.equipProgress!=null||OW?.wheelOpen||OW?.story?.phoneOpen||gps?.opened||SHELL?.paused||SHELL?.playing===false){setTimeout(whenIdle,300);return;}
+          if(!hero.rig.nativeAnatomy){const phase=heroAnim.phase;upgradeHero();if(Number.isFinite(phase))heroAnim.phase=phase;heroAnim.update(1/60,{speed:0,heading:me.heading,grounded:true,vz:0});}
         };
         whenIdle();
       }).catch(err=>console.warn('Keeping standard character',err));

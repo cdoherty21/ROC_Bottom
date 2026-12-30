@@ -29,6 +29,23 @@ export class CameraRig {
   touched(now) { this.lastInput = now; }
   wheel(deltaY) { if (!this.first) this.zoom = Math.max(.55, Math.min(2.2, this.zoom * Math.exp(deltaY * .001))); }
   shake(amount) { this.trauma = Math.min(1, this.trauma + amount); }
+  // Shared walking and driving camera controls. Keep one-shot R3 recenter
+  // independent of stick motion and never consume a menu's buttons.
+  padLook(dt,input,{driving=false,heading=0,now=0}={}){
+    if(!input)return;
+    const group=driving?'drive':'walk',cam=this.cam;
+    if(input.takePressed(group,'cameraCenter')){
+      cam.yaw=heading-Math.PI/2;cam.pitch=this.first?0:driving?chasePitch:.22;
+      if(this.first&&driving)this.cockpitHeading=heading;
+      this.touched(now);return;
+    }
+    const x=input.value(group,'cameraRight')-input.value(group,'cameraLeft');
+    const y=input.value(group,'cameraDown')-input.value(group,'cameraUp');
+    if(Math.abs(x)+Math.abs(y)>.05)this.touched(now);
+    const sensitivity=Number.isFinite(cam.sens)?cam.sens:1;
+    cam.yaw-=x*dt*2.4*sensitivity;
+    cam.pitch=Math.max(-.6,Math.min(1.35,cam.pitch+y*dt*1.6*sensitivity));
+  }
   // o: {x, y, z (feet), heading, speed, driving, carSpeed, carHeading, aiming, zoomAim, shoulder, now, sprint,
   //     solid(x, y, z), ground(x, y), headHeight}
   update(dt, o) {
@@ -45,16 +62,28 @@ export class CameraRig {
     if (this.pivot.distanceTo(head) > 6) this.pivot.copy(head); // teleports, respawns
     // Recentre behind the walker after a pause in camera input (never while aiming).
     const idle = o.now - this.lastInput > 1600;
-    if (!o.driving && !o.aiming && idle && o.speed > 1.2) {
+    if (!o.driving && !this.first && !o.aiming && idle && o.speed > 1.2) {
       const behind = o.heading - Math.PI / 2;
       cam.yaw += wrap(behind - cam.yaw) * Math.min(1, dt * .9 * Math.min(1, o.speed / 4));
       cam.pitch += (.22 - cam.pitch) * Math.min(1, dt * .6);
     }
-    if (o.driving && !this.cinematic) { // chase camera: swing behind the direction of travel
-      const behind = (o.carHeading ?? o.heading) - Math.PI / 2 + ((o.carSpeed ?? 0) < -.5 ? Math.PI : 0);
-      const rate = idle ? 3.1 + Math.min(2.3,Math.abs(o.carSpeed ?? 0)*.075) : .6;
-      cam.yaw += wrap(behind - cam.yaw) * -Math.expm1(-dt * rate * Math.min(1, .3 + Math.abs(o.carSpeed ?? 0) / 8));
-      if (idle && !this.first) cam.pitch += (chasePitch - cam.pitch) * Math.min(1, dt * 1.2);
+    const cockpit=o.driving&&this.first,carHeading=o.carHeading??o.heading;
+    if(cockpit){
+      // Carry the driver's head with the actual car, not the world heading.
+      // Reversing must not swivel an onboard camera 180 degrees.
+      if(this.cockpitHeading===undefined){cam.yaw=carHeading-Math.PI/2;cam.pitch=0;}
+      else cam.yaw+=wrap(carHeading-this.cockpitHeading);
+      this.cockpitHeading=carHeading;
+      if(idle){cam.yaw+=wrap(carHeading-Math.PI/2-cam.yaw)*-Math.expm1(-dt*2.2);
+        cam.pitch+=(0-cam.pitch)*-Math.expm1(-dt*1.2);}
+    }else{
+      this.cockpitHeading=undefined;
+      if(o.driving&&!this.cinematic&&idle){
+        const behind=carHeading-Math.PI/2+((o.carSpeed??0)<-.5?Math.PI:0);
+        const rate=3.1+Math.min(2.3,Math.abs(o.carSpeed??0)*.075);
+        cam.yaw+=wrap(behind-cam.yaw)*-Math.expm1(-dt*rate*Math.min(1,.3+Math.abs(o.carSpeed??0)/8));
+        cam.pitch+=(chasePitch-cam.pitch)*Math.min(1,dt*1.2);
+      }
     }
     // Field of view.
     const sp = Number.isFinite(o.carLinearSpeed)?o.carLinearSpeed:Math.abs(o.carSpeed??0);
