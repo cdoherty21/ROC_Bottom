@@ -5,7 +5,7 @@ import subprocess
 import unittest
 
 APP = pathlib.Path(__file__).resolve().parent.parent
-SUITES = ["test_audio.mjs", "test_utility_visual.mjs", "test_sewer_scene.mjs", "test_nature_runtime.mjs", "test_rapier_world.mjs", "test_collision_core.mjs", "test_collision_integration.mjs", "test_vehicle_fuel.mjs", "test_character_rig.mjs", "test_wheel_controls.mjs", "test_driving_core.mjs", "test_story_menu.mjs", "test_phone.mjs", "test_phone_integration.mjs", "test_story.mjs", "test_vegetation.mjs", "test_gameplay.mjs", "test_locomotion.mjs", "test_vehicle_physics.mjs", "test_car_visibility.js", "test_action_core.mjs", "test_police.mjs", "test_traffic_control.mjs", "test_traffic_demand.mjs", "test_world_sim.mjs", "test_pedestrian_life.mjs", "test_shops.mjs", "test_jobs.mjs"]
+SUITES = ["test_explorer.mjs", "test_audio.mjs", "test_utility_visual.mjs", "test_sewer_scene.mjs", "test_nature_runtime.mjs", "test_rapier_world.mjs", "test_collision_core.mjs", "test_collision_integration.mjs", "test_vehicle_fuel.mjs", "test_character_rig.mjs", "test_wheel_controls.mjs", "test_driving_core.mjs", "test_story_menu.mjs", "test_phone.mjs", "test_phone_integration.mjs", "test_story.mjs", "test_vegetation.mjs", "test_gameplay.mjs", "test_locomotion.mjs", "test_vehicle_physics.mjs", "test_car_visibility.js", "test_action_core.mjs", "test_police.mjs", "test_traffic_control.mjs", "test_traffic_demand.mjs", "test_world_sim.mjs", "test_pedestrian_life.mjs", "test_shops.mjs", "test_jobs.mjs"]
 
 
 @unittest.skipUnless(shutil.which("node"), "node is not installed")
