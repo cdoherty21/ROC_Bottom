@@ -155,6 +155,9 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `eastman` | [commons.wikimedia.org](https://commons.wikimedia.org/wiki/File:EastmanTheatre2021BeforeTheShow.jpg) | Wikimedia Commons, 2021 | Marquee, doors, night |
 | `eastman` | [spectrumlocalnews.com](https://spectrumlocalnews.com/nys/rochester/news/2025/12/21/1m-state-grant-awarded-for-kodak-hall-at-eastman-theatre-renovations-) | Spectrum News, 2025 | Whole corner, Gibbs Street |
 | `eastman` | [cinematreasures.org](https://cinematreasures.org/theaters/5230) | Cinema Treasures, November 25, 1921 | Full length of Gibbs Street |
+| `temple` | [templebuilding.com](https://www.templebuilding.com/about/) | Temple Building | Plaza front and crown from the air; far end and long side |
+| `temple` | [commons.wikimedia.org](https://commons.wikimedia.org/wiki/File:TempleBuildingRochesterBetweenLibertyPoleAndSecurityTrustBuilding.jpg) | Wikimedia Commons | Plaza front, side toward the bank |
+| `temple` | [apartments.com](https://www.apartments.com/temple-building-rochester-ny/xgljtwm/) | Apartments.com | Plaza front, street floor |
 | `crescentarea`, `village` | same state records as `rowa` | New York State ITS Geospatial Services | No photographs |
 | `gateway` | [wxxinews.org](https://www.wxxinews.org/local-news/2026-06-22/heres-the-latest-on-changes-coming-to-east-main-this-summer) | WXXI News (looked at only) | East half stripped, 2026 |
 | `gateway` | [whec.com](https://www.whec.com/top-news/the-ugly-black-glass-is-gone-rochesters-gateway-building-on-east-main-street-is-being-restored-to-its-original-design-ahead-of-a-41-million-renovation/) | WHEC (looked at only) | Whole front stripped, June 2026 |
