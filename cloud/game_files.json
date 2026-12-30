@@ -37,6 +37,7 @@
   "/game_theme.css": "game_theme.css",
   "/gameplay.js": "gameplay.js",
   "/traffic_counts.mjs": "traffic_counts.mjs",
+  "/street_activity.mjs": "street_activity.mjs",
   "/gameplay.json": "shared_world/gameplay_liberty_pole.json",
   "/gps.css": "gps.css",
   "/gps.js": "gps.js",

@@ -3,7 +3,7 @@
 // ads, the white-hot token mission and Plate Runner, and the purple GPS line on the street. Rules come from
 // gameplay.js and data from shared_world/gameplay_liberty_pole.json; this file only draws and wires input.
 import * as THREE from '/vendor/three.module.min.js';
-import {makeHuman, Animator, CIVILIANS, STORY_LOOKS} from '/connor.js';
+import {makeHuman, Animator, CIVILIANS, STORY_LOOKS, streetLook} from '/connor.js';
 import {humanoidReady, makeSkinned, ClipAnimator} from '/humanoid.js';
 import {vehicleModel, trafficModel, TRAFFIC_MIX, KINDS, bodyDims} from '/vehicles.js';
 import {PAINTS, BODIES, fleetVariant} from '/car_core.mjs';
@@ -91,10 +91,10 @@ function animateRingo(m, anim, speed, dt) {
   tail.forEach((s, i) => { s.rotation.y = Math.sin(t * (f ? 6 : 1.6) - i * .6) * swish * (i + 1) / 6; s.rotation.x = i ? (sit ? -.05 : -.25 - (f ? .1 : 0)) : (sit ? -1.5 : f ? -.6 : -1.1); });
 }
 
-function pedModel(i, actorId) {
+function pedModel(i, actorId, persona) {
   const look = actorId && STORY_LOOKS[actorId]
     ? {...STORY_LOOKS[actorId], characterId:actorId}
-    : CIVILIANS[i % CIVILIANS.length];
+    : streetLook(i, persona);
   const s = look.height / 1.78;
   if (humanoidReady()) { // skinned humanoid with real clips (humanoid.js) when downloaded
     const rig = makeSkinned(look, {height: 1.78 * s, shadows: false}), g = new THREE.Group(); g.add(rig.root);
@@ -230,7 +230,7 @@ export function createOpenWorld(api) {
     return best;
   };
   const busHub = DATA.transit ? {x: DATA.transit.x, y: DATA.transit.y} : null;
-  const traffic = new Traffic(graph, LOW ? {maxCars: 9, maxPeds: 12, busHub, maxBuses: 1} : {maxCars: 22, maxPeds: 26, busHub, maxBuses: 2}); // downtown should feel busy; scaled by time of day
+  const traffic = new Traffic(graph, {regional:true, maxCars: LOW ? 9 : 22, maxPeds: LOW ? 12 : 26, busHub, maxBuses: LOW ? 1 : 2}); // downtown should feel busy; scaled by time of day
   // Transit Center sign on the street in front of the real building (the building itself comes from OSM).
   if (busHub) {
     let best = null;
@@ -1462,7 +1462,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       if (car.placed) obstacles.push({x: car.x, y: car.y, r: 2.2});
       const scared = driving && Math.abs(car.speed) > 4 ? [{x: car.x, y: car.y, r: 7, t: 1}] : [];
       for (const c of police.cars) obstacles.push({x: c.v.x, y: c.v.y, r: 2.2, id: c.id});
-      traffic.update(dt, {player: {x: me.x, y: me.y}, obstacles, hidden, carMotionAllowed:trafficMotionAllowed, carSpawnAllowed: (x,y) => loaded(x,y) && !colliderHit(x,y,groundAt(x,y)+.7), commotion: [...commotion, ...scared], blocked: walkBlocked, sidewalk:pedSidewalk, sirens: police.sirens, ...(api.world ? {density: api.world().density, rain: api.world().rain, hour:api.world().hour} : {})});
+      traffic.update(dt, {player: {x: me.x, y: me.y}, obstacles, hidden, carMotionAllowed:trafficMotionAllowed, carSpawnAllowed: (x,y) => loaded(x,y) && !colliderHit(x,y,groundAt(x,y)+.7), commotion: [...commotion, ...scared], blocked: walkBlocked, sidewalk:pedSidewalk, sirens: police.sirens, ...(api.world ? {density: api.world().density, rain: api.world().rain, hour:api.world().hour, day:api.world().day} : {})});
       for (const ev of traffic.events.splice(0)) if (ev.type === 'honk') { const d = camera.position, f = viewDir(), dx = ev.x - d.x, dy = ev.y + d.z, L = Math.hypot(f.x, f.y) || 1; blip('horn', {x: dx * f.y / L - dy * f.x / L, y: dx * f.x / L + dy * f.y / L}); }
       npcAudioTick(dt);
       police.update(dt);
@@ -1488,7 +1488,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
           pedPool.delete(p.id);
           canUpgrade = false;
         }
-        live.add(p.id); const m = meshFor(pedPool, p.id, () => pedModel(p.look));
+        live.add(p.id); const m = meshFor(pedPool, p.id, () => pedModel(p.look, null, p.persona));
         const d = Math.hypot(p.x - me.x, p.y - me.y);
         m.visible = d < 130; m.position.copy(V3(p.x, p.y, walkGroundAt(p.x, p.y)));
         const yaw=p.heading-Math.PI/2, turn=m.userData.pedYaw===undefined?0:Math.atan2(Math.sin(yaw-m.rotation.y),Math.cos(yaw-m.rotation.y));
