@@ -1,0 +1,111 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-29",
+  "use": "Commercial building",
+  "address": "10 Franklin Street",
+  "built": "about 1954",
+  "about": "Built for the Monroe County Savings Bank by Roland Yaeger in the Colonial Revival style.",
+  "tenants": [
+   {
+    "name": "Tenant not confirmed",
+    "kind": "Shop or restaurant",
+    "where": "street floor",
+    "status": "not confirmed"
+   }
+  ],
+  "evidence": "The corner and the East Main Street side follow a photograph of April 2024; the Franklin Street side and the roof follow aerial photographs. The two backs are estimates. The red sign over the door could not be read, so none is shown.",
+  "sources": [
+   "https://commons.wikimedia.org/wiki/File:Monroe_County_Savings_Bank_Building,_Franklin_Street_and_Main_Street,_Rochester,_NY_(54420291160).jpg",
+   "https://www.templebuilding.com/"
+  ],
+  "signs": {}
+ },
+ "photos": [
+  {
+   "url": "https://commons.wikimedia.org/wiki/File:Monroe_County_Savings_Bank_Building,_Franklin_Street_and_Main_Street,_Rochester,_NY_(54420291160).jpg",
+   "credit": "Warren LeMay, April 9, 2024, CC BY-SA 2.0 (looked at only)",
+   "shows": "Corner, East Main Street side, cupola"
+  },
+  {
+   "url": "https://www.templebuilding.com/",
+   "credit": "Temple Building (looked at only)",
+   "shows": "Franklin Street side and roof from the air"
+  }
+ ],
+ "evidence": "One street photograph and two aerial ones, OSM outline, LiDAR heights.",
+ "views": {
+  "tenfranklin-corner": {
+   "note": "Corner of East Main and Franklin",
+   "x": -655,
+   "y": 527,
+   "h": 1.7,
+   "yaw": 12,
+   "pitch": 14,
+   "fov": 78,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "tenfranklin-main": {
+   "note": "East Main Street side",
+   "x": -643,
+   "y": 530,
+   "h": 1.7,
+   "yaw": 28,
+   "pitch": 14,
+   "fov": 75,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "tenfranklin-franklin": {
+   "note": "Franklin Street side",
+   "x": -690,
+   "y": 540,
+   "h": 1.7,
+   "yaw": 318,
+   "pitch": 14,
+   "fov": 82,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "tenfranklin-air": {
+   "note": "Roof and cupola",
+   "x": -656,
+   "y": 522,
+   "h": 15,
+   "yaw": 8,
+   "pitch": -6,
+   "fov": 65,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

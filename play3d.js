@@ -59,6 +59,8 @@ import {addPuddles, addLowRelief, updateReflection} from '/wet_reflect.js';
 import {attach as attachRelief, detach as detachRelief, RELIEF as STREET_RELIEF} from '/relief3d.js';
 import {build as buildDefects} from '/defects3d.js';
 import {initPavement, attachPavement, detachPavement, pave, GRAIN, PAVE} from '/pavement3d.js';
+import {buildHighwayVisuals,weatherHighwayBarrier} from '/highway_visuals3d.js';
+import {roadVisualIndex} from '/highway_visual_core.mjs';
 import {FAMILIES as CITY, classify, lookOf, zoneEligible} from '/city_families.mjs';
 import {FormBatch, tickForms} from '/forms3d.js';
 import {KIT, KIT_SPECS, buildKit, MAIN_STREET, mainStreetSpec, streetHeight} from '/kit3d.js';
@@ -232,32 +234,84 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(viewDistance + 200, 48, 24),
     sunCol: {value: new THREE.Color(0xfff5e6)}, cover: {value: .35}, cloudDark: {value: 0}, night: {value: 0}, time: {value: 0}, detail: {value: LOW ? 0 : 1}},
   vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: `uniform vec3 top, bottom, sunDir, sunCol; uniform float cover, cloudDark, night, time, detail; varying vec3 p;
-    float h(vec2 q){ return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
-    float n(vec2 q){ vec2 i = floor(q), f = fract(q); f = f * f * (3. - 2. * f);
-      return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
-    float fbm(vec2 q){ float a = .5, s = 0.; for (int k = 0; k < 5; k++) { s += a * n(q); q = q * 2.03 + vec2(1.7, 9.2); a *= .5; } return s; }
+    // Cheap non-periodic hash (no trigonometric noise in the cloud field).
+    float h(vec2 q){
+      vec3 a=fract(vec3(q.xyx)*.1031); a+=dot(a,a.yzx+33.33);
+      return fract((a.x+a.y)*a.z);
+    }
+    float n(vec2 q){
+      vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);
+      return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);
+    }
+    // Analytic slope reuses the four noise corners; directional lighting
+    // does not require another texture/noise lookup.
+    vec3 nSlope(vec2 q){
+      vec2 i=floor(q),f=fract(q),u=f*f*(3.-2.*f),du=6.*f*(1.-f);
+      float a=h(i),b=h(i+vec2(1,0)),c=h(i+vec2(0,1)),e=h(i+vec2(1,1));
+      return vec3(mix(mix(a,b,u.x),mix(c,e,u.x),u.y),
+        mix(b-a,e-c,u.y)*du.x,mix(c-a,e-b,u.x)*du.y);
+    }
+    const mat2 turn=mat2(.8,.6,-.6,.8);
     void main(){
-      vec3 d = normalize(p); float t = clamp(d.y * 1.6 + .05, 0., 1.);
-      vec3 col = mix(bottom, top, pow(t, .7));
-      vec3 s = normalize(sunDir); float mu = max(dot(d, s), 0.), up = smoothstep(-.05, .1, s.y);
-      // Glow around the sun (wide haze plus a tight halo) and the disc itself.
-      col += sunCol * (pow(mu, 8.) * .18 + pow(mu, 64.) * .35) * up * (1. - night * .8) * (1. - cover * .6);
-      float disc = smoothstep(.999980, .999995, mu) * up * (1. - night) * (1. - smoothstep(.55, .9, cover));
-      col = mix(col, sunCol * 8., disc);
-      // Stars at night (fixed to the sky, twinkling slightly), hidden by cloud.
-      if (night > .01 && d.y > 0.) { vec2 g = d.xz / (d.y + .35) * 180.; float st = step(.9965, h(floor(g))) * (.6 + .4 * sin(time * 3. + h(floor(g) + 7.) * 40.));
-        col += vec3(st) * night * smoothstep(0., .25, d.y) * (1. - cover); }
-      if (detail > .5 && d.y > -.02) {
-        // Clouds on a plane above the camera: two fbm layers drifting with the wind.
-        vec2 q = d.xz / (d.y + .12) * 1.6 + vec2(time * .006, time * .002);
-        float c = fbm(q) * .65 + fbm(q * 2.7 - vec2(time * .01, 0.)) * .35;
-        float k = smoothstep(1. - cover * .95 - .18, 1. - cover * .95 + .22, c) * smoothstep(-.02, .18, d.y);
-        float shade = clamp(fbm(q + s.xz * .08) - c + .55, 0., 1.); // brighter toward the sun-facing edges
-        vec3 lit = mix(vec3(.72, .74, .78), vec3(1.), shade) * mix(vec3(1.), sunCol, .35 * up);
-        vec3 cc = mix(lit, mix(bottom, vec3(.34, .36, .39), .6), cloudDark);
-        cc = mix(cc, top * .35 + vec3(.03, .035, .05), night * .9);
-        cc += sunCol * pow(mu, 12.) * .35 * up * (1. - cloudDark); // silver lining
-        col = mix(col, cc, k * .92);
+      vec3 d=normalize(p);float t=clamp(d.y*1.6+.05,0.,1.);
+      vec3 col=mix(bottom,top,pow(t,.7));
+      vec3 s=normalize(sunDir);float mu=max(dot(d,s),0.),up=smoothstep(-.05,.1,s.y);
+      // Preserve the clock/weather's sun colour, bright disc and broad haze.
+      col+=sunCol*(pow(mu,8.)*.18+pow(mu,64.)*.35)*up*(1.-night*.8)*(1.-cover*.6);
+      float disc=smoothstep(.999980,.999995,mu)*up*(1.-night)*(1.-smoothstep(.55,.9,cover));
+      col=mix(col,sunCol*8.,disc);
+      if(night>.01&&d.y>0.){
+        vec2 g=d.xz/(d.y+.35)*180.;float st=step(.9965,h(floor(g)))*(.6+.4*sin(time*3.+h(floor(g)+7.)*40.));
+        col+=vec3(st)*night*smoothstep(0.,.25,d.y)*(1.-cover);
+      }
+      // Both quality modes render clouds. The Low path uses only five 2D
+      // noise samples, two projected layers, no texture fetch or ray marches.
+      // Extra fine edge shape is restricted to Auto. Layer offsets/rotation
+      // and non-integer scale avoid mirrored or visibly tiled formations.
+      if(d.y>-.025){
+        vec2 ray=d.xz/(max(0.,d.y)+.13);
+        vec2 wind=vec2(time*.0055,time*.0018);
+        float distanceFade=smoothstep(-.025,.15,d.y);
+        float lightAir=smoothstep(.015,.36,d.y);
+        float nightBlend=night*(.7+.3*night);
+        // High, wispy cirrus drift independently above the deeper banks.
+        vec2 hi=turn*ray*.95+vec2(81.7,-42.9)+wind*.38;
+        hi.y*=2.6;
+        float wisps=n(hi);
+        if(detail>.5)wisps=.67*wisps+.33*n(turn*hi*2.31+vec2(-7.3,15.1));
+        float veil=smoothstep(.58-.09*cover,.78-.09*cover,wisps)*.28;
+        veil*=smoothstep(.015,.21,d.y)*(1.-.75*smoothstep(.65,1.,cover));
+        vec3 highDay=mix(vec3(.74,.83,.96),sunCol,.28*up);
+        vec3 highNight=mix(top,bottom,.25)*.58+vec3(.007,.009,.014);
+        vec3 highCloud=mix(highDay,highNight,nightBlend);
+        col=mix(col,mix(bottom,highCloud,lightAir),veil);
+        // Lower cumulus/stratocumulus layer. A broad warp, three staggered
+        // octaves and directional shading give big rounded bodies with
+        // coherent darker undersides, not a flat pattern of white patches.
+        vec2 q=ray*mix(2.6,1.65,cloudDark)+wind+vec2(-23.6,19.2);
+        float broad=n(q*.46+vec2(12.7,-5.1));
+        q+=(broad-.5)*vec2(1.3,-.95);
+        vec3 sampleCloud=nSlope(q);float shape=sampleCloud.x;
+        vec2 q2=turn*q*2.11+vec2(17.2,8.9);
+        vec2 q3=turn*q2*2.67+vec2(-8.4,11.5);
+        float density=.47*shape+.29*n(q2)+.24*n(q3);
+        if(detail>.5){ density=.93*density+.07*n(turn*q3*2.31+vec2(2.7,29.4)); }
+        density+=(broad-.5)*.09;
+        float threshold=mix(.725,.235,cover);
+        float alpha=smoothstep(threshold-.044,threshold+.065,density)*distanceFade;
+        float core=smoothstep(threshold+.025,threshold+.23,density);
+        float light=clamp(.77-dot(sampleCloud.yz,s.xz)*.55-core*.40+pow(mu,12.)*.10,0.,1.);
+        vec3 shade=mix(vec3(.25,.31,.40),top*.66,cloudDark);
+        vec3 lit=mix(vec3(.98,1.0,1.04),sunCol*.98+vec3(.02),.43*up);
+        lit=mix(lit,mix(top,bottom,.6)+vec3(.05),cloudDark*.90);
+        vec3 cloud=mix(shade,lit,light);
+        cloud+=sunCol*pow(mu,32.)*.13*up*(1.-cloudDark);
+        // distant cloud bases melt into the same fog/horizon colour;
+        // nights keep deep blue cloud silhouettes with restrained city glow.
+        vec3 nightCloud=mix(top*.65,bottom*.62,.38)+vec3(.009,.012,.018)*(1.-cloudDark*.4);
+        cloud=mix(cloud,nightCloud,nightBlend);
+        cloud=mix(bottom,cloud,lightAir);
+        col=mix(col,cloud,alpha*.96);
       }
       gl_FragColor = vec4(col, 1.);
       #include <tonemapping_fragment>
@@ -589,7 +643,7 @@ function paverMaterial() {
 }
 const CURB = new THREE.MeshStandardMaterial({color:0xcdc9bf,roughness:.78,side:THREE.DoubleSide});
 // Highway roadside: cast-concrete median barrier and galvanised W-beam guardrail (generic NY-style, estimated).
-const BARRIER = new THREE.MeshStandardMaterial({color: 0xb9b4a9, roughness: .86});
+const BARRIER = weatherHighwayBarrier(new THREE.MeshStandardMaterial({color: 0xb9b4a9, roughness: .86}));
 const GUARDRAIL = new THREE.MeshStandardMaterial({color: 0xa9adb0, roughness: .38, metalness: .65});
 // Cross-sections as [offset from the road edge (m, outward), height (m)], bottom inner edge first.
 const JERSEY = [[-.3, 0], [-.25, .08], [-.1, .33], [-.08, .82], [.08, .82], [.1, .33], [.25, .08], [.3, 0]];
@@ -983,29 +1037,27 @@ let world = null, stream = null, detail = null, detailSet = new Set(), reliefInf
 const surfaceAvailable=(info,id)=>!!info?.ready&&(!Array.isArray(info.chunks)||info.chunks.includes(id));
 
 async function detailFor(id) {
-  { const [size, i, j] = id.split(':').map(Number); await photorealAround((i + .5) * size, (j + .5) * size, size); } // which photographic buildings stand here (photoreal3d.js)
-  const facades = await fetch('/api/facades?snapshot='+encodeURIComponent(world.id)+'&id='+encodeURIComponent(id)).then(r=>r.ok?r.json():[]).catch(()=>[]);
-  const reviewed = await Promise.all(facades.map(async f=>{try{const texture=await loader.loadAsync('/api/facade/photo?key='+encodeURIComponent(f.key));texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=anisotropy;return {...f,texture};}catch{return null;}}));
-  const game = await fetch('/api/game-buildings?snapshot='+encodeURIComponent(world.id)+'&id='+encodeURIComponent(id)).then(r=>r.ok?r.json():null).catch(()=>null);
-  if(game?.materials){
-    await Promise.all(game.materials.map(async batch=>{
-      if(!batch.texture)return;
-      try{
-        batch.photo=await loader.loadAsync('/api/game-texture?name='+encodeURIComponent(batch.texture));
-        batch.photo.colorSpace=THREE.SRGBColorSpace;batch.photo.anisotropy=anisotropy;
-      }catch{}
-    }));
-  }
-  // Cracks and joints found in Mapillary street photos (world_defects.py): not on Low.
-  const defects = surfaceAvailable(defectsInfo,id) && (!LOW || window.ROC?.web) ? await fetch('/api/detail/defects?id=' + encodeURIComponent(id)).then(r => r.ok ? r.json() : null).catch(() => null) : null;
-  if (!detailSet.has(id)) return {data: null, texture: null, game, reviewed, defects};
-  const [data, texture, relief] = await Promise.all([
-    fetch('/api/detail/chunk?id=' + encodeURIComponent(id)).then(r => r.ok ? r.json() : null).catch(() => null),
-    loader.loadAsync('/api/detail/ortho?id=' + encodeURIComponent(id)).catch(() => null),
-    // Measured street relief (County LiDAR 2017): puddles and uneven shading, not on Low.
-    surfaceAvailable(reliefInfo,id) && (!LOW || window.ROC?.web) ? fetch('/api/detail/relief?id=' + encodeURIComponent(id)).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null) : null]);
-  if (texture) { texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = anisotropy; texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping; }
-  return {data, texture, game, reviewed, relief, defects};
+  // These reads are independent; load each in parallel, but never publish a
+  // chunk until its geometry and all existing photographic inputs have settled.
+  const [size, i, j] = id.split(':').map(Number),
+    photorealReady = photorealAround((i+.5)*size,(j+.5)*size,size),
+    addr = '?snapshot='+encodeURIComponent(world.id)+'&id='+encodeURIComponent(id),
+    facadeReady = fetch('/api/facades'+addr).then(r=>r.ok?r.json():[]).catch(()=>[]).then(facades=>Promise.all(facades.map(async f=>{try{const texture=await loader.loadAsync('/api/facade/photo?key='+encodeURIComponent(f.key));texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=anisotropy;return {...f,texture};}catch{return null;}}))),
+    gameReady = fetch('/api/game-buildings'+addr).then(r=>r.ok?r.json():null).catch(()=>null).then(async game=>{
+      if(game?.materials)await Promise.all(game.materials.map(async batch=>{
+        if(!batch.texture)return;
+        try{batch.photo=await loader.loadAsync('/api/game-texture?name='+encodeURIComponent(batch.texture));batch.photo.colorSpace=THREE.SRGBColorSpace;batch.photo.anisotropy=anisotropy;}catch{}
+      }));
+      return game;
+    }),
+    defectsReady = surfaceAvailable(defectsInfo,id) && (!LOW || window.ROC?.web) ? fetch('/api/detail/defects?id='+encodeURIComponent(id)).then(r=>r.ok?r.json():null).catch(()=>null) : null,
+    hasDetail = detailSet.has(id),
+    dataReady = hasDetail ? fetch('/api/detail/chunk?id='+encodeURIComponent(id)).then(r=>r.ok?r.json():null).catch(()=>null) : null,
+    textureReady = hasDetail ? loader.loadAsync('/api/detail/ortho?id='+encodeURIComponent(id)).catch(()=>null) : null,
+    reliefReady = hasDetail && surfaceAvailable(reliefInfo,id) && (!LOW || window.ROC?.web) ? fetch('/api/detail/relief?id='+encodeURIComponent(id)).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null) : null;
+  const [, reviewed, game, defects, data, texture, relief] = await Promise.all([photorealReady,facadeReady,gameReady,defectsReady,dataReady,textureReady,reliefReady]);
+  if(texture){texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=anisotropy;texture.wrapS=texture.wrapT=THREE.ClampToEdgeWrapping;}
+  return {data,texture,game,reviewed,relief,defects};
 }
 
 const trimMaterial = new THREE.MeshStandardMaterial({color:0xaaa599,roughness:.65});
@@ -1330,6 +1382,19 @@ function buildChunk(id, features, d, streets) {
         posts.forEach(([x, y, h], i) => { m.makeTranslation(x, h, -y); im.setMatrixAt(i, m); });
         im.computeBoundingSphere(); im.castShadow = true; group.add(im); disposables.push(im.geometry);
       }
+    }
+    // Optical wear and representative guide panels only on verified road
+    // surfaces/clear mapped margins. Never add collision or routing records.
+    if(features.some(f=>f.kind==='road'&&/^(motorway|trunk)(_link)?$/.test(f.tags?.highway||''))){
+      const waterRings=features.filter(f=>f.kind==='water'&&f.geometry?.type==='Polygon').map(rings),visualRoad=roadVisualIndex(roadRings);
+      const safeSupport=(x,y)=>[[0,0],[.36,0],[-.36,0],[0,.36],[0,-.36]].every(([u,v])=>{
+        const X=x+u,Y=y+v;if(!Number.isFinite(meshHeight(X,Y))||visualRoad(X,Y)||Water.waterAt(X,Y)||Water.nearDeck(X,Y,.8)!==null||photorealCovers(X,Y))return false;
+        if(borders.some(s=>insideSurface(X-x0,Y-y0,s.rings)))return false;
+        if(waterRings.some(rs=>rs.length&&insideSurface(X,Y,rs)))return false;
+        return !plots.some(p=>insideRing(X,Y,p.ring));
+      });
+      const highwayVisuals=buildHighwayVisuals({features,bounds:[x0,y0,x1,y1],ground:meshHeight,onRoad:visualRoad,safeSupport,low:LOW});
+      if(highwayVisuals.group.children.length){group.add(highwayVisuals.group);disposables.push(...highwayVisuals.disposables);}
     }
     add(parking.geometry(),ROAD,false,true); layPaint(add(bike.geometry(),BIKE_LANE,false,true),-3); add(grass.geometry(),GRASS,false,true); add(plaza.geometry(),PLAZA,false,true);
   } else for (const f of features) {
@@ -2500,11 +2565,11 @@ function vehicleGroundAt(x,y,z){
 }
 
 let WEATHER = null, RADIO = null, LIFE = null, SHELL = null;
-function writeSave() { if(REVIEW||sibleyTour||driveDemo||storyPreview||failure.active||TRAVEL||FLIGHT?.active)return; try { const s = OW?.save?.(CLOCK); if (s) {
+function writeSave() { if(REVIEW||sibleyTour||driveDemo||storyPreview||failure.active||TRAVEL||FLIGHT?.active)return false; try { const s = OW?.save?.(CLOCK); if (s) {
     const floor=sibleyHall.height(me.x,me.y,me.z);
     if(!s.driving && floor!==null && floor>12) s.player.sibleyZ=floor;
-    localStorage.setItem(SAVE_KEY, JSON.stringify(s));
-  } } catch {} }
+    localStorage.setItem(SAVE_KEY, JSON.stringify(s));return true;
+  } } catch {} return false; }
 addEventListener('pagehide', () => { if (me.ready && SHELL?.playing) writeSave(); });
 function applySettings(st, key) {
   configureSound(st);setAudioQuality(LOW);
@@ -2696,12 +2761,30 @@ function placeCamera() {
 // Spawn, HUD, loop
 
 let spawnPoint = null, SAVE = null, CLOCK = null, skyT = 0, saveT = 0;
+// Spawn probes use loaded terrain and the same upright capsule as movement.
+// A fixed z=0 probe misses any collider above sea level. Keep valid deck
+// heights and, if low overhead blocks the usual drop, place feet directly
+// above the surface instead of rejecting an otherwise walkable road.
+function clearSpawnHeight(x,y,floor,drop=.5,allowWater=false){
+  if(!loaded(x,y)||!Number.isFinite(floor))return null;
+  const water=allowWater?null:Water.waterAt(x,y);
+  if(water&&water.level>floor+.55)return null;
+  const feet=floor+.05,opts={includeOccupied:true};
+  if(characterSolid(x,y,feet,opts))return null;
+  const lifted=floor+drop;
+  return characterSolid(x,y,lifted,opts)?feet:lifted;
+}
 function findSpawn(target = spawnPoint) {
   const [tx, ty] = target;
   let best = null;
   for (const c of stream.cache.values()) for (const f of c.features) {
     if (f.kind !== 'road' || ['motorway', 'trunk', 'motorway_link'].includes(f.tags?.highway)||(f.tags?.bridge&&f.tags.bridge!=='no')||(f.tags?.tunnel&&f.tags.tunnel!=='no')||Number(f.tags?.layer)||f.tags?.indoor==='yes') continue;
-    for (const [x, y] of f.points) { const d = Math.hypot(x - tx, y - ty); if ((!best || d < best.d) && (!regionMap||regionMap.contains(x,y)) && !colliderHit(x, y, walkGroundAt(x, y) + 1)) best = {x, y, d, name: f.name}; }
+    for (const [x,y] of f.points) {
+      const d=Math.hypot(x-tx,y-ty);
+      if((best&&d>=best.d)||(regionMap&&!regionMap.contains(x,y))||!loaded(x,y))continue;
+      const z=clearSpawnHeight(x,y,walkGroundAt(x,y));
+      if(z!==null)best={x,y,z,d,name:f.name};
+    }
   }
   return best;
 }
@@ -2718,12 +2801,19 @@ function respawn(home = true) {
   }
   const target = !home && SAVE ? [SAVE.player.x, SAVE.player.y] : spawnPoint;
   const s = findSpawn(target); if (!s) return false;
-  if(home)OW?.cancelInteraction?.();
-  me.x = s.x; me.y = s.y; me.z = walkGroundAt(s.x, s.y) + 0.5; me.vz = 0; me.ready = true;
+  if(home){
+    OW?.cancelInteraction?.();
+    // A blocked door may leave the old car occupied. Explicit respawn can
+    // release to the already validated destination without forcing a walk
+    // through that door; otherwise do not pretend the reset completed.
+    if(OW?.driving&&!OW.releaseAt?.({x:s.x,y:s.y,z:s.z,heading:me.heading}))return false;
+  }
+  me.x=s.x;me.y=s.y;me.z=s.z;me.vz=0;me.ready=true;
   if (!home && SAVE) {
     const {x,y,z,sibleyZ,heading}=SAVE.player;
     const floor=(Number.isFinite(sibleyZ)?sibleyHall.height(x,y,sibleyZ):null)??(SAVE.driving?vehicleGroundAt(x,y,Number.isFinite(z)?z+.6:undefined):walkGroundAt(x,y,Number.isFinite(z)?z+.6:undefined));
-    if ((!regionMap||regionMap.contains(x,y))&&!colliderHit(x,y,floor+.5)) Object.assign(me,{x,y,z:floor+.3,heading:heading||0});
+    const savedZ=(!regionMap||regionMap.contains(x,y))?clearSpawnHeight(x,y,floor,.3,true):null;
+    if(savedZ!==null)Object.assign(me,{x,y,z:savedZ,heading:heading||0});
   }
   if (!home && SAVE) OW?.restore?.(SAVE);
   return true;
@@ -2798,7 +2888,7 @@ function travelTick(dt) {
     const s=findSpawn([T.x,T.y]);if(!s&&T.t<25)return;
     p=s&&s.d<250?s:{x:T.x,y:T.y};
   }
-  me.x=p.x;me.y=p.y;me.z=T.strict?p.z+(T.returning?0:.12):walkGroundAt(p.x,p.y)+.5;me.vz=0;if(T.strict){me.vx=me.vy=0;me.drawZ=null;me.speed=0;me.grounded=true;}me.heading=T.strict?p.heading:Math.atan2(T.y-p.y,T.x-p.x)+Math.PI;me.ready=true;
+  me.x=p.x;me.y=p.y;me.z=T.strict?p.z+(T.returning?0:.12):(p.z??walkGroundAt(p.x,p.y)+.5);me.vz=0;if(T.strict){me.vx=me.vy=0;me.drawZ=null;me.speed=0;me.grounded=true;}me.heading=T.strict?p.heading:Math.atan2(T.y-p.y,T.x-p.x)+Math.PI;me.ready=true;
   if(typeof OW!=='undefined'&&OW?.driving&&!T.returning)OW.releaseAt?.({x:me.x,y:me.y,z:me.z,heading:me.heading});
   TRAVEL = null;
   window.rocLoading?.stop?.(travelEl);travelEl.classList.remove('roc-loading-view');
@@ -2936,7 +3026,11 @@ function loop(now) {
   if (me.ready && loadWait) { loadWait = 0; document.getElementById('loadReport')?.remove(); }
   input?.poll(navigator.getGamepads?.(),OW?.driving||FLIGHT?.flying?'drive':'walk');
   failure.tick(realDt);
-  const failing=failure.active, paused=!failing&&(!!OW?.story?.phoneOpen||gps.tick(OW?.wheelOpen||SHELL?.paused||FLIGHT?.active?null:input,now,dt)||!!SHELL?.paused);
+  const failing=failure.active;
+  // Consume the shell transition before stepping gameplay. Returning from a
+  // controller menu cannot also trigger movement/interact on this frame.
+  const shellInputHandled=!failing&&(!OW?.wheelOpen&&!OW?.shopOpen||SHELL?.paused)&&!!SHELL?.controller(input);
+  const paused=!failing&&(shellInputHandled||!!OW?.story?.phoneOpen||gps.tick(OW?.wheelOpen||SHELL?.paused||FLIGHT?.active?null:input,now,dt)||!!SHELL?.paused);
   const audioBlocked=paused||!!TRAVEL||!SHELL?.playing||!!SHELL?.opaqueMenu;
   quietWorld(audioBlocked&&!failing);
   if(paused||controlsLocked()){keys.clear();tapped.clear();}
@@ -3026,8 +3120,21 @@ function recordPerf(fps, frameCost) {
   try { localStorage.setItem('roc.perf.v1', JSON.stringify({at: Date.now(), fps: Math.round(recent.reduce((s, v) => s + v, 0) / (recent.length || 1)) || Math.round(fps), ...frameCost, heap_mb: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null, quality: LOW ? 'Low' : profileName === 'Workstation' ? 'Workstation' : 'Auto', gpu: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : null})); } catch { /* storage full or blocked */ }
 }
 async function start() {
+  // The existing menu and settings are available while map/materials prepare.
+  // A choice queues once; the world cannot be interacted with before me.ready.
+  let selectedMode=null;
+  const initShell=()=>SHELL = createShell({ready: () => me.ready, respawn: (...a) => { FLIGHT?.abort(); return respawn(...a); },
+    airport: () => { if (!FLIGHT?.airport || OW?.driving || !me.ready || controlsLocked()) { toast(OW?.driving ? 'Get out of the car first.' : 'The airport is not available right now.'); return; } FLIGHT.abort(); respawnAt(RAMP, ['Rochester airport', 'The club planes on the ramp are yours to fly. Walk up to any parked aircraft and press E.'], () => { cam.yaw = RAMP.heading - Math.PI / 2; writeSave(); }, {strict: true, spot: RAMP}); },
+    sewer:()=>{if(!sewers.enter())toast('The fictional underground area is available on foot during normal play.');}, onStart: mode => { selectedMode=mode; OW?.story?.enable(mode==='story'); if (SHELL?.settings.radio && OW?.driving) RADIO.toggle(true); },
+    onTitle: () => { selectedMode=null; if(storyPreview){location.replace(normalStoryURL(location.href).href);return;} if (me.ready) writeSave(); OW?.story?.enable(false); },
+    onPause: p => { keys.clear(); if (p && RADIO?.on) RADIO.ctx?.suspend?.(); else if (RADIO?.on) RADIO.ctx?.resume?.(); },
+    canPause: () => me.ready&&!controlsLocked()&&!gps.opened&&!OW?.story?.phoneOpen,
+    progress: () => Math.min(1, [...chunks.values()].filter(c => c.group).length / 3), loadNote: () => `Streaming Rochester… ${[...chunks.values()].filter(c => c.group).length} blocks ready`,
+    where: () => ({street: stream?nearestRoad():'Loading Rochester…', area: (regionMap ? regionMap.describe(me.x, me.y) + ' · ' : '') + (CLOCK?.label || '')}),
+    apply: applySettings});
+  if(window.ROC?.web)initShell();
   const d = await fetch('/api/snapshot').then(r => r.json());
-  if (!d.world) { $('loading').innerHTML = '<h2>World unavailable</h2><p>Try again when the next game update is published.</p>'; return; }
+  if (!d.world) { if(SHELL)SHELL.bootFailed?.('World unavailable. Try again when the next game update is published.');else $('loading').textContent='World unavailable. Try again when the next game update is published.';return; }
   world = d.world; detail = d.detail; reliefInfo = d.relief || null; defectsInfo = d.defects || null;
   detailSet = new Set(detail?.chunks || []);
   spawnPoint = d.spawn3d || world.spawn;
@@ -3055,12 +3162,20 @@ async function start() {
   const gameplayRequest=fetch('/gameplay.json').then(r=>r.ok?r.json():null).catch(()=>null);
   const loadActor=()=>loadHumanoid().then(()=>{upgradeHero();if(!humanoidReady())offerAssets();});
   const quickStart=LOW&&!HOLD&&!REVIEW;
+  function primeStream(point){
+    stream = new ChunkStream(world,{radius:QUALITY.radius,max_chunks:QUALITY.max_chunks,ram_mb:QUALITY.ram_mb,publish_ms:200,streets:true},()=>{});
+    stream.tick(...point);
+  }
+  // Default spawn is part of the published snapshot; start it immediately.
+  // Saved/review positions are validated against the exact region first.
+  if(!SAVE&&!REVIEW)primeStream(spawnPoint);
   const modelIndex=initPhotoreal(scene, {low: LOW, extensions: renderer.extensions, viewDistance, changed: e => {
     if (e.key === 'sibley') { const clock = SHARED?.items?.find(it => it.p.id === 'lp.sibley-clock-tower'); if (clock) { clock.obj?.removeFromParent?.(); clock.obj = new THREE.Object3D(); } } // the model has its own
     placeCrowns(); renderer.shadowMap.needsUpdate = true; }});
   const buildReady=loadBuild(d);
-  await Promise.all([initPavement(loader,LOW,anisotropy),loadPhotographicMaterials(),quickStart?null:loadUrbanLighting(),loadPhotoLooks(),loadSibley(),loadLibertyPhotos(),loadProps(),quickStart?null:loadActor(),buildReady,modelIndex,regionReady,
-    fetch('/api/massing?snapshot='+encodeURIComponent(world.id)).then(r=>r.ok?r.json():null).then(m=>{MASSING=m?.buildings||{};}).catch(()=>{})]);
+  const assetsReady=Promise.all([initPavement(loader,LOW,anisotropy),loadPhotographicMaterials(),quickStart?null:loadUrbanLighting(),loadPhotoLooks(),loadSibley(),loadLibertyPhotos(),loadProps(),quickStart?null:loadActor(),buildReady,modelIndex,
+    fetch('/api/massing?snapshot='+encodeURIComponent(world.id)).then(r=>r.ok?r.json():null).then(m=>{MASSING=m?.buildings||{};}).catch(()=>{})]).then(()=>null,error=>({error}));
+  await regionReady;
   if(REVIEW&&regionMap&&!regionMap.contains(...REVIEW)){
     $('loading').textContent='This spot is outside the ROC Bottom story region. Return to the map and choose another location.';return;
   }
@@ -3070,13 +3185,18 @@ async function start() {
     if(!regionMap.contains(SAVE.player.x,SAVE.player.y)){SAVE.player={x:spawnPoint[0],y:spawnPoint[1],heading:0};SAVE.driving=false;SAVE.car=null;}
     else if(SAVE.car&&!regionMap.contains(SAVE.car.x,SAVE.car.y)){SAVE.car=null;SAVE.driving=false;}
   }
+  // Prime exactly the same spawn-local stream used by loop(). Its first three
+  // requests overlap the remaining asset reads without building a single mesh
+  // early (massing, facade registry, textures and collision data stay coherent).
+  if(!stream)primeStream(REVIEW || (SAVE?[SAVE.player.x,SAVE.player.y]:spawnPoint));
+  const assetFailure=await assetsReady;if(assetFailure)throw assetFailure.error;
   // Gameplay spots (the player's car, mission stands, the transit center) stay free of parked cars.
   const gameplayData = await gameplayRequest;
   for (const p of Object.values(gameplayData?.spots || {})) if (Number.isFinite(p?.x) && Number.isFinite(p?.y)) PARK_CLEAR.push([p.x, p.y, 16]);
   if (gameplayData?.transit) PARK_CLEAR.push([gameplayData.transit.x, gameplayData.transit.y, 45]);
   await listReconstructions(); // before chunks: buildings with a RealityScan model skip their fallback
   loadReconstructions(scene, {low: LOW}).catch(e => console.warn('RealityScan models unavailable', e));
-  stream = new ChunkStream(world, {radius: QUALITY.radius, max_chunks: QUALITY.max_chunks, ram_mb: QUALITY.ram_mb, publish_ms: 200, streets: true}, () => {});
+
   // The airport and flying: optional too. Made before the open world, so E gets in a plane when you stand beside one.
   if (!REVIEW && !sibleyTour && !driveDemo) try {
     const data = await fetch('/airport_roc.json').then(r => r.ok ? r.json() : null).catch(() => null);
@@ -3091,8 +3211,8 @@ async function start() {
   try {
     const data = gameplayData;
     if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, renderer, physics, physicsDrive:new RapierDriveAdapter(physics,preparePhysics), me, cam, keys, input, colliderHit, characterSolid, vehicleHullHit, walkGroundAt, vehicleGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
-      stream: () => stream, sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, storyPreview, busy: () => controlsLocked()||inspector.open||!!SHELL?.paused||!!FLIGHT?.active, playing:()=>!!SHELL?.playing&&!SHELL?.paused&&!controlsLocked(), failureActive:()=>failure.active, failure:(kind,reset)=>kind==='flatlined'?failure.TriggerFlatlined(reset):failure.TriggerCuffed(reset), storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock: (fx, fy, s) => knockDown(me, fx, fy, s),
-      world: () => ({hour: CLOCK?.hour ?? 19, rain: WEATHER?.kind === 'rain', night: NIGHT.value, density: density(CLOCK?.hour ?? 19)})});
+      saveNow:writeSave, stream: () => stream, sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, storyPreview, busy: () => controlsLocked()||inspector.open||!!SHELL?.paused||!!FLIGHT?.active, playing:()=>!!SHELL?.playing&&!SHELL?.paused&&!controlsLocked(), failureActive:()=>failure.active, failure:(kind,reset)=>kind==='flatlined'?failure.TriggerFlatlined(reset):failure.TriggerCuffed(reset), storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock: (fx, fy, s) => knockDown(me, fx, fy, s),
+      world: () => ({day: CLOCK?.day ?? 0, hour: CLOCK?.hour ?? 19, rain: WEATHER?.kind === 'rain', weather: WEATHER?.kind, season: WEATHER?.season, night: NIGHT.value, density: density(CLOCK?.hour ?? 19)})});
   } catch (e) { console.warn('Open-world layer unavailable', e); }
   try {
     WEATHER = new Weather({scene, camera, renderer, sun, sunDir: SUN_DIR, probe, air, sky: sky.material, fog: scene.fog, haze: HAZE, fx: FX, crown: CROWN, road: ROAD, walk: WALK, low: LOW, viewDistance,
@@ -3106,15 +3226,8 @@ async function start() {
     LIFE = new Life({scene, groundAt, player: () => me, low: LOW, anchor: {x: spawnPoint[0], y: spawnPoint[1]}, commotion: []});
   } catch (e) { console.warn('Weather/life unavailable', e); }
   RADIO = new Radio();
-  SHELL = createShell({ready: () => me.ready, respawn: (...a) => { FLIGHT?.abort(); return respawn(...a); },
-    airport: () => { if (!FLIGHT?.airport || OW?.driving || !me.ready || controlsLocked()) { toast(OW?.driving ? 'Get out of the car first.' : 'The airport is not available right now.'); return; } FLIGHT.abort(); respawnAt(RAMP, ['Rochester airport', 'The club planes on the ramp are yours to fly. Walk up to any parked aircraft and press E.'], () => { cam.yaw = RAMP.heading - Math.PI / 2; writeSave(); }, {strict: true, spot: RAMP}); },
-    sewer:()=>{if(!sewers.enter())toast('The fictional underground area is available on foot during normal play.');}, onStart: mode => { OW?.story?.enable(mode==='story'); if (SHELL?.settings.radio && OW?.driving) RADIO.toggle(true); },
-    onTitle: () => { if(storyPreview){location.replace(normalStoryURL(location.href).href);return;} if (me.ready) writeSave(); OW?.story?.enable(false); },
-    onPause: p => { keys.clear(); if (p && RADIO.on) RADIO.ctx?.suspend?.(); else if (RADIO.on) RADIO.ctx?.resume?.(); },
-    canPause: () => !controlsLocked()&&!gps.opened&&!OW?.story?.phoneOpen,
-    progress: () => Math.min(1, [...chunks.values()].filter(c => c.group).length / 3), loadNote: () => `Streaming downtown… ${[...chunks.values()].filter(c => c.group).length} blocks ready`,
-    where: () => ({street: nearestRoad(), area: (regionMap ? regionMap.describe(me.x, me.y) + ' · ' : '') + (CLOCK?.label || '')}),
-    apply: applySettings});
+
+  if(!SHELL)initShell();else if(selectedMode)OW?.story?.enable(selectedMode==='story');
   CLOCK = new GameClock(SAVE?.hour ?? START_HOUR[SHELL.settings.time] ?? START_HOUR.dusk, {running: SHELL.settings.clock !== 'frozen'});
   applySettings(SHELL.settings);
   resize();
@@ -3414,6 +3527,7 @@ function placeCrowns() {
   for (const c of chunks.values()) for (const b of c.colliders || []) {
     const key = b.f && lookKey(b.f); if (!key || !CROWNS[key] || (LOW && CROWNS[key] !== 'savingsBank') || !b.rings?.[0]) continue;
     if (KIT.built.get(key)) continue; // the kit model carries its own crown
+    if (photoreal(key)) continue; // so does a building made from photographs
     (tiers.get(key) || tiers.set(key, []).get(key)).push(b);
   }
   const area = r => Math.abs(r.reduce((s, p, i) => { const q = r[(i + 1) % r.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
@@ -3646,5 +3760,5 @@ function setView(v) {
 }
 let lowCeiling = 9;
 window.roc3d = {get flight(){return FLIGHT;},audio:audioDiagnostics,streetDetailStats:surveyDetailStats,utilityStreetscape:()=>utilityStreetscape.stats(),sewer:()=>sewers,physics:()=>physics.stats(),failure:()=>failure.sample(),failureAudio,buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, vehicleGroundAt, characterSolid, vehicleHullHit, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; return {ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
-start().catch(e => { $('loading').innerHTML = '<h2>3D view failed to start</h2><p>' + String(e.message || e) + '</p>'; console.error(e); });
+start().catch(e => { if(SHELL)SHELL.bootFailed?.(String(e.message||e));else $('loading').textContent='3D view failed to start: '+String(e.message||e);console.error(e); });
 

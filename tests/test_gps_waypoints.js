@@ -133,3 +133,41 @@ test('waypoint ribbon floats exactly 1.5 ft above every sampled surface while th
   assert.equal(ROUTE_VISUAL.fadeDistance,140);
   assert.equal(ROUTE_VISUAL.maxDistance,220);
 });
+
+test('arrival retires the route and hides the arrival guidance after a brief confirmation',()=>{
+  const gps=Object.create(window.GPS.prototype),route={points:[[0,0],[100,0]],destination:[100,0]};
+  const status={},message={},hud={hidden:true,querySelector:()=>message};
+  Object.assign(gps,{position:()=>({x:100,y:0,driving:false}),route,target:route.destination,pin:[100,0],name:'Destination',status,hud,mini:{},showMini:false,lastReroute:0,request:1,draw(){}});
+  gps.guide(1000);
+  assert.equal(status.textContent,'Destination reached');assert.equal(hud.hidden,false,'show arrival briefly');
+  assert.equal(gps.route,null);assert.equal(gps.target,null);assert.equal(gps.pin,null);
+  gps.guide(5000);assert.equal(hud.hidden,true,'the arrival HUD must not remain on screen indefinitely');
+});
+
+test('a reroute calculation cannot restore a completed waypoint after the player leaves its destination',async()=>{
+  const gps=Object.create(window.GPS.prototype),route={points:[[0,0],[100,0]],destination:[100,0]};
+  let p={x:0,y:100,driving:false},resolve;
+  const status={},hud={hidden:true,querySelector:()=>({})};
+  Object.assign(gps,{position:()=>p,route,target:route.destination,pin:[100,0],name:'Destination',status,hud,mini:{},showMini:false,lastReroute:performance.now()-4000,request:0,box:{hidden:true},draw(){},api:()=>new Promise(r=>{resolve=r;})});
+  gps.guide();assert.equal(typeof resolve,'function','off-route player should trigger actual asynchronous reroute');
+  p={x:100,y:0,driving:false};gps.guide();assert.equal(gps.route,null);
+  p={x:145,y:0,driving:false};resolve({points:[[0,100],[100,0]],destination:[100,0],destination_name:'Destination'});
+  await Promise.resolve();await Promise.resolve();
+  assert.equal(gps.route,null,'late response must not resurrect the arrived route');
+  assert.equal(gps.target,null);assert.equal(gps.pin,null);
+});
+test('an active reroute is still accepted and a newer waypoint supersedes the old arrival confirmation',async()=>{
+  const gps=Object.create(window.GPS.prototype),route={points:[[0,0],[100,0]],destination:[100,0]};
+  const p={x:0,y:100,driving:false},requests=[];
+  const status={},hud={hidden:true,querySelector:()=>({})};
+  Object.assign(gps,{position:()=>p,route,target:route.destination,pin:[100,0],name:'Original',status,hud,mini:{},showMini:false,lastReroute:performance.now()-4000,request:0,box:{hidden:true},draw(){},api:()=>new Promise(r=>requests.push(r))});
+  gps.guide();assert.equal(requests.length,1);
+  const reroute={points:[[0,100],[100,0]],destination:[100,0],destination_name:'Original'};
+  requests.shift()(reroute);await Promise.resolve();await Promise.resolve();assert.equal(gps.route,reroute);
+  p.x=100;p.y=0;gps.guide(1000);assert.equal(gps.route,null);
+  const pending=gps.navigate([150,0],'Next');assert.equal(gps.arrivalUntil,0);
+  const next={points:[[100,0],[150,0]],destination:[150,0],destination_name:'Next'};
+  requests.shift()(next);await pending;
+  gps.guide(5000);
+  assert.equal(gps.route,next);assert.equal(gps.hud.hidden,false);assert.match(status.textContent,/Next/);
+});

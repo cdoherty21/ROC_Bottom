@@ -1,0 +1,167 @@
+{
+ "area": "sqw01n02",
+ "town": "Rochester",
+ "centre": [
+  -500,
+  2500
+ ],
+ "radius": 720,
+ "checked": "2026-12-29",
+ "source": "NYS tax parcel centroid points (year, style, living area); outlines OpenStreetMap contributors (ODbL) and Microsoft Building Footprints (ODbL); heights USGS LiDAR",
+ "views": {
+  "sqw01n02-street": {
+   "note": "Joseph Avenue, Rochester",
+   "x": -869,
+   "y": 2392,
+   "h": 1.7,
+   "yaw": 1,
+   "pitch": 3,
+   "fov": 75,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ },
+ "blocks": [
+  {
+   "key": "sqw01n0201",
+   "name": "Homes on Clifford Avenue, Rochester (1)",
+   "street": "Clifford Avenue",
+   "ids": [
+    "osm-way-782896996",
+    "osm-way-782896995"
+   ]
+  },
+  {
+   "key": "sqw01n0202",
+   "name": "Homes on Clifford Avenue, Rochester (2)",
+   "street": "Clifford Avenue",
+   "ids": [
+    "osm-way-1203283717"
+   ]
+  },
+  {
+   "key": "sqw01n0203",
+   "name": "Homes on Clifford Avenue, Rochester (3)",
+   "street": "Clifford Avenue",
+   "ids": [
+    "osm-way-777145575"
+   ]
+  },
+  {
+   "key": "sqw01n0204",
+   "name": "Homes on Cuba Place, Rochester",
+   "street": "Cuba Place",
+   "ids": [
+    "osm-way-782896997",
+    "osm-way-782896998",
+    "osm-way-782896999"
+   ]
+  },
+  {
+   "key": "sqw01n0205",
+   "name": "Homes on Edward Street, Rochester",
+   "street": "Edward Street",
+   "ids": [
+    "osm-way-782897005",
+    "osm-way-782897007",
+    "osm-way-782897008"
+   ]
+  },
+  {
+   "key": "sqw01n0206",
+   "name": "Homes on Hudson Avenue, Rochester (1)",
+   "street": "Hudson Avenue",
+   "ids": [
+    "osm-way-777145583"
+   ]
+  },
+  {
+   "key": "sqw01n0207",
+   "name": "Homes on Hudson Avenue, Rochester (2)",
+   "street": "Hudson Avenue",
+   "ids": [
+    "osm-way-777145581"
+   ]
+  },
+  {
+   "key": "sqw01n0208",
+   "name": "Homes on Joseph Avenue, Rochester",
+   "street": "Joseph Avenue",
+   "ids": [
+    "osm-way-1174301766",
+    "osm-way-1174301767",
+    "osm-way-1174301761",
+    "osm-way-1174301771",
+    "osm-way-1174301772",
+    "osm-way-1174301773",
+    "osm-way-1174301768",
+    "osm-way-1174301769",
+    "osm-way-782896993",
+    "osm-way-782896994",
+    "osm-way-782896992",
+    "osm-way-782896991",
+    "msft-306334-0"
+   ]
+  },
+  {
+   "key": "sqw01n0209",
+   "name": "Homes on Thomas Street, Rochester",
+   "street": "Thomas Street",
+   "ids": [
+    "osm-way-782897002",
+    "osm-way-782897003",
+    "osm-way-782897001",
+    "osm-way-782897004",
+    "osm-way-782897000"
+   ]
+  },
+  {
+   "key": "sqw01n0210",
+   "name": "Homes on Weeger Street, Rochester",
+   "street": "Weeger Street",
+   "ids": [
+    "osm-way-1175218615"
+   ]
+  }
+ ],
+ "homes": {
+  "osm-way-782896999": {"style":"Colonial","built":1998,"living":114,"height":7.5,"road":[-757.5,2293.5],"street":"Cuba Place","points":[[-753.66,2304.29],[-750.58,2301.91],[-749.42,2303.4],[-746.05,2300.8],[-740.75,2307.64],[-747.19,2312.61]]},
+  "osm-way-782896996": {"style":"Old","built":1880,"living":222,"height":10.4,"road":[-751.5,2485.7],"street":"Clifford Avenue","points":[[-756.0,2513.97],[-756.14,2495.7],[-747.36,2495.63],[-747.22,2513.9]]},
+  "osm-way-1174301769": {"style":"Old","built":1920,"living":202,"height":8.7,"road":[-890.3,2593.9],"street":"De Jonge Street","points":[[-898.0,2610.56],[-898.1,2602.08],[-883.7,2601.92],[-883.64,2607.13],[-881.9,2607.11],[-881.87,2610.36]]},
+  "osm-way-782897008": {"style":"Old","built":1900,"living":84,"height":11.3,"road":[-482.2,2030.3],"street":"Upper Falls Boulevard","points":[[-482.81,2042.29],[-474.55,2039.67],[-469.11,2056.72],[-477.37,2059.34]]},
+  "osm-way-782896995": {"style":"Ranch","built":1998,"living":237,"height":5.5,"road":[-696.3,2486.4],"street":"Clifford Avenue","points":[[-709.64,2513.41],[-709.34,2503.38],[-683.59,2504.15],[-683.89,2514.18]]},
+  "osm-way-782897007": {"style":"Bungalow","built":1900,"living":109,"height":13.2,"road":[-489.9,2081.9],"street":"Edward Street","points":[[-481.45,2075.18],[-468.07,2070.95],[-465.87,2077.89],[-479.24,2082.12]]},
+  "osm-way-1175218615": {"style":"Colonial","built":1997,"living":137,"height":9.0,"road":[-582.4,2402.0],"street":"Weeger Street","points":[[-583.68,2416.3],[-574.94,2414.3],[-572.56,2424.68],[-581.3,2426.67]]},
+  "osm-way-782897003": {"style":"Colonial","built":1990,"living":119,"height":7.6,"road":[-622.5,2177.7],"street":"Thomas Street","points":[[-612.59,2180.4],[-612.45,2174.26],[-600.19,2174.53],[-600.33,2180.69]]},
+  "osm-way-782896994": {"style":"Old","built":1928,"living":149,"height":6.6,"road":[-786.4,2729.9],"street":"Loomis Street","points":[[-807.17,2733.28],[-806.89,2725.64],[-792.91,2726.14],[-793.19,2733.78]]},
+  "osm-way-1174301772": {"style":"Old","built":1858,"living":194,"height":12.5,"road":[-871.9,2689.1],"street":"Joseph Avenue","points":[[-859.62,2693.2],[-859.64,2685.6],[-840.24,2685.55],[-840.22,2693.15]]},
+  "osm-way-782896997": {"style":"Colonial","built":1998,"living":114,"height":7.0,"road":[-779.8,2311.4],"street":"Cuba Place","points":[[-774.85,2323.66],[-768.36,2318.93],[-763.64,2325.37],[-770.12,2330.1]]},
+  "osm-way-782897004": {"style":"Old","built":1870,"living":196,"height":7.3,"road":[-534.6,2181.2],"street":"Henry Street","points":[[-563.27,2187.61],[-545.72,2179.47],[-542.22,2186.96],[-559.77,2195.11]]},
+  "osm-way-782896998": {"style":"Colonial","built":1998,"living":114,"height":7.4,"road":[-769.1,2302.8],"street":"Cuba Place","points":[[-764.8,2313.57],[-762.17,2311.69],[-761.39,2312.76],[-757.76,2310.18],[-753.14,2316.6],[-759.41,2321.07]]},
+  "osm-way-1174301773": {"style":"Old","built":1897,"living":116,"height":8.0,"road":[-872.1,2699.5],"street":"Joseph Avenue","points":[[-859.84,2703.54],[-859.86,2695.86],[-847.0,2695.8],[-846.98,2703.48]]},
+  "osm-way-782897001": {"style":"Colonial","built":1995,"living":109,"height":7.7,"road":[-620.7,2306.2],"street":"Thomas Street","points":[[-641.42,2311.39],[-641.17,2301.78],[-633.63,2301.97],[-633.83,2309.51],[-636.15,2309.47],[-636.2,2311.52]]},
+  "osm-way-1174301768": {"style":"Bungalow","built":1920,"living":95,"height":4.5,"road":[-899.0,2593.7],"street":"De Jonge Street","points":[[-906.02,2621.17],[-905.8,2603.8],[-900.58,2603.86],[-900.67,2611.67],[-890.54,2611.79],[-890.65,2621.34]]},
+  "osm-way-782897000": {"style":"Colonial","built":1995,"living":109,"height":7.4,"road":[-638.0,2338.7],"street":"Hixson Street","points":[[-642.26,2329.99],[-642.11,2321.95],[-633.56,2322.1],[-633.71,2330.14]]},
+  "osm-way-1174301771": {"style":"Old","built":1895,"living":107,"height":9.1,"road":[-871.7,2665.7],"street":"Joseph Avenue","points":[[-860.89,2673.03],[-861.01,2662.82],[-859.15,2662.8],[-859.22,2657.07],[-846.03,2656.92],[-845.96,2662.99],[-851.85,2663.07],[-851.82,2665.68],[-839.05,2665.53],[-838.98,2672.77]]},
+  "osm-way-782896991": {"style":"Colonial","built":2007,"living":112,"height":8.9,"road":[-731.6,2750.4],"street":"Maria Street","points":[[-720.47,2754.11],[-720.1,2746.55],[-709.3,2747.07],[-709.67,2754.63]]},
+  "osm-way-782897002": {"style":"Colonial","built":1994,"living":106,"height":10.0,"road":[-621.7,2235.4],"street":"Thomas Street","points":[[-648.36,2231.98],[-630.49,2230.8],[-629.93,2239.2],[-647.8,2240.37]]},
+  "msft-306334-0": {"style":"Old","built":1900,"living":204,"height":null,"road":[-664.1,2700.7],"street":"Bernard Street","points":[[-670.39,2664.92],[-670.4,2656.69],[-656.74,2656.6],[-656.73,2664.83]]},
+  "osm-way-1174301766": {"style":"Bungalow","built":1890,"living":197,"height":4.6,"road":[-869.8,2528.2],"street":"Joseph Avenue","points":[[-917.85,2538.28],[-917.87,2520.46],[-887.34,2520.43],[-887.33,2534.12],[-912.18,2534.15],[-912.18,2538.27]]},
+  "osm-way-782896992": {"style":"Colonial","built":2007,"living":112,"height":8.9,"road":[-730.8,2684.9],"street":"Maria Street","points":[[-721.76,2689.79],[-721.61,2682.21],[-716.84,2682.31],[-716.79,2679.2],[-710.64,2679.32],[-710.85,2690.0]]},
+  "osm-way-782897005": {"style":"Old","built":1880,"living":121,"height":10.3,"road":[-490.2,2080.9],"street":"Edward Street","points":[[-520.49,2087.01],[-499.54,2080.34],[-497.29,2087.35],[-518.24,2094.02]]},
+  "osm-way-777145581": {"style":"Old","built":1880,"living":152,"height":10.4,"road":[-155.5,2689.3],"street":"Hudson Avenue","points":[[-146.06,2696.55],[-145.86,2682.12],[-133.25,2682.31],[-132.94,2683.17],[-114.53,2682.81],[-114.33,2696.07],[-132.98,2695.86],[-133.11,2696.51]]},
+  "osm-way-1203283717": {"style":"Old","built":1900,"living":70,"height":9.5,"road":[-338.5,2489.0],"street":"Clifford Avenue","points":[[-344.63,2542.43],[-343.83,2498.98],[-333.14,2499.17],[-333.95,2542.63]]},
+  "osm-way-1174301761": {"style":"Bungalow","built":1890,"living":178,"height":5.5,"road":[-869.1,2392.3],"street":"Joseph Avenue","points":[[-855.96,2400.11],[-856.02,2384.02],[-842.72,2383.98],[-842.66,2400.05]]},
+  "osm-way-777145583": {"style":"Old","built":1920,"living":155,"height":7.7,"road":[-161.1,2458.2],"street":"Hudson Avenue","points":[[-142.78,2444.47],[-137.26,2436.3],[-117.53,2450.31],[-122.33,2457.19],[-124.77,2455.53],[-125.74,2456.43]]},
+  "osm-way-777145575": {"style":"Old","built":1880,"living":164,"height":10.7,"road":[-37.7,2483.2],"street":"Clifford Avenue","points":[[-42.27,2527.06],[-41.84,2498.17],[-41.32,2498.16],[-41.29,2495.83],[-33.27,2495.87],[-33.33,2498.33],[-32.81,2498.36],[-33.02,2502.2],[-32.55,2502.29],[-32.68,2508.87],[-33.05,2508.93],[-33.21,2517.78],[-35.48,2517.75],[-35.81,2527.13]]},
+  "osm-way-782896993": {"style":"Colonial","built":2007,"living":149,"height":6.1,"road":[-785.9,2699.5],"street":"Loomis Street","points":[[-809.11,2701.7],[-808.85,2696.06],[-791.04,2696.87],[-791.31,2702.52]]},
+  "osm-way-1174301767": {"style":"Old","built":1920,"living":173,"height":7.3,"road":[-869.7,2520.7],"street":"Joseph Avenue","points":[[-899.79,2519.68],[-899.78,2510.77],[-877.97,2510.78],[-877.98,2519.69]]}
+ }
+}

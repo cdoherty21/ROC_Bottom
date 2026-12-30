@@ -1,0 +1,44 @@
+{
+ "area": "sqe04s01",
+ "town": "Rochester",
+ "centre": [
+  4500,
+  -500
+ ],
+ "radius": 720,
+ "checked": "2026-12-29",
+ "source": "NYS tax parcel centroid points (year, style, living area); outlines OpenStreetMap contributors (ODbL) and Microsoft Building Footprints (ODbL); heights USGS LiDAR",
+ "views": {
+  "sqe04s01-street": {
+   "note": "Bobrich Drive, Rochester",
+   "x": 4030,
+   "y": -572,
+   "h": 1.7,
+   "yaw": 0,
+   "pitch": 3,
+   "fov": 75,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ },
+ "blocks": [
+  {
+   "key": "sqe04s0101",
+   "name": "Homes on Bobrich Drive, Rochester",
+   "street": "Bobrich Drive",
+   "ids": [
+    "osm-way-914822829"
+   ]
+  }
+ ],
+ "homes": {
+  "osm-way-914822829": {"style":"Old","built":1929,"living":140,"height":21.6,"road":[4029.5,-572.1],"street":"Bobrich Drive","points":[[3998.28,-592.9],[4008.66,-593.31],[4010.49,-546.56],[4000.1,-546.16]]}
+ }
+}

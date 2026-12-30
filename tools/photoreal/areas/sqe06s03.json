@@ -1,0 +1,60 @@
+{
+ "area": "sqe06s03",
+ "town": "Rochester",
+ "centre": [
+  6500,
+  -2500
+ ],
+ "radius": 720,
+ "checked": "2026-12-29",
+ "source": "NYS tax parcel centroid points (year, style, living area); outlines OpenStreetMap contributors (ODbL) and Microsoft Building Footprints (ODbL); heights USGS LiDAR",
+ "views": {
+  "sqe06s03-street": {
+   "note": "Glen Road, Rochester",
+   "x": 5974,
+   "y": -2917,
+   "h": 1.7,
+   "yaw": 249,
+   "pitch": 3,
+   "fov": 75,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ },
+ "blocks": [
+  {
+   "key": "sqe06s0301",
+   "name": "Homes on Glen Road, Rochester",
+   "street": "Glen Road",
+   "ids": [
+    "osm-way-992694840",
+    "msft-13965-0",
+    "msft-14371-0",
+    "msft-8331-0",
+    "msft-4779-0",
+    "msft-4880-0",
+    "msft-12454-0",
+    "msft-4587-0",
+    "msft-10418-0"
+   ]
+  }
+ ],
+ "homes": {
+  "msft-12454-0": {"style":"Bungalow","built":1890,"living":71,"height":4.4,"road":[6094.4,-2965.6],"street":"Glen Road","points":[[6102.68,-2932.41],[6110.98,-2932.66],[6111.35,-2920.22],[6103.05,-2919.98]],"garages":[[6116.7,-2915.9,8.1]]},
+  "osm-way-992694840": {"style":"Bungalow","built":1933,"living":149,"height":9.2,"road":[5973.6,-2916.6],"street":"Glen Road","points":[[5997.14,-2892.65],[6004.51,-2893.8],[6004.98,-2890.78],[6008.16,-2891.28],[6009.1,-2885.28],[5998.55,-2883.63]]},
+  "msft-4880-0": {"style":"Old","built":1910,"living":165,"height":8.9,"road":[6054.1,-2952.7],"street":"Glen Road","points":[[6052.95,-2991.39],[6054.11,-2982.42],[6047.22,-2981.55],[6048.39,-2972.35],[6040.61,-2971.34],[6040.08,-2975.44],[6036.43,-2974.88],[6035.46,-2982.64],[6046.41,-2984.08],[6045.65,-2990.5]]},
+  "msft-4587-0": {"style":"Bungalow","built":1921,"living":79,"height":null,"road":[6120.9,-2974.1],"street":"Glen Road","points":[[6123.85,-2948.5],[6123.52,-2959.5],[6130.68,-2959.71],[6131.01,-2948.72]]},
+  "msft-4779-0": {"style":"Cape","built":1940,"living":127,"height":7.7,"road":[6076.8,-2960.0],"street":"Glen Road","points":[[6090.37,-2935.49],[6090.63,-2926.94],[6081.68,-2926.67],[6081.43,-2935.22]]},
+  "msft-14371-0": {"style":"Bungalow","built":1922,"living":149,"height":7.5,"road":[6040.2,-2948.3],"street":"Glen Road","points":[[6051.21,-2911.3],[6042.51,-2910.93],[6041.97,-2926.14],[6050.67,-2926.51]]},
+  "msft-8331-0": {"style":"Cape","built":1925,"living":75,"height":7.1,"road":[6054.1,-2952.7],"street":"Glen Road","points":[[6067.73,-2922.36],[6060.22,-2920.24],[6057.48,-2930.05],[6065.07,-2932.06]]},
+  "msft-13965-0": {"style":"Colonial","built":1962,"living":119,"height":null,"road":[6023.7,-2946.4],"street":"Glen Road","points":[[6019.06,-2919.11],[6029.67,-2920.77],[6030.81,-2912.8],[6020.19,-2911.26]]},
+  "msft-10418-0": {"style":"Garage","of":"msft-12454-0","built":1890,"living":0,"height":null,"road":[6094.4,-2965.6],"street":"Glen Road","points":[[6113.2,-2912.94],[6112.79,-2920.94],[6119.3,-2921.35],[6119.91,-2908.92],[6116.91,-2908.72],[6116.69,-2913.16]]}
+ }
+}

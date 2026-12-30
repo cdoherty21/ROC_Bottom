@@ -3,7 +3,7 @@
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{execFileSync}=require('node:child_process');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'roc3d-'));
 try{
-  for(const name of ['flight_core.mjs','airport_core.mjs','aircraft_core.mjs','aircraft3d.js','airport3d.js','far3d.js','flight3d.js','utility_visual_core.mjs','regional_poles.mjs','osm_visible_poles.mjs','utility3d.js','sewer_layout.mjs','sewer_scene.js','rapier_world.mjs','vehicle_fuel.mjs','driving_core.mjs','drive_hud.mjs','failure_state.mjs','failure_body.mjs','action_core.mjs','play3d.js','photoreal3d.js','shafts.js','surface.js','water3d.js','road_grade_core.mjs','facade_fx.js','open_world.js','story_campaign.mjs','story_core.mjs','story_menu.mjs','story_sites.mjs','story3d.js','phone_ui.mjs','gameplay.js','street_detail.js','curb_layout.mjs','relief3d.js','pavement3d.js','defects3d.js','kit3d.js','connor.js','vehicles.js','game_shell.js','weather.js','radio.js','life.js','props3d.js','humanoid.js','character_rig.mjs','tree3d.js','foliage3d.js','tree_inventory.mjs','vegetation_core.mjs','sidewalk.js','photoreal_decode.js','signs3d.js','landmarks3d.js','recon3d.js','houses3d.js','forms3d.js','city_forms.mjs','city_families.mjs','pistol3d.js','wet_reflect.js','car3d.js','car_core.mjs','locomotion.js','collision_core.mjs','camera_rig.js','sfx.js','vehicle_physics.js','police.js','police_world.js','junctions3d.js','street_asset_core.mjs','county_signals.mjs','survey_objects3d.js','world_sim.js','shops.js','jobs.js','wardrobe.js','studio_update.js','vendor/three.module.min.js']){const out=path.join(dir,path.basename(name).replace(/\.js$/,'.mjs'));fs.copyFileSync(name,out);execFileSync(process.execPath,['--check',out]);}
+  for(const name of ['flight_core.mjs','airport_core.mjs','aircraft_core.mjs','aircraft3d.js','airport3d.js','far3d.js','flight3d.js','street_activity.mjs','utility_visual_core.mjs','regional_poles.mjs','osm_visible_poles.mjs','utility3d.js','sewer_layout.mjs','sewer_scene.js','rapier_world.mjs','vehicle_fuel.mjs','driving_core.mjs','drive_hud.mjs','failure_state.mjs','failure_body.mjs','action_core.mjs','play3d.js','photoreal3d.js','shafts.js','surface.js','water3d.js','road_grade_core.mjs','facade_fx.js','open_world.js','story_campaign.mjs','story_core.mjs','story_menu.mjs','story_sites.mjs','story3d.js','social_world.mjs','social_world_ui.mjs','side_mission3d.js','side_missions.mjs','side_mission_core.mjs','personal_progression.mjs','collectibles_core.mjs','collectibles_data.mjs','collectibles3d.js','minigames.mjs','minigame_ui.mjs','outdoor_activity.mjs','outdoor_challenge_core.mjs','phone_ui.mjs','gameplay.js','street_detail.js','curb_layout.mjs','relief3d.js','pavement3d.js','defects3d.js','kit3d.js','connor.js','vehicles.js','game_shell.js','weather.js','radio.js','life.js','props3d.js','humanoid.js','character_rig.mjs','tree3d.js','foliage3d.js','tree_inventory.mjs','vegetation_core.mjs','sidewalk.js','photoreal_decode.js','signs3d.js','landmarks3d.js','recon3d.js','houses3d.js','forms3d.js','city_forms.mjs','city_families.mjs','pistol3d.js','wet_reflect.js','car3d.js','car_core.mjs','locomotion.js','collision_core.mjs','camera_rig.js','sfx.js','vehicle_physics.js','police.js','police_world.js','junctions3d.js','street_asset_core.mjs','county_signals.mjs','survey_objects3d.js','world_sim.js','shops.js','jobs.js','wardrobe.js','studio_update.js','vendor/three.module.min.js']){const out=path.join(dir,path.basename(name).replace(/\.js$/,'.mjs'));fs.copyFileSync(name,out);execFileSync(process.execPath,['--check',out]);}
   const src=fs.readFileSync('play3d.js','utf8');
   if(!src.includes("from '/vendor/three.module.min.js'"))throw Error('play3d.js must import the locally bundled three.js');
   if(/https?:\/\//.test(src.replace(/\/\/.*$/gm,'')))throw Error('play3d.js must not reference external URLs (offline play)');
@@ -56,9 +56,9 @@ try{
  const context=vm.createContext({regionMap:bounds,stream:{cache:new Map([['test',{features:[
    {kind:'road',tags:{},points:[[-2,10],[-1,10]]},
    {kind:'road',tags:{},points:[[10,10],[20,10]]}
- ]}]])},spawnPoint:[10,10],colliderHit:()=>false,walkGroundAt:()=>0,toast:t=>messages.push(t)});
+ ]}]])},spawnPoint:[10,10],colliderHit:()=>false,loaded:()=>true,walkGroundAt:()=>125,Water:{waterAt:()=>null},characterSolid:()=>false,toast:t=>messages.push(t)});
  const select=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
- vm.runInContext(select('function findSpawn(', 'const hydroFx'),context);
+ vm.runInContext(select('function clearSpawnHeight(', 'const hydroFx'),context);
  vm.runInContext(select('function gotoTarget(', 'function bearing('),context);
  assert.equal(vm.runInContext('findSpawn([-1,10]).x',context),10);
  assert.equal(vm.runInContext('gotoTarget({x:-1,y:10})',context),false);
@@ -108,3 +108,40 @@ try{
  assert.equal(context.TRAVEL,null);assert.equal(me.ready,true);assert.equal(me.x,4);assert.equal(me.y,5);assert.equal(me.z,3);assert.equal(saved.length,0);
  console.log('Strict fast travel cancellation returned to original location');
 }
+
+
+// Actual elevated-geometry spawn regression. Old code asked colliderHit at
+// z=0 and selected the blocked road; the new function must query real feet
+// and capsule geometry, skip unbuilt tiles, and keep low-overhead/deck spawns.
+(async()=>{
+ const {capsuleHitsPrism,pointHitsPrism}=await import('../collision_core.mjs');
+ const raised={rings:[[[9,9],[11,9],[11,11],[9,11]]],box:[9,9,11,11],base:125,top:128};
+ const ceiling={rings:[[[19,9],[21,9],[21,11],[19,11]]],box:[19,9,21,11],base:127,top:128};
+ let shapes=[raised],isLoaded=()=>true,waterAt=()=>null;
+ const env=vm.createContext({regionMap:{contains:()=>true},stream:{cache:new Map([['road',{features:[{kind:'road',tags:{},points:[[10,10],[20,10],[30,10]]}]}]])},
+   spawnPoint:[10,10],colliderHit:(x,y,z)=>shapes.some(s=>pointHitsPrism(x,y,z,s)),loaded:(x,y)=>isLoaded(x,y),
+   Water:{waterAt:(x,y)=>waterAt(x,y)},walkGroundAt:()=>125,
+   characterSolid:(x,y,z,opts)=>{assert.equal(opts.includeOccupied,true,'spawn checks occupied car too');return shapes.some(s=>capsuleHitsPrism(x,y,z,s));}});
+ const select=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
+ vm.runInContext(select('function clearSpawnHeight(', 'const hydroFx'),env);
+ let p=vm.runInContext('findSpawn()',env);
+ assert.equal(p.x,20,'skip road point inside elevated collider, even though z=0 misses it');
+ assert.equal(p.z,125.5);
+ shapes=[];isLoaded=x=>x!==10;
+ assert.equal(vm.runInContext('findSpawn().x',env),20,'must not spawn on downloaded but unbuilt tile');
+ isLoaded=()=>true;shapes=[ceiling];
+ p=vm.runInContext('findSpawn([20,10])',env);
+ assert.equal(p.x,20,'legitimate low overhead stays usable');assert.equal(p.z,125.05,'prefer feet to colliding drop');
+ shapes=[];waterAt=()=>({level:120});
+ assert.equal(vm.runInContext('findSpawn([20,10]).x',env),20,'real deck over lower water stays valid');
+ waterAt=x=>x===10?{level:126}:null;
+ assert.equal(vm.runInContext('findSpawn().x',env),20,'reject deeply submerged raw road spawn');
+ // A blocked driver's door may leave the driver in the old car; the normal
+ // respawn must use the proven destination and release instead of snapping back.
+ const me={x:90,y:90,z:125,heading:.2};let release=null;
+ Object.assign(env,{me,OW:{driving:true,cancelInteraction(){},releaseAt(p){release=p;this.driving=false;return true;}},SAVE:null,REVIEW:false,sibleyTour:false});
+ vm.runInContext(select('function respawn(home = true)', '// Waking up somewhere else'),env);
+ assert.equal(vm.runInContext('respawn()',env),true);
+ assert.equal(release.x,20);assert.equal(me.x,20);assert.equal(me.ready,true);assert.equal(env.OW.driving,false);
+ console.log('Elevated spawn capsule, streamed readiness, low overhead and deck clearance, submerged road rejection and blocked-door respawn passed.');
+})().catch(e=>{console.error(e);process.exitCode=1;});

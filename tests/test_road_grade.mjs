@@ -43,3 +43,32 @@ console.log('Tile collision index preserves cross-cell bounds and removes far ca
 const repeated=[points[0],points[1],[...points[1]],points[2]];
 assert.deepEqual(bridgeNormal(repeated,1),mid);
 assert.deepEqual(bridgeNormal(repeated,2),mid);
+
+// Actual public ROC Bottom map release 94f73b619eda4b51c67f1989a6269808bfc5986f,
+// map/detail/256_-7_2.json.gz (blob e1cfe677a78a519b45ebea728c7147bbcbd2fa94).
+// Only the in-game geometry is asserted here. These are held/estimated profiles,
+// not new surveyed heights or changes to the city coordinates.
+import {deckStripHeight,densifyBridge} from '../road_grade_core.mjs';
+const innerLoop={kind:'road',ids:['osm-way-68312343'],half:3.6,pts:[[ -1577.3,696.82,6.04],[-1580.26,694.47,6.03],[-1583.22,692.12,6.04],[-1586.18,689.76,6.04],[-1589.14,687.41,6.06],[-1592.11,685.06,6.07],[-1595.07,682.7,6.08],[-1598.03,680.35,6.1],[-1600.99,678,6.1],[-1603.95,675.65,6.1],[-1606.91,673.29,6.17]]};
+const end=innerLoop.pts.at(-1),prior=innerLoop.pts.at(-2);
+const length=Math.hypot(end[0]-prior[0],end[1]-prior[1]);
+const ux=(end[0]-prior[0])/length,uy=(end[1]-prior[1])/length;
+const outside=[end[0]+ux+2*uy,end[1]+uy-2*ux];
+// Former circular collision footprint extended here, over terrain 1.186m below
+// the registered endpoint. A player was supported by a deck that isn't rendered.
+assert.ok(spanProjection(innerLoop,...outside).d<innerLoop.half);
+assert.equal(spanProjection(innerLoop,...outside).z,6.17);
+assert.equal(reachableDeck([innerLoop],...outside,6.17,['road']),null);
+assert.equal(deckStripHeight(innerLoop,...end.slice(0,2)),6.17);
+assert.ok(Math.abs(deckStripHeight(innerLoop,end[0]+uy*2,end[1]-ux*2)-6.17)<1e-7,'flat endpoint cross section remains intact');
+const flatCorner={kind:'road',half:2,pts:[[0,0,5],[8,0,5],[8,8,5]]};
+assert.ok(spanProjection(flatCorner,9.9,-1.9).d>2);
+assert.equal(deckStripHeight(flatCorner,9.9,-1.9),5,'rendered outside miter corner remains supported');
+assert.equal(deckStripHeight(flatCorner,10.01,-2),null);
+assert.equal(deckStripHeight(flatCorner,-.1,0),null,'no phantom butt-end cap');
+const ramp={kind:'road',half:2,pts:[[0,0,0],[8,0,1],[8,8,2]]};
+for(const p of densifyBridge(ramp.pts)){
+ assert.ok(Math.abs(deckStripHeight(ramp,...p.slice(0,2))-p[2])<1e-7,'grade stays continuous at strip joints');
+}
+assert.equal(reachableDeck([ramp],6,0,-4,['road']),null,'do not snap from a lower carriageway');
+console.log('Published Inner Loop bridge endpoint, miter corner, and ramp continuity regression passed');

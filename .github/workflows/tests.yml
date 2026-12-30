@@ -46,6 +46,7 @@ jobs:
       - run: node tests/test_stream.js
       - run: node tests/test_controls.js
       - run: node tests/test_controls_menu.js
+      - run: node --test tests/test_shell_controller.mjs
       - run: node tests/test_play.js
       - run: node tests/test_panel.js
       - run: node tests/test_region_map.js
@@ -53,10 +54,14 @@ jobs:
       - run: node tests/test_gps_waypoints.js
       - run: node --test tests/test_subway.mjs
       - run: node tests/test_play3d_syntax.js
+      - run: node --test tests/test_startup_overlap.mjs
       - run: node tests/test_story.mjs
       - run: node tests/test_story_menu.mjs
+      - run: node tests/test_minigames.mjs
       - run: node tests/test_phone.mjs
       - run: node tests/test_phone_integration.mjs
+      - run: node --test tests/test_personal_progression.mjs
+      - run: node --test tests/test_social_world.mjs
       - run: node tests/test_reference_looks.mjs
       - run: node tests/test_shared_search.mjs
       - run: node tests/test_relief.mjs
@@ -78,6 +83,7 @@ jobs:
       - run: node tests/test_surface_pack.mjs
       - run: node tests/test_families.mjs
       - run: node --test tests/test_light.mjs
+      - run: node --test tests/test_sky.mjs
       - run: node --test tests/test_failure.mjs
       - run: node --test tests/test_dataroc.mjs
       - run: node tests/test_architecture.mjs

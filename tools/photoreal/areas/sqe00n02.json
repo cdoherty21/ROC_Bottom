@@ -1,0 +1,89 @@
+{
+ "area": "sqe00n02",
+ "town": "Rochester",
+ "centre": [
+  500,
+  2500
+ ],
+ "radius": 720,
+ "checked": "2026-12-29",
+ "source": "NYS tax parcel centroid points (year, style, living area); outlines OpenStreetMap contributors (ODbL) and Microsoft Building Footprints (ODbL); heights USGS LiDAR",
+ "views": {
+  "sqe00n02-street": {
+   "note": "Clifford Avenue, Rochester",
+   "x": 103,
+   "y": 2484,
+   "h": 1.7,
+   "yaw": 0,
+   "pitch": 3,
+   "fov": 75,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ },
+ "blocks": [
+  {
+   "key": "sqe00n0201",
+   "name": "Homes on Clifford Avenue, Rochester (1)",
+   "street": "Clifford Avenue",
+   "ids": [
+    "osm-way-1203283712"
+   ]
+  },
+  {
+   "key": "sqe00n0202",
+   "name": "Homes on Clifford Avenue, Rochester (2)",
+   "street": "Clifford Avenue",
+   "ids": [
+    "osm-way-1174883521"
+   ]
+  },
+  {
+   "key": "sqe00n0203",
+   "name": "Homes on Mark Street, Rochester",
+   "street": "Mark Street",
+   "ids": [
+    "osm-way-1203283710"
+   ]
+  },
+  {
+   "key": "sqe00n0204",
+   "name": "Homes on Orpheum Street, Rochester",
+   "street": "Orpheum Street",
+   "ids": [
+    "osm-way-1203283714"
+   ]
+  },
+  {
+   "key": "sqe00n0205",
+   "name": "Homes on Portland Avenue, Rochester",
+   "street": "Portland Avenue",
+   "ids": [
+    "osm-way-776865187"
+   ]
+  },
+  {
+   "key": "sqe00n0206",
+   "name": "Homes on Trust Street, Rochester",
+   "street": "Trust Street",
+   "ids": [
+    "msft-274650-0"
+   ]
+  }
+ ],
+ "homes": {
+  "msft-274650-0": {"style":"Old","built":1912,"living":184,"height":null,"road":[603.6,2599.4],"street":"Trust Street","points":[[598.49,2624.36],[598.02,2609.14],[608.26,2608.82],[608.73,2624.04]]},
+  "osm-way-1203283712": {"style":"Bungalow","built":1920,"living":254,"height":5.0,"road":[103.0,2483.7],"street":"Clifford Avenue","points":[[92.21,2454.5],[92.2,2444.61],[108.81,2444.61],[116.63,2452.47],[103.3,2465.64]]},
+  "osm-way-1203283710": {"style":"Old","built":1900,"living":121,"height":5.6,"road":[34.3,2306.8],"street":"Mark Street","points":[[16.99,2287.32],[34.3,2280.05],[39.22,2291.68],[36.7,2292.73],[38.99,2298.13],[26,2303.58],[22.95,2296.37],[21.14,2297.13]]},
+  "osm-way-1174883521": {"style":"Old","built":1906,"living":106,"height":6.5,"road":[719.2,2481.9],"street":"Clifford Avenue","points":[[712.57,2468.74],[712.54,2451.35],[715.81,2451.35],[715.84,2462.87],[718.02,2462.86],[717.98,2445.69],[724.4,2445.68],[724.45,2471.32],[718.25,2471.33],[718.24,2468.73]]},
+  "osm-way-776865187": {"style":"Old","built":1903,"living":174,"height":7.6,"road":[413.0,2387.3],"street":"Portland Avenue","points":[[424.79,2377.78],[428.6,2375.67],[427.89,2374.0],[436.15,2369.61],[436.9,2370.84],[444.9,2366.68],[444.13,2364.69],[446.93,2363.24],[447.74,2364.96],[448.76,2364.49],[451.85,2370.64],[427.97,2383.61]]},
+  "osm-way-1203283714": {"style":"Old","built":1895,"living":180,"height":8.1,"road":[219.4,2539.5],"street":"Orpheum Street","points":[[214.89,2528.83],[214.98,2495.59],[224.03,2495.62],[223.96,2528.85]]}
+ }
+}

@@ -1548,6 +1548,58 @@
    ],
    "next_step": "A picture taken after the 2025 renovation, and one of the Stillson Street side; owner review.",
    "owner_reviewed": false
+  },
+  {
+   "id": "temple-building",
+   "name": "Temple Building",
+   "district": "downtown-core",
+   "osm_id": "osm-way-555364131",
+   "map_names": [
+    "temple building"
+   ],
+   "model": "photographic model (photoreal/temple)",
+   "published_height_m": 66,
+   "current_status": "Loft apartments with shops on the street.",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Temple_Building_(Rochester,_New_York)",
+    "https://www.templebuilding.com/about/"
+   ],
+   "next_step": "A picture of the street floor on Franklin Street to read the shop names; owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "rochester-savings-bank",
+   "name": "Rochester Savings Bank",
+   "district": "downtown-core",
+   "osm_id": "osm-way-127291730",
+   "map_names": [
+    "rochester savings bank"
+   ],
+   "model": "photographic model (photoreal/savingsbank)",
+   "published_height_m": null,
+   "current_status": "RIT building with the Center for Urban Entrepreneurship.",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Rochester_Savings_Bank"
+   ],
+   "next_step": "A present-day picture of the signs; owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "ten-franklin",
+   "name": "10 Franklin Street (old Monroe County Savings Bank)",
+   "district": "downtown-core",
+   "osm_id": "osm-way-555398506",
+   "map_names": [
+    "10 franklin street (old monroe county savings bank)"
+   ],
+   "model": "photographic model (photoreal/tenfranklin)",
+   "published_height_m": null,
+   "current_status": "Present tenant not confirmed.",
+   "sources": [
+    "https://www.templebuilding.com/"
+   ],
+   "next_step": "A present-day picture of the signs; owner review.",
+   "owner_reviewed": false
   }
  ]
 }

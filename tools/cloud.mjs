@@ -178,7 +178,7 @@ async function shot(args) {
 export function fetchBuildings() {
   const url = execFileSync('git', ['-C', ROOT, 'remote', 'get-url', 'origin']).toString().trim(), tmp = path.join(WORK, 'pages'), to = path.join(ROOT, 'photoreal'); fs.rmSync(tmp, {recursive: true, force: true}); fs.mkdirSync(WORK, {recursive: true});
   execFileSync('git', ['clone', '-q', '--depth', '1', '--filter=blob:none', '--sparse', '--branch', 'gh-pages', url, tmp], {stdio: 'inherit'}); execFileSync('git', ['-C', tmp, 'sparse-checkout', 'set', 'photoreal'], {stdio: 'inherit'});
-  if (!fs.existsSync(path.join(tmp, 'photoreal/index.json'))) throw Error('No baked buildings on the published site'); fs.rmSync(to, {recursive: true, force: true}); fs.cpSync(path.join(tmp, 'photoreal'), to, {recursive: true}); fs.rmSync(tmp, {recursive: true, force: true}); console.log('photoreal/ ready');
+  if (!fs.existsSync(path.join(tmp, 'photoreal/index.json'))) throw Error('No baked buildings on the published site'); fs.rmSync(to, {recursive: true, force: true}); fs.cpSync(path.join(tmp, 'photoreal'), to, {recursive: true}); fs.rmSync(tmp, {recursive: true, force: true}); const tried = path.join(WORK, 'preview'); fs.rmSync(tried, {recursive: true, force: true}); try { execFileSync('git', ['clone', '-q', '--depth', '1', '--branch', 'preview-buildings', url, tried], {stdio: 'pipe'}); } catch { fs.rmSync(tried, {recursive: true, force: true}); } console.log('photoreal/ ready');
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [cmd, ...a] = process.argv.slice(2);

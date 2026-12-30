@@ -1,0 +1,127 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-29",
+  "use": "Loft apartments, shops on the street",
+  "address": "14 Franklin Street",
+  "built": "1925",
+  "about": "Built by the Baptist Temple as a church, offices and shops in one tower; Gordon & Kaelber and Carl Traver were the architects. Converted to lofts about 1999.",
+  "tenants": [
+   {
+    "name": "Temple Building Lofts",
+    "kind": "Apartments",
+    "where": "upper floors",
+    "status": "homes"
+   }
+  ],
+  "evidence": "The plaza front, the crown and the end toward Pleasant Street follow photographs on the building's own site, Apartments.com and Wikimedia Commons. The number of bays on the long side was read at a steep angle. The wall over the old church hall, the back of the crown and the street floor on the long side are estimates. Shop names could not be read, so none are shown.",
+  "sources": [
+   "https://www.templebuilding.com/about/",
+   "https://en.wikipedia.org/wiki/Temple_Building_(Rochester,_New_York)",
+   "https://www.roccitymag.com/?p=35454"
+  ],
+  "signs": {}
+ },
+ "photos": [
+  {
+   "url": "https://www.templebuilding.com/",
+   "credit": "Temple Building (looked at only)",
+   "shows": "Plaza front, crown and roof from the air"
+  },
+  {
+   "url": "https://www.templebuilding.com/about/",
+   "credit": "Temple Building (looked at only)",
+   "shows": "Far end and long side"
+  },
+  {
+   "url": "https://commons.wikimedia.org/wiki/File:TempleBuildingRochesterBetweenLibertyPoleAndSecurityTrustBuilding.jpg",
+   "credit": "Wikimedia Commons (looked at only)",
+   "shows": "Plaza front and side toward the bank"
+  },
+  {
+   "url": "https://www.apartments.com/temple-building-rochester-ny/xgljtwm/",
+   "credit": "Apartments.com (looked at only)",
+   "shows": "Plaza front and street floor"
+  },
+  {
+   "url": "https://commons.wikimedia.org/wiki/File:Monroe_County_Savings_Bank_Building,_Franklin_Street_and_Main_Street,_Rochester,_NY_(54420291160).jpg",
+   "credit": "Warren LeMay, CC BY-SA 2.0 (looked at only)",
+   "shows": "Side toward the bank, crown"
+  }
+ ],
+ "evidence": "Four photographs, OSM outline, LiDAR heights.",
+ "views": {
+  "temple-plaza": {
+   "note": "From the Liberty Pole",
+   "x": -715,
+   "y": 553,
+   "h": 1.7,
+   "yaw": 308,
+   "pitch": 33,
+   "fov": 95,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "temple-east": {
+   "note": "From East Main Street",
+   "x": -650,
+   "y": 520,
+   "h": 1.7,
+   "yaw": 22,
+   "pitch": 34,
+   "fov": 95,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "temple-far": {
+   "note": "Far end and long side",
+   "x": -707,
+   "y": 643,
+   "h": 1.7,
+   "yaw": 222,
+   "pitch": 26,
+   "fov": 95,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "temple-air": {
+   "note": "Crown from the air",
+   "x": -706,
+   "y": 543,
+   "h": 44,
+   "yaw": 324,
+   "pitch": 2,
+   "fov": 75,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}
