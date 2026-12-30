@@ -70,6 +70,11 @@
    "url": "https://commons.wikimedia.org/wiki/File:Lift_Bridge_at_Fairport_on_the_Erie_Canal_(9279964518).jpg",
    "credit": "Adventure George, CC BY 2.0",
    "shows": "Brick end beside the lift bridge"
+  },
+  {
+   "url": "https://search.inclusiverec.org/agencies/6442",
+   "credit": "Inclusive Recreation database (looked at only)",
+   "shows": "Picnic pavilion, canal walk, mooring posts, lamps"
   }
  ],
  "evidence": "Two photographs of the canal side (looked at only), OSM outline, LiDAR height. Main Street front, north side and sign places estimated.",
@@ -154,6 +159,24 @@
    "yaw": 39,
    "pitch": -20,
    "fov": 60,
+   "hour": 14,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "boxfactory-pavilion": {
+   "note": "On the canal walk by the pavilion",
+   "x": 12411,
+   "y": -6093.5,
+   "h": 1.7,
+   "yaw": 222,
+   "pitch": 4,
+   "fov": 78,
    "hour": 14,
    "time": "day",
    "weather": "sun",

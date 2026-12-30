@@ -54,6 +54,8 @@ Owner, December 29, evening: Crescent Road looks great; **build neighborhoods fr
 
 Next: the rest of South Main Street in Fairport and the Crescent Road area; the Bausch & Lomb library building downtown. Still open: speed on the owner's own phone, Mizaj Cafe's real sign, which Sibley bay each bank uses.
 
+December 30, late: `redd` from the owner's photographs; 96 roofs now follow the State aerial (`tools/photoreal/roofs.json`); missed street details added to `little` and `boxfactory` (canal pavilion on its mapped outline). Next in the detail pass: Riki's, Porterhouse, Packett's Landing, East Avenue shops. The canal's drawn water edge sits about 2.5 m inside the real wall by the Box Factory; the banks look jagged from the air.
+
 The rest of this file is about the older local game.
 
 Read this, then `CITY_MASTER_PLAN.md`, then the top task in `CITY_BUILD_QUEUE.json`.

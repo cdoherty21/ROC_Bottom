@@ -2,7 +2,7 @@
 
 Outline: OSM (ODbL). Height: USGS LiDAR. Both street fronts, the entrance corner, canopy and sunshades follow photographs published by the builders
 (Pike, Taylor) and the Daily Record; looked at only, no photo pixels are used. Two of them, taken from different spots, were solved together with the
-OSM outline, so positions at the corner are measured to a few decimetres. The south and east sides, the roof and the plant screen are estimates.
+OSM outline, so positions at the corner are measured to a few decimetres. The south and east sides, the roof edge and the plant screen are estimates; panels and units on the roof follow the State aerial.
 Local metres: +X south along Plymouth Avenue from the canopy's end, +Y east, +Z up from the sidewalk at the door.
 """
 import math
@@ -188,7 +188,6 @@ def backs(s):
 def roof(s):
     m = (DX, SE[1]+(DX-SE[0])*(NE[1]-SE[1])/(NE[0]-SE[0])); flat_roof(s, [(DX, 0), SW, SE, m], 19.95); flat_roof(s, [(NW[0]+.02, DY+.02), (DX, DY+.02), m, NE], 19.95)
     for a, b in ((SW, SE), (SE, NE), (NE, NW), ((PX1, 0), SW)): w = edge(s, b, a); w.face(.9, math.dist(a, b)-.3, 19.95, TOP+.02, .36, S, dens=.4)
-    prism(s, [(13, 9), (27, 9), (27, 19.5), (13, 19.5)], 19.9, 22.0, 'panel', .35, 'roof'); [prism(s, [(x, y), (x+2.2, y), (x+2.2, y+1.8), (x, y+1.8)], 19.9, 21.0, 'panel', .4, 'panel') for x, y in ((4, 14), (30, 13))]
 
 
 def crimelab(s):

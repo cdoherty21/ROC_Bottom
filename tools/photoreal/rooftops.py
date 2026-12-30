@@ -11,7 +11,7 @@ from scene import tube, lathe
 from towers import edge
 
 ROOFS = json.load(open(Path(__file__).parent/'roofs.json'))
-TINT = {'roofwhite': 'bdbdb7', 'roofsand': '8b8574', 'roofdark': '3b3e41', 'rooftin': '8f9391', 'roofgrille': '34373a', 'solarblue': '1c2942', 'solaredge': '7d858c', 'skylit': '8fa3a8'}
+TINT = {'roofwhite': 'bdbdb7', 'roofsand': '8b8574', 'roofdark': '3b3e41', 'rooftin': '8f9391', 'roofgrille': '34373a', 'solarblue': '1c2942', 'solaredge': '7d858c', 'skylit': '8fa3a8', 'roofcopper': '6d8a82'}
 ROUGH = {'roofwhite': .8, 'roofsand': .95, 'roofdark': .9, 'rooftin': .45, 'roofgrille': .7, 'solarblue': .25, 'solaredge': .4, 'skylit': .15}
 KD = dict(dens=.3)
 
@@ -90,7 +90,10 @@ def table(s, a, b, c, d, z):
     umbrella(s, (a+b)/2, (c+d)/2, z, min(b-a, d-c, 3.)/2, 'cream')
 
 
-KIND = dict(a=unit, c=row, s=skylight, p=solar, q=well, d=duct, v=vent, f=fans, u=table, h=lambda s, a, b, c, d, z: box(s, a, b, c, d, z, z+.75, 'roofdark'), r=lambda s, a, b, c, d, z: box(s, a, b, c, d, z, z+2.7, 'rooftin', 'roofsand'))
+KIND = dict(w=lambda s, a, b, c, d, z: box(s, a, b, c, d, z, z+.95, 'roofsand'), a=unit, c=row, s=skylight, p=solar, q=well, d=duct, v=vent, f=fans, u=table, h=lambda s, a, b, c, d, z: box(s, a, b, c, d, z, z+.75, 'roofdark'), r=lambda s, a, b, c, d, z: box(s, a, b, c, d, z, z+2.7, 'rooftin', 'roofsand'))
+
+
+TONE = {'white': 'roofwhite', 'sand': 'roofsand', 'dark': 'roofdark', 'copper': 'roofcopper'}
 
 
 def flats(s):
@@ -107,8 +110,12 @@ def add(s, key):
     """Called after a building is modelled: repaints its flat roofs and puts the units on them."""
     r = ROOFS.get(key)
     if not r: return []
-    tone = {'white': 'roofwhite', 'sand': 'roofsand', 'dark': 'roofdark'}.get(r.get('tone')); lost = []
-    if tone: old, new = sc.MAT['roof'], sc.MAT[tone]; s.M[:] = [new if m == old else m for m in s.M]
+    tone = TONE.get(r.get('tone')); lost = []
+    old = sc.MAT['roof']
+    for z, t in r.get('tones', {}).items():                                    # roofs of one building in different colours: by height
+        for i, m in enumerate(s.M):
+            if m == old and abs(float(np.mean([p[2] for p in s.P[i]]))-float(z)) < .15: s.M[i] = sc.MAT[TONE[t]]
+    if tone: s.M[:] = [sc.MAT[tone] if m == old else m for m in s.M]
     F = flats(s); low = r.get('low', 3.)
     todo = [list(u) for u in r.get('units', [])]
     while todo:

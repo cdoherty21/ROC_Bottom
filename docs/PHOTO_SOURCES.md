@@ -254,6 +254,11 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `uglyduck` | [Front and patio side from across Pitkin Street](https://www.uglyduckcoffee.com/) | Ugly Duck Coffee, looked at only |
 | `uglyduck` | [Front with the painted wall; patio doors](https://www.happycow.net/reviews/ugly-duck-coffee-rochester-254549) | HappyCow, looked at only |
 | `uglyduck` | [Roof from the air](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only |
+| `redd` | Four photographs: corner, planters, patio | Sent by the owner, December 30, 2026; kept out of the repository, looked at only |
+| `redd` and 50 other roofs | [Roofs from the air](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only |
+| `little` | [Front under the marquee](https://www.visitrochester.com/listing/the-little/6804/) | Visit Rochester, looked at only |
+| `little` | [Whole front, 2025](https://www.whec.com/top-news/little-theatre-a-rochester-landmark-marks-96th-anniversary/) | WHEC, looked at only |
+| `boxfactory` | [Pavilion, canal walk, mooring posts](https://search.inclusiverec.org/agencies/6442) | Inclusive Recreation database, looked at only |
 | `roofs.json` (46 roofs) | [Rooftop units, skylights, solar panels, roofing colour](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only; no aerial pixels are stored or shipped |
 | `murphys` | [Flags, sidewalk tables, lamps](https://www.premiumparking.com/city/rochester/murphys-law-irish-pub) | Premium Parking, looked at only |
 | `royalcafe` | [Patio as it is now](https://www.tripadvisor.com/Restaurant_Review-g47698-d895326-Reviews-Royal_Cafe-Fairport_Finger_Lakes_New_York.html) | Tripadvisor customer photograph, looked at only |
