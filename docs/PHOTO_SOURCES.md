@@ -206,6 +206,15 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `eastrow` | [All three fronts from the corner](https://rbj.net/2025/03/24/three-buildings-in-rochesters-east-end-sell-for-1-9-million/) | Rochester Business Journal, looked at only |
 | `eastrow` | [Shopfront of 320](https://www.rochesterfirst.com/food-and-drink/now-open-aqua-vitae-in-rochesters-east-end/) | News 8 WROC, looked at only |
 | `eastrow` | [Window of 318](https://www.yelp.com/biz/veneto-pizza-and-pasta-rochester) | Yelp customer photograph, looked at only |
+| `murphys` | [Both street sides in daylight](https://murphyslawrochesterny.com/) | Murphy's Law, looked at only |
+| `murphys` | [East Avenue front straight on](https://13wham.com/news/local/dress-code-at-local-bar-sparks-discrimination-debate) | 13WHAM, looked at only |
+| `murphys` | [Corner at night](https://www.iloveny.com/listing/murphys-law-irish-pub-rochester/134710/) | I Love NY, looked at only |
+| `whiting` | [Front from the sidewalk](https://www.websterprop.com/the-whiting-building-2/) | Webster Properties, looked at only |
+| `whiting` | [Doorway and west side of the front](https://www.cityfeet.com/cont/listing/350-east-ave-rochester-ny-14604/cs26478785) | See the page, looked at only |
+| `iron344` | [Eastern bays at the edge of the picture](https://www.websterprop.com/the-whiting-building-2/) | Webster Properties, looked at only |
+| `anthology` | [Entrance and corner bay on Lawrence Street](https://rochesterjazz.com/venues/anthology/) | Rochester International Jazz Festival, looked at only |
+| `anthology` | [Canopy and wall toward East Avenue](https://www.yelp.com/biz/anthology-rochester) | Yelp customer photograph, looked at only |
+| `eastlofts` | [Front from across East Avenue](https://www.redfin.com/) | Listing photograph, looked at only |
 | `rge` | [West side and roof from the air](https://riedman.com/commercial-real-estate/riedman-tower/) | Riedman, looked at only |
 | `crescentarea`, `village` | same state records as `rowa` | New York State ITS Geospatial Services | No photographs |
 | `gateway` | [wxxinews.org](https://www.wxxinews.org/local-news/2026-06-22/heres-the-latest-on-changes-coming-to-east-main-this-summer) | WXXI News (looked at only) | East half stripped, 2026 |

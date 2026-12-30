@@ -1,0 +1,123 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-30",
+  "use": "Pub with offices or rooms above",
+  "address": "370 East Avenue",
+  "built": "not checked",
+  "about": "Corner of East Avenue and Alexander Street, with a row of arched windows on both sides.",
+  "tenants": [
+   {
+    "name": "Murphy's Law Irish Pub",
+    "kind": "Pub",
+    "where": "street floor",
+    "status": "open"
+   }
+  ],
+  "evidence": "Both street sides follow daytime photographs. The northern half of the Alexander Street side repeats the pattern and is an estimate, as is the back. The lion on the real banners is left out.",
+  "sources": [
+   "https://murphyslawrochesterny.com/",
+   "https://www.visitrochester.com/listing/murphys-law-irish-pub-rochester/7973/"
+  ],
+  "signs": {
+   "m1": {
+    "text": "murphy's",
+    "style": "letters",
+    "fg": "#ffffff",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "m2": {
+    "text": "irish pub",
+    "style": "letters",
+    "fg": "#ffffff",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "awn": {
+    "text": "murphy's law",
+    "style": "letters",
+    "fg": "#ffffff",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://murphyslawrochesterny.com/",
+   "credit": "Murphy's Law (looked at only)",
+   "shows": "Both street sides in daylight"
+  },
+  {
+   "url": "https://13wham.com/news/local/dress-code-at-local-bar-sparks-discrimination-debate",
+   "credit": "13WHAM (looked at only)",
+   "shows": "East Avenue front straight on"
+  },
+  {
+   "url": "https://www.iloveny.com/listing/murphys-law-irish-pub-rochester/134710/",
+   "credit": "I Love NY (looked at only)",
+   "shows": "Corner at night"
+  }
+ ],
+ "evidence": "Three photographs, OSM outline, LiDAR height.",
+ "views": {
+  "murphys-corner": {
+   "note": "Across the corner of Alexander Street",
+   "x": 140.5,
+   "y": 227,
+   "h": 1.7,
+   "yaw": 42,
+   "pitch": 20,
+   "fov": 86,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "murphys-front": {
+   "note": "Across East Avenue",
+   "x": 118,
+   "y": 222,
+   "h": 1.7,
+   "yaw": 340,
+   "pitch": 16,
+   "fov": 85,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "murphys-alexander": {
+   "note": "Alexander Street side",
+   "x": 156,
+   "y": 248,
+   "h": 1.7,
+   "yaw": 82,
+   "pitch": 15,
+   "fov": 90,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

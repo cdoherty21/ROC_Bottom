@@ -1963,6 +1963,90 @@
    ],
    "next_step": "Owner review; party walls by proportion; back and Lawrence Street side are estimates; check the corner shop tenant.",
    "owner_reviewed": false
+  },
+  {
+   "id": "murphys",
+   "name": "Murphy's Law, 370 East Avenue",
+   "district": "downtown-core",
+   "osm_id": "osm-way-127291634",
+   "map_names": [
+    "murphy's law"
+   ],
+   "model": "photographic model (photoreal/murphys)",
+   "current_status": "Pub, open.",
+   "sources": [
+    "https://murphyslawrochesterny.com/",
+    "https://www.visitrochester.com/listing/murphys-law-irish-pub-rochester/7973/"
+   ],
+   "next_step": "Owner review; north half of the Alexander Street side and the back are estimates.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "whiting",
+   "name": "Whiting Building, 350 East Avenue",
+   "district": "downtown-core",
+   "osm_id": "osm-way-127291690",
+   "map_names": [
+    "whiting building"
+   ],
+   "model": "photographic model (photoreal/whiting)",
+   "current_status": "Offices, suites and a bar.",
+   "sources": [
+    "https://www.websterprop.com/the-whiting-building-2/",
+    "https://rochesterbeacon.com/2021/07/20/making-space-for-collaboration",
+    "https://eastandalex.com/things-to-do/riot-room"
+   ],
+   "next_step": "Owner review; carving simplified; sides and back are estimates; confirm the two shop names.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "iron344",
+   "name": "344 East Avenue",
+   "district": "downtown-core",
+   "osm_id": "osm-way-127291683",
+   "map_names": [
+    "344 east avenue"
+   ],
+   "model": "photographic model (photoreal/iron344)",
+   "current_status": "No tenant confirmed.",
+   "sources": [
+    "https://www.websterprop.com/the-whiting-building-2/"
+   ],
+   "next_step": "Owner review; western bay, sides and back are estimates; needs a straight-on photograph and the tenant.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "anthology",
+   "name": "Anthology, 336 East Avenue",
+   "district": "downtown-core",
+   "osm_id": "osm-way-127291667",
+   "map_names": [
+    "anthology"
+   ],
+   "model": "photographic model (photoreal/anthology)",
+   "current_status": "Music hall, open.",
+   "sources": [
+    "https://rochesterjazz.com/venues/anthology/",
+    "https://www.anthologylive.com/"
+   ],
+   "next_step": "Owner review; East Avenue front is an estimate; needs a photograph.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "eastlofts",
+   "name": "Loft building on East Avenue",
+   "district": "downtown-core",
+   "osm_id": "osm-way-108283664",
+   "map_names": [
+    "east avenue lofts"
+   ],
+   "model": "photographic model (photoreal/eastlofts)",
+   "current_status": "Private homes.",
+   "sources": [
+    "https://www.redfin.com/"
+   ],
+   "next_step": "Owner review; west side, back and most of the top floor are estimates.",
+   "owner_reviewed": false
   }
  ]
 }

@@ -1,0 +1,63 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-30",
+  "use": "Shop with a floor above",
+  "address": "344 East Avenue",
+  "built": "about 1912",
+  "about": "Small commercial front held in a green iron frame.",
+  "tenants": [],
+  "vacant": "No current business was confirmed in December 2026",
+  "evidence": "Follows the edge of a photograph of the building next door, which shows the eastern bay and part of the middle one; the western bay repeats them. Ornament is simplified. Sides and back are estimates.",
+  "sources": [
+   "https://www.websterprop.com/the-whiting-building-2/"
+  ],
+  "signs": {}
+ },
+ "photos": [
+  {
+   "url": "https://www.websterprop.com/the-whiting-building-2/",
+   "credit": "Webster Properties (looked at only)",
+   "shows": "Eastern bays at the edge of the picture"
+  }
+ ],
+ "evidence": "Part of one photograph, OSM outline, LiDAR height.",
+ "views": {
+  "iron344-front": {
+   "note": "Across East Avenue",
+   "x": 66,
+   "y": 241,
+   "h": 1.7,
+   "yaw": 341,
+   "pitch": 13,
+   "fov": 82,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "iron344-near": {
+   "note": "From the sidewalk",
+   "x": 86,
+   "y": 245,
+   "h": 1.7,
+   "yaw": 30,
+   "pitch": 14,
+   "fov": 85,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

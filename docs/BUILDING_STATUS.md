@@ -4,7 +4,7 @@ Made by `python3 tools/photoreal/status.py`; do not edit by hand. The same mark 
 
 | Mark | Meaning | Count |
 |---|---|---|
-| Built from real pictures | At least the main front follows photographs or video of that building | 88 buildings, 0 homes |
+| Built from real pictures | At least the main front follows photographs or video of that building | 93 buildings, 0 homes |
 | Estimate | Real outline, style, year and size from public records; no picture was used for its looks | 8435 homes |
 | Invented | Made for the story | 1 |
 | Plain map shape | Not built yet | everything else |
@@ -863,10 +863,12 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | 234 East Avenue (`east234`) | The back, the east side and hidden parts of the roof house are estimates. |
 | 245 East Main Street (`main245`) | The entrance is an estimate. |
 | 318 to 328 East Avenue (`eastrow`) | the back and most of the Lawrence Street side are estimates. |
+| 344 East Avenue (`iron344`) | the western bay repeats them. Ornament is simplified. Sides and back are estimates. |
 | 400 Packett's Landing (`porterhouse`) | West and east walls are estimates. |
 | 47 to 55 State Street (`lovehate`) | the 47 awning lettering is replaced by the shop name, and the nonprofit has a plain sign in an estimated place. Backs and sides are estimates. |
 | Academy Building (`academy`) | Carving is simplified. The sides, the rear tower and the roof of the back wing are estimates. |
 | Alliance Building (`alliance`) | nothing noted |
+| Anthology (`anthology`) | The East Avenue front carries the corner’s pattern round and is an estimate, with no shop signs because no current shop was confirmed. The north end and back are estimates. |
 | Atrium Building (`atrium`) | The sloping roof glass and the rear are estimates. |
 | Blue Cross Arena at the War Memorial (`arena`) | Court Street side, window places on the long walls and the plan of the drum are estimates. |
 | Christ Church (`christchurch`) | The height of the tower roof, the foot of the tower, the side away from East Avenue and the parish house are estimates. |
@@ -902,10 +904,12 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Innovation Square (`xerox`) | The number of ribs is an estimate and all four sides are treated alike. The lobby under the tower and the low east wing are estimates. |
 | Kenneth B. Keating Federal Building (`keating`) | The south-east side, the rear and the roofs are estimates from laser heights. |
 | Legacy Tower (`legacy`) | The low wings toward Stone Street, the back and the inside of the arcade are estimates. |
+| Loft building on East Avenue (`eastlofts`) | The west side, back and rest of the top floor are estimates. |
 | M. Dolores Denman Courthouse (`appellate`) | The Cutler Building front is only seen at a steep angle, so its window spacing and shop fronts are estimates. The rear is an estimate. |
 | Monroe Building (`monroe`) | the west side and roof are estimates. |
 | Monroe County Crime Laboratory (`crimelab`) | The south and east sides, the roof and small sizes are estimates. |
 | Monroe County Office Building (`county`) | The Irving Place side repeats Fitzhugh Street; it, the back and the roof are estimates. |
+| Murphy's Law, 370 East Avenue (`murphys`) | The northern half of the Alexander Street side repeats the pattern and is an estimate, as is the back. |
 | National Company Building (`national`) | Sign places are estimates. |
 | Old City Hall (`cityhall`) | the north side, chimney positions and roof deck are estimates. |
 | One East Avenue (`oneeast`) | The name on the hall is an estimate. |
@@ -943,6 +947,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Union Trust Building (`uniontrust`) | Window spacing on Irving Place was read at a steep angle and is approximate. The back and roof are estimates. |
 | University Place (`unplace`) | The rest of the front repeats the same bays. The east end, the rear and the shop fronts are estimates, and no shop names could be confirmed. |
 | WHEC-TV (`whec`) | Other walls and the exact places of the two satellite dishes are estimates. |
+| Whiting Building (`whiting`) | Carving is simplified. Sides and back are estimates. |
 | Wilder Building (`wilder`) | The south and east walls and the roof are estimates. |
 
 ## Invented

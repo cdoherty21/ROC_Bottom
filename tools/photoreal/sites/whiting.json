@@ -1,0 +1,163 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-30",
+  "use": "Offices, shared workspace, salon suites and short-stay apartments",
+  "address": "350 East Avenue",
+  "built": "not checked",
+  "about": "Three floors behind a cream terracotta front with a carved doorway.",
+  "tenants": [
+   {
+    "name": "The Whiting Building",
+    "kind": "Offices and suites",
+    "where": "upper floors",
+    "status": "open"
+   },
+   {
+    "name": "Recreo (also listed as Riot Room)",
+    "kind": "Bar with games",
+    "where": "east shop",
+    "status": "listed; confirm on site"
+   },
+   {
+    "name": "Need",
+    "kind": "Salon suites",
+    "where": "west shop",
+    "status": "seen in a listing photograph; confirm on site"
+   }
+  ],
+  "evidence": "Front follows three photographs taken close up; the right side of the top floor mirrors the left. Shop signs are left out because their current names need checking. Carving is simplified. Sides and back are estimates.",
+  "sources": [
+   "https://www.websterprop.com/the-whiting-building-2/",
+   "https://rochesterbeacon.com/2021/07/20/making-space-for-collaboration",
+   "https://eastandalex.com/things-to-do/riot-room"
+  ],
+  "signs": {
+   "n1": {
+    "text": "WHITING",
+    "style": "letters",
+    "fg": "#5d5344",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "n2": {
+    "text": "BUILDING",
+    "style": "letters",
+    "fg": "#5d5344",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "b1": {
+    "text": "WHITING",
+    "style": "letters",
+    "fg": "#1c1c1e",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "b2": {
+    "text": "BUILDING",
+    "style": "letters",
+    "fg": "#1c1c1e",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "b3": {
+    "text": "350",
+    "style": "letters",
+    "fg": "#1c1c1e",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "b4": {
+    "text": "EAST",
+    "style": "letters",
+    "fg": "#1c1c1e",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "b5": {
+    "text": "AVENUE",
+    "style": "letters",
+    "fg": "#1c1c1e",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://www.websterprop.com/the-whiting-building-2/",
+   "credit": "Webster Properties (looked at only)",
+   "shows": "Front from the sidewalk"
+  },
+  {
+   "url": "https://www.cityfeet.com/cont/listing/350-east-ave-rochester-ny-14604/cs26478785",
+   "credit": "See the page (looked at only)",
+   "shows": "Doorway and west side of the front"
+  }
+ ],
+ "evidence": "Three photographs, OSM outline, LiDAR height.",
+ "views": {
+  "whiting-front": {
+   "note": "Across East Avenue",
+   "x": 82,
+   "y": 235,
+   "h": 1.7,
+   "yaw": 341,
+   "pitch": 17,
+   "fov": 82,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "whiting-door": {
+   "note": "At the doorway",
+   "x": 86.5,
+   "y": 245,
+   "h": 1.7,
+   "yaw": 340,
+   "pitch": 18,
+   "fov": 85,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "whiting-street": {
+   "note": "Along East Avenue toward downtown",
+   "x": 112,
+   "y": 234,
+   "h": 1.7,
+   "yaw": 58,
+   "pitch": 14,
+   "fov": 80,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}
