@@ -55,6 +55,7 @@ jobs:
       - run: node tests/test_play3d_syntax.js
       - run: node tests/test_story.mjs
       - run: node tests/test_story_menu.mjs
+      - run: node tests/test_minigames.mjs
       - run: node tests/test_phone.mjs
       - run: node tests/test_phone_integration.mjs
       - run: node tests/test_reference_looks.mjs

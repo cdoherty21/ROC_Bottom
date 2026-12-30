@@ -144,6 +144,8 @@
   "/story_campaign.mjs": "story_campaign.mjs",
   "/story_core.mjs": "story_core.mjs",
   "/story_menu.mjs": "story_menu.mjs",
+  "/minigames.mjs": "minigames.mjs",
+  "/minigame_ui.mjs": "minigame_ui.mjs",
   "/story_sites.mjs": "story_sites.mjs",
   "/phone_ui.mjs": "phone_ui.mjs",
   "/story3d.js": "story3d.js",
