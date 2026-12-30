@@ -67,6 +67,8 @@
   "/mapillary_street_points.mjs": "mapillary_street_points.mjs",
   "/mapillary_signal_heads.mjs": "mapillary_signal_heads.mjs",
   "/open_world.js": "open_world.js",
+  "/highway_visual_core.mjs": "highway_visual_core.mjs",
+  "/highway_visuals3d.js": "highway_visuals3d.js",
   "/optics.mjs": "optics.mjs",
   "/pavement3d.js": "pavement3d.js",
   "/pavement_core.mjs": "pavement_core.mjs",

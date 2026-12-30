@@ -59,6 +59,8 @@ import {addPuddles, addLowRelief, updateReflection} from '/wet_reflect.js';
 import {attach as attachRelief, detach as detachRelief, RELIEF as STREET_RELIEF} from '/relief3d.js';
 import {build as buildDefects} from '/defects3d.js';
 import {initPavement, attachPavement, detachPavement, pave, GRAIN, PAVE} from '/pavement3d.js';
+import {buildHighwayVisuals,weatherHighwayBarrier} from '/highway_visuals3d.js';
+import {roadVisualIndex} from '/highway_visual_core.mjs';
 import {FAMILIES as CITY, classify, lookOf, zoneEligible} from '/city_families.mjs';
 import {FormBatch, tickForms} from '/forms3d.js';
 import {KIT, KIT_SPECS, buildKit, MAIN_STREET, mainStreetSpec, streetHeight} from '/kit3d.js';
@@ -588,7 +590,7 @@ function paverMaterial() {
 }
 const CURB = new THREE.MeshStandardMaterial({color:0xcdc9bf,roughness:.78,side:THREE.DoubleSide});
 // Highway roadside: cast-concrete median barrier and galvanised W-beam guardrail (generic NY-style, estimated).
-const BARRIER = new THREE.MeshStandardMaterial({color: 0xb9b4a9, roughness: .86});
+const BARRIER = weatherHighwayBarrier(new THREE.MeshStandardMaterial({color: 0xb9b4a9, roughness: .86}));
 const GUARDRAIL = new THREE.MeshStandardMaterial({color: 0xa9adb0, roughness: .38, metalness: .65});
 // Cross-sections as [offset from the road edge (m, outward), height (m)], bottom inner edge first.
 const JERSEY = [[-.3, 0], [-.25, .08], [-.1, .33], [-.08, .82], [.08, .82], [.1, .33], [.25, .08], [.3, 0]];
@@ -1324,6 +1326,19 @@ function buildChunk(id, features, d, streets) {
         posts.forEach(([x, y, h], i) => { m.makeTranslation(x, h, -y); im.setMatrixAt(i, m); });
         im.computeBoundingSphere(); im.castShadow = true; group.add(im); disposables.push(im.geometry);
       }
+    }
+    // Optical wear and representative guide panels only on verified road
+    // surfaces/clear mapped margins. Never add collision or routing records.
+    if(features.some(f=>f.kind==='road'&&/^(motorway|trunk)(_link)?$/.test(f.tags?.highway||''))){
+      const waterRings=features.filter(f=>f.kind==='water'&&f.geometry?.type==='Polygon').map(rings),visualRoad=roadVisualIndex(roadRings);
+      const safeSupport=(x,y)=>[[0,0],[.36,0],[-.36,0],[0,.36],[0,-.36]].every(([u,v])=>{
+        const X=x+u,Y=y+v;if(!Number.isFinite(meshHeight(X,Y))||visualRoad(X,Y)||Water.waterAt(X,Y)||Water.nearDeck(X,Y,.8)!==null||photorealCovers(X,Y))return false;
+        if(borders.some(s=>insideSurface(X-x0,Y-y0,s.rings)))return false;
+        if(waterRings.some(rs=>rs.length&&insideSurface(X,Y,rs)))return false;
+        return !plots.some(p=>insideRing(X,Y,p.ring));
+      });
+      const highwayVisuals=buildHighwayVisuals({features,bounds:[x0,y0,x1,y1],ground:meshHeight,onRoad:visualRoad,safeSupport,low:LOW});
+      if(highwayVisuals.group.children.length){group.add(highwayVisuals.group);disposables.push(...highwayVisuals.disposables);}
     }
     add(parking.geometry(),ROAD,false,true); layPaint(add(bike.geometry(),BIKE_LANE,false,true),-3); add(grass.geometry(),GRASS,false,true); add(plaza.geometry(),PLAZA,false,true);
   } else for (const f of features) {
