@@ -115,6 +115,7 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/survey_objects3d.js":("survey_objects3d.js","application/javascript; charset=utf-8"),
           "/world_sim.js":("world_sim.js","application/javascript; charset=utf-8"),
           "/traffic_counts.mjs":("traffic_counts.mjs","application/javascript; charset=utf-8"),
+          "/street_activity.mjs":("street_activity.mjs","application/javascript; charset=utf-8"),
           "/shops.js":("shops.js","application/javascript; charset=utf-8"),
           "/sibley.js":("sibley.js","application/javascript; charset=utf-8"),
           "/interiors.js":("interiors.js","application/javascript; charset=utf-8"),

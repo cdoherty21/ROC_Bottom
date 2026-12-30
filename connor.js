@@ -42,6 +42,17 @@ export const CIVILIANS = [
   {name:'Tess', height:1.62, female:true, skin:0xe4ad89, hair:0x713922, hoodie:0x2d7667, jeans:0x647993, shoe:0x722f2c, hat:0xe4aa45, outfit:{top:'hoodie',bottom:'jeans',feet:'sneakers',hat:'beanie'}},
 ];
 
+const streetPalette = [0x485c73,0x9b4430,0x354431,0xa97835,0x543e56,0x35696d,0x292e36];
+export function streetLook(index, persona) {
+  const base = CIVILIANS[index % CIVILIANS.length];
+  const variant = Math.floor(index / CIVILIANS.length);
+  const outfit = {...base.outfit};
+  if (persona === 'jogger') Object.assign(outfit,{top:'tee',bottom:'sweats',feet:'sneakers',hat:null});
+  if (persona === 'commuter' && variant%2) Object.assign(outfit,{top:'crew',bottom:'chinos',hat:null});
+  return {...base, outfit, hoodie:variant ? streetPalette[(index+variant)%streetPalette.length] : base.hoodie,
+    glasses:variant%5 === 2 ? 'metal' : undefined, build:variant%4 === 1 ? 'stocky' : undefined};
+}
+
 // Stable campaign IDs follow the script even when two contacts share a pedestrian seed.
 function castLook(base, height, hoodie, jeans, top, bottom, overrides = {}) {
   const source = CIVILIANS[base];

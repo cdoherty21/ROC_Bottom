@@ -97,8 +97,8 @@ def spire(s):
 def build(s):
     n = len(O); E = [edge(s, O[i], O[(i+1) % n], i*7) for i in range(n)]; L = [math.dist(O[i], O[(i+1) % n]) for i in range(n)]
     for i, b, sh, en in ((0, 4, True, 3), (5, 6, True, 5), (4, 3, True, None)): w = E[i]; foot(w, L[i], b, sh, en); e = grid(w, L[i], b); crown(w, L[i], b); [w.box(c-.3, c+.3, 11.4, 41.4, 0, .12, B, 'flr', **K) for c in [min(L[i]-.3, max(.3, j*e)) for j in range(b+1)]]
-    # toward the bank: brick with one stair window to a floor, then four columns of windows at the back; the other two walls stand over the old church hall
-    w = E[1]; a = L[1]; w.face(0, a, -1.6, 4.6, 0, B, **Q); w.face(0, a, 4.6, 11.4, 0, B, **Q); grid(w, a, 1, 3, [8.2]+[a-9.5+2.55*j for j in range(4)], .62); w.box(0, 1.1, -1.6, 12.9, 0, .14, ST, 'flrt', **K); w.box(1.1, 1.9, -1.6, 10.6, 0, .14, ST, 'flrt', **K); w.box(0, a, 41.55, 42.05, 0, .16, ST, 'flrtb', **K); w.box(0, a, 48.7, TOP+.12, -.45, .16, ST, 'flrtb', **K); w.box(0, .84, 41.4, TOP+.35, 0, .3, ST, 'flrtb', **K)
+    # toward the bank: brick with one stair window to a floor, stone panels at the crown (photograph of April 2024); the other two walls stand over the old church hall
+    w = E[1]; a = L[1]; w.face(0, a, -1.6, 4.6, 0, B, **Q); w.face(0, a, 4.6, 11.4, 0, B, **Q); grid(w, a, 1, 3, [7.7], .62); [w.box(c-.36, c+.36, 42.05, TOP-.3, 0, .2, ST, 'flr', **K) for c in (4.6, 9.4, 14., 18.4, a-.36)]; w.box(0, 1.1, -1.6, 12.9, 0, .14, ST, 'flrt', **K); w.box(1.1, 1.9, -1.6, 10.6, 0, .14, ST, 'flrt', **K); w.box(0, a, 41.55, 42.05, 0, .16, ST, 'flrtb', **K); w.box(0, a, 48.7, TOP+.12, -.45, .16, ST, 'flrtb', **K); w.box(0, .84, 41.4, TOP+.35, 0, .3, ST, 'flrtb', **K)
     w = E[2]; w.face(0, L[2], -1.6, TOP, 0, B, **Q); w.box(0, L[2], 48.7, TOP+.12, -.45, .16, ST, 'flrtb', **K)
     w = E[3]; w.face(0, L[3], -1.6, 18.2, 0, B, **Q); grid(w, L[3], 5, 5, None, .62, 1.35); w.box(0, L[3], 41.55, 42.05, 0, .16, ST, 'flrtb', **K); w.box(0, L[3], 48.7, TOP+.12, -.45, .16, ST, 'flrtb', **K)
     flat_roof(s, O, TOP-.4, 'roof'); spire(s); L0 = O[1][0]; prism(s, [(-6., 22.), (0., 22.), (0., 29.), (-6., 29.)], TOP-.5, 53., B, .3, 'roof')
