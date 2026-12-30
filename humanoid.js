@@ -16,7 +16,7 @@ import * as THREE from '/vendor/three.module.min.js';
 import {GLTFLoader, SkeletonUtils} from '/vendor/three_addons.js';
 import {analyseBody, dress} from '/wardrobe.js';
 import {reachArmTo} from '/connor.js';
-import {resolveBones, resolveClips, motionProfile, motionBlend, supportedBlinkTargets, BlinkClock, validateAnimationPack, readPersonalAnimations} from '/character_rig.mjs';
+import {resolveBones, resolveClips, motionProfile, motionBlend, supportedBlinkTargets, BlinkClock, validateAnimationPack, readPersonalAnimations, connorFacePoint, connorFaceNormal} from '/character_rig.mjs';
 
 let base = null, people = null, characterRegistry = null;
 const nativeAssets = new Map();
@@ -250,6 +250,24 @@ function eyeMaterial(source, iris) {
   return material;
 }
 
+// One cached, player-only shape edit. All generic source meshes/materials,
+// the 65 native bone bindings and outfit remain as before. No per-frame work.
+const connorNativeFaces=new WeakMap();
+function connorNativePart(src){
+  if(!['skin','brows','hair'].includes(src.role))return src;
+  let baked=connorNativeFaces.get(src.geometry);
+  if(!baked){
+    const g=src.geometry.clone(),p=g.attributes.position,n=g.attributes.normal;
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),y=p.getY(i),z=p.getZ(i),q=connorFacePoint(src.role,x,y,z);
+      if(q[0]===x&&q[1]===y&&q[2]===z)continue;
+      p.setXYZ(i,...q);if(n)n.setXYZ(i,...connorFaceNormal(src.role,x,y,z,n.getX(i),n.getY(i),n.getZ(i)));
+    }
+    g.computeBoundingBox();g.computeBoundingSphere();baked={...src,geometry:g};connorNativeFaces.set(src.geometry,baked);
+  }
+  return baked;
+}
+
 function composePerson(look, {height, shadows}) {
   const s = look.female ? people.female : people.male;
   const model = SkeletonUtils.clone(s.outfit), bones = {};
@@ -263,16 +281,22 @@ function composePerson(look, {height, shadows}) {
   if(nativeEligible){
     const old=[];model.traverse(o=>{if(o.isSkinnedMesh)old.push(o);});for(const o of old)o.removeFromParent();
     const colors={hoodie:look.hoodie,jeans:look.jeans,shoe:look.shoe,skin:look.skin,hair:look.hair,brows:look.hair,beard:look.hair};
-    const cloth={};
-    for(const p of s.native){
-      const role=p.role;if(role==='beard'&&!look.beard)continue;
+    const cloth={},personal=look.characterId==='connor'&&!look.female;
+    for(const source of s.native){
+      const role=source.role;if(role==='beard'&&(personal||!look.beard))continue;
+      const p=personal?connorNativePart(source):source;
       let material;
       if(role==='eyes')material=eyeMaterial(p.material,look.iris);
       else if(['hair','brows','beard'].includes(role)){
-        material=p.material.clone();material.color.setHex(colors[role]??0x342b26);
+        material=p.material.clone();
+        // The source hair/brow images are already dark; multiplying by a
+        // near-black tint turns them solid black. Restore visible dark-brown
+        // strands for Connor only, without modifying their texture.
+        material.color.setHex(personal&&role==='hair'?0xeadac5:personal&&role==='brows'?0xd7c7ad:colors[role]??0x342b26);
         material.userData.person='hair';
       }else{
         material=tinted(p.material,colors[role]??0x333333,0,p.ref,role==='skin'?'skin':'cloth');
+        if(personal&&role==='skin')material.roughness=.72;
         if(['hoodie','jeans','shoe'].includes(role))cloth[role]=material;
       }
       const mesh=rebind(p,bones,material,shadows&&role!=='brows');mesh.name='native_'+role;model.add(mesh);

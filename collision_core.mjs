@@ -40,6 +40,15 @@ export function vehiclePrism(v,dims,base){const ring=hullRing(v.x,v.y,v.heading|
 export function vehicleContactEnabled({own=false,seated=false,boarding=false,ignore=false,includeOccupied=false}={}){
  return !ignore&&(includeOccupied||!own||!seated||boarding);
 }
+// Closing velocity normal to the contact; parallel or receding motion cannot
+// produce a new knockdown. A small tangential component preserves glancing
+// direction rather than pushing every character down the vehicle centreline.
+export function vehicleImpactVector(carV,playerV,from,feet){
+ const dx=feet.x-from.x,dy=feet.y-from.y,d=Math.hypot(dx,dy);if(d<1e-5)return null;
+ const nx=dx/d,ny=dy/d,rvx=(carV.x||0)-(playerV.vx||0),rvy=(carV.y||0)-(playerV.vy||0),closing=rvx*nx+rvy*ny;
+ if(!Number.isFinite(closing)||closing<3.5)return null;
+ return {speed:closing,x:nx*closing+(rvx-nx*closing)*.25,y:ny*closing+(rvy-ny*closing)*.25};
+}
 export function sweepVehiclePlayer(from,to,dims,feet,gradeAt,onContact=null){
  if(Math.min(Math.hypot(to.x-feet.x,to.y-feet.y),Math.hypot(from.x-feet.x,from.y-feet.y))>14)return true;
  const oldBase=gradeAt(from.x,from.y,from.z);

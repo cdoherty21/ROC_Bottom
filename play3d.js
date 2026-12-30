@@ -29,6 +29,7 @@ import {makeCrown, updateCrowns, eastmanHQ, sibleySquare, sibleyClock, plazaMast
 import {RECON, listReconstructions, loadReconstructions} from '/recon3d.js';
 import {isHouse, planHouse, buildHouses, blockFamily, storeysFor, roofColourFrom} from '/houses3d.js';
 import {mediumPhotoSurface} from '/medium_building_photo.js';
+import {faceWeather,wearVertex} from '/facade_weathering_core.mjs';
 import {estimatedRoof, roofPhotoTone, MEDIUM_SOURCE, regionalHouseFamily, representativeHouseWall} from '/medium_building_core.mjs';
 import {photoOpenings, photoStrips, facadeLayout, mappedWall, streetEntrance, powersBands, powersTower, bankEntrance, libertyWall, sibleyParts, sibleyWall, mappedColour, finishEvidence} from '/facade_layout.mjs';
 import {crispWall, applyFacadeFx, disableFacadeFx, FX} from '/facade_fx.js';
@@ -821,6 +822,7 @@ class Builder { // accumulates non-indexed triangles with normals, uvs and colou
   constructor() { this.p = []; this.n = []; this.uv = []; this.c = []; }
   tri(a, b, c, na, uva, uvb, uvc, col) {
     this.p.push(...a, ...b, ...c); this.n.push(...na, ...na, ...na); this.uv.push(...uva, ...uvb, ...uvc);
+    if(this.weather||this.wear){this.wear??=new Array((this.p.length/3-3)*4).fill(0);for(const v of [a,b,c])this.wear.push(...wearVertex(this.weather,v));}
     if (this.datum) { this.edge ??= []; for (const v of [a,b,c]) this.edge.push(v[1]-this.datum[0],this.datum[1]-v[1]); }
     if (col) this.c.push(col.r, col.g, col.b, col.r, col.g, col.b, col.r, col.g, col.b);
   }
@@ -834,6 +836,7 @@ class Builder { // accumulates non-indexed triangles with normals, uvs and colou
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     if (this.edge?.length === this.p.length/1.5) g.setAttribute('rocEdge',new THREE.Float32BufferAttribute(this.edge,2));
+    if(this.wear?.length===this.p.length/3*4)g.setAttribute('rocWear',new THREE.Int16BufferAttribute(this.wear,4));
     if (this.c.length) g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     g.computeBoundingSphere();
     return g;
@@ -1797,7 +1800,7 @@ function buildChunk(id, features, d, streets) {
       // The body is the highest measured level that covers a good part of the footprint; a small higher one is the tower.
       const body = mass ? mass.tiers.filter(t => t.polygons.reduce((s, p) => s + Math.abs(ringArea(p[0])), 0) > area * .35).at(-1) || mass.tiers[0] : null;
       const e = streetEntrance(ring, roadSegs), p = ring[e], q = ring[(e + 1) % ring.length], E = e >= 0 ? Math.hypot(q[0] - p[0], q[1] - p[1]) : 1;
-      const made = forms.add(form, {id: lookKey(f), ring, base, height: body ? body.top - base : height, peak: base + height, front: e >= 0 ? [(q[1] - p[1]) / E, (p[0] - q[0]) / E] : null, tags: f.tags || {}, family: family.family, rooms: !!dress,roofColour:taggedRoof(f)||f.roof_swatch||roofPhotoTone(f)||estimatedRoof(f,height)},
+      const made = forms.add(form, {id: lookKey(f), ring, base, height: body ? body.top - base : height, peak: base + height, front: e >= 0 ? [(q[1] - p[1]) / E, (p[0] - q[0]) / E] : null, tags: f.tags || {}, architecture:f.architecture, family: family.family, rooms: !!dress,roofColour:taggedRoof(f)||f.roof_swatch||roofPhotoTone(f)||estimatedRoof(f,height)},
         cx >= x0 && cx < x1 && cy >= y0 && cy < y1);
       if (made) { for (const w of made.rooms) dress.room(w.a, w.b, w.lo, w.hi, w.id); for (const r of made.solids || [ring]) colliders.push({f, rings: [r], box: bbox(r), top: base + height, base}); continue; }
     }
@@ -1952,6 +1955,7 @@ function buildChunk(id, features, d, streets) {
               wall = painted.get(s);
             }
             wall.datum=[base,top];
+            wall.weather=(!look&&!exported&&!textured&&!registration&&!powers&&(GENERIC.has(s)||/^(?:auto_|fam_)/.test(s)))?faceWeather(f,{family:family?.family||s,style:s,a:a0,b:b0,base,height:top-base,street:street!==null,covered,adjacent:against,ground:part.lo==null,allowIvy:!shopfront&&!recess}):null;
             if (!(textured && wall===libertyBatches.get(lp.name) &&
                 recessedPhoto(lp.name,wall,p,q,lo,hi,u0,u1,v0,v1,nrm))) {
               wall.tri(V(p[0], p[1], lo), V(q[0], q[1], lo), V(q[0], q[1], hi), nrm, [u0, v0], [u1, v0], [u1, v1], col);
@@ -2144,7 +2148,7 @@ function buildChunk(id, features, d, streets) {
         roofColour: roofTag || sampled || h.f.roof_swatch || roofPhotoTone(h.f) || (h.f.regional_placeholder?estimatedRoof(h.f,h.height):null), garage: h.garage,
         preserveHeight:!!h.f.regional_placeholder, heightEvidence:h.heightEvidence,
         roofSource: roofTag ? 'OSM roof:colour' : sampled ? 'aerial photo sample' : h.f.roof_swatch ? 'NYS aerial estimate' : roofPhotoTone(h.f) ? MEDIUM_SOURCE : h.f.regional_placeholder ? "estimated representative roof finish" : null,
-        wallColour: wallColour(h.f), wallMaterial: mappedMaterial || representative, wallMaterialSource:representative ? "representative neighborhood material estimate" : null, roofShape: h.f.tags?.['roof:shape']};
+        wallColour: wallColour(h.f), wallMaterial: mappedMaterial || representative, wallMaterialSource:representative ? "representative neighborhood material estimate" : null, roofShape: h.f.tags?.['roof:shape'], weatherFeature:{id:h.f.id,tags:h.f.tags,architecture:h.f.architecture}};
       let plan = planHouse(args);
       // A dated style must not displace the measured roof height.
       if (assessed && plan && h.height!=null && Math.abs(plan.eave+plan.rise-h.base-h.height)>.35) plan=planHouse({...args,family:inferred});
@@ -2495,6 +2499,7 @@ function physicalKnock(fx,fy,strength,impulse=null){
   if(impulse&&(!SHELL?.playing||SHELL?.opaqueMenu||SHELL?.paused||OW?.carAction||OW?.story?.working||OW?.sideMissions?.working||OW?.wheelOpen||gps?.opened))return false;
   if(!knockDown(me,fx,fy,strength))return false;
   if(!impulse)return true;
+  const direction=Math.hypot(impulse.x,impulse.z);if(direction>.001){me.vx=impulse.x/direction*strength;me.vy=-impulse.z/direction*strength;}
   me.action.physicalImpact=true;me.crouchOn=false;me.aimZoom=false;keys.clear();tapped.clear();
   hero.root.position.set(me.x,me.z,-me.y);hero.root.rotation.set(0,me.heading-Math.PI/2,0);hero.root.updateMatrixWorld(true);
   const body=createFailureBody(THREE,hero,'flatlined',(x,y,z)=>walkGroundAt(x,y,z),me.heading,{x:0,y:0,z:0},{impact:impulse,solid:colliderHit});
@@ -3314,7 +3319,12 @@ async function start() {
       grass:[PARK,GRASS,GROUND_PLAIN],leaf:[CROWN]
     })) for(const m of mats) coat(m,kind,LOW);
     setupPost();
-    LIFE = new Life({scene, groundAt, player: () => me, low: LOW, anchor: {x: spawnPoint[0], y: spawnPoint[1]}, commotion: []});
+    const birdFrustum=new THREE.Frustum(),birdProjection=new THREE.Matrix4(),birdProbe=new THREE.Sphere(new THREE.Vector3(),.7);
+    LIFE = new Life({scene, groundAt, player: () => me, low: LOW, anchor: {x: spawnPoint[0], y: spawnPoint[1]}, commotion: [],
+      hour:()=>CLOCK?.hour??12,birdGroundAt:walkGroundAt,
+      parks:()=>{const found=new Map();for(const c of stream.cache.values())for(const f of c.features)if(f.tags?.leisure==='park')found.set(f.id,f);birdProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);birdFrustum.setFromProjectionMatrix(birdProjection);return [...found.values()];},
+      hidden:(x,y)=>{birdProbe.center.set(x,groundAt(x,y)+.3,-y);return !birdFrustum.intersectsSphere(birdProbe);},
+      safe:(x,y)=>loaded(x,y)&&!colliderHit(x,y,groundAt(x,y)+.3)&&!Water.waterAt(x,y)});
   } catch (e) { console.warn('Weather/life unavailable', e); }
   RADIO = new Radio();
 

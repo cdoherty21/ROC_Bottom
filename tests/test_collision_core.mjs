@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {CHARACTER,COLLISION_GROUPS,capsuleHitsPrism,polygonHitsPrism,hullRing,vehiclePrism,fixturePrism,ringBounds,sweepMove,vehicleContactEnabled,sweepVehiclePlayer} from '../collision_core.mjs';
+import {CHARACTER,COLLISION_GROUPS,capsuleHitsPrism,polygonHitsPrism,hullRing,vehiclePrism,fixturePrism,ringBounds,sweepMove,vehicleContactEnabled,sweepVehiclePlayer,vehicleImpactVector} from '../collision_core.mjs';
 import {createMover,stepMover,sweepCharacter} from '../locomotion.js';
 import {createVehicle,stepVehicle} from '../vehicle_physics.js';
 const box=(a,b,c,d,base=0,top=3)=>({rings:[[[a,b],[c,b],[c,d],[a,d]]],box:[a,b,c,d],base,top});
@@ -84,3 +84,7 @@ assert.equal(sweepVehiclePlayer(routeFrom,routeTo,dims,{x:0,y:0,z:6},()=>0,h=>co
 assert.equal(contacts.length,1,'bridge separation does not produce an impact');
 assert.equal(sweepVehiclePlayer(routeFrom,routeTo,dims,{x:0,y:0,z:0},()=>NaN,h=>contacts.push(h)),false);
 assert.equal(contacts.length,1,'unknown grade blocks motion without inventing a bodily impact');
+
+const hit=vehicleImpactVector({x:8,y:0},{vx:2,vy:0},{x:0,y:0},{x:1,y:0});assert.deepEqual(hit,{speed:6,x:6,y:0});
+assert.equal(vehicleImpactVector({x:8,y:0},{vx:6,vy:0},{x:0,y:0},{x:1,y:0}),null,'moving along with the vehicle without sufficient closing speed is not a knockdown');
+assert.equal(vehicleImpactVector({x:-8,y:0},{vx:0,vy:0},{x:0,y:0},{x:1,y:0}),null,'receding contact is not a knockdown');
