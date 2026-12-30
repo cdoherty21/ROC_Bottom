@@ -192,6 +192,12 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `cadillac` | [Corner of Elm and Chestnut](https://www.wxxinews.org/local-news/2024-04-24/pieces-of-two-former-hotels-in-downtown-rochester-are-falling-off-again) | WXXI News, 2024, looked at only |
 | `cadillac` | [Chestnut Street side](https://rbj.net/2026/08/20/city-of-rochester-1-million-state-grant-hotel-cadillac/) | Rochester Business Journal, 2026, looked at only |
 | `cadillac` | [Restoration picture: window pattern and cornice](https://www.wxxinews.org/local-news/2025-03-24/hotel-cadillac-renovation-to-begin-this-fall) | Passero Associates in WXXI News, looked at only |
+| `chevrolet` | [Corner, arch, clock and Mathews Street side](https://drivingfordeco.com/spot-art-deco-rochester-new-york/) | Driving for Deco, looked at only |
+| `chevrolet` | [Corner in 2025](https://www.wxxinews.org/local-news/2025-02-24/spot-coffee-closing-after-25-years-on-east-avenue) | WXXI News, looked at only |
+| `chevrolet` | [Apartment entrance](https://www.student.com/us/ny/rochester/p/200-east-avenue-apartments-v1kx6p) | See the page, looked at only |
+| `farash` | [Rounded corner and East Avenue front](https://rbj.net/2026/07/30/farash-place-sold-rochester-investment-group/) | Rochester Business Journal, looked at only |
+| `farash` | [Corner, entrance and roofs from above](https://www.loopnet.com/Listing/255-East-Ave-Rochester-NY/43410215/) | See the page, looked at only |
+| `east234` | [Whole building from the corner at dusk](https://www.zillow.com/homedetails/234-East-Ave-Rochester-NY-14604/103743837_zpid/) | See the page, looked at only |
 | `rge` | [West side and roof from the air](https://riedman.com/commercial-real-estate/riedman-tower/) | Riedman, looked at only |
 | `crescentarea`, `village` | same state records as `rowa` | New York State ITS Geospatial Services | No photographs |
 | `gateway` | [wxxinews.org](https://www.wxxinews.org/local-news/2026-06-22/heres-the-latest-on-changes-coming-to-east-main-this-summer) | WXXI News (looked at only) | East half stripped, 2026 |

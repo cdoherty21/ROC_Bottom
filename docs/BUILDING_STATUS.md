@@ -4,7 +4,7 @@ Made by `python3 tools/photoreal/status.py`; do not edit by hand. The same mark 
 
 | Mark | Meaning | Count |
 |---|---|---|
-| Built from real pictures | At least the main front follows photographs or video of that building | 82 buildings, 0 homes |
+| Built from real pictures | At least the main front follows photographs or video of that building | 85 buildings, 0 homes |
 | Estimate | Real outline, style, year and size from public records; no picture was used for its looks | 8435 homes |
 | Invented | Made for the story | 1 |
 | Plain map shape | Not built yet | everything else |
@@ -860,6 +860,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | 120 East Avenue (former Rochester Club) (`clubcenter`) | The far half of the front repeats it; the place of the entrance along the front, the back and the low wing are estimates. |
 | 155 East Main Street (`main155`) | Sign places are estimates. |
 | 17 East Main Street (`main17`) | the rest of the front is an estimate. Its lettering is a plain stand-in. |
+| 234 East Avenue (`east234`) | The back, the east side and hidden parts of the roof house are estimates. |
 | 245 East Main Street (`main245`) | The entrance is an estimate. |
 | 400 Packett's Landing (`porterhouse`) | West and east walls are estimates. |
 | 47 to 55 State Street (`lovehate`) | the 47 awning lettering is replaced by the shop name, and the nonprofit has a plain sign in an estimated place. Backs and sides are estimates. |
@@ -882,6 +883,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Fairport Lift Bridge (`liftbridge`) | Member sizes, the number of panels, the tower's plan and the gates are estimates. |
 | Fairport Village Hall (`villagehall`) | Its back, the flat link and the north side are estimates. |
 | Fairport Village Landing (`landing`) | The west block, south wall and canal-side wall are estimates, as is where some shops sit. |
+| Farash Place (`farash`) | Its south side and the south side of the brick building are estimates. |
 | First Baptist Church of Fairport (`firstbaptist`) | The south side, transept ends and back repeat the same pattern and are estimates. |
 | First Federal Plaza (`firstfed`) | The lobby, the back and the wall with the name are estimates. |
 | First National Bank Building (`firstnational`) | The parts behind the hall are estimates. The gable eagle is simplified and the tablet over the door is blank because its words cannot be read. |
@@ -889,6 +891,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Gateway Apartments (`gateway`) | The wording over the main door, rear, west wall and roof are estimates. |
 | Granite Building (`granite`) | nothing noted |
 | Hall of Justice (`hoj`) | The other sides repeat it. The low wings, gallery and roof are estimates from laser heights and glimpses in other photos. |
+| Hallman's Chevrolet building (`chevrolet`) | The east end follows one older photograph along the sidewalk, and the back is an estimate. |
 | Harper's Corner (`clinton`) | Mizaj Cafe's lettering is a plain stand-in: its real sign was not found. |
 | Hochstein School (`hochstein`) | The back, the far end of the south side and the far end of Church Street are estimates. |
 | Hotel Cadillac (`cadillac`) | The two back walls are estimates. |

@@ -1847,6 +1847,62 @@
    ],
    "next_step": "Owner review; drawn closed; back walls are estimates; change it when the restoration is done.",
    "owner_reviewed": false
+  },
+  {
+   "id": "chevrolet",
+   "name": "Hallman's Chevrolet building, 200 East Avenue",
+   "district": "downtown-core",
+   "osm_id": "osm-way-127291636",
+   "map_names": [
+    "hallman's chevrolet",
+    "200 east avenue"
+   ],
+   "model": "photographic model (photoreal/chevrolet)",
+   "current_status": "Cafe open; lounge announced for the corner showroom; apartments behind.",
+   "sources": [
+    "https://drivingfordeco.com/spot-art-deco-rochester-new-york/",
+    "https://www.rochesterfirst.com/news/business/local-business/echelon-lounge-replacing-former-spot-coffee-on-east-ave/",
+    "https://www.rochesterfirst.com/news/business/local-business/eden-coffee-co-moves-into-historic-chevrolet-building-in-rochester/",
+    "https://www.wxxinews.org/local-news/2025-02-24/spot-coffee-closing-after-25-years-on-east-avenue"
+   ],
+   "next_step": "Owner review; east end follows one older photograph, back is an estimate; add the lounge sign when a picture of it exists.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "farash",
+   "name": "Farash Place, 255 East Avenue",
+   "district": "downtown-core",
+   "osm_id": "osm-way-108356305",
+   "map_names": [
+    "farash place",
+    "corporate place"
+   ],
+   "model": "photographic model (photoreal/farash)",
+   "current_status": "Offices; sold in July 2026.",
+   "sources": [
+    "https://rbj.net/2026/07/30/farash-place-sold-rochester-investment-group/",
+    "https://www.loopnet.com/Listing/255-East-Ave-Rochester-NY/43410215/",
+    "https://www.irs.gov/help/irs-face-to-face-saturday-help"
+   ],
+   "next_step": "Owner review; south sides are estimates; planting beds in front are missing.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "east234",
+   "name": "234 East Avenue",
+   "district": "downtown-core",
+   "osm_id": "osm-way-127291685",
+   "map_names": [
+    "234 east avenue"
+   ],
+   "model": "photographic model (photoreal/east234)",
+   "current_status": "Owned by a video company.",
+   "sources": [
+    "https://cgidigital.com/blog/cgi-digital-and-reviewtube-acquire-234-east-avenue-the-rochester-property-that-captured-national-attention/",
+    "https://www.homes.com/property/234-east-ave-rochester-ny/7kkyp4enwdhtn/"
+   ],
+   "next_step": "Owner review; back, east side and hidden roof parts are estimates.",
+   "owner_reviewed": false
   }
  ]
 }

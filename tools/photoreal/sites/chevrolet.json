@@ -1,0 +1,235 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-30",
+  "use": "Cafe, lounge and shops in a former car showroom, with apartments behind",
+  "address": "200 East Avenue",
+  "built": "1911, front rebuilt 1937",
+  "about": "A 1911 garage given a front of black glass and ribbed steel for a Chevrolet dealer in 1937. Known as Hallman’s, it sold cars until about 1990.",
+  "tenants": [
+   {
+    "name": "Eden Coffee & Co.",
+    "kind": "Cafe",
+    "where": "bay beside the arch",
+    "status": "open"
+   },
+   {
+    "name": "Echelon Lounge",
+    "kind": "Bar and lounge",
+    "where": "corner showroom",
+    "status": "announced October 2026; confirm on site"
+   },
+   {
+    "name": "200 East Avenue Apartments",
+    "kind": "Apartments",
+    "where": "entrance under the window band",
+    "status": "open"
+   }
+  ],
+  "evidence": "Corner, arch and Mathews Street side follow photographs of 2018 and 2025. The old coffee house signs were taken down in October 2026, so the corner band is blank; the lounge has no sign because no picture of one was found. The clock face leaves out the car maker’s badge. The east end follows one older photograph along the sidewalk, and the back is an estimate.",
+  "sources": [
+   "https://drivingfordeco.com/spot-art-deco-rochester-new-york/",
+   "https://www.rochesterfirst.com/news/business/local-business/echelon-lounge-replacing-former-spot-coffee-on-east-ave/",
+   "https://www.rochesterfirst.com/news/business/local-business/eden-coffee-co-moves-into-historic-chevrolet-building-in-rochester/",
+   "https://www.wxxinews.org/local-news/2025-02-24/spot-coffee-closing-after-25-years-on-east-avenue"
+  ],
+  "signs": {
+   "c_": {
+    "text": "C",
+    "style": "letters",
+    "fg": "#c43a30",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "h_": {
+    "text": "H",
+    "style": "letters",
+    "fg": "#c43a30",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "e_": {
+    "text": "E",
+    "style": "letters",
+    "fg": "#c43a30",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "v_": {
+    "text": "V",
+    "style": "letters",
+    "fg": "#c43a30",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "r_": {
+    "text": "R",
+    "style": "letters",
+    "fg": "#c43a30",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "o_": {
+    "text": "O",
+    "style": "letters",
+    "fg": "#c43a30",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "l_": {
+    "text": "L",
+    "style": "letters",
+    "fg": "#c43a30",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "t_": {
+    "text": "T",
+    "style": "letters",
+    "fg": "#c43a30",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "wall": {
+    "text": "CHEVROLET",
+    "style": "letters",
+    "fg": "#c43a30",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "up": {
+    "text": "SUPER",
+    "style": "letters",
+    "fg": "#b02a22",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "low": {
+    "text": "SERVICE",
+    "style": "letters",
+    "fg": "#b02a22",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "apts": {
+    "text": "200 East Avenue Apartments",
+    "style": "letters",
+    "fg": "#1b1c1e",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "eden": {
+    "text": "EDEN|COFFEE",
+    "style": "board",
+    "fg": "#ffffff",
+    "bg": "#1b1c1e",
+    "font": "serif",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://drivingfordeco.com/spot-art-deco-rochester-new-york/",
+   "credit": "Driving for Deco (looked at only)",
+   "shows": "Corner, arch, clock and Mathews Street side"
+  },
+  {
+   "url": "https://www.wxxinews.org/local-news/2025-02-24/spot-coffee-closing-after-25-years-on-east-avenue",
+   "credit": "WXXI News (looked at only)",
+   "shows": "Corner in 2025"
+  },
+  {
+   "url": "https://www.student.com/us/ny/rochester/p/200-east-avenue-apartments-v1kx6p",
+   "credit": "See the page (looked at only)",
+   "shows": "Apartment entrance"
+  }
+ ],
+ "evidence": "Photographs, OSM outline, LiDAR height.",
+ "views": {
+  "chevrolet-corner": {
+   "note": "From across the corner of East Avenue and Mathews Street",
+   "x": -251,
+   "y": 363,
+   "h": 1.7,
+   "yaw": 315,
+   "pitch": 19,
+   "fov": 76,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "chevrolet-arch": {
+   "note": "Across East Avenue at the arch",
+   "x": -234,
+   "y": 355,
+   "h": 1.7,
+   "yaw": 337,
+   "pitch": 15,
+   "fov": 78,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "chevrolet-street": {
+   "note": "Along East Avenue from the east",
+   "x": -184,
+   "y": 345,
+   "h": 1.7,
+   "yaw": 65,
+   "pitch": 9,
+   "fov": 75,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "chevrolet-mathews": {
+   "note": "Mathews Street side",
+   "x": -256,
+   "y": 398,
+   "h": 1.7,
+   "yaw": 262,
+   "pitch": 13,
+   "fov": 82,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

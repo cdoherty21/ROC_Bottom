@@ -1,0 +1,88 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-30",
+  "use": "Company offices and studio",
+  "address": "234 East Avenue",
+  "built": "2010 on an older base",
+  "about": "A house of about 10,000 square feet built onto a one-storey stone building. It drew national attention when it was for sale, and is now owned by a video company.",
+  "tenants": [
+   {
+    "name": "CGI Digital",
+    "kind": "Video and marketing company",
+    "where": "whole building",
+    "status": "owner; confirm on site"
+   }
+  ],
+  "evidence": "Both street sides follow one listing photograph from the corner. The back, the east side and hidden parts of the roof house are estimates.",
+  "sources": [
+   "https://cgidigital.com/blog/cgi-digital-and-reviewtube-acquire-234-east-avenue-the-rochester-property-that-captured-national-attention/",
+   "https://www.homes.com/property/234-east-ave-rochester-ny/7kkyp4enwdhtn/"
+  ],
+  "signs": {}
+ },
+ "photos": [
+  {
+   "url": "https://www.zillow.com/homedetails/234-East-Ave-Rochester-NY-14604/103743837_zpid/",
+   "credit": "See the page (looked at only)",
+   "shows": "Whole building from the corner at dusk"
+  }
+ ],
+ "evidence": "One photograph, OSM outline, LiDAR heights.",
+ "views": {
+  "east234-corner": {
+   "note": "Across East Avenue from the Winthrop Street corner",
+   "x": -184,
+   "y": 342,
+   "h": 1.7,
+   "yaw": 318,
+   "pitch": 14,
+   "fov": 72,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "east234-front": {
+   "note": "Across East Avenue",
+   "x": -172,
+   "y": 331,
+   "h": 1.7,
+   "yaw": 340,
+   "pitch": 15,
+   "fov": 78,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "east234-winthrop": {
+   "note": "Up Winthrop Street",
+   "x": -180,
+   "y": 372,
+   "h": 1.7,
+   "yaw": 268,
+   "pitch": 16,
+   "fov": 90,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}
