@@ -45,6 +45,10 @@ m = createMover(28, 0, 0, 0); run(m, east, 1.5); ev = [...stepMover(m, {...east,
 m = createMover(5, 0, 0, 0); ev = run(m, {...east, sprint: true}, 2); assert.ok(ev.includes('stagger'), 'stagger: ' + ev);
 // Footsteps come at a stride rhythm.
 m = createMover(0, 0, 0, 0); ev = run(m, east, 3); const steps = ev.filter(e => e === 'footstep').length; assert.ok(steps > 8 && steps < 25, 'footsteps ' + steps);
+// No repeated footstep when the capsule is held against an obstacle.
+m = createMover(8,0,0,0);run(m,east,2);ev=run(m,east,2);assert.equal(ev.filter(e=>e==='footstep').length,0,'blocked capsule cannot emit footsteps');
+// Landing already emits its own substrate contact, so never double it with stride.
+m=createMover(0,0,0,0);m.stride=10;ev=stepMover(m,{...east,jump:true},DT,env);assert.ok(!ev.includes('footstep'),'no footstep while airborne');
 // Knockdown from a hit slides away from the source and recovers.
 m = createMover(0, 0, 0, 0); assert.ok(knockDown(m, -1, 0, 6)); ev = run(m, {dx: 0, dy: 0}, 3); assert.ok(m.x > .5 && ev.includes('getup') && !m.action, 'knockdown recovers');
 // Frame-rate independence: 60 Hz and 20 Hz cover the same ground within 3%.

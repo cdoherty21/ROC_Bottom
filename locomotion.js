@@ -141,7 +141,7 @@ export function stepMover(m, inp, dt, env) {
       const g = env.ground(m.x, m.y, m.z + MOVE.stepUp); if (g < m.z) m.z = Math.max(g, m.z - 4 * dt); else m.z = g;
     }
     if (k >= 1) {
-      if (a.kind === 'knockdown') { m.action = {kind: 'getup', t: 0, dur: 1.1}; ev.push('getup'); return ev; }
+      if (a.kind === 'knockdown') { m.action = {kind: 'getup', t: 0, dur: 1.1,physicalImpact:!!a.physicalImpact}; ev.push('getup'); return ev; }
       if (a.kind === 'vault' || a.kind === 'climb') {
         if(!env.capsuleSolid){m.x=a.to.x;m.y=a.to.y;m.z=a.to.z;m.vz=0;m.grounded=true;ev.push('land');}
         else {const floor=floorAt(env,m.x,m.y,m.z);m.vz=0;m.grounded=Math.abs(m.z-floor)<.09;if(m.grounded){m.z=floor;ev.push('land');}}

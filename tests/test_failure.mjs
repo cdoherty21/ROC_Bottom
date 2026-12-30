@@ -54,3 +54,16 @@ test('cuffed locks both raised arms without permanent transform changes',()=>{
   for(const a of [r.armL,r.armR])assert(get(a.hand).y>get(a.upper).y+.10);
   b.restore();assert(r.armL.upper.quaternion.angleTo(original)<1e-6);
 });
+
+test('vehicle contact impulse gives mirrored physical tumble and safe recover interpolation',()=>{
+  const results=[];
+  for(const sign of [-1,1]){
+    const h=fixture(),b=createFailureBody(THREE,h,'flatlined',()=>0,0,{}, {impact:{x:sign*6,y:.8,z:0}});
+    const start=b.particles();for(let i=0;i<132;i++)b.tick(1/120,{x:sign*.8,y:0});
+    const end=b.particles();assert.ok(sign*end.pelvis.x>.3);assert.ok(end.pelvis.y<.45);assert.ok(Math.abs(end.pelvis.x-sign*.8)<=.721);
+    assert.ok(Object.values(end).every(p=>p.y>=0&&Number.isFinite(p.x+p.y+p.z)));
+    assert.ok(Math.abs(start.lElbow.distanceTo(start.lHand)-end.lElbow.distanceTo(end.lHand))<.055);
+    const pose=b.snapshot();b.restore();const standing=h.root.position.clone();b.blendFrom(pose,.5);assert.ok(h.root.position.distanceTo(standing)>.05);b.restore();b.blendFrom(pose,1);assert.ok(h.root.position.distanceTo(standing)<1e-9);results.push(end.pelvis.x);
+  }
+  assert.ok(results[0]<0&&results[1]>0);
+});

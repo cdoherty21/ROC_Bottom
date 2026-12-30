@@ -60,3 +60,66 @@ assert.ok(!regionalPoleCandidates(rect,[{id:'photo',k:'power_pole',x:observed.x+
 assert.ok(!regionalPoleCandidates(rect,[observed],{accept:()=>true}).some(p=>p.id===observed.id),'existing source ID is not repeated');
 assert.ok(!regionalPoleCandidates([cx-256,cy,cx,cy+256],[],{accept:()=>true}).includes(observed),'neighbor tile cannot claim same source point');
 console.log('Regional visual pole source IDs, dedup, tile ownership and geometry rejection passed.');
+
+// Surface decals use EXACT rendered triangle heights, no altered ground,
+// collision, network link or raised mesh. Synthetic sloped tiled road and
+// raised walk prove that a visual cover cannot float across the curb.
+import {makeSurfaceSampler,planSurfaceDetails,conformSurfaceDetails,SURFACE_EPSILON} from '../road_surface_core.mjs';
+{
+const quad=(x0,y0,x1,y1,z)=>[x0,z(x0,y0),-y0,x1,z(x1,y0),-y0,x1,z(x1,y1),-y1,
+ x0,z(x0,y0),-y0,x1,z(x1,y1),-y1,x0,z(x0,y1),-y1];
+const roadZ=(x,y)=>3+x*.055+y*.04,walkZ=(x,y)=>roadZ(x,y)+.12;
+const slope=makeSurfaceSampler([{kind:'road',positions:quad(0,-4,240,4,roadZ)},
+ {kind:'walk',positions:quad(0,4,240,6,walkZ)},{kind:'walk',positions:quad(0,-6,240,-4,walkZ)}]);
+assert.ok(Math.abs(slope.at(30,2).z-roadZ(30,2))<1e-8);
+assert.equal(slope.at(30,5).kind,'walk');
+assert.equal(slope.at(30,7),null);
+const observed=[{id:'cover-observed',x:31,y:1,k:'manhole',src:'mapillary'},
+ {id:'drain-observed',x:37,y:3.5,k:'drain',src:'mapillary'},
+ {id:'misplaced',x:39,y:7,k:'manhole',src:'mapillary'},
+ {id:'cross-curb',x:39,y:3.98,k:'drain',src:'mapillary'},
+ {id:'duplicate',x:31.07,y:1,k:'manhole',src:'mapillary'}];
+const f={kind:'road',tags:{highway:'residential'},points:[[0,0],[120,0],[240,0]]};
+const args={mapped:observed,features:[f],bounds:[0,-7,240,7],sampler:slope,low:true};
+const plan=planSurfaceDetails(args);
+assert.ok(plan.some(f=>f.k==='manhole'&&!f.representative&&f.x===31&&f.y===1));
+assert.ok(plan.some(f=>f.k==='drain'&&!f.representative&&f.x===37&&f.y===3.5));
+assert.ok(!plan.some(f=>['misplaced','cross-curb','duplicate'].includes(f.id)));
+assert.ok(plan.some(f=>f.k==='drain'&&f.representative&&f.support==='road'),'representative grate near actual road/walk edge');
+assert.ok(plan.some(f=>f.k==='stain'&&f.representative));
+assert.deepEqual(plan,planSurfaceDetails(args),'stable cosmetic placements');
+assert.ok(plan.filter(f=>f.representative&&f.k==='manhole').length<=6);
+assert.ok(plan.filter(f=>f.representative&&f.k==='drain').length<=6);
+assert.ok(plan.filter(f=>f.k==='stain').length<=8);
+const blocked=planSurfaceDetails({...args,blocked:()=>true});assert.equal(blocked.length,0);
+assert.ok(planSurfaceDetails({...args,paint:()=>true}).every(f=>!f.representative),'never infer grime or cover on paint');
+assert.ok(planSurfaceDetails({...args,mapped:[],features:[{...f,tags:{highway:'motorway'}}]}).length===0);
+assert.ok(planSurfaceDetails({...args,mapped:[],features:[{...f,tags:{highway:'residential',bridge:'yes'}}]}).length===0);
+const geom=conformSurfaceDetails(plan,slope);
+assert.ok(geom.triangles>0&&geom.drawn.length===plan.length);
+assert.equal(conformSurfaceDetails(plan,slope,{maxTriangles:0}).triangles,0,'hard tile triangle cap');
+assert.ok(geom.uv.every(v=>v>=0&&v<=1));
+for(let i=0;i<geom.pos.length;i+=3){
+ const x=geom.pos[i],y=-geom.pos[i+2],z=geom.pos[i+1],ground=slope.at(x,y);
+ assert.ok(ground&&Math.abs(z-ground.z-SURFACE_EPSILON)<1e-6,'every vertex rides exact sloped pavement triangle');
+}
+for(const p of geom.drawn)assert.equal(fixturePrism({...p,k:p.k}),null);
+console.log('Flush photographed road decals: source positions, curb support, slope conformance, paint and bridge exclusion, deterministic visual caps, no collisions passed');
+
+}
+
+// Decoded photo uses a new texture identity on both the shared material and
+// existing ground-light material clones. A flag on a stale texture is not
+// enough to prove that the GPU samples the new art.
+{
+ const src=(await import('node:fs')).readFileSync(new URL('../road_surface3d.js',import.meta.url),'utf8');
+ const f=src.slice(src.indexOf('function finishImage('),src.indexOf('function queueImage('));
+ const run=new Function('THREE',f+`
+ let disposed=false;let atlas={anisotropy:2,dispose(){disposed=true;}},bump=null,colorDone=false,normalDone=false,requestedNormal=false;
+ const old=atlas,shared={map:old},clone={map:old},mesh={material:clone,parent:{parent:{}}};
+ const materialMap=new Map([[true,shared]]),loadingMeshes=new Set([mesh]);
+ finishImage('road-surface.webp',{naturalWidth:1024,naturalHeight:1024});return {disposed,shared,clone,old,atlas,loadingMeshes};`);
+ const r=run({Texture:class{constructor(image){this.image=image;this.userData={};}},SRGBColorSpace:'srgb'});
+ assert.ok(r.disposed&&r.shared.map===r.atlas&&r.clone.map===r.atlas&&r.old!==r.atlas&&r.atlas.userData.photo&&r.loadingMeshes.size===0);
+ console.log('Decoded photo texture identity reaches existing ground-light clones; fallback disposed.');
+}

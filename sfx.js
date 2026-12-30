@@ -53,7 +53,7 @@ const RECORDINGS={
  'step-grass':Array.from({length:9},(_,i)=>'grass-'+i),
  'step-damp':Array.from({length:11},(_,i)=>'damp-'+i),
  'step-gravel':Array.from({length:8},(_,i)=>'gravel-'+i), 'step-metal':Array.from({length:8},(_,i)=>'grate-'+i),'step-asphalt':Array.from({length:12},(_,i)=>'asphalt-'+i),'step-wet':Array.from({length:8},(_,i)=>'wet-'+i),'step-mud':Array.from({length:8},(_,i)=>'mud-'+i),'step-run':Array.from({length:10},(_,i)=>'run-'+i),
- 'swim':['splash'],'water-entry':['splash'],'land':['land'],'landing-hard':['landing-hard'],'body-impact':Array.from({length:3},(_,i)=>'soft-impact-'+i),'car-impact':['body-impact'],
+ 'swim':['splash'],'water-entry':['splash'],'land':['land'],'landing-hard':['landing-hard'],'soft-body-impact':Array.from({length:3},(_,i)=>'soft-impact-'+i),'body-impact':['body-impact'],'car-impact':['body-impact'],
  'door-open':['door-open'],'door-close':['door-close'],'room-door':['room-door'],
  'signal-tick':Array.from({length:6},(_,i)=>'indicator-'+i),'gear-shift':['gear'],'engine-stop':['engine-stop'],
  'traffic-pass':['pass'],'cat':['cat'],'ui-select':['click-0','click-1','click-2'],'ui-open':['click-1'],'ui-close':['click-2'],
@@ -78,7 +78,7 @@ export function preloadRecordings(){if(preloadPromise)return preloadPromise;prel
 async function loadBank(){
  // Small compressed bank; common interactions load first.. Fetch batches so the tile streamer
  // isn't competing with dozens of simultaneous audio requests.
- const names=[...new Set(['hard-0','engine-idle','engine-load','door-open','door-close','city','horn','gear','click-0','road-hiss','bird-robin-0','bird-cardinal-0','bird-chickadee-0','bird-0',...BIRD_FILES,...Object.values(RECORDINGS).flat()])];
+ const names=[...new Set(['hard-0','asphalt-0','grass-0','damp-0','engine-idle','engine-load','door-open','door-close','city','horn','gear','click-0','road-hiss','bird-robin-0','bird-cardinal-0','bird-chickadee-0','bird-0',...BIRD_FILES,...Object.values(RECORDINGS).flat()])];
  for(let i=0;i<names.length;i+=5)await Promise.all(names.slice(i,i+5).map(loadRecording));
  return decoded.size;
 }
@@ -116,7 +116,7 @@ export class Footsteps {
  }
  splash(strength){soundCue('swim',{gain:strength*.45});}
  land(surface,strength=1){soundCue(landingCue(surface),{gain:Math.min(.9,strength),cooldown:.1});}
- thud(strength=1){soundCue('body-impact',{gain:Math.min(.9,strength)});}
+ thud(strength=1){soundCue('soft-body-impact',{gain:Math.min(.9,strength)});}
 }
 export function vehicleSoundProfile(kind,spec={}){
  if(spec.electric)return 'electric';

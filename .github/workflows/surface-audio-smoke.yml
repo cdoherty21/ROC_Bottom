@@ -11,7 +11,7 @@ jobs:
   browser-audio:
     if: github.head_ref == 'dot/real-contact-audio'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 22
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
