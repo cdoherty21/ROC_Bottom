@@ -18,12 +18,17 @@ def routes(candidate):
             r.fulfill(content_type='audio/mpeg',body=(ROOT/'audio/field'/n).read_bytes());return
         if n in ['sfx.js','locomotion.js'] and candidate:
             s=(ROOT/n).read_text();s=re.sub(r"(from\s+['\"])/([\w./-]+\.js)(['\"])",lambda m:m[1]+'./'+m[2]+'?v='+v+m[3],s);r.fulfill(content_type='text/javascript',body=s);return
+        if candidate and n=='open_world.js':
+            res=r.fetch();s=res.text();s=s.replace('VehicleAudio, vehicleSoundProfile, blip, Footsteps,','VehicleAudio, vehicleSoundProfile, blip, Footsteps, footstepCue,')
+            old="soundCue('step-hard',{gain:.35,rel:";new="soundCue(footstepCue(api.audioSurfaceAt?.(p.x,p.y,p.z??walkGroundAt(p.x,p.y))||'concrete',.5),{gain:.27,rel:"
+            assert old in s;s=s.replace(old,new,1);r.fulfill(response=res,body=s);return
         if n=='play3d.js':
             res=r.fetch();s=res.text();a=s.index('function surfaceAt(');b=s.index('function update(dt)',a)
             if candidate:
                 s=s[:a]+SURFACE+s[b:]
                 s=s.replace("else if (e === 'hardland') { soundCue('land',{gain:.8});rig.shake(.4); steps.play(surfaceAt(me.x, me.y), 1.2);", "else if (e === 'hardland') { steps.land(surfaceAt(me.x,me.y),.85);rig.shake(.4);")
                 s=s.replace("steps.play(surfaceAt(me.x, me.y), .9); rig.shake(.12);","steps.land(surfaceAt(me.x,me.y),.48); rig.shake(.12);")
+            if candidate:s=s.replace('sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true),','sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), audioSurfaceAt:(x,y,z)=>surfaceAt(x,y,z),',1)
             if 'audioSurfaceAt:surfaceAt' not in s:s=s.replace('audio:audioDiagnostics,','audio:audioDiagnostics,audioSurfaceAt:surfaceAt,',1)
             r.fulfill(response=res,body=s);return
         r.continue_()
@@ -63,7 +68,7 @@ with sync_playwright() as p:
             if variant=='after':
                 name='step-grass' if kind=='grass' else 'step-damp' if wet else 'step-'+('asphalt' if kind=='asphalt' else 'hard')
                 assert cues.get(name,0)>=4 and not cues.get('step-wet',0) and not cues.get('step-mud',0),(label,cues)
-            subprocess.run(['ffmpeg','-y','-v','error','-i',str(raw),'-codec:a','libmp3lame','-b:a','128k',str(raw.with_suffix('.mp3'))],check=True)
+            # Keep native WebM on the free runner; decode and normalize after artifact retrieval.
             result[label]={'cues':cues,'surface':pose,'diag':after,'bytes':raw.stat().st_size};print(variant,label,cues,flush=True)
         assert not errors,errors;results[variant]=result;ctx.close()
     (OUT/'measurements.json').write_text(json.dumps(results,indent=2));browser.close()
