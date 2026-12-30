@@ -25,7 +25,20 @@ assert.ok(fs.existsSync(path.join(charDest,'characters.json')));
 fs.writeFileSync(path.join(charRigs,'browser.json'),JSON.stringify({schemaVersion:1,url:'/mocap/rigs/../private.glb'}));
 assert.equal(packCharacterRig(charDest,charRoot),false);
 assert.equal(JSON.parse(fs.readFileSync(path.join(charDest,'mocap','rigs','browser.json'))).url,null);
+// Only the private authoring worktree/log are excluded from the public copy.
+// Every actual served street asset and unrelated map payload is byte-identical.
+const street=path.join(process.env.ROC_MAP,'props','rochester_street');
+fs.mkdirSync(path.join(street,'work','maps'),{recursive:true});
+const retained=Buffer.from([0,1,2,255,37]), offline=Buffer.from([20,40,60,80]);
+fs.writeFileSync(path.join(street,'props.glb'),retained);
+fs.writeFileSync(path.join(street,'work','maps','Hardware_Albedo.png'),offline);
+fs.writeFileSync(path.join(street,'build.log'),'authoring progress');
 build(path.join(tmp, 'site'));
+assert.deepEqual(fs.readFileSync(path.join(tmp,'site','map','props','rochester_street','props.glb')),retained);
+assert(!fs.existsSync(path.join(tmp,'site','map','props','rochester_street','work')));
+assert(!fs.existsSync(path.join(tmp,'site','map','props','rochester_street','build.log')));
+assert.deepEqual(fs.readFileSync(path.join(street,'work','maps','Hardware_Albedo.png')),offline,'source must not be altered');
+assert.equal(fs.readFileSync(path.join(street,'build.log'),'utf8'),'authoring progress');
 const has = f => fs.existsSync(path.join(tmp, 'site', f)); for (const f of ['models/weapons/index.json','vendor/FBXLoader.js','weapon_models.js','character_rig.js','index.html', 'mercantile.html', 'sibley.js', 'play3d.js', 'static_api.js', 'touch.js', 'gps_core.js', 'gameplay.json', 'map/snapshot.json.gz', 'sibley-square/index.html', 'vendor/three.core.js', '.nojekyll']) assert(has(f), f);
 for (const f of fs.readdirSync(path.join(tmp, 'site'))) if (f.endsWith('.js')) { const m = path.join(tmp, 'x.mjs'); fs.copyFileSync(path.join(tmp, 'site', f), m); execFileSync(process.execPath, ['--check', m]); for (const [, n] of fs.readFileSync(m, 'utf8').matchAll(/from ['"]\.\/([^'"?]+)[^'"]*['"]/g)) assert(has(n), `${f} imports ${n}`); }
 const tags = new Set(), site = path.join(tmp, 'site'); let links = 0; // every script and import carries the same version, or browsers mix old and new files
