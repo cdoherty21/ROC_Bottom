@@ -69,7 +69,7 @@ assert.equal(S.soundCue('door-open'),true);assert.equal(S.soundCue('door-open'),
 assert.equal(S.soundCue('step-hard',{rel:{x:300,y:0}}),false);
 S.quietWorld(true);assert.equal(S.audioDiagnostics().worldQuiet,true);S.failureLowPass(true);assert.equal(S.audioDiagnostics().lowpass,true);
 S.quietWorld(false);S.failureLowPass(false);
-const steps=new S.Footsteps();steps.play('concrete-wet',.6);steps.play('grass-wet',.6);steps.play('concrete',1);let cues=S.audioDiagnostics().cues;assert.ok(cues['step-wet']&&cues['step-mud']&&cues['step-run']);
+const steps=new S.Footsteps();steps.play('concrete-wet',.6);steps.play('grass-wet',.6);steps.play('concrete',1);let cues=S.audioDiagnostics().cues;assert.ok(cues['step-damp']&&cues['step-grass']&&cues['step-run']);assert.equal(cues['step-wet'],undefined);assert.equal(cues['step-mud'],undefined);assert.equal(S.footstepCue('water',.5),'step-wet');assert.equal(S.footstepCue('mud',.5),'step-mud');assert.equal(S.footstepCue('asphalt-wet',.5),'step-damp');assert.equal(S.footstepCue('asphalt',.5),'step-asphalt');assert.equal(S.landingCue('concrete'),'landing-hard');assert.equal(S.landingCue('grass'),'land');
 S.waterAudio(.5,.7);assert.equal(S.audioDiagnostics().loopCount,2);S.waterAudio(0,0);
 for(const n of S.cueNames)S.soundCue(n,{cooldown:0});
 assert.equal(S.audioDiagnostics().activeVoices,12);assert.equal(S.audioDiagnostics().maxVoices,12);

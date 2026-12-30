@@ -12,7 +12,7 @@ import {createSpeedometer} from '/drive_hud.mjs';
 import {initialFuel,normalizedFuel,initializeFuel,mappedFuelStation,fuelStop,refillAtStation,fuelCapacity} from '/vehicle_fuel.mjs';
 import {createVehicle, CLASSES, highwayHalf, footprint, vehicleGroundContact, vehicleContains} from '/vehicle_physics.js';
 import {CHARACTER,capsuleHitsPrism,vehiclePrism,hullRing,polygonHitsPrism,vehicleContactEnabled,sweepVehiclePlayer} from '/collision_core.mjs';
-import {VehicleAudio, vehicleSoundProfile, blip, Footsteps, pistolSound,soundCue,uiSound} from '/sfx.js';
+import {VehicleAudio, vehicleSoundProfile, blip, Footsteps, footstepCue, pistolSound,soundCue,uiSound} from '/sfx.js';
 import {PistolPresenter, pullTrigger, weaponIcon, weaponPhoto} from '/pistol3d.js';
 import {carActionPose, CAR_ACTION_SECONDS, vehiclePoint, ease} from '/action_core.mjs';
 import {NIGHT} from '/weather.js';
@@ -765,7 +765,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     const f=viewDir(),L=Math.hypot(f.x,f.y)||1,px=camera.position.x,py=-camera.position.z;
     const nearby=traffic.peds.map(p=>({p,d:Math.hypot(p.x-px,p.y-py)})).filter(o=>o.d<18).sort((a,b)=>a.d-b.d).slice(0,LOW?3:6),next=new Map();
     for(const {p} of nearby){const old=npcStepPositions.get(p.id),distance=old?Math.hypot(p.x-old.x,p.y-old.y):0,walked=(old?.walked||0)+Math.min(distance,1);let stride=walked;
-      if(walked>.7){stride=walked%.7;const dx=p.x-px,dy=p.y-py;soundCue('step-hard',{gain:.35,rel:{x:dx*f.y/L-dy*f.x/L,y:dx*f.x/L+dy*f.y/L}});}
+      if(walked>.7){stride=walked%.7;const dx=p.x-px,dy=p.y-py;soundCue(footstepCue(api.audioSurfaceAt?.(p.x,p.y,p.z??api.ground?.(p.x,p.y))||'concrete',.5),{gain:.27,rel:{x:dx*f.y/L-dy*f.x/L,y:dx*f.x/L+dy*f.y/L}});}
       next.set(p.id,{x:p.x,y:p.y,walked:stride});
     }npcStepPositions=next;
     const approaching=traffic.cars.map(c=>({c,d:Math.hypot(c.x-px,c.y-py)})).filter(o=>o.d<35).sort((a,b)=>a.d-b.d).slice(0,LOW?3:5),nextCars=new Map();
