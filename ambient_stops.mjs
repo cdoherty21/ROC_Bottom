@@ -101,3 +101,34 @@ export function birdStep(p,dt,player,disturbance=false,rand=Math.random){
   }
   return !!p.flight;
 }
+
+// Reuse the existing ground-bird pool at a mapped public park. Candidate
+// positions must be interior, safe and unseen; no claimed species survey.
+export function parkFlockSite(parks,player,count,hidden,safe){
+  const inside=(x,y,ring)=>{let yes=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+    const a=ring[i],b=ring[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])yes=!yes;
+  }return yes;};
+  const candidates=[];
+  for(const f of parks){
+    const t=f.tags||{},ring=f.points||[];
+    if(t.leisure!=='park'||['no','private','customers','permit'].includes(t.access)||ring.length<4)continue;
+    let x=0,y=0;for(const p of ring){x+=p[0];y+=p[1];}x/=ring.length;y/=ring.length;
+    const d=Math.hypot(x-player.x,y-player.y);
+    if(d>120||d<12)continue;
+    candidates.push({x,y,d,ring,id:f.id});
+  }
+  candidates.sort((a,b)=>a.d-b.d);
+  for(const c of candidates.slice(0,6)){
+    for(let k=0;k<6;k++){
+      const a=k*2.4,cx=c.x+(k?Math.cos(a)*10:0),cy=c.y+(k?Math.sin(a)*10:0);
+      const homes=[];
+      for(let i=0;i<count;i++){
+        const r=1.4+Math.sqrt(i)*.9,angle=i*2.39996+.35;
+        const x=cx+Math.cos(angle)*r,y=cy+Math.sin(angle)*r;
+        if(inside(x,y,c.ring)&&hidden(x,y)&&safe(x,y))homes.push([x,y]);
+      }
+      if(homes.length===count)return {x:cx,y:cy,homes,id:c.id};
+    }
+  }
+  return null;
+}

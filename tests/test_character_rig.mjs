@@ -56,3 +56,26 @@ removePersonalAnimations(mock);
 assert.equal(readPersonalAnimations(mock),null);
 assert.equal(storage.get('roc.settings.v1'),'keep');assert.equal(storage.get('roc.story.v1'),'keep');
 console.log('personal local animation installer persistence, rejection and safe removal passed');
+// Player face edits operate on the actual shipped native geometry, not only
+// illustrative points. The shared asset, bind rig, and other roles stay intact.
+{
+ const {connorFacePoint,connorFaceNormal}=await import('../character_rig.mjs');
+ const {readFileSync}=await import('node:fs');
+ const src=readFileSync(new URL('../models/people/native-male.glb',import.meta.url));
+ const jsonLen=src.readUInt32LE(12),g=JSON.parse(src.subarray(20,20+jsonLen)),off=28+jsonLen;
+ const read=i=>{const a=g.accessors[i],v=g.bufferViews[a.bufferView],start=off+(v.byteOffset||0)+(a.byteOffset||0);assert.equal(a.componentType,5126);return new Float32Array(src.buffer,src.byteOffset+start,a.count*3);};
+ let changed=0,body=0,max=0;
+ for(const mesh of g.meshes){const role=mesh.name,a=mesh.primitives[0].attributes,p=read(a.POSITION),n=read(a.NORMAL);
+   for(let i=0;i<p.length;i+=3){const orig=Array.from(p.subarray(i,i+3)),q=connorFacePoint(role,...orig),d=Math.hypot(...q.map((v,k)=>v-orig[k]));assert(q.every(Number.isFinite));
+    if(!['skin','hair','brows'].includes(role)||orig[1]<=1.552){assert.equal(d,0);body++;continue;}
+    if(d<1e-8)continue;changed++;max=Math.max(max,d);assert(d<.024,`${role} deformation exceeds bounded face edit`);
+    const norm=connorFaceNormal(role,...orig,...n.subarray(i,i+3));assert(norm.every(Number.isFinite));assert(Math.abs(Math.hypot(...norm)-1)<1e-5);
+    if(role==='skin'){const reflect=connorFacePoint(role,-orig[0],orig[1],orig[2]);assert(Math.abs(q[0]+reflect[0])<1e-8&&Math.abs(q[1]-reflect[1])<1e-8&&Math.abs(q[2]-reflect[2])<1e-8);}
+   }
+ }
+ assert(changed>1000&&body>10000&&max>.006);
+ const connor=readFileSync(new URL('../connor.js',import.meta.url),'utf8');const hero=connor.slice(connor.indexOf('export const CONNOR'),connor.indexOf('export const CIVILIANS'));
+ assert.match(hero,/beard:\s*false/);assert.match(connor.slice(connor.indexOf('export const CIVILIANS')),/beard:\s*true/);
+ const humanoid=readFileSync(new URL('../humanoid.js',import.meta.url),'utf8');assert.match(humanoid,/personal=look\.characterId==='connor'&&!look\.female/);assert.match(humanoid,/role==='beard'&&\(personal\|\|!look\.beard\)/);assert.match(humanoid,/personal\?connorNativePart\(source\):source/);
+ console.log(`Connor native face edit: ${changed} corrected vertices, ${body} unchanged body/other-role vertices, max adjustment ${(max*1000).toFixed(1)} mm, normalized transported normals.`);
+}

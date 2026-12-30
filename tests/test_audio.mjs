@@ -1,9 +1,29 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {cueNames,recordedFiles,vehicleMix,vehicleSoundProfile} from '../sfx.js';
+import {cueNames,recordedFiles,vehicleMix,vehicleSoundProfile,birdActivity,nearTrafficDensity,BirdAmbience} from '../sfx.js';
 const manifest=JSON.parse(fs.readFileSync(new URL('../audio/field/sources.json',import.meta.url)));
-for(const n of recordedFiles){const entry=manifest[n];assert.ok(entry,n);assert.equal(entry.license,'CC0-1.0');assert.ok(entry.seconds>0);const bytes=fs.readFileSync(new URL('../audio/field/'+n+'.mp3',import.meta.url));assert.ok(bytes.length>1000,n);}
+for(const n of recordedFiles){const entry=manifest[n];assert.ok(entry,n);assert.ok(['CC0-1.0','PD-self'].includes(entry.license),n);if(entry.license==='PD-self'){assert.ok(entry.page.includes('commons.wikimedia.org')&&entry.source_sha1&&entry.license_url.endsWith('#Licensing'),n);}assert.ok(entry.seconds>0);const bytes=fs.readFileSync(new URL('../audio/field/'+n+'.mp3',import.meta.url));assert.ok(bytes.length>1000,n);}
 assert.ok(recordedFiles.length>=40);
+assert.equal(recordedFiles.filter(n=>/^bird-(robin|cardinal|chickadee)-/.test(n)).length,11);
+assert.ok(birdActivity({hour:7})>birdActivity({hour:13}));
+assert.ok(birdActivity({hour:7,rain:.4})<birdActivity({hour:7}));
+for(const env of [{hour:2},{hour:12,indoor:true},{hour:12,train:.4},{hour:12,sewer:true},{hour:12,rain:1},{hour:12,active:false}])assert.equal(birdActivity(env),0);
+assert.ok(birdActivity({hour:12,traffic:1})>0.4,'busy streets still have intermittent birds');
+assert.equal(nearTrafficDensity([{x:300,y:300,speed:15}],{x:0,y:0}),0);
+assert.ok(nearTrafficDensity([{x:3,y:3,speed:12}],{x:0,y:0})>.1);
+assert.ok(nearTrafficDensity(Array(140).fill({x:1,y:1,speed:10}),{x:0,y:0})<=1);
+const calls=[],cadence=new BirdAmbience(()=>.22),env={hour:7};
+assert.equal(cadence.tick(0,env,p=>calls.push(p),[0,1,2]),false);
+assert.equal(cadence.tick(.8,env,p=>calls.push(p),[0,1,2]),false);
+assert.equal(cadence.tick(1.2,env,p=>{calls.push(p);return false;},[0,1,2]),false);
+assert.equal(cadence.tick(3,env,p=>{calls.push(p);return true;},[0,1,2]),true);
+assert.equal(cadence.tick(4,env,p=>calls.push(p),[0,1,2]),false);
+assert.equal(cadence.tick(10,env,p=>{calls.push(p);return true;},[0,1,2]),true);
+assert.notEqual(calls[1].variation,calls[2].variation);
+assert.ok(calls[2].gain>0&&calls[2].gain<1&&Math.hypot(calls[2].rel.x,calls[2].rel.y)<=12.5);
+assert.equal(cadence.tick(40,{hour:2},p=>calls.push(p),[0,1,2]),false);
+assert.equal(cadence.tick(41,env,p=>calls.push(p),[0,1,2]),false,'returning outdoors waits for a natural first interval');
+
 globalThis.fetch=async url=>({ok:true,arrayBuffer:async()=>{const b=fs.readFileSync(url);return b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength);}});
 // Profile selection follows the existing vehicle data, never the display name.
 assert.equal(vehicleSoundProfile('sedan',{electric:true,tune:{power:500000}}),'electric');
@@ -58,3 +78,14 @@ assert.ok(S.audioDiagnostics().loopCount<=6);assert.equal(contexts,1);
 const v=new S.VehicleAudio();v.start('small');v.update({engine:true,rpm:.4,slip:.2,vx:4,vy:2},.6);v.horn(true);v.stop();assert.equal(v.on,false);assert.equal(v.hornNodes,null);
 assert.equal(S.soundCue('talk'),false,'unsupported effect does not play synthetic chirp');
 console.log('Recorded sample provenance, gesture-only decode, shared mixer, attenuation, duplicate guard, Low voice cap, bounded ambience and vehicle cleanup passed:',recordedFiles.length,'recordings,',cueNames.length,'families.');
+
+// Missing optional recordings are attempted once per page; a decoded alternate
+// remains playable without re-fetching the unavailable source on every chirp.
+let missingRequests=0;
+const realFetch=globalThis.fetch;
+globalThis.fetch=async url=>{if(String(url).includes('bird-cardinal-0.mp3')){missingRequests++;return {ok:false,status:404};}return realFetch(url);};
+const F=await import('../sfx.js?missing=1');
+callbacks.get('pointerdown')({isTrusted:true});await F.preloadRecordings();
+assert.equal(missingRequests,1);assert.equal(F.audioDiagnostics().unavailableRecordings,1);
+for(let i=0;i<3;i++)assert.equal(F.soundCue('bird',{variation:1,cooldown:0,bus:'ambience'}),true);
+assert.equal(missingRequests,1);

@@ -82,3 +82,7 @@ vehicle loops and six scene/water loops, with the existing 12/20 one-shot cap.
 No new rendering work. Birds are intermittent, suppressed by darkness/rain,
 and quieter around traffic; drips are restricted to the fictional sewer.
 Uncovered effects stay quiet until suitable recordings are sourced.
+
+## Third outdoor ambience pass
+
+[See the species recordings, source permissions and contextual bird scheduler](AUDIO_AMBIENCE.md). This pass corrects inaudible, rarely scheduled daytime bird calls, prioritizes those samples after gesture unlock, and uses nearby traffic rather than the global simulated car count to balance outdoor ambience. Existing tracks, mixer buses and radio are unchanged. The browser one-shot QA captures post-compressor playback and tests dawn, night, rain and ambience mute.

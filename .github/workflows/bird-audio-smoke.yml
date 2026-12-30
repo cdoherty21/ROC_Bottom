@@ -1,0 +1,45 @@
+name: One-shot actual outdoor ambience smoke
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: roc-bird-audio-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  browser-audio:
+    if: github.head_ref == 'dot/lived-in-city-birds'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ROC_NO_LOGON_RESUME: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Prepare game dependencies and browser
+        run: |
+          python -m pip install playwright
+          python tools/vendor_rapier.py
+          if ! command -v google-chrome && ! command -v chromium; then
+            python -m playwright install chromium
+          fi
+      - name: Build pinned regional map and candidate
+        run: |
+          node tools/cloud.mjs map
+          node tools/cloud.mjs build
+      - name: Record actual outdoor ambience and verify suppression
+        run: python qa/check_bird_audio_browser.py
+      - name: Retain actual mix and diagnostics temporarily
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bird-audio-browser
+          path: qa-bird-audio-output
+          retention-days: 1
+          if-no-files-found: ignore

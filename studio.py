@@ -120,8 +120,12 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/county_signals.mjs":("county_signals.mjs","application/javascript; charset=utf-8"),
           "/mapillary_street_points.mjs":("mapillary_street_points.mjs","application/javascript; charset=utf-8"),
           "/mapillary_signal_heads.mjs":("mapillary_signal_heads.mjs","application/javascript; charset=utf-8"),
+          "/road_surface_core.mjs":("road_surface_core.mjs","application/javascript; charset=utf-8"),
+          "/road_surface3d.js":("road_surface3d.js","application/javascript; charset=utf-8"),
           "/survey_objects3d.js":("survey_objects3d.js","application/javascript; charset=utf-8"),
           "/models/trees/broadleaf-photo.webp":("models/trees/broadleaf-photo.webp","image/webp"),
+          "/models/street/road-surface.webp":("models/street/road-surface.webp","image/webp"),
+          "/models/street/road-surface-normal.webp":("models/street/road-surface-normal.webp","image/webp"),
           "/models/street/bench.glb":("models/street/bench.glb","model/gltf-binary"),
           "/models/street/hydrant.glb":("models/street/hydrant.glb","model/gltf-binary"),
           "/models/street/stop-sign.glb":("models/street/stop-sign.glb","model/gltf-binary"),
@@ -173,6 +177,7 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/facade_fx.js":("facade_fx.js","application/javascript; charset=utf-8"),
           "/ambient_stops.mjs":("ambient_stops.mjs","application/javascript; charset=utf-8"),
           "/gameplay.js":("gameplay.js","application/javascript; charset=utf-8"),
+          "/cyclist_core.mjs":("cyclist_core.mjs","application/javascript; charset=utf-8"),"/cyclist3d.js":("cyclist3d.js","application/javascript; charset=utf-8"),
           "/open_world.js":("open_world.js","application/javascript; charset=utf-8"),
           "/highway_visual_core.mjs":("highway_visual_core.mjs","application/javascript; charset=utf-8"),"/highway_visuals3d.js":("highway_visuals3d.js","application/javascript; charset=utf-8"),
           "/collectibles3d.js":("collectibles3d.js","application/javascript; charset=utf-8"),"/collectibles_core.mjs":("collectibles_core.mjs","application/javascript; charset=utf-8"),"/collectibles_data.mjs":("collectibles_data.mjs","application/javascript; charset=utf-8"),
@@ -371,6 +376,13 @@ class Handler(BaseHTTPRequestHandler):
                 name = path.rsplit("/", 1)[-1]
                 if name in names:
                     return self.send_data((folder/name).read_bytes(), mime="application/octet-stream")
+            # Public bundled field recordings only, not audio elsewhere on disk.
+            if re.fullmatch(r"/audio/field/(?:[a-z0-9_-]+\.mp3|sources\.json)", path):
+                folder = ROOT / "audio" / "field"
+                file = folder / path.rsplit("/",1)[1]
+                if file.is_file() and not file.is_symlink() and file.resolve().parent == folder.resolve():
+                    return self.send_data(file.read_bytes(), mime="audio/mpeg" if file.suffix == ".mp3" else "application/json")
+                return self.send_data({"error":"Field recording unavailable"},404)
             if path in STATIC:
                 name,mime=STATIC[path]
                 if path.startswith("/vendor/rapier") and not (ROOT/name).is_file(): vendor_rapier.ensure()
