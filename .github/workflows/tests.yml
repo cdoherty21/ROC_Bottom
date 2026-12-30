@@ -46,6 +46,7 @@ jobs:
       - run: node tests/test_stream.js
       - run: node tests/test_controls.js
       - run: node tests/test_controls_menu.js
+      - run: node tests/test_camera_input.mjs
       - run: node --test tests/test_shell_controller.mjs
       - run: node tests/test_play.js
       - run: node tests/test_panel.js

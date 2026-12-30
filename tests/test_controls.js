@@ -25,3 +25,12 @@ console.log('Controller settings, presets, conflicts, persistence, analog input,
 
 // A polled edge can be consumed once across multiple fixed simulation substeps.
 pad.buttons[3].value=0;poll();input.end();pad.buttons[3].value=1;poll();assert(input.takePressed('drive','interact'));assert(!input.takePressed('drive','interact'));input.end();poll();assert(!input.takePressed('drive','interact'));
+
+// Inversion follows camera actions after remapping, never the movement axes.
+pad.axes=[.65,0,.8,-.7];input.settings.drive.invertX=false;input.settings.drive.invertY=false;poll();
+assert(input.value('drive','cameraRight')>.5);assert(input.value('drive','cameraUp')>.5);
+const move=input.value('drive','right');
+input.settings.drive.invertX=true;input.settings.drive.invertY=true;poll();
+assert(input.value('drive','cameraLeft')>.5);assert.equal(input.value('drive','cameraRight'),0);
+assert(input.value('drive','cameraDown')>.5);assert.equal(input.value('drive','cameraUp'),0);
+assert.equal(input.value('drive','right'),move);assert.equal(input.value('walk','cameraLeft'),0);
