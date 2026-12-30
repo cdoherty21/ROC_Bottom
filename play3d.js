@@ -2547,7 +2547,7 @@ function groundSurfaceAt(x,y,kindOnly=false){
   // widths. No pavement layer yet means unknown, rather than a negative observation.
   if(kindOnly) return lift>=.28?'sidewalk':lift>0?'vehicle':hole?'other':(stream.cache.get(id)?.streets?.length?'other':null);
   if(hole&&lift===0) lift=.25;
-  if(lift<.1&&FLIGHT?.paved(x,y)) lift=.1;
+  if(FLIGHT) lift=Math.max(lift,FLIGHT.lift(x,y));
   return h+lift;
 }
 function walkGroundAt(x,y,z){
@@ -3706,10 +3706,11 @@ function gotoTarget(r = sharedTarget) {
   return true;
 }
 function bearing(dx, dy) { return ['E', 'NE', 'N', 'NW', 'W', 'SW', 'S', 'SE'][((Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) % 8) + 8) % 8]; }
+const TOUCH = matchMedia('(pointer:coarse)').matches || qs.has('touch');
 function sharedTick(dt, now) {
   const near = SHARED.tick(me, dt, now);
   const prompt = $('prompt');
-  if (near && $('search').hidden) { prompt.textContent = `E · ${near.p.label || SHARED.asset(near.p.asset).label || 'Look'}`; prompt.hidden = false; }
+  if (near && $('search').hidden) { prompt.textContent = `${TOUCH ? 'Use' : 'E'} · ${near.p.label || SHARED.asset(near.p.asset).label || 'Look'}`; prompt.hidden = false; }
   else prompt.hidden = true;
   if (SHARED.card && (!near || near.p.id !== SHARED.card.id)) { SHARED.closeCard(); showCard(null); }
   if (sharedTarget) {
