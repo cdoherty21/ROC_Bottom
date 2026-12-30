@@ -93,11 +93,22 @@ def run(browser,label,before=False):
         page.wait_for_function("roc3d.ow().driving && !roc3d.ow().carAction && roc3d.ow().car.engine",timeout=90_000)
         # Recenter from an actual standard input device before exiting. This
         # reproduces the inherited rear chase view instead of a hand-set angle.
-        page.evaluate("""()=>{const pad={connected:true,id:'QA controller',index:0,mapping:'standard',timestamp:0,axes:[0,0,0,0],buttons:Array.from({length:18},()=>({value:0,pressed:false,touched:false}))};window.qaPad=pad;Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[pad,null,null,null]});}""")
-        page.wait_for_timeout(300)
+        page.evaluate("""()=>{const pad={connected:true,id:'QA controller',index:0,mapping:'standard',timestamp:0,axes:[0,0,0,0],buttons:Array.from({length:18},()=>({value:0,pressed:false,touched:false}))};
+          window.qaPad=pad;window.qaPadSamples={released:0,pressed:0};
+          Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>{
+            pad.timestamp=performance.now();
+            qaPadSamples[pad.buttons[11].pressed?'pressed':'released']++;
+            return [pad,null,null,null];
+          }});}""")
+        # Confirm production polling observed a connected, neutral controller.
+        # Wall-clock sleeps are not reliable when software rendering is slow.
+        # A newly connected pad intentionally ignores already-held buttons.
+        page.wait_for_function("qaPadSamples.released>=3")
         page.evaluate("qaPad.buttons[11].value=1;qaPad.buttons[11].pressed=true")
-        page.wait_for_function("Math.abs(Math.atan2(Math.sin(roc3d.cam.yaw-(roc3d.ow().car.heading-Math.PI/2)),Math.cos(roc3d.cam.yaw-(roc3d.ow().car.heading-Math.PI/2))))<.12")
-        page.evaluate("qaPad.buttons[11].value=0;qaPad.buttons[11].pressed=false")
+        page.wait_for_function("qaPadSamples.pressed>=1 && Math.abs(Math.atan2(Math.sin(roc3d.cam.yaw-(roc3d.ow().car.heading-Math.PI/2)),Math.cos(roc3d.cam.yaw-(roc3d.ow().car.heading-Math.PI/2))))<.12")
+        print(label,"R3 observed samples",page.evaluate("({...qaPadSamples})"),flush=True)
+        page.evaluate("qaPadSamples.released=0;qaPad.buttons[11].value=0;qaPad.buttons[11].pressed=false")
+        page.wait_for_function("qaPadSamples.released>=2")
         page.wait_for_timeout(1900)
         page.keyboard.press("e");exit_=capture(page,label,"exit")
         page.wait_for_function("!roc3d.ow().driving && !roc3d.ow().carAction",timeout=90_000)
