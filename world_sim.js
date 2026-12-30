@@ -74,6 +74,7 @@ export function readSave(text, spawn, maxFrom = 80000) {
   if (!s || s.v !== 1 || !s.player || !Number.isFinite(s.player.x) || !Number.isFinite(s.player.y)) return null;
   if (spawn && Math.hypot(s.player.x - spawn.x, s.player.y - spawn.y) > maxFrom) return null;
   if (s.car && !(Number.isFinite(s.car.x) && Number.isFinite(s.car.y))) s.car = null;
+  s.driving=s.driving===true&&!!s.car;
   for(const p of [s.player,s.car])if(p&&(!Number.isFinite(p.z)||Math.abs(p.z)>500))delete p.z;
   if(s.car){if(Number.isFinite(s.car.fuelLitres))s.car.fuelLitres=normalizedFuel(s.car.kind,s.car.fuelLitres);else delete s.car.fuelLitres;}
   if (s.hour != null && !(s.hour >= 0 && s.hour < 24)) s.hour = null;
