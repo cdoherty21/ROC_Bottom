@@ -43,6 +43,11 @@ export function quietWorld(quiet){if(worldQuiet===!!quiet)return;worldQuiet=!!qu
 export function failureLowPass(enabled){failureFilter=!!enabled;refreshMix();}
 // The runtime uses recorded samples only: unsupported cues remain quiet rather
 // than producing arcade chirps. The source recordings are local browser assets.
+const BIRD_FILES=[
+  'bird-robin-0','bird-cardinal-0','bird-chickadee-0','bird-robin-1','bird-cardinal-1','bird-chickadee-1',
+  'bird-robin-2','bird-cardinal-2','bird-chickadee-2','bird-cardinal-3','bird-chickadee-3',
+  'bird-0','bird-1','bird-2','bird-3'
+];
 const RECORDINGS={
  'step-hard':Array.from({length:9},(_,i)=>'hard-'+i),
  'step-grass':Array.from({length:9},(_,i)=>'grass-'+i),
@@ -54,24 +59,25 @@ const RECORDINGS={
  'flatlined':['land'],'cuffed':['land'],'target-hit':['land'],
  'horn':['horn'],'horn-heavy':['horn-heavy'],'engine-start':['engine-start'],
  'engine-idle':['engine-idle'],'engine-heavy':['engine-heavy'],'engine-load':['engine-load'],'road':['road-hiss'],'engine-sport-idle':['engine-sport-idle'],'engine-sport-load':['engine-sport-load'],'engine-heavy-load':['engine-heavy-load'],'engine-rev':['engine-rev'],'engine-sport-rev':['engine-sport-rev'],'tire-slip':['tire-slip'],
- 'city':['city'],'wind':['wind'],'rain':['rain'],'bin':['bin'],'bird-flap':['flap'],'seat':['wood'],'cloth':['wood'],'siren':['siren'],'underground':['train'],'train-open':['room-door'],'train-close':['room-door'],'bird':Array.from({length:4},(_,i)=>'bird-'+i),'drip':Array.from({length:6},(_,i)=>'drip-'+i),'river-flow':['river-flow'],'waterfall':['waterfall']
+ 'city':['city'],'wind':['wind'],'rain':['rain'],'bin':['bin'],'bird-flap':['flap'],'seat':['wood'],'cloth':['wood'],'siren':['siren'],'underground':['train'],'train-open':['room-door'],'train-close':['room-door'],'bird':BIRD_FILES,'drip':Array.from({length:6},(_,i)=>'drip-'+i),'river-flow':['river-flow'],'waterfall':['waterfall']
 };
-const decoded=new Map(),loading=new Map();
+const decoded=new Map(),loading=new Map(),unavailable=new Set();
 const recordingURL=name=>{const u=new URL('./audio/field/'+name+'.mp3',import.meta.url);u.search=new URL(import.meta.url).search;return u;};
 function loadRecording(name){
  if(decoded.has(name))return Promise.resolve(decoded.get(name));
+ if(unavailable.has(name))return Promise.resolve(null);
  if(loading.has(name))return loading.get(name);
  if(!ctx||!ctx.decodeAudioData)return Promise.resolve(null);
  const p=fetch(recordingURL(name)).then(r=>{if(!r.ok)throw Error('Audio HTTP '+r.status);return r.arrayBuffer();})
   .then(b=>ctx.decodeAudioData(b)).then(b=>{decoded.set(name,b);return b;})
-  .catch(()=>null).finally(()=>loading.delete(name));loading.set(name,p);return p;
+  .catch(()=>{unavailable.add(name);return null;}).finally(()=>loading.delete(name));loading.set(name,p);return p;
 }
 let preloadPromise=null;
 export function preloadRecordings(){if(preloadPromise)return preloadPromise;preloadPromise=loadBank();return preloadPromise;}
 async function loadBank(){
  // Small compressed bank; common interactions load first.. Fetch batches so the tile streamer
  // isn't competing with dozens of simultaneous audio requests.
- const names=[...new Set(['hard-0','engine-idle','engine-load','door-open','door-close','city','horn','gear','click-0','road-hiss',...Object.values(RECORDINGS).flat()])];
+ const names=[...new Set(['hard-0','engine-idle','engine-load','door-open','door-close','city','horn','gear','click-0','road-hiss','bird-robin-0','bird-cardinal-0','bird-chickadee-0','bird-0',...BIRD_FILES,...Object.values(RECORDINGS).flat()])];
  for(let i=0;i<names.length;i+=5)await Promise.all(names.slice(i,i+5).map(loadRecording));
  return decoded.size;
 }
@@ -143,14 +149,14 @@ export function pistolSound(kind){
 export const cueNames=Object.freeze(Object.keys(RECORDINGS));
 export const recordedFiles=Object.freeze([...new Set(Object.values(RECORDINGS).flat())]);
 const voices=new Set(),cueCounts=Object.create(null),lastCue=new Map();
-let maximumVoices=20, loopVoices=new Map(),ambientClock=0,birdTimer=5,dripTimer=2;
-export function soundCue(name,{gain=1,rel=null,bus='world',cooldown=.035}={}){
+let maximumVoices=20, loopVoices=new Map(),ambientClock=0,dripTimer=2;
+export function soundCue(name,{gain=1,rel=null,bus='world',cooldown=.035,variation=null}={}){
   const a=audio();if(!a||a.state!=='running'||!RECORDINGS[name]||(worldQuiet&&bus!=='ui'))return false;
   const t=a.currentTime;if((lastCue.get(name)??-Infinity)+cooldown>t||voices.size>=maximumVoices)return false;
   const d=rel?Math.hypot(rel.x,rel.y):0;if(d>85)return false;
   const attenuation=rel?1/(1+(d/9)**2):1,level=clamp(gain,0,1.5)*attenuation;
   if(level<.008)return false;
-  const variant=cueCounts[name]||0;const buffer=recordingFor(name,variant);if(!buffer)return false;lastCue.set(name,t);cueCounts[name]=variant+1;
+  const count=cueCounts[name]||0,variant=Number.isInteger(variation)&&variation>=0?variation:count;const buffer=recordingFor(name,variant);if(!buffer)return false;lastCue.set(name,t);cueCounts[name]=count+1;
   const src=a.createBufferSource(),g=a.createGain();
   src.buffer=buffer;src.playbackRate.value=.98+(variant%3)*.02;g.gain.value=level*(bus==='ui'?.15:1);src.connect(g);
   const pan=rel&&a.createStereoPanner?a.createStereoPanner():null;
@@ -173,19 +179,61 @@ function loopVoice(name,frequency,type='bandpass'){
   src.connect(f).connect(g).connect(ambientBus);src.start(0,Math.random()*Math.min(2,buffer.duration||1));
   const v={src,f,g};loopVoices.set(name,v);return v;
 }
-export function sceneAudio(dt,{active=true,rain=0,wind=.4,traffic=0,indoor=false,night=false,water=false,train=0,sewer=false}={}){
+// Nearby vehicles, not the global traffic simulation population, determine
+// how much pavement noise masks birds. Low/Auto both cap this read.
+export function nearTrafficDensity(cars=[],player={}){
+  if(!Number.isFinite(player.x)||!Number.isFinite(player.y))return 0;
+  let density=0;
+  for(let i=0;i<Math.min(128,cars.length);i++){
+    const c=cars[i];if(!Number.isFinite(c?.x)||!Number.isFinite(c?.y))continue;
+    const d=Math.hypot(c.x-player.x,c.y-player.y);
+    if(d<70)density+=(1-d/70)*(.28+.72*clamp(Math.abs(c.speed||0)/13));
+  }
+  return clamp(density/4.5);
+}
+export function birdActivity({active=true,indoor=false,sewer=false,train=0,hour=null,night=false,rain=0,traffic=0,water=false}={}){
+  if(!active||indoor||sewer||train||rain>=.72)return 0;
+  const h=Number.isFinite(hour)?((hour%24)+24)%24:null;
+  const dawn=h===null?(night?0:.78):h<4.5||h>=21.5?0:h<6.5?(h-4.5)/2:h<9.5?1:h<16?.82:h<19.5?.72:(21.5-h)/2*.35;
+  return clamp(dawn*(1-clamp(rain))**1.6*(1-.27*clamp(traffic))*(water?.62:1));
+}
+// Natural, asynchronous single calls: no loops or synchronized chorus.
+// Absolute AudioContext time keeps the cadence audible on slow phones/PCs.
+export class BirdAmbience{
+  constructor(random=Math.random){this.random=random;this.next=null;this.last=-1;this.played=0;}
+  tick(now,env,play,available=null){
+    const activity=birdActivity(env),random=this.random;
+    if(activity<.055){this.next=null;return false;}
+    if(this.next===null){this.next=now+.65+random()*1.1;return false;}
+    if(now<this.next)return false;
+    const choices=available||BIRD_FILES.map((_,i)=>i),different=choices.filter(i=>i!==this.last);
+    if(!choices.length){this.next=now+1.1+random();return false;}
+    const pool=different.length?different:choices,variation=pool[Math.floor(random()*pool.length)];
+    const angle=random()*Math.PI*2,distance=4.5+random()*8;
+    const params={variation,bus:'ambience',gain:(.52+random()*.20)*activity,rel:{x:Math.cos(angle)*distance,y:Math.sin(angle)*distance},cooldown:1.1};
+    if(play(params)){
+      this.last=variation;this.played++;
+      this.next=now+(3.2+random()*5.8)/Math.max(.32,activity);
+      return true;
+    }
+    // A late or missing sample does not silently consume a whole long call
+    // interval. The bank caches terminal failures, so this cannot hammer HTTP.
+    this.next=now+1.2+random()*1.1;return false;
+  }
+}
+const birds=new BirdAmbience();
+export function sceneAudio(dt,{active=true,rain=0,wind=.4,traffic=0,trafficCars=null,player=null,indoor=false,night=false,hour=null,water=false,train=0,sewer=false}={}){
   const a=audio();if(!a||a.state!=='running')return;
   ambientClock+=Math.min(.25,Math.max(0,dt));if(ambientClock<.15)return;
   const elapsed=ambientClock;ambientClock=0;
+  if(trafficCars&&player)traffic=nearTrafficDensity(trafficCars,player);
   const apply=(name,f,volume,type)=>{const existing=loopVoices.get(name);if(volume<=.002&&!existing)return;const v=loopVoice(name,f,type);if(!v)return;v.f.frequency.setTargetAtTime(f,a.currentTime,.22);v.g.gain.setTargetAtTime(volume,a.currentTime,.22);};
   const exterior=active&&!indoor&&!sewer&&!train;
   apply('wind',4000+360*clamp(wind),exterior ? .24*clamp(wind):0,'lowpass');
   apply('rain',indoor?680:7000,active&&!sewer ? .4*clamp(rain)*(indoor ? .25:1):0);
-  apply('city',2000+660*clamp(traffic),exterior ? .45*clamp(traffic):0,'lowpass');
+  apply('city',1800+900*clamp(traffic),exterior ? (night?.025:.05)+.29*clamp(traffic):0,'lowpass');
   apply('underground',1800,active&&train ? .28*clamp(train):0,'lowpass');
-  // Quiet intermittent wildlife; traffic/weather/time suppress nearby birds.
-  const birdEligible=exterior&&!night&&rain<.45&&!water;
-  if(birdEligible){birdTimer-=elapsed;if(birdTimer<=0){soundCue('bird',{gain:.32*(1-.7*clamp(traffic)),bus:'ambience',rel:{x:Math.random()*20-10,y:8}});birdTimer=9+Math.random()*17;}}else birdTimer=Math.max(birdTimer,3);
+  birds.tick(a.currentTime,{active:exterior&&!worldQuiet&&settings.ambience>.001,indoor,sewer,train,hour,night,rain,traffic,water},params=>soundCue('bird',params),BIRD_FILES.map((name,i)=>decoded.has(name)?i:-1).filter(i=>i>=0));
   if(active&&sewer){dripTimer-=elapsed;if(dripTimer<=0){soundCue('drip',{gain:.27,bus:'ambience'});dripTimer=2.2+Math.random()*5;}}else dripTimer=2;
 }
 export function waterAudio(fall=0,river=0){
@@ -198,4 +246,4 @@ export function waterAudio(fall=0,river=0){
  }
 }
 
-export function audioDiagnostics(){return {state:ctx?.state||'locked',unlocked,worldQuiet,lowpass:failureFilter,settings:{...settings},recorded:true,activeVoices:voices.size,maxVoices:maximumVoices,bufferCount:decoded.size,loopCount:loopVoices.size,cues:{...cueCounts}};}
+export function audioDiagnostics(){return {state:ctx?.state||'locked',unlocked,worldQuiet,lowpass:failureFilter,settings:{...settings},recorded:true,birdCalls:birds.played,unavailableRecordings:unavailable.size,activeVoices:voices.size,maxVoices:maximumVoices,bufferCount:decoded.size,loopCount:loopVoices.size,cues:{...cueCounts}};}

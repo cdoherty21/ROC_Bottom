@@ -59,6 +59,9 @@
   "/route_visual.mjs": "route_visual.mjs",
   "/houses3d.js": "houses3d.js",
   "/medium_building_core.mjs": "medium_building_core.mjs",
+  "/facade_weathering_core.mjs": "facade_weathering_core.mjs",
+  "/medium/facade-ivy.webp": "cloud/medium/facade-ivy.webp",
+  "/medium/weathering-sources.json": "cloud/medium/weathering-sources.json",
   "/medium_building_photo.js": "medium_building_photo.js",
   "/medium/building-detail.webp": "cloud/medium/building-detail.webp",
   "/medium/material-sources.json": "cloud/medium/material-sources.json",
@@ -333,5 +336,16 @@
   "/models/people/native-female.glb": "models/people/native-female.glb",
   "/models/people/native-male.glb": "models/people/native-male.glb",
   "/models/people/shoes03-diffuse.jpg": "models/people/shoes03-diffuse.jpg",
-  "/models/people/shoes05-diffuse.jpg": "models/people/shoes05-diffuse.jpg"
+  "/models/people/shoes05-diffuse.jpg": "models/people/shoes05-diffuse.jpg",
+  "/audio/field/bird-cardinal-0.mp3": "audio/field/bird-cardinal-0.mp3",
+  "/audio/field/bird-cardinal-1.mp3": "audio/field/bird-cardinal-1.mp3",
+  "/audio/field/bird-cardinal-2.mp3": "audio/field/bird-cardinal-2.mp3",
+  "/audio/field/bird-cardinal-3.mp3": "audio/field/bird-cardinal-3.mp3",
+  "/audio/field/bird-chickadee-0.mp3": "audio/field/bird-chickadee-0.mp3",
+  "/audio/field/bird-chickadee-1.mp3": "audio/field/bird-chickadee-1.mp3",
+  "/audio/field/bird-chickadee-2.mp3": "audio/field/bird-chickadee-2.mp3",
+  "/audio/field/bird-chickadee-3.mp3": "audio/field/bird-chickadee-3.mp3",
+  "/audio/field/bird-robin-0.mp3": "audio/field/bird-robin-0.mp3",
+  "/audio/field/bird-robin-1.mp3": "audio/field/bird-robin-1.mp3",
+  "/audio/field/bird-robin-2.mp3": "audio/field/bird-robin-2.mp3"
 }
