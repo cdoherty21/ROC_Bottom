@@ -74,6 +74,8 @@ import {setCarQuality, tickCars, releaseShowroomCar} from '/car3d.js';
 import {createMover, stepMover, knockDown} from '/locomotion.js';
 import {CameraRig} from '/camera_rig.js';
 import {createFlight, RAMP} from '/flight3d.js';
+import {createStreetHorizon} from '/street_horizon3d.js';
+import {streetHorizonProfile} from '/street_horizon_core.mjs';
 import {Footsteps,configureSound,quietWorld,failureLowPass,soundCue,uiSound,sceneAudio,setAudioQuality,audioDiagnostics} from '/sfx.js';
 import {makeHuman, Animator, CONNOR} from '/connor.js';
 
@@ -225,14 +227,19 @@ const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
 const scene = new THREE.Scene();
 const utilityStreetscape=new UtilityStreetscape(scene,{low:LOW});let utilityRevision=-1;
+// Detailed map streaming stays at the existing quality radius. The street
+// camera has a longer, cheap visual-only horizon backed by the far map pack.
 const viewDistance = QUALITY.radius * 256 + 160;
+const streetViewDistance=streetHorizonProfile(LOW,profileName==='Workstation').range;
+let streetHorizon=null,streetHorizonBlend=0;
+const streetFogRange=()=>viewDistance+(streetViewDistance-viewDistance)*streetHorizonBlend;
 const HAZE = new THREE.Color(0xd3dde6);
 scene.fog = new THREE.Fog(HAZE, viewDistance * 0.45, viewDistance);
-const camera = new THREE.PerspectiveCamera(60, 1, 0.1, viewDistance + 400);
+const camera = new THREE.PerspectiveCamera(60, 1, 0.1, streetViewDistance + 400);
 
 // Sky dome: vertical gradient (horizon haze to deep blue), a sun disc with a soft glow, drifting clouds whose
 // cover and darkness follow the weather (weather.js sets cover/cloudDark), and stars at night. All procedural.
-const sky = new THREE.Mesh(new THREE.SphereGeometry(viewDistance + 200, 48, 24), new THREE.ShaderMaterial({
+const sky = new THREE.Mesh(new THREE.SphereGeometry(streetViewDistance + 200, 48, 24), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
   uniforms: {top: {value: new THREE.Color(0x8db2da)}, bottom: {value: HAZE}, sunDir: {value: new THREE.Vector3(-.45, .8, .4).normalize()},
     sunCol: {value: new THREE.Color(0xfff5e6)}, cover: {value: .35}, cloudDark: {value: 0}, night: {value: 0}, time: {value: 0}, detail: {value: LOW ? 0 : 1}},
@@ -325,7 +332,7 @@ sky.renderOrder = -1;
 // Ground underlay: a plain ground disc 40 m below the camera, drawn after the sky and before everything else,
 // without depth. Map blocks that have not streamed in yet (or lie past the detail area) show ground and haze
 // instead of a hole through to the sky dome; loaded terrain always draws over it.
-const underlay = new THREE.Mesh(new THREE.CircleGeometry(viewDistance + 150, 48).rotateX(-Math.PI / 2),
+const underlay = new THREE.Mesh(new THREE.CircleGeometry(streetViewDistance + 150, 48).rotateX(-Math.PI / 2),
   new THREE.MeshLambertMaterial({color: 0x5f6258, depthTest: false, depthWrite: false, fog: true}));
 underlay.renderOrder = -.5; underlay.frustumCulled = false; underlay.name = 'underlay';
 const skyUniforms = () => { const u = sky.material.uniforms; u.time.value = performance.now() / 1000; u.sunDir.value.copy(SUN_DIR); u.night.value = NIGHT.value; u.sunCol.value.copy(sun.color); };
@@ -382,6 +389,14 @@ function setupPost() {
 let REFLECT_ON = true;
 let renderDirty = true, worldWarmed = false, lastPresented = -Infinity, lastFrameMode = 'hidden';
 function prepareStreaming() {
+  // Visual only: actual loaded chunks replace their coarse copies atomically.
+  // Airport flight has its own larger landscape, so never draw both.
+  streetHorizon?.tick(camera.position.x,-camera.position.z,chunks,me.ready&&!!(REVIEW||SHELL?.playing)&&!FLIGHT?.active&&!(FLIGHT?.wide>0)&&!scene.userData.under);
+  // Keep the original near haze until the asynchronous far map is ready. No
+  // loading barrier, and ease the longer sightline in rather than pop it.
+  const target=streetHorizon?.ready?1:0;
+  streetHorizonBlend+=(target-streetHorizonBlend)*Math.min(1,camDt*3);
+  if(Math.abs(target-streetHorizonBlend)<.002)streetHorizonBlend=target;
   if (QUALITY.trees) tickTrees(scene, camera, {woodMat: TRUNK, leafMat: CROWN, low: LOW, shadows: !LOW,winter:WEATHER?.season==='winter'});
   tickGrass(scene,camera,{low:LOW,dt:camDt,season:WEATHER?.season,enabled:QUALITY.trees});
   sibleyHall.tick(camera,me);
@@ -2805,7 +2820,7 @@ function placeCamera() {
   const cw = Water.waterAt(camera.position.x, -camera.position.z), under = !!cw && camera.position.y < cw.level;
   if (under !== !!scene.userData.under) {
     scene.userData.under = under;
-    scene.fog.color.set(under ? 0x3a4430 : HAZE); scene.fog.near = under ? 0 : viewDistance * 0.45; scene.fog.far = under ? 9 : viewDistance;
+    scene.fog.color.set(under ? 0x3a4430 : HAZE); scene.fog.near = under ? 0 : streetFogRange() * 0.45; scene.fog.far = under ? 9 : streetFogRange();
     sky.visible = !under;
   }
   const focus = new THREE.Vector3(me.x, me.z, -me.y);
@@ -3198,6 +3213,7 @@ async function start() {
   const d = await fetch('/api/snapshot').then(r => r.json());
   if (!d.world) { if(SHELL)SHELL.bootFailed?.('World unavailable. Try again when the next game update is published.');else $('loading').textContent='World unavailable. Try again when the next game update is published.';return; }
   world = d.world; detail = d.detail; reliefInfo = d.relief || null; defectsInfo = d.defects || null;
+  streetHorizon=createStreetHorizon({scene,world,low:LOW,workstation:profileName==='Workstation',grass:GROUND_PLAIN.color});
   detailSet = new Set(detail?.chunks || []);
   spawnPoint = d.spawn3d || world.spawn;
   if(sibleyTour && !REVIEW){
@@ -3263,12 +3279,12 @@ async function start() {
   // The airport and flying: optional too. Made before the open world, so E gets in a plane when you stand beside one.
   if (!REVIEW && !sibleyTour && !driveDemo) try {
     const data = await airportRequest;
-    FLIGHT = createFlight({scene, camera, me, cam, hero, low: LOW, toast, data, viewDistance, wantFar: true, grass: GROUND_PLAIN.color, chunks, colliderHit, walkGroundAt, groundAt, loaded, waterAt: (x, y) => Water.waterAt(x, y),
+    FLIGHT = createFlight({scene, camera, me, cam, hero, low: LOW, toast, data, viewDistance:streetViewDistance, wantFar: true, grass: GROUND_PLAIN.color, chunks, colliderHit, walkGroundAt, groundAt, loaded, waterAt: (x, y) => Water.waterAt(x, y),
       hard: (x, y) => groundSurfaceAt(x, y, true) === 'vehicle', contains: (x, y) => !regionMap || regionMap.contains(x, y), input: () => input, hurt: (n, why) => OW?.hurt?.(n, why), driving: () => !!OW?.driving || !!OW?.carAction,
       busy: () => controlsLocked() || inspector.open || !!SHELL?.paused || !!gps.opened || !!OW?.story?.phoneOpen || !!OW?.wheelOpen, playing: () => !!SHELL?.playing || HOLD, season: () => WEATHER?.season, pixels: () => canvas.height,
       world: () => ({hour: CLOCK?.hour ?? SAVE?.hour ?? 19, rain: WEATHER?.kind === 'rain'}), anim: dt => heroAnim.update(dt, {speed: 0, heading: me.heading, grounded: false, vz: -3}),
       horizon: v => { underlay.visible = !v; },
-      range(d) { sky.scale.setScalar((d + 200) / (viewDistance + 200)); underlay.scale.setScalar((d + 150) / (viewDistance + 150)); if (WEATHER) { WEATHER.api.viewDistance = d; WEATHER.apply(); } else { scene.fog.near = d * .45; scene.fog.far = d; } }});
+      range(d) { sky.scale.setScalar((d + 200) / (streetViewDistance + 200)); underlay.scale.setScalar((d + 150) / (streetViewDistance + 150)); if (WEATHER) { WEATHER.api.viewDistance = d; WEATHER.apply(); } else { scene.fog.near = d * .45; scene.fog.far = d; } }});
   } catch (e) { console.warn('Flying unavailable', e); }
   // Open-world layer: optional; the walking game runs without it if its data cannot load.
   try {
@@ -3815,6 +3831,6 @@ function setView(v) {
   if (v?.hero) { [me.x, me.y] = v.hero; me.z = groundAt(me.x, me.y); hero.root.visible = true; } // pictures with the player in them
 }
 let lowCeiling = 9;
-window.roc3d = {get flight(){return FLIGHT;},audio:audioDiagnostics,streetDetailStats:surveyDetailStats,utilityStreetscape:()=>utilityStreetscape.stats(),sewer:()=>sewers,physics:()=>physics.stats(),failure:()=>failure.sample(),failureAudio,buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, renderReview:present, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, vehicleGroundAt, characterSolid, vehicleHullHit, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; return {ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
+window.roc3d = {get flight(){return FLIGHT;},audio:audioDiagnostics,streetDetailStats:surveyDetailStats,utilityStreetscape:()=>utilityStreetscape.stats(),sewer:()=>sewers,physics:()=>physics.stats(),failure:()=>failure.sample(),failureAudio,buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, renderReview:present, horizon:()=>streetHorizon, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, vehicleGroundAt, characterSolid, vehicleHullHit, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; return {ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
 start().catch(e => { if(SHELL)SHELL.bootFailed?.(String(e.message||e));else $('loading').textContent='3D view failed to start: '+String(e.message||e);console.error(e); });
 

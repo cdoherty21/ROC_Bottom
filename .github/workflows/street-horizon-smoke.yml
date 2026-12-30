@@ -1,0 +1,61 @@
+name: One-shot actual West Main skyline review
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: roc-street-horizon-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  actual-browser:
+    if: github.head_ref == 'dot/street-horizon'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      ROC_NO_LOGON_RESUME: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Horizon data and near-cell handoff
+        run: node tests/test_street_horizon.mjs
+      - name: Prepare exact game runtime
+        run: |
+          python -m pip install playwright pillow
+          python tools/vendor_rapier.py
+          if ! command -v google-chrome && ! command -v chromium; then
+            python -m playwright install chromium
+          fi
+      - name: Fetch small published Telesca facade subset
+        continue-on-error: true
+        run: python qa/fetch_horizon_facades.py
+      - name: Build actual regional map
+        run: |
+          node tools/cloud.mjs map
+          node tools/cloud.mjs build
+      - name: Actual Low West Main skyline and streaming handoff
+        run: python qa/check_street_horizon.py
+      - name: Save required Low comparison immediately
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: street-horizon-low-review
+          path: qa-street-horizon-output/low-*
+          retention-days: 1
+          if-no-files-found: ignore
+      - name: Actual Auto skyline comparison
+        continue-on-error: true
+        run: python qa/check_street_horizon.py --auto
+      - name: Save actual screenshot and measurement evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: street-horizon-review
+          path: qa-street-horizon-output
+          retention-days: 1
+          if-no-files-found: ignore

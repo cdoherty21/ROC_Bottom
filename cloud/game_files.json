@@ -21,6 +21,8 @@
   "/airport_core.mjs": "airport_core.mjs",
   "/airport3d.js": "airport3d.js",
   "/far3d.js": "far3d.js",
+  "/street_horizon3d.js": "street_horizon3d.js",
+  "/street_horizon_core.mjs": "street_horizon_core.mjs",
   "/flight3d.js": "flight3d.js",
   "/airport_roc.json": "shared_world/airport_roc.json",
   "/action_core.mjs": "action_core.mjs",
