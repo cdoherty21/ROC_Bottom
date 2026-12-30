@@ -55,7 +55,10 @@ function makeMeter(parent,label,range) {
 export function openSideActivity(missionId,{host=document.body,onFinish=()=>{},onCancel=()=>{},seed}={}) {
   if(!supportedSideActivities.has(missionId))return null;
   let state=createSideActivity(missionId,seed),closed=false,raf=null,last=null;
-  if(!host?.isConnected||typeof host.append!=='function')return null;
+  // Reuse the game's configurable menu bindings; never assume a fixed controller layout.
+  let padMenu=null;
+  try{if(globalThis.ROCControls?.Input)padMenu=new globalThis.ROCControls.Input(globalThis.localStorage);}catch{}
+  if(!host?.isConnected||typeof host.append!=='function'||document.querySelector('.roc-activity-shade'))return null;
   const prev=document.activeElement;
   const root=element('div','roc-activity-shade');
   root.setAttribute('role','dialog');root.setAttribute('aria-label','ROC Bottom optional activity');
@@ -73,6 +76,25 @@ export function openSideActivity(missionId,{host=document.body,onFinish=()=>{},o
   card.append(kicker,title,description,score,note,meters,board,buttons);
   root.append(style,card);host.append(root);
   const byId=new Map();
+  const availableButtons=()=>Array.from(root.querySelectorAll('button')).filter(b=>!b.disabled&&!b.hidden&&!b.closest('[hidden]'));
+  function moveFocus(direction){
+    const list=availableButtons();if(!list.length)return;
+    const current=document.activeElement,i=list.indexOf(current);
+    const delta=(direction==='up'||direction==='left'?-1:1)*(board.contains(current)&&(direction==='up'||direction==='down')?3:1);
+    list[i<0?0:(i+delta%list.length+list.length)%list.length]?.focus();
+  }
+  function tickController(){
+    if(!padMenu)return;
+    try{
+      padMenu.poll(globalThis.navigator?.getGamepads?.(),'walk');
+      if(padMenu.takePressed('menu','back')){settle(false);return;}
+      for(const dir of ['up','down','left','right'])if(padMenu.takePressed('menu',dir)){moveFocus(dir);break;}
+      if(padMenu.takePressed('menu','confirm')){
+        const available=availableButtons(),button=available.includes(document.activeElement)?document.activeElement:available[0];
+        button?.click();
+      }
+    }catch{}finally{padMenu.end?.();}
+  }
   const gameButtons=[];
   function addButton(id,label,onClick,secondary=false) {
     const btn=element('button',secondary?'secondary':'',label);
@@ -143,20 +165,25 @@ export function openSideActivity(missionId,{host=document.body,onFinish=()=>{},o
   root.addEventListener('keydown',e=>{
     if(e.key==='Escape'){e.preventDefault();e.stopPropagation();settle(false);}
     else if(e.key==='Tab'){
-      const focusables=Array.from(root.querySelectorAll('button')).filter(b=>!b.disabled&&!b.hidden&&!b.closest('[hidden]'));
+      const focusables=availableButtons();
       if(!focusables.length)return;
       if(e.shiftKey&&document.activeElement===focusables[0]){e.preventDefault();focusables.at(-1).focus();}
       else if(!e.shiftKey&&document.activeElement===focusables.at(-1)){e.preventDefault();focusables[0].focus();}
       e.stopPropagation();
+    } else if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)){
+      e.preventDefault();e.stopPropagation();moveFocus(e.key.slice(5).toLowerCase());
     } else e.stopPropagation();
   });
   root.addEventListener('keyup',e=>e.stopPropagation());
   root.addEventListener('pointerdown',e=>e.stopPropagation());
   root.addEventListener('click',e=>e.stopPropagation());
+  const resetClock=()=>{last=null;};
+  document.addEventListener('visibilitychange',resetClock);
   function settle(ok) {
     if(closed)return;
     closed=true;
     if(raf!==null)cancelAnimationFrame(raf);
+    document.removeEventListener('visibilitychange',resetClock);
     root.remove();
     if(prev?.isConnected)prev.focus?.();
     if(ok&&state.result?.success)onFinish(state.result);
@@ -168,7 +195,8 @@ export function openSideActivity(missionId,{host=document.body,onFinish=()=>{},o
     if(last!==null&&document.visibilityState!=='hidden')advanceSideActivity(state,now-last);
     last=now;
     render();
-    raf=requestAnimationFrame(frame);
+    if(document.visibilityState!=='hidden')tickController();
+    if(!closed)raf=requestAnimationFrame(frame);
   }
   render();raf=requestAnimationFrame(frame);
   return {close:()=>settle(false)};
