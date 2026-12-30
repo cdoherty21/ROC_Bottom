@@ -23,3 +23,10 @@ let line = []; for (const [seed, start, hours] of [[7, 10, 3], [11, 21, 3], [23,
 for (const k in C.AIRLINES) for (const t of C.AIRLINES[k].types) assert.ok(TYPES[t]);
 for (const n of ['American', 'Delta', 'JetBlue', 'Southwest', 'United', 'FedEx', 'Spirit']) assert.ok(!Object.values(C.AIRLINES).some(a => a.name.toLowerCase() === n.toLowerCase()), 'parody names only');
 console.log('airport ok: movements ' + line.join(', '));
+{ // Wheels stand on the drawn paving: every wheel of every type within 3 cm of the surface it is drawn on, on ramps, taxiways and runways.
+  const {createAirport} = await import('../airport_core.mjs'), {TYPES} = await import('../flight_core.mjs'), {readFileSync} = await import('node:fs');
+  const A = createAirport(JSON.parse(readFileSync(new URL('../shared_world/airport_roc.json', import.meta.url)))); let n = 0, off = 0;
+  for (const T of Object.values(TYPES)) for (const r of A.runways) for (let s = 60; s < r.length - 60; s += 97) { const x = r.a[0] + r.dir[0] * s, y = r.a[1] + r.dir[1] * s, h = Math.atan2(r.dir[1], r.dir[0]), q = A.stand(T, x, y, h), c = Math.cos(h), k = Math.sin(h);
+    for (const [u, v] of [[T.nose, 0], [T.main[0], T.main[1]], [T.main[0], -T.main[1]]]) { const z = q.z + u * Math.tan(q.pitch) + v * Math.tan(q.bank), g = A.top(x + c * u - k * v, y + k * u + c * v); off = Math.max(off, Math.abs(z - g)); n++; } }
+  if (!n || off > .03) throw Error(`wheels off the paving by ${off} m in ${n} checks`); console.log(`wheels on the paving: ${n} checks, worst ${(off * 100).toFixed(1)} cm`);
+}

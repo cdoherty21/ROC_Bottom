@@ -3,7 +3,7 @@
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{execFileSync}=require('node:child_process');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'roc3d-'));
 try{
-  for(const name of ['boat_practice.mjs','boat_activity.mjs','flight_core.mjs','airport_core.mjs','aircraft_core.mjs','aircraft3d.js','airport3d.js','far3d.js','flight3d.js','street_activity.mjs','utility_visual_core.mjs','regional_poles.mjs','osm_visible_poles.mjs','utility3d.js','sewer_layout.mjs','sewer_scene.js','rapier_world.mjs','vehicle_fuel.mjs','driving_core.mjs','drive_hud.mjs','failure_state.mjs','failure_body.mjs','action_core.mjs','play3d.js','photoreal3d.js','shafts.js','surface.js','water3d.js','road_grade_core.mjs','facade_fx.js','open_world.js','story_campaign.mjs','story_core.mjs','story_menu.mjs','story_sites.mjs','story3d.js','social_world.mjs','social_world_ui.mjs','side_mission3d.js','side_missions.mjs','side_mission_core.mjs','personal_progression.mjs','personal_garage.mjs','collectibles_core.mjs','collectibles_data.mjs','collectibles3d.js','minigames.mjs','minigame_ui.mjs','outdoor_activity.mjs','outdoor_challenge_core.mjs','phone_ui.mjs','gameplay.js','street_detail.js','curb_layout.mjs','relief3d.js','pavement3d.js','defects3d.js','kit3d.js','connor.js','vehicles.js','game_shell.js','weather.js','radio.js','life.js','props3d.js','humanoid.js','character_rig.mjs','tree3d.js','foliage3d.js','tree_inventory.mjs','vegetation_core.mjs','sidewalk.js','photoreal_decode.js','signs3d.js','landmarks3d.js','recon3d.js','houses3d.js','forms3d.js','city_forms.mjs','city_families.mjs','pistol3d.js','wet_reflect.js','car3d.js','car_core.mjs','locomotion.js','collision_core.mjs','camera_rig.js','sfx.js','vehicle_physics.js','police.js','police_world.js','junctions3d.js','street_asset_core.mjs','county_signals.mjs','survey_objects3d.js','world_sim.js','shops.js','jobs.js','wardrobe.js','studio_update.js','vendor/three.module.min.js']){const out=path.join(dir,path.basename(name).replace(/\.js$/,'.mjs'));fs.copyFileSync(name,out);execFileSync(process.execPath,['--check',out]);}
+  for(const name of ['boat_practice.mjs','boat_activity.mjs','flight_core.mjs','airport_core.mjs','aircraft_core.mjs','aircraft3d.js','airport3d.js','far3d.js','flight3d.js','street_activity.mjs','utility_visual_core.mjs','regional_poles.mjs','osm_visible_poles.mjs','utility3d.js','sewer_layout.mjs','sewer_scene.js','rapier_world.mjs','vehicle_fuel.mjs','driving_core.mjs','drive_hud.mjs','failure_state.mjs','failure_body.mjs','action_core.mjs','play3d.js','photoreal3d.js','shafts.js','surface.js','water3d.js','road_grade_core.mjs','facade_fx.js','open_world.js','story_campaign.mjs','story_core.mjs','story_menu.mjs','story_sites.mjs','story3d.js','social_world.mjs','social_world_ui.mjs','side_mission3d.js','side_missions.mjs','side_mission_core.mjs','personal_progression.mjs','personal_garage.mjs','collectibles_core.mjs','collectibles_data.mjs','collectibles3d.js','minigames.mjs','minigame_ui.mjs','outdoor_activity.mjs','outdoor_challenge_core.mjs','phone_ui.mjs','gameplay.js','street_detail.js','ground_light3d.js','lamp_receiver_core.mjs','curb_layout.mjs','relief3d.js','pavement3d.js','defects3d.js','kit3d.js','connor.js','vehicles.js','game_shell.js','weather.js','radio.js','life.js','props3d.js','humanoid.js','character_rig.mjs','tree3d.js','foliage3d.js','tree_inventory.mjs','vegetation_core.mjs','sidewalk.js','photoreal_decode.js','signs3d.js','landmarks3d.js','recon3d.js','houses3d.js','forms3d.js','city_forms.mjs','city_families.mjs','pistol3d.js','wet_reflect.js','car3d.js','car_core.mjs','locomotion.js','collision_core.mjs','camera_rig.js','sfx.js','vehicle_physics.js','police.js','police_world.js','junctions3d.js','street_asset_core.mjs','county_signals.mjs','survey_objects3d.js','world_sim.js','shops.js','jobs.js','wardrobe.js','studio_update.js','vendor/three.module.min.js']){const out=path.join(dir,path.basename(name).replace(/\.js$/,'.mjs'));fs.copyFileSync(name,out);execFileSync(process.execPath,['--check',out]);}
   const src=fs.readFileSync('play3d.js','utf8');
   if(!src.includes("from '/vendor/three.module.min.js'"))throw Error('play3d.js must import the locally bundled three.js');
   if(/https?:\/\//.test(src.replace(/\/\/.*$/gm,'')))throw Error('play3d.js must not reference external URLs (offline play)');
@@ -16,6 +16,9 @@ try{
  const begin=source.indexOf('let building = 0;');
  const end=source.indexOf('// ---------------------------------------------------------------------------',begin);
  assert(begin>=0&&end>begin);
+ const groundStart=source.indexOf('const sharedGroundLightSources=[];'),groundEnd=source.indexOf('function buildChunk(',groundStart);
+ assert(groundStart>=0&&groundEnd>groundStart);
+ const groundSource=source.slice(groundStart,groundEnd);
  const settle=()=>new Promise(resolve=>setImmediate(resolve));
  (async()=>{
    for(const failOld of [false,true]){
@@ -25,8 +28,9 @@ try{
        chunks,stream:{cache},console:{error:e=>errors.push(e)},physicsSceneRevision:0,utilityRevision:-1,utilityStreetscape:{sync:()=>utilityUpdates++},detailSet:new Set(),placeProps:()=>{},
        disposeChunk:id=>{chunks.delete(id);context.physicsSceneRevision++;},photorealUnmapped:()=>[],
        detailFor:()=>new Promise((resolve,reject)=>requests.push({resolve,reject})),
-       buildChunk:(id,features)=>{built.push(features);return {group:true};}
+       buildChunk:(id,features)=>{built.push(features);return {group:{userData:{groundLightSources:[]}},lampReceivers:[]};}
      });
+     vm.runInContext(groundSource,context);
      vm.runInContext(source.slice(begin,end),context);
      const tick=()=>vm.runInContext('syncChunks()',context);
      cache.set('c',{features:['old']});tick();
@@ -42,13 +46,44 @@ try{
      assert.equal(disposed,failOld?0:3);
      requests[1].resolve({});await settle();
      assert.deepEqual(built,[['new']]);
-     assert.equal(chunks.get('c').group,true);
+     assert.equal(chunks.get('c').group.userData.groundLightSources.length,0);
      tick();const settledUpdates=utilityUpdates;tick();assert.equal(utilityUpdates,settledUpdates,'utility scenery only updates on stream revision');
      assert.equal(errors.length,failOld?1:0,'latest valid chunk and utility sync complete without errors');
    }
    console.log('3D stale chunk completion and rejection regression tests passed');
  })().catch(e=>{console.error(e);process.exitCode=1;});
 
+
+// A neighboring source tile may arrive after its receiver. Exercise the real
+// coordinator and disposal contract with a small fake GPU texture layer.
+(async()=>{
+  const {touchesLight,POOL_RADIUS}=await import('../lamp_receiver_core.mjs');
+  const made=[];
+  class Layer {
+    constructor(bounds,receivers){this.bounds=bounds;this.receivers=receivers;this.disposed=false;made.push(this);}
+    update(lights){this.lights=lights;}
+    dispose(){this.disposed=true;}
+  }
+  const chunks=new Map(),ctx=vm.createContext({chunks,LOW:true,touchesLight,POOL_RADIUS,GroundLightLayer:Layer});
+  vm.runInContext(groundSource,ctx);
+  const sourceLight={x:-.2,y:8,radius:POOL_RADIUS,reflect:true};
+  const a={group:{userData:{groundLightSources:[sourceLight]}},lampReceivers:[{}],disposables:[]},
+        b={group:{userData:{groundLightSources:[]}},lampReceivers:[{}],disposables:[]};
+  chunks.set('16:0:0',b);
+  vm.runInContext("refreshGroundLightTile('16:0:0',chunks.get('16:0:0'))",ctx);
+  assert.equal(b.groundLight,undefined);
+  chunks.set('16:-1:0',a);
+  vm.runInContext("refreshGroundLightTile('16:-1:0',chunks.get('16:-1:0'));refreshGroundLightTiles(chunks.get('16:-1:0').group.userData.groundLightSources,'16:-1:0')",ctx);
+  assert.equal(a.groundLight.lights.length,1);assert.equal(b.groundLight.lights.length,1);
+  const previous=b.groundLight;
+  chunks.delete('16:-1:0');
+  Object.assign(ctx,{removed:[sourceLight]});
+  vm.runInContext('refreshGroundLightTiles(removed)',ctx);
+  assert.equal(b.groundLight,null);assert(previous.disposed);assert(!b.disposables.includes(previous));
+  vm.runInContext('sharedGroundLightSources.push(removed[0]);refreshGroundLightTiles(removed)',ctx);
+  assert.equal(b.groundLight.lights[0],sourceLight);assert.equal(b.disposables.length,1);
+  console.log('Receiver lighting follows late source tiles, shared lamps, and eviction/disposal.');
+})().catch(e=>{console.error(e);process.exitCode=1;});
 
 // Test the real spawn and teleport entry points without changing the running world.
 {

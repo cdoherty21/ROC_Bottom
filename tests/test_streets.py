@@ -137,6 +137,18 @@ class StreetsTests(unittest.TestCase):
         yellow = unary_union([Polygon(s['rings'][0]) for s in result if s['kind'] == 'yellow'])
         self.assertTrue(yellow.covers(Point(100, 100.15)))             # centre line continues past a T junction
 
+    def test_lane_paint_stops_where_two_split_streets_cross(self):
+        # Main Street and Cross Street are both mapped as two ways that meet at the junction.
+        from shapely.geometry import Point
+        from shapely.ops import unary_union
+        def way(name, a, b):
+            return {'kind': 'road', 'points': [a, b], 'tags': {'highway': 'secondary', 'width': '10', 'name': name}}
+        result = generate('256:0:0', [way('Main Street', [40, 100], [100, 100]), way('Main Street', [100, 100], [160, 100]),
+                                      way('Cross Street', [100, 40], [100, 100]), way('Cross Street', [100, 100], [100, 160])])
+        paint = unary_union([Polygon(s['rings'][0], s['rings'][1:]) for s in result if s['kind'] in ('yellow', 'white')])
+        self.assertTrue(paint.intersection(Point(100, 100).buffer(4.5)).is_empty)
+        self.assertTrue(paint.buffer(.01).covers(Point(80, 100.15)))
+
     def test_crosswalk_markings_follow_osm_tags(self):
         road = {'kind':'road','points':[[100,20],[100,180]],'tags':{'highway':'residential','width':'8','sidewalk':'no'}}
         def walk(markings):

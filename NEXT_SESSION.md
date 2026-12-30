@@ -1,5 +1,7 @@
 # Next session: start here
 
+Bug pass, December 30: aircraft wheels stand on the paving, phone buttons no longer overlap, flying works by touch, and lane paint stops at junctions where both streets are split in the map (`world_streets.py` version 11; the map rebuilds itself on GitHub after a push to main).
+
 Airport and flying, December 30: [docs/AIRPORT.md](docs/AIRPORT.md) covers the ROC airfield, round-the-clock traffic, 11 flyable aircraft and the far landscape. Next there: owner review, frame rate on a real graphics card, runways on the minimap, terminal interior.
 
 Living-world pass, December 28: [docs/WORLD_LIFE.md](docs/WORLD_LIFE.md) describes count-weighted traffic, local pedestrian activity, and current evidence limits. Preserve the existing cap on Low and the grade-separated player road system.

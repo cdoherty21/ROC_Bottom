@@ -102,11 +102,6 @@ function shopGlass(atlas) {
   m.customProgramCacheKey = () => 'roc-shop-glass-v1';
   return m;
 }
-function radial(inner = 'rgba(255,255,255,1)') {
-  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d');
-  const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, inner); gr.addColorStop(.35, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(cv);
-}
 
 // Shop windows: the glass is one quad per pane; behind it the shader ray-casts an invented shop room (back wall =
 // the atlas cell, side walls, floor and lit ceiling) so it has real depth and parallax as you walk past, and the
@@ -171,43 +166,30 @@ function materials() {
     awning: new THREE.MeshStandardMaterial({vertexColors: true, roughness: .85, side: THREE.DoubleSide}),
     iron: new THREE.MeshStandardMaterial({color: 0x1b1c1e, roughness: .55, metalness: .7, side: THREE.DoubleSide}),
     lantern: new THREE.MeshStandardMaterial({color: 0xfff1cf, emissive: WARM, emissiveIntensity: 0, roughness: .3}),
-    pool: new THREE.MeshBasicMaterial({map: radial(), color: WARM, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, fog: true}),
     halo: new THREE.ShaderMaterial({transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       uniforms: {night: NIGHT, wet: WET, color: {value: WARM}, scale: {value: 600}},
       vertexShader: `uniform float scale; varying float vFade; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.); gl_Position = projectionMatrix * mv; gl_PointSize = scale * 2.6 / -mv.z; vFade = 1. - smoothstep(160., 320., -mv.z); }`,
       fragmentShader: `uniform float night, wet; uniform vec3 color; varying float vFade; void main(){ vec2 d = gl_PointCoord - .5; float r = length(d) * 2.; float a = exp(-r * r * 6.) * .9 + exp(-r * 28.) * .9; gl_FragColor = vec4(color * a * night * (1. + .4 * wet) * vFade, 1.); }`}),
-    streak: new THREE.ShaderMaterial({transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      uniforms: {night: NIGHT, wet: WET, color: {value: WARM}},
-      // A vertical light reflected in wet asphalt smears into a long streak pointing at the viewer.
-      vertexShader: `varying vec2 vUv; void main(){ vec3 o = (modelMatrix * instanceMatrix * vec4(0.,0.,0.,1.)).xyz; vec2 d = cameraPosition.xz - o.xz; float L = length(d); d = L > .01 ? d / L : vec2(0.,1.);
-        vec2 s = vec2(-d.y, d.x); float len = min(14., L * .8); vec3 p = o + vec3(s.x, 0., s.y) * position.x * .9 + vec3(d.x, 0., d.y) * position.y * len; vUv = position.xy + vec2(.5, 0.); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
-      fragmentShader: `uniform float night, wet; uniform vec3 color; varying vec2 vUv; void main(){ float a = (1. - abs(vUv.x - .5) * 2.); a *= a; a *= (1. - vUv.y) * smoothstep(0., .08, vUv.y); float n = .75 + .25 * sin(vUv.y * 90.); gl_FragColor = vec4(color * a * n * night * wet * .55, 1.); }`}),
+
   };
   return M;
 }
-const poolGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), streakGeo = new THREE.PlaneGeometry(1, 1).translate(0, .5, 0);
 const lanternGeo = new THREE.SphereGeometry(.17, 10, 8);
 
 // Lamps: [{x, y, ground, head}] in game metres (head = height of the lantern above the ground).
 export function lampGlow(lamps, {low = false} = {}) {
   const m = materials(), group = new THREE.Group(), disposables = [];
   if (!lamps.length) return {group, disposables};
+  group.name='street-lamp-glow';group.userData.lightSources=lamps;
   const pos = new Float32Array(lamps.length * 3); lamps.forEach((l, i) => pos.set([l.x, l.ground + l.head, -l.y], i * 3));
   const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); hg.computeBoundingSphere(); disposables.push(hg);
   const halo = new THREE.Points(hg, m.halo); halo.renderOrder = 3; group.add(halo);
-  const mx = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
-  const lan = new THREE.InstancedMesh(lanternGeo, m.lantern, lamps.length), pools = new THREE.InstancedMesh(poolGeo, m.pool, lamps.length);
-  lamps.forEach((l, i) => {
-    lan.setMatrixAt(i, mx.makeTranslation(l.x, l.ground + l.head - .12, -l.y));
-    pools.setMatrixAt(i, mx.compose(new THREE.Vector3(l.x, l.ground + .32, -l.y), q, new THREE.Vector3(11, 1, 11)));
-  });
-  pools.renderOrder = 2; group.add(lan, pools);
-  if (!low) {
-    const st = new THREE.InstancedMesh(streakGeo, m.streak, lamps.length);
-    lamps.forEach((l, i) => st.setMatrixAt(i, mx.makeTranslation(l.x, l.ground + .3, -l.y)));
-    st.frustumCulled = false; st.renderOrder = 2; group.add(st);
-  }
-  for (const o of group.children) if (o.isInstancedMesh) o.computeBoundingSphere();
+  const mx = new THREE.Matrix4(),lan = new THREE.InstancedMesh(lanternGeo, m.lantern, lamps.length);
+  lamps.forEach((l, i) => lan.setMatrixAt(i,mx.makeTranslation(l.x,l.ground+l.head-.12,-l.y)));
+  lan.computeBoundingSphere();group.add(lan);
+  // Pavement illumination is painted on actual opaque receiver materials via
+  // GroundLightLayer. A transparent plane at lamp ground +.32m cut through
+  // feet, poles and parked vehicle tyres. No floating pool or streak here.
   return {group, disposables};
 }
 
@@ -314,18 +296,15 @@ export class Dressing {
     }
     // shop light spilling onto the pavement at night
     if (this.shopLights.length) {
-      const pools = new THREE.InstancedMesh(poolGeo, m.pool, this.shopLights.length), mx = new THREE.Matrix4(), q = new THREE.Quaternion();
-      this.shopLights.forEach(([x, y, g], i) => pools.setMatrixAt(i, mx.compose(new THREE.Vector3(x, g + .32, -y), q, new THREE.Vector3(5, 1, 5))));
-      pools.computeBoundingSphere(); pools.renderOrder = 2; group.add(pools);
+      (group.userData.groundLightSources??=[]).push(...this.shopLights.map(([x,y,g])=>({x,y,ground:g,radius:2.5,reflect:false})));
     }
   }
 }
 
 // Per frame: night drives lanterns, shop windows and neon (cheap: a few uniforms).
 export function tickStreet() {
-  if (!M) return; const n = NIGHT.value, w = WET.value;
+  if (!M) return; const n = NIGHT.value;
   M.lantern.emissiveIntensity = n * 3.2;
-  M.pool.opacity = n * (.32 + .3 * w);
   M.sign.emissiveIntensity = .25 + n * 2.4;
 }
 
