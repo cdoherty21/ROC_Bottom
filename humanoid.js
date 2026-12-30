@@ -140,6 +140,29 @@ async function loadPeople(urls, packs=null) {
   }
   return out;
 }
+// The caller schedules optional native art after the initial playable world.
+// Legacy rig/wardrobe remain usable while these additional downloads finish.
+export async function loadNativeHumanoids(){
+  if(!people)return false;
+  const out=people,loader=new GLTFLoader();
+  // Optional anatomical templates are independently loaded; malformed or missing
+  // assets do not prevent the original rig from working.
+  await Promise.all(['male','female'].map(async key=>{
+    try{
+      const native=await loader.loadAsync(localAsset('./models/people/native-'+key+'.glb').href),parts=[];
+      native.scene.traverse(o=>{
+        if(!o.isSkinnedMesh)return;
+        const part=skinSource(o,o.geometry);
+        if(part.boneNames.length!==65||part.boneNames.some(n=>!out[key].bodySrc.boneNames.includes(n)))throw Error('Native template bone mismatch');
+        const role=o.material.name;
+        part.role=role; part.ref=refLum(part.material.map,part.geometry,0);parts.push(part);
+      });
+      if(!['skin','hoodie','jeans','shoe','hair','eyes','brows'].every(role=>parts.some(p=>p.role===role)))throw Error('Incomplete native template');
+      out[key].native=parts;
+    }catch(e){console.warn('Optional native person unavailable; standard character preserved',key,e);}
+  }));
+  return !!out.male.native;
+}
 function bonePos(scene, name) { let v = new THREE.Vector3(); scene.traverse(o => { if (o.isBone && o.name === name) v = o.position.clone(); }); return v; }
 function skinSource(o, geometry) {
   return {geometry, material: o.material, boneNames: o.skeleton.bones.map(b => b.name), boneInverses: o.skeleton.boneInverses, bindMatrix: o.bindMatrix.clone()};
@@ -221,6 +244,37 @@ function composePerson(look, {height, shadows}) {
   const s = look.female ? people.female : people.male;
   const model = SkeletonUtils.clone(s.outfit), bones = {};
   model.traverse(o => { if (o.isBone) bones[o.name] = o; });
+  // Native models remain limited to matching casual outfits; specialist clothing,
+  // shorts, hats and other accessories retain the existing wardrobe pipeline.
+  // A 30k-triangle template is used for the player and a small subset of
+  // suitable named actors, never unbounded generic traffic.
+  const nativeEligible=!!s.native&&(look.characterId==='connor'||
+    (look.female&&['lena','rae'].includes(look.characterId)&&!look.outfit?.hat));
+  if(nativeEligible){
+    const old=[];model.traverse(o=>{if(o.isSkinnedMesh)old.push(o);});for(const o of old)o.removeFromParent();
+    const colors={hoodie:look.hoodie,jeans:look.jeans,shoe:look.shoe,skin:look.skin,hair:look.hair,brows:look.hair,beard:look.hair};
+    const cloth={};
+    for(const p of s.native){
+      const role=p.role;if(role==='beard'&&!look.beard)continue;
+      let material;
+      if(role==='eyes')material=eyeMaterial(p.material,look.iris);
+      else if(['hair','brows','beard'].includes(role)){
+        material=p.material.clone();material.color.setHex(colors[role]??0x342b26);
+        material.userData.person='hair';
+      }else{
+        material=tinted(p.material,colors[role]??0x333333,0,p.ref,role==='skin'?'skin':'cloth');
+        if(['hoodie','jeans','shoe'].includes(role))cloth[role]=material;
+      }
+      const mesh=rebind(p,bones,material,shadows&&role!=='brows');mesh.name='native_'+role;model.add(mesh);
+    }
+    model.rotation.y=Math.PI;
+    const root=new THREE.Group();root.add(model);root.scale.setScalar(height/s.height);
+    if(look.build==='stocky')model.scale.multiply(new THREE.Vector3(1.025,1,1.04));
+    return {root,model,mixer:new THREE.AnimationMixer(model),skinned:true,nativeAnatomy:true,clips:s.clips,
+      setWardrobeColors(palette){if(!palette||!['hoodie','jeans','shoe'].every(k=>Number.isInteger(palette[k])))return false;
+        for(const [key,mat] of Object.entries(cloth))mat.userData.setPersonTint(palette[key]);return true;},
+      wardrobeColors:()=>Object.fromEntries(Object.entries(cloth).map(([key,mat])=>[key,mat.userData.personTint()]))};
+  }
   // Our own clothes (wardrobe.js) when the body could be analysed; otherwise the pack's outfit, recoloured.
   const own = s.wardrobe && look.outfit !== false;
   const packMeshes = [],clothTints={hoodie:[],jeans:[],shoe:[]};let wardrobeControls=null; model.traverse(o => { if (o.isSkinnedMesh) packMeshes.push(o); });
@@ -486,9 +540,9 @@ export class ClipAnimator {
       const c = this.calm, idle = c * (this.w.Idle_Loop ?? 0);
       for (const [b, rest] of this.fingers) b.quaternion.slerp(rest, .6 * c);
       // Arms in toward the sides (bone-local roll found from the arm's direction, so it suits either side).
-      for (const [k, arm] of this.arms.entries()) if (arm) arm.rotateOnAxis(new THREE.Vector3(0, 0, 1), (k ? 1 : -1) * .1 * idle);
+      for (const [k, arm] of this.arms.entries()) if (arm) arm.rotateOnAxis(new THREE.Vector3(0, 0, 1), (k ? 1 : -1) * (this.rig.nativeAnatomy?.16:.1) * idle);
       // The library idle stands wide like a boxer; bring the feet in under the hips.
-      for (const [k, th] of this.thighs.entries()) if (th) th.rotateOnAxis(new THREE.Vector3(0, 0, 1), (k ? -1 : 1) * .09 * idle);
+      for (const [k, th] of this.thighs.entries()) if (th) th.rotateOnAxis(new THREE.Vector3(0, 0, 1), (k ? -1 : 1) * (this.rig.nativeAnatomy?.12:.09) * idle);
       const br = Math.sin(this.breath * Math.PI * 2);
       if (this.chest) this.chest.rotateX(-.018 * br * idle);
       for (const [k, cl] of this.clav.entries()) if (cl) cl.rotateOnAxis(new THREE.Vector3(0, 0, 1), (k ? 1 : -1) * .012 * br * idle);

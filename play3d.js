@@ -64,7 +64,7 @@ import {roadVisualIndex} from '/highway_visual_core.mjs';
 import {FAMILIES as CITY, classify, lookOf, zoneEligible} from '/city_families.mjs';
 import {FormBatch, tickForms} from '/forms3d.js';
 import {KIT, KIT_SPECS, buildKit, MAIN_STREET, mainStreetSpec, streetHeight} from '/kit3d.js';
-import {loadHumanoid, humanoidReady, makeSkinned, ClipAnimator} from '/humanoid.js';
+import {loadHumanoid, loadNativeHumanoids, humanoidReady, makeSkinned, ClipAnimator} from '/humanoid.js';
 import {demoCar,BODIES} from '/car_core.mjs';
 import {setCarQuality, tickCars, releaseShowroomCar} from '/car3d.js';
 import {createMover, stepMover, knockDown} from '/locomotion.js';
@@ -3161,7 +3161,23 @@ async function start() {
   const regionReady=fetch('/api/world-regions').then(r => r.ok ? r.json() : null).then(data => { if (data && window.RegionMap) {regionMap = new window.RegionMap(data);gps.map=regionMap;} else $('minimap').hidden = true; }).catch(() => { $('minimap').hidden = true; });
   const airportRequest=!REVIEW&&!sibleyTour&&!driveDemo?fetch('/airport_roc.json').then(r=>r.ok?r.json():null).catch(()=>null):null;
   const gameplayRequest=fetch('/gameplay.json').then(r=>r.ok?r.json():null).catch(()=>null);
-  const loadActor=()=>loadHumanoid().then(()=>{upgradeHero();if(!humanoidReady())offerAssets();}).finally(()=>{actorWardrobeSettled=true;OW?.personalProgression?.restoreWardrobe?.();});
+  const queueNativeActor=()=>{
+    // Optional art must not delay title, spawn or the initial skinned character.
+    // Keep the current rig until a safe stationary on-foot frame.
+    const whenReady=()=>{
+      if(!me.ready){setTimeout(whenReady,300);return;}
+      void loadNativeHumanoids().then(ok=>{
+        if(!ok)return;
+        const whenIdle=()=>{
+          if(controlsLocked()||me.action||me.swimming||!me.grounded||me.crouchOn||me.speed>.10||OW?.driving||OW?.carAction||OW?.aiming||OW?.equipProgress!=null||OW?.wheelOpen||OW?.story?.phoneOpen||gps?.opened||SHELL?.paused||SHELL?.playing===false){setTimeout(whenIdle,300);return;}
+          if(!hero.rig.nativeAnatomy){const phase=heroAnim.phase;upgradeHero();if(Number.isFinite(phase))heroAnim.phase=phase;heroAnim.update(1/60,{speed:0,heading:me.heading,grounded:true,vz:0});}
+        };
+        whenIdle();
+      }).catch(err=>console.warn('Keeping standard character',err));
+    };
+    setTimeout(whenReady,300);
+  };
+  const loadActor=()=>loadHumanoid().then(()=>{upgradeHero();if(!humanoidReady())offerAssets();else queueNativeActor();}).finally(()=>{actorWardrobeSettled=true;OW?.personalProgression?.restoreWardrobe?.();});
   const quickStart=LOW&&!HOLD&&!REVIEW;
   function primeStream(point){
     stream = new ChunkStream(world,{radius:QUALITY.radius,max_chunks:QUALITY.max_chunks,ram_mb:QUALITY.ram_mb,publish_ms:200,streets:true},()=>{});
