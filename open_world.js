@@ -470,7 +470,7 @@ export function createOpenWorld(api) {
     if(routeMesh){root.remove(routeMesh);routeMesh.geometry.dispose();routeMesh=null;}
     arrivalMarker.visible=false;
     if(!r||!r.points?.length)return;
-    const model=routeRibbonData(r.points,gps.progress||0,p0,vehicleGroundAt,ground);
+    const model=routeRibbonData(r.points,gps.progress||0,p0,r.mode==='walk'?walkGroundAt:vehicleGroundAt,ground);
     if(!model)return;
     const geo=new THREE.BufferGeometry();
     geo.setAttribute('position',new THREE.Float32BufferAttribute(model.position,3));

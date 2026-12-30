@@ -29,13 +29,21 @@
   const regionResponse=()=>once('region-response',()=>first('regions.json.gz')).then(r=>{if(!r.ok)memo.delete('region-response');return r.clone();},error=>{memo.delete('region-response');throw error;});
   const scope = () => once('scope',async()=>{const raw=window.RegionMap?await regionResponse():null;return raw?.ok?new window.RegionMap(await raw.json()):null;});
   const graph = () => once('graph', async () => { const d = await (await gz('roads.json.gz')).json(), cells = new Set(d.chunks), s = d.size; const region=await scope(); return new window.ROCGps.RoadGraph(d.roads, (x, y) => (!region||region.contains(x,y))&&cells.has(`${s}:${Math.floor(x/s)}:${Math.floor(y/s)}`)); });
+  let approachCache,approachMode;
+  async function localGraph(method,...args){
+    if(method!=='approach')return (await graph())[method](...args);
+    const [start,end,mode]=args;
+    if(!['walk','drive'].includes(mode))throw Error('Invalid route mode');
+    if(!approachCache||approachMode!==mode){approachMode=mode;approachCache=(async()=>{const [d,region,airport]=await Promise.all([(await gz('roads.json.gz')).json(),scope(),real(asset('airport_roc.json')).then(r=>{if(!r.ok)throw Error('Public approach data unavailable');return r.json();})]);const cells=new Set(d.chunks),s=d.size;return new window.ROCGps.RoadGraph(d.roads,(x,y)=>(!region||region.contains(x,y))&&cells.has(`${s}:${Math.floor(x/s)}:${Math.floor(y/s)}`),{mode,airport});})();}
+    const current=approachCache;try{return (await current).approach(start,end);}catch(e){if(current===approachCache)approachCache=null;throw e;}
+  }
   // Large full-region routing is explicitly lazy and built on a worker, avoiding
   // a multi-second walking/render hitch when opening GPS on the laptop.
   let roadWorker=null,roadSeq=0;const roadPending=new Map();
   function remoteGraph(method,...args){
-    if(typeof Worker==='undefined')return graph().then(g=>g[method](...args));
+    if(typeof Worker==='undefined')return localGraph(method,...args);
     if(!roadWorker){
-      try{roadWorker=new Worker(asset('gps-worker.js'));}catch{return graph().then(g=>g[method](...args));}
+      try{roadWorker=new Worker(asset('gps-worker.js'));}catch{return localGraph(method,...args);}
       roadWorker.onmessage=({data})=>{const p=roadPending.get(data.id);if(!p)return;roadPending.delete(data.id);clearTimeout(p.timer);data.error?p.reject(Error(data.error)):p.resolve(data.result);};
       roadWorker.onerror=()=>{for(const p of roadPending.values()){clearTimeout(p.timer);p.reject(Error('Road worker unavailable'));}roadPending.clear();roadWorker.terminate();roadWorker=null;};
     }
@@ -83,7 +91,7 @@
         const region=await scope(),start=n('start'),end=n('end');
         if(![start,end].every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)))throw Error('Invalid route endpoints');
         if(region&&(!region.contains(...start)||!region.contains(...end)))throw Error('Outside the ROC Bottom story region');
-        return json(await remoteGraph('route',start,end));
+        const mode=q.get('mode')||'drive';return json(await remoteGraph('approach',start,end,mode));
       }
       if(what==='search')return json(await remoteGraph('search',(q.get('q')||'').slice(0,100)));
       const b=n('bounds'),major=(q.get('major')??'1')==='1';if(!Array.isArray(b)||b.length!==4||!b.every(Number.isFinite)||b[0]>b[2]||b[1]>b[3])throw Error('Invalid map bounds');

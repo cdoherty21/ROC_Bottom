@@ -62,6 +62,22 @@ class GPSTests(unittest.TestCase):
         self.assertEqual(graph.route((-80,0),(0,90))['distance_m'],390)
         with self.assertRaises(ValueError):graph.route((0,50),(-80,0))
 
+    def test_walk_approach(self):
+        roads=[road([(0,0),(100,0),(100,100),(200,100)]),road([(100,100),(100,150),(200,150)],highway='footway'),road([(200,100),(200,150)],highway='footway',access='private'),road([(100,100),(200,150)],highway='corridor',indoor='yes')]
+        g=RoadGraph(roads,mode='walk');r=g.approach((10,0),(194,152))
+        self.assertEqual(r['points'],[(10,0),(100,0),(100,100),(100,150),(194,150)])
+        self.assertFalse(r['fast_travel']);self.assertEqual(r['offset_m'],2)
+        self.assertTrue(RoadGraph(roads).approach((10,0),(194,152))['fast_travel'])
+        with self.assertRaises(ValueError):g.approach((10,0),(9000,9000))
+
+    def test_airport_public_approach(self):
+        airport={'bounds':[0,0,1000,1000],'perimeter':[[200,200],[800,200],[800,800],[200,800]]}
+        roads=[road([(-50,0),(100,0),(100,190)],'Brooks Avenue'),road([(100,190),(500,500)],'Private service',highway='service'),road([(100,190),(300,190)],'Airport Road')]
+        for mode in ('drive','walk'):
+            r=RoadGraph(roads,mode=mode,airport=airport).approach((-20,0),(500,500))
+            self.assertEqual(r['approach'],'airport-public');self.assertTrue(all(p[1]<200 for p in r['points']))
+            self.assertNotEqual(r['destination'],r['pin'])
+
     def test_shortest_route(self):
         graph=RoadGraph([road([(0,0),(100,0),(200,0)]),road([(0,0),(0,100),(200,100),(200,0)])])
         self.assertEqual(graph.route((0,0),(200,0))['distance_m'],200)
