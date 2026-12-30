@@ -92,6 +92,35 @@ export function deckStripHeight(sp,x,y){
  return result;
 }
 
+// Bridge records survive chunk unloads so re-entering a tile uses the same
+// physical height/profile. Index the stable records once: after a long drive,
+// deck, rail, and foliage queries must not traverse every bridge visited.
+export class BridgeSpatialIndex{
+ constructor(cell=128){this.cell=cell;this.cells=new Map();}
+ add(sp){
+  const pts=sp.pts,half=sp.half;
+  if(!Array.isArray(pts)||pts.length<2||!Number.isFinite(half)||half<0)return;
+  // Miter joins in bridgeNormal extend at most 2*half; include conservative
+  // bounds for both the exact deck triangles and round centreline queries.
+  const pad=2*half+1e-6,keys=new Set(),c=this.cell;
+  for(let i=1;i<pts.length;i++){
+   const a=pts[i-1],b=pts[i];if(!a.slice(0,2).every(Number.isFinite)||!b.slice(0,2).every(Number.isFinite))continue;
+   const x0=Math.floor((Math.min(a[0],b[0])-pad)/c),x1=Math.floor((Math.max(a[0],b[0])+pad)/c);
+   const y0=Math.floor((Math.min(a[1],b[1])-pad)/c),y1=Math.floor((Math.max(a[1],b[1])+pad)/c);
+   for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)keys.add(x+':'+y);
+  }
+  for(const key of keys){if(!this.cells.has(key))this.cells.set(key,[]);this.cells.get(key).push(sp);}
+ }
+ around(x,y,margin=0){
+  if(!Number.isFinite(x)||!Number.isFinite(y))return [];
+  const c=this.cell,m=Math.max(0,Number.isFinite(margin)?margin:0);
+  const x0=Math.floor((x-m)/c),x1=Math.floor((x+m)/c),y0=Math.floor((y-m)/c),y1=Math.floor((y+m)/c);
+  if(x0===x1&&y0===y1)return this.cells.get(x0+':'+y0)||[];
+  const hits=new Set();for(let i=x0;i<=x1;i++)for(let j=y0;j<=y1;j++)for(const sp of this.cells.get(i+':'+j)||[])hits.add(sp);
+  return hits;
+ }
+}
+
 // Intersect a road triangle with the actual terrain-grid triangles. Densifying
 // alone still lets road faces cut through the terrain on sharp embankments.
 function cut(poly, side){
