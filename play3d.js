@@ -2679,12 +2679,30 @@ function placeCamera() {
 // Spawn, HUD, loop
 
 let spawnPoint = null, SAVE = null, CLOCK = null, skyT = 0, saveT = 0;
+// Spawn probes use loaded terrain and the same upright capsule as movement.
+// A fixed z=0 probe misses any collider above sea level. Keep valid deck
+// heights and, if low overhead blocks the usual drop, place feet directly
+// above the surface instead of rejecting an otherwise walkable road.
+function clearSpawnHeight(x,y,floor,drop=.5,allowWater=false){
+  if(!loaded(x,y)||!Number.isFinite(floor))return null;
+  const water=allowWater?null:Water.waterAt(x,y);
+  if(water&&water.level>floor+.55)return null;
+  const feet=floor+.05,opts={includeOccupied:true};
+  if(characterSolid(x,y,feet,opts))return null;
+  const lifted=floor+drop;
+  return characterSolid(x,y,lifted,opts)?feet:lifted;
+}
 function findSpawn(target = spawnPoint) {
   const [tx, ty] = target;
   let best = null;
   for (const c of stream.cache.values()) for (const f of c.features) {
     if (f.kind !== 'road' || ['motorway', 'trunk', 'motorway_link'].includes(f.tags?.highway)||(f.tags?.bridge&&f.tags.bridge!=='no')||(f.tags?.tunnel&&f.tags.tunnel!=='no')||Number(f.tags?.layer)||f.tags?.indoor==='yes') continue;
-    for (const [x, y] of f.points) { const d = Math.hypot(x - tx, y - ty); if ((!best || d < best.d) && (!regionMap||regionMap.contains(x,y)) && !colliderHit(x, y, 0)) best = {x, y, d, name: f.name}; }
+    for (const [x,y] of f.points) {
+      const d=Math.hypot(x-tx,y-ty);
+      if((best&&d>=best.d)||(regionMap&&!regionMap.contains(x,y))||!loaded(x,y))continue;
+      const z=clearSpawnHeight(x,y,walkGroundAt(x,y));
+      if(z!==null)best={x,y,z,d,name:f.name};
+    }
   }
   return best;
 }
@@ -2701,12 +2719,19 @@ function respawn(home = true) {
   }
   const target = !home && SAVE ? [SAVE.player.x, SAVE.player.y] : spawnPoint;
   const s = findSpawn(target); if (!s) return false;
-  if(home)OW?.cancelInteraction?.();
-  me.x = s.x; me.y = s.y; me.z = walkGroundAt(s.x, s.y) + 0.5; me.vz = 0; me.ready = true;
+  if(home){
+    OW?.cancelInteraction?.();
+    // A blocked door may leave the old car occupied. Explicit respawn can
+    // release to the already validated destination without forcing a walk
+    // through that door; otherwise do not pretend the reset completed.
+    if(OW?.driving&&!OW.releaseAt?.({x:s.x,y:s.y,z:s.z,heading:me.heading}))return false;
+  }
+  me.x=s.x;me.y=s.y;me.z=s.z;me.vz=0;me.ready=true;
   if (!home && SAVE) {
     const {x,y,z,sibleyZ,heading}=SAVE.player;
     const floor=(Number.isFinite(sibleyZ)?sibleyHall.height(x,y,sibleyZ):null)??(SAVE.driving?vehicleGroundAt(x,y,Number.isFinite(z)?z+.6:undefined):walkGroundAt(x,y,Number.isFinite(z)?z+.6:undefined));
-    if ((!regionMap||regionMap.contains(x,y))&&!colliderHit(x,y,floor+.5)) Object.assign(me,{x,y,z:floor+.3,heading:heading||0});
+    const savedZ=(!regionMap||regionMap.contains(x,y))?clearSpawnHeight(x,y,floor,.3,true):null;
+    if(savedZ!==null)Object.assign(me,{x,y,z:savedZ,heading:heading||0});
   }
   if (!home && SAVE) OW?.restore?.(SAVE);
   return true;
@@ -2781,7 +2806,7 @@ function travelTick(dt) {
     const s=findSpawn([T.x,T.y]);if(!s&&T.t<25)return;
     p=s&&s.d<250?s:{x:T.x,y:T.y};
   }
-  me.x=p.x;me.y=p.y;me.z=T.strict?p.z+(T.returning?0:.12):walkGroundAt(p.x,p.y)+.5;me.vz=0;if(T.strict){me.vx=me.vy=0;me.drawZ=null;me.speed=0;me.grounded=true;}me.heading=T.strict?p.heading:Math.atan2(T.y-p.y,T.x-p.x)+Math.PI;me.ready=true;
+  me.x=p.x;me.y=p.y;me.z=T.strict?p.z+(T.returning?0:.12):(p.z??walkGroundAt(p.x,p.y)+.5);me.vz=0;if(T.strict){me.vx=me.vy=0;me.drawZ=null;me.speed=0;me.grounded=true;}me.heading=T.strict?p.heading:Math.atan2(T.y-p.y,T.x-p.x)+Math.PI;me.ready=true;
   if(typeof OW!=='undefined'&&OW?.driving&&!T.returning)OW.releaseAt?.({x:me.x,y:me.y,z:me.z,heading:me.heading});
   TRAVEL = null;
   window.rocLoading?.stop?.(travelEl);travelEl.classList.remove('roc-loading-view');
