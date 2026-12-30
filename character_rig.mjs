@@ -135,3 +135,55 @@ export function installPersonalAnimations(raw,store){
   return pack.male.clips.length+pack.female.clips.length;
 }
 export function removePersonalAnimations(store){store.removeItem(PERSONAL_ANIMATION_KEY);}
+
+// Connor-only art direction for the existing CC0 native-male bind mesh.
+// Metres in its original +Z forward frame; all changes are soft, bounded,
+// and leave the neck/body, skinning, UVs and all other people untouched.
+// This is an artist's approximation, not a scanned face or a photo texture.
+const faceSmooth=(a,b,t)=>{const q=clamp((t-a)/(b-a),0,1);return q*q*(3-2*q);};
+const faceBell=(t,c,r)=>{const q=(t-c)/r;return Math.exp(-q*q);};
+export function connorFacePoint(role,x,y,z){
+  if(!['skin','brows','hair'].includes(role)||y<=1.552||y>1.86)return [x,y,z];
+  const ax=Math.abs(x),front=faceSmooth(-.01,.068,z),fade=faceSmooth(1.552,1.577,y);
+  if(role==='hair'){
+    // Lower the overly high front hairline gently and break the blocky
+    // silhouette with a small asymmetrical swept tuft; leave the nape alone.
+    const hairline=faceSmooth(.016,.065,z)*faceBell(y,1.755,.038);
+    const sweep=faceSmooth(1.787,1.83,y)*faceSmooth(-.04,.05,z);
+    return [x+.004*sweep,y-.008*hairline+.003*sweep*(.5+x/.17),z];
+  }
+  // A gentler oval lower face, less protruding mouth and shorter chin.
+  let X=x,Y=y,Z=z;
+  const cheek=faceBell(y,1.622,.051)*front*fade;
+  X*=1+.09*cheek;
+  Y+=.007*faceBell(y,1.590,.032)*front*fade;
+  Z-=.008*faceBell(y,1.624,.026)*faceBell(ax,0,.047)*front*fade;
+  // A smaller nose tip/alar width, keeping the straight bridge and nostrils.
+  X*=1-.13*faceBell(y,1.657,.022)*faceBell(ax,0,.027)*front;
+  Z-=.0045*faceBell(y,1.654,.016)*faceBell(ax,0,.022)*front;
+  // Relax the mouth corners without opening a hole in the closed lips.
+  const mouth=faceBell(y,1.625,.014)*faceBell(ax,.024,.018)*front;
+  X*=1+.045*mouth; Y+=.0024*mouth;
+  // Ease the tight eyelid opening along the original socket, not the eyeball.
+  const eye=faceBell(ax,.032,.020)*faceBell(y,1.6965,.013)*faceSmooth(.061,.082,z);
+  Y+=(y-1.6965)*.31*eye;
+  // The inner brow sits a little higher (not a permanent scowl).
+  const ridge=faceBell(y,1.709,.019)*faceSmooth(.061,.089,z);
+  Y+=.0028*ridge*(1-faceSmooth(.021,.060,ax));
+  if(role==='brows'){
+    // A fuller natural eyebrow, following the revised orbital ridge.
+    Y+=(y-1.7072)*.18;
+  }else Z-=.0025*ridge*faceBell(ax,.030,.028);
+  return [X,Y,Z];
+}
+// Transport each original smooth normal by the local deformation's cofactor
+// (inverse transpose up to scale), preserving UV-seam shading. Applied once.
+export function connorFaceNormal(role,x,y,z,nx,ny,nz){
+  const h=.0001,p=[x,y,z],t=[];
+  for(let k=0;k<3;k++){const a=p.slice(),b=p.slice();a[k]+=h;b[k]-=h;
+    const u=connorFacePoint(role,...a),v=connorFacePoint(role,...b);t.push(u.map((c,i)=>(c-v[i])/(2*h)));}
+  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const a=cross(t[1],t[2]),b=cross(t[2],t[0]),c=cross(t[0],t[1]);
+  const q=a.map((v,i)=>v*nx+b[i]*ny+c[i]*nz),len=Math.hypot(...q);
+  return len>1e-8?q.map(v=>v/len):[nx,ny,nz];
+}
