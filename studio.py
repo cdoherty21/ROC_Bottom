@@ -393,9 +393,10 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     snapshot=query.get("snapshot",[None])[0] or store.active()
                     if not snapshot: raise ValueError("Build a county snapshot first")
-                    graph=None if path.endswith("/map") else gps.graph(snapshot)
+                    mode=query.get("mode",["drive"])[0] if path.endswith("/route") else None
+                    graph=None if path.endswith("/map") else gps.graph(snapshot,mode)
                     if path.endswith("/route"):
-                        data=graph.route(gps.point(json.loads(query.get("start",["null"])[0])),gps.point(json.loads(query.get("end",["null"])[0])))
+                        data=(graph.approach if mode else graph.route)(gps.point(json.loads(query.get("start",["null"])[0])),gps.point(json.loads(query.get("end",["null"])[0])))
                     elif path.endswith("/search"):
                         data=graph.search(query.get("q",[""])[0][:100])
                     else:

@@ -171,3 +171,44 @@ test('an active reroute is still accepted and a newer waypoint supersedes the ol
   gps.guide(5000);
   assert.equal(gps.route,next);assert.equal(gps.hud.hidden,false);assert.match(status.textContent,/Next/);
 });
+
+test('mode-aware approaches route around geometry through connected mapped paths only',async()=>{
+  await import('../cloud/gps_core.js');
+  const road=(points,highway='residential',name='',tags={})=>({points,name,tags:{highway,...tags}});
+  const roads=[road([[0,0],[100,0],[100,100],[200,100]]),road([[100,100],[100,150],[200,150]],'footway'),road([[200,100],[200,150]],'footway','',{access:'private'}),road([[100,100],[200,150]],'corridor','',{indoor:'yes'})];
+  const g=new window.ROCGps.RoadGraph(roads,()=>true,{mode:'walk'});
+  const r=g.approach([10,0],[194,152]);assert.equal(r.mode,'walk');assert.equal(r.fast_travel,false);
+  assert.deepEqual(r.points,[[10,0],[100,0],[100,100],[100,150],[194,150]]);
+  assert.deepEqual(r.pin,[194,152]);assert.equal(r.offset_m,2);
+  const driving=new window.ROCGps.RoadGraph(roads);assert.equal(driving.approach([10,0],[194,152]).fast_travel,true);
+  assert.throws(()=>g.approach([10,0],[9000,9000]),/No playable/);
+});
+test('airport pin never routes into unmapped/restricted interior, only public approach',async()=>{
+  await import('../cloud/gps_core.js');
+  const airport={bounds:[0,0,1000,1000],perimeter:[[200,200],[800,200],[800,800],[200,800]]};
+  const roads=[{points:[[-50,0],[100,0],[100,190]],name:'Brooks Avenue',tags:{highway:'residential'}},
+    {points:[[100,190],[500,500]],name:'Private service',tags:{highway:'service'}},
+    {points:[[100,190],[300,190]],name:'Airport Road',tags:{highway:'unclassified'}}];
+  for(const mode of ['drive','walk']){const g=new window.ROCGps.RoadGraph(roads,()=>true,{mode,airport});const r=g.approach([-20,0],[500,500]);
+    assert.equal(r.approach,'airport-public');assert.equal(r.destination_name,'Airport public approach');
+    assert.deepEqual(r.pin,[500,500]);assert.notDeepEqual(r.destination,r.pin);assert.ok(r.points.every(p=>p[1]<200));}
+});
+test('arrival at snapped approach does not claim that inaccessible pin was reached',()=>{
+  const gps=Object.create(window.GPS.prototype),status={},hud={hidden:true,querySelector:()=>({})},route={points:[[0,0],[100,0]],destination:[100,0],offset_m:350,mode:'walk',approach:'airport-public',fast_travel:false};
+  Object.assign(gps,{position:()=>({x:100,y:0,driving:false}),route,target:route.destination,pin:[100,350],name:'Airport public approach',status,hud,mini:{},showMini:false,request:1,draw(){}});
+  assert.equal(gps.canFastTravel(),false);gps.guide(1000);assert.match(status.textContent,/Mapped approach reached.*not airfield/);assert.equal(gps.route,null);
+});
+
+test('regional route corridor retains mapped connectivity and excludes distant graph memory',async()=>{
+ await import('../cloud/gps_core.js');
+ const {RoadGraph,approachBounds}=window.ROCGps, a=[0,0],b=[100,100],bounds=approachBounds(a,b);
+ const r=[{points:[[0,0],[100,0],[100,100]],tags:{highway:'residential'}},{points:[[10000,10000],[10200,10000]],tags:{highway:'residential'}}];
+ const local=new RoadGraph(r,()=>true,{mode:'walk',bounds}),full=new RoadGraph(r,()=>true,{mode:'walk'});
+ assert.equal(local.edges.length,2);assert.equal(full.edges.length,3);
+ assert.deepEqual(local.approach(a,b),full.approach(a,b));
+});
+
+test('selected waypoint targeting remains lavender, not a separate yellow cursor',()=>{
+ const css=require('node:fs').readFileSync(require('node:path').join(__dirname,'../gps.css'),'utf8');
+ assert.match(css,/#gps-reticle\.on-pin\{color:#c6a5ff/);
+});

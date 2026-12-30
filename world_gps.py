@@ -6,6 +6,7 @@ import heapq
 import json
 import math
 import threading
+from pathlib import Path
 import zlib
 
 import world_store as store
@@ -15,6 +16,32 @@ MAJOR = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary',
          'motorway_link', 'trunk_link', 'primary_link', 'secondary_link'}
 ROAD_TYPES = MAJOR | {'residential', 'unclassified', 'living_street', 'service', 'road', 'tertiary_link'}
 CACHE_LOCK = threading.Lock()
+FOOT = {'footway','path','pedestrian','sidewalk','steps'}
+CLOSED = {'no','private','military','permit','restricted'}
+ARRIVAL = {'Airport Road - Arrivals Level','Airport Road','Brooks Avenue'}
+PUBLIC_AIRPORT = ARRIVAL | {'Airport Road - Departures Level','Airport Expressway'}
+
+
+def airport_inside(p,airport):
+    if not airport or not airport.get('perimeter'): return False
+    x,y=p
+    x0,y0,x1,y1=airport['bounds']
+    if not (x0<=x<=x1 and y0<=y<=y1): return False
+    inside=False
+    ring=airport['perimeter']
+    for a,b in zip(ring,ring[-1:]+ring[:-1]):
+        if (a[1]>y)!=(b[1]>y) and x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0]: inside=not inside
+    return inside
+
+
+def open_road(tags,mode):
+    kind=tags.get('highway','')
+    if tags.get('access') in CLOSED: return False
+    if mode=='walk':
+        return (tags.get('foot') not in CLOSED and tags.get('indoor')!='yes' and tags.get('tunnel')!='building_passage'
+                and not kind.startswith(('motorway','trunk')) and kind in ROAD_TYPES|FOOT)
+    return kind in ROAD_TYPES and tags.get('motor_vehicle',tags.get('vehicle',tags.get('access'))) not in CLOSED
+
 
 
 def distance(a, b):
@@ -50,7 +77,9 @@ def simplify_way(points,tolerance):
 
 
 class RoadGraph:
-    def __init__(self, features, covered=lambda p: True):
+    def __init__(self, features, covered=lambda p: True, mode="drive",airport=None):
+        self.mode,self.airport=mode,airport
+        self.safe=[]
         self.nodes = []
         self.edges = []
         self.adj = defaultdict(list)
@@ -66,10 +95,10 @@ class RoadGraph:
         for f in features:
             tags = f.get('tags', {})
             kind = tags.get('highway')
-            if kind not in ROAD_TYPES or tags.get('motor_vehicle', tags.get('vehicle', tags.get('access'))) in ('no', 'private'):
+            if not open_road(tags,mode):
                 continue
             direction = tags.get('oneway', 'yes' if kind=='motorway' or tags.get('junction')=='roundabout' else 'no')
-            forward, reverse = direction != '-1', direction not in ('yes', '1', 'true')
+            forward, reverse = mode=='walk' or direction!='-1', mode=='walk' or direction not in ('yes','1','true')
             name = f.get('name') or tags.get('ref') or ''
             points = [tuple(round(float(v), 3) for v in p[:2]) for p in f.get('points', [])]
             # Retain each continuous map way, rather than sending thousands of short ramp segments.
@@ -81,7 +110,7 @@ class RoadGraph:
                     self.overview_ways.append((bb,run[:],name,kind))
                 run.clear()
             for a, b in zip(points, points[1:]):
-                if a == b or not all(covered((a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t)) for t in (0,.25,.5,.75,1)):
+                if a==b or not all(covered(p) and (not airport_inside(p,airport) or name in PUBLIC_AIRPORT) for p in ((a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t) for t in (0,.25,.5,.75,1))):
                     if run and a!=b: finish_run()
                     continue
                 if collect:
@@ -91,6 +120,7 @@ class RoadGraph:
                 length=distance(a,b)
                 eid=len(self.edges)
                 self.edges.append((u,v,length,forward,reverse,name,kind))
+                self.safe.append(not (kind in FOOT or kind.startswith(('motorway','trunk')) or kind.endswith('_link') or tags.get('bridge','no')!='no' or tags.get('tunnel','no')!='no' or tags.get('layer','0') not in ('0',0,None,'') or tags.get('indoor')=='yes'))
                 if forward: self.adj[u].append((v,length,eid))
                 if reverse: self.adj[v].append((u,length,eid))
                 x0,y0=cell((min(a[0],b[0]),min(a[1],b[1])))
@@ -168,6 +198,77 @@ class RoadGraph:
         return {'points':points,'distance_m':round(best),'destination':ep,
                 'destination_name':self.edges[e][5] or 'Selected road'}
 
+    def candidates(self,p,arrival=False):
+        ids=sorted({e for name in ARRIVAL for e in self.names.get(name,())}) if arrival else self.nearby(p)
+        snaps=[]
+        for e in ids:
+            u,v,*_=self.edges[e]
+            d,t,q=project(p,self.nodes[u],self.nodes[v])
+            if arrival:
+                x0,y0,x1,y1=self.airport['bounds']
+                if not self.safe[e] or not (x0<=q[0]<=x1 and y0<=q[1]<=y1): continue
+            elif d>600: continue
+            snaps.append((d,e,t,q))
+        snaps.sort()
+        if not snaps:return []
+        limit=float('inf') if arrival else snaps[0][0]+40
+        out=[]
+        for snap in snaps:
+            if snap[0]>limit or len(out)>=(512 if arrival else 8):break
+            if not any(distance(o[3],snap[3])<8 for o in out):out.append(snap)
+        return out
+
+    def approach(self,start,end):
+        airport=airport_inside(end,self.airport)
+        starts,goals=self.candidates(start),self.candidates(end,airport)
+        if not starts or not goals:raise ValueError('No playable public road or path near that location')
+        targets,cost,prev,origin,queue={}, {}, {}, {}, []
+        best,final,chosen_start,chosen_goal=float('inf'),None,None,None
+        def add_goal(n,g,b):
+            if n not in targets or g<targets[n][0]:targets[n]=(g,b)
+        for b in goals:
+            d,e,t,_=b
+            u,v,length,f,r,*_=self.edges[e]
+            if f or t==0:add_goal(u,t*length+3*d,b)
+            if r or t==1:add_goal(v,(1-t)*length+3*d,b)
+        def add_start(n,g,a):
+            if g<cost.get(n,float('inf')):
+                cost[n]=g;origin[n]=a;heapq.heappush(queue,(g+distance(self.nodes[n],end),g,n))
+        for a in starts:
+            d,e,t,_=a
+            u,v,length,f,r,*_=self.edges[e]
+            if f or t==1:add_start(v,(1-t)*length+3*d,a)
+            if r or t==0:add_start(u,t*length+3*d,a)
+            for b in goals:
+                if e==b[1] and ((b[2]>=t and f) or (b[2]<=t and r)):
+                    g=abs(b[2]-t)*length+3*(d+b[0])
+                    if g<best:best,chosen_start,chosen_goal,final=g,a,b,None
+        while queue:
+            estimate,g,n=heapq.heappop(queue)
+            if estimate>=best:break
+            if cost.get(n)!=g:continue
+            if n in targets and g+targets[n][0]<best:
+                best,final,chosen_start,chosen_goal=g+targets[n][0],n,origin[n],targets[n][1]
+            for nxt,length,_ in self.adj[n]:
+                ng=g+length
+                if ng<cost.get(nxt,float('inf')):
+                    cost[nxt]=ng;prev[nxt]=n;origin[nxt]=origin[n];heapq.heappush(queue,(ng+distance(self.nodes[nxt],end),ng,nxt))
+        if chosen_goal is None:raise ValueError('No connected public road or path to this waypoint')
+        a,b=chosen_start,chosen_goal
+        points=[b[3]]
+        if final is not None:
+            n=final
+            while True:
+                points.append(self.nodes[n])
+                if n not in prev:break
+                n=prev[n]
+        points.append(a[3]);points.reverse()
+        points=[p for i,p in enumerate(points) if not i or p!=points[i-1]]
+        return {'points':points,'distance_m':round(best-3*(a[0]+b[0])),'destination':b[3],
+                'fast_travel':self.safe[b[1]],'mode':self.mode,'pin':end,'approach':'airport-public' if airport else 'mapped-approach' if b[0]>15 else 'exact-road',
+                'offset_m':round(b[0]),'start_offset_m':round(a[0]),
+                'destination_name':'Airport public approach' if airport else self.edges[b[1]][5] or ('Mapped path' if self.mode=='walk' else 'Selected road')}
+
     def search(self,query):
         query=query.casefold().strip()
         if not query:return []
@@ -234,18 +335,22 @@ def footprints(snapshot,bounds):
         return result
 
 
-@lru_cache(maxsize=1)
-def _graph(snapshot):
+@lru_cache(maxsize=2)
+def _graph(snapshot,mode=None):
     with closing(store.database(snapshot)) as db:
         cells={(x,y) for x,y in db.execute('SELECT x,y FROM chunks')}
         size=json.loads(db.execute("SELECT value FROM metadata WHERE key='size'").fetchone()[0])
         features=(json.loads(zlib.decompress(raw)) for raw, in db.execute("SELECT payload FROM features WHERE kind='road'"))
-        return RoadGraph(features,lambda p:(math.floor(p[0]/size),math.floor(p[1]/size)) in cells)
+        airport=None
+        if mode:
+            if mode not in ('drive','walk'):raise ValueError('Invalid route mode')
+            airport=json.loads((Path(__file__).parent/'shared_world/airport_roc.json').read_text())
+        return RoadGraph(features,lambda p:(math.floor(p[0]/size),math.floor(p[1]/size)) in cells,mode or 'drive',airport)
 
 
-def graph(snapshot):
+def graph(snapshot,mode=None):
     with CACHE_LOCK:
-        return _graph(snapshot)
+        return _graph(snapshot,mode)
 
 
 def point(value):

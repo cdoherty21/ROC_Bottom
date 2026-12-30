@@ -23,7 +23,7 @@ class GPS {
         <details id="gps-legend"><summary>Legend</summary>
           <div><span><i></i>Highway</span><span><i></i>Main road</span><span><i></i>Local street</span>
           <span><i></i>Route</span><span class="gps-boundary"><i></i>Region edge</span><span class="gps-village"><i></i>Village</span></div>
-          <small class="gps-source">Census TIGER 2026 · Routes follow developed streets.</small>
+          <small class="gps-source">Census TIGER 2026 · Routes follow mapped public roads and paths.</small>
         </details>
       </div>
       <div class="gps-bar"><span id="gps-status" role="status">Click to place a waypoint. Click the pin to clear it.</span>
@@ -151,18 +151,18 @@ class GPS {
     if(!reroute&&this.opened)window.rocUISound?.('waypoint');
     const p=this.position();if(!p){this.status.textContent='Wait for the player to spawn.';return;}
     if(this.map&&!this.map.contains(...point)){this.status.textContent='Outside the ROC Bottom story region.';return;}
-    const request=++this.request;if(!reroute){this.arrivalUntil=0;this.pin=[...point];this.target=null;this.route=null;this.hud.hidden=true;this.draw();this.status.textContent='Calculating road route…';}
-    try{const route=await this.api('route',{start:JSON.stringify([p.x,p.y]),end:JSON.stringify(point)});if(request!==this.request)return;this.target=route.destination;this.route=route;this.name=name||route.destination_name;this.lastReroute=performance.now();this.progress=0;this.guide();this.draw();}
-    catch(e){if(request===this.request){if(!reroute){this.target=null;this.route=null;this.hud.hidden=true;}this.status.textContent='Waypoint marked. '+e.message;this.draw();}}
+    const mode=p.driving?'drive':'walk';this.requestedMode=mode;const request=++this.request;this.routing=request;this.lastRouteStart=[p.x,p.y];if(!reroute){this.arrivalUntil=0;this.pin=[...point];this.target=null;this.route=null;this.hud.hidden=true;this.draw();this.status.textContent=mode==='walk'?'Calculating walking route…':'Calculating driving route…';}
+    try{const route=await this.api('route',{start:JSON.stringify([p.x,p.y]),end:JSON.stringify(point),mode});if(request!==this.request)return;this.target=route.destination;this.route=route;this.name=route.approach==='airport-public'?route.destination_name:name||route.destination_name;this.lastReroute=performance.now();this.progress=0;this.guide();this.draw();}
+    catch(e){if(request===this.request){this.target=null;this.route=null;this.hud.hidden=true;this.status.textContent='Waypoint marked. '+e.message;this.draw();}}finally{if(this.routing===request)this.routing=null;}
   }
-  canFastTravel(){return !!(this.onFastTravel&&this.pin&&this.route&&Array.isArray(this.target)&&this.target.length===2&&this.target.every(Number.isFinite)&&(!this.map||this.map.contains(...this.target)));}
+  canFastTravel(){return !!(this.onFastTravel&&this.pin&&this.route&&this.route.fast_travel!==false&&Array.isArray(this.target)&&this.target.length===2&&this.target.every(Number.isFinite)&&(!this.map||this.map.contains(...this.target)));}
   fastTravel(){
     if(!this.canFastTravel())return false;
     const accepted=this.onFastTravel([...this.target],this.name);
     if(!accepted){this.status.textContent="Fast travel unavailable here. Choose a developed street and try again.";return false;}
     this.clear(true);this.close(true);return true;
   }
-  clear(silent=false){if(this.pin&&this.opened&&!silent)window.rocUISound?.('ui-close');++this.request;this.arrivalUntil=0;this.pin=null;this.target=null;this.route=null;this.hud.hidden=true;this.status.textContent='Waypoint cleared. Click to place another.';this.draw();}
+  clear(silent=false){if(this.pin&&this.opened&&!silent)window.rocUISound?.('ui-close');++this.request;this.routing=null;this.arrivalUntil=0;this.pin=null;this.target=null;this.route=null;this.hud.hidden=true;this.status.textContent='Waypoint cleared. Click to place another.';this.draw();}
   drawRoute(ctx,project){
     if(!this.route?.points.length)return;
     const points=this.route.points.slice(this.progress||0);
@@ -180,9 +180,10 @@ class GPS {
     }
     if(this.pin){
       const [x,y]=project(this.pin);
-      ctx.save();ctx.translate(x,y);ctx.fillStyle=MAP_COLOR.route;ctx.strokeStyle='#221e39';ctx.lineWidth=3;
+      ctx.save();ctx.translate(x,y);ctx.fillStyle=this.route?.offset_m>15?'#222835':MAP_COLOR.route;ctx.strokeStyle=this.route?.offset_m>15?MAP_COLOR.route:'#221e39';ctx.lineWidth=3;
       ctx.beginPath();ctx.arc(0,0,full?10:6,0,Math.PI*2);ctx.fill();ctx.stroke();
       ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,0,full?4:2,0,Math.PI*2);ctx.fill();ctx.restore();
+      if(this.route?.offset_m>15&&this.target){const [tx,ty]=project(this.target);ctx.save();ctx.translate(tx,ty);ctx.fillStyle=MAP_COLOR.route;ctx.strokeStyle='#221e39';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,full?7:4,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();}
     }
     if(full)RegionMap.chrome(ctx,w,h,scale);
   }
@@ -190,7 +191,7 @@ class GPS {
     this.travelButton.hidden=!this.canFastTravel();
     if(this.pointer)this.cursor(this.pointer);
     const source=this.box.querySelector('.gps-source');
-    if(this.viewport.key)source.textContent=this.viewport.referenceRoads?'Census TIGER 2026 · Routes follow developed streets.':'Showing developed streets only.';
+    if(this.viewport.key)source.textContent=this.viewport.referenceRoads?'Census TIGER 2026 · Routes follow mapped public roads and paths.':'Showing developed streets only.';
     const w=this.canvas.clientWidth,h=this.canvas.clientHeight;if(!w||!h)return;const d=Math.min(devicePixelRatio||1,2);this.canvas.width=w*d;this.canvas.height=h*d;this.ctx.setTransform(d,0,0,d,0,0);this.drawMap(this.ctx,w,h,this.center,this.scale,this.viewport.roads,true);}
   guide(now=performance.now()){
     const p=this.position(),route=this.route;
@@ -203,15 +204,16 @@ class GPS {
     const arrival=Math.hypot(p.x-this.target[0],p.y-this.target[1])<15;
     let turn='';
     for(let i=idx+1;i<points.length-1;i++){const a=points[i-1],b=points[i],c=points[i+1],angle=Math.atan2(c[1]-b[1],c[0]-b[0])-Math.atan2(b[1]-a[1],b[0]-a[0]);const bend=Math.atan2(Math.sin(angle),Math.cos(angle));if(Math.abs(bend)>.60){const metres=Math.hypot(b[0]-p.x,b[1]-p.y);turn=' · '+(bend>0?'Left':'Right')+' in '+window.ROCUnits.distance(metres);break;}}
-    const text=arrival?'Destination reached':this.name+' · '+window.ROCUnits.distance(left)+' remaining · ~'+Math.max(1,Math.ceil(left/(p.driving?13.4:2.1)/60))+' min'+turn;
+    const approach=route.approach==='airport-public'?' · public approach, not airfield':route.offset_m>15?' · route ends on mapped path, '+window.ROCUnits.distance(route.offset_m)+' from pin':'';
+    const text=arrival?(route.offset_m>15?'Mapped approach reached'+approach:'Destination reached'):this.name+' · '+(route.mode==='walk'?'Walk · ':route.mode==='drive'?'Drive · ':'')+window.ROCUnits.distance(left)+' remaining · ~'+Math.max(1,Math.ceil(left/(p.driving?13.4:2.1)/60))+' min'+turn+approach+(route.start_offset_m>60&&best>60?' · route starts on mapped network':'');
     this.status.textContent=text;this.hud.querySelector('div').textContent=text;this.hud.hidden=false;this.mini.hidden=!this.showMini;
     if(this.showMini){this.miniViewport.update(this.snapshot()?.id,[p.x-420,p.y-340,p.x+420,p.y+340],.25);this.drawMap(this.mini.getContext('2d'),210,170,[p.x,p.y],.25,this.miniViewport.key?this.miniViewport.roads:this.viewport.roads,false);}
     if(arrival){
       // Invalidate any asynchronous reroute for the now-retired waypoint.
       // Keep the confirmation briefly, then return the HUD to free roam.
-      ++this.request;this.target=null;this.route=null;this.pin=null;this.arrivalUntil=now+3000;this.mini.hidden=true;this.draw();return;
+      ++this.request;this.routing=null;this.target=null;this.route=null;this.pin=null;this.arrivalUntil=now+3000;this.mini.hidden=true;this.draw();return;
     }
-    if(best>60&&performance.now()-this.lastReroute>3500){this.lastReroute=performance.now();this.navigate(this.target,this.name,true);}
+    if(!this.routing&&((best>60&&(!this.lastRouteStart||Math.hypot(p.x-this.lastRouteStart[0],p.y-this.lastRouteStart[1])>30))||route.mode&&route.mode!==(p.driving?'drive':'walk'))&&performance.now()-this.lastReroute>3500){this.lastReroute=performance.now();this.navigate(this.pin||this.target,this.name,true);}
   }
   tick(input,now,dt){
     if(input?.pressed('global','map')&&!(this.padMapDeferred&&input.settings.bindings.global.map==='b4'))this.toggle();
