@@ -5,7 +5,10 @@ art refinement, not a surveyed reconstruction of individual trees or an
 external full-tree scan.
 
 - The existing real CC0 Poly Haven [Tree Bark 03](https://polyhaven.com/a/tree_bark_03)
-  diffuse/normal/roughness library remains the trunk's shared material.
+  diffuse/normal/roughness library remains the trunk's shared material. Its
+  diffuse photograph already contains the bark's albedo; a gentler neutral
+  multiplier (sRGB #DED7CC instead of #B3A596) avoids over-darkened
+  texture without adding illumination or flattening shadow direction.
 - Parallel-transported continuous taper rings reduce twist/seams in close
   trunks, branches, side limbs and terminal shoots; two additional lower
   stem rings refine the existing flare, and main limb collars broaden the

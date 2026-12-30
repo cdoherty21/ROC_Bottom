@@ -999,7 +999,7 @@ async function loadPhotographicMaterials() {
     }).catch(()=>{}),
     ...[['bark',TRUNK]].map(async ([role,mat])=>{
       const [color,normal,rough] = await Promise.all(['color','normal','rough'].map(ch=>LOW&&ch!=='color'?null:get(role,ch)));
-      if(color){mat.map?.dispose();mat.map=color;mat.color.set(role==='bark'?0xb3a596:0xffffff);genericMaterials++;} // wet street-tree bark reads dark
+      if(color){mat.map?.dispose();mat.map=color;mat.color.set(role==='bark'?0xded7cc:0xffffff);genericMaterials++;} // scanned bark is already diffuse albedo; a mild neutral tint preserves its dark fissures without double-darkening the trunk
       if(normal){mat.normalMap=normal;mat.normalScale.set(.55,.55);}
       if(rough)mat.roughnessMap=rough;
       mat.needsUpdate=true;

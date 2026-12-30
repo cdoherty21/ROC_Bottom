@@ -9,12 +9,16 @@ from playwright.sync_api import sync_playwright
 ROOT=Path('.');OUT=ROOT/'qa-tree-anatomy-output';OUT.mkdir(exist_ok=True)
 TARGET='https://cdoherty21.github.io/ROC_Bottom/'
 MODULES={'tree3d.js':(ROOT/'tree3d.js').read_text(),'vegetation_core.js':(ROOT/'vegetation_core.mjs').read_text()}
-HOOK="""captureWoodReview:(v)=>{setView(v);placeCamera();present();const groups=scene.children.filter(o=>o.name==='near trees');return {png:renderer.domElement.toDataURL('image/png'),samples:composer?.renderTarget1?.samples||0,camera:camera.position.toArray(),quaternion:camera.quaternion.toArray(),groups:groups.map(g=>g.children.map(m=>({n:m.count,tri:m.geometry.index.count/3,visible:m.visible}))),bark:!!TRUNK.map,photo:!!CROWN.map.userData.rocPhotoBroadleaf}}, """
+HOOK="""captureWoodReview:(v)=>{setView(v);placeCamera();present();const groups=scene.children.filter(o=>o.name==='near trees');return {png:renderer.domElement.toDataURL('image/png'),samples:composer?.renderTarget1?.samples||0,camera:camera.position.toArray(),quaternion:camera.quaternion.toArray(),groups:groups.map(g=>g.children.map(m=>({n:m.count,tri:m.geometry.index.count/3,visible:m.visible}))),bark:!!TRUNK.map,barkTint:TRUNK.color.getHex(),photo:!!CROWN.map.userData.rocPhotoBroadleaf}}, """
 def route_assets(candidate):
     def handler(route):
         url=route.request.url
         if '/play3d.js?' in url:
             response=route.fetch();s=response.text();assert 'window.roc3d = {' in s
+            if candidate:
+                old="mat.color.set(role==='bark'?0xb3a596:0xffffff)"
+                assert old in s
+                s=s.replace(old,"mat.color.set(role==='bark'?0xded7cc:0xffffff)",1)
             route.fulfill(response=response,body=s.replace('window.roc3d = {','window.roc3d = {'+HOOK,1));return
         name=url.split('?')[0].rsplit('/',1)[-1]
         if candidate and name in MODULES:
@@ -27,8 +31,8 @@ def route_assets(candidate):
 FREEZE="""season=>{const R=roc3d;R.clock().hour=13;R.clock().running=false;R.weather().set({...R.shell().settings,time:'day',weather:'sun',season,clock:'frozen'});R.weather().setSky({a:'day',b:'day',t:0});R.weather().tick(5);}"""
 PICK="""()=>{const out=[];const groups=roc3d.scene.children.filter(o=>o.name==='near trees');for(let k=0;k<Math.min(4,groups.length);k++){const l=groups[k].children[2];for(let i=0;i<l.count;i++){const e=l.instanceMatrix.array.slice(i*16,i*16+16);out.push({k,x:e[12],y:-e[14],z:e[13],h:Math.hypot(e[4],e[5],e[6]),n:l.geometry.index.count});}}return out.sort((a,b)=>Math.hypot(a.x+1549,a.y-1062)-Math.hypot(b.x+1549,b.y-1062))[0]||null;}"""
 def camera(f,close=False):
-    d=3.2 if close else max(8,min(18,f['h']*.95))
-    return dict(x=f['x']+d,y=f['y'],altitude=f['z']+1.8,yaw=math.pi/2,pitch=.35 if close else math.atan2(f['h']*.55-1.8,d),fov=55 if close else 58)
+    d=1.9 if close else max(8,min(18,f['h']*.95))
+    return dict(x=f['x']+d,y=f['y'],altitude=f['z']+(1.55 if close else 1.8),yaw=math.pi/2,pitch=-.17 if close else math.atan2(f['h']*.55-1.8,d),fov=56 if close else 58)
 def save(result,filename):
     img=Image.open(io.BytesIO(base64.b64decode(result['png'].split(',',1)[1]))).convert('RGBA')
     # Correct canvas composition rather than discarding fractional alpha
@@ -56,6 +60,7 @@ with sync_playwright() as p:
                     v=camera(ref,close);page.evaluate(FREEZE,season);page.evaluate('(v)=>roc3d.setView(v)',v);page.wait_for_timeout(900)
                     result=page.evaluate('(v)=>roc3d.captureWoodReview(v)',v)
                     assert result['photo'] and result['bark'],result.keys()
+                    assert result['barkTint']==(0xded7cc if variant=='after' else 0xb3a596)
                     assert result['samples']==(0 if quality=='low' else 4)
                     assert math.dist(result['camera'],[v['x'],v['altitude'],-v['y']])<.001
                     key=f'{season}-'+('close' if close else 'wide')
