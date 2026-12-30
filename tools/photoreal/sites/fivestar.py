@@ -1,7 +1,8 @@
-"""Five Star Bank Plaza, 100 Chestnut Street (1970): white precast grid over dark glass, black louvred top storey, open ground floor on piers.
+"""Five Star Bank Plaza, 100 Chestnut Street (1970): white precast grid over dark glass, recessed dark top-storey backing with projecting white precast fins, open ground floor on piers.
 
-Outline: OSM way 108282592 (ODbL). Heights: USGS LiDAR (roof 86.7 m, penthouse 91.9 m). Grid, corners, top band and piers read by eye off a photograph on Wikimedia Commons and photographs on the sites of
-Rochester Downtown Development Corporation and the Skyscraper Center; no photo pixels are used. South and west sides follow the photographs, the other two repeat them. Module count is estimated.
+Outline: OSM way 108282592 (ODbL). Heights: USGS LiDAR (roof 86.7 m, penthouse 91.9 m). Grid, corners, top band and piers read by eye off photographs on Wikimedia Commons and the sites of
+Rochester Downtown Development Corporation, Skyscraper Center, Five Star Bank and IDS Sign Systems; no photo pixels used. The sign contractor and bank
+photos show the pale ribs continuing above the dark top-storey backing. South and west sides follow photographs, the other two repeat them. Dimensions and module count estimated.
 Building frame: origin at the south-west corner, x along the south side, y north, z from the sidewalk.
 """
 import math
@@ -31,7 +32,15 @@ def face(s, a, b, n, sign, seed):
         for u0, u1 in ((.2, CR), (L-CR, L-.2)): sc.glass(w, u0, u1, z0, z1, -.2, 0, (u0-1, z0-.4), .1, None)
     for i in range(n+1): c = CR+i*e; w.box(c-.24, c+.24, Z0+.75, ZT-.95, -.42, 0, C, 'flr', dens=.4)
     w.box(-.05, L+.05, Z0, Z0+.75, -.42, .14, C, 'flrtb', **K)
-    w.face(.3, L-.3, ZT, TOP-.55, -.3, DK, **K); [w.box(CR+i*e-.13, CR+i*e+.13, ZT, TOP-.55, -.3, .02, DK, 'flr', dens=.3) for i in range(n+1)]
+    # The dark crown is between the precast fins, not a solid black ring.
+    # Continue the vertical grid above the last floor band and place the backing
+    # 0.5 m behind the rib face; the sign sits forward of both, as in the photos.
+    w.face(.02, L-.02, ZT, TOP-.55, -.45, DK, **K)
+    for i in range(n+1):
+        c = CR+i*e
+        w.box(c-.20, c+.20, ZT, TOP-.55, -.45, .05, C, 'flr', dens=.3)
+    for u0, u1 in ((0., .20), (L-.20, L)):
+        w.box(u0, u1, ZT, TOP-.55, -.45, .05, C, 'flr', dens=.3)
     w.box(-.08, L+.08, TOP-.55, TOP, -.6, .12, C, 'flrtb', **K)
     if sign: w.sign('name', L/2, (ZT+TOP)/2-.3, .12, min(26., L*.72), 3.4)
 

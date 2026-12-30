@@ -14,10 +14,12 @@
     "status": "open"
    }
   ],
-  "evidence": "South and west sides follow photographs; north and east repeat them. The number of ribs and the ground floor glass are estimates. The bank's star is left out: plain lettering only.",
+  "evidence": "South and west sides follow photographs; north and east repeat them. The number and depth of pale precast ribs, recessed louvred crown backing and the ground-floor glass are estimates. The sign is plain illuminated sans-serif lettering; the bank’s star is not copied.",
   "sources": [
    "https://www.rochesterdowntown.com/five-star-bank-plaza",
-   "https://en.wikipedia.org/wiki/Five_Star_Bank_Plaza"
+   "https://en.wikipedia.org/wiki/Five_Star_Bank_Plaza",
+   "https://www.five-starbank.com/?q=2024",
+   "https://idsignsystems.com/custom-brand-signage/corporate-signage/"
   ],
   "signs": {
    "name": {
@@ -25,8 +27,8 @@
     "style": "letters",
     "fg": "#f2f4f6",
     "bg": "",
-    "font": "serif",
-    "lit": 0
+    "font": "sans",
+    "lit": 0.55
    }
   }
  },
@@ -45,9 +47,19 @@
    "url": "https://www.skyscrapercenter.com/building/five-star-bank-plaza/12294",
    "credit": "The Skyscraper Center (looked at only)",
    "shows": "Corner and top band"
+  },
+  {
+   "url": "https://www.five-starbank.com/?q=2024",
+   "credit": "Five Star Bank (looked at only)",
+   "shows": "Twilight tower: white fins projecting in front of dark recessed crown bays, lit plain sans-serif letters"
+  },
+  {
+   "url": "https://idsignsystems.com/custom-brand-signage/corporate-signage/",
+   "credit": "IDS Sign Systems (looked at only)",
+   "shows": "Installed rooftop lettering, protruding white rib grid and darker crown backing"
   }
  ],
- "evidence": "Three photographs, OSM outline, LiDAR heights.",
+ "evidence": "Five source photographs, OSM outline, LiDAR heights. Crown depth and light output approximated from photographs.",
  "views": {
   "fivestar-corner": {
    "note": "From Court and Chestnut",
