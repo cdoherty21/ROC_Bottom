@@ -9,7 +9,7 @@ import {vehicleModel, trafficModel, TRAFFIC_MIX, KINDS, bodyDims} from '/vehicle
 import {PAINTS, BODIES, fleetVariant} from '/car_core.mjs';
 import {PlayerVehicleController,chassisSpeed,chasePitch} from '/driving_core.mjs';
 import {createSpeedometer} from '/drive_hud.mjs';
-import {initialFuel,normalizedFuel,initializeFuel,mappedFuelStation,fuelStop,refillAtStation} from '/vehicle_fuel.mjs';
+import {initialFuel,normalizedFuel,initializeFuel,mappedFuelStation,fuelStop,refillAtStation,fuelCapacity} from '/vehicle_fuel.mjs';
 import {createVehicle, CLASSES, highwayHalf, footprint, vehicleGroundContact, vehicleContains} from '/vehicle_physics.js';
 import {CHARACTER,vehiclePrism,hullRing,polygonHitsPrism,vehicleContactEnabled,sweepVehiclePlayer} from '/collision_core.mjs';
 import {VehicleAudio, vehicleSoundProfile, blip, Footsteps, pistolSound,soundCue,uiSound} from '/sfx.js';
@@ -23,6 +23,9 @@ import {Junctions3D} from '/junctions3d.js';
 import {makeSave, greeting, respawnSite, wakeLines} from '/world_sim.js';
 import {shopState, buy, shopAt, hoursLabel, Pickups} from '/shops.js';
 import {createStory} from '/story3d.js';
+import {PALETTES,canPaintKind,serviceReason,repairQuote,renderPersonalGarage} from '/personal_progression.mjs';
+import {createSideMissions} from '/side_mission3d.js';
+import {createExplorer,captureExplorerPhoto} from '/collectibles3d.js';
 import {offers as jobOffers, Delivery, clock as jobClock} from '/jobs.js';
 import {ROUTE_VISUAL, routeRibbonData} from '/route_visual.mjs';
 
@@ -573,6 +576,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   }
   function takeJob(i) {
     if (job) { if (i === 3) { toast('Parcel handed back. The dispatcher sighs audibly.', 3500); endJob(false); renderBoard(); } return null; }
+    if(sideLayer?.core?.mission){toast("Finish or abandon your optional side mission first.");return null;}
     const o = board[i]; if (!o) return null;
     job = new Delivery(o); jobHealth = car.health; board = []; boardSeed++;
     gps?.navigate?.([o.to.x, o.to.y], o.to.address);
@@ -769,6 +773,8 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     if (driving) { startExit(); return true; }
     if (entering) { entering = null; ow.autoMove=null; return true; }
     if(storyLayer?.interact())return true;
+    if(sideLayer?.interact())return true;
+    if(explorer.interact())return true;
     if (!me.swimming && !me.action && car.placed && Math.hypot(me.x - car.x, me.y - car.y) < Math.max(3.6,carDims.len/2+1.2)) { startApproach(); return true; }
     // Borrow a traffic car (GTA-style, but polite): the driver hops out and walks off grumbling.
     const tc = traffic.cars.filter(c => Math.hypot(me.x - c.x, me.y - c.y) < 3.6).sort((a, b) => Math.hypot(me.x - a.x, me.y - a.y) - Math.hypot(me.x - b.x, me.y - b.y))[0];
@@ -1135,7 +1141,64 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     stopCar();pendingCar=null;carColor=kind==='pickup'?0x79c7d0:kind==='van'?0xf3f0e9:kind==='plow'?0xd9641a:0x5e6872;
     setCarBody(kind,carColor,0);Object.assign(car,createVehicle(kind,best.x,best.y,best.heading),{z:best.z,placed:true,engine:false,lights:false,signal:0,fuelLitres:initialFuel(kind,'assigned:'+best.x+':'+best.y,.65,.98),fuelEmptyNotified:false});carMesh.visible=true;wreckSaid=false;return true;
   }
-  const storyLayer=createStory({root,store,gps,say,toast,keys,loaded,previewMission:api.storyPreview,groundAt:walkGroundAt,makeActor:pedModel,humanoidReady,assignVehicle:assignStoryVehicle,vehicleLocation:()=>car.placed?{x:car.x,y:car.y}:null,storyWeather:api.storyWeather,phoneHour:()=>api.world?.().hour,faceWork:t=>{if(Math.hypot(me.x-t.x,me.y-t.y)>.1)me.heading=Math.atan2(t.y-me.y,t.x-me.x);me.speed=0;me.vx=me.vy=0;},
+  const sideSafeWalk=(x,y)=>loaded(x,y)&&nav.walkable(x,y)&&api.sidewalkAt?.(x,y)!=='vehicle';
+  const sideLayer=createSideMissions({root,store,gps,say,toast,loaded,groundAt:walkGroundAt,makeActor:pedModel,
+    safeWalk:sideSafeWalk,resolveWalk:(x,y)=>{if(sideSafeWalk(x,y))return{x,y};for(let r=.5;r<=3;r+=.5)for(let j=0;j<12;j++){const a=x+Math.cos(j*Math.PI/6)*r,b=y+Math.sin(j*Math.PI/6)*r;if(sideSafeWalk(a,b))return{x:a,y:b};}return null;},
+    player:()=>({ready:me.ready,x:me.x,y:me.y,z:me.z,heading:me.heading,view:viewDir(),driving,busy:!!(boarding||entering||me.action||me.swimming)}),
+    faceWork:t=>{if(Math.hypot(me.x-t.x,me.y-t.y)>.1)me.heading=Math.atan2(t.y-me.y,t.x-me.x);me.speed=0;me.vx=me.vy=0;keys.clear();},
+    isAllowed:()=>api.playing?.()!==false&&!api.review&&!api.demoCar&&!api.storyPreview&&!(storyLayer?.enabled&&storyLayer.story.stage)&&!job&&!api.failureActive?.()&&!api.busy?.()&&police.wanted.stars===0,
+    claimReward:(id,n)=>police.claimReward?.(id,n)||{ok:false}});
+  // Optional exploration retains its own save IDs and never touches Story cash.
+  const nearRecoveryCar=()=>car.placed&&Math.abs(car.speed)<.3&&(driving||Math.hypot(me.x-car.x,me.y-car.y)<6)&&!boarding&&!entering;
+  const explorer=createExplorer({root,store,loaded,walkable:(x,y)=>nav.walkable(x,y)&&!characterSolid(x,y,walkGroundAt(x,y)),surface:(x,y)=>api.sidewalkAt?.(x,y),ground:walkGroundAt,
+    enabled:()=>api.playing?.()!==false&&!api.review&&!api.demoCar&&!api.storyPreview&&!(storyLayer?.enabled&&storyLayer.story.state.active)&&!sideLayer.core.mission&&!job&&!api.failureActive?.(),
+    player:()=>({ready:me.ready,x:driving?car.x:me.x,y:driving?car.y:me.y,z:driving?car.z:me.z,driving,busy:!!(boarding||entering||me.action||me.swimming)}),
+    sound:()=>soundCue('pickup',{gain:.7}),toast,capture:()=>captureExplorerPhoto(api.renderer?.domElement),
+    paintUnlock:id=>personalProgression.paintUnlock(id),
+    canUseGear:kind=>kind==='health'?police.health>0&&police.health<100:kind==='armor'?police.armor<100:nearRecoveryCar()&&(kind==='repair'?car.health>0&&car.health<100:kind==='fuel'&&car.fuelLitres<fuelCapacity(car.kind)-.1),
+    useGear:kind=>{if(kind==='health')police.health+=25;else if(kind==='armor')police.armor+=25;else if(kind==='repair')car.health=Math.min(100,car.health+30);else if(kind==='fuel'){car.fuelLitres=Math.min(fuelCapacity(car.kind),car.fuelLitres+15);car.fuelEmptyNotified=false;}api.saveNow?.();}});
+  // Personal services share the existing parked vehicle, physics and persistent
+  // wallet. No new vehicle holder, company ledger, shop business claim or fuel fees.
+  function personalContext(){
+    return {enabled:!api.review&&!api.demoCar&&!api.storyPreview,
+      blocked:!!(api.busy?.()||api.failureActive?.()||storyLayer?.working||storyLayer?.enabled&&storyLayer.story.state.active||!!sideLayer?.core?.mission||!!job||police.wanted.stars>0),
+      placed:car.placed,driving,busy:!!(boarding||entering||me.swimming||me.action),speed:chassisSpeed(car),
+      loaded:!!(car.placed&&loaded(car.x,car.y)),distance:Math.hypot(car.x-me.x,car.y-me.y),heightDelta:car.z-me.z,
+      cash:police.cash,health:car.health,kind:car.kind,color:carColor,name:carMesh.userData.name,hasPersonal:id=>police.hasPersonal(id)};
+  }
+  const personalProgression={
+    render:()=>renderPersonalGarage(personalContext()),
+    paintUnlock:id=>PALETTES.some(p=>p.id===id)?police.unlockPersonal('paint:'+id,0):{ok:false},
+    act(name,arg){
+      const c=personalContext(),reason=serviceReason(c);if(reason){toast(reason);return false;}
+      if(name==='personal-paint'){
+        const p=PALETTES.find(p=>p.id===arg);if(!p||!canPaintKind(c.kind)||c.color===p.color)return false;
+        const r=police.unlockPersonal('paint:'+p.id,p.price);
+        if(!r.ok){toast(r.reason==='cash'?'Not enough personal cash.':'Could not save palette unlock.');return false;}
+        // The material factory preserves the existing finish, texture and LOD.
+        // Never mutate a shared traffic material or rebuild a physical body.
+        const inner=new THREE.Color(p.color).multiplyScalar(.47);
+        carBody.traverse(o=>{
+          if(!o.isMesh)return;
+          if(o.material?.userData?.kitPaint)o.material=o.material.userData.kitPaint(p.color);
+          else if(o.userData?.doorInnerPaint)o.material.color.copy(inner);
+        });
+        carColor=p.color;api.saveNow?.();uiSound('purchase');toast(p.name+' applied.');return true;
+      }
+      if(name==='personal-repair'&&['patch','full'].includes(arg)){
+        const q=repairQuote(car.health,arg);if(!q)return false;
+        if(!police.spendPersonal(q.price)){toast('Repair unavailable: check personal cash and browser storage.');return false;}
+        const old=car.health;car.health=q.health;wreckSaid=false;
+        // Commit payment first so an interrupted save cannot grant repeat free repairs.
+        if(api.saveNow?.()===false&&police.refundPersonal(q.price)){
+          car.health=old;toast('Could not save repair; payment refunded.');return false;
+        }
+        uiSound('purchase');toast('Vehicle repaired to '+Math.round(car.health)+'%.');return true;
+      }
+      return false;
+    }
+  };
+  const storyLayer=createStory({root,store,gps,personalProgression,explorer,say,toast,keys,loaded,sideMissions:sideLayer,previewMission:api.storyPreview,groundAt:walkGroundAt,makeActor:pedModel,humanoidReady,assignVehicle:assignStoryVehicle,vehicleLocation:()=>car.placed?{x:car.x,y:car.y}:null,storyWeather:api.storyWeather,phoneHour:()=>api.world?.().hour,phoneWorld:()=>api.world?.(),socialBlocked:()=>!!(api.review||api.demoCar||api.busy?.()||api.failureActive?.()||!!sideLayer.core.mission||!!job),faceWork:t=>{if(Math.hypot(me.x-t.x,me.y-t.y)>.1)me.heading=Math.atan2(t.y-me.y,t.x-me.x);me.speed=0;me.vx=me.vy=0;},
     resolveWalk:(x,y)=>{
       if(!loaded(x,y))return null;
       const a=nav.nearestWalkable(x,y,5);
@@ -1146,8 +1209,9 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       }return null;
     },
     player:()=>({ready:me.ready,x:driving?car.x:me.x,y:driving?car.y:me.y,driving,kind:car.kind,z:driving?car.z:me.z,speed:driving?car.speed:me.speed,health:car.health,busy:!!(boarding||entering||me.action||me.swimming)}),
-    canOpen:()=>!gps?.opened&&!api.busy?.()&&!shopOpen&&!boarding&&!entering&&!wheelOpen&&menu.hidden&&!storyLayer?.working,
+    canOpen:()=>!gps?.opened&&!api.busy?.()&&!shopOpen&&!boarding&&!entering&&!wheelOpen&&menu.hidden&&!storyLayer?.working&&!sideLayer.working,
     isPlaying:()=>api.playing?.()!==false});
+  sideLayer.setOpen(()=>storyLayer.open('side-missions'));
   const junctions3d = new Junctions3D(root, {groundAt:walkGroundAt, low: LOW});
   { const award = missions.award.bind(missions); missions.award = (id, text) => { const ok = award(id, text); if (ok) { police.addCash(50); toast('+$50'); } return ok; }; }
   // Who is in front of the player within reach (pedestrians and officers), nearest first.
@@ -1192,7 +1256,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
 
   const ow = {
     beginFailure(){
-      closeWheel(true);closeShop();menu.hidden=true;talk.hidden=true;storyLayer.close();
+      closeWheel(true);closeShop();menu.hidden=true;talk.hidden=true;storyLayer.close();sideLayer.cancel();
       held=false;lbDown=0;sights=0;scopeOverlay.hidden=true;bat.visible=false;
       if(pistol.model) pistol.model.group.visible=false;
       if(pistol.puff)pistol.puff.visible=false;
@@ -1200,9 +1264,9 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       me.speed=me.vx=me.vy=me.vz=0;me.crouchOn=false;
       if(carBody.userData.driver)carBody.userData.driver.visible=false;
     },
-    get driving() { return driving; }, get carLinearSpeed(){return chassisSpeed(car);}, get carCenterZ(){return (car.chassisZ??car.z??me.z)+(carDims.tune?.h??CLASSES[car.kind]?.h??.55);}, get carAction(){return boarding?.pose||storyLayer.workPose()||null;}, get equipProgress(){return equipMotion>0?1-equipMotion/.52:null;}, cancelInteraction, get seat() { const e = carBody?.userData.eye; return e && [e[0], e[1] - .3, e[2]]; }, get aiming() { return !driving && !boarding && arsenal.current !== 'unarmed'; }, get timeScale() { return wheelOpen && slowmo ? .25 : 1; },
+    get driving() { return driving; }, get carLinearSpeed(){return chassisSpeed(car);}, get carCenterZ(){return (car.chassisZ??car.z??me.z)+(carDims.tune?.h??CLASSES[car.kind]?.h??.55);}, get carAction(){return boarding?.pose||storyLayer.workPose()||sideLayer.workPose()||null;}, get equipProgress(){return equipMotion>0?1-equipMotion/.52:null;}, cancelInteraction, get seat() { const e = carBody?.userData.eye; return e && [e[0], e[1] - .3, e[2]]; }, get aiming() { return !driving && !boarding && arsenal.current !== 'unarmed'; }, get timeScale() { return wheelOpen && slowmo ? .25 : 1; },
     weaponPose, viewWeapon, get sights(){return sights;}, get wheelOpen(){return wheelOpen;}, pistol, get pistolStance() { return pistol.stance; },
-    ringo, missions, story:storyLayer, car, traffic, arsenal, nav, targets, command, enterCar, exitCar, releaseAt, vehicleCollisionShapes, interact, fire, items, openWheel, closeWheel, police, junctions3d, graph: () => graph, punch, inReach, strike,
+    ringo, missions, story:storyLayer, personalProgression, sideMissions:sideLayer, explorer, car, traffic, arsenal, nav, targets, command, enterCar, exitCar, releaseAt, vehicleCollisionShapes, interact, fire, items, openWheel, closeWheel, police, junctions3d, graph: () => graph, punch, inReach, strike,
     hurt: (amount, why) => police.hurt(amount, why),
     save: clock => makeSave({me:boarding?{...me,...boarding.safe}:me, car: {...car, color: carColor}, driving, clock, health: police.health}),
     // Restore a save (play3d calls this once the world around the saved spot has loaded).
@@ -1212,7 +1276,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     }, drawMap: (g, toScreen, scale) => {
       g.font = 'bold 10px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
       for (const sh of SHOPS) { const [x, y] = toScreen([sh.x, sh.y]); g.fillStyle = sh.lit ? '#f2c46d' : '#8a8f94'; g.beginPath(); g.arc(x, y, 5, 0, Math.PI * 2); g.fill(); g.fillStyle = '#16232b'; g.fillText('$', x, y + .5); }
-      police.drawMap(g,toScreen,scale);storyLayer.drawMap(g,toScreen);
+      police.drawMap(g,toScreen,scale);storyLayer.drawMap(g,toScreen);sideLayer.drawMap(g,toScreen);explorer.drawMap(g,toScreen);
       if(storyLayer.enabled&&storyLayer.story.stage?.type==='drive'&&!driving&&car.placed){const [x,y]=toScreen([car.x,car.y]);g.fillStyle='#78d1e4';g.fillRect(x-4,y-4,8,8);}
     },
     shops: SHOPS, pickups, openShop, closeShop, buyItem, get shopOpen() { return shopOpen; },
@@ -1222,6 +1286,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     preUpdate(dt) {
       if (!me.ready) return false;
       if(storyLayer.working&&storyLayer.advanceWork(dt))return true;
+      if(sideLayer.working&&sideLayer.advanceWork(dt))return true;
       if (api.reviewFlying?.()) { if(boarding||entering)cancelInteraction(); if ((roadsT -= dt) <= 0) { roadsT=2; refreshRoads(); } return false; }
       if ((roadsT -= dt) <= 0) { roadsT = driving && Math.abs(car.speed)>20 ? .35 : 2; refreshRoads(); if (!car.placed && !boarding) placeCar(); }
       if(!boarding&&!entering&&pendingCar&&loaded(pendingCar.x,pendingCar.y)){
@@ -1391,7 +1456,8 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       distractT += dt;
       pigeons.forEach((p, i) => { const a = i * 2.1, r = distracted ? .8 + distractT * 6 : .8, up = distracted ? Math.min(12, distractT * 5) : 0;
         p.visible = !distracted || distractT < 4; p.position.copy(V3(S.distract.x + Math.cos(a) * r, S.distract.y + Math.sin(a) * r, walkGroundAt(S.distract.x, S.distract.y) + .12 + up)); });
-      if(!api.failureActive?.())storyLayer.tick(dt);
+      if(!api.failureActive?.()){storyLayer.tick(dt);sideLayer.tick(dt);}else sideLayer.cancel();
+      explorer.update(dt);
       const obj = storyLayer.enabled?null:missions.objective(); beam.visible = !!obj;
       if (obj) beam.position.copy(V3(obj.marker.x, obj.marker.y, walkGroundAt(obj.marker.x, obj.marker.y) + 20));
       // Plate Runner (on foot or by car)
@@ -1492,6 +1558,8 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       const nearCar = !driving && car.placed && Math.hypot(me.x - car.x, me.y - car.y) < 3.2;
       const bits = [];
       const campaignHud=storyLayer.hud();if(campaignHud)bits.push(campaignHud);
+      const sideHud=sideLayer.hud();if(sideHud)bits.push(sideHud);
+      const explorerHud=explorer.hud();if(explorerHud)bits.push(explorerHud);
       if (obj) bits.push(`<b>${esc(obj.id === 'plate' ? DATA.missions.plate.title : DATA.missions.whitehot.title)}</b> · ${esc(obj.text)}`);
       if (ringo.mode !== 'follow' || ringo.task?.failed) bits.push(`Ringo: ${esc(ringo.status)}`);
       if (driving) {bits.push('<kbd>E</kbd> exit vehicle');const station=nearbyFuel();if(station)bits.push('<kbd>G</kbd> refill · '+esc(station.name));}
