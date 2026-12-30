@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import {Story,canReach,STORY_KEY} from '../story_core.mjs';
 import {CAST,STORY_SITES,CAMPAIGN} from '../story_campaign.mjs';
 import {STORY_CATALOG,missionMenu,selectableMission} from '../story_menu.mjs';
+import {SocialWorld,SOCIAL_CONTACTS,socialAvailable,SOCIAL_KEY} from '../social_world.mjs';
 import {PhoneApps,PHONE_SHELL,PHONE_CSS,phoneTitle} from '../phone_ui.mjs';
 const events={},all={};
 function el(){
@@ -15,13 +16,15 @@ function el(){
 }
 const appended=[];
 const document={createElement:el,head:el(),body:{...el(),append(node){appended.push(node)}},exitPointerLock(){},activeElement:null};
-class Mesh {constructor(){this.rotation={};this.position={};}add(){} }
+class Mesh {constructor(){this.rotation={};this.position={set(){}};this.userData={};}add(){}remove(){} }
 class Group extends Mesh {}
 class Geo {rotateX(){return this}}
 const THREE={Group,Mesh,RingGeometry:Geo,ConeGeometry:Geo,CylinderGeometry:Geo,MeshBasicMaterial:Geo,MeshStandardMaterial:Geo};
-const ctx=vm.createContext({Story,canReach,CAST,STORY_SITES,STORY_CATALOG,missionMenu,selectableMission,PhoneApps,PHONE_SHELL,PHONE_CSS,phoneTitle,THREE,document,
+const ctx=vm.createContext({Story,canReach,CAST,STORY_SITES,STORY_CATALOG,missionMenu,selectableMission,PhoneApps,PHONE_SHELL,PHONE_CSS,phoneTitle,SocialWorld,SOCIAL_CONTACTS,socialAvailable,THREE,document,
  addEventListener:(n,cb)=>events[n]=cb,console,Math,Date});
 const code=fs.readFileSync(new URL('../story3d.js',import.meta.url),'utf8').replace(/^import .*;$/gm,'').replace('export function createStory','function createStory');
+const socialCode=fs.readFileSync(new URL('../social_world_ui.mjs',import.meta.url),'utf8').replace(/^import .*;$/gm,'').replace('export function createSocialLayer','function createSocialLayer');
+vm.runInContext('const createSocialLayer = (()=>{'+socialCode+'; return createSocialLayer;})()',ctx);
 vm.runInContext(code,ctx);
 const memory=new Map(),store={getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)};
 let playing=true,routes=[];
@@ -83,3 +86,16 @@ assert.deepEqual(mobile.keyEvents,[{type:'keydown',key:'k'},{type:'keyup',key:'k
 mobile.keyEvents.length=0;phoneButton.fire('click',{detail:0,preventDefault(){}});
 assert.deepEqual(mobile.keyEvents,[{type:'keydown',key:'k'},{type:'keyup',key:'k'}],'keyboard or assistive click on touch control works');
 console.log('Persistent launcher absent; K and touch phone shortcut remain accessible.');
+
+// The actual optional social layer, same phone DOM dispatch, an authored mapped walk point.
+playing=true;const [sx,sy]=STORY_SITES.estate.walk;
+const socialSave=new Map(),socialStore={getItem:k=>socialSave.get(k),setItem:(k,v)=>socialSave.set(k,v)};
+let socialPlayer={ready:true,x:sx,y:sy,z:0,driving:false},socialLines=[];
+const online=ctx.createStory({root:new Group(),store:socialStore,player:()=>socialPlayer,gps:{navigate(){},clear(){}},say:l=>socialLines.push(l),toast(){},loaded:()=>true,resolveWalk:(x,y)=>({x,y}),groundAt:()=>0,makeActor:()=>new Group(),keys:new Set(),canOpen:()=>true,isPlaying:()=>playing,phoneWorld:()=>({hour:12})});
+for(let i=0;i<4;i++)online.tick(.25);
+assert(online.interact());assert.match(content.innerHTML,/A little fresh air/);
+const socialTrigger=(action,arg='')=>online.phone.emit('click',{target:{closest:()=>({dataset:{action,arg}})}});
+socialTrigger('social-accept','lauren-walk');assert.match(content.innerHTML,/Spend a few minutes together/);
+socialTrigger('social-choose','lauren-walk:0');assert.equal(online.phoneOpen,false);assert.match(socialLines.at(-1)[0],/lovely/);
+assert.equal(JSON.parse(socialSave.get(SOCIAL_KEY)).trust.lena,2);assert.equal(socialSave.has(STORY_KEY),false);
+console.log('Social discovery, physical meeting, phone accept/choice and persistent relationship passed.');

@@ -5,6 +5,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const clampText=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';
 const money=n=>'$'+Math.round(n).toLocaleString('en-US');
 const icons={
+  social:'<circle cx="8" cy="7" r="3"/><circle cx="16" cy="8" r="2.5"/><path d="M2 20v-3a6 6 0 0 1 12 0v3M14 13a5 5 0 0 1 8 4v3"/>',
   inbox:'<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/><path d="M7 9h10m-10 4h7"/>',
   mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
   web:'<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z"/>',
@@ -16,7 +17,7 @@ const icons={
   mission:'<path d="m12 3 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z"/>'
 };
 const icon=id=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'+(icons[id]||icons.inbox)+'</svg>';
-const APPS=[['inbox','Messages','#19a968'],['mail','Mail','#287ff4'],['web','Browser','#386db4'],['maps','Maps','#54945c'],['contacts','Contacts','#707988'],['journal','Journal','#b08957'],['bank','Bank','#185b59'],['notes','Notes','#e6a92d']];
+const APPS=[['inbox','Messages','#19a968'],['mail','Mail','#287ff4'],['web','Browser','#386db4'],['maps','Maps','#54945c'],['contacts','Contacts','#707988'],['journal','Journal','#b08957'],['bank','Bank','#185b59'],['notes','Notes','#e6a92d'],['social','Social','#348e81']];
 const WEB=[
   {id:'frontpage',title:'ROC Daily',url:'roc.daily',tag:'Local news',body:'City desk · Welcome to Rochester. Visit the public places directory and use the map app to find routes. The city keeps moving whether you are on a job or just exploring.',links:['directory','traffic']},
   {id:'directory',title:'City Directory',url:'roc.directory',tag:'Places and navigation',body:'Discover public staging areas and streets in the current playable city. All location pins are drawn from the game map; some campaign regions are represented by provisional staging areas.',links:['traffic','frontpage'],maps:true},
@@ -129,4 +130,4 @@ export class PhoneApps {
     return null;
   }
 }
-export const phoneTitle=view=>({home:'ROC OS',inbox:'Messages',thread:'Messages',mission:'Mission',mail:'Mail','mail-detail':'Mail',compose:'Compose',web:'Browser',maps:'Maps',contacts:'Contacts',notes:'Notes',bank:'ROC Bank',journal:'Journal'}[view]||'ROC OS');
+export const phoneTitle=view=>({home:'ROC OS',inbox:'Messages',thread:'Messages',mission:'Mission',mail:'Mail','mail-detail':'Mail',compose:'Compose',web:'Browser',maps:'Maps',contacts:'Contacts',notes:'Notes',bank:'ROC Bank',journal:'Journal',social:'Social'}[view]||'ROC OS');

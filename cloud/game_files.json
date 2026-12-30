@@ -147,6 +147,8 @@
   "/story_sites.mjs": "story_sites.mjs",
   "/phone_ui.mjs": "phone_ui.mjs",
   "/story3d.js": "story3d.js",
+  "/social_world.mjs": "social_world.mjs",
+  "/social_world_ui.mjs": "social_world_ui.mjs",
   "/subway_core.mjs": "subway_core.mjs",
   "/subway3d.js": "subway3d.js",
   "/architecture_core.mjs": "architecture_core.mjs",
