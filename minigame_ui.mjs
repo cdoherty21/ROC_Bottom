@@ -23,6 +23,16 @@ const CSS=`
 .roc-activity-grid button{height:clamp(42px,10vh,75px);font-size:13px;background:#242e38;color:#d4e0e8;border-color:#93a4b788}
 .roc-activity-grid button[data-lit="true"]{background:#d4eec3;color:#153121;border-color:#faf8b4;box-shadow:inset 0 0 12px #f8ffe288}
 .roc-activity-grid button[data-lit="false"]{border-style:dashed}
+/* Original panel-matching schematic cards, high-contrast and phone-friendly. */
+.roc-parts-reference{padding:10px 12px;background:#0e1720;border:1px solid #93a4b76a;border-radius:12px;margin:10px 0}
+.roc-parts-reference strong{display:block;font:750 16px/1.3 system-ui;color:#e8f5fc}
+.roc-parts-reference svg{display:block;width:min(100%,215px);height:100px;margin:5px auto}
+.roc-parts-reference small{display:block;font-size:12px;color:#d4dfe5}
+.roc-parts-grid{max-width:none}
+.roc-parts-grid button{display:flex;flex-direction:column;align-items:center;justify-content:center;height:auto;min-height:90px;padding:4px;line-height:1.2}
+.roc-parts-grid button svg{width:100%;max-width:130px;height:68px;display:block;pointer-events:none}
+.roc-parts-grid button span{font-size:11px;letter-spacing:.08em}
+.roc-parts-grid button:hover{background:#36546b}
 .roc-activity-card [hidden]{display:none!important}
 @media(max-height:550px){.roc-activity-card{padding:12px}.roc-activity-card h2{font-size:20px}.roc-activity-card p{margin:4px 0 7px}.roc-activity-actions{margin-top:8px}.roc-activity-grid{gap:5px;margin:5px auto}}
 `;
@@ -31,6 +41,14 @@ function element(tag,className,text) {
   if(className)node.className=className;
   if(text!=null)node.textContent=text;
   return node;
+}
+function panelDiagram(path,reference=false) {
+  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
+  svg.setAttribute('viewBox','0 0 160 96');svg.setAttribute('aria-hidden','true');
+  const outline=document.createElementNS(ns,'path');outline.setAttribute('d',path);
+  outline.setAttribute('fill-rule','evenodd');outline.setAttribute('fill',reference?'#1d3447':'#aecada');
+  outline.setAttribute('stroke',reference?'#8cd2fb':'#ecf5fc');outline.setAttribute('stroke-width','2.6');
+  outline.setAttribute('stroke-linejoin','round');svg.append(outline);return svg;
 }
 function updateText(node,text){ if(node.textContent!==String(text))node.textContent=String(text); }
 function makeMeter(parent,label,range) {
@@ -107,7 +125,7 @@ export function openSideActivity(missionId,{host=document.body,onFinish=()=>{},o
   const start=addButton('start','Start challenge',()=>action('start'));
   const finish=addButton('finish','Continue',()=>settle(true));
   const retry=addButton('retry','Retry challenge',resetAttempt);
-  let meter=null,aux=null;
+  let meter=null,aux=null,partsTarget=null,partsHeading=null,partsHint=null,partsArt=null,exchange=null,partsRound=-1;
   if(state.kind==='fishing') {
     meter=makeMeter(meters,'Line tension',[0.20,0.88]);aux=makeMeter(meters,'Catch progress',null);
     gameButtons.push(addButton('hook','Hook fish',()=>action('hook')),addButton('reel','Reel in',()=>action('reel')));
@@ -117,6 +135,14 @@ export function openSideActivity(missionId,{host=document.body,onFinish=()=>{},o
   } else if(state.kind==='batting') {
     meter=makeMeter(meters,'Timing window',[0.5-350/1800,0.5+350/1800]);
     for(const dir of ['left','center','right'])gameButtons.push(addButton(dir,dir[0].toUpperCase()+dir.slice(1),()=>action(dir)));
+  } else if(state.kind==='parts') {
+    partsTarget=element('div','roc-parts-reference');
+    partsHeading=element('strong');partsArt=element('div');partsHint=element('small');
+    partsTarget.append(partsHeading,partsArt,partsHint);card.insertBefore(partsTarget,board);board.classList.add('roc-parts-grid');
+    for(let i=0;i<3;i++){
+      const panel=element('button');panel.type='button';panel.addEventListener('click',e=>{e.stopPropagation();action('panel:'+i);});board.append(panel);
+    }
+    exchange=addButton('exchange','Exchange 3 tokens',()=>action('exchange'));
   } else {
     for(let i=0;i<9;i++){
       const tile=element('button');tile.type='button';
@@ -128,7 +154,7 @@ export function openSideActivity(missionId,{host=document.body,onFinish=()=>{},o
   function render() {
     const v=viewSideActivity(state);
     const active=v.phase!=='ready'&&v.phase!=='done';
-    updateText(score,v.kind==='arcade'?'Moves '+v.moves+' / '+v.maxMoves:v.kind==='fishing'&&active?'Catch '+Math.floor(v.haul)+'%':'Score '+v.score+' / '+v.maxScore);
+    updateText(score,v.kind==='parts'?'Match tokens '+v.tokens+' / '+v.total:v.kind==='arcade'?'Moves '+v.moves+' / '+v.maxMoves:v.kind==='fishing'&&active?'Catch '+Math.floor(v.haul)+'%':'Score '+v.score+' / '+v.maxScore);
     const result=v.result;
     const prefix=v.kind==='batting'&&active?'Attempt '+(v.index+1)+' / '+v.total+' · '+(v.attemptKind==='bat'?'Bat to ':'Throw to ')+(v.lane||'').toUpperCase()+' — ':v.kind==='rhythm'&&active?'Beat '+(v.index+1)+' / '+v.total+' — ':'';
     updateText(note,result?result.details:(prefix+v.notice));
@@ -136,7 +162,7 @@ export function openSideActivity(missionId,{host=document.body,onFinish=()=>{},o
     finish.hidden=!(result?.success);
     retry.hidden=!(result&&!result.success);
     for(const b of gameButtons)b.hidden=!active;
-    board.hidden=!(v.kind==='arcade'&&active);
+    board.hidden=!((v.kind==='arcade'&&active)||(v.kind==='parts'&&v.phase==='playing'));
     if(v.kind==='fishing'){
       const hook=byId.get('hook'),reel=byId.get('reel');
       hook.hidden=!active||v.phase==='fight';hook.disabled=v.phase!=='bite';
@@ -147,6 +173,19 @@ export function openSideActivity(missionId,{host=document.body,onFinish=()=>{},o
       aux.set(v.haul/100,{name:'Catch progress '+Math.floor(v.haul)+'%',fillBar:true});
     } else if(v.kind==='rhythm'||v.kind==='batting'){
       meter.show(active);meter.set(v.meter,{name:v.kind==='rhythm'?'Beat timing':'Swing / throw timing'});
+    } else if(v.kind==='parts'){
+      partsTarget.hidden=v.phase!=='playing';exchange.hidden=v.phase!=='exchange';
+      if(v.phase==='playing'&&v.reference&&partsRound!==v.index){
+        partsRound=v.index;
+        updateText(partsHeading,'Order '+(v.index+1)+' of '+v.total+' — '+v.reference.model+' / '+v.reference.part);
+        updateText(partsHint,'Required outline: '+v.reference.shape+'.');
+        partsArt.replaceChildren(panelDiagram(v.reference.path,true));
+        Array.from(board.children).forEach((btn,i)=>{
+          const p=v.options[i],letter=['A','B','C'][i];
+          btn.replaceChildren(panelDiagram(p.path),element('span','','PANEL '+letter));
+          btn.setAttribute('aria-label','Panel '+letter+': '+p.shape);
+        });
+      }
     } else if(v.kind==='arcade'){
       Array.from(board.children).forEach((tile,i)=>{
         tile.dataset.lit=String(v.board[i]);updateText(tile,v.board[i]?'ON':'OFF');
@@ -156,7 +195,7 @@ export function openSideActivity(missionId,{host=document.body,onFinish=()=>{},o
     }
     if(oldPhase!==v.phase) {
       oldPhase=v.phase;
-      const target=v.phase==='done'?(result?.success?finish:retry):v.phase==='ready'?start:v.kind==='arcade'?board.firstElementChild:v.kind==='fishing'?(v.phase==='fight'?byId.get('reel'):v.phase==='bite'?byId.get('hook'):cancel):gameButtons[0];
+      const target=v.phase==='done'?(result?.success?finish:retry):v.phase==='ready'?start:v.kind==='parts'?(v.phase==='exchange'?exchange:board.firstElementChild):v.kind==='arcade'?board.firstElementChild:v.kind==='fishing'?(v.phase==='fight'?byId.get('reel'):v.phase==='bite'?byId.get('hook'):cancel):gameButtons[0];
       target?.focus?.();
     }
   }

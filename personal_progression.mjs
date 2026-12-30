@@ -79,7 +79,7 @@ export function repairQuote(health,kind='full'){
 const currency=n=>'$'+Math.round(n).toLocaleString('en-US');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const button=(action,label,arg,disabled=false)=>'<button type="button" data-action="'+action+'" data-arg="'+esc(arg)+'" '+(disabled?'disabled':'class="primary"')+'>'+esc(label)+'</button>';
-export function renderPersonalGarage(c){
+export function renderPersonalGarage(c,collectionHTML=""){
   const reason=serviceReason(c),blocked=!!reason;
   const repair=['patch','full'].map(k=>{
     const q=repairQuote(c.health,k),label=k==='patch'?'Roadside patch (+ up to 20%)':'Full repair';
@@ -89,5 +89,5 @@ export function renderPersonalGarage(c){
     const owned=c.hasPersonal('paint:'+p.id),active=c.color===p.color;
     return '<div class="story-card"><b><span aria-hidden="true" style="display:inline-block;border:1px solid #526173;border-radius:5px;width:18px;height:18px;background:#'+p.color.toString(16).padStart(6,'0')+';vertical-align:middle;margin-right:8px"></span>'+p.name+'</b><small style="display:block">'+(owned?'Unlocked for future compatible rides':'Permanent palette unlock')+'</small><div class="ph-actions">'+button('personal-paint',active?'Applied':owned?'Apply':currency(p.price)+' · Unlock & apply',p.id,blocked||active||(!owned&&c.cash<p.price))+'</div></div>';
   }).join(''):'<p class="ph-muted">This vehicle class keeps its existing livery.</p>';
-  return '<h2 class="ph-h1">My Garage</h2><p class="ph-muted">Use your personal game cash; no real purchases or business funds. Services apply to your current parked ride, not an entire fleet.</p><div class="ph-bankhero"><small>PERSONAL WALLET</small><h3>'+currency(c.cash)+'</h3><small>Current ride · '+esc(c.name||'Not available')+' · '+(Number.isFinite(c.health)?Math.round(c.health)+'% condition':'—')+'</small></div>'+(reason?'<p class="ph-notice">'+esc(reason)+'</p>':'')+'<h3>Vehicle care</h3>'+(repair||'<p class="ph-muted">No repair needed.</p>')+'<h3>Paint palette</h3>'+paint+'<p class="ph-muted">Fuel remains free at mapped filling stations. Purchased palettes can be reused without paying again.</p>';
+  return '<h2 class="ph-h1">My Garage</h2><p class="ph-muted">Use your personal game cash; no real purchases or business funds. Vehicle care applies to the current parked ride. Your collection stores rides individually.</p><div class="ph-bankhero"><small>PERSONAL WALLET</small><h3>'+currency(c.cash)+'</h3><small>Current ride · '+esc(c.name||'Not available')+' · '+(Number.isFinite(c.health)?Math.round(c.health)+'% condition':'—')+'</small></div>'+(reason?'<p class="ph-notice">'+esc(reason)+'</p>':'')+collectionHTML+'<h3>Vehicle care</h3>'+(repair||'<p class="ph-muted">No repair needed.</p>')+'<h3>Paint palette</h3>'+paint+'<p class="ph-muted">Fuel remains free at mapped filling stations. Purchased palettes can be reused without paying again.</p>';
 }

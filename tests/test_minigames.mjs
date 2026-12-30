@@ -9,7 +9,7 @@ function until(s, ms) {
   return s;
 }
 test('registered activities stay separate from world/main story and reject unsupported ids',()=>{
-  assert.deepEqual([...supportedSideActivities],['SM06','SM08','SM10','SM11']);
+  assert.deepEqual([...supportedSideActivities],['SM06','SM08','SM10','SM11','SM13']);
   assert.equal(uiSupported,supportedSideActivities);
   assert.throws(()=>createSideActivity('SM07'),RangeError);
   const s=createSideActivity('SM06');advanceSideActivity(s,20000);
@@ -88,6 +88,34 @@ test('arcade rejects invalid tiles and a move-limit loss costs no score',()=>{
   // Back-and-forth toggles cannot solve this four-toggle scramble.
   for(let i=0;i<15;i++)performSideAction(s,'tile:0');
   assert.equal(s.result.success,false);assert.equal(s.result.score,0);
+});
+
+test('parts counter requires the matching silhouette in three distinct model-category orders and an explicit token exchange',()=>{
+  for(let seed=1;seed<80;seed++){
+    const s=start('SM13',seed),same=start('SM13',seed);
+    assert.deepEqual(s.orders,same.orders);
+    assert.equal(new Set(s.orders.map(x=>x.answer)).size,3);
+    performSideAction(s,'exchange');assert.equal(s.tokens,0);assert.equal(s.result,null);
+    advanceSideActivity(s,800000);assert.equal(s.elapsed,0);
+    const models=new Set();
+    for(let r=0;r<3;r++){
+      const v=viewSideActivity(s);
+      models.add(v.reference.model);
+      assert.equal(v.options.length,3);assert.equal(new Set(v.options.map(x=>x.path)).size,3);
+      assert(v.options.every(x=>x.part===v.reference.part),'same panel category');
+      const i=v.options.findIndex(x=>x.path===v.reference.path);
+      assert(i>=0);performSideAction(s,'panel:'+((i+1)%3));
+      assert.equal(s.index,r);assert.equal(s.tokens,r);
+      performSideAction(s,'panel:99');assert.equal(s.tokens,r);
+      performSideAction(s,'panel:'+i);assert.equal(s.tokens,r+1);
+      assert.equal(s.result,null,'no reward before exchanging');
+    }
+    assert.equal(models.size,3);assert.equal(s.phase,'exchange');
+    performSideAction(s,'panel:0');assert.equal(s.tokens,3);assert.equal(s.result,null);
+    performSideAction(s,'exchange');
+    assert.equal(s.result.success,true);assert.equal(s.result.score,3);assert.match(s.result.details,/Three match tokens exchanged/);
+    const result=s.result;performSideAction(s,'exchange');assert.equal(s.result,result);
+  }
 });
 
 // Exercise actual UI event wiring using the same stub-DOM strategy as the

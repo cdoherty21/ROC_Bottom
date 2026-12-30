@@ -7,6 +7,7 @@ import {capsuleHitsPrism,vehiclePrism,hullRing,polygonHitsPrism} from '../collis
 import {CLASSES,footprint,vehicleGroundContact} from '../vehicle_physics.js';
 import {normalizedFuel} from '../vehicle_fuel.mjs';
 import {readSave,makeSave} from '../world_sim.js';
+import {readGarage} from '../personal_garage.mjs';
 const source=fs.readFileSync(new URL('../open_world.js',import.meta.url),'utf8');
 const slice=(start,end)=>{const a=source.indexOf(start),b=source.indexOf(end,a);assert.ok(a>=0&&b>a,start);return source.slice(a,b);};
 const pc={x:100,y:25,z:116.5,heading:0,kind:'sedan',variant:2,color:0x334455,health:63,fuelLitres:17.5};
@@ -14,7 +15,7 @@ const dims={len:4.5,width:1.85,height:1.53};
 let blocked=false,streaming=true,liveBlock=false;
 const car={kind:'hatch',variant:0,placed:false},me={x:pc.x,y:pc.y,z:116.8,heading:0,speed:0};
 const hero={root:{visible:true}},carMesh={visible:false},resets=[];
-const c=vm.createContext({car,me,hero,carMesh,carBody:{userData:{setDoor:()=>{}}},carColor:0,pendingCar:null,driving:false,boarding:null,entering:null,equipMotion:0,ow:{},
+const c=vm.createContext({readGarage,garage:readGarage(null),car,me,hero,carMesh,carBody:{userData:{setDoor:()=>{}}},carColor:0,pendingCar:null,driving:false,boarding:null,entering:null,equipMotion:0,ow:{},
  loaded:()=>!streaming,vehicleGroundAt:()=>116.5,bodyDims:()=>dims,CLASSES,footprint,vehicleGroundContact,capsuleHitsPrism,vehiclePrism,hullRing,polygonHitsPrism,normalizedFuel,
  contactEnv:{loaded:()=>!streaming,vehicleGroundAt:()=>116.5,railBlocks:()=>false,waterAt:()=>null,colliderHit:()=>blocked},
  vehicleHullHit:()=>false,vehicleCollisionShapes:()=>liveBlock?[vehiclePrism({...pc},dims,116.5)]:[],
