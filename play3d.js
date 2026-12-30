@@ -231,32 +231,84 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(viewDistance + 200, 48, 24),
     sunCol: {value: new THREE.Color(0xfff5e6)}, cover: {value: .35}, cloudDark: {value: 0}, night: {value: 0}, time: {value: 0}, detail: {value: LOW ? 0 : 1}},
   vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: `uniform vec3 top, bottom, sunDir, sunCol; uniform float cover, cloudDark, night, time, detail; varying vec3 p;
-    float h(vec2 q){ return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
-    float n(vec2 q){ vec2 i = floor(q), f = fract(q); f = f * f * (3. - 2. * f);
-      return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
-    float fbm(vec2 q){ float a = .5, s = 0.; for (int k = 0; k < 5; k++) { s += a * n(q); q = q * 2.03 + vec2(1.7, 9.2); a *= .5; } return s; }
+    // Cheap non-periodic hash (no trigonometric noise in the cloud field).
+    float h(vec2 q){
+      vec3 a=fract(vec3(q.xyx)*.1031); a+=dot(a,a.yzx+33.33);
+      return fract((a.x+a.y)*a.z);
+    }
+    float n(vec2 q){
+      vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);
+      return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);
+    }
+    // Analytic slope reuses the four noise corners; directional lighting
+    // does not require another texture/noise lookup.
+    vec3 nSlope(vec2 q){
+      vec2 i=floor(q),f=fract(q),u=f*f*(3.-2.*f),du=6.*f*(1.-f);
+      float a=h(i),b=h(i+vec2(1,0)),c=h(i+vec2(0,1)),e=h(i+vec2(1,1));
+      return vec3(mix(mix(a,b,u.x),mix(c,e,u.x),u.y),
+        mix(b-a,e-c,u.y)*du.x,mix(c-a,e-b,u.x)*du.y);
+    }
+    const mat2 turn=mat2(.8,.6,-.6,.8);
     void main(){
-      vec3 d = normalize(p); float t = clamp(d.y * 1.6 + .05, 0., 1.);
-      vec3 col = mix(bottom, top, pow(t, .7));
-      vec3 s = normalize(sunDir); float mu = max(dot(d, s), 0.), up = smoothstep(-.05, .1, s.y);
-      // Glow around the sun (wide haze plus a tight halo) and the disc itself.
-      col += sunCol * (pow(mu, 8.) * .18 + pow(mu, 64.) * .35) * up * (1. - night * .8) * (1. - cover * .6);
-      float disc = smoothstep(.999980, .999995, mu) * up * (1. - night) * (1. - smoothstep(.55, .9, cover));
-      col = mix(col, sunCol * 8., disc);
-      // Stars at night (fixed to the sky, twinkling slightly), hidden by cloud.
-      if (night > .01 && d.y > 0.) { vec2 g = d.xz / (d.y + .35) * 180.; float st = step(.9965, h(floor(g))) * (.6 + .4 * sin(time * 3. + h(floor(g) + 7.) * 40.));
-        col += vec3(st) * night * smoothstep(0., .25, d.y) * (1. - cover); }
-      if (detail > .5 && d.y > -.02) {
-        // Clouds on a plane above the camera: two fbm layers drifting with the wind.
-        vec2 q = d.xz / (d.y + .12) * 1.6 + vec2(time * .006, time * .002);
-        float c = fbm(q) * .65 + fbm(q * 2.7 - vec2(time * .01, 0.)) * .35;
-        float k = smoothstep(1. - cover * .95 - .18, 1. - cover * .95 + .22, c) * smoothstep(-.02, .18, d.y);
-        float shade = clamp(fbm(q + s.xz * .08) - c + .55, 0., 1.); // brighter toward the sun-facing edges
-        vec3 lit = mix(vec3(.72, .74, .78), vec3(1.), shade) * mix(vec3(1.), sunCol, .35 * up);
-        vec3 cc = mix(lit, mix(bottom, vec3(.34, .36, .39), .6), cloudDark);
-        cc = mix(cc, top * .35 + vec3(.03, .035, .05), night * .9);
-        cc += sunCol * pow(mu, 12.) * .35 * up * (1. - cloudDark); // silver lining
-        col = mix(col, cc, k * .92);
+      vec3 d=normalize(p);float t=clamp(d.y*1.6+.05,0.,1.);
+      vec3 col=mix(bottom,top,pow(t,.7));
+      vec3 s=normalize(sunDir);float mu=max(dot(d,s),0.),up=smoothstep(-.05,.1,s.y);
+      // Preserve the clock/weather's sun colour, bright disc and broad haze.
+      col+=sunCol*(pow(mu,8.)*.18+pow(mu,64.)*.35)*up*(1.-night*.8)*(1.-cover*.6);
+      float disc=smoothstep(.999980,.999995,mu)*up*(1.-night)*(1.-smoothstep(.55,.9,cover));
+      col=mix(col,sunCol*8.,disc);
+      if(night>.01&&d.y>0.){
+        vec2 g=d.xz/(d.y+.35)*180.;float st=step(.9965,h(floor(g)))*(.6+.4*sin(time*3.+h(floor(g)+7.)*40.));
+        col+=vec3(st)*night*smoothstep(0.,.25,d.y)*(1.-cover);
+      }
+      // Both quality modes render clouds. The Low path uses only five 2D
+      // noise samples, two projected layers, no texture fetch or ray marches.
+      // Extra fine edge shape is restricted to Auto. Layer offsets/rotation
+      // and non-integer scale avoid mirrored or visibly tiled formations.
+      if(d.y>-.025){
+        vec2 ray=d.xz/(max(0.,d.y)+.13);
+        vec2 wind=vec2(time*.0055,time*.0018);
+        float distanceFade=smoothstep(-.025,.15,d.y);
+        float lightAir=smoothstep(.015,.36,d.y);
+        float nightBlend=night*(.7+.3*night);
+        // High, wispy cirrus drift independently above the deeper banks.
+        vec2 hi=turn*ray*.95+vec2(81.7,-42.9)+wind*.38;
+        hi.y*=2.6;
+        float wisps=n(hi);
+        if(detail>.5)wisps=.67*wisps+.33*n(turn*hi*2.31+vec2(-7.3,15.1));
+        float veil=smoothstep(.58-.09*cover,.78-.09*cover,wisps)*.28;
+        veil*=smoothstep(.015,.21,d.y)*(1.-.75*smoothstep(.65,1.,cover));
+        vec3 highDay=mix(vec3(.74,.83,.96),sunCol,.28*up);
+        vec3 highNight=mix(top,bottom,.25)*.58+vec3(.007,.009,.014);
+        vec3 highCloud=mix(highDay,highNight,nightBlend);
+        col=mix(col,mix(bottom,highCloud,lightAir),veil);
+        // Lower cumulus/stratocumulus layer. A broad warp, three staggered
+        // octaves and directional shading give big rounded bodies with
+        // coherent darker undersides, not a flat pattern of white patches.
+        vec2 q=ray*mix(2.6,1.65,cloudDark)+wind+vec2(-23.6,19.2);
+        float broad=n(q*.46+vec2(12.7,-5.1));
+        q+=(broad-.5)*vec2(1.3,-.95);
+        vec3 sampleCloud=nSlope(q);float shape=sampleCloud.x;
+        vec2 q2=turn*q*2.11+vec2(17.2,8.9);
+        vec2 q3=turn*q2*2.07+vec2(-8.4,11.5);
+        float density=.50*shape+.30*n(q2)+.20*n(q3);
+        if(detail>.5){ density=.93*density+.07*n(turn*q3*2.31+vec2(2.7,29.4)); }
+        density+=(broad-.5)*.09;
+        float threshold=mix(.725,.235,cover);
+        float alpha=smoothstep(threshold-.044,threshold+.065,density)*distanceFade;
+        float core=smoothstep(threshold+.025,threshold+.23,density);
+        float light=clamp(.77-dot(sampleCloud.yz,s.xz)*.55-core*.40+pow(mu,12.)*.10,0.,1.);
+        vec3 shade=mix(vec3(.25,.31,.40),top*.66,cloudDark);
+        vec3 lit=mix(vec3(.98,1.0,1.04),sunCol*.98+vec3(.02),.43*up);
+        lit=mix(lit,mix(top,bottom,.6)+vec3(.05),cloudDark*.90);
+        vec3 cloud=mix(shade,lit,light);
+        cloud+=sunCol*pow(mu,32.)*.13*up*(1.-cloudDark);
+        // distant cloud bases melt into the same fog/horizon colour;
+        // nights keep deep blue cloud silhouettes with restrained city glow.
+        vec3 nightCloud=mix(top*.65,bottom*.62,.38)+vec3(.009,.012,.018)*(1.-cloudDark*.4);
+        cloud=mix(cloud,nightCloud,nightBlend);
+        cloud=mix(bottom,cloud,lightAir);
+        col=mix(col,cloud,alpha*.96);
       }
       gl_FragColor = vec4(col, 1.);
       #include <tonemapping_fragment>
