@@ -4,7 +4,7 @@ Made by `python3 tools/photoreal/status.py`; do not edit by hand. The same mark 
 
 | Mark | Meaning | Count |
 |---|---|---|
-| Built from real pictures | At least the main front follows photographs or video of that building | 71 buildings, 0 homes |
+| Built from real pictures | At least the main front follows photographs or video of that building | 75 buildings, 0 homes |
 | Estimate | Real outline, style, year and size from public records; no picture was used for its looks | 8624 homes |
 | Invented | Made for the story | 1 |
 | Plain map shape | Not built yet | everything else |
@@ -917,11 +917,13 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | City Place (Duffy-Powers Building) (`cityplace`) | The number of bays was read at an angle: 7 on Main and 10 on Fitzhugh are close estimates. The west and north sides and the roof are estimates. |
 | Clinton Square (`clintonsq`) | north and east repeat them. |
 | Connor's House (`crescent`) | The back, the east end and the depth of the side porch are estimates. |
+| Court Street Garage (`courtgarage`) | Bays west of the skyway repeat the photographed ones. The skyway is missing and the back is an estimate. |
 | Crossroads Building (`crossroads`) | The north and east sides and the roof are estimates. |
 | East Main Street, Stone to Clinton (`mainblock`) | The fence round the cleared lot is an estimate. |
 | Eastman Theatre and School of Music (`eastman`) | its street doors are estimates. The rear, the alley side, the stage house and the roofs are estimates from laser heights. Carving is simplified and the poster cases are empty. |
 | Ebenezer Watts Building and House (`watts`) | The other tower sides are estimates. |
 | Ellwanger & Barry Building (`ellwanger`) | nothing noted |
+| Excellus BlueCross BlueShield (`excellus`) | The curved entrance pavilion is simplified to a canopy. The ground floor on the river and the south end are estimates; |
 | Executive Building (`executive`) | The back, the court and the doors on Fitzhugh Street are estimates. |
 | Fairport Lift Bridge (`liftbridge`) | Member sizes, the number of panels, the tower's plan and the gates are estimates. |
 | Fairport Village Hall (`villagehall`) | Its back, the flat link and the north side are estimates. |
@@ -948,6 +950,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | One East Avenue (`oneeast`) | The name on the hall is an estimate. |
 | Packett's Landing (`packetts`) | The South Main Street ends and the canal windows of the north wing are estimates. |
 | Powers Building (`powers`) | Window counts at the far ends, the back and the roof are estimates. |
+| RG&E Building (`rge`) | Sides and rear are estimates. |
 | RSF Restaurant Supply (`rsf`) | The loading doors, the other sides, the roof and the parking stalls are estimates. |
 | Reynolds Arcade (`reynolds`) | The carved eagle and winged heads are simplified. Sides, back and roof are estimates. |
 | Riki's Family Restaurant (`rikis`) | The back is an estimate. |
@@ -971,6 +974,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | The Millstone Block (`millstone`) | Canal side, back and rear wing are estimates. |
 | The Strong National Museum of Play (`strong`) | The wave roof curve, the service yard, the Chestnut Street wall and several heights are estimates. |
 | Times Square Building (`timessq`) | Carved panels are simplified. North and west sides and the roof are estimates. |
+| Tower 280 at Midtown (`tower280`) | The podium toward Broad Street and Chestnut Street and the rhythm of its windows are estimates. |
 | Trolley Station (Lift Bridge Yarns) (`depot`) | The long sides repeat its bays and are estimates. |
 | Union Trust Building (`uniontrust`) | Window spacing on Irving Place was read at a steep angle and is approximate. The back and roof are estimates. |
 | University Place (`unplace`) | The rest of the front repeats the same bays. The east end, the rear and the shop fronts are estimates, and no shop names could be confirmed. |

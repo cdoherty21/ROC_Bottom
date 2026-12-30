@@ -21,11 +21,11 @@
   ],
   "signs": {
    "name": {
-    "text": "HYATT REGENCY",
+    "text": "HYATT",
     "style": "letters",
-    "fg": "#f4f4f4",
+    "fg": "#ffffff",
     "bg": "",
-    "font": "serif",
+    "font": "sans",
     "lit": 0
    },
    "roof": {
@@ -34,6 +34,14 @@
     "fg": "#33373a",
     "bg": "",
     "font": "serif",
+    "lit": 0
+   },
+   "sub": {
+    "text": "REGENCY",
+    "style": "letters",
+    "fg": "#ffffff",
+    "bg": "",
+    "font": "sans",
     "lit": 0
    }
   }

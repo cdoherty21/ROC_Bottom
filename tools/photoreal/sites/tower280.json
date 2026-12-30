@@ -1,0 +1,81 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-30",
+  "use": "Apartments over offices",
+  "address": "280 East Broad Street",
+  "built": "not checked",
+  "about": "The old Midtown Tower, rebuilt with a new skin, a glass top and a new podium.",
+  "tenants": [
+   {
+    "name": "Tower280 at Midtown",
+    "kind": "Apartments and offices",
+    "where": "whole building",
+    "status": "open; shops and offices not listed"
+   }
+  ],
+  "evidence": "The tower and the north and west sides of the podium follow photographs. The podium toward Broad Street and Chestnut Street and the rhythm of its windows are estimates. Shop names could not be confirmed, so none are shown.",
+  "sources": [
+   "https://www.ec4b.com/project/tower-280-midtown-residential-commercial-construction-project/",
+   "https://buckprop.com/property-listings/tower280/",
+   "https://en.wikipedia.org/wiki/Tower_280"
+  ],
+  "signs": {}
+ },
+ "photos": [
+  {
+   "url": "https://www.ec4b.com/project/tower-280-midtown-residential-commercial-construction-project/",
+   "credit": "EC4B (looked at only)",
+   "shows": "North and west sides whole"
+  },
+  {
+   "url": "https://buckprop.com/property-listings/tower280/",
+   "credit": "Buckingham Properties (looked at only)",
+   "shows": "North side at dusk"
+  },
+  {
+   "url": "https://commons.wikimedia.org/wiki/File:Xerox_Tower,_Clinton_Avenue_and_Broad_Street,_Rochester,_NY_(54420635921).jpg",
+   "credit": "Warren LeMay, April 2024, CC BY-SA 2.0 (looked at only)",
+   "shows": "South and west sides of the tower, top box"
+  }
+ ],
+ "evidence": "Three photographs, OSM outline, LiDAR heights.",
+ "views": {
+  "tower280-plaza": {
+   "note": "Podium from the north",
+   "x": -712,
+   "y": 392,
+   "h": 1.7,
+   "yaw": 203,
+   "pitch": 20,
+   "fov": 95,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "tower280-air": {
+   "note": "From the north-west in the air",
+   "x": -760,
+   "y": 440,
+   "h": 60,
+   "yaw": 225,
+   "pitch": 2,
+   "fov": 60,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

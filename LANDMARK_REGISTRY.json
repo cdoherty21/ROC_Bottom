@@ -1657,6 +1657,76 @@
    ],
    "next_step": "Owner review; entrance pavilion on the lawn still to build.",
    "owner_reviewed": false
+  },
+  {
+   "id": "tower280",
+   "name": "Tower 280 at Midtown, 280 East Broad Street",
+   "district": "downtown-core",
+   "osm_id": "osm-way-608174740",
+   "map_names": [
+    "tower 280 at midtown"
+   ],
+   "model": "photographic model (photoreal/tower280)",
+   "current_status": "Apartments over offices.",
+   "sources": [
+    "https://www.ec4b.com/project/tower-280-midtown-residential-commercial-construction-project/",
+    "https://buckprop.com/property-listings/tower280/",
+    "https://en.wikipedia.org/wiki/Tower_280"
+   ],
+   "next_step": "Owner review; podium toward Broad and Chestnut Streets is an estimate.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "rge",
+   "name": "RG&E Building, 89 East Avenue",
+   "district": "downtown-core",
+   "osm_id": "osm-way-127291695",
+   "map_names": [
+    "rg&e building"
+   ],
+   "model": "photographic model (photoreal/rge)",
+   "current_status": "Utility offices.",
+   "sources": [
+    "https://www.loopnet.com/Listing/89-East-Ave-Rochester-NY/33249676/",
+    "https://www.roccitymag.com/culture/as-rge-modernizes-rochesters-aging-grid-a-larger-question-looms-who-pays-for-it/",
+    "https://13wham.com/news/local/rge-relocating-in-rochester"
+   ],
+   "next_step": "Owner review; sides and rear are estimates.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "courtgarage",
+   "name": "Court Street Garage",
+   "district": "downtown-core",
+   "osm_id": "osm-way-108280721",
+   "map_names": [
+    "court street garage"
+   ],
+   "model": "photographic model (photoreal/courtgarage)",
+   "current_status": "Public parking garage with shops.",
+   "sources": [
+    "https://cityofrochester.smugmug.com/City-Facilities/Parking-Garages/Court-Street-Parking-Garage",
+    "https://www.cityofrochester.gov/departments/finance-department/rochester-parking-garages"
+   ],
+   "next_step": "Owner review; west bays repeat, back estimated, skyway missing.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "excellus",
+   "name": "Excellus BlueCross BlueShield, 165 Court Street",
+   "district": "downtown-core",
+   "osm_id": "osm-way-108356308",
+   "map_names": [
+    "excellus bluecross blueshield"
+   ],
+   "model": "photographic model (photoreal/excellus)",
+   "current_status": "Offices.",
+   "sources": [
+    "https://m.yelp.com/biz/excellus-bluecross-blueshield-rochester-3",
+    "https://www.alamy.com/one-of-the-entrance-of-excellus-bluecross-blueshield-at-their-corporate-headquarters-in-rochester-ny-usa-image713745271.html"
+   ],
+   "next_step": "Owner review; entrance pavilion simplified, ground floor and south end estimated, skyway missing.",
+   "owner_reviewed": false
   }
  ]
 }

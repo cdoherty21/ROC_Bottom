@@ -66,7 +66,7 @@ def base(s):
     # ballroom front over the open drive
     w.face(0, D0, g, zo, 0, B, **Q); w.face(D1, 24.2, g, zo, 0, B, **Q); it = [(6.6+i*3.75, 1.62, 8.6, 15.2, 0) for i in range(4)]; cells(w, 0, 24.2, zo, ZB, B, it, 0, .35)
     for c, h, lo, hi, _ in it: lights(w, c-h, c+h, lo, hi, -.25, FR, None, 2, .72, 2., .09)
-    [w.box(8.475+i*3.75-.2, 8.475+i*3.75+.2, 8.4, 15.4, 0, .22, CL, 'flrt', **K) for i in range(3)]; w.box(0, 24.2, ZB, ZB+.18, -.5, .1, IR, 'flrt', **K); w.box(D0, D1, zo-.02, zo+.45, -.1, .12, IR, 'flrtb', **K); w.sign('name', 21.4, 11.6, .12, 5., 2.2)
+    [w.box(8.475+i*3.75-.2, 8.475+i*3.75+.2, 8.4, 15.4, 0, .22, CL, 'flrt', **K) for i in range(3)]; w.box(0, 24.2, ZB, ZB+.18, -.5, .1, IR, 'flrt', **K); w.box(D0, D1, zo-.02, zo+.45, -.1, .12, IR, 'flrtb', **K); w.sign('name', 21.35, 12.3, .12, 4.6, 1.15); w.sign('sub', 21.35, 11.2, .12, 4.6, .8)
     s.quad([(D0, dep, zo), (D1, dep, zo), (D1, .0, zo), (D0, .0, zo)], WH, **K); w.side(D0, g, zo, -dep, 0, B, True, **K); w.side(D1, g, zo, -dep, 0, B, False, **K)
     k = edge(s, (D0, dep), (D1, dep), 23); k.face(0, D1-D0, g, 3.2, 0, CL, **K); lights(k, 0, D1-D0, 3.2, 5.6, .02, FR, None, 9, None, 2.4, .08); k.face(0, D1-D0, 5.6, zo, 0, CL, **K)
     for x in np.linspace(D0+2.2, D1-2.2, 4): [tube(s, [(x, y, g), (x, y, zo)], .42, CL, 14) for y in (2.2, 9.)]
