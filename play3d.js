@@ -290,8 +290,8 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(viewDistance + 200, 48, 24),
         q+=(broad-.5)*vec2(1.3,-.95);
         vec3 sampleCloud=nSlope(q);float shape=sampleCloud.x;
         vec2 q2=turn*q*2.11+vec2(17.2,8.9);
-        vec2 q3=turn*q2*2.07+vec2(-8.4,11.5);
-        float density=.50*shape+.30*n(q2)+.20*n(q3);
+        vec2 q3=turn*q2*2.67+vec2(-8.4,11.5);
+        float density=.47*shape+.29*n(q2)+.24*n(q3);
         if(detail>.5){ density=.93*density+.07*n(turn*q3*2.31+vec2(2.7,29.4)); }
         density+=(broad-.5)*.09;
         float threshold=mix(.725,.235,cover);

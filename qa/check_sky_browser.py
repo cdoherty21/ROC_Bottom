@@ -36,19 +36,40 @@ with sync_playwright() as p:
             if(!sky)throw Error('Existing live sky material not found');
             window.qaSky=sky;window.qaOldSky=sky.material.fragmentShader;
             r.clock().running=false;
-            r.setView({x:r.me.x,y:r.me.y,altitude:r.groundAt(r.me.x,r.me.y)+4.6,yaw:.75,pitch:.27,fov:70});
+            // Same public Liberty Pole plaza reference view for every condition,
+            // aimed above the skyline so cloud detail occupies useful pixels.
+            const x=-703,y=530,h=r.groundAt(x,y)+3.2;
+            window.qaView={x,y,h,yaw:20*Math.PI/180,pitch:22*Math.PI/180,fov:76};
+            r.setView({x,y,altitude:h,yaw:qaView.yaw,pitch:qaView.pitch,fov:qaView.fov});
             return {detail:sky.material.uniforms.detail.value,x:r.me.x,y:r.me.y,renderer:r.renderer.getContext().getParameter(r.renderer.getContext().RENDERER)};
         }""")
         assert setup["detail"] == 0, setup
         print("Live release", release, setup, flush=True)
-        page.wait_for_timeout(1500)
+        # Wait for nearby detailed facades, not merely terrain/spawn. Gray
+        # temporary building silhouettes would obscure the visual comparison.
+        page.wait_for_function("""()=>{
+            const r=roc3d,s=r.buildings(),ready=r.scene.children.filter(o=>o.visible&&o.name.startsWith('photoreal ')&&o.getObjectByName('block')?.visible===false);
+            const sibley=ready.some(o=>/sibley/i.test(o.name));
+            return s.far+s.near>=6&&s.pictures>=20&&sibley&&s.loading===0;
+        }""",timeout=210_000)
+        print("Detailed facades ready", page.evaluate("roc3d.buildings()"), flush=True)
         results = []
         for kind, clock in [("sun","day"),("wet","dusk"),("rain","day"),("snow","day"),("sun","night")]:
             # Weather is existing runtime logic. Capture both shaders in one task,
             # no changing camera/tick/scene/light/materials between renders.
-            images = page.evaluate("""({proposed,kind,clock})=>{
-                const r=roc3d,w=r.weather(),sky=window.qaSky,mat=sky.material;
-                w.sky=null; w.set({...r.shell().settings,weather:kind,time:clock,clock:'frozen'});
+            page.evaluate("""({kind,clock})=>{
+                const r=roc3d,w=r.weather();w.sky=null;w.set({...r.shell().settings,weather:kind,time:clock,clock:'frozen'});
+            }""", {"kind":kind,"clock":clock})
+            page.wait_for_function("Math.abs(qaSky.material.uniforms.night.value-roc3d.weather().targetNight)<.06",timeout=40_000)
+            images = page.evaluate("""({proposed})=>{
+                const r=roc3d,w=r.weather(),sky=window.qaSky,mat=sky.material,v=window.qaView;
+                // Set the actual camera and sky frame directly, not merely a
+                // queued view override that may be one rendered frame late.
+                r.camera.position.set(v.x,v.h,-v.y);
+                r.camera.lookAt(v.x-Math.sin(v.yaw)*Math.cos(v.pitch),v.h+Math.sin(v.pitch),-v.y-Math.cos(v.yaw)*Math.cos(v.pitch));
+                r.camera.fov=v.fov;r.camera.updateProjectionMatrix();r.camera.updateMatrixWorld();
+                sky.position.copy(r.camera.position);
+                const underlay=r.scene.getObjectByName('underlay');if(underlay)underlay.position.set(v.x,v.h-40,-v.y);
                 mat.uniforms.night.value=w.targetNight;
                 mat.uniforms.sunDir.value.copy(w.api.sunDir);
                 mat.uniforms.sunCol.value.copy(w.api.sun.color);
@@ -61,11 +82,11 @@ with sync_playwright() as p:
                 };
                 const old=capture(window.qaOldSky),updated=capture(proposed);
                 return {old,updated};
-            }""", {"proposed": proposed, "kind": kind, "clock": clock})
+            }""", {"proposed": proposed})
             a,b=[Image.open(io.BytesIO(base64.b64decode(images[k].split(",",1)[1]))).convert("RGB") for k in ("old","updated")]
             assert a.size == b.size
             delta = ImageStat.Stat(ImageChops.difference(a,b)).mean
-            assert max(delta) > .35, f"Shader failed to change visible output: {kind} {clock} {delta}"
+            assert max(delta) > 2., f"Shader failed to change visible output: {kind} {clock} {delta}"
             name=f"{kind}-{clock}"
             a.save(out/(name+"-before.png")); b.save(out/(name+"-after.png"))
             results.append((name,a,b))
