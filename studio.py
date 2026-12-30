@@ -371,6 +371,13 @@ class Handler(BaseHTTPRequestHandler):
                 name = path.rsplit("/", 1)[-1]
                 if name in names:
                     return self.send_data((folder/name).read_bytes(), mime="application/octet-stream")
+            # Public bundled field recordings only, not audio elsewhere on disk.
+            if re.fullmatch(r"/audio/field/(?:[a-z0-9_-]+\.mp3|sources\.json)", path):
+                folder = ROOT / "audio" / "field"
+                file = folder / path.rsplit("/",1)[1]
+                if file.is_file() and not file.is_symlink() and file.resolve().parent == folder.resolve():
+                    return self.send_data(file.read_bytes(), mime="audio/mpeg" if file.suffix == ".mp3" else "application/json")
+                return self.send_data({"error":"Field recording unavailable"},404)
             if path in STATIC:
                 name,mime=STATIC[path]
                 if path.startswith("/vendor/rapier") and not (ROOT/name).is_file(): vendor_rapier.ensure()

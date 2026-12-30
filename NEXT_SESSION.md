@@ -1,6 +1,6 @@
 # Next session: start here
 
-Bug pass, December 30: aircraft wheels stand on the paving, phone buttons no longer overlap, flying works by touch, and lane paint stops at junctions where both streets are split in the map (`world_streets.py` version 11; the map rebuilds itself on GitHub after a push to main).
+Bug pass, December 30: aircraft wheels stand on the paving, phone buttons no longer overlap, flying works by touch, and lane paint stops at junctions where both streets are split in the map (`world_streets.py` version 11). The lane paint is NOT live yet: `map-data` has it, but the public build uses the older map pinned in `cloud/regional-release.json`. Making it live needs a new region extension built and checked against the new map, then a new pin (docs/REGIONAL_PLACEHOLDERS.md).
 
 Airport and flying, December 30: [docs/AIRPORT.md](docs/AIRPORT.md) covers the ROC airfield, round-the-clock traffic, 11 flyable aircraft and the far landscape. Next there: owner review, frame rate on a real graphics card, runways on the minimap, terminal interior.
 
