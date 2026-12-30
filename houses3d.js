@@ -12,6 +12,7 @@ import * as THREE from './vendor/three.module.min.js';
 import {decorativeFacadeCable} from './utility_visual_core.mjs';
 import {fitHeight, frontageDetails} from './medium_building_core.mjs';
 import {mediumPhotoSurface} from './medium_building_photo.js';
+import {faceWeather,wearVertex} from './facade_weathering_core.mjs';
 
 const D = Math.PI / 180;
 export const FAMILIES = {
@@ -80,7 +81,7 @@ export function storeysFor(height, area) {
  * height: LiDAR top or explicit source height above base, or null; front: unit vector toward the street (or null); family: from blockFamily;
  * key: block key for the siding palette; roofColour: '#rrggbb' from the aerial photo or null.
  */
-export function planHouse({id, ring, base, height, front, family, key, roofColour, garage, wallColour, wallMaterial, roofSource, roofShape, preserveHeight=false, heightEvidence=null, wallMaterialSource=null}) {
+export function planHouse({id, ring, base, height, front, family, key, roofColour, garage, wallColour, wallMaterial, roofSource, roofShape, preserveHeight=false, heightEvidence=null, wallMaterialSource=null, weatherFeature=null}) {
   const fam = FAMILIES[garage ? 'garage' : family] || FAMILIES.ranch;
   const box = orientedBox(ring); if (!box) return null;
   const area = Math.abs(ringArea(ring));
@@ -111,7 +112,7 @@ export function planHouse({id, ring, base, height, front, family, key, roofColou
     if (s > .5 && (!frontEdge || s > frontEdge.score)) frontEdge = {i, ax, ay, bx, by, nx, ny, L, score: s};
   }
   if (preserveHeight && !frontEdge) for(let i=0;i<ring.length;i++){const [ax,ay]=ring[i],[bx,by]=ring[(i+1)%ring.length],L=Math.hypot(bx-ax,by-ay);if(L>=1.65&&(!frontEdge||L>frontEdge.L)){frontEdge={i,ax,ay,bx,by,L,nx:(ccw?by-ay:ay-by)/L,ny:(ccw?ax-bx:bx-ax)/L,score:0,estimated:true};}}
-  return {id, ring, base, eave, rise, box, area, storeys, foundation, preserveHeight, garage: !!garage, family: garage ? 'garage' : family, roof,
+  return {id, ring, base, eave, rise, box, area, storeys, foundation, preserveHeight, weatherFeature, garage: !!garage, family: garage ? 'garage' : family, roof,
     overhang: .35, siding, sidingKind: masonry ? wallMaterial : fam.siding, shutters: !!fam.shutters, roofColour: roofColour || ['#4a4a4c', '#5a4f46', '#41464b', '#665f55', '#34373b'][n % 5],
     porch: frontEdge && fam.porch ? fam.porch : null, frontEdge,
     evidence: {footprint: 'OpenStreetMap', height: source, roof_colour: roofSource || (roofColour ? 'aerial photo sample' : 'estimated'),
@@ -250,18 +251,18 @@ function garageDoorTex() {
 // Mesh building
 
 class Geo {
-  constructor() { this.p = []; this.uv = []; this.c = []; }
-  tri(a, b, c, ua, ub, uc, col) { this.p.push(...a, ...b, ...c); this.uv.push(...ua, ...ub, ...uc); for (let k = 0; k < 3; k++) this.c.push(col.r, col.g, col.b); }
+  constructor() { this.p = []; this.uv = []; this.c = []; this.wear=[]; }
+  tri(a, b, c, ua, ub, uc, col) { this.p.push(...a, ...b, ...c); this.uv.push(...ua, ...ub, ...uc); for (let k = 0; k < 3; k++) this.c.push(col.r, col.g, col.b); if(this.weather||this.wear.length){if(!this.wear.length)this.wear=new Array((this.p.length/3-3)*4).fill(0);for(const v of [a,b,c])this.wear.push(...wearVertex(this.weather,v));} }
   quad(a, b, c, d, ua, ub, uc, ud, col) { this.tri(a, b, c, ua, ub, uc, col); this.tri(a, c, d, ua, uc, ud, col); }
   build() {
     if (!this.p.length) return null;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.computeVertexNormals(); return g;
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); if(this.wear.length===this.p.length/3*4)g.setAttribute('rocWear',new THREE.Int16BufferAttribute(this.wear,4)); g.computeVertexNormals(); return g;
   }
 }
 const MATS = {};
-function mats() {
+function mats(low=false) {
   if (MATS.wall) return MATS;
   MATS.wall = {};
   for (const kind of ['clapboard', 'vinyl', 'shingle', 'brick', 'stone', 'concrete']) for (const sh of [false, true]) {
@@ -275,7 +276,7 @@ function mats() {
         diffuseColor.rgb *= mix(vColor.rgb, vec3(1.), trim);
       `);
     };
-    mediumPhotoSurface(wall,kind,{mode:"house",shutters:sh,gain:1.15});
+    mediumPhotoSurface(wall,kind,{mode:"house",shutters:sh,gain:1.15,low});
     MATS.wall[kind + sh] = wall;
   }
   MATS.roof = mediumPhotoSurface(new THREE.MeshStandardMaterial({map: shingleTex(), vertexColors: true, roughness: .92, side: THREE.DoubleSide}),"aggregate",{gain:.95});
@@ -292,7 +293,7 @@ const WHITE = new THREE.Color(1, 1, 1);
  * Returns {group, colliders: [{rings, top, base}], disposables}.
  */
 export function buildHouses(plans, {V, ground, low = false}) {
-  const M = mats(), group = new THREE.Group(); group.name = 'houses';
+  const M = mats(low), group = new THREE.Group(); group.name = 'houses';
   const walls = {}, roof = new Geo(), trim = [], doors = [], gdoors = [], porches = [], colliders = [], facadeCable=[];
   const box = (list, x, y, z, w, h, dep, rot) => list.push({x, y, z, w, h, dep, rot});
   const foundation = new THREE.Color(0x928e86); let detailBudget=low?120:480;
@@ -304,6 +305,7 @@ export function buildHouses(plans, {V, ground, low = false}) {
     const ring = p.ring;
     for (let i = 0; i < ring.length; i++) {
       const a = ring[i], b = ring[(i + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < .05) continue;
+      wg.weather=faceWeather(p.weatherFeature||{id:p.id},{family:p.family,style:p.sidingKind,a,b,base:p.base,height:p.eave-p.base,street:p.frontEdge?.i===i,allowIvy:!p.garage&&p.frontEdge?.i!==i});
       const ts = [0, 1];
       for (const cr of R.creases) {
         const [aa, ab] = R.local(...a), [ba, bb] = R.local(...b), fa = cr.ka * aa + cr.kb * ab - cr.c, fb = cr.ka * ba + cr.kb * bb - cr.c;

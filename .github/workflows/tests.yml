@@ -92,6 +92,7 @@ jobs:
       - run: node --test tests/test_dataroc.mjs
       - run: node tests/test_architecture.mjs
       - run: node tests/test_medium_buildings.mjs
+      - run: node tests/test_facade_weathering.mjs
       - run: node --check city.js
       - run: node tests/test_browser_panel.js
       - run: node tests/test_studio_update.js
