@@ -198,3 +198,17 @@ test('arrival at snapped approach does not claim that inaccessible pin was reach
   Object.assign(gps,{position:()=>({x:100,y:0,driving:false}),route,target:route.destination,pin:[100,350],name:'Airport public approach',status,hud,mini:{},showMini:false,request:1,draw(){}});
   assert.equal(gps.canFastTravel(),false);gps.guide(1000);assert.match(status.textContent,/Mapped approach reached.*not airfield/);assert.equal(gps.route,null);
 });
+
+test('regional route corridor retains mapped connectivity and excludes distant graph memory',async()=>{
+ await import('../cloud/gps_core.js');
+ const {RoadGraph,approachBounds}=window.ROCGps, a=[0,0],b=[100,100],bounds=approachBounds(a,b);
+ const r=[{points:[[0,0],[100,0],[100,100]],tags:{highway:'residential'}},{points:[[10000,10000],[10200,10000]],tags:{highway:'residential'}}];
+ const local=new RoadGraph(r,()=>true,{mode:'walk',bounds}),full=new RoadGraph(r,()=>true,{mode:'walk'});
+ assert.equal(local.edges.length,2);assert.equal(full.edges.length,3);
+ assert.deepEqual(local.approach(a,b),full.approach(a,b));
+});
+
+test('selected waypoint targeting remains lavender, not a separate yellow cursor',()=>{
+ const css=require('node:fs').readFileSync(require('node:path').join(__dirname,'../gps.css'),'utf8');
+ assert.match(css,/#gps-reticle\.on-pin\{color:#c6a5ff/);
+});

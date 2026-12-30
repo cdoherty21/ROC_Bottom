@@ -24,7 +24,7 @@
     push(v) { const a = this.a; let i = a.push(v)-1; while (i) { const p = (i-1) >> 1; if (a[p][0] <= a[i][0]) break; [a[p], a[i]] = [a[i], a[p]]; i = p; } }
     pop() { const a = this.a, r = a[0], v = a.pop(); if (a.length) { a[0] = v; let i = 0; for (;;) { let c = 2*i+1; if (c >= a.length) break; if (c+1 < a.length && a[c+1][0] < a[c][0]) c++; if (a[i][0] <= a[c][0]) break; [a[c], a[i]] = [a[i], a[c]]; i = c; } } return r; } }
   class RoadGraph {
-    constructor(features, covered = () => true, {mode='drive',airport=null}={}) {
+    constructor(features, covered = () => true, {mode='drive',airport=null,bounds=null}={}) {
       this.mode=mode;this.airport=airport;
       this.nodes = []; this.edges = []; this.adj = []; this.grid = new Map(); this.names = new Map(); this.ways = []; const ids = new Map();
       const node = p => { const k = p[0]+','+p[1]; let i = ids.get(k); if (i === undefined) { i = this.nodes.length; ids.set(k, i); this.nodes.push(p); this.adj.push([]); } return i; };
@@ -35,6 +35,7 @@
         const finish = () => { if (run.length > 1) this.ways.push({bb: [Math.min(...run.map(p => p[0])), Math.min(...run.map(p => p[1])), Math.max(...run.map(p => p[0])), Math.max(...run.map(p => p[1]))], pts: run, name, kind}); run = []; };
         for (let i = 0; i+1 < pts.length; i++) {
           const a = pts[i], b = pts[i+1], same = a[0] === b[0] && a[1] === b[1];
+          if(bounds&&(Math.min(a[0],b[0])<bounds[0]||Math.max(a[0],b[0])>bounds[2]||Math.min(a[1],b[1])<bounds[1]||Math.max(a[1],b[1])>bounds[3])){if(run.length)finish();continue;}
           if (same || ![0, .25, .5, .75, 1].every(s => {const x=a[0]+(b[0]-a[0])*s,y=a[1]+(b[1]-a[1])*s;return covered(x,y)&&(!airportInside([x,y],airport)||PUBLIC_AIRPORT.has(name));})) { if (run.length && !same) finish(); continue; }
           if (collect) { if (!run.length) run.push(a); run.push(b); }
           const u = node(a), v = node(b), len = dist(a, b), id = this.edges.length; this.edges.push([u,v,len,fwd,rev,name,kind,!(FOOT.has(kind)||/^(motorway|trunk)|_link$/.test(kind)||t.bridge&&t.bridge!=='no'||t.tunnel&&t.tunnel!=='no'||Number(t.layer)||t.indoor==='yes')]);
@@ -111,5 +112,6 @@
         const fam = kind.replace(/_link$/, ''); tiers[/motorway|trunk/.test(fam) ? 0 : /primary|secondary/.test(fam) ? 1 : fam === 'tertiary' ? 2 : 3].push({points: [p, q], name, tags: {highway: kind}}); }
       const out = []; for (let t of tiers) { const room = limit-out.length; if (room <= 0) break; if (t.length > room) t = Array.from({length: room}, (_, i) => t[Math.floor(i*t.length/room)]); out.push(...t); } return out; }
   }
-  root.ROCGps = {RoadGraph, MAJOR};
+  function approachBounds(start,end,margin=2000){const cell=2000;return [Math.floor((Math.min(start[0],end[0])-margin)/cell)*cell,Math.floor((Math.min(start[1],end[1])-margin)/cell)*cell,Math.ceil((Math.max(start[0],end[0])+margin)/cell)*cell,Math.ceil((Math.max(start[1],end[1])+margin)/cell)*cell];}
+  root.ROCGps = {RoadGraph, MAJOR,approachBounds};
 })(typeof window === 'undefined' ? globalThis : window);
