@@ -51,15 +51,16 @@ const BIRD_FILES=[
 const RECORDINGS={
  'step-hard':Array.from({length:9},(_,i)=>'hard-'+i),
  'step-grass':Array.from({length:9},(_,i)=>'grass-'+i),
+ 'step-damp':Array.from({length:11},(_,i)=>'damp-'+i),
  'step-gravel':Array.from({length:8},(_,i)=>'gravel-'+i), 'step-metal':Array.from({length:8},(_,i)=>'grate-'+i),'step-asphalt':Array.from({length:12},(_,i)=>'asphalt-'+i),'step-wet':Array.from({length:8},(_,i)=>'wet-'+i),'step-mud':Array.from({length:8},(_,i)=>'mud-'+i),'step-run':Array.from({length:10},(_,i)=>'run-'+i),
- 'swim':['splash'],'water-entry':['splash'],'land':['land','landing-hard'],'body-impact':['body-impact'],
+ 'swim':['splash'],'water-entry':['splash'],'land':['land'],'landing-hard':['landing-hard'],'soft-body-impact':Array.from({length:3},(_,i)=>'soft-impact-'+i),'body-impact':['body-impact'],'car-impact':['body-impact'],
  'door-open':['door-open'],'door-close':['door-close'],'room-door':['room-door'],
  'signal-tick':Array.from({length:6},(_,i)=>'indicator-'+i),'gear-shift':['gear'],'engine-stop':['engine-stop'],
  'traffic-pass':['pass'],'cat':['cat'],'ui-select':['click-0','click-1','click-2'],'ui-open':['click-1'],'ui-close':['click-2'],
  'flatlined':['land'],'cuffed':['land'],'target-hit':['land'],
  'horn':['horn'],'horn-heavy':['horn-heavy'],'engine-start':['engine-start'],
  'engine-idle':['engine-idle'],'engine-heavy':['engine-heavy'],'engine-load':['engine-load'],'road':['road-hiss'],'engine-sport-idle':['engine-sport-idle'],'engine-sport-load':['engine-sport-load'],'engine-heavy-load':['engine-heavy-load'],'engine-rev':['engine-rev'],'engine-sport-rev':['engine-sport-rev'],'tire-slip':['tire-slip'],
- 'city':['city'],'wind':['wind'],'rain':['rain'],'bin':['bin'],'bird-flap':['flap'],'seat':['wood'],'cloth':['wood'],'siren':['siren'],'underground':['train'],'train-open':['room-door'],'train-close':['room-door'],'bird':BIRD_FILES,'drip':Array.from({length:6},(_,i)=>'drip-'+i),'river-flow':['river-flow'],'waterfall':['waterfall']
+ 'city':['city'],'wind':['wind'],'rain':['rain'],'bin':['bin'],'bird-flap':['flap'],'seat':['cloth-1','cloth-2'],'cloth':['cloth-0','cloth-1','cloth-2'],'siren':['siren'],'underground':['train'],'train-open':['room-door'],'train-close':['room-door'],'bird':BIRD_FILES,'drip':Array.from({length:6},(_,i)=>'drip-'+i),'river-flow':['river-flow'],'waterfall':['waterfall']
 };
 const decoded=new Map(),loading=new Map(),unavailable=new Set();
 const recordingURL=name=>{const u=new URL('./audio/field/'+name+'.mp3',import.meta.url);u.search=new URL(import.meta.url).search;return u;};
@@ -77,7 +78,7 @@ export function preloadRecordings(){if(preloadPromise)return preloadPromise;prel
 async function loadBank(){
  // Small compressed bank; common interactions load first.. Fetch batches so the tile streamer
  // isn't competing with dozens of simultaneous audio requests.
- const names=[...new Set(['hard-0','engine-idle','engine-load','door-open','door-close','city','horn','gear','click-0','road-hiss','bird-robin-0','bird-cardinal-0','bird-chickadee-0','bird-0',...BIRD_FILES,...Object.values(RECORDINGS).flat()])];
+ const names=[...new Set(['hard-0','asphalt-0','grass-0','damp-0','engine-idle','engine-load','door-open','door-close','city','horn','gear','click-0','road-hiss','bird-robin-0','bird-cardinal-0','bird-chickadee-0','bird-0',...BIRD_FILES,...Object.values(RECORDINGS).flat()])];
  for(let i=0;i<names.length;i+=5)await Promise.all(names.slice(i,i+5).map(loadRecording));
  return decoded.size;
 }
@@ -87,18 +88,35 @@ function recordedLoop(name,bus=master){
  const src=a.createBufferSource(),g=a.createGain();src.buffer=b;src.loop=true;g.gain.value=0;src.connect(g).connect(bus);src.start();return {src,g};
 }
 function finishLoop(v){if(!v||!ctx)return;const a=ctx;v.g.gain.setTargetAtTime(0,a.currentTime,.05);try{v.src.stop(a.currentTime+.25);}catch{}v.src.onended=()=>{v.src.disconnect();v.g.disconnect();};}
+// A rain-soaked street is not standing water, and damp grass is not mud.
+// Gait affects impact/stride, not the type of substrate.
+export function footstepCue(surface='concrete',strength=.7){
+ const wet=surface.endsWith('-wet'),base=surface.replace(/-wet$/,'');
+ if(base==='water')return 'step-wet';
+ if(base==='mud')return 'step-mud';
+ if(base==='grass')return 'step-grass';
+ if(base==='metal')return 'step-metal';
+ if(base==='gravel'||base==='dirt')return 'step-gravel';
+ if(wet)return 'step-damp';
+ if(strength>=.85&&base==='concrete')return 'step-run';
+ return base==='asphalt'?'step-asphalt':'step-hard';
+}
+export function landingCue(surface='concrete'){
+ const base=surface.replace(/-wet$/,'');return base==='water'?'water-entry':['concrete','asphalt','metal'].includes(base)?'landing-hard':'land';
+}
 export class Footsteps {
- play(surface='concrete',strength=.7){
-  cueCounts['legacy-footstep']=(cueCounts['legacy-footstep']||0)+1;
-  const wet=surface.endsWith('-wet'),base=surface.replace(/-wet$/,'');
-  const name=base==='grass'?(wet?'step-mud':'step-grass'):base==='water'?'step-wet':base==='metal'?'step-metal':base==='gravel'?'step-gravel':base==='asphalt'?'step-asphalt':strength>=.9?'step-run':'step-hard';
-  soundCue(name,{gain:strength*.75,cooldown:.05});
-  // Wet shoes are a separate quiet, short layer on hard pavement; mud already
-  // contains the liquid contact and should not trigger a duplicate splash.
-  if(wet&&base!=='grass'&&base!=='water')soundCue('step-wet',{gain:strength*.26,cooldown:.07});
+ constructor(){this.step=0;}
+ play(surface='concrete',strength=.7,rel=null){
+  const name=footstepCue(surface,strength), variant=this.step++;
+  // Tiny alternating contact weight (not a second sound) avoids an identical
+  // repeated heel strike. No extra liquid cue on damp ground.
+  const gain=strength*.68*(variant%2?.93:1.04);
+  if(soundCue(name,{gain,cooldown:.05,rel,variation:variant})){cueCounts['legacy-footstep']=(cueCounts['legacy-footstep']||0)+1;return true;}
+  return false;
  }
  splash(strength){soundCue('swim',{gain:strength*.45});}
- thud(strength=1){soundCue('land',{gain:Math.min(1,strength)});}
+ land(surface,strength=1){soundCue(landingCue(surface),{gain:Math.min(.9,strength),cooldown:.1});}
+ thud(strength=1){soundCue('soft-body-impact',{gain:Math.min(.9,strength)});}
 }
 export function vehicleSoundProfile(kind,spec={}){
  if(spec.electric)return 'electric';
@@ -134,7 +152,7 @@ export class VehicleAudio {
  stop(){this.horn(false);this.on=false;for(const n of Object.values(this.loops))finishLoop(n);this.loops={};}
  horn(down){if(down&&!this.hornHeld){this.hornHeld=true;cueCounts['legacy-horn']=(cueCounts['legacy-horn']||0)+1;soundCue(this.kind==='heavy'?'horn-heavy':'horn',{gain:.65,cooldown:.2});}if(!down)this.hornHeld=false;}
  crank(ok=true){if(ok&&this.kind!=='electric')soundCue('engine-start',{gain:.6});else if(!ok)soundCue('gear',{gain:.4});cueCounts['legacy-ignition']=(cueCounts['legacy-ignition']||0)+1;}
- crash(strength){soundCue('body-impact',{gain:Math.min(.85,.16+strength*.035),cooldown:.18});}
+ crash(strength){soundCue('car-impact',{gain:Math.min(.85,.16+strength*.035),cooldown:.18});}
 }
 export function blip(kind,rel={x:0,y:0}){if(kind==='horn'||kind==='siren')soundCue(kind,{gain:kind==='horn'?.45:.2,rel,cooldown:kind==='siren'?3:.2});}
 export class Siren {
@@ -246,4 +264,4 @@ export function waterAudio(fall=0,river=0){
  }
 }
 
-export function audioDiagnostics(){return {state:ctx?.state||'locked',unlocked,worldQuiet,lowpass:failureFilter,settings:{...settings},recorded:true,birdCalls:birds.played,unavailableRecordings:unavailable.size,activeVoices:voices.size,maxVoices:maximumVoices,bufferCount:decoded.size,loopCount:loopVoices.size,cues:{...cueCounts}};}
+export function audioDiagnostics(){return {state:ctx?.state||'locked',unlocked,worldQuiet,lowpass:failureFilter,settings:{...settings},recorded:true,birdCalls:birds.played,unavailableRecordings:unavailable.size,activeVoices:voices.size,maxVoices:maximumVoices,bufferCount:decoded.size,bufferBytes:[...decoded.values()].reduce((n,b)=>n+(b.length||0)*(b.numberOfChannels||1)*4,0),loopCount:loopVoices.size,cues:{...cueCounts}};}

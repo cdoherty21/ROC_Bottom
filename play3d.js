@@ -2699,12 +2699,35 @@ const moveEnv = {solid: characterPointSolid, capsuleSolid: characterSolid, physi
  return physics.moveCharacter(m,dx,dy,dz);
 }, rail: (x,y,nx,ny,z)=>Water.railBlocks(x,y,nx,ny,z), ground: (x, y, z) => walkGroundAt(x, y, z), loaded: (x, y) => loaded(x, y)};
 let lookTarget = null; // where Connor's head turns (play3d sets it from points of interest)
-function surfaceAt(x, y) {
-  const w=Water.waterAt(x,y);if(w&&me.z<w.level+.15)return 'water';
-  const wet=WEATHER?WET.value:0,kind=groundSurfaceAt(x,y,true);
-  if(sibleyHall.height(x,y,me.z)!==null)return 'concrete';
-  const surface=['vehicle','road','parking','driveway'].includes(kind)?'asphalt':kind==='sidewalk'||kind==='plaza'?'concrete':kind==='grass'||kind==='park'||kind==='other'?'grass':(walkGroundAt(x,y)-groundAt(x,y)>.1?'asphalt':'grass');
-  return surface+(wet>.4?'-wet':'');
+// Audio-only substrate lookup. It follows rendered ground, including the
+// coarse street-strip fallback, without changing collision or nav surfaces.
+function surfaceAt(x,y,z=me.z){
+  const w=Water.waterAt(x,y),deck=Water.deckAt(x,y,z+.35);
+  if(sibleyHall.height(x,y,z)!==null)return 'concrete';
+  const damp=WEATHER&&WET.value>.4?'-wet':'';
+  if(deck!==null&&Math.abs(z-deck)<.45){const rd=Water.roadDeckAt(x,y,z+.35);return (rd!==null&&Math.abs(z-rd)<.45?'asphalt':'concrete')+damp;}
+  if(w&&z<w.level+.15)return 'water';
+  if(!world||!stream)return 'grass'+damp;
+  const size=world.size,cx=Math.floor(x/size),cy=Math.floor(y/size),tile=stream.cache.get(`${size}:${cx}:${cy}`),local=[x-cx*size,y-cy*size];
+  if(tile?.streets){
+    const kind=groundSurfaceAt(x,y,true);if(kind==='sidewalk')return 'concrete'+damp;if(kind==='vehicle')return 'asphalt'+damp;
+    for(const q of tile.streets){if(!['bike','plaza'].includes(q.kind)||!q.rings?.length)continue;if(insideRing(...local,q.rings[0])&&!q.rings.slice(1).some(h=>insideRing(...local,h)))return (q.kind==='plaza'?'concrete':'asphalt')+damp;}
+  }else{
+    let sidewalk=false;
+    for(const f of tile?.features||[]){
+      if(f.kind!=='road')continue;const t=f.tags||{},hw=t.highway;
+      if((t.bridge&&t.bridge!=='no')||(t.tunnel&&t.tunnel!=='no')||t.indoor==='yes'||Number(t.layer)<0||(['footway','cycleway','path','pedestrian'].includes(hw)&&Number(t.layer)>0)||['steps','construction','proposed'].includes(hw))continue;
+      const path=['footway','path','cycleway','pedestrian'].includes(hw),major=['motorway','trunk','primary','secondary','tertiary'].includes(hw),w=Number(t.width),lanes=Number(t.lanes),half=w>0&&w<40?w/2:path?1:lanes>0&&lanes<=10?lanes*1.65:major?5:3.2;
+      const hasWalk=!path&&t.sidewalk!=='no'&&t.sidewalk!=='none'&&['primary','secondary','tertiary','residential','living_street','unclassified'].includes(hw);
+      for(let i=1;i<(f.points?.length||0);i++){
+        const [ax,ay]=f.points[i-1],[bx,by]=f.points[i],dx=bx-ax,dy=by-ay,len=Math.hypot(dx,dy);if(len<.01)continue;
+        const u=((x-ax)*dx+(y-ay)*dy)/len,v=((y-ay)*dx-(x-ax)*dy)/len;if(u<0||u>len||Math.abs(v)>half+1.8)continue;
+        if(Math.abs(v)<=half){if(!path)return 'asphalt'+damp;sidewalk=true;}
+        else if(hasWalk&&(v>0?t.sidewalk!=='right':t.sidewalk!=='left'))sidewalk=true;
+      }
+    }if(sidewalk)return 'concrete'+damp;
+  }
+  return 'grass'+damp;
 }
 function update(dt) {
   if (!me.ready || failure.active || TRAVEL) return;
@@ -2780,8 +2803,8 @@ function update(dt) {
   physics.syncCharacter(me,true);physics.stepWalking(dt);
   for (const e of events) {
     if (e === 'footstep') steps.play(surfaceAt(me.x, me.y), me.gait === 'sprint' ? 1 : me.gait === 'crouch' ? .25 : me.gait === 'walk' ? .5 : .75);
-    else if (e === 'land' || e === 'step') { if (e === 'land' && (me.lastFall ?? 0) < -4) { steps.play(surfaceAt(me.x, me.y), .9); rig.shake(.12); } }
-    else if (e === 'hardland') { soundCue('land',{gain:.8});rig.shake(.4); steps.play(surfaceAt(me.x, me.y), 1.2); input?.rumble('walk', .6, .3, 180); }
+    else if (e === 'land' || e === 'step') { if (e === 'land' && (me.lastFall ?? 0) < -4) { steps.land(surfaceAt(me.x,me.y),.48); rig.shake(.12); } }
+    else if (e === 'hardland') { steps.land(surfaceAt(me.x,me.y),.85);rig.shake(.4); input?.rumble('walk', .6, .3, 180); }
     else if (e === 'knockdown') { rig.shake(.7); steps.thud(); input?.rumble('walk', 1, .5, 300); OW?.hurt?.(Math.min(40, -(me.lastFall ?? -12) * 2.2), 'fall'); }
     else if (e === 'stagger') { rig.shake(.35); steps.thud(.5); input?.rumble('walk', .5, .4, 160); }
     else if (e === 'vault' || e === 'climb') {steps.play(surfaceAt(me.x, me.y), .6);soundCue('cloth',{gain:.7});}
@@ -3333,7 +3356,7 @@ async function start() {
   try {
     const data = gameplayData;
     if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, renderer, physics, physicsDrive:new RapierDriveAdapter(physics,preparePhysics), me, cam, keys, input, colliderHit, characterSolid, vehicleHullHit, walkGroundAt, vehicleGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
-      saveNow:writeSave, wardrobeReady:()=>actorWardrobeSettled, stream: () => stream, sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, storyPreview, busy: () => controlsLocked()||!!impactBody||inspector.open||!!SHELL?.paused||!!FLIGHT?.active, playing:()=>!!SHELL?.playing&&!SHELL?.paused&&!controlsLocked(), failureActive:()=>failure.active, failure:(kind,reset)=>kind==='flatlined'?failure.TriggerFlatlined(reset):failure.TriggerCuffed(reset), storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock:physicalKnock,
+      saveNow:writeSave, wardrobeReady:()=>actorWardrobeSettled, stream: () => stream, sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), audioSurfaceAt:(x,y,z)=>surfaceAt(x,y,z), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, storyPreview, busy: () => controlsLocked()||!!impactBody||inspector.open||!!SHELL?.paused||!!FLIGHT?.active, playing:()=>!!SHELL?.playing&&!SHELL?.paused&&!controlsLocked(), failureActive:()=>failure.active, failure:(kind,reset)=>kind==='flatlined'?failure.TriggerFlatlined(reset):failure.TriggerCuffed(reset), storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock:physicalKnock,
       world: () => ({day: CLOCK?.day ?? 0, hour: CLOCK?.hour ?? 19, rain: WEATHER?.kind === 'rain', weather: WEATHER?.kind, season: WEATHER?.season, night: NIGHT.value, density: density(CLOCK?.hour ?? 19)})});
   } catch (e) { console.warn('Open-world layer unavailable', e); }
   try {
@@ -3879,6 +3902,6 @@ function setView(v) {
   if (v?.hero) { [me.x, me.y] = v.hero; me.z = groundAt(me.x, me.y); hero.root.visible = true; } // pictures with the player in them
 }
 let lowCeiling = 9;
-window.roc3d = {get flight(){return FLIGHT;},audio:audioDiagnostics,streetDetailStats:surveyDetailStats,utilityStreetscape:()=>utilityStreetscape.stats(),sewer:()=>sewers,physics:()=>physics.stats(),failure:()=>failure.sample(),failureAudio,buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, renderReview:present, horizon:()=>streetHorizon, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, vehicleGroundAt, characterSolid, vehicleHullHit, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; return {ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
+window.roc3d = {get flight(){return FLIGHT;},audio:audioDiagnostics,audioSurfaceAt:surfaceAt,streetDetailStats:surveyDetailStats,utilityStreetscape:()=>utilityStreetscape.stats(),sewer:()=>sewers,physics:()=>physics.stats(),failure:()=>failure.sample(),failureAudio,buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, renderReview:present, horizon:()=>streetHorizon, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, vehicleGroundAt, characterSolid, vehicleHullHit, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; return {ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
 start().catch(e => { if(SHELL)SHELL.bootFailed?.(String(e.message||e));else $('loading').textContent='3D view failed to start: '+String(e.message||e);console.error(e); });
 

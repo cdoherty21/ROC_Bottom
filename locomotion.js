@@ -217,7 +217,7 @@ export function stepMover(m, inp, dt, env) {
     }
   }
   // Footfalls for audio: one per stride (longer at higher speed).
-  if (m.grounded && m.speed > .3) { m.stride += m.speed * dt; const len = .55 + m.speed * .13; if (m.stride > len) { m.stride -= len; ev.push('footstep'); } }
+  if (m.grounded && moved > .003 && m.speed > .3 && !ev.some(e=>e==='land'||e==='hardland'||e==='knockdown')) { m.stride += moved; const len = .48 + Math.min(7,m.speed) * .16; if (m.stride >= len) { m.stride -= len; ev.push('footstep'); } } else if (!m.grounded || m.speed < .1 || ev.some(e=>e==='land'||e==='hardland'||e==='knockdown')) m.stride=0;
   return ev;
 }
 // Knock the player down (car hit, explosion of paint, falling off something tall). Strength scales the slide.
