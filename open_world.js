@@ -1016,7 +1016,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
 
   const viewDir = () => { const d = new THREE.Vector3(); camera.getWorldDirection(d); return {x: d.x, y: -d.z}; };
   const world = () => { const v = viewDir(); return {player: {x: driving ? car.x : me.x, y: driving ? car.y : me.y, heading: driving ? car.heading : me.heading, speed: driving ? Math.abs(car.speed) : me.speed}, nav, viewer: {x: camera.position.x, y: -camera.position.z, dirX: v.x, dirY: v.y}}; };
-  const frustum = new THREE.Frustum(), pm = new THREE.Matrix4();
+  const frustum = new THREE.Frustum(), pm = new THREE.Matrix4(), pedBounds=new THREE.Sphere(new THREE.Vector3(),1.65);
   const hidden = (x, y) => !frustum.containsPoint(V3(x, y, groundAt(x, y) + 1)) || Math.hypot(x - me.x, y - me.y) > 120;
 
   // Place the car on the nearest drivable street to its spot, along the road.
@@ -1654,20 +1654,25 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
         }
         live.add(p.id); const m = meshFor(pedPool, p.id, () => pedModel(p.look, null, p.persona));
         const d = Math.hypot(p.x - me.x, p.y - me.y);
-        m.visible = d < 130; m.position.copy(V3(p.x, p.y, walkGroundAt(p.x, p.y)));
+        m.position.copy(V3(p.x, p.y, walkGroundAt(p.x, p.y)));
+        // Skinned actor meshes deliberately disable per-mesh frustum culling.
+        // A padded root sphere safely skips the entire *offscreen* rig while
+        // retaining its simulation and assets; visible detail is untouched.
+        pedBounds.center.copy(m.position);pedBounds.center.y+=.9;
+        m.visible=d<130&&frustum.intersectsSphere(pedBounds);
         const yaw=p.heading-Math.PI/2, turn=m.userData.pedYaw===undefined?0:Math.atan2(Math.sin(yaw-m.rotation.y),Math.cos(yaw-m.rotation.y));
         m.rotation.y=m.userData.pedYaw===undefined?yaw:m.rotation.y+turn*(1-Math.exp(-dt*10));m.userData.pedYaw=m.rotation.y;
         const speed=['wait','down','getup','recover'].includes(p.state)?0:(p.motion??p.speed??0);
         // Match clip cadence to actual translation: waiting, blocked walkers,
         // slow strollers, and joggers no longer all play the same walk loop.
-        if (d < 70 && (d < 18 || !hidden(p.x,p.y))) {
+        if (d < 70 && (d < 12 || m.visible)) {
           m.userData.anim.setCharacterId?.(p.persona);
           m.userData.anim.update(dt, {speed, grounded: true, vz: 0, heading: p.heading, turnRate:dt>0?turn/dt:0,
             action: p.state === 'down' ? 'knockdown' : p.state === 'getup' ? 'getup' : null, actionT: 1.3 - (p.getT || 0),
             talking: p.act === 'talk' || p.act === 'listen', look: p.act === 'phone' ? phoneLook(p) : p.act === 'listen' ? V3(me.x, me.y, me.z + 1.6) : null});
           pedGesture(m,p,d,dt);
         }
-        if (d < 30 && (d < 12 || !hidden(p.x,p.y)) && !['down', 'getup'].includes(p.state)) { m.updateMatrixWorld(true); m.userData.anim.plant?.(dt, (x, z) => walkGroundAt(x, -z), {moving:speed}); }
+        if (d < 30 && (d < 8 || m.visible) && !['down', 'getup'].includes(p.state)) { m.updateMatrixWorld(true); m.userData.anim.plant?.(dt, (x, z) => walkGroundAt(x, -z), {moving:speed}); }
       });
       for (const pool of [carPool, pedPool]) for (const [id, m] of pool) if (!live.has(id)) { root.remove(m); m.traverse(o => o.skeleton?.dispose()); pool.delete(id); }
       updateRoute();

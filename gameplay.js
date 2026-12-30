@@ -669,7 +669,7 @@ export class Traffic {
     // Sample several nearby legal candidates; favor walking toward the player's
     // neighborhood from the edge of view, rather than spawning a full grid away.
     let best=null;
-    for(let i=0;i<14;i++){
+    for(let i=0;i<18;i++){
       const slot=slots[Math.floor(this.rand()*slots.length)],{e,s}=slot;
       const p=this.pedPoint(e,s,(this.rand()<.5?-1:1)*(e.half+2.2),ctx,true);
       if(!p||ctx.sidewalk?.(p.x,p.y)!==true||!ctx.hidden(p.x,p.y))continue;
@@ -678,7 +678,12 @@ export class Traffic {
       const local=streetLife(p.x,p.y,this.hour,this.rain,this.day);if(local.lot)continue;
       const approach=(Math.cos(p.heading)*(P.x-p.x)+Math.sin(p.heading)*(P.y-p.y))/d;
       const front=ctx.viewer?(ctx.viewer.x*(p.x-P.x)+ctx.viewer.y*(p.y-P.y))/d:0;
-      const score=local.activity+Math.max(0,approach)*.8+Math.max(-.25,front)*.5+(e.walkway?.4:0)-Math.abs(d-35)/80;
+      // Prefer a real approach which soon enters the view, not an actor
+      // placed in sight. If no such continuation exists, retain ordinary trips.
+      const ahead=along(e,Math.min(e.len,s+13),p.side);
+      const arrives=!ctx.hidden(ahead.x,ahead.y)&&ctx.sidewalk?.(ahead.x,ahead.y)===true&&
+        !ctx.blocked?.(ahead.x,ahead.y);
+      const score=local.activity+Math.max(0,approach)*.8+Math.max(-.25,front)*.4+(e.walkway?.4:0)-Math.abs(d-30)/80+(arrives?2.4:0);
       if(!best||score>best.score)best={e,s,p,score};
     }
     return best;
@@ -708,11 +713,16 @@ export class Traffic {
   }
   pickCarSpot(P, ctx) {
     const {slots, weight} = this.localCarDemand(P);
-    for (let k = 0; k < 8 && weight; k++) {
+    let fallback=null;
+    for (let k = 0; k < 10 && weight; k++) {
       const slot = weightedPick(slots, weight, this.carRand), d = Math.hypot(slot.p.x - P.x, slot.p.y - P.y);
-      if (d > (this.regional?30:45) && d < (this.regional?119:200) && this.carSpawnClear(slot.p, ctx)) return slot;
+      if(d <= (this.regional?30:45) || d >= (this.regional?119:200) || !this.carSpawnClear(slot.p,ctx))continue;
+      if(!this.regional)return slot;
+      fallback ||= slot;
+      const ahead=along(slot.e,Math.min(slot.e.len,slot.s+25),laneFor(slot.e));
+      if(!ctx.hidden(ahead.x,ahead.y))return slot;
     }
-    return null;
+    return fallback;
   }
   // Through routes favour the same street and main roads. Service alleys are
   // occasional destinations, not the default path. Existing pedestrian routing is separate.
@@ -733,18 +743,19 @@ export class Traffic {
     return out.reduce((b, n) => Math.hypot(n.to.x - H.x, n.to.y - H.y) < Math.hypot(b.to.x - H.x, b.to.y - H.y) ? n : b);
   }
   busStop(c, ctx = {}) {
+    const riderCap=Math.min(this.maxPeds,ctx.pedCap??this.maxPeds,this.populationTarget?.peds??this.maxPeds)+BUS_EXTRA;
     c.state = 'stop'; c.dwell = 7; c.toStop = 230 + this.rand() * 140;
     const door = along(c.e, c.s, c.e.half + 1.6); c.door = {x: door.x, y: door.y};
     // Riders step off onto the sidewalk.
     const off = c.atHub ? 2 + Math.floor(this.rand() * 3) : Math.floor(this.rand() * 3);
-    for (let i = 0; i < off && this.peds.length < this.maxPeds + BUS_EXTRA; i++) {
+    for (let i = 0; i < off && this.peds.length < riderCap; i++) {
       const s=Math.max(0,c.s-i*1.0),q=this.pedPoint(c.e,s,c.e.half+2.2,ctx);
       if(!q||this.peds.some(p=>Math.hypot(p.x-q.x,p.y-q.y)<.7))continue;
       this.peds.push(this.person({id: 'ped' + this.nextId++, e: c.e, s, state: 'walk', flee: 0, look: Math.floor(this.rand() * 128), ...q, fromBus: c.id},ctx));
       this.alighted++;
     }
     // At the hub, a few people are already waiting on the platform.
-    if (c.atHub) for (let i = 0, n = 1 + Math.floor(this.rand() * 3); i < n && this.peds.length < this.maxPeds + BUS_EXTRA; i++) {
+    if (c.atHub) for (let i = 0, n = 1 + Math.floor(this.rand() * 3); i < n && this.peds.length < riderCap; i++) {
       const s=Math.min(c.e.len,c.s+5+i*2.5),q=this.pedPoint(c.e,s,c.e.half+2.2,ctx);
       if(!q||!this.pedTrace(q,c.door,ctx)||this.peds.some(p=>Math.hypot(p.x-q.x,p.y-q.y)<.7))continue;
       this.peds.push(this.person({id: 'ped' + this.nextId++, e: c.e, s, state: 'board', bus: c.id, flee: 0, look: Math.floor(this.rand() * 128), ...q},ctx));
@@ -1014,6 +1025,7 @@ export class Traffic {
     // Population responds to time of day even if the player waits in one place.
     // Never remove a car the player can see, or remove them all on one frame.
     if ((carCount > maxCars || this.regional&&carCount>=maxCars) && this.maxCars > 0 && this.t >= (this.nextRetire || 0)) {
+      this.nextRetire=this.t+.5;
       const retiring = this.cars.find(c => !c.bus && Math.hypot(c.x - P.x, c.y - P.y) > (carCount>maxCars?100:165) && ctx.hidden(c.x, c.y));
       if (retiring) { this.cars.splice(this.cars.indexOf(retiring), 1); this.nextRetire = this.t + 1.2; }
     } else if (carCount < maxCars && this.t >= (this.nextCarSpawn || 0)) {
@@ -1028,12 +1040,15 @@ export class Traffic {
     }
     this.pedRetireT=Math.max(0,(this.pedRetireT||0)-dt);
     if((this.peds.length>maxPeds||this.regional&&this.peds.length>=maxPeds)&&this.pedRetireT===0&&ctx.sidewalk){
-      const p=this.peds.find(p=>p.state==='walk'&&!p.cross&&!p.act&&!p.visit&&!p.fromBus&&Math.hypot(p.x-P.x,p.y-P.y)>(this.peds.length>maxPeds?75:105)&&ctx.hidden(p.x,p.y));
+      this.pedRetireT=.6;
+      const underserved=this.regional&&!this.peds.some(p=>Math.hypot(p.x-P.x,p.y-P.y)<65&&!ctx.hidden(p.x,p.y));
+      const retireRadius=this.peds.length>maxPeds?75:underserved?65:105;
+      const p=this.peds.find(p=>p.state==='walk'&&!p.cross&&!p.act&&!p.visit&&!p.fromBus&&Math.hypot(p.x-P.x,p.y-P.y)>retireRadius&&ctx.hidden(p.x,p.y));
       if(p){this.peds=this.peds.filter(q=>q!==p);this.pedRetireT=1.5;}
     }
     const allowArrival = !this.regional || this.t >= (this.nextPedSpawn || 0);
-    if (allowArrival && this.regional) this.nextPedSpawn = this.t + .14;
-    for (let tries = 0; allowArrival && this.peds.length < maxPeds && tries < 3; tries++) {
+    if (allowArrival && this.regional) this.nextPedSpawn = this.t + .22;
+    for (let tries = 0; allowArrival && this.peds.length < maxPeds && tries < (this.regional?2:3); tries++) {
       // Existing actor budget, existing hidden/sidewalk checks. One ordinary
       // arrival can have an open public destination, otherwise a normal trip.
       const destinations=tries===0&&this.t>=(this.nextShopArrival||0)&&!ctx.rain&&ctx.ambientShops?.filter(sh=>
