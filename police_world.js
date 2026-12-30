@@ -260,7 +260,7 @@ export function createPolice(o) {
         const sp = Math.abs(v.vx);
         if (sp > 3) {
           const fx = Math.cos(v.heading), fy = Math.sin(v.heading), inside = q => { const dx = q.x - v.x, dy = q.y - v.y, f = dx * fx + dy * fy, s = -dx * fy + dy * fx; return Math.abs(f) < DIMS.len / 2 + .3 && Math.abs(s) < DIMS.width / 2 + .3; };
-          if (!P.driving && !P.down && inside(P)) { o.knockPlayer(v.x, v.y, sp); hurt(sp * 2.2, 'car'); }
+          if (!P.driving && !P.down && inside(P) && Math.abs(P.z-o.groundAt(v.x,v.y))<1.65) { if(o.knockPlayer(v.x,v.y,sp,{x:fx*v.vx,y:.7,z:-fy*v.vx}))hurt(sp*2.2,'car'); }
           for (const p of o.traffic.peds) if (p.state !== 'down' && inside(p)) o.traffic.knock(p, v.x, v.y, sp);
         }
         // Close to a player on foot: stop and get out.

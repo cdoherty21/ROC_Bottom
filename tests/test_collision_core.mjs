@@ -77,3 +77,10 @@ for(let deg=0;deg<360;deg++){
  }
  assert.ok(car.x*c+car.y*s>21 && car.health===100,'scrape '+deg);
 }
+let contacts=[];
+assert.equal(sweepVehiclePlayer(routeFrom,routeTo,dims,{x:0,y:0,z:0},()=>0,h=>contacts.push(h)),false);
+assert.equal(contacts.length,1);assert.ok(Number.isFinite(contacts[0].base));
+assert.equal(sweepVehiclePlayer(routeFrom,routeTo,dims,{x:0,y:0,z:6},()=>0,h=>contacts.push(h)),true);
+assert.equal(contacts.length,1,'bridge separation does not produce an impact');
+assert.equal(sweepVehiclePlayer(routeFrom,routeTo,dims,{x:0,y:0,z:0},()=>NaN,h=>contacts.push(h)),false);
+assert.equal(contacts.length,1,'unknown grade blocks motion without inventing a bodily impact');

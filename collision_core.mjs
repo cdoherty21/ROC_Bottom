@@ -40,7 +40,7 @@ export function vehiclePrism(v,dims,base){const ring=hullRing(v.x,v.y,v.heading|
 export function vehicleContactEnabled({own=false,seated=false,boarding=false,ignore=false,includeOccupied=false}={}){
  return !ignore&&(includeOccupied||!own||!seated||boarding);
 }
-export function sweepVehiclePlayer(from,to,dims,feet,gradeAt){
+export function sweepVehiclePlayer(from,to,dims,feet,gradeAt,onContact=null){
  if(Math.min(Math.hypot(to.x-feet.x,to.y-feet.y),Math.hypot(from.x-feet.x,from.y-feet.y))>14)return true;
  const oldBase=gradeAt(from.x,from.y,from.z);
  if(!Number.isFinite(oldBase))return false;
@@ -51,7 +51,7 @@ export function sweepVehiclePlayer(from,to,dims,feet,gradeAt){
   const t=i/n,x=from.x+(to.x-from.x)*t,y=from.y+(to.y-from.y)*t,heading=from.heading+delta*t,base=gradeAt(x,y,oldBase);
   if(!Number.isFinite(base))return false;
   if(capsuleHitsPrism(feet.x,feet.y,feet.z,vehiclePrism({x,y,heading,kind:to.kind},dims,base))){
-   if(!oldHit||Math.hypot(x-feet.x,y-feet.y)<=Math.hypot(from.x-feet.x,from.y-feet.y)+.001)return false;
+   if(!oldHit||Math.hypot(x-feet.x,y-feet.y)<=Math.hypot(from.x-feet.x,from.y-feet.y)+.001){if(!oldHit)onContact?.({x,y,heading,base});return false;}
   }
  }
  return true;

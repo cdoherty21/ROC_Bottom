@@ -1076,7 +1076,12 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     if(driving&&!boarding)return true;
     const kind=c.kind||TRAFFIC_MIX[idNum(c.id)%TRAFFIC_MIX.length],dims=bodyDims(kind,fleetVariant(kind,idNum(c.id)));
     const z=Number.isFinite(c.z)?c.z:vehicleGroundAt(from.x,from.y,groundAt(from.x,from.y)+.6);
-    return sweepVehiclePlayer({...from,z,kind},c,dims,me,(x,y,ref)=>vehicleGroundAt(x,y,(ref??z)+.6));
+    return sweepVehiclePlayer({...from,z,kind},c,dims,me,(x,y,ref)=>vehicleGroundAt(x,y,(ref??z)+.6),hit=>{
+      if(api.review||api.failureActive?.()||api.busy?.()||boarding||entering||me.swimming||me.action||Math.abs(c.speed)<3.5)return;
+      const dx=c.x-from.x,dy=c.y-from.y,d=Math.hypot(dx,dy);if(d<.001)return;
+      const speed=Math.abs(c.speed),vx=dx/d*speed,vy=dy/d*speed;
+      if(api.knock?.(hit.x,hit.y,Math.min(8,speed*.6),{x:vx,y:.8,z:-vy})) {police.hurt(Math.min(50,speed*2.1),'car');c.shaken=1.2;api.shake?.(.45);soundCue('land',{gain:.8});}
+    });
   }
   const contactEnv={loaded,vehicleGroundAt,railBlocks:Water.railBlocks,waterAt:Water.waterAt,colliderHit};
   const terrainContactEnv={...contactEnv,colliderHit:()=>false};
@@ -1106,9 +1111,9 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   // --- police, health and cash (police_world.js), junction signals and signs (junctions3d.js)
   const police = createPolice({root, V3, groundAt, walkGroundAt, rideZ, colliderHit, walkBlocked, nav, traffic, graph: () => graph, roadAt, loaded, car, hidden, camera, store, toast, low: LOW, godMode: !!api.review,
     officer: officerModel,
-    player: () => ({x: driving ? car.x : me.x, y: driving ? car.y : me.y, speed: driving ? Math.abs(car.vx) : me.speed, driving, heading: driving ? car.heading : me.heading, crouch: !!me.crouch,
+    player: () => ({x: driving ? car.x : me.x, y: driving ? car.y : me.y, speed: driving ? Math.abs(car.vx) : me.speed, driving, heading: driving ? car.heading : me.heading, z:me.z, crouch: !!me.crouch,
       down: me.action?.kind === 'knockdown' || me.action?.kind === 'getup', handsUp: !driving && keys.has('x')}),
-    knockPlayer: (fx, fy, strength) => { if (driving || api.failureActive?.()) return; api.knock?.(fx, fy, Math.min(8, strength)); },
+    knockPlayer: (fx, fy, strength, impact) => { if (driving || api.failureActive?.() || api.review) return false; return api.knock?.(fx, fy, Math.min(8, strength),impact); },
     onRammed: impact => { api.shake?.(Math.min(1, impact / 14)); carAudio.crash(impact); input?.rumble('drive', Math.min(1, impact / 10), .5, 250); },
     endChase: (type, fee, settle) => {
       // Capture the real failure location before getting the player out of a car.
@@ -1415,6 +1420,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     preUpdate(dt) {
       if (!me.ready) return false;
       if(storyLayer.working&&storyLayer.advanceWork(dt))return true;
+      if(me.action?.physicalImpact)return false;
       if(sideLayer.working&&sideLayer.advanceWork(dt))return true;
       if (api.reviewFlying?.()) { if(boarding||entering)cancelInteraction(); if ((roadsT -= dt) <= 0) { roadsT=2; refreshRoads(); } return false; }
       if ((roadsT -= dt) <= 0) { roadsT = driving && Math.abs(car.speed)>20 ? .35 : 2; refreshRoads(); if (!car.placed && !boarding && !pendingCar) placeCar(); }
