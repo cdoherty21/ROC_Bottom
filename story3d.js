@@ -66,6 +66,7 @@ export function createStory(api){
     if(name==='close'){close();return;}
     if(name==='home'||name==='tab'){tab=name==='home'?'home':arg;modal=null;draw();return;}
     if(name==='place-route'&&Object.hasOwn(STORY_SITES,arg)){const p=STORY_SITES[arg];activeRoute=false;close();gps?.navigate?.(p.road,p.label);return;}
+    if(!preview&&tab==='journal'&&api.explorer?.action(name,arg)){draw();return;}
     const next=apps.action(name,arg,phoneContext());if(next){tab=next;modal=null;draw();return;}
     if(!enabled)return;
     if(name==='accept'){const ev=story.accept();if(ev){close();changed(ev);}return;}
@@ -115,7 +116,7 @@ export function createStory(api){
     const action=(id,label,primary=false,arg='')=>`<button data-action="${id}" data-arg="${esc(arg)}" class="${primary?'primary':''}">${esc(label)}</button>`;
     const loc=m?`<small>Story region: ${esc(m.region)}<br>City playtest staging: ${esc(t?.site?.label||STORY_SITES[m.steps[0].site].label)}. Full regional sets and interiors are not available yet.</small>`:'';
     if(tab==='journal'&&preview){content.innerHTML=`<div class="story-card"><div class="story-kicker">ISOLATED MISSION PLAYTEST</div><h3>${esc(preview.title)}</h3><p>${story.finished?'Prototype complete':'Play the existing prototype'}. Campaign saves and earnings are unchanged.</p></div>`;return;}
-    if(tab==='journal'){content.innerHTML=missionMenu(STORY_CATALOG).map(a=>`<div class="story-card"><div class="story-kicker">${esc(a.label)}</div><h3>${esc(a.title)}</h3>`+a.missions.map(m=>`<div class="story-mission locked">${String(m.id).padStart(2,'0')} · ${esc(m.title)} <small>${m.available?'Staging preview':'Not built'}</small></div>`).join('')+'</div>').join('');return;}
+    if(tab==='journal'){content.innerHTML=(api.explorer?.journal()||'')+missionMenu(STORY_CATALOG).map(a=>`<div class="story-card"><div class="story-kicker">${esc(a.label)}</div><h3>${esc(a.title)}</h3>`+a.missions.map(m=>`<div class="story-mission locked">${String(m.id).padStart(2,'0')} · ${esc(m.title)} <small>${m.available?'Staging preview':'Not built'}</small></div>`).join('')+'</div>').join('');return;}
     if(!m&&preview){content.innerHTML='<div class="story-card"><h3>Mission playtest complete</h3><p>Your campaign progress and earnings are unchanged. Return to title to select another mission.</p></div>';return;}
     if(!m){content.innerHTML=`<div class="story-card">${head}<p>All 25 missions completed. Free roam, side jobs and Rochester remain open.</p></div>`;return;}
     if(modal==='restart'){content.innerHTML=`<div class="story-card">${head}<p>Restart this mission from its first objective? Completed missions and earnings remain intact.</p><div class="story-action">${action('yes-restart','Restart mission',true)}${action('no-restart','Cancel')}</div></div>`;return;}
