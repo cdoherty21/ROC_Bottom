@@ -27,6 +27,61 @@ function prismMesh(b,triangulate){
  let off=0;for(const r of rings){for(let j=0;j<r.length;j++){const a=off+j,c=off+(j+1)%r.length;ids.push(a,c,a+n,c,c+n,a+n);}off+=r.length;}
  return {vertices:new Float32Array(vertices),indices:new Uint32Array(ids),origin:toPhysics(origin[0],origin[1],b.base)};
 }
+// Semantic limits (unloaded cells, deck edges and unsupported grade) supplement
+// physical Rapier contacts. They must never trap a car whose footprint already
+// overlaps a limit after a restore or a streamed terrain revision.
+function surfacePoints(x,y,heading,dims){return [[x,y],...hullRing(x,y,heading,dims)];}
+function surfaceMotionAllowed(p,heading,dx,dy,dh,dims,blocked){
+ const distance=Math.hypot(dx,dy),turn=Math.abs(dh)*dims.len*.5,steps=Math.max(1,Math.ceil((distance+turn)/.35));
+ const pointAt=t=>surfacePoints(p.x+dx*t,p.y+dy*t,heading+dh*t,dims);
+ let old=null,cleared=null,unresolved=false;
+ for(let i=1;i<=steps;i++){
+   const states=pointAt(i/steps).map(q=>blocked(...q));
+   unresolved=states.some(Boolean);
+   if(!old&&unresolved){
+     old=pointAt(0).map(q=>blocked(...q));
+     // Before the first invalid sample, all earlier sampled poses were clear.
+     cleared=i>1?old.map(()=>true):old.map(x=>!x);
+   }
+   if(!old)continue;
+   for(let j=0;j<states.length;j++){
+     if(states[j]&&cleared[j])return false; // no new blocked point or re-entry
+     if(!states[j])cleared[j]=true;
+   }
+ }
+ if(!unresolved)return true;
+ // Some pre-existing overlap remains. Only permit a small retreat that has a
+ // provable clear continuation; do not allow driving along or deeper into the
+ // invalid area just because the old footprint was already overlapping it.
+ if(distance<1e-7)return false;
+ const ux=dx/distance,uy=dy/distance,end=pointAt(1);
+ for(let j=0;j<end.length;j++)if(!blocked(...end[j]))cleared[j]=true;
+ for(let extra=.25;extra<=1.5+1e-6;extra+=.25){
+  for(let j=0;j<end.length;j++){
+   const hit=blocked(end[j][0]+ux*extra,end[j][1]+uy*extra);
+   if(hit&&cleared[j])return false;
+   if(!hit)cleared[j]=true;
+  }
+  if(cleared.every(Boolean))return true;
+ }
+ return false;
+}
+function projectSurfaceVelocity(p,heading,velocity,angular,dims,env){
+ const dx=velocity.x*DT,dy=-velocity.z*DT,dh=angular.y*DT;
+ const blocked=(x,y)=>!env.loaded(x,y)||!!env.blocked?.(x,y,p);
+ const allowed=(a,b,h)=>surfaceMotionAllowed(p,heading,a,b,h,dims,blocked);
+ if(allowed(dx,dy,dh))return null; // ordinary driving stays exactly Rapier's
+ // Preserve a tangential component at a semantic limit when the full motion
+ // is rejected. Prefer the component with the greater original speed, never
+ // fabricate acceleration or bypass a physical collider.
+ const candidates=[[dx,0],[0,dy]].sort((a,b)=>Math.hypot(...b)-Math.hypot(...a));
+ for(const [a,b] of candidates)if(Math.hypot(a,b)>1e-7&&allowed(a,b,dh))return {x:a/DT,z:-b/DT,stopYaw:false};
+ if(Math.abs(dh)>1e-7){
+  if(allowed(dx,dy,0))return {x:velocity.x,z:velocity.z,stopYaw:true};
+  for(const [a,b] of candidates)if(Math.hypot(a,b)>1e-7&&allowed(a,b,0))return {x:a/DT,z:-b/DT,stopYaw:true};
+ }
+ return {x:0,z:0,stopYaw:Math.abs(dh)>1e-7&&!allowed(0,0,dh)};
+}
 export class RapierWorld{
  constructor(R,triangulate){
   this.R=R;this.triangulate=triangulate;this.world=new R.World(vec(0,-9.81,0));this.world.timestep=DT;
@@ -213,12 +268,15 @@ export class RapierWorld{
      ctl.updateVehicle(DT,undefined,wheelGroup);
      // A loaded-boundary/closed bridge remains a semantic safety constraint.
      // Rapier owns movement/contacts; do not let a high-speed body leave the loaded simulation.
-     const p=fromPhysics(pos),target=fromPhysics(vec(pos.x+vel.x*DT,pos.y,pos.z+vel.z*DT));
-     // Check the swept front corners as well as origin, since bridge-edge data
-     // remains an authored topology constraint even though contact solver is Rapier.
-     const heading=Math.atan2(-dir.z,dir.x),nextRing=hullRing(target.x,target.y,heading,dims);
-     const boundary=(!env.loaded(target.x,target.y)||env.blocked?.(target.x,target.y,p)||nextRing.some(([x,y])=>!env.loaded(x,y)||env.blocked?.(x,y,p)));
-     if(boundary)body.setLinvel(vec(0,vel.y,0),true);
+     const p=fromPhysics(pos),heading=Math.atan2(-dir.z,dir.x);
+     // Wheel controller applies impulses before this check. Preserve its
+     // current vertical/suspension velocity even when horizontal motion clips.
+     const wheelVelocity=body.linvel(),wheelAngular=body.angvel();
+     const projection=projectSurfaceVelocity(p,heading,wheelVelocity,wheelAngular,dims,env);
+     if(projection){
+       body.setLinvel(vec(projection.x,wheelVelocity.y,projection.z),true);
+       if(projection.stopYaw)body.setAngvel(vec(wheelAngular.x,0,wheelAngular.z),true);
+     }
      const before=body.linvel();this.step();
      const now=body.translation(),after=body.linvel(),q=body.rotation(),f=direction(q),p1=fromPhysics(now);
      const dv=Math.hypot(after.x-before.x,after.z-before.z);impact=Math.max(impact,dv>2?dv:0);

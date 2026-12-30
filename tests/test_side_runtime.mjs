@@ -11,7 +11,7 @@ class Geometry{rotateX(){return this}}
 class M extends G{constructor(geometry,material){super();this.material=material;this.geometry=geometry;this.scale={set(){}}}}
 class Mat{constructor(){this.color={setHex(){}}}}
 const THREE={Vector3:V,Group:G,Mesh:M,RingGeometry:Geometry,OctahedronGeometry:Geometry,BoxGeometry:Geometry,MeshBasicMaterial:Mat,MeshStandardMaterial:Mat};
-const src=fs.readFileSync(new URL('../side_mission3d.js',import.meta.url),'utf8').replace(/^import .*\n/gm,'').replace('export function createSideMissions','function createSideMissions').replace(/\(\)=>import\('\/[^']+'\)/g,"()=>Promise.reject(Error('test: unavailable'))");
+const src=fs.readFileSync(new URL('../side_mission3d.js',import.meta.url),'utf8').replace(/\r\n/g,'\n').replace(/^import .*\n/gm,'').replace('export function createSideMissions','function createSideMissions').replace(/\(\)=>import\('\/[^']+'\)/g,"()=>Promise.reject(Error('test: unavailable'))");
 const sandbox=vm.createContext({THREE,SIDE_MISSIONS,sideById,sidePendingReason,SideMissions,nearSide});
 vm.runInContext(src,sandbox);
 const root=new G(),memory=new Map(),cash=new Map(),routes=[],toasts=[],lines=[];
