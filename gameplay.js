@@ -1,3 +1,4 @@
+import {AmbientStops} from './ambient_stops.mjs';
 import {BLOCKS, PLACES} from './street_activity.mjs';
 import {personaFor, paceFor, PERSONAS} from './world_sim.js';
 import {TRAFFIC_COUNTS} from './traffic_counts.mjs';
@@ -586,7 +587,8 @@ export class Traffic {
   // metres (and at the hub) to let pedestrians off and on, and turn back toward the hub when far away.
   constructor(graph, {maxCars = 10, maxPeds = 16, seed = 7, busHub = null, maxBuses = 2, regional = false} = {}) {
     this.regional = regional;
-    this.fuelSeed=seed;this.busHub = busHub; this.maxBuses = maxBuses; this.boarded = 0; this.alighted = 0;
+    this.fuelSeed=seed;this.ambientStops=new AmbientStops();
+    this.busHub = busHub; this.maxBuses = maxBuses; this.boarded = 0; this.alighted = 0;
     this.g = graph; this.maxCars = maxCars; this.maxPeds = maxPeds; this.cars = []; this.peds = []; this.nextId = 1; this.t = 0; this.events = [];
     let s = seed; this.rand = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     // Car arrivals/routes must not change pedestrian personality or conversation streams.
@@ -666,7 +668,7 @@ export class Traffic {
       this.peds.push(this.person({id: 'ped' + this.nextId++, e: c.e, s, state: 'board', bus: c.id, flee: 0, look: Math.floor(this.rand() * 128), ...q},ctx));
     }
     // Waiting pedestrians nearby walk to the door.
-    for (const p of this.peds) if (p.state === 'walk' && !p.cross && !p.fromBus && Math.hypot(p.x - c.door.x, p.y - c.door.y) < 22 && this.pedTrace(p,c.door,ctx) && this.rand() < .7) { p.state = 'board'; p.bus = c.id; }
+    for (const p of this.peds) if (p.state === 'walk' && !p.cross && !p.visit && !p.fromBus && Math.hypot(p.x - c.door.x, p.y - c.door.y) < 22 && this.pedTrace(p,c.door,ctx) && this.rand() < .7) { p.state = 'board'; p.bus = c.id; }
   }
   // A random point on a road between minD and maxD from `near`: {e, s} or null.
   pickSpot(near, minD, maxD) {
@@ -820,6 +822,7 @@ export class Traffic {
   // A pedestrian hit by a car or knocked over: falls, slides a little, lies there, gets up and runs off.
   knock(p, fromX, fromY, strength = 5) {
     if (p.state === 'down') return false;
+    p.visit=null;
     const dx = p.x - fromX, dy = p.y - fromY, L = Math.hypot(dx, dy) || 1, push = Math.min(7, strength * .5);
     Object.assign(p, {cross: null, act: null, motion: 0, state: 'down', downT: Math.min(9, 3 + strength * .25), getT: 0, vx: dx / L * push, vy: dy / L * push, from: {x: fromX, y: fromY}, heading: Math.atan2(-dy, -dx)});
     this.events.push({type: 'knocked', id: p.id, x: p.x, y: p.y, strength}); return true;
@@ -974,6 +977,7 @@ export class Traffic {
       if (c.wait > (c.bus ? 30 : 9) && ctx.hidden(c.x, c.y)) c.gone = true;
     }
     this.cars = this.cars.filter(c => !c.gone);
+    this.ambientStops.schedule(this.t,this.peds,ctx);
     for (const p of this.peds) {
       p.motion=0;
       if (p.state === 'down') { // on the ground: slide to a halt, lie there, get up
@@ -987,7 +991,7 @@ export class Traffic {
       p.socialCooldown=Math.max(0,(p.socialCooldown||0)-dt);
       let near = ctx.commotion?.find(m => Math.hypot(m.x - p.x, m.y - p.y) < (m.r || 16));
       if (!near && p.wary > 0 && Math.hypot(P.x - p.x, P.y - p.y) < 7) near = {x: P.x, y: P.y}; // remembers the player: keeps a distance
-      if (near && p.state !== 'flee') { p.state = 'flee'; p.flee = 3.5; p.from = near; p.act = null; p.cross = null; }
+      if (near && p.state !== 'flee') { p.visit=null; p.state = 'flee'; p.flee = 3.5; p.from = near; p.act = null; p.cross = null; }
       if (p.state === 'flee') {
         p.flee -= dt;
         const dx = p.x - p.from.x, dy = p.y - p.from.y, L = Math.hypot(dx, dy) || 1, nx = p.x + dx / L * 3.6 * dt, ny = p.y + dy / L * 3.6 * dt;
@@ -1014,6 +1018,7 @@ export class Traffic {
         if((p.retry-=dt)<=0){p.retry=1;if(!this.pedRejoin(p,ctx)&&ctx.hidden(p.x,p.y))p.gone=true;}
         continue;
       }
+      if(p.visit&&this.ambientStops.tick(p,this.t,dt,ctx,this.pedMove.bind(this),this.pedRejoin.bind(this)))continue;
       if(p.cross){
         const q=p.cross, pace=Math.max(1.1,p.pace||1.3);
         if(this.pedMove(p,q,pace,dt,ctx,!!q.detour)){
