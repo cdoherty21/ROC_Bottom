@@ -24,6 +24,8 @@
   "/action_core.mjs": "action_core.mjs",
   "/outdoor_challenge_core.mjs": "outdoor_challenge_core.mjs",
   "/outdoor_activity.mjs": "outdoor_activity.mjs",
+  "/boat_practice.mjs": "boat_practice.mjs",
+  "/boat_activity.mjs": "boat_activity.mjs",
   "/camera_rig.js": "camera_rig.js",
   "/car3d.js": "car3d.js",
   "/car_core.mjs": "car_core.mjs",

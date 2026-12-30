@@ -51,7 +51,7 @@ export const SIDE_MISSIONS=[
  base('SM06',"Gone Fishin’",'Ontario Beach Park boardwalk','Fictional hobby angler',beach,
   'Try a fictional catch-and-release fishing skill challenge.',50,'Fishing challenge trophy',[game(beach,'Start the fishing minigame')],'minigame'),
  base('SM07','Float Your Boat','Irondequoit Bay public-facing park trail','Boating club volunteer',bay,
-  'Buoy slalom with a no-collision score bonus. Await a verified controllable boat course.',70,'Boat trial badge',[],'boat'),
+  'Fictional 3D boating practice: steer between five buoy pairs and stop in the finish circle. No real-map boat physics or navigation.',70,'Boat trial badge',[game(bay,'Start the buoy practice course')],'outdoor'),
  base('SM08','Roc the Block','Parcel 5 downtown public area','Fictional stage musician',plaza,
   'Help with the imaginary local show through a playable original rhythm challenge.',45,'Music challenge trophy',[game(plaza,'Start the rhythm minigame')],'minigame'),
  base('SM09','Flower City Fever','Highland Park public approach','Fictional garden volunteer',highland,
