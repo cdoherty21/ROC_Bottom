@@ -333,5 +333,16 @@
   "/models/people/native-female.glb": "models/people/native-female.glb",
   "/models/people/native-male.glb": "models/people/native-male.glb",
   "/models/people/shoes03-diffuse.jpg": "models/people/shoes03-diffuse.jpg",
-  "/models/people/shoes05-diffuse.jpg": "models/people/shoes05-diffuse.jpg"
+  "/models/people/shoes05-diffuse.jpg": "models/people/shoes05-diffuse.jpg",
+  "/audio/field/bird-cardinal-0.mp3": "audio/field/bird-cardinal-0.mp3",
+  "/audio/field/bird-cardinal-1.mp3": "audio/field/bird-cardinal-1.mp3",
+  "/audio/field/bird-cardinal-2.mp3": "audio/field/bird-cardinal-2.mp3",
+  "/audio/field/bird-cardinal-3.mp3": "audio/field/bird-cardinal-3.mp3",
+  "/audio/field/bird-chickadee-0.mp3": "audio/field/bird-chickadee-0.mp3",
+  "/audio/field/bird-chickadee-1.mp3": "audio/field/bird-chickadee-1.mp3",
+  "/audio/field/bird-chickadee-2.mp3": "audio/field/bird-chickadee-2.mp3",
+  "/audio/field/bird-chickadee-3.mp3": "audio/field/bird-chickadee-3.mp3",
+  "/audio/field/bird-robin-0.mp3": "audio/field/bird-robin-0.mp3",
+  "/audio/field/bird-robin-1.mp3": "audio/field/bird-robin-1.mp3",
+  "/audio/field/bird-robin-2.mp3": "audio/field/bird-robin-2.mp3"
 }
