@@ -53,3 +53,13 @@ const noSpawn=new Traffic(graph,{maxCars:0,maxPeds:4,seed:9});
 for(let t=0;t<10;t+=.1)noSpawn.update(.1,{...routeCtx,hidden:()=>false});
 assert.equal(noSpawn.peds.length,0,'no visible arrival');
 console.log('integrated normal pool visits kiosk with no new population or visible spawning');
+
+// A new flock reuses only existing birds inside mapped, safe, hidden public parks.
+const {parkFlockSite}=await import('../ambient_stops.mjs');
+const park={id:'public-park',tags:{leisure:'park'},points:[[18,-12],[65,-12],[65,12],[18,12],[18,-12]]};
+const site=parkFlockSite([park],{x:0,y:0},5,()=>true,()=>true);
+assert.equal(site.homes.length,5);assert.equal(site.id,'public-park');assert.ok(site.homes.every(([x,y])=>x>18&&x<65&&y>-12&&y<12));
+assert.equal(parkFlockSite([park],{x:0,y:0},5,()=>false,()=>true),null);
+assert.equal(parkFlockSite([{...park,tags:{leisure:'park',access:'private'}}],{x:0,y:0},5,()=>true,()=>true),null);
+assert.equal(parkFlockSite([park],{x:0,y:0},5,()=>true,()=>false),null);
+console.log('mapped park flock placements reuse fixed bird cap, hidden safe homes only');
