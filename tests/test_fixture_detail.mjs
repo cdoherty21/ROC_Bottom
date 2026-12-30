@@ -31,3 +31,22 @@ assert.ok(trunkScale(12,12,[0,'roc-1','Acer',1,6])<trunkScale(12,12,[0,'roc-1','
 assert.equal(trunkScale(12,12,[0,'roc-1','Acer',1]),1);
 const p=fixturePrism({k:'lamp',x:1,y:2,z:3,lampHeight:7.02});assert.ok(Math.abs(p.top-10.02)<1e-8);
 console.log('Photo-context styles, exact retained placements, lens alignment, close LOD caps and municipal DBH/collision passed.');
+// Selected free street art remains tiny, self-contained and optional: no new
+// Meshopt runtime dependency or changed collision/placement scheme.
+const {readFileSync}=await import('node:fs');
+const {createHash}=await import('node:crypto');
+const fixtures={bench:[1592,71608,'bcf83769f160a35690769cff4b55bd6912481a64298cdd8b57b674a667a07ea0'],hydrant:[1654,74556,'8ada5bb059f48b94694a1fa0bcaaaffaf6115eb27e0c0f8ff261724c640de40c'],'stop-sign':[480,54780,'e64f4d8fe9ef948b3e1cdb5670455cf23d3252083fd7ba5ce0206278e8c5272c']};
+const route=JSON.parse(readFileSync('cloud/game_files.json','utf8'));
+for(const [kind,[tris,bytes,sha]] of Object.entries(fixtures)){
+ const f=`models/street/${kind}.glb`,b=readFileSync(f);assert.equal(b.length,bytes);assert.equal(createHash('sha256').update(b).digest('hex'),sha);
+ assert.equal(b.readUInt32LE(0),0x46546c67);assert.equal(b.readUInt32LE(8),b.length);
+ const doc=JSON.parse(b.subarray(20,20+b.readUInt32LE(12)));assert.ok(!doc.extensionsRequired.includes('EXT_meshopt_compression'));
+ assert.equal(doc.meshes.flatMap(m=>m.primitives).reduce((n,p)=>n+doc.accessors[p.indices].count/3,0),tris);
+ assert.ok(doc.images.every(i=>Number.isInteger(i.bufferView)&&!i.uri));assert.ok(doc.materials.length<=2);
+ assert.equal(route['/'+f],f);
+}
+const survey=readFileSync('survey_objects3d.js','utf8'),startup=readFileSync('play3d.js','utf8');
+assert.ok(startup.includes('void loadSurveyArt();'));assert.ok(!/const assetsReady=.*loadSurveyArt\(\)/.test(startup));
+assert.ok(survey.includes('if(s.farMeshes)fill(s.farMeshes,s.items.filter(f=>!wanted.has(f)))'));
+assert.ok(survey.includes('for(const set of detailSets)'));assert.ok(survey.includes('art.get(kind),parts=imported||closeShapes.get(kind)'));
+console.log('Three CC0 PBR GLBs, source-hash pinning, triangle/byte caps, self-contained textures, static routes and nonblocking fallback passed.');

@@ -1,8 +1,56 @@
 // Lightweight metre-scale meshes for photo-detected placements. Shapes and finishes
 // are representative, not individual photogrammetric models. No photos at runtime.
 import * as THREE from '/vendor/three.module.min.js';
+import {GLTFLoader} from '/vendor/three_addons.js';
 import {poleProfile} from './utility_visual_core.mjs';
 import {closeFixtureSelection} from './street_fixture_style.mjs';
+
+// GameAssets.co CC0 LOD2 PBR art, used only for the ordinary near fixtures.
+// It must not replace the corridor-specific stone benches, lamps or poles.
+// The imported art is fitted to the existing collision envelope, not vice versa.
+const ART_FIT=Object.freeze({bench:[1.55,.88,.46],hydrant:[.38,.73,.38],stop_sign:[.76,2.72,.086]});
+const art=new Map(),artLoader=new GLTFLoader();let artReady;
+function editableGeometry(g){
+ // The source uses normalized integer mesh attributes. Bake world transforms
+ // into float attributes so applying a transform cannot clamp quantized data.
+ const out=new THREE.BufferGeometry();
+ for(const [name,a] of Object.entries(g.attributes)){
+   const vals=new Float32Array(a.count*a.itemSize);
+   for(let i=0;i<a.count;i++)for(let j=0;j<a.itemSize;j++)vals[i*a.itemSize+j]=a.getComponent(i,j);
+   out.setAttribute(name,new THREE.BufferAttribute(vals,a.itemSize));
+ }
+ if(g.index)out.setIndex(g.index.clone());return out;
+}
+function prepareArt(kind,gltf){
+ const parts=[],bounds=new THREE.Box3();gltf.scene.updateMatrixWorld(true);
+ gltf.scene.traverse(o=>{if(!o.isMesh||Array.isArray(o.material))return;
+   const g=editableGeometry(o.geometry);g.applyMatrix4(o.matrixWorld);g.computeBoundingBox();bounds.union(g.boundingBox);
+   parts.push([g,o.material]);
+ });
+ const size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+ if(!parts.length||![size.x,size.y,size.z].every(v=>Number.isFinite(v)&&v>0))throw Error('Empty street fixture art');
+ const [w,h,d]=ART_FIT[kind],fit=new THREE.Matrix4().makeScale(w/size.x,h/size.y,d/size.z);
+ fit.multiply(new THREE.Matrix4().makeTranslation(-center.x,-bounds.min.y,-center.z));
+ // Both previous and new seat backs must face the same mapped direction.
+ if(kind==='bench')fit.premultiply(new THREE.Matrix4().makeRotationY(Math.PI));
+ for(const [g,m] of parts){g.applyMatrix4(fit);g.computeBoundingSphere();if(m.map)m.map.anisotropy=2;}
+ return parts;
+}
+export function loadSurveyArt(){
+ if(!artReady){
+   artReady=Promise.all(Object.keys(ART_FIT).map(async kind=>{
+     const url=new URL('./models/street/'+kind.replace('_','-')+'.glb',import.meta.url);
+     const v=new URL(import.meta.url).searchParams.get('v');if(v)url.searchParams.set('v',v);
+     // Optional visual data never prevents the street fallback or loading the game.
+     let timeout;try{
+       const gltf=await Promise.race([artLoader.loadAsync(url.href),new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('Street art timeout')),7000);})]);
+       art.set(kind,prepareArt(kind,gltf));
+       for(const set of detailSets){if(set.kind===kind&&!set.farMeshes&&(!set.live||set.group.parent))upgradeNearArt(set);}
+     }catch{}finally{clearTimeout(timeout);}
+   }));
+ }
+ return artReady;
+}
 
 const mat = (color, roughness = .83, metalness = .12) =>
   new THREE.MeshStandardMaterial({color, roughness, metalness});
@@ -252,6 +300,15 @@ export function regionalPoleMeshes(records){
  });
 }
 const detailSets=new Set();let lastDetail=0,lastX=1e9,lastY=1e9,dirty=false;
+function nearMeshes(group,kind,parts,count,imported){
+ return parts.map(([g,m])=>{const mesh=new THREE.InstancedMesh(g,m,count);mesh.name=(imported?'CC0 close street art: ':'Close street detail: ')+kind;mesh.count=0;mesh.visible=false;mesh.receiveShadow=true;mesh.frustumCulled=false;group.add(mesh);return mesh;});
+}
+function upgradeNearArt(set){
+ // A successful lazy load upgrades already-streamed chunks; no boot blocker.
+ for(const mesh of set.meshes){mesh.removeFromParent();mesh.dispose();}
+ set.meshes=nearMeshes(set.group,set.kind,art.get(set.kind),set.items.length,true);
+ set.farMeshes=set.baseMeshes;dirty=true;
+}
 export function tickSurveyObjects(camera,{low=true}={}){
  const now=performance.now();if(now-lastDetail<250&&!dirty)return;lastDetail=now;
  const x=camera.position.x,y=-camera.position.z;
@@ -259,7 +316,9 @@ export function tickSurveyObjects(camera,{low=true}={}){
  if(!dirty&&Math.hypot(x-lastX,y-lastY)<1.4)return;dirty=false;lastX=x;lastY=y;
  const wanted=new Set(closeFixtureSelection(live.flatMap(s=>s.items),x,y,low));
  for(const s of live){const selected=s.items.filter(f=>wanted.has(f));
-   for(const mesh of s.meshes){let n=0;for(const item of selected)mesh.setMatrixAt(n++,item.matrix);mesh.count=n;mesh.visible=n>0;mesh.instanceMatrix.needsUpdate=true;}
+   const fill=(meshes,items)=>{for(const mesh of meshes){let n=0;for(const item of items)mesh.setMatrixAt(n++,item.matrix);mesh.count=n;mesh.visible=n>0;mesh.instanceMatrix.needsUpdate=true;}};
+   fill(s.meshes,selected);
+   if(s.farMeshes)fill(s.farMeshes,s.items.filter(f=>!wanted.has(f)));
  }
 }
 export function surveyDetailStats(){return [...detailSets].reduce((r,s)=>({sets:r.sets+(s.live?1:0),visible:r.visible+(s.meshes[0]?.count||0)}),{sets:0,visible:0});}
@@ -280,7 +339,7 @@ export function addSurveyObjects(group, records, height) {
     accepted.push({...f,z,style:kind,...(f.k==='lamp'?{lampHeight:kind==='lamp_road'?7.02:kind==='lamp_main'?4.80:kind==='lamp_residential'?4.66:4.68}:{}),...(profile?{poleHeight:profile.height}:{} )});
   }
   group.userData.surveyObjects = [...(group.userData.surveyObjects||[]),...accepted];
-  const xform = new THREE.Object3D();
+  const xform = new THREE.Object3D(),baseMeshes=new Map();
   for (const [kind, items] of byKind) for (const [g, m] of shapes.get(kind)) {
     const mesh = new THREE.InstancedMesh(g,m,items.length);
     items.forEach(([f,z,profile],i) => {
@@ -293,12 +352,13 @@ export function addSurveyObjects(group, records, height) {
     mesh.userData.featureIds = items.map(([f])=>f.id || f.src+'-'+f.k+'-'+f.x.toFixed(2)+'-'+f.y.toFixed(2));
     mesh.computeBoundingSphere(); mesh.receiveShadow = true;
     group.add(mesh);
+    if(!baseMeshes.has(kind))baseMeshes.set(kind,[]);baseMeshes.get(kind).push(mesh);
   }
   for(const [kind,items] of byKind){
-    const parts=closeShapes.get(kind);if(!parts)continue;
+    const imported=art.get(kind),parts=imported||closeShapes.get(kind);if(!parts)continue;
     const rows=items.map(([f,z,profile])=>{xform.position.set(f.x,z,-f.y);xform.rotation.y=Number.isFinite(f.rot)?f.rot:0;xform.scale.set(1,profile?.scaleY??1,1);xform.updateMatrix();return {...f,matrix:xform.matrix.clone()};});
-    const meshes=parts.map(([g,m])=>{const mesh=new THREE.InstancedMesh(g,m,rows.length);mesh.name='Close street detail: '+kind;mesh.count=0;mesh.visible=false;mesh.receiveShadow=true;mesh.frustumCulled=false;group.add(mesh);return mesh;});
-    detailSets.add({group,items:rows,meshes,live:false});dirty=true;
+    const meshes=nearMeshes(group,kind,parts,rows.length,imported);
+    detailSets.add({group,kind,items:rows,meshes,baseMeshes:baseMeshes.get(kind),farMeshes:imported?baseMeshes.get(kind):null,live:false});dirty=true;
   }
   return accepted.length;
 }
