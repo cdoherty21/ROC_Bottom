@@ -1,0 +1,111 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-30",
+  "use": "Apartments",
+  "address": "Charlotte Street at North Union Street",
+  "built": "2019",
+  "about": "Fifty apartments. The first homes built on the land where the sunken Inner Loop highway used to run.",
+  "tenants": [
+   {
+    "name": "Charlotte Square on the Loop",
+    "kind": "Apartments",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "Both street sides follow three photographs. The square C mark on the sign is left out. The two back walls are estimates.",
+  "sources": [
+   "https://www.homeleasing.net/charlotte-square-loop",
+   "https://www.swbr.com/design/charlotte-square-on-the-loop/",
+   "https://communityp.com/news-cpc/affordable-building-rochester/"
+  ],
+  "signs": {
+   "name": {
+    "text": "CHARLOTTE SQUARE",
+    "style": "letters",
+    "fg": "#e6e7e6",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "loop": {
+    "text": "ON THE LOOP",
+    "style": "letters",
+    "fg": "#e6e7e6",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://www.homeleasing.net/charlotte-square-loop",
+   "credit": "Home Leasing (looked at only)",
+   "shows": "Orange corner and both streets"
+  },
+  {
+   "url": "https://www.swbr.com/design/charlotte-square-on-the-loop/",
+   "credit": "SWBR architects (looked at only)",
+   "shows": "Whole building from the air and from the street"
+  }
+ ],
+ "evidence": "Three photographs, OSM outline, LiDAR height.",
+ "views": {
+  "charlotteloop-corner": {
+   "note": "Across the corner of Charlotte and Union Streets",
+   "x": 25,
+   "y": 473,
+   "h": 1.7,
+   "yaw": 14,
+   "pitch": 20,
+   "fov": 88,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "charlotteloop-charlotte": {
+   "note": "Along Charlotte Street",
+   "x": -12,
+   "y": 488,
+   "h": 1.7,
+   "yaw": 340,
+   "pitch": 16,
+   "fov": 90,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "charlotteloop-top": {
+   "note": "From above the corner",
+   "x": 38,
+   "y": 462,
+   "h": 26,
+   "yaw": 30,
+   "pitch": -14,
+   "fov": 72,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

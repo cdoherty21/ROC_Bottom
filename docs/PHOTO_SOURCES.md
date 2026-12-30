@@ -236,6 +236,15 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `winthrop10` | [Winthrop Street front](https://540westmain.org/what-harts-closing-means-for-downtown-development-blog-by-calvin-eaton/) | 540 West Main, looked at only |
 | `winthrop10` | [Front close up and south wall](https://www.wxxinews.org/business/2021-08-12/former-harts-local-grocers-building-to-house-new-office-space) | WXXI News, looked at only |
 | `winthrop10` | [Pitkin Street end from the air](https://www.crexi.com/lease/properties/1244870/new-york-the-winthrop) | Crexi, looked at only |
+| `charlottesq` | [Corner by the plaza, whole front from the air](https://www.charlottesquareroc.com/) | Charlotte Square, looked at only |
+| `charlottesq` | [Plaza end and alley side from the air](https://www.homeleasing.net/inner-loop-projects-beginning-take-shape) | Rochester Business Journal, looked at only |
+| `charlottesq` | [Entrance](https://www.apartments.com/charlotte-square-rochester-ny/90qg3b5/) | Apartments.com, looked at only |
+| `charlotteloop` | [Orange corner and both streets](https://www.homeleasing.net/charlotte-square-loop) | Home Leasing, looked at only |
+| `charlotteloop` | [Whole building from the air and from the street](https://www.swbr.com/design/charlotte-square-on-the-loop/) | SWBR architects, looked at only |
+| `charlotterow` | [Plaza corner and the porches](https://www.swbr.com/design/charlotte-square-townhomes/) | SWBR architects, looked at only |
+| `charlotterow` | [Pitkin Street corner from the air](https://thenyhc.org/projects/charlotte-square-development/) | New York Housing Conference, looked at only |
+| `union30` | [Union Street front and south wall](https://www.schweigerderm.com/location/new-york/rochester-14607/) | Schweiger Dermatology Group, looked at only |
+| `union30` | [Side windows](https://www.crexi.com/lease/properties/602919/new-york-30-north-union-street) | Crexi, looked at only |
 | `rge` | [West side and roof from the air](https://riedman.com/commercial-real-estate/riedman-tower/) | Riedman, looked at only |
 | `crescentarea`, `village` | same state records as `rowa` | New York State ITS Geospatial Services | No photographs |
 | `gateway` | [wxxinews.org](https://www.wxxinews.org/local-news/2026-06-22/heres-the-latest-on-changes-coming-to-east-main-this-summer) | WXXI News (looked at only) | East half stripped, 2026 |

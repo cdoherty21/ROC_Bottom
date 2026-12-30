@@ -46,3 +46,28 @@ def eave(s, ring, z, t, over, mat, under=None):
         a, b = cx[i], cx[(i+1) % n]; w = edge(s, a, b, 120+i); l = math.dist(a, b); w.face(0, l, z, z+t, 0, mat, **K)
         c, d = ring[i], ring[(i+1) % n]; s.quad([(*a, z), (*c, z), (*d, z), (*b, z)], under or mat, **K)
     flat_roof(s, cx, z+t)
+
+
+def lap(w, a, b, z0, z1, ops, mat, line, dep=.12, h=.22, d=0.):
+    """Clapboard wall: a cut() with a shadow line under every board, stopped at the openings."""
+    cut(w, a, b, z0, z1, ops, mat, dep, d); z = z0+h
+    while z < z1-.05:
+        X = [a]+[v for l, r, lo, hi in sorted(ops) if lo-.03 < z < hi+.03 for v in (l, r)]+[b]; [w.box(X[i], X[i+1], z-.01, z+.01, d, d+.012, line, 'fb', dens=.08) for i in range(0, len(X), 2) if X[i+1]-X[i] > .02]; z += h
+
+
+def canopy(w, a, b, z, out, metal, t=.14, rods=True):
+    """Flat metal canopy over a door or window, hung on rods."""
+    w.box(a, b, z, z+t, 0, out, metal, 'flrtb', **K)
+    if rods:
+        from scene import tube
+        [tube(w.s, [w.pt(u, z+t, out*.85), w.pt(u, z+t+out*.6, .02)], .014, metal, 4) for u in (a+.15, b-.15)]
+
+
+def porch(w, a, b, z, out, slab, metal, top, step=None):
+    """Raised landing with a railing; step = (from, to) of the opening with stairs down to the walk."""
+    w.box(a, b, -.6, z, 0, out, slab, 'flrt', **K); p, q = step or (a, a)
+    for x, y in ((a, p), (q, b)):
+        if y-x > .3: rail(w, x, y, z, 0, out, metal, top, .95, .22, False)
+    for u in (a, b-.05): m = max(int(out/.25), 1); w.box(u, u+.05, z+.95, z+1.01, 0, out, top, 'lrt', dens=.12); [w.box(u+.015, u+.035, z, z+.95, out*i/m-.01, out*i/m+.01, metal, 'flr', dens=.12) for i in range(1, m)]
+    if step:
+        n = max(int(round(z/.17)), 1); [w.box(p, q, -.6, z-z*(i+1)/n+.001, 0, out+.3*(i+1), slab, 'flrt', dens=.2) for i in range(n)]

@@ -1,0 +1,93 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-30",
+  "use": "Homes",
+  "address": "Charlotte Street, between the plaza and Pitkin Street",
+  "built": "about 2017",
+  "about": "Row houses with small front porches, the second part of Charlotte Square.",
+  "tenants": [
+   {
+    "name": "Charlotte Square row houses",
+    "kind": "Homes",
+    "where": "whole row",
+    "status": "lived in"
+   }
+  ],
+  "evidence": "Charlotte Street front and both corners follow three photographs. The order of the middle houses is approximate. The court side is an estimate. House numbers are left off.",
+  "sources": [
+   "https://www.swbr.com/design/charlotte-square-townhomes/",
+   "https://thenyhc.org/projects/charlotte-square-development/"
+  ],
+  "signs": {}
+ },
+ "photos": [
+  {
+   "url": "https://www.swbr.com/design/charlotte-square-townhomes/",
+   "credit": "SWBR architects (looked at only)",
+   "shows": "Plaza corner and the porches"
+  },
+  {
+   "url": "https://thenyhc.org/projects/charlotte-square-development/",
+   "credit": "New York Housing Conference (looked at only)",
+   "shows": "Pitkin Street corner from the air"
+  }
+ ],
+ "evidence": "Three photographs, OSM outline, LiDAR height.",
+ "views": {
+  "charlotterow-front": {
+   "note": "Across Charlotte Street",
+   "x": -77,
+   "y": 517,
+   "h": 1.7,
+   "yaw": 337,
+   "pitch": 12,
+   "fov": 90,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "charlotterow-corner": {
+   "note": "Corner of Pitkin Street",
+   "x": -27,
+   "y": 503,
+   "h": 1.7,
+   "yaw": 40,
+   "pitch": 14,
+   "fov": 85,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "charlotterow-top": {
+   "note": "From above Pitkin Street",
+   "x": -18,
+   "y": 497,
+   "h": 20,
+   "yaw": 45,
+   "pitch": -16,
+   "fov": 75,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

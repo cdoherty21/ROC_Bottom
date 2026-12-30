@@ -4,7 +4,7 @@ Made by `python3 tools/photoreal/status.py`; do not edit by hand. The same mark 
 
 | Mark | Meaning | Count |
 |---|---|---|
-| Built from real pictures | At least the main front follows photographs or video of that building | 105 buildings, 0 homes |
+| Built from real pictures | At least the main front follows photographs or video of that building | 109 buildings, 0 homes |
 | Estimate | Real outline, style, year and size from public records; no picture was used for its looks | 8435 homes |
 | Invented | Made for the story | 1 |
 | Plain map shape | Not built yet | everything else |
@@ -864,6 +864,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | 245 East Main Street (`main245`) | The entrance is an estimate. |
 | 27 to 33 Chestnut Street (`chestnut33`) | South and west walls are estimates. |
 | 270 on East (`east270`) | North and west walls are estimates. |
+| 30 North Union Street (`union30`) | North wing and back are estimates. |
 | 318 to 328 East Avenue (`eastrow`) | the back and most of the Lawrence Street side are estimates. |
 | 344 East Avenue (`iron344`) | the western bay repeats them. Ornament is simplified. Sides and back are estimates. |
 | 360 East Avenue (`east360`) | Sides and back are estimates. |
@@ -877,6 +878,9 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Bethel Christian Fellowship (`bethel`) | South and east walls are estimates. |
 | Bethel Christian Fellowship, stone church (`asbury`) | A tree hides the wall above the porch, so its three tall windows are estimates, like the east side and the additions behind. |
 | Blue Cross Arena at the War Memorial (`arena`) | Court Street side, window places on the long walls and the plan of the drum are estimates. |
+| Charlotte Square on the Loop (`charlotteloop`) | The two back walls are estimates. |
+| Charlotte Square row houses (`charlotterow`) | The order of the middle houses is approximate. The court side is an estimate. |
+| Charlotte Square, 50 Charlotte Street (`charlottesq`) | The alley side is simplified and the west end is an estimate. |
 | Christ Church (`christchurch`) | The height of the tower roof, the foot of the tower, the side away from East Avenue and the parish house are estimates. |
 | City Place (Duffy-Powers Building) (`cityplace`) | The number of bays was read at an angle: 7 on Main and 10 on Fitzhugh are close estimates. The west and north sides and the roof are estimates. |
 | Clinton Square (`clintonsq`) | north and east repeat them. |

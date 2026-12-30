@@ -155,6 +155,10 @@ A full build takes about 15 minutes on 2 cores. `web/car_core.js` is a copy of `
 | Union Square, 275 East Avenue (key `unionsquare`) | `sites/unionsquare.py` | four pictures, looked at only; OSM outline, height from USGS LiDAR or counted storeys | South and west walls are estimates; shops on Union Street unnamed |
 | 270 on East (key `east270`) | `sites/east270.py` | three pictures, looked at only; OSM outline, height from USGS LiDAR or counted storeys | North and west walls are estimates; far windows placed by eye |
 | The Winthrop, 10 Winthrop Street (key `winthrop10`) | `sites/winthrop10.py` | four pictures, looked at only; OSM outline, height from USGS LiDAR or counted storeys | Windows on the long sides are estimates |
+| Charlotte Square, 50 Charlotte Street (key `charlottesq`) | `sites/charlottesq.py` | five pictures, looked at only; OSM outline, USGS LiDAR heights | Alley side simplified, west end an estimate |
+| Charlotte Square on the Loop (key `charlotteloop`) | `sites/charlotteloop.py` | three pictures, looked at only; OSM outline, USGS LiDAR heights | The two back walls are estimates |
+| Charlotte Square row houses (key `charlotterow`) | `sites/charlotterow.py` | three pictures, looked at only; OSM outline, USGS LiDAR heights | Order of the middle houses approximate; court side an estimate |
+| 30 North Union Street (key `union30`) | `sites/union30.py` | two pictures, looked at only; OSM outline, USGS LiDAR heights | North wing and back are estimates |
 | The Genesee Crown, Parcel 5 (fictional) | `sites/casino.py` | Invented for the story; the real lot is a park. Lit parts are glass quads of kind 10 to 17 (`LIGHTS` in `photoreal3d.js`): bulbs, neon, video wall, gold, jewels, tower lights, gaming hall, mirror floor. They cost no extra draws and stand still for people who ask for less motion. Ramp and dock are doors only. |
 | Connor's house, Crescent Road, Fairport | `sites/crescent.py` | Two listing photographs of the street front (looked at only, not linked: private home); outline and place from NYS building footprints and address points. Back, east end and porch depth estimated. Outside only. |
 

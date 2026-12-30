@@ -1,0 +1,116 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-30",
+  "use": "Apartments",
+  "address": "50 Charlotte Street",
+  "built": "2016",
+  "about": "72 apartments, with a terrace on the roof of the stone street floor and solar panels on top.",
+  "tenants": [
+   {
+    "name": "Charlotte Square",
+    "kind": "Apartments",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "Charlotte Street front and the plaza end follow five photographs. The square C mark on the signs is left out. The alley side is simplified and the west end is an estimate.",
+  "sources": [
+   "https://www.charlottesquareroc.com/",
+   "https://www.charlottesquareroc.com/story/",
+   "https://thenyhc.org/projects/charlotte-square-development/"
+  ],
+  "signs": {
+   "name": {
+    "text": "CHARLOTTE SQUARE",
+    "style": "letters",
+    "fg": "#eef0ee",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "sub": {
+    "text": "AT THE EAST END",
+    "style": "letters",
+    "fg": "#eef0ee",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://www.charlottesquareroc.com/",
+   "credit": "Charlotte Square (looked at only)",
+   "shows": "Corner by the plaza, whole front from the air"
+  },
+  {
+   "url": "https://www.homeleasing.net/inner-loop-projects-beginning-take-shape",
+   "credit": "Rochester Business Journal (looked at only)",
+   "shows": "Plaza end and alley side from the air"
+  },
+  {
+   "url": "https://www.apartments.com/charlotte-square-rochester-ny/90qg3b5/",
+   "credit": "Apartments.com (looked at only)",
+   "shows": "Entrance"
+  }
+ ],
+ "evidence": "Five photographs, OSM outline, LiDAR height.",
+ "views": {
+  "charlottesq-corner": {
+   "note": "Across Charlotte Street from the plaza end",
+   "x": -108,
+   "y": 532,
+   "h": 1.7,
+   "yaw": 33,
+   "pitch": 16,
+   "fov": 85,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "charlottesq-front": {
+   "note": "Along Charlotte Street",
+   "x": -168,
+   "y": 553,
+   "h": 1.7,
+   "yaw": 5,
+   "pitch": 16,
+   "fov": 95,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "charlottesq-top": {
+   "note": "From above Charlotte Street",
+   "x": -120,
+   "y": 520,
+   "h": 30,
+   "yaw": 38,
+   "pitch": -14,
+   "fov": 75,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}
