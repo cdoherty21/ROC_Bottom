@@ -5,6 +5,7 @@ import {Story,canReach} from '/story_core.mjs';
 import {CAST,STORY_SITES} from '/story_campaign.mjs';
 import {STORY_CATALOG,missionMenu,selectableMission} from '/story_menu.mjs';
 import {PhoneApps,PHONE_SHELL,PHONE_CSS,phoneTitle} from '/phone_ui.mjs';
+import {createSocialLayer} from '/social_world_ui.mjs';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const V=(x,y,z)=>new THREE.Vector3(x,z,-y);
 const money=n=>'$'+Math.round(n).toLocaleString('en-US');
@@ -25,6 +26,8 @@ export function createStory(api){
   const pin=new THREE.Mesh(new THREE.ConeGeometry(.26,.6,8),new THREE.MeshBasicMaterial({color:0xf4d186}));pin.rotation.z=Math.PI;pin.position.y=2.15;marker.add(ring,pin);group.add(marker);
   const beam=new THREE.Mesh(new THREE.CylinderGeometry(.12,.40,10,8,1,true),new THREE.MeshBasicMaterial({color:0xe7bd69,transparent:true,opacity:.19,side:THREE.DoubleSide,depthWrite:false}));beam.position.y=5;marker.add(beam);
   const prop=new THREE.Group();group.add(prop);let actor=null,propKey='',sceneKey='',resolved=null,enabled=false,announced=false,tab='home',modal=null,lastSave=0,activeRoute=false,time=0,workAction=null,weatherForced=false;
+  const social=createSocialLayer({root,store,sites:STORY_SITES,player,loaded,resolveWalk,groundAt,gps,makeActor,say,toast,preview:!!preview,
+    context:()=>({...api.phoneWorld?.(),...api.campaignProgress?.(),blocked:!isPlaying()||(enabled&&!!story.stage)||!!api.socialBlocked?.()})});
   function mood(winter){if(weatherForced!==!!winter){weatherForced=!!winter;api.storyWeather?.(weatherForced);}}
   group.visible=false;
   const materials={wood:new THREE.MeshStandardMaterial({color:0x9e7851,roughness:.88}),steel:new THREE.MeshStandardMaterial({color:0x969a99,metalness:.75,roughness:.53}),dark:new THREE.MeshStandardMaterial({color:0x3d4649,roughness:.86}),paper:new THREE.MeshStandardMaterial({color:0xe1daa7,roughness:.95}),red:new THREE.MeshStandardMaterial({color:0x7a4139,roughness:.85}),strap:new THREE.MeshStandardMaterial({color:0x494435,roughness:.83})};
@@ -61,11 +64,15 @@ export function createStory(api){
     if(!isPlaying()||!player().ready||!canOpen())return false;
     globalThis.rocUISound?.('phone');tab=which;modal=kind;phone.hidden=false;keys.clear();document.exitPointerLock?.();draw();phone.querySelector('[data-action=close]').focus();return true;
   }
-  function close(){if(!phone.hidden)globalThis.rocUISound?.('ui-close');if(!phone.hidden&&phone.contains?.(document.activeElement))document.activeElement?.blur?.();phone.hidden=true;modal=null;keys.clear();}
+  function close(){api.sideMissions?.closeView();if(!phone.hidden)globalThis.rocUISound?.('ui-close');if(!phone.hidden&&phone.contains?.(document.activeElement))document.activeElement?.blur?.();phone.hidden=true;modal=null;keys.clear();}
   function act(name,arg){
     if(name==='close'){close();return;}
-    if(name==='home'||name==='tab'){tab=name==='home'?'home':arg;modal=null;draw();return;}
+    if(name?.startsWith('social-')&&social.act(name,arg,close)){if(!phone.hidden)draw();return;}
+    if(name==='home'||name==='tab'){api.sideMissions?.closeView();tab=name==='home'?'home':arg;modal=null;draw();return;}
+    if(api.sideMissions?.act(name,arg,{content,draw,close}))return;
     if(name==='place-route'&&Object.hasOwn(STORY_SITES,arg)){const p=STORY_SITES[arg];activeRoute=false;close();gps?.navigate?.(p.road,p.label);return;}
+    if(name?.startsWith('personal-')){if(!preview)api.personalProgression?.act(name,arg);draw();return;}
+    if(!preview&&tab==='journal'&&api.explorer?.action(name,arg)){draw();return;}
     const next=apps.action(name,arg,phoneContext());if(next){tab=next;modal=null;draw();return;}
     if(!enabled)return;
     if(name==='accept'){const ev=story.accept();if(ev){close();changed(ev);}return;}
@@ -88,10 +95,10 @@ export function createStory(api){
       else {toast('Move to the marked meeting point first.');close();}
     }
   }
-  phone.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.tab){tab=b.dataset.tab;modal=null;draw();}else act(b.dataset.action,b.dataset.arg);});
+  phone.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.tab){api.sideMissions?.closeView();tab=b.dataset.tab;modal=null;draw();}else act(b.dataset.action,b.dataset.arg);});
   phone.addEventListener('submit',e=>{const form=e.target.closest('form[data-form]');if(!form)return;e.preventDefault();const next=apps.submit(form,phoneContext());if(next){tab=next;draw();if(next==='thread')content.scrollTop=content.scrollHeight;}});
   addEventListener('keydown',e=>{
-    if(!isPlaying())return;
+    if(!isPlaying()||e.target?.closest?.('.roc-activity-shade,.roc-outdoor'))return;
     const k=e.key.toLowerCase();
     if(!phone.hidden){
       const editing=e.target?.matches?.('input,textarea,select,[contenteditable=true]');
@@ -108,14 +115,15 @@ export function createStory(api){
   },true);
   function draw(){
     const ctx=phoneContext();phone.querySelector('.ph-screen').classList.toggle('ph-home',tab==='home');phone.querySelector('#ph-time').textContent=ctx.time;phone.querySelector('#ph-app-title').textContent=phoneTitle(tab);
-    content.scrollTop=0;const html=apps.render(tab,ctx);if(html!==null){content.innerHTML=html;return;}
+    if(tab==='personal'){content.scrollTop=0;content.innerHTML=!preview&&api.personalProgression?api.personalProgression.render():'<p class="ph-muted">Personal Garage is available in ordinary free roam.</p>';return;}
+    content.scrollTop=0;if(tab==='social'){content.innerHTML=social.render();return;}if(tab==='side-missions'&&api.sideMissions){content.innerHTML=preview?'<div class="story-card"><h3>Side Missions</h3><p>Optional missions are available in normal free roam, not isolated story previews.</p></div>':api.sideMissions.render();return;}const html=apps.render(tab,ctx);if(html!==null){content.innerHTML=html;return;}
     if(tab==='mission'&&!enabled){content.innerHTML='<div class="story-card"><h3>Story mode</h3><p>The Story Bible campaign is being built. Choose available staging previews from the title menu. Free roam remains open.</p></div>';return;}
     const s=story.state,m=story.mission,stage=story.stage,t=target(),actorName=m?CAST[m.contact].name:'ROC OS',near=stage&&canReach(player(),t,stage.type==='call'?9:3.6)&&!player().driving;
     const head=m?`<div class="story-kicker">ACT ${m.act} · MISSION ${String(m.id).padStart(2,'0')}</div><h3>${esc(m.title)}</h3>`:'<div class="story-kicker">CAMPAIGN</div><h3>Clear Deed, Clean Slate</h3>';
     const action=(id,label,primary=false,arg='')=>`<button data-action="${id}" data-arg="${esc(arg)}" class="${primary?'primary':''}">${esc(label)}</button>`;
     const loc=m?`<small>Story region: ${esc(m.region)}<br>City playtest staging: ${esc(t?.site?.label||STORY_SITES[m.steps[0].site].label)}. Full regional sets and interiors are not available yet.</small>`:'';
     if(tab==='journal'&&preview){content.innerHTML=`<div class="story-card"><div class="story-kicker">ISOLATED MISSION PLAYTEST</div><h3>${esc(preview.title)}</h3><p>${story.finished?'Prototype complete':'Play the existing prototype'}. Campaign saves and earnings are unchanged.</p></div>`;return;}
-    if(tab==='journal'){content.innerHTML=missionMenu(STORY_CATALOG).map(a=>`<div class="story-card"><div class="story-kicker">${esc(a.label)}</div><h3>${esc(a.title)}</h3>`+a.missions.map(m=>`<div class="story-mission locked">${String(m.id).padStart(2,'0')} · ${esc(m.title)} <small>${m.available?'Staging preview':'Not built'}</small></div>`).join('')+'</div>').join('');return;}
+    if(tab==='journal'){content.innerHTML=(api.explorer?.journal()||'')+missionMenu(STORY_CATALOG).map(a=>`<div class="story-card"><div class="story-kicker">${esc(a.label)}</div><h3>${esc(a.title)}</h3>`+a.missions.map(m=>`<div class="story-mission locked">${String(m.id).padStart(2,'0')} · ${esc(m.title)} <small>${m.available?'Staging preview':'Not built'}</small></div>`).join('')+'</div>').join('');return;}
     if(!m&&preview){content.innerHTML='<div class="story-card"><h3>Mission playtest complete</h3><p>Your campaign progress and earnings are unchanged. Return to title to select another mission.</p></div>';return;}
     if(!m){content.innerHTML=`<div class="story-card">${head}<p>All 25 missions completed. Free roam, side jobs and Rochester remain open.</p></div>`;return;}
     if(modal==='restart'){content.innerHTML=`<div class="story-card">${head}<p>Restart this mission from its first objective? Completed missions and earnings remain intact.</p><div class="story-action">${action('yes-restart','Restart mission',true)}${action('no-restart','Cancel')}</div></div>`;return;}
@@ -144,6 +152,7 @@ export function createStory(api){
   }
   function interact(){
     if(workAction)return true;
+    if(phone.hidden&&social.interact(open))return true;
     if(!enabled||phone.hidden===false||!story.stage||story.state.failed)return false;
     const ctx=player(),t=target(),stage=story.stage;
     if(ctx.busy||ctx.driving||!canReach(ctx,t,stage.type==='call'?9:3.6))return false;
@@ -193,6 +202,7 @@ export function createStory(api){
     }else if(actor)actor.visible=false;
   }
   function tick(dt){
+    social.tick(dt);
     if(!enabled||!isPlaying()){group.visible=false;return;}
     if(!announced&&player().ready){announced=true;mood(story.state.active&&story.mission?.id===10);toast(story.finished?'Story complete · K opens the journal':story.stage?'Story resumed · K opens the phone':'Staging preview ready · K opens your phone',4000);if(story.stage)route();else if(!story.finished)open('mission');}
     if(story.stage&&!story.state.failed){
@@ -203,7 +213,7 @@ export function createStory(api){
   }
   function enable(value,quiet=false){enabled=!!value&&!!preview;announced=quiet;if(!enabled){workAction=null;close();clearRoute();group.visible=false;mood(false);}else if(!quiet&&player().ready&&!story.stage&&!story.finished){announced=true;open('mission');}else if(story.stage)route();}
   function hud(){
-    if(!enabled)return null;
+    if(!enabled)return social.hud();
     if(story.finished)return preview?'Mission playtest complete · Return to title':'Story complete · <kbd>K</kbd> Journal';
     if(workAction)return 'Handling item… '+Math.min(100,Math.round(workAction.t/1.15*100))+'%';
     if(!story.stage)return 'New story mission · <kbd>K</kbd> Phone';
@@ -211,6 +221,6 @@ export function createStory(api){
     const q=story.stage,t=target(),ctx=player(),near=canReach(ctx,t,q.type==='call'?9:3.6)&&!ctx.driving;
     return '<b>'+esc(story.mission.title)+'</b> · '+esc(q.text)+(q.type==='work'?' ('+story.state.work+'/'+q.count+')':'')+(q.limit?' · '+clock(q.limit-story.state.elapsed):'')+(near&&q.type!=='drive'?' · <kbd>E</kbd> interact':'')+(q.type==='drive'&&!ctx.driving?' · Drive to marker (vehicle shown cyan on map)':q.type==='drive'&&story.state.vehicle&&ctx.kind!==story.state.vehicle?' · Required: '+esc(story.state.vehicle):'');
   }
-  function drawMap(g,toScreen){if(!enabled||!story.stage||story.state.failed)return;const t=target();if(!t)return;const [x,y]=toScreen([t.x,t.y]);g.save();g.beginPath();g.moveTo(x,y-7);g.lineTo(x+7,y);g.lineTo(x,y+7);g.lineTo(x-7,y);g.closePath();g.fillStyle='#f2c46d';g.strokeStyle='#322710';g.lineWidth=2;g.fill();g.stroke();g.restore();}
+  function drawMap(g,toScreen){social.drawMap(g,toScreen);if(!enabled||!story.stage||story.state.failed)return;const t=target();if(!t)return;const [x,y]=toScreen([t.x,t.y]);g.save();g.beginPath();g.moveTo(x,y-7);g.lineTo(x+7,y);g.lineTo(x,y+7);g.lineTo(x-7,y);g.closePath();g.fillStyle='#f2c46d';g.strokeStyle='#322710';g.lineWidth=2;g.fill();g.stroke();g.restore();}
   return {story,enable,tick,interact,hud,drawMap,open,close,route,target,advanceWork,workPose,get working(){return !!workAction;},get enabled(){return enabled;},get phoneOpen(){return !phone.hidden;},get phone(){return phone;},save:()=>{if(enabled&&preview)story.save();}};
 }

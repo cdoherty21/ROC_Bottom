@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {createRequire} from 'node:module';
+import {Explorer,EXPLORER_ITEMS,EXPLORER_SETS,EXPLORER_KEY,EXPLORER_GEAR,readExplorer,eligibleExplorerPlayer,resolveExplorerMarker,nearestExplorerMarker,arcadePattern} from '../collectibles_core.mjs';
+const require=createRequire(import.meta.url),RegionMap=require('../region_map.js'),region=new RegionMap(require('../cloud/roc_region.json'));
+assert.equal(EXPLORER_ITEMS.length,110);
+assert.equal(new Set(EXPLORER_ITEMS.map(i=>i.id)).size,110);
+assert.equal(new Set(EXPLORER_ITEMS.map(i=>i.area)).size,26);
+assert.deepEqual(EXPLORER_SETS.map(([id])=>EXPLORER_ITEMS.filter(i=>i.set===id).length),[25,20,15,12,10,8,12,8]);
+assert.equal(new Set(EXPLORER_ITEMS.map(i=>region.locate(i.x,i.y)?.town)).size,12);
+for(const i of EXPLORER_ITEMS)assert(region.contains(i.x,i.y),i.id);
+for(let a=0;a<110;a++)for(let b=a+1;b<110;b++)assert(Math.hypot(EXPLORER_ITEMS[a].x-EXPLORER_ITEMS[b].x,EXPLORER_ITEMS[a].y-EXPLORER_ITEMS[b].y)>17);
+assert(EXPLORER_ITEMS.filter(i=>i.set==='gear').every(i=>Object.hasOwn(EXPLORER_GEAR,i.effect)));
+const map=new Map([['roc.story.v1','unchanged'],['roc.wallet.v1','unchanged']]),store={getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v)};
+const first=EXPLORER_ITEMS[0],gear=EXPLORER_ITEMS.find(i=>i.set==='gear'),film=EXPLORER_ITEMS.find(i=>i.set==='photo'),arcade=EXPLORER_ITEMS.find(i=>i.set==='arcade'),paint=EXPLORER_ITEMS.find(i=>i.paint);
+const image='data:image/jpeg;base64,YWJjZA==';
+let e=new Explorer(store);
+assert.equal(e.collect('invalid'),false);
+assert.equal(e.collect(first.id),true);assert.equal(e.collect(first.id),false);
+assert.equal(e.consume(first.id),false);assert.equal(e.consume(gear.id),false);
+assert.equal(e.collect(gear.id),true);assert.equal(e.consume(gear.id),true);assert.equal(e.consume(gear.id),false);
+assert.equal(e.collect(film.id),false);assert.equal(e.collect(film.id,'bad data'),false);assert(e.collect(film.id,image));
+assert(e.collect(paint.id));assert(e.consume(paint.id));
+assert.equal(e.clearArcade(arcade.id),false);assert(e.collect(arcade.id));assert(e.clearArcade(arcade.id));assert(!e.clearArcade(arcade.id));
+e=new Explorer(store);assert.equal(e.state.found.length,5);assert.equal(e.state.used.length,2);assert.equal(e.state.photos[film.id],image);assert.equal(e.state.arcade.length,1);
+assert.equal(map.get('roc.story.v1'),'unchanged');assert.equal(map.get('roc.wallet.v1'),'unchanged');
+assert.equal(new Explorer({getItem:()=>null,setItem:()=>{throw Error('quota')}}).collect(first.id),false);
+assert.deepEqual(readExplorer('bad'),{v:1,found:[],used:[],photos:{},arcade:[]});
+assert.deepEqual(readExplorer(JSON.stringify({v:1,found:[first.id,first.id,'bad'],used:[gear.id,first.id],arcade:[arcade.id]})).found,[first.id]);
+assert.equal(arcadePattern(arcade.id).every(v=>Number.isInteger(v)&&v>=0&&v<4),true);
+assert.deepEqual(arcadePattern(arcade.id),arcadePattern(arcade.id));
+const q={...first,x:0,y:0},env={loaded:()=>true,walkable:()=>true,surface:()=>null,ground:()=>4};
+assert.equal(resolveExplorerMarker(q,env).z,4);
+assert.equal(resolveExplorerMarker(q,{...env,loaded:()=>false}),null);
+assert.equal(resolveExplorerMarker(q,{...env,surface:()=> 'vehicle'}),null);
+assert.equal(resolveExplorerMarker({...q,access:'sidewalk'},env),null);
+assert(resolveExplorerMarker({...q,access:'sidewalk'},{...env,surface:(x,y)=>x>2?'sidewalk':'vehicle'}));
+assert.equal(resolveExplorerMarker(q,{...env,walkable:()=>false}),null);
+const m={...q,z:4},player={ready:true,x:0,y:0,z:4};
+assert.equal(nearestExplorerMarker(player,[m]),m);assert.equal(nearestExplorerMarker({...player,z:8},[m]),null);assert.equal(nearestExplorerMarker({...player,driving:true},[m]),null);assert.equal(eligibleExplorerPlayer({...player,busy:true}),false);
+// Wire the actual renderer layer without WebGL; geometry calls remain separate.
+class Group{constructor(){this.children=[];this.position={set(){}};this.rotation={};this.visible=true;}add(...x){this.children.push(...x);}}
+class Mesh extends Group{constructor(g,material){super();this.material=material;}}
+class Geo{constructor(){}}
+const THREE={Group,Mesh,TorusGeometry:Geo,BoxGeometry:Geo,MeshStandardMaterial:Geo};
+const ctx=vm.createContext({THREE,Explorer,EXPLORER_ITEMS,EXPLORER_GEAR,eligibleExplorerPlayer,nearestExplorerMarker,resolveExplorerMarker,arcadePattern,Math,console});
+const code=fs.readFileSync(new URL('../collectibles3d.js',import.meta.url),'utf8').replace(/^import .*;$/gm,'').replace(/export function /g,'function ');
+vm.runInContext(code,ctx);
+const gameStore=new Map(),mem={getItem:k=>gameStore.get(k),setItem:(k,v)=>gameStore.set(k,v)},root=new Group();let playing=true,pc={ready:true,x:first.x,y:first.y,z:4},uses=0,sounds=0,paintGrants=0;
+const layer=ctx.createExplorer({root,store:mem,loaded:()=>true,walkable:()=>true,surface:()=> 'sidewalk',ground:()=>4,player:()=>pc,enabled:()=>playing,toast(){},sound(){sounds++;},capture:async()=>image,canUseGear:()=>true,useGear(){uses++},paintUnlock:()=>{paintGrants++;return {ok:true}}});
+layer.update(.5);assert(layer.hud().includes(first.label));assert(layer.interact());assert.equal(layer.state.has(first.id),true);assert(!layer.interact());assert.equal(sounds,1);assert(layer.journal().includes(first.label));
+playing=false;layer.update(.5);assert.equal(layer.hud(),'');assert(!layer.interact());playing=true;
+assert(layer.state.collect(gear.id));assert(layer.action('explorer-redeem',gear.id));assert.equal(uses,1);assert(layer.action('explorer-redeem',gear.id));assert.equal(uses,1);
+assert(layer.state.collect(paint.id));assert(layer.action('explorer-redeem',paint.id));assert.equal(paintGrants,1);layer.action('explorer-redeem',paint.id);assert.equal(paintGrants,1);
+assert(layer.state.collect(arcade.id));layer.action('explorer-arcade',arcade.id);layer.action('explorer-arcade-start',arcade.id);for(const n of arcadePattern(arcade.id))layer.action('explorer-arcade-key',String(n));assert(layer.state.state.arcade.includes(arcade.id));assert(layer.journal().includes('Pattern complete!'));
+pc={ready:true,x:film.x,y:film.y,z:4};layer.update(.5);assert(layer.interact());await new Promise(r=>setImmediate(r));assert(layer.state.has(film.id));assert(layer.journal().includes(image));
+console.log('Explorer: 110 distinct in-region discovery anchors, persistent unique claims, capture guard, gear and paint redemption, arcade and renderer interaction passed.');

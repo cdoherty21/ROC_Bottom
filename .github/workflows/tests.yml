@@ -57,8 +57,11 @@ jobs:
       - run: node --test tests/test_startup_overlap.mjs
       - run: node tests/test_story.mjs
       - run: node tests/test_story_menu.mjs
+      - run: node tests/test_minigames.mjs
       - run: node tests/test_phone.mjs
       - run: node tests/test_phone_integration.mjs
+      - run: node --test tests/test_personal_progression.mjs
+      - run: node --test tests/test_social_world.mjs
       - run: node tests/test_reference_looks.mjs
       - run: node tests/test_shared_search.mjs
       - run: node tests/test_relief.mjs
