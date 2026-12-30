@@ -107,3 +107,19 @@ for(const p of geom.drawn)assert.equal(fixturePrism({...p,k:p.k}),null);
 console.log('Flush photographed road decals: source positions, curb support, slope conformance, paint and bridge exclusion, deterministic visual caps, no collisions passed');
 
 }
+
+// Decoded photo uses a new texture identity on both the shared material and
+// existing ground-light material clones. A flag on a stale texture is not
+// enough to prove that the GPU samples the new art.
+{
+ const src=(await import('node:fs')).readFileSync(new URL('../road_surface3d.js',import.meta.url),'utf8');
+ const f=src.slice(src.indexOf('function finishImage('),src.indexOf('function queueImage('));
+ const run=new Function('THREE',f+`
+ let disposed=false;let atlas={anisotropy:2,dispose(){disposed=true;}},bump=null,colorDone=false,normalDone=false,requestedNormal=false;
+ const old=atlas,shared={map:old},clone={map:old},mesh={material:clone,parent:{parent:{}}};
+ const materialMap=new Map([[true,shared]]),loadingMeshes=new Set([mesh]);
+ finishImage('road-surface.webp',{naturalWidth:1024,naturalHeight:1024});return {disposed,shared,clone,old,atlas,loadingMeshes};`);
+ const r=run({Texture:class{constructor(image){this.image=image;this.userData={};}},SRGBColorSpace:'srgb'});
+ assert.ok(r.disposed&&r.shared.map===r.atlas&&r.clone.map===r.atlas&&r.old!==r.atlas&&r.atlas.userData.photo&&r.loadingMeshes.size===0);
+ console.log('Decoded photo texture identity reaches existing ground-light clones; fallback disposed.');
+}

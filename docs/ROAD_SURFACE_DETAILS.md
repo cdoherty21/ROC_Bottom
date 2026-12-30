@@ -25,6 +25,8 @@ displacement maps are shipped. Reproduce via
 `python tools/make_road_surface_atlas.py /path/to/unpacked/asset/folders models/street`.
 The color atlas is used in both modes; Auto optionally loads the normal atlas.
 Images load asynchronously, with a painted flat fallback and no startup wait.
+Decoded images replace the fallback texture identity on both shared materials
+and any already-illuminated tile clones; paint remains above the decal.
 
 ## Placement and budgets
 

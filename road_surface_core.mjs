@@ -68,7 +68,7 @@ function choose(sampler,record,{blocked=()=>false,paint=()=>false,representative
   const [x,y]=localToWorld(f,u,v),p=sampler.at(x,y);
   if(!p||p.kind!==center.kind||Math.abs(p.z-center.z)>.24||blocked(x,y)||(representative&&paint(x,y)))return null;
  }
- return {...f,z:center.z,support:center.kind,cell:f.k==='manhole'?Math.floor(hash(f.x,f.y,5)*2):f.k==='drain'?2:3};
+ return {...f,z:center.z,support:center.kind,painted:samples.some(([u,v])=>paint(...localToWorld(f,u,v))),cell:f.k==='manhole'?Math.floor(hash(f.x,f.y,5)*2):f.k==='drain'?2:3};
 }
 function gutterCandidate(sampler,x,y,nx,ny,side){
  let wasRoad=false;

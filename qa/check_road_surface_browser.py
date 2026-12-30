@@ -12,7 +12,7 @@ TARGET='https://cdoherty21.github.io/ROC_Bottom/'
 MODS={'road_surface3d.js':(ROOT/'road_surface3d.js').read_text(),
       'road_surface_core.js':(ROOT/'road_surface_core.mjs').read_text(),
       'survey_objects3d.js':(ROOT/'survey_objects3d.js').read_text()}
-HOOK="""captureRoadSurfaceReview:(v)=>{setView(v);placeCamera();present();const layers=[...chunks.values()].flatMap(c=>(c.group?.children||[]).filter(m=>m.name==='Flush photographed road surface details').map(m=>({n:m.userData.detailCounts,photo:!!m.material.map?.userData?.photo,normal:!!m.material.normalMap?.userData?.photo,receiver:c.lampReceivers?.includes(m),bound:c.groundLight?.bindings?.some(b=>b.mesh===m)||false,shadow:m.castShadow})));return {png:renderer.domElement.toDataURL('image/png'),samples:composer?.renderTarget1?.samples||0,camera:camera.position.toArray(),quaternion:camera.quaternion.toArray(),layers}}, """
+HOOK="""captureRoadSurfaceReview:(v)=>{setView(v);placeCamera();present();const layers=[...chunks.values()].flatMap(c=>(c.group?.children||[]).filter(m=>m.name==='Flush photographed road surface details').map(m=>({n:m.userData.detailCounts,photo:!!m.material.map?.userData?.photo,texWidth:m.material.map?.image?.naturalWidth||0,canvas:!!m.material.map?.isCanvasTexture,normal:!!m.material.normalMap?.userData?.photo,receiver:c.lampReceivers?.includes(m),bound:c.groundLight?.bindings?.some(b=>b.mesh===m)||false,shadow:m.castShadow})));return {png:renderer.domElement.toDataURL('image/png'),samples:composer?.renderTarget1?.samples||0,camera:camera.position.toArray(),quaternion:camera.quaternion.toArray(),layers}}, """
 PATCHES=[
  ('const disposables = [], lampReceivers=[];','const disposables = [], lampReceivers=[], roadDetailLayers=[];'),
  ('add(parking.geometry(),ROAD,false,true,true); layPaint',"roadDetailLayers.push({mesh:add(parking.geometry(),ROAD,false,true,true),kind:'parking'}); layPaint"),
@@ -49,7 +49,7 @@ def route_assets(candidate):
         route.continue_()
     return run
 FREEZE="""night=>{const R=roc3d;R.clock().hour=night?23:13;R.clock().running=false;const time=night?'night':'day';R.weather().set({...R.shell().settings,time,weather:'sun',season:'summer',clock:'frozen'});R.weather().setSky({a:time,b:time,t:0});R.weather().tick(5);}"""
-PICK="""()=>{const rows=[...roc3d.chunks.values()].flatMap(c=>(c.group?.userData?.surfaceDetails||[]).map(f=>({...f,lit:!!c.groundLight})));const near=f=>Math.hypot(f.x+652,f.y-539);const result={};for(const k of ['manhole','drain','stain'])result[k]=rows.filter(f=>f.k===k&&(k==='stain'?f.representative:!f.representative)).sort((a,b)=>near(a)-near(b))[0]||null;return result;}"""
+PICK="""()=>{const rows=[...roc3d.chunks.values()].flatMap(c=>(c.group?.userData?.surfaceDetails||[]).map(f=>({...f,lit:!!c.groundLight})));const near=f=>Math.hypot(f.x+652,f.y-539);const result={};for(const k of ['manhole','drain','stain'])result[k]=rows.filter(f=>f.k===k&&!f.painted&&(k==='stain'?f.representative:!f.representative)).sort((a,b)=>near(a)-near(b))[0]||null;return result;}"""
 def view(f):
     d=1.80 if f['k']=='manhole' else 1.65
     # Grate's long edge follows the road tangent; stand along it, not behind
@@ -93,7 +93,7 @@ with sync_playwright() as p:
                     assert meta['samples']==(0 if quality=='low' else 4)
                     assert math.dist(meta['camera'],[v['x'],v['altitude'],-v['y']])<.001
                     if variant=='after':
-                        assert meta['layers'] and any(x['photo'] for x in meta['layers'])
+                        assert meta['layers'] and all(x['photo'] and x['texWidth']==1024 and not x['canvas'] for x in meta['layers'])
                         assert all(x['receiver'] and not x['shadow'] and x['n']['triangles']<=(800 if quality=='low' else 1600) for x in meta['layers'])
                         if quality=='auto':assert any(x['normal'] for x in meta['layers'])
                         else:assert all(not x['normal'] for x in meta['layers'])

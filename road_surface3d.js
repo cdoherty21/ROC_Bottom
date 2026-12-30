@@ -27,26 +27,49 @@ function fallbackAtlas(){
  }
  return cv;
 }
-let atlas=null,bump=null,requested=false,requestedNormal=false;
-const materialMap=new Map();
-function queueImage(texture,name){
+let atlas=null,bump=null,requested=false,requestedNormal=false,colorDone=false,normalDone=false;
+const materialMap=new Map(),loadingMeshes=new Set();
+function finishImage(name,img){
+ const isNormal=name.includes('-normal'),old=isNormal?bump:atlas;
+ if(img&&img.naturalWidth===1024&&img.naturalHeight===1024){
+  // Use a NEW texture identity for the decoded image. Updating a previously
+  // uploaded CanvasTexture's image can leave its cached GPU storage on the
+  // fallback; swapping both the source and already-cloned illuminated
+  // materials ensures every live receiver samples the photographic pixels.
+  const next=new THREE.Texture(img);next.colorSpace=isNormal?THREE.NoColorSpace:THREE.SRGBColorSpace;
+  next.anisotropy=old.anisotropy;next.userData.photo=true;next.needsUpdate=true;
+  if(isNormal)bump=next;else atlas=next;
+  const prop=isNormal?'normalMap':'map';
+  for(const m of materialMap.values())if(m[prop]===old){m[prop]=next;m.needsUpdate=true;}
+  for(const mesh of loadingMeshes){
+   if(!mesh.parent?.parent)continue;
+   if(mesh.material[prop]===old){mesh.material[prop]=next;mesh.material.needsUpdate=true;}
+  }
+  old.dispose();
+ }
+ if(isNormal)normalDone=true;else colorDone=true;
+ if(colorDone&&(!requestedNormal||normalDone))loadingMeshes.clear();
+}
+function queueImage(name){
  const url=new URL('./models/street/'+name,import.meta.url),v=new URL(import.meta.url).searchParams.get('v');if(v)url.searchParams.set('v',v);
- const start=()=>{const img=new Image();img.onload=()=>{
-  if(img.naturalWidth!==1024||img.naturalHeight!==1024)return;
-  texture.image=img;texture.userData.photo=true;texture.needsUpdate=true;
- };img.src=url.href;};
- // No promise in startup or chunk commit; failed image leaves fallback intact.
+ const start=()=>{
+  const img=new Image();let settled=false;
+  const done=ok=>{if(settled)return;settled=true;clearTimeout(timer);finishImage(name,ok?img:null);};
+  const timer=setTimeout(()=>done(false),10000);
+  img.onload=()=>done(true);img.onerror=()=>done(false);img.src=url.href;
+ };
+ // No promise in startup or chunk commit; failure leaves fallback intact.
  setTimeout(start,800);
 }
 function material(low){
  if(materialMap.has(low))return materialMap.get(low);
  if(!atlas){atlas=new THREE.CanvasTexture(fallbackAtlas());atlas.colorSpace=THREE.SRGBColorSpace;atlas.anisotropy=low?2:4;}
- if(!requested){requested=true;queueImage(atlas,'road-surface.webp');}
+ if(!requested){requested=true;queueImage('road-surface.webp');}
  if(!low&&!bump){
   const cv=document.createElement('canvas');cv.width=cv.height=2;const c=cv.getContext('2d');c.fillStyle='rgb(128,128,255)';c.fillRect(0,0,2,2);
   bump=new THREE.CanvasTexture(cv);bump.colorSpace=THREE.NoColorSpace;bump.anisotropy=4;
  }
- if(!low&&!requestedNormal){requestedNormal=true;queueImage(bump,'road-surface-normal.webp');}
+ if(!low&&!requestedNormal){requestedNormal=true;queueImage('road-surface-normal.webp');}
  const m=new THREE.MeshStandardMaterial({map:atlas,normalMap:low?null:bump,normalScale:new THREE.Vector2(.52,.52),roughness:.91,metalness:.04,
   transparent:true,alphaTest:.025,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
  materialMap.set(low,m);return m;
@@ -60,13 +83,18 @@ export function addRoadSurfaceDetails(group,{layers,mapped,features,bounds,low,b
  const g=new THREE.BufferGeometry();
  g.setAttribute('position',new THREE.Float32BufferAttribute(o.pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(o.uv,2));g.setAttribute('normal',new THREE.Float32BufferAttribute(o.normal,3));
  g.computeBoundingSphere();
- const mesh=new THREE.Mesh(g,material(low));mesh.name='Flush photographed road surface details';mesh.receiveShadow=true;mesh.castShadow=false;mesh.renderOrder=1;mesh.userData.noAO=true;
+ const mesh=new THREE.Mesh(g,material(low));mesh.name='Flush photographed road surface details';mesh.receiveShadow=true;mesh.castShadow=false;mesh.renderOrder=-4; // Paint laid over a cover remains visible.
+ mesh.userData.noAO=true;
  mesh.userData.detailCounts={observed:o.drawn.filter(f=>!f.representative).length,representative:o.drawn.filter(f=>f.representative&&f.k!=='stain').length,stains:o.drawn.filter(f=>f.k==='stain').length,triangles:o.triangles};
  group.add(mesh);
+ if(!colorDone||(!low&&!normalDone)){
+  for(const old of loadingMeshes)if(!old.parent?.parent)loadingMeshes.delete(old);
+  loadingMeshes.add(mesh);
+ }
  // Mapped observations are the same public visible exterior points, never
  // moved. The optional decorative estimates are not survey or network data.
  const source=o.drawn.filter(f=>!f.representative).map(f=>({id:f.id,k:f.k,src:f.src,x:f.x,y:f.y,z:f.z,style:f.k,rot:f.angle}));
  group.userData.surveyObjects=[...(group.userData.surveyObjects||[]),...source];
- group.userData.surfaceDetails=o.drawn.map(f=>({k:f.k,x:f.x,y:f.y,z:f.z,angle:f.angle,representative:f.representative,support:f.support}));
+ group.userData.surfaceDetails=o.drawn.map(f=>({k:f.k,x:f.x,y:f.y,z:f.z,angle:f.angle,representative:f.representative,support:f.support,painted:f.painted}));
  return mesh;
 }
