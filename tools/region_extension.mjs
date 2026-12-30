@@ -9,7 +9,31 @@ const gz=p=>JSON.parse(zlib.gunzipSync(fs.readFileSync(p)));
 const put=(p,obj)=>fs.writeFileSync(p,zlib.gzipSync(JSON.stringify(obj),{level:5}));
 const sha=p=>createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 const file=id=>id.replaceAll(':','_')+'.json.gz';
-export function applyRegionExtension(map, extension, rawMapGitSha){
+// Fingerprint of everything an extension relies on in a raw map: every building, road, height, prop and boundary.
+// Only the painted street surfaces, build stamps and dates are left out, so a paint-only map update keeps it.
+export function mapContentSha(map){
+  const h=createHash('sha256'),files=[];
+  const walk=d=>{for(const e of fs.readdirSync(path.join(map,d),{withFileTypes:true})){if(e.name==='.git')continue;const f=d?d+'/'+e.name:e.name;if(e.isDirectory())walk(f);else files.push(f);}};
+  walk('');
+  for(const f of files.sort()){
+    if(['about.json','build.json.gz','world.json.gz'].includes(f))continue;
+    let b=fs.readFileSync(path.join(map,f));if(f.endsWith('.gz'))b=zlib.gunzipSync(b);
+    if(f.startsWith('chunks/')){const {streets,...rest}=JSON.parse(b);b=JSON.stringify(rest);}
+    else if(f==='snapshot.json.gz'){const s=JSON.parse(b);delete s.detail?.created_at;b=JSON.stringify(s);}
+    h.update(f+'\0'+createHash('sha256').update(b).digest('hex')+'\n');
+  }
+  return h.digest('hex');
+}
+// A pin may name a newer raw map than the one the extension was built on, but only with the content fingerprint that
+// both maps share. Returns the raw map the extension must still name in its own manifest.
+export function extensionBase(pin, map){
+  if(!pin.extension_base)return {sha:pin.map_data_sha};
+  const {map_data_sha:sha,commit,content_sha256:want}=pin.extension_base;
+  if(!/^[a-f0-9]{40}$/.test(sha||'')||!/^[a-f0-9]{7,40}$/.test(commit||'')||!/^[a-f0-9]{64}$/.test(want||''))throw Error('Invalid extension base in regional release pin');
+  if(mapContentSha(map)!==want)throw Error('Map content changed since the regional extension was built; rebuild the extension.');
+  return {sha,commit};
+}
+export function applyRegionExtension(map, extension, rawMapGitSha, baseCommit){
   if(!extension)return null;
   const readF=name=>JSON.parse(fs.readFileSync(path.join(extension,name),'utf8'));
   const m=readF('manifest.json');
@@ -18,7 +42,7 @@ export function applyRegionExtension(map, extension, rawMapGitSha){
   const aboutFile=path.join(map,'about.json'), about=JSON.parse(fs.readFileSync(aboutFile));
   const snapFile=path.join(map,'snapshot.json.gz'), snap=gz(snapFile);
   const keys=snap.world.chunks.map(c=>c.id).sort();
-  if(about.commit!==m.base_map_commit || snap.world.id!==m.base_world_id || JSON.stringify(keys)!==JSON.stringify(m.base_ids) || sha(path.join(map,'regions.json.gz'))!==m.region_hash){
+  if((baseCommit||about.commit)!==m.base_map_commit || snap.world.id!==m.base_world_id || JSON.stringify(keys)!==JSON.stringify(m.base_ids) || sha(path.join(map,'regions.json.gz'))!==m.region_hash){
     throw Error('Regional extension does not match this map revision or owner boundary; rebuild preview explicitly.');
   }
   const meta=new Map(snap.world.chunks.map(c=>[c.id,c]));
