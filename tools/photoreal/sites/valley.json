@@ -10,7 +10,7 @@
    {
     "name": "Albunn Coffee House",
     "kind": "Coffee house",
-    "where": "333, corner of Lawrence Street",
+    "where": "333, corner of Anson Place",
     "status": "open"
    },
    {
@@ -20,7 +20,7 @@
     "status": "seen in a 2025 listing photograph; confirm on site"
    }
   ],
-  "evidence": "East Avenue front and the first half of the Lawrence Street side follow four photographs. The other shops have no signs because several were for lease or closing. South and east walls and the rear of the Lawrence Street side are estimates.",
+  "evidence": "East Avenue front and the first half of the Anson Place side follow four photographs. The other shops have no signs because several were for lease or closing. South and east walls and the rear of the Anson Place side are estimates.",
   "sources": [
    "https://www.loopnet.com/portfolio-property/339-East-Ave-Rochester-NY/5073441/",
    "https://www.crexi.com/lease/properties/896168/new-york-339-east-ave",
@@ -50,7 +50,7 @@
   {
    "url": "https://www.loopnet.com/portfolio-property/339-East-Ave-Rochester-NY/5073441/",
    "credit": "LoopNet (looked at only)",
-   "shows": "Corner of East Avenue and Lawrence Street"
+   "shows": "Corner of East Avenue and Anson Place"
   },
   {
    "url": "https://www.crexi.com/lease/properties/896168/new-york-339-east-ave",
@@ -66,7 +66,7 @@
  "evidence": "Four photographs, OSM outline, LiDAR height.",
  "views": {
   "valley-corner": {
-   "note": "From the corner of Lawrence Street",
+   "note": "From the corner of Anson Place",
    "x": 28,
    "y": 258,
    "h": 1.7,
@@ -102,7 +102,7 @@
    "quality": "low"
   },
   "valley-shops": {
-   "note": "Shops by Lawrence Street",
+   "note": "Shops by Anson Place",
    "x": 46,
    "y": 254,
    "h": 1.7,

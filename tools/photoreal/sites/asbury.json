@@ -1,0 +1,103 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-30",
+  "use": "Church",
+  "address": "321 East Avenue, at Anson Place",
+  "built": "1885",
+  "about": "Built for Asbury Methodist Church to a design by A. J. Warner. That congregation moved further out East Avenue in the 1950s; Bethel Christian Fellowship worships on this campus now.",
+  "tenants": [
+   {
+    "name": "Bethel Christian Fellowship",
+    "kind": "Church",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "Both towers, the gable, the porch and the west side follow three photographs. A tree hides the wall above the porch, so its three tall windows are estimates, like the east side and the additions behind. Tower heights are scaled from photographs.",
+  "sources": [
+   "https://www.bethelcf.com/",
+   "https://en.wikipedia.org/wiki/Asbury_First_United_Methodist_Church",
+   "https://mcnygenealogy.com/pictures/3900/pic-3924.htm"
+  ],
+  "signs": {
+   "name": {
+    "text": "Bethel Christian Fellowship",
+    "style": "letters",
+    "fg": "#c9a552",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://mcnygenealogy.com/pictures/3900/pic-3924.htm",
+   "credit": "mcnygenealogy.com (looked at only)",
+   "shows": "Front and west side"
+  },
+  {
+   "url": "https://m.yelp.com/biz/bethel-christian-fellowship-rochester",
+   "credit": "Yelp customer photographs (looked at only)",
+   "shows": "From the garden, and from the air"
+  }
+ ],
+ "evidence": "Three photographs, OSM outline, LiDAR ridge height.",
+ "views": {
+  "asbury-front": {
+   "note": "Across East Avenue",
+   "x": 20,
+   "y": 269,
+   "h": 1.7,
+   "yaw": 158,
+   "pitch": 33,
+   "fov": 95,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "asbury-street": {
+   "note": "Along East Avenue from the east",
+   "x": 48,
+   "y": 259,
+   "h": 1.7,
+   "yaw": 95,
+   "pitch": 22,
+   "fov": 80,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "asbury-top": {
+   "note": "From above Union Street",
+   "x": -88,
+   "y": 268,
+   "h": 34,
+   "yaw": 248,
+   "pitch": -8,
+   "fov": 62,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

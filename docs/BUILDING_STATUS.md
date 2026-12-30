@@ -4,7 +4,7 @@ Made by `python3 tools/photoreal/status.py`; do not edit by hand. The same mark 
 
 | Mark | Meaning | Count |
 |---|---|---|
-| Built from real pictures | At least the main front follows photographs or video of that building | 96 buildings, 0 homes |
+| Built from real pictures | At least the main front follows photographs or video of that building | 101 buildings, 0 homes |
 | Estimate | Real outline, style, year and size from public records; no picture was used for its looks | 8435 homes |
 | Invented | Made for the story | 1 |
 | Plain map shape | Not built yet | everything else |
@@ -862,15 +862,19 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | 17 East Main Street (`main17`) | the rest of the front is an estimate. Its lettering is a plain stand-in. |
 | 234 East Avenue (`east234`) | The back, the east side and hidden parts of the roof house are estimates. |
 | 245 East Main Street (`main245`) | The entrance is an estimate. |
+| 27 to 33 Chestnut Street (`chestnut33`) | South and west walls are estimates. |
 | 318 to 328 East Avenue (`eastrow`) | the back and most of the Lawrence Street side are estimates. |
 | 344 East Avenue (`iron344`) | the western bay repeats them. Ornament is simplified. Sides and back are estimates. |
 | 360 East Avenue (`east360`) | Sides and back are estimates. |
 | 400 Packett's Landing (`porterhouse`) | West and east walls are estimates. |
+| 41 Chestnut Street (Yawman and Erbe) (`chestnut41`) | Sides and back are estimates. |
 | 47 to 55 State Street (`lovehate`) | the 47 awning lettering is replaced by the shop name, and the nonprofit has a plain sign in an estimated place. Backs and sides are estimates. |
 | Academy Building (`academy`) | Carving is simplified. The sides, the rear tower and the roof of the back wing are estimates. |
 | Alliance Building (`alliance`) | nothing noted |
 | Anthology (`anthology`) | The East Avenue front carries the corner’s pattern round and is an estimate, with no shop signs because no current shop was confirmed. The north end and back are estimates. |
 | Atrium Building (`atrium`) | The sloping roof glass and the rear are estimates. |
+| Bethel Christian Fellowship (`bethel`) | South and east walls are estimates. |
+| Bethel Christian Fellowship, stone church (`asbury`) | A tree hides the wall above the porch, so its three tall windows are estimates, like the east side and the additions behind. |
 | Blue Cross Arena at the War Memorial (`arena`) | Court Street side, window places on the long walls and the plan of the drum are estimates. |
 | Christ Church (`christchurch`) | The height of the tower roof, the foot of the tower, the side away from East Avenue and the parish house are estimates. |
 | City Place (Duffy-Powers Building) (`cityplace`) | The number of bays was read at an angle: 7 on Main and 10 on Fitzhugh are close estimates. The west and north sides and the roof are estimates. |
@@ -895,6 +899,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Fitch Building (Murphy's Law) (`murphys`) | The northern half of the Alexander Street side repeats the pattern and is an estimate, as is the back. |
 | Five Star Bank Plaza (`fivestar`) | north and east repeat them. The number of ribs and the ground floor glass are estimates. |
 | Gateway Apartments (`gateway`) | The wording over the main door, rear, west wall and roof are estimates. |
+| Gibbs Place, 35 Chestnut Street (`chestnut35`) | South and west walls are estimates. |
 | Granite Building (`granite`) | nothing noted |
 | Hall of Justice (`hoj`) | The other sides repeat it. The low wings, gallery and roof are estimates from laser heights and glimpses in other photos. |
 | Hallman's Chevrolet building (`chevrolet`) | The east end follows one older photograph along the sidewalk, and the back is an estimate. |
@@ -948,7 +953,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Trolley Station (Lift Bridge Yarns) (`depot`) | The long sides repeat its bays and are estimates. |
 | Union Trust Building (`uniontrust`) | Window spacing on Irving Place was read at a steep angle and is approximate. The back and roof are estimates. |
 | University Place (`unplace`) | The rest of the front repeats the same bays. The east end, the rear and the shop fronts are estimates, and no shop names could be confirmed. |
-| Valley Building (`valley`) | South and east walls and the rear of the Lawrence Street side are estimates. |
+| Valley Building (`valley`) | South and east walls and the rear of the Anson Place side are estimates. |
 | WHEC-TV (`whec`) | Other walls and the exact places of the two satellite dishes are estimates. |
 | Whiting Building (`whiting`) | Carving is simplified. Sides and back are estimates. |
 | Wilder Building (`wilder`) | The south and east walls and the roof are estimates. |

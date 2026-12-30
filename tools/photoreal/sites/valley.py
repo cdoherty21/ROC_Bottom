@@ -1,7 +1,7 @@
 """The Valley Building, 333 to 339 East Avenue: four storeys in nine bays, limestone piers with red brick between threes of small-paned windows, over tall shopfronts.
 
-Outline: OSM way 127291672 (ODbL). Height: USGS LiDAR. The East Avenue and Lawrence Street sides were read by eye off three listing photographs (one from the air) and a photograph of the corner shop at Eat Local New York (2026); no photo pixels are used.
-The south and east walls and the rear half of the Lawrence Street side are estimates.
+Outline: OSM way 127291672 (ODbL). Height: USGS LiDAR. The East Avenue and Anson Place sides were read by eye off three listing photographs (one from the air) and a photograph of the corner shop at Eat Local New York (2026); no photo pixels are used.
+The south and east walls and the rear half of the Anson Place side are estimates.
 Building frame: origin at the south-east corner, x north toward East Avenue, y west along it, z from the sidewalk.
 """
 import math
@@ -67,7 +67,7 @@ def build(s):
     K_ = ['full', 'mid', 'mid', 'mid', 'mid', 'mid', 'mid', 'mid', 'left']; SG = [None]*7+['santiago', 'albunn']; A = (2, 3, 6)
     for i in range(NB): shop(f, X[i]+pw/2, X[i+1]-pw/2-(.35 if i == NB-1 else 0), K_[i], SG[i], i in A)
     for i in (3, 4, 5, 6): u = X[i]; sc.disc(f, u, 14.4, .24, .16, ST, n=10); f.box(u-.16, u+.16, 14.55, 15.2, .04, .16, ST, 'flrtb', **K)   # small carved figures on the centre piers
-    # Lawrence Street: four stone bays, then plain red brick
+    # Anson Place: four stone bays, then plain red brick
     lw = 19.6; X = frame(v, lw, 4, .9, .45, False); piers(v, X, lw, .9, .45, False); [shop(v, X[i]+.45+(.45 if i == 0 else 0), X[i+1]-.45, 'full', None) for i in range(3)]; a, b = X[3]+.45, X[4]-.45; cut(v, a, b, G, ZS, [(a+.5, a+1.6, -.2, 2.3), (a+.4, b-.4, 3.4, 4.8)], ST, .3, -.1); v.face(a+.5, a+1.6, -.2, 2.3, -.35, FR, **K); lights(v, a+.4, b-.4, 3.4, 4.8, -.3, WS, WS, 3, None, 2., .07)
     m = (W-lw)/3; ops = [(lw+j*m+k*1.55+1.0, lw+j*m+k*1.55+2.1, lo, hi) for j in range(3) for k in range(3) for lo, hi in FL]; dr = [(lw+1.2, lw+2.4, -.4, 2.2), (lw+6.6, lw+9.6, -.4, 3.0), (lw+12.2, lw+15.2, -.4, 3.0)]; cut(v, lw, W, G, TOP-.3, ops+dr, RB, .2, -.1); [window(v, *o, -.24) for o in ops]; [v.face(a, b, lo, hi, -.28, FR, **K) for a, b, lo, hi in dr]; v.box(lw, W, TOP-.34, TOP-.1, -.4, 0, ST, 'ftb', **K)
     for a, b in ((O[3], O[0]), (O[0], O[1])): w = edge(s, a, b, 90); l = math.dist(a, b); w.face(0, l, G, TOP-.2, 0, RB, **Q); w.box(0, l, TOP-.24, TOP-.04, -.35, .05, ST, 'ftb', **K); n = int(l//4.6); [lights(w, (j+.5)*l/n-1.2, (j+.5)*l/n+1.2, lo, hi, .08, WS, WS, 3, .5, 2., .06) for j in range(n) for lo, hi in FL[1 if a is O[3] else 0:]]

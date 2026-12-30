@@ -1,0 +1,98 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-30",
+  "use": "Church hall and offices",
+  "address": "321 East Avenue, at Union Street",
+  "built": "not checked",
+  "about": "The newer half of the Bethel campus, joined to the stone church of 1885 next door.",
+  "tenants": [
+   {
+    "name": "Bethel Christian Fellowship",
+    "kind": "Church",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "Union Street front follows a photograph from the air and a street panorama; the garden side a third. The East Avenue side is seen only at an angle. South and east walls are estimates.",
+  "sources": [
+   "https://www.bethelcf.com/",
+   "https://www.bethelcf.com/parking",
+   "https://m.yelp.com/biz/bethel-christian-fellowship-rochester"
+  ],
+  "signs": {
+   "name": {
+    "text": "BETHEL CHRISTIAN FELLOWSHIP",
+    "style": "letters",
+    "fg": "#7d1f20",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://m.yelp.com/biz/bethel-christian-fellowship-rochester",
+   "credit": "Yelp customer photographs (looked at only)",
+   "shows": "Union Street front from the air, street panorama, garden side"
+  }
+ ],
+ "evidence": "Three photographs, OSM outline, LiDAR height.",
+ "views": {
+  "bethel-front": {
+   "note": "Across Union Street",
+   "x": -77,
+   "y": 260,
+   "h": 1.7,
+   "yaw": 247,
+   "pitch": 14,
+   "fov": 95,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "bethel-corner": {
+   "note": "Corner of East Avenue and Union Street",
+   "x": -50,
+   "y": 300,
+   "h": 1.7,
+   "yaw": 190,
+   "pitch": 14,
+   "fov": 80,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "bethel-top": {
+   "note": "From above Union Street",
+   "x": -100,
+   "y": 266,
+   "h": 24,
+   "yaw": 247,
+   "pitch": -12,
+   "fov": 62,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

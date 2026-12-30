@@ -2083,7 +2083,7 @@
     "https://eatlocalnewyork.com/blogs/albunn-rochester-arabic-coffee/",
     "https://rbj.net/2024/09/11/gianninys-bring-a-little-brotherly-love-to-historic-east-end-properties"
    ],
-   "next_step": "Owner review. East Avenue front and the first half of the Lawrence Street side follow four photographs. The other shops have no signs because several were for lease or closing. South and east walls and the rear of the Lawrence Street side are estimates.",
+   "next_step": "Owner review. East Avenue front and the first half of the Anson Place side follow four photographs. The other shops have no signs because several were for lease or closing. South and east walls and the rear of the Anson Place side are estimates.",
    "owner_reviewed": false
   },
   {
@@ -2101,6 +2101,96 @@
     "https://www.huther-doyle.org/"
    ],
    "next_step": "Owner review. Front follows one straight-on photograph; its western edge is out of the picture and mirrors the eastern one. The ring in the awning sign is left out. Sides and back are estimates.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "asbury",
+   "name": "Bethel Christian Fellowship, stone church",
+   "district": "downtown-core",
+   "osm_id": "osm-way-127291655",
+   "map_names": [
+    "bethel christian fellowship, stone church"
+   ],
+   "model": "photographic model (photoreal/asbury)",
+   "current_status": "Church of 1885.",
+   "sources": [
+    "https://www.bethelcf.com/",
+    "https://en.wikipedia.org/wiki/Asbury_First_United_Methodist_Church",
+    "https://mcnygenealogy.com/pictures/3900/pic-3924.htm"
+   ],
+   "next_step": "Owner review. Wall over the porch, east side and the additions behind are estimates; tower heights scaled from pictures.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "bethel",
+   "name": "Bethel Christian Fellowship, 321 East Avenue",
+   "district": "downtown-core",
+   "osm_id": "osm-way-127291658",
+   "map_names": [
+    "bethel christian fellowship, 321 east avenue"
+   ],
+   "model": "photographic model (photoreal/bethel)",
+   "current_status": "Church hall and offices, open.",
+   "sources": [
+    "https://www.bethelcf.com/",
+    "https://www.bethelcf.com/parking",
+    "https://m.yelp.com/biz/bethel-christian-fellowship-rochester"
+   ],
+   "next_step": "Owner review. South and east walls are estimates; East Avenue side seen only at an angle.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "chestnut33",
+   "name": "27 to 33 Chestnut Street",
+   "district": "downtown-core",
+   "osm_id": "osm-way-1567217451",
+   "map_names": [
+    "27 to 33 chestnut street"
+   ],
+   "model": "photographic model (photoreal/chestnut33)",
+   "current_status": "Community services, open.",
+   "sources": [
+    "https://www.scribd.com/document/325668338/EastMainDowntownHistoricDistrictRochesterMonroeCo-pdf",
+    "https://www.loopnet.com/Listing/35-Chestnut-St-Rochester-NY/27500668/",
+    "https://www.monroecounty.gov/health_providers/search/times"
+   ],
+   "next_step": "Owner review. South and west walls are estimates.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "chestnut35",
+   "name": "Gibbs Place, 35 Chestnut Street",
+   "district": "downtown-core",
+   "osm_id": "osm-way-1567217453",
+   "map_names": [
+    "gibbs place, 35 chestnut street"
+   ],
+   "model": "photographic model (photoreal/chestnut35)",
+   "current_status": "Apartments.",
+   "sources": [
+    "https://www.scribd.com/document/325668338/EastMainDowntownHistoricDistrictRochesterMonroeCo-pdf",
+    "https://www.loopnet.com/Listing/35-Chestnut-St-Rochester-NY/27500668/",
+    "https://www.propertyshark.com/mason/Property/6531692/35-Chestnut-St-Rochester-NY-14604/"
+   ],
+   "next_step": "Owner review. South and west walls are estimates.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "chestnut41",
+   "name": "41 Chestnut Street (Yawman and Erbe)",
+   "district": "downtown-core",
+   "osm_id": "osm-way-1567217454",
+   "map_names": [
+    "41 chestnut street (yawman and erbe)"
+   ],
+   "model": "photographic model (photoreal/chestnut41)",
+   "current_status": "Print shop, open.",
+   "sources": [
+    "https://dtmmp.com/",
+    "https://www.scribd.com/document/325668338/EastMainDowntownHistoricDistrictRochesterMonroeCo-pdf",
+    "https://www.loopnet.com/Listing/35-Chestnut-St-Rochester-NY/27500668/"
+   ],
+   "next_step": "Owner review. Sides and back are estimates.",
    "owner_reviewed": false
   }
  ]
