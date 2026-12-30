@@ -12,6 +12,19 @@ export function treeLook(x,y,h,r,record) {
   const b=.87+.17*v;
   return {k,angle:u*2*Math.PI,color:tints.map(t=>t*b),width:.91+.18*v,depth:.91+.18*u};
 }
+// Modest representative bark reflectance variation. Species IDs, not a
+// photographic identification of each individual trunk. Keep the shared
+// scanned bark texture; tints avoid turning all species one uniform brown.
+export function treeBarkTint(x,y,record){
+  const genus=String(record?.[2]||'').split(' ')[0];
+  const base=genus==='Acer'?[1.10,1.10,1.08]:
+    genus==='Quercus'?[.89,.93,.97]:
+    genus==='Betula'?[1.17,1.17,1.14]:
+    genus==='Pinus'||genus==='Picea'?[1.04,.96,.88]:
+    genus==='Tilia'||genus==='Ulmus'||genus==='Fraxinus'?[1.04,1.04,1.02]:[1,1,1];
+  const k=.94+.12*vegetationHash(Math.round(x*10),Math.round(y*10),91);
+  return base.map(c=>c*k);
+}
 // Arborary Rochester documents DBH in inches. Only the new validated
 // DataROC overlay has a fifth field; the old fourth is matching distance.
 export function treeDiameter(record){

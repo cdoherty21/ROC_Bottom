@@ -74,3 +74,31 @@ const manifest=JSON.parse(fs.readFileSync(new URL('../cloud/game_files.json',imp
 assert.equal(manifest['/models/trees/broadleaf-photo.webp'],'models/trees/broadleaf-photo.webp');
 assert.ok(fs.statSync(new URL('../models/trees/broadleaf-photo.webp',import.meta.url)).size<180000);
 console.log('Optional 135KB photographic foliage atlas: orientation, fallback, exact evergreen mip preservation and route passed.');
+
+// Execute actual near/far/dist archetype construction against repository
+// Three.js, with the simple merge adapter restricted to identical geometry
+// attributes used by this generator. No browser/DOM or network dependency.
+const THREE=await import('data:text/javascript;base64,'+fs.readFileSync(new URL('../vendor/three.module.min.js',import.meta.url)).toString('base64'));
+function mergeForTreeTest(gs){
+ const out=new THREE.BufferGeometry(),keys=Object.keys(gs[0].attributes),indices=[];let off=0;
+ for(const key of keys){const a=gs[0].attributes[key],n=gs.reduce((s,g)=>s+g.attributes[key].array.length,0),v=new a.array.constructor(n);let at=0;for(const g of gs){v.set(g.attributes[key].array,at);at+=g.attributes[key].array.length;}out.setAttribute(key,new THREE.BufferAttribute(v,a.itemSize,a.normalized));}
+ for(const g of gs){for(const v of g.index.array)indices.push(v+off);off+=g.attributes.position.count;}out.setIndex(indices);return out;
+}
+const woodSource=treeSource.slice(treeSource.indexOf('function rng'),treeSource.indexOf('// LiDAR crowns')).replace('export function treeArchetypes','function treeArchetypes');
+const archetypes=new Function('THREE','mergeGeometries','barkRadius',woodSource+'return treeArchetypes();')(THREE,mergeForTreeTest,barkRadius);
+const baseline=[[3008,336,3042,142,146,12,26],[2740,336,2772,136,132,12,22],[3544,336,3580,154,172,12,30],[2740,336,2772,136,132,12,22],[3300,312,2960,184,148,12,26]];
+const ratios=[.5712624770109713,.4818192004765574,.4428146017979183,.6440260959809277,.5613664269553439];
+const heights=[1.0800524423230458,1.1806357619924939,1.031901850380585,1.0329605179843508,1.0322796272302266];
+for(let i=0;i<archetypes.length;i++){
+ const a=archetypes[i],g=[a.near.wood,a.near.stem,a.near.leaves,a.far.wood,a.far.leaves,a.dist.wood,a.dist.leaves],n=g.map(g=>g.index.count/3),old=baseline[i];
+ assert.deepEqual(n.slice(2),old.slice(2),'unchanged near canopy and distant triangles');
+ assert.ok(Math.abs(a.ratio-ratios[i])<1e-8&&Math.abs(a.normalizer-heights[i])<1e-8,'same source-driven crown dimensions');
+ assert.ok(n[0]>old[0]&&n[1]>old[1]);assert.ok(n.slice(0,3).reduce((a,b)=>a+b,0)<1.10*old.slice(0,3).reduce((a,b)=>a+b,0));
+ for(const mesh of g){assert.ok(mesh.attributes.position.array.every(Number.isFinite));assert.ok(mesh.attributes.normal.array.every(Number.isFinite));}
+}
+const {treeBarkTint}=await import('../vegetation_core.mjs');
+for(const rec of [[0,'roc-test','Acer saccharum'],[0,'roc-test','Quercus rubra'],[2,'roc-test','Betula papyrifera'],[4,'roc-test','Pinus strobus'],null]){
+ const a=treeBarkTint(1,2,rec);assert.deepEqual(a,treeBarkTint(1,2,rec));assert.ok(a.every(v=>v>.8&&v<1.25));
+}
+assert.notDeepEqual(treeBarkTint(1,2,[0,'','Acer saccharum']),treeBarkTint(1,2,[0,'','Quercus rubra']));
+console.log('Continuous bark lofts, fine winter forks, bounded near triangle growth, unchanged crowns/LOD and stable bark tints passed.');
