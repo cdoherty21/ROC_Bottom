@@ -16,6 +16,8 @@ import {VehicleAudio, vehicleSoundProfile, blip, Footsteps, pistolSound,soundCue
 import {PistolPresenter, pullTrigger, weaponIcon, weaponPhoto} from '/pistol3d.js';
 import {carActionPose, CAR_ACTION_SECONDS, vehiclePoint, ease} from '/action_core.mjs';
 import {NIGHT} from '/weather.js';
+import {BikeTraffic,bikeRoutes} from './cyclist_core.mjs';
+import {makeBike,poseBike} from './cyclist3d.js';
 import {Nav, Companion, Missions, roadGraph, footGraph, CrowdBudget, Traffic, Arsenal, wheelPick, Loadout, WHEEL, DRIVABLE, ROAD_HALF, LANE} from '/gameplay.js';
 import {createPolice} from '/police_world.js';
 import {wantedHUD} from '/police.js';
@@ -187,6 +189,8 @@ export function createOpenWorld(api) {
   const nav = new Nav(walkBlocked, {cell: 1, margin: 20, maxNodes: 9000});
 
   // Roads from the loaded chunks: graph for traffic and a segment grid for "is this carriageway?".
+  const cyclists=new BikeTraffic();
+  const bikePool=new Map(),bikeSphere=new THREE.Sphere(new THREE.Vector3(),1.4);
   let graph = {nodes: new Map(), edges: []}, segGrid = new Map(), roadSig = '', fuelStations=[];
   function refreshRoads() {
     const chunks=api.stream().cache;
@@ -194,10 +198,11 @@ export function createOpenWorld(api) {
     const sig=[...chunks.keys()].sort().join('|');
     if(sig===roadSig)return;
     roadSig=sig;
-    const roads = [], footpaths=[], highways=[], seen = new Set(),stations=new Map();
+    const roads = [], footpaths=[], highways=[], bikeFeatures=[], seen = new Set(),stations=new Map();
     for (const c of chunks.values()) for (const f of c.features) {
       if(f.tags?.amenity==='fuel'&&!stations.has(f.id)){const spot=mappedFuelStation(f);if(spot)stations.set(f.id,spot);}
       if(f.kind!=='road'||seen.has(f.id))continue;
+      bikeFeatures.push(f);
       const t=f.tags||{},bridge=t.bridge&&t.bridge!=='no',tunnel=t.tunnel&&t.tunnel!=='no';
       if(tunnel||t.indoor==='yes'||Number(t.layer)<0)continue;
       seen.add(f.id);
@@ -220,7 +225,7 @@ export function createOpenWorld(api) {
           const k = gx + ':' + gy; if (!segGrid.has(k)) segGrid.set(k, []); segGrid.get(k).push([a, b, half, r]);
         }
     }
-    traffic.g = graph;traffic.footPaths=footGraph(footpaths);
+    traffic.g = graph;traffic.footPaths=footGraph(footpaths);cyclists.setRoutes(bikeRoutes(bikeFeatures));
   }
   const roadAt = (x, y, z=groundAt(x,y)) => { // nearest carriageway at the vehicle's grade, not merely XY overlap
     let best = null;
@@ -1073,6 +1078,10 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   // Road AI uses the same live vehicle prism to avoid sweeping into a walking
   // player. Street-level cars never block a player on a separated bridge deck.
   function trafficMotionAllowed(c,from){
+    // The same live bicycle positions are traffic obstacles. Guard the swept
+    // centre through the AI car's normal movement, without changing road grade.
+    const bikeKind=c.kind||TRAFFIC_MIX[idNum(c.id)%TRAFFIC_MIX.length],bikeDims=bodyDims(bikeKind,fleetVariant(bikeKind,idNum(c.id)));
+    if(cyclists.actors.some(b=>Math.hypot(b.x-c.x,b.y-c.y)<7&&vehicleContains(c,bikeDims,b.x,b.y,.7)&&!vehicleContains(from,bikeDims,b.x,b.y,.7)))return false;
     if(driving&&!boarding)return true;
     const kind=c.kind||TRAFFIC_MIX[idNum(c.id)%TRAFFIC_MIX.length],dims=bodyDims(kind,fleetVariant(kind,idNum(c.id)));
     const z=Number.isFinite(c.z)?c.z:vehicleGroundAt(from.x,from.y,groundAt(from.x,from.y)+.6);
@@ -1394,7 +1403,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     },
     get driving() { return driving; }, get carLinearSpeed(){return chassisSpeed(car);}, get carCenterZ(){return (car.chassisZ??car.z??me.z)+(carDims.tune?.h??CLASSES[car.kind]?.h??.55);}, get carAction(){return boarding?.pose||storyLayer.workPose()||sideLayer.workPose()||null;}, get boardingView(){return boarding?{kind:boarding.kind,side:boarding.stand.side,x:car.x,y:car.y,z:car.z,heading:car.heading,progress:boarding.t/CAR_ACTION_SECONDS}:null;}, get equipProgress(){return equipMotion>0?1-equipMotion/.52:null;}, cancelInteraction, get seat() { const e = carBody?.userData.eye; return e && [e[0], e[1] - .3, e[2]]; }, get aiming() { return !driving && !boarding && arsenal.current !== 'unarmed'; }, get timeScale() { return wheelOpen && slowmo ? .25 : 1; },
     weaponPose, viewWeapon, get sights(){return sights;}, get wheelOpen(){return wheelOpen;}, pistol, get pistolStance() { return pistol.stance; },
-    ringo, missions, story:storyLayer, personalProgression, sideMissions:sideLayer, explorer, car, traffic, arsenal, nav, targets, command, enterCar, exitCar, releaseAt, vehicleCollisionShapes, interact, fire, items, openWheel, closeWheel, police, junctions3d, graph: () => graph, punch, inReach, strike,
+    ringo, missions, story:storyLayer, personalProgression, sideMissions:sideLayer, explorer, car, traffic, cyclists, arsenal, nav, targets, command, enterCar, exitCar, releaseAt, vehicleCollisionShapes, interact, fire, items, openWheel, closeWheel, police, junctions3d, graph: () => graph, punch, inReach, strike,
     hurt: (amount, why) => police.hurt(amount, why),
     save: clock => makeSave({me:boarding?{...me,...boarding.safe}:me, car:car.placed?garageCurrent():pendingCar?{...pendingCar,placed:true}:garageCurrent(), driving:driving||(!car.placed&&pendingCar?.resumeDriving===true), clock, health:police.health, garage}),
     // Restore a save (play3d calls this once the world around the saved spot has loaded).
@@ -1626,7 +1635,31 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       for (const c of police.cars) obstacles.push({x: c.v.x, y: c.v.y, r: 2.2, id: c.id});
       const portrait=camera.aspect<.85, reduction=crowdBudget.sample(rdt,api.playing?.()!==false&&!api.review&&!api.busy?.());
       const basePeds=LOW&&portrait?16:traffic.maxPeds,baseCars=LOW&&portrait?11:traffic.maxCars;
-      traffic.update(dt, {player: {x: me.x, y: me.y}, viewer:{...viewDir(),aspect:camera.aspect,fov:camera.fov}, pedCap:Math.max(LOW?12:26,basePeds-reduction*2), carCap:Math.max(LOW?9:22,baseCars-reduction), obstacles, hidden, carMotionAllowed:trafficMotionAllowed, carSpawnAllowed: (x,y) => loaded(x,y) && !colliderHit(x,y,groundAt(x,y)+.7), commotion: [...commotion, ...scared], blocked: walkBlocked, sidewalk:pedSidewalk, ambientShops:plaquesPlaced?SHOPS.filter(sh=>sh.kind!=='courier'&&sh.lit):[], sirens: police.sirens, ...(api.world ? {density: api.world().density, rain: api.world().rain, hour:api.world().hour, day:api.world().day} : {})});
+      const cycleWorld=api.world?.()||{},cycleCap=Math.max(0,(LOW?2:4)-reduction),cycleWeather=cycleWorld.weather;
+      const bicycleAllowed=(x,y,kind)=>!walkBlocked(x,y)&&api.sidewalkAt?.(x,y)===(kind==='path'?'sidewalk':'vehicle');
+      const bicycleClear=(x,y)=>!obstacles.some(o=>Math.hypot(x-o.x,y-o.y)<(o.r||0)+1.25)&&
+        !traffic.peds.some(p=>Math.hypot(x-p.x,y-p.y)<1.25)&&!traffic.cars.some(c=>{
+          if(Math.abs(c.x-x)>7||Math.abs(c.y-y)>7)return false;
+          const kind=c.kind||TRAFFIC_MIX[idNum(c.id)%TRAFFIC_MIX.length],dims=bodyDims(kind,fleetVariant(kind,idNum(c.id)));
+          return vehicleContains(c,dims,x,y,.85);
+        });
+      cyclists.update(dt,{player:me,viewer:viewDir(),cap:cycleCap,hour:cycleWorld.hour??12,rain:cycleWorld.rain,snow:cycleWeather==='snow'||cycleWorld.snow>0,
+        hidden:(x,y)=>{bikeSphere.center.copy(V3(x,y,groundAt(x,y)+1));return !frustum.intersectsSphere(bikeSphere)||Math.hypot(x-me.x,y-me.y)>120;},allowed:bicycleAllowed,clear:bicycleClear});
+      for(const b of cyclists.actors)obstacles.push({x:b.x,y:b.y,r:1.0,id:b.id});
+      const cycleLive=new Set();
+      for(const b of cyclists.actors){
+        cycleLive.add(b.id);
+        let m=bikePool.get(b.id);
+        if(!m){m=makeBike(idNum(b.id));m.name='ambient-'+b.id;m.userData.bicycle=true;root.add(m);bikePool.set(b.id,m);}
+        m.position.copy(V3(b.x,b.y,b.r.kind==='path'?walkGroundAt(b.x,b.y):vehicleGroundAt(b.x,b.y)));
+        m.rotation.y=Math.PI/2+b.heading;
+        bikeSphere.center.copy(m.position);bikeSphere.center.y+=.85;m.visible=frustum.intersectsSphere(bikeSphere);
+        if(m.visible)poseBike(m,b);
+      }
+      // Share two/four ambient slots with walkers. No permanently larger actor
+      // pool or per-frame asset creation; release transient geometry on retirement.
+      for(const [id,m] of bikePool)if(!cycleLive.has(id)){root.remove(m);m.traverse(o=>{if(o.isMesh&&o.geometry!==undefined&&o.geometry.type==='BufferGeometry')o.geometry.dispose();});bikePool.delete(id);}
+      traffic.update(dt, {player: {x: me.x, y: me.y}, viewer:{...viewDir(),aspect:camera.aspect,fov:camera.fov}, pedCap:Math.max(LOW?12:26,basePeds-reduction*2)-cyclists.actors.length, carCap:Math.max(LOW?9:22,baseCars-reduction), obstacles, hidden, carMotionAllowed:trafficMotionAllowed, carSpawnAllowed: (x,y) => loaded(x,y) && !colliderHit(x,y,groundAt(x,y)+.7), commotion: [...commotion, ...scared], blocked: (x,y)=>walkBlocked(x,y)||cyclists.actors.some(b=>Math.hypot(x-b.x,y-b.y)<.9), sidewalk:pedSidewalk, ambientShops:plaquesPlaced?SHOPS.filter(sh=>sh.kind!=='courier'&&sh.lit):[], sirens: police.sirens, ...(api.world ? {density: api.world().density, rain: api.world().rain, hour:api.world().hour, day:api.world().day} : {})});
       for (const ev of traffic.events.splice(0)) if (ev.type === 'honk') { const d = camera.position, f = viewDir(), dx = ev.x - d.x, dy = ev.y + d.z, L = Math.hypot(f.x, f.y) || 1; blip('horn', {x: dx * f.y / L - dy * f.x / L, y: dx * f.x / L + dy * f.y / L}); }
       npcAudioTick(dt);
       police.update(dt);
