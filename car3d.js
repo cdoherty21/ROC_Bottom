@@ -261,7 +261,7 @@ function driverDoor(car, shell, profile){
       // some body sections were intentionally single sided. Use the same
       // existing surface from the inner side, not a second exterior skin.
       if(mesh.material.side!==THREE.DoubleSide){const inside=mesh.material.clone();inside.side=THREE.BackSide;
-        inside.color?.multiplyScalar(mesh.material.transparent ? .92 : .47);const back=new THREE.Mesh(moving.geometry,inside);back.position.copy(moving.position);back.renderOrder=moving.renderOrder;back.userData.doorInner=true;hinge.add(back);}
+        inside.color?.multiplyScalar(mesh.material.transparent ? .92 : .47);const back=new THREE.Mesh(moving.geometry,inside);back.position.copy(moving.position);back.renderOrder=moving.renderOrder;back.userData.doorInner=true;back.userData.doorInnerPaint=!!mesh.material.userData.kitPaint;hinge.add(back);}
     }
   };
   car.userData.doorProfile=profile;
