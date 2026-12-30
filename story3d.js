@@ -61,10 +61,11 @@ export function createStory(api){
     if(!isPlaying()||!player().ready||!canOpen())return false;
     globalThis.rocUISound?.('phone');tab=which;modal=kind;phone.hidden=false;keys.clear();document.exitPointerLock?.();draw();phone.querySelector('[data-action=close]').focus();return true;
   }
-  function close(){if(!phone.hidden)globalThis.rocUISound?.('ui-close');if(!phone.hidden&&phone.contains?.(document.activeElement))document.activeElement?.blur?.();phone.hidden=true;modal=null;keys.clear();}
+  function close(){api.sideMissions?.closeView();if(!phone.hidden)globalThis.rocUISound?.('ui-close');if(!phone.hidden&&phone.contains?.(document.activeElement))document.activeElement?.blur?.();phone.hidden=true;modal=null;keys.clear();}
   function act(name,arg){
     if(name==='close'){close();return;}
-    if(name==='home'||name==='tab'){tab=name==='home'?'home':arg;modal=null;draw();return;}
+    if(name==='home'||name==='tab'){api.sideMissions?.closeView();tab=name==='home'?'home':arg;modal=null;draw();return;}
+    if(api.sideMissions?.act(name,arg,{content,draw,close}))return;
     if(name==='place-route'&&Object.hasOwn(STORY_SITES,arg)){const p=STORY_SITES[arg];activeRoute=false;close();gps?.navigate?.(p.road,p.label);return;}
     const next=apps.action(name,arg,phoneContext());if(next){tab=next;modal=null;draw();return;}
     if(!enabled)return;
@@ -88,10 +89,10 @@ export function createStory(api){
       else {toast('Move to the marked meeting point first.');close();}
     }
   }
-  phone.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.tab){tab=b.dataset.tab;modal=null;draw();}else act(b.dataset.action,b.dataset.arg);});
+  phone.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.tab){api.sideMissions?.closeView();tab=b.dataset.tab;modal=null;draw();}else act(b.dataset.action,b.dataset.arg);});
   phone.addEventListener('submit',e=>{const form=e.target.closest('form[data-form]');if(!form)return;e.preventDefault();const next=apps.submit(form,phoneContext());if(next){tab=next;draw();if(next==='thread')content.scrollTop=content.scrollHeight;}});
   addEventListener('keydown',e=>{
-    if(!isPlaying())return;
+    if(!isPlaying()||e.target?.closest?.('.roc-activity-shade,.roc-outdoor'))return;
     const k=e.key.toLowerCase();
     if(!phone.hidden){
       const editing=e.target?.matches?.('input,textarea,select,[contenteditable=true]');
@@ -108,7 +109,7 @@ export function createStory(api){
   },true);
   function draw(){
     const ctx=phoneContext();phone.querySelector('.ph-screen').classList.toggle('ph-home',tab==='home');phone.querySelector('#ph-time').textContent=ctx.time;phone.querySelector('#ph-app-title').textContent=phoneTitle(tab);
-    content.scrollTop=0;const html=apps.render(tab,ctx);if(html!==null){content.innerHTML=html;return;}
+    content.scrollTop=0;if(tab==='side-missions'&&api.sideMissions){content.innerHTML=preview?'<div class="story-card"><h3>Side Missions</h3><p>Optional missions are available in normal free roam, not isolated story previews.</p></div>':api.sideMissions.render();return;}const html=apps.render(tab,ctx);if(html!==null){content.innerHTML=html;return;}
     if(tab==='mission'&&!enabled){content.innerHTML='<div class="story-card"><h3>Story mode</h3><p>The Story Bible campaign is being built. Choose available staging previews from the title menu. Free roam remains open.</p></div>';return;}
     const s=story.state,m=story.mission,stage=story.stage,t=target(),actorName=m?CAST[m.contact].name:'ROC OS',near=stage&&canReach(player(),t,stage.type==='call'?9:3.6)&&!player().driving;
     const head=m?`<div class="story-kicker">ACT ${m.act} · MISSION ${String(m.id).padStart(2,'0')}</div><h3>${esc(m.title)}</h3>`:'<div class="story-kicker">CAMPAIGN</div><h3>Clear Deed, Clean Slate</h3>';
