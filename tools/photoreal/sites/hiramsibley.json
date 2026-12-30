@@ -1,0 +1,139 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-30",
+  "use": "Bars and a cafe, offices and apartments",
+  "address": "311 Alexander Street and 355 to 363 East Avenue",
+  "built": "1925",
+  "about": "Built by Hiram Watson Sibley and named for his father, a founder of Western Union. The design follows Hampton Court.",
+  "tenants": [
+   {
+    "name": "Filgers East End",
+    "kind": "Bar",
+    "where": "355 East Avenue",
+    "status": "open"
+   },
+   {
+    "name": "Locals Only",
+    "kind": "Cafe",
+    "where": "street floor",
+    "status": "open in 2024; confirm on site"
+   },
+   {
+    "name": "Residences at Hiram Sibley",
+    "kind": "Apartments",
+    "where": "upper two floors",
+    "status": "open"
+   }
+  ],
+  "evidence": "Both street sides follow three photographs. Carving is simplified. The corner bar space was offered for lease in late 2026, so no name is shown there; the other shops have no signs because their present lettering was not seen. South and west walls are estimates.",
+  "sources": [
+   "https://rochesterbeacon.com/2022/06/13/east-end-properties-foreclosure-thwarted-temporarily",
+   "https://rbj.net/2024/09/11/gianninys-bring-a-little-brotherly-love-to-historic-east-end-properties",
+   "https://nydailyrecord.com/2024/08/26/landmark-east-end-properties-sold-to-rochester-real-estate-investor/",
+   "https://filgerseastend.com/"
+  ],
+  "signs": {
+   "name": {
+    "text": "HIRAM · SIBLEY · BUILDING",
+    "style": "letters",
+    "fg": "#57503f",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://commons.wikimedia.org/wiki/File:Hiram_Sibley_Building,_Rochester,_New_York.jpg",
+   "credit": "Wikimedia Commons (looked at only)",
+   "shows": "Both street sides from the corner"
+  },
+  {
+   "url": "https://nydailyrecord.com/2024/08/26/landmark-east-end-properties-sold-to-rochester-real-estate-investor/",
+   "credit": "NY Daily Record (looked at only)",
+   "shows": "Alexander Street side with the pediment"
+  },
+  {
+   "url": "https://www.tripadvisor.com/Restaurant_Review-g48503-d7992292-Reviews-Filgers_East_End-Rochester_Finger_Lakes_New_York.html",
+   "credit": "Tripadvisor customer photograph (looked at only)",
+   "shows": "Arcade on East Avenue"
+  }
+ ],
+ "evidence": "Three photographs, OSM outline, LiDAR height.",
+ "views": {
+  "hiramsibley-corner": {
+   "note": "Across the corner of East Avenue and Alexander Street",
+   "x": 136,
+   "y": 232,
+   "h": 1.7,
+   "yaw": 133,
+   "pitch": 20,
+   "fov": 85,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "hiramsibley-alexander": {
+   "note": "Across Alexander Street",
+   "x": 137,
+   "y": 198,
+   "h": 1.7,
+   "yaw": 75,
+   "pitch": 17,
+   "fov": 88,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "hiramsibley-east": {
+   "note": "Across East Avenue",
+   "x": 111,
+   "y": 239.6,
+   "h": 1.7,
+   "yaw": 158,
+   "pitch": 20,
+   "fov": 95,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "hiramsibley-top": {
+   "note": "From above the corner",
+   "x": 150,
+   "y": 250,
+   "h": 34,
+   "yaw": 133,
+   "pitch": -16,
+   "fov": 65,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

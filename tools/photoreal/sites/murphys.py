@@ -63,4 +63,4 @@ def build(s):
     flat_roof(s, R, 16.4)
 
 
-SITE = dict(id='osm-way-127291634', name="Murphy's Law, 370 East Avenue", origin=P[0], deg=frame_of(P[0], P[1])[0], base=BASE, build=build, seed=370, solids=[(H, O)])
+SITE = dict(id='osm-way-127291634', name="Fitch Building (Murphy's Law)", origin=P[0], deg=frame_of(P[0], P[1])[0], base=BASE, build=build, seed=370, solids=[(H, O)])

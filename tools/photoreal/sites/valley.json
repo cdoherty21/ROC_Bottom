@@ -1,0 +1,141 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-30",
+  "use": "Shops with offices above",
+  "address": "333 to 339 East Avenue",
+  "built": "1930s",
+  "about": "First home of Valley Cadillac, with room for cars behind the tall shop windows. Seven shops face the street.",
+  "tenants": [
+   {
+    "name": "Albunn Coffee House",
+    "kind": "Coffee house",
+    "where": "333, corner of Lawrence Street",
+    "status": "open"
+   },
+   {
+    "name": "Santiago Cigar Factory",
+    "kind": "Cigar shop",
+    "where": "next to the corner",
+    "status": "seen in a 2025 listing photograph; confirm on site"
+   }
+  ],
+  "evidence": "East Avenue front and the first half of the Lawrence Street side follow four photographs. The other shops have no signs because several were for lease or closing. South and east walls and the rear of the Lawrence Street side are estimates.",
+  "sources": [
+   "https://www.loopnet.com/portfolio-property/339-East-Ave-Rochester-NY/5073441/",
+   "https://www.crexi.com/lease/properties/896168/new-york-339-east-ave",
+   "https://eatlocalnewyork.com/blogs/albunn-rochester-arabic-coffee/",
+   "https://rbj.net/2024/09/11/gianninys-bring-a-little-brotherly-love-to-historic-east-end-properties"
+  ],
+  "signs": {
+   "albunn": {
+    "text": "ALBUNN COFFEE HOUSE",
+    "style": "letters",
+    "fg": "#e3c878",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "santiago": {
+    "text": "SANTIAGO CIGAR FACTORY",
+    "style": "letters",
+    "fg": "#e6e2d8",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://www.loopnet.com/portfolio-property/339-East-Ave-Rochester-NY/5073441/",
+   "credit": "LoopNet (looked at only)",
+   "shows": "Corner of East Avenue and Lawrence Street"
+  },
+  {
+   "url": "https://www.crexi.com/lease/properties/896168/new-york-339-east-ave",
+   "credit": "Crexi, Benchmark Realty Advisors (looked at only)",
+   "shows": "Whole front from the air"
+  },
+  {
+   "url": "https://eatlocalnewyork.com/blogs/albunn-rochester-arabic-coffee/",
+   "credit": "Eat Local New York (looked at only)",
+   "shows": "Corner shop close up"
+  }
+ ],
+ "evidence": "Four photographs, OSM outline, LiDAR height.",
+ "views": {
+  "valley-corner": {
+   "note": "From the corner of Lawrence Street",
+   "x": 28,
+   "y": 258,
+   "h": 1.7,
+   "yaw": 218,
+   "pitch": 17,
+   "fov": 85,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "valley-front": {
+   "note": "Across East Avenue",
+   "x": 66,
+   "y": 259,
+   "h": 1.7,
+   "yaw": 165,
+   "pitch": 15,
+   "fov": 90,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "valley-shops": {
+   "note": "Shops by Lawrence Street",
+   "x": 46,
+   "y": 254,
+   "h": 1.7,
+   "yaw": 170,
+   "pitch": 8,
+   "fov": 62,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "valley-top": {
+   "note": "From above East Avenue",
+   "x": 48,
+   "y": 275,
+   "h": 28,
+   "yaw": 195,
+   "pitch": -14,
+   "fov": 75,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

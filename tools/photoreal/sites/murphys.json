@@ -5,19 +5,20 @@
   "use": "Pub with offices or rooms above",
   "address": "370 East Avenue",
   "built": "not checked",
-  "about": "Corner of East Avenue and Alexander Street, with a row of arched windows on both sides.",
+  "about": "The Fitch Building, on the corner of East Avenue and Alexander Street, with a row of arched windows on both sides.",
   "tenants": [
    {
     "name": "Murphy's Law Irish Pub",
     "kind": "Pub",
     "where": "street floor",
-    "status": "open"
+    "status": "open since 2008"
    }
   ],
   "evidence": "Both street sides follow daytime photographs. The northern half of the Alexander Street side repeats the pattern and is an estimate, as is the back. The lion on the real banners is left out.",
   "sources": [
    "https://murphyslawrochesterny.com/",
-   "https://www.visitrochester.com/listing/murphys-law-irish-pub-rochester/7973/"
+   "https://www.visitrochester.com/listing/murphys-law-irish-pub-rochester/7973/",
+   "https://rbj.net/2024/09/11/gianninys-bring-a-little-brotherly-love-to-historic-east-end-properties"
   ],
   "signs": {
    "m1": {

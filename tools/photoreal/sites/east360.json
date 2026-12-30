@@ -1,0 +1,103 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-30",
+  "use": "Treatment and counseling center",
+  "address": "360 East Avenue",
+  "built": "not checked",
+  "about": "Three floors with cream metal window walls between brick piers.",
+  "tenants": [
+   {
+    "name": "Huther Doyle",
+    "kind": "Health service",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "Front follows one straight-on photograph; its western edge is out of the picture and mirrors the eastern one. The ring in the awning sign is left out. Sides and back are estimates.",
+  "sources": [
+   "https://www.crexi.com/lease/properties/1322059/new-york-historic-hiram-sibley-building",
+   "https://www.huther-doyle.org/"
+  ],
+  "signs": {
+   "huther": {
+    "text": "HUTHER DOYLE",
+    "style": "letters",
+    "fg": "#ffffff",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "n1": {
+    "text": "360",
+    "style": "letters",
+    "fg": "#d5d3cc",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "n2": {
+    "text": "EAST",
+    "style": "letters",
+    "fg": "#d5d3cc",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "n3": {
+    "text": "AVE.",
+    "style": "letters",
+    "fg": "#d5d3cc",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://www.crexi.com/lease/properties/1322059/new-york-historic-hiram-sibley-building",
+   "credit": "Crexi (looked at only)",
+   "shows": "Front straight on from across the street"
+  }
+ ],
+ "evidence": "One photograph, OSM outline, LiDAR height.",
+ "views": {
+  "east360-front": {
+   "note": "Across East Avenue",
+   "x": 99,
+   "y": 227,
+   "h": 1.7,
+   "yaw": 338,
+   "pitch": 17,
+   "fov": 84,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "east360-street": {
+   "note": "Along the north side of East Avenue",
+   "x": 133,
+   "y": 227,
+   "h": 1.7,
+   "yaw": 60,
+   "pitch": 14,
+   "fov": 80,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

@@ -1966,7 +1966,7 @@
   },
   {
    "id": "murphys",
-   "name": "Murphy's Law, 370 East Avenue",
+   "name": "Fitch Building (Murphy's Law), 370 East Avenue",
    "district": "downtown-core",
    "osm_id": "osm-way-127291634",
    "map_names": [
@@ -2046,6 +2046,61 @@
     "https://www.redfin.com/"
    ],
    "next_step": "Owner review; west side, back and most of the top floor are estimates.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "hiramsibley",
+   "name": "Hiram Sibley Building",
+   "district": "downtown-core",
+   "osm_id": "osm-way-127291632",
+   "map_names": [
+    "hiram sibley building"
+   ],
+   "model": "photographic model (photoreal/hiramsibley)",
+   "current_status": "Bars, offices and apartments.",
+   "sources": [
+    "https://rochesterbeacon.com/2022/06/13/east-end-properties-foreclosure-thwarted-temporarily",
+    "https://rbj.net/2024/09/11/gianninys-bring-a-little-brotherly-love-to-historic-east-end-properties",
+    "https://nydailyrecord.com/2024/08/26/landmark-east-end-properties-sold-to-rochester-real-estate-investor/",
+    "https://filgerseastend.com/"
+   ],
+   "next_step": "Owner review. Both street sides follow three photographs. Carving is simplified. The corner bar space was offered for lease in late 2026, so no name is shown there; the other shops have no signs because their present lettering was not seen. South and west walls are estimates.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "valley",
+   "name": "Valley Building",
+   "district": "downtown-core",
+   "osm_id": "osm-way-127291672",
+   "map_names": [
+    "valley building"
+   ],
+   "model": "photographic model (photoreal/valley)",
+   "current_status": "Shops with offices above; some shops for lease.",
+   "sources": [
+    "https://www.loopnet.com/portfolio-property/339-East-Ave-Rochester-NY/5073441/",
+    "https://www.crexi.com/lease/properties/896168/new-york-339-east-ave",
+    "https://eatlocalnewyork.com/blogs/albunn-rochester-arabic-coffee/",
+    "https://rbj.net/2024/09/11/gianninys-bring-a-little-brotherly-love-to-historic-east-end-properties"
+   ],
+   "next_step": "Owner review. East Avenue front and the first half of the Lawrence Street side follow four photographs. The other shops have no signs because several were for lease or closing. South and east walls and the rear of the Lawrence Street side are estimates.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "east360",
+   "name": "360 East Avenue",
+   "district": "downtown-core",
+   "osm_id": "osm-way-127291696",
+   "map_names": [
+    "360 east avenue"
+   ],
+   "model": "photographic model (photoreal/east360)",
+   "current_status": "Treatment and counseling center, open.",
+   "sources": [
+    "https://www.crexi.com/lease/properties/1322059/new-york-historic-hiram-sibley-building",
+    "https://www.huther-doyle.org/"
+   ],
+   "next_step": "Owner review. Front follows one straight-on photograph; its western edge is out of the picture and mirrors the eastern one. The ring in the awning sign is left out. Sides and back are estimates.",
    "owner_reviewed": false
   }
  ]

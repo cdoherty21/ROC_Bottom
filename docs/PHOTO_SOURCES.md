@@ -215,6 +215,13 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `anthology` | [Entrance and corner bay on Lawrence Street](https://rochesterjazz.com/venues/anthology/) | Rochester International Jazz Festival, looked at only |
 | `anthology` | [Canopy and wall toward East Avenue](https://www.yelp.com/biz/anthology-rochester) | Yelp customer photograph, looked at only |
 | `eastlofts` | [Front from across East Avenue](https://www.redfin.com/) | Listing photograph, looked at only |
+| `hiramsibley` | [Both street sides from the corner](https://commons.wikimedia.org/wiki/File:Hiram_Sibley_Building,_Rochester,_New_York.jpg) | Wikimedia Commons, looked at only |
+| `hiramsibley` | [Alexander Street side with the pediment](https://nydailyrecord.com/2024/08/26/landmark-east-end-properties-sold-to-rochester-real-estate-investor/) | NY Daily Record, looked at only |
+| `hiramsibley` | [Arcade on East Avenue](https://www.tripadvisor.com/Restaurant_Review-g48503-d7992292-Reviews-Filgers_East_End-Rochester_Finger_Lakes_New_York.html) | Tripadvisor customer photograph, looked at only |
+| `valley` | [Corner of East Avenue and Lawrence Street](https://www.loopnet.com/portfolio-property/339-East-Ave-Rochester-NY/5073441/) | LoopNet, looked at only |
+| `valley` | [Whole front from the air](https://www.crexi.com/lease/properties/896168/new-york-339-east-ave) | Crexi, Benchmark Realty Advisors, looked at only |
+| `valley` | [Corner shop close up](https://eatlocalnewyork.com/blogs/albunn-rochester-arabic-coffee/) | Eat Local New York, looked at only |
+| `east360` | [Front straight on from across the street](https://www.crexi.com/lease/properties/1322059/new-york-historic-hiram-sibley-building) | Crexi, looked at only |
 | `rge` | [West side and roof from the air](https://riedman.com/commercial-real-estate/riedman-tower/) | Riedman, looked at only |
 | `crescentarea`, `village` | same state records as `rowa` | New York State ITS Geospatial Services | No photographs |
 | `gateway` | [wxxinews.org](https://www.wxxinews.org/local-news/2026-06-22/heres-the-latest-on-changes-coming-to-east-main-this-summer) | WXXI News (looked at only) | East half stripped, 2026 |
