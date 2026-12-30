@@ -1,5 +1,5 @@
 // Ambient life: gulls circling over downtown, pigeons that scatter when you get close, a dog on its walk,
-// a plane on approach to the airport, and the ROC 585 news helicopter circling the river. Original low-poly.
+// and the ROC 585 news helicopter circling the river. Original low-poly.
 import * as THREE from '/vendor/three.module.min.js';
 
 const mat = (c, o = {}) => new THREE.MeshStandardMaterial({color: c, roughness: .8, ...o});
@@ -18,14 +18,6 @@ function dog() {
   const tail = new THREE.Mesh(new THREE.CylinderGeometry(.02, .03, .25, 6), fur); tail.position.set(0, .52, -.32); tail.rotation.x = -.8; g.add(tail);
   g.userData = {legs, tail};
   for (const o of g.children) o.castShadow = true;
-  return g;
-}
-function plane() {
-  const g = new THREE.Group(), w = mat(0xe8ecef, {metalness: .4, roughness: .4});
-  const f = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 36, 12), w); f.rotation.x = Math.PI / 2; g.add(f);
-  const wing = new THREE.Mesh(new THREE.BoxGeometry(34, .4, 5), w); g.add(wing);
-  const tail = new THREE.Mesh(new THREE.BoxGeometry(.4, 6, 4), mat(0x2a5d9f)); tail.position.set(0, 3.5, -16); g.add(tail);
-  const ht = new THREE.Mesh(new THREE.BoxGeometry(12, .3, 3), w); ht.position.z = -16; g.add(ht);
   return g;
 }
 function heli() {
@@ -50,7 +42,6 @@ export class Life {
     this.pigeons = Array.from({length: api.low ? 5 : 12}, (_, i) => { const b = bird(0x7b7f88, .45); this.root.add(b);
       const x = A.x + 14 + Math.cos(i) * 5, y = A.y + 6 + Math.sin(i * 1.7) * 5; return {b, x, y, home: [x, y], up: 0, vy: 0, a: i}; });
     this.dog = dog(); this.root.add(this.dog); this.dogT = 0;
-    this.plane = plane(); this.root.add(this.plane); this.planeT = 40;
     this.heli = heli(); this.root.add(this.heli);
   }
   tick(dt) {
@@ -69,9 +60,6 @@ export class Life {
     this.dogT += dt * .05; const da = this.dogT, dx = A.x + 18 + Math.cos(da) * 14, dy = A.y + 2 + Math.sin(da) * 9;
     this.dog.position.set(dx, a.groundAt(dx, dy), -dy); this.dog.rotation.y = -da; const sw = Math.sin(t * 9) * .5;
     this.dog.userData.legs.forEach((l, i) => { l.rotation.x = i % 3 ? sw : -sw; }); this.dog.userData.tail.rotation.z = Math.sin(t * 12) * .5;
-    // Plane on approach (every ~2 minutes), high over downtown heading south-west.
-    this.planeT += dt; const pt = (this.planeT % 120) / 40;
-    this.plane.visible = pt < 1; if (this.plane.visible) { this.plane.position.set(A.x + 1500 - pt * 3000, 420 - pt * 80, -(A.y + 900 - pt * 1800)); this.plane.rotation.y = Math.atan2(-3000, 1800) + Math.PI; }
     // News helicopter circling downtown.
     const ha = t * .05; this.heli.position.set(A.x - 150 + Math.cos(ha) * 260, 140, -(A.y + 150 + Math.sin(ha) * 260)); this.heli.rotation.y = -ha; this.heli.rotation.z = .12;
     this.heli.userData.rotor.rotation.y = t * 30; this.heli.userData.tr.rotation.x = t * 40;

@@ -493,11 +493,16 @@
     "frederick douglass - greater rochester international airport",
     "greater rochester international airport"
    ],
-   "model": "none",
+   "model": "own model",
    "published_height_m": null,
-   "current_status": "Not researched yet.",
-   "sources": [],
-   "next_step": "Research current photos, then model.",
+   "current_status": "Built December 30, 2026: whole field, terminal, tower, hangars, lights and traffic in airport3d.js. Layout is mapped; facades, most heights and stand positions are estimates.",
+   "sources": [
+    "https://www.faa.gov/flight_deck/roc",
+    "FAA airport diagram supplied by the owner, December 2026",
+    "OpenStreetMap contributors via Overture Maps 2026-12-16 (ODbL 1.0)",
+    "USGS 3DEP (public domain)"
+   ],
+   "next_step": "Owner review. Then terminal interior and photographs of the concourse walls.",
    "owner_reviewed": false
   },
   {

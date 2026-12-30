@@ -1,5 +1,7 @@
 # City progress
 
+December 30, 2026 • The Rochester airport is built from FAA, OpenStreetMap and USGS records, with traffic day and night and 11 aircraft to fly. Facades, most heights and stand positions are estimates. Frame rate on a real graphics card is not measured. See `docs/AIRPORT.md`.
+
 December 28, 2026 • The shared fleet now has 158 body variants including 141 test cars under 42 fictional makes plus the bus and plow. Player road checks include motorways, trunk roads and their ramps. The surface traffic graph remains separate. Hardware performance on the Spectre still needs measurement.
 
 December 28, 2026 • Two East Main entrances and a North Clinton entrance connect through the clock court and business lobby. The gallery and extended hall lead to a business lobby with working stairs and an elevator to partial levels 2–6. The Low approach has 69,438 visible interior triangles. Interior dimensions and finishes remain approximate.

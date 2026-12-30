@@ -161,3 +161,5 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `gateway` | [swbr.com](https://www.swbr.com/news/gateway-apartments-breaks-ground-as-catalyst-for-east-main-street-revitalization/) | SWBR drawing (looked at only) | Finished design from the south-east |
 | `gateway` | [rbj.net](https://rbj.net/2025/10/29/gateway-building-rochester-mixed-income-housing/) | SWBR drawing in RBJ (looked at only) | Whole Main Street front as designed |
 | `crescent` | Not linked: listing photographs of a private home | | street front, front door |
+
+**Rochester airport** (`airport3d.js`, December 30, 2026): not built from photographs. Layout from the FAA airport diagram and OpenStreetMap outlines; facades are estimates. See `docs/AIRPORT.md`.
