@@ -3290,7 +3290,12 @@ async function start() {
       grass:[PARK,GRASS,GROUND_PLAIN],leaf:[CROWN]
     })) for(const m of mats) coat(m,kind,LOW);
     setupPost();
-    LIFE = new Life({scene, groundAt, player: () => me, low: LOW, anchor: {x: spawnPoint[0], y: spawnPoint[1]}, commotion: []});
+    const birdFrustum=new THREE.Frustum(),birdProjection=new THREE.Matrix4(),birdProbe=new THREE.Sphere(new THREE.Vector3(),.7);
+    LIFE = new Life({scene, groundAt, player: () => me, low: LOW, anchor: {x: spawnPoint[0], y: spawnPoint[1]}, commotion: [],
+      hour:()=>CLOCK?.hour??12,birdGroundAt:walkGroundAt,
+      parks:()=>{const found=new Map();for(const c of stream.cache.values())for(const f of c.features)if(f.tags?.leisure==='park')found.set(f.id,f);birdProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);birdFrustum.setFromProjectionMatrix(birdProjection);return [...found.values()];},
+      hidden:(x,y)=>{birdProbe.center.set(x,groundAt(x,y)+.3,-y);return !birdFrustum.intersectsSphere(birdProbe);},
+      safe:(x,y)=>loaded(x,y)&&!colliderHit(x,y,groundAt(x,y)+.3)&&!Water.waterAt(x,y)});
   } catch (e) { console.warn('Weather/life unavailable', e); }
   RADIO = new Radio();
 
