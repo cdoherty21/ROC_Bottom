@@ -41,7 +41,7 @@ try:
         try:
             page.goto(f"http://127.0.0.1:{port}/?quality=low", wait_until="domcontentloaded", timeout=120_000)
             page.wait_for_selector("#gs-start:not(.gs-hide)", timeout=240_000)
-            page.locator("#gs-play").click()
+            page.locator("#gs-free-roam").click()
             page.wait_for_function('window.roc3d?.me?.ready && document.getElementById("gs-loading").classList.contains("gs-hide")', timeout=240_000)
             page.wait_for_function("roc3d.ow()?.sideMissions?.core?.activities?.size >= 6", timeout=60_000)
             initial = page.evaluate("roc3d.ow().police.cash")
@@ -111,7 +111,7 @@ try:
             page.screenshot(path=str(out / "garage.png"))
             page.reload(wait_until="domcontentloaded", timeout=120_000)
             page.wait_for_selector("#gs-start:not(.gs-hide)", timeout=240_000)
-            page.locator("#gs-play").click()
+            page.locator("#gs-free-roam").click()
             page.wait_for_function("roc3d.me.ready && !!roc3d.ow()?.sideMissions?.core", timeout=240_000)
             assert page.evaluate("roc3d.ow().sideMissions.core.status('SM01')") == "completed"
             assert page.evaluate("roc3d.ow().police.cash") == initial + 65
