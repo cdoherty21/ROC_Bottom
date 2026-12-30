@@ -13,7 +13,7 @@ for(const fixture of [
   {label:'valid saved spawn',fresh:false,allowed:true,expected:[1200,800]},
   {label:'invalid saved spawn',fresh:false,allowed:false,expected:[-692,499]}
 ])test(fixture.label+': title and real initial chunk requests precede asset barrier',async()=>{
-  const snapshot=deferred(),region=deferred(),assets=deferred(),events=[],nodes={};
+  const snapshot=deferred(),region=deferred(),assets=deferred(),optionalArt=deferred(),events=[],nodes={};let artCalls=0;
   const c=vm.createContext({
     SHELL:null,window:{ROC:{web:true},RegionMap:class{contains(){return fixture.allowed;}describe(){return 'Rochester';}}},
     $:id=>nodes[id]||=( {} ),me:{ready:false},respawn(){},sewers:{enter(){return false}},toast(){},OW:null,RADIO:null,CLOCK:null,
@@ -26,7 +26,7 @@ for(const fixture of [
     loadHumanoid:async()=>{},upgradeHero(){},humanoidReady:()=>true,LOW:true,HOLD:false,
     initPhotoreal:()=>assets.promise,scene:{},renderer:{extensions:{}},viewDistance:1,SHARED:null,placeCrowns(){},
     loadBuild:()=>assets.promise,initPavement:()=>assets.promise,loader:{},anisotropy:1,
-    loadPhotographicMaterials:()=>assets.promise,loadUrbanLighting:()=>assets.promise,loadPhotoLooks:()=>assets.promise,loadSibley:()=>assets.promise,loadLibertyPhotos:()=>assets.promise,loadProps:()=>assets.promise,
+    loadPhotographicMaterials:()=>assets.promise,loadUrbanLighting:()=>assets.promise,loadPhotoLooks:()=>assets.promise,loadSibley:()=>assets.promise,loadLibertyPhotos:()=>assets.promise,loadProps:()=>assets.promise,loadSurveyArt:()=>{artCalls++;return optionalArt.promise;},
     MASSING:{},stream:null,QUALITY:{radius:1,max_chunks:9,ram_mb:96},
     ChunkStream:class{constructor(){events.push('stream')}tick(...p){events.push(['tiles',...p]);}},
     PARK_CLEAR:[],listReconstructions:async()=>{events.push('asset-barrier')},loadReconstructions:async()=>{},
@@ -49,6 +49,7 @@ for(const fixture of [
   assert.deepEqual([...events.find(e=>Array.isArray(e)&&e[0]==='tiles').slice(1)],fixture.expected);
   if(!fixture.allowed){assert.equal(c.SAVE.car,null);assert.equal(c.SAVE.driving,false);}
   assets.resolve();await task;
+  assert.equal(artCalls,1,'optional art fetch starts once but never blocks startup');optionalArt.resolve();
   assert.equal(events.filter(e=>e==='stream').length,1);
   assert.ok(events.indexOf('asset-barrier')<events.indexOf('world'));
   assert.ok(events.indexOf('world')<events.indexOf('play-loop'));

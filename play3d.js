@@ -46,7 +46,7 @@ import {mainCurbPlan, curbPanels, roadJunctions} from '/curb_layout.mjs';
 import {facesNorth, streetEdges, ccw as curbRing} from '/kit_core.mjs';
 import {Dressing, lampGlow, tickStreet, parkedCars, tickParked} from '/street_detail.js';
 import {tickProps, loadProps, hasProp, placeProps as placeScanned} from '/props3d.js';
-import {addSurveyObjects,tickSurveyObjects,surveyDetailStats} from '/survey_objects3d.js';
+import {addSurveyObjects,tickSurveyObjects,surveyDetailStats,loadSurveyArt} from '/survey_objects3d.js';
 import {streetFixtureStyle,fixtureLampHeads} from '/street_fixture_style.mjs';
 import {treeTrunkRadius} from '/vegetation_core.mjs';
 import {mergedPoints, observedAt, candidates as signalCandidates} from '/street_asset_core.mjs';
@@ -3175,6 +3175,7 @@ async function start() {
     if (e.key === 'sibley') { const clock = SHARED?.items?.find(it => it.p.id === 'lp.sibley-clock-tower'); if (clock) { clock.obj?.removeFromParent?.(); clock.obj = new THREE.Object3D(); } } // the model has its own
     placeCrowns(); renderer.shadowMap.needsUpdate = true; }});
   const buildReady=loadBuild(d);
+  void loadSurveyArt(); // optional near street art streams independently of startup
   const assetsReady=Promise.all([initPavement(loader,LOW,anisotropy),loadPhotographicMaterials(),quickStart?null:loadUrbanLighting(),loadPhotoLooks(),loadSibley(),loadLibertyPhotos(),loadProps(),quickStart?null:loadActor(),buildReady,modelIndex,
     fetch('/api/massing?snapshot='+encodeURIComponent(world.id)).then(r=>r.ok?r.json():null).then(m=>{MASSING=m?.buildings||{};}).catch(()=>{})]).then(()=>null,error=>({error}));
   await regionReady;
