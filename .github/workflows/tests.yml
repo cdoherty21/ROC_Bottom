@@ -78,6 +78,7 @@ jobs:
       - run: node tests/test_photoreal_stream.mjs
       - run: node tests/test_places.mjs
       - run: node tests/test_cloud.mjs
+      - run: node --test tests/test_audio.mjs
       - run: node tests/test_civic.mjs
       - run: node tests/test_street_assets.mjs
       - run: node tests/test_fixture_detail.mjs
