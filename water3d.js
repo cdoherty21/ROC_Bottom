@@ -5,7 +5,8 @@
 // a low rumble near the falls. Physics: swimming with buoyancy, drag and river current
 // (strong enough on falling water to carry you over High Falls), walkable bridge decks with
 // railings. Bridge looks keyed in world_water.BRIDGE_LOOKS are approximations from photos.
-import {spanProjection, reachableDeck, bridgeNormal} from '/road_grade_core.mjs';
+import {spanProjection, reachableDeck, bridgeNormal, densifyBridge as densify} from '/road_grade_core.mjs';
+import {bridgeVisualJoints} from '/highway_visual_core.mjs';
 import * as THREE from '/vendor/three.module.min.js';
 import {FX} from '/facade_fx.js';
 import {waterAudio,soundCue} from '/sfx.js';
@@ -235,17 +236,8 @@ class Members { // instanced boxes between two points
   }
 }
 
-// Points along a span every ~step metres with deck height: [x, y, z, s].
-function densify(points, step) {
-  const out = []; let s = 0;
-  for (let i = 1; i < points.length; i++) {
-    const [ax, ay, az] = points[i - 1], [bx, by, bz] = points[i], L = Math.hypot(bx - ax, by - ay), c = Math.max(1, Math.ceil(L / step));
-    for (let k = i === 1 ? 0 : 1; k <= c; k++) { const t = k / c; out.push([ax + (bx - ax) * t, ay + (by - ay) * t, az + (bz - az) * t, s + L * t]); }
-    s += L;
-  }
-  return out;
-}
-
+const ROAD_JOINT = new THREE.MeshStandardMaterial({color:0x393937,roughness:.88,metalness:.06,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+const JOINT_EDGE = new THREE.MeshStandardMaterial({color:0x8b877b,roughness:.88,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
 const LINE_PAINT = new THREE.MeshStandardMaterial({color: 0xe8e6df, roughness: .6, polygonOffset: true, polygonOffsetFactor: -2, side: THREE.DoubleSide});
 export function buildBridges(hydro, chunkBox, deckMaterials) {
   const group = new THREE.Group(); group.name = 'bridges';
@@ -257,7 +249,7 @@ export function buildBridges(hydro, chunkBox, deckMaterials) {
     const deckTop = double(look.top ? mat(look.top, .8) : skyway ? mat('#8f8d83',.76) : path ? deckMaterials.walk : b.kind === 'rail' ? mat('#4d4842', .95) : deckMaterials.road);
     const slab = mat(look.deck || '#9d988e', .85);
     // One profile per bridge: the one collision uses (registerBridges), so every chunk draws the same deck.
-    const pts = densify(spans.get(b.id)?.pts || b.points, 3), top = [], sides = [], lines = [], windows=[], metal=[], roof=[];
+    const pts = densify(spans.get(b.id)?.pts || b.points, 3), top = [], sides = [], lines = [], windows=[], metal=[], roof=[], joints=[], jointEdges=[];
     const posts = new Members(), rails = new Members(), truss = new Members(), bents = new Members();
     const thick = path || skyway ? .45 : .9;
     for (let i = 1; i < pts.length; i++) {
@@ -324,6 +316,15 @@ export function buildBridges(hydro, chunkBox, deckMaterials) {
         }
       }
     }
+    // Visual representation of transverse deck end joints only. Uses the
+    // exact same bridge profile already drawn; does not cut the travel surface.
+    // No marker/joint on walking skyways, rail, or hand-modelled bare spans.
+    if(b.kind==='road'&&w>6&&!look.bare){
+      const atDistance=s=>{let i=1;while(i<pts.length-1&&pts[i][3]<s)i++;const a=pts[i-1],q=pts[i],f=Math.max(0,Math.min(1,(s-a[3])/(q[3]-a[3]||1))),n0=bridgeNormal(pts,i-1),n1=bridgeNormal(pts,i);
+        return {x:a[0]+(q[0]-a[0])*f,y:a[1]+(q[1]-a[1])*f,z:a[2]+(q[2]-a[2])*f,n:[n0[0]+(n1[0]-n0[0])*f,n0[1]+(n1[1]-n0[1])*f]};};
+      const band=(s,width,target)=>{const a=atDistance(s-width/2),q=atDistance(s+width/2),J=(p,sign)=>V(p.x+p.n[0]*(half-.54)*sign,p.y+p.n[1]*(half-.54)*sign,p.z+.017);target.push([J(a,1),J(a,-1),J(q,-1),J(q,1)]);};
+      for(const s of bridgeVisualJoints(pts)){const p=atDistance(s);if(!owns(p.x,p.y))continue;band(s,.13,joints);band(s-.085,.024,jointEdges);band(s+.085,.024,jointEdges);}
+    }
     // Piers / trestle bents owned by the chunk that contains them.
     for (const [px, py, ground, s] of b.piers || []) {
       if (!owns(px, py)) continue;
@@ -356,6 +357,7 @@ export function buildBridges(hydro, chunkBox, deckMaterials) {
       return m;
     };
     quads(lines, LINE_PAINT, false);
+    for(const [list,material] of [[joints,ROAD_JOINT],[jointEdges,JOINT_EDGE]]){const m=quads(list,material,false);if(m)m.castShadow=false;}
     if(skyway){
       const panel=mat(look.variant==='sibley'?'#b7aea0':'#b8c1c3',.56,.25);
       const glazing=mat('#536e79',.26,.32);
