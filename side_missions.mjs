@@ -51,7 +51,7 @@ export const SIDE_MISSIONS=[
  base('SM06',"Gone Fishin’",'Ontario Beach Park boardwalk','Fictional hobby angler',beach,
   'Try a fictional catch-and-release fishing skill challenge.',50,'Fishing challenge trophy',[game(beach,'Start the fishing minigame')],'minigame'),
  base('SM07','Float Your Boat','Irondequoit Bay public-facing park trail','Boating club volunteer',bay,
-  'Buoy slalom with a no-collision score bonus. Await a verified controllable boat course.',70,'Boat trial badge',[],'boat'),
+  'Fictional 3D boating practice: steer between five buoy pairs and stop in the finish circle. No real-map boat physics or navigation.',70,'Boat trial badge',[game(bay,'Start the buoy practice course')],'outdoor'),
  base('SM08','Roc the Block','Parcel 5 downtown public area','Fictional stage musician',plaza,
   'Help with the imaginary local show through a playable original rhythm challenge.',45,'Music challenge trophy',[game(plaza,'Start the rhythm minigame')],'minigame'),
  base('SM09','Flower City Fever','Highland Park public approach','Fictional garden volunteer',highland,
@@ -67,8 +67,10 @@ export const SIDE_MISSIONS=[
   'The collector brought an original pocket arcade puzzle. Beat it and earn a fictional cartridge.',50,'Vintage arcade cartridge',[game(strong,'Start the original arcade minigame')],'minigame'),
  base('SM12','Snow Business','Webster village public meeting point','Fictional groundskeeper',webster,
   'Winter clean-up circuit. Drive a fictional overhead snow-clearance practice course with coverage scoring.',65,'Snow challenge badge',[game(webster,'Start the snow-clearance driving course')],'outdoor'),
- base('SM13','Piece by Piece',"Penfield / Salt Road auto-parts district",'Fictional hobby mechanic',null,
-  'A safe public-facing pedestrian point and authored body-panel comparison set still need validation.',50,'Parts identification trophy',[],'site'),
+ // Public town trail approach verified on the named Sherwood Fields Trail, not inside a business.
+ // Same Salt Road corridor in Penfield; this is a fictional tabletop activity, not Wilbert's premises.
+ base('SM13','Piece by Piece','Penfield / Salt Road corridor, Sherwood Fields public approach','Fictional hobby mechanic',p(15162.704,-2838.274),
+  'Meet the hobby mechanic for a fictional parts-counter challenge: match illustrated body-panel silhouettes against the model-category order cards, then exchange three game tokens. No real shop or scrapyard access.',50,'Parts identification trophy',[game(p(15162.704,-2838.274),'Start the body-panel matching challenge')],'minigame'),
  base('SM14','Fastest in the 585','Henrietta public meeting point','Fictional driving instructor',henrietta,
   'Time trial, precision braking and parking. Fictional overhead driving practice on an authored closed course; no racing on normal public roads.',80,'Driving challenge trophy',[game(henrietta,'Start the closed-course driving trial')],'outdoor'),
  base('SM15','Here, Kitty Kitty','Park Avenue public sidewalks','Worried fictional pet owner',park,

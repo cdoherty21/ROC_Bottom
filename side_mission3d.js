@@ -14,7 +14,8 @@ export function createSideMissions(api){
  // their mission cards explicitly remain Not built, never pay a fake result.
  for(const spec of [
   [()=>import('/minigame_ui.mjs'),'supportedSideActivities','openSideActivity'],
-  [()=>import('/outdoor_activity.mjs'),'supportedOutdoorActivities','openOutdoorActivity']
+  [()=>import('/outdoor_activity.mjs'),'supportedOutdoorActivities','openOutdoorActivity'],
+  [()=>import('/boat_activity.mjs'),'supportedBoatActivities','openBoatActivity']
  ])spec[0]().then(mod=>{if(typeof mod[spec[2]]!=='function')return;for(const id of mod[spec[1]]||[]){activities.add(id);activityUI.set(id,mod[spec[2]]);}}).catch(()=>{});
  const core=new SideMissions(store,{activities,claimReward:api.claimReward});
  const group=new THREE.Group();group.name='side-mission-scene';root.add(group);
