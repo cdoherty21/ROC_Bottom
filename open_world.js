@@ -11,7 +11,7 @@ import {PlayerVehicleController,chassisSpeed,chasePitch} from '/driving_core.mjs
 import {createSpeedometer} from '/drive_hud.mjs';
 import {initialFuel,normalizedFuel,initializeFuel,mappedFuelStation,fuelStop,refillAtStation} from '/vehicle_fuel.mjs';
 import {createVehicle, CLASSES, highwayHalf, footprint, vehicleGroundContact, vehicleContains} from '/vehicle_physics.js';
-import {CHARACTER,vehiclePrism,hullRing,polygonHitsPrism,vehicleContactEnabled,sweepVehiclePlayer} from '/collision_core.mjs';
+import {CHARACTER,capsuleHitsPrism,vehiclePrism,hullRing,polygonHitsPrism,vehicleContactEnabled,sweepVehiclePlayer} from '/collision_core.mjs';
 import {VehicleAudio, vehicleSoundProfile, blip, Footsteps, pistolSound,soundCue,uiSound} from '/sfx.js';
 import {PistolPresenter, pullTrigger, weaponIcon, weaponPhoto} from '/pistol3d.js';
 import {carActionPose, CAR_ACTION_SECONDS, vehiclePoint, ease} from '/action_core.mjs';
@@ -1135,6 +1135,39 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     stopCar();pendingCar=null;carColor=kind==='pickup'?0x79c7d0:kind==='van'?0xf3f0e9:kind==='plow'?0xd9641a:0x5e6872;
     setCarBody(kind,carColor,0);Object.assign(car,createVehicle(kind,best.x,best.y,best.heading),{z:best.z,placed:true,engine:false,lights:false,signal:0,fuelLitres:initialFuel(kind,'assigned:'+best.x+':'+best.y,.65,.98),fuelEmptyNotified:false});carMesh.visible=true;wreckSaid=false;return true;
   }
+  // A saved seated player and its car must be restored as a single action.
+  // Restoring only a parked hull at the saved player's exact XY traps the
+  // capsule inside it. If the player moves away while streaming, revoke the
+  // automatic seating intent and restore the vehicle as parked later.
+  function restorePendingVehicle(){
+    const pc=pendingCar;
+    if(!pc||driving||boarding||entering)return false;
+    const d=Math.hypot(me.x-pc.x,me.y-pc.y);
+    if(pc.resumeDriving&&d>1.25)pc.resumeDriving=false;
+    if(!loaded(pc.x,pc.y))return false;
+    const origin={x:pc.x,y:pc.y,z:vehicleGroundAt(pc.x,pc.y,Number.isFinite(pc.z)?pc.z+.6:undefined)};
+    if(!Number.isFinite(origin.z))return false;
+    const kind=CLASSES[pc.kind]?pc.kind:car.kind,variant=pc.variant??0;
+    const dims=bodyDims(kind,variant),heading=Number.isFinite(pc.heading)?pc.heading:0;
+    const poly=hullRing(pc.x,pc.y,heading,dims),top=origin.z+(dims.height||1.53);
+    if(footprint(pc.x,pc.y,heading,dims).some(([x,y])=>vehicleGroundContact(x,y,origin,contactEnv))||
+       vehicleHullHit(poly,origin.z+.05,top)||
+       vehicleCollisionShapes(pc.x,pc.y,origin.z,car,true).some(b=>polygonHitsPrism(poly,origin.z+.05,top,b)))return false;
+    const resume=!!pc.resumeDriving&&d<=1.25&&Math.abs(me.z-origin.z)<1.5&&!me.swimming&&!me.action;
+    // Ordinary parked saves must not spawn a solid car into a nearby player.
+    if(!resume&&capsuleHitsPrism(me.x,me.y,me.z,vehiclePrism({...pc,heading},dims,origin.z)))return false;
+    pendingCar=null;
+    if(kind!==car.kind||variant!==car.variant||(pc.color??carColor)!==carColor){
+      carColor=pc.color??carColor;setCarBody(kind,carColor,variant);
+    }
+    Object.assign(car,{x:pc.x,y:pc.y,z:origin.z,heading,health:pc.health??100,vx:0,vy:0,vz:0,r:0,speed:0,steer:0,pitch:0,roll:0,engine:false,placed:true,fuelLitres:normalizedFuel(kind,pc.fuelLitres,'saved:'+pc.x+':'+pc.y),fuelEmptyNotified:false});
+    carMesh.visible=true;
+    if(resume){
+      enterCar();
+      Object.assign(me,{x:car.x,y:car.y,z:car.z+.3,heading:car.heading,vx:0,vy:0,vz:0,speed:0,drawZ:null,grounded:true});
+    }
+    return true;
+  }
   const storyLayer=createStory({root,store,gps,say,toast,keys,loaded,previewMission:api.storyPreview,groundAt:walkGroundAt,makeActor:pedModel,humanoidReady,assignVehicle:assignStoryVehicle,vehicleLocation:()=>car.placed?{x:car.x,y:car.y}:null,storyWeather:api.storyWeather,phoneHour:()=>api.world?.().hour,faceWork:t=>{if(Math.hypot(me.x-t.x,me.y-t.y)>.1)me.heading=Math.atan2(t.y-me.y,t.x-me.x);me.speed=0;me.vx=me.vy=0;},
     resolveWalk:(x,y)=>{
       if(!loaded(x,y))return null;
@@ -1208,7 +1241,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     // Restore a save (play3d calls this once the world around the saved spot has loaded).
     restore(sv) {
       if (sv.health) police.health = Math.max(40, sv.health);
-      if (sv.car) pendingCar = sv.car;
+      if(sv.car)pendingCar={...sv.car,resumeDriving:sv.driving===true&&Math.hypot(sv.player.x-sv.car.x,sv.player.y-sv.car.y)<=1.25};
     }, drawMap: (g, toScreen, scale) => {
       g.font = 'bold 10px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
       for (const sh of SHOPS) { const [x, y] = toScreen([sh.x, sh.y]); g.fillStyle = sh.lit ? '#f2c46d' : '#8a8f94'; g.beginPath(); g.arc(x, y, 5, 0, Math.PI * 2); g.fill(); g.fillStyle = '#16232b'; g.fillText('$', x, y + .5); }
@@ -1223,20 +1256,8 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       if (!me.ready) return false;
       if(storyLayer.working&&storyLayer.advanceWork(dt))return true;
       if (api.reviewFlying?.()) { if(boarding||entering)cancelInteraction(); if ((roadsT -= dt) <= 0) { roadsT=2; refreshRoads(); } return false; }
-      if ((roadsT -= dt) <= 0) { roadsT = driving && Math.abs(car.speed)>20 ? .35 : 2; refreshRoads(); if (!car.placed && !boarding) placeCar(); }
-      if(!boarding&&!entering&&pendingCar&&loaded(pendingCar.x,pendingCar.y)){
-        const pc=pendingCar,origin={x:pc.x,y:pc.y,z:vehicleGroundAt(pc.x,pc.y,Number.isFinite(pc.z)?pc.z+.6:undefined)};
-        const dims=bodyDims(pc.kind||car.kind,pc.variant??car.variant);
-        // Wait for neighboring tiles and a real free place, not an AI lane.
-        if(!footprint(pc.x,pc.y,pc.heading,dims).some(([x,y])=>vehicleGroundContact(x,y,origin,contactEnv))) {
-          pendingCar=null;
-          if(pc.kind && (pc.kind !== car.kind || (pc.variant ?? 0) !== car.variant || (pc.color ?? carColor) !== carColor)) {
-            carColor=pc.color??carColor; setCarBody(pc.kind,carColor,pc.variant??0);
-          }
-          Object.assign(car,{x:pc.x,y:pc.y,z:origin.z,heading:pc.heading,health:pc.health??100,vx:0,vy:0,r:0,placed:true,fuelLitres:normalizedFuel(pc.kind||car.kind,pc.fuelLitres,'saved:'+pc.x+':'+pc.y),fuelEmptyNotified:false});
-          carMesh.visible=true;
-        }
-      }
+      if ((roadsT -= dt) <= 0) { roadsT = driving && Math.abs(car.speed)>20 ? .35 : 2; refreshRoads(); if (!car.placed && !boarding && !pendingCar) placeCar(); }
+      restorePendingVehicle();
       if (!plaquesPlaced && ringoPlaced) placePlaques();
       // Shops: signs light up while open (checked once a second); the menu closes when you walk away.
       if (plaquesPlaced && (shopLitT -= dt) <= 0) { shopLitT = 1; const ctx = shopCtx(); for (const sh of SHOPS) { sh.lit = shopState(sh, ctx).open; if (sh.signMat) sh.signMat.emissiveIntensity = sh.lit ? .55 : 0; } }
