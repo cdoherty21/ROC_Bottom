@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createRequire} from 'node:module';
 import fs from 'node:fs';
-import {createShell} from '../game_shell.js';
+import {createShell,createActorStartupGate} from '../game_shell.js';
 const require=createRequire(import.meta.url),{Input}=require('../controls.js'),ROCUnits=require('../units.js');
 
 // Exercise the actual game shell with a small DOM adapter like the existing
 // phone integration harness. Controller inputs use the real configurable Input.
-function fixture(search='?start=0') {
+function fixture(search='?start=0',ready=()=>true) {
   const listeners={},memory=new Map(),changes=[],pauseEvents=[],starts=[];
   let active=null;
   const doc={};
@@ -67,7 +67,7 @@ function fixture(search='?start=0') {
   const prior=new Map(Object.keys(globalValues).map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));
   for(const [k,v] of Object.entries(globalValues))Object.defineProperty(globalThis,k,{configurable:true,writable:true,value:v});
   let canPause=true;
-  const shell=createShell({ready:()=>true,where:()=>({}),onPause:v=>pauseEvents.push(v),onStart:mode=>starts.push(mode),canPause:()=>canPause,apply:(s,k)=>changes.push([k,s[k]])});
+  const shell=createShell({ready,where:()=>({}),onPause:v=>pauseEvents.push(v),onStart:mode=>starts.push(mode),canPause:()=>canPause,apply:(s,k)=>changes.push([k,s[k]])});
   const input=new Input(localStorage),pad={index:0,id:'DualSense',mapping:'standard',connected:true,axes:[0,0,0,0],buttons:Array.from({length:18},()=>({value:0}))};
   const frame=()=>{input.poll([pad],'walk');const consumed=shell.controller?.(input);shell.tick(.016);input.end();return consumed;};
   const press=i=>{pad.buttons[i].value=1;const consumed=frame();pad.buttons[i].value=0;frame();return consumed;};
@@ -127,4 +127,35 @@ test('remapped Options binding is edge triggered and title story Back restores f
     title.frame();title.press(13);title.press(0);assert.equal(title.doc.activeElement.dataset.campaign,'back');
     title.press(1);assert.equal(title.doc.activeElement.id,'gs-play');assert.equal(title.shell.playing,false);
   }finally{title.close();}
+});
+
+test('native startup gate commits before first visible play, never upgrades a fallback late',()=>{
+  const chosen=[],gate=createActorStartupGate(10000);
+  assert.equal(gate.tick(0,{worldReady:false,playing:true},r=>chosen.push(r)),false);
+  assert.equal(gate.tick(20000,{worldReady:true,playing:false},r=>chosen.push(r)),false,'title can prefetch without burning timeout');
+  assert.equal(gate.tick(21000,{worldReady:true,playing:true},r=>chosen.push(r)),false);
+  assert.equal(gate.tick(30999,{worldReady:true,playing:true},r=>chosen.push(r)),false);
+  assert.equal(gate.tick(31000,{worldReady:true,playing:true},r=>chosen.push(r)),true);
+  assert.equal(gate.ready,true);assert.deepEqual(chosen,['timeout']);
+  gate.complete();assert.equal(gate.tick(32000,{worldReady:true,playing:true},r=>chosen.push(r)),false);
+  assert.deepEqual(chosen,['timeout'],'late success cannot pop into visible gameplay');
+  const preloaded=createActorStartupGate();
+  preloaded.complete();assert.equal(preloaded.tick(100,{worldReady:false,playing:true}),false);
+  assert.equal(preloaded.tick(110,{worldReady:true,playing:false},r=>chosen.push(r)),true);
+  assert.equal(preloaded.reason,'prepared');
+});
+
+for(const direct of [false,true])test('loading artwork blocks controls until actor AND world are ready '+(direct?'on direct launch':'on title selection'),()=>{
+  let ready=false;const f=fixture(direct?'?start=0':'',()=>ready);
+  try{
+    if(!direct)f.doc.getElementById('gs-free-roam').click();
+    const cover=f.doc.getElementById('gs-loading');
+    assert.equal(f.shell.playing,true);
+    assert.equal(cover.classList.contains('gs-hide'),false);
+    assert.equal(f.shell.paused,true);assert.equal(f.shell.opaqueMenu,true);
+    f.shell.tick(.25);assert.equal(f.shell.paused,true);
+    ready=true;f.shell.tick(.25);
+    assert.equal(cover.classList.contains('gs-hide'),true);
+    assert.equal(f.shell.paused,false);assert.equal(f.shell.opaqueMenu,false);
+  }finally{f.close();}
 });

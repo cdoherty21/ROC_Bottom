@@ -36,7 +36,7 @@ import {createOpenWorld} from '/open_world.js';
 import {parkingMarkings} from '/parking_layout.mjs';
 import {conformTerrainTriangle, terrainMeshHeight, barrierRing, spatialCells, cellItems} from '/road_grade_core.mjs';
 import {CHARACTER,COLLISION_GROUPS,capsuleHitsPrism,pointHitsPrism,polygonHitsPrism,ringBounds,hullRing,fixturePrism,sweepMove} from '/collision_core.mjs';
-import {createShell, worldFrameMode} from '/game_shell.js';
+import {createShell, worldFrameMode, createActorStartupGate} from '/game_shell.js';
 import {previewMissionFromQuery,normalStoryURL} from '/story_menu.mjs';
 import {GameClock, skyAt, density, START_HOUR, SAVE_KEY, readSave} from '/world_sim.js';
 import {Weather, SNOW, NIGHT, WET, SIGHT, snowify} from '/weather.js';
@@ -2310,10 +2310,11 @@ function syncChunks() {
 // Character
 
 // Connor (connor.js): jointed rig with original procedural animation.
-// Connor starts on the procedural rig (connor.js) and switches to the skinned, clip-animated humanoid
-// (humanoid.js) as soon as it has loaded; both share one holder so positioning code does not change.
+// The hidden startup holder begins with a procedural fallback. The selected
+// skinned rig is installed exactly once before the loading cover is revealed.
 function makeCharacter() { const holder = new THREE.Group(), rig = makeHuman(CONNOR, {shadows: true, detail: !LOW}); holder.name = CONNOR.name; holder.add(rig.root); scene.add(holder); return {root: holder, rig}; }
 const hero = makeCharacter(); let heroAnim = new Animator(hero.rig),actorWardrobeSettled=false;
+const actorStartup=createActorStartupGate();
 function upgradeHero() {
   if (failure.active) { upgradeAfterFailure=true;return; }
   if (!humanoidReady()) return;
@@ -2322,6 +2323,17 @@ function upgradeHero() {
   OW?.personalProgression?.restoreWardrobe?.();
 }
 const me = Object.assign(createMover(), {phase: 0, ready: false, crouchOn: false, health: 100, armor: 0});
+function settleStartupActor(now){
+  actorStartup.tick(now,{worldReady:me.ready,playing:!!SHELL?.playing||!!REVIEW},()=>{
+    try{
+      if(humanoidReady())upgradeHero();else offerAssets();
+      hero.root.position.set(me.x,me.z,-me.y);hero.root.rotation.y=me.heading-Math.PI/2;
+      heroAnim.update(1/60,{speed:0,heading:me.heading,grounded:true,vz:0});
+    }catch(e){console.warn('Keeping startup character fallback',e);}
+    finally{actorWardrobeSettled=true;OW?.personalProgression?.restoreWardrobe?.();}
+  });
+}
+
 const RADIUS = 0.35;
 
 function colliderHit(x, y, z, radius=RADIUS) {
@@ -2979,6 +2991,7 @@ function reviewFrame(now,dt){
     if(!me.ready && loaded(...REVIEW))enterReview();
     else if(!me.ready && (loadWait+=dt)>35)$('loading').textContent='Could not load this spot. Use Back to map to try another location.';
   }
+  settleStartupActor(now);
   if(me.ready){
     camDt=dt;
     if(reviewControls.flying){reviewControls.step(dt);OW?.preUpdate(Math.min(dt,.1));}
@@ -3024,6 +3037,7 @@ function loop(now) {
     if (loadWait > 35) loadReport();
   }
   if (me.ready && loadWait) { loadWait = 0; document.getElementById('loadReport')?.remove(); }
+  settleStartupActor(now);
   input?.poll(navigator.getGamepads?.(),OW?.driving||FLIGHT?.flying?'drive':'walk');
   failure.tick(realDt);
   const failing=failure.active;
@@ -3123,16 +3137,21 @@ async function start() {
   // The existing menu and settings are available while map/materials prepare.
   // A choice queues once; the world cannot be interacted with before me.ready.
   let selectedMode=null;
-  const initShell=()=>SHELL = createShell({ready: () => me.ready, respawn: (...a) => { FLIGHT?.abort(); return respawn(...a); },
+  const initShell=()=>SHELL = createShell({ready: () => me.ready&&actorStartup.ready, coverDirect:!REVIEW, respawn: (...a) => { FLIGHT?.abort(); return respawn(...a); },
     airport: () => { if (!FLIGHT?.airport || OW?.driving || !me.ready || controlsLocked()) { toast(OW?.driving ? 'Get out of the car first.' : 'The airport is not available right now.'); return; } FLIGHT.abort(); respawnAt(RAMP, ['Rochester airport', 'The club planes on the ramp are yours to fly. Walk up to any parked aircraft and press E.'], () => { cam.yaw = RAMP.heading - Math.PI / 2; writeSave(); }, {strict: true, spot: RAMP}); },
     sewer:()=>{if(!sewers.enter())toast('The fictional underground area is available on foot during normal play.');}, onStart: mode => { selectedMode=mode; OW?.story?.enable(mode==='story'); if (SHELL?.settings.radio && OW?.driving) RADIO.toggle(true); },
     onTitle: () => { selectedMode=null; if(storyPreview){location.replace(normalStoryURL(location.href).href);return;} if (me.ready) writeSave(); OW?.story?.enable(false); },
     onPause: p => { keys.clear(); if (p && RADIO?.on) RADIO.ctx?.suspend?.(); else if (RADIO?.on) RADIO.ctx?.resume?.(); },
-    canPause: () => me.ready&&!controlsLocked()&&!gps.opened&&!OW?.story?.phoneOpen,
-    progress: () => Math.min(1, [...chunks.values()].filter(c => c.group).length / 3), loadNote: () => `Streaming Rochester… ${[...chunks.values()].filter(c => c.group).length} blocks ready`,
+    canPause: () => me.ready&&actorStartup.ready&&!controlsLocked()&&!gps.opened&&!OW?.story?.phoneOpen,
+    progress: () => Math.min(actorStartup.ready?1:.95, [...chunks.values()].filter(c => c.group).length / 3), loadNote: () => me.ready&&!actorStartup.ready?'Preparing character…':`Streaming Rochester… ${[...chunks.values()].filter(c => c.group).length} blocks ready`,
     where: () => ({street: stream?nearestRoad():'Loading Rochester…', area: (regionMap ? regionMap.describe(me.x, me.y) + ' · ' : '') + (CLOCK?.label || '')}),
     apply: applySettings});
   if(window.ROC?.web)initShell();
+  // Start once behind title artwork; neither the title nor the map asset
+  // barrier awaits these optional models. Deadline is enforced by the loop.
+  void loadHumanoid().then(ok=>ok?loadNativeHumanoids():false)
+    .catch(err=>console.warn('Character prefetch unavailable',err))
+    .finally(()=>actorStartup.complete());
   const d = await fetch('/api/snapshot').then(r => r.json());
   if (!d.world) { if(SHELL)SHELL.bootFailed?.('World unavailable. Try again when the next game update is published.');else $('loading').textContent='World unavailable. Try again when the next game update is published.';return; }
   world = d.world; detail = d.detail; reliefInfo = d.relief || null; defectsInfo = d.defects || null;
@@ -3161,23 +3180,6 @@ async function start() {
   const regionReady=fetch('/api/world-regions').then(r => r.ok ? r.json() : null).then(data => { if (data && window.RegionMap) {regionMap = new window.RegionMap(data);gps.map=regionMap;} else $('minimap').hidden = true; }).catch(() => { $('minimap').hidden = true; });
   const airportRequest=!REVIEW&&!sibleyTour&&!driveDemo?fetch('/airport_roc.json').then(r=>r.ok?r.json():null).catch(()=>null):null;
   const gameplayRequest=fetch('/gameplay.json').then(r=>r.ok?r.json():null).catch(()=>null);
-  const queueNativeActor=()=>{
-    // Optional art must not delay title, spawn or the initial skinned character.
-    // Keep the current rig until a safe stationary on-foot frame.
-    const whenReady=()=>{
-      if(!me.ready){setTimeout(whenReady,300);return;}
-      void loadNativeHumanoids().then(ok=>{
-        if(!ok)return;
-        const whenIdle=()=>{
-          if(controlsLocked()||me.action||me.swimming||!me.grounded||me.crouchOn||me.speed>.10||OW?.driving||OW?.carAction||OW?.aiming||OW?.equipProgress!=null||OW?.wheelOpen||OW?.story?.phoneOpen||gps?.opened||SHELL?.paused||SHELL?.playing===false){setTimeout(whenIdle,300);return;}
-          if(!hero.rig.nativeAnatomy){const phase=heroAnim.phase;upgradeHero();if(Number.isFinite(phase))heroAnim.phase=phase;heroAnim.update(1/60,{speed:0,heading:me.heading,grounded:true,vz:0});}
-        };
-        whenIdle();
-      }).catch(err=>console.warn('Keeping standard character',err));
-    };
-    setTimeout(whenReady,300);
-  };
-  const loadActor=()=>loadHumanoid().then(()=>{upgradeHero();if(!humanoidReady())offerAssets();else queueNativeActor();}).finally(()=>{actorWardrobeSettled=true;OW?.personalProgression?.restoreWardrobe?.();});
   const quickStart=LOW&&!HOLD&&!REVIEW;
   function primeStream(point){
     stream = new ChunkStream(world,{radius:QUALITY.radius,max_chunks:QUALITY.max_chunks,ram_mb:QUALITY.ram_mb,publish_ms:200,streets:true},()=>{});
@@ -3191,7 +3193,7 @@ async function start() {
     placeCrowns(); renderer.shadowMap.needsUpdate = true; }});
   const buildReady=loadBuild(d);
   void loadSurveyArt(); // optional near street art streams independently of startup
-  const assetsReady=Promise.all([initPavement(loader,LOW,anisotropy),loadPhotographicMaterials(),quickStart?null:loadUrbanLighting(),loadPhotoLooks(),loadSibley(),loadLibertyPhotos(),loadProps(),quickStart?null:loadActor(),buildReady,modelIndex,
+  const assetsReady=Promise.all([initPavement(loader,LOW,anisotropy),loadPhotographicMaterials(),quickStart?null:loadUrbanLighting(),loadPhotoLooks(),loadSibley(),loadLibertyPhotos(),loadProps(),buildReady,modelIndex,
     fetch('/api/massing?snapshot='+encodeURIComponent(world.id)).then(r=>r.ok?r.json():null).then(m=>{MASSING=m?.buildings||{};}).catch(()=>{})]).then(()=>null,error=>({error}));
   await regionReady;
   if(REVIEW&&regionMap&&!regionMap.contains(...REVIEW)){
@@ -3250,15 +3252,7 @@ async function start() {
   applySettings(SHELL.settings);
   resize();
   requestAnimationFrame(loop);
-  // Let nearby map chunks win the network queue. Connor's built-in rig can
-  // walk immediately and upgradeHero swaps only the model, preserving motion.
-  if(quickStart) {
-    const afterSpawn=()=>{
-      if(!me.ready){setTimeout(afterSpawn,300);return;}
-      loadActor().catch(err=>console.warn('Using procedural character',err));
-    };
-    setTimeout(afterSpawn,300);
-  }
+
 }
 // No LiDAR/photo detail yet: offer a one-click download here instead of a hint in a corner.
 // Without the free CC0 packs (characters, cars, street props) the game falls back to the old blocky Connor.
