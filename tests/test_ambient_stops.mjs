@@ -41,3 +41,15 @@ const occupied={x:0,y:0,home:[0,0],alt:0};
 for(let t=0;t<20;t+=.1)birdStep(occupied,.1,{x:-1,y:0},false,deterministic);
 assert.ok(occupied.flight,'avoid landing while the player stands on the landing area');
 console.log('flock continuous takeoff/return and occupied landing behavior passed');
+const {Traffic,roadGraph}=await import('../gameplay.js');
+const graph=roadGraph([{id:'street',name:'Test street',highway:'residential',points:[[-100,0],[100,0]]}]);
+const traffic=new Traffic(graph,{maxCars:0,maxPeds:4,seed:9});
+const routeCtx={...ctx,player:{x:0,y:20},obstacles:[],sidewalk:(x,y)=>y<-5&&y>-12,hidden:()=>true,
+  ambientShops:[{id:'shop',x:20,y:-8}]};
+for(let t=0;t<50;t+=.1)traffic.update(.1,routeCtx);
+assert.ok(traffic.peds.length<=4);
+assert.ok(traffic.ambientStops.arrivals>0,'existing pool naturally visits open stall');
+const noSpawn=new Traffic(graph,{maxCars:0,maxPeds:4,seed:9});
+for(let t=0;t<10;t+=.1)noSpawn.update(.1,{...routeCtx,hidden:()=>false});
+assert.equal(noSpawn.peds.length,0,'no visible arrival');
+console.log('integrated normal pool visits kiosk with no new population or visible spawning');
