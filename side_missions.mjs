@@ -67,8 +67,10 @@ export const SIDE_MISSIONS=[
   'The collector brought an original pocket arcade puzzle. Beat it and earn a fictional cartridge.',50,'Vintage arcade cartridge',[game(strong,'Start the original arcade minigame')],'minigame'),
  base('SM12','Snow Business','Webster village public meeting point','Fictional groundskeeper',webster,
   'Winter clean-up circuit. Drive a fictional overhead snow-clearance practice course with coverage scoring.',65,'Snow challenge badge',[game(webster,'Start the snow-clearance driving course')],'outdoor'),
- base('SM13','Piece by Piece',"Penfield / Salt Road auto-parts district",'Fictional hobby mechanic',null,
-  'A safe public-facing pedestrian point and authored body-panel comparison set still need validation.',50,'Parts identification trophy',[],'site'),
+ // Public town trail approach verified on the named Sherwood Fields Trail, not inside a business.
+ // Same Salt Road corridor in Penfield; this is a fictional tabletop activity, not Wilbert's premises.
+ base('SM13','Piece by Piece','Penfield / Salt Road corridor, Sherwood Fields public approach','Fictional hobby mechanic',p(15162.704,-2838.274),
+  'Meet the hobby mechanic for a fictional parts-counter challenge: match illustrated body-panel silhouettes against the model-category order cards, then exchange three game tokens. No real shop or scrapyard access.',50,'Parts identification trophy',[game(p(15162.704,-2838.274),'Start the body-panel matching challenge')],'minigame'),
  base('SM14','Fastest in the 585','Henrietta public meeting point','Fictional driving instructor',henrietta,
   'Time trial, precision braking and parking. Fictional overhead driving practice on an authored closed course; no racing on normal public roads.',80,'Driving challenge trophy',[game(henrietta,'Start the closed-course driving trial')],'outdoor'),
  base('SM15','Here, Kitty Kitty','Park Avenue public sidewalks','Worried fictional pet owner',park,

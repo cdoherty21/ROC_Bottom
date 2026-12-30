@@ -5,13 +5,15 @@ const memory=new Map([['roc.story.v1','story-save'],['roc.save.v1','player-save'
 const store={getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)};
 const transactions=new Map();
 const wallet=(id,cash)=>{const already=transactions.has(id);if(!already)transactions.set(id,cash);return {ok:true,already}};
-const activities=new Set(['SM06','SM08','SM10','SM11','SM12','SM14']);
+const activities=new Set(['SM06','SM08','SM10','SM11','SM12','SM14','SM13']);
 let core=new SideMissions(store,{activities,claimReward:wallet});
 assert.equal(SIDE_MISSIONS.length,18);
 assert.equal(new Set(SIDE_MISSIONS.map(x=>x.id)).size,18);
-assert.deepEqual(SIDE_MISSIONS.filter(m=>!sideAvailable(m,activities)).map(m=>m.id),['SM07','SM13']);
+assert.deepEqual(SIDE_MISSIONS.filter(m=>!sideAvailable(m,activities)).map(m=>m.id),['SM07']);
 assert(!sideAvailable(sideById('SM12')));
 assert(!sideAvailable(sideById('SM06')));
+assert(!sideAvailable(sideById('SM13')));
+assert(sideAvailable(sideById('SM13'),activities));
 const context=(at,extra={})=>({x:at[0],y:at[1],z:0,ready:true,...extra});
 const pos=(at)=>({x:at[0],y:at[1],z:0});
 let m=sideById('SM01'),t=pos(m.at);
@@ -41,13 +43,13 @@ for(const m of SIDE_MISSIONS.filter(m=>sideAvailable(m,activities)&&core.status(
  if(m.id==='SM06'){s=core.step;assert.equal(core.advance(context(s.at),pos(s.at),{id:m.id,step:0,success:false}).kind,'failedActivity');assert(core.fail());assert(!core.advance(context(s.at),pos(s.at),{id:m.id,step:0,success:true}));assert(core.retry());}
  runSteps();
 }
-assert.equal(core.totals().completed,16);assert.equal(transactions.size,16);
+assert.equal(core.totals().completed,17);assert.equal(transactions.size,17);
 assert.equal(memory.get('roc.story.v1'),'story-save');assert.equal(memory.get('roc.save.v1'),'player-save');
-assert.equal(new SideMissions(store,{activities,claimReward:wallet}).totals().completed,16);
+assert.equal(new SideMissions(store,{activities,claimReward:wallet}).totals().completed,17);
 assert.deepEqual(readSide('{bad'),{v:1,active:null,records:{}});
 assert(!nearSide({ready:true,x:0,y:0,z:10},{x:0,y:0,z:0}));
 assert(!frameAligned({x:0,y:0,view:{x:0,y:0}},{look:[1,0]}));
 const failedStore=new Map(), fs={getItem:k=>failedStore.get(k),setItem:(k,v)=>failedStore.set(k,v)};
 m=sideById('SM06');core=new SideMissions(fs,{activities,claimReward:()=>({ok:false})});core.discover(m.id,context(m.at),pos(m.at));core.accept(m.id);runSteps();assert.equal(core.status(m.id),'completed');assert.equal(core.totals().cash,0);
 core=new SideMissions(fs,{activities,claimReward:wallet});assert(core.claim(m.id));assert(!core.claim(m.id));assert.equal(core.totals().cash,m.reward);
-console.log('18 authored missions, 16 progression paths with supplied supported-activity registry, save separation, discovery, decline/reaccept, carried items, camera direction, minigame retry, idempotent wallet transaction and post-reload persistence passed.');
+console.log('18 authored missions, 17 progression paths with supplied supported-activity registry, save separation, discovery, decline/reaccept, carried items, camera direction, minigame retry, idempotent wallet transaction and post-reload persistence passed.');
