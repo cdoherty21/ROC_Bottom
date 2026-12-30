@@ -2917,7 +2917,11 @@ function loop(now) {
   if (me.ready && loadWait) { loadWait = 0; document.getElementById('loadReport')?.remove(); }
   input?.poll(navigator.getGamepads?.(),OW?.driving?'drive':'walk');
   failure.tick(realDt);
-  const failing=failure.active, paused=!failing&&(!!OW?.story?.phoneOpen||gps.tick(OW?.wheelOpen||SHELL?.paused?null:input,now,dt)||!!SHELL?.paused);
+  const failing=failure.active;
+  // Consume the shell transition before stepping gameplay. Returning from a
+  // controller menu cannot also trigger movement/interact on this frame.
+  const shellInputHandled=!failing&&(!OW?.wheelOpen&&!OW?.shopOpen||SHELL?.paused)&&!!SHELL?.controller(input);
+  const paused=!failing&&(shellInputHandled||!!OW?.story?.phoneOpen||gps.tick(OW?.wheelOpen||SHELL?.paused?null:input,now,dt)||!!SHELL?.paused);
   const audioBlocked=paused||!!TRAVEL||!SHELL?.playing||!!SHELL?.opaqueMenu;
   quietWorld(audioBlocked&&!failing);
   if(paused||controlsLocked()){keys.clear();tapped.clear();}
