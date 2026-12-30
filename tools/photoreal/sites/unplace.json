@@ -1,0 +1,84 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-29",
+  "use": "Apartments above shops",
+  "address": "328 East Main Street",
+  "built": "not found",
+  "about": "Long brick block between the Liberty Pole and the East End.",
+  "tenants": [
+   {
+    "name": "University Place Apartments",
+    "kind": "Apartments",
+    "where": "upper floors",
+    "status": "homes"
+   }
+  ],
+  "evidence": "The west third of the front follows a photograph of April 2024; the entrance awning follows a listing photograph. The rest of the front repeats the same bays. The east end, the rear and the shop fronts are estimates, and no shop names could be confirmed.",
+  "sources": [
+   "https://www.rentable.co/rochester-ny/university-place-apartments",
+   "https://commons.wikimedia.org/wiki/File:Monroe_County_Savings_Bank_Building,_Franklin_Street_and_Main_Street,_Rochester,_NY_(54420291160).jpg"
+  ],
+  "signs": {
+   "name": {
+    "text": "UNIVERSITY PLACE",
+    "style": "letters",
+    "fg": "#f2f2f4",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://commons.wikimedia.org/wiki/File:Monroe_County_Savings_Bank_Building,_Franklin_Street_and_Main_Street,_Rochester,_NY_(54420291160).jpg",
+   "credit": "Warren LeMay, April 9, 2024, CC BY-SA 2.0 (looked at only)",
+   "shows": "West part of the front"
+  },
+  {
+   "url": "https://www.rentable.co/rochester-ny/university-place-apartments",
+   "credit": "Rentable (looked at only)",
+   "shows": "Entrance awning and granite"
+  }
+ ],
+ "evidence": "Two photographs, OSM outline, LiDAR heights.",
+ "views": {
+  "unplace-front": {
+   "note": "Main Street front from the west",
+   "x": -650,
+   "y": 532,
+   "h": 1.7,
+   "yaw": 320,
+   "pitch": 14,
+   "fov": 85,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "unplace-door": {
+   "note": "Entrance",
+   "x": -628,
+   "y": 547,
+   "h": 1.7,
+   "yaw": 348,
+   "pitch": 14,
+   "fov": 80,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

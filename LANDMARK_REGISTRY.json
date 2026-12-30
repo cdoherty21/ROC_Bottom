@@ -100,13 +100,15 @@
     "xerox tower",
     "innovation square"
    ],
-   "model": "kit",
+   "model": "photographic model (photoreal/xerox)",
    "published_height_m": 135,
    "current_status": "Standing; tallest in the city.",
    "sources": [
-    "https://www.skyscrapercenter.com/city/rochester/buildings"
+    "https://www.skyscrapercenter.com/city/rochester/buildings",
+    "https://en.wikipedia.org/wiki/Innovation_Square",
+    "https://www.rit.edu/news/innovation-square-invites-college-students-downtown-living"
    ],
-   "next_step": "Owner review of kit zone 1.",
+   "next_step": "Owner review; rib count, lobby and east wing are estimates.",
    "owner_reviewed": false
   },
   {
@@ -117,13 +119,15 @@
    "map_names": [
     "legacy tower"
    ],
-   "model": "kit",
+   "model": "photographic model (photoreal/legacy)",
    "published_height_m": 122.2,
    "current_status": "Renamed Legacy Tower.",
    "sources": [
-    "https://www.skyscrapercenter.com/city/rochester/buildings"
+    "https://www.skyscrapercenter.com/city/rochester/buildings",
+    "https://en.wikipedia.org/wiki/Legacy_Tower_(Rochester,_New_York)",
+    "https://buckprop.com/property-listings/legacy-tower/"
    ],
-   "next_step": "Owner review of kit zone 1.",
+   "next_step": "Owner review; low wings, back and arcade are estimates.",
    "owner_reviewed": false
   },
   {
@@ -1594,6 +1598,23 @@
     "https://www.templebuilding.com/"
    ],
    "next_step": "A present-day picture of the signs; owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "university-place",
+   "name": "University Place Apartments, 328 East Main Street",
+   "district": "downtown-core",
+   "osm_id": "osm-way-290746863",
+   "map_names": [
+    "university place"
+   ],
+   "model": "photographic model (photoreal/unplace)",
+   "current_status": "Apartments.",
+   "sources": [
+    "https://www.rentable.co/rochester-ny/university-place-apartments",
+    "https://commons.wikimedia.org/wiki/File:Monroe_County_Savings_Bank_Building,_Franklin_Street_and_Main_Street,_Rochester,_NY_(54420291160).jpg"
+   ],
+   "next_step": "Owner review; east end, rear and shop fronts are estimates.",
    "owner_reviewed": false
   }
  ]

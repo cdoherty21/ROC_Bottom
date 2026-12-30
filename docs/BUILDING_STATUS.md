@@ -4,7 +4,7 @@ Made by `python3 tools/photoreal/status.py`; do not edit by hand. The same mark 
 
 | Mark | Meaning | Count |
 |---|---|---|
-| Built from real pictures | At least the main front follows photographs or video of that building | 65 buildings, 0 homes |
+| Built from real pictures | At least the main front follows photographs or video of that building | 68 buildings, 0 homes |
 | Estimate | Real outline, style, year and size from public records; no picture was used for its looks | 8624 homes |
 | Invented | Made for the story | 1 |
 | Plain map shape | Not built yet | everything else |
@@ -934,7 +934,9 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Harper's Corner (`clinton`) | Mizaj Cafe's lettering is a plain stand-in: its real sign was not found. |
 | Hochstein School (`hochstein`) | The back, the far end of the south side and the far end of Church Street are estimates. |
 | Hoyer Building (`hoyer`) | The extra width of the rear part, the north side and the back are estimates. |
+| Innovation Square (`xerox`) | The number of ribs is an estimate and all four sides are treated alike. The lobby under the tower and the low east wing are estimates. |
 | Kenneth B. Keating Federal Building (`keating`) | The south-east side, the rear and the roofs are estimates from laser heights. |
+| Legacy Tower (`legacy`) | The low wings toward Stone Street, the back and the inside of the arcade are estimates. |
 | Monroe Building (`monroe`) | the west side and roof are estimates. |
 | Monroe County Crime Laboratory (`crimelab`) | The south and east sides, the roof and small sizes are estimates. |
 | Monroe County Office Building (`county`) | The Irving Place side repeats Fitzhugh Street; it, the back and the roof are estimates. |
@@ -968,6 +970,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Times Square Building (`timessq`) | Carved panels are simplified. North and west sides and the roof are estimates. |
 | Trolley Station (Lift Bridge Yarns) (`depot`) | The long sides repeat its bays and are estimates. |
 | Union Trust Building (`uniontrust`) | Window spacing on Irving Place was read at a steep angle and is approximate. The back and roof are estimates. |
+| University Place (`unplace`) | The rest of the front repeats the same bays. The east end, the rear and the shop fronts are estimates, and no shop names could be confirmed. |
 | Wilder Building (`wilder`) | The south and east walls and the roof are estimates. |
 
 ## Invented

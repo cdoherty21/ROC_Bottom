@@ -44,6 +44,8 @@ Done December 29, evening: First Baptist Church of Fairport. `village.gothic` dr
 
 Waiting for photographs: First Congregational (26 East Church Street, whole tower and spire), Greystone Church (20 East Church Street, whole front), and the building next to First Baptist (92 South Main Street), which the map shows 16.8 m high though it was a car dealership; do not change it without evidence.
 
+December 29, late: rebuilt from pictures `xerox` (Innovation Square), `legacy` (Legacy Tower), `unplace` (328 East Main). Next plain blocks: One City Centre, Hyatt, Five Star Bank Plaza, Clinton Square, RG&E, Bausch & Lomb library; then a generator for rows and apartments.
+
 Owner, December 29, evening: Crescent Road looks great; **build neighborhoods from records and photo-matched buildings at the same time**, and mark which are estimates ([docs/BUILDING_STATUS.md](docs/BUILDING_STATUS.md)). How to add a neighborhood: [docs/HOUSES.md](docs/HOUSES.md). Done so far: Crescent Road and the streets round it, the blocks west and south of the Four Corners, 8,624 homes: every matched home on the map, Fairport to downtown; Sibley Triangle, Eastman Theatre, Temple Building, Rochester Savings Bank, 10 Franklin Street. Next: University Place Apartments (red brick beside 10 Franklin, partly shown in the LeMay photograph), One City Centre and the other plain blocks round the Liberty Pole, and a generator for townhouses and apartment houses.
 
 Next: the rest of South Main Street in Fairport and the Crescent Road area; the Bausch & Lomb library building downtown. Still open: speed on the owner's own phone, Mizaj Cafe's real sign, which Sibley bay each bank uses.
