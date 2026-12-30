@@ -66,6 +66,28 @@ export function worldFrameMode({opaque=false, paused=false, ready=true, warmed=f
   return dirty || previous !== 'paused' || elapsed >= 1000 ? 'paused' : 'held';
 }
 
+// A once-per-page actor decision. Network prefetch may finish behind the
+// title; a player who starts immediately waits under loading artwork only
+// while the map is playable and for a bounded amount of real wall-clock time.
+// A timeout permanently commits the available fallback; no later visible swap.
+export function createActorStartupGate(waitMs=10000){
+  let prepared=false,committed=false,deadline=null,reason=null;
+  return {
+    get ready(){return committed;},
+    get reason(){return reason;},
+    complete(){prepared=true;},
+    tick(now,{worldReady=false,playing=false}={},commit=()=>{}){
+      if(committed||!worldReady)return false;
+      if(!prepared){
+        if(!playing)return false;
+        if(deadline==null)deadline=now+waitMs;
+        if(now<deadline)return false;
+      }
+      reason=prepared?'prepared':'timeout';committed=true;commit(reason);return true;
+    }
+  };
+}
+
 // Accessible list of the Bible outline. Unknown/unmatched missions are disabled;
  // matching runtime missions are explicitly staging prototypes, not final sets.
 export function storyMenuMarkup(progress={}) {
@@ -274,10 +296,11 @@ export function createShell(api) {
     s[k] = v; saveSettings(s); api.apply?.(s, k);
   });
   pause.addEventListener('input', e => { const k = e.target.dataset.k; if (k && e.target.type === 'range') { s[k] = Number(e.target.value); const out=pause.querySelector('[data-value="'+k+'"]'); if(out)out.textContent=formatRange(k,s[k],out.dataset.unit||''); saveSettings(s); api.apply?.(s, k); } });
+  const showLoading=()=>{loading.classList.remove('gs-hide');window.rocLoading?.start(loading);};
   const begin=mode=>{
     uiSound('ui-open');
     start.classList.add('gs-hide'); storyMenu.classList.add('gs-hide'); playing=true; api.onPause?.(false); api.onStart?.(mode);
-    if (!api.ready()) { loading.classList.remove('gs-hide'); window.rocLoading?.start(loading); }
+    if (!api.ready()) showLoading();
   };
   $('gs-play').onclick=openStoryMenu; $('gs-free-roam').onclick=()=>begin('free');
   storyMenu.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
@@ -296,7 +319,7 @@ export function createShell(api) {
   });
   // Skip the start menu for automated tests and direct links (?start=0).
   const launch=new URLSearchParams(location.search);
-  if (launch.get('start') === '0' && ((!launch.has('mission')&&launch.get('story')!=='1')||previewMissionFromQuery(launch))) { start.classList.add('gs-hide'); playing=true; if(previewMissionFromQuery(launch))api.onStart?.('story'); } else { checkRelease(); setInterval(checkRelease, 60000); }
+  if (launch.get('start') === '0' && ((!launch.has('mission')&&launch.get('story')!=='1')||previewMissionFromQuery(launch))) { start.classList.add('gs-hide'); playing=true; if(previewMissionFromQuery(launch))api.onStart?.('story'); if(api.coverDirect!==false&&!api.ready())showLoading(); } else { checkRelease(); setInterval(checkRelease, 60000); }
 
   let t = 0;
   const shell = {
@@ -306,7 +329,7 @@ export function createShell(api) {
       const tip=$('gs-tip');tip.textContent='Could not load Rochester: '+message;
       const retry=document.createElement('button');retry.className='roc-campaign-back';retry.type='button';retry.textContent='Retry loading';retry.onclick=()=>location.reload();tip.after(retry);
     },
-    controller, settings: s, get paused() { return paused || !playing; }, get playing() { return playing; }, get opaqueMenu() { return !playing || !loading.classList.contains('gs-hide'); }, openPause, closePause,
+    controller, settings: s, get paused() { return paused || !playing || !loading.classList.contains('gs-hide'); }, get playing() { return playing; }, get opaqueMenu() { return !playing || !loading.classList.contains('gs-hide'); }, openPause, closePause,
     tick(dt) {
       t += dt;
       if (!loading.classList.contains('gs-hide')) {
