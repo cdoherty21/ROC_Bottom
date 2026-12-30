@@ -163,6 +163,12 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `xerox` | [54419781412](https://commons.wikimedia.org/wiki/File:Xerox_Tower,_Clinton_Avenue_and_Broad_Street,_Rochester,_NY_%2854419781412%29.jpg) | Warren LeMay, April 2024, CC BY-SA 2.0 |
 | `legacy` | [Bausch & Lomb Place](https://commons.wikimedia.org/wiki/File:Bausch_%26_Lomb_Place.jpg), [World Headquarters Building](https://commons.wikimedia.org/wiki/File:Bausch_%26_Lomb_Place,_World_Headquarters_Building,_Rochester,_New_York.jpg) | Wikimedia Commons, looked at only |
 | `legacy`, `xerox` | [Legacy Tower listing](https://buckprop.com/property-listings/legacy-tower/) | Buckingham Properties, looked at only |
+| `fivestar` | [South side whole](https://commons.wikimedia.org/wiki/File:FiveStarBankPlazaAtPartyInTheParkRochesterNewYork.jpg) | Wikimedia Commons, looked at only |
+| `fivestar` | [South-west corner, piers](https://www.rochesterdowntown.com/five-star-bank-plaza) | Rochester Downtown Development Corporation, looked at only |
+| `fivestar` | [Corner and top band](https://www.skyscrapercenter.com/building/five-star-bank-plaza/12294) | The Skyscraper Center, looked at only |
+| `clintonsq` | [South and west sides from the air; base, medallions and pavilion](https://riedman.com/commercial-real-estate/clinton-square/) | Riedman, looked at only |
+| `hyatt` | [Rear of the tower and roof sign](https://commons.wikimedia.org/wiki/File:Hyatt_Regency_Rochester_Hotel.jpg) | Wikimedia Commons, looked at only |
+| `hyatt` | [Main Street front, drive, stair, east side](https://www.iloveny.com/listing/hyatt-regency-rochester/137334/) | I LOVE NY listing, looked at only |
 | `crescentarea`, `village` | same state records as `rowa` | New York State ITS Geospatial Services | No photographs |
 | `gateway` | [wxxinews.org](https://www.wxxinews.org/local-news/2026-06-22/heres-the-latest-on-changes-coming-to-east-main-this-summer) | WXXI News (looked at only) | East half stripped, 2026 |
 | `gateway` | [whec.com](https://www.whec.com/top-news/the-ugly-black-glass-is-gone-rochesters-gateway-building-on-east-main-street-is-being-restored-to-its-original-design-ahead-of-a-41-million-renovation/) | WHEC (looked at only) | Whole front stripped, June 2026 |

@@ -4,7 +4,7 @@ Made by `python3 tools/photoreal/status.py`; do not edit by hand. The same mark 
 
 | Mark | Meaning | Count |
 |---|---|---|
-| Built from real pictures | At least the main front follows photographs or video of that building | 68 buildings, 0 homes |
+| Built from real pictures | At least the main front follows photographs or video of that building | 71 buildings, 0 homes |
 | Estimate | Real outline, style, year and size from public records; no picture was used for its looks | 8624 homes |
 | Invented | Made for the story | 1 |
 | Plain map shape | Not built yet | everything else |
@@ -915,6 +915,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Atrium Building (`atrium`) | The sloping roof glass and the rear are estimates. |
 | Blue Cross Arena at the War Memorial (`arena`) | Court Street side, window places on the long walls and the plan of the drum are estimates. |
 | City Place (Duffy-Powers Building) (`cityplace`) | The number of bays was read at an angle: 7 on Main and 10 on Fitzhugh are close estimates. The west and north sides and the roof are estimates. |
+| Clinton Square (`clintonsq`) | north and east repeat them. |
 | Connor's House (`crescent`) | The back, the east end and the depth of the side porch are estimates. |
 | Crossroads Building (`crossroads`) | The north and east sides and the roof are estimates. |
 | East Main Street, Stone to Clinton (`mainblock`) | The fence round the cleared lot is an estimate. |
@@ -928,12 +929,14 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | First Baptist Church of Fairport (`firstbaptist`) | The south side, transept ends and back repeat the same pattern and are estimates. |
 | First Federal Plaza (`firstfed`) | The lobby, the back and the wall with the name are estimates. |
 | First National Bank Building (`firstnational`) | The parts behind the hall are estimates. The gable eagle is simplified and the tablet over the door is blank because its words cannot be read. |
+| Five Star Bank Plaza (`fivestar`) | north and east repeat them. The number of ribs and the ground floor glass are estimates. |
 | Gateway Apartments (`gateway`) | The wording over the main door, rear, west wall and roof are estimates. |
 | Granite Building (`granite`) | nothing noted |
 | Hall of Justice (`hoj`) | The other sides repeat it. The low wings, gallery and roof are estimates from laser heights and glimpses in other photos. |
 | Harper's Corner (`clinton`) | Mizaj Cafe's lettering is a plain stand-in: its real sign was not found. |
 | Hochstein School (`hochstein`) | The back, the far end of the south side and the far end of Church Street are estimates. |
 | Hoyer Building (`hoyer`) | The extra width of the rear part, the north side and the back are estimates. |
+| Hyatt Regency Rochester (`hyatt`) | The west side repeats the east. The back of the base, the inside of the drive and the panel sizes are estimates. |
 | Innovation Square (`xerox`) | The number of ribs is an estimate and all four sides are treated alike. The lobby under the tower and the low east wing are estimates. |
 | Kenneth B. Keating Federal Building (`keating`) | The south-east side, the rear and the roofs are estimates from laser heights. |
 | Legacy Tower (`legacy`) | The low wings toward Stone Street, the back and the inside of the arcade are estimates. |

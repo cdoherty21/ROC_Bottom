@@ -313,13 +313,15 @@
    "map_names": [
     "hyatt regency"
    ],
-   "model": "kit",
+   "model": "photographic model (photoreal/hyatt)",
    "published_height_m": 82.6,
    "current_status": "Standing and open.",
    "sources": [
-    "https://www.skyscrapercenter.com/city/rochester/buildings"
+    "https://www.skyscrapercenter.com/city/rochester/buildings",
+    "https://www.iloveny.com/listing/hyatt-regency-rochester/137334/",
+    "https://en.wikipedia.org/wiki/Hyatt_Regency_Rochester"
    ],
-   "next_step": "Owner review of kit zone 1.",
+   "next_step": "Owner review; west side and back of the base are estimates.",
    "owner_reviewed": false
   },
   {
@@ -1620,6 +1622,40 @@
     "https://commons.wikimedia.org/wiki/File:Monroe_County_Savings_Bank_Building,_Franklin_Street_and_Main_Street,_Rochester,_NY_(54420291160).jpg"
    ],
    "next_step": "Owner review; east end, rear and shop fronts are estimates.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "fivestar",
+   "name": "Five Star Bank Plaza, 100 Chestnut Street",
+   "district": "downtown-core",
+   "osm_id": "osm-way-108282592",
+   "map_names": [
+    "five star bank plaza"
+   ],
+   "model": "photographic model (photoreal/fivestar)",
+   "current_status": "Offices.",
+   "sources": [
+    "https://www.rochesterdowntown.com/five-star-bank-plaza",
+    "https://en.wikipedia.org/wiki/Five_Star_Bank_Plaza"
+   ],
+   "next_step": "Owner review; north and east sides repeat the photographed ones.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "clintonsq",
+   "name": "Clinton Square, 75 South Clinton Avenue",
+   "district": "downtown-core",
+   "osm_id": "osm-way-108356301",
+   "map_names": [
+    "clinton square"
+   ],
+   "model": "photographic model (photoreal/clintonsq)",
+   "current_status": "Offices.",
+   "sources": [
+    "https://riedman.com/commercial-real-estate/clinton-square/",
+    "https://rbj.net/2025/07/09/clinton-square-sold-riedman-apartments/"
+   ],
+   "next_step": "Owner review; entrance pavilion on the lawn still to build.",
    "owner_reviewed": false
   }
  ]

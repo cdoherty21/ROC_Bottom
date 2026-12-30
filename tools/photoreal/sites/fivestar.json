@@ -1,0 +1,107 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-30",
+  "use": "Offices",
+  "address": "100 Chestnut Street",
+  "built": "not checked",
+  "about": "White precast office tower beside the park, formerly One HSBC Plaza.",
+  "tenants": [
+   {
+    "name": "Five Star Bank",
+    "kind": "Bank offices",
+    "where": "sign at the top; other tenants not listed",
+    "status": "open"
+   }
+  ],
+  "evidence": "South and west sides follow photographs; north and east repeat them. The number of ribs and the ground floor glass are estimates. The bank's star is left out: plain lettering only.",
+  "sources": [
+   "https://www.rochesterdowntown.com/five-star-bank-plaza",
+   "https://en.wikipedia.org/wiki/Five_Star_Bank_Plaza"
+  ],
+  "signs": {
+   "name": {
+    "text": "Five Star Bank",
+    "style": "letters",
+    "fg": "#f2f4f6",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://commons.wikimedia.org/wiki/File:FiveStarBankPlazaAtPartyInTheParkRochesterNewYork.jpg",
+   "credit": "Wikimedia Commons (looked at only)",
+   "shows": "South side whole"
+  },
+  {
+   "url": "https://www.rochesterdowntown.com/five-star-bank-plaza",
+   "credit": "Rochester Downtown Development Corporation (looked at only)",
+   "shows": "South-west corner, piers"
+  },
+  {
+   "url": "https://www.skyscrapercenter.com/building/five-star-bank-plaza/12294",
+   "credit": "The Skyscraper Center (looked at only)",
+   "shows": "Corner and top band"
+  }
+ ],
+ "evidence": "Three photographs, OSM outline, LiDAR heights.",
+ "views": {
+  "fivestar-corner": {
+   "note": "From Court and Chestnut",
+   "x": -568,
+   "y": 165,
+   "h": 1.7,
+   "yaw": 315,
+   "pitch": 34,
+   "fov": 90,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "fivestar-foot": {
+   "note": "Under the tower",
+   "x": -545,
+   "y": 185,
+   "h": 1.7,
+   "yaw": 325,
+   "pitch": 16,
+   "fov": 85,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "fivestar-air": {
+   "note": "From the south-west in the air",
+   "x": -610,
+   "y": 100,
+   "h": 70,
+   "yaw": 328,
+   "pitch": 4,
+   "fov": 60,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

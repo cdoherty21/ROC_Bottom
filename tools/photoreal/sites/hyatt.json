@@ -1,0 +1,110 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-30",
+  "use": "Hotel",
+  "address": "125 East Main Street",
+  "built": "not checked",
+  "about": "Hotel tower on East Main Street.",
+  "tenants": [
+   {
+    "name": "Hyatt Regency Rochester",
+    "kind": "Hotel",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "The Main Street front, the east side and the rear of the tower follow photographs. The west side repeats the east. The back of the base, the inside of the drive and the panel sizes are estimates. Shops at street level could not be confirmed, so none are named.",
+  "sources": [
+   "https://www.iloveny.com/listing/hyatt-regency-rochester/137334/",
+   "https://en.wikipedia.org/wiki/Hyatt_Regency_Rochester"
+  ],
+  "signs": {
+   "name": {
+    "text": "HYATT REGENCY",
+    "style": "letters",
+    "fg": "#f4f4f4",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "roof": {
+    "text": "HYATT",
+    "style": "letters",
+    "fg": "#33373a",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://commons.wikimedia.org/wiki/File:Hyatt_Regency_Rochester_Hotel.jpg",
+   "credit": "Wikimedia Commons (looked at only)",
+   "shows": "Rear of the tower and roof sign"
+  },
+  {
+   "url": "https://www.iloveny.com/listing/hyatt-regency-rochester/137334/",
+   "credit": "I LOVE NY listing (looked at only)",
+   "shows": "Main Street front, drive, stair, east side"
+  }
+ ],
+ "evidence": "Two photographs, OSM outline, LiDAR heights.",
+ "views": {
+  "hyatt-main": {
+   "note": "From East Main Street",
+   "x": -935,
+   "y": 468,
+   "h": 1.7,
+   "yaw": 130,
+   "pitch": 26,
+   "fov": 90,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "hyatt-drive": {
+   "note": "Covered drive",
+   "x": -972,
+   "y": 462,
+   "h": 1.7,
+   "yaw": 200,
+   "pitch": 22,
+   "fov": 95,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "hyatt-air": {
+   "note": "From the north-east in the air",
+   "x": -920,
+   "y": 520,
+   "h": 45,
+   "yaw": 152,
+   "pitch": 2,
+   "fov": 60,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}
