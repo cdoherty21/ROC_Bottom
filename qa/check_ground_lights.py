@@ -1,6 +1,6 @@
 """Actual mapped mobile-portrait night comparison. Same actor pose, camera,
 mapped terrain and weather; only the previous lampGlow renderer is swapped."""
-import argparse,base64,json,math,os,shutil,socket,subprocess,sys,time
+import argparse,base64,json,math,os,re,shutil,socket,subprocess,sys,time
 from pathlib import Path
 from PIL import Image
 from playwright.sync_api import sync_playwright
@@ -10,8 +10,14 @@ parser.add_argument("--auto",action="store_true")
 parser.add_argument("--site",type=Path,default=Path(".cloud/site"))
 args=parser.parse_args();site=args.site.resolve()
 assert (site/"release.json").is_file()
-print("Exact release",(site/"release.json").read_text(),flush=True)
-(site/"qa-before-street.js").write_text(args.before.read_text().replace("from '/","from './").replace(".mjs';",".js';"))
+release=json.loads((site/"release.json").read_text())
+print("Exact release",json.dumps(release),flush=True)
+tag="?v="+release["version"]
+source=args.before.read_text().replace("from '/","from './").replace(".mjs';",".js';")
+# The production static pack appends the release tag to every module import.
+# Reuse those exact singleton uniforms and Three instance, not a second copy.
+source=re.sub(r"from '(\./[\w./-]+\.js)'",lambda m:"from '"+m.group(1)+tag+"'",source)
+(site/"qa-before-street.js").write_text(source)
 with socket.socket() as s:s.bind(("127.0.0.1",0));port=s.getsockname()[1]
 server=subprocess.Popen([sys.executable,"-m","http.server",str(port),"--bind","127.0.0.1","--directory",str(site)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 out=Path("qa-ground-lights-output");out.mkdir(exist_ok=True)
@@ -50,7 +56,7 @@ try:
                 const f=r.walkGround(cameraX,cameraY,alt);
                 if(Math.abs(f-z)>.6)continue;
                 points.push({x,y,z,l,cameraX,cameraY,alt,heading:Math.atan2(dy,dx),yaw:Math.atan2(-dx,dy),pitch:Math.atan2(.85-2.1,4.8),dist,
-                  score:Math.hypot(x+663.6000427178961,y-538.1378709830383)+Math.abs((l.ground+.32-z)-.42)*12});
+                  score:.1*Math.hypot(x+663.6000427178961,y-538.1378709830383)+dist*2+Math.abs((l.ground+.32-z)-.42)*12});
               }
               points.sort((a,b)=>a.score-b.score);const f=points[0];
               if(!f)throw Error('No safe actual lamp fixture, nearby lamps '+lamps.length);
@@ -61,8 +67,8 @@ try:
             print(quality,"mapped fixture",fixture,flush=True)
             page.wait_for_function("Math.abs(roc3d.me.z-roc3d.walkGround(roc3d.me.x,roc3d.me.y,roc3d.me.z+.5))<.025 && roc3d.me.grounded",timeout=120_000)
             page.wait_for_timeout(700)
-            payload=page.evaluate("""async({low})=>{
-              const r=roc3d,old=await import('./qa-before-street.js'),THREE=await import('./vendor/three.module.min.js'),rig=r.anim().rig;
+            payload=page.evaluate("""async({low,tag})=>{
+              const r=roc3d,old=await import('./qa-before-street.js'),THREE=await import('./vendor/three.module.min.js'+tag),{NIGHT,WET}=await import('./weather.js'+tag),rig=r.anim().rig;
               r.scene.updateMatrixWorld(true);r.camera.updateMatrixWorld(true);
               const native=!!rig.nativeAnatomy;if(!native)throw Error('Native actor not loaded');
               const b=new THREE.Box3().setFromObject(rig.root,true),ground=r.walkGround(r.me.x,r.me.y,r.me.z+.5);
@@ -75,18 +81,36 @@ try:
               });
               const stats={pools:meshes.filter(o=>o.name==='street-lamp-ground-pool').length,triangles:meshes.reduce((n,o)=>n+(o.userData.projectedTriangles||0),0),capped:meshes.filter(o=>o.userData.capped).length,
                 sourceCount:pairs.reduce((n,[o])=>n+o.userData.lightSources.length,0)};
-              const capture=()=>{r.renderer.render(r.scene,r.camera);return {image:r.renderer.domElement.toDataURL('image/png'),calls:r.renderer.info.render.calls,triangles:r.renderer.info.render.triangles}};
+              const capture=()=>{
+                const info=r.renderer.info,reset=info.autoReset;info.autoReset=false;info.reset();
+                try{r.renderReview();return {image:r.renderer.domElement.toDataURL('image/png'),calls:info.render.calls,triangles:info.render.triangles};}
+                finally{info.autoReset=reset;}
+              };
               const after=capture();
               const rigRoot=rig.root;rigRoot.visible=false;const noActor=capture();rigRoot.visible=true;
               meshes.forEach(o=>o.visible=false);const noGroundLight=capture();meshes.forEach(o=>o.visible=true);
               for(const pair of pairs){const [o]=pair;const oldGroup=old.lampGlow(o.userData.lightSources,{low}).group;o.parent.add(oldGroup);o.visible=false;pair[1]=oldGroup;}
               old.tickStreet();
               const before=capture();
+              const oldPool=pairs[0]?.[1].children.find(o=>o.isInstancedMesh&&o.material.transparent);
+              stats.baselineOpacity=oldPool?.material.opacity;stats.night=NIGHT.value;
               for(const [o,oldGroup] of pairs){o.visible=true;oldGroup.parent.remove(oldGroup);}
-              return {before,after,noActor,noGroundLight,actors,stats};
-            }""",{"low":not args.auto})
-            for key in ["before","after","noActor","noGroundLight"]:
+              let wetAfter=null,wetNoStreak=null;
+              if(!low){
+                // Exercise the real wet-streak shader at fully wet pavement on
+                // this same frozen pose. Both frames have identical wet uniform.
+                const savedWet=WET.value;WET.value=1;
+                const streaks=meshes.filter(o=>o.name==='street-lamp-wet-reflection');
+                wetAfter=capture();streaks.forEach(o=>o.visible=false);wetNoStreak=capture();
+                streaks.forEach(o=>o.visible=true);WET.value=savedWet;
+              }
+              return {before,after,noActor,noGroundLight,wetAfter,wetNoStreak,actors,stats};
+            }""",{"low":not args.auto,"tag":tag})
+            for key in ["before","after","noActor","noGroundLight","wetAfter","wetNoStreak"]:
+                if not payload[key]:continue
                 data=payload[key].pop("image");(out/f"{quality}-{key}.png").write_bytes(base64.b64decode(data.split(",",1)[1]))
+            print(quality,"renderer and ground measurements",json.dumps(payload),flush=True)
+            assert payload["stats"]["baselineOpacity"]>.05 and payload["stats"]["night"]>.1,payload["stats"]
             assert payload["actors"]["native"] and payload["actors"]["grounded"]
             assert abs(payload["actors"]["drawZ"]-payload["actors"]["ground"])<.035,payload["actors"]
             assert abs(payload["actors"]["sole"]-payload["actors"]["ground"])<.15,payload["actors"]
@@ -99,17 +123,28 @@ try:
             before=Image.open(out/f"{quality}-before.png").convert("RGB");after=Image.open(out/f"{quality}-after.png").convert("RGB");empty=Image.open(out/f"{quality}-noActor.png").convert("RGB");dark=Image.open(out/f"{quality}-noGroundLight.png").convert("RGB")
             w,h=after.size;fx,fy=payload["actors"]["footPx"];hx,hy=payload["actors"]["headPx"];height=fy-hy
             lum=lambda p:sum(p)/3
-            delta=[];ground_lit=0
+            delta=[];ground_lit=0;wet_actor=[];wet_ground=0
+            wet_a=Image.open(out/f"{quality}-wetAfter.png").convert("RGB") if args.auto else None
+            wet_b=Image.open(out/f"{quality}-wetNoStreak.png").convert("RGB") if args.auto else None
             for y in range(max(0,int(fy-.42*height)),min(h,int(fy+height*.04)+1)):
                 for x in range(max(0,int(fx-.30*height)),min(w,int(fx+.30*height)+1)):
                     a=after.getpixel((x,y));b=before.getpixel((x,y));e=empty.getpixel((x,y));d=dark.getpixel((x,y))
-                    if max(abs(a[k]-e[k]) for k in range(3))>16:delta.append(lum(b)-lum(a))
+                    is_actor=max(abs(a[k]-e[k]) for k in range(3))>16
+                    if is_actor:delta.append(lum(b)-lum(a))
                     elif lum(a)-lum(d)>6:ground_lit+=1
+                    if wet_a:
+                        change=lum(wet_a.getpixel((x,y)))-lum(wet_b.getpixel((x,y)))
+                        if is_actor:wet_actor.append(change)
+                        elif change>6:wet_ground+=1
             delta.sort();median=delta[len(delta)//2] if delta else 0
             payload["visual"]={"lowerActorPixels":len(delta),"lowerActorMedianExcessBrightnessBefore":median,"lowerActorPixelsImprovedBy20":sum(d>20 for d in delta),"groundPixelsStillLit":ground_lit}
+            if wet_actor:payload["visual"].update(wetActorMedianBrightnessChange=sorted(wet_actor)[len(wet_actor)//2],wetGroundPixelsStillLit=wet_ground)
+            (out/f"{quality}-measurements.json").write_text(json.dumps({"fixture":fixture,**payload},indent=2))
             assert len(delta)>30 and sum(d>20 for d in delta)>10,payload["visual"]
             assert ground_lit>20,payload["visual"]
+            if args.auto:
+                assert wet_actor and abs(payload["visual"]["wetActorMedianBrightnessChange"])<3,payload["visual"]
+                assert wet_ground>20,payload["visual"]
             print(quality,"same-frame actual ground light PASS",json.dumps(payload),flush=True)
-            (out/f"{quality}-measurements.json").write_text(json.dumps({"fixture":fixture,**payload},indent=2))
         finally:browser.close()
 finally:server.terminate()
