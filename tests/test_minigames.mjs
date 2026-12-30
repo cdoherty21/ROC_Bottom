@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { supportedSideActivities, createSideActivity, advanceSideActivity, performSideAction, viewSideActivity } from '../minigames.mjs';
-import { supportedSideActivities as uiSupported } from '../minigame_ui.mjs';
+import { supportedSideActivities as uiSupported, openSideActivity } from '../minigame_ui.mjs';
 
 const start=(id,seed=31)=>performSideAction(createSideActivity(id,seed),'start');
 function until(s, ms) {
@@ -88,5 +88,66 @@ test('arcade rejects invalid tiles and a move-limit loss costs no score',()=>{
   // Back-and-forth toggles cannot solve this four-toggle scramble.
   for(let i=0;i<15;i++)performSideAction(s,'tile:0');
   assert.equal(s.result.success,false);assert.equal(s.result.score,0);
+});
+
+// Exercise actual UI event wiring using the same stub-DOM strategy as the
+// repository's phone integration test. Browser visuals and a real controller
+// still need testing in the combined game build.
+test('modal wiring: explicit start, focus navigation, controller bindings, cancel and completion exactly once',()=>{
+  const saved=new Map(['document','requestAnimationFrame','cancelAnimationFrame','ROCControls','localStorage'].map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));
+  const frameCallbacks=new Map(),documentListeners=new Map(),controller=new Set();let frameId=0;
+  const event=key=>({key,shiftKey:false,preventDefault(){this.prevented=true;},stopPropagation(){this.stopped=true;}});
+  class El {
+    constructor(tag){this.tagName=tag;this.children=[];this.style={};this.dataset={};this.attrs={};this.listeners={};this.hidden=false;this.disabled=false;this.className='';this.textContent='';this.parentNode=null;}
+    get isConnected(){return this===doc.body||!!this.parentNode?.isConnected;}
+    get firstElementChild(){return this.children[0]||null;}
+    append(...nodes){for(const n of nodes){n.parentNode=this;this.children.push(n);}}
+    remove(){if(this.parentNode){this.parentNode.children=this.parentNode.children.filter(n=>n!==this);this.parentNode=null;}}
+    setAttribute(k,v){this.attrs[k]=v;}
+    addEventListener(k,fn){this.listeners[k]=fn;}
+    querySelectorAll(sel){const out=[];for(const kid of this.children){if(sel===kid.tagName||sel==='*')out.push(kid);out.push(...kid.querySelectorAll(sel));}return out;}
+    closest(sel){if(sel==='[hidden]')return this.hidden?this:this.parentNode?.closest(sel)||null;return null;}
+    focus(){doc.activeElement=this;}
+    contains(el){return el===this||this.children.some(k=>k.contains(el));}
+    click(){if(!this.disabled&&!this.hidden)this.listeners.click?.(event());}
+  }
+  const doc={body:new El('body'),activeElement:null,visibilityState:'visible',createElement:t=>new El(t),
+    querySelector(sel){return doc.body.querySelectorAll('*').find(e=>'.'+e.className===sel)||null;},
+    addEventListener:(key,fn)=>documentListeners.set(key,fn),removeEventListener:(key,fn)=>{if(documentListeners.get(key)===fn)documentListeners.delete(key);}};
+  class InputMock{poll(){}takePressed(group,action){assert.equal(group,'menu');return controller.delete(action);}end(){}}
+  const raf=fn=>{frameCallbacks.set(++frameId,fn);return frameId;},caf=id=>frameCallbacks.delete(id);
+  for(const [k,v] of Object.entries({document:doc,requestAnimationFrame:raf,cancelAnimationFrame:caf,ROCControls:{Input:InputMock},localStorage:{getItem:()=>null}}))Object.defineProperty(globalThis,k,{configurable:true,writable:true,value:v});
+  const launch=new El('button');doc.body.append(launch);launch.focus();
+  let done=[],cancellations=0;
+  const modal=()=>doc.querySelector('.roc-activity-shade');
+  const button=label=>modal().querySelectorAll('button').find(b=>b.textContent===label);
+  const frame=(t,cmd)=>{if(cmd)controller.add(cmd);const pending=[...frameCallbacks];frameCallbacks.clear();for(const [,fn] of pending)fn(t);};
+  try{
+    assert.equal(modal(),null);
+    const handle=openSideActivity('SM11',{seed:31,onFinish:r=>done.push(r),onCancel:()=>cancellations++});
+    assert.ok(handle);assert.equal(doc.activeElement,button('Start challenge'));
+    assert.equal(openSideActivity('SM08'),null,'duplicate overlay rejected');
+    frame(0,'confirm'); // remapped menu confirm goes through the same button
+    const tiles=modal().querySelectorAll('button').filter(x=>x.dataset.lit!==undefined);
+    assert.equal(doc.activeElement,tiles[0]);
+    frame(16,'right');assert.equal(doc.activeElement,tiles[1]);
+    modal().listeners.keydown(event('ArrowDown'));assert.equal(doc.activeElement,tiles[4]);
+    const tabbables=modal().querySelectorAll('button').filter(b=>!b.disabled&&!b.hidden&&!b.closest('[hidden]'));
+    tabbables.at(-1).focus();const tab=event('Tab');modal().listeners.keydown(tab);
+    assert.equal(doc.activeElement,tabbables[0]);assert.equal(tab.prevented,true);
+    frame(32,'back');assert.equal(modal(),null);assert.equal(cancellations,1);assert.equal(doc.activeElement,launch);assert.equal(frameCallbacks.size,0);
+    handle.close();assert.equal(cancellations,1); // already closed
+    const second=openSideActivity('SM11',{seed:31,onFinish:r=>done.push(r),onCancel:()=>cancellations++});
+    button('Start challenge').click();
+    const board=modal().querySelectorAll('button').filter(x=>x.dataset.lit!==undefined);
+    const moves=solve(board.map(t=>t.dataset.lit==='true'));assert.ok(moves.length);
+    for(const i of moves)board[i].click();
+    assert.equal(done.length,0,'no completion before explicit Continue');
+    const success=button('Continue');assert.equal(doc.activeElement,success);
+    success.click();second.close();assert.equal(done.length,1);assert.equal(done[0].success,true);assert.equal(cancellations,1);
+    assert.equal(modal(),null);assert.equal(doc.activeElement,launch);assert.equal(frameCallbacks.size,0);assert.equal(documentListeners.size,0);
+  }finally{
+    for(const [k,descriptor] of saved){if(descriptor)Object.defineProperty(globalThis,k,descriptor);else delete globalThis[k];}
+  }
 });
 
