@@ -69,6 +69,7 @@ import {demoCar,BODIES} from '/car_core.mjs';
 import {setCarQuality, tickCars, releaseShowroomCar} from '/car3d.js';
 import {createMover, stepMover, knockDown} from '/locomotion.js';
 import {CameraRig} from '/camera_rig.js';
+import {createFlight, RAMP} from '/flight3d.js';
 import {Footsteps,configureSound,quietWorld,failureLowPass,soundCue,uiSound,sceneAudio,setAudioQuality,audioDiagnostics} from '/sfx.js';
 import {makeHuman, Animator, CONNOR} from '/connor.js';
 
@@ -1073,6 +1074,9 @@ function buildChunk(id, features, d, streets) {
   const hydro = Water.decodeHydro(d.data?.hydro);
   Water.carveBed(terrain, hydro);
   smoothTerrain(terrain, hydro);
+  // The airfield has its own surveyed grid: runways and ramps are drawn on it (airport3d.js).
+  const field = FLIGHT?.airport?.cell(cx, cy) ? FLIGHT.airport : null;
+  if (field && terrain) field.terrain(terrain);
   if (terrain) terrains.set(id, terrain);
   const photo = d.texture ? new THREE.MeshStandardMaterial({map: d.texture, roughness: 0.92}) : null;
   if (photo) {
@@ -1667,6 +1671,7 @@ function buildChunk(id, features, d, streets) {
       }
     }
   }
+  if (field) for (const s of field.colliders(x0, y0, x1, y1)) colliders.push({f:{id:'airport',kind:'barrier',tags:{}},rings:[s.ring],box:bbox(s.ring),top:s.top,base:s.base});
   for (const f of features) {
     if (f.kind !== 'building') continue;
     const fullRings = rings(f); if (!fullRings.length) continue;
@@ -1679,6 +1684,8 @@ function buildChunk(id, features, d, streets) {
     if (f.zoning) f._zoningProtected = !!(look || exported || fix != null || wallColour(f) ||
       reviewedWalls.some(({wall:[ax,ay,bx,by]}) => ringDistance(x0+(ax+bx)/2,y0+(ay+by)/2,fullRings[0])<1.5));
     // A RealityScan model (recon3d.js) that passed its quality gate replaces the drawn building; collision stays the footprint.
+    const airportBuilding = field?.owns(f.id) && field.ids.get(f.id);
+    if (airportBuilding) { colliders.push({f,rings:fullRings,box:bbox(fullRings[0]),top:base+airportBuilding.h,base:base-2}); continue; }
     if (RECON.ids.has(f.id)) { colliders.push({f,rings:fullRings,box:bbox(fullRings[0]),top:base+height,base}); continue; }
     // Photographic buildings (photoreal3d.js) replace every other look of that building, on Low too.
     const photo = photoreal(lookKey(f));
@@ -2539,6 +2546,7 @@ function groundSurfaceAt(x,y,kindOnly=false){
   // widths. No pavement layer yet means unknown, rather than a negative observation.
   if(kindOnly) return lift>=.28?'sidewalk':lift>0?'vehicle':hole?'other':(stream.cache.get(id)?.streets?.length?'other':null);
   if(hole&&lift===0) lift=.25;
+  if(lift<.1&&FLIGHT?.paved(x,y)) lift=.1;
   return h+lift;
 }
 function walkGroundAt(x,y,z){
@@ -2557,7 +2565,7 @@ function vehicleGroundAt(x,y,z){
 }
 
 let WEATHER = null, RADIO = null, LIFE = null, SHELL = null;
-function writeSave() { if(REVIEW||sibleyTour||driveDemo||storyPreview||failure.active||TRAVEL)return false; try { const s = OW?.save?.(CLOCK); if (s) {
+function writeSave() { if(REVIEW||sibleyTour||driveDemo||storyPreview||failure.active||TRAVEL||FLIGHT?.active)return false; try { const s = OW?.save?.(CLOCK); if (s) {
     const floor=sibleyHall.height(me.x,me.y,me.z);
     if(!s.driving && floor!==null && floor>12) s.player.sibleyZ=floor;
     localStorage.setItem(SAVE_KEY, JSON.stringify(s));return true;
@@ -2581,6 +2589,7 @@ addEventListener('keydown', e => {
   if (k === 'n' && !e.repeat) toast(RADIO.toggle() ? 'Radio on · ' + RADIO.now + ' · , and . change station' : 'Radio off');
   if ((k === ',' || k === '.') && RADIO.on) { RADIO.tune(k === '.' ? 1 : -1); toast(RADIO.now); }
 });
+let FLIGHT = null; // the airport, its traffic and flying (flight3d.js)
 let OW = null; // open-world layer (open_world.js): Ringo, car, traffic, weapons, missions, GPS line
 const steps = new Footsteps();let previousSwim=false,swimDistance=0,swimXY=null;
 // Solid for the mover: buildings, parked cars and walls (colliderHit), and bridge rails.
@@ -2599,6 +2608,7 @@ function surfaceAt(x, y) {
 }
 function update(dt) {
   if (!me.ready || failure.active || TRAVEL) return;
+  if (FLIGHT?.active) { tapped.clear(); FLIGHT.step(dt); return; }
   if(!OW?.driving){
     physics.disposeCar();preparePhysics(me,false);physics.syncCharacter(me,true);
     if(physics.dirty)physics.step();
@@ -2714,6 +2724,11 @@ function placeCamera() {
     camera.lookAt(eye.clone().add(new THREE.Vector3(-Math.sin(v.yaw) * Math.cos(v.pitch), Math.sin(v.pitch), -Math.cos(v.yaw) * Math.cos(v.pitch))));
     sky.position.copy(camera.position); underlay.position.set(camera.position.x, camera.position.y - 40, camera.position.z); skyUniforms();
     sun.position.copy(eye).addScaledVector(SUN_DIR, 400); sun.target.position.copy(eye);
+    return;
+  }
+  if (FLIGHT?.view(Math.min(.1, camDt))) {
+    sky.position.copy(camera.position); underlay.position.set(camera.position.x, camera.position.y - 40, camera.position.z); skyUniforms();
+    const at = new THREE.Vector3(me.x, me.z, -me.y); sun.position.copy(at).addScaledVector(SUN_DIR, 400); sun.target.position.copy(at); SIGHT.value.copy(at);
     return;
   }
   const scoped = OW?.arsenal.weapon.finish === 'scope' && !OW.arsenal.reloading;
@@ -2843,7 +2858,7 @@ function safeWaypointSpawn(tx,ty) {
 function respawnAt(site, lines = [], done = null, options = {}) {
   if(regionMap&&!regionMap.contains(site.x,site.y)){if(options.strict)return false;site={x:spawnPoint[0],y:spawnPoint[1],name:'Liberty Pole'};lines=['Liberty Pole','Destination outside the story region; returned to the city.'];}
   OW?.cancelInteraction?.();
-  TRAVEL = {x: site.x, y: site.y, name: site.name, lines, done, t: 0,serial:++travelSerial,strict:!!options.strict,origin:options.strict?{x:me.x,y:me.y,z:me.z,heading:me.heading}:null};
+  TRAVEL = {x: site.x, y: site.y, name: site.name, lines, done, t: 0,serial:++travelSerial,strict:!!options.strict,spot:options.spot||null,origin:options.strict?{x:me.x,y:me.y,z:me.z,heading:me.heading}:null};
   me.ready = false; me.action = null; me.vz = 0; me.speed = 0; keys.clear();
   // Every streamed travel uses the shared seven-second art/tip rotation.
   window.rocLoading?.stop?.(travelEl);
@@ -2862,7 +2877,7 @@ function travelTick(dt) {
   if (!(built && T.t > 1.5) && T.t < 25) return; // after 25 s go with whatever has loaded
   let p;
   if(T.strict){
-    p=T.returning?(built?T.origin:null):safeWaypointSpawn(T.x,T.y);
+    p=T.returning?(built?T.origin:null):T.spot?(built?{...T.spot,z:walkGroundAt(T.x,T.y)}:null):safeWaypointSpawn(T.x,T.y);
     if(!p){
       if(T.t<25)return;
       if(!T.returning){Object.assign(T,{x:T.origin.x,y:T.origin.y,t:0,returning:true,name:'Travel cancelled',lines:['Travel cancelled','No safe street landing was available. Returning you to your previous location.'],done:null});return;}
@@ -2898,7 +2913,7 @@ function visibleRoads(cx, cy, span) {
 }
 function drawMinimap() {
   if (!regionMap || !me.ready) return;
-  const c = $('minimap'), g = c.getContext('2d'), w = c.width, h = c.height, scale = 0.20; // pixels per metre (~1.1 km across)
+  const c = $('minimap'), g = c.getContext('2d'), w = c.width, h = c.height, scale = FLIGHT?.active ? .045 : 0.20; // pixels per metre (~1.1 km across; 5 km in the air)
   miniRoads.update(world?.id,[me.x-w/2/scale,me.y-h/2/scale,me.x+w/2/scale,me.y+h/2/scale],scale,3);
   regionMap.draw(g, w, h, p => [w / 2 + (p[0] - me.x) * scale, h / 2 - (p[1] - me.y) * scale], scale,
     {roads:miniRoads.key?miniRoads.roads:visibleRoads(me.x,me.y,w/scale), player: {x: me.x, y: me.y, heading: me.heading}, minimap: true, labels: false});
@@ -2909,9 +2924,11 @@ const frameStats = [];
 let loadWait = 0, savedMoved = false, fpsFrames = 0, fpsTime = 0, hudTime = 0, newsTime = 0, newsIndex = 0, last = performance.now();
 let lastShadow = 0, qualitySince = 0;
 function nearestRoad() {
+  if (FLIGHT?.flying) return FLIGHT.craft.T.name;
+  if (FLIGHT?.near(me.x, me.y, 0) && FLIGHT.airport.A.inside(me.x, me.y)) return 'Rochester airport';
   let best = null;
   for (const c of stream.cache.values()) for (const f of c.features) if (f.kind === 'road' && f.name) for (const [x, y] of f.points) { const d = Math.hypot(x - me.x, y - me.y); if (!best || d < best[0]) best = [d, f.name]; }
-  return best && best[0] < 60 ? best[1] : 'Somewhere downtown';
+  return best && best[0] < 60 ? best[1] : (Math.hypot(me.x + 700, me.y - 500) < 2500 ? 'Somewhere downtown' : 'Open country');
 }
 function reviewGround(point) {
   const canStand=(x,y)=>{
@@ -2996,7 +3013,7 @@ function loop(now) {
   if (rooms.draw(dt)) { reviewControls?.frame(now); requestAnimationFrame(loop); return; }
   if(REVIEW){reviewFrame(now,dt);return;}
   const start = TRAVEL ? [TRAVEL.x, TRAVEL.y] : SAVE ? [SAVE.player.x, SAVE.player.y] : spawnPoint;
-  if (stream) { stream.tick(me.ready ? me.x : start[0], me.ready ? me.y : start[1]); syncChunks(); }
+  if (stream) { if (TRAVEL || !FLIGHT || FLIGHT.streaming) stream.tick(me.ready ? me.x : start[0], me.ready ? me.y : start[1]); syncChunks(); }
   if (TRAVEL) travelTick(dt);
   else if (!me.ready && stream && [...chunks.values()].filter(c => c.group).length >= 3 && respawn(false)) $('loading').hidden = true;
   // A save somewhere the map has no data (or no road nearby) would keep loading forever: after 20 s, wake
@@ -3007,18 +3024,18 @@ function loop(now) {
     if (loadWait > 35) loadReport();
   }
   if (me.ready && loadWait) { loadWait = 0; document.getElementById('loadReport')?.remove(); }
-  input?.poll(navigator.getGamepads?.(),OW?.driving?'drive':'walk');
+  input?.poll(navigator.getGamepads?.(),OW?.driving||FLIGHT?.flying?'drive':'walk');
   failure.tick(realDt);
   const failing=failure.active;
   // Consume the shell transition before stepping gameplay. Returning from a
   // controller menu cannot also trigger movement/interact on this frame.
   const shellInputHandled=!failing&&(!OW?.wheelOpen&&!OW?.shopOpen||SHELL?.paused)&&!!SHELL?.controller(input);
-  const paused=!failing&&(shellInputHandled||!!OW?.story?.phoneOpen||gps.tick(OW?.wheelOpen||SHELL?.paused?null:input,now,dt)||!!SHELL?.paused);
+  const paused=!failing&&(shellInputHandled||!!OW?.story?.phoneOpen||gps.tick(OW?.wheelOpen||SHELL?.paused||FLIGHT?.active?null:input,now,dt)||!!SHELL?.paused);
   const audioBlocked=paused||!!TRAVEL||!SHELL?.playing||!!SHELL?.opaqueMenu;
   quietWorld(audioBlocked&&!failing);
   if(paused||controlsLocked()){keys.clear();tapped.clear();}
   const sdt=dt*(failing?failure.timeScale:(OW?.timeScale??1)),ambientDt=failing?sdt:dt;
-  rooms.street(now,me,chunks,me.ready && !paused && !controlsLocked() && !OW?.driving && me.grounded);
+  rooms.street(now,me,chunks,me.ready && !paused && !controlsLocked() && !OW?.driving && !FLIGHT?.active && me.grounded);
   SHELL?.tick(dt); if (!paused) { WEATHER?.tick(ambientDt); LIFE?.tick(ambientDt); }
   if (!paused && CLOCK) { CLOCK.tick(ambientDt); if (CLOCK.running && (skyT -= ambientDt) <= 0) { skyT = 2; WEATHER?.setSky(skyAt(CLOCK.hour)); } }
   if (!paused && !controlsLocked() && me.ready && OW && (saveT += dt) > 20) { saveT = 0; writeSave(); }
@@ -3028,8 +3045,9 @@ function loop(now) {
   // A trigger during a movement substep takes effect before the next one.
   // Never stay under the street: a spawn height read before the terrain under it had loaded (or any other
   // slip) leaves the player below the walk surface, and nothing below it pushes back up.
-  if (me.ready && !failure.active && !OW?.driving && !OW?.carAction) { const g = walkGroundAt(me.x, me.y, me.z); if (me.z < g - .6) { me.z = g + .05; me.vz = 0; } }
-  if(!paused&&OW&&me.ready&&!TRAVEL) OW.postUpdate(Math.min(failure.active?dt*failure.timeScale:sdt,.1));
+  if (me.ready && !failure.active && !OW?.driving && !OW?.carAction && !FLIGHT?.active) { const g = walkGroundAt(me.x, me.y, me.z); if (me.z < g - .6) { me.z = g + .05; me.vz = 0; } }
+  if(!paused&&OW&&me.ready&&!TRAVEL&&!FLIGHT?.quiet) OW.postUpdate(Math.min(failure.active?dt*failure.timeScale:sdt,.1));
+  FLIGHT?.tick(dt, now);
   input?.end();
   camDt = failure.cinematic?sdt:dt; if (me.ready) placeCamera();
   if (me.ready&&!failure.active&&!audioBlocked) hydroFx.tick(dt, me, camera); else hydroFx.quietAudio();
@@ -3105,7 +3123,8 @@ async function start() {
   // The existing menu and settings are available while map/materials prepare.
   // A choice queues once; the world cannot be interacted with before me.ready.
   let selectedMode=null;
-  const initShell=()=>SHELL = createShell({ready: () => me.ready, respawn,
+  const initShell=()=>SHELL = createShell({ready: () => me.ready, respawn: (...a) => { FLIGHT?.abort(); return respawn(...a); },
+    airport: () => { if (!FLIGHT?.airport || OW?.driving || !me.ready || controlsLocked()) { toast(OW?.driving ? 'Get out of the car first.' : 'The airport is not available right now.'); return; } FLIGHT.abort(); respawnAt(RAMP, ['Rochester airport', 'The club planes on the ramp are yours to fly. Walk up to any parked aircraft and press E.'], () => { cam.yaw = RAMP.heading - Math.PI / 2; writeSave(); }, {strict: true, spot: RAMP}); },
     sewer:()=>{if(!sewers.enter())toast('The fictional underground area is available on foot during normal play.');}, onStart: mode => { selectedMode=mode; OW?.story?.enable(mode==='story'); if (SHELL?.settings.radio && OW?.driving) RADIO.toggle(true); },
     onTitle: () => { selectedMode=null; if(storyPreview){location.replace(normalStoryURL(location.href).href);return;} if (me.ready) writeSave(); OW?.story?.enable(false); },
     onPause: p => { keys.clear(); if (p && RADIO?.on) RADIO.ctx?.suspend?.(); else if (RADIO?.on) RADIO.ctx?.resume?.(); },
@@ -3140,6 +3159,7 @@ async function start() {
   else if (!window.ROC?.web && !REVIEW && !LOW && reliefInfo?.ready && defectsInfo && !defectsInfo.ready && !defectsInfo.chunks && qs.get('start') !== '0' && !localStorage.getItem('roc.skipDefects')) offerDefects();
   else if (!window.ROC?.web && !REVIEW && d.detail_target && detail.area !== d.detail_target.area && !localStorage.getItem('roc.skipArea.' + d.detail_target.area)) offerDetail(d.detail_target);
   const regionReady=fetch('/api/world-regions').then(r => r.ok ? r.json() : null).then(data => { if (data && window.RegionMap) {regionMap = new window.RegionMap(data);gps.map=regionMap;} else $('minimap').hidden = true; }).catch(() => { $('minimap').hidden = true; });
+  const airportRequest=!REVIEW&&!sibleyTour&&!driveDemo?fetch('/airport_roc.json').then(r=>r.ok?r.json():null).catch(()=>null):null;
   const gameplayRequest=fetch('/gameplay.json').then(r=>r.ok?r.json():null).catch(()=>null);
   const loadActor=()=>loadHumanoid().then(()=>{upgradeHero();if(!humanoidReady())offerAssets();});
   const quickStart=LOW&&!HOLD&&!REVIEW;
@@ -3178,11 +3198,21 @@ async function start() {
   await listReconstructions(); // before chunks: buildings with a RealityScan model skip their fallback
   loadReconstructions(scene, {low: LOW}).catch(e => console.warn('RealityScan models unavailable', e));
 
+  // The airport and flying: optional too. Made before the open world, so E gets in a plane when you stand beside one.
+  if (!REVIEW && !sibleyTour && !driveDemo) try {
+    const data = await airportRequest;
+    FLIGHT = createFlight({scene, camera, me, cam, hero, low: LOW, toast, data, viewDistance, wantFar: true, grass: GROUND_PLAIN.color, chunks, colliderHit, walkGroundAt, groundAt, loaded, waterAt: (x, y) => Water.waterAt(x, y),
+      hard: (x, y) => groundSurfaceAt(x, y, true) === 'vehicle', contains: (x, y) => !regionMap || regionMap.contains(x, y), input: () => input, hurt: (n, why) => OW?.hurt?.(n, why), driving: () => !!OW?.driving || !!OW?.carAction,
+      busy: () => controlsLocked() || inspector.open || !!SHELL?.paused || !!gps.opened || !!OW?.story?.phoneOpen || !!OW?.wheelOpen, playing: () => !!SHELL?.playing || HOLD, season: () => WEATHER?.season, pixels: () => canvas.height,
+      world: () => ({hour: CLOCK?.hour ?? SAVE?.hour ?? 19, rain: WEATHER?.kind === 'rain'}), anim: dt => heroAnim.update(dt, {speed: 0, heading: me.heading, grounded: false, vz: -3}),
+      horizon: v => { underlay.visible = !v; },
+      range(d) { sky.scale.setScalar((d + 200) / (viewDistance + 200)); underlay.scale.setScalar((d + 150) / (viewDistance + 150)); if (WEATHER) { WEATHER.api.viewDistance = d; WEATHER.apply(); } else { scene.fog.near = d * .45; scene.fog.far = d; } }});
+  } catch (e) { console.warn('Flying unavailable', e); }
   // Open-world layer: optional; the walking game runs without it if its data cannot load.
   try {
     const data = gameplayData;
     if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, renderer, physics, physicsDrive:new RapierDriveAdapter(physics,preparePhysics), me, cam, keys, input, colliderHit, characterSolid, vehicleHullHit, walkGroundAt, vehicleGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
-      saveNow:writeSave, stream: () => stream, sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, storyPreview, busy: () => controlsLocked()||inspector.open||!!SHELL?.paused, playing:()=>!!SHELL?.playing&&!SHELL?.paused&&!controlsLocked(), failureActive:()=>failure.active, failure:(kind,reset)=>kind==='flatlined'?failure.TriggerFlatlined(reset):failure.TriggerCuffed(reset), storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock: (fx, fy, s) => knockDown(me, fx, fy, s),
+      saveNow:writeSave, stream: () => stream, sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, storyPreview, busy: () => controlsLocked()||inspector.open||!!SHELL?.paused||!!FLIGHT?.active, playing:()=>!!SHELL?.playing&&!SHELL?.paused&&!controlsLocked(), failureActive:()=>failure.active, failure:(kind,reset)=>kind==='flatlined'?failure.TriggerFlatlined(reset):failure.TriggerCuffed(reset), storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock: (fx, fy, s) => knockDown(me, fx, fy, s),
       world: () => ({day: CLOCK?.day ?? 0, hour: CLOCK?.hour ?? 19, rain: WEATHER?.kind === 'rain', weather: WEATHER?.kind, season: WEATHER?.season, night: NIGHT.value, density: density(CLOCK?.hour ?? 19)})});
   } catch (e) { console.warn('Open-world layer unavailable', e); }
   try {
@@ -3646,7 +3676,7 @@ function gotoTarget(r = sharedTarget) {
   let best = null;
   for (const c of stream.cache.values()) for (const f of c.features) {
     if (f.kind !== 'road' || ['motorway', 'trunk', 'motorway_link'].includes(f.tags?.highway)||(f.tags?.bridge&&f.tags.bridge!=='no')||(f.tags?.tunnel&&f.tags.tunnel!=='no')||Number(f.tags?.layer)||f.tags?.indoor==='yes') continue;
-    for (const [x, y] of f.points) { const d = Math.hypot(x - r.x, y - r.y); if ((!best || d < best.d) && (!regionMap||regionMap.contains(x,y)) && !colliderHit(x, y, 0)) best = {x, y, d}; }
+    for (const [x, y] of f.points) { const d = Math.hypot(x - r.x, y - r.y); if ((!best || d < best.d) && (!regionMap||regionMap.contains(x,y)) && !colliderHit(x, y, walkGroundAt(x, y) + 1)) best = {x, y, d}; }
   }
   const spots = [];
   for (let a = 0; a < 16; a++) for (const rad of [2.5, 4, 6, 9]) spots.push([r.x + Math.cos(a * Math.PI / 8) * rad, r.y + Math.sin(a * Math.PI / 8) * rad]);
@@ -3730,6 +3760,6 @@ function setView(v) {
   if (v?.hero) { [me.x, me.y] = v.hero; me.z = groundAt(me.x, me.y); hero.root.visible = true; } // pictures with the player in them
 }
 let lowCeiling = 9;
-window.roc3d = {audio:audioDiagnostics,streetDetailStats:surveyDetailStats,utilityStreetscape:()=>utilityStreetscape.stats(),sewer:()=>sewers,physics:()=>physics.stats(),failure:()=>failure.sample(),failureAudio,buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, vehicleGroundAt, characterSolid, vehicleHullHit, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; return {ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
+window.roc3d = {get flight(){return FLIGHT;},audio:audioDiagnostics,streetDetailStats:surveyDetailStats,utilityStreetscape:()=>utilityStreetscape.stats(),sewer:()=>sewers,physics:()=>physics.stats(),failure:()=>failure.sample(),failureAudio,buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, vehicleGroundAt, characterSolid, vehicleHullHit, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; return {ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
 start().catch(e => { if(SHELL)SHELL.bootFailed?.(String(e.message||e));else $('loading').textContent='3D view failed to start: '+String(e.message||e);console.error(e); });
 

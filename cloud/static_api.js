@@ -134,6 +134,7 @@
       case '/api/detail/chunk': return packed(`detail/${cid(id)}.json.gz`, 'No 3D detail for this chunk');
       case '/api/massing': return first('massing.json.gz'); case '/api/interiors': return packed('interiors.json.gz'); case '/api/world-regions': return regionResponse();
       case '/api/props': return once('props',()=>first('props.json.gz')).then(response=>response.clone()); case '/api/browser-build': return first('build.json.gz'); case '/api/browser-build/world': return first('world.json.gz');
+      case '/api/far': return /^(index\.json|overview\.bin|-?\d+_-?\d+\.bin)$/.test(q.get('file')||'')?packed('far/'+q.get('file')+'.gz','Not in this build'):json({error:'Unknown tile'},404);
       case '/api/facades': return json([]); case '/api/game-buildings': return json({ids: [], materials: []}); case '/api/recon/models': return json({models: []});
       case '/api/job': return json({job: {}}); case '/api/health': return json({status: 'ok', web: true});
       case '/api/material': return real(url(path+'?'+q));

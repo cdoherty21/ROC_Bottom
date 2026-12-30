@@ -169,6 +169,10 @@ The walk-around preview in `web/` still shows the first Sibley, before the LiDAR
 - Keep `#include <map_fragment>` in ground shaders: snow and puddles attach to it.
 - Views: `street-trees`, `sidewalk-close`, `east-main-200`, `brownstone-close`, `one-east-main`, `one-east-avenue`.
 
+## Airport and flying (December 30, 2026)
+
+See [AIRPORT.md](AIRPORT.md). The site build also packs `map/far/`, the light landscape seen from the air (about 14 MB, streamed in tiles only when flying or near the airfield).
+
 ## Next
 
 1. Owner review of the `corner` view against the reference photo.

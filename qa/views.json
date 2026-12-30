@@ -1,6 +1,96 @@
 {
  "about": "Fixed camera views for tools/roc_shot.js. Game coordinates: x east, y north (metres from the snapshot origin); h = eye height above the ground under the camera; yaw degrees, 0 = north, 90 = west; pitch degrees, up positive. Change a view only on purpose: before/after shots must use the same numbers.",
  "views": {
+  "airport-ga-ramp": {
+   "note": "Club aircraft, hangar and taxiway on the general aviation ramp",
+   "x": -5600,
+   "y": -3800,
+   "h": 1.7,
+   "yaw": 150,
+   "pitch": 2,
+   "fov": 62,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
+  },
+  "airport-gates": {
+   "note": "Concourse A gates, jet bridges and ramp",
+   "x": -5880,
+   "y": -2840,
+   "h": 3,
+   "yaw": -40,
+   "pitch": 4,
+   "fov": 62,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
+  },
+  "airport-terminal": {
+   "note": "Departures road and white fabric roofs",
+   "x": -5720,
+   "y": -2500,
+   "h": 6,
+   "yaw": 180,
+   "pitch": 4,
+   "fov": 62,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
+  },
+  "airport-overview": {
+   "note": "Whole field against the FAA diagram",
+   "x": -5400,
+   "y": -4700,
+   "h": 420,
+   "yaw": 18,
+   "pitch": -16,
+   "fov": 62,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
+  },
+  "airport-night": {
+   "note": "Runway 22 and taxiway lights",
+   "x": -6150,
+   "y": -2650,
+   "h": 40,
+   "yaw": 147,
+   "pitch": -8,
+   "fov": 62,
+   "time": "night",
+   "hour": 23,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
+  },
   "powers-main": {
    "note": "Powers Building along West Main Street",
    "x": -1408,

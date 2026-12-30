@@ -1,5 +1,7 @@
 # Next session: start here
 
+Airport and flying, December 30: [docs/AIRPORT.md](docs/AIRPORT.md) covers the ROC airfield, round-the-clock traffic, 11 flyable aircraft and the far landscape. Next there: owner review, frame rate on a real graphics card, runways on the minimap, terminal interior.
+
 Living-world pass, December 28: [docs/WORLD_LIFE.md](docs/WORLD_LIFE.md) describes count-weighted traffic, local pedestrian activity, and current evidence limits. Preserve the existing cap on Low and the grade-separated player road system.
 
 Vehicle work, December 28. Use the regular game for normal traffic. For a temporary test drive append `?start=0&drive=stradaSV&quality=low`. Use ?drive=garage&quality=low for all 141 test cars. Model keys are permanent, including stradaSV. The catalogue in car_core.mjs is authoritative. Keep web/car_core.js identical. Run node tests/test_cars.mjs, node tests/test_vehicle_physics.mjs and node tests/test_gameplay.mjs. Sibley work is paused.
