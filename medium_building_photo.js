@@ -64,19 +64,19 @@ export function mediumPhotoSurface(mat,style,{mode='solid',shutters=false,gain=1
             // pavement splash and damp stone stop progressively above the base.
             float stripes=.5+.5*sin(along*8.7+sin(along*1.73)*2.3+above*.11);
             float broken=smoothstep(.12,.82,medGrain*.68+stripes*.32);
-            float splash=(1.-smoothstep(.13,1.15+broken*.65,above))*(.55+broken*.45);
+            float splash=(1.-smoothstep(.13,1.25+broken*.8,above))*(.55+broken*.45);
             float underSill=${runoff};
             float water=underSill*(.25+.75*stripes)*(.45+.55*broken);
             float broad=(.5+.5*sin(along*.59+sin(along*.21+above*.25)*2.2));
             float soot=smoothstep(.52,.98,broad)*(.32+.68*broken);
-            vec3 grime=vec3(.53,.47,.38);
-            float dirt=clamp(age*(splash*.60+water*.72+soot*.20),0.,.55);
+            vec3 grime=vec3(.36,.32,.27);
+            float dirt=clamp(age*(splash*.85+water*.98+soot*.34),0.,.64);
             diffuseColor.rgb*=mix(vec3(1.),grime,dirt);
             ${mineral?`// Sparse mineral efflorescence along moisture margins, never a full white wash.
             float salt=age*smoothstep(.61,.9,medGrain)*smoothstep(.14,.48,above)*(1.-smoothstep(.55,1.42,above))*.28;
             diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.14+vec3(.10,.085,.06),salt);`:''}
             ${paint?`// Small irregular loss of the finish rather than repeating printed scratch decals.
-            float chip=age*smoothstep(.61,.78,medGrain)*smoothstep(.69,.95,stripes)*(.15+.85*splash)*.36;
+            float chip=age*smoothstep(.61,.78,medGrain)*smoothstep(.69,.95,stripes)*(.15+.85*splash)*.55;
             diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.52+vec3(.075,.055,.038),chip);`:''}
             roughnessFactor=mix(roughnessFactor,min(1.,roughnessFactor+.19),dirt);
             // Ground-rooted climber: tapered, lobed asymmetric canopy. Real ivy
@@ -88,7 +88,7 @@ export function mediumPhotoSurface(mat,style,{mode='solid',shutters=false,gain=1
               if(silhouette>.005){
                 vec4 leaf=texture2D(medIvy,fract(vec2(along+above*.05,above)/1.05));
                 float cover=leaf.a*silhouette*medNear*medSolid*medIvyReady*(.92+.08*broken);
-                vec3 foliage=leaf.rgb*(.68+.29*broken);
+                vec3 foliage=leaf.rgb*(.82+.25*broken);
                 diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.11*silhouette*medIvyReady*medNear),foliage,cover);
                 roughnessFactor=mix(roughnessFactor,.91,cover);
               }
