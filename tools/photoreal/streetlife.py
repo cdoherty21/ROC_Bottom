@@ -152,5 +152,26 @@ def round_table(s, x, y, z, mat, chairs, seat, r=.42, turn=.4):
     for i in range(chairs): t = turn+2*math.pi*i/chairs; chair(s, x+(r+.26)*math.cos(t), y+(r+.26)*math.sin(t), z, t+math.pi/2, seat, False)
 
 
+def picnic_long(s, x, y, z, a, top, iron, l=2.3):
+    """Park picnic table: plank top, two plank seats, bent pipe legs."""
+    c, k = math.cos(math.radians(a)), math.sin(math.radians(a)); W = lambda u, v, h: np.array([x+u*c-v*k, y+u*k+v*c, z+h])
+    def plank(v0, v1, h): q = [W(-l/2, v0, h), W(l/2, v0, h), W(l/2, v1, h), W(-l/2, v1, h)]; s.quad(q, top, **T); s.quad([p-[0, 0, .045] for p in q[::-1]], top, **T); s.quad([q[0]-[0, 0, .045], q[1]-[0, 0, .045], q[1], q[0]], top, **T); s.quad([q[2]-[0, 0, .045], q[3]-[0, 0, .045], q[3], q[2]], top, **T)
+    [plank(v, v+.23, .76) for v in (-.37, -.115, .14)]; [plank(v, v+.25, .45) for v in (-.86, .61)]
+    for u in (-l/2+.3, l/2-.3): tube(s, [W(u, -.3, .7), W(u, -.3, .16), W(u, -.36, .05), W(u, -.72, .04), W(u, -.76, .1), W(u, -.76, .4)], .028, iron, 5); tube(s, [W(u, .3, .7), W(u, .3, .16), W(u, .36, .05), W(u, .72, .04), W(u, .76, .1), W(u, .76, .4)], .028, iron, 5); tube(s, [W(u, -.3, .4), W(u, .3, .4)], .022, iron, 5)
+
+
+def basket(s, x, y, z, seed, bloom=('flagred', 'white'), r=.42):
+    """Hanging flower basket; z = where it hangs from."""
+    [tube(s, [(x, y, z), (x+.2*math.cos(t), y+.2*math.sin(t), z-.45)], .006, 'black', 3) for t in (0, 2.1, 4.2)]; bush(s, x, y, z-1.1, r, .8, GREEN, seed, 110)
+    q = np.random.default_rng(seed+5); V = q.normal(0, 1, (120, 3)); V /= np.linalg.norm(V, axis=1)[:, None]; P = V*[r*1.06, r*1.06, .44]+[x, y, z-.7]; [leaves(s, P[i::len(bloom)], [m], seed+7+i, .11) for i, m in enumerate(bloom)]
+
+
+def lamp(s, x, y, z, h=3.9, mat='black', arm=None, banner=None):
+    """Village lamp: fluted foot, slim pole, glass lantern; optional banner on an arm (direction in degrees)."""
+    lathe(s, (x, y, z), [(.17, 0), (.17, .12), (.11, .2), (.1, .7), (.055, .8), (.045, h-.65), (.09, h-.6), (0, h-.58)], mat, 10, .2); lathe(s, (x, y, z+h-.58), [(.09, 0), (.16, .42)], 'cream', 6, .2); lathe(s, (x, y, z+h-.16), [(.2, 0), (.08, .16), (.02, .28), (0, .3)], mat, 6, .2); [tube(s, [(x+.09*math.cos(t), y+.09*math.sin(t), z+h-.58), (x+.17*math.cos(t), y+.17*math.sin(t), z+h-.16)], .01, mat, 3) for t in [math.pi*i/3 for i in range(6)]]
+    if banner:
+        c, k = math.cos(math.radians(arm)), math.sin(math.radians(arm)); e = lambda u, d: (x+c*u, y+k*u, z+h-1.35+d); tube(s, [e(0, -.35), e(1.05, .3)], .014, mat, 4); q = [e(.32, -.95), e(.95, -.95), e(.95, .24), e(.32, -.16)]; s.quad(q, banner, **T); s.quad(q[::-1], banner, **T)
+
+
 GREEN = ['leafdeep', 'leafmid', 'leaflight']
-TINT = {'conered': 'a8441c', 'leafdeep': '2c3d1f', 'leafmid': '45602b', 'leaflight': '65803a', 'bloompink': 'b88aa8', 'woodslat': '7a5535', 'flagred': '7a2024', 'flagblue': '1d2747', 'plume': 'a8926a', 'lavender': '6d6488', 'marbletop': 'aeb0b0', 'cane': '6d655a'}
+TINT = {'conered': 'a8441c', 'leafdeep': '2c3d1f', 'leafmid': '45602b', 'leaflight': '65803a', 'bloompink': 'b88aa8', 'woodslat': '7a5535', 'flagred': '7a2024', 'flagblue': '1d2747', 'plume': 'a8926a', 'lavender': '6d6488', 'marbletop': 'aeb0b0', 'cane': '6d655a', 'teakteal': '2f7d7b', 'bannergold': 'a87d1c', 'bulbamber': 'c98a2e', 'neonred': 'a3262a'}

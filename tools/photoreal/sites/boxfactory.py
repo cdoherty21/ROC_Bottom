@@ -130,10 +130,51 @@ def build(s):
     turret(s, TOWER, 0, Z(9.6), TB_, 160, lambda i, l: [(l/2, .62, Z(4.2), Z(6.2)), (l/2, .5, Z(7.3), Z(9.1))] if i == 1 else [])
     restaurant(s)
     prism(s, box(-9, -7.2, 27, 28.6), CORN-.4, CORN+1.1, 'panel', .3, 'steel'); prism(s, box(2, 4, 16, 17.5), CORN-.4, CORN+1., 'panel', .3, 'steel')
+    canalfront(s)
+
+
+PAV = [(12419.498, -6098.778), (12431.804, -6104.138), (12433.892, -6099.531), (12421.506, -6094.168)]      # outline: Microsoft footprint msft-307045-0; roof height: LiDAR
+
+
+def canalfront(s):
+    """Picnic pavilion, flower baskets, lamps with gold banners, bike racks and mooring posts on the canal walk: photographs in the Inclusive Recreation database (looked at only). The pavilion stands on its
+    mapped outline at its LiDAR height; the posts follow the line of the canal wall in the State aerial, set back 2.5 m so they stand on the bank the game has; the village's emblem on the banners is left out."""
+    import streetlife as sl, terrain
+    from village import frame_of
+    F = frame_of(C0, C1); th = math.radians(F[0]); g = lambda x, y: terrain.height(x, y)-BASE; Lc = lambda x, y: ((x-C0[0])*math.cos(th)+(y-C0[1])*math.sin(th), -(x-C0[0])*math.sin(th)+(y-C0[1])*math.cos(th))
+    q = np.array([12392.4, -6088.7]); u = np.array([125.7, -69.6]); u /= np.linalg.norm(u); n = np.array([-u[1], u[0]]); n = n if n[1] > 0 else -n; W = lambda t, d: q+u*t+n*d; A = math.degrees(math.atan2(u[1], u[0]))-F[0]
+    P = lambda t, d: Lc(*W(t, d)); zz = lambda t, d: float(g(*W(t, d)))
+    for i in range(16): t = 6.+i*5.2; x, y = P(t, 3.5); z = zz(t, 3.5); sl.slab(s, x-.13, x+.13, y-.13, y+.13, z-.3, z+.98, 'boxfactory_pile'); sl.slab(s, x-.15, x+.15, y-.15, y+.15, z+1.02, z+1.2, 'boxfactory_pile', True)
+    # pavilion: eight posts, beams, open rafters, hipped shingle roof
+    a0, a1, a3 = (np.array(v) for v in PAV[:3]); e1 = (a1-a0)/np.linalg.norm(a1-a0); e2 = np.array([-e1[1], e1[0]]); P0, A0 = P, A; P = lambda t, d: Lc(*(a0+e1*t+e2*d)); A = math.degrees(math.atan2(e1[1], e1[0]))-F[0]
+    o = .55; t0, t1, d0, d1 = o, 13.42-o, o, 5.06-o; z = max(float(g(*(a0+e1*t+e2*d))) for t in (0, 13.4) for d in (0, 5))+.04; X = [t0+.5+(t1-t0-1.)*i/3 for i in range(4)]; G2 = 'boxfactory_sage'
+    c = [P(0, 0), P(13.42, 0), P(13.42, 5.06), P(0, 5.06)]; s.quad([(*p, z) for p in c], 'boxfactory_walk', **K)
+    for t in X:
+        for d in (d0+.25, d1-.25):
+            x, y = P(t, d); r = .13; k = [P(t-r, d-r), P(t+r, d-r), P(t+r, d+r), P(t-r, d+r)]; [edge(s, k[i], k[(i+1) % 4]).face(0, 2*r, z, z+2.7, 0, G2, **K) for i in range(4)]
+            for e in (-1, 1): a, b = P(t, d), P(t+e*.62, d); tube(s, [(*a, z+2.0), (*P(t+e*.2, d), z+2.32), (*b, z+2.6)], .05, G2, 5) if t0 < t+e*.62 < t1 else None
+    B = [P(t0, d0), P(t1, d0), P(t1, d1), P(t0, d1)]; ev = z+2.95; h = (d1-d0)/2; rg = z+4.6
+    I = [P(t0+.3, d0+.3), P(t1-.3, d0+.3), P(t1-.3, d1-.3), P(t0+.3, d1-.3)]
+    for i in range(4): a, b = I[i], I[(i+1) % 4]; w = edge(s, a, b, 900+i); l = math.dist(a, b); w.box(0, l, z+2.66, z+2.95, -.12, .08, G2, 'flrtb', **K); v = edge(s, b, a, 910+i); v.face(0, l, z+2.66, z+2.95, .12, G2, **K)
+    R = [P(t0-o, d0-o), P(t1+o, d0-o), P(t1+o, d1+o), P(t0-o, d1+o)]; a, b = P(t0+h, (d0+d1)/2), P(t1-h, (d0+d1)/2); T_ = [a, b, b, a]; e0 = ev-.25
+    for i in range(4):
+        j = (i+1) % 4; f = [(*R[i], e0), (*R[j], e0), (*T_[j], rg), (*T_[i], rg)]; up(s, f, 'boxfactory_shingle', dens=.1); f = [(p[0], p[1], p[2]-.08) for p in f]; m = np.cross(np.subtract(f[1], f[0]), np.subtract(f[3], f[0])); s.quad(f if m[2] < 0 else f[::-1], 'boxfactory_under', **K)
+        w = edge(s, R[i], R[j], 920+i); l = math.dist(R[i], R[j]); w.box(0, l, e0-.1, e0+.02, -.05, .02, G2, 'fb', **K); k = int(l/.9); [w.box((e+.5)*l/k-.05, (e+.5)*l/k+.05, e0-.24, e0-.06, -.75, -.02, G2, 'flrb', dens=.2) for e in range(k)]
+    for t in np.arange(t0+1.2, t1-.8, 1.25):                             # rafters inside
+        for d, e in ((d0+.2, 1), (d1-.2, -1)): q0, q1 = P(t, d), P(t, d+e*(h-.2)); tube(s, [(*q0, ev-.12), (*q1, rg-.2)], .045, G2, 4) if t0+h < t < t1-h else None
+    for t, d in ((2.9, 1.55), (6.7, 1.55), (10.5, 1.55), (2.95, 3.5), (6.75, 3.5), (10.5, 3.5)): x, y = P(t, d); sl.picnic_long(s, x, y, z, A+(3 if d < 2 else -2), 'teakteal', 'bronze')
+    for i, t in enumerate(X): x, y = P(t, d0-.18); tube(s, [(*P(t, d0+.32), z+2.25), (x, y, z+2.35)], .02, 'black', 4); sl.basket(s, x, y, z+2.35, 600+i*9)
+    P, A = P0, A0                                                       # lamps, racks, bins, tubs along the walk
+    for i, t in enumerate((12., 27., 48., 66.)): x, y = P(t, 5.9); sl.lamp(s, x, y, zz(t, 5.9), 4.1, 'black', A+90, 'bannergold'); sl.basket(s, x+.45, y, zz(t, 5.9)+2.9, 700+i*9, r=.32)
+    for i in range(4): x, y = P(22.+i*.9, 6.3); sl.hoop(s, x, y, zz(22.+i*.9, 6.3), A+90, 'black', .6, .85)
+    for t in (28.4, 47.2): x, y = P(t, 7.); zt = zz(t, 7.); lathe_ = tube; [lathe_(s, [(x+.26*math.cos(v), y+.26*math.sin(v), zt+.05), (x+.26*math.cos(v), y+.26*math.sin(v), zt+.92)], .02, 'bronze', 4) for v in [math.pi*2*i/14 for i in range(14)]]; sl.slab(s, x-.2, x+.2, y-.2, y+.2, zt, zt+.8, 'black')
+    for t in (29.6, 46.4): x, y = P(t, 6.6); zt = zz(t, 6.6); sc.lathe(s, (x, y, zt), [(.2, 0), (.3, .4), (.32, .4), (.32, .46), (0, .42)], 'terra', 12, .2); sl.bush(s, x, y, zt+.35, .38, .5, sl.GREEN, 800+int(t), 90, 'flagred')
+    for t, a in ((16., 180), (54., 180), (60., 180)): x, y = P(t, 6.2); sl.bench(s, x, y, zz(t, 6.2)+.02, A, 'woodslat', 'black')
 
 
 PAVE = 0
-TINT = {'boxfactory_brick': '8f4f40', 'boxfactory_siding': '7b786b', 'boxfactory_shade': '67655a', 'boxfactory_trim': 'cfcfc8', 'boxfactory_roof': '55575a', 'boxfactory_metal': '5e5a56', 'boxfactory_seam': '4d4a47', 'boxfactory_tower': '9c6246', 'boxfactory_stone': 'a49d90', 'boxfactory_cap': '6c4238',
+TINT = {'boxfactory_pile': '3a2c25', 'boxfactory_sage': '6f7a68', 'boxfactory_walk': '8a7a6c', 'boxfactory_shingle': '5d5248', 'boxfactory_under': '4c4a46', 'boxfactory_brick': '8f4f40', 'boxfactory_siding': '7b786b', 'boxfactory_shade': '67655a', 'boxfactory_trim': 'cfcfc8', 'boxfactory_roof': '55575a', 'boxfactory_metal': '5e5a56', 'boxfactory_seam': '4d4a47', 'boxfactory_tower': '9c6246', 'boxfactory_stone': 'a49d90', 'boxfactory_cap': '6c4238',
         'boxfactory_green': '2f4a3e', 'boxfactory_awning': '2f6651', 'boxfactory_deck': '857a6c'}
 PAINT = {'boxfactory_brick': ('common', 3.7, .88, .7), 'boxfactory_tower': ('common', 3.9, .88, .7), 'boxfactory_stone': ('pale', [1.12, 1.06, .95], .9, .7)}
-SITE = dict(id='osm-way-120105986', name='The Box Factory', origin=C0, deg=math.degrees(math.atan2(C1[1]-C0[1], C1[0]-C0[0])), base=BASE, build=build, seed=1900, solids=[(EAVE+1.5, BLOCK), (CORN, BRICK), (Z(9.6), TOWER), (PORCH, [(13, 1.4), (30.6, 1.4), (30.6, 9), (13, 9)])], clear=[LOWS, [(28, 21), (36, 21), (36, 42), (28, 42)]])
+_t = math.atan2(C1[1]-C0[1], C1[0]-C0[0]); PL = [((x-C0[0])*math.cos(_t)+(y-C0[1])*math.sin(_t), -(x-C0[0])*math.sin(_t)+(y-C0[1])*math.cos(_t)) for x, y in PAV]
+SITE = dict(id='osm-way-120105986', also=['msft-307045-0'], name='The Box Factory', origin=C0, deg=math.degrees(math.atan2(C1[1]-C0[1], C1[0]-C0[0])), base=BASE, build=build, seed=1900, solids=[(EAVE+1.5, BLOCK), (CORN, BRICK), (Z(9.6), TOWER), (Z(-9.13)+4.7, PL, Z(-9.13)+2.6), (PORCH, [(13, 1.4), (30.6, 1.4), (30.6, 9), (13, 9)])], clear=[LOWS, PL, [(28, 21), (36, 21), (36, 42), (28, 42)]])

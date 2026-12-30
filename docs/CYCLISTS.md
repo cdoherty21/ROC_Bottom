@@ -20,8 +20,9 @@ No additional map requests or per-frame network calls.
   overnight. Existing ambient pedestrian cap is reduced by current cycling
   actors; adaptive frame budget lowers bike cap. Distant hidden surplus may
   retire; no actors disappear right in front of the player.
-- Hidden, separated arrivals and continuous endpoint connections only. Where
-  a tagged corridor ends, the cyclist stops rather than inventing a route
+- Hidden, separated arrivals and continuous endpoint connections only. A same-direction same-name marked lane can bridge a small width taper
+  only with safe continuous clearance. Where a road corridor is unavailable,
+  the cyclist stops several metres before its endpoint, rather than inventing a route
   across a junction, bridge or grass. Incomplete mapping limits coverage.
 - Original procedural commuter bike/rider meshes; wheel roll follows distance,
   pedals and legs animate, stopped rider lowers one foot. Shared palette,

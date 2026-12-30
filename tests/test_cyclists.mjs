@@ -50,3 +50,13 @@ const e={player:{x:1,y:6},viewer:{x:1,y:0},cap:0,hour:12,hidden:()=>false,allowe
 let through=false;
 for(let i=0;i<250;i++){c.update(.1,e);if(c.actors[0].r.id==='next:f')through=true;}
 assert.ok(through,'continuous connection through a short mapped segment');
+
+// Same tagged lane may taper continuously into a narrower continuation;
+// unsupported road endpoints stop short of the junction instead of blocking it.
+const taper=bikeRoutes([f('wide-lane','secondary',[[0,0],[30,0]],{name:'Main',width:'10','cycleway:right':'lane'}),f('narrow-lane','secondary',[[30,0],[60,0]],{name:'Main',width:'6.6','cycleway:right':'lane'})]);
+const bt=new BikeTraffic({seed:3});bt.setRoutes(taper);const wide=taper.find(r=>r.id==='wide-lane:right');assert.ok(wide.links.some(o=>o.r.id==='narrow-lane:right'));
+bt.actors=[{...bikeAt(wide,22),r:wide,s:22,id:'bike1',speed:2,cruise:3,travel:0,wait:0}];
+const tc={...e,hour:12,allowed:(x,y)=>y>-5&&y<0,clear:()=>true};
+for(let i=0;i<240;i++)bt.update(.1,tc);
+assert.equal(bt.actors[0].r.id,'narrow-lane:right');
+assert.ok(bt.actors[0].r.len-bt.actors[0].s>=3.75);

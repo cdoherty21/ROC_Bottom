@@ -215,7 +215,7 @@ export function createOpenWorld(api) {
         continue;
       }
       if(!drivable||bridge||Number(t.layer)>0)continue;
-      roads.push({id:f.id,points:f.points,highway:t.highway,oneway:t.oneway==='yes',name:t.name||''});
+      roads.push({id:f.id,points:f.points,highway:t.highway,oneway:t.oneway==='yes',name:t.name||'',driveTags:t});
     }
     fuelStations=[...stations.values()];graph = roadGraph(roads); segGrid = new Map();
     for (const r of roads.concat(highways)) for (let i = 1; i < r.points.length; i++) {
@@ -1651,7 +1651,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
         });
       cyclists.update(dt,{player:me,viewer:viewDir(),cap:cycleCap,hour:cycleWorld.hour??12,rain:cycleWorld.rain,snow:cycleWeather==='snow'||cycleWorld.snow>0,
         hidden:(x,y)=>{bikeSphere.center.copy(V3(x,y,groundAt(x,y)+1));return !frustum.intersectsSphere(bikeSphere)||Math.hypot(x-me.x,y-me.y)>120;},allowed:bicycleAllowed,clear:bicycleClear});
-      for(const b of cyclists.actors)obstacles.push({x:b.x,y:b.y,r:1.0,id:b.id});
+      for(const b of cyclists.actors)obstacles.push({x:b.x,y:b.y,r:1.0,id:b.id,bike:true,heading:b.heading});
       const cycleLive=new Set();
       for(const b of cyclists.actors){
         cycleLive.add(b.id);
@@ -1665,7 +1665,10 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       // Share two/four ambient slots with walkers. No permanently larger actor
       // pool or per-frame asset creation; release transient geometry on retirement.
       for(const [id,m] of bikePool)if(!cycleLive.has(id)){root.remove(m);m.traverse(o=>{if(o.isMesh&&o.geometry!==undefined&&o.geometry.type==='BufferGeometry')o.geometry.dispose();});bikePool.delete(id);}
-      traffic.update(dt, {player: {x: me.x, y: me.y}, viewer:{...viewDir(),aspect:camera.aspect,fov:camera.fov}, pedCap:Math.max(LOW?12:26,basePeds-reduction*2)-cyclists.actors.length, carCap:Math.max(LOW?9:22,baseCars-reduction), obstacles, hidden, carMotionAllowed:trafficMotionAllowed, carSpawnAllowed: (x,y) => loaded(x,y) && !colliderHit(x,y,groundAt(x,y)+.7), commotion: [...commotion, ...scared], blocked: (x,y)=>walkBlocked(x,y)||cyclists.actors.some(b=>Math.hypot(x-b.x,y-b.y)<.9), sidewalk:pedSidewalk, ambientShops:plaquesPlaced?SHOPS.filter(sh=>sh.kind!=='courier'&&sh.lit):[], sirens: police.sirens, ...(api.world ? {density: api.world().density, rain: api.world().rain, hour:api.world().hour, day:api.world().day} : {})});
+      traffic.update(dt, {player: {x: me.x, y: me.y}, viewer:{...viewDir(),aspect:camera.aspect,fov:camera.fov}, pedCap:Math.max(LOW?12:26,basePeds-reduction*2)-cyclists.actors.length, carCap:Math.max(LOW?9:22,baseCars-reduction), obstacles, hidden, carMotionAllowed:trafficMotionAllowed, carPathAllowed:(x,y,h=0,bus=false)=>{
+        const clear=(a,b)=>{const surface=api.sidewalkAt?.(a,b);return loaded(a,b)&&(surface==='vehicle'||surface==null&&!!roadAt(a,b))&&!colliderHit(a,b,groundAt(a,b)+.6);};
+        const w=bus?1.2:.85,s=Math.sin(h)*w,c=Math.cos(h)*w;return clear(x,y)&&clear(x+s,y-c)&&clear(x-s,y+c);
+      }, carSpawnAllowed: (x,y) => loaded(x,y) && !colliderHit(x,y,groundAt(x,y)+.7), commotion: [...commotion, ...scared], blocked: (x,y)=>walkBlocked(x,y)||cyclists.actors.some(b=>Math.hypot(x-b.x,y-b.y)<.9), sidewalk:pedSidewalk, ambientShops:plaquesPlaced?SHOPS.filter(sh=>sh.kind!=='courier'&&sh.lit):[], sirens: police.sirens, ...(api.world ? {density: api.world().density, rain: api.world().rain, hour:api.world().hour, day:api.world().day} : {})});
       for (const ev of traffic.events.splice(0)) if (ev.type === 'honk') { const d = camera.position, f = viewDir(), dx = ev.x - d.x, dy = ev.y + d.z, L = Math.hypot(f.x, f.y) || 1; blip('horn', {x: dx * f.y / L - dy * f.x / L, y: dx * f.x / L + dy * f.y / L}); }
       npcAudioTick(dt);
       police.update(dt);
@@ -1676,7 +1679,10 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
         m.position.copy(V3(c.x, c.y, rideZ(c))); m.rotation.y = c.heading + Math.PI / 2; m.visible = true;
         const d2=m.position.distanceToSquared(camera.position);
         const close=m.userData.updateRange ? m.userData.updateRange(d2) : m;
-        if (close && d2<3600) for (const w of close.userData.wheels) w.rotation.x += c.speed * dt / (close.userData.dims?.wheelR || .34);
+        if (close && d2<3600) {
+          close.rotation.x=c.pitch||0;close.rotation.z=c.roll||0;
+          for(const w of close.userData.wheels){w.rotation.x+=c.speed*dt/(close.userData.dims?.wheelR||.34);if(w.position.z>0)w.rotation.y=c.wheelAngle||0;}
+        }
       }
       // Quick start loads animation assets after spawn. Spread upgrades across frames.
       let canUpgrade = humanoidReady();

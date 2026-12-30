@@ -1,3 +1,4 @@
+import {trafficLaneOffsets,lanePoint,makeTrafficTurn,trafficTurnPoint,approachSpeed,trafficPose,angleDelta} from './traffic_motion.mjs';
 import {AmbientStops, shopStop} from './ambient_stops.mjs';
 import {BLOCKS, PLACES} from './street_activity.mjs';
 import {personaFor, paceFor, PERSONAS} from './world_sim.js';
@@ -365,10 +366,10 @@ export function roadGraph(roads) {
     const a = node(r.points[0]), b = node(r.points.at(-1)), pts = r.points;
     const len = pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
     if (len < 4) continue;
-    const base = {road: r.id, aadt:r.aadt, name: r.name || '', highway: r.highway, speed: ROAD_SPEED[r.highway.replace('_link', '')] || 8, half: ROAD_HALF[r.highway] || 4.5, len, oneway: !!r.oneway};
+    const base = {road: r.id, aadt:r.aadt, name: r.name || '', highway: r.highway, speed: ROAD_SPEED[r.highway.replace('_link', '')] || 8, half: ROAD_HALF[r.highway] || 4.5, len, oneway: !!r.oneway, driveTags:r.driveTags};
     const e1 = {...base, id: edges.length, from: a, to: b, pts};
     edges.push(e1); a.out.push(e1); b.in.push(e1);
-    if (!r.oneway) { const e2 = {...base, id: edges.length, from: b, to: a, pts: pts.slice().reverse()}; edges.push(e2); b.out.push(e2); a.in.push(e2); }
+    if (!r.oneway) { const e2 = {...base, id: edges.length, from: b, to: a, pts: pts.slice().reverse(),reversed:true}; edges.push(e2); b.out.push(e2); a.in.push(e2); }
   }
   const graph={nodes,edges};
   // Match the municipal records against real junctions, not merely the old
@@ -604,7 +605,11 @@ export function streetLife(x, y, hour, rain = false, day = 0) {
 
 const SPAWN_CELL = 100, SPAWN_MARGIN = 12, SPAWN_STEP = 20;
 const cellKey = (x, y) => Math.floor(x / SPAWN_CELL) + ':' + Math.floor(y / SPAWN_CELL);
-const laneFor = e => e.oneway ? 0 : LANE;
+const laneFor = (e,c=0) => {
+  const offsets=e.driveOffsets||(e.driveOffsets=trafficLaneOffsets(e,LANE));
+  const i=typeof c==='number'?c:c.bus?offsets.length-1:c.laneIndex||0;
+  return offsets[Math.max(0,Math.min(offsets.length-1,i))];
+};
 // Use graph revision data, not player-centred random road selection on every frame.
 // Index finite legal lane slots by cell; each slot represents an equal-sized stretch
 // of carriageway. Short stretches get proportionately less demand.
@@ -615,9 +620,12 @@ function carSpawnIndex(graph, regional) {
     if (len < 4) continue;
     const n = Math.ceil(len / SPAWN_STEP), step = len / n;
     for (let i = 0; i < n; i++) {
-      const s = margin + (i + .5) * step, p = along(e, s, laneFor(e)), key = cellKey(p.x, p.y);
-      if (!index.has(key)) index.set(key, []);
-      index.get(key).push({e, s, p, step, weight: regional ? vehicleLoad(e, e.len/n, 1) : demandFor(e) * step});
+      const s = margin + (i + .5) * step, offsets=e.driveOffsets||(e.driveOffsets=trafficLaneOffsets(e,LANE));
+      for(let li=0;li<offsets.length;li++){
+        const p=lanePoint(e,s,offsets[li],along),key=cellKey(p.x,p.y);
+        if(!index.has(key))index.set(key,[]);
+        index.get(key).push({e,s,p,step:step/offsets.length,laneIndex:li,weight:(regional?vehicleLoad(e,e.len/n,1):demandFor(e)*step)/offsets.length});
+      }
     }
   }
   return index;
@@ -733,7 +741,7 @@ export class Traffic {
       if(d <= (this.regional?30:45) || d >= (this.regional?119:200) || !this.carSpawnClear(slot.p,ctx))continue;
       if(!this.regional)return slot;
       fallback ||= slot;
-      const ahead=along(slot.e,Math.min(slot.e.len,slot.s+25),laneFor(slot.e));
+      const ahead=lanePoint(slot.e,Math.min(slot.e.len,slot.s+25),laneFor(slot.e,slot.laneIndex),along);
       if(!ctx.hidden(ahead.x,ahead.y))return slot;
     }
     return fallback;
@@ -1016,7 +1024,7 @@ export class Traffic {
     const excessBus = this.buses.length > busTarget && this.buses.find(c => c.state !== 'stop' && Math.hypot(c.x - P.x, c.y - P.y) > 90 && ctx.hidden(c.x, c.y));
     if (excessBus) this.cars.splice(this.cars.indexOf(excessBus), 1);
     if (this.busHub && this.buses.length < busTarget && Math.hypot(P.x - this.busHub.x, P.y - this.busHub.y) < 700 && this.hubEdges.length) {
-      const e = this.hubEdges[Math.floor(this.rand() * this.hubEdges.length)], s = Math.max(0, e.len - 30), p = along(e, s, laneFor(e));
+      const e = this.hubEdges[Math.floor(this.rand() * this.hubEdges.length)], s = Math.max(0, e.len - 30), p = lanePoint(e,s,laneFor(e,{bus:true}),along);
       if (Math.hypot(p.x - P.x, p.y - P.y) > 20 && this.carSpawnClear(p, ctx, 16)) {const id='bus'+this.nextId++;this.cars.push({id,bus:true,kind:'bus',fuelLitres:initialFuel('bus',this.fuelSeed+':'+id),e,s,speed:0,wait:0,...p,color:0,state:'drive',toStop:20,riders:6,dwell:0});}
     }
     this.peds = this.peds.filter(p => Math.hypot(p.x - P.x, p.y - P.y) < 170 || p.state === 'down');
@@ -1050,9 +1058,9 @@ export class Traffic {
       this.nextCarSpawn = this.t + .35;
       const spot = this.pickCarSpot(P, ctx);
       if (spot) {
-        const {e, s, p} = spot;
+        const {e, s, p, laneIndex} = spot;
         const serial=this.nextId++,id='car'+serial,kind=TRAFFIC_MIX[serial%TRAFFIC_MIX.length];
-        this.cars.push({id,kind,fuelLitres:initialFuel(kind,this.fuelSeed+':'+id),e,s,speed:Math.min(5,e.speed*.5),
+        this.cars.push({id,kind,fuelLitres:initialFuel(kind,this.fuelSeed+':'+id),e,s,laneIndex,speed:Math.min(5,e.speed*.5),
           pace: .85 + this.carRand() * .15, wait: 0, ...p, color: Math.floor(this.carRand() * 20)});
       }
     }
@@ -1099,9 +1107,36 @@ export class Traffic {
       this.peds.push(pedestrian);
     }
     const obstacles = [...ctx.obstacles, ...this.peds.map(p => ({x: p.x, y: p.y, r: .4})), ...this.cars.map(c => ({x: c.x, y: c.y, r: c.bus ? 3 : 1.6, id: c.id, heading: c.heading, vehicle: true, bus: c.bus}))];
+    // Reserve a mapped junction while a car is physically traversing its
+    // connector. Conflicting approaches wait outside the intersection instead
+    // of meeting nose-to-nose on mutually blocking curves.
+    const turnOwners=new Map();
+    for(const c of this.cars)if(c.turning&&c.plan?.curve&&!turnOwners.has(c.e.to.k))turnOwners.set(c.e.to.k,c.id);
     for (const c of this.cars) {
       c.kind ||= c.bus?'bus':TRAFFIC_MIX[(Number(String(c.id).replace(/\D/g,''))||0)%TRAFFIC_MIX.length];
       initializeFuel(c,this.fuelSeed+':'+c.id);const beforeSpeed=c.speed;
+      const lane=laneFor(c.e,c),remaining=c.e.len-c.s;
+      if((!c.plan&&remaining<Math.max(25,c.speed*2.5))||(c.plan&&!c.plan.curve&&c.plan.next&&this.t>=c.plan.retry)){
+        const preferred=c.plan?.next||(c.bus?this.busEdge(c.e):this.nextCarEdge(c.e));
+        // A mapped turn can legitimately be unsuitable for the chosen lane
+        // (narrow curb, bike strip, unloaded tile). Prefer a feasible through
+        // continuation or another real outgoing edge rather than block the
+        // whole queue until the invalid turn becomes visible/distant.
+        const out=c.e.to.out.filter(n=>n.to!==c.e.from||c.e.to.out.length===1),heading=along(c.e,c.e.len-.01).heading;
+        const alternatives=out.filter(n=>n!==preferred).sort((a,b)=>
+          Math.abs(angleDelta(along(a,0).heading,heading))-Math.abs(angleDelta(along(b,0).heading,heading)));
+        const options=[preferred,...alternatives].filter(Boolean).slice(0,4);
+        let chosen=null,curve=null;
+        for(const next of options){
+          curve=makeTrafficTurn(c.e,next,lane,laneFor(next,c),along,c.bus,ctx.carPathAllowed);
+          if(curve&&curve.startS<c.s)curve=makeTrafficTurn(c.e,next,lane,laneFor(next,c),along,c.bus,ctx.carPathAllowed,c.s);
+          if(curve){chosen=next;break;}
+        }
+        c.plan={next:chosen||preferred||null,curve:chosen?curve:null,retry:this.t+2};
+      }
+      const curve=c.plan?.curve;
+      const junctionKey=c.e.to.k,owner=turnOwners.get(junctionKey),reserved=!!curve&&!c.turning&&owner!==undefined&&owner!==c.id;
+      const holdS=curve?Math.min(curve.startS-.4,c.e.len-(c.e.to.out.reduce((m,o)=>Math.max(m,o.half),0)+1.5)-(c.bus?5:2.2)):c.e.len-1;
       // Look ahead along the lane: stop for anything in a 2.4 m corridor up to 10 m ahead.
       const ahead = 3 + Math.max(4, c.speed * 1.4), fx = Math.cos(c.heading), fy = Math.sin(c.heading);
       let block = Infinity;
@@ -1110,10 +1145,25 @@ export class Traffic {
         const dx = o.x - c.x, dy = o.y - c.y, f = dx * fx + dy * fy, side = Math.abs(-dx * fy + dy * fx);
         // Parallel, opposing traffic belongs to the other lane; don't brake
         // for its body diagonally ahead unless it actually intrudes into our lane.
-        const parallel = o.vehicle && Math.abs(Math.cos(o.heading - c.heading)) > .85;
-        const halfWidth = o.bus ? 1.4 : 1.05;
+        const parallel = (o.vehicle||o.bike) && Math.abs(Math.cos(o.heading - c.heading)) > .85;
+        const halfWidth = o.bike?.38:o.bus ? 1.4 : 1.05;
         if (f > 1 && f < ahead + 2.5 && side < (parallel ? 1.1 + halfWidth : 1.2 + (o.r || 0)))
           block = Math.min(block, f - (o.r || 0));
+      }
+      if(curve){
+        const aheadS=c.turning?c.turnS:Math.max(0,c.s-curve.startS),pre=c.turning?0:Math.max(0,curve.startS-c.s);
+        for(let d=2.5;d<Math.min(curve.len-aheadS,Math.min(ahead+2.5,Math.max(5,c.speed*1.1+3))-pre);d+=2.5){
+          const p=trafficTurnPoint(curve,aheadS+d);
+          for(const o of obstacles){
+            if(o.id===c.id||Math.hypot(p.x-o.x,p.y-o.y)>=1.15+(o.r||0))continue;
+            // A distant parallel vehicle on another lane should not veto the
+            // entire upcoming intersection; the short-range swept checks
+            // and conventional headway still stop for genuine conflicts.
+            const parallel=(o.vehicle||o.bike)&&Math.abs(Math.cos(o.heading-p.heading))>.85;
+            if(parallel&&Math.abs((o.x-p.x)*Math.sin(p.heading)-(o.y-p.y)*Math.cos(p.heading))>1.2+(o.bike?.23:o.bus?.65:.35))continue;
+            block=Math.min(block,pre+d-(o.r||0));
+          }
+        }
       }
       if (c.bus && c.state === 'stop') { // doors open: wait, then pull away
         c.speed = Math.max(0, c.speed - 9 * dt); c.dwell -= dt;
@@ -1126,17 +1176,28 @@ export class Traffic {
         c.toStop -= c.speed * dt;
         if (nearHub && !c.servedHub) { c.servedHub = true; c.atHub = true; c.toStop = 0; }
         if (!nearHub) c.servedHub = false;
-        if (c.toStop <= 0 && c.speed < 6 && c.s > 12 && c.s < c.e.len - 15) { this.busStop(c, ctx); continue; }
+        if (!c.turning&&c.toStop <= 0 && c.speed < 6 && c.s > 12 && c.s < c.e.len - 15) { this.busStop(c, ctx); continue; }
       }
       const cruise = c.e.speed * (c.pace || 1) * (ctx.rain ? .86 : 1);
       const clearance = (c.bus ? 7 : 4) + c.speed * (this.regional ? (ctx.rain ? 1.65 : 1.1) : (ctx.rain ? .75 : .45));
       let want = c.bus ? Math.min(cruise, c.toStop < 25 ? 4 : 11) : cruise;
       if (block < Infinity) want = Math.min(want, Math.max(0, (block - clearance) * 1.2));
+      if(curve){
+        const turnSpeed=curve.maxSpeed*(ctx.rain?.78:1);
+        want=Math.min(want,c.turning?turnSpeed:approachSpeed(curve.startS-c.s,turnSpeed,c.bus?2:3));
+      }else if(c.plan)want=Math.min(want,approachSpeed(remaining-1,0,3));
+      if(reserved)want=Math.min(want,approachSpeed(holdS-c.s,0,3));
+      // Braking for a bend within a mapped way is also based on its actual
+      // heading change, rather than an arbitrary sharp steering input.
+      if(!c.turning){
+        const look=Math.min(c.e.len,c.s+Math.max(4,c.speed*1.25)),q=lanePoint(c.e,look,lane,along),k=Math.abs(angleDelta(q.heading,c.heading))/Math.max(2,look-c.s);
+        if(k>.018)want=Math.min(want,Math.sqrt((c.bus?1.8:2.8)/k));
+      }
       // Junction ahead: stop at the line for red (and for yellow when there is room to stop), and come to a
       // full stop at stop signs, then go when the junction is clear (first come, first served).
       const ctl = junction(c.e.to), line = c.e.len - c.s - (c.e.to.out.reduce((m, o) => Math.max(m, o.half), 0) + 1.5) - (c.bus ? 5 : 2.2);
-      c.held = false;
-      if (ctl && line > -1 && line < 60) {
+      c.held = reserved;
+      if (!c.turning&&ctl && line > -1 && line < 60) {
         let stop = false;
         if (ctl.kind === 'signal') { const st = signalFor(c.e, this.t); stop = st === 'red' || (st === 'yellow' && c.speed * c.speed / 10 < line - 1); }
         else if (!c.stopDone) {
@@ -1153,19 +1214,46 @@ export class Traffic {
       const siren = !c.bus && ctx.sirens?.some(sv => Math.hypot(sv.x - c.x, sv.y - c.y) < 32);
       c.pull = Math.max(0, Math.min(1, (c.pull || 0) + (siren ? dt * .9 : -dt * .5)));
       if (siren) { want = Math.min(want, c.pull < .9 ? 3 : 0); c.held = true; }
+      if(curve&&!c.turning&&c.pull>.04)want=Math.min(want,approachSpeed(curve.startS-c.s-.3,0,2));
       if (c.shaken > 0) { c.shaken -= dt; want = 0; c.held = true; if (c.shaken <= 0) this.events.push({type: 'honk', id: c.id, x: c.x, y: c.y}); }
       // Blocked by the player for a while: horn.
       if (!c.held && block < 8 && c.speed < .5) { c.honkT = (c.honkT || 0) + dt; if (c.honkT > 2.5) { c.honkT = -4; this.events.push({type: 'honk', id: c.id, x: c.x, y: c.y}); } } else if (c.honkT > 0) c.honkT = 0;
       if(c.fuelLitres<=0)want=0;
-      c.speed += Math.max(-9 * dt, Math.min(3 * dt, Math.min(want, c.e.speed) - c.speed));
-      consumeFuel(c,{dt,distance:Math.max(0,c.speed*dt),speed:c.speed,load:dt>0?Math.max(0,(c.speed-beforeSpeed)/(3*dt))*.85+.15:0,engine:c.fuelLitres>0,rain:ctx.rain});
+      const prior={x:c.x,y:c.y,heading:c.heading,s:c.s,e:c.e,stopDone:c.stopDone,stopWait:c.stopWait,turning:c.turning,turnS:c.turnS,plan:c.plan,speed:c.speed};
+      // Ordinary drivers accelerate and brake progressively; retain service-
+      // brake authority for close obstacles and the existing traffic signal.
+      const desired=Math.min(want,c.e.speed),difference=desired-c.speed;
+      const brake=block<clearance+1||c.held?9:c.bus?4:5;
+      c.speed+=Math.max(-brake*dt,Math.min((c.bus?1.5:2.4)*dt,difference));
       c.wait = c.speed < .2 && !c.held ? c.wait + dt : 0;
-      const beforeMotion=ctx.carMotionAllowed?{x:c.x,y:c.y,heading:c.heading,s:c.s,e:c.e,stopDone:c.stopDone,stopWait:c.stopWait}:null;
-      c.s += c.speed * dt;
-      if (c.s >= c.e.len) { const n = c.bus ? this.busEdge(c.e) : this.nextCarEdge(c.e); if (!n) { c.gone = true; continue; } c.s -= c.e.len; c.e = n; c.stopDone = false; c.stopWait = 0; }
-      const lane = laneFor(c.e);
-      Object.assign(c, along(c.e, c.s, lane + (c.pull || 0) * Math.max(0, c.e.half - 1.1 - lane)));
-      if(beforeMotion&&!ctx.carMotionAllowed(c,beforeMotion)){Object.assign(c,beforeMotion);c.speed=0;c.held=true;}
+      let travel=Math.max(0,c.speed*dt);
+      if(curve&&(c.turning||!reserved&&c.pull<=.04&&travel>0&&c.s+travel>=curve.startS)){
+        if(!c.turning){travel=Math.max(0,travel-(curve.startS-c.s));c.s=curve.startS;c.turning=true;c.turnS=0;turnOwners.set(junctionKey,c.id);}
+        c.turnS=Math.min(curve.len,(c.turnS||0)+travel);
+        Object.assign(c,trafficTurnPoint(curve,c.turnS));
+        if(c.turnS>=curve.len-1e-5){
+          const extra=Math.max(0,travel-(curve.len-(prior.turning?prior.turnS:0)));
+          c.e=curve.next;c.s=Math.min(c.e.len,curve.endS+extra);
+          c.turning=false;c.turnS=0;c.plan=null;c.stopDone=false;c.stopWait=0;turnOwners.delete(junctionKey);
+          Object.assign(c,lanePoint(c.e,c.s,laneFor(c.e,c),along));
+        }
+      }else{
+        c.s=Math.min(reserved?Math.max(c.s,holdS):curve&&!c.turning?curve.startS:c.e.len,c.s+travel);
+        if(reserved&&c.s>=holdS-.01)c.speed=0;
+        const off=lane+(c.pull||0)*Math.max(0,c.e.half-1.1-lane);
+        Object.assign(c,lanePoint(c.e,c.s,off,along));
+        if(!curve&&c.plan&&c.s>=c.e.len-.95)c.speed=0;
+      }
+      if(ctx.carMotionAllowed&&!ctx.carMotionAllowed(c,prior)){
+        if(!prior.turning&&c.turning&&turnOwners.get(junctionKey)===c.id)turnOwners.delete(junctionKey);
+        if(prior.turning&&!c.turning)turnOwners.set(junctionKey,c.id);
+        Object.assign(c,prior);c.speed=0;c.held=true;
+      }
+      // Fuel and body pose now follow accepted continuous travel; lookahead
+      // failures cannot charge phantom kilometres or produce a snap in yaw.
+      const travelled=Math.hypot(c.x-prior.x,c.y-prior.y);
+      consumeFuel(c,{dt,distance:travelled,speed:c.speed,load:dt>0?Math.max(0,(c.speed-beforeSpeed)/(3*dt))*.85+.15:0,engine:c.fuelLitres>0,rain:ctx.rain});
+      trafficPose(c,prior,dt);
       // No pile-ups: a car stuck for a long time quietly leaves when nobody is looking.
       if (c.wait > (c.bus ? 30 : 9) && ctx.hidden(c.x, c.y)) c.gone = true;
     }
