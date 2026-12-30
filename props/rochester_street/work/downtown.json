@@ -1,0 +1,8 @@
+{
+  "profile": {
+    "length":90, "chunk":30, "lanes":2, "transit":true,
+    "bike":1.65, "parking":true, "walk":4.15, "band":1.0,
+    "curb":"concrete", "seed":14604, "wet":0.28, "salt":0.23
+  },
+  "controls":[[0,0],[30,0],[60,0],[90,0]]
+}

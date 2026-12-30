@@ -1,0 +1,33 @@
+{
+ "what": "ROC Bottom map for the web version, built by tools/cloud_map.py",
+ "area": "Rochester to Fairport",
+ "built_at": "2026-12-30T22:03:06.130078+00:00",
+ "commit": "fd6358e",
+ "squares": 910,
+ "without_detail": 0,
+ "buildings": 14787,
+ "added_buildings": 3962,
+ "not_standing": 745,
+ "roads": 19328,
+ "mb": 173.8,
+ "stats": {
+  "buildings": 25246,
+  "measured": 17948,
+  "roof_profiles": 2444,
+  "trees": 1076195
+ },
+ "credits": [
+  "Map data (c) OpenStreetMap contributors, ODbL 1.0",
+  "Building outlines missing from OpenStreetMap: Microsoft Building Footprints via NYS ITS Geospatial Services, ODbL 1.0",
+  "Heights and terrain: USGS 3DEP LiDAR 2018, public domain",
+  "Boundaries: U.S. Census, public domain",
+  "Materials and props: Poly Haven, CC0",
+  "Characters: Quaternius, CC0"
+ ],
+ "left_out": [
+  "NYS aerial photos",
+  "County street relief",
+  "Mapillary photos",
+  "owner photos and videos"
+ ]
+}
