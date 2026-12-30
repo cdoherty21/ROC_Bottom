@@ -16,7 +16,7 @@ import {VehicleAudio, vehicleSoundProfile, blip, Footsteps, pistolSound,soundCue
 import {PistolPresenter, pullTrigger, weaponIcon, weaponPhoto} from '/pistol3d.js';
 import {carActionPose, CAR_ACTION_SECONDS, vehiclePoint, ease} from '/action_core.mjs';
 import {NIGHT} from '/weather.js';
-import {Nav, Companion, Missions, roadGraph, Traffic, Arsenal, wheelPick, Loadout, WHEEL, DRIVABLE, ROAD_HALF, LANE} from '/gameplay.js';
+import {Nav, Companion, Missions, roadGraph, footGraph, CrowdBudget, Traffic, Arsenal, wheelPick, Loadout, WHEEL, DRIVABLE, ROAD_HALF, LANE} from '/gameplay.js';
 import {createPolice} from '/police_world.js';
 import {wantedHUD} from '/police.js';
 import {Junctions3D} from '/junctions3d.js';
@@ -194,13 +194,15 @@ export function createOpenWorld(api) {
     const sig=[...chunks.keys()].sort().join('|');
     if(sig===roadSig)return;
     roadSig=sig;
-    const roads = [], highways=[], seen = new Set(),stations=new Map();
+    const roads = [], footpaths=[], highways=[], seen = new Set(),stations=new Map();
     for (const c of chunks.values()) for (const f of c.features) {
       if(f.tags?.amenity==='fuel'&&!stations.has(f.id)){const spot=mappedFuelStation(f);if(spot)stations.set(f.id,spot);}
       if(f.kind!=='road'||seen.has(f.id))continue;
       const t=f.tags||{},bridge=t.bridge&&t.bridge!=='no',tunnel=t.tunnel&&t.tunnel!=='no';
       if(tunnel||t.indoor==='yes'||Number(t.layer)<0)continue;
       seen.add(f.id);
+      if(['footway','pedestrian','path'].includes(t.highway)&&!bridge&&!Number(t.layer)&&t.area!=='yes'&&t.footway!=='crossing'&&!['private','no','customers','permit'].includes(t.access)&&!['no','private'].includes(t.foot)&&!String(t.name||'').toLowerCase().includes('skyway')&&f.points?.length>=2)
+        footpaths.push({id:f.id,points:f.points,name:t.name||''});
       const half=highwayHalf(t),drivable=DRIVABLE.has(t.highway);
       if(half||bridge&&drivable){
         const width=Number(t.width),lanes=Number(t.lanes),w=width>0&&width<=20?width/2:lanes>0&&lanes<=10?lanes*1.65:ROAD_HALF[t.highway]||4.5;
@@ -218,7 +220,7 @@ export function createOpenWorld(api) {
           const k = gx + ':' + gy; if (!segGrid.has(k)) segGrid.set(k, []); segGrid.get(k).push([a, b, half, r]);
         }
     }
-    traffic.g = graph;
+    traffic.g = graph;traffic.footPaths=footGraph(footpaths);
   }
   const roadAt = (x, y, z=groundAt(x,y)) => { // nearest carriageway at the vehicle's grade, not merely XY overlap
     let best = null;
@@ -234,7 +236,8 @@ export function createOpenWorld(api) {
     return best;
   };
   const busHub = DATA.transit ? {x: DATA.transit.x, y: DATA.transit.y} : null;
-  const traffic = new Traffic(graph, {regional:true, maxCars: LOW ? 9 : 22, maxPeds: LOW ? 12 : 26, busHub, maxBuses: LOW ? 1 : 2}); // downtown should feel busy; scaled by time of day
+  const crowdBudget=new CrowdBudget();
+  const traffic = new Traffic(graph, {regional:true, maxCars: LOW ? 13 : 27, maxPeds: LOW ? 19 : 36, busHub, maxBuses: LOW ? 1 : 2}); // downtown should feel busy; scaled by time of day
   // Transit Center sign on the street in front of the real building (the building itself comes from OSM).
   if (busHub) {
     let best = null;
@@ -1621,7 +1624,9 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       if (car.placed) obstacles.push({x: car.x, y: car.y, r: 2.2});
       const scared = driving && Math.abs(car.speed) > 4 ? [{x: car.x, y: car.y, r: 7, t: 1}] : [];
       for (const c of police.cars) obstacles.push({x: c.v.x, y: c.v.y, r: 2.2, id: c.id});
-      traffic.update(dt, {player: {x: me.x, y: me.y}, obstacles, hidden, carMotionAllowed:trafficMotionAllowed, carSpawnAllowed: (x,y) => loaded(x,y) && !colliderHit(x,y,groundAt(x,y)+.7), commotion: [...commotion, ...scared], blocked: walkBlocked, sidewalk:pedSidewalk, ambientShops:plaquesPlaced?SHOPS.filter(sh=>sh.kind!=='courier'&&sh.lit):[], sirens: police.sirens, ...(api.world ? {density: api.world().density, rain: api.world().rain, hour:api.world().hour, day:api.world().day} : {})});
+      const portrait=camera.aspect<.85, reduction=crowdBudget.sample(rdt,api.playing?.()!==false&&!api.review&&!api.busy?.());
+      const basePeds=LOW&&portrait?16:traffic.maxPeds,baseCars=LOW&&portrait?11:traffic.maxCars;
+      traffic.update(dt, {player: {x: me.x, y: me.y}, viewer:viewDir(), pedCap:Math.max(LOW?12:26,basePeds-reduction*2), carCap:Math.max(LOW?9:22,baseCars-reduction), obstacles, hidden, carMotionAllowed:trafficMotionAllowed, carSpawnAllowed: (x,y) => loaded(x,y) && !colliderHit(x,y,groundAt(x,y)+.7), commotion: [...commotion, ...scared], blocked: walkBlocked, sidewalk:pedSidewalk, ambientShops:plaquesPlaced?SHOPS.filter(sh=>sh.kind!=='courier'&&sh.lit):[], sirens: police.sirens, ...(api.world ? {density: api.world().density, rain: api.world().rain, hour:api.world().hour, day:api.world().day} : {})});
       for (const ev of traffic.events.splice(0)) if (ev.type === 'honk') { const d = camera.position, f = viewDir(), dx = ev.x - d.x, dy = ev.y + d.z, L = Math.hypot(f.x, f.y) || 1; blip('horn', {x: dx * f.y / L - dy * f.x / L, y: dx * f.x / L + dy * f.y / L}); }
       npcAudioTick(dt);
       police.update(dt);
@@ -1655,14 +1660,14 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
         const speed=['wait','down','getup','recover'].includes(p.state)?0:(p.motion??p.speed??0);
         // Match clip cadence to actual translation: waiting, blocked walkers,
         // slow strollers, and joggers no longer all play the same walk loop.
-        if (d < 70) {
+        if (d < 70 && (d < 18 || !hidden(p.x,p.y))) {
           m.userData.anim.setCharacterId?.(p.persona);
           m.userData.anim.update(dt, {speed, grounded: true, vz: 0, heading: p.heading, turnRate:dt>0?turn/dt:0,
             action: p.state === 'down' ? 'knockdown' : p.state === 'getup' ? 'getup' : null, actionT: 1.3 - (p.getT || 0),
             talking: p.act === 'talk' || p.act === 'listen', look: p.act === 'phone' ? phoneLook(p) : p.act === 'listen' ? V3(me.x, me.y, me.z + 1.6) : null});
           pedGesture(m,p,d,dt);
         }
-        if (d < 30 && !['down', 'getup'].includes(p.state)) { m.updateMatrixWorld(true); m.userData.anim.plant?.(dt, (x, z) => walkGroundAt(x, -z), {moving:speed}); }
+        if (d < 30 && (d < 12 || !hidden(p.x,p.y)) && !['down', 'getup'].includes(p.state)) { m.updateMatrixWorld(true); m.userData.anim.plant?.(dt, (x, z) => walkGroundAt(x, -z), {moving:speed}); }
       });
       for (const pool of [carPool, pedPool]) for (const [id, m] of pool) if (!live.has(id)) { root.remove(m); m.traverse(o => o.skeleton?.dispose()); pool.delete(id); }
       updateRoute();
