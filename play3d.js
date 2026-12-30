@@ -2491,6 +2491,8 @@ let failureBody=null,failureCamera=null,upgradeAfterFailure=false,impactBody=nul
 function finishImpact(){if(impactBody){impactBody.body.restore();rig.mode=impactBody.cameraMode;rig.pivot=null;}impactBody=null;}
 function physicalKnock(fx,fy,strength,impulse=null){
   if(failure.active||OW?.driving||impactBody||!me.ready||TRAVEL)return false;
+  // Scripted transfers, mission poses and menus retain ownership of the rig.
+  if(impulse&&(!SHELL?.playing||SHELL?.opaqueMenu||SHELL?.paused||OW?.carAction||OW?.story?.working||OW?.sideMissions?.working||OW?.wheelOpen||gps?.opened))return false;
   if(!knockDown(me,fx,fy,strength))return false;
   if(!impulse)return true;
   me.action.physicalImpact=true;me.crouchOn=false;me.aimZoom=false;keys.clear();tapped.clear();

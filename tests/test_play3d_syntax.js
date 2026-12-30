@@ -180,3 +180,13 @@ try{
  assert.equal(impactRestored,1,'respawn restores active physical reaction');assert.equal(release.x,20);assert.equal(me.x,20);assert.equal(me.ready,true);assert.equal(env.OW.driving,false);
  console.log('Elevated spawn capsule, streamed readiness, low overhead and deck clearance, submerged road rejection and blocked-door respawn passed.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+// Physical reactions cannot take ownership from scripted mission/boarding poses.
+{
+ const start=source.indexOf('function physicalKnock('),end=source.indexOf('const failure=new FailureStateManager',start);
+ let attempts=0;const env=vm.createContext({failure:{active:false},OW:{carAction:{seat:0.5}},impactBody:null,me:{ready:true},TRAVEL:null,SHELL:{playing:true},gps:{opened:false},knockDown(){attempts++;return false;}});
+ vm.runInContext(source.slice(start,end),env);
+ assert.equal(vm.runInContext('physicalKnock(0,0,5,{x:5,z:0})',env),false);assert.equal(attempts,0);
+ env.OW.carAction=null;env.OW.story={working:true};assert.equal(vm.runInContext('physicalKnock(0,0,5,{x:5,z:0})',env),false);assert.equal(attempts,0);
+ env.OW.story.working=false;assert.equal(vm.runInContext('physicalKnock(0,0,5,{x:5,z:0})',env),false);assert.equal(attempts,1);
+}
