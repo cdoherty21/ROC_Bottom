@@ -42,9 +42,15 @@ class FiveStarCrownTests(unittest.TestCase):
                     self.assertEqual(len(pale), n + 3)
                     self.assertTrue(np.allclose(dark[0], -.45, atol=1e-5))
                     self.assertTrue(all(np.allclose(d, .05, atol=1e-5) for d in pale))
-                    self.assertEqual(len(s.signs), int(sign))
+                    self.assertEqual(len(s.signs), 2 * int(sign))
                     if sign:
-                        q = s.signs[0]
+                        return_sign, q = s.signs
+                        self.assertEqual((return_sign['id'], q['id']), ('name_return', 'name'))
+                        self.assertGreater((return_sign['at'][:2]-a) @ outward, .05)
+                        self.assertLess((return_sign['at'][:2]-a) @ outward, (q['at'][:2]-a) @ outward)
+                        self.assertGreater(return_sign['w'], q['w'])
+                        self.assertGreater(return_sign['h'], q['h'])
+                        self.assertLess(return_sign['w'], q['w'] * 1.04)
                         self.assertGreater((q['at'][:2]-a) @ outward, .05)
                         self.assertGreater(q['at'][2]-q['h']/2, fs.ZT)
                         self.assertLess(q['at'][2]+q['h']/2, fs.TOP-.55)
@@ -54,7 +60,10 @@ class FiveStarCrownTests(unittest.TestCase):
             sc.MAT.update(prior_mat)
 
     def test_reference_sign_is_not_a_black_board(self):
-        sign = json.loads((PHOTOREAL / 'sites' / 'fivestar.json').read_text(encoding='utf-8'))['place']['signs']['name']
+        signs = json.loads((PHOTOREAL / 'sites' / 'fivestar.json').read_text(encoding='utf-8'))['place']['signs']
+        sign = signs['name']
+        dark = signs['name_return']
+        self.assertEqual((dark['text'], dark['style'], dark['bg'], dark['font'], dark['lit']), (sign['text'], 'letters', '', 'sans', 0))
         self.assertEqual((sign['text'], sign['style'], sign['bg'], sign['font']), ('Five Star Bank', 'letters', '', 'sans'))
         self.assertGreater(sign['lit'], 0)
         self.assertLessEqual(sign['lit'], .6)

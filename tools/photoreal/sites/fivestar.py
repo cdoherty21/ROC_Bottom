@@ -42,7 +42,12 @@ def face(s, a, b, n, sign, seed):
     for u0, u1 in ((0., .20), (L-.20, L)):
         w.box(u0, u1, ZT, TOP-.55, -.45, .05, C, 'flr', dens=.3)
     w.box(-.08, L+.08, TOP-.55, TOP, -.6, .12, C, 'flrtb', **K)
-    if sign: w.sign('name', L/2, (ZT+TOP)/2-.3, .12, min(26., L*.72), 3.4)
+    if sign:
+        width, height, z = min(26., L*.72), 3.4, (ZT+TOP)/2-.3
+        # Individual raised letters have a narrow dark return behind them;
+        # they must stay legible over the white ribs in bright daylight.
+        w.sign('name_return', L/2, z, .086, width*1.035, height*1.09)
+        w.sign('name', L/2, z, .12, width, height)
 
 
 def build(s):

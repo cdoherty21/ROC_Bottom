@@ -14,7 +14,7 @@
     "status": "open"
    }
   ],
-  "evidence": "South and west sides follow photographs; north and east repeat them. The number and depth of pale precast ribs, recessed louvred crown backing and the ground-floor glass are estimates. The sign is plain illuminated sans-serif lettering; the bank’s star is not copied.",
+  "evidence": "South and west sides follow photographs; north and east repeat them. The number and depth of pale precast ribs, recessed louvred crown backing and the ground-floor glass are estimates. The sign is plain illuminated sans-serif lettering with a narrow dark return, estimated; the bank’s star is not copied.",
   "sources": [
    "https://www.rochesterdowntown.com/five-star-bank-plaza",
    "https://en.wikipedia.org/wiki/Five_Star_Bank_Plaza",
@@ -29,6 +29,14 @@
     "bg": "",
     "font": "sans",
     "lit": 0.55
+   },
+   "name_return": {
+    "text": "Five Star Bank",
+    "style": "letters",
+    "fg": "#25282c",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
    }
   }
  },
