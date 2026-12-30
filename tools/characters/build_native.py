@@ -229,6 +229,12 @@ def texture(src,name,size=512,alpha=False,neutral=False):
     dst=O/(name+ext)
     im=Image.open(src).convert('RGBA' if alpha else 'RGB')
     im.thumbnail((size,size),Image.Resampling.LANCZOS)
+    if name=='female_casualsuit01-diffuse':
+        a=np.asarray(im,dtype=np.float32);h,w=a.shape[:2];yy,xx=np.mgrid[0:h,0:w]
+        radius=np.sqrt(((xx/w-.79)/.103)**2+((yy/h-.23)/.096)**2)
+        sx=np.clip((xx-.56*w).astype(int),0,w-1)
+        blend=np.clip((1.16-radius)/.16,0,1)
+        im=Image.fromarray(np.uint8(a*(1-blend[:,:,None])+a[yy,sx]*blend[:,:,None]))
     if neutral:
         # Neutral diffuse preserves stitching/fold luminosity without forcing source hue.
         im=im.convert('L').convert('RGB')
@@ -282,7 +288,29 @@ def build(label,female,garment,hair):
         if 'diffusetexture' in tx:mat['tex']=texture(tx['diffusetexture'],garment_name+'-diffuse',512,neutral=True)
         if 'normalmaptexture' in tx:mat['normal']=texture(tx['normalmaptexture'],garment_name+'-normal',512)
         if 'aomaptexture' in tx:mat['ao']=texture(tx['aomaptexture'],garment_name+'-ao',512)
+        if garment_name=='female_casualsuit01':
+            # A relaxed cloth panel bridges anatomical hollows rather than
+            # suggesting the material is glued to the body.
+            low=source_joint(v,'spine02')[1]-.25;high=source_joint(v,'neck01')[1]-.48
+            xx,yy,zz=pv.T;cx=np.abs(xx);front=(yy>low)&(yy<high)&(cx<1.42)&(zz>.65)
+            if front.sum()>12:
+                peak=np.percentile(zz[front],86);t=np.clip((yy-low)/max(.1,high-low),0,1)
+                fade=np.maximum(0,np.sin(np.pi*t))**.65*np.clip((1.42-cx)/.38,0,1)
+                desired=peak-.31*(cx/1.42)**2-.32*(1-t)
+                pv[:,2]+=np.maximum(0,desired-zz)*fade*front*.88
         posed=warp(pv,pw)
+        if garment_name=='female_casualsuit01':
+            x,y,z=posed.T;center=T['spine_03'][1]-.025;sx=np.abs(x)
+            front=(z>.045)&(sx<.15)&(y>center-.145)&(y<center+.11)
+            if front.sum()>12:
+                peak=np.percentile(z[front],88);fy=np.clip((y-(center-.145))/.255,0,1)
+                area=np.maximum(0,np.sin(np.pi*fy))**.45*np.clip((.15-sx)/.035,0,1)
+                desired=peak*(.92+.08*np.exp(-((y-center)/.10)**2))*np.sqrt(np.maximum(0,1-(sx/.177)**2))
+                blend=np.clip(area*front*.98,0,1);posed[:,2]=z*(1-blend)+desired*blend
+                panel=np.zeros_like(pw);t=np.clip((y-(center-.14))/.22,0,1)
+                panel[:,names.index('spine_02')]=1-t;panel[:,names.index('spine_03')]=t
+                pw=pw*(1-blend[:,None])+panel*blend[:,None];pw/=np.maximum(1e-8,pw.sum(1,keepdims=True))
+            mat['normalScale']=.18
         if isshoe:meshes.append(('shoe',posed,pu,pf,pw,mat))
         else:
             # Split connected garment islands by their leg contribution rather than chopping at the waist.
@@ -311,7 +339,15 @@ def build(label,female,garment,hair):
                 pu[sel,0]=.707+np.clip((pv[sel,0]-c[0])/max(r[0],.001),-1,1)*.275
                 pu[sel,1]=.700+np.clip((pv[sel,1]-c[1])/max(r[1],.001),-1,1)*.275
             pf=[(g,[(a,a) for a,b in t]) for g,t in pf];tex=eye_texture()
-        else:tex=texture(tx['diffusetexture'],folder.replace('/','-'),512,alpha=True)
+        else:
+            tex=texture(tx['diffusetexture'],folder.replace('/','-'),512,alpha=True)
+            if name=='beard':
+                # Shorter generic trim, preserving head-compatible topology.
+                low=np.percentile(pv[:,1],45);pv[:,1]+=np.maximum(0,low-pv[:,1])*.66
+                # Avoid double-multiplying the dark original color by the runtime hair tint.
+                img=Image.open(O/tex).convert('RGBA');a=np.asarray(img).copy();lum=a[:,:,:3].astype(float)@np.array([.2126,.7152,.0722])
+                a[:,:,:3]=np.uint8(np.clip(145+lum*.5,0,255))[:,:,None]
+                a[:,:,3]=np.uint8(a[:,:,3]*.8);Image.fromarray(a).save(O/tex,optimize=True)
         meshes.append((name,warp(pv,pw),pu,pf,pw,{'tex':tex,'rough':.35 if name=='eyes' else .75,'mask':name!='eyes'}))
     path=O/(label+'.glb');stats=glb(path,meshes,names);embed_rig(path,female,names)
     return {'template':label,'bones':len(names),'meshes':stats,'triangles':sum(x['triangles'] for x in stats.values()),'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),'bytes':path.stat().st_size,'hiddenSkinVertices':len(deleted)}
