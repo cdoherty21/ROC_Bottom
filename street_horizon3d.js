@@ -1,0 +1,153 @@
+import * as THREE from '/vendor/three.module.min.js';
+import {NIGHT,SNOW,SEASON} from '/weather.js';
+import {CELL,TILE,cellId,tileKey,streetHorizonProfile,streetHorizonPlan,decodeStreetFar,horizonHeight,chooseHorizonBuildings} from '/street_horizon_core.mjs';
+
+// Separate visual-only street horizon. The flight far landscape, streamed
+// detail, collision and region limits do not change. Fetch existing lightweight
+// far bundles only near the player's cell, and retain a bounded number.
+const palette=[0x77726a,0x696f73,0x8c8170,0x544c42,0x745348,0x555f65].map(c=>new THREE.Color(c));
+export function createStreetHorizon({scene,world,low,workstation=false,grass}){
+  const root=new THREE.Group();root.name='street-horizon';root.visible=false;scene.add(root);
+  const profile=streetHorizonProfile(low,workstation),valid=new Set((world?.chunks||[]).map(c=>typeof c==='string'?c:c.id).filter(id=>id?.startsWith('256:')));
+  const tiles=new Map(),listed=new Set(),boxGeo=new THREE.BoxGeometry(1,1,1).translate(0,.5,0);
+  const smallMat=new THREE.MeshStandardMaterial({roughness:.95,metalness:0});
+  const tallMat=new THREE.MeshStandardMaterial({roughness:.95,metalness:0,vertexColors:true});
+  for(const m of [smallMat,tallMat])m.userData.clean=true;
+  let enabled=true,asked=false,index=null,failed=false,loading=0,revision=0,signature='',lastWanted=0,counters={cells:0,small:0,tall:0,triangles:0,draws:0,textureBytes:0};
+  const get=f=>fetch('/api/far?file='+f).then(r=>{if(!r.ok)throw Error('far '+f);return r;});
+  async function begin(){
+    asked=true;
+    try{
+      index=await (await get('index.json')).json();
+      if(index.schema!=='roc-far/1'||index.tile!==TILE)throw Error('version');
+      for(const [i,j] of index.tiles)listed.add(tileKey(i,j));
+      revision++;
+    }catch{failed=true;index=null;}
+  }
+  const makeGroundMaterial=texture=>{
+    const m=new THREE.MeshStandardMaterial({roughness:.96,metalness:0});m.userData.clean=true;
+    m.onBeforeCompile=s=>{
+      Object.assign(s.uniforms,{rocStreetCover:{value:texture},rocStreetGrass:{value:grass},rocStreetNight:NIGHT,rocStreetSnow:SNOW,rocStreetFall:SEASON.fall});
+      s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 rocStreetUV;').replace('#include <begin_vertex>','#include <begin_vertex>\nrocStreetUV=uv;');
+      s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
+      varying vec2 rocStreetUV;uniform sampler2D rocStreetCover;uniform vec3 rocStreetGrass;uniform float rocStreetNight,rocStreetSnow,rocStreetFall;float rocStreetPave=0.,rocStreetWet=0.;`)
+        .replace('#include <color_fragment>',`#include <color_fragment>
+        vec3 cover=texture2D(rocStreetCover,rocStreetUV).rgb;
+        rocStreetPave=smoothstep(.05,.80,cover.r);rocStreetWet=smoothstep(.18,.75,cover.b);
+        vec3 grass=mix(rocStreetGrass,vec3(.09,.09,.045),rocStreetFall*.22);
+        vec3 wood=mix(vec3(.042,.072,.028),vec3(.145,.088,.035),rocStreetFall);
+        vec3 c=mix(grass,wood,smoothstep(.12,.74,cover.g));
+        c=mix(c,vec3(.13,.127,.123),rocStreetPave);
+        c=mix(c,vec3(.82,.85,.88),rocStreetSnow*(.75-.58*rocStreetPave));
+        diffuseColor.rgb=mix(c,vec3(.034,.05,.055),rocStreetWet);
+        `).replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+        totalEmissiveRadiance+=vec3(1.,.68,.38)*rocStreetNight*rocStreetPave*(1.-rocStreetWet)*.012;`);
+    };
+    m.customProgramCacheKey=()=> 'roc-street-horizon-ground-v1';return m;
+  };
+  async function load(key){
+    const [i,j]=key.split('_').map(Number),t={key,loading:true,last:lastWanted,group:new THREE.Group()};tiles.set(key,t);loading++;
+    try{
+      const data=decodeStreetFar(await (await get(key+'.bin')).arrayBuffer(),i,j,profile.cover);
+      if(tiles.get(key)!==t)return;
+      t.data=data;
+      const texture=new THREE.DataTexture(data.cover,data.coverSize,data.coverSize);texture.colorSpace=THREE.NoColorSpace;
+      texture.magFilter=THREE.LinearFilter;texture.minFilter=THREE.LinearFilter;texture.generateMipmaps=false;texture.needsUpdate=true;
+      t.texture=texture;t.groundMat=makeGroundMaterial(texture);root.add(t.group);
+      t.group.name='street-horizon-tile-'+key;
+    }catch{t.bad=true;}finally{t.loading=false;loading--;revision++;}
+  }
+  function clearMeshes(t){
+    for(const o of [...t.group.children]){t.group.remove(o);if(o.isInstancedMesh)o.dispose();if(o.geometry&&o.geometry!==boxGeo)o.geometry.dispose();}
+  }
+  function drop(t){
+    tiles.delete(t.key);clearMeshes(t);root.remove(t.group);t.texture?.dispose();t.groundMat?.dispose();
+  }
+  const tr=(p,n,uv,c,a,b,d,normal,ua,ub,ud,color)=>{for(const [q,u] of [[a,ua],[b,ub],[d,ud]]){p.push(...q);if(n)n.push(...normal);if(uv)uv.push(...u);if(c)c.push(color.r,color.g,color.b);}};
+  function groundMesh(t,cells){
+    if(!cells.length)return null;
+    const d=t.data,ps=[],uv=[],idx=[],step=profile.groundStep,N=CELL/step+1;
+    for(const c of cells){
+      const offset=ps.length/3;
+      for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+        const X=c.i*CELL+x*step,Y=c.j*CELL+y*step;
+        ps.push(X,horizonHeight(d,X,Y)-.22,-Y);uv.push((X-d.x0)/TILE,(Y-d.y0)/TILE);
+      }
+      for(let y=0;y<N-1;y++)for(let x=0;x<N-1;x++){const a=offset+y*N+x;idx.push(a,a+1,a+N+1,a,a+N+1,a+N);}
+    }
+    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(ps,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();geo.computeBoundingSphere();
+    const mesh=new THREE.Mesh(geo,t.groundMat);mesh.name='street-horizon-ground';return mesh;
+  }
+  function smallMesh(t,objects){
+    if(!objects.length)return null;
+    const mesh=new THREE.InstancedMesh(boxGeo,smallMat,objects.length),matrix=new THREE.Matrix4(),q=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0),pos=new THREE.Vector3(),scale=new THREE.Vector3();
+    objects.forEach((o,i)=>{
+      pos.set(o.x,horizonHeight(t.data,o.x,o.y)-1,-o.y);q.setFromAxisAngle(up,o.angle);
+      scale.set(o.w,o.h+1,o.d);matrix.compose(pos,q,scale);mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,palette[o.seed%palette.length]);
+    });
+    mesh.computeBoundingSphere();mesh.name='street-horizon-buildings';return mesh;
+  }
+  function tallMesh(t,objects){
+    if(!objects.length)return null;
+    const p=[],n=[],colors=[],zero=[0,0];
+    for(const o of objects){
+      let ring=o.ring;let area=0;for(let i=0;i<ring.length;i++){const a=ring[i],b=ring[(i+1)%ring.length];area+=a[0]*b[1]-b[0]*a[1];}if(area<0)ring=[...ring].reverse();
+      const base=horizonHeight(t.data,o.x,o.y),z=base+o.h,color=palette[o.seed%palette.length],roof=color.clone().multiplyScalar(.65);
+      const at=(v,y)=>[v[0],y,-v[1]];
+      for(let i=0;i<ring.length;i++){
+        const a=ring[i],b=ring[(i+1)%ring.length],len=Math.hypot(b[0]-a[0],b[1]-a[1]);if(len<.02)continue;
+        const normal=[(b[1]-a[1])/len,0,(b[0]-a[0])/len],A=at(a,base-1),B=at(b,base-1),C=at(b,z),D=at(a,z);
+        tr(p,n,null,colors,A,B,C,normal,zero,zero,zero,color);tr(p,n,null,colors,A,C,D,normal,zero,zero,zero,color);
+      }
+      try{for(const f of THREE.ShapeUtils.triangulateShape(ring.map(v=>new THREE.Vector2(...v)),[])){
+        let [a,b,c]=f.map(i=>ring[i]);if((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])<0)[b,c]=[c,b];
+        tr(p,n,null,colors,at(a,z),at(b,z),at(c,z),[0,1,0],zero,zero,zero,roof);
+      }}catch{}
+    }
+    if(!p.length)return null;
+    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(p,3));geo.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeBoundingSphere();
+    const mesh=new THREE.Mesh(geo,tallMat);mesh.name='street-horizon-tall-buildings';return mesh;
+  }
+  function updateTile(t,cells,objects){
+    if(!t.data)return;
+    const small=objects?.small||[],tall=objects?.tall||[],sig=cells.map(c=>c.id).join(',')+'|'+small.map(o=>o.x+':'+o.y).join(',')+'|'+tall.map(o=>o.x+':'+o.y).join(',');
+    if(sig===t.signature)return;t.signature=sig;clearMeshes(t);
+    for(const m of [groundMesh(t,cells),smallMesh(t,small),tallMesh(t,tall)])if(m){m.castShadow=false;m.receiveShadow=false;t.group.add(m);}
+    t.group.visible=t.group.children.length>0;
+  }
+  function tick(x,y,chunks,show=true){
+    root.visible=enabled&&show&&!failed;
+    if(!root.visible||!valid.size)return;
+    if(!asked)begin();if(!index)return;
+    const loaded=new Set([...chunks].filter(([,c])=>!!c.group).map(([id])=>id));
+    const key=cellId(Math.floor(x/CELL),Math.floor(y/CELL))+'|'+[...loaded].sort().join(',')+'|'+revision;
+    if(key===signature)return;signature=key;lastWanted++;
+    const plan=streetHorizonPlan(x,y,valid,loaded,profile),wanted=plan.tiles.filter(k=>listed.has(k)),wantSet=new Set(wanted);
+    for(const k of wanted){const t=tiles.get(k);if(t)t.last=lastWanted;else if(loading<2)load(k);}
+    // Keep a bounded cache; remove inactive GPU meshes instantly, retain only
+    // a few decoded neighboring tiles for a quick turn/backtrack.
+    for(const t of [...tiles.values()].sort((a,b)=>a.last-b.last)){
+      if(wantSet.has(t.key))continue;
+      if(tiles.size>profile.cacheTiles)drop(t);
+      else if(t.data){clearMeshes(t);t.signature='';t.group.visible=false;}
+    }
+    const selected=chooseHorizonBuildings(new Map([...tiles].filter(([k])=>wantSet.has(k))),plan,profile),groundByTile=new Map();
+    for(const c of plan.cells){if(!groundByTile.has(c.tile))groundByTile.set(c.tile,[]);groundByTile.get(c.tile).push(c);}
+    for(const t of tiles.values())if(t.data)updateTile(t,groundByTile.get(t.key)||[],selected.groups.get(t.key));
+    let triangles=0,draws=0,bytes=0,tall=0,small=0,cells=0;
+    for(const t of tiles.values()){
+      if(!t.data)continue;bytes+=t.data.cover.byteLength+t.data.heights.byteLength;
+      cells+=groundByTile.get(t.key)?.length||0;
+      for(const o of t.group.children){
+        draws++;const tris=(o.geometry.index?.count||o.geometry.attributes.position.count)/3;
+        triangles+=tris*(o.isInstancedMesh?o.count:1);
+        if(o.isInstancedMesh)small+=o.count;else if(o.name==='street-horizon-tall-buildings')tall+=tris;
+      }
+    }
+    counters={cells,small,tallTriangles:tall,triangles,draws,textureBytes:bytes,wantedTiles:wanted.length,pendingTiles:wanted.filter(k=>!tiles.get(k)?.data&&!tiles.get(k)?.bad).length,loadedTiles:[...tiles.values()].filter(t=>t.data).length,activeCells:plan.cells.filter(c=>tiles.get(c.tile)?.data).map(c=>c.id)};
+  }
+  // Start the tiny catalog request without blocking normal startup; tile
+  // payloads are only requested after the player is actually in the world.
+  if(valid.size)begin();
+  return {root,profile,tick,get ready(){return !!index&&counters.cells>0},get failed(){return failed},stats:()=>({...counters,loading,enabled,visible:root.visible}),setEnabled(v){enabled=!!v;root.visible=enabled;signature='';}};
+}

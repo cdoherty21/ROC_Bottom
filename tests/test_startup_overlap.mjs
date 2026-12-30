@@ -24,7 +24,7 @@ for(const fixture of [
     world:null,detail:null,reliefInfo:null,defectsInfo:null,detailSet:new Set(),spawnPoint:null,sibleyTour:false,REVIEW:null,driveDemo:null,qs:new URLSearchParams(fixture.fresh?'fresh=1':''),readSave:()=>({player:{x:1200,y:800},car:{x:1200,y:800},driving:true}),
     SAVE:null,localStorage:{getItem(){return null}},SAVE_KEY:'save',fallbackGround:0,
     loadHumanoid:async()=>true,loadNativeHumanoids:async()=>true,actorStartup:{ready:false,complete(){}},upgradeHero(){},humanoidReady:()=>true,LOW:true,HOLD:false,
-    initPhotoreal:()=>assets.promise,scene:{},renderer:{extensions:{}},viewDistance:1,SHARED:null,placeCrowns(){},
+    initPhotoreal:()=>assets.promise,scene:{},renderer:{extensions:{}},viewDistance:1,streetViewDistance:1152,streetHorizon:null,profileName:'Laptop',createStreetHorizon:()=>({}),SHARED:null,placeCrowns(){},
     loadBuild:()=>assets.promise,initPavement:()=>assets.promise,loader:{},anisotropy:1,
     loadPhotographicMaterials:()=>assets.promise,loadUrbanLighting:()=>assets.promise,loadPhotoLooks:()=>assets.promise,loadSibley:()=>assets.promise,loadLibertyPhotos:()=>assets.promise,loadProps:()=>assets.promise,loadSurveyArt:()=>{artCalls++;return optionalArt.promise;},
     MASSING:{},stream:null,QUALITY:{radius:1,max_chunks:9,ram_mb:96},
