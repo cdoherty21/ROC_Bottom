@@ -79,7 +79,7 @@ try:
             if case=="timeout":
                 # Allow the delayed model to finish after showing fallback. It
                 # must never replace the now-visible hero for this page load.
-                page.evaluate("window.__stableRig=roc3d.anim().rig")
+                page.evaluate("()=>{window.__stableRig=roc3d.anim().rig;}")
                 for r in pending:r.continue_()
                 pending.clear();hold=False
                 page.wait_for_timeout(5000)
