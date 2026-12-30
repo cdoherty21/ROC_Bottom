@@ -173,10 +173,20 @@ try{
  assert.equal(vm.runInContext('findSpawn().x',env),20,'reject deeply submerged raw road spawn');
  // A blocked driver's door may leave the driver in the old car; the normal
  // respawn must use the proven destination and release instead of snapping back.
- const me={x:90,y:90,z:125,heading:.2};let release=null;
- Object.assign(env,{me,OW:{driving:true,cancelInteraction(){},releaseAt(p){release=p;this.driving=false;return true;}},SAVE:null,REVIEW:false,sibleyTour:false});
+ const me={x:90,y:90,z:125,heading:.2};let release=null,impactRestored=0;
+ Object.assign(env,{me,finishImpact(){impactRestored++;},OW:{driving:true,cancelInteraction(){},releaseAt(p){release=p;this.driving=false;return true;}},SAVE:null,REVIEW:false,sibleyTour:false});
  vm.runInContext(select('function respawn(home = true)', '// Waking up somewhere else'),env);
  assert.equal(vm.runInContext('respawn()',env),true);
- assert.equal(release.x,20);assert.equal(me.x,20);assert.equal(me.ready,true);assert.equal(env.OW.driving,false);
+ assert.equal(impactRestored,1,'respawn restores active physical reaction');assert.equal(release.x,20);assert.equal(me.x,20);assert.equal(me.ready,true);assert.equal(env.OW.driving,false);
  console.log('Elevated spawn capsule, streamed readiness, low overhead and deck clearance, submerged road rejection and blocked-door respawn passed.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+// Physical reactions cannot take ownership from scripted mission/boarding poses.
+{
+ const start=source.indexOf('function physicalKnock('),end=source.indexOf('const failure=new FailureStateManager',start);
+ let attempts=0;const env=vm.createContext({failure:{active:false},OW:{carAction:{seat:0.5}},impactBody:null,me:{ready:true},TRAVEL:null,SHELL:{playing:true},gps:{opened:false},knockDown(){attempts++;return false;}});
+ vm.runInContext(source.slice(start,end),env);
+ assert.equal(vm.runInContext('physicalKnock(0,0,5,{x:5,z:0})',env),false);assert.equal(attempts,0);
+ env.OW.carAction=null;env.OW.story={working:true};assert.equal(vm.runInContext('physicalKnock(0,0,5,{x:5,z:0})',env),false);assert.equal(attempts,0);
+ env.OW.story.working=false;assert.equal(vm.runInContext('physicalKnock(0,0,5,{x:5,z:0})',env),false);assert.equal(attempts,1);
+}

@@ -29,6 +29,7 @@ import {makeCrown, updateCrowns, eastmanHQ, sibleySquare, sibleyClock, plazaMast
 import {RECON, listReconstructions, loadReconstructions} from '/recon3d.js';
 import {isHouse, planHouse, buildHouses, blockFamily, storeysFor, roofColourFrom} from '/houses3d.js';
 import {mediumPhotoSurface} from '/medium_building_photo.js';
+import {faceWeather,wearVertex} from '/facade_weathering_core.mjs';
 import {estimatedRoof, roofPhotoTone, MEDIUM_SOURCE, regionalHouseFamily, representativeHouseWall} from '/medium_building_core.mjs';
 import {photoOpenings, photoStrips, facadeLayout, mappedWall, streetEntrance, powersBands, powersTower, bankEntrance, libertyWall, sibleyParts, sibleyWall, mappedColour, finishEvidence} from '/facade_layout.mjs';
 import {crispWall, applyFacadeFx, disableFacadeFx, FX} from '/facade_fx.js';
@@ -822,6 +823,7 @@ class Builder { // accumulates non-indexed triangles with normals, uvs and colou
   constructor() { this.p = []; this.n = []; this.uv = []; this.c = []; }
   tri(a, b, c, na, uva, uvb, uvc, col) {
     this.p.push(...a, ...b, ...c); this.n.push(...na, ...na, ...na); this.uv.push(...uva, ...uvb, ...uvc);
+    if(this.weather||this.wear){this.wear??=new Array((this.p.length/3-3)*4).fill(0);for(const v of [a,b,c])this.wear.push(...wearVertex(this.weather,v));}
     if (this.datum) { this.edge ??= []; for (const v of [a,b,c]) this.edge.push(v[1]-this.datum[0],this.datum[1]-v[1]); }
     if (col) this.c.push(col.r, col.g, col.b, col.r, col.g, col.b, col.r, col.g, col.b);
   }
@@ -835,6 +837,7 @@ class Builder { // accumulates non-indexed triangles with normals, uvs and colou
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     if (this.edge?.length === this.p.length/1.5) g.setAttribute('rocEdge',new THREE.Float32BufferAttribute(this.edge,2));
+    if(this.wear?.length===this.p.length/3*4)g.setAttribute('rocWear',new THREE.Int16BufferAttribute(this.wear,4));
     if (this.c.length) g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
     g.computeBoundingSphere();
     return g;
@@ -1807,7 +1810,7 @@ function buildChunk(id, features, d, streets) {
       // The body is the highest measured level that covers a good part of the footprint; a small higher one is the tower.
       const body = mass ? mass.tiers.filter(t => t.polygons.reduce((s, p) => s + Math.abs(ringArea(p[0])), 0) > area * .35).at(-1) || mass.tiers[0] : null;
       const e = streetEntrance(ring, roadSegs), p = ring[e], q = ring[(e + 1) % ring.length], E = e >= 0 ? Math.hypot(q[0] - p[0], q[1] - p[1]) : 1;
-      const made = forms.add(form, {id: lookKey(f), ring, base, height: body ? body.top - base : height, peak: base + height, front: e >= 0 ? [(q[1] - p[1]) / E, (p[0] - q[0]) / E] : null, tags: f.tags || {}, family: family.family, rooms: !!dress,roofColour:taggedRoof(f)||f.roof_swatch||roofPhotoTone(f)||estimatedRoof(f,height)},
+      const made = forms.add(form, {id: lookKey(f), ring, base, height: body ? body.top - base : height, peak: base + height, front: e >= 0 ? [(q[1] - p[1]) / E, (p[0] - q[0]) / E] : null, tags: f.tags || {}, architecture:f.architecture, family: family.family, rooms: !!dress,roofColour:taggedRoof(f)||f.roof_swatch||roofPhotoTone(f)||estimatedRoof(f,height)},
         cx >= x0 && cx < x1 && cy >= y0 && cy < y1);
       if (made) { for (const w of made.rooms) dress.room(w.a, w.b, w.lo, w.hi, w.id); for (const r of made.solids || [ring]) colliders.push({f, rings: [r], box: bbox(r), top: base + height, base}); continue; }
     }
@@ -1962,6 +1965,7 @@ function buildChunk(id, features, d, streets) {
               wall = painted.get(s);
             }
             wall.datum=[base,top];
+            wall.weather=(!look&&!exported&&!textured&&!registration&&!powers&&(GENERIC.has(s)||/^(?:auto_|fam_)/.test(s)))?faceWeather(f,{family:family?.family||s,style:s,a:a0,b:b0,base,height:top-base,street:street!==null,covered,adjacent:against,ground:part.lo==null,allowIvy:!shopfront&&!recess}):null;
             if (!(textured && wall===libertyBatches.get(lp.name) &&
                 recessedPhoto(lp.name,wall,p,q,lo,hi,u0,u1,v0,v1,nrm))) {
               wall.tri(V(p[0], p[1], lo), V(q[0], q[1], lo), V(q[0], q[1], hi), nrm, [u0, v0], [u1, v0], [u1, v1], col);
@@ -2154,7 +2158,7 @@ function buildChunk(id, features, d, streets) {
         roofColour: roofTag || sampled || h.f.roof_swatch || roofPhotoTone(h.f) || (h.f.regional_placeholder?estimatedRoof(h.f,h.height):null), garage: h.garage,
         preserveHeight:!!h.f.regional_placeholder, heightEvidence:h.heightEvidence,
         roofSource: roofTag ? 'OSM roof:colour' : sampled ? 'aerial photo sample' : h.f.roof_swatch ? 'NYS aerial estimate' : roofPhotoTone(h.f) ? MEDIUM_SOURCE : h.f.regional_placeholder ? "estimated representative roof finish" : null,
-        wallColour: wallColour(h.f), wallMaterial: mappedMaterial || representative, wallMaterialSource:representative ? "representative neighborhood material estimate" : null, roofShape: h.f.tags?.['roof:shape']};
+        wallColour: wallColour(h.f), wallMaterial: mappedMaterial || representative, wallMaterialSource:representative ? "representative neighborhood material estimate" : null, roofShape: h.f.tags?.['roof:shape'], weatherFeature:{id:h.f.id,tags:h.f.tags,architecture:h.f.architecture}};
       let plan = planHouse(args);
       // A dated style must not displace the measured roof height.
       if (assessed && plan && h.height!=null && Math.abs(plan.eave+plan.rise-h.base-h.height)>.35) plan=planHouse({...args,family:inferred});
@@ -2369,7 +2373,7 @@ function makeCharacter() { const holder = new THREE.Group(), rig = makeHuman(CON
 const hero = makeCharacter(); let heroAnim = new Animator(hero.rig),actorWardrobeSettled=false;
 const actorStartup=createActorStartupGate();
 function upgradeHero() {
-  if (failure.active) { upgradeAfterFailure=true;return; }
+  if (failure.active||impactBody) { upgradeAfterFailure=true;return; }
   if (!humanoidReady()) return;
   const s = makeSkinned(CONNOR, {height: 1.78, shadows: !LOW});
   hero.root.remove(hero.rig.root); hero.root.add(s.root); hero.rig = s; heroAnim = new ClipAnimator(s, {seed: 1});
@@ -2497,7 +2501,21 @@ const keys = new Set(), tapped = new Set(); // held keys; keys pressed since the
 // Failure controller owns one cinematic; the existing hospital/jail streaming
 // transition still owns relocation and its completion callback.
 const overlay=failureOverlay(canvas);
-let failureBody=null,failureCamera=null,upgradeAfterFailure=false;
+let failureBody=null,failureCamera=null,upgradeAfterFailure=false,impactBody=null;
+function finishImpact(){if(impactBody){impactBody.body.restore();rig.mode=impactBody.cameraMode;rig.pivot=null;}impactBody=null;}
+function physicalKnock(fx,fy,strength,impulse=null){
+  if(failure.active||OW?.driving||impactBody||!me.ready||TRAVEL)return false;
+  // Scripted transfers, mission poses and menus retain ownership of the rig.
+  if(impulse&&(!SHELL?.playing||SHELL?.opaqueMenu||SHELL?.paused||OW?.carAction||OW?.story?.working||OW?.sideMissions?.working||OW?.wheelOpen||gps?.opened))return false;
+  if(!knockDown(me,fx,fy,strength))return false;
+  if(!impulse)return true;
+  const direction=Math.hypot(impulse.x,impulse.z);if(direction>.001){me.vx=impulse.x/direction*strength;me.vy=-impulse.z/direction*strength;}
+  me.action.physicalImpact=true;me.crouchOn=false;me.aimZoom=false;keys.clear();tapped.clear();
+  hero.root.position.set(me.x,me.z,-me.y);hero.root.rotation.set(0,me.heading-Math.PI/2,0);hero.root.updateMatrixWorld(true);
+  const body=createFailureBody(THREE,hero,'flatlined',(x,y,z)=>walkGroundAt(x,y,z),me.heading,{x:0,y:0,z:0},{impact:impulse,solid:colliderHit});
+  impactBody={body,pose:null,impulse,cameraMode:rig.mode};if(rig.first)rig.mode='mid';rig.pivot=null;hero.root.visible=true;
+  return true;
+}
 const failure=new FailureStateManager({
   begin(kind,theme){
     overlay.begin(kind,theme);
@@ -2508,10 +2526,11 @@ const failure=new FailureStateManager({
     if(!TRAVEL){travelSerial++;travelEl.style.opacity=0;travelEl.style.pointerEvents='none';travelEl.innerHTML='';}
     $('search').hidden=true;$('card').hidden=true;inspector.open=false;
     OW?.beginFailure();
-    hero.root.position.set(me.x,me.z,-me.y);hero.root.rotation.set(0,me.heading-Math.PI/2,0);
     hero.root.visible=true;
-    // Sample the animated body once, then let the cinematic take exclusive ownership.
-    failureBody=createFailureBody(THREE,hero,kind,(x,y,z)=>walkGroundAt(x,y,z),me.heading,velocity);
+    // Reuse the same articulated body on lethal vehicle contact, rather than
+    // snapping upright and applying a duplicate impulse. Arrest retains its pose.
+    if(kind==='flatlined'&&impactBody){failureBody=impactBody.body;rig.mode=impactBody.cameraMode;impactBody=null;}
+    else {finishImpact();hero.root.position.set(me.x,me.z,-me.y);hero.root.rotation.set(0,me.heading-Math.PI/2,0);failureBody=createFailureBody(THREE,hero,kind,(x,y,z)=>walkGroundAt(x,y,z),me.heading,velocity,{solid:colliderHit});}
     const at=new THREE.Vector3(me.x,me.z+.9,-me.y),delta=camera.position.clone().sub(at);
     const angle=delta.lengthSq()>.25?Math.atan2(delta.x,delta.z):cam.yaw;
     failureCamera={from:camera.position.clone(),quat:camera.quaternion.clone(),fov:camera.fov,angle};
@@ -2754,6 +2773,18 @@ function update(dt) {
     else if (e === 'jump') {steps.play(surfaceAt(me.x, me.y), .4);soundCue('cloth',{gain:.4});}
   }
   if(failure.active)return;
+  if(impactBody){
+    const reaction=impactBody;
+    if(me.action?.kind==='knockdown'){reaction.body.tick(dt,me);hero.root.visible=true;return;}
+    if(me.action?.kind==='getup'&&reaction.body.snapshot){
+      reaction.pose||=reaction.body.snapshot();reaction.body.restore();
+      hero.root.position.set(me.x,me.z,-me.y);hero.root.rotation.set(0,me.heading-Math.PI/2,0);
+      const p=Math.min(1,me.action.t/me.action.dur),ease=p*p*(3-2*p);
+      heroAnim.update(dt,{speed:0,grounded:true,vz:0,heading:me.heading,crouch:p<.72});
+      reaction.body.blendFrom(reaction.pose,ease);hero.root.visible=true;return;
+    }
+    finishImpact();rig.pivot=null;if(upgradeAfterFailure){upgradeAfterFailure=false;upgradeHero();}
+  }
   // Head look: Ringo or a nearby pedestrian in front, the aim point when aiming.
   lookTarget = null;
   if (OW?.aiming && me.aimZoom) { const f = new THREE.Vector3(); camera.getWorldDirection(f); lookTarget = camera.position.clone().addScaledVector(f, 30); }
@@ -2804,8 +2835,8 @@ function placeCamera() {
     solid: (x, y, z) => colliderHit(x, y, z), ground: (x, y) => OW?.driving?vehicleGroundAt(x,y,(OW.car.z??me.z)+.6):groundAt(x, y)});
   camera.position.copy(v.position); camera.lookAt(v.lookAt); SIGHT.value.copy(rig.pivot);
   if (Math.abs(camera.fov - v.fov) > .01) { camera.fov = v.fov; camera.updateProjectionMatrix(); }
-  hero.root.visible = !OW?.driving && !v.hideBody;
-  if (OW?.sights > .01 && !OW.driving) {
+  hero.root.visible = !OW?.driving && (!v.hideBody||!!impactBody);
+  if (OW?.sights > .01 && !OW.driving&&!impactBody) {
     const eye = new THREE.Vector3(me.x, (me.drawZ ?? me.z) + (me.gait === "crouch" ? 1.1 : 1.62), -me.y);
     camera.position.lerp(eye, OW.sights); hero.root.visible = false;
   }
@@ -2857,6 +2888,7 @@ const hydroFx = new Water.Hydro(scene);
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => hydroFx.enableAudio(), {once: true});
 // home: Liberty Pole (R, busted, out cold); otherwise the saved position when there is one (first load).
 function respawn(home = true) {
+  finishImpact();
   if(!home && !REVIEW && sibleyTour){
     const {px,py,nx,ny}=mercantileDoor(),x=px+nx*2.35,y=py+ny*2.35;
     if(!loaded(x,y))return false;
@@ -2921,6 +2953,7 @@ function safeWaypointSpawn(tx,ty) {
   return best;
 }
 function respawnAt(site, lines = [], done = null, options = {}) {
+  finishImpact();
   if(regionMap&&!regionMap.contains(site.x,site.y)){if(options.strict)return false;site={x:spawnPoint[0],y:spawnPoint[1],name:'Liberty Pole'};lines=['Liberty Pole','Destination outside the story region; returned to the city.'];}
   OW?.cancelInteraction?.();
   TRAVEL = {x: site.x, y: site.y, name: site.name, lines, done, t: 0,serial:++travelSerial,strict:!!options.strict,spot:options.spot||null,origin:options.strict?{x:me.x,y:me.y,z:me.z,heading:me.heading}:null};
@@ -3118,7 +3151,7 @@ function loop(now) {
   input?.end();
   camDt = failure.cinematic?sdt:dt; if (me.ready) placeCamera();
   if (me.ready&&!failure.active&&!audioBlocked) hydroFx.tick(dt, me, camera); else hydroFx.quietAudio();
-  sceneAudio(dt,{active:me.ready&&!audioBlocked&&!failing,rain:WEATHER?.kind==='rain'?1:0,wind:WEATHER?.kind==='rain'?.8:.4,traffic:Math.min(1,(OW?.traffic?.cars?.length||0)/12),night:(CLOCK?.hour??12)<6||(CLOCK?.hour??12)>20,water:!!Water.waterAt(me.x,me.y)});
+  sceneAudio(dt,{active:me.ready&&!audioBlocked&&!failing,rain:WEATHER?.kind==='rain'?1:0,wind:WEATHER?.kind==='rain'?.8:.4,trafficCars:OW?.traffic?.cars||[],player:me,hour:CLOCK?.hour??12,night:(CLOCK?.hour??12)<6||(CLOCK?.hour??12)>20,water:!!Water.waterAt(me.x,me.y)});
   if (me.ready && SHARED && !controlsLocked()) sharedTick(dt, now);
   if(!renderer.shadowMap.autoUpdate&&me.ready&&(failure.cinematic||me.speed>.1||!me.grounded)&&now-lastShadow>140){renderer.shadowMap.needsUpdate=true;lastShadow=now;}
   const mode = worldFrameMode({opaque:!!SHELL?.opaqueMenu, paused, ready:me.ready,
@@ -3284,7 +3317,7 @@ async function start() {
   try {
     const data = gameplayData;
     if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, renderer, physics, physicsDrive:new RapierDriveAdapter(physics,preparePhysics), me, cam, keys, input, colliderHit, characterSolid, vehicleHullHit, walkGroundAt, vehicleGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
-      saveNow:writeSave, wardrobeReady:()=>actorWardrobeSettled, stream: () => stream, sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, storyPreview, busy: () => controlsLocked()||inspector.open||!!SHELL?.paused||!!FLIGHT?.active, playing:()=>!!SHELL?.playing&&!SHELL?.paused&&!controlsLocked(), failureActive:()=>failure.active, failure:(kind,reset)=>kind==='flatlined'?failure.TriggerFlatlined(reset):failure.TriggerCuffed(reset), storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock: (fx, fy, s) => knockDown(me, fx, fy, s),
+      saveNow:writeSave, wardrobeReady:()=>actorWardrobeSettled, stream: () => stream, sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, storyPreview, busy: () => controlsLocked()||!!impactBody||inspector.open||!!SHELL?.paused||!!FLIGHT?.active, playing:()=>!!SHELL?.playing&&!SHELL?.paused&&!controlsLocked(), failureActive:()=>failure.active, failure:(kind,reset)=>kind==='flatlined'?failure.TriggerFlatlined(reset):failure.TriggerCuffed(reset), storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock:physicalKnock,
       world: () => ({day: CLOCK?.day ?? 0, hour: CLOCK?.hour ?? 19, rain: WEATHER?.kind === 'rain', weather: WEATHER?.kind, season: WEATHER?.season, night: NIGHT.value, density: density(CLOCK?.hour ?? 19)})});
   } catch (e) { console.warn('Open-world layer unavailable', e); }
   try {
@@ -3296,7 +3329,12 @@ async function start() {
       grass:[PARK,GRASS,GROUND_PLAIN],leaf:[CROWN]
     })) for(const m of mats) coat(m,kind,LOW);
     setupPost();
-    LIFE = new Life({scene, groundAt, player: () => me, low: LOW, anchor: {x: spawnPoint[0], y: spawnPoint[1]}, commotion: []});
+    const birdFrustum=new THREE.Frustum(),birdProjection=new THREE.Matrix4(),birdProbe=new THREE.Sphere(new THREE.Vector3(),.7);
+    LIFE = new Life({scene, groundAt, player: () => me, low: LOW, anchor: {x: spawnPoint[0], y: spawnPoint[1]}, commotion: [],
+      hour:()=>CLOCK?.hour??12,birdGroundAt:walkGroundAt,
+      parks:()=>{const found=new Map();for(const c of stream.cache.values())for(const f of c.features)if(f.tags?.leisure==='park')found.set(f.id,f);birdProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);birdFrustum.setFromProjectionMatrix(birdProjection);return [...found.values()];},
+      hidden:(x,y)=>{birdProbe.center.set(x,groundAt(x,y)+.3,-y);return !birdFrustum.intersectsSphere(birdProbe);},
+      safe:(x,y)=>loaded(x,y)&&!colliderHit(x,y,groundAt(x,y)+.3)&&!Water.waterAt(x,y)});
   } catch (e) { console.warn('Weather/life unavailable', e); }
   RADIO = new Radio();
 

@@ -3,12 +3,24 @@
 The candidate's small new modules/assets and precise play3d integration hunks
 are intercepted at their normal deployment URLs. Public game is not modified.
 """
-import base64,io,math,re,shutil
+import base64,io,math,re,shutil,json,time,urllib.request
 from pathlib import Path
 from PIL import Image
 from playwright.sync_api import sync_playwright
 ROOT=Path('.');OUT=ROOT/'qa-road-surface-output';OUT.mkdir(exist_ok=True)
 TARGET='https://cdoherty21.github.io/ROC_Bottom/'
+# Wait for the precise regional map pinned by this candidate; avoid taking
+# 'new-map' screenshots of an older cached public release.
+pin=json.loads((ROOT/'cloud/regional-release.json').read_text())['map_data_sha']
+for attempt in range(30):
+    try:
+        with urllib.request.urlopen(TARGET+f'release.json?qa={time.time_ns()}',timeout=15) as f:release=json.load(f)
+        if release.get('map_data_git_sha')==pin:break
+    except (OSError,ValueError):release={}
+    time.sleep(12)
+else:raise RuntimeError(f'Pinned map not yet published: wanted {pin}, observed {release}')
+print('Actual public baseline release:',release,flush=True)
+(OUT/'baseline-release.json').write_text(json.dumps(release,indent=2))
 MODS={'road_surface3d.js':(ROOT/'road_surface3d.js').read_text(),
       'road_surface_core.js':(ROOT/'road_surface_core.mjs').read_text(),
       'survey_objects3d.js':(ROOT/'survey_objects3d.js').read_text()}

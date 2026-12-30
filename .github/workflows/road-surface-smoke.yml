@@ -11,7 +11,7 @@ jobs:
   actual-webgl:
     if: github.head_ref == 'dot/localized-road-surface'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 22
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

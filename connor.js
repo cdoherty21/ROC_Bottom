@@ -26,8 +26,8 @@ function spring(s, target, time, dt) {
 const S = (x = 0) => ({x, v: 0});
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-export const CONNOR = {characterId: 'connor', name: 'Connor', hoodie: 0x366760, jeans: 0x37393d, skin: 0xe6b8a0, hair: 0x241c19, shoe: 0x8c5836, sole: 0x29211b, hairStyle: 'Hair_SimpleParted', beard: true,
-  outfit: {top: 'fleece', bottom: 'sweats', feet: 'boots'}, build: 'stocky', iris: 0x673c20};
+export const CONNOR = {characterId: 'connor', name: 'Connor', hoodie: 0x366760, jeans: 0x37393d, skin: 0xe6b8a0, hair: 0x241c19, shoe: 0x8c5836, sole: 0x29211b, hairStyle: 'Hair_SimpleParted', beard: false,
+  outfit: {top: 'fleece', bottom: 'sweats', feet: 'boots'}, build: 'stocky', iris: 0x80512f};
 
 export const CIVILIANS = [
   {name:'Dre', height:1.79, skin:0x764329, hair:0x211914, hairStyle:'Hair_Buzzed', hoodie:0xe36928, jeans:0x212e41, shoe:0xe3ded4, outfit:{top:'hoodie',bottom:'chinos',feet:'sneakers'}},
