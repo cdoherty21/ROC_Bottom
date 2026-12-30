@@ -1,7 +1,7 @@
 'use strict';
 class GPS {
   constructor(position, snapshot, onOpen=()=>{}, showMini=false,onFastTravel=null){
-    this.onFastTravel=onFastTravel;this.position=position;this.snapshot=snapshot;this.onOpen=onOpen;this.map=null;this.viewport=new MapViewport(()=>this.draw(),e=>{if(!this.target)this.status.textContent=e.message;});this.route=null;this.target=null;this.center=[0,0];this.scale=.01;this.lastTick=0;this.lastReroute=0;this.request=0;this.roadRequest=0;this.searchRequest=0;this.initialized=false;
+    this.onFastTravel=onFastTravel;this.position=position;this.snapshot=snapshot;this.onOpen=onOpen;this.map=null;this.viewport=new MapViewport(()=>this.draw(),e=>{if(!this.target)this.status.textContent=e.message;});this.route=null;this.target=null;this.center=[0,0];this.scale=.01;this.lastTick=0;this.lastReroute=0;this.arrivalUntil=0;this.request=0;this.roadRequest=0;this.searchRequest=0;this.initialized=false;
     this.box=document.createElement('section');this.box.id='gps-map';this.box.hidden=true;
     this.box.innerHTML=`
       <header>
@@ -151,7 +151,7 @@ class GPS {
     if(!reroute&&this.opened)window.rocUISound?.('waypoint');
     const p=this.position();if(!p){this.status.textContent='Wait for the player to spawn.';return;}
     if(this.map&&!this.map.contains(...point)){this.status.textContent='Outside the ROC Bottom story region.';return;}
-    const request=++this.request;if(!reroute){this.pin=[...point];this.target=null;this.route=null;this.hud.hidden=true;this.draw();this.status.textContent='Calculating road route…';}
+    const request=++this.request;if(!reroute){this.arrivalUntil=0;this.pin=[...point];this.target=null;this.route=null;this.hud.hidden=true;this.draw();this.status.textContent='Calculating road route…';}
     try{const route=await this.api('route',{start:JSON.stringify([p.x,p.y]),end:JSON.stringify(point)});if(request!==this.request)return;this.target=route.destination;this.route=route;this.name=name||route.destination_name;this.lastReroute=performance.now();this.progress=0;this.guide();this.draw();}
     catch(e){if(request===this.request){if(!reroute){this.target=null;this.route=null;this.hud.hidden=true;}this.status.textContent='Waypoint marked. '+e.message;this.draw();}}
   }
@@ -162,7 +162,7 @@ class GPS {
     if(!accepted){this.status.textContent="Fast travel unavailable here. Choose a developed street and try again.";return false;}
     this.clear(true);this.close(true);return true;
   }
-  clear(silent=false){if(this.pin&&this.opened&&!silent)window.rocUISound?.('ui-close');++this.request;this.pin=null;this.target=null;this.route=null;this.hud.hidden=true;this.status.textContent='Waypoint cleared. Click to place another.';this.draw();}
+  clear(silent=false){if(this.pin&&this.opened&&!silent)window.rocUISound?.('ui-close');++this.request;this.arrivalUntil=0;this.pin=null;this.target=null;this.route=null;this.hud.hidden=true;this.status.textContent='Waypoint cleared. Click to place another.';this.draw();}
   drawRoute(ctx,project){
     if(!this.route?.points.length)return;
     const points=this.route.points.slice(this.progress||0);
@@ -192,8 +192,10 @@ class GPS {
     const source=this.box.querySelector('.gps-source');
     if(this.viewport.key)source.textContent=this.viewport.referenceRoads?'Census TIGER 2026 · Routes follow developed streets.':'Showing developed streets only.';
     const w=this.canvas.clientWidth,h=this.canvas.clientHeight;if(!w||!h)return;const d=Math.min(devicePixelRatio||1,2);this.canvas.width=w*d;this.canvas.height=h*d;this.ctx.setTransform(d,0,0,d,0,0);this.drawMap(this.ctx,w,h,this.center,this.scale,this.viewport.roads,true);}
-  guide(){
-    const p=this.position(),route=this.route;if(!p||!route)return;
+  guide(now=performance.now()){
+    const p=this.position(),route=this.route;
+    if(!route){if(this.arrivalUntil&&now>=this.arrivalUntil){this.arrivalUntil=0;this.hud.hidden=true;}return;}
+    if(!p)return;
     const points=route.points;
     let best=Infinity,idx=0,tail=0;
     for(let i=0;i<points.length-1;i++){const a=points[i],b=points[i+1],dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,((p.x-a[0])*dx+(p.y-a[1])*dy)/l)):0,d=Math.hypot(p.x-a[0]-dx*t,p.y-a[1]-dy*t);if(d<best){best=d;idx=i;tail=(1-t)*Math.sqrt(l);}}
@@ -204,7 +206,11 @@ class GPS {
     const text=arrival?'Destination reached':this.name+' · '+window.ROCUnits.distance(left)+' remaining · ~'+Math.max(1,Math.ceil(left/(p.driving?13.4:2.1)/60))+' min'+turn;
     this.status.textContent=text;this.hud.querySelector('div').textContent=text;this.hud.hidden=false;this.mini.hidden=!this.showMini;
     if(this.showMini){this.miniViewport.update(this.snapshot()?.id,[p.x-420,p.y-340,p.x+420,p.y+340],.25);this.drawMap(this.mini.getContext('2d'),210,170,[p.x,p.y],.25,this.miniViewport.key?this.miniViewport.roads:this.viewport.roads,false);}
-    if(arrival){this.target=null;this.route=null;this.pin=null;this.draw();return;}
+    if(arrival){
+      // Invalidate any asynchronous reroute for the now-retired waypoint.
+      // Keep the confirmation briefly, then return the HUD to free roam.
+      ++this.request;this.target=null;this.route=null;this.pin=null;this.arrivalUntil=now+3000;this.mini.hidden=true;this.draw();return;
+    }
     if(best>60&&performance.now()-this.lastReroute>3500){this.lastReroute=performance.now();this.navigate(this.target,this.name,true);}
   }
   tick(input,now,dt){
@@ -218,7 +224,7 @@ class GPS {
       if(x||y){this.center=[this.center[0]+x*dt*230/this.scale,this.center[1]+y*dt*230/this.scale];this.changed();}
       if(z)this.zoom(Math.exp(z*dt*1.6));
     }
-    if(now-this.lastTick>700){this.lastTick=now;this.guide();}
+    if(now-this.lastTick>700){this.lastTick=now;this.guide(now);}
     return this.opened;
   }
 }
