@@ -659,7 +659,7 @@ export class Traffic {
       const length=e.len-margin*2,n=Math.max(1,Math.ceil(length/9));
       for(let i=0;i<n;i++){
         const s=margin+(i+.5)*length/n,q=along(e,s),d=Math.hypot(q.x-center.x,q.y-center.y);
-        if(d<115)slots.push({e,s,q});
+        if(d<115)slots.push({e,s,q,ahead:along(e,Math.min(e.len,s+13))});
       }
     }
     this.pedSlotCache={key,slots};return slots;
@@ -669,12 +669,26 @@ export class Traffic {
     // Sample several nearby legal candidates; favor walking toward the player's
     // neighborhood from the edge of view, rather than spawning a full grid away.
     let best=null;
-    for(let i=0;i<18;i++){
-      const slot=slots[Math.floor(this.rand()*slots.length)],{e,s}=slot;
+    // A cheap geometry-only shortlist catches narrow portrait approaches
+    // which a random sample of all neighborhood slots would rarely hit.
+    // Exact frustum, painted pavement and collision checks still decide spawn.
+    const forward=ctx.viewer;
+    const halfWidth=Math.tan((forward?.fov||62)*Math.PI/360)*(forward?.aspect||1);
+    const approaches=forward?slots.filter(({q,ahead})=>{
+      const dx=q.x-P.x,dy=q.y-P.y,d=Math.hypot(dx,dy);
+      if(d<15||d>88)return false;
+      const x=ahead.x-P.x,y=ahead.y-P.y,front=x*forward.x+y*forward.y;
+      return front>4&&front<78&&Math.abs(x*forward.y-y*forward.x)<halfWidth*front+3;
+    }):[];
+    for(let i=0;i<20;i++){
+      const sample=i<12&&approaches.length?approaches:slots;
+      const slot=sample[Math.floor(this.rand()*sample.length)],{e,s}=slot;
       const p=this.pedPoint(e,s,(this.rand()<.5?-1:1)*(e.half+2.2),ctx,true);
       if(!p||ctx.sidewalk?.(p.x,p.y)!==true||!ctx.hidden(p.x,p.y))continue;
       const d=Math.hypot(p.x-P.x,p.y-P.y);
       if(d<17||d>85||this.peds.some(o=>Math.hypot(o.x-p.x,o.y-p.y)<2.2))continue;
+      // Keep a small natural spread, not a line of people on one narrow path.
+      if(this.peds.filter(o=>o.e?.road===e.road&&Math.hypot(o.x-p.x,o.y-p.y)<12).length>=3)continue;
       const local=streetLife(p.x,p.y,this.hour,this.rain,this.day);if(local.lot)continue;
       const approach=(Math.cos(p.heading)*(P.x-p.x)+Math.sin(p.heading)*(P.y-p.y))/d;
       const front=ctx.viewer?(ctx.viewer.x*(p.x-P.x)+ctx.viewer.y*(p.y-P.y))/d:0;
@@ -962,8 +976,12 @@ export class Traffic {
   // Personality (world_sim.PERSONAS): walking pace and what they do when they pause.
   person(p,ctx={}) {
     p.persona = this.pedestrianPersona(ctx);
-    if (this.regional && this.rand() < streetLife(p.x,p.y,this.hour,this.rain,this.day).recreation*.75)
-      p.persona = this.rand()<.35 ? 'jogger' : 'stroller';
+    if(this.regional){
+      const place=streetLife(p.x,p.y,this.hour,this.rain,this.day);
+      if(p.e.walkway&&!ctx.rain&&place.park>.25&&this.hour>=7&&this.hour<23&&this.rand()<.55)
+        p.persona=this.rand()<.5?'stroller':'talker';
+      else if(this.rand()<place.recreation*.75)p.persona=this.rand()<.35?'jogger':'stroller';
+    }
     p.pace = paceFor(p.persona) * (.9 + this.rand() * .2); p.speed = p.pace; p.act = null; p.actT = 0; p.wary = 0; p.motion = 0; this.pedJourney(p); return p; }
   // The player talks to a pedestrian: they stop, turn to face the player, and listen for a few seconds.
   talkTo(p, at) { if (!['walk', 'wait'].includes(p.state)) return false; p.act = 'listen'; p.actT = 4; p.heading = Math.atan2(at.y - p.y, at.x - p.x); return true; }
@@ -1041,8 +1059,8 @@ export class Traffic {
     this.pedRetireT=Math.max(0,(this.pedRetireT||0)-dt);
     if((this.peds.length>maxPeds||this.regional&&this.peds.length>=maxPeds)&&this.pedRetireT===0&&ctx.sidewalk){
       this.pedRetireT=.6;
-      const underserved=this.regional&&!this.peds.some(p=>Math.hypot(p.x-P.x,p.y-P.y)<65&&!ctx.hidden(p.x,p.y));
-      const retireRadius=this.peds.length>maxPeds?75:underserved?65:105;
+      const underserved=this.regional&&this.peds.filter(p=>Math.hypot(p.x-P.x,p.y-P.y)<65&&!ctx.hidden(p.x,p.y)).length<Math.min(3,Math.ceil(maxPeds*.18));
+      const retireRadius=this.peds.length>maxPeds?75:underserved?55:105;
       const p=this.peds.find(p=>p.state==='walk'&&!p.cross&&!p.act&&!p.visit&&!p.fromBus&&Math.hypot(p.x-P.x,p.y-P.y)>retireRadius&&ctx.hidden(p.x,p.y));
       if(p){this.peds=this.peds.filter(q=>q!==p);this.pedRetireT=1.5;}
     }
@@ -1212,7 +1230,7 @@ export class Traffic {
         else if (p.act === 'talk') { const o = this.peds.find(q => q.id === p.with); if (!o || o.act !== 'talk') p.actT = 0; else p.heading = Math.atan2(o.y - p.y, o.x - p.x); }
         continue;
       }
-      if (!ctx.rain && p.s > 4 && p.s < p.e.len - 10) for (const [act, perMin] of PERSONAS[p.persona]?.idle || []) {
+      if (!ctx.rain && (p.e.walkway?p.s>2&&p.s<p.e.len-2:p.s>4&&p.s<p.e.len-10)) for (const [act, perMin] of PERSONAS[p.persona]?.idle || []) {
         if (act === 'talk') {
           if(p.socialCooldown>0)continue;
           // Social people pause when they actually encounter someone within
