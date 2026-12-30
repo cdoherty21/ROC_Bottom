@@ -3,7 +3,7 @@
 // camera (tickTrees picks them), a light `far` one for the rest of the street and a very light `dist` one beyond. Leaf normals point out of the crown so it shades as a volume.
 // Shapes are generic (maple / linden / honey locust habit); species are unknown.
 import * as THREE from '/vendor/three.module.min.js';
-import {treeLook,treeKey,barkRadius,nearTreeBudget,trunkScale} from '/vegetation_core.mjs';
+import {treeLook,treeKey,barkRadius,nearTreeBudget,trunkScale,treeBarkTint} from '/vegetation_core.mjs';
 import {TREE_INVENTORY} from '/tree_inventory.mjs';
 import {mergeGeometries} from '/vendor/three_addons.js';
 
@@ -23,11 +23,15 @@ function limb(a, b, r0, r1, sides = 6, v0 = 0) {
 // separate cylinders met with visible seams; shared rings supply a continuous
 // silhouette/normal and continuous axial UVs for the existing bark material.
 function barkTube(points,radii,sides,seed,flare=false){
-  const pos=[],uv=[],index=[],q=new THREE.Quaternion(),v=V3(),dir=V3();let along=0;
+  const pos=[],uv=[],index=[],q=new THREE.Quaternion(),turn=new THREE.Quaternion(),v=V3(),dir=V3(),last=V3();let along=0;
   for(let i=0;i<points.length;i++){
     const a=points[i],prev=points[Math.max(0,i-1)],next=points[Math.min(points.length-1,i+1)];
     if(i)along+=a.distanceTo(prev);
-    dir.subVectors(next,prev).normalize();q.setFromUnitVectors(UP,dir);
+    dir.subVectors(next,prev).normalize();
+    // Transport the ring frame along the branch instead of re-projecting
+    // from world-up at every bend (which twists the bark and seams).
+    if(i)q.premultiply(turn.setFromUnitVectors(last,dir)).normalize();else q.setFromUnitVectors(UP,dir);
+    last.copy(dir);
     for(let j=0;j<=sides;j++){
       const theta=j/sides*Math.PI*2,r=barkRadius(radii[i],theta,along,seed,flare?Math.exp(-a.y*44):0);
       v.set(Math.cos(theta)*r,0,Math.sin(theta)*r).applyQuaternion(q).add(a);
@@ -54,24 +58,45 @@ function archetype(seed, kind) {
   // Trunk with a root flare and a slight lean, carrying on as the leader through the crown.
   const lean = V3(J(.05), 0, J(.05)), axis = t => V3(lean.x * t + .012 * Math.sin(t * 9 + seed), t, lean.z * t + .012 * Math.cos(t * 7 + seed)), rad = t => .0205 * Math.pow(1 - t * .97, .85) + .002;
   const stops = [...new Set([0, .025, .1, hb.trunk * .6, hb.trunk, .42, .56, .70, .83, .93])].sort((a,b)=>a-b);
-  near.push(barkTube(stops.map(axis),stops.map(t=>rad(t)*(t===0?1.25:1)),12,seed,true));
+  const stemStops=[...stops,.0125,.055].sort((a,b)=>a-b);
+  near.push(barkTube(stemStops.map(axis),stemStops.map(t=>rad(t)*(t===0?1.25:1)),12,seed,true));
   // Low buttress roots fade into the soil, independently seeded so neither
   // the established branch layout nor distant canopy changes.
   const roots=rng(seed*971+39);for(let i=0,n=hb.evergreen?4:5;i<n;i++){const a=i*2*Math.PI/n+(roots()-.5)*.48,d=V3(Math.cos(a),0,Math.sin(a)),len=.032+roots()*.037;const start=axis(.022).addScaledVector(d,.010),mid=axis(.008).addScaledVector(d,len*.5),end=axis(-.004).addScaledVector(d,len);near.push(barkTube([start,mid,end],[.017,.010,.0016],6,seed+i));}
   const nearStemCount=near.length;
   for (let i = 1; i < stops.length; i++) { const a = stops[i - 1], b = stops[i], k = a === 0 ? 1.55 : 1; if (i > 1) { if (i < 8) far.push(limb(axis(a), axis(b), rad(a), rad(b), i < 6 ? 6 : 4, a * 8)); } else far.push(limb(axis(0), axis(.1), rad(0) * 1.3, rad(.1), 6)); }
   const spray = (p, dir, size) => sprays.push({p, dir: dir.clone().normalize(), size});
-  const twig = (a, d, len, rr) => { const m = a.clone().addScaledVector(d, len * .5), e = m.clone().addScaledVector(d.clone().add(V3(J(.5), .12, J(.5))).normalize(), len * .5); near.push(limb(a, m, rr, rr * .7, 3), limb(m, e, rr * .7, rr * .3, 3)); spray(m, d.clone().add(V3(J(.9), J(.4), J(.9))), .105 + r() * .03); spray(e, d, .115 + r() * .035); return e; };
+  // Independent detail seed: never consume the crown RNG or move a leaf
+  // spray, and keep the original far/dist skeleton and bounds unchanged.
+  const detail=rng(seed*1571+71);let twigNo=0;
+  const twig = (a, d, len, rr) => {
+    const m = a.clone().addScaledVector(d, len * .5), e = m.clone().addScaledVector(d.clone().add(V3(J(.5), .12, J(.5))).normalize(), len * .5);
+    near.push(barkTube([a,m,e],[rr,rr*.68,rr*.27],3,seed+twigNo));
+    // Fine fork on one third of terminal shoots, kept within the existing
+    // spray radius. Broadleaf winter silhouettes need smaller twigs, not
+    // just a tree-shaped trunk. Needles keep their existing branch pattern.
+    if(!hb.evergreen&&twigNo%3===0){
+      const side=V3().crossVectors(d,UP).normalize();if(side.lengthSq()<.01)side.set(1,0,0);
+      const f=detail()<.5?-1:1,origin=m.clone().lerp(e,.24+detail()*.24);
+      const tip=origin.clone().addScaledVector(d,len*(.23+detail()*.28)).addScaledVector(side,f*len*(.29+detail()*.30)).add(V3(0,len*(.11+detail()*.18),0));
+      near.push(limb(origin,tip,rr*.49,rr*.055,3));
+    }
+    twigNo++;
+    spray(m, d.clone().add(V3(J(.9), J(.4), J(.9))), .105 + r() * .03); spray(e, d, .115 + r() * .035); return e;
+  };
   for (let i = 0; i < hb.limbs; i++) {
     const t = i / (hb.limbs - 1), h = hb.trunk + (.90 - hb.trunk) * t * .95, ang = i * 2.39996 + J(.5), out = V3(Math.cos(ang), 0, Math.sin(ang)), reach = hb.crown(t) * (.77 + r() * .46), rise = hb.rise * (1 - .25 * t) * reach;
     const a = axis(h), r0 = rad(h) * .62, pts = [a]; for (let k = 1; k <= 3; k++) { const f = k / 3; pts.push(a.clone().addScaledVector(out, reach * f).add(V3(J(.035), rise * (f * .8 + .2 * f * f) , J(.035)))); }
-    near.push(barkTube(pts,[r0*.87,r0*.63,r0*.39,r0*.15],6,seed+i));
+    const collar=pts[0].clone().lerp(pts[1],.17);
+    near.push(barkTube([pts[0],collar,...pts.slice(1)],[r0*.87,r0*.96,r0*.63,r0*.39,r0*.15],6,seed+i));
     far.push(limb(a, pts[2], r0, r0 * .4, 3));
     const side = V3(-out.z, 0, out.x), n = hb.evergreen ? 3 : 5;
     for (let k = 0; k < n; k++) {                                              // side branches left and right, then twigs off them
       const f = .34 + .62 * k / (n - 1), q = Math.min(2, Math.floor(f * 3)), b = pts[q].clone().lerp(pts[q + 1], f * 3 - q), s = k % 2 ? 1 : -1, L = reach * (.50 - .24 * f) * (.8 + r() * .5);
       const d = out.clone().multiplyScalar(.55).addScaledVector(side, s * (.75 + J(.3))).add(V3(0, (hb.evergreen ? .08 : .32) + J(.5), 0)).normalize(), e = b.clone().addScaledVector(d, L);
-      near.push(limb(b, e, r0 * .32, r0 * .14, 4)); twig(e, d, .05 + r() * .03, r0 * .13);
+      // Tapered continuous bark on the smaller side limbs, with the
+      // same four-sided section and triangle count as the original arm.
+      near.push(barkTube([b,e],[r0*.32,r0*.14],4,seed+i*17+k)); twig(e, d, .05 + r() * .03, r0 * .13);
       for (let j = 0; j < 2; j++) twig(b.clone().lerp(e, .35 + .4 * j + J(.15)), d.clone().addScaledVector(side, (j ? 1 : -1) * .8).add(V3(J(.6), .25 + J(.5), J(.6))).normalize(), .045 + r() * .03, r0 * .11);
     }
     twig(pts[3], out.clone().add(V3(0, .6, 0)).normalize(), .06, r0 * .16);
@@ -137,20 +162,20 @@ const planted = new Set(); // one record per chunk: {group, buckets: [{k, trees:
 // leafMat should have vertexColors on (CROWN in play3d.js); instance colours vary the foliage per tree.
 export function plantTrees(trees, group, {groundAt, woodMat, leafMat, seed = 1, shadows = true}) {
   const arch = treeArchetypes(), lists = arch.map(() => []), rec = {group, buckets: []};
-  trees.forEach(t => {const [x,y,h,r]=t; const look=treeLook(x,y,h,r||h*.3,t[5]||TREE_INVENTORY[treeKey(x,y)]);lists[look.k].push({t,look,record:t[5]});});
+  trees.forEach(t => {const [x,y,h,r]=t; const source=t[5]||TREE_INVENTORY[treeKey(x,y)],look=treeLook(x,y,h,r||h*.3,source);lists[look.k].push({t,look,record:t[5],bark:treeBarkTint(x,y,source)});});
   const q = new THREE.Quaternion(), s = V3(), p = V3();
   lists.forEach((list, k) => {
     if (!list.length) return;
-    const B = {k, trees: list.map(({t:[x,y,h,r],look,record}) => {
+    const B = {k, trees: list.map(({t:[x,y,h,r],look,record,bark}) => {
       // Height from LiDAR; the crown width follows the measured radius but only within 25-30 % of the archetype's own shape.
       const hh = Math.max(4, h), rr = Math.max(1.6, Math.min(7, r || hh * .3)), sxz = hh * Math.max(.75, Math.min(1.3, rr / (hh * arch[k].ratio)));
       const matrix=new THREE.Matrix4().compose(p.set(x, groundAt(x,y)-.02,-y),q.setFromAxisAngle(UP,look.angle),s.set(sxz*look.width,hh,sxz*look.depth));
       const scale=trunkScale(hh,sxz*Math.sqrt(look.width*look.depth),record,arch[k].normalizer);
       const stem=matrix.clone().scale(V3(scale,1,scale));
-      return {matrix,stem,x,z:-y,k,color:look.color,level:1};
+      return {matrix,stem,x,z:-y,k,color:look.color,bark,level:1};
     })};
     for (const lod of ['far', 'dist']) {
-      const g = arch[k][lod], wood = new THREE.InstancedMesh(g.wood, woodMat, list.length), leaves = new THREE.InstancedMesh(g.leaves, leafMat, list.length); leaves.setColorAt(0, new THREE.Color(1, 1, 1));
+      const g = arch[k][lod], wood = new THREE.InstancedMesh(g.wood, woodMat, list.length), leaves = new THREE.InstancedMesh(g.leaves, leafMat, list.length); leaves.setColorAt(0, new THREE.Color(1, 1, 1)); wood.setColorAt(0,new THREE.Color(1,1,1));
       B.trees.forEach((t, i) => { wood.setMatrixAt(i, t.matrix); leaves.setMatrixAt(i, t.matrix); }); wood.castShadow = leaves.castShadow = shadows; leaves.receiveShadow = true; wood.computeBoundingSphere(); leaves.computeBoundingSphere(); group.add(wood, leaves); B[lod] = {wood, leaves};
     }
     deal(B); rec.buckets.push(B);
@@ -161,8 +186,8 @@ const tint = new THREE.Color();
 function deal(B, winter = false) {
   for (const [lod, level] of [['far', 1], ['dist', 0]]) {
     const {wood, leaves} = B[lod]; let n = 0;
-    for (const t of B.trees) if (t.level === level) { wood.setMatrixAt(n, t.matrix); leaves.setMatrixAt(n, t.matrix); leaves.setColorAt(n, tint.setRGB(...t.color)); n++; }
-    wood.count = leaves.count = n; wood.visible = n > 0; leaves.visible = n > 0 && (!winter || B.k === 4); wood.instanceMatrix.needsUpdate = leaves.instanceMatrix.needsUpdate = leaves.instanceColor.needsUpdate = true;
+    for (const t of B.trees) if (t.level === level) { wood.setMatrixAt(n, t.matrix); wood.setColorAt(n,tint.setRGB(...t.bark)); leaves.setMatrixAt(n, t.matrix); leaves.setColorAt(n, tint.setRGB(...t.color)); n++; }
+    wood.count = leaves.count = n; wood.visible = n > 0; leaves.visible = n > 0 && (!winter || B.k === 4); wood.instanceMatrix.needsUpdate = wood.instanceColor.needsUpdate = leaves.instanceMatrix.needsUpdate = leaves.instanceColor.needsUpdate = true;
   }
 }
 
@@ -171,14 +196,14 @@ let pool = null, lastAt = V3(1e9, 0, 0), lastTime = 0, lastWinter = null;
 export function tickTrees(scene, camera, {woodMat, leafMat, low = false, shadows = true,winter=false}) {
   const now = performance.now(); if (now - lastTime < 350) return; lastTime = now;
   const cap = nearTreeBudget(low), range = low ? 42 : 70, mid = low ? 85 : 150, c = camera.position, arch = treeArchetypes();
-  if (!pool) { pool = arch.map(a => { const g = new THREE.Group(), w = new THREE.InstancedMesh(a.near.wood, woodMat, cap), stem=new THREE.InstancedMesh(a.near.stem,woodMat,cap), l = new THREE.InstancedMesh(a.near.leaves, leafMat, cap); w.count = stem.count = l.count = 0; w.frustumCulled = stem.frustumCulled = l.frustumCulled = false; w.castShadow = stem.castShadow = l.castShadow = shadows; l.receiveShadow = true; l.setColorAt(0, new THREE.Color(1, 1, 1)); g.add(w, stem, l); stem.name='Inventory DBH stems'; g.name = 'near trees'; scene.add(g); return {w, stem, l}; }); }
+  if (!pool) { pool = arch.map(a => { const g = new THREE.Group(), w = new THREE.InstancedMesh(a.near.wood, woodMat, cap), stem=new THREE.InstancedMesh(a.near.stem,woodMat,cap), l = new THREE.InstancedMesh(a.near.leaves, leafMat, cap); w.count = stem.count = l.count = 0; w.frustumCulled = stem.frustumCulled = l.frustumCulled = false; w.castShadow = stem.castShadow = l.castShadow = shadows; l.receiveShadow = true; l.setColorAt(0, new THREE.Color(1, 1, 1)); w.setColorAt(0,new THREE.Color(1,1,1));stem.setColorAt(0,new THREE.Color(1,1,1)); g.add(w, stem, l); stem.name='Inventory DBH stems'; g.name = 'near trees'; scene.add(g); return {w, stem, l}; }); }
   let fresh = false; for (const rec of planted) { if (!rec.group.parent) { if (rec.live) planted.delete(rec); continue; } if (!rec.live) { rec.live = true; fresh = true; } }
   if (!fresh && winter === lastWinter && c.distanceTo(lastAt) < 2.5) return;
   const near = [], turned = winter !== lastWinter; lastWinter = winter; lastAt.copy(c);
   for (const rec of planted) if (rec.live) for (const B of rec.buckets) for (const t of B.trees) { t.d = Math.hypot(t.x - c.x, t.z - c.z); if (t.d < range) near.push(t); }
   near.sort((a, b) => a.d - b.d); near.length = Math.min(near.length, cap); const next = new Set(near);
   for (const rec of planted) if (rec.live) for (const B of rec.buckets) { let moved = turned; for (const t of B.trees) { const l = next.has(t) ? 2 : t.d < mid + (t.level ? 8 : -8) ? 1 : 0; if (l !== t.level) { t.level = l; moved = true; } } if (moved) deal(B, winter); }
-  pool.forEach(({w, stem, l}, k) => { let n = 0; for (const t of near) if (t.k === k) { w.setMatrixAt(n, t.matrix); stem.setMatrixAt(n,t.stem); l.setMatrixAt(n, t.matrix); l.setColorAt(n, tint.setRGB(...t.color)); n++; } w.count = stem.count = l.count = n; w.visible=stem.visible=n>0;l.visible=n>0&&(!winter||k===4); w.instanceMatrix.needsUpdate = stem.instanceMatrix.needsUpdate = l.instanceMatrix.needsUpdate = l.instanceColor.needsUpdate = true; });
+  pool.forEach(({w, stem, l}, k) => { let n = 0; for (const t of near) if (t.k === k) { w.setMatrixAt(n, t.matrix); stem.setMatrixAt(n,t.stem); w.setColorAt(n,tint.setRGB(...t.bark));stem.setColorAt(n,tint.setRGB(...t.bark)); l.setMatrixAt(n, t.matrix); l.setColorAt(n, tint.setRGB(...t.color)); n++; } w.count = stem.count = l.count = n; w.visible=stem.visible=n>0;l.visible=n>0&&(!winter||k===4); w.instanceMatrix.needsUpdate = w.instanceColor.needsUpdate = stem.instanceMatrix.needsUpdate = stem.instanceColor.needsUpdate = l.instanceMatrix.needsUpdate = l.instanceColor.needsUpdate = true; });
 }
 
 // Leaf atlas, 1024 x 1024: left = twig, right = clump; top = broadleaf, bottom = needles.
