@@ -246,6 +246,12 @@ export function createShell(api) {
 
   let t = 0;
   const shell = {
+    bootFailed(message) {
+      start.classList.add('gs-hide');storyMenu.classList.add('gs-hide');pause.classList.add('gs-hide');
+      window.rocLoading?.stop(loading);loading.classList.remove('gs-hide');
+      const tip=$('gs-tip');tip.textContent='Could not load Rochester: '+message;
+      const retry=document.createElement('button');retry.className='roc-campaign-back';retry.type='button';retry.textContent='Retry loading';retry.onclick=()=>location.reload();tip.after(retry);
+    },
     settings: s, get paused() { return paused || !playing; }, get playing() { return playing; }, get opaqueMenu() { return !playing || !loading.classList.contains('gs-hide'); }, openPause, closePause,
     tick(dt) {
       t += dt;
