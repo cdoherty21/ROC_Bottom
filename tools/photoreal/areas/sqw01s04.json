@@ -1,0 +1,71 @@
+{
+ "area": "sqw01s04",
+ "town": "Brighton",
+ "centre": [
+  -500,
+  -3500
+ ],
+ "radius": 720,
+ "checked": "2026-12-29",
+ "source": "NYS tax parcel centroid points (year, style, living area); outlines OpenStreetMap contributors (ODbL) and Microsoft Building Footprints (ODbL); heights USGS LiDAR",
+ "views": {
+  "sqw01s04-street": {
+   "note": "Elmwood Avenue, Brighton",
+   "x": -183,
+   "y": -3054,
+   "h": 1.7,
+   "yaw": 271,
+   "pitch": 3,
+   "fov": 75,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ },
+ "blocks": [
+  {
+   "key": "sqw01s0401",
+   "name": "Homes on Elmwood Avenue, Brighton (1)",
+   "street": "Elmwood Avenue",
+   "ids": [
+    "msft-7192-0",
+    "msft-10915-0",
+    "msft-11462-0",
+    "msft-14318-0",
+    "msft-6880-0"
+   ]
+  },
+  {
+   "key": "sqw01s0402",
+   "name": "Homes on Elmwood Avenue, Brighton (2)",
+   "street": "Elmwood Avenue",
+   "ids": [
+    "msft-12510-0",
+    "msft-7631-0",
+    "msft-4550-0",
+    "msft-13916-0",
+    "msft-7859-0",
+    "msft-14128-0"
+   ]
+  }
+ ],
+ "homes": {
+  "msft-12510-0": {"style":"Colonial","built":1955,"living":139,"height":null,"road":[-182.6,-3054.4],"street":"Elmwood Avenue","points":[[-189.18,-3028.68],[-180.24,-3031.85],[-176.95,-3022.83],[-185.81,-3019.56]]},
+  "msft-10915-0": {"style":"Split","built":1950,"living":171,"height":5.4,"road":[-375.8,-3057.8],"street":"Elmwood Avenue","points":[[-387.34,-3030.2],[-368.37,-3035.46],[-365.08,-3023.89],[-384.13,-3018.63]]},
+  "msft-13916-0": {"style":"Ranch","built":1953,"living":103,"height":4.9,"road":[-104.6,-3052.5],"street":"Elmwood Avenue","points":[[-100.2,-3026.43],[-99.71,-3010.78],[-107.6,-3010.53],[-107.79,-3016.64],[-113.0,-3016.48],[-113.29,-3026.03]]},
+  "msft-7631-0": {"style":"Colonial","built":1957,"living":118,"height":6.7,"road":[-168.4,-3054.2],"street":"Elmwood Avenue","points":[[-175.12,-3031.89],[-165.03,-3034.99],[-162.49,-3026.5],[-172.57,-3023.52]]},
+  "msft-11462-0": {"style":"Colonial","built":1941,"living":127,"height":7.9,"road":[-280.9,-3056.3],"street":"Elmwood Avenue","points":[[-276.01,-3029.43],[-278.98,-3028.12],[-276.35,-3022.2],[-281.81,-3019.8],[-288.11,-3033.61],[-279.68,-3037.43]]},
+  "msft-4550-0": {"style":"Ranch","built":1950,"living":129,"height":5.7,"road":[-138.7,-3053.7],"street":"Elmwood Avenue","points":[[-129.2,-3024.31],[-128.91,-3014.87],[-147.05,-3014.31],[-147.51,-3029.08],[-140.1,-3029.31],[-139.94,-3023.98]]},
+  "msft-14128-0": {"style":"Ranch","built":1962,"living":111,"height":5.0,"road":[-211.8,-3014.4],"street":"Howland Avenue","points":[[-187.97,-3010.6],[-196.9,-3007.21],[-204.99,-3028.97],[-196.05,-3032.24]]},
+  "msft-14318-0": {"style":"Colonial","built":1952,"living":125,"height":6.8,"road":[-260.7,-3055.8],"street":"Elmwood Avenue","points":[[-268.0,-3023.23],[-270.42,-3030.49],[-260.67,-3033.69],[-259.05,-3028.74],[-253.89,-3030.45],[-251.65,-3023.74],[-264.14,-3019.57],[-265.58,-3023.97]]},
+  "msft-7859-0": {"style":"Ranch","built":1950,"living":126,"height":4.8,"road":[-217.3,-3030.1],"street":"Howland Avenue","points":[[-229.49,-3036.54],[-223.97,-3016.26],[-233.75,-3013.62],[-239.34,-3033.79]]},
+  "msft-6880-0": {"style":"Ranch","built":1940,"living":194,"height":4.8,"road":[-330.1,-3031.3],"street":"David Avenue","points":[[-337.02,-3017.31],[-339.44,-3016.57],[-338.44,-3013.15],[-347.16,-3010.55],[-355.15,-3037.31],[-344.02,-3040.66]]},
+  "msft-7192-0": {"style":"Cape","built":1940,"living":140,"height":7.0,"road":[-399.2,-3058.2],"street":"Elmwood Avenue","points":[[-406.13,-3034.73],[-396.47,-3038.48],[-392.93,-3029.25],[-402.58,-3025.5]]}
+ }
+}

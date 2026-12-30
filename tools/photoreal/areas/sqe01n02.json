@@ -1,0 +1,62 @@
+{
+ "area": "sqe01n02",
+ "town": "Rochester",
+ "centre": [
+  1500,
+  2500
+ ],
+ "radius": 720,
+ "checked": "2026-12-29",
+ "source": "NYS tax parcel centroid points (year, style, living area); outlines OpenStreetMap contributors (ODbL) and Microsoft Building Footprints (ODbL); heights USGS LiDAR",
+ "views": {
+  "sqe01n02-street": {
+   "note": "Newcomb Street, Rochester",
+   "x": 1466,
+   "y": 2569,
+   "h": 1.7,
+   "yaw": 0,
+   "pitch": 3,
+   "fov": 75,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ },
+ "blocks": [
+  {
+   "key": "sqe01n0201",
+   "name": "Homes on Newcomb Street, Rochester",
+   "street": "Newcomb Street",
+   "ids": [
+    "msft-302022-0"
+   ]
+  },
+  {
+   "key": "sqe01n0202",
+   "name": "Homes on North Goodman Street, Rochester",
+   "street": "North Goodman Street",
+   "ids": [
+    "osm-relation-17356330"
+   ]
+  },
+  {
+   "key": "sqe01n0203",
+   "name": "Homes on Rustic Street, Rochester",
+   "street": "Rustic Street",
+   "ids": [
+    "msft-303964-0"
+   ]
+  }
+ ],
+ "homes": {
+  "msft-302022-0": {"style":"Old","built":1920,"living":106,"height":null,"road":[1466.0,2569.1],"street":"Newcomb Street","points":[[1492.95,2566.23],[1504.24,2565.66],[1504.65,2573.65],[1496.12,2574.13],[1495.91,2569.8],[1493.06,2569.89]]},
+  "msft-303964-0": {"style":"Bungalow","built":1922,"living":164,"height":3.9,"road":[1552.6,2715.5],"street":"Rustic Street","points":[[1595.15,2712.04],[1595.15,2720.04],[1588.15,2720.04],[1588.15,2712.03]]},
+  "osm-relation-17356330": {"style":"Ranch","built":1990,"living":96,"height":6.9,"road":[1733.0,2734.8],"street":"North Goodman Street","points":[[1745.27,2742.11],[1745.37,2725.97],[1753.18,2725.99],[1757.16,2726.1],[1757.13,2736.36],[1763.08,2736.41],[1763.07,2742.43],[1747.68,2742.12]]}
+ }
+}

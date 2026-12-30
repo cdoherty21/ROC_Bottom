@@ -3,7 +3,7 @@
 Writes photoreal/<name>/ (far.bin.gz, near.bin.gz, ao.webp, meta.json) and photoreal/tex/. Unchanged buildings are skipped. The bake is neutral: a white sky and no sun, with the
 real neighbours standing around, so photoreal3d.js can light the building at any hour and in any weather.
 Needs the real map for the neighbours (node tools/cloud.mjs map)."""
-import functools, gzip, hashlib, importlib, json, math, os, subprocess, sys, cv2, numpy as np
+import functools, gzip, hashlib, importlib, shutil, json, math, os, subprocess, sys, cv2, numpy as np
 from pathlib import Path
 import scene as sc, pack, granite, downtown as dt, mainblock as mb, midtown as mt, fourcorners as fc, towers as tw, deco as de, westmain as wm, civic as cv, fitzhugh as fh, cityblock as cb
 HERE = Path(__file__).resolve().parent; ROOT = HERE.parents[1]; OUT = ROOT/'photoreal'; TMP = Path(os.environ.get('ROC_TMP', '/tmp/pr/game')); TMP.mkdir(parents=True, exist_ok=True); MAP = ROOT/'.cloud/map'
@@ -118,11 +118,21 @@ def geometry(key):
     for v in (np.round(a[0], 3), np.round(a[3], 3), a[4].astype(np.uint8) if a[4].max() < BASE else np.array([hashlib.md5(n.encode()).digest()[0] if i >= BASE else i for i, n in enumerate(sc.MATS)], np.uint8)[a[4]], a[5]): h.update(np.ascontiguousarray(v+0).tobytes())
     return s, len(s.P), h.hexdigest()[:16]
 
+TRIED = ROOT/'.cloud/preview/photoreal'                                          # what a trial run on another branch has already lit (branch preview-buildings)
+def adopt(key, fits):
+    """Take a building from the trial run when it is exactly this one, so nothing is lit twice."""
+    f = TRIED/key/'meta.json'
+    if not f.exists() or not (TRIED/key/'ao.webp').exists() or not fits(json.load(open(f))): return False
+    shutil.rmtree(OUT/key, ignore_errors=True); shutil.copytree(TRIED/key, OUT/key); print(key, 'taken from the trial run', file=sys.stderr); return True
+
 def one(key, force=False):
     site = SITES[key]; f = OUT/key/'meta.json'; old = json.load(open(f)) if f.exists() else {}
     if site.get('quick') and not force and old.get('quick') == site['quick'] and old.get('look') == HOMELOOK and (OUT/key/'ao.webp').exists(): return
-    if NEED is not None and not old: NEED.append(key); return
-    s, own, digest = geometry(key); same = not force and old.get('src') == digest and (OUT/key/'ao.webp').exists(); look = hashlib.sha1(repr((PAINT, ROUGH, sorted(OLD), TEX, sorted(pack.TINT.items()))).encode()).hexdigest()[:12] if not site.get('quick') else HOMELOOK
+    if site.get('quick') and not force and adopt(key, lambda m: m.get('quick') == site['quick'] and m.get('look') == HOMELOOK): return
+    if NEED is not None and not old and not (TRIED/key).exists(): NEED.append(key); return
+    s, own, digest = geometry(key)
+    if not force and old.get('src') != digest and adopt(key, lambda m: m.get('src') == digest): old = json.load(open(f))
+    same = not force and old.get('src') == digest and (OUT/key/'ao.webp').exists(); look = hashlib.sha1(repr((PAINT, ROUGH, sorted(OLD), TEX, sorted(pack.TINT.items()))).encode()).hexdigest()[:12] if not site.get('quick') else HOMELOOK
     if NEED is not None:
         if not same: NEED.append(key)
         return

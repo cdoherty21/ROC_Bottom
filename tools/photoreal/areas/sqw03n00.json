@@ -1,0 +1,166 @@
+{
+ "area": "sqw03n00",
+ "town": "Rochester",
+ "centre": [
+  -2500,
+  500
+ ],
+ "radius": 720,
+ "checked": "2026-12-29",
+ "source": "NYS tax parcel centroid points (year, style, living area); outlines OpenStreetMap contributors (ODbL) and Microsoft Building Footprints (ODbL); heights USGS LiDAR",
+ "views": {
+  "sqw03n00-street": {
+   "note": "Jay Street, Rochester",
+   "x": -2867,
+   "y": 802,
+   "h": 1.7,
+   "yaw": 268,
+   "pitch": 3,
+   "fov": 75,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ },
+ "blocks": [
+  {
+   "key": "sqw03n0001",
+   "name": "Homes on Butler Street, Rochester",
+   "street": "Butler Street",
+   "ids": [
+    "osm-way-1381720712"
+   ]
+  },
+  {
+   "key": "sqw03n0002",
+   "name": "Homes on Campbell Street, Rochester",
+   "street": "Campbell Street",
+   "ids": [
+    "msft-308206-0"
+   ]
+  },
+  {
+   "key": "sqw03n0003",
+   "name": "Homes on Jay Street, Rochester (1)",
+   "street": "Jay Street",
+   "ids": [
+    "msft-274644-0",
+    "msft-306611-0",
+    "msft-304010-0",
+    "msft-308606-0",
+    "msft-274673-0",
+    "msft-308355-0",
+    "msft-308356-0"
+   ]
+  },
+  {
+   "key": "sqw03n0004",
+   "name": "Homes on Jay Street, Rochester (2)",
+   "street": "Jay Street",
+   "ids": [
+    "msft-304586-0"
+   ]
+  },
+  {
+   "key": "sqw03n0005",
+   "name": "Homes on Litchfield Street, Rochester",
+   "street": "Litchfield Street",
+   "ids": [
+    "osm-way-904223159"
+   ]
+  },
+  {
+   "key": "sqw03n0006",
+   "name": "Homes on Madison Street, Rochester",
+   "street": "Madison Street",
+   "ids": [
+    "osm-way-108283288",
+    "osm-way-108283281"
+   ]
+  },
+  {
+   "key": "sqw03n0007",
+   "name": "Homes on Orange Street, Rochester",
+   "street": "Orange Street",
+   "ids": [
+    "msft-304730-0",
+    "msft-308515-0"
+   ]
+  },
+  {
+   "key": "sqw03n0008",
+   "name": "Homes on Smith Street, Rochester (1)",
+   "street": "Smith Street",
+   "ids": [
+    "msft-306619-0"
+   ]
+  },
+  {
+   "key": "sqw03n0009",
+   "name": "Homes on Smith Street, Rochester (2)",
+   "street": "Smith Street",
+   "ids": [
+    "msft-304304-0",
+    "msft-303628-0",
+    "msft-306614-0",
+    "msft-306035-0"
+   ]
+  },
+  {
+   "key": "sqw03n0010",
+   "name": "Homes on West Broad Street, Rochester",
+   "street": "West Broad Street",
+   "ids": [
+    "msft-307372-0",
+    "msft-302616-0",
+    "msft-306812-0"
+   ]
+  },
+  {
+   "key": "sqw03n0011",
+   "name": "Homes on West Main Street, Rochester",
+   "street": "West Main Street",
+   "ids": [
+    "osm-way-1204750035",
+    "osm-way-1204750036",
+    "osm-way-1204750038",
+    "osm-way-1341562531"
+   ]
+  }
+ ],
+ "homes": {
+  "msft-302616-0": {"style":"Ranch","built":2019,"living":98,"height":9.4,"road":[-2453.9,742.4],"street":"West Broad Street","points":[[-2441.11,748.82],[-2430.27,759.48],[-2436.11,765.34],[-2446.95,754.56]]},
+  "msft-308356-0": {"style":"Ranch","built":2015,"living":121,"height":6.3,"road":[-2802.5,847.3],"street":"Walnut Street","points":[[-2816.21,852.2],[-2834.76,852.45],[-2834.86,843.89],[-2816.32,843.64]]},
+  "msft-306614-0": {"style":"Old","built":2015,"living":114,"height":8.9,"road":[-2662.4,905.7],"street":"Grape Street","points":[[-2683.41,900.83],[-2676.5,900.5],[-2676.07,911.72],[-2682.98,911.93]]},
+  "msft-307372-0": {"style":"Colonial","built":2019,"living":123,"height":9.3,"road":[-2463.0,751.9],"street":"West Broad Street","points":[[-2455.77,763.95],[-2450.81,758.57],[-2442.93,765.77],[-2447.89,771.15]]},
+  "msft-306611-0": {"style":"Ranch","built":2019,"living":98,"height":6.4,"road":[-2767.3,798.0],"street":"Jay Street","points":[[-2762.05,827.71],[-2770.74,827.98],[-2771.07,812.32],[-2762.29,812.15]]},
+  "msft-308355-0": {"style":"Ranch","built":2016,"living":98,"height":7.2,"road":[-2807.4,701.8],"street":"Walnut Street","points":[[-2820.56,708.71],[-2828.53,708.85],[-2828.69,695.96],[-2820.71,695.93]]},
+  "msft-308606-0": {"style":"Colonial","built":2016,"living":118,"height":7.9,"road":[-2935.7,668.8],"street":"Saxton Street","points":[[-2916.42,675.26],[-2922.85,675.24],[-2922.8,661.23],[-2916.37,661.25]]},
+  "msft-306035-0": {"style":"Old","built":2016,"living":114,"height":8.9,"road":[-2797.4,998.5],"street":"Walnut Street","points":[[-2787.83,988.6],[-2774.9,988.42],[-2774.63,1007.31],[-2787.4,1007.49],[-2787.51,998.82],[-2784.5,998.72],[-2784.53,995.28],[-2787.7,995.38]]},
+  "msft-306812-0": {"style":"Colonial","built":2019,"living":100,"height":8.5,"road":[-2449.6,801.3],"street":"Charles Street","points":[[-2451.82,791.17],[-2459.29,799.41],[-2467.84,791.79],[-2460.36,783.55]]},
+  "msft-304730-0": {"style":"Ranch","built":2016,"living":93,"height":5.6,"road":[-2624.5,675.2],"street":"Orange Street","points":[[-2621.42,648.87],[-2620.7,663.96],[-2628.82,664.33],[-2629.46,649.23]]},
+  "msft-304304-0": {"style":"Old","built":2016,"living":114,"height":8.8,"road":[-2778.7,928.2],"street":"Smith Street","points":[[-2788.68,917.7],[-2789.03,903.82],[-2769.84,903.33],[-2769.49,917.1],[-2777.79,917.25],[-2777.88,914.36],[-2781.78,914.48],[-2781.68,917.59]]},
+  "msft-274673-0": {"style":"Old","built":2015,"living":121,"height":null,"road":[-2930.0,839.2],"street":"Saxton Street","points":[[-2901.97,835.04],[-2901.77,841.6],[-2916.81,842.07],[-2917.01,835.52]]},
+  "msft-308206-0": {"style":"Ranch","built":2018,"living":109,"height":10.6,"road":[-2990.9,579.8],"street":"Campbell Street","points":[[-2986.97,554.19],[-2986.24,566.95],[-2996.23,567.49],[-2996.96,554.73]]},
+  "msft-306619-0": {"style":"Ranch","built":2019,"living":137,"height":8.7,"road":[-2994.4,935.7],"street":"Smith Street","points":[[-2990.84,922.73],[-2999.46,922.77],[-2999.52,905.43],[-2990.89,905.38]]},
+  "msft-304586-0": {"style":"Colonial","built":2018,"living":155,"height":8.5,"road":[-2598.7,792.3],"street":"Jay Street","points":[[-2602.97,780.02],[-2603.3,767.14],[-2595.65,767.01],[-2595.33,779.78]]},
+  "msft-274644-0": {"style":"Colonial","built":2021,"living":143,"height":7.0,"road":[-2867.4,801.6],"street":"Jay Street","points":[[-2875.13,790.73],[-2875.45,777.85],[-2862.76,777.56],[-2862.7,782.34],[-2860.74,782.28],[-2860.43,792.27],[-2868.32,792.52],[-2868.38,790.52]]},
+  "msft-303628-0": {"style":"Old","built":2015,"living":121,"height":9.3,"road":[-2696.0,925.7],"street":"Smith Street","points":[[-2699.98,912.14],[-2700,901.24],[-2693.16,901.25],[-2693.07,912.14]]},
+  "msft-308515-0": {"style":"Ranch","built":2016,"living":98,"height":5.5,"road":[-2575.7,673.5],"street":"Orange Street","points":[[-2580.85,647.37],[-2572.81,646.9],[-2571.84,662.1],[-2579.97,662.57]]},
+  "osm-way-108283288": {"style":"Old","built":1890,"living":163,"height":9.1,"road":[-2581.2,114.2],"street":"Madison Street","points":[[-2624.49,123.65],[-2624.93,108.98],[-2614.34,108.79],[-2614.35,111.86],[-2604.98,111.62],[-2605.19,109.87],[-2599.74,109.6],[-2599.59,110.89],[-2591.85,110.54],[-2591.7,118.69],[-2620.86,119.75],[-2620.94,123.45]]},
+  "osm-way-1204750035": {"style":"Old","built":1849,"living":236,"height":12.3,"road":[-2456.3,31.7],"street":"West Main Street","points":[[-2470.1,58.35],[-2468.18,51.32],[-2465.39,41.08],[-2464.82,38.98],[-2452.83,42.3],[-2456.63,55.89],[-2458.15,61.59]]},
+  "osm-way-904223159": {"style":"Bungalow","built":1830,"living":127,"height":3.1,"road":[-2389.7,218.3],"street":"Litchfield Street","points":[[-2430.46,224.75],[-2430.65,213.93],[-2423.48,213.8],[-2423.3,224.62]]},
+  "msft-304010-0": {"style":"Bungalow","built":1920,"living":183,"height":5.5,"road":[-2740.3,797.1],"street":"Jay Street","points":[[-2746.9,812.56],[-2739.09,812.42],[-2738.98,818.53],[-2731.57,818.41],[-2731.43,828.19],[-2729.24,828.12],[-2729.11,834.57],[-2746.6,834.89]]},
+  "osm-way-1204750038": {"style":"Old","built":1878,"living":151,"height":8.9,"road":[-2434.5,37.8],"street":"West Main Street","points":[[-2448.34,70.84],[-2445.03,59.11],[-2441.22,45.54],[-2431.49,48.26],[-2435.72,63.21],[-2440.59,61.85],[-2443.04,70.56]]},
+  "osm-way-1341562531": {"style":"Colonial","built":2001,"living":136,"height":10.0,"road":[-2400.9,41.0],"street":"West Main Street","points":[[-2409.5,21.89],[-2406.8,12.14],[-2395.04,15.37],[-2391.46,2.42],[-2381.91,5.03],[-2388.2,27.74]]},
+  "osm-way-1381720712": {"style":"Bungalow","built":1890,"living":257,"height":4.6,"road":[-2385.8,725.5],"street":"Butler Street","points":[[-2378.14,707.94],[-2356.22,683.01],[-2345.97,691.96],[-2367.9,716.89]]},
+  "osm-way-108283281": {"style":"Old","built":1915,"living":165,"height":10.7,"road":[-2581.5,102.6],"street":"Madison Street","points":[[-2615.42,107.37],[-2615.39,101.38],[-2604.59,101.16],[-2604.76,99.09],[-2603.08,99.04],[-2603.12,97.63],[-2599.01,97.51],[-2599.0,98.27],[-2592.19,98.4],[-2592.23,106.9]]},
+  "osm-way-1204750036": {"style":"Old","built":1900,"living":220,"height":7.4,"road":[-2444.5,35.0],"street":"West Main Street","points":[[-2456.63,55.89],[-2452.83,42.3],[-2441.22,45.54],[-2445.03,59.11]]}
+ }
+}

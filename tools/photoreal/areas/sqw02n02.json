@@ -1,0 +1,170 @@
+{
+ "area": "sqw02n02",
+ "town": "Rochester",
+ "centre": [
+  -1500,
+  2500
+ ],
+ "radius": 720,
+ "checked": "2026-12-29",
+ "source": "NYS tax parcel centroid points (year, style, living area); outlines OpenStreetMap contributors (ODbL) and Microsoft Building Footprints (ODbL); heights USGS LiDAR",
+ "views": {
+  "sqw02n02-street": {
+   "note": "Sullivan Street, Rochester",
+   "x": -1212,
+   "y": 2388,
+   "h": 1.7,
+   "yaw": 273,
+   "pitch": 3,
+   "fov": 75,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ },
+ "blocks": [
+  {
+   "key": "sqw02n0201",
+   "name": "Homes on Avenue A, Rochester",
+   "street": "Avenue A",
+   "ids": [
+    "msft-308743-0"
+   ]
+  },
+  {
+   "key": "sqw02n0202",
+   "name": "Homes on Carl Street, Rochester",
+   "street": "Carl Street",
+   "ids": [
+    "msft-274682-0"
+   ]
+  },
+  {
+   "key": "sqw02n0203",
+   "name": "Homes on Clifford Avenue, Rochester",
+   "street": "Clifford Avenue",
+   "ids": [
+    "osm-way-1174883490"
+   ]
+  },
+  {
+   "key": "sqw02n0204",
+   "name": "Homes on Conkey Avenue, Rochester",
+   "street": "Conkey Avenue",
+   "ids": [
+    "msft-306031-0"
+   ]
+  },
+  {
+   "key": "sqw02n0205",
+   "name": "Homes on Evergreen Street, Rochester (1)",
+   "street": "Evergreen Street",
+   "ids": [
+    "msft-274648-0"
+   ]
+  },
+  {
+   "key": "sqw02n0206",
+   "name": "Homes on Evergreen Street, Rochester (2)",
+   "street": "Evergreen Street",
+   "ids": [
+    "osm-way-1174883489"
+   ]
+  },
+  {
+   "key": "sqw02n0207",
+   "name": "Homes on Hoeltzer Street, Rochester",
+   "street": "Hoeltzer Street",
+   "ids": [
+    "osm-way-1130860363",
+    "osm-way-1130860362",
+    "osm-way-1130860361",
+    "osm-way-1130860364"
+   ]
+  },
+  {
+   "key": "sqw02n0208",
+   "name": "Homes on North Clinton Avenue, Rochester",
+   "street": "North Clinton Avenue",
+   "ids": [
+    "osm-way-1174300789",
+    "osm-way-1558946131",
+    "osm-way-1175218628",
+    "osm-way-1174300788",
+    "osm-way-1558946140"
+   ]
+  },
+  {
+   "key": "sqw02n0209",
+   "name": "Homes on Oakman Street, Rochester",
+   "street": "Oakman Street",
+   "ids": [
+    "osm-way-1175218627"
+   ]
+  },
+  {
+   "key": "sqw02n0210",
+   "name": "Homes on Sellinger Street, Rochester",
+   "street": "Sellinger Street",
+   "ids": [
+    "osm-way-1175218625"
+   ]
+  },
+  {
+   "key": "sqw02n0211",
+   "name": "Homes on Sullivan Street, Rochester",
+   "street": "Sullivan Street",
+   "ids": [
+    "osm-way-1559057128",
+    "osm-way-1559057129",
+    "osm-way-1559057130",
+    "osm-way-1559057131",
+    "osm-way-1559057132",
+    "osm-way-1559057133",
+    "osm-way-1559057134",
+    "osm-way-1559057135",
+    "osm-way-1559057152",
+    "osm-way-1559057153",
+    "osm-way-1559057154",
+    "osm-way-1559057155"
+   ]
+  }
+ ],
+ "homes": {
+  "msft-274682-0": {"style":"Old","built":1900,"living":171,"height":9.1,"road":[-1288.3,2698.7],"street":"Carl Street","points":[[-1283.23,2677.18],[-1283.05,2688.29],[-1290.2,2688.52],[-1290.28,2683.18],[-1294.68,2683.21],[-1294.78,2677.32]]},
+  "msft-274648-0": {"style":"Old","built":1870,"living":137,"height":null,"road":[-1867.5,2387.5],"street":"Evergreen Street","points":[[-1860.4,2380.62],[-1873.9,2381.05],[-1874.11,2374.38],[-1860.61,2373.96]]},
+  "osm-way-1174883489": {"style":"Old","built":1915,"living":108,"height":5.6,"road":[-1508.4,2376.7],"street":"Evergreen Street","points":[[-1512.88,2369.52],[-1512.8,2355.95],[-1505.69,2356.0],[-1505.71,2359.79],[-1503.97,2359.8],[-1504.03,2369.57]]},
+  "osm-way-1559057131": {"style":"Old","built":1915,"living":114,"height":7.1,"road":[-1169.1,2389.6],"street":"Sullivan Street","points":[[-1172.05,2381.2],[-1171.3,2363.61],[-1167.21,2363.78],[-1167.35,2367.03],[-1165.89,2367.09],[-1166.09,2371.86],[-1163.95,2371.95],[-1164.16,2376.95],[-1165.77,2376.92],[-1165.85,2381.47]]},
+  "osm-way-1130860363": {"style":"Ranch","built":2007,"living":96,"height":12.3,"road":[-1039.8,2281.1],"street":"Hoeltzer Street","points":[[-1043.52,2273.69],[-1043.46,2258.67],[-1035.32,2258.69],[-1035.37,2271.99],[-1039.84,2271.97],[-1039.85,2273.7]]},
+  "osm-way-1130860361": {"style":"Ranch","built":2007,"living":96,"height":5.6,"road":[-1009.1,2281.6],"street":"Hoeltzer Street","points":[[-1012.81,2274.49],[-1012.76,2259.47],[-1004.61,2259.49],[-1004.65,2272.79],[-1009.13,2272.78],[-1009.14,2274.49]]},
+  "osm-way-1559057132": {"style":"Old","built":1915,"living":118,"height":7.7,"road":[-1158.9,2389.9],"street":"Sullivan Street","points":[[-1162.41,2381.69],[-1161.83,2364.95],[-1156.7,2365.12],[-1156.92,2371.37],[-1152.79,2371.52],[-1153.0,2377.62],[-1155.56,2377.53],[-1155.72,2381.93]]},
+  "osm-way-1130860362": {"style":"Ranch","built":2007,"living":96,"height":5.6,"road":[-1024.4,2281.4],"street":"Hoeltzer Street","points":[[-1028.11,2274.26],[-1028.06,2259.24],[-1019.92,2259.27],[-1019.97,2272.56],[-1024.44,2272.56],[-1024.44,2274.27]]},
+  "osm-way-1130860364": {"style":"Old","built":1900,"living":126,"height":6.2,"road":[-1012.2,2281.6],"street":"Hoeltzer Street","points":[[-1016.05,2303.66],[-1015.87,2289.39],[-1008.93,2289.47],[-1009.1,2303.74]]},
+  "msft-308743-0": {"style":"Old","built":1910,"living":133,"height":8.9,"road":[-1168.8,2806.2],"street":"Avenue A","points":[[-1172.3,2761.16],[-1164.9,2761.15],[-1164.97,2769.16],[-1172.38,2769.17]]},
+  "osm-way-1559057153": {"style":"Colonial","built":2020,"living":292,"height":null,"road":[-1082.4,2392.4],"street":"Sullivan Street","points":[[-1086.28,2383.8],[-1086.26,2362.16],[-1077.2,2362.18],[-1077.23,2383.82]]},
+  "osm-way-1559057133": {"style":"Colonial","built":2020,"living":292,"height":null,"road":[-1145.0,2390.4],"street":"Sullivan Street","points":[[-1148.83,2382.48],[-1148.28,2361.59],[-1140.03,2361.81],[-1140.58,2382.69]]},
+  "osm-way-1559057152": {"style":"Ranch","built":2021,"living":97,"height":null,"road":[-1096.9,2391.9],"street":"Sullivan Street","points":[[-1099.63,2383.44],[-1099.61,2364.52],[-1093.07,2364.52],[-1093.09,2383.44]]},
+  "osm-way-1559057134": {"style":"Colonial","built":2020,"living":292,"height":null,"road":[-1126.3,2391.0],"street":"Sullivan Street","points":[[-1130.16,2382.88],[-1129.61,2361.98],[-1121.36,2362.19],[-1121.91,2383.09]]},
+  "osm-way-1559057128": {"style":"Old","built":1925,"living":173,"height":7.2,"road":[-1211.7,2388.3],"street":"Sullivan Street","points":[[-1215.18,2379.79],[-1214.95,2362.38],[-1210.82,2362.44],[-1210.87,2366.02],[-1205.88,2366.09],[-1205.93,2369.34],[-1206.66,2369.33],[-1206.76,2376.72],[-1208.43,2376.69],[-1208.47,2379.89]]},
+  "osm-way-1559057129": {"style":"Old","built":1900,"living":120,"height":6.4,"road":[-1190.1,2389.0],"street":"Sullivan Street","points":[[-1193.06,2380.57],[-1192.7,2364.22],[-1186.83,2364.35],[-1186.98,2371.17],[-1185.29,2371.2],[-1185.44,2378.05],[-1187.1,2378.02],[-1187.16,2380.7]]},
+  "osm-way-1559057154": {"style":"Old","built":1929,"living":250,"height":9.6,"road":[-1070.5,2393.5],"street":"Sullivan Street","points":[[-1068.85,2384.09],[-1068.76,2363.34],[-1063.57,2363.36],[-1063.59,2368.35],[-1061.0,2368.36],[-1061.02,2373.72],[-1059.46,2373.72],[-1059.48,2379.64],[-1061.3,2379.64],[-1061.33,2384.12]]},
+  "osm-way-1559057155": {"style":"Old","built":1920,"living":160,"height":8.3,"road":[-1055.0,2396.0],"street":"Sullivan Street","points":[[-1058.37,2384.03],[-1058.24,2366.57],[-1053.84,2366.6],[-1053.86,2369.68],[-1050.28,2369.7],[-1050.35,2380.18],[-1051.9,2380.17],[-1051.92,2382.53],[-1053.4,2382.52],[-1053.41,2384.06]]},
+  "osm-way-1559057135": {"style":"Old","built":1900,"living":161,"height":7.8,"road":[-1108.1,2391.5],"street":"Sullivan Street","points":[[-1111.09,2383.35],[-1110.79,2369.48],[-1104.1,2369.62],[-1104.41,2383.5]]},
+  "osm-way-1174300788": {"style":"Ranch","built":2021,"living":207,"height":5.8,"road":[-1322.5,2240.5],"street":"Kappel Place","points":[[-1330.45,2261.49],[-1328.5,2251.39],[-1315.12,2253.96],[-1318.56,2271.65],[-1328.59,2269.72],[-1327.11,2262.13]]},
+  "msft-306031-0": {"style":"Old","built":1910,"living":174,"height":6.0,"road":[-1846.9,2558.3],"street":"Conkey Avenue","points":[[-1804.38,2553.13],[-1792.5,2553.21],[-1792.52,2565.44],[-1804.4,2565.47]]},
+  "osm-way-1175218625": {"style":"Colonial","built":2003,"living":111,"height":5.5,"road":[-1221.5,2123.3],"street":"Sellinger Street","points":[[-1232.5,2161.9],[-1232.42,2151.62],[-1211.16,2151.78],[-1211.23,2162.06]]},
+  "osm-way-1559057130": {"style":"Bungalow","built":1910,"living":112,"height":5.5,"road":[-1180.1,2389.3],"street":"Sullivan Street","points":[[-1183.32,2380.87],[-1183.01,2362.11],[-1176.5,2362.22],[-1176.65,2371.74],[-1174.6,2371.77],[-1174.69,2377.13],[-1176.31,2377.1],[-1176.36,2380.97]]},
+  "osm-way-1174300789": {"style":"Bungalow","built":1920,"living":66,"height":5.2,"road":[-1289.8,2272.1],"street":"North Clinton Avenue","points":[[-1317.51,2271.51],[-1316.12,2264.61],[-1302.18,2267.36],[-1303.56,2274.26]]},
+  "osm-way-1175218628": {"style":"Old","built":1900,"living":151,"height":13.5,"road":[-1247.6,2277.8],"street":"Hoeltzer Street","points":[[-1254.09,2322.41],[-1253.83,2312.58],[-1250.18,2312.66],[-1242.38,2312.88],[-1242.64,2322.72]],"garages":[[-1246.1,2310.3,4.9]]},
+  "osm-way-1175218627": {"style":"Old","built":1860,"living":115,"height":7.8,"road":[-1455.7,2046.9],"street":"Oakman Street","points":[[-1462.58,2030.14],[-1462.19,2003.86],[-1448.67,2004.06],[-1448.74,2008.41],[-1447.0,2008.43],[-1447.12,2017.12],[-1448.87,2017.09],[-1449.07,2030.35]]},
+  "osm-way-1174883490": {"style":"Old","built":1910,"living":152,"height":6.9,"road":[-1716.4,2474.4],"street":"Clifford Avenue","points":[[-1723.57,2509.97],[-1723.54,2487.96],[-1709.81,2487.98],[-1709.84,2509.99]]},
+  "osm-way-1558946131": {"style":"Old","built":1900,"living":79,"height":7.6,"road":[-1291.9,2284.6],"street":"North Clinton Avenue","points":[[-1282.46,2291.68],[-1280.99,2282.36],[-1272.1,2282.74],[-1273.02,2292.58],[-1276.12,2292.28],[-1281.07,2291.82]]},
+  "osm-way-1558946140": {"style":"Garage","of":"osm-way-1175218628","built":1900,"living":0,"height":null,"road":[-1247.6,2277.8],"street":"Hoeltzer Street","points":[[-1250.29,2311.74],[-1250.31,2308.87],[-1241.98,2308.8],[-1241.96,2311.67]]}
+ }
+}

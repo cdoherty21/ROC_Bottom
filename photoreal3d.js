@@ -253,9 +253,10 @@ export function photorealActive(ids) {
 let last = 0, running = 0;
 export function tickPhotoreal(camera) {
   const now = performance.now(); if (!still) clock.value = now/1000%4200; if (!index || now-last < 200) return; last = now; const x = camera.position.x, y = -camera.position.z, up = camera.position.y, near = REACH(), jobs = [];
+  const homes = []; for (const e of entries) if (e.meta.place?.basis === 'records' && e.root.visible) homes.push(Math.max(0, Math.hypot(e.x-x, e.y-y)-e.r)); homes.sort((a, b) => a-b); const most = low ? 24 : 60, crowd = homes.length > most ? Math.max(90, homes[most]) : Infinity;   // dense city streets: detail for the nearest blocks, plain shapes behind them
   for (const e of entries) {
     const d = Math.max(0, Math.hypot(e.x-x, e.y-y)-e.r, up-e.meta.base-Math.max(...e.meta.solids.map(s => s.top))); e.d = d; if (e.busy) continue;
-    const on = e.root.visible, reach = low && e.meta.place?.basis === 'records' ? Math.min(view, 300) : view; // whole neighborhoods: phones keep only the nearer streets in memory
+    const on = e.root.visible, reach = e.meta.place?.basis === 'records' ? Math.min(view, low ? 300 : view, crowd) : view; // whole neighborhoods: phones keep only the nearer streets in memory
     if (e.level && (d > reach+(reach < view ? 90 : 240) || !on && d > view*.5)) { release(e); continue; }
     if (e.level === 2 && d > near*1.4+25) { drop(e, 'near'); e.level = 1; }
     if(e.fails>=RETRY_LIMIT||now<(e.retryAt||0))continue;

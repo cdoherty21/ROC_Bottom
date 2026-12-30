@@ -1,0 +1,112 @@
+{
+ "area": "sqw04n01",
+ "town": "Rochester",
+ "centre": [
+  -3500,
+  1500
+ ],
+ "radius": 720,
+ "checked": "2026-12-29",
+ "source": "NYS tax parcel centroid points (year, style, living area); outlines OpenStreetMap contributors (ODbL) and Microsoft Building Footprints (ODbL); heights USGS LiDAR",
+ "views": {
+  "sqw04n01-street": {
+   "note": "Lime Street, Rochester",
+   "x": -3300,
+   "y": 1086,
+   "h": 1.7,
+   "yaw": 268,
+   "pitch": 3,
+   "fov": 75,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ },
+ "blocks": [
+  {
+   "key": "sqw04n0101",
+   "name": "Homes on Child Street, Rochester",
+   "street": "Child Street",
+   "ids": [
+    "msft-304454-0",
+    "msft-308207-0"
+   ]
+  },
+  {
+   "key": "sqw04n0102",
+   "name": "Homes on Dewey Avenue, Rochester",
+   "street": "Dewey Avenue",
+   "ids": [
+    "osm-way-1497164055"
+   ]
+  },
+  {
+   "key": "sqw04n0103",
+   "name": "Homes on Lime Street, Rochester",
+   "street": "Lime Street",
+   "ids": [
+    "msft-302045-0",
+    "msft-307641-0",
+    "msft-307220-0",
+    "msft-308751-0",
+    "msft-304014-0",
+    "msft-302646-0",
+    "msft-307642-0"
+   ]
+  },
+  {
+   "key": "sqw04n0104",
+   "name": "Homes on Mart Place, Rochester",
+   "street": "Mart Place",
+   "ids": [
+    "msft-308611-0"
+   ]
+  },
+  {
+   "key": "sqw04n0105",
+   "name": "Homes on Masseth Street, Rochester",
+   "street": "Masseth Street",
+   "ids": [
+    "osm-way-1042767318"
+   ]
+  },
+  {
+   "key": "sqw04n0106",
+   "name": "Homes on Sherman Street, Rochester",
+   "street": "Sherman Street",
+   "ids": [
+    "osm-way-888279788"
+   ]
+  },
+  {
+   "key": "sqw04n0107",
+   "name": "Homes on Weicher Street, Rochester",
+   "street": "Weicher Street",
+   "ids": [
+    "msft-307644-0"
+   ]
+  }
+ ],
+ "homes": {
+  "msft-308751-0": {"style":"Colonial","built":2018,"living":119,"height":8.7,"road":[-3144.3,1080.6],"street":"Lime Street","points":[[-3153.03,1106.26],[-3153.59,1093.71],[-3145.05,1093.33],[-3144.96,1096.22],[-3141.39,1095.99],[-3141.48,1093.11],[-3134.24,1092.88],[-3133.76,1105.54]]},
+  "msft-302045-0": {"style":"Colonial","built":2018,"living":100,"height":8.5,"road":[-3299.8,1086.1],"street":"Lime Street","points":[[-3294.79,1059.81],[-3294.59,1071.47],[-3306.38,1071.62],[-3306.51,1059.95]]},
+  "osm-way-888279788": {"style":"Old","built":1900,"living":194,"height":8.0,"road":[-3360.9,1768.8],"street":"Sherman Street","points":[[-3353.16,1777.71],[-3348.85,1769.81],[-3337.42,1776.04],[-3339.27,1779.41],[-3336.67,1780.81],[-3339.15,1785.33]]},
+  "msft-307641-0": {"style":"Colonial","built":2018,"living":100,"height":8.6,"road":[-3260.9,1084.8],"street":"Lime Street","points":[[-3256.05,1059.92],[-3255.58,1072.24],[-3266.96,1072.71],[-3267.43,1060.39]]},
+  "msft-307642-0": {"style":"Colonial","built":2019,"living":119,"height":8.8,"road":[-3280.9,1038.5],"street":"Whitney Street","points":[[-3269.57,1039.11],[-3266.56,1039.02],[-3266.67,1035.46],[-3269.51,1035.66],[-3269.81,1028.89],[-3256.97,1028.26],[-3256.13,1047.03],[-3269.22,1047.55]]},
+  "osm-way-1042767318": {"style":"Old","built":1910,"living":112,"height":8.6,"road":[-3544.1,1071.8],"street":"Masseth Street","points":[[-3546.99,1084.97],[-3545.67,1084.87],[-3544.85,1084.32],[-3543.22,1084.27],[-3542.69,1084.77],[-3541.36,1084.7],[-3541.3,1088.12],[-3538.8,1087.93],[-3538.6,1092.22],[-3541.03,1092.37],[-3540.71,1096.65],[-3546.53,1097.05]]},
+  "msft-308207-0": {"style":"Ranch","built":2018,"living":109,"height":6.3,"road":[-3455.4,1073.6],"street":"Child Street","points":[[-3430.14,1077.63],[-3444.69,1078.2],[-3445.16,1068.32],[-3430.53,1067.64]]},
+  "msft-304014-0": {"style":"Ranch","built":2019,"living":99,"height":6.4,"road":[-3101.0,1058.9],"street":"Orchard Street","points":[[-3089.19,1050.66],[-3080.4,1050.5],[-3080.15,1066.16],[-3088.86,1066.33]]},
+  "msft-302646-0": {"style":"Old","built":1910,"living":112,"height":9.0,"road":[-3281.7,1015.3],"street":"Whitney Street","points":[[-3298.48,1025.35],[-3310.85,1025.52],[-3310.99,1015.96],[-3314.32,1015.95],[-3314.31,1011.17],[-3310.0,1011.15],[-3310.05,1006.92],[-3298.66,1006.79]]},
+  "msft-307220-0": {"style":"Colonial","built":2018,"living":113,"height":8.8,"road":[-3153.3,1080.9],"street":"Lime Street","points":[[-3150.63,1058.27],[-3149.88,1069.47],[-3157.18,1069.92],[-3157.87,1058.61]]},
+  "msft-304454-0": {"style":"Colonial","built":2019,"living":111,"height":8.1,"road":[-3457.7,1005.9],"street":"Child Street","points":[[-3435.46,1001.65],[-3435.47,1008.99],[-3445.49,1008.97],[-3445.47,1001.74]]},
+  "osm-way-1497164055": {"style":"Old","built":1910,"living":112,"height":7.7,"road":[-3151.0,1837.8],"street":"Dewey Avenue","points":[[-3193.39,1822.57],[-3191.07,1817.94],[-3188.97,1818.98],[-3186.16,1813.37],[-3167.58,1822.62],[-3172.72,1832.87]]},
+  "msft-307644-0": {"style":"Bungalow","built":1880,"living":119,"height":4.8,"road":[-3889.7,1167.4],"street":"Weicher Street","points":[[-3887.41,1131.86],[-3887.27,1141.42],[-3894.27,1141.53],[-3894.41,1131.97]]},
+  "msft-308611-0": {"style":"Old","built":1910,"living":203,"height":5.6,"road":[-3899.2,1345.4],"street":"Mart Place","points":[[-3967.22,1349.05],[-3962.86,1342.58],[-3956.96,1346.51],[-3961.32,1352.98]]}
+ }
+}
