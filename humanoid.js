@@ -19,6 +19,14 @@ import {reachArmTo} from '/connor.js';
 import {resolveBones, resolveClips, motionProfile, motionBlend, supportedBlinkTargets, BlinkClock, validateAnimationPack, readPersonalAnimations} from '/character_rig.mjs';
 
 let base = null, people = null, characterRegistry = null;
+const nativeAssets = new Map();
+function nativeAsset(key){
+  if(!nativeAssets.has(key)){
+    const load=new GLTFLoader().loadAsync(localAsset('./models/people/native-'+key+'.glb').href).catch(error=>({error}));
+    nativeAssets.set(key,load);
+  }
+  return nativeAssets.get(key);
+}
 const MODEL_HEIGHT = 1.83;
 const localAsset = rel => {const url=new URL(rel,import.meta.url),v=new URL(import.meta.url).searchParams.get('v');if(v)url.searchParams.set('v',v);return url;};
 
@@ -28,7 +36,7 @@ export async function loadHumanoid({privateAnimationPacks=null}={}) {
     const [m, registry, custom] = await Promise.all([fetch('/api/props').then(r=>r.json()), fetch(localAsset('./characters.json')).then(r=>r.ok?r.json():null).catch(()=>null), fetch(localAsset('./mocap/rigs/browser.json')).then(r=>r.ok?r.json():null).catch(()=>null)]);
     if(registry?.schemaVersion===1)characterRegistry=registry;
     if(custom?.schemaVersion===1&&typeof custom.url==='string'&&/^\/mocap\/rigs\/[a-zA-Z0-9_-]+\.glb$/.test(custom.url)&&!custom.url.includes('..'))try{base=await loadBakedHumanoid(localAsset('.'+custom.url).href,{...custom,preserveMaterials:true});people=null;return true;}catch(e){console.warn('Custom browser rig rejected, preserving standard character pack',e);}
-    if (m.people) try { people = await loadPeople(m.people, privateAnimationPacks); return true; } catch (e) { console.warn('Character pack failed, trying the mannequin', e); people = null; }
+    if (m.people) try { void nativeAsset('male'); people = await loadPeople(m.people, privateAnimationPacks); return true; } catch (e) { console.warn('Character pack failed, trying the mannequin', e); people = null; }
     if (!m.humanoid) return false;
     base = await loadBakedHumanoid(m.humanoid,m.humanoidRig||{});
     return true;
@@ -140,16 +148,17 @@ async function loadPeople(urls, packs=null) {
   }
   return out;
 }
-// The caller schedules optional native art after the initial playable world.
-// Legacy rig/wardrobe remain usable while these additional downloads finish.
+// The male template is fetched concurrently with the baseline pack from the
+// title. Validate against the actual rig before committing any hero. The female
+// template never delays the initial player; it remains independently optional.
 export async function loadNativeHumanoids(){
   if(!people)return false;
-  const out=people,loader=new GLTFLoader();
+  const out=people;
   // Optional anatomical templates are independently loaded; malformed or missing
   // assets do not prevent the original rig from working.
-  await Promise.all(['male','female'].map(async key=>{
+  const load=async key=>{
     try{
-      const native=await loader.loadAsync(localAsset('./models/people/native-'+key+'.glb').href),parts=[];
+      const native=await nativeAsset(key),parts=[];if(native.error)throw native.error;
       native.scene.traverse(o=>{
         if(!o.isSkinnedMesh)return;
         const part=skinSource(o,o.geometry);
@@ -160,7 +169,8 @@ export async function loadNativeHumanoids(){
       if(!['skin','hoodie','jeans','shoe','hair','eyes','brows'].every(role=>parts.some(p=>p.role===role)))throw Error('Incomplete native template');
       out[key].native=parts;
     }catch(e){console.warn('Optional native person unavailable; standard character preserved',key,e);}
-  }));
+  };
+  await load('male');void load('female');
   return !!out.male.native;
 }
 function bonePos(scene, name) { let v = new THREE.Vector3(); scene.traverse(o => { if (o.isBone && o.name === name) v = o.position.clone(); }); return v; }
