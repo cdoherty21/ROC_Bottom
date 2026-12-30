@@ -1,0 +1,62 @@
+name: One-shot actual ground light occlusion review
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: roc-ground-light-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  actual-browser:
+    if: github.head_ref == 'dot/ground-light-occlusion'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      ROC_NO_LOGON_RESUME: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Receiver light field, wet offsets and cross-tile continuity
+        run: node tests/test_lamp_receiver.mjs
+      - name: Prepare pinned game dependencies and browser
+        run: |
+          python -m pip install playwright pillow
+          python tools/vendor_rapier.py
+          if ! command -v google-chrome && ! command -v chromium; then
+            python -m playwright install chromium
+          fi
+      - name: Pin previous ground light renderer
+        run: |
+          git fetch --depth=1 origin 006730facb4e25e264a4d03c262c682d5aa2d58d
+          git show 006730facb4e25e264a4d03c262c682d5aa2d58d:street_detail.js >/tmp/roc-light-before.js
+      - name: Build real map and candidate static game
+        run: |
+          node tools/cloud.mjs map
+          node tools/cloud.mjs build
+      - name: Mobile portrait night Low comparison
+        run: python qa/check_ground_lights.py --before /tmp/roc-light-before.js
+      - name: Save required Low comparison immediately
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ground-light-low-review
+          path: qa-ground-lights-output/low-*
+          retention-days: 1
+          if-no-files-found: ignore
+      - name: Mobile portrait night Auto comparison
+        continue-on-error: true
+        run: python qa/check_ground_lights.py --before /tmp/roc-light-before.js --auto
+      - name: Save actual before and after screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ground-light-occlusion-review
+          path: qa-ground-lights-output
+          retention-days: 1
+          if-no-files-found: ignore

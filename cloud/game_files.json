@@ -126,6 +126,8 @@
   "/street_fixture_style.mjs": "street_fixture_style.mjs",
   "/parking_layout.mjs": "parking_layout.mjs",
   "/street_detail.js": "street_detail.js",
+  "/lamp_receiver_core.mjs": "lamp_receiver_core.mjs",
+  "/ground_light3d.js": "ground_light3d.js",
   "/surface.js": "surface.js",
   "/survey_objects3d.js": "survey_objects3d.js",
   "/models/trees/broadleaf-photo.webp": "models/trees/broadleaf-photo.webp",
