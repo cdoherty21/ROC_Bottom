@@ -1160,6 +1160,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     useGear:kind=>{if(kind==='health')police.health+=25;else if(kind==='armor')police.armor+=25;else if(kind==='repair')car.health=Math.min(100,car.health+30);else if(kind==='fuel'){car.fuelLitres=Math.min(fuelCapacity(car.kind),car.fuelLitres+15);car.fuelEmptyNotified=false;}api.saveNow?.();}});
   // Personal services share the existing parked vehicle, physics and persistent
   // wallet. No new vehicle holder, company ledger, shop business claim or fuel fees.
+  function refreshVitals(){const vh=police.hud();if(vh!==vitals._html){vitals.innerHTML=vh;vitals._html=vh;}}
   function garageCurrent(){return {...car,color:carColor};}
   // Preserve a purchased ride before a loaner or story vehicle replaces the
   // single live holder. An unregistered temporary ride never becomes a slot.
@@ -1224,7 +1225,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       cash:police.cash,health:car.health,kind:car.kind,color:carColor,name:carMesh.userData.name,hasPersonal:id=>police.hasPersonal(id)};
   }
   const personalProgression={
-    render:()=>{const c=personalContext(),blocked=!!serviceReason(c);return renderPersonalGarage(c,renderGarageCollection(garage,{current:garageCurrent(),cash:police.cash,hasTitle:key=>police.hasPersonal(key),canPark:v=>!blocked&&!!garageParking(v)},blocked));},
+    render:()=>{refreshVitals();const c=personalContext(),blocked=!!serviceReason(c);return renderPersonalGarage(c,renderGarageCollection(garage,{current:garageCurrent(),cash:police.cash,hasTitle:key=>police.hasPersonal(key),canPark:v=>!blocked&&!!garageParking(v)},blocked));},
     parkingReady:v=>!serviceReason(personalContext())&&!!garageParking(v||garageCurrent()),
     paintUnlock:id=>PALETTES.some(p=>p.id===id)?police.unlockPersonal('paint:'+id,0):{ok:false},
     act(name,arg){
@@ -1653,7 +1654,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       if (html !== status._html) { status.innerHTML = html; status._html = html; }
       if (police.wanted.stars && !driving && me.speed < .3 && !keys.has('x') && !status._surrHint) { status._surrHint = true; toast('Hold X with police nearby to surrender (smaller fine).', 4000); }
       renderWanted();
-      const vh = police.hud(); if (vh !== vitals._html) { vitals.innerHTML = vh; vitals._html = vh; }
+      refreshVitals();
       hurtFx.style.opacity = Math.min(.8, police.flash * 2.2 + (police.health < 25 ? .25 + .1 * Math.sin(now * 5) : 0)).toFixed(2);
       if (!menu.hidden) $('ow-ringo-state').textContent = '— ' + ringo.status;
     },

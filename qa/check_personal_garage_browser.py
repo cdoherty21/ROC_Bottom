@@ -146,6 +146,7 @@ try:
             page.locator('[data-action="personal-garage-buy"][data-arg="sedan"]').click()
             page.wait_for_function("roc3d.ow().car.garageId==='sedan'")
             assert page.evaluate("roc3d.ow().police.cash")==10
+            assert page.locator(".v-cash").inner_text()=="$10", "HUD must refresh while the phone pauses the world"
             page.screenshot(path=str(out/"purchased.png"))
             # Deliberate test-only damage/fuel fixture. Both exchanges and save
             # execute the real phone controls, not direct state mutation.
