@@ -183,6 +183,15 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `christchurch` | [Tower](https://commons.wikimedia.org/wiki/File:Rochester-NY-Christ-Church-Tower.JPG) | Wikimedia Commons, looked at only |
 | `christchurch` | [Transept, nave and aisle from the lawn](https://www.rochestersubway.com/topics/2010/01/rochester_christ_church_organ_in_ny_times/) | RochesterSubway, looked at only |
 | `christchurch` | [Nave, aisle and porch](https://www.tripadvisor.com/Attraction_Review-g48503-d9605531-Reviews-Christ_Church-Rochester_Finger_Lakes_New_York.html) | Tripadvisor, looked at only |
+| `little` | [Front straight on, at night](https://commons.wikimedia.org/wiki/File:LittleTheatreRochesterNewYork.JPG) | Wikimedia Commons, looked at only |
+| `little` | [Blade sign, marquee, tile](https://drivingfordeco.com/a-little-rochester-art-deco-the-little-theatre/) | Driving for Deco, 2024, looked at only |
+| `roco` | [Front, retouched photograph](https://www.currentseen.org/venue/roco/) | Current Seen, looked at only |
+| `roco` | [Front and side at night](https://www.rochestercontemporary.org/history-of-137-east-ave/) | Rochester Contemporary Art Center, looked at only |
+| `clubcenter` | [Corner, front and side](https://rbj.net/2025/10/22/120-east-ave-workforce-condos-rochester/) | Rochester Business Journal, 2025, looked at only |
+| `clubcenter` | [Entrance stair](https://www.whec.com/top-news/vacant-building-on-east-avenue-set-to-turn-into-condos-that-aim-to-be-affordable/) | WHEC, 2026, looked at only |
+| `cadillac` | [Corner of Elm and Chestnut](https://www.wxxinews.org/local-news/2024-04-24/pieces-of-two-former-hotels-in-downtown-rochester-are-falling-off-again) | WXXI News, 2024, looked at only |
+| `cadillac` | [Chestnut Street side](https://rbj.net/2026/08/20/city-of-rochester-1-million-state-grant-hotel-cadillac/) | Rochester Business Journal, 2026, looked at only |
+| `cadillac` | [Restoration picture: window pattern and cornice](https://www.wxxinews.org/local-news/2025-03-24/hotel-cadillac-renovation-to-begin-this-fall) | Passero Associates in WXXI News, looked at only |
 | `rge` | [West side and roof from the air](https://riedman.com/commercial-real-estate/riedman-tower/) | Riedman, looked at only |
 | `crescentarea`, `village` | same state records as `rowa` | New York State ITS Geospatial Services | No photographs |
 | `gateway` | [wxxinews.org](https://www.wxxinews.org/local-news/2026-06-22/heres-the-latest-on-changes-coming-to-east-main-this-summer) | WXXI News (looked at only) | East half stripped, 2026 |

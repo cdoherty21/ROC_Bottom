@@ -30,14 +30,6 @@
  },
  "blocks": [
   {
-   "key": "sqw03s0101",
-   "name": "Homes on Adams Street, Rochester",
-   "street": "Adams Street",
-   "ids": [
-    "osm-way-1203292497"
-   ]
-  },
-  {
    "key": "sqw03s0102",
    "name": "Homes on Cady Street, Rochester (1)",
    "street": "Cady Street",
@@ -53,8 +45,7 @@
     "osm-way-1302396158",
     "osm-way-1302396157",
     "osm-way-1302396156",
-    "osm-way-1302396155",
-    "osm-way-1302396167"
+    "osm-way-1302396155"
    ]
   },
   {
@@ -83,7 +74,6 @@
    "name": "Homes on Doctor Samuel McCree Way, Rochester (1)",
    "street": "Doctor Samuel McCree Way",
    "ids": [
-    "osm-way-1302396168",
     "osm-way-1302396169",
     "osm-way-1302396170",
     "osm-way-1302396171",
@@ -103,7 +93,6 @@
    "name": "Homes on Doctor Samuel McCree Way, Rochester (2)",
    "street": "Doctor Samuel McCree Way",
    "ids": [
-    "osm-way-1203292498",
     "osm-way-1302396190",
     "osm-way-1302396191",
     "osm-way-1302396192",
@@ -133,18 +122,9 @@
     "osm-way-565154891",
     "osm-way-565154887",
     "osm-way-565154918",
-    "osm-way-565154921",
     "osm-way-565154889",
     "osm-way-565154890",
     "osm-way-565154897"
-   ]
-  },
-  {
-   "key": "sqw03s0109",
-   "name": "Homes on Jefferson Avenue, Rochester",
-   "street": "Jefferson Avenue",
-   "ids": [
-    "osm-way-1387016851"
    ]
   },
   {
@@ -155,7 +135,6 @@
     "osm-way-1203292492",
     "osm-way-1203292490",
     "osm-way-1203292491",
-    "osm-way-1203292493",
     "osm-way-1203292488"
    ]
   },
@@ -176,14 +155,6 @@
    ]
   },
   {
-   "key": "sqw03s0112",
-   "name": "Homes on Troup Street, Rochester",
-   "street": "Troup Street",
-   "ids": [
-    "msft-274628-0"
-   ]
-  },
-  {
    "key": "sqw03s0113",
    "name": "Homes on Van Auker Street, Rochester",
    "street": "Van Auker Street",
@@ -197,15 +168,6 @@
    "street": "Waverly Place",
    "ids": [
     "osm-way-1188565609"
-   ]
-  },
-  {
-   "key": "sqw03s0115",
-   "name": "Homes on West Main Street, Rochester (1)",
-   "street": "West Main Street",
-   "ids": [
-    "osm-way-1469230051",
-    "osm-way-1441954445"
    ]
   },
   {
@@ -281,22 +243,12 @@
   "osm-way-565154896": {"style":"Colonial","built":1987,"living":127,"height":18.7,"road":[-2180.7,-641.3],"street":"Doctor Samuel McCree Way","points":[[-2183.89,-617.85],[-2184.08,-627.32],[-2176.34,-627.47],[-2176.16,-618.0]],"garages":[[-2183.9,-607.0,6.2]]},
   "osm-way-1203292488": {"style":"Colonial","built":2011,"living":201,"height":5.9,"road":[-2269.4,-174.1],"street":"Tilden Street","points":[[-2294.52,-168.41],[-2294.66,-178.24],[-2281.8,-178.43],[-2281.68,-169.94],[-2283.35,-169.92],[-2283.33,-168.58]]},
   "osm-way-1302396190": {"style":"Old","built":1910,"living":115,"height":null,"road":[-2421.6,-634.2],"street":"Doctor Samuel McCree Way","points":[[-2426.22,-655.12],[-2418.45,-655.5],[-2417.98,-645.96],[-2425.74,-645.57]]},
-  "osm-way-1302396168": {"style":"Old","built":1910,"living":131,"height":13.0,"road":[-2683.9,-625.5],"street":"Doctor Samuel McCree Way","points":[[-2696.67,-651.11],[-2673.2,-651.76],[-2672.44,-632.85],[-2695.94,-633.14]]},
   "osm-way-1203292492": {"style":"Colonial","built":2001,"living":221,"height":9.4,"road":[-2337.0,-233.9],"street":"Prospect Street","points":[[-2324.69,-241.69],[-2315.89,-242.12],[-2315.14,-226.92],[-2323.94,-226.49]]},
-  "osm-way-1203292497": {"style":"Bungalow","built":1890,"living":175,"height":4.9,"road":[-2314.2,-391.6],"street":"Adams Street","points":[[-2319.5,-407.95],[-2320.25,-432.51],[-2310.64,-432.8],[-2309.91,-408.25]]},
   "msft-274674-0": {"style":"Old","built":1900,"living":155,"height":10.2,"road":[-2084.6,-329.7],"street":"Van Auker Street","points":[[-2122.68,-327.22],[-2128.54,-327.04],[-2128.84,-336.59],[-2122.98,-336.77]]},
   "osm-way-1203292491": {"style":"Old","built":1993,"living":145,"height":9.4,"road":[-2335.4,-187.5],"street":"Prospect Street","points":[[-2322.84,-180.21],[-2323.2,-195.85],[-2314.57,-196.06],[-2314.21,-180.41]]},
   "osm-way-1341562534": {"style":"Colonial","built":2000,"living":125,"height":10.3,"road":[-2456.2,25.8],"street":"West Main Street","points":[[-2459.77,6.76],[-2452.24,-15.47],[-2442.11,-12.08],[-2446.68,1.43],[-2437.64,4.47],[-2440.6,13.2]]},
   "msft-274668-0": {"style":"Old","built":1902,"living":314,"height":null,"road":[-2863.2,-317.5],"street":"Clifton Street","points":[[-2864.18,-292.95],[-2865.61,-286.57],[-2876.76,-289.0],[-2875.33,-295.38]]},
-  "msft-274628-0": {"style":"Old","built":1900,"living":143,"height":null,"road":[-2745.1,-172.9],"street":"Troup Street","points":[[-2753.39,-126.68],[-2758.44,-111.29],[-2766.99,-114.02],[-2761.94,-129.52]]},
-  "osm-way-1203292493": {"style":"Old","built":1900,"living":110,"height":9.1,"road":[-2316.1,-281.3],"street":"Atkinson Street","points":[[-2330.7,-259.82],[-2331.01,-272.46],[-2300.65,-273.2],[-2300.34,-260.56]]},
-  "osm-way-1387016851": {"style":"Colonial","built":2011,"living":201,"height":10.6,"road":[-2683.9,-10.6],"street":"Jefferson Avenue","points":[[-2716.42,-0.03],[-2710.49,-22.89],[-2697.4,-19.5],[-2703.34,3.34]]},
   "osm-way-1302396169": {"style":"Old","built":1884,"living":122,"height":6.1,"road":[-2669.2,-626.0],"street":"Doctor Samuel McCree Way","points":[[-2672.4,-648.12],[-2667.47,-648.08],[-2667.22,-633.77],[-2671.74,-633.73]]},
-  "osm-way-1441954445": {"style":"Colonial","built":2012,"living":126,"height":8.0,"road":[-2899.4,-95.5],"street":"West Main Street","points":[[-2903.28,-106.77],[-2893.82,-140.33],[-2888.56,-138.86],[-2889.47,-135.62],[-2881.4,-133.36],[-2889.95,-103.05]]},
-  "osm-way-565154921": {"style":"Old","built":1910,"living":135,"height":7.3,"road":[-2297.5,-560.8],"street":"Bronson Court","points":[[-2286.39,-554.63],[-2286.69,-564.94],[-2274.59,-565.29],[-2274.62,-566.2],[-2254.4,-566.79],[-2254.38,-566.04],[-2242.18,-566.4],[-2241.87,-556.17],[-2254.16,-555.81],[-2254.22,-557.97],[-2274.26,-557.38],[-2274.18,-555.0]]},
-  "osm-way-1302396167": {"style":"Old","built":1900,"living":110,"height":14.9,"road":[-2708.2,-685.5],"street":"Jefferson Avenue","points":[[-2698.77,-681.14],[-2698.88,-690.64],[-2678.46,-690.87],[-2678.36,-681.37]]},
-  "osm-way-1469230051": {"style":"Colonial","built":1987,"living":127,"height":9.1,"road":[-2990.4,-121.1],"street":"West Main Street","points":[[-2991.38,-134.56],[-2987.83,-147.89],[-2978.82,-145.51],[-2982.37,-132.18]]},
-  "osm-way-1203292498": {"style":"Old","built":1920,"living":263,"height":10.8,"road":[-2493.2,-632.1],"street":"Doctor Samuel McCree Way","points":[[-2507.98,-642.08],[-2508.36,-655.4],[-2501.17,-655.6],[-2501.24,-657.79],[-2493.64,-658.0],[-2493.69,-659.71],[-2483.94,-659.99],[-2483.9,-658.46],[-2480.96,-658.55],[-2480.53,-643.45],[-2483.5,-643.37],[-2483.44,-641.46],[-2496.49,-641.08],[-2496.53,-642.4]]},
   "osm-way-565154918": {"style":"Old","built":1890,"living":252,"height":9.0,"road":[-2297.7,-579.0],"street":"Bronson Court","points":[[-2287.97,-585.25],[-2277.69,-585.57],[-2277.3,-573.17],[-2287.59,-572.85]]},
   "osm-way-1302396177": {"style":"Garage","of":"osm-way-1302396175","built":1885,"living":0,"height":3.0,"road":[-2594.4,-628.6],"street":"Doctor Samuel McCree Way","points":[[-2595.48,-663.32],[-2592.05,-663.52],[-2592.15,-665.24],[-2588.32,-665.46],[-2587.87,-657.48],[-2595.12,-657.07]]},
   "osm-way-565154889": {"style":"Garage","of":"osm-way-565154887","built":1900,"living":0,"height":null,"road":[-2093.2,-643.9],"street":"Doctor Samuel McCree Way","points":[[-2103.44,-598.3],[-2097.57,-598.62],[-2097.15,-591.06],[-2103.01,-590.73]]},

@@ -37,6 +37,13 @@ def elsewhere(q):
     return kind in ('barn', 'farm_auxiliary') or bool(q.get('name') or t.get('name')) or any(t.get(k) for k in ('amenity', 'shop', 'office', 'tourism', 'leisure', 'craft', 'healthcare', 'religion'))
 
 
+def trade_lot(c, near):
+    """True when the tax lot under a building is a shop, office, workshop, church or school. Apartments (411) and houses turned into offices (483) still look like houses, so they stay.
+    near = [(distance, class)] of the lots round it. A home's lot must be clearly closer than any other, because one lot point often stands for shops with flats over them."""
+    trade = min((d for d, k in near if 400 <= k < 900 and k not in (411, 483)), default=99); home = min((d for d, k in near if 200 <= k < 300), default=99)
+    return trade < 30 and (trade+4 < home or trade <= home+.5)
+
+
 def plan(area, x, y, r, town='Fairport', square=None):
     from house import rects
     import terrain
@@ -53,9 +60,11 @@ def plan(area, x, y, r, town='Fairport', square=None):
     R = [q for q in read(HERE/'records/parcels.json.gz')['rows'] if 200 <= q[2] < 300 and math.dist(q[:2], (x, y)) < r+150]; why = collections.Counter(); C = {}
     for k, b in B.items():
         P = [tuple(p[:2]) for p in b['points']]; P = P[:-1] if P[0] == P[-1] else P; C[k] = (P, middle(P), size(P))
+    lots = collections.defaultdict(list); [lots[int(q[0]//60), int(q[1]//60)].append(q) for q in read(HERE/'records/parcels.json.gz')['rows']]
+    trade = lambda c: trade_lot(c, [(math.dist(c, q[:2]), q[2]) for i in (-1, 0, 1) for j in (-1, 0, 1) for q in lots[int(c[0]//60)+i, int(c[1]//60)+j]])
     pairs = []; tag = lambda k: B[k]['tags'].get('building')
     for k, (P, c, A) in C.items():
-        if A < 55 or A > 520 or tag(k) in NOT_HOMES | {'garage', 'shed'} or elsewhere(B[k]): continue
+        if A < 55 or A > 520 or tag(k) in NOT_HOMES | {'garage', 'shed'} or elsewhere(B[k]) or trade(c): continue
         for n, q in enumerate(R):
             d = math.dist(c, q[:2])
             if d < 55: pairs.append((d+(12 if q[5] and q[5]*.0929 > 3.2*A else 0)+(8 if A < 75 else 0), k, n))

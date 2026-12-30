@@ -1,0 +1,124 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-30",
+  "use": "Cinema",
+  "address": "240 East Avenue",
+  "built": "1929",
+  "about": "Art Deco film house, one of the oldest in the country still showing independent and foreign films.",
+  "tenants": [
+   {
+    "name": "The Little Theatre",
+    "kind": "Cinema",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "The front follows a straight-on photograph; the present blade sign and marquee follow a photograph of 2024. Sides and back are estimates. The marquee board shows only the name, not a program.",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Little_Theatre_(Rochester,_New_York)",
+   "https://drivingfordeco.com/a-little-rochester-art-deco-the-little-theatre/"
+  ],
+  "signs": {
+   "front": {
+    "text": "THE LITTLE",
+    "style": "letters",
+    "fg": "#f6efe0",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "board": {
+    "text": "THE LITTLE",
+    "style": "letters",
+    "fg": "#f2c46a",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "l": {
+    "text": "L",
+    "style": "letters",
+    "fg": "#e8736a",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "i": {
+    "text": "I",
+    "style": "letters",
+    "fg": "#e8736a",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "t": {
+    "text": "T",
+    "style": "letters",
+    "fg": "#e8736a",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "e": {
+    "text": "E",
+    "style": "letters",
+    "fg": "#e8736a",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://commons.wikimedia.org/wiki/File:LittleTheatreRochesterNewYork.JPG",
+   "credit": "Wikimedia Commons (looked at only)",
+   "shows": "Front straight on, at night"
+  },
+  {
+   "url": "https://drivingfordeco.com/a-little-rochester-art-deco-the-little-theatre/",
+   "credit": "Driving for Deco, 2024 (looked at only)",
+   "shows": "Blade sign, marquee, tile"
+  }
+ ],
+ "evidence": "Two photographs, OSM outline.",
+ "views": {
+  "little-front": {
+   "note": "Across East Avenue",
+   "x": -158,
+   "y": 325,
+   "h": 1.7,
+   "yaw": 342,
+   "pitch": 12,
+   "fov": 75,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "little-street": {
+   "note": "Along East Avenue",
+   "x": -166,
+   "y": 336,
+   "h": 1.7,
+   "yaw": 300,
+   "pitch": 16,
+   "fov": 85,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

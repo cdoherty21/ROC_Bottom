@@ -54,3 +54,5 @@ Before the game is sold: a rights review of the map (ODbL), Mapillary-derived da
 ## Not every building on a home lot is a home
 
 Tax records list a home on some lots that hold a shop, a church or a fire station. `homes.elsewhere()` leaves out every building that the map names or marks as a shop, amenity, office, museum, church or barn (guest houses and buildings mapped as houses stay). On December 30, 2026 this took out 51 buildings that had been drawn as houses; they keep the older look until someone models them.
+
+`homes.trade_lot()` does the same for buildings the map gives no name: when the tax lot under the building is commercial, industrial, a church or a school (classes 400 to 899, except 411 apartments and 483 houses turned into offices), it is not drawn as a house. This took out 138 more on December 30, 2026. Class 411 stays, so some small apartment blocks may still look like large houses.

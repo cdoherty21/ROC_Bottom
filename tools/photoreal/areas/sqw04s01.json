@@ -36,20 +36,9 @@
    "ids": [
     "msft-308519-0"
    ]
-  },
-  {
-   "key": "sqw04s0102",
-   "name": "Homes on Lamberton Park, Rochester",
-   "street": "Lamberton Park",
-   "ids": [
-    "osm-way-904232784",
-    "osm-way-904232783"
-   ]
   }
  ],
  "homes": {
-  "msft-308519-0": {"style":"Colonial","built":2019,"living":111,"height":6.3,"road":[-3129.6,0.9],"street":"Eddy Street","points":[[-3149.95,-10.98],[-3143.26,-18.42],[-3132.04,-8.43],[-3138.73,-0.99]]},
-  "osm-way-904232783": {"style":"Old","built":1910,"living":191,"height":5.6,"road":[-3108.9,-201.4],"street":"Henion Street","points":[[-3105.67,-192.98],[-3101.53,-207.35],[-3071.04,-198.63],[-3075.19,-184.24]]},
-  "osm-way-904232784": {"style":"Cape","built":1989,"living":117,"height":4.9,"road":[-3066.5,-183.2],"street":"Lamberton Park","points":[[-3061.33,-174.26],[-3057.23,-188.42],[-3025.77,-179.38],[-3029.97,-165.25]]}
+  "msft-308519-0": {"style":"Colonial","built":2019,"living":111,"height":6.3,"road":[-3129.6,0.9],"street":"Eddy Street","points":[[-3149.95,-10.98],[-3143.26,-18.42],[-3132.04,-8.43],[-3138.73,-0.99]]}
  }
 }

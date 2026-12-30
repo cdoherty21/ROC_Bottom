@@ -1778,6 +1778,75 @@
    ],
    "next_step": "Owner review; foot of the tower, far side and parish house are estimates.",
    "owner_reviewed": false
+  },
+  {
+   "id": "little",
+   "name": "The Little Theatre, 240 East Avenue",
+   "district": "downtown-core",
+   "osm_id": "osm-way-127291715",
+   "map_names": [
+    "the little theatre"
+   ],
+   "model": "photographic model (photoreal/little)",
+   "current_status": "Cinema.",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Little_Theatre_(Rochester,_New_York)",
+    "https://drivingfordeco.com/a-little-rochester-art-deco-the-little-theatre/"
+   ],
+   "next_step": "Owner review; sides and back are estimates.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "roco",
+   "name": "Rochester Contemporary Art Center, 137 East Avenue",
+   "district": "downtown-core",
+   "osm_id": "osm-way-220617060",
+   "map_names": [
+    "rochester contemporary art center"
+   ],
+   "model": "photographic model (photoreal/roco)",
+   "current_status": "Art gallery.",
+   "sources": [
+    "https://www.rochestercontemporary.org/history-of-137-east-ave/",
+    "https://www.currentseen.org/venue/roco/"
+   ],
+   "next_step": "Owner review; most of the side and the back are estimates.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "clubcenter",
+   "name": "120 East Avenue (former Rochester Club)",
+   "district": "downtown-core",
+   "osm_id": "osm-way-127291705",
+   "map_names": [
+    "120 east avenue"
+   ],
+   "model": "photographic model (photoreal/clubcenter)",
+   "current_status": "Vacant; condominiums planned.",
+   "sources": [
+    "https://rbj.net/2025/10/22/120-east-ave-workforce-condos-rochester/",
+    "https://www.whec.com/top-news/vacant-building-on-east-avenue-set-to-turn-into-condos-that-aim-to-be-affordable/"
+   ],
+   "next_step": "Owner review; far half of the front, back and low wing are estimates.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "cadillac",
+   "name": "Hotel Cadillac, 45-51 Chestnut Street",
+   "district": "downtown-core",
+   "osm_id": "osm-way-1567217455",
+   "map_names": [
+    "hotel cadillac"
+   ],
+   "model": "photographic model (photoreal/cadillac)",
+   "current_status": "Closed hotel; apartments planned.",
+   "sources": [
+    "https://www.wxxinews.org/local-news/2024-04-24/pieces-of-two-former-hotels-in-downtown-rochester-are-falling-off-again",
+    "https://www.wxxinews.org/local-news/2025-03-24/hotel-cadillac-renovation-to-begin-this-fall",
+    "https://rbj.net/2026/08/20/city-of-rochester-1-million-state-grant-hotel-cadillac/"
+   ],
+   "next_step": "Owner review; drawn closed; back walls are estimates; change it when the restoration is done.",
+   "owner_reviewed": false
   }
  ]
 }

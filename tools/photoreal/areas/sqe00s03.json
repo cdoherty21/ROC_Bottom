@@ -34,7 +34,6 @@
    "name": "Homes on Cobb Terrace, Rochester (1)",
    "street": "Cobb Terrace",
    "ids": [
-    "osm-way-993649779",
     "msft-13281-0",
     "msft-5369-0",
     "msft-5256-0",
@@ -777,7 +776,6 @@
   "msft-4747-0": {"style":"Old","built":1920,"living":111,"height":8.1,"road":[763.3,-2264.3],"street":"Highland Avenue","points":[[753.66,-2254.29],[762.52,-2252.0],[759.76,-2241.25],[750.81,-2243.64]]},
   "msft-4518-0": {"style":"Old","built":1850,"living":230,"height":9.1,"road":[896.2,-2209.7],"street":"Highland Avenue","points":[[888.6,-2191.04],[899.79,-2186.94],[896.87,-2178.96],[875.95,-2186.65],[880.31,-2198.35],[890.03,-2194.76]],"garages":[[894.9,-2167.4,4.4]]},
   "msft-307911-0": {"style":"Bungalow","built":1930,"living":159,"height":3.7,"road":[799.1,-2249.8],"street":"Highland Avenue","points":[[781.57,-2219.69],[789.43,-2218.16],[787.95,-2210.66],[780.09,-2212.2]]},
-  "osm-way-993649779": {"style":"Ranch","built":1949,"living":94,"height":4.2,"road":[787.3,-2934.9],"street":"Cobb Terrace","points":[[702.44,-2922.63],[723.2,-2927.93],[728.06,-2909.0],[707.29,-2903.7]]},
   "msft-305792-0": {"style":"Old","built":1921,"living":158,"height":null,"road":[793.2,-2390.0],"street":"Parkwood Avenue","points":[[796.8,-2348.45],[803.87,-2346.33],[800.54,-2335.44],[793.47,-2337.67]],"garages":[[820.2,-2318.5,6.6]]},
   "msft-304425-0": {"style":"Garage","of":"msft-13886-0","built":1928,"living":0,"height":3.5,"road":[477.7,-2181.8],"street":"Far View Hills Road","points":[[487.35,-2142.79],[487.45,-2134.12],[479.23,-2134.09],[479.13,-2142.65]]},
   "msft-10164-0": {"style":"Garage","of":"msft-15036-0","built":1999,"living":0,"height":null,"road":[631.3,-2310.9],"street":"Highland Avenue","points":[[646.8,-2364.89],[653.26,-2363.75],[652.22,-2357.94],[645.75,-2359.07]]},

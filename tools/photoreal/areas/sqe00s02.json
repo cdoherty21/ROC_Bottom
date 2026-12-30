@@ -297,7 +297,6 @@
    "ids": [
     "osm-way-1229548960",
     "osm-way-1229548985",
-    "osm-way-1228766862",
     "osm-way-1228766863",
     "osm-way-1228766864",
     "osm-way-1228766865",
@@ -323,7 +322,6 @@
    "name": "Homes on Caroline Street, Rochester (1)",
    "street": "Caroline Street",
    "ids": [
-    "osm-way-556467251",
     "osm-way-556467250",
     "osm-way-556467252",
     "osm-way-556467253",
@@ -564,15 +562,6 @@
    ]
   },
   {
-   "key": "sqe00s0231",
-   "name": "Homes on Monroe Avenue, Rochester",
-   "street": "Monroe Avenue",
-   "ids": [
-    "osm-way-926423722",
-    "osm-way-1590806350"
-   ]
-  },
-  {
    "key": "sqe00s0232",
    "name": "Homes on Nelson Street, Rochester",
    "street": "Nelson Street",
@@ -633,9 +622,6 @@
    "name": "Homes on South Clinton Avenue, Rochester",
    "street": "South Clinton Avenue",
    "ids": [
-    "osm-way-1159457028",
-    "osm-way-1159457027",
-    "osm-way-556470635",
     "osm-way-556467262"
    ]
   },
@@ -644,9 +630,7 @@
    "name": "Homes on Sumner Park, Rochester",
    "street": "Sumner Park",
    "ids": [
-    "osm-way-1587072921",
-    "osm-way-1044613011",
-    "osm-way-1044613012"
+    "osm-way-1587072921"
    ]
   },
   {
@@ -1010,7 +994,6 @@
   "osm-way-556470649": {"style":"Old","built":1850,"living":99,"height":null,"road":[234.4,-1593.0],"street":"Beaufort Street","points":[[221.63,-1576.58],[226.93,-1584.98],[232.05,-1581.78],[226.75,-1573.37]]},
   "osm-way-1228766863": {"style":"Old","built":1910,"living":150,"height":10.3,"road":[859.1,-1129.6],"street":"Canterbury Road","points":[[856.26,-1141.49],[856.54,-1154.44],[865.69,-1154.24],[865.41,-1141.3]]},
   "osm-way-555921475": {"style":"Old","built":1900,"living":94,"height":7.1,"road":[248.3,-1509.1],"street":"Beaufort Street","points":[[259.48,-1504.9],[259.43,-1512.62],[266.79,-1512.67],[266.85,-1504.95]]},
-  "osm-way-1228766862": {"style":"Old","built":1900,"living":145,"height":9.8,"road":[847.0,-1130.8],"street":"Canterbury Road","points":[[843.91,-1142.64],[844.08,-1155.82],[853.8,-1155.7],[853.63,-1142.52]]},
   "osm-way-555921509": {"style":"Old","built":1900,"living":102,"height":6.0,"road":[157.8,-1556.5],"street":"Benton Street","points":[[146.51,-1541.8],[151.16,-1551.31],[156.53,-1548.7],[151.88,-1539.2]]},
   "osm-way-545640208": {"style":"Old","built":1900,"living":111,"height":6.7,"road":[97.4,-1459.0],"street":"Henrietta Street","points":[[92.65,-1468.96],[96.84,-1477.9],[102.07,-1474.91],[98.19,-1466.19]],"garages":[[87.8,-1472.9,7.2]]},
   "osm-way-545640182": {"style":"Old","built":1903,"living":172,"height":9.4,"road":[437.8,-1446.1],"street":"Henrietta Street","points":[[433.15,-1451.9],[433.53,-1463.56],[442.49,-1463.27],[442.11,-1451.61]]},
@@ -1036,23 +1019,15 @@
   "osm-way-545640190": {"style":"Old","built":1900,"living":254,"height":null,"road":[327.8,-1456.2],"street":"Henrietta Street","points":[[325.21,-1464.74],[325.32,-1475.29],[339.51,-1475.52],[339.51,-1464.97]]},
   "osm-way-545631882": {"style":"Bungalow","built":1920,"living":115,"height":null,"road":[172.9,-1445.0],"street":"Allmeroth Street","points":[[150.09,-1425.7],[149.78,-1447.56],[161.02,-1447.72],[161.34,-1425.86]]},
   "osm-way-545640179": {"style":"Old","built":1910,"living":183,"height":9.3,"road":[487.5,-1445.8],"street":"Henrietta Street","points":[[483.52,-1453.86],[483.47,-1462.57],[491.54,-1462.93],[491.6,-1453.9]]},
-  "osm-way-1159457027": {"style":"Old","built":1900,"living":205,"height":10.3,"road":[67.1,-1689.1],"street":"South Clinton Avenue","points":[[40.17,-1698.63],[44.55,-1706.29],[60.06,-1697.49],[56.62,-1691.47],[52.05,-1694.06],[50.12,-1692.98]]},
   "osm-way-555921426": {"style":"Bungalow","built":1925,"living":155,"height":4.1,"road":[550.8,-1527.9],"street":"Benton Street","points":[[546.71,-1510.78],[546.46,-1522.54],[554.61,-1522.73],[554.86,-1510.96]]},
   "osm-way-545631873": {"style":"Old","built":1900,"living":133,"height":8.4,"road":[113.8,-1459.0],"street":"Henrietta Street","points":[[106.61,-1444.65],[116.21,-1447.68],[121.03,-1432.49],[111.43,-1429.46]]},
-  "osm-way-1044613012": {"style":"Bungalow","built":1875,"living":108,"height":10.2,"road":[552.8,-1046.7],"street":"Monroe Avenue","points":[[528.56,-1074.18],[538.24,-1078.55],[547.03,-1058.43],[542.28,-1056.19],[544.19,-1051.62],[540.11,-1048.28]]},
   "osm-way-556470639": {"style":"Old","built":1900,"living":79,"height":8.5,"road":[122.0,-1654.4],"street":"Beaufort Street","points":[[102.61,-1626.41],[106.42,-1633.64],[112.91,-1630.25],[109.1,-1623.01]]},
   "msft-307501-0": {"style":"Bungalow","built":1910,"living":188,"height":5.1,"road":[952.0,-1018.2],"street":"Barrington Street","points":[[914.92,-1006.34],[918.0,-998.87],[910.52,-995.75],[907.36,-1003.21]],"garages":[[921.8,-973.9,7.1]]},
-  "osm-way-1159457028": {"style":"Old","built":1884,"living":130,"height":8.9,"road":[62.7,-1680.9],"street":"South Clinton Avenue","points":[[37.07,-1690.01],[40.73,-1696.56],[54.89,-1688.69],[52.42,-1684.28],[49.28,-1686.03],[48.09,-1683.89]]},
   "osm-way-545631880": {"style":"Bungalow","built":1920,"living":114,"height":10.3,"road":[142.3,-1459.1],"street":"Henrietta Street","points":[[136.89,-1423.47],[136.48,-1447.72],[147.68,-1448.17],[148.35,-1424.2]]},
   "osm-way-555921471": {"style":"Bungalow","built":1880,"living":91,"height":3.7,"road":[248.6,-1521.9],"street":"Beaufort Street","points":[[269.48,-1517.47],[269.52,-1525.18],[278.33,-1525.14],[278.3,-1517.42]]},
   "osm-way-556470651": {"style":"Bungalow","built":1870,"living":71,"height":6.1,"road":[249.0,-1541.1],"street":"Beaufort Street","points":[[228.86,-1537.95],[229.31,-1545.5],[242.88,-1544.7],[242.44,-1537.15]]},
-  "osm-way-1590806350": {"style":"Old","built":1905,"living":246,"height":11.7,"road":[849.9,-1321.3],"street":"Laburnam Crescent","points":[[826.26,-1309.06],[832.31,-1314.2],[839.27,-1306.09],[833.21,-1300.93]]},
-  "osm-way-926423722": {"style":"Old","built":1930,"living":130,"height":8.7,"road":[822.7,-1269.2],"street":"Monroe Avenue","points":[[799.48,-1292.36],[809.33,-1296.97],[816.64,-1281.9],[806.54,-1277.34]]},
   "osm-way-1159457056": {"style":"Old","built":1900,"living":214,"height":9.3,"road":[253.4,-1681.2],"street":"Asbury Street","points":[[247.95,-1671.85],[257.3,-1672.37],[258.5,-1651.09],[249.16,-1650.55]]},
-  "osm-way-1044613011": {"style":"Old","built":1900,"living":119,"height":10.7,"road":[470.1,-1003.9],"street":"Sumner Park","points":[[473.73,-1011.99],[477.0,-1014.45],[474.75,-1017.42],[478.44,-1020.18],[480.4,-1017.59],[481.53,-1018.42],[487.52,-1010.5],[479.44,-1004.44]]},
   "osm-way-545640197": {"style":"Old","built":1900,"living":124,"height":7.8,"road":[247.5,-1474.9],"street":"Beaufort Street","points":[[252.6,-1464.88],[253.84,-1484.83],[266.84,-1484.69],[265.94,-1464.43]]},
-  "osm-way-556467251": {"style":"Old","built":1880,"living":153,"height":9.4,"road":[26.0,-1555.7],"street":"Caroline Street","points":[[10.14,-1535.9],[13.44,-1542.31],[21.31,-1538.52],[18.14,-1531.8]]},
-  "osm-way-556470635": {"style":"Old","built":1850,"living":175,"height":8.0,"road":[55.6,-1667.2],"street":"South Clinton Avenue","points":[[64.47,-1658.94],[68.05,-1665.05],[80.7,-1657.69],[77.11,-1651.57]]},
   "osm-way-555921416": {"style":"Bungalow","built":1910,"living":138,"height":null,"road":[603.3,-1488.8],"street":"Field Street","points":[[570.11,-1472.44],[569.98,-1483.64],[594.2,-1484.06],[594.23,-1472.64]]},
   "osm-way-555921418": {"style":"Old","built":1900,"living":138,"height":10.4,"road":[596.5,-1502.4],"street":"Field Street","points":[[562.39,-1485.36],[562.14,-1497.1],[587.23,-1497.44],[587.27,-1485.81]]},
   "osm-way-545634530": {"style":"Old","built":1900,"living":196,"height":9.9,"road":[632.5,-1349.7],"street":"Lansdale Street","points":[[617.95,-1362.66],[618.46,-1377.26],[648.71,-1376.22],[648.2,-1361.62]]},

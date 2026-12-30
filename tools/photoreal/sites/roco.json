@@ -1,0 +1,100 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-30",
+  "use": "Art gallery",
+  "address": "137 East Avenue",
+  "built": "not checked",
+  "about": "Contemporary art gallery beside the lawn of Christ Church.",
+  "tenants": [
+   {
+    "name": "Rochester Contemporary Art Center",
+    "kind": "Art gallery",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "The front follows two pictures from the center and a partner site, both retouched. The side toward the church lawn follows them for two windows; the rest is an estimate.",
+  "sources": [
+   "https://www.rochestercontemporary.org/history-of-137-east-ave/",
+   "https://www.currentseen.org/venue/roco/"
+  ],
+  "signs": {
+   "one": {
+    "text": "ROCHESTER",
+    "style": "letters",
+    "fg": "#ffffff",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "two": {
+    "text": "CONTEMPORARY",
+    "style": "letters",
+    "fg": "#ffffff",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "three": {
+    "text": "ART CENTER",
+    "style": "letters",
+    "fg": "#ffffff",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://www.currentseen.org/venue/roco/",
+   "credit": "Current Seen (looked at only)",
+   "shows": "Front, retouched photograph"
+  },
+  {
+   "url": "https://www.rochestercontemporary.org/history-of-137-east-ave/",
+   "credit": "Rochester Contemporary Art Center (looked at only)",
+   "shows": "Front and side at night"
+  }
+ ],
+ "evidence": "Two pictures, OSM outline, LiDAR height.",
+ "views": {
+  "roco-front": {
+   "note": "Across East Avenue",
+   "x": -358,
+   "y": 428,
+   "h": 1.7,
+   "yaw": 138,
+   "pitch": 14,
+   "fov": 80,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "roco-lawn": {
+   "note": "From the church lawn",
+   "x": -352,
+   "y": 398,
+   "h": 1.7,
+   "yaw": 95,
+   "pitch": 14,
+   "fov": 85,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}
