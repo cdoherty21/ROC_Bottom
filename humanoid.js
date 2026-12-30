@@ -56,17 +56,24 @@ export function makeSkinned(look, {height = 1.78, shadows = true} = {}) {
   const model = SkeletonUtils.clone(base.scene);
   const colors = {top: new THREE.Color(look.hoodie), legs: new THREE.Color(look.jeans), skin: new THREE.Color(look.skin),
     hair: new THREE.Color(look.hair), shoe: new THREE.Color(look.shoe)};
+  const painted=[];
   model.traverse(o => {
     if (!o.isSkinnedMesh) return;
     o.castShadow = shadows; o.receiveShadow = true; o.frustumCulled = false;
     if(base.profile.preserveMaterials){o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone();return;}
-    o.geometry = o.geometry.clone(); paint(o, colors);
+    o.geometry = o.geometry.clone(); paint(o, colors);painted.push(o);
     o.material = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .78, metalness: 0}); o.material.userData.person = 'cloth';
   });
   model.rotation.y = base.profile.forward==='-z'?0:Math.PI; // game actors face local -z
   const root = new THREE.Group(); root.add(model); root.scale.setScalar(height / (base.profile.preserveMaterials?base.height:MODEL_HEIGHT));
   const mixer = new THREE.AnimationMixer(model);
-  return {root, model, mixer, skinned: true, clips: base.clips,motion};
+  return {root,model,mixer,skinned:true,clips:base.clips,motion,
+    ...(painted.length?{
+      setWardrobeColors(palette){if(!palette||![palette.hoodie,palette.jeans,palette.shoe].every(Number.isInteger))return false;
+        colors.top.setHex(palette.hoodie);colors.legs.setHex(palette.jeans);colors.shoe.setHex(palette.shoe);
+        for(const mesh of painted)paint(mesh,colors);return true;},
+      wardrobeColors:()=>({hoodie:colors.top.getHex(),jeans:colors.legs.getHex(),shoe:colors.shoe.getHex()})
+    }:{})};
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -177,6 +184,8 @@ function tinted(src, color, mode, ref, part = 'cloth') {
   const m = new THREE.MeshStandardMaterial({map: src.map, normalMap: src.normalMap || null, roughness: part==='skin'?.57:.82, roughnessMap: src.roughnessMap||null, aoMap: src.aoMap||null, metalness: 0, side: src.side});
   m.userData.person = part; // surface.js: skin, cloth and hair catch the sun differently
   const u = {rocTint: {value: new THREE.Color(color)}, rocRef: {value: Math.max(ref, 1e-3)}, rocMode: {value: mode}};
+  m.userData.setPersonTint=value=>u.rocTint.value.setHex(value);
+  m.userData.personTint=()=>u.rocTint.value.getHex();
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 rocTint; uniform float rocRef, rocMode;')
@@ -214,16 +223,18 @@ function composePerson(look, {height, shadows}) {
   model.traverse(o => { if (o.isBone) bones[o.name] = o; });
   // Our own clothes (wardrobe.js) when the body could be analysed; otherwise the pack's outfit, recoloured.
   const own = s.wardrobe && look.outfit !== false;
-  const packMeshes = []; model.traverse(o => { if (o.isSkinnedMesh) packMeshes.push(o); });
+  const packMeshes = [],clothTints={hoodie:[],jeans:[],shoe:[]};let wardrobeControls=null; model.traverse(o => { if (o.isSkinnedMesh) packMeshes.push(o); });
   if (own) for (const o of packMeshes) o.parent.remove(o);
   else for (const o of packMeshes) {
     o.castShadow = shadows; o.receiveShadow = true; o.frustumCulled = false;
     const src = s.dress.find(d => d.name === o.name && d.material.name === o.material.name), t = src?.userData.tint;
     o.material = t ? tinted(o.material, look[t.use] ?? 0x1d1d1f, t.mode, t.ref) : Object.assign(o.material.clone(), {metalness: 0});
+    if(clothTints[t?.use])clothTints[t.use].push(o.material);
   }
   const skinPart = s.parts.find(p => p.role === 'skin');
   if (own) {
     const d = dress(model, bones, s.wardrobe, look, rebind, shadows, s.parts.find(p => p.role === 'eyes'));
+    wardrobeControls={setWardrobeColors:d.setWardrobeColors,wardrobeColors:d.wardrobeColors};
     model.add(rebind({...s.bodySrc, geometry: d.body}, bones, tinted(skinPart.material, look.skin, 0, skinPart.ref, 'skin'), shadows));
   }
   for (const p of s.parts) if (!(own && p.role === 'skin')) model.add(rebind(p, bones, p.role === 'skin' ? tinted(p.material, look.skin, 0, p.ref, 'skin') : p.role === 'brows' ? tinted(p.material, look.hair, 0, p.ref, 'hair') : eyeMaterial(p.material, look.iris), shadows && p.role === 'skin'));
@@ -234,7 +245,12 @@ function composePerson(look, {height, shadows}) {
   model.rotation.y = Math.PI; // glTF faces +z; the game's characters face local -z
   const root = new THREE.Group(); root.add(model); root.scale.setScalar(height / s.height);
   if (look.build === 'stocky') model.scale.multiply(new THREE.Vector3(1.09, 1, 1.14));
-  return {root, model, mixer: new THREE.AnimationMixer(model), skinned: true, clips: s.clips};
+  if(!own&&Object.values(clothTints).every(a=>a.length))wardrobeControls={
+    setWardrobeColors(palette){if(!palette||![palette.hoodie,palette.jeans,palette.shoe].every(Number.isInteger))return false;
+      for(const [part,materials] of Object.entries(clothTints))for(const mat of materials)mat.userData.setPersonTint(palette[part]);return true;},
+    wardrobeColors:()=>Object.fromEntries(Object.entries(clothTints).map(([part,materials])=>[part,materials[0].userData.personTint()]))
+  };
+  return {root,model,mixer:new THREE.AnimationMixer(model),skinned:true,clips:s.clips,...(wardrobeControls||{})};
 }
 export const HAIR_STYLES = HAIR;
 
@@ -253,7 +269,7 @@ function paint(mesh, c) {
     else if (/neck/.test(name)) color = y > 1.5 ? c.skin : c.top;
     col.set([color.r, color.g, color.b], i * 3);
   }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const old=g.attributes.color;if(old?.itemSize===3&&old.array instanceof Float32Array&&!old.normalized&&old.array.length===col.length){old.array.set(col);old.needsUpdate=true;}else g.setAttribute('color',new THREE.BufferAttribute(col,3));
 }
 
 const LOCO = ['Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop'];

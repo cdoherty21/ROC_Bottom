@@ -83,6 +83,7 @@ export const STORY_LOOKS = {
 export function makeHuman(look = CONNOR, {shadows = true, detail = true} = {}) {
   const mat = (c, r = .85, part = 'cloth') => { const m = new THREE.MeshStandardMaterial({color: c, roughness: r}); m.userData.person = part; return m; };
   const top = mat(look.hoodie), legs = mat(look.jeans), skin = mat(look.skin, .7, 'skin'), hair = mat(look.hair, .95), shoe = mat(look.shoe, .6), sole = mat(look.sole, .8);
+  const trimMats=[],trim=factor=>{const m=mat(new THREE.Color(look.hoodie).multiplyScalar(factor));trimMats.push([m,factor]);return m;};
   const G = (parent, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
   const M = (parent, geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = shadows; parent.add(o); return o; };
   const seg = (parent, len, r0, r1, m) => { const g = new THREE.CylinderGeometry(r1, r0, len, 10); g.translate(0, -len / 2, 0); M(parent, g, m); const j = new THREE.SphereGeometry(Math.max(r0, r1) * 1.02, 10, 8); M(parent, j, m); };
@@ -94,7 +95,7 @@ export function makeHuman(look = CONNOR, {shadows = true, detail = true} = {}) {
   M(spine, new THREE.CylinderGeometry(.2, .16, .12, 12), top, 0, .06, 0).scale.set(1.15, 1, .78);          // hoodie hem
   if (detail) {
     const hood = M(spine, new THREE.TorusGeometry(.1, .045, 6, 14, Math.PI), top, 0, .53, .07); hood.rotation.set(-.4, 0, Math.PI); // hood folded at the nape
-    M(spine, new THREE.BoxGeometry(.24, .1, .02), mat(new THREE.Color(look.hoodie).multiplyScalar(.82)), 0, .16, -.145);            // front pocket
+    M(spine, new THREE.BoxGeometry(.24, .1, .02), trim(.82), 0, .16, -.145);            // front pocket
     for (const s of [-1, 1]) M(spine, new THREE.CylinderGeometry(.006, .006, .14, 4), mat(0xe8e4da), s * .04, .42, -.15);          // drawstrings
   }
   const neck = G(spine, 0, .55, 0);
@@ -110,7 +111,7 @@ export function makeHuman(look = CONNOR, {shadows = true, detail = true} = {}) {
     const shoulder = G(spine, side * .23, .48, 0), upper = G(shoulder);
     seg(upper, .29, .055, .048, top);
     const fore = G(upper, 0, -.29, 0); seg(fore, .26, .046, .038, top);
-    M(fore, new THREE.CylinderGeometry(.042, .046, .04, 10), mat(new THREE.Color(look.hoodie).multiplyScalar(.8)), 0, -.25, 0); // cuff
+    M(fore, new THREE.CylinderGeometry(.042, .046, .04, 10), trim(.8), 0, -.25, 0); // cuff
     const hand = G(fore, 0, -.27, 0); M(hand, new THREE.BoxGeometry(.06, .1, .035), skin, 0, -.04, 0);
     return {shoulder, upper, fore, hand};
   };
@@ -123,6 +124,15 @@ export function makeHuman(look = CONNOR, {shadows = true, detail = true} = {}) {
     return {thigh, shin, foot};
   };
   const rig = {root, lean, pelvis, spine, neck, head, armL: arm(-1), armR: arm(1), legL: leg(-1), legR: leg(1)};
+  // Only the unique cloth materials belonging to this rig change. The joint
+  // hierarchy, animation state, geometry, skin and hair remain untouched.
+  rig.setWardrobeColors=palette=>{
+    if(!palette||![palette.hoodie,palette.jeans,palette.shoe].every(Number.isInteger))return false;
+    top.color.setHex(palette.hoodie);legs.color.setHex(palette.jeans);shoe.color.setHex(palette.shoe);
+    for(const [m,factor] of trimMats)m.color.copy(top.color).multiplyScalar(factor);
+    return true;
+  };
+  rig.wardrobeColors=()=>({hoodie:top.color.getHex(),jeans:legs.color.getHex(),shoe:shoe.color.getHex()});
   rig.body = lean; // compatibility: old code moved `body`
   return rig;
 }

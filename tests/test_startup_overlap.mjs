@@ -31,7 +31,7 @@ for(const fixture of [
     ChunkStream:class{constructor(){events.push('stream')}tick(...p){events.push(['tiles',...p]);}},
     PARK_CLEAR:[],listReconstructions:async()=>{events.push('asset-barrier')},loadReconstructions:async()=>{},
     camera:{},physics:{},RapierDriveAdapter:class{},preparePhysics(){},cam:{},input:{},colliderHit(){},characterSolid(){},vehicleHullHit(){},walkGroundAt(){},vehicleGroundAt(){},groundAt(){},loaded(){},Water:{},hero:{},rig:{},reviewStorage:null,inspector:{},failure:{},heroAnim:{},respawnAt(){},NIGHT:{value:0},density(){},
-    writeSave(){return true;},createOpenWorld:()=>{events.push('world');return {story:{enable:v=>events.push(['mode',v])}};},
+    writeSave(){return true;},actorWardrobeSettled:false,createOpenWorld:()=>{events.push('world');return {story:{enable:v=>events.push(['mode',v])}};},
     WEATHER:null,Weather:class{},sun:{},SUN_DIR:{},probe:{},air:{},sky:{},HAZE:{},FX:{},CROWN:{},ROAD:{},WALK:{},GRASS:{},PARK:{},GROUND_PLAIN:{},PLAZA:{},ROOF_PLAIN:{},LOBBY_FLOOR:{},CURB:{},CENTER_LINE:{},EDGE_LINE:{},BIKE_LANE:{},
     coat(){},setupPost(){},LIFE:null,Life:class{},Radio:class{},GameClock:class{},START_HOUR:{day:12},resize(){},
     requestAnimationFrame:()=>events.push('play-loop'),loop(){},setTimeout(){},console:{warn(){},error(){}}

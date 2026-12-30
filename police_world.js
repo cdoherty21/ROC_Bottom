@@ -171,6 +171,7 @@ export function createPolice(o) {
     get health() { return health; }, set health(v) { health = Math.max(0, Math.min(100, v)); },
     get armor() { return armor; }, set armor(v) { armor = Math.max(0, Math.min(100, v)); },
     get cash() { return wallet.cash; },
+    get wardrobe(){return wallet.state.wardrobe;},chooseWardrobe:id=>wallet.chooseWardrobe(id),
     claimReward: (id,amount) => wallet.claimReward(id,amount),
     hasPersonal: id => wallet.hasPersonal(id), unlockPersonal: (id,price) => wallet.unlockPersonal(id,price),
     spendPersonal: price => wallet.spend(price), refundPersonal: price => wallet.refund(price),

@@ -70,5 +70,5 @@ export function renderGarageCollection(g,c,blocked){
   return '<h3>Personal collection · '+slots.length+' / 4</h3><p class="ph-muted">Register your first ride free. Purchases and retrievals exchange the current parked vehicle at its safe position; owned rides are shelved with their condition, fuel and paint. Unregistered loaners are returned. No physical garage interior or delivery service.</p>'+(!blocked&&!canPark(c.current)?'<p class="ph-notice">Move to open paved parking away from busy roads and stand clear of the car.</p>':'')+
     (!g.slots.starter?'<div class="story-card"><b>Starter title</b><p>Keep the existing compatible ride in your collection.</p><div class="ph-actions">'+btn('register','starter','Register current ride',blocked||!!active||!garageCompatible(c.current?.kind)||!canPark(c.current))+'</div></div>':'')+
     (rows||'<p class="ph-muted">No stored rides yet.</p>')+'<h3>Available vehicles</h3>'+stock+
-    '<details class="story-card"><summary>Other personal customization</summary><p class="ph-muted">Wardrobe and home furnishings: not available in this build; no purchase is charged.</p></details>';
+    '<details class="story-card"><summary>Other personal customization</summary><p class="ph-muted">Open the Wardrobe app to change supported clothing colors. Home furnishings are not available; no purchase is charged.</p></details>';
 }

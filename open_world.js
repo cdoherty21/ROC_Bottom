@@ -23,7 +23,7 @@ import {Junctions3D} from '/junctions3d.js';
 import {makeSave, greeting, respawnSite, wakeLines} from '/world_sim.js';
 import {shopState, buy, shopAt, hoursLabel, Pickups} from '/shops.js';
 import {createStory} from '/story3d.js';
-import {PALETTES,canPaintKind,serviceReason,repairQuote,renderPersonalGarage} from '/personal_progression.mjs';
+import {PALETTES,canPaintKind,serviceReason,repairQuote,renderPersonalGarage,renderWardrobe,wardrobeById,wardrobeColorsMatch} from '/personal_progression.mjs';
 import {readGarage,garageWithCurrent,validGarageId,garagePlan,garageLabel,renderGarageCollection} from '/personal_garage.mjs';
 import {createSideMissions} from '/side_mission3d.js';
 import {createExplorer,captureExplorerPhoto} from '/collectibles3d.js';
@@ -1217,6 +1217,33 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     }
     uiSound('purchase');toast(plan.register?'Current ride registered.':garageLabel(plan.vehicle)+' retrieved.');return true;
   }
+  const wardrobeAvailable=()=>!api.review&&!api.demoCar&&!api.storyPreview;
+  function restoreWardrobe(){
+    if(!wardrobeAvailable())return false;
+    const rig=hero.rig,p=wardrobeById(police.wardrobe);
+    try{return !!p&&typeof rig?.setWardrobeColors==='function'&&rig.setWardrobeColors(p)===true;}catch{return false;}
+  }
+  function wardrobeReason(){
+    if(!wardrobeAvailable())return 'Wardrobe is available in ordinary free roam.';
+    if(api.wardrobeReady?.()===false)return 'Character materials are still preparing. Try again shortly.';
+    if(typeof hero.rig?.setWardrobeColors!=='function'||typeof hero.rig?.wardrobeColors!=='function')return 'This imported character keeps its baked clothing materials. Purchases are disabled.';
+    if(!me.ready||driving||boarding||entering||me.swimming||me.action||Math.abs(me.speed||0)>.2||api.busy?.()||api.failureActive?.()||storyLayer?.working||storyLayer?.enabled&&storyLayer.story.state.active||sideLayer?.core?.mission||job||police.wanted.stars>0)return 'Stand safely on foot between activities to change clothes.';
+    return '';
+  }
+  function wardrobeAction(id){
+    const reason=wardrobeReason(),p=wardrobeById(id),rig=hero.rig;
+    if(reason){toast(reason);return false;}
+    if(!p||police.wardrobe===id)return false;
+    const prior=rig.wardrobeColors();
+    // Only charge after the actual visible materials accept a distinct colorway.
+    let applied=false;try{applied=!!prior&&!wardrobeColorsMatch(prior,p)&&rig.setWardrobeColors(p)&&wardrobeColorsMatch(rig.wardrobeColors(),p);}catch{}
+    if(!applied){
+      if(prior)try{rig.setWardrobeColors(prior);}catch{}toast('That colorway cannot be applied to this character. No cash spent.');return false;
+    }
+    const result=police.chooseWardrobe(id);
+    if(!result.ok){rig.setWardrobeColors(prior);toast(result.reason==='cash'?'Not enough personal cash.':'Could not save the outfit. No cash spent.');return false;}
+    uiSound('purchase');toast(p.name+' selected.');return true;
+  }
   function personalContext(){
     return {enabled:!api.review&&!api.demoCar&&!api.storyPreview,
       blocked:!!(api.busy?.()||api.failureActive?.()||storyLayer?.working||storyLayer?.enabled&&storyLayer.story.state.active||!!sideLayer?.core?.mission||!!job||police.wanted.stars>0),
@@ -1225,10 +1252,14 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       cash:police.cash,health:car.health,kind:car.kind,color:carColor,name:carMesh.userData.name,hasPersonal:id=>police.hasPersonal(id)};
   }
   const personalProgression={
+    restoreWardrobe,
+    wardrobeInfo:()=>({active:police.wardrobe,colors:hero.rig?.wardrobeColors?.()||null,reason:wardrobeReason()}),
+    renderWardrobe:()=>{refreshVitals();return renderWardrobe({active:police.wardrobe,cash:police.cash,hasPersonal:id=>police.hasPersonal(id),reason:wardrobeReason()});},
     render:()=>{refreshVitals();const c=personalContext(),blocked=!!serviceReason(c);return renderPersonalGarage(c,renderGarageCollection(garage,{current:garageCurrent(),cash:police.cash,hasTitle:key=>police.hasPersonal(key),canPark:v=>!blocked&&!!garageParking(v)},blocked));},
     parkingReady:v=>!serviceReason(personalContext())&&!!garageParking(v||garageCurrent()),
     paintUnlock:id=>PALETTES.some(p=>p.id===id)?police.unlockPersonal('paint:'+id,0):{ok:false},
     act(name,arg){
+      if(name==='personal-wardrobe-wear')return wardrobeAction(arg);
       const c=personalContext(),reason=serviceReason(c);if(reason){toast(reason);return false;}
       if(name.startsWith('personal-garage-'))return garageAction(name.slice('personal-garage-'.length),arg);
       if(name==='personal-paint'){
@@ -1305,6 +1336,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     canOpen:()=>!gps?.opened&&!api.busy?.()&&!shopOpen&&!boarding&&!entering&&!wheelOpen&&menu.hidden&&!storyLayer?.working&&!sideLayer.working,
     isPlaying:()=>api.playing?.()!==false});
   sideLayer.setOpen(()=>storyLayer.open('side-missions'));
+  restoreWardrobe();
   const junctions3d = new Junctions3D(root, {groundAt:walkGroundAt, low: LOW});
   { const award = missions.award.bind(missions); missions.award = (id, text) => { const ok = award(id, text); if (ok) { police.addCash(50); toast('+$50'); } return ok; }; }
   // Who is in front of the player within reach (pedestrians and officers), nearest first.

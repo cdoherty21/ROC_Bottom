@@ -104,11 +104,11 @@ playing=true;
 const calls=[];let viewClose=0;
 const optional=ctx.createStory({root:new Group(),store,player:()=>({ready:true,x:0,y:0,driving:false}),gps:{navigate(){},clear(){}},say(){},toast(){},loaded:()=>false,groundAt:()=>0,keys:new Set(),canOpen:()=>true,isPlaying:()=>playing,
   sideMissions:{closeView(){viewClose++},render:()=>'<h3>Side fixture</h3>',act:(name,arg)=>{if(!name?.startsWith('side-'))return false;calls.push([name,arg]);return true;}},
-  personalProgression:{render:()=>'<h3>Garage fixture</h3>',act:(name,arg)=>calls.push([name,arg])},
+  personalProgression:{render:()=>'<h3>Garage fixture</h3>',renderWardrobe:()=>'<h3>Wardrobe fixture</h3>',act:(name,arg)=>calls.push([name,arg])},
   explorer:{journal:()=>'<h3>Explorer fixture</h3>',action:(name,arg)=>{if(!name?.startsWith('explorer-'))return false;calls.push([name,arg]);return true;}}
 });
 const click=(action,arg='',tab)=>optional.phone.emit('click',{target:{closest:()=>({dataset:{action,arg,tab}})}});
-assert(optional.open());for(const k of ['My Garage','Side Missions','Social','Journal'])assert.match(content.innerHTML,new RegExp(k));
+assert(optional.open());for(const k of ['My Garage','Wardrobe','Side Missions','Social','Journal'])assert.match(content.innerHTML,new RegExp(k));
 click(null,'','side-missions');assert.match(content.innerHTML,/Side fixture/);click('side-detail','SM01');
 click(null,'','personal');assert.match(content.innerHTML,/Garage fixture/);click('personal-paint','forest');
 click(null,'','journal');assert.match(content.innerHTML,/Explorer fixture/);click('explorer-hint','postcard');
