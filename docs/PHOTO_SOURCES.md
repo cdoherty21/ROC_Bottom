@@ -256,9 +256,9 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `uglyduck` | [Roof from the air](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only |
 | `redd` | Four photographs: corner, planters, patio | Sent by the owner, December 30, 2026; kept out of the repository, looked at only |
 | `redd` and 50 other roofs | [Roofs from the air](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only |
-| `little` | [Front under the marquee](https://www.visitrochester.com/listing/the-little/6804/) | Visit Rochester, looked at only |
-| `little` | [Whole front, 2025](https://www.whec.com/top-news/little-theatre-a-rochester-landmark-marks-96th-anniversary/) | WHEC, looked at only |
-| `boxfactory` | [Pavilion, canal walk, mooring posts](https://search.inclusiverec.org/agencies/6442) | Inclusive Recreation database, looked at only |
+| `little` | [Front under the marquee](https://assets.simpleviewinc.com/simpleview/image/upload/c_limit,q_75,w_1200/v1/crm/rochester/IMG_6162-2-_AB7F3A68-8DD6-40C1-AD6842A8607DCD72_7b659644-424b-4079-ae27ae10e0a0fad7.jpg) | Visit Rochester, looked at only |
+| `little` | [Whole front, 2025](https://www.whec.com/wp-content/uploads/2025/09/Little-Theatre.png) | WHEC, looked at only |
+| `boxfactory` | [Pavilion, canal walk, mooring posts](https://search.inclusiverec.org/uploads/photo/file/5029/Box_Factory_Picnic_Pavillion.jpg) | Inclusive Recreation database, looked at only |
 | `roofs.json` (46 roofs) | [Rooftop units, skylights, solar panels, roofing colour](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only; no aerial pixels are stored or shipped |
 | `murphys` | [Flags, sidewalk tables, lamps](https://www.premiumparking.com/city/rochester/murphys-law-irish-pub) | Premium Parking, looked at only |
 | `royalcafe` | [Patio as it is now](https://www.tripadvisor.com/Restaurant_Review-g47698-d895326-Reviews-Royal_Cafe-Fairport_Finger_Lakes_New_York.html) | Tripadvisor customer photograph, looked at only |
