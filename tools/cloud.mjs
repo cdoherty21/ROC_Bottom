@@ -58,8 +58,12 @@ export function packCharacterRig(out,root=ROOT) {
 // this role; neither the work directory nor build.log is a runtime asset.
 // Keep these inputs in the immutable map source; omit only the public copy.
 export function copyPublishedMap(map, dest) {
-  const excluded = new Set(['props/rochester_street/work', 'props/rochester_street/build.log']);
-  fs.cpSync(map, dest, {recursive:true, filter:src=>!excluded.has(path.relative(map,src).split(path.sep).join('/'))});
+  // Copy before pruning the two exact destination paths. Node's fs.cp filter
+  // gets Windows namespaced source paths; resolving them against the caller's
+  // path does not reliably match. This approach never touches source inputs.
+  fs.cpSync(map, dest, {recursive:true});
+  fs.rmSync(path.join(dest,'props','rochester_street','work'), {recursive:true,force:true});
+  fs.rmSync(path.join(dest,'props','rochester_street','build.log'), {force:true});
 }
 
 export function build(out = path.join(WORK, 'site'), map = mapDir()) {
