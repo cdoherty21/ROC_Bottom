@@ -12,13 +12,13 @@ export function estimatedRoof(f, height=6){
   return ROOF_TONES[k%ROOF_TONES.length];
 }
 export const roofPhotoTone=f=>/^#[0-9a-f]{6}$/i.test(f?.roof_photo_swatch||'')?f.roof_photo_swatch:null;
-export function fitHeight({height,foundation=0,eave,base=0,rise,storeys,garage}){
+export function fitHeight({height,foundation=0,eave,base=0,rise,storeys,garage,roofMeanFraction=1}){
   if(!Number.isFinite(height)||height<=.25)return {eave,rise,storeys};
-  // A regional ML height (or LiDAR height) is the top, not an extra storey.
-  // Never let the selected representative roof family make the structure taller.
+  // Source LiDAR top is distinct from Microsoft ML mean height above ground.
+  // Match the selected evidence statistic without adding a guessed extra storey.
   const available=Math.max(.1,height-Math.min(foundation,height*.18));
   const target=Math.min(Math.max(.06,rise),available*(garage ? .26 : .36));
-  rise=Math.min(target,Math.max(.04,available*.42));eave=base+height-rise;
+  rise=Math.min(target,Math.max(.04,available*.42));eave=base+height-rise*roofMeanFraction;
   const wall=Math.max(.04,eave-base-Math.min(foundation,height*.18));
   storeys=Math.max(.08,Math.min(storeys,wall/2.75));
   return {eave,rise,storeys};

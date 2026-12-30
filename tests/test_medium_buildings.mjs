@@ -7,10 +7,13 @@ import {packMediumRoof,toneKey} from '../tools/medium_roof_pack.mjs';
 const ring=[[0,0],[12,0],[12,8],[0,8]],base=22;
 for(const h of [1.2,2.9,3.2,4.3,6.1,8.2,11]){
   for(const family of ['ranch','cape','colonial','victorian','garage']){
-    const p=planHouse({id:'placeholder',ring,base,height:h,front:[0,-1],family,key:'block',garage:family==='garage',roofColour:'#7c786f',roofSource:MEDIUM_SOURCE,preserveHeight:true,heightEvidence:'ML height estimate'});
-    assert(p&&Math.abs(p.eave+p.rise-base-h)<1e-8);
+    const p=planHouse({id:'placeholder',ring,base,height:h,front:[0,-1],family,key:'block',garage:family==='garage',roofColour:'#7c786f',roofSource:MEDIUM_SOURCE,preserveHeight:true,heightEvidence:'Microsoft ML height estimate; not measured'});
+    const mean=p.roof==='hip'?.5-Math.min(1,p.box.hs/p.box.hl)/6:.5;
+    assert(p&&Math.abs(p.eave+p.rise*mean-base-h)<1e-8);
+    const measured=planHouse({id:'measured',ring,base,height:h,front:[0,-1],family,key:'block',garage:family==='garage',preserveHeight:true,heightEvidence:'USGS 3DEP LiDAR height'});
+    assert(Math.abs(measured.eave+measured.rise-base-h)<1e-8);
     assert(p.eave>=base&&p.rise>0);
-    assert.equal(p.evidence.height,'ML height estimate');assert.equal(p.evidence.roof_colour,MEDIUM_SOURCE);
+    assert.equal(p.evidence.height,'Microsoft ML height estimate; not measured');assert.equal(p.evidence.roof_colour,MEDIUM_SOURCE);
     assert.equal(p.ring,ring,'footprint object unchanged');
     const details=frontageDetails(p,houseBays(p.frontEdge.L,true),5);assert(details.length<=5);
     for(const d of details)assert(d.z>=base&&d.z+d.h<p.eave);

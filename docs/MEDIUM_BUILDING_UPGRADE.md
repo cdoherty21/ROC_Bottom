@@ -16,8 +16,11 @@ photogrammetry reconstruction or a claim that every building facade was seen.
 - Existing OSM building/roof tags, measured LiDAR tiers, catalog corrections,
   model overrides, and historic municipal evidence keep precedence.
   Microsoft ML height estimates are not measured: for regional house
-  placeholders the chosen roof family now fits the supplied height instead
-  of stacking another storey above it. Constrained generic forms, coherent
+  placeholders the selected roof family fits the average predicted height above
+  ground (area-mean of a representative pitched roof), not the ridge height,
+  as documented by https://github.com/microsoft/GlobalMLBuildingFootprints/.
+  LiDAR/surveyed roof-top heights remain distinct and are fitted to the ridge.
+  No invented extra storey is stacked on an ML estimate. Constrained generic forms, coherent
   roof pitches and exact existing footprint/collision outlines remain.
 - The City's residential architectural guide is used as a reference for
   neighborhood-sensitive form variation, not a source of redistributable

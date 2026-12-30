@@ -82,7 +82,7 @@ export const STORY_LOOKS = {
 // Build a jointed human. Forward is local -z, right is +x, up is +y (the root is turned to face the heading).
 export function makeHuman(look = CONNOR, {shadows = true, detail = true} = {}) {
   const mat = (c, r = .85, part = 'cloth') => { const m = new THREE.MeshStandardMaterial({color: c, roughness: r}); m.userData.person = part; return m; };
-  const top = mat(look.hoodie), legs = mat(look.jeans), skin = mat(look.skin, .7, 'skin'), hair = mat(look.hair, .95), shoe = mat(look.shoe, .6), sole = mat(look.sole, .8);
+  const top = mat(look.hoodie), legs = mat(look.jeans), skin = mat(look.skin, .7, 'skin'), hair = mat(look.hair, .95), shoe = mat(look.shoe, .6), sole = mat(look.sole ?? CONNOR.sole, .8);
   const trimMats=[],trim=factor=>{const m=mat(new THREE.Color(look.hoodie).multiplyScalar(factor));trimMats.push([m,factor]);return m;};
   const G = (parent, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
   const M = (parent, geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = shadows; parent.add(o); return o; };

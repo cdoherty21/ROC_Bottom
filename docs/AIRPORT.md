@@ -29,6 +29,10 @@ Skylark 172 (Cessna 172), Comet 300 (Extra 300), Geneseo Mustang (P-51D), Regent
 - **Estimates:** taxiway widths, building heights except the tower, facades, gate stand positions, light masts, fence gates, beacon position, canopy outline, service vehicles, helicopters, and which aircraft is parked where.
 - **Invented:** the schedule. Traffic is steady day and night for play; the real field is much quieter overnight.
 
+## Standing on the paving
+
+Paving is drawn a few centimetres above the measured ground (`LIFT` in `airport_core.mjs`). Anything that stands on it must use `A.top(x, y)`, or `A.stand(type, x, y, heading)` for aircraft, which rests all three wheels on the surface. Never place wheels at bare ground height: they sink. `tests/test_airport.mjs` checks this. The piloted aircraft's legs also move up as the gear springs compress.
+
 ## Known gaps
 - No terminal interior.
 - Two AI aircraft can briefly overlap on the ground.

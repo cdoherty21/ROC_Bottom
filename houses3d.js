@@ -77,7 +77,7 @@ export function storeysFor(height, area) {
 
 /**
  * Plan one house (pure; node tests use it). ring: outer footprint [[x, y]...] in game metres; base: ground height;
- * height: LiDAR top above base or null; front: unit vector toward the street (or null); family: from blockFamily;
+ * height: LiDAR top or explicit source height above base, or null; front: unit vector toward the street (or null); family: from blockFamily;
  * key: block key for the siding palette; roofColour: '#rrggbb' from the aerial photo or null.
  */
 export function planHouse({id, ring, base, height, front, family, key, roofColour, garage, wallColour, wallMaterial, roofSource, roofShape, preserveHeight=false, heightEvidence=null, wallMaterialSource=null}) {
@@ -90,9 +90,15 @@ export function planHouse({id, ring, base, height, front, family, key, roofColou
   // Roof rise: the LiDAR top when it is plausible for this footprint, else the family pitch.
   const span = box.hs + .35, maxRise = span * Math.tan(52 * D), minRise = span * Math.tan(14 * D);
   const famRise = span * Math.tan(fam.pitch * D);
+  const roof = roofShape === 'hipped' ? 'hip' : roofShape === 'gabled' ? 'gable' : fam.roof;
+  const isMeanHeight = /Microsoft ML height estimate/i.test(heightEvidence || '');
+  // Microsoft reports mean predicted height over the source polygon, not ridge.
+  // A rectangular gable averages half its rise; an ideal hip averages 1/3–1/2.
+  // Irregular footprints retain this representative approximation.
+  const roofMeanFraction = isMeanHeight ? (roof === 'hip' ? .5 - Math.min(1,box.hs/box.hl)/6 : .5) : 1;
   let rise = famRise, source = 'family pitch (estimated)';
-  if (height != null) { const r = base + height - eave; if (r >= minRise && r <= maxRise) { rise = r; source = 'LiDAR roof height'; } }
-  if (preserveHeight && Number.isFinite(height)) { ({eave,rise,storeys}=fitHeight({height,foundation,eave,base,rise,storeys,garage})); source=heightEvidence || 'source height estimate'; }
+  if (height != null && !isMeanHeight) { const r = base + height - eave; if (r >= minRise && r <= maxRise) { rise = r; source = 'LiDAR roof height'; } }
+  if (preserveHeight && Number.isFinite(height)) { ({eave,rise,storeys}=fitHeight({height,foundation,eave,base,rise,storeys,garage,roofMeanFraction})); source=heightEvidence || 'source height estimate'; }
   const n = hashStr(id + '|' + key), pal = fam.palette;
   const masonry = ['brick', 'stone', 'concrete'].includes(wallMaterial);
   const siding = wallColour || (masonry ? {brick:'#914933',stone:'#b7aa91',concrete:'#aaa7a0'}[wallMaterial] : null) || pal[(hashStr(key) + (preserveHeight ? n % pal.length : n % 3)) % pal.length];
@@ -105,7 +111,7 @@ export function planHouse({id, ring, base, height, front, family, key, roofColou
     if (s > .5 && (!frontEdge || s > frontEdge.score)) frontEdge = {i, ax, ay, bx, by, nx, ny, L, score: s};
   }
   if (preserveHeight && !frontEdge) for(let i=0;i<ring.length;i++){const [ax,ay]=ring[i],[bx,by]=ring[(i+1)%ring.length],L=Math.hypot(bx-ax,by-ay);if(L>=1.65&&(!frontEdge||L>frontEdge.L)){frontEdge={i,ax,ay,bx,by,L,nx:(ccw?by-ay:ay-by)/L,ny:(ccw?ax-bx:bx-ax)/L,score:0,estimated:true};}}
-  return {id, ring, base, eave, rise, box, area, storeys, foundation, preserveHeight, garage: !!garage, family: garage ? 'garage' : family, roof: roofShape === 'hipped' ? 'hip' : roofShape === 'gabled' ? 'gable' : fam.roof,
+  return {id, ring, base, eave, rise, box, area, storeys, foundation, preserveHeight, garage: !!garage, family: garage ? 'garage' : family, roof,
     overhang: .35, siding, sidingKind: masonry ? wallMaterial : fam.siding, shutters: !!fam.shutters, roofColour: roofColour || ['#4a4a4c', '#5a4f46', '#41464b', '#665f55', '#34373b'][n % 5],
     porch: frontEdge && fam.porch ? fam.porch : null, frontEdge,
     evidence: {footprint: 'OpenStreetMap', height: source, roof_colour: roofSource || (roofColour ? 'aerial photo sample' : 'estimated'),
