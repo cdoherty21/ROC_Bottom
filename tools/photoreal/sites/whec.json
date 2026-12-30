@@ -1,0 +1,126 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-30",
+  "use": "Television station",
+  "address": "191 East Avenue",
+  "built": "not checked",
+  "about": "Studios and newsroom of WHEC-TV, channel 10.",
+  "tenants": [
+   {
+    "name": "WHEC-TV News10NBC",
+    "kind": "Television station",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "The entrance corner and East Avenue front follow one listing photograph and one older street photograph. The network’s bird is left out of the sign. Other walls and the exact places of the two satellite dishes are estimates.",
+  "sources": [
+   "https://www.mapquest.com/us/new-york/news10nbc-379815958",
+   "https://www.visitrochester.com/listing/whec-tv/7335/"
+  ],
+  "signs": {
+   "ten": {
+    "text": "10",
+    "style": "letters",
+    "fg": "#ffffff",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "news": {
+    "text": "NEWS",
+    "style": "letters",
+    "fg": "#2a2b2e",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "call": {
+    "text": "WHEC-TV ROCHESTER, NY",
+    "style": "letters",
+    "fg": "#2a2826",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "city": {
+    "text": "A HUBBARD BROADCASTING STATION",
+    "style": "letters",
+    "fg": "#2a2826",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://www.mapquest.com/us/new-york/news10nbc-379815958",
+   "credit": "See the page (looked at only)",
+   "shows": "Entrance corner and front in winter"
+  },
+  {
+   "url": "https://www.yelp.com/biz/matthews-east-end-grill-rochester",
+   "credit": "Yelp customer photograph (looked at only)",
+   "shows": "Building from across East Avenue"
+  }
+ ],
+ "evidence": "Two photographs, OSM outline, LiDAR height.",
+ "views": {
+  "whec-corner": {
+   "note": "From the sidewalk at the entrance corner",
+   "x": -253,
+   "y": 366,
+   "h": 1.7,
+   "yaw": 106,
+   "pitch": 15,
+   "fov": 82,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "whec-front": {
+   "note": "East Avenue front from the curb",
+   "x": -270,
+   "y": 377,
+   "h": 1.7,
+   "yaw": 118,
+   "pitch": 13,
+   "fov": 88,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "whec-dishes": {
+   "note": "Satellite dishes in the yard",
+   "x": -232,
+   "y": 348,
+   "h": 1.7,
+   "yaw": 140,
+   "pitch": 10,
+   "fov": 80,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

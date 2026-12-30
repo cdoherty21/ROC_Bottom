@@ -1,0 +1,211 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-30",
+  "use": "Restaurants and shops with rooms upstairs",
+  "address": "318 to 328 East Avenue",
+  "built": "1930 (324-328); others not checked",
+  "about": "Three small fronts at the corner of Lawrence Street that share one metal canopy.",
+  "tenants": [
+   {
+    "name": "Veneto Pizza & Pasta",
+    "kind": "Restaurant",
+    "where": "318",
+    "status": "open"
+   },
+   {
+    "name": "Aqua Vitae",
+    "kind": "Cocktail bar",
+    "where": "320",
+    "status": "open"
+   }
+  ],
+  "evidence": "Fronts follow a photograph of March 2025 and close views of two shops. The corner shop was for lease in that picture and no later tenant was confirmed, so it has no sign. Party walls are placed by proportion; the back and most of the Lawrence Street side are estimates.",
+  "sources": [
+   "https://rbj.net/2025/03/24/three-buildings-in-rochesters-east-end-sell-for-1-9-million/",
+   "https://venetorestaurant.com/",
+   "https://aquavitaeroc.com/",
+   "https://rochesterdowntown.com/324-328-east-avenue"
+  ],
+  "signs": {
+   "v_v": {
+    "text": "V",
+    "style": "letters",
+    "fg": "#2a6b4c",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "v_e": {
+    "text": "E",
+    "style": "letters",
+    "fg": "#2a6b4c",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "v_n": {
+    "text": "N",
+    "style": "letters",
+    "fg": "#2a6b4c",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "v_t": {
+    "text": "T",
+    "style": "letters",
+    "fg": "#2a6b4c",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "v_o": {
+    "text": "O",
+    "style": "letters",
+    "fg": "#2a6b4c",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "a_a": {
+    "text": "A",
+    "style": "letters",
+    "fg": "#ffffff",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "a_e": {
+    "text": "E",
+    "style": "letters",
+    "fg": "#ffffff",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "a_i": {
+    "text": "I",
+    "style": "letters",
+    "fg": "#ffffff",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "a_q": {
+    "text": "Q",
+    "style": "letters",
+    "fg": "#ffffff",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "a_t": {
+    "text": "T",
+    "style": "letters",
+    "fg": "#ffffff",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "a_u": {
+    "text": "U",
+    "style": "letters",
+    "fg": "#ffffff",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "a_v": {
+    "text": "V",
+    "style": "letters",
+    "fg": "#ffffff",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "n320": {
+    "text": "320",
+    "style": "letters",
+    "fg": "#e8e8e6",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://rbj.net/2025/03/24/three-buildings-in-rochesters-east-end-sell-for-1-9-million/",
+   "credit": "Rochester Business Journal (looked at only)",
+   "shows": "All three fronts from the corner"
+  },
+  {
+   "url": "https://www.rochesterfirst.com/food-and-drink/now-open-aqua-vitae-in-rochesters-east-end/",
+   "credit": "News 8 WROC (looked at only)",
+   "shows": "Shopfront of 320"
+  },
+  {
+   "url": "https://www.yelp.com/biz/veneto-pizza-and-pasta-rochester",
+   "credit": "Yelp customer photograph (looked at only)",
+   "shows": "Window of 318"
+  }
+ ],
+ "evidence": "Three photographs, OSM outline, LiDAR height.",
+ "views": {
+  "eastrow-corner": {
+   "note": "From the corner of Lawrence Street",
+   "x": 46,
+   "y": 262,
+   "h": 1.7,
+   "yaw": 30,
+   "pitch": 14,
+   "fov": 82,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "eastrow-front": {
+   "note": "Across East Avenue",
+   "x": 20,
+   "y": 256,
+   "h": 1.7,
+   "yaw": 340,
+   "pitch": 12,
+   "fov": 85,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "eastrow-lawrence": {
+   "note": "Lawrence Street side",
+   "x": 56,
+   "y": 276,
+   "h": 1.7,
+   "yaw": 60,
+   "pitch": 12,
+   "fov": 90,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

@@ -4,7 +4,7 @@ Made by `python3 tools/photoreal/status.py`; do not edit by hand. The same mark 
 
 | Mark | Meaning | Count |
 |---|---|---|
-| Built from real pictures | At least the main front follows photographs or video of that building | 85 buildings, 0 homes |
+| Built from real pictures | At least the main front follows photographs or video of that building | 88 buildings, 0 homes |
 | Estimate | Real outline, style, year and size from public records; no picture was used for its looks | 8435 homes |
 | Invented | Made for the story | 1 |
 | Plain map shape | Not built yet | everything else |
@@ -862,6 +862,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | 17 East Main Street (`main17`) | the rest of the front is an estimate. Its lettering is a plain stand-in. |
 | 234 East Avenue (`east234`) | The back, the east side and hidden parts of the roof house are estimates. |
 | 245 East Main Street (`main245`) | The entrance is an estimate. |
+| 318 to 328 East Avenue (`eastrow`) | the back and most of the Lawrence Street side are estimates. |
 | 400 Packett's Landing (`porterhouse`) | West and east walls are estimates. |
 | 47 to 55 State Street (`lovehate`) | the 47 awning lettering is replaced by the shop name, and the nonprofit has a plain sign in an estimated place. Backs and sides are estimates. |
 | Academy Building (`academy`) | Carving is simplified. The sides, the rear tower and the roof of the back wing are estimates. |
@@ -871,6 +872,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Christ Church (`christchurch`) | The height of the tower roof, the foot of the tower, the side away from East Avenue and the parish house are estimates. |
 | City Place (Duffy-Powers Building) (`cityplace`) | The number of bays was read at an angle: 7 on Main and 10 on Fitzhugh are close estimates. The west and north sides and the roof are estimates. |
 | Clinton Square (`clintonsq`) | north and east repeat them. |
+| Columbus Building (`columbus`) | The south and east sides repeat the pattern and are estimates, as is the back of the auditorium wing. |
 | Connor's House (`crescent`) | The back, the east end and the depth of the side porch are estimates. |
 | Court Street Garage (`courtgarage`) | Bays west of the skyway repeat the photographed ones. The skyway is missing and the back is an estimate. |
 | Crossroads Building (`crossroads`) | The north and east sides and the roof are estimates. |
@@ -940,6 +942,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Trolley Station (Lift Bridge Yarns) (`depot`) | The long sides repeat its bays and are estimates. |
 | Union Trust Building (`uniontrust`) | Window spacing on Irving Place was read at a steep angle and is approximate. The back and roof are estimates. |
 | University Place (`unplace`) | The rest of the front repeats the same bays. The east end, the rear and the shop fronts are estimates, and no shop names could be confirmed. |
+| WHEC-TV (`whec`) | Other walls and the exact places of the two satellite dishes are estimates. |
 | Wilder Building (`wilder`) | The south and east walls and the roof are estimates. |
 
 ## Invented

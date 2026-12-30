@@ -1903,6 +1903,66 @@
    ],
    "next_step": "Owner review; back, east side and hidden roof parts are estimates.",
    "owner_reviewed": false
+  },
+  {
+   "id": "columbus",
+   "name": "Columbus Building, 50 Chestnut Street",
+   "district": "downtown-core",
+   "osm_id": "osm-way-963818841",
+   "map_names": [
+    "columbus building",
+    "montage music hall",
+    "knights of columbus"
+   ],
+   "model": "photographic model (photoreal/columbus)",
+   "current_status": "Apartments and a music hall; more floors being converted.",
+   "sources": [
+    "https://rbj.net/2025/09/15/excelsior-communities-columbus-building-rochester/",
+    "https://rbj.net/2025/12/08/columbus-building-downtown-apartment-conversion/",
+    "https://www.apartments.com/the-columbus-building-rochester-ny/396gnxd/",
+    "https://rochesterjazz.com/venues/montage-music-hall"
+   ],
+   "next_step": "Owner review; south and east sides and the back of the auditorium wing are estimates.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "whec",
+   "name": "WHEC-TV, 191 East Avenue",
+   "district": "downtown-core",
+   "osm_id": "osm-way-127291678",
+   "map_names": [
+    "whec-tv",
+    "whec",
+    "news10nbc"
+   ],
+   "model": "photographic model (photoreal/whec)",
+   "current_status": "Television station, open.",
+   "sources": [
+    "https://www.mapquest.com/us/new-york/news10nbc-379815958",
+    "https://www.visitrochester.com/listing/whec-tv/7335/"
+   ],
+   "next_step": "Owner review; side and back walls and the places of the dishes are estimates.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "eastrow",
+   "name": "318 to 328 East Avenue",
+   "district": "downtown-core",
+   "osm_id": "osm-way-127291679",
+   "map_names": [
+    "veneto",
+    "aqua vitae"
+   ],
+   "model": "photographic model (photoreal/eastrow)",
+   "current_status": "Two restaurants open; corner shop had no confirmed tenant.",
+   "sources": [
+    "https://rbj.net/2025/03/24/three-buildings-in-rochesters-east-end-sell-for-1-9-million/",
+    "https://venetorestaurant.com/",
+    "https://aquavitaeroc.com/",
+    "https://rochesterdowntown.com/324-328-east-avenue"
+   ],
+   "next_step": "Owner review; party walls by proportion; back and Lawrence Street side are estimates; check the corner shop tenant.",
+   "owner_reviewed": false
   }
  ]
 }

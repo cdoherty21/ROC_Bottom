@@ -198,6 +198,14 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `farash` | [Rounded corner and East Avenue front](https://rbj.net/2026/07/30/farash-place-sold-rochester-investment-group/) | Rochester Business Journal, looked at only |
 | `farash` | [Corner, entrance and roofs from above](https://www.loopnet.com/Listing/255-East-Ave-Rochester-NY/43410215/) | See the page, looked at only |
 | `east234` | [Whole building from the corner at dusk](https://www.zillow.com/homedetails/234-East-Ave-Rochester-NY-14604/103743837_zpid/) | See the page, looked at only |
+| `columbus` | [Lawn Street side and corner](https://rbj.net/2025/09/15/excelsior-communities-columbus-building-rochester/) | Rochester Business Journal, looked at only |
+| `columbus` | [Lower floors on Chestnut Street](https://www.whec.com/top-news/columbus-building-in-rochester-bought-by-excelsior-communities/) | WHEC, looked at only |
+| `columbus` | [Whole building from the corner and from above](https://www.apartments.com/the-columbus-building-rochester-ny/396gnxd/) | See the page, looked at only |
+| `whec` | [Entrance corner and front in winter](https://www.mapquest.com/us/new-york/news10nbc-379815958) | See the page, looked at only |
+| `whec` | [Building from across East Avenue](https://www.yelp.com/biz/matthews-east-end-grill-rochester) | Yelp customer photograph, looked at only |
+| `eastrow` | [All three fronts from the corner](https://rbj.net/2025/03/24/three-buildings-in-rochesters-east-end-sell-for-1-9-million/) | Rochester Business Journal, looked at only |
+| `eastrow` | [Shopfront of 320](https://www.rochesterfirst.com/food-and-drink/now-open-aqua-vitae-in-rochesters-east-end/) | News 8 WROC, looked at only |
+| `eastrow` | [Window of 318](https://www.yelp.com/biz/veneto-pizza-and-pasta-rochester) | Yelp customer photograph, looked at only |
 | `rge` | [West side and roof from the air](https://riedman.com/commercial-real-estate/riedman-tower/) | Riedman, looked at only |
 | `crescentarea`, `village` | same state records as `rowa` | New York State ITS Geospatial Services | No photographs |
 | `gateway` | [wxxinews.org](https://www.wxxinews.org/local-news/2026-06-22/heres-the-latest-on-changes-coming-to-east-main-this-summer) | WXXI News (looked at only) | East half stripped, 2026 |

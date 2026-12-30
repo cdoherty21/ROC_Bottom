@@ -1,0 +1,229 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-30",
+  "use": "Apartments with a music hall",
+  "address": "50 Chestnut Street",
+  "built": "1929",
+  "about": "Built for the Knights of Columbus. Thirteen storeys, now mostly studio and one-bedroom apartments, sold to Excelsior Communities’ group in September 2025; three more floors are to become apartments.",
+  "tenants": [
+   {
+    "name": "The Columbus Building",
+    "kind": "Apartments",
+    "where": "upper floors",
+    "status": "open"
+   },
+   {
+    "name": "Montage Music Hall",
+    "kind": "Concert hall",
+    "where": "50 Chestnut; the exact room is not checked",
+    "status": "open for shows"
+   }
+  ],
+  "evidence": "Lawn Street and Chestnut Street sides follow four photographs. The south and east sides repeat the pattern and are estimates, as is the back of the auditorium wing. The words cut over the Chestnut Street door cannot be read in the pictures; the building name stands in for them.",
+  "sources": [
+   "https://rbj.net/2025/09/15/excelsior-communities-columbus-building-rochester/",
+   "https://rbj.net/2025/12/08/columbus-building-downtown-apartment-conversion/",
+   "https://www.apartments.com/the-columbus-building-rochester-ny/396gnxd/",
+   "https://rochesterjazz.com/venues/montage-music-hall"
+  ],
+  "signs": {
+   "p_50": {
+    "text": "50",
+    "style": "letters",
+    "fg": "#d8b75a",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "p_a": {
+    "text": "A",
+    "style": "letters",
+    "fg": "#d8b75a",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "p_c": {
+    "text": "C",
+    "style": "letters",
+    "fg": "#d8b75a",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "p_e": {
+    "text": "E",
+    "style": "letters",
+    "fg": "#d8b75a",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "p_h": {
+    "text": "H",
+    "style": "letters",
+    "fg": "#d8b75a",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "p_l": {
+    "text": "L",
+    "style": "letters",
+    "fg": "#d8b75a",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "p_n": {
+    "text": "N",
+    "style": "letters",
+    "fg": "#d8b75a",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "p_p": {
+    "text": "P",
+    "style": "letters",
+    "fg": "#d8b75a",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "p_s": {
+    "text": "S",
+    "style": "letters",
+    "fg": "#d8b75a",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "p_t": {
+    "text": "T",
+    "style": "letters",
+    "fg": "#d8b75a",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "p_u": {
+    "text": "U",
+    "style": "letters",
+    "fg": "#d8b75a",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "p_z": {
+    "text": "Z",
+    "style": "letters",
+    "fg": "#d8b75a",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "door": {
+    "text": "COLUMBUS BUILDING",
+    "style": "letters",
+    "fg": "#4b4537",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://rbj.net/2025/09/15/excelsior-communities-columbus-building-rochester/",
+   "credit": "Rochester Business Journal (looked at only)",
+   "shows": "Lawn Street side and corner"
+  },
+  {
+   "url": "https://www.whec.com/top-news/columbus-building-in-rochester-bought-by-excelsior-communities/",
+   "credit": "WHEC (looked at only)",
+   "shows": "Lower floors on Chestnut Street"
+  },
+  {
+   "url": "https://www.apartments.com/the-columbus-building-rochester-ny/396gnxd/",
+   "credit": "See the page (looked at only)",
+   "shows": "Whole building from the corner and from above"
+  }
+ ],
+ "evidence": "Four photographs, OSM outline, LiDAR heights.",
+ "views": {
+  "columbus-corner": {
+   "note": "From Chestnut Street at Lawn Street",
+   "x": -541,
+   "y": 393,
+   "h": 1.7,
+   "yaw": 215,
+   "pitch": 25,
+   "fov": 85,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "columbus-chestnut": {
+   "note": "Across Chestnut Street from Elm Street",
+   "x": -562,
+   "y": 344,
+   "h": 1.7,
+   "yaw": 296,
+   "pitch": 17,
+   "fov": 85,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "columbus-lawn": {
+   "note": "Along Lawn Street with the auditorium wing",
+   "x": -478,
+   "y": 372,
+   "h": 1.7,
+   "yaw": 125,
+   "pitch": 18,
+   "fov": 90,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "columbus-top": {
+   "note": "From above Lawn Street",
+   "x": -560,
+   "y": 425,
+   "h": 62,
+   "yaw": 215,
+   "pitch": -12,
+   "fov": 65,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}
