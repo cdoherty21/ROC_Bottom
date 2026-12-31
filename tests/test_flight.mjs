@@ -43,3 +43,14 @@ for (const id of ids) {
 { // step size does not change the flight much
   const r = [1 / 120, 1 / 20].map(h => { const a = F.createAircraft('regent', 0, 0, 600, 0, {speed: 90, throttle: .7, gear: 0}); for (let t = 0; t < 20; t += h) F.stepAircraft(a, {throttle: .7, gear: false, roll: t < 1 ? .5 : 0}, h, env); return a; }); assert.ok(Math.hypot(r[0].x - r[1].x, r[0].y - r[1].y) < 60, 'frame rate'); }
 console.log(`flight ok: ${ids.length} types take off, turn, stall, recover and land`);
+// Fully integrated aircraft pose: visible suspension uses current strut
+// projection rather than the previous substep's penetration.
+for(const id of ids){
+ const a=F.createAircraft(id,0,0,0,.5);fly(a,4,{});
+ const u=F.rotate(a.q,[0,0,1])[2],travel=F.wheelTravel(a,env.ground);
+ for(const [i,r] of F.wheelPoints(F.TYPES[id]).entries()){
+  const w=F.rotate(a.q,r),before=a.z+w[2],after=before+travel[i]*u;
+  assert.ok(after>=-1e-7,id+' visual gear cannot penetrate support');
+  if(before<0)assert.ok(Math.abs(after)<1e-7,id+' compresses to actual contact plane');
+ }
+}

@@ -525,9 +525,16 @@ export class ClipAnimator {
     if (!this.soles) this.soles = this.soleSample();
     let pen = 0; const B = new THREE.Vector3();
     this.legs.forEach((l, i) => { const g = ground(l.ankle.getWorldPosition(A).x, A.z), S = this.soles[i]; if (!Number.isFinite(g) || !S) return;
-      let lo = Infinity; for (const j of S.idx) { S.mesh.getVertexPosition(j, B).applyMatrix4(S.mesh.matrixWorld); if (B.y < lo) lo = B.y; }
+      // Measure the actual heel, toe and lateral sole on their own terrain.
+      // The ankle can be over asphalt while a toe is already on a higher curb.
+      const low=[], corners=[null,null,null,null];let lo=Infinity;
+      for (const j of S.idx) { S.mesh.getVertexPosition(j, B).applyMatrix4(S.mesh.matrixWorld);lo=Math.min(lo,B.y);low.push([B.x,B.y,B.z]); }
+      for(const p of low){if(p[1]>lo+.09)continue;for(let j=0;j<4;j++){const axis=j<2?0:2,sign=j%2?1:-1;if(!corners[j]||p[axis]*sign>corners[j][axis]*sign)corners[j]=p;}}
+      for(const p of corners.filter(Boolean)){const h=ground(p[0],p[2]);if(Number.isFinite(h))pen=Math.max(pen,h-p[1]);}
       pen = Math.max(pen, g - lo); });
-    pen = Math.min(pen, .2); this.lift += (pen - this.lift) * (pen > this.lift ? 1 - Math.exp(-dt * 30) : k);
+    // Contact takes precedence over smoothing on an upward step. Relax on
+    // descent to prevent visible one-frame floor penetration.
+    pen = Math.min(pen, .36); this.lift = pen>this.lift?pen:this.lift+(pen-this.lift)*k;
     if (this.lift > .001) { root.position.y += this.lift / (root.parent.getWorldScale(B).y || 1); root.updateMatrixWorld(true); }
   }
   // Per leg: the skinned mesh reaching lowest under that foot (shoes before bare feet) and up to 160 of its

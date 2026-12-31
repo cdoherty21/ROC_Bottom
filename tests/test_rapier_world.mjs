@@ -78,3 +78,48 @@ const hitwall=rect(7,-10,.08,20);p.syncStatics([hitwall],0,0);
 let peak=0;for(let i=0;i<300;i++){const r=drive.advance(v,{throttle:1,steer:0,brake:0},1/60,solid,dims,flat,loaded);peak=Math.max(peak,r.impact);}
 assert.ok(v.x<5,'CCD chassis cannot cross thin wall '+v.x);assert.ok(peak>2,'wall collision measures impact '+peak);
 console.log('Actual Rapier '+R.version()+' capsule, slide, parked/kinematic vehicles, unload, head clearance, curb/slope/grade/courtyard, dynamic prop, wheel raycasts, acceleration, braking, reverse, CCD crash, fuel and disposal passed; '+(performance.now()-started).toFixed(1)+'ms for 720 real WASM vehicle ticks incl. terrain sync.',p.stats());
+
+// Actual rendered street triangles: non-grid-aligned lip and a narrow curb.
+// A sampled metre-grid ramp would alter the support heights near these edges.
+const {RenderedGround}=await import('../rapier_world.mjs');
+const plane=(x0,x1,z,kind)=>({kind,mesh:{geometry:{getAttribute:()=>({array:new Float32Array([x0,z,6,x1,z,6,x1,z,-6,x0,z,6,x1,z,-6,x0,z,-6])})}}});
+const support=new RenderedGround([plane(-6,12,0,'terrain'),plane(1.37,8,.16,'road'),plane(3.23,5.78,.28,'sidewalk')]);
+assert.equal(support.height(1.36,0).kind,'terrain');
+assert.ok(Math.abs(support.height(1.38,0).z-.16)<1e-6);
+assert.ok(Math.abs(support.height(3.24,0).z-.28)<1e-6);
+assert.ok(Math.abs(support.height(5.79,0).z-.16)<1e-6);
+const ep=new RapierWorld(R,tri);
+const eg=(x,y)=>support.height(x,y)?.z??0;
+ep.syncGround(0,0,0,eg,(x,y)=>x>=-6&&x<=12&&Math.abs(y)<6,'walk',12,1,(i,j)=>support.faces(i,j));
+let e=createMover(0,0,0,0);ep.syncCharacter(e);ep.step();
+let heights=[];
+for(let i=0;i<440;i++){
+ stepMover(e,{dx:1,dy:0,walk:true},1/60,{solid:()=>false,capsuleSolid:()=>false,ground:eg,loaded:()=>true,exactGround:true,physicsMove:(m,dx,dy,dz)=>ep.moveCharacter(m,dx,dy,dz,m.grounded,true)});ep.step();
+ if(e.x>1.9&&e.x<2.9||e.x>3.8&&e.x<5.1||e.x>8.7&&e.x<10)heights.push([e.x,e.z,eg(e.x,e.y)]);
+}
+console.log('Exact pavement/curb traversal',e.x,e.z,'samples',heights.length,'max grade error',Math.max(...heights.map(h=>Math.abs(h[1]-h[2]))));
+assert.ok(e.x>9,'crossing real curb did not snag');
+assert.ok(heights.length>70&&heights.every(h=>Math.abs(h[1]-h[2])<.035),'feet ride visible surface at settled approach/departure');
+// Regression: exact-ground mode still uses the live object capsule sweep,
+// never allows a >35cm terrace to become a teleport and lands onto the road.
+const objectEnv=(obj=null,ground=eg)=>({solid:(x,y,z)=>false,
+ capsuleSolid:(x,y,z)=>obj?capsuleHitsPrism(x,y,z,obj):false,
+ ground,loaded:()=>true,exactGround:true,physicsMove:(m,dx,dy,dz)=>ep.moveCharacter(m,dx,dy,dz,m.grounded,true)});
+const blocker=vehiclePrism({x:4,y:0,heading:0,kind:'sedan',id:'live'},{len:4.5,width:1.85,height:1.53},.16);
+ep.syncMobile([blocker]);ep.step();e=createMover(-1,0,0,0);
+for(let i=0;i<200;i++){stepMover(e,{dx:1,dy:0},1/60,objectEnv(blocker));ep.step();}
+assert.ok(e.x<1.6&&!capsuleHitsPrism(e.x,e.y,e.z,blocker),'exact ground retains solid parked vehicle');
+ep.syncMobile([]);ep.step();
+e=createMover(0,0,0,0);
+for(let i=0;i<130;i++){stepMover(e,{dx:1,dy:0},1/60,objectEnv(null,x=>x<1?0:.45));ep.step();}
+assert.ok(e.x<1&&Math.abs(e.z)<.001,'above step limit is blocked without snapping');
+e=createMover(2,0,.16,0);let reached=0;
+for(let i=0;i<150;i++){stepMover(e,{dx:0,dy:0,jump:i===0},1/60,objectEnv());ep.step();reached=Math.max(reached,e.z);}
+assert.ok(reached>.9&&e.grounded&&Math.abs(e.z-.16)<.001,'jump and gravity land on raised pavement');
+const exactCar=createVehicle('sedan',2,0,0);exactCar.z=.16;exactCar.fuelLitres=40;
+const exactDrive=new RapierDriveAdapter(ep,(v)=>ep.syncGround(v.x,v.y,v.z,eg,()=>true,'drive',12,2,(i,j)=>support.faces(i,j)));
+exactDrive.reset(exactCar,.16);
+for(let i=0;i<180;i++)exactDrive.advance(exactCar,{throttle:0,brake:0,steer:0},1/60,solid,dims,eg,()=>true);
+const visualPose=exactDrive.pose(exactCar);
+assert.ok(visualPose.wheelHeights.every(Number.isFinite)&&Object.values(visualPose.localPosition).every(Number.isFinite),'fresh suspension pose finite');
+console.log('Exact grade object collision, above-step blocking, jump, settled suspension pose',visualPose);
