@@ -4,6 +4,7 @@
 import * as THREE from '/vendor/three.module.min.js';
 import {TRAFFIC_MIX, bodyFor, BODIES} from '/car_core.mjs';
 import {carModel,distantCar,requestBody} from '/car3d.js';
+import {createWheelContact} from '/wheel_contact3d.js';
 
 const M = {};
 const mat = (key, make) => M[key] || (M[key] = make());
@@ -49,7 +50,15 @@ function grounded(car,key) {
     contactShapes.set(key,geo);
   }
   const shadow=mat('contact',()=>new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,transparent:true,depthWrite:false}));
-  car.add(new THREE.Mesh(contactShapes.get(key),shadow));
+  const fallback=new THREE.Mesh(contactShapes.get(key),shadow);car.add(fallback);
+  const w=car.userData.wheels.map(wheel=>({wheel,radius:wheel.position.y,halfWidth:(BODIES[car.userData.body]?.tyre??.235)/2,axis:'x'}));let exact=null;
+  // Retain the existing shared batch for the showroom and distant models,
+  // but the close driven/parked player car uses its actual top surface.
+  car.userData.updateGroundContact=(ground,enabled=true,low=true)=>{
+    if(!enabled){exact?.hide();fallback.visible=true;return;}
+    fallback.visible=false;(exact??=createWheelContact(car,w,car.userData.dims)).update(ground,true,low);
+  };
+  car.userData.disposeGroundContact=()=>{exact?.dispose();exact=null;};
   return car;
 }
 // kind + variant pick the body; opts: {low, parked (lamps off), far (fewer triangles)}.

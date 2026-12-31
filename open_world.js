@@ -8,6 +8,7 @@ import {humanoidReady, makeSkinned, ClipAnimator} from '/humanoid.js';
 import {vehicleModel, trafficModel, TRAFFIC_MIX, KINDS, bodyDims} from '/vehicles.js';
 import {PAINTS, BODIES, fleetVariant} from '/car_core.mjs';
 import {PlayerVehicleController,chassisSpeed,chasePitch} from '/driving_core.mjs';
+import {TireFX} from '/tire_fx3d.js';
 import {createSpeedometer} from '/drive_hud.mjs';
 import {initialFuel,normalizedFuel,initializeFuel,mappedFuelStation,fuelStop,refillAtStation,fuelCapacity} from '/vehicle_fuel.mjs';
 import {createVehicle, CLASSES, highwayHalf, footprint, vehicleGroundContact, vehicleContains} from '/vehicle_physics.js';
@@ -268,6 +269,7 @@ export function createOpenWorld(api) {
 
   // --- the car
   const car = Object.assign(createVehicle('hatch', S.car.x, S.car.y, 0), {placed: false, lights: false, signal: 0, signalAt: 0});
+  const tireFX = new TireFX(root,{low:LOW,ground:vehicleGroundAt,loaded,surface:(x,y,z)=>api.audioSurfaceAt?.(x,y,z),blocked:colliderHit,viewer:()=>me});
   const playerDrive = api.physicsDrive||new PlayerVehicleController(), speedHud=createSpeedometer(document,undefined,()=>refuelCar());
   const carAudio = new VehicleAudio(), thump = new Footsteps();
   let signalClock=0,signalOn=false,lastGear=0;
@@ -276,6 +278,7 @@ export function createOpenWorld(api) {
   const carMesh = new THREE.Group(); root.add(carMesh);
   let carBody = null, occupant = null;
   function setCarBody(kind, color, variant = 0) {
+    tireFX.breakTrail();
     if(occupant){
       // An abandoned, not-yet-completed transfer returns a still-valid original
       // traffic vehicle to its own simulation instead of deleting its driver.
@@ -283,7 +286,7 @@ export function createOpenWorld(api) {
       if(old.e&&old.kind&&Number.isFinite(old.x)&&Math.hypot(old.x-me.x,old.y-me.y)<90&&!traffic.cars.some(c=>c.id===old.id))traffic.cars.push({...old,speed:0,wait:0});
       root.remove(occupant.model);occupant.model.traverse(o=>o.skeleton?.dispose());occupant=null;delete car.occupantLook;
     }
-    if (carBody) { carBody.userData.disposeDoor?.(); carMesh.remove(carBody); }
+    if (carBody) { carBody.userData.disposeDoor?.();carBody.userData.disposeGroundContact?.(); carMesh.remove(carBody); }
     carBody = vehicleModel(kind, color, variant, {driver: 'player'}); car.variant = variant; carMesh.add(carBody); carMesh.userData.wheels = carBody.userData.wheels; carMesh.userData.name = carBody.userData.name;
     car.kind = CLASSES[kind] ? kind : 'sedan'; carDims = {...bodyDims(kind, variant)};
     const spec=BODIES[carBody.userData.body];
@@ -853,13 +856,14 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     boarding = null; carBody.userData.setDoor?.(0); ow.autoMove=null;
     driving = true; hero.root.visible = false; entering = null; equipMotion=0;
     car.z=vehicleGroundAt(car.x,car.y,(Number.isFinite(car.z)?car.z:me.z)+.6);
-    playerDrive.reset(car,car.z);
+    tireFX.breakTrail();playerDrive.reset(car,car.z);
     initializeFuel(car,'player:'+car.x+':'+car.y);
     car.engine=false;ignition=.75;carAudio.crank(car.health>0&&car.fuelLitres>0); // turn the key; the engine catches a moment later
     if (Math.hypot(ringo.x - car.x, ringo.y - car.y) < 40) { ringo.enterCar(); toast('Ringo hops in. Passenger seat, obviously.'); }
     cam.pitch = chasePitch;
   }
   function stopCar() {
+    tireFX.breakTrail();
     car.speed = 0; ignition=0; speedHud.update(car,false);
     car.pitch=car.roll=car.pv=car.rv=car.vz=0; playerDrive.initialized=false;
     for (const k of ['w', 'a', 's', 'd', ' ', 'h', 'arrowup','arrowdown','arrowleft','arrowright']) keys.delete(k);
@@ -1488,6 +1492,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       me.speed=me.vx=me.vy=me.vz=0;me.crouchOn=false;
       if(carBody.userData.driver)carBody.userData.driver.visible=false;
     },
+    get tireFX(){return tireFX.stats();},
     get occupiedOnFoot(){return !!(boarding?.occupied||boarding?.reactionLeft>0);}, get occupiedEntry(){return {seated:!!occupant,active:!!boarding?.occupied,progress:boarding?.occupied?boarding.preT/OCCUPIED_ACTION_SECONDS:0};}, get driving() { return driving; }, get carLinearSpeed(){return chassisSpeed(car);}, get carCenterZ(){return (car.chassisZ??car.z??me.z)+(carDims.tune?.h??CLASSES[car.kind]?.h??.55);}, get carAction(){return boarding?.pose||storyLayer.workPose()||sideLayer.workPose()||null;}, get boardingView(){return boarding?{kind:boarding.kind,side:boarding.stand.side,x:car.x,y:car.y,z:car.z,heading:car.heading,progress:boarding.t/CAR_ACTION_SECONDS,occupantScene:boarding.landing||null}:null;}, get equipProgress(){return equipMotion>0?1-equipMotion/.52:null;}, cancelInteraction, get seat() { const e = carBody?.userData.eye; return e && [e[0], e[1] - .3, e[2]]; }, get aiming() { return !driving && !boarding && arsenal.current !== 'unarmed'; }, get timeScale() { return wheelOpen && slowmo ? .25 : 1; },
     weaponPose, viewWeapon, get sights(){return sights;}, get wheelOpen(){return wheelOpen;}, pistol, get pistolStance() { return pistol.stance; },
     ringo, missions, story:storyLayer, personalProgression, sideMissions:sideLayer, explorer, car, traffic, cyclists, arsenal, nav, targets, command, enterCar, exitCar, releaseAt, vehicleCollisionShapes, interact, fire, items, openWheel, closeWheel, police, junctions3d, graph: () => graph, punch, inReach, strike,
@@ -1583,7 +1588,9 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       const steer = ai ? ai.steer : (keys.has('a') || keys.has('arrowleft') ? 1 : 0) - (keys.has('d') || keys.has('arrowright') ? 1 : 0) + pad('drive', 'left') - pad('drive', 'right');
       if (ignition > 0 && (ignition -= dt) <= 0 && car.health > 0 && car.fuelLitres>0) { car.engine = true; carAudio.start(carAudio.kind); }
       const hb = ai ? ai.handbrake : keys.has(' ') || pad('drive', 'brake') > .5;
-      const {impact} = playerDrive.advance(car, {throttle: thr, brake: brk, steer: Math.max(-1, Math.min(1, steer)), handbrake: hb,rain:!!api.world?.().rain}, dt, carSolid, carDims,vehicleGroundAt,loaded);
+      const {impact,tireContacts,trailReset} = playerDrive.advance(car, {throttle: thr, brake: brk, steer: Math.max(-1, Math.min(1, steer)), handbrake: hb,rain:!!api.world?.().rain}, dt, carSolid, carDims,vehicleGroundAt,loaded);
+      if(trailReset)tireFX.breakTrail();
+      tireFX.ingest(tireContacts);
       if(car.fuelLitres<=0&&!car.fuelEmptyNotified){car.fuelEmptyNotified=true;car.engine=false;carAudio.stop();soundCue('engine-stop',{gain:.85});uiSound('low-fuel');toast('Out of fuel. Coast to a safe stop; refill at a mapped gas station or find another ride.',5000);}
       carAudio.update(car,car.engine?thr:0);
       if(!car.signal){signalOn=false;signalClock=0;}else{if(!signalOn||((signalClock+=dt)>=.78)){signalOn=true;signalClock=0;soundCue('signal-tick',{gain:.65,cooldown:.3});}}
@@ -1647,6 +1654,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
         if(pose?.localRotation){const q=pose.localRotation,p=pose.localPosition;carBody.quaternion.set(q.x,q.y,q.z,q.w);carBody.position.set(p.x,p.y,p.z);}
         else {carBody.rotation.set(car.pitch,0,car.roll);carBody.position.set(0,-Math.abs(car.pitch)*.3,0);}
         for (const [i,w] of carMesh.userData.wheels.entries()) { w.position.y=pose?.wheelHeights[i]??w.userData.driveBaseY; w.rotation.x += car.speed * dt / (carDims.wheelR || .34); if (w.position.z > 0) w.rotation.y = car.wheelAngle || 0; }
+        carBody.userData.updateGroundContact?.((x,y)=>vehicleGroundAt(x,y,car.z+.6),true,LOW);
         // Lamps: headlights at night (L forces them on), brake, reverse, indicators blink.
         if (carLights) {
           const on = driving && (car.lights || NIGHT.value > .35) && car.health > 0, blink = Math.floor(now * 3) % 2 === 0;
@@ -1658,6 +1666,8 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
           for (const m of carLights.right) m.emissiveIntensity = (car.signal === -1 || car.health < 15 && driving) && blink ? 3 : 0;
         }
       }
+      if(!driving)tireFX.breakTrail();
+      tireFX.update(dt,api.renderer?.domElement.height,NIGHT.value);
       smokeFrom(car, dt);
       // Mission props
       const wh = missions.wh.stage;
@@ -1757,7 +1767,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       npcAudioTick(dt);
       police.update(dt);
       junctions3d.update(dt, graph, traffic.t, me);
-      const live = new Set();
+      const live = new Set();let closeContactBudget=3;
       for (const c of traffic.cars) {
         live.add(c.id); const m = meshFor(carPool, c.id, () => trafficModel(c.kind || TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length], carColors[c.color], fleetVariant(c.kind || TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length],idNum(c.id)), LOW));
         m.position.copy(V3(c.x, c.y, rideZ(c))); m.rotation.y = c.heading + Math.PI / 2; m.visible = true;
@@ -1766,7 +1776,8 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
         if (close && d2<3600) {
           close.rotation.x=c.pitch||0;close.rotation.z=c.roll||0;
           for(const w of close.userData.wheels){w.rotation.x+=c.speed*dt/(close.userData.dims?.wheelR||.34);if(w.position.z>0)w.rotation.y=c.wheelAngle||0;}
-        }
+          const exactShadow=d2<400&&closeContactBudget>0;if(exactShadow)closeContactBudget--;close.userData.updateGroundContact?.((x,y)=>vehicleGroundAt(x,y,c.z+.6),exactShadow,LOW);
+        }else close?.userData.updateGroundContact?.(null,false,LOW);
       }
       // Quick start loads animation assets after spawn. Spread upgrades across frames.
       let canUpgrade = humanoidReady();
@@ -1804,7 +1815,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
         }
         if (d < 30 && (d < 8 || m.visible) && !['down', 'getup'].includes(p.state)) { m.updateMatrixWorld(true); m.userData.anim.plant?.(dt, (x, z) => walkGroundAt(x, -z), {moving:speed}); }
       });
-      for (const pool of [carPool, pedPool]) for (const [id, m] of pool) if (!live.has(id)) { root.remove(m); m.traverse(o => o.skeleton?.dispose()); pool.delete(id); }
+      for (const pool of [carPool, pedPool]) for (const [id, m] of pool) if (!live.has(id)) { root.remove(m); m.traverse(o => {o.skeleton?.dispose();o.userData.disposeGroundContact?.();}); pool.delete(id); }
       updateRoute();
       // Status panel
       const heat = missions.state.plate.stage === 'carrying' ? missions.state.plate.heat : null, w = arsenal.weapon;

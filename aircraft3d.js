@@ -7,6 +7,7 @@ import {LOOKS, Mesh, fuselage, section, wings, tailplane, fin, finAt, engines, w
 import {AIRLINES} from '/airport_core.mjs';
 import {FX} from '/facade_fx.js';
 import {NIGHT} from '/weather.js';
+import {createWheelContact} from '/wheel_contact3d.js';
 
 const cache = new Map(), once = (k, f) => cache.get(k) || (cache.set(k, f()), cache.get(k));
 const V = (x, y, z) => new THREE.Vector3(x, z, -y); // body axes → three.js
@@ -22,7 +23,7 @@ const STACK = () => once('stack', () => new THREE.CylinderGeometry(.09, .1, .5, 
 const std = o => new THREE.MeshStandardMaterial(o);
 const MAT = {
   metal: () => once('m-metal', () => sheen(std({color: 0xb9bfc4, roughness: .38, metalness: .25}), 1)), grey: () => once('m-grey', () => sheen(std({color: 0x9aa1a7, roughness: .5}), .8)),
-  dark: () => once('m-dark', () => sheen(std({color: 0x17191c, roughness: .6}), .5)), tyre: () => once('m-tyre', () => sheen(std({color: 0x101112, roughness: .95}), .1)), lip: () => once('m-lip', () => sheen(std({color: 0xd5dade, roughness: .22, metalness: .5}), 1.6)),
+  dark: () => once('m-dark', () => sheen(std({color: 0x17191c, roughness: .6}), .5)), tyre: () => once('m-tyre', () => sheen(std({color: 0x323337, vertexColors:true, roughness: .88}), .32)), lip: () => once('m-lip', () => sheen(std({color: 0xd5dade, roughness: .22, metalness: .5}), 1.6)),
   glass: () => once('m-glass', () => sheen(std({color: 0x22313a, roughness: .08, transparent: true, opacity: .36, depthWrite: false, side: THREE.DoubleSide}), 1.8)), hot: () => once('m-hot', () => sheen(std({color: 0x3a3633, roughness: .55, metalness: .4}), .5)),
   paint: c => once('p' + c, () => sheen(std({color: c, roughness: .3}), 1.1)),
   blur: () => once('m-blur', () => new THREE.MeshBasicMaterial({map: propBlur(), transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: .5, fog: true})), fan: () => once('m-fan', () => std({map: fanTexture(), roughness: .5, metalness: .2})),
@@ -86,14 +87,28 @@ function tailTexture(type, airline, low) { return once('tail' + type + airline +
   else { g.fillRect(0, 150, 256, 26); g.fillRect(0, 190, 256, 10); }
   const t = tex(c); t.wrapS = THREE.RepeatWrapping; return t; }); }
 
+// A real rounded tyre cross-section with reinforced sidewalls and two
+// shallow circumferential grooves. Maximum rolling radius remains exactly 1.
+function aircraftTyre(){
+ const profile=[[.45,-.46],[.57,-.50],[.75,-.48],[.85,-.46],[.94,-.39],[.985,-.30],[1,-.24],[1,-.18],[.98,-.16],[.98,-.13],[1,-.11],[1,.11],[.98,.13],[.98,.16],[1,.18],[1,.24],[.985,.30],[.94,.39],[.85,.46],[.75,.48],[.57,.50],[.45,.46]];
+ const g=new THREE.LatheGeometry(profile.map(p=>new THREE.Vector2(...p)),32).rotateX(Math.PI/2),p=g.attributes.position,colors=[];
+ for(let i=0;i<p.count;i++){const r=Math.hypot(p.getX(i),p.getY(i)),z=Math.abs(p.getZ(i)),c=r<.58?.42:r<.87?.78:r>.97&&z<.26?.61:.86;colors.push(c,c,c);}
+ g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));return g;
+}
+export function updateAircraftContact(obj,ground,onGround,low=true){
+ if(!onGround){obj.userData.contactShadow?.hide();return;}
+ if(!obj.userData.contactShadow){const specs=obj.userData.legs.flatMap(l=>l.userData.wheels.map(w=>({wheel:w,radius:l.userData.r,halfWidth:l.userData.width/2,axis:'z'})));const T=TYPES[obj.userData.type];obj.userData.contactShadow=createWheelContact(obj,specs,{axis:'x',len:T.len*.75,width:Math.max(.8,T.b*.13),opacity:low?.27:.12});}
+ obj.userData.contactShadow.update(ground,true,low);
+}
+export function clearAircraftContact(obj){obj.userData.contactShadow?.dispose();delete obj.userData.contactShadow;}
 function gearLeg(type, x, y, main) { // the leg hangs from its hinge; wheels stand at -h
   const T = TYPES[type], big = T.mass > 10000, r = main ? big ? (T.mass > 80000 ? .5 : T.mass > 50000 ? .57 : .42) : T.fixedGear ? .2 : type === 'warbird' ? .34 : .28 : big ? .34 : T.tail ? .11 : T.fixedGear ? .17 : .22, w = r * (big ? .55 : .42), g = new THREE.Group(), up = T.tail && !main ? .34 : Math.min(T.h - r, big ? T.h * .62 : T.h * .55), top = -T.h + r + up;
   g.position.copy(V(x, y, top)); const strut = new THREE.Mesh(once('strut', () => new THREE.CylinderGeometry(1, 1, 1, 8)), MAT.lip()); strut.scale.set(r * .2, up, r * .2); strut.position.y = -up / 2; g.add(strut); const drag = strut.clone(); drag.scale.set(r * .1, up * .85, r * .1); drag.rotation.z = main ? .45 : -.5; drag.position.set(main ? up * .18 : -up * .2, -up * .42, 0); g.add(drag);
-  const tyre = once('tyre', () => new THREE.CylinderGeometry(1, 1, 1, 20).rotateX(Math.PI / 2)), hub = once('hub', () => new THREE.CylinderGeometry(.55, .55, 1.04, 12).rotateX(Math.PI / 2)), wheels = []; const twin = big || type === 'regent' ? [-1, 1] : [0], axles = T.mass > 80000 && main ? [.62, -.62] : [0];
+  const tyre = once('tyre-rounded', aircraftTyre), hub = once('hub', () => new THREE.CylinderGeometry(.55, .55, 1.04, 12).rotateX(Math.PI / 2)), wheels = []; const twin = big || type === 'regent' ? [-1, 1] : [0], axles = T.mass > 80000 && main ? [.62, -.62] : [0];
   for (const ax of axles) for (const s of twin) { const q = new THREE.Group(); q.position.set(ax, -up, s * (w * .9)); const a = new THREE.Mesh(tyre, MAT.tyre()), b = new THREE.Mesh(hub, MAT.lip()); a.scale.set(r, r, w); b.scale.set(r, r, w); q.add(a, b); g.add(q); wheels.push(q); a.castShadow = true; }
   if (T.fixedGear && main) { strut.rotation.x = 0; strut.visible = drag.visible = false; const leg = new THREE.Mesh(once('strut', () => new THREE.CylinderGeometry(1, 1, 1, 8)), MAT.paint('#f2f2ee')); const dy = Math.abs(y) - .35, L = Math.hypot(dy, up); leg.scale.set(.07, L, .045); leg.position.set(0, -up + up / 2, Math.sign(y) * dy / 2); leg.rotation.x = Math.sign(y) * Math.atan2(dy, up); g.add(leg); if (type === 'comet') { const spat = new THREE.Mesh(once('spat', () => new THREE.SphereGeometry(1, 14, 10)), MAT.paint('#1c1d20')); spat.scale.set(.42, .22, .15); spat.position.y = -up + .06; g.add(spat); } }
   if (big && !main) for (const s of [-1, 1]) { const d = new THREE.Mesh(once('door', () => new THREE.BoxGeometry(1, 1, .03)), MAT.paint('#e6e8ea')); d.scale.set(r * 4, r * 1.9, 1); d.position.set(0, -.1, s * r * 1.5); g.add(d); }
-  g.userData = {wheels, r, main, up}; return g; }
+  g.userData = {wheels, r, main, up, width:w}; return g; }
 
 // One aircraft, ready to place: root faces +x. `pose(state)` moves everything that moves.
 export function buildAircraft(type, airline = 'club', {reg = 'N585RB', low = false, cockpit = false} = {}) {
