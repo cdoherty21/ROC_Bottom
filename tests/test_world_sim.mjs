@@ -31,6 +31,12 @@ assert.equal(readSave('{nope', null), null); assert.equal(readSave(JSON.stringif
 assert.equal(readSave(JSON.stringify(save), {x: 90000, y: 0}), null, 'outside the planning area');
 assert.equal(readSave(JSON.stringify(save), {x: 4000, y: 0}).player.x, 10.12, 'a hospital across town is still in the world');
 assert.equal(readSave(JSON.stringify({...save, hour: 30}), null).hour, null);
+const occupiedSave=makeSave({me:{x:2,y:3,heading:0},car:{placed:true,x:4,y:5,heading:1,kind:'sedan',health:78,fuelLitres:19.25,occupantLook:43},driving:false,clock:new GameClock(12)});
+const occupiedBack=readSave(JSON.stringify(occupiedSave),null);
+assert.equal(occupiedBack.car.occupantLook,43);assert.equal(occupiedBack.car.fuelLitres,19.25);assert.equal(occupiedBack.driving,false);
+assert.equal(readSave(JSON.stringify({...occupiedSave,driving:true}),null).driving,false,'a saved occupant never auto-seats player');
+assert.equal(readSave(JSON.stringify({...occupiedSave,car:{...occupiedSave.car,occupantLook:999}}),null).car.occupantLook,undefined);
+assert.equal(back.car.occupantLook,undefined,'old saves remain ordinary empty vehicles');
 console.log('world sim ok: clock, sky blend, density, business hours, personas, saves');
 
 // Respawn sites: jail for arrests, nearest hospital for knockouts.

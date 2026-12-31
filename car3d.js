@@ -84,8 +84,8 @@ function material(role, low, parked) {
     const std = o => new THREE.MeshStandardMaterial(o), decal = {polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2};
     let m;
     if (role === 'glass' && !low) { m = finish(std({color: 0x0d1412, roughness: .06, transparent: true, opacity: .52, depthWrite: false}), 'glass'); }
-    else if (role === 'glass') m = finish(std({color: 0x10161a, roughness: .07, transparent: true, opacity:.68, depthWrite:false}), 'glass');
-    else if (role === 'privacy') m = finish(std({color: 0x07090b, roughness: .07}), 'dark');
+    else if (role === 'glass' && !parked) m = finish(std({color: 0x10161a, roughness: .07, transparent: true, opacity:.68, depthWrite:false}), 'glass');
+    else if (role === 'glass' || role === 'privacy') m = finish(std({color: role === 'glass' ? 0x10161a : 0x07090b, roughness: .07}), 'dark');
     else if (role === 'trim') m = finish(std({vertexColors: true, roughness: .82, ...decal}), 'trim');
     else if (role === 'gloss') m = finish(std({vertexColors: true, roughness: .16, ...decal}), 'gloss');
     else if (role === 'metal') m = finish(std({vertexColors: true, roughness: .34, metalness: .55, ...decal}), 'metal');
@@ -286,7 +286,7 @@ export function carModel(name, color, variant = 0, {low = QUALITY_LOW, parked = 
   const levels = far ? [[true, 0]] : driver === 'player' || parked ? [[false, 0]] : [[false, 0], [true, LOD_FAR]], {car} = bodies(name, levels[0][0]);
   const nest = (into, fill) => { if (levels.length === 1) return fill(into, levels[0][0]); const lod = new THREE.LOD(); for (const [light, d] of levels) { const o = new THREE.Group(); fill(o, light); lod.addLevel(o, d, .1); } into.add(lod); };
   nest(g, (into, light) => { for (const p of bodies(name, light).parts) {
-    const m = p.role === 'paint' ? paintMaterial(color, low) : material(p.role, low, p.role === 'head' || p.role === 'tail' ? parked : false);
+    const m = p.role === 'paint' ? paintMaterial(color, low) : material(p.role, low, p.role === 'head' || p.role === 'tail' || p.role==='glass' ? parked : false);
     let geo = p.geometry;
     if (p.role === 'plate') geo = once(`plate:${name}:${light}:${id % PLATES}`, () => { const c = p.geometry.clone(), uv = c.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, ...plateUv(uv.getX(i), uv.getY(i), parked ? 0 : id % PLATES)); return c; });
     const o = new THREE.Mesh(geo, m); o.castShadow = ['paint', 'trim', 'privacy'].includes(p.role); o.receiveShadow = p.role !== 'glass'; if (p.role === 'glass') o.renderOrder = 1; into.add(o); if(driver==='player'&&p.role!=='plate'){o.userData.doorZones=p.doorZones;shell.push(o);}

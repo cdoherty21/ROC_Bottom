@@ -9,30 +9,39 @@ server=subprocess.Popen([sys.executable,"-m","http.server",str(port),"--bind","1
 try:
   with sync_playwright() as p:
     b=p.chromium.launch(executable_path=os.environ.get("ROC_CHROME") or shutil.which("google-chrome") or shutil.which("chromium"),headless=True,args=["--no-sandbox","--disable-dev-shm-usage","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--ignore-gpu-blocklist"])
-    page=b.new_page(viewport={"width":1024,"height":720});page.set_default_timeout(90000);errors=[]
+    page=b.new_page(viewport={"width":900,"height":640});page.set_default_timeout(90000);errors=[]
     page.on("pageerror",lambda e:(errors.append(str(e)),print("PAGEERROR",str(e),flush=True)))
     page.goto(f"http://127.0.0.1:{port}/?quality=low&fresh=1",wait_until="domcontentloaded")
     print("Loaded menu HTML",flush=True);page.wait_for_selector("#gs-start:not(.gs-hide)",timeout=240000);page.locator("#gs-free-roam").click()
     page.wait_for_function("roc3d?.me?.ready&&roc3d.ow()?.car?.placed&&!roc3d.shell()?.opaqueMenu",timeout=240000)
     page.wait_for_function("roc3d.anim()?.rig?.nativeAnatomy===true",timeout=180000);print("Native game ready",flush=True)
-    page.evaluate("roc3d.respawnAt({x:-663.6000427178961,y:538.1378709830383,name:'Occupied QA'},['Occupied QA'])")
-    page.wait_for_function("roc3d.me.ready && !roc3d.travel()",timeout=180000)
-    fixture=page.evaluate("""()=>{const r=roc3d,o=r.ow(),m=r.me,c=o.car,x=-663.6000427178961,y=538.1378709830383,h=2.5160638468652166,z=r.vehicleGroundAt(x,y,c.z+.6);
-      const edges=o.graph().edges.filter(e=>e.len>24).sort((a,b)=>Math.hypot(a.from.x-x,a.from.y-y)-Math.hypot(b.from.x-x,b.from.y-y)),e=edges[0];
-      Object.assign(c,{x:x+25,y:y+25,z:r.vehicleGroundAt(x+25,y+25,z+.6)});
-      let a=x-Math.sin(h)*2.4,b=y+Math.cos(h)*2.4,g=r.walkGround(a,b,z+.6);
-      if(!Number.isFinite(g)||Math.abs(g-z)>.65||r.characterSolid(a,b,g,{includeOccupied:true})){
-        const qs=[];for(let rr of [2,2.4,2.8,3.2])for(let k=0;k<12;k++){let aa=x+rr*Math.cos(k*Math.PI/6),bb=y+rr*Math.sin(k*Math.PI/6),gg=r.walkGround(aa,bb,z+.6);if(Number.isFinite(gg)&&Math.abs(gg-z)<.65&&!r.characterSolid(aa,bb,gg,{includeOccupied:true}))qs.push([aa,bb,gg]);}
-        if(!qs.length)throw Error('Unsafe actual fixture '+JSON.stringify({a,b,g,z}));[a,b,g]=qs[0];}
-      Object.assign(m,{x:a,y:b,z:g,drawZ:g,vx:0,vy:0,vz:0,speed:0,grounded:true,heading:h-Math.PI/2});r.keys.clear();r.cam.yaw=m.heading-Math.PI/2;r.cam.pitch=.27;r.rig.pivot=null;
-      r.clock().running=false;r.weather().set({...r.shell().settings,time:'day',weather:'sun',season:'fall',clock:'frozen'});
-      o.traffic.cars=[{id:'car991',kind:'sedan',e,s:12,x,y,z,heading:h,speed:0,shaken:99,pace:1,wait:0,color:1,fuelLitres:40}];o.traffic.nextCarSpawn=1e9;o.traffic.maxPeds=0;o.traffic.peds=[];return {x,y,z,h,player:[a,b,g]};}""")
+    fixture=page.evaluate("""async()=>{const r=roc3d,o=r.ow(),m=r.me,c=o.car,v=(await fetch('release.json').then(x=>x.json())).version,{along,LANE}=await import('./gameplay.js?v='+v),{lanePoint,trafficLaneOffsets}=await import('./traffic_motion.js?v='+v);
+      const edges=o.graph().edges.filter(e=>e.len>27);
+      Object.assign(c,{x:m.x+80,y:m.y+80});
+      o.traffic.cars=[];o.traffic.peds=[];o.traffic.nextCarSpawn=1e9;o.traffic.maxPeds=0;
+      for(const e of edges)for(let s=10;s<e.len-12;s+=3){
+        const q=lanePoint(e,s,trafficLaneOffsets(e,LANE)[0],along),x=q.x,y=q.y,h=q.heading,z=r.vehicleGroundAt(x,y);
+        if(Math.hypot(x-m.x,y-m.y)>55||!r.chunks.get('256:'+Math.floor(x/256)+':'+Math.floor(y/256))?.group||r.water.waterAt(x,y))continue;
+        const pos=(side,f=0)=>[x-Math.sin(h)*side+Math.cos(h)*f,y+Math.cos(h)*side+Math.sin(h)*f],clear=(side,f=0)=>{const [a,b]=pos(side,f),g=r.walkGround(a,b,z+.6);return Number.isFinite(g)&&Math.abs(g-z)<.45&&!r.characterSolid(a,b,g,{includeOccupied:true});};
+        if(!clear(1.6,-.5)||!clear(2.3,-.5)||!(clear(2.1,-2.1)||clear(2.1,1.1))||!clear(1.5,.4))continue;
+        const [a,b]=pos(2.3,-.5),g=r.walkGround(a,b,z+.6);
+        Object.assign(m,{x:a,y:b,z:g,drawZ:g,vx:0,vy:0,vz:0,speed:0,grounded:true,heading:h-Math.PI/2});r.keys.clear();r.cam.yaw=m.heading-Math.PI/2;r.cam.pitch=.27;r.rig.pivot=null;r.rig.mode='near';
+        r.clock().running=false;r.weather().set({...r.shell().settings,time:'day',weather:'sun',season:'fall',clock:'frozen'});
+        o.traffic.cars=[{id:'car991',kind:'hatch',e,s,x,y,z,heading:h,speed:0,shaken:99,pace:1,wait:0,color:1,fuelLitres:40}];
+        window.qaStage=()=>{o.traffic.cars=[{id:'car991',kind:'hatch',e,s,x,y,z,heading:h,speed:0,shaken:99,pace:1,wait:0,color:1,fuelLitres:40}];Object.assign(m,{x:a,y:b,z:g,drawZ:g,vx:0,vy:0,vz:0,speed:0,grounded:true,heading:h-Math.PI/2});};
+        return {x,y,z,h,player:[a,b,g]};}
+      throw Error('No loaded road with clear approach and landing');}""")
     print("Fixture",fixture,flush=True)
-    for _ in range(4):
-      if page.evaluate("roc3d.rig.mode==='near'"):break
-      page.keyboard.press("v")
+    page.evaluate("qaStage()")
     page.keyboard.press("e")
-    page.wait_for_function("roc3d.ow().occupiedEntry.seated",timeout=60000)
+    try:page.wait_for_function("roc3d.ow().occupiedEntry.seated",timeout=60000)
+    except Exception:
+      print(page.evaluate("()=>({occ:roc3d.ow().occupiedEntry,car:roc3d.ow().car,traffic:roc3d.ow().traffic.cars.map(c=>({id:c.id,x:c.x,y:c.y})),me:roc3d.me,travel:!!roc3d.travel(),menu:roc3d.shell().opaqueMenu})"),flush=True);raise
+    # Explicit interruption uses the same cancel path as travel/failure.
+    page.evaluate("roc3d.ow().cancelInteraction()")
+    assert page.evaluate("roc3d.ow().occupiedEntry.seated&&!roc3d.ow().driving&&Number.isInteger(roc3d.ow().save(roc3d.clock()).car.occupantLook)")
+    print("Canceled transfer remains occupied; save field verified",flush=True)
+    page.keyboard.press("e")
     page.wait_for_function("roc3d.ow().occupiedEntry.active&&roc3d.ow().occupiedEntry.progress>.2",timeout=60000)
     page.screenshot(path=str(out/"occupied-door.png"))
     page.wait_for_function("roc3d.ow().driving&&!roc3d.ow().occupiedEntry.seated",timeout=90000)

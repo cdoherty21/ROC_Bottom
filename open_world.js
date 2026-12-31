@@ -276,7 +276,13 @@ export function createOpenWorld(api) {
   const carMesh = new THREE.Group(); root.add(carMesh);
   let carBody = null, occupant = null;
   function setCarBody(kind, color, variant = 0) {
-    if(occupant){root.remove(occupant.model);occupant.model.traverse(o=>o.skeleton?.dispose());occupant=null;}
+    if(occupant){
+      // An abandoned, not-yet-completed transfer returns a still-valid original
+      // traffic vehicle to its own simulation instead of deleting its driver.
+      const old=occupant.source;
+      if(old.e&&old.kind&&Number.isFinite(old.x)&&Math.hypot(old.x-me.x,old.y-me.y)<90&&!traffic.cars.some(c=>c.id===old.id))traffic.cars.push({...old,speed:0,wait:0});
+      root.remove(occupant.model);occupant.model.traverse(o=>o.skeleton?.dispose());occupant=null;
+    }
     if (carBody) { carBody.userData.disposeDoor?.(); carMesh.remove(carBody); }
     carBody = vehicleModel(kind, color, variant, {driver: 'player'}); car.variant = variant; carMesh.add(carBody); carMesh.userData.wheels = carBody.userData.wheels; carMesh.userData.name = carBody.userData.name;
     car.kind = CLASSES[kind] ? kind : 'sedan'; carDims = {...bodyDims(kind, variant)};
@@ -793,9 +799,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       Object.assign(car, {x: tc.x, y: tc.y, z: tc.z ?? vehicleGroundAt(tc.x, tc.y, me.z + .6), heading: tc.heading, speed: 0, steer: 0, vx: 0, vy: 0, r: 0, health: 100, placed: true}); wreckSaid = false;
       carColor = carColors[tc.color]; setCarBody(tc.kind || TRAFFIC_MIX[idNum(tc.id) % TRAFFIC_MIX.length], carColor, fleetVariant(tc.kind || TRAFFIC_MIX[idNum(tc.id) % TRAFFIC_MIX.length],idNum(tc.id)));
       car.fuelLitres=normalizedFuel(car.kind,tc.fuelLitres,'traffic:'+tc.id);car.fuelEmptyNotified=false;
-      const look=idNum(tc.id)%128,model=pedModel(look,null,'commuter');
-      root.add(model);occupant={model,look,source:tc};
-      drawOccupant(0);
+      seatOccupant(idNum(tc.id)%128,tc);
       // Adopted holder is visible while walking up to the same car. Clear a
       // delayed home-car restoration before it can replace this vehicle.
       carMesh.visible=true; pendingCar=null; startApproach(); return true;
@@ -883,7 +887,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     const settled=remote?p:findSafeOutside(p);
     if(!settled){ // obstruction arrived while the door animation was running
       if(boarding?.kind==='enter'&&safeOutside(boarding.from)){p=safeOutside(boarding.from);}
-      else {boarding=null;entering=null;ow.autoMove=null;carBody.userData.setDoor?.(0);enterCar();toast('Exit blocked. Move the car to a clear spot first.');return false;}
+      else {boarding=null;entering=null;ow.autoMove=null;carBody.userData.setDoor?.(0);if(occupant){drawOccupant(0);return false;}enterCar();toast('Exit blocked. Move the car to a clear spot first.');return false;}
     }else p=settled;
     boarding=null; entering=null; ow.autoMove=null; carBody.userData.setDoor?.(0);drawOccupant(0);
     driving = false; me.x = p.x; me.y = p.y; me.z = p.z ?? walkGroundAt(p.x, p.y, (car.z ?? me.z) + .6); me.vz = 0; me.vx = me.vy = 0; me.action = null; me.grounded = true; me.drawZ = null; me.speed=0;me.heading=heading;hero.root.visible = true;
@@ -931,6 +935,10 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     carMesh.visible=true;pendingCar=null;
     return true;
   }
+  function seatOccupant(look,source) {
+    const model=pedModel(look,null,'commuter');root.add(model);occupant={model,look,source};
+    if(carBody.userData.driver)carBody.userData.driver.visible=false;drawOccupant(0);
+  }
   function drawOccupant(dt, stand=null, emerge=0, pose=null) {
     if(!occupant)return;
     const eye=carBody.userData.eye||[.37,1.3,.2];
@@ -954,7 +962,9 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   function releaseOccupant(landing) {
     if(!occupant)return;
     const {model,look,source}=occupant;occupant=null;
-    const p=traffic.person({id:'ped'+traffic.nextId++,e:source.e,s:source.s,side:source.e.half+2.2,state:'walk',flee:0,look,...landing});p.persona='commuter';p.fromVehicle=source.id;
+    const e=source.e, p={id:'ped'+traffic.nextId++,e,s:source.s||0,side:(e?.half||3)+2.2,state:'walk',flee:0,look,...landing};
+    if(e)traffic.person(p);else Object.assign(p,{pace:1.3,speed:1.3,act:null,wary:0,motion:0});
+    p.persona='commuter';p.fromVehicle=source.id;
     // Reuse the same rendered person, then let the existing fall/recovery system take over.
     pedPool.set(p.id,model);traffic.peds.push(p);traffic.knock(p,car.x,car.y,3);
     police.crime('assault',p.x,p.y);
@@ -1225,7 +1235,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   // Personal services share the existing parked vehicle, physics and persistent
   // wallet. No new vehicle holder, company ledger, shop business claim or fuel fees.
   function refreshVitals(){const vh=police.hud();if(vh!==vitals._html){vitals.innerHTML=vh;vitals._html=vh;}}
-  function garageCurrent(){return {...car,color:carColor};}
+  function garageCurrent(){return {...car,color:carColor,...(occupant?{occupantLook:occupant.look}:{})};}
   // Preserve a purchased ride before a loaner or story vehicle replaces the
   // single live holder. An unregistered temporary ride never becomes a slot.
   function archiveOwnedRide(){
@@ -1371,7 +1381,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     if(footprint(pc.x,pc.y,heading,dims).some(([x,y])=>vehicleGroundContact(x,y,origin,contactEnv))||
        vehicleHullHit(poly,origin.z+.05,top)||
        vehicleCollisionShapes(pc.x,pc.y,origin.z,car,true).some(b=>polygonHitsPrism(poly,origin.z+.05,top,b)))return false;
-    const resume=!!pc.resumeDriving&&d<=1.25&&Math.abs(me.z-origin.z)<1.5&&!me.swimming&&!me.action;
+    const resume=!Number.isInteger(pc.occupantLook)&&!!pc.resumeDriving&&d<=1.25&&Math.abs(me.z-origin.z)<1.5&&!me.swimming&&!me.action;
     // Ordinary parked saves must not spawn a solid car into a nearby player.
     if(!resume&&capsuleHitsPrism(me.x,me.y,me.z,vehiclePrism({...pc,heading},dims,origin.z)))return false;
     pendingCar=null;
@@ -1380,6 +1390,11 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     }
     Object.assign(car,{x:pc.x,y:pc.y,z:origin.z,heading,garageId:pc.garageId??null,health:pc.health??100,vx:0,vy:0,vz:0,r:0,speed:0,steer:0,pitch:0,roll:0,engine:false,placed:true,fuelLitres:normalizedFuel(kind,pc.fuelLitres,'saved:'+pc.x+':'+pc.y),fuelEmptyNotified:false});
     carMesh.visible=true;
+    if(Number.isInteger(pc.occupantLook)&&pc.occupantLook>=0&&pc.occupantLook<128){
+      // Saved occupied vehicles are restored as such, never as an empty seat.
+      const e=graph.edges.reduce((best,q)=>!best||Math.hypot(q.from.x-car.x,q.from.y-car.y)<Math.hypot(best.from.x-car.x,best.from.y-car.y)?q:best,null);
+      seatOccupant(pc.occupantLook,{id:'saved-driver',e,s:0});
+    }
     if(resume){
       enterCar();
       Object.assign(me,{x:car.x,y:car.y,z:car.z+.3,heading:car.heading,vx:0,vy:0,vz:0,speed:0,drawZ:null,grounded:true});
