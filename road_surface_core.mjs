@@ -155,6 +155,7 @@ export function conformPaintTriangles(positions,uv,sampler,kinds=['road','parkin
   const tri=[point(i),point(i+1),point(i+2)],a=tri[0],b=tri[1],c=tri[2],den=cross(b.x-a.x,b.y-a.y,c.x-a.x,c.y-a.y);
   if(Math.abs(den)<1e-9)continue;
   const box=[Math.min(a.x,b.x,c.x),Math.min(a.y,b.y,c.y),Math.max(a.x,b.x,c.x),Math.max(a.y,b.y,c.y)];
+  const start=pos.length;let coverage=0;
   const toUV=p=>{const u=cross(p.x-a.x,p.y-a.y,c.x-a.x,c.y-a.y)/den,v=cross(b.x-a.x,b.y-a.y,p.x-a.x,p.y-a.y)/den;return{...p,u:a.u+(b.u-a.u)*u+(c.u-a.u)*v,v:a.v+(b.v-a.v)*u+(c.v-a.v)*v};};
   for(const kind of kinds)for(const t of sampler.query(box,kind)){
    let poly=[t.a,t.b,t.c];
@@ -165,7 +166,23 @@ export function conformPaintTriangles(positions,uv,sampler,kinds=['road','parkin
    }
    if(poly.length<3)continue;
    const avg=k=>poly.reduce((a,p)=>a+p[k],0)/poly.length,top=sampler.at(avg('x'),avg('y'));if(!top||top.z>avg('z')+PAINT_EPSILON)continue;
-   for(let j=1;j+1<poly.length;j++){let p=poly[0],q=poly[j],r=poly[j+1],area=cross(q.x-p.x,q.y-p.y,r.x-p.x,r.y-p.y);if(Math.abs(area)<1e-8)continue;if(area<0)[q,r]=[r,q];for(const e of [p,q,r].map(toUV)){pos.push(e.x,e.z+PAINT_EPSILON,-e.y);tex.push(e.u,e.v);normal.push(0,1,0);}}
+   for(let j=1;j+1<poly.length;j++){let p=poly[0],q=poly[j],r=poly[j+1],area=cross(q.x-p.x,q.y-p.y,r.x-p.x,r.y-p.y);if(Math.abs(area)<1e-8)continue;coverage+=Math.abs(area)*.5;if(area<0)[q,r]=[r,q];for(const e of [p,q,r].map(toUV)){pos.push(e.x,e.z+PAINT_EPSILON,-e.y);tex.push(e.u,e.v);normal.push(0,1,0);}}
+  }
+  // The airport and city pavement are tessellated; most adjacent receiver
+  // triangles share the same plane. If their exact clipped coverage equals
+  // the whole original paint triangle and all projected points lie on that
+  // same plane, retain it as one triangle instead of dozens of fragments.
+  if(pos.length-start>9&&coverage>=Math.abs(den)*.5-Math.max(1e-7,Math.abs(den)*1e-6)){
+   const heights=tri.map(p=>sampler.at(p.x,p.y)?.z);
+   if(heights.every(finite)){
+    const plane=(x,y)=>{const u=cross(x-a.x,y-a.y,c.x-a.x,c.y-a.y)/den,v=cross(b.x-a.x,b.y-a.y,x-a.x,y-a.y)/den;return heights[0]+(heights[1]-heights[0])*u+(heights[2]-heights[0])*v+PAINT_EPSILON;};
+    let coplanar=true;for(let j=start;j<pos.length;j+=3)if(Math.abs(plane(pos[j],-pos[j+2])-pos[j+1])>.0006){coplanar=false;break;}
+    // Some equal-height road/runway polygons overlap. Coalesce their repeated
+    // coverage only when every edge midpoint and the interior also have real
+    // support on the same plane. Keep genuine slope changes and holes clipped.
+    for(const p of [[(a.x+b.x)/2,(a.y+b.y)/2],[(b.x+c.x)/2,(b.y+c.y)/2],[(c.x+a.x)/2,(c.y+a.y)/2],[(a.x+b.x+c.x)/3,(a.y+b.y+c.y)/3]]){const g=sampler.at(...p);if(!g||Math.abs(g.z+PAINT_EPSILON-plane(...p))>.0006){coplanar=false;break;}}
+    if(coplanar){pos.length=start;tex.length=start/3*2;normal.length=start;for(const p of den<0?[a,c,b]:tri){pos.push(p.x,plane(p.x,p.y),-p.y);tex.push(p.u,p.v);normal.push(0,1,0);}}
+   }
   }
  }
  return{pos,uv:tex,normal,triangles:pos.length/9};

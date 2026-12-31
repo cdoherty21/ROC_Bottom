@@ -4,7 +4,7 @@
 import * as THREE from '/vendor/three.module.min.js';
 import {NIGHT, SNOW, WET, snowify} from '/weather.js';
 import {conformTerrainTriangle} from '/road_grade_core.mjs';
-import {LIFT, createAirport, createTraffic, inRing, AIRLINES} from '/airport_core.mjs';
+import {LIFT,RUNWAY_RENDER_MARGIN,RUNWAY_RENDER_END,HELIPAD_LIFT, createAirport, createTraffic, inRing, AIRLINES} from '/airport_core.mjs';
 import {TYPES, restPitch} from '/flight_core.mjs';
 import {pavedReceiver,projectPavedPaint} from '/road_surface3d.js';
 import {buildAircraft, glowField, addLamps, orient,updateAircraftContact,clearAircraftContact} from '/aircraft3d.js';
@@ -45,11 +45,11 @@ export function createAirport3d({scene, data, low = false, hour = 12, seed = (Da
   // ---- Pavement ----
   const tar = canvas(512, 512, (g, w, h) => { g.fillStyle = '#d2d0cc'; g.fillRect(0, 0, w, h); speckle(g, w, h, 60000, .09); g.strokeStyle = 'rgba(20,20,20,.16)'; for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(0, i * 103 + 20); g.bezierCurveTo(150, i * 103 + 28, 350, i * 103 + 10, 512, i * 103 + 20); g.stroke(); } });
   const slab = canvas(512, 512, (g, w, h) => { g.fillStyle = '#d9d6ce'; g.fillRect(0, 0, w, h); const r = speckle(g, w, h, 50000, .06); for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { g.fillStyle = `rgba(${r() < .5 ? '0,0,0' : '255,255,255'},${r() * .06})`; g.fillRect(i * 256, j * 256, 256, 256); } g.strokeStyle = 'rgba(40,38,34,.55)'; g.lineWidth = 3; for (const k of [0, 256]) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k, 512); g.moveTo(0, k); g.lineTo(512, k); g.stroke(); } for (let i = 0; i < 9; i++) { const x = r() * 512, y = r() * 512, q = g.createRadialGradient(x, y, 0, x, y, 30); q.addColorStop(0, 'rgba(30,28,24,.13)'); q.addColorStop(1, 'rgba(30,28,24,0)'); g.fillStyle = q; g.fillRect(x - 30, y - 30, 60, 60); } });
-  const M = {shoulder: flat(1, {map: tar, color: 0x6a6964}), apron: flat(2, {map: slab, color: 0xa9a69d}), taxi: flat(3, {map: tar, color: 0x7b7a77}), runway: flat(4, {map: tar, color: 0x62625f}), white: flat(7, {color: 0xe9e8e2, roughness: .8,polygonOffsetFactor:-1,polygonOffsetUnits:-2}), yellow: flat(7, {color: 0xe2ad22, roughness: .8,polygonOffsetFactor:-1,polygonOffsetUnits:-3}), black: flat(6, {color: 0x191a1b}), red: flat(6, {color: 0xa5251d})};
+  const M = {shoulder: flat(1, {map: tar, color: 0x6a6964}), apron: flat(2, {map: slab, color: 0xa9a69d}), taxi: flat(3, {map: tar, color: 0x7b7a77}), runway: flat(4, {map: tar, color: 0x62625f}), white: flat(7, {color: 0xe9e8e2, roughness: .8,polygonOffsetFactor:-4,polygonOffsetUnits:-44}), yellow: flat(7, {color: 0xe2ad22, roughness: .8,polygonOffsetFactor:-4,polygonOffsetUnits:-46}), black: flat(6, {color: 0x191a1b}), red: flat(6, {color: 0xa5251d})};
   for (const k of ['shoulder', 'apron', 'taxi', 'runway']) snowify(M[k], .3); for (const k of ['white', 'yellow']) snowify(M[k], .2);
   const rwRect = (r, s0, s1, o0, o1) => [[s0, o0], [s1, o0], [s1, o1], [s0, o1]].map(([s, o]) => [r.a[0] + r.dir[0] * s - r.dir[1] * o, r.a[1] + r.dir[1] * s + r.dir[0] * o]);
   const wets = [], pavement=[]; { for (const k of ['shoulder', 'apron', 'taxi']) { const g = new Geo(); for (const p of data.paving[k]) drape(g, p, LIFT[k], 12, k === 'apron' ? .42 : 0); pavement.push({mesh:add(g, M[k], root, {order: 1}),kind:'pavement'}); wets.push(M[k]); }
-    const g = new Geo(); for (const r of A.runways) drape(g, [rwRect(r, -4, r.length + 4, -r.width / 2 - 1.5, r.width / 2 + 1.5)], LIFT.runway, 12, Math.atan2(r.dir[1], r.dir[0])); pavement.push({mesh:add(g, M.runway, root, {order: 1}),kind:'pavement'}); wets.push(M.runway); }
+    const g = new Geo(); for (const r of A.runways) drape(g, [rwRect(r,-RUNWAY_RENDER_END,r.length+RUNWAY_RENDER_END,-r.width/2-RUNWAY_RENDER_MARGIN,r.width/2+RUNWAY_RENDER_MARGIN)], LIFT.runway, 12, Math.atan2(r.dir[1], r.dir[0])); pavement.push({mesh:add(g, M.runway, root, {order: 1}),kind:'pavement'}); wets.push(M.runway); }
 
   yield;
   // ---- Paint ----
@@ -69,7 +69,7 @@ export function createAirport3d({scene, data, low = false, hour = 12, seed = (Da
       const za = A.zoneAt(...p), zb = A.zoneAt(...q); if (za !== zb && A.surface(...m) !== 'runway') { let lo = 0, hi = 1; for (let i = 0; i < 12; i++) { const t = (lo + hi) / 2; A.zoneAt(mix(p[0], q[0], t), mix(p[1], q[1], t)) === za ? lo = t : hi = t; } const L = hyp(q[0] - p[0], q[1] - p[1]), s = za ? -1 : 1, u = [(q[0] - p[0]) / L * s, (q[1] - p[1]) / L * s], c = [mix(p[0], q[0], hi), mix(p[1], q[1], hi)], n = [-u[1], u[0]], P = (d, o) => [c[0] + u[0] * d + n[0] * o, c[1] + u[1] * d + n[1] * o]; holds.push({c, u, n});
         for (const d of [-1.4, -.8]) lineOn(Y, P(d, -11), P(d, 11), .3, .11); for (const d of [-.2, .4]) for (let o = -11; o < 11; o += 1.8) lineOn(Y, P(d, o), P(d, o + .9), .3, .11); } }); }
   for (const s of A.stands) if (s.kind === 'gate') { const o = s.out, n = [-o[1], o[0]], P = (d, q) => [s.wall[0] + o[0] * d + n[0] * q, s.wall[1] + o[1] * d + n[1] * q]; lineOn(Y, P(9, 0), P(Math.max(20, s.reach || 50), 0), .3); for (const q of [-1, 1]) { lineOn(W, P(5, q * 17), P(46, q * 19), .25); } lineOn(Y, P(11, -1.5), P(11, 1.5), .4); }
-  { const c = data.helipad.reduce((s, p) => [s[0] + p[0] / data.helipad.length, s[1] + p[1] / data.helipad.length], [0, 0]); drape(K, [data.helipad], .06); for (const [x, y, w, d] of [[-3, 0, 1.4, 9], [3, 0, 1.4, 9], [0, 0, 5, 1.4]]) drape(W, [[[c[0] + x - w / 2, c[1] + y - d / 2], [c[0] + x + w / 2, c[1] + y - d / 2], [c[0] + x + w / 2, c[1] + y + d / 2], [c[0] + x - w / 2, c[1] + y + d / 2]]], .1); }
+  { const c = data.helipad.reduce((s, p) => [s[0] + p[0] / data.helipad.length, s[1] + p[1] / data.helipad.length], [0, 0]); drape(K, [data.helipad], HELIPAD_LIFT); for (const [x, y, w, d] of [[-3, 0, 1.4, 9], [3, 0, 1.4, 9], [0, 0, 5, 1.4]]) drape(W, [[[c[0] + x - w / 2, c[1] + y - d / 2], [c[0] + x + w / 2, c[1] + y - d / 2], [c[0] + x + w / 2, c[1] + y + d / 2], [c[0] + x - w / 2, c[1] + y + d / 2]]], .1); }
   pavement.push({mesh:add(K, M.taxi, near, {order: 1}),kind:'pavement'});
   // The old paint was 25–40mm above asphalt, visibly hiding the bottom of small wheels.
   // Keep the markings on the actual pavement, including crossings and ramp edges.

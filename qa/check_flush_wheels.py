@@ -36,7 +36,7 @@ with sync_playwright() as p:
    if name=="after":assert plane["paintMax"]<.004 and plane["paintMin"]>-.004 and plane["contactVisible"] and plane["shadowError"]<.004,plane
    q=dict(x=plane["x"],y=plane["y"],g=plane["g"],dx=3.4,dy=1.2,dz=7.8,look=1.0,fov=56)
    plane["wideRender"]=savepic(page,name+"-aircraft-all-wheels",q)
-   w=plane["wheels"][1]["center"];plane["closeRender"]=savepic(page,name+"-runway-wheel-closeup",dict(x=w[0],y=w[1],g=plane["g"],dx=.9,dy=.37,dz=1.7,look=.22,fov=42))
+   paintWheel=max(plane["wheels"],key=lambda w:w["paintedVertices"]);assert paintWheel["paintedVertices"]>0;w=paintWheel["center"];plane["closeRender"]=savepic(page,name+"-runway-wheel-closeup",dict(x=w[0],y=w[1],g=plane["g"],dx=.9,dy=.37,dz=1.7 if w[1]<plane["y"] else -1.7,look=.22,fov=42))
    taxi=page.evaluate("""()=>{const f=roc3d.flight,a=f.craft.a,start=[a.x,a.y];f.keys.add('w');const t=performance.now();for(let i=0;i<180;i++)f.step(1/60);f.keys.clear();return{x:a.x,y:a.y,z:a.z,dist:Math.hypot(a.x-start[0],a.y-start[1]),onGround:a.onGround,airspeed:a.airspeed,ms:(performance.now()-t)/180};}""")
    print(name,"taxi",taxi,flush=True);assert taxi["dist"]>1,taxi
    page.wait_for_timeout(350)
@@ -59,4 +59,8 @@ with sync_playwright() as p:
    roads=page.evaluate("""()=>{let triangles=0,area=0,calls=0;for(const c of roc3d.chunks.values()){if(!c.group)continue;c.group.traverse(q=>{if(!q.isMesh||![0xe1ddd3,0xdbb250,0x4f9a52].includes(q.material?.color?.getHex()))return;const p=q.geometry.attributes.position?.array;if(!p)return;calls++;triangles+=p.length/9;for(let i=0;i+8<p.length;i+=9)area+=Math.abs((p[i+3]-p[i])*(p[i+8]-p[i+2])-(p[i+5]-p[i+2])*(p[i+6]-p[i]))*.5;});}return{triangles,area,calls};}""")
    print(name,"roads paint",roads,flush=True)
    report[name]={"roads":roads,"plane":plane,"taxi":taxi,"air":air,"drive":drive,"car":car,"errors":errors};(out/"result.json").write_text(json.dumps(report,indent=2));assert not errors,errors
+   if name=="after":
+    assert abs(plane["paintTotalArea"]/report["before"]["plane"]["paintTotalArea"]-1)<.015,(plane,report["before"]["plane"])
+    assert roads["triangles"]<report["before"]["roads"]["triangles"]*1.3,("excess road paint triangles",roads,report["before"]["roads"])
+    assert abs(roads["area"]/report["before"]["roads"]["area"]-1)<.015,(roads,report["before"]["roads"])
   finally:b.close();server.shutdown()
