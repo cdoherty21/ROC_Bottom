@@ -2600,6 +2600,40 @@
    ],
    "next_step": "Owner review.",
    "owner_reviewed": false
+  },
+  {
+   "id": "rpizza",
+   "name": "R Pizzeria",
+   "district": "remaining-city",
+   "osm_id": "roc-r-pizzeria",
+   "map_names": [],
+   "model": "photographic model (photoreal/rpizza)",
+   "published_height_m": null,
+   "current_status": "Pizza shop, open.",
+   "sources": [
+    "https://rpizzeria.com/",
+    "http://rochesternypizza.blogspot.com/2009/09/r-pizzeria-north.html"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "gantt",
+   "name": "David F. Gantt Recreation Center",
+   "district": "remaining-city",
+   "osm_id": "osm-way-888279790",
+   "map_names": [
+    "David F. Gantt Recreation Center"
+   ],
+   "model": "photographic model (photoreal/gantt)",
+   "published_height_m": null,
+   "current_status": "City recreation center, open.",
+   "sources": [
+    "https://dewolffarchitects.wordpress.com/2013/09/20/david-f-gantt-community-center/",
+    "https://m.yelp.com/biz/david-f-gantt-r-center-rochester"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
   }
  ]
 }

@@ -316,6 +316,11 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `armory` | [Roofs from the air](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only |
 | `chestnut131` | South and east sides from Broad and Chestnut | Owner of this game, December 31, 2026, looked at only |
 | `chestnut131` | [Roofs from the air](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only |
+| `rpizza` | [Storefront in 2009](http://rochesternypizza.blogspot.com/2009/09/r-pizzeria-north.html) | The Rochester NY Pizza Blog, looked at only |
+| `rpizza` | [Roofs from the air](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only |
+| `gantt` | [Red panels, teal band and name sign](https://m.yelp.com/biz/david-f-gantt-r-center-rochester) | Yelp, looked at only |
+| `gantt` | [Front toward the parking lot](https://dewolffarchitects.wordpress.com/2013/09/20/david-f-gantt-community-center/) | DeWolff Partnership, looked at only |
+| `gantt` | [Roofs from the air](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only |
 | `welcome` | [Whole sign](https://c8.alamy.com/comp/P1NY42/rochester-ny-may-14-2018-welcome-to-rochester-sign-along-south-clinton-avenue-in-downtown-rochester-new-york-P1NY42.jpg) | Alamy, 2018, looked at only |
 | `welcome` | [Sign, posts and Geva Theatre](https://c8.alamy.com/comp/3GCXFPY/rochester-ny-apr-14-2026-welcome-to-rochester-center-city-gateway-archway-over-south-clinton-avenue-in-downtown-rochester-new-york-3GCXFPY.jpg) | Alamy, April 14, 2026, looked at only |
 | `welcome` | [The avenue from the expressway](https://thumbs.dreamstime.com/b/rochester-new-york-united-states-april-traffic-passes-beneath-ornate-welcome-to-rochester-center-city-gateway-arch-leading-478556697.jpg) | Dreamstime, looked at only |
