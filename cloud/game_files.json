@@ -141,6 +141,7 @@
   "/sidewalk.js": "sidewalk.js",
   "/signs3d.js": "signs3d.js",
   "/street_asset_core.mjs": "street_asset_core.mjs",
+  "/neighborhood_evidence.mjs": "neighborhood_evidence.mjs",
   "/street_fixture_style.mjs": "street_fixture_style.mjs",
   "/parking_layout.mjs": "parking_layout.mjs",
   "/street_detail.js": "street_detail.js",
@@ -467,5 +468,6 @@
   "/audio/field/crumple-2.mp3": "audio/field/crumple-2.mp3",
   "/audio/field/crumple-3.mp3": "audio/field/crumple-3.mp3",
   "/audio/field/sapling-snap.mp3": "audio/field/sapling-snap.mp3",
-  "/audio/field/meter-fall.mp3": "audio/field/meter-fall.mp3"
+  "/audio/field/meter-fall.mp3": "audio/field/meter-fall.mp3",
+  "/greg_depot.mjs": "greg_depot.mjs"
 }

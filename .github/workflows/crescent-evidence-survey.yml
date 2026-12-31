@@ -1,24 +1,49 @@
-name: Crescent evidence-only survey
+name: One-shot source-verified Crescent browser QA
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, ready_for_review]
 permissions:
   contents: read
+concurrency:
+  group: roc-crescent-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 jobs:
-  survey:
+  browser:
     if: github.head_ref == 'dot/crescent-evidence-pilot'
     runs-on: ubuntu-latest
-    timeout-minutes: 7
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: {python-version: "3.12"}
+        with:
+          fetch-depth: 20
       - uses: actions/checkout@v4
         with:
           ref: 39e5f18e11b4d9cf8df013fb71378f43570a63cf
           path: work/live
-      - run: python -m pip install pyproj shapely
-      - run: python -m tools.street_assets.crescent_survey
-        env:
-          MAPILLARY_ACCESS_TOKEN: ${{ secrets.MAPILLARY_ACCESS_TOKEN }}
-      - run: python -m tools.street_assets.crescent_author work/live/map
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - uses: actions/setup-node@v4
+        with: {node-version: "20"}
+      - name: Verify source differential and exact packaged input
+        run: |
+          python -m pip install shapely pyproj pillow playwright
+          if ! command -v google-chrome && ! command -v chromium; then python -m playwright install chromium; fi
+          python -m tools.street_assets.crescent_author work/live/map
+          node tests/test_neighborhood_evidence.mjs work/live/map
+          git fetch origin 4793a02834bae5f957d0fab4e85dd8a29d2fcdaf --depth=1
+          python tools/vendor_rapier.py
+          git fetch origin 35918bfb4b37c63172b2fef40706519d391ef9d2 --depth=1
+          git worktree add --detach work/crescent-base 35918bfb4b37c63172b2fef40706519d391ef9d2
+          mkdir -p work/crescent-base/work
+          ln -s "$(pwd)/work/live" work/crescent-base/work/live
+          (cd work/crescent-base && python qa/stage_published_runtime.py)
+          python qa/stage_published_runtime.py
+      - name: Actual neighborhood render, walking, driving and coverage A-B
+        run: python -u qa/check_crescent_browser.py work/crescent-base/work/main-fixture work/main-fixture
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Crescent-matched-actual-game
+          path: qa-crescent-output
+          retention-days: 3
+          if-no-files-found: ignore

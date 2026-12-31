@@ -36,6 +36,11 @@ def main():
     ap=argparse.ArgumentParser();ap.add_argument('map',type=Path);a=ap.parse_args()
     result={};wayrows={}
     crown=read(ROOT/'cloud/landcover/crowns-v2.json.gz')['tiles']
+    all_peaks=[]
+    for xx in range(35,40):
+      for yy in range(-26,-22):
+        raw=base64.b64decode(crown.get(f'{xx}:{yy}',''))
+        all_peaks.extend((xx*256+raw[i]+.5,yy*256+raw[i+1]+.5) for i in range(0,len(raw),4))
     for x in range(36,39):
       for y in [-24,-25]:
         id=f'256:{x}:{y}';name=f'256_{x}_{y}.json.gz'
@@ -75,6 +80,7 @@ def main():
             X,Y,h,r=candidate
             if math.floor(X/256)!=x or math.floor(Y/256)!=y:continue
             assert tuple(candidate) in source,candidate
+            assert min(math.hypot(a-X,b-Y) for a,b in all_peaks if (a,b)!=(X,Y))>=8.4,candidate
             p=Point(X,Y);local=Point(X-x*256,Y-y*256)
             for s in c['streets']:
                 if s['kind'] in ('road','parking'):
@@ -86,7 +92,7 @@ def main():
             others=[t for t in d['trees'] if t[4]!='lidar' and math.hypot(t[0]-X,t[1]-Y)<4.2]
             assert not others and len(old)>=2,(candidate,old,others)
             # Heights/radii remain the multi-source estimates; no species claim.
-            group={'remove':old,'add':[X,Y,h,r,0,[0,'CHM v2 / NYS 2023 reviewed crown estimate','','',None]]}
+            group={'remove':old,'add':[X,Y,h,r,0,[0,'CHM v2 crown estimate','','',None]]}
             result.setdefault(id,{}).setdefault('trees',[]).append(group)
     assert set(wayrows)==set(WAYS)
     print('TOTALS',json.dumps({'ways':{k:round(LineString(v).length,1) for k,v in wayrows.items()},'tiles':len(result),'walkM2':sum(v.get('walk',{}).get('removedM2',0) for v in result.values()),'treesBefore':sum(len(g['remove']) for v in result.values() for g in v.get('trees',[])),'treesAfter':sum(len(v.get('trees',[])) for v in result.values())}),flush=True)
