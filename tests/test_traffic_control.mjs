@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {roadGraph, Traffic, junction, signalFor, greenLeft, axisOf, along, SIGNAL, crossName, crossNames, bladeText, onewaySigns, walkSignal, PED_CLEAR} from '../gameplay.js';
 const road = (id, highway, points) => ({id, highway, points});
 // A + junction at the origin: a primary road east-west, a residential street north-south.
-const plus = roadGraph([road('ew', 'primary', [[-150, 0], [0, 0], [150, 0]]), road('ns', 'residential', [[0, -150], [0, 0], [0, 150]])]);
+const plus = roadGraph([road('ew', 'primary', [[-150, 0], [0, 0], [150, 0]]), road('ns', 'residential', [[0, -150], [0, 0], [0, 150]])],{controlPoints:[{x:0,y:0,kind:'signal'}]});
 const centre = [...plus.nodes.values()].find(n => n.x === 0 && n.y === 0);
 const ctl = junction(centre); assert.equal(ctl.kind, 'signal');
 const eastbound = plus.edges.find(e => e.to === centre && e.from.x === -150), northbound = plus.edges.find(e => e.to === centre && e.from.y === -150);
@@ -18,11 +18,16 @@ for (let t = 0; t < 40; t += .25) {
 }
 assert.deepEqual([...seen].sort(), ['green', 'red', 'yellow']);
 assert.ok(greenLeft(eastbound, 0) >= 0);
-// Dead ends and plain bends are uncontrolled; side-street junctions get stop signs.
-const side = roadGraph([road('a', 'residential', [[-100, 0], [0, 0], [100, 0]]), road('b', 'residential', [[0, 0], [0, 100]])]);
+// Dead ends and plain bends are uncontrolled; explicit mapped stop creates signs.
+const side = roadGraph([road('a', 'residential', [[-100, 0], [0, 0], [100, 0]]), road('b', 'residential', [[0, 0], [0, 100]])],{controlPoints:[{x:0,y:0,kind:'stop',all:true}]});
 assert.equal(junction([...side.nodes.values()].find(n => n.x === 0)).kind, 'stop');
 assert.equal(junction([...side.nodes.values()].find(n => n.x === 100)), null);
 
+// Unknown major/local junctions model priority without inventing a signal or sign.
+const unknown=roadGraph([road('m','primary',[[-20100,0],[-20000,0],[-19900,0]]),road('r','residential',[[-20000,-100],[-20000,0]])]);
+assert.equal(junction(unknown.nodes.get('-20000:0')).kind,'priority');
+const yieldGraph=roadGraph([road('m','primary',[[-20100,0],[-20000,0],[-19900,0]]),road('r','residential',[[-20000,-100],[-20000,0]])],{controlPoints:[{x:-20000,y:-12,kind:'yield'}]});
+const yn=yieldGraph.nodes.get('-20000:0');assert.equal(junction(yn).source,'osm-priority');assert.equal(junction(yn).marks.size,1);assert.equal([...junction(yn).marks.values()][0],'yield');
 // A car approaching a red light stops before the junction and goes on green.
 const hidden = () => true;
 let tr = new Traffic(plus, {maxCars: 0, maxPeds: 0});

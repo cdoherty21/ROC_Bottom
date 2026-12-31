@@ -127,7 +127,7 @@ export function createStory(api){
     if(!preview&&tab==='journal'&&api.explorer?.action(name,arg)){draw();return;}
     const next=apps.action(name,arg,phoneContext());if(next){tab=next;modal=null;draw();return;}
     if(!enabled)return;
-    if(name==='accept'){if(indoor()){toast('Return outside before starting another mission.');return;}if(player().driving||player().busy||api.socialBlocked?.()){toast('Finish the current activity before accepting a story mission.');return;}const ev=story.accept();if(ev){close();changed(ev);if(!preview&&ev.mission.id===1){const p=target();if(p&&Math.hypot(player().x-p.x,player().y-p.y)>140)api.storyStart?.(p.site);}}return;}
+    if(name==='accept'){if(indoor()){toast('Return outside before starting another mission.');return;}if(player().driving||player().busy||api.socialBlocked?.()){toast('Finish the current activity before accepting a story mission.');return;}const ev=story.accept();if(ev){close();changed(ev);if(!preview&&ev.mission.id===1){const p=target();if(p)api.storyStart?.(p.site);}}return;}
     if(name==='next-route'){close();routeNext();return;}
     if(name==='scene-open'){if(story.stage?.type==='scene'&&atObjective(player(),target(),3.6)&&!player().driving){modal='scene';cinematicPage=0;draw();}return;}
     if(name==='talk-next'||name==='scene-next'){
@@ -199,7 +199,12 @@ export function createStory(api){
       const next={talk:'talk-next',scene:'scene-next',call:'call-next'}[modal];
       content.innerHTML=cinematicMarkup(m,stage,page,cinematicPage,pages?.length||1,next);
       const interior=indoor()?{...plan(),hidden:api.interior.stats?.()?.hidden||[]}:null;
-      if(cinematic.start({stage,page,mission:m,ui:content,key:s.index+':'+s.step+':'+modal+':'+cinematicPage,interior}))return;
+      const key=s.index+':'+s.step+':'+modal+':'+cinematicPage;
+      const advance=(skip=false)=>{if(phone.hidden||story.state.index!==s.index||story.state.step!==s.step||story.stage!==stage)return;
+        if(skip&&pages)cinematicPage=pages.length-1;
+        act(next);
+      };
+      if(cinematic.start({stage,page,mission:m,ui:content,key,interior,onComplete:advance,onSkip:()=>advance(true)}))return;
       phone.classList.remove('roc-cutscene-ui');
     }
     if(modal==='talk'&&stage?.type==='talk'){content.innerHTML=`<div class="story-card"><div class="story-kicker">${esc(m.title)}</div><h3>${esc(stage.text)}</h3><p class="story-dialogue">${stage.lines.map(esc).join('<br><br>')}</p>${action('talk-next','Continue',true)}</div>`;return;}
@@ -250,6 +255,7 @@ export function createStory(api){
     if(!atObjective(ctx,t,stage.type==='call'?9:3.6))return false;
     if(stage.type==='fight'){toast('Use J, unarmed mouse attack or controller RT against the scripted opponent.');return true;}
     if(canonical&&stage.type==='talk'){open('mission','talk');return true;}
+    if(canonical&&stage.type==='call'){open('mission','call');return true;}
     if(stage.type==='scene'){open('mission','scene');return true;}
     if(stage.type==='work'){
       if(!atObjective(ctx,t,2.3)){toast('Step closer to the item.');return true;}

@@ -52,3 +52,23 @@ for(let rev=1;rev<=100;rev++){
 }
 assert.equal(ref.groundStats.created,100);assert.equal(candidate.groundStats.created,1);
 console.log('Exact rendered identity, raycast, changed geometry, fallback grades, unload and walk regression PASS',JSON.stringify({old:ref.groundStats,new:candidate.groundStats,baselineMs,cachedMs}));
+
+// Source-index tokens survive clipping LRU eviction and skip all overlap in
+// the same legacy revision/height band, even when face arrays are mutable.
+const stable=world(),tokenA={},tokenB={};let token=tokenA,selected=a,faceCalls=0,tokenCalls=0;
+const sourceFaces=(i,j,z)=>{faceCalls++;return selected?shallow(selected):null;};
+sourceFaces.identity=(i,j,z)=>{tokenCalls++;return selected?token:null;};
+stable.syncGround(3,3,1.6,ground,loaded,'drive',8,1,sourceFaces);
+const original=[...stable.ground.values()][0];
+for(let rev=2;rev<=101;rev++){
+ stable.syncGround(3,3,rev%2?1.6:4.1,ground,loaded,'drive',8,rev,sourceFaces);
+ assert.equal([...stable.ground.values()][0],original);assert.ok(Math.abs(ray(stable)-1.6)<1e-5);
+}
+assert.equal(faceCalls,1);assert.equal(tokenCalls,101);
+token=tokenB;selected=b;
+stable.syncGround(3,3,3.25,ground,loaded,'drive',8,102,sourceFaces);
+assert.notEqual([...stable.ground.values()][0],original);assert.equal(faceCalls,2);assert.ok(Math.abs(ray(stable)-3.25)<1e-5);
+selected=null;stable.syncGround(3,3,7.5,ground,loaded,'drive',8,103,sourceFaces);
+assert.equal(stable.groundFaceIdentity.size,0);assert.ok(Math.abs(ray(stable)-7.5)<1e-5);
+stable.syncGround(3,3,7.5,ground,()=>false,'drive',8,104,sourceFaces);assert.equal(ray(stable),null);assert.equal(stable.groundFaceIdentity.size,0);
+console.log('Stable built-chunk token survives 100 revisions without clipping; rebuild/fallback/unload PASS.');

@@ -306,6 +306,10 @@ export function createStoryInteriorArt(T,layout){
     }else if(/pool|plant/.test(kind)){
       cylinder(X,Y+.22*H,Z,W*.68,H*.44,D*.68,'ceramic');
       for(let k=0;k<5;k++){let a=k*Math.PI*2/5;ball(X+Math.cos(a)*W*.22,Y+H*(.62+(k%2)*.11),Z+Math.sin(a)*D*.22,W*.46,H*.30,D*.46,'green');}
+    }else if(kind==='nightstand'){
+      b(0,.29,0,.94,.58,.94,'walnut');b(0,.59,0,1,.1,1,'darkwood');b(0,.45,front*.48,.83,.22,.025,'walnut');b(0,.45,front*.496,.23,.026,.02,'chrome');
+      // Integrated bedside lamp inside the collision footprint and height.
+      cylinder(X,Y+.71*H,Z,W*.35,H*.16,D*.35,'darkwood');cylinder(X,Y+.83*H,Z,W*.10,H*.22,D*.10,'gold');cylinder(X,Y+.94*H,Z,W*.48,H*.12,D*.48,'light');
     }else if(/bed|mattress/.test(kind)){
       b(0,.27,0,1,.46,1,'darkwood');b(0,.62,0,.96,.25,.96,'paper');
       b(0,.77,front*.14,.96,.09,.68,'fabric');for(const u of [-.22,.22])b(u,.78,-front*.34,.40,.12,.24,'cream');b(0,.81,-front*.46,1,.38,.08,'walnut');

@@ -24,7 +24,11 @@ CAPTURE="""async()=>{const R=roc3d,ver=(await fetch('release.json').then(q=>q.js
    const w=this.world,create=w.createCollider,remove=w.removeCollider,rendered=args[8];
    w.createCollider=(...q)=>{created++;return create.apply(w,q);};
    w.removeCollider=(...q)=>{removed++;return remove.apply(w,q);};
-   if(rendered)args[8]=(...q)=>{const f=rendered(...q);if(f?.length)renderedCalls++;else fallbackCalls++;return f;};
+   if(rendered){
+     const wrapper=(...q)=>{const f=rendered(...q);if(f?.length)renderedCalls++;else fallbackCalls++;return f;};
+     if(rendered.identity)wrapper.identity=rendered.identity;
+     args[8]=wrapper;
+   }
    const t=performance.now();
    try{return sync.apply(this,args);}finally{syncMs+=performance.now()-t;updates++;w.createCollider=create;w.removeCollider=remove;}
  };
@@ -33,7 +37,10 @@ CAPTURE="""async()=>{const R=roc3d,ver=(await fetch('release.json').then(q=>q.js
  function sample(t){if(active&&last)records.push(t-last);last=t;requestAnimationFrame(sample);}requestAnimationFrame(sample);
  window.traversalPerf={begin(){records.length=long.length=0;count=cost=created=removed=syncMs=updates=fallbackCalls=renderedCalls=0;active=true;last=0;},end(){active=false;let sorted=[...records].sort((a,b)=>a-b);const pct=q=>sorted[Math.floor((sorted.length-1)*q)]||0;return {frames:sorted.length,p50:pct(.5),p95:pct(.95),p99:pct(.99),max:sorted.at(-1)||0,longTasks:long.length,longTaskMs:long.reduce((a,b)=>a+b,0),faceCalls:count,faceMs:cost,groundCreated:created,groundRemoved:removed,syncMs,updates,fallbackCalls,renderedCalls};}};}"""
 STAGE="""p=>{const R=roc3d,m=R.me;let z=R.walkGround(p[0],p[1],m.z+.6);Object.assign(m,{x:p[0],y:p[1],z,drawZ:z,heading:.28,vx:0,vy:0,vz:0,speed:0,grounded:true});R.cam.yaw=.28-Math.PI/2;R.rig.pivot=null;}"""
-STATE="""()=>{const R=roc3d;return {chunks:[...R.chunks].filter(q=>q[1].group).map(([id,c])=>{let meshes=0,tri=0;c.group.traverse(o=>{if(o.isMesh&&o.geometry){meshes++;tri+=(o.geometry.index?.count??o.geometry.attributes.position?.count??0)/3*(o.isInstancedMesh?o.count:1);}});return [id,meshes,tri,c.colliders.length];}).sort((a,b)=>a[0].localeCompare(b[0])),position:[R.me.x,R.me.y],quality:R.quality,pixelRatio:R.renderer.getPixelRatio(),ground:R.walkGround(R.me.x,R.me.y),solid:R.characterSolid(R.me.x,R.me.y,R.me.z)};}"""
+STATE="""()=>{const R=roc3d;return {chunks:[...R.chunks].filter(q=>q[1].group).map(([id,c])=>{let meshes=0,tri=0,parked=0,parkedMeshSlots=0;c.group.traverse(o=>{
+ if(o.userData?.sets)parked+=o.userData.sets.reduce((n,s)=>n+s.list.length,0);
+ if(o.isMesh&&o.geometry){meshes++;if(o.parent?.userData?.sets)parkedMeshSlots++;else tri+=(o.geometry.index?.count??o.geometry.attributes.position?.count??0)/3*(o.isInstancedMesh?o.count:1);}
+ });return [id,meshes,tri,c.colliders.length,parked,parkedMeshSlots];}).sort((a,b)=>a[0].localeCompare(b[0])),position:[R.me.x,R.me.y],quality:R.quality,pixelRatio:R.renderer.getPixelRatio(),ground:R.walkGround(R.me.x,R.me.y),solid:R.characterSolid(R.me.x,R.me.y,R.me.z)};}"""
 # Sample same road on its actual gently varying map axis; the source line
 # from E Main is near y=0.28*x+718, 2km of ordinary stream traversal.
 points=[[-1250+i*24,round(718+.28*(-1250+i*24),3)] for i in range(42)]
@@ -123,4 +130,7 @@ for old,new in zip(results['before']['special'],results['after']['special']):
 assert results['after']['drive']['driving'],results['after']['drive']
 assert results['after']['drive']['progress']>10,results['after']['drive']
 assert results['after']['drive']['health']>=results['before']['drive']['health']-1
+old,new=results['before']['drive'],results['after']['drive']
+assert old['progress']>10 and new['metrics']['groundCreated']/new['progress']<old['metrics']['groundCreated']/old['progress'],(old,new)
+assert new['metrics']['syncMs']/max(new['metrics']['updates'],1)<old['metrics']['syncMs']/max(old['metrics']['updates'],1),(old,new)
 print('Matched route, geometry, collision and quality PASS. Timing distributions reported (not asserted).',flush=True)

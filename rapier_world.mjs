@@ -229,18 +229,30 @@ export class RapierWorld{
    x=(cx+.5)*size;y=(cy+.5)*size;
    for(let i=cx-range;i<=cx+range;i++)for(let j=cy-range;j<=cy+range;j++){
      if(Math.hypot((i+.5)*size-x,(j+.5)*size-y)>radius+size)continue;
-     // Legacy sampled-height cells depend on the active height band and
-     // scene revision: decks, airport and authored interiors stay on that
-     // path. A frozen, exact rendered triangle list is an explicit opt-in to
-     // stable identity; retaining that collider does not change any support.
+     // Sampled levels stay keyed to the same legacy height band and scene
+     // revision. Exact ordinary rendered geometry opts in using the live
+     // built-chunk support index (not its evictable clipping-cache arrays).
      const legacyKey=mode+':'+layer+':'+i+':'+j+':'+revision;
      if(!loaded((i+.5)*size,(j+.5)*size))continue;
      if(this.ground.has(legacyKey)){keys.add(legacyKey);continue;}
+     const stableKey=mode+':rendered:'+i+':'+j,prior=this.groundFaceIdentity.get(stableKey);
+     // Match the old fast path for overlapping cells in the same revision
+     // and height band; no redundant callback or triangle clipping.
+     if(prior&&revision!==null&&prior.stamp===legacyKey&&this.ground.has(stableKey)){
+       keys.add(stableKey);this.groundStats.reused++;continue;
+     }
+     const sourceToken=renderedFaces?.identity?.(i,j,z,mode);
+     if(sourceToken&&prior?.token===sourceToken&&this.ground.has(stableKey)){
+       prior.stamp=legacyKey;keys.add(stableKey);this.groundStats.reused++;continue;
+     }
      const faces=renderedFaces?.(i,j,z,mode);
-     const immutable=faces?.length>0&&Object.isFrozen(faces);
-     const key=immutable?mode+':rendered:'+i+':'+j:legacyKey;
-     keys.add(key);
-     if(immutable&&this.ground.has(key)&&this.groundFaceIdentity.get(key)===faces){this.groundStats.reused++;continue;}
+     // A frozen complete triangle array is an additional explicit opt-in
+     // for callers that do not supply a stable source identity.
+     const token=faces?.length>0?(sourceToken||(Object.isFrozen(faces)?faces:null)):null;
+     const key=token?stableKey:legacyKey;keys.add(key);
+     if(token&&prior?.token===token&&this.ground.has(key)){
+       prior.stamp=legacyKey;this.groundStats.reused++;continue;
+     }
      if(this.ground.has(key)){
        this.world.removeCollider(this.ground.get(key),false);this.ground.delete(key);
        this.groundFaceIdentity.delete(key);this.groundStats.removed++;this.dirty=true;
@@ -261,7 +273,7 @@ export class RapierWorld{
      if(!indices.length)continue;
      const desc=this.R.ColliderDesc.trimesh(new Float32Array(vertices),new Uint32Array(indices)).setTranslation(i*size,z,-j*size).setCollisionGroups(groundGroup).setFriction(.8);
      this.ground.set(key,this.world.createCollider(desc));this.groundStats.created++;
-     if(immutable)this.groundFaceIdentity.set(key,faces);
+     if(token)this.groundFaceIdentity.set(key,{token,stamp:legacyKey});
      this.dirty=true;
    }
    for(const [key,c] of this.ground)if(!keys.has(key)){

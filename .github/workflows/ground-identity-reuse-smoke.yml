@@ -34,8 +34,8 @@ jobs:
           python tools/vendor_rapier.py
           node tests/test_ground_identity_reuse.mjs
           node tests/test_rapier_breakaway_recovery.mjs
-          git fetch origin 741400345f95f3492180b2498fa8964a1af49ae1 --depth=1
-          git worktree add --detach work/reuse-base 741400345f95f3492180b2498fa8964a1af49ae1
+          git fetch origin 8cc3c8ef95c2264d233eee97dbf2318ebef4c3f9 --depth=1
+          git worktree add --detach work/reuse-base 8cc3c8ef95c2264d233eee97dbf2318ebef4c3f9
           mkdir -p work/reuse-base/work
           ln -s "$(pwd)/work/live" work/reuse-base/work/live
           (cd work/reuse-base && python qa/stage_published_runtime.py)
@@ -44,10 +44,19 @@ jobs:
         run: python -u qa/check_ground_reuse_browser.py work/reuse-base/work/main-fixture work/main-fixture
       - name: Verify actual integrated breakaway and rollover scene
         run: python -u qa/check_driving_recovery.py work/main-fixture qa-ground-reuse-output/recovery
+      - name: Verify highway and mixed traffic control scene
+        run: |
+          python -m http.server 8123 --bind 127.0.0.1 --directory work/main-fixture >/tmp/roc-highway-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          sleep 1
+          ROC_QA_SITE=http://127.0.0.1:8123 python -u qa/check_highway_controls_browser.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ground-identity-performance
-          path: qa-ground-reuse-output
+          path: |
+            qa-ground-reuse-output
+            qa-highway-control-output
           retention-days: 1
           if-no-files-found: ignore
