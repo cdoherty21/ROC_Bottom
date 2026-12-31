@@ -59,6 +59,8 @@ export function greeting(p, {rain = false, seed = 0, hour = 12} = {}) {
   const pick = a => a[Math.abs(Math.floor(seed)) % a.length];
   if (p.wary > 0) return pick(WARY_LINES);
   if (rain && p.persona !== 'jogger') return pick(RAIN_LINES);
+  if(p.visit?.phase==='browse'&&p.visit.routine==='park')return pick(['"Just taking a little walk."','"Needed some fresh air."']);
+  if(p.visit?.phase==='browse'&&p.visit.routine==='frontage')return pick(['"Just window-shopping."','"Taking the long way back."']);
   if(p.visit?.phase==='browse')return pick(['"Just taking a quick break."', '"Looking at the menu."','"Be with you in a second."']);
   if(p.state==='wait')return pick(['"Waiting for the light."', '"Should change soon."']);
   if(hour>=22||hour<5)return pick(['"Quiet out tonight."', '"Heading home. Have a good night."']);

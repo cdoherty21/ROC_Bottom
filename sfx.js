@@ -189,26 +189,50 @@ export function uiSound(kind='ui-select'){
   return soundCue(kind,{bus:'ui',cooldown:.065});
 }
 export function setAudioQuality(low){maximumVoices=low?12:20;}
-function loopVoice(name,frequency,type='bandpass'){
+function loopVoice(name,frequency){
   if(loopVoices.has(name))return loopVoices.get(name);
   const a=audio();if(!a||a.state!=='running')return null;
   const src=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();
   const buffer=recordingFor(name);if(!buffer)return null;src.buffer=buffer;src.loop=true;f.type='lowpass';f.frequency.value=frequency;f.Q.value=.5;g.gain.value=0;
-  src.connect(f).connect(g).connect(ambientBus);src.start(0,Math.random()*Math.min(2,buffer.duration||1));
-  const v={src,f,g};loopVoices.set(name,v);return v;
+  src.connect(f).connect(g);
+  const pan=name==='city'&&a.createStereoPanner?a.createStereoPanner():null;
+  if(pan)g.connect(pan).connect(ambientBus);else g.connect(ambientBus);
+  src.start(0,Math.random()*Math.min(2,buffer.duration||1));
+  const v={src,f,g,pan};loopVoices.set(name,v);return v;
 }
 // Nearby vehicles, not the global traffic simulation population, determine
 // how much pavement noise masks birds. Low/Auto both cap this read.
-export function nearTrafficDensity(cars=[],player={}){
-  if(!Number.isFinite(player.x)||!Number.isFinite(player.y))return 0;
-  let density=0;
+// Read the same nearby traffic simulation in listener coordinates. Only test
+// the closest loud contributors against streamed solids (max 4 x 3 probes).
+// This is an approximate acoustic screen, not a spatial impulse-response model.
+export function trafficSoundField(cars=[],player={},right=null,blocked=null){
+  if(!Number.isFinite(player.x)||!Number.isFinite(player.y))return {density:0,pan:0,screened:0,probes:0};
+  const nearby=[];
   for(let i=0;i<Math.min(128,cars.length);i++){
     const c=cars[i];if(!Number.isFinite(c?.x)||!Number.isFinite(c?.y))continue;
-    const d=Math.hypot(c.x-player.x,c.y-player.y);
-    if(d<70)density+=(1-d/70)*(.28+.72*clamp(Math.abs(c.speed||0)/13));
+    const dx=c.x-player.x,dy=c.y-player.y,d=Math.hypot(dx,dy);
+    if(d>=70||d<.6)continue;
+    const weight=(1-d/70)*(.28+.72*clamp(Math.abs(c.speed||0)/13));
+    nearby.push({dx,dy,d,weight});
   }
-  return clamp(density/4.5);
+  nearby.sort((a,b)=>b.weight-a.weight);
+  let energy=0,lateral=0,screened=0,total=0,probes=0;
+  for(let i=0;i<nearby.length;i++){
+    const {dx,dy,d,weight}=nearby[i];
+    let occluded=false;
+    if(blocked && i<4 && d>5){
+      for(const t of [.23,.5,.77]){
+        probes++;
+        if(blocked(player.x+dx*t,player.y+dy*t,(player.z||0)+1.45)){occluded=true;break;}
+      }
+    }
+    const audible=weight*(occluded?.24:1);
+    energy+=audible;total+=weight;screened+=occluded?weight:0;
+    if(right)lateral+=audible*clamp((dx*right.x+dy*right.y)/Math.max(3,d),-1,1);
+  }
+  return {density:clamp(energy/4.5),pan:clamp(lateral/Math.max(energy,.02)*.68,-.68,.68),screened:clamp(screened/Math.max(total,.02)),probes};
 }
+export function nearTrafficDensity(cars=[],player={}){return trafficSoundField(cars,player).density;}
 export function birdActivity({active=true,indoor=false,sewer=false,train=0,hour=null,night=false,rain=0,traffic=0,water=false}={}){
   if(!active||indoor||sewer||train||rain>=.72)return 0;
   const h=Number.isFinite(hour)?((hour%24)+24)%24:null;
@@ -240,18 +264,24 @@ export class BirdAmbience{
   }
 }
 const birds=new BirdAmbience();
-export function sceneAudio(dt,{active=true,rain=0,wind=.4,traffic=0,trafficCars=null,player=null,indoor=false,night=false,hour=null,water=false,train=0,sewer=false}={}){
+let ambienceMix={traffic:0,pan:0,screened:0,probes:0,cabin:false};
+export function sceneAudio(dt,{active=true,rain=0,wind=.4,traffic=0,trafficCars=null,player=null,listenerRight=null,screenedBy=null,cabin=false,indoor=false,night=false,hour=null,water=false,train=0,sewer=false}={}){
   const a=audio();if(!a||a.state!=='running')return;
   ambientClock+=Math.min(.25,Math.max(0,dt));if(ambientClock<.15)return;
   const elapsed=ambientClock;ambientClock=0;
-  if(trafficCars&&player)traffic=nearTrafficDensity(trafficCars,player);
-  const apply=(name,f,volume,type)=>{const existing=loopVoices.get(name);if(volume<=.002&&!existing)return;const v=loopVoice(name,f,type);if(!v)return;v.f.frequency.setTargetAtTime(f,a.currentTime,.22);v.g.gain.setTargetAtTime(volume,a.currentTime,.22);};
+  const field=active&&!indoor&&!sewer&&!train&&trafficCars&&player?trafficSoundField(trafficCars,player,listenerRight,screenedBy):{density:clamp(traffic),pan:0,screened:0,probes:0};
+  traffic=field.density;
+  ambienceMix={traffic,pan:field.pan,screened:field.screened,probes:field.probes,cabin:!!cabin};
+  const apply=(name,f,volume,pan=0)=>{const existing=loopVoices.get(name);if(volume<=.002&&!existing)return;const v=loopVoice(name,f);if(!v)return;v.f.frequency.setTargetAtTime(f,a.currentTime,.22);v.g.gain.setTargetAtTime(volume,a.currentTime,.22);v.pan?.pan.setTargetAtTime(pan,a.currentTime,.22);};
   const exterior=active&&!indoor&&!sewer&&!train;
-  apply('wind',4000+360*clamp(wind),exterior ? .24*clamp(wind):0,'lowpass');
-  apply('rain',indoor?680:7000,active&&!sewer ? .4*clamp(rain)*(indoor ? .25:1):0);
-  apply('city',1800+900*clamp(traffic),exterior ? (night?.025:.05)+.29*clamp(traffic):0,'lowpass');
+  apply('wind',cabin?850:4000+360*clamp(wind),exterior ? .24*clamp(wind)*(cabin?.13:1):0);
+  // The existing rain-on-concrete recording averages -35.2 dBFS, versus
+  // -24 dBFS city/wind. A restrained 0.62 gain keeps it present without
+  // approaching clipping; the global compressor and volume settings stay.
+  apply('rain',indoor?680:cabin?1400:7000,active&&!sewer ? .62*clamp(rain)*(indoor?.25:cabin?.42:1):0);
+  apply('city',(cabin?900:1800+900*clamp(traffic))*(1-.55*field.screened),exterior ? ((night?.018:.035)+.29*clamp(traffic))*(cabin?.28:1):0,cabin?field.pan*.5:field.pan);
   apply('underground',1800,active&&train ? .28*clamp(train):0,'lowpass');
-  birds.tick(a.currentTime,{active:exterior&&!worldQuiet&&settings.ambience>.001,indoor,sewer,train,hour,night,rain,traffic,water},params=>soundCue('bird',params),BIRD_FILES.map((name,i)=>decoded.has(name)?i:-1).filter(i=>i>=0));
+  birds.tick(a.currentTime,{active:exterior&&!cabin&&!worldQuiet&&settings.ambience>.001,indoor,sewer,train,hour,night,rain,traffic,water},params=>soundCue('bird',params),BIRD_FILES.map((name,i)=>decoded.has(name)?i:-1).filter(i=>i>=0));
   if(active&&sewer){dripTimer-=elapsed;if(dripTimer<=0){soundCue('drip',{gain:.27,bus:'ambience'});dripTimer=2.2+Math.random()*5;}}else dripTimer=2;
 }
 export function waterAudio(fall=0,river=0){
@@ -264,4 +294,4 @@ export function waterAudio(fall=0,river=0){
  }
 }
 
-export function audioDiagnostics(){return {state:ctx?.state||'locked',unlocked,worldQuiet,lowpass:failureFilter,settings:{...settings},recorded:true,birdCalls:birds.played,unavailableRecordings:unavailable.size,activeVoices:voices.size,maxVoices:maximumVoices,bufferCount:decoded.size,bufferBytes:[...decoded.values()].reduce((n,b)=>n+(b.length||0)*(b.numberOfChannels||1)*4,0),loopCount:loopVoices.size,cues:{...cueCounts}};}
+export function audioDiagnostics(){return {state:ctx?.state||'locked',unlocked,worldQuiet,lowpass:failureFilter,settings:{...settings},recorded:true,ambienceMix:{...ambienceMix},birdCalls:birds.played,unavailableRecordings:unavailable.size,activeVoices:voices.size,maxVoices:maximumVoices,bufferCount:decoded.size,bufferBytes:[...decoded.values()].reduce((n,b)=>n+(b.length||0)*(b.numberOfChannels||1)*4,0),loopCount:loopVoices.size,cues:{...cueCounts}};}
