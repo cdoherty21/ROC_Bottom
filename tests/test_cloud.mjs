@@ -121,6 +121,22 @@ assert(apiRequests.some(u=>u.includes('/map/chunks/256_0_0.json.gz')));
 assert(apiRequests.some(u=>u===base+'release.json?check=now'));
 assert.equal(apiWindow.ROC.url('/api/material?role=lighting&channel=hdr'),base+'map/materials/urban-lighting.hdr?v='+release.version);
 assert.equal(apiWindow.ROC.url('/api/prop/street/props.glb'),base+'map/props/street/props.glb?v='+release.version);
+// The public NAIP interpolation is an exact-byte optimization, not a lower
+// resolution approximation. Compare the production API's full RGBA-layout
+// payload to the original formula at every output pixel, including edge
+// replication, unknown source cells (0 -> 128) and untouched fallback maps.
+const naipSamples=Array.from({length:4096},(_,i)=>((i*73+(i>>6)*13+i%19)&255));
+const naipWindow={fetch:async u=>new Response(String(u).includes('naip-pavement.json')?JSON.stringify({cellMetres:4,chunks:{'256_0_0':Buffer.from(naipSamples).toString('base64')}}):'{}')};
+const naipContext=vm.createContext({window:naipWindow,document:{currentScript:{src:base+'static_api.js?v='+release.version}},URL,Response,Blob,Uint8Array,DecompressionStream,atob,addEventListener(){},localStorage:{setItem(){},getItem(){return null;}},matchMedia(){return {matches:false};}});
+vm.runInContext(fs.readFileSync('cloud/static_api.js','utf8'),naipContext);
+const naipResponse=await naipWindow.fetch('/api/detail/pavement?id=256:0:0');
+assert.equal(naipResponse.status,200);const naipActual=new Uint8Array(await naipResponse.arrayBuffer()),full=1024,small=256;
+const naipExpected=new Uint8Array(full*full+2*small*small);naipExpected.fill(128,full*full,full*full+small*small);naipExpected.fill(179,full*full+small*small);
+const coarse=naipSamples.map(v=>v||128),sampleCoord=i=>Math.max(0,Math.min(63,(i+.5)/16-.5));
+for(let y=0;y<full;y++){const v=sampleCoord(y),j=Math.floor(v),j1=Math.min(63,j+1),fy=v-j;for(let x=0;x<full;x++){const u=sampleCoord(x),i=Math.floor(u),i1=Math.min(63,i+1),fx=u-i;naipExpected[y*full+x]=Math.round((1-fy)*(coarse[j*64+i]*(1-fx)+coarse[j*64+i1]*fx)+fy*(coarse[j1*64+i]*(1-fx)+coarse[j1*64+i1]*fx));}}
+assert.equal(Buffer.compare(naipActual,naipExpected),0,'every pavement byte stays identical');
+assert.equal((await naipWindow.fetch('/api/detail/pavement?id=256:1:1')).status,404);
+
 // A click just outside the real area must never snap to an inside road.
 const guardWindow={fetch:async(u)=>new Response(String(u).includes('regions.json.gz')?fs.readFileSync('cloud/roc_region.json','utf8'):'{}')};
 const guardContext=vm.createContext({window:guardWindow,document:{currentScript:{src:base+'static_api.js?v='+release.version}},URL,Response,Blob,Uint8Array,DecompressionStream,addEventListener(){},localStorage:{setItem(){},getItem(){return null;}},matchMedia(){return {matches:false};}});

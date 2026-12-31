@@ -13,7 +13,7 @@ report={'missions':[],'drives':[],'interactions':[],'screens':[],'errors':[]};er
 resume_file=os.environ.get('ROC_QA_RESUME');resume=json.loads(pathlib.Path(resume_file).read_text()) if resume_file else None
 first_mission=1 if not resume else json.loads(resume['roc.story.act1.v1'])['index']+1
 if resume:
- assert first_mission==2 and json.loads(resume['roc.wallet.v1'])['rewards']==['story:act1:1'];report['resumedFrom']={'source':'actual browser QA run 53014812709 artifact 18350916580','completed':1,'state':json.loads(resume['roc.story.act1.v1'])}
+ assert 2<=first_mission<=5 and all('story:act1:'+str(i) in json.loads(resume['roc.wallet.v1'])['rewards'] for i in range(1,first_mission));report['resumedFrom']={'source':os.environ.get('ROC_QA_RESUME_SOURCE','prior actual synthetic QA save'),'completed':first_mission-1,'state':json.loads(resume['roc.story.act1.v1'])}
 def record(k,v):report[k]=v; (out/'report.json').write_text(json.dumps(report,indent=2));print(k,str(v)[:280],flush=True)
 def progress(v):report['interactions'].append(v);(out/'report.json').write_text(json.dumps(report,indent=2));print('objective',v,flush=True)
 def wait(expr,timeout=65000,arg=None):return page.wait_for_function(expr,arg=arg,timeout=timeout,polling=100)

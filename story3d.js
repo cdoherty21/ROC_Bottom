@@ -234,7 +234,7 @@ export function createStory(api){
     const h=groundAt(t.x,t.y);marker.position.copy(V(t.x,t.y,h+.025));time+=dt;pin.position.y=2.15+.12*Math.sin(time*3);
     prop.visible=stage.type==='work';
     if(prop.visible){const k=stage.prop+story.state.work;if(propKey!==k){cargo(stage.prop,story.state.work);propKey=k;}prop.position.copy(V(t.x,t.y,h));prop.rotation.y=-t.site.heading;}
-    const who=stage.type==='fight'?null:CAST[stage.actor];if(actor&&(!who||actor!==actorCache.get(stage.actor)))actor.visible=false;
+    const who=stage.type==='fight'||(canonical&&stage.type==='call')?null:CAST[stage.actor];if(actor&&(!who||actor!==actorCache.get(stage.actor)))actor.visible=false;
     if(who&&Math.hypot(ctx.x-t.x,ctx.y-t.y)<75){
       const cached = actorCache.get(stage.actor);
       if (cached && !cached.userData.pedRig?.skinned && api.humanoidReady?.()) {
