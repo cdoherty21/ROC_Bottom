@@ -21,7 +21,9 @@ class Mesh {constructor(){this.rotation={};this.position={set(){}};this.userData
 class Group extends Mesh {}
 class Geo {rotateX(){return this}}
 const THREE={Group,Mesh,RingGeometry:Geo,ConeGeometry:Geo,CylinderGeometry:Geo,MeshBasicMaterial:Geo,MeshStandardMaterial:Geo};
-const ctx=vm.createContext({Story,canReach,CAST,STORY_SITES,ACT_ONE,ACT_ONE_KEY,ACT_ONE_SITES,ACT_ONE_CINEMATICS,actOneBalance,STORY_CATALOG,missionMenu,selectableMission,PhoneApps,PHONE_SHELL,PHONE_CSS,phoneTitle,SocialWorld,SOCIAL_CONTACTS,socialAvailable,THREE,document,
+const createStoryCinematics=()=>({active:false,start:()=>false,stop(){},action:()=>false});
+const cinematicMarkup=()=>'',CUTSCENE_CSS='';
+const ctx=vm.createContext({createStoryCinematics,cinematicMarkup,CUTSCENE_CSS,Story,canReach,CAST,STORY_SITES,ACT_ONE,ACT_ONE_KEY,ACT_ONE_SITES,ACT_ONE_CINEMATICS,actOneBalance,STORY_CATALOG,missionMenu,selectableMission,PhoneApps,PHONE_SHELL,PHONE_CSS,phoneTitle,SocialWorld,SOCIAL_CONTACTS,socialAvailable,THREE,document,
  addEventListener:(n,cb)=>events[n]=cb,console,Math,Date});
 const code=fs.readFileSync(new URL('../story3d.js',import.meta.url),'utf8').replace(/^import .*;$/gm,'').replace('export function createStory','function createStory');
 const socialCode=fs.readFileSync(new URL('../social_world_ui.mjs',import.meta.url),'utf8').replace(/^import .*;$/gm,'').replace('export function createSocialLayer','function createSocialLayer');

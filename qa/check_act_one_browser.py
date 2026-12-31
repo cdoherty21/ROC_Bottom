@@ -9,7 +9,7 @@ site=pathlib.Path(sys.argv[1]).resolve();out=pathlib.Path(sys.argv[2]).resolve()
 class Handler(http.server.SimpleHTTPRequestHandler):
  def log_message(self,*a):pass
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),lambda *a,**kw:Handler(*a,directory=str(site),**kw));threading.Thread(target=server.serve_forever,daemon=True).start();url=f'http://127.0.0.1:{server.server_address[1]}/?quality=low'
-report={'missions':[],'drives':[],'interactions':[],'rooms':[],'indoorWalks':[],'screens':[],'errors':[]};errors=report['errors']
+report={'voices':[], 'missions':[],'drives':[],'interactions':[],'rooms':[],'indoorWalks':[],'screens':[],'errors':[]};errors=report['errors']
 resume_file=os.environ.get('ROC_QA_RESUME');resume=json.loads(pathlib.Path(resume_file).read_text()) if resume_file else None
 first_mission=1 if not resume else json.loads(resume['roc.story.act1.v1'])['index']+1
 if resume:
@@ -19,9 +19,13 @@ def progress(v):report['interactions'].append(v);(out/'report.json').write_text(
 def wait(expr,timeout=65000,arg=None):return page.wait_for_function(expr,arg=arg,timeout=timeout,polling=100)
 def shot(name):
  try:
-  page.evaluate('()=>{const r=window.roc3d;if(r?.renderer.__qaDraw){const i=r.storyInterior?.();r.renderer.__qaDraw(i?.active?i.scene:r.scene,i?.active?i.camera:r.camera)}}');page.screenshot(path=str(out/(name+'.png')),timeout=45000);report['screens'].append(name)
+  page.evaluate('()=>{const r=window.roc3d;if(r?.renderer.__qaDraw){const cine=r.ow()?.story?.cinematic;if(cine?.active){const old=r.renderer.render;try{r.renderer.render=r.renderer.__qaDraw;cine.draw(r.renderer,r.renderer.domElement,0)}finally{r.renderer.render=old}}else{const i=r.storyInterior?.();r.renderer.__qaDraw(i?.active?i.scene:r.scene,i?.active?i.camera:r.camera)}}}');page.screenshot(path=str(out/(name+'.png')),timeout=45000);report['screens'].append(name)
  except Exception as e: print('screenshot failure',name,str(e)[:180],flush=True)
 def key(k):page.keyboard.press(k)
+def voiced(mid,step,page_index=0):
+ wait('roc3d.ow().story.cinematic.active&&roc3d.ow().story.cinematic.debug.voiceReadyState>=2&&roc3d.ow().story.cinematic.debug.voiceTime>.04',20000)
+ v=page.evaluate('roc3d.ow().story.cinematic.debug');assert v['voicePlaying'],v;record('voices',report['voices']+[{**v,'mission':mid,'step':step,'page':page_index}])
+ return v
 def ready():
  wait('window.roc3d?.renderer',180000);page.evaluate('()=>{const r=roc3d.renderer;if(!r.__qaDraw){r.__qaDraw=r.render.bind(r);r.render=()=>{}}}')
  wait('window.roc3d?.me?.ready&&roc3d.ow()?.story&&document.getElementById("gs-loading").classList.contains("gs-hide")',240000)
@@ -186,12 +190,20 @@ try:
     elif typ=='fight':fight(t,old)
     else:
      t=at_target();key('e')
-     if typ=='talk':page.wait_for_selector('#story-phone:not([hidden])');shot(f'm{mid}-talk-{old["step"]}');page.get_by_role('button',name='Continue',exact=True).click()
-     elif typ=='call':page.wait_for_selector('#story-phone:not([hidden])');shot(f'm{mid}-call');page.get_by_role('button',name='Answer message',exact=True).click()
-     elif typ=='scene':page.wait_for_selector('#story-phone.act-cinematic:not([hidden])');i=0
+     if typ=='talk':
+      page.wait_for_selector('#story-phone.roc-cutscene-ui:not([hidden])');voiced(mid,old['step']);shot(f'm{mid}-talk-{old["step"]}')
+      if mid==1 and old['step']==0:
+       before=info()['state'];pos=room_position();page.locator('[data-action=cut-pause]').click();tm=page.evaluate('roc3d.ow().story.cinematic.debug.voiceTime');page.wait_for_timeout(200);assert abs(page.evaluate('roc3d.ow().story.cinematic.debug.voiceTime')-tm)<.05
+       page.locator('[data-action=cut-replay]').click();voiced(mid,old['step']);page.locator('#story-content [data-action=close]').click();assert before==info()['state'];assert math.dist([room_position()[k] for k in ['x','y','z']],[pos[k] for k in ['x','y','z']])<.04
+       key('e');page.wait_for_selector('#story-phone.roc-cutscene-ui:not([hidden])');voiced(mid,old['step']);record('cinematicPauseReplayExit','restored room and checkpoint unchanged')
+      page.locator('[data-action=talk-next]').click()
+     elif typ=='call':
+      page.wait_for_selector('#story-phone:not([hidden])');page.get_by_role('button',name='Answer message',exact=True).click()
+      page.wait_for_selector('#story-phone.roc-cutscene-ui:not([hidden])');voiced(mid,old['step']);shot(f'm{mid}-call');page.locator('[data-action=call-next]').click()
+     elif typ=='scene':page.wait_for_selector('#story-phone.roc-cutscene-ui:not([hidden])');i=0
      if typ=='scene':
       while page.locator('#story-phone:not([hidden]) [data-action=scene-next]').is_visible():
-       shot(f'm{mid}-scene-{i}');page.locator('#story-phone:not([hidden]) [data-action=scene-next]').click();i+=1
+       voiced(mid,old['step'],i);shot(f'm{mid}-scene-{i}');page.locator('#story-phone:not([hidden]) [data-action=scene-next]').click();i+=1
       assert i in (2,3),f'Unexpected cinematic page count: {i}'
      if typ=='vehicle':
       # AssignStoryVehicle is the real gate; if it refuses, this is a real bug.
@@ -206,7 +218,7 @@ try:
       assert page.evaluate('()=>roc3d.ow().car.storyToken')==q['token'];shot(f'm{mid}-vehicle-{old["step"]}')
      elif typ=='work' and old['work']==0:shot(f'm{mid}-work-{old["step"]}')
      advanced(old)
-    p=info()['state'];progress({'mission':mid,'step':old['step'],'work':old['work'],'type':typ,'next':p['step'],'index':p['index']})
+    p=info()['state'];assert not page.evaluate('roc3d.ow().story.cinematic.active');progress({'mission':mid,'step':old['step'],'work':old['work'],'type':typ,'next':p['step'],'index':p['index']})
     if not checkpoint_done and p['active'] and (indoor_active() or mid==4 and p['step']>=2):
      checkpoint_done=True;before=p.copy();inside_before=room_position() if indoor_active() else None;room_id=page.evaluate('roc3d.storyInterior().id') if inside_before else None
      page.evaluate('roc3d.writeSave()');reload_title(mid);after=info()['state'];assert (before['index'],before['step'],before['work'],before.get('vehicleToken'))==(after['index'],after['step'],after['work'],after.get('vehicleToken'));record(f'checkpointReload{mid}',after)
@@ -237,7 +249,7 @@ try:
      while page.locator('#story-phone:not([hidden]) [data-action=scene-next]').is_visible():page.locator('#story-phone:not([hidden]) [data-action=scene-next]').click()
     advanced(old)
   assert info()['state']['index']==1;exit_room()
-  now=page.evaluate('()=>Object.fromEntries(["roc.story.act1.v1","roc.wallet.v1","roc.save.v1","roc.side.missions.v1","roc.story.v1"].map(k=>[k,localStorage.getItem(k)]))');assert history==now;record('replayIsolation','passed');assert not errors,errors;record('result','PASS')
+  now=page.evaluate('()=>Object.fromEntries(["roc.story.act1.v1","roc.wallet.v1","roc.save.v1","roc.side.missions.v1","roc.story.v1"].map(k=>[k,localStorage.getItem(k)]))');assert history==now;record('replayIsolation','passed');assert not errors,errors;assert len(report['voices'])>=25 if not resume else len(report['voices'])>=1;record('result','PASS')
 except BaseException as e:
  record('failure',str(e));shot('FAILURE');raise
 finally:server.shutdown()

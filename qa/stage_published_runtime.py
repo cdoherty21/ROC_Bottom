@@ -26,3 +26,17 @@ if 'cloud/touch.js' in changed:
  if p.is_symlink():p.unlink()
  p.write_bytes((root/'cloud/touch.js').read_bytes())
 print('exact source overlay',subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),len(files),list(files.values()))
+
+# Voice MP3s are runtime manifest entries, not JS text overlays. Preserve the
+# existing staged audio directory without writing into the pinned release.
+voice=root/'audio'/'act1'
+if voice.is_dir():
+ import shutil
+ audio=out/'audio'
+ if audio.is_symlink():
+  source=audio.resolve();audio.unlink();audio.mkdir()
+  for child in source.iterdir():(audio/child.name).symlink_to(child,target_is_directory=child.is_dir())
+ audio.mkdir(exist_ok=True)
+ dest=audio/'act1'
+ if dest.is_symlink():dest.unlink()
+ shutil.copytree(voice,dest,dirs_exist_ok=True)
