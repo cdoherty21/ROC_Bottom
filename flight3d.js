@@ -103,7 +103,7 @@ body.flying #ow-status,body.flying #ow-cross,body.flying #ow-ringo-btn,body.flyi
 
   // ---- One step of flight ----
   function step(dt) { cool = Math.max(0, cool - dt); if (mode === 'chute') return stepChute(dt); if (mode === 'wreck') return burn(dt); if (!P) return;
-    let inp = stick(dt); if (!P || !inp) return; const a = P.a, T = P.T, e0 = angles(a.q), out = !api.contains(a.x, a.y) || !api.contains(a.x + a.v[0] * 12, a.y + a.v[1] * 12);
+    let inp = stick(dt); if (!P || !inp) return; const a = P.a, T = P.T, e0 = angles(a.q), within = a.onGround ? api.contains : (api.flightContains || api.contains), out = !within(a.x, a.y) || !within(a.x + a.v[0] * 12, a.y + a.v[1] * 12);
     if (out && !a.onGround) { const h = Math.atan2(-a.y, -4000 - a.x); if (!P.turning) { P.turning = true; toast('Edge of the map: turning back toward Rochester.', 3500); } inp = {...inp, ...holdStick(a, {z: Math.max(a.z, 320), heading: h})}; inp.throttle = a.throttle = Math.max(a.throttle, .6); } else P.turning = false;
     if (a.z > 4200 && inp.pitch > 0) inp.pitch *= clamp((4600 - a.z) / 400, 0, 1);
     const w = airport?.wind || [0, 0], rain = api.world().rain, agl = a.z - T.h - ground(a.x, a.y), k = clamp(.55 + agl / 300, .55, 1.4), r = stepAircraft(a, inp, dt, {ground, water, solid: agl < 260 ? solid : null, wet: rain, rough: (x, y) => near(x, y, 0) ? !paved(x, y) : !api.hard(x, y), wind: a.onGround && a.airspeed < 8 ? [0, 0, 0] : [w[0] * k, w[1] * k, 0], gust: gustAt(t, a.onGround ? .1 : rain ? 1.5 : .45)});

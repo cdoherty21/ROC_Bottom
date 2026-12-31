@@ -149,12 +149,19 @@ jobs:
           const report=read(site+'/map/region-placeholders.json'), about=read(site+'/map/about.json');
           const snapshot=JSON.parse(zlib.gunzipSync(fs.readFileSync(site+'/map/snapshot.json.gz')));
           if(release.map_data_git_sha!==pin.map_data_sha||release.region_extension_sha!==pin.extension_sha)throw Error('Wrong immutable regional source pair');
-          if(report.unique_buildings!==pin.expected_buildings||report.region_tiles!==pin.expected_tiles||about.buildings!==pin.expected_buildings||snapshot.world.chunks.length!==pin.expected_tiles)throw Error('Regional counts do not match the verified pin');
+          if(report.unique_buildings!==pin.expected_buildings||report.region_tiles!==pin.expected_tiles)throw Error('Original immutable regional counts do not match the verified pin');
+          const trimPlan='cloud/trimmed-release.json';
+          if(fs.existsSync(trimPlan)){
+            const plan=read(trimPlan),trim=read(site+'/map/trimmed-region.json');
+            if(trim.schema!=='roc-trimmed-publication/1'||trim.source_map_data_sha!==pin.map_data_sha||trim.source_extension_sha!==pin.extension_sha||trim.source_buildings!==pin.expected_buildings||trim.source_tiles!==pin.expected_tiles)throw Error('Trimmed release provenance mismatch');
+            if(!Number.isInteger(plan.expected_buildings)||trim.buildings!==plan.expected_buildings||trim.tiles!==plan.expected_tiles||about.buildings!==trim.buildings||snapshot.world.chunks.length!==trim.tiles||Math.abs(trim.area_km2-plan.expected_area_km2)>.05)throw Error('Trimmed counts do not match approved release');
+            console.log('Verified owner-approved trim: '+trim.buildings+' structures, '+trim.tiles+' tiles, '+trim.area_km2+' km2');
+          }else if(about.buildings!==pin.expected_buildings||snapshot.world.chunks.length!==pin.expected_tiles)throw Error('Regional counts do not match the verified pin');
           const bytes=dir=>fs.readdirSync(dir,{withFileTypes:true}).reduce((n,e)=>n+(e.isDirectory()?bytes(path.join(dir,e.name)):fs.statSync(path.join(dir,e.name)).size),0);
           const total=bytes(site);
           if(total>=1_000_000_000)throw Error('Regional candidate exceeds Pages published site limit');
           if(total>=850_000_000)console.log('::warning::Published asset budget over 850 MB; review storage before adding more assets (do not reduce quality automatically)');
-          console.log('Verified pinned regional release: '+report.unique_buildings+' structures, '+snapshot.world.chunks.length+' tiles, '+total+' bytes');
+          console.log('Verified pinned regional release: '+about.buildings+' playable structures, '+snapshot.world.chunks.length+' tiles, '+total+' bytes');
           JS
           fi
       - run: |

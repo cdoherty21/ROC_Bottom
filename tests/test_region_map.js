@@ -47,3 +47,8 @@ assert(strokes.some(([c])=>c===colors.boundary),'playable boundary edge');
 texts.length=0;RegionMap.chrome(ctx,1000,760,.02);assert(texts.some(t=>/ mi$/.test(t)));
 texts.length=0;RegionMap.chrome(ctx,1000,760,.6);assert(texts.some(t=>/ (ft|yd)$/.test(t)));
 console.log('Region map tests passed: lookup, holes, centered fit, all-zoom highways, stroke hierarchy and close-up footprints');
+
+// Scenic flight may use a bounded lake corridor, but ground routes do not.
+const coast=new RegionMap({outline:[sq(0,0,100,100)],flight_outline:[sq(0,0,100,150)]});
+assert(coast.contains(50,50));assert(!coast.contains(50,125));assert(coast.containsFlight(50,125));assert(!coast.containsFlight(50,160));
+assert.equal(m.containsFlight(250,0),m.contains(250,0));
