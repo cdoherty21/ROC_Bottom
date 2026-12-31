@@ -23,8 +23,8 @@ export function groundGrass(m){
   };m.customProgramCacheKey=()=>key+'|turf-scan-v1';m.needsUpdate=true;
 }
 const areas=new Set();
-export function registerTurf(group,bounds,polygons,sample){
-  if(polygons.length)areas.add({group,bounds,polygons,sample});
+export function registerTurf(group,bounds,polygons,sample,{natureOnly=false}={}){
+  if(polygons.length)areas.add({group,bounds,polygons,sample,natureOnly});
 }
 // 6 asymmetric bent blades, shared across the entire local pool. Gradients
 // darken roots and lighten tips; instanced colour spans fresh and dry greens.
@@ -154,6 +154,7 @@ export function tickGrass(scene,camera,{low,dt,season,enabled=true}){
   const range=low?15:24,cell=low?.25:.23,candidates=[];
   const active=[...areas].filter(a=>a.group.parent&&x+range>a.bounds[0]&&x-range<a.bounds[2]&&y+range>a.bounds[1]&&y-range<a.bounds[3]&&a.polygons.some(b=>x+range>b[0]&&x-range<b[2]&&y+range>b[1]&&y-range<b[3]));
   for(const a of active){
+    if(a.natureOnly)continue;
     const [x0,y0,x1,y1]=a.bounds;
     for(let i=Math.floor(Math.max(x-range,x0)/cell);i<=Math.ceil(Math.min(x+range,x1)/cell);i++)for(let j=Math.floor(Math.max(y-range,y0)/cell);j<=Math.ceil(Math.min(y+range,y1)/cell);j++){
       const s=grassSample(i,j,cell);if(!s||s.x<x0||s.x>=x1||s.y<y0||s.y>=y1)continue;

@@ -79,6 +79,9 @@ jobs:
       - run: node tests/test_shrubs.mjs
       - run: node tests/test_places.mjs
       - run: node tests/test_cloud.mjs
+      - run: node tests/test_landcover.mjs
+      - run: node tests/test_street_horizon.mjs
+      - run: node tests/test_far_pack.mjs
       - run: node --test tests/test_audio.mjs
       - run: node tests/test_civic.mjs
       - run: node tests/test_street_assets.mjs

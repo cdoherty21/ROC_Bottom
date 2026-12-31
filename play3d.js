@@ -54,7 +54,7 @@ import {touchesLight,POOL_RADIUS} from '/lamp_receiver_core.mjs';
 import {tickProps, loadProps, hasProp, placeProps as placeScanned} from '/props3d.js';
 import {addSurveyObjects,tickSurveyObjects,surveyDetailStats,loadSurveyArt} from '/survey_objects3d.js';
 import {streetFixtureStyle,fixtureLampHeads} from '/street_fixture_style.mjs';
-import {treeTrunkRadius} from '/vegetation_core.mjs';
+import {treeTrunkRadius,inferredLandscapeTree,landscapeTreeGround} from '/vegetation_core.mjs';
 import {mergedPoints, observedAt, candidates as signalCandidates} from '/street_asset_core.mjs';
 import {regionalPoleCandidates, ordinaryRoadType} from '/regional_poles.mjs';
 import {registerTurf,tickGrass,setGrassScan,groundGrass} from '/foliage3d.js';
@@ -584,11 +584,30 @@ function paintedWall(style) {
 const GROUND_PLAIN = new THREE.MeshStandardMaterial({color: 0x6f7d5d, roughness: 1});
 // A small per-chunk map shades the grass under canopies and at wall bases.
 // These are diffuse contact shadows, independent of time and sun direction.
-function lawnMaterial(features, trees, x0, y0, size, disposables) {
+function lawnMaterial(features, trees, x0, y0, size, disposables, landcover) {
   const canvas = document.createElement('canvas'), n = 512;
   canvas.width = canvas.height = n;
   const g = canvas.getContext('2d'), random = rng(713);
   g.fillStyle = '#f5f3db'; g.fillRect(0, 0, n, n);
+  if([1,2].includes(landcover?.schema)&&landcover.n===64){
+    const raw=Uint8Array.from(atob(landcover.cells),c=>c.charCodeAt(0)),p=n/64;
+    // Existing PBR grass shader retained; row pigment is representative art.
+    for(let v=0;v<64;v++)for(let u=0;u<64;u++){
+      const k=(v*64+u)*2,crop=raw[k],q=raw[k+1],woodland=landcover.schema===2&&q>=128&&q!==255,canopy=landcover.schema===2?q&127:q,px=u*p,py=(63-v)*p;
+      if(crop){
+        const t=landcover.schema===2?(crop>=128?(crop-128)/127:Math.max(0,(crop-64)/63)):(crop===2?.22:.65);
+        // Source-derived green/brown reflectance, with no fabricated row direction.
+        const tint=[195+60*t,215-26*t,164-28*t].map(Math.round);
+        g.fillStyle='rgb('+tint.join(',')+')';g.fillRect(px,py,p,p);
+      }else if(q!==255&&canopy){
+        const amount=canopy/100;
+        // A warmer forest floor beneath actual woodland canopy. Suburban lawns
+        // retain the original green contact tint; the texture grain remains.
+        g.fillStyle=woodland?'rgba(162,113,65,'+(amount*.64)+')':'rgba(70,76,31,'+(amount*.34)+')';g.fillRect(px,py,p,p);
+        if(woodland&&canopy>45){g.fillStyle='rgba(100,67,32,'+(.12*amount)+')';g.fillRect(px+(u%3)*1.7,py+(v%4)*1.4,p*.52,p*.46);}
+      }
+    }
+  }
   for (let i = 0; i < 17500; i++) {
     const d = i < 1200 ? 8 + random() * 22 : 1 + random() * 2;
     g.fillStyle = random() < .5 ? 'rgba(61,69,35,.084)' : 'rgba(255,255,210,.12)';
@@ -1181,7 +1200,7 @@ function buildChunk(id, features, d, streets) {
     if (!LOW) addPuddles(photo, .5);
     disposables.push(photo, d.texture);
   }
-  const surface = photo || (terrain ? lawnMaterial(features, d.data?.trees || [], x0, y0, size, disposables) : GROUND_PLAIN);
+  const surface = photo || (terrain ? lawnMaterial(features, d.data?.trees || [], x0, y0, size, disposables, d.data?.landcover) : GROUND_PLAIN);
   const uvOf = (x, y) => [(x - x0) / size, (y - y0) / size];
   // Ground
   if (terrain) {
@@ -2240,10 +2259,10 @@ function buildChunk(id, features, d, streets) {
   const wallNear = (x, y, near) => tall.reduce((best, {r, H, box}) => H > best && x > box[0] - near && y > box[1] - near && x < box[2] + near && y < box[3] + near && (insideRing(x, y, r) || r.some((p, i) => segmentDistance(x, y, p, r[(i + 1) % r.length]) < near)) ? H : best, 0);
   const trees = settleHeights(QUALITY.trees ? (d.data?.trees || []).filter(([x, y, h]) => { if (Water.waterAt(x, y) || photorealCovers(x, y)) return false; const deck = Water.nearDeck(x, y); return deck === null || groundAt(x, y) + h < deck - 6; }) : [], wallNear);
   if (trees.length) {
-    plantTrees(trees, group, {groundAt, woodMat: TRUNK, leafMat: CROWN, seed: hash(id) % 4, shadows: !LOW}); // 3D trees (tree3d.js)
+    plantTrees(trees, group, {groundAt:(x,y,record)=>landscapeTreeGround(record,x,y,groundAt,meshHeight), woodMat: TRUNK, leafMat: CROWN, seed: hash(id) % 4, shadows: !LOW}); // 3D trees (tree3d.js)
     // Conservative trunk only, never the canopy radius. Include only trees actually rendered.
-    for(const [x,y,h,,,record] of trees){const r=treeTrunkRadius(h,record),z=groundAt(x,y)-.02;colliders.push({group:COLLISION_GROUPS.WORLD,x,y,r,box:[x-r,y-r,x+r,y+r],base:z,top:z+Math.max(1.8,h*.22)});}
-    treePits(trees.filter(([x, y]) => walkGroundAt(x, y, groundAt(x, y) + 1) - groundAt(x, y) > .15), group, {groundAt: (x, y) => walkGroundAt(x, y, groundAt(x, y) + 1)});
+    for(const [x,y,h,,,record] of trees){const r=treeTrunkRadius(h,record),z=landscapeTreeGround(record,x,y,groundAt,meshHeight)-.02;colliders.push({group:COLLISION_GROUPS.WORLD,x,y,r,box:[x-r,y-r,x+r,y+r],base:z,top:z+Math.max(1.8,h*.22)});}
+    treePits(trees.filter(t => !inferredLandscapeTree(t) && walkGroundAt(t[0], t[1], groundAt(t[0], t[1]) + 1) - groundAt(t[0], t[1]) > .15), group, {groundAt: (x, y) => walkGroundAt(x, y, groundAt(x, y) + 1)});
     if (!LOW) leafLitter(trees, group, {groundAt: (x, y) => walkGroundAt(x, y, groundAt(x, y) + 1) + .015, material: LITTER, seed: hash(id)});
   }
   // Remove only superseded geometry once the replacement has been built.
@@ -2288,7 +2307,13 @@ function buildChunk(id, features, d, streets) {
     mesh.rotation.y=Math.atan2(dy,dx);
     disposables.push(mat,f.texture);
   }
-  if(QUALITY.trees&&grassAreas.length){
+  const woodSources=d.data?.coarseTerrain&&d.data?.landcover?.schema===2?Uint8Array.from(atob(d.data.landcover.cells),c=>c.charCodeAt(0)):null;
+  const mappedWoodAt=(x,y)=>{
+    if(!woodSources||x<x0||y<y0||x>=x1||y>=y1)return false;
+    const k=(Math.floor((y-y0)/4)*64+Math.floor((x-x0)/4))*2,q=woodSources[k+1];
+    return !woodSources[k]&&q>=128+50&&q!==255;
+  };
+  if(QUALITY.trees&&(grassAreas.length||woodSources)){
     const masks=grassAreas.map(a=>({rings:a.rings,box:bbox(a.rings[0]),lift:a.lift??.07}));
     const blocked=(streets||[]).filter(s=>['road','sidewalk','parking','plaza','bike'].includes(s.kind));
     const blockCells=spatialCells(blocked,s=>bbox(s.rings[0]));
@@ -2301,6 +2326,14 @@ function buildChunk(id, features, d, streets) {
       // Keep every blade's root on the same mapped terrain as the grass surface.
       return meshHeight(x,y)+m.lift;
     });
+    // Reuse the existing globally capped nature pool in source-confirmed
+    // woodland. No extra dense lawn blades, no per-tree draw or collider.
+    if(woodSources&&woodSources.some((v,i)=>i%2&&v>=178&&v!==255))registerTurf(group,[x0,y0,x1,y1],[[x0,y0,x1,y1]],(x,y)=>{
+      if(!mappedWoodAt(x,y)||Water.waterAt(x,y)||photorealCovers(x,y)||cellItems(blockCells,x-x0,y-y0).some(s=>insideSurface(x-x0,y-y0,s.rings))||cellItems(buildCells,x,y).some(c=>insideSurface(x,y,c.rings)))return null;
+      // Skip existing turf polygons so park lawns/accents don't duplicate.
+      if(masks.some(m=>x-x0>=m.box[0]&&x-x0<=m.box[2]&&y-y0>=m.box[1]&&y-y0<=m.box[3]&&insideSurface(x-x0,y-y0,m.rings)))return null;
+      return meshHeight(x,y)+.025;
+    },{natureOnly:true});
   }
   scene.add(group);
   renderer.shadowMap.needsUpdate = true;

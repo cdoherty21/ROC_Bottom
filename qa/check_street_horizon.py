@@ -87,8 +87,8 @@ try:
             s,pr=payload['stats'],payload['profile']
             assert s['small']>0 and s['tallTriangles']>0 and s['cells']>0,s
             assert not set(s['activeCells'])&set(payload['loaded']),s
-            assert s['draws']<=pr['maxTiles']*3 and s['small']<=pr['maxSmall'] and s['tallTriangles']<=pr['maxTallTriangles'],s
-            assert s['triangles']<=pr['maxSmall']*12+pr['maxTallTriangles']+pr['maxCells']*2*(256/pr['groundStep'])**2,s
+            assert s['draws']<=pr['maxTiles']*4 and s['trees']<=pr['maxTrees'] and s['small']<=pr['maxSmall'] and s['tallTriangles']<=pr['maxTallTriangles'],s
+            assert s['triangles']<=pr['maxSmall']*12+pr['maxTrees']*20+pr['maxTallTriangles']+pr['maxCells']*2*(256/pr['groundStep'])**2,s
             assert not errors and not shader,(errors,shader)
             before=Image.open(out/f'{label}-before.png').convert('RGB');after=Image.open(out/f'{label}-after.png').convert('RGB');nob=Image.open(out/f'{label}-noBuildings.png').convert('RGB')
             nofar=Image.open(out/f'{label}-noFar.png').convert('RGB')

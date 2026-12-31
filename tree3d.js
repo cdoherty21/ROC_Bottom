@@ -169,7 +169,7 @@ export function plantTrees(trees, group, {groundAt, woodMat, leafMat, seed = 1, 
     const B = {k, trees: list.map(({t:[x,y,h,r],look,record,bark}) => {
       // Height from LiDAR; the crown width follows the measured radius but only within 25-30 % of the archetype's own shape.
       const hh = Math.max(4, h), rr = Math.max(1.6, Math.min(7, r || hh * .3)), sxz = hh * Math.max(.75, Math.min(1.3, rr / (hh * arch[k].ratio)));
-      const matrix=new THREE.Matrix4().compose(p.set(x, groundAt(x,y)-.02,-y),q.setFromAxisAngle(UP,look.angle),s.set(sxz*look.width,hh,sxz*look.depth));
+      const matrix=new THREE.Matrix4().compose(p.set(x, groundAt(x,y,record)-.02,-y),q.setFromAxisAngle(UP,look.angle),s.set(sxz*look.width,hh,sxz*look.depth));
       const scale=trunkScale(hh,sxz*Math.sqrt(look.width*look.depth),record,arch[k].normalizer);
       const stem=matrix.clone().scale(V3(scale,1,scale));
       return {matrix,stem,x,z:-y,k,color:look.color,bark,level:1};

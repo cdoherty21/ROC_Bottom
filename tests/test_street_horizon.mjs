@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {CELL,TILE,HN,CN,MAGIC,cellId,tileKey,streetHorizonProfile,streetHorizonPlan,decodeStreetFar,horizonHeight,chooseHorizonBuildings} from '../street_horizon_core.mjs';
+import {CELL,TILE,HN,CN,MAGIC,cellId,tileKey,streetHorizonProfile,streetHorizonPlan,decodeStreetFar,horizonHeight,horizonMeshHeight,chooseHorizonBuildings} from '../street_horizon_core.mjs';
 const text=new TextEncoder().encode(JSON.stringify([[200,9,[[100,100],[200,100],[200,200],[100,200]]]])),nb=2,nt=3;
 const buffer=new ArrayBuffer(16+HN*HN*2+nb*14+nt*8+CN*CN*3+text.length),v=new DataView(buffer);
 [MAGIC,nb,nt,text.length].forEach((x,i)=>v.setInt32(i*4,x,true));
@@ -8,8 +8,12 @@ const rows=new Int16Array(buffer,16+HN*HN*2,nb*7);rows.set([100,100,80,60,0,60,1
 const coverAt=16+HN*HN*2+nb*14+nt*8;new Uint8Array(buffer,coverAt,CN*CN).fill(128);new Uint8Array(buffer,coverAt+CN*CN,CN*CN).fill(64);new Uint8Array(buffer,coverAt+CN*CN*2,CN*CN).fill(255);
 new Uint8Array(buffer,coverAt+CN*CN*3).set(text);
 const tile=decodeStreetFar(buffer,-1,0,256);
-assert.equal(tile.small.length,2);assert.equal(tile.tall.length,1);assert.deepEqual([...tile.cover.slice(0,4)],[128,64,255,255]);
-assert.equal(horizonHeight(tile,-2048+16,16),1.5);assert.equal(horizonHeight(tile,-2048+2048,2048),192);
+assert.equal(tile.small.length,2);assert.equal(tile.tall.length,1);assert.deepEqual([...tile.cover.slice(0,4)],[128,64,255,0]);
+assert.equal(horizonHeight(tile,-2048+16,16),1.5);
+assert.equal(horizonMeshHeight(tile,-2048+16,16,64),1.5);
+const steep={...tile,heights:tile.heights.slice()};steep.heights[HN+1]=1200;
+assert.equal(horizonMeshHeight(steep,-2048+32,32,64),3);
+assert.equal(horizonHeight(steep,-2048+32,32),12);assert.equal(horizonHeight(tile,-2048+2048,2048),192);
 assert.equal(tile.small[0].cell,cellId(-8,0));assert.equal(tile.small[1].cell,cellId(-7,0));
 assert.equal(tile.tall[0].h,20);
 const profile=streetHorizonProfile(true),valid=new Set([cellId(-8,0),cellId(-7,0),cellId(-6,0)]),loaded=new Set([cellId(-8,0)]);
@@ -23,4 +27,11 @@ assert.equal(choices.small,1);assert(choices.tallTriangles>0);assert(!plan.activ
 const many=new Set();for(let i=-15;i<=15;i++)for(let j=-15;j<=15;j++)many.add(cellId(i,j));
 plan=streetHorizonPlan(0,0,many,new Set(),profile);assert(plan.cells.length<=profile.maxCells);assert(plan.tiles.length<=profile.maxTiles);
 assert.throws(()=>decodeStreetFar(buffer.slice(0,-1),-1,0,256),/Truncated/);
+const extended=new Uint8Array(buffer.byteLength+CN*CN);extended.set(new Uint8Array(buffer));extended.fill(201,buffer.byteLength);
+const tr=new Int16Array(extended.buffer,16+HN*HN*2+nb*14,nt*4);tr.set([3000,100,120,35,4100,100,180,50,100,100,90,30]);
+const newTile=decodeStreetFar(extended.buffer,-1,0,256);
+assert.equal(newTile.cover[3],201);assert.equal(newTile.trees.length,3);
+const active={...plan,active:new Set([cellId(-7,0),cellId(-6,0)]),cx:-1790,cy:0};
+const selectedTrees=chooseHorizonBuildings(new Map([[tileKey(-1,0),{data:newTile}]]),active,{...profile,maxTrees:1});
+assert.equal(selectedTrees.groups.get(tileKey(-1,0)).trees.length,1);
 console.log('Street horizon: real far binary layout, terrain, source-only cells, atomic near handoff, bounded tile/geometry profile PASS.');
