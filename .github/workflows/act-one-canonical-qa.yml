@@ -36,6 +36,8 @@ jobs:
       - name: Verify every route on actual graph
         run: python qa/check_act_one_routes.py work/main-fixture qa-act-one/routes.json
       - name: Actual Low-mode Act One playthrough
+        env:
+          ROC_QA_RESUME: qa/act-one-resume-fixture.json
         run: python -u qa/check_act_one_browser.py work/main-fixture qa-act-one
       - uses: actions/upload-artifact@v4
         if: always()
