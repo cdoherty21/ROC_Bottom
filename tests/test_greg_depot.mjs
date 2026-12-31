@@ -13,3 +13,9 @@ test('Workshop has walkable foyer, colliding wall and supported saved positions'
  assert.ok(moveInterior(r,p,0,-4).contacts>0);
  assert.ok(safeInteriorSave({id:'greg',v:1,...moved,yaw:0},r));
 });
+
+test('Dressed service bays leave a free six-metre central passage and accessible workstations',()=>{
+ const r=STORY_INTERIORS.greg;
+ for(let z=1.4;z<=25.8;z+=.15)for(const x of [15.5,18,20.5])assert.ok(interiorCanStand(r,x,z,0),[x,z]);
+ for(const [x,z] of [[7,10.8],[28,10.8],[12,11],[24,11],[8,21],[29,21],[18,20]])assert.ok(interiorCanStand(r,x,z,0),[x,z]);
+});
