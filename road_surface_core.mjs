@@ -148,6 +148,28 @@ export const SURFACE_EPSILON=.003;
 // Paint is a film, not a raised roadway. Clip each source paint triangle
 // against the exact rendered paved receiver; keep its original UV mapping.
 export const PAINT_EPSILON=.0015;
+// Road markings already have a fixed streamed-world triangle budget.
+// Settle only verified planar pieces without splitting or deleting a single
+// source triangle. When a neighboring triangle is not safe to settle,
+// retain the shared vertex so the original continuous paint mesh has no crack.
+export function settleRoadPaint(positions,sampler,kinds=['road','parking']){
+ const out=new Float32Array(positions),cache=new Map(),refs=[];
+ const safe=(hit,z)=>hit&&kinds.includes(hit.kind)&&z-hit.z>.004&&z-hit.z<.055;
+ const read=i=>{const x=positions[i],y=positions[i+1],z=positions[i+2],key=x+':'+y+':'+z;let v=cache.get(key);if(!v){const hit=sampler.at(x,-z);v={x,y,z,hit,ok:safe(hit,y),retain:false};cache.set(key,v);}return v;};
+ for(let i=0;i+8<positions.length;i+=9){
+  const a=read(i),b=read(i+3),c=read(i+6);refs.push(a,b,c);
+  let valid=a.ok&&b.ok&&c.ok;
+  if(valid&&!(a.hit.t===b.hit.t&&a.hit.t===c.hit.t)){
+   for(const [u,v,w] of [[.5,.5,0],[.5,0,.5],[0,.5,.5],[1/3,1/3,1/3]]){
+    const x=a.x*u+b.x*v+c.x*w,y=a.y*u+b.y*v+c.y*w,z=a.z*u+b.z*v+c.z*w,h=a.hit.z*u+b.hit.z*v+c.hit.z*w,hit=sampler.at(x,-z);
+    if(!safe(hit,y)||Math.abs(hit.z-h)>.0006){valid=false;break;}
+   }
+  }
+  if(!valid)for(const q of [a,b,c])q.retain=true;
+ }
+ let settled=0;for(let i=0;i<refs.length;i++){const v=refs[i];if(v.ok&&!v.retain){out[i*3+1]=v.hit.z+PAINT_EPSILON;settled++;}}
+ return{positions:out,settled,total:refs.length};
+}
 export function conformPaintTriangles(positions,uv,sampler,kinds=['road','parking']){
  const pos=[],tex=[],normal=[];
  const point=i=>({x:positions[i*3],y:-positions[i*3+2],u:uv[i*2],v:uv[i*2+1]});
