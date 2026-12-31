@@ -195,3 +195,17 @@ try{
  env.OW.carAction=null;env.OW.story={working:true};assert.equal(vm.runInContext('physicalKnock(0,0,5,{x:5,z:0})',env),false);assert.equal(attempts,0);
  env.OW.story.working=false;assert.equal(vm.runInContext('physicalKnock(0,0,5,{x:5,z:0})',env),false);assert.equal(attempts,1);
 }
+
+// The parked car's measured grade is retained when its terrain chunk evicts.
+{
+ const vm=require('node:vm'),assert=require('node:assert/strict');
+ const source=fs.readFileSync(path.join(__dirname,'..','open_world.js'),'utf8');
+ const a=source.indexOf('const rideZ = o => {'),b=source.indexOf('};',a)+2;
+ let on=false,calls=0;
+ const ctx=vm.createContext({Number,loaded:()=>on,groundAt:()=>2,vehicleGroundAt:()=>{calls++;return on?12.63:2;},car:{x:4,y:7,z:12.63}});
+ vm.runInContext(source.slice(a,b),ctx);
+ assert.equal(vm.runInContext('rideZ(car)',ctx),12.63);assert.equal(calls,0);
+ on=true;assert.equal(vm.runInContext('rideZ(car)',ctx),12.63);assert.equal(calls,1);
+ on=false;assert.equal(vm.runInContext('rideZ(car)',ctx),12.63);assert.equal(calls,1);
+ console.log('Parked car world height preserved while terrain tile is unloaded');
+}

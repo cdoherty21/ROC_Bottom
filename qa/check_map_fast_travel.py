@@ -77,7 +77,7 @@ try:
    shot(p,label+'-safe-arrival');show_map(p,mobile);assert p.locator('#gps-travel').is_disabled()
    if not mobile:
     verified=[]
-    for id in ['crescent','mario','rsf','casino','pete','liberty','beach','lift','bay']:
+    for id in ['crescent','mario','rsf','casino','pete','liberty','beach','lift','bay','greg']:
      verified.append(select_destination(p,mobile,id))
     report['namedRoutes']=verified
     # Search by fictional name, not private address.
@@ -92,6 +92,20 @@ try:
     else:p.mouse.click(outside['x'],outside['y'])
     assert p.locator('#gps-travel').is_disabled() and 'Outside' in p.locator('#gps-travel-reason').inner_text()
    close_map(p)
+   if not mobile:
+    # Return via the real map to the parked car's street; no car warp or save edit.
+    show_map(p,False)
+    select_destination(p,False,'liberty')
+    p.locator('#gps-travel').click()
+    wait(p,'roc3d.me.ready&&!roc3d.travel()&&document.getElementById("travel-fade").style.pointerEvents==="none"',120000)
+    returned=snap(p);assert returned['car']==before['car'],(before['car'],returned['car'])
+    p.reload(wait_until='commit',timeout=120000);wait(p,'window.roc3d?.renderer',180000)
+    p.evaluate('()=>{const r=roc3d.renderer;r.__qaDraw=r.render.bind(r);r.render=()=>{}}')
+    p.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);p.locator('#gs-free-roam').click()
+    wait(p,'roc3d.me.ready&&roc3d.ow()?.car.placed&&document.getElementById("gs-loading").classList.contains("gs-hide")',240000)
+    postreload=snap(p);assert postreload['car']==before['car'],(before['car'],postreload['car'])
+    report['parkedCarReturnReload']={'returnCar':returned['car'],'reloadedCar':postreload['car'],'exact':True}
+    shot(p,'desktop-parked-car-returned')
    # Actual active side-job selection through phone UI; QA positioning is not fast travel.
    if not mobile:
     p.evaluate("roc3d.respawnAt({x:605,y:1380.4,name:'Market QA'},['Market QA'])")

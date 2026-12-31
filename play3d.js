@@ -2714,7 +2714,8 @@ gps.setDestinations([
   {id:'highfalls',name:'High Falls',area:'Commercial Street public approach',point:[-1512.285,872.215]},
   {id:'beach',name:'Ontario Beach & Pier',area:'Beach Avenue public approach',point:[-680.410,11765.558]},
   {id:'lift',name:'Fairport Lift Bridge',area:'North Main Street public approach',point:[12362.724,-6056.662]},
-  {id:'bay',name:'Irondequoit Bay',area:'Smith Road public approach',point:[6650.326,3911.350]}
+  {id:'bay',name:'Irondequoit Bay',area:'Smith Road public approach',point:[6650.326,3911.350]},
+  {id:'greg',name:'Greg’s Plow Palace',area:'Fairport',point:[11327.799,-5278.105]}
 ]);
 const subway=createSubway(THREE,renderer,canvas,gps,{
  position:()=>me,
