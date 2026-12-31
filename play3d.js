@@ -3414,7 +3414,7 @@ async function start() {
     onPause: p => { keys.clear(); if (p && RADIO?.on) RADIO.ctx?.suspend?.(); else if (RADIO?.on) RADIO.ctx?.resume?.(); },
     canPause: () => me.ready&&actorStartup.ready&&!controlsLocked()&&!gps.opened&&!OW?.story?.phoneOpen,
     progress: () => Math.min(actorStartup.ready?1:.95, [...chunks.values()].filter(c => c.group).length / 3), loadNote: () => me.ready&&!actorStartup.ready?'Preparing character…':`Streaming Rochester… ${[...chunks.values()].filter(c => c.group).length} blocks ready`,
-    where: () => ({street: stream?nearestRoad():'Loading Rochester…', area: (regionMap ? regionMap.describe(me.x, me.y) + ' · ' : '') + (CLOCK?.label || '')}),
+    where: () => ({street: storyInterior.active?storyInterior.label:stream?nearestRoad():'Loading Rochester…', area: storyInterior.active?'Inside · '+(CLOCK?.label||'') : (regionMap ? regionMap.describe(me.x, me.y) + ' · ' : '') + (CLOCK?.label || '')}),
     apply: applySettings});
   if(window.ROC?.web)initShell();
   // Start once behind title artwork; neither the title nor the map asset

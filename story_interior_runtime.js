@@ -6,7 +6,7 @@ import {Footsteps,soundCue} from './sfx.js';
 // is saved separately and does not contaminate map/vehicle coordinates.
 export function createStoryInteriorRuntime(T,api){
  const {canvas,renderer,keys,hero,anim,world,story,toast}=api;
- let active=null,pending=null,padHeld=false,drag=null,saveT=0,stepDistance=0;
+ let active=null,pending=null,padHeld=false,drag=null,saveT=0,stepDistance=0,mapT=0;
  const steps=new Footsteps(),camera=new T.PerspectiveCamera(65,1,.045,100);
  const hint=document.createElement('div');hint.id='roc-story-interior-hint';hint.hidden=true;hint.setAttribute('role','status');
  hint.style.cssText='position:fixed;left:50%;bottom:15%;transform:translateX(-50%);max-width:min(90vw,620px);padding:10px 17px;background:#111923ee;border:1px solid #c5a95c88;border-radius:10px;color:#f6efdb;text-align:center;font:600 13px/1.5 system-ui;z-index:5;pointer-events:none;box-shadow:0 4px 18px #0006';
@@ -17,6 +17,20 @@ export function createStoryInteriorRuntime(T,api){
  const banner=document.createElement('div');banner.id='roc-story-interior-transition';banner.hidden=true;banner.style.cssText='position:fixed;inset:0;background:#0c1119;opacity:0;transition:opacity .12s;pointer-events:none;z-index:6';document.body.append(banner);
  const fade=()=>{banner.hidden=false;banner.style.opacity='1';setTimeout(()=>{banner.style.opacity='0';setTimeout(()=>{banner.hidden=true},130)},60);};
  const reset=()=>{keys.clear();api.reset?.();padHeld=false;drag=null;document.exitPointerLock?.();};
+ function localMap(){
+  if(!active)return;const c=document.getElementById('minimap'),g=c?.getContext('2d');if(!g)return;
+  const {layout,p,hidden}=active,w=c.width,h=c.height,scale=Math.min(w,h)*.83/Math.hypot(layout.width,layout.depth);
+  const X=x=>w/2+(x-layout.width/2)*scale,Z=z=>h/2-(z-layout.depth/2)*scale;
+  const box=(r,fill,stroke)=>{const x=X(r.x-r.w/2),y=Z(r.z+r.d/2),a=r.w*scale,b=r.d*scale;g.fillStyle=fill;g.fillRect(x,y,a,b);if(stroke){g.strokeStyle=stroke;g.lineWidth=1;g.strokeRect(x,y,a,b);}};
+  g.save();g.clearRect(0,0,w,h);g.fillStyle='#17242e';g.fillRect(0,0,w,h);
+  for(const f of layout.floors)box(f,Math.abs(f.y-p.y)<.45?'#50606a':'#303c45','#7592a0');
+  for(const r of layout.stairs)box(r,'#786f4c','#aa9a67');
+  for(const r of layout.walls)box(r,'#a9b6bf');
+  for(const r of layout.obstacles)if(!hidden.has(r.id)&&Math.abs(r.y-p.y)<.45)box(r,'#354550','#657784');
+  const target=story()?.target();if(target?.inside){g.beginPath();g.arc(X(target.x),Z(-target.y),5,0,Math.PI*2);g.fillStyle='#f1ca78';g.fill();g.strokeStyle='#41311a';g.lineWidth=1.5;g.stroke();}
+  const e=layout.entry;g.fillStyle='#91cfc4';g.fillRect(X(e.x)-4,Z(e.z)-4,8,8);
+  g.translate(X(p.x),Z(p.z));g.rotate(p.heading+Math.PI/2);g.beginPath();g.moveTo(0,-8);g.lineTo(5,5);g.lineTo(0,2);g.lineTo(-5,5);g.closePath();g.fillStyle='#fff';g.strokeStyle='#101b21';g.lineWidth=1.25;g.fill();g.stroke();g.restore();
+ }
  function handled(layout){
   const l=story(),m=l?.story?.mission,s=l?.story?.state,done=new Set();
   if(!s)return done;
@@ -42,9 +56,12 @@ export function createStoryInteriorRuntime(T,api){
   const e=layout.entry,restore=safeInteriorSave(raw,layout,{hidden:handled(layout)});
   const p=restore||{...e,yaw:0,first:false};p.heading=-Math.PI/2;p.speed=0;
   const root=hero().root,parent=root.parent;parent.remove(root);room.add(root);
-  active={layout,art,room,p,parent,anchor:{...anchor},hidden:new Set(),exitPending:false};updateItems();
+  const status=document.getElementById('ow-status'),mini=document.getElementById('minimap');
+  active={layout,art,room,p,parent,anchor:{...anchor},hidden:new Set(),exitPending:false,hud:{status,statusDisplay:status?.style.display??'',mini,miniLabel:mini?.getAttribute('aria-label')||'Minimap'}};
+  if(status)status.style.display='none';if(mini)mini.setAttribute('aria-label','Interior minimap: '+layout.label);
+  updateItems();
   story()?.setInteriorRoot?.(room);story()?.route();reset();canvas.dataset.interior='story';
-  header.hidden=false;header.textContent=layout.label;hint.hidden=false;saveT=stepDistance=0;
+  header.hidden=false;header.textContent=layout.label;hint.hidden=false;saveT=stepDistance=mapT=0;localMap();
   soundCue('room-door',{gain:.75});fade();api.saveNow?.();return true;
  }
  function exit({saveNow=true,force=false,silent=false}={}){
@@ -52,7 +69,7 @@ export function createStoryInteriorRuntime(T,api){
   const a=active;
   if(!force&&!api.restoreAnchor?.(a.anchor)){toast('The exit is momentarily blocked. Try again in a moment.');return false;}
   story()?.setInteriorRoot?.(null);const root=hero().root;a.room.remove(root);a.parent.add(root);
-  active=null;delete canvas.dataset.interior;hint.hidden=header.hidden=true;if(a.art.userData.dispose)a.art.userData.dispose();else disposeArt(a.art);
+  active=null;delete canvas.dataset.interior;hint.hidden=header.hidden=true;if(a.hud.status)a.hud.status.style.display=a.hud.statusDisplay;if(a.hud.mini)a.hud.mini.setAttribute('aria-label',a.hud.miniLabel);if(a.art.userData.dispose)a.art.userData.dispose();else disposeArt(a.art);
   reset();api.resetExterior?.();if(!silent){story()?.route();soundCue('room-door',{gain:.70});fade();}
   if(saveNow)api.saveNow?.();return true;
  }
@@ -128,9 +145,10 @@ export function createStoryInteriorRuntime(T,api){
   const aim=eye.clone().addScaledVector(forward,boom?2.1:4);aim.y+=Math.tan(p.pitch||0)*(boom?2.1:4);camera.lookAt(aim);
   camera.aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight);camera.updateProjectionMatrix();renderer.render(a.room,camera);
   hint.hidden=!!paused;header.hidden=!!api.paused?.();
+  if((mapT+=dt)>.15){mapT=0;localMap();}
   if(!paused){
-   const plan=l?.interiorPlan,h=l?.hud()||'';
-   hint.innerHTML=(atExit()?'<b>E · Return outside</b>':plan?.id===a.layout.id?h:'<b>Return to the entrance to continue outside</b>')+'<br><small>WASD / stick · Move · V · View · E / Use · Interact · P · Pause</small>';
+   const plan=l?.interiorPlan,h=l?.hud()||'',exit=atExit();
+   hint.innerHTML=(plan?.id===a.layout.id?h:'<b>Return to the entrance to continue outside</b>')+(exit?'<br><small>E · Exit at the entrance</small>':'')+'<br><small>WASD / stick · Move · V · View · E / Use · Interact · P · Pause</small>';
   }
   return true;
  }
@@ -149,5 +167,5 @@ export function createStoryInteriorRuntime(T,api){
  canvas.addEventListener('pointerdown',e=>{if(active&&e.pointerType!=='mouse'&&e.clientX>=innerWidth*.45)drag={id:e.pointerId,x:e.clientX,y:e.clientY};});
  canvas.addEventListener('pointermove',e=>{if(!active||drag?.id!==e.pointerId)return;active.p.yaw+=(e.clientX-drag.x)*.005;active.p.pitch=Math.max(-.55,Math.min(.65,(active.p.pitch||0)-(e.clientY-drag.y)*.004));drag.x=e.clientX;drag.y=e.clientY;});
  for(const k of ['pointercancel','pointerup'])canvas.addEventListener(k,e=>{if(drag?.id===e.pointerId)drag=null;});
- return{enter,exit,interact,context,loaded,ground,resolveWalk,faceWork,draw,save,restore,maybeRestore,atExit,clearPending:()=>{pending=null;},get active(){return!!active;},get scene(){return active?.room??null;},get camera(){return camera;},get id(){return active?.layout.id??null;},get position(){return active?{...active.p}:null;},stats:()=>active?{id:active.layout.id,x:active.p.x,y:active.p.y,z:active.p.z,contacts:active.p.contacts||0,hidden:[...active.hidden],draws:renderer.info.render.calls,triangles:renderer.info.render.triangles}:null};
+ return{enter,exit,interact,context,loaded,ground,resolveWalk,faceWork,draw,save,restore,maybeRestore,atExit,clearPending:()=>{pending=null;},get active(){return!!active;},get scene(){return active?.room??null;},get camera(){return camera;},get id(){return active?.layout.id??null;},get label(){return active?.layout.label??null;},get position(){return active?{...active.p}:null;},stats:()=>active?{id:active.layout.id,x:active.p.x,y:active.p.y,z:active.p.z,contacts:active.p.contacts||0,hidden:[...active.hidden],localMap:active.hud.mini?.getAttribute('aria-label')?.startsWith('Interior minimap:'),draws:renderer.info.render.calls,triangles:renderer.info.render.triangles}:null};
 }

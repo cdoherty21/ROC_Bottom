@@ -72,6 +72,7 @@ def exit_room():
  close_phone();before=info()['state'];entry=page.evaluate("async()=>{const r=roc3d.storyInterior(),{STORY_INTERIORS}=await import('./story_interior_core.js');return STORY_INTERIORS[r.id].entry}")
  walk_room(entry);key('e');wait('!roc3d.storyInterior().active',15000)
  assert info()['state']==before,'Exiting room must not advance story'
+ assert page.evaluate('!document.getElementById("minimap").getAttribute("aria-label").startsWith("Interior minimap:")&&document.getElementById("ow-status").style.display!=="none"'),'Exterior HUD and minimap must restore'
  progress({'doorExit':True,'outdoor':loc()})
 def at_target():
  t=info()['target'];
@@ -84,6 +85,7 @@ def at_target():
  if t.get('interiorEntrance'):
   before=info()['state'];place(t['x'],t['y'],h,1.3);key('e');wait('roc3d.storyInterior().active',15000)
   assert info()['state']==before,'Door entry cannot advance story'
+  assert page.evaluate('roc3d.storyInterior().stats().localMap===true&&document.getElementById("ow-status").style.display==="none"'),'Local minimap must replace stale exterior HUD'
   name=page.evaluate('roc3d.storyInterior().id');report['rooms'].append(name);shot('room-'+name+'-'+str(len(report['rooms'])))
   # Test actual front-wall collision once: walk into the wall through normal input.
   if name=='home' and report['rooms'].count(name)==1:
