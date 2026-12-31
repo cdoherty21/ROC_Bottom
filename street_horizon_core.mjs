@@ -68,6 +68,35 @@ export function horizonMeshHeight(t,x,y,step=32){
  const h0=horizonHeight(t,a,b),h1=horizonHeight(t,a+step,b),h2=horizonHeight(t,a,b+step),h3=horizonHeight(t,a+step,b+step);
  return u>v?h0+(h1-h0)*u+(h3-h1)*v:h0+(h3-h2)*u+(h2-h0)*v;
 }
+// A visual-only transition strip: retain the coarse far grid in the interior,
+// but give perimeter quads the exact vertices of any loaded near terrain edge.
+// Adjacent far cells share their corrected corner even on a diagonal handoff.
+// No interpolated or augmented near terrain, physics, or new source data.
+export function stitchHorizonCell(t,c,step,near){
+ const x0=c.i*CELL,y0=c.j*CELL,N=CELL/step+1,verts=[],indices=[],quads=[];
+ const sides={s:near(c.i,c.j-1),e:near(c.i+1,c.j),n:near(c.i,c.j+1),w:near(c.i-1,c.j)};
+ const raw=(g,x,y)=>{if(!g)return null;const a=Math.round((x-g.x0)/g.grid),b=Math.round((y-g.y0)/g.grid);return a>=0&&b>=0&&a<g.n&&b<g.n?g.h[b*g.n+a]:null;};
+ const corner=(x,y)=>{const i=Math.floor(x/CELL),j=Math.floor(y/CELL);for(const u of [i-1,i])for(const v of [j-1,j]){const g=near(u,v);const z=raw(g,x,y);if(Number.isFinite(z))return z;}return null;};
+ const at=(x,y)=>{let h=null;const vx=x===x0||x===x0+CELL,vy=y===y0||y===y0+CELL;if(vx&&vy)h=corner(x,y);else if(vx)h=raw(x===x0?sides.w:sides.e,x,y);else if(vy)h=raw(y===y0?sides.s:sides.n,x,y);return Number.isFinite(h)?h:horizonHeight(t,x,y)-.22;};
+ const put=(x,y,h)=>{verts.push([x,y,h]);return verts.length-1;};
+ for(let j=0;j<N;j++)for(let i=0;i<N;i++){const x=x0+i*step,y=y0+j*step;put(x,y,at(x,y));}
+ const between=(a,b,g)=>{if(!g)return [];const A=verts[a],B=verts[b],s=g.grid*g.meshStep,m=[];for(let u=s;u<step;u+=s){const x=A[0]+(B[0]-A[0])*u/step,y=A[1]+(B[1]-A[1])*u/step;m.push(put(x,y,raw(g,x,y)));}return m;};
+ let adjusted=false;
+ for(let j=0;j<N-1;j++)for(let i=0;i<N-1;i++){
+  const a=j*N+i,b=a+1,d=a+N,e=d+1;
+  const ring=[a,...between(a,b,j===0?sides.s:null),b,...between(b,e,i===N-2?sides.e:null),e,...between(e,d,j===N-2?sides.n:null),d,...between(d,a,i===0?sides.w:null)];
+  const tri=[];if(ring.length===4)tri.push(a,b,e,a,e,d);else {const x=x0+(i+.5)*step,y=y0+(j+.5)*step,k=put(x,y,horizonMeshHeight(t,x,y,step)-.22);for(let q=0;q<ring.length;q++)tri.push(ring[q],ring[(q+1)%ring.length],k);}
+  const changed=ring.length!==4||ring.some(k=>{const [x,y,z]=verts[k];return Math.abs(z-(horizonHeight(t,x,y)-.22))>1e-6;});adjusted||=changed;
+  quads.push(changed?tri:null);indices.push(...tri);
+ }
+ // Interpolate the exact displayed triangles for trees/building bases in the
+ // transition strip; ordinary far cells retain their existing placement path.
+ function heightAt(x,y){const i=Math.min(N-2,Math.max(0,Math.floor((x-x0)/step))),j=Math.min(N-2,Math.max(0,Math.floor((y-y0)/step))),q=quads[j*(N-1)+i];if(!q)return null;
+  for(let k=0;k<q.length;k+=3){const [a,b,c]=[verts[q[k]],verts[q[k+1]],verts[q[k+2]]],D=(b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1]),u=((x-a[0])*(c[1]-a[1])-(y-a[1])*(c[0]-a[0]))/D,v=((b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]))/D;if(u>=-1e-7&&v>=-1e-7&&u+v<=1+1e-7)return a[2]+u*(b[2]-a[2])+v*(c[2]-a[2]);}
+  return null;}
+ return {verts,indices,adjusted,heightAt};
+}
+
 // Global budget is applied once to the actual active cells. Tall outlines
 // are prioritized by apparent prominence; small houses nearest first.
 export function chooseHorizonBuildings(tiles,plan,profile){

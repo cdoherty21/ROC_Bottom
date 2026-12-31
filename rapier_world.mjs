@@ -10,6 +10,7 @@ const worldGroup=interact(WORLD,VEHICLE|CHARACTER_GROUP|PROP);
 const groundGroup=interact(GROUND,VEHICLE|CHARACTER_GROUP|PROP);
 const carGroup=interact(VEHICLE,WORLD|GROUND|VEHICLE|CHARACTER_GROUP|PROP);
 const characterGroup=interact(CHARACTER_GROUP,WORLD|GROUND|VEHICLE|PROP);
+const characterObjects=interact(CHARACTER_GROUP,WORLD|VEHICLE|PROP);
 const wheelGroup=interact(VEHICLE,GROUND);
 const propGroup=interact(PROP,WORLD|GROUND|VEHICLE|CHARACTER_GROUP|PROP);
 const vec=(x,y,z)=>({x,y,z});
@@ -82,6 +83,57 @@ function projectSurfaceVelocity(p,heading,velocity,angular,dims,env){
  }
  return {x:0,z:0,stopYaw:Math.abs(dh)>1e-7&&!allowed(0,0,dh)};
 }
+// Immutable spatial index of the actual rendered support geometries, built only
+// when a streamed tile is queried. Coordinates are Three.js world coordinates;
+// no resampling the narrow pavement lip into metre-wide ramps.
+export class RenderedGround {
+ constructor(layers,cellSize=8){
+  this.layers=layers.filter(l=>l.mesh?.geometry).map(l=>({kind:l.kind,pos:l.mesh.geometry.getAttribute('position').array,index:l.mesh.geometry.index?.array}));
+  this.cellSize=cellSize;this.cells=new Map();
+  this.layers.forEach((l,i)=>{
+   const n=l.index?.length??l.pos.length/3;
+   for(let k=0;k+2<n;k+=3){
+    const t=this.triangle(l,k);
+    const xs=t.map(v=>v[0]),ys=t.map(v=>v[1]);
+    const x0=Math.floor(Math.min(...xs)/cellSize),x1=Math.floor(Math.max(...xs)/cellSize),y0=Math.floor(Math.min(...ys)/cellSize),y1=Math.floor(Math.max(...ys)/cellSize);
+    for(let a=x0;a<=x1;a++)for(let b=y0;b<=y1;b++){const key=a+':'+b;let c=this.cells.get(key);if(!c)this.cells.set(key,c=[]);c.push(i,k);}
+   }
+  });
+ }
+ triangle(l,k){return [k,k+1,k+2].map(j=>{const p=(l.index?l.index[j]:j)*3;return [l.pos[p],-l.pos[p+2],l.pos[p+1]];});}
+ height(x,y){
+  const c=this.cells.get(Math.floor(x/this.cellSize)+':'+Math.floor(y/this.cellSize))||[];let best=null;
+  for(let i=0;i<c.length;i+=2){
+   const l=this.layers[c[i]],k=c[i+1],p=l.pos,I=l.index;
+   const ai=(I?I[k]:k)*3,bi=(I?I[k+1]:k+1)*3,di=(I?I[k+2]:k+2)*3;
+   const ax=p[ai],ay=-p[ai+2],az=p[ai+1],u=p[bi]-ax,v=-p[bi+2]-ay,w=p[di]-ax,q=-p[di+2]-ay,det=u*q-v*w;
+   if(Math.abs(det)<1e-9)continue;
+   const m=((x-ax)*q-(y-ay)*w)/det,n=(u*(y-ay)-v*(x-ax))/det;
+   if(m< -1e-7||n< -1e-7||m+n>1+1e-7)continue;
+   const z=az+m*(p[bi+1]-az)+n*(p[di+1]-az);if(!best||z>best.z)best={z,kind:l.kind};
+  }
+  return best;
+ }
+ // Clip support faces to the collider cell, avoiding duplicate triangles on
+ // adjacent cells. Vertical curb faces are included when they have area in 3D.
+ faces(i,j){
+  const s=this.cellSize,x=i*s,y=j*s,c=this.cells.get(i+':'+j)||[],out=[];
+  for(let k=0;k<c.length;k+=2){
+   let p=this.triangle(this.layers[c[k]],c[k+1]);
+   for(const [axis,b,sign] of [[0,x,1],[0,x+s,-1],[1,y,1],[1,y+s,-1]]){
+    const next=[];for(let q=0;q<p.length;q++){const a=p[q],d=p[(q+p.length-1)%p.length],inA=(a[axis]-b)*sign>=0,inD=(d[axis]-b)*sign>=0;
+     if(inA!==inD){const t=(b-d[axis])/(a[axis]-d[axis]);next.push(d.map((v,h)=>v+(a[h]-v)*t));}
+     if(inA)next.push(a);
+    }p=next;if(!p.length)break;
+   }
+   for(let q=1;q+1<p.length;q++){
+    const a=p[0],b=p[q],d=p[q+1],u=b.map((v,h)=>v-a[h]),v=d.map((v,h)=>v-a[h]);
+    if(Math.hypot(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0])>1e-8)out.push([a,b,d]);
+   }
+  }
+  return out;
+ }
+}
 export class RapierWorld{
  constructor(R,triangulate){
   this.R=R;this.triangulate=triangulate;this.world=new R.World(vec(0,-9.81,0));this.world.timestep=DT;
@@ -147,7 +199,7 @@ export class RapierWorld{
  }
  // Fine active terrain mesh, built from authoritative grade-aware map samples.
  // Distinct height levels remain separate. Samples only where the game has a real loaded chunk.
- syncGround(x,y,z,groundAt,loaded,mode='walk',radius=32,revision=null){
+ syncGround(x,y,z,groundAt,loaded,mode='walk',radius=32,revision=null,renderedFaces=null){
    const size=8,res=1,n=size/res+1,cx=Math.floor(x/size),cy=Math.floor(y/size),range=Math.ceil(radius/size),layer=Math.round(z/1.5),keys=new Set();
    // Build the same tile set during all substeps within a cell, not 60 full
    // ground reconciliations per second. Revision covers loaded-chunk changes.
@@ -160,7 +212,10 @@ export class RapierWorld{
      const key=mode+':'+layer+':'+i+':'+j+':'+revision;
      if(!loaded((i+.5)*size,(j+.5)*size))continue;
      keys.add(key);if(this.ground.has(key))continue;
-     const vertices=[],indices=[],heights=[];
+     const vertices=[],indices=[],heights=[],faces=renderedFaces?.(i,j,z,mode);
+     if(faces?.length){
+       for(const t of faces)for(const [a,b,h] of t){indices.push(vertices.length/3);vertices.push(a-i*size,h-z,-(b-j*size));}
+     }else{
      for(let b=0;b<n;b++)for(let a=0;a<n;a++){
        const xx=i*size+a*res,yy=j*size+b*res,h=loaded(xx,yy)?groundAt(xx,yy,z+.6):NaN;heights.push(h);
        vertices.push(a*res,finite(h)?h-z:0,-b*res);
@@ -168,6 +223,7 @@ export class RapierWorld{
      for(let b=0;b<n-1;b++)for(let a=0;a<n-1;a++){
        const k=b*n+a,m=k+n;
        for(const t of [[k,k+1,m],[m,k+1,m+1]])if(t.every(p=>finite(heights[p]))&&Math.max(...t.map(p=>heights[p]))-Math.min(...t.map(p=>heights[p]))<2.2)indices.push(...t);
+     }
      }
      if(!indices.length)continue;
      const desc=this.R.ColliderDesc.trimesh(new Float32Array(vertices),new Uint32Array(indices)).setTranslation(i*size,z,-j*size).setCollisionGroups(groundGroup).setFriction(.8);
@@ -207,12 +263,12 @@ export class RapierWorld{
    this.characterBody.setNextKinematicTranslation(this.characterBody.translation());
    this.world.propagateModifiedBodyPositionsToColliders();
  }
- moveCharacter(m,dx,dy,dz,grounded=m.grounded){
+ moveCharacter(m,dx,dy,dz,grounded=m.grounded,exactGround=false){
    this.syncCharacter(m,true);
    if(this.dirty&&!this.car)this.step();
    // Snap only while walking support, not throughout a rising jump.
-   if(grounded&&dz<=0)this.controller.enableSnapToGround(.35);else this.controller.disableSnapToGround();
-   this.controller.computeColliderMovement(this.character,toPhysics(dx,dy,dz),undefined,characterGroup);
+   if(!exactGround&&grounded&&dz<=0)this.controller.enableSnapToGround(.35);else this.controller.disableSnapToGround();
+   this.controller.computeColliderMovement(this.character,toPhysics(dx,dy,dz),undefined,exactGround?characterObjects:characterGroup);
    const d=fromPhysics(this.controller.computedMovement());
    const out={x:m.x+d.x,y:m.y+d.y,z:m.z+d.z,dx:d.x,dy:d.y,dz:d.z,blocked:Math.hypot(d.x-dx,d.y-dy)>1e-4||Math.abs(d.z-dz)>1e-4,grounded:this.controller.computedGrounded()};
    this.syncCharacter(out,true);return out;
@@ -297,7 +353,24 @@ export class RapierWorld{
    if(impact>6)v.health=Math.max(0,v.health-(impact-6)**2*.12*1500/tune.mass);
    return {impact,steps};
  }
- pose(v){const c=this.car;if(!c)return null;return {heave:(v.chassisZ??v.z)-v.z,pitch:v.pitch,roll:v.roll,wheelHeights:c.wheels.map((w,i)=>w.y+.32-.10*(c.tune.soft||1)-(c.controller.wheelSuspensionLength(i)??.32))};}
+ pose(v){
+  const c=this.car;if(!c)return null;const q=c.body.rotation(),p=c.body.translation(),yaw=yawRotation(v.heading);
+  // Remove the mesh parent's yaw from the physical orientation. Its local
+  // root is ground-centred rather than the rigid body's centre of mass.
+  const local={x:yaw.w*q.x-yaw.y*q.z,y:yaw.w*q.y-yaw.y*q.w,z:yaw.w*q.z+yaw.y*q.x,w:yaw.w*q.w+yaw.y*q.y};
+  const upOf=r=>vec(2*(r.x*r.y-r.w*r.z),1-2*(r.x*r.x+r.z*r.z),2*(r.y*r.z+r.w*r.x));
+  const up=upOf(q),U=upOf(local),right=vec(1-2*(q.y*q.y+q.z*q.z),2*(q.x*q.y+q.w*q.z),2*(q.x*q.z-q.w*q.y)),f=direction(q);
+  const rest=.32,sag=.10*(c.tune.soft||1);
+  const wheelHeights=c.wheels.map((w,i)=>{
+   const h=w.y+rest-sag-c.offset,origin=vec(p.x+right.x*w.x+up.x*h+f.x*w.z,p.y+right.y*w.x+up.y*h+f.y*w.z,p.z+right.z*w.x+up.z*h+f.z*w.z);
+   // Refresh contact at the integrated pose, not the previous fixed tick's
+   // ray. A tire reaching a curb seats on the physical support immediately.
+   const hit=this.world.castRay(new this.R.Ray(origin,vec(-up.x,-up.y,-up.z)),w.y+rest+.24,true,undefined,wheelGroup);
+   const len=hit?Math.max(0,hit.timeOfImpact-w.y):c.controller.wheelSuspensionLength(i)??rest;
+   return w.y+rest-sag-len;
+  });
+  return {heave:(v.chassisZ??v.z)-v.z,pitch:v.pitch,roll:v.roll,localRotation:local,localPosition:vec(-c.offset*U.x,p.y-v.z-c.offset*U.y,-c.offset*U.z),wheelHeights};
+ }
  stats(){return {engine:'Rapier '+this.R.version(),steps:this.stepCount,static:this.static.size,liveVehicles:this.mobile.size,ground:this.ground.size,dynamicProps:this.props.size,activeChassis:!!this.car,characterController:true};}
 }
 

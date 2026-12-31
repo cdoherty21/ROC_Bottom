@@ -43,6 +43,7 @@ test('actual garage actions gate physical parking, preserve damage/fuel, charge 
   stopCar(){},setCarBody:(kind,color,variant)=>Object.assign(car,{kind,variant}),carMesh:{visible:true},wreckSaid:false,uiSound(){},toast:s=>messages.push(s)});
  vm.runInContext(src.slice(from,to),c);
  const act=(action,id)=>vm.runInContext('garageAction('+JSON.stringify(action)+','+JSON.stringify(id)+')',c);
+ car.occupantLook=43;assert.equal(act('register','starter'),false,'cannot register a still occupied traffic ride');assert.equal(wallet.cash,500);delete car.occupantLook;
  blockedRoad=true;assert.equal(act('register','starter'),false);assert.equal(wallet.cash,500);
  blockedRoad=false;assert.equal(act('register','starter'),true);assert.equal(car.garageId,'starter');assert.equal(wallet.cash,500);
  collision=true;assert.equal(act('buy','sedan'),false);assert.equal(wallet.cash,500,'no payment before safe hull');

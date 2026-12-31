@@ -157,6 +157,12 @@ jobs:
             if(!Number.isInteger(plan.expected_buildings)||trim.buildings!==plan.expected_buildings||trim.tiles!==plan.expected_tiles||about.buildings!==trim.buildings||snapshot.world.chunks.length!==trim.tiles||Math.abs(trim.area_km2-plan.expected_area_km2)>.05)throw Error('Trimmed counts do not match approved release');
             console.log('Verified owner-approved trim: '+trim.buildings+' structures, '+trim.tiles+' tiles, '+trim.area_km2+' km2');
           }else if(about.buildings!==pin.expected_buildings||snapshot.world.chunks.length!==pin.expected_tiles)throw Error('Regional counts do not match the verified pin');
+          const terrainPin='cloud/terrain8-release.json';
+          if(fs.existsSync(terrainPin)){
+            const t=read(terrainPin),v=read(site+'/map/terrain8-refinement.json');
+            if(release.terrain8_archive_sha!==t.archive_sha||release.terrain8_manifest_sha256!==t.manifest_sha256||v.source_manifest_sha256!==t.manifest_sha256||v.retained_coarse_tiles!==t.expected_retained_coarse_tiles||v.retained_fine_tiles!==t.expected_fine_tiles||snapshot.detail.coarse_region.grid_m!==8)throw Error('Incomplete pinned terrain8 coverage');
+            console.log('Verified all retained regional terrain at native 8m: '+v.retained_coarse_tiles+' coarse + '+v.retained_fine_tiles+' fine tiles');
+          }
           const bytes=dir=>fs.readdirSync(dir,{withFileTypes:true}).reduce((n,e)=>n+(e.isDirectory()?bytes(path.join(dir,e.name)):fs.statSync(path.join(dir,e.name)).size),0);
           const total=bytes(site);
           if(total>=1_000_000_000)throw Error('Regional candidate exceeds Pages published site limit');

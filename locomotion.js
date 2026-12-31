@@ -84,9 +84,9 @@ const EPSILON=1e-6;
 // Shared swept horizontal motion. The probe uses a full capsule when available,
 // samples exact grade at each microstep, and projects movement along contacts.
 export function sweepCharacter(m,dx,dy,env){
- const physical=env.physicsMove?.(m,dx,dy,0);
+ const physical=!env.exactGround&&env.physicsMove?.(m,dx,dy,0);
  if(physical){if(Number.isFinite(physical.z))m.z=physical.z;return physical;}
- return sweepMove(m,dx,dy,(x,y,ox,oy)=>{
+ const swept=sweepMove(m,dx,dy,(x,y,ox,oy)=>{
    if(env.loaded&&!env.loaded(x,y))return true;
    if(env.rail?.(ox,oy,x,y,m.z))return true;
    const from=floorAt(env,ox,oy,m.z),g=floorAt(env,x,y,m.z);
@@ -99,6 +99,16 @@ export function sweepCharacter(m,dx,dy,env){
    if(!m.grounded&&g>m.z+.02)return true;
    return !free(env,x,y,foot);
  });
+ // Rendered grade is discontinuous at a curb, not a metre-wide slope.
+ // The exact analytic ground sweep owns feet elevation; Rapier still
+ // sweeps the capsule through static and live vehicles and dynamic props.
+ if(env.exactGround&&env.physicsMove){
+   const g=m.grounded?floorAt(env,swept.x,swept.y,m.z):m.z;
+   const dz=m.grounded&&g>=m.z-MOVE.stepDown&&g<=m.z+MOVE.stepUp?g-m.z:0;
+   const r=env.physicsMove(m,swept.dx,swept.dy,dz);
+   if(r){m.z=r.z;r.blocked ||=swept.blocked;return r;}
+ }
+ return swept;
 }
 function verticalSweep(m,target,env){
  const physical=env.physicsMove?.(m,0,0,target-m.z);

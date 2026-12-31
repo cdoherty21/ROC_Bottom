@@ -1,12 +1,12 @@
 import * as THREE from '/vendor/three.module.min.js';
 import {NIGHT,SNOW,SEASON} from '/weather.js';
-import {CELL,TILE,cellId,tileKey,streetHorizonProfile,streetHorizonPlan,decodeStreetFar,horizonHeight,horizonMeshHeight,chooseHorizonBuildings} from '/street_horizon_core.mjs';
+import {CELL,TILE,cellId,tileKey,streetHorizonProfile,streetHorizonPlan,decodeStreetFar,horizonHeight,horizonMeshHeight,stitchHorizonCell,chooseHorizonBuildings} from '/street_horizon_core.mjs';
 
 // Separate visual-only street horizon. The flight far landscape, streamed
 // detail, collision and region limits do not change. Fetch existing lightweight
 // far bundles only near the player's cell, and retain a bounded number.
 const palette=[0x77726a,0x696f73,0x8c8170,0x544c42,0x745348,0x555f65].map(c=>new THREE.Color(c));
-export function createStreetHorizon({scene,world,low,workstation=false,grass}){
+export function createStreetHorizon({scene,world,low,workstation=false,grass,nearTerrain=()=>null}){
   const root=new THREE.Group();root.name='street-horizon';root.visible=false;scene.add(root);
   const profile=streetHorizonProfile(low,workstation),valid=new Set((world?.chunks||[]).map(c=>typeof c==='string'?c:c.id).filter(id=>id?.startsWith('256:')));
   const tiles=new Map(),listed=new Set(),boxGeo=new THREE.BoxGeometry(1,1,1).translate(0,.5,0);
@@ -66,25 +66,24 @@ export function createStreetHorizon({scene,world,low,workstation=false,grass}){
     tiles.delete(t.key);clearMeshes(t);root.remove(t.group);t.texture?.dispose();t.groundMat?.dispose();
   }
   const tr=(p,n,uv,c,a,b,d,normal,ua,ub,ud,color)=>{for(const [q,u] of [[a,ua],[b,ub],[d,ud]]){p.push(...q);if(n)n.push(...normal);if(uv)uv.push(...u);if(c)c.push(color.r,color.g,color.b);}};
-  function groundMesh(t,cells){
-    if(!cells.length)return null;
-    const d=t.data,ps=[],uv=[],idx=[],step=profile.groundStep,N=CELL/step+1;
+  function groundMesh(t,cells,near){
+    t.seams=new Map();if(!cells.length)return null;
+    const d=t.data,ps=[],uv=[],idx=[],step=profile.groundStep;
     for(const c of cells){
-      const offset=ps.length/3;
-      for(let y=0;y<N;y++)for(let x=0;x<N;x++){
-        const X=c.i*CELL+x*step,Y=c.j*CELL+y*step;
-        ps.push(X,horizonHeight(d,X,Y)-.22,-Y);uv.push((X-d.x0)/TILE,(Y-d.y0)/TILE);
-      }
-      for(let y=0;y<N-1;y++)for(let x=0;x<N-1;x++){const a=offset+y*N+x;idx.push(a,a+1,a+N+1,a,a+N+1,a+N);}
+      const mesh=stitchHorizonCell(d,c,step,near),offset=ps.length/3;
+      for(const [x,y,h] of mesh.verts){ps.push(x,h,-y);uv.push((x-d.x0)/TILE,(y-d.y0)/TILE);}
+      for(const i of mesh.indices)idx.push(offset+i);
+      if(mesh.adjusted)t.seams.set(c.id,mesh);
     }
     const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(ps,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();geo.computeBoundingSphere();
     const mesh=new THREE.Mesh(geo,t.groundMat);mesh.name='street-horizon-ground';return mesh;
   }
+  const seamHeight=(t,o)=>t.seams?.get(o.cell)?.heightAt(o.x,o.y);
   function smallMesh(t,objects){
     if(!objects.length)return null;
     const mesh=new THREE.InstancedMesh(boxGeo,smallMat,objects.length),matrix=new THREE.Matrix4(),q=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0),pos=new THREE.Vector3(),scale=new THREE.Vector3();
     objects.forEach((o,i)=>{
-      pos.set(o.x,horizonHeight(t.data,o.x,o.y)-1,-o.y);q.setFromAxisAngle(up,o.angle);
+      pos.set(o.x,(seamHeight(t,o)??horizonHeight(t.data,o.x,o.y))-1,-o.y);q.setFromAxisAngle(up,o.angle);
       scale.set(o.w,o.h+1,o.d);matrix.compose(pos,q,scale);mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,palette[o.seed%palette.length]);
     });
     mesh.computeBoundingSphere();mesh.name='street-horizon-buildings';return mesh;
@@ -92,14 +91,14 @@ export function createStreetHorizon({scene,world,low,workstation=false,grass}){
   function treeMesh(t,objects){
     if(!objects.length)return null;
     const m=new THREE.InstancedMesh(treeGeo,treeMat,objects.length),matrix=new THREE.Matrix4(),p=new THREE.Vector3(),q=new THREE.Quaternion(),scale=new THREE.Vector3();
-    objects.forEach((o,i)=>{p.set(o.x,horizonMeshHeight(t.data,o.x,o.y,profile.groundStep)+o.h*.57,-o.y);scale.set(o.r,o.h*.43,o.r);matrix.compose(p,q,scale);m.setMatrixAt(i,matrix);});m.name='street-horizon-trees';m.computeBoundingSphere();return m;
+    objects.forEach((o,i)=>{p.set(o.x,(seamHeight(t,o)??horizonMeshHeight(t.data,o.x,o.y,profile.groundStep))+o.h*.57,-o.y);scale.set(o.r,o.h*.43,o.r);matrix.compose(p,q,scale);m.setMatrixAt(i,matrix);});m.name='street-horizon-trees';m.computeBoundingSphere();return m;
   }
   function tallMesh(t,objects){
     if(!objects.length)return null;
     const p=[],n=[],colors=[],zero=[0,0];
     for(const o of objects){
       let ring=o.ring;let area=0;for(let i=0;i<ring.length;i++){const a=ring[i],b=ring[(i+1)%ring.length];area+=a[0]*b[1]-b[0]*a[1];}if(area<0)ring=[...ring].reverse();
-      const base=horizonHeight(t.data,o.x,o.y),z=base+o.h,color=palette[o.seed%palette.length],roof=color.clone().multiplyScalar(.65);
+      const base=seamHeight(t,o)??horizonHeight(t.data,o.x,o.y),z=base+o.h,color=palette[o.seed%palette.length],roof=color.clone().multiplyScalar(.65);
       const at=(v,y)=>[v[0],y,-v[1]];
       for(let i=0;i<ring.length;i++){
         const a=ring[i],b=ring[(i+1)%ring.length],len=Math.hypot(b[0]-a[0],b[1]-a[1]);if(len<.02)continue;
@@ -115,11 +114,11 @@ export function createStreetHorizon({scene,world,low,workstation=false,grass}){
     const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(p,3));geo.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeBoundingSphere();
     const mesh=new THREE.Mesh(geo,tallMat);mesh.name='street-horizon-tall-buildings';return mesh;
   }
-  function updateTile(t,cells,objects){
+  function updateTile(t,cells,objects,near){
     if(!t.data)return;
-    const small=objects?.small||[],tall=objects?.tall||[],trees=objects?.trees||[],sig=cells.map(c=>c.id).join(',')+'|'+small.map(o=>o.x+':'+o.y).join(',')+'|'+tall.map(o=>o.x+':'+o.y).join(',')+'|'+trees.map(o=>o.x+':'+o.y).join(',');
+    const small=objects?.small||[],tall=objects?.tall||[],trees=objects?.trees||[],sig=cells.map(c=>c.id+':'+Array.from({length:9},(_,k)=>{const g=near(c.i+k%3-1,c.j+Math.floor(k/3)-1);return g?g.grid*g.meshStep:0;}).join(',')).join(',')+'|'+small.map(o=>o.x+':'+o.y).join(',')+'|'+tall.map(o=>o.x+':'+o.y).join(',')+'|'+trees.map(o=>o.x+':'+o.y).join(',');
     if(sig===t.signature)return;t.signature=sig;clearMeshes(t);
-    for(const m of [groundMesh(t,cells),smallMesh(t,small),tallMesh(t,tall),treeMesh(t,trees)])if(m){m.castShadow=false;m.receiveShadow=false;t.group.add(m);}
+    for(const m of [groundMesh(t,cells,near),smallMesh(t,small),tallMesh(t,tall),treeMesh(t,trees)])if(m){m.castShadow=false;m.receiveShadow=false;t.group.add(m);}
     t.group.visible=t.group.children.length>0;
   }
   function tick(x,y,chunks,show=true){
@@ -139,9 +138,10 @@ export function createStreetHorizon({scene,world,low,workstation=false,grass}){
       if(tiles.size>profile.cacheTiles)drop(t);
       else if(t.data){clearMeshes(t);t.signature='';t.group.visible=false;}
     }
+    const near=(i,j)=>loaded.has(cellId(i,j))?nearTerrain(cellId(i,j)):null;
     const selected=chooseHorizonBuildings(new Map([...tiles].filter(([k])=>wantSet.has(k))),plan,profile),groundByTile=new Map();
     for(const c of plan.cells){if(!groundByTile.has(c.tile))groundByTile.set(c.tile,[]);groundByTile.get(c.tile).push(c);}
-    for(const t of tiles.values())if(t.data)updateTile(t,groundByTile.get(t.key)||[],selected.groups.get(t.key));
+    for(const t of tiles.values())if(t.data)updateTile(t,groundByTile.get(t.key)||[],selected.groups.get(t.key),near);
     let triangles=0,draws=0,bytes=0,tall=0,small=0,cells=0,trees=0;
     for(const t of tiles.values()){
       if(!t.data)continue;bytes+=t.data.cover.byteLength+t.data.heights.byteLength;
