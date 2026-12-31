@@ -25,6 +25,7 @@ const LANDING = {skylark: 34, comet: 40, warbird: 52, regent: 52, envoy: 55};
 export const approachSpeed = type => LANDING[type] || clamp(1.3 * stallSpeed(TYPES[type], 1), 60, 72);
 
 export const LIFT = {runway: .09, taxi: .07, apron: .05, shoulder: .03};
+export const RUNWAY_RENDER_MARGIN=1.5,RUNWAY_RENDER_END=4,HELIPAD_LIFT=.06;
 export function createAirport(data) {
   const g = data.ground, N = g.nx, M = g.ny, cm = decode(g.cm);
   const at = (i, j) => cm[clamp(j, 0, M - 1) * N + clamp(i, 0, N - 1)] / 100;
@@ -39,7 +40,16 @@ export function createAirport(data) {
   const surface = (x, y) => { if (!inside(x, y)) return null; for (const r of runways) if (Math.abs(across(r, x, y)) < r.width / 2) { const s = along(r, x, y); if (s > -5 && s < r.length + 5) return 'runway'; } for (const q of polys) if (x > q.b[0] && x < q.b[2] && y > q.b[1] && y < q.b[3] && inRing(x, y, q.p[0]) && !q.p.slice(1).some(h => inRing(x, y, h))) return q.k; return 'grass'; };
   const zoneAt = (x, y) => { for (const r of runways) { const s = along(r, x, y); if (s > -70 && s < r.length + 70 && Math.abs(across(r, x, y)) < (r.zone === 'ga' ? 40 : 58)) return r.zone; } return ''; };
   // Height of the drawn top surface: paving is laid a few centimetres over the bare ground (airport3d.js draws it with the same LIFT).
-  const lift = (x, y) => LIFT[surface(x, y)] || 0, top = (x, y) => ground(x, y) + lift(x, y);
+  const lift = (x,y)=>{
+    if(!inside(x,y))return 0;
+    // Physical support includes the drawn paved shoulder of the runway.
+    // Keep nominal surface()/traffic classification unchanged; select the
+    // uppermost actual mesh wherever asphalt, apron or helipad overlap.
+    for(const r of runways){const s=along(r,x,y);if(Math.abs(across(r,x,y))<=r.width/2+RUNWAY_RENDER_MARGIN&&s>=-RUNWAY_RENDER_END&&s<=r.length+RUNWAY_RENDER_END)return LIFT.runway;}
+    let h=0;for(const q of polys)if(x>=q.b[0]&&x<=q.b[2]&&y>=q.b[1]&&y<=q.b[3]&&inRing(x,y,q.p[0])&&!q.p.slice(1).some(r=>inRing(x,y,r))){h=LIFT[q.k];break;}
+    if(h<HELIPAD_LIFT&&data.helipad?.length&&inRing(x,y,data.helipad))h=HELIPAD_LIFT;
+    return h;
+  }, top = (x, y) => ground(x, y) + lift(x, y);
   // How an aircraft stands on that surface: height under its centre, and the nose-up and bank angles its three wheels take.
   const stand = (T, x, y, h) => { const c = Math.cos(h), s = Math.sin(h), [m, w] = T.main, n = top(x + c * T.nose, y + s * T.nose), l = top(x + c * m - s * w, y + s * m + c * w), r = top(x + c * m + s * w, y + s * m - c * w), k = (n - (l + r) / 2) / (T.nose - m); return {z: (l + r) / 2 - k * m, pitch: Math.atan(k), bank: Math.atan((l - r) / (2 * w))}; };
   const A = {data, ground, lift, top, stand, inside, runways, direction, surface, zoneAt, along, across, names: runways.flatMap(r => r.ends.map(e => e.name))};

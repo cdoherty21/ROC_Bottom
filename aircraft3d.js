@@ -97,8 +97,8 @@ function aircraftTyre(){
 }
 export function updateAircraftContact(obj,ground,onGround,low=true){
  if(!onGround){obj.userData.contactShadow?.hide();return;}
- const specs=obj.userData.legs.flatMap(l=>l.userData.wheels.map(w=>({wheel:w,radius:l.userData.r,halfWidth:l.userData.width/2,axis:'z'})));
- (obj.userData.contactShadow??=createWheelContact(obj,specs)).update(ground,true,low);
+ if(!obj.userData.contactShadow){const specs=obj.userData.legs.flatMap(l=>l.userData.wheels.map(w=>({wheel:w,radius:l.userData.r,halfWidth:l.userData.width/2,axis:'z'})));const T=TYPES[obj.userData.type];obj.userData.contactShadow=createWheelContact(obj,specs,{axis:'x',len:T.len*.75,width:Math.max(.8,T.b*.13),opacity:low?.27:.12});}
+ obj.userData.contactShadow.update(ground,true,low);
 }
 export function clearAircraftContact(obj){obj.userData.contactShadow?.dispose();delete obj.userData.contactShadow;}
 function gearLeg(type, x, y, main) { // the leg hangs from its hinge; wheels stand at -h
