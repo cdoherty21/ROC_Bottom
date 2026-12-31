@@ -18,6 +18,7 @@ export function carActionPose(kind, progress){
 }
 // Fictional two-character cinematic prelude, before normal empty-seat boarding.
 export const OCCUPIED_ACTION_SECONDS=1.16;
+export const OCCUPIED_REACTION_SECONDS=.85;
 export function occupiedActionPose(progress){
   const p=Math.max(0,Math.min(1,progress));
   const door=ease(p/.25), emerge=ease((p-.30)/.54), react=ease((p-.12)/.23)*(1-ease((p-.86)/.14));

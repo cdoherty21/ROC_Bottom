@@ -31,7 +31,7 @@ jobs:
           rel=json.loads((site/'release.json').read_text())
           assert rel['commit']=='1650596082c3705778a4ca182301229c48488f06'
           v=rel['version']
-          for src,dst in [('open_world.js','open_world.js'),('car3d.js','car3d.js'),('action_core.mjs','action_core.js'),('world_sim.js','world_sim.js'),('camera_rig.js','camera_rig.js')]:
+          for src,dst in [('open_world.js','open_world.js'),('car3d.js','car3d.js'),('action_core.mjs','action_core.js'),('world_sim.js','world_sim.js'),('camera_rig.js','camera_rig.js'),('play3d.js','play3d.js')]:
               s=Path(src).read_text()
               s=re.sub(r"(['\"])(\/[\w./-]+\.(?:js|mjs))\1",lambda m:m[1]+'.'+m[2].replace('.mjs','.js')+'?v='+v+m[1],s)
               s=re.sub(r"(['\"])(\./[\w-]+\.mjs)\1",lambda m:m[1]+m[2].replace('.mjs','.js')+'?v='+v+m[1],s)

@@ -14,7 +14,7 @@ import {createVehicle, CLASSES, highwayHalf, footprint, vehicleGroundContact, ve
 import {CHARACTER,capsuleHitsPrism,vehiclePrism,hullRing,polygonHitsPrism,vehicleContactEnabled,sweepVehiclePlayer,vehicleImpactVector} from '/collision_core.mjs';
 import {VehicleAudio, vehicleSoundProfile, blip, Footsteps, footstepCue, pistolSound,soundCue,uiSound} from '/sfx.js';
 import {PistolPresenter, pullTrigger, weaponIcon, weaponPhoto} from '/pistol3d.js';
-import {carActionPose, CAR_ACTION_SECONDS, OCCUPIED_ACTION_SECONDS, occupiedActionPose, vehiclePoint, ease} from '/action_core.mjs';
+import {carActionPose, CAR_ACTION_SECONDS, OCCUPIED_ACTION_SECONDS, OCCUPIED_REACTION_SECONDS, occupiedActionPose, vehiclePoint, ease} from '/action_core.mjs';
 import {NIGHT} from '/weather.js';
 import {BikeTraffic,bikeRoutes} from './cyclist_core.mjs';
 import {makeBike,poseBike} from './cyclist3d.js';
@@ -281,7 +281,7 @@ export function createOpenWorld(api) {
       // traffic vehicle to its own simulation instead of deleting its driver.
       const old=occupant.source;
       if(old.e&&old.kind&&Number.isFinite(old.x)&&Math.hypot(old.x-me.x,old.y-me.y)<90&&!traffic.cars.some(c=>c.id===old.id))traffic.cars.push({...old,speed:0,wait:0});
-      root.remove(occupant.model);occupant.model.traverse(o=>o.skeleton?.dispose());occupant=null;
+      root.remove(occupant.model);occupant.model.traverse(o=>o.skeleton?.dispose());occupant=null;delete car.occupantLook;
     }
     if (carBody) { carBody.userData.disposeDoor?.(); carMesh.remove(carBody); }
     carBody = vehicleModel(kind, color, variant, {driver: 'player'}); car.variant = variant; carMesh.add(carBody); carMesh.userData.wheels = carBody.userData.wheels; carMesh.userData.name = carBody.userData.name;
@@ -936,7 +936,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     return true;
   }
   function seatOccupant(look,source) {
-    const model=pedModel(look,null,'commuter');root.add(model);occupant={model,look,source};
+    const model=pedModel(look,null,'commuter');root.add(model);occupant={model,look,source};car.occupantLook=look;
     if(carBody.userData.driver)carBody.userData.driver.visible=false;drawOccupant(0);
   }
   function drawOccupant(dt, stand=null, emerge=0, pose=null) {
@@ -962,7 +962,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   }
   function releaseOccupant(landing) {
     if(!occupant)return;
-    const {model,look,source}=occupant;occupant=null;
+    const {model,look,source}=occupant;occupant=null;delete car.occupantLook;
     const e=source.e, p={id:'ped'+traffic.nextId++,e,s:source.s||0,side:(e?.half||3)+2.2,state:'walk',flee:0,look,...landing};
     if(e)traffic.person(p);else Object.assign(p,{pace:1.3,speed:1.3,act:null,wary:0,motion:0});
     p.persona='commuter';p.fromVehicle=source.id;
@@ -992,7 +992,6 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     if(b.occupied){
       b.preT=Math.min(OCCUPIED_ACTION_SECONDS,b.preT+dt);
       const phase=occupiedActionPose(b.preT/OCCUPIED_ACTION_SECONDS);b.pose=phase.actor;
-      
       carBody.userData.setDoor?.(phase.door);
       if(!b.soundOpen&&phase.door>.16){b.soundOpen=true;soundCue('door-open',{gain:.85});}
       const safe=safeOutside(b.landing);
@@ -1008,7 +1007,17 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       const leanBack=vehiclePoint(car,b.stand.side*(carDims.width*.5+.62+.16*phase.emerge),b.stand.forward);
       const settled=safeOutside(leanBack);
       if(settled){const f=1-Math.exp(-dt*10);me.x+=(settled.x-me.x)*f;me.y+=(settled.y-me.y)*f;me.z=walkGroundAt(me.x,me.y,me.z+.6);me.drawZ=me.z;}
-      if(b.preT>=OCCUPIED_ACTION_SECONDS){releaseOccupant(b.landing);b.occupied=false;b.stand.p={...b.stand.p,x:me.x,y:me.y,z:me.z};b.t=.32*CAR_ACTION_SECONDS;}
+      if(b.preT>=OCCUPIED_ACTION_SECONDS){releaseOccupant(b.landing);b.occupied=false;b.stand.p={...b.stand.p,x:me.x,y:me.y,z:me.z};b.reactionLeft=OCCUPIED_REACTION_SECONDS;b.t=.32*CAR_ACTION_SECONDS;}
+      return true;
+    }
+    if(b.reactionLeft>0){
+      // Hold the wider two-person shot briefly while the existing fall
+      // animation finishes; release into the ordinary seat transfer.
+      b.reactionLeft=Math.max(0,b.reactionLeft-dt);
+      b.pose={door:1,reach:0,seat:0,bend:0,step:0,pull:0};
+      carBody.userData.setDoor?.(1);
+      const face=b.stand.p.heading,turn=Math.atan2(Math.sin(face-me.heading),Math.cos(face-me.heading));
+      me.heading+=turn*(1-Math.exp(-dt*6));
       return true;
     }
     b.t=Math.min(CAR_ACTION_SECONDS,b.t+dt);
@@ -1245,7 +1254,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   // Personal services share the existing parked vehicle, physics and persistent
   // wallet. No new vehicle holder, company ledger, shop business claim or fuel fees.
   function refreshVitals(){const vh=police.hud();if(vh!==vitals._html){vitals.innerHTML=vh;vitals._html=vh;}}
-  function garageCurrent(){return {...car,color:carColor,...(occupant?{occupantLook:occupant.look}:{})};}
+  function garageCurrent(){return {...car,color:carColor};}
   // Preserve a purchased ride before a loaner or story vehicle replaces the
   // single live holder. An unregistered temporary ride never becomes a slot.
   function archiveOwnedRide(){
@@ -1269,6 +1278,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     return {...origin,heading};
   }
   function garageAction(action,id){
+    if(Number.isInteger(car.occupantLook)){toast('This vehicle still has its driver.');return false;}
     const current=garageCurrent(),plan=garagePlan(garage,current,action,id,key=>police.hasPersonal(key));
     if(!plan){toast('That ride or title is unavailable.');return false;}
     // The same safe loaded parking space must fit the replacement vehicle
@@ -1331,7 +1341,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   function personalContext(){
     return {enabled:!api.review&&!api.demoCar&&!api.storyPreview,
       blocked:!!(api.busy?.()||api.failureActive?.()||storyLayer?.working||storyLayer?.enabled&&storyLayer.story.state.active||!!sideLayer?.core?.mission||!!job||police.wanted.stars>0),
-      placed:car.placed,driving,busy:!!(boarding||entering||me.swimming||me.action),speed:chassisSpeed(car),
+      placed:car.placed,driving,busy:!!(Number.isInteger(car.occupantLook)||boarding||entering||me.swimming||me.action),speed:chassisSpeed(car),
       loaded:!!(car.placed&&loaded(car.x,car.y)),distance:Math.hypot(car.x-me.x,car.y-me.y),heightDelta:car.z-me.z,
       cash:police.cash,health:car.health,kind:car.kind,color:carColor,name:carMesh.userData.name,hasPersonal:id=>police.hasPersonal(id)};
   }
@@ -1478,7 +1488,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       me.speed=me.vx=me.vy=me.vz=0;me.crouchOn=false;
       if(carBody.userData.driver)carBody.userData.driver.visible=false;
     },
-    get occupiedEntry(){return {seated:!!occupant,active:!!boarding?.occupied,progress:boarding?.occupied?boarding.preT/OCCUPIED_ACTION_SECONDS:0};}, get driving() { return driving; }, get carLinearSpeed(){return chassisSpeed(car);}, get carCenterZ(){return (car.chassisZ??car.z??me.z)+(carDims.tune?.h??CLASSES[car.kind]?.h??.55);}, get carAction(){return boarding?.pose||storyLayer.workPose()||sideLayer.workPose()||null;}, get boardingView(){return boarding?{kind:boarding.kind,side:boarding.stand.side,x:car.x,y:car.y,z:car.z,heading:car.heading,progress:boarding.t/CAR_ACTION_SECONDS,occupantScene:boarding.landing||null}:null;}, get equipProgress(){return equipMotion>0?1-equipMotion/.52:null;}, cancelInteraction, get seat() { const e = carBody?.userData.eye; return e && [e[0], e[1] - .3, e[2]]; }, get aiming() { return !driving && !boarding && arsenal.current !== 'unarmed'; }, get timeScale() { return wheelOpen && slowmo ? .25 : 1; },
+    get occupiedOnFoot(){return !!(boarding?.occupied||boarding?.reactionLeft>0);}, get occupiedEntry(){return {seated:!!occupant,active:!!boarding?.occupied,progress:boarding?.occupied?boarding.preT/OCCUPIED_ACTION_SECONDS:0};}, get driving() { return driving; }, get carLinearSpeed(){return chassisSpeed(car);}, get carCenterZ(){return (car.chassisZ??car.z??me.z)+(carDims.tune?.h??CLASSES[car.kind]?.h??.55);}, get carAction(){return boarding?.pose||storyLayer.workPose()||sideLayer.workPose()||null;}, get boardingView(){return boarding?{kind:boarding.kind,side:boarding.stand.side,x:car.x,y:car.y,z:car.z,heading:car.heading,progress:boarding.t/CAR_ACTION_SECONDS,occupantScene:boarding.landing||null}:null;}, get equipProgress(){return equipMotion>0?1-equipMotion/.52:null;}, cancelInteraction, get seat() { const e = carBody?.userData.eye; return e && [e[0], e[1] - .3, e[2]]; }, get aiming() { return !driving && !boarding && arsenal.current !== 'unarmed'; }, get timeScale() { return wheelOpen && slowmo ? .25 : 1; },
     weaponPose, viewWeapon, get sights(){return sights;}, get wheelOpen(){return wheelOpen;}, pistol, get pistolStance() { return pistol.stance; },
     ringo, missions, story:storyLayer, personalProgression, sideMissions:sideLayer, explorer, car, traffic, cyclists, arsenal, nav, targets, command, enterCar, exitCar, releaseAt, vehicleCollisionShapes, interact, fire, items, openWheel, closeWheel, police, junctions3d, graph: () => graph, punch, inReach, strike,
     hurt: (amount, why) => police.hurt(amount, why),

@@ -53,7 +53,7 @@ assert.equal(ctx.occupant.model,actor);assert.equal(traffic.peds.length,0);
   assert.ok(carMesh.visible,'the vehicle remains visible throughout the transfer');
   assert.ok(ctx.occupant,'driver remains seated during initial door motion');
   assert.equal(crimes.length,0);
-  for(let i=0;i<80;i++)if(ctx.boarding)vm.runInContext('advanceBoarding(1/30)',ctx);
+  for(let i=0;i<110;i++)if(ctx.boarding)vm.runInContext('advanceBoarding(1/30)',ctx);
   assert.equal(ctx.driving,true);assert.equal(hero.root.visible,false);
   assert.equal(ctx.occupant,null);assert.equal(traffic.peds.length,1);assert.equal(traffic.peds[0].state,'down');assert.equal(pedPool.values().next().value,actor);assert.deepEqual(crimes,['assault']);
   assert.equal(door,0,'the actual hinge closes');
