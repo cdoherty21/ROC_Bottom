@@ -37,7 +37,7 @@ jobs:
               return s
           for src in ['play3d.js','street_horizon3d.js','street_horizon_core.mjs']:
               (before/src.replace('.mjs','.js')).write_text(rewrite(subprocess.check_output(['git','show','fe0675a962eb12eaac358d44bbd4d227d248eb0b:'+src]).decode()))
-          files=['aircraft3d.js','airport3d.js','airport_core.mjs','flight3d.js','open_world.js','play3d.js','road_surface3d.js','road_surface_core.mjs','vehicles.js','wheel_contact3d.js']
+          files=['aircraft3d.js','airport3d.js','airport_core.mjs','flight3d.js','open_world.js','play3d.js','road_surface3d.js','road_surface_core.mjs','vehicles.js','wheel_contact3d.js','rapier_world.mjs','tire_fx3d.js','tire_fx_core.mjs']
           names={f.replace('.mjs','.js') for f in files}
           for x in before.iterdir():
               if x.name not in names:(after/x.name).symlink_to(x)

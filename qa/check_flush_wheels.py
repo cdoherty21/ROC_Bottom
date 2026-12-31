@@ -54,7 +54,10 @@ with sync_playwright() as p:
    print(name,"drive",drive,flush=True);assert drive["dist"]>.5
    page.wait_for_timeout(1200);car=page.evaluate("""()=>{const r=roc3d,o=r.ow(),c=o.car,root=r.scene.getObjectByName('open-world'),v=root.children.find(q=>q.userData.wheels&&q.visible);if(!v)throw Error('No car model');v.updateMatrixWorld(true);let shadow=null;v.traverse(q=>{if(q.name==='Surface-conforming wheel contact shadows')shadow=q;});const wheels=v.userData.wheels.map(w=>{let min=Infinity,n=0;w.traverse(m=>{if(!m.isMesh)return;const a=m.geometry.attributes.position;for(let j=0;j<a.count;j++){const q=m.position.clone().fromBufferAttribute(a,j).applyMatrix4(m.matrixWorld);min=Math.min(min,q.y-r.vehicleGroundAt(q.x,-q.z,c.z+.6));n++;}});return{min,n};});let error=0,n=0;if(shadow?.visible){const p=shadow.geometry.attributes.position,al=shadow.geometry.attributes.color;for(let i=0;i<p.count;i++){if(al.getW(i)<=0)continue;const q=shadow.position.clone().fromBufferAttribute(p,i).applyMatrix4(shadow.matrixWorld);error=Math.max(error,Math.abs(q.y-r.vehicleGroundAt(q.x,-q.z,c.z+.6)-.003));n++;}}return{x:c.x,y:c.y,z:c.z,h:c.heading,wheels,shadow:!!shadow?.visible,error,n};}""")
    print(name,"car contact",car,flush=True);assert min(w["min"] for w in car["wheels"])>-.03
-   if name=="after":assert car["shadow"] and car["error"]<.006,car
+   if name=="after":
+    assert car["shadow"] and car["error"]<.006,car
+    fx=page.evaluate("()=>roc3d.ow().tireFX");print("combined tire FX",fx,flush=True);assert fx and fx["draws"]<=2 and 0<=fx["marks"] and 0<=fx["puffs"],fx
+    car["tireFX"]=fx
    car["render"]=savepic(page,name+"-car-wheels",dict(x=car["x"],y=car["y"],g=car["z"],dx=.6,dy=.62,dz=4.6,look=.55,fov=53))
    roads=page.evaluate("""()=>{const byChunk={};let triangles=0,area=0,calls=0,settled=0,total=0;for(const [id,c] of roc3d.chunks){if(!c.group)continue;let q0={triangles:0,area:0,calls:0,settled:0,total:0};c.group.traverse(q=>{if(!q.isMesh||![0xe1ddd3,0xdbb250,0x4f9a52].includes(q.material?.color?.getHex()))return;const p=q.geometry.attributes.position?.array;if(!p)return;q0.calls++;q0.triangles+=p.length/9;q0.settled+=q.geometry.userData.paintSettled?.settled||0;q0.total+=p.length/3;for(let i=0;i+8<p.length;i+=9)q0.area+=Math.abs((p[i+3]-p[i])*(p[i+8]-p[i+2])-(p[i+5]-p[i+2])*(p[i+6]-p[i]))*.5;});byChunk[id]=q0;triangles+=q0.triangles;area+=q0.area;calls+=q0.calls;settled+=q0.settled;total+=q0.total;}return{triangles,area,calls,settled,total,byChunk};}""")
    print(name,"roads paint",roads,flush=True)
@@ -63,7 +66,7 @@ with sync_playwright() as p:
     assert abs(plane["paintTotalArea"]/report["before"]["plane"]["paintTotalArea"]-1)<.015,(plane,report["before"]["plane"])
     old=report["before"]["roads"]["byChunk"];shared=set(old)&set(roads["byChunk"]);assert len(shared)>=4
     for id in shared:
-     a,b=old[id],roads["byChunk"][id];assert a["triangles"]==b["triangles"] and a["calls"]==b["calls"] and abs(a["area"]-b["area"])<.00001,(id,a,b)
+     oldTile,newTile=old[id],roads["byChunk"][id];assert oldTile["triangles"]==newTile["triangles"] and oldTile["calls"]==newTile["calls"] and abs(oldTile["area"]-newTile["area"])<.00001,(id,oldTile,newTile)
     assert roads["settled"]>0,roads
     print("Matched road paint topology preserved",len(shared),"tiles",sum(old[x]["triangles"] for x in shared),"triangles",sum(roads["byChunk"][x]["settled"] for x in shared),"settled vertices",flush=True)
   finally:b.close();server.shutdown()
