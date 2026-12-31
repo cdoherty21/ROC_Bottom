@@ -99,27 +99,27 @@ export const SIDE_MISSIONS=[
  ])
 ,
  {...base('SM19','Special Delivery','Rochester Public Market public event area','Community supply helper',ash,
-   'Help move two fictional community-event supply boxes to the labeled staging area. No private mail, addresses or real delivery schedule.',35,'Community delivery badge',[
+   'The market crew needs two supply boxes moved before the stalls open. Give them a hand at the marked staging area.',35,'Community delivery badge',[
    pick(p(604.5,1389.3),'Pick up a marked event supply box','crate'),place(p(605.7,1361.6),'Set it on the event supply marker','crate'),
    pick(p(627.8,1360.1),'Collect the second event box','redCrate'),place(ash,'Return it to the community staging marker','redCrate')
  ]),workerRoles:['mail','parcel','supply']},
  {...base('SM20','Leaf It Better','Highland Park public approach','Park helper',highland,
-   'Gather the two game-only garden demonstration items and place them at the volunteer station.',30,'Park helper badge',[
+   'Two garden displays were set down in the wrong spots. Bring them back to the park volunteer station.',30,'Park helper badge',[
    pick(p(-957.5,-2625.6),'Collect the green garden-sample box','crate'),place(highland,'Take it to the volunteer station','crate'),
    pick(p(-977,-2628.9),'Collect the labeled garden display','flower'),place(highland,'Return the display to the station','flower')
  ]),workerRoles:['landscaping','parks','leaf','sweeper']},
  {...base('SM21','ROC at Work','Fairport canal promenade','Community event maintenance helper',lift,
-   'Help a make-believe neighborhood event by arranging two demonstration signs on marked public paths. No real worksite or infrastructure operation.',35,'Community maintenance badge',[
+   'The neighborhood event needs two direction signs set up. Carry the labeled boards to the marked display spots.',35,'Community maintenance badge',[
    pick(lift,'Collect a labeled demonstration sign','card'),place(p(12354.6,-6050.6),'Set the first sign at the display marker','card'),
    pick(p(12345.1,-6048.8),'Collect a second display sign','card'),place(p(12355,-6027.5),'Set the second sign at the marker','card')
  ]),workerRoles:['construction','utility','salt']},
  {...base('SM22','Sort It Out','Fairport village landing','Community recycling helper',landing,
-   'Carry two game-only demonstration recycling samples to the reuse display. One-off optional volunteer task, not a business career.',30,'Recycling helper badge',[
+   'The volunteers have a wood sample and a metal sample to sort for the reuse display. Help them get both in the right place.',30,'Recycling helper badge',[
    pick(p(12345.4,-6259),'Pick up a labeled wood-sample box','crate'),place(p(12327.8,-6258.3),'Set the sample at the reuse display','crate'),
    pick(p(12322.8,-6229.3),'Pick up a labeled metal sample','metal'),place(p(12334.7,-6206),'Set the sample at recycling display','metal')
  ]),workerRoles:['refuse']},
  {...base('SM23','On the Road Again','Penfield public trail approach','Roadside volunteer',p(15162.704,-2838.274),
-   'Brief fictional parts-counter identification challenge with game tokens, not actual road repairs.',35,'Roadside helper badge',[
+   'The roadside volunteer brought a set of tokens for the parts-counter challenge. Pick the right one.',35,'Roadside helper badge',[
    quiz(p(15162.704,-2838.274),'Which illustrated game token is labelled roadside assistance?', ['Roadside assistance','Concert ticket','Garden display'],0,'card')
  ]),workerRoles:['tow']}
 ];

@@ -58,3 +58,17 @@ for(const [role,config] of Object.entries(CITY_SERVICE)){
 }
 assert.ok(!serviceOnDuty('school',12,'summer','sun'));assert.ok(!serviceOnDuty('salt',11,'summer','snow'));assert.ok(!serviceOnDuty('leaf',11,'winter','snow'));
 console.log('All service role motion/duty tests',JSON.stringify(roleRuns));
+
+// Greg's existing fictional winter driveway worker and the new ordinary
+// service fleet share the same car population, with distinct role/mesh state.
+const wg=roadGraph([{id:'street',points:[[0,0],[240,0]],highway:'residential',oneway:true,driveTags:{lanes:'1'}},
+ {id:'mapped-drive',points:[[65,10],[65,50]],highway:'service',oneway:false,driveTags:{service:'driveway'}}]);
+const winter=new Traffic(wg,{maxCars:2,maxPeds:3,regional:true,seed:19});
+winter.serviceSites=sites;const we=wg.edges[0];winter.cars=[{...lanePoint(we,30,0,along),id:'car1',kind:'van',service:'mail',serviceNext:0,e:we,s:30,speed:5,pace:1,fuelLitres:30,wait:0}];
+const winterCtx={...ctx,player:{x:40,y:8},hidden:()=>true,season:'winter',weather:'snow',snow:1,gregCap:1,carCap:2,gregDriveAllowed:()=>true};
+winter.update(.05,winterCtx);
+assert.ok(winter.cars.some(c=>c.gregJob),'Greg source driveway worker must coexist');
+assert.ok(winter.cars.some(c=>c.service==='mail'),'postal role must coexist');
+assert.ok(winter.cars.every(c=>!(c.gregJob&&c.service)));
+assert.ok(winter.cars.length<=2);
+console.log('Combined distinct Greg and postal workers remain within the same two-car cap.');
