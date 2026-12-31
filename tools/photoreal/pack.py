@@ -65,7 +65,7 @@ def main():
     cx = np.stack([R[:, 0]+.5, R[:, 0]+R[:, 2]-.5, R[:, 0]+R[:, 2]-.5, R[:, 0]+.5], 1); cy = np.stack([R[:, 1]+.5, R[:, 1]+.5, R[:, 1]+R[:, 3]-.5, R[:, 1]+R[:, 3]-.5], 1)
     a['l'][..., 0] = np.round(cx/S*65535); a['l'][..., 1] = np.round(cy/HT*65535); a['x'] = X; (WEB/'mesh.bin.gz').write_bytes(__import__('gzip').compress(a.tobytes(), 9, mtime=0)); (WEB/'mesh.bin').unlink(missing_ok=True)
     groups = [dict(mat=n, start=int(np.searchsorted(M, i)), count=int((M == i).sum())) for i, n in enumerate(sc.MATS) if (M == i).any()]; Q = len(P)
-    json.dump(dict(quads=Q, stride=36, groups=groups, sun=SUN.tolist(), sunColor=SUNC.tolist(), lightMax=LM, skyMax=2., cars=[dict(zip(('body', 'paint', 'x', 'y', 'deg', 'wheel'), c)) for c in sc.CARS], tint={k: hexl(v).round(4).tolist() for k, v in TINT.items()}), open(WEB/'scene.json', 'w'))
+    json.dump(dict(quads=Q, stride=36, flagUVVersion=1, groups=groups, sun=SUN.tolist(), sunColor=SUNC.tolist(), lightMax=LM, skyMax=2., cars=[dict(zip(('body', 'paint', 'x', 'y', 'deg', 'wheel'), c)) for c in sc.CARS], tint={k: hexl(v).round(4).tolist() for k, v in TINT.items()}), open(WEB/'scene.json', 'w'))
     subprocess.call(['ls', '-la', str(WEB)])
 
 if __name__ == '__main__':
