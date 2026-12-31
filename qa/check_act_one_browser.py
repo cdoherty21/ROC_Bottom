@@ -45,7 +45,14 @@ def at_target():
  t=info()['target'];travel(t['x'],t['y']);
  # Wait for the authored offset to resolve against loaded rendered surface.
  wait('()=>{const l=roc3d.ow().story,t=l.target();return t&&Number.isFinite(t.z)}',90000)
- t=info()['target'];place(t['x'],t['y'],t['site']['heading'],1.3);page.wait_for_timeout(250);return t
+ t=info()['target'];h=t['site']['heading'];
+ if info()['stage']['type']=='work':
+  for sign in [1,-1]:
+   try:place(t['x']-math.sin(h)*1.7*sign,t['y']+math.cos(h)*1.7*sign,h+sign*math.pi/2,.4);break
+   except Exception:continue
+  else:place(t['x'],t['y'],h,1.3)
+ else:place(t['x'],t['y'],h,1.3)
+ page.wait_for_timeout(250);return t
 
 def advanced(before):
  wait('p=>{const s=roc3d.ow().story.story.state;return s.index>p.index||s.step>p.step||s.work>p.work}',90000,arg=before)
@@ -134,7 +141,9 @@ try:
      elif typ=='call':page.wait_for_selector('#story-phone:not([hidden])');shot(f'm{mid}-call');page.get_by_role('button',name='Answer message',exact=True).click()
      elif typ=='scene':page.wait_for_selector('#story-phone.act-cinematic:not([hidden])');i=0
      if typ=='scene':
-      while page.locator('[data-action=scene-next]').count():shot(f'm{mid}-scene-{i}');page.locator('[data-action=scene-next]').click();i+=1
+      while page.locator('#story-phone:not([hidden]) [data-action=scene-next]').is_visible():
+       shot(f'm{mid}-scene-{i}');page.locator('#story-phone:not([hidden]) [data-action=scene-next]').click();i+=1
+      assert i in (2,3),f'Unexpected cinematic page count: {i}'
      if typ=='vehicle':
       # AssignStoryVehicle is the real gate; if it refuses, this is a real bug.
       wait('p=>roc3d.ow().story.story.state.step>p.step',35000,arg=old);assert page.evaluate('()=>roc3d.ow().car.storyToken')==q['token'];shot(f'm{mid}-vehicle-{old["step"]}')
@@ -144,6 +153,7 @@ try:
     if not checkpoint_done and p['active'] and p['step']>=2:
      checkpoint_done=True;before=p.copy();page.evaluate('roc3d.writeSave()');reload_title(mid);after=info()['state'];assert (before['index'],before['step'],before['work'],before.get('vehicleToken'))==(after['index'],after['step'],after['work'],after.get('vehicleToken'));record(f'checkpointReload{mid}',after)
    p=info()['state'];assert p['index']==mid and not p['active'];report['missions'].append({'id':mid,'earned':p['earned'],'cash':page.evaluate('roc3d.ow().police.cash')});record('missions',report['missions']);shot(f'm{mid}-complete');
+   page.evaluate('roc3d.writeSave()');(out/f'save-after-m{mid}.json').write_text(json.dumps(page.evaluate('()=>Object.fromEntries(Object.keys(localStorage).map(k=>[k,localStorage.getItem(k)]))')))
    if mid<5:
     # Free roam stays live before the explicit next acceptance. Reload title to
     # check locked/current/complete progression and accept the next invitation.
