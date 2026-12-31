@@ -4,9 +4,11 @@ import * as THREE from '/vendor/three.module.min.js';
 import {CONNOR,makeHuman,Animator,reachArmTo} from '/connor.js';
 import {humanoidReady,makeSkinned,ClipAnimator} from '/humanoid.js';
 import {CAST} from '/story_campaign.mjs';
+import {vehicleModel} from '/vehicles.js';
+import {shrubMesh} from '/shrub3d.js';
 import {makeScenePlan,lineDuration,shotStyle} from '/story_cinematic_core.mjs';
 export const CUTSCENE_CSS=`
-body.roc-cutscene #open-map,body.roc-cutscene #prompt,body.roc-cutscene #card,body.roc-cutscene #toast,body.roc-cutscene #target,body.roc-cutscene #hud,body.roc-cutscene #nav,body.roc-cutscene #help,body.roc-cutscene #minimap,body.roc-cutscene #sources,body.roc-cutscene #ow-hud,body.roc-cutscene #ow-vitals,body.roc-cutscene #ow-drive,body.roc-cutscene #ow-prompt,body.roc-cutscene #ow-crosshair,body.roc-cutscene .roc-touch{visibility:hidden!important}
+body.roc-cutscene #open-map,body.roc-cutscene #prompt,body.roc-cutscene #card,body.roc-cutscene #toast,body.roc-cutscene #target,body.roc-cutscene #hud,body.roc-cutscene #nav,body.roc-cutscene #help,body.roc-cutscene #minimap,body.roc-cutscene #sources,body.roc-cutscene #ow-hud,body.roc-cutscene #ow-vitals,body.roc-cutscene #ow-drive,body.roc-cutscene #ow-prompt,body.roc-cutscene #ow-crosshair,body.roc-cutscene .roc-touch,body.roc-cutscene .tc,body.roc-cutscene #tc-ring,body.roc-cutscene #gs-loc{visibility:hidden!important}
 #story-phone.roc-cutscene-ui{display:block;padding:0;background:linear-gradient(180deg,#020305 0%,#020305 7%,transparent 23%,transparent 63%,#020407bc 83%,#020305 100%);backdrop-filter:none;align-items:stretch;justify-content:stretch}
 #story-phone.roc-cutscene-ui .story-device{position:absolute;inset:0;width:100%;height:100%;max-width:100%;padding:0;background:transparent;box-shadow:none;border:0;border-radius:0}
 #story-phone.roc-cutscene-ui .story-device:before,#story-phone.roc-cutscene-ui .ph-status,#story-phone.roc-cutscene-ui .ph-nav,#story-phone.roc-cutscene-ui .ph-system{display:none}
@@ -64,15 +66,15 @@ function buildSet(scene,plan){
   const plane=(w,h,x,y,z,mat,rx=-Math.PI/2,parent=root)=>{const a=m(new THREE.Mesh(track(new THREE.PlaneGeometry(w,h)),mat),x,y,z,parent);a.rotation.x=rx;return a;};
   const wood=material(0xffffff,{map:track(texture('wood','#916f4f'))}),dark=material(0x373638),steel=material(0x808887,{metalness:.72,roughness:.45}),cream=material(0xc7bb9f),wall=material(0xffffff,{map:track(texture(k==='depot'||k==='basement'?'block':'wall',p.wall))}),trim=material(p.trim),
     floor=material(0xffffff,{map:track(texture(k==='home'?'wood':k==='casino'?'rug':'grain',p.floor))}),soft=material(k==='casino'?0x463839:0x727d72,{roughness:.94});
-  box(12,.08,12,0,-.04,0,floor);
+  box(24,.08,24,0,-.04,0,floor);
   const outdoor=k==='yard'||k==='lawn'||k==='meeting';
   if(outdoor){
     // Three fictional exterior set façades: siding, lawn, driveway, garage.
     scene.background=new THREE.Color(0x777e8b);scene.fog=new THREE.Fog(0x777e8b,14,40);
     box(12,.055,5,0,.005,-2.7,material(0x77736c,{map:track(texture('grain','#a6a299'))}));
-    box(10,3.3,.24,0,1.65,-5.0,wall);
-    for(let y=.18;y<3.1;y+=.18)box(10,.021,.035,0,y,-4.86,trim);
-    box(11,.18,.55,0,3.2,-4.9,wood);box(11,.22,1.9,0,3.45,-5.3,dark);
+    box(15,3.3,.24,0,1.65,-5.0,wall);
+    for(let y=.18;y<3.1;y+=.18)box(15,.021,.035,0,y,-4.86,trim);
+    box(15,.18,.55,0,3.2,-4.9,wood);box(15,.22,1.9,0,3.45,-5.3,dark);
     for(const x of [-3.15,2.8]) {
       box(1.8,1.45,.12,x,1.7,-4.83,trim);box(1.65,1.3,.13,x,1.7,-4.75,basic(0x536879));
       box(.065,1.3,.15,x,1.7,-4.70,cream);box(1.65,.055,.15,x,1.7,-4.70,cream);
@@ -80,13 +82,15 @@ function buildSet(scene,plan){
     }
     box(.96,2.2,.18,-.1,1.1,-4.77,wood);box(.13,2.3,.22,-.66,1.15,-4.73,cream);box(.13,2.3,.22,.46,1.15,-4.73,cream);
     for(let x=-5;x<=5;x+=.85){const h=0.78+Math.sin(x*2)*.2;box(.045,h,.065,x,h/2,-5.9,cream);}
-    // Shrub clusters and low planter add depth without traffic or world streaming.
-    const bush=material(0x536448),geo=track(new THREE.IcosahedronGeometry(.43,1));for(const x of [-4.8,-2,-1.1,4.2])for(let j=0;j<5;j++)m(new THREE.Mesh(geo,bush),x+Math.sin(j*3)*.37,.35+Math.cos(j*5)*.12,-4.45+Math.cos(j)*.28);
-    // Mario's front lawn remains visibly outdoors; parked fictional car silhouette.
+    // Reuse the game's existing photographic leaf atlas and genuine vehicle
+    // models rather than stand-ins with solid shrub balls or block-shaped cars.
+    const plants=shrubMesh([-6.3,-4.8,-2,-1.1,4.2,6.3].map((x,i)=>[x,4.45,0,.48,.72,i+117,85]),true,true);
+    if(plants){root.add(plants);resources.add(plants.geometry);}
     if(k==='lawn'){
-      const car=material(0x4b5963,{metalness:.66,roughness:.45}),glass=material(0x24343d,{roughness:.2,metalness:.32});
-      for(const x of [-4.2,3.85]){box(1.7,.63,3.7,x,.54,-2.9,car);box(1.48,.53,1.9,x,1.04,-3.02,glass);box(1.5,.065,1.75,x,1.32,-3.02,car);
-        for(const s of [-1,1])for(const z of [-4.1,-1.7]){const wh=cyl(.28,.28,.15,x+s*.79,.29,z,dark);wh.rotation.z=Math.PI/2;}}
+      for(const [x,kind,color,variant] of [[-3.65,'sedan',0x4b5963,5],[3.85,'suv',0x776750,12]]){
+        const car=vehicleModel(kind,color,variant,{low:true,parked:true,far:false});car.position.set(x,0,-2.65);car.rotation.y=x<0?1.03:-.88;root.add(car);
+        resources.add({dispose(){car.userData.disposeGroundContact?.();}});
+      }
     }
   }else{
     // The cinematic set is an intentionally separate fictional composition.
@@ -122,6 +126,12 @@ function buildSet(scene,plan){
         box(1.4,1.65,.62,x,.82,-4.65,material(0x4c3c43));box(1.31,.78,.04,x,1.45,-4.30,basic(0x364a53));box(1.31,.055,.07,x,1.1,-4.26,trim);
       }
       box(4.1,.04,.05,0,2.95,-5.62,basic(0xebc37f));box(4.1,.04,.05,0,2.7,-5.62,basic(0xebc37f));
+      box(12,3.6,.22,0,1.8,5.8,wall);box(.22,3.6,12,-6.0,1.8,0,wall);box(.22,3.6,12,6.0,1.8,0,wall);
+      for(let i=0;i<9;i++){const x=-5+i*1.2;box(.12,3.2,.16,x,1.6,5.63,trim);}
+      for(const x of [-3.9,-1.95,1.95,3.9]){
+        box(1.4,1.65,.62,x,.82,4.6,material(0x4c3c43));box(1.31,.78,.04,x,1.45,4.25,basic(0x364a53));box(1.31,.055,.07,x,1.1,4.21,trim);
+      }
+      box(4.1,.04,.05,0,2.95,5.62,basic(0xebc37f));box(4.1,.04,.05,0,2.7,5.62,basic(0xebc37f));
     }
   }
   // Motivated soft key + rim. Only a small, off-world scene is drawn.
@@ -138,8 +148,9 @@ function buildSet(scene,plan){
     const crate=material(0x68543d,{map:track(texture('wood','#9d815a'))}),paper=material(0x91a88d),strap=material(0xd4cba0),leather=material(0x663938);
     box(.98,.06,.62,0,.89,.15,crate);for(const x of [-.47,.47])box(.06,.31,.62,x,1.04,.15,crate);for(const z of [-.13,.43])box(.88,.31,.06,0,1.04,z,crate);
     const lid=new THREE.Group();lid.position.set(0,1.205,-.135);root.add(lid);box(.985,.055,.625,0,0,.31,wood,lid);props.lid=lid;
-    for(let i=0;i<6;i++){const x=(i%3-1)*.24,z=.045+Math.floor(i/3)*.23;box(.195,.075,.145,x,.97,z,paper);box(.055,.079,.148,x,.97,z,strap);for(let j=0;j<3;j++)box(.196,.003,.146,x,.934+j*.017,z,cream);}
+    for(let i=0;i<6;i++){const x=(i%3-1)*.24,z=.045+Math.floor(i/3)*.23;box(.195,.075,.145,x,.97,z,paper);box(.045,.079,.148,x,.97,z,strap);for(let j=0;j<3;j++)box(.196,.003,.146,x,.934+j*.017,z,cream);}
     const ledger=box(.25,.052,.31,.26,1.032,.20,leather);ledger.rotation.y=-.14;box(.22,.028,.28,.26,1.02,.2,cream);
+    const ledgerLabel=document.createElement('canvas');ledgerLabel.width=192;ledgerLabel.height=128;const lc=ledgerLabel.getContext('2d');lc.fillStyle='#633b35';lc.fillRect(0,0,192,128);lc.strokeStyle='#c8ae74';lc.strokeRect(7,7,178,114);lc.fillStyle='#e5ce9c';lc.font='bold 24px Georgia';lc.textAlign='center';lc.fillText('LEDGER',96,72);const lt=track(new THREE.CanvasTexture(ledgerLabel));lt.colorSpace=THREE.SRGBColorSpace;const cover=plane(.22,.15,.26,1.06,.2,basic(0xffffff,{map:lt}),-Math.PI/2,root);cover.rotation.z=.14;
   }
   if(plan.art?.startsWith('cards')||plan.art==='loss'){
     const felt=material(0x24493a,{roughness:.99,map:track(texture('grain','#a9b3a5'))});
@@ -148,7 +159,7 @@ function buildSet(scene,plan){
     const f=cyl(1.22,1.22,.018,0,.941,0,felt,root,48);f.scale.z=.78;
     cyl(.20,.33,.82,0,.4,0,dark);
     const chairs=[[-.75,.92],[.75,.92],[0,-.91]];
-    for(const [x,z] of chairs){const chair=new THREE.Group();chair.position.set(x,0,z);chair.rotation.y=z<0?Math.PI:0;root.add(chair);box(.51,.09,.48,0,.45,0,soft,chair);box(.5,.61,.11,0,.78,.25,soft,chair);for(const ax of [-.19,.19])for(const az of [-.18,.18])box(.055,.44,.055,ax,.22,az,steel,chair);}
+    for(const [x,z] of chairs){const chair=new THREE.Group();chair.position.set(x,0,z);chair.rotation.y=z<0?Math.PI:0;root.add(chair);box(.51,.09,.48,0,.45,0,soft,chair);if(z<0)box(.5,.61,.11,0,.78,.25,soft,chair);for(const ax of [-.19,.19])for(const az of [-.18,.18])box(.055,.44,.055,ax,.22,az,steel,chair);}
     function card(rank,suit,x,z,tilt,flip=false){
       const c=document.createElement('canvas');c.width=128;c.height=192;const g=c.getContext('2d');g.fillStyle='#f4f0de';g.fillRect(0,0,128,192);g.strokeStyle='#ccc2ae';g.lineWidth=4;g.strokeRect(2,2,124,188);g.fillStyle=suit==='♥'||suit==='♦'?'#8c2933':'#20252b';g.font='bold 31px Georgia';g.fillText(rank,10,36);g.font='36px Georgia';g.fillText(suit,10,70);g.font='62px Georgia';g.textAlign='center';g.fillText(suit,64,119);const tex=track(new THREE.CanvasTexture(c));tex.colorSpace=THREE.SRGBColorSpace;
       const mat=basic(0xffffff,{map:tex,side:THREE.DoubleSide}),back=material(0x633342),group=new THREE.Group();group.position.set(x,.957,z);group.rotation.y=tilt;root.add(group);plane(.22,.33,0,.008,0,mat,-Math.PI/2,group);box(.22,.01,.33,0,.001,0,back,group);if(flip)props.last=group;return group;
@@ -199,8 +210,8 @@ function phoneProp(scene,person,resources){
 }
 function positionPhone(ph,blend){
   if(!ph)return;
-  const {person,body,arm}=ph,a=person.a;a.updateMatrixWorld(true);const p=a.localToWorld(V(.19,1.48,-.19));
-  if(arm){reachArmTo(arm,p,blend*.85);arm.hand.getWorldPosition(body.position);arm.hand.getWorldQuaternion(body.quaternion);body.position.add(V(0,.03,0));}
+  const {person,body,arm}=ph,a=person.a;a.updateMatrixWorld(true);const p=a.localToWorld(V(.19,1.47,-.15));
+  if(arm){reachArmTo(arm,p,blend*.85);arm.hand.getWorldPosition(body.position);body.position.add(V(0,.06,-.045).applyQuaternion(a.quaternion));body.quaternion.copy(a.quaternion).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-.13,-.58,-.12)));}
   else{body.position.copy(p);body.rotation.y=a.rotation.y;}
   body.visible=true;
 }
@@ -208,7 +219,7 @@ function disposeActors(list){
   for(const {a,rig,anim} of list){anim?.mixer?.stopAllAction();if(rig?.model)anim?.mixer?.uncacheRoot(rig.model);
     // Some meshes share the licensed template geometry/textures. Only dispose
     // per-instance materials and skeletons; never poison the shared model bank.
-    a.traverse(o=>{if(o.isSkinnedMesh)o.skeleton?.dispose();if(o.isMesh){for(const m of Array.isArray(o.material)?o.material:[o.material])m?.dispose?.();}});
+    a.traverse(o=>{if(o.isSkinnedMesh)o.skeleton?.dispose();if(o.isMesh){if(!rig?.skinned)o.geometry?.dispose?.();for(const m of Array.isArray(o.material)?o.material:[o.material])m?.dispose?.();}});
     a.removeFromParent();
   }
 }
@@ -216,7 +227,7 @@ function shot(plan,list,index){
   const style=shotStyle(plan,index),person=list.find(p=>p.id===plan.lines[index]?.actor)||list[0],other=list.find(p=>p!==person)||person;
   if(style==='insert'){
     if(plan.art?.startsWith('cards'))return {at:V(.24,2.7,.48),look:V(.08,.95,-.06),fov:38};
-    return {at:V(.55,1.72,1.94),look:V(.00,1.04,.16),fov:40};
+    return {at:V(.22,2.53,1.16),look:V(0,1.03,.15),fov:36};
   }
   if(style==='establish')return {at:V(.1,1.68,4.75),look:V(0,1.0,-.15),fov:45};
   const p=person.pos,seat=person.pose==='seated',head=seat?1.26:1.61;
@@ -286,7 +297,7 @@ export function createStoryCinematics({makeActor}){
       }
       positionPhone(a.phone,Math.min(1,a.total*2.3));
       if(a.props.lid)a.props.lid.rotation.x=-(a.plan.art==='cash'?1.55:Math.min(1.45,Math.max(0,a.total-.45)*1.35));
-      if(a.props.last){const reveal=a.plan.art==='cards21'||a.plan.art==='loss';a.props.last.visible=reveal;if(reveal)a.props.last.rotation.x=Math.max(0,-Math.PI*(1-Math.min(1,a.total/.7)));}
+      if(a.props.last){const reveal=a.plan.art==='cards21'||a.plan.art==='loss';a.props.last.visible=reveal;if(reveal){const flip=a.plan.art==='loss'?0:Math.PI*(1-Math.min(1,a.total/.85));a.props.last.rotation.x=flip;a.props.last.position.y=.957+Math.sin(flip)*.17;}}
     }
     const s=a.shot,aspect=Math.max(.4,canvas.clientWidth/Math.max(1,canvas.clientHeight));a.camera.aspect=aspect;a.camera.fov=Math.min(64,s.fov*(aspect<1.1?1.28:1));
     const glide=Math.min(.15,a.age*.022),dir=s.look.clone().sub(s.at).normalize();
@@ -296,5 +307,5 @@ export function createStoryCinematics({makeActor}){
     try{renderer.render(a.scene,a.camera);}finally{renderer.toneMappingExposure=oldExposure;}
     return true;
   }
-  return {start,stop,action,draw,get active(){return !!active;},get debug(){const a=active;return a?{key:a.key,index:a.index,style:shotStyle(a.plan,a.index),scene:a.plan.set,art:a.plan.art,actors:a.list.map(p=>p.id),done:a.done,voice:!!a.audio}:null;}};
+  return {start,stop,action,draw,get active(){return !!active;},get debug(){const a=active;return a?{key:a.key,index:a.index,style:shotStyle(a.plan,a.index),scene:a.plan.set,art:a.plan.art,actors:a.list.map(p=>p.id),done:a.done,voice:!!a.audio,voicePlaying:!!a.audio&&!a.audio.paused&&a.voiceStarted&&!a.voiceFailed,voiceTime:a.audio?.currentTime??0,voiceReadyState:a.audio?.readyState??0}:null;}};
 }

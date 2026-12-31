@@ -33,7 +33,12 @@ try:
         page.evaluate('''()=>{const r=roc3d,t=r.ow().story.target(),m=r.me;for(let n=0;n<16;n++){const a=n*Math.PI/8,x=t.x+Math.cos(a)*1.6,y=t.y+Math.sin(a)*1.6,g=r.walkGround(x,y,m.z+2);if(Number.isFinite(g)&&!r.characterSolid(x,y,g,{includeOccupied:true})){Object.assign(m,{x,y,z:g,drawZ:g,speed:0,vx:0,vy:0,vz:0,grounded:true});return;}}throw Error('No safe authored fixture pose')}''')
         page.keyboard.press('e');check(page,'roc3d.ow().story.cinematic.active')
         before=page.evaluate('JSON.stringify(roc3d.ow().story.story.state)')
-        page.locator('[data-action=cut-line]').click()
+        voice_available=page.evaluate("fetch('./act_one_voice.js').then(r=>r.ok).catch(()=>false)")
+        if voice_available:
+            check(page,'roc3d.ow().story.cinematic.debug.voiceTime>.04&&roc3d.ow().story.cinematic.debug.voiceReadyState>=2',20000)
+            report['voicePlayback']=page.evaluate('roc3d.ow().story.cinematic.debug')
+        else:
+            page.locator('[data-action=cut-line]').click()
         page.screenshot(path=out/'actual-first-dialogue.png',timeout=90000)
         page.locator('[data-action=cut-pause]').click();page.locator('[data-action=cut-replay]').click()
         page.locator('#story-content [data-action=close]').click()
@@ -55,6 +60,8 @@ try:
         for i,v in enumerate(scenes):
             debug=page.evaluate('i=>qaShot(i)',i)
             assert debug and debug['index']>=0,(i,debug)
+            if v['art']=='cards21':page.wait_for_timeout(1100)
+            if voice_available:check(page,'roc3d.ow().story.cinematic.debug.voiceReadyState>=2',20000)
             page.screenshot(path=out/f'{i:02d}-m{v["mission"]}.png',timeout=90000)
             perf=page.evaluate('()=>({calls:roc3d.renderer.info.render.calls,triangles:roc3d.renderer.info.render.triangles})')
             assert perf['calls']>0 and perf['triangles']>0
