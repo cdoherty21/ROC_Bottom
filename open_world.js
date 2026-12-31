@@ -5,7 +5,7 @@
 import * as THREE from '/vendor/three.module.min.js';
 import {makeHuman, Animator, CIVILIANS, STORY_LOOKS, streetLook} from '/connor.js';
 import {humanoidReady, makeSkinned, ClipAnimator} from '/humanoid.js';
-import {vehicleModel, trafficModel, TRAFFIC_MIX, KINDS, bodyDims} from '/vehicles.js';
+import {vehicleModel, trafficModel, serviceVehicleModel, TRAFFIC_MIX, KINDS, bodyDims} from '/vehicles.js';
 import {PAINTS, BODIES, fleetVariant} from '/car_core.mjs';
 import {PlayerVehicleController,chassisSpeed,chasePitch} from '/driving_core.mjs';
 import {TireFX} from '/tire_fx3d.js';
@@ -201,8 +201,13 @@ export function createOpenWorld(api) {
     const sig=[...chunks.keys()].sort().join('|');
     if(sig===roadSig)return;
     roadSig=sig;
-    const roads = [], footpaths=[], highways=[], bikeFeatures=[], seen = new Set(),stations=new Map(),venues=new Map();
+    const roads = [], footpaths=[], highways=[], bikeFeatures=[], seen = new Set(),stations=new Map(),venues=new Map(),serviceSites=new Map();
     for (const c of chunks.values()) for (const f of c.features) {
+      if(!serviceSites.has(f.id)&&f.points?.length&&(['school','house','detached','residential','semidetached_house'].includes(f.tags?.building)||f.tags?.amenity==='school')){
+        const pp=f.points; const kind=f.tags?.building==='school'||f.tags?.amenity==='school'?'school':'home';
+        const x=pp.reduce((a,q)=>a+q[0],0)/pp.length,y=pp.reduce((a,q)=>a+q[1],0)/pp.length;
+        if(Number.isFinite(x)&&Number.isFinite(y))serviceSites.set(f.id,{kind,x,y});
+      }
       if(f.tags?.opening_hours&&!venues.has(f.id)){const venue=mappedAmbientVenue(f);if(venue)venues.set(f.id,venue);}
       if(f.tags?.amenity==='fuel'&&!stations.has(f.id)){const spot=mappedFuelStation(f);if(spot)stations.set(f.id,spot);}
       if(f.kind!=='road'||seen.has(f.id))continue;
@@ -229,7 +234,7 @@ export function createOpenWorld(api) {
           const k = gx + ':' + gy; if (!segGrid.has(k)) segGrid.set(k, []); segGrid.get(k).push([a, b, half, r]);
         }
     }
-    traffic.g = graph;traffic.footPaths=footGraph(footpaths);traffic.ambientVenues=[...venues.values()];cyclists.setRoutes(bikeRoutes(bikeFeatures));
+    traffic.g = graph;traffic.serviceSites=[...serviceSites.values()];traffic.footPaths=footGraph(footpaths);traffic.ambientVenues=[...venues.values()];cyclists.setRoutes(bikeRoutes(bikeFeatures));
   }
   const roadAt = (x, y, z=groundAt(x,y)) => { // nearest carriageway at the vehicle's grade, not merely XY overlap
     let best = null;
@@ -835,6 +840,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     if (!me.swimming && !me.action && car.placed && Math.hypot(me.x - car.x, me.y - car.y) < Math.max(3.6,carDims.len/2+1.2)) { startApproach(); return true; }
     // The selected traffic driver remains visible until the fictional occupied-entry animation completes.
     const tc = traffic.cars.filter(c => Math.hypot(me.x - c.x, me.y - c.y) < 3.6).sort((a, b) => Math.hypot(me.x - a.x, me.y - a.y) - Math.hypot(me.x - b.x, me.y - b.y))[0];
+    if(tc?.service&&!me.swimming&&!me.action){say([tc.service==='mail'?'Postal carrier: Just making my rounds.':'School bus driver: Everyone stay safe out there.'],5);return true;}
     if (tc && !me.swimming && !me.action) {
       archiveOwnedRide();traffic.cars.splice(traffic.cars.indexOf(tc), 1);
       Object.assign(car, {x: tc.x, y: tc.y, z: tc.z ?? vehicleGroundAt(tc.x, tc.y, me.z + .6), heading: tc.heading, speed: 0, steer: 0, vx: 0, vy: 0, r: 0, health: 100, placed: true}); wreckSaid = false;
@@ -849,7 +855,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     const shop = shopAt(SHOPS, me.x, me.y, 3.5); if (shop) { openShop(shop); return true; }
     // Talk to the pedestrian in front (what they say depends on who they are, the weather, and what they saw).
     const pt = inReach(me.x, me.y, me.heading, 2.4, .3).find(t => t.kind === 'ped');
-    if (pt && traffic.talkTo(pt.p, me)) { say([greeting(pt.p, {rain: api.world?.().rain, hour: api.world?.().hour, seed: idNum(pt.p.id) + Math.floor(performance.now() / 9000)})], 5); return true; }
+    if (pt && traffic.talkTo(pt.p, me)) { say([pt.p.persona==='mailCarrier'?'Postal carrier: Morning! Just making my rounds.':greeting(pt.p, {rain: api.world?.().rain, hour: api.world?.().hour, seed: idNum(pt.p.id) + Math.floor(performance.now() / 9000)})], 5); return true; }
     const lore = (DATA.lore || []).map(l => ({...l, d: Math.hypot(me.x - l.x, me.y - l.y)})).filter(l => l.d < 3).sort((a, b) => a.d - b.d)[0];
     if (lore) {
       const key = 'lore:' + lore.id, first = !missions.state.collected.includes(key);
@@ -1853,7 +1859,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       junctions3d.update(dt, graph, traffic.t, me);
       const live = new Set();let closeContactBudget=3;
       for (const c of traffic.cars) {
-        live.add(c.id); const m = meshFor(carPool, c.id, () => c.gregJob?gregWorkerModel(c):trafficModel(c.kind || TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length], carColors[c.color], fleetVariant(c.kind || TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length],idNum(c.id)), LOW));
+        live.add(c.id); const m = meshFor(carPool, c.id, () => c.gregJob?gregWorkerModel(c):c.service?serviceVehicleModel(c.service):trafficModel(c.kind || TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length], carColors[c.color], fleetVariant(c.kind || TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length],idNum(c.id)), LOW));
         m.position.copy(V3(c.x, c.y, rideZ(c))); m.rotation.y = c.heading + Math.PI / 2; m.visible = true;
         const d2=m.position.distanceToSquared(camera.position);
         const close=m.userData.updateRange ? m.userData.updateRange(d2) : m;

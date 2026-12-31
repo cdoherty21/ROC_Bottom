@@ -1640,6 +1640,31 @@ function buildChunk(id, features, d, streets) {
     }
     for(const [role,items] of Object.entries(groups)) placeScanned(role,items,group,{onPlaced:()=>{const list=items.map(f=>fixturePrism({...f,k:role})).filter(Boolean);(group.userData.runtimeColliders??=[]).push(...list);physicsSceneRevision++;}});
   }
+  // Representative rural/suburban mailbox estimates, not surveyed mailbox coordinates.
+  // Require a source-mapped driveway connected to a residential building and
+  // a mapped public road; validate all sides of the small fixture footprint.
+  const mailboxHomes=plots.filter(({f})=>['house','detached','semidetached_house','residential'].includes(f.tags?.building));
+  const estimatedMail=[];
+  for(const f of features){
+    if(f.kind!=='road'||f.tags?.highway!=='service'||f.tags?.service!=='driveway'||!f.points||f.points.length<2)continue;
+    for(const [a,b,far] of [[f.points[0],f.points[1],f.points.at(-1)],[f.points.at(-1),f.points.at(-2),f.points[0]]]){
+      const ll0=Math.hypot(b[0]-a[0],b[1]-a[1]);if(ll0<.7)continue;
+      const r=streetInfo(a[0]+(b[0]-a[0])/ll0*.5,a[1]+(b[1]-a[1])/ll0*.5);
+      if(!r?.ordinaryPublic||!['residential','unclassified','living_street'].includes(r.highway)||r.distance>6)continue;
+      if(!mailboxHomes.some(({bounds:[xA,yA,xB,yB]})=>far[0]>=xA-18&&far[0]<=xB+18&&far[1]>=yA-18&&far[1]<=yB+18))continue;
+      const dx=b[0]-a[0],dy=b[1]-a[1],ll=Math.hypot(dx,dy);if(ll<.7)continue;
+      let placed=false;
+      for(const depth of [3,4.5,6,7.5,9,11]){if(placed)break;for(const side of [1,-1]){
+        const x=a[0]+dx/ll*depth-dy/ll*side*1.9,y=a[1]+dy/ll*depth+dx/ll*side*1.9;
+        if(x<x0+.5||x>x1-.5||y<y0+.5||y>y1-.5||photorealCovers(x,y))continue;
+        if(furniture.some(q=>Math.hypot(q.x-x,q.y-y)<1.2)||estimatedMail.some(q=>Math.hypot(q.x-x,q.y-y)<4)||(d.data?.trees||[]).some(([tx,ty])=>Math.hypot(tx-x,ty-y)<.8))continue;
+        if([[0,0],[.35,0],[-.35,0],[0,.35],[0,-.35]].some(([ox,oy])=>nearBlocks(x+ox,y+oy)||Water.waterAt(x+ox,y+oy)||borders.some(s=>insideSurface(x+ox-x0,y+oy-y0,s.rings))))continue;
+        estimatedMail.push({x,y,k:'mailbox_home',src:'estimated-driveway',rot:Math.atan2(-dx,-dy)});placed=true;break;
+      }}
+      break;
+    }
+  }
+  addSurveyObjects(group,estimatedMail,(x,y)=>meshHeight(x,y));
   if (furniture.length) {
     const built=new Set(['bench','bin','hydrant','power_pole','bike_rack','utility_box','post_box','stop_sign','meter']);
     const mapped=furniture.filter(f=>built.has(f.k)).map(f=>({...f,style:streetFixtureStyle(f,streetInfo(f.x,f.y)),rot:(f.k==='power_pole'?(streetAngle(f.x,f.y)??turn(f.k,f)):turn(f.k,f))+(f.k==='stop_sign'?Math.PI/2:0),...(f.k==='power_pole'?{streetNormal:streetAngle(f.x,f.y)}:{})}));
