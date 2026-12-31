@@ -189,7 +189,13 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/open_world.js":("open_world.js","application/javascript; charset=utf-8"),
           "/highway_visual_core.mjs":("highway_visual_core.mjs","application/javascript; charset=utf-8"),"/highway_visuals3d.js":("highway_visuals3d.js","application/javascript; charset=utf-8"),
           "/collectibles3d.js":("collectibles3d.js","application/javascript; charset=utf-8"),"/collectibles_core.mjs":("collectibles_core.mjs","application/javascript; charset=utf-8"),"/collectibles_data.mjs":("collectibles_data.mjs","application/javascript; charset=utf-8"),
-          "/story_act_one.mjs":("story_act_one.mjs","application/javascript; charset=utf-8"),"/story_campaign.mjs":("story_campaign.mjs","application/javascript; charset=utf-8"),"/story_core.mjs":("story_core.mjs","application/javascript; charset=utf-8"),"/story_menu.mjs":("story_menu.mjs","application/javascript; charset=utf-8"),"/story_sites.mjs":("story_sites.mjs","application/javascript; charset=utf-8"),"/phone_ui.mjs":("phone_ui.mjs","application/javascript; charset=utf-8"),"/story3d.js":("story3d.js","application/javascript; charset=utf-8"),"/story_cinematics.js":("story_cinematics.js","application/javascript; charset=utf-8"),"/story_cinematic_core.mjs":("story_cinematic_core.mjs","application/javascript; charset=utf-8"),"/social_world.mjs":("social_world.mjs","application/javascript; charset=utf-8"),"/social_world_ui.mjs":("social_world_ui.mjs","application/javascript; charset=utf-8"),"/side_mission3d.js":("side_mission3d.js","application/javascript; charset=utf-8"),"/side_mission_core.mjs":("side_mission_core.mjs","application/javascript; charset=utf-8"),"/side_missions.mjs":("side_missions.mjs","application/javascript; charset=utf-8"),"/gameplay.json":("shared_world/gameplay_liberty_pole.json","application/json; charset=utf-8"),
+          "/act_one_voice.mjs":("act_one_voice.mjs","application/javascript; charset=utf-8"),
+          "/story_interior_core.mjs":("story_interior_core.mjs","application/javascript; charset=utf-8"),
+          "/story_interior_art.mjs":("story_interior_art.mjs","application/javascript; charset=utf-8"),
+          "/story_interior_runtime.js":("story_interior_runtime.js","application/javascript; charset=utf-8"),
+          "/story_act_one.mjs":("story_act_one.mjs","application/javascript; charset=utf-8"),"/story_campaign.mjs":("story_campaign.mjs","application/javascript; charset=utf-8"),"/story_core.mjs":("story_core.mjs","application/javascript; charset=utf-8"),"/story_menu.mjs":("story_menu.mjs","application/javascript; charset=utf-8"),"/story_sites.mjs":("story_sites.mjs","application/javascript; charset=utf-8"),"/phone_ui.mjs":("phone_ui.mjs","application/javascript; charset=utf-8"),"/story3d.js":("story3d.js","application/javascript; charset=utf-8"),"/social_world.mjs":("social_world.mjs","application/javascript; charset=utf-8"),"/social_world_ui.mjs":("social_world_ui.mjs","application/javascript; charset=utf-8"),"/side_mission3d.js":("side_mission3d.js","application/javascript; charset=utf-8"),"/side_mission_core.mjs":("side_mission_core.mjs","application/javascript; charset=utf-8"),"/side_missions.mjs":("side_missions.mjs","application/javascript; charset=utf-8"),"/gameplay.json":("shared_world/gameplay_liberty_pole.json","application/json; charset=utf-8"),
+          "/story_cinematics.js":("story_cinematics.js","application/javascript; charset=utf-8"),
+          "/story_cinematic_core.mjs":("story_cinematic_core.mjs","application/javascript; charset=utf-8"),
           "/personal_progression.mjs":("personal_progression.mjs","application/javascript; charset=utf-8"),
           "/personal_garage.mjs":("personal_garage.mjs","application/javascript; charset=utf-8"),
           "/minigames.mjs":("minigames.mjs","application/javascript; charset=utf-8"),
@@ -391,6 +397,13 @@ class Handler(BaseHTTPRequestHandler):
                 if file.is_file() and not file.is_symlink() and file.resolve().parent == folder.resolve():
                     return self.send_data(file.read_bytes(), mime="audio/mpeg" if file.suffix == ".mp3" else "application/json")
                 return self.send_data({"error":"Field recording unavailable"},404)
+            # Offline original Act I dialogue only; do not expose authoring WAVs or model files.
+            if re.fullmatch(r"/audio/act1/[a-f0-9]{16}\.mp3", path):
+                folder = ROOT / "audio" / "act1"
+                file = folder / path.rsplit("/",1)[1]
+                if file.is_file() and not file.is_symlink() and file.resolve().parent == folder.resolve():
+                    return self.send_data(file.read_bytes(), mime="audio/mpeg")
+                return self.send_data({"error":"Dialogue unavailable"},404)
             if path in STATIC:
                 name,mime=STATIC[path]
                 if path.startswith("/vendor/rapier") and not (ROOT/name).is_file(): vendor_rapier.ensure()

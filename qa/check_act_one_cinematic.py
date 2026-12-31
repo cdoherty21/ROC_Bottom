@@ -31,7 +31,21 @@ try:
         # Position only the actual player's capsule near the authored walk target,
         # same safe fixture approach as comprehensive campaign regression.
         page.evaluate('''()=>{const r=roc3d,t=r.ow().story.target(),m=r.me;for(let n=0;n<16;n++){const a=n*Math.PI/8,x=t.x+Math.cos(a)*1.6,y=t.y+Math.sin(a)*1.6,g=r.walkGround(x,y,m.z+2);if(Number.isFinite(g)&&!r.characterSolid(x,y,g,{includeOccupied:true})){Object.assign(m,{x,y,z:g,drawZ:g,speed:0,vx:0,vy:0,vz:0,grounded:true});return;}}throw Error('No safe authored fixture pose')}''')
-        page.keyboard.press('e');check(page,'roc3d.ow().story.cinematic.active')
+        page.keyboard.press('e')
+        # New canonical mission interiors use the same exterior door and
+        # unmodified walking input. The first home objective is straight ahead
+        # along the actual room's collision-safe center aisle.
+        if page.evaluate('!!roc3d.storyInterior'):
+            check(page,'roc3d.storyInterior().active')
+            check(page,"document.getElementById('minimap')?.getAttribute('aria-label')?.startsWith('Interior minimap:')")
+            assert page.evaluate("getComputedStyle(document.getElementById('ow-status')).display==='none'")
+            report['roomMinimapLabel']=page.evaluate("document.getElementById('minimap').getAttribute('aria-label')")
+            check(page,'roc3d.ow().story.target()?.inside')
+            page.keyboard.down('w')
+            try:check(page,'()=>{const p=roc3d.storyInterior().position,t=roc3d.ow().story.target();return p&&t&&Math.hypot(p.x-t.x,p.z+t.y)<.75}',14000)
+            finally:page.keyboard.up('w')
+            page.keyboard.press('e')
+        check(page,'roc3d.ow().story.cinematic.active')
         before=page.evaluate('JSON.stringify(roc3d.ow().story.story.state)')
         voice_available=page.evaluate("fetch('./act_one_voice.js').then(r=>r.ok).catch(()=>false)")
         if voice_available:
@@ -39,21 +53,40 @@ try:
             report['voicePlayback']=page.evaluate('roc3d.ow().story.cinematic.debug')
         else:
             page.locator('[data-action=cut-line]').click()
+        if page.evaluate('!!roc3d.storyInterior'):
+            assert page.evaluate("getComputedStyle(document.getElementById('roc-story-interior-name')).visibility==='hidden'"),'Room label must not leak into the cinematic'
+            assert page.evaluate("getComputedStyle(document.getElementById('minimap')).visibility==='hidden'"),'Local minimap must also be suppressed in the cutscene'
         page.screenshot(path=out/'actual-first-dialogue.png',timeout=90000)
         page.locator('[data-action=cut-pause]').click();page.locator('[data-action=cut-replay]').click()
         page.locator('#story-content [data-action=close]').click()
         check(page,'!roc3d.ow().story.cinematic.active&&!roc3d.ow().story.phoneOpen')
         assert before==page.evaluate('JSON.stringify(roc3d.ow().story.story.state)')
+        if page.evaluate('!!roc3d.storyInterior'):
+            assert page.evaluate("roc3d.storyInterior().active&&getComputedStyle(document.getElementById('roc-story-interior-name')).visibility!=='hidden'")
+            assert page.evaluate("getComputedStyle(document.getElementById('minimap')).visibility!=='hidden'&&document.getElementById('minimap').getAttribute('aria-label').startsWith('Interior minimap:')&&getComputedStyle(document.getElementById('ow-status')).display==='none'")
+            page.evaluate('()=>{const i=roc3d.storyInterior(),r=roc3d.renderer;r.__qaDraw(i.scene,i.camera)}')
+            page.screenshot(path=out/'restored-indoor-after-cinematic.png',timeout=90000)
         page.keyboard.press('e');check(page,'roc3d.ow().story.cinematic.active')
         page.locator('[data-action=talk-next]').click()
         check(page,'roc3d.ow().story.story.state.step===1&&!roc3d.ow().story.cinematic.active')
         report['checkpoint']='actual E → pause/replay → exit unchanged → E → complete once'
+        if page.evaluate('!!roc3d.storyInterior'):
+            page.keyboard.down('s')
+            try:check(page,'roc3d.storyInterior().position?.z<1.55',14000)
+            finally:page.keyboard.up('s')
+            page.keyboard.press('e')
+            check(page,'!roc3d.storyInterior().active')
+            check(page,"!document.getElementById('minimap').getAttribute('aria-label')?.startsWith('Interior minimap:')")
+            assert page.evaluate("getComputedStyle(document.getElementById('ow-status')).display!=='none'")
+            report['roomHUDRestoration']='passed after actual door exit'
+            if os.environ.get('ROC_QA_HUD_ONLY')=='1':
+                assert not errors,errors;report['result']='PASS';save();browser.close();sys.exit(0)
         # The production module and real actor maker are retained in the
         # director. Render every remaining authored page but do not mutate Story.
         scenes=page.evaluate('''async()=>{const v=(await fetch('./release.json')).json(),version=(await v).version;
-          const {ACT_ONE,ACT_ONE_CINEMATICS}=await import('./story_act_one.js?v='+version),{cinematicMarkup}=await import('./story_cinematics.js?v='+version);
+          const {ACT_ONE,ACT_ONE_CINEMATICS}=await import('./story_act_one.js?v='+version),{cinematicMarkup}=await import('./story_cinematics.js?v='+version);const {interiorPlan}=await import('./story_interior_core.js?v='+version).catch(()=>({interiorPlan:()=>null}));
           window.qaScenes=[];window.qaMarkup=cinematicMarkup;
-          for(const mission of ACT_ONE)for(const stage of mission.steps)if(['talk','call','scene'].includes(stage.type)){const pages=stage.type==='scene'?ACT_ONE_CINEMATICS[stage.scene]:[null];for(let p=0;p<pages.length;p++)qaScenes.push({mission,stage,page:pages[p],p,total:pages.length});}
+          for(const mission of ACT_ONE)for(const [step,stage] of mission.steps.entries())if(['talk','call','scene'].includes(stage.type)){const pages=stage.type==='scene'?ACT_ONE_CINEMATICS[stage.scene]:[null];for(let p=0;p<pages.length;p++)qaScenes.push({mission,stage,page:pages[p],p,total:pages.length,interior:interiorPlan(mission.id,step,0)});}
           return qaScenes.map(v=>({mission:v.mission.id,text:v.stage.text,art:v.page?.art||null}));}''')
         snapshot=page.evaluate('JSON.stringify(roc3d.ow().story.story.state)')
         page.evaluate('''()=>{const r=roc3d,l=r.ow().story;r.renderer.render=r.renderer.__qaDraw;window.qaShot=async i=>{const a=qaScenes[i],u=l.phone.querySelector('#story-content');l.phone.hidden=false;l.phone.classList.add('roc-cutscene-ui');u.innerHTML=qaMarkup(a.mission,a.stage,a.page,a.p,a.total,'qa-next');l.cinematic.start({...a,ui:u,key:'qa:'+i});l.cinematic.action('cut-line');await new Promise(requestAnimationFrame);return l.cinematic.debug;};}''')

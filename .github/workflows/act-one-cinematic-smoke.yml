@@ -35,7 +35,7 @@ jobs:
           git -C work/live checkout --detach a1452c3b017af76ae81fa54c8a18b891b5685645
           python qa/stage_published_runtime.py
       - name: Render every canonical Act I dialogue and cutscene page
-        run: python qa/check_act_one_cinematic.py work/main-fixture qa-act-one-cinematic-output
+        run: ROC_QA_HUD_ONLY=1 python qa/check_act_one_cinematic.py work/main-fixture qa-act-one-cinematic-output
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -6,9 +6,11 @@ import {humanoidReady,makeSkinned,ClipAnimator} from '/humanoid.js';
 import {CAST} from '/story_campaign.mjs';
 import {vehicleModel} from '/vehicles.js';
 import {shrubMesh} from '/shrub3d.js';
+import {createStoryInteriorArt} from '/story_interior_art.mjs';
+import {interiorCanStand,interiorBlocked,interiorFloor} from '/story_interior_core.mjs';
 import {makeScenePlan,lineDuration,shotStyle} from '/story_cinematic_core.mjs';
 export const CUTSCENE_CSS=`
-body.roc-cutscene #open-map,body.roc-cutscene #prompt,body.roc-cutscene #card,body.roc-cutscene #toast,body.roc-cutscene #target,body.roc-cutscene #hud,body.roc-cutscene #nav,body.roc-cutscene #help,body.roc-cutscene #minimap,body.roc-cutscene #sources,body.roc-cutscene #ow-hud,body.roc-cutscene #ow-vitals,body.roc-cutscene #ow-drive,body.roc-cutscene #ow-prompt,body.roc-cutscene #ow-crosshair,body.roc-cutscene .roc-touch,body.roc-cutscene .tc,body.roc-cutscene #tc-ring,body.roc-cutscene #gs-loc{visibility:hidden!important}
+body.roc-cutscene #roc-story-interior-hint,body.roc-cutscene #roc-story-interior-name,body.roc-cutscene #open-map,body.roc-cutscene #prompt,body.roc-cutscene #card,body.roc-cutscene #toast,body.roc-cutscene #target,body.roc-cutscene #hud,body.roc-cutscene #nav,body.roc-cutscene #help,body.roc-cutscene #minimap,body.roc-cutscene #sources,body.roc-cutscene #ow-status,body.roc-cutscene #ow-hud,body.roc-cutscene #ow-vitals,body.roc-cutscene #ow-drive,body.roc-cutscene #ow-prompt,body.roc-cutscene #ow-crosshair,body.roc-cutscene .roc-touch,body.roc-cutscene .tc,body.roc-cutscene #tc-ring,body.roc-cutscene #gs-loc{visibility:hidden!important}
 #story-phone.roc-cutscene-ui{display:block;padding:0;background:linear-gradient(180deg,#020305 0%,#020305 7%,transparent 23%,transparent 63%,#020407bc 83%,#020305 100%);backdrop-filter:none;align-items:stretch;justify-content:stretch}
 #story-phone.roc-cutscene-ui .story-device{position:absolute;inset:0;width:100%;height:100%;max-width:100%;padding:0;background:transparent;box-shadow:none;border:0;border-radius:0}
 #story-phone.roc-cutscene-ui .story-device:before,#story-phone.roc-cutscene-ui .ph-status,#story-phone.roc-cutscene-ui .ph-nav,#story-phone.roc-cutscene-ui .ph-system{display:none}
@@ -56,7 +58,7 @@ function texture(type,color){
   if(type==='rug'){for(let x=0;x<256;x+=32)for(let y=0;y<256;y+=32){g.save();g.translate(x+16,y+16);g.rotate(Math.PI/4);g.strokeStyle='#bd965b43';g.strokeRect(-9,-9,18,18);g.restore();}}
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(type==='wood'?2:3,type==='wood'?2:3);return t;
 }
-function buildSet(scene,plan){
+function buildSet(scene,plan,room){
   const k=plan.set,p=palette[k],resources=new Set(),root=new THREE.Group();scene.add(root);root.name='cinematic-fictional-'+k;
   const track=r=>(resources.add(r),r),material=(color,opts={})=>track(new THREE.MeshStandardMaterial({color,roughness:.79,...opts})),
     basic=(color,opts={})=>track(new THREE.MeshBasicMaterial({color,...opts}));
@@ -66,8 +68,13 @@ function buildSet(scene,plan){
   const plane=(w,h,x,y,z,mat,rx=-Math.PI/2,parent=root)=>{const a=m(new THREE.Mesh(track(new THREE.PlaneGeometry(w,h)),mat),x,y,z,parent);a.rotation.x=rx;return a;};
   const wood=material(0xffffff,{map:track(texture('wood','#916f4f'))}),dark=material(0x373638),steel=material(0x808887,{metalness:.72,roughness:.45}),cream=material(0xc7bb9f),wall=material(0xffffff,{map:track(texture(k==='depot'||k==='basement'?'block':'wall',p.wall))}),trim=material(p.trim),
     floor=material(0xffffff,{map:track(texture(k==='home'?'wood':k==='casino'?'rug':'grain',p.floor))}),soft=material(k==='casino'?0x463839:0x727d72,{roughness:.94});
+  const outdoor=!room&&(k==='yard'||k==='lawn'||k==='meeting');
+  if(room){
+    const art=createStoryInteriorArt(THREE,room.layout);art.rotation.y=-room.angle;art.position.copy(room.center.clone().applyAxisAngle(V(0,1,0),-room.angle).negate());root.add(art);
+    for(const [id,item] of art.userData.missionItems??[])item.visible=!room.hidden.has(id);
+    resources.add({dispose(){art.userData.dispose?.();}});
+  }else{
   box(24,.08,24,0,-.04,0,floor);
-  const outdoor=k==='yard'||k==='lawn'||k==='meeting';
   if(outdoor){
     // Three fictional exterior set façades: siding, lawn, driveway, garage.
     scene.background=new THREE.Color(0x777e8b);scene.fog=new THREE.Fog(0x777e8b,14,40);
@@ -134,13 +141,14 @@ function buildSet(scene,plan){
       box(4.1,.04,.05,0,2.95,5.62,basic(0xebc37f));box(4.1,.04,.05,0,2.7,5.62,basic(0xebc37f));
     }
   }
+  }
   // Motivated soft key + rim. Only a small, off-world scene is drawn.
-  scene.add(new THREE.HemisphereLight(outdoor?0xd2e5fa:0xcecfca,outdoor?0x847e5c:0x625248,outdoor?1.55:.95));
-  const key=new THREE.DirectionalLight(p.light,outdoor?2.1:2.1);key.position.set(-3,4.3,2.5);key.castShadow=true;key.shadow.mapSize.set(512,512);Object.assign(key.shadow.camera,{left:-5,right:5,top:5,bottom:-5,near:.5,far:14});key.shadow.bias=-.001;key.shadow.normalBias=.035;scene.add(key);resources.add({dispose(){key.shadow.map?.dispose();}});
-  root.traverse(o=>{if(o.isMesh){o.receiveShadow=true;o.castShadow=true;}});
-  const fill=new THREE.DirectionalLight(p.shade,outdoor?.8:1.0);fill.position.set(4.5,2,1.1);scene.add(fill);
-  const rim=new THREE.DirectionalLight(outdoor?0xffd1a1:0xceb28e,1.0);rim.position.set(1,3,-4);scene.add(rim);
-  if(!outdoor){for(const x of [-3.0,3]){box(1.2,.045,.26,x,3.37,-1.9,basic(k==='casino'?0xf8d896:0xdde5de));const l=new THREE.PointLight(k==='casino'?0xffb675:0xf5ece0,9,7,2);l.position.set(x,3.13,-1.9);scene.add(l);}}
+  scene.add(new THREE.HemisphereLight(outdoor?0xd2e5fa:0xcecfca,outdoor?0x847e5c:0x625248,room?.32:outdoor?1.55:.95));
+  const key=new THREE.DirectionalLight(p.light,room?.82:2.1);key.position.set(-3,4.3,2.5);key.castShadow=true;key.shadow.mapSize.set(512,512);Object.assign(key.shadow.camera,{left:-5,right:5,top:5,bottom:-5,near:.5,far:14});key.shadow.bias=-.001;key.shadow.normalBias=.035;scene.add(key);resources.add({dispose(){key.shadow.map?.dispose();}});
+  if(!room)root.traverse(o=>{if(o.isMesh){o.receiveShadow=true;o.castShadow=true;}});
+  const fill=new THREE.DirectionalLight(p.shade,room?.38:outdoor?.8:1.0);fill.position.set(4.5,2,1.1);scene.add(fill);
+  const rim=new THREE.DirectionalLight(outdoor?0xffd1a1:0xceb28e,room?.48:1.0);rim.position.set(1,3,-4);scene.add(rim);
+  if(!outdoor&&!room){for(const x of [-3.0,3]){box(1.2,.045,.26,x,3.37,-1.9,basic(k==='casino'?0xf8d896:0xdde5de));const l=new THREE.PointLight(k==='casino'?0xffb675:0xf5ece0,9,7,2);l.position.set(x,3.13,-1.9);scene.add(l);}}
   const props={};
   // Theater of the fixed story discovery: tangible assets, not an interactive cash system.
   if(plan.art==='basement'||plan.art==='cash'){
@@ -169,7 +177,7 @@ function buildSet(scene,plan){
     // Purely decorative game tokens; the story amount is never a wager mechanic.
     const token=material(0x859ba6),red=material(0x9f3940);for(let i=0;i<3;i++)for(let j=0;j<5;j++)cyl(.041,.041,.012,.53+i*.11,.957+j*.013,.32,i===1?red:token);
   }
-  return {root,resources,props,palette:p,outdoor};
+  return {root,resources,props,palette:p,outdoor,room};
 }
 function modelFor(id,index,makeActor){
   if(id!=='connor'&&id!=='dealer')return makeActor(CAST[id]?.look??7,id);
@@ -182,13 +190,15 @@ function fakeShadow(scene,at){
   const mat=new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,opacity:.66});
   const geo=new THREE.PlaneGeometry(.94,.65),mesh=new THREE.Mesh(geo,mat);mesh.rotation.x=-Math.PI/2;mesh.position.set(at.x,.015,at.z);scene.add(mesh);return [geo,mat,texture];
 }
+function actorPlacements(plan){
+  const cards=plan.art?.startsWith('cards')||plan.art==='loss',discovery=plan.art==='basement'||plan.art==='cash';
+  return plan.actors.map((id,i)=>({id,pose:cards&&id!=='dealer'?'seated':'standing',pos:V(cards?(id==='dealer'?0:i===0?-.72:.73):discovery?(i===0?-.94:.94):(i-(plan.actors.length-1)/2)*1.08,0,cards?(id==='dealer'?-.95:1.04):discovery?-.20:Math.abs(i-(plan.actors.length-1)/2)*.12)}));
+}
 function stageActors(scene,plan,makeActor,resources){
-  let list=[];const cards=plan.art?.startsWith('cards')||plan.art==='loss',discovery=plan.art==='basement'||plan.art==='cash';
-  for(const [i,id] of plan.actors.entries()){
-    const a=modelFor(id,i,makeActor);if(!a)continue;const x=cards?(id==='dealer'?0:i===0?-.72:.73):discovery?(i===0?-.94:.94):(i-(plan.actors.length-1)/2)*1.08;
-    const z=cards?(id==='dealer'?-.95:1.04):discovery?-.20:Math.abs(i-(plan.actors.length-1)/2)*.12;
-    const pos=V(x,0,z);a.position.copy(pos);a.name='cutscene-actor-'+id;scene.add(a);for(const v of fakeShadow(scene,pos))resources.add(v);
-    a.userData.anim?.setCharacterId?.(id);list.push({id,a,pos,anim:a.userData.anim,rig:a.userData.pedRig,pose:cards&&id!=='dealer'?'seated':'standing'});
+  const list=[],cards=plan.art?.startsWith('cards')||plan.art==='loss',discovery=plan.art==='basement'||plan.art==='cash';
+  for(const [i,{id,pos,pose}] of actorPlacements(plan).entries()){
+    const a=modelFor(id,i,makeActor);if(!a)continue;a.position.copy(pos);a.name='cutscene-actor-'+id;scene.add(a);for(const v of fakeShadow(scene,pos))resources.add(v);
+    a.userData.anim?.setCharacterId?.(id);list.push({id,a,pos,pose,anim:a.userData.anim,rig:a.userData.pedRig});
   }
   // Keep an intact two-person axis, with a slight front-facing angle instead
   // of models staring directly into the lens.
@@ -223,19 +233,43 @@ function disposeActors(list){
     a.removeFromParent();
   }
 }
-function shot(plan,list,index){
+function shot(plan,list,index,room=null){
   const style=shotStyle(plan,index),person=list.find(p=>p.id===plan.lines[index]?.actor)||list[0],other=list.find(p=>p!==person)||person;
   if(style==='insert'){
     if(plan.art?.startsWith('cards'))return {at:V(.24,2.7,.48),look:V(.08,.95,-.06),fov:38};
     return {at:V(.22,2.53,1.16),look:V(0,1.03,.15),fov:36};
   }
-  if(style==='establish')return {at:V(.1,1.68,4.75),look:V(0,1.0,-.15),fov:45};
+  if(style==='establish')return {at:V(.1,1.68,room?3.1:4.75),look:V(0,1.0,-.15),fov:45};
   const p=person.pos,seat=person.pose==='seated',head=seat?1.26:1.61;
   if(seat)return {at:V(p.x+(person.id==='connor'?.75:-.75),head+.16,p.z-1.25),look:V(p.x,head-.12,p.z),fov:42};
   if(style==='over-shoulder'&&other!==person){const dx=p.x-other.pos.x;
     // Near shoulder is offset to remain readable, never clips the lens.
     return {at:V(other.pos.x-Math.sign(dx)*.25,head+.16,other.pos.z+1.34),look:V(p.x,head-.15,p.z),fov:45};}
   return {at:V(p.x+(p.x>=0?-1.12:1.12),head+.07,p.z+1.62),look:V(p.x,head-.14,p.z-.06),fov:38};
+}
+// Find a filmable orientation within the *same authored playable room*.
+// Actors, floor and every shot ray must fit. Never reposition the player's
+// actual capsule, change the playable layout or remove collision. If the
+// authored room is too tight for a shot sequence, the existing fictional
+// cinematic set is the bounded fallback.
+function sharedBackdrop(scenePlan,interior){
+  const l=interior?.layout,t=interior?.target;if(!l||!t)return null;
+  const isProp=!!(scenePlan.art&&t.item),center0=isProp?t.item:t.actor?{x:(t.x+t.actor.x)/2,z:(t.z+t.actor.z)/2,y:t.y}:t;
+  const hidden=new Set(interior.hidden??[]);if(isProp)hidden.add(t.item.id);
+  const actors=actorPlacements(scenePlan),opts={radius:.23,height:1.8,hidden};
+  for(const [ox,oz] of [[0,0],[.35,0],[-.35,0],[0,.35],[0,-.35],[.65,0],[-.65,0],[0,.65],[0,-.65]]){
+    const center=V(center0.x+(isProp?0:ox),center0.y,center0.z+(isProp?0:oz));
+    for(let i=0;i<16;i++){
+      const angle=i*Math.PI/8,world=p=>p.clone().applyAxisAngle(V(0,1,0),angle).add(center);
+      if(!actors.every(a=>{const q=world(a.pos);return interiorCanStand(l,q.x,q.z,q.y,opts);}))continue;
+      const check=p=>{const q=world(p),f=interiorFloor(l,q.x,q.z);if(f===null||Math.abs(f-center.y)>.12||q.y<f+.04||q.y>f+l.height-.055)return false;return !interiorBlocked(l,q.x,q.z,q.y,{radius:.10,height:.05,hidden});};
+      const valid=[-1,...scenePlan.lines.map((_,n)=>n)].every(n=>{const v=shot(scenePlan,actors,n,true);
+        for(let j=0;j<=16;j++)if(!check(v.look.clone().lerp(v.at,j/16)))return false;return true;});
+      if(valid)return {layout:l,center,angle,hidden};
+    }
+    if(isProp)break;
+  }
+  return null;
 }
 export function createStoryCinematics({makeActor}){
   let active=null,manifest=null;
@@ -256,7 +290,7 @@ export function createStoryCinematics({makeActor}){
   function playLine(i){
     const a=active;if(!a)return;a.audio?.pause();a.audio=null;a.index=i;a.age=0;a.waitAge=0;a.voiceStarted=false;a.voiceFailed=false;a.done=i>=a.plan.lines.length;
     if(a.done){a.index=a.plan.lines.length-1;updateCaption();return;}
-    const line=a.plan.lines[i],clip=manifest?.voiceFor?.(line.raw);a.duration=lineDuration(line,clip);a.shot=shot(a.plan,a.list,i);
+    const line=a.plan.lines[i],clip=manifest?.voiceFor?.(line.raw);a.duration=lineDuration(line,clip);a.shot=shot(a.plan,a.list,i,a.room);
     if(clip?.url){
       const url=localFile('.'+clip.url),audio=new Audio(url);audio.volume=volume();audio.preload='auto';a.audio=audio;
       // HTMLAudio may be restricted without a trusted click; caption duration
@@ -266,12 +300,12 @@ export function createStoryCinematics({makeActor}){
     }
     updateCaption();
   }
-  function start({stage,page,mission,ui,key}){
+  function start({stage,page,mission,ui,key,interior}){
     if(active?.key===key){active.ui=ui;updateCaption();return true;}
     const plan=makeScenePlan(stage,page);if(!plan)return false;stop();
     const scene=new THREE.Scene();scene.background=new THREE.Color(0x22252b);
-    const set=buildSet(scene,plan),list=stageActors(scene,plan,makeActor,set.resources);
-    const camera=new THREE.PerspectiveCamera(43,1,.08,45),a={key,plan,ui,scene,camera,...set,list,index:-1,age:0,total:0,paused:false,done:false,duration:1.1,shot:shot(plan,list,-1),audio:null,voicePending:!manifest,pad:gamepadButtons()};
+    const room=sharedBackdrop(plan,interior);const set=buildSet(scene,plan,room),list=stageActors(scene,plan,makeActor,set.resources);
+    const camera=new THREE.PerspectiveCamera(43,1,.08,45),a={key,plan,ui,scene,camera,...set,list,index:-1,age:0,total:0,paused:false,done:false,duration:1.1,shot:shot(plan,list,-1,room),audio:null,voicePending:!manifest,pad:gamepadButtons()};
     if(plan.kind==='call')a.phone=phoneProp(scene,list[0],a.resources);
     active=a;document.body.classList.add('roc-cutscene');updateCaption();
     getVoices().then(v=>{manifest=v;if(active===a)a.voicePending=false;});
@@ -290,7 +324,7 @@ export function createStoryCinematics({makeActor}){
       if(!a.done&&a.age>=a.duration&&(!a.voicePending||a.total>2.1))playLine(a.index+1);
       const speaker=a.plan.lines[a.index]?.actor,person=a.list.find(v=>v.id===speaker);
       for(const p of a.list){const focus=person&&person!==p?person:a.list.find(v=>v!==p)||p;
-        const look=focus.pos.clone().add(V(0,focus.pose==='seated'?1.25:1.57,0));
+        const look=['basement','cash'].includes(a.plan.art)?V(0,1.04,.15):a.plan.art==='cards21'?V(.12,.95,-.24):focus.pos.clone().add(V(0,focus.pose==='seated'?1.25:1.57,0));
         const speaking=p.id===speaker&&!a.done&&a.age<a.duration-.12;
         p.anim?.update(d,{speed:0,heading:p.yaw+Math.PI/2,grounded:true,vz:0,talking:speaking,sitting:p.pose==='seated',look});
         if(p.pose!=='seated'&&a.total<.25)p.anim?.plant?.(d,()=>0);
@@ -301,11 +335,11 @@ export function createStoryCinematics({makeActor}){
     }
     const s=a.shot,aspect=Math.max(.4,canvas.clientWidth/Math.max(1,canvas.clientHeight));a.camera.aspect=aspect;a.camera.fov=Math.min(64,s.fov*(aspect<1.1?1.28:1));
     const glide=Math.min(.15,a.age*.022),dir=s.look.clone().sub(s.at).normalize();
-    a.camera.position.copy(s.at).addScaledVector(dir,glide);if(aspect<.95&&shotStyle(a.plan,a.index)==='establish')a.camera.position.addScaledVector(dir,-Math.min(1.1,(1/aspect-1)*1.3));a.camera.lookAt(s.look);a.camera.updateProjectionMatrix();
+    a.camera.position.copy(s.at).addScaledVector(dir,glide);if(!a.room&&aspect<.95&&shotStyle(a.plan,a.index)==='establish')a.camera.position.addScaledVector(dir,-Math.min(1.1,(1/aspect-1)*1.3));a.camera.lookAt(s.look);a.camera.updateProjectionMatrix();
     // Renderer flags are scoped: no changes to game settings or framebuffer.
-    const oldExposure=renderer.toneMappingExposure;renderer.toneMappingExposure=a.palette.exposure;
+    const oldExposure=renderer.toneMappingExposure;renderer.toneMappingExposure=a.palette.exposure*(a.room?.90:1);
     try{renderer.render(a.scene,a.camera);}finally{renderer.toneMappingExposure=oldExposure;}
     return true;
   }
-  return {start,stop,action,draw,get active(){return !!active;},get debug(){const a=active;return a?{key:a.key,index:a.index,style:shotStyle(a.plan,a.index),scene:a.plan.set,art:a.plan.art,actors:a.list.map(p=>p.id),done:a.done,voice:!!a.audio,voicePlaying:!!a.audio&&!a.audio.paused&&a.voiceStarted&&!a.voiceFailed,voiceTime:a.audio?.currentTime??0,voiceReadyState:a.audio?.readyState??0}:null;}};
+  return {start,stop,action,draw,get active(){return !!active;},get debug(){const a=active;return a?{key:a.key,index:a.index,style:shotStyle(a.plan,a.index),scene:a.plan.set,sharedRoom:a.room?.layout.id??null,art:a.plan.art,actors:a.list.map(p=>p.id),done:a.done,voice:!!a.audio,voicePlaying:!!a.audio&&!a.audio.paused&&a.voiceStarted&&!a.voiceFailed,voiceTime:a.audio?.currentTime??0,voiceReadyState:a.audio?.readyState??0}:null;}};
 }
