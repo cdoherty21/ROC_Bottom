@@ -424,6 +424,8 @@ function present() {
   }
   KIT.night.value = NIGHT.value; tickForms(NIGHT.value);
   updateCrowns(WEATHER ? (WEATHER.targetNight ?? NIGHT.value) : 0); LITTER.visible = (WEATHER?.season || 'fall') === 'fall'; if (!LOW && me.ready) updateReflection(renderer, scene, camera, groundAt(me.x, me.y), REFLECT_ON); if (composer) { if (bloom) bloom.strength = .055 + .055 * NIGHT.value; composer.render(); } else renderer.render(scene, camera); }
+const rendererSize = new THREE.Vector2();
+let composerSizing=null;
 function resize() {
   renderDirty = true;
   const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -432,8 +434,18 @@ function resize() {
     const ratio=Math.min(cap,Math.max(cap*.7,currentPixelRatio));
     if(ratio!==currentPixelRatio){currentPixelRatio=ratio;renderer.setPixelRatio(ratio);}
   }
-  renderer.setSize(w, h, false);
-  if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); }
+  // ResizeObserver, startup and quality scaling can report the same size.
+  // Three's setSize writes canvas.width/height even at identical dimensions,
+  // which resets the drawing buffer. Never recreate it unless either the
+  // renderer's logical size or the real pixel dimensions changed.
+  const pr=renderer.getPixelRatio();renderer.getSize(rendererSize);
+  if(rendererSize.x!==w||rendererSize.y!==h||canvas.width!==Math.floor(w*pr)||canvas.height!==Math.floor(h*pr))renderer.setSize(w,h,false);
+  if(composer){
+    const old=composerSizing?.composer===composer?composerSizing:null;
+    if(!old||old.pr!==pr)composer.setPixelRatio(pr);
+    if(!old||old.w!==w||old.h!==h)composer.setSize(w,h);
+    composerSizing={composer,pr,w,h};
+  }
   camera.aspect = w / Math.max(1, h);
   camera.updateProjectionMatrix();
 }
@@ -3416,7 +3428,7 @@ async function start() {
   // Default spawn is part of the published snapshot; start it immediately.
   // Saved/review positions are validated against the exact region first.
   if(!SAVE&&!REVIEW)primeStream(spawnPoint);
-  const modelIndex=initPhotoreal(scene, {low: LOW, extensions: renderer.extensions, viewDistance, changed: e => {
+  const modelIndex=initPhotoreal(scene, {low: LOW, extensions: renderer.extensions, context:renderer.getContext?.(), viewDistance, changed: e => {
     if (e.key === 'sibley') { const clock = SHARED?.items?.find(it => it.p.id === 'lp.sibley-clock-tower'); if (clock) { clock.obj?.removeFromParent?.(); clock.obj = new THREE.Object3D(); } } // the model has its own
     placeCrowns(); renderer.shadowMap.needsUpdate = true; }});
   const buildReady=loadBuild(d);
