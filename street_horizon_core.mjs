@@ -31,15 +31,17 @@ export function decodeStreetFar(buffer,i,j,coverSize=256){
   const v=new DataView(buffer),nb=v.getInt32(4,true),nt=v.getInt32(8,true),nj=v.getInt32(12,true);
   if(v.getInt32(0,true)!==MAGIC||nb<0||nt<0||nj<0||nb>100000||nt>500000||nj>16000000||![256,512].includes(coverSize))throw Error('Invalid street horizon tile');
   const hAt=16,bAt=hAt+HN*HN*2,tAt=bAt+nb*14,cAt=tAt+nt*8,jsonAt=cAt+3*CN*CN;
-  if(jsonAt+nj!==buffer.byteLength)throw Error('Truncated street horizon tile');
+  const extra=jsonAt+nj,hasCrops=buffer.byteLength===extra+CN*CN;
+  if(extra!==buffer.byteLength&&!hasCrops)throw Error('Truncated street horizon tile');
   const heights=new Int16Array(buffer,hAt,HN*HN).slice(),rows=new Int16Array(buffer,bAt,nb*7),raw=new Uint8Array(buffer,cAt,3*CN*CN),x0=i*TILE,y0=j*TILE;
+  const crops=hasCrops?new Uint8Array(buffer,extra,CN*CN):null;
   const cover=new Uint8Array(coverSize*coverSize*4),scale=CN/coverSize;
   for(let y=0;y<coverSize;y++)for(let x=0;x<coverSize;x++){
     const q=(y*coverSize+x)*4;
-    for(let c=0;c<3;c++){let total=0;for(let dy=0;dy<scale;dy++)for(let dx=0;dx<scale;dx++)total+=raw[c*CN*CN+(y*scale+dy)*CN+x*scale+dx];cover[q+c]=Math.round(total/(scale*scale));}
-    cover[q+3]=255;
+    for(let c=0;c<4;c++){let total=0;for(let dy=0;dy<scale;dy++)for(let dx=0;dx<scale;dx++)total+=c===3?(crops?.[(y*scale+dy)*CN+x*scale+dx]||0):raw[c*CN*CN+(y*scale+dy)*CN+x*scale+dx];cover[q+c]=Math.round(total/(scale*scale));}
   }
-  const small=[],tall=[];
+  const small=[],tall=[],trees=[],tr=new Int16Array(buffer,tAt,nt*4);
+  for(let k=0;k<nt;k++){const [px,py,h,r]=tr.subarray(k*4,k*4+4);if(h<=0||r<=0)continue;const x=x0+px/10,y=y0+py/10;trees.push({x,y,h:h/10,r:r/10,cell:cellId(Math.floor(x/CELL),Math.floor(y/CELL))});}
   for(let k=0;k<nb;k++){
     const [px,py,w,d,a,h,s]=rows.subarray(k*7,k*7+7);
     if(w<=0||d<=0||h<=0)continue;
@@ -52,7 +54,7 @@ export function decodeStreetFar(buffer,i,j,coverSize=256){
     let x=0,y=0;for(const p of ring){x+=p[0]/ring.length;y+=p[1]/ring.length;}
     tall.push({x,y,h:h/10,seed,ring,cell:cellId(Math.floor(x/CELL),Math.floor(y/CELL)),cost:ring.length*3-2});
   }
-  return {i,j,x0,y0,heights,cover,coverSize,small,tall};
+  return {i,j,x0,y0,heights,cover,coverSize,small,tall,trees};
 }
 export function horizonHeight(t,x,y){
   const u=Math.max(0,Math.min(64,(x-t.x0)/32)),v=Math.max(0,Math.min(64,(y-t.y0)/32)),i=Math.min(63,Math.floor(u)),j=Math.min(63,Math.floor(v)),p=u-i,q=v-j,k=j*HN+i,H=t.heights;
@@ -61,8 +63,9 @@ export function horizonHeight(t,x,y){
 // Global budget is applied once to the actual active cells. Tall outlines
 // are prioritized by apparent prominence; small houses nearest first.
 export function chooseHorizonBuildings(tiles,plan,profile){
-  const small=[],tall=[];
+  const small=[],tall=[],trees=[];
   for(const [key,t] of tiles){
+    for(const o of t.data?.trees||[])if(plan.active.has(o.cell))trees.push({key,o,d:Math.hypot(o.x-plan.cx,o.y-plan.cy)});
     for(const o of t.data?.small||[])if(plan.active.has(o.cell)){
       const d=Math.hypot(o.x-plan.cx,o.y-plan.cy);if(d<=profile.smallRange+CELL*.72)small.push({key,o,d});
     }
@@ -71,8 +74,9 @@ export function chooseHorizonBuildings(tiles,plan,profile){
     }
   }
   small.sort((a,b)=>a.d-b.d||a.o.x-b.o.x||a.o.y-b.o.y);tall.sort((a,b)=>a.d-b.d||a.o.x-b.o.x||a.o.y-b.o.y);
-  const groups=new Map();const add=(key,kind,o)=>{if(!groups.has(key))groups.set(key,{small:[],tall:[]});groups.get(key)[kind].push(o);};
+  const groups=new Map();const add=(key,kind,o)=>{if(!groups.has(key))groups.set(key,{small:[],tall:[],trees:[]});groups.get(key)[kind].push(o);};
   for(const {key,o} of small.slice(0,profile.maxSmall))add(key,'small',o);
+  trees.sort((a,b)=>a.d-b.d||a.o.x-b.o.x||a.o.y-b.o.y);for(const {key,o} of trees.slice(0,profile.cover===256?850:2200))add(key,'trees',o);
   let cost=0;for(const {key,o} of tall){if(cost+o.cost>profile.maxTallTriangles)continue;cost+=o.cost;add(key,'tall',o);}
   return {groups,small:Math.min(small.length,profile.maxSmall),tallTriangles:cost};
 }

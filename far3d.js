@@ -21,17 +21,17 @@ export function createFar({scene, low, grass}) {
   const groundMat = (cover, x0, y0, span, overview) => { const m = std({}, s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vP;varying float vH;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=vec2(position.x,-position.z);vH=position.y;'); }, s => {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vP;varying float vH;uniform sampler2D fCover;uniform vec3 fAt,fGrass,fSky;uniform float fNight,fSnow,fFall,fWinter;float fWet=0.,fPave=0.;${MASK}${NOISE}`)
         .replace('#include <color_fragment>', `${overview ? 'if(fCell(vP).g>.5)discard;' : 'if(min(min(fCell(vP+vec2(3.,3.)).r,fCell(vP+vec2(-3.,3.)).r),min(fCell(vP+vec2(3.,-3.)).r,fCell(vP-3.).r))>.5)discard;'}
-          vec3 cv=texture2D(fCover,(vP-fAt.xy)/fAt.z).rgb;float big=fNoise(vP/310.),mid=fNoise(vP/47.),fine=fNoise(vP/6.);
+          vec4 cv=texture2D(fCover,(vP-fAt.xy)/fAt.z);float big=fNoise(vP/310.),mid=fNoise(vP/47.),fine=fNoise(vP/6.);
           vec3 g=fGrass*(.80+.22*big+.16*mid+.10*fine);g=mix(g,g*vec3(1.18,1.04,.72),smoothstep(.55,.85,fNoise(vP/520.+7.))*.6);
           vec3 leaf=mix(vec3(.045,.072,.024),mix(vec3(.22,.105,.028),vec3(.13,.115,.03),mid),fFall);leaf=mix(leaf,vec3(.10,.085,.065),fWinter);
           vec3 snow=vec3(.86,.89,.93);g=mix(g,snow,fSnow*.93);leaf=mix(leaf,snow,fSnow*.38);
           vec3 road=mix(vec3(.135,.133,.130)*(.88+.24*mid),snow,fSnow*.22);
-          vec3 c=mix(g,leaf*(.7+.6*fine),smoothstep(.15,.7,cv.g));fPave=smoothstep(.08,.8,cv.r);c=mix(c,road,fPave);fWet=smoothstep(.3,.75,cv.b);
+          vec3 field=mix(vec3(.15,.17,.065),vec3(.145,.108,.047),smoothstep(.59,.94,cv.a))*(.87+.24*mid);g=mix(g,mix(field,snow,fSnow*.86),smoothstep(.12,.56,cv.a));vec3 c=mix(g,leaf*(.7+.6*fine),smoothstep(.15,.7,cv.g));fPave=smoothstep(.08,.8,cv.r);c=mix(c,road,fPave);fWet=smoothstep(.3,.75,cv.b);
           diffuseColor.rgb=mix(c,vec3(.022,.034,.036)+fSky*.10,fWet);`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.16,fWet);')
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n{vec2 q=vP/41.,c=floor(q)+.5+(vec2(fHash(floor(q)),fHash(floor(q)+9.))-.5)*.5;float d=length(q-c);float far=${overview ? '1.' : '0.'};totalEmissiveRadiance+=vec3(1.,.66,.32)*fNight*fPave*(1.-fWet)*(mix(exp(-d*d*26.)*.42,.05,far)+.012);}`); }, overview ? 'over' : 'ground');
     m.userData.u = {fCover: {value: cover}, fAt: {value: new THREE.Vector3(x0, y0, span)}}; return m; };
-  const coverTexture = (u8, at, n) => { const d = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { d[i * 4] = u8[at + i]; d[i * 4 + 1] = u8[at + n * n + i]; d[i * 4 + 2] = u8[at + 2 * n * n + i]; d[i * 4 + 3] = 255; } const t = new THREE.DataTexture(d, n, n); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = low ? 2 : 8; t.needsUpdate = true; return t; };
+  const coverTexture = (u8, at, n, extra=at+3*n*n) => { const d = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { d[i * 4] = u8[at + i]; d[i * 4 + 1] = u8[at + n * n + i]; d[i * 4 + 2] = u8[at + 2 * n * n + i]; d[i * 4 + 3] = u8.length>=extra+n*n ? u8[extra+i] : 0; } const t = new THREE.DataTexture(d, n, n); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = low ? 2 : 8; t.needsUpdate = true; return t; };
   const plane = (n, step, x0, y0, h, sink) => { const p = new Float32Array(n * n * 3), idx = []; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) p.set([x0 + i * step, h(j * n + i) - sink, -(y0 + j * step)], (j * n + i) * 3); for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; idx.push(a, a + 1, a + n + 1, a, a + n + 1, a + n); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere(); return g; };
 
   // ---- Buildings: one box with a pitched or flat roof, drawn many times. Windows light up at night.
@@ -69,7 +69,7 @@ export function createFar({scene, low, grass}) {
   async function load(i, j) {
     const k = key(i, j), t = {i, j, x0: i * index.tile, y0: j * index.tile}; tiles.set(k, t); loading++;
     try { const b = await (await get(k + '.bin')).arrayBuffer(); if (tiles.get(k) !== t) return; const [magic, nb, nt, nj] = new Int32Array(b, 0, 4); if (magic !== 0x46415231) throw Error('format'); let at = 16;
-      t.h = new Int16Array(b, at, HN * HN); at += HN * HN * 2; t.b = new Int16Array(b, at, nb * 7); at += nb * 14; t.t = new Int16Array(b, at, nt * 4); at += nt * 8; const cover = coverTexture(new Uint8Array(b), at, CN); at += CN * CN * 3; t.tall = JSON.parse(new TextDecoder().decode(new Uint8Array(b, at, nj)));
+      t.h = new Int16Array(b, at, HN * HN); at += HN * HN * 2; t.b = new Int16Array(b, at, nb * 7); at += nb * 14; t.t = new Int16Array(b, at, nt * 4); at += nt * 8; const cover = coverTexture(new Uint8Array(b), at, CN, at+CN*CN*3+nj); at += CN * CN * 3; t.tall = JSON.parse(new TextDecoder().decode(new Uint8Array(b, at, nj)));
       t.group = new THREE.Group(); const g = new THREE.Mesh(plane(HN, 32, t.x0, t.y0, q => t.h[q] / 100, .22), groundMat(cover, t.x0, t.y0, index.tile, false)); g.receiveShadow = false; t.group.add(g); t.cover = cover; t.ground = g; root.add(t.group);
       for (let ci = 0; ci < 8; ci++) for (let cj = 0; cj < 8; cj++) flag(i * 8 + ci, j * 8 + cj, 1, 255);
     } catch (e) { if (tiles.get(k) === t) { t.bad = true; } } finally { loading--; }

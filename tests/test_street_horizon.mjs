@@ -8,7 +8,7 @@ const rows=new Int16Array(buffer,16+HN*HN*2,nb*7);rows.set([100,100,80,60,0,60,1
 const coverAt=16+HN*HN*2+nb*14+nt*8;new Uint8Array(buffer,coverAt,CN*CN).fill(128);new Uint8Array(buffer,coverAt+CN*CN,CN*CN).fill(64);new Uint8Array(buffer,coverAt+CN*CN*2,CN*CN).fill(255);
 new Uint8Array(buffer,coverAt+CN*CN*3).set(text);
 const tile=decodeStreetFar(buffer,-1,0,256);
-assert.equal(tile.small.length,2);assert.equal(tile.tall.length,1);assert.deepEqual([...tile.cover.slice(0,4)],[128,64,255,255]);
+assert.equal(tile.small.length,2);assert.equal(tile.tall.length,1);assert.deepEqual([...tile.cover.slice(0,4)],[128,64,255,0]);
 assert.equal(horizonHeight(tile,-2048+16,16),1.5);assert.equal(horizonHeight(tile,-2048+2048,2048),192);
 assert.equal(tile.small[0].cell,cellId(-8,0));assert.equal(tile.small[1].cell,cellId(-7,0));
 assert.equal(tile.tall[0].h,20);

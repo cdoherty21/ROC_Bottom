@@ -45,10 +45,10 @@ export function packFar(map, airportFile) {
   // Heights first: every 32 m over the region, so tiles meet and gaps take the nearest known height.
   const t0 = [Math.floor(i0 / PER), Math.floor(j0 / PER)], t1 = [Math.floor(i1 / PER), Math.floor(j1 / PER)], nx = (t1[0] - t0[0] + 1) * 64 + 1, ny = (t1[1] - t0[1] + 1) * 64 + 1, H = new Int16Array(nx * ny).fill(-32768), known = new Uint8Array(nx * ny), top = new Map(), X0 = t0[0] * TILE, Y0 = t0[1] * TILE;
   for (const k of have.keys()) { const [i, j] = k.split(':').map(Number); top.set(i, Math.max(top.get(i) ?? -1e9, j)); }
-  const trees = new Map(), lidar = new Map(), big = gz(path.join(map, 'massing.json.gz'));
+  const trees = new Map(), landcover = new Map(), lidar = new Map(), big = gz(path.join(map, 'massing.json.gz'));
   for (const [k, f] of have) { const d = gz(path.join(map, 'detail', f)); if (!d?.terrain_cm) continue; const b = Buffer.from(d.terrain_cm, 'base64'), cm = new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), st = 32 / d.grid, ox = (d.origin[0] - X0) / 32, oy = (d.origin[1] - Y0) / 32;
     for (let v = 0; v <= 8; v++) for (let u = 0; u <= 8; u++) { const q = (oy + v) * nx + ox + u; H[q] = cm[Math.min(d.n - 1, v * st) * d.n + Math.min(d.n - 1, u * st)]; known[q] = 1; }
-    if (d.trees?.length) trees.set(k, d.trees); if (!d.coarseTerrain && d.heights) lidar.set(k, d.heights); }
+    if (d.trees?.length) trees.set(k, d.trees); if(d.landcover?.schema===1)landcover.set(k,Buffer.from(d.landcover.cells,"base64")); if (!d.coarseTerrain && d.heights) lidar.set(k, d.heights); }
   if (air) for (let v = 0; v < ny; v++) for (let u = 0; u < nx; u++) { const h = air(X0 + u * 32, Y0 + v * 32); if (h != null) { H[v * nx + u] = h; known[v * nx + u] = 1; } }
   const north = (x, y) => { const t = top.get(Math.floor(x / CELL)); return y > 12000 && (t === undefined || y > (t + 1) * CELL - 1); };
   for (let v = 0; v < ny; v++) for (let u = 0; u < nx; u++) if (!known[v * nx + u] && north(X0 + u * 32, Y0 + v * 32)) H[v * nx + u] = LAKE * 100;
@@ -56,10 +56,10 @@ export function packFar(map, airportFile) {
     for (let v = 0; v < ny; v++) { for (let u = 1; u < nx; u++) if (H[v * nx + u] === -32768 && H[v * nx + u - 1] !== -32768) H[v * nx + u] = H[v * nx + u - 1]; for (let u = nx - 2; u >= 0; u--) if (H[v * nx + u] === -32768 && H[v * nx + u + 1] !== -32768) H[v * nx + u] = H[v * nx + u + 1]; }
     for (let u = 0; u < nx; u++) { for (let v = 1; v < ny; v++) if (H[v * nx + u] === -32768) H[v * nx + u] = H[(v - 1) * nx + u]; for (let v = ny - 2; v >= 0; v--) if (H[v * nx + u] === -32768) H[v * nx + u] = H[(v + 1) * nx + u]; }
     more = H.includes(-32768); }
-  const ON = 512, OM = 12288, ox0 = X0 - OM, oy0 = Y0 - OM, span = Math.max(nx - 1, ny - 1) * 32 + 2 * OM, over = [0, 1, 2].map(() => new Float32Array(ON * ON)), cnt = new Uint16Array(ON * ON), op = span / ON;
+  const ON = 512, OM = 12288, ox0 = X0 - OM, oy0 = Y0 - OM, span = Math.max(nx - 1, ny - 1) * 32 + 2 * OM, over = [0, 1, 2, 3].map(() => new Float32Array(ON * ON)), cnt = new Uint16Array(ON * ON), op = span / ON;
   const tiles = []; let bytes = 0, nb = 0, nt = 0; const seen = new Set();
   for (let tj = t0[1]; tj <= t1[1]; tj++) for (let ti = t0[0]; ti <= t1[0]; ti++) {
-    const bx = ti * TILE, by = tj * TILE, pave = new Uint8Array(W * W), wood = new Uint8Array(W * W), wet = new Uint8Array(W * W), rows = [], tall = [], tree = [], rel = r => r.map(p => [p[0] - bx, p[1] - by]); let any = false;
+    const bx = ti * TILE, by = tj * TILE, pave = new Uint8Array(W * W), wood = new Uint8Array(W * W), wet = new Uint8Array(W * W), crop = new Uint8Array(W * W), observed = new Uint8Array(W * W), rows = [], tall = [], tree = [], rel = r => r.map(p => [p[0] - bx, p[1] - by]); let any = false;
     const late = [];
     for (let j = 0; j < PER; j++) for (let i = 0; i < PER; i++) {
       const ci = ti * PER + i, cj = tj * PER + j, key = ci + ':' + cj, f = have.get(key), sx = i * CELL, sy = j * CELL;
@@ -73,18 +73,27 @@ export function packFar(map, airportFile) {
         else if (q.kind === 'building' && !field.has(q.id) && !seen.has(q.id)) { seen.add(q.id); const lh = hs[q.id], h = Math.max(2.5, lh ? lh[0] : q.height_m || 6);
           for (const p of ringsOf(q)) { const r = rel(p[0]), ar = ringArea(r); if (ar < 24) continue; if (h > 17 || ar > 2600) { tall.push([Math.round(h * 10), hash(q.id) & 255, r.slice(0, -1).map(v => v.map(n => Math.round(n * 10)))]); continue; }
             const b = box(r); if (b) rows.push([b.x * 10, b.y * 10, b.w * 10, b.d * 10 * Math.max(.72, Math.min(1, ar / b.area)), b.a / Math.PI * 32000, (Math.round(Math.min(120, h) * 10)) | 0, (hash(q.id) & 255) | (ar < 330 && h < 11 ? 256 : 0)].map(Math.round)); } } }
+      const land = landcover.get(key);
+      if(land?.length===64*64*2)for(let v=0;v<64;v++)for(let u=0;u<64;u++){
+        const k=(v*64+u)*2,kind=land[k],canopy=land[k+1];if(canopy>100)continue;
+        for(let dv=0;dv<2;dv++)for(let du=0;du<2;du++){
+          const p=(sy/PX+v*2+dv)*W+sx/PX+u*2+du;
+          observed[p]=1;wood[p]=Math.round(canopy*2.55);crop[p]=kind?kind===2?144:255:0;
+        }
+      }
       for (const [x, y, h, r] of trees.get(key) || []) tree.push([x - bx, y - by, h, r]);
     }
     for (const [l, w] of late) stroke(pave, l, w, 255);
     if (!any && !wet.some(v => v)) continue;
-    const dry = (x, y) => { const p = Math.floor(y / PX) * W + Math.floor(x / PX); return wood[p] && !pave[p] && !wet[p]; }, ran = k => (hash(ti + '/' + tj + '/' + k) % 1000) / 1000;
+    const dry = (x, y) => { const p = Math.floor(y / PX) * W + Math.floor(x / PX); return !observed[p] && wood[p] && !pave[p] && !wet[p]; }, ran = k => (hash(ti + '/' + tj + '/' + k) % 1000) / 1000;
     for (let y = 8, k = 0; y < TILE; y += 15) for (let x = 8; x < TILE; x += 15, k++) { const X = x + (ran(k) - .5) * 13, Y = y + (ran(k + 'y') - .5) * 13; if (X > 0 && Y > 0 && X < TILE && Y < TILE && dry(X, Y)) tree.push([X, Y, 11 + ran(k + 'h') * 9, 4 + ran(k + 'r') * 2.6]); }
-    const cover = Buffer.alloc(CN * CN * 3); [pave, wood, wet].forEach((g, c) => { for (let y = 0; y < CN; y++) for (let x = 0; x < CN; x++) { let s = 0; for (let v = 0; v < SS; v++) for (let u = 0; u < SS; u++) s += g[(y * SS + v) * W + x * SS + u]; s = s / (SS * SS); cover[c * CN * CN + y * CN + x] = s & 0xf0 | s >> 4; const o = Math.floor((by + (y + .5) * 4 - oy0) / op) * ON + Math.floor((bx + (x + .5) * 4 - ox0) / op); over[c][o] += s; if (!c) cnt[o]++; } });
+    for(let p=0;p<crop.length;p++)if(pave[p]||wet[p]){crop[p]=0;wood[p]=0;}
+    const cover = Buffer.alloc(CN * CN * 4); [pave, wood, wet, crop].forEach((g, c) => { for (let y = 0; y < CN; y++) for (let x = 0; x < CN; x++) { let s = 0; for (let v = 0; v < SS; v++) for (let u = 0; u < SS; u++) s += g[(y * SS + v) * W + x * SS + u]; s = s / (SS * SS); cover[c * CN * CN + y * CN + x] = s & 0xf0 | s >> 4; const o = Math.floor((by + (y + .5) * 4 - oy0) / op) * ON + Math.floor((bx + (x + .5) * 4 - ox0) / op); over[c][o] += s; if (!c) cnt[o]++; } });
     const hh = new Int16Array(HN * HN), gx = (ti - t0[0]) * 64, gy = (tj - t0[1]) * 64; for (let v = 0; v < HN; v++) for (let u = 0; u < HN; u++) hh[v * HN + u] = H[(gy + v) * nx + gx + u];
     const text = Buffer.from(JSON.stringify(tall)), head = Buffer.from(new Int32Array([MAGIC, rows.length, tree.length, text.length]).buffer), bb = Buffer.from(new Int16Array(rows.flat()).buffer), tt = Buffer.from(new Int16Array(tree.flatMap(q => [q[0] * 10, q[1] * 10, q[2] * 10, q[3] * 10].map(Math.round))).buffer);
-    const z = zlib.gzipSync(Buffer.concat([head, Buffer.from(hh.buffer), bb, tt, cover, text]), {level: 9}); fs.writeFileSync(path.join(out, ti + '_' + tj + '.bin.gz'), z); tiles.push([ti, tj]); bytes += z.length; nb += rows.length + tall.length; nt += tree.length;
+    const z = zlib.gzipSync(Buffer.concat([head, Buffer.from(hh.buffer), bb, tt, cover.subarray(0,CN*CN*3), text, cover.subarray(CN*CN*3)]), {level: 9}); fs.writeFileSync(path.join(out, ti + '_' + tj + '.bin.gz'), z); tiles.push([ti, tj]); bytes += z.length; nb += rows.length + tall.length; nt += tree.length;
   }
-  const oc = Buffer.alloc(ON * ON * 3), oh = new Int16Array(129 * 129); for (let y = 0; y < ON; y++) for (let x = 0; x < ON; x++) { const o = y * ON + x, wy = oy0 + (y + .5) * op, wx = ox0 + (x + .5) * op; for (let c = 0; c < 3; c++) oc[c * ON * ON + o] = cnt[o] ? over[c][o] / cnt[o] : c === 2 && wy > 13500 && north(Math.max(X0, Math.min(X0 + (nx - 1) * 32 - 1, wx)), wy) ? 255 : 0; }
+  const oc = Buffer.alloc(ON * ON * 4), oh = new Int16Array(129 * 129); for (let y = 0; y < ON; y++) for (let x = 0; x < ON; x++) { const o = y * ON + x, wy = oy0 + (y + .5) * op, wx = ox0 + (x + .5) * op; for (let c = 0; c < 4; c++) oc[c * ON * ON + o] = cnt[o] ? over[c][o] / cnt[o] : c === 2 && wy > 13500 && north(Math.max(X0, Math.min(X0 + (nx - 1) * 32 - 1, wx)), wy) ? 255 : 0; }
   for (let v = 0; v < 129; v++) for (let u = 0; u < 129; u++) { const x = (ox0 + u * span / 128 - X0) / 32, y = (oy0 + v * span / 128 - Y0) / 32; oh[v * 129 + u] = H[Math.max(0, Math.min(ny - 1, Math.round(y))) * nx + Math.max(0, Math.min(nx - 1, Math.round(x)))]; }
   fs.writeFileSync(path.join(out, 'overview.bin.gz'), zlib.gzipSync(Buffer.concat([Buffer.from(oh.buffer), oc]), {level: 9}));
   fs.writeFileSync(path.join(out, 'index.json.gz'), zlib.gzipSync(JSON.stringify({schema: 'roc-far/1', tile: TILE, tiles, overview: {x0: ox0, y0: oy0, span, n: 129, c: ON}, bounds: [i0 * CELL, j0 * CELL, (i1 + 1) * CELL, (j1 + 1) * CELL], cells: [i0, j0, i1, j1], note: 'Tree positions inside mapped woods are estimates; building heights outside downtown are placeholders.'})));

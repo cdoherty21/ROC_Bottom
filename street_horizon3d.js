@@ -10,6 +10,7 @@ export function createStreetHorizon({scene,world,low,workstation=false,grass}){
   const root=new THREE.Group();root.name='street-horizon';root.visible=false;scene.add(root);
   const profile=streetHorizonProfile(low,workstation),valid=new Set((world?.chunks||[]).map(c=>typeof c==='string'?c:c.id).filter(id=>id?.startsWith('256:')));
   const tiles=new Map(),listed=new Set(),boxGeo=new THREE.BoxGeometry(1,1,1).translate(0,.5,0);
+  const treeGeo=new THREE.IcosahedronGeometry(1,0),treeMat=new THREE.MeshStandardMaterial({roughness:1,color:0x526e39});treeMat.userData.clean=true;
   const smallMat=new THREE.MeshStandardMaterial({roughness:.95,metalness:0});
   const tallMat=new THREE.MeshStandardMaterial({roughness:.95,metalness:0,vertexColors:true});
   for(const m of [smallMat,tallMat])m.userData.clean=true;
@@ -32,10 +33,11 @@ export function createStreetHorizon({scene,world,low,workstation=false,grass}){
       s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
       varying vec2 rocStreetUV;uniform sampler2D rocStreetCover;uniform vec3 rocStreetGrass;uniform float rocStreetNight,rocStreetSnow,rocStreetFall;float rocStreetPave=0.,rocStreetWet=0.;`)
         .replace('#include <color_fragment>',`#include <color_fragment>
-        vec3 cover=texture2D(rocStreetCover,rocStreetUV).rgb;
+        vec4 cover=texture2D(rocStreetCover,rocStreetUV);
         rocStreetPave=smoothstep(.05,.80,cover.r);rocStreetWet=smoothstep(.18,.75,cover.b);
         vec3 grass=mix(rocStreetGrass,vec3(.09,.09,.045),rocStreetFall*.22);
         vec3 wood=mix(vec3(.042,.072,.028),vec3(.145,.088,.035),rocStreetFall);
+        vec3 field=mix(vec3(.15,.17,.065),vec3(.145,.108,.047),smoothstep(.59,.94,cover.a));grass=mix(grass,field,smoothstep(.12,.56,cover.a));
         vec3 c=mix(grass,wood,smoothstep(.12,.74,cover.g));
         c=mix(c,vec3(.13,.127,.123),rocStreetPave);
         c=mix(c,vec3(.82,.85,.88),rocStreetSnow*(.75-.58*rocStreetPave));
@@ -58,7 +60,7 @@ export function createStreetHorizon({scene,world,low,workstation=false,grass}){
     }catch{t.bad=true;}finally{t.loading=false;loading--;revision++;}
   }
   function clearMeshes(t){
-    for(const o of [...t.group.children]){t.group.remove(o);if(o.isInstancedMesh)o.dispose();if(o.geometry&&o.geometry!==boxGeo)o.geometry.dispose();}
+    for(const o of [...t.group.children]){t.group.remove(o);if(o.isInstancedMesh)o.dispose();if(o.geometry&&o.geometry!==boxGeo&&o.geometry!==treeGeo)o.geometry.dispose();}
   }
   function drop(t){
     tiles.delete(t.key);clearMeshes(t);root.remove(t.group);t.texture?.dispose();t.groundMat?.dispose();
@@ -87,6 +89,11 @@ export function createStreetHorizon({scene,world,low,workstation=false,grass}){
     });
     mesh.computeBoundingSphere();mesh.name='street-horizon-buildings';return mesh;
   }
+  function treeMesh(t,objects){
+    if(!objects.length)return null;
+    const m=new THREE.InstancedMesh(treeGeo,treeMat,objects.length),matrix=new THREE.Matrix4(),p=new THREE.Vector3(),q=new THREE.Quaternion(),scale=new THREE.Vector3();
+    objects.forEach((o,i)=>{p.set(o.x,horizonHeight(t.data,o.x,o.y)+o.h*.57,-o.y);scale.set(o.r,o.h*.43,o.r);matrix.compose(p,q,scale);m.setMatrixAt(i,matrix);});m.name='street-horizon-trees';m.computeBoundingSphere();return m;
+  }
   function tallMesh(t,objects){
     if(!objects.length)return null;
     const p=[],n=[],colors=[],zero=[0,0];
@@ -110,14 +117,15 @@ export function createStreetHorizon({scene,world,low,workstation=false,grass}){
   }
   function updateTile(t,cells,objects){
     if(!t.data)return;
-    const small=objects?.small||[],tall=objects?.tall||[],sig=cells.map(c=>c.id).join(',')+'|'+small.map(o=>o.x+':'+o.y).join(',')+'|'+tall.map(o=>o.x+':'+o.y).join(',');
+    const small=objects?.small||[],tall=objects?.tall||[],trees=objects?.trees||[],sig=cells.map(c=>c.id).join(',')+'|'+small.map(o=>o.x+':'+o.y).join(',')+'|'+tall.map(o=>o.x+':'+o.y).join(',')+'|'+trees.map(o=>o.x+':'+o.y).join(',');
     if(sig===t.signature)return;t.signature=sig;clearMeshes(t);
-    for(const m of [groundMesh(t,cells),smallMesh(t,small),tallMesh(t,tall)])if(m){m.castShadow=false;m.receiveShadow=false;t.group.add(m);}
+    for(const m of [groundMesh(t,cells),smallMesh(t,small),tallMesh(t,tall),treeMesh(t,trees)])if(m){m.castShadow=false;m.receiveShadow=false;t.group.add(m);}
     t.group.visible=t.group.children.length>0;
   }
   function tick(x,y,chunks,show=true){
     root.visible=enabled&&show&&!failed;
     if(!root.visible||!valid.size)return;
+    treeMat.color.set(0x526e39).lerp(new THREE.Color(0x886039),SEASON.fall.value).lerp(new THREE.Color(0xb2b0a7),SNOW.value*.6);
     if(!asked)begin();if(!index)return;
     const loaded=new Set([...chunks].filter(([,c])=>!!c.group).map(([id])=>id));
     const key=cellId(Math.floor(x/CELL),Math.floor(y/CELL))+'|'+[...loaded].sort().join(',')+'|'+revision;
@@ -141,7 +149,7 @@ export function createStreetHorizon({scene,world,low,workstation=false,grass}){
       for(const o of t.group.children){
         draws++;const tris=(o.geometry.index?.count||o.geometry.attributes.position.count)/3;
         triangles+=tris*(o.isInstancedMesh?o.count:1);
-        if(o.isInstancedMesh)small+=o.count;else if(o.name==='street-horizon-tall-buildings')tall+=tris;
+        if(o.isInstancedMesh&&o.name==='street-horizon-buildings')small+=o.count;else if(o.name==='street-horizon-tall-buildings')tall+=tris;
       }
     }
     counters={cells,small,tallTriangles:tall,triangles,draws,textureBytes:bytes,wantedTiles:wanted.length,pendingTiles:wanted.filter(k=>!tiles.get(k)?.data&&!tiles.get(k)?.bad).length,loadedTiles:[...tiles.values()].filter(t=>t.data).length,activeCells:plan.cells.filter(c=>tiles.get(c.tile)?.data).map(c=>c.id)};

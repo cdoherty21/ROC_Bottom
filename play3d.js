@@ -584,11 +584,21 @@ function paintedWall(style) {
 const GROUND_PLAIN = new THREE.MeshStandardMaterial({color: 0x6f7d5d, roughness: 1});
 // A small per-chunk map shades the grass under canopies and at wall bases.
 // These are diffuse contact shadows, independent of time and sun direction.
-function lawnMaterial(features, trees, x0, y0, size, disposables) {
+function lawnMaterial(features, trees, x0, y0, size, disposables, landcover) {
   const canvas = document.createElement('canvas'), n = 512;
   canvas.width = canvas.height = n;
   const g = canvas.getContext('2d'), random = rng(713);
   g.fillStyle = '#f5f3db'; g.fillRect(0, 0, n, n);
+  if(landcover?.schema===1&&landcover.n===64){
+    const raw=Uint8Array.from(atob(landcover.cells),c=>c.charCodeAt(0)),p=n/64;
+    // Existing PBR grass shader retained; row pigment is representative art.
+    for(let v=0;v<64;v++)for(let u=0;u<64;u++){
+      const k=(v*64+u)*2,crop=raw[k],canopy=raw[k+1],px=u*p,py=(63-v)*p;
+      if(crop===2||crop===6){g.fillStyle=crop===2?'#d9d891':'#d2c286';g.fillRect(px,py,p,p);
+        if(crop===6){g.fillStyle='rgba(101,76,34,.18)';for(let row=0;row<p;row+=4)g.fillRect(px,py+row,p,1.2);}
+      }else if(canopy<=100&&canopy){g.fillStyle='rgba(70,76,31,'+(canopy/100*.43)+')';g.fillRect(px,py,p,p);}
+    }
+  }
   for (let i = 0; i < 17500; i++) {
     const d = i < 1200 ? 8 + random() * 22 : 1 + random() * 2;
     g.fillStyle = random() < .5 ? 'rgba(61,69,35,.084)' : 'rgba(255,255,210,.12)';
@@ -1181,7 +1191,7 @@ function buildChunk(id, features, d, streets) {
     if (!LOW) addPuddles(photo, .5);
     disposables.push(photo, d.texture);
   }
-  const surface = photo || (terrain ? lawnMaterial(features, d.data?.trees || [], x0, y0, size, disposables) : GROUND_PLAIN);
+  const surface = photo || (terrain ? lawnMaterial(features, d.data?.trees || [], x0, y0, size, disposables, d.data?.landcover) : GROUND_PLAIN);
   const uvOf = (x, y) => [(x - x0) / size, (y - y0) / size];
   // Ground
   if (terrain) {
