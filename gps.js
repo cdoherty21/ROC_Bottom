@@ -73,6 +73,10 @@ class GPS {
     });
     this.canvas.addEventListener('lostpointercapture',()=>{this.drag=null;});
     this.canvas.addEventListener('pointerleave',e=>{if(!this.drag&&e.pointerType!=='touch')this.cursor();});
+    // The map owns Escape while visible, including when its search input is
+    // focused. Capture before the gameplay and pause-menu window handlers:
+    // closing here must not also open Pause or leak the key into gameplay.
+    window.addEventListener('keydown',e=>this.handleEscape(e),true);
     this.box.addEventListener('keydown',e=>{
       if(e.target.tagName==='INPUT')return;
       const delta={ArrowLeft:[-90,0],ArrowRight:[90,0],ArrowUp:[0,90],ArrowDown:[0,-90]}[e.key];
@@ -119,7 +123,16 @@ class GPS {
   dismissSearch(){
     clearTimeout(this.searchTimer);++this.searchRequest;this.results.replaceChildren();
   }
-  close(silent=false){if(this.opened&&!silent)window.rocUISound?.('ui-close');this.dismissSearch();this.drag=null;this.box.hidden=true;}
+  handleEscape(e){
+    if(!this.opened||e.key!=='Escape')return false;
+    e.preventDefault();e.stopImmediatePropagation();
+    if(!e.repeat)this.close();
+    return true;
+  }
+  close(silent=false){if(this.opened&&!silent)window.rocUISound?.('ui-close');this.dismissSearch();this.drag=null;
+    if(this.box.contains?.(document.activeElement))document.activeElement?.blur?.();
+    this.box.hidden=true;
+  }
   toggle(){this.opened?this.close():this.open();}
   recenter(refresh=true){const p=this.position();if(p){this.center=[p.x,p.y];this.scale=.12;}if(refresh)this.changed();}
   fit(){

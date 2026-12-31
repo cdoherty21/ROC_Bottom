@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const test=require('node:test');
-global.window={ROCUnits:require('../units.js')};
+global.window={ROCUnits:require('../units.js'),addEventListener(){}};
 global.RegionMap=require('../region_map.js');
 global.MapViewport=class {};
 global.ResizeObserver=class {observe(){}};
@@ -211,4 +211,18 @@ test('regional route corridor retains mapped connectivity and excludes distant g
 test('selected waypoint targeting remains lavender, not a separate yellow cursor',()=>{
  const css=require('node:fs').readFileSync(require('node:path').join(__dirname,'../gps.css'),'utf8');
  assert.match(css,/#gps-reticle\.on-pin\{color:#c6a5ff/);
+});
+
+// A visible map gets first refusal on Escape regardless of the focused element.
+// It closes once, keeps the selected route, and never forwards to Pause.
+test('Escape closes visible map from focused search without leaking to gameplay or pause',()=>{
+ const gps=Object.create(window.GPS.prototype),search={blur(){this.blurred=true;}};
+ const pin=[10,20];let dismissed=0,closed=0;
+ global.document={activeElement:search};
+ Object.assign(gps,{box:{hidden:false,contains:e=>e===search},pin,dismissSearch(){dismissed++},drag:{},close(silent){closed++;window.GPS.prototype.close.call(this,silent);}});
+ const event={key:'Escape',target:search,repeat:false,preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.consumed=true;}};
+ const ordinary={...event,key:'a'};assert.equal(gps.handleEscape(ordinary),false);assert(!ordinary.consumed);
+ const repeat={...event,repeat:true};assert.equal(gps.handleEscape(repeat),true);assert(repeat.consumed);assert.equal(closed,0);
+ assert.equal(gps.handleEscape(event),true);assert(event.prevented&&event.consumed);assert.equal(gps.opened,false);assert(search.blurred);assert.equal(closed,1);assert.equal(dismissed,1);assert.equal(gps.drag,null);assert.deepEqual(gps.pin,pin);
+ const hidden={...event,consumed:false,prevented:false};assert.equal(gps.handleEscape(hidden),false);assert(!hidden.consumed);
 });

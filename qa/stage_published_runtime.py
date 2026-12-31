@@ -10,5 +10,9 @@ for u,f in files.items():
  if p.is_symlink():p.unlink()
  s=(root/f).read_text();s=re.sub(r'''(['"`])(/[\w./-]+\.(?:js|mjs|json|css|jpg))(?=['"`?])''',lambda a:a[1]+('../' if u.startswith('/vendor/') else './')+a[2][1:].replace('.mjs','.js') if a[2] in known else a[0],s);s=re.sub(r'''(['"`])\./([\w-]+)\.mjs\1''',r'\1./\2.js\1',s);s=re.sub(r'''((?:\bfrom|\bimport)\s*\(?\s*|\b(?:src|href)=)(["'])(\.\.?/[\w./-]+\.(?:js|css|jpg|jpeg|webp|png))\2''',lambda m:m[1]+m[2]+m[3]+'?v='+version+m[2],s)
  if f=='play3d.js':s=s.replace(' · Aerial photos: ${detail.ortho.credit} (local reference copy) ','')
+ if f=='story_menu.mjs':
+  # The production build always bakes headings from the sole canonical mirror.
+  catalog=subprocess.check_output(['node','--input-type=module','-e',"import fs from 'node:fs';import {parseStoryBible} from './story_menu.mjs';console.log(JSON.stringify(parseStoryBible(fs.readFileSync('docs/STORY_BIBLE.md','utf8'))));"],text=True).strip()
+  s=re.sub(r'/\* CATALOG_START \*/.*?/\* CATALOG_END \*/',lambda _: '/* CATALOG_START */ '+catalog+' /* CATALOG_END */',s,flags=re.S)
  p.write_text(s)
 print('exact source overlay',subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),len(files),list(files.values()))
