@@ -118,6 +118,7 @@ def geometry(key):
     """The building's quads and a fingerprint of them: an unchanged building is never baked twice."""
     site = SITES[key]; sc.rng = np.random.default_rng(site['seed']); s = sc.Scene(); site['build'](s); rooftops.add(s, key); a = sc.arrays(s); h = hashlib.sha1((f'{BAKE} {site["origin"]} {site["deg"]:.4f}'+site.get('light', '')).encode())
     for v in (np.round(a[0], 3), np.round(a[3], 3), a[4].astype(np.uint8) if a[4].max() < BASE else np.array([hashlib.md5(n.encode()).digest()[0] if i >= BASE else i for i, n in enumerate(sc.MATS)], np.uint8)[a[4]], a[5]): h.update(np.ascontiguousarray(v+0).tobytes())
+    if s.shrubs: h.update(json.dumps(s.shrubs, separators=(',', ':')).encode())
     return s, len(s.P), h.hexdigest()[:16]
 
 TRIED = ROOT/'.cloud/preview/photoreal'                                          # what a trial run on another branch has already lit (branch preview-buildings)
@@ -139,7 +140,7 @@ def one(key, force=False):
         if not same: NEED.append(key)
         return
     if same and old.get('look') == look: print(key, 'unchanged'); return
-    if not all(np.isfinite(np.asarray(v, float)).all() for v in (s.P, s.UV)) or not math.isfinite(site['base']): raise SystemExit(f'{key}: broken numbers in the geometry')
+    if not all(np.isfinite(np.asarray(v, float)).all() for v in (s.P, s.UV)) or not math.isfinite(site['base']) or not np.isfinite(np.asarray(s.shrubs, float)).all(): raise SystemExit(f'{key}: broken numbers in the geometry')
     env = surroundings(site)
     for a in ('P', 'N', 'T', 'UV', 'M', 'X', 'D'): getattr(s, a).extend(getattr(env, a))
     P, N, T, UV, M, X, D = sc.arrays(s); Q = len(P); print(key, own, 'quads +', Q-own, 'around it')
@@ -152,7 +153,7 @@ def one(key, force=False):
             rh = max(rh, h[q]); R[q] = x, y, w[q], h[q]; x += w[q]
         if y+rh <= S: break
     used = (used+3)//4*4; print('atlas', S, 'x', used, 'scale', round(float(k), 2))
-    if same and old.get('atlas') == [S, int(used)]: print(key, 'repainted, light kept'); write(key, site, P[:own], N[:own], UV[:own], M[:own], X[:own], R, used, digest, look); return
+    if same and old.get('atlas') == [S, int(used)]: print(key, 'repainted, light kept'); write(key, site, P[:own], N[:own], UV[:own], M[:own], X[:own], R, used, digest, look, s.shrubs); return
     mm = {}
     for n in ('brick', 'stone', 'pale', 'buff', 'copper', 'flaked', 'osb', 'rust', 'rubble', 'rockface'): a = cv2.imread(str(OUT/'tex'/f'{n}_c.webp'))[..., ::-1]/255.; mm[n] = np.where(a <= .04045, a/12.92, ((a+.055)/1.055)**2.4).mean((0, 1))
     alb = np.zeros((Q, 4), np.float32)
@@ -165,7 +166,7 @@ def one(key, force=False):
     L = np.fromfile(TMP/'light.f32', np.float32).reshape(S, S, 3)[:used].mean(2); nz = np.zeros((used, S), np.float32)
     for q in range(own): x, y, a, b = R[q]; nz[y:y+b, x:x+a] = N[q, :, 2].mean()
     ao = np.clip(L/((1+nz)/2+(1-nz)/2*.28), 0, 1)**.62; d = OUT/key; d.mkdir(parents=True, exist_ok=True); cv2.imwrite(str(d/'ao.webp'), (ao*63+.5).astype(np.uint8)*4, [cv2.IMWRITE_WEBP_QUALITY, 80])
-    write(key, site, P[:own], N[:own], UV[:own], M[:own], X[:own], R, used, digest, look)
+    write(key, site, P[:own], N[:own], UV[:own], M[:own], X[:own], R, used, digest, look, s.shrubs)
 
 # ---- file format 2. Quads are grouped by picture, not by paint: the paint colour, roughness and weathering travel with each quad, so a building needs
 # one draw per picture. Each building is two files: `far` (what can be seen from down the street, always loaded first) and `near` (sills, mouldings, sash bars).
@@ -209,7 +210,7 @@ def encode(P, N, UV, X, R):
         for i in (1, 2, 3): col(x[:, i, c]-x[:, i-1, c], 16)
     return b''.join(out)
 
-def write(key, site, P, N, UV, M, X, R, used, digest, look):
+def write(key, site, P, N, UV, M, X, R, used, digest, look, shrubs=()):
     d = OUT/key; own = len(P); names = np.array(sc.MATS)[M]; P = np.stack([P[..., 0], P[..., 2], -P[..., 1]], -1); N = np.stack([N[..., 0], N[..., 2], -N[..., 1]], -1); UV = UV.astype(np.float64).copy(); X = X.copy(); tex = np.empty(own, object)   # x east, y up, z south
     for n in np.unique(names):
         q = names == n
@@ -219,9 +220,11 @@ def write(key, site, P, N, UV, M, X, R, used, digest, look):
     for f in ('mesh.bin.gz', 'ao.png'): (d/f).unlink(missing_ok=True)
     for part, sel in (('far', big), ('near', ~big)):
         ix = [np.flatnonzero(sel & (tex == t)) for t in T]; o = np.concatenate(ix); raw = gzip.compress(encode(P[o], N[o], UV[o], X[o], R[o]), 9, mtime=0); (d/f'{part}.bin.gz').write_bytes(raw); h.update(raw); parts[part] = dict(quads=len(o), groups=[[t, len(i)] for t, i in zip(T, ix) if len(i)])
-    h.update((d/'ao.webp').read_bytes()); c, k = math.cos(math.radians(site['deg'])), math.sin(math.radians(site['deg'])); W = lambda p: [round(site['origin'][0]+p[0]*c-p[1]*k, 3), round(site['origin'][1]+p[0]*k+p[1]*c, 3)]
+    h.update((d/'ao.webp').read_bytes())
+    if shrubs: h.update(json.dumps(shrubs, separators=(',', ':')).encode())
+    c, k = math.cos(math.radians(site['deg'])), math.sin(math.radians(site['deg'])); W = lambda p: [round(site['origin'][0]+p[0]*c-p[1]*k, 3), round(site['origin'][1]+p[0]*k+p[1]*c, 3)]
     area = la*lb*(tex != 'glass'); tone = [round(float(v), 3) for v in np.average(((X[:, 0, :3]/255.)**2*2.6)*np.where((tex == 'plain')[:, None], .5, .32), axis=0, weights=area)]
-    json.dump(dict(key=key, id=site['id'], also=site.get('also', []), name=site['name'], v=h.hexdigest()[:10], src=digest, look=look, origin=site['origin'], deg=round(site['deg'], 4), base=site['base'], dark=bool(site.get('dark')), atlas=[2048, int(used)], tone=tone,
+    json.dump(dict(key=key, id=site['id'], also=site.get('also', []), name=site['name'], v=h.hexdigest()[:10], src=digest, look=look, origin=site['origin'], deg=round(site['deg'], 4), base=site['base'], dark=bool(site.get('dark')), atlas=[2048, int(used)], tone=tone, **({'shrubs': shrubs} if shrubs else {}),
                    solids=[dict(top=t, ring=[W(p) for p in r]+[W(r[0])], **({'low': low[0]} if low else {})) for t, r, *low in site['solids']], **({'quick': site['quick'], 'clear': [[*map(W, c), W(c[0])] for c in site['clear']()]} if site.get('quick') else {}), **parts), open(d/'meta.json', 'w'), separators=(',', ':'))
     print(key, own, 'quads', parts['far']['quads'], 'far', [f'{f.name} {f.stat().st_size//1024} KB' for f in sorted(d.iterdir())])
 
