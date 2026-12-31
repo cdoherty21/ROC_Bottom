@@ -1,0 +1,35 @@
+name: One-shot actual player loop quality review
+on:
+  push:
+    branches: ['dot/player-loop-review']
+permissions: {contents: read}
+jobs:
+  actual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: Prepare free browser
+        run: |
+          python -m pip install playwright
+          if ! command -v google-chrome && ! command -v chromium; then python -m playwright install chromium; fi
+      - name: Read exact published map and current source
+        run: |
+          mkdir -p work/live
+          git -C work/live init
+          git -C work/live fetch --depth 1 https://github.com/${GITHUB_REPOSITORY}.git b23572ee36d92ecb20065f93092016be2cba0dd6
+          git -C work/live checkout -q --detach FETCH_HEAD
+          test "$(git -C work/live rev-parse HEAD)" = b23572ee36d92ecb20065f93092016be2cba0dd6
+          git fetch --depth 1 origin 214876dd1673c4dc47174514264a63681cedbf25
+          python qa/stage_published_runtime.py
+      - name: Actual main Low game player loop
+        run: python qa/check_player_loop.py work/main-fixture work/player-loop-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: player-loop-evidence
+          path: work/player-loop-evidence
+          retention-days: 1
+          if-no-files-found: ignore
