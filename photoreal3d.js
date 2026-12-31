@@ -10,6 +10,7 @@ import * as THREE from '/vendor/three.module.min.js';
 import {FX, FX_SKY} from '/facade_fx.js';
 import {NIGHT} from '/weather.js';
 import {loadSigns} from '/signs3d.js';
+import {shrubMesh} from '/shrub3d.js';
 const BASE = new URL('./photoreal/', import.meta.url).href, V = new URL(import.meta.url).search /* the web build's version */;
 const state = new Map(), entries = new Set(), cells = new Map(), shared = {}, night = {get value() { return NIGHT.value; }}; // state: osm id -> entry; one entry may stand on several outlines
 let gpu = '', index = null, low = false, scene = null, changed = () => {}, view = 500, active = null, white = null;
@@ -208,14 +209,20 @@ function meshes(e, part, d) {
   return g;
 }
 function drop(e, part) { const g = e[part]; if (!g) return; e[part] = null; e.body.remove(g); for (const o of g.children) { o.geometry.index = null; o.geometry.dispose(); } e.bytes[part] = 0; }
-function release(e) { drop(e, 'near'); drop(e, 'far'); e.signs?.dispose(); if (e.signs) { e.body.remove(e.signs.root); e.signs = null; } for (const m of Object.values(e.materials)) m.dispose(); e.materials = {}; e.ao?.dispose(); e.ao = null; count(e.names, -1); e.level = 0; e.block.visible = true; }
+function setShrubs(e,near) {
+  if(!e.meta.shrubs?.length || e.shrubs?.userData.near===near)return;
+  const o=shrubMesh(e.meta.shrubs,near,low);if(!o)return;
+  if(e.shrubs){e.body.remove(e.shrubs);e.shrubs.geometry.dispose();}
+  e.shrubs=o;e.body.add(o);
+}
+function release(e) { if(e.shrubs){e.body.remove(e.shrubs);e.shrubs.geometry.dispose();e.shrubs=null;} drop(e, 'near'); drop(e, 'far'); e.signs?.dispose(); if (e.signs) { e.body.remove(e.signs.root); e.signs = null; } for (const m of Object.values(e.materials)) m.dispose(); e.materials = {}; e.ao?.dispose(); e.ao = null; count(e.names, -1); e.level = 0; e.block.visible = true; }
 const wait = () => new Promise(r => setTimeout(r));
 async function loadFar(e) {
   const names=e.names,leases=names.flatMap(filesOf).map(f=>holdPicture(...f));
   try{
     const [d,ao]=await Promise.all([unpack('part',url(e,'far.bin.gz'),e.meta.far.quads,e.meta.atlas),unpack('shade',url(e,'ao.webp')),sharedPictures(),...leases.map(l=>l.promise)]);
     if(e.gone)return;const t=new THREE.DataTexture(ao.data,ao.width,ao.height,THREE.RedFormat);t.unpackAlignment=1;t.minFilter=t.magFilter=THREE.LinearFilter;t.channel=1;t.needsUpdate=true;e.ao=t;e.bytes.ao=ao.data.length;
-    await wait();e.far=meshes(e,'far',d);e.bytes.far=d.bytes;e.body.add(e.far);count(names,1);e.block.visible=false;e.level=1;
+    await wait();e.far=meshes(e,'far',d);e.bytes.far=d.bytes;e.body.add(e.far);count(names,1);e.block.visible=false;e.level=1;setShrubs(e,false);
     loadSigns(e,{low,BASE,V}).then(s=>{if(s&&e.level){e.signs=s;e.body.add(s.root);}else s?.dispose();}).catch(err=>console.warn('Signs unavailable',e.key,err));
   }catch(err){
     // A partially built far mesh never owns permanent picture references.
@@ -223,7 +230,7 @@ async function loadFar(e) {
     throw err;
   }finally{leases.forEach(l=>l.release());}
 }
-async function loadNear(e) { const d = await unpack('part', url(e, 'near.bin.gz'), e.meta.near.quads, e.meta.atlas); if (e.level < 1) return; await wait(); e.near = meshes(e, 'near', d); e.bytes.near = d.bytes; e.body.add(e.near); e.level = 2; }
+async function loadNear(e) { const d = await unpack('part', url(e, 'near.bin.gz'), e.meta.near.quads, e.meta.atlas); if (e.level < 1) return; await wait(); e.near = meshes(e, 'near', d); e.bytes.near = d.bytes; e.body.add(e.near); e.level = 2; setShrubs(e,true); }
 
 // ---- what stands where
 function blockOf(meta) {                                          // plain prisms from the collision outlines
@@ -268,7 +275,7 @@ export function tickPhotoreal(camera) {
     const d = Math.max(0, Math.hypot(e.x-x, e.y-y)-e.r, up-e.meta.base-Math.max(...e.meta.solids.map(s => s.top))); e.d = d; if (e.busy) continue;
     const on = e.root.visible, reach = e.meta.place?.basis === 'records' ? Math.min(view, low ? 300 : view, crowd) : view; // whole neighborhoods: phones keep only the nearer streets in memory
     if (e.level && (d > reach+(reach < view ? 90 : 240) || !on && d > view*.5)) { release(e); continue; }
-    if (e.level === 2 && d > near*1.4+25) { drop(e, 'near'); e.level = 1; }
+    if (e.level === 2 && d > near*1.4+25) { drop(e, 'near'); e.level = 1; setShrubs(e,false); }
     if(e.fails>=RETRY_LIMIT||now<(e.retryAt||0))continue;
     if(on&&e.level===0&&d<reach+(reach<view?0:60)&&now>=(shared.retryAt||0))jobs.push([d,e,loadFar]);else if(e.level===1&&d<near)jobs.push([d*.5,e,loadNear]);
   }
