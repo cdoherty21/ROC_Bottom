@@ -14,21 +14,26 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 20
+      - uses: actions/checkout@v4
+        with:
+          ref: 566ffa484138edbf174a5183c1ed1ce5dc649ded
+          path: work/live
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Prepare browser and build actual mapped game
+      - name: Prepare exact candidate overlay on verified published map
         run: |
           python -m pip install playwright
-          python tools/vendor_rapier.py
           if ! command -v google-chrome && ! command -v chromium; then python -m playwright install chromium; fi
-          node tools/cloud.mjs map
-          node tools/cloud.mjs build
+          git fetch origin 4793a02834bae5f957d0fab4e85dd8a29d2fcdaf --depth=1
+          python qa/stage_published_runtime.py
       - name: Actual mapped breakaway and rollover using the game runtime
-        run: python -u qa/check_driving_recovery.py
+        run: python -u qa/check_driving_recovery.py work/main-fixture
       - uses: actions/upload-artifact@v4
         if: always()
         with:

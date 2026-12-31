@@ -1,0 +1,146 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-31",
+  "use": "Event and sports hall",
+  "address": "900 East Main Street",
+  "built": "1905",
+  "about": "A brick castle built to train soldiers. Its big hall later held basketball, circuses, concerts and wrestling.",
+  "tenants": [
+   {
+    "name": "Main Street Armory",
+    "kind": "Event and sports hall",
+    "where": "whole building",
+    "status": "used by a volleyball club in 2026; confirm on site"
+   }
+  ],
+  "evidence": "Front from three photographs, east side from one; hall roof and side blocks from the State aerial. Back, west side and hall walls are estimates. The electronic sign carries only the name.",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Main_Street_Armory",
+   "https://spectrumlocalnews.com/nys/rochester/business/2026/08/13/main-street-armory-owner-applies-for-new-entertainment-license-3-years-after-deadly-stampede"
+  ],
+  "signs": {
+   "no": {
+    "text": "900",
+    "style": "letters",
+    "fg": "#c9a23c",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "n1": {
+    "text": "MAIN STREET",
+    "style": "letters",
+    "fg": "#e8e4d8",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "n2": {
+    "text": "ARMORY",
+    "style": "letters",
+    "fg": "#e8e4d8",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://commons.wikimedia.org/wiki/File:Rochester_Main_Street_Armory,_New_York.jpg",
+   "credit": "Wikimedia Commons (looked at only)",
+   "shows": "Front, straight on"
+  },
+  {
+   "url": "https://www.retroseasons.com/stadiums/main-street-armory/",
+   "credit": "RetroSeasons (looked at only)",
+   "shows": "East side and front"
+  },
+  {
+   "url": "https://www.newyorkupstate.com/news/2023/04/rochester-event-space-sold-just-weeks-after-deadly-stampede.html",
+   "credit": "newyorkupstate.com (looked at only)",
+   "shows": "Front in winter"
+  },
+  {
+   "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer",
+   "credit": "NYS ITS Geospatial Services (looked at only)",
+   "shows": "Roofs from the air"
+  }
+ ],
+ "evidence": "Three photographs, OSM outline, LiDAR height, State aerial.",
+ "views": {
+  "armory-front": {
+   "note": "Straight on, as in the photograph",
+   "x": 692.5,
+   "y": 883,
+   "h": 1.7,
+   "yaw": 15,
+   "pitch": 17,
+   "fov": 84,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "armory-east": {
+   "note": "From the east, as in the photograph",
+   "x": 743,
+   "y": 902,
+   "h": 1.7,
+   "yaw": 62,
+   "pitch": 17,
+   "fov": 72,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "armory-door": {
+   "note": "At the door",
+   "x": 689.6,
+   "y": 906,
+   "h": 1.7,
+   "yaw": 15,
+   "pitch": 12,
+   "fov": 78,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "armory-air": {
+   "note": "From the air",
+   "x": 745,
+   "y": 865,
+   "h": 62,
+   "yaw": 30,
+   "pitch": -28,
+   "fov": 66,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}
