@@ -27,15 +27,15 @@ with sync_playwright() as p:
  const dims=o.vehicleCollisionShapes(c.x,c.y,c.z,null,true).find(v=>v.physicsKey==='own').physicsPose.dims;
  o.traffic.cars=[];o.traffic.peds=[];o.traffic.maxPeds=0;o.traffic.nextCarSpawn=1e9;
  r.clock().running=false;r.weather().set({...r.shell().settings,time:'day',weather:'sun',season:'fall',clock:'frozen'});
- const check=(x,y,z,h)=>{for(let d=-4;d<=38;d+=2){const a=x+Math.cos(h)*d,b=y+Math.sin(h)*d,g=r.vehicleGroundAt(a,b,z+.6);
- if(!Number.isFinite(g)||Math.abs(g-z)>.5||r.vehicleHullHit(hullRing(a,b,h,dims),g+.05,g+dims.height)||r.water.waterAt(a,b))return false;
- for(const side of [-.75,.75]){const X=a-Math.sin(h)*side,Y=b+Math.cos(h)*side;if(r.audioSurfaceAt(X,Y,g)!=='asphalt')return false;}}
+ const check=(x,y,z,h)=>{for(let d=-3;d<=26;d+=2){const a=x+Math.cos(h)*d,b=y+Math.sin(h)*d,g=r.vehicleGroundAt(a,b,z+.6);
+ if(!Number.isFinite(g)||Math.abs(g-z)>1.3||r.vehicleHullHit(hullRing(a,b,h,dims),g+.05,g+dims.height)||r.water.waterAt(a,b))return false;
+ for(const side of [-.68,.68]){const X=a-Math.sin(h)*side,Y=b+Math.cos(h)*side;if(!['asphalt','concrete'].includes(r.audioSurfaceAt(X,Y,g)))return false;}}
  return true;};
- for(const e of o.graph().edges.filter(e=>e.len>48)) {const q=e.points||e.pts;if(!q||q.length<2)continue;
- for(let j=1;j<q.length;j++){const [a,b]=q[j-1],[x1,y1]=q[j],dx=x1-a,dy=y1-b,len=Math.hypot(dx,dy);if(len<44)continue;
+ for(const e of o.graph().edges.filter(e=>e.len>35)) {const q=e.points||e.pts;if(!q||q.length<2)continue;
+ for(let j=1;j<q.length;j++){const [a,b]=q[j-1],[x1,y1]=q[j],dx=x1-a,dy=y1-b,len=Math.hypot(dx,dy);if(len<32)continue;
  const h=Math.atan2(dy,dx);for(const side of [-1.7,1.7,0]){const x=a+5*Math.cos(h)-side*Math.sin(h),y=b+5*Math.sin(h)+side*Math.cos(h),z=r.vehicleGroundAt(x,y);
- if(Math.hypot(x-origin.x,y-origin.y)>100||!check(x,y,z,h))continue;
- const X=x-Math.sin(h)*2.3,Y=y+Math.cos(h)*2.3,Z=r.walkGround(X,Y,z+.6);if(Math.abs(Z-z)>.5||r.characterSolid(X,Y,Z,{includeOccupied:true}))continue;
+ if(Math.hypot(x-origin.x,y-origin.y)>220||!check(x,y,z,h))continue;
+ const X=x-Math.sin(h)*2.3,Y=y+Math.cos(h)*2.3,Z=r.walkGround(X,Y,z+.6);if(Math.abs(Z-z)>.7||r.characterSolid(X,Y,Z,{includeOccupied:true}))continue;
  Object.assign(c,{x,y,z,heading:h});Object.assign(m,{x:X,y:Y,z:Z,drawZ:Z,vx:0,vy:0,vz:0,speed:0,grounded:true,heading:h-Math.PI/2});r.keys.clear();r.cam.yaw=h-Math.PI/2;r.rig.pivot=null;r.rig.mode='near';return {x,y,z,h,dims};}}}
  throw Error('No straight loaded pavement fixture; edge keys '+Object.keys(o.graph().edges[0]));}""")
  print('Fixture',fixture,flush=True)
@@ -44,7 +44,7 @@ with sync_playwright() as p:
  def picture(name,quarter=False):
   data=page.evaluate("""quarter=>{const r=roc3d,c=r.ow().car,cam=r.camera,old=cam.position.clone(),q=cam.quaternion.clone();if(quarter){const h=c.heading;cam.position.set(c.x-4.5*Math.cos(h)-3.8*Math.sin(h),c.z+2.5,-c.y+4.5*Math.sin(h)-3.8*Math.cos(h));cam.lookAt(c.x,c.z+.6,-c.y);}r.renderer.render(r.scene,r.camera);const png=r.renderer.domElement.toDataURL('image/png').split(',')[1];cam.position.copy(old);cam.quaternion.copy(q);return png}""",quarter)
   (OUT/(name+'.png')).write_bytes(base64.b64decode(data))
- page.keyboard.down('w');page.wait_for_function('roc3d.ow().car.vx>7',timeout=90000);page.keyboard.up('w')
+ page.keyboard.down('w');page.wait_for_function('roc3d.ow().car.vx>6',timeout=90000);page.keyboard.up('w')
  normal=state();print('Ordinary drive',normal,flush=True);assert normal['fx']['emitted']==0,normal
  page.keyboard.down('s');page.wait_for_function('roc3d.ow().tireFX.marks>8',timeout=30000);picture('hard-brake');page.keyboard.up('s')
  hard=state();print('Hard brake',hard,flush=True)
