@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { ACT_ONE, ACT_ONE_CINEMATICS } from '../story_act_one.mjs';
 import { ACT_ONE_VOICE, voiceFor } from '../act_one_voice.mjs';
 const lines = ACT_ONE.flatMap(m=>m.steps.flatMap(s=>s.lines || []))

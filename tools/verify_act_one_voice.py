@@ -13,6 +13,7 @@ def norm(text):
     # ASR commonly writes card and currency vocabulary numerically. Compare spoken equivalence.
     t=re.sub(r'\$?250,?000(?:\s+dollars)?','two hundred and fifty thousand dollars',t)
     t=re.sub(r'\b250\s*(?:grand|k)\b','two hundred and fifty grand',t)
+    t=re.sub(r'\b250\b','two hundred and fifty',t)
     t=re.sub(r'\b21\b','twenty one',t)
     t=re.sub(r"\b11'?s\b",'elevens',t)
     t=re.sub(r'\b11\b','eleven',t)

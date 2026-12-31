@@ -381,8 +381,8 @@ export const ACT_ONE_VOICE = Object.freeze({
     "speaker": "Anthony",
     "text": "We really doing this?",
     "url": "/audio/act1/eed678bb6212b288.mp3",
-    "duration": 1.536,
-    "take": 0
+    "duration": 1.464,
+    "take": 1
   },
   "Connor: Apparently this is our plan. I know.": {
     "id": "4ed4e0a06f86aef4",
