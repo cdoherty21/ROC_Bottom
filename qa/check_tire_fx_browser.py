@@ -50,9 +50,19 @@ with sync_playwright() as p:
  hard=state();print('Hard brake',hard,flush=True)
  page.wait_for_function('roc3d.ow().tireFX.puffs===0',timeout=45000)
  page.keyboard.down('w');page.keyboard.down(' ');page.wait_for_function('roc3d.ow().tireFX.puffs>=14',timeout=90000);picture('burnout');picture('burnout-quarter',True)
+ # Pixel-level verification against the exact same frame/camera, with only
+ # tire smoke hidden. This catches invisible particles even if emit stats pass.
+ pixel=page.evaluate("""()=>{const r=roc3d,c=r.ow().car,cam=r.camera,old=cam.position.clone(),q=cam.quaternion.clone(),fx=r.scene.getObjectByName('tire-smoke'),h=c.heading;
+ cam.position.set(c.x-6.5*Math.cos(h)-4.5*Math.sin(h),c.z+2.6,-c.y+6.5*Math.sin(h)-4.5*Math.cos(h));cam.lookAt(c.x-2*Math.cos(h),c.z+.6,-c.y+2*Math.sin(h));
+ const canvas=document.createElement('canvas');canvas.width=r.renderer.domElement.width;canvas.height=r.renderer.domElement.height;const ctx=canvas.getContext('2d',{willReadFrequently:true});
+ const shot=()=>{r.renderer.render(r.scene,cam);ctx.drawImage(r.renderer.domElement,0,0);return ctx.getImageData(0,0,canvas.width,canvas.height).data;};
+ const was=fx.visible,a=shot();fx.visible=false;const b=shot();fx.visible=was;r.renderer.render(r.scene,cam);const png=r.renderer.domElement.toDataURL('image/png').split(',')[1];cam.position.copy(old);cam.quaternion.copy(q);
+ let changed=0,max=0;for(let i=0;i<a.length;i+=4){const d=Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2]);if(d>12)changed++;max=Math.max(max,d);}return {changed,max,png,visible:was};}""")
+ (OUT/'burnout-smoke.png').write_bytes(base64.b64decode(pixel.pop('png')));print('Smoke-only changed pixels',pixel,flush=True)
+ assert pixel['visible'] and pixel['changed']>100 and pixel['max']>20,pixel
  burn=state();print('Burnout',burn,flush=True);page.keyboard.up(' ');page.keyboard.up('w')
  page.wait_for_function('roc3d.ow().tireFX.puffs===0',timeout=45000);recovered=state();print('Recovery',recovered,flush=True);picture('recovered')
  assert burn['fx']['draws']<=2 and burn['fx']['marks']<=burn['fx']['markLimit'] and burn['fx']['puffs']<=burn['fx']['puffLimit']
  assert not errors,errors
- (OUT/'result.json').write_text(json.dumps({'release':release,'fixture':fixture,'ordinary':normal,'hard':hard,'burnout':burn,'recovered':recovered,'errors':errors},indent=2))
+ (OUT/'result.json').write_text(json.dumps({'release':release,'fixture':fixture,'ordinary':normal,'hard':hard,'burnout':burn,'recovered':recovered,'smokePixels':pixel,'errors':errors},indent=2))
  b.close()

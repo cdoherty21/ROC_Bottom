@@ -26,16 +26,25 @@ export class TireFX {
    transparent:true,depthWrite:false,fog:true,uniforms:{...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),viewportHeight:{value:600}},
    vertexShader:`
    attribute vec3 color;attribute float strength;attribute float radius;varying vec3 tint;varying float alpha;uniform float viewportHeight;
+   #include <common>
+   #include <logdepthbuf_pars_vertex>
    #include <fog_pars_vertex>
    void main(){vec4 mvPosition=modelViewMatrix*vec4(position,1.0);gl_Position=projectionMatrix*mvPosition;
    gl_PointSize=clamp(radius*viewportHeight*projectionMatrix[1][1]/max(0.01,-mvPosition.z),1.0,96.0);tint=color;alpha=strength;
+   #include <logdepthbuf_vertex>
    #include <fog_vertex>
    }`,
    fragmentShader:`
    varying vec3 tint;varying float alpha;
+   #include <common>
+   #include <logdepthbuf_pars_fragment>
    #include <fog_pars_fragment>
-   void main(){vec2 p=gl_PointCoord*2.0-1.0;float r=dot(p,p);float cloud=0.72+0.18*sin(8.0*p.x+3.0*p.y)*cos(9.0*p.y-4.0*p.x)+0.10*cos(14.0*p.x*p.y);
+   void main(){
+   #include <logdepthbuf_fragment>
+   vec2 p=gl_PointCoord*2.0-1.0;float r=dot(p,p);float cloud=0.72+0.18*sin(8.0*p.x+3.0*p.y)*cos(9.0*p.y-4.0*p.x)+0.10*cos(14.0*p.x*p.y);
    float a=alpha*cloud*pow(max(0.0,1.0-r),2.0);if(a<0.008)discard;gl_FragColor=vec4(tint,a);
+   #include <tonemapping_fragment>
+   #include <colorspace_fragment>
    #include <fog_fragment>
    }`}));
   this.smoke.name='tire-smoke';this.smoke.frustumCulled=false;this.smoke.renderOrder=3;parent.add(this.smoke);
