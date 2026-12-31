@@ -41,13 +41,32 @@ try:
     page.evaluate("roc3d.ow().cancelInteraction()")
     assert page.evaluate("roc3d.ow().occupiedEntry.seated&&!roc3d.ow().driving&&Number.isInteger(roc3d.ow().save(roc3d.clock()).car.occupantLook)")
     print("Canceled transfer remains occupied; save field verified",flush=True)
+    before=page.evaluate("""()=>{const r=roc3d,o=r.ow(),s=o.save(r.clock());r.writeSave();return {look:s.car.occupantLook,fuel:s.car.fuelLitres,x:s.car.x,y:s.car.y};}""")
+    page.goto(f"http://127.0.0.1:{port}/?quality=low",wait_until="domcontentloaded")
+    page.wait_for_selector("#gs-start:not(.gs-hide)",timeout=240000);page.locator("#gs-free-roam").click()
+    page.wait_for_function("roc3d?.me?.ready&&!roc3d.shell()?.opaqueMenu&&roc3d.ow()?.occupiedEntry.seated",timeout=240000)
+    restored=page.evaluate("""()=>{const r=roc3d,o=r.ow(),s=o.save(r.clock());o.traffic.maxPeds=0;o.traffic.peds=[];o.traffic.nextCarSpawn=1e9;o.traffic.cars=[];return {look:s.car.occupantLook,fuel:s.car.fuelLitres,x:s.car.x,y:s.car.y,driving:o.driving};}""")
+    assert restored=={**before,"driving":False},(before,restored)
+    print("Actual browser reload restored occupied car and exact fuel",restored,flush=True)
+    page.evaluate("()=>{roc3d.rig.mode='near';roc3d.rig.pivot=null;}")
+    # Capture the exact rendered frame, not a delayed screenshot after the
+    # short prelude. No animation timing is altered.
+    page.evaluate("""()=>{window.qaTrace={prelude:null,seat:null,down:null};const r=roc3d,o=r.ow();const pic=()=>{r.renderer.render(r.scene,r.camera);return r.renderer.domElement.toDataURL('image/png').split(',')[1];};const read=()=>{const q=o.occupiedEntry;
+      if(q.active&&q.progress>.48&&q.progress<.74&&!qaTrace.prelude)qaTrace.prelude={progress:q.progress,png:pic(),calls:r.renderer.info.render.calls,triangles:r.renderer.info.render.triangles};
+      if(q.active&&q.progress>.10&&q.progress<.28&&!qaTrace.seat)qaTrace.seat={progress:q.progress,png:pic()};
+      const ped=o.traffic.peds.find(p=>p.fromVehicle&&p.state==='down');
+      if(ped&&!qaTrace.down&&!q.active)qaTrace.down={x:ped.x,y:ped.y,png:pic()};
+      if(!qaTrace.down||!o.driving)requestAnimationFrame(read);
+    };requestAnimationFrame(read);}""")
     page.keyboard.press("e")
-    page.wait_for_function("roc3d.ow().occupiedEntry.active&&roc3d.ow().occupiedEntry.progress>.2",timeout=60000)
-    page.screenshot(path=str(out/"occupied-door.png"))
-    page.wait_for_function("roc3d.ow().driving&&!roc3d.ow().occupiedEntry.seated",timeout=90000)
+    page.wait_for_function("roc3d.ow().driving&&!roc3d.ow().occupiedEntry.seated",timeout=120000)
     assert page.evaluate("roc3d.ow().traffic.peds.length===1")
+    trace=page.evaluate("qaTrace")
+    for label in ['seat','prelude','down']:
+      assert trace[label],label
+      (out/(label+'.png')).write_bytes(base64.b64decode(trace[label].pop('png')))
+    print("Exact occupied sequence",json.dumps(trace),flush=True)
     print("Driver released",page.evaluate("roc3d.ow().traffic.peds.map(p=>({id:p.id,state:p.state,x:p.x,y:p.y}))"),flush=True)
-    page.screenshot(path=str(out/"occupied-complete.png"))
     page.keyboard.press("e");page.wait_for_function("!roc3d.ow().driving&&!roc3d.ow().carAction")
     page.evaluate("""()=>{const pad={connected:true,id:'QA controller',index:0,mapping:'standard',timestamp:0,axes:[0,0,0,0],buttons:Array.from({length:18},()=>({value:0,pressed:false,touched:false}))};window.qaPad=pad;Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[pad,null,null,null]});}""")
     page.wait_for_timeout(2000);page.evaluate("qaPad.buttons[3].value=1;qaPad.buttons[3].pressed=true")
