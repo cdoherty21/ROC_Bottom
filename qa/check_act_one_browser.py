@@ -9,7 +9,7 @@ site=pathlib.Path(sys.argv[1]).resolve();out=pathlib.Path(sys.argv[2]).resolve()
 class Handler(http.server.SimpleHTTPRequestHandler):
  def log_message(self,*a):pass
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),lambda *a,**kw:Handler(*a,directory=str(site),**kw));threading.Thread(target=server.serve_forever,daemon=True).start();url=f'http://127.0.0.1:{server.server_address[1]}/?quality=low'
-report={'missions':[],'drives':[],'interactions':[],'screens':[],'errors':[]};errors=report['errors']
+report={'missions':[],'drives':[],'interactions':[],'rooms':[],'indoorWalks':[],'screens':[],'errors':[]};errors=report['errors']
 resume_file=os.environ.get('ROC_QA_RESUME');resume=json.loads(pathlib.Path(resume_file).read_text()) if resume_file else None
 first_mission=1 if not resume else json.loads(resume['roc.story.act1.v1'])['index']+1
 if resume:
@@ -19,7 +19,7 @@ def progress(v):report['interactions'].append(v);(out/'report.json').write_text(
 def wait(expr,timeout=65000,arg=None):return page.wait_for_function(expr,arg=arg,timeout=timeout,polling=100)
 def shot(name):
  try:
-  page.evaluate('()=>{const r=window.roc3d;if(r?.renderer.__qaDraw)r.renderer.__qaDraw(r.scene,r.camera)}');page.screenshot(path=str(out/(name+'.png')),timeout=45000);report['screens'].append(name)
+  page.evaluate('()=>{const r=window.roc3d;if(r?.renderer.__qaDraw){const i=r.storyInterior?.();r.renderer.__qaDraw(i?.active?i.scene:r.scene,i?.active?i.camera:r.camera)}}');page.screenshot(path=str(out/(name+'.png')),timeout=45000);report['screens'].append(name)
  except Exception as e: print('screenshot failure',name,str(e)[:180],flush=True)
 def key(k):page.keyboard.press(k)
 def ready():
@@ -45,11 +45,52 @@ def travel(x,y):
  page.evaluate('([x,y])=>roc3d.respawnAt({x,y,name:"QA regional transfer"},["QA regional transfer"])',[x,y]);wait('roc3d.me.ready&&!roc3d.travel()',180000);page.wait_for_timeout(500)
 def place(x,y,heading=None,radius=2.4):
  return page.evaluate('''([x,y,h,max])=>{const r=roc3d,o=r.ow(),m=r.me;for(let radius=0;radius<=max;radius+=.2)for(let i=0;i<16;i++){const a=x+Math.cos(i*Math.PI/8)*radius,b=y+Math.sin(i*Math.PI/8)*radius,z=r.walkGround(a,b);if(o.nav.walkable(a,b)&&Number.isFinite(z)&&!r.characterSolid(a,b,z)){Object.assign(m,{x:a,y:b,z,drawZ:z,vx:0,vy:0,vz:0,speed:0,grounded:true,...(h===null?{}:{heading:h})});if(h!==null){r.cam.yaw=h-Math.PI/2;r.rig.touched(performance.now())}r.keys.clear();return {x:a,y:b,z};}}throw Error('No safe loaded test position');}''',[x,y,heading,radius])
+def indoor_active():return page.evaluate('roc3d.storyInterior()?.active===true')
+def room_position():return page.evaluate('roc3d.storyInterior().position')
+def walk_room(target):
+ # Plan on exact pure swept capsule rules, then traverse every segment via
+ # normal keyboard input. No indoor state/position injection or warp.
+ start=room_position();travelled=0
+ for attempt in range(5):
+  if math.hypot(start['x']-target['x'],start['z']-target['z'])<.68 and abs(start['y']-target['y'])<.3:break
+  path=page.evaluate("""async target=>{const r=roc3d.storyInterior(),p=r.position,{STORY_INTERIORS,moveInterior}=await import('./story_interior_core.js'),layout=STORY_INTERIORS[r.id],hidden=r.stats().hidden,step=.30,q=[{...p,path:[]}],seen=new Set();const key=a=>Math.round((a.x-p.x)/step)+':'+Math.round((a.z-p.z)/step)+':'+Math.round(a.y*100);seen.add(key(p));for(let i=0;i<q.length;i++){const a=q[i];if(Math.hypot(a.x-target.x,a.z-target.z)<.55&&Math.abs(a.y-target.y)<.22){let path=[];for(const t of a.path){const prev=path.at(-1);if(prev?.dir===t.dir)path[path.length-1]=t;else path.push(t);}return path;}for(const [dx,dz,dir] of [[step,0,'d'],[-step,0,'a'],[0,step,'w'],[0,-step,'s']]){const b=moveInterior(layout,a,dx,dz,{hidden});if(Math.hypot(b.x-a.x,b.z-a.z)<.25)continue;const k=key(b);if(seen.has(k))continue;seen.add(k);q.push({...b,path:[...a.path,{x:b.x,y:b.y,z:b.z,dir}]});}}throw Error('No continuous safe interior route to target');}""",target)
+  for t in path:
+   before=room_position();axis='x' if t['dir'] in ('a','d') else 'z';direction=1 if t['dir'] in ('d','w') else -1
+   if direction*(t[axis]-before[axis])<.12:continue
+   page.keyboard.down(t['dir'])
+   try:
+    wait('v=>{const p=roc3d.storyInterior().position;return p&&v.direction*(v.target-p[v.axis])<.14}',max(6000,int(abs(t[axis]-before[axis])*1650+3500)),arg={'direction':direction,'axis':axis,'target':t[axis]})
+   except Exception:
+    print('indoor leg retry',t,room_position(),flush=True)
+   finally:page.keyboard.up(t['dir'])
+   after=room_position();travelled+=math.hypot(after['x']-before['x'],after['z']-before['z'])
+  start=room_position()
+ else:raise AssertionError(('Indoor objective did not become reachable',target,start))
+ report['indoorWalks'].append({'room':page.evaluate('roc3d.storyInterior().id'),'meters':travelled,'end':start});print('indoor meters',travelled,'floor',start['y'],flush=True)
+def exit_room():
+ if not indoor_active():return
+ close_phone();before=info()['state'];entry=page.evaluate("async()=>{const r=roc3d.storyInterior(),{STORY_INTERIORS}=await import('./story_interior_core.js');return STORY_INTERIORS[r.id].entry}")
+ walk_room(entry);key('e');wait('!roc3d.storyInterior().active',15000)
+ assert info()['state']==before,'Exiting room must not advance story'
+ assert page.evaluate('!document.getElementById("minimap").getAttribute("aria-label").startsWith("Interior minimap:")&&document.getElementById("ow-status").style.display!=="none"'),'Exterior HUD and minimap must restore'
+ progress({'doorExit':True,'outdoor':loc()})
 def at_target():
- t=info()['target'];travel(t['x'],t['y']);
- # Wait for the authored offset to resolve against loaded rendered surface.
+ t=info()['target'];
+ if indoor_active() and not t:exit_room();t=info()['target']
+ if t.get('inside'):
+  walk_room({'x':t['x'],'z':-t['y'],'y':t['z']});return t
+ travel(t['x'],t['y'])
  wait('()=>{const l=roc3d.ow().story,t=l.target();return t&&Number.isFinite(t.z)}',90000)
  t=info()['target'];h=t['site']['heading'];
+ if t.get('interiorEntrance'):
+  before=info()['state'];place(t['x'],t['y'],h,1.3);key('e');wait('roc3d.storyInterior().active',15000)
+  assert info()['state']==before,'Door entry cannot advance story'
+  assert page.evaluate('roc3d.storyInterior().stats().localMap===true&&document.getElementById("ow-status").style.display==="none"'),'Local minimap must replace stale exterior HUD'
+  name=page.evaluate('roc3d.storyInterior().id');report['rooms'].append(name);shot('room-'+name+'-'+str(len(report['rooms'])))
+  # Test actual front-wall collision once: walk into the wall through normal input.
+  if name=='home' and report['rooms'].count(name)==1:
+   page.keyboard.down('s');page.wait_for_timeout(1200);page.keyboard.up('s');p=room_position();assert p['z']>=.43 and p['z']<1.2,p;record('actualWallStop',p)
+  t=info()['target'];assert t['inside'];walk_room({'x':t['x'],'z':-t['y'],'y':t['z']});return t
  if info()['stage']['type']=='work':
   for sign in [1,-1]:
    try:place(t['x']-math.sin(h)*1.7*sign,t['y']+math.cos(h)*1.7*sign,h+sign*math.pi/2,.4);break
@@ -138,7 +179,9 @@ try:
   for mid in range(first_mission,6):
    assert info()['mission']==mid,(mid,info());checkpoint_done=False
    while info()['mission']==mid and info()['stage']:
-    a=info();q=a['stage'];t=a['target'];old=a['state'];typ=q['type'];close_phone();print('begin',mid,old['step'],old['work'],typ,q['text'],flush=True)
+    a=info();q=a['stage'];old=a['state'];typ=q['type'];close_phone();
+    if indoor_active() and not a['target']:exit_room();a=info()
+    t=a['target'];print('begin',mid,old['step'],old['work'],typ,q['text'],flush=True)
     if typ=='drive':drive_target(t)
     elif typ=='fight':fight(t,old)
     else:
@@ -164,19 +207,36 @@ try:
      elif typ=='work' and old['work']==0:shot(f'm{mid}-work-{old["step"]}')
      advanced(old)
     p=info()['state'];progress({'mission':mid,'step':old['step'],'work':old['work'],'type':typ,'next':p['step'],'index':p['index']})
-    if not checkpoint_done and p['active'] and p['step']>=2:
-     checkpoint_done=True;before=p.copy();page.evaluate('roc3d.writeSave()');reload_title(mid);after=info()['state'];assert (before['index'],before['step'],before['work'],before.get('vehicleToken'))==(after['index'],after['step'],after['work'],after.get('vehicleToken'));record(f'checkpointReload{mid}',after)
-   p=info()['state'];assert p['index']==mid and not p['active'];report['missions'].append({'id':mid,'earned':p['earned'],'cash':page.evaluate('roc3d.ow().police.cash')});record('missions',report['missions']);shot(f'm{mid}-complete');
+    if not checkpoint_done and p['active'] and (indoor_active() or mid==4 and p['step']>=2):
+     checkpoint_done=True;before=p.copy();inside_before=room_position() if indoor_active() else None;room_id=page.evaluate('roc3d.storyInterior().id') if inside_before else None
+     page.evaluate('roc3d.writeSave()');reload_title(mid);after=info()['state'];assert (before['index'],before['step'],before['work'],before.get('vehicleToken'))==(after['index'],after['step'],after['work'],after.get('vehicleToken'));record(f'checkpointReload{mid}',after)
+     if inside_before:
+      wait('roc3d.storyInterior().active',15000);after_pos=room_position();assert page.evaluate('roc3d.storyInterior().id')==room_id and math.dist([inside_before[k] for k in ['x','y','z']],[after_pos[k] for k in ['x','y','z']])<.10,(inside_before,after_pos);record(f'indoorReload{mid}',after_pos)
+   p=info()['state'];assert p['index']==mid and not p['active'];
+   if indoor_active():exit_room()
+   report['missions'].append({'id':mid,'earned':p['earned'],'cash':page.evaluate('roc3d.ow().police.cash')});record('missions',report['missions']);shot(f'm{mid}-complete');
    page.evaluate('roc3d.writeSave()');(out/f'save-after-m{mid}.json').write_text(json.dumps(page.evaluate('()=>Object.fromEntries(Object.keys(localStorage).map(k=>[k,localStorage.getItem(k)]))')))
    if mid<5:
     # Free roam stays live before the explicit next acceptance. Reload title to
     # check locked/current/complete progression and accept the next invitation.
     page.evaluate('roc3d.writeSave()');reload_title(mid+1,accept=True)
-  assert info()['state']['index']==5;assert info()['state']['earned']==1320;assert page.evaluate('roc3d.ow().police.cash')>=baseline['cash']+1320-baseline['earned'];assert page.evaluate('localStorage.getItem("roc.story.v1")')==baseline['legacy'];key('k');mission_phone();shot('act-one-finished-ledger');close_phone();
+  assert info()['state']['index']==5;assert info()['state']['earned']==1320;assert set(report['rooms'])=={'home','depot','freight','pittsford','estate','casino'} or resume;assert any(w['room']=='estate' and w['end']['y']<-2.5 for w in report['indoorWalks']);assert page.evaluate('roc3d.ow().police.cash')>=baseline['cash']+1320-baseline['earned'];assert page.evaluate('localStorage.getItem("roc.story.v1")')==baseline['legacy'];key('k');mission_phone();shot('act-one-finished-ledger');close_phone();
   wallet=page.evaluate('JSON.parse(localStorage.getItem("roc.wallet.v1"))');assert all(wallet['rewards'].count('story:act1:'+str(i))==1 for i in range(1,5));record('walletReceipts',[r for r in wallet['rewards'] if r.startswith('story:act1:')]);
   page.evaluate('roc3d.writeSave()');page.reload(wait_until='domcontentloaded',timeout=120000);page.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);page.locator('#gs-play').click();assert page.locator('[data-state=complete]').count()==5;shot('completed-title-menu');
   history=page.evaluate('()=>Object.fromEntries(["roc.story.act1.v1","roc.wallet.v1","roc.save.v1","roc.side.missions.v1","roc.story.v1"].map(k=>[k,localStorage.getItem(k)]))');
   page.locator('[data-mission="5"]').click();ready();wait('roc3d.ow().story.enabled');mission_phone();assert page.get_by_role('button',name='Accept mission').count();page.get_by_role('button',name='Accept mission').click();wait('roc3d.ow().story.story.state.active');assert info()['mission']==5;assert page.evaluate('roc3d.ow().story.story.mission.reward')==0;shot('isolated-mission-replay');
+  while info()['stage']:
+   a=info();q=a['stage'];old=a['state'];close_phone()
+   if indoor_active() and not a['target']:exit_room();a=info()
+   if q['type']=='drive':drive_target(a['target'])
+   else:
+    at_target();key('e')
+    if q['type']=='talk':page.get_by_role('button',name='Continue',exact=True).click()
+    elif q['type']=='scene':
+     page.wait_for_selector('#story-phone.act-cinematic:not([hidden])')
+     while page.locator('#story-phone:not([hidden]) [data-action=scene-next]').is_visible():page.locator('#story-phone:not([hidden]) [data-action=scene-next]').click()
+    advanced(old)
+  assert info()['state']['index']==1;exit_room()
   now=page.evaluate('()=>Object.fromEntries(["roc.story.act1.v1","roc.wallet.v1","roc.save.v1","roc.side.missions.v1","roc.story.v1"].map(k=>[k,localStorage.getItem(k)]))');assert history==now;record('replayIsolation','passed');assert not errors,errors;record('result','PASS')
 except BaseException as e:
  record('failure',str(e));shot('FAILURE');raise

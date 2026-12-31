@@ -4,6 +4,7 @@ import * as THREE from '/vendor/three.module.min.js';
 import {Story,canReach} from '/story_core.mjs';
 import {CAST,STORY_SITES} from '/story_campaign.mjs';
 import {ACT_ONE,ACT_ONE_KEY,ACT_ONE_SITES,ACT_ONE_CINEMATICS,actOneBalance} from '/story_act_one.mjs';
+import {interiorPlan} from '/story_interior_core.mjs';
 import {STORY_CATALOG,missionMenu,selectableMission} from '/story_menu.mjs';
 import {PhoneApps,PHONE_SHELL,PHONE_CSS,phoneTitle} from '/phone_ui.mjs';
 import {createSocialLayer} from '/social_world_ui.mjs';
@@ -33,7 +34,12 @@ function sceneMarkup(page,index,total){
 }
 
 export function createStory(api){
-  const {root,store,player,gps,say,toast,loaded,groundAt,resolveWalk,makeActor,assignVehicle,keys,canOpen,isPlaying}=api;
+  const {root,store,gps,say,toast,makeActor,assignVehicle,keys,canOpen,isPlaying}=api;
+  const indoor=()=>api.interior?.active===true;
+  const player=()=>api.interior?.context()||api.player();
+  const loaded=(x,y)=>indoor()?api.interior.loaded(x,y):api.loaded(x,y);
+  const groundAt=(x,y)=>indoor()?api.interior.ground(x,y):api.groundAt(x,y);
+  const resolveWalk=(x,y)=>indoor()?api.interior.resolveWalk(x,y):api.resolveWalk(x,y);
   const preview=api.previewMission?.canonical?ACT_ONE.find(m=>m===api.previewMission||m.id===api.previewMission.id):api.previewMission?selectableMission(api.previewMission.id):null;
   const canonical=!preview||!!preview.canonical,sites=canonical?{...STORY_SITES,...ACT_ONE_SITES}:STORY_SITES;
   // A selected prototype is one isolated mission, never a canonical checkpoint.
@@ -49,8 +55,8 @@ export function createStory(api){
   const pin=new THREE.Mesh(new THREE.ConeGeometry(.26,.6,8),new THREE.MeshBasicMaterial({color:0xf4d186}));pin.rotation.z=Math.PI;pin.position.y=2.15;marker.add(ring,pin);group.add(marker);
   const beam=new THREE.Mesh(new THREE.CylinderGeometry(.12,.40,10,8,1,true),new THREE.MeshBasicMaterial({color:0xe7bd69,transparent:true,opacity:.19,side:THREE.DoubleSide,depthWrite:false}));beam.position.y=5;marker.add(beam);
   const prop=new THREE.Group();group.add(prop);let actor=null,propKey='',sceneKey='',resolved=null,enabled=false,announced=false,tab='home',modal=null,lastSave=0,activeRoute=false,time=0,workAction=null,weatherForced=false,cinematicPage=0,enemy=null,retreat=null,encounterKey="",fightDelay=0,enemyAttack=1;
-  const social=createSocialLayer({root,store,sites,player,loaded,resolveWalk,groundAt,gps,makeActor,say,toast,preview:!!preview,
-    context:()=>({...api.phoneWorld?.(),...(!preview?{canonical:true,completed:story.state.index}:{}),blocked:!isPlaying()||(enabled&&!!story.stage)||!!api.socialBlocked?.()})});
+  const social=createSocialLayer({root,store,sites,player:api.player,loaded:api.loaded,resolveWalk:api.resolveWalk,groundAt:api.groundAt,gps,makeActor,say,toast,preview:!!preview,
+    context:()=>({...api.phoneWorld?.(),...(!preview?{canonical:true,completed:story.state.index}:{}),blocked:indoor()||!isPlaying()||(enabled&&!!story.stage)||!!api.socialBlocked?.()})});
   let reconciled=false;function claimCompletedOnce(){if(!reconciled){reconciled=true;claimCompleted();}}
   function claimCompleted(){if(!preview)for(const m of ACT_ONE.slice(0,story.state.index))if(m.reward)api.claimReward?.("story:act1:"+m.id,m.reward);}
   function mood(winter){if(weatherForced!==!!winter){weatherForced=!!winter;api.storyWeather?.(weatherForced);}}
@@ -70,22 +76,36 @@ export function createStory(api){
     } else if(kind==='ledger'){box(.43,.12,.31,0,.08,0,'red');box(.37,.07,.28,0,.12,.005,'paper');box(.42,.04,.31,0,.17,0,'red');}
     else{box(.46,.25,.34,0,.15,0,'wood');box(.39,.02,.29,0,.29,0,'paper');for(let i=0;i<3;i++)box(.28,.01,.018,0,.305,(i-1)*.055,'dark');}
   }
+  const plan=()=>canonical&&story.stage?interiorPlan(story.mission?.id,story.state.step,story.state.work):null;
   function target(){
     const stage=story.stage;if(!stage)return null;
     const base=story.target;if(!base)return null;
+    const room=plan();
+    if(indoor()){
+      if(!room||api.interior.id!==room.id)return null;
+      const t=room.target,site={...base.site,heading:0,label:room.layout.label};
+      return{x:t.x,y:-t.z,z:t.y,site,inside:true,actor:t.actor,item:t.item};
+    }
+    // All items in a suite share its exterior door; item offsets are local.
+    const doorstep=room?{...base,x:base.site.walk[0],y:base.site.walk[1],interiorEntrance:room.id}:base;
     const key=story.state.index+':'+story.state.step+':'+story.state.work;
     if(key!==sceneKey){sceneKey=key;resolved=null;propKey='';}
-    if(!resolved&&stage.type!=='drive'&&loaded(base.x,base.y)){const p=resolveWalk(base.x,base.y);if(p)resolved={...base,x:p.x,y:p.y};}
-    const p=resolved||base;return loaded(p.x,p.y)?{...p,z:groundAt(p.x,p.y)}:p;
+    if(!resolved&&stage.type!=='drive'&&loaded(doorstep.x,doorstep.y)){const p=resolveWalk(doorstep.x,doorstep.y);if(p)resolved={...doorstep,x:p.x,y:p.y};}
+    const p=resolved||doorstep;return loaded(p.x,p.y)?{...p,z:groundAt(p.x,p.y)}:p;
+  }
+  const atObjective=(ctx,t,r)=>!t?.interiorEntrance&&canReach(ctx,t,t?.inside?Math.min(r,1.65):r)&&(!t?.inside||Math.abs(ctx.z-t.z)<.38);
+  function setInteriorRoot(scene){
+    group.removeFromParent();(scene||root).add(group);group.visible=false;sceneKey='';resolved=null;propKey='';hideEncounter();
   }
   function route(){
+    if(indoor()){clearRoute();return;}
     if(!enabled||!story.stage||story.state.failed)return;
     const t=target();if(!t)return;
     activeRoute=true;gps?.navigate?.([t.x,t.y], t.site.label);
   }
   function clearRoute(){if(activeRoute){gps?.clear?.();activeRoute=false;}}
   const nextTarget=()=>{const m=story.mission,q=m?.steps[0],p=q&&sites[q.site];return p?{x:p.walk[0],y:p.walk[1],site:p}:null;};
-  function routeNext(){const p=nextTarget();if(p){activeRoute=true;gps?.navigate?.([p.x,p.y],p.site.label);}}
+  function routeNext(){if(indoor()){toast('Exit the room before routing to another mission.');return;}const p=nextTarget();if(p){activeRoute=true;gps?.navigate?.([p.x,p.y],p.site.label);}}
   const showLines=stage=>stage?.lines?.length&&say(stage.lines,10);
   const phoneContext=()=>{const h=api.phoneHour?.();const min=Number.isFinite(h)?Math.floor(((h%24+24)%24)*60):9*60+41;return {enabled,canonical:!preview&&enabled,preview:!!preview,m:enabled?story.mission:null,s:enabled?story.state:{index:0,earned:0,active:false},missions:enabled?story.missions:[],sites,time:String(Math.floor(min/60)).padStart(2,'0')+':'+String(min%60).padStart(2,'0')};};
   function open(which='home',kind=null){
@@ -97,17 +117,18 @@ export function createStory(api){
     if(name==='close'){close();return;}
     if(name?.startsWith('social-')&&social.act(name,arg,close)){if(!phone.hidden)draw();return;}
     if(name==='home'||name==='tab'){api.sideMissions?.closeView();tab=name==='home'?'home':arg;modal=null;draw();return;}
-    if(api.sideMissions?.act(name,arg,{content,draw,close}))return;
+    if(!indoor()&&api.sideMissions?.act(name,arg,{content,draw,close}))return;
+    if(name==='place-route'&&indoor()){toast('Exit the room before starting a map route.');return;}
     if(name==='place-route'&&Object.hasOwn(sites,arg)){const p=sites[arg];activeRoute=false;close();gps?.navigate?.(p.road,p.label);return;}
-    if(name?.startsWith('personal-')){if(!preview)api.personalProgression?.act(name,arg);draw();return;}
+    if(name?.startsWith('personal-')){if(indoor()){toast('Personal services are available outside the mission set.');return;}if(!preview)api.personalProgression?.act(name,arg);draw();return;}
     if(!preview&&tab==='journal'&&api.explorer?.action(name,arg)){draw();return;}
     const next=apps.action(name,arg,phoneContext());if(next){tab=next;modal=null;draw();return;}
     if(!enabled)return;
-    if(name==='accept'){if(player().driving||player().busy||api.socialBlocked?.()){toast('Finish the current activity before accepting a story mission.');return;}const ev=story.accept();if(ev){close();changed(ev);if(!preview&&ev.mission.id===1){const p=target();if(p&&Math.hypot(player().x-p.x,player().y-p.y)>140)api.storyStart?.(p.site);}}return;}
+    if(name==='accept'){if(indoor()){toast('Return outside before starting another mission.');return;}if(player().driving||player().busy||api.socialBlocked?.()){toast('Finish the current activity before accepting a story mission.');return;}const ev=story.accept();if(ev){close();changed(ev);if(!preview&&ev.mission.id===1){const p=target();if(p&&Math.hypot(player().x-p.x,player().y-p.y)>140)api.storyStart?.(p.site);}}return;}
     if(name==='next-route'){close();routeNext();return;}
-    if(name==='scene-open'){if(story.stage?.type==='scene'&&canReach(player(),target(),3.6)&&!player().driving){modal='scene';cinematicPage=0;draw();}return;}
+    if(name==='scene-open'){if(story.stage?.type==='scene'&&atObjective(player(),target(),3.6)&&!player().driving){modal='scene';cinematicPage=0;draw();}return;}
     if(name==='talk-next'||name==='scene-next'){
-      const stage=story.stage,ctx=player(),t=target();if(!stage||ctx.driving||!canReach(ctx,t,3.6)){close();return;}
+      const stage=story.stage,ctx=player(),t=target();if(!stage||ctx.driving||!atObjective(ctx,t,3.6)){close();return;}
       if(name==='scene-next'&&stage.type==='scene'&&cinematicPage<ACT_ONE_CINEMATICS[stage.scene].length-1){cinematicPage++;draw();return;}
       if((name==='talk-next'&&stage.type==='talk')||(name==='scene-next'&&stage.type==='scene')){const ev=story.interact(ctx,t,{confirmScene:true});if(ev){close();changed(ev);}}return;
     }
@@ -116,8 +137,9 @@ export function createStory(api){
     if(name==='restart'){modal='restart';draw();return;}
     if(name==='yes-restart'){const ev=story.restart();if(ev){close();changed(ev);}return;}
     if(name==='no-restart'){modal=null;draw();return;}
-    if(name==='vehicle-route'){const v=api.vehicleLocation?.();if(v){close();activeRoute=true;gps?.navigate?.([v.x,v.y],'Current vehicle');}else toast('No vehicle placed yet. Request a loan vehicle.');return;}
+    if(name==='vehicle-route'){if(indoor()){toast('Return outside before routing to a vehicle.');return;}const v=api.vehicleLocation?.();if(v){close();activeRoute=true;gps?.navigate?.([v.x,v.y],'Current vehicle');}else toast('No vehicle placed yet. Request a loan vehicle.');return;}
     if(name==='loan'){
+      if(indoor()){toast('Exit the room before requesting a vehicle.');return;}
       const ctx=player(),kind=story.state.vehicle||'sedan';
       if(ctx.driving||ctx.busy){toast('Stop and exit the current vehicle first.');return;}
       if(assignVehicle(kind,story.state.vehicleToken)){close();api.saveNow?.();toast('Loan vehicle parked nearby. Enter it to continue.');}
@@ -125,7 +147,7 @@ export function createStory(api){
     }
     if(name==='answer'||name==='choose'){
       const stage=story.stage,ctx=player(),t=target();
-      const ev=story.interact(ctx,t,{phone:true,choice:name==='choose'?Number(arg):null});
+      const ev=atObjective(ctx,t,stage?.type==='call'?9:3.6)?story.interact(ctx,t,{phone:true,choice:name==='choose'?Number(arg):null}):null;
       if(ev&&ev.kind!=='phone'&&ev.kind!=='choice'){close();showLines(stage);changed(ev);}
       else {toast('Move to the marked meeting point first.');close();}
     }
@@ -146,7 +168,7 @@ export function createStory(api){
       if(editing||k==='enter'||k===' '){e.stopImmediatePropagation();return;}
       e.preventDefault();e.stopImmediatePropagation();return;
     }
-    if(!e.repeat&&k==='k'&&!(e.target?.matches?.('input,textarea,select'))&&open()){e.preventDefault();e.stopImmediatePropagation();}
+    if(!e.repeat&&k==='k'&&!(e.target?.matches?.('input,textarea,select'))&&open(indoor()?'mission':'home')){e.preventDefault();e.stopImmediatePropagation();}
   },true);
   function draw(){
     const ctx=phoneContext();phone.classList.toggle('act-cinematic',tab==='mission'&&modal==='scene');phone.querySelector('.ph-screen').classList.toggle('ph-home',tab==='home');phone.querySelector('#ph-time').textContent=ctx.time;phone.querySelector('#ph-app-title').textContent=phoneTitle(tab);
@@ -154,7 +176,7 @@ export function createStory(api){
     if(tab==='personal'){content.scrollTop=0;content.innerHTML=!preview&&api.personalProgression?api.personalProgression.render():'<p class="ph-muted">Personal Garage is available in ordinary free roam.</p>';return;}
     content.scrollTop=0;if(tab==='social'){content.innerHTML=social.render();return;}if(tab==='side-missions'&&api.sideMissions){content.innerHTML=preview?'<div class="story-card"><h3>Side Missions</h3><p>Optional missions are available in normal free roam, not isolated story previews.</p></div>':api.sideMissions.render();return;}const html=apps.render(tab,ctx);if(html!==null){content.innerHTML=html;return;}
     if(tab==='mission'&&!enabled){content.innerHTML='<div class="story-card"><h3>Story mode</h3><p>Start or resume Act I from the title menu. Free roam remains open.</p></div>';return;}
-    const s=story.state,m=story.mission,stage=story.stage,t=target(),actorName=m?CAST[m.contact].name:'ROC OS',near=stage&&canReach(player(),t,stage.type==='call'?9:3.6)&&!player().driving;
+    const s=story.state,m=story.mission,stage=story.stage,t=target(),actorName=m?CAST[m.contact].name:'ROC OS',near=stage&&atObjective(player(),t,stage.type==='call'?9:3.6)&&!player().driving;
     const head=m?`<div class="story-kicker">ACT ${m.act} · MISSION ${String(m.id).padStart(2,'0')}</div><h3>${esc(m.title)}</h3>`:'<div class="story-kicker">CAMPAIGN</div><h3>Clear Deed, Clean Slate</h3>';
     const action=(id,label,primary=false,arg='')=>`<button data-action="${id}" data-arg="${esc(arg)}" class="${primary?'primary':''}">${esc(label)}</button>`;
     const loc=m?`<small>Story region: ${esc(m.region)}<br>${esc(t?.site?.label||sites[m.steps[0].site].label)}${canonical?' · Fictional set on mapped geography.':' · Isolated staging preview.'}</small>`:'';
@@ -195,17 +217,23 @@ export function createStory(api){
   }
   function interact(){
     if(workAction)return true;
-    if(enabled&&!story.stage&&!story.finished&&phone.hidden){const p=nextTarget(),ctx=player(),q=p&&loaded(p.x,p.y)?resolveWalk(p.x,p.y)||p:p;if(q&&!ctx.driving&&canReach(ctx,q,4)&&!ctx.busy){open('mission');return true;}}
-    if(phone.hidden&&(!enabled||!story.stage)&&social.interact(open))return true;
+    if(!indoor()&&enabled&&!story.stage&&!story.finished&&phone.hidden){const p=nextTarget(),ctx=player(),q=p&&loaded(p.x,p.y)?resolveWalk(p.x,p.y)||p:p;if(q&&!ctx.driving&&canReach(ctx,q,4)&&!ctx.busy){open('mission');return true;}}
+    if(!indoor()&&phone.hidden&&(!enabled||!story.stage)&&social.interact(open))return true;
     if(!enabled||phone.hidden===false||!story.stage||story.state.failed)return false;
     const ctx=player(),t=target(),stage=story.stage;
-    if(ctx.busy||ctx.driving||!canReach(ctx,t,stage.type==='call'?9:3.6))return false;
+    if(ctx.busy||ctx.driving||!t)return false;
+    if(t.interiorEntrance){
+      if(!canReach(ctx,t,3.3))return false;
+      if(!api.interior?.enter(plan(),{x:ctx.x,y:ctx.y,z:ctx.z,heading:ctx.heading}))toast('Stand safely near the marked entrance and try again.');
+      return true;
+    }
+    if(!atObjective(ctx,t,stage.type==='call'?9:3.6))return false;
     if(stage.type==='fight'){toast('Use J, unarmed mouse attack or controller RT against the scripted opponent.');return true;}
     if(canonical&&stage.type==='talk'){open('mission','talk');return true;}
     if(stage.type==='scene'){open('mission','scene');return true;}
     if(stage.type==='work'){
-      if(!canReach(ctx,t,2.3)){toast('Step closer to the item.');return true;}
-      api.faceWork?.(t);workAction={t:0,target:t,key:sceneKey};keys.clear();return true;
+      if(!atObjective(ctx,t,2.3)){toast('Step closer to the item.');return true;}
+      if(indoor())api.interior.faceWork(t.item?{x:t.item.x,y:-t.item.z}:t);else api.faceWork?.(t);workAction={t:0,target:t,key:sceneKey};keys.clear();return true;
     }
     let ev=story.interact(ctx,t);
     if(!ev)return false;
@@ -220,21 +248,21 @@ export function createStory(api){
   }
   function advanceWork(dt){
     if(!workAction)return false;
-    const a=workAction,ctx=player();if(!enabled||story.stage?.type!=='work'||!canReach(ctx,a.target,2.6)||ctx.busy){workAction=null;return false;}
+    const a=workAction,ctx=player();if(!enabled||story.stage?.type!=='work'||!atObjective(ctx,a.target,2.6)||ctx.busy){workAction=null;return false;}
     a.t+=Math.min(.1,dt||0);
     if(a.t>=1.15){workAction=null;const ev=story.interact(ctx,a.target);changed(ev);}
     return true;
   }
   function workPose(){if(!workAction)return null;const p=Math.min(1,workAction.t/1.15),w=Math.sin(p*Math.PI),t=workAction.target;
-    return {reach:w,pull:w*.35,bend:w*.74,seat:0,step:0,door:0,handle:V(t.x,t.y,groundAt(t.x,t.y)+.40)};}
+    return {reach:w,pull:w*.35,bend:w*.74,seat:0,step:0,door:0,handle:t.item?V(t.item.x,-t.item.z,t.item.y+.55):V(t.x,t.y,groundAt(t.x,t.y)+.40)};}
   function visuals(dt){
     const ctx=player(),t=target(),stage=story.stage;
     const visible=enabled&&!!stage&&!!t&&loaded(t.x,t.y)&&Math.hypot(ctx.x-t.x,ctx.y-t.y)<160;
-    group.visible=visible;if(!visible){if(actor)actor.visible=false;prop.visible=false;if(enabled&&!stage&&!story.finished){const p=nextTarget();if(p&&loaded(p.x,p.y)&&Math.hypot(ctx.x-p.x,ctx.y-p.y)<120){const q=resolveWalk(p.x,p.y);if(q){group.visible=true;marker.position.copy(V(q.x,q.y,groundAt(q.x,q.y)+.025));}}}return;}
-    const h=groundAt(t.x,t.y);marker.position.copy(V(t.x,t.y,h+.025));time+=dt;pin.position.y=2.15+.12*Math.sin(time*3);
-    prop.visible=stage.type==='work';
+    group.visible=visible;if(!visible){if(actor)actor.visible=false;prop.visible=false;if(!indoor()&&enabled&&!stage&&!story.finished){const p=nextTarget();if(p&&loaded(p.x,p.y)&&Math.hypot(ctx.x-p.x,ctx.y-p.y)<120){const q=resolveWalk(p.x,p.y);if(q){group.visible=true;marker.position.copy(V(q.x,q.y,groundAt(q.x,q.y)+.025));}}}return;}
+    const h=groundAt(t.x,t.y);marker.position.copy(V(t.x,t.y,h+.025));time+=dt;beam.visible=!indoor();pin.position.y=(indoor()?1.65:2.15)+.12*Math.sin(time*3);
+    prop.visible=stage.type==='work'&&!t.interiorEntrance&&!indoor();
     if(prop.visible){const k=stage.prop+story.state.work;if(propKey!==k){cargo(stage.prop,story.state.work);propKey=k;}prop.position.copy(V(t.x,t.y,h));prop.rotation.y=-t.site.heading;}
-    const who=stage.type==='fight'||(canonical&&stage.type==='call')?null:CAST[stage.actor];if(actor&&(!who||actor!==actorCache.get(stage.actor)))actor.visible=false;
+    const who=t.interiorEntrance||stage.type==='fight'||(canonical&&stage.type==='call')?null:CAST[stage.actor];if(actor&&(!who||actor!==actorCache.get(stage.actor)))actor.visible=false;
     if(who&&Math.hypot(ctx.x-t.x,ctx.y-t.y)<75){
       const cached = actorCache.get(stage.actor);
       if (cached && !cached.userData.pedRig?.skinned && api.humanoidReady?.()) {
@@ -243,8 +271,8 @@ export function createStory(api){
         actorCache.delete(stage.actor);
       }
       if(!actorCache.has(stage.actor)){const a=makeActor(who.look,stage.actor);a.userData.anim?.setCharacterId?.(stage.actor);a.name='story-actor-'+stage.actor;actorCache.set(stage.actor,a);group.add(a);}
-      actor=actorCache.get(stage.actor);const xx=t.x+Math.cos(t.site.heading)*1.9,yy=t.y+Math.sin(t.site.heading)*1.9;const p=resolveWalk(xx,yy);
-      if(p){actor.visible=true;actor.position.copy(V(p.x,p.y,groundAt(p.x,p.y)));const head=Math.atan2(ctx.y-p.y,ctx.x-p.x);actor.rotation.y=head-Math.PI/2;actor.userData.anim?.update(dt,{speed:0,heading:head,grounded:true,vz:0,talking:Math.hypot(ctx.x-p.x,ctx.y-p.y)<3});}
+      actor=actorCache.get(stage.actor);const xx=t.x+Math.cos(t.site.heading)*1.9,yy=t.y+Math.sin(t.site.heading)*1.9;const p=t.actor?{x:t.actor.x,y:-t.actor.z}:resolveWalk(xx,yy);
+      if(p){actor.visible=true;actor.position.copy(V(p.x,p.y,t.actor?.y??groundAt(p.x,p.y)));const head=Math.atan2(ctx.y-p.y,ctx.x-p.x);actor.rotation.y=head-Math.PI/2;actor.userData.anim?.update(dt,{speed:0,heading:head,grounded:true,vz:0,talking:Math.hypot(ctx.x-p.x,ctx.y-p.y)<3});}
       else actor.visible=false;
     }else if(actor)actor.visible=false;
   }
@@ -280,26 +308,27 @@ export function createStory(api){
     enemy=null;retreat={...e,heading:Math.atan2(e.y-ctx.y,e.x-ctx.x),age:0};fightDelay=0;toast('Opponent retreats · '+ev.count+'/'+ev.total,1800);return true;
   }
   function tick(dt){
-    social.tick(dt);
+    if(!indoor())social.tick(dt);
     if(!preview)claimCompletedOnce();
     if(!enabled||!isPlaying()){group.visible=false;hideEncounter();return;}
     if(!announced&&player().ready){announced=true;mood(!canonical&&story.state.active&&story.mission?.id===10);toast(story.finished?'Act I complete · K opens the journal':story.stage?'Story resumed · K opens the phone':preview?'Isolated preview ready · K opens your phone':'Story invitation · K opens your phone',4000);if(story.stage)route();else if(!story.finished)open('mission');}
     if(story.stage&&!story.state.failed){
-      const ev=story.tick(player(),dt,target());changed(ev);
+      const t=target();if(!t?.interiorEntrance){const ev=story.tick(player(),dt,t);changed(ev);}
       lastSave+=dt;if(lastSave>3&&story.state.startedDrive){lastSave=0;story.save();}
     }
     visuals(dt);updateEncounter(dt);
   }
   function enable(value,quiet=false){enabled=!!value;announced=quiet;if(!enabled){workAction=null;close();clearRoute();group.visible=false;mood(false);hideEncounter();}else if(!quiet&&player().ready&&!story.stage&&!story.finished){announced=true;open('mission');}else if(story.stage)route();}
   function hud(){
+    if(indoor()&&(!enabled||!plan()||plan()?.id!==api.interior.id))return 'Return to the entrance · <kbd>E</kbd> exit';
     if(!enabled)return social.hud();
     if(story.finished)return preview?'Mission playtest complete · Return to title':'Act I complete · <kbd>K</kbd> Journal';
     if(workAction)return 'Handling item… '+Math.min(100,Math.round(workAction.t/1.15*100))+'%';
     if(!story.stage)return 'Next story mission available · <kbd>K</kbd> Phone (free roam open)';
     if(story.state.failed)return 'Checkpoint failed · <kbd>K</kbd> Retry';
     const q=story.stage,t=target(),ctx=player(),near=canReach(ctx,t,q.type==='call'?9:3.6)&&!ctx.driving;
-    return '<b>'+esc(story.mission.title)+'</b> · '+esc(q.text)+(q.type==='work'?' ('+story.state.work+'/'+q.count+')':'')+(q.limit?' · '+clock(q.limit-story.state.elapsed):'')+(q.type==='fight'?' · '+story.state.work+'/'+q.count+' cleared · Unarmed attack (J)':near&&q.type!=='drive'?' · <kbd>E</kbd> interact':'')+(q.type==='drive'&&!ctx.driving?' · Drive to marker (vehicle shown cyan on map)':q.type==='drive'&&story.state.vehicle&&ctx.kind!==story.state.vehicle?' · Required: '+esc(story.state.vehicle):'');
+    return '<b>'+esc(story.mission.title)+'</b> · '+(t?.interiorEntrance?'Enter '+esc(plan()?.layout.label||'mission room'):esc(q.text))+(q.type==='work'?' ('+story.state.work+'/'+q.count+')':'')+(q.limit?' · '+clock(q.limit-story.state.elapsed):'')+(q.type==='fight'?' · '+story.state.work+'/'+q.count+' cleared · Unarmed attack (J)':near&&q.type!=='drive'?' · <kbd>E</kbd> '+(t?.interiorEntrance?'enter':'interact'):'')+(q.type==='drive'&&!ctx.driving?' · Drive to marker (vehicle shown cyan on map)':q.type==='drive'&&story.state.vehicle&&ctx.kind!==story.state.vehicle?' · Required: '+esc(story.state.vehicle):'');
   }
-  function drawMap(g,toScreen){social.drawMap(g,toScreen);if(!enabled||story.state.failed||story.finished)return;const t=story.stage?target():nextTarget();if(!t)return;const [x,y]=toScreen([t.x,t.y]);g.save();g.beginPath();g.moveTo(x,y-7);g.lineTo(x+7,y);g.lineTo(x,y+7);g.lineTo(x-7,y);g.closePath();g.fillStyle='#f2c46d';g.strokeStyle='#322710';g.lineWidth=2;g.fill();g.stroke();g.restore();}
-  return {story,enable,tick,interact,hud,drawMap,open,close,route,target,advanceWork,workPose,attack, get fighting(){return activeFight();}, get companion(){const m=story.mission,s=story.state;return enabled&&canonical&&s.active&&m?.id>=2&&!(m.id===2&&s.step<1)?'nico':null;}, get encounter(){return enemy?{x:enemy.x,y:enemy.y,z:enemy.z}:null;},get working(){return !!workAction;},get enabled(){return enabled;},get phoneOpen(){return !phone.hidden;},get phone(){return phone;},save:()=>{if(enabled)story.save();}};
+  function drawMap(g,toScreen){social.drawMap(g,toScreen);if(!enabled||story.state.failed||story.finished||indoor())return;const t=story.stage?target():nextTarget();if(!t)return;const [x,y]=toScreen([t.x,t.y]);g.save();g.beginPath();g.moveTo(x,y-7);g.lineTo(x+7,y);g.lineTo(x,y+7);g.lineTo(x-7,y);g.closePath();g.fillStyle='#f2c46d';g.strokeStyle='#322710';g.lineWidth=2;g.fill();g.stroke();g.restore();}
+  return {story,enable,tick,interact,hud,drawMap,open,close,route,target,advanceWork,workPose,attack,setInteriorRoot,get interiorPlan(){return plan();}, get fighting(){return activeFight();}, get companion(){const m=story.mission,s=story.state;return enabled&&canonical&&s.active&&m?.id>=2&&!(m.id===2&&s.step<1)?'nico':null;}, get encounter(){return enemy?{x:enemy.x,y:enemy.y,z:enemy.z}:null;},get working(){return !!workAction;},get enabled(){return enabled;},get phoneOpen(){return !phone.hidden;},get phone(){return phone;},save:()=>{if(enabled)story.save();}};
 }
