@@ -8,6 +8,8 @@ import * as THREE from '/vendor/three.module.min.js';
 export const SNOW = {value: 0};
 export const SIGHT = {value: new THREE.Vector3()}; // player's chest in world space (play3d.js): leaves in the line of sight dissolve        // snow cover 0..1, read by the ground and roof shaders
 export const WET = {value: 0};         // wet streets 0..1
+// Shared linear sky radiance for Low measured puddle response. No additional render pass.
+export const WET_SKY_TOP={value:new THREE.Color(0x6fa3dc)},WET_SKY_HORIZON={value:new THREE.Color(0xd3dde6)};
 export const NIGHT = {value: 0};       // 0 day .. 1 night: street lamps, lit windows, neon
 export const SEASON = {tint: {value: new THREE.Color(1, 1, 1)}, mix: {value: 0}, fall: {value: 0}, blossom: {value: 0}};
 
@@ -128,7 +130,7 @@ export class Weather {
     a.sky.uniforms.top.value.copy(topC); a.sky.uniforms.bottom.value.copy(hazeC);
     if (a.sky.uniforms.cover) { a.sky.uniforms.cover.value = CLOUDS[this.kind][0]; a.sky.uniforms.cloudDark.value = CLOUDS[this.kind][1]; } a.haze.copy(hazeC); a.fog.color.copy(hazeC);
     a.fog.near = a.viewDistance * .18 * fogK; a.fog.far = a.viewDistance * (.5 + .45 * fogK); // soft aerial haze from ~50 m: depth like the references
-    a.fx.skyTop.copy(topC); a.fx.skyHorizon.copy(hazeC);
+    a.fx.skyTop.copy(topC); a.fx.skyHorizon.copy(hazeC); WET_SKY_TOP.value.copy(topC); WET_SKY_HORIZON.value.copy(hazeC);
     a.sunDir.copy(A.dir.clone().lerp(B.dir, t).normalize()); a.sun.color.copy(A.sunC.clone().lerp(B.sunC, t));
     illuminate(a,this.kind,mix(A.sunK,B.sunK),mix(A.skyK,B.skyK),topC.clone().lerp(hazeC,.38),exposure);
     if (a.renderer.shadowMap) a.renderer.shadowMap.needsUpdate = true;

@@ -168,8 +168,11 @@ function materials() {
     lantern: new THREE.MeshStandardMaterial({color: 0xfff1cf, emissive: WARM, emissiveIntensity: 0, roughness: .3}),
     halo: new THREE.ShaderMaterial({transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       uniforms: {night: NIGHT, wet: WET, color: {value: WARM}, scale: {value: 600}},
-      vertexShader: `uniform float scale; varying float vFade; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.); gl_Position = projectionMatrix * mv; gl_PointSize = scale * 2.6 / -mv.z; vFade = 1. - smoothstep(160., 320., -mv.z); }`,
-      fragmentShader: `uniform float night, wet; uniform vec3 color; varying float vFade; void main(){ vec2 d = gl_PointCoord - .5; float r = length(d) * 2.; float a = exp(-r * r * 6.) * .9 + exp(-r * 28.) * .9; gl_FragColor = vec4(color * a * night * (1. + .4 * wet) * vFade, 1.); }`}),
+      // A luminous lamp has a compact bright lens, not a 2.6 m yellow
+      // sunball. Wet weather adds a small optical halo; the separately
+      // grounded pavement illumination and lamp geometry remain unchanged.
+      vertexShader: `uniform float scale, wet; varying float vFade; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.); gl_Position = projectionMatrix * mv; gl_PointSize = max(2., scale * (1.05 + .32 * wet) / max(1., -mv.z)); vFade = 1. - smoothstep(160., 320., -mv.z); }`,
+      fragmentShader: `uniform float night, wet; uniform vec3 color; varying float vFade; void main(){ vec2 d = gl_PointCoord - .5; float r = length(d) * 2.; float a = exp(-r * r * 18.) * 1.1 + exp(-r * r * 4.) * .085; gl_FragColor = vec4(color * a * night * (1. + .4 * wet) * vFade, 1.); }`}),
 
   };
   return M;

@@ -3275,7 +3275,7 @@ function loop(now) {
   input?.end();
   camDt = failure.cinematic?sdt:dt; if (me.ready) placeCamera();
   if (me.ready&&!failure.active&&!audioBlocked) hydroFx.tick(dt, me, camera); else hydroFx.quietAudio();
-  sceneAudio(dt,{active:me.ready&&!audioBlocked&&!failing,rain:WEATHER?.kind==='rain'?1:0,wind:WEATHER?.kind==='rain'?.8:.4,trafficCars:OW?.traffic?.cars||[],player:me,hour:CLOCK?.hour??12,night:(CLOCK?.hour??12)<6||(CLOCK?.hour??12)>20,water:!!Water.waterAt(me.x,me.y)});
+  sceneAudio(dt,{active:me.ready&&!audioBlocked&&!failing,rain:WEATHER?.kind==='rain'?1:0,wind:WEATHER?.kind==='rain'?.8:.4,trafficCars:OW?.traffic?.cars||[],player:me,listenerRight:{x:camera.matrixWorld.elements[0],y:-camera.matrixWorld.elements[2]},screenedBy:(x,y,z)=>colliderHit(x,y,z,0),cabin:!!OW?.driving,hour:CLOCK?.hour??12,night:(CLOCK?.hour??12)<6||(CLOCK?.hour??12)>20,water:!!Water.waterAt(me.x,me.y)});
   if (me.ready && SHARED && !controlsLocked()) sharedTick(dt, now);
   if(!renderer.shadowMap.autoUpdate&&me.ready&&(failure.cinematic||me.speed>.1||!me.grounded)&&now-lastShadow>140){renderer.shadowMap.needsUpdate=true;lastShadow=now;}
   const mode = worldFrameMode({opaque:!!SHELL?.opaqueMenu, paused, ready:me.ready,
