@@ -3346,7 +3346,7 @@ async function start() {
   if (!REVIEW && !sibleyTour && !driveDemo) try {
     const data = await airportRequest;
     FLIGHT = createFlight({scene, camera, me, cam, hero, low: LOW, toast, data, viewDistance:streetViewDistance, wantFar: true, grass: GROUND_PLAIN.color, chunks, colliderHit, walkGroundAt, groundAt, loaded, waterAt: (x, y) => Water.waterAt(x, y),
-      hard: (x, y) => groundSurfaceAt(x, y, true) === 'vehicle', contains: (x, y) => !regionMap || regionMap.contains(x, y), input: () => input, hurt: (n, why) => OW?.hurt?.(n, why), driving: () => !!OW?.driving || !!OW?.carAction,
+      hard: (x, y) => groundSurfaceAt(x, y, true) === 'vehicle', contains: (x, y) => !regionMap || regionMap.contains(x, y), flightContains: (x,y) => !regionMap||regionMap.containsFlight(x,y), input: () => input, hurt: (n, why) => OW?.hurt?.(n, why), driving: () => !!OW?.driving || !!OW?.carAction,
       busy: () => controlsLocked() || inspector.open || !!SHELL?.paused || !!gps.opened || !!OW?.story?.phoneOpen || !!OW?.wheelOpen, playing: () => !!SHELL?.playing || HOLD, season: () => WEATHER?.season, pixels: () => canvas.height,
       world: () => ({hour: CLOCK?.hour ?? SAVE?.hour ?? 19, rain: WEATHER?.kind === 'rain'}), anim: dt => heroAnim.update(dt, {speed: 0, heading: me.heading, grounded: false, vz: -3}),
       horizon: v => { underlay.visible = !v; },

@@ -1,0 +1,160 @@
+{
+  "source_map_data_sha": "4a4e9c9760679f3a4427bca13e901c977b0c3495",
+  "source_extension_sha": "4a6745dcf6fe4c4bec7ea5773569ab8fe1d8479a",
+  "description": "Nine fictional game-only collectibles moved to retained pedestrian trails, same IDs and districts. Original actual paths excluded by owner-approved boundary.",
+  "anchors": [
+    {
+      "id": "explorer-postcard-20",
+      "old": [
+        -3381.452,
+        -10998.438
+      ],
+      "new": [
+        -3023.984,
+        -10349.611
+      ],
+      "distance_m": 740.8,
+      "street": "Lehigh Valley Trail",
+      "district": "Henrietta",
+      "tags": {
+        "highway": "footway"
+      }
+    },
+    {
+      "id": "explorer-photo-01",
+      "old": [
+        -9449.444,
+        -8203.678
+      ],
+      "new": [
+        -8975.0,
+        -7615.059
+      ],
+      "distance_m": 756.0,
+      "street": "Genesee Valley Greenway",
+      "district": "Chili",
+      "tags": {
+        "highway": "path"
+      }
+    },
+    {
+      "id": "explorer-photo-17",
+      "old": [
+        -9437.208,
+        -8188.97
+      ],
+      "new": [
+        -8961.759,
+        -7598.618
+      ],
+      "distance_m": 758.0,
+      "street": "Genesee Valley Greenway",
+      "district": "Chili",
+      "tags": {
+        "highway": "path"
+      }
+    },
+    {
+      "id": "explorer-recipe-03",
+      "old": [
+        -3375.818,
+        -10980.136
+      ],
+      "new": [
+        -3022.166,
+        -10330.716
+      ],
+      "distance_m": 739.5,
+      "street": "Lehigh Valley Trail",
+      "district": "Henrietta",
+      "tags": {
+        "highway": "footway"
+      }
+    },
+    {
+      "id": "explorer-recipe-08",
+      "old": [
+        -3387.086,
+        -11016.739
+      ],
+      "new": [
+        -3019.333,
+        -10310.918
+      ],
+      "distance_m": 795.9,
+      "street": "Lehigh Valley Trail",
+      "district": "Henrietta",
+      "tags": {
+        "highway": "footway"
+      }
+    },
+    {
+      "id": "explorer-transit-09",
+      "old": [
+        -9462.537,
+        -8220.203
+      ],
+      "new": [
+        -8949.214,
+        -7583.041
+      ],
+      "distance_m": 818.2,
+      "street": "Genesee Valley Greenway",
+      "district": "Chili",
+      "tags": {
+        "highway": "path"
+      }
+    },
+    {
+      "id": "explorer-joke-08",
+      "old": [
+        -9424.658,
+        -8173.387
+      ],
+      "new": [
+        -8936.669,
+        -7567.465
+      ],
+      "distance_m": 778.0,
+      "street": "Genesee Valley Greenway",
+      "district": "Chili",
+      "tags": {
+        "highway": "path"
+      }
+    },
+    {
+      "id": "explorer-arcade-08",
+      "old": [
+        -3392.424,
+        -11035.757
+      ],
+      "new": [
+        -3013.464,
+        -10291.826
+      ],
+      "distance_m": 834.9,
+      "street": "Lehigh Valley Trail",
+      "district": "Henrietta",
+      "tags": {
+        "highway": "footway"
+      }
+    },
+    {
+      "id": "explorer-gear-08",
+      "old": [
+        -9475.111,
+        -8235.841
+      ],
+      "new": [
+        -8924.124,
+        -7551.888
+      ],
+      "distance_m": 878.3,
+      "street": "Genesee Valley Greenway",
+      "district": "Chili",
+      "tags": {
+        "highway": "path"
+      }
+    }
+  ]
+}

@@ -42,7 +42,7 @@ class RegionMap {
   constructor(data) {
     this.data=data;
     const prep=items=>(items||[]).map(it=>({...it,boxes:it.polygons.map(p=>RegionMap.box(p[0]))}));
-    this.towns=prep(data.towns);this.centers=prep(data.centers);this.water=prep(data.water);this.outline=prep(data.outline?.length?[{polygons:data.outline}]:[]);
+    this.towns=prep(data.towns);this.centers=prep(data.centers);this.water=prep(data.water);this.outline=prep(data.outline?.length?[{polygons:data.outline}]:[]);this.flightOutline=prep(data.flight_outline?.length?[{polygons:data.flight_outline}]:[]);
   }
   static box(ring) { let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity;for(const [x,y] of ring){a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y);}return [a,b,c,d]; }
   static inside(x,y,ring) {let c=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c;}return c;}
@@ -53,6 +53,9 @@ class RegionMap {
     }return null;
   }
   contains(x,y) {return !(this.outline.length||this.towns.length)||!!RegionMap.hit(this.outline.length?this.outline:this.towns,x,y);}
+  // The optional shoreline corridor is air-only. Walking, route lookup and
+  // fast travel continue using the strict playable land outline.
+  containsFlight(x,y){return this.flightOutline.length?!!RegionMap.hit(this.flightOutline,x,y):this.contains(x,y);}
   locate(x,y) {const t=RegionMap.hit(this.towns,x,y),c=RegionMap.hit(this.centers,x,y);return {town:t?.label||null,center:c?.label||null,county:t?.county||null};}
   describe(x,y) {const l=this.locate(x,y);if(!l.town)return 'Outside the planning area';return l.center&&l.center!==l.town?`${RegionMap.title(l.center)} · ${RegionMap.title(l.town)}`:RegionMap.title(l.town);}
   static title(label) {const m=/^(.*) (city|town|village)$/.exec(label||'');return m?`${m[2][0].toUpperCase()+m[2].slice(1)} of ${m[1]}`:label;}
