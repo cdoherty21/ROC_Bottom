@@ -1,0 +1,69 @@
+name: One-shot REDD photographic shrub review
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: roc-shrub-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  actual-shrubs:
+    if: github.head_ref == 'dot/photographic-shrubs'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      ROC_NO_LOGON_RESUME: '1'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Exact map and browser dependencies
+        run: |
+          python -m pip install 'numpy<3' opencv-python-headless shapely playwright pillow
+          python tools/vendor_rapier.py
+          if ! command -v google-chrome && ! command -v chromium; then python -m playwright install chromium; fi
+          node tests/test_shrubs.mjs
+          node tools/cloud.mjs map
+      - name: Bake actual candidate REDD at production quality
+        run: |
+          python tools/photoreal/gamepack.py redd nocells
+          python qa/check_shrub_authoring.py
+          mv photoreal/redd /tmp/redd-after
+          mv photoreal/cells /tmp/cells-after
+          mv photoreal/index.json /tmp/index-after.json
+      - name: Bake exact original shrub authoring at same quality
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          cp tools/photoreal/streetlife.py /tmp/streetlife-after.py
+          git show "$BASE:tools/photoreal/streetlife.py" > tools/photoreal/streetlife.py
+          python tools/photoreal/gamepack.py redd nocells
+          PYTHONPATH=tools/photoreal python - <<'PY'
+          import gamepack as g
+          g.SITES={'redd':g.SITES['redd']};g.PAVE={};g.cells()
+          PY
+          cp /tmp/streetlife-after.py tools/photoreal/streetlife.py
+          mkdir qa-shrub-before
+          mv photoreal/redd photoreal/cells photoreal/index.json qa-shrub-before/
+          mv /tmp/redd-after photoreal/redd
+          mv /tmp/cells-after photoreal/cells
+          mv /tmp/index-after.json photoreal/index.json
+          node tools/cloud.mjs build
+      - name: Actual REDD street and patio before and after (Low and Auto)
+        run: python qa/check_shrub_browser.py
+      - name: Preserve screenshots and metrics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shrub-review
+          path: qa-shrub-output/
+          retention-days: 1
+          if-no-files-found: ignore

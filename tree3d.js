@@ -209,7 +209,9 @@ export function tickTrees(scene, camera, {woodMat, leafMat, low = false, shadows
 // Leaf atlas, 1024 x 1024: left = twig, right = clump; top = broadleaf, bottom = needles.
 // Paint a fallback immediately; the optional CC0 photographic broadleaf atlas replaces only the top half.
 // Transparent texels keep a leaf colour (no dark outlines) and each smaller mip keeps the same leaf area (crowns do not thin out).
+let sharedLeafAtlas = null;
 export function leafTexture() {
+  if (sharedLeafAtlas) return sharedLeafAtlas;
   const W = 1024, H = 1024, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d', {willReadFrequently: true}), r = rng(831);
   const leaf = (x, y, a, sz, light) => {
     g.save(); g.translate(x, y); g.rotate(a); const hue = 84 + r() * 16, sat = 34 + r() * 12, L = light + (r() - .5) * 9;
@@ -264,7 +266,7 @@ export function leafTexture() {
   for(let i=0;i<34;i++){const a=r()*6.283,d=Math.sqrt(r())*148,x=768+Math.cos(a)*d,y=768+Math.sin(a)*d,L=75+r()*48;needles(x,y,x+Math.cos(a)*L,y+Math.sin(a)*L,20+r()*12);}g.restore();
   const src = g.getImageData(0, 0, W, H).data, px = new Uint8Array(W * H * 4); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const a = (y * W + x) * 4, b = ((H - 1 - y) * W + x) * 4, al = src[a + 3]; if (al > 8) { px[b] = src[a]; px[b + 1] = src[a + 1]; px[b + 2] = src[a + 2]; } else { px[b] = 92; px[b + 1] = 108; px[b + 2] = 58; } px[b + 3] = al; }
   const mips=coverageMips(px,W,H);
-  const t = new THREE.DataTexture(px, W, H, THREE.RGBAFormat); t.mipmaps = mips; t.generateMipmaps = false; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; queuePhotoBroadleaf(t); return t;
+  const t = new THREE.DataTexture(px, W, H, THREE.RGBAFormat); t.mipmaps = mips; t.generateMipmaps = false; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; sharedLeafAtlas = t; queuePhotoBroadleaf(t); return t;
 }
 
 function coverageMips(px,W,H){

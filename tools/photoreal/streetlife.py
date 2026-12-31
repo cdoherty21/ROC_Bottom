@@ -39,9 +39,21 @@ def leaves(s, pts, mats, seed, size=.09):
 
 
 def bush(s, x, y, z, r, h, mats, seed, n=260, bloom=None):
-    """Rounded shrub: a dark core and leaves on its surface; bloom = paint of the flowers."""
-    q = np.random.default_rng(seed); lathe(s, (x, y, z), [(r*.55, 0), (r*.84, h*.3), (r*.8, h*.65), (r*.45, h*.9), (0, h*.96)], mats[0], 9, .3); V = q.normal(0, 1, (n, 3)); V /= np.linalg.norm(V, axis=1)[:, None]; k = q.uniform(.86, 1.06, n)[:, None]; P = V*k*[r, r, h/2]+[x, y, z+h/2]; leaves(s, P, mats, seed+1, .15)
-    if bloom: P = P[: n//4]*1.; P += V[: n//4]*.05; leaves(s, P, [bloom], seed+2, .11)
+    """Author a foliage volume, not an opaque polygon ball.
+    The browser shares the existing CC0 photographic leaf atlas. Preserve
+    original centre, radius, height, seed and flower paint in the site data.
+    """
+    s.shrubs.append([round(float(v), 4) for v in (x, y, z, r, h)] +
+                    [int(seed), int(n)])
+    # Keep the authored seasonal flowers (only the foliage representation
+    # changes). Their existing small meshes remain part of the building.
+    if bloom:
+        q = np.random.default_rng(seed)
+        V = q.normal(0, 1, (n, 3)); V /= np.linalg.norm(V, axis=1)[:, None]
+        k = q.uniform(.86, 1.06, n)[:, None]
+        P = V*k*[r, r, h/2]+[x, y, z+h/2]
+        P = P[:n//4] + V[:n//4]*.05
+        leaves(s, P, [bloom], seed+2, .11)
 
 
 def vine(s, pts, mats, seed, spread=.28, n=70, stem='bark'):

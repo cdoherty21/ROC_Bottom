@@ -26,6 +26,7 @@ class Scene:
     def __init__(self):
         self.P, self.N, self.T, self.UV, self.M, self.X, self.D = [], [], [], [], [], [], []
         self.signs = []                      # where lettering goes; what it says is in places.json
+        self.shrubs = []                     # authored landscape positions, rendered with shared photo leaves
 
     def quad(self, p, mat, uv=None, n=None, extra=(128, 0, 0, 0), dens=.06, vv=None):
         p = np.asarray(p, float)
