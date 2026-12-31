@@ -38,7 +38,7 @@ def route_for(candidate):
     return handle
 
 hook='''()=>{const r=roc3d,t=r.ow().traffic,old=t.update.bind(t);const st={n:0,ms:[],near:0,visible:0,cars:0,active:0,recover:0,visits:{},newVisible:0,entries:0,maxStep:0,stepViolations:0,offPavement:0,pedSamples:0,blocked:0,peakPeds:0,peakCars:0,visitors:new Set(),unique:new Set(),target:[]};
-window.__life={st,t};t.update=(dt,c)=>{const prev=new Map(t.peds.map(p=>[p.id,[p.x,p.y]]));const now=performance.now();old(dt,c);const elapsed=performance.now()-now;st.ms.push(elapsed);st.n++;st.near+=t.peds.filter(p=>Math.hypot(p.x-c.player.x,p.y-c.player.y)<45).length;st.visible+=t.peds.filter(p=>!c.hidden(p.x,p.y)).length;st.cars+=t.cars.length;st.peakPeds=Math.max(st.peakPeds,t.peds.length);st.peakCars=Math.max(st.peakCars,t.cars.length);
+window.__life={st,t,last:null,pumping:false,liveN:0,pumpN:0};t.update=(dt,c)=>{__life.last=c;if(__life.pumping)__life.pumpN++;else __life.liveN++;const prev=new Map(t.peds.map(p=>[p.id,[p.x,p.y]]));const now=performance.now();old(dt,c);const elapsed=performance.now()-now;st.ms.push(elapsed);st.n++;st.near+=t.peds.filter(p=>Math.hypot(p.x-c.player.x,p.y-c.player.y)<45).length;st.visible+=t.peds.filter(p=>!c.hidden(p.x,p.y)).length;st.cars+=t.cars.length;st.peakPeds=Math.max(st.peakPeds,t.peds.length);st.peakCars=Math.max(st.peakCars,t.cars.length);
 for(const p of t.peds){const a=prev.get(p.id);st.unique.add(p.id);if(a){const d=Math.hypot(p.x-a[0],p.y-a[1]);st.maxStep=Math.max(st.maxStep,d);if(d>dt*4.2+.035)st.stepViolations++;if(d>.001)st.active++;}else{st.entries++;if(!c.hidden(p.x,p.y)&&!p.fromBus&&p.state!=='board')st.newVisible++;}
  if(p.visit){const kind=p.visit.shop.startsWith('mapped-venue:')?'recorded-frontage':p.visit.routine||'kiosk';st.visits[kind]=(st.visits[kind]||0)+1;st.visitors.add(p.id+':'+p.visit.shop);}
  if(p.state==='recover'||p.stuck>3)st.recover++;if(p.state==='walk'&&!p.cross){st.pedSamples++;if(c.sidewalk(p.x,p.y)===false)st.offPavement++;if(c.blocked(p.x,p.y))st.blocked++;}
@@ -54,7 +54,7 @@ try:
         if len(sys.argv)>2:runs=[r for r in runs if r[0] in sys.argv[2:]]
         for label,candidate,hour in runs:
             page=browser.new_page(viewport={'width':960,'height':600},device_scale_factor=1);page.set_default_timeout(120000)
-            errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+            errors=[];page.on('pageerror',lambda e:(errors.append(str(e)),print(label,'PAGE ERROR',str(e),flush=True)))
             page.add_init_script(f"localStorage.setItem('roc.settings.v1',JSON.stringify({{clock:'frozen',quality:'low',time:'{'night' if hour<6 else 'day'}'}}));")
             page.route('**/*',route_for(candidate));page.goto(f'http://127.0.0.1:{port}/?quality=low',wait_until='domcontentloaded',timeout=180000)
             page.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);page.locator('#gs-free-roam').click()
@@ -63,14 +63,24 @@ try:
             page.evaluate(f'''()=>{{const r=roc3d;r.clock().hour={hour};r.clock().running=false;r.cam.yaw=-Math.PI/2;r.cam.pitch=.02;r.rig.touched(performance.now());}}''')
             stage=page.evaluate('()=>({x:roc3d.me.x,y:roc3d.me.y,z:roc3d.me.z,quality:roc3d.quality,road:document.body.innerText.slice(-350)})');print(label,'stage',stage,flush=True)
             page.evaluate(hook)
-            # Existing normal input and actual renderer run continuously. 25s of
-            # simulated traffic time, real input movement during a shorter leg.
-            page.wait_for_function('window.__life.st.n>=240',timeout=180000)
+            # A normal keyboard leg and normal game rendering establish the
+            # actual scene. Then sample extra time in the live Traffic instance
+            # with its genuine loaded-map callbacks (no mocked surfaces).
+            page.evaluate('()=>{if(!__life.last)roc3d.step(1/60);return {n:__life.st.n,last:!!__life.last,paused:roc3d.shell()?.paused,playing:roc3d.shell()?.playing};}')
+            page.wait_for_function('window.__life.last',timeout=90000)
+            print(label,'actual traffic hook attached',page.evaluate('()=>({n:__life.st.n,peds:__life.t.peds.length})'),flush=True)
             page.screenshot(path=str(out/f'{label}-early.png'),timeout=120000)
-            page.keyboard.down('w');page.wait_for_timeout(1300);page.keyboard.up('w')
-            page.wait_for_function('window.__life.st.n>=1500',timeout=240000)
+            page.keyboard.down('w');page.wait_for_timeout(1800);page.keyboard.up('w')
+            page.evaluate('''async()=>{const a=__life;for(let i=0;i<900;i++){
+              a.pumping=true;try{a.t.update(1/30,a.last);}finally{a.pumping=false;}
+              if(i%90===89)await new Promise(r=>setTimeout(r,0));
+            }}''')
+            page.wait_for_timeout(500)
             page.screenshot(path=str(out/f'{label}.png'),timeout=120000)
-            report=page.evaluate('''()=>{const {st,t}=__life,ms=st.ms.sort((a,b)=>a-b),r=roc3d;const n=st.n;return {samples:n,meanMs:ms.reduce((a,b)=>a+b,0)/n,p95ms:ms[Math.floor(n*.95)],near45:st.near/n,visible:st.visible/n,meanCars:st.cars/n,meanMoving:st.active/n,meanRecover:st.recover/n,uniquePeds:st.unique.size,uniqueVisits:st.visitors.size,visitFrames:st.visits,visitsArrived:t.ambientStops.arrivals,visitsCompleted:t.ambientStops.completed,visitsCancelled:t.ambientStops.cancelled,visibleSpawns:st.newVisible,entries:st.entries,maxStep:st.maxStep,stepViolations:st.stepViolations,offPavement:st.offPavement/Math.max(1,st.pedSamples),blocked:st.blocked/Math.max(1,st.pedSamples),peakPeds:st.peakPeds,peakCars:st.peakCars,target:t.populationTarget,meanTarget:st.target,position:[r.me.x,r.me.y,r.me.z],draws:r.renderer.info.render.calls,tris:r.renderer.info.render.triangles,dog:r.scene.getObjectByName('ambient-park-dog')?.visible??null};}''')
+            page.evaluate('()=>{roc3d.cam.yaw=0;roc3d.rig.touched(performance.now());}')
+            page.wait_for_timeout(500)
+            page.screenshot(path=str(out/f'{label}-north.png'),timeout=120000)
+            report=page.evaluate('''()=>{const {st,t}=__life,ms=st.ms.sort((a,b)=>a-b),r=roc3d;const n=st.n;return {samples:n,liveSamples:__life.liveN,acceleratedAmbientSamples:__life.pumpN,meanMs:ms.reduce((a,b)=>a+b,0)/n,p95ms:ms[Math.floor(n*.95)],near45:st.near/n,visible:st.visible/n,meanCars:st.cars/n,meanMoving:st.active/n,meanRecover:st.recover/n,uniquePeds:st.unique.size,uniqueVisits:st.visitors.size,visitFrames:st.visits,visitsArrived:t.ambientStops.arrivals,visitsCompleted:t.ambientStops.completed,visitsCancelled:t.ambientStops.cancelled,visibleSpawns:st.newVisible,entries:st.entries,maxStep:st.maxStep,stepViolations:st.stepViolations,offPavement:st.offPavement/Math.max(1,st.pedSamples),blocked:st.blocked/Math.max(1,st.pedSamples),peakPeds:st.peakPeds,peakCars:st.peakCars,target:t.populationTarget,meanTarget:st.target,position:[r.me.x,r.me.y,r.me.z],draws:r.renderer.info.render.calls,tris:r.renderer.info.render.triangles,dog:r.scene.getObjectByName('ambient-park-dog')?.visible??null};}''')
             report['errors']=errors;report['stage']=stage;results[label]=report
             print(label,json.dumps(report),flush=True);(out/f'{label}.json').write_text(json.dumps(report,indent=2));page.close()
         browser.close()

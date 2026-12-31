@@ -98,7 +98,7 @@ export function shopStop(shop,p,ctx,others=[]) {
     options.push(q);
   }
   options.sort((a,b)=>distance(a,p)-distance(b,p));
-  return options.find(q=>distance(q,p)<MAX_RANGE&&pavementClear(p,q,ctx))||null;
+  return (shop.routine?options.slice(0,6):options).find(q=>distance(q,p)<MAX_RANGE&&pavementClear(p,q,ctx))||null;
 }
 export class AmbientStops {
   constructor(){this.next=0;this.arrivals=0;this.completed=0;this.cancelled=0;}
@@ -109,7 +109,7 @@ export class AmbientStops {
     // At most two simultaneous visits using ordinary actors; don't hollow out the streets.
     if(!shops.length||peds.filter(p=>p.visit).length>=2)return;
     const start=(this.rotation||0)%shops.length;this.rotation=start+1;
-    for(let i=0;i<shops.length;i++){const s=shops[(start+i)%shops.length];
+    for(let i=0;i<Math.min(3,shops.length);i++){const s=shops[(start+i)%shops.length];
       const pedestrians=peds.filter(p=>p.state==='walk'&&!p.cross&&!p.act&&!p.visit&&
         !(p.visitBack>t)&&!(p.wary>0)&&distance(p,s)<MAX_RANGE&&(!ctx.rain||p.persona==='commuter')&&
         (!s.routine||p.persona!=='jogger')&&(s.routine!=='park'||p.persona!=='commuter'))

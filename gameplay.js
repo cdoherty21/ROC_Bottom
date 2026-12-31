@@ -822,14 +822,14 @@ export class Traffic {
       this.shopSlotCache.set(key,slots.slice(0,120));
     }
     const slots=this.shopSlotCache.get(key),offset=Math.floor(this.rand()*Math.max(1,slots.length));
-    for(let i=0;i<Math.min(24,slots.length);i++){
+    for(let i=0;i<Math.min(shop.routine?10:24,slots.length);i++){
       const {e,s}=slots[(offset+i)%slots.length];
       for(const side of [-1,1]){
         const p=this.pedPoint(e,s,side*(e.half+2.2),ctx);
         if(!p||Math.hypot(p.x-ctx.player.x,p.y-ctx.player.y)<12||!ctx.hidden(p.x,p.y)||
           this.peds.some(o=>Math.hypot(o.x-p.x,o.y-p.y)<1.2))continue;
         const visitPoint=shopStop(shop,p,ctx,this.peds);
-        if(visitPoint)return {e,s,p,visitPoint};
+        if(visitPoint&&(!shop.routine||!ctx.hidden(visitPoint.x,visitPoint.y)))return {e,s,p,visitPoint};
       }
     }
     return null;
@@ -1106,9 +1106,9 @@ export class Traffic {
         !this.peds.some(p=>p.visit?.shop===sh.id||Math.hypot(p.x-sh.x,p.y-sh.y)<16));
       let destination=null,planned=null;
       if(destinations?.length){
-        this.nextShopArrival=this.t+.7;
         this.shopRotation=((this.shopRotation||0)+1)%destinations.length;
         destination=destinations[this.shopRotation];
+        this.nextShopArrival=this.t+(destination.routine?1.8:.7);
         planned=this.pickShopArrival(destination,ctx);
       }
       const nearby=!planned&&this.regional&&ctx.sidewalk&&this.pickNearbyPed(P,ctx);
@@ -1116,7 +1116,10 @@ export class Traffic {
       const {e,s}=spot;
       if(!e.walkway&&(e.len<12||s<Math.min(e.len*.35,e.half+2)||s>e.len-Math.min(e.len*.35,e.half+2)))continue;
       const p=planned?.p||nearby?.p||this.pedPoint(e,s,(this.rand()<.5?-1:1)*(e.half+2.2),ctx,true);
-      if(!p||!ctx.hidden(p.x,p.y)||this.peds.some(o=>Math.hypot(o.x-p.x,o.y-p.y)<1.2))continue;
+      // Keep a full human-width margin outside the player's frustum. A center
+      // point one pixel outside the border is not a hidden actor spawn.
+      if(!p||!ctx.hidden(p.x,p.y)||this.regional&&[[.65,0],[-.65,0],[0,.65],[0,-.65]].some(([dx,dy])=>!ctx.hidden(p.x+dx,p.y+dy))||
+        this.peds.some(o=>Math.hypot(o.x-p.x,o.y-p.y)<1.2))continue;
       const visitPoint=planned?.visitPoint;
       if (this.regional&&!visitPoint&&!nearby) {
         const place = streetLife(p.x,p.y,this.hour,ctx.rain,this.day);
