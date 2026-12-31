@@ -283,7 +283,7 @@ export function createOpenWorld(api) {
       if(old.e&&old.kind&&Number.isFinite(old.x)&&Math.hypot(old.x-me.x,old.y-me.y)<90&&!traffic.cars.some(c=>c.id===old.id))traffic.cars.push({...old,speed:0,wait:0});
       root.remove(occupant.model);occupant.model.traverse(o=>o.skeleton?.dispose());occupant=null;delete car.occupantLook;
     }
-    if (carBody) { carBody.userData.disposeDoor?.(); carMesh.remove(carBody); }
+    if (carBody) { carBody.userData.disposeDoor?.();carBody.userData.disposeGroundContact?.(); carMesh.remove(carBody); }
     carBody = vehicleModel(kind, color, variant, {driver: 'player'}); car.variant = variant; carMesh.add(carBody); carMesh.userData.wheels = carBody.userData.wheels; carMesh.userData.name = carBody.userData.name;
     car.kind = CLASSES[kind] ? kind : 'sedan'; carDims = {...bodyDims(kind, variant)};
     const spec=BODIES[carBody.userData.body];
@@ -1647,6 +1647,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
         if(pose?.localRotation){const q=pose.localRotation,p=pose.localPosition;carBody.quaternion.set(q.x,q.y,q.z,q.w);carBody.position.set(p.x,p.y,p.z);}
         else {carBody.rotation.set(car.pitch,0,car.roll);carBody.position.set(0,-Math.abs(car.pitch)*.3,0);}
         for (const [i,w] of carMesh.userData.wheels.entries()) { w.position.y=pose?.wheelHeights[i]??w.userData.driveBaseY; w.rotation.x += car.speed * dt / (carDims.wheelR || .34); if (w.position.z > 0) w.rotation.y = car.wheelAngle || 0; }
+        carBody.userData.updateGroundContact?.((x,y)=>vehicleGroundAt(x,y,car.z+.6),true,LOW);
         // Lamps: headlights at night (L forces them on), brake, reverse, indicators blink.
         if (carLights) {
           const on = driving && (car.lights || NIGHT.value > .35) && car.health > 0, blink = Math.floor(now * 3) % 2 === 0;
@@ -1757,7 +1758,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       npcAudioTick(dt);
       police.update(dt);
       junctions3d.update(dt, graph, traffic.t, me);
-      const live = new Set();
+      const live = new Set();let closeContactBudget=3;
       for (const c of traffic.cars) {
         live.add(c.id); const m = meshFor(carPool, c.id, () => trafficModel(c.kind || TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length], carColors[c.color], fleetVariant(c.kind || TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length],idNum(c.id)), LOW));
         m.position.copy(V3(c.x, c.y, rideZ(c))); m.rotation.y = c.heading + Math.PI / 2; m.visible = true;
@@ -1766,7 +1767,8 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
         if (close && d2<3600) {
           close.rotation.x=c.pitch||0;close.rotation.z=c.roll||0;
           for(const w of close.userData.wheels){w.rotation.x+=c.speed*dt/(close.userData.dims?.wheelR||.34);if(w.position.z>0)w.rotation.y=c.wheelAngle||0;}
-        }
+          const exactShadow=d2<400&&closeContactBudget>0;if(exactShadow)closeContactBudget--;close.userData.updateGroundContact?.((x,y)=>vehicleGroundAt(x,y,c.z+.6),exactShadow,LOW);
+        }else close?.userData.updateGroundContact?.(null,false,LOW);
       }
       // Quick start loads animation assets after spawn. Spread upgrades across frames.
       let canUpgrade = humanoidReady();
@@ -1804,7 +1806,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
         }
         if (d < 30 && (d < 8 || m.visible) && !['down', 'getup'].includes(p.state)) { m.updateMatrixWorld(true); m.userData.anim.plant?.(dt, (x, z) => walkGroundAt(x, -z), {moving:speed}); }
       });
-      for (const pool of [carPool, pedPool]) for (const [id, m] of pool) if (!live.has(id)) { root.remove(m); m.traverse(o => o.skeleton?.dispose()); pool.delete(id); }
+      for (const pool of [carPool, pedPool]) for (const [id, m] of pool) if (!live.has(id)) { root.remove(m); m.traverse(o => {o.skeleton?.dispose();o.userData.disposeGroundContact?.();}); pool.delete(id); }
       updateRoute();
       // Status panel
       const heat = missions.state.plate.stage === 'carrying' ? missions.state.plate.heat : null, w = arsenal.weapon;

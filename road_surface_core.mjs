@@ -145,6 +145,31 @@ function clip(poly,axis,limit,greater){
  return out;
 }
 export const SURFACE_EPSILON=.003;
+// Paint is a film, not a raised roadway. Clip each source paint triangle
+// against the exact rendered paved receiver; keep its original UV mapping.
+export const PAINT_EPSILON=.0015;
+export function conformPaintTriangles(positions,uv,sampler,kinds=['road','parking']){
+ const pos=[],tex=[],normal=[];
+ const point=i=>({x:positions[i*3],y:-positions[i*3+2],u:uv[i*2],v:uv[i*2+1]});
+ for(let i=0;i+2<positions.length/3;i+=3){
+  const tri=[point(i),point(i+1),point(i+2)],a=tri[0],b=tri[1],c=tri[2],den=cross(b.x-a.x,b.y-a.y,c.x-a.x,c.y-a.y);
+  if(Math.abs(den)<1e-9)continue;
+  const box=[Math.min(a.x,b.x,c.x),Math.min(a.y,b.y,c.y),Math.max(a.x,b.x,c.x),Math.max(a.y,b.y,c.y)];
+  const toUV=p=>{const u=cross(p.x-a.x,p.y-a.y,c.x-a.x,c.y-a.y)/den,v=cross(b.x-a.x,b.y-a.y,p.x-a.x,p.y-a.y)/den;return{...p,u:a.u+(b.u-a.u)*u+(c.u-a.u)*v,v:a.v+(b.v-a.v)*u+(c.v-a.v)*v};};
+  for(const kind of kinds)for(const t of sampler.query(box,kind)){
+   let poly=[t.a,t.b,t.c];
+   for(let j=0;j<3&&poly.length>=3;j++){
+    const q=tri[j],r=tri[(j+1)%3],side=p=>cross(r.x-q.x,r.y-q.y,p.x-q.x,p.y-q.y)*Math.sign(den),out=[];
+    for(let k=0;k<poly.length;k++){const p=poly[k],n=poly[(k+1)%poly.length],d=side(p),e=side(n);if(d>=-1e-9)out.push(p);if((d>=-1e-9)!==(e>=-1e-9)){const f=d/(d-e);out.push({x:p.x+(n.x-p.x)*f,y:p.y+(n.y-p.y)*f,z:p.z+(n.z-p.z)*f});}}
+    poly=out;
+   }
+   if(poly.length<3)continue;
+   const avg=k=>poly.reduce((a,p)=>a+p[k],0)/poly.length,top=sampler.at(avg('x'),avg('y'));if(!top||top.z>avg('z')+PAINT_EPSILON)continue;
+   for(let j=1;j+1<poly.length;j++){let p=poly[0],q=poly[j],r=poly[j+1],area=cross(q.x-p.x,q.y-p.y,r.x-p.x,r.y-p.y);if(Math.abs(area)<1e-8)continue;if(area<0)[q,r]=[r,q];for(const e of [p,q,r].map(toUV)){pos.push(e.x,e.z+PAINT_EPSILON,-e.y);tex.push(e.u,e.v);normal.push(0,1,0);}}
+  }
+ }
+ return{pos,uv:tex,normal,triangles:pos.length/9};
+}
 export function conformSurfaceDetails(items,sampler,{maxTriangles=1600,maxPerDetail=96}={}){
  const pos=[],uv=[],normal=[],drawn=[];
  for(const f of items){

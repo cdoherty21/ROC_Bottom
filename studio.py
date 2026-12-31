@@ -98,6 +98,7 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/airport_core.mjs":("airport_core.mjs","application/javascript; charset=utf-8"),
           "/aircraft_core.mjs":("aircraft_core.mjs","application/javascript; charset=utf-8"),
           "/aircraft3d.js":("aircraft3d.js","application/javascript; charset=utf-8"),
+          "/wheel_contact3d.js":("wheel_contact3d.js","application/javascript; charset=utf-8"),
           "/airport3d.js":("airport3d.js","application/javascript; charset=utf-8"),
           "/far3d.js":("far3d.js","application/javascript; charset=utf-8"),
           "/flight3d.js":("flight3d.js","application/javascript; charset=utf-8"),

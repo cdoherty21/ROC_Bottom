@@ -6,7 +6,8 @@ import {NIGHT, SNOW, WET, snowify} from '/weather.js';
 import {conformTerrainTriangle} from '/road_grade_core.mjs';
 import {LIFT, createAirport, createTraffic, inRing, AIRLINES} from '/airport_core.mjs';
 import {TYPES, restPitch} from '/flight_core.mjs';
-import {buildAircraft, glowField, addLamps, orient} from '/aircraft3d.js';
+import {pavedReceiver,projectPavedPaint} from '/road_surface3d.js';
+import {buildAircraft, glowField, addLamps, orient,updateAircraftContact,clearAircraftContact} from '/aircraft3d.js';
 const V = (x, y, h) => new THREE.Vector3(x, h, -y), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hyp = Math.hypot, mix = (a, b, t) => a + (b - a) * t;
 const WHITE = [1, .96, .86], AMBER = [1, .62, .15], GREEN = [.12, 1, .35], RED = [1, .08, .05], BLUE = [.12, .3, 1];
 
@@ -44,15 +45,15 @@ export function createAirport3d({scene, data, low = false, hour = 12, seed = (Da
   // ---- Pavement ----
   const tar = canvas(512, 512, (g, w, h) => { g.fillStyle = '#d2d0cc'; g.fillRect(0, 0, w, h); speckle(g, w, h, 60000, .09); g.strokeStyle = 'rgba(20,20,20,.16)'; for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(0, i * 103 + 20); g.bezierCurveTo(150, i * 103 + 28, 350, i * 103 + 10, 512, i * 103 + 20); g.stroke(); } });
   const slab = canvas(512, 512, (g, w, h) => { g.fillStyle = '#d9d6ce'; g.fillRect(0, 0, w, h); const r = speckle(g, w, h, 50000, .06); for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { g.fillStyle = `rgba(${r() < .5 ? '0,0,0' : '255,255,255'},${r() * .06})`; g.fillRect(i * 256, j * 256, 256, 256); } g.strokeStyle = 'rgba(40,38,34,.55)'; g.lineWidth = 3; for (const k of [0, 256]) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k, 512); g.moveTo(0, k); g.lineTo(512, k); g.stroke(); } for (let i = 0; i < 9; i++) { const x = r() * 512, y = r() * 512, q = g.createRadialGradient(x, y, 0, x, y, 30); q.addColorStop(0, 'rgba(30,28,24,.13)'); q.addColorStop(1, 'rgba(30,28,24,0)'); g.fillStyle = q; g.fillRect(x - 30, y - 30, 60, 60); } });
-  const M = {shoulder: flat(1, {map: tar, color: 0x6a6964}), apron: flat(2, {map: slab, color: 0xa9a69d}), taxi: flat(3, {map: tar, color: 0x7b7a77}), runway: flat(4, {map: tar, color: 0x62625f}), white: flat(7, {color: 0xe9e8e2, roughness: .8}), yellow: flat(7, {color: 0xe2ad22, roughness: .8}), black: flat(6, {color: 0x191a1b}), red: flat(6, {color: 0xa5251d})};
+  const M = {shoulder: flat(1, {map: tar, color: 0x6a6964}), apron: flat(2, {map: slab, color: 0xa9a69d}), taxi: flat(3, {map: tar, color: 0x7b7a77}), runway: flat(4, {map: tar, color: 0x62625f}), white: flat(7, {color: 0xe9e8e2, roughness: .8,polygonOffsetFactor:-1,polygonOffsetUnits:-2}), yellow: flat(7, {color: 0xe2ad22, roughness: .8,polygonOffsetFactor:-1,polygonOffsetUnits:-3}), black: flat(6, {color: 0x191a1b}), red: flat(6, {color: 0xa5251d})};
   for (const k of ['shoulder', 'apron', 'taxi', 'runway']) snowify(M[k], .3); for (const k of ['white', 'yellow']) snowify(M[k], .2);
   const rwRect = (r, s0, s1, o0, o1) => [[s0, o0], [s1, o0], [s1, o1], [s0, o1]].map(([s, o]) => [r.a[0] + r.dir[0] * s - r.dir[1] * o, r.a[1] + r.dir[1] * s + r.dir[0] * o]);
-  const wets = []; { for (const k of ['shoulder', 'apron', 'taxi']) { const g = new Geo(); for (const p of data.paving[k]) drape(g, p, LIFT[k], 12, k === 'apron' ? .42 : 0); add(g, M[k], root, {order: 1}); wets.push(M[k]); }
-    const g = new Geo(); for (const r of A.runways) drape(g, [rwRect(r, -4, r.length + 4, -r.width / 2 - 1.5, r.width / 2 + 1.5)], LIFT.runway, 12, Math.atan2(r.dir[1], r.dir[0])); add(g, M.runway, root, {order: 1}); wets.push(M.runway); }
+  const wets = [], pavement=[]; { for (const k of ['shoulder', 'apron', 'taxi']) { const g = new Geo(); for (const p of data.paving[k]) drape(g, p, LIFT[k], 12, k === 'apron' ? .42 : 0); pavement.push({mesh:add(g, M[k], root, {order: 1}),kind:'pavement'}); wets.push(M[k]); }
+    const g = new Geo(); for (const r of A.runways) drape(g, [rwRect(r, -4, r.length + 4, -r.width / 2 - 1.5, r.width / 2 + 1.5)], LIFT.runway, 12, Math.atan2(r.dir[1], r.dir[0])); pavement.push({mesh:add(g, M.runway, root, {order: 1}),kind:'pavement'}); wets.push(M.runway); }
 
   yield;
   // ---- Paint ----
-  const W = new Geo(), Y = new Geo(), K = new Geo(), PL = .115, bar = (g, r, s0, s1, o0, o1) => drape(g, [rwRect(r, s0, s1, o0, o1)], PL);
+  const W = new Geo(), Y = new Geo(), K = new Geo(), PL = LIFT.runway, bar = (g, r, s0, s1, o0, o1) => drape(g, [rwRect(r, s0, s1, o0, o1)], PL);
   const lineOn = (g, a, b, w, lift = .105) => { const L = hyp(b[0] - a[0], b[1] - a[1]); if (L < .05) return; const n = [-(b[1] - a[1]) / L * w / 2, (b[0] - a[0]) / L * w / 2]; drape(g, [[[a[0] - n[0], a[1] - n[1]], [b[0] - n[0], b[1] - n[1]], [b[0] + n[0], b[1] + n[1]], [a[0] + n[0], a[1] + n[1]]]], lift); };
   for (const r of A.runways) { const big = r.width > 40, h = r.width / 2, L = r.length, d0 = r.ends[0].displaced || 0, d1 = r.ends[1].displaced || 0;
     for (let s = d0 + 90; s < L - d1 - 100; s += 61) bar(W, r, s, s + 36.6, -.45, .45); // centre line
@@ -69,10 +70,15 @@ export function createAirport3d({scene, data, low = false, hour = 12, seed = (Da
         for (const d of [-1.4, -.8]) lineOn(Y, P(d, -11), P(d, 11), .3, .11); for (const d of [-.2, .4]) for (let o = -11; o < 11; o += 1.8) lineOn(Y, P(d, o), P(d, o + .9), .3, .11); } }); }
   for (const s of A.stands) if (s.kind === 'gate') { const o = s.out, n = [-o[1], o[0]], P = (d, q) => [s.wall[0] + o[0] * d + n[0] * q, s.wall[1] + o[1] * d + n[1] * q]; lineOn(Y, P(9, 0), P(Math.max(20, s.reach || 50), 0), .3); for (const q of [-1, 1]) { lineOn(W, P(5, q * 17), P(46, q * 19), .25); } lineOn(Y, P(11, -1.5), P(11, 1.5), .4); }
   { const c = data.helipad.reduce((s, p) => [s[0] + p[0] / data.helipad.length, s[1] + p[1] / data.helipad.length], [0, 0]); drape(K, [data.helipad], .06); for (const [x, y, w, d] of [[-3, 0, 1.4, 9], [3, 0, 1.4, 9], [0, 0, 5, 1.4]]) drape(W, [[[c[0] + x - w / 2, c[1] + y - d / 2], [c[0] + x + w / 2, c[1] + y - d / 2], [c[0] + x + w / 2, c[1] + y + d / 2], [c[0] + x - w / 2, c[1] + y + d / 2]]], .1); }
-  add(K, M.taxi, near, {order: 1}); add(W, M.white, root, {order: 2}); add(Y, M.yellow, root, {order: 2});
+  pavement.push({mesh:add(K, M.taxi, near, {order: 1}),kind:'pavement'});
+  // The old paint was 25–40mm above asphalt, visibly hiding the bottom of small wheels.
+  // Keep the markings on the actual pavement, including crossings and ramp edges.
+  const receiver=pavedReceiver(pavement);
+  const paint=(g,m)=>{if(g.empty)return;const geo=projectPavedPaint(g.build(),receiver,['pavement']);if(!geo)return;const mesh=add(geo,m,root,{order:2});if(mesh)mesh.name='Flush runway and taxi paint';};
+  paint(W,M.white);paint(Y,M.yellow);
   yield;
   // Tyre rubber where aircraft touch down.
-  { const g = new Geo(), al = []; for (const r of A.runways) r.ends.forEach((e, k) => { const t = (e.displaced || 0) + (r.width > 40 ? 170 : 90), len = r.width > 40 ? 620 : 260; for (const [o, w] of r.width > 40 ? [[-3.4, 4], [3.4, 4], [0, 12]] : [[0, 5]]) for (let i = 0; i < 12; i++) { const s0 = t + len * i / 12, s1 = t + len * (i + 1) / 12, f = i / 11, a = Math.sin(Math.PI * Math.min(1, f * 1.15 + .05)) * .42 + .02, S = k ? [r.length - s1, r.length - s0] : [s0, s1], n0 = g.p.length / 3; drape(g, [rwRect(r, ...S, o - w / 2, o + w / 2)], .1, 9); for (let q = n0; q < g.p.length / 3; q++) al.push(.02, .02, .02, Math.max(0, a)); } });
+  { const g = new Geo(), al = []; for (const r of A.runways) r.ends.forEach((e, k) => { const t = (e.displaced || 0) + (r.width > 40 ? 170 : 90), len = r.width > 40 ? 620 : 260; for (const [o, w] of r.width > 40 ? [[-3.4, 4], [3.4, 4], [0, 12]] : [[0, 5]]) for (let i = 0; i < 12; i++) { const s0 = t + len * i / 12, s1 = t + len * (i + 1) / 12, f = i / 11, a = Math.sin(Math.PI * Math.min(1, f * 1.15 + .05)) * .42 + .02, S = k ? [r.length - s1, r.length - s0] : [s0, s1], n0 = g.p.length / 3; drape(g, [rwRect(r, ...S, o - w / 2, o + w / 2)], LIFT.runway+.0005, 9); for (let q = n0; q < g.p.length / 3; q++) al.push(.02, .02, .02, Math.max(0, a)); } });
     const geo = g.build(); geo.setAttribute('color', new THREE.Float32BufferAttribute(al, 4)); const m = flat(5, {vertexColors: true, transparent: true, depthWrite: false, map: canvas(64, 256, (c, w, h) => { c.clearRect(0, 0, w, h); let s = 3; const r = () => (s = s * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 60; i++) { c.fillStyle = `rgba(255,255,255,${.2 + r() * .5})`; c.fillRect(0, r() * h, w, 1 + r() * 5); } })}); const q = new THREE.Mesh(geo, m); q.renderOrder = 1.5; root.add(q); }
 
   yield;
@@ -167,16 +173,17 @@ export function createAirport3d({scene, data, low = false, hour = 12, seed = (Da
   const shown = new Map(), pool = [], parked = PARKED.map(([type, airline, x, y, h, reg], i) => ({id: 'ramp' + i, type, airline, T: TYPES[type], x, y, h, reg, state: 'ramp', gone: false})); let making = 0, t = 0, last = 0;
   for (const s of traffic.planes) void s;
   const model = (type, airline, reg) => { const i = pool.findIndex(o => o.userData.type === type && o.userData.airline === airline); if (i >= 0) return pool.splice(i, 1)[0]; const o = buildAircraft(type, airline, {reg, low}); if (!low) o.traverse(m => { if (m.isMesh && !m.material.transparent) m.castShadow = true; }); return o; };
-  const drop = id => { const o = shown.get(id); if (!o) return; shown.delete(id); root.remove(o); if (pool.length < 6) pool.push(o); };
+  const drop = id => { const o = shown.get(id); if (!o) return; shown.delete(id); root.remove(o); if (pool.length < 6) pool.push(o);else clearAircraftContact(o); };
   const eye = new THREE.Vector3();
   function planes(dt, cam) {
-    making = 0; eye.copy(cam.position); const alive = new Set(), all = [...traffic.planes, ...parked]; all.sort((a, b) => hyp(a.x - eye.x, a.y + eye.z) - hyp(b.x - eye.x, b.y + eye.z));
+    making = 0; let contactBudget=4;eye.copy(cam.position); const alive = new Set(), all = [...traffic.planes, ...parked]; all.sort((a, b) => hyp(a.x - eye.x, a.y + eye.z) - hyp(b.x - eye.x, b.y + eye.z));
     for (const p of all) { if (p.gone) continue; const ramped = p.state === 'ramp'; if (ramped) p.z = G(p.x, p.y) + p.T.h; const d = hyp(p.x - eye.x, p.y + eye.z, p.z - eye.y); if (d > (ramped ? 5000 : 11000)) continue; let o = shown.get(p.id); if (!o) { if (making >= (shown.size < 6 ? 2 : 1)) continue; making++; o = model(p.type, p.airline, p.reg || p.tail); shown.set(p.id, o); root.add(o); } alive.add(p.id);
       const tilt = p.T.tail && p.onGround !== false && (p.v || 0) < 14 ? restPitch(p.T) : 0; // On its wheels an aircraft follows the paving under all three of them; just above, it eases onto that height.
       let up = 0, sp = 0, sb = 0; if (d < 2500) { if (p.onGround !== false) { const key = p.x * 7.1 + p.y * 3.3 + p.h; if (p.standKey !== key) { p.standKey = key; p.stood = A.stand(p.T, p.x, p.y, p.h); } up = p.stood.z - G(p.x, p.y); sp = p.stood.pitch; sb = p.stood.bank; } else up = A.lift(p.x, p.y) * clamp(1 - (p.z - p.T.h - G(p.x, p.y)) / 8, 0, 1); }
       o.position.copy(V(p.x, p.y, p.z + up)); orient(o, p.h, (p.pitch || 0) + tilt + sp, (p.bank || 0) + sb); o.scale.setScalar(1); if (tilt) o.position.y += p.T.h * (Math.cos(tilt) - 1) - p.T.main[0] * Math.sin(tilt);
       const reach = cam.far * .8; if (d > reach) { const k = reach / d; o.position.lerpVectors(eye, o.position, k); o.scale.setScalar(k); } o.updateMatrixWorld();
       const speed = p.v || 0, air = p.onGround === false; if (!S && !air) { o.visible = false; continue; } o.visible = true; o.userData.pose({roll: clamp(-(p.bank || 0) * .4, -1, 1), pitch: air ? .15 : 0, yaw: 0, flaps: p.flaps || 0, gear: ramped ? 1 : p.gear, spoiler: p.state === 'landed' && speed > 22 ? 1 : 0, spool: ramped ? 0 : p.spool ?? p.engine ?? 0, engine: ramped ? 0 : p.engine, v: speed, onGround: !air, steer: 0, near: d < 420}, dt);
+      const showContact=!air&&d<100&&contactBudget>0;if(showContact)contactBudget--;updateAircraftContact(o,A.top,showContact,low);
       if (!ramped) { const run = p.engine > .1 && !(p.state === 'parked'); addLamps(live, o, {nav: true, beacon: run, strobe: air || ['lineup', 'takeoff', 'landed'].includes(p.state) && speed > 0 || p.state === 'lineup', land: air || p.state === 'takeoff' || p.state === 'landed' && speed > 16, taxi: p.state === 'taxi' && speed > .3}, t); } }
     for (const id of [...shown.keys()]) if (!alive.has(id)) drop(id);
   }

@@ -50,7 +50,7 @@ import {mainCurbPlan, curbPanels, roadJunctions} from '/curb_layout.mjs';
 import {facesNorth, streetEdges, ccw as curbRing} from '/kit_core.mjs';
 import {Dressing, lampGlow, tickStreet, parkedCars, tickParked} from '/street_detail.js';
 import {GroundLightLayer} from '/ground_light3d.js';
-import {addRoadSurfaceDetails} from '/road_surface3d.js';
+import {addRoadSurfaceDetails,pavedReceiver,projectPavedPaint} from '/road_surface3d.js';
 import {touchesLight,POOL_RADIUS} from '/lamp_receiver_core.mjs';
 import {tickProps, loadProps, hasProp, placeProps as placeScanned} from '/props3d.js';
 import {addSurveyObjects,tickSurveyObjects,surveyDetailStats,loadSurveyArt} from '/survey_objects3d.js';
@@ -700,6 +700,7 @@ const EDGE_LINE = new THREE.MeshStandardMaterial({color: 0xe1ddd3, roughness: .8
 // Green-painted bike lanes (OSM cycleway=lane) and mown turf for mapped grass areas.
 const BIKE_LANE = new THREE.MeshStandardMaterial({color: 0x4f9a52, roughness: .9});
 for (const m of [CENTER_LINE, EDGE_LINE]) pave(m, 'paint', LOW); pave(BIKE_LANE, 'lane', LOW);
+for(const [i,m] of [BIKE_LANE,CENTER_LINE,EDGE_LINE].entries()){m.polygonOffset=true;m.polygonOffsetFactor=-1;m.polygonOffsetUnits=-(2+i);}
 function grassTexture() { // mown turf: uneven patches, blades in several greens, a little thatch and bare soil
   const c = document.createElement('canvas'); c.width = c.height = 512;
   const g = c.getContext('2d'), r = rng(84);
@@ -1315,7 +1316,7 @@ function buildChunk(id, features, d, streets) {
       fronts.push({a:outline[e.i],b:outline[(e.i+1)%outline.length],seed:hash(key),door:style==='atrium' ? .157 : .5});
     }
   }
-  let grassAreas=[];
+  let grassAreas=[],bikePaint=null;
   if (streets) {
     const parking = new Builder(), bike = new Builder(), grass = new Builder();
     const plaza = new Builder();
@@ -1478,7 +1479,7 @@ function buildChunk(id, features, d, streets) {
       const highwayVisuals=buildHighwayVisuals({features,bounds:[x0,y0,x1,y1],ground:meshHeight,onRoad:visualRoad,safeSupport,low:LOW});
       if(highwayVisuals.group.children.length){group.add(highwayVisuals.group);disposables.push(...highwayVisuals.disposables);}
     }
-    roadDetailLayers.push({mesh:support(add(parking.geometry(),ROAD,false,true,true),'parking'),kind:'parking'}); layPaint(add(bike.geometry(),BIKE_LANE,false,true,true),-3); support(add(grass.geometry(),GRASS,false,true,true),'grass'); support(add(plaza.geometry(),PLAZA,false,true,true),'plaza');
+    roadDetailLayers.push({mesh:support(add(parking.geometry(),ROAD,false,true,true),'parking'),kind:'parking'}); bikePaint=bike.geometry(); support(add(grass.geometry(),GRASS,false,true,true),'grass'); support(add(plaza.geometry(),PLAZA,false,true,true),'plaza');
   } else for (const f of features) {
     if(f.kind!=='road') continue;
     const tags=f.tags||{}, hw=tags.highway;
@@ -1627,12 +1628,14 @@ function buildChunk(id, features, d, streets) {
   // Decorative, photo-sourced surface art clipped onto the actual paved
   // triangles. No new collisions, underground records or artificial slopes.
   const paintCells=spatialCells((streets||[]).filter(s=>['white','yellow','bike','crosswalk'].includes(s.kind)),s=>bbox(s.rings[0]));
-  const surfaceDetail=addRoadSurfaceDetails(group,{layers:roadDetailLayers,mapped:furniture,features,bounds:[x0,y0,x1,y1],low:LOW,
+  const pavementSampler=(bikePaint||yellow.p.length||white.p.length)?pavedReceiver(roadDetailLayers):null;
+  const surfaceDetail=addRoadSurfaceDetails(group,{layers:roadDetailLayers,sampler:pavementSampler,mapped:furniture,features,bounds:[x0,y0,x1,y1],low:LOW,
     blocked:(x,y)=>nearBlocks(x,y)||Water.waterAt(x,y)||Water.nearDeck(x,y,.5)!==null||photorealCovers(x,y),
     paint:(x,y)=>cellItems(paintCells,x-x0,y-y0).some(s=>insideSurface(x-x0,y-y0,s.rings)),
     junctions:roadJunctions(carriageways)});
   if(surfaceDetail){disposables.push(surfaceDetail.geometry);lampReceivers.push(surfaceDetail);}
-  layPaint(add(yellow.geometry(),CENTER_LINE,false,true),-2); layPaint(add(white.geometry(),EDGE_LINE,false,true),-1);
+  layPaint(add(projectPavedPaint(bikePaint,pavementSampler),BIKE_LANE,false,true,true),-3);
+  layPaint(add(projectPavedPaint(yellow.geometry(),pavementSampler),CENTER_LINE,false,true),-2); layPaint(add(projectPavedPaint(white.geometry(),pavementSampler),EDGE_LINE,false,true),-1);
   if(!terrain&&!photo){
     const water=new Builder(),parks=new Builder();
     for(const f of features){
