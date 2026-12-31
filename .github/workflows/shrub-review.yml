@@ -45,6 +45,7 @@ jobs:
           BASE: de21da3b7f24bafbbef20b49e21a044bedecae16
         run: |
           cp tools/photoreal/streetlife.py /tmp/streetlife-after.py
+          git fetch --depth=1 origin "$BASE"
           git show "$BASE:tools/photoreal/streetlife.py" > tools/photoreal/streetlife.py
           python tools/photoreal/gamepack.py redd nocells
           PYTHONPATH=tools/photoreal python - <<'PY'

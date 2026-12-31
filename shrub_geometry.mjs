@@ -14,7 +14,8 @@ export function shrubGeometry(records,near=false){
     const [x,y,z,r,h,seed,density]=row;
     if(r<=0||r>5||h<=0||h>5||count>=256)continue;
     count++;
-    const q=rand(seed),spin=q()*TAU,aspect=.91+q()*.12;
+    const q=rand(seed),spin=q()*TAU,aspect=.88+q()*.16;
+    const lean=[(q()-.5)*.14*r,(q()-.5)*.14*r],crown=.94+.08*q(),lobe=.07+.07*q();
     // Surface and shadowed inner layers. Keep small authored plants dense,
     // and cap the larger flower bushes' geometry, independent of frame rate.
     const shellCount=near?Math.min(65,Math.max(44,Math.round(density*.42))):24;
@@ -22,9 +23,9 @@ export function shrubGeometry(records,near=false){
     const append=(i,N,inner)=>{
       const t=(i+.5)/N,az=spin+i*2.399963+(q()-.5)*.22;
       const el=Math.acos(1-2*t),vertical=Math.cos(el);
-      const baseHeight=.50+.39*vertical,shape=.92+.09*Math.sin(az*3+spin)+.05*Math.cos(az*5+spin);
+      const baseHeight=.50+(.39*vertical)*crown,shape=.92+lobe*Math.sin(az*3+spin)+.06*Math.cos(az*5+spin);
       const radial=Math.sin(el)*(inner?.41:.65)*shape;
-      const c=[Math.cos(az)*radial*r*aspect,h*baseHeight,-Math.sin(az)*radial*r];
+      const c=[Math.cos(az)*radial*r*aspect+lean[0]*Math.max(0,vertical),h*baseHeight,-Math.sin(az)*radial*r+lean[1]*Math.max(0,vertical)];
       if(inner)c[1]=h*(.28+.46*t);
       const out=norm([Math.cos(az)*Math.sin(el),vertical*.88,-Math.sin(az)*Math.sin(el)]);
       // Blades face approximately outward, with a little random tilt. A
