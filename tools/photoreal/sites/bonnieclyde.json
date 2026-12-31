@@ -1,0 +1,160 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-31",
+  "use": "Restaurant in a former bank",
+  "address": "58 South Main Street, Fairport",
+  "built": "1920s",
+  "about": "Built for the Fairport National Bank and later a Bank of America branch. The restaurant dates it to 1924, 585 magazine to 1928. The vault is now a private dining room.",
+  "tenants": [
+   {
+    "name": "Bonnie & Clyde",
+    "kind": "Restaurant",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "Front and south side from three photographs, one supplied by the owner of this game. The north side is assumed to match the south and the back is an estimate. No restaurant sign shows in the photographs, so none is added.",
+  "sources": [
+   "https://585mag.com/magazines/bonnie-and-clyde-restaurant-fairport-ny/",
+   "https://bonnieandclydefairport.com/"
+  ],
+  "signs": {
+   "number": {
+    "text": "58",
+    "style": "letters",
+    "fg": "#1b1b1b",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "letters": {
+    "text": "FNB",
+    "style": "letters",
+    "fg": "#8b877b",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "credit": "585 magazine, supplied by the owner of this game (looked at only)",
+   "shows": "Front in winter"
+  },
+  {
+   "url": "https://assets.simpleviewinc.com/simpleview/image/upload/crm/rochester/2_E2F9387A-43E0-44D6-B5C52919A3E53ED4_4db71166-565b-4728-8b7180fd5b3cfb7a.jpg",
+   "credit": "Visit Rochester (looked at only)",
+   "shows": "Front, straight on"
+  },
+  {
+   "url": "https://assets.simpleviewinc.com/simpleview/image/upload/crm/rochester/1-1-_F57B6192-2D84-42DD-9E5E4301DD00B607_6a6644b6-606b-40f6-9c6cfd950f9e10b0.jpg",
+   "credit": "Visit Rochester (looked at only)",
+   "shows": "South side and patio"
+  },
+  {
+   "url": "https://s3-media0.fl.yelpcdn.com/bphoto/DXDegC9HGxtUe4ZLi4JZMQ/l.jpg",
+   "credit": "Yelp (looked at only)",
+   "shows": "Stepped south parapet"
+  },
+  {
+   "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer",
+   "credit": "NYS ITS Geospatial Services (looked at only)",
+   "shows": "Roofs from the air"
+  }
+ ],
+ "evidence": "Four photographs, OSM outline, LiDAR height, State aerial.",
+ "views": {
+  "bonnieclyde-front": {
+   "note": "Across South Main Street, as in the photograph",
+   "x": 12356.5,
+   "y": -6267.4,
+   "h": 1.7,
+   "yaw": 90,
+   "pitch": 14,
+   "fov": 72,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "bonnieclyde-corner": {
+   "note": "From the patio corner, as in the photograph",
+   "x": 12350,
+   "y": -6283,
+   "h": 1.7,
+   "yaw": 38,
+   "pitch": 14,
+   "fov": 80,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "bonnieclyde-door": {
+   "note": "At the door",
+   "x": 12347.5,
+   "y": -6266.9,
+   "h": 1.7,
+   "yaw": 90,
+   "pitch": 18,
+   "fov": 78,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "bonnieclyde-north": {
+   "note": "From the north",
+   "x": 12349,
+   "y": -6248,
+   "h": 1.7,
+   "yaw": 140,
+   "pitch": 14,
+   "fov": 78,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "bonnieclyde-air": {
+   "note": "From the air",
+   "x": 12362,
+   "y": -6292,
+   "h": 30,
+   "yaw": 40,
+   "pitch": -38,
+   "fov": 60,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

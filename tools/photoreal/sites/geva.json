@@ -1,0 +1,203 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-31",
+  "use": "Theatre",
+  "address": "75 Woodbury Boulevard",
+  "built": "1868",
+  "about": "Built as an armory by Rochester architect Andrew J. Warner and enlarged as the Convention Hall in 1907. Geva Theatre bought it from the city in 1982 and opened here in March 1985.",
+  "tenants": [
+   {
+    "name": "Geva Theatre Center",
+    "kind": "Theatre: Wilson Stage and Fielding Stage",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "Front, Clinton side and back from six photographs, the back as of April 2026; roof equipment from the State aerial. The west wall is an estimate. Show banners are plain cloth, and the street display shows only the name.",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Geva_Theatre_Center",
+   "https://www.rochesterlandmarks.com/catalog/geva-theatre-center.html"
+  ],
+  "signs": {
+   "geva": {
+    "text": "Geva",
+    "style": "letters",
+    "fg": "#f3e3b8",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "full": {
+    "text": "Geva|Theatre Center",
+    "style": "letters",
+    "fg": "#f3e3b8",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "pine": {
+    "text": "THE RICHARD PINE THEATRE",
+    "style": "letters",
+    "fg": "#c9a24a",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "roof": {
+    "text": "Geva Theatre",
+    "style": "letters",
+    "fg": "#f4f4f2",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "box": {
+    "text": "BOX OFFICE",
+    "style": "letters",
+    "fg": "#f3e3b8",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "display": {
+    "text": "Geva|Theatre Center",
+    "style": "letters",
+    "fg": "#8a1531",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://assets.simpleviewinc.com/simpleview/image/upload/crm/rochester/Geva-Wide-Shot_22AFCE25-0C25-4F16-86415B6A8F23EFBF_356f0a6f-52c3-475e-ba179d8ffe08b1fc.jpg",
+   "credit": "Visit Rochester (looked at only)",
+   "shows": "Woodbury Boulevard front"
+  },
+  {
+   "url": "https://theatrerocs.org/wp-content/files_mf/1527624042gevatheater2.jpg",
+   "credit": "SheridanVincentPhotography.com at TheatreROCS (looked at only)",
+   "shows": "Front, straight on"
+  },
+  {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/7/70/Rochester_-_Geva_Theatre_-_Rear_Angle.jpg",
+   "credit": "Wikimedia Commons (looked at only)",
+   "shows": "Back and Clinton Avenue side"
+  },
+  {
+   "url": "https://c8.alamy.com/comp/3EH11F7/rochester-ny-apr-14-2026-exterior-of-the-geva-theatre-center-performingarts-and-livestage-production-venue-located-at-75-woodbury-boulevard-ro-3EH11F7.jpg",
+   "credit": "Alamy, April 14, 2026 (looked at only)",
+   "shows": "Back today"
+  },
+  {
+   "url": "https://www.whec.com/wp-content/uploads/2024/03/Geva-Theatre.png",
+   "credit": "WHEC (looked at only)",
+   "shows": "Canopy, doors and steps"
+  },
+  {
+   "url": "https://www.rochesterlandmarks.com/catalog/geva-theatre-center.html",
+   "credit": "Rochester Landmarks (looked at only)",
+   "shows": "Corner of Woodbury and Clinton"
+  },
+  {
+   "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer",
+   "credit": "NYS ITS Geospatial Services (looked at only)",
+   "shows": "Roofs from the air"
+  }
+ ],
+ "evidence": "Six photographs, OSM outline, LiDAR height, State aerial.",
+ "views": {
+  "geva-front": {
+   "note": "Across Woodbury Boulevard",
+   "x": -738,
+   "y": 17,
+   "h": 1.7,
+   "yaw": 184,
+   "pitch": 13,
+   "fov": 74,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "geva-corner": {
+   "note": "Corner of Woodbury and Clinton, as in the photograph",
+   "x": -708,
+   "y": 12,
+   "h": 1.7,
+   "yaw": 132,
+   "pitch": 13,
+   "fov": 78,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "geva-clinton": {
+   "note": "Clinton Avenue side from the expressway end",
+   "x": -700,
+   "y": -73,
+   "h": 1.7,
+   "yaw": 38,
+   "pitch": 12,
+   "fov": 80,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "geva-back": {
+   "note": "Back, as in the photograph of April 2026",
+   "x": -726,
+   "y": -92,
+   "h": 3.0,
+   "yaw": 12,
+   "pitch": 14,
+   "fov": 74,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "geva-air": {
+   "note": "From the air",
+   "x": -695,
+   "y": 30,
+   "h": 55,
+   "yaw": 125,
+   "pitch": -36,
+   "fov": 60,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

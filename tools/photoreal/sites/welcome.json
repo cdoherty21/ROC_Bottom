@@ -1,0 +1,102 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-31",
+  "use": "City gateway sign",
+  "address": "South Clinton Avenue at Woodbury Boulevard",
+  "built": "after 2005",
+  "about": "The gateway arch that greets drivers coming into downtown from Interstate 490. An older welcome sign stood here in 2005.",
+  "tenants": [
+   {
+    "name": "City of Rochester",
+    "kind": "Gateway sign, no one inside",
+    "where": "over the avenue",
+    "status": "standing"
+   }
+  ],
+  "evidence": "Lettering, boards and posts from three photographs; the posts are placed from the State aerial. Sizes are scaled estimates. The city emblem on the two medallions is replaced by plain rings.",
+  "sources": [
+   "https://www.aaroads.com/guides/ny-015"
+  ],
+  "signs": {}
+ },
+ "photos": [
+  {
+   "url": "https://c8.alamy.com/comp/P1NY42/rochester-ny-may-14-2018-welcome-to-rochester-sign-along-south-clinton-avenue-in-downtown-rochester-new-york-P1NY42.jpg",
+   "credit": "Alamy, 2018 (looked at only)",
+   "shows": "Whole sign"
+  },
+  {
+   "url": "https://c8.alamy.com/comp/3GCXFPY/rochester-ny-apr-14-2026-welcome-to-rochester-center-city-gateway-archway-over-south-clinton-avenue-in-downtown-rochester-new-york-3GCXFPY.jpg",
+   "credit": "Alamy, April 14, 2026 (looked at only)",
+   "shows": "Sign, posts and Geva Theatre"
+  },
+  {
+   "url": "https://thumbs.dreamstime.com/b/rochester-new-york-united-states-april-traffic-passes-beneath-ornate-welcome-to-rochester-center-city-gateway-arch-leading-478556697.jpg",
+   "credit": "Dreamstime (looked at only)",
+   "shows": "The avenue from the expressway"
+  },
+  {
+   "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer",
+   "credit": "NYS ITS Geospatial Services (looked at only)",
+   "shows": "Roofs from the air"
+  }
+ ],
+ "evidence": "Three photographs and the State aerial.",
+ "views": {
+  "welcome-drive": {
+   "note": "Driving in from the expressway, as in the photograph",
+   "x": -697.5,
+   "y": -92,
+   "h": 1.9,
+   "yaw": 8,
+   "pitch": 7,
+   "fov": 62,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "welcome-close": {
+   "note": "Close to the sign, as in the photograph",
+   "x": -700,
+   "y": -72,
+   "h": 1.7,
+   "yaw": 10,
+   "pitch": 24,
+   "fov": 72,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "welcome-behind": {
+   "note": "From behind",
+   "x": -707,
+   "y": -38,
+   "h": 1.7,
+   "yaw": 190,
+   "pitch": 10,
+   "fov": 70,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

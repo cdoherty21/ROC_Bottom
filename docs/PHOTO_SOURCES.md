@@ -271,6 +271,26 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `bauschlib` | [South Avenue and Broad Street sides](http://www.rochestersubway.com/images/photos/rochester_public_library_bausch_building.jpg) | Rochester Subway, looked at only |
 | `bauschlib` | [Front, south side and curved wing, 2011](https://waymarking.com/waymarks/wmDBN2_Bausch_Lomb_Public_Library_Building_Rochester_NY) | Waymarking.com, sagefemme, looked at only |
 | `bauschlib` | [Roofs from the air](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only |
+| `geva` | [Woodbury Boulevard front](https://assets.simpleviewinc.com/simpleview/image/upload/crm/rochester/Geva-Wide-Shot_22AFCE25-0C25-4F16-86415B6A8F23EFBF_356f0a6f-52c3-475e-ba179d8ffe08b1fc.jpg) | Visit Rochester, looked at only |
+| `geva` | [Front, straight on](https://theatrerocs.org/wp-content/files_mf/1527624042gevatheater2.jpg) | SheridanVincentPhotography.com at TheatreROCS, looked at only |
+| `geva` | [Back and Clinton Avenue side](https://upload.wikimedia.org/wikipedia/commons/7/70/Rochester_-_Geva_Theatre_-_Rear_Angle.jpg) | Wikimedia Commons, looked at only |
+| `geva` | [Back today](https://c8.alamy.com/comp/3EH11F7/rochester-ny-apr-14-2026-exterior-of-the-geva-theatre-center-performingarts-and-livestage-production-venue-located-at-75-woodbury-boulevard-ro-3EH11F7.jpg) | Alamy, April 14, 2026, looked at only |
+| `geva` | [Canopy, doors and steps](https://www.whec.com/wp-content/uploads/2024/03/Geva-Theatre.png) | WHEC, looked at only |
+| `geva` | [Corner of Woodbury and Clinton](https://www.rochesterlandmarks.com/catalog/geva-theatre-center.html) | Rochester Landmarks, looked at only |
+| `geva` | [Roofs from the air](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only |
+| `planetarium` | [Entrance, pylon, dome and west wall](https://search.inclusiverec.org/uploads/photo/file/4935/Front_Entrance_to_Planetarium.jpg) | Inclusive Rec, looked at only |
+| `planetarium` | [From the lawn](https://upload.wikimedia.org/wikipedia/commons/9/98/Strasenburgh_Planetarium.jpg) | Wikimedia Commons, looked at only |
+| `planetarium` | [Dome seams and ribbed wall](https://c8.alamy.com/comp/BTB0T7/outside-of-the-strasenburgh-planetarium-a-unit-of-the-rochester-museum-BTB0T7.jpg) | Alamy, looked at only |
+| `planetarium` | [Roofs from the air](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only |
+| `bonnieclyde` | Front in winter | 585 magazine, supplied by the owner of this game, looked at only |
+| `bonnieclyde` | [Front, straight on](https://assets.simpleviewinc.com/simpleview/image/upload/crm/rochester/2_E2F9387A-43E0-44D6-B5C52919A3E53ED4_4db71166-565b-4728-8b7180fd5b3cfb7a.jpg) | Visit Rochester, looked at only |
+| `bonnieclyde` | [South side and patio](https://assets.simpleviewinc.com/simpleview/image/upload/crm/rochester/1-1-_F57B6192-2D84-42DD-9E5E4301DD00B607_6a6644b6-606b-40f6-9c6cfd950f9e10b0.jpg) | Visit Rochester, looked at only |
+| `bonnieclyde` | [Stepped south parapet](https://s3-media0.fl.yelpcdn.com/bphoto/DXDegC9HGxtUe4ZLi4JZMQ/l.jpg) | Yelp, looked at only |
+| `bonnieclyde` | [Roofs from the air](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only |
+| `welcome` | [Whole sign](https://c8.alamy.com/comp/P1NY42/rochester-ny-may-14-2018-welcome-to-rochester-sign-along-south-clinton-avenue-in-downtown-rochester-new-york-P1NY42.jpg) | Alamy, 2018, looked at only |
+| `welcome` | [Sign, posts and Geva Theatre](https://c8.alamy.com/comp/3GCXFPY/rochester-ny-apr-14-2026-welcome-to-rochester-center-city-gateway-archway-over-south-clinton-avenue-in-downtown-rochester-new-york-3GCXFPY.jpg) | Alamy, April 14, 2026, looked at only |
+| `welcome` | [The avenue from the expressway](https://thumbs.dreamstime.com/b/rochester-new-york-united-states-april-traffic-passes-beneath-ornate-welcome-to-rochester-center-city-gateway-arch-leading-478556697.jpg) | Dreamstime, looked at only |
+| `welcome` | [Roofs from the air](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only |
 | `roofs.json` (46 roofs) | [Rooftop units, skylights, solar panels, roofing colour](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only; no aerial pixels are stored or shipped |
 | `murphys` | [Flags, sidewalk tables, lamps](https://www.premiumparking.com/city/rochester/murphys-law-irish-pub) | Premium Parking, looked at only |
 | `royalcafe` | [Patio as it is now](https://www.tripadvisor.com/Restaurant_Review-g47698-d895326-Reviews-Royal_Cafe-Fairport_Finger_Lakes_New_York.html) | Tripadvisor customer photograph, looked at only |

@@ -4,7 +4,7 @@ Made by `python3 tools/photoreal/status.py`; do not edit by hand. The same mark 
 
 | Mark | Meaning | Count |
 |---|---|---|
-| Built from real pictures | At least the main front follows photographs or video of that building | 115 buildings, 0 homes |
+| Built from real pictures | At least the main front follows photographs or video of that building | 119 buildings, 0 homes |
 | Estimate | Real outline, style, year and size from public records; no picture was used for its looks | 8435 homes |
 | Invented | Made for the story | 1 |
 | Plain map shape | Not built yet | everything else |
@@ -879,6 +879,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Bethel Christian Fellowship (`bethel`) | South and east walls are estimates. |
 | Bethel Christian Fellowship, stone church (`asbury`) | A tree hides the wall above the porch, so its three tall windows are estimates, like the east side and the additions behind. |
 | Blue Cross Arena at the War Memorial (`arena`) | Court Street side, window places on the long walls and the plan of the drum are estimates. |
+| Bonnie & Clyde (`bonnieclyde`) | The north side is assumed to match the south and the back is an estimate. |
 | Charlotte Square on the Loop (`charlotteloop`) | The two back walls are estimates. |
 | Charlotte Square row houses (`charlotterow`) | The order of the middle houses is approximate. The court side is an estimate. |
 | Charlotte Square, 50 Charlotte Street (`charlottesq`) | The alley side is simplified and the west end is an estimate. |
@@ -907,6 +908,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Fitch Building (Murphy's Law) (`murphys`) | The northern half of the Alexander Street side repeats the pattern and is an estimate, as is the back. |
 | Five Star Bank Plaza (`fivestar`) | north and east repeat them. The number and depth of pale precast ribs, recessed louvred crown backing and the ground-floor glass are estimates. The sign is plain illuminated sans-serif lettering with a narrow dark return, estimated; |
 | Gateway Apartments (`gateway`) | The wording over the main door, rear, west wall and roof are estimates. |
+| Geva Theatre Center (`geva`) | The west wall is an estimate. |
 | Gibbs Place, 35 Chestnut Street (`chestnut35`) | South and west walls are estimates. |
 | Granite Building (`granite`) | nothing noted |
 | Hall of Justice (`hoj`) | The other sides repeat it. The low wings, gallery and roof are estimates from laser heights and glimpses in other photos. |
@@ -948,6 +950,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Sibley Triangle Building (`triangle`) | The far part of the Main Street side, the lower floors on Stillson Street and the small north-east end are estimates. |
 | Sister Cities Garage (`garage`) | The Fitzhugh side was seen at a steep angle in photos from April 2024: bay count, awnings and sign positions are close estimates. The other three sides are estimates. |
 | St. Luke and St. Simon Cyrene (`church`) | Window tracery is simplified. The north side copies the south; the back is an estimate. |
+| Strasenburgh Planetarium (`planetarium`) | South and east walls are estimates. |
 | Talman Building (`talman`) | Small carvings are simplified. The back and the light court are estimates. |
 | Telesca Center for Justice (`telesca`) | The number of bays, the back and the roof are estimates. |
 | Temple Building (`temple`) | The wall over the old church hall, the back of the crown and the street floor on the long side are estimates. |
@@ -969,6 +972,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | University Place (`unplace`) | The rest of the front repeats the same bays. The east end, the rear and the shop fronts are estimates, and no shop names could be confirmed. |
 | Valley Building (`valley`) | South and east walls and the rear of the Anson Place side are estimates. |
 | WHEC-TV (`whec`) | Other walls and the exact places of the two satellite dishes are estimates. |
+| Welcome to Rochester arch (`welcome`) | Sizes are scaled estimates. |
 | Whiting Building (`whiting`) | Carving is simplified. Sides and back are estimates. |
 | Wilder Building (`wilder`) | The south and east walls and the roof are estimates. |
 

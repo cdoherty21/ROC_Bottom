@@ -1,0 +1,147 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-31",
+  "use": "Planetarium",
+  "address": "663 East Avenue",
+  "built": "1968",
+  "about": "Opened in September 1968 to a design by Carl F. W. Kaelber Jr. of Waasdorp, Northup & Kaelber. It belongs to the Rochester Museum & Science Center next door.",
+  "tenants": [
+   {
+    "name": "Strasenburgh Planetarium",
+    "kind": "Planetarium",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "Entrance side, pylon, west wall and dome from three photographs; roofs, round tower and grass circle from the State aerial. South and east walls are estimates. The bronze sculpture on the grass is left out because it is an artist’s work.",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Strasenburgh_Planetarium"
+  ],
+  "signs": {
+   "name": {
+    "text": "STRASENBURGH|PLANETARIUM",
+    "style": "letters",
+    "fg": "#f4f4f2",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://search.inclusiverec.org/uploads/photo/file/4935/Front_Entrance_to_Planetarium.jpg",
+   "credit": "Inclusive Rec (looked at only)",
+   "shows": "Entrance, pylon, dome and west wall"
+  },
+  {
+   "url": "https://upload.wikimedia.org/wikipedia/commons/9/98/Strasenburgh_Planetarium.jpg",
+   "credit": "Wikimedia Commons (looked at only)",
+   "shows": "From the lawn"
+  },
+  {
+   "url": "https://c8.alamy.com/comp/BTB0T7/outside-of-the-strasenburgh-planetarium-a-unit-of-the-rochester-museum-BTB0T7.jpg",
+   "credit": "Alamy (looked at only)",
+   "shows": "Dome seams and ribbed wall"
+  },
+  {
+   "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer",
+   "credit": "NYS ITS Geospatial Services (looked at only)",
+   "shows": "Roofs from the air"
+  }
+ ],
+ "evidence": "Three photographs, OSM outline, LiDAR height, State aerial.",
+ "views": {
+  "planetarium-front": {
+   "note": "From the drive, as in the photograph",
+   "x": 752,
+   "y": -62,
+   "h": 1.7,
+   "yaw": 168,
+   "pitch": 12,
+   "fov": 72,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "planetarium-lawn": {
+   "note": "From the lawn toward East Avenue",
+   "x": 735,
+   "y": -50,
+   "h": 1.7,
+   "yaw": 190,
+   "pitch": 10,
+   "fov": 56,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "planetarium-door": {
+   "note": "At the entrance",
+   "x": 754,
+   "y": -83,
+   "h": 1.7,
+   "yaw": 165,
+   "pitch": 12,
+   "fov": 78,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "planetarium-west": {
+   "note": "Along the west wall",
+   "x": 709,
+   "y": -96,
+   "h": 1.7,
+   "yaw": 235,
+   "pitch": 12,
+   "fov": 80,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "planetarium-air": {
+   "note": "From the air",
+   "x": 776,
+   "y": -60,
+   "h": 52,
+   "yaw": 140,
+   "pitch": -38,
+   "fov": 60,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

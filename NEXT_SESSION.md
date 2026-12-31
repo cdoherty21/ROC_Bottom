@@ -62,6 +62,8 @@ December 31: `rooftop_core.mjs` puts estimated equipment and edges on every gene
 
 December 30, late night: `bauschlib` (Bausch & Lomb library). Before building, check `tools/photoreal/sites/` for an existing key: `villagehall` was rebuilt by mistake and had to be merged.
 
+December 31, morning: `geva`, `welcome` (the arch over South Clinton Avenue, asked for by the owner), `planetarium`, `bonnieclyde` (58 South Main Street, Fairport, from the owner's photograph). Still waiting for photographs in Fairport: 41 and 70 South Main Street. Good references already exist for the Auditorium Theatre (885 East Main Street) and the Main Street Armory (900 East Main Street).
+
 The rest of this file is about the older local game.
 
 Read this, then `CITY_MASTER_PLAN.md`, then the top task in `CITY_BUILD_QUEUE.json`.

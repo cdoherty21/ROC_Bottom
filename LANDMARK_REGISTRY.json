@@ -2441,6 +2441,76 @@
    ],
    "next_step": "Owner review. The east end is assumed to match the west.",
    "owner_reviewed": false
+  },
+  {
+   "id": "geva",
+   "name": "Geva Theatre Center",
+   "district": "downtown-core",
+   "osm_id": "osm-way-108280719",
+   "map_names": [
+    "Geva Theatre Center"
+   ],
+   "model": "photographic model (photoreal/geva)",
+   "published_height_m": null,
+   "current_status": "Theatre, open.",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Geva_Theatre_Center",
+    "https://www.rochesterlandmarks.com/catalog/geva-theatre-center.html"
+   ],
+   "next_step": "Owner review. A photograph of the west wall by the car park.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "welcome",
+   "name": "Welcome to Rochester gateway arch",
+   "district": "downtown-core",
+   "osm_id": null,
+   "map_names": [
+    "Welcome to Rochester gateway arch"
+   ],
+   "model": "photographic model (photoreal/welcome)",
+   "published_height_m": null,
+   "current_status": "City gateway sign, standing in April 2026.",
+   "sources": [
+    "https://www.aaroads.com/guides/ny-015"
+   ],
+   "next_step": "Owner review. The city emblem on the medallions is left as plain rings until its use is cleared.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "planetarium",
+   "name": "Strasenburgh Planetarium",
+   "district": "east-avenue-historic",
+   "osm_id": "osm-way-108282583",
+   "map_names": [
+    "Strasenburgh Planetarium"
+   ],
+   "model": "photographic model (photoreal/planetarium)",
+   "published_height_m": null,
+   "current_status": "Planetarium, open; roof work funded in 2026.",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Strasenburgh_Planetarium"
+   ],
+   "next_step": "Owner review. Photographs of the south and east walls.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "bonnieclyde",
+   "name": "Bonnie & Clyde (former Fairport National Bank)",
+   "district": "fairport",
+   "osm_id": "osm-way-266546804",
+   "map_names": [
+    "Bonnie & Clyde"
+   ],
+   "model": "photographic model (photoreal/bonnieclyde)",
+   "published_height_m": null,
+   "current_status": "Restaurant, open.",
+   "sources": [
+    "https://585mag.com/magazines/bonnie-and-clyde-restaurant-fairport-ny/",
+    "https://bonnieandclydefairport.com/"
+   ],
+   "next_step": "Owner review. Photographs of the north side and back.",
+   "owner_reviewed": false
   }
  ]
 }
