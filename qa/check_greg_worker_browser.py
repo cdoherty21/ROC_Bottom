@@ -8,7 +8,7 @@ out=Path('qa-greg-worker-output');out.mkdir(exist_ok=True)
 base=os.environ.get('ROC_QA_SITE','https://cdoherty21.github.io/ROC_Bottom/').rstrip('/')+'/'
 release=json.load(urllib.request.urlopen(base+'release.json?qa='+str(time.time_ns()),timeout=60));print('published baseline',release,flush=True)
 version=release['version']
-paths=['play3d.js','greg_depot.mjs','open_world.js','gameplay.js','greg_worker_core.mjs','story_interior_core.mjs','story_interior_art.mjs','story_interior_runtime.js']
+paths=['gps.js','sfx.js','play3d.js','greg_depot.mjs','open_world.js','gameplay.js','greg_worker_core.mjs','story_interior_core.mjs','story_interior_art.mjs','story_interior_runtime.js']
 def rewrite(s):
     s=re.sub(r"(['\"])(/[\w./-]+\.(?:js|mjs|json|css|jpg))(?=['\"?])",lambda m:m[1]+'.'+m[2].replace('.mjs','.js'),s)
     s=re.sub(r"(['\"])\./([\w-]+)\.mjs\1",r"\1./\2.js\1",s)
@@ -23,7 +23,7 @@ def overlay(route):
 with sync_playwright() as p:
  browser=p.chromium.launch(executable_path=os.environ.get('ROC_CHROME') or shutil.which('google-chrome') or shutil.which('chromium'),headless=True,args=['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
  page=browser.new_page(viewport={'width':1000,'height':650},device_scale_factor=1);errs=[];page.on('pageerror',lambda x:(errs.append(str(x)),print(x,flush=True)))
- page.route(re.compile(r'/(?:play3d|greg_depot|greg_worker_core|gameplay|open_world|story_interior_core|story_interior_art|story_interior_runtime)\.js(?:\?|$)'),overlay)
+ page.route(re.compile(r'/(?:gps|sfx|play3d|greg_depot|greg_worker_core|gameplay|open_world|story_interior_core|story_interior_art|story_interior_runtime)\.js(?:\?|$)'),overlay)
  try:
   page.goto(base+'?quality=low&hold=1&fresh=1&start=0',wait_until='commit',timeout=120000)
   page.wait_for_function("window.roc3d&&roc3d.me.ready&&roc3d.ow()?.car?.placed&&!roc3d.shell()?.opaqueMenu",timeout=240000)
