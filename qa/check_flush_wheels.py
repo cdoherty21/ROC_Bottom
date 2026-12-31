@@ -11,14 +11,14 @@ def savepic(page,label,v):
  data=page.evaluate("""v=>{const r=roc3d,c=r.camera,old=c.position.clone(),q=c.quaternion.clone(),f=c.fov,up=c.up.clone();c.up.set(0,1,0);c.position.set(v.x+v.dx,v.g+v.dy,-v.y+v.dz);c.lookAt(v.x,v.g+v.look,-v.y);c.fov=v.fov;c.updateProjectionMatrix();r.renderer.render(r.scene,c);const png=r.renderer.domElement.toDataURL('image/png'),info={...r.renderer.info.render};c.position.copy(old);c.quaternion.copy(q);c.up.copy(up);c.fov=f;c.updateProjectionMatrix();return {png,info};}""",v)
  (out/(label+".png")).write_bytes(base64.b64decode(data["png"].split(",",1)[1]));return data["info"]
 def paint_and_tires(page):
- return page.evaluate("""()=>{const r=roc3d,f=r.flight,p=f.craft,o=p.obj; o.updateMatrixWorld(true);const x=p.a.x,y=p.a.y,g=f.ground(x,y);let tri=[],paintVertices=0;
+ return page.evaluate("""()=>{const r=roc3d,f=r.flight,p=f.craft,o=p.obj; o.updateMatrixWorld(true);const x=p.a.x,y=p.a.y,g=f.ground(x,y);let tri=[],paintVertices=0,paintTotalTriangles=0,paintTotalArea=0;
   r.scene.traverse(q=>{if(!q.isMesh||![0xe9e8e2,0xe2ad22].includes(q.material?.color?.getHex()))return;let v=q.geometry.attributes.position,idx=q.geometry.index;if(!v)return;q.updateMatrixWorld(true);
-  const at=i=>{let a=q.position.clone().fromBufferAttribute(v,idx?idx.array[i]:i).applyMatrix4(q.matrixWorld);return [a.x,-a.z,a.y]};for(let j=0;j+2<(idx?.count??v.count);j+=3){let a=at(j),b=at(j+1),c=at(j+2);if(Math.min(a[0],b[0],c[0])>x+12||Math.max(a[0],b[0],c[0])<x-12||Math.min(a[1],b[1],c[1])>y+12||Math.max(a[1],b[1],c[1])<y-12)continue;tri.push([a,b,c]);}});
+  const at=i=>{let a=q.position.clone().fromBufferAttribute(v,idx?idx.array[i]:i).applyMatrix4(q.matrixWorld);return [a.x,-a.z,a.y]};for(let j=0;j+2<(idx?.count??v.count);j+=3){let a=at(j),b=at(j+1),c=at(j+2);paintTotalTriangles++;paintTotalArea+=Math.abs((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]))*.5;if(Math.min(a[0],b[0],c[0])>x+12||Math.max(a[0],b[0],c[0])<x-12||Math.min(a[1],b[1],c[1])>y+12||Math.max(a[1],b[1],c[1])<y-12)continue;tri.push([a,b,c]);}});
   const paintAt=(x,y)=>{let h=-Infinity;for(const[a,b,c]of tri){const u=b[0]-a[0],v=b[1]-a[1],w=c[0]-a[0],q=c[1]-a[1],d=u*q-v*w;if(Math.abs(d)<1e-10)continue;const m=((x-a[0])*q-(y-a[1])*w)/d,n=(u*(y-a[1])-v*(x-a[0]))/d;if(m>=-1e-7&&n>=-1e-7&&m+n<=1+1e-7)h=Math.max(h,a[2]+m*(b[2]-a[2])+n*(c[2]-a[2]));}return h;};
   let paintMax=-Infinity,paintMin=Infinity;for(const t of tri){for(const[a,b,c]of [t]){const xx=(a[0]+b[0]+c[0])/3,yy=(a[1]+b[1]+c[1])/3;if(Math.hypot(xx-x,yy-y)>9)continue;const h=(a[2]+b[2]+c[2])/3-f.ground(xx,yy);paintMax=Math.max(paintMax,h);paintMin=Math.min(paintMin,h);paintVertices+=3;}}
   const wheels=[];for(const l of o.userData.legs)for(const w of l.userData.wheels){const m=w.children[0],v=m.geometry.attributes.position,c=w.getWorldPosition(w.position.clone());let physical=Infinity,visual=Infinity,n=0;for(let i=0;i<v.count;i++){const a=m.position.clone().fromBufferAttribute(v,i).applyMatrix4(m.matrixWorld),h=f.ground(a.x,-a.z),p=paintAt(a.x,-a.z);physical=Math.min(physical,a.y-h);visual=Math.min(visual,a.y-Math.max(h,p));if(Number.isFinite(p))n++;}wheels.push({center:[c.x,-c.z,c.y],radius:l.userData.r,physical,visual,paintedVertices:n,vertices:v.count});}
   const contact=o.userData.contactShadow?.mesh;let shadowError=0,shadowVertices=0;if(contact?.visible){const v=contact.geometry.attributes.position,al=contact.geometry.attributes.color;contact.updateMatrixWorld(true);for(let i=0;i<v.count;i++){if(al.getW(i)<=0)continue;const a=contact.position.clone().fromBufferAttribute(v,i).applyMatrix4(contact.matrixWorld);shadowError=Math.max(shadowError,Math.abs(a.y-f.ground(a.x,-a.z)-.003));shadowVertices++;}}
-  return{x,y,g,onGround:p.a.onGround,paintMax,paintMin,paintVertices,triangles:tri.length,wheels,contactVisible:!!contact?.visible,shadowError,shadowVertices,frame:r.frameStats.slice(-5)};}""")
+  return{x,y,g,onGround:p.a.onGround,paintMax,paintMin,paintVertices,paintTotalTriangles,paintTotalArea,triangles:tri.length,wheels,contactVisible:!!contact?.visible,shadowError,shadowVertices,frame:r.frameStats.slice(-5)};}""")
 report={}
 with sync_playwright() as p:
  for name,site in [('before',Path(sys.argv[1]).resolve()),('after',Path(sys.argv[2]).resolve())]:
@@ -26,11 +26,11 @@ with sync_playwright() as p:
   page=b.new_page(viewport={"width":1200,"height":800});page.set_default_timeout(120000);errors=[];page.on("pageerror",lambda e:(errors.append(str(e)),print("PAGEERROR",e,flush=True)))
   try:
    page.add_init_script("""localStorage.setItem('roc.settings.v1',JSON.stringify({season:'fall',weather:'sun',time:'day',clock:'frozen',look:2,radio:false,hints:false,volume:0}));localStorage.setItem('roc.save.v1',JSON.stringify({v:1,player:{x:-5609,y:-3818,heading:0},hour:13,health:100}));localStorage.setItem('roc.missions.v1','{"seenIntro":true}');""")
-   page.goto(f"http://127.0.0.1:{server.server_address[1]}/?start=0&quality=low",wait_until="domcontentloaded")
+   start=time.monotonic();page.goto(f"http://127.0.0.1:{server.server_address[1]}/?start=0&quality=low",wait_until="domcontentloaded")
    page.wait_for_function("roc3d?.me?.ready&&roc3d.flight?.airport",timeout=240000)
-   page.evaluate("""()=>{const r=roc3d; r.clock().running=false;r.clock().hour=13;r.weather().set({...r.shell().settings,time:'day',weather:'sun',clock:'frozen',season:'fall'});const f=r.flight;f.airport.ready();f.spawn('skylark',-5820,-3138,0,{gear:1});for(let i=0;i<240;i++)f.step(1/60);}""")
+   startupMs=(time.monotonic()-start)*1000;ready=page.evaluate("""()=>{const r=roc3d; r.clock().running=false;r.clock().hour=13;r.weather().set({...r.shell().settings,time:'day',weather:'sun',clock:'frozen',season:'fall'});const f=r.flight,t=performance.now(),wasBuilt=f.airport.built;f.airport.ready();const readyMs=performance.now()-t;f.spawn('skylark',-5820,-3138,0,{gear:1});for(let i=0;i<240;i++)f.step(1/60);return {readyMs,wasBuilt};}""")
    page.wait_for_function("roc3d.flight.craft?.a?.onGround",timeout=90000);page.wait_for_timeout(1100)
-   plane=paint_and_tires(page);print(name,"plane",plane,flush=True)
+   plane=paint_and_tires(page);plane.update(ready);plane['startupMs']=startupMs;print(name,"plane",plane,flush=True)
    assert plane["onGround"] and len(plane["wheels"])==3 and plane["paintVertices"]>0
    assert min(w["physical"] for w in plane["wheels"])>-.025
    if name=="after":assert plane["paintMax"]<.004 and plane["paintMin"]>-.004 and plane["contactVisible"] and plane["shadowError"]<.004,plane
@@ -56,5 +56,7 @@ with sync_playwright() as p:
    print(name,"car contact",car,flush=True);assert min(w["min"] for w in car["wheels"])>-.03
    if name=="after":assert car["shadow"] and car["error"]<.006,car
    car["render"]=savepic(page,name+"-car-wheels",dict(x=car["x"],y=car["y"],g=car["z"],dx=.6,dy=.62,dz=4.6,look=.55,fov=53))
-   report[name]={"plane":plane,"taxi":taxi,"air":air,"drive":drive,"car":car,"errors":errors};(out/"result.json").write_text(json.dumps(report,indent=2));assert not errors,errors
+   roads=page.evaluate("""()=>{let triangles=0,area=0,calls=0;for(const c of roc3d.chunks.values()){if(!c.group)continue;c.group.traverse(q=>{if(!q.isMesh||![0xe1ddd3,0xdbb250,0x4f9a52].includes(q.material?.color?.getHex()))return;const p=q.geometry.attributes.position?.array;if(!p)return;calls++;triangles+=p.length/9;for(let i=0;i+8<p.length;i+=9)area+=Math.abs((p[i+3]-p[i])*(p[i+8]-p[i+2])-(p[i+5]-p[i+2])*(p[i+6]-p[i]))*.5;});}return{triangles,area,calls};}""")
+   print(name,"roads paint",roads,flush=True)
+   report[name]={"roads":roads,"plane":plane,"taxi":taxi,"air":air,"drive":drive,"car":car,"errors":errors};(out/"result.json").write_text(json.dumps(report,indent=2));assert not errors,errors
   finally:b.close();server.shutdown()
