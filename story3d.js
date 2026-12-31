@@ -7,6 +7,7 @@ import {ACT_ONE,ACT_ONE_KEY,ACT_ONE_SITES,ACT_ONE_CINEMATICS,actOneBalance} from
 import {STORY_CATALOG,missionMenu,selectableMission} from '/story_menu.mjs';
 import {PhoneApps,PHONE_SHELL,PHONE_CSS,phoneTitle} from '/phone_ui.mjs';
 import {createSocialLayer} from '/social_world_ui.mjs';
+import {createStoryCinematics,cinematicMarkup,CUTSCENE_CSS} from '/story_cinematics.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const V=(x,y,z)=>new THREE.Vector3(x,z,-y);
 const money=n=>'$'+Math.round(n).toLocaleString('en-US');
@@ -39,7 +40,8 @@ export function createStory(api){
   // A selected prototype is one isolated mission, never a canonical checkpoint.
   // Rewards are zeroed here so replays cannot inflate even the playtest ledger.
   const story=preview?new Story(null,[{...preview,reward:0}],{sites}):new Story(store,ACT_ONE,{key:ACT_ONE_KEY,sites}), actorCache=new Map(), apps=new PhoneApps(store,CAST);
-  const css=document.createElement('style');css.textContent=PHONE_CSS+ACT_SCENE_CSS;document.head.append(css);
+  const cinematic=createStoryCinematics({makeActor});
+  const css=document.createElement('style');css.textContent=PHONE_CSS+ACT_SCENE_CSS+CUTSCENE_CSS;document.head.append(css);
   const phone=Object.assign(document.createElement('div'),{id:'story-phone',hidden:true});
   phone.setAttribute('role','dialog');phone.setAttribute('aria-label','ROC Phone');phone.setAttribute('aria-modal','true');
   phone.innerHTML=PHONE_SHELL;
@@ -90,10 +92,11 @@ export function createStory(api){
   const phoneContext=()=>{const h=api.phoneHour?.();const min=Number.isFinite(h)?Math.floor(((h%24+24)%24)*60):9*60+41;return {enabled,canonical:!preview&&enabled,preview:!!preview,m:enabled?story.mission:null,s:enabled?story.state:{index:0,earned:0,active:false},missions:enabled?story.missions:[],sites,time:String(Math.floor(min/60)).padStart(2,'0')+':'+String(min%60).padStart(2,'0')};};
   function open(which='home',kind=null){
     if(!isPlaying()||!player().ready||!canOpen())return false;
-    globalThis.rocUISound?.('phone');tab=which;modal=kind;cinematicPage=0;phone.hidden=false;keys.clear();document.exitPointerLock?.();draw();phone.querySelector('[data-action=close]').focus();return true;
+    globalThis.rocUISound?.('phone');tab=which;modal=kind;cinematicPage=0;phone.hidden=false;keys.clear();document.exitPointerLock?.();draw();(cinematic.active?content.querySelector('[data-action=cut-pause]'):phone.querySelector('[data-action=close]'))?.focus();return true;
   }
-  function close(){api.sideMissions?.closeView();if(!phone.hidden)globalThis.rocUISound?.('ui-close');if(!phone.hidden&&phone.contains?.(document.activeElement))document.activeElement?.blur?.();phone.hidden=true;phone.classList.remove('act-cinematic');modal=null;keys.clear();}
+  function close(){cinematic.stop();phone.classList.remove('roc-cutscene-ui');api.sideMissions?.closeView();if(!phone.hidden)globalThis.rocUISound?.('ui-close');if(!phone.hidden&&phone.contains?.(document.activeElement))document.activeElement?.blur?.();phone.hidden=true;phone.classList.remove('act-cinematic');modal=null;keys.clear();}
   function act(name,arg){
+    if(cinematic.action(name))return;
     if(name==='close'){close();return;}
     if(name?.startsWith('social-')&&social.act(name,arg,close)){if(!phone.hidden)draw();return;}
     if(name==='home'||name==='tab'){api.sideMissions?.closeView();tab=name==='home'?'home':arg;modal=null;draw();return;}
@@ -123,6 +126,13 @@ export function createStory(api){
       if(assignVehicle(kind,story.state.vehicleToken)){close();api.saveNow?.();toast('Loan vehicle parked nearby. Enter it to continue.');}
       else toast('No safe parking position nearby. Move to an open street and try again.');return;
     }
+    if(name==='answer'&&canonical){
+      if(story.stage?.type==='call'&&canReach(player(),target(),9)&&!player().driving){modal='call';draw();}else{toast('Move to the marked meeting point first.');close();}return;
+    }
+    if(name==='call-next'){
+      const stage=story.stage,ctx=player(),t=target();if(!stage||stage.type!=='call'||ctx.driving||!canReach(ctx,t,9)){close();return;}
+      const ev=story.interact(ctx,t,{phone:true});if(ev&&ev.kind!=='phone'){close();changed(ev);}return;
+    }
     if(name==='answer'||name==='choose'){
       const stage=story.stage,ctx=player(),t=target();
       const ev=story.interact(ctx,t,{phone:true,choice:name==='choose'?Number(arg):null});
@@ -149,7 +159,9 @@ export function createStory(api){
     if(!e.repeat&&k==='k'&&!(e.target?.matches?.('input,textarea,select'))&&open()){e.preventDefault();e.stopImmediatePropagation();}
   },true);
   function draw(){
-    const ctx=phoneContext();phone.classList.toggle('act-cinematic',tab==='mission'&&modal==='scene');phone.querySelector('.ph-screen').classList.toggle('ph-home',tab==='home');phone.querySelector('#ph-time').textContent=ctx.time;phone.querySelector('#ph-app-title').textContent=phoneTitle(tab);
+    const ctx=phoneContext(),cut=canonical&&enabled&&tab==='mission'&&['talk','scene','call'].includes(modal)&&story.stage?.type===modal;
+    if(!cut)cinematic.stop();
+    phone.classList.toggle('roc-cutscene-ui',cut);phone.classList.toggle('act-cinematic',!cut&&tab==='mission'&&modal==='scene');phone.querySelector('.ph-screen').classList.toggle('ph-home',tab==='home');phone.querySelector('#ph-time').textContent=ctx.time;phone.querySelector('#ph-app-title').textContent=phoneTitle(tab);
     if(tab==='wardrobe'){content.scrollTop=0;content.innerHTML=!preview&&api.personalProgression?.renderWardrobe?api.personalProgression.renderWardrobe():'<p class="ph-muted">Wardrobe is available in normal free roam.</p>';return;}
     if(tab==='personal'){content.scrollTop=0;content.innerHTML=!preview&&api.personalProgression?api.personalProgression.render():'<p class="ph-muted">Personal Garage is available in ordinary free roam.</p>';return;}
     content.scrollTop=0;if(tab==='social'){content.innerHTML=social.render();return;}if(tab==='side-missions'&&api.sideMissions){content.innerHTML=preview?'<div class="story-card"><h3>Side Missions</h3><p>Optional missions are available in normal free roam, not isolated story previews.</p></div>':api.sideMissions.render();return;}const html=apps.render(tab,ctx);if(html!==null){content.innerHTML=html;return;}
@@ -160,6 +172,13 @@ export function createStory(api){
     const loc=m?`<small>Story region: ${esc(m.region)}<br>${esc(t?.site?.label||sites[m.steps[0].site].label)}${canonical?' · Fictional set on mapped geography.':' · Isolated staging preview.'}</small>`:'';
     const balance=canonical&&!preview?actOneBalance(s):null;
     const ledger=balance?.discovered?'<p class="ph-notice">Story cash: '+money(balance.storyCash)+(balance.debt?' · Story debt: '+money(balance.debt):'')+' · Separate from personal wallet.</p>':'';
+    if(cut){
+      const pages=stage.type==='scene'?ACT_ONE_CINEMATICS[stage.scene]:null,page=pages?.[cinematicPage]??null;
+      const next={talk:'talk-next',scene:'scene-next',call:'call-next'}[modal];
+      content.innerHTML=cinematicMarkup(m,stage,page,cinematicPage,pages?.length||1,next);
+      if(cinematic.start({stage,page,mission:m,ui:content,key:s.index+':'+s.step+':'+modal+':'+cinematicPage}))return;
+      phone.classList.remove('roc-cutscene-ui');
+    }
     if(modal==='talk'&&stage?.type==='talk'){content.innerHTML=`<div class="story-card"><div class="story-kicker">${esc(m.title)}</div><h3>${esc(stage.text)}</h3><p class="story-dialogue">${stage.lines.map(esc).join('<br><br>')}</p>${action('talk-next','Continue',true)}</div>`;return;}
     if(modal==='scene'&&stage?.type==='scene'){const pages=ACT_ONE_CINEMATICS[stage.scene],page=pages[cinematicPage];content.innerHTML=sceneMarkup(page,cinematicPage,pages.length);return;}
     if(tab==='journal'&&preview){content.innerHTML=`<div class="story-card"><div class="story-kicker">ISOLATED MISSION PLAYTEST</div><h3>${esc(preview.title)}</h3><p>${story.finished?'Prototype complete':'Play the existing prototype'}. Campaign saves and earnings are unchanged.</p></div>`;return;}
@@ -175,7 +194,7 @@ export function createStory(api){
     if(stage?.type==='call'&&near)buttons=action('answer','Answer message',true)+buttons;
     if(stage?.type==='choice'&&near)buttons=stage.choices.map((c,i)=>action('choose',c,true,i)).join('')+buttons;
     if(s.failed)buttons=action('retry','Retry checkpoint',true)+action('restart','Restart mission');
-    content.innerHTML=`<div class="story-card">${head}<p>${esc(m.summary)}</p>${loc}${ledger}<div class="story-progress"><i style="width:${prog}%"></i></div><small>Objective ${s.step+1} of ${m.steps.length}</small></div><div class="story-card"><div class="story-kicker">${s.failed?'CHECKPOINT FAILED':'CURRENT OBJECTIVE'}</div><h3>${esc(stage.text)}</h3>${stage.type==='work'?'<p>'+s.work+' / '+stage.count+' items</p>':stage.type==='fight'?'<p>'+s.work+' / '+stage.count+' scripted opponents cleared. Use unarmed attack (J / controller RT).</p>':''}${stage.limit?'<p>Time remaining: '+clock(stage.limit-s.elapsed)+'</p>':''}${s.failed?'<p>'+esc(s.failed)+'</p>':''}${(stage.type==='call'||stage.type==='choice')&&near?'<p class="story-dialogue">'+stage.lines.map(esc).join('<br>')+'</p>':''}<div class="story-action">${buttons}</div></div>`;
+    content.innerHTML=`<div class="story-card">${head}<p>${esc(m.summary)}</p>${loc}${ledger}<div class="story-progress"><i style="width:${prog}%"></i></div><small>Objective ${s.step+1} of ${m.steps.length}</small></div><div class="story-card"><div class="story-kicker">${s.failed?'CHECKPOINT FAILED':'CURRENT OBJECTIVE'}</div><h3>${esc(stage.text)}</h3>${stage.type==='work'?'<p>'+s.work+' / '+stage.count+' items</p>':stage.type==='fight'?'<p>'+s.work+' / '+stage.count+' scripted opponents cleared. Use unarmed attack (J / controller RT).</p>':''}${stage.limit?'<p>Time remaining: '+clock(stage.limit-s.elapsed)+'</p>':''}${s.failed?'<p>'+esc(s.failed)+'</p>':''}${((stage.type==='call'&&!canonical)||stage.type==='choice')&&near?'<p class="story-dialogue">'+stage.lines.map(esc).join('<br>')+'</p>':''}<div class="story-action">${buttons}</div></div>`;
   }
   function changed(ev){
     if(!ev)return;
@@ -301,5 +320,5 @@ export function createStory(api){
     return '<b>'+esc(story.mission.title)+'</b> · '+esc(q.text)+(q.type==='work'?' ('+story.state.work+'/'+q.count+')':'')+(q.limit?' · '+clock(q.limit-story.state.elapsed):'')+(q.type==='fight'?' · '+story.state.work+'/'+q.count+' cleared · Unarmed attack (J)':near&&q.type!=='drive'?' · <kbd>E</kbd> interact':'')+(q.type==='drive'&&!ctx.driving?' · Drive to marker (vehicle shown cyan on map)':q.type==='drive'&&story.state.vehicle&&ctx.kind!==story.state.vehicle?' · Required: '+esc(story.state.vehicle):'');
   }
   function drawMap(g,toScreen){social.drawMap(g,toScreen);if(!enabled||story.state.failed||story.finished)return;const t=story.stage?target():nextTarget();if(!t)return;const [x,y]=toScreen([t.x,t.y]);g.save();g.beginPath();g.moveTo(x,y-7);g.lineTo(x+7,y);g.lineTo(x,y+7);g.lineTo(x-7,y);g.closePath();g.fillStyle='#f2c46d';g.strokeStyle='#322710';g.lineWidth=2;g.fill();g.stroke();g.restore();}
-  return {story,enable,tick,interact,hud,drawMap,open,close,route,target,advanceWork,workPose,attack, get fighting(){return activeFight();}, get companion(){const m=story.mission,s=story.state;return enabled&&canonical&&s.active&&m?.id>=2&&!(m.id===2&&s.step<1)?'nico':null;}, get encounter(){return enemy?{x:enemy.x,y:enemy.y,z:enemy.z}:null;},get working(){return !!workAction;},get enabled(){return enabled;},get phoneOpen(){return !phone.hidden;},get phone(){return phone;},save:()=>{if(enabled)story.save();}};
+  return {story,cinematic,enable,tick,interact,hud,drawMap,open,close,route,target,advanceWork,workPose,attack, get fighting(){return activeFight();}, get companion(){const m=story.mission,s=story.state;return enabled&&canonical&&s.active&&m?.id>=2&&!(m.id===2&&s.step<1)?'nico':null;}, get encounter(){return enemy?{x:enemy.x,y:enemy.y,z:enemy.z}:null;},get working(){return !!workAction;},get enabled(){return enabled;},get phoneOpen(){return !phone.hidden;},get phone(){return phone;},save:()=>{if(enabled)story.save();}};
 }
