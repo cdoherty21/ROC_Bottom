@@ -11,6 +11,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),lambda *a,**kw:Handler(*a,directory=str(site),**kw))
 threading.Thread(target=server.serve_forever,daemon=True).start()
 errors=[]; report={'shots':[], 'errors':errors}
+APPROVED_CAST={'connor','nico','lena','wes','broker','mick','brick','rae','jules','cal','zeke','hank','noa','callahan'}
 def save(): (out/'report.json').write_text(json.dumps(report,indent=2))
 def check(page,expr,timeout=150000,**kw):return page.wait_for_function(expr,timeout=timeout,polling=100,**kw)
 def walk_room(page,target):
@@ -42,7 +43,9 @@ try:
         page.add_init_script(script="window.qaMedia=[];const play=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){if(this.src.includes('/audio/act1/')){this.addEventListener('ended',()=>qaMedia.push({src:this.currentSrc,time:this.currentTime,duration:this.duration}),{once:true});}return play.apply(this,arguments);};")
         page.on('pageerror',lambda e:(errors.append(str(e)),print('PAGE ERROR',str(e),flush=True)))
         page.goto(f'http://127.0.0.1:{server.server_port}/?quality=low',wait_until='commit')
-        check(page,'window.roc3d?.renderer');page.evaluate('()=>{const r=roc3d.renderer;r.__qaDraw=r.render.bind(r);r.render=(s,c)=>{if(roc3d.ow()?.story?.cinematic?.active)r.__qaDraw(s,c)}}')
+        check(page,'window.roc3d?.renderer');page.evaluate("""()=>{const r=roc3d.renderer;r.__qaDraw=r.render.bind(r);window.qaActors=[];
+        r.__qaAuditDraw=(s,c)=>{const actors=[];s.traverse(o=>{if(!o.name?.startsWith('cutscene-actor-'))return;const a=o.userData.anim,g=o.userData.pedRig,b=[];g?.model?.traverse(x=>{if(x.isBone)b.push(x.name)});actors.push({id:o.name.slice(15),realistic:!!g?.realisticFace,cloth:!!g?.referenceWardrobe,bones:new Set(b).size,clips:Object.keys(g?.clips||{}).length,seat:a?.w?.Sitting_Idle_Loop||0,expressions:a?.expressionTargets?.length||0});});if(actors.length)window.qaActors=actors;r.__qaDraw(s,c);};
+        r.render=(s,c)=>{if(roc3d.ow()?.story?.cinematic?.active)r.__qaAuditDraw(s,c)}}""")
         page.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);page.locator('#gs-play').click()
         page.locator('[data-mission="1"][data-state=current]').click()
         check(page,'roc3d.me.ready&&roc3d.ow()?.story.enabled&&document.getElementById("gs-loading").classList.contains("gs-hide")',240000)
@@ -55,6 +58,8 @@ try:
         page.screenshot(path=out/'fresh-bedroom-wake.png',timeout=90000)
         check(page,'roc3d.storyInterior().stats()?.woke&&!roc3d.storyInterior().stats().waking',45000)
         report['freshWake']=page.evaluate('roc3d.storyInterior().stats()')
+        if os.environ.get('ROC_QA_CAST_V7')=='1':
+            report['wakeHead']=page.evaluate('roc3d.anim()?.rig?.realisticFace===true');assert report['wakeHead']
         check(page,"document.getElementById('minimap')?.getAttribute('aria-label')?.startsWith('Interior minimap:')")
         assert page.evaluate("getComputedStyle(document.getElementById('ow-status')).display==='none'")
         report['roomMinimapLabel']=page.evaluate("document.getElementById('minimap').getAttribute('aria-label')")
@@ -103,16 +108,28 @@ try:
           for(const mission of ACT_ONE)for(const [step,stage] of mission.steps.entries())if(['talk','call','scene'].includes(stage.type)){const pages=stage.type==='scene'?ACT_ONE_CINEMATICS[stage.scene]:[null];for(let p=0;p<pages.length;p++)qaScenes.push({mission,stage,page:pages[p],p,total:pages.length,interior:interiorPlan(mission.id,step,0)});}
           return qaScenes.map(v=>({mission:v.mission.id,text:v.stage.text,art:v.page?.art||null}));}''')
         snapshot=page.evaluate('JSON.stringify(roc3d.ow().story.story.state)')
-        page.evaluate('''()=>{const r=roc3d,l=r.ow().story;r.renderer.render=r.renderer.__qaDraw;window.qaShot=async i=>{const a=qaScenes[i],u=l.phone.querySelector('#story-content');l.phone.hidden=false;l.phone.classList.add('roc-cutscene-ui');u.innerHTML=qaMarkup(a.mission,a.stage,a.page,a.p,a.total,'qa-next');window.qaDone=false;l.cinematic.start({...a,ui:u,key:'qa:'+i,onComplete:()=>{window.qaDone=true;}});return l.cinematic.debug;};}''')
+        page.evaluate('''()=>{const r=roc3d,l=r.ow().story;r.renderer.render=r.renderer.__qaAuditDraw;window.qaShot=async i=>{const a=qaScenes[i],u=l.phone.querySelector('#story-content');l.phone.hidden=false;l.phone.classList.add('roc-cutscene-ui');u.innerHTML=qaMarkup(a.mission,a.stage,a.page,a.p,a.total,'qa-next');window.qaDone=false;window.qaActors=[];l.cinematic.start({...a,ui:u,key:'qa:'+i,onComplete:()=>{window.qaDone=true;}});return l.cinematic.debug;};}''')
         page.evaluate('window.qaMedia=[]');
         for i,v in enumerate(scenes):
             debug=page.evaluate('i=>qaShot(i)',i)
             check(page,'roc3d.ow().story.cinematic.debug.index>=0',20000);debug=page.evaluate('roc3d.ow().story.cinematic.debug');assert debug and debug['index']>=0,(i,debug)
             if v['art']=='cards21':page.wait_for_timeout(1100)
+            if os.environ.get('ROC_QA_CAST_V7')=='1':
+                check(page,'window.qaActors?.length>0',20000)
+                if v['art'] in ('cards21','loss'):check(page,"window.qaActors.filter(a=>a.id!=='dealer').every(a=>a.seat>.7)",20000)
             if voice_available:check(page,'roc3d.ow().story.cinematic.debug.voiceReadyState>=2',20000)
             page.screenshot(path=out/f'{i:02d}-m{v["mission"]}.png',timeout=90000)
             perf=page.evaluate('()=>({calls:roc3d.renderer.info.render.calls,triangles:roc3d.renderer.info.render.triangles})')
             assert perf['calls']>0 and perf['triangles']>0
+            if os.environ.get('ROC_QA_CAST_V7')=='1':
+                actors=page.evaluate('window.qaActors')
+                named=[a for a in actors if a["id"] in APPROVED_CAST]
+                generic=[a for a in actors if a["id"] not in APPROVED_CAST]
+                assert set(debug["actors"])=={a["id"] for a in actors},(debug,actors)
+                assert all(a["bones"]==65 and a["clips"]==43 for a in generic),generic
+                assert named and all(a["realistic"] and a["bones"]==65 and a["clips"]==43 and a["expressions"]>=1 and (a["id"]=="connor" or a["cloth"]) for a in named),(v,actors)
+                if v['art'] in ('cards21','loss'):assert all(a['seat']>.7 for a in named),actors
+                perf["cast"]=actors
             report['shots'].append({**v,**debug,**perf});print(i,v,debug,perf,flush=True);save()
             check(page,'window.qaDone===true',100000);page.evaluate('roc3d.ow().story.cinematic.stop()')
         assert len(scenes)==25

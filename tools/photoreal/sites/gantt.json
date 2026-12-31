@@ -21,7 +21,7 @@
   ],
   "signs": {
    "n1": {
-    "text": "David F. Gantt",
+    "text": "David F. Gantt Community Center",
     "style": "letters",
     "fg": "#24424a",
     "bg": "",
@@ -29,7 +29,7 @@
     "lit": 0
    },
    "n2": {
-    "text": "Community Center",
+    "text": "700 North Street",
     "style": "letters",
     "fg": "#24424a",
     "bg": "",
@@ -59,10 +59,22 @@
     "bg": "",
     "font": "sans",
     "lit": 0
+   },
+   "n0": {
+    "text": "City of Rochester",
+    "style": "letters",
+    "fg": "#24424a",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
    }
   }
  },
  "photos": [
+  {
+   "credit": "Sent by the owner of this game, December 31, 2026",
+   "shows": "Entrance and lettering"
+  },
   {
    "url": "https://m.yelp.com/biz/david-f-gantt-r-center-rochester",
    "credit": "Yelp (looked at only)",

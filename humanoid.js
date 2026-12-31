@@ -14,12 +14,33 @@
 // swimming; aiming; a short hit reaction when running into something.
 import * as THREE from '/vendor/three.module.min.js';
 import {GLTFLoader, SkeletonUtils} from '/vendor/three_addons.js';
-import {analyseBody, dress} from '/wardrobe.js';
+import {analyseBody, dress, addWardrobeAccessories} from '/wardrobe.js';
 import {reachArmTo} from '/connor.js';
+import {castFaceLook} from '/cast_face_profiles.mjs';
+import {humanSkinShape,humanSkinMaterial,humanNaturalBodyMaterial,humanEyeMaterial,humanBrows,humanHair,humanBodyTint,humanCollar,humanNeckPatch,humanHairFringe,humanHairMaterial,humanShortGroom,humanBrowFibers,humanEyeShape,humanBeardGroom,humanBaseballCap} from '/human_cast.mjs';
+import {castFacePoint, castFaceNormal, nativeBlinkDelta} from '/cast_face.mjs';
 import {resolveBones, resolveClips, motionProfile, motionBlend, stockGaitPhase, crossedGaitContact, gaitCyclesPerSecond, naturalBodyPitch, stockSeatDrop, supportedBlinkTargets, BlinkClock, validateAnimationPack, readPersonalAnimations, connorFacePoint, connorFaceNormal} from '/character_rig.mjs';
 
 let base = null, people = null, characterRegistry = null;
-const nativeAssets = new Map();
+const nativeAssets = new Map(), realisticAssets=new Map(),bodyAssets=new Map(),wardrobeAssets=new Map();
+function referenceWardrobeAsset(key){
+ if(!wardrobeAssets.has(key)){
+  const url=localAsset('./models/cast/wardrobe/wardrobe-'+key+'.glb.gz');
+  const promise=(async()=>{const response=await fetch(url);if(!response.ok)throw Error('Reference garment bundle unavailable');
+   const bytes=new Uint8Array(await response.arrayBuffer());
+   const data=bytes[0]===31&&bytes[1]===139?await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer():bytes.buffer;
+   return new GLTFLoader().parseAsync(data,new URL('.',url).href);
+  })().catch(error=>({error}));wardrobeAssets.set(key,promise);
+ }return wardrobeAssets.get(key);
+}
+function naturalBodyAsset(key){
+ if(!bodyAssets.has(key))bodyAssets.set(key,new GLTFLoader().loadAsync(localAsset('./models/cast/human-body-'+key+'.glb').href).catch(error=>({error})));
+ return bodyAssets.get(key);
+}
+function realisticAsset(key){
+ if(!realisticAssets.has(key))realisticAssets.set(key,new GLTFLoader().loadAsync(localAsset('./models/cast/human-head-'+key+'.glb').href).catch(error=>({error})));
+ return realisticAssets.get(key);
+}
 function nativeAsset(key){
   if(!nativeAssets.has(key)){
     const load=new GLTFLoader().loadAsync(localAsset('./models/people/native-'+key+'.glb').href).catch(error=>({error}));
@@ -36,7 +57,7 @@ export async function loadHumanoid({privateAnimationPacks=null}={}) {
     const [m, registry, custom] = await Promise.all([fetch('/api/props').then(r=>r.json()), fetch(localAsset('./characters.json')).then(r=>r.ok?r.json():null).catch(()=>null), fetch(localAsset('./mocap/rigs/browser.json')).then(r=>r.ok?r.json():null).catch(()=>null)]);
     if(registry?.schemaVersion===1)characterRegistry=registry;
     if(custom?.schemaVersion===1&&typeof custom.url==='string'&&/^\/mocap\/rigs\/[a-zA-Z0-9_-]+\.glb$/.test(custom.url)&&!custom.url.includes('..'))try{base=await loadBakedHumanoid(localAsset('.'+custom.url).href,{...custom,preserveMaterials:true});people=null;return true;}catch(e){console.warn('Custom browser rig rejected, preserving standard character pack',e);}
-    if (m.people) try { void nativeAsset('male'); people = await loadPeople(m.people, privateAnimationPacks); return true; } catch (e) { console.warn('Character pack failed, trying the mannequin', e); people = null; }
+    if (m.people) try { void nativeAsset('male');void realisticAsset('male');void nativeAsset('female');void realisticAsset('female');void naturalBodyAsset('male');void naturalBodyAsset('female');void referenceWardrobeAsset('male');void referenceWardrobeAsset('female'); people = await loadPeople(m.people, privateAnimationPacks); return true; } catch (e) { console.warn('Character pack failed, trying the mannequin', e); people = null; }
     if (!m.humanoid) return false;
     base = await loadBakedHumanoid(m.humanoid,m.humanoidRig||{});
     return true;
@@ -60,7 +81,7 @@ export const humanoidReady = () => !!(people || base);
 // look: {hoodie, jeans, skin, hair, shoe} colours (hex), optional female (bool) and hairStyle; height in metres.
 export function makeSkinned(look, {height = 1.78, shadows = true} = {}) {
   const motion=motionProfile(characterRegistry,look);
-  if (people) return {...composePerson(look, {height, shadows}),motion};
+  if (people) {const cast=castFaceLook(look);return {...composePerson(cast, {height, shadows}),motion,expressionBaseline:cast.groom?.expression};}
   const model = SkeletonUtils.clone(base.scene);
   const colors = {top: new THREE.Color(look.hoodie), legs: new THREE.Color(look.jeans), skin: new THREE.Color(look.skin),
     hair: new THREE.Color(look.hair), shoe: new THREE.Color(look.shoe)};
@@ -190,6 +211,29 @@ export async function loadNativeHumanoids(){
       });
       if(!['skin','hoodie','jeans','shoe','hair','eyes','brows'].every(role=>parts.some(p=>p.role===role)))throw Error('Incomplete native template');
       out[key].native=parts;
+      try{
+       const human=await realisticAsset(key),rp=[];if(human.error)throw human.error;
+       human.scene.traverse(o=>{if(!o.isSkinnedMesh)return;const p=skinSource(o,o.geometry);if(p.boneNames.length!==65||p.boneNames.some(n=>!out[key].bodySrc.boneNames.includes(n)))throw Error('Vitruvian rig mismatch');p.role=o.material.name;p.morphNames={...o.morphTargetDictionary};rp.push(p);});
+       if(!['skin','sclera','iris','pupil','mouth','caruncle','neck-projection'].every(name=>rp.some(p=>p.role===name)))throw Error('Incomplete Vitruvian head');
+       out[key].realistic=rp;
+       try{
+        const humanBody=await naturalBodyAsset(key);if(humanBody.error)throw humanBody.error;let bp=null;
+        humanBody.scene.traverse(o=>{if(!o.isSkinnedMesh)return;const p=skinSource(o,o.geometry);if(p.boneNames.length!==65||p.boneNames.some(n=>!out[key].bodySrc.boneNames.includes(n)))throw Error('Natural body rig mismatch');p.role='skin';p.ref=refLum(p.material.map,p.geometry,0);bp=p;});
+        if(bp)out[key].naturalBody=bp;
+        try{
+         const bundle=await referenceWardrobeAsset(key);if(bundle.error)throw bundle.error;
+         const kits=new Map();
+         bundle.scene.traverse(o=>{
+          if(!o.isSkinnedMesh)return;const p=skinSource(o,o.geometry),[kit,role]=o.material.name.split(':');
+          if(!kit||!['skin','hoodie','jeans','shoe'].includes(role)||p.boneNames.length!==65||p.boneNames.some(n=>!out[key].bodySrc.boneNames.includes(n)))throw Error('Reference wardrobe rig/role mismatch');
+          p.role=role;p.ref=refLum(p.material.map,p.geometry,0);if(!kits.has(kit))kits.set(kit,new Map());kits.get(kit).set(role,p);
+         });
+         for(const [id,kit] of kits)if(!['skin','hoodie','jeans'].every(role=>kit.has(role)))throw Error('Incomplete wardrobe kit '+id);
+         if(kits.size)out[key].referenceWardrobe=kits;
+        }catch(e){console.warn('Optional reference wardrobe unavailable, preserving original animation-compatible outfit',key,e);}
+
+       }catch(e){console.warn('Optional natural body unavailable; preserving original wardrobe fit',key,e);}
+      }catch(e){console.warn('Optional human head unavailable; preserving prior anatomy',key,e);}
     }catch(e){console.warn('Optional native person unavailable; standard character preserved',key,e);}
   };
   await load('male');void load('female');
@@ -290,10 +334,223 @@ function connorNativePart(src){
   return baked;
 }
 
+
+// Named-head meshes are clipped against one smooth overlap band at the neck.
+// Preserve four normalized weights on interpolated edge vertices; all original
+// garments, hands, shoes, bone transforms and animation clips remain unchanged.
+const cutCache=new WeakMap(),headCache=new WeakMap(),faceCache=new WeakMap();
+function skinCut(g,axis,limit,above){
+  let cache=cutCache.get(g);if(!cache){cache=new Map();cutCache.set(g,cache);}
+  const ck=axis+':'+limit+':'+above;if(cache.has(ck))return cache.get(ck);
+  const names=['position','normal','uv','skinIndex','skinWeight'].filter(n=>g.attributes[n]),src=g.attributes,rows={},idx=[],remap=new Map(),edges=new Map(),n=src.position.count;
+  for(const k of names)rows[k]=[];
+  const value=i=>src.position.getComponent(i,axis),inside=i=>above?value(i)>=limit:value(i)<=limit;
+  function row(i){return Object.fromEntries(names.map(k=>[k,Array.from({length:src[k].itemSize},(_,j)=>src[k].getComponent(i,j))]));}
+  function append(r){const i=rows.position.length/3;for(const k of names)rows[k].push(...r[k]);return i;}
+  function vertex(i){if(!remap.has(i))remap.set(i,append(row(i)));return remap.get(i);}
+  function edge(a,b){
+    const k=a<b?a+':'+b:b+':'+a;if(edges.has(k))return edges.get(k);
+    const A=row(a),B=row(b),t=THREE.MathUtils.clamp((limit-value(a))/(value(b)-value(a)),0,1),r={};
+    for(const n of names)if(n!=='skinIndex'&&n!=='skinWeight')r[n]=A[n].map((x,j)=>x+(B[n][j]-x)*t);
+    if(r.normal){const q=new THREE.Vector3(...r.normal).normalize();r.normal=q.toArray();}
+    r.position[axis]=limit;
+    if(A.skinIndex){const w=new Map();for(const [q,f] of [[A,1-t],[B,t]])for(let j=0;j<4;j++){const i=q.skinIndex[j];w.set(i,(w.get(i)||0)+q.skinWeight[j]*f);}const top=[...w.entries()].sort((a,b)=>b[1]-a[1]).slice(0,4);while(top.length<4)top.push([0,0]);const total=top.reduce((s,p)=>s+p[1],0)||1;r.skinIndex=top.map(p=>p[0]);r.skinWeight=top.map(p=>p[1]/total);}
+    const i=append(r);edges.set(k,i);return i;
+  }
+  const count=g.index?.count??n,at=i=>g.index?g.index.getX(i):i;
+  for(let i=0;i<count;i+=3){const tri=[at(i),at(i+1),at(i+2)],poly=[];for(let k=0;k<3;k++){const a=tri[k],b=tri[(k+1)%3];if(inside(a))poly.push(vertex(a));if(inside(a)!==inside(b))poly.push(edge(a,b));}for(let k=1;k+1<poly.length;k++)idx.push(poly[0],poly[k],poly[k+1]);}
+  const h=new THREE.BufferGeometry();for(const k of names){const data=k==='skinIndex'?new Uint16Array(rows[k]):new Float32Array(rows[k]);h.setAttribute(k,new THREE.BufferAttribute(data,src[k].itemSize));}h.setIndex(idx);h.computeBoundingBox();h.computeBoundingSphere();cache.set(ck,h);return h;
+}
+function neckSection(g,y){
+ const p=g.attributes.position,idx=g.index,pts=[],v=i=>new THREE.Vector3().fromBufferAttribute(p,i);
+ for(let i=0;i<(idx?.count??p.count);i+=3){const a=[v(idx?idx.getX(i):i),v(idx?idx.getX(i+1):i+1),v(idx?idx.getX(i+2):i+2)];if(a.some(v=>Math.abs(v.x)>.18))continue;for(let k=0;k<3;k++){const u=a[k],v=a[(k+1)%3];if((u.y-y)*(v.y-y)<0)pts.push(u.clone().lerp(v,(y-u.y)/(v.y-u.y)));}}
+ if(!pts.length)return null;const b=new THREE.Box3().setFromPoints(pts),c=b.getCenter(new THREE.Vector3()),s=b.getSize(new THREE.Vector3());return {z:c.z,rx:s.x*.5,rz:s.z*.5};
+}
+function nativeHeadSource(s,sex){
+  if(headCache.has(s))return headCache.get(s);
+  const source=s.realistic?.find(p=>p.role==='skin')||s.native.find(p=>p.role==='skin'),lower=s.realistic?(sex==='female'?1.517:1.554):(sex==='female'?1.490:1.516);
+  const native=neckSection(source.geometry,lower),old=neckSection(s.bodySrc.geometry,lower);
+  if(!native||!old||!native.rx||!native.rz)return null;
+  const h=s.realistic?source.geometry:skinCut(source.geometry,1,lower,true);
+  const result={...source,geometry:h,neckCut:lower+.006,neckLower:lower,neckNative:native,neckOld:old};headCache.set(s,result);return result;
+}
+const oldNeckCache=new WeakMap();
+function trimmedOldBody(body,head,baseBody){
+ let cached=oldNeckCache.get(body);if(cached)return cached;
+ const h=body.clone(),p=h.attributes.position,normal=h.attributes.normal,native=head.neckNative,lo=head.neckLower,old=neckSection(baseBody||body,lo)||head.neckOld;
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i),y=p.getY(i),z=p.getZ(i);if(y<lo-.065||y>head.neckCut+.025||Math.abs(x)>.19)continue;
+  let t=THREE.MathUtils.clamp((y-(lo-.065))/.065,0,1);t=t*t*(3-2*t);
+  p.setXYZ(i,x*(1+t*(native.rx/old.rx*.985-1)),y,z+t*((z-old.z)*(native.rz/old.rz*.985-1)+native.z-old.z));
+ }
+ cached=skinCut(h,1,head.neckCut,false);
+ const tmp=cached.clone();tmp.computeVertexNormals();const cn=cached.attributes.normal,cp=cached.attributes.position;
+ for(let i=0;i<cp.count;i++){const y=cp.getY(i);if(y<lo-.065)continue;const t=THREE.MathUtils.clamp((y-(lo-.065))/.04,0,1),n=new THREE.Vector3().fromBufferAttribute(cn,i).lerp(new THREE.Vector3().fromBufferAttribute(tmp.attributes.normal,i),t).normalize();cn.setXYZ(i,...n.toArray());}
+ tmp.dispose();h.dispose();cached.computeBoundingSphere();oldNeckCache.set(body,cached);return cached;
+}
+function shapedPart(src,look,sex){
+  if(!look.shape||!['skin','hair','brows','beard'].includes(src.role))return src;
+  let cache=faceCache.get(src.geometry);if(!cache){cache=new Map();faceCache.set(src.geometry,cache);}
+  const key=look.characterId+':'+String(look.beard);if(cache.has(key))return cache.get(key);
+  let g=src.geometry.clone(),p=g.attributes.position,n=g.attributes.normal;
+  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),q=castFacePoint(src.role,x,y,z,sex,look.shape);if(q[0]===x&&q[1]===y&&q[2]===z)continue;p.setXYZ(i,...q);if(n)n.setXYZ(i,...castFaceNormal(src.role,x,y,z,n.getX(i),n.getY(i),n.getZ(i),sex,look.shape));}
+  // A mustache is a small subset of the existing generic CC0 beard surface;
+  // stubble is instead shaded on the skin, never a large chin shell.
+  if(src.role==='beard'&&look.beard==='mustache'){
+    g=skinCut(skinCut(skinCut(skinCut(skinCut(g,1,1.626,true),1,1.668,false),0,-.042,true),0,.042,false),2,.073,true);
+  }
+  if(src.role==='skin'){
+    const pos=g.attributes.position,d=new Float32Array(pos.count*3);
+    for(let i=0;i<pos.count;i++)d.set(nativeBlinkDelta(pos.getX(i),pos.getY(i),pos.getZ(i),sex),i*3);
+    const blink=new THREE.BufferAttribute(d,3);blink.name='blink';g.morphTargetsRelative=true;g.morphAttributes.position=[blink];
+  }
+  g.computeBoundingBox();g.computeBoundingSphere();const result={...src,geometry:g};cache.set(key,result);return result;
+}
+function namedSkinPart(src,look,sex){
+ const m=new THREE.MeshStandardMaterial({map:src.material.map,normalMap:src.material.normalMap||null,roughness:.69,roughnessMap:src.material.roughnessMap||null,metalness:0,side:src.material.side});
+ m.userData.person='skin';const mode=look.beard===true?1:look.beard==='mustache'?2:look.beard==='stubble'?3:0;const u={rocSkinChroma:{value:look.hybridBody?0:.79},rocHybridTone:{value:look.hybridBody||look.hybridHead?1:0},rocSkinTint:{value:new THREE.Color(look.skin)},rocSkinRef:{value:Math.max(src.ref||.3,.001)},rocBeardMode:{value:mode},rocBeardTint:{value:new THREE.Color(look.beardColor??look.hair)},rocEyeY:{value:sex==='female'?1.656:1.69857}};
+ m.onBeforeCompile=s=>{Object.assign(s.uniforms,u);s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 rocSkinRest;').replace('#include <begin_vertex>','#include <begin_vertex>\nrocSkinRest=position;');s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 rocSkinRest; uniform vec3 rocSkinTint,rocBeardTint; uniform float rocSkinRef,rocBeardMode,rocEyeY,rocSkinChroma,rocHybridTone;').replace('#include <map_fragment>',`#ifdef USE_MAP
+  vec4 tc=texture2D(map,vMapUv);float l=dot(tc.rgb,vec3(.2126,.7152,.0722));vec3 chroma=tc.rgb/max(l,.007);
+  vec3 localColor=clamp(chroma/vec3(1.43,.92,.66),vec3(.40),vec3(1.7));
+  float neckTone=mix(1.,smoothstep(-.185,-.115,rocSkinRest.y-rocEyeY),rocHybridTone);
+  diffuseColor.rgb*=rocSkinTint*mix(vec3(1.),localColor,rocSkinChroma*neckTone)*mix(1.,clamp(pow(l/rocSkinRef,.78),.19,1.43),neckTone);
+  #endif
+  float dy=rocSkinRest.y-rocEyeY,ax=abs(rocSkinRest.x),z=rocSkinRest.z;
+  // Visual beard colour on the anatomically continuous chin/cheek skin. No
+  // disconnected shell or exaggerated under-chin geometry. Alpha is soft.
+  float coverage=0.;
+  if(rocBeardMode>.5){
+   float front=smoothstep(-.021,.048,z),foot=smoothstep(-.139,-.118,dy),
+     cheekTop=-.071+.039*smoothstep(.022,.065,ax),
+     jaw=foot*(1.-smoothstep(cheekTop-.010,cheekTop+.012,dy))*front*(1.-smoothstep(.073,.093,ax));
+   float mouthHole=(1.-smoothstep(.026,.036,ax))*smoothstep(-.091,-.081,dy)*(1.-smoothstep(-.068,-.060,dy))*smoothstep(.067,.089,z);
+   float mustache=smoothstep(.002,.008,ax)*(1.-smoothstep(.032,.044,ax))*smoothstep(-.069,-.065,dy+.006*ax/.04)*(1.-smoothstep(-.056,-.051,dy+.006*ax/.04))*smoothstep(.067,.088,z);
+   float sideburn=smoothstep(.049,.064,ax)*(1.-smoothstep(.082,.095,ax))*smoothstep(-.087,-.044,dy)*(1.-smoothstep(-.016,.012,dy))*smoothstep(-.029,.025,z);
+   float hash=fract(sin(dot(floor(rocSkinRest*vec3(1350.,680.,1350.)),vec3(12.9898,78.233,36.43)))*43758.5453);
+   float grain=.72+.28*hash;
+   if(rocBeardMode<1.5)coverage=.88*max(jaw*(1.-mouthHole),max(mustache,sideburn))*grain;
+   else if(rocBeardMode<2.5)coverage=.90*mustache*grain;
+   else coverage=.34*max(jaw*(1.-mouthHole),mustache)*grain;
+   diffuseColor.rgb=mix(diffuseColor.rgb,rocBeardTint*(.62+.8*hash),coverage);
+  }`);};
+ m.customProgramCacheKey=()=> 'roc-native-cast-skin-v1';return m;
+}
+function castHairMaterial(src,look,role){
+ const m=src.material.clone();m.color.setHex(0xffffff);m.roughness=role==='brows'?.88:.77;m.metalness=0;m.userData.person='hair';const c=new THREE.Color(look.hair);
+ if(role==='brows'&&c.getHex()>0x806040)c.multiplyScalar(.65);
+ const u={rocHairTint:{value:c},rocHairRef:{value:Math.max(src.ref||.02,.001)}};
+ m.onBeforeCompile=s=>{Object.assign(s.uniforms,u);s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 rocHairTint; uniform float rocHairRef;').replace('#include <map_fragment>',`#ifdef USE_MAP
+ vec4 hair=texture2D(map,vMapUv);float l=dot(hair.rgb,vec3(.2126,.7152,.0722));
+ diffuseColor*=vec4(rocHairTint*clamp(pow(max(l,.0001)/rocHairRef,.76),.18,1.85),hair.a);
+ #endif`);};m.customProgramCacheKey=()=> 'roc-native-cast-hair-v1';return m;
+}
+function castEyeMaterial(src,look){
+ const m=eyeMaterial(src.material,look.iris??0x554331);m.color.setHex(0xece7df);m.roughness=.25;m.customProgramCacheKey=()=> 'roc-native-cast-eye-v1';return m;
+}
+function addHumanNeck(s,model,bones,look,sex,body,shadows){
+ const head=nativeHeadSource(s,sex),projection=s.realistic?.find(p=>p.role==='neck-projection');
+ if(!head||!projection)return;
+ // Only the visible throat and collar opening, not the hands or shoulders.
+ let g=skinCut(skinCut(skinCut(body,0,-.145,true),0,.145,false),1,head.neckLower-.155,true);
+ if(!g.index?.count)return;
+ const p=humanNeckPatch(g,projection,head,look,sex),mat=humanSkinMaterial(p,{...look,beard:false},sex);mat.normalScale.set(.12,.12);mat.normalMap=null;
+ const mesh=rebind(p,bones,mat,shadows);mesh.name='native_skin_neck';model.add(mesh);
+}
+function addHumanHead(s,model,bones,look,sex,shadows,prefix='native_'){
+ const base=s.realistic.find(p=>p.role==='skin'),skin=humanSkinShape(base,look);
+ for(const source of s.realistic){
+  if(source.role==='neck-projection')continue;
+  const p=source.role==='skin'?skin:humanEyeShape(source,look),mat=source.role==='skin'?humanSkinMaterial(p,look,sex):humanEyeMaterial(p,look);
+  const mesh=rebind(p,bones,mat,shadows&&source.role==='skin');mesh.name=prefix+source.role;model.add(mesh);
+ }
+ const brows=humanBrows(skin,look,sex,s.native.find(p=>p.role==='brows')),bm=rebind(brows,bones,brows.material,false);bm.name=prefix+'brows';model.add(bm);
+ const fibers=humanBrowFibers(skin,look,sex),fm=rebind(fibers,bones,fibers.material.clone(),false);fm.name=prefix+'brow_hairs';model.add(fm);
+ const beard=humanBeardGroom(skin,look,sex);if(beard){const b=rebind(beard,bones,beard.material.clone(),false);b.name=prefix+'facial_hair';model.add(b);}
+
+ if(look.referenceCap){const cap=humanBaseballCap(skin,look);if(cap){const mat=cap.material.clone();mat.onBeforeCompile=cap.material.onBeforeCompile;mat.customProgramCacheKey=cap.material.customProgramCacheKey;const c=rebind(cap,bones,mat,shadows);c.name=prefix+'cap';model.add(c);}}
+
+ if(!look.outfit?.hat){
+  const groom=sex==='male'?humanShortGroom(skin,look):null;
+  if(groom){const m=rebind(groom,bones,groom.material.clone(),shadows);m.material.onBeforeCompile=groom.material.onBeforeCompile;m.material.customProgramCacheKey=groom.material.customProgramCacheKey;m.name=prefix+'hair';model.add(m);}
+  else{
+  // Retain the better proven native groom silhouette; the decimated
+  // experimental large cards failed visual inspection and are not shipped.
+  const old=s.native.find(p=>p.role==='hair'),p=humanHair(shapedPart(old,look,sex),skin,look,sex),mat=castHairMaterial(p,look,'hair');humanHairMaterial(mat,look);
+  const hm=rebind(p,bones,mat,shadows);hm.name=prefix+'hair';model.add(hm);
+  const fringe=humanHairFringe(p,skin,look,sex);if(fringe){const f=rebind(fringe,bones,fringe.material,false);f.name=prefix+'hairline';model.add(f);}
+  }
+ }
+ return skin;
+}
+function addCastHead(s,model,bones,look,sex,shadows){
+ const head=nativeHeadSource(s,sex);if(!head)return null;
+ if(s.realistic){addHumanHead(s,model,bones,look,sex,shadows,'native_cast_');return head;}
+ const sourceList=[head,...s.native.filter(p=>['eyes','brows','hair','beard'].includes(p.role))];
+ for(const source of sourceList){
+   const role=source.role;if(role==='beard')continue;
+   if(role==='hair'&&look.outfit?.hat)continue;
+   const p=shapedPart(source,look,sex);if(!p.geometry.index?.count)continue;
+   const mat=role==='skin'?namedSkinPart(p,{...look,hybridHead:true},sex):role==='eyes'?castEyeMaterial(p,look):castHairMaterial(p,look,role);
+   const mesh=rebind(p,bones,mat,shadows&&role!=='brows');mesh.name='native_cast_'+role;model.add(mesh);
+ }
+ return head;
+}
+
+function referenceWardrobeMaterial(part,look,role){
+ const material=tinted(part.material,look[role]??0x353334,0,part.ref,'cloth');
+ const old=material.onBeforeCompile,pattern=look.garmentPattern;material.roughness=role==='shoe'?.77:look.garmentKit==='puffer'&&role==='hoodie'?.63:.84;
+ material.onBeforeCompile=s=>{
+  old?.(s);s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 referenceRest;').replace('#include <begin_vertex>','#include <begin_vertex>\nreferenceRest=position;');
+  s.uniforms.referenceTint={value:new THREE.Color(look[role]??0x353334)};s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 referenceRest;uniform vec3 referenceTint;');
+  let extra='';
+  if(look.garmentKit==='suit'&&role==='hoodie')extra=`#ifdef USE_MAP
+   vec3 shirt=texture2D(map,vMapUv).rgb;float v=dot(shirt,vec3(.2126,.7152,.0722));diffuseColor.rgb=mix(diffuseColor.rgb,shirt,smoothstep(.15,.60,v)*.92);
+   #endif`;
+  if(pattern==='shirt-print'&&role==='hoodie')extra+=`#ifdef USE_MAP
+   diffuseColor.rgb=mix(diffuseColor.rgb,referenceTint,.80);
+   vec2 uv=vMapUv*vec2(12.,15.),cell=floor(uv),r=fract(uv)-.5;
+   float seed=fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453);
+   float a=seed*2.4-.9;vec2 q=mat2(cos(a),-sin(a),sin(a),cos(a))*r;
+   float line=(1.-smoothstep(.035,.065,abs(q.y)))*(1.-smoothstep(.22,.29,abs(q.x)));
+   float dotMark=(1.-smoothstep(.045,.080,length(q-vec2(.18,.135))));
+   diffuseColor.rgb*=1.-max(line,dotMark)*(.60+seed*.19);
+   #endif`;
+  if(role==='hoodie'&&['wes','lena'].includes(look.characterId))extra+='diffuseColor.rgb=mix(diffuseColor.rgb,referenceTint,.76);';
+  if(pattern==='shorts-print'&&role==='jeans')extra+=`#ifdef USE_MAP
+   vec2 c=fract(vMapUv*vec2(11.,16.))-.5;float p=sin(vMapUv.x*57.+vMapUv.y*42.);float little=(1.-smoothstep(.12,.20,length(c-vec2(p*.18,0))));diffuseColor.rgb*=.92+little*.27;
+   #endif`;
+  if(pattern==='contrast'&&role==='hoodie')extra+=`float border=smoothstep(1.19,1.207,referenceRest.y);diffuseColor.rgb*=mix(vec3(.13,.14,.15),vec3(1.),border);`;
+  if(extra)s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n'+extra);
+ };
+ material.customProgramCacheKey=()=> 'roc-reference-wardrobe-0:'+look.garmentKit+':'+role+':'+(pattern??'');return material;
+}
+function composeReferenceWardrobe(s,model,bones,look,sex,height,shadows){
+ const kit=s.referenceWardrobe?.get(look.garmentKit),head=nativeHeadSource(s,sex);
+ if(!kit||!head||!s.realistic)return null;
+ const old=[];model.traverse(o=>{if(o.isSkinnedMesh)old.push(o);});for(const o of old)o.removeFromParent();
+ const cloth={};
+ for(const role of ['hoodie','jeans','shoe','skin']){
+  const source=kit.get(role)||(role==='shoe'?s.native.find(p=>p.role==='shoe'):null);if(!source)continue;
+  const p=role==='skin'?{...source,geometry:trimmedOldBody(source.geometry,head,s.naturalBody?.geometry||s.bodySrc.geometry)}:source;
+  const material=role==='skin'?humanNaturalBodyMaterial(p,look,sex,s.naturalBody?.material):referenceWardrobeMaterial(p,look,role);
+  const mesh=rebind(p,bones,material,shadows);mesh.name=role==='skin'?'reference_body_skin':role==='shoe'?'native_shoe':'reference_'+role;
+  model.add(mesh);if(role==='skin')addHumanNeck(s,model,bones,look,sex,p.geometry,shadows);else cloth[role]=material;
+ }
+ addHumanHead(s,model,bones,{...look,referenceCap:look.characterId==='brick'},sex,shadows,'native_cast_');
+ const A=s.wardrobe,eyes=s.native.find(p=>p.role==='eyes');if(A)addWardrobeAccessories(model,bones,A,look,eyes,{suppressHat:look.characterId==='brick'});
+ model.rotation.y=Math.PI;const root=new THREE.Group();root.add(model);root.scale.setScalar(height/s.height);
+ if(look.build==='stocky'||look.bodyVariant==='broad')model.scale.multiply(new THREE.Vector3(1.045,1,1.055));
+ else if(look.bodyVariant==='slim')model.scale.multiply(new THREE.Vector3(.97,1,.965));
+ return {root,model,mixer:new THREE.AnimationMixer(model),skinned:true,nativeFace:true,realisticFace:true,naturalBody:true,referenceWardrobe:true,clips:s.clips,stockGait:s.stockGait,
+ setWardrobeColors(palette){if(!palette||!['hoodie','jeans','shoe'].every(k=>Number.isInteger(palette[k])))return false;for(const [k,m] of Object.entries(cloth))m.userData.setPersonTint(palette[k]);return true;},
+ wardrobeColors:()=>Object.fromEntries(Object.entries(cloth).map(([k,m])=>[k,m.userData.personTint()]))};
+}
+
 function composePerson(look, {height, shadows}) {
   const s = look.female ? people.female : people.male;
   const model = SkeletonUtils.clone(s.outfit), bones = {};
   model.traverse(o => { if (o.isBone) bones[o.name] = o; });
+  if(look.garmentKit&&s.referenceWardrobe&&s.realistic){const reference=composeReferenceWardrobe(s,model,bones,look,look.female?'female':'male',height,shadows);if(reference)return reference;}
   // Native models remain limited to matching casual outfits; specialist clothing,
   // shorts, hats and other accessories retain the existing wardrobe pipeline.
   // A 30k-triangle template is used for the player and a small subset of
@@ -303,12 +560,16 @@ function composePerson(look, {height, shadows}) {
   if(nativeEligible){
     const old=[];model.traverse(o=>{if(o.isSkinnedMesh)old.push(o);});for(const o of old)o.removeFromParent();
     const colors={hoodie:look.hoodie,jeans:look.jeans,shoe:look.shoe,skin:look.skin,hair:look.hair,brows:look.hair,beard:look.hair};
-    const cloth={},personal=look.characterId==='connor'&&!look.female;
+    const cloth={},personal=look.characterId==='connor'&&!look.female,sex=look.female?'female':'male',real=!!(s.realistic&&look.shape&&nativeHeadSource(s,sex));
     for(const source of s.native){
-      const role=source.role;if(role==='beard'&&(personal||!look.beard))continue;
-      const p=personal?connorNativePart(source):source;
+      const role=source.role;if(role==='beard'&&(personal||!look.beard))continue;if(role==='beard'&&look.shape)continue;
+      if(real&&['eyes','brows','hair'].includes(role))continue;
+      const p=real&&role==='skin'?{...source,geometry:trimmedOldBody(source.geometry,nativeHeadSource(s,sex),source.geometry)}:look.shape?shapedPart(source,look,sex):personal?connorNativePart(source):source;
       let material;
-      if(role==='eyes')material=eyeMaterial(p.material,look.iris);
+      if(look.shape&&role==='eyes')material=castEyeMaterial(p,look);
+      else if(look.shape&&['hair','brows','beard'].includes(role))material=castHairMaterial(p,look,role);
+      else if(look.shape&&role==='skin')material=real?humanNaturalBodyMaterial(p,look,sex,s.naturalBody?.material):namedSkinPart(p,look,sex);
+      else if(role==='eyes')material=eyeMaterial(p.material,look.iris);
       else if(['hair','brows','beard'].includes(role)){
         material=p.material.clone();
         // The source hair/brow images are already dark; multiplying by a
@@ -321,18 +582,25 @@ function composePerson(look, {height, shadows}) {
         if(personal&&role==='skin')material.roughness=.72;
         if(['hoodie','jeans','shoe'].includes(role))cloth[role]=material;
       }
-      const mesh=rebind(p,bones,material,shadows&&role!=='brows');mesh.name='native_'+role;model.add(mesh);
+      const mesh=rebind(p,bones,material,shadows&&role!=='brows');mesh.name=real&&role==='skin'?'native_body_skin':'native_'+role;model.add(mesh);if(real&&role==='skin')addHumanNeck(s,model,bones,look,sex,p.geometry,shadows);
     }
+    if(real)addHumanHead(s,model,bones,look,sex,shadows);
     model.rotation.y=Math.PI;
     const root=new THREE.Group();root.add(model);root.scale.setScalar(height/s.height);
     if(look.build==='stocky')model.scale.multiply(new THREE.Vector3(1.025,1,1.04));
-    return {root,model,mixer:new THREE.AnimationMixer(model),skinned:true,nativeAnatomy:true,clips:s.clips,stockGait:s.stockGait,
+    return {root,model,mixer:new THREE.AnimationMixer(model),skinned:true,nativeAnatomy:true,realisticFace:real,clips:s.clips,stockGait:s.stockGait,
       setWardrobeColors(palette){if(!palette||!['hoodie','jeans','shoe'].every(k=>Number.isInteger(palette[k])))return false;
         for(const [key,mat] of Object.entries(cloth))mat.userData.setPersonTint(palette[key]);return true;},
       wardrobeColors:()=>Object.fromEntries(Object.entries(cloth).map(([key,mat])=>[key,mat.userData.personTint()]))};
   }
   // Our own clothes (wardrobe.js) when the body could be analysed; otherwise the pack's outfit, recoloured.
   const own = s.wardrobe && look.outfit !== false;
+  const sex=look.female?'female':'male',hybrid=!!(own&&s.native&&look.shape&&nativeHeadSource(s,sex));
+  let wardrobe=s.wardrobe;
+  if(hybrid&&look.bodyVariant){
+   const type=s.naturalBody?'natural-'+look.bodyVariant:look.bodyVariant;
+   s.castWardrobes??=new Map();if(!s.castWardrobes.has(type))s.castWardrobes.set(type,analyseBody(s.naturalBody||s.bodySrc,type));wardrobe=s.castWardrobes.get(type);
+  }
   const packMeshes = [],clothTints={hoodie:[],jeans:[],shoe:[]};let wardrobeControls=null; model.traverse(o => { if (o.isSkinnedMesh) packMeshes.push(o); });
   if (own) for (const o of packMeshes) o.parent.remove(o);
   else for (const o of packMeshes) {
@@ -341,17 +609,30 @@ function composePerson(look, {height, shadows}) {
     o.material = t ? tinted(o.material, look[t.use] ?? 0x1d1d1f, t.mode, t.ref) : Object.assign(o.material.clone(), {metalness: 0});
     if(clothTints[t?.use])clothTints[t.use].push(o.material);
   }
-  const skinPart = s.parts.find(p => p.role === 'skin');
+  const skinPart = hybrid&&s.naturalBody?s.naturalBody:s.parts.find(p => p.role === 'skin');
   if (own) {
-    const d = dress(model, bones, s.wardrobe, look, rebind, shadows, s.parts.find(p => p.role === 'eyes'));
+    const d = dress(model, bones, wardrobe, look, rebind, shadows, hybrid?s.native.find(p=>p.role==='eyes'):s.parts.find(p => p.role === 'eyes'));
     wardrobeControls={setWardrobeColors:d.setWardrobeColors,wardrobeColors:d.wardrobeColors};
-    model.add(rebind({...s.bodySrc, geometry: d.body}, bones, tinted(skinPart.material, look.skin, 0, skinPart.ref, 'skin'), shadows));
+    // Anatomical body fits the same CC0 native footwear mesh: no foot-shaped
+    // 'toe boots'. Keep original body-under coverage and wardrobe color API.
+    if(hybrid&&s.naturalBody&&look.bodyVariant){
+      const shoes=s.native.find(p=>p.role==='shoe');
+      if(shoes&&d.meshes?.[2]){
+        const material=tinted(shoes.material,look.shoe??0x38291f,0,shoes.ref,'cloth'),mesh=rebind(shoes,bones,material,shadows);
+        mesh.name='native_shoe';d.meshes[2].removeFromParent();model.add(mesh);
+        wardrobeControls={setWardrobeColors(palette){if(!d.setWardrobeColors(palette))return false;material.userData.setPersonTint(palette.shoe);return true;},wardrobeColors:d.wardrobeColors};
+      }
+    }
+    const body=hybrid?trimmedOldBody(d.body,nativeHeadSource(s,sex),wardrobe.src.geometry):d.body;
+    model.add(rebind({...wardrobe.src, geometry: body}, bones, hybrid?(s.naturalBody?humanNaturalBodyMaterial({...wardrobe.src,ref:skinPart.ref},look,sex,s.naturalBody.material):namedSkinPart({...wardrobe.src,ref:skinPart.ref},{...look,skin:s.realistic?humanBodyTint(look):look.skin,beard:false,hybridBody:true},sex)):tinted(skinPart.material, look.skin, 0, skinPart.ref, 'skin'), shadows));
+    if(hybrid&&s.realistic)addHumanNeck(s,model,bones,look,sex,body,shadows);
   }
-  for (const p of s.parts) if (!(own && p.role === 'skin')) model.add(rebind(p, bones, p.role === 'skin' ? tinted(p.material, look.skin, 0, p.ref, 'skin') : p.role === 'brows' ? tinted(p.material, look.hair, 0, p.ref, 'hair') : eyeMaterial(p.material, look.iris), shadows && p.role === 'skin'));
+  if(hybrid){const head=addCastHead(s,model,bones,look,sex,shadows);if(s.realistic&&head&&!s.naturalBody){const c=humanCollar(head,look,sex);if(c){const mesh=rebind(c,bones,c.material,false);mesh.name='human_collar';model.add(mesh);}}}
+  else for (const p of s.parts) if (!(own && p.role === 'skin')) model.add(rebind(p, bones, p.role === 'skin' ? tinted(p.material, look.skin, 0, p.ref, 'skin') : p.role === 'brows' ? tinted(p.material, look.hair, 0, p.ref, 'hair') : eyeMaterial(p.material, look.iris), shadows && p.role === 'skin'));
   const styles = look.female ? HAIR.female : HAIR.male;
   const style = own && look.outfit?.hat ? (look.female ? 'Hair_BuzzedFemale' : 'Hair_Buzzed') : people.hair[look.hairStyle] ? look.hairStyle : styles[0];
   const hairMat = new THREE.MeshStandardMaterial({color: look.hair, roughness: .62, metalness: 0, side: THREE.DoubleSide}); hairMat.userData.person = 'hair';
-  for (const h of [style, ...(look.beard && !look.female ? ['Hair_Beard'] : [])]) for (const p of people.hair[h] || []) model.add(rebind(p, bones, hairMat, shadows));
+  if(!hybrid)for (const h of [style, ...(look.beard===true && !look.female ? ['Hair_Beard'] : [])]) for (const p of people.hair[h] || []) model.add(rebind(p, bones, hairMat, shadows));
   model.rotation.y = Math.PI; // glTF faces +z; the game's characters face local -z
   const root = new THREE.Group(); root.add(model); root.scale.setScalar(height / s.height);
   if (look.build === 'stocky') model.scale.multiply(new THREE.Vector3(1.09, 1, 1.14));
@@ -360,7 +641,7 @@ function composePerson(look, {height, shadows}) {
       for(const [part,materials] of Object.entries(clothTints))for(const mat of materials)mat.userData.setPersonTint(palette[part]);return true;},
     wardrobeColors:()=>Object.fromEntries(Object.entries(clothTints).map(([part,materials])=>[part,materials[0].userData.personTint()]))
   };
-  return {root,model,mixer:new THREE.AnimationMixer(model),skinned:true,clips:s.clips,stockGait:s.stockGait,...(wardrobeControls||{})};
+  return {root,model,mixer:new THREE.AnimationMixer(model),skinned:true,nativeFace:hybrid,realisticFace:!!(hybrid&&s.realistic),naturalBody:!!(hybrid&&s.naturalBody&&look.bodyVariant),clips:s.clips,stockGait:s.stockGait,...(wardrobeControls||{})};
 }
 export const HAIR_STYLES = HAIR;
 
@@ -427,6 +708,8 @@ export class ClipAnimator {
     this.eyes=[b.leftEye,b.rightEye].filter(Boolean);
     this.blinkTargets=supportedBlinkTargets(rig.model);
     this.blinkClock=new BlinkClock(seed,this.motion.blinkSeconds);
+    this.expressionTargets=[];rig.model?.traverse(m=>{if(m.isSkinnedMesh&&m.morphTargetDictionary?.socialSmile!==undefined)this.expressionTargets.push({m,smile:m.morphTargetDictionary.socialSmile,concern:m.morphTargetDictionary.concern});});
+    this.expression={smile:0,concern:0,time:seed*.013};
     this.fingers=[];rig.model?.traverse(o=>{if(o.isBone && /^(index|middle|ring|pinky)_0[123]_[lr]$|^thumb_0[23]_[lr]$/.test(o.name))this.fingers.push([o,o.quaternion.clone()]);});
     this.arms=[b.leftArm,b.rightArm];
     this.reaching=['left','right'].map(k=>({upper:b[k+'Arm'],fore:b[k+'Forearm'],hand:b[k+'Hand']}));
@@ -601,8 +884,10 @@ export class ClipAnimator {
       this.rig.model?.updateMatrixWorld(true);
       this.rig.model?.traverse(m => {
         if (!m.isSkinnedMesh) return; const sk = m.skeleton, si = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight, n = m.geometry.attributes.position.count; if (!si || !sw) return;
-        const idx = []; let lo = Infinity;
-        for (let i = 0; i < n; i++) { let bj = -1, bw = 0; for (let c = 0; c < 4; c++) { const w = sw.getComponent(i, c); if (w > bw) { bw = w; bj = si.getComponent(i, c); } }
+        const idx = [], used=m.geometry.index?new Set(m.geometry.index.array):null; let lo = Infinity;
+        // Garments retain shared vertex buffers after coverage clipping.
+        // Unindexed foot vertices in a jacket are not rendered soles.
+        for (let i = 0; i < n; i++) { if(used&&!used.has(i))continue;let bj = -1, bw = 0; for (let c = 0; c < 4; c++) { const w = sw.getComponent(i, c); if (w > bw) { bw = w; bj = si.getComponent(i, c); } }
           if (!bones.has(sk.bones[bj])) continue; idx.push(i); m.getVertexPosition(i, P).applyMatrix4(m.matrixWorld); lo = Math.min(lo, P.y); }
         if (idx.length && (!best || lo < best.lo)) best = {mesh: m, idx, lo};
       });
@@ -616,6 +901,15 @@ export class ClipAnimator {
     const free = !act && !o.swimming;
     const blink=this.blinkClock.update(dt);
     for(const t of this.blinkTargets)t.mesh.morphTargetInfluences[t.index]=Math.max(t.mesh.morphTargetInfluences[t.index],blink);
+    if(this.expressionTargets.length){
+     const e=this.expression;e.time+=dt;
+     const mood=o.emotion==='tense'?'tense':o.emotion==='warm'?'warm':'neutral';
+     const neutral=Number(this.rig.expressionBaseline??.16),talking=o.talking?(.12+.07*Math.sin(e.time*2.5)):0;
+     const sm=mood==='tense'?.025:mood==='warm'?Math.min(.85,neutral+.35+talking):Math.min(.50,neutral+talking);
+     const co=mood==='tense'?.72:0,k=1-Math.exp(-dt*3.2);
+     e.smile+=(sm-e.smile)*k;e.concern+=(co-e.concern)*k;
+     for(const t of this.expressionTargets){t.m.morphTargetInfluences[t.smile]=e.smile;t.m.morphTargetInfluences[t.concern]=e.concern;}
+    }
     let yaw = 0, pitch = 0;
     if (free && o.look) {
       const p = new THREE.Vector3(); head.getWorldPosition(p);

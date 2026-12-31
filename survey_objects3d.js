@@ -179,6 +179,11 @@ const plans = {
   power_pole: poleParts(0),
   power_pole_v1: poleParts(1),
   power_pole_v2: poleParts(2),
+  mailbox_home: [
+    box(.10,.88,.10,0,.44,0,mat(0x766a51)),box(.24,.20,.43,0,.97,0,mat(0x363e42)),
+    cyl(.12,.12,.43,12,0,1.05,0,mat(0x363e42),Math.PI/2),
+    box(.018,.15,.075,.133,.98,.09,mat(0xb5342c)),box(.17,.016,.014,0,1.0,.226,galvanized)
+  ],
   post_box: [
     box(.56,.82,.58,0,.53,0,mat(0x24466c)),cyl(.28,.28,.58,14,0,.94,0,mat(0x24466c),Math.PI/2),
     ...[-.19,.19].map(x=>box(.07,.22,.40,x,.11,0,steel)),box(.44,.075,.018,0,.91,.30,dark)

@@ -55,7 +55,7 @@ export function createAircraft(type = 'skylark', x = 0, y = 0, z = 0, heading = 
   const tilt = T.tail ? restPitch(T) : 0, q = fromAngles(heading, o.pitch ?? (o.speed ? 0 : tilt), 0), s = o.speed || 0, f = rotate(q, [1, 0, 0]);
   return {type, x, y, z: z + (o.speed ? 0 : T.h * (T.tail ? Math.cos(tilt) : 1) + (T.tail ? T.main[0] * Math.sin(tilt) * -1 : 0)), v: [f[0] * s, f[1] * s, f[2] * s], q, w: [0, 0, 0],
     throttle: o.throttle ?? 0, spool: o.throttle ?? 0, engine: o.engine ?? true, flaps: o.flaps ?? 0, flapSet: o.flaps ?? 0, gear: o.gear ?? 1, gearDown: (o.gear ?? 1) > .5, brake: false,
-    stick: [0, 0, 0], alpha: 0, beta: 0, airspeed: s, load: 1, stall: 0, onGround: !o.speed, wheels: [0, 0, 0], health: 100, crashed: false, spoiler: 0, reverse: 0, t: 0, prop: 0};
+    stick: [0, 0, 0], alpha: 0, beta: 0, airspeed: s, load: 1, stall: 0, onGround: !o.speed, wheels: [0, 0, 0], health: 100, crashed: false, spoiler: 0, reverse: 0, pushback: false, pushbackHold: 0, pushbackBlocked: false, t: 0, prop: 0};
 }
 export function restPitch(T) { return Math.atan2(.62 * T.h, T.main[0] - T.nose); } // tail-wheel aircraft sit nose up
 export function wheelPoints(T) { const g = T.tail ? .62 : 0; return [[T.nose, 0, -T.h + (T.tail ? T.h * g : 0)], [T.main[0], T.main[1], -T.h], [T.main[0], -T.main[1], -T.h]]; }
@@ -69,6 +69,34 @@ export function wheelTravel(a,ground){
 }
 function hullPoints(T) { const L = T.len, up = T.kind === 'jet' ? .02 : .05, belly = T.h > 2.9 ? -T.h * .55 : -T.h * .5; return [[L * .46, 0, 0, 'nose'], [-L * .5, 0, L * .06, 'tail'], [-L * .1, T.b / 2, T.b * up, 'wing'], [-L * .1, -T.b / 2, T.b * up, 'wing'], [L * .12, 0, belly, 'belly'], [-L * .16, 0, belly, 'belly'], [-L * .1, 0, L * .2, 'fin']]; }
 
+// Ground speed is distinct from airspeed: wind cannot activate reverse mode,
+// and holding the reverse control in the air remains ordinary power reduction.
+export function signedGroundSpeed(a){
+  const f=rotate(a.q,[1,0,0]),l=Math.hypot(f[0],f[1])||1;
+  return (a.v[0]*f[0]+a.v[1]*f[1])/l;
+}
+export const PUSHBACK_SPEED=2.0;
+export function groundPower(a,{forward=0,backward=0,brake=0,steer=0}={},dt){
+  forward=clamp(forward,0,1);backward=clamp(backward,0,1);
+  const speed=signedGroundSpeed(a),grounded=a.onGround&&a.gear>.9;
+  const taxi=grounded&&Math.hypot(a.v[0],a.v[1])<8;
+  let throttle=clamp(a.throttle+(forward-backward)*dt*.6,0,1);
+  if(grounded&&forward<.03)throttle=Math.max(0,throttle-dt*.95);
+  if(grounded&&brake>.05)throttle=0;
+  // Avoid applying full power against sharply steered wheels during taxi.
+  // At a straight takeoff roll the standard engine spool is unchanged.
+  if(taxi&&Math.abs(steer)>.18&&forward>.03){
+    const cap=TYPES[a.type].kind==='prop'?.35:.42;
+    throttle=Math.min(throttle,cap+(1-cap)*Math.max(0,1-Math.abs(steer)*2));
+  }
+  const stopped=grounded&&backward>.3&&forward<.03&&brake<.05&&throttle<.02&&Math.abs(speed)<.5;
+  a.pushbackHold=stopped?Math.min(.35,(a.pushbackHold||0)+dt):a.pushback&&grounded&&backward>.3&&forward<.03&&brake<.05?.35:0;
+  const pushback=grounded&&backward>.3&&forward<.03&&brake<.05&&throttle<.02&&a.pushbackHold>=.35&&(a.pushback||Math.abs(speed)<.5);
+  if(grounded&&backward>.3&&!pushback&&throttle<.02)brake=1;
+  if(grounded&&speed<-.12&&!pushback)brake=1;
+  if(pushback)throttle=0;
+  return {throttle,brake,pushback,taxi};
+}
 // inp: {pitch (+ = pull), roll (+ = right), yaw (+ = right), throttle (0..1), brake 0..1, flaps 0..1, gear bool, assist (default on)}
 // env: {ground(x, y) -> z, water(x, y) -> bool, wind [x, y, z], gust [x, y, z] (turbulence, m/s), solid(x, y, z) -> bool, rough(x, y) -> bool (grass)}
 // Returns events of this step: {touchdown (m/s down), scrape, crash: reason, stall}.
@@ -86,7 +114,24 @@ function substep(a, inp, dt, env, out) {
   if (inp.throttle != null) a.throttle = clamp(inp.throttle, 0, 1);
   if (inp.flaps != null) a.flapSet = T.noFlaps ? 0 : clamp(inp.flaps, 0, 1); if (inp.gear != null) a.gearDown = T.fixedGear || !!inp.gear || a.onGround;
   a.flaps += clamp(a.flapSet - a.flaps, -dt * .22, dt * .22); a.gear += clamp((a.gearDown ? 1 : 0) - a.gear, -dt * .3, dt * .3);
-  a.brake = (inp.brake || 0) > .05;
+  const speed=signedGroundSpeed(a);
+  const supported=a.onGround&&a.gear>.9&&(a.wheels[1]+a.wheels[2]>.001);
+  const reverseRequest=!!inp.pushback&&supported&&a.throttle<.03&&(inp.brake||0)<.05&&(a.pushback||Math.abs(speed)<.6)&&Math.hypot(a.v[0],a.v[1])<2.6;
+  const noseForward=rotate(a.q,[1,0,0]),flatLength=Math.hypot(noseForward[0],noseForward[1])||1;
+  const flat=[noseForward[0]/flatLength,noseForward[1]/flatLength];
+  a.pushbackBlocked=false;
+  if(reverseRequest){
+    // A fictional ground crew pushes from idle. Stop before solid objects,
+    // water or the map edge; never teleport or apply reverse engine thrust.
+    const look=Math.max(.35,-speed*.5);
+    a.pushbackBlocked=hullPoints(T).some(([x,y,z])=>{
+      const p=rotate(a.q,[x,y,z]),px=a.x+p[0]-flat[0]*look,py=a.y+p[1]-flat[1]*look,pz=a.z+p[2];
+      return env.solid?.(px,py,pz)||env.water?.(px,py)||env.contains&&!env.contains(px,py);
+    });
+  }
+  a.pushback=reverseRequest&&!a.pushbackBlocked;
+  const brakeInput=Math.max(inp.brake||0,a.pushbackBlocked||supported&&speed<-.12&&!a.pushback?1:0);
+  a.brake = brakeInput > .05;
   const wind = env.wind || [0, 0, 0], gust = env.gust || [0, 0, 0], rho = density(a.z);
   const vb = unrotate(a.q, [a.v[0] - wind[0] - gust[0], a.v[1] - wind[1] - gust[1], a.v[2] - wind[2] - gust[2]]), V = Math.hypot(...vb), qbar = .5 * rho * V * V, qS = qbar * T.S;
   a.airspeed = V; const alpha = V > 1 ? Math.atan2(-vb[2], Math.max(.01, Math.abs(vb[0]))) * (vb[0] < 0 ? -1 : 1) : 0, beta = V > 1 ? vb[1] / V : 0; a.alpha = alpha; a.beta = beta;
@@ -143,12 +188,18 @@ function substep(a, inp, dt, env, out) {
     load += N; let dir = Math.atan2(fw[1], fw[0]); if (i === 0) dir += -clamp(inp.yaw || inp.roll || 0, -1, 1) * mix(.95, .04, smooth(2, 32, V)); // nose (or tail) wheel steers
     if (i === 0 && T.tail) dir += 2 * clamp(inp.yaw || inp.roll || 0, -1, 1) * mix(.95, .04, smooth(2, 32, V));
     const cx = Math.cos(dir), cy = Math.sin(dir), along = vp[0] * cx + vp[1] * cy, across = -vp[0] * cy + vp[1] * cx, wet = env.wet ? .7 : 1;
-    const roll = (env.rough?.(px, py) ? .06 : 0) + (i || T.tail ? .016 : .02), brk = i ? (inp.brake || 0) * T.brake * wet : 0;
+    const roll = (env.rough?.(px, py) ? .06 : 0) + (i || T.tail ? .016 : .02), brk = i ? brakeInput * T.brake * wet : 0;
     const fx = -clamp(along * mw / dt * .25, -(roll + brk) * N, (roll + brk) * N), fy = -clamp(across * mw / dt * .12, -.75 * wet * N, .75 * wet * N);
     touch.push([p, [fx * cx - fy * cy, fx * cy + fy * cx, N]]);
   } else a.wheels = [0, 0, 0];
   a.onGround = touch.length > 0;
   let Fw = R(F); Fw[2] -= W;
+  if(a.pushback&&touch.length>=2){
+    // Bounded low-speed tow force; aircraft support, mass, tires, and
+    // steering remain in the same rigid-body simulation.
+    const tow=clamp((-PUSHBACK_SPEED-speed)*m*3-thrust,-m*2.2,m*1.5);
+    Fw[0]+=flat[0]*tow;Fw[1]+=flat[1]*tow;
+  }else if(!a.onGround)a.pushback=false;
   for (const [p, f] of touch) { Fw = Fw.map((v, i) => v + f[i]); const mo = [p[1] * f[2] - p[2] * f[1], p[2] * f[0] - p[0] * f[2], p[0] * f[1] - p[1] * f[0]]; M = M.map((v, i) => v + mo[i]); }
   // Anything else that touches: a wing tip, the tail, the belly.
   const fast = Math.hypot(...a.v);
@@ -167,7 +218,7 @@ function substep(a, inp, dt, env, out) {
   if (a.health <= 0) return crash(a, out, 'fell apart');
   const Mb = unrotate(a.q, M);
   for (let i = 0; i < 3; i++) a.w[i] = clamp(a.w[i] + (acc[i] + Mb[i] / T.I[i]) * dt, -9, 9);
-  if (a.onGround) { a.w[0] *= 1 - dt * 1.2; a.w[1] *= 1 - dt * .8; a.w[2] *= 1 - dt * .6; if (V < 1.2 && !a.throttle) a.v = [a.v[0] * (1 - 2 * dt), a.v[1] * (1 - 2 * dt), a.v[2]]; }
+  if (a.onGround) { a.w[0] *= 1 - dt * 1.2; a.w[1] *= 1 - dt * .8; a.w[2] *= 1 - dt * .6; if (V < 1.2 && !a.throttle && !a.pushback) a.v = [a.v[0] * (1 - 2 * dt), a.v[1] * (1 - 2 * dt), a.v[2]]; }
   a.load += ((F[2] + (load ? load * .9 : 0)) / W - a.load) * Math.min(1, dt * 8);
   for (let i = 0; i < 3; i++) a.v[i] += Fw[i] / m * dt;
   a.x += a.v[0] * dt; a.y += a.v[1] * dt; a.z += a.v[2] * dt;

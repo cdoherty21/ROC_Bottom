@@ -10,7 +10,7 @@ def serve(path):
     s=http.server.ThreadingHTTPServer(('127.0.0.1',0),partial(Handler,directory=str(path)))
     threading.Thread(target=s.serve_forever,daemon=True).start()
     return s,'http://127.0.0.1:'+str(s.server_port)+'/'
-FREEZE="""()=>{const R=roc3d;R.clock().hour=13;R.clock().running=false;R.weather().set({...R.shell().settings,time:'day',weather:'sun',season:'summer',clock:'frozen'});R.weather().setSky({a:'day',b:'day',t:0});}"""
+FREEZE="""async()=>{const R=roc3d,ver=(await fetch('release.json').then(q=>q.json())).version,{WET,SNOW,NIGHT}=await import('./weather.js?v='+ver),w=R.weather();R.clock().hour=13;R.clock().running=false;w.set({...R.shell().settings,time:'day',weather:'sun',season:'summer',clock:'frozen'});w.setSky({a:'day',b:'day',t:0});WET.value=SNOW.value=NIGHT.value=0;w.tick(0);if(w.kind!=='sun'||w.season!=='summer'||WET.value!==0||SNOW.value!==0||NIGHT.value!==0)throw Error('Weather did not settle to matched dry daylight');}"""
 CAPTURE="""v=>{const R=roc3d;const z=R.walkGround(v.x,v.y)+v.h;R.camera.position.set(v.x,z,-v.y);R.camera.lookAt(v.x-Math.sin(v.yaw)*Math.cos(v.pitch),z+Math.sin(v.pitch),-v.y-Math.cos(v.yaw)*Math.cos(v.pitch));R.camera.fov=v.fov;R.camera.updateProjectionMatrix();R.camera.updateMatrixWorld();const sky=R.scene.children.find(o=>o.material?.uniforms?.cover&&o.material?.uniforms?.cloudDark&&o.material?.uniforms?.sunDir);if(sky)sky.position.copy(R.camera.position);R.renderer.compile(R.scene,R.camera);const t=[];let data=null;for(let i=0;i<5;i++){const t0=performance.now();R.renderer.render(R.scene,R.camera);data=R.renderer.domElement.toDataURL('image/png');t.push(performance.now()-t0);}return {data,t,draws:R.renderer.info.render.calls,triangles:R.renderer.info.render.triangles,px:R.effects().pixelRatio};}"""
 VIEWS=[{'x':9742.5,'y':-6073.6,'h':1.72,'yaw':1.37,'pitch':-.045,'fov':67},{'x':9500.0,'y':-6121.0,'h':1.72,'yaw':-1.4,'pitch':-.045,'fov':67},{'x':9815.8,'y':-5958.0,'h':1.72,'yaw':0.0,'pitch':-.045,'fov':67}]
 SEG=[[9567.759,-6107.81],[9761.183,-6069.95]]
@@ -35,13 +35,14 @@ def inspect(browser,base,label):
             page.evaluate(FREEZE);page.evaluate("v=>roc3d.setView(v)",v)
             cid=f"256:{math.floor(v['x']/256)}:{math.floor(v['y']/256)}"
             page.wait_for_function("id=>roc3d.chunks.get(id)?.group",arg=cid,timeout=120000)
-            page.wait_for_timeout(500)
+            page.wait_for_timeout(500);page.evaluate(FREEZE)
             shot=page.evaluate(CAPTURE,v);img=Image.open(io.BytesIO(base64.b64decode(shot.pop('data').split(',',1)[1]))).convert('RGB')
             img.save(OUT/f'{label}-{i}.png');captures.append(shot)
             if i==0:state=page.evaluate(CORE,SEG)
             print(label,'view',i,shot,flush=True)
         page.evaluate("()=>{roc3d.setView(null);roc3d.respawnAt({x:9605,y:-6097,name:'Crescent traverse'},[])}")
         page.wait_for_function("roc3d.me.ready&&!roc3d.travel()",timeout=180000)
+        page.evaluate(FREEZE)
         a=page.evaluate(WALK,SEG)
         walk=page.evaluate("""a=>{const R=roc3d,m=R.me;for(let i=0;i<160;i++)R.step(1/60);R.keys.clear();return {distance:Math.hypot(m.x-a.x,m.y-a.y),progress:(m.x-a.x)*a.dx+(m.y-a.y)*a.dy,solid:R.characterSolid(m.x,m.y,m.z),z:m.z,ground:R.walkGround(m.x,m.y,m.z)};}""",a)
         a=page.evaluate(DRIVE,SEG);assert a['driving'],a
