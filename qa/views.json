@@ -2934,6 +2934,132 @@
     630
    ],
    "quality": "low"
+  },
+  "signals-chestnut-broad": {
+   "note": "Heading south on Chestnut Street at Broad Street, as in the owner's photograph",
+   "x": -579.5,
+   "y": 291,
+   "h": 1.5,
+   "yaw": 182,
+   "pitch": 13,
+   "fov": 70,
+   "time": "day",
+   "hour": 11,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "signals-chestnut-court": {
+   "note": "Chestnut Street at Court Street",
+   "x": -577.5,
+   "y": 196,
+   "h": 1.6,
+   "yaw": 184,
+   "pitch": 14,
+   "fov": 72,
+   "time": "day",
+   "hour": 11,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "signals-main-clinton": {
+   "note": "Main Street at Clinton Avenue",
+   "x": -858,
+   "y": 491,
+   "h": 1.6,
+   "yaw": 268,
+   "pitch": 14,
+   "fov": 72,
+   "time": "day",
+   "hour": 11,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "signals-fairport": {
+   "note": "South Main Street at Church Street, Fairport",
+   "x": 12347,
+   "y": -6398,
+   "h": 1.6,
+   "yaw": 182,
+   "pitch": 14,
+   "fov": 72,
+   "time": "day",
+   "hour": 11,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "signals-close": {
+   "note": "Close on the signals and signs at Chestnut and Broad",
+   "x": -580,
+   "y": 281,
+   "h": 1.5,
+   "yaw": 189,
+   "pitch": 16,
+   "fov": 34,
+   "time": "day",
+   "hour": 11,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "signals-pole": {
+   "note": "A pole from the sidewalk: button, walk signal, plates",
+   "x": -590,
+   "y": 262,
+   "h": 1.5,
+   "yaw": 170,
+   "pitch": 8,
+   "fov": 60,
+   "time": "day",
+   "hour": 11,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "signals-night": {
+   "note": "Signals at night",
+   "x": -579.5,
+   "y": 291,
+   "h": 1.5,
+   "yaw": 182,
+   "pitch": 13,
+   "fov": 70,
+   "time": "night",
+   "hour": 22,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
   }
  },
  "parcel-five-turf": {
