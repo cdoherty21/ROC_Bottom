@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {carActionPose, vehiclePoint, doorVolumes, partitionPanel} from '../action_core.mjs';
+import {carActionPose, occupiedActionPose, vehiclePoint, doorVolumes, partitionPanel} from '../action_core.mjs';
 import {buildCar, BODIES} from '../car_core.mjs';
 
 const start=carActionPose('enter',0), end=carActionPose('enter',1);
@@ -8,6 +8,14 @@ for(let p=0;p<=1;p+=.01){
   const a=carActionPose('enter',p),b=carActionPose('exit',1-p);
   for(const key of Object.keys(a)){assert.ok(a[key]>=0&&a[key]<=1);assert.ok(Math.abs(a[key]-b[key])<1e-12);}
   if(a.seat>.2&&a.seat<.8)assert.ok(a.door>.95,'door is open before the player crosses the sill');
+}
+const occupiedStart=occupiedActionPose(0),occupiedEnd=occupiedActionPose(1);
+assert.equal(occupiedStart.driver.seat,1);assert.equal(occupiedEnd.driver.seat,0);
+assert.equal(occupiedStart.door,0);assert.equal(occupiedEnd.door,1);
+for(let i=0;i<=100;i++){const p=occupiedActionPose(i/100);
+  assert.equal(p.actor.seat,0,'player never enters occupied seat');
+  if(p.emerge>.001)assert.ok(p.door>.99);
+  for(const value of [...Object.values(p.actor),...Object.values(p.driver)])assert.ok(value>=0&&value<=1);
 }
 assert.deepEqual(vehiclePoint({x:2,y:3,heading:0},1,4),{x:6,y:4});
 // Every generative passenger body's door spec is finite, nonempty,

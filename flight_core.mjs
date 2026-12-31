@@ -58,7 +58,15 @@ export function createAircraft(type = 'skylark', x = 0, y = 0, z = 0, heading = 
     stick: [0, 0, 0], alpha: 0, beta: 0, airspeed: s, load: 1, stall: 0, onGround: !o.speed, wheels: [0, 0, 0], health: 100, crashed: false, spoiler: 0, reverse: 0, t: 0, prop: 0};
 }
 export function restPitch(T) { return Math.atan2(.62 * T.h, T.main[0] - T.nose); } // tail-wheel aircraft sit nose up
-function wheelPoints(T) { const g = T.tail ? .62 : 0; return [[T.nose, 0, -T.h + (T.tail ? T.h * g : 0)], [T.main[0], T.main[1], -T.h], [T.main[0], -T.main[1], -T.h]]; }
+export function wheelPoints(T) { const g = T.tail ? .62 : 0; return [[T.nose, 0, -T.h + (T.tail ? T.h * g : 0)], [T.main[0], T.main[1], -T.h], [T.main[0], -T.main[1], -T.h]]; }
+// Match visual suspension to the completed rigid body pose. Springs use
+// vertical penetration; local gear strut travel divides by its vertical
+// projection, so a banked aircraft's visible wheels land on the same grade.
+export function wheelTravel(a,ground){
+ const up=rotate(a.q,[0,0,1])[2];
+ if(a.gear<=.6||up<.35)return [0,0,0];
+ return wheelPoints(TYPES[a.type]).map(r=>{const p=rotate(a.q,r),h=ground(a.x+p[0],a.y+p[1]);return Number.isFinite(h)?Math.max(0,(h-a.z-p[2])/up):0;});
+}
 function hullPoints(T) { const L = T.len, up = T.kind === 'jet' ? .02 : .05, belly = T.h > 2.9 ? -T.h * .55 : -T.h * .5; return [[L * .46, 0, 0, 'nose'], [-L * .5, 0, L * .06, 'tail'], [-L * .1, T.b / 2, T.b * up, 'wing'], [-L * .1, -T.b / 2, T.b * up, 'wing'], [L * .12, 0, belly, 'belly'], [-L * .16, 0, belly, 'belly'], [-L * .1, 0, L * .2, 'fin']]; }
 
 // inp: {pitch (+ = pull), roll (+ = right), yaw (+ = right), throttle (0..1), brake 0..1, flaps 0..1, gear bool, assist (default on)}
