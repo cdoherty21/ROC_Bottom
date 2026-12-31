@@ -696,6 +696,17 @@ function weightedPick(a, total, rand) {
   return a.at(-1);
 }
 const BUS_EXTRA = 6; // bus riders may briefly push the crowd this far over maxPeds
+// Fictional daily service windows, not actual organizations' routes or timetables.
+export function serviceRoleAt(e,p,hour,sites=[],active=[]){
+  const h=Number(hour);if(!Number.isFinite(h)||!['residential','tertiary','unclassified','living_street'].includes(e.highway)||e.len<40)return null;
+  const t=e.driveTags||{};if(t.bridge&&t.bridge!=='no'||t.tunnel&&t.tunnel!=='no'||['private','no'].includes(t.access))return null;
+  const near=kind=>sites.some(s=>s.kind===kind&&Math.hypot(p.x-s.x,p.y-s.y)<160);
+  if(!active.includes('school')&&((h>=7&&h<9)||(h>=14&&h<16))&&near('school'))return 'school';
+  if(!active.includes('mail')&&h>=9&&h<16&&e.highway==='residential'&&near('home'))return 'mail';
+  return null;
+}
+export function serviceStopAt(e,s){return Math.min(e.len-20,s+18);}
+export function serviceGreeting(role){return role==='mail'?'Morning! Just making my rounds.':'Keeping the neighborhood moving today.';}
 export class Traffic {
   // busHub {x, y}: the bus station. Buses start there, loop through nearby streets, stop every few hundred
   // metres (and at the hub) to let pedestrians off and on, and turn back toward the hub when far away.
@@ -809,6 +820,24 @@ export class Traffic {
       if(!ctx.hidden(ahead.x,ahead.y))return slot;
     }
     return fallback;
+  }
+  // Service arrivals use a bounded shortlist of the same public-road slots,
+  // rather than hoping a regular AADT-weighted arterial arrival is suitable.
+  pickServiceSpot(P,ctx){
+    if(!this.regional||this.cars.filter(c=>c.service).length>=2)return null;
+    const active=this.cars.map(c=>c.service),{slots}=this.localCarDemand(P);
+    let best=null;
+    for(const slot of slots){
+      const {p,e,s}=slot,d=Math.hypot(p.x-P.x,p.y-P.y);
+      if(d<32||d>119||s<9||s>e.len-9)continue;
+      const role=serviceRoleAt(e,p,this.hour,this.serviceSites,active);
+      if(!role||!this.carSpawnClear(p,ctx,role==='school'?15:12))continue;
+      const half=role==='school'?6.2:3.1;
+      if(![-half,half].every(offset=>{const x=p.x+Math.cos(p.heading)*offset,y=p.y+Math.sin(p.heading)*offset;return ctx.hidden(x,y)&&ctx.carSpawnAllowed?.(x,y)!==false&&ctx.carPathAllowed?.(x,y,p.heading,role==='school')!==false;}))continue;
+      const ahead=lanePoint(e,Math.min(e.len,s+25),laneFor(e,slot.laneIndex),along),score=(ctx.hidden(ahead.x,ahead.y)?0:30)-Math.abs(d-65);
+      if(!best||score>best.score)best={...slot,role,score};
+    }
+    return best;
   }
   // Through routes favour the same street and main roads. Service alleys are
   // occasional destinations, not the default path. Existing pedestrian routing is separate.
@@ -1069,7 +1098,7 @@ export class Traffic {
     }
     p.pace = paceFor(p.persona) * (.9 + this.rand() * .2); p.speed = p.pace; p.act = null; p.actT = 0; p.wary = 0; p.motion = 0; this.pedJourney(p); return p; }
   // The player talks to a pedestrian: they stop, turn to face the player, and listen for a few seconds.
-  talkTo(p, at) { if (!['walk', 'wait'].includes(p.state)) return false; p.act = 'listen'; p.actT = 4; p.heading = Math.atan2(at.y - p.y, at.x - p.x); return true; }
+  talkTo(p, at) { if (!['walk', 'wait','service'].includes(p.state)) return false; p.act = 'listen'; p.actT = 4; p.heading = Math.atan2(at.y - p.y, at.x - p.x); return true; }
   // A pedestrian hit by a car or knocked over: falls, slides a little, lies there, gets up and runs off.
   knock(p, fromX, fromY, strength = 5) {
     if (p.state === 'down') return false;
@@ -1153,11 +1182,11 @@ export class Traffic {
       if (retiring) { this.cars.splice(this.cars.indexOf(retiring), 1); this.nextRetire = this.t + 1.2; }
     } else if (carCount < maxCars && this.t >= (this.nextCarSpawn || 0)) {
       this.nextCarSpawn = this.t + .35;
-      const spot = this.pickCarSpot(P, ctx);
+      const spot = this.pickServiceSpot(P,ctx)||this.pickCarSpot(P, ctx);
       if (spot) {
         const {e, s, p, laneIndex} = spot;
-        const serial=this.nextId++,id='car'+serial,kind=TRAFFIC_MIX[serial%TRAFFIC_MIX.length];
-        this.cars.push({id,kind,fuelLitres:initialFuel(kind,this.fuelSeed+':'+id),e,s,laneIndex,speed:Math.min(5,e.speed*.5),
+        const serial=this.nextId++,id='car'+serial,service=spot.role||null,kind=service==='mail'?'van':service==='school'?'bus':TRAFFIC_MIX[serial%TRAFFIC_MIX.length];
+        this.cars.push({id,kind,service,serviceNext:this.t+8,fuelLitres:initialFuel(kind,this.fuelSeed+':'+id),e,s,laneIndex,speed:Math.min(5,e.speed*.5),
           pace: .85 + this.carRand() * .15, wait: 0, ...p, color: Math.floor(this.carRand() * 20)});
       }
     }
@@ -1171,7 +1200,7 @@ export class Traffic {
     }
     const allowArrival = !this.regional || this.t >= (this.nextPedSpawn || 0);
     if (allowArrival && this.regional) this.nextPedSpawn = this.t + .22;
-    for (let tries = 0; allowArrival && this.peds.length < maxPeds && tries < (this.regional?2:3); tries++) {
+    for (let tries = 0; allowArrival && this.peds.length < maxPeds-(this.cars.some(c=>c.service==='mail')&&!this.peds.some(p=>p.state==='service')?1:0) && tries < (this.regional?2:3); tries++) {
       // Existing actor budget, existing hidden/sidewalk checks. One ordinary
       // arrival can have an open public destination, otherwise a normal trip.
       const destinations=tries===0&&this.t>=(this.nextShopArrival||0)&&!ctx.rain&&ctx.ambientShops?.filter(sh=>
@@ -1206,7 +1235,7 @@ export class Traffic {
       }
       this.peds.push(pedestrian);
     }
-    const obstacles = [...ctx.obstacles, ...this.peds.map(p => ({x: p.x, y: p.y, r: .4})), ...this.cars.map(c => ({x: c.x, y: c.y, r: c.bus ? 3 : 1.6, id: c.id, heading: c.heading, vehicle: true, bus: c.bus}))];
+    const obstacles = [...ctx.obstacles, ...this.peds.map(p => ({x: p.x, y: p.y, r: .4})), ...this.cars.map(c => ({x: c.x, y: c.y, r: c.bus||c.service==='school' ? 3 : 1.6, id: c.id, heading: c.heading, vehicle: true, bus: c.bus||c.service==='school'}))];
     // Reserve a mapped junction while a car is physically traversing its
     // connector. Conflicting approaches wait outside the intersection instead
     // of meeting nose-to-nose on mutually blocking curves.
@@ -1244,8 +1273,8 @@ export class Traffic {
         const options=[preferred,...alternatives].filter(Boolean).slice(0,4);
         let chosen=null,curve=null;
         for(const next of options){
-          curve=makeTrafficTurn(c.e,next,lane,laneFor(next,c),along,c.bus,ctx.carPathAllowed);
-          if(curve&&curve.startS<c.s)curve=makeTrafficTurn(c.e,next,lane,laneFor(next,c),along,c.bus,ctx.carPathAllowed,c.s);
+          curve=makeTrafficTurn(c.e,next,lane,laneFor(next,c),along,(c.bus||c.service==='school'),ctx.carPathAllowed);
+          if(curve&&curve.startS<c.s)curve=makeTrafficTurn(c.e,next,lane,laneFor(next,c),along,(c.bus||c.service==='school'),ctx.carPathAllowed,c.s);
           if(curve){chosen=next;break;}
         }
         c.plan={next:chosen||preferred||null,curve:chosen?curve:null,retry:this.t+2};
@@ -1281,6 +1310,28 @@ export class Traffic {
           }
         }
       }
+      if(c.service&&c.serviceDwell>0){
+        c.speed=0;c.held=true;c.serviceDwell-=dt;
+        if(c.serviceDwell<=0){c.serviceNext=this.t+28;c.serviceStop=null;}
+        continue;
+      }
+      if(c.service&&!c.turning&&!c.plan&&this.t>=c.serviceNext&&c.s>12&&c.s<c.e.len-40&&!c.serviceStop){
+        const stop=serviceStopAt(c.e,c.s);
+        const start=this.pedPoint(c.e,stop,c.e.half+2.2,ctx),end=this.pedPoint(c.e,stop+5,c.e.half+2.2,ctx);
+        if(start&&end&&ctx.sidewalk?.(start.x,start.y)===true&&ctx.sidewalk?.(end.x,end.y)===true&&this.pedTrace(start,end,ctx)){
+          c.serviceStop={e:c.e,s:stop,start,end};
+        }else c.serviceNext=this.t+12;
+      }
+      if(c.serviceStop?.e!==c.e||c.turning||c.serviceStop&&c.s>c.serviceStop.s+1)c.serviceStop=null;
+      if(c.serviceStop&&Math.abs(c.s-c.serviceStop.s)<1&&c.speed<.55){
+        c.speed=0;c.serviceDwell=c.service==='mail'?13:6;c.held=true;
+        if(c.service==='mail'&&this.peds.length<maxPeds&&!this.peds.some(p=>p.state==='service')&&!this.peds.some(p=>Math.hypot(p.x-c.serviceStop.start.x,p.y-c.serviceStop.start.y)<1.4)){
+          const {start,end}=c.serviceStop;
+          const p=this.person({id:'ped'+this.nextId++,e:c.e,s:c.s,state:'service',flee:0,look:Math.floor(this.rand()*128),...start},ctx);
+          p.persona='mailCarrier';p.serviceTask={vehicle:c.id,start,end,phase:'out',left:12};this.peds.push(p);
+        }
+        continue;
+      }
       if (c.bus && c.state === 'stop') { // doors open: wait, then pull away
         c.speed = Math.max(0, c.speed - 9 * dt); c.dwell -= dt;
         consumeFuel(c,{dt,engine:c.fuelLitres>0,rain:ctx.rain});
@@ -1295,8 +1346,9 @@ export class Traffic {
         if (!c.turning&&c.toStop <= 0 && c.speed < 6 && c.s > 12 && c.s < c.e.len - 15) { this.busStop(c, ctx); continue; }
       }
       const cruise = c.e.speed * (c.pace || 1) * (ctx.rain ? .86 : 1);
-      const clearance = (c.bus ? 7 : 4) + c.speed * (this.regional ? (ctx.rain ? 1.65 : 1.1) : (ctx.rain ? .75 : .45));
+      const clearance = (c.bus||c.service==='school' ? 7 : 4) + c.speed * (this.regional ? (ctx.rain ? 1.65 : 1.1) : (ctx.rain ? .75 : .45));
       let want = c.bus ? Math.min(cruise, c.toStop < 25 ? 4 : 11) : cruise;
+      if(c.serviceStop){want=Math.min(want,approachSpeed(c.serviceStop.s-c.s,0,3));c.held=true;}
       if (block < Infinity) want = Math.min(want, Math.max(0, (block - clearance) * 1.2));
       if(curve){
         const turnSpeed=curve.maxSpeed*(ctx.rain?.78:1);
@@ -1311,8 +1363,8 @@ export class Traffic {
       }
       // Junction ahead: stop at the line for red (and for yellow when there is room to stop), and come to a
       // full stop at stop signs, then go when the junction is clear (first come, first served).
-      const ctl = junction(c.e.to), line = c.e.len - c.s - (c.e.to.out.reduce((m, o) => Math.max(m, o.half), 0) + 1.5) - (c.bus ? 5 : 2.2);
-      c.held = reserved;
+      const ctl = junction(c.e.to), line = c.e.len - c.s - (c.e.to.out.reduce((m, o) => Math.max(m, o.half), 0) + 1.5) - (c.bus||c.service==='school' ? 5 : 2.2);
+      c.held = reserved||!!c.serviceStop;
       if (!c.turning&&ctl && line > -1 && line < 60) {
         let stop = false;
         if (ctl.kind === 'signal') { const st = signalFor(c.e, this.t); stop = st === 'red' || (st === 'yellow' && c.speed * c.speed / 10 < line - 1); }
@@ -1344,7 +1396,7 @@ export class Traffic {
       const brake=block<clearance+1||c.held?9:c.bus?4:5;
       c.speed+=Math.max(-brake*dt,Math.min((c.bus?1.5:2.4)*dt,difference));
       c.wait = c.speed < .2 && !c.held ? c.wait + dt : 0;
-      let travel=Math.max(0,c.speed*dt);
+      let travel=Math.max(0,c.speed*dt);if(c.serviceStop)travel=Math.min(travel,Math.max(0,c.serviceStop.s-c.s));
       if(curve&&(c.turning||!reserved&&c.pull<=.04&&travel>0&&c.s+travel>=curve.startS)){
         if(!c.turning){travel=Math.max(0,travel-(curve.startS-c.s));c.s=curve.startS;c.turning=true;c.turnS=0;turnOwners.set(junctionKey,c.id);}
         c.turnS=Math.min(curve.len,(c.turnS||0)+travel);
@@ -1397,6 +1449,15 @@ export class Traffic {
         if (!ctx.blocked || !ctx.blocked(nx, ny)) { p.x = nx; p.y = ny; p.motion = 3.6; }
         p.heading = Math.atan2(dy, dx);
         if (p.flee <= 0) { p.state = 'walk'; if(!this.pedRejoin(p,ctx)) {p.state='recover';p.retry=1;} }
+        continue;
+      }
+      if(p.state==='service'){
+        const job=p.serviceTask;job.left-=dt;
+        if(p.actT>0){p.actT-=dt;if(p.actT<=0)p.act=null;continue;}
+        if(job.phase==='out'&&this.pedMove(p,job.end,1.25,dt,ctx,true)){job.phase='wait';job.dwell=1;}
+        else if(job.phase==='wait'&&(job.dwell-=dt)<=0)job.phase='back';
+        if(job.phase==='back'&&this.pedMove(p,job.start,1.25,dt,ctx,true)){p.gone=true;continue;}
+        if(job.left<=0||!this.cars.some(c=>c.id===job.vehicle)){p.state='walk';p.serviceTask=null;if(!this.pedRejoin(p,ctx)){p.state='recover';p.retry=1;}}
         continue;
       }
       if (p.state === 'board') { // walking to an open bus door

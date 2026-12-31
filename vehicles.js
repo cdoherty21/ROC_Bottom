@@ -90,3 +90,52 @@ export function trafficModel(kind,color,variant,low){
   };
   return root;
 }
+
+// Original fictional municipal fleet; no manufacturer logos or real schedules.
+// Same physical envelope and contact support as the corresponding traffic class.
+export function serviceVehicleModel(role){
+  const bus=role==='school',dims=bodyDims(bus?'bus':'van'),{len:L,width:W,wheelR:R}=dims;
+  const g=new THREE.Group(),paint=bus?0xf3b827:0xeeeae2;
+  const material=(v)=>mat('service:'+v,()=>new THREE.MeshStandardMaterial({color:v,roughness:.77}));
+  const box=(w,h,d,x,y,z,c)=>{const key='svcbox:'+w+':'+h+':'+d;
+    const geo=serviceGeos.get(key)||new THREE.BoxGeometry(w,h,d);serviceGeos.set(key,geo);
+    const m=new THREE.Mesh(geo,material(c));m.position.set(x,y,z);g.add(m);return m;};
+  const black=0x242729,glass=0x526b78,lower=bus?1.16:1.05,roof=bus?2.99:2.65,front=L*.5,back=-L*.5;
+  box(W-.07,lower-.51,L-.08,0,(lower+.51)/2,0,paint);
+  const cabEnd=front-(bus?1.95:.55),rear=back+.13;
+  box(W-.12,roof-lower,cabEnd-rear,0,(roof+lower)/2,(cabEnd+rear)/2,paint);
+  box(W-.19,bus?.68:.61,bus?1.95:.52,0,bus?1.25:1.36,front-(bus?.98:.28),paint);
+  box(W-.27,.8,.045,0,bus?2.04:1.89,cabEnd+.025,glass);
+  box(.055,.8,.055,0,bus?2.04:1.89,cabEnd+.055,paint);
+  box(W-.08,.19,.17,0,.66,front-.01,black);box(W-.05,.18,.17,0,.65,back+.01,black);
+  for(const side of [-1,1]){
+    const x=side*(W/2-.013);
+    box(.045,.71,bus?.76:.84,x,bus?2.12:1.93,cabEnd-.55,glass);
+    if(bus){for(let z=cabEnd-1.65;z>rear+.5;z-=.92)box(.046,.71,.81,x,2.13,z,glass);
+      for(const y of [1.53,1.40,.94])box(.025,.065,L-1.8,x,y,-.7,black);
+    }else{
+      box(.03,.15,L-1.04,x,1.29,-.12,0x264e81);box(.03,.07,L-1.04,x,1.48,-.12,0xb83a41);
+      const label=serviceLabel();const panel=new THREE.Mesh(label.geometry,label.material);
+      panel.position.set(x+side*.026,1.82,-.93);panel.rotation.y=side*Math.PI/2;g.add(panel);
+    }
+    for(const [z,col] of [[front-.015,0xffe4b2],[back+.015,0x992c28]])box(.28,.13,.04,side*(W/2-.25),.94,z,col);
+  }
+  if(bus){for(const z of [front-2.01,back+.02])for(const x of [-.72,.72])box(.24,.19,.035,x,2.76,z,0xa6322f);}
+  else {box(.03,1.5,.03,0,1.79,back-.03,black);box(.17,.05,.045,.2,1.58,back-.04,black);}
+  const wheels=[];
+  const tireKey='service-tire:'+R,tire=serviceGeos.get(tireKey)||new THREE.CylinderGeometry(R,R,.23,16).rotateZ(Math.PI/2);serviceGeos.set(tireKey,tire);
+  const rimKey='service-rim:'+R,rim=serviceGeos.get(rimKey)||new THREE.CylinderGeometry(R*.63,R*.63,.245,16).rotateZ(Math.PI/2);serviceGeos.set(rimKey,rim);
+  for(const x of [-W/2+.10,W/2-.10])for(const z of [front-(bus?2.8:1.07),back+(bus?2.7:1.12)]){
+    const w=new THREE.Group();w.position.set(x,R,z);w.add(new THREE.Mesh(tire,material(0x25272a)),new THREE.Mesh(rim,material(0x8b9092)));g.add(w);wheels.push(w);
+  }
+  g.userData={wheels,dims,kind:bus?'bus':'van',body:bus?'bus':'van',name:bus?'ROC School Bus':'ROC Mail'};
+  return grounded(g,'service:'+role);
+}
+const serviceGeos=new Map();let serviceLabelArt;
+function serviceLabel(){
+  if(serviceLabelArt)return serviceLabelArt;
+  const canvas=document.createElement('canvas');canvas.width=256;canvas.height=64;
+  const c=canvas.getContext('2d');c.fillStyle='#eeeae2';c.fillRect(0,0,256,64);c.fillStyle='#254b79';c.font='bold 38px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('ROC MAIL',128,34);
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+  return serviceLabelArt={geometry:new THREE.PlaneGeometry(1.65,.41),material:new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide})};
+}
