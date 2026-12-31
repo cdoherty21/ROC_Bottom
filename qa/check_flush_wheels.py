@@ -27,7 +27,7 @@ with sync_playwright() as p:
   try:
    page.add_init_script("""localStorage.setItem('roc.settings.v1',JSON.stringify({season:'fall',weather:'sun',time:'day',clock:'frozen',look:2,radio:false,hints:false,volume:0}));localStorage.setItem('roc.save.v1',JSON.stringify({v:1,player:{x:-5609,y:-3818,heading:0},hour:13,health:100}));localStorage.setItem('roc.missions.v1','{"seenIntro":true}');""")
    start=time.monotonic();page.goto(f"http://127.0.0.1:{server.server_address[1]}/?start=0&quality=low",wait_until="domcontentloaded")
-   page.wait_for_function("roc3d?.me?.ready&&roc3d.flight?.airport",timeout=240000)
+   page.wait_for_function("window.roc3d?.me?.ready&&roc3d.flight?.airport",timeout=240000)
    startupMs=(time.monotonic()-start)*1000;ready=page.evaluate("""()=>{const r=roc3d; r.clock().running=false;r.clock().hour=13;r.weather().set({...r.shell().settings,time:'day',weather:'sun',clock:'frozen',season:'fall'});const f=r.flight,t=performance.now(),wasBuilt=f.airport.built;f.airport.ready();const readyMs=performance.now()-t;f.spawn('skylark',-5820,-3138,0,{gear:1});for(let i=0;i<240;i++)f.step(1/60);return {readyMs,wasBuilt};}""")
    page.wait_for_function("roc3d.flight.craft?.a?.onGround",timeout=90000);page.wait_for_timeout(1100)
    plane=paint_and_tires(page);plane.update(ready);plane['startupMs']=startupMs;print(name,"plane",plane,flush=True)
