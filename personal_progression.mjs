@@ -9,7 +9,7 @@ const ids=v=>Array.isArray(v)?[...new Set(v.filter(safeId))]:[];
 // Genuine colourways of the existing hoodie/fleece, pants and footwear —
 // never claim new garment meshes or home furniture.
 export const WARDROBE=Object.freeze([
-  {id:'default',name:'Original Connor',hoodie:0x366760,jeans:0x37393d,shoe:0x8c5836,price:0},
+  {id:'default',name:'Original Connor',hoodie:0x394941,jeans:0x37393d,shoe:0x8c5836,price:0},
   {id:'lake-effect',name:'Lake Effect',hoodie:0xd6bd91,jeans:0x2d3642,shoe:0x443428,price:24},
   {id:'flower-city',name:'Flower City',hoodie:0x8e3a53,jeans:0x21272e,shoe:0x61472e,price:28},
   {id:'canal-navy',name:'Canal Navy',hoodie:0x244a78,jeans:0xaaa092,shoe:0x514034,price:32}

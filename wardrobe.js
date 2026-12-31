@@ -18,7 +18,7 @@ const NEXT = {pelvis: 'spine_01', spine_01: 'spine_02', spine_02: 'spine_03', sp
   thigh_l: 'calf_l', calf_l: 'foot_l', foot_l: 'ball_l', ball_l: 'ball_leaf_l', thigh_r: 'calf_r', calf_r: 'foot_r', foot_r: 'ball_r', ball_r: 'ball_leaf_r'};
 
 // ---- body analysis (once per body)
-export function analyseBody(src) {
+export function analyseBody(src, bodyVariant='standard') {
   const g = src.geometry, P = g.attributes.position, N = g.attributes.normal, J = g.attributes.skinIndex, W = g.attributes.skinWeight, n = P.count;
   const bind = src.bindMatrix, nm = new THREE.Matrix3().getNormalMatrix(bind), names = src.boneNames;
   const bonePos = {}; names.forEach((b, i) => { bonePos[b] = new THREE.Vector3().setFromMatrixPosition(src.boneInverses[i].clone().invert()); });
@@ -43,8 +43,8 @@ export function analyseBody(src) {
   for (let i = 0; i < n; i++) { const k = key(i); if (!ids.has(k)) ids.set(k, nw++); wid[i] = ids.get(k); }
   const nb = Array.from({length: nw}, () => new Set());
   for (let k = 0; k < tri.length; k += 3) for (let e = 0; e < 3; e++) { const a = wid[tri[k + e]], b = wid[tri[k + (e + 1) % 3]]; if (a !== b) { nb[a].add(b); nb[b].add(a); } }
-  const A = {src, n, pos, nrm, bone, t, names, bonePos, minY, maxY, m, tri, wid, nw, nb: nb.map(x => [...x]), cache: new Map()};
-  reshape(A); return A;
+  const A = {src, n, pos, nrm, bone, t, names, bonePos, minY, maxY, m, tri, wid, nw, nb: nb.map(x => [...x]), cache: new Map(),bodyVariant};
+  reshape(A,bodyVariant); return A;
 }
 
 // ---- build: the pack's bodies are superhero-muscular; reshape them into an everyday build before dressing.
@@ -52,16 +52,27 @@ export function analyseBody(src) {
 // shoulders and hips blend), then a volume-keeping (Taubin) smoothing pass softens the muscle definition.
 // Hands, head and feet stay exactly as modelled.
 const BUILD = {upperarm: .72, forearm: .86, clavicle: .76, thigh: .9, calf: .93, spine_03: .87, spine_02: .9, spine_01: .95, pelvis: .99, neck_01: .93};
-function reshape(A) {
+const BUILD_VARIANT={
+  // Only named cast use these alternate bodies. Reduce exaggerated upper-arm
+  // and shoulder muscles without moving the skeleton or altering contacts.
+  slim:{upperarm:.43,forearm:.65,clavicle:.56,thigh:.80,calf:.86,spine_03:.76,spine_02:.82,spine_01:.91,pelvis:.95},
+  average:{upperarm:.50,forearm:.72,clavicle:.61,thigh:.85,calf:.90,spine_03:.82,spine_02:.87,spine_01:.95,pelvis:.98},
+  broad:{upperarm:.56,forearm:.76,clavicle:.67,thigh:.90,calf:.94,spine_03:.88,spine_02:.97,spine_01:1.06,pelvis:1.025},
+};
+function reshape(A,variant='standard') {
+  const natural=variant.startsWith('natural-'),kind=variant.replace('natural-','');
+  const anatomical={upperarm:.98,forearm:.99,clavicle:.98,thigh:.99,calf:.99,spine_03:.99,spine_02:1,spine_01:1,pelvis:1,neck_01:1};
+  const fitted={slim:{upperarm:.91,forearm:.93,clavicle:.95,thigh:.93,calf:.96,spine_03:.93,spine_02:.94,spine_01:.95,pelvis:.96},average:{},broad:{upperarm:1.05,forearm:1.04,clavicle:1.02,thigh:1.05,calf:1.02,spine_03:1.04,spine_02:1.08,spine_01:1.12,pelvis:1.06}};
+  const build=natural?{...anatomical,...fitted[kind]}:{...BUILD,...BUILD_VARIANT[variant]};
   const {pos, wid, nw, nb, names, bonePos} = A, n = A.n, rep = new Int32Array(nw).fill(-1);
   for (let i = 0; i < n; i++) if (rep[wid[i]] < 0) rep[wid[i]] = i;
   const D = new Float32Array(nw * 3), pin = new Uint8Array(nw), s = new Float32Array(nw);
   for (let w = 0; w < nw; w++) {
-    const i = rep[w], b = names[A.bone[i]], key = b.replace(/_[lr]$/, ''), f = BUILD[key];
+    const i = rep[w], b = names[A.bone[i]], key = b.replace(/_[lr]$/, ''), f = build[key];
     const reg = /^(upperarm|lowerarm)/.test(b) ? 'limb' : /^(thigh|calf|clavicle)/.test(b) ? 'limb' : f ? 'torso' : 'fixed';
     if (!f) { pin[w] = 1; continue; }
     s[w] = 1; const p = new THREE.Vector3(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
-    const fk = /^lowerarm/.test(b) ? BUILD.forearm : f;
+    const fk = /^lowerarm/.test(b) ? build.forearm : f;
     if (reg === 'limb') {
       const a = bonePos[b], c = bonePos[NEXT[b]]; if (!a || !c) continue;
       const ax = new THREE.Vector3().subVectors(c, a), t = Math.min(1, Math.max(0, p.clone().sub(a).dot(ax) / ax.lengthSq()));
@@ -83,7 +94,7 @@ function reshape(A) {
   for (let it = 0; it < 4; it++) { const S = s.slice(); for (let w = 0; w < nw; w++) if (!pin[w]) { let a = 0; for (const o of nb[w]) a += S[o]; s[w] = Math.min(S[w], a / (nb[w].length || 1)); } }
   const P = new Float32Array(nw * 3); for (let w = 0; w < nw; w++) for (let c = 0; c < 3; c++) P[w * 3 + c] = pos[rep[w] * 3 + c] + D[w * 3 + c];
   const Q = new Float32Array(nw * 3);
-  for (let it = 0; it < 40; it++) {
+  for (let it = 0; it < (natural?10:40); it++) {
     const lam = it % 2 ? -.53 : .5;
     for (let w = 0; w < nw; w++) { const L = nb[w], k = L.length; let x = 0, y = 0, z = 0; for (const o of L) { x += P[o * 3]; y += P[o * 3 + 1]; z += P[o * 3 + 2]; }
       const g = k ? lam * s[w] : 0; Q[w * 3] = P[w * 3] + g * (x / (k || 1) - P[w * 3]); Q[w * 3 + 1] = P[w * 3 + 1] + g * (y / (k || 1) - P[w * 3 + 1]); Q[w * 3 + 2] = P[w * 3 + 2] + g * (z / (k || 1) - P[w * 3 + 2]); }
@@ -243,7 +254,7 @@ function garmentGeometry(A, kind, design) {
   const NW = A.nw, rep = new Int32Array(NW).fill(-1), on = new Uint8Array(NW);
   for (let i = 0; i < n; i++) { const w = A.wid[i]; if (rep[w] < 0) rep[w] = i; if (cov[i]) on[w] = 1; }
   const P = new Float32Array(NW * 3), Q = new Float32Array(NW * 3), lo = design.thick * m, HI = new Float32Array(NW);
-  for (let w = 0; w < NW; w++) HI[w] = (design.thick + (typeof design.ease === 'function' ? design.ease(A, rep[w], L) : design.ease ?? .02)) * m;
+  for (let w = 0; w < NW; w++) HI[w] = (design.thick + (typeof design.ease === 'function' ? design.ease(A, rep[w], L) : design.ease ?? .02)*(A.bodyVariant!=='standard'&&kind==='tee'?.65:1)) * m;
   // Hang: below the chest a sweatshirt or jacket falls straight from the chest instead of following the
   // waist. Each torso vertex gets a minimum distance so its horizontal cross-section is at least `hang`
   // times the chest's (an ellipse measured from the body, front and back separately).
@@ -307,6 +318,20 @@ function garmentGeometry(A, kind, design) {
       Q[w * 3] = bx + nx * d; Q[w * 3 + 1] = by + ny * d; Q[w * 3 + 2] = bz + nz * d;
     }
     P.set(Q);
+  }
+  // The anatomical male chest is a real body under a tee, not two
+  // isolated sculpted pecs. Bridge the fabric across the central chest
+  // with a measured horizontal envelope; never penetrate the skin.
+  if(A.bodyVariant.startsWith('natural-')&&['tee','crew'].includes(kind)){
+    const front=[],z0=A.bonePos.spine_03.z,mid=L.chest-.035*m,rx=.185*m,bands=new Map();
+    for(let w=0;w<NW;w++){const i=rep[w],x=X(A,i),y=Y(A,i),z=Z(A,i);if(!on[w]||region(A,i)!=='torso'||Math.abs(x)>rx||y<mid-.13*m||y>mid+.085*m||z<=z0+.01*m)continue;
+      const k=Math.round(y/(.018*m));front.push([w,k]);bands.set(k,Math.max(bands.get(k)||0,P[w*3+2]-z0));}
+    const chestPeak=Math.max(.04*m,...bands.values())+.004*m;
+    for(const [w,k] of front){const i=rep[w],x=X(A,i),y=Y(A,i),z=Z(A,i),local=Math.max(bands.get(k)||0,(bands.get(k-1)||0)*.98,(bands.get(k+1)||0)*.98);
+      const across=1-.22*(x/rx)**2,vertical=Math.sin(Math.PI*Math.max(0,Math.min(1,(y-(mid-.13*m))/(.215*m))));
+      const peak=local+(chestPeak-local)*Math.min(1,vertical*1.7);
+      const target=z0+peak*across,minimum=z+.008*m,t=Math.max(0,vertical)*1.00*Math.min(1,(rx-Math.abs(x))/(.035*m));
+      P[w*3+2]=Math.max(minimum,P[w*3+2]+(Math.max(minimum,target)-P[w*3+2])*t);}
   }
   // Hems, cuffs and necklines: the cut follows mesh edges and zigzags, so straighten each opening by
   // relaxing its boundary vertices along the boundary (each toward the mean of its boundary neighbours).
@@ -464,7 +489,7 @@ function hatMeshes(kind, A, colors) {
     const crown = fabricMesh(new THREE.SphereGeometry(1, 28, 12, 0, Math.PI * 2, 0, Math.PI * .5), new THREE.Vector3(r * .97, (H.top - H.c.y) * (police ? 1.25 : 1.02), r * 1.02), 'twill', [c], m);
     const brim = new THREE.Mesh(new THREE.CylinderGeometry(r * .95, r * .95, .008 * m, 24, 1, false, -Math.PI * .42, Math.PI * .84), new THREE.MeshStandardMaterial({color: police ? 0x0a0a0c : new THREE.Color(c).multiplyScalar(.75), roughness: police ? .3 : .7}));
     brim.scale.set(1, 1, 1.55); brim.position.set(0, .004 * m, r * .38); brim.rotation.x = .12;
-    const g = new THREE.Group(); g.add(crown, brim);
+    const g = new THREE.Group(); g.add(crown, brim);if(Number.isFinite(colors.hatScale))g.scale.setScalar(Math.max(.8,Math.min(1,colors.hatScale)));
     if (police) { // flat top band and a badge
       const band = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.01, r * 1.01, .035 * m, 28, 1, true), new THREE.MeshStandardMaterial({color: 0x0b0b0d, roughness: .35})); band.position.y = .018 * m; g.add(band);
       const badge = new THREE.Mesh(new THREE.CircleGeometry(.018 * m, 6), new THREE.MeshStandardMaterial({color: 0xd4af37, metalness: .9, roughness: .25})); badge.position.set(0, (H.top - H.c.y) * .55, r * 1.0); g.add(badge);
@@ -486,16 +511,49 @@ function hoodMeshes(A, color, m) {
   return out;
 }
 
+// Useful with separately modeled reference wardrobe kits, without creating
+// a duplicate body-derived top/bottom underneath the real garments.
+export function addWardrobeAccessories(model,bones,A,look,eyes,{suppressHat=false}={}){
+ if(eyes&&look.glasses)eyewear(model,bones,A,eyes,look.glasses,!!look.garmentKit);
+ if(!suppressHat&&look.outfit?.hat)for(const [mesh,at] of hatMeshes(look.outfit.hat,A,{hat:look.hat??0x2b2b30,hatScale:look.hatScale})){
+  mesh.traverse(o=>{if(o.isMesh)o.castShadow=true;});attach(model,bones,A,'Head',mesh,at);
+ }
+}
+
 // ---- dress a person. look.outfit: {top, bottom, feet, hat}; colours from the look.
-function eyewear(model, bones, A, eyes, style) {
+function eyewear(model, bones, A, eyes, style, anatomical=false) {
   // Eye vertices use a different bind transform from the body.
   const bounds = new THREE.Box3(), v = new THREE.Vector3(), pos = eyes.geometry.attributes.position;
   for (let i = 0; i < pos.count; i++) bounds.expandByPoint(v.fromBufferAttribute(pos, i).applyMatrix4(eyes.bindMatrix));
   const at = bounds.getCenter(v);
-  at.z = bounds.max.z + .012 * A.m;
-  const frame = new THREE.Group(), round = style === 'red', tint = round || style === 'smoke';
-  const rim = new THREE.MeshStandardMaterial({color:style === 'metal' ? 0xd6bb85 : 0x221e1e, roughness:.4});
-  const glass = new THREE.MeshStandardMaterial({color:round ? 0xb20f14 : 0x26313b, transparent:true, opacity:tint ? .68 : .08, depthWrite:false});
+    let bridgeDepth=null,earSupports=null;
+  if(anatomical){
+    // Actual anatomical shell, not the old mannequin's fixed 26 mm offset.
+    const skin=model.getObjectByName('native_cast_skin'),iris=model.getObjectByName('native_cast_iris');
+    if(skin&&iris){
+      const ib=new THREE.Box3(),ip=iris.geometry.attributes.position,q=new THREE.Vector3();
+      for(let i=0;i<ip.count;i++)ib.expandByPoint(q.fromBufferAttribute(ip,i).applyMatrix4(iris.bindMatrix));
+      at.y=(ib.min.y+ib.max.y)*.5;at.x=(ib.min.x+ib.max.x)*.5;
+      const sp=skin.geometry.attributes.position;
+      let nose=-Infinity;
+      const ear=[null,null],score=[-Infinity,-Infinity];
+      for(let i=0;i<sp.count;i++){
+        q.fromBufferAttribute(sp,i).applyMatrix4(skin.bindMatrix);
+        const dx=Math.abs(q.x-at.x),dy=q.y-at.y;
+        if(dx<.023*A.m&&dy>-.021*A.m&&dy<.018*A.m)nose=Math.max(nose,q.z);
+        if(dx>.062*A.m&&dy>-.024*A.m&&dy<.014*A.m&&q.z<ib.max.z-.069*A.m){
+          const side=q.x<at.x?0:1,v=dx-Math.abs(dy+.004*A.m)*.65;
+          if(v>score[side]){score[side]=v;ear[side]=q.clone();}
+        }
+      }
+      at.z=Math.max(ib.max.z+.008*A.m,Number.isFinite(nose)?nose+.0045*A.m:ib.max.z+.016*A.m);
+      bridgeDepth=Number.isFinite(nose)?Math.max(.004,(at.z-nose)/A.m):.012;
+      earSupports=ear.map((q,i)=>q?q.sub(at).multiplyScalar(1/A.m):new THREE.Vector3((i*2-1)*.078,-.010,-.136));
+    }else at.z=bounds.max.z+.020*A.m;
+  }else at.z=bounds.max.z+.012*A.m;
+  const frame = new THREE.Group(), round = style === 'red'||style==='metal-round', red=style==='red',tint = red || style === 'smoke'||style==='slim-smoke',metal=style==='metal'||style==='metal-round'||red;
+  const rim = new THREE.MeshStandardMaterial({color:metal ? 0xb6a284 : 0x322b29, roughness:.4});
+  const glass = new THREE.MeshStandardMaterial({color:red ? 0xb20f14 : style==='slim-smoke'?0x483529:0x26313b, transparent:true, opacity:tint ? .68 : .08, depthWrite:false});
   rim.userData.person = glass.userData.person = 'cloth';
   const add = (geo, mat, x, z) => {
     const part = new THREE.Mesh(geo, mat);
@@ -504,20 +562,42 @@ function eyewear(model, bones, A, eyes, style) {
     return part;
   };
   const shape = new THREE.Shape();
-  if (round) shape.absarc(0,0,.027,0,2*Math.PI);
+  if (round) shape.absarc(0,0,style==='metal-round'?.024:.027,0,2*Math.PI);
+  else if(style==='slim-smoke'){shape.moveTo(-.027,.012);shape.lineTo(.027,.012);shape.quadraticCurveTo(.029,.012,.025,-.011);shape.lineTo(-.025,-.011);shape.quadraticCurveTo(-.030,-.010,-.027,.012);}
   else {
     shape.moveTo(-.024,.018); shape.lineTo(.024,.018); shape.quadraticCurveTo(.031,.018,.026,-.012);
     shape.quadraticCurveTo(.026,-.022,-.022,-.018); shape.quadraticCurveTo(-.03,-.018,-.024,.018);
   }
   const path = new THREE.CatmullRomCurve3(shape.getPoints(12).map(p=>new THREE.Vector3(p.x,p.y,0)).slice(0,-1),true);
-  const ring = new THREE.TubeGeometry(path,40,style === 'metal' ? .0012 : .0024,5,true);
+  const ring = new THREE.TubeGeometry(path,40,metal||style==='thin-square'||style==='slim-smoke' ? .0014 : .0024,5,true);
   const lens = new THREE.ShapeGeometry(shape), arm = new THREE.BoxGeometry(.003,.004,.109);
   for (const side of [-1,1]) {
     add(ring,rim,side*.035,0);
     add(lens,glass,side*.035,0);
-    add(arm,rim,side*.069,-.054).rotation.y = -side*.14;
+    if(anatomical&&earSupports){
+      // Real temples travel from the lens hinge to the actual ear top,
+      // with a short downward curved hook behind the pinna.
+      const end=earSupports[side<0?0:1].clone(),hinge=new THREE.Vector3(side*.067,0,-.001);
+      end.x+=side*.002;end.y+=.003;
+      const mid=hinge.clone().lerp(end,.56);mid.x+=side*.002;mid.y=.001;
+      const hook=end.clone().add(new THREE.Vector3(-side*.002,-.017,-.016));
+      const curve=new THREE.CatmullRomCurve3([hinge,mid,end,hook]);
+      const temple=new THREE.Mesh(new THREE.TubeGeometry(curve,20,metal?.00155:.0019,5,false),rim);
+      frame.add(temple);
+    }else add(arm,rim,side*.069,-.054).rotation.y = -side*.14;
   }
   add(new THREE.BoxGeometry(.019,.004,.004),rim,0,0);
+  if(anatomical&&bridgeDepth!=null){
+    // Physical short nose-pad support bars make contact with the fitted
+    // bridge rather than leaving the frames visibly suspended in profile.
+    const padMat=new THREE.MeshStandardMaterial({color:metal?0xd7c7aa:0x5b5149,roughness:.62});
+    for(const side of [-1,1]){
+      const base=new THREE.Vector3(side*.010,-.002,-.001),tip=new THREE.Vector3(side*.012,-.010,-bridgeDepth);
+      const d=tip.clone().sub(base),stem=new THREE.Mesh(new THREE.CylinderGeometry(.0011,.0011,d.length(),6),rim);
+      stem.position.copy(base).addScaledVector(d,.5);stem.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());frame.add(stem);
+      const pad=new THREE.Mesh(new THREE.SphereGeometry(1,8,5),padMat);pad.scale.set(.0024,.0042,.0017);pad.position.copy(tip);pad.rotation.z=side*.3;frame.add(pad);
+    }
+  }
   frame.scale.setScalar(A.m);
   attach(model,bones,A,'Head',frame,new THREE.Matrix4().makeTranslation(at.x,at.y,at.z));
 }
@@ -542,7 +622,7 @@ export function dress(model, bones, A, look, rebindFn, shadows, eyes) {
   }
   if (TOPS[top].hood && !o.hat) for (const [b, mesh, at] of hoodMeshes(A, topC, m)) { if(mesh.material?.userData?.setFabricPalette)hoodMaterial=mesh.material;mesh.castShadow = shadows; attach(model, bones, A, b, mesh, at); }
   else if (TOPS[top].strings) for (const [b, mesh, at] of hoodMeshes(A, topC, m).slice(1)) attach(model, bones, A, b, mesh, at);
-  if (o.hat) for (const [mesh, at] of hatMeshes(o.hat, A, {hat: look.hat ?? 0x2b2b30})) { mesh.traverse(x => { if (x.isMesh) x.castShadow = shadows; }); attach(model, bones, A, 'Head', mesh, at); }
+  if (o.hat) for (const [mesh, at] of hatMeshes(o.hat, A, {hat: look.hat ?? 0x2b2b30,hatScale:look.hatScale})) { mesh.traverse(x => { if (x.isMesh) x.castShadow = shadows; }); attach(model, bones, A, 'Head', mesh, at); }
   return {body:bodyUnder(A,kinds),meshes,
     setWardrobeColors(palette){
       if(!palette||![palette.hoodie,palette.jeans,palette.shoe].every(Number.isInteger))return false;

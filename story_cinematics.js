@@ -344,7 +344,11 @@ export function createStoryCinematics({makeActor}){
       for(const p of a.list){const focus=person&&person!==p?person:a.list.find(v=>v!==p)||p;
         const look=['basement','cash'].includes(a.plan.art)?V(0,1.04,.15):a.plan.art==='cards21'?V(.12,.95,-.24):focus.pos.clone().add(V(0,focus.pose==='seated'?1.25:1.57,0));
         const speaking=p.id===speaker&&!a.done&&a.age<a.duration-.12;
-        p.anim?.update(d,{speed:0,heading:p.yaw+Math.PI/2,grounded:true,vz:0,talking:speaking,sitting:p.pose==='seated',look});
+        // Expressive reactions are deliberately silent, bounded face poses;
+        // mouth phonemes and audio lip-sync are not simulated.
+        const emotion=a.plan.art==='loss'||a.plan.art==='cards21'||a.plan.art==='cash'?'tense':
+          a.plan.set==='home'||a.plan.site==='a1Pete'?'warm':'neutral';
+        p.anim?.update(d,{speed:0,heading:p.yaw+Math.PI/2,grounded:true,vz:0,talking:speaking,emotion,sitting:p.pose==='seated',look});
         if(p.pose!=='seated'&&a.total<.25)p.anim?.plant?.(d,()=>0);
       }
       positionPhone(a.phone,Math.min(1,a.total*2.3));
