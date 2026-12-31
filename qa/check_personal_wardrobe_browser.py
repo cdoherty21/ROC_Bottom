@@ -44,7 +44,8 @@ try:
             page.wait_for_function('window.roc3d?.me?.ready && document.getElementById("gs-loading").classList.contains("gs-hide")', timeout=240_000)
             page.wait_for_function("roc3d.ow()?.personalProgression?.wardrobeInfo().reason===''",timeout=150_000)
             info=page.evaluate("roc3d.ow().personalProgression.wardrobeInfo()")
-            assert info["active"]=="default" and info["colors"]=={"hoodie":0x366760,"jeans":0x37393d,"shoe":0x8c5836}, info
+            if os.environ.get("ROC_QA_CAST_V7")=="1":assert page.evaluate("roc3d.anim()?.rig?.realisticFace===true"),"approved V7 head missing"
+            assert info["active"]=="default" and info["colors"]=={"hoodie":0x394941,"jeans":0x37393d,"shoe":0x8c5836}, info
             # Matched screenshot fixture: freeze game clock (not wardrobe,
             # money or player controls) and use existing third-person view.
             page.evaluate("""()=>{const r=roc3d;r.clock().hour=13;r.clock().running=false;window.__wardrobeRig=r.anim().rig||r.anim().r;}""")
