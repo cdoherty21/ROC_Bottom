@@ -1,0 +1,33 @@
+name: One-shot street surface quality browser review
+on:
+  push:
+    branches: [dot/street-surface-quality-smoke]
+permissions:
+  contents: read
+jobs:
+  actual-browser:
+    if: github.ref == 'refs/heads/dot/street-surface-quality-smoke'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Pin exact 8m actual game map and base source
+        run: |
+          python -m pip install playwright
+          if ! command -v google-chrome && ! command -v chromium; then python -m playwright install chromium; fi
+          git fetch --depth=1 origin 3b0eef9cc09eb797026575a3a9163522d22f32d5
+          git init qa-live
+          git -C qa-live fetch --depth=1 https://github.com/cdoherty21/ROC_Bottom.git b23572ee36d92ecb20065f93092016be2cba0dd6
+          git -C qa-live checkout --detach FETCH_HEAD
+      - name: Matched Low downtown and Fairport actual gameplay
+        run: python -u qa/check_ground_quality_browser.py qa-live 3b0eef9cc09eb797026575a3a9163522d22f32d5
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ground-quality-evidence
+          path: qa-ground-quality-output
+          retention-days: 1
+          if-no-files-found: ignore
