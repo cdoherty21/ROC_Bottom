@@ -1,0 +1,49 @@
+name: One-shot occupied vehicle browser smoke
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+concurrency:
+  group: roc-occupied-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  actual-browser:
+    if: github.head_ref == 'dot/occupied-driver-entry'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare real browser and pinned published map
+        run: |
+          python -m pip install playwright
+          if ! command -v google-chrome && ! command -v chromium; then python -m playwright install chromium; fi
+          git init qa-site
+          git -C qa-site fetch --depth=1 https://github.com/cdoherty21/ROC_Bottom.git ee5691231be366f84fc06a2ecc0749f077c8c279
+          git -C qa-site checkout --detach FETCH_HEAD
+          python - <<'PY'
+          from pathlib import Path
+          import json,re
+          site=Path('qa-site')
+          rel=json.loads((site/'release.json').read_text())
+          assert rel['commit']=='1650596082c3705778a4ca182301229c48488f06'
+          v=rel['version']
+          for src,dst in [('open_world.js','open_world.js'),('car3d.js','car3d.js'),('action_core.mjs','action_core.js'),('world_sim.js','world_sim.js')]:
+              s=Path(src).read_text()
+              s=re.sub(r"(['\"])(\/[\w./-]+\.(?:js|mjs))\1",lambda m:m[1]+'.'+m[2].replace('.mjs','.js')+'?v='+v+m[1],s)
+              s=re.sub(r"(['\"])(\./[\w-]+\.mjs)\1",lambda m:m[1]+m[2].replace('.mjs','.js')+'?v='+v+m[1],s)
+              (site/dst).write_text(s)
+          print(rel)
+          PY
+      - name: Play the real Low game and exercise occupied entry
+        run: python -u qa/check_occupied_entry.py qa-site
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: occupied-driver-browser-evidence
+          path: qa-occupied-output
+          retention-days: 1
+          if-no-files-found: ignore
