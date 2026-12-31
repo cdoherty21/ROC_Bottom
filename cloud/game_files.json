@@ -97,6 +97,7 @@
   "/vendor/rapier.LICENSE.txt": "vendor/rapier.LICENSE.txt",
   "/mapillary_street_points.mjs": "mapillary_street_points.mjs",
   "/mapillary_signal_heads.mjs": "mapillary_signal_heads.mjs",
+  "/osm_junction_controls.mjs": "osm_junction_controls.mjs",
   "/tire_fx3d.js": "tire_fx3d.js",
   "/tire_fx_core.mjs": "tire_fx_core.mjs",
   "/open_world.js": "open_world.js",
@@ -452,5 +453,19 @@
   "/audio/act1/5bc0c28383259734.mp3": "audio/act1/5bc0c28383259734.mp3",
   "/audio/act1/9714dca6db9ceb96.mp3": "audio/act1/9714dca6db9ceb96.mp3",
   "/audio/act1/3249148a8d6d7ce4.mp3": "audio/act1/3249148a8d6d7ce4.mp3",
-  "/audio/act1/59eca2be38d6619d.mp3": "audio/act1/59eca2be38d6619d.mp3"
+  "/audio/act1/59eca2be38d6619d.mp3": "audio/act1/59eca2be38d6619d.mp3",
+  "/audio/field/snow-0.mp3": "audio/field/snow-0.mp3",
+  "/audio/field/snow-1.mp3": "audio/field/snow-1.mp3",
+  "/audio/field/snow-2.mp3": "audio/field/snow-2.mp3",
+  "/audio/field/snow-3.mp3": "audio/field/snow-3.mp3",
+  "/audio/field/snow-4.mp3": "audio/field/snow-4.mp3",
+  "/audio/field/snow-5.mp3": "audio/field/snow-5.mp3",
+  "/audio/field/snow-6.mp3": "audio/field/snow-6.mp3",
+  "/audio/field/snow-7.mp3": "audio/field/snow-7.mp3",
+  "/audio/field/crumple-0.mp3": "audio/field/crumple-0.mp3",
+  "/audio/field/crumple-1.mp3": "audio/field/crumple-1.mp3",
+  "/audio/field/crumple-2.mp3": "audio/field/crumple-2.mp3",
+  "/audio/field/crumple-3.mp3": "audio/field/crumple-3.mp3",
+  "/audio/field/sapling-snap.mp3": "audio/field/sapling-snap.mp3",
+  "/audio/field/meter-fall.mp3": "audio/field/meter-fall.mp3"
 }

@@ -41,7 +41,7 @@ import * as Water from '/water3d.js';
 import {createOpenWorld} from '/open_world.js';
 import {parkingMarkings} from '/parking_layout.mjs';
 import {conformTerrainTriangle, terrainMeshHeight,seamCellTriangles,terrainNeedsSeamConform, barrierRing, spatialCells, cellItems} from '/road_grade_core.mjs';
-import {CHARACTER,COLLISION_GROUPS,capsuleHitsPrism,pointHitsPrism,polygonHitsPrism,ringBounds,hullRing,fixturePrism,sweepMove} from '/collision_core.mjs';
+import {CHARACTER,COLLISION_GROUPS,capsuleHitsPrism,pointHitsPrism,polygonHitsPrism,ringBounds,hullRing,fixturePrism,sweepMove,breakawayKey,lightTreeBreakaway} from '/collision_core.mjs';
 import {createShell, worldFrameMode, createActorStartupGate} from '/game_shell.js';
 import {previewMissionFromQuery,normalStoryURL} from '/story_menu.mjs';
 import {GameClock, skyAt, density, START_HOUR, SAVE_KEY, readSave} from '/world_sim.js';
@@ -55,7 +55,7 @@ import {GroundLightLayer} from '/ground_light3d.js';
 import {addRoadSurfaceDetails,pavedReceiver,projectPavedPaint} from '/road_surface3d.js';
 import {touchesLight,POOL_RADIUS} from '/lamp_receiver_core.mjs';
 import {tickProps, loadProps, hasProp, placeProps as placeScanned} from '/props3d.js';
-import {addSurveyObjects,tickSurveyObjects,surveyDetailStats,loadSurveyArt} from '/survey_objects3d.js';
+import {addSurveyObjects,tickSurveyObjects,surveyDetailStats,loadSurveyArt,tipMeter} from '/survey_objects3d.js';
 import {streetFixtureStyle,fixtureLampHeads} from '/street_fixture_style.mjs';
 import {treeTrunkRadius,inferredLandscapeTree,landscapeTreeGround} from '/vegetation_core.mjs';
 import {mergedPoints, observedAt, candidates as signalCandidates} from '/street_asset_core.mjs';
@@ -63,7 +63,7 @@ import {regionalPoleCandidates, ordinaryRoadType} from '/regional_poles.mjs';
 import {registerTurf,tickGrass,setGrassScan,groundGrass} from '/foliage3d.js';
 import {registerCrops,unregisterCrops,tickCrops,cropGroundMaterial,cropStats,setCropsEnabled} from '/crop3d.js';
 import {turfNeedsConform} from '/vegetation_core.mjs';
-import {plantTrees, leafLitter, litterTexture, leafTexture, tickTrees, settleHeights, treePits} from '/tree3d.js';
+import {plantTrees, leafLitter, litterTexture, leafTexture, tickTrees, settleHeights, treePits, tipTree} from '/tree3d.js';
 import {flagstones, flagAngle, flagUV, kerbFinish} from '/sidewalk.js';
 import {addPuddles, addLowRelief, updateReflection} from '/wet_reflect.js';
 import {attach as attachRelief, detach as detachRelief, RELIEF as STREET_RELIEF} from '/relief3d.js';
@@ -77,12 +77,12 @@ import {KIT, KIT_SPECS, buildKit, MAIN_STREET, mainStreetSpec, streetHeight} fro
 import {loadHumanoid, loadNativeHumanoids, humanoidReady, makeSkinned, ClipAnimator} from '/humanoid.js';
 import {demoCar,BODIES} from '/car_core.mjs';
 import {setCarQuality, tickCars, releaseShowroomCar} from '/car3d.js';
-import {createMover, stepMover, knockDown} from '/locomotion.js';
+import {createMover, stepMover, knockDown, keyboardWalkIntent} from '/locomotion.js';
 import {CameraRig} from '/camera_rig.js';
 import {createFlight, RAMP} from '/flight3d.js';
 import {createStreetHorizon} from '/street_horizon3d.js';
 import {streetHorizonProfile} from '/street_horizon_core.mjs';
-import {Footsteps,configureSound,quietWorld,failureLowPass,soundCue,uiSound,sceneAudio,setAudioQuality,audioDiagnostics} from '/sfx.js';
+import {Footsteps,snowFootstepSurface,configureSound,quietWorld,failureLowPass,soundCue,uiSound,sceneAudio,setAudioQuality,audioDiagnostics} from '/sfx.js';
 import {makeHuman, Animator, CONNOR} from '/connor.js';
 
 const $ = id => document.getElementById(id);
@@ -704,8 +704,8 @@ function paverMaterial() {
 }
 const CURB = kerbFinish(new THREE.MeshStandardMaterial({map:WALK.map,color:0xcdc9bf,roughness:.78,side:THREE.DoubleSide}));
 // Highway roadside: cast-concrete median barrier and galvanised W-beam guardrail (generic NY-style, estimated).
-const BARRIER = weatherHighwayBarrier(new THREE.MeshStandardMaterial({color: 0xb9b4a9, roughness: .86}));
-const GUARDRAIL = new THREE.MeshStandardMaterial({color: 0xa9adb0, roughness: .38, metalness: .65});
+const BARRIER = weatherHighwayBarrier(new THREE.MeshStandardMaterial({color: 0xb9b4a9, roughness: .86,side:THREE.DoubleSide}));
+const GUARDRAIL = new THREE.MeshStandardMaterial({color: 0xa9adb0, roughness: .38, metalness: .65,side:THREE.DoubleSide});
 // Cross-sections as [offset from the road edge (m, outward), height (m)], bottom inner edge first.
 const JERSEY = [[-.3, 0], [-.25, .08], [-.1, .33], [-.08, .82], [.08, .82], [.1, .33], [.25, .08], [.3, 0]];
 const WBEAM = [[0, .5], [.06, .55], [0, .62], [.06, .7], [0, .76]];
@@ -1450,8 +1450,12 @@ function buildChunk(id, features, d, streets) {
     // Motorways and ramps: a concrete barrier on the inner (left) edge of each one-way carriageway and a
     // guardrail on the outer edge; ramps get guardrails both sides. Ends of each way (30 m) stay open where
     // ramps merge. Widths follow world_streets.py (lanes x 3.3 m). Placement is estimated, not surveyed.
-    if (!LOW) {
+    // The Low profile used to hide all median and ramp guardrails. Batch
+    // the same compact meshes on both profiles, limiting posts/shadows on Low.
+    if(features.some(f=>f.kind==='road'&&/^(motorway|trunk)(_link)?$/.test(f.tags?.highway||''))){
+      const barrierRoad=roadVisualIndex(roadRings);
       const conc = new Builder(), steel = new Builder(), posts = [];
+      const safeRail=(x,y)=>x>=x0&&x<=x1&&y>=y0&&y<=y1&&!barrierRoad(x,y)&&!Water.waterAt(x,y)&&Water.nearDeck(x,y,.8)===null&&!plots.some(p=>insideRing(x,y,p.ring));
       const sweep = (b, pts, side, half, prof) => {
         for (let i = 1; i < pts.length; i++) {
           const [ax, ay, sa] = pts[i - 1], [bx, by, sb] = pts[i], dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy);
@@ -1460,20 +1464,25 @@ function buildChunk(id, features, d, streets) {
           const at = (x, y, k) => { const o = half + prof[k][0]; return V(x + nx * o, y + ny * o, meshHeight(x + nx * half, y + ny * half) + .16 + prof[k][1]); };
           const ring=barrierRing([ax,ay],[bx,by],nx,ny,half,prof);
           const h0=meshHeight(ax+nx*half,ay+ny*half)+.16,h1=meshHeight(bx+nx*half,by+ny*half)+.16;
+          // Avoid blocking an adjacent ramp, opposite motorway or intersecting
+          // local pavement. Reject the full barrier footprint, not just its centre.
+          if(!ring.every(([x,y],j)=>{const z=ring[(j+1)%ring.length];return safeRail(x,y)&&safeRail((x+z[0])/2,(y+z[1])/2);})||!Number.isFinite(h0)||!Number.isFinite(h1)||Math.abs(h0-h1)>1.3)continue;
           barrierSolids.push({rings:[ring],box:bbox(ring),base:Math.min(h0,h1),top:Math.max(h0,h1)+Math.max(...prof.map(p=>p[1])),barrier:true});
+          if(b===steel&&(!LOW||i%2===0)){const x=ax+nx*half,y=ay+ny*half;posts.push([x,y,h0]);}
           for (let k = 1; k < prof.length; k++) {
             const A = at(ax, ay, k - 1), B = at(bx, by, k - 1), C = at(bx, by, k), D = at(ax, ay, k);
             const e = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], f = [D[0] - A[0], D[1] - A[1], D[2] - A[2]];
             let n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]; const nl = Math.hypot(...n) || 1; n = n.map(v => v / nl);
             b.tri(A, B, C, n, [sa, 0], [sb, 0], [sb, 1]); b.tri(A, C, D, n, [sa, 0], [sb, 1], [sa, 1]);
-            b.tri(A, C, B, n.map(v => -v), [sa, 0], [sb, 1], [sb, 0]); b.tri(A, D, C, n.map(v => -v), [sa, 0], [sa, 1], [sb, 1]);
+            // Opaque double-sided material renders the reverse side without
+            // duplicate triangles (same profile and lighting, half the rail mesh).
           }
         }
       };
       for (const f of features) {
         const t = f.tags || {}, hw = t.highway;
-        if (f.kind !== 'road' || !['motorway', 'motorway_link', 'trunk_link'].includes(hw) || t.bridge && t.bridge !== 'no' || t.tunnel && t.tunnel !== 'no') continue;
-        const P = f.points || []; if (P.length < 2) continue;
+        if (f.kind !== 'road' || !['motorway', 'motorway_link', 'trunk_link'].includes(hw) || t.bridge && t.bridge !== 'no' || t.tunnel && t.tunnel !== 'no'||Number(t.layer)) continue;
+        const P = t.oneway==='-1'?[...(f.points||[])].reverse():f.points||[]; if (P.length < 2) continue;
         let total = 0; for (let i = 1; i < P.length; i++) total += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
         if (total < 70) continue;
         // Resample every 3 m between 30 m from each end; keep the running length for UVs.
@@ -1485,34 +1494,41 @@ function buildChunk(id, features, d, streets) {
         }
         if (pts.length < 2) continue;
         const lanes = Math.max(1, Math.min(10, Number(t.lanes) || 2)), half = (Number(t.width) > 0 && Number(t.width) < 20 ? Number(t.width) : lanes * 3.3) / 2;
-        const oneway = t.oneway === 'yes' || t.oneway === '1' || hw !== 'motorway';
-        if (hw === 'motorway' && oneway) sweep(conc, pts, 1, half + .55, JERSEY); else sweep(steel, pts, 1, half + .9, WBEAM);
-        sweep(steel, pts, -1, half + .9, WBEAM);
-        for (const side of hw === 'motorway' && oneway ? [-1] : [1, -1]) for (let i = 1; i < pts.length; i += 1) {
-          const [ax, ay] = pts[i - 1], [bx, by] = pts[i], L = Math.hypot(bx - ax, by - ay) || 1, o = half + .95;
-          const px = ax - (by - ay) / L * o * side, py = ay + (bx - ax) / L * o * side;
-          if (px >= x0 && px < x1 && py >= y0 && py < y1) posts.push([px, py, meshHeight(ax - (by - ay) / L * half * side, ay + (bx - ax) / L * half * side) + .16]);
-        }
+        const oneway = ['yes','1','true','-1'].includes(t.oneway) || hw !== 'motorway';
+        if (hw === 'motorway' && oneway) sweep(conc, pts, 1, half + 1.10, JERSEY); else sweep(steel, pts, 1, half + .9, WBEAM);
+        sweep(steel, pts, -1, half + (hw==='motorway'?1.85:.9), WBEAM);
       }
-      add(conc.geometry(), BARRIER, true, true); add(steel.geometry(), GUARDRAIL, true, true);
+      const medianMesh=add(conc.geometry(), BARRIER, !LOW, true),railMesh=add(steel.geometry(), GUARDRAIL, !LOW, true);
+      if(medianMesh)medianMesh.name='highway-batched-median';if(railMesh)railMesh.name='highway-batched-guardrail';
       if (posts.length) {
         const im = new THREE.InstancedMesh(new THREE.BoxGeometry(.1, .78, .14).translate(0, .39, 0), GUARDRAIL, posts.length), m = new THREE.Matrix4();
         posts.forEach(([x, y, h], i) => { m.makeTranslation(x, h, -y); im.setMatrixAt(i, m); });
-        im.computeBoundingSphere(); im.castShadow = true; group.add(im); disposables.push(im.geometry);
+        im.computeBoundingSphere(); im.castShadow = !LOW; im.name='highway-instanced-posts'; group.add(im); disposables.push(im.geometry);
       }
     }
     // Optical wear and representative guide panels only on verified road
     // surfaces/clear mapped margins. Never add collision or routing records.
     if(features.some(f=>f.kind==='road'&&/^(motorway|trunk)(_link)?$/.test(f.tags?.highway||''))){
       const waterRings=features.filter(f=>f.kind==='water'&&f.geometry?.type==='Polygon').map(rings),visualRoad=roadVisualIndex(roadRings);
+      const pavedIndex=roadVisualIndex(borders.map(s=>s.rings.map(r=>r.map(([x,y])=>[x+x0,y+y0]))));
+      const buildingIndex=roadVisualIndex(plots.map(p=>[p.ring])),waterIndex=roadVisualIndex(waterRings);
       const safeSupport=(x,y)=>[[0,0],[.36,0],[-.36,0],[0,.36],[0,-.36]].every(([u,v])=>{
         const X=x+u,Y=y+v;if(!Number.isFinite(meshHeight(X,Y))||visualRoad(X,Y)||Water.waterAt(X,Y)||Water.nearDeck(X,Y,.8)!==null||photorealCovers(X,Y))return false;
-        if(borders.some(s=>insideSurface(X-x0,Y-y0,s.rings)))return false;
-        if(waterRings.some(rs=>rs.length&&insideSurface(X,Y,rs)))return false;
-        return !plots.some(p=>insideRing(X,Y,p.ring));
+        return !pavedIndex(X,Y)&&!waterIndex(X,Y)&&!buildingIndex(X,Y);
       });
       const highwayVisuals=buildHighwayVisuals({features,bounds:[x0,y0,x1,y1],ground:meshHeight,onRoad:visualRoad,safeSupport,low:LOW});
       if(highwayVisuals.group.children.length){group.add(highwayVisuals.group);disposables.push(...highwayVisuals.disposables);}
+      // Shoulders share the actual road support/physics layer and existing asphalt
+      // material; never float above a terrain triangle or widen routing centre lines.
+      for(const poly of highwayVisuals.plan.shoulders){
+        const p=poly.map(v=>v.slice(0,2));
+        for(let i=1;i<p.length-1;i++){
+          let tri=[p[0],p[i],p[i+1]];
+          if((tri[1][0]-tri[0][0])*(tri[2][1]-tri[0][1])-(tri[1][1]-tri[0][1])*(tri[2][0]-tri[0][0])<0)tri=[tri[0],tri[2],tri[1]];
+          const pieces=terrain?conformTerrainTriangle(tri,x0,y0,terrain.grid*terrain.meshStep,terrain):[tri];
+          for(const [a,b,c] of pieces)roads.tri(...[a,b,c].map(q=>V(...q,meshHeight(...q)+.158)),up,...[a,b,c].map(q=>q.map(v=>v/4)));
+        }
+      }
     }
     roadDetailLayers.push({mesh:support(add(parking.geometry(),ROAD,false,true,true),'parking'),kind:'parking'}); bikePaint=bike.geometry(); support(add(grass.geometry(),GRASS,false,true,true),'grass'); support(add(plaza.geometry(),PLAZA,false,true,true),'plaza');
   } else for (const f of features) {
@@ -1689,7 +1705,7 @@ function buildChunk(id, features, d, streets) {
   // Buildings: walls owned by the chunk containing each edge midpoint; roofs clipped to the chunk square.
   const swatchRoofs = new Builder(), painted = new Map();
   const libertyBatches = new Map(), sibleyBatches = new Map();
-  const mappedSolid=(group.userData.surveyObjects||[]).map(fixturePrism).filter(Boolean);
+  const mappedSolid=(group.userData.surveyObjects||[]).map(f=>{const b=fixturePrism(f);if(b&&f.k==='meter'){b.breakaway=breakawayKey('meter',f.x,f.y);b.breakawayKind='meter';}return b;}).filter(Boolean);
   if(!seenLamps.length&&!hasProp('lamp'))for(const [x,y] of lamps){const q=fixturePrism({k:'lamp',x,y,z:meshHeight(x,y)+.28});if(q)mappedSolid.push(q);}
   const walls = Object.fromEntries(STYLES.map(s => [s, new Builder()])), roofs = new Builder(), colliders = [...parkedSolid,...barrierSolids,...mappedSolid];
   const soffits = new Builder(), lobbyFloors = new Builder(), columns = [], parapets = new Builder(), units = [];
@@ -2310,7 +2326,7 @@ function buildChunk(id, features, d, streets) {
   if (trees.length) {
     plantTrees(trees, group, {groundAt:(x,y,record)=>landscapeTreeGround(record,x,y,groundAt,meshHeight), woodMat: TRUNK, leafMat: CROWN, seed: hash(id) % 4, shadows: !LOW}); // 3D trees (tree3d.js)
     // Conservative trunk only, never the canopy radius. Include only trees actually rendered.
-    for(const [x,y,h,,,record] of trees){const r=treeTrunkRadius(h,record),z=landscapeTreeGround(record,x,y,groundAt,meshHeight)-.02;colliders.push({group:COLLISION_GROUPS.WORLD,x,y,r,box:[x-r,y-r,x+r,y+r],base:z,top:z+Math.max(1.8,h*.22)});}
+    for(const [x,y,h,,,record] of trees){const r=treeTrunkRadius(h,record),z=landscapeTreeGround(record,x,y,groundAt,meshHeight)-.02;const key=lightTreeBreakaway(x,y,h,r);colliders.push({group:COLLISION_GROUPS.WORLD,x,y,r,box:[x-r,y-r,x+r,y+r],base:z,top:z+Math.max(1.8,h*.22),...(key?{breakaway:key,breakawayKind:'sapling'}:{})});}
     treePits(trees.filter(t => !inferredLandscapeTree(t) && walkGroundAt(t[0], t[1], groundAt(t[0], t[1]) + 1) - groundAt(t[0], t[1]) > .15), group, {groundAt: (x, y) => walkGroundAt(x, y, groundAt(x, y) + 1)});
     if (!LOW) leafLitter(trees, group, {groundAt: (x, y) => walkGroundAt(x, y, groundAt(x, y) + 1) + .015, material: LITTER, seed: hash(id)});
   }
@@ -2408,6 +2424,7 @@ function disposeChunk(id) {
   const c = chunks.get(id); if (!c) return;
   if (c.group) { unregisterCrops(c.group); scene.remove(c.group); c.group.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); for (const d of c.disposables) d.dispose(); }
   terrains.delete(id); chunks.delete(id);physicsSceneRevision++;
+  prunePlacedProps();
   refreshGroundLightTiles(c.group?.userData.groundLightSources);
   if(c.colliders?.some(b=>b.civic)) placeCrowns();
   Water.unregister(id); detachRelief(id); detachPavement(id);
@@ -2489,13 +2506,15 @@ function settleStartupActor(now){
 }
 
 const RADIUS = 0.35;
+physics.onBreakaway=(b,angle)=>{if(b.breakawayKind==='sapling'){tipTree(b.x,b.y,angle);soundCue('sapling-snap',{gain:.48,cooldown:.13});}else if(b.breakawayKind==='meter'){tipMeter(b.x,b.y,angle);soundCue('meter-fall',{gain:.55,cooldown:.13});}physicsSceneRevision++;};
 
 function colliderHit(x, y, z, radius=RADIUS) {
   if (SHARED?.hit(x, y, z, radius)) return true;
   for (const c of chunks.values()) {
     if (!c.colliders) continue;
-    for(const b of c.group?.userData.runtimeColliders||[])if(pointHitsPrism(x,y,z,b,radius))return true;
+    for(const b of c.group?.userData.runtimeColliders||[])if(!physics.isBroken(b)&&pointHitsPrism(x,y,z,b,radius))return true;
     for (const b of radius<=.4&&c.collisionCells ? cellItems(c.collisionCells,x,y) : c.colliders) {
+      if(physics.isBroken(b))continue;
       if(Number.isFinite(b.r)||b.group===COLLISION_GROUPS.VEHICLE||b.group===COLLISION_GROUPS.WORLD){if(pointHitsPrism(x,y,z,b,radius))return true;continue;}
       const [a, bb, cc, d] = b.box;
       if (x < a - radius || x > cc + radius || y < bb - radius || y > d + radius || z > b.top - (b.barrier ? .02 : .2) || Number.isFinite(b.base) && z < b.base - .2) continue;
@@ -2525,7 +2544,7 @@ function interiorDecision(b,x,y,feet,height=CHARACTER.height){
 }
 function characterSolid(x,y,z,{ignoreVehicle=null,includeOccupied=false}={}){
  for(const b of collisionCandidates(x,y)){
-   if(!capsuleHitsPrism(x,y,z,b))continue;
+   if(physics.isBroken(b)||!capsuleHitsPrism(x,y,z,b))continue;
    const interior=interiorDecision(b,x,y,z);
    if(interior!==false)return true;
  }
@@ -2533,7 +2552,7 @@ function characterSolid(x,y,z,{ignoreVehicle=null,includeOccupied=false}={}){
 }
 function characterPointSolid(x,y,z){
  for(const b of collisionCandidates(x,y)){
-  if(!pointHitsPrism(x,y,z,b))continue;
+  if(physics.isBroken(b)||!pointHitsPrism(x,y,z,b))continue;
   if(b.civic==='osm-way-108356292'&&z<36.73&&z>10&&!OW?.driving&&sibleyHall.hit(x,y,z)===false)continue;
   return true;
  }
@@ -2545,11 +2564,11 @@ function vehicleHullHit(poly,base,top){
  const box=ringBounds(poly),seen=new Set();
  for(const c of chunks.values()){
   if(!c.colliders)continue;
-  for(const b of c.group?.userData.runtimeColliders||[])if(polygonHitsPrism(poly,base,top,b))return true;
-  if(c.collisionCells){for(let i=Math.floor((box[0]-.03)/16);i<=Math.floor((box[2]+.03)/16);i++)for(let j=Math.floor((box[1]-.03)/16);j<=Math.floor((box[3]+.03)/16);j++)for(const b of c.collisionCells.get(i+':'+j)||[])if(!seen.has(b)){seen.add(b);if(polygonHitsPrism(poly,base,top,b))return true;}}
-  else for(const b of c.colliders)if(polygonHitsPrism(poly,base,top,b))return true;
+  for(const b of c.group?.userData.runtimeColliders||[])if(!physics.isBroken(b)&&polygonHitsPrism(poly,base,top,b))return true;
+  if(c.collisionCells){for(let i=Math.floor((box[0]-.03)/16);i<=Math.floor((box[2]+.03)/16);i++)for(let j=Math.floor((box[1]-.03)/16);j<=Math.floor((box[3]+.03)/16);j++)for(const b of c.collisionCells.get(i+':'+j)||[])if(!seen.has(b)){seen.add(b);if(!physics.isBroken(b)&&polygonHitsPrism(poly,base,top,b))return true;}}
+  else for(const b of c.colliders)if(!physics.isBroken(b)&&polygonHitsPrism(poly,base,top,b))return true;
  }
- for(const b of SHARED?.colliders||[])if(polygonHitsPrism(poly,base,top,b))return true;
+ for(const b of SHARED?.colliders||[])if(!physics.isBroken(b)&&polygonHitsPrism(poly,base,top,b))return true;
  return false;
 }
 // Only loaded, nearby physics shapes participate. Reconcile asynchronous
@@ -2682,7 +2701,22 @@ function placeFailureCamera(){
   SIGHT.value.copy(center);
 }
 window.rocUISound=uiSound;
-const gps=new window.GPS(()=>me.ready?{...me,driving:!!OW?.driving}:null,()=>world,()=>{keys.clear();if(document.pointerLockElement)document.exitPointerLock?.();},false,fastTravelWaypoint);
+const gps=new window.GPS(()=>me.ready?{...me,driving:!!OW?.driving}:null,()=>world,()=>{keys.clear();if(document.pointerLockElement)document.exitPointerLock?.();},false,(point,name)=>fastTravelWaypoint(point,name,{fromMap:true}),mapTravelUnavailable);
+// Curated game destinations are only existing public street approach anchors;
+// fictional base names do not expose any private address, structure or entrance.
+gps.setDestinations([
+  {id:'crescent',name:'The Crescent Compound',area:'Fairport',point:ACT_ONE_SITES.a1Home.road},
+  {id:'mario',name:'Mario’s Lawn of Luxury',area:'Webster',point:ACT_ONE_SITES.a1Mario.road},
+  {id:'rsf',name:'The Fridge Factory',area:'RSF North Street',point:ACT_ONE_SITES.a1Depot.road},
+  {id:'casino',name:'The House Always Wins',area:'Genesee Crown downtown',point:ACT_ONE_SITES.a1Casino.road},
+  {id:'pete',name:'Pete’s Easy Money',area:'Irondequoit',point:ACT_ONE_SITES.a1Pete.road},
+  {id:'liberty',name:'Liberty Pole',area:'Downtown',point:[-689.763,527.321]},
+  {id:'highfalls',name:'High Falls',area:'Commercial Street public approach',point:[-1512.285,872.215]},
+  {id:'beach',name:'Ontario Beach & Pier',area:'Beach Avenue public approach',point:[-680.410,11765.558]},
+  {id:'lift',name:'Fairport Lift Bridge',area:'North Main Street public approach',point:[12362.724,-6056.662]},
+  {id:'bay',name:'Irondequoit Bay',area:'Smith Road public approach',point:[6650.326,3911.350]},
+  {id:'greg',name:'Greg’s Plow Palace',area:'Fairport',point:[11327.799,-5278.105]}
+]);
 const subway=createSubway(THREE,renderer,canvas,gps,{
  position:()=>me,
  canEnter:()=>me.ready&&!canvas.dataset.interior&&!REVIEW&&!controlsLocked()&&!SHELL?.paused&&!OW?.driving&&!OW?.carAction&&!OW?.story?.phoneOpen&&!OW?.wheelOpen,
@@ -2715,12 +2749,32 @@ function renderedSupport(built){
  if(!built?.group||!built.supportLayers?.length)return null;
  return built.supportIndex??=new RenderedGround(built.supportLayers);
 }
+// Clipping a rendered mesh to 8m contact cells is expensive on tile/layer
+// transitions. Its input is immutable for the life of this built chunk.
+// Keep a bounded cache attached to each support index; rebuilding a chunk
+// naturally invalidates it and releases its triangles. No resampling/LOD change.
+const renderedFaceCache = new WeakMap();
+function supportFaces(support,i,j){
+  let entry=renderedFaceCache.get(support);
+  if(!entry)renderedFaceCache.set(support,entry={cells:new Map(),count:0});
+  const key=i+':'+j,old=entry.cells.get(key);
+  if(old){entry.cells.delete(key);entry.cells.set(key,old);return old;}
+  const faces=support.faces(i,j);
+  if(faces.length<=4096){
+    while(entry.cells.size>=128||entry.count+faces.length>4096){
+      const k=entry.cells.keys().next().value;
+      entry.count-=entry.cells.get(k).length;entry.cells.delete(k);
+    }
+    entry.cells.set(key,faces);entry.count+=faces.length;
+  }
+  return faces;
+}
 function renderedGroundFaces(i,j,z,mode){
  const x=i*8+4,y=j*8+4;
  if(!world||!loaded(x,y)||Water.nearDeck(x,y,7)!==null||FLIGHT?.near(x,y,7)||sibleyHall.height(x,y,z)!==null)return null;
  const size=world.size,ids=new Set();
  for(const dx of [-4,3.99999])for(const dy of [-4,3.99999])ids.add(size+':'+Math.floor((x+dx)/size)+':'+Math.floor((y+dy)/size));
- const faces=[];for(const id of ids){const r=renderedSupport(chunks.get(id));if(!r)return null;faces.push(...r.faces(i,j));}
+ const faces=[];for(const id of ids){const r=renderedSupport(chunks.get(id));if(!r)return null;faces.push(...supportFaces(r,i,j));}
  return faces;
 }
 // One small, temporary sampler around the authored road oddity. Reuse
@@ -2825,14 +2879,14 @@ let lookTarget = null; // where Connor's head turns (play3d sets it from points 
 function surfaceAt(x,y,z=me.z){
   const w=Water.waterAt(x,y),deck=Water.deckAt(x,y,z+.35);
   if(sibleyHall.height(x,y,z)!==null)return 'concrete';
-  const damp=WEATHER&&WET.value>.4?'-wet':'';
+  const damp=WEATHER&&WET.value>.4?'-wet':'',covered=base=>snowFootstepSurface(base+damp,SNOW.value);
   if(deck!==null&&Math.abs(z-deck)<.45){const rd=Water.roadDeckAt(x,y,z+.35);return (rd!==null&&Math.abs(z-rd)<.45?'asphalt':'concrete')+damp;}
   if(w&&z<w.level+.15)return 'water';
-  if(!world||!stream)return 'grass'+damp;
+  if(!world||!stream)return covered('grass');
   const size=world.size,cx=Math.floor(x/size),cy=Math.floor(y/size),tile=stream.cache.get(`${size}:${cx}:${cy}`),local=[x-cx*size,y-cy*size];
   if(tile?.streets){
-    const kind=groundSurfaceAt(x,y,true);if(kind==='sidewalk')return 'concrete'+damp;if(kind==='vehicle')return 'asphalt'+damp;
-    for(const q of tile.streets){if(!['bike','plaza'].includes(q.kind)||!q.rings?.length)continue;if(insideRing(...local,q.rings[0])&&!q.rings.slice(1).some(h=>insideRing(...local,h)))return (q.kind==='plaza'?'concrete':'asphalt')+damp;}
+    const kind=groundSurfaceAt(x,y,true);if(kind==='sidewalk')return covered('concrete');if(kind==='vehicle')return covered('asphalt');
+    for(const q of tile.streets){if(!['bike','plaza'].includes(q.kind)||!q.rings?.length)continue;if(insideRing(...local,q.rings[0])&&!q.rings.slice(1).some(h=>insideRing(...local,h)))return covered(q.kind==='plaza'?'concrete':'asphalt');}
   }else{
     let sidewalk=false;
     for(const f of tile?.features||[]){
@@ -2843,12 +2897,12 @@ function surfaceAt(x,y,z=me.z){
       for(let i=1;i<(f.points?.length||0);i++){
         const [ax,ay]=f.points[i-1],[bx,by]=f.points[i],dx=bx-ax,dy=by-ay,len=Math.hypot(dx,dy);if(len<.01)continue;
         const u=((x-ax)*dx+(y-ay)*dy)/len,v=((y-ay)*dx-(x-ax)*dy)/len;if(u<0||u>len||Math.abs(v)>half+1.8)continue;
-        if(Math.abs(v)<=half){if(!path)return 'asphalt'+damp;sidewalk=true;}
+        if(Math.abs(v)<=half){if(!path)return covered('asphalt');if(['gravel','fine_gravel','compacted','pebblestone'].includes(t.surface))return covered('gravel');if(['earth','dirt','ground','sand'].includes(t.surface))return covered('dirt');sidewalk=true;}
         else if(hasWalk&&(v>0?t.sidewalk!=='right':t.sidewalk!=='left'))sidewalk=true;
       }
-    }if(sidewalk)return 'concrete'+damp;
+    }if(sidewalk)return covered('concrete');
   }
-  return 'grass'+damp;
+  return covered('grass');
 }
 function update(dt) {
   if (!me.ready || failure.active || TRAVEL) return;
@@ -2918,13 +2972,15 @@ function update(dt) {
       const pushMove=moveEnv.physicsMove(me,nx-me.x,ny-me.y,0)||sweepMove(me,nx-me.x,ny-me.y,(x,y)=>!loaded(x,y)||characterSolid(x,y,me.z));me.x=pushMove.x;me.y=pushMove.y;
     }
     const aiming = !OW?.wheelOpen && !!OW?.aiming && (cam.aimHeld || pad('aim') > .4 || (input?.current?.b6 || 0) > .4);
-    if(!riding) events = stepMover(me, {dx, dy, sprint: run, walk: keys.has('alt'), crouch: me.crouchOn, jump, aim: aiming, aimHeading: cam.yaw + Math.PI / 2}, dt, moveEnv);
+    if(!riding) events = stepMover(me, {dx, dy, sprint: run, walk: keyboardWalkIntent(keys,OW?.autoMove), crouch: me.crouchOn, jump, aim: aiming, aimHeading: cam.yaw + Math.PI / 2}, dt, moveEnv);
     me.aimZoom = aiming;
   }
   if(me.swimming){if(!previousSwim){soundCue('water-entry',{gain:.8});swimDistance=0;swimXY=null;}if(swimXY)swimDistance+=Math.min(.2,Math.hypot(me.x-swimXY[0],me.y-swimXY[1]));if(swimDistance>.75){swimDistance%=.75;soundCue('swim',{gain:.6,cooldown:.3});}swimXY=[me.x,me.y];}else{swimXY=null;if(previousSwim)soundCue('swim',{gain:.4});}previousSwim=me.swimming;
   physics.syncCharacter(me,true);physics.stepWalking(dt);
+  const syncSteps=heroAnim?.rig?.stockGait&&me.grounded&&!me.swimming&&!me.action&&!me.crouchOn&&!OW?.aiming&&!heroAnim.shot&&hero.root.visible;
+  const stepGain=me.gait==='sprint'?1:me.gait==='crouch'?.25:me.gait==='walk'?.5:.75;
   for (const e of events) {
-    if (e === 'footstep') steps.play(surfaceAt(me.x, me.y), me.gait === 'sprint' ? 1 : me.gait === 'crouch' ? .25 : me.gait === 'walk' ? .5 : .75);
+    if (e === 'footstep') {if(!syncSteps)steps.play(surfaceAt(me.x,me.y),stepGain);}
     else if (e === 'land' || e === 'step') { if (e === 'land' && (me.lastFall ?? 0) < -4) { steps.land(surfaceAt(me.x,me.y),.48); rig.shake(.12); } }
     else if (e === 'hardland') { steps.land(surfaceAt(me.x,me.y),.85);rig.shake(.4); input?.rumble('walk', .6, .3, 180); }
     else if (e === 'knockdown') { rig.shake(.7); steps.thud(); input?.rumble('walk', 1, .5, 300); OW?.hurt?.(Math.min(40, -(me.lastFall ?? -12) * 2.2), 'fall'); }
@@ -2957,9 +3013,10 @@ function update(dt) {
   }
   // Animation: gait, crouch, air, landing, vault/climb, knockdown, swimming, aiming, plus head look and lean.
   const moved = Math.hypot(me.x - x0, me.y - y0);
-  heroAnim.update(dt, {speed: me.speed, grounded: me.grounded, vz: me.vz, swimming: me.swimming, heading: me.heading,
+  heroAnim.update(dt, {speed: me.speed, travelled:moved, grounded: me.grounded, vz: me.vz, swimming: me.swimming, heading: me.heading,
     blocked: false, aiming: !!OW?.aiming && (OW.pistolStance ?? 'aim') === 'aim', crouch: me.gait === 'crouch' || (me.crouchOn && me.speed < .2), action: me.action?.kind, actionT: me.action ? me.action.t / me.action.dur : 0,
     turnRate: me.turnRate, look: lookTarget, events,equipProgress:OW?.equipProgress});
+  if(syncSteps&&heroAnim.footfall&&moved>.003&&!events.some(e=>e==='land'||e==='hardland'))steps.play(surfaceAt(me.x,me.y),stepGain);
   // Rendered height eases over steps (the physics snaps; the body should not).
   me.drawZ = me.swimming || !me.grounded || me.drawZ == null || Math.abs(me.drawZ - me.z) > .6 ? me.z : Math.max(me.z, me.drawZ + (me.z - me.drawZ) * Math.min(1, dt * 14));
   hero.root.position.set(me.x, me.swimming ? water.level - .25 : me.drawZ, -me.y);
@@ -3084,7 +3141,19 @@ travelEl.style.cssText = 'position:fixed;inset:0;z-index:20;background:#05080a;c
 document.body.append(travelEl);
 // Fast travel uses the same fade/stream path as emergency travel, but never
 // falls back to an unvalidated coordinate when the target fails to load.
-function fastTravelWaypoint(point,name) {
+function mapTravelUnavailable(){
+  if(storyInterior.active)return 'Return outside before fast travel.';
+  if(FLIGHT?.active)return 'Land and leave the aircraft first.';
+  if(subway.active)return 'Exit the subway before fast travel.';
+  if(!me.ready||!stream||controlsLocked()||REVIEW||SHELL?.paused)return 'Wait until free roam resumes.';
+  if(OW?.story?.enabled&&OW.story.story.state.active)return 'Finish or leave the active story mission first.';
+  if(OW?.sideMissions?.core.state.active||OW?.jobs?.active)return 'Finish or leave your active side activity first.';
+  if(OW?.driving||OW?.carAction)return 'Park and exit your vehicle before fast travel.';
+  if(me.action||impactBody)return 'Finish your current action first.';
+  return '';
+}
+function fastTravelWaypoint(point,name,{fromMap=false}={}) {
+  if(fromMap){const reason=mapTravelUnavailable();if(reason){toast(reason);return false;}}
   if(storyInterior.active){toast('Return outside before fast travel.');return false;}
   if(!me.ready||!stream||controlsLocked()||REVIEW||SHELL?.paused||!Array.isArray(point)||point.length!==2||!point.every(Number.isFinite))return false;
   const [x,y]=point;
@@ -3266,7 +3335,7 @@ function reviewFrame(now,dt){
 const sibleyHall = mountSibley(THREE,scene,LOW);
 const missionInteriorSites={home:'a1Home',depot:'a1Depot',freight:'a1Freight',pittsford:'a1Pittsford',estate:'a1Irondequoit',casino:'a1Casino'};
 const storyInterior=createStoryInteriorRuntime(THREE,{canvas,renderer,keys,hero:()=>hero,anim:()=>heroAnim,world:scene,story:()=>OW?.story,toast,
-  saveNow:writeSave,input:()=>input,paused:()=>!SHELL?.playing||!!SHELL?.paused,
+  saveNow:writeSave,input:()=>input,paused:()=>!SHELL?.playing||!!SHELL?.paused,wakeVisible:()=>!TRAVEL&&travelEl.style.opacity==='0'&&travelEl.style.pointerEvents==='none',
   canEnter:()=>!!(me.ready&&actorStartup.ready&&SHELL?.playing&&!SHELL?.paused&&!REVIEW&&!TRAVEL&&!FLIGHT?.active&&!subway.active&&!OW?.driving&&!OW?.carAction&&!OW?.story?.phoneOpen&&!OW?.wheelOpen&&!canvas.dataset.interior&&!gps.opened),
   validAnchor:p=>loaded(p.x,p.y)&&Math.hypot(me.x-p.x,me.y-p.y)<.7&&Number.isFinite(p.z)&&!characterSolid(p.x,p.y,p.z,{includeOccupied:true})&&groundSurfaceAt(p.x,p.y,true)!=='vehicle',
   outdoorAnchor:id=>{const site=ACT_ONE_SITES[missionInteriorSites[id]];return site&&Math.hypot(me.x-site.walk[0],me.y-site.walk[1])<12?{x:me.x,y:me.y,z:me.z,heading:me.heading}:null;},
@@ -3295,7 +3364,21 @@ function loop(now) {
   if (rooms.draw(dt)) { reviewControls?.frame(now); requestAnimationFrame(loop); return; }
   if(REVIEW){reviewFrame(now,dt);return;}
   const start = TRAVEL ? [TRAVEL.x, TRAVEL.y] : SAVE ? [SAVE.player.x, SAVE.player.y] : spawnPoint;
-  if (stream) { if (TRAVEL || !FLIGHT || FLIGHT.streaming) stream.tick(me.ready ? me.x : start[0], me.ready ? me.y : start[1]); syncChunks(); }
+  if (stream) {
+    // Rank the existing target tiles ahead of actual movement. This uses
+    // ChunkStream's existing look-ahead without enlarging radius/cache or
+    // delaying the always-first current tile. Travel starts without velocity.
+    let vx=0,vy=0;
+    if(me.ready&&!TRAVEL){
+      if(OW?.driving&&OW.car){
+        const c=OW.car,h=c.heading;
+        vx=(c.vx||0)*Math.cos(h)-(c.vy||0)*Math.sin(h);
+        vy=(c.vx||0)*Math.sin(h)+(c.vy||0)*Math.cos(h);
+      }else{vx=me.vx||0;vy=me.vy||0;}
+    }
+    if (TRAVEL || !FLIGHT || FLIGHT.streaming) stream.tick(me.ready ? me.x : start[0], me.ready ? me.y : start[1],vx,vy);
+    syncChunks();
+  }
   if (TRAVEL) travelTick(dt);
   else if (!me.ready && stream && [...chunks.values()].filter(c => c.group).length >= 3 && respawn(false)) $('loading').hidden = true;
   // A save somewhere the map has no data (or no road nearby) would keep loading forever: after 20 s, wake
@@ -3454,7 +3537,7 @@ async function start() {
   const gameplayRequest=fetch('/gameplay.json').then(r=>r.ok?r.json():null).catch(()=>null);
   const quickStart=LOW&&!HOLD&&!REVIEW;
   function primeStream(point){
-    stream = new ChunkStream(world,{radius:QUALITY.radius,max_chunks:QUALITY.max_chunks,ram_mb:QUALITY.ram_mb,publish_ms:200,streets:true},()=>{});
+    stream = new ChunkStream(world,{radius:QUALITY.radius,max_chunks:QUALITY.max_chunks,ram_mb:QUALITY.ram_mb,publish_ms:200,streets:true},null);
     stream.tick(...point);
   }
   // Default spawn is part of the published snapshot; start it immediately.
@@ -3504,7 +3587,7 @@ async function start() {
   try {
     const data = gameplayData;
     if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, renderer, physics, physicsDrive:new RapierDriveAdapter(physics,preparePhysics), me, cam, keys, input, colliderHit, characterSolid, vehicleHullHit, walkGroundAt, vehicleGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
-      saveNow:writeSave, storyInterior, wardrobeReady:()=>actorWardrobeSettled, stream: () => stream, sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), audioSurfaceAt:(x,y,z)=>surfaceAt(x,y,z), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, storyPreview, busy: () => controlsLocked()||!!impactBody||inspector.open||!!SHELL?.paused||!!FLIGHT?.active, playing:()=>!!SHELL?.playing&&!SHELL?.paused&&!controlsLocked(), failureActive:()=>failure.active, failure:(kind,reset)=>kind==='flatlined'?failure.TriggerFlatlined(reset):failure.TriggerCuffed(reset), storyStart:site=>{if(!site?.road)return false;return respawnAt({x:site.road[0],y:site.road[1],name:site.label},['DAY ONE','Morning Shift & Commercial Freight'],()=>{OW?.story?.route();writeSave();},{strict:true});}, storyTime:(day,hour)=>{if(CLOCK&&Number.isFinite(hour)){CLOCK.hour=hour;CLOCK.day=Math.max(CLOCK.day,day-1);WEATHER?.setSky(skyAt(hour));skyT=2;}}, storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock:physicalKnock,
+      saveNow:writeSave, storyInterior, wardrobeReady:()=>actorWardrobeSettled, stream: () => stream, sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), audioSurfaceAt:(x,y,z)=>surfaceAt(x,y,z), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, storyPreview, busy: () => controlsLocked()||!!impactBody||inspector.open||!!SHELL?.paused||!!FLIGHT?.active, playing:()=>!!SHELL?.playing&&!SHELL?.paused&&!controlsLocked(), failureActive:()=>failure.active, failure:(kind,reset)=>kind==='flatlined'?failure.TriggerFlatlined(reset):failure.TriggerCuffed(reset), storyStart:site=>{if(!site?.walk)return false;return respawnAt({x:site.walk[0],y:site.walk[1],name:site.label},['DAY ONE','Morning Shift & Commercial Freight'],()=>{storyInterior.requestWake();OW?.story?.route();writeSave();},{strict:true});}, storyTime:(day,hour)=>{if(CLOCK&&Number.isFinite(hour)){CLOCK.hour=hour;CLOCK.day=Math.max(CLOCK.day,day-1);WEATHER?.setSky(skyAt(hour));skyT=2;}}, storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock:physicalKnock,
       world: () => ({day: CLOCK?.day ?? 0, hour: CLOCK?.hour ?? 19, rain: WEATHER?.kind === 'rain', weather: WEATHER?.kind, season: WEATHER?.season, night: NIGHT.value, density: density(CLOCK?.hour ?? 19)})});
   } catch (e) { console.warn('Open-world layer unavailable', e); }
   try {
@@ -3769,28 +3852,41 @@ function makeStreetSign(p) {
 const propsGroup = new THREE.Group(); scene.add(propsGroup);
 // The plaza is rebuilt when streamed chunks change. Keep a single mast
 // and its batched bulbs across those updates.
-const plazaPoles = new WeakMap();
+const plazaPoles = new WeakMap(), placedProps = new Map();
 function makeLibertyPole(p) {
   if (!plazaPoles.has(p)) plazaPoles.set(p,plazaMast(p,LOW));
   return plazaPoles.get(p);
 }
+function discardPlacedProp(p,o){
+  propsGroup.remove(o);placedProps.delete(p);
+  if(!o.userData.plazaMast)o.traverse(m=>{if(m.geometry!==signPoleGeo)m.geometry?.dispose();});
+}
+function prunePlacedProps(){
+  for(const [p,o] of placedProps)if(p.kind!=='i_love_roc'&&!loaded(p.x,p.y))discardPlacedProp(p,o);
+}
 function placeProps() {
-  for (const o of [...propsGroup.children]) { propsGroup.remove(o); if(o.userData.plazaMast) continue; o.traverse(m => m.geometry?.dispose()); }
+  // Only create/destroy authored props when their eligibility changes.
+  // Re-ground retained objects as the newest terrain arrives, preserving the
+  // same positions and appearance without re-uploading their geometry.
+  const desired = new Set();
   for (const p of [...PROPS, ...localLooks.props]) {
-    // heading: the prop's +x (letters' reading direction / one-way arrow) points along game (cos h, sin h).
-    if (p.kind === 'i_love_roc') {
-      const sign = makeSign(); sign.position.set(p.x, groundAt(p.x, p.y), -p.y); sign.rotation.y = p.heading || 0; propsGroup.add(sign);
-    } else if (p.kind === 'liberty_pole') {
-      if (!loaded(p.x, p.y)) continue;
-      const pole = makeLibertyPole(p); pole.userData.plazaMast=true; pole.position.set(p.x, groundAt(p.x, p.y), -p.y); propsGroup.add(pole);
-    } else if (p.kind === 'street_sign' && p.name) {
-      if (!loaded(p.x, p.y)) continue;
-      const sign = makeStreetSign(p); sign.position.set(p.x, walkGroundAt(p.x, p.y), -p.y); sign.rotation.y = p.heading || 0; propsGroup.add(sign);
+    if (p.kind !== 'i_love_roc' && !(loaded(p.x,p.y) &&
+      (p.kind === 'liberty_pole' || p.kind === 'street_sign' && p.name))) continue;
+    desired.add(p);
+    let o=placedProps.get(p);
+    if(!o){
+      o=p.kind==='i_love_roc'?makeSign():p.kind==='liberty_pole'?makeLibertyPole(p):makeStreetSign(p);
+      if(p.kind==='liberty_pole')o.userData.plazaMast=true;
+      placedProps.set(p,o);propsGroup.add(o);coatScene(o,LOW,true);
     }
+    o.position.set(p.x,p.kind==='street_sign'?walkGroundAt(p.x,p.y):groundAt(p.x,p.y),-p.y);
+    if(p.kind!=='liberty_pole')o.rotation.y=p.heading||0;
+  }
+  for(const [p,o] of placedProps) if(!desired.has(p)){
+    discardPlacedProp(p,o);
   }
   placeCrowns();
   placeKits();
-  coatScene(propsGroup,LOW,true);
   renderer.shadowMap.needsUpdate = true;
 }
 // Landmark rooftops (landmarks3d.js) on the highest part of each listed building once its chunk is built.

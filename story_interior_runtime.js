@@ -1,12 +1,13 @@
-import {STORY_INTERIORS,interiorFloor,interiorBlocked,interiorCanStand,moveInterior,interiorNear,safeInteriorSave} from './story_interior_core.mjs';
+import {STORY_INTERIORS,interiorFloor,interiorBlocked,interiorCanStand,moveInterior,interiorNear,safeInteriorSave,homeWakePose,HOME_WAKE_DURATION} from './story_interior_core.mjs';
 import {createStoryInteriorArt} from './story_interior_art.mjs';
 import {Footsteps,soundCue} from './sfx.js';
+import {keyboardWalkIntent} from './locomotion.js';
 // Dedicated mission room scene is rendered only while occupied. The exterior
 // avatar remains parked at the verified public approach; indoor local position
 // is saved separately and does not contaminate map/vehicle coordinates.
 export function createStoryInteriorRuntime(T,api){
  const {canvas,renderer,keys,hero,anim,world,story,toast}=api;
- let active=null,pending=null,padHeld=false,drag=null,saveT=0,stepDistance=0,mapT=0;
+ let active=null,pending=null,pendingWake=false,padHeld=false,drag=null,saveT=0,stepDistance=0,mapT=0;
  const steps=new Footsteps(),camera=new T.PerspectiveCamera(65,1,.045,100);
  const hint=document.createElement('div');hint.id='roc-story-interior-hint';hint.hidden=true;hint.setAttribute('role','status');
  hint.style.cssText='position:fixed;left:50%;bottom:15%;transform:translateX(-50%);max-width:min(90vw,620px);padding:10px 17px;background:#111923ee;border:1px solid #c5a95c88;border-radius:10px;color:#f6efdb;text-align:center;font:600 13px/1.5 system-ui;z-index:5;pointer-events:none;box-shadow:0 4px 18px #0006';
@@ -46,7 +47,7 @@ export function createStoryInteriorRuntime(T,api){
   a.traverse(o=>{if(o.geometry)geos.add(o.geometry);for(const m of [].concat(o.material||[])){if(!m)continue;mats.add(m);for(const v of Object.values(m))if(v?.isTexture)textures.add(v);}});
   geos.forEach(g=>g.dispose?.());mats.forEach(m=>m.dispose?.());textures.forEach(t=>t.dispose?.());
  }
- function enter(plan,anchor,raw=null){
+ function enter(plan,anchor,raw=null,{wake=false}={}){
   if(active||!plan?.layout||!api.canEnter?.()||!anchor||!api.validAnchor?.(anchor))return false;
   const layout=plan.layout,art=createStoryInteriorArt(T,layout),room=new T.Scene();
   room.background=new T.Color(0x22252a);room.add(art);
@@ -54,15 +55,16 @@ export function createStoryInteriorRuntime(T,api){
   // and surfaces. A modest hemisphere supports character materials in all themes.
   const ambient=new T.HemisphereLight(0xf3f1e5,0x7b756d,1.15);room.add(ambient);
   const e=layout.entry,restore=safeInteriorSave(raw,layout,{hidden:handled(layout)});
-  const p=restore||{...e,yaw:0,first:false};p.heading=-Math.PI/2;p.speed=0;
+  const startWake=!restore&&wake&&layout.wake&&interiorCanStand(layout,layout.wake.spawn.x,layout.wake.spawn.z,layout.wake.spawn.y);
+  const p=restore||(startWake?{...layout.wake.spawn}:{...e,yaw:0,first:false});p.heading=Math.atan2(-Math.cos(p.yaw),Math.sin(p.yaw));p.speed=0;
   const root=hero().root,parent=root.parent;parent.remove(root);room.add(root);
   const status=document.getElementById('ow-status'),mini=document.getElementById('minimap');
-  active={layout,art,room,p,parent,anchor:{...anchor},hidden:new Set(),exitPending:false,hud:{status,statusDisplay:status?.style.display??'',mini,miniLabel:mini?.getAttribute('aria-label')||'Minimap'}};
+  active={layout,art,room,p,parent,anchor:{...anchor},hidden:new Set(),exitPending:false,waking:startWake?{elapsed:0}:null,woke:false,hud:{status,statusDisplay:status?.style.display??'',mini,miniLabel:mini?.getAttribute('aria-label')||'Minimap'}};
   if(status)status.style.display='none';if(mini)mini.setAttribute('aria-label','Interior minimap: '+layout.label);
   updateItems();
   story()?.setInteriorRoot?.(room);story()?.route();reset();canvas.dataset.interior='story';
   header.hidden=false;header.textContent=layout.label;hint.hidden=false;saveT=stepDistance=mapT=0;localMap();
-  soundCue('room-door',{gain:.75});fade();api.saveNow?.();return true;
+  if(!startWake)soundCue('room-door',{gain:.75});fade();api.saveNow?.();return true;
  }
  function exit({saveNow=true,force=false,silent=false}={}){
   if(!active)return false;if(!force&&!atExit())return false;
@@ -77,6 +79,7 @@ export function createStoryInteriorRuntime(T,api){
  function interact(){
   if(!active)return false;
   if(story()?.phoneOpen||api.paused?.())return true;
+  if(active.waking){active.waking.elapsed=HOME_WAKE_DURATION;return true;}
   if(story()?.working)return true;
   // Objective action takes priority when within reach; the exit has its own
   // separate clear foyer and never advances a mission.
@@ -98,18 +101,53 @@ export function createStoryInteriorRuntime(T,api){
  function restore(raw){
   if(!raw?.id||!STORY_INTERIORS[raw.id])return;pending=raw;
  }
+ // Only a new campaign acceptance requests wake; checkpoint restoration and
+ // isolated mission replays never replay the morning intro.
+ function requestWake(){if(!active&&!pending)pendingWake=true;}
  function maybeRestore(){
-  if(!pending||active||!api.canEnter?.()||!story()?.enabled)return;
-  const raw=pending;pending=null;const layout=STORY_INTERIORS[raw.id],anchor=api.outdoorAnchor?.(raw.id);
-  // A completed room objective may leave the player inside until exiting. A
-  // valid saved room may restore from its same exterior door even if the next
-  // objective is already outdoors. The world save remains the exterior anchor.
-  if(layout&&anchor&&safeInteriorSave(raw,layout,{hidden:handled(layout)})&&api.validAnchor?.(anchor))enter({layout},anchor,raw);
+  if(active||!api.canEnter?.()||!story()?.enabled)return;
+  if(pending){
+   const raw=pending;pending=null;pendingWake=false;const layout=STORY_INTERIORS[raw.id],anchor=api.outdoorAnchor?.(raw.id);
+   // Preserve a valid saved room even if the mission's next objective is outdoors.
+   if(layout&&anchor&&safeInteriorSave(raw,layout,{hidden:handled(layout)})&&api.validAnchor?.(anchor))enter({layout},anchor,raw);
+   return;
+  }
+  if(pendingWake){
+   pendingWake=false;
+   const l=story(),layout=STORY_INTERIORS.home,anchor=api.outdoorAnchor?.('home');
+   if(l?.story?.mission?.id!==1||!l.story.state.active||l.story.state.step!==0)return;
+   if(!anchor||!api.validAnchor?.(anchor)||!enter({layout},anchor,null,{wake:true}))toast('Continue at the marked home entrance.');
+  }
+ }
+ function drawWake(dt,paused,input){
+  const a=active,w=a.waking;
+  // The world streaming transition is still covering the canvas for a moment.
+  // Hold the resting pose until the title/streaming fade is actually gone.
+  if(!paused&&api.wakeVisible?.()!==false)w.elapsed=Math.min(HOME_WAKE_DURATION,w.elapsed+Math.min(dt,.1));
+  const padNow=(input?.value('walk','interact')||0)>.55;
+  if(!paused&&padNow&&!padHeld)w.elapsed=HOME_WAKE_DURATION;
+  padHeld=padNow;
+  const v=homeWakePose(a.layout,w.elapsed),root=hero().root;
+  root.visible=true;root.position.set(v.x,v.y,v.z);root.rotation.set(v.pitch,v.yaw,0,'YXZ');
+  anim()?.update?.(paused?0:Math.min(dt,.1),{speed:0,heading:Math.PI/2,grounded:true,vz:0,carAction:{seat:v.seat,bend:0,step:0}});
+  const c=a.layout.wake.camera,q=w.elapsed/HOME_WAKE_DURATION;
+  camera.position.set(c.x-.28*q,c.y+.10*q,c.z-.66*q);
+  camera.lookAt(v.x,v.y+.66-.26*Math.sin(v.pitch),v.z+.55*Math.sin(v.pitch));
+  camera.aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight);camera.updateProjectionMatrix();renderer.render(a.room,camera);
+  header.hidden=!!api.paused?.();header.textContent='DAY ONE · FAIRPORT';
+  hint.hidden=!!paused;hint.innerHTML='<b>7:30 AM · Morning Shift</b><br><small>E / Use · Skip wake-up</small>';
+  if(w.elapsed>=HOME_WAKE_DURATION){
+   a.waking=null;a.woke=true;keys.clear();a.p.speed=0;
+   root.rotation.set(0,a.p.heading-Math.PI/2,0,'XYZ');
+   header.textContent=a.layout.label;api.saveNow?.();
+  }
+  return true;
  }
  function draw(dt){
   if(!active)return false;
   const a=active,p=a.p,l=story(),input=api.input?.(),paused=api.paused?.()||l?.phoneOpen;
   updateItems();
+  if(a.waking)return drawWake(dt,paused,input);
   if(!paused){
    const val=name=>input?.value('walk',name)||0;
    const padNow=val('interact')>.55;if(padNow&&!padHeld){padHeld=padNow;interact();if(!active)return false;}padHeld=padNow;
@@ -121,7 +159,7 @@ export function createStoryInteriorRuntime(T,api){
     const f=Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown'))+val('forward')-val('backward');
     const side=Number(keys.has('d'))-Number(keys.has('a'))+val('right')-val('left');
     p.yaw+=(Number(keys.has('arrowright'))-Number(keys.has('arrowleft')))*dt*1.9;
-    const norm=Math.max(1,Math.hypot(f,side)),mag=Math.min(1,Math.hypot(f,side)),want=mag*(keys.has('shift')||val('sprint')>.55?3.5:2.05);
+    const norm=Math.max(1,Math.hypot(f,side)),mag=Math.min(1,Math.hypot(f,side)),want=mag*(keys.has('shift')||val('sprint')>.55?3.5:keyboardWalkIntent(keys)?1.55:2.05);
     p.speed+=(want-p.speed)*Math.min(1,dt*12);
     if(mag>.001){const dx=(Math.sin(p.yaw)*f+Math.cos(p.yaw)*side)/norm, dz=(Math.cos(p.yaw)*f-Math.sin(p.yaw)*side)/norm;
      const move=moveInterior(a.layout,p,dx*p.speed*Math.min(.1,dt),dz*p.speed*Math.min(.1,dt),{hidden:a.hidden});
@@ -135,7 +173,7 @@ export function createStoryInteriorRuntime(T,api){
   // Existing animated hero, shared wardrobe, local room lighting. Camera boom
   // clips against the same physical furniture/wall volumes; narrow stairs
   // naturally contract to eye-level until there is room for third person.
-  const root=hero().root;root.position.set(p.x,p.y,p.z);root.rotation.set(0,p.heading-Math.PI/2,0);
+  const root=hero().root;root.position.set(p.x,p.y,p.z);root.rotation.set(0,p.heading-Math.PI/2,0,'XYZ');
   const pose=l?.workPose();anim()?.update?.(Math.min(dt,.1),{speed:paused?0:p.speed,heading:p.heading,grounded:true,vz:0,carAction:pose,look:pose?.handle});
   const forward=new T.Vector3(Math.sin(p.yaw),0,Math.cos(p.yaw)),eye=new T.Vector3(p.x,p.y+1.58,p.z);
   let boom=p.first?0:3.15;
@@ -167,5 +205,5 @@ export function createStoryInteriorRuntime(T,api){
  canvas.addEventListener('pointerdown',e=>{if(active&&e.pointerType!=='mouse'&&e.clientX>=innerWidth*.45)drag={id:e.pointerId,x:e.clientX,y:e.clientY};});
  canvas.addEventListener('pointermove',e=>{if(!active||drag?.id!==e.pointerId)return;active.p.yaw+=(e.clientX-drag.x)*.005;active.p.pitch=Math.max(-.55,Math.min(.65,(active.p.pitch||0)-(e.clientY-drag.y)*.004));drag.x=e.clientX;drag.y=e.clientY;});
  for(const k of ['pointercancel','pointerup'])canvas.addEventListener(k,e=>{if(drag?.id===e.pointerId)drag=null;});
- return{enter,exit,interact,context,loaded,ground,resolveWalk,faceWork,draw,save,restore,maybeRestore,atExit,clearPending:()=>{pending=null;},get active(){return!!active;},get scene(){return active?.room??null;},get camera(){return camera;},get id(){return active?.layout.id??null;},get label(){return active?.layout.label??null;},get position(){return active?{...active.p}:null;},stats:()=>active?{id:active.layout.id,x:active.p.x,y:active.p.y,z:active.p.z,contacts:active.p.contacts||0,hidden:[...active.hidden],localMap:active.hud.mini?.getAttribute('aria-label')?.startsWith('Interior minimap:'),draws:renderer.info.render.calls,triangles:renderer.info.render.triangles}:null};
+ return{enter,exit,interact,context,loaded,ground,resolveWalk,faceWork,draw,save,restore,maybeRestore,atExit,requestWake,clearPending:()=>{pending=null;pendingWake=false;},get active(){return!!active;},get scene(){return active?.room??null;},get camera(){return camera;},get id(){return active?.layout.id??null;},get label(){return active?.layout.label??null;},get position(){return active?{...active.p}:null;},stats:()=>active?{id:active.layout.id,x:active.p.x,y:active.p.y,z:active.p.z,contacts:active.p.contacts||0,waking:!!active.waking,wakeElapsed:active.waking?.elapsed??null,woke:active.woke,hidden:[...active.hidden],localMap:active.hud.mini?.getAttribute('aria-label')?.startsWith('Interior minimap:'),draws:renderer.info.render.calls,triangles:renderer.info.render.triangles}:null};
 }

@@ -275,7 +275,7 @@ export function createOpenWorld(api) {
   const playerDrive = api.physicsDrive||new PlayerVehicleController(), speedHud=createSpeedometer(document,undefined,()=>refuelCar());
   const carAudio = new VehicleAudio(), thump = new Footsteps();
   let signalClock=0,signalOn=false,lastGear=0;
-  let carDims = {len: 4, width: 1.78}, carLights = null, entering = null, boarding = null, ignition = 0, wreckSaid = false, hornHeld = false;
+  let carDims = {len: 4, width: 1.78}, carLights = null, entering = null, boarding = null, ignition = 0, wreckSaid = false, hornHeld = false, recoveryHint = false;
   // The player's car is a holder group, so the body can change when Connor borrows a traffic car (E).
   const carMesh = new THREE.Group(); root.add(carMesh);
   let carBody = null, occupant = null;
@@ -783,11 +783,11 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     const f=viewDir(),L=Math.hypot(f.x,f.y)||1,px=camera.position.x,py=-camera.position.z;
     const nearby=traffic.peds.map(p=>({p,d:Math.hypot(p.x-px,p.y-py)})).filter(o=>o.d<18).sort((a,b)=>a.d-b.d).slice(0,LOW?3:6),next=new Map();
     for(const {p} of nearby){const old=npcStepPositions.get(p.id),distance=old?Math.hypot(p.x-old.x,p.y-old.y):0,walked=(old?.walked||0)+Math.min(distance,1);let stride=walked;
-      if(walked>.7){stride=walked%.7;const dx=p.x-px,dy=p.y-py;soundCue(footstepCue(api.audioSurfaceAt?.(p.x,p.y,p.z??walkGroundAt(p.x,p.y))||'concrete',.5),{gain:.27,rel:{x:dx*f.y/L-dy*f.x/L,y:dx*f.x/L+dy*f.y/L}});}
+      if(walked>.7){stride=walked%.7;const dx=p.x-px,dy=p.y-py;soundCue(footstepCue(api.audioSurfaceAt?.(p.x,p.y,p.z??walkGroundAt(p.x,p.y))||'concrete',.5),{gain:.27,emitter:'ped-'+p.id,rel:{x:dx*f.y/L-dy*f.x/L,y:dx*f.x/L+dy*f.y/L}});}
       next.set(p.id,{x:p.x,y:p.y,walked:stride});
     }npcStepPositions=next;
     const approaching=traffic.cars.map(c=>({c,d:Math.hypot(c.x-px,c.y-py)})).filter(o=>o.d<35).sort((a,b)=>a.d-b.d).slice(0,LOW?3:5),nextCars=new Map();
-    for(const {c,d} of approaching){const old=passingCars.get(c.id),dx=c.x-px,dy=c.y-py;let played=old?.played||false;if(!played&&d<14&&old&&old.d-d>.35){played=true;soundCue('traffic-pass',{gain:.48,rel:{x:dx*f.y/L-dy*f.x/L,y:dx*f.x/L+dy*f.y/L},cooldown:.5});}nextCars.set(c.id,{d,played});}passingCars=nextCars;
+    for(const {c,d} of approaching){const old=passingCars.get(c.id),dx=c.x-px,dy=c.y-py;let played=old?.played||false;if(!played&&d<14&&old&&old.d-d>.35){played=true;soundCue('traffic-pass',{gain:.48,emitter:'car-'+c.id,rel:{x:dx*f.y/L-dy*f.x/L,y:dx*f.x/L+dy*f.y/L},cooldown:.5});}nextCars.set(c.id,{d,played});}passingCars=nextCars;
   }
   function interact() {
     const P = driving ? car : me;
@@ -867,7 +867,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   }
   function stopCar() {
     tireFX.breakTrail();
-    car.speed = 0; ignition=0; speedHud.update(car,false);
+    car.speed = 0; ignition=0; recoveryHint=false;speedHud.update(car,false);
     car.pitch=car.roll=car.pv=car.rv=car.vz=0; playerDrive.initialized=false;
     for (const k of ['w', 'a', 's', 'd', ' ', 'h', 'arrowup','arrowdown','arrowleft','arrowright']) keys.delete(k);
     carAudio.horn(false); hornHeld=false; carAudio.stop(); car.engine = false; car.vx = car.vy = car.r = 0; car.lights = false; car.signal = 0;
@@ -1155,7 +1155,15 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   }
   // Cars may leave the traffic graph; driveable terrain and obstacles are
   // independent of AI lane routing. Physical bridges/rails still protect grades.
-  const rideZ = o => { const z=vehicleGroundAt(o.x,o.y,(o.z??groundAt(o.x,o.y))+.6);o.z=z;return z; };
+  const rideZ = o => {
+    // A parked vehicle can outlive its streamed terrain tile (fast travel or
+    // ordinary long walks). Keep the last measured grade until its own tile
+    // is present rather than persisting the unloaded-world fallback height.
+    if(!loaded(o.x,o.y)&&Number.isFinite(o.z))return o.z;
+    const z=vehicleGroundAt(o.x,o.y,(o.z??groundAt(o.x,o.y))+.6);
+    if(Number.isFinite(z))o.z=z;
+    return o.z;
+  };
   function vehicleCollisionShapes(x,y,z,ignoreVehicle=null,includeOccupied=false,near=16){
     const shapes=[];
     const add=(v,kind,variant,dims,key)=>{
@@ -1616,11 +1624,16 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       const steer = ai ? ai.steer : (keys.has('a') || keys.has('arrowleft') ? 1 : 0) - (keys.has('d') || keys.has('arrowright') ? 1 : 0) + pad('drive', 'left') - pad('drive', 'right');
       if (ignition > 0 && (ignition -= dt) <= 0 && car.health > 0 && car.fuelLitres>0) { car.engine = true; carAudio.start(carAudio.kind); }
       const hb = ai ? ai.handbrake : keys.has(' ') || pad('drive', 'brake') > .5;
-      const {impact,tireContacts,trailReset} = playerDrive.advance(car, {throttle: thr, brake: brk, steer: Math.max(-1, Math.min(1, steer)), handbrake: hb,rain:!!api.world?.().rain}, dt, carSolid, carDims,vehicleGroundAt,loaded);
+      const {impact,tireContacts,trailReset,broken=0} = playerDrive.advance(car, {throttle: thr, brake: brk, steer: Math.max(-1, Math.min(1, steer)), handbrake: hb,rain:!!api.world?.().rain}, dt, carSolid, carDims,vehicleGroundAt,loaded);
       if(trailReset)tireFX.breakTrail();
+      if(broken){api.shake?.(.10);input?.rumble('drive',.12,.18,110);}
+      // Once per overturn, no modal or permanent HUD clutter.
+      if(Math.cos(car.roll)<.38&&chassisSpeed(car)<2.4){
+        if(!recoveryHint){recoveryHint=true;toast('Rock left and right to roll the car upright.',3500);}
+      }else if(Math.cos(car.roll)>.75)recoveryHint=false;
       tireFX.ingest(tireContacts);
-      if(car.fuelLitres<=0&&!car.fuelEmptyNotified){car.fuelEmptyNotified=true;car.engine=false;carAudio.stop();soundCue('engine-stop',{gain:.85});uiSound('low-fuel');toast('Out of fuel. Coast to a safe stop; refill at a mapped gas station or find another ride.',5000);}
-      carAudio.update(car,car.engine?thr:0);
+      if(car.fuelLitres<=0&&!car.fuelEmptyNotified){car.fuelEmptyNotified=true;car.engine=false;soundCue('engine-stop',{gain:.85});uiSound('low-fuel');toast('Out of fuel. Coast to a safe stop; refill at a mapped gas station or find another ride.',5000);}
+      carAudio.update(car,car.engine?thr:0,tireContacts,()=>api.audioSurfaceAt?.(car.x,car.y,car.z));
       if(!car.signal){signalOn=false;signalClock=0;}else{if(!signalOn||((signalClock+=dt)>=.78)){signalOn=true;signalClock=0;soundCue('signal-tick',{gain:.65,cooldown:.3});}}
       if(car.engine&&lastGear&&car.gear!==lastGear)soundCue('gear-shift',{gain:.48,cooldown:.2});lastGear=car.gear;
       if (impact > 2.5) {
@@ -1639,10 +1652,10 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
         for (const t of [...traffic.peds.map(p => ({p, kind: 'ped'})), ...police.foot.map(f => ({p: f, kind: 'officer'}))]) {
           if (t.p.state === 'down') continue;
           const dx = t.p.x - car.x, dy = t.p.y - car.y, f = dx * fx + dy * fy, sd = -dx * fy + dy * fx;
-          if (Math.abs(f) < carDims.len / 2 + .3 && Math.abs(sd) < carDims.width / 2 + .3 && strike(t, car.x, car.y, sp, 'hit_pedestrian')) { carAudio.crash(sp * .6); api.shake?.(.25); car.vx *= .93; }
+          if (Math.abs(f) < carDims.len / 2 + .3 && Math.abs(sd) < carDims.width / 2 + .3 && strike(t, car.x, car.y, sp, 'hit_pedestrian')) { soundCue('soft-body-impact',{gain:Math.min(.85,.20+sp*.032),cooldown:.18}); api.shake?.(.25); car.vx *= .93; }
         }
       }
-      if (car.health <= 0 && !wreckSaid) { wreckSaid = true; car.engine = false; carAudio.stop(); toast(`The ${carMesh.userData.name} is wrecked. Find another ride.`, 5000); }
+      if (car.health <= 0 && !wreckSaid) { wreckSaid = true; car.engine = false; toast(`The ${carMesh.userData.name} is wrecked. Find another ride.`, 5000); }
       const hornNow = keys.has('h') || pad('drive', 'horn') > .5;
       if (hornNow !== hornHeld) { hornHeld = hornNow; carAudio.horn(hornNow); if (hornNow) commotion.push({x: car.x, y: car.y, r: 10, t: 1}); }
       if (input?.takePressed('drive', 'cinematic')) api.cinematic?.();
@@ -1675,8 +1688,8 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       ringoMesh.rotation.y = ringo.heading + Math.PI / 2; // models face +z
       animateRingo(ringoMesh, ringo.anim, ringo.speed, dt); if (ringoSeat.visible) animateRingo(ringoSeat, 'sit', 0, dt);
       // Car: placement is the source of truth, including adopted traffic cars.
-      carMesh.visible = car.placed;
-      if (car.placed) {
+      carMesh.visible = car.placed&&(driving||loaded(car.x,car.y));
+      if (carMesh.visible) {
         carMesh.position.copy(V3(car.x, car.y, driving?car.z:rideZ(car))); carMesh.rotation.y = car.heading + Math.PI / 2;
         // Body on its springs (pitch under braking/acceleration, roll in corners), wheels spin and steer.
         const pose=driving?playerDrive.pose(car):null;

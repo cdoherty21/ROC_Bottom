@@ -37,8 +37,8 @@ class ChunkStream {
     }catch(e){this.errors++;this.lastError=`${id}: ${e.message||e}`;this.failed.set(id,Date.now()+3000);}finally{this.pending.delete(id);}
   }
   // Coalesce bursts of chunk arrivals: gameplay rebuilds collision grids on each publish.
-  publish(){if(this.publishTimer)return;const run=()=>{this.publishTimer=null;this.flush();};this.publishTimer=this.publishDelay>0?setTimeout(run,this.publishDelay):(queueMicrotask(run),1);}
-  flush(){const unique=new Map();for(const c of this.cache.values())for(const f of c.features)unique.set(f.id,f);this.changed([...unique.values()]);}
+  publish(){if(typeof this.changed!=='function'||this.publishTimer)return;const run=()=>{this.publishTimer=null;this.flush();};this.publishTimer=this.publishDelay>0?setTimeout(run,this.publishDelay):(queueMicrotask(run),1);}
+  flush(){if(typeof this.changed!=='function')return;const unique=new Map();for(const c of this.cache.values())for(const f of c.features)unique.set(f.id,f);this.changed([...unique.values()]);}
 }
 if(typeof module!=='undefined')module.exports=ChunkStream;
 if(typeof window!=='undefined')window.ChunkStream=ChunkStream; // for ES-module pages (play3d.js)

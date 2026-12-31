@@ -2,6 +2,7 @@
 // are representative, not individual photogrammetric models. No photos at runtime.
 import * as THREE from '/vendor/three.module.min.js';
 import {GLTFLoader} from '/vendor/three_addons.js';
+import {breakawayKey} from '/collision_core.mjs';
 import {poleProfile} from './utility_visual_core.mjs';
 import {closeFixtureSelection} from './street_fixture_style.mjs';
 
@@ -289,6 +290,20 @@ export function regionalPoleMeshes(records){
    mesh.receiveShadow=true;mesh.castShadow=false;mesh.computeBoundingSphere();return mesh;
  });
 }
+const fallenMeters=new Map(),meterBatches=new Set();
+function meterFallMatrix(matrix,angle){
+ const base=new THREE.Vector3().setFromMatrixPosition(matrix),axis=new THREE.Vector3(-Math.sin(angle),0,-Math.cos(angle));
+ return matrix.premultiply(new THREE.Matrix4().makeTranslation(base.x,base.y,base.z).multiply(new THREE.Matrix4().makeRotationAxis(axis,Math.PI*.46)).multiply(new THREE.Matrix4().makeTranslation(-base.x,-base.y,-base.z)));
+}
+export function tipMeter(x,y,angle){
+ const key=breakawayKey('meter',x,y);if(fallenMeters.has(key))return;fallenMeters.set(key,angle);
+ for(const batch of meterBatches){
+   if(!batch.group.parent){meterBatches.delete(batch);continue;}
+   for(let i=0;i<batch.keys.length;i++)if(batch.keys[i]===key){const m=new THREE.Matrix4();batch.mesh.getMatrixAt(i,m);batch.mesh.setMatrixAt(i,meterFallMatrix(m,angle));batch.mesh.instanceMatrix.needsUpdate=true;}
+ }
+ for(const set of detailSets)if(set.kind==='meter')for(const item of set.items)if(breakawayKey('meter',item.x,item.y)===key)meterFallMatrix(item.matrix,angle);
+ dirty=true;
+}
 const detailSets=new Set();let lastDetail=0,lastX=1e9,lastY=1e9,dirty=false;
 function nearMeshes(group,kind,parts,count,imported){
  return parts.map(([g,m])=>{const mesh=new THREE.InstancedMesh(g,m,count);mesh.name=(imported?'CC0 close street art: ':'Close street detail: ')+kind;mesh.count=0;mesh.visible=false;mesh.receiveShadow=true;mesh.frustumCulled=false;group.add(mesh);return mesh;});
@@ -302,6 +317,7 @@ function upgradeNearArt(set){
 export function tickSurveyObjects(camera,{low=true}={}){
  const now=performance.now();if(now-lastDetail<250&&!dirty)return;lastDetail=now;
  const x=camera.position.x,y=-camera.position.z;
+ for(const b of meterBatches)if(!b.group.parent&&b.live)meterBatches.delete(b);else if(b.group.parent)b.live=true;
  const live=[];for(const set of detailSets){if(!set.group.parent){if(set.live)detailSets.delete(set);continue;}if(!set.live){set.live=true;dirty=true;}live.push(set);}
  if(!dirty&&Math.hypot(x-lastX,y-lastY)<1.4)return;dirty=false;lastX=x;lastY=y;
  const wanted=new Set(closeFixtureSelection(live.flatMap(s=>s.items),x,y,low));
@@ -336,17 +352,20 @@ export function addSurveyObjects(group, records, height) {
       xform.position.set(f.x,z,-f.y);
       xform.rotation.y = Number.isFinite(f.rot) ? f.rot : 0;
       xform.scale.set(1,profile?.scaleY??1,1); // heading from nearest mapped street, not exact observed orientation
-      xform.updateMatrix(); mesh.setMatrixAt(i,xform.matrix);
+      xform.updateMatrix();
+      if(kind==='meter'){const a=fallenMeters.get(breakawayKey('meter',f.x,f.y));if(a!==undefined)meterFallMatrix(xform.matrix,a);}
+      mesh.setMatrixAt(i,xform.matrix);
     });
     mesh.name = 'Mapped street asset: ' + (kind.startsWith('power_pole')?'power_pole':kind);
     mesh.userData.featureIds = items.map(([f])=>f.id || f.src+'-'+f.k+'-'+f.x.toFixed(2)+'-'+f.y.toFixed(2));
     mesh.computeBoundingSphere(); mesh.receiveShadow = true;
     group.add(mesh);
+    if(kind==='meter')meterBatches.add({group,mesh,keys:items.map(([f])=>breakawayKey('meter',f.x,f.y))});
     if(!baseMeshes.has(kind))baseMeshes.set(kind,[]);baseMeshes.get(kind).push(mesh);
   }
   for(const [kind,items] of byKind){
     const imported=art.get(kind),parts=imported||closeShapes.get(kind);if(!parts)continue;
-    const rows=items.map(([f,z,profile])=>{xform.position.set(f.x,z,-f.y);xform.rotation.y=Number.isFinite(f.rot)?f.rot:0;xform.scale.set(1,profile?.scaleY??1,1);xform.updateMatrix();return {...f,matrix:xform.matrix.clone()};});
+    const rows=items.map(([f,z,profile])=>{xform.position.set(f.x,z,-f.y);xform.rotation.y=Number.isFinite(f.rot)?f.rot:0;xform.scale.set(1,profile?.scaleY??1,1);xform.updateMatrix();const matrix=xform.matrix.clone(),a=kind==='meter'?fallenMeters.get(breakawayKey('meter',f.x,f.y)):undefined;if(a!==undefined)meterFallMatrix(matrix,a);return {...f,matrix};});
     const meshes=nearMeshes(group,kind,parts,rows.length,imported);
     detailSets.add({group,kind,items:rows,meshes,baseMeshes:baseMeshes.get(kind),farMeshes:imported?baseMeshes.get(kind):null,live:false});dirty=true;
   }

@@ -6,13 +6,13 @@ const outer=(w,d,h,y=0)=>[box(w/2,0,w,.20,y,h,'wall'),box(w/2,d,w,.20,y,h,'wall'
 const opening=(x0,x1,z,lo,hi,y,h)=>[box((x0+lo)/2,z,lo-x0,.18,y,h,'wall'),box((hi+x1)/2,z,x1-hi,.18,y,h,'wall')];
 const at=(x,z,y=0,actor=null,item=null)=>({x,z,y,...(actor?{actor}:{}),...(item?{item}:{})});
 const item=(x,z,y,id)=>({x,z,y,id});
-const scene=(id,label,theme,width,depth,height,entry,floors,walls,obstacles,targets,stairs=[])=>Object.freeze({id,label,theme,width,depth,floorHeight:0,height,entry,floors,walls,obstacles,targets,stairs});
+const scene=(id,label,theme,width,depth,height,entry,floors,walls,obstacles,targets,stairs=[],wake=null)=>Object.freeze({id,label,theme,width,depth,floorHeight:0,height,entry,floors,walls,obstacles,targets,stairs,...(wake?{wake}:{})});
 export const STORY_INTERIORS=Object.freeze({
- home:scene('home','Fairport home · fictional set','home',9,12,2.7,{x:4.5,z:1.25,y:0},
- [floor(4.5,3,9,6,0,'wood',2.7),floor(4.5,9,9,6,0,'tile',2.7)],
- [...outer(9,12,2.7),...opening(0,9,6,3.55,5.45,0,2.7)],
- [box(1.1,3.3,1.25,2.8,0,.92,'sofa'),box(2.65,3.4,.75,1.20,0,.52,'coffeetable'),box(7.90,2.25,1.55,.55,0,.62,'tvstand'),box(1.0,10.5,1.7,.75,0,.90,'cabinet'),box(2.65,11.35,1.25,.7,0,.9,'kitchenrange'),box(1.15,7.2,.85,.78,0,1.83,'fridge'),box(7.2,9.4,1.65,1.1,0,.80,'diningtable'),box(7.2,10.6,.52,.52,0,.92,'chair'),box(8.1,9.4,.52,.52,0,.92,'chair'),box(6.3,9.4,.52,.52,0,.92,'chair'),box(8.35,5.15,.55,.55,0,.85,'planter')],
- {'1:0':at(4.5,3.0,0,{x:6.2,z:3.6,y:0}),'1:1':at(4.5,8.5,0,{x:5.6,z:7.6,y:0})}),
+ home:scene('home','Fairport home · fictional set','home',9,18,2.7,{x:4.5,z:1.25,y:0},
+ [floor(4.5,3,9,6,0,'wood',2.7),floor(4.5,9,9,6,0,'tile',2.7),floor(4.5,15,9,6,0,'wood',2.7)],
+ [...outer(9,18,2.7),...opening(0,9,6,3.55,5.45,0,2.7),...opening(0,9,12,3.55,5.45,0,2.7)],
+ [box(1.1,3.3,1.25,2.8,0,.92,'sofa'),box(2.65,3.4,.75,1.20,0,.52,'coffeetable'),box(7.90,2.25,1.55,.55,0,.62,'tvstand'),box(1.0,10.5,1.7,.75,0,.90,'cabinet'),box(2.65,11.35,1.25,.7,0,.9,'kitchenrange'),box(1.15,7.2,.85,.78,0,1.83,'fridge'),box(7.2,9.4,1.65,1.1,0,.80,'diningtable'),box(7.2,10.6,.52,.52,0,.92,'chair'),box(8.1,9.4,.52,.52,0,.92,'chair'),box(6.3,9.4,.52,.52,0,.92,'chair'),box(8.35,5.15,.55,.55,0,.85,'planter'),box(2.15,15.3,1.72,2.28,0,.82,'bed'),box(.71,16.25,.62,.64,0,.62,'nightstand'),box(7.65,16.62,1.4,.56,0,.9,'dresser'),box(7.8,13.65,1.2,.55,0,1.85,'cabinet')],
+ {'1:0':at(4.5,3.0,0,{x:6.2,z:3.6,y:0}),'1:1':at(4.5,8.5,0,{x:5.6,z:7.6,y:0})},[],{spawn:{x:3.75,z:15.35,y:0,yaw:Math.PI,first:false},sleep:{x:2.15,y:.74,z:14.35},edge:{x:3.02,y:.18,z:15.1},camera:{x:5.4,y:1.85,z:16.65}}),
  depot:scene('depot','RSF · equipment staging hall','warehouse',18,24,4.6,{x:9,z:1.35,y:0},
  [floor(9,12,18,24,0,'concrete',4.6)],outer(18,24,4.6),
  [box(3.0,4,3.7,1,0,1.1,'counter'),box(2,10,1.3,5,0,3.2,'shelf'),box(16,11,1.4,6,0,3.2,'shelf'),box(2,18,1.3,5,0,3.2,'shelf'),box(16,19,1.4,5,0,3.2,'shelf'),box(6,10,1.4,1.25,0,1.25,'equipment','freight-a'),box(12,16,1.5,1.3,0,1.45,'equipment','freight-b'),box(5,20,1.3,1.2,0,.45,'pallet'),box(13,22,1.5,1.2,0,.85,'crate')],
@@ -33,6 +33,19 @@ export const STORY_INTERIORS=Object.freeze({
  [box(2,4.6,2.9,1.15,0,1.12,'counter'),box(2.3,9,1.9,4.2,0,1.6,'slotbank'),box(15.7,10,2,4.2,0,1.6,'slotbank'),box(2.6,16,3.4,1.85,0,1.2,'casino_table'),box(15.2,16,3.5,1.85,0,1.2,'casino_table'),box(10.7,16.3,2.8,1.5,0,1.05,'casino_table','final-table'),box(14.8,3.5,4.2,1.2,0,1.1,'bar'),box(4,20.5,3.2,1.1,0,.95,'booth'),box(14.5,20.8,2.8,1.1,0,.95,'booth'),box(3,1.2,.7,.7,0,.8,'planter'),box(15,1.2,.7,.7,0,.8,'planter')],
  {'5:3':at(5.7,4.9,0,{x:7.2,z:5.3,y:0}),'5:4':at(10.7,14.75,0,{x:8.6,z:14.8,y:0},item(10.7,16.3,0,'final-table')),'5:5':at(9,4.1,0,{x:10.6,z:4.8,y:0})})
 });
+export const HOME_WAKE_DURATION=3.3;
+const ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+const mix=(a,b,t)=>a+(b-a)*t;
+// Original cinematic blocking: the persisted gameplay capsule stays on the safe
+// bedside floor while the visible avatar rests on the mattress, then gets up.
+// The clip does not advance a mission objective or create new interactions.
+export function homeWakePose(layout,time){
+ const w=layout.wake;if(!w)return null;
+ const t=Math.max(0,Math.min(HOME_WAKE_DURATION,Number(time)||0));
+ if(t<.85)return {...w.sleep,pitch:Math.PI/2,yaw:0,seat:0};
+ if(t<2.05){const q=ease((t-.85)/1.2);return{x:mix(w.sleep.x,w.edge.x,q),y:mix(w.sleep.y,w.edge.y,q),z:mix(w.sleep.z,w.edge.z,q),pitch:(1-q)*Math.PI/2,yaw:0,seat:q*.84};}
+ const q=ease((t-2.05)/(HOME_WAKE_DURATION-2.05));return{x:mix(w.edge.x,w.spawn.x,q),y:mix(w.edge.y,w.spawn.y,q),z:mix(w.edge.z,w.spawn.z,q),pitch:0,yaw:0,seat:(1-q)*.84};
+}
 const plans=Object.freeze({1:{0:'home',1:'home',4:'depot',6:'depot',8:'freight',9:'freight'},2:{5:'pittsford',9:'pittsford'},3:{3:'estate',4:'estate'},5:{3:'casino',4:'casino',5:'casino'}});
 export function interiorPlan(mission,step,work=0){
  const id=plans[mission]?.[step],layout=STORY_INTERIORS[id];if(!layout)return null;

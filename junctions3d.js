@@ -11,7 +11,7 @@
 // game's pedestrians cross on: one faces across the cross street, one across the approach. ONE WAY and DO NOT
 // ENTER signs stand where OSM one-way streets meet a junction (onewaySigns()).
 import * as THREE from '/vendor/three.module.min.js';
-import {junction, signalFor, crossName, bladeText, walkSignal, axisOf, onewaySigns} from '/gameplay.js';
+import {junction, signalFor, crossName, bladeText, walkSignal, axisOf, onewaySigns, stopsApproach, approachControl} from '/gameplay.js';
 import {PROPS} from '/reference_looks.js';
 import {observedAt} from '/street_asset_core.mjs';
 import {FINISH, armLayout, chance, downtown, routePlate, signsFor} from '/signal_detail.mjs';
@@ -31,6 +31,11 @@ const STOP = (() => {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 })();
 const stopMat = new THREE.MeshStandardMaterial({map: STOP, transparent: true, alphaTest: .5, roughness: .5, side: THREE.DoubleSide});
+const yieldMat=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');
+  g.fillStyle='#bb2025';g.beginPath();g.moveTo(2,9);g.lineTo(126,9);g.lineTo(64,124);g.closePath();g.fill();
+  g.fillStyle='#f4f2ee';g.beginPath();g.moveTo(22,21);g.lineTo(106,21);g.lineTo(64,99);g.closePath();g.fill();
+  g.fillStyle='#b51c23';g.textAlign='center';g.font='bold 23px Arial';g.fillText('YIELD',64,52);
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return new THREE.MeshStandardMaterial({map:t,transparent:true,alphaTest:.5,roughness:.5,side:THREE.DoubleSide});})();
 const GEO = {pole: new THREE.CylinderGeometry(.07, .09, 1, 8), lamp: new THREE.CircleGeometry(.12, 14), sign: new THREE.PlaneGeometry(.76, .76)};
 
 
@@ -231,9 +236,9 @@ function signalPost(armLen, cross = '', edge = null, at = null) {
   g.userData.ped = [Math.PI, -Math.PI / 2].map(r => { const m = new THREE.Matrix4().makeRotationY(r); pushButton(kit, m, .125); return walkHead(kit, g, m.clone().setPosition(0, 2.6, 0)); });
   g.add(kit.mesh()); return g;
 }
-function stopPost(own = '', cross = '', blue = true) {
+function stopPost(own = '', cross = '', blue = true, giveWay=false) {
   const g = new THREE.Group(), pole = new THREE.Mesh(GEO.pole, POLE); pole.scale.set(.6, 2.4, .6); pole.position.y = 1.2; g.add(pole); collar(g,.145);
-  const s = new THREE.Mesh(GEO.sign, stopMat); s.position.set(0, 2.25, .06); g.add(s);
+  const s = new THREE.Mesh(GEO.sign, giveWay?yieldMat:stopMat); s.position.set(0, 2.25, .06); g.add(s);
   if (own || cross) { pole.scale.y = 3.1; pole.position.y = 1.55; }
   if (cross) { const b = blade(cross, .22, true, blue); b.position.y = 2.88; g.add(b); }                         // faces the approach: the street ahead
   if (own) { const b = blade(own, .22, true, blue); b.position.y = 3.13; b.rotation.y = Math.PI / 2; g.add(b); }  // along the approach: this street
@@ -302,17 +307,18 @@ export class Junctions3D {
         if (Math.abs(n.x - at.x) > R || Math.abs(n.y - at.y) > R) continue;
         const ctl = junction(n);
         onewaySigns(n).forEach((sg, i) => { if (nearPlaced(sg)) return; const key = n.k + '|ow' + i + sg.kind; live.add(key); if (!this.pool.has(key)) { const g = regSign(sg, this.groundAt); this.root.add(g); this.pool.set(key, g); } });
-        if (!ctl) continue;
+        if (!ctl||ctl.kind==='priority') continue;
         const plan=ctl.kind==='signal'?(n.signalPlan||null):null;
         if(plan){const key=n.k+'|survey';live.add(key);if(!this.pool.has(key)){const g=surveyedJunction(plan,this.groundAt,ctl);this.root.add(g);this.pool.set(key,g);}continue;}
         for (const e of n.in) {
+          if(ctl.kind==='stop'&&!stopsApproach(ctl,e))continue;
           const key = n.k + '|' + e.id; live.add(key); if (this.pool.has(key)) continue;
           const a = e.pts.at(-2), b = e.pts.at(-1), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, fx = (b[0] - a[0]) / L, fy = (b[1] - a[1]) / L;
           const back = Math.max(...n.out.map(o => o.half), e.half) + .8, side = e.oneway ? e.half + .6 : e.half + .6; // right-hand corner, before the crossing
           const x = b[0] - fx * back + fy * side, y = b[1] - fy * back - fx * side;
-          if(ctl.kind==='stop'&&observedAt(x,y,7,'stop_sign').length)continue;
+          if(approachControl(ctl,e)==='stop'&&observedAt(x,y,7,'stop_sign').length)continue;
           const cross = crossName(e), own = bladeText(e.name);
-          const post = ctl.kind === 'signal' ? signalPost(Math.min(6.2, e.oneway ? e.half : e.half * .6 + 1.6), cross, e, {x, y}) : stopPost(own, cross, downtown(x, y));
+          const post = ctl.kind === 'signal' ? signalPost(Math.min(6.2, e.oneway ? e.half : e.half * .6 + 1.6), cross, e, {x, y}) : stopPost(own, cross, downtown(x, y),approachControl(ctl,e)==='yield');
           post.position.set(x, this.groundAt(x, y), -y); post.rotation.y = Math.atan2(-fx, fy); // lamps (local +z) face oncoming traffic; the arm (local -x) reaches over the lane
           post.userData.edge = e; post.userData.axis = axisOf(ctl, e); this.root.add(post); this.pool.set(key, post);
         }

@@ -95,3 +95,14 @@ console.log('personal local animation installer persistence, rejection and safe 
  assert.equal(stockSeatDrop(0),0);assert(Math.abs(stockSeatDrop(1)-.14)<1e-12);assert(stockSeatDrop(.5)<stockSeatDrop(.8));
  console.log('Distance-calibrated stock stride, blended cadence continuity and bounded body acceleration passed');
 }
+
+{
+ const {stockGaitPhase,crossedGaitContact}=await import('../character_rig.mjs');
+ const b=motionBlend(1.55,()=>true,{...DEFAULT_MOTION,walkMps:1.43});
+ assert.equal(b.weights.Walk_Loop,1);assert.equal(b.weights.Jog_Fwd_Loop,0);
+ for(const name of ['Jog_Fwd_Loop','Sprint_Loop']){
+  assert.equal(stockGaitPhase(name,0),0);assert.equal(stockGaitPhase(name,.5),.5);assert.equal(stockGaitPhase(name,1),1);
+  let prev=0;for(let i=1;i<=1000;i++){const x=stockGaitPhase(name,i/1000);assert(x>prev);prev=x;}
+ }
+ assert(crossedGaitContact(.025,.02));assert(crossedGaitContact(.52,.03));assert(!crossedGaitContact(.1,.1));assert(!crossedGaitContact(.04,0));
+}

@@ -1,5 +1,5 @@
 // Locomotion rules (locomotion.js): momentum, gaits, jumps, stairs, vault/climb, landings, stagger.
-import {createMover, stepMover, MOVE, knockDown} from '../locomotion.js';
+import {createMover, stepMover, MOVE, knockDown, keyboardWalkIntent} from '../locomotion.js';
 import assert from 'node:assert/strict';
 const DT = 1 / 30;
 // Test world: flat ground at 0, a 1.0 m wall (x 10..10.4), a 2 m crate (x 20..21), a tall building (x >= 30),
@@ -74,3 +74,5 @@ for(const hz of [20,60,144]){
  assert.ok(Math.abs(apex-MOVE.jump**2/(2*MOVE.gravity))<.001);
  assert.ok(jumper.grounded);
 }
+
+assert(keyboardWalkIntent(new Set(['w'])));assert(!keyboardWalkIntent(new Set(['alt','w'])));assert(!keyboardWalkIntent(new Set()));assert(keyboardWalkIntent(new Set(),{walk:true}));assert(!keyboardWalkIntent(new Set(['w']),{walk:false}));
