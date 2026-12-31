@@ -23,4 +23,11 @@ assert.equal(choices.small,1);assert(choices.tallTriangles>0);assert(!plan.activ
 const many=new Set();for(let i=-15;i<=15;i++)for(let j=-15;j<=15;j++)many.add(cellId(i,j));
 plan=streetHorizonPlan(0,0,many,new Set(),profile);assert(plan.cells.length<=profile.maxCells);assert(plan.tiles.length<=profile.maxTiles);
 assert.throws(()=>decodeStreetFar(buffer.slice(0,-1),-1,0,256),/Truncated/);
+const extended=new Uint8Array(buffer.byteLength+CN*CN);extended.set(new Uint8Array(buffer));extended.fill(201,buffer.byteLength);
+const tr=new Int16Array(extended.buffer,16+HN*HN*2+nb*14,nt*4);tr.set([3000,100,120,35,4100,100,180,50,100,100,90,30]);
+const newTile=decodeStreetFar(extended.buffer,-1,0,256);
+assert.equal(newTile.cover[3],201);assert.equal(newTile.trees.length,3);
+const active={...plan,active:new Set([cellId(-7,0),cellId(-6,0)]),cx:-1790,cy:0};
+const selectedTrees=chooseHorizonBuildings(new Map([[tileKey(-1,0),{data:newTile}]]),active,{...profile,maxTrees:1});
+assert.equal(selectedTrees.groups.get(tileKey(-1,0)).trees.length,1);
 console.log('Street horizon: real far binary layout, terrain, source-only cells, atomic near handoff, bounded tile/geometry profile PASS.');

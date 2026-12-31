@@ -21,4 +21,12 @@ const hedge=classifyTile(c,d,margin,Buffer.from([95,75,15,40,20,100,20,40,60,60,
 assert.equal(hedge.sourceHedges,1);assert.equal(hedge.trees.length,1);
 assert.equal(cropClass(21),0);assert.equal(cropClass(82),6);assert.equal(classifyTile(c,d,()=>[255,255]),null);
 const source=JSON.parse(zlib.gunzipSync(fs.readFileSync(new URL('../cloud/landcover/rochester-2025.json.gz',import.meta.url))));assert.doesNotThrow(()=>sourceReader(source));assert.throws(()=>sourceReader({...source,dataSha256:'bad'}),/Invalid/);
+assert(source.fieldTone?.sources.length===4);assert.throws(()=>sourceReader({...source,fieldTone:{...source.fieldTone,sha256:'bad'}}),/Invalid NAIP/);
+const sourceCells=Buffer.from(source.data,'base64'),tone=Buffer.from(source.fieldTone.data,'base64');let samples=0;
+for(let i=0;i<tone.length;i++)if(tone[i]){assert([81,82].includes(sourceCells[i*2]));samples++;}
+assert(samples>170000);
+const brown=classifyTile(c,d,()=>[82,0,255]),green=classifyTile(c,d,()=>[82,0,1]),woods=classifyTile(c,d,()=>[41,85]);
+assert.equal(Buffer.from(brown.landcover.cells,'base64')[(25*64+25)*2],255);assert.equal(Buffer.from(green.landcover.cells,'base64')[(25*64+25)*2],128);
+assert.equal(Buffer.from(woods.landcover.cells,'base64')[(25*64+25)*2+1],213);
+assert.equal(woods.landcover.schema,2);
 console.log('Land cover: actual source hash, class masking, raw peak rejection, deterministic density and positional deduplication passed.');
