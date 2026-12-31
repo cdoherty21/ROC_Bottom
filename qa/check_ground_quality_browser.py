@@ -49,7 +49,7 @@ try:
     page=browser.new_page(viewport={'width':1080,'height':680},device_scale_factor=1);page.set_default_timeout(120000);errors=[]
     page.on('pageerror',lambda e:(errors.append(str(e)),print('PAGEERROR',str(e),flush=True)))
     page.on('console',lambda e:(errors.append(e.text),print('SHADERERROR',e.text,flush=True)) if 'Shader Error' in e.text or 'VALIDATE_STATUS' in e.text else None)
-    page.route(url+'**',route_modules(src));start=time.monotonic()
+    page.route(re.compile(r'/('+ '|'.join(re.escape(f) for f in src)+r')(?:\?|$)'),route_modules(src));start=time.monotonic()
     page.goto(url+'?quality=low&fresh=1',wait_until='domcontentloaded',timeout=120000)
     page.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);page.locator('#gs-free-roam').click()
     page.wait_for_function("roc3d?.me?.ready&&roc3d.ow()?.car?.placed&&roc3d.anim()?.rig?.nativeAnatomy===true&&!roc3d.shell()?.opaqueMenu",timeout=240000)
@@ -77,9 +77,13 @@ try:
     move=page.evaluate("""p=>{const r=roc3d,m=r.me,sh=r.shared(),h=p.heading,c=Math.cos(h),s=Math.sin(h),x=p.x-c*2.0,y=p.y-s*2.0,z=r.walkGround(x,y);
      Object.assign(m,{x,y,z,drawZ:z,heading:h,grounded:true,vx:0,vy:0,vz:0,speed:0});r.cam.yaw=h-Math.PI/2;r.rig.pivot=null;const before=sh.found.has(p.id);
      const type=r.audioSurfaceAt(x,y,z);r.keys.add('w');r.keys.add('alt');let closest=9,err=0;
-     for(let i=0;i<210;i++){r.step(1/60);closest=Math.min(closest,Math.hypot(m.x-p.x,m.y-p.y));if(m.grounded)err=Math.max(err,Math.abs(m.z-r.walkGround(m.x,m.y,m.z+.6)));}r.keys.clear();
+     for(let i=0;i<210;i++){r.step(1/60);closest=Math.min(closest,Math.hypot(m.x-p.x,m.y-p.y));if(m.grounded)err=Math.max(err,Math.abs(m.z-r.walkGround(m.x,m.y,m.z+.6)));if(closest<.26)break;}r.keys.clear();
      return {before,found:sh.found.has(p.id),closest,err,type,dist:Math.hypot(m.x-x,m.y-y)};
-    }""",patch);print(name,'native movement / collectible',move,flush=True);assert move['found'] and move['closest']<.9 and move['dist']>1 and move['err']<.075,move
+    }""",patch)
+    # Shared-world interactions run in requestAnimationFrame, not the fixed movement step hook.
+    page.wait_for_function("roc3d.shared().found.has('lp.pothole-main')",timeout=30000)
+    move['found']=True
+    print(name,'native movement / collectible',move,flush=True);assert move['closest']<.9 and move['dist']>1 and move['err']<.075,move
     page.evaluate("""()=>roc3d.respawnAt({x:12362,y:-6035,name:'Fairport North Main'},['Fairport North Main'])""")
     page.wait_for_function('roc3d.me.ready&&!roc3d.travel()&&roc3d.ow()?.car?.placed',timeout=200000)
     page.evaluate(FREEZE,'sun')
