@@ -880,7 +880,7 @@ class Builder { // accumulates non-indexed triangles with normals, uvs and colou
 const V = (x, y, h) => [x, h, -y];
 
 // ---------------------------------------------------------------------------
-// Terrain (LiDAR grid where downtown detail exists, flat elsewhere)
+// Terrain (fine LiDAR corridor and source-backed regional USGS 3DEP DEM)
 
 const terrains = new Map(); // chunk id -> {x0,y0,grid,n,h:Float32Array}
 function decodeTerrain(d) {
@@ -888,7 +888,9 @@ function decodeTerrain(d) {
   for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
   const cm = new Int16Array(buf), h = new Float32Array(cm.length);
   for (let i = 0; i < cm.length; i++) h[i] = cm[i] / 100;
-  return {x0: d.origin[0], y0: d.origin[1], grid: d.grid, n: d.n, h};
+  // Outer DEM is already sampled at 16m: preserve every source sample even on Low.
+  const coarse=!!d.coarseTerrain;
+  return {x0: d.origin[0], y0: d.origin[1], grid: d.grid, n: d.n, h, coarse, meshStep:coarse?1:QUALITY.terrainStep};
 }
 // The 2 m LiDAR ground keeps lumps where buildings, cars and planters were filtered out of the point cloud;
 // the aerial photo stretched over them made flat lots and plazas look rough. A 3x3 median removes single-cell
@@ -896,7 +898,9 @@ function decodeTerrain(d) {
 // while gorge walls, embankments and carved river beds keep their steps. Chunk border rows are left as they
 // are and the effect fades in over three cells, so neighbouring chunks still meet exactly.
 function smoothTerrain(t, hydro) {
-  if (!t) return;
+  // A 5x5 urban LiDAR artefact filter spans 10m on the fine grid but 80m
+  // on regional 16m DEM: it would erase real ridges/valleys. Do not smooth it.
+  if (!t || t.coarse) return;
   const n = t.n, H = t.h, wet = hydro?.wet && hydro.n === n ? hydro.bed : null, SIG = .45, FADE = 3;
   const fade = new Float32Array(n * n);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
@@ -947,6 +951,9 @@ let fallbackGround = 2; // flat height outside the LiDAR area (metres above ELEV
 function groundAt(x, y) {
   const s = world.size, t = terrains.get(`${s}:${Math.floor(x / s)}:${Math.floor(y / s)}`);
   if (!t) return fallbackGround;
+  // Coarse terrain uses the original native samples on the drawn triangles.
+  // Buildings, vegetation, camera and collision must agree with that surface.
+  if(t.coarse)return terrainMeshHeight(t,x,y,t.meshStep);
   const fx = Math.min(t.n - 1.001, Math.max(0, (x - t.x0) / t.grid)), fy = Math.min(t.n - 1.001, Math.max(0, (y - t.y0) / t.grid));
   const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, n = t.n, H = t.h;
   return (H[j * n + i] * (1 - u) + H[j * n + i + 1] * u) * (1 - v) + (H[(j + 1) * n + i] * (1 - u) + H[(j + 1) * n + i + 1] * u) * v;
@@ -1204,8 +1211,8 @@ function buildChunk(id, features, d, streets) {
   const uvOf = (x, y) => [(x - x0) / size, (y - y0) / size];
   // Ground
   if (terrain) {
-    // Laptop: every 2nd LiDAR sample (4 m mesh); collision still uses the full 2 m grid.
-    const step = QUALITY.terrainStep, n = Math.floor((terrain.n - 1) / step) + 1, g = terrain.grid * step, H = terrain.h, N = terrain.n;
+    // Keep native 16m regional elevations on every profile; fine LiDAR keeps its existing stride.
+    const step = terrain.meshStep, n = Math.floor((terrain.n - 1) / step) + 1, g = terrain.grid * step, H = terrain.h, N = terrain.n;
     const pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2), idx = [];
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i, x = x0 + i * g, y = y0 + j * g; pos.set(V(x, y, H[j * step * N + i * step]), k * 3); uv.set(uvOf(x, y), k * 2); }
     for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; idx.push(a, a + 1, a + n + 1, a, a + n + 1, a + n); }
@@ -1222,7 +1229,7 @@ function buildChunk(id, features, d, streets) {
   // Dimensions and markings are estimates unless supplied by OSM tags.
   const roads = new Builder(), walks = new Builder(), yellow = new Builder(), white = new Builder(), curbs = new Builder();
   const up = [0,1,0];
-  const meshHeight = (x,y) => terrain ? terrainMeshHeight(terrain,x,y,QUALITY.terrainStep) : fallbackGround;
+  const meshHeight = (x,y) => terrain ? terrainMeshHeight(terrain,x,y,terrain.meshStep) : fallbackGround;
   const barrierSolids=[];
   // Batch edge attenuation separately from the opaque curb. World coordinates
   // stay fixed through camera movement. Only place detail on a known support.
@@ -1379,12 +1386,12 @@ function buildChunk(id, features, d, streets) {
         // terrain mesh; otherwise thin road triangles cut into the grassy bank.
         let pieces=[[a,b,c]];
         if(terrain&&['road','sidewalk','parking','white','yellow','bike','crosswalk'].includes(surface.kind)){
-          const heights=[a,b,c].map(pt=>meshHeight(...pt)),grid=terrain.grid*QUALITY.terrainStep;
+          const heights=[a,b,c].map(pt=>meshHeight(...pt)),grid=terrain.grid*terrain.meshStep;
           if(Math.max(...heights)-Math.min(...heights)>.32)pieces=conformTerrainTriangle([a,b,c],x0,y0,grid);
         }else if(terrain&&surface.kind==='grass'&&turfNeedsConform([a,b,c],meshHeight,surface.lift??lift.grass)){
           // Existing turf overlays cut through the LiDAR diagonal on the
           // gorge bank, exposing dark facets. Split only risky grass triangles.
-          pieces=conformTerrainTriangle([a,b,c],x0,y0,terrain.grid*QUALITY.terrainStep);
+          pieces=conformTerrainTriangle([a,b,c],x0,y0,terrain.grid*terrain.meshStep);
         }
         for(const [p,q,r] of pieces)builders[surface.kind]?.tri(xyz(p),xyz(q),xyz(r),up,uv(p),uv(q),uv(r));
       };
@@ -2663,7 +2670,7 @@ function groundSurfaceAt(x,y,kindOnly=false){
   if(!stream||!world)return kindOnly?null:groundAt(x,y);
   const size=world.size,cx=Math.floor(x/size),cy=Math.floor(y/size);
   const terrain=terrains.get(`${size}:${cx}:${cy}`);
-  const h=terrain?terrainMeshHeight(terrain,x,y,QUALITY.terrainStep):fallbackGround;
+  const h=terrain?terrainMeshHeight(terrain,x,y,terrain.meshStep):fallbackGround;
   const local=[x-cx*size,y-cy*size];
   const id=`${size}:${cx}:${cy}`,built=chunks.get(id);
   const surfaces=built?.surfaceCells?cellItems(built.surfaceCells,...local):stream.cache.get(id)?.streets||[];
