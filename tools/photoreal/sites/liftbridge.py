@@ -96,7 +96,7 @@ def banner(s, x, y, z):
     """The flag in a light west wind, both faces."""
     m, H, L = 8, 1.0, 1.7; f = lambda i, j: (x+.03+L*i/m*.93, y-.35*(i/m)+.11*math.sin(i*1.3)*min(1, i/2), z-H*j-.16*(i/m)**1.5)
     for i in range(m):
-        k = [f(i, 1), f(i+1, 1), f(i+1, 0), f(i, 0)]; uv = [(i/m, 1), ((i+1)/m, 1), ((i+1)/m, 0), (i/m, 0)]; s.quad(k, 'flag', uv=uv, dens=.1); s.quad([(a, b+.006, c) for a, b, c in k[::-1]], 'flag', uv=uv[::-1], dens=.1)
+        k = [f(i, 1), f(i+1, 1), f(i+1, 0), f(i, 0)]; uv = [(i/m, 0), ((i+1)/m, 0), ((i+1)/m, 1), (i/m, 1)]; s.quad(k, 'flag', uv=uv, dens=.1); s.quad([(a, b+.006, c) for a, b, c in k[::-1]], 'flag', uv=uv[::-1], dens=.1)
 
 
 def landing(s, u0, u1, z, down, foot, n):
