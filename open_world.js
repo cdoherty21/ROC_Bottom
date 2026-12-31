@@ -1155,7 +1155,15 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   }
   // Cars may leave the traffic graph; driveable terrain and obstacles are
   // independent of AI lane routing. Physical bridges/rails still protect grades.
-  const rideZ = o => { const z=vehicleGroundAt(o.x,o.y,(o.z??groundAt(o.x,o.y))+.6);o.z=z;return z; };
+  const rideZ = o => {
+    // A parked vehicle can outlive its streamed terrain tile (fast travel or
+    // ordinary long walks). Keep the last measured grade until its own tile
+    // is present rather than persisting the unloaded-world fallback height.
+    if(!loaded(o.x,o.y)&&Number.isFinite(o.z))return o.z;
+    const z=vehicleGroundAt(o.x,o.y,(o.z??groundAt(o.x,o.y))+.6);
+    if(Number.isFinite(z))o.z=z;
+    return o.z;
+  };
   function vehicleCollisionShapes(x,y,z,ignoreVehicle=null,includeOccupied=false,near=16){
     const shapes=[];
     const add=(v,kind,variant,dims,key)=>{
@@ -1680,8 +1688,8 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       ringoMesh.rotation.y = ringo.heading + Math.PI / 2; // models face +z
       animateRingo(ringoMesh, ringo.anim, ringo.speed, dt); if (ringoSeat.visible) animateRingo(ringoSeat, 'sit', 0, dt);
       // Car: placement is the source of truth, including adopted traffic cars.
-      carMesh.visible = car.placed;
-      if (car.placed) {
+      carMesh.visible = car.placed&&(driving||loaded(car.x,car.y));
+      if (carMesh.visible) {
         carMesh.position.copy(V3(car.x, car.y, driving?car.z:rideZ(car))); carMesh.rotation.y = car.heading + Math.PI / 2;
         // Body on its springs (pitch under braking/acceleration, roll in corners), wheels spin and steer.
         const pose=driving?playerDrive.pose(car):null;

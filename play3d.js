@@ -2701,7 +2701,22 @@ function placeFailureCamera(){
   SIGHT.value.copy(center);
 }
 window.rocUISound=uiSound;
-const gps=new window.GPS(()=>me.ready?{...me,driving:!!OW?.driving}:null,()=>world,()=>{keys.clear();if(document.pointerLockElement)document.exitPointerLock?.();},false,fastTravelWaypoint);
+const gps=new window.GPS(()=>me.ready?{...me,driving:!!OW?.driving}:null,()=>world,()=>{keys.clear();if(document.pointerLockElement)document.exitPointerLock?.();},false,(point,name)=>fastTravelWaypoint(point,name,{fromMap:true}),mapTravelUnavailable);
+// Curated game destinations are only existing public street approach anchors;
+// fictional base names do not expose any private address, structure or entrance.
+gps.setDestinations([
+  {id:'crescent',name:'The Crescent Compound',area:'Fairport',point:ACT_ONE_SITES.a1Home.road},
+  {id:'mario',name:'Mario’s Lawn of Luxury',area:'Webster',point:ACT_ONE_SITES.a1Mario.road},
+  {id:'rsf',name:'The Fridge Factory',area:'RSF North Street',point:ACT_ONE_SITES.a1Depot.road},
+  {id:'casino',name:'The House Always Wins',area:'Genesee Crown downtown',point:ACT_ONE_SITES.a1Casino.road},
+  {id:'pete',name:'Pete’s Easy Money',area:'Irondequoit',point:ACT_ONE_SITES.a1Pete.road},
+  {id:'liberty',name:'Liberty Pole',area:'Downtown',point:[-689.763,527.321]},
+  {id:'highfalls',name:'High Falls',area:'Commercial Street public approach',point:[-1512.285,872.215]},
+  {id:'beach',name:'Ontario Beach & Pier',area:'Beach Avenue public approach',point:[-680.410,11765.558]},
+  {id:'lift',name:'Fairport Lift Bridge',area:'North Main Street public approach',point:[12362.724,-6056.662]},
+  {id:'bay',name:'Irondequoit Bay',area:'Smith Road public approach',point:[6650.326,3911.350]},
+  {id:'greg',name:'Greg’s Plow Palace',area:'Fairport',point:[11327.799,-5278.105]}
+]);
 const subway=createSubway(THREE,renderer,canvas,gps,{
  position:()=>me,
  canEnter:()=>me.ready&&!canvas.dataset.interior&&!REVIEW&&!controlsLocked()&&!SHELL?.paused&&!OW?.driving&&!OW?.carAction&&!OW?.story?.phoneOpen&&!OW?.wheelOpen,
@@ -3126,7 +3141,19 @@ travelEl.style.cssText = 'position:fixed;inset:0;z-index:20;background:#05080a;c
 document.body.append(travelEl);
 // Fast travel uses the same fade/stream path as emergency travel, but never
 // falls back to an unvalidated coordinate when the target fails to load.
-function fastTravelWaypoint(point,name) {
+function mapTravelUnavailable(){
+  if(storyInterior.active)return 'Return outside before fast travel.';
+  if(FLIGHT?.active)return 'Land and leave the aircraft first.';
+  if(subway.active)return 'Exit the subway before fast travel.';
+  if(!me.ready||!stream||controlsLocked()||REVIEW||SHELL?.paused)return 'Wait until free roam resumes.';
+  if(OW?.story?.enabled&&OW.story.story.state.active)return 'Finish or leave the active story mission first.';
+  if(OW?.sideMissions?.core.state.active||OW?.jobs?.active)return 'Finish or leave your active side activity first.';
+  if(OW?.driving||OW?.carAction)return 'Park and exit your vehicle before fast travel.';
+  if(me.action||impactBody)return 'Finish your current action first.';
+  return '';
+}
+function fastTravelWaypoint(point,name,{fromMap=false}={}) {
+  if(fromMap){const reason=mapTravelUnavailable();if(reason){toast(reason);return false;}}
   if(storyInterior.active){toast('Return outside before fast travel.');return false;}
   if(!me.ready||!stream||controlsLocked()||REVIEW||SHELL?.paused||!Array.isArray(point)||point.length!==2||!point.every(Number.isFinite))return false;
   const [x,y]=point;
