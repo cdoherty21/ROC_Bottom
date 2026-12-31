@@ -51,6 +51,9 @@ with sync_playwright() as p:
     r=page.evaluate(snap,view);(out/(label+'-'+name+'.png')).write_bytes(base64.b64decode(r.pop('png')));results[label][name]=r
    if label=='after':
     assert results[label]['yard']['meshes']>0
+    fleet=page.evaluate("""()=>{const R=roc3d,chunks=[...R.chunks.values()],rigs=chunks.flatMap(c=>c.group?.userData.gregRigs||[]);const models=chunks.flatMap(c=>c.group?.children||[]).filter(m=>m.name==='greg-depot-fleet');return{rigs:rigs.map(r=>({...r,blocked:R.colliderHit(r.x,r.y,R.vehicleGroundAt(r.x,r.y)+.7)})),batches:models.length,tris:models.reduce((s,m)=>s+(m.geometry.index?.count??m.geometry.attributes.position.count)/3*m.count,0)};}""")
+    print('six real plow contact and collision',fleet,flush=True);assert len(fleet['rigs'])==6 and all(r['blocked'] and len(r['contacts'])==4 and max(abs(v) for v in r['contacts'])<.40 for r in fleet['rigs']),fleet
+    results[label]['fleet']=fleet
     # Start in the modeled yard approach, board actual player car, drive a clear
     # portion of the parking apron, then continue to the warehouse on foot.
     f=page.evaluate("""()=>{const R=roc3d,O=R.ow(),c=O.car,m=R.me,x=11304,y=-5343,h=Math.PI,z=R.vehicleGroundAt(x,y),px=x,py=y+2,g=R.walkGround(px,py);Object.assign(c,{x,y,z,heading:h,speed:0,vx:0,vy:0,r:0,health:100,placed:true,engine:false,fuelLitres:30});Object.assign(m,{x:px,y:py,z:g,drawZ:g,heading:h,grounded:true,vx:0,vy:0,vz:0,speed:0});R.keys.clear();return {x,y,z,blocked:R.colliderHit(x,y,z+.6)};}""");assert not f['blocked'],f
@@ -65,7 +68,10 @@ with sync_playwright() as p:
     page.keyboard.down('w');page.wait_for_timeout(3500);page.keyboard.up('w')
     p1=page.evaluate("roc3d.storyInterior().position");assert math.hypot(p1['x']-p0['x'],p1['z']-p0['z'])>1,(p0,p1)
     results[label]['indoorMovement']=[p0,p1]
-    page.keyboard.down('s');page.wait_for_timeout(3500);page.keyboard.up('s')
+    saved=page.evaluate("""()=>{const R=roc3d;R.writeSave();return JSON.parse(localStorage.getItem('roc.save.v1')).storyInterior;}""")
+    assert saved['id']=='greg' and abs(saved['z']-p1['z'])<.5,saved
+    results[label]['savedIndoor']=saved
+    page.keyboard.down('s');page.wait_for_function('roc3d.storyInterior().atExit()',timeout=30000);page.keyboard.up('s')
     page.keyboard.press('e');page.wait_for_function("!roc3d.storyInterior().active",timeout=15000)
    assert not errs,errs
    (out/'results.json').write_text(json.dumps(results,indent=2))

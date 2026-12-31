@@ -4,7 +4,7 @@ Made by `python3 tools/photoreal/status.py`; do not edit by hand. The same mark 
 
 | Mark | Meaning | Count |
 |---|---|---|
-| Built from real pictures | At least the main front follows photographs or video of that building | 125 buildings, 0 homes |
+| Built from real pictures | At least the main front follows photographs or video of that building | 127 buildings, 0 homes |
 | Estimate | Real outline, style, year and size from public records; no picture was used for its looks | 8435 homes |
 | Invented | Made for the story | 1 |
 | Plain map shape | Not built yet | everything else |
@@ -892,6 +892,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Connor's House (`crescent`) | The back, the east end and the depth of the side porch are estimates. |
 | Court Street Garage (`courtgarage`) | Bays west of the skyway repeat the photographed ones. The skyway is missing and the back is an estimate. |
 | Crossroads Building (`crossroads`) | The north and east sides and the roof are estimates. |
+| David F. Gantt Recreation Center (`gantt`) | North and east sides are estimates. |
 | ESL Federal Credit Union (`esl`) | South and west walls are estimates. |
 | East End Garage (`eastendgarage`) | Where the entrances sit along Scio Street is worked out from the stair heads and is an estimate, like the Swan Street side and the south end. |
 | East Main Street, Stone to Clinton (`mainblock`) | The fence round the cleared lot is an estimate. |
@@ -938,6 +939,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | One East Avenue (`oneeast`) | The name on the hall is an estimate. |
 | Packett's Landing (`packetts`) | The South Main Street ends and the canal windows of the north wing are estimates. |
 | Powers Building (`powers`) | Window counts at the far ends, the back and the roof are estimates. |
+| R Pizzeria (`rpizza`) | Upper floor, sides and roof are estimates. |
 | REDD, 24 Winthrop Street (`redd`) | The number of windows on the south wall, the north and east walls and the side wing are estimates. |
 | RG&E Building (`rge`) | The east side and rear are estimates. |
 | RSF Restaurant Supply (`rsf`) | The loading doors, the other sides, the roof and the parking stalls are estimates. |

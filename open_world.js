@@ -1892,6 +1892,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       if (obj) bits.push(`<b>${esc(obj.id === 'plate' ? DATA.missions.plate.title : DATA.missions.whitehot.title)}</b> · ${esc(obj.text)}`);
       if (ringo.mode !== 'follow' || ringo.task?.failed) bits.push(`Ringo: ${esc(ringo.status)}`);
       if (driving) {bits.push('<kbd>E</kbd> exit vehicle');const station=nearbyFuel();if(station)bits.push('<kbd>G</kbd> refill · '+esc(station.name));}
+      else if (api.gregNear?.()) bits.push('<kbd>E</kbd> Greg’s Plow Palace workshop');
       else if (nearCar) bits.push('<kbd>E</kbd> drive');
       else if (!storyLayer.enabled && wh === 'available' && Math.hypot(me.x - S.stand.x, me.y - S.stand.y) < 6) bits.push('<kbd>E</kbd> talk to the white-hot stand');
       else if (!shopOpen) { const sh = shopAt(SHOPS, me.x, me.y, 3.5); if (sh) bits.push(`<kbd>E</kbd> ${esc(sh.label)}${sh.lit ? '' : ' (closed)'}`); }
