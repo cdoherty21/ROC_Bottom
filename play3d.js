@@ -2402,7 +2402,7 @@ function buildChunk(id, features, d, streets) {
       return meshHeight(x,y)+.025;
     },{natureOnly:true});
   }
-  buildGregDepot(THREE,{bounds:[x0,y0,x1,y1],ground:meshHeight,group,addSupport:support,disposables,colliders,roadMaterial:ROAD,snowify,low:LOW,makePlow:(paint,i)=>carModel('plow',paint,i,{low:LOW,parked:true,far:LOW})});
+  buildGregDepot(THREE,{bounds:[x0,y0,x1,y1],ground:meshHeight,group,addSupport:support,disposables,colliders,roadMaterial:ROAD,snowify,low:LOW,makePlow:(paint,i)=>carModel('plow',paint,i,{low:LOW,parked:true,far:LOW}),makeYardMaterial:map=>{const m=new THREE.MeshStandardMaterial({map,color:0x8e8d87,roughness:.97});pave(m,'asphalt',LOW);snowify(m,.48);return m;}});
   scene.add(group);
   renderer.shadowMap.needsUpdate = true;
   coatScene(group,LOW,true);

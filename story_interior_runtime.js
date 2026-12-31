@@ -109,7 +109,7 @@ export function createStoryInteriorRuntime(T,api){
   if(pending){
    const raw=pending;pending=null;pendingWake=false;const layout=STORY_INTERIORS[raw.id],anchor=api.outdoorAnchor?.(raw.id);
    // Preserve a valid saved room even if the mission's next objective is outdoors.
-   if(layout&&anchor&&safeInteriorSave(raw,layout,{hidden:handled(layout)})&&api.validAnchor?.(anchor))enter({layout},anchor,raw);
+   if(layout&&anchor&&api.validAnchor?.(anchor)){const valid=safeInteriorSave(raw,layout,{hidden:handled(layout)});if(valid)enter({layout},anchor,raw);else if(layout.id==='greg')enter({layout},anchor,null);}
    return;
   }
   if(pendingWake){

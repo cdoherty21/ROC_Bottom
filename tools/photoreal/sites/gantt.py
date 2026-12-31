@@ -1,6 +1,6 @@
 """David F. Gantt Recreation Center, 700 North Street: a low city recreation center with red panels between tan posts, a line of high windows and a deep teal band under the roof.
 
-Panels, band, windows and the name sign on wooden posts read by eye off a photograph (Yelp) and the architect's picture for its renovation (DeWolff Partnership); roofs, gym and roof units from the State aerial (all looked at only).
+Panels, band, windows and the name sign on wooden posts read by eye off a photograph (Yelp), a photograph of the entrance sent by the owner of this game and the architect's picture for its renovation (DeWolff Partnership); roofs, gym and roof units from the State aerial (all looked at only).
 Outline: OpenStreetMap; heights LiDAR. Which wall the photograph shows is a judgement; north and east sides are estimates. The painted suns on the band are left out.
 Frame: origin at the north corner, x along the front that faces the parking lot, y into the building.
 """
@@ -42,7 +42,7 @@ def wall(s, p, q, no, plan):
 
 
 def build(s):
-    w = wall(s, (0, 0), (L, 0), 0, 'ppppppppp'+'gd'+'ggg'+'d'+'gggg'+'dpppp'); w.box(33.2, 37.4, ZF+.08, ZT-.2, OV, OV+.06, SG, 'flrtb', **K); w.sign('n1', 35.3, ZF+.72, OV+.066, 3.6, .3); w.sign('n2', 35.3, ZF+.36, OV+.066, 3.0, .24)
+    w = wall(s, (0, 0), (L, 0), 0, 'ppppppppp'+'gd'+'ggg'+'d'+'gggg'+'dpppp'); a, b = 27.6, 43.; w.box(a, b, ZF, ZT-.16, OV, OV+.012, 'gantt_cream', 'f', **K); [w.sign(k, 35.3, z, OV+.02, wd, h) for k, z, wd, h in (('n0', ZF+.8, 3.4, .2), ('n1', ZF+.5, 9.4, .32), ('n2', ZF+.2, 3.2, .18))]
     wall(s, (L, 0), (L, D), 100, 'gggggg'+'d'+'p'*17); wall(s, (L, D), (0, D), 200, 'b'*8+'dp'+'b'*6+'d'+'b'*7); wall(s, (0, D), (0, 0), 300, 'p'*8+'d'+'g'*5+'p'*10); flat_roof(s, box(-.9, L+.9, -.9, D+.9), ZT-.02, 'gravel')
     M = [loc(*p) for p in ((4.7, 1985.2), (22.5, 1977.1), (9.8, 1947.), (-8.6, 1956.))]; M = M if sum(a[0]*b[1]-b[0]*a[1] for a, b in zip(M, M[1:]+M[:1])) > 0 else M[::-1]; prism(s, M, ZT-.05, 8.3, GR, .1, 'roofwhite')
     for i, (p, q) in enumerate(zip(M, M[1:]+M[:1])): v = edge(s, p, q, 400+i*30); m = math.dist(p, q); v.box(-.05, m+.05, 8.2, 8.42, -.3, .08, WH, 'flrtb', **K); n = round(m/1.6); [v.box(j*m/n-.012, j*m/n+.012, ZT, 8.2, 0, .004, FR, 'f', dens=.12) for j in range(1, n)]
@@ -53,7 +53,7 @@ def build(s):
     for i, (X, Y) in enumerate(((-42.5, 1953.), (-41., 1947.5), (-37.5, 1956.))): x, y = loc(X, Y); z = HT(x, y); lathe(s, (x, y, z), [(.7, -.2), (.78, .15), (.55, .5), (.2, .68), (0, .7)], 'gantt_rock', 7, dens=.15)
 
 
-TINT = {R: 'a8302c', T: '2a6e78', TN: '978a6e', BR: '6b4a38', WH: 'd3d1ca', FR: '4a4b4c', GR: 'b9b19c', SG: 'd8d3c4', WD: '7d654a', 'gantt_brick': '7a4c3a', 'gantt_burgundy': '7c2233', 'gantt_block': '94806f', 'gantt_mulch': '4a3527', 'gantt_rock': '8b8f90'}
+TINT = {R: 'a8302c', T: '2a6e78', TN: '978a6e', BR: '6b4a38', WH: 'd3d1ca', FR: '4a4b4c', GR: 'b9b19c', SG: 'd8d3c4', 'gantt_cream': 'a8935a', WD: '7d654a', 'gantt_brick': '7a4c3a', 'gantt_burgundy': '7c2233', 'gantt_block': '94806f', 'gantt_mulch': '4a3527', 'gantt_rock': '8b8f90'}
 PAVE = 1
 ROUGH = {T: .6, R: .65, FR: .4}
 SITE = dict(id='osm-way-888279790', name='David F. Gantt Recreation Center', origin=P0, deg=DEG, base=BASE, build=build, seed=700, solids=[(ZT, box(0, L, 0, D)), (8.4, [loc(4.7, 1985.2), loc(22.5, 1977.1), loc(9.8, 1947.), loc(-8.6, 1956.)])], forecourt=[loc(*p) for p in ((-66.5, 1975.5), (-28.8, 1971.8), (-34.6, 1949.9), (-33.6, 1949.4), (-10.4, 1999.7), (-9.3, 2014.), (-48., 2014.), (-59.5, 1990.))], clear=[box(-2, L+2, -2.5, D+2)])
