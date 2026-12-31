@@ -20,8 +20,12 @@ try:
   # QA positioning on a mapped public street, not a real school timetable or route.
   p.evaluate('()=>roc3d.respawnAt({x:-1610,y:-427,name:"QA public street"},[],null,{strict:false})')
   wait(p,'roc3d.me.ready&&Math.hypot(roc3d.me.x+1610,roc3d.me.y+427)<80&&roc3d.ow().traffic.serviceSites?.some(s=>s.kind==="school")',240000)
+  # The landing tile may finish before the surrounding road graph arrives.
+  # Wait for genuine locally streamed road slots, not a stale pre-travel graph.
+  wait(p,'roc3d.ow().traffic.localCarDemand(roc3d.me).slots.length>20&&roc3d.ow().traffic.localCarDemand(roc3d.me).slots.some(q=>q.e.highway==="residential"&&q.e.len>40)',240000)
+  print('streamed public road slots',p.evaluate('()=>({slots:roc3d.ow().traffic.localCarDemand(roc3d.me).slots.length,edges:roc3d.ow().graph().edges.length,sites:roc3d.ow().traffic.serviceSites.length})'),flush=True)
   p.evaluate("""()=>{const t=roc3d.ow().traffic,old=t.update.bind(t);window.svcQA={t,old,last:null};t.update=(dt,c)=>{svcQA.last=c;old(dt,c);};}""")
-  wait(p,'!!svcQA.last')
+  wait(p,'svcQA.last&&Math.hypot(svcQA.last.player.x-roc3d.me.x,svcQA.last.player.y-roc3d.me.y)<1')
   for role,hour in [('school',8),('mail',12)]:
    result=p.evaluate("""({role,hour})=>{const R=roc3d,T=svcQA.t,C=svcQA.last;R.clock().hour=hour;R.clock().running=false;
      // Test reset disposes the ordinary transient traffic population; new actors
