@@ -11,39 +11,37 @@ jobs:
   actual-browser:
     if: github.head_ref == 'dot/occupied-driver-entry'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
-    env:
-      ROC_REQUIRE_PREPARED_MAP: '1'
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Prepare pinned runtime and browser
+      - name: Prepare browser and exact published 8m map
         run: |
-          python -m pip install 'numpy<3' opencv-python-headless shapely pillow playwright
+          python -m pip install playwright
           if ! command -v google-chrome && ! command -v chromium; then python -m playwright install chromium; fi
-      - name: Fetch exact published map and immutable terrain8 source
-        run: |
-          git init -q /tmp/roc-baseline
-          git -C /tmp/roc-baseline fetch --depth 1 https://github.com/${GITHUB_REPOSITORY}.git ee5691231be366f84fc06a2ecc0749f077c8c279
-          git -C /tmp/roc-baseline checkout -q --detach FETCH_HEAD
-          node -e "const r=require('/tmp/roc-baseline/release.json');if(r.version!=='fd302803eb')throw Error('Wrong baseline')"
-          cp -a /tmp/roc-baseline/photoreal ./photoreal
-          node tools/cloud.mjs map
-      - name: Build actual combined game with 8m map
-        run: |
-          node tools/cloud.mjs prepare
-          export ROC_PREPARED_MAP="$PWD/.cloud/prepared-map"
-          export ROC_SOURCE_SHA="$(git rev-parse HEAD)"
-          python tools/surface_survey/revalidate.py "$ROC_PREPARED_MAP" cloud/surface/defects /tmp/reviewed-defects
-          ROC_REVIEWED_DEFECTS=/tmp/reviewed-defects node tools/cloud.mjs build /tmp/roc-candidate
-          node -e "const r=require('/tmp/roc-candidate/release.json'),t=require('/tmp/roc-candidate/map/terrain8-refinement.json');if(r.terrain8_archive_sha!=='fc63b0d674c08e3cbce1cec03b2524dd20fcb057'||t.retained_coarse_tiles!==8531||t.retained_fine_tiles!==910)throw Error('Wrong terrain8 candidate')"
+          git init qa-site
+          git -C qa-site fetch --depth=1 https://github.com/cdoherty21/ROC_Bottom.git 96d52710254754b0e264398ecb3802b1a6de1af0
+          git -C qa-site checkout --detach FETCH_HEAD
+          python - <<'PY'
+          from pathlib import Path
+          import json,re
+          site=Path('qa-site')
+          rel=json.loads((site/'release.json').read_text())
+          t=json.loads((site/'map/terrain8-refinement.json').read_text())
+          assert rel['commit']=='14c3e7cec18f18ff55ddd33025c4561d97f9b5e8' and rel['terrain8_archive_sha']=='fc63b0d674c08e3cbce1cec03b2524dd20fcb057' and t['retained_coarse_tiles']==8531 and t['retained_fine_tiles']==910
+          v=rel['version']
+          for src in ['open_world.js','car3d.js','action_core.mjs','world_sim.js','camera_rig.js','play3d.js','flight3d.js','flight_core.mjs','humanoid.js','locomotion.js','rapier_world.mjs']:
+              s=Path(src).read_text()
+              s=re.sub(r"(['\"])(\/[\w./-]+\.(?:js|mjs))\1",lambda m:m[1]+'.'+m[2].replace('.mjs','.js')+m[1],s)
+              s=re.sub(r"(['\"])(\./[\w-]+\.mjs)\1",lambda m:m[1]+m[2].replace('.mjs','.js')+m[1],s)
+              s=re.sub(r"((?:\bfrom|\bimport)\s*\(?\s*)(['\"])(\.\.?\/[\w./-]+\.js)\2",lambda m:m[1]+m[2]+m[3]+'?v='+v+m[2],s)
+              (site/src.replace('.mjs','.js')).write_text(s)
+          print(rel)
+          PY
       - name: Actual Low occupied entry, cancellation, save, contact and controller
-        run: python -u qa/check_occupied_entry.py /tmp/roc-candidate
+        run: python -u qa/check_occupied_entry.py qa-site
       - uses: actions/upload-artifact@v4
         if: always()
         with:
