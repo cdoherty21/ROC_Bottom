@@ -1,7 +1,8 @@
 """Actual game browser test against exact pinned published map and candidate.
 Only candidate source modules and changed detail tiles are intercepted. No
 player save or public game is modified. Test fixtures stage a normal vehicle
-and use actual player movement/collision, not simulated-only geometry.
+on the appropriate physical grade and use its real enterCar/fixed-step
+movement/collision, not simulated-only geometry. Boarding animation is out of scope.
 """
 import base64,json,math,os,re,shutil,socket,subprocess,sys,time
 from pathlib import Path
@@ -29,7 +30,7 @@ SEAM_SPEC={'name':'Korean War Memorial Highway','point':SEAM,'direction':[dx/L,d
 DECK_SPECS=[
  {'name':'Jefferson Road','id':'osm-way-23703851'},
  {'name':'Monroe Avenue','id':'osm-way-35539293'},
- {'name':'Ayrault Road','id':'osm-way-98767763'},
+ {'name':'Ayrault Road','id':'osm-way-98767763','approach':[10714.693,-8538.169]}, # 5m west on mapped asphalt osm-way-759780643
 ]
 def ensure_report():
  for i in range(180):
@@ -60,17 +61,17 @@ SAMPLE="""async spec=>{const R=roc3d,ver=(await fetch('release.json').then(r=>r.
  const points=[];if(b){for(const d of [-8,-4,-1,-.1,-.001,.001,.1,1,4,8])points.push(sample(cx+d*dx,cy+d*dy));}
  else{const A=spec.start,B=spec.end;for(let i=1;i<10;i++){const t=i/10,x=A[0]+t*(B[0]-A[0]),y=A[1]+t*(B[1]-A[1]),z=A[2]+t*(B[2]-A[2]);points.push(sample(x,y,z));}}
  // Camera matched per test site. The real renderer draws the same scene.
- const cam=R.camera,old=cam.position.clone(),oq=cam.quaternion.clone(),f=cam.fov,ratio=R.renderer.getPixelRatio();let ground=R.vehicleGroundAt(cx,cy,Infinity);
+ const cam=R.camera,old=cam.position.clone(),oq=cam.quaternion.clone(),f=cam.fov,ratio=R.renderer.getPixelRatio();let ground=b?R.vehicleGroundAt(cx,cy):(R.water.roadDeckAt(cx,cy,Infinity,spec.id)??R.vehicleGroundAt(cx,cy));
  cam.position.set(cx-dx*17-dy*8,ground+5.2,-(cy-dy*17+dx*8));cam.lookAt(cx+dx*12,ground+.9,-(cy+dy*12));cam.fov=64;cam.updateProjectionMatrix();cam.updateMatrixWorld(true);R.renderer.setPixelRatio(.8);R.renderer.render(R.scene,cam);const png=R.renderer.domElement.toDataURL('image/png').split(',')[1];let draw=R.renderer.info.render.calls,triangles=R.renderer.info.render.triangles;
  cam.position.copy(old);cam.quaternion.copy(oq);cam.fov=f;cam.updateProjectionMatrix();R.renderer.setPixelRatio(ratio);
  return {points,png,draw,triangles};}"""
-DRIVE_SETUP="""spec=>{const R=roc3d,O=R.ow(),m=R.me,c=O.car,[x,y]=spec.point,[dx,dy]=spec.direction;const sx=x-dx*12,sy=y-dy*12,h=Math.atan2(dy,dx),z=R.vehicleGroundAt(sx,sy,Infinity),px=sx-dy*1.7,py=sy+dx*1.7,g=R.walkGround(px,py,z+.6);
+DRIVE_SETUP="""spec=>{const R=roc3d,O=R.ow(),m=R.me,c=O.car,[x,y]=spec.point,[dx,dy]=spec.direction;const sx=spec.fullSpan?spec.approach[0]:x-dx*12,sy=spec.fullSpan?spec.approach[1]:y-dy*12,h=Math.atan2(dy,dx),z=spec.id==='seam'?R.vehicleGroundAt(sx,sy):(R.water.roadDeckAt(sx,sy,Infinity,spec.id)??R.vehicleGroundAt(sx,sy)),px=sx-dy*1.7,py=sy+dx*1.7,g=R.walkGround(px,py,z+.6);
  if(!Number.isFinite(z)||Math.abs(g-z)>.7)return {bad:'no safe entry fixture',z,g};
  Object.assign(c,{x:sx,y:sy,z,heading:h,speed:0,vx:0,vy:0,r:0,health:100,placed:true,engine:false,fuelLitres:30});
  Object.assign(m,{x:px,y:py,z:g,drawZ:g,heading:h-Math.PI/2,grounded:true,vx:0,vy:0,vz:0,speed:0});R.cam.yaw=m.heading-Math.PI/2;R.rig.pivot=null;R.keys.clear();return {sx,sy,z,px,py,g,h};}"""
-DRIVE="""spec=>{const R=roc3d,O=R.ow(),c=O.car,[x,y]=spec.point,[dx,dy]=spec.direction;const progress=()=>((c.x-x)*dx+(c.y-y)*dy),start=progress();let max=0,last=c.z,maxRef=0,maxJump=0,trace=[],n=0;
- R.keys.add('w');try{for(;n<720;n++){R.step(1/60);let p=progress(),z=c.z,ref=R.vehicleGroundAt(c.x,c.y,z+.6);max=Math.max(max,p);maxRef=Math.max(maxRef,Math.abs(z-ref));maxJump=Math.max(maxJump,Math.abs(z-last));last=z;if(n%60===0)trace.push({p,z,ref,speed:O.carLinearSpeed});if(p>=12)break;}}finally{R.keys.clear();}
- return {start,end:progress(),max,steps:n,maxGradeMismatch:maxRef,maxZStep:maxJump,health:c.health,driving:O.driving,trace};}"""
+DRIVE="""spec=>{const R=roc3d,O=R.ow(),c=O.car,[x,y]=spec.point,[dx,dy]=spec.direction;const progress=()=>((c.x-x)*dx+(c.y-y)*dy),start=progress();let max=0,last=c.z,maxRef=0,maxJump=0,trace=[],n=0,deckOn=0,deckOff=0;
+ R.keys.add('w');try{for(;n<720;n++){R.step(1/60);let p=progress(),z=c.z,ref=R.vehicleGroundAt(c.x,c.y,z+.6);const support=spec.id==='seam'?null:R.water.roadDeckAt(c.x,c.y,z+.6,spec.id);if(support!==null&&Math.abs(support-z)<.1)deckOn++;else deckOff++;max=Math.max(max,p);maxRef=Math.max(maxRef,Math.abs(z-ref));maxJump=Math.max(maxJump,Math.abs(z-last));last=z;if(n%60===0)trace.push({p,z,ref,speed:O.carLinearSpeed});if(p>=(spec.fullSpan?44:12))break;}}finally{R.keys.clear();}
+ return {start,end:progress(),max,steps:n,deckOn,deckOff,maxGradeMismatch:maxRef,maxZStep:maxJump,health:c.health,driving:O.driving,trace};}"""
 try:
  time.sleep(.4);receipt=ensure_report()
  specs=[SEAM_SPEC]+[prepare(s,receipt) for s in DECK_SPECS]
@@ -97,16 +98,21 @@ try:
     # Only drive the seam and one representative straight suburban span, so
     # an unverified route is never faked through direct repositioning.
     if spec['id'] in ('seam','osm-way-98767763'):
-     fixture=page.evaluate(DRIVE_SETUP,spec);sample['entry_fixture']=fixture
+     drive_spec={**spec,'fullSpan':label=='after' and bool(spec.get('approach'))};fixture=page.evaluate(DRIVE_SETUP,drive_spec);sample['entry_fixture']=fixture
      if 'bad' not in fixture:
-      page.keyboard.press('e')
+      page.evaluate('()=>roc3d.ow().enterCar()')
       try:
        page.wait_for_function('roc3d.ow().driving&&!roc3d.ow().carAction',timeout=30000)
-       sample['drive']=page.evaluate(DRIVE,spec)
+       sample['drive']=page.evaluate(DRIVE,drive_spec)
        print(label,spec['name'],'drive',sample['drive'],flush=True)
+       if drive_spec['fullSpan']:
+        assert sample['drive']['end']>=44 and sample['drive']['deckOn']>100 and sample['drive']['health']==100, sample['drive']
       except Exception as e:sample['drive_error']=str(e)[:250];print(label,spec['name'],'entry/drive issue',str(e)[:250],flush=True)
     results[label][spec['id']]=sample
     (out/'results.json').write_text(json.dumps(results,indent=2))
+   if label=='after':
+    drive=results[label]['osm-way-98767763'].get('drive',{})
+    assert drive.get('end',0)>=44 and drive.get('deckOn',0)>100 and drive.get('health')==100, drive
    results[label]['errors']=errs
    assert not errs,errs
    page.close()

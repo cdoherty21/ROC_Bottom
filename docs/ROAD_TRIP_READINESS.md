@@ -39,3 +39,38 @@ Reproduce on staged packed data using `tools/pack_regional_bridges.py`,
 cover bridge estimate rejection, exact road identity and preservation,
 both native terrain strides, render/query seam partition agreement,
 and route detours around an unresolved span.
+
+## Measured verification on pinned map
+
+Across all 18,643 tile-neighbor borders (Low and full native stride), and
+28,029 ordinary mapped centerline crossings, corrected raw boundary profiles
+agree exactly. Original 307 bridge profiles preserved. 49 exact retained
+catalog records were flagged; the 50th unresolved source way was not in the
+route catalog. All 76,284 records remain visible. Exact region/airport-filtered
+driving graph: 230,593 links; 230,463 routable links after 130 unresolved
+grade-separation links are flagged, representing 6,176.5 km of routable
+centerlines. Largest weak component is 6,098.6 km (98.74%); isolated service
+lots/disconnected source components are not joined by invented roads.
+
+Downtown to published Airport public approach (6.435 km), North Main Street
+Fairport (15.953 km), Perinton (17.451 km), and Korean War Memorial Highway
+(9.802 km) remain connected. West Jefferson test detours from 11.719 km to
+13.553 km rather than using an unverified span. These are graph-route tests,
+not full-length physical drives.
+
+Actual Chromium Low mode:
+- At the Korean War Memorial Highway seam, road-surface samples 2 mm apart
+  differed by 1.936298 m before and 0.001197 m after (continuous slope).
+  Actual rendered ray matches support. A separate 24.47 m vehicle run through
+  the seam region maintained 100 health and solver contact; source-lane
+  identity of that specific drive was not logged.
+- On source-mapped Ayrault Road bridge (Perinton), actual raycast agrees with
+  reachable vehicle deck height at nine centerline points within 3.51 μm.
+  Midspan vehicle driven 24.16 m along the elevated deck, no support mismatch,
+  100 health. Then full 88.38 m physical drive from mapped western asphalt
+  approach through the 78.35 m bridge to eastern asphalt: 472 fixed steps,
+  339 exact bridge-source support frames, 134 approach/exit frames, no solver
+  mismatch, 100% health. Lower terrain remains separately reachable.
+- Both tested in the real game with temporary fixtures and the existing
+  vehicle entry/physics controller, not a public save change. Estimated decks
+  are not independently measured structural surveys.
