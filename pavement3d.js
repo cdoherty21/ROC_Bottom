@@ -6,6 +6,8 @@
 // - cracks and seams found in street photos (defects3d.js), drawn on top of this surface;
 // - stone grain: a CC0 scan with everything wider than a few stones removed (tools/make_asphalt_grain.py),
 //   sampled at two shifted places and blended, so not even single stones line up in a grid.
+// Where aerial data is absent, modest generic binder tone varies at metres scale;
+// measured tone, markings and survey points always take priority.
 // Lane paint is see-through where worn; how much is left is measured from the same photos, the flakes' shapes are generated.
 import * as THREE from '/vendor/three.module.min.js';
 import {TAB, tabIndex, SlotTable} from '/relief_core.mjs';
@@ -59,10 +61,11 @@ export function detachPavement(id) {
 const GLSL = `
   varying vec3 vPaveW;
   uniform float rocPaveWet; uniform sampler2D rocPaveTex, rocPaveLow, rocPaveTab, rocGrainTex; uniform float rocPaveSlots;
+  float rocPaveNoise(vec2 p);
   vec3 rocPave(vec2 xy) { // ln tone, ln warmth (0 where nothing was measured), share of lane paint left
     vec2 c = floor(xy / ${CHUNK}.);
     float s = floor(texture2D(rocPaveTab, (mod(c, ${TAB}.) + .5) / ${TAB}.).r * 255. + .5) - 1.;
-    if (s < 0.) return vec3(0., 0., .7);
+    if (s < 0.) return vec3(.16*(rocPaveNoise(xy*.18)-.5), .035*(rocPaveNoise(xy*.066+8.)-.5), .7);
     vec2 l = (xy - c * ${CHUNK}.) / ${CHUNK}., o = vec2(mod(s, rocPaveSlots), floor(s / rocPaveSlots));
     vec2 q = texture2D(rocPaveLow, (o + clamp(l, .5 / ${M}., 1. - .5 / ${M}.)) / rocPaveSlots).rg;
     return vec3((vec2(texture2D(rocPaveTex, (o + clamp(l, .5 / ${N}., 1. - .5 / ${N}.)) / rocPaveSlots).r, q.r) * 255. - ${REST}.) / 160., q.g);
@@ -113,5 +116,5 @@ export function pave(m, kind = 'asphalt', low = false) {
     if (!low || !paint) shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         normal = normalize(normal + (viewMatrix * vec4(gSlope.x, 0., -gSlope.y, 0.)).xyz * ${paint ? '.5' : low ? '.72' : '1.0'});`);
   };
-  m.customProgramCacheKey = () => (prevKey ? prevKey() : '') + '|pave10' + kind + low; m.needsUpdate = true;
+  m.customProgramCacheKey = () => (prevKey ? prevKey() : '') + '|pave11' + kind + low; m.needsUpdate = true;
 }

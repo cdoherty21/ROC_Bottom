@@ -62,7 +62,7 @@ import {registerTurf,tickGrass,setGrassScan,groundGrass} from '/foliage3d.js';
 import {registerCrops,unregisterCrops,tickCrops,cropGroundMaterial,cropStats,setCropsEnabled} from '/crop3d.js';
 import {turfNeedsConform} from '/vegetation_core.mjs';
 import {plantTrees, leafLitter, litterTexture, leafTexture, tickTrees, settleHeights, treePits} from '/tree3d.js';
-import {flagstones, flagAngle, flagUV} from '/sidewalk.js';
+import {flagstones, flagAngle, flagUV, kerbFinish} from '/sidewalk.js';
 import {addPuddles, addLowRelief, updateReflection} from '/wet_reflect.js';
 import {attach as attachRelief, detach as detachRelief, RELIEF as STREET_RELIEF} from '/relief3d.js';
 import {build as buildDefects} from '/defects3d.js';
@@ -684,7 +684,7 @@ function paverMaterial() {
   brickBand=new THREE.MeshStandardMaterial({map,roughness:.94,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
   return brickBand;
 }
-const CURB = new THREE.MeshStandardMaterial({color:0xcdc9bf,roughness:.78,side:THREE.DoubleSide});
+const CURB = kerbFinish(new THREE.MeshStandardMaterial({map:WALK.map,color:0xcdc9bf,roughness:.78,side:THREE.DoubleSide}));
 // Highway roadside: cast-concrete median barrier and galvanised W-beam guardrail (generic NY-style, estimated).
 const BARRIER = weatherHighwayBarrier(new THREE.MeshStandardMaterial({color: 0xb9b4a9, roughness: .86}));
 const GUARDRAIL = new THREE.MeshStandardMaterial({color: 0xa9adb0, roughness: .38, metalness: .65});
@@ -2688,6 +2688,27 @@ function renderedGroundFaces(i,j,z,mode){
  const faces=[];for(const id of ids){const r=renderedSupport(chunks.get(id));if(!r)return null;faces.push(...r.faces(i,j));}
  return faces;
 }
+// One small, temporary sampler around the authored road oddity. Reuse
+// RenderedGround's loaded triangle bins rather than indexing the whole city.
+function roadPatchSampler(x,y,r){
+  if(!world)return null;
+  const size=world.size,ids=new Set(),near=new Map();
+  for(const dx of [-r,r])for(const dy of [-r,r])ids.add(size+':'+Math.floor((x+dx)/size)+':'+Math.floor((y+dy)/size));
+  for(const id of ids){
+    const ground=renderedSupport(chunks.get(id));if(!ground)return null;
+    const s=ground.cellSize,seen=new Set();
+    for(let i=Math.floor((x-r)/s);i<=Math.floor((x+r)/s);i++)for(let j=Math.floor((y-r)/s);j<=Math.floor((y+r)/s);j++){
+      const cell=ground.cells.get(i+':'+j)||[];
+      for(let k=0;k<cell.length;k+=2){
+        const index=cell[k],t=cell[k+1],key=index+':'+t;if(seen.has(key))continue;seen.add(key);
+        const layer=ground.layers[index],pos=near.get(layer.kind)||[];
+        for(const v of ground.triangle(layer,t))pos.push(v[0],v[2],-v[1]);
+        near.set(layer.kind,pos);
+      }
+    }
+  }
+  return pavedReceiver([...near].map(([kind,position])=>({kind,mesh:{geometry:{attributes:{position:{array:position}}}}})));
+}
 function groundSurfaceAt(x,y,kindOnly=false){
   if(!stream||!world)return kindOnly?null:groundAt(x,y);
   const size=world.size,cx=Math.floor(x/size),cy=Math.floor(y/size);
@@ -3849,7 +3870,7 @@ async function loadBuild(snapshotInfo) {
   label.textContent = `Build ${BUILD.label} · ${date} · ${doc.area.label}${doc.snapshot !== snapshotInfo.world?.id ? ' · world changed since this build' : ''}${newer ? ` · newer build ${status.latest.label} available` : ''}`;
   label.classList.toggle('stale', !!newer || doc.snapshot !== snapshotInfo.world?.id);
   document.title = `ROC Bottom ${BUILD.label} | ${doc.area.label}`;
-  SHARED = new SharedWorld({scene, doc, groundAt, walkGroundAt, loaded, lowQuality: LOW, onToast: toast, storage:reviewStorage});
+  SHARED = new SharedWorld({scene, doc, groundAt, walkGroundAt, roadPatchSampler, loaded, lowQuality: LOW, onToast: toast, storage:reviewStorage});
   SHARED.lampFree = lampFree;
   SHARED.lampFx = lamps => {const sources=streetLightSources(lamps);sharedGroundLightSources.push(...sources);refreshGroundLightTiles(sources);return lampGlow(lamps,{low:LOW});};
   SHARED.scanned = (role, items, group) => !LOW && placeScanned(role, items, group);

@@ -55,12 +55,12 @@ try:
         for label,candidate,hour in runs:
             page=browser.new_page(viewport={'width':960,'height':600},device_scale_factor=1);page.set_default_timeout(120000)
             errors=[];page.on('pageerror',lambda e:(errors.append(str(e)),print(label,'PAGE ERROR',str(e),flush=True)))
-            page.add_init_script(f"localStorage.setItem('roc.settings.v1',JSON.stringify({{clock:'frozen',quality:'low',time:'{'night' if hour<6 else 'day'}'}}));")
+            page.add_init_script(f"localStorage.setItem('roc.settings.v1',JSON.stringify({{clock:'frozen',quality:'low',look:2,season:'fall',weather:'sun',time:'{'night' if hour<6 else 'day'}'}}));")
             page.route('**/*',route_for(candidate));page.goto(f'http://127.0.0.1:{port}/?quality=low',wait_until='domcontentloaded',timeout=180000)
             page.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);page.locator('#gs-free-roam').click()
             page.wait_for_function("window.roc3d?.me?.ready && roc3d.ow()?.car?.placed && document.getElementById('gs-loading').classList.contains('gs-hide')",timeout=240000)
             # Start in the ordinary downtown free-roam spawn, face East Main.
-            page.evaluate(f'''()=>{{const r=roc3d;r.clock().hour={hour};r.clock().running=false;r.cam.yaw=-Math.PI/2;r.cam.pitch=.02;r.rig.touched(performance.now());}}''')
+            page.evaluate(f'''()=>{{const r=roc3d;r.clock().hour={hour};r.clock().running=false;r.weather().setSky({{a:'{'night' if hour<6 else 'day'}',b:'{'night' if hour<6 else 'day'}',t:0}});r.cam.yaw=-Math.PI/2;r.cam.pitch=.02;r.rig.touched(performance.now());}}''')
             stage=page.evaluate('()=>({x:roc3d.me.x,y:roc3d.me.y,z:roc3d.me.z,quality:roc3d.quality,road:document.body.innerText.slice(-350)})');print(label,'stage',stage,flush=True)
             page.evaluate(hook)
             # A normal keyboard leg and normal game rendering establish the
@@ -80,9 +80,18 @@ try:
             page.evaluate('()=>{roc3d.cam.yaw=0;roc3d.rig.touched(performance.now());}')
             page.wait_for_timeout(500)
             page.screenshot(path=str(out/f'{label}-north.png'),timeout=120000)
-            report=page.evaluate('''()=>{const {st,t}=__life,ms=st.ms.sort((a,b)=>a-b),r=roc3d;const n=st.n;return {samples:n,liveSamples:__life.liveN,acceleratedAmbientSamples:__life.pumpN,meanMs:ms.reduce((a,b)=>a+b,0)/n,p95ms:ms[Math.floor(n*.95)],near45:st.near/n,visible:st.visible/n,meanCars:st.cars/n,meanMoving:st.active/n,meanRecover:st.recover/n,uniquePeds:st.unique.size,uniqueVisits:st.visitors.size,visitFrames:st.visits,visitsArrived:t.ambientStops.arrivals,visitsCompleted:t.ambientStops.completed,visitsCancelled:t.ambientStops.cancelled,visibleSpawns:st.newVisible,entries:st.entries,maxStep:st.maxStep,stepViolations:st.stepViolations,offPavement:st.offPavement/Math.max(1,st.pedSamples),blocked:st.blocked/Math.max(1,st.pedSamples),peakPeds:st.peakPeds,peakCars:st.peakCars,target:t.populationTarget,meanTarget:st.target,position:[r.me.x,r.me.y,r.me.z],draws:r.renderer.info.render.calls,tris:r.renderer.info.render.triangles,dog:r.scene.getObjectByName('ambient-park-dog')?.visible??null};}''')
+            report=page.evaluate('''()=>{const {st,t}=__life,ms=st.ms.sort((a,b)=>a-b),r=roc3d;const n=st.n;return {samples:n,liveSamples:__life.liveN,acceleratedAmbientSamples:__life.pumpN,meanMs:ms.reduce((a,b)=>a+b,0)/n,p95ms:ms[Math.floor(n*.95)],near45:st.near/n,visible:st.visible/n,meanCars:st.cars/n,meanMoving:st.active/n,meanRecover:st.recover/n,uniquePeds:st.unique.size,uniqueVisits:st.visitors.size,visitFrames:st.visits,visitsArrived:t.ambientStops.arrivals,visitsCompleted:t.ambientStops.completed,visitsCancelled:t.ambientStops.cancelled,visibleSpawns:st.newVisible,entries:st.entries,maxStep:st.maxStep,stepViolations:st.stepViolations,offPavement:st.offPavement/Math.max(1,st.pedSamples),blocked:st.blocked/Math.max(1,st.pedSamples),peakPeds:st.peakPeds,peakCars:st.peakCars,hour:r.clock().hour,sky:r.weather().time,target:t.populationTarget,meanTarget:st.target,position:[r.me.x,r.me.y,r.me.z],draws:r.renderer.info.render.calls,tris:r.renderer.info.render.triangles,dog:r.scene.getObjectByName('ambient-park-dog')?.visible??null};}''')
             report['errors']=errors;report['stage']=stage;results[label]=report
+            assert not errors,errors
+            assert report['liveSamples']>0 and report['acceleratedAmbientSamples']==900,report
+            assert report['stepViolations']==0 and report['visibleSpawns']==0,report
+            assert report['offPavement']<.01 and report['blocked']<.01,report
+            assert report['peakPeds']<=25 and report['peakCars']<=15,report
+            if hour<6:assert report['visitFrames'].get('park',0)==0 and not report['dog'],report
+            else:assert ((report['position'][0]-stage['x'])**2+(report['position'][1]-stage['y'])**2)**.5>.1,report
             print(label,json.dumps(report),flush=True);(out/f'{label}.json').write_text(json.dumps(report,indent=2));page.close()
         browser.close()
+        if 'after-day' in results and 'after-night' in results:
+            assert results['after-day']['target']['peds']>results['after-night']['target']['peds'],results
 finally:
     server.terminate();(out/'metrics.json').write_text(json.dumps(results,indent=2))
