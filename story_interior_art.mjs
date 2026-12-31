@@ -435,7 +435,7 @@ export function createStoryInteriorArt(T,layout){
       const mesh=new T.Mesh(new T.PlaneGeometry(.56,.18),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide,toneMapped:false}));mesh.position.set(X,Y+2.35,Z+.02);group.add(mesh);
     }
   }
-  if(themeKey==='warehouse')sign(layout.id==='freight'?'RECEIVING  ·  EQUIPMENT':'RSF  ·  COMMERCIAL FREIGHT');
+  if(themeKey==='warehouse')sign(layout.id==='greg'?'GREG’S PLOW PALACE  ·  WORKSHOP':layout.id==='freight'?'RECEIVING  ·  EQUIPMENT':'RSF  ·  COMMERCIAL FREIGHT');
   else if(themeKey==='casino')sign('GENESEE CROWN');
   // Group identical static geometries/materials into batched draw calls.
   for(const {geo,material,list,parent} of batches.values()){
