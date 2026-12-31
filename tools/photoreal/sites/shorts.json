@@ -1,0 +1,148 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-30",
+  "use": "Bar and grill",
+  "address": "35 North Main Street, Fairport",
+  "built": "not known",
+  "about": "Neighborhood bar beside Riki's. Its sign says established 1976.",
+  "tenants": [
+   {
+    "name": "Shorts Bar & Grill",
+    "kind": "Bar and grill",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "Porch from a photograph sent by the project owner, sign from a second one, roofs from the State aerial. The door's place, the gable above the porch and the side and back walls are estimates.",
+  "sources": [
+   "https://shortsbargrill.com/",
+   "https://rocwiki.org/Shorts_Bar_and_Grill"
+  ],
+  "signs": {
+   "name": {
+    "text": "SHORTS",
+    "style": "letters",
+    "fg": "#f0cf78",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "bar": {
+    "text": "Bar & Grill",
+    "style": "letters",
+    "fg": "#f4f1e6",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "town": {
+    "text": "FAIRPORT, NY",
+    "style": "letters",
+    "fg": "#f0dca8",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "est": {
+    "text": "EST. 1976",
+    "style": "letters",
+    "fg": "#f4f1e6",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "credit": "Sent by the owner of this project, December 30, 2026 (looked at only)",
+   "shows": "Porch from the sidewalk"
+  },
+  {
+   "url": "https://www.mapquest.com/us/new-york/shorts-bar-grill-1822499",
+   "credit": "MapQuest / Yelp (looked at only)",
+   "shows": "Oval sign on the stone wall"
+  },
+  {
+   "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer",
+   "credit": "NYS ITS Geospatial Services (looked at only)",
+   "shows": "Roof from the air"
+  }
+ ],
+ "evidence": "Two photographs, OSM outline, LiDAR height, State aerial.",
+ "views": {
+  "shorts-porch": {
+   "note": "On the sidewalk, as in the owner's photograph",
+   "x": 12356.5,
+   "y": -5959.6,
+   "h": 1.7,
+   "yaw": 42,
+   "pitch": 1,
+   "fov": 70,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "shorts-front": {
+   "note": "Across North Main Street",
+   "x": 12365,
+   "y": -5953,
+   "h": 1.7,
+   "yaw": 87,
+   "pitch": 5,
+   "fov": 75,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "shorts-sign": {
+   "note": "In front of the sign",
+   "x": 12356.6,
+   "y": -5955.3,
+   "h": 1.7,
+   "yaw": 87,
+   "pitch": 3,
+   "fov": 62,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "shorts-top": {
+   "note": "From above",
+   "x": 12368,
+   "y": -5940,
+   "h": 17,
+   "yaw": 122,
+   "pitch": -20,
+   "fov": 60,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

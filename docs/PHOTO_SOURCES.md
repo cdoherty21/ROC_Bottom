@@ -259,6 +259,17 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `little` | [Front under the marquee](https://assets.simpleviewinc.com/simpleview/image/upload/c_limit,q_75,w_1200/v1/crm/rochester/IMG_6162-2-_AB7F3A68-8DD6-40C1-AD6842A8607DCD72_7b659644-424b-4079-ae27ae10e0a0fad7.jpg) | Visit Rochester, looked at only |
 | `little` | [Whole front, 2025](https://www.whec.com/wp-content/uploads/2025/09/Little-Theatre.png) | WHEC, looked at only |
 | `boxfactory` | [Pavilion, canal walk, mooring posts](https://search.inclusiverec.org/uploads/photo/file/5029/Box_Factory_Picnic_Pavillion.jpg) | Inclusive Recreation database, looked at only |
+| `villagehall` | [Front and south side, clock tower, porch, police entrance](https://commons.wikimedia.org/wiki/File:Fairport,_New_York_village_hall.jpg) | Wikimedia Commons, looked at only |
+| `villagehall` | [Front and south side](https://www.flickr.com/photos/jstephenconn/2793805723) | J. Stephen Conn, Flickr, looked at only |
+| `villagehall` | [Front and north side in winter](https://www.city-data.com/picfilesc/picc18492.php) | City-Data, looked at only |
+| `villagehall` | [Fire hall front](https://perinton.gov/departments/historian/historic-areas-in-fairport-perinton/a-brief-history-of-the-village-of-fairport/) | Perinton Historical Society, 1965, looked at only |
+| `villagehall` | [Roof from the air](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only |
+| `shorts` | Porch from the sidewalk | Sent by the owner of this project, December 30, 2026, looked at only |
+| `shorts` | [Oval sign on the stone wall](https://www.mapquest.com/us/new-york/shorts-bar-grill-1822499) | MapQuest / Yelp, looked at only |
+| `shorts` | [Roof from the air](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only |
+| `rikis` | [Sidewalk, older view](https://www.tripadvisor.com/Restaurant_Review-g47698-d416099-Reviews-Riki_s_Family_Restaurant-Fairport_Finger_Lakes_New_York.html) | Tripadvisor, looked at only |
+| `landing` | [South Main Street front](https://www.loopnet.com/Listing/50-S-Main-St-Fairport-NY/26502106/) | LoopNet, looked at only |
+| `packetts` | [Gallery and shrubs](https://search.inclusiverec.org/uploads/photo/file/5024/Packett_s_Landing_shops.jpg) | Inclusive Recreation database, looked at only |
 | `roofs.json` (46 roofs) | [Rooftop units, skylights, solar panels, roofing colour](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only; no aerial pixels are stored or shipped |
 | `murphys` | [Flags, sidewalk tables, lamps](https://www.premiumparking.com/city/rochester/murphys-law-irish-pub) | Premium Parking, looked at only |
 | `royalcafe` | [Patio as it is now](https://www.tripadvisor.com/Restaurant_Review-g47698-d895326-Reviews-Royal_Cafe-Fairport_Finger_Lakes_New_York.html) | Tripadvisor customer photograph, looked at only |

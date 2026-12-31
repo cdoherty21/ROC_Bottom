@@ -40,8 +40,18 @@ def build(s):
         for a_, b_, x, y in lo: sash(w, (a_+b_)/2, .6, x, y, GY, 0, .2, 0); w.box(a_-.15, b_+.15, y, y+.2, 0, .03, ST, 'flrtb', **K); w.box(a_-.05, b_+.05, x-.1, x, 0, .04, BR, 'flrtb', **K)
     crown(s); flat_roof(s, O, TOP-.4); prism(s, [(3, 8), (5, 8), (5, 10), (3, 10)], TOP-.5, TOP+.7, 'panel', .3, 'steel')
 
+    street(s)
+
+
+def street(s):
+    """News boxes, bike racks and the sandwich board on the sidewalk, as in the older photograph (the lettering is ours)."""
+    import streetlife as sl
+    for i, m in enumerate(('flagred', 'dkgreen', 'rikis_boxgreen', 'rikis_boxblue', 'rikis_boxblue', 'black', 'yellow')): x = .75+(0 if i == 0 else .55+i*.52); sl.news(s, x, -.55, G(x, -.8), 0, [m], 1)
+    for x in (1.15, 8.3, 9.4): sl.hoop(s, x, -.75, G(x, -.8), 90, 'steel', .6, .85)
+    sl.board(s, 7.2, -1.7, G(7.2, -1.7), 250, 'white', 'open'); sl.bin_(s, 10.0, -2.6, G(10., -2.6), 'black', .5, .95)
+
 
 PAVE = 1
-TINT = {'rikis_brick': '8a4334', 'rikis_white': 'd3d1c9', 'rikis_grey': '4d4a48', 'rikis_stone': 'b3a98f'}
+TINT = {'rikis_brick': '8a4334', 'rikis_white': 'd3d1c9', 'rikis_grey': '4d4a48', 'rikis_stone': 'b3a98f', 'rikis_boxgreen': '2f8a62', 'rikis_boxblue': '2b5aa0'}
 PAINT = {'rikis_brick': ('common', 4.3, .9, .7)}
 SITE = dict(id='osm-way-285527126', name="Riki's Family Restaurant", origin=P0, deg=DEG, base=BASE, build=build, seed=1930, solids=[(TOP, O)], forecourt=[(-6, -6), (11, -6), (11, .1), (-.0, .1), (8.2, 27.3), (4, 27.3), (-6, 2)])

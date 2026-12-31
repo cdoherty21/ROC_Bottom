@@ -175,7 +175,16 @@ def LOC(x, y): t = math.radians(DEG); a, b = x-P0[0], y-P0[1]; return (a*math.co
 GZ = [LOC(*v) for v in ((12321.071, -6092.798), (12323.177, -6094.893), (12327.359, -6095.037), (12329.695, -6093.149), (12329.804, -6088.551), (12327.769, -6086.546), (12323.188, -6086.39), (12321.199, -6088.422))]; EN = 2
 
 
-def build(s): mainstreet(s); corner(s); carpark(s); mall(s); west(s); park(s)
+def build(s): mainstreet(s); corner(s); carpark(s); mall(s); west(s); park(s); street(s)
+
+
+def street(s):
+    """Village lamp with a flag and hanging baskets, bench and bins on South Main Street: listing photograph on LoopNet (looked at only)."""
+    import streetlife as sl
+    from scene import Wall, tube
+    for i, x in enumerate((16.4, 32.)):
+        y = -3.1; h = G(x, y); sl.lamp(s, x, y, h, 4.2); [(tube(s, [(x, y, h+2.55), (x+g*.5, y, h+2.62)], .016, 'black', 4), sl.basket(s, x+g*.5, y, h+2.62, 2100+i*20+g, ('flagred',), .42)) for g in (-1, 1)]; sl.flag(Wall(s, (x, y, 0), (1, 0, 0)), 0, h+3., 'us', 0, 1.4)
+    sl.bin_(s, 24.6, -3., G(24.6, -3.), 'black', .55, .95); sl.bench(s, 21., -2.9, G(21., -2.9), 0, 'black', 'black', 1.8)
 
 
 PAVE = 1

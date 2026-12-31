@@ -2405,6 +2405,42 @@
    ],
    "next_step": "Owner review. North and east walls are estimates.",
    "owner_reviewed": false
+  },
+  {
+   "id": "villagehall",
+   "name": "Fairport Village Hall",
+   "district": "fairport",
+   "map_names": [
+    "fairport village hall"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://www.hmdb.org/m.asp?m=115454",
+    "https://perinton.gov/wp-content/uploads/Law-Enforcement-two.pdf"
+   ],
+   "osm_id": "osm-way-266546793",
+   "model": "photographic model (photoreal/villagehall)",
+   "current_status": "Village offices and police department, open.",
+   "next_step": "Owner review. Back, north window spacing and fire hall sides are estimates."
+  },
+  {
+   "id": "shorts",
+   "name": "Shorts Bar & Grill",
+   "district": "fairport",
+   "map_names": [
+    "shorts bar and grill"
+   ],
+   "published_height_m": null,
+   "owner_reviewed": false,
+   "sources": [
+    "https://shortsbargrill.com/",
+    "https://rocwiki.org/Shorts_Bar_and_Grill"
+   ],
+   "osm_id": "osm-way-1058403154",
+   "model": "photographic model (photoreal/shorts)",
+   "current_status": "Bar and grill, open.",
+   "next_step": "Owner review. A photograph of the whole front from across the street."
   }
  ]
 }

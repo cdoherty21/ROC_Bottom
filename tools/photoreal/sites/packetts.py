@@ -6,6 +6,7 @@ were not in any of them: they repeat the east end and are estimates, as are the 
 import math
 import numpy as np
 import scene as sc
+import streetlife as sl
 from scene import Wall, tube, lathe
 from downtown import K
 from towers import edge
@@ -149,7 +150,7 @@ def north(s):
 
 def signpost(s):
     x, y = 44., -4.4; g = G(x, y); [prism(s, box(x+d-.07, x+d+.07, y-.07, y+.07), g-.1, g+1.3, 'packetts_wood', .1, 'packetts_wood') for d in (-.6, .6)]; w = edge(s, (x-1.0, y-.1), (x+1.0, y-.1)); w.box(0, 2., g+.75, g+2.25, -.2, 0, SG, 'flrtb', **K); edge(s, (x+1., y+.1), (x-1., y+.1)).face(0, 2., g+.75, g+2.25, 0, SG, **K); w.sign('board', 1., g+1.5, .006, 1.8, 1.2)
-    for i in range(9): x = 3.+i*4.19; y = -2.3; prism(s, box(x-1.1, x+1.1, y-.5, y+.5), G(x, y)-.2, G(x, y)+.65, 'packetts_hedge', .1, 'packetts_hedge')
+    for i in range(9): x = 3.+i*4.19; y = -2.3; [sl.bush(s, x+k, y+o, G(x+k, y+o)-.1, r, h, sl.GREEN, 5100+i*3+n, 150) for n, (k, o, r, h) in enumerate(((-.8, 0, .62, 1.05), (.5, -.25, .5, .8)))]
 
 
 def build(s): shops(s); pavilion(s); bar(s); north(s); signpost(s)

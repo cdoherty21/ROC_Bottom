@@ -1,190 +1,160 @@
-"""Fairport Village Hall, 31 South Main Street: Perinton's town hall of 1906, sold to the village in 1931, when the clock tower was replaced.
+"""Fairport Village Hall, 31 South Main Street, and the old fire hall behind its driveway (now the police department).
 
-Front, tower and south side follow three photographs (Wikimedia Commons, HMdb, City-Data; looked at only), scaled to the mapped width. The police wing beside it
-follows the edge of two of them; its back, the link and the north side's lower windows are estimates. Outlines: OpenStreetMap; heights: LiDAR and photographs.
+Front, tower, porch and south side follow a 2008-era photograph on Wikimedia Commons, one on Flickr and a winter one at City-Data; the fire hall's front a 1965 photograph of the Perinton Historical Society (all looked at
+only). Outlines: OpenStreetMap; ridge heights: LiDAR; roof vents: State aerial. Tower heights are read off the photographs. The back, the north windows' spacing and the fire hall's sides are estimates. The painted horse by the
+parking wall is an artist's work and is left out.
 """
 import math
 import numpy as np
 import scene as sc
-from scene import Wall, tube, lathe
+import streetlife as sl
+import terrain
+from scene import tube, lathe, Wall
 from downtown import K
 from towers import edge
 from deco import prism
 from civic import Q, box
-from fitzhugh import up, flat_roof
-from village import frame_of, walk, cut, pane, door, hip, arched
+from fitzhugh import flat_roof, up, out
+from village import frame_of, cut, pane, lights, arched, hip, wgable, Wall_at, door
 
-P0, P1 = (12377.08, -6183.751), (12376.23, -6200.066); BASE = -6.; DEG, AT = frame_of(P0, P1); G = walk(AT, BASE)
-BR, ST, TN, GR, EA, SL, WH, DM, TE, BL, GO, WO, FR = ('villagehall_'+n for n in ('brick', 'stone', 'tan', 'granite', 'eave', 'slate', 'white', 'dome', 'rail', 'blue', 'gold', 'oak', 'frame'))
-W, D = 16.34, 19.4; C = W/2; F = G(C, -1.)+.02; z = lambda v: F+v; FL = z(1.2); EV = z(9.9); PV = .25; PH = 3.65                # porch floor, eaves, projection and half width of the middle part
-LOC = lambda p: tuple(np.array([[math.cos(math.radians(DEG)), math.sin(math.radians(DEG))], [-math.sin(math.radians(DEG)), math.cos(math.radians(DEG))]])@(np.array(p)-P0))
-WING = [LOC(p) for p in ((12390.223, -6202.029), (12389.654, -6214.273), (12407.769, -6215.112), (12408.337, -6202.868))]
-LINK = [LOC(p) for p in ((12395.7, -6201.078), (12395.64, -6202.287), (12408.337, -6202.868), (12408.951, -6191.571), (12398.159, -6191.012), (12397.741, -6198.936), (12395.814, -6198.836))]
+P0, P1 = (12377.08, -6183.751), (12376.23, -6200.066); BASE = -3.5; DEG, AT = frame_of(P0, P1); L, D = 16.34, 19.4; G = -1.; C = L/2; HT = lambda x, y: float(terrain.height(*AT(x, y)))+.28-BASE
+BR, SI, BU, TR, WH, RF, GN, WT, WD, GR, NV, LE, SP = ('villagehall_'+n for n in ('brick', 'side', 'buff', 'trim', 'white', 'roof', 'green', 'base', 'wood', 'grey', 'navy', 'lead', 'spruce'))
+EV = 9.75; FX0, FX1, FY = 17.57, 29.82, 14.1
 
 
-def win(w, a, b, lo, hi, d=0., n=2, sill=True, kind=0):
-    """Tall lights in a brown frame with a stone sill; blinds half down in some."""
-    e = d-.2; m = (b-a)/n; sh = float(sc.rng.choice([0, .3, .55]))
-    for i in range(n): sc.sash(w, a+i*m, a+(i+1)*m, lo, hi, e, (a-1, lo-.9), False, sh, None, .08, FR, kind)
-    for i in range(1, n): w.box(a+i*m-.14, a+i*m+.14, lo, hi, e-.05, e+.06, FR, 'flr', **K)
-    if sill: w.box(a-.12, b+.12, lo-.2, lo, d-.05, d+.08, ST, 'flrtb', **K)
+def pair(w, c, h, lo, hi, d=0.):
+    """Two tall lights with a stone-coloured post between them."""
+    pane(w, c-h, c-.13, lo, hi, BU, d-.14, .07, 1, 0); pane(w, c+.13, c+h, lo, hi, BU, d-.14, .07, 1, 0); w.box(c-.13, c+.13, lo, hi, d-.2, d-.04, BU, 'flr', **K); w.box(c-h-.12, c+h+.12, lo-.2, lo, d-.1, d+.08, BU, 'flrtb', **K)
+    for g in (-1, 1): a, b = sorted((c+g*.13, c+g*h)); [w.face(a+(b-a)*t-.012, a+(b-a)*t+.012, lo+.08, hi-.08, d-.13, BU, dens=.15) for t in (.33, .67)]; [w.face(a+.07, b-.07, z-.012, z+.012, d-.13, BU, dens=.15) for z in np.linspace(lo, hi, 6)[1:-1]]
 
 
-def eaves(w, a, b, d=0., m=(1, 1)):
-    """Dark metal cornice: deep board, stepped mouldings, gutter."""
-    w.extrude(a, b, [(d, EV-.95), (d+.08, EV-.95), (d+.08, EV-.45), (d+.16, EV-.4), (d+.16, EV-.3), (d+.5, EV-.24), (d+.55, EV-.1), (d+.62, EV+.02), (d, EV+.05)], EA, *m, **K)
+def cornice(w, a, b, m0=0, m1=0):
+    w.face(a, b, 8.75, 9.12, .03, TR, **K); w.extrude(a, b, [(.03, 9.1), (.16, 9.14), (.2, 9.3), (.52, 9.36), (.55, 9.6), (.66, EV), (0, EV+.02)], TR, m0, m1, **K)
 
 
-def rail(s, P, posts=1.1):
-    """Teal railing along a line of floor points."""
-    for h in (.12, .55, .98): tube(s, [(x, y, v+h) for x, y, v in P], .024, TE, 5)
-    for (x0, y0, v0), (x1, y1, v1) in zip(P, P[1:]):
-        L = math.dist((x0, y0), (x1, y1)); n = max(1, round(L/posts))
-        for i in range(n+1): t = i/n; x, y, v = x0+(x1-x0)*t, y0+(y1-y0)*t, v0+(v1-v0)*t; tube(s, [(x, y, v-.05), (x, y, v+1.04)], .035, TE, 6)
-        for i in range(n):
-            q = [(x0+(x1-x0)*(i+k)/n, y0+(y1-y0)*(i+k)/n, v0+(v1-v0)*(i+k)/n) for k in (.12, .88)]; tube(s, [(q[0][0], q[0][1], q[0][2]+.14), (q[1][0], q[1][1], q[1][2]+.53)], .014, TE, 4); tube(s, [(q[0][0], q[0][1], q[0][2]+.53), (q[1][0], q[1][1], q[1][2]+.14)], .014, TE, 4)
+def lattice(s, p, q, n=None, h=.95):
+    """Green iron railing from p to q (floor points, may slope): posts, two top rails, crossed bars."""
+    p, q = np.array(p, float), np.array(q, float); n = n or max(1, round(np.linalg.norm(q-p)/.62)); Z = lambda v, e: v+np.array([0, 0, e]); r = dict(dens=.2)
+    for e, k in ((h, .028), (h-.13, .02), (.1, .02)): tube(s, [Z(p, e), Z(q, e)], k, GN, 5, **r)
+    for i in range(n+1):
+        a = p+(q-p)*i/n; tube(s, [Z(a, 0), Z(a, h+.1)], .024, GN, 4, **r)
+        if i < n: b = p+(q-p)*(i+1)/n; u, v = a+(b-a)*.25, a+(b-a)*.75; [tube(s, [Z(x, .1), Z(y, h-.13)], .012, GN, 3, **r) for x, y in ((u, v), (v, u), (u, u), (v, v))]
 
 
 def front(s):
-    w = edge(s, (0, 0), (W, 0), 0); a, b = C-PH, C+PH; lo, hi = (z(1.95), z(3.95)), (z(5.05), z(7.4))
-    for l, r, c in ((0, a, 2.05), (b, W, W-2.05)):
-        cut(w, l, r, z(.95), EV, [(c-1.2, c+1.2, *lo), (c-1.2, c+1.2, *hi)], BR, .25); w.box(l, r, 0, z(.95), 0, .06, GR, 'flrt', **K); win(w, c-1.2, c+1.2, *lo); win(w, c-1.2, c+1.2, *hi)
-        w.box(l, r, z(3.95), z(4.12), 0, .05, ST, 'flrtb', **K); w.box(l, r, z(7.4), z(7.66), 0, .05, ST, 'flrtb', **K)
-        for q in ((c-1.35, c+1.35, z(7.95), z(8.03)), (c-1.35, c+1.35, z(8.78), z(8.86)), (c-1.35, c-1.27, z(8.03), z(8.78)), (c+1.27, c+1.35, z(8.03), z(8.78))): w.box(*q, 0, .035, BR, 'flrtb', **K)
-        eaves(w, l, r, 0, (1, 0) if l == 0 else (0, 1))
-    X = Wall(s, w.pt(0, 0, PV), w.u); r = 1.2; sp = z(7.45); T = z(9.55)                       # middle part with the arched window
-    door_ = (C-1.75, C+1.75, FL, z(3.75)); cut(X, a, b, 0, z(4.6), [door_], BR, .35)
-    for l, q in ((a, C-1.6), (C+1.6, b)): X.face(l, q, z(4.6), T, 0, BR, **Q)
-    arched(X, C-1.6, C+1.6, z(4.6), T, [(C, r, z(4.75), sp)], BR, .25); sc.ring(X, C, sp, r+.02, r+.34, .06, 0, ST, 0, math.pi, 18); X.box(C-.14, C+.14, sp+r-.05, sp+r+.5, 0, .11, ST, 'flrtb', **K)
-    for l, q in ((a, C-r-.3), (C+r+.3, b)): X.box(l, q, z(7.4), z(7.66), 0, .05, ST, 'flrtb', **K)
-    for l, q in ((a, C-2.75), (C+2.75, b)): X.box(l, q, z(3.95), z(4.12), 0, .05, ST, 'flrtb', **K)
-    win(X, C-r, C+r, z(4.75), sp-.12, 0, 2, False); X.box(C-r, C+r, sp-.12, sp+.06, -.27, -.1, FR, 'ftb', **K); n = 12
-    for i in range(n):
-        t0, t1 = math.pi*i/n, math.pi*(i+1)/n; p = [(C, sp+.06), (C+r*math.cos(t0), sp+.06+(r-.06)*math.sin(t0)), (C+r*math.cos(t1), sp+.06+(r-.06)*math.sin(t1))]; q = [X.pt(*v, -.2) for v in p]; s.quad([*q, q[2]], 'glass', uv=[(v[0]-C+3, v[1]-sp+2.4) for v in (*p, p[2])], extra=(90, 0, 0, 0), vv=[128]*4, dens=.3)
-    for t in (math.pi/4, math.pi/2, 3*math.pi/4): tube(s, [X.pt(C, sp+.06, -.18), X.pt(C+r*math.cos(t), sp+.06+r*math.sin(t), -.18)], .025, FR, 4)
-    sc.ring(X, C, sp+.02, r-.09, r, -.12, -.2, FR, 0, math.pi, 16)
-    for u, f in ((a, False), (b, True)): w.side(u, 0, T, 0, PV, BR, f, **K)
-    X.box(a, b, 0, z(.95), 0, .06, GR, 'flrt', **K); X.box(C-1.75, C+1.75, z(8.98), z(9.75), 0, .05, TN, 'flrtb', **K)
-    # gable: brick field, broken cornice at the foot, dark raking cornice
-    A = z(11.75); E = PH+.35; k = (A-EV)/E; top = lambda u: A-abs(u-C)*k-.5; n = 10
-    for i in range(n): u0, u1 = a+(b-a)*i/n, a+(b-a)*(i+1)/n; y0, y1 = max(T, top(u0)), max(T, top(u1)); s.quad([X.pt(u0, T, 0), X.pt(u1, T, 0), X.pt(u1, y1, 0), X.pt(u0, y0, 0)], BR, uv=[(u0, T), (u1, T), (u1, y1), (u0, y0)], **K)
-    for l, q in ((a, a+.95), (b-.95, b)): eaves(X, l, q, 0, (0, 0)); [(X.side(u, EV-.95, EV-.28, 0, .12, EA, f, **K), X.side(u, EV-.28, EV+.03, 0, .57, EA, f, **K)) for u, f in ((q, True), (l, False))]
-    P = [(0, -.62), (.1, -.58), (.1, -.35), (.38, -.3), (.45, -.12), (.6, .02), (.6, .115), (0, .12)]
-    for u0, u1 in ((C-E, C), (C, C+E)):
-        y = lambda u: A-abs(u-C)*k
-        for (d0, h0), (d1, h1) in zip(P, P[1:]): s.quad([X.pt(u0, y(u0)+h0, d0), X.pt(u1, y(u1)+h0, d0), X.pt(u1, y(u1)+h1, d1), X.pt(u0, y(u0)+h1, d1)], EA, **K)
-        sl = 3.1/C; back = lambda u: -max(.05, (y(u)+.1-EV)/sl+.62); up(s, [X.pt(u0, y(u0)+.1, .6), X.pt(u1, y(u1)+.1, .6), X.pt(u1, y(u1)+.1, back(u1)), X.pt(u0, y(u0)+.1, back(u0))], SL, dens=.12)
-    for u in (a-.12, W-.1, .1, b+.12): g = G(u, -.3)-.1; tube(s, [w.pt(u, g, .1), w.pt(u, EV-.3, .1)], .05, EA, 6)
-    entrance(s, w, X)
+    w = edge(s, (0, 0), (L, 0), 0); m = Wall_at(w, .2); a, b = 4.7, L-4.7; q = dict(**K)
+    for l, r, c in ((0, a, 2.9), (b, L, L-2.9)):
+        cut(w, l, r, 1.15, 9.2, [(c-1., c+1., 1.8, 3.6), (c-1., c+1., 4.9, 7.1)], BR, .2); [pair(w, c, 1., *z) for z in ((1.8, 3.6), (4.9, 7.1))]; w.box(l, r, G, 1.15, 0, .07, WT, 'flrt', **q)
+        [w.box(l, r, z, z+.22, 0, .05, BU, 'ftb', **q) for z in (3.75, 7.15)]; [w.box(*k, 0, .035, BR, 'flrtb', **q) for k in ((c-1.05, c+1.05, 7.68, 7.76), (c-1.05, c+1.05, 8.5, 8.58), (c-1.05, c-.97, 7.76, 8.5), (c+.97, c+1.05, 7.76, 8.5))]
+    cornice(w, 0, a-.2, 1, 0); cornice(w, b+.2, L, 0, 1)
+    # centre bay: recessed doors, the arched window, the tablet, the open pediment
+    arched(m, a, b, 4.05, 9.2, [(C, 1.02, 4.75, 7.1)], BR, .22); cut(m, a, b, 1.15, 4.05, [(C-2.1, C+2.1, 1.2, 4.0)], BR, .9); m.box(a, b, G, 1.15, 0, .07, WT, 'ft', **q); [m.side(u, G, 9.2, -.2, 0, BR, g, **Q) for u, g in ((a, False), (b, True))]
+    sc.ring(m, C, 7.1, 1.04, 1.32, .05, 0, BU, 0, math.pi, 18); [m.box(*k, 7.05, 7.37, 0, .05, BU, 'flrtb', **q) for k in ((a, C-1.04), (C+1.04, b))]; [m.box(*k, 3.75, 3.97, 0, .05, BU, 'ftb', **q) for k in ((a, C-2.1), (C+2.1, b))]
+    m.box(C-1.02, C+1.02, 7.0, 7.16, -.2, -.02, BU, 'ftb', **q); pair(m, C, 1.02, 4.75, 7.0); n = 14; P = [(C+1.02*math.cos(math.pi*i/n), 7.16+.96*math.sin(math.pi*i/n)) for i in range(n+1)]
+    [s.quad([m.pt(C, 7.16, -.14), m.pt(*x, -.14), m.pt(*y, -.14), m.pt(*y, -.14)], 'blueglass' if 'blueglass' in sc.MATS else NV, **q) for x, y in zip(P, P[1:])]; [tube(s, [m.pt(C, 7.16, -.12), m.pt(*P[i], -.12)], .022, BU, 3) for i in (2, 5, 7, 9, 12)]; sc.ring(m, C, 7.16, .93, 1.03, .06, -.16, BU, 0, math.pi, 16); sc.ring(m, C, 7.16, .5, .53, .02, -.13, BU, 0, math.pi, 10)
+    m.box(C-1.25, C+1.25, 8.42, 8.98, 0, .04, BU, 'flrtb', **q); e, zr = 9.2, 11.15; out(m, [m.pt(a, e, 0), m.pt(b, e, 0), m.pt(C, zr, 0), m.pt(C, zr, 0)], BR, **Q); wgable(m, a-.2, b+.2, 0, -4.2, e+.2, zr+.4, RF, TR, .5)
+    for g, x in ((-1, a), (1, b)):                                       # deep raking boards and the short returns
+        k = [m.pt(x-g*0, e-.35, .06), m.pt(C, zr-.25, .06), m.pt(C, zr+.32, .06), m.pt(x+g*.2, e+.1, .06)]; out(m, k, TR, **q); j = [m.pt(x, e-.35, .06), m.pt(C, zr-.25, .06), m.pt(C, zr-.25, 0), m.pt(x, e-.35, 0)]; nn = np.cross(j[1]-j[0], j[3]-j[0]); s.quad(j, TR, **q); s.quad(j[::-1], TR, **q); u0, u1 = sorted((x-g*.35, x+g*.25)); m.box(u0, u1, 8.75, 9.4, 0, .4, TR, 'flrtb', **q)
+    doors(s, m); porch(s, w)
 
 
-def entrance(s, w, X):
-    a, b = C-1.75, C+1.75; e = -.25; X.box(a, b, z(3.45), z(3.75), e-.1, e+.05, WO, 'fb', **K)
-    X.face(a, b, FL, z(3.5), e-.12, WO, **K)
-    for l, r in ((a, a+.85), (b-.85, b)): X.box(l, r, FL, FL+.6, e-.1, e, WO, 'ft', **K); sc.sash(X, l, r, FL+.6, z(3.45), e, (a-1, FL), False, 0, True, .12, WO, 0)
-    for l, r in ((a+.87, C-.01), (C+.01, b-.87)): door(X, l, r, FL, z(3.45), WO, e, .35)
-    # porch: paired columns, stone beam, metal cornice, balcony with a teal railing
-    h = 2.75; o = PV+2.95; t0, t1 = z(3.85), z(4.4); fl = lambda u, d: w.pt(u, 0, d)[:2]
-    w.box(C-h, C+h, 0, FL, 0, o, GR, 'flr', **K); w.flat(C-h-.05, C+h+.05, FL, 0, o+.05, ST, True, **K); w.box(C-h-.05, C+h+.05, FL-.16, FL, o, o+.05, ST, 'flrb', **K)
-    for g in (-1, 1):
-        for u, d in ((h-.28, o-.3), (h-.82, o-.3), (h-.28, o-.84), (h-.28, PV+.28)):
-            c = fl(C+g*u, d); lathe(s, (*c, FL), [(.25, 0), (.25, .1), (.2, .16), (.21, .22), (.19, .26), (.185, 1.2), (.155, t0-FL-.2), (.18, t0-FL-.16), (.21, t0-FL-.08)], ST, 14, dens=.12); q = .21; prism(s, box(c[0]-q, c[0]+q, c[1]-q, c[1]+q), t0-.08, t0, ST, .12, ST)
-    w.box(C-h, C+h, t0, t1, PV, o, ST, 'flrb', **K); Wall(s, w.pt(0, 0, o), w.u).extrude(C-h, C+h, [(0, t1), (.1, t1+.03), (.12, t1+.1), (.34, t1+.16), (.4, t1+.32), (0, t1+.36)], EA, 1, 1, **K)
-    for u, f in ((C-h, False), (C+h, True)):
-        for (d0, y0), (d1, y1) in zip([(0, t1), (.1, t1+.03), (.12, t1+.1), (.34, t1+.16), (.4, t1+.32), (0, t1+.36)], [(.1, t1+.03), (.12, t1+.1), (.34, t1+.16), (.4, t1+.32), (0, t1+.36)]):
-            g = 1 if f else -1; q = [w.pt(u+g*d0, y0, PV), w.pt(u+g*d0, y0, o+d0), w.pt(u+g*d1, y1, o+d1), w.pt(u+g*d1, y1, PV)]; s.quad([q[1], q[0], q[3], q[2]] if f else q, EA, **K)
-    y = t1+.36; w.flat(C-h-.1, C+h+.1, y, PV, o+.1, 'gravel', True, **K); P = [w.pt(u, y, d) for u, d in ((C-h+.05, PV+.1), (C-h+.05, o-.05), (C+h-.05, o-.05), (C+h-.05, PV+.1))]; rail(s, [tuple(p) for p in P], 1.35)
-    w.box(C-1.05, C+1.05, t0+.02, t1+.14, o+.12, o+.18, BL, 'flrtb', **K); w.sign('hall', C, (t0+t1)/2+.08, o+.185, 1.95, .6); w.sign('number', C+2.0, (t0+t1)/2, o+.005, .4, .26)
-    # stairs to the street and the ramp along the front on the north side
-    g0 = G(C, -o-2.2); n = max(5, round((FL-g0)/.165)); r = (FL-g0)/n; sw = 1.35
-    for i in range(n): v = FL-i*r; d = o+.05+i*.31; w.face(C-sw, C+sw, v-r, v, d+(0 if i == 0 else 0), ST, **K); (i < n-1) and w.flat(C-sw, C+sw, v-r, d, d+.31, ST, True, **K); [w.side(u, 0, v-r, d, d+.31, ST, f, **K) for u, f in ((C-sw, False), (C+sw, True))] if i < n-1 else None
-    L = o+.05+(n-1)*.31
-    for g in (-1, 1): q = lambda d, v: (*fl(C+g*(sw+.06), d), v); rail(s, [q(o-.02, FL), q(L+.15, g0+.05)], 1.0); w.box(min(C+g*sw, C+g*(sw+.16)), max(C+g*sw, C+g*(sw+.16)), 0, g0+.25, o, L+.1, GR, 'flrt', **K)
-    for g in (-1, 1): x = C+g*(h-.02); rail(s, [(*fl(x, PV+.45), FL), (*fl(x, o-1.0), FL)], 1.0) if g > 0 else None; rail(s, [(*fl(x, o-.05), FL), (*fl(C+g*(sw+.06), o-.05), FL)], 1.2)
-    x1 = .2; m = 8; u = [C-h-(C-h-x1)*i/m for i in range(m+1)]; ge = G(x1, -1.6)+.03; v = lambda q: FL+(ge-FL)*(C-h-q)/(C-h-x1)
-    for p, q in zip(u, u[1:]): s.quad([w.pt(q, v(q), 2.2), w.pt(p, v(p), 2.2), w.pt(p, v(p), .85), w.pt(q, v(q), .85)], 'concrete', dens=.1); [s.quad([w.pt(q, 0, d), w.pt(p, 0, d), w.pt(p, v(p), d), w.pt(q, v(q), d)] if d > 1 else [w.pt(p, 0, d), w.pt(q, 0, d), w.pt(q, v(q), d), w.pt(p, v(p), d)], GR, **K) for d in (2.2, .85)]
-    rail(s, [(*fl(C-h, 2.15), FL), (*fl(x1, 2.15), ge)], 1.3)
+def doors(s, m):
+    d = -.9; a, b = C-2.1, C+2.1; m.face(a, b, 1.2, 4.0, d-.05, WD, **K); m.flat(a, b, 1.2, d, 0, BU, True, **K)
+    for c in (C-1.05, C+1.05):
+        door(m, c-.88, c-.02, 1.2, 3.35, WD, d+.02, .4); door(m, c+.02, c+.88, 1.2, 3.35, WD, d+.02, .4); m.box(c-1.05, c-.88, 1.2, 3.35, d-.05, d+.1, WD, 'flr', **K); m.box(c+.88, c+1.05, 1.2, 3.35, d-.05, d+.1, WD, 'flr', **K); pane(m, c-.88, c+.88, 3.42, 3.9, WD, d+.05, .05, 4, 0)
 
 
-def sides(s):
-    for i, (p, q) in enumerate((((W, 0), (W, D)), ((W, D), (0, D)), ((0, D), (0, 0)))):
-        w = edge(s, p, q, 60+30*i); L = math.dist(p, q); cs = [1.9+4.0*k for k in range(5)] if i != 1 else [2.2, 14.1]; cs = [L-c for c in cs] if i == 2 else cs
-        ops = [(c-.78, c+.78, lo, hi) for c in cs for lo, hi in ((z(1.95), z(3.95)), (z(5.05), z(7.4)))]; cut(w, 0, L, z(.95), EV, ops, BR, .25); w.box(0, L, 0, z(.95), 0, .06, GR, 'flrt', **K)
-        for a, b, lo, hi in ops: win(w, a, b, lo, hi)
-        for lo, hi in ((3.95, 4.12), (7.4, 7.66)): w.box(0, L, z(lo), z(hi), 0, .05, ST, 'flrtb', **K)
-        eaves(w, 0, L)
-        for c in cs:
-            f = G(*[p[k]+(q[k]-p[k])*c/L+w.n[k]*.6 for k in (0, 1)])
-            if z(.95)-f > .75: [sc.glass(w, c+g-.38, c+g+.38, f+.2, f+.62, .066, 0, (c-1, f-1), None, False) for g in (-.45, .45)]
-    q = box(3.4, 14., D, 21.5); prism(s, q, 0, z(7.4), BR, .1, 'gravel')
-    hip(s, (0, W, 0, D), EV+.05, z(13.0), 'y', SL, EA, .62, EA); c = (W-3.6, 9.5); prism(s, box(c[0]-.75, c[0]+.75, c[1]-.5, c[1]+.5), z(11), z(13.6), ST, .1, ST); prism(s, box(c[0]-.9, c[0]+.9, c[1]-.65, c[1]+.65), z(13.6), z(13.8), ST, .1, ST)
-
-
-def cube(s, cx, cy, h, z0, z1, mat=WH):
-    P = box(cx-h, cx+h, cy-h, cy+h); return [edge(s, P[i], P[(i+1) % 4], 20*i) for i in range(4)]
+def porch(s, w):
+    a, b, z, d0, d1 = 4.95, L-4.95, 1.2, .2, 2.75; w.box(a, b, G, z-.14, d0, d1, WT, 'flr', **K); w.box(a-.08, b+.08, z-.14, z, d0, d1+.08, BU, 'flrtb', **K)
+    for u in (a+.35, a+.95, b-.95, b-.35):
+        p = w.pt(u, z, d1-.4); lathe(s, tuple(p), [(.25, 0), (.25, .1), (.21, .16), (.19, .3), (.185, 1.0), (.155, 2.5), (.2, 2.55), (.2, 2.62), (.25, 2.7), (.25, 2.76)], BU, 18, .12); w.box(u-.17, u+.17, z, z+2.76, d0, d0+.14, BU, 'flr', **K)
+    zt = z+2.76; w.box(a, b, zt, zt+.55, d0, d1-.1, BU, 'flrb', **K); w.box(a-.05, b+.05, zt+.24, zt+.29, d0, d1-.04, BU, 'flrtb', **K); w.box(a-.28, b+.28, zt+.55, zt+.78, d0, d1+.2, TR, 'flrtb', **K); zb = zt+.79
+    w.box(C-1.15, C+1.15, zt+.06, zt+.36, d1-.1, d1-.03, NV, 'flrtb', **K); w.box(C-.62, C+.62, zt+.36, zt+.62, d1-.1, d1-.02, 'black', 'flrtb', **K); w.sign('fairport', C, zt+.49, d1-.01, 1.05, .19); w.sign('name', C, zt+.21, d1-.02, 1.9, .2); w.sign('number', b-1.6, zt+.42, d1-.09, .3, .2)
+    A, B, Y, X = [w.pt(u, zb, d) for u, d in ((a-.1, d0+.1), (a-.1, d1), (b+.1, d1), (b+.1, d0+.1))]; [lattice(s, p, q, None, .85) for p, q in ((A, B), (B, Y), (Y, X))]
+    # steps and their railings
+    u0, u1, n, t = 5.95, 10.2, 7, .31; [w.box(u0, u1, G, z-(i+1)*z/(n+1), d1, d1+.08+(i+1)*t, BU, 'flrt', dens=.15) for i in range(n)]; e = d1+.08+n*t
+    for u in (u0+.08, 7.75, u1-.08): lattice(s, w.pt(u, z, d1+.05), w.pt(u, .1, e-.05), 4); lattice(s, w.pt(u, z, d1-.75), w.pt(u, z, d1+.05), 1)
+    [lattice(s, w.pt(u, z, d0+.2), w.pt(u, z, d1-.6)) for u in (a+.1, b-.1)]
 
 
 def tower(s):
-    cx, cy = C, 4.3; z0, z1, z2, z3, z4 = z(10.5), z(14.0), z(17.0), z(20.0), z(22.0)
-    for h, lo, hi in ((2.3, z0, z1), (1.65, z1, z2)):
-        for w in cube(s, cx, cy, h, lo, hi):
-            L = 2*h; w.face(0, L, lo, hi, 0, WH, **K); w.extrude(0, L, [(0, hi-.42), (.08, hi-.38), (.1, hi-.24), (.28, hi-.16), (.32, hi), (-.8, hi+.05)], WH, 1, 1, **K)
-            for u in (.0, L-.28): w.box(u, u+.28, lo, hi-.42, 0, .06, WH, 'flr', **K)
-            if h > 2:
-                for l, r in ((.5, L/2-.12), (L/2+.12, L-.5)): [w.box(*q, 0, .04, WH, 'flrtb', **K) for q in ((l, r, hi-1.35, hi-1.29), (l, r, hi-.68, hi-.62), (l, l+.06, hi-1.29, hi-.68), (r-.06, r, hi-1.29, hi-.68))]
-            else:
-                y = (lo+hi)/2-.12; sc.ring(w, L/2, y, .78, .96, .09, 0, WH, n=28); sc.disc(w, L/2, y, .8, .04, BL, n=28)
-                for i in range(12): t = math.pi*i/6; k = .085 if i % 3 == 0 else .05; c = w.pt(L/2+.66*math.sin(t), y+.66*math.cos(t), .055); r = w.u*math.sin(t)+w.z*math.cos(t); p = w.u*math.cos(t)-w.z*math.sin(t); s.quad([c-p*.022-r*k, c-p*.022+r*k, c+p*.022+r*k, c+p*.022-r*k] if np.dot(np.cross(r, p), w.n) < 0 else [c-p*.022-r*k, c+p*.022-r*k, c+p*.022+r*k, c-p*.022+r*k], GO, dens=.3)
-                for ang, ln, wd in ((math.radians(305), .36, .035), (math.radians(60), .56, .026)): r = w.u*math.sin(ang)+w.z*math.cos(ang); p = w.u*math.cos(ang)-w.z*math.sin(ang); c = w.pt(L/2, y, .065); q = [c-p*wd-r*.1, c+p*wd-r*.1, c+p*wd*.4+r*ln, c-p*wd*.4+r*ln]; s.quad(q if np.dot(np.cross(q[1]-q[0], q[2]-q[0]), w.n) > 0 else q[::-1], GO, dens=.3)
-    # open eight-sided belfry, bell-shaped cap, weather vane
-    lathe(s, (cx, cy, z2), [(1.5, .04), (1.5, .3), (1.38, .34)], WH, 8, dens=.1, a0=math.pi/8, a1=math.pi/8+2*math.pi); s8 = [(cx+1.42*math.cos(math.pi/8+math.pi/4*i), cy+1.42*math.sin(math.pi/8+math.pi/4*i)) for i in range(8)]; flat_roof(s, s8, z2+.33, WH); sp = z3-1.15
-    for i in range(8):
-        p, q = s8[i], s8[(i+1) % 8]; w = edge(s, p, q, 5*i); L = math.dist(p, q); r = L/2-.17; arched(w, 0, L, sp-.02, z3-.42, [(L/2, r, sp-.02, sp)], WH, .22, 10); b = edge(s, q, p); arched(Wall(s, b.pt(0, 0, .22), b.u), .09, L-.09, sp-.02, z3-.38, [(L/2, r, sp-.02, sp)], WH, .01, 10); lathe(s, (*p, z2+.33), [(.17, 0), (.17, .1), (.125, .14), (.11, sp-z2-.45), (.16, sp-z2-.36), (.16, sp-z2-.3)], WH, 10, dens=.12)
-        w.extrude(0, L, [(0, z3-.42), (.08, z3-.38), (.1, z3-.22), (.26, z3-.12), (.3, z3), (-.3, z3+.06)], WH, .414, .414, **K)
-    lathe(s, (cx, cy, sp-.9), [(0, .01), (.38, 0), (.3, .2), (.2, .5), (.12, .74), (0, .75)], 'bronze', 14, .1); tube(s, [(cx, cy, sp-.2), (cx, cy, z3-.4)], .04, 'black', 5)
-    s.quad([(cx+1.3, cy-1.3, z3-.4), (cx-1.3, cy-1.3, z3-.4), (cx-1.3, cy+1.3, z3-.4), (cx+1.3, cy+1.3, z3-.4)], WH, dens=.15)
-    lathe(s, (cx, cy, z3+.02), [(1.42, 0), (1.3, .22), (1.18, .6), (1.02, 1.05), (.76, 1.5), (.4, 1.86), (.12, 2.02)], DM, 8, dens=.1, a0=math.pi/8, a1=math.pi/8+2*math.pi); lathe(s, (cx, cy, z4), [(.12, 0), (.16, .1), (.1, .22), (.17, .32), (.1, .46), (.03, .5)], DM, 10, dens=.2)
-    t = z4+.45; tube(s, [(cx, cy, t), (cx, cy, t+1.6)], .025, 'black', 6); [tube(s, [(cx-dx*.42, cy-dy*.42, t+.65), (cx+dx*.42, cy+dy*.42, t+.65)], .014, 'black', 4) for dx, dy in ((1, 0), (0, 1))]; tube(s, [(cx-.45, cy-.2, t+1.3), (cx+.45, cy+.2, t+1.3)], .018, 'black', 4); q = [(cx-.5, cy-.22, t+1.12), (cx-.2, cy-.09, t+1.3), (cx-.5, cy-.22, t+1.5)]; [s.quad(k, 'black', dens=.3) for k in ([*q, q[2]], [q[1], q[0], q[2], q[2]])]
+    y0 = 3.45; sq = lambda h: box(C-h, C+h, y0-h, y0+h); z0, z1, z2, z3, z4 = 9.7, 12.35, 15.25, 17.95, 18.35
+    def stage(h, a, b, o):
+        for i in range(4):
+            q = sq(h); w = edge(s, q[i], q[(i+1) % 4], 400+i); l = 2*h; w.face(0, l, a, b, 0, WH, **K); w.extrude(0, l, [(0, b-.42), (.05, b-.4), (.05, b-.3), (.16, b-.22), (.16, b-.14), (.3, b-.04), (.3, b+.04), (0, b+.12)], WH, 1, 1, **K); yield w, l
+    for w, l in stage(2.15, z0, z1, 0):
+        for u0, u1 in ((.35, 1.3), (l-1.3, l-.35)): [w.box(*k, 0, .03, WH, 'flrtb', dens=.2) for k in ((u0, u1, z1-1.75, z1-1.68), (u0, u1, z1-.75, z1-.68), (u0, u0+.07, z1-1.68, z1-.75), (u1-.07, u1, z1-1.68, z1-.75))]
+    flat_roof(s, sq(2.2), z1+.1, LE)
+    for w, l in stage(1.62, z1+.1, z2, 0):
+        [w.box(u, u+.34, z1+.1, z2-.42, 0, .06, WH, 'flr', **K) for u in (0, l-.34)]; [w.box(u, u+.4, z2-.62, z2-.5, 0, .1, WH, 'flrtb', **K) for u in (-.03, l-.37)]; c, z = l/2, z1+1.42; sc.disc(w, c, z, .62, .05, NV, half=False); sc.ring(w, c, z, .62, .78, .1, 0, WH, 0, 2*math.pi, 32); sc.ring(w, c, z, .95, .98, .025, 0, WH, 0, 2*math.pi, 32)
+        for k in range(12):
+            t = math.pi*k/6; r0, r1 = (.44, .57) if k % 3 else (.4, .58); x, y = math.sin(t), math.cos(t); nx, ny = y*.018, -x*.018; q = [w.pt(c+x*r0-nx, z+y*r0-ny, .06), w.pt(c+x*r1-nx, z+y*r1-ny, .06), w.pt(c+x*r1+nx, z+y*r1+ny, .06), w.pt(c+x*r0+nx, z+y*r0+ny, .06)]; out(w, q, 'villagehall_gold', dens=.4)
+        for t, r, k in ((math.radians(122), .3, .022), (math.radians(28), .47, .016)): x, y = math.sin(t), math.cos(t); nx, ny = y*k, -x*k; out(w, [w.pt(c-nx, z-ny, .07), w.pt(c+x*r-nx*.4, z+y*r-ny*.4, .07), w.pt(c+x*r+nx*.4, z+y*r+ny*.4, .07), w.pt(c+nx, z+ny, .07)], 'villagehall_gold', dens=.4)
+    flat_roof(s, sq(1.66), z2+.1, LE); ring = lambda r: [(C+r*math.cos(math.pi*(2*i+1)/8), y0+r*math.sin(math.pi*(2*i+1)/8)) for i in range(8)]; R, I = ring(1.45), ring(1.3); zb = z2+.1; lid = zb+2.62
+    for i in range(8):                                                     # open belfry: arches on eight posts
+        j = (i+1) % 8; w = edge(s, R[i], R[j], 430+i); l = math.dist(R[i], R[j]); arched(w, 0, l, zb, lid, [(l/2, l/2-.17, zb, zb+1.72)], WH, .15, 8); v = edge(s, I[j], I[i], 440+i); m = math.dist(I[i], I[j]); arched(v, 0, m, zb, lid, [(m/2, l/2-.17, zb, zb+1.72)], WH, .01, 8)
+        [w.box(u, u+.2, zb+1.62, zb+1.74, 0, .05, WH, 'flrtb', dens=.2) for u in (-.02, l-.18)]; [w.box(u, u+.2, zb, zb+.14, 0, .05, WH, 'flrt', dens=.2) for u in (-.02, l-.18)]; w.extrude(0, l, [(0, lid-.25), (.04, lid-.22), (.04, lid-.12), (.2, lid), (.28, lid+.1), (.28, lid+.2), (0, lid+.26)], WH, .41, .41, **K); s.quad([(*R[j], lid-.02), (*R[i], lid-.02), (C, y0, lid-.02), (C, y0, lid-.02)], WH, dens=.3)
+    zc = lid+.25; f = math.pi/8; prof = [(1.42, 0), (1.27, .12), (1.17, .36), (1.02, .8), (.82, 1.2), (.52, 1.5), (.2, 1.62), (.16, 1.62), (.16, 1.74), (.08, 1.8), (.05, 1.95)]
+    for (r0, a), (r1, b) in zip(prof, prof[1:]): A, B = ring(r0), ring(r1); [s.quad([(*A[i], zc+a), (*A[(i+1) % 8], zc+a), (*B[(i+1) % 8], zc+b), (*B[i], zc+b)], LE, dens=.15) for i in range(8)]
+    lathe(s, (C, y0, zc+1.95), [(0, 0), (.1, .1), (0, .2)], 'villagehall_gold', 10, .3); tube(s, [(C, y0, zc+2.1), (C, y0, zc+3.55)], .02, 'black', 5); [tube(s, [(C-x, y0-y, zc+2.8), (C+x, y0+y, zc+2.8)], .012, 'black', 4) for x, y in ((.35, 0), (0, .35))]
+    v = [(C-.38, y0, zc+3.4), (C+.1, y0, zc+3.36), (C+.36, y0, zc+3.55), (C+.1, y0, zc+3.62)]; s.quad(v, 'black', dens=.3); s.quad(v[::-1], 'black', dens=.3)
 
 
-def wing(s):
-    """Police wing: brick gable to the street over three glazed bays, long roof behind, and the flat link."""
-    f = G((WING[0][0]+WING[1][0])/2, WING[0][1]-.8)+.03; ev = f+7.2; rg = f+10.4
-    for i in range(4):
-        p, q = WING[i], WING[(i+1) % 4]; w = edge(s, p, q, 200+40*i); L = math.dist(p, q)
-        if i == 0:
-            e = L/3; ops = [(e*(k+.5)-1.45, e*(k+.5)+1.45, f if k == 0 else f+.45, f+2.75) for k in range(3)]+[(e*(k+.5)-.5, e*(k+.5)+.5, f+4.7, f+6.2) for k in range(3)]; cut(w, 0, L, 0, ev, ops, BR, .25); w.box(0, L, 0, f+.35, 0, .05, GR, 'flrt', **K)
-            for k in range(3):
-                c = e*(k+.5); lo = ops[k][2]; pane(w, c-1.45, c+1.45, lo+.4 if k == 0 else lo, f+2.75, FR, -.15, .08, 3, 0, None); w.box(c-1.45, c+1.45, f+2.75, f+3.3, 0, .04, TN, 'flrtb', **K); sc.ring(w, c, f+1.75, 2.1, 2.35, .05, 0, ST, math.pi*.25, math.pi*.75, 12)
-                if k == 0: w.box(c-1.45, c+1.45, f-.1, f+.4, -.25, -.13, FR, 'ft', **K); door(w, c+.05, c+.95, f, f+2.2, FR, -.1, .12); w.box(c-.95, c+.95, f+2.82, f+3.2, .04, .1, BL, 'flrtb', **K); w.sign('police', c, f+3.01, .105, 1.8, .34)
-                win(w, c-.5, c+.5, f+4.7, f+6.2, 0, 1); [lathe(s, tuple(w.pt(c+g*1.85, f+2.35, .22)), [(0, 0), (.13, .06), (.17, .17), (.13, .28), (0, .34)], WH, 10, .2) for g in (-1, 1)]
-            w.box(0, L, f+3.75, f+3.92, 0, .04, ST, 'flrtb', **K); c = L/2; n = 8; y = lambda u: rg-(rg-ev)*abs(u-c)/c
-            for k in range(n): u0, u1 = L*k/n, L*(k+1)/n; s.quad([w.pt(u0, ev, 0), w.pt(u1, ev, 0), w.pt(u1, y(u1), 0), w.pt(u0, y(u0), 0)], BR, uv=[(u0, ev), (u1, ev), (u1, y(u1)), (u0, y(u0))], **K)
-            D2 = math.dist(WING[1], WING[2]); pt = lambda u, d, h: w.pt(u, h, -d); h0 = ev-(rg-ev)/c*.5
-            for m, k in ((pt(-.5, D2+.3, 0), pt(-.5, -.5, 0)), (pt(L+.5, -.5, 0), pt(L+.5, D2+.3, 0))): edge(s, m[:2], k[:2]).face(0, D2+.8, h0-.21, h0+.13, 0, EA, **K)
-            for u0, u1 in ((-.5, c), (c, L+.5)):
-                a, b = (y(0)-(rg-ev)/c*.5 if u0 < 0 else rg), (rg if u0 < 0 else y(L)-(rg-ev)/c*.5); up(s, [pt(u0, -.5, a+.12), pt(u1, -.5, b+.12), pt(u1, D2+.3, b+.12), pt(u0, D2+.3, a+.12)], SL, dens=.1); s.quad([w.pt(u0, a-.35, .5), w.pt(u1, b-.35, .5), w.pt(u1, b+.13, .5), w.pt(u0, a+.13, .5)], EA, **K); q = [pt(u0, -.5, a-.2), pt(u1, -.5, b-.2), pt(u1, D2+.3, b-.2), pt(u0, D2+.3, a-.2)]; s.quad(q if np.cross(q[1]-q[0], q[2]-q[0])[2] < 0 else q[::-1], EA, dens=.08)
-        else:
-            us = np.arange(2.2, L-1, 3.8) if i == 1 else []; ops = [(u-.5, u+.5, f+a, f+a+1.5) for u in us for a in (1.2, 4.7)]; cut(w, 0, L, 0, ev, ops, BR, .25); [win(w, *o, 0, 1) for o in ops]; w.box(0, L, ev-.2, ev+.02, 0, .5, EA, 'fb', **K)
-            if i == 2: q = [w.pt(0, ev, 0), w.pt(L, ev, 0), w.pt(L/2, rg, 0)]; s.quad([*q, q[2]], BR, uv=[(0, 0), (L, 0), (L/2, 3.2), (L/2, 3.2)], **K)
-    t = f+7.0; P = LINK if sum(a[0]*b[1]-b[0]*a[1] for a, b in zip(LINK, LINK[1:]+LINK[:1])) > 0 else LINK[::-1]; flat_roof(s, P, t-.3)
-    for p, q in zip(P, P[1:]+P[:1]): L = math.dist(p, q); edge(s, p, q, 400).face(0, L, 0, t, 0, BR, **Q); edge(s, p, q).box(0, L, t, t+.12, -.25, .05, ST, 'flrtb', **K); edge(s, q, p).face(0, L, t-.3, t, .25, BR, **K)
+def sides(s):
+    ring = [(0, 0), (L, 0), (L, D), (0, D)]
+    for i in (1, 2, 3):
+        a, b = ring[i], ring[(i+1) % 4]; w = edge(s, a, b, 40*i); l = math.dist(a, b); cs = [l*t for t in (.13, .38, .62, .87)] if i != 2 else [2.2, L-2.2]; ops = [(c-.85, c+.85, lo, hi) for c in cs for lo, hi in ((1.8, 3.6), (4.9, 7.1))]; cut(w, 0, l, 1.15, 9.2, ops, SI if i == 1 else BR, .2); [pair(w, (o[0]+o[1])/2, .85, *o[2:]) for o in ops]
+        w.box(-.07, l+.07, G, 1.15, 0, .07, WT, 'flrt', **K); [w.box(0, l, z, z+.22, 0, .05, BU, 'ftb', **K) for z in (3.75, 7.15)]; cornice(w, 0, l, 1, 1); [w.box(c+g*.45-.32, c+g*.45+.32, .32, .72, .05, .075, 'black', 'f', **K) for c in cs for g in (-1, 1) if i != 2]
+    for x, y, f in ((.35, 0, 0), (L-.35, 0, 0), (4.4, 0, 0), (L-4.4, 0, 0)): tube(s, [(x, y-.62, EV-.25), (x, y-.12, 8.6), (x, y-.12, .1)], .05, TR, 6)
+    for x, k in ((-.12, -1), (L+.12, 1)): [tube(s, [(x, y, 8.8), (x, y, .1)], .05, TR, 6) for y in (.5, 9.7, D-.4)]
+    hip(s, (0, L, 0, D), EV, 13.35, 'y', RF, TR, .66, TR); b = [(3.42, D), (14.09, D), (14.09, 21.42), (3.42, 21.42)]                       # low addition at the back
+    for i in (1, 2, 3): w = edge(s, b[i], b[(i+1) % 4], 200+i); l = math.dist(b[i], b[(i+1) % 4]); o = [(1.5, 2.9, 1.8, 3.6), (l-2.9, l-1.5, 1.8, 3.6)] if i == 2 else []; cut(w, 0, l, G, 6.9, o, BR, .15); [pair(w, (q[0]+q[1])/2, .7, *q[2:]) for q in o]; w.box(-.05, l+.05, 6.9, 7.05, -.3, .06, BU, 'flrtb', **K)
+    flat_roof(s, b, 6.9, 'roofdark'); prism(s, box(C-.6, C+.6, 9., 10.3), 12.9, 13.75, WH, .2, WH); prism(s, box(C-.72, C+.72, 8.88, 10.42), 13.75, 14.05, WH, .2, WH); k = (13.35-EV)/(L/2+.66)
+    for y in (4.2, 7.8, 11.5, 15.):                                        # small triangular vents
+        for g in (-1, 1): x = C+g*5.6; z = EV+k*(L/2+.66-5.6); t = np.array([x-g*.9, y, z+k*.9+.0]); p, q, r = np.array([x, y-.38, z+.02]), np.array([x, y+.38, z+.02]), np.array([x, y, z+.42]); f = [p, q, r, r]; f = f if np.dot(np.cross(q-p, r-p), [g, 0, .3]) > 0 else [q, p, r, r]; s.quad(f, 'villagehall_louvre', dens=.3); up(s, [p, r, t, t], RF, dens=.3); up(s, [r, q, t, t], RF, dens=.3)
+
+
+def firehall(s):
+    a, b, y = FX0, FX1, FY; w = edge(s, (a, y), (b, y), 300); l = b-a; ev, zr = 7., 10.45; B = [(.87, 3.72), (4.6, 7.45), (8.45, 11.3)]; c = l/2; q = dict(**K)
+    ops = [(p, r, -.02, 3.1) for p, r in B]+[(x-.55, x+.55, 4.75, 6.4) for x in (2.3, c, l-2.3)]; cut(w, 0, l, G, ev, ops, BR, .28); [w.box(p, r, 0, .5, 0, .05, WT, 'flrt', **q) for p, r in ((0, .87), (3.72, 4.6), (7.45, 8.45), (11.3, l))]
+    for i, (p, r) in enumerate(B):
+        w.box(p, r, 2.72, 3.1, -.28, -.04, 'villagehall_tan', 'fb', **q); m = r-1.05 if i == 0 else r; lights(w, p, m, .0, 2.72, -.12, GR, None, 2, .3, 1., .1); w.box(p, m, .0, .1, -.2, -.1, GR, 'ft', **q)
+        if i == 0: door(w, m, r, 0, 2.72, GR, -.12, .28)
+        n = 9; X = [p-.15+(r-p+.3)*k/n for k in range(n+1)]; f = lambda u: 3.32+.42*(1-((u-(p+r)/2)/((r-p)/2+.15))**2)                                   # flat brick arch over each old engine door
+        for u, v in zip(X, X[1:]): k = [w.pt(u, f(u), .03), w.pt(v, f(v), .03), w.pt(v, f(v)+.26, .03), w.pt(u, f(u)+.26, .03)]; out(w, k, 'villagehall_arch', dens=.12); up(s, [w.pt(u, f(u)+.26, 0), w.pt(v, f(v)+.26, 0), w.pt(v, f(v)+.26, .03), w.pt(u, f(u)+.26, .03)], 'villagehall_arch', dens=.2)
+    for x in (2.3, c, l-2.3): sc.sash(w, x-.55, x+.55, 4.75, 6.4, -.12, (x-1.2, 4), True, .3, None, .06, WH); w.box(x-.65, x+.65, 4.6, 4.75, 0, .06, BU, 'flrtb', **q); w.box(x-.7, x+.7, 6.4, 6.65, 0, .04, BU, 'flrtb', **q)
+    p, r = B[0]; w.box(p+.35, p+2.15, 2.62, 2.92, -.04, .05, NV, 'flrtb', **q); w.box(p+.72, p+1.78, 2.92, 3.14, -.04, .06, 'black', 'flrtb', **q); w.sign('police1', p+1.25, 3.03, .07, .9, .16); w.sign('police2', p+1.25, 2.77, .06, 1.6, .18)
+    for u in (.45, 4.16): lathe(s, tuple(w.pt(u, 2.25, .22)), [(0, 0), (.13, .05), (.17, .17), (.13, .29), (0, .34)], 'cream', 12, .2); tube(s, [w.pt(u, 2.28, 0), w.pt(u, 2.2, .22)], .02, 'black', 4)
+    w.box(0, l, ev-.12, ev+.18, 0, .3, BU, 'flrtb', **q); [w.box(l*i/26-.07, l*i/26+.07, ev-.26, ev-.12, 0, .22, BU, 'flrb', dens=.2) for i in range(1, 26)]; out(w, [w.pt(0, ev+.1, 0), w.pt(l, ev+.1, 0), w.pt(c, zr, 0), w.pt(c, zr, 0)], BR, **Q)
+    sc.ring(w, c, 8.35, .46, .62, .06, 0, BU, 0, 2*math.pi, 24); sc.disc(w, c, 8.35, .47, .02, 'blueglass' if 'blueglass' in sc.MATS else NV, half=False); [tube(s, [w.pt(c-x, 8.35-z, .04), w.pt(c+x, 8.35+z, .04)], .018, BU, 3) for x, z in ((.45, 0), (0, .45), (.32, .32), (.32, -.32))]
+    wgable(w, 0, l, 0, -18.1, ev+.1, zr+.1, RF, BU, .4); R = [(a, y), (b, y), (b, 32.2), (a, 32.2)]
+    for i in (1, 2, 3):
+        v = edge(s, R[i], R[(i+1) % 4], 320+i); k = math.dist(R[i], R[(i+1) % 4]); o = [(x-.5, x+.5, lo, lo+1.6) for x in np.arange(2.2, k-1.2, 3.4) for lo in (1.1, 4.75)]; cut(v, 0, k, G, ev, o, BR, .16); [sc.sash(v, *t, -.1, (t[0]-.8, t[2]-.9), True, .3, None, .06, WH) for t in o]; [v.box(t[0]-.08, t[1]+.08, t[2]-.12, t[2], 0, .05, BU, 'flrtb', **q) for t in o]
+        if i == 2: out(v, [v.pt(0, ev, 0), v.pt(k, ev, 0), v.pt(k/2, zr, 0), v.pt(k/2, zr, 0)], BR, **Q)
+    v = edge(s, (L, 15.3), (a, 15.3), 350); cut(v, 0, a-L, G, 6.9, [(.2, 1.02, 0, 2.2)], BR, .15); door(v, .2, 1.02, 0, 2.2, GR, -.1, .3); flat_roof(s, box(L, a, 15.3, 18.8), 6.8, 'roofdark')      # the link to the hall
 
 
 def grounds(s):
-    x = C+4.4; y = -4.6; v = G(x, y); tube(s, [(x, y, v), (x, y, v+7.5)], .05, 'steel', 8, .035); lathe(s, (x, y, v+7.5), [(.02, 0), (.09, .06), (.09, .14), (0, .2)], GO, 8)
-    x = C+2.4; y = -7.0; v = G(x, y); prism(s, box(x-.8, x+.8, y-.22, y+.2), v+.42, v+.46, 'black', .3, 'black'); [edge(s, (x-.8, y+.2), (x+.8, y+.2)).box(0, 1.6, v+k, v+k+.07, -.05, 0, 'black', 'flrtb', dens=.2) for k in (.52, .64, .76, .88)]
-    bk = edge(s, (x+.8, y+.25), (x-.8, y+.25)); [bk.face(0, 1.6, v+k, v+k+.07, 0, 'black', dens=.2) for k in (.52, .64, .76, .88)]; [tube(s, [(x+g*.7, y+d, v), (x+g*.7, y+d, v+(.95 if d > 0 else .44))], .03, 'black', 5) for g in (-1, 1) for d in (-.18, .18)]
+    """Bench, lamps with flags and baskets, spruce, shrubs, rack and the brick parking wall."""
+    z = HT; g = sl.GREEN
+    for x, y, r, h, k in ((3.3, -1.3, .75, 1.9, 1), (13.0, -1.4, .8, 2.1, 2), (1.0, -1.1, .5, .9, 3), (15.2, -1.1, .5, .9, 4), (12.0, -4.1, .4, .5, 5), (14.2, -1.0, .45, .7, 6)): sl.bush(s, x, y, z(x, y), r, h, g, 1200+k, 150)
+    x, y = 11.3, -4.9; h = z(x, y); lathe(s, (x, y, h), [(.55, .05), (.62, .2), (.42, .8), (.2, 1.4), (0, 1.8)], SP, 9, .2); q = np.random.default_rng(9); t, a = q.uniform(0, 1, 260), q.uniform(0, 2*math.pi, 260); sl.leaves(s, np.c_[x+(.7-.66*t)*np.cos(a), y+(.7-.66*t)*np.sin(a), h+.1+1.65*t], [SP], 10, .1)
+    x, y = 10.6, -7.3; sl.bench(s, x, y, z(x, y), 180, 'black', 'black', 1.9); x, y = 13.6, -5.6; sl.hoop(s, x, y, z(x, y), 90, 'black', .7, .9)
+    for i, (x, y, k) in enumerate(((3.6, -8.9, 'us'), (-3.4, -9.2, 'us'), (19.0, -8.9, None))):
+        h = z(x, y); sl.lamp(s, x, y, h, 4.2); tube(s, [(x, y, h+2.55), (x+.5, y, h+2.62)], .016, 'black', 4); sl.basket(s, x+.5, y, h+2.62, 1300+i*11, ('pinkbloom' if 'pinkbloom' in sc.MATS else 'flagred', 'white'), .4)
+        if k: sl.flag(Wall(s, (x, y, 0), (0, 1, 0)), 0, h+3.0, k, 0, 1.4)
+    x, y = 2.4, -8.6; sl.bin_(s, x, y, z(x, y), 'black', .55, .95)
+    a, b, y = 19.6, 28.6, -5.2; h = min(z(a, y), z(b, y))-.1; t = h+1.25; prism(s, box(a, b, y-.14, y+.14), h-.3, t, BR, .12, BU)
+    for x in (a, b): prism(s, box(x-.32, x+.32, y-.32, y+.32), h-.3, t+.22, BR, .15, BU); prism(s, box(x-.38, x+.38, y-.38, y+.38), t+.22, t+.32, BU, .2, BU)
+    w = edge(s, (a, y-.14), (b, y-.14), 380); w.box(2.8, 5.2, t-.55, t-.22, 0, .05, 'villagehall_signgreen', 'flrtb', **K); w.sign('parking', 4., t-.385, .06, 2., .22)
 
 
-def build(s): front(s); sides(s); tower(s); wing(s); grounds(s)
+def build(s): front(s); sides(s); tower(s); firehall(s); grounds(s)
 
 
 PAVE = 1
-TINT = {ST: 'c3b79c', TN: 'c4a878', GR: '6a665f', EA: '3a3431', SL: '6b6d6c', WH: 'dcdcd6', DM: '98917d', TE: '7fa595', BL: '22336e', GO: 'c9a050', WO: '6e3b1e', FR: '6d6252', BR: '85503f'}
-PAINT = {BR: ('common', 4.0, .9, .45)}
-ROUGH = {WH: .55, EA: .5, TE: .5, BL: .5, GO: .4, WO: .5, FR: .55, SL: .9, DM: .6}
-_o = PV+2.95
-SITE = dict(id='osm-way-266546793', name='Fairport Village Hall', also=['osm-way-266546802', 'osm-way-266546806'], origin=P0, deg=DEG, base=BASE, build=build, seed=1906,
-            solids=[(z(12), box(0, W, 0, D)), (FL, box(C-2.8, C+2.8, -_o, 0)), (z(16.5), box(C-1.7, C+1.7, 2.6, 6.)), (z(7), box(3.4, 14, D, 21.5)), (z(8.5), WING), (z(6.8), LINK), (FL-.45, box(3.4, C-2.8, -2.2, -.85))],
-            forecourt=[(16.4, -9), (29.6, -9), (29.6, 13.2), (17.4, 13.2), (16.4, 13)], clear=[box(1, W+3, -19, -8), box(-1, W+14, -8, 0), box(W, W+13, 0, 14)])
+TINT = {BR: '8a4a38', SI: '94503a', BU: 'b7ab93', TR: '2f2826', WH: 'd9d9d5', RF: '5d605f', GN: '6f9b8c', WT: '4d4a46', WD: '5a3521', GR: '6d6b62', NV: '1c2a55', LE: '8d887a', SP: '43554f', 'villagehall_gold': 'c0904a', 'villagehall_louvre': '5b3a33', 'villagehall_tan': 'a8946c', 'villagehall_arch': '7c4032', 'villagehall_signgreen': '1f3f33'}
+PAINT = {BR: ('common', 4.2, .9, .7), SI: ('common', 4.4, .9, .7), 'villagehall_arch': ('common', 3.7, .9, .7)}
+ROUGH = {RF: .95, GN: .55, NV: .5, LE: .6, 'villagehall_gold': .4, TR: .6}
+SITE = dict(forecourt=[(5., -4.9), (11., -4.9), (11., -9.), (16.4, -9.), (16.4, 14.), (30., 14.), (30., 9.), (19.4, 9.), (19.4, -12.), (5., -12.)], id='osm-way-266546793', also=['osm-way-266546802'], name='Fairport Village Hall', origin=P0, deg=DEG, base=BASE, build=build, seed=1906,
+            solids=[(EV+1.4, box(0, L, 0, D)), (6.9, box(3.42, 14.09, D, 21.42)), (18.3, box(C-2.15, C+2.15, 1.3, 5.6)), (8.9, box(FX0, FX1, FY, 32.2)), (6.9, box(L, FX0, 15.3, 18.8)), (2.2, box(19.5, 28.7, -5.4, -5.))], clear=[box(-1, L+1, -5.2, 0), box(16, 30, 3, 14), box(19, 29, -6.5, -4)])

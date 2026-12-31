@@ -4,7 +4,7 @@ Made by `python3 tools/photoreal/status.py`; do not edit by hand. The same mark 
 
 | Mark | Meaning | Count |
 |---|---|---|
-| Built from real pictures | At least the main front follows photographs or video of that building | 113 buildings, 0 homes |
+| Built from real pictures | At least the main front follows photographs or video of that building | 114 buildings, 0 homes |
 | Estimate | Real outline, style, year and size from public records; no picture was used for its looks | 8435 homes |
 | Invented | Made for the story | 1 |
 | Plain map shape | Not built yet | everything else |
@@ -897,7 +897,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Excellus BlueCross BlueShield (`excellus`) | The curved entrance pavilion is simplified to a canopy. The ground floor on the river and the south end are estimates; |
 | Executive Building (`executive`) | The back, the court and the doors on Fitzhugh Street are estimates. |
 | Fairport Lift Bridge (`liftbridge`) | Member sizes, the number of panels, the tower's plan and the gates are estimates. |
-| Fairport Village Hall (`villagehall`) | Its back, the flat link and the north side are estimates. |
+| Fairport Village Hall (`villagehall`) | Back, north window spacing and fire hall sides are estimates. |
 | Fairport Village Landing (`landing`) | The west block, south wall and canal-side wall are estimates, as is where some shops sit. |
 | Farash Place (`farash`) | Its south side and the south side of the brick building are estimates. |
 | First Baptist Church of Fairport (`firstbaptist`) | The south side, transept ends and back repeat the same pattern and are estimates. |
@@ -942,6 +942,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Royal Cafe (`royalcafe`) | Sides and back are estimates. |
 | Rundel Memorial Library (`rundel`) | South side, roof parts, planting and steps are estimates. |
 | Seneca Building (`seneca`) | Lettering is plain and its place is an estimate. |
+| Shorts Bar & Grill (`shorts`) | The door's place, the gable above the porch and the side and back walls are estimates. |
 | Sibley Square (`sibley`) | Which bay the banks, the gallery and the grocery use is an estimate. |
 | Sibley Triangle Building (`triangle`) | The far part of the Main Street side, the lower floors on Stillson Street and the small north-east end are estimates. |
 | Sister Cities Garage (`garage`) | The Fitzhugh side was seen at a steep angle in photos from April 2024: bay count, awnings and sign positions are close estimates. The other three sides are estimates. |

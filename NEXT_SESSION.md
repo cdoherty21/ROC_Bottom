@@ -56,6 +56,8 @@ Next: the rest of South Main Street in Fairport and the Crescent Road area; the 
 
 December 30, late: `redd` from the owner's photographs; 96 roofs now follow the State aerial (`tools/photoreal/roofs.json`); missed street details added to `little` and `boxfactory` (canal pavilion on its mapped outline). Next in the detail pass: Riki's, Porterhouse, Packett's Landing, East Avenue shops. The canal's drawn water edge sits about 2.5 m inside the real wall by the Box Factory; the banks look jagged from the air.
 
+December 30, night: `villagehall` and `shorts` (porch from the owner's photograph); sidewalk details at `rikis`, `landing`, `packetts`. Next in Fairport: 41, 58 and 70 South Main Street and the Hoyer Building (photographs needed). The offline picture tool used here runs an older game copy that does not draw the shared-leaf shrubs, so check those on the public build.
+
 The rest of this file is about the older local game.
 
 Read this, then `CITY_MASTER_PLAN.md`, then the top task in `CITY_BUILD_QUEUE.json`.

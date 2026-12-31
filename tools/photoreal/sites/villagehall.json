@@ -1,36 +1,43 @@
 {
  "place": {
   "basis": "photos",
-  "checked": "2026-12-29",
-  "use": "Village offices and police",
+  "checked": "2026-12-30",
+  "use": "Village offices and police department",
   "address": "31 South Main Street, Fairport",
-  "built": "1906, tower and wing after 1931",
-  "about": "Built as the Perinton town hall for about $20,000, with a jail in the basement and an auditorium upstairs. The village bought it in 1931 and replaced the tower.",
+  "built": "1906",
+  "about": "Built in 1906 as the Town of Perinton's hall. The fire hall beside it dates from the early 1930s; the police moved into it in the 1980s.",
   "tenants": [
    {
     "name": "Village of Fairport",
-    "kind": "Village offices and board room",
+    "kind": "Village offices",
     "where": "main building",
     "status": "open"
    },
    {
     "name": "Fairport Police Department",
-    "kind": "Village police",
-    "where": "wing, ground floor",
+    "kind": "Police",
+    "where": "old fire hall, ground floor",
     "status": "open"
    }
   ],
-  "evidence": "Front, tower and south side from three photographs; police wing from the edge of two. Its back, the flat link and the north side are estimates. The horse statue and the parking wall beside the drive are left out.",
+  "evidence": "Front, clock tower, porch and south side from three photographs; fire hall front from a 1965 photograph and a glimpse of today's doors. Tower heights read by eye. Back, north window spacing and fire hall sides are estimates. A painted horse by the parking wall is an artist's work and is left out.",
   "sources": [
    "https://www.hmdb.org/m.asp?m=115454",
-   "https://commons.wikimedia.org/wiki/File:Fairport,_New_York_village_hall.jpg",
-   "https://ecode360.com/FA0327/document/753202056.pdf"
+   "https://perinton.gov/wp-content/uploads/Law-Enforcement-two.pdf"
   ],
   "signs": {
-   "hall": {
-    "text": "FAIRPORT|VILLAGE HALL",
+   "fairport": {
+    "text": "FAIRPORT",
     "style": "letters",
-    "fg": "#e9cf87",
+    "fg": "#c98a4a",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "name": {
+    "text": "VILLAGE HALL",
+    "style": "letters",
+    "fg": "#dfe4f2",
     "bg": "",
     "font": "serif",
     "lit": 0
@@ -38,15 +45,31 @@
    "number": {
     "text": "31",
     "style": "letters",
-    "fg": "#2a2a2c",
+    "fg": "#1c1c1c",
     "bg": "",
     "font": "serif",
     "lit": 0
    },
-   "police": {
-    "text": "FAIRPORT|POLICE DEPARTMENT",
+   "police1": {
+    "text": "FAIRPORT",
     "style": "letters",
-    "fg": "#e9cf87",
+    "fg": "#c98a4a",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "police2": {
+    "text": "POLICE DEPARTMENT",
+    "style": "letters",
+    "fg": "#dfe4f2",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "parking": {
+    "text": "PARKING",
+    "style": "letters",
+    "fg": "#d9b968",
     "bg": "",
     "font": "serif",
     "lit": 0
@@ -57,83 +80,39 @@
   {
    "url": "https://commons.wikimedia.org/wiki/File:Fairport,_New_York_village_hall.jpg",
    "credit": "Wikimedia Commons (looked at only)",
-   "shows": "Front, tower and south side in summer"
+   "shows": "Front and south side, clock tower, porch, police entrance"
   },
   {
-   "url": "https://www.hmdb.org/m.asp?m=115454",
-   "credit": "HMdb, Anton Schwarzmueller 2018 (looked at only)",
-   "shows": "Front from across the street, police wing"
+   "url": "https://www.flickr.com/photos/jstephenconn/2793805723",
+   "credit": "J. Stephen Conn, Flickr (looked at only)",
+   "shows": "Front and south side"
   },
   {
    "url": "https://www.city-data.com/picfilesc/picc18492.php",
-   "credit": "City-Data, Doug Brei 2006 (looked at only)",
-   "shows": "Front, tower and north side in winter"
+   "credit": "City-Data (looked at only)",
+   "shows": "Front and north side in winter"
+  },
+  {
+   "url": "https://perinton.gov/departments/historian/historic-areas-in-fairport-perinton/a-brief-history-of-the-village-of-fairport/",
+   "credit": "Perinton Historical Society, 1965 (looked at only)",
+   "shows": "Fire hall front"
+  },
+  {
+   "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer",
+   "credit": "NYS ITS Geospatial Services (looked at only)",
+   "shows": "Roof from the air"
   }
  ],
- "evidence": "Three photographs, OSM outlines, LiDAR heights.",
+ "evidence": "Four photographs, OSM outlines, LiDAR heights, State aerial.",
  "views": {
   "villagehall-front": {
-   "note": "Across South Main Street",
-   "x": 12352.6,
-   "y": -6192.5,
+   "note": "Across South Main Street, from the south",
+   "x": 12353,
+   "y": -6209,
    "h": 1.7,
-   "yaw": 278,
-   "pitch": 14,
-   "fov": 64,
-   "hour": 11,
-   "time": "day",
-   "weather": "sun",
-   "season": "fall",
-   "resolution": [
-    1280,
-    720
-   ],
-   "quality": "low"
-  },
-  "villagehall-corner": {
-   "note": "From the south-west, with the police wing",
-   "x": 12356.7,
-   "y": -6209.7,
-   "h": 1.7,
-   "yaw": 315,
-   "pitch": 13,
-   "fov": 72,
-   "hour": 11,
-   "time": "day",
-   "weather": "sun",
-   "season": "fall",
-   "resolution": [
-    1280,
-    720
-   ],
-   "quality": "low"
-  },
-  "villagehall-door": {
-   "note": "At the steps",
-   "x": 12367.5,
-   "y": -6194.3,
-   "h": 1.7,
-   "yaw": 287,
-   "pitch": 14,
-   "fov": 72,
-   "hour": 11,
-   "time": "day",
-   "weather": "sun",
-   "season": "fall",
-   "resolution": [
-    1280,
-    720
-   ],
-   "quality": "low"
-  },
-  "villagehall-top": {
-   "note": "From above",
-   "x": 12351.1,
-   "y": -6220.5,
-   "h": 20,
-   "yaw": 312,
-   "pitch": -12,
-   "fov": 56,
+   "yaw": 306,
+   "pitch": 15,
+   "fov": 70,
    "hour": 11,
    "time": "day",
    "weather": "sun",
@@ -145,13 +124,67 @@
    "quality": "low"
   },
   "villagehall-north": {
-   "note": "From the north",
-   "x": 12363.8,
-   "y": -6170.0,
+   "note": "Across the street, from the north",
+   "x": 12355,
+   "y": -6177,
    "h": 1.7,
-   "yaw": 228,
+   "yaw": 237,
    "pitch": 15,
    "fov": 70,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "villagehall-porch": {
+   "note": "At the steps",
+   "x": 12368.5,
+   "y": -6188,
+   "h": 1.7,
+   "yaw": 250,
+   "pitch": 10,
+   "fov": 75,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "villagehall-police": {
+   "note": "In the driveway",
+   "x": 12372,
+   "y": -6204,
+   "h": 1.7,
+   "yaw": 263,
+   "pitch": 9,
+   "fov": 72,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "villagehall-air": {
+   "note": "From the air",
+   "x": 12342,
+   "y": -6215,
+   "h": 30,
+   "yaw": 304,
+   "pitch": -20,
+   "fov": 58,
    "hour": 11,
    "time": "day",
    "weather": "sun",

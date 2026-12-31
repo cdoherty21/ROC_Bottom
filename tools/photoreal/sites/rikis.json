@@ -36,6 +36,14 @@
     "bg": "",
     "font": "serif",
     "lit": 0
+   },
+   "open": {
+    "text": "OPEN",
+    "style": "letters",
+    "fg": "#a3262a",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
    }
   }
  },
@@ -49,6 +57,11 @@
    "url": "https://nyfibertrail.com/lby-shop-page/",
    "credit": "NY Fiber Trail (looked at only)",
    "shows": "South side beside the station"
+  },
+  {
+   "url": "https://www.tripadvisor.com/Restaurant_Review-g47698-d416099-Reviews-Riki_s_Family_Restaurant-Fairport_Finger_Lakes_New_York.html",
+   "credit": "Tripadvisor (looked at only)",
+   "shows": "News boxes, racks and board on the sidewalk, older view"
   }
  ],
  "evidence": "Two photographs, OSM outline, LiDAR height, village survey for the history.",
