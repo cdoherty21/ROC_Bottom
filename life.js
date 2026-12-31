@@ -1,6 +1,6 @@
 // Ambient life: gulls circling over downtown, pigeons that scatter when you get close, a dog on its walk,
 // and the ROC 585 news helicopter circling the river. Original low-poly.
-import {birdStep,parkFlockSite} from './ambient_stops.mjs';
+import {birdStep,parkFlockSite,parkDogLoop} from './ambient_stops.mjs';
 import * as THREE from '/vendor/three.module.min.js';
 
 const mat = (c, o = {}) => new THREE.MeshStandardMaterial({color: c, roughness: .8, ...o});
@@ -53,7 +53,7 @@ export class Life {
     this.gulls = Array.from({length: api.low ? 4 : 9}, (_, i) => { const b = bird(0xf2f2ef, .9); this.root.add(b); return {b, r: 40 + i * 9, h: 45 + (i % 3) * 12, w: .12 + (i % 4) * .02, a: i}; });
     this.pigeons = Array.from({length: api.low ? 5 : 12}, (_, i) => { const b = bird(0x7b7f88, .45); this.root.add(b);
       const x = A.x + 14 + Math.cos(i) * 5, y = A.y + 6 + Math.sin(i * 1.7) * 5; return {b, x, y, home: [x, y], up: 0, vy: 0, a: i}; });
-    this.dog = dog(); this.root.add(this.dog); this.dogT = 0;
+    this.dog=dog();this.dog.name='ambient-park-dog';this.dog.visible=false;this.root.add(this.dog);this.dogRoute=null;this.dogCheck=0;this.dogT=0;
     this.heli = heli(); this.root.add(this.heli);
   }
   tick(dt) {
@@ -90,11 +90,33 @@ export class Life {
       p.b.rotation.y=-(p.dir??p.a)+Math.PI/2;
       p.b.position.set(p.x,(a.birdGroundAt||a.groundAt)(p.x,p.y)+.12+(p.alt||0),-p.y);
     }
-    // The dog walks a loop around the Liberty Pole plaza.
-    this.dog.visible=dist<150;
-    if(this.dog.visible){this.dogT += dt * .05; const da = this.dogT, dx = A.x + 18 + Math.cos(da) * 14, dy = A.y + 2 + Math.sin(da) * 9;
-    this.dog.position.set(dx, a.groundAt(dx, dy), -dy); this.dog.rotation.y = -da; const sw = Math.sin(t * 9) * .5;
-    this.dog.userData.legs.forEach((l, i) => { l.rotation.x = i % 3 ? sw : -sw; }); this.dog.userData.tail.rotation.z = Math.sin(t * 12) * .5;}
+    // Reuse the one existing dog, but choose a safe park loop rather than
+    // orbiting Liberty Pole through whatever buildings/roads are there.
+    if((this.dogCheck-=dt)<=0){
+      this.dogCheck=4;
+      const old=this.dogRoute, far=old&&Math.hypot(P.x-old.x,P.y-old.y)>145;
+      if(far||(old&&(hour<7||hour>=21)&&a.hidden?.(old.x+Math.cos(old.phase)*old.radius,old.y+Math.sin(old.phase)*old.radius))){this.dog.visible=false;this.dogRoute=null;}
+      if(!this.dogRoute&&hour>=7&&hour<21&&a.parks&&a.hidden&&a.safe){
+        this.dogRoute=parkDogLoop(a.parks(),P,a.hidden,(x,y)=>a.safe(x,y)&&a.surface?.(x,y)!=='vehicle');this.dogT=0;
+      }
+    }
+    const route=this.dogRoute;
+    if(route){
+      // Brief sniff breaks between continuous short trots. Remain in place
+      // if newly streamed collision data invalidates the next step.
+      this.dogT+=dt;const sniff=this.dogT%17>14,angle=route.phase+(sniff?0:dt*1.35/route.radius);
+      const dx=route.x+Math.cos(angle)*route.radius,dy=route.y+Math.sin(angle)*route.radius;
+      const move=a.safe?.(dx,dy)!==false&&a.surface?.(dx,dy)!=='vehicle';
+      if(move)route.phase=angle;
+      const h=route.phase,x=route.x+Math.cos(h)*route.radius,y=route.y+Math.sin(h)*route.radius;
+      this.dog.visible=true;
+      if(this.dog.visible){
+        this.dog.position.set(x,(a.birdGroundAt||a.groundAt)(x,y),-y);this.dog.rotation.y=Math.PI+h;
+        const sw=sniff||!move?0:Math.sin(t*9)*.5;
+        this.dog.userData.legs.forEach((l,i)=>{l.rotation.x=i%3?sw:-sw;});
+        this.dog.userData.tail.rotation.z=Math.sin(t*12)*.4;
+      }
+    }
     // News helicopter circling downtown.
     this.heli.visible=dist<900;if(!this.heli.visible)return;
     const ha = t * .05; this.heli.position.set(A.x - 150 + Math.cos(ha) * 260, 140, -(A.y + 150 + Math.sin(ha) * 260)); this.heli.rotation.y = -ha; this.heli.rotation.z = .12;

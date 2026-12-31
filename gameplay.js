@@ -1,5 +1,5 @@
 import {trafficLaneOffsets,lanePoint,makeTrafficTurn,trafficTurnPoint,approachSpeed,trafficPose,angleDelta} from './traffic_motion.mjs';
-import {AmbientStops, shopStop} from './ambient_stops.mjs';
+import {AmbientStops, shopStop, publicRoutineStops, visitDwell} from './ambient_stops.mjs';
 import {BLOCKS, PLACES} from './street_activity.mjs';
 import {personaFor, paceFor, PERSONAS} from './world_sim.js';
 import {TRAFFIC_COUNTS} from './traffic_counts.mjs';
@@ -660,7 +660,10 @@ export class Traffic {
     const key=Math.floor(P.x/25)+':'+Math.floor(P.y/25);
     if(this.pedSlotCache?.key===key)return this.pedSlotCache.slots;
     const slots=[],center={x:(Math.floor(P.x/25)+.5)*25,y:(Math.floor(P.y/25)+.5)*25};
-    for(const e of [...this.g.edges,...this.foot.edges]){
+    const edges=[...this.g.edges,...this.foot.edges];
+    for(const e of this.g.edges)if(!e.to.out.some(n=>n.to===e.from&&n.road===e.road))
+      edges.push({...e,from:e.to,to:e.from,pts:e.pts.slice().reverse()});
+    for(const e of edges){
       if(Math.min(Math.hypot(e.from.x-center.x,e.from.y-center.y),Math.hypot(e.to.x-center.x,e.to.y-center.y))>e.len+115)continue;
       const margin=e.walkway?Math.min(1,e.len*.15):Math.min(e.len*.35,e.half+2);
       if(e.len< (e.walkway?3:12))continue;
@@ -798,20 +801,23 @@ export class Traffic {
   // of hoping an arbitrary citywide random road happens to reach its sidewalk.
   // Cached by graph revision and bounded in both sampling and clearance checks.
   pickShopArrival(shop,ctx) {
-    if(this.shopSlotGraph!==this.g){this.shopSlotGraph=this.g;this.shopSlotCache=new Map();}
+    if(this.shopSlotGraph!==this.g||this.shopSlotFoot!==this.foot){this.shopSlotGraph=this.g;this.shopSlotFoot=this.foot;this.shopSlotCache=new Map();}
     const key=shop.id+':'+shop.x+':'+shop.y;
     if(!this.shopSlotCache.has(key)){
-      const slots=[];
-      for(const e of this.g.edges){
+      // Public routines reuse the bounded player-local approach cache (9m
+      // spacing). Existing kiosks keep their denser 4m approach search.
+      const slots=shop.routine?this.localPedSlots(ctx.player).filter(({q})=>Math.hypot(q.x-shop.x,q.y-shop.y)<34).map(({e,s,q})=>({e,s,d:Math.hypot(q.x-shop.x,q.y-shop.y)})):[];
+      for(const e of shop.routine?[]:[...this.g.edges,...this.foot.edges]){
         if(Math.min(...[e.pts[0],e.pts.at(-1)].map(q=>Math.hypot(q[0]-shop.x,q[1]-shop.y)))>e.len+36)continue;
-        const margin=Math.min(e.len*.35,e.half+2);
-        if(e.len<12)continue;
+        const margin=e.walkway?Math.min(1,e.len*.15):Math.min(e.len*.35,e.half+2);
+        if(e.len<(e.walkway?3:12))continue;
         for(let s=margin;s<e.len-margin;s+=4){
           const q=along(e,s),d=Math.hypot(q.x-shop.x,q.y-shop.y);
           if(d<34)slots.push({e,s,d});
         }
       }
       slots.sort((a,b)=>a.d-b.d);
+      if(this.shopSlotCache.size>=48)this.shopSlotCache.delete(this.shopSlotCache.keys().next().value);
       this.shopSlotCache.set(key,slots.slice(0,120));
     }
     const slots=this.shopSlotCache.get(key),offset=Math.floor(this.rand()*Math.max(1,slots.length));
@@ -940,7 +946,11 @@ export class Traffic {
         // intersecting street; other turns still give approaching cars priority.
         const a=along(p.e,p.e.len-.01), b=along(e,.01), turn=Math.abs(Math.atan2(Math.sin(b.heading-a.heading),Math.cos(b.heading-a.heading)));
         if (turn>1.0 && turn<2.15 && L<6) { /* same corner, no carriageway crossing */ }
-        else if (this.cars.some(c=>c.speed>.5 && Math.hypot(c.x-p.e.to.x,c.y-p.e.to.y)<12)) continue;
+        else if (this.cars.some(c=>{
+          if(c.speed>.5&&Math.hypot(c.x-p.e.to.x,c.y-p.e.to.y)<12)return true;
+          const dx=q.x-p.x,dy=q.y-p.y,d2=dx*dx+dy*dy||1,u=Math.max(0,Math.min(1,((c.x-p.x)*dx+(c.y-p.y)*dy)/d2));
+          return Math.hypot(c.x-p.x-u*dx,c.y-p.y-u*dy)<(c.bus?3.5:2.6);
+        })) continue;
         if(e===wanted) p.journey.shift(); else p.journey=[];
         p.cross={...q,e,s,tripEnd:!p.journey.length}; p.state='walk'; return true;
       }
@@ -955,6 +965,12 @@ export class Traffic {
     if(L<.0001)return true;
     const step=Math.min(L,speed*dt), nx=p.x+dx/L*step,ny=p.y+dy/L*step;
     if(ctx.blocked?.(nx,ny) || sidewalk && ctx.sidewalk?.(nx,ny)===false) return false;
+    // A car stopped on the actual crosswalk is not empty space. Ordinary
+    // cars already see pedestrians as obstacles; both sides now yield.
+    if(p.cross&&!p.cross.detour&&this.cars.some(c=>{
+      const dx=nx-c.x,dy=ny-c.y,f=dx*Math.cos(c.heading)+dy*Math.sin(c.heading),side=-dx*Math.sin(c.heading)+dy*Math.cos(c.heading);
+      return Math.abs(f)<(c.bus?5.8:2.65)&&Math.abs(side)<(c.bus?1.55:1.2);
+    }))return false;
     // Yield only when approaching someone; a person already squeezed close can
     // step apart rather than both getting permanently stuck.
     if(sidewalk && this.peds.some(o=>o!==p&&Math.hypot(o.x-nx,o.y-ny)<.53&&Math.hypot(o.x-nx,o.y-ny)<Math.hypot(o.x-p.x,o.y-p.y)-.005))return false;
@@ -1016,6 +1032,8 @@ export class Traffic {
     if (this.regional) {
       const key = [Math.floor(P.x/20), Math.floor(P.y/20), Math.floor(this.hour*4), this.day, !!ctx.rain].join(':');
       if (this.localLife?.key !== key) this.localLife = {key,...streetLife(P.x,P.y,this.hour,ctx.rain,this.day)};
+      if(this.routineCache?.key!==key)this.routineCache={key,sites:publicRoutineStops(PLACES,P,this.hour,ctx.rain)};
+      if(ctx.sidewalk)ctx={...ctx,ambientShops:[...(ctx.ambientShops||[]),...this.routineCache.sites]};
     }
     // Spawn out of view, despawn far away: populations stay capped around the player.
     this.cars = this.cars.filter(c => Math.hypot(c.x - P.x, c.y - P.y) < (c.bus ? 420 : 260));
@@ -1101,7 +1119,7 @@ export class Traffic {
       }
       const pedestrian=this.person({id:'ped'+this.nextId++,e,s,state:'walk',flee:0,look:Math.floor(this.rand()*128),...p},ctx);
       if(visitPoint&&this.peds.filter(q=>q.visit).length<2){
-        pedestrian.visit={shop:destination.id,...visitPoint,phase:'approach',left:8,timeout:Math.hypot(p.x-visitPoint.x,p.y-visitPoint.y)/.8+6};
+        pedestrian.visit={shop:destination.id,...visitPoint,phase:'approach',routine:destination.routine,left:visitDwell(destination,pedestrian,ctx.rain),timeout:Math.hypot(p.x-visitPoint.x,p.y-visitPoint.y)/.8+6};
         pedestrian.visitBack=this.t+35;
       }
       this.peds.push(pedestrian);

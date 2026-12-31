@@ -1,6 +1,32 @@
-// Existing pedestrian pool, existing fictional kiosks only. No economy or mission changes.
+// Existing pedestrian pool: fictional kiosks and source-derived outdoor routines. No economy or mission changes.
 // A destination is chosen only when its pavement and route are confirmed clear.
 const MAX_RANGE=24, MIN_COOLDOWN=35;
+
+// PLACES is an existing source-derived land-use grid (20m cells, 1 park,
+// 3 commercial). These are estimates of outdoor activity, never business
+// entrances or advertised trading hours. Actual pavement is required below.
+export function publicRoutineStops(places, player, hour=12, rain=false) {
+  const h=((hour%24)+24)%24, park=h>=7&&h<21&&!rain, commerce=h>=8&&h<22;
+  if(!park&&!commerce)return [];
+  const cx=Math.floor(player.x/20),cy=Math.floor(player.y/20),candidates=[];
+  for(let dx=-4;dx<=4;dx++)for(let dy=-4;dy<=4;dy++){
+    const i=cx+dx,j=cy+dy,k=places[i+':'+j];
+    if(!(k===1&&park||k===3&&commerce))continue;
+    const x=i*20+10,y=j*20+10,d=Math.hypot(x-player.x,y-player.y);
+    if(d>75)continue;
+    candidates.push({id:`routine:${i}:${j}:${k}`,x,y,d,routine:k===1?'park':'frontage',approximate:true});
+  }
+  candidates.sort((a,b)=>a.d-b.d);
+  const out=[];
+  for(const q of candidates){
+    if(out.some(o=>o.routine===q.routine&&distance(o,q)<28))continue;
+    out.push(q);if(out.length===5)break;
+  }
+  return out;
+}
+export function visitDwell(shop,p,rain=false){
+  return rain?3:shop.routine==='park'?(p.persona==='stroller'?12:7):shop.routine==='frontage'?(p.persona==='commuter'?4:8):8;
+}
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 export function pavementClear(a,b,ctx) {
   if (!ctx.sidewalk) return false;
@@ -12,11 +38,11 @@ export function pavementClear(a,b,ctx) {
   return true;
 }
 export function shopStop(shop,p,ctx,others=[]) {
-  // The counter itself is not a destination. Select a pavement spot beside it,
+  // The counter or mapped land-use cell center is not a destination. Select pavement beside it,
   // away from the player and other pedestrians. Avoid a queue blocking their path.
   if(!shop||distance(shop,p)>MAX_RANGE)return null;
   const options=[];
-  for(const r of [2,2.8,3.6])for(let i=0;i<8;i++){
+  for(const r of shop.routine?[3,5,8,11]:[2,2.8,3.6])for(let i=0;i<8;i++){
     const a=i*Math.PI/4,x=shop.x+Math.cos(a)*r,y=shop.y+Math.sin(a)*r,q={x,y};
     if(distance(q,ctx.player)<1.5||others.some(o=>o!==p&&distance(o,q)<1.3))continue;
     if(ctx.sidewalk?.(x,y)!==true||ctx.blocked?.(x,y))continue;
@@ -33,13 +59,15 @@ export class AmbientStops {
     const shops=ctx.ambientShops.filter(s=>distance(s,ctx.player)<85&&!peds.some(p=>p.visit?.shop===s.id));
     // At most two simultaneous visits using ordinary actors; don't hollow out the streets.
     if(!shops.length||peds.filter(p=>p.visit).length>=2)return;
-    for(const s of shops){
+    const start=(this.rotation||0)%shops.length;this.rotation=start+1;
+    for(let i=0;i<shops.length;i++){const s=shops[(start+i)%shops.length];
       const pedestrians=peds.filter(p=>p.state==='walk'&&!p.cross&&!p.act&&!p.visit&&
-        !(p.visitBack>t)&&!(p.wary>0)&&distance(p,s)<MAX_RANGE&&(!ctx.rain||p.persona==='commuter'))
+        !(p.visitBack>t)&&!(p.wary>0)&&distance(p,s)<MAX_RANGE&&(!ctx.rain||p.persona==='commuter')&&
+        (!s.routine||p.persona!=='jogger')&&(s.routine!=='park'||p.persona!=='commuter'))
         .sort((a,b)=>distance(a,s)-distance(b,s)).slice(0,3);
       for(const p of pedestrians){
         const q=shopStop(s,p,ctx,peds);if(!q)continue;
-        p.visit={shop:s.id,...q,phase:'approach',left:ctx.rain?3:8,timeout:distance(p,q)/.8+6};
+        p.visit={shop:s.id,...q,phase:'approach',routine:s.routine,left:visitDwell(s,p,ctx.rain),timeout:distance(p,q)/.8+6};
         p.visitBack=t+MIN_COOLDOWN;return;
       }
     }
@@ -63,7 +91,7 @@ export class AmbientStops {
       return true;
     }
     p.motion=0;
-    const target=Math.atan2(shop.y-p.y,shop.x-p.x), turn=Math.atan2(Math.sin(target-p.heading),Math.cos(target-p.heading));
+    const target=v.routine==='park'?v.facing??(v.facing=p.heading+.6):Math.atan2(shop.y-p.y,shop.x-p.x), turn=Math.atan2(Math.sin(target-p.heading),Math.cos(target-p.heading));
     p.heading+=Math.max(-dt*6,Math.min(dt*6,turn));
     if((v.left-=dt)<=0){p.visit=null;p.visitBack=t+MIN_COOLDOWN;this.completed++;if(!rejoin(p,ctx)){p.state='recover';p.retry=.5;}}
     return true;
@@ -129,6 +157,31 @@ export function parkFlockSite(parks,player,count,hidden,safe){
       }
       if(homes.length===count)return {x:cx,y:cy,homes,id:c.id};
     }
+  }
+  return null;
+}
+
+// A tiny unowned park-dog loop is a simulated ambient event, not a pet survey.
+// Only use a source-mapped public park with a fully checked continuous interior
+// loop. A dog must not run through a wall, traffic lane or the river.
+export function parkDogLoop(parks,player,hidden,safe){
+  const inside=(x,y,ring)=>{let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+    const a=ring[i],b=ring[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])hit=!hit;
+  }return hit;};
+  const candidates=[];
+  for(const f of parks){
+    const r=f.points||[],t=f.tags||{};
+    if(r.length<4||t.leisure!=='park'||['private','no','customers','permit'].includes(t.access))continue;
+    let x=0,y=0;for(const p of r){x+=p[0];y+=p[1];}x/=r.length;y/=r.length;
+    const d=Math.hypot(x-player.x,y-player.y);if(d>125||d<14)continue;
+    candidates.push({x,y,d,r,id:f.id});
+  }
+  candidates.sort((a,b)=>a.d-b.d);
+  for(const c of candidates.slice(0,4))for(const radius of [6,4]){
+    // Sample at most 1m apart, including the eventual curved movement path.
+    const n=Math.ceil(radius*2*Math.PI/.75),phase=Math.atan2(c.y-player.y,c.x-player.x);
+    const points=Array.from({length:n},(_,i)=>({x:c.x+radius*Math.cos(phase+i*2*Math.PI/n),y:c.y+radius*Math.sin(phase+i*2*Math.PI/n)}));
+    if(hidden(points[0].x,points[0].y)&&points.every(q=>inside(q.x,q.y,c.r)&&safe(q.x,q.y)))return {x:c.x,y:c.y,radius,phase,id:c.id};
   }
   return null;
 }
