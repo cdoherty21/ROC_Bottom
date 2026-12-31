@@ -106,6 +106,8 @@
   "/pavement3d.js": "pavement3d.js",
   "/pavement_core.mjs": "pavement_core.mjs",
   "/photoreal3d.js": "photoreal3d.js",
+  "/shrub3d.js": "shrub3d.js",
+  "/shrub_geometry.mjs": "shrub_geometry.mjs",
   "/photoreal_decode.js": "photoreal_decode.js",
   "/pistol3d.js": "pistol3d.js",
   "/play3d.js": "play3d.js",
