@@ -79,3 +79,15 @@ assert.equal(parkDogLoop([park],{x:0,y:0},()=>false,()=>true),null);
 assert.equal(parkDogLoop([park],{x:0,y:0},()=>true,()=>false),null);
 assert.equal(parkDogLoop([{...park,tags:{leisure:'park',access:'private'}}],{x:0,y:0},()=>true,()=>true),null);
 console.log('source-derived public routines: estimated day/night/rain schedules; one verified safe park-dog loop');
+
+const {parseWeeklyHours,weeklyOpen,mappedAmbientVenue,activeAmbientVenues}=await import('../ambient_stops.mjs');
+const hours=parseWeeklyHours('Mo-Tu 06:00-12:00 "coffee and case sandwiches only"; We-Fr 06:00-14:00; Sa-Su 08:00-14:00');
+assert.equal(weeklyOpen(hours,0,11.5),true);assert.equal(weeklyOpen(hours,0,13),false);assert.equal(weeklyOpen(hours,6,13),true);
+const late=parseWeeklyHours('Mo-Th 16:30-02:00; Fr,Sa 16:30-01:30; Su off');
+assert.equal(weeklyOpen(late,1,1.5),true);assert.equal(weeklyOpen(late,1,2),false);assert.equal(weeklyOpen(late,6,18),false);
+assert.equal(weeklyOpen(parseWeeklyHours('24/7'),6,2),true);
+assert.equal(parseWeeklyHours('food trucks come and go'),null);assert.equal(parseWeeklyHours('Mo-Fr sunrise-sunset'),null);
+const venue=mappedAmbientVenue({id:'mapped1',geometry:{type:'Point'},points:[[3,11]],tags:{amenity:'cafe',opening_hours:'Mo-Fr 08:00-14:00'}});
+assert.ok(venue&&venue.recorded);assert.equal(activeAmbientVenues([venue],{x:0,y:0},0,9).length,1);assert.equal(activeAmbientVenues([venue],{x:0,y:0},6,9).length,0);
+assert.equal(mappedAmbientVenue({id:'private',geometry:{type:'Point'},points:[[0,0]],tags:{amenity:'cafe',access:'private',opening_hours:'24/7'}}),null);
+console.log('recorded OSM weekly hours: daytime, weekend, overnight, off-days; unknown syntax rejected');

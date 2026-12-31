@@ -24,6 +24,55 @@ export function publicRoutineStops(places, player, hour=12, rain=false) {
   }
   return out;
 }
+// Source opening_hours is an OSM snapshot, not a live business listing.
+// Parse only ordinary weekly schedules we can interpret exactly. Unsupported
+// syntax or absent hours stays unknown rather than making up opening times.
+const WEEK=['Mo','Tu','We','Th','Fr','Sa','Su'];
+export function parseWeeklyHours(raw){
+  if(typeof raw!=='string'||!raw.trim())return null;
+  if(raw.trim()==='24/7')return [{days:[0,1,2,3,4,5,6],ranges:[[0,1440]]}];
+  const rules=[];
+  for(const item of raw.replace(/"[^"]*"/g,'').split(';')){
+    const m=item.trim().match(/^((?:Mo|Tu|We|Th|Fr|Sa|Su)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?(?:\s*,\s*(?:Mo|Tu|We|Th|Fr|Sa|Su)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?)*)\s+(.+)$/);
+    if(!m)return null;
+    const days=[];
+    for(const part of m[1].split(',')){
+      const [a,b]=part.trim().split('-').map(x=>WEEK.indexOf(x)),end=b??a;
+      for(let d=a,n=0;n<7;n++,d=(d+1)%7){if(!days.includes(d))days.push(d);if(d===end)break;}
+    }
+    if(m[2].trim()==='off'){rules.push({days,ranges:[]});continue;}
+    const ranges=[];
+    for(const span of m[2].split(',')){
+      const t=span.trim().match(/^(\d{2}):(\d{2})-(\d{2}):(\d{2})$/);if(!t)return null;
+      const [h0,m0,h1,m1]=t.slice(1).map(Number);
+      if(h0>23||h1>24||m0>59||m1>59||h1===24&&m1!==0)return null;
+      const a=h0*60+m0,b=h1*60+m1;if(a===b)return null;
+      ranges.push([a,b<a?b+1440:b]);
+    }
+    rules.push({days,ranges});
+  }
+  return rules.length?rules:null;
+}
+export function weeklyOpen(rules,day,hour){
+  if(!rules)return null;
+  const d=((day%7)+7)%7,min=hour*60;
+  // A later rule for a day overrides an earlier rule for that day (including
+  // explicit off days). Overnight spill belongs to its previous day.
+  const today=rules.filter(r=>r.days.includes(d)).at(-1),previous=rules.filter(r=>r.days.includes((d+6)%7)).at(-1);
+  return !!today?.ranges.some(([a,b])=>min>=a&&min<b)||!!previous?.ranges.some(([a,b])=>b>1440&&min+1440>=a&&min+1440<b);
+}
+export function mappedAmbientVenue(feature){
+  const t=feature.tags||{};
+  if(!['restaurant','cafe','fast_food','pub','bar','ice_cream','library','marketplace'].includes(t.amenity)&&!t.shop)return null;
+  if(['private','no','permit','customers'].includes(t.access)||t.indoor==='yes'||feature.geometry?.type!=='Point'||feature.points?.length!==1)return null;
+  const hours=parseWeeklyHours(t.opening_hours);if(!hours)return null;
+  const [x,y]=feature.points[0];if(!Number.isFinite(x)||!Number.isFinite(y))return null;
+  return {id:'mapped-venue:'+feature.id,x,y,routine:'frontage',hours,recorded:true};
+}
+export function activeAmbientVenues(venues,player,day,hour){
+  return venues.filter(v=>Math.hypot(v.x-player.x,v.y-player.y)<75&&weeklyOpen(v.hours,day,hour)).sort((a,b)=>distance(a,player)-distance(b,player)).slice(0,4);
+}
+
 export function visitDwell(shop,p,rain=false){
   return rain?3:shop.routine==='park'?(p.persona==='stroller'?12:7):shop.routine==='frontage'?(p.persona==='commuter'?4:8):8;
 }
@@ -42,7 +91,7 @@ export function shopStop(shop,p,ctx,others=[]) {
   // away from the player and other pedestrians. Avoid a queue blocking their path.
   if(!shop||distance(shop,p)>MAX_RANGE)return null;
   const options=[];
-  for(const r of shop.routine?[3,5,8,11]:[2,2.8,3.6])for(let i=0;i<8;i++){
+  for(const r of shop.recorded?[3,5,8,11,15]:shop.routine?[3,5,8,11]:[2,2.8,3.6])for(let i=0;i<8;i++){
     const a=i*Math.PI/4,x=shop.x+Math.cos(a)*r,y=shop.y+Math.sin(a)*r,q={x,y};
     if(distance(q,ctx.player)<1.5||others.some(o=>o!==p&&distance(o,q)<1.3))continue;
     if(ctx.sidewalk?.(x,y)!==true||ctx.blocked?.(x,y))continue;

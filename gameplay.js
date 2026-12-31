@@ -1,5 +1,5 @@
 import {trafficLaneOffsets,lanePoint,makeTrafficTurn,trafficTurnPoint,approachSpeed,trafficPose,angleDelta} from './traffic_motion.mjs';
-import {AmbientStops, shopStop, publicRoutineStops, visitDwell} from './ambient_stops.mjs';
+import {AmbientStops, shopStop, publicRoutineStops, activeAmbientVenues, visitDwell} from './ambient_stops.mjs';
 import {BLOCKS, PLACES} from './street_activity.mjs';
 import {personaFor, paceFor, PERSONAS} from './world_sim.js';
 import {TRAFFIC_COUNTS} from './traffic_counts.mjs';
@@ -641,7 +641,7 @@ export class Traffic {
   // metres (and at the hub) to let pedestrians off and on, and turn back toward the hub when far away.
   constructor(graph, {maxCars = 10, maxPeds = 16, seed = 7, busHub = null, maxBuses = 2, regional = false} = {}) {
     this.regional = regional;
-    this.fuelSeed=seed;this.ambientStops=new AmbientStops();
+    this.fuelSeed=seed;this.ambientStops=new AmbientStops();this.venueSites=[];this.venueRevision=0;
     this.busHub = busHub; this.maxBuses = maxBuses; this.boarded = 0; this.alighted = 0;
     this.g = graph; this.foot=footGraph([]); this.maxCars = maxCars; this.maxPeds = maxPeds; this.cars = []; this.peds = []; this.nextId = 1; this.t = 0; this.events = [];
     let s = seed; this.rand = () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -655,6 +655,7 @@ export class Traffic {
     this.carSpawnGrid = carSpawnIndex(graph, this.regional); this.carLocal = null;this.pedSlotCache=null;
     this.hubEdges = H ? graph.edges.filter(e => e.len > 25 && Math.hypot(e.pts.at(-1)[0] - H.x, e.pts.at(-1)[1] - H.y) < 90) : [];
   }
+  set ambientVenues(sites){this.venueSites=sites;this.venueRevision++;}
   set footPaths(graph){this.foot=graph;this.pedSlotCache=null;this.pedActivityCache=null;}
   localPedSlots(P){
     const key=Math.floor(P.x/25)+':'+Math.floor(P.y/25);
@@ -1032,7 +1033,12 @@ export class Traffic {
     if (this.regional) {
       const key = [Math.floor(P.x/20), Math.floor(P.y/20), Math.floor(this.hour*4), this.day, !!ctx.rain].join(':');
       if (this.localLife?.key !== key) this.localLife = {key,...streetLife(P.x,P.y,this.hour,ctx.rain,this.day)};
-      if(this.routineCache?.key!==key)this.routineCache={key,sites:publicRoutineStops(PLACES,P,this.hour,ctx.rain)};
+      const routineKey=key+':'+Math.floor(this.hour*60)+':'+this.venueRevision;
+      if(this.routineCache?.key!==routineKey){
+        const recorded=activeAmbientVenues(this.venueSites,P,this.day,this.hour);
+        const estimated=publicRoutineStops(PLACES,P,this.hour,ctx.rain).filter(q=>!recorded.some(v=>Math.hypot(v.x-q.x,v.y-q.y)<18));
+        this.routineCache={key:routineKey,sites:[...recorded,...estimated].slice(0,7)};
+      }
       if(ctx.sidewalk)ctx={...ctx,ambientShops:[...(ctx.ambientShops||[]),...this.routineCache.sites]};
     }
     // Spawn out of view, despawn far away: populations stay capped around the player.
