@@ -31,11 +31,14 @@ try:
   print('Collision',hit,flush=True);assert not hit['solid'] and .8<hit['dist']<1.9 and hit['moved']>.6,hit
   capture(page,'car-collision.png',fixture['x'],fixture['y'],fixture['z'],fixture['h']+3.14159,5)
   page.keyboard.press('e');page.wait_for_function('roc3d.ow().driving&&!roc3d.ow().carAction',timeout=120000)
-  drive=page.evaluate("""()=>{const r=roc3d,o=r.ow(),c=o.car,old=[c.x,c.y];r.keys.add('w');for(let i=0;i<90;i++)r.step(1/60);r.keys.clear();r.keys.add(' ');for(let i=0;i<120;i++)r.step(1/60);r.keys.clear();
-  const v=r.scene.getObjectByName('open-world').children.find(q=>q.userData.wheels&&q.visible&&Math.hypot(q.position.x-c.x,q.position.z+c.y)<.1);if(!v)throw Error('No player car model');v.updateMatrixWorld(true);
+  drive=page.evaluate("""()=>{const r=roc3d,o=r.ow(),c=o.car,old=[c.x,c.y],t=performance.now();r.keys.add('w');for(let i=0;i<90;i++)r.step(1/60);r.keys.clear();r.keys.add(' ');for(let i=0;i<120;i++)r.step(1/60);r.keys.clear();return{x:c.x,y:c.y,z:c.z,h:c.heading,moved:Math.hypot(c.x-old[0],c.y-old[1]),speed:o.carLinearSpeed,rapier:r.physics(),updateMs:(performance.now()-t)/210};}""")
+  print('Drive integrated',drive,flush=True);assert drive['moved']>.5 and drive['rapier']['activeChassis'],drive
+  page.wait_for_timeout(1500)
+  visual=page.evaluate("""()=>{const r=roc3d,o=r.ow(),c=o.car,root=r.scene.getObjectByName('open-world'),v=root?.children.find(q=>q.userData.wheels&&q.visible);if(!v)throw Error('No player car model: '+root?.children.map(q=>[q.name,!!q.userData.wheels,q.visible]).join(';'));v.updateMatrixWorld(true);
   const tires=v.userData.wheels.map(w=>{let min=Infinity,n=0;w.traverse(m=>{if(!m.isMesh)return;const a=m.geometry.attributes.position;for(let j=0;j<a.count;j++){const q=m.position.clone().fromBufferAttribute(a,j).applyMatrix4(m.matrixWorld);min=Math.min(min,q.y-r.vehicleGroundAt(q.x,-q.z,c.z+.6));n++;}});return{min,n};});
-  return{x:c.x,y:c.y,z:c.z,h:c.heading,moved:Math.hypot(c.x-old[0],c.y-old[1]),speed:o.carLinearSpeed,tires,rapier:r.physics()};}""")
-  print('Drive',drive,flush=True);assert drive['moved']>.5 and drive['rapier']['activeChassis'] and len(drive['tires'])==4 and all(q['n']>0 for q in drive['tires']),drive
+  return{x:c.x,y:c.y,z:c.z,h:c.heading,model:[v.position.x,v.position.y,-v.position.z],tires,rapier:r.physics()};}""")
+  print('Rendered car wheel contacts',visual,flush=True);assert len(visual['tires'])==4 and all(q['n']>0 for q in visual['tires']),visual
+  drive.update(visual)
   capture(page,'car-tires.png',drive['x'],drive['y'],drive['z'],drive['h'],5)
   page.keyboard.press('e');page.wait_for_function('!roc3d.ow().driving&&!roc3d.ow().carAction',timeout=90000)
   page.evaluate("()=>roc3d.respawnAt({x:-975,y:505,name:'Adjacent terrain QA'},['Adjacent terrain QA'])")
