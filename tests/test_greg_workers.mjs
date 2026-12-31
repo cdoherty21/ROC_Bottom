@@ -12,3 +12,9 @@ test('Winter worker jobs require snow, mapped clear drives and no restrictive ac
  let forward=0;for(let i=0;i<1000;i++){if(gregAdvance(car,.1,()=>true))forward++;if(car.gregJob.phase==='done')break;}
  assert.ok(forward>10);assert.equal(car.gregJob.phase,'done');assert.equal(car.x,j.start[0]);assert.equal(car.heading,j.heading);
 });
+
+test('The fictional depot apron uses existing service context and clear authored pavement only',()=>{
+ const e={road:'osm-way-779492677',highway:'service',driveTags:{},half:3,pts:[[11326,-5278],[11326,-5328]]};
+ const jobs=gregDrivewayCandidates({edges:[e]},{x:11230,y:-5330},(x,y)=>x>=11255&&x<=11318&&y>=-5343&&y<=-5335);
+ assert.equal(jobs.length,2);assert.ok(jobs.every(j=>j.authored&&j.e===e&&j.len===54));
+});

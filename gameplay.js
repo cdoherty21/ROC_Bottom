@@ -1136,7 +1136,7 @@ export class Traffic {
       this.gregNext=this.t+15+this.carRand()*23;
       const active=this.cars.filter(c=>c.gregJob),cap=Math.min(2,ctx.gregCap??1);
       if(active.length<cap){
-        const options=gregDrivewayCandidates(this.g,P,ctx.gregDriveAllowed).filter(j=>!active.some(c=>c.gregJob.key===j.key)&&!this.gregDone?.has(j.key)&&this.carSpawnClear({x:j.start[0],y:j.start[1]},ctx,15));
+        const candidates=gregDrivewayCandidates(this.g,P,ctx.gregDriveAllowed),options=candidates.filter(j=>!active.some(c=>c.gregJob.key===j.key)&&!this.gregDone?.has(j.key)&&this.carSpawnClear({x:j.start[0],y:j.start[1]},ctx,15));this.gregDebug={eligible:candidates.length,available:options.length,active:active.length};
         if(options.length){
           const j=options[Math.floor(this.carRand()*options.length)],p=gregPosition(j,0),id='greg-plow-'+this.nextId++;
           this.cars.push({id,kind:'plow',e:j.e,s:0,...p,speed:0,wait:0,color:0,fuelLitres:initialFuel('plow',id),gregJob:{...j,s:0,phase:'forward',dwell:0}});carCount++;

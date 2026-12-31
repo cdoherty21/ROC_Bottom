@@ -246,7 +246,7 @@ export function createOpenWorld(api) {
   const busHub = DATA.transit ? {x: DATA.transit.x, y: DATA.transit.y} : null;
   const crowdBudget=new CrowdBudget();
   const traffic = new Traffic(graph, {regional:true, maxCars: LOW ? 13 : 27, maxPeds: LOW ? 19 : 36, busHub, maxBuses: LOW ? 1 : 2}); // downtown should feel busy; scaled by time of day
-  try{const saved=JSON.parse(store.getItem('roc.greg.plow.v1')||'null');if(Number.isInteger(saved?.day)&&Array.isArray(saved.keys)){traffic.gregDay=saved.day;traffic.gregDone=new Set(saved.keys.filter(k=>typeof k==='string'&&/^osm-way-\d+:\d+$/.test(k)).slice(-100));}}catch{}
+  try{const saved=JSON.parse(store.getItem('roc.greg.plow.v1')||'null');if(Number.isInteger(saved?.day)&&Array.isArray(saved.keys)){traffic.gregDay=saved.day;traffic.gregDone=new Set(saved.keys.filter(k=>typeof k==='string'&&/^(?:osm-way-\d+|greg-apron):\d+$/.test(k)).slice(-100));}}catch{}
   // Transit Center sign on the street in front of the real building (the building itself comes from OSM).
   if (busHub) {
     let best = null;
@@ -395,7 +395,7 @@ export function createOpenWorld(api) {
   const carColors = PAINTS; // in the proportions registered in Monroe County (NY DMV)
   const carPool = new Map(), pedPool = new Map();
   const plowTrailGeo=new THREE.BufferGeometry(),plowTrailPositions=new Float32Array(160*18);
-  const plowTrail=new THREE.Mesh(plowTrailGeo,new THREE.MeshBasicMaterial({color:0x63696b,transparent:true,opacity:.72,depthWrite:false,side:THREE.DoubleSide}));
+  const plowTrail=new THREE.Mesh(plowTrailGeo,new THREE.MeshStandardMaterial({color:0x63696b,roughness:.95,transparent:true,opacity:.72,depthWrite:false,side:THREE.DoubleSide}));
   plowTrailGeo.setAttribute('position',new THREE.BufferAttribute(plowTrailPositions,3).setUsage(THREE.DynamicDrawUsage));
   plowTrailGeo.setDrawRange(0,0);plowTrail.frustumCulled=false;plowTrail.visible=false;plowTrail.name='greg-cleared-driveway';root.add(plowTrail);
   let plowMarks=0,plowCursor=0;
