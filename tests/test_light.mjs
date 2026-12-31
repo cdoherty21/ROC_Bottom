@@ -50,7 +50,7 @@ test('people get rim light and no street grime; only skin gets the soft shadow e
 });
 
 // Exercise the real weather preset application, without needing a WebGL renderer.
-const {Weather} = await load('weather');
+const {Weather,WET_SKY_TOP,WET_SKY_HORIZON} = await load('weather');
 function weatherLook(kind, time, sky = null) {
   const color = () => new THREE.Color(), value = () => ({value: color()});
   const api = { sky: {uniforms:{top:value(), bottom:value()}}, haze:color(),
@@ -59,6 +59,8 @@ function weatherLook(kind, time, sky = null) {
     probe:new THREE.LightProbe(), viewDistance:1000 };
   const w = {api,kind,time,sky,season:'fall',crownMat:{},rain:{},snow:{}};
   Weather.prototype.apply.call(w);
+  assert.deepEqual(WET_SKY_TOP.value.toArray(),api.sky.uniforms.top.value.toArray());
+  assert.deepEqual(WET_SKY_HORIZON.value.toArray(),api.sky.uniforms.bottom.value.toArray());
   return {m:api.probe.userData.meter, elevation:api.sunDir.y, dark:w.targetNight,
     exposure:api.renderer.toneMappingExposure, sky:api.sky.uniforms.top.value};
 }

@@ -1,0 +1,40 @@
+name: One-shot matched actual city atmosphere review
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: roc-atmosphere-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  actual-atmosphere:
+    if: github.head_ref == 'dot/atmosphere-quality'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          ref: b23572ee36d92ecb20065f93092016be2cba0dd6
+          path: work/live
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare exact candidate runtime on the pinned published map
+        run: |
+          python -m pip install playwright pillow
+          if ! command -v google-chrome && ! command -v chromium; then python -m playwright install chromium; fi
+          python qa/stage_atmosphere_fixture.py
+      - name: Actual Low city weather, reflections and audio
+        run: python qa/check_atmosphere_browser.py
+      - name: Save matched images and metrics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: roc-atmosphere-review
+          path: qa-atmosphere-main-output
+          retention-days: 1
+          if-no-files-found: ignore
