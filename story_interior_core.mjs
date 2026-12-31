@@ -8,6 +8,11 @@ const at=(x,z,y=0,actor=null,item=null)=>({x,z,y,...(actor?{actor}:{}),...(item?
 const item=(x,z,y,id)=>({x,z,y,id});
 const scene=(id,label,theme,width,depth,height,entry,floors,walls,obstacles,targets,stairs=[],wake=null)=>Object.freeze({id,label,theme,width,depth,floorHeight:0,height,entry,floors,walls,obstacles,targets,stairs,...(wake?{wake}:{})});
 export const STORY_INTERIORS=Object.freeze({
+ greg:scene('greg','Greg’s Plow Palace · workshop','warehouse',36,27,6,{x:18,z:1.4,y:0},
+ [floor(18,13.5,36,27,0,'concrete',6)],outer(36,27,6),
+ [box(2.5,4,2.3,2,0,1,'workbench'),box(2,11,1.3,8,0,3.5,'rack'),box(2,21,1.3,8,0,3.5,'rack'),box(34,13,1.4,8,0,3.5,'rack'),box(34,22,1.4,6,0,3.5,'rack'),
+ box(8,23,7,1.1,0,1.1,'workbench'),box(14,24,2,1.2,0,1,'cabinet'),box(29,24,6,1.1,0,1,'workbench'),box(7,13,2.4,3,0,1.2,'equipment'),
+ box(11,20,1.5,1.5,0,1,'pallet'),box(22,23,1.4,1.1,0,1,'crate'),box(31,4,3,1.2,0,1.1,'desk'),box(31,5.5,.8,.8,0,.9,'chair')],{}),
  home:scene('home','Fairport home · fictional set','home',9,18,2.7,{x:4.5,z:1.25,y:0},
  [floor(4.5,3,9,6,0,'wood',2.7),floor(4.5,9,9,6,0,'tile',2.7),floor(4.5,15,9,6,0,'wood',2.7)],
  [...outer(9,18,2.7),...opening(0,9,6,3.55,5.45,0,2.7),...opening(0,9,12,3.55,5.45,0,2.7)],

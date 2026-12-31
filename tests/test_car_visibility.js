@@ -13,7 +13,7 @@ const me={x:borrowed.x,y:borrowed.y,z:4};
 const hero={root:{visible:true}},traffic={cars:[borrowed],peds:[],nextId:1,knock:p=>p.state='down'},crimes=[],pedPool=new Map();
 const actor={position:{copy(v){[this.x,this.y,this.z]=v;}},updateMatrixWorld(){},rotation:{},userData:{anim:{update(){}}}};
 const storyLayer={interact:()=>false},sideLayer={interact:()=>false},explorer={interact:()=>false};const sounds=[];let trailBreaks=0;
-const ctx=vm.createContext({tireFX:{breakTrail:()=>{trailBreaks++;}},soundCue:n=>sounds.push(n),archiveOwnedRide:()=>{},storyLayer,sideLayer,explorer,car,carMesh,me,hero,traffic,driving:false,entering:null,boarding:null,occupant:null,pedPool,police:{crime:k=>crimes.push(k)},root:{add(){}},pedModel:()=>actor,V3:(...v)=>v,pendingCar:{x:5,y:5},carColor:0,carColors:[0x112233],wreckSaid:false,
+const ctx=vm.createContext({api:{gregEntry:()=>false},tireFX:{breakTrail:()=>{trailBreaks++;}},soundCue:n=>sounds.push(n),archiveOwnedRide:()=>{},storyLayer,sideLayer,explorer,car,carMesh,me,hero,traffic,driving:false,entering:null,boarding:null,occupant:null,pedPool,police:{crime:k=>crimes.push(k)},root:{add(){}},pedModel:()=>actor,V3:(...v)=>v,pendingCar:{x:5,y:5},carColor:0,carColors:[0x112233],wreckSaid:false,
   setCarBody:()=>{},carBody:{userData:{setDoor:()=>{}}},carDims:{len:4.6,width:1.8},ow:{},equipMotion:0,hornHeld:false,TRAFFIC_MIX:['sedan'],idNum:Number,fleetVariant:()=>0,say:()=>{},vehicleGroundAt:(_x,_y,z)=>z-.6,
   normalizedFuel:(_kind,v)=>v,initializeFuel:()=>{},playerDrive:{reset:()=>{},initialized:false},speedHud:{update:()=>{}},chasePitch:.3455,ignition:0,carAudio:{crank:()=>{},horn:()=>{},stop:()=>{}},ringo:{x:0,y:0},toast:()=>{},cam:{},
   nav:{nearestWalkable:(x,y)=>({x,y})},walkGroundAt:()=>4,keys:new Set(),rideZ:()=>4,loaded:()=>true,colliderHit:()=>false,Water:{waterAt:()=>null},vehiclePoint:(car,s,f)=>({x:car.x-Math.sin(car.heading)*s+Math.cos(car.heading)*f,y:car.y+Math.cos(car.heading)*s+Math.sin(car.heading)*f}),});
@@ -30,6 +30,9 @@ assert.equal(vm.runInContext('interact()',ctx),true);
 assert.equal(traffic.cars.length,1,'campaign interaction does not borrow the nearby car');
 assert.equal(ctx.entering,null);
 storyLayer.interact=()=>false;
+ctx.api.gregEntry=()=>true;
+assert.equal(vm.runInContext('interact()',ctx),true);assert.equal(traffic.cars.length,1);
+ctx.api.gregEntry=()=>false;
 sideLayer.interact=()=>true;explorer.interact=()=>{throw Error('side objective must be first')};
 assert.equal(vm.runInContext('interact()',ctx),true);assert.equal(traffic.cars.length,1);
 sideLayer.interact=()=>false;explorer.interact=()=>true;

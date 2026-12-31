@@ -468,6 +468,7 @@
   "/audio/field/crumple-3.mp3": "audio/field/crumple-3.mp3",
   "/audio/field/sapling-snap.mp3": "audio/field/sapling-snap.mp3",
   "/audio/field/meter-fall.mp3": "audio/field/meter-fall.mp3",
+  "/greg_depot.mjs": "greg_depot.mjs",
   "/cast_face.mjs": "cast_face.mjs",
   "/cast_face_profiles.mjs": "cast_face_profiles.mjs",
   "/human_cast.mjs": "human_cast.mjs",
