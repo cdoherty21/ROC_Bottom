@@ -890,7 +890,7 @@ function decodeTerrain(d) {
   for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
   const cm = new Int16Array(buf), h = new Float32Array(cm.length);
   for (let i = 0; i < cm.length; i++) h[i] = cm[i] / 100;
-  // Outer DEM is already sampled at 16m: preserve every source sample even on Low.
+  // Regional DEM is sampled at 8m (legacy 16m): preserve every source sample even on Low.
   const coarse=!!d.coarseTerrain;
   return {x0: d.origin[0], y0: d.origin[1], grid: d.grid, n: d.n, h, coarse, meshStep:coarse?1:QUALITY.terrainStep};
 }
@@ -1218,7 +1218,7 @@ function buildChunk(id, features, d, streets) {
   const uvOf = (x, y) => [(x - x0) / size, (y - y0) / size];
   // Ground
   if (terrain) {
-    // Keep native 16m regional elevations on every profile; fine LiDAR keeps its existing stride.
+    // Keep native regional elevations on every profile; fine LiDAR keeps its existing stride.
     const step = terrain.meshStep, n = Math.floor((terrain.n - 1) / step) + 1, g = terrain.grid * step, H = terrain.h, N = terrain.n;
     const pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2), idx = [];
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i, x = x0 + i * g, y = y0 + j * g; pos.set(V(x, y, H[j * step * N + i * step]), k * 3); uv.set(uvOf(x, y), k * 2); }
@@ -3357,7 +3357,7 @@ async function start() {
   if (!REVIEW && !sibleyTour && !driveDemo && !storyPreview && !qs.get('fresh')) SAVE = readSave(localStorage.getItem(SAVE_KEY), {x: spawnPoint[0], y: spawnPoint[1]});
   if (detail?.stats?.ground_median != null) fallbackGround = detail.stats.ground_median - detail.elev_ref;
   $('sources').textContent = detail
-    ? `Geometry © OpenStreetMap contributors (ODbL) · Heights & terrain: USGS 3DEP LiDAR ${detail.lidar.year} (public domain) · Aerial photos: ${detail.ortho.credit} (local reference copy) ${reliefInfo?.ready ? ` · Street relief and puddles: ${reliefInfo.source} (measured; repaving since 2017 not included)` : ''}${defectsInfo?.ready ? ` · Cracks: found in ${defectsInfo.source}` : ''}${detail.coarse_region?' · Regional footprints: Microsoft Open Building Footprints (CDLA-Permissive-2.0) and OSM/NYS (ODbL); outer 16m elevation samples: USGS 3DEP, building heights inferred where not measured':''} · Facades and street markings are estimates · Powered by Poly Haven (CC0 materials)`
+    ? `Geometry © OpenStreetMap contributors (ODbL) · Heights & terrain: USGS 3DEP LiDAR ${detail.lidar.year} (public domain) · Aerial photos: ${detail.ortho.credit} (local reference copy) ${reliefInfo?.ready ? ` · Street relief and puddles: ${reliefInfo.source} (measured; repaving since 2017 not included)` : ''}${defectsInfo?.ready ? ` · Cracks: found in ${defectsInfo.source}` : ''}${detail.coarse_region?' · Regional footprints: Microsoft Open Building Footprints (CDLA-Permissive-2.0) and OSM/NYS (ODbL); outer '+(detail.coarse_region.grid_m||16)+'m elevation samples: USGS 3DEP, building heights inferred where not measured':''} · Facades and street markings are estimates · Powered by Poly Haven (CC0 materials)`
     : 'Geometry © OpenStreetMap contributors (ODbL) · City-centre measured terrain and heights not available · Facades are placeholders';
   if (!window.ROC?.web && !REVIEW && !detail) offerDetail();
   else if (!window.ROC?.web && !REVIEW && !LOW && !reliefInfo?.ready && qs.get('start') !== '0' && !localStorage.getItem('roc.skipRelief')) offerRelief();

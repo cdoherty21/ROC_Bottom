@@ -1,0 +1,216 @@
+{
+  "schema": "roc-terrain8-source-plan/1",
+  "source": "USGS National Map 3DEP dynamic bare-earth elevation service; 8m aligned export from source mosaic, not a survey-grade 8m product",
+  "source_license": "United States public domain",
+  "source_metadata": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/info/iteminfo",
+  "source_accuracy": "https://www.usgs.gov/faqs/what-vertical-accuracy-3d-elevation-program-3dep-dems",
+  "retrieved": "2026-12-31",
+  "crs": "EPSG:32618",
+  "vertical_datum": "USGS 3DEP source vertical datum (normally NAVD88; service mosaics may vary by source); meters",
+  "grid_m": 8,
+  "elev_ref_m": 150,
+  "projection_origin_m": [
+    288925.3201323707,
+    4781077.059462476
+  ],
+  "bounds_game_m": [
+    -9216,
+    -11008,
+    17152,
+    19456
+  ],
+  "blocks": [
+    {
+      "tiff": "source8_-1024_-11008_8192_8192.tiff",
+      "bounds_game_m": [
+        -1024,
+        -11008,
+        8192,
+        8192
+      ],
+      "url": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=287897.3201323707%2C4770065.059462476%2C296097.3201323707%2C4778265.059462476&bboxSR=32618&imageSR=32618&size=1025%2C1025&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&f=image",
+      "raster_sha256": "29c7cbd3bf44e6a998348128c1b222410986864ecc62814bc6d7974fac27f430",
+      "grid_sha256": "846a935d4a4ef39835f1e826961574255a823378dc458462bdddf5e87449d2b4"
+    },
+    {
+      "tiff": "source8_-1024_-2816_8192_8192.tiff",
+      "bounds_game_m": [
+        -1024,
+        -2816,
+        8192,
+        8192
+      ],
+      "url": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=287897.3201323707%2C4778257.059462476%2C296097.3201323707%2C4786457.059462476&bboxSR=32618&imageSR=32618&size=1025%2C1025&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&f=image",
+      "raster_sha256": "3ba8dbe58184e801261e3f955e39a718c2ddaadda90c585837c1aecd6ce89ccd",
+      "grid_sha256": "fe8e0a9950604b5483ed2c8fddf3ff70db133a3d1f6a37325cc440574d59443e"
+    },
+    {
+      "tiff": "source8_-1024_13568_8192_5888.tiff",
+      "bounds_game_m": [
+        -1024,
+        13568,
+        8192,
+        5888
+      ],
+      "url": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=287897.3201323707%2C4794641.059462476%2C296097.3201323707%2C4800537.059462476&bboxSR=32618&imageSR=32618&size=1025%2C737&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&f=image",
+      "raster_sha256": "8fa2bf794321a4aa6462ca90e115c0bf3e0333a4bb1e59b08c747f034ab2adfb",
+      "grid_sha256": "19b2d5c74d7f43b1df70a120471fc47faf23d22694cbecad69ff6f7fb9fa6609"
+    },
+    {
+      "tiff": "source8_-1024_5376_8192_8192.tiff",
+      "bounds_game_m": [
+        -1024,
+        5376,
+        8192,
+        8192
+      ],
+      "url": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=287897.3201323707%2C4786449.059462476%2C296097.3201323707%2C4794649.059462476&bboxSR=32618&imageSR=32618&size=1025%2C1025&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&f=image",
+      "raster_sha256": "5f9bebe55255fe1d2a551958ae7fc357488e427c6bde1f766f4d3d603000da78",
+      "grid_sha256": "48408e61cda8808502a9518783aa58534795be11c2b5489743ca57e710cf939b"
+    },
+    {
+      "tiff": "source8_-9216_-11008_8192_8192.tiff",
+      "bounds_game_m": [
+        -9216,
+        -11008,
+        8192,
+        8192
+      ],
+      "url": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=279705.3201323707%2C4770065.059462476%2C287905.3201323707%2C4778265.059462476&bboxSR=32618&imageSR=32618&size=1025%2C1025&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&f=image",
+      "raster_sha256": "4c30d217861957c7217a884177eed1b81b71a8638e7ec3599090e3294734b3d7",
+      "grid_sha256": "13f0ebf522e84376388007245baa4eebf759ce79d9611ad2a91eef7cff1bcfdf"
+    },
+    {
+      "tiff": "source8_-9216_-2816_8192_8192.tiff",
+      "bounds_game_m": [
+        -9216,
+        -2816,
+        8192,
+        8192
+      ],
+      "url": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=279705.3201323707%2C4778257.059462476%2C287905.3201323707%2C4786457.059462476&bboxSR=32618&imageSR=32618&size=1025%2C1025&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&f=image",
+      "raster_sha256": "ff0c8603d1fd40060fc4d66564c41b37d183e4578ddf1fe2c539bcb367db3840",
+      "grid_sha256": "4b0429948981f8b2948c9233b79b9c3204c405d9f032139661b353ff4d97f5c0"
+    },
+    {
+      "tiff": "source8_-9216_13568_8192_5888.tiff",
+      "bounds_game_m": [
+        -9216,
+        13568,
+        8192,
+        5888
+      ],
+      "url": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=279705.3201323707%2C4794641.059462476%2C287905.3201323707%2C4800537.059462476&bboxSR=32618&imageSR=32618&size=1025%2C737&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&f=image",
+      "raster_sha256": "569afa2de90bb374e29e287851e990f7f442341007f1008807e958adae3617f7",
+      "grid_sha256": "a204f866edf22f5fdf61d113f8d388da8c6f6e231665041ee822ba87817b4887"
+    },
+    {
+      "tiff": "source8_-9216_5376_8192_8192.tiff",
+      "bounds_game_m": [
+        -9216,
+        5376,
+        8192,
+        8192
+      ],
+      "url": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=279705.3201323707%2C4786449.059462476%2C287905.3201323707%2C4794649.059462476&bboxSR=32618&imageSR=32618&size=1025%2C1025&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&f=image",
+      "raster_sha256": "d790a90f874a710c21c142f341da749b899054d124a8ac15f2cf34e0051991ac",
+      "grid_sha256": "621d8e4bfa7d20ae65d17af3c900a3c6d17c077732e596a6d75ca6da93b2d40c"
+    },
+    {
+      "tiff": "source8_15360_-11008_1792_8192.tiff",
+      "bounds_game_m": [
+        15360,
+        -11008,
+        1792,
+        8192
+      ],
+      "url": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=304281.3201323707%2C4770065.059462476%2C306081.3201323707%2C4778265.059462476&bboxSR=32618&imageSR=32618&size=225%2C1025&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&f=image",
+      "raster_sha256": "47086d79e9637a05f455d1dab7e53a5e92c041600a3f5b0dc0b7a3592b83cd40",
+      "grid_sha256": "3edc5bcb114664ed84bf1e39f049b7e07a3f5644344f3ed4aa966627385432f1"
+    },
+    {
+      "tiff": "source8_15360_-2816_1792_8192.tiff",
+      "bounds_game_m": [
+        15360,
+        -2816,
+        1792,
+        8192
+      ],
+      "url": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=304281.3201323707%2C4778257.059462476%2C306081.3201323707%2C4786457.059462476&bboxSR=32618&imageSR=32618&size=225%2C1025&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&f=image",
+      "raster_sha256": "630a8384e8f88350bd0f47150c732cf339926abc94ec26e8fd0275b5568ff516",
+      "grid_sha256": "e4372ea2dee3828b0824ce53ffe9dc4cecfa5f5dce84017a9c57c2a34df7d741"
+    },
+    {
+      "tiff": "source8_15360_13568_1792_5888.tiff",
+      "bounds_game_m": [
+        15360,
+        13568,
+        1792,
+        5888
+      ],
+      "url": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=304281.3201323707%2C4794641.059462476%2C306081.3201323707%2C4800537.059462476&bboxSR=32618&imageSR=32618&size=225%2C737&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&f=image",
+      "raster_sha256": "d9b119cca2598353d44df779671034f9350690a1e89e391781127cedead4cde7",
+      "grid_sha256": "605f2f97e6d63d708f5813dea5579e040d692ae23ed35fa45991d486b05acd68"
+    },
+    {
+      "tiff": "source8_15360_5376_1792_8192.tiff",
+      "bounds_game_m": [
+        15360,
+        5376,
+        1792,
+        8192
+      ],
+      "url": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=304281.3201323707%2C4786449.059462476%2C306081.3201323707%2C4794649.059462476&bboxSR=32618&imageSR=32618&size=225%2C1025&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&f=image",
+      "raster_sha256": "47f9d4fa5f662f688f179326b155206b7ef36d71baa092207c8f815b7532b793",
+      "grid_sha256": "f39aad4c71fde5e7e29ed492aedfbb43809ae142be2c079148e0ccd500cfa210"
+    },
+    {
+      "tiff": "source8_7168_-11008_8192_8192.tiff",
+      "bounds_game_m": [
+        7168,
+        -11008,
+        8192,
+        8192
+      ],
+      "url": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=296089.3201323707%2C4770065.059462476%2C304289.3201323707%2C4778265.059462476&bboxSR=32618&imageSR=32618&size=1025%2C1025&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&f=image",
+      "raster_sha256": "afc5a5a5478cb00decb9b943b01066ec832474a6418b635e9777b2fb04bfaef5",
+      "grid_sha256": "9bd1c792fa9da59a468547acf5251d3a2af964ceab21879baace99311f919a3a"
+    },
+    {
+      "tiff": "source8_7168_-2816_8192_8192.tiff",
+      "bounds_game_m": [
+        7168,
+        -2816,
+        8192,
+        8192
+      ],
+      "url": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=296089.3201323707%2C4778257.059462476%2C304289.3201323707%2C4786457.059462476&bboxSR=32618&imageSR=32618&size=1025%2C1025&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&f=image",
+      "raster_sha256": "6759a26751617c7056582e8258d0a7a508b61926e3fd51178a5b6054d37cda46",
+      "grid_sha256": "4c70afec222d69ced7b82fa82fde83611f093a87daffda3e0e132caa93db8452"
+    },
+    {
+      "tiff": "source8_7168_13568_8192_5888.tiff",
+      "bounds_game_m": [
+        7168,
+        13568,
+        8192,
+        5888
+      ],
+      "url": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=296089.3201323707%2C4794641.059462476%2C304289.3201323707%2C4800537.059462476&bboxSR=32618&imageSR=32618&size=1025%2C737&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&f=image",
+      "raster_sha256": "7630656508aab67ec346a18896c92c3383466f525348435a97cfca83b4927b5c",
+      "grid_sha256": "2cdab1abace59f6c7c759812d62f407424d1fb59b7682d39b90df83fd1a81142"
+    },
+    {
+      "tiff": "source8_7168_5376_8192_8192.tiff",
+      "bounds_game_m": [
+        7168,
+        5376,
+        8192,
+        8192
+      ],
+      "url": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=296089.3201323707%2C4786449.059462476%2C304289.3201323707%2C4794649.059462476&bboxSR=32618&imageSR=32618&size=1025%2C1025&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&f=image",
+      "raster_sha256": "ff22c475764d226bcf5868ebd700feea31445d8445d622781fffc679f5b82fe4",
+      "grid_sha256": "cd849367558431d1376f3b008936a5aada56ff389cd8407af8a62a0db87fec0f"
+    }
+  ]
+}

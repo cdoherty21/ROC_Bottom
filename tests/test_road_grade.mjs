@@ -137,3 +137,34 @@ console.log('Bridge spatial index preserves exact local deck and near-bridge res
  }finally{fs.rmSync(root,{recursive:true,force:true})}
  console.log('Fine-source-only publication terrain corner alignment passed');
 }
+
+// Native 8m publication archive: strict checksum, unchanged fine LiDAR,
+// exact shared border anchors and coverage fail-closed after owner trim.
+{
+ const fs=await import('node:fs'),path=await import('node:path'),os=await import('node:os'),zip=await import('node:zlib'),{createHash}=await import('node:crypto');
+ const {terrain8Archive,packTerrain8,validatePublishedTerrain8}=await import('../tools/terrain8_pack.mjs');
+ const sha=b=>createHash('sha256').update(b).digest('hex'),root=fs.mkdtempSync(path.join(os.tmpdir(),'roc-source8-')),dir=path.join(root,'detail'),archive=path.join(root,'archive');fs.mkdirSync(dir);fs.mkdirSync(archive);
+ const read=p=>JSON.parse(zip.gunzipSync(fs.readFileSync(p)));
+ try{
+  const grid=Buffer.alloc(33*33*2);for(let j=0;j<33;j++)for(let i=0;i<33;i++)grid.writeInt16LE(i*20+j*10,2*(33*j+i));
+  const file='grid8_0_0_256_256.bin.gz';fs.writeFileSync(path.join(archive,file),zip.gzipSync(grid));
+  const m={schema:'roc-terrain8-archive/1',grid_m:8,crs:'EPSG:32618',elev_ref_m:150,blocks:[{file,width:33,height:33,bounds_game_m:[0,0,256,256],grid_sha256:sha(grid),raster_sha256:'verified-source'}]},mf=Buffer.from(JSON.stringify(m));fs.writeFileSync(path.join(archive,'manifest.json'),mf);
+  const pin={manifest_sha256:sha(mf),expected_blocks:1,expected_retained_coarse_tiles:1,expected_fine_tiles:1,archive_sha:'test'};
+  assert.equal(terrain8Archive(archive,pin).blocks.length,1);assert.throws(()=>terrain8Archive(archive,{...pin,manifest_sha256:'wrong'}),/manifest checksum/);
+  const make=(x,y,fine)=>{
+   const n=fine?129:17,raw=Buffer.alloc(n*n*2);for(let j=0;j<n;j++)for(let i=0;i<n;i++)raw.writeInt16LE(fine?777+j:500,2*(j*n+i));
+   const p=path.join(dir,`256_${x/256}_${y/256}.json.gz`),d={id:`256:${x/256}:${y/256}`,grid:fine?2:16,n,origin:[x,y],elev_ref:150,coarseTerrain:!fine,terrain_cm:raw.toString('base64'),landcover:{schema:2,kept:true},heights:{kept:[1,2]}};
+   fs.writeFileSync(p,zip.gzipSync(JSON.stringify(d)));return p;
+  };
+  const originalFine=make(-256,0,true),fineBytes=fs.readFileSync(originalFine),inside=make(0,0,false),outside=make(256,0,false),oldInside=read(inside);
+  fs.writeFileSync(path.join(root,'snapshot.json.gz'),zip.gzipSync(JSON.stringify({detail:{coarse_region:{grid_m:16}}})));fs.writeFileSync(path.join(root,'about.json'),JSON.stringify({credits:[]}));
+  const report=packTerrain8(root,archive,pin);assert.equal(report.refined_tiles,1);assert.equal(report.fine_tiles_preserved,1);assert.equal(report.fine_aligned_samples,33);assert(report.coarse_border_samples>0);
+  const d=read(inside),r=Buffer.from(d.terrain_cm,'base64'),outsideRaw=Buffer.from(read(outside).terrain_cm,'base64');
+  assert.equal(d.grid,8);assert.equal(d.n,33);assert.equal(r.readInt16LE(2*(33*9+7)),7*20+9*10,'unchanged exact source interior');
+  for(let j=0;j<33;j++){assert.equal(r.readInt16LE(2*j*33),777+j*4,'native fine border authority');if(j%2===0)assert.equal(outsideRaw.readInt16LE(2*(j/2*17)),r.readInt16LE(2*(j*33+32)),'shared original 16m visual-only edge');}
+  assert.deepEqual(fs.readFileSync(originalFine),fineBytes);assert.deepEqual(d.landcover,oldInside.landcover);assert.deepEqual(d.heights,oldInside.heights);
+  assert.throws(()=>validatePublishedTerrain8(root,pin),/missing source-backed 8m/);fs.unlinkSync(outside);assert.deepEqual(validatePublishedTerrain8(root,pin),{coarse:1,fine:1});
+  const damaged=Buffer.from(grid);damaged[2]^=1;fs.writeFileSync(path.join(archive,file),zip.gzipSync(damaged));assert.throws(()=>terrain8Archive(archive,pin),/grid checksum/);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+ console.log('Pinned native 8m terrain source, fine seams and fail-closed retained coverage passed');
+}
