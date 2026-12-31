@@ -37,7 +37,7 @@ export function createStreetHorizon({scene,world,low,workstation=false,grass}){
         rocStreetPave=smoothstep(.05,.80,cover.r);rocStreetWet=smoothstep(.18,.75,cover.b);
         vec3 grass=mix(rocStreetGrass,vec3(.09,.09,.045),rocStreetFall*.22);
         vec3 wood=mix(vec3(.042,.072,.028),vec3(.145,.088,.035),rocStreetFall);
-        vec3 field=mix(vec3(.15,.17,.065),vec3(.145,.108,.047),smoothstep(.59,.94,cover.a));grass=mix(grass,field,smoothstep(.12,.56,cover.a));
+        vec3 field=mix(vec3(.085,.16,.035),vec3(.21,.145,.072),smoothstep(.53,.97,cover.a));grass=mix(grass,field,smoothstep(.12,.56,cover.a));
         vec3 c=mix(grass,wood,smoothstep(.12,.74,cover.g));
         c=mix(c,vec3(.13,.127,.123),rocStreetPave);
         c=mix(c,vec3(.82,.85,.88),rocStreetSnow*(.75-.58*rocStreetPave));

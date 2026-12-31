@@ -589,14 +589,23 @@ function lawnMaterial(features, trees, x0, y0, size, disposables, landcover) {
   canvas.width = canvas.height = n;
   const g = canvas.getContext('2d'), random = rng(713);
   g.fillStyle = '#f5f3db'; g.fillRect(0, 0, n, n);
-  if(landcover?.schema===1&&landcover.n===64){
+  if([1,2].includes(landcover?.schema)&&landcover.n===64){
     const raw=Uint8Array.from(atob(landcover.cells),c=>c.charCodeAt(0)),p=n/64;
     // Existing PBR grass shader retained; row pigment is representative art.
     for(let v=0;v<64;v++)for(let u=0;u<64;u++){
-      const k=(v*64+u)*2,crop=raw[k],canopy=raw[k+1],px=u*p,py=(63-v)*p;
-      if(crop===2||crop===6){g.fillStyle=crop===2?'#d9d891':'#d2c286';g.fillRect(px,py,p,p);
-        if(crop===6){g.fillStyle='rgba(101,76,34,.18)';for(let row=0;row<p;row+=4)g.fillRect(px,py+row,p,1.2);}
-      }else if(canopy<=100&&canopy){g.fillStyle='rgba(70,76,31,'+(canopy/100*.43)+')';g.fillRect(px,py,p,p);}
+      const k=(v*64+u)*2,crop=raw[k],q=raw[k+1],woodland=landcover.schema===2&&q>=128&&q!==255,canopy=landcover.schema===2?q&127:q,px=u*p,py=(63-v)*p;
+      if(crop){
+        const t=landcover.schema===2?(crop>=128?(crop-128)/127:Math.max(0,(crop-64)/63)):(crop===2?.22:.65);
+        // Source-derived green/brown reflectance, with no fabricated row direction.
+        const tint=[176+79*t,236-48*t,116-4*t].map(Math.round);
+        g.fillStyle='rgb('+tint.join(',')+')';g.fillRect(px,py,p,p);
+      }else if(q!==255&&canopy){
+        const amount=canopy/100;
+        // A warmer forest floor beneath actual woodland canopy. Suburban lawns
+        // retain the original green contact tint; the texture grain remains.
+        g.fillStyle=woodland?'rgba(162,113,65,'+(amount*.64)+')':'rgba(70,76,31,'+(amount*.34)+')';g.fillRect(px,py,p,p);
+        if(woodland&&canopy>45){g.fillStyle='rgba(100,67,32,'+(.12*amount)+')';g.fillRect(px+(u%3)*1.7,py+(v%4)*1.4,p*.52,p*.46);}
+      }
     }
   }
   for (let i = 0; i < 17500; i++) {
@@ -2298,7 +2307,13 @@ function buildChunk(id, features, d, streets) {
     mesh.rotation.y=Math.atan2(dy,dx);
     disposables.push(mat,f.texture);
   }
-  if(QUALITY.trees&&grassAreas.length){
+  const woodSources=d.data?.coarseTerrain&&d.data?.landcover?.schema===2?Uint8Array.from(atob(d.data.landcover.cells),c=>c.charCodeAt(0)):null;
+  const mappedWoodAt=(x,y)=>{
+    if(!woodSources||x<x0||y<y0||x>=x1||y>=y1)return false;
+    const k=(Math.floor((y-y0)/4)*64+Math.floor((x-x0)/4))*2,q=woodSources[k+1];
+    return !woodSources[k]&&q>=128+50&&q!==255;
+  };
+  if(QUALITY.trees&&(grassAreas.length||woodSources)){
     const masks=grassAreas.map(a=>({rings:a.rings,box:bbox(a.rings[0]),lift:a.lift??.07}));
     const blocked=(streets||[]).filter(s=>['road','sidewalk','parking','plaza','bike'].includes(s.kind));
     const blockCells=spatialCells(blocked,s=>bbox(s.rings[0]));
@@ -2311,6 +2326,14 @@ function buildChunk(id, features, d, streets) {
       // Keep every blade's root on the same mapped terrain as the grass surface.
       return meshHeight(x,y)+m.lift;
     });
+    // Reuse the existing globally capped nature pool in source-confirmed
+    // woodland. No extra dense lawn blades, no per-tree draw or collider.
+    if(woodSources&&woodSources.some((v,i)=>i%2&&v>=178&&v!==255))registerTurf(group,[x0,y0,x1,y1],[[x0,y0,x1,y1]],(x,y)=>{
+      if(!mappedWoodAt(x,y)||Water.waterAt(x,y)||photorealCovers(x,y)||cellItems(blockCells,x-x0,y-y0).some(s=>insideSurface(x-x0,y-y0,s.rings))||cellItems(buildCells,x,y).some(c=>insideSurface(x,y,c.rings)))return null;
+      // Skip existing turf polygons so park lawns/accents don't duplicate.
+      if(masks.some(m=>x-x0>=m.box[0]&&x-x0<=m.box[2]&&y-y0>=m.box[1]&&y-y0<=m.box[3]&&insideSurface(x-x0,y-y0,m.rings)))return null;
+      return meshHeight(x,y)+.025;
+    },{natureOnly:true});
   }
   scene.add(group);
   renderer.shadowMap.needsUpdate = true;

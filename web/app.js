@@ -42,6 +42,10 @@ async function init() {
     for (let k = 0; k < 4; k++) { n[i*4+k] = u8[o+20+k]; t[i*4+k] = u8[o+24+k]; x[i*4+k] = u8[o+32+k]; }
     l[i*2] = dv.getUint16(o+28, true); l[i*2+1] = dv.getUint16(o+30, true);
   }
+  // The historic checked-in Sibley mesh predates the corrected flag authoring UVs.
+  // Correct just that material group; new packs carry flagUVVersion.
+  if (!meta.flagUVVersion) for (const g of meta.groups) if (g.mat === 'flag')
+    for (let i = g.start*4; i < (g.start+g.count)*4; i++) uv[i*2+1] = 1-uv[i*2+1];
   const attrs = {position: new THREE.BufferAttribute(pos, 3), uv: new THREE.BufferAttribute(uv, 2), normal: new THREE.BufferAttribute(n, 4, true), tangent4: new THREE.BufferAttribute(t, 4, true), luv: new THREE.BufferAttribute(l, 2, true), extra: new THREE.BufferAttribute(x, 4)};
   const size = touch ? 3072 : 4096, dead = new THREE.DataTexture(new Uint8Array(4), 1, 1); dead.needsUpdate = true;
   Object.assign(U, {tMacro: {value: macro}, tLight: {value: light}, tVis: {value: vis}, tSky: {value: sky}, tShadow: {value: null}, tRS: {value: dead}, tRN: {value: dead}, tRW: {value: dead}, tRE: {value: dead},

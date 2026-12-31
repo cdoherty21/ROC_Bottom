@@ -23,7 +23,7 @@ def main():
    if name=='canopy':assert len(np.unique(arr))>30 and np.nanmax(arr[arr!=255])<=100
    arr[~valid]=255;layers.append(arr);sources.append({'layer':name,'sha256':hashlib.sha256(Path(source).read_bytes()).hexdigest(),'year':2025,'nativeMetres':30})
  data=np.stack(layers,axis=2).tobytes()
- manifest={'schema':'roc-landcover-source/1','projection':'EPSG:32618','originUTM':[OX,OY],'x0':x0,'y0':y0,'w':w,'h':h,'step':STEP,'sources':sources,'regionSha256':hashlib.sha256(Path(a.region).read_bytes()).hexdigest(),'dataSha256':hashlib.sha256(data).hexdigest(),'data':base64.b64encode(data).decode()}
+ manifest={'schema':'roc-landcover-source/1','projection':'EPSG:32618','originUTM':[OX,OY],'x0':x0,'y0':y0,'w':w,'h':h,'step':STEP,'sources':sources,'outline':outline,'regionSha256':hashlib.sha256(Path(a.region).read_bytes()).hexdigest(),'dataSha256':hashlib.sha256(data).hexdigest(),'data':base64.b64encode(data).decode()}
  Path(a.out).write_bytes(gzip.compress(json.dumps(manifest,separators=(',',':')).encode(),compresslevel=9,mtime=0))
  print('valid cells',int(valid.sum()),'km2',int(valid.sum())*STEP**2/1e6,'bytes',Path(a.out).stat().st_size)
 if __name__=='__main__':main()

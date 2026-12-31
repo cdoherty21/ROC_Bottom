@@ -27,7 +27,7 @@ def main():
  tiles={};total=0;covered=0;valid_pixels=0
  for j in range(0,rows,CELL):
   for i in range(0,cols,CELL):
-   y0=s['y0']+rows-j-CELL;x0=s['x0']+i;yi=(y0-s['y0'])//16;xi=i//16;lc=raw[yi:yi+16,xi:xi+16,0]
+   y0=s['y0']+rows-j-CELL;x0=s['x0']+i;yi=(y0-s['y0'])//16;xi=i//16;lc=raw[yi:yi+16,xi:xi+16,0];tcc=raw[yi:yi+16,xi:xi+16,1]
    if not np.any((lc!=255)&(lc!=11)):continue
    a0=max(0,i-HALO);b0=max(0,j-HALO);a1=min(cols,i+CELL+HALO);b1=min(rows,j+CELL+HALO);a=band.ReadAsArray(a0,b0,a1-a0,b1-b0)
    own=a[j-b0:j-b0+CELL,i-a0:i-a0+CELL];valid_pixels+=int(np.count_nonzero(own!=255))
@@ -38,14 +38,20 @@ def main():
     xx=x+a0-i;yy=CELL-1-(y+b0-j)
     if not (0<=xx<CELL and 0<=yy<CELL):continue
     cls=lc[yy//16,xx//16]
-    if cls in [255,11,81,82,95]:continue
+    if cls in [255,11,95]:continue
+    if cls in [81,82]:
+     # Preserve observed tall crown peaks along actual agricultural margins
+     # or source canopy patches; do not scatter trees through active fields.
+     u,v=xx//16,yy//16;near=raw[max(0,yi+v-1):yi+v+2,max(0,xi+u-1):xi+u+2,0]
+     edge=np.any((near!=81)&(near!=82)&(near!=255)&(near!=11))
+     if h<8 or r<2 or not (edge or 15<=tcc[v,u]<=100):continue
     points.extend([int(xx),int(yy),int(h),round(r*10)])
    tiles[key]=base64.b64encode(bytes(points)).decode();total+=len(points)//4;covered+=1
   if j%2048==0:print('rows',j,'of',rows,'candidate crowns',total,flush=True)
  digest=hashlib.sha256()
  with open(p,'rb') as f:
   for b in iter(lambda:f.read(1<<20),b''):digest.update(b)
- m={'schema':'roc-crown-source/1','source':'Meta/WRI High Resolution Canopy Height Maps v2 (CC BY 4.0; satellite model estimates)','sourceURL':'https://registry.opendata.aws/dataforgood-fb-forestsv2/','rasterSha256':digest.hexdigest(),'sourceGridSha256':s['dataSha256'],'metres':1,'tiles':tiles,'counts':{'coveredTiles':covered,'candidateCrowns':total,'validPixels':valid_pixels}}
+ m={'schema':'roc-crown-source/1','source':'Meta/WRI High Resolution Canopy Height Maps v2 (CC BY 4.0; satellite model estimates)','sourceURL':'https://registry.opendata.aws/dataforgood-fb-forestsv2/','rasterSha256':digest.hexdigest(),'sourceGridSha256':s['dataSha256'],'metres':1,'tiles':tiles,'counts':{'coveredTiles':covered,'candidateCrowns':total,'validTilePixels':valid_pixels}}
  with open(out,'wb') as f:f.write(gzip.compress(json.dumps(m,separators=(',',':')).encode(),compresslevel=9,mtime=0))
  print(m['counts'],flush=True)
 if __name__=='__main__':main()

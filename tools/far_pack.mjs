@@ -48,7 +48,7 @@ export function packFar(map, airportFile) {
   const trees = new Map(), landcover = new Map(), lidar = new Map(), big = gz(path.join(map, 'massing.json.gz'));
   for (const [k, f] of have) { const d = gz(path.join(map, 'detail', f)); if (!d?.terrain_cm) continue; const b = Buffer.from(d.terrain_cm, 'base64'), cm = new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), st = 32 / d.grid, ox = (d.origin[0] - X0) / 32, oy = (d.origin[1] - Y0) / 32;
     for (let v = 0; v <= 8; v++) for (let u = 0; u <= 8; u++) { const q = (oy + v) * nx + ox + u; H[q] = cm[Math.min(d.n - 1, v * st) * d.n + Math.min(d.n - 1, u * st)]; known[q] = 1; }
-    if (d.trees?.length) trees.set(k, d.trees); if(d.landcover?.schema===1)landcover.set(k,Buffer.from(d.landcover.cells,"base64")); if (!d.coarseTerrain && d.heights) lidar.set(k, d.heights); }
+    if (d.trees?.length) trees.set(k, d.trees); if(d.landcover?.schema===1||d.landcover?.schema===2)landcover.set(k,{raw:Buffer.from(d.landcover.cells,"base64"),schema:d.landcover.schema}); if (!d.coarseTerrain && d.heights) lidar.set(k, d.heights); }
   if (air) for (let v = 0; v < ny; v++) for (let u = 0; u < nx; u++) { const h = air(X0 + u * 32, Y0 + v * 32); if (h != null) { H[v * nx + u] = h; known[v * nx + u] = 1; } }
   const north = (x, y) => { const t = top.get(Math.floor(x / CELL)); return y > 12000 && (t === undefined || y > (t + 1) * CELL - 1); };
   for (let v = 0; v < ny; v++) for (let u = 0; u < nx; u++) if (!known[v * nx + u] && north(X0 + u * 32, Y0 + v * 32)) H[v * nx + u] = LAKE * 100;
@@ -73,12 +73,13 @@ export function packFar(map, airportFile) {
         else if (q.kind === 'building' && !field.has(q.id) && !seen.has(q.id)) { seen.add(q.id); const lh = hs[q.id], h = Math.max(2.5, lh ? lh[0] : q.height_m || 6);
           for (const p of ringsOf(q)) { const r = rel(p[0]), ar = ringArea(r); if (ar < 24) continue; if (h > 17 || ar > 2600) { tall.push([Math.round(h * 10), hash(q.id) & 255, r.slice(0, -1).map(v => v.map(n => Math.round(n * 10)))]); continue; }
             const b = box(r); if (b) rows.push([b.x * 10, b.y * 10, b.w * 10, b.d * 10 * Math.max(.72, Math.min(1, ar / b.area)), b.a / Math.PI * 32000, (Math.round(Math.min(120, h) * 10)) | 0, (hash(q.id) & 255) | (ar < 330 && h < 11 ? 256 : 0)].map(Math.round)); } } }
-      const land = landcover.get(key);
+      const landData=landcover.get(key),land=landData?.raw;
       if(land?.length===64*64*2)for(let v=0;v<64;v++)for(let u=0;u<64;u++){
-        const k=(v*64+u)*2,kind=land[k],canopy=land[k+1];if(canopy>100)continue;
+        const k=(v*64+u)*2,kind=land[k],rawCanopy=land[k+1];if(rawCanopy===255)continue;
+        const canopy=landData.schema===2?(rawCanopy&127):rawCanopy,tone=landData.schema===2?(kind>=128?(kind-128)/127:Math.max(0,(kind-64)/63)):(kind===2?.22:.65);
         for(let dv=0;dv<2;dv++)for(let du=0;du<2;du++){
           const p=(sy/PX+v*2+dv)*W+sx/PX+u*2+du;
-          observed[p]=1;wood[p]=Math.round(canopy*2.55);crop[p]=kind?kind===2?144:255:0;
+          observed[p]=1;wood[p]=Math.round(canopy*2.55);crop[p]=kind?128+Math.round(tone*127):0;
         }
       }
       for (const [x, y, h, r] of trees.get(key) || []) tree.push([x - bx, y - by, h, r]);

@@ -707,6 +707,9 @@ def flag(s, x, y, z):
     n0 = len(s.P); s.grid(f, 18, 8, 'flag', dens=.08)
     for q in range(n0, len(s.P)):
         e = s.X[q]; e[:, 0] = np.clip(s.UV[q][:, 0]*255, 0, 255)
+        # u is fly distance from the pole; t runs from the pole tip downward.
+        # The flag image has its canton at (0, 1) in Three.js UV coordinates.
+        s.UV[q][:, 1] = 1-s.UV[q][:, 1]
 
 
 # parked and waiting cars: body (car_core.mjs), paint, x, y, heading in degrees, wheel style

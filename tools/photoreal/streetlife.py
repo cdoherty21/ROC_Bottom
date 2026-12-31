@@ -111,13 +111,19 @@ def lantern(w, u, z, body='black', glass='cream', h=.36):
 
 
 def flag(w, u, z, kind, side=0., l=1.65):
-    """Flag on a slanting pole at a wall; the cloth hangs from the pole in folds. kind 'us' is drawn with fewer stripes and no stars, 'ie' is the Irish tricolour."""
+    """Flag on a slanting pole at a wall; the cloth hangs from the pole in folds. kind 'us' uses the same thirteen-stripe, fifty-star texture as the other US flags; 'ie' is the Irish tricolour."""
     s = w.s; a = w.pt(u, z, .02); d = w.n*.66+np.array([0, 0, .72])+w.u*side; d /= np.linalg.norm(d); tube(s, [a, a+d*l], .016, 'cream', 5); lathe(s, tuple(a+d*l), [(0, -.03), (.03, 0), (0, .03)], 'yellow', 6, .3)
     H, F = 8, 6
     def P(h, f): t = l*(.4+.57*h); return a+d*t+w.u*(.07*math.sin(f*6+h*5)*f+side*.3*f)-w.n*.16*f*(1-h)+np.array([0, 0, -f*(.86+.1*math.sin(h*4))])
     for i in range(H):
         for j in range(F):
-            m = ('green', 'white', 'conered')[j*3//F] if kind == 'ie' else 'flagblue' if i >= 4 and j < 3 else 'flagred' if i % 2 == 0 else 'white'; q = [P(i/H, j/F), P((i+1)/H, j/F), P((i+1)/H, (j+1)/F), P(i/H, (j+1)/F)]; s.quad(q, m, **T); s.quad(q[::-1], m, **T)
+            q = [P(i/H, j/F), P((i+1)/H, j/F), P((i+1)/H, (j+1)/F), P(i/H, (j+1)/F)]
+            if kind == 'us':
+                # h increases toward the pole tip, f increases away from the hoist.
+                uv = [(j/F, i/H), (j/F, (i+1)/H), ((j+1)/F, (i+1)/H), ((j+1)/F, i/H)]
+                s.quad(q, 'flag', uv=uv, **T); s.quad(q[::-1], 'flag', uv=uv[::-1], **T)
+            else:
+                m = ('green', 'white', 'conered')[j*3//F]; s.quad(q, m, **T); s.quad(q[::-1], m, **T)
 
 
 def floodlight(w, u, z):
