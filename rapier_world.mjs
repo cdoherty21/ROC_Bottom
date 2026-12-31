@@ -1,6 +1,6 @@
 // Actual Rapier 3D WASM, in metres (ROC x east, y north, z altitude => x,+Y up,-Z north).
 // Query/collider lifecycle stays tied to loaded chunk objects and nearby live geometry.
-import {CHARACTER,hullRing} from './collision_core.mjs';
+import {CHARACTER,hullRing,polygonHitsPrism} from './collision_core.mjs';
 import {CLASSES} from './vehicle_physics.js';
 import {initializeFuel,consumeFuel} from './vehicle_fuel.mjs';
 const DT=1/60, SKIN=CHARACTER.skin+.002, clamp=(x,a,b)=>Math.min(b,Math.max(a,x)), finite=Number.isFinite;
@@ -137,7 +137,7 @@ export class RenderedGround {
 export class RapierWorld{
  constructor(R,triangulate){
   this.R=R;this.triangulate=triangulate;this.world=new R.World(vec(0,-9.81,0));this.world.timestep=DT;
-  this.static=new Map();this.mobile=new Map();this.ground=new Map();this.groundFaceIdentity=new Map();this.groundStats={created:0,reused:0,removed:0};this.props=new Map();this.propMemory=new Map();this.stepCount=0;this.car=null;
+  this.static=new Map();this.breakable=new Map();this.broken=new Map();this.mobile=new Map();this.ground=new Map();this.groundFaceIdentity=new Map();this.groundStats={created:0,reused:0,removed:0};this.props=new Map();this.propMemory=new Map();this.stepCount=0;this.car=null;
   this.controller=this.world.createCharacterController(SKIN);
   this.controller.setUp(vec(0,1,0));this.controller.setSlideEnabled(true);this.controller.setApplyImpulsesToDynamicBodies(true);this.controller.setCharacterMass(75);
   this.controller.enableAutostep(CHARACTER.stepHeight+SKIN,CHARACTER.stepWidth,false);
@@ -161,9 +161,29 @@ export class RapierWorld{
  }
  syncStatics(list,x,y,r=38){
    const live=new Set();for(const b of list){if(!insideBox(b.box||[b.x-b.r,b.y-b.r,b.x+b.r,b.y+b.r],x,y,r))continue;
-     live.add(b);if(!this.static.has(b)){const c=this.addPrism(b,b.group===VEHICLE?carGroup:worldGroup);if(c){this.static.set(b,c);this.dirty=true;}}
+     if(this.isBroken(b))continue;live.add(b);if(!this.static.has(b)){const c=this.addPrism(b,b.group===VEHICLE?carGroup:worldGroup);if(c){this.static.set(b,c);if(b.breakaway)this.breakable.set(b,c);this.dirty=true;}}
    }
-   for(const [b,c] of this.static)if(!live.has(b)){this.world.removeCollider(c,false);this.static.delete(b);this.dirty=true;}
+   for(const [b,c] of this.static)if(!live.has(b)){this.world.removeCollider(c,false);this.static.delete(b);this.breakable.delete(b);this.dirty=true;}
+ }
+ isBroken(b){return !!b.breakaway&&this.broken.has(b.breakaway);}
+ // Only explicitly tagged lightweight game scenery; no utility supports or
+ // traffic-control assets. Test the actual next chassis sweep and its grade.
+ breakawayStep(p,heading,vel,dims,body){
+   const speed=Math.hypot(vel.x,vel.z);if(speed<2.5||!this.breakable.size)return 0;
+   const dx=vel.x*DT,dy=-vel.z*DT,steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)/.15));
+   const reach=Math.hypot(dims.len,dims.width)*.5+Math.hypot(dx,dy)+.4;
+   let hits=0;for(const [b,c] of this.breakable){
+     if(Math.hypot(b.x-p.x,b.y-p.y)>reach||this.isBroken(b))continue;
+     if((b.x-p.x)*dx+(b.y-p.y)*dy<=0)continue;
+     let hit=false;for(let i=1;i<=steps&&!hit;i++)hit=polygonHitsPrism(hullRing(p.x+dx*i/steps,p.y+dy*i/steps,heading,dims),p.z-this.car.offset+.18,p.z-this.car.offset+(dims.height||1.53),b);
+     if(!hit)continue;
+     const angle=Math.atan2(dy,dx);this.broken.set(b.breakaway,angle);
+     for(const [same,collider] of this.breakable)if(same.breakaway===b.breakaway){this.world.removeCollider(collider,false);this.static.delete(same);this.breakable.delete(same);}
+     this.dirty=true;this.onBreakaway?.(b,angle);hits++;
+   }
+   if(hits){const v=body.linvel(),factor=Math.max(.85,1-.27*hits/speed);
+     body.setLinvel(vec(v.x*factor,v.y,v.z*factor),true);}
+   return hits;
  }
  removeMobile(entry){
    if(entry.body)this.world.removeRigidBody(entry.body);
@@ -320,7 +340,7 @@ export class RapierWorld{
    let c=this.car;
    const trailReset=!c||c.owner!==v||c.dims!==dims||Math.hypot(v.x-c.lastX,v.y-c.lastY)>2;
    if(trailReset)c=this.bindCar(v,dims,wheels);
-   const {body,controller:ctl,tune}=c;let impact=0,steps=0,tireContacts=[];
+   const {body,controller:ctl,tune}=c;let impact=0,steps=0,tireContacts=[],broken=0;
    initializeFuel(v,'player:'+v.x+':'+v.y);
    c.acc+=clamp(dt,0,.25);
    while(c.acc+1e-9>=DT){
@@ -328,14 +348,30 @@ export class RapierWorld{
      const pos=body.translation(),rot=body.rotation(),dir=direction(rot),vel=body.linvel(),sp=vel.x*dir.x+vel.y*dir.y+vel.z*dir.z;
      const throttle=v.engine&&v.health>0&&v.fuelLitres>0?clamp(input.throttle||0,0,1):0, brake=clamp(input.brake||0,0,1),hb=!!input.handbrake,desired=clamp(input.steer||0,-1,1);
      const speed=Math.hypot(vel.x,vel.z),fast=clamp(speed/28,0,1);
-     v.steer+=(desired-v.steer)*(1-Math.exp(-DT*(10-4*fast)));
+     const upY=1-2*(rot.x*rot.x+rot.z*rot.z);
+     // Explicit steering applies bounded physical roll impulse only when the
+     // chassis is already overturned, slow and close to a loaded surface.
+     // No pose reset, translation, collision disable or automatic righting.
+     const tipped=upY<.38,recoveryGround=tipped&&speed<2.4&&Math.abs(desired)>.15?env.ground(pos.x,-pos.z,pos.y+.5):NaN;
+     if(tipped&&speed<2.4&&finite(recoveryGround)&&Math.abs(pos.y-recoveryGround)<Math.max(dims.width,dims.height||1.55)*.8&&env.loaded(pos.x,-pos.z)&&Math.abs(desired)>.15){
+       const a=body.angvel(),rate=a.x*dir.x+a.y*dir.y+a.z*dir.z;
+       if(Math.abs(rate)<2.6||rate*desired<0){
+         const j=desired*tune.mass*17*DT;
+         body.applyTorqueImpulse(vec(dir.x*j,dir.y*j,dir.z*j),true);
+       }
+     }
+     // Progressive steering around the centre at speed; fast recenter and
+     // countersteer, rather than holding the old direction through a turn.
+     const steering=desired*(1-.28*fast*(1-Math.abs(desired)));
+     const catching=steering*v.steer<0||Math.abs(steering)<Math.abs(v.steer);
+     v.steer+=(steering-v.steer)*(1-Math.exp(-DT*(catching?15:10-4*fast)));
      v.wheelAngle=v.steer*tune.steerMax*(1-.48*fast);
-     const reverse=brake>.02&&sp<.35&&v.engine&&v.fuelLitres>0,braking=(brake>.02&&!reverse)||(throttle>.02&&sp<-.4);
+     const reverse=!tipped&&brake>.02&&sp<.35&&v.engine&&v.fuelLitres>0,braking=(brake>.02&&!reverse)||(throttle>.02&&sp<-.4);
      const thrust=reverse?-Math.min(tune.mass*2.4,tune.power/8)*brake:(sp>tune.maxSpeed||sp<-.4?0:Math.min(tune.mass*4.2,tune.power/Math.max(4,speed))*throttle);
      const rearCount=c.wheels.filter(w=>w.z<0).length||c.wheels.length;
      for(const [i,w] of c.wheels.entries()){
        ctl.setWheelSteering(i,w.z>0?v.wheelAngle:0);
-       ctl.setWheelEngineForce(i,w.z<0?thrust/rearCount:0);
+       ctl.setWheelEngineForce(i,!tipped&&w.z<0?thrust/rearCount:0);
        const service=braking?tune.mass*tune.brake*Math.max(brake,throttle)*DT/c.wheels.length:0;
        ctl.setWheelBrake(i,service+(hb&&w.z<0?tune.mass*.8:0)+(throttle<.02&&!reverse?tune.mass*.012:0));
        ctl.setWheelFrictionSlip(i,Math.max(.7,3*tune.grip*(input.rain?.8:1)*(hb&&w.z<0?.35:1)));
@@ -352,6 +388,7 @@ export class RapierWorld{
        body.setLinvel(vec(projection.x,wheelVelocity.y,projection.z),true);
        if(projection.stopYaw)body.setAngvel(vec(wheelAngular.x,0,wheelAngular.z),true);
      }
+     broken+=this.breakawayStep(p,heading,body.linvel(),dims,body);
      const before=body.linvel();this.step();
      const now=body.translation(),after=body.linvel(),q=body.rotation(),f=direction(q),p1=fromPhysics(now);
      const dv=Math.hypot(after.x-before.x,after.z-before.z);impact=Math.max(impact,dv>2?dv:0);
@@ -382,11 +419,12 @@ export class RapierWorld{
      v.vz=after.y;v.speed=v.vx;v.r=body.angvel().y;v.ax=(v.vx-sp)/DT;v.ay=v.vx*v.r;
      v.braking=braking;v.reversing=reverse;v.gear=clamp(Math.floor(Math.abs(v.vx)/9)+1,1,5);v.rpm=clamp(.15+(Math.abs(v.vx)%9)/9,.15,1);v.slip=clamp(Math.abs(v.vy)/Math.max(1,Math.abs(v.vx)),0,1);
      v.pitch=Math.asin(clamp(-f.y,-1,1));
-     const rightY=2*(q.x*q.y+q.w*q.z),upY=1-2*(q.x*q.x+q.z*q.z);v.roll=Math.atan2(rightY,upY);
+     const rightY=2*(q.x*q.y+q.w*q.z),newUpY=1-2*(q.x*q.x+q.z*q.z);v.roll=Math.atan2(rightY,newUpY);
      c.lastX=v.x;c.lastY=v.y;
    }
+   if(broken)v.health=Math.max(0,v.health-Math.min(2,broken*.5));
    if(impact>6)v.health=Math.max(0,v.health-(impact-6)**2*.12*1500/tune.mass);
-   return {impact,steps,tireContacts,trailReset};
+   return {impact,steps,tireContacts,trailReset,broken};
  }
  pose(v){
   const c=this.car;if(!c)return null;const q=c.body.rotation(),p=c.body.translation(),yaw=yawRotation(v.heading);
@@ -406,7 +444,7 @@ export class RapierWorld{
   });
   return {heave:(v.chassisZ??v.z)-v.z,pitch:v.pitch,roll:v.roll,localRotation:local,localPosition:vec(-c.offset*U.x,p.y-v.z-c.offset*U.y,-c.offset*U.z),wheelHeights};
  }
- stats(){return {engine:'Rapier '+this.R.version(),steps:this.stepCount,static:this.static.size,liveVehicles:this.mobile.size,ground:this.ground.size,groundCreated:this.groundStats.created,groundReused:this.groundStats.reused,groundRemoved:this.groundStats.removed,dynamicProps:this.props.size,activeChassis:!!this.car,characterController:true};}
+ stats(){return {engine:'Rapier '+this.R.version(),steps:this.stepCount,static:this.static.size,liveVehicles:this.mobile.size,ground:this.ground.size,groundCreated:this.groundStats.created,groundReused:this.groundStats.reused,groundRemoved:this.groundStats.removed,dynamicProps:this.props.size,activeChassis:!!this.car,brokenScenery:this.broken.size,characterController:true};}
 }
 
 // Interface matches the existing player driving lifecycle; game data stays owned by its save.

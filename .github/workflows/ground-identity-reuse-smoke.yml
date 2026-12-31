@@ -33,14 +33,17 @@ jobs:
           git fetch origin 4793a02834bae5f957d0fab4e85dd8a29d2fcdaf --depth=1
           python tools/vendor_rapier.py
           node tests/test_ground_identity_reuse.mjs
-          git fetch origin 8521a416a53bb67c5c75dfab568e97fcd743d0e7 --depth=1
-          git worktree add --detach work/reuse-base 8521a416a53bb67c5c75dfab568e97fcd743d0e7
+          node tests/test_rapier_breakaway_recovery.mjs
+          git fetch origin 741400345f95f3492180b2498fa8964a1af49ae1 --depth=1
+          git worktree add --detach work/reuse-base 741400345f95f3492180b2498fa8964a1af49ae1
           mkdir -p work/reuse-base/work
           ln -s "$(pwd)/work/live" work/reuse-base/work/live
           (cd work/reuse-base && python qa/stage_published_runtime.py)
           python qa/stage_published_runtime.py
       - name: Compare matched actual traversal frames
         run: python -u qa/check_ground_reuse_browser.py work/reuse-base/work/main-fixture work/main-fixture
+      - name: Verify actual integrated breakaway and rollover scene
+        run: python -u qa/check_driving_recovery.py work/main-fixture qa-ground-reuse-output/recovery
       - uses: actions/upload-artifact@v4
         if: always()
         with:

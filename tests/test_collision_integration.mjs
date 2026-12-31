@@ -11,7 +11,7 @@ const c={colliders:[post,building],group:{userData:{runtimeColliders:[]}}};
 const car=vehiclePrism({x:8,y:0,heading:0,kind:'sedan'},{len:4.5,width:1.8,height:1.53},0);
 let occupiedFlag=null;
 class Vector3{constructor(){this.x=this.y=this.z=0;}}
-const env=vm.createContext({chunks:new Map([['one',c]]),SHARED:null,OW:{vehicleCollisionShapes:(_x,_y,_z,_ignore,include)=>{occupiedFlag=include;return [car];}},
+const env=vm.createContext({physics:{isBroken:b=>!!b.broken,propSolid:()=>false},chunks:new Map([['one',c]]),SHARED:null,OW:{vehicleCollisionShapes:(_x,_y,_z,_ignore,include)=>{occupiedFlag=include;return [car];}},
  CHARACTER,COLLISION_GROUPS,capsuleHitsPrism,pointHitsPrism,polygonHitsPrism,ringBounds,insideRing,cellItems:()=>[],sibleyHall:{hit:()=>null},
  THREE:{Vector3},camera:{getWorldDirection(v){v.x=1;v.z=0;}},me:{x:0,y:0}});
 vm.runInContext(between(play,'function* collisionCandidates(','function ringDistance('),env);
@@ -22,6 +22,9 @@ assert.equal(occupiedFlag,true);assert.equal(vm.runInContext('characterSolid(8,0
 const asyncPost={x:12,y:0,r:.2,box:[11.8,-.2,12.2,.2],base:0,top:2};c.group.userData.runtimeColliders.push(asyncPost);
 assert.equal(vm.runInContext('characterSolid(12,0,0)',env),true,'loaded runtime prop queried by capsule');
 env.poly=hullRing(12,0,0,{len:4.5,width:1.8});assert.equal(vm.runInContext('vehicleHullHit(poly,0,1.5)',env),true,'loaded runtime prop queried by chassis');
+asyncPost.broken=true;
+assert.equal(vm.runInContext('characterSolid(12,0,0)',env),false,'broken lightweight prop no longer blocks capsule');
+assert.equal(vm.runInContext('vehicleHullHit(poly,0,1.5)',env),false,'broken lightweight prop no longer blocks hull');
 let partCount=0,placed=0;
 class Matrix4{compose(){return this;}clone(){return this;}}
 class Quaternion{setFromAxisAngle(){return this;}}
