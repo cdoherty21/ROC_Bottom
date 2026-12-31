@@ -49,7 +49,7 @@ with sync_playwright() as p:
  page.keyboard.down('s');page.wait_for_function('roc3d.ow().tireFX.marks>8',timeout=30000);picture('hard-brake');page.keyboard.up('s')
  hard=state();print('Hard brake',hard,flush=True)
  page.wait_for_function('roc3d.ow().tireFX.puffs===0',timeout=45000)
- page.keyboard.down('w');page.keyboard.down(' ');page.wait_for_function('roc3d.ow().tireFX.puffs>=14',timeout=90000);picture('burnout');picture('burnout-quarter',True)
+ page.keyboard.down('w');page.keyboard.down(' ');page.wait_for_function('roc3d.ow().tireFX.puffs>=6',timeout=90000);picture('burnout-start',True);page.wait_for_function('roc3d.ow().tireFX.puffs>=14',timeout=90000);picture('burnout');picture('burnout-quarter',True)
  # Pixel-level verification against the exact same frame/camera, with only
  # tire smoke hidden. This catches invisible particles even if emit stats pass.
  pixel=page.evaluate("""()=>{const r=roc3d,c=r.ow().car,cam=r.camera,old=cam.position.clone(),q=cam.quaternion.clone(),fx=r.scene.getObjectByName('tire-smoke'),h=c.heading;

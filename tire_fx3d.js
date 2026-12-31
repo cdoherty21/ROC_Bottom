@@ -60,10 +60,11 @@ export class TireFX {
    const fx=tireEffect(s),kind=fx&&!s.projected&&tireSurface(this.surface(s.x,s.y,s.z));
    if(!kind||this.support(s.x,s.y,s.z,kind)===null){this.last[s.i]=null;continue;}
    if(fx.smoke>.09&&this.time>=(this.cool[s.i]||0)){
-    this.cool[s.i]=this.time+(kind==='rubber'?.09:.14);
+    const dense=kind==='rubber'&&fx.burnout&&s.speed<7;
+    this.cool[s.i]=this.time+(dense?.075:kind==='rubber'?.09:.14);
     if(this.puffs.length>=this.puffLimit)this.puffs.shift();
-    const tint=kind==='dust'?[.55,.48,.36]:kind==='mist'?[.71,.76,.79]:[.65,.67,.69];
-    this.puffs.push({x:s.x,y:s.y,z:s.z+.14,born:this.time,tint,alpha:fx.smoke*(kind==='rubber'?.84:.55),life:kind==='dust'?1.25:1.9,dx:(s.driftX||0)+Math.sin(this.puffed*1.87)*.35,dy:(s.driftY||0)+Math.cos(this.puffed*1.13)*.35});
+    const tint=kind==='dust'?[.55,.48,.36]:kind==='mist'?[.71,.76,.79]:[.78,.80,.82];
+    this.puffs.push({x:s.x,y:s.y,z:s.z+.14,born:this.time,tint,alpha:fx.smoke*(dense?1.0:kind==='rubber'?.84:.55),dense,life:dense?2.15:kind==='dust'?1.25:1.9,dx:(s.driftX||0)+Math.sin(this.puffed*1.87)*.35,dy:(s.driftY||0)+Math.cos(this.puffed*1.13)*.35});
     this.puffed++;
    }
    if(kind!=='rubber'){this.last[s.i]=null;continue;}
@@ -88,7 +89,7 @@ export class TireFX {
   let j=0;for(const o of this.marks){const opacity=o.alpha*Math.min(1,(35-this.time+o.born)/8);for(const k of [0,1,2,2,1,3]){m.a.position.set(o.verts[k],j*3);m.a.color.set([.008,.006,.004,opacity],j*4);m.a.uv.set([k%2,k<2?0:1],j*2);j++;}}
   this.mesh.visible=j>0;m.g.setDrawRange(0,j);
   for(const attr of Object.values(m.g.attributes))if(j)attr.needsUpdate=true;
-  j=0;for(const o of this.puffs){const t=this.time-o.born,f=t/o.life;p.a.position.set([o.x+o.dx*t,o.z+t*.9,-o.y-o.dy*t],j*3);const light=1-.68*Math.max(0,Math.min(1,night));p.a.color.set(o.tint.map(c=>c*light),j*3);p.a.strength[j]=o.alpha*(1-f)**1.6*Math.min(1,.3+t*6);p.a.radius[j]=.25+f*1.22;j++;}
+  j=0;for(const o of this.puffs){const t=this.time-o.born,f=t/o.life;p.a.position.set([o.x+o.dx*t,o.z+t*(o.dense?1.1:.9),-o.y-o.dy*t],j*3);const light=1-.68*Math.max(0,Math.min(1,night));p.a.color.set(o.tint.map(c=>c*light),j*3);p.a.strength[j]=o.alpha*(1-f)**1.6*Math.min(1,(o.dense?.65:.30)+t*6);p.a.radius[j]=(o.dense?.44:.25)+f*(o.dense?1.65:1.22);j++;}
   this.smoke.visible=j>0;p.g.setDrawRange(0,j);this.smoke.material.uniforms.viewportHeight.value=viewportHeight||600;
   for(const attr of Object.values(p.g.attributes))if(j)attr.needsUpdate=true;
  }

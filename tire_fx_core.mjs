@@ -9,7 +9,7 @@ export function tireEffect(s){
   const burnout=s.handbrake&&s.rear&&s.driveForce>900&&s.brakeImpulse>80&&Math.abs(s.forwardImpulse)>7;
   if(!brake&&!slide&&!locked&&!burnout)return null;
   const intensity=Math.min(1,Math.max(brake?s.deceleration/14:0,slide?slip/4:0,locked?s.speed/9:0,burnout?.85:0));
-  return {intensity,smoke:burnout||slide||locked?intensity:0.13*intensity};
+  return {intensity,burnout,smoke:burnout||slide||locked?intensity:0.13*intensity};
 }
 export function tireSurface(s){
  if(s==='asphalt'||s==='concrete')return 'rubber';
