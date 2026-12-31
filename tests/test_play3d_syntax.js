@@ -112,13 +112,14 @@ try{
      {kind:'road',tags:{highway:'residential'},points:[[-60,20],[60,20]]}
    ]}]])},
    world:{chunks:[{id:'a'}]},regionMap:{contains:(x,y)=>x>=-100&&x<=100&&y>=-100&&y<=100},
-   controlsLocked:()=>false,REVIEW:null,SHELL:null,loaded:()=>true,
+   controlsLocked:()=>false,REVIEW:null,SHELL:null,loaded:()=>true,storyInterior:{active:false},toast:()=>{},
    Water:{waterAt:(x,y)=>y<17},groundSurfaceAt:(x,y)=>y===26?'sidewalk':'other',walkGroundAt:()=>2,
    colliderHit:(x,y,z)=>y===24,respawnAt:(site,lines,done,options)=>options.strict&&site.x===0&&site.y===20
  });
  const select=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
  vm.runInContext(select('function fastTravelWaypoint(', 'function respawnAt('),context);
  assert.equal(vm.runInContext('fastTravelWaypoint([0,20],"Main")',context),true);
+ context.storyInterior.active=true;assert.equal(vm.runInContext('fastTravelWaypoint([0,20],\"Main\")',context),false);context.storyInterior.active=false;
  assert.equal(vm.runInContext('fastTravelWaypoint([101,20],"Outside")',context),false);
  assert.equal(vm.runInContext('fastTravelWaypoint([NaN,20],"Invalid")',context),false);
  assert.equal(vm.runInContext('safeWaypointSpawn(0,20).y',context),26);
@@ -174,7 +175,7 @@ try{
  // A blocked driver's door may leave the driver in the old car; the normal
  // respawn must use the proven destination and release instead of snapping back.
  const me={x:90,y:90,z:125,heading:.2};let release=null,impactRestored=0;
- Object.assign(env,{me,finishImpact(){impactRestored++;},OW:{driving:true,cancelInteraction(){},releaseAt(p){release=p;this.driving=false;return true;}},SAVE:null,REVIEW:false,sibleyTour:false});
+ Object.assign(env,{me,finishImpact(){impactRestored++;},OW:{driving:true,cancelInteraction(){},releaseAt(p){release=p;this.driving=false;return true;}},SAVE:null,REVIEW:false,sibleyTour:false,storyInterior:{active:false}});
  vm.runInContext(select('function respawn(home = true)', '// Waking up somewhere else'),env);
  assert.equal(vm.runInContext('respawn()',env),true);
  assert.equal(impactRestored,1,'respawn restores active physical reaction');assert.equal(release.x,20);assert.equal(me.x,20);assert.equal(me.ready,true);assert.equal(env.OW.driving,false);
