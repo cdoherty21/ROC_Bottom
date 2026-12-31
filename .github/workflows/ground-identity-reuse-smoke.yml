@@ -43,8 +43,10 @@ jobs:
       - name: Compare matched actual traversal frames
         run: python -u qa/check_ground_reuse_browser.py work/reuse-base/work/main-fixture work/main-fixture
       - name: Verify actual integrated breakaway and rollover scene
+        if: always()
         run: python -u qa/check_driving_recovery.py work/main-fixture qa-ground-reuse-output/recovery
       - name: Verify highway and mixed traffic control scene
+        if: always()
         run: |
           python -m http.server 8123 --bind 127.0.0.1 --directory work/main-fixture >/tmp/roc-highway-http.log 2>&1 &
           server=$!

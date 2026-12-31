@@ -37,10 +37,33 @@ CAPTURE="""async()=>{const R=roc3d,ver=(await fetch('release.json').then(q=>q.js
  function sample(t){if(active&&last)records.push(t-last);last=t;requestAnimationFrame(sample);}requestAnimationFrame(sample);
  window.traversalPerf={begin(){records.length=long.length=0;count=cost=created=removed=syncMs=updates=fallbackCalls=renderedCalls=0;active=true;last=0;},end(){active=false;let sorted=[...records].sort((a,b)=>a-b);const pct=q=>sorted[Math.floor((sorted.length-1)*q)]||0;return {frames:sorted.length,p50:pct(.5),p95:pct(.95),p99:pct(.99),max:sorted.at(-1)||0,longTasks:long.length,longTaskMs:long.reduce((a,b)=>a+b,0),faceCalls:count,faceMs:cost,groundCreated:created,groundRemoved:removed,syncMs,updates,fallbackCalls,renderedCalls};}};}"""
 STAGE="""p=>{const R=roc3d,m=R.me;let z=R.walkGround(p[0],p[1],m.z+.6);Object.assign(m,{x:p[0],y:p[1],z,drawZ:z,heading:.28,vx:0,vy:0,vz:0,speed:0,grounded:true});R.cam.yaw=.28-Math.PI/2;R.rig.pivot=null;}"""
-STATE="""()=>{const R=roc3d;return {chunks:[...R.chunks].filter(q=>q[1].group).map(([id,c])=>{let meshes=0,tri=0,parked=0,parkedMeshSlots=0;c.group.traverse(o=>{
- if(o.userData?.sets)parked+=o.userData.sets.reduce((n,s)=>n+s.list.length,0);
- if(o.isMesh&&o.geometry){meshes++;if(o.parent?.userData?.sets)parkedMeshSlots++;else tri+=(o.geometry.index?.count??o.geometry.attributes.position?.count??0)/3*(o.isInstancedMesh?o.count:1);}
- });return [id,meshes,tri,c.colliders.length,parked,parkedMeshSlots];}).sort((a,b)=>a[0].localeCompare(b[0])),position:[R.me.x,R.me.y],quality:R.quality,pixelRatio:R.renderer.getPixelRatio(),ground:R.walkGround(R.me.x,R.me.y),solid:R.characterSolid(R.me.x,R.me.y,R.me.z)};}"""
+STATE="""()=>{const R=roc3d,treeMats=new Set(),treeRendered=[];
+ for(const pool of R.scene.children)if(pool.name==='near trees')pool.traverse(o=>{if(o.isMesh)treeMats.add(o.material);});
+ if(treeMats.size<2)throw Error('Expected exact game tree LOD materials');
+ const hashBytes=(h,bytes)=>{for(const b of bytes)h=Math.imul(h^b,16777619)>>>0;return h;};
+ const hashText=s=>hashBytes(2166136261,new TextEncoder().encode(s));
+ const geomCache=new WeakMap();
+ function geomHash(g){if(geomCache.has(g))return geomCache.get(g);let h=2166136261;for(const a of [g.attributes.position?.array,g.index?.array])if(a)h=hashBytes(h,new Uint8Array(a.buffer,a.byteOffset,a.byteLength));geomCache.set(g,h);return h;}
+ const chunks=[...R.chunks].filter(q=>q[1].group).map(([id,c])=>{
+   let meshes=0,staticTriangles=0,parked=0,parkedMeshSlots=0,treeCapacity=0,treeTriangles=0,treeVisible=0,treeTopology=[],supportTopology=[];
+   c.group.traverse(o=>{
+     if(o.userData?.sets)parked+=o.userData.sets.reduce((n,s)=>n+s.list.length,0);
+     if(!o.isMesh||!o.geometry)return;
+     meshes++;const tris=(o.geometry.index?.count??o.geometry.attributes.position?.count??0)/3;
+     if(o.parent?.userData?.sets){parkedMeshSlots++;return;}
+     if(o.isInstancedMesh&&treeMats.has(o.material)){
+       treeCapacity+=o.instanceMatrix.count;treeTriangles+=tris*o.instanceMatrix.count;
+       treeVisible+=tris*o.count;treeTopology.push([geomHash(o.geometry),o.instanceMatrix.count]);return;
+     }
+     staticTriangles+=tris*(o.isInstancedMesh?o.count:1);
+   });
+   for(const s of c.supportLayers||[])supportTopology.push([s.kind,geomHash(s.mesh.geometry)]);
+   const collisionShapes=c.colliders.map(b=>[b.box,b.base,b.top,b.r,b.rings,b.breakaway,b.barrier]);
+   treeRendered.push([id,treeVisible]);
+   return [id,meshes,staticTriangles,c.colliders.length,parked,parkedMeshSlots,treeCapacity,treeTriangles,hashText(JSON.stringify(treeTopology)),hashText(JSON.stringify(supportTopology)),hashText(JSON.stringify(collisionShapes))];
+ }).sort((a,b)=>a[0].localeCompare(b[0]));
+ return {chunks,treeRendered:treeRendered.sort((a,b)=>a[0].localeCompare(b[0])),camera:R.camera.position.toArray(),position:[R.me.x,R.me.y],quality:R.quality,pixelRatio:R.renderer.getPixelRatio(),ground:R.walkGround(R.me.x,R.me.y),solid:R.characterSolid(R.me.x,R.me.y,R.me.z)};
+}"""
 # Sample same road on its actual gently varying map axis; the source line
 # from E Main is near y=0.28*x+718, 2km of ordinary stream traversal.
 points=[[-1250+i*24,round(718+.28*(-1250+i*24),3)] for i in range(42)]
@@ -117,6 +140,28 @@ with serve(base) as before,serve(site) as after,sync_playwright() as p:
    assert not errors,errors
    assert metrics['frames']>=12,metrics
   finally:page.close()
+ # Regression: fresh Story Mode really wakes up in the authored bedroom.
+ # Independent new browser context; no save, physics fixture or injected state.
+ bed=browser.new_page(viewport={'width':720,'height':480},device_scale_factor=1);bed.set_default_timeout(120000);berrors=[];bed.on('pageerror',lambda e:berrors.append(str(e)))
+ try:
+  bed.goto(after+'?quality=low&hold=1&fresh=1',wait_until='domcontentloaded',timeout=120000)
+  bed.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);bed.locator('#gs-play').click()
+  bed.wait_for_selector('[data-mission="1"][data-state=current]');bed.locator('[data-mission="1"]').click()
+  bed.wait_for_function('window.roc3d?.me?.ready&&roc3d.ow()?.story&&document.getElementById("gs-loading").classList.contains("gs-hide")',timeout=240000)
+  bed.wait_for_function('!roc3d.travel()',timeout=180000)
+  if not bed.evaluate('roc3d.ow().story.phoneOpen'):bed.keyboard.press('k')
+  bed.wait_for_selector('#story-phone:not([hidden])')
+  if bed.locator('[data-arg=mission]').count():bed.locator('[data-arg=mission]').first.click()
+  bed.get_by_role('button',name='Accept mission',exact=True).click()
+  bed.wait_for_function('roc3d.ow().story.story.state.active',timeout=120000)
+  bed.wait_for_function('roc3d.storyInterior().stats()?.waking===true||roc3d.storyInterior().stats()?.woke===true',timeout=240000)
+  bed.screenshot(path=str(out/'bed-wakeup.png'))
+  bed.wait_for_function('roc3d.storyInterior().stats()?.woke===true&&!roc3d.storyInterior().stats()?.waking',timeout=90000)
+  bstate=bed.evaluate('()=>({interior:roc3d.storyInterior().active,stats:roc3d.storyInterior().stats(),step:roc3d.ow().story.story.state.step})');bed.screenshot(path=str(out/'bed-handoff.png'))
+  assert bstate['interior'] and bstate['step']==0 and not berrors,(bstate,berrors)
+  print('Actual bedroom wake and control handback PASS',bstate,flush=True)
+  results['bed']=bstate
+ finally:bed.close()
  browser.close()
 (out/'measurements.json').write_text(json.dumps(results,indent=2))
 assert results['before']['state']['chunks']==results['after']['state']['chunks'],results
