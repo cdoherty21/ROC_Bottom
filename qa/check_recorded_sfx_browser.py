@@ -126,21 +126,25 @@ try:
         check(page,"roc3d.audio().ambienceMix.cabin&&roc3d.audio().vehicleMix!==null",30000)
         entered=diag(page);cues=delta(before,entered);assert cues.get("door-open",0)>=1 and cues.get("door-close",0)>=1,cues
         res["tests"]["entry"]={"cues":cues,"cabin":entered["ambienceMix"],"mix":entered["vehicleMix"]}
-        page.keyboard.down("w");check(page,"roc3d.ow().car.vx>6&&roc3d.audio().vehicleMix?.load.gain>.15",90000);loaded=diag(page)["vehicleMix"];page.keyboard.up("w")
-        check(page,"roc3d.audio().vehicleMix?.load.gain<.18&&roc3d.audio().vehicleMix.road.gain>0",30000);coast=diag(page)["vehicleMix"]
-        assert loaded["load"]["gain"]>coast["load"]["gain"],(loaded,coast)
-        res["tests"]["accelerate-coast"]={"loaded":loaded,"coast":coast}
-        page.keyboard.down("s");check(page,"roc3d.audio().vehicleMix?.skid.gain>.02",30000);braking=diag(page)["vehicleMix"]
-        # Come to rest and allow the previous hard-braking smoke/loop to decay.
-        # A successful new burnout cannot accidentally reuse its old audible skid.
-        check(page,"Math.abs(roc3d.ow().car.vx)<.5",30000);page.keyboard.up("s")
-        check(page,"roc3d.ow().tireFX.puffs===0&&roc3d.audio().vehicleMix?.skid.gain<.02",45000)
+        # Stationary burnout first, immediately after actual boarding.
+        # No preceding motion, braking sound or smoke can satisfy this check.
+        check(page,"roc3d.ow().tireFX.puffs===0&&roc3d.audio().vehicleMix?.skid.gain<.02&&Math.hypot(roc3d.ow().car.vx,roc3d.ow().car.vy)<.5",30000)
         before_burn=page.evaluate("()=>({speed:Math.hypot(roc3d.ow().car.vx,roc3d.ow().car.vy),puffs:roc3d.ow().tireFX.puffs,mix:roc3d.audio().vehicleMix})")
         page.keyboard.down("w");page.keyboard.down("Space")
         check(page,"roc3d.ow().tireFX.puffs>=3&&roc3d.audio().vehicleMix?.skid.gain>.08&&Math.hypot(roc3d.ow().car.vx,roc3d.ow().car.vy)<2.6",90000)
         burn=page.evaluate("()=>({speed:Math.hypot(roc3d.ow().car.vx,roc3d.ow().car.vy),puffs:roc3d.ow().tireFX.puffs,mix:roc3d.audio().vehicleMix})")
-        page.keyboard.up("Space");page.keyboard.up("w");check(page,"roc3d.audio().vehicleMix?.skid.gain<.02",40000)
-        res["tests"]["tyres"]={"braking":braking,"beforeBurn":before_burn,"burnout":burn,"recovered":diag(page)["vehicleMix"]}
+        page.keyboard.up("Space");page.keyboard.up("w")
+        check(page,"roc3d.ow().tireFX.puffs===0&&roc3d.audio().vehicleMix?.skid.gain<.02",45000)
+        recovered=diag(page)["vehicleMix"]
+        res["tests"]["tyres"]={"beforeBurn":before_burn,"burnout":burn,"recovered":recovered};save();print("Fresh low-speed burnout",burn,flush=True)
+        page.keyboard.down("w");check(page,"roc3d.ow().car.vx>6&&roc3d.audio().vehicleMix?.load.gain>.15",90000);loaded=diag(page)["vehicleMix"];page.keyboard.up("w")
+        check(page,"roc3d.audio().vehicleMix?.load.gain<.18&&roc3d.audio().vehicleMix.road.gain>0",30000);coast=diag(page)["vehicleMix"]
+        assert loaded["load"]["gain"]>coast["load"]["gain"],(loaded,coast)
+        res["tests"]["accelerate-coast"]={"loaded":loaded,"coast":coast};save()
+        # Brake from measured forward speed, not a variably slow coast.
+        page.keyboard.down("w");check(page,"roc3d.ow().car.vx>8",45000);page.keyboard.up("w")
+        page.keyboard.down("s");check(page,"roc3d.audio().vehicleMix?.skid.gain>.02",30000);braking=diag(page)["vehicleMix"];page.keyboard.up("s")
+        res["tests"]["tyres"]["braking"]=braking
         capture(page,"vehicle-actual-mix");assert not res["errors"] and not failed,(res["errors"],failed)
         res["final"]=diag(page);assert res["final"]["unavailableRecordings"]==0 and res["final"]["activeVoices"]<=res["final"]["maxVoices"]
         save();print("Actual regional field recordings, movement, pause, doors, cabin, vehicle load/coast and grounded tyre audio passed",flush=True);b.close()
