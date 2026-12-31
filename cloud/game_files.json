@@ -194,6 +194,7 @@
   "/tree_inventory.mjs": "tree_inventory.mjs",
   "/vendor/grass-scan.jpg": "vendor/grass-scan.jpg",
   "/vendor/grass-normal.jpg": "vendor/grass-normal.jpg",
+  "/story_act_one.mjs": "story_act_one.mjs",
   "/story_campaign.mjs": "story_campaign.mjs",
   "/story_core.mjs": "story_core.mjs",
   "/story_menu.mjs": "story_menu.mjs",

@@ -15,7 +15,8 @@ if (matchMedia('(pointer:coarse)').matches || new URLSearchParams(location.searc
       b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (hold === 'toggle') { lock = !lock; b.classList.toggle('on', lock); press(key, lock); } else { b.classList.add('on'); press(key, true); } });
       const up = e => { e.preventDefault(); if (hold !== 'toggle') { b.classList.remove('on'); press(key, false); } }; b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); if(key==='k')b.addEventListener('click',e=>{if(e.detail===0){e.preventDefault();press(key,true);press(key,false);}}); d.append(b); } document.body.append(d); return d; };
   const press = (key, down) => dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', {key, bubbles: true}));
-  const act = mk('tc-act', [['Run', 'Shift', 'toggle'], ['Jump', ' '], ['View', 'v'], ['Use', 'e']]), top = mk('tc-top', [['Map', 'm'], ['Menu', 'Escape'], ['Phone', 'k']]), ring = document.createElement('div'); ring.id = 'tc-ring'; ring.hidden = true; ring.innerHTML = '<i></i>'; document.body.append(ring);
+  const act = mk('tc-act', [['Run', 'Shift', 'toggle'], ['Jump', ' '], ['View', 'v'], ['Use', 'e'], ['Punch', 'j']]), top = mk('tc-top', [['Map', 'm'], ['Menu', 'Escape'], ['Phone', 'k']]), ring = document.createElement('div'); ring.id = 'tc-ring'; ring.hidden = true; ring.innerHTML = '<i></i>'; document.body.append(ring);
+  const punch=act.querySelector?.('[aria-label="Punch"]');if(punch)punch.hidden=true;
   const view = document.getElementById('view'), held = new Set(); let stick = null, look = null; view.requestPointerLock = undefined;
   const want = (k, on) => { if (on === held.has(k)) return; on ? held.add(k) : held.delete(k); press(k, on); }, drop = () => ['w', 'a', 's', 'd'].forEach(k => want(k, false));
   view.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; view.setPointerCapture(e.pointerId); if (e.clientX < innerWidth*.45 && !stick) { stick = {id: e.pointerId, x: e.clientX, y: e.clientY}; ring.hidden = false; ring.style.left = e.clientX+'px'; ring.style.top = e.clientY+'px'; } else if (!look) look = {id: e.pointerId, x: e.clientX, y: e.clientY}; });
@@ -25,5 +26,5 @@ if (matchMedia('(pointer:coarse)').matches || new URLSearchParams(location.searc
   const end = e => { if (stick?.id === e.pointerId) { stick = null; ring.hidden = true; ring.firstChild.style.transform = ''; drop(); } if (!view.dataset.interior && look?.id === e.pointerId) look = null; };
   view.addEventListener('pointerup', end); view.addEventListener('pointercancel', end); addEventListener('blur', drop);
   // show the pads only while actually playing
-  setInterval(() => { const menu = !!document.querySelector('.gs-screen:not(.gs-hide)'), on = !!window.roc3d?.me?.ready && !menu && document.getElementById('gps-map')?.hidden !== false; act.hidden = top.hidden = !on; if (!on && !view.dataset.interior) drop(); }, 300);
+  setInterval(() => { const menu = !!document.querySelector('.gs-screen:not(.gs-hide)'), on = !!window.roc3d?.me?.ready && !menu && document.getElementById('gps-map')?.hidden !== false; act.hidden = top.hidden = !on;if(punch)punch.hidden=!window.roc3d?.ow()?.story?.fighting; if (!on && !view.dataset.interior) drop(); }, 300);
 }
