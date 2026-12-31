@@ -2701,7 +2701,7 @@ function placeFailureCamera(){
   SIGHT.value.copy(center);
 }
 window.rocUISound=uiSound;
-const gps=new window.GPS(()=>me.ready?{...me,driving:!!OW?.driving}:null,()=>world,()=>{keys.clear();if(document.pointerLockElement)document.exitPointerLock?.();},false,fastTravelWaypoint);
+const gps=new window.GPS(()=>me.ready?{...me,driving:!!OW?.driving}:null,()=>world,()=>{keys.clear();if(document.pointerLockElement)document.exitPointerLock?.();},false,(point,name)=>fastTravelWaypoint(point,name,{fromMap:true}),mapTravelUnavailable);
 const subway=createSubway(THREE,renderer,canvas,gps,{
  position:()=>me,
  canEnter:()=>me.ready&&!canvas.dataset.interior&&!REVIEW&&!controlsLocked()&&!SHELL?.paused&&!OW?.driving&&!OW?.carAction&&!OW?.story?.phoneOpen&&!OW?.wheelOpen,
@@ -3126,7 +3126,19 @@ travelEl.style.cssText = 'position:fixed;inset:0;z-index:20;background:#05080a;c
 document.body.append(travelEl);
 // Fast travel uses the same fade/stream path as emergency travel, but never
 // falls back to an unvalidated coordinate when the target fails to load.
-function fastTravelWaypoint(point,name) {
+function mapTravelUnavailable(){
+  if(storyInterior.active)return 'Return outside before fast travel.';
+  if(FLIGHT?.active)return 'Land and leave the aircraft first.';
+  if(subway.active)return 'Exit the subway before fast travel.';
+  if(!me.ready||!stream||controlsLocked()||REVIEW||SHELL?.paused)return 'Wait until free roam resumes.';
+  if(OW?.story?.enabled&&OW.story.story.state.active)return 'Finish or leave the active story mission first.';
+  if(OW?.sideMissions?.core.state.active||OW?.jobs?.active)return 'Finish or leave your active side activity first.';
+  if(OW?.driving||OW?.carAction)return 'Park and exit your vehicle before fast travel.';
+  if(me.action||impactBody)return 'Finish your current action first.';
+  return '';
+}
+function fastTravelWaypoint(point,name,{fromMap=false}={}) {
+  if(fromMap){const reason=mapTravelUnavailable();if(reason){toast(reason);return false;}}
   if(storyInterior.active){toast('Return outside before fast travel.');return false;}
   if(!me.ready||!stream||controlsLocked()||REVIEW||SHELL?.paused||!Array.isArray(point)||point.length!==2||!point.every(Number.isFinite))return false;
   const [x,y]=point;

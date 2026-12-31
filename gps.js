@@ -1,7 +1,7 @@
 'use strict';
 class GPS {
-  constructor(position, snapshot, onOpen=()=>{}, showMini=false,onFastTravel=null){
-    this.onFastTravel=onFastTravel;this.position=position;this.snapshot=snapshot;this.onOpen=onOpen;this.map=null;this.viewport=new MapViewport(()=>this.draw(),e=>{if(!this.target)this.status.textContent=e.message;});this.route=null;this.target=null;this.center=[0,0];this.scale=.01;this.lastTick=0;this.lastReroute=0;this.arrivalUntil=0;this.request=0;this.roadRequest=0;this.searchRequest=0;this.initialized=false;
+  constructor(position, snapshot, onOpen=()=>{}, showMini=false,onFastTravel=null,fastTravelUnavailable=null){
+    this.onFastTravel=onFastTravel;this.fastTravelUnavailable=fastTravelUnavailable;this.position=position;this.snapshot=snapshot;this.onOpen=onOpen;this.map=null;this.viewport=new MapViewport(()=>this.draw(),e=>{if(!this.target)this.status.textContent=e.message;});this.route=null;this.target=null;this.center=[0,0];this.scale=.01;this.lastTick=0;this.lastReroute=0;this.arrivalUntil=0;this.request=0;this.roadRequest=0;this.searchRequest=0;this.initialized=false;
     this.box=document.createElement('section');this.box.id='gps-map';this.box.hidden=true;
     this.box.innerHTML=`
       <header>
@@ -14,7 +14,6 @@ class GPS {
           <button id="gps-center">My location</button><button id="gps-fit">Overview</button>
           <button id="gps-minus" aria-label="Zoom out">−</button><button id="gps-plus" aria-label="Zoom in">+</button>
         </div>
-        <button id="gps-travel" hidden>Fast Travel to Waypoint</button>
         <button id="gps-close" aria-label="Close map">Close</button>
       </header>
       <div class="gps-main">
@@ -27,6 +26,7 @@ class GPS {
         </details>
       </div>
       <div class="gps-bar"><span id="gps-status" role="status">Click to place a waypoint. Click the pin to clear it.</span>
+        <div class="gps-travel-action"><span id="gps-travel-reason" role="status">Select a waypoint on the map.</span><button id="gps-travel" disabled aria-describedby="gps-travel-reason">Fast Travel <kbd>△ / Y</kbd></button></div>
         <span class="gps-help">Drag to pan · Scroll to zoom</span>
       </div>`;
     document.body.append(this.box);
@@ -35,7 +35,7 @@ class GPS {
     document.body.append(this.hud);this.mini=this.hud.querySelector('canvas');this.showMini=showMini;this.miniViewport=new MapViewport(()=>{});
     const el=id=>document.getElementById(id);
     this.canvas=el('gps-canvas');this.ctx=this.canvas.getContext('2d');this.status=el('gps-status');this.results=el('gps-results');
-    this.travelButton=el('gps-travel');this.travelButton.onclick=()=>this.fastTravel();
+    this.travelButton=el('gps-travel');this.travelReason=el('gps-travel-reason');this.travelButton.onclick=()=>this.fastTravel();
     el('gps-close').onclick=()=>this.close();el('gps-center').onclick=()=>this.recenter();el('gps-fit').onclick=()=>this.fit();el('gps-plus').onclick=()=>this.zoom(1.5);el('gps-minus').onclick=()=>this.zoom(1/1.5);
     el('gps-search').oninput=e=>{clearTimeout(this.searchTimer);const query=e.target.value;++this.searchRequest;this.searchTimer=setTimeout(()=>this.search(query),250);};
     this.box.addEventListener('pointerdown',e=>{
@@ -163,10 +163,10 @@ class GPS {
   async navigate(point,name='',reroute=false){
     if(!reroute&&this.opened)window.rocUISound?.('waypoint');
     const p=this.position();if(!p){this.status.textContent='Wait for the player to spawn.';return;}
-    if(this.map&&!this.map.contains(...point)){this.status.textContent='Outside the ROC Bottom story region.';return;}
-    const mode=p.driving?'drive':'walk';this.requestedMode=mode;const request=++this.request;this.routing=request;this.lastRouteStart=[p.x,p.y];if(!reroute){this.arrivalUntil=0;this.pin=[...point];this.target=null;this.route=null;this.hud.hidden=true;this.draw();this.status.textContent=mode==='walk'?'Calculating walking route…':'Calculating driving route…';}
+    if(this.map&&!this.map.contains(...point)){if(!reroute){this.clear(true);this.travelSelectionError='Outside the playable map.';this.draw();}this.status.textContent='Outside the ROC Bottom story region.';return;}
+    const mode=p.driving?'drive':'walk';this.requestedMode=mode;this.travelSelectionError='';const request=++this.request;this.routing=request;this.lastRouteStart=[p.x,p.y];if(!reroute){this.arrivalUntil=0;this.pin=[...point];this.target=null;this.route=null;this.hud.hidden=true;this.draw();this.status.textContent=mode==='walk'?'Calculating walking route…':'Calculating driving route…';}
     try{const route=await this.api('route',{start:JSON.stringify([p.x,p.y]),end:JSON.stringify(point),mode});if(request!==this.request)return;this.target=route.destination;this.route=route;this.name=route.approach==='airport-public'?route.destination_name:name||route.destination_name;this.lastReroute=performance.now();this.progress=0;this.guide();this.draw();}
-    catch(e){if(request===this.request){this.target=null;this.route=null;this.hud.hidden=true;this.status.textContent='Waypoint marked. '+e.message;this.draw();}}finally{if(this.routing===request)this.routing=null;}
+    catch(e){if(request===this.request){this.target=null;this.route=null;this.hud.hidden=true;this.status.textContent='Waypoint marked. '+e.message;this.draw();}}finally{if(this.routing===request){this.routing=null;this.refreshTravel();}}
   }
   fastTravelPoint(){
     if(!this.onFastTravel||!this.pin||!this.route)return null;
@@ -176,14 +176,32 @@ class GPS {
     if(separate&&(this.route.approach==='airport-public'||Math.hypot(point[0]-this.pin[0],point[1]-this.pin[1])>20.000001))return null;
     return {point,name:separate?this.route.fast_travel_name||'Nearby public road':this.name,separate};
   }
-  canFastTravel(){return !!this.fastTravelPoint();}
+  travelEligibility(){
+    if(!this.onFastTravel)return 'Fast travel is not available in this mode.';
+    const blocked=this.fastTravelUnavailable?.();if(blocked)return blocked;
+    if(this.travelSelectionError)return this.travelSelectionError;
+    if(!this.pin)return 'Select a waypoint on the map.';
+    if(this.routing&&!this.route)return 'Finding a safe road approach…';
+    if(!this.route)return 'No mapped route. Try a nearby public street.';
+    const arrival=this.fastTravelPoint();
+    if(!arrival)return this.route.approach==='airport-public'?'Airport airfield is not a travel destination. Select a public street.':'Select a waypoint closer to a public road.';
+    return '';
+  }
+  refreshTravel(){
+    if(!this.travelButton||!this.travelReason)return;
+    const reason=this.travelEligibility(),arrival=this.fastTravelPoint();
+    this.travelButton.disabled=!!reason;
+    this.travelButton.title=reason||'Fast travel to the selected safe public approach';
+    this.travelReason.textContent=reason||(arrival?.separate?'Arrive at nearby public road · '+arrival.name:'Ready · '+(arrival?.name||'Selected waypoint'));
+  }
+  canFastTravel(){return !this.travelEligibility()&&!!this.fastTravelPoint();}
   fastTravel(){
-    const arrival=this.fastTravelPoint();if(!arrival)return false;
+    const arrival=this.fastTravelPoint();if(!this.canFastTravel()||!arrival){this.refreshTravel();return false;}
     const accepted=this.onFastTravel([...arrival.point],arrival.name);
     if(!accepted){this.status.textContent="Fast travel unavailable here. Choose a developed street and try again.";return false;}
     this.clear(true);this.close(true);return true;
   }
-  clear(silent=false){if(this.pin&&this.opened&&!silent)window.rocUISound?.('ui-close');++this.request;this.routing=null;this.arrivalUntil=0;this.pin=null;this.target=null;this.route=null;this.hud.hidden=true;this.status.textContent='Waypoint cleared. Click to place another.';this.draw();}
+  clear(silent=false){if(this.pin&&this.opened&&!silent)window.rocUISound?.('ui-close');++this.request;this.routing=null;this.travelSelectionError='';this.arrivalUntil=0;this.pin=null;this.target=null;this.route=null;this.hud.hidden=true;this.status.textContent='Waypoint cleared. Click to place another.';this.draw();}
   drawRoute(ctx,project){
     if(!this.route?.points.length)return;
     const points=this.route.points.slice(this.progress||0);
@@ -209,7 +227,7 @@ class GPS {
     if(full)RegionMap.chrome(ctx,w,h,scale);
   }
   draw(){if(!this.opened)return;
-    const arrival=this.fastTravelPoint();this.travelButton.hidden=!arrival;this.travelButton.title=arrival?.separate?"Travel to nearby mapped public road; walking route is unchanged":"Fast travel to waypoint";
+    this.refreshTravel();
     if(this.pointer)this.cursor(this.pointer);
     const source=this.box.querySelector('.gps-source');
     if(this.viewport.key)source.textContent=this.viewport.referenceRoads?'Census TIGER 2026 · Routes follow mapped public roads and paths.':'Showing developed streets only.';
@@ -242,12 +260,13 @@ class GPS {
       if(input.pressed('menu','back'))this.close();
       else if(input.pressed('menu','confirm')){this.cursor();this.togglePin(this.center);}
       else if(input.edge('b2'))this.clear();
+      else if(input.edge('b3'))this.fastTravel();
       const x=(input.current.a1||0)-(input.current.a0||0),y=(input.current.a2||0)-(input.current.a3||0),z=(input.current.a6||0)-(input.current.a7||0);
       if(x||y||z)this.cursor();
       if(x||y){this.center=[this.center[0]+x*dt*230/this.scale,this.center[1]+y*dt*230/this.scale];this.changed();}
       if(z)this.zoom(Math.exp(z*dt*1.6));
     }
-    if(now-this.lastTick>700){this.lastTick=now;this.guide(now);}
+    if(now-this.lastTick>700){this.lastTick=now;this.guide(now);if(this.opened)this.refreshTravel();}
     return this.opened;
   }
 }

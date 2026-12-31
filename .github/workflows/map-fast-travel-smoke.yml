@@ -1,0 +1,45 @@
+name: One-shot actual map fast travel smoke
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: roc-map-fast-travel-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  actual-browser:
+    if: github.head_ref == 'dot/map-fast-travel-ui'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: |
+          python -m pip install playwright
+          if ! command -v google-chrome && ! command -v chromium; then
+            python -m playwright install chromium
+          fi
+      - name: Overlay exact candidate runtime onto complete published map
+        run: |
+          mkdir -p work
+          git clone --single-branch --branch gh-pages --depth 1 https://github.com/cdoherty21/ROC_Bottom.git work/live
+          git -C work/live fetch --depth=1 origin 05d5e0a45e943be2f136a861ef67088b21b0c9c4
+          git -C work/live checkout --detach 05d5e0a45e943be2f136a861ef67088b21b0c9c4
+          python qa/stage_published_runtime.py
+      - name: Desktop and touch map travel
+        run: python qa/check_map_fast_travel.py work/main-fixture qa-map-travel-output
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: map-fast-travel-screens
+          path: qa-map-travel-output
+          retention-days: 1
+          if-no-files-found: ignore
