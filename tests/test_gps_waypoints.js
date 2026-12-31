@@ -259,3 +259,25 @@ test('unresolved source bridge stays visible but cannot be routed or snapped acr
  const detour=new window.ROCGps.RoadGraph([...features,road([[100,0],[100,50],[200,50],[200,0]])]);
  assert.equal(detour.route([0,0],[300,0]).distance_m,400);
 });
+
+test('map fast-travel action remains visible and explains pending, blocked and valid states',()=>{
+ const gps=Object.create(window.GPS.prototype),calls=[];
+ Object.assign(gps,{onFastTravel:(point,name)=>{calls.push([point,name]);return true;},travelButton:{},travelReason:{},status:{},map:{contains:(x,y)=>x>=0&&y>=0},clear(){this.pin=this.target=this.route=null;},close(){this.closed=true;}});
+ gps.refreshTravel();assert.equal(gps.travelButton.disabled,true);assert.match(gps.travelReason.textContent,/Select a waypoint/);
+ gps.pin=[4,5];gps.routing=1;gps.refreshTravel();assert.match(gps.travelReason.textContent,/Finding/);
+ gps.routing=null;gps.refreshTravel();assert.match(gps.travelReason.textContent,/No mapped route/);
+ gps.target=[6,7];gps.route={points:[[0,0],[6,7]]};gps.name='Main St';gps.refreshTravel();assert.equal(gps.travelButton.disabled,false);assert.match(gps.travelReason.textContent,/Ready.*Main St/);
+ gps.fastTravelUnavailable=()=> 'Finish the active story mission first.';
+ gps.refreshTravel();assert.equal(gps.travelButton.disabled,true);assert.match(gps.travelReason.textContent,/story mission/);
+ assert.equal(gps.fastTravel(),false);assert.equal(calls.length,0);
+ gps.fastTravelUnavailable=()=>'';assert.equal(gps.fastTravel(),true);assert.equal(calls.length,1);
+});
+
+test('favorite map markers snap to their existing public approach and can be clicked, while other pins still route normally',()=>{
+ const gps=Object.create(window.GPS.prototype),calls=[];
+ Object.assign(gps,{destinations:[{id:'home',name:'The Crescent Compound',point:[100,100]},{id:'casino',name:'The House Always Wins',point:[400,400]}],scale:.5,map:{contains:()=>true},pin:null,navigate:(p,n)=>calls.push([p,n]),changed(){}});
+ assert.equal(gps.destinationAt([102,101]).id,'home');
+ gps.togglePin([103,104]);gps.togglePin([270,270]);gps.selectDestination(gps.destinations[1],true);
+ assert.deepEqual(calls,[[[100,100],'The Crescent Compound'],[[270,270],undefined],[[400,400],'The House Always Wins']]);
+ assert.deepEqual(gps.center,[400,400]);
+});

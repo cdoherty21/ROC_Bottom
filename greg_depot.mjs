@@ -4,8 +4,8 @@ export const GREG_DEPOT=Object.freeze({
  name:"Greg’s Plow Palace", road:[11327.799,-5278.105], entrance:[11230,-5336],
  bounds:[11204,-5400,11325,-5328], warehouse:[11212,-5366,11248,-5339],
  yard:[11205,-5397,11318,-5332], drive:[11310,-5349,11325,-5338],
- rigs:[[11260,-5360],[11268,-5360],[11276,-5360],[11284,-5360],[11292,-5360],[11300,-5360]],
- bins:[[11256,-5388],[11268,-5388],[11280,-5388]], attachments:[[11254,-5376],[11264,-5376]]
+ rigs:[[11260,-5370],[11268,-5370],[11276,-5370],[11284,-5370],[11292,-5370],[11300,-5370]],
+ bins:[[11256,-5388],[11268,-5388],[11280,-5388]], attachments:[[11254,-5380],[11264,-5380]]
 });
 export const contains=(r,x,y)=>x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3];
 export const depotCleared=(x,y)=>contains(GREG_DEPOT.yard,x,y)||contains(GREG_DEPOT.drive,x,y);
@@ -36,8 +36,9 @@ export function buildGregDepot(T,{bounds,ground,group,addSupport,disposables,col
  const g0=(x,y)=>ground(x,y)+.18;
  const [l,s,r,n]=p.warehouse,wx=(l+r)/2,wy=(s+n)/2;
  if(owns(wx,wy)){
- const z=g0(wx,wy),w=r-l,len=n-s;
- box(wx,wy,z+3,w,6,len,0x536575);slab(wx,wy,w,len,6.1);
+ const samples=[l,wx,r].flatMap(x=>[s,wy,n].map(y=>ground(x,y))),base=Math.min(...samples)-.12,z=Math.max(...samples)+.18,w=r-l,len=n-s;
+ box(wx,wy,(z+base)/2,w,z-base,len,0x918b7d);
+ box(wx,wy,z+3,w,6,len,0x536575);colliders.push({f:{id:'greg-workshop',kind:'building',tags:{}},rings:[rect(wx,wy,w,len)],box:[l,s,r,n],base,top:z+6.35});
  box(wx,wy,z+6.15,w+.7,.38,len+.7,0x323c44);
  box(wx,wy,z+.35,w+.04,.7,len+.04,0x918b7d);
  // Ribbed standing-seam siding, roll-up corrugation, yellow protective bollards.
@@ -83,7 +84,7 @@ export function buildGregDepot(T,{bounds,ground,group,addSupport,disposables,col
  box(x,y-.2,z+.49,8.8,.98,4.6,0xbbb6a4);slab(x,y,10,5.8,2.4);
  }
  for(const [x,y] of p.attachments)if(owns(x,y)){const z=g0(x,y);for(let i=0;i<3;i++)box(x,y+i*.12,z+.25+i*.2,3.8,.25,.12,0xe0a526);box(x,y-.5,z+.32,.72,.3,.85,0x373d40);slab(x,y,4,.85,1);}
- for(let x=11254;x<=11306;x+=8)if(owns(x,-5353))for(let i=0;i<2;i++)box(x,-5353-i*7,g0(x,-5353-i*7)+.025,.1,.035,5.8,0xd8d1ae);
+ for(let x=11254;x<=11306;x+=8)if(owns(x,-5363))for(let i=0;i<2;i++)box(x,-5363-i*7,g0(x,-5363-i*7)+.025,.1,.035,5.8,0xd8d1ae);
  // Capped batches by material and solid type, not hundreds of meshes.
  for(const {material,boxes,cyl} of bags.values())for(const [items,geometry] of [[boxes,new T.BoxGeometry(1,1,1)],[cyl,new T.CylinderGeometry(.5,.5,1,16).rotateZ(Math.PI/2)]]){
  if(!items.length){geometry.dispose();continue;}const mesh=new T.InstancedMesh(geometry,material,items.length),matrix=new T.Matrix4(),q=new T.Quaternion(),up=new T.Vector3(0,1,0);

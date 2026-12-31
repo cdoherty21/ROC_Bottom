@@ -84,7 +84,7 @@ import {CameraRig} from '/camera_rig.js';
 import {createFlight, RAMP} from '/flight3d.js';
 import {createStreetHorizon} from '/street_horizon3d.js';
 import {streetHorizonProfile} from '/street_horizon_core.mjs';
-import {Footsteps,configureSound,quietWorld,failureLowPass,soundCue,uiSound,sceneAudio,setAudioQuality,audioDiagnostics} from '/sfx.js';
+import {Footsteps,snowFootstepSurface,configureSound,quietWorld,failureLowPass,soundCue,uiSound,sceneAudio,setAudioQuality,audioDiagnostics} from '/sfx.js';
 import {makeHuman, Animator, CONNOR} from '/connor.js';
 
 const $ = id => document.getElementById(id);
@@ -2509,7 +2509,7 @@ function settleStartupActor(now){
 }
 
 const RADIUS = 0.35;
-physics.onBreakaway=(b,angle)=>{if(b.breakawayKind==='sapling')tipTree(b.x,b.y,angle);else if(b.breakawayKind==='meter')tipMeter(b.x,b.y,angle);physicsSceneRevision++;};
+physics.onBreakaway=(b,angle)=>{if(b.breakawayKind==='sapling'){tipTree(b.x,b.y,angle);soundCue('sapling-snap',{gain:.48,cooldown:.13});}else if(b.breakawayKind==='meter'){tipMeter(b.x,b.y,angle);soundCue('meter-fall',{gain:.55,cooldown:.13});}physicsSceneRevision++;};
 
 function colliderHit(x, y, z, radius=RADIUS) {
   if (SHARED?.hit(x, y, z, radius)) return true;
@@ -2704,7 +2704,22 @@ function placeFailureCamera(){
   SIGHT.value.copy(center);
 }
 window.rocUISound=uiSound;
-const gps=new window.GPS(()=>me.ready?{...me,driving:!!OW?.driving}:null,()=>world,()=>{keys.clear();if(document.pointerLockElement)document.exitPointerLock?.();},false,fastTravelWaypoint);
+const gps=new window.GPS(()=>me.ready?{...me,driving:!!OW?.driving}:null,()=>world,()=>{keys.clear();if(document.pointerLockElement)document.exitPointerLock?.();},false,(point,name)=>fastTravelWaypoint(point,name,{fromMap:true}),mapTravelUnavailable);
+// Curated game destinations are only existing public street approach anchors;
+// fictional base names do not expose any private address, structure or entrance.
+gps.setDestinations([
+  {id:'crescent',name:'The Crescent Compound',area:'Fairport',point:ACT_ONE_SITES.a1Home.road},
+  {id:'mario',name:'Mario’s Lawn of Luxury',area:'Webster',point:ACT_ONE_SITES.a1Mario.road},
+  {id:'rsf',name:'The Fridge Factory',area:'RSF North Street',point:ACT_ONE_SITES.a1Depot.road},
+  {id:'casino',name:'The House Always Wins',area:'Genesee Crown downtown',point:ACT_ONE_SITES.a1Casino.road},
+  {id:'pete',name:'Pete’s Easy Money',area:'Irondequoit',point:ACT_ONE_SITES.a1Pete.road},
+  {id:'liberty',name:'Liberty Pole',area:'Downtown',point:[-689.763,527.321]},
+  {id:'highfalls',name:'High Falls',area:'Commercial Street public approach',point:[-1512.285,872.215]},
+  {id:'beach',name:'Ontario Beach & Pier',area:'Beach Avenue public approach',point:[-680.410,11765.558]},
+  {id:'lift',name:'Fairport Lift Bridge',area:'North Main Street public approach',point:[12362.724,-6056.662]},
+  {id:'bay',name:'Irondequoit Bay',area:'Smith Road public approach',point:[6650.326,3911.350]},
+  {id:'greg',name:'Greg’s Plow Palace',area:'Fairport',point:[11327.799,-5278.105]}
+]);
 const subway=createSubway(THREE,renderer,canvas,gps,{
  position:()=>me,
  canEnter:()=>me.ready&&!canvas.dataset.interior&&!REVIEW&&!controlsLocked()&&!SHELL?.paused&&!OW?.driving&&!OW?.carAction&&!OW?.story?.phoneOpen&&!OW?.wheelOpen,
@@ -2867,14 +2882,14 @@ let lookTarget = null; // where Connor's head turns (play3d sets it from points 
 function surfaceAt(x,y,z=me.z){
   const w=Water.waterAt(x,y),deck=Water.deckAt(x,y,z+.35);
   if(sibleyHall.height(x,y,z)!==null)return 'concrete';
-  const damp=WEATHER&&WET.value>.4?'-wet':'';
+  const damp=WEATHER&&WET.value>.4?'-wet':'',covered=base=>snowFootstepSurface(base+damp,SNOW.value);
   if(deck!==null&&Math.abs(z-deck)<.45){const rd=Water.roadDeckAt(x,y,z+.35);return (rd!==null&&Math.abs(z-rd)<.45?'asphalt':'concrete')+damp;}
   if(w&&z<w.level+.15)return 'water';
-  if(!world||!stream)return 'grass'+damp;
+  if(!world||!stream)return covered('grass');
   const size=world.size,cx=Math.floor(x/size),cy=Math.floor(y/size),tile=stream.cache.get(`${size}:${cx}:${cy}`),local=[x-cx*size,y-cy*size];
   if(tile?.streets){
-    const kind=groundSurfaceAt(x,y,true);if(kind==='sidewalk')return 'concrete'+damp;if(kind==='vehicle')return 'asphalt'+damp;
-    for(const q of tile.streets){if(!['bike','plaza'].includes(q.kind)||!q.rings?.length)continue;if(insideRing(...local,q.rings[0])&&!q.rings.slice(1).some(h=>insideRing(...local,h)))return (q.kind==='plaza'?'concrete':'asphalt')+damp;}
+    const kind=groundSurfaceAt(x,y,true);if(kind==='sidewalk')return covered('concrete');if(kind==='vehicle')return covered('asphalt');
+    for(const q of tile.streets){if(!['bike','plaza'].includes(q.kind)||!q.rings?.length)continue;if(insideRing(...local,q.rings[0])&&!q.rings.slice(1).some(h=>insideRing(...local,h)))return covered(q.kind==='plaza'?'concrete':'asphalt');}
   }else{
     let sidewalk=false;
     for(const f of tile?.features||[]){
@@ -2885,12 +2900,12 @@ function surfaceAt(x,y,z=me.z){
       for(let i=1;i<(f.points?.length||0);i++){
         const [ax,ay]=f.points[i-1],[bx,by]=f.points[i],dx=bx-ax,dy=by-ay,len=Math.hypot(dx,dy);if(len<.01)continue;
         const u=((x-ax)*dx+(y-ay)*dy)/len,v=((y-ay)*dx-(x-ax)*dy)/len;if(u<0||u>len||Math.abs(v)>half+1.8)continue;
-        if(Math.abs(v)<=half){if(!path)return 'asphalt'+damp;sidewalk=true;}
+        if(Math.abs(v)<=half){if(!path)return covered('asphalt');if(['gravel','fine_gravel','compacted','pebblestone'].includes(t.surface))return covered('gravel');if(['earth','dirt','ground','sand'].includes(t.surface))return covered('dirt');sidewalk=true;}
         else if(hasWalk&&(v>0?t.sidewalk!=='right':t.sidewalk!=='left'))sidewalk=true;
       }
-    }if(sidewalk)return 'concrete'+damp;
+    }if(sidewalk)return covered('concrete');
   }
-  return 'grass'+damp;
+  return covered('grass');
 }
 function update(dt) {
   if (!me.ready || failure.active || TRAVEL) return;
@@ -3129,7 +3144,19 @@ travelEl.style.cssText = 'position:fixed;inset:0;z-index:20;background:#05080a;c
 document.body.append(travelEl);
 // Fast travel uses the same fade/stream path as emergency travel, but never
 // falls back to an unvalidated coordinate when the target fails to load.
-function fastTravelWaypoint(point,name) {
+function mapTravelUnavailable(){
+  if(storyInterior.active)return 'Return outside before fast travel.';
+  if(FLIGHT?.active)return 'Land and leave the aircraft first.';
+  if(subway.active)return 'Exit the subway before fast travel.';
+  if(!me.ready||!stream||controlsLocked()||REVIEW||SHELL?.paused)return 'Wait until free roam resumes.';
+  if(OW?.story?.enabled&&OW.story.story.state.active)return 'Finish or leave the active story mission first.';
+  if(OW?.sideMissions?.core.state.active||OW?.jobs?.active)return 'Finish or leave your active side activity first.';
+  if(OW?.driving||OW?.carAction)return 'Park and exit your vehicle before fast travel.';
+  if(me.action||impactBody)return 'Finish your current action first.';
+  return '';
+}
+function fastTravelWaypoint(point,name,{fromMap=false}={}) {
+  if(fromMap){const reason=mapTravelUnavailable();if(reason){toast(reason);return false;}}
   if(storyInterior.active){toast('Return outside before fast travel.');return false;}
   if(!me.ready||!stream||controlsLocked()||REVIEW||SHELL?.paused||!Array.isArray(point)||point.length!==2||!point.every(Number.isFinite))return false;
   const [x,y]=point;

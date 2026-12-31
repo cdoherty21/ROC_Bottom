@@ -6,7 +6,8 @@ from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright
 out=Path('qa-greg-depot-output');out.mkdir(exist_ok=True)
 base=os.environ.get('ROC_QA_SITE','https://cdoherty21.github.io/ROC_Bottom/').rstrip('/')+'/'
-version=json.load(urllib.request.urlopen(base+'release.json?qa='+str(time.time_ns()),timeout=60))['version']
+release=json.load(urllib.request.urlopen(base+'release.json?qa='+str(time.time_ns()),timeout=60));print('published baseline',release,flush=True)
+version=release['version']
 paths=['play3d.js','greg_depot.mjs','open_world.js','story_interior_core.mjs','story_interior_art.mjs','story_interior_runtime.js']
 def rewrite(s):
     s=re.sub(r"(['\"])(/[\w./-]+\.(?:js|mjs|json|css|jpg))(?=['\"?])",lambda m:m[1]+'.'+m[2].replace('.mjs','.js'),s)
@@ -31,34 +32,47 @@ with sync_playwright() as p:
  results={}
  for label in ['before','after']:
   page=browser.new_page(viewport={'width':1000,'height':650},device_scale_factor=1);errs=[];page.on('pageerror',lambda x:errs.append(str(x)))
-  selected=modules if label=='after' else baseline
+  selected=modules if label=='after' else {}
+  print(label,'opening',flush=True)
+  page.on('pageerror',lambda x:print(label,'PAGE ERROR',x,flush=True))
+  page.on('console',lambda m:print(label,'console',m.type,m.text[:350],flush=True) if m.type=='error' else None)
   if selected:page.route(re.compile(r'/(?:play3d|greg_depot|open_world|story_interior_core|story_interior_art|story_interior_runtime)\.js(?:\?|$)'),lambda route:overlay(route,selected))
   try:
-   page.goto(base+'?quality=low&hold=1&fresh=1',wait_until='commit',timeout=120000)
-   page.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);page.evaluate("document.querySelector('#gs-free-roam').click()")
+   page.goto(base+'?quality=low&hold=1&fresh=1&start=0',wait_until='commit',timeout=120000)
+   page.wait_for_function("window.roc3d&&roc3d.shell()",timeout=150000);print(label,'runtime',flush=True)
    page.wait_for_function('roc3d?.me?.ready&&roc3d.ow()?.car?.placed&&!roc3d.shell()?.opaqueMenu',timeout=240000)
    page.evaluate("()=>roc3d.respawnAt({x:11327.799,y:-5278.105,name:'Whitney Road'},[])")
    page.wait_for_function("roc3d.me.ready&&!roc3d.travel()&&roc3d.chunks.get('256:44:-21')?.group",timeout=240000)
    page.wait_for_function("roc3d.chunks.get('256:43:-21')?.group&&roc3d.chunks.get('256:44:-22')?.group",timeout=120000)
    page.wait_for_timeout(1500)
+   print(label,'tiles',page.evaluate('[...roc3d.chunks.keys()]'),flush=True)
    results[label]={}
-   for name,view in [('aerial',[11310,-5315,32,11255,-5365]),('yard',[11308,-5339,2.1,11265,-5360]),('warehouse',[11228,-5324,2.1,11230,-5353])]:
+   for name,view in [('aerial',[11310,-5315,32,11255,-5365]),('yard',[11308,-5347,3.3,11265,-5370]),('warehouse',[11228,-5324,2.1,11230,-5353])]:
     r=page.evaluate(snap,view);(out/(label+'-'+name+'.png')).write_bytes(base64.b64decode(r.pop('png')));results[label][name]=r
    if label=='after':
     assert results[label]['yard']['meshes']>0
+    # Start in the modeled yard approach, board actual player car, drive a clear
+    # portion of the parking apron, then continue to the warehouse on foot.
+    f=page.evaluate("""()=>{const R=roc3d,O=R.ow(),c=O.car,m=R.me,x=11304,y=-5343,h=Math.PI,z=R.vehicleGroundAt(x,y),px=x,py=y+2,g=R.walkGround(px,py);Object.assign(c,{x,y,z,heading:h,speed:0,vx:0,vy:0,r:0,health:100,placed:true,engine:false,fuelLitres:30});Object.assign(m,{x:px,y:py,z:g,drawZ:g,heading:h,grounded:true,vx:0,vy:0,vz:0,speed:0});R.keys.clear();return {x,y,z,blocked:R.colliderHit(x,y,z+.6)};}""");assert not f['blocked'],f
+    page.evaluate('()=>roc3d.ow().enterCar()');page.wait_for_function('roc3d.ow().driving&&!roc3d.ow().carAction',timeout=30000)
+    r=page.evaluate("""()=>{const R=roc3d,O=R.ow(),c=O.car,x=c.x,y=c.y;R.keys.add('w');try{for(let i=0;i<300;i++){R.step(1/60);if(x-c.x>=14)break;}}finally{R.keys.clear()}return {travel:Math.hypot(c.x-x,c.y-y),health:c.health};}""");assert r['travel']>=10 and r['health']==100,r;results[label]['drive']=r
+    page.evaluate('()=>{const O=roc3d.ow();O.car.speed=0;O.car.vx=O.car.vy=0;O.stopCar?.();}');page.keyboard.press('e');page.wait_for_function('!roc3d.ow().driving&&!roc3d.ow().carAction',timeout=30000)
     fixture=page.evaluate("""()=>{const R=roc3d,m=R.me,x=11230,y=-5336,z=R.walkGround(x,y);Object.assign(m,{x,y,z,drawZ:z,heading:-Math.PI/2,vx:0,vy:0,vz:0,speed:0,grounded:true});return{z,blocked:R.characterSolid(x,y,z,{includeOccupied:true}),wall:R.characterSolid(11230,-5342,z,{includeOccupied:true})}}""");results[label]['entry']=fixture
     assert not fixture['blocked'] and fixture['wall'],fixture
     page.keyboard.press('e');page.wait_for_function("roc3d.storyInterior().id==='greg'",timeout=30000)
     page.wait_for_timeout(1000);page.screenshot(path=str(out/'after-workshop.png'))
     p0=page.evaluate("roc3d.storyInterior().position")
-    page.keyboard.down('w');page.wait_for_timeout(1900);page.keyboard.up('w')
+    page.keyboard.down('w');page.wait_for_timeout(3500);page.keyboard.up('w')
     p1=page.evaluate("roc3d.storyInterior().position");assert math.hypot(p1['x']-p0['x'],p1['z']-p0['z'])>1,(p0,p1)
     results[label]['indoorMovement']=[p0,p1]
-    page.keyboard.down('s');page.wait_for_timeout(1900);page.keyboard.up('s')
+    page.keyboard.down('s');page.wait_for_timeout(3500);page.keyboard.up('s')
     page.keyboard.press('e');page.wait_for_function("!roc3d.storyInterior().active",timeout=15000)
    assert not errs,errs
    (out/'results.json').write_text(json.dumps(results,indent=2))
   except BaseException:
+   print(label,'errors',errs,flush=True)
+   try:print(page.evaluate("({ready:window.roc3d?.me?.ready,shell:!!window.roc3d?.shell?.(),travel:!!window.roc3d?.travel?.(),body:document.body.innerText.slice(0,600)})"),flush=True)
+   except:pass
    try:page.screenshot(path=str(out/(label+'-failure.png')))
    except:pass
    raise
