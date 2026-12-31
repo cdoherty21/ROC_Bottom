@@ -161,12 +161,16 @@ export function build(out = path.join(WORK, 'site'), map = mapDir()) {
   const slides = fs.existsSync(artFolder) ? fs.readdirSync(artFolder).filter(f => /^\d+-[a-z0-9-]+\.(?:jpg|jpeg|webp|png)$/.test(f)).sort() : [];
   if (slides.length) {
     fs.mkdirSync(path.join(out,'artwork'), {recursive:true});
-    const marks = slides.map(f => {
+    const marks = slides.map((f,i) => {
       const content = fs.readFileSync(path.join(artFolder,f)), ext = path.extname(f);
       const file = 'loading-'+createHash('sha256').update(content).digest('hex').slice(0,10)+ext;
       fs.writeFileSync(path.join(out,'artwork',file),content); sum.update(content);
       const subject=f.replace(/^\d+-/,'').replace(/\.[^.]+$/,'');
-      return '<img alt="" draggable="false" src="./artwork/'+file+'" data-art="'+subject+'">';
+
+      // Keep one small existing poster as a no-script fallback. The real
+      // slideshow requests the selected frame and only one late lookahead,
+      // so a larger artwork library cannot compete with startup all at once.
+      return '<img alt="" draggable="false" decoding="async" fetchpriority="low" '+(i===0?'src':'data-src')+'="./artwork/'+file+'" data-art="'+subject+'">';
     });
     const layer = '<div class="roc-art-layer" aria-hidden="true">'+marks.join('')+'</div>';
     const index = path.join(out,'index.html');
