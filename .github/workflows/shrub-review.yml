@@ -18,7 +18,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 3
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -41,7 +42,7 @@ jobs:
           mv photoreal/index.json /tmp/index-after.json
       - name: Bake exact original shrub authoring at same quality
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: de21da3b7f24bafbbef20b49e21a044bedecae16
         run: |
           cp tools/photoreal/streetlife.py /tmp/streetlife-after.py
           git show "$BASE:tools/photoreal/streetlife.py" > tools/photoreal/streetlife.py
@@ -57,8 +58,18 @@ jobs:
           mv /tmp/cells-after photoreal/cells
           mv /tmp/index-after.json photoreal/index.json
           node tools/cloud.mjs build
-      - name: Actual REDD street and patio before and after (Low and Auto)
+      - name: Actual REDD street and patio before and after (Low)
         run: python qa/check_shrub_browser.py
+      - name: Preserve required Low screenshots immediately
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shrub-low-review
+          path: qa-shrub-output/low-*
+          retention-days: 1
+          if-no-files-found: ignore
+      - name: Actual REDD street and patio before and after (Auto)
+        run: python qa/check_shrub_browser.py --auto
       - name: Preserve screenshots and metrics
         if: always()
         uses: actions/upload-artifact@v4
