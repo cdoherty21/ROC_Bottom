@@ -275,7 +275,7 @@ export function createOpenWorld(api) {
   const playerDrive = api.physicsDrive||new PlayerVehicleController(), speedHud=createSpeedometer(document,undefined,()=>refuelCar());
   const carAudio = new VehicleAudio(), thump = new Footsteps();
   let signalClock=0,signalOn=false,lastGear=0;
-  let carDims = {len: 4, width: 1.78}, carLights = null, entering = null, boarding = null, ignition = 0, wreckSaid = false, hornHeld = false;
+  let carDims = {len: 4, width: 1.78}, carLights = null, entering = null, boarding = null, ignition = 0, wreckSaid = false, hornHeld = false, recoveryHint = false;
   // The player's car is a holder group, so the body can change when Connor borrows a traffic car (E).
   const carMesh = new THREE.Group(); root.add(carMesh);
   let carBody = null, occupant = null;
@@ -867,7 +867,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   }
   function stopCar() {
     tireFX.breakTrail();
-    car.speed = 0; ignition=0; speedHud.update(car,false);
+    car.speed = 0; ignition=0; recoveryHint=false;speedHud.update(car,false);
     car.pitch=car.roll=car.pv=car.rv=car.vz=0; playerDrive.initialized=false;
     for (const k of ['w', 'a', 's', 'd', ' ', 'h', 'arrowup','arrowdown','arrowleft','arrowright']) keys.delete(k);
     carAudio.horn(false); hornHeld=false; carAudio.stop(); car.engine = false; car.vx = car.vy = car.r = 0; car.lights = false; car.signal = 0;
@@ -1616,8 +1616,13 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       const steer = ai ? ai.steer : (keys.has('a') || keys.has('arrowleft') ? 1 : 0) - (keys.has('d') || keys.has('arrowright') ? 1 : 0) + pad('drive', 'left') - pad('drive', 'right');
       if (ignition > 0 && (ignition -= dt) <= 0 && car.health > 0 && car.fuelLitres>0) { car.engine = true; carAudio.start(carAudio.kind); }
       const hb = ai ? ai.handbrake : keys.has(' ') || pad('drive', 'brake') > .5;
-      const {impact,tireContacts,trailReset} = playerDrive.advance(car, {throttle: thr, brake: brk, steer: Math.max(-1, Math.min(1, steer)), handbrake: hb,rain:!!api.world?.().rain}, dt, carSolid, carDims,vehicleGroundAt,loaded);
+      const {impact,tireContacts,trailReset,broken=0} = playerDrive.advance(car, {throttle: thr, brake: brk, steer: Math.max(-1, Math.min(1, steer)), handbrake: hb,rain:!!api.world?.().rain}, dt, carSolid, carDims,vehicleGroundAt,loaded);
       if(trailReset)tireFX.breakTrail();
+      if(broken){carAudio.crash(1.5);api.shake?.(.10);input?.rumble('drive',.12,.18,110);}
+      // Once per overturn, no modal or permanent HUD clutter.
+      if(Math.cos(car.roll)<.38&&chassisSpeed(car)<2.4){
+        if(!recoveryHint){recoveryHint=true;toast('Rock left and right to roll the car upright.',3500);}
+      }else if(Math.cos(car.roll)>.75)recoveryHint=false;
       tireFX.ingest(tireContacts);
       if(car.fuelLitres<=0&&!car.fuelEmptyNotified){car.fuelEmptyNotified=true;car.engine=false;carAudio.stop();soundCue('engine-stop',{gain:.85});uiSound('low-fuel');toast('Out of fuel. Coast to a safe stop; refill at a mapped gas station or find another ride.',5000);}
       carAudio.update(car,car.engine?thr:0);
