@@ -59,6 +59,7 @@ A predatory, cut-rate junk-removal enterprise dominating Monroe County. Clad in 
 | **Garbage Gladiators Rig** | Signature Vehicle | High-mileage robin egg blue pickup truck paired with a 14-foot galvanized dual-axle hydraulic dump trailer. |
 | **RSF Box Truck** | Signature Vehicle | 24-foot white commercial freight hauler featuring an industrial hydraulic liftgate; used for the legitimate workday and fictional narrative cargo scenes. |
 | **Connor's Sedan** | Signature Vehicle | Unassuming mid-size daily driver utilized for stealth scouting, domestic travel, and low-visibility transit across Monroe County. |
+| **Greg’s Plow Palace — Whitney Road West, Fairport** | Fictional depot / free-roam destinationAutomotive Yard | Greg’s winter-maintenance base occupies the user-designated fictional yard south of Whitney Road West and north of the railroad. A weathered outdoor rig-storage yard with plow trucks, attachments and salt bins connects to a walkable workshop/warehouse and safe public-road approach. During snowy winter conditions, bounded NPC crews depart to clear authored accessible driveway surfaces and return; outside winter the yard is quieter. The base is a free-roam location, not an assertion about the real adjacent businesses. Act III’s established broken-truck party-to-plowing storyline stays unchanged. |
 
 # **Section 5: Master Campaign Outline**
 
@@ -71,20 +72,83 @@ A predatory, cut-rate junk-removal enterprise dominating Monroe County. Clad in 
 * **Overview: Day One, morning. Connor starts at home in Fairport with Lauren and Wilkie, puts on his oversized hoodie and sweatpants, and drives his sedan to RSF on North Street. The player clocks in, prepares commercial restaurant equipment for delivery and performs the workday driving and freight objectives. During the shift, Pete calls Connor: he has awarded a Pittsford cleanout to Garbage Gladiators instead of the Waste Ninjas. Pete asks Connor to coordinate with DiLeo after work. The call sets up the next mission and establishes the rivalry before anyone confronts the crew.**  
 * **Pete (phone): "Connor, I got a good one for you guys after work. Waste Ninjas wanted it, but I gave it to you and DiLeo. You guys good for tonight?"**  
 * **Connor: "Yeah, I’ll call Anthony when I’m fucking done here."**  
-* **Extended screenplay — "The ordinary morning"**  
-* **INT. CONNOR’S BEDROOM, 160 CRESCENT ROAD — MORNING. Fade up from black on Connor waking in his bed. Morning light touches the room. He rolls over, silences the alarm, sits on the edge of the mattress and gets to his feet. Keep the scene short, naturally animated and automatically timed; return control inside the fictionalized bedroom once he is standing. The player proceeds to the dressing/breakfast objectives. This is the initial Story Mode opening (or intentional mission replay), not an automatic reset of existing campaign progress. The home exterior and playable entry remain anchored to the canonical location; the interior is an authored fictional set. All cinematics across the campaign advance automatically when their dialogue and action beats finish, with optional skip/pause only; mission unlocks still wait for the player to choose the next mission.**  
-* **INT. FAIRPORT KITCHEN — MORNING. Hold on the coffee cooling beside Connor's keys. Lauren is packing her bag. Wilkie comes in, still tired from a closing shift.**  
-* **Lauren: "You got home late again."**  
-* **Connor: "Yeah. We had a fucking refrigerator that wouldn't fit through the door."**  
-* **Lauren: "You know you can say no to a job."**  
-* **Connor: "Tell that to the guy who pays my bills."**  
-* **Wilkie: "Tell him to pay mine while you're at it."**  
-* **Lauren laughs, but she doesn't let the subject go.**  
-* **Lauren: "Just save me a night this week. No work calls. No truck."**  
-* **Connor: "Deal. Joey's. You pick."**  
-* **PLAYER: Finish getting ready and leave for work. Lauren's farewell follows Connor to the front door; let the quiet street and the commute breathe. At RSF, play the normal freight shift with short workplace banter between objectives. When the last delivery is finished, hold Pete's existing call until the player is safely parked or let it play hands-free. Connor smiles, then looks at the time.**  
-* **Connor (to himself): "So much for getting home early."**  
-* **End on an affectionate text from Lauren: "Drive safe." The domestic promise, not a flashy crime teaser, is the emotional hook.**
+* **Extended screenplay — "The ordinary morning" \| Act I, Mission 01**  
+* **Tone: warm, lived-in Rochester comedy. Start with ordinary frustrations and affection; the player should like these three before meeting the rest of the crew. Play the spoken exchanges as conversations with reactions, not mission instructions. Each scene begins automatically at its objective and ends naturally; free-roam remains available after completion.**  
+* **SCENE 01A — INT. CONNOR'S BEDROOM, 160 CRESCENT ROAD — 7:30 A.M.**  
+* **An alarm buzzes. Cold morning light leaks around the blinds. Connor reaches for the phone, misses it, then finally silences it. He lies there for a second, eyes open, while Lauren calls from elsewhere in the house.**  
+* **Lauren (offscreen): Connor, you're going to be late.**  
+* **Connor (half asleep): I know.**  
+* **Lauren: The first alarm was twenty minutes ago.**  
+* **Connor: I know that one too.**  
+* **He sits on the edge of the mattress, pulls himself upright and sighs; automatic camera transition to standing inside the fictional bedroom. PLAYER: get dressed, navigate the authored home and meet Lauren. Do not run the waking sequence again when loading progressed saves. The exterior remains anchored to the canonical home; the inside is a fictional set.**  
+* **SCENE 01B — INT. KITCHEN.**  
+* **Lauren is already getting ready to leave. Connor has his keys in his mouth while looking for his coffee. Wilkie shuffles through in an old T-shirt, tired from the casino.**  
+* **Lauren: You said you'd be home for dinner last night.**  
+* **Connor: I was. Technically.**  
+* **Lauren: Technically, you were in the driveway talking about a refrigerator until nine.**  
+* **Wilkie: I came out to tell you to shut the fuck up and you tried to sell me the refrigerator.**  
+* **Connor: It was a really nice refrigerator.**  
+* **Wilkie: I live here. You know we have one.**  
+* **Connor: Not like that one.**  
+* **Lauren laughs, then gives Connor a container of food.**  
+* **Lauren: Just take this. I know what happens when you get busy.**  
+* **Connor: What happens?**  
+* **Lauren: You don't eat, then you call me and complain about how hungry you are.**  
+* **Connor: That's a fair assessment.**  
+* **Wilkie: You know what I'd like? One morning where nobody's talking about restaurant equipment.**  
+* **Connor: You manage a casino for a living. You literally spend eight hours listening to people complain about money.**  
+* **Wilkie: And then I come home and spend four more hours listening to you.**  
+* **Hold the three of them laughing; Wilkie does not need a separate joke after every line.**  
+* **Lauren: Joey's this week? Just us?**  
+* **Connor: Yeah. For real. I'll make time.**  
+* **Lauren: No truck.**  
+* **Connor: No truck.**  
+* **Wilkie: I want that shit in writing.**  
+* **Lauren: Have a good day at work. Don't forget to eat.**  
+* **Connor: I won't. See you tonight.**  
+* **PLAYER: Say goodbye to Wilkie, leave through the existing front door, collect the sedan. The cinematic handoff is natural and optional extra interaction with the kitchen can be added once supported. A warm, quiet beat outside; familiar yard and street, ordinary cars on the road, no exposition.**  
+* **SCENE 01C — EXT. NORTH STREET / INT. RESTAURANT EQUIPMENT DEPOT.**  
+* **The player drives the real mapped route. On arrival, a fictional dispatcher has two equipment items waiting. Let Connor interact with the actual loading objective rather than cutscene the whole shift.**  
+* **Dispatcher: Morning. Two loads for the Greece run.**  
+* **Connor: Two nice, small things, right?**  
+* **Dispatcher: Absolutely.**  
+* **He reveals two absurdly cumbersome marked pieces. Connor stares.**  
+* **Connor: You fucking asshole.**  
+* **Dispatcher: I said nice. You added small.**  
+* **Connor: This thing weighs more than my car.**  
+* **Dispatcher: You're a strong young man. You'll be fine.**  
+* **Connor: That's what everybody says when they're not helping.**  
+* **PLAYER: Clock in, prepare the two marked equipment props, acquire the hauler. In the current prototype, use the existing counted interactions and route; in the full game, build a weight/handling challenge with a simple equipment-condition score, no premature new objective requirements. A good load receives dry praise; a rough load earns friendly sarcasm, not a story-blocking penalty.**  
+* **Dispatcher (good handling): Look at that. Almost looked professional.**  
+* **Connor: Don't tell anybody.**  
+* **SCENE 01D — EXT. GREECE RECEIVING BAY — DAY.**  
+* **Player makes the delivery. Aim for a brief precise parking/unloading challenge later; current validated drive and equipment interactions remain sufficient. The fictional customer opens a door, looks at the unit, checks Connor.**  
+* **Receiver: That's everything. Thanks.**  
+* **Connor: Believe me, I am more thankful than you are.**  
+* **Receiver: You delivering more today?**  
+* **Connor: Not if I have anything to do with it.**  
+* **Receiver smiles; Connor is pleased about a job done properly. One short ambient quip about Route 104 being a mess if the player takes a scenic detour; do not disparage an actual business or use long forced dialogue while navigating.**  
+* **SCENE 01E — EXT. NORTH STREET — AFTER THE SHIFT.**  
+* **Connor returns the hauler. The phone rings as he finishes. Pete is speaking as if he just landed an eight-figure sale.**  
+* **Pete: Connor, I got a good one for you guys after work.**  
+* **Connor: Define good.**  
+* **Pete: Nice property. Pittsford. You know how these people are — they buy a whole second house just to put stuff in it.**  
+* **Connor: I'm not moving another fuckin' piano.**  
+* **Pete: No piano. Beautiful hot tub.**  
+* **Connor closes his eyes.**  
+* **Connor: Pete.**  
+* **Pete: Beautiful\! It's practically new.**  
+* **Connor: If it's beautiful, why is it garbage?**  
+* **Pete: That's not my department. Waste Ninjas wanted it, but I gave it to you and DiLeo. You guys good for tonight?**  
+* **Connor: Yeah, I'll call Anthony when I'm fucking done here.**  
+* **Pete: My man. You two are gonna make a fortune.**  
+* **Connor: You said that about the last one.**  
+* **Pete: Well, eventually I'm gonna be right.**  
+* **He hangs up. Connor looks at Lauren's text, "Drive safe," then calls Anthony as an optional brief phone bridge, with no new forced mission start.**  
+* **Connor: Guess what Pete got us.**  
+* **Anthony: Please don't say hot tub.**  
+* **Connor: We're gonna have a great fucking night.**  
+* **End with the ordinary job earning its existing reward. The player may free roam indefinitely before accepting Mission 02\. The offer remains available, not a real-time deadline.**
 
 ### **Mission 02: After Hours: Garbage Gladiators**
 
@@ -97,23 +161,92 @@ A predatory, cut-rate junk-removal enterprise dominating Monroe County. Clad in 
 * **Pete: "Boys, boys, are you all right? Seriously, I'm sorry. I didn't think they'd make it your problem. But listen, tomorrow I got another one for you. Irondequoit. Easy money."**  
 * **DiLeo: "Pete, you said that about this one."**  
 * **Pete: "Yeah, well. Can't win 'em all. I'll text you the details."**  
-* **Extended screenplay — "Just a hot tub"**  
-* **EXT. CRESCENT — AFTER WORK. Anthony checks the job list as Connor arrives.**  
-* **Anthony: "You said five o'clock."**  
-* **Connor: "I said around five. There's a difference."**  
-* **Anthony: "There is. It's thirty-eight minutes."**  
-* **They laugh. During the existing loading objectives, let them joke about the terrible hot tub, the cost of repairs to the truck, and what a good night of honest work could mean.**  
-* **Connor: "Couple more jobs like this, maybe we can actually take a weekend off."**  
-* **Anthony: "With you? It'll be a weekend and a job."**  
-* **At the fictional cleanout, the Waste Ninjas interrupt; the scripted argument grows from their resentment about Pete's decision, not a random fight. After the encounter, the sound of the street returns. Anthony checks Connor's face.**  
-* **Anthony: "You all right?"**  
-* **Connor: "Yeah. You?"**  
-* **Anthony: "Fine. This is supposed to be a side business, remember?"**  
-* **Connor: "I know. This is fucking ridiculous."**  
-* **Resume the existing task and call Pete. After Pete's apology and tomorrow's promise, Connor and Anthony share a quiet moment beside the truck.**  
-* **Anthony: "If we weren't friends, I'd have quit by now."**  
-* **Connor: "If we weren't friends, you would've figured out how to get paid double."**  
-* **They laugh, finish the job, and release to free roam. Do not portray the fight as an automatic path to wealth.**
+* **Extended screenplay — "Just a hot tub" \| Act I, Mission 02**  
+* **Tone: two friends taking honest pride in their embarrassing side hustle, with the rivalry developing from a silly dispute into the first sign of danger. Keep jokes between objectives short so the player can actually drive and load in peace.**  
+* **SCENE 02A — EXT. CRESCENT ROAD — 5:30 P.M.**  
+* **Anthony is standing beside the robin-egg blue Garbage Gladiators pickup, dressed for work, checking a list on his phone. Connor pulls up.**  
+* **Anthony: You said five.**  
+* **Connor: I said around five.**  
+* **Anthony: It's thirty-eight minutes after five.**  
+* **Connor: You've got a very impressive concept of time.**  
+* **Anthony: It's on my phone. They give it away for free.**  
+* **He shows Connor a photo of the hot tub they are supposed to remove.**  
+* **Anthony: Pete tell you about the hot tub?**  
+* **Connor: Yeah. Of course it's a fucking hot tub.**  
+* **Anthony: I've been in meetings since eight this morning, and somehow the least professional part of my day is going to be this.**  
+* **Connor: That's why we're entrepreneurs.**  
+* **Anthony: We are not entrepreneurs right now. We're two idiots who bought a trailer.**  
+* **Connor: Two idiots who own a trailer. Big difference.**  
+* **PLAYER: collect the recognizable truck, prepare its trailer using the validated marked interaction. Keep any future physical hitch/driving challenge optional until properly implemented. The boys joke about the truck and its collection of mystery rattles. Lex sends Anthony a text: "Don't turn this into another all-night job."**  
+* **Anthony: Lex says not to be late.**  
+* **Connor: Lauren said the same thing.**  
+* **Anthony: You see? We have a pattern.**  
+* **Connor: Yeah, we're fucking profitable.**  
+* **Anthony: We're really not.**  
+* **SCENE 02B — EXT. PITTSFORD CLEANOUT — EARLY EVENING.**  
+* **The truck arrives at the fictional estate. The hot tub is the centerpiece, surrounded by radiators and absurd accumulated clutter. No need for the location to be a real private homeowner's interior.**  
+* **Anthony: Look at this. This is the nicest house I've ever been paid to make less nice.**  
+* **Connor: People got more money than sense.**  
+* **Anthony: You literally bought that truck with me.**  
+* **Connor: Exactly. And you know how happy we are.**  
+* **They survey the enormous tub. Anthony looks at Connor. Connor looks at Anthony.**  
+* **Anthony: You're not gonna say it.**  
+* **Connor: Say what?**  
+* **Anthony: "It's lighter than it looks."**  
+* **Connor: It's lighter than it fucking looks.**  
+* **PLAYER: use the existing marked scrap objectives; future comedic load challenge stages bulky virtual items with sensible physics, not an endless pickup counter. During a short authored animation, a loose cushion or lightweight prop flops against Connor; Anthony is delighted.**  
+* **Anthony: How's that going, Hulk?**  
+* **Connor: You wanna fucking help me or commentate?**  
+* **Anthony: I'm thinking commentating.**  
+* **Give the player satisfying completion feedback and a moment of quiet.**  
+* **SCENE 02C — THE WASTE NINJAS ARRIVE.**  
+* **Rival crew appears at the property, upset Pete awarded their desired job to Garbage Gladiators. Do not turn their entrance into a tutorial in real intimidation.**  
+* **Waste Ninja: Pete gave you our job.**  
+* **Anthony: Pete gave us a job. We didn't know it was your sacred property.**  
+* **Waste Ninja: We've had this account for months.**  
+* **Connor: Great. You can have a fucking conversation with Pete.**  
+* **Waste Ninja: You two think you're funny.**  
+* **Anthony: Sometimes. Depends what day it is.**  
+* **One of the rivals interrupts the ordinary loading work. The mood shifts; Anthony attempts to talk it down.**  
+* **Anthony: It's a cleanout, not a turf war.**  
+* **Connor: We're here to work. What's your fucking problem?**  
+* **The argument escalates to the scripted fictional unarmed encounter; use the existing two-opponent arena with readable game feedback, no tactical detail or graphic harm. The rivals give up and leave; do not make it a lethal encounter or require a real eviction method. At the end Connor's first reaction is to check Anthony, not celebrate.**  
+* **Connor: You good?**  
+* **Anthony: Yeah.**  
+* **Connor: Those guys are fucking insane.**  
+* **Anthony: We were removing a hot tub. I want you to understand how stupid this sounds.**  
+* **Connor: I'm aware of the hot tub.**  
+* **Anthony: One minute I'm an accountant, the next I'm getting threatened next to a hot tub.**  
+* **Connor starts laughing. Anthony tries not to, then gives in; relief rather than victory.**  
+* **SCENE 02D — PHONE CALL TO PETE.**  
+* **Connor: Pete, what the fuck was that? The Waste Ninjas just showed up at our job.**  
+* **Anthony: We're working, and now we've got some idiots trying to fight us over a hot tub.**  
+* **Pete: Boys, boys, are you all right? Seriously, I'm sorry. I didn't think they'd make it your problem.**  
+* **Connor: What did you think they'd fucking do? Send us flowers?**  
+* **Pete: Look, they get emotional. They're passionate about their business.**  
+* **Anthony: They're passionate about punching people.**  
+* **Pete: I know, I know. I owe you one.**  
+* **A tiny pause, then Pete's voice brightens painfully fast.**  
+* **Pete: But listen. Tomorrow I got another one for you. Irondequoit. Easy money.**  
+* **Anthony: Pete, you said that about this one.**  
+* **Pete: Yeah, well. Can't win 'em all. I'll text you the details.**  
+* **Connor: Does it have a hot tub?**  
+* **Pete: I didn't see one.**  
+* **Connor: That's not a no.**  
+* **Pete: Boys, let's make some money\!**  
+* **He hangs up. Anthony stares at the phone.**  
+* **Anthony: I swear, he could sell you a house that was actively on fire.**  
+* **Connor: He'd call it an open floor plan.**  
+* **PLAYER: finish the cleanout, no scrapyard detour. Drive back to Fairport.**  
+* **SCENE 02E — EXT. CRESCENT — NIGHT.**  
+* **Anthony checks the job payment and sighs. Connor notices the tiredness behind his friend's grin.**  
+* **Anthony: No more surprises today, please.**  
+* **Connor: Tomorrow. Irondequoit. Let's hope Pete's right.**  
+* **Anthony: You know I'm only doing this because it's you.**  
+* **Connor: Yeah. Same.**  
+* **Anthony: Well, and the money.**  
+* **Connor: Don't get emotional on me, DiLeo.**  
+* **They bump fists, Lauren is waiting inside, and the truck is parked. End Day One. The next morning is narrative time on acceptance, not a forced sleep or countdown.**
 
 ### **Mission 03: The Irondequoit Estate**
 
@@ -125,22 +258,97 @@ A predatory, cut-rate junk-removal enterprise dominating Monroe County. Clad in 
 * **Pete: "Holy shit, boys. Two hundred and fifty grand? If it were me, I'd be tempted to keep it. But somebody's gonna come looking for that. I'm telling you right now. Be ready to give it back if they do. Go see Mario. He might be able to help you figure this out."**  
 * **DiLeo: "Mario? That's your answer?"**  
 * **Pete: "Well, that's the guy I'd call."**  
-* **Extended screenplay — "Something we can't unsee"**  
-* **INT. IRONDEQUOIT BASEMENT — DAY TWO. The ordinary clutter task becomes quiet when the cash is discovered. Do not announce the amount immediately; allow the boys to exchange stunned looks.**  
-* **Connor: "Anthony. Come here."**  
-* **Anthony: "What is it?"**  
-* **Connor: "Just look."**  
-* **Anthony: "That can't be real."**  
-* **Connor: "Don't fucking say that. Look at it."**  
-* **A long beat. Anthony begins to imagine being free of bills and the constant grind; Connor sees the ledger and stops smiling.**  
-* **Anthony: "Think of how many years we'd have to work for this."**  
-* **Connor: "Think of who the fuck has this much money sitting in a basement."**  
-* **PLAYER: Complete the already-authored discovery and proceed to Pete. At Pete's meeting, hold the moment after his existing warning. The big-talking salesman finally sounds uneasy.**  
-* **Pete: "Boys, listen to me for once. This isn't a free houseplant somebody forgot."**  
-* **Anthony: "So what, we just pretend we never saw it?"**  
-* **Pete: "I wish it was that simple."**  
-* **Connor: "We wanted one fucking cleanout."**  
-* **The drive home is quieter than normal. Connor gets Lauren's text asking when he'll be back. He starts composing an answer, then deletes it. The next day at Mario's remains player-triggered, not immediate.**
+* **Extended screenplay — "Something we can't unsee" \| Act I, Mission 03**  
+* **Tone: begin as a normal job with the usual jokes, then let the discovery change the rhythm of the entire game. The cash is a narrative object, separate from the player's wallet; no handling, laundering or real concealment details.**  
+* **SCENE 03A — EXT. CRESCENT — DAY TWO, MORNING.**  
+* **Anthony is already waiting with two coffees. Connor appears looking like he did not sleep enough.**  
+* **Anthony: Another day, another house.**  
+* **Connor: Hopefully fewer fuckin' ninjas.**  
+* **Anthony offers him coffee.**  
+* **Connor: You got me one?**  
+* **Anthony: Yeah, it's mine. I just don't want to carry both.**  
+* **Connor takes it anyway.**  
+* **Anthony: Yesterday I told Lex we'd be home in two hours. She laughed before I even finished the sentence.**  
+* **Connor: Lauren put the leftovers away so aggressively I thought she was gonna break the fridge.**  
+* **Anthony: So, one easy job. In and out. Dinner at a normal time.**  
+* **Connor: That's the dream.**  
+* **PLAYER: collect the work pickup, drive to the fictional Irondequoit property. Pete's optional phone check-in is cheerful, too early and too loud.**  
+* **Pete: Morning, boys\! You at the property?**  
+* **Connor: Pete, how are you awake?**  
+* **Pete: Deals don't sleep\!**  
+* **Anthony: Apparently neither do we.**  
+* **SCENE 03B — INT. FICTIONAL FORECLOSED HOUSE — BASEMENT.**  
+* **The house is vacant, ordinary, a little sad. No one should talk about a real prior owner. Connor and Anthony descend the authored stairs. The basement work starts with the existing three marked scrap objectives. Add character banter and discovery of harmless outdated items; future optional inspection can trigger one or two jokes without mandatory collectibles.**  
+* **Anthony: You want to keep that thing?**  
+* **Connor: What the fuck even is it?**  
+* **Anthony: I was hoping you'd know.**  
+* **Connor: Mario would sell it.**  
+* **Anthony: Mario would finance it.**  
+* **Connor: Pete would call it an investment.**  
+* **They laugh. After the final box shifts, the sound drops out. Anthony stops completely.**  
+* **Anthony: Connor. Come look at this.**  
+* **Connor: What?**  
+* **Anthony: No. Come here.**  
+* **Connor moves closer. Do not reveal the amount in the first shot. Hold on his face.**  
+* **Connor: What the fuck?**  
+* **Anthony: Is that real?**  
+* **Connor: I think so.**  
+* **Anthony looks at the cash, then looks at Connor. The shock is more interesting than an instant punchline.**  
+* **Anthony: That's... that's not somebody's rent money.**  
+* **Connor: No shit.**  
+* **The ledger is the second shot. Anthony tries to put an explanation together and cannot.**  
+* **Anthony: Two hundred and fifty grand.**  
+* **Connor: Say it again.**  
+* **Anthony: Two hundred and fifty grand.**  
+* **Connor: That's years of work, DiLeo.**  
+* **Anthony: It's more than years of work.**  
+* **A beat. Their excitement turns into dread when Connor notices the ledger.**  
+* **Connor: Who the fuck leaves that much money in a basement?**  
+* **Anthony: Maybe somebody forgot it.**  
+* **Connor: You forget your keys. You don't forget a quarter million dollars.**  
+* **Anthony: I'm just trying to think.**  
+* **Connor: So am I.**  
+* **They both look at the empty room. For a moment the boys actually consider what a normal life without financial pressure might be like.**  
+* **Anthony: We could stop doing jobs every night.**  
+* **Connor: I could take Lauren somewhere without worrying about the fucking cost.**  
+* **Anthony: We could pay people to do the ridiculous jobs for us.**  
+* **Connor: Or somebody could be looking for it.**  
+* **The music-free atmosphere and room tone return. No stealth prompt, no real cash procedure. PLAYER: complete the discovery interaction and continue to Pete's fictional meeting marker.**  
+* **SCENE 03C — EXT. PETE'S MEETING SPOT — DAY.**  
+* **Pete arrives with his usual oversized confidence and a smile that evaporates when he sees the discovery.**  
+* **Connor: Pete. Look what we fucking found. What are we supposed to do with this?**  
+* **Pete: Holy shit, boys. Is that what I think it is?**  
+* **Anthony: Two hundred and fifty thousand.**  
+* **Pete: Okay. All right. That's... I mean, that is a tremendous find.**  
+* **Connor: We're not buying a scratch-off ticket, Pete. What the fuck do we do?**  
+* **Pete: If it were me, I'd be tempted to keep it.**  
+* **Anthony: Of course you would.**  
+* **Pete: I am a financial optimist.**  
+* **Connor: You're a fucking degenerate.**  
+* **Pete laughs, but then he sees Connor isn't laughing. He gets serious.**  
+* **Pete: No, listen. Somebody's gonna come looking for that. I don't know who, but nobody just lets that kind of thing go.**  
+* **Anthony: You're the one who gave us the house.**  
+* **Pete: I got you a cleanout. I didn't know this was there. And if I had, I'd have told you not to go near it.**  
+* **Connor: So what are we supposed to do?**  
+* **Pete: Be ready to give it back if they do. Go see Mario.**  
+* **Anthony: Mario? That's your answer?**  
+* **Connor: The guy who sells cars off his lawn?**  
+* **Pete: He's resourceful.**  
+* **Anthony: He sold somebody a car and then had to mow around it for three weeks.**  
+* **Pete: That's the guy I'd call.**  
+* **Pete looks at them, serious again.**  
+* **Pete: Boys. I am not kidding about somebody coming looking. Please don't do anything stupid.**  
+* **Connor: Yeah. Of course.**  
+* **Anthony: Coming from you, Pete, that's concerning.**  
+* **This warning is the act's moral signal, not practical handling advice. Pete does not know the Buffalo Brass identity yet.**  
+* **SCENE 03D — EXT. FAIRPORT — LATE AFTERNOON.**  
+* **As the player drives home, conversation dwindles. Anthony keeps looking out the window.**  
+* **Anthony: Do you think we just got lucky?**  
+* **Connor: I don't know.**  
+* **Anthony: Or do you think we just got into something?**  
+* **Connor: I think both can be true.**  
+* **Lauren sends a text inviting Connor home for dinner. He looks at it when the vehicle is safely stopped. He begins typing a normal, warm response, deletes a longer message, and finally sends "On my way." A shot of the empty passenger-side footwell and then Connor’s expression communicates what he is now withholding.**  
+* **The player chooses whether to make a quiet reassuring comment to Anthony or joke nervously; neither choice alters the discovery or the following Mario visit. End Day Two; Mission 04 unlocks for narrative Day Three whenever the player chooses.**
 
 ### **Mission 04: The Front Yard Dealership**
 
@@ -155,25 +363,111 @@ A predatory, cut-rate junk-removal enterprise dominating Monroe County. Clad in 
 * **Ryan: "That's Buffalo Brass money. Boys, you have no idea what you just walked into. Listen, I'll try to keep it quiet. Don't make me regret it."**  
 * **Mario: "Oh, this just got a lot more complicated. Or you could go to the Genesee Crown and try to double it. Worst case, come help me with a couple of cars first. I'll pay you a little cash in case your luck goes sideways."**  
 * **DiLeo: "That's probably the worst advice I've ever heard. What time does the casino open?"**  
-* **Extended screenplay — "Mario's impeccable advice"**  
-* **EXT. MARIO'S FRONT LAWN — DAY THREE. Mario proudly wipes a car with a rag; Ryan is there as usual. Anthony surveys the cars.**  
-* **Anthony: "Is this a dealership or a yard sale?"**  
-* **Mario: "It's a dealership with no unnecessary overhead."**  
-* **Connor: "It's your lawn, Mario."**  
-* **Mario: "Exactly. Think of the savings."**  
-* **The joke dies when Ryan recognizes the Irondequoit estate and ledger. Cut away from the cash and onto Ryan's expression.**  
-* **Ryan: "How long have you had this?"**  
-* **Connor: "Since yesterday."**  
-* **Ryan: "Then listen before you do anything stupid."**  
-* **After Ryan's existing warning, make him visibly torn. He takes Connor aside.**  
-* **Ryan: "I've known you a long time. I don't want to see you get hurt."**  
-* **Connor: "Then help me understand what the fuck I got myself into."**  
-* **Ryan: "I can try to keep it quiet. That's all I can promise."**  
-* **Mario's outrageous casino suggestion lands after this silence. Anthony initially pushes back; Mario offers the paid car-recovery favor. During the existing fictional vehicle objectives, add dialogue about the difference between a job and the escalating trouble.**  
-* **Anthony (after they return): "You heard Ryan. We can still walk away."**  
-* **Connor: "I know. I just want this whole fucking thing over."**  
-* **Mario: "Well, let's hope your luck is better than your judgment."**  
-* **End with the original casino invitation. The dramatic irony: their desire to fix a mistake is about to make it worse.**
+* **Extended screenplay — "Mario's impeccable advice" \| Act I, Mission 04**  
+* **Tone: farcical car-lot business meets the first serious revelation. Mario isn't an office-bound criminal mastermind; he is a goofy guy running an absurd dealership on his front lawn. Ryan is funny until the subject becomes dangerous. Make his friendship with Connor credible now so the later betrayal lands.**  
+* **SCENE 04A — EXT. MARIO'S FRONT LAWN, WEBSTER — DAY THREE.**  
+* **A slightly chaotic row of used cars. Mario is lovingly polishing one like it's an exotic collector vehicle; he is wearing a nice shirt and looks extremely proud. Connor and Anthony pull up in their sedan.**  
+* **Mario: Look who's here\! You boys in the market for something?**  
+* **Anthony: We've got a question for you.**  
+* **Mario: Oh, I've got a deal for you first.**  
+* **Connor: We haven't even said what the fucking question is.**  
+* **Mario: This one. Beautiful, dependable, practically new.**  
+* **Anthony glances at the lawn and then at the car.**  
+* **Anthony: Mario, doesn't that one have a flat tire?**  
+* **Mario: That's why it's parked.**  
+* **Connor: And here I thought you'd opened an actual dealership.**  
+* **Mario: This is a dealership. Look at all the cars\!**  
+* **Anthony: That's your front lawn.**  
+* **Mario: Zero rent. You gotta appreciate the business model.**  
+* **Ryan emerges from among the cars, immediately greets Connor.**  
+* **Ryan: What's up, man?**  
+* **Connor: What are you doing over here?**  
+* **Ryan: Checking out this beautiful, dependable, practically new piece of shit.**  
+* **Mario: Thank you, Ryan.**  
+* **Ryan laughs, Connor gives him a friendly shoulder pat. Let this feel like people who have known one another for years. The player can approach and speak to each in the current talk sequence.**  
+* **SCENE 04B — THE RECOGNITION.**  
+* **Anthony: Pete sent us to a cleanout in Irondequoit. Two hundred and fifty grand, just sitting there with this book.**  
+* **Ryan's expression changes before anyone else realizes. He sets down what he is holding.**  
+* **Ryan: Wait. Irondequoit? There was a ledger with it?**  
+* **Connor: Yeah. Why?**  
+* **Ryan: Where... who gave you the job?**  
+* **Anthony: Pete. Why?**  
+* **Ryan: Boys. That's Buffalo Brass money.**  
+* **Nobody laughs. Even Mario goes quiet.**  
+* **Connor: What the fuck is the Buffalo Brass?**  
+* **Ryan: The guys you don't want looking for their money.**  
+* **Anthony: You know that for sure?**  
+* **Ryan: I know enough to know this is bad.**  
+* **Connor: How?**  
+* **Ryan looks at the others. He won't give a full explanation, and the camera stresses awkward eye contact rather than operational detail.**  
+* **Ryan: Connor, I mean it. You have no idea what you just walked into.**  
+* **Connor: So what do we do?**  
+* **Ryan: Listen, I'll try to keep it quiet. Don't make me regret it.**  
+* **He takes Connor aside a few paces, in a purely fictional staging.**  
+* **Ryan (lower voice): I've known you a long time. I'm serious. I don't want to see you get hurt.**  
+* **Connor: Then tell me what the fuck I should do.**  
+* **Ryan: I want you out of it. That's all.**  
+* **Connor looks at him, not entirely convinced by his evasiveness but grateful.**  
+* **Connor: Thanks, man.**  
+* **Ryan: Just promise me you're going to be smart.**  
+* **Connor: Yeah.**  
+* **The camera holds Ryan's doubt. He does not reveal the entire depth of his role here.**  
+* **SCENE 04C — MARIO'S FINANCIAL GENIUS.**  
+* **Mario, who has been unusually quiet, suddenly brightens.**  
+* **Mario: I have an idea.**  
+* **Anthony: Why does that make me nervous?**  
+* **Mario: Boys, you could go to the Genesee Crown and try to double it.**  
+* **Connor: What?**  
+* **Mario: Say you go in with that. Come out with twice that. Everybody's happy.**  
+* **Anthony: That's not how money works, Mario.**  
+* **Mario: It works beautifully when you win.**  
+* **Ryan: Are you serious?**  
+* **Mario: I'm just thinking out loud\!**  
+* **Connor: So your big idea is gambling with money that isn't fucking ours.**  
+* **Mario: I'm saying what if you have a little luck?**  
+* **Anthony: That might be the worst advice I've ever heard.**  
+* **A beat. Mario looks sincerely proud of himself.**  
+* **Anthony: What time does the casino open?**  
+* **Connor groans. The joke exposes how quickly the pair rationalize a stupid gamble. Ryan looks at them in disbelief.**  
+* **Ryan: You two are unbelievable.**  
+* **Mario: Worst case, come help me with a couple cars first. I'll pay you a little cash in case your luck goes sideways.**  
+* **Connor: Why does everybody with a fucking business know we have a truck?**  
+* **Anthony: I think it's the giant lettering on the side.**  
+* **Mario: Good advertising\!**  
+* **SCENE 04D — TWO FICTIONAL VEHICLE RECOVERY OBJECTIVES.**  
+* **Use the existing designated game vehicles, scripted unarmed encounters and ordinary return drives. The fun is in car variety, Mario's absurd expectations and Anthony's growing discomfort, not any practical repossession or theft procedure. During the first encounter, play the fictional argument; the person isn't a faceless target.**  
+* **Client: Mario sent you?**  
+* **Connor: Yeah. Let's get this over with.**  
+* **Client: He told me this thing was a luxury vehicle.**  
+* **Anthony: He tells everybody that.**  
+* **Client: There's a lawn chair in the trunk.**  
+* **Connor: That's the fuckin' luxury package.**  
+* **The confrontation resolves as the existing fictional unarmed encounter. No tactics, no graphic harm. Player returns the designated sedan.**  
+* **Mario: Ah, beautiful\! That's one.**  
+* **Anthony: Your customer was not happy.**  
+* **Mario: He's an emotional guy.**  
+* **Connor: So is every fucking person we've met this week.**  
+* **For the second objective Mario gives them another loaner. Let its handling feel different, and give Anthony a little banter while riding along.**  
+* **Anthony: You ever think this is getting out of hand?**  
+* **Connor: It's always been a little out of hand.**  
+* **Anthony: No. I mean this week.**  
+* **Connor is quiet. He knows Anthony is right, but the pressure to find a shortcut is winning. The scripted game encounter resolves, player returns the designated SUV. Keep the scene brief rather than requiring an identical lengthy second fight.**  
+* **SCENE 04E — EXT. MARIO'S LAWN — LATER.**  
+* **Mario hands them their existing in-game pay receipt.**  
+* **Mario: There you go, boys. Don't spend it all in one place.**  
+* **Connor: Yeah, about that.**  
+* **Mario smiles, nodding.**  
+* **Ryan: I'm telling you one last time. Be careful.**  
+* **Anthony: We heard you.**  
+* **Ryan: Good.**  
+* **Ryan looks at Connor, then leaves. A beat between the pair.**  
+* **Anthony: We can still walk away.**  
+* **Connor: With what? Our fucking personalities?**  
+* **Anthony: I'm serious.**  
+* **Connor: I know. I just want this whole thing over.**  
+* **Mario: I love you guys. And I have complete faith in your judgment.**  
+* **Anthony: That makes one of us.**  
+* **Return control and unlock Mission 05, separate from the dealership mission. The casino loss is not yet known to anyone. Allow free roam and save; no casino started automatically.**
 
 ### **Mission 05: Always Double Your 11s**
 
@@ -183,22 +477,99 @@ A predatory, cut-rate junk-removal enterprise dominating Monroe County. Clad in 
 * **Closing dialogue:**  
 * **DiLeo (seeing the eleven): "Always double your 11s\!"**  
 * **Connor (after the dealer makes twenty-one): "Never say that to me again."**  
-* **Extended screenplay — "The silence after twenty-one"**  
-* **INT. GENESEE CROWN — EVENING. Wilkie greets them warmly. Do not tell him the origin or value of the stake.**  
-* **Wilkie: "What the fuck are you two doing here on a work night?"**  
-* **Connor: "We're having a little fun, Wilkie."**  
-* **Wilkie: "I've seen your little fun. It usually ends in a phone call."**  
-* **The boys laugh. During the scripted blackjack sequence, let the earlier excitement drain into uneasy glances as the balance declines. No extra player wager or progression-changing outcome. The final eleven and the existing inside-joke dialogue play exactly as written. The dealer reaches twenty-one. Mute the celebratory ambience for a beat; the only thing heard is a chair moving. Anthony waits for Connor to speak.**  
-* **Anthony: "Tell me that's not..."**  
-* **Connor: "It's gone."**  
-* **Anthony: "All of it?"**  
-* **Connor doesn't answer. The earlier punchline lands, but after it, don't immediately cut to jokes.**  
-* **EXT. DOWNTOWN — NIGHT. The boys sit in the parked car. Anthony tries to calculate what they owe and gives up.**  
-* **Anthony: "I'm going to have to tell Lex something."**  
-* **Connor: "I'm not telling Lauren that."**  
-* **Anthony: "Connor. What the hell are we gonna do?"**  
-* **Connor: "I don't fucking know."**  
-* **Hold on the windshield and the city beyond. No mention of Zach yet. End Act I on fear rather than triumph. Return free roam with a clear Act II marker; don't turn the loss into a repeating playable gambling challenge.**
+* **Extended screenplay — "The silence after twenty-one" \| Act I, Mission 05**  
+* **Tone: the inside joke finally pays off as extremely painful irony. Let the comedy come from their delusional confidence. Then stop making jokes at the moment it hurts. All hands and chips in this sequence are pre-authored story props with a fixed narrative outcome, never real wagers or a strategy lesson.**  
+* **SCENE 05A — EXT. MARIO'S FRONT LAWN — EVENING.**  
+* **Connor and Anthony meet by the sedan. The lawn now looks especially ordinary after a long day of questionable decisions.**  
+* **Anthony: We really doing this?**  
+* **Connor: Apparently this is our plan. I know.**  
+* **Anthony: You know what I don't like about the plan?**  
+* **Connor: Everything?**  
+* **Anthony: Correct.**  
+* **Mario wanders over.**  
+* **Mario: Beautiful night to make a little money\!**  
+* **Connor: It's fucking Rochester in winter.**  
+* **Mario: A beautiful night spiritually.**  
+* **Anthony: You are not coming with us, right?**  
+* **Mario: Oh, no, no. I've got business.**  
+* **Connor: The lawn's not gonna mow itself.**  
+* **Mario: Exactly\!**  
+* **They laugh, then Mario retreats. The two of them look at one another.**  
+* **Anthony: We can still turn around.**  
+* **Connor: Yeah. We can.**  
+* **Pause. Neither turns around. PLAYER: acquire the sedan and drive to the downtown fictional Genesee Crown. During the drive, occasional safe hands-free banter can tease their confidence without overwhelming driving audio.**  
+* **Anthony: Remember when we said we wanted a side business?**  
+* **Connor: Yeah.**  
+* **Anthony: We could've sold candles, you know.**  
+* **Connor: You'd look fuckin' awful at a candle market.**  
+* **Anthony: I would destroy you at a candle market.**  
+* **The lightness fades as the casino comes into view.**  
+* **SCENE 05B — INT. GENESEE CROWN — NIGHT.**  
+* **The authored casino floor is crowded and warm; the sound of chips, shoes and chatter makes a contrast with the empty Irondequoit house. Wilkie is managing, instantly suspicious of these two being there together, but he knows nothing about their stake.**  
+* **Wilkie: Well, shit, you two. What are you doing here?**  
+* **Connor: Just dropping in.**  
+* **Wilkie: On a work night? Look at you, all fucking classy.**  
+* **Anthony: We have a little business to take care of.**  
+* **Wilkie: What kind of business?**  
+* **Connor: The kind where you don't ask me seventeen questions.**  
+* **Wilkie: Connor, you're in a casino. I ask people questions for a living.**  
+* **Anthony: We're just having a little fun.**  
+* **Wilkie: I've seen your little fun. It usually ends with me bringing shit home in my car.**  
+* **Connor laughs.**  
+* **Connor: Wish us luck.**  
+* **Wilkie: You're gonna fucking need it.**  
+* **He walks away to tend to his own work. The player meets him and proceeds to the scripted scene; he does not arrange the loss, authorize wrongdoing or learn the stake's origin. Do not add security reconnaissance or an actual gambling guide.**  
+* **SCENE 05C — THE EARLY HANDS.**  
+* **Cinematic sequence with fictional chips, close-ups of the boys' changing expressions and a couple of fast, deliberately non-interactive time cuts. They are comically confident at first, then rationalize each disappointing result. No bankroll decisions, payout calculations or agency over the canonical result.**  
+* **Anthony (first, amused): I don't know why everybody makes this look so hard.**  
+* **Connor: It's not. You just have to be an idiot with absolute fucking confidence.**  
+* **Anthony: A lifetime of preparation.**  
+* **Connor: Finally, our fucking skill set.**  
+* **A short montage of ordinary hands and a shrinking pile of fictional story chips. Avoid showing a systematic method. As conversation dwindles, the humor gets darker.**  
+* **Anthony: This isn't going exactly the way I thought.**  
+* **Connor: That's an interesting way to put it.**  
+* **Anthony: We should've left earlier.**  
+* **Connor: Yeah.**  
+* **Another beat. The player watches, not controls, the final authored hand. The boys' anxiety makes the familiar inside joke a desperate last comfort.**  
+* **SCENE 05D — ALWAYS DOUBLE YOUR 11s.**  
+* **Anthony looks down at a total of eleven. He nudges Connor, forcing the old familiar grin.**  
+* **Anthony: Always double your 11s\!**  
+* **Connor smiles. For a moment, they are just two friends with an inside joke. The scene is scripted as agreed: they double down, lose the remaining original story stake, and the dealer draws a long-card twenty-one. The dealer turns over the final card. Let the card settle audibly. The other table noise seems suddenly far away.**  
+* **Dealer: Twenty-one.**  
+* **Nobody speaks. Hold a reaction shot on Anthony, then on Connor; their confidence is gone.**  
+* **Anthony (very quiet): No.**  
+* **Another long silence. Someone nearby laughs at something unrelated; that is worse than any dramatic score.**  
+* **Connor: Never say that to me again.**  
+* **Anthony looks down at the felt, unable to process it. Don't add an instant sitcom punchline or funny failure music here.**  
+* **SCENE 05E — EXT. DOWNTOWN ROCHESTER — NIGHT.**  
+* **The boys exit onto the street. The camera follows them in real time for several steps before returning control for the walk to the car. Wilkie sees them walking out, knows something went badly, but does not know what. A brief silent look is enough.**  
+* **INT. PARKED SEDAN. Anthony tries to speak. He can't. Connor stares at the windshield.**  
+* **Anthony: It's gone. All of it.**  
+* **Connor: Two hundred and fifty fucking grand.**  
+* **Anthony: I know.**  
+* **Connor: Say it.**  
+* **Anthony: Connor.**  
+* **Connor: We lost two hundred and fifty fucking grand.**  
+* **Anthony: I know\!**  
+* **The first real raised voice between them. Silence. Anthony takes a breath.**  
+* **Anthony: I'm sorry.**  
+* **Connor: No. I'm sorry too.**  
+* **Anthony: We both did it.**  
+* **Connor: Yeah.**  
+* **Anthony's phone lights up with Lex's text, asking if he is on his way home. Connor's phone shows Lauren's earlier dinner invitation. Neither answers immediately.**  
+* **Anthony: What are we going to tell them?**  
+* **Connor: I can't tell Lauren this.**  
+* **Anthony: We can't just pretend nothing happened.**  
+* **Connor: What do you want me to fucking say? That I did the dumbest thing I've ever done?**  
+* **Anthony: I don't know. I really don't.**  
+* **Connor looks at the same ordinary Rochester streets he drove to work yesterday morning. Everything looks normal for everyone else.**  
+* **Anthony: What are we going to do?**  
+* **Connor (softly): I don't know.**  
+* **They sit another moment. If a player dialogue choice is desirable, give Connor a small non-plot-changing choice of "We'll figure it out" (trying to reassure) or "I need a minute" (honest fear); Anthony's response is warm but worried. In both cases the debt remains \$250,000, personal game wallet remains separate, and Act Two opens only when the player chooses. No mention or appearance of Zach before Act Two. Hold on the city through their windshield, fade to black, then return to free roam. The boys have not become a gang yet; they are two people who have just made a terrible decision.**  
+*   
+* **ACT I DELIVERY AND PERFORMANCE NOTES**  
+* **Target: five missions, not an uninterrupted film. Maintain the same mission/save IDs, geography, payouts, fixed \$250,000 loss, and free-roam between missions. Keep the playable work and movement objectives central. The script is now the full dialogue/staging target for Act I, and the currently live 25-page cutscene and 62-clip build is the shorter implementation until this expanded material is recorded, animated and tested. Attach brief banter to settled driving intervals or work events, never force a player to listen while trying to steer or fight. Dialogue outside cinematics may be skipped/replayed in the journal, while critical scenes play automatically with optional pause/skip.**  
+* **Acting rule: read each line as a reaction to the previous speaker, not an isolated audiobook sentence. Use two-take minimum per important line, allow little breaths, laughter, hesitation, interruption and changes in volume; silence performs the turning points. Connor and Wilkie frequently swear; Anthony is much less profane, Lauren never swears, Ryan sometimes, Mario mostly clean and goofy, Pete occasionally. Keep dialect plain Rochester-area conversational American English, not exaggerated impersonations. No real person's voice may be cloned without clear authorization; original fictional voices or recordings from consenting performers are preferred. Do not fake an acting performance by simply speeding up or lowering a robotic read. Mix voices with room tone, normal engine/footsteps and spatial perspective; duck only what competes with dialogue, no constant overbearing music. New scene beats should have production tags for character, emotion, camera, required game state, subtitle and timing. Do not mark any new activity implemented until actual browser playback, save/replay and controls pass.**
 
 ## **Act II: The Southern Corridor**
 
