@@ -272,3 +272,12 @@ test('map fast-travel action remains visible and explains pending, blocked and v
  assert.equal(gps.fastTravel(),false);assert.equal(calls.length,0);
  gps.fastTravelUnavailable=()=>'';assert.equal(gps.fastTravel(),true);assert.equal(calls.length,1);
 });
+
+test('favorite map markers snap to their existing public approach and can be clicked, while other pins still route normally',()=>{
+ const gps=Object.create(window.GPS.prototype),calls=[];
+ Object.assign(gps,{destinations:[{id:'home',name:'The Crescent Compound',point:[100,100]},{id:'casino',name:'The House Always Wins',point:[400,400]}],scale:.5,map:{contains:()=>true},pin:null,navigate:(p,n)=>calls.push([p,n]),changed(){}});
+ assert.equal(gps.destinationAt([102,101]).id,'home');
+ gps.togglePin([103,104]);gps.togglePin([270,270]);gps.selectDestination(gps.destinations[1],true);
+ assert.deepEqual(calls,[[[100,100],'The Crescent Compound'],[[270,270],undefined],[[400,400],'The House Always Wins']]);
+ assert.deepEqual(gps.center,[400,400]);
+});

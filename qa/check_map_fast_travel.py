@@ -20,19 +20,10 @@ def show_map(p,mobile):
  else:p.keyboard.press('m')
  p.wait_for_selector('#gps-map:not([hidden])',timeout=90000)
 def close_map(p):p.locator('#gps-close').click();p.wait_for_selector('#gps-map',state='hidden')
-def select_road(p,mobile):
- p.locator('#gps-center').click()
- wait(p,'roc3d.gps().viewport.roads.length>10')
- points=p.evaluate("""()=>{const g=roc3d.gps(),m=roc3d.me,c=g.canvas,r=c.getBoundingClientRect(),candidates=[];
- for(const f of g.viewport.roads){if(!['residential','tertiary','secondary','unclassified','living_street'].includes(f.tags?.highway)||f.tags?.bridge||f.tags?.tunnel||f.tags?.access==='private')continue;for(let i=1;i<f.points.length;i++){const a=f.points[i-1],b=f.points[i];const x=(a[0]+b[0])/2,y=(a[1]+b[1])/2,d=Math.hypot(x-m.x,y-m.y),sx=c.clientWidth/2+(x-g.center[0])*g.scale,sy=c.clientHeight/2-(y-g.center[1])*g.scale;if(d>90&&d<430&&sx>18&&sy>18&&sx<c.clientWidth-18&&sy<c.clientHeight-65&&g.map.contains(x,y))candidates.push({x,y,sx:r.left+sx,sy:r.top+sy,d,name:f.tags?.name})}}
- return candidates.sort((a,b)=>Math.abs(a.d-220)-Math.abs(b.d-220)).slice(0,8);}""")
- assert points,'No mapped road candidate in visible viewport'
- for point in points:
-  if mobile:p.touchscreen.tap(point['sx'],point['sy'])
-  else:p.mouse.click(point['sx'],point['sy'])
-  try:wait(p,'roc3d.gps().route&&!roc3d.gps().routing&&roc3d.gps().canFastTravel()',25000);return point
-  except Exception:pass
- raise AssertionError('No actual UI-selected point produced eligible public route')
+def select_destination(p,mobile,id):
+ p.locator('#gps-destinations').select_option(id)
+ wait(p,'roc3d.gps().route&&!roc3d.gps().routing&&roc3d.gps().canFastTravel()',90000)
+ return p.evaluate('()=>{const g=roc3d.gps(),d=g.destinations.find(x=>x.id===g.destinationSelect.value);return {id:d.id,name:d.name,point:d.point,route:g.route.distance_m}}')
 def snap(p):return p.evaluate("()=>{roc3d.writeSave();const s=JSON.parse(localStorage.getItem('roc.save.v1'));return {car:s.car,garage:s.garage??null,health:s.health,wallet:localStorage.getItem('roc.wallet.v1'),wardrobe:localStorage.getItem('roc.wardrobe.v1'),story:localStorage.getItem('roc.story.act1.v1'),side:localStorage.getItem('roc.side.missions.v1'),player:s.player}}")
 try:
  with sync_playwright() as w:
@@ -48,10 +39,28 @@ try:
    p.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);p.locator('#gs-free-roam').click()
    wait(p,'roc3d.me.ready&&roc3d.ow()?.car.placed&&document.getElementById("gs-loading").classList.contains("gs-hide")',240000)
    before=snap(p);show_map(p,mobile)
+   assert p.locator('#gps-subway-layer').get_attribute('aria-pressed')=='false'
    assert p.locator('#gps-travel').is_visible() and p.locator('#gps-travel').is_disabled()
    assert 'Select a waypoint' in p.locator('#gps-travel-reason').inner_text()
    shot(p,label+'-no-waypoint')
-   click=select_road(p,mobile)
+   # Verify every named destination can be selected and routed from a
+   # genuine player origin. Liberty Pole may already be reached at spawn;
+   # test all routes from the actual Market start further north instead.
+   if not mobile:
+    p.locator('#gps-destinations').select_option('rsf')
+    wait(p,'roc3d.gps().route&&roc3d.gps().canFastTravel()',90000)
+    p.locator('#gps-subway-layer').click()
+    assert p.locator('#gps-subway-layer').get_attribute('aria-pressed')=='true'
+    shot(p,'desktop-transit-layer')
+    p.locator('#gps-subway-layer').click()
+    assert p.locator('#gps-subway-layer').get_attribute('aria-pressed')=='false'
+    shot(p,'desktop-default-marker-layer')
+    # Click the same visible map pin to clear then click the named diamond.
+    pt=p.evaluate('()=>{const g=roc3d.gps(),c=g.canvas,r=c.getBoundingClientRect();return [r.left+c.clientWidth/2,r.top+c.clientHeight/2]}')
+    p.mouse.click(*pt);assert p.locator('#gps-travel').is_disabled()
+    p.mouse.click(*pt);wait(p,'roc3d.gps().route&&roc3d.gps().canFastTravel()',90000)
+    assert p.evaluate('roc3d.gps().name')=='The Fridge Factory'
+   click=select_destination(p,mobile,'highfalls' if not mobile else 'rsf')
    arrival=p.evaluate('roc3d.gps().fastTravelPoint()')
    assert p.locator('#gps-travel').is_enabled()
    shot(p,label+'-selected')
@@ -66,6 +75,16 @@ try:
    assert abs(safe['z']-safe['ground'])<.35,safe
    for k in ('car','garage','health','wallet','wardrobe','story','side'):assert after[k]==before[k],(label,k,before[k],after[k])
    shot(p,label+'-safe-arrival');show_map(p,mobile);assert p.locator('#gps-travel').is_disabled()
+   if not mobile:
+    verified=[]
+    for id in ['crescent','mario','rsf','casino','pete','liberty','beach','lift','bay']:
+     verified.append(select_destination(p,mobile,id))
+    report['namedRoutes']=verified
+    # Search by fictional name, not private address.
+    p.locator('#gps-search').fill('Crescent Compound')
+    p.locator('#gps-results').get_by_role('button',name='The Crescent Compound',exact=True).click(timeout=90000)
+    wait(p,'roc3d.gps().name==="The Crescent Compound"&&roc3d.gps().canFastTravel()',90000)
+    shot(p,'desktop-search-favorite')
    p.locator('#gps-fit').click()
    outside=p.evaluate("""()=>{const g=roc3d.gps(),c=g.canvas,r=c.getBoundingClientRect();for(const [x,y] of [[8,8],[c.clientWidth-8,8],[8,c.clientHeight-8],[c.clientWidth-8,c.clientHeight-8]])if(!g.map.contains(...g.unproject(x,y)))return {x:r.left+x,y:r.top+y};return null;}""")
    if outside:

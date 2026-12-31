@@ -1,7 +1,7 @@
 'use strict';
 class GPS {
   constructor(position, snapshot, onOpen=()=>{}, showMini=false,onFastTravel=null,fastTravelUnavailable=null){
-    this.onFastTravel=onFastTravel;this.fastTravelUnavailable=fastTravelUnavailable;this.position=position;this.snapshot=snapshot;this.onOpen=onOpen;this.map=null;this.viewport=new MapViewport(()=>this.draw(),e=>{if(!this.target)this.status.textContent=e.message;});this.route=null;this.target=null;this.center=[0,0];this.scale=.01;this.lastTick=0;this.lastReroute=0;this.arrivalUntil=0;this.request=0;this.roadRequest=0;this.searchRequest=0;this.initialized=false;
+    this.onFastTravel=onFastTravel;this.fastTravelUnavailable=fastTravelUnavailable;this.position=position;this.snapshot=snapshot;this.onOpen=onOpen;this.map=null;this.viewport=new MapViewport(()=>this.draw(),e=>{if(!this.target)this.status.textContent=e.message;});this.route=null;this.target=null;this.center=[0,0];this.scale=.01;this.lastTick=0;this.lastReroute=0;this.arrivalUntil=0;this.request=0;this.roadRequest=0;this.searchRequest=0;this.initialized=false;this.destinations=[];this.subwayStopsVisible=false;
     this.box=document.createElement('section');this.box.id='gps-map';this.box.hidden=true;
     this.box.innerHTML=`
       <header>
@@ -22,11 +22,11 @@ class GPS {
         <details id="gps-legend"><summary>Legend</summary>
           <div><span><i></i>Highway</span><span><i></i>Main road</span><span><i></i>Local street</span>
           <span><i></i>Route</span><span class="gps-boundary"><i></i>Region edge</span><span class="gps-village"><i></i>Village</span></div>
-          <small class="gps-source">Census TIGER 2026 · Routes follow mapped public roads and paths.</small>
+          <span class="gps-destination-key"><i></i>Fast travel destination</span><span class="gps-subway-key" hidden><i></i>Heritage subway stop</span><small class="gps-source">Census TIGER 2026 · Routes follow mapped public roads and paths.</small>
         </details>
       </div>
       <div class="gps-bar"><span id="gps-status" role="status">Click to place a waypoint. Click the pin to clear it.</span>
-        <div class="gps-travel-action"><span id="gps-travel-reason" role="status">Select a waypoint on the map.</span><button id="gps-travel" disabled aria-describedby="gps-travel-reason">Fast Travel <kbd>△ / Y</kbd></button></div>
+        <div class="gps-travel-action"><select id="gps-destinations" aria-label="Choose a fast travel destination"><option value="">Favorite places…</option></select><button id="gps-subway-layer" aria-pressed="false" title="Show or hide heritage station markers">Subway stops</button><span id="gps-travel-reason" role="status">Select a waypoint on the map.</span><button id="gps-travel" disabled aria-describedby="gps-travel-reason">Fast Travel <kbd>△ / Y</kbd></button></div>
         <span class="gps-help">Drag to pan · Scroll to zoom</span>
       </div>`;
     document.body.append(this.box);
@@ -35,7 +35,9 @@ class GPS {
     document.body.append(this.hud);this.mini=this.hud.querySelector('canvas');this.showMini=showMini;this.miniViewport=new MapViewport(()=>{});
     const el=id=>document.getElementById(id);
     this.canvas=el('gps-canvas');this.ctx=this.canvas.getContext('2d');this.status=el('gps-status');this.results=el('gps-results');
-    this.travelButton=el('gps-travel');this.travelReason=el('gps-travel-reason');this.travelButton.onclick=()=>this.fastTravel();
+    this.travelButton=el('gps-travel');this.travelReason=el('gps-travel-reason');this.destinationSelect=el('gps-destinations');this.subwayLayerButton=el('gps-subway-layer');
+    this.destinationSelect.onchange=()=>{const d=this.destinations.find(p=>p.id===this.destinationSelect.value);if(d)this.selectDestination(d,true);};
+    this.subwayLayerButton.onclick=()=>{this.subwayStopsVisible=!this.subwayStopsVisible;this.subwayLayerButton.setAttribute('aria-pressed',String(this.subwayStopsVisible));this.subwayLayerButton.textContent=this.subwayStopsVisible?'Hide subway stops':'Show subway stops';this.draw();};this.subwayLayerButton.textContent='Show subway stops';this.travelButton.onclick=()=>this.fastTravel();
     el('gps-close').onclick=()=>this.close();el('gps-center').onclick=()=>this.recenter();el('gps-fit').onclick=()=>this.fit();el('gps-plus').onclick=()=>this.zoom(1.5);el('gps-minus').onclick=()=>this.zoom(1/1.5);
     el('gps-search').oninput=e=>{clearTimeout(this.searchTimer);const query=e.target.value;++this.searchRequest;this.searchTimer=setTimeout(()=>this.search(query),250);};
     this.box.addEventListener('pointerdown',e=>{
@@ -78,7 +80,7 @@ class GPS {
     // closing here must not also open Pause or leak the key into gameplay.
     window.addEventListener('keydown',e=>this.handleEscape(e),true);
     this.box.addEventListener('keydown',e=>{
-      if(e.target.tagName==='INPUT')return;
+      if(['INPUT','SELECT'].includes(e.target.tagName))return;
       const delta={ArrowLeft:[-90,0],ArrowRight:[90,0],ArrowUp:[0,90],ArrowDown:[0,-90]}[e.key];
       if(delta){
         e.preventDefault();this.canvas.focus();this.cursor();
@@ -102,9 +104,23 @@ class GPS {
   hitsPin(point){
     return !!this.pin&&Math.hypot(point[0]-this.pin[0],point[1]-this.pin[1])*this.scale<=14;
   }
+  setDestinations(items){
+    this.destinations=items.filter(d=>typeof d.id==='string'&&typeof d.name==='string'&&Array.isArray(d.point)&&d.point.length===2&&d.point.every(Number.isFinite));
+    if(this.destinationSelect){this.destinationSelect.replaceChildren(new Option('Favorite places…',''));for(const d of this.destinations)this.destinationSelect.append(new Option(d.name,d.id));}
+    this.draw();
+  }
+  destinationAt(point){
+    let best=null,dist=Infinity;
+    for(const d of this.destinations||[]){if(this.map&&!this.map.contains(...d.point))continue;const n=Math.hypot(point[0]-d.point[0],point[1]-d.point[1])*this.scale;if(n<=14&&n<dist){best=d;dist=n;}}
+    return best;
+  }
+  selectDestination(d,center=false){
+    if(center){this.center=[...d.point];this.scale=Math.max(this.scale,.12);this.changed();}
+    this.navigate([...d.point],d.name);
+  }
   togglePin(point){
     if(this.hitsPin(point))this.clear();
-    else this.navigate(point);
+    else {const d=this.destinationAt(point);if(d)this.selectDestination(d);else this.navigate(point);}
   }
   get opened(){return !this.box.hidden}
   async api(path,params={}){
@@ -154,10 +170,10 @@ class GPS {
   }
   async search(query){
     const request=++this.searchRequest;this.results.replaceChildren();if(!query.trim())return;
-    const q=query.trim().toLowerCase(),places=[...(this.map?.towns||[]),...(this.map?.centers||[])].filter(p=>p.name.toLowerCase().includes(q)).map(p=>({name:p.label||p.name,point:p.label_at})).slice(0,10);
+    const q=query.trim().toLowerCase(),favorites=(this.destinations||[]).filter(d=>d.name.toLowerCase().includes(q)||d.area?.toLowerCase().includes(q)),places=[...(this.map?.towns||[]),...(this.map?.centers||[])].filter(p=>p.name.toLowerCase().includes(q)).map(p=>({name:p.label||p.name,point:p.label_at})).slice(0,10);
     let roads=[];try{roads=await this.api('search',{q:query});}catch{}
     if(request!==this.searchRequest)return;
-    const seen=new Set();for(const result of [...places,...roads]){if(seen.has(result.name)||this.map&&!this.map.contains(...result.point))continue;seen.add(result.name);const b=document.createElement('button');b.textContent=result.name;b.onclick=()=>{this.results.replaceChildren();this.canvas.focus();this.cursor();this.center=[...result.point];this.scale=.10;this.changed();this.navigate(result.point,result.name);};this.results.append(b);}
+    const seen=new Set();for(const result of [...favorites,...places,...roads]){if(seen.has(result.name)||this.map&&!this.map.contains(...result.point))continue;seen.add(result.name);const b=document.createElement('button');b.textContent=result.name;b.onclick=()=>{this.results.replaceChildren();this.canvas.focus();this.cursor();this.center=[...result.point];this.scale=.10;this.changed();this.navigate(result.point,result.name);};this.results.append(b);}
     if(!seen.size)this.results.textContent='No matching destinations.';
   }
   async navigate(point,name='',reroute=false){
@@ -211,7 +227,8 @@ class GPS {
     const project=p=>[w/2+(p[0]-center[0])*scale,h/2-(p[1]-center[1])*scale],p=this.position();
     const layer=this.map||new RegionMap({});
     layer.draw(ctx,w,h,project,scale,{roads,buildings:full?this.viewport.buildings:[],centerLabels:full,townLabels:full,streetLabels:full,labels:full});
-    if(full)this.subwayOverlay?.(ctx,project,scale);
+    if(full&&this.subwayStopsVisible)this.subwayOverlay?.(ctx,project,scale);
+    if(full)this.drawDestinations(ctx,project,w,h,scale);
     this.drawRoute(ctx,project);
     if(p){
       const [x,y]=project([p.x,p.y]);ctx.save();ctx.translate(x,y);ctx.rotate(-(p.heading||0));ctx.fillStyle='#ff8165';ctx.strokeStyle='#fff0e7';ctx.lineWidth=1.5;
@@ -226,8 +243,17 @@ class GPS {
     }
     if(full)RegionMap.chrome(ctx,w,h,scale);
   }
+  drawDestinations(ctx,project,w,h,scale){
+    ctx.save();ctx.font='600 11px system-ui';ctx.textBaseline='middle';const labels=[];
+    for(const d of this.destinations||[]){if(this.map&&!this.map.contains(...d.point))continue;const [x,y]=project(d.point);if(x<-10||y<-10||x>w+10||y>h+10)continue;
+      ctx.beginPath();ctx.moveTo(x,y-7);ctx.lineTo(x+7,y);ctx.lineTo(x,y+7);ctx.lineTo(x-7,y);ctx.closePath();ctx.fillStyle='#65d2c2';ctx.strokeStyle='#102930';ctx.lineWidth=2;ctx.fill();ctx.stroke();ctx.fillStyle='#f0ffff';ctx.fillRect(x-1.5,y-1.5,3,3);
+      if(scale>=.035){const width=ctx.measureText(d.name).width+12,b=[x+10,y-9,x+10+width,y+9];if(b[2]>w-4||b[1]<2||b[3]>h-2||labels.some(a=>b[0]<a[2]&&b[2]>a[0]&&b[1]<a[3]&&b[3]>a[1]))continue;labels.push(b);ctx.fillStyle='#142936ee';ctx.fillRect(b[0],b[1],width,18);ctx.fillStyle='#d9fff7';ctx.fillText(d.name,b[0]+6,y);}
+    }ctx.restore();
+  }
   draw(){if(!this.opened)return;
     this.refreshTravel();
+    if(this.destinationSelect){const selected=(this.destinations||[]).find(d=>this.pin&&Math.hypot(d.point[0]-this.pin[0],d.point[1]-this.pin[1])<.1);this.destinationSelect.value=selected?.id||'';}
+    const subwayKey=this.box.querySelector('.gps-subway-key');if(subwayKey)subwayKey.hidden=!this.subwayStopsVisible;
     if(this.pointer)this.cursor(this.pointer);
     const source=this.box.querySelector('.gps-source');
     if(this.viewport.key)source.textContent=this.viewport.referenceRoads?'Census TIGER 2026 · Routes follow mapped public roads and paths.':'Showing developed streets only.';

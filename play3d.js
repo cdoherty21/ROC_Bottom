@@ -2702,6 +2702,20 @@ function placeFailureCamera(){
 }
 window.rocUISound=uiSound;
 const gps=new window.GPS(()=>me.ready?{...me,driving:!!OW?.driving}:null,()=>world,()=>{keys.clear();if(document.pointerLockElement)document.exitPointerLock?.();},false,(point,name)=>fastTravelWaypoint(point,name,{fromMap:true}),mapTravelUnavailable);
+// Curated game destinations are only existing public street approach anchors;
+// fictional base names do not expose any private address, structure or entrance.
+gps.setDestinations([
+  {id:'crescent',name:'The Crescent Compound',area:'Fairport',point:ACT_ONE_SITES.a1Home.road},
+  {id:'mario',name:'Mario’s Lawn of Luxury',area:'Webster',point:ACT_ONE_SITES.a1Mario.road},
+  {id:'rsf',name:'The Fridge Factory',area:'RSF North Street',point:ACT_ONE_SITES.a1Depot.road},
+  {id:'casino',name:'The House Always Wins',area:'Genesee Crown downtown',point:ACT_ONE_SITES.a1Casino.road},
+  {id:'pete',name:'Pete’s Easy Money',area:'Irondequoit',point:ACT_ONE_SITES.a1Pete.road},
+  {id:'liberty',name:'Liberty Pole',area:'Downtown',point:[-689.763,527.321]},
+  {id:'highfalls',name:'High Falls',area:'Commercial Street public approach',point:[-1512.285,872.215]},
+  {id:'beach',name:'Ontario Beach & Pier',area:'Beach Avenue public approach',point:[-680.410,11765.558]},
+  {id:'lift',name:'Fairport Lift Bridge',area:'North Main Street public approach',point:[12362.724,-6056.662]},
+  {id:'bay',name:'Irondequoit Bay',area:'Smith Road public approach',point:[6650.326,3911.350]}
+]);
 const subway=createSubway(THREE,renderer,canvas,gps,{
  position:()=>me,
  canEnter:()=>me.ready&&!canvas.dataset.interior&&!REVIEW&&!controlsLocked()&&!SHELL?.paused&&!OW?.driving&&!OW?.carAction&&!OW?.story?.phoneOpen&&!OW?.wheelOpen,
