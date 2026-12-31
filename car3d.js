@@ -84,7 +84,8 @@ function material(role, low, parked) {
     const std = o => new THREE.MeshStandardMaterial(o), decal = {polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2};
     let m;
     if (role === 'glass' && !low) { m = finish(std({color: 0x0d1412, roughness: .06, transparent: true, opacity: .52, depthWrite: false}), 'glass'); }
-    else if (role === 'glass' || role === 'privacy') m = finish(std({color: role === 'glass' ? 0x10161a : 0x07090b, roughness: .07}), 'dark');
+    else if (role === 'glass') m = finish(std({color: 0x10161a, roughness: .07, transparent: true, opacity:.68, depthWrite:false}), 'glass');
+    else if (role === 'privacy') m = finish(std({color: 0x07090b, roughness: .07}), 'dark');
     else if (role === 'trim') m = finish(std({vertexColors: true, roughness: .82, ...decal}), 'trim');
     else if (role === 'gloss') m = finish(std({vertexColors: true, roughness: .16, ...decal}), 'gloss');
     else if (role === 'metal') m = finish(std({vertexColors: true, roughness: .34, metalness: .55, ...decal}), 'metal');
@@ -301,7 +302,7 @@ export function carModel(name, color, variant = 0, {low = QUALITY_LOW, parked = 
     for(const o of g.children.slice(liveryStart))if(o.isMesh&&!o.position.lengthSq()&&!o.rotation.x&&!o.rotation.y&&!o.rotation.z&&!o.geometry.index)shell.push(o);
     driverDoor(g,shell,car.doorProfile);
   }
-  if (!parked && (!low || driver === 'player')) { // player still visible at the wheel on Low: a plain seated figure behind tinted glass
+  if (!parked) { // close traffic and player cars always have a seated figure; distant shells remain driver-free
     const geo = once(`driver:${name}:${driver ? 'player' : id % 6}`, () => { const o = buildDriver(name, driver ? 5 : id % 6, driver==='player'); return geometry(o.trim, false, true); });
     const o = new THREE.Mesh(geo, material('trim', low, false)); g.add(o); g.userData.driver = o;
   }
