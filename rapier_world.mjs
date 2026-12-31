@@ -300,7 +300,8 @@ export class RapierWorld{
  }
  advanceCar(v,input,dt,dims,wheels,env){
    let c=this.car;
-   if(!c||c.owner!==v||c.dims!==dims||Math.hypot(v.x-c.lastX,v.y-c.lastY)>2)c=this.bindCar(v,dims,wheels);
+   const trailReset=!c||c.owner!==v||c.dims!==dims||Math.hypot(v.x-c.lastX,v.y-c.lastY)>2;
+   if(trailReset)c=this.bindCar(v,dims,wheels);
    const {body,controller:ctl,tune}=c;let impact=0,steps=0,tireContacts=[];
    initializeFuel(v,'player:'+v.x+':'+v.y);
    c.acc+=clamp(dt,0,.25);
@@ -348,7 +349,9 @@ export class RapierWorld{
        tireContacts.push({i,contact:true,x:point.x,y:-point.z,z:point.y,rear:w.z<0,speed,lateral:wx*(-fz)+wz*fx,
          load:ctl.wheelSuspensionForce(i)||0,forwardImpulse:ctl.wheelForwardImpulse(i)||0,sideImpulse:ctl.wheelSideImpulse(i)||0,
          driveForce:ctl.wheelEngineForce(i)||0,brakeImpulse:ctl.wheelBrake(i)||0,brakeDemand:brake,
-         braking,handbrake:hb,deceleration,projected:!!projection});
+         braking,handbrake:hb,deceleration,projected:!!projection,
+         // Particles disperse outward from the actual left/right wheel and trail the chassis.
+         driftX:dir.z*Math.sign(w.x)*.9-dir.x*.45,driftY:dir.x*Math.sign(w.x)*.9+dir.z*.45});
      }
      const traveled=Math.hypot(now.x-pos.x,now.z-pos.z);
      consumeFuel(v,{dt:DT,distance:traveled,speed:Math.hypot(after.x,after.y,after.z),load:Math.max(throttle,reverse?brake:0),engine:v.engine,rain:input.rain});
@@ -365,7 +368,7 @@ export class RapierWorld{
      c.lastX=v.x;c.lastY=v.y;
    }
    if(impact>6)v.health=Math.max(0,v.health-(impact-6)**2*.12*1500/tune.mass);
-   return {impact,steps,tireContacts};
+   return {impact,steps,tireContacts,trailReset};
  }
  pose(v){
   const c=this.car;if(!c)return null;const q=c.body.rotation(),p=c.body.translation(),yaw=yawRotation(v.heading);

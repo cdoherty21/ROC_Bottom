@@ -16,7 +16,7 @@ with sync_playwright() as p:
  b=p.chromium.launch(executable_path=shutil.which('chromium') or shutil.which('google-chrome'),headless=True,args=['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
  page=b.new_page(viewport={'width':900,'height':640});page.set_default_timeout(90000);errors=[]
  page.on('pageerror',lambda e:(errors.append(str(e)),print('PAGEERROR',str(e),flush=True)))
- page.on('console',lambda e:print('CONSOLE',e.text,flush=True) if 'Shader Error' in e.text else None)
+ page.on('console',lambda e:(errors.append(e.text),print('CONSOLE',e.text,flush=True)) if 'Shader Error' in e.text else None)
  page.route(URL+'**',route)
  page.goto(URL+'?quality=low&fresh=1',wait_until='domcontentloaded',timeout=120000)
  page.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);page.locator('#gs-free-roam').click()
@@ -41,14 +41,15 @@ with sync_playwright() as p:
  print('Fixture',fixture,flush=True)
  page.keyboard.press('e');page.wait_for_function('roc3d.ow().driving&&roc3d.ow().car.engine',timeout=90000)
  def state():return page.evaluate('()=>({fx:roc3d.ow().tireFX,speed:roc3d.ow().car.vx,draws:roc3d.renderer.info.render.calls,car:[roc3d.ow().car.x,roc3d.ow().car.y]})')
- def picture(name):
-  data=page.evaluate("()=>{const r=roc3d;r.renderer.render(r.scene,r.camera);return r.renderer.domElement.toDataURL('image/png').split(',')[1]}")
+ def picture(name,quarter=False):
+  data=page.evaluate("""quarter=>{const r=roc3d,c=r.ow().car,cam=r.camera,old=cam.position.clone(),q=cam.quaternion.clone();if(quarter){const h=c.heading;cam.position.set(c.x-4.5*Math.cos(h)-3.8*Math.sin(h),c.z+2.5,-c.y+4.5*Math.sin(h)-3.8*Math.cos(h));cam.lookAt(c.x,c.z+.6,-c.y);}r.renderer.render(r.scene,r.camera);const png=r.renderer.domElement.toDataURL('image/png').split(',')[1];cam.position.copy(old);cam.quaternion.copy(q);return png}""",quarter)
   (OUT/(name+'.png')).write_bytes(base64.b64decode(data))
  page.keyboard.down('w');page.wait_for_function('roc3d.ow().car.vx>7',timeout=90000);page.keyboard.up('w')
  normal=state();print('Ordinary drive',normal,flush=True);assert normal['fx']['emitted']==0,normal
  page.keyboard.down('s');page.wait_for_function('roc3d.ow().tireFX.marks>8',timeout=30000);picture('hard-brake');page.keyboard.up('s')
  hard=state();print('Hard brake',hard,flush=True)
- page.keyboard.down('w');page.keyboard.down(' ');page.wait_for_function('roc3d.ow().tireFX.puffs>=6',timeout=45000);picture('burnout')
+ page.wait_for_function('roc3d.ow().tireFX.puffs===0',timeout=45000)
+ page.keyboard.down('w');page.keyboard.down(' ');page.wait_for_function('roc3d.ow().tireFX.puffs>=14',timeout=90000);picture('burnout');picture('burnout-quarter',True)
  burn=state();print('Burnout',burn,flush=True);page.keyboard.up(' ');page.keyboard.up('w')
  page.wait_for_function('roc3d.ow().tireFX.puffs===0',timeout=45000);recovered=state();print('Recovery',recovered,flush=True);picture('recovered')
  assert burn['fx']['draws']<=2 and burn['fx']['marks']<=burn['fx']['markLimit'] and burn['fx']['puffs']<=burn['fx']['puffLimit']

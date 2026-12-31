@@ -278,6 +278,7 @@ export function createOpenWorld(api) {
   const carMesh = new THREE.Group(); root.add(carMesh);
   let carBody = null, occupant = null;
   function setCarBody(kind, color, variant = 0) {
+    tireFX.breakTrail();
     if(occupant){
       // An abandoned, not-yet-completed transfer returns a still-valid original
       // traffic vehicle to its own simulation instead of deleting its driver.
@@ -855,13 +856,14 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     boarding = null; carBody.userData.setDoor?.(0); ow.autoMove=null;
     driving = true; hero.root.visible = false; entering = null; equipMotion=0;
     car.z=vehicleGroundAt(car.x,car.y,(Number.isFinite(car.z)?car.z:me.z)+.6);
-    playerDrive.reset(car,car.z);
+    tireFX.breakTrail();playerDrive.reset(car,car.z);
     initializeFuel(car,'player:'+car.x+':'+car.y);
     car.engine=false;ignition=.75;carAudio.crank(car.health>0&&car.fuelLitres>0); // turn the key; the engine catches a moment later
     if (Math.hypot(ringo.x - car.x, ringo.y - car.y) < 40) { ringo.enterCar(); toast('Ringo hops in. Passenger seat, obviously.'); }
     cam.pitch = chasePitch;
   }
   function stopCar() {
+    tireFX.breakTrail();
     car.speed = 0; ignition=0; speedHud.update(car,false);
     car.pitch=car.roll=car.pv=car.rv=car.vz=0; playerDrive.initialized=false;
     for (const k of ['w', 'a', 's', 'd', ' ', 'h', 'arrowup','arrowdown','arrowleft','arrowright']) keys.delete(k);
@@ -1586,7 +1588,8 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       const steer = ai ? ai.steer : (keys.has('a') || keys.has('arrowleft') ? 1 : 0) - (keys.has('d') || keys.has('arrowright') ? 1 : 0) + pad('drive', 'left') - pad('drive', 'right');
       if (ignition > 0 && (ignition -= dt) <= 0 && car.health > 0 && car.fuelLitres>0) { car.engine = true; carAudio.start(carAudio.kind); }
       const hb = ai ? ai.handbrake : keys.has(' ') || pad('drive', 'brake') > .5;
-      const {impact,tireContacts} = playerDrive.advance(car, {throttle: thr, brake: brk, steer: Math.max(-1, Math.min(1, steer)), handbrake: hb,rain:!!api.world?.().rain}, dt, carSolid, carDims,vehicleGroundAt,loaded);
+      const {impact,tireContacts,trailReset} = playerDrive.advance(car, {throttle: thr, brake: brk, steer: Math.max(-1, Math.min(1, steer)), handbrake: hb,rain:!!api.world?.().rain}, dt, carSolid, carDims,vehicleGroundAt,loaded);
+      if(trailReset)tireFX.breakTrail();
       tireFX.ingest(tireContacts);
       if(car.fuelLitres<=0&&!car.fuelEmptyNotified){car.fuelEmptyNotified=true;car.engine=false;carAudio.stop();soundCue('engine-stop',{gain:.85});uiSound('low-fuel');toast('Out of fuel. Coast to a safe stop; refill at a mapped gas station or find another ride.',5000);}
       carAudio.update(car,car.engine?thr:0);
@@ -1663,7 +1666,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
         }
       }
       if(!driving)tireFX.breakTrail();
-      tireFX.update(dt,api.renderer?.domElement.height);
+      tireFX.update(dt,api.renderer?.domElement.height,NIGHT.value);
       smokeFrom(car, dt);
       // Mission props
       const wh = missions.wh.stage;
