@@ -175,7 +175,7 @@ export function createStory(api){
     if(stage?.type==='call'&&near)buttons=action('answer','Answer message',true)+buttons;
     if(stage?.type==='choice'&&near)buttons=stage.choices.map((c,i)=>action('choose',c,true,i)).join('')+buttons;
     if(s.failed)buttons=action('retry','Retry checkpoint',true)+action('restart','Restart mission');
-    content.innerHTML=`<div class="story-card">${head}<p>${esc(m.summary)}</p>${loc}${ledger}<div class="story-progress"><i style="width:${prog}%"></i></div><small>Objective ${s.step+1} of ${m.steps.length}</small></div><div class="story-card"><div class="story-kicker">${s.failed?'CHECKPOINT FAILED':'CURRENT OBJECTIVE'}</div><h3>${esc(stage.text)}</h3>${stage.type==='work'?'<p>'+s.work+' / '+stage.count+' items</p>':stage.type==='fight'?'<p>'+s.work+' / '+stage.count+' scripted opponents cleared. Use unarmed attack.</p>':''}${stage.limit?'<p>Time remaining: '+clock(stage.limit-s.elapsed)+'</p>':''}${s.failed?'<p>'+esc(s.failed)+'</p>':''}${(stage.type==='call'||stage.type==='choice')&&near?'<p class="story-dialogue">'+stage.lines.map(esc).join('<br>')+'</p>':''}<div class="story-action">${buttons}</div></div>`;
+    content.innerHTML=`<div class="story-card">${head}<p>${esc(m.summary)}</p>${loc}${ledger}<div class="story-progress"><i style="width:${prog}%"></i></div><small>Objective ${s.step+1} of ${m.steps.length}</small></div><div class="story-card"><div class="story-kicker">${s.failed?'CHECKPOINT FAILED':'CURRENT OBJECTIVE'}</div><h3>${esc(stage.text)}</h3>${stage.type==='work'?'<p>'+s.work+' / '+stage.count+' items</p>':stage.type==='fight'?'<p>'+s.work+' / '+stage.count+' scripted opponents cleared. Use unarmed attack (J / controller RT).</p>':''}${stage.limit?'<p>Time remaining: '+clock(stage.limit-s.elapsed)+'</p>':''}${s.failed?'<p>'+esc(s.failed)+'</p>':''}${(stage.type==='call'||stage.type==='choice')&&near?'<p class="story-dialogue">'+stage.lines.map(esc).join('<br>')+'</p>':''}<div class="story-action">${buttons}</div></div>`;
   }
   function changed(ev){
     if(!ev)return;
@@ -200,7 +200,7 @@ export function createStory(api){
     if(!enabled||phone.hidden===false||!story.stage||story.state.failed)return false;
     const ctx=player(),t=target(),stage=story.stage;
     if(ctx.busy||ctx.driving||!canReach(ctx,t,stage.type==='call'?9:3.6))return false;
-    if(stage.type==='fight'){toast('Use the unarmed attack against the fictional scripted opponent.');return true;}
+    if(stage.type==='fight'){toast('Use J, unarmed mouse attack or controller RT against the scripted opponent.');return true;}
     if(canonical&&stage.type==='talk'){open('mission','talk');return true;}
     if(stage.type==='scene'){open('mission','scene');return true;}
     if(stage.type==='work'){
@@ -297,7 +297,7 @@ export function createStory(api){
     if(!story.stage)return 'Next story mission available · <kbd>K</kbd> Phone (free roam open)';
     if(story.state.failed)return 'Checkpoint failed · <kbd>K</kbd> Retry';
     const q=story.stage,t=target(),ctx=player(),near=canReach(ctx,t,q.type==='call'?9:3.6)&&!ctx.driving;
-    return '<b>'+esc(story.mission.title)+'</b> · '+esc(q.text)+(q.type==='work'?' ('+story.state.work+'/'+q.count+')':'')+(q.limit?' · '+clock(q.limit-story.state.elapsed):'')+(q.type==='fight'?' · '+story.state.work+'/'+q.count+' cleared · Unarmed attack':near&&q.type!=='drive'?' · <kbd>E</kbd> interact':'')+(q.type==='drive'&&!ctx.driving?' · Drive to marker (vehicle shown cyan on map)':q.type==='drive'&&story.state.vehicle&&ctx.kind!==story.state.vehicle?' · Required: '+esc(story.state.vehicle):'');
+    return '<b>'+esc(story.mission.title)+'</b> · '+esc(q.text)+(q.type==='work'?' ('+story.state.work+'/'+q.count+')':'')+(q.limit?' · '+clock(q.limit-story.state.elapsed):'')+(q.type==='fight'?' · '+story.state.work+'/'+q.count+' cleared · Unarmed attack (J)':near&&q.type!=='drive'?' · <kbd>E</kbd> interact':'')+(q.type==='drive'&&!ctx.driving?' · Drive to marker (vehicle shown cyan on map)':q.type==='drive'&&story.state.vehicle&&ctx.kind!==story.state.vehicle?' · Required: '+esc(story.state.vehicle):'');
   }
   function drawMap(g,toScreen){social.drawMap(g,toScreen);if(!enabled||story.state.failed||story.finished)return;const t=story.stage?target():nextTarget();if(!t)return;const [x,y]=toScreen([t.x,t.y]);g.save();g.beginPath();g.moveTo(x,y-7);g.lineTo(x+7,y);g.lineTo(x,y+7);g.lineTo(x-7,y);g.closePath();g.fillStyle='#f2c46d';g.strokeStyle='#322710';g.lineWidth=2;g.fill();g.stroke();g.restore();}
   return {story,enable,tick,interact,hud,drawMap,open,close,route,target,advanceWork,workPose,attack, get fighting(){return enabled&&story.stage?.type==='fight';}, get encounter(){return enemy?{x:enemy.x,y:enemy.y,z:enemy.z}:null;},get working(){return !!workAction;},get enabled(){return enabled;},get phoneOpen(){return !phone.hidden;},get phone(){return phone;},save:()=>{if(enabled)story.save();}};

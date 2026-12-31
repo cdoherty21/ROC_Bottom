@@ -1,0 +1,146 @@
+"""Actual Low game browser regression for canonical Act I.
+Regional transfers are shortened by safe test positioning only. Every objective
+must advance via production E, dialogue button, attack, work animation or actual
+vehicle entry/drive/braking; no campaign state setter or forced advance.
+"""
+import base64,http.server,json,math,os,pathlib,shutil,sys,threading,time
+from playwright.sync_api import sync_playwright
+site=pathlib.Path(sys.argv[1]).resolve();out=pathlib.Path(sys.argv[2]).resolve();out.mkdir(parents=True,exist_ok=True)
+class Handler(http.server.SimpleHTTPRequestHandler):
+ def log_message(self,*a):pass
+server=http.server.ThreadingHTTPServer(('127.0.0.1',0),lambda *a,**kw:Handler(*a,directory=str(site),**kw));threading.Thread(target=server.serve_forever,daemon=True).start();url=f'http://127.0.0.1:{server.server_address[1]}/?quality=low'
+report={'missions':[],'drives':[],'interactions':[],'screens':[],'errors':[]};errors=report['errors']
+def record(k,v):report[k]=v; (out/'report.json').write_text(json.dumps(report,indent=2));print(k,str(v)[:280],flush=True)
+def progress(v):report['interactions'].append(v);(out/'report.json').write_text(json.dumps(report,indent=2));print('objective',v,flush=True)
+def wait(expr,timeout=65000,arg=None):return page.wait_for_function(expr,arg=arg,timeout=timeout)
+def shot(name):
+ try:
+  page.evaluate('()=>{const r=window.roc3d;if(r?.renderer.__qaDraw)r.renderer.__qaDraw(r.scene,r.camera)}');page.screenshot(path=str(out/(name+'.png')),timeout=45000);report['screens'].append(name)
+ except Exception as e: print('screenshot failure',name,str(e)[:180],flush=True)
+def key(k):page.keyboard.press(k)
+def ready():
+ wait('window.roc3d?.renderer',180000);page.evaluate('()=>{const r=roc3d.renderer;if(!r.__qaDraw){r.__qaDraw=r.render.bind(r);r.render=()=>{}}}')
+ wait('window.roc3d?.me?.ready&&roc3d.ow()?.story&&document.getElementById("gs-loading").classList.contains("gs-hide")',240000)
+ wait('!roc3d.travel()',180000)
+ print('world ready',flush=True)
+def info():return page.evaluate('()=>{const l=roc3d.ow().story;return {stage:l.story.stage,target:l.target(),state:l.story.state,mission:l.story.mission?.id}}')
+def loc():return page.evaluate('()=>({x:roc3d.me.x,y:roc3d.me.y,z:roc3d.me.z,driving:roc3d.ow().driving})')
+def phone():
+ if not page.evaluate('roc3d.ow().story.phoneOpen'):key('k');page.wait_for_selector('#story-phone:not([hidden])')
+def mission_phone():
+ phone()
+ if page.locator('[data-arg=mission]').count():page.locator('[data-arg=mission]').first.click()
+ page.wait_for_selector('#story-phone:not([hidden])')
+def close_phone():
+ if page.evaluate('roc3d.ow().story.phoneOpen'):key('k');page.wait_for_selector('#story-phone',state='hidden')
+def travel(x,y):
+ cur=loc()
+ if cur['driving']:
+  key('e');wait('!roc3d.ow().driving&&!roc3d.ow().carAction',90000)
+ if math.hypot(cur['x']-x,cur['y']-y)<90:return
+ page.evaluate('([x,y])=>roc3d.respawnAt({x,y,name:"QA regional transfer"},["QA regional transfer"])',[x,y]);wait('roc3d.me.ready&&!roc3d.travel()',180000);page.wait_for_timeout(500)
+def place(x,y,heading=None,radius=2.4):
+ return page.evaluate('''([x,y,h,max])=>{const r=roc3d,o=r.ow(),m=r.me;for(let radius=0;radius<=max;radius+=.2)for(let i=0;i<16;i++){const a=x+Math.cos(i*Math.PI/8)*radius,b=y+Math.sin(i*Math.PI/8)*radius,z=r.walkGround(a,b);if(o.nav.walkable(a,b)&&Number.isFinite(z)&&!r.characterSolid(a,b,z)){Object.assign(m,{x:a,y:b,z,drawZ:z,vx:0,vy:0,vz:0,speed:0,grounded:true,...(h===null?{}:{heading:h})});if(h!==null){r.cam.yaw=h-Math.PI/2;r.rig.touched(performance.now())}r.keys.clear();return {x:a,y:b,z};}}throw Error('No safe loaded test position');}''',[x,y,heading,radius])
+def at_target():
+ t=info()['target'];travel(t['x'],t['y']);
+ # Wait for the authored offset to resolve against loaded rendered surface.
+ wait('()=>{const l=roc3d.ow().story,t=l.target();return t&&Number.isFinite(t.z)}',90000)
+ t=info()['target'];place(t['x'],t['y'],t['site']['heading'],1.3);page.wait_for_timeout(250);return t
+
+def advanced(before):
+ wait('p=>{const s=roc3d.ow().story.story.state;return s.index>p.index||s.step>p.step||s.work>p.work}',90000,arg=before)
+
+def reload_title(mission,accept=False):
+ page.reload(wait_until='domcontentloaded',timeout=120000);page.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);page.locator('#gs-play').click();page.wait_for_selector(f'[data-mission="{mission}"][data-state=current]');page.locator(f'[data-mission="{mission}"]').click();ready();wait('roc3d.ow().story.enabled');
+ if accept:
+  mission_phone();page.get_by_role('button',name='Accept mission',exact=True).click();wait('roc3d.ow().story.story.state.active');wait('roc3d.me.ready&&!roc3d.travel()',180000)
+
+# Position only the existing assigned vehicle in a safe approach from the real
+# mapped route. Its token/health/physics and entry are untouched. Then drive it.
+def drive_target(t):
+ travel(t['x'],t['y']);
+ state=info()['state'];
+ # If the holder isn't currently rendered/placed (e.g. reload in another tile),
+ # request the actual guarded story loan rather than manipulating ownership.
+ if not page.evaluate('roc3d.ow().car.placed') or state.get('vehicleToken') and not page.evaluate('t=>roc3d.ow().car.storyToken===t',state['vehicleToken']):
+  place(t['site']['walk'][0],t['site']['walk'][1],t['site']['heading'],2.4);mission_phone();page.get_by_role('button',name='Request nearby loan vehicle',exact=True).click();wait('!roc3d.ow().story.phoneOpen',35000)
+ # The depicted player vehicle exists with its production token. Find a clear
+ # mapped road approach 18–26m from objective, not inside its 14m arrival radius.
+ park=page.evaluate('''async t=>{const r=roc3d,o=r.ow(),c=o.car,m=r.me,{hullRing}=await import('./collision_core.js');const shape=o.vehicleCollisionShapes(c.x,c.y,c.z??m.z,null,true).find(v=>v.physicsKey==='own');const dims=shape?.physicsPose?.dims;if(!dims)throw Error('Holder dimensions unavailable');const z0=m.z;
+ const ok=(x,y,h,span)=>{let z=r.vehicleGroundAt(x,y,z0+.6);if(!Number.isFinite(z)||r.water.waterAt(x,y))return false;for(let i=0;i<=span;i+=2){const X=x+Math.cos(h)*i,Y=y+Math.sin(h)*i,g=r.vehicleGroundAt(X,Y,z+.6);if(!Number.isFinite(g)||Math.abs(g-z)>.8||r.vehicleHullHit(hullRing(X,Y,h,dims),g+.05,g+(dims.height||1.53)))return false;z=g;}return true;};
+ for(const reverse of [0,Math.PI])for(const d of [20,22,24,18,26])for(const off of [1.8,-1.8,0,2.8,-2.8]){const h=t.site.heading+reverse,x=t.x-Math.cos(h)*d+Math.sin(h)*off,y=t.y-Math.sin(h)*d-Math.cos(h)*off,z=r.vehicleGroundAt(x,y,z0+.6);if(!ok(x,y,h,d-8))continue;for(const side of [1,-1]){const q=dims.width/2+1.25,a=x-Math.sin(h)*q*side,b=y+Math.cos(h)*q*side,g=r.walkGround(a,b,z+.6);if(!Number.isFinite(g)||Math.abs(g-z)>.6||r.characterSolid(a,b,g,{includeOccupied:true}))continue;Object.assign(c,{x,y,z,heading:h,speed:0,vx:0,vy:0,r:0});Object.assign(m,{x:a,y:b,z:g,drawZ:g,vx:0,vy:0,vz:0,speed:0,grounded:true,heading:h-side*Math.PI/2});r.cam.yaw=m.heading-Math.PI/2;r.rig.touched(performance.now());r.keys.clear();return {d:Math.hypot(x-t.x,y-t.y),x,y,z,h,player:[a,b],token:c.storyToken};}}throw Error('No collision-safe short drive fixture near authored road: '+t.site.label); }''',t)
+ page.wait_for_timeout(350);key('e');wait('roc3d.ow().driving&&roc3d.ow().car.engine',90000)
+ assert info()['stage']['type']=='drive','entry must not complete the actual drive objective'
+ before=info()['state'];start=page.evaluate('()=>({x:roc3d.ow().car.x,y:roc3d.ow().car.y})');
+ page.keyboard.down('w')
+ try:wait('t=>Math.hypot(roc3d.ow().car.x-t.x,roc3d.ow().car.y-t.y)<13.0||roc3d.ow().story.story.stage?.type!=="drive"',45000,arg=t)
+ finally:page.keyboard.up('w')
+ page.keyboard.down(' ')
+ try:advanced(before)
+ finally:page.keyboard.up(' ')
+ end=page.evaluate('()=>({x:roc3d.ow().car.x,y:roc3d.ow().car.y,token:roc3d.ow().car.storyToken})');moved=math.dist([start['x'],start['y']],[end['x'],end['y']]);assert moved>3,moved
+ report['drives'].append({'mission':before['index']+1,'step':before['step'],'meters':moved,'token':end['token'],'fixture':park});print('drive meters',moved,flush=True)
+ if len(report['drives']) in (1,3,8,12,15):shot('drive-'+str(len(report['drives'])))
+ key('e');wait('!roc3d.ow().driving&&!roc3d.ow().carAction',90000)
+
+# Keep all gameplay input via the actual key/mouse binding and wait for core
+# changes. Arrange only the QA camera/player position on collision-free ground.
+def fight(t,old):
+ at_target();wait('!!roc3d.ow().story.encounter',90000)
+ for _ in range(14):
+  now=info();
+  if not now['stage'] or now['stage']['type']!='fight':break
+  if now['state']['work']>=now['stage']['count']:
+   wait('roc3d.ow().story.story.stage?.type!=="fight"',40000);break
+  wait('!!roc3d.ow().story.encounter',30000)
+  p=page.evaluate('roc3d.ow().story.encounter');h=t['site']['heading'];q=place(p['x']-math.cos(h)*1.25,p['y']-math.sin(h)*1.25,h,0.6)
+  page.evaluate('p=>{const r=roc3d,m=r.me;m.heading=Math.atan2(p.y-m.y,p.x-m.x);r.cam.yaw=m.heading-Math.PI/2}',p)
+  key('j')
+  try:wait('p=>{const s=roc3d.ow().story.story.state;return s.step>p.step||s.work>p.work||s.fightHits>p.fightHits}',9000,arg=now['state'])
+  except Exception:print('attack retry',flush=True)
+  page.wait_for_timeout(650)
+  if now['state']['work']==0:shot('fight-'+str(old['index']+1)+'-'+str(old['step']))
+ if page.evaluate('!!document.pointerLockElement'):page.evaluate('document.exitPointerLock()')
+ advanced(old)
+
+try:
+ with sync_playwright() as pw:
+  chrome=os.environ.get('ROC_CHROME') or shutil.which('chromium') or shutil.which('google-chrome');browser=pw.chromium.launch(executable_path=chrome,headless=True,args=['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']);page=browser.new_page(viewport={'width':1024,'height':700},device_scale_factor=1);page.set_default_timeout(65000);page.on('pageerror',lambda e:(errors.append(str(e)),print('PAGE ERROR',e,flush=True)))
+  print('browser launched',flush=True);page.goto(url,wait_until='commit',timeout=120000);print('page committed',flush=True);wait('window.roc3d?.renderer',180000);page.evaluate('()=>{const r=roc3d.renderer;if(!r.__qaDraw){r.__qaDraw=r.render.bind(r);r.render=()=>{}}}');page.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);print('title ready',flush=True);page.locator('#gs-play').click();page.wait_for_selector('[data-mission="1"][data-state=current]');shot('act-one-menu');assert page.locator('[data-mission="2"]').is_disabled();page.locator('[data-mission="1"]').click();ready();
+  baseline=page.evaluate('()=>({cash:roc3d.ow().police.cash,legacy:localStorage.getItem("roc.story.v1"),side:localStorage.getItem("roc.side.missions.v1")})');record('baseline',baseline)
+  mission_phone();page.get_by_role('button',name='Accept mission',exact=True).click();wait('roc3d.ow().story.story.state.active');wait('roc3d.me.ready&&!roc3d.travel()',180000)
+  for mid in range(1,6):
+   assert info()['mission']==mid,(mid,info());checkpoint_done=False
+   while info()['mission']==mid and info()['stage']:
+    a=info();q=a['stage'];t=a['target'];old=a['state'];typ=q['type'];close_phone();print('begin',mid,old['step'],old['work'],typ,q['text'],flush=True)
+    if typ=='drive':drive_target(t)
+    elif typ=='fight':fight(t,old)
+    else:
+     t=at_target();key('e')
+     if typ=='talk':page.wait_for_selector('#story-phone:not([hidden])');shot(f'm{mid}-talk-{old["step"]}');page.get_by_role('button',name='Continue',exact=True).click()
+     elif typ=='call':page.wait_for_selector('#story-phone:not([hidden])');shot(f'm{mid}-call');page.get_by_role('button',name='Answer message',exact=True).click()
+     elif typ=='scene':page.wait_for_selector('#story-phone.act-cinematic:not([hidden])');i=0
+     if typ=='scene':
+      while page.locator('[data-action=scene-next]').count():shot(f'm{mid}-scene-{i}');page.locator('[data-action=scene-next]').click();i+=1
+     if typ=='vehicle':
+      # AssignStoryVehicle is the real gate; if it refuses, this is a real bug.
+      wait('p=>roc3d.ow().story.story.state.step>p.step',35000,arg=old);assert page.evaluate('()=>roc3d.ow().car.storyToken')==q['token'];shot(f'm{mid}-vehicle-{old["step"]}')
+     elif typ=='work' and old['work']==0:shot(f'm{mid}-work-{old["step"]}')
+     advanced(old)
+    p=info()['state'];progress({'mission':mid,'step':old['step'],'work':old['work'],'type':typ,'next':p['step'],'index':p['index']})
+    if not checkpoint_done and p['active'] and p['step']>=2:
+     checkpoint_done=True;before=p.copy();page.evaluate('roc3d.writeSave()');reload_title(mid);after=info()['state'];assert (before['index'],before['step'],before['work'],before.get('vehicleToken'))==(after['index'],after['step'],after['work'],after.get('vehicleToken'));record(f'checkpointReload{mid}',after)
+   p=info()['state'];assert p['index']==mid and not p['active'];report['missions'].append({'id':mid,'earned':p['earned'],'cash':page.evaluate('roc3d.ow().police.cash')});record('missions',report['missions']);shot(f'm{mid}-complete');
+   if mid<5:
+    # Free roam stays live before the explicit next acceptance. Reload title to
+    # check locked/current/complete progression and accept the next invitation.
+    page.evaluate('roc3d.writeSave()');reload_title(mid+1,accept=True)
+  assert info()['state']['index']==5;assert info()['state']['earned']==1320;assert page.evaluate('roc3d.ow().police.cash')>=baseline['cash']+1320;assert page.evaluate('localStorage.getItem("roc.story.v1")')==baseline['legacy'];key('k');mission_phone();shot('act-one-finished-ledger');close_phone();
+  wallet=page.evaluate('JSON.parse(localStorage.getItem("roc.wallet.v1"))');assert all(wallet['rewards'].count('story:act1:'+str(i))==1 for i in range(1,5));record('walletReceipts',[r for r in wallet['rewards'] if r.startswith('story:act1:')]);
+  page.evaluate('roc3d.writeSave()');page.reload(wait_until='domcontentloaded',timeout=120000);page.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);page.locator('#gs-play').click();assert page.locator('[data-state=complete]').count()==5;shot('completed-title-menu');
+  history=page.evaluate('()=>Object.fromEntries(["roc.story.act1.v1","roc.wallet.v1","roc.save.v1","roc.side.missions.v1","roc.story.v1"].map(k=>[k,localStorage.getItem(k)]))');
+  page.locator('[data-mission="5"]').click();ready();wait('roc3d.ow().story.enabled');mission_phone();assert page.get_by_role('button',name='Accept mission').count();page.get_by_role('button',name='Accept mission').click();wait('roc3d.ow().story.story.state.active');assert info()['mission']==5;assert page.evaluate('roc3d.ow().story.story.mission.reward')==0;shot('isolated-mission-replay');
+  now=page.evaluate('()=>Object.fromEntries(["roc.story.act1.v1","roc.wallet.v1","roc.save.v1","roc.side.missions.v1","roc.story.v1"].map(k=>[k,localStorage.getItem(k)]))');assert history==now;record('replayIsolation','passed');assert not errors,errors;record('result','PASS')
+except BaseException as e:
+ record('failure',str(e));shot('FAILURE');raise
+finally:server.shutdown()
