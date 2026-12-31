@@ -215,14 +215,14 @@ try:
   if resume:page.add_init_script(script='if (!localStorage.getItem("roc.story.act1.v1")) { for (const [k,v] of Object.entries('+json.dumps(resume)+')) localStorage.setItem(k,v); }')
   page.goto(url,wait_until='commit',timeout=120000);print('page committed',flush=True);wait('window.roc3d?.renderer',180000);page.evaluate('()=>{const r=roc3d.renderer;if(!r.__qaDraw){r.__qaDraw=r.render.bind(r);r.render=()=>{}}}');page.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);print('title ready',flush=True);page.locator('#gs-play').click()
   if replay_only:
-   page.wait_for_selector('[data-mission="5"][data-state=complete]');isolated_replay(replay_only);assert not errors,errors;record('result','PASS');browser.close();sys.exit(0)
+   page.wait_for_selector('[data-mission="5"][data-state=complete]');assert page.locator('[data-state=complete]').count()==5;shot('completed-title-menu');isolated_replay(replay_only);assert not errors,errors;record('result','PASS');browser.close();sys.exit(0)
   page.wait_for_selector(f'[data-mission="{first_mission}"][data-state=current]');shot('act-one-menu');assert page.locator(f'[data-mission="{first_mission+1}"]').is_disabled();page.locator(f'[data-mission="{first_mission}"]').click();ready();
   baseline=page.evaluate('()=>({cash:roc3d.ow().police.cash,earned:roc3d.ow().story.story.state.earned,legacy:localStorage.getItem("roc.story.v1"),side:localStorage.getItem("roc.side.missions.v1")})');record('baseline',baseline)
   mission_phone();page.get_by_role('button',name='Accept mission',exact=True).click();wait('roc3d.ow().story.story.state.active');wait('roc3d.me.ready&&!roc3d.travel()',180000)
   if first_mission==1:
    wait('roc3d.storyInterior().stats()?.waking===true||roc3d.storyInterior().stats()?.woke===true',240000)
    shot('wake-in-bed');wait('roc3d.storyInterior().stats()?.woke===true&&!roc3d.storyInterior().stats()?.waking',45000)
-   assert info()['state']['step']==0 and indoor_active();shot('wakeup-handed-back');record('freshWake',page.evaluate('roc3d.storyInterior().stats()'))
+   assert info()['state']['step']==0 and indoor_active();shot('wakeup-handed-back');record('freshWake',page.evaluate('roc3d.storyInterior().stats()'));report['rooms'].append('home')
   for mid in range(first_mission,6):
    assert info()['mission']==mid,(mid,info());checkpoint_done=False
    while info()['mission']==mid and info()['stage']:

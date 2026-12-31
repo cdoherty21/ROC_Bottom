@@ -41,7 +41,7 @@ import * as Water from '/water3d.js';
 import {createOpenWorld} from '/open_world.js';
 import {parkingMarkings} from '/parking_layout.mjs';
 import {conformTerrainTriangle, terrainMeshHeight,seamCellTriangles,terrainNeedsSeamConform, barrierRing, spatialCells, cellItems} from '/road_grade_core.mjs';
-import {CHARACTER,COLLISION_GROUPS,capsuleHitsPrism,pointHitsPrism,polygonHitsPrism,ringBounds,hullRing,fixturePrism,sweepMove} from '/collision_core.mjs';
+import {CHARACTER,COLLISION_GROUPS,capsuleHitsPrism,pointHitsPrism,polygonHitsPrism,ringBounds,hullRing,fixturePrism,sweepMove,breakawayKey,lightTreeBreakaway} from '/collision_core.mjs';
 import {createShell, worldFrameMode, createActorStartupGate} from '/game_shell.js';
 import {previewMissionFromQuery,normalStoryURL} from '/story_menu.mjs';
 import {GameClock, skyAt, density, START_HOUR, SAVE_KEY, readSave} from '/world_sim.js';
@@ -55,7 +55,7 @@ import {GroundLightLayer} from '/ground_light3d.js';
 import {addRoadSurfaceDetails,pavedReceiver,projectPavedPaint} from '/road_surface3d.js';
 import {touchesLight,POOL_RADIUS} from '/lamp_receiver_core.mjs';
 import {tickProps, loadProps, hasProp, placeProps as placeScanned} from '/props3d.js';
-import {addSurveyObjects,tickSurveyObjects,surveyDetailStats,loadSurveyArt} from '/survey_objects3d.js';
+import {addSurveyObjects,tickSurveyObjects,surveyDetailStats,loadSurveyArt,tipMeter} from '/survey_objects3d.js';
 import {streetFixtureStyle,fixtureLampHeads} from '/street_fixture_style.mjs';
 import {treeTrunkRadius,inferredLandscapeTree,landscapeTreeGround} from '/vegetation_core.mjs';
 import {mergedPoints, observedAt, candidates as signalCandidates} from '/street_asset_core.mjs';
@@ -63,7 +63,7 @@ import {regionalPoleCandidates, ordinaryRoadType} from '/regional_poles.mjs';
 import {registerTurf,tickGrass,setGrassScan,groundGrass} from '/foliage3d.js';
 import {registerCrops,unregisterCrops,tickCrops,cropGroundMaterial,cropStats,setCropsEnabled} from '/crop3d.js';
 import {turfNeedsConform} from '/vegetation_core.mjs';
-import {plantTrees, leafLitter, litterTexture, leafTexture, tickTrees, settleHeights, treePits} from '/tree3d.js';
+import {plantTrees, leafLitter, litterTexture, leafTexture, tickTrees, settleHeights, treePits, tipTree} from '/tree3d.js';
 import {flagstones, flagAngle, flagUV, kerbFinish} from '/sidewalk.js';
 import {addPuddles, addLowRelief, updateReflection} from '/wet_reflect.js';
 import {attach as attachRelief, detach as detachRelief, RELIEF as STREET_RELIEF} from '/relief3d.js';
@@ -1689,7 +1689,7 @@ function buildChunk(id, features, d, streets) {
   // Buildings: walls owned by the chunk containing each edge midpoint; roofs clipped to the chunk square.
   const swatchRoofs = new Builder(), painted = new Map();
   const libertyBatches = new Map(), sibleyBatches = new Map();
-  const mappedSolid=(group.userData.surveyObjects||[]).map(fixturePrism).filter(Boolean);
+  const mappedSolid=(group.userData.surveyObjects||[]).map(f=>{const b=fixturePrism(f);if(b&&f.k==='meter'){b.breakaway=breakawayKey('meter',f.x,f.y);b.breakawayKind='meter';}return b;}).filter(Boolean);
   if(!seenLamps.length&&!hasProp('lamp'))for(const [x,y] of lamps){const q=fixturePrism({k:'lamp',x,y,z:meshHeight(x,y)+.28});if(q)mappedSolid.push(q);}
   const walls = Object.fromEntries(STYLES.map(s => [s, new Builder()])), roofs = new Builder(), colliders = [...parkedSolid,...barrierSolids,...mappedSolid];
   const soffits = new Builder(), lobbyFloors = new Builder(), columns = [], parapets = new Builder(), units = [];
@@ -2310,7 +2310,7 @@ function buildChunk(id, features, d, streets) {
   if (trees.length) {
     plantTrees(trees, group, {groundAt:(x,y,record)=>landscapeTreeGround(record,x,y,groundAt,meshHeight), woodMat: TRUNK, leafMat: CROWN, seed: hash(id) % 4, shadows: !LOW}); // 3D trees (tree3d.js)
     // Conservative trunk only, never the canopy radius. Include only trees actually rendered.
-    for(const [x,y,h,,,record] of trees){const r=treeTrunkRadius(h,record),z=landscapeTreeGround(record,x,y,groundAt,meshHeight)-.02;colliders.push({group:COLLISION_GROUPS.WORLD,x,y,r,box:[x-r,y-r,x+r,y+r],base:z,top:z+Math.max(1.8,h*.22)});}
+    for(const [x,y,h,,,record] of trees){const r=treeTrunkRadius(h,record),z=landscapeTreeGround(record,x,y,groundAt,meshHeight)-.02;const key=lightTreeBreakaway(x,y,h,r);colliders.push({group:COLLISION_GROUPS.WORLD,x,y,r,box:[x-r,y-r,x+r,y+r],base:z,top:z+Math.max(1.8,h*.22),...(key?{breakaway:key,breakawayKind:'sapling'}:{})});}
     treePits(trees.filter(t => !inferredLandscapeTree(t) && walkGroundAt(t[0], t[1], groundAt(t[0], t[1]) + 1) - groundAt(t[0], t[1]) > .15), group, {groundAt: (x, y) => walkGroundAt(x, y, groundAt(x, y) + 1)});
     if (!LOW) leafLitter(trees, group, {groundAt: (x, y) => walkGroundAt(x, y, groundAt(x, y) + 1) + .015, material: LITTER, seed: hash(id)});
   }
@@ -2408,6 +2408,7 @@ function disposeChunk(id) {
   const c = chunks.get(id); if (!c) return;
   if (c.group) { unregisterCrops(c.group); scene.remove(c.group); c.group.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); for (const d of c.disposables) d.dispose(); }
   terrains.delete(id); chunks.delete(id);physicsSceneRevision++;
+  prunePlacedProps();
   refreshGroundLightTiles(c.group?.userData.groundLightSources);
   if(c.colliders?.some(b=>b.civic)) placeCrowns();
   Water.unregister(id); detachRelief(id); detachPavement(id);
@@ -2489,13 +2490,15 @@ function settleStartupActor(now){
 }
 
 const RADIUS = 0.35;
+physics.onBreakaway=(b,angle)=>{if(b.breakawayKind==='sapling')tipTree(b.x,b.y,angle);else if(b.breakawayKind==='meter')tipMeter(b.x,b.y,angle);physicsSceneRevision++;};
 
 function colliderHit(x, y, z, radius=RADIUS) {
   if (SHARED?.hit(x, y, z, radius)) return true;
   for (const c of chunks.values()) {
     if (!c.colliders) continue;
-    for(const b of c.group?.userData.runtimeColliders||[])if(pointHitsPrism(x,y,z,b,radius))return true;
+    for(const b of c.group?.userData.runtimeColliders||[])if(!physics.isBroken(b)&&pointHitsPrism(x,y,z,b,radius))return true;
     for (const b of radius<=.4&&c.collisionCells ? cellItems(c.collisionCells,x,y) : c.colliders) {
+      if(physics.isBroken(b))continue;
       if(Number.isFinite(b.r)||b.group===COLLISION_GROUPS.VEHICLE||b.group===COLLISION_GROUPS.WORLD){if(pointHitsPrism(x,y,z,b,radius))return true;continue;}
       const [a, bb, cc, d] = b.box;
       if (x < a - radius || x > cc + radius || y < bb - radius || y > d + radius || z > b.top - (b.barrier ? .02 : .2) || Number.isFinite(b.base) && z < b.base - .2) continue;
@@ -2525,7 +2528,7 @@ function interiorDecision(b,x,y,feet,height=CHARACTER.height){
 }
 function characterSolid(x,y,z,{ignoreVehicle=null,includeOccupied=false}={}){
  for(const b of collisionCandidates(x,y)){
-   if(!capsuleHitsPrism(x,y,z,b))continue;
+   if(physics.isBroken(b)||!capsuleHitsPrism(x,y,z,b))continue;
    const interior=interiorDecision(b,x,y,z);
    if(interior!==false)return true;
  }
@@ -2533,7 +2536,7 @@ function characterSolid(x,y,z,{ignoreVehicle=null,includeOccupied=false}={}){
 }
 function characterPointSolid(x,y,z){
  for(const b of collisionCandidates(x,y)){
-  if(!pointHitsPrism(x,y,z,b))continue;
+  if(physics.isBroken(b)||!pointHitsPrism(x,y,z,b))continue;
   if(b.civic==='osm-way-108356292'&&z<36.73&&z>10&&!OW?.driving&&sibleyHall.hit(x,y,z)===false)continue;
   return true;
  }
@@ -2545,11 +2548,11 @@ function vehicleHullHit(poly,base,top){
  const box=ringBounds(poly),seen=new Set();
  for(const c of chunks.values()){
   if(!c.colliders)continue;
-  for(const b of c.group?.userData.runtimeColliders||[])if(polygonHitsPrism(poly,base,top,b))return true;
-  if(c.collisionCells){for(let i=Math.floor((box[0]-.03)/16);i<=Math.floor((box[2]+.03)/16);i++)for(let j=Math.floor((box[1]-.03)/16);j<=Math.floor((box[3]+.03)/16);j++)for(const b of c.collisionCells.get(i+':'+j)||[])if(!seen.has(b)){seen.add(b);if(polygonHitsPrism(poly,base,top,b))return true;}}
-  else for(const b of c.colliders)if(polygonHitsPrism(poly,base,top,b))return true;
+  for(const b of c.group?.userData.runtimeColliders||[])if(!physics.isBroken(b)&&polygonHitsPrism(poly,base,top,b))return true;
+  if(c.collisionCells){for(let i=Math.floor((box[0]-.03)/16);i<=Math.floor((box[2]+.03)/16);i++)for(let j=Math.floor((box[1]-.03)/16);j<=Math.floor((box[3]+.03)/16);j++)for(const b of c.collisionCells.get(i+':'+j)||[])if(!seen.has(b)){seen.add(b);if(!physics.isBroken(b)&&polygonHitsPrism(poly,base,top,b))return true;}}
+  else for(const b of c.colliders)if(!physics.isBroken(b)&&polygonHitsPrism(poly,base,top,b))return true;
  }
- for(const b of SHARED?.colliders||[])if(polygonHitsPrism(poly,base,top,b))return true;
+ for(const b of SHARED?.colliders||[])if(!physics.isBroken(b)&&polygonHitsPrism(poly,base,top,b))return true;
  return false;
 }
 // Only loaded, nearby physics shapes participate. Reconcile asynchronous
@@ -2715,12 +2718,32 @@ function renderedSupport(built){
  if(!built?.group||!built.supportLayers?.length)return null;
  return built.supportIndex??=new RenderedGround(built.supportLayers);
 }
+// Clipping a rendered mesh to 8m contact cells is expensive on tile/layer
+// transitions. Its input is immutable for the life of this built chunk.
+// Keep a bounded cache attached to each support index; rebuilding a chunk
+// naturally invalidates it and releases its triangles. No resampling/LOD change.
+const renderedFaceCache = new WeakMap();
+function supportFaces(support,i,j){
+  let entry=renderedFaceCache.get(support);
+  if(!entry)renderedFaceCache.set(support,entry={cells:new Map(),count:0});
+  const key=i+':'+j,old=entry.cells.get(key);
+  if(old){entry.cells.delete(key);entry.cells.set(key,old);return old;}
+  const faces=support.faces(i,j);
+  if(faces.length<=4096){
+    while(entry.cells.size>=128||entry.count+faces.length>4096){
+      const k=entry.cells.keys().next().value;
+      entry.count-=entry.cells.get(k).length;entry.cells.delete(k);
+    }
+    entry.cells.set(key,faces);entry.count+=faces.length;
+  }
+  return faces;
+}
 function renderedGroundFaces(i,j,z,mode){
  const x=i*8+4,y=j*8+4;
  if(!world||!loaded(x,y)||Water.nearDeck(x,y,7)!==null||FLIGHT?.near(x,y,7)||sibleyHall.height(x,y,z)!==null)return null;
  const size=world.size,ids=new Set();
  for(const dx of [-4,3.99999])for(const dy of [-4,3.99999])ids.add(size+':'+Math.floor((x+dx)/size)+':'+Math.floor((y+dy)/size));
- const faces=[];for(const id of ids){const r=renderedSupport(chunks.get(id));if(!r)return null;faces.push(...r.faces(i,j));}
+ const faces=[];for(const id of ids){const r=renderedSupport(chunks.get(id));if(!r)return null;faces.push(...supportFaces(r,i,j));}
  return faces;
 }
 // One small, temporary sampler around the authored road oddity. Reuse
@@ -3295,7 +3318,21 @@ function loop(now) {
   if (rooms.draw(dt)) { reviewControls?.frame(now); requestAnimationFrame(loop); return; }
   if(REVIEW){reviewFrame(now,dt);return;}
   const start = TRAVEL ? [TRAVEL.x, TRAVEL.y] : SAVE ? [SAVE.player.x, SAVE.player.y] : spawnPoint;
-  if (stream) { if (TRAVEL || !FLIGHT || FLIGHT.streaming) stream.tick(me.ready ? me.x : start[0], me.ready ? me.y : start[1]); syncChunks(); }
+  if (stream) {
+    // Rank the existing target tiles ahead of actual movement. This uses
+    // ChunkStream's existing look-ahead without enlarging radius/cache or
+    // delaying the always-first current tile. Travel starts without velocity.
+    let vx=0,vy=0;
+    if(me.ready&&!TRAVEL){
+      if(OW?.driving&&OW.car){
+        const c=OW.car,h=c.heading;
+        vx=(c.vx||0)*Math.cos(h)-(c.vy||0)*Math.sin(h);
+        vy=(c.vx||0)*Math.sin(h)+(c.vy||0)*Math.cos(h);
+      }else{vx=me.vx||0;vy=me.vy||0;}
+    }
+    if (TRAVEL || !FLIGHT || FLIGHT.streaming) stream.tick(me.ready ? me.x : start[0], me.ready ? me.y : start[1],vx,vy);
+    syncChunks();
+  }
   if (TRAVEL) travelTick(dt);
   else if (!me.ready && stream && [...chunks.values()].filter(c => c.group).length >= 3 && respawn(false)) $('loading').hidden = true;
   // A save somewhere the map has no data (or no road nearby) would keep loading forever: after 20 s, wake
@@ -3454,7 +3491,7 @@ async function start() {
   const gameplayRequest=fetch('/gameplay.json').then(r=>r.ok?r.json():null).catch(()=>null);
   const quickStart=LOW&&!HOLD&&!REVIEW;
   function primeStream(point){
-    stream = new ChunkStream(world,{radius:QUALITY.radius,max_chunks:QUALITY.max_chunks,ram_mb:QUALITY.ram_mb,publish_ms:200,streets:true},()=>{});
+    stream = new ChunkStream(world,{radius:QUALITY.radius,max_chunks:QUALITY.max_chunks,ram_mb:QUALITY.ram_mb,publish_ms:200,streets:true},null);
     stream.tick(...point);
   }
   // Default spawn is part of the published snapshot; start it immediately.
@@ -3769,28 +3806,41 @@ function makeStreetSign(p) {
 const propsGroup = new THREE.Group(); scene.add(propsGroup);
 // The plaza is rebuilt when streamed chunks change. Keep a single mast
 // and its batched bulbs across those updates.
-const plazaPoles = new WeakMap();
+const plazaPoles = new WeakMap(), placedProps = new Map();
 function makeLibertyPole(p) {
   if (!plazaPoles.has(p)) plazaPoles.set(p,plazaMast(p,LOW));
   return plazaPoles.get(p);
 }
+function discardPlacedProp(p,o){
+  propsGroup.remove(o);placedProps.delete(p);
+  if(!o.userData.plazaMast)o.traverse(m=>{if(m.geometry!==signPoleGeo)m.geometry?.dispose();});
+}
+function prunePlacedProps(){
+  for(const [p,o] of placedProps)if(p.kind!=='i_love_roc'&&!loaded(p.x,p.y))discardPlacedProp(p,o);
+}
 function placeProps() {
-  for (const o of [...propsGroup.children]) { propsGroup.remove(o); if(o.userData.plazaMast) continue; o.traverse(m => m.geometry?.dispose()); }
+  // Only create/destroy authored props when their eligibility changes.
+  // Re-ground retained objects as the newest terrain arrives, preserving the
+  // same positions and appearance without re-uploading their geometry.
+  const desired = new Set();
   for (const p of [...PROPS, ...localLooks.props]) {
-    // heading: the prop's +x (letters' reading direction / one-way arrow) points along game (cos h, sin h).
-    if (p.kind === 'i_love_roc') {
-      const sign = makeSign(); sign.position.set(p.x, groundAt(p.x, p.y), -p.y); sign.rotation.y = p.heading || 0; propsGroup.add(sign);
-    } else if (p.kind === 'liberty_pole') {
-      if (!loaded(p.x, p.y)) continue;
-      const pole = makeLibertyPole(p); pole.userData.plazaMast=true; pole.position.set(p.x, groundAt(p.x, p.y), -p.y); propsGroup.add(pole);
-    } else if (p.kind === 'street_sign' && p.name) {
-      if (!loaded(p.x, p.y)) continue;
-      const sign = makeStreetSign(p); sign.position.set(p.x, walkGroundAt(p.x, p.y), -p.y); sign.rotation.y = p.heading || 0; propsGroup.add(sign);
+    if (p.kind !== 'i_love_roc' && !(loaded(p.x,p.y) &&
+      (p.kind === 'liberty_pole' || p.kind === 'street_sign' && p.name))) continue;
+    desired.add(p);
+    let o=placedProps.get(p);
+    if(!o){
+      o=p.kind==='i_love_roc'?makeSign():p.kind==='liberty_pole'?makeLibertyPole(p):makeStreetSign(p);
+      if(p.kind==='liberty_pole')o.userData.plazaMast=true;
+      placedProps.set(p,o);propsGroup.add(o);coatScene(o,LOW,true);
     }
+    o.position.set(p.x,p.kind==='street_sign'?walkGroundAt(p.x,p.y):groundAt(p.x,p.y),-p.y);
+    if(p.kind!=='liberty_pole')o.rotation.y=p.heading||0;
+  }
+  for(const [p,o] of placedProps) if(!desired.has(p)){
+    discardPlacedProp(p,o);
   }
   placeCrowns();
   placeKits();
-  coatScene(propsGroup,LOW,true);
   renderer.shadowMap.needsUpdate = true;
 }
 // Landmark rooftops (landmarks3d.js) on the highest part of each listed building once its chunk is built.
