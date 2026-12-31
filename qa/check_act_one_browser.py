@@ -10,6 +10,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
  def log_message(self,*a):pass
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),lambda *a,**kw:Handler(*a,directory=str(site),**kw));threading.Thread(target=server.serve_forever,daemon=True).start();url=f'http://127.0.0.1:{server.server_address[1]}/?quality=low'
 report={'missions':[],'drives':[],'interactions':[],'screens':[],'errors':[]};errors=report['errors']
+resume_file=os.environ.get('ROC_QA_RESUME');resume=json.loads(pathlib.Path(resume_file).read_text()) if resume_file else None
+first_mission=1 if not resume else json.loads(resume['roc.story.act1.v1'])['index']+1
+if resume:
+ assert 2<=first_mission<=5 and all('story:act1:'+str(i) in json.loads(resume['roc.wallet.v1'])['rewards'] for i in range(1,first_mission));report['resumedFrom']={'source':os.environ.get('ROC_QA_RESUME_SOURCE','prior actual synthetic QA save'),'completed':first_mission-1,'state':json.loads(resume['roc.story.act1.v1'])}
 def record(k,v):report[k]=v; (out/'report.json').write_text(json.dumps(report,indent=2));print(k,str(v)[:280],flush=True)
 def progress(v):report['interactions'].append(v);(out/'report.json').write_text(json.dumps(report,indent=2));print('objective',v,flush=True)
 def wait(expr,timeout=65000,arg=None):return page.wait_for_function(expr,arg=arg,timeout=timeout,polling=100)
@@ -45,7 +49,14 @@ def at_target():
  t=info()['target'];travel(t['x'],t['y']);
  # Wait for the authored offset to resolve against loaded rendered surface.
  wait('()=>{const l=roc3d.ow().story,t=l.target();return t&&Number.isFinite(t.z)}',90000)
- t=info()['target'];place(t['x'],t['y'],t['site']['heading'],1.3);page.wait_for_timeout(250);return t
+ t=info()['target'];h=t['site']['heading'];
+ if info()['stage']['type']=='work':
+  for sign in [1,-1]:
+   try:place(t['x']-math.sin(h)*1.7*sign,t['y']+math.cos(h)*1.7*sign,h+sign*math.pi/2,.4);break
+   except Exception:continue
+  else:place(t['x'],t['y'],h,1.3)
+ else:place(t['x'],t['y'],h,1.3)
+ page.wait_for_timeout(250);return t
 
 def advanced(before):
  wait('p=>{const s=roc3d.ow().story.story.state;return s.index>p.index||s.step>p.step||s.work>p.work}',90000,arg=before)
@@ -119,10 +130,12 @@ def fight(t,old):
 try:
  with sync_playwright() as pw:
   chrome=os.environ.get('ROC_CHROME') or shutil.which('chromium') or shutil.which('google-chrome');browser=pw.chromium.launch(executable_path=chrome,headless=True,args=['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']);page=browser.new_page(viewport={'width':1024,'height':700},device_scale_factor=1);page.set_default_timeout(65000);page.on('pageerror',lambda e:(errors.append(str(e)),print('PAGE ERROR',e,flush=True)))
-  print('browser launched',flush=True);page.goto(url,wait_until='commit',timeout=120000);print('page committed',flush=True);wait('window.roc3d?.renderer',180000);page.evaluate('()=>{const r=roc3d.renderer;if(!r.__qaDraw){r.__qaDraw=r.render.bind(r);r.render=()=>{}}}');page.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);print('title ready',flush=True);page.locator('#gs-play').click();page.wait_for_selector('[data-mission="1"][data-state=current]');shot('act-one-menu');assert page.locator('[data-mission="2"]').is_disabled();page.locator('[data-mission="1"]').click();ready();
-  baseline=page.evaluate('()=>({cash:roc3d.ow().police.cash,legacy:localStorage.getItem("roc.story.v1"),side:localStorage.getItem("roc.side.missions.v1")})');record('baseline',baseline)
+  print('browser launched',flush=True);
+  if resume:page.add_init_script(script='if (!localStorage.getItem("roc.story.act1.v1")) { for (const [k,v] of Object.entries('+json.dumps(resume)+')) localStorage.setItem(k,v); }')
+  page.goto(url,wait_until='commit',timeout=120000);print('page committed',flush=True);wait('window.roc3d?.renderer',180000);page.evaluate('()=>{const r=roc3d.renderer;if(!r.__qaDraw){r.__qaDraw=r.render.bind(r);r.render=()=>{}}}');page.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);print('title ready',flush=True);page.locator('#gs-play').click();page.wait_for_selector(f'[data-mission="{first_mission}"][data-state=current]');shot('act-one-menu');assert page.locator(f'[data-mission="{first_mission+1}"]').is_disabled();page.locator(f'[data-mission="{first_mission}"]').click();ready();
+  baseline=page.evaluate('()=>({cash:roc3d.ow().police.cash,earned:roc3d.ow().story.story.state.earned,legacy:localStorage.getItem("roc.story.v1"),side:localStorage.getItem("roc.side.missions.v1")})');record('baseline',baseline)
   mission_phone();page.get_by_role('button',name='Accept mission',exact=True).click();wait('roc3d.ow().story.story.state.active');wait('roc3d.me.ready&&!roc3d.travel()',180000)
-  for mid in range(1,6):
+  for mid in range(first_mission,6):
    assert info()['mission']==mid,(mid,info());checkpoint_done=False
    while info()['mission']==mid and info()['stage']:
     a=info();q=a['stage'];t=a['target'];old=a['state'];typ=q['type'];close_phone();print('begin',mid,old['step'],old['work'],typ,q['text'],flush=True)
@@ -134,21 +147,32 @@ try:
      elif typ=='call':page.wait_for_selector('#story-phone:not([hidden])');shot(f'm{mid}-call');page.get_by_role('button',name='Answer message',exact=True).click()
      elif typ=='scene':page.wait_for_selector('#story-phone.act-cinematic:not([hidden])');i=0
      if typ=='scene':
-      while page.locator('[data-action=scene-next]').count():shot(f'm{mid}-scene-{i}');page.locator('[data-action=scene-next]').click();i+=1
+      while page.locator('#story-phone:not([hidden]) [data-action=scene-next]').is_visible():
+       shot(f'm{mid}-scene-{i}');page.locator('#story-phone:not([hidden]) [data-action=scene-next]').click();i+=1
+      assert i in (2,3),f'Unexpected cinematic page count: {i}'
      if typ=='vehicle':
       # AssignStoryVehicle is the real gate; if it refuses, this is a real bug.
-      wait('p=>roc3d.ow().story.story.state.step>p.step',35000,arg=old);assert page.evaluate('()=>roc3d.ow().car.storyToken')==q['token'];shot(f'm{mid}-vehicle-{old["step"]}')
+      for attempt in range(5):
+       try:wait('p=>roc3d.ow().story.story.state.step>p.step',4000,arg=old);break
+       except Exception:
+        detail=page.evaluate('()=>({x:roc3d.me.x,y:roc3d.me.y,z:roc3d.me.z,action:roc3d.me.action?.kind,busy:!!roc3d.ow().carAction,driving:roc3d.ow().driving,phone:roc3d.ow().story.phoneOpen,target:roc3d.ow().story.target(),text:document.body.innerText.slice(0,600)})');progress({'assignmentRetry':attempt,'mission':mid,'step':old['step'],'detail':detail});
+        if detail['phone']:close_phone()
+        if detail['driving']:key('e');wait('!roc3d.ow().driving&&!roc3d.ow().carAction',12000)
+        at_target();key('e')
+      else:raise AssertionError('No guarded vehicle assignment after five normal attempts')
+      assert page.evaluate('()=>roc3d.ow().car.storyToken')==q['token'];shot(f'm{mid}-vehicle-{old["step"]}')
      elif typ=='work' and old['work']==0:shot(f'm{mid}-work-{old["step"]}')
      advanced(old)
     p=info()['state'];progress({'mission':mid,'step':old['step'],'work':old['work'],'type':typ,'next':p['step'],'index':p['index']})
     if not checkpoint_done and p['active'] and p['step']>=2:
      checkpoint_done=True;before=p.copy();page.evaluate('roc3d.writeSave()');reload_title(mid);after=info()['state'];assert (before['index'],before['step'],before['work'],before.get('vehicleToken'))==(after['index'],after['step'],after['work'],after.get('vehicleToken'));record(f'checkpointReload{mid}',after)
    p=info()['state'];assert p['index']==mid and not p['active'];report['missions'].append({'id':mid,'earned':p['earned'],'cash':page.evaluate('roc3d.ow().police.cash')});record('missions',report['missions']);shot(f'm{mid}-complete');
+   page.evaluate('roc3d.writeSave()');(out/f'save-after-m{mid}.json').write_text(json.dumps(page.evaluate('()=>Object.fromEntries(Object.keys(localStorage).map(k=>[k,localStorage.getItem(k)]))')))
    if mid<5:
     # Free roam stays live before the explicit next acceptance. Reload title to
     # check locked/current/complete progression and accept the next invitation.
     page.evaluate('roc3d.writeSave()');reload_title(mid+1,accept=True)
-  assert info()['state']['index']==5;assert info()['state']['earned']==1320;assert page.evaluate('roc3d.ow().police.cash')>=baseline['cash']+1320;assert page.evaluate('localStorage.getItem("roc.story.v1")')==baseline['legacy'];key('k');mission_phone();shot('act-one-finished-ledger');close_phone();
+  assert info()['state']['index']==5;assert info()['state']['earned']==1320;assert page.evaluate('roc3d.ow().police.cash')>=baseline['cash']+1320-baseline['earned'];assert page.evaluate('localStorage.getItem("roc.story.v1")')==baseline['legacy'];key('k');mission_phone();shot('act-one-finished-ledger');close_phone();
   wallet=page.evaluate('JSON.parse(localStorage.getItem("roc.wallet.v1"))');assert all(wallet['rewards'].count('story:act1:'+str(i))==1 for i in range(1,5));record('walletReceipts',[r for r in wallet['rewards'] if r.startswith('story:act1:')]);
   page.evaluate('roc3d.writeSave()');page.reload(wait_until='domcontentloaded',timeout=120000);page.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);page.locator('#gs-play').click();assert page.locator('[data-state=complete]').count()==5;shot('completed-title-menu');
   history=page.evaluate('()=>Object.fromEntries(["roc.story.act1.v1","roc.wallet.v1","roc.save.v1","roc.side.missions.v1","roc.story.v1"].map(k=>[k,localStorage.getItem(k)]))');

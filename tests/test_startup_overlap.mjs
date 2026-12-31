@@ -83,3 +83,20 @@ test('static API starts independent world/region metadata early and does not dow
   assert.equal(requests.filter(u=>u.includes('world.json.gz')).length,1);
   assert.equal(requests.filter(u=>u.includes('regions.json.gz')).length,1);
 });
+
+test('identical logical and physical sizes do not reallocate the renderer or effect targets',()=>{
+  const calls=[],canvas={clientWidth:960,clientHeight:600,width:960,height:600};let w=960,h=600,pr=1;
+  const renderer={getPixelRatio:()=>pr,getSize:v=>Object.assign(v,{x:w,y:h}),setSize:(x,y)=>{calls.push(['size',x,y]);w=x;h=y;canvas.width=Math.floor(w*pr);canvas.height=Math.floor(h*pr);},setPixelRatio:v=>{calls.push(['ratio',v]);pr=v;renderer.setSize(w,h);}};
+  const camera={aspect:1,updateProjectionMatrix:()=>calls.push(['camera'])};
+  const composer={setPixelRatio:v=>calls.push(['composerRatio',v]),setSize:(x,y)=>calls.push(['composerSize',x,y])};
+  const c=vm.createContext({renderDirty:false,canvas,renderer,camera,composer:null,THREE:{Vector2:class{}},LOW:false,HOLD:false});
+  vm.runInContext(select('const rendererSize = new THREE.Vector2();','new ResizeObserver(resize)'),c);
+  const resize=()=>vm.runInContext('resize()',c);
+  resize();resize();assert.equal(c.renderDirty,true);assert.deepEqual(calls,[['camera'],['camera']]);assert.equal(camera.aspect,1.6);
+  canvas.clientWidth=1100;resize();assert.deepEqual(calls.filter(x=>x[0]==='size'),[['size',1100,600]]);resize();assert.equal(calls.filter(x=>x[0]==='size').length,1);
+  renderer.setPixelRatio(1.25);resize();assert.equal(canvas.width,1375);assert.equal(canvas.height,750);assert.equal(calls.filter(x=>x[0]==='size').length,2,'Three already resized internally when ratio changed');
+  canvas.width=1;resize();assert.equal(canvas.width,1375);assert.equal(calls.filter(x=>x[0]==='size').length,3,'repair an externally reset buffer even when logical size is unchanged');
+  c.composer=composer;resize();resize();assert.deepEqual(calls.filter(x=>x[0].startsWith('composer')),[['composerRatio',1.25],['composerSize',1100,600]]);
+  renderer.setPixelRatio(1);resize();assert.deepEqual(calls.filter(x=>x[0].startsWith('composer')).at(-1),['composerRatio',1]);
+  canvas.clientHeight=650;resize();assert.deepEqual(calls.filter(x=>x[0].startsWith('composer')).at(-1),['composerSize',1100,650]);assert.equal(camera.aspect,1100/650);
+});
