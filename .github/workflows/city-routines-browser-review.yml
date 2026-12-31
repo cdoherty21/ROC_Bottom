@@ -2,6 +2,9 @@ name: One-shot city routines browser review
 on:
   push:
     branches: [dot/city-routines-browser-qa]
+concurrency:
+  group: city-routines-one-shot
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
