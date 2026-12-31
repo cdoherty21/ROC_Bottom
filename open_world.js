@@ -958,6 +958,18 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     m.userData.anim.update(dt,{speed:0,heading:local.heading+da*emerge,grounded:true,vz:0,carAction:pose||{seat:1,bend:0,reach:0,pull:0,step:0}});
     if(stand&&emerge>.72&&pose?.seat<.10){m.updateMatrixWorld(true);m.userData.anim.plant?.(dt,(x,z)=>walkGroundAt(x,-z),{moving:0});}
   }
+  let storyPassenger=null;
+  function drawStoryPassenger(dt){
+    const who=storyLayer?.companion||(storyPassenger?.visible&&driving?'nico':null);
+    if(!who||!car.placed||(!driving&&!boarding)||api.failureActive?.()) {if(storyPassenger)storyPassenger.visible=false;return;}
+    if(!storyPassenger||(!storyPassenger.userData.pedRig?.skinned&&humanoidReady())){
+      if(storyPassenger){root.remove(storyPassenger);storyPassenger.traverse(o=>o.skeleton?.dispose());}
+      storyPassenger=pedModel(3,who);storyPassenger.name='story-passenger-'+who;storyPassenger.userData.anim?.setCharacterId?.(who);root.add(storyPassenger);
+    }
+    const eye=carBody.userData.eye||[.37,1.3,.2],p=vehiclePoint(car,-eye[0],eye[2]);
+    storyPassenger.position.copy(V3(p.x,p.y,car.z+Math.max(.08,eye[1]-1.10)));storyPassenger.rotation.y=car.heading-Math.PI/2;storyPassenger.visible=true;
+    storyPassenger.userData.anim?.update(dt,{speed:0,heading:car.heading,grounded:true,vz:0,carAction:{seat:1,bend:0,reach:0,pull:0,step:0}});
+  }
   function occupantLanding(stand) {
     // Keep the animated character on a valid open patch separate from the player.
     for(const f of [-1.8,1.8,-2.6,2.6]){
@@ -1451,7 +1463,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
         if(nav.walkable(xx,yy)&&api.sidewalkAt?.(xx,yy)!=='vehicle')return{x:xx,y:yy};
       }return null;
     },
-    player:()=>({ready:me.ready,x:driving?car.x:me.x,y:driving?car.y:me.y,driving,kind:car.kind,vehicleToken:car.storyToken,heading:me.heading,z:driving?car.z:me.z,speed:driving?car.speed:me.speed,health:car.health,busy:!!(boarding||entering||me.action||me.swimming)}),
+    player:()=>({ready:me.ready,x:driving?car.x:me.x,y:driving?car.y:me.y,driving,kind:car.kind,vehicleToken:car.storyToken,heading:me.heading,z:driving?car.z:me.z,speed:driving?chassisSpeed(car):me.speed,health:car.health,busy:!!(boarding||entering||me.action||me.swimming)}),
     canOpen:()=>!gps?.opened&&!api.busy?.()&&!shopOpen&&!boarding&&!entering&&!wheelOpen&&menu.hidden&&!storyLayer?.working&&!sideLayer.working,
     isPlaying:()=>api.playing?.()!==false});
   sideLayer.setOpen(()=>storyLayer.open('side-missions'));
@@ -1657,6 +1669,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       }
       ringoMesh.visible = ringo.mode !== 'riding'; ringoSeat.visible = ringo.mode === 'riding' && (driving || boarding?.kind==='exit');
       if(occupant&&!boarding?.occupied)drawOccupant(dt);
+      drawStoryPassenger(dt);
       if (carBody.userData.driver) carBody.userData.driver.visible = driving && !boarding && !api.firstPerson?.(); // Connor at the wheel, out of the way of their own eyes
       ringoMesh.position.copy(V3(ringo.x, ringo.y, walkGroundAt(ringo.x, ringo.y)));
       ringoMesh.rotation.y = ringo.heading + Math.PI / 2; // models face +z
