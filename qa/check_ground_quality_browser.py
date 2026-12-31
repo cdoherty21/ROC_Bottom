@@ -29,14 +29,16 @@ def route_modules(src):
     else:r.continue_()
  return route
 FREEZE="""kind=>{const R=roc3d;R.clock().hour=13;R.clock().running=false;R.weather().set({...R.shell().settings,time:'day',weather:kind,season:'fall',clock:'frozen'});R.weather().setSky({a:'day',b:'day',t:0});R.weather().tick(5);R.ow().traffic.cars=[];R.ow().traffic.peds=[];R.ow().traffic.maxPeds=0;R.ow().traffic.nextCarSpawn=1e9;}"""
-SNAP="""q=>{const r=roc3d,cam=r.camera,old=cam.position.clone(),quat=cam.quaternion.clone(),fov=cam.fov;
+SNAP="""q=>{const r=roc3d,cam=r.camera,old=cam.position.clone(),quat=cam.quaternion.clone(),fov=cam.fov,ratio=r.renderer.getPixelRatio();
  const g=r.walkGround(q.x,q.y),targetZ=q.targetZ??g+(q.lookHeight??.7);
  cam.position.set(q.x,g+q.h,-q.y);cam.lookAt(q.tx,targetZ,-q.ty);
  cam.fov=q.fov??62;cam.updateProjectionMatrix();cam.updateMatrixWorld(true);
+ // Match the captured raster only; adaptive gameplay quality is restored below.
+ r.renderer.setPixelRatio(.8);
  const t=performance.now();r.renderer.render(r.scene,cam);const draw={calls:r.renderer.info.render.calls,triangles:r.renderer.info.render.triangles,
  ms:performance.now()-t,heap:performance.memory?.usedJSHeapSize??null};
  const png=r.renderer.domElement.toDataURL('image/png').split(',')[1];
- cam.position.copy(old);cam.quaternion.copy(quat);cam.fov=fov;cam.updateProjectionMatrix();return {png,draw,g};}"""
+ cam.position.copy(old);cam.quaternion.copy(quat);cam.fov=fov;cam.updateProjectionMatrix();r.renderer.setPixelRatio(ratio);return {png,draw,g};}"""
 def pic(page,name,q):
  r=page.evaluate(SNAP,q);(out/(name+'.png')).write_bytes(base64.b64decode(r.pop('png')));return r
 try:
@@ -56,6 +58,10 @@ try:
     page.evaluate(FREEZE,'sun')
     page.wait_for_function("roc3d.shared()?.items?.find(q=>q.p.id==='lp.pothole-main')?.obj?.visible",timeout=90000)
     print(name,'ready',time.monotonic()-start,flush=True)
+    # Avoid comparing a loaded authored casino against its temporary streaming block.
+    page.wait_for_function("(()=>{const o=roc3d.scene.getObjectByName('photoreal The Genesee Crown');return o?.visible&&o.getObjectByName('far')&&o.getObjectByName('signs')&&!o.getObjectByName('block')?.visible})()",timeout=120000)
+    model=page.evaluate("()=>{const o=roc3d.scene.getObjectByName('photoreal The Genesee Crown');const f=o.getObjectByName('far');let n=0;f.traverse(q=>{if(q.isMesh)n+=(q.geometry.index?.count??q.geometry.attributes.position.count)/3});return {name:o.name,farTriangles:n,signs:!!o.getObjectByName('signs')}}")
+    print(name,'authored landmark ready',model,flush=True)
     patch=page.evaluate("""()=>{const r=roc3d,s=r.shared(),it=s.items.find(q=>q.p.id==='lp.pothole-main'),p=it.p;let draw=0,tris=0,lo=Infinity,hi=-Infinity;
       it.obj.updateMatrixWorld(true);it.obj.traverse(m=>{if(!m.isMesh)return;draw++;const g=m.geometry,pos=g.attributes.position;tris+=(g.index?.count??pos.count)/3;
       for(let i=0;i<pos.count;i++){const a=m.position.clone().fromBufferAttribute(pos,i).applyMatrix4(m.matrixWorld),z=r.vehicleGroundAt(a.x,-a.z,a.y+.4);lo=Math.min(lo,a.y-z);hi=Math.max(hi,a.y-z);}});
@@ -95,8 +101,9 @@ try:
        r.cam.yaw=h-Math.PI/2;m.heading=h;r.rig.pivot=null;r.keys.add('w');r.keys.add('alt');let err=0;const t=performance.now();for(let i=0;i<140;i++){r.step(1/60);if(m.grounded)err=Math.max(err,Math.abs(m.z-r.walkGround(m.x,m.y,m.z+.6)));}r.keys.clear();return{x,y,end:[m.x,m.y],dist:Math.hypot(m.x-x,m.y-y),err,ms:(performance.now()-t)/140};}
       return null;
     }""");print(name,'Fairport actual movement',suburban,flush=True);assert suburban and suburban['dist']>.5 and suburban['err']<.075,suburban
-    report[name]={'patch':patch,'movement':move,'suburban':suburban,'shots':shots,'errors':errors};(out/'result.json').write_text(json.dumps(report,indent=2))
+    report[name]={'model':model,'patch':patch,'movement':move,'suburban':suburban,'shots':shots,'errors':errors};(out/'result.json').write_text(json.dumps(report,indent=2))
     assert not errors,errors
+    if name=='after':assert report['before']['model']==model,(report['before']['model'],model)
     page.close()
   finally:browser.close()
 finally:server.terminate();server.wait(timeout=15)
