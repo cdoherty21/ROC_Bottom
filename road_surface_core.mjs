@@ -209,6 +209,17 @@ export function conformPaintTriangles(positions,uv,sampler,kinds=['road','parkin
  }
  return{pos,uv:tex,normal,triangles:pos.length/9};
 }
+// An authored fictional oddity can use the same actual pavement receiver as
+// lane paint. It is only an asphalt surface decal, never a physical crater.
+export function roadPatchDecal(x,y,radius,heading,sampler){
+ if(!sampler?.count||!['road','parking'].includes(sampler.at(x,y)?.kind)||!(radius>0))return null;
+ const c=Math.cos(heading),s=Math.sin(heading),r=radius*1.35;
+ const pt=(u,v)=>{const a=(u-.5)*2*r,b=(v-.5)*2*r;return [x+c*a-s*b,0,-(y+s*a+c*b)];};
+ const tex=[0,0,1,0,1,1,0,0,1,1,0,1];
+ const pos=[];for(let k=0;k<tex.length;k+=2)pos.push(...pt(tex[k],tex[k+1]));
+ const out=conformPaintTriangles(pos,tex,sampler,['road','parking']);
+ return out.triangles?out:null;
+}
 export function conformSurfaceDetails(items,sampler,{maxTriangles=1600,maxPerDetail=96}={}){
  const pos=[],uv=[],normal=[],drawn=[];
  for(const f of items){

@@ -8,6 +8,9 @@
 import * as THREE from '/vendor/three.module.min.js';
 import {sibleyClock} from '/landmarks3d.js';
 import {search, words} from '/shared_search.js';
+import {roadPatchDecal} from '/road_surface_core.mjs';
+import {GRAIN} from '/pavement3d.js';
+import {WET} from '/weather.js';
 
 export {search, words};
 
@@ -112,11 +115,53 @@ function marker(b, p) {
   g.add(box(1.12, .06, .08, mat(b.text || '#f2c230', {metalness: .3}), 0, 2.64, .02));
   return g;
 }
-function pothole(b) {
-  const g = new THREE.Group(), r = b.radius || .9;
-  const rim = new THREE.Mesh(new THREE.CircleGeometry(r * 1.12, 18), mat('#6d6a64', {roughness: 1})); rim.rotation.x = -Math.PI / 2; rim.position.y = .2; rim.scale.y = .75; g.add(rim);
-  const hole = new THREE.Mesh(new THREE.CircleGeometry(r, 18), mat('#1b1a18', {roughness: 1})); hole.rotation.x = -Math.PI / 2; hole.position.y = .205; hole.scale.y = .72; g.add(hole);
-  const puddle = new THREE.Mesh(new THREE.CircleGeometry(r * .55, 14), mat('#3b4a52', {roughness: .1, metalness: .2})); puddle.rotation.x = -Math.PI / 2; puddle.position.set(.1, .21, 0); puddle.scale.y = .6; g.add(puddle);
+// The "historic pothole" is a fictional collectible, not an excavation or
+// a surveyed depression. Render worn, irregular patched asphalt at road grade.
+// Photograph-derived aggregate is shared with the actual roadway.
+let patchMaterial;
+function pothole(b,p,sampler) {
+  const projected=roadPatchDecal(p.x,p.y,b.radius||.9,p.heading||0,sampler);
+  if(!projected)return null;
+  if(!patchMaterial) {
+    patchMaterial=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.94,
+      transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
+    patchMaterial.userData.clean=true;
+    patchMaterial.onBeforeCompile=s=>{
+      s.uniforms.rocPatchGrain=GRAIN;s.uniforms.rocPatchWet=WET;
+      s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vPatchUv;')
+        .replace('#include <begin_vertex>','#include <begin_vertex>\nvPatchUv=uv;');
+      s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
+        varying vec2 vPatchUv; uniform sampler2D rocPatchGrain; uniform float rocPatchWet;`)
+        .replace('#include <map_fragment>',`#include <map_fragment>
+        vec2 q=(vPatchUv-.5)*2.7; q.y*=1.38; q.x+=.12*q.y+.08;
+        float angle=atan(q.y,q.x),r=length(q);
+        float edge=1.+.14*sin(angle*3.+.8)+.087*sin(angle*7.-.7)+.048*sin(angle*13.+.4);
+        float stone=texture2D(rocPatchGrain,vPatchUv*1.23+vec2(.31,.07)).r;
+        float ridge=r/edge+(stone-.5)*.11;
+        float border=smoothstep(.58,.83,ridge)*(1.-smoothstep(.90,1.1,ridge));
+        float interior=1.-smoothstep(.48,.79,ridge);
+        float chipped=smoothstep(.33,.7,stone)*border;
+        vec3 old=vec3(.126,.118,.107),repair=vec3(.071,.069,.064),aggregate=vec3(.18,.165,.141);
+        vec3 albedo=mix(old,repair,interior*.74);
+        albedo=mix(albedo,aggregate,chipped*.62);
+        // Rain darkens the irregular inner surface; dry weather has no blue
+        // standing-water plate, and the material never replaces the road mesh.
+        albedo*=clamp(.72+stone*.59,.65,1.15);
+        albedo*=mix(1.,.58+.14*border,rocPatchWet);
+        diffuseColor.rgb*=albedo;
+        diffuseColor.a*=.92*(1.-smoothstep(.94,1.20,ridge));`)
+        .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+        roughnessFactor=mix(roughnessFactor,.35,rocPatchWet*interior);`);
+    };
+    patchMaterial.customProgramCacheKey=()=> 'roc-road-patch-1';
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(projected.pos,3));
+  geo.setAttribute('normal',new THREE.Float32BufferAttribute(projected.normal,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(projected.uv,2));
+  geo.computeBoundingSphere();
+  const mesh=new THREE.Mesh(geo,patchMaterial);mesh.name='Historic pothole: worn asphalt decal';
+  mesh.renderOrder=-4;mesh.userData.noAO=true;const g=new THREE.Group();g.add(mesh);
   return g;
 }
 function muralMat() {
@@ -202,9 +247,9 @@ const SOLID = {hydrant: [.25, .85], bench: [.6, .9], bin: [.35, 1], cart: [1.1, 
 // ---------------------------------------------------------------------------
 
 export class SharedWorld {
-  constructor({scene, doc, groundAt, walkGroundAt, loaded, lowQuality = false, onToast = () => {}, storage = localStorage}) {
+  constructor({scene, doc, groundAt, walkGroundAt, roadPatchSampler=()=>null, loaded, lowQuality = false, onToast = () => {}, storage = localStorage}) {
     this.scene = scene; this.doc = doc; this.groundAt = groundAt; this.walkGroundAt = walkGroundAt; this.loaded = loaded;
-    this.low = lowQuality; this.toast = onToast;
+    this.low = lowQuality; this.toast = onToast; this.roadPatchSampler=roadPatchSampler;
     this.group = new THREE.Group(); this.group.name = 'shared-world'; scene.add(this.group);
     this.items = []; this.lampChunks = new Map(); this.colliders = [];
     this.storage=storage;
@@ -237,9 +282,11 @@ export class SharedWorld {
   place(item) {
     const p = item.p, a = this.asset(p.asset), b = a.browser || {}, recipe = RECIPES[b.recipe];
     if (!recipe) return null; // e.g. existing:* recipes drawn by play3d itself
-    const obj = b.recipe === 'clock_tower' ? recipe(b, p) : batchByMaterial(recipe(b, p));
+    const flatPatch=b.recipe==='pothole';
+    const obj = flatPatch?recipe(b,p,this.roadPatchSampler(p.x,p.y,(b.radius||.9)*1.8)):b.recipe === 'clock_tower' ? recipe(b, p) : batchByMaterial(recipe(b, p));
+    if(!obj)return null;
     const z = p.kind === 'landmark' && p.roof_z != null ? p.roof_z : p.snap === 'road' ? this.groundAt(p.x, p.y) : this.walkGroundAt(p.x, p.y);
-    obj.position.set(p.x, z, -p.y); obj.rotation.y = p.heading || 0;
+    if(!flatPatch){obj.position.set(p.x, z, -p.y); obj.rotation.y = p.heading || 0;}
     obj.userData.id = p.id; obj.userData.recipe = b.recipe;
     obj.traverse(o => { if (o.isMesh) { o.castShadow = !this.low && b.recipe !== 'pothole' && b.recipe !== 'mural'; o.receiveShadow = !this.low; } });
     this.group.add(obj);
