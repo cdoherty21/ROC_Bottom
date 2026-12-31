@@ -16,7 +16,8 @@ import {CHARACTER,capsuleHitsPrism,vehiclePrism,hullRing,polygonHitsPrism,vehicl
 import {VehicleAudio, vehicleSoundProfile, blip, Footsteps, footstepCue, pistolSound,soundCue,uiSound} from '/sfx.js';
 import {PistolPresenter, pullTrigger, weaponIcon, weaponPhoto} from '/pistol3d.js';
 import {carActionPose, CAR_ACTION_SECONDS, OCCUPIED_ACTION_SECONDS, OCCUPIED_REACTION_SECONDS, occupiedActionPose, vehiclePoint, ease} from '/action_core.mjs';
-import {NIGHT} from '/weather.js';
+import {NIGHT,SNOW} from '/weather.js';
+import {gregDriveDims} from './greg_worker_core.mjs';
 import {BikeTraffic,bikeRoutes} from './cyclist_core.mjs';
 import {mappedAmbientVenue} from './ambient_stops.mjs';
 import {makeBike,poseBike} from './cyclist3d.js';
@@ -246,6 +247,7 @@ export function createOpenWorld(api) {
   const busHub = DATA.transit ? {x: DATA.transit.x, y: DATA.transit.y} : null;
   const crowdBudget=new CrowdBudget();
   const traffic = new Traffic(graph, {regional:true, maxCars: LOW ? 13 : 27, maxPeds: LOW ? 19 : 36, busHub, maxBuses: LOW ? 1 : 2}); // downtown should feel busy; scaled by time of day
+  try{const saved=JSON.parse(store.getItem('roc.greg.plow.v1')||'null');if(Number.isInteger(saved?.day)&&Array.isArray(saved.keys)){traffic.gregDay=saved.day;traffic.gregDone=new Set(saved.keys.filter(k=>typeof k==='string'&&/^(?:osm-way-\d+|greg-apron):\d+$/.test(k)).slice(-100));}}catch{}
   // Transit Center sign on the street in front of the real building (the building itself comes from OSM).
   if (busHub) {
     let best = null;
@@ -393,6 +395,38 @@ export function createOpenWorld(api) {
   const idNum = id => +String(id).replace(/\D/g, '') || 0; // traffic ids look like 'car12'
   const carColors = PAINTS; // in the proportions registered in Monroe County (NY DMV)
   const carPool = new Map(), pedPool = new Map();
+  const plowTrailGeo=new THREE.BufferGeometry(),plowTrailPositions=new Float32Array(160*18);
+  const plowTrail=new THREE.Mesh(plowTrailGeo,new THREE.MeshStandardMaterial({color:0x63696b,roughness:.95,transparent:true,opacity:.72,depthWrite:false,side:THREE.DoubleSide}));
+  plowTrailGeo.setAttribute('position',new THREE.BufferAttribute(plowTrailPositions,3).setUsage(THREE.DynamicDrawUsage));
+  plowTrailGeo.setDrawRange(0,0);plowTrail.frustumCulled=false;plowTrail.visible=false;plowTrail.name='greg-cleared-driveway';root.add(plowTrail);
+  let plowMarks=0,plowCursor=0;
+  function markPlowedDrive(ev){
+    const f=ev.compact?3.55:3.8,half=ev.compact?1.04:1.42,dx=Math.cos(ev.heading),dy=Math.sin(ev.heading),x=ev.x+dx*f,y=ev.y+dy*f;
+    const points=[[-.55,-half],[.55,-half],[.55,half],[-.55,-half],[.55,half],[-.55,half]].map(([a,b])=>[x+dx*a-dy*b,y+dy*a+dx*b]);
+    if(!points.every(([a,b])=>loaded(a,b)&&api.sidewalkAt?.(a,b)==='vehicle'&&!colliderHit(a,b,vehicleGroundAt(a,b)+.15)))return;
+    let i=plowCursor*18;for(const [a,b] of points){plowTrailPositions[i++]=a;plowTrailPositions[i++]=vehicleGroundAt(a,b)+.035;plowTrailPositions[i++]=-b;}
+    plowCursor=(plowCursor+1)%160;plowMarks=Math.min(160,plowMarks+1);plowTrailGeo.attributes.position.needsUpdate=true;plowTrailGeo.setDrawRange(0,plowMarks*6);
+  }
+
+  // Residential crews use a proportionate pickup blade, not an oversized
+  // municipal dump-truck blade through a narrow mapped driveway.
+  let compactPlowParts=null;
+  function gregWorkerModel(c){
+    if(!c.gregJob.compact)return vehicleModel('plow',0xdd8122,0,{low:LOW});
+    const model=vehicleModel('pickup',0xc4a331,0,{low:LOW});
+    if(!compactPlowParts){
+      const steel=mat(0x444849,{roughness:.6,metalness:.4}),yellow=mat(0xd49b27,{roughness:.72}),beacon=mat(0xf5a63e,{emissive:0xffa331,emissiveIntensity:.22});
+      compactPlowParts=[];
+      const piece=(x,y,z,w,h,d,m,rx=0)=>compactPlowParts.push({geo:new THREE.BoxGeometry(w,h,d),m,x,y,z,rx});
+      for(let i=0;i<3;i++)piece(0,.245+i*.22,3.36+i*.11,2.30,.24,.13,yellow,-.20);
+      piece(0,.115,3.33,2.30,.09,.15,steel);
+      for(const x of [-.43,.43])piece(x,.44,3.15,.14,.17,.60,steel);
+      for(const x of [-1.12,1.12])piece(x,.95,3.54,.035,.39,.035,yellow);
+      piece(0,2.04,.06,.71,.14,.25,beacon);piece(0,1.96,.06,.76,.055,.27,steel);
+    }
+    for(const p of compactPlowParts){const m=new THREE.Mesh(p.geo,p.m);m.position.set(p.x,p.y,p.z);m.rotation.x=p.rx;model.add(m);}
+    return model;
+  }
   const meshFor = (pool, id, make) => { if (!pool.has(id)) { const m = make(); root.add(m); pool.set(id, m); } return pool.get(id); };
 
   // --- weapons
@@ -804,7 +838,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     if (tc && !me.swimming && !me.action) {
       archiveOwnedRide();traffic.cars.splice(traffic.cars.indexOf(tc), 1);
       Object.assign(car, {x: tc.x, y: tc.y, z: tc.z ?? vehicleGroundAt(tc.x, tc.y, me.z + .6), heading: tc.heading, speed: 0, steer: 0, vx: 0, vy: 0, r: 0, health: 100, placed: true}); wreckSaid = false;
-      carColor = carColors[tc.color]; setCarBody(tc.kind || TRAFFIC_MIX[idNum(tc.id) % TRAFFIC_MIX.length], carColor, fleetVariant(tc.kind || TRAFFIC_MIX[idNum(tc.id) % TRAFFIC_MIX.length],idNum(tc.id)));
+      carColor = tc.gregJob?0xdd8122:carColors[tc.color]; setCarBody(tc.kind || TRAFFIC_MIX[idNum(tc.id) % TRAFFIC_MIX.length], carColor, fleetVariant(tc.kind || TRAFFIC_MIX[idNum(tc.id) % TRAFFIC_MIX.length],idNum(tc.id)));
       car.fuelLitres=normalizedFuel(car.kind,tc.fuelLitres,'traffic:'+tc.id);car.fuelEmptyNotified=false;
       seatOccupant(idNum(tc.id)%128,tc);
       // Adopted holder is visible while walking up to the same car. Clear a
@@ -1175,7 +1209,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       shape.physicsKey=key;shape.physicsPose={x:v.x,y:v.y,heading:v.heading||0,dims:size};shapes.push(shape);
     };
     if(car.placed&&vehicleContactEnabled({own:true,seated:driving,boarding:!!boarding,ignore:car===ignoreVehicle,includeOccupied}))add(car,car.kind,car.variant,carDims,"own");
-    for(const c of traffic.cars){const kind=c.kind||TRAFFIC_MIX[idNum(c.id)%TRAFFIC_MIX.length];add(c,kind,fleetVariant(kind,idNum(c.id)),null,"traffic:"+c.id);}
+    for(const c of traffic.cars){const kind=c.kind||TRAFFIC_MIX[idNum(c.id)%TRAFFIC_MIX.length];add(c,kind,fleetVariant(kind,idNum(c.id)),c.gregJob?gregDriveDims(c.gregJob.compact):null,"traffic:"+c.id);}
     for(const [i,c] of police.cars.entries())add(c.v,c.v.kind||'police',c.v.variant||0,null,"police:"+(c.v.id??i));
     return shapes;
   }
@@ -1184,10 +1218,10 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   function trafficMotionAllowed(c,from){
     // The same live bicycle positions are traffic obstacles. Guard the swept
     // centre through the AI car's normal movement, without changing road grade.
-    const bikeKind=c.kind||TRAFFIC_MIX[idNum(c.id)%TRAFFIC_MIX.length],bikeDims=bodyDims(bikeKind,fleetVariant(bikeKind,idNum(c.id)));
+    const bikeKind=c.kind||TRAFFIC_MIX[idNum(c.id)%TRAFFIC_MIX.length],bikeDims=c.gregJob?gregDriveDims(c.gregJob.compact):bodyDims(bikeKind,fleetVariant(bikeKind,idNum(c.id)));
     if(cyclists.actors.some(b=>Math.hypot(b.x-c.x,b.y-c.y)<7&&vehicleContains(c,bikeDims,b.x,b.y,.7)&&!vehicleContains(from,bikeDims,b.x,b.y,.7)))return false;
     if(driving&&!boarding)return true;
-    const kind=c.kind||TRAFFIC_MIX[idNum(c.id)%TRAFFIC_MIX.length],dims=bodyDims(kind,fleetVariant(kind,idNum(c.id)));
+    const kind=c.kind||TRAFFIC_MIX[idNum(c.id)%TRAFFIC_MIX.length],dims=c.gregJob?gregDriveDims(c.gregJob.compact):bodyDims(kind,fleetVariant(kind,idNum(c.id)));
     const z=Number.isFinite(c.z)?c.z:vehicleGroundAt(from.x,from.y,groundAt(from.x,from.y)+.6);
     return sweepVehiclePlayer({...from,z,kind},c,dims,me,(x,y,ref)=>vehicleGroundAt(x,y,(ref??z)+.6),hit=>{
       if(api.review||api.failureActive?.()||api.busy?.()||boarding||entering||me.swimming||me.action||Math.abs(c.speed)<3.5)return;
@@ -1206,7 +1240,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     if(traffic.cars.some(c=>{
       if(Math.abs(c.x-x)>7||Math.abs(c.y-y)>7||Math.abs((c.z??groundAt(c.x,c.y))-at)>=1.9)return false;
       const kind=c.kind||TRAFFIC_MIX[idNum(c.id)%TRAFFIC_MIX.length],variant=fleetVariant(kind,idNum(c.id));
-      return vehicleContains(c,bodyDims(kind,variant),x,y);
+      return vehicleContains(c,c.gregJob?gregDriveDims(c.gregJob.compact):bodyDims(kind,variant),x,y);
     }))return true;
     // Existing police collision is street-level; don't block the deck above it.
     if(Math.abs(at-groundAt(x,y))<2&&police.solidAt(x,y))return true;
@@ -1783,7 +1817,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       const bicycleClear=(x,y)=>!obstacles.some(o=>Math.hypot(x-o.x,y-o.y)<(o.r||0)+1.25)&&
         !traffic.peds.some(p=>Math.hypot(x-p.x,y-p.y)<1.25)&&!traffic.cars.some(c=>{
           if(Math.abs(c.x-x)>7||Math.abs(c.y-y)>7)return false;
-          const kind=c.kind||TRAFFIC_MIX[idNum(c.id)%TRAFFIC_MIX.length],dims=bodyDims(kind,fleetVariant(kind,idNum(c.id)));
+          const kind=c.kind||TRAFFIC_MIX[idNum(c.id)%TRAFFIC_MIX.length],dims=c.gregJob?gregDriveDims(c.gregJob.compact):bodyDims(kind,fleetVariant(kind,idNum(c.id)));
           return vehicleContains(c,dims,x,y,.85);
         });
       cyclists.update(dt,{player:me,viewer:viewDir(),cap:cycleCap,hour:cycleWorld.hour??12,rain:cycleWorld.rain,snow:cycleWeather==='snow'||cycleWorld.snow>0,
@@ -1802,17 +1836,24 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       // Share two/four ambient slots with walkers. No permanently larger actor
       // pool or per-frame asset creation; release transient geometry on retirement.
       for(const [id,m] of bikePool)if(!cycleLive.has(id)){root.remove(m);m.traverse(o=>{if(o.isMesh&&o.geometry!==undefined&&o.geometry.type==='BufferGeometry')o.geometry.dispose();});bikePool.delete(id);}
-      traffic.update(dt, {player: {x: me.x, y: me.y}, viewer:{...viewDir(),aspect:camera.aspect,fov:camera.fov}, pedCap:Math.max(LOW?12:26,basePeds-reduction*2)-cyclists.actors.length, carCap:Math.max(LOW?9:22,baseCars-reduction), obstacles, hidden, carMotionAllowed:trafficMotionAllowed, carPathAllowed:(x,y,h=0,bus=false)=>{
+      const gregDriveAllowed=(x,y,h,compact=false)=>{
+        const dims=gregDriveDims(compact),z=vehicleGroundAt(x,y);
+        return loaded(x,y)&&footprint(x,y,h,dims,.08).every(([a,b])=>loaded(a,b)&&api.sidewalkAt?.(a,b)==='vehicle'&&Math.abs(vehicleGroundAt(a,b)-z)<.65&&!colliderHit(a,b,z+.5))&&!vehicleHullHit(hullRing(x,y,h,dims,.05),z+.06,z+dims.height);
+      };
+      const snowWorking=cycleWorld.season==='winter'&&cycleWeather==='snow'&&SNOW.value>.25;
+      plowTrail.visible=snowWorking&&plowMarks>0;
+      if(!snowWorking&&plowMarks){plowMarks=plowCursor=0;plowTrailGeo.setDrawRange(0,0);}
+      traffic.update(dt, {season:cycleWorld.season,weather:cycleWeather,snow:SNOW.value,gregCap:LOW?1:2,gregDriveAllowed,player: {x: me.x, y: me.y}, viewer:{...viewDir(),aspect:camera.aspect,fov:camera.fov}, pedCap:Math.max(LOW?12:26,basePeds-reduction*2)-cyclists.actors.length, carCap:Math.max(LOW?9:22,baseCars-reduction), obstacles, hidden, carMotionAllowed:trafficMotionAllowed, carPathAllowed:(x,y,h=0,bus=false)=>{
         const clear=(a,b)=>{const surface=api.sidewalkAt?.(a,b);return loaded(a,b)&&(surface==='vehicle'||surface==null&&!!roadAt(a,b))&&!colliderHit(a,b,groundAt(a,b)+.6);};
         const w=bus?1.2:.85,s=Math.sin(h)*w,c=Math.cos(h)*w;return clear(x,y)&&clear(x+s,y-c)&&clear(x-s,y+c);
       }, carSpawnAllowed: (x,y) => loaded(x,y) && !colliderHit(x,y,groundAt(x,y)+.7), commotion: [...commotion, ...scared], blocked: (x,y)=>walkBlocked(x,y)||cyclists.actors.some(b=>Math.hypot(x-b.x,y-b.y)<.9), sidewalk:pedSidewalk, ambientShops:plaquesPlaced?SHOPS.filter(sh=>sh.kind!=='courier'&&sh.lit):[], sirens: police.sirens, ...(api.world ? {density: api.world().density, rain: api.world().rain, hour:api.world().hour, day:api.world().day} : {})});
-      for (const ev of traffic.events.splice(0)) if (ev.type === 'honk') { const d = camera.position, f = viewDir(), dx = ev.x - d.x, dy = ev.y + d.z, L = Math.hypot(f.x, f.y) || 1; blip('horn', {x: dx * f.y / L - dy * f.x / L, y: dx * f.x / L + dy * f.y / L}); }
+      for (const ev of traffic.events.splice(0)) if(ev.type==='greg-plow'){markPlowedDrive(ev);const dx=ev.x-camera.position.x,dy=ev.y+camera.position.z,f=viewDir(),L=Math.hypot(f.x,f.y)||1;if(Math.hypot(dx,dy)<22)soundCue('engine-heavy-load',{gain:.10,cooldown:7,emitter:'greg-plow',rel:{x:dx*f.y/L-dy*f.x/L,y:dx*f.x/L+dy*f.y/L}});}else if(ev.type==='greg-job-complete'){try{store.setItem('roc.greg.plow.v1',JSON.stringify({day:traffic.gregDay,keys:[...traffic.gregDone]}));}catch{}}else if (ev.type === 'honk') { const d = camera.position, f = viewDir(), dx = ev.x - d.x, dy = ev.y + d.z, L = Math.hypot(f.x, f.y) || 1; blip('horn', {x: dx * f.y / L - dy * f.x / L, y: dx * f.x / L + dy * f.y / L}); }
       npcAudioTick(dt);
       police.update(dt);
       junctions3d.update(dt, graph, traffic.t, me);
       const live = new Set();let closeContactBudget=3;
       for (const c of traffic.cars) {
-        live.add(c.id); const m = meshFor(carPool, c.id, () => trafficModel(c.kind || TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length], carColors[c.color], fleetVariant(c.kind || TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length],idNum(c.id)), LOW));
+        live.add(c.id); const m = meshFor(carPool, c.id, () => c.gregJob?gregWorkerModel(c):trafficModel(c.kind || TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length], carColors[c.color], fleetVariant(c.kind || TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length],idNum(c.id)), LOW));
         m.position.copy(V3(c.x, c.y, rideZ(c))); m.rotation.y = c.heading + Math.PI / 2; m.visible = true;
         const d2=m.position.distanceToSquared(camera.position);
         const close=m.userData.updateRange ? m.userData.updateRange(d2) : m;

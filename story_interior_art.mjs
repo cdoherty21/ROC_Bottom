@@ -17,6 +17,7 @@ const PALETTE={
   fabric:[0x697c78,.94],cushion:[0xa89377,.95],felt:[0x245b49,.96],leather:[0x694c42,.72],redvelvet:[0x742936,.93],
   carpet:[0x67434d,.96],cardboard:[0xad8955,.93],paper:[0xe6decb,.93],glass:[0xa5b8bc,.32,.05],darkglass:[0x394c55,.4,.1],
   appliance:[0xc4c7c6,.38,.45],rubber:[0x363736,.97],green:[0x5c7352,.94],ceramic:[0xe0d6c5,.56],
+  workRed:[0xb04632,.60,.25],safetyYellow:[0xcba438,.71],saltBag:[0xc9c3b3,.95],pegboard:[0x827b67,.95],
   light:[0xffe7bf,.38,0,0xffeac5],coollight:[0xe2f3ff,.38,0,0xcfeaff]
 };
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -219,7 +220,7 @@ export function createStoryInteriorArt(T,layout){
   function furnishing(r,i){
     if(!rect(r)||!Number.isFinite(r.h)||r.h<=0)return;
     const kind=String(r.type||'').toLowerCase().replace(/[_-]/g,' '),X=r.x,Z=r.z,Y=r.y??0,H=r.h;
-    const rotated=(r.d>r.w*1.25&&/sofa|shelf|slotbank|booth|counter|bench/.test(kind))||(themeKey==='warehouse'&&/equipment|appliance/.test(kind));
+    const rotated=(r.d>r.w*1.25&&/sofa|shelf|rack|slotbank|booth|counter|bench/.test(kind))||(themeKey==='warehouse'&&/equipment|appliance/.test(kind));
     const W=rotated?r.d:r.w,D=rotated?r.w:r.d,ry=rotated?(X<layout.width/2?Math.PI/2:-Math.PI/2):0;
     const front=r.facing==='north'?-1:r.facing==='south'?1:rotated?1:Z>layout.depth/2?-1:1;
     const b=(u,v,q,w,h,d,m)=>{const px=u*W,pz=q*D;box(X+Math.cos(ry)*px+Math.sin(ry)*pz,Y+v*H,Z-Math.sin(ry)*px+Math.cos(ry)*pz,W*w,H*h,D*d,m,ry);};
@@ -228,7 +229,38 @@ export function createStoryInteriorArt(T,layout){
     const handles=(n=2,m='chrome')=>{for(let k=0;k<n;k++)b(0,(k+.5)/n,front*.485,.14,.022,.03,m);};
     if(r.id!=null){activeItem=new T.Group();activeItem.name='mission-item-'+r.id;missionItems.set(r.id,activeItem);group.add(activeItem);}
     shape(shadowPlane,X,Y+.006,Z,r.w,.01,r.d,'shadow');
-    if(/sofa|couch|loveseat|sectional|bench|booth/.test(kind)){
+    if(layout.id==='greg'&&kind.startsWith('greg ')){
+      const B=(u,cy,q,w,h,d,m)=>b(u,cy/H,q,w,h/H,d,m);
+      if(kind==='greg workbench'){
+        for(const u of [-.46,.46])for(const q of [-.39,.39])B(u,.46,q,.055,.92,.08,'black');
+        B(0,.94,0,1,.11,1,'steel');B(0,1.63,-front*.44,1,.98,.10,'pegboard');
+        // Painted tool cabinet, vice, bins, spanners and handles mounted on the bench.
+        B(-.30,.47,0,.34,.82,.85,'workRed');for(let k=0;k<5;k++)B(-.30,.20+.135*k,front*.44,.30,.035,.04,'chrome');
+        B(.34,1.03,.22,.12,.15,.20,'steel');B(.34,1.15,.22,.19,.11,.25,'black');B(.34,1.21,.22,.05,.04,.26,'chrome');
+        for(let j=0;j<Math.min(13,Math.floor(W/.38));j++){const u=-.43+(j+.5)*.86/Math.min(13,Math.floor(W/.38));B(u,1.55+(j%3)*.17,-front*.37,.025,.31,.04,'chrome');B(u,1.70+(j%3)*.17,-front*.37,.07,.065,.04,'black');}
+        for(let j=0;j<4;j++){B(-.1+j*.12,1.03,-.29,.10,.12,.25,j%2?'workRed':'safetyYellow');B(-.1+j*.12,1.10,-.29,.08,.025,.23,'black');}
+      }else if(kind==='greg tool cart'){
+        B(0,.58,0,.95,.95,.91,'workRed');B(0,1.10,0,1,.12,1,'rubber');for(let j=0;j<6;j++)B(0,.22+j*.13,front*.462,.85,.03,.04,'chrome');
+        for(const u of [-.41,.41])for(const q of [-.35,.35])B(u,.06,q,.12,.12,.12,'black');
+        B(.3,1.19,-.17,.18,.08,.29,'steel');B(-.28,1.18,.26,.24,.06,.13,'gold');
+      }else if(kind==='greg hydraulic'){
+        B(0,.15,0,.96,.18,.94,'steel');
+        for(const u of [-.38,.38])B(u,.72,0,.13,1.4,.68,'safetyYellow');
+        B(0,1.38,0,.9,.14,.33,'steel');B(0,.80,.1,.46,.65,.66,'workRed');
+        for(let i=0;i<4;i++)B(-.31+i*.21,.32,.38,.09,.23,.12,'black');
+        for(let i=0;i<6;i++){B(.35,.35+i*.15,.34,.09,.08,.07,'chrome');}
+      }else if(kind==='greg spare blade'){
+        B(0,.13,-.24,.96,.24,.45,'black');B(0,.40,.18,1,.28,.11,'safetyYellow');B(0,.66,.27,1,.27,.10,'safetyYellow');B(0,.88,.35,1,.15,.09,'safetyYellow');
+        B(0,.23,.13,.95,.11,.08,'steel');for(const u of [-.38,.38])B(u,.33,-.21,.14,.20,.6,'black');
+      }else if(kind==='greg tire rack'){
+        B(0,.10,0,1,.13,.96,'steel');for(const u of [-.48,.48])B(u,.55,0,.04,1.05,1,'steel');
+        for(let j=0;j<3;j++){const u=-.31+j*.31,tx=X+u*W,ty=Y+.57,tz=Z;const rad=Math.min(.49,W*.145);shape(disc,tx,ty,tz,rad,rad,D*.72,'rubber');shape(disc,tx,ty,tz+front*D*.365,rad*.64,rad*.64,D*.045,'black');shape(disc,tx,ty,tz+front*D*.393,rad*.32,rad*.32,D*.025,'steel');}
+        B(0,.92,-.40,1,.08,.13,'steel');
+      }else if(kind==='greg salt pallet'){
+        for(let k=0;k<5;k++)B(-.4+k*.20,.065,0,.18,.13,.9,'pine');for(const q of [-.38,.38])B(0,.15,q,1,.09,.10,'darkwood');
+        for(let row=0;row<4;row++)for(let col=0;col<3;col++){const u=-.32+col*.32+(row%2?.025:0);B(u,.27+row*.24,0,.29,.22,.86,'saltBag');B(u,.28+row*.24,front*.435,.18,.045,.016,'safetyYellow');}
+      }
+    }else if(/sofa|couch|loveseat|sectional|bench|booth/.test(kind)){
       const m=themeKey==='casino'?'redvelvet':'fabric',w=Math.max(2,Math.min(4,Math.round(W/.7)));
       b(0,.19,0,1,.28,1,'darkwood');b(0,.36,0,.97,.28,.96,m);
       b(0,.71,-front*.39,.98,.55,.2,m);
@@ -381,6 +413,24 @@ export function createStoryInteriorArt(T,layout){
     const long=r.w>r.d,dx=floor.x-r.x,dz=floor.z-r.z;
     mesh.position.set(r.x+(long?0:(Math.sign(dx)||1)*(r.w/2+.013)),(r.y??0)+Math.min(r.h-.29,themeKey==='warehouse'?3.34:2.16),r.z+(long?(Math.sign(dz)||1)*(r.d/2+.013):0));
     mesh.rotation.y=long?(dz>=0?0:Math.PI):(dx>=0?Math.PI/2:-Math.PI/2);group.add(mesh);
+  }
+  if(layout.id==='greg'){
+    // Real workshop-scale bay demarcation and oil stains only on the
+    // fictional floor. Central walk aisle (x15–21) remains open.
+    for(const x of [5,13,23,31])box(x,.008,13.5,.105,.01,11.5,'safetyYellow');
+    for(const x of [9,27])for(const z of [8.1,18.9])box(x,.009,z,7.9,.009,.105,'safetyYellow');
+    for(const [x,z,w,d] of [[7,12.3,4.0,5.0],[28,13.2,3.9,4.1],[9,18,2.4,2.3],[25,7,2,1.5],[13,21,2.4,2.8]])shape(shadowPlane,x,.012,z,w,.01,d,'shadow');
+    // Overhead air-line and electrical distribution remain well above
+    // capsule height; no new collisions or expensive point lights.
+    for(const x of [4.5,31.5]){box(x,4.96,13.5,.16,.16,25.7,'workRed');for(let z=3;z<26;z+=4){box(x,5.14,z,.25,.22,.15,'steel');box(x,4.69,z,.14,.46,.14,'steel');}}
+    for(const z of [6,13.5,21])for(const x of [8,18,28]){box(x,5.63,z,2,.10,.47,'steel');box(x,5.55,z,1.84,.065,.34,'coollight');}
+    // Original labels, one atlas shared by three wall signs.
+    const c=canvasFor(768,128),cx=c?.getContext('2d');if(cx){
+      const labels=['SERVICE BAY 01','PARTS & HYDRAULICS','SERVICE BAY 02'];
+      for(let i=0;i<3;i++){cx.fillStyle=i===1?'#394d57':'#a47c32';cx.fillRect(i*256,0,256,128);cx.strokeStyle='#e6d8b0';cx.strokeRect(i*256+5,5,246,118);cx.fillStyle='#f4eee0';cx.font='bold 22px sans-serif';cx.textAlign='center';cx.fillText(labels[i],i*256+128,55,241);cx.font='14px sans-serif';cx.fillText('GREG’S PLOW PALACE',i*256+128,91);}
+      const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;const material=new T.MeshStandardMaterial({map:tex,roughness:.85});
+      for(let i=0;i<3;i++){const g=new T.PlaneGeometry(3.2,1.0),uv=g.attributes.uv;for(let j=0;j<uv.count;j++)uv.setX(j,(uv.getX(j)+i)/3);const mesh=new T.Mesh(g,material);mesh.rotation.y=Math.PI;mesh.position.set([8,18,28][i],3.25,26.87);group.add(mesh);}
+    }
   }
   // Fixture-scale visual details remain attached to solid walls and ceilings.
   // These are generic fictional finishes, not real-building surveys.
