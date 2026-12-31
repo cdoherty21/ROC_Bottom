@@ -54,3 +54,29 @@ for(const id of ids){
   if(before<0)assert.ok(Math.abs(after)<1e-7,id+' compresses to actual contact plane');
  }
 }
+// All 11 civilian game airframes: ordinary ground inputs, braking and
+// stationary assisted pushback. Aircraft-model weights and air mechanics unchanged.
+for(const id of ids){
+ const a=F.createAircraft(id,0,0,0,0),run=(seconds,controls,yaw=0,world=env)=>{
+   for(let i=0;i<seconds*60;i++){
+      const c=F.groundPower(a,{...controls,steer:yaw},dt);
+      F.stepAircraft(a,{...c,yaw},dt,world);
+      if(a.pushback)assert.ok(a.onGround&&Math.abs(F.signedGroundSpeed(a))<2.6,id+' pushback grounded and bounded');
+   }
+ };
+ run(3,{});
+ const start=a.x;run(5,{backward:1});
+ assert.ok(a.pushback&&a.x<start-6,id+' backs up');assert.ok(a.health===100,id+' backing safely');
+ run(3,{brake:1});assert.ok(!a.pushback&&Math.abs(F.signedGroundSpeed(a))<.07,id+' reverse brakes');
+ const h=F.angles(a.q).heading,x=a.x,y=a.y;
+ run(5,{forward:1},.5);assert.ok(Math.hypot(a.x-x,a.y-y)>3&&F.signedGroundSpeed(a)>1,id+' taxi forward');
+ assert.ok(Math.abs(F.angles(a.q).heading-h)>.13&&!a.crashed&&a.health===100,id+' ground steering');
+ run(8,{brake:1});assert.ok(Math.hypot(a.v[0],a.v[1])<.25,id+' taxi brakes');
+ const forward=F.createAircraft(id,0,0,200,0,{speed:45,gear:1,throttle:0});
+ for(let i=0;i<60;i++){const c=F.groundPower(forward,{backward:1},dt);assert.ok(!c.pushback);F.stepAircraft(forward,{...c,pushback:true},dt,env);assert.ok(!forward.pushback,id+' no airborne pushback');}
+ const blocked=F.createAircraft(id,0,0,0,0);fly(blocked,3,{});
+ const wall=-F.TYPES[id].len*.5-.6,obstacle={ground:()=>0,solid:x=>x<wall};
+ for(let i=0;i<360;i++)F.stepAircraft(blocked,{...F.groundPower(blocked,{backward:1},dt)},dt,obstacle);
+ assert.ok(blocked.x>-.65&&blocked.onGround&&blocked.health===100,id+' obstacle-safe reverse '+blocked.x);
+}
+console.log('Taxi, brake, steering, stationary pushback, obstacle inhibition and airborne rejection passed for all 11 types.');
