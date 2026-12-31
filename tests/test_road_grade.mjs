@@ -91,3 +91,49 @@ for(const sp of profiles.filter((_,i)=>i<12||i%47===0))for(const p of sp.pts)for
 }
 assert([...spanIndex.around(0,0)].length<15,'local deck query excludes 1600 distant remembered records');
 console.log('Bridge spatial index preserves exact local deck and near-bridge results; bounded candidates after 1,600 distant profiles.');
+
+// The regional source is sampled at 16m, not 2m LiDAR. Execute the actual
+// browser terrain decoder/filter/query code so a Low optimization cannot
+// flatten measured farmland ridges or decouple objects from the visible mesh.
+{
+ const fs=await import('node:fs'),vm=await import('node:vm');
+ const source=fs.readFileSync(new URL('../play3d.js',import.meta.url),'utf8');
+ const start=source.indexOf('const terrains = new Map()'),end=source.indexOf('// Chunk meshes',start);
+ assert(start>=0&&end>start);
+ const n=17,h=Int16Array.from({length:n*n},(_,k)=>{const i=k%n,j=Math.floor(k/n);return 100*i+70*j+(i===7&&j===7?800:0);});
+ const enc=Buffer.from(h.buffer).toString('base64'),d={origin:[0,0],grid:16,n,terrain_cm:enc,coarseTerrain:true};
+ const c=vm.createContext({atob,QUALITY:{terrainStep:2},terrainMeshHeight,world:{size:256},d});
+ vm.runInContext(source.slice(start,end)+'\nconst regional=decodeTerrain(d);const original=Array.from(regional.h);smoothTerrain(regional,null);terrains.set("256:0:0",regional);',c);
+ assert.equal(vm.runInContext('regional.meshStep',c),1,'Low/Auto retains every native 16m sample');
+ assert.equal(vm.runInContext('regional.h.every((x,i)=>x===original[i])',c),true,'native elevations survive the urban filter unchanged');
+ assert.ok(Math.abs(vm.runInContext('groundAt(112,112)',c)-h[7*n+7]/100)<1e-5,'real peak at original odd sample is retained');
+ assert.equal(vm.runInContext('groundAt(111,108)===terrainMeshHeight(regional,111,108,1)',c),true,'props and physics use the exact visible regional triangle');
+ vm.runInContext('const fine=decodeTerrain({...d,grid:2,coarseTerrain:false});const fineOriginal=Array.from(fine.h);smoothTerrain(fine,null);',c);
+ assert.equal(vm.runInContext('fine.meshStep',c),2,'fine LiDAR retains existing profile stride');
+ assert.equal(vm.runInContext('fine.h.some((x,i)=>x!==fineOriginal[i])',c),true,'existing fine LiDAR artifact filter remains active');
+ assert.equal(vm.runInContext('fine.h.slice(0,17).every((x,i)=>x===fineOriginal[i])',c),true,'fine edge elevations remain unchanged');
+ console.log('Native regional terrain retained, exact ground query, fine LiDAR filtering unchanged');
+}
+
+// Publication-time corner alignment is source-driven, not a terrain filter:
+// retain every fine byte and every unaffected coarse sample/metadata.
+{
+ const fs=await import('node:fs'),path=await import('node:path'),os=await import('node:os'),zip=await import('node:zlib');
+ const {packTerrainCorners}=await import('../tools/terrain_corners.mjs');
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'roc-terrain-corners-')),dir=path.join(root,'detail');fs.mkdirSync(dir);
+ const write=(x,y,coarse,values)=>{
+   const n=coarse?17:129,grid=coarse?16:2,h=Buffer.alloc(n*n*2);for(let k=0;k<n*n;k++)h.writeInt16LE(200,k*2);for(const [i,j,cm] of values)h.writeInt16LE(cm,(j*n+i)*2);
+   const p=path.join(dir,`256_${x}_${y}.json.gz`);fs.writeFileSync(p,zip.gzipSync(JSON.stringify({id:`256:${x}:${y}`,grid,n,origin:[x*256,y*256],terrain_cm:h.toString('base64'),coarseTerrain:coarse,landcover:{untouched:1}})));return p;
+ };
+ try{
+   const fine=write(0,0,false,[[128,128,345]]),north=write(0,1,true,[[16,0,345]]),east=write(1,0,true,[[0,16,345]]),diagonal=write(1,1,true,[[0,0,200],[5,7,223]]);
+   const unchanged=[fine,north,east].map(p=>fs.readFileSync(p)),before=JSON.parse(zip.gunzipSync(fs.readFileSync(diagonal)));
+   const result=packTerrainCorners(root);assert.equal(result.correctedSamples,1);assert.equal(result.correctedTiles,1);assert.equal(result.maxCorrectionCm,145);assert.equal(result.withheldCoordinates,0);
+   [fine,north,east].forEach((p,i)=>assert.deepEqual(fs.readFileSync(p),unchanged[i]));
+   const after=JSON.parse(zip.gunzipSync(fs.readFileSync(diagonal))),raw=Buffer.from(after.terrain_cm,'base64');assert.equal(raw.readInt16LE(0),345);raw.writeInt16LE(200,0);assert.equal(raw.toString('base64'),before.terrain_cm);delete before.terrain_cm;delete after.terrain_cm;assert.deepEqual(after,before);
+   assert.equal(packTerrainCorners(root).correctedSamples,0,'terrain corner correction is idempotent');
+   // Conflicting measured source corners are withheld, never averaged.
+   const fine2=write(0,1,false,[[128,0,346]]);const unchanged2=fs.readFileSync(fine2),prior=fs.readFileSync(diagonal);assert.equal(packTerrainCorners(root).withheldCoordinates,1);assert.deepEqual(fs.readFileSync(diagonal),prior);assert.deepEqual(fs.readFileSync(fine2),unchanged2);
+ }finally{fs.rmSync(root,{recursive:true,force:true})}
+ console.log('Fine-source-only publication terrain corner alignment passed');
+}
