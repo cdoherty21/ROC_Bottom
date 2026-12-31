@@ -310,6 +310,12 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `dsbridge` | [Arches from the air during construction](https://www.useudi.com/sites/default/files/ROCHESTER%20ARCH%201.jpg) | UDI, looked at only |
 | `dsbridge` | [The skyline with the arches](https://commons.wikimedia.org/wiki/File:Rochester1.jpg) | Wikimedia Commons, looked at only |
 | `dsbridge` | [Plan from the air](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only |
+| `armory` | [Front, straight on](https://commons.wikimedia.org/wiki/File:Rochester_Main_Street_Armory,_New_York.jpg) | Wikimedia Commons, looked at only |
+| `armory` | [East side and front](https://www.retroseasons.com/stadiums/main-street-armory/) | RetroSeasons, looked at only |
+| `armory` | [Front in winter](https://www.newyorkupstate.com/news/2023/04/rochester-event-space-sold-just-weeks-after-deadly-stampede.html) | newyorkupstate.com, looked at only |
+| `armory` | [Roofs from the air](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only |
+| `chestnut131` | South and east sides from Broad and Chestnut | Owner of this game, December 31, 2026, looked at only |
+| `chestnut131` | [Roofs from the air](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only |
 | `welcome` | [Whole sign](https://c8.alamy.com/comp/P1NY42/rochester-ny-may-14-2018-welcome-to-rochester-sign-along-south-clinton-avenue-in-downtown-rochester-new-york-P1NY42.jpg) | Alamy, 2018, looked at only |
 | `welcome` | [Sign, posts and Geva Theatre](https://c8.alamy.com/comp/3GCXFPY/rochester-ny-apr-14-2026-welcome-to-rochester-center-city-gateway-archway-over-south-clinton-avenue-in-downtown-rochester-new-york-3GCXFPY.jpg) | Alamy, April 14, 2026, looked at only |
 | `welcome` | [The avenue from the expressway](https://thumbs.dreamstime.com/b/rochester-new-york-united-states-april-traffic-passes-beneath-ornate-welcome-to-rochester-center-city-gateway-arch-leading-478556697.jpg) | Dreamstime, looked at only |

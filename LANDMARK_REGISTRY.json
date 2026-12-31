@@ -406,13 +406,16 @@
    "district": "east-main-outer",
    "osm_id": "osm-way-134651777",
    "map_names": [
-    "main street armory"
+    "Main Street Armory"
    ],
-   "model": "painted look and battlements",
+   "model": "photographic model (photoreal/armory)",
    "published_height_m": null,
-   "current_status": "Standing.",
-   "sources": [],
-   "next_step": "Landmark kit: towers and entrance arch as geometry.",
+   "current_status": "Event and sports hall; used by a volleyball club in 2026, entertainment license applied for in August 2026.",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Main_Street_Armory",
+    "https://spectrumlocalnews.com/nys/rochester/business/2026/08/13/main-street-armory-owner-applies-for-new-entertainment-license-3-years-after-deadly-stampede"
+   ],
+   "next_step": "Owner review.",
    "owner_reviewed": false
   },
   {
@@ -2579,6 +2582,21 @@
    "current_status": "Highway bridge, open.",
    "sources": [
     "https://en.wikipedia.org/wiki/Frederick_Douglass%E2%80%93Susan_B._Anthony_Memorial_Bridge"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "chestnut131",
+   "name": "131 Chestnut Street",
+   "district": "downtown-core",
+   "osm_id": "osm-way-108356309",
+   "map_names": [],
+   "model": "photographic model (photoreal/chestnut131)",
+   "published_height_m": null,
+   "current_status": "Office building; tenants not listed.",
+   "sources": [
+    "https://www.propertyshark.com/mason/Property/138715695/131-Chestnut-St-Rochester-NY-14614/"
    ],
    "next_step": "Owner review.",
    "owner_reviewed": false

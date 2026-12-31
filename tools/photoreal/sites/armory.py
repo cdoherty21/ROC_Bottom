@@ -60,7 +60,7 @@ def crown(s, x0, x1, y0, y1, zb, zt, nx, ny, faces='sewn', o=.42, mh=1.15, corbe
         else: w.face(a, b, zb+corbel, zc, o, LS, **Q)
         w.face(-.01, l+.01, zb-.05, zb+corbel, .012, BR, **Q); k = max(2, round(l/1.05)); e = l/k; w.flat(a, b, zb+corbel, 0, o, LS, False, **K)
         for i in range(k): u = (i+.5)*e; w.box(u-.29, u+.29, zb+corbel*.5, zb+corbel, 0, o, LS, 'flrb', dens=.12); w.box(u-.29, u+.29, zb, zb+corbel*.5, 0, o*.5, LS, 'flrb', dens=.12)
-        w.box(a, b, zc-.42, zc-.22, o, o+.06, LS, 'ftb', **K); v = edge(s, q, p, 3); v.face(-m(nxt), l+m(prev), zc-1.5, zc, .45-o+o-.0, LS, **Q) if False else None
+        w.box(a, b, zc-.42, zc-.22, o, o+.06, LS, 'ftb', **K)
         t = .55; iw = edge(s, w.pt(b, 0, o-t)[:2], w.pt(a, 0, o-t)[:2], 9); iw.face(t if nxt in faces else 0, b-a-(t if prev in faces else 0), zc-1.1, zc, 0, LS, **Q); w.flat(a, b, zc, o-t, o, LS, True, **K)
         W = (b-a); g = W/(n*1.62+(n-1)); mw = g*1.62
         for i in range(n): u = a+i*(mw+g); w.box(u, u+mw, zc, zt, o-t, o, LS, 'flrt', dens=.12); edge(s, w.pt(u+mw, 0, o-t)[:2], w.pt(u, 0, o-t)[:2], 5).face(0, mw, zc, zt, 0, LS, **K)
@@ -91,7 +91,7 @@ def ends(s):
         w = edge(s, (L, 0), (L, 15.6), 130) if sd else edge(s, (0, 15.6), (0, 0), 160); cs = [2+2.32*i for i in range(6)]; base(w, 0, 15.6, cs[1::2]); slots(w, 0, 15.6, 1.5, 6.4, [(c, .4, 2.4, 5.6) for c in cs]); slots(w, 0, 15.6, 6.4, 13.3, [(c, .4, 7.4, 10.2) for c in cs])
         v = edge(s, (9.3, 0), (9.3, 1.2), 190) if sd == 0 else edge(s, (L-9.3, 1.2), (L-9.3, 0), 195); v.face(0, 1.2, G, 14.2, 0, BR, **Q); v = edge(s, (9.3, 0), (9.3, 15.6), 197) if sd == 0 else edge(s, (L-9.3, 15.6), (L-9.3, 0), 198); v.face(0, 15.6, 13., 14.2, 0, BR, **Q)
         v = edge(s, (9.3, 15.6), (0, 15.6), 199) if sd == 0 else edge(s, (L, 15.6), (L-9.3, 15.6), 199); v.face(0, 9.3, G, 14.2, 0, BR, **Q)
-        crown(s, min(X(0), X(9.3)), max(X(0), X(9.3)), 0, 15.6, 12.7, 17.9, 5, 8, arches=(3, 1.74, .42, 14.1, 15.2) if True else None)
+        crown(s, min(X(0), X(9.3)), max(X(0), X(9.3)), 0, 15.6, 12.7, 17.9, 5, 8, arches=(3, 1.74, .42, 14.1, 15.2))
         w = seg(9.3, 20.7, 1.2, 220+sd*30); c = 11.4*.5; u = [c-1.07, c+1.07]; q = [1.7, 9.7]; base(w, 0, 11.4, u); slots(w, 0, 11.4, 1.5, 6.4, [(v, .42, 2.4, 5.4) for v in u]+[(v, .22, 2.9, 4.1) for v in q])
         rounds(w, 0, 11.4, 6.4, 10.4, [(v, .42, 7.1, 9.1) for v in u]); slots(w, 0, 11.4, 10.4, 14.0, [(v, .3, 11.55, 12.75) for v in (1.9, u[0], u[1], 9.5)], lintel=False); w.box(0, 11.4, 11.05, 11.27, 0, .08, LS, 'ftb', **K); w.box(0, 11.4, 13.1, 13.35, 0, .12, LS, 'ftb', **K); w.box(0, 11.4, 13.9, 14.45, -.5, .32, LS, 'flrtb', dens=.12); [w.box(z-.14, z+.14, 13.35, 13.9, 0, .28, LS, 'flrb', dens=.15) for z in np.arange(.4, 11.3, .82)]
         flat_roof(s, box(min(X(9.3), X(20.7)), max(X(9.3), X(20.7)), 1.6, 15.6), 13.6, RF)
@@ -139,7 +139,6 @@ def tower(s):
             u = (j+.5)*e; r = .4; z0, z1 = 36.4, 38.; w0, w1 = u-e/2 if j else -.4, u+e/2 if j < k-1 else m+.4; v.box(w0, u-r, z0-.4 if j else 35.85, 39.4, 0, .4, LS, 'fr', dens=.12); v.box(u+r, w1, z0-.4, 39.4, 0, .4, LS, 'fl', dens=.12)
             pts = [(u-r+2*r*math.cos(a), z1+2*r*math.sin(a)) for a in [math.radians(60)*t/4 for t in range(5)]]; pts = pts+[(2*u-a, b) for a, b in pts[-2::-1]]
             for a, b in zip(pts, pts[1:]): out(v, [v.pt(a[0], a[1], .4), v.pt(b[0], b[1], .4), v.pt(b[0], 39.4, .4), v.pt(a[0], 39.4, .4)], LS, dens=.12)
-            v.box(u-r, u+r, z0-.4, z0-.2, 0, .4, LS, 'ftb', **K) if False else None
         [v.flat((j+.5)*e+.4, (j+1.5)*e-.4, 36., 0, .4, LS, False, **K) for j in range(k-1)]
     crown(s, X0, X1, Y0, Y1, 39.1, 42.5, 5, 5, 'sewn', .5, 1.2, .3)
     for g in (-1, 1): turretlet(s, C+g*3.55, Y0-.55, 34.4, 45.2); turretlet(s, C+g*3.55, Y1+.55, 34.4, 45.2)
@@ -214,7 +213,7 @@ def grounds(s):
 def build(s): ends(s); blocks(s); tower(s); gate(s); hall(s); sides(s); grounds(s)
 
 
-TINT = {BR: '96573a', LS: 'b9a988', RS: '7d4433', SL: '9d8f75', RF: '4b4f52', FR: '3a3230', RD: '9a3d2c', IR: '191a1c', WD: 'd8d6cf', BL: '243a6b', 'armory_carve': '57493d', 'armory_orange': 'a8623c', 'armory_door': '4a3a30'}
+TINT = {BR: '80573f', LS: 'b9a988', RS: '7d4433', SL: '9d8f75', RF: '4b4f52', FR: '3a3230', RD: '9a3d2c', IR: '191a1c', WD: 'd8d6cf', BL: '243a6b', 'armory_carve': '57493d', 'armory_orange': 'a8623c', 'armory_door': '4a3a30'}
 PAINT = {BR: ('common', 4.3, .88, .7), LS: ('rockface', [1.12, 1.0, .78], .92, .7), RS: ('rockface', [.72, .40, .30], .95, .7), SL: ('pale', [1., .9, .73], .9, .45), 'armory_orange': ('pale', [.98, .56, .34], .9, .7)}
 ROUGH = {IR: .5, FR: .6, RF: .9, RD: .5}
 SITE = dict(id='osm-way-134651777', name='Main Street Armory', origin=P0, deg=DEG, base=BASE, build=build, seed=900,
