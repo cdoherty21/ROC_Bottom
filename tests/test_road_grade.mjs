@@ -168,3 +168,30 @@ console.log('Bridge spatial index preserves exact local deck and near-bridge res
  }finally{fs.rmSync(root,{recursive:true,force:true});}
  console.log('Pinned native 8m terrain source, fine seams and fail-closed retained coverage passed');
 }
+
+// A real fine-to-coarse seam can have a two-metre internal fine vertex
+// between identical 8m anchors. Refine only edge triangles, never change
+// the native 8m source height or the exact fine border.
+{
+ const {seamCellTriangles,terrainNeedsSeamConform}=await import('../road_grade_core.mjs');
+ const H=new Float32Array(33*33),edge=Array.from({length:129},(_,i)=>i===1?.8:i===2?1.94:i===3?.6:0);
+ const t={x0:0,y0:0,grid:8,n:33,h:H,meshStep:1,fineEdges:{stride:2,left:{grid:2,h:edge}}};
+ const seam=seamCellTriangles(t,0,0);
+ assert(seam&&seam.length>2);
+ assert.equal(seamCellTriangles(t,1,0),null);
+ assert.equal(terrainMeshHeight(t,0,4),1.94);
+ assert.equal(terrainMeshHeight(t,8,4),0);
+ assert.equal(H[0],0);assert.equal(H[33],0);
+ const fine={x0:-256,y0:0,grid:2,n:129,meshStep:2,h:new Float32Array(129*129)};
+ for(let j=0;j<129;j++)fine.h[j*129+128]=edge[j];
+ for(let y=0;y<=8;y+=.125)assert(Math.abs(terrainMeshHeight(t,0,y)-terrainMeshHeight(fine,0,y,2))<1e-6);
+ const area=poly=>Math.abs(poly.reduce((s,a,i)=>{const b=poly[(i+1)%poly.length];return s+a[0]*b[1]-a[1]*b[0]},0))/2;
+ assert.equal(seam.reduce((s,tri)=>s+area(tri),0),64);
+ const road=[[0,0],[8,7],[0,8]],pieces=conformTerrainTriangle(road,0,0,8,t);
+ assert(terrainNeedsSeamConform(t,road));
+ assert(Math.abs(pieces.reduce((s,tri)=>s+area(tri),0)-area(road))<1e-6);
+ assert(pieces.some(tri=>tri.some(([x,y])=>Math.abs(x)<1e-7&&Math.abs(y-4)<1e-7)));
+ const high={...t,fineEdges:{...t.fineEdges,stride:1}};
+ assert.equal(terrainMeshHeight(high,0,2),.8);
+ console.log('Fine/coarse seam partition, unchanged source samples, exact dual-resolution border and road conform passed');
+}

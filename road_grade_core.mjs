@@ -133,13 +133,63 @@ function cut(poly, side){
  return out;
 }
 const area2=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
-export function conformTerrainTriangle(tri,x0,y0,grid){
+// Fine LiDAR vertices along a neighbouring coarse tile's boundary are
+// measured source values, not interpolated replacement elevations. Split
+// only the touched outer cells; their interiors use the original two
+// triangle planes. The visual terrain, ground query and pavement use one
+// exact triangle partition.
+const edgeMeshes=new WeakMap();
+export function seamCellTriangles(terrain,i,j){
+ const edges=terrain?.fineEdges;if(!edges)return null;
+ const {n,grid:sourceGrid,h:H,x0,y0}=terrain,step=terrain.meshStep||1,grid=sourceGrid*step,last=(n-1)/step-1;
+ if(i<0||j<0||i>last||j>last)return null;
+ const sides={bottom:j===0&&edges.bottom,right:i===last&&edges.right,top:j===last&&edges.top,left:i===0&&edges.left};
+ if(!(sides.bottom||sides.right||sides.top||sides.left))return null;
+ let cache=edgeMeshes.get(terrain);if(!cache){cache=new Map();edgeMeshes.set(terrain,cache);}const key=i+':'+j;if(cache.has(key))return cache.get(key);
+ const k=j*step*n+i*step,x=x0+i*grid,y=y0+j*grid,a=[x,y,H[k]],b=[x+grid,y,H[k+step]],c=[x,y+grid,H[k+step*n]],d=[x+grid,y+grid,H[k+step*n+step]];
+ const between=(A,B,side,axis)=>{
+  const edge=sides[side];if(!edge)return [];
+  const origin=axis===0?x0:y0,sign=Math.sign(B[axis]-A[axis]),fineStep=edge.grid*edges.stride;
+  const out=[];
+  for(let u=A[axis]+sign*fineStep;sign*(B[axis]-u)>1e-7;u+=sign*fineStep){
+   const idx=Math.round((u-origin)/edge.grid),z=edge.h[idx];if(!Number.isFinite(z))continue;
+   const t=(u-A[axis])/(B[axis]-A[axis]),p=[A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t,z];out.push(p);
+  }
+  return out;
+ };
+ const mesh=[];
+ function add(A,B,C,path){
+  if(path.length===3){mesh.push([A,B,C]);return;}
+  // A centroid sampled from the original plane avoids degenerate fans when
+  // two different fine boundary sides meet at the same tile corner.
+  const q=A.map((v,k)=>(v+B[k]+C[k])/3);
+  for(let n=0;n<path.length;n++)mesh.push([q,path[n],path[(n+1)%path.length]]);
+ }
+ add(a,b,d,[a,...between(a,b,'bottom',0),b,...between(b,d,'right',1),d]);
+ add(a,d,c,[a,d,...between(d,c,'top',0),c,...between(c,a,'left',1)]);
+ cache.set(key,mesh);return mesh;
+}
+export function terrainNeedsSeamConform(terrain,tri){
+ if(!terrain?.fineEdges)return false;
+ const {x0,y0,grid,meshStep,n,fineEdges}=terrain,g=grid*meshStep,L=(n-1)*grid;
+ const xs=tri.map(p=>p[0]),ys=tri.map(p=>p[1]);
+ return !!(fineEdges.left&&Math.min(...xs)<=x0+g||fineEdges.right&&Math.max(...xs)>=x0+L-g||fineEdges.bottom&&Math.min(...ys)<=y0+g||fineEdges.top&&Math.max(...ys)>=y0+L-g);
+}
+export function conformTerrainTriangle(tri,x0,y0,grid,terrain=null){
  const out=[],ix0=Math.floor((Math.min(...tri.map(p=>p[0]))-x0)/grid),ix1=Math.floor((Math.max(...tri.map(p=>p[0]))-x0-1e-8)/grid);
  const iy0=Math.floor((Math.min(...tri.map(p=>p[1]))-y0)/grid),iy1=Math.floor((Math.max(...tri.map(p=>p[1]))-y0-1e-8)/grid);
  for(let i=ix0;i<=ix1;i++)for(let j=iy0;j<=iy1;j++){
   const x=x0+i*grid,y=y0+j*grid;
   let cell=tri;for(const side of [p=>p[0]-x,p=>x+grid-p[0],p=>p[1]-y,p=>y+grid-p[1]]){cell=cut(cell,side);if(cell.length<3)break;}
   if(cell.length<3)continue;
+  const seam=seamCellTriangles(terrain,i,j);
+  if(seam){
+   for(const triangle of seam){
+    let poly=cell;for(let k=0;k<3;k++){const a=triangle[k],b=triangle[(k+1)%3];poly=cut(poly,p=>area2(a,b,p));if(poly.length<3)break;}
+    for(let k=1;k<poly.length-1;k++)if(Math.abs(area2(poly[0],poly[k],poly[k+1]))>1e-7)out.push([poly[0],poly[k],poly[k+1]]);
+   }
+   continue;
+  }
   for(const sign of [-1,1]){
    const half=cut(cell,p=>sign*((p[0]-x)-(p[1]-y)));
    for(let k=1;k<half.length-1;k++)if(Math.abs(area2(half[0],half[k],half[k+1]))>1e-7)out.push([half[0],half[k],half[k+1]]);
@@ -157,6 +207,11 @@ export function terrainMeshHeight(terrain,x,y,step=1){
  if(last<0)return H[0];
  const i=Math.min(last,Math.max(0,Math.floor((x-x0)/grid))),j=Math.min(last,Math.max(0,Math.floor((y-y0)/grid)));
  const u=Math.max(0,Math.min(1,(x-x0)/grid-i)),v=Math.max(0,Math.min(1,(y-y0)/grid-j));
+ const seam=seamCellTriangles(terrain,i,j);
+ if(seam)for(const [a,b,c] of seam){
+  const area=area2(a,b,c),p=[x,y],f=area2(a,p,c)/area,g=area2(a,b,p)/area;
+  if(f>=-1e-7&&g>=-1e-7&&f+g<=1+1e-7)return a[2]+(b[2]-a[2])*f+(c[2]-a[2])*g;
+ }
  const k=j*step*n+i*step,a=H[k],b=H[k+step],c=H[k+step*n],d=H[k+step*n+step];
  return u>=v?a+(b-a)*u+(d-b)*v:a+(d-c)*u+(c-a)*v;
 }
