@@ -1,0 +1,44 @@
+name: One-shot Act I interiors actual browser QA
+on:
+  push:
+    branches: [dot/act-one-interiors-qa]
+permissions:
+  contents: read
+concurrency:
+  group: roc-act-one-interiors-qa
+  cancel-in-progress: true
+jobs:
+  actual-game:
+    if: github.ref_name == 'dot/act-one-interiors-qa'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Prepare exact published Rochester game fixture
+        run: |
+          python -m pip install playwright
+          if ! command -v google-chrome && ! command -v chromium; then python -m playwright install chromium; fi
+          git fetch --depth 1 origin 59ae8df565d5ea88a2c7ed9c642c5668559ed464
+          mkdir -p work/live
+          git -C work/live init -q
+          git -C work/live remote add origin https://github.com/cdoherty21/ROC_Bottom.git
+          git -C work/live fetch --depth 1 origin a1452c3b017af76ae81fa54c8a18b891b5685645
+          git -C work/live checkout --detach FETCH_HEAD
+          python qa/stage_published_runtime.py
+      - name: Verify every authored drive route on actual graph
+        run: python qa/check_act_one_routes.py work/main-fixture qa-interiors/routes.json
+      - name: Actual Low-mode Act One room playthrough and replay
+        run: python -u qa/check_act_one_browser.py work/main-fixture qa-interiors
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: act-one-interiors-browser
+          path: qa-interiors
+          retention-days: 1
+          if-no-files-found: ignore
