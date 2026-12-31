@@ -9,6 +9,8 @@ const activities=new Set(['SM06','SM07','SM08','SM10','SM11','SM12','SM13','SM14
 let core=new SideMissions(store,{activities,claimReward:wallet});
 assert.equal(SIDE_MISSIONS.length,23);
 assert.equal(new Set(SIDE_MISSIONS.map(x=>x.id)).size,23);
+const verifiedPoints=new Set(SIDE_MISSIONS.slice(0,18).flatMap(m=>[m.at,...m.steps.map(s=>s.at)]).map(p=>p.join(',')));
+for(const m of SIDE_MISSIONS.filter(m=>m.workerRoles))for(const p of [m.at,...m.steps.map(s=>s.at)])assert.ok(verifiedPoints.has(p.join(',')),m.id+' must reuse a validated public point');
 assert.deepEqual(SIDE_MISSIONS.filter(m=>!sideAvailable(m,activities)).map(m=>m.id),[]);
 assert(!sideAvailable(sideById('SM12')));
 assert(!sideAvailable(sideById('SM06')));

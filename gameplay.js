@@ -1352,8 +1352,14 @@ export class Traffic {
         }
       }
       if(c.service&&c.serviceDwell>0){
-        c.speed=0;c.held=true;c.serviceDwell-=dt;
-        if(c.serviceDwell<=0){c.serviceNext=this.t+28;c.serviceStop=null;}
+        c.speed=0;c.held=true;c.serviceDwell-=dt;consumeFuel(c,{dt,engine:c.fuelLitres>0,rain:ctx.rain});
+        if(c.serviceDwell<=0){
+          const worker=this.peds.find(p=>p.state==='service'&&p.serviceTask?.vehicle===c.id);
+          // A brief conversation can delay the worker. Give them a bounded
+          // return window, rather than immediately leaving them at the curb.
+          if(worker&&(c.serviceWait||0)<6){c.serviceWait=(c.serviceWait||0)+.3;c.serviceDwell=.3;}
+          else {c.serviceNext=this.t+28;c.serviceStop=null;c.serviceWait=0;}
+        }
         continue;
       }
       if(CITY_SERVICE[c.service]?.dwell&&serviceOnDuty(c.service,this.hour,ctx.season,ctx.weather)&&!c.turning&&!c.plan&&this.t>=c.serviceNext&&c.s>12&&c.s<c.e.len-40&&!c.serviceStop){
@@ -1365,7 +1371,7 @@ export class Traffic {
       }
       if(c.serviceStop?.e!==c.e||c.turning||c.serviceStop&&c.s>c.serviceStop.s+1)c.serviceStop=null;
       if(c.serviceStop&&Math.abs(c.s-c.serviceStop.s)<1&&c.speed<.55){
-        c.speed=0;c.serviceDwell=CITY_SERVICE[c.service].dwell;c.held=true;
+        c.speed=0;c.serviceDwell=CITY_SERVICE[c.service].dwell;c.serviceWait=0;c.held=true;
         if(CITY_SERVICE[c.service].worker&&this.peds.length<maxPeds&&!this.peds.some(p=>p.state==='service')&&!this.peds.some(p=>Math.hypot(p.x-c.serviceStop.start.x,p.y-c.serviceStop.start.y)<1.4)){
           const {start,end}=c.serviceStop;
           const p=this.person({id:'ped'+this.nextId++,e:c.e,s:c.s,state:'service',flee:0,look:Math.floor(this.rand()*128),...start},ctx);
@@ -1493,8 +1499,9 @@ export class Traffic {
         continue;
       }
       if(p.state==='service'){
-        const job=p.serviceTask;job.left-=dt;
+        const job=p.serviceTask;
         if(p.actT>0){p.actT-=dt;if(p.actT<=0)p.act=null;continue;}
+        job.left-=dt;
         if(job.phase==='out'&&this.pedMove(p,job.end,1.25,dt,ctx,true)){job.phase='wait';job.dwell=1;}
         else if(job.phase==='wait'&&(job.dwell-=dt)<=0)job.phase='back';
         if(job.phase==='back'&&this.pedMove(p,job.start,1.25,dt,ctx,true)){p.gone=true;continue;}

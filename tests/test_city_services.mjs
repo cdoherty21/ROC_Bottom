@@ -42,17 +42,19 @@ for(const [role,config] of Object.entries(CITY_SERVICE)){
  const season=role==='salt'?'winter':role==='sweeper'?'spring':role==='leaf'?'fall':'summer',hour=role==='school'?8:11,weather=role==='salt'?'snow':'sun';
  const tt=new Traffic(g,{maxCars:1,maxPeds:3,regional:true,seed:19});
  tt.serviceSites=sites;const c={...lanePoint(e,30,0,along),id:'car1',kind:config.kind,service:role,serviceNext:0,e,s:30,speed:5,pace:1,fuelLitres:30,wait:0};
- tt.cars=[c];const cctx={...ctx,hour,season,weather};let dwell=false,walk=false,returned=false,resumed=false,workers=0,max=0;
+ tt.cars=[c];const cctx={...ctx,hour,season,weather};let dwell=false,walk=false,returned=false,resumed=false,workers=0,max=0,greeted=false;
  for(let i=0;i<1000;i++){
   tt.update(.05,cctx);workers=Math.max(workers,tt.peds.filter(p=>p.state==='service').length);max=Math.max(max,tt.peds.length);
-  if(c.serviceDwell>0)dwell=true;if(tt.peds.some(p=>p.state==='service'&&p.motion>0))walk=true;
+  if(c.serviceDwell>0)dwell=true;
+  const activeWorker=tt.peds.find(p=>p.state==='service'&&p.motion>0);if(activeWorker)walk=true;
+  if(role==='mail'&&activeWorker&&!greeted){assert(tt.talkTo(activeWorker,{x:activeWorker.x+.5,y:activeWorker.y}));assert(!tt.talkTo(activeWorker,{x:activeWorker.x+.5,y:activeWorker.y}));greeted=true;}
   if(walk&&tt.peds.every(p=>p.state!=='service'))returned=true;
   if(dwell&&c.serviceDwell<=0&&c.speed>1){resumed=true;break;}
   if(!config.dwell&&c.s>60){resumed=true;break;}
  }
  assert.ok(resumed,role+' vehicle did not travel');
  if(config.dwell)assert.ok(dwell,role+' did not stop');
- if(config.worker)assert.ok(walk&&returned,role+' worker did not finish');
+ if(config.worker)assert.ok(walk&&returned,role+' worker did not finish');if(role==='mail')assert.ok(greeted,'Greeting and cooldown must not strand worker');
  assert.ok(max<=3&&workers<=1,role+' actor cap exceeded');roleRuns[role]={dwell,walk,returned,resumed,max,workers};
  assert.ok(serviceOnDuty(role,hour,season,weather));
 }
