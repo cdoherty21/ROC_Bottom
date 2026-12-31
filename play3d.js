@@ -41,7 +41,7 @@ import * as Water from '/water3d.js';
 import {createOpenWorld} from '/open_world.js';
 import {parkingMarkings} from '/parking_layout.mjs';
 import {conformTerrainTriangle, terrainMeshHeight,seamCellTriangles,terrainNeedsSeamConform, barrierRing, spatialCells, cellItems} from '/road_grade_core.mjs';
-import {CHARACTER,COLLISION_GROUPS,capsuleHitsPrism,pointHitsPrism,polygonHitsPrism,ringBounds,hullRing,fixturePrism,sweepMove} from '/collision_core.mjs';
+import {CHARACTER,COLLISION_GROUPS,capsuleHitsPrism,pointHitsPrism,polygonHitsPrism,ringBounds,hullRing,fixturePrism,sweepMove,breakawayKey,lightTreeBreakaway} from '/collision_core.mjs';
 import {createShell, worldFrameMode, createActorStartupGate} from '/game_shell.js';
 import {previewMissionFromQuery,normalStoryURL} from '/story_menu.mjs';
 import {GameClock, skyAt, density, START_HOUR, SAVE_KEY, readSave} from '/world_sim.js';
@@ -55,7 +55,7 @@ import {GroundLightLayer} from '/ground_light3d.js';
 import {addRoadSurfaceDetails,pavedReceiver,projectPavedPaint} from '/road_surface3d.js';
 import {touchesLight,POOL_RADIUS} from '/lamp_receiver_core.mjs';
 import {tickProps, loadProps, hasProp, placeProps as placeScanned} from '/props3d.js';
-import {addSurveyObjects,tickSurveyObjects,surveyDetailStats,loadSurveyArt} from '/survey_objects3d.js';
+import {addSurveyObjects,tickSurveyObjects,surveyDetailStats,loadSurveyArt,tipMeter} from '/survey_objects3d.js';
 import {streetFixtureStyle,fixtureLampHeads} from '/street_fixture_style.mjs';
 import {treeTrunkRadius,inferredLandscapeTree,landscapeTreeGround} from '/vegetation_core.mjs';
 import {mergedPoints, observedAt, candidates as signalCandidates} from '/street_asset_core.mjs';
@@ -63,7 +63,7 @@ import {regionalPoleCandidates, ordinaryRoadType} from '/regional_poles.mjs';
 import {registerTurf,tickGrass,setGrassScan,groundGrass} from '/foliage3d.js';
 import {registerCrops,unregisterCrops,tickCrops,cropGroundMaterial,cropStats,setCropsEnabled} from '/crop3d.js';
 import {turfNeedsConform} from '/vegetation_core.mjs';
-import {plantTrees, leafLitter, litterTexture, leafTexture, tickTrees, settleHeights, treePits} from '/tree3d.js';
+import {plantTrees, leafLitter, litterTexture, leafTexture, tickTrees, settleHeights, treePits, tipTree} from '/tree3d.js';
 import {flagstones, flagAngle, flagUV, kerbFinish} from '/sidewalk.js';
 import {addPuddles, addLowRelief, updateReflection} from '/wet_reflect.js';
 import {attach as attachRelief, detach as detachRelief, RELIEF as STREET_RELIEF} from '/relief3d.js';
@@ -1689,7 +1689,7 @@ function buildChunk(id, features, d, streets) {
   // Buildings: walls owned by the chunk containing each edge midpoint; roofs clipped to the chunk square.
   const swatchRoofs = new Builder(), painted = new Map();
   const libertyBatches = new Map(), sibleyBatches = new Map();
-  const mappedSolid=(group.userData.surveyObjects||[]).map(fixturePrism).filter(Boolean);
+  const mappedSolid=(group.userData.surveyObjects||[]).map(f=>{const b=fixturePrism(f);if(b&&f.k==='meter'){b.breakaway=breakawayKey('meter',f.x,f.y);b.breakawayKind='meter';}return b;}).filter(Boolean);
   if(!seenLamps.length&&!hasProp('lamp'))for(const [x,y] of lamps){const q=fixturePrism({k:'lamp',x,y,z:meshHeight(x,y)+.28});if(q)mappedSolid.push(q);}
   const walls = Object.fromEntries(STYLES.map(s => [s, new Builder()])), roofs = new Builder(), colliders = [...parkedSolid,...barrierSolids,...mappedSolid];
   const soffits = new Builder(), lobbyFloors = new Builder(), columns = [], parapets = new Builder(), units = [];
@@ -2310,7 +2310,7 @@ function buildChunk(id, features, d, streets) {
   if (trees.length) {
     plantTrees(trees, group, {groundAt:(x,y,record)=>landscapeTreeGround(record,x,y,groundAt,meshHeight), woodMat: TRUNK, leafMat: CROWN, seed: hash(id) % 4, shadows: !LOW}); // 3D trees (tree3d.js)
     // Conservative trunk only, never the canopy radius. Include only trees actually rendered.
-    for(const [x,y,h,,,record] of trees){const r=treeTrunkRadius(h,record),z=landscapeTreeGround(record,x,y,groundAt,meshHeight)-.02;colliders.push({group:COLLISION_GROUPS.WORLD,x,y,r,box:[x-r,y-r,x+r,y+r],base:z,top:z+Math.max(1.8,h*.22)});}
+    for(const [x,y,h,,,record] of trees){const r=treeTrunkRadius(h,record),z=landscapeTreeGround(record,x,y,groundAt,meshHeight)-.02;const key=lightTreeBreakaway(x,y,h,r);colliders.push({group:COLLISION_GROUPS.WORLD,x,y,r,box:[x-r,y-r,x+r,y+r],base:z,top:z+Math.max(1.8,h*.22),...(key?{breakaway:key,breakawayKind:'sapling'}:{})});}
     treePits(trees.filter(t => !inferredLandscapeTree(t) && walkGroundAt(t[0], t[1], groundAt(t[0], t[1]) + 1) - groundAt(t[0], t[1]) > .15), group, {groundAt: (x, y) => walkGroundAt(x, y, groundAt(x, y) + 1)});
     if (!LOW) leafLitter(trees, group, {groundAt: (x, y) => walkGroundAt(x, y, groundAt(x, y) + 1) + .015, material: LITTER, seed: hash(id)});
   }
@@ -2490,13 +2490,15 @@ function settleStartupActor(now){
 }
 
 const RADIUS = 0.35;
+physics.onBreakaway=(b,angle)=>{if(b.breakawayKind==='sapling')tipTree(b.x,b.y,angle);else if(b.breakawayKind==='meter')tipMeter(b.x,b.y,angle);physicsSceneRevision++;};
 
 function colliderHit(x, y, z, radius=RADIUS) {
   if (SHARED?.hit(x, y, z, radius)) return true;
   for (const c of chunks.values()) {
     if (!c.colliders) continue;
-    for(const b of c.group?.userData.runtimeColliders||[])if(pointHitsPrism(x,y,z,b,radius))return true;
+    for(const b of c.group?.userData.runtimeColliders||[])if(!physics.isBroken(b)&&pointHitsPrism(x,y,z,b,radius))return true;
     for (const b of radius<=.4&&c.collisionCells ? cellItems(c.collisionCells,x,y) : c.colliders) {
+      if(physics.isBroken(b))continue;
       if(Number.isFinite(b.r)||b.group===COLLISION_GROUPS.VEHICLE||b.group===COLLISION_GROUPS.WORLD){if(pointHitsPrism(x,y,z,b,radius))return true;continue;}
       const [a, bb, cc, d] = b.box;
       if (x < a - radius || x > cc + radius || y < bb - radius || y > d + radius || z > b.top - (b.barrier ? .02 : .2) || Number.isFinite(b.base) && z < b.base - .2) continue;
@@ -2526,7 +2528,7 @@ function interiorDecision(b,x,y,feet,height=CHARACTER.height){
 }
 function characterSolid(x,y,z,{ignoreVehicle=null,includeOccupied=false}={}){
  for(const b of collisionCandidates(x,y)){
-   if(!capsuleHitsPrism(x,y,z,b))continue;
+   if(physics.isBroken(b)||!capsuleHitsPrism(x,y,z,b))continue;
    const interior=interiorDecision(b,x,y,z);
    if(interior!==false)return true;
  }
@@ -2534,7 +2536,7 @@ function characterSolid(x,y,z,{ignoreVehicle=null,includeOccupied=false}={}){
 }
 function characterPointSolid(x,y,z){
  for(const b of collisionCandidates(x,y)){
-  if(!pointHitsPrism(x,y,z,b))continue;
+  if(physics.isBroken(b)||!pointHitsPrism(x,y,z,b))continue;
   if(b.civic==='osm-way-108356292'&&z<36.73&&z>10&&!OW?.driving&&sibleyHall.hit(x,y,z)===false)continue;
   return true;
  }
@@ -2546,11 +2548,11 @@ function vehicleHullHit(poly,base,top){
  const box=ringBounds(poly),seen=new Set();
  for(const c of chunks.values()){
   if(!c.colliders)continue;
-  for(const b of c.group?.userData.runtimeColliders||[])if(polygonHitsPrism(poly,base,top,b))return true;
-  if(c.collisionCells){for(let i=Math.floor((box[0]-.03)/16);i<=Math.floor((box[2]+.03)/16);i++)for(let j=Math.floor((box[1]-.03)/16);j<=Math.floor((box[3]+.03)/16);j++)for(const b of c.collisionCells.get(i+':'+j)||[])if(!seen.has(b)){seen.add(b);if(polygonHitsPrism(poly,base,top,b))return true;}}
-  else for(const b of c.colliders)if(polygonHitsPrism(poly,base,top,b))return true;
+  for(const b of c.group?.userData.runtimeColliders||[])if(!physics.isBroken(b)&&polygonHitsPrism(poly,base,top,b))return true;
+  if(c.collisionCells){for(let i=Math.floor((box[0]-.03)/16);i<=Math.floor((box[2]+.03)/16);i++)for(let j=Math.floor((box[1]-.03)/16);j<=Math.floor((box[3]+.03)/16);j++)for(const b of c.collisionCells.get(i+':'+j)||[])if(!seen.has(b)){seen.add(b);if(!physics.isBroken(b)&&polygonHitsPrism(poly,base,top,b))return true;}}
+  else for(const b of c.colliders)if(!physics.isBroken(b)&&polygonHitsPrism(poly,base,top,b))return true;
  }
- for(const b of SHARED?.colliders||[])if(polygonHitsPrism(poly,base,top,b))return true;
+ for(const b of SHARED?.colliders||[])if(!physics.isBroken(b)&&polygonHitsPrism(poly,base,top,b))return true;
  return false;
 }
 // Only loaded, nearby physics shapes participate. Reconcile asynchronous
