@@ -6,7 +6,7 @@ const site=(road,walk,heading,street,label)=>({road,walk,heading,street,label,ca
 // Public mapped approaches in the retained release, not real home addresses,
 // businesses or alleged incident sites. The sets/scenes themselves are invented.
 export const ACT_ONE_SITES=Object.freeze({
-  a1Home:site([9461.62,-6127.46],[9460.08,-6118.59],.1712,'Fairport · Crescent Road area','Fairport home (fictional scene)'),
+  a1Home:site([9743.66,-6073.38],[9742.6,-6067.98],.1933,'Crescent Road, Fairport','Fairport home (fictional scene)'),
   a1Depot:site([-57.98,2019.22],[-49.79,2015.49],1.1439,'North Street','Restaurant equipment depot (fictional gameplay)'),
   a1Freight:site([-5010.27,5330.90],[-5019.26,5331.14],-1.5974,'Greece · Route 104 corridor','Commercial delivery bay (fictional)'),
   a1Pittsford:site([5866.73,-6973.98],[5858.9,-6969.54],-2.0872,'Pittsford village area','Pittsford cleanout (fictional set)'),

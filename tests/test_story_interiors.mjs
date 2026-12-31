@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {STORY_INTERIORS,interiorPlan,interiorFloor,interiorBlocked,interiorCanStand,moveInterior,safeInteriorSave} from '../story_interior_core.mjs';
+import {STORY_INTERIORS,interiorPlan,interiorFloor,interiorBlocked,interiorCanStand,moveInterior,safeInteriorSave,homeWakePose,HOME_WAKE_DURATION} from '../story_interior_core.mjs';
 import {ACT_ONE} from '../story_act_one.mjs';
 const near=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)<.62&&Math.abs(a.y-b.y)<.25;
 // Deterministic reachability on the exact swept movement/collision system.
@@ -37,3 +37,18 @@ const box=STORY_INTERIORS.depot.obstacles.find(o=>o.id==='freight-a');
 assert(interiorBlocked(STORY_INTERIORS.depot,box.x,box.z,0));
 assert(!interiorBlocked(STORY_INTERIORS.depot,box.x,box.z,0,{hidden:new Set([box.id])}));
 console.log('Six interior sets: all authored objectives and exits reachable; 15 stair treads traversed, solid walls, item collision, valid bounded restore and outdoor mission identity', {indoor,goals});
+
+// A fresh story wake uses the original bed pose only for rendering. Its actual
+// capsule and serialized checkpoint are on accessible floor beside the bed.
+const home=STORY_INTERIORS.home,bedside=home.wake.spawn;
+assert(interiorCanStand(home,bedside.x,bedside.z,bedside.y));
+assert.deepEqual(safeInteriorSave({v:1,id:'home',...bedside},home),bedside);
+assert(moveInterior(home,bedside,-4,0).contacts>0,'bed must remain a solid obstacle');
+for(const goal of [home.entry,home.targets['1:0'],home.targets['1:1']]){
+ assert(find(home,bedside,goal),'wake handoff must reach every home objective and exit');
+}
+const sleeping=homeWakePose(home,0),sitting=homeWakePose(home,2.05),standing=homeWakePose(home,HOME_WAKE_DURATION);
+assert(sleeping.pitch>1.5&&sleeping.y>0.5&&sitting.seat>.8);
+assert.equal(standing.pitch,0);assert.equal(standing.seat,0);
+assert.deepEqual([standing.x,standing.y,standing.z],[bedside.x,bedside.y,bedside.z]);
+console.log('Fictional bedroom: safe wake checkpoint, collidable bed, complete room reachability, reclining/seated/standing pose transitions');
