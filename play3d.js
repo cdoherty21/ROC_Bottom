@@ -3316,7 +3316,21 @@ function loop(now) {
   if (rooms.draw(dt)) { reviewControls?.frame(now); requestAnimationFrame(loop); return; }
   if(REVIEW){reviewFrame(now,dt);return;}
   const start = TRAVEL ? [TRAVEL.x, TRAVEL.y] : SAVE ? [SAVE.player.x, SAVE.player.y] : spawnPoint;
-  if (stream) { if (TRAVEL || !FLIGHT || FLIGHT.streaming) stream.tick(me.ready ? me.x : start[0], me.ready ? me.y : start[1]); syncChunks(); }
+  if (stream) {
+    // Rank the existing target tiles ahead of actual movement. This uses
+    // ChunkStream's existing look-ahead without enlarging radius/cache or
+    // delaying the always-first current tile. Travel starts without velocity.
+    let vx=0,vy=0;
+    if(me.ready&&!TRAVEL){
+      if(OW?.driving&&OW.car){
+        const c=OW.car,h=c.heading;
+        vx=(c.vx||0)*Math.cos(h)-(c.vy||0)*Math.sin(h);
+        vy=(c.vx||0)*Math.sin(h)+(c.vy||0)*Math.cos(h);
+      }else{vx=me.vx||0;vy=me.vy||0;}
+    }
+    if (TRAVEL || !FLIGHT || FLIGHT.streaming) stream.tick(me.ready ? me.x : start[0], me.ready ? me.y : start[1],vx,vy);
+    syncChunks();
+  }
   if (TRAVEL) travelTick(dt);
   else if (!me.ready && stream && [...chunks.values()].filter(c => c.group).length >= 3 && respawn(false)) $('loading').hidden = true;
   // A save somewhere the map has no data (or no road nearby) would keep loading forever: after 20 s, wake
