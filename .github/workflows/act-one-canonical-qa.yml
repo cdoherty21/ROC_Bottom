@@ -1,0 +1,46 @@
+name: One-shot Act I canonical browser QA
+on:
+  push:
+    branches: [dot/act-one-browser-qa]
+permissions:
+  contents: read
+concurrency:
+  group: roc-act-one-browser-qa
+  cancel-in-progress: true
+jobs:
+  actual-game:
+    if: github.ref_name == 'dot/act-one-browser-qa'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Prepare exact published Rochester game fixture
+        run: |
+          python -m pip install playwright
+          if ! command -v google-chrome && ! command -v chromium; then python -m playwright install chromium; fi
+          git fetch --depth 1 origin 2d3a73f3cf1536bb0f5e8e8a12c5242bd8161fc3
+          mkdir -p work/live
+          git -C work/live init -q
+          git -C work/live remote add origin https://github.com/cdoherty21/ROC_Bottom.git
+          git -C work/live fetch --depth 1 origin f9d4544834727d1d2c5f5b8b4b49c812af53cea8
+          git -C work/live checkout --detach FETCH_HEAD
+          python qa/stage_published_runtime.py
+          rm -f work/main-fixture/touch.js
+          cp cloud/touch.js work/main-fixture/touch.js
+      - name: Verify every route on actual graph
+        run: python qa/check_act_one_routes.py work/main-fixture qa-act-one/routes.json
+      - name: Actual Low-mode Act One playthrough
+        run: python -u qa/check_act_one_browser.py work/main-fixture qa-act-one
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: act-one-canonical-browser
+          path: qa-act-one
+          retention-days: 1
+          if-no-files-found: ignore
