@@ -1,0 +1,57 @@
+"""Actual published Rochester map, candidate-only modules, normal keyboard controls."""
+import re,json,time,shutil,base64,urllib.request
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+OUT=Path('qa-tire-fx-output'); OUT.mkdir(exist_ok=True)
+URL='https://cdoherty21.github.io/ROC_Bottom/'
+release=json.load(urllib.request.urlopen(URL+'release.json?qa='+str(time.time_ns()),timeout=30))
+version=release['version']; print('Published map baseline',release,flush=True)
+mods={name:Path(source).read_text() for name,source in [('open_world.js','open_world.js'),('rapier_world.js','rapier_world.mjs'),('tire_fx3d.js','tire_fx3d.js'),('tire_fx_core.js','tire_fx_core.mjs')]}
+def route(r):
+ name=r.request.url.split('?')[0].split('/')[-1]
+ if name not in mods:return r.continue_()
+ s=mods[name];s=re.sub(r"(['\"])(?:\./|/)([\w./-]+)\.(mjs|js)\1",lambda m:m[1]+'./'+m[2]+'.'+('mjs' if 'vendor/rapier' in m[2] else 'js')+'?v='+version+m[1],s)
+ r.fulfill(content_type='application/javascript',body=s)
+with sync_playwright() as p:
+ b=p.chromium.launch(executable_path=shutil.which('chromium') or shutil.which('google-chrome'),headless=True,args=['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
+ page=b.new_page(viewport={'width':900,'height':640});page.set_default_timeout(90000);errors=[]
+ page.on('pageerror',lambda e:(errors.append(str(e)),print('PAGEERROR',str(e),flush=True)))
+ page.on('console',lambda e:print('CONSOLE',e.text,flush=True) if 'Shader Error' in e.text else None)
+ page.route(URL+'**',route)
+ page.goto(URL+'?quality=low&fresh=1',wait_until='domcontentloaded',timeout=120000)
+ page.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);page.locator('#gs-free-roam').click()
+ page.wait_for_function('roc3d?.me?.ready&&roc3d.ow()?.car?.placed&&!roc3d.shell()?.opaqueMenu',timeout=240000)
+ print('Native game ready',flush=True)
+ fixture=page.evaluate("""async()=>{const r=roc3d,o=r.ow(),m=r.me,c=o.car,origin={x:m.x,y:m.y};
+ const {hullRing}=await import('./collision_core.js?v='+(await fetch('release.json').then(x=>x.json())).version);
+ const dims=o.vehicleCollisionShapes(c.x,c.y,c.z,null,true).find(v=>v.physicsKey==='own').physicsPose.dims;
+ o.traffic.cars=[];o.traffic.peds=[];o.traffic.maxPeds=0;o.traffic.nextCarSpawn=1e9;
+ r.clock().running=false;r.weather().set({...r.shell().settings,time:'day',weather:'sun',season:'fall',clock:'frozen'});
+ const check=(x,y,z,h)=>{for(let d=-4;d<=38;d+=2){const a=x+Math.cos(h)*d,b=y+Math.sin(h)*d,g=r.vehicleGroundAt(a,b,z+.6);
+ if(!Number.isFinite(g)||Math.abs(g-z)>.5||r.vehicleHullHit(hullRing(a,b,h,dims),g+.05,g+dims.height)||r.water.waterAt(a,b))return false;
+ for(const side of [-.75,.75]){const X=a-Math.sin(h)*side,Y=b+Math.cos(h)*side;if(r.audioSurfaceAt(X,Y,g)!=='asphalt')return false;}}
+ return true;};
+ for(const e of o.graph().edges.filter(e=>e.len>48)) {const q=e.points||e.pts;if(!q||q.length<2)continue;
+ for(let j=1;j<q.length;j++){const [a,b]=q[j-1],[x1,y1]=q[j],dx=x1-a,dy=y1-b,len=Math.hypot(dx,dy);if(len<44)continue;
+ const h=Math.atan2(dy,dx);for(const side of [-1.7,1.7,0]){const x=a+5*Math.cos(h)-side*Math.sin(h),y=b+5*Math.sin(h)+side*Math.cos(h),z=r.vehicleGroundAt(x,y);
+ if(Math.hypot(x-origin.x,y-origin.y)>100||!check(x,y,z,h))continue;
+ const X=x-Math.sin(h)*2.3,Y=y+Math.cos(h)*2.3,Z=r.walkGround(X,Y,z+.6);if(Math.abs(Z-z)>.5||r.characterSolid(X,Y,Z,{includeOccupied:true}))continue;
+ Object.assign(c,{x,y,z,heading:h});Object.assign(m,{x:X,y:Y,z:Z,drawZ:Z,vx:0,vy:0,vz:0,speed:0,grounded:true,heading:h-Math.PI/2});r.keys.clear();r.cam.yaw=h-Math.PI/2;r.rig.pivot=null;r.rig.mode='near';return {x,y,z,h,dims};}}}
+ throw Error('No straight loaded pavement fixture; edge keys '+Object.keys(o.graph().edges[0]));}""")
+ print('Fixture',fixture,flush=True)
+ page.keyboard.press('e');page.wait_for_function('roc3d.ow().driving&&roc3d.ow().car.engine',timeout=90000)
+ def state():return page.evaluate('()=>({fx:roc3d.ow().tireFX,speed:roc3d.ow().car.vx,draws:roc3d.renderer.info.render.calls,car:[roc3d.ow().car.x,roc3d.ow().car.y]})')
+ def picture(name):
+  data=page.evaluate("()=>{const r=roc3d;r.renderer.render(r.scene,r.camera);return r.renderer.domElement.toDataURL('image/png').split(',')[1]}")
+  (OUT/(name+'.png')).write_bytes(base64.b64decode(data))
+ page.keyboard.down('w');page.wait_for_function('roc3d.ow().car.vx>7',timeout=90000);page.keyboard.up('w')
+ normal=state();print('Ordinary drive',normal,flush=True);assert normal['fx']['emitted']==0,normal
+ page.keyboard.down('s');page.wait_for_function('roc3d.ow().tireFX.marks>8',timeout=30000);picture('hard-brake');page.keyboard.up('s')
+ hard=state();print('Hard brake',hard,flush=True)
+ page.keyboard.down('w');page.keyboard.down(' ');page.wait_for_function('roc3d.ow().tireFX.puffs>=6',timeout=45000);picture('burnout')
+ burn=state();print('Burnout',burn,flush=True);page.keyboard.up(' ');page.keyboard.up('w')
+ page.wait_for_function('roc3d.ow().tireFX.puffs===0',timeout=45000);recovered=state();print('Recovery',recovered,flush=True);picture('recovered')
+ assert burn['fx']['draws']<=2 and burn['fx']['marks']<=burn['fx']['markLimit'] and burn['fx']['puffs']<=burn['fx']['puffLimit']
+ assert not errors,errors
+ (OUT/'result.json').write_text(json.dumps({'release':release,'fixture':fixture,'ordinary':normal,'hard':hard,'burnout':burn,'recovered':recovered,'errors':errors},indent=2))
+ b.close()
