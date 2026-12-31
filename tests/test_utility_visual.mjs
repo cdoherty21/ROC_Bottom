@@ -64,7 +64,7 @@ console.log('Regional visual pole source IDs, dedup, tile ownership and geometry
 // Surface decals use EXACT rendered triangle heights, no altered ground,
 // collision, network link or raised mesh. Synthetic sloped tiled road and
 // raised walk prove that a visual cover cannot float across the curb.
-import {makeSurfaceSampler,planSurfaceDetails,conformSurfaceDetails,SURFACE_EPSILON,conformPaintTriangles,PAINT_EPSILON,settleRoadPaint} from '../road_surface_core.mjs';
+import {makeSurfaceSampler,planSurfaceDetails,conformSurfaceDetails,SURFACE_EPSILON,conformPaintTriangles,PAINT_EPSILON,settleRoadPaint,roadPatchDecal} from '../road_surface_core.mjs';
 {
 const quad=(x0,y0,x1,y1,z)=>[x0,z(x0,y0),-y0,x1,z(x1,y0),-y0,x1,z(x1,y1),-y1,
  x0,z(x0,y0),-y0,x1,z(x1,y1),-y1,x0,z(x0,y1),-y1];
@@ -142,4 +142,17 @@ console.log('Flush photographed road decals: source positions, curb support, slo
  assert.equal(r.positions[4],p[4]);assert.equal(r.positions[7],p[7]);assert.equal(r.positions[10],p[10]);assert.equal(r.positions[16],p[16]);
  for(let i=0;i<p.length;i+=3){assert.equal(r.positions[i],p[i]);assert.equal(r.positions[i+2],p[i+2]);}
  assert.equal(r.settled,1,'unsupported neighboring triangle and its shared edge unchanged');
+}
+
+// Historic (fictional) oddity remains an exact paint-height decal: it cannot
+// become a collision hole or cross a raised sidewalk, even on a sloped road.
+{
+ const z=(x,y)=>.03*x+.04*y,quad=(x0,y0,x1,y1,add)=>[x0,z(x0,y0)+add,-y0,x1,z(x1,y0)+add,-y0,x1,z(x1,y1)+add,-y1,x0,z(x0,y0)+add,-y0,x1,z(x1,y1)+add,-y1,x0,z(x0,y1)+add,-y1];
+ const receiver=makeSurfaceSampler([{kind:'road',positions:quad(0,0,5,5,0)},{kind:'sidewalk',positions:quad(0,5,5,8,.12)}]);
+ const patch=roadPatchDecal(2,4.7,.9,.21,receiver);assert.ok(patch.triangles>0&&patch.triangles<40);
+ assert.ok(patch.uv.every(u=>u>=-1e-6&&u<=1+1e-6));
+ for(let i=0;i<patch.pos.length;i+=3){const [x,h,ny]=patch.pos.slice(i,i+3),y=-ny;assert.ok(y<=5+1e-7);assert.ok(Math.abs(h-z(x,y)-PAINT_EPSILON)<1e-6);}
+ assert.equal(roadPatchDecal(2,5.5,.9,.21,receiver),null,'no patch on sidewalk');
+ assert.equal(roadPatchDecal(2,9,.9,.21,receiver),null,'no patch beyond existing pavement');
+ console.log('Fictional historic pothole: original center on actual slope, millimetre grade, clipped road edge, no unsupported decal.');
 }
