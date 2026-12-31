@@ -1,5 +1,5 @@
 // Concrete sidewalk: flags about 1.5 m square with tooled joints, laid square to the street grid. Drawn in the shader so nothing repeats.
-// The joint spacing and the slight tone difference between pours are typical, not surveyed. No cracks, gum or stains are invented:
+// Joint spacing, mineral wear and the slight tone difference between pours are representative, not surveyed. Location-specific cracks, gum or stains are not invented:
 // those come only from defects3d.js (Mapillary) and relief3d.js (LiDAR).
 export const GRID = 15.45 * Math.PI / 180; // East Main Street and Clinton Avenue
 // Joint direction of one paved surface: the downtown grid, unless its own edges clearly run another way (East Avenue).
@@ -25,13 +25,38 @@ export function flagstones(m, {size = 1.52, tone = [.315, .300, .272]} = {}) {
       vec2 swP = vMapUv * 4., swC = swP / ${size.toFixed(3)}, swI = floor(swC), swF = abs(fract(swC) - .5); float swW = max(length(dFdx(swP)), length(dFdy(swP)));
       { float e = (.5 - max(swF.x, swF.y)) * ${size.toFixed(3)}; // metres to the nearest joint
         float pour = swHash(floor(swC / vec2(3., 2.)) + 7.) - .5, flag = swHash(swI) - .5, far = smoothstep(.02, .12, swW);
-        vec3 c = vec3(${tone.map(v => v.toFixed(3)).join(', ')}) * (1. + .22 * pour + .13 * flag);
+        vec3 c = vec3(${tone.map(v => v.toFixed(3)).join(', ')}) * (1. + .26 * pour + .16 * flag);
         float grit = (texture2D(map, vMapUv * 5.3).r - .82) * (1. - far); c *= 1. + grit * 2.6 + .16 * (swNoise(swP * .55) - .5) + .10 * (swNoise(swP * 2.9) - .5);
-        float half_ = .004, joint = 1. - smoothstep(half_ - swW * .5, half_ + swW * .5 + .004, e); joint *= min(1., .014 / max(swW, 1e-4));
-        float tool = smoothstep(.075, .068, e) * smoothstep(.006, .012, e) * (1. - far); // the smooth margin left by the edging tool
-        c *= 1. + tool * .055; c = mix(c, vec3(.10, .092, .082), joint * .7);
+        float half_ = .006, joint = 1. - smoothstep(max(0.,half_ - swW * .5), half_ + swW * .5 + .004, e); joint *= min(1., .020 / max(swW, 1e-4));
+        float tool = (1.-smoothstep(.056,.075,e)) * smoothstep(.006,.012,e) * (1.-far); // tooled edge
+        float wornEdge=tool*(.35+.65*swHash(swI+vec2(23.,4.)));
+        c *= 1. + tool*.055-wornEdge*.095; c = mix(c, vec3(.10,.092,.082),joint*.78);
         diffuseColor.rgb *= c / .82; }
       #include <map_fragment>`); // the include stays: the grain map, puddles (wet_reflect.js) and snow (weather.js) attach to it
   };
-  m.customProgramCacheKey = () => key() + '|flags-5:' + size + tone; m.needsUpdate = true; return m;
+  m.customProgramCacheKey = () => key() + '|flags-6:' + size + tone; m.needsUpdate = true; return m;
+}
+
+
+// The existing kerb profile UV is along the edge in metres, then up the face.
+// Shade individual stones and collect dirt at the foot; no extra meshes or
+// displacement. The aggregate map remains the CC0 concrete scan.
+export function kerbFinish(m){
+  const prev=m.onBeforeCompile,key=m.customProgramCacheKey.bind(m);
+  m.onBeforeCompile=function(s,r){
+    prev.call(this,s,r);
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\n'+GLSL)
+      .replace('#include <map_fragment>',`#include <map_fragment>
+      vec2 ku=vMapUv; float cell=ku.x/1.24;
+      float j=abs(fract(cell+.12)-.5)*1.24;
+      float pixel=max(fwidth(ku.x),.0005);
+      float seam=(1.-smoothstep(max(0.,.005-pixel*.5),.010+pixel*.5,j))*min(1.,.020/pixel);
+      float base=1.-smoothstep(.14,.238,ku.y);
+      float salt=(1.-smoothstep(.233,.267,ku.y))*smoothstep(.16,.21,ku.y);
+      float grain=swHash(vec2(floor(cell+.62),17.));
+      diffuseColor.rgb*=1.+(grain-.5)*.13-base*(.11+.08*grain)+salt*.034;
+      diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.61,seam*.74);
+      `);
+  };
+  m.customProgramCacheKey=()=>key()+'|kerb-finish-1';m.needsUpdate=true;return m;
 }
