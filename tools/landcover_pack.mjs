@@ -23,6 +23,30 @@ export function sourceReader(s){
    return [raw[k],raw[k+1],tone?.[j*s.w+i]||0];
  };
 }
+// USDA CDL 2025 (30 m). The existing NLCD field mask is authoritative for
+// vegetation placement. Keep crop IDs independent of the historical NAIP tone.
+export function cdlReader(c,s){
+ const raw=Buffer.from(c.data,'base64');
+ if(c.schema!=='roc-cdl-source/1'||c.year!==2025||c.nativeMetres!==30||c.landcoverSha256!==s.dataSha256||['projection','x0','y0','w','h','step'].some(k=>c[k]!==s[k])||c.originUTM.some((v,i)=>v!==s.originUTM[i])||raw.length!==c.w*c.h*2||createHash('sha256').update(raw).digest('hex')!==c.dataSha256)throw Error('Invalid CDL source');
+ return (x,y)=>{const i=Math.floor((x-c.x0)/c.step),j=Math.floor((y-c.y0)/c.step);if(i<0||j<0||i>=c.w||j>=c.h)return [0,0];const k=(j*c.w+i)*2;return [raw[k],raw[k+1]];};
+}
+// No guessed crop identity. Unknown/unsupported CDL categories receive the
+// previous source-evidenced terrain colour only, never a fabricated plant.
+export const cropModel=code=>code===1?1:code===5?2:[36,37].includes(code)?3:code===176?5:[21,23,24,25,27,28].includes(code)?4:0;
+export function cropTile(d,blocked,landcover,known,cdl){
+ if(!cdl)return null;const [x0,y0]=d.origin,raw=Buffer.alloc(N*N*2),counts=[0,0,0,0,0,0];
+ for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+  const k=(j*N+i)*2,x=x0+(i+.5)*PX,y=y0+(j+.5)*PX;if(!landcover[k]||blocked(x,y,1,true))continue;
+  const [code,axis]=cdl(x,y),kind=cropModel(code);if(kind){raw[k]=kind;raw[k+1]=axis&15;}
+ }
+ for(const [x,y,,r] of known){const radius=Math.max(1,r)+1;
+  for(let j=Math.max(0,Math.floor((y-radius-y0)/PX));j<=Math.min(N-1,Math.floor((y+radius-y0)/PX));j++)for(let i=Math.max(0,Math.floor((x-radius-x0)/PX));i<=Math.min(N-1,Math.floor((x+radius-x0)/PX));i++){
+   if(Math.hypot(x0+(i+.5)*PX-x,y0+(j+.5)*PX-y)<=radius){const k=(j*N+i)*2;raw[k]=raw[k+1]=0;}
+  }
+ }
+ for(let i=0;i<raw.length;i+=2)if(raw[i])counts[raw[i]]++;
+ return counts.some(Boolean)?{schema:1,year:2025,n:N,step:PX,cells:raw.toString('base64'),counts}:null;
+}
 export function landcoverMask(c,x0,y0){
  const blocked=new Uint8Array(MASK_N*MASK_N),rel=r=>r.map(p=>[p[0]-x0,p[1]-y0]),paint=p=>fill(blocked,p,1,MASK_N,MASK_PX),line=(l,w)=>stroke(blocked,l,w,1,MASK_N,MASK_PX);
  for(const s of c.streets||[])if(['road','parking','sidewalk'].includes(s.kind))paint(s.rings);
@@ -35,8 +59,8 @@ export function landcoverMask(c,x0,y0){
    if(tags.railway||tags.aeroway)for(const l of lines(f))line(rel(l),tags.aeroway?35:8);
   }
  }
- return (x,y,r=0)=>{const i=Math.floor((x-x0)/MASK_PX),j=Math.floor((y-y0)/MASK_PX),n=Math.ceil(r/MASK_PX);if(i<n||j<n||i>=MASK_N-n||j>=MASK_N-n)return true;
- for(let v=j-n;v<=j+n;v++)for(let u=i-n;u<=i+n;u++)if(blocked[v*MASK_N+u])return true;return false;};
+ return (x,y,r=0,edgeOkay=false)=>{const i=Math.floor((x-x0)/MASK_PX),j=Math.floor((y-y0)/MASK_PX),n=Math.ceil(r/MASK_PX);if(i<0||j<0||i>=MASK_N||j>=MASK_N||(!edgeOkay&&(i<n||j<n||i>=MASK_N-n||j>=MASK_N-n)))return true;
+ for(let v=Math.max(0,j-n);v<=Math.min(MASK_N-1,j+n);v++)for(let u=Math.max(0,i-n);u<=Math.min(MASK_N-1,i+n);u++)if(blocked[v*MASK_N+u])return true;return false;};
 }
 export function hedgerowEvidence(sample,x,y,h,r){
  const [lc,tcc]=sample(x,y);if(!cropClass(lc))return true;
@@ -47,7 +71,7 @@ export function hedgerowEvidence(sample,x,y,h,r){
  }
  return false;
 }
-export function classifyTile(c,d,sample,crownData=null){
+export function classifyTile(c,d,sample,crownData=null,cdl=null){
  const [x0,y0]=d.origin,blocked=landcoverMask(c,x0,y0),out=Buffer.alloc(N*N*2),trees=[],known=d.trees||[];
  let evidence=0;
  for(let j=0;j<N;j++)for(let i=0;i<N;i++){
@@ -90,13 +114,13 @@ export function classifyTile(c,d,sample,crownData=null){
    if(out[k]&&Math.hypot(xx-x,yy-y)<=r){out[k]=0;out[k+1]=Math.max(out[k+1],128+65);}
   }
  }
- return {sourceHedges:sourceHedges.length,landcover:{schema:2,n:N,step:PX,cells:out.toString('base64')},trees,evidence};
+ return {sourceHedges:sourceHedges.length,landcover:{schema:2,n:N,step:PX,cells:out.toString('base64')},crops:cropTile(d,blocked,out,[...known,...trees],cdl),trees,evidence};
 }
 export function packLandcover(map,source){
  if(!fs.existsSync(source))return {skipped:'no official landcover input'};
- const s=gz(source),sample=sourceReader(s),cf=path.join(path.dirname(source),'crowns-v2.json.gz'),crowns=fs.existsSync(cf)?gz(cf):null;
+ const s=gz(source),sample=sourceReader(s),cdlFile=path.join(path.dirname(source),'cdl-2025.json.gz'),cdl=fs.existsSync(cdlFile)?cdlReader(gz(cdlFile),s):null,cf=path.join(path.dirname(source),'crowns-v2.json.gz'),crowns=fs.existsSync(cf)?gz(cf):null;
  if(crowns&&(crowns.schema!=='roc-crown-source/1'||crowns.sourceGridSha256!==s.dataSha256))throw Error('Invalid CHM source alignment');
- const stats={tiles:0,trees:0,peakTrees:0,peakTiles:0,hedgerowTrees:0,sourceCells:0,bytes:0};
+ const stats={tiles:0,trees:0,peakTrees:0,peakTiles:0,hedgerowTrees:0,sourceCells:0,bytes:0,cropTiles:0,cropCells:[0,0,0,0,0,0]};
  const region=path.join(map,'regions.json.gz');if(!fs.existsSync(region)||!/Rochester/i.test(gz(region).label||''))return {skipped:'not Rochester'};
  for(const f of fs.readdirSync(path.join(map,'detail'))){
   if(!/^256_-?\d+_-?\d+\.json\.gz$/.test(f))continue;
@@ -104,8 +128,8 @@ export function packLandcover(map,source){
   const d=gz(dp),c=gz(cp);if(d.landcover)throw Error('Landcover must be packed from pristine detail');
   const key=d.origin.map(v=>v/256).join(':'),hasPeaks=crowns&&Object.hasOwn(crowns.tiles,key),peaks=hasPeaks?Buffer.from(crowns.tiles[key],'base64'):null;
   if(peaks&&peaks.length%4)throw Error('Invalid crown data');
-  const r=classifyTile(c,d,sample,peaks);if(!r)continue;
-  const old=fs.statSync(dp).size;d.landcover=r.landcover;if(r.trees.length)d.trees=[...(d.trees||[]),...r.trees];
+  const r=classifyTile(c,d,sample,peaks,cdl);if(!r)continue;
+  const old=fs.statSync(dp).size;d.landcover=r.landcover;if(r.crops){d.crops=r.crops;stats.cropTiles++;r.crops.counts.forEach((v,i)=>stats.cropCells[i]+=v);}if(r.trees.length)d.trees=[...(d.trees||[]),...r.trees];
   const b=zlib.gzipSync(JSON.stringify(d),{level:9});fs.writeFileSync(dp,b);
   stats.tiles++;stats.trees+=r.trees.length;stats.hedgerowTrees+=r.sourceHedges;if(hasPeaks){stats.peakTrees+=r.trees.length;stats.peakTiles++;}stats.sourceCells+=r.evidence;stats.bytes+=b.length-old;
  }

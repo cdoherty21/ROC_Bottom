@@ -36,3 +36,18 @@ assert.equal(Buffer.from(brown.landcover.cells,'base64')[(25*64+25)*2],255);asse
 assert.equal(Buffer.from(woods.landcover.cells,'base64')[(25*64+25)*2+1],213);
 assert.equal(woods.landcover.schema,2);
 console.log('Land cover: actual source hash, class masking, raw peak rejection, deterministic density and positional deduplication passed.');
+
+// Source classifications are retained only inside the exact existing mask.
+const {cdlReader,cropTile,cropModel}=await import('../tools/landcover_pack.mjs');
+const {cropBudget,cropSeason,cropClusters,cropAt,safeCrop,readCropTile,cellKey}=await import('../crop_core.mjs');
+const cdl=JSON.parse(zlib.gunzipSync(fs.readFileSync(new URL('../cloud/landcover/cdl-2025.json.gz',import.meta.url))));
+assert.equal(cdl.year,2025);assert.equal(cdl.nativeMetres,30);assert.equal(cdl.sources.length,6);assert.equal(cdl.statistics['1'],11662);assert.equal(cdl.statistics['5'],9471);assert(cdl.statistics['176']>90000);
+assert.throws(()=>cdlReader({...cdl,dataSha256:'bad'},source),/Invalid CDL/);const readCDL=cdlReader(cdl,source);assert.equal(readCDL(13826,3736)[0],1);assert.equal(readCDL(13898,4207)[0],5);
+assert.deepEqual([1,5,36,37,24,176,141,0].map(cropModel),[1,2,3,3,4,5,0,0]);
+const sameMask=classifyTile(c,d,field,null,(x,y)=>[x<128?1:5,2]);assert.deepEqual(sameMask.landcover,f.landcover);assert.deepEqual(sameMask.trees,f.trees);
+const cr=readCropTile(sameMask.crops,0,0),tileMap=new Map([[cellKey(0,0),cr]]);
+assert.equal(cropAt(tileMap,20,20).kind,1);assert.equal(cropAt(tileMap,140,30).kind,2);assert.equal(cropAt(tileMap,60,60),null);assert.equal(cropAt(tileMap,200,200),null);assert.equal(cropAt(tileMap,100,100),null);assert.equal(cropAt(tileMap,120,127),null);
+assert.equal(cropAt(tileMap,254,254).kind,2);const adjoining=classifyTile({features:[],streets:[]},{origin:[256,0],trees:[]},field,null,()=>[5,2]);tileMap.set(cellKey(256,0),readCropTile(adjoining.crops,256,0));assert(safeCrop(tileMap,255.8,110,2,2,.7,.3));tileMap.delete(cellKey(256,0));assert.equal(cropAt(tileMap,300,30),null);assert(!safeCrop(tileMap,50,55,1,2,1.5,1.5));assert.equal(readCropTile({...sameMask.crops,year:2024},0,0),null);
+for(const low of [true,false]){const budget=cropBudget(low),chosen=cropClusters(tileMap,120,100,low);assert(chosen.near.length>0&&chosen.mid.length>0);assert(chosen.near.length<=budget.near&&chosen.mid.length<=budget.mid);assert.deepEqual(chosen,cropClusters(tileMap,120,100,low));for(const v of [...chosen.near,...chosen.mid])assert.equal(cropAt(tileMap,v.x,v.y).kind,v.kind);}
+assert(cropSeason(1,'summer').height>1.8&&cropSeason(1,'summer').height<2.6);assert(cropSeason(2,'summer').height<.8);assert(cropSeason(1,'winter').height<.25);assert(cropSeason(5,'summer').height<.35);
+console.log('CDL: six actual county source hashes/30m metadata, field mask and crown/road exclusion, two real crop locations, deterministic bounded row plants and seasonal heights passed.');
