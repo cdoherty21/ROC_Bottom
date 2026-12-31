@@ -38,7 +38,7 @@ import {SharedWorld} from '/shared3d.js';
 import * as Water from '/water3d.js';
 import {createOpenWorld} from '/open_world.js';
 import {parkingMarkings} from '/parking_layout.mjs';
-import {conformTerrainTriangle, terrainMeshHeight, barrierRing, spatialCells, cellItems} from '/road_grade_core.mjs';
+import {conformTerrainTriangle, terrainMeshHeight,seamCellTriangles,terrainNeedsSeamConform, barrierRing, spatialCells, cellItems} from '/road_grade_core.mjs';
 import {CHARACTER,COLLISION_GROUPS,capsuleHitsPrism,pointHitsPrism,polygonHitsPrism,ringBounds,hullRing,fixturePrism,sweepMove} from '/collision_core.mjs';
 import {createShell, worldFrameMode, createActorStartupGate} from '/game_shell.js';
 import {previewMissionFromQuery,normalStoryURL} from '/story_menu.mjs';
@@ -893,7 +893,11 @@ function decodeTerrain(d) {
   for (let i = 0; i < cm.length; i++) h[i] = cm[i] / 100;
   // Regional DEM is sampled at 8m (legacy 16m): preserve every source sample even on Low.
   const coarse=!!d.coarseTerrain;
-  return {x0: d.origin[0], y0: d.origin[1], grid: d.grid, n: d.n, h, coarse, meshStep:coarse?1:QUALITY.terrainStep};
+  const fineEdges=coarse&&d.fine_edge_samples?{stride:QUALITY.terrainStep}:null;
+  if(fineEdges)for(const side of ['bottom','top','left','right']){
+    const edge=d.fine_edge_samples[side];if(edge?.grid===2&&edge.cm?.length===129)fineEdges[side]={grid:edge.grid,h:edge.cm.map(v=>v/100)};
+  }
+  return {x0: d.origin[0], y0: d.origin[1], grid: d.grid, n: d.n, h, coarse, meshStep:coarse?1:QUALITY.terrainStep,fineEdges};
 }
 // The 2 m LiDAR ground keeps lumps where buildings, cars and planters were filtered out of the point cloud;
 // the aerial photo stretched over them made flat lots and plazas look rough. A 3x3 median removes single-cell
@@ -1221,11 +1225,24 @@ function buildChunk(id, features, d, streets) {
   if (terrain) {
     // Keep native regional elevations on every profile; fine LiDAR keeps its existing stride.
     const step = terrain.meshStep, n = Math.floor((terrain.n - 1) / step) + 1, g = terrain.grid * step, H = terrain.h, N = terrain.n;
-    const pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2), idx = [];
+    const pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2), idx = [], extra=[],extraUV=[];
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i, x = x0 + i * g, y = y0 + j * g; pos.set(V(x, y, H[j * step * N + i * step]), k * 3); uv.set(uvOf(x, y), k * 2); }
-    for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; idx.push(a, a + 1, a + n + 1, a, a + n + 1, a + n); }
+    const fineVertices=terrain.fineEdges?new Map():null;
+    for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
+      const seam=fineVertices&&seamCellTriangles(terrain,i,j);
+      if(!seam){const a=j*n+i;idx.push(a,a+1,a+n+1,a,a+n+1,a+n);continue;}
+      for(const tri of seam)for(const [x,y,z] of tri){
+        const X=(x-x0)/g,Y=(y-y0)/g;
+        if(Number.isInteger(X)&&Number.isInteger(Y)){idx.push(Y*n+X);continue;}
+        const key=x+':'+y+':'+z;
+        if(!fineVertices.has(key)){fineVertices.set(key,n*n+extra.length/3);extra.push(...V(x,y,z));extraUV.push(...uvOf(x,y));}
+        idx.push(fineVertices.get(key));
+      }
+    }
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    const merged=(original,tail)=>{if(!tail.length)return original;const arr=new Float32Array(original.length+tail.length);arr.set(original);arr.set(tail,original.length);return arr;};
+    geo.setAttribute('position', new THREE.BufferAttribute(merged(pos,extra), 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(merged(uv,extraUV), 2));
     geo.setIndex(idx); geo.computeVertexNormals(); geo.computeBoundingSphere();
     support(add(geo, surface, false, true,true),'terrain');
   } else {
@@ -1395,11 +1412,11 @@ function buildChunk(id, features, d, streets) {
         let pieces=[[a,b,c]];
         if(terrain&&['road','sidewalk','parking','white','yellow','bike','crosswalk'].includes(surface.kind)){
           const heights=[a,b,c].map(pt=>meshHeight(...pt)),grid=terrain.grid*terrain.meshStep;
-          if(Math.max(...heights)-Math.min(...heights)>.32)pieces=conformTerrainTriangle([a,b,c],x0,y0,grid);
-        }else if(terrain&&surface.kind==='grass'&&turfNeedsConform([a,b,c],meshHeight,surface.lift??lift.grass)){
+          if(Math.max(...heights)-Math.min(...heights)>.32||terrainNeedsSeamConform(terrain,[a,b,c]))pieces=conformTerrainTriangle([a,b,c],x0,y0,grid,terrain);
+        }else if(terrain&&surface.kind==='grass'&&(turfNeedsConform([a,b,c],meshHeight,surface.lift??lift.grass)||terrainNeedsSeamConform(terrain,[a,b,c]))){
           // Existing turf overlays cut through the LiDAR diagonal on the
           // gorge bank, exposing dark facets. Split only risky grass triangles.
-          pieces=conformTerrainTriangle([a,b,c],x0,y0,terrain.grid*terrain.meshStep);
+          pieces=conformTerrainTriangle([a,b,c],x0,y0,terrain.grid*terrain.meshStep,terrain);
         }
         for(const [p,q,r] of pieces)builders[surface.kind]?.tri(xyz(p),xyz(q),xyz(r),up,uv(p),uv(q),uv(r));
       };

@@ -91,6 +91,15 @@ class GPSTests(unittest.TestCase):
             self.assertEqual(r['approach'],'airport-public');self.assertTrue(all(p[1]<200 for p in r['points']))
             self.assertNotEqual(r['destination'],r['pin'])
 
+    def test_unresolved_source_bridge_preserved_but_not_routed(self):
+        roads=[road([(0,0),(100,0)]),road([(100,0),(200,0)],bridge='yes',roc_deck_unresolved='yes'),road([(200,0),(300,0)])]
+        g=RoadGraph(roads)
+        self.assertEqual(len(g.edges),3)
+        self.assertEqual(len(g.map((-20,-20,320,20),False)),3)
+        self.assertNotEqual(g.snap((150,0))[1],1)
+        with self.assertRaises(ValueError):g.route((0,0),(300,0))
+        self.assertEqual(RoadGraph(roads+[road([(100,0),(100,50),(200,50),(200,0)])]).route((0,0),(300,0))['distance_m'],400)
+
     def test_shortest_route(self):
         graph=RoadGraph([road([(0,0),(100,0),(200,0)]),road([(0,0),(0,100),(200,100),(200,0)])])
         self.assertEqual(graph.route((0,0),(200,0))['distance_m'],200)
