@@ -47,22 +47,22 @@ function model(kind,detail){
  const x0=(kind-1)*.5+.012,x1=(kind-1)*.5+.488,y0=top?.512:.012,y1=top?.988:.488;
  for(const [i,u,v] of [[A,x0,y0],[B,x1,y0],[C,x1,y1],[D,x0,y1]]){uv[i*2]=u;uv[i*2+1]=v;}}
  if(detail){const n=kind===1?4:3;for(let i=0;i<n;i++){const x=(i-(n-1)/2)*(kind===1?.33:.40),z=(i%2?.025:-.025),h=.86+.05*(i%3),phase=kind===1?Math.PI/2+(i%3-1)*.22:i*2.4;
-   if(kind===1||kind===2){const w=kind===1?.71:.58;for(let k=0;k<3;k++)card(x,z,phase+k*Math.PI/3,w,h,kind);if(kind===2)card(x,z,phase,.60,h,kind,true);}else for(let k=0;k<5;k++)blade(x+(k%3-1)*.055,z+(k%2-.5)*.13,k*2.4,.55+.09*k,.15+.026*k,.023);
+   if(kind===1||kind===2){const w=kind===1?.71:.58;for(let k=0;k<3;k++)card(x,z,phase+k*Math.PI/3,w,h,kind);if(kind===2)card(x,z,phase,.60,h,kind,true);}else for(let k=0;k<7;k++)blade(x+(k%3-1)*.10,z+(k%2-.5)*.15,k*2.4,kind===5?.34+.065*k:.50+.075*k,kind===5?.09+.014*k:.14+.022*k,kind===5?.013:.020);
  }}else{
   // CC0 model-derived transparent cards keep the *plant* silhouette at range.
   if(kind===1||kind===2){
    const rows=kind===1?4:5,pitch=kind===1?.76:.50;
    for(let j=0;j<rows;j++){const z=(j-(rows-1)/2)*pitch;for(let i=0;i<7;i++){const x=(i-3)*.39+.035*Math.sin(i*3.7+j),h=.85+.13*Math.sin(i*2.1+j*1.8),a=.12*Math.sin(i+j*3);
-    card(x,z,a,kind===1?.57:.56,h,kind);card(x,z,a+Math.PI/2,kind===1?.61:.53,h,kind);if(kind===2)card(x,z,a,.59,h,kind,true);
+    card(x,z,a,kind===1?.57:.56,h,kind);card(x,z,a+Math.PI/2,kind===1?.61:.53,h,kind);if(kind===2&&i%2===0)card(x,z,a,.59,h,kind,true);
    }}
-  } else for(let j=0;j<3;j++)for(let i=0;i<2;i++){const x=(i-.5)*1.80,z=(j-1)*1.00;for(let k=0;k<3;k++)blade(x,z,k*2.4,.72+.09*k,.34,.045);}
+  } else for(let j=0;j<3;j++)for(let i=0;i<2;i++){const x=(i-.5)*1.80,z=(j-1)*1.00;for(let k=0;k<5;k++)blade(x+(k%2)*.08,z+(k%3-1)*.08,k*2.4,kind===5?.35+.08*k:.61+.08*k,kind===5?.14:.27,kind===5?.016:.030);}
 
  }
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();const n=g.attributes.normal;for(let i=0;i<n.count;i++){const a=n.getX(i)*.55,b=Math.abs(n.getY(i))*.44+.56,c=n.getZ(i)*.55,len=Math.hypot(a,b,c);n.setXYZ(i,a/len,b/len,c/len);}g.computeBoundingSphere();return g;
 }
 const pos=new THREE.Vector3(),rot=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0),scale=new THREE.Vector3(),mat4=new THREE.Matrix4(),color=new THREE.Color();
 function pool(scene,kind,detail,low){const key=kind+':'+Number(detail)+':'+Number(low);let p=pools.get(key);if(p)return p;const sprite=kind===1||kind===2,g=model(kind,detail),m=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.92,color:0xffffff,map:sprite?cropAtlas:null,alphaTest:sprite?.39:0});
- m.onBeforeCompile=s=>{s.uniforms.rocCropWind=wind;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform float rocCropWind;').replace('#include <begin_vertex>',`#include <begin_vertex>\nfloat gust=sin(rocCropWind*1.7+dot(instanceMatrix[3].xz,vec2(.18,.28)));transformed.xz+=vec2(.038,.022)*gust*position.y*position.y;`);s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb*.10;');};m.customProgramCacheKey=()=> 'cdl-plant-wind-v2';
+ m.onBeforeCompile=s=>{s.uniforms.rocCropWind=wind;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform float rocCropWind;').replace('#include <begin_vertex>',`#include <begin_vertex>\nfloat gust=sin(rocCropWind*1.7+dot(instanceMatrix[3].xz,vec2(.18,.28)));transformed.xz+=vec2(.038,.022)*gust*position.y*position.y;`);s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb*.06;');if(sprite)s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal = normalize(vNormal);');};m.customProgramCacheKey=()=> 'cdl-plant-wind-v3-'+Number(sprite);
  const mesh=new THREE.InstancedMesh(g,m,cropBudget(low)[detail?'near':'mid']);mesh.count=0;mesh.name=`CDL ${kind} ${detail?'near':'mid'} crops`;mesh.frustumCulled=false;mesh.castShadow=false;mesh.receiveShadow=!low;mesh.visible=false;scene.add(mesh);p={mesh,triangles:g.index.count/3,count:0};pools.set(key,p);return p;
 }
 export function tickCrops(scene,camera,{low=true,season='summer',enabled=true}={}){
@@ -84,7 +84,7 @@ export function tickCrops(scene,camera,{low=true,season='summer',enabled=true}={
   // stalks vertical, rather than levitating on sloped agricultural ground.
   const gx=(t.ground(v.x+.65,v.y)-t.ground(v.x-.65,v.y))/1.3,gy=(t.ground(v.x,v.y+.65)-t.ground(v.x,v.y-.65))/1.3,a=cropAngle(v.axis);
   if(Number.isFinite(gx)&&Number.isFinite(gy)){mat4.elements[1]=horizontal*(gx*Math.cos(a)+gy*Math.sin(a));mat4.elements[9]=horizontal*(gx*Math.sin(a)-gy*Math.cos(a));}
-  p.mesh.setMatrixAt(n,mat4);color.setHex((v.kind===1||v.kind===2)?(s.ground===3?0xc5b09a:s.ground===2?0xe7d6a8:0xffffff):s.colour).multiplyScalar(.92+.21*f);p.mesh.setColorAt(n,color);stats[detail?'near':'mid']++;stats.types[v.kind]=(stats.types[v.kind]||0)+1;stats.triangles+=p.triangles;
+  p.mesh.setMatrixAt(n,mat4);color.setHex((v.kind===1||v.kind===2)?(s.ground===3?0xc5b09a:s.ground===2?0xe7d6a8:0xc4dfb0):s.colour).multiplyScalar(.92+.21*f);p.mesh.setColorAt(n,color);stats[detail?'near':'mid']++;stats.types[v.kind]=(stats.types[v.kind]||0)+1;stats.triangles+=p.triangles;
  }
  for(const p of pools.values()){p.mesh.count=p.count;p.mesh.visible=!!visible.value&&p.count>0;if(p.count){p.mesh.instanceMatrix.needsUpdate=true;if(p.mesh.instanceColor)p.mesh.instanceColor.needsUpdate=true;}}
  stats.updateMs=performance.now()-start;peakMs=Math.max(peakMs,stats.updateMs);stats.peakMs=peakMs;
