@@ -55,7 +55,7 @@ export function motionBlend(speed,available,profile=DEFAULT_MOTION){
   if(speed<=.15||speed<=bands[0][1]){weights[bands[0][0]]=1;lead=bands[0][0];}
   else {let i=1;while(i<bands.length&&speed>bands[i][1])i++;
     if(i===bands.length){lead=bands.at(-1)[0];weights[lead]=1;}
-    else {const [loName,lo]=bands[i-1],[hiName,hi]=bands[i],t=clamp((speed-lo)/(hi-lo),0,1);weights[loName]=1-t;weights[hiName]=t;lead=(t>=.5||loName==='Idle_Loop')?hiName:loName;}
+    else {const [loName,lo]=bands[i-1],[hiName,hi]=bands[i],floor=loName==='Walk_Loop'?Math.max(lo,Math.min(1.8,hi-.15)):lo,t=clamp((speed-floor)/(hi-floor),0,1);weights[loName]=1-t;weights[hiName]=t;lead=(t>=.5||loName==='Idle_Loop')?hiName:loName;}
   }
   if(lead==='Idle_Loop')lead=null;
   return {weights,lead,rate:lead?clamp(speed/CLIP_SPEED[lead],.55,1.7):1};
@@ -63,7 +63,26 @@ export function motionBlend(speed,available,profile=DEFAULT_MOTION){
 // Quaternius UAL1 (stock CC0) neutral male rig: measured low toe stance
 // backwards travel per full cycle on baked source pose, not guessed game speed.
 // Different imported/private packs continue using their supplied clip cadence.
-export const STOCK_STRIDE_M=Object.freeze({Walk_Loop:1.38,Jog_Fwd_Loop:5.81,Sprint_Loop:6.18});
+export const STOCK_STRIDE_M=Object.freeze({Walk_Loop:1.38,Jog_Fwd_Loop:2.62,Sprint_Loop:4.47});
+// Retiming preserves source poses and foot travel while giving each support
+// phase a sensible share of the cycle. The mirrored half repeats for the
+// other foot; smooth slope transitions avoid discontinuous limb velocity.
+export function stockGaitPhase(name,phase){
+  const kind=name==='Jog_Fwd_Loop'?'jog':name==='Sprint_Loop'?'sprint':null;
+  if(!kind||phase<=0||phase>=1)return phase;
+  const a=kind==='jog'?[0,.03,.37,.5]:[0,.03,.31,.5];
+  const b=kind==='jog'?[0,.06,.22,.5]:[0,.06,.27,.5];
+  const half=Math.floor(phase*2)/2,x=phase-half,w=.012;
+  for(let i=1;i<3;i++)if(Math.abs(x-a[i])<w){
+    const L=(b[i]-b[i-1])/(a[i]-a[i-1]),R=(b[i+1]-b[i])/(a[i+1]-a[i]),u=(x-a[i]+w)/(2*w);
+    return half+b[i]-L*w+2*w*(L*u+(R-L)*(u**3-.5*u**4));
+  }
+  let i=1;while(i<3&&x>a[i])i++;
+  return half+b[i-1]+(x-a[i-1])*(b[i]-b[i-1])/(a[i]-a[i-1]);
+}
+export function crossedGaitContact(phase,advance){
+  return advance>0&&Math.floor((phase+advance-.04)*2)>Math.floor((phase-.04)*2);
+}
 export function gaitCyclesPerSecond(speed,weights,durations,stockScale=0){
   let total=0,weight=0;
   for(const name of ['Walk_Loop','Jog_Fwd_Loop','Sprint_Loop']){

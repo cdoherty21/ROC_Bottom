@@ -16,7 +16,7 @@ import * as THREE from '/vendor/three.module.min.js';
 import {GLTFLoader, SkeletonUtils} from '/vendor/three_addons.js';
 import {analyseBody, dress} from '/wardrobe.js';
 import {reachArmTo} from '/connor.js';
-import {resolveBones, resolveClips, motionProfile, motionBlend, gaitCyclesPerSecond, naturalBodyPitch, stockSeatDrop, supportedBlinkTargets, BlinkClock, validateAnimationPack, readPersonalAnimations, connorFacePoint, connorFaceNormal} from '/character_rig.mjs';
+import {resolveBones, resolveClips, motionProfile, motionBlend, stockGaitPhase, crossedGaitContact, gaitCyclesPerSecond, naturalBodyPitch, stockSeatDrop, supportedBlinkTargets, BlinkClock, validateAnimationPack, readPersonalAnimations, connorFacePoint, connorFaceNormal} from '/character_rig.mjs';
 
 let base = null, people = null, characterRegistry = null;
 const nativeAssets = new Map();
@@ -133,6 +133,28 @@ async function loadPeople(urls, packs=null) {
         else if (t.name === 'pelvis.position') { const t2 = t.clone(); for (let i = 0; i < t2.values.length; i++) t2.values[i] *= k; tracks.push(t2); }
       }
       clips[c.name] = new THREE.AnimationClip(c.name, c.duration, tracks);
+    }
+    // The formal stock walk is a true relaxed walking cycle (less elbow
+    // bend and pelvis bob than the original walk). Keep existing action slot.
+    if(clips.Walk_Formal_Loop){
+      const c=clips.Walk_Formal_Loop;
+      clips.Walk_Loop=new THREE.AnimationClip('Walk_Loop',c.duration,c.tracks);
+      clips.Walk_Loop.userData={sourceName:c.name};
+    }
+    for(const name of ['Jog_Fwd_Loop','Sprint_Loop']){
+      const c=clips[name];if(!c)continue;
+      const count=73;
+      const tracks=c.tracks.map(track=>{
+        const times=new Float32Array(count),size=track.getValueSize(),values=new Float32Array(count*size);
+        const sampler=track.createInterpolant();
+        for(let i=0;i<count;i++){
+          const phase=i/(count-1);times[i]=phase*c.duration;
+          values.set(sampler.evaluate(stockGaitPhase(name,phase)*c.duration),i*size);
+        }
+        return new track.constructor(track.name,times,values,track.getInterpolation());
+      });
+      clips[name]=new THREE.AnimationClip(name,c.duration,tracks);
+      clips[name].userData={sourceName:c.name,retimed:true};
     }
     let wardrobe = null; try { if (bodySrc) wardrobe = analyseBody(bodySrc); } catch (e) { console.warn('Wardrobe unavailable, using the pack outfit', e); }
     let activeClips=clips; if(packs?.[key])try{activeClips=applyAnimationPack(outfit,clips,packs[key],hashes[key]);}catch(e){console.warn('Private animation overlay rejected; keeping default clips',e);}
@@ -490,9 +512,13 @@ export class ClipAnimator {
     const k = 1 - Math.exp(-dt * 10);
     for (const name of Object.keys(this.a)) this.w[name] += (target[name] - this.w[name]) * (o.carAction?1:k); // scripted curves are already eased; lag puts head through roof
     // Locomotion cycles share one phase so feet stay in step while blending; playback speed follows real speed.
+    this.footfall=false;
     if (lead) {
       const scale=this.rig.stockGait?this.rig.root.scale.y:0;
-      this.phase = (this.phase + dt * gaitCyclesPerSecond(speed,this.w,this.durations,scale)) % 1;
+      const measured=Number.isFinite(o.travelled)&&dt>0?o.travelled/dt:speed;
+      const advance=dt*gaitCyclesPerSecond(this.canAnchorFeet?Math.min(speed,measured):speed,this.w,this.durations,scale);
+      this.footfall=!!(this.rig.stockGait&&this.canAnchorFeet&&measured>.3&&crossedGaitContact(this.phase,advance));
+      this.phase=(this.phase+advance)%1;
       for (const n of ['Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop']) if (this.a[n]) { this.a[n].time = this.phase * this.a[n].getClip().duration; this.a[n].timeScale = 0; }
     } else for (const n of ['Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop']) if (this.a[n]) this.a[n].timeScale = 0;
     // One-shots override the base layers while they run, fading in and out.
