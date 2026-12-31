@@ -1138,8 +1138,8 @@ export class Traffic {
       if(active.length<cap){
         const candidates=gregDrivewayCandidates(this.g,P,ctx.gregDriveAllowed),options=candidates.filter(j=>!active.some(c=>c.gregJob.key===j.key)&&!this.gregDone?.has(j.key)&&this.carSpawnClear({x:j.start[0],y:j.start[1]},ctx,15));this.gregDebug={eligible:candidates.length,available:options.length,active:active.length};
         if(options.length){
-          const j=options[Math.floor(this.carRand()*options.length)],p=gregPosition(j,0),id='greg-plow-'+this.nextId++;
-          this.cars.push({id,kind:'plow',e:j.e,s:0,...p,speed:0,wait:0,color:0,fuelLitres:initialFuel('plow',id),gregJob:{...j,s:0,phase:'forward',dwell:0}});carCount++;
+          const j=options[Math.floor(this.carRand()*options.length)],p=gregPosition(j,0),id='greg-plow-'+this.nextId++,kind=j.compact?'pickup':'plow';
+          this.cars.push({id,kind,e:j.e,s:0,...p,speed:0,wait:0,color:0,fuelLitres:initialFuel(kind,id),gregJob:{...j,s:0,phase:'forward',dwell:0}});carCount++;
         }
       }
     }
@@ -1219,12 +1219,12 @@ export class Traffic {
         if(!gregSnowActive(ctx)&&j.phase==='forward')j.phase='reverse';
         if(j.phase==='done'){if(ctx.hidden(c.x,c.y))c.gone=true;continue;}
         const event=gregAdvance(c,dt,(next,from)=>{
-          if(!ctx.gregDriveAllowed?.(next.x,next.y,next.heading))return false;
+          if(!ctx.gregDriveAllowed?.(next.x,next.y,next.heading,!!j.compact))return false;
           if(obstacles.some(o=>o.id!==c.id&&Math.hypot(next.x-o.x,next.y-o.y)<(o.r||.5)+5&&Math.hypot(next.x-o.x,next.y-o.y)<Math.hypot(from.x-o.x,from.y-o.y)+.01))return false;
           return !ctx.carMotionAllowed||ctx.carMotionAllowed({...c,...next},from);
         });
         if(event&&(!j.lastMark||Math.hypot(c.x-j.lastMark.x,c.y-j.lastMark.y)>.85)){
-          j.lastMark={x:c.x,y:c.y};this.events.push({type:'greg-plow',x:c.x,y:c.y,heading:c.heading});
+          j.lastMark={x:c.x,y:c.y};this.events.push({type:'greg-plow',x:c.x,y:c.y,heading:c.heading,compact:!!j.compact});
         }
         if(j.phase==='done'){this.events.push({type:'greg-job-complete',key:j.key});(this.gregDone??=new Set()).add(j.key);if(this.gregDone.size>100)this.gregDone.delete(this.gregDone.values().next().value);}
         trafficPose(c,prior,dt);continue;

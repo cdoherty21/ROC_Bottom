@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {gregSnowActive,gregDrivewayCandidates,gregPosition,gregAdvance} from '../greg_worker_core.mjs';
+import {gregSnowActive,gregDrivewayCandidates,gregPosition,gregAdvance,gregDriveDims} from '../greg_worker_core.mjs';
 test('Winter worker jobs require snow, mapped clear drives and no restrictive access',()=>{
  const edge={road:'fictional-map-fixture',highway:'service',driveTags:{service:'driveway'},half:3,pts:[[30,0],[70,0]]};
  assert.equal(gregSnowActive({season:'summer',weather:'snow',snow:1}),false);
@@ -17,4 +17,10 @@ test('The fictional depot apron uses existing service context and clear authored
  const e={road:'osm-way-779492677',highway:'service',driveTags:{},half:3,pts:[[11326,-5278],[11326,-5328]]};
  const jobs=gregDrivewayCandidates({edges:[e]},{x:11230,y:-5330},(x,y)=>x>=11255&&x<=11318&&y>=-5343&&y<=-5335);
  assert.equal(jobs.length,2);assert.ok(jobs.every(j=>j.authored&&j.e===e&&j.len===54));
+});
+
+test('Source-drive workers use a realistically narrower pickup blade and full collision envelope',()=>{
+ const edge={road:'mapped-test-drive',highway:'service',driveTags:{service:'driveway'},half:3,pts:[[30,0],[80,0]]};
+ const jobs=gregDrivewayCandidates({edges:[edge]},{x:0,y:0},(x,y,h,small)=>gregDriveDims(small).width<=2.5);
+ assert.ok(jobs.length&&jobs[0].compact);assert.ok(gregDriveDims(false).width>3&&gregDriveDims(true).width<=2.5);
 });

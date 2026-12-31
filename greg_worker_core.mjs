@@ -4,13 +4,15 @@
 const denied=new Set(['private','no','permit','restricted','military','customers','destination']);
 export const gregSnowActive=ctx=>ctx?.season==='winter'&&ctx?.weather==='snow'&&ctx?.snow>.25;
 export const GREG_SERVICE='osm-way-779492677';
+const heavy=Object.freeze({len:9.1,width:3.5,height:3.05}),compact=Object.freeze({len:7.8,width:2.30,height:2.26});
+export const gregDriveDims=small=>small?compact:heavy;
 export function gregDrivewayCandidates(graph,player,allow){
  const out=[];
  const permit=job=>{
    const [a,b]=[job.start,job.end],d=Math.hypot(a[0]-player.x,a[1]-player.y);
    if(d>140||d<22)return;
    const N=Math.ceil(job.len/2);
-   if(Array.from({length:N+1},(_,k)=>allow(a[0]+(b[0]-a[0])*k/N,a[1]+(b[1]-a[1])*k/N,job.heading)).every(Boolean))out.push(job);
+   if(Array.from({length:N+1},(_,k)=>allow(a[0]+(b[0]-a[0])*k/N,a[1]+(b[1]-a[1])*k/N,job.heading,!!job.compact)).every(Boolean))out.push(job);
  };
  // Two authored sweep strips in the site owner's fictional paved apron,
  // north of the parked fleet and east of the workshop. The existing mapped
@@ -25,7 +27,7 @@ export function gregDrivewayCandidates(graph,player,allow){
   for(let i=1;i<e.pts.length;i++){
    const [a,b]=[e.pts[i-1],e.pts[i]],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);
    if(len<21)continue;const ux=dx/len,uy=dy/len,start=[a[0]+ux*6,a[1]+uy*6],end=[a[0]+ux*(len-6),a[1]+uy*(len-6)],d=Math.hypot(start[0]-player.x,start[1]-player.y);
-   const job={e,key:e.road+':'+i,start,end,heading:Math.atan2(uy,ux),len:len-12};
+   const job={e,key:e.road+':'+i,start,end,heading:Math.atan2(uy,ux),len:len-12,compact:e.road!==GREG_SERVICE};
    // Validate the entire blade/chassis envelope along a straight driveway.
    permit(job);
   }
