@@ -14,7 +14,7 @@ import {UtilityStreetscape} from '/utility3d.js';
 // World coordinates are metres east (x) / north (y) of the ROC origin; Three.js uses x east, y up, z south.
 import * as THREE from '/vendor/three.module.min.js';
 import RAPIER from '/vendor/rapier.mjs';
-import {RapierWorld,RapierDriveAdapter} from '/rapier_world.mjs';
+import {RapierWorld,RapierDriveAdapter,RenderedGround} from '/rapier_world.mjs';
 await RAPIER.init();
 let physicsSceneRevision=0,physicsStaticKey=null;
 const physics=new RapierWorld(RAPIER,rings=>THREE.ShapeUtils.triangulateShape(rings[0].map(p=>new THREE.Vector2(...p)),rings.slice(1).map(r=>r.map(p=>new THREE.Vector2(...p)))));
@@ -1142,9 +1142,10 @@ function refreshGroundLightTiles(sources,skip=null){
 function buildChunk(id, features, d, streets) {
   const [size, cx, cy] = id.split(':').map(Number), x0 = cx * size, y0 = cy * size, x1 = x0 + size, y1 = y0 + size;
   const group = new THREE.Group(); group.name = id;
-  const disposables = [], lampReceivers=[], roadDetailLayers=[];
+  const disposables = [], lampReceivers=[], roadDetailLayers=[], supportLayers=[];
   group.userData.groundLightSources=[];
   const add = (geo, mat, cast = true, receive = true, lampGround = false) => { if (!geo) return; const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = receive; group.add(m); disposables.push(geo); if(lampGround)lampReceivers.push(m); return m; };
+  const support=(mesh,kind)=>{if(mesh)supportLayers.push({mesh,kind});return mesh;};
   const layPaint = (m, order) => { if (m) m.renderOrder = order; }; // see-through road paint: before other transparent things, green under white
   const terrain = d.data ? decodeTerrain(d.data) : null;
   // Rivers and falls (world_water.py): the LiDAR surface over water is lowered to an estimated bed.
@@ -1225,11 +1226,11 @@ function buildChunk(id, features, d, streets) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     geo.setIndex(idx); geo.computeVertexNormals(); geo.computeBoundingSphere();
-    add(geo, surface, false, true,true);
+    support(add(geo, surface, false, true,true),'terrain');
   } else {
     const b = new Builder(), up = [0, 1, 0], h = fallbackGround;
     b.tri(V(x0, y0, h), V(x1, y0, h), V(x1, y1, h), up, [0, 0], [1, 0], [1, 1]); b.tri(V(x0, y0, h), V(x1, y1, h), V(x0, y1, h), up, [0, 0], [1, 1], [0, 1]);
-    add(b.geometry(), surface, false, true,true);
+    support(add(b.geometry(), surface, false, true,true),'terrain');
   }
   // Always draw reconstructed street surfaces, even over the local aerial reference.
   // Dimensions and markings are estimates unless supplied by OSM tags.
@@ -1477,7 +1478,7 @@ function buildChunk(id, features, d, streets) {
       const highwayVisuals=buildHighwayVisuals({features,bounds:[x0,y0,x1,y1],ground:meshHeight,onRoad:visualRoad,safeSupport,low:LOW});
       if(highwayVisuals.group.children.length){group.add(highwayVisuals.group);disposables.push(...highwayVisuals.disposables);}
     }
-    roadDetailLayers.push({mesh:add(parking.geometry(),ROAD,false,true,true),kind:'parking'}); layPaint(add(bike.geometry(),BIKE_LANE,false,true,true),-3); add(grass.geometry(),GRASS,false,true,true); add(plaza.geometry(),PLAZA,false,true,true);
+    roadDetailLayers.push({mesh:support(add(parking.geometry(),ROAD,false,true,true),'parking'),kind:'parking'}); layPaint(add(bike.geometry(),BIKE_LANE,false,true,true),-3); support(add(grass.geometry(),GRASS,false,true,true),'grass'); support(add(plaza.geometry(),PLAZA,false,true,true),'plaza');
   } else for (const f of features) {
     if(f.kind!=='road') continue;
     const tags=f.tags||{}, hw=tags.highway;
@@ -1511,7 +1512,7 @@ function buildChunk(id, features, d, streets) {
       run+=L;
     }
   }
-  add(curbs.geometry(),CURB,false,true,true);
+  support(add(curbs.geometry(),CURB,false,true,true),'curb');
   const streetGlow=ls=>{group.userData.groundLightSources.push(...streetLightSources(ls));return lampGlow(ls,{low:LOW});};
   // Street furniture placed from evidence (world_furniture.py: Mapillary detections, then OSM points).
   // Observed municipal, OSM, and Mapillary lights replace estimated curb patterns where mapped.
@@ -1621,8 +1622,8 @@ function buildChunk(id, features, d, streets) {
       parkedSolid.push({group:COLLISION_GROUPS.VEHICLE,rings:[ring],box:bbox(ring),top:g+(p.height||1.53),base:g,parked:true});
     }
   }
-  roadDetailLayers.push({mesh:add(walks.geometry(),WALK,false,true,true),kind:'walk'},
-    {mesh:add(roads.geometry(),ROAD,false,true,true),kind:'road'});
+  roadDetailLayers.push({mesh:support(add(walks.geometry(),WALK,false,true,true),'sidewalk'),kind:'walk'},
+    {mesh:support(add(roads.geometry(),ROAD,false,true,true),'road'),kind:'road'});
   // Decorative, photo-sourced surface art clipped onto the actual paved
   // triangles. No new collisions, underground records or artificial slopes.
   const paintCells=spatialCells((streets||[]).filter(s=>['white','yellow','bike','crosswalk'].includes(s.kind)),s=>bbox(s.rings[0]));
@@ -2235,7 +2236,7 @@ function buildChunk(id, features, d, streets) {
     add(contactGeo,contactMat,false,false);
   }
   add(joints.geometry(),jointMat,false,true);
-  add(gardenWalks.geometry(), WALK, false, true,true);
+  support(add(gardenWalks.geometry(), WALK, false, true,true),'sidewalk');
   dress?.build(group, disposables);
   { // name boards of the real businesses mapped here; photographic buildings carry their own signs
     const own = features.filter(q => isBusiness(q) && q.points[0][0] >= x0 && q.points[0][0] < x1 && q.points[0][1] >= y0 && q.points[0][1] < y1); if (own.length) { const hosts = colliders.filter(c => c.f && c.rings?.[0]?.length > 2 && !c.parked).map(c => ({ring: c.rings[0], top: c.top, tags: c.f?.tags, skip: !!c.civic || RECON.ids.has(c.f?.id)})), list = boards(own, hosts, groundAt); if (list.length) { const q = signMesh(list, {low: LOW}); group.add(q.root); disposables.push(q); } }
@@ -2350,7 +2351,7 @@ function buildChunk(id, features, d, streets) {
   coatScene(group,LOW,true);
   const collisionCells=spatialCells(colliders,b=>b.box,16,.4);
   const surfaceCells=streets?spatialCells(streets.filter(s=>['sidewalk','road','parking'].includes(s.kind)),s=>bbox(s.rings[0])):null;
-  return {group, colliders, collisionCells, surfaceCells, disposables,lampReceivers, detail: !!d.data && !d.data.coarseTerrain, coarseTerrain: !!d.data?.coarseTerrain, photo: !!d.texture, exported: exportedIds.size, scans:d.game?.scans?.length||0, reviewed:(d.reviewed||[]).filter(Boolean).length, handMatched};
+  return {group, colliders, collisionCells, surfaceCells, supportLayers, disposables,lampReceivers, detail: !!d.data && !d.data.coarseTerrain, coarseTerrain: !!d.data?.coarseTerrain, photo: !!d.texture, exported: exportedIds.size, scans:d.game?.scans?.length||0, reviewed:(d.reviewed||[]).filter(Boolean).length, handMatched};
 }
 
 function fillPolygon(builder, rs, h, uvOf, color) {
@@ -2534,7 +2535,7 @@ function preparePhysics(actor,driving=false){
  physics.syncStatics(near,x,y,radius+8);
  }
  physics.syncMobile(OW?.vehicleCollisionShapes?.(x,y,z,driving?actor:null,false,driving?45:32)||[]);
- physics.syncGround(x,y,z,driving?vehicleGroundAt:walkGroundAt,loaded,driving?'drive':'walk',driving?32:24,physicsSceneRevision);
+ physics.syncGround(x,y,z,driving?vehicleGroundAt:walkGroundAt,loaded,driving?'drive':'walk',driving?32:24,physicsSceneRevision,renderedGroundFaces);
 }
 function ringDistance(x, y, p) {
   let best = Infinity;
@@ -2669,6 +2670,21 @@ const input = ROCControls ? new ROCControls.Input(window.localStorage) : null;
 
 // Ground surfaces and elevated road/footbridge decks are separate. Default
 // street props and pedestrians stay on the ground unless a height is supplied.
+// The same actual triangles support visual soles, ground collision, and
+// the road/lawn transition. Explicit deck and airport grade rules stay in
+// their existing selectors, rather than adding the wrong overlapping level.
+function renderedSupport(built){
+ if(!built?.group||!built.supportLayers?.length)return null;
+ return built.supportIndex??=new RenderedGround(built.supportLayers);
+}
+function renderedGroundFaces(i,j,z,mode){
+ const x=i*8+4,y=j*8+4;
+ if(!world||!loaded(x,y)||Water.nearDeck(x,y,7)!==null||FLIGHT?.near(x,y,7)||sibleyHall.height(x,y,z)!==null)return null;
+ const size=world.size,ids=new Set();
+ for(const dx of [-4,3.99999])for(const dy of [-4,3.99999])ids.add(size+':'+Math.floor((x+dx)/size)+':'+Math.floor((y+dy)/size));
+ const faces=[];for(const id of ids){const r=renderedSupport(chunks.get(id));if(!r)return null;faces.push(...r.faces(i,j));}
+ return faces;
+}
 function groundSurfaceAt(x,y,kindOnly=false){
   if(!stream||!world)return kindOnly?null:groundAt(x,y);
   const size=world.size,cx=Math.floor(x/size),cy=Math.floor(y/size);
@@ -2676,6 +2692,8 @@ function groundSurfaceAt(x,y,kindOnly=false){
   const h=terrain?terrainMeshHeight(terrain,x,y,terrain.meshStep):fallbackGround;
   const local=[x-cx*size,y-cy*size];
   const id=`${size}:${cx}:${cy}`,built=chunks.get(id);
+  const rendered=renderedSupport(built)?.height(x,y);
+  if(!kindOnly&&rendered)return FLIGHT?Math.max(rendered.z,h+FLIGHT.lift(x,y)):rendered.z;
   const surfaces=built?.surfaceCells?cellItems(built.surfaceCells,...local):stream.cache.get(id)?.streets||[];
   let lift=0,hole=false;
   for(const surface of surfaces){
@@ -2687,10 +2705,10 @@ function groundSurfaceAt(x,y,kindOnly=false){
   }
   // Pedestrian paths use the actual renderer's walk polygons, not estimated road
   // widths. No pavement layer yet means unknown, rather than a negative observation.
-  if(kindOnly) return lift>=.28?'sidewalk':lift>0?'vehicle':hole?'other':(stream.cache.get(id)?.streets?.length?'other':null);
+  if(kindOnly) { const kind=rendered?.kind; return lift>=.28?'sidewalk':lift>0?'vehicle':kind==='sidewalk'||kind==='curb'||kind==='plaza'?'sidewalk':kind==='road'||kind==='parking'?'vehicle':hole?'other':(stream.cache.get(id)?.streets?.length?'other':null); }
   if(hole&&lift===0) lift=.25;
-  if(FLIGHT) lift=Math.max(lift,FLIGHT.lift(x,y));
-  return h+lift;
+  const surfaceZ=h+lift;
+  return FLIGHT?Math.max(surfaceZ,h+FLIGHT.lift(x,y)):surfaceZ;
 }
 function walkGroundAt(x,y,z){
   const ground=groundSurfaceAt(x,y), ref=Number.isFinite(z)?z:(Water.waterAt(x,y)?Infinity:ground+.65);
@@ -2736,10 +2754,10 @@ let FLIGHT = null; // the airport, its traffic and flying (flight3d.js)
 let OW = null; // open-world layer (open_world.js): Ringo, car, traffic, weapons, missions, GPS line
 const steps = new Footsteps();let previousSwim=false,swimDistance=0,swimXY=null;
 // Solid for the mover: buildings, parked cars and walls (colliderHit), and bridge rails.
-const moveEnv = {solid: characterPointSolid, capsuleSolid: characterSolid, physicsMove: (m,dx,dy,dz)=>{
+const moveEnv = {exactGround:true,solid: characterPointSolid, capsuleSolid: characterSolid, physicsMove: (m,dx,dy,dz)=>{
  if(!loaded(m.x+dx,m.y+dy)||Water.railBlocks(m.x,m.y,m.x+dx,m.y+dy,m.z))return {x:m.x,y:m.y,z:m.z,dx:0,dy:0,dz:0,blocked:true,grounded:m.grounded};
  if(sibleyHall.height(m.x,m.y,m.z)!==null||sibleyHall.height(m.x+dx,m.y+dy,m.z)!==null)return null; // authored interior/elevator
- return physics.moveCharacter(m,dx,dy,dz);
+ return physics.moveCharacter(m,dx,dy,dz,m.grounded,true);
 }, rail: (x,y,nx,ny,z)=>Water.railBlocks(x,y,nx,ny,z), ground: (x, y, z) => walkGroundAt(x, y, z), loaded: (x, y) => loaded(x, y)};
 let lookTarget = null; // where Connor's head turns (play3d sets it from points of interest)
 // Audio-only substrate lookup. It follows rendered ground, including the
@@ -2882,7 +2900,7 @@ function update(dt) {
     blocked: false, aiming: !!OW?.aiming && (OW.pistolStance ?? 'aim') === 'aim', crouch: me.gait === 'crouch' || (me.crouchOn && me.speed < .2), action: me.action?.kind, actionT: me.action ? me.action.t / me.action.dur : 0,
     turnRate: me.turnRate, look: lookTarget, events,equipProgress:OW?.equipProgress});
   // Rendered height eases over steps (the physics snaps; the body should not).
-  me.drawZ = me.swimming || !me.grounded || me.drawZ == null || Math.abs(me.drawZ - me.z) > .6 ? me.z : me.drawZ + (me.z - me.drawZ) * Math.min(1, dt * 14);
+  me.drawZ = me.swimming || !me.grounded || me.drawZ == null || Math.abs(me.drawZ - me.z) > .6 ? me.z : Math.max(me.z, me.drawZ + (me.z - me.drawZ) * Math.min(1, dt * 14));
   hero.root.position.set(me.x, me.swimming ? water.level - .25 : me.drawZ, -me.y);
   hero.root.rotation.y = me.heading - Math.PI / 2;
   if (me.grounded && !me.swimming && !me.action && !OW?.driving && hero.root.visible) { hero.root.updateMatrixWorld(true); heroAnim.plant?.(dt, (x, z) => walkGroundAt(x, -z, me.z + .5), {moving: me.speed}); }
