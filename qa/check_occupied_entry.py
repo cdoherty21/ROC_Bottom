@@ -51,7 +51,7 @@ try:
     page.evaluate("()=>{roc3d.rig.mode='near';roc3d.rig.pivot=null;}")
     # Capture the exact rendered frame, not a delayed screenshot after the
     # short prelude. No animation timing is altered.
-    page.evaluate("""()=>{window.qaTrace={prelude:null,seat:null,down:null,landed:null,contact:null};const r=roc3d,o=r.ow();
+    page.evaluate("""async()=>{window.qaTrace={prelude:null,seat:null,down:null,landed:null,contact:null,boarded:null};const r=roc3d,o=r.ow(),v=(await fetch('release.json').then(x=>x.json())).version,THREE=await import('./vendor/three.module.min.js?v='+v);
       const soles=anim=>{const v=r.camera.position.clone(),results=[];for(const s of anim?.soles||[]){if(!s)continue;let min=Infinity,max=-Infinity;for(const j of s.idx){s.mesh.getVertexPosition(j,v).applyMatrix4(s.mesh.matrixWorld);const g=r.walkGround(v.x,-v.z,v.y+.6);if(Number.isFinite(g)){min=Math.min(min,v.y-g);max=Math.max(max,v.y-g);}}if(Number.isFinite(min))results.push({min,max});}return results;};
       const proto=Object.getPrototypeOf(r.anim()),plant=proto.plant;
       qaTrace.contact={player:null,driver:null};
@@ -59,6 +59,17 @@ try:
       const pic=()=>{r.renderer.render(r.scene,r.camera);return r.renderer.domElement.toDataURL('image/png').split(',')[1];};const read=()=>{const q=o.occupiedEntry;
       if(q.active&&q.progress>.48&&q.progress<.74&&!qaTrace.prelude)qaTrace.prelude={progress:q.progress,png:pic(),calls:r.renderer.info.render.calls,triangles:r.renderer.info.render.triangles};
       if(q.active&&q.progress>.10&&q.progress<.28&&!qaTrace.seat)qaTrace.seat={progress:q.progress,png:pic()};
+      if(!qaTrace.boarded&&o.boardingView?.progress>.77&&o.carAction?.seat>.98){
+        const a=r.anim(),hair=a.rig.model.getObjectByName('native_hair'),skin=a.rig.model.getObjectByName('native_skin'),top=new THREE.Vector3(),p=new THREE.Vector3();top.y=-Infinity;
+        a.rig.root.parent.updateMatrixWorld(true);
+        for(const m of [hair,skin])if(m?.isSkinnedMesh){for(let i=0;i<m.geometry.attributes.position.count;i++){m.getVertexPosition(i,p).applyMatrix4(m.matrixWorld);if(p.y>top.y)top.copy(p);}}
+        let body=null,dist=2;const v=new THREE.Vector3();r.scene.traverse(g=>{if(!g.userData?.eye||!g.userData?.wheels)return;g.getWorldPosition(v);const d=Math.hypot(v.x-o.car.x,-v.z-o.car.y);if(d<dist){dist=d;body=g;}});
+        if(body&&Number.isFinite(top.y)){
+          const ray=new THREE.Raycaster(new THREE.Vector3(top.x,top.y+3,top.z),new THREE.Vector3(0,-1,0),0,6);
+          const hits=ray.intersectObject(body,true).filter(h=>{for(let n=h.object;n&&n!==body;n=n.parent)if(!n.visible)return false;return true;});
+          if(hits.length)qaTrace.boarded={progress:o.boardingView.progress,seat:o.carAction.seat,crownY:top.y,roofY:hits[0].point.y,clearance:hits[0].point.y-top.y,png:pic()};
+        }
+      }
       const ped=o.traffic.peds.find(p=>p.fromVehicle&&p.state==='down');
       if(ped&&ped.downT<3.0&&!qaTrace.down&&!q.active)qaTrace.down={x:ped.x,y:ped.y,png:pic()};
       if(ped&&ped.downT<2.45&&!qaTrace.landed&&!q.active)qaTrace.landed={x:ped.x,y:ped.y,png:pic()};
@@ -69,9 +80,11 @@ try:
     assert page.evaluate("roc3d.ow().traffic.peds.length===1")
     page.wait_for_function("qaTrace.down&&qaTrace.landed&&qaTrace.prelude&&qaTrace.seat",timeout=90000)
     trace=page.evaluate("qaTrace")
-    for label in ['seat','prelude','down','landed']:
+    for label in ['seat','prelude','down','landed','boarded']:
       assert trace[label],label
       (out/(label+'.png')).write_bytes(base64.b64decode(trace[label].pop('png')))
+    print("Measured seated crown clearance",trace["boarded"],flush=True)
+    assert trace["boarded"]["clearance"]>=-.015,trace["boarded"]
     print("Measured ground contact",trace["contact"],flush=True)
     assert trace["contact"]["player"] and trace["contact"]["driver"],trace["contact"]
     assert abs(trace["contact"]["player"]["rootGap"])<.05 and abs(trace["contact"]["driver"]["rootGap"])<.08,trace["contact"]

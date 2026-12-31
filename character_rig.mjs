@@ -80,6 +80,11 @@ export function gaitCyclesPerSecond(speed,weights,durations,stockScale=0){
 export function naturalBodyPitch(accel,speed){
   return clamp(accel*.008,-.055,.07)*clamp(speed/.8,0,1);
 }
+// Stock seated head/eyes sit higher than the authored cockpit reference
+// (1.10m above actor origin). Lower only the render child, never the capsule.
+export function stockSeatDrop(seat){
+  const t=clamp(((seat||0)-.15)/.75,0,1);return .14*t*t*(3-2*t);
+}
 export function supportedBlinkTargets(model){
   const list=[];
   model?.traverse?.(mesh=>{

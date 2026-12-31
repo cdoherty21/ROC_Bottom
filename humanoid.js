@@ -16,7 +16,7 @@ import * as THREE from '/vendor/three.module.min.js';
 import {GLTFLoader, SkeletonUtils} from '/vendor/three_addons.js';
 import {analyseBody, dress} from '/wardrobe.js';
 import {reachArmTo} from '/connor.js';
-import {resolveBones, resolveClips, motionProfile, motionBlend, gaitCyclesPerSecond, naturalBodyPitch, supportedBlinkTargets, BlinkClock, validateAnimationPack, readPersonalAnimations, connorFacePoint, connorFaceNormal} from '/character_rig.mjs';
+import {resolveBones, resolveClips, motionProfile, motionBlend, gaitCyclesPerSecond, naturalBodyPitch, stockSeatDrop, supportedBlinkTargets, BlinkClock, validateAnimationPack, readPersonalAnimations, connorFacePoint, connorFaceNormal} from '/character_rig.mjs';
 
 let base = null, people = null, characterRegistry = null;
 const nativeAssets = new Map();
@@ -415,7 +415,7 @@ export class ClipAnimator {
     this.layerBase=[...new Set(layerBones.filter(Boolean))].map(b=>[b,b.quaternion.clone()]);
     this.layerApplied=false;
     this.blinkBase=this.blinkTargets.map(t=>t.mesh.morphTargetInfluences[t.index]);
-    this.drop = 0; this.footOff = [0, 0]; this.lift = 0; this.soles = null; this.footLocks=[null,null]; this.motionSpeed=0; this.pitchLean=0; this.canAnchorFeet=false;
+    this.drop = 0; this.footOff = [0, 0]; this.lift = 0; this.soles = null; this.footLocks=[null,null]; this.motionSpeed=0; this.pitchLean=0; this.canAnchorFeet=false; this.seatedOffset=false;this.visualRestY=rig.root.position.y;
     this.durations=Object.fromEntries(LOCO.filter(n=>this.a[n]).map(n=>[n,this.a[n].getClip().duration]));
     this.lookYaw = 0; this.lookPitch = 0; this.lean = 0; this.wasAction = null;
     this.idleClock=0;this.phase = (seed * .37) % 1; this.air = 0; this.wasGrounded = true; this.minVz = 0; this.shot = null; this.shotT = 0; this.wasBlocked = false;
@@ -503,6 +503,10 @@ export class ClipAnimator {
     // a sparse clip otherwise accumulate tiny procedural rotations every frame.
     if(this.layerApplied)for(const [b,q] of this.layerBase)b.quaternion.copy(q);
     for(let i=0;i<this.blinkTargets.length;i++){const t=this.blinkTargets[i];t.mesh.morphTargetInfluences[t.index]=this.blinkBase[i];}
+    if(o.carAction&&this.rig.stockGait){
+      this.rig.root.position.y=(this.baseY??this.visualRestY)-stockSeatDrop(o.carAction.seat)/(this.rig.root.parent?.getWorldScale(new THREE.Vector3()).y||1);
+      this.seatedOffset=true;
+    }else if(this.seatedOffset){this.rig.root.position.y=this.baseY??this.visualRestY;this.seatedOffset=false;}
     this.mixer.update(dt);
     for(const [b,q] of this.layerBase)q.copy(b.quaternion);
     for(let i=0;i<this.blinkTargets.length;i++){const t=this.blinkTargets[i];this.blinkBase[i]=t.mesh.morphTargetInfluences[t.index];}
@@ -537,9 +541,9 @@ export class ClipAnimator {
         const h=ground(toe.x,toe.z),gap=toe.y-h;
         if(!Number.isFinite(h)||gap>.105||gap<-.16){this.footLocks[i]=null;return;}
         let a=this.footLocks[i];
-        if(!a){if(gap<.055)this.footLocks[i]={x:toe.x,z:toe.z,h};return;}
+        if(!a){if(gap<.085)this.footLocks[i]={x:toe.x,z:toe.z,h};return;}
         let dx=a.x-toe.x,dz=a.z-toe.z,d=Math.hypot(dx,dz);
-        if(d>.28||Math.abs(h-a.h)>.10){this.footLocks[i]=gap<.055?{x:toe.x,z:toe.z,h}:null;return;}
+        if(d>.28||Math.abs(h-a.h)>.10){this.footLocks[i]=gap<.085?{x:toe.x,z:toe.z,h}:null;return;}
         if(d>.105){const v=.105/d;dx*=v;dz*=v;a.x=toe.x+dx;a.z=toe.z+dz;}
         const w=Math.max(0,Math.min(1,(.105-gap)/.06));
         if(d>.003)twoBone(l,0,dx*w,dz*w);
@@ -631,6 +635,6 @@ export class ClipAnimator {
     turn(head, side, -this.lookPitch * .7);
     for(const eye of this.eyes){turn(eye,up,Math.max(-.12,Math.min(.12,this.lookYaw*.13)));turn(eye,side,Math.max(-.08,Math.min(.08,-this.lookPitch*.2)));}
     turn(spine, fwd, this.lean);
-    turn(spine,side,-this.pitchLean);
+    turn(spine,side,this.pitchLean);
   }
 }
