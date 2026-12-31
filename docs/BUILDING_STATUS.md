@@ -4,7 +4,7 @@ Made by `python3 tools/photoreal/status.py`; do not edit by hand. The same mark 
 
 | Mark | Meaning | Count |
 |---|---|---|
-| Built from real pictures | At least the main front follows photographs or video of that building | 114 buildings, 0 homes |
+| Built from real pictures | At least the main front follows photographs or video of that building | 115 buildings, 0 homes |
 | Estimate | Real outline, style, year and size from public records; no picture was used for its looks | 8435 homes |
 | Invented | Made for the story | 1 |
 | Plain map shape | Not built yet | everything else |
@@ -875,6 +875,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Alliance Building (`alliance`) | nothing noted |
 | Anthology (`anthology`) | The East Avenue front carries the corner’s pattern round and is an estimate, with no shop signs because no current shop was confirmed. The north end and back are estimates. |
 | Atrium Building (`atrium`) | The sloping roof glass and the rear are estimates. |
+| Bausch & Lomb Public Library (`bauschlib`) | the hidden south and east walls of the blocks behind are estimates. |
 | Bethel Christian Fellowship (`bethel`) | South and east walls are estimates. |
 | Bethel Christian Fellowship, stone church (`asbury`) | A tree hides the wall above the porch, so its three tall windows are estimates, like the east side and the additions behind. |
 | Blue Cross Arena at the War Memorial (`arena`) | Court Street side, window places on the long walls and the plan of the drum are estimates. |

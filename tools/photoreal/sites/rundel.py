@@ -103,6 +103,7 @@ def front(s):
         X.box(l-.02, r+.02, 9, z(.45), 0, .14, GR, 'flrt', **K); X.box(l, r, PYL-.25, PYL, 0, .08, MS, 'flrtb', **K); X.box(l+.35, r-.35, PYL-4.35, PYL-4.2, 0, .16, MS, 'flrtb', **K)
         for u, h, rr in ((m-1.25, 3.5, .52), (m, 2.95, .46), (m+1.25, 3.5, .52)): figure(s, X.pt(u, PYL-4.2, -.08), h, rr)
         p = X.pt(m, 0, -1.3); tube(s, [(p[0], p[1], PYL), (p[0], p[1], PYL+11)], .11, 'steel', 8, .05); lathe(s, (p[0], p[1], PYL+11), [(.03, 0), (.12, .1), (.12, .16), (0, .26)], MS, 8)
+        if g < 0: import streetlife as sl; sl.flag(Wall(s, (p[0], p[1], 0), w.u), 0, PYL+8.6, 'us', 0, 2.4)
     # recessed bays behind the six columns
     X = Wall(s, w.pt(0, 0, BACK), w.u); cs = [(p+q)/2 for p, q in zip(COL, COL[1:])]; hw = 1.42; ce = z(10.05); dz = z(2.35)
     ops = [(c-hw, c+hw, z(.75) if i != 2 else F, z(9.85)) for i, c in enumerate(cs)]; cut(X, a, b, F-.1, ce, ops, MS, .4)

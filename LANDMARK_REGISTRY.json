@@ -334,14 +334,14 @@
     "rundel memorial building",
     "central library of rochester and monroe county"
    ],
-   "model": "photographic model of Rundel (photoreal/rundel); Bausch & Lomb building still generic",
+   "model": "photographic model of Rundel (photoreal/rundel)",
    "published_height_m": null,
    "current_status": "Open. Library restoration page planned the stone and window work to finish in October 2026; completion not confirmed.",
    "sources": [
     "https://en.wikipedia.org/wiki/Rundel_Memorial_Library",
     "https://roccitylibrary.org/rundel-restoration/"
    ],
-   "next_step": "A photograph of the south side; model the Bausch & Lomb building across South Avenue; owner review.",
+   "next_step": "A photograph of the south side; owner review. The Bausch & Lomb building is its own entry.",
    "owner_reviewed": false
   },
   {
@@ -2423,6 +2423,24 @@
    "model": "photographic model (photoreal/shorts)",
    "current_status": "Bar and grill, open.",
    "next_step": "Owner review. A photograph of the whole front from across the street."
+  },
+  {
+   "id": "bauschlib",
+   "name": "Bausch & Lomb Public Library Building",
+   "district": "downtown-core",
+   "osm_id": "osm-way-108280713",
+   "map_names": [
+    "Bausch & Lomb Public Library"
+   ],
+   "model": "photographic model (photoreal/bauschlib)",
+   "published_height_m": null,
+   "current_status": "Public library, open.",
+   "sources": [
+    "https://roccitylibrary.org/location/central/",
+    "https://en.wikipedia.org/wiki/Rundel_Memorial_Library"
+   ],
+   "next_step": "Owner review. The east end is assumed to match the west.",
+   "owner_reviewed": false
   }
  ]
 }

@@ -268,6 +268,9 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `rikis` | [Sidewalk, older view](https://www.tripadvisor.com/Restaurant_Review-g47698-d416099-Reviews-Riki_s_Family_Restaurant-Fairport_Finger_Lakes_New_York.html) | Tripadvisor, looked at only |
 | `landing` | [South Main Street front](https://www.loopnet.com/Listing/50-S-Main-St-Fairport-NY/26502106/) | LoopNet, looked at only |
 | `packetts` | [Gallery and shrubs](https://search.inclusiverec.org/uploads/photo/file/5024/Packett_s_Landing_shops.jpg) | Inclusive Recreation database, looked at only |
+| `bauschlib` | [South Avenue and Broad Street sides](http://www.rochestersubway.com/images/photos/rochester_public_library_bausch_building.jpg) | Rochester Subway, looked at only |
+| `bauschlib` | [Front, south side and curved wing, 2011](https://waymarking.com/waymarks/wmDBN2_Bausch_Lomb_Public_Library_Building_Rochester_NY) | Waymarking.com, sagefemme, looked at only |
+| `bauschlib` | [Roofs from the air](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only |
 | `roofs.json` (46 roofs) | [Rooftop units, skylights, solar panels, roofing colour](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only; no aerial pixels are stored or shipped |
 | `murphys` | [Flags, sidewalk tables, lamps](https://www.premiumparking.com/city/rochester/murphys-law-irish-pub) | Premium Parking, looked at only |
 | `royalcafe` | [Patio as it is now](https://www.tripadvisor.com/Restaurant_Review-g47698-d895326-Reviews-Royal_Cafe-Fairport_Finger_Lakes_New_York.html) | Tripadvisor customer photograph, looked at only |

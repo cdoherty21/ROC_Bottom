@@ -58,6 +58,8 @@ December 30, late: `redd` from the owner's photographs; 96 roofs now follow the 
 
 December 30, night: `villagehall` and `shorts` (porch from the owner's photograph); sidewalk details at `rikis`, `landing`, `packetts`. Next in Fairport: 41, 58 and 70 South Main Street and the Hoyer Building (photographs needed). The offline picture tool used here runs an older game copy that does not draw the shared-leaf shrubs, so check those on the public build.
 
+December 30, late night: `bauschlib` (Bausch & Lomb library). Before building, check `tools/photoreal/sites/` for an existing key: `villagehall` was rebuilt by mistake and had to be merged.
+
 The rest of this file is about the older local game.
 
 Read this, then `CITY_MASTER_PLAN.md`, then the top task in `CITY_BUILD_QUEUE.json`.
