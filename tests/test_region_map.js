@@ -52,3 +52,13 @@ console.log('Region map tests passed: lookup, holes, centered fit, all-zoom high
 const coast=new RegionMap({outline:[sq(0,0,100,100)],flight_outline:[sq(0,0,100,150)]});
 assert(coast.contains(50,50));assert(!coast.contains(50,125));assert(coast.containsFlight(50,125));assert(!coast.containsFlight(50,160));
 assert.equal(m.containsFlight(250,0),m.contains(250,0));
+
+// Execute the actual aircraft exit routine: the air-only corridor remains
+// available for flight, but cannot strand a player parachuting onto trimmed land.
+const vm=require('node:vm'),fs=require('node:fs'),flightSource=fs.readFileSync(require('node:path').join(__dirname,'../flight3d.js'),'utf8');
+const leaveSource=flightSource.slice(flightSource.indexOf('  function leave()'),flightSource.indexOf('  function done()'));
+const exitMessages=[],places=[],craft={a:{x:50,y:125,z:70,v:[0,0,0],q:{},onGround:false},T:{h:2,b:10,len:5},obj:{}};
+const leaveVM=vm.createContext({P:craft,angles:()=>({heading:0}),hyp:Math.hypot,ground:()=>0,api:{contains:(x,y)=>coast.contains(x,y)},toast:m=>exitMessages.push(m),touch:false,solid:()=>false,airport:{leave(){}},scene:{remove(){}},done(){},place:(x,y)=>places.push([x,y])});
+vm.runInContext(leaveSource+'\nleave()',leaveVM);assert.equal(leaveVM.P,craft);assert.match(exitMessages[0],/playable land/);assert.equal(places.length,0);
+Object.assign(craft.a,{x:50,y:99,z:2,onGround:true});
+vm.runInContext('leave()',leaveVM);assert.equal(leaveVM.P,null);assert.equal(places.length,1);assert(coast.contains(...places[0]),'choose opposite inside door rather than exiting over the new boundary');
