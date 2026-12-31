@@ -62,7 +62,7 @@ export function createStory(api){
     clearProp();
     if(kind==='trailer'){box(2.10,.22,3.4,0,.38,0,'steel');for(const x of [-1.02,1.02])box(.10,.66,3.4,x,.79,0,'steel');for(const z of [-1.65,1.65])box(2.10,.65,.10,0,.79,z,'steel');box(.16,.16,1.05,0,.37,2.15,'dark');for(const x of [-1.07,1.07])for(const z of [-.45,.45]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.16,12).rotateZ(Math.PI/2),materials.dark);w.position.set(x,.34,z);prop.add(w);}}
     else if(kind==='scrap'){
-      if(idx%3===0){box(1.08,.42,.78,0,.32,0,'dark');box(1,.075,.70,0,.56,0,'steel');box(.10,.2,.16,-.48,.68,0,'steel');box(.10,.2,.16,.48,.68,0,'steel');}
+      if(idx%3===0){box(1.65,.32,1.65,0,.21,0,'dark');for(const x of [-.74,.74])box(.17,.43,1.65,x,.48,0,'dark');for(const z of [-.74,.74])box(1.48,.43,.17,0,.48,z,'dark');for(const x of [-.74,.74])box(.20,.08,1.72,x,.73,0,'steel');for(const z of [-.74,.74])box(1.48,.08,.20,0,.73,z,'steel');box(1.27,.06,1.27,0,.39,0,'steel');}
       else if(idx%3===1){for(let i=0;i<7;i++)box(.095,.48,.22,(i-3)*.10,.26,0,'steel');box(.73,.07,.25,0,.48,0,'dark');box(.73,.07,.25,0,.08,0,'dark');}
       else{box(.75,.36,.46,0,.2,0,'wood');for(let i=0;i<3;i++)box(.72,.065,.08,0,.42,(i-1)*.13,'steel').rotation.y=.15*i;}
     } else if(kind==='equipment'){
@@ -163,7 +163,7 @@ export function createStory(api){
     if(modal==='talk'&&stage?.type==='talk'){content.innerHTML=`<div class="story-card"><div class="story-kicker">${esc(m.title)}</div><h3>${esc(stage.text)}</h3><p class="story-dialogue">${stage.lines.map(esc).join('<br><br>')}</p>${action('talk-next','Continue',true)}</div>`;return;}
     if(modal==='scene'&&stage?.type==='scene'){const pages=ACT_ONE_CINEMATICS[stage.scene],page=pages[cinematicPage];content.innerHTML=sceneMarkup(page,cinematicPage,pages.length);return;}
     if(tab==='journal'&&preview){content.innerHTML=`<div class="story-card"><div class="story-kicker">ISOLATED MISSION PLAYTEST</div><h3>${esc(preview.title)}</h3><p>${story.finished?'Prototype complete':'Play the existing prototype'}. Campaign saves and earnings are unchanged.</p></div>`;return;}
-    if(tab==='journal'){content.innerHTML=(api.explorer?.journal()||'')+missionMenu(STORY_CATALOG,s).map(a=>`<div class="story-card"><div class="story-kicker">${esc(a.label)}</div><h3>${esc(a.title)}</h3>`+a.missions.map(m=>`<div class="story-mission locked">${String(m.id).padStart(2,'0')} · ${esc(m.title)} <small>${esc({current:'Available',complete:'Completed',locked:'Locked',staging:'Staging preview',unavailable:'Not built'}[m.status])}</small></div>`).join('')+'</div>').join('');return;}
+    if(tab==='journal'){content.innerHTML=ledger+(api.explorer?.journal()||'')+missionMenu(STORY_CATALOG,s).map(a=>`<div class="story-card"><div class="story-kicker">${esc(a.label)}</div><h3>${esc(a.title)}</h3>`+a.missions.map(m=>`<div class="story-mission locked">${String(m.id).padStart(2,'0')} · ${esc(m.title)} <small>${esc({current:'Available',complete:'Completed',locked:'Locked',staging:'Staging preview',unavailable:'Not built'}[m.status])}</small></div>`).join('')+'</div>').join('');return;}
     if(!m&&preview){content.innerHTML='<div class="story-card"><h3>Mission playtest complete</h3><p>Your campaign progress and earnings are unchanged. Return to title to select another mission.</p></div>';return;}
     if(!m){content.innerHTML=`<div class="story-card"><div class="story-kicker">ACT I COMPLETE</div><h3>Always Double Your 11s</h3><p>All five Act I missions completed. Act II is not yet playable. Free roam and optional activities remain open.</p>${ledger}</div>`;return;}
     if(modal==='restart'){content.innerHTML=`<div class="story-card">${head}<p>Restart this mission from its first objective? Completed missions and earnings remain intact.</p><div class="story-action">${action('yes-restart','Restart mission',true)}${action('no-restart','Cancel')}</div></div>`;return;}
@@ -255,7 +255,7 @@ export function createStory(api){
   function openGround(x,y){return loaded(x,y)&&api.fightWalkable?.(x,y)!==false;}
   function updateEncounter(dt){
     const q=story.stage,t=target(),ctx=player(),key=story.state.index+':'+story.state.step;
-    if(retreat){const r=retreat;r.age+=dt;const step=Math.min(.18,dt*4),nx=r.x+Math.cos(r.heading)*step,ny=r.y+Math.sin(r.heading)*step;if(openGround(nx,ny)){r.x=nx;r.y=ny;}r.z=groundAt(r.x,r.y);r.model.position.copy(V(r.x,r.y,r.z));r.model.rotation.y=r.heading-Math.PI/2;r.model.userData.anim?.update(dt,{speed:4,run:1,heading:r.heading,grounded:true,vz:0});if(r.age>1.5){disposeOpponent(r);retreat=null;}}
+    if(retreat){const r=retreat;r.age+=dt;const step=Math.min(.18,dt*4);for(const turn of [0,.45,-.45,.9,-.9]){const a=r.heading+turn,nx=r.x+Math.cos(a)*step,ny=r.y+Math.sin(a)*step;if(openGround(nx,ny)){r.x=nx;r.y=ny;r.heading=a;break;}}r.z=groundAt(r.x,r.y);r.model.position.copy(V(r.x,r.y,r.z));r.model.rotation.y=r.heading-Math.PI/2;r.model.userData.anim?.update(dt,{speed:4,run:1,heading:r.heading,grounded:true,vz:0});if(r.age>1.5){disposeOpponent(r);retreat=null;}}
     if(!enabled||q?.type!=='fight'||!t||!loaded(t.x,t.y)||!canReach(ctx,t,18)||ctx.driving||story.state.failed){disposeOpponent(enemy);enemy=null;encounterKey='';fightDelay=0;return;}
     if(key!==encounterKey){disposeOpponent(enemy);enemy=null;encounterKey=key;fightDelay=0;enemyAttack=1;}
     if(story.state.work>=q.count){fightDelay+=dt;if(!retreat&&fightDelay>=1.2){toast('The rivals back away. Scene cleared.',2600);changed(story.finishFight(ctx,t));}return;}
@@ -269,8 +269,9 @@ export function createStory(api){
     e.z=groundAt(e.x,e.y);e.model.position.copy(V(e.x,e.y,e.z));e.model.rotation.y=e.heading-Math.PI/2;e.model.userData.anim?.update(dt,{speed,heading:e.heading,grounded:true,vz:0});
     enemyAttack-=dt;if(d<1.55&&enemyAttack<=0){enemyAttack=2.1;e.model.userData.anim?.play?.('Punch_Jab',.45);api.encounterHurt?.(5);}
   }
+  function activeFight(){const ctx=player(),t=target();return enabled&&story.stage?.type==='fight'&&!!t&&canReach(ctx,t,18);}
   function attack(){
-    if(!enabled||story.stage?.type!=='fight')return false;
+    if(!activeFight())return false;
     const ctx=player(),e=enemy;if(!e||ctx.driving)return true;
     const dx=e.x-ctx.x,dy=e.y-ctx.y,d=Math.hypot(dx,dy);if(d>1.8||d<.01||(dx*Math.cos(ctx.heading)+dy*Math.sin(ctx.heading))/d<.25)return true;
     const ev=story.strikeFight(ctx,e,target());if(!ev)return true;
@@ -300,5 +301,5 @@ export function createStory(api){
     return '<b>'+esc(story.mission.title)+'</b> · '+esc(q.text)+(q.type==='work'?' ('+story.state.work+'/'+q.count+')':'')+(q.limit?' · '+clock(q.limit-story.state.elapsed):'')+(q.type==='fight'?' · '+story.state.work+'/'+q.count+' cleared · Unarmed attack (J)':near&&q.type!=='drive'?' · <kbd>E</kbd> interact':'')+(q.type==='drive'&&!ctx.driving?' · Drive to marker (vehicle shown cyan on map)':q.type==='drive'&&story.state.vehicle&&ctx.kind!==story.state.vehicle?' · Required: '+esc(story.state.vehicle):'');
   }
   function drawMap(g,toScreen){social.drawMap(g,toScreen);if(!enabled||story.state.failed||story.finished)return;const t=story.stage?target():nextTarget();if(!t)return;const [x,y]=toScreen([t.x,t.y]);g.save();g.beginPath();g.moveTo(x,y-7);g.lineTo(x+7,y);g.lineTo(x,y+7);g.lineTo(x-7,y);g.closePath();g.fillStyle='#f2c46d';g.strokeStyle='#322710';g.lineWidth=2;g.fill();g.stroke();g.restore();}
-  return {story,enable,tick,interact,hud,drawMap,open,close,route,target,advanceWork,workPose,attack, get fighting(){return enabled&&story.stage?.type==='fight';}, get encounter(){return enemy?{x:enemy.x,y:enemy.y,z:enemy.z}:null;},get working(){return !!workAction;},get enabled(){return enabled;},get phoneOpen(){return !phone.hidden;},get phone(){return phone;},save:()=>{if(enabled)story.save();}};
+  return {story,enable,tick,interact,hud,drawMap,open,close,route,target,advanceWork,workPose,attack, get fighting(){return activeFight();}, get companion(){const m=story.mission,s=story.state;return enabled&&canonical&&s.active&&m?.id>=2&&!(m.id===2&&s.step<1)?'nico':null;}, get encounter(){return enemy?{x:enemy.x,y:enemy.y,z:enemy.z}:null;},get working(){return !!workAction;},get enabled(){return enabled;},get phoneOpen(){return !phone.hidden;},get phone(){return phone;},save:()=>{if(enabled)story.save();}};
 }

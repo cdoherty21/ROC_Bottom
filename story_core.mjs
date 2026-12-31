@@ -60,7 +60,7 @@ export class Story {
       if(stage.limit&&this.state.elapsed>stage.limit)return this.fail('deadline');
       const matching=(!this.state.vehicle||ctx.kind===this.state.vehicle)&&(!this.state.vehicleToken||ctx.vehicleToken===this.state.vehicleToken);
       if(ctx.driving&&matching&&stage.minHealth&&ctx.health<stage.minHealth)return this.fail('vehicle damage');
-      if(ctx.driving&&matching&&canReach(ctx,target,14)&&Math.abs(ctx.speed||0)<2.8)return this.advance();
+      if(ctx.driving&&matching&&canReach(ctx,target,14)&&Math.abs(ctx.speed||0)<(this.mission?.canonical?0.75:2.8))return this.advance();
     }
     if(stage.type==='walk'&&!ctx.driving&&canReach(ctx,target,3.6))return this.advance();
     return null;

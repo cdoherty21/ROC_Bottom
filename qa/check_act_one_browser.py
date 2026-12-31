@@ -12,7 +12,7 @@ server=http.server.ThreadingHTTPServer(('127.0.0.1',0),lambda *a,**kw:Handler(*a
 report={'missions':[],'drives':[],'interactions':[],'screens':[],'errors':[]};errors=report['errors']
 def record(k,v):report[k]=v; (out/'report.json').write_text(json.dumps(report,indent=2));print(k,str(v)[:280],flush=True)
 def progress(v):report['interactions'].append(v);(out/'report.json').write_text(json.dumps(report,indent=2));print('objective',v,flush=True)
-def wait(expr,timeout=65000,arg=None):return page.wait_for_function(expr,arg=arg,timeout=timeout)
+def wait(expr,timeout=65000,arg=None):return page.wait_for_function(expr,arg=arg,timeout=timeout,polling=100)
 def shot(name):
  try:
   page.evaluate('()=>{const r=window.roc3d;if(r?.renderer.__qaDraw)r.renderer.__qaDraw(r.scene,r.camera)}');page.screenshot(path=str(out/(name+'.png')),timeout=45000);report['screens'].append(name)
@@ -71,17 +71,30 @@ def drive_target(t):
  for(const reverse of [0,Math.PI])for(const d of [20,22,24,18,26])for(const off of [1.8,-1.8,0,2.8,-2.8]){const h=t.site.heading+reverse,x=t.x-Math.cos(h)*d+Math.sin(h)*off,y=t.y-Math.sin(h)*d-Math.cos(h)*off,z=r.vehicleGroundAt(x,y,z0+.6);if(!ok(x,y,h,d-8))continue;for(const side of [1,-1]){const q=dims.width/2+1.25,a=x-Math.sin(h)*q*side,b=y+Math.cos(h)*q*side,g=r.walkGround(a,b,z+.6);if(!Number.isFinite(g)||Math.abs(g-z)>.6||r.characterSolid(a,b,g,{includeOccupied:true}))continue;Object.assign(c,{x,y,z,heading:h,speed:0,vx:0,vy:0,r:0});Object.assign(m,{x:a,y:b,z:g,drawZ:g,vx:0,vy:0,vz:0,speed:0,grounded:true,heading:h-side*Math.PI/2});r.cam.yaw=m.heading-Math.PI/2;r.rig.touched(performance.now());r.keys.clear();return {d:Math.hypot(x-t.x,y-t.y),x,y,z,h,player:[a,b],token:c.storyToken};}}throw Error('No collision-safe short drive fixture near authored road: '+t.site.label); }''',t)
  page.wait_for_timeout(350);key('e');wait('roc3d.ow().driving&&roc3d.ow().car.engine',90000)
  assert info()['stage']['type']=='drive','entry must not complete the actual drive objective'
- before=info()['state'];start=page.evaluate('()=>({x:roc3d.ow().car.x,y:roc3d.ow().car.y})');
+ before=info()['state'];
+ if before['index']>=1 and not (before['index']==1 and before['step']==0):
+  wait('roc3d.scene.getObjectByName("story-passenger-nico")?.visible===true',10000)
+ start=page.evaluate('()=>({x:roc3d.ow().car.x,y:roc3d.ow().car.y})');
  page.keyboard.down('w')
  try:wait('t=>Math.hypot(roc3d.ow().car.x-t.x,roc3d.ow().car.y-t.y)<13.0||roc3d.ow().story.story.stage?.type!=="drive"',45000,arg=t)
  finally:page.keyboard.up('w')
  page.keyboard.down(' ')
- try:advanced(before)
+ try:
+  advanced(before);wait('roc3d.ow().carLinearSpeed<.25',30000)
  finally:page.keyboard.up(' ')
  end=page.evaluate('()=>({x:roc3d.ow().car.x,y:roc3d.ow().car.y,token:roc3d.ow().car.storyToken})');moved=math.dist([start['x'],start['y']],[end['x'],end['y']]);assert moved>3,moved
  report['drives'].append({'mission':before['index']+1,'step':before['step'],'meters':moved,'token':end['token'],'fixture':park});print('drive meters',moved,flush=True)
- if len(report['drives']) in (1,3,8,12,15):shot('drive-'+str(len(report['drives'])))
- key('e');wait('!roc3d.ow().driving&&!roc3d.ow().carAction',90000)
+ if len(report['drives']) in (1,3,5,8,12,15):shot('drive-'+str(len(report['drives'])))
+  # Door clearance and stopping are production requirements. If a real traffic
+ # obstruction occupies the door, creep forward and stop normally before retry.
+ for attempt in range(4):
+  key('e')
+  try:wait('!roc3d.ow().driving&&!roc3d.ow().carAction',9000);break
+  except Exception:
+   print('exit retry',attempt,page.evaluate('()=>({driving:roc3d.ow().driving,speed:roc3d.ow().carLinearSpeed,action:!!roc3d.ow().carAction,text:document.body.innerText.slice(-300)})'),flush=True)
+   if not page.evaluate('roc3d.ow().driving'):continue
+   page.keyboard.down('w');page.wait_for_timeout(800);page.keyboard.up('w');page.keyboard.down(' ');wait('roc3d.ow().carLinearSpeed<.25',30000);page.keyboard.up(' ')
+ else:raise AssertionError('No successful normal vehicle exit after stopping and repositioning')
 
 # Keep all gameplay input via the actual key/mouse binding and wait for core
 # changes. Arrange only the QA camera/player position on collision-free ground.
