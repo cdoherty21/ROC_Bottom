@@ -64,6 +64,7 @@
   "/route_visual.mjs": "route_visual.mjs",
   "/houses3d.js": "houses3d.js",
   "/medium_building_core.mjs": "medium_building_core.mjs",
+  "/rooftop_core.mjs": "rooftop_core.mjs",
   "/facade_weathering_core.mjs": "facade_weathering_core.mjs",
   "/medium/facade-ivy.webp": "cloud/medium/facade-ivy.webp",
   "/medium/weathering-sources.json": "cloud/medium/weathering-sources.json",

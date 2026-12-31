@@ -2880,6 +2880,60 @@
     720
    ],
    "quality": "low"
+  },
+  "roofs-downtown-south": {
+   "note": "Ordinary flat roofs south of the libraries, from the air",
+   "x": -930,
+   "y": 70,
+   "h": 75,
+   "yaw": 170,
+   "pitch": -32,
+   "fov": 62,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
+  },
+  "roofs-fairport": {
+   "note": "Ordinary flat roofs on South Main Street, Fairport, from the air",
+   "x": 12365,
+   "y": -6150,
+   "h": 65,
+   "yaw": 200,
+   "pitch": -32,
+   "fov": 62,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
+  },
+  "roofs-works": {
+   "note": "Large flat industrial roofs east of downtown, from the air",
+   "x": 2820,
+   "y": -560,
+   "h": 95,
+   "yaw": 8,
+   "pitch": -30,
+   "fov": 62,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
   }
  },
  "parcel-five-turf": {

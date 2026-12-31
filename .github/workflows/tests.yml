@@ -78,6 +78,7 @@ jobs:
       - run: node tests/test_photoreal_stream.mjs
       - run: node tests/test_shrubs.mjs
       - run: node tests/test_places.mjs
+      - run: node tests/test_rooftop.mjs
       - run: node tests/test_cloud.mjs
       - run: node tests/test_landcover.mjs
       - run: node tests/test_street_horizon.mjs

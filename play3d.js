@@ -30,6 +30,7 @@ import {RECON, listReconstructions, loadReconstructions} from '/recon3d.js';
 import {isHouse, planHouse, buildHouses, blockFamily, storeysFor, roofColourFrom} from '/houses3d.js';
 import {mediumPhotoSurface} from '/medium_building_photo.js';
 import {faceWeather,wearVertex} from '/facade_weathering_core.mjs';
+import {rooftopUnits, rooftopMesh} from '/rooftop_core.mjs';
 import {estimatedRoof, roofPhotoTone, MEDIUM_SOURCE, regionalHouseFamily, representativeHouseWall} from '/medium_building_core.mjs';
 import {photoOpenings, photoStrips, facadeLayout, mappedWall, streetEntrance, powersBands, powersTower, bankEntrance, libertyWall, sibleyParts, sibleyWall, mappedColour, finishEvidence} from '/facade_layout.mjs';
 import {crispWall, applyFacadeFx, disableFacadeFx, FX} from '/facade_fx.js';
@@ -757,8 +758,7 @@ function insetRing(r, d) {
 // Parapet masonry follows the wall below it on automatic looks (multiplied with the neutral PARAPET colour).
 const PARAPET_TONE = {auto_brick_red: 0xb0523c, fam_arched: 0xa04c38, fam_mill_red: 0xb0563f, fam_school: 0xb87356, auto_brick_brown: 0x8c5d45, fam_boarded: 0x925f4b, auto_brick_buff: 0xd9ae80, fam_mill_buff: 0xd3af82};
 const PARAPET = new THREE.MeshStandardMaterial({color: 0xb9b3a7, roughness: .9, vertexColors: true, side: THREE.DoubleSide});
-const ROOFTOP = new THREE.MeshStandardMaterial({color: 0x9da1a2, roughness: .55, metalness: .25});
-const rooftopGeo = new THREE.BoxGeometry(1, 1, 1); rooftopGeo.translate(0, .5, 0);
+const ROOFTOP = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .6, metalness: .15});
 // Window rectangles of a facade style, read from its window mask (the same mask facade_fx uses): tile
 // fractions [x0, y0, x1, y1] with y from the top. Curtain walls (mostly glass) get none.
 const WINDOW_RECTS = new Map();
@@ -1913,19 +1913,12 @@ function buildChunk(id, features, d, streets) {
       if (cx >= x0 && cx < x1 && cy >= y0 && cy < y1 && insideRing(cx, cy, rs[0]))
         powersTower(cx, cy, top, item => relief.push(item));
     }
-    const parapet = !powers && !LOW && !exported && f._downtown && top - base > 7;
+    const flatTop = !powers && !exported && rs[0] && top - base > 3.4 && Math.abs(ringArea(rs[0])) > 160;
+    const parapet = !powers && !LOW && !exported && (f._downtown && top - base > 7 || flatTop && Math.abs(ringArea(rs[0])) > 300), lip = top - base > 7 ? .95 : .5;
     const capTone = !look && PARAPET_TONE[style] ? col.clone().multiply(new THREE.Color(PARAPET_TONE[style])) : col;
-    // Rooftop equipment: air handlers, vents and stair or elevator bulkheads on bigger flat roofs (estimated).
-    if (parapet && rs[0] && insideRing((rs[0][0][0] + rs[0][1][0]) / 2, (rs[0][0][1] + rs[0][1][1]) / 2, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]])) {
-      const area = Math.abs(ringArea(rs[0])), rr = rng(hash(f.id + ':' + top.toFixed(1))), [bx0, by0, bx1, by1] = bbox(rs[0]);
-      const n = Math.min(6, Math.floor(area / 300));
-      for (let k = 0, tries = 0; k < n && tries < 40; tries++) {
-        const w = 1.6 + rr() * 3.4, dpt = 1.4 + rr() * 2.6, hgt = k === 0 && area > 900 ? 3.2 : .9 + rr() * 1.6;
-        const x = bx0 + rr() * (bx1 - bx0), y = by0 + rr() * (by1 - by0);
-        if (!insideRing(x, y, rs[0]) || ringDistance(x, y, rs[0]) < Math.max(w, dpt) * .6 + 1) continue;
-        units.push([x, y, top, w, dpt, hgt, rr() * Math.PI]); k++;
-      }
-    }
+    // Rooftop equipment, typical for the building's use and size (rooftop_core.mjs; estimated, not surveyed).
+    if (flatTop && insideRing((rs[0][0][0] + rs[0][1][0]) / 2, (rs[0][0][1] + rs[0][1][1]) / 2, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]))
+      for (const u of rooftopUnits({id: f.id + ':' + top.toFixed(1), rings: rs, blocked: higher, tags: f.tags, height: top - base, low: LOW})) units.push({...u, top, tint: capTone === col ? null : [capTone.r, capTone.g, capTone.b]});
     // Chosen by the program, so it may differ per wall: shops only on the street, blank walls against a neighbour.
     const auto = !look && !exported && FITTED.has(style), hintedEntry=family && CITY[family.family].entry;
     const entryKind = !LOW ? hintedEntry : !look && !exported && !mass && top-base>=4.5 && mediumEntryBudget>0 && ['lobby','docks'].includes(hintedEntry) ? hintedEntry : null;
@@ -2129,7 +2122,7 @@ function buildChunk(id, features, d, streets) {
             }
           }
           if (parapet && !covered) { // a low wall around the flat roof
-            const nx = nrm[0], ny = -nrm[2], ia = [a[0] - nx * .3, a[1] - ny * .3], ib = [b[0] - nx * .3, b[1] - ny * .3], t1 = top + .95, up = [0, 1, 0], z = [0, 0];
+            const nx = nrm[0], ny = -nrm[2], ia = [a[0] - nx * .3, a[1] - ny * .3], ib = [b[0] - nx * .3, b[1] - ny * .3], t1 = top + lip, up = [0, 1, 0], z = [0, 0];
             parapets.tri(V(a[0], a[1], top - .05), V(b[0], b[1], top - .05), V(b[0], b[1], t1), nrm, z, z, z, capTone);
             parapets.tri(V(a[0], a[1], top - .05), V(b[0], b[1], t1), V(a[0], a[1], t1), nrm, z, z, z, capTone);
             const inn = [-nrm[0], 0, -nrm[2]];
@@ -2137,6 +2130,11 @@ function buildChunk(id, features, d, streets) {
             parapets.tri(V(ib[0], ib[1], top), V(ia[0], ia[1], t1), V(ib[0], ib[1], t1), inn, z, z, z, capTone);
             parapets.tri(V(a[0], a[1], t1), V(b[0], b[1], t1), V(ib[0], ib[1], t1), up, z, z, z, col);
             parapets.tri(V(a[0], a[1], t1), V(ib[0], ib[1], t1), V(ia[0], ia[1], t1), up, z, z, z, col);
+          }
+          else if (flatTop && !covered && L > .6) { // no wall there: the metal edge strip every flat roof has
+            const nx = nrm[0], ny = -nrm[2], w = Math.min(.42, L / 3), dx = (b[0] - a[0]) / L * w, dy = (b[1] - a[1]) / L * w, ia = [a[0] - nx * w + dx, a[1] - ny * w + dy], ib = [b[0] - nx * w - dx, b[1] - ny * w - dy], up = [0, 1, 0], z = [0, 0], t1 = top + .07;
+            parapets.tri(V(a[0], a[1], t1), V(b[0], b[1], t1), V(ib[0], ib[1], t1), up, z, z, z, col); parapets.tri(V(a[0], a[1], t1), V(ib[0], ib[1], t1), V(ia[0], ia[1], t1), up, z, z, z, col);
+            parapets.tri(V(a[0], a[1], top - .16), V(b[0], b[1], top - .16), V(b[0], b[1], t1), nrm, z, z, z, col); parapets.tri(V(a[0], a[1], top - .16), V(b[0], b[1], t1), V(a[0], a[1], t1), nrm, z, z, z, col);
           }
           if (recess) { // ceiling under the overhang, a fascia at its edge, paving and columns at the old wall line
             const ia = inner[i], ib = inner[(i + 1) % r.length], down = [0, -1, 0], up = [0, 1, 0], z = [0, 0];
@@ -2249,9 +2247,8 @@ function buildChunk(id, features, d, streets) {
     mesh.castShadow = true; mesh.receiveShadow = true; mesh.computeBoundingSphere(); group.add(mesh); disposables.push(box);
   }
   if (units.length) {
-    const mesh = new THREE.InstancedMesh(rooftopGeo, ROOFTOP, units.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), upv = new THREE.Vector3(0, 1, 0);
-    units.forEach(([x, y, top, w, dpt, hgt, ang], i) => { m.compose(new THREE.Vector3(x, top, -y), q.setFromAxisAngle(upv, ang), new THREE.Vector3(w, hgt, dpt)); mesh.setMatrixAt(i, m); });
-    mesh.castShadow = true; mesh.receiveShadow = true; mesh.computeBoundingSphere(); group.add(mesh);
+    const m = rooftopMesh(units), g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'color']) g.setAttribute(k, new THREE.Float32BufferAttribute(m[k], 3));
+    g.computeBoundingSphere(); const mesh = new THREE.Mesh(g, ROOFTOP); mesh.castShadow = !LOW; mesh.receiveShadow = true; group.add(mesh); disposables.push(g);
   }
   // Columns / stone piers in front of recessed ground floors, one instanced mesh per pier colour and shape.
   const columnSets = new Map();

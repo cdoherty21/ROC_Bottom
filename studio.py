@@ -69,6 +69,7 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/city_forms.mjs":("city_forms.mjs","application/javascript; charset=utf-8"),
           "/city":("city.html","text/html; charset=utf-8"),"/city.js":("city.js","application/javascript; charset=utf-8"),
           "/forms3d.js":("forms3d.js","application/javascript; charset=utf-8"),
+          "/rooftop_core.mjs":("rooftop_core.mjs","application/javascript; charset=utf-8"),
           "/weapon_config.js":("weapon_config.js","application/javascript; charset=utf-8"),
           "/weapon_models.js":("weapon_models.js","application/javascript; charset=utf-8"),
           "/vendor/FBXLoader.js":("vendor/FBXLoader.js","application/javascript; charset=utf-8"),

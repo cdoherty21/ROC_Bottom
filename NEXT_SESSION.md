@@ -58,6 +58,8 @@ December 30, late: `redd` from the owner's photographs; 96 roofs now follow the 
 
 December 30, night: `villagehall` and `shorts` (porch from the owner's photograph); sidewalk details at `rikis`, `landing`, `packetts`. Next in Fairport: 41, 58 and 70 South Main Street and the Hoyer Building (photographs needed). The offline picture tool used here runs an older game copy that does not draw the shared-leaf shrubs, so check those on the public build.
 
+December 31: `rooftop_core.mjs` puts estimated equipment and edges on every generated flat roof. To see the current game in a session without `shapely`, build with the `trim_region.py` step skipped in a scratch copy of `tools/cloud.mjs`.
+
 December 30, late night: `bauschlib` (Bausch & Lomb library). Before building, check `tools/photoreal/sites/` for an existing key: `villagehall` was rebuilt by mistake and had to be merged.
 
 The rest of this file is about the older local game.
