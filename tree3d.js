@@ -4,6 +4,7 @@
 // Shapes are generic (maple / linden / honey locust habit); species are unknown.
 import * as THREE from '/vendor/three.module.min.js';
 import {treeLook,treeKey,barkRadius,nearTreeBudget,trunkScale,treeBarkTint} from '/vegetation_core.mjs';
+import {breakawayKey} from '/collision_core.mjs';
 import {TREE_INVENTORY} from '/tree_inventory.mjs';
 import {mergeGeometries} from '/vendor/three_addons.js';
 
@@ -160,6 +161,19 @@ export function treePits(trees, group, {groundAt}) {
 const planted = new Set(); // one record per chunk: {group, buckets: [{k, trees: [{matrix, x, z, k, color}], far: {wood, leaves}, dist: {wood, leaves}}]}
 // trees [[x, y, h, r], ...] -> adds instanced wood and leaves per archetype to `group`. groundAt(x, y) in metres.
 // leafMat should have vertexColors on (CROWN in play3d.js); instance colours vary the foliage per tree.
+const fallenTrees=new Map();
+function treeFallMatrix(matrix,angle){
+ const base=new THREE.Vector3().setFromMatrixPosition(matrix),axis=V3(-Math.sin(angle),0,-Math.cos(angle));
+ return matrix.premultiply(new THREE.Matrix4().makeTranslation(base.x,base.y,base.z).multiply(new THREE.Matrix4().makeRotationAxis(axis,Math.PI*.45)).multiply(new THREE.Matrix4().makeTranslation(-base.x,-base.y,-base.z)));
+}
+export function tipTree(x,y,angle){
+ const key=breakawayKey('sapling',x,y);if(fallenTrees.has(key))return;
+ fallenTrees.set(key,angle);
+ for(const rec of planted)for(const B of rec.buckets)for(const t of B.trees)if(t.key===key){treeFallMatrix(t.matrix,angle);treeFallMatrix(t.stem,angle);}
+ // Force the existing instance pools to reflect the fallen pose on their
+ // next bounded refresh, even if the camera is stationary.
+ lastWinter=null;lastTime=0;
+}
 export function plantTrees(trees, group, {groundAt, woodMat, leafMat, seed = 1, shadows = true}) {
   const arch = treeArchetypes(), lists = arch.map(() => []), rec = {group, buckets: []};
   trees.forEach(t => {const [x,y,h,r]=t; const source=t[5]||TREE_INVENTORY[treeKey(x,y)],look=treeLook(x,y,h,r||h*.3,source);lists[look.k].push({t,look,record:t[5],bark:treeBarkTint(x,y,source)});});
@@ -172,7 +186,9 @@ export function plantTrees(trees, group, {groundAt, woodMat, leafMat, seed = 1, 
       const matrix=new THREE.Matrix4().compose(p.set(x, groundAt(x,y,record)-.02,-y),q.setFromAxisAngle(UP,look.angle),s.set(sxz*look.width,hh,sxz*look.depth));
       const scale=trunkScale(hh,sxz*Math.sqrt(look.width*look.depth),record,arch[k].normalizer);
       const stem=matrix.clone().scale(V3(scale,1,scale));
-      return {matrix,stem,x,z:-y,k,color:look.color,bark,level:1};
+      const key=breakawayKey('sapling',x,y);
+      if(fallenTrees.has(key)){treeFallMatrix(matrix,fallenTrees.get(key));treeFallMatrix(stem,fallenTrees.get(key));}
+      return {matrix,stem,key,x,z:-y,k,color:look.color,bark,level:1};
     })};
     for (const lod of ['far', 'dist']) {
       const g = arch[k][lod], wood = new THREE.InstancedMesh(g.wood, woodMat, list.length), leaves = new THREE.InstancedMesh(g.leaves, leafMat, list.length); leaves.setColorAt(0, new THREE.Color(1, 1, 1)); wood.setColorAt(0,new THREE.Color(1,1,1));
