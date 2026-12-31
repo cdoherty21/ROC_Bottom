@@ -16,7 +16,7 @@ import * as THREE from '/vendor/three.module.min.js';
 import {GLTFLoader, SkeletonUtils} from '/vendor/three_addons.js';
 import {analyseBody, dress} from '/wardrobe.js';
 import {reachArmTo} from '/connor.js';
-import {resolveBones, resolveClips, motionProfile, motionBlend, supportedBlinkTargets, BlinkClock, validateAnimationPack, readPersonalAnimations, connorFacePoint, connorFaceNormal} from '/character_rig.mjs';
+import {resolveBones, resolveClips, motionProfile, motionBlend, gaitCyclesPerSecond, naturalBodyPitch, supportedBlinkTargets, BlinkClock, validateAnimationPack, readPersonalAnimations, connorFacePoint, connorFaceNormal} from '/character_rig.mjs';
 
 let base = null, people = null, characterRegistry = null;
 const nativeAssets = new Map();
@@ -136,7 +136,7 @@ async function loadPeople(urls, packs=null) {
     }
     let wardrobe = null; try { if (bodySrc) wardrobe = analyseBody(bodySrc); } catch (e) { console.warn('Wardrobe unavailable, using the pack outfit', e); }
     let activeClips=clips; if(packs?.[key])try{activeClips=applyAnimationPack(outfit,clips,packs[key],hashes[key]);}catch(e){console.warn('Private animation overlay rejected; keeping default clips',e);}
-    return {outfit, parts, dress, height, clips:activeClips, bodySrc, wardrobe};
+    return {outfit, parts, dress, height, clips:activeClips, bodySrc, wardrobe, stockGait:activeClips===clips};
   };
   const hair = {};
   for (const h of [...HAIR.male, ...HAIR.female, 'Hair_Beard']) { const list = []; g[h].scene.traverse(o => { if (o.isSkinnedMesh) list.push(skinSource(o, o.geometry)); }); hair[h] = list; }
@@ -304,7 +304,7 @@ function composePerson(look, {height, shadows}) {
     model.rotation.y=Math.PI;
     const root=new THREE.Group();root.add(model);root.scale.setScalar(height/s.height);
     if(look.build==='stocky')model.scale.multiply(new THREE.Vector3(1.025,1,1.04));
-    return {root,model,mixer:new THREE.AnimationMixer(model),skinned:true,nativeAnatomy:true,clips:s.clips,
+    return {root,model,mixer:new THREE.AnimationMixer(model),skinned:true,nativeAnatomy:true,clips:s.clips,stockGait:s.stockGait,
       setWardrobeColors(palette){if(!palette||!['hoodie','jeans','shoe'].every(k=>Number.isInteger(palette[k])))return false;
         for(const [key,mat] of Object.entries(cloth))mat.userData.setPersonTint(palette[key]);return true;},
       wardrobeColors:()=>Object.fromEntries(Object.entries(cloth).map(([key,mat])=>[key,mat.userData.personTint()]))};
@@ -338,7 +338,7 @@ function composePerson(look, {height, shadows}) {
       for(const [part,materials] of Object.entries(clothTints))for(const mat of materials)mat.userData.setPersonTint(palette[part]);return true;},
     wardrobeColors:()=>Object.fromEntries(Object.entries(clothTints).map(([part,materials])=>[part,materials[0].userData.personTint()]))
   };
-  return {root,model,mixer:new THREE.AnimationMixer(model),skinned:true,clips:s.clips,...(wardrobeControls||{})};
+  return {root,model,mixer:new THREE.AnimationMixer(model),skinned:true,clips:s.clips,stockGait:s.stockGait,...(wardrobeControls||{})};
 }
 export const HAIR_STYLES = HAIR;
 
@@ -367,9 +367,10 @@ function worldTurn(bone, q) { // apply world-space rotation q to a bone
   const pw = bone.parent.getWorldQuaternion(new THREE.Quaternion()), bw = bone.getWorldQuaternion(new THREE.Quaternion());
   bone.quaternion.copy(pw.invert().multiply(q.clone().multiply(bw))); bone.updateMatrixWorld(true);
 }
-function twoBone(l, lift) {
+function twoBone(l, lift, dx=0, dz=0) {
   l.hip.getWorldPosition(_H); l.knee.getWorldPosition(_K); l.ankle.getWorldPosition(_A);
-  _T.copy(_A); _T.y += lift;
+  _T.copy(_A); _T.y += lift; _T.x+=dx; _T.z+=dz;
+  const ankleRotation=l.ankle.getWorldQuaternion(new THREE.Quaternion());
   const a = _K.distanceTo(_H), b = _A.distanceTo(_K), c = Math.min(a + b - 1e-3, Math.max(Math.abs(a - b) + 1e-3, _T.distanceTo(_H)));
   const cur = _A.distanceTo(_H), ang = d => Math.acos(Math.max(-1, Math.min(1, (a * a + b * b - d * d) / (2 * a * b)))); // knee interior angle
   const axis = new THREE.Vector3().subVectors(_K, _H).cross(new THREE.Vector3().subVectors(_A, _K));
@@ -378,6 +379,8 @@ function twoBone(l, lift) {
   worldTurn(l.knee, new THREE.Quaternion().setFromAxisAngle(axis, ang(cur) - ang(c)));
   l.ankle.getWorldPosition(_A);
   worldTurn(l.hip, new THREE.Quaternion().setFromUnitVectors(_A.sub(_H).normalize(), _T.clone().sub(_H).normalize()));
+  // Preserve the clip's heel/toe roll when the leg is repositioned.
+  l.ankle.quaternion.copy(l.ankle.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(ankleRotation));l.ankle.updateMatrixWorld(true);
 }
 
 export class ClipAnimator {
@@ -408,11 +411,12 @@ export class ClipAnimator {
     this.chest=b.chest;this.thighs=[b.leftThigh,b.rightThigh];this.clav=[b.leftClavicle,b.rightClavicle];
     this.calm=1;this.breath=(seed*.61)%1;
     this.legs=['left','right'].map(k=>({hip:b[k+'Thigh'],knee:b[k+'Calf'],ankle:b[k+'Foot'],ball:b[k+'Toe']})).filter(l=>l.hip&&l.knee&&l.ankle);
-    const layerBones=[...Object.values(this.bones),...this.eyes,this.chest,...this.arms,...this.thighs,...this.clav,...this.fingers.map(([b])=>b),...this.legs.flatMap(l=>[l.hip,l.knee]),...this.reaching.flatMap(l=>[l.upper,l.fore,l.hand])];
+    const layerBones=[...Object.values(this.bones),...this.eyes,this.chest,...this.arms,...this.thighs,...this.clav,...this.fingers.map(([b])=>b),...this.legs.flatMap(l=>[l.hip,l.knee,l.ankle]),...this.reaching.flatMap(l=>[l.upper,l.fore,l.hand])];
     this.layerBase=[...new Set(layerBones.filter(Boolean))].map(b=>[b,b.quaternion.clone()]);
     this.layerApplied=false;
     this.blinkBase=this.blinkTargets.map(t=>t.mesh.morphTargetInfluences[t.index]);
-    this.drop = 0; this.footOff = [0, 0]; this.lift = 0; this.soles = null;
+    this.drop = 0; this.footOff = [0, 0]; this.lift = 0; this.soles = null; this.footLocks=[null,null]; this.motionSpeed=0; this.pitchLean=0; this.canAnchorFeet=false;
+    this.durations=Object.fromEntries(LOCO.filter(n=>this.a[n]).map(n=>[n,this.a[n].getClip().duration]));
     this.lookYaw = 0; this.lookPitch = 0; this.lean = 0; this.wasAction = null;
     this.idleClock=0;this.phase = (seed * .37) % 1; this.air = 0; this.wasGrounded = true; this.minVz = 0; this.shot = null; this.shotT = 0; this.wasBlocked = false;
     this.a.Idle_Loop?.setEffectiveWeight(1);
@@ -440,15 +444,17 @@ export class ClipAnimator {
       if (act === 'vault' || act === 'climb') this.play('Jump_Start', .25);
     }
     this.wasAction = act;
+    this.canAnchorFeet=!this.shot&&!act&&!o.swimming&&!o.carAction&&!o.driving&&!o.sitting&&!o.crouch&&!o.aiming&&o.grounded;
+    if(!this.canAnchorFeet)this.footLocks.fill(null);
     this.idleClock=speed<.1&&o.grounded&&!o.talking&&!o.aiming&&!o.driving&&!o.sitting&&!o.crouch&&!act?this.idleClock+dt:0;
-    let lead = null, rate = 1;
+    let lead = null;
     if (act === 'knockdown') target.Death01 = 1;
     else if (act === 'getup') { target.Death01 = Math.max(0, 1 - (o.actionT || 0) * 1.3); target.Idle_Loop = 1 - target.Death01; }
     else if (act === 'vault' || act === 'climb') target.Jump_Loop = 1;
     else if (o.swimming) target[speed > .3 ? 'Swim_Fwd_Loop' : 'Swim_Idle_Loop'] = 1;
     else if (o.carAction) {
-      const c=o.carAction,seat=this.a.Sitting_Idle_Loop?c.seat:0;
-      const crouch=this.a.Crouch_Idle_Loop?Math.min(1-seat,(c.bend*1.45+c.step*.35)*(1-seat)):0;
+      const c=o.carAction,seat=this.a.Sitting_Idle_Loop?Math.max(0,Math.min(1,c.seat||0)):0;
+      const crouch=this.a.Crouch_Idle_Loop?Math.min(1-seat,((c.bend||0)*1.65+(c.step||0)*.5)*(1-seat)):0;
       target.Idle_Loop=Math.max(0,1-seat-crouch);
       if(this.a.Sitting_Idle_Loop)target.Sitting_Idle_Loop=seat;
       if(this.a.Crouch_Idle_Loop)target.Crouch_Idle_Loop=crouch;
@@ -469,7 +475,7 @@ export class ClipAnimator {
     }
     else {
       const blend=motionBlend(speed,n=>!!this.a[n],this.motion);
-      Object.assign(target,blend.weights);lead=blend.lead;rate=blend.rate;
+      Object.assign(target,blend.weights);lead=blend.lead;
     }
     // Missing optional state clips fall back to the available locomotion pose rather
     // than zeroing all animation weights. Keep the game mode/action state unchanged.
@@ -482,10 +488,11 @@ export class ClipAnimator {
       target.Interact=w;this.a.Interact.time=p*this.a.Interact.getClip().duration;
     }
     const k = 1 - Math.exp(-dt * 10);
-    for (const name of Object.keys(this.a)) this.w[name] += (target[name] - this.w[name]) * k;
+    for (const name of Object.keys(this.a)) this.w[name] += (target[name] - this.w[name]) * (o.carAction?1:k); // scripted curves are already eased; lag puts head through roof
     // Locomotion cycles share one phase so feet stay in step while blending; playback speed follows real speed.
     if (lead) {
-      this.phase = (this.phase + dt * rate / this.a[lead].getClip().duration) % 1;
+      const scale=this.rig.stockGait?this.rig.root.scale.y:0;
+      this.phase = (this.phase + dt * gaitCyclesPerSecond(speed,this.w,this.durations,scale)) % 1;
       for (const n of ['Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop']) if (this.a[n]) { this.a[n].time = this.phase * this.a[n].getClip().duration; this.a[n].timeScale = 0; }
     } else for (const n of ['Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop']) if (this.a[n]) this.a[n].timeScale = 0;
     // One-shots override the base layers while they run, fading in and out.
@@ -519,6 +526,25 @@ export class ClipAnimator {
     const drop = Math.min(0, ...gaps) * w; this.drop += (drop - this.drop) * k;
     root.position.y = this.baseY + this.drop / (root.parent.getWorldScale(new THREE.Vector3()).y || 1); root.updateMatrixWorld(true);
     this.legs.forEach((l, i) => { this.footOff[i] += (gaps[i] * w - this.footOff[i]) * k; const lift = this.footOff[i] - this.drop; if (Math.abs(lift) > .004) twoBone(l, lift); });
+    // Small horizontal stance correction on the planted toe. Capture its
+    // world contact while low, release on swing or a grade/position jump;
+    // never pull the collider or force a planted foot across a kerb.
+    if(this.canAnchorFeet&&moving>.24&&moving<8.1){
+      const toe=new THREE.Vector3();
+      this.legs.forEach((l,i)=>{
+        if(!l.ball){this.footLocks[i]=null;return;}
+        l.ball.getWorldPosition(toe);
+        const h=ground(toe.x,toe.z),gap=toe.y-h;
+        if(!Number.isFinite(h)||gap>.105||gap<-.16){this.footLocks[i]=null;return;}
+        let a=this.footLocks[i];
+        if(!a){if(gap<.055)this.footLocks[i]={x:toe.x,z:toe.z,h};return;}
+        let dx=a.x-toe.x,dz=a.z-toe.z,d=Math.hypot(dx,dz);
+        if(d>.28||Math.abs(h-a.h)>.10){this.footLocks[i]=gap<.055?{x:toe.x,z:toe.z,h}:null;return;}
+        if(d>.105){const v=.105/d;dx*=v;dz*=v;a.x=toe.x+dx;a.z=toe.z+dz;}
+        const w=Math.max(0,Math.min(1,(.105-gap)/.06));
+        if(d>.003)twoBone(l,0,dx*w,dz*w);
+      });
+    }else this.footLocks.fill(null);
     // Soles: the clips hold the ankles a little low and shoe soles add thickness under the body's feet, so
     // the drawn sole can end up below the ground. Lift the whole body by the deepest penetration, measured on
     // a sample of the skinned foot vertices (shoe if worn) in this frame's pose.
@@ -574,6 +600,9 @@ export class ClipAnimator {
     const leanMax=this.motion.leanDegrees*Math.PI/180;
     const leanT = free && (o.speed || 0) > 1 ? Math.max(-leanMax, Math.min(leanMax, -(o.turnRate || 0) * (o.speed || 0) * .03)) : 0;
     this.lean += (leanT - this.lean) * (1 - Math.exp(-dt * 6));
+    const speed=Math.max(0,o.speed||0),accel=dt>0?(speed-this.motionSpeed)/dt:0;this.motionSpeed=speed;
+    const pitchT=this.canAnchorFeet?naturalBodyPitch(accel,speed):0;
+    this.pitchLean+=(pitchT-this.pitchLean)*(1-Math.exp(-dt*7));
     // Calm: idle and walking (not jogging, fighting, aiming, driving or in a scripted move).
     const calmT = free && !o.carAction && o.equipProgress==null && !o.aiming && !o.driving && !o.sitting && !o.crouch && !this.shot && (o.speed || 0) < 2.2 && this.air < .1 ? 1 : 0;
     this.calm += (calmT - this.calm) * (1 - Math.exp(-dt * 5)); this.breath = (this.breath + dt / 4.2) % 1;
@@ -588,7 +617,7 @@ export class ClipAnimator {
       if (this.chest) this.chest.rotateX(-.018 * br * idle);
       for (const [k, cl] of this.clav.entries()) if (cl) cl.rotateOnAxis(new THREE.Vector3(0, 0, 1), (k ? 1 : -1) * .012 * br * idle);
     }
-    if (Math.abs(this.lookYaw) + Math.abs(this.lookPitch) + Math.abs(this.lean) < 1e-3) return;
+    if (Math.abs(this.lookYaw) + Math.abs(this.lookPitch) + Math.abs(this.lean)+Math.abs(this.pitchLean) < 1e-3) return;
     this.rig.root.parent.updateMatrixWorld(true);
     const up = new THREE.Vector3(0, 1, 0), turn = (bone, axis, angle) => {
       if (!bone?.parent) return;
@@ -602,5 +631,6 @@ export class ClipAnimator {
     turn(head, side, -this.lookPitch * .7);
     for(const eye of this.eyes){turn(eye,up,Math.max(-.12,Math.min(.12,this.lookYaw*.13)));turn(eye,side,Math.max(-.08,Math.min(.08,-this.lookPitch*.2)));}
     turn(spine, fwd, this.lean);
+    turn(spine,side,-this.pitchLean);
   }
 }

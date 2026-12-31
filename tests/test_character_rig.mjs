@@ -79,3 +79,18 @@ console.log('personal local animation installer persistence, rejection and safe 
  const humanoid=readFileSync(new URL('../humanoid.js',import.meta.url),'utf8');assert.match(humanoid,/personal=look\.characterId==='connor'&&!look\.female/);assert.match(humanoid,/role==='beard'&&\(personal\|\|!look\.beard\)/);assert.match(humanoid,/personal\?connorNativePart\(source\):source/);
  console.log(`Connor native face edit: ${changed} corrected vertices, ${body} unchanged body/other-role vertices, max adjustment ${(max*1000).toFixed(1)} mm, normalized transported normals.`);
 }
+
+// Blended gait cadence is distance-driven and continuous across the former
+// leader switch, and is scaled to stock actor height rather than a global FPS.
+{
+ const {gaitCyclesPerSecond,naturalBodyPitch,STOCK_STRIDE_M}=await import('../character_rig.mjs');
+ const d={Walk_Loop:4/3,Jog_Fwd_Loop:14/15,Sprint_Loop:2/3};
+ for(const n of Object.keys(d)){const speed=STOCK_STRIDE_M[n];assert.equal(gaitCyclesPerSecond(speed,{[n]:1},d,1),1);assert.equal(gaitCyclesPerSecond(speed*.8,{[n]:1},d,.8),1);}
+ assert.equal(gaitCyclesPerSecond(0,{Walk_Loop:1},d,1),0);
+ const full=n=>true, cadence=s=>gaitCyclesPerSecond(s,motionBlend(s,full).weights,d,1);
+ for(let s=.25;s<7;s+=.05)assert(Math.abs(cadence(s+.001)-cadence(s-.001))<.006);
+ assert.equal(gaitCyclesPerSecond(100,{Sprint_Loop:1},d,1),2.6);
+ assert(naturalBodyPitch(8,3)>0&&naturalBodyPitch(-8,3)<0);assert.equal(naturalBodyPitch(3,0),0);
+ assert(naturalBodyPitch(999,3)<=.07&&naturalBodyPitch(-999,3)>=-.055);
+ console.log('Distance-calibrated stock stride, blended cadence continuity and bounded body acceleration passed');
+}

@@ -1,0 +1,66 @@
+name: One-shot actual native motion A-B
+on:
+  pull_request:
+    types: [opened,synchronize,reopened]
+permissions:
+  contents: read
+concurrency:
+  group: roc-native-motion
+  cancel-in-progress: true
+jobs:
+  actual-motion:
+    if: github.head_ref == 'dot/native-character-motion'
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [baseline,candidate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare exact published map and real browser
+        run: |
+          python -m pip install playwright
+          if ! command -v google-chrome && ! command -v chromium; then python -m playwright install chromium; fi
+          git init qa-site
+          git -C qa-site fetch --depth=1 https://github.com/cdoherty21/ROC_Bottom.git b23572ee36d92ecb20065f93092016be2cba0dd6
+          git -C qa-site checkout --detach FETCH_HEAD
+          python - <<'PY'
+          from pathlib import Path
+          import json,re,os
+          site=Path('qa-site');rel=json.loads((site/'release.json').read_text())
+          assert rel['version']=='a28be70b6d' and rel['terrain8_archive_sha']=='fc63b0d674c08e3cbce1cec03b2524dd20fcb057'
+          v=rel['version']
+          files=['aircraft3d.js','airport3d.js','airport_core.mjs','flight3d.js','junctions3d.js','open_world.js','play3d.js','road_surface3d.js','road_surface_core.mjs','signal_detail.mjs','vehicles.js','wheel_contact3d.js']
+          if os.environ['QA_VARIANT']=='candidate': files+=['humanoid.js','character_rig.mjs']
+          for f in files:
+              s=Path(f).read_text()
+              s=re.sub(r"(['\"])(\/[\w./-]+\.(?:js|mjs))\1",lambda m:m[1]+'.'+m[2].replace('.mjs','.js')+m[1],s)
+              s=re.sub(r"(['\"])(\./[\w-]+\.mjs)\1",lambda m:m[1]+m[2].replace('.mjs','.js')+m[1],s)
+              s=re.sub(r"((?:\bfrom|\bimport)\s*\(?\s*)(['\"])(\.\.?\/[\w./-]+\.js)\2",lambda m:m[1]+m[2]+m[3]+'?v='+v+m[2],s)
+              (site/f.replace('.mjs','.js')).write_text(s)
+          print(rel,os.environ['QA_VARIANT'])
+          PY
+        env:
+          QA_VARIANT: ${{ matrix.variant }}
+      - name: Exercise actual native walk, jog, sprint and turn
+        run: python -u qa/check_character_motion.py qa-site qa-motion-output
+      - name: Regress existing occupied and empty vehicle entry
+        if: matrix.variant == 'candidate'
+        run: python -u qa/check_occupied_entry.py qa-site
+      - name: Regress existing real native impact and recovery
+        if: matrix.variant == 'candidate'
+        run: ROC_EXPECT_NATIVE=1 python -u qa/check_impact_browser.py qa-site
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-motion-${{ matrix.variant }}
+          path: |
+            qa-motion-output
+            qa-occupied-output
+            qa-impact-output
+          retention-days: 1
+          if-no-files-found: ignore

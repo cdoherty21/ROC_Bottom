@@ -60,6 +60,26 @@ export function motionBlend(speed,available,profile=DEFAULT_MOTION){
   if(lead==='Idle_Loop')lead=null;
   return {weights,lead,rate:lead?clamp(speed/CLIP_SPEED[lead],.55,1.7):1};
 }
+// Quaternius UAL1 (stock CC0) neutral male rig: measured low toe stance
+// backwards travel per full cycle on baked source pose, not guessed game speed.
+// Different imported/private packs continue using their supplied clip cadence.
+export const STOCK_STRIDE_M=Object.freeze({Walk_Loop:1.38,Jog_Fwd_Loop:5.81,Sprint_Loop:6.18});
+export function gaitCyclesPerSecond(speed,weights,durations,stockScale=0){
+  let total=0,weight=0;
+  for(const name of ['Walk_Loop','Jog_Fwd_Loop','Sprint_Loop']){
+    const w=weights[name]||0,d=durations[name];if(!(w>0&&d>0))continue;
+    const stride=stockScale>0?STOCK_STRIDE_M[name]*stockScale:CLIP_SPEED[name]*d;
+    total+=w*stride;weight+=w;
+  }
+  if(weight<1e-5||!(total>0)||speed<.12)return 0;
+  // Distance travelled advances a shared cycle continuously, including
+  // across animation-band boundaries. Limit runaway playback at low speed.
+  return Math.min(2.6,Math.max(0,speed*weight/total));
+}
+// Body pitch is visual only. Clamp acceleration to avoid launch/stop lurches.
+export function naturalBodyPitch(accel,speed){
+  return clamp(accel*.008,-.055,.07)*clamp(speed/.8,0,1);
+}
 export function supportedBlinkTargets(model){
   const list=[];
   model?.traverse?.(mesh=>{
