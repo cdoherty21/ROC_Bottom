@@ -78,6 +78,7 @@ export class CameraRig {
       // Blend the focus between the moving actor and the cabin, so the
       // open door, legs and torso all fit rather than staring into the trunk.
       head.lerp(new THREE.Vector3(boarding.x,boarding.z+.95,-boarding.y),.30);
+      if(boarding.occupantScene){const q=boarding.occupantScene;head.lerp(new THREE.Vector3(q.x,q.z+.75,-q.y),.30);}
       if(!this.boardingShot||this.boardingShot.kind!==boarding.kind)
         this.boardingShot={kind:boarding.kind,yaw:this.boardingAngle(o,head,boarding)};
       cam.yaw+=wrap(this.boardingShot.yaw-cam.yaw)*-Math.expm1(-dt*8.5);
@@ -140,6 +141,7 @@ export class CameraRig {
     if (o.driving && this.cinematic) return this.cinematicShot(dt, o, head, shake);
     // Boom: preset distance, aim pulls in, car speed pushes out; shoulder offset to the right of the head.
     let want = (DIST[this.mode] || DIST.mid) * this.zoom;
+    if(frameDoor&&boarding.occupantScene)want=Math.max(want,5.5);
     if (chase) want = chaseBoom() * ({near:.85,mid:1,far:1.55}[this.mode]||1) * this.zoom;
     if (o.zoomAim) want = 2.2;
     const sh = o.zoomAim ? .7 : (o.shoulder || 0);

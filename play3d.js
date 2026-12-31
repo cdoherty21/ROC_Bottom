@@ -2807,6 +2807,7 @@ function update(dt) {
     if(OW.carAction || !OW.driving){
       hero.root.position.set(me.x,me.z,-me.y);hero.root.rotation.y=me.heading-Math.PI/2;
       heroAnim.update(dt,{speed:0,heading:me.heading,grounded:true,vz:0,carAction:OW.carAction,look:OW.carAction?.handle});
+      if(OW.occupiedOnFoot){hero.root.updateMatrixWorld(true);heroAnim.plant?.(dt,(x,z)=>walkGroundAt(x,-z,me.z+.5),{moving:0});}
       OW.weaponPose?.(dt);
     }
     return;

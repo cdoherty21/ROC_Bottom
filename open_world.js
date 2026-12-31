@@ -14,7 +14,7 @@ import {createVehicle, CLASSES, highwayHalf, footprint, vehicleGroundContact, ve
 import {CHARACTER,capsuleHitsPrism,vehiclePrism,hullRing,polygonHitsPrism,vehicleContactEnabled,sweepVehiclePlayer,vehicleImpactVector} from '/collision_core.mjs';
 import {VehicleAudio, vehicleSoundProfile, blip, Footsteps, footstepCue, pistolSound,soundCue,uiSound} from '/sfx.js';
 import {PistolPresenter, pullTrigger, weaponIcon, weaponPhoto} from '/pistol3d.js';
-import {carActionPose, CAR_ACTION_SECONDS, vehiclePoint, ease} from '/action_core.mjs';
+import {carActionPose, CAR_ACTION_SECONDS, OCCUPIED_ACTION_SECONDS, OCCUPIED_REACTION_SECONDS, occupiedActionPose, vehiclePoint, ease} from '/action_core.mjs';
 import {NIGHT} from '/weather.js';
 import {BikeTraffic,bikeRoutes} from './cyclist_core.mjs';
 import {makeBike,poseBike} from './cyclist3d.js';
@@ -274,8 +274,15 @@ export function createOpenWorld(api) {
   let carDims = {len: 4, width: 1.78}, carLights = null, entering = null, boarding = null, ignition = 0, wreckSaid = false, hornHeld = false;
   // The player's car is a holder group, so the body can change when Connor borrows a traffic car (E).
   const carMesh = new THREE.Group(); root.add(carMesh);
-  let carBody = null;
+  let carBody = null, occupant = null;
   function setCarBody(kind, color, variant = 0) {
+    if(occupant){
+      // An abandoned, not-yet-completed transfer returns a still-valid original
+      // traffic vehicle to its own simulation instead of deleting its driver.
+      const old=occupant.source;
+      if(old.e&&old.kind&&Number.isFinite(old.x)&&Math.hypot(old.x-me.x,old.y-me.y)<90&&!traffic.cars.some(c=>c.id===old.id))traffic.cars.push({...old,speed:0,wait:0});
+      root.remove(occupant.model);occupant.model.traverse(o=>o.skeleton?.dispose());occupant=null;delete car.occupantLook;
+    }
     if (carBody) { carBody.userData.disposeDoor?.(); carMesh.remove(carBody); }
     carBody = vehicleModel(kind, color, variant, {driver: 'player'}); car.variant = variant; carMesh.add(carBody); carMesh.userData.wheels = carBody.userData.wheels; carMesh.userData.name = carBody.userData.name;
     car.kind = CLASSES[kind] ? kind : 'sedan'; carDims = {...bodyDims(kind, variant)};
@@ -785,16 +792,14 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     if(sideLayer?.interact())return true;
     if(explorer.interact())return true;
     if (!me.swimming && !me.action && car.placed && Math.hypot(me.x - car.x, me.y - car.y) < Math.max(3.6,carDims.len/2+1.2)) { startApproach(); return true; }
-    // Borrow a traffic car (GTA-style, but polite): the driver hops out and walks off grumbling.
+    // The selected traffic driver remains visible until the fictional occupied-entry animation completes.
     const tc = traffic.cars.filter(c => Math.hypot(me.x - c.x, me.y - c.y) < 3.6).sort((a, b) => Math.hypot(me.x - a.x, me.y - a.y) - Math.hypot(me.x - b.x, me.y - b.y))[0];
     if (tc && !me.swimming && !me.action) {
       archiveOwnedRide();traffic.cars.splice(traffic.cars.indexOf(tc), 1);
       Object.assign(car, {x: tc.x, y: tc.y, z: tc.z ?? vehicleGroundAt(tc.x, tc.y, me.z + .6), heading: tc.heading, speed: 0, steer: 0, vx: 0, vy: 0, r: 0, health: 100, placed: true}); wreckSaid = false;
       carColor = carColors[tc.color]; setCarBody(tc.kind || TRAFFIC_MIX[idNum(tc.id) % TRAFFIC_MIX.length], carColor, fleetVariant(tc.kind || TRAFFIC_MIX[idNum(tc.id) % TRAFFIC_MIX.length],idNum(tc.id)));
       car.fuelLitres=normalizedFuel(car.kind,tc.fuelLitres,'traffic:'+tc.id);car.fuelEmptyNotified=false;
-      const grumbles = ['"Only in Rochester." The driver hands over the keys and walks off toward the grocery store.', '"It\'s a lease anyway." The driver shrugs and leaves.',
-        '"Bring it back with a full tank and no cat hair." Too late for the cat hair.', '"Fine. FINE. I was going to get frozen custard anyway."'];
-      say([`Connor borrows the ${carMesh.userData.name}.`, grumbles[idNum(tc.id) % grumbles.length]], 7);
+      seatOccupant(idNum(tc.id)%128,tc);
       // Adopted holder is visible while walking up to the same car. Clear a
       // delayed home-car restoration before it can replace this vehicle.
       carMesh.visible=true; pendingCar=null; startApproach(); return true;
@@ -843,7 +848,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   function enterCar() {
     // The home car holder may still be hidden if a traffic car was borrowed
     // before the home area loaded. Entry must show the adopted vehicle.
-    if (!car.placed) return;
+    if (!car.placed || occupant) return;
     carMesh.visible = true; pendingCar = null;
     boarding = null; carBody.userData.setDoor?.(0); ow.autoMove=null;
     driving = true; hero.root.visible = false; entering = null; equipMotion=0;
@@ -882,9 +887,9 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     const settled=remote?p:findSafeOutside(p);
     if(!settled){ // obstruction arrived while the door animation was running
       if(boarding?.kind==='enter'&&safeOutside(boarding.from)){p=safeOutside(boarding.from);}
-      else {boarding=null;entering=null;ow.autoMove=null;carBody.userData.setDoor?.(0);enterCar();toast('Exit blocked. Move the car to a clear spot first.');return false;}
+      else {boarding=null;entering=null;ow.autoMove=null;carBody.userData.setDoor?.(0);if(occupant){drawOccupant(0);return false;}enterCar();toast('Exit blocked. Move the car to a clear spot first.');return false;}
     }else p=settled;
-    boarding=null; entering=null; ow.autoMove=null; carBody.userData.setDoor?.(0);
+    boarding=null; entering=null; ow.autoMove=null; carBody.userData.setDoor?.(0);drawOccupant(0);
     driving = false; me.x = p.x; me.y = p.y; me.z = p.z ?? walkGroundAt(p.x, p.y, (car.z ?? me.z) + .6); me.vz = 0; me.vx = me.vy = 0; me.action = null; me.grounded = true; me.drawZ = null; me.speed=0;me.heading=heading;hero.root.visible = true;
     if (ringo.mode === 'riding') ringo.exitCar(car, nav);
     stopCar();return true;
@@ -930,13 +935,52 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     carMesh.visible=true;pendingCar=null;
     return true;
   }
+  function seatOccupant(look,source) {
+    const model=pedModel(look,null,'commuter');root.add(model);occupant={model,look,source};car.occupantLook=look;
+    if(carBody.userData.driver)carBody.userData.driver.visible=false;drawOccupant(0);
+  }
+  function drawOccupant(dt, stand=null, emerge=0, pose=null) {
+    if(!occupant)return;
+    const eye=carBody.userData.eye||[.37,1.3,.2];
+    const local=vehiclePoint(car,eye[0],eye[2]);
+    local.z=rideZ(car)+Math.max(.08,eye[1]-1.10);local.heading=car.heading;
+    const end=stand||local, m=occupant.model;
+    m.position.copy(V3(local.x+(end.x-local.x)*emerge,local.y+(end.y-local.y)*emerge,local.z+(end.z-local.z)*ease(emerge/.6)));
+    const da=Math.atan2(Math.sin((end.heading??local.heading)-local.heading),Math.cos((end.heading??local.heading)-local.heading));
+    m.rotation.y=local.heading+da*emerge-Math.PI/2;m.visible=Math.hypot(me.x-car.x,me.y-car.y)<55;
+    m.userData.anim.update(dt,{speed:0,heading:local.heading+da*emerge,grounded:true,vz:0,carAction:pose||{seat:1,bend:0,reach:0,pull:0,step:0}});
+    if(stand&&emerge>.72&&pose?.seat<.10){m.updateMatrixWorld(true);m.userData.anim.plant?.(dt,(x,z)=>walkGroundAt(x,-z),{moving:0});}
+  }
+  function occupantLanding(stand) {
+    // Keep the animated character on a valid open patch separate from the player.
+    for(const f of [-1.8,1.8,-2.6,2.6]){
+      const q=safeOutside(vehiclePoint(car,stand.side*(carDims.width*.5+1.15),stand.forward+f));
+      if(!q||Math.hypot(q.x-stand.p.x,q.y-stand.p.y)<1.25||traffic.peds.some(p=>Math.hypot(p.x-q.x,p.y-q.y)<.8))continue;
+      return {...q,heading:car.heading-stand.side*Math.PI/2};
+    }
+    return null;
+  }
+  function releaseOccupant(landing) {
+    if(!occupant)return;
+    const {model,look,source}=occupant;occupant=null;delete car.occupantLook;
+    const e=source.e, p={id:'ped'+traffic.nextId++,e,s:source.s||0,side:(e?.half||3)+2.2,state:'walk',flee:0,look,...landing};
+    if(e)traffic.person(p);else Object.assign(p,{pace:1.3,speed:1.3,act:null,wary:0,motion:0});
+    p.persona='commuter';p.fromVehicle=source.id;
+    // Reuse the same rendered person, then let the existing fall/recovery system take over.
+    pedPool.set(p.id,model);traffic.peds.push(p);traffic.knock(p,car.x,car.y,3);
+    police.crime('assault',p.x,p.y);
+    say([`Connor takes the ${carMesh.userData.name}.`],3);
+  }
   function beginBoarding(kind, stand) {
     const {p,seat}=stand;
-    boarding={kind,t:0,stand,pose:carActionPose(kind,0),from:{...me},safe:p};
+    const landing=kind==='enter'&&occupant?occupantLanding(stand):null;
+    if(kind==='enter'&&occupant&&!landing){entering=null;ow.autoMove=null;toast('There is not enough room beside the car.');return false;}
+    boarding={kind,t:0,stand,pose:carActionPose(kind,0),from:{...me},safe:p,occupied:!!landing,landing,preT:0};
+
     entering=null;ow.autoMove=null;equipMotion=0;me.action=null;me.swimming=false;me.crouchOn=false;
     me.speed=me.vx=me.vy=me.vz=0;me.grounded=true;me.aimZoom=false;
     if(kind==='exit'){driving=false;stopCar();Object.assign(me,{x:seat.x,y:seat.y,z:seat.z,heading:seat.heading});}
-    hero.root.visible=true;carBody.userData.setDoor?.(0);
+    hero.root.visible=true;carBody.userData.setDoor?.(0);return true;
   }
   function startExit() {
     if(Math.abs(car.speed)>2.5){toast('Stop the car before getting out.');return;}
@@ -944,7 +988,39 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     beginBoarding('exit',stand);
   }
   function advanceBoarding(dt) {
-    const b=boarding;b.t=Math.min(CAR_ACTION_SECONDS,b.t+dt);
+    const b=boarding;
+    if(b.occupied){
+      b.preT=Math.min(OCCUPIED_ACTION_SECONDS,b.preT+dt);
+      const phase=occupiedActionPose(b.preT/OCCUPIED_ACTION_SECONDS);b.pose=phase.actor;
+      carBody.userData.setDoor?.(phase.door);
+      if(!b.soundOpen&&phase.door>.16){b.soundOpen=true;soundCue('door-open',{gain:.85});}
+      const safe=safeOutside(b.landing);
+      if(!safe){finishOutside(b.safe,b.safe.heading);drawOccupant(0);return true;}
+      drawOccupant(dt,b.landing,phase.emerge,phase.driver);
+      // The game rig tracks the animated counterpart's shoulder rather than
+      // reaching into an empty cabin. Existing IK limits the arm extension.
+      const target=occupant.model.position;
+      b.pose.handle={x:target.x,y:target.y+1.20-.46*phase.driver.seat,z:target.z};
+      const baseFace=b.stand.p.heading,lookFace=Math.atan2(-target.z-me.y,target.x-me.x),lookTurn=Math.atan2(Math.sin(lookFace-baseFace),Math.cos(lookFace-baseFace));
+      const face=baseFace+Math.max(-.85,Math.min(.85,lookTurn))*phase.emerge,turn=Math.atan2(Math.sin(face-me.heading),Math.cos(face-me.heading));
+      me.heading+=turn*(1-Math.exp(-dt*12));
+      const leanBack=vehiclePoint(car,b.stand.side*(carDims.width*.5+.62+.16*phase.emerge),b.stand.forward);
+      const settled=safeOutside(leanBack);
+      if(settled){const f=1-Math.exp(-dt*10);me.x+=(settled.x-me.x)*f;me.y+=(settled.y-me.y)*f;me.z=walkGroundAt(me.x,me.y,me.z+.6);me.drawZ=me.z;}
+      if(b.preT>=OCCUPIED_ACTION_SECONDS){releaseOccupant(b.landing);b.occupied=false;b.stand.p={...b.stand.p,x:me.x,y:me.y,z:me.z};b.reactionLeft=OCCUPIED_REACTION_SECONDS;b.t=.32*CAR_ACTION_SECONDS;}
+      return true;
+    }
+    if(b.reactionLeft>0){
+      // Hold the wider two-person shot briefly while the existing fall
+      // animation finishes; release into the ordinary seat transfer.
+      b.reactionLeft=Math.max(0,b.reactionLeft-dt);
+      b.pose={door:1,reach:0,seat:0,bend:0,step:0,pull:0};
+      carBody.userData.setDoor?.(1);
+      const face=b.stand.p.heading,turn=Math.atan2(Math.sin(face-me.heading),Math.cos(face-me.heading));
+      me.heading+=turn*(1-Math.exp(-dt*6));
+      return true;
+    }
+    b.t=Math.min(CAR_ACTION_SECONDS,b.t+dt);
     const progress=b.t/CAR_ACTION_SECONDS,pose=b.pose=carActionPose(b.kind,progress), {p,seat}=b.stand;
     carBody.userData.setDoor?.(pose.door);
     if(!b.soundOpen&&pose.door>.16){b.soundOpen=true;soundCue('door-open',{gain:.85});}
@@ -1202,6 +1278,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     return {...origin,heading};
   }
   function garageAction(action,id){
+    if(Number.isInteger(car.occupantLook)){toast('This vehicle still has its driver.');return false;}
     const current=garageCurrent(),plan=garagePlan(garage,current,action,id,key=>police.hasPersonal(key));
     if(!plan){toast('That ride or title is unavailable.');return false;}
     // The same safe loaded parking space must fit the replacement vehicle
@@ -1264,7 +1341,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   function personalContext(){
     return {enabled:!api.review&&!api.demoCar&&!api.storyPreview,
       blocked:!!(api.busy?.()||api.failureActive?.()||storyLayer?.working||storyLayer?.enabled&&storyLayer.story.state.active||!!sideLayer?.core?.mission||!!job||police.wanted.stars>0),
-      placed:car.placed,driving,busy:!!(boarding||entering||me.swimming||me.action),speed:chassisSpeed(car),
+      placed:car.placed,driving,busy:!!(Number.isInteger(car.occupantLook)||boarding||entering||me.swimming||me.action),speed:chassisSpeed(car),
       loaded:!!(car.placed&&loaded(car.x,car.y)),distance:Math.hypot(car.x-me.x,car.y-me.y),heightDelta:car.z-me.z,
       cash:police.cash,health:car.health,kind:car.kind,color:carColor,name:carMesh.userData.name,hasPersonal:id=>police.hasPersonal(id)};
   }
@@ -1324,7 +1401,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     if(footprint(pc.x,pc.y,heading,dims).some(([x,y])=>vehicleGroundContact(x,y,origin,contactEnv))||
        vehicleHullHit(poly,origin.z+.05,top)||
        vehicleCollisionShapes(pc.x,pc.y,origin.z,car,true).some(b=>polygonHitsPrism(poly,origin.z+.05,top,b)))return false;
-    const resume=!!pc.resumeDriving&&d<=1.25&&Math.abs(me.z-origin.z)<1.5&&!me.swimming&&!me.action;
+    const resume=!Number.isInteger(pc.occupantLook)&&!!pc.resumeDriving&&d<=1.25&&Math.abs(me.z-origin.z)<1.5&&!me.swimming&&!me.action;
     // Ordinary parked saves must not spawn a solid car into a nearby player.
     if(!resume&&capsuleHitsPrism(me.x,me.y,me.z,vehiclePrism({...pc,heading},dims,origin.z)))return false;
     pendingCar=null;
@@ -1333,6 +1410,11 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     }
     Object.assign(car,{x:pc.x,y:pc.y,z:origin.z,heading,garageId:pc.garageId??null,health:pc.health??100,vx:0,vy:0,vz:0,r:0,speed:0,steer:0,pitch:0,roll:0,engine:false,placed:true,fuelLitres:normalizedFuel(kind,pc.fuelLitres,'saved:'+pc.x+':'+pc.y),fuelEmptyNotified:false});
     carMesh.visible=true;
+    if(Number.isInteger(pc.occupantLook)&&pc.occupantLook>=0&&pc.occupantLook<128){
+      // Saved occupied vehicles are restored as such, never as an empty seat.
+      const e=graph.edges.reduce((best,q)=>!best||Math.hypot(q.from.x-car.x,q.from.y-car.y)<Math.hypot(best.from.x-car.x,best.from.y-car.y)?q:best,null);
+      seatOccupant(pc.occupantLook,{id:'saved-driver',e,s:0});
+    }
     if(resume){
       enterCar();
       Object.assign(me,{x:car.x,y:car.y,z:car.z+.3,heading:car.heading,vx:0,vy:0,vz:0,speed:0,drawZ:null,grounded:true});
@@ -1406,7 +1488,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       me.speed=me.vx=me.vy=me.vz=0;me.crouchOn=false;
       if(carBody.userData.driver)carBody.userData.driver.visible=false;
     },
-    get driving() { return driving; }, get carLinearSpeed(){return chassisSpeed(car);}, get carCenterZ(){return (car.chassisZ??car.z??me.z)+(carDims.tune?.h??CLASSES[car.kind]?.h??.55);}, get carAction(){return boarding?.pose||storyLayer.workPose()||sideLayer.workPose()||null;}, get boardingView(){return boarding?{kind:boarding.kind,side:boarding.stand.side,x:car.x,y:car.y,z:car.z,heading:car.heading,progress:boarding.t/CAR_ACTION_SECONDS}:null;}, get equipProgress(){return equipMotion>0?1-equipMotion/.52:null;}, cancelInteraction, get seat() { const e = carBody?.userData.eye; return e && [e[0], e[1] - .3, e[2]]; }, get aiming() { return !driving && !boarding && arsenal.current !== 'unarmed'; }, get timeScale() { return wheelOpen && slowmo ? .25 : 1; },
+    get occupiedOnFoot(){return !!(boarding?.occupied||boarding?.reactionLeft>0);}, get occupiedEntry(){return {seated:!!occupant,active:!!boarding?.occupied,progress:boarding?.occupied?boarding.preT/OCCUPIED_ACTION_SECONDS:0};}, get driving() { return driving; }, get carLinearSpeed(){return chassisSpeed(car);}, get carCenterZ(){return (car.chassisZ??car.z??me.z)+(carDims.tune?.h??CLASSES[car.kind]?.h??.55);}, get carAction(){return boarding?.pose||storyLayer.workPose()||sideLayer.workPose()||null;}, get boardingView(){return boarding?{kind:boarding.kind,side:boarding.stand.side,x:car.x,y:car.y,z:car.z,heading:car.heading,progress:boarding.t/CAR_ACTION_SECONDS,occupantScene:boarding.landing||null}:null;}, get equipProgress(){return equipMotion>0?1-equipMotion/.52:null;}, cancelInteraction, get seat() { const e = carBody?.userData.eye; return e && [e[0], e[1] - .3, e[2]]; }, get aiming() { return !driving && !boarding && arsenal.current !== 'unarmed'; }, get timeScale() { return wheelOpen && slowmo ? .25 : 1; },
     weaponPose, viewWeapon, get sights(){return sights;}, get wheelOpen(){return wheelOpen;}, pistol, get pistolStance() { return pistol.stance; },
     ringo, missions, story:storyLayer, personalProgression, sideMissions:sideLayer, explorer, car, traffic, cyclists, arsenal, nav, targets, command, enterCar, exitCar, releaseAt, vehicleCollisionShapes, interact, fire, items, openWheel, closeWheel, police, junctions3d, graph: () => graph, punch, inReach, strike,
     hurt: (amount, why) => police.hurt(amount, why),
@@ -1491,7 +1573,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
         while(entering.points.length>1&&Math.hypot(me.x-entering.points[0].x,me.y-entering.points[0].y)<.42)entering.points.shift();
         const p=entering.points[0],dx=p.x-me.x,dy=p.y-me.y,d=Math.hypot(dx,dy);
         ow.autoMove=d>.30?{dx:dx/d,dy:dy/d,walk:d<1.4}:null;
-        if(entering.points.length===1&&d<=.30){const stand=carDoorStand();if(stand){beginBoarding('enter',stand);return advanceBoarding(dt);}entering=null;ow.autoMove=null;toast('The door is blocked.');}
+        if(entering.points.length===1&&d<=.30){const stand=carDoorStand();if(stand&&beginBoarding('enter',stand))return advanceBoarding(dt);entering=null;ow.autoMove=null;toast('The door is blocked.');}
         else if(entering.t>7 || me.swimming || me.action || Math.hypot(me.x-car.x,me.y-car.y)>carDims.len+5){entering=null;ow.autoMove=null;toast('Could not reach the driver’s door.');}
       } else ow.autoMove=null;
       if (!driving) return false;
@@ -1551,6 +1633,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
         say(lines);
       }
       ringoMesh.visible = ringo.mode !== 'riding'; ringoSeat.visible = ringo.mode === 'riding' && (driving || boarding?.kind==='exit');
+      if(occupant&&!boarding?.occupied)drawOccupant(dt);
       if (carBody.userData.driver) carBody.userData.driver.visible = driving && !boarding && !api.firstPerson?.(); // Connor at the wheel, out of the way of their own eyes
       ringoMesh.position.copy(V3(ringo.x, ringo.y, walkGroundAt(ringo.x, ringo.y)));
       ringoMesh.rotation.y = ringo.heading + Math.PI / 2; // models face +z
@@ -1717,6 +1800,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
             action: p.state === 'down' ? 'knockdown' : p.state === 'getup' ? 'getup' : null, actionT: 1.3 - (p.getT || 0),
             talking: p.act === 'talk' || p.act === 'listen', look: p.act === 'phone' ? phoneLook(p) : p.act === 'listen' ? V3(me.x, me.y, me.z + 1.6) : null});
           pedGesture(m,p,d,dt);
+          if(p.fromVehicle&&!m.userData.pedRig.skinned){const tilt=p.state==='down'?-Math.PI/2:p.state==='getup'?-Math.PI/2*Math.max(0,p.getT/1.3):0;m.rotation.x+=(tilt-m.rotation.x)*(1-Math.exp(-dt*14));}
         }
         if (d < 30 && (d < 8 || m.visible) && !['down', 'getup'].includes(p.state)) { m.updateMatrixWorld(true); m.userData.anim.plant?.(dt, (x, z) => walkGroundAt(x, -z), {moving:speed}); }
       });
