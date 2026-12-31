@@ -64,7 +64,7 @@ console.log('Regional visual pole source IDs, dedup, tile ownership and geometry
 // Surface decals use EXACT rendered triangle heights, no altered ground,
 // collision, network link or raised mesh. Synthetic sloped tiled road and
 // raised walk prove that a visual cover cannot float across the curb.
-import {makeSurfaceSampler,planSurfaceDetails,conformSurfaceDetails,SURFACE_EPSILON,conformPaintTriangles,PAINT_EPSILON} from '../road_surface_core.mjs';
+import {makeSurfaceSampler,planSurfaceDetails,conformSurfaceDetails,SURFACE_EPSILON,conformPaintTriangles,PAINT_EPSILON,settleRoadPaint} from '../road_surface_core.mjs';
 {
 const quad=(x0,y0,x1,y1,z)=>[x0,z(x0,y0),-y0,x1,z(x1,y0),-y0,x1,z(x1,y1),-y1,
  x0,z(x0,y0),-y0,x1,z(x1,y1),-y1,x0,z(x0,y1),-y1];
@@ -133,4 +133,13 @@ console.log('Flush photographed road decals: source positions, curb support, slo
  for(let i=0;i<o.pos.length;i+=3){const x=o.pos[i],y=-o.pos[i+2],z=o.pos[i+1];assert.ok(Math.abs(z-sample.at(x,y).z-PAINT_EPSILON)<1e-6,'1.5mm paint film, no raised stripe');}
  assert.ok(o.uv.every(v=>v>=-1e-5&&v<=1+1e-5),'original paint UV interpolation');
  assert.equal(conformPaintTriangles([8,0,0,9,0,0,8,0,-1],uv,sample).triangles,0,'no markings hanging outside paved receiver');
+}
+
+{ // No increased road paint triangle count or partial edge cracks.
+ const road=makeSurfaceSampler([{kind:'road',positions:new Float32Array([0,0,0,4,0,0,0,0,-4,4,0,0,4,0,-4,0,0,-4])}]);
+ const p=new Float32Array([1,.03,-1,2,.03,-1,1,.03,-2,2,.03,-1,5,.03,-1,1,.03,-2]);
+ const r=settleRoadPaint(p,road);assert.equal(r.positions.length,p.length);assert.ok(Math.abs(r.positions[1]-PAINT_EPSILON)<1e-6);
+ assert.equal(r.positions[4],p[4]);assert.equal(r.positions[7],p[7]);assert.equal(r.positions[10],p[10]);assert.equal(r.positions[16],p[16]);
+ for(let i=0;i<p.length;i+=3){assert.equal(r.positions[i],p[i]);assert.equal(r.positions[i+2],p[i+2]);}
+ assert.equal(r.settled,1,'unsupported neighboring triangle and its shared edge unchanged');
 }

@@ -1,5 +1,5 @@
 import * as THREE from '/vendor/three.module.min.js';
-import {makeSurfaceSampler,planSurfaceDetails,conformSurfaceDetails,surfaceRoadEligible,conformPaintTriangles} from '/road_surface_core.mjs';
+import {makeSurfaceSampler,planSurfaceDetails,conformSurfaceDetails,surfaceRoadEligible,conformPaintTriangles,settleRoadPaint} from '/road_surface_core.mjs';
 
 // One shared alpha atlas: two photographed round covers, one photographed
 // grate and one subdued representative dirt patch (no geometry openings).
@@ -76,7 +76,9 @@ function material(low){
 }
 export function pavedReceiver(layers){return makeSurfaceSampler(layers.filter(l=>l.mesh).map(({mesh,kind})=>({kind,positions:mesh.geometry.attributes.position.array,indices:mesh.geometry.index?.array})));}
 export function projectPavedPaint(geo,sampler,kinds){
- if(!geo)return null;const o=conformPaintTriangles(geo.attributes.position.array,geo.attributes.uv.array,sampler,kinds);geo.dispose();if(!o.pos.length)return null;
+ if(!geo)return null;
+ if(!kinds){const o=settleRoadPaint(geo.attributes.position.array,sampler);geo.attributes.position.array.set(o.positions);geo.attributes.position.needsUpdate=true;geo.userData.paintSettled={settled:o.settled,total:o.total};geo.computeBoundingSphere();return geo;}
+ const o=conformPaintTriangles(geo.attributes.position.array,geo.attributes.uv.array,sampler,kinds);geo.dispose();if(!o.pos.length)return null;
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(o.pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(o.uv,2));g.setAttribute('normal',new THREE.Float32BufferAttribute(o.normal,3));g.computeBoundingSphere();return g;
 }
 export function addRoadSurfaceDetails(group,{layers,mapped,features,bounds,low,blocked,paint,junctions,sampler=null}){

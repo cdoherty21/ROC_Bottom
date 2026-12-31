@@ -56,11 +56,14 @@ with sync_playwright() as p:
    print(name,"car contact",car,flush=True);assert min(w["min"] for w in car["wheels"])>-.03
    if name=="after":assert car["shadow"] and car["error"]<.006,car
    car["render"]=savepic(page,name+"-car-wheels",dict(x=car["x"],y=car["y"],g=car["z"],dx=.6,dy=.62,dz=4.6,look=.55,fov=53))
-   roads=page.evaluate("""()=>{let triangles=0,area=0,calls=0;for(const c of roc3d.chunks.values()){if(!c.group)continue;c.group.traverse(q=>{if(!q.isMesh||![0xe1ddd3,0xdbb250,0x4f9a52].includes(q.material?.color?.getHex()))return;const p=q.geometry.attributes.position?.array;if(!p)return;calls++;triangles+=p.length/9;for(let i=0;i+8<p.length;i+=9)area+=Math.abs((p[i+3]-p[i])*(p[i+8]-p[i+2])-(p[i+5]-p[i+2])*(p[i+6]-p[i]))*.5;});}return{triangles,area,calls};}""")
+   roads=page.evaluate("""()=>{const byChunk={};let triangles=0,area=0,calls=0,settled=0,total=0;for(const [id,c] of roc3d.chunks){if(!c.group)continue;let q0={triangles:0,area:0,calls:0,settled:0,total:0};c.group.traverse(q=>{if(!q.isMesh||![0xe1ddd3,0xdbb250,0x4f9a52].includes(q.material?.color?.getHex()))return;const p=q.geometry.attributes.position?.array;if(!p)return;q0.calls++;q0.triangles+=p.length/9;q0.settled+=q.geometry.userData.paintSettled?.settled||0;q0.total+=p.length/3;for(let i=0;i+8<p.length;i+=9)q0.area+=Math.abs((p[i+3]-p[i])*(p[i+8]-p[i+2])-(p[i+5]-p[i+2])*(p[i+6]-p[i]))*.5;});byChunk[id]=q0;triangles+=q0.triangles;area+=q0.area;calls+=q0.calls;settled+=q0.settled;total+=q0.total;}return{triangles,area,calls,settled,total,byChunk};}""")
    print(name,"roads paint",roads,flush=True)
    report[name]={"roads":roads,"plane":plane,"taxi":taxi,"air":air,"drive":drive,"car":car,"errors":errors};(out/"result.json").write_text(json.dumps(report,indent=2));assert not errors,errors
    if name=="after":
     assert abs(plane["paintTotalArea"]/report["before"]["plane"]["paintTotalArea"]-1)<.015,(plane,report["before"]["plane"])
-    assert roads["triangles"]<report["before"]["roads"]["triangles"]*1.3,("excess road paint triangles",roads,report["before"]["roads"])
-    assert abs(roads["area"]/report["before"]["roads"]["area"]-1)<.015,(roads,report["before"]["roads"])
+    old=report["before"]["roads"]["byChunk"];shared=set(old)&set(roads["byChunk"]);assert len(shared)>=4
+    for id in shared:
+     a,b=old[id],roads["byChunk"][id];assert a["triangles"]==b["triangles"] and a["calls"]==b["calls"] and abs(a["area"]-b["area"])<.00001,(id,a,b)
+    assert roads["settled"]>0,roads
+    print("Matched road paint topology preserved",len(shared),"tiles",sum(old[x]["triangles"] for x in shared),"triangles",sum(roads["byChunk"][x]["settled"] for x in shared),"settled vertices",flush=True)
   finally:b.close();server.shutdown()
