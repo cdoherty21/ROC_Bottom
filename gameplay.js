@@ -1,3 +1,4 @@
+import {gregSnowActive,gregDrivewayCandidates,gregPosition,gregAdvance} from './greg_worker_core.mjs';
 import {trafficLaneOffsets,lanePoint,makeTrafficTurn,trafficTurnPoint,approachSpeed,trafficPose,angleDelta} from './traffic_motion.mjs';
 import {AmbientStops, shopStop, publicRoutineStops, activeAmbientVenues, visitDwell} from './ambient_stops.mjs';
 import {BLOCKS, PLACES} from './street_activity.mjs';
@@ -1130,12 +1131,25 @@ export class Traffic {
       park:this.localLife.park,commerce:this.localLife.commerce,homes:this.localLife.homes,rain:ctx.rain}):
       Math.min(this.maxPeds,Math.max(1,Math.round(this.maxPeds*dens.peds*activity)));
     this.populationTarget={cars:maxCars,peds:maxPeds};
-    const carCount = this.cars.reduce((n, c) => n + !c.bus, 0);
+    let carCount = this.cars.reduce((n, c) => n + !c.bus, 0);
+    if(this.regional&&gregSnowActive(ctx)&&ctx.gregDriveAllowed&&carCount<Math.max(1,ctx.carCap??this.maxCars)&&this.t>=(this.gregNext||0)){
+      this.gregNext=this.t+15+this.carRand()*23;
+      const active=this.cars.filter(c=>c.gregJob),cap=Math.min(2,ctx.gregCap??1);
+      if(active.length<cap){
+        const options=gregDrivewayCandidates(this.g,P,ctx.gregDriveAllowed).filter(j=>!active.some(c=>c.gregJob.key===j.key)&&!this.gregDone?.has(j.key)&&this.carSpawnClear({x:j.start[0],y:j.start[1]},ctx,15));
+        if(options.length){
+          const j=options[Math.floor(this.carRand()*options.length)],p=gregPosition(j,0),id='greg-plow-'+this.nextId++;
+          this.cars.push({id,kind:'plow',e:j.e,s:0,...p,speed:0,wait:0,color:0,fuelLitres:initialFuel('plow',id),gregJob:{...j,s:0,phase:'forward',dwell:0}});carCount++;
+        }
+      }
+    }
+    if(this.gregDay!==this.day){this.gregDone?.clear();this.gregDay=this.day;}
+
     // Population responds to time of day even if the player waits in one place.
     // Never remove a car the player can see, or remove them all on one frame.
     if ((carCount > maxCars || this.regional&&carCount>=maxCars) && this.maxCars > 0 && this.t >= (this.nextRetire || 0)) {
       this.nextRetire=this.t+.5;
-      const retiring = this.cars.find(c => !c.bus && Math.hypot(c.x - P.x, c.y - P.y) > (carCount>maxCars?100:165) && ctx.hidden(c.x, c.y));
+      const retiring = this.cars.find(c => !c.bus && !c.gregJob && Math.hypot(c.x - P.x, c.y - P.y) > (carCount>maxCars?100:165) && ctx.hidden(c.x, c.y));
       if (retiring) { this.cars.splice(this.cars.indexOf(retiring), 1); this.nextRetire = this.t + 1.2; }
     } else if (carCount < maxCars && this.t >= (this.nextCarSpawn || 0)) {
       this.nextCarSpawn = this.t + .35;
@@ -1199,6 +1213,22 @@ export class Traffic {
     const turnOwners=new Map();
     for(const c of this.cars)if(c.turning&&c.plan?.curve&&!turnOwners.has(c.e.to.k))turnOwners.set(c.e.to.k,c.id);
     for (const c of this.cars) {
+      if(c.gregJob){
+        const j=c.gregJob,prior={...c};
+        // If the snow stops, cancel the forward pass and back safely out.
+        if(!gregSnowActive(ctx)&&j.phase==='forward')j.phase='reverse';
+        if(j.phase==='done'){if(ctx.hidden(c.x,c.y))c.gone=true;continue;}
+        const event=gregAdvance(c,dt,(next,from)=>{
+          if(!ctx.gregDriveAllowed?.(next.x,next.y,next.heading))return false;
+          if(obstacles.some(o=>o.id!==c.id&&Math.hypot(next.x-o.x,next.y-o.y)<(o.r||.5)+5&&Math.hypot(next.x-o.x,next.y-o.y)<Math.hypot(from.x-o.x,from.y-o.y)+.01))return false;
+          return !ctx.carMotionAllowed||ctx.carMotionAllowed({...c,...next},from);
+        });
+        if(event&&(!j.lastMark||Math.hypot(c.x-j.lastMark.x,c.y-j.lastMark.y)>.85)){
+          j.lastMark={x:c.x,y:c.y};this.events.push({type:'greg-plow',x:c.x,y:c.y,heading:c.heading});
+        }
+        if(j.phase==='done'){this.events.push({type:'greg-job-complete',key:j.key});(this.gregDone??=new Set()).add(j.key);if(this.gregDone.size>100)this.gregDone.delete(this.gregDone.values().next().value);}
+        trafficPose(c,prior,dt);continue;
+      }
       c.kind ||= c.bus?'bus':TRAFFIC_MIX[(Number(String(c.id).replace(/\D/g,''))||0)%TRAFFIC_MIX.length];
       initializeFuel(c,this.fuelSeed+':'+c.id);const beforeSpeed=c.speed;
       const lane=laneFor(c.e,c),remaining=c.e.len-c.s;
