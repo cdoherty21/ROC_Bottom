@@ -1,0 +1,139 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-31",
+  "use": "City recreation center",
+  "address": "700 North Street",
+  "built": "1973",
+  "about": "A city recreation center with a gym, a playground and ball courts. Named for David F. Gantt, who served the neighborhood in the State Assembly.",
+  "tenants": [
+   {
+    "name": "David F. Gantt R-Center",
+    "kind": "City of Rochester recreation center",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "Panels, band and sign from one photograph and the architect's picture; roof and gym from the State aerial. North and east sides are estimates. The painted suns are left out.",
+  "sources": [
+   "https://dewolffarchitects.wordpress.com/2013/09/20/david-f-gantt-community-center/",
+   "https://m.yelp.com/biz/david-f-gantt-r-center-rochester"
+  ],
+  "signs": {
+   "n1": {
+    "text": "David F. Gantt",
+    "style": "letters",
+    "fg": "#24424a",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "n2": {
+    "text": "Community Center",
+    "style": "letters",
+    "fg": "#24424a",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "s1": {
+    "text": "DAVID F. GANTT",
+    "style": "letters",
+    "fg": "#e9e2cf",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "s2": {
+    "text": "COMMUNITY",
+    "style": "letters",
+    "fg": "#e9e2cf",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "s3": {
+    "text": "CENTER",
+    "style": "letters",
+    "fg": "#e9e2cf",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://m.yelp.com/biz/david-f-gantt-r-center-rochester",
+   "credit": "Yelp (looked at only)",
+   "shows": "Red panels, teal band and name sign"
+  },
+  {
+   "url": "https://dewolffarchitects.wordpress.com/2013/09/20/david-f-gantt-community-center/",
+   "credit": "DeWolff Partnership (looked at only)",
+   "shows": "Front toward the parking lot"
+  },
+  {
+   "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer",
+   "credit": "NYS ITS Geospatial Services (looked at only)",
+   "shows": "Roofs from the air"
+  }
+ ],
+ "evidence": "One photograph, one architect picture, OSM outline, LiDAR height, State aerial.",
+ "views": {
+  "gantt-sign": {
+   "note": "At the name sign, as in the photograph",
+   "x": -51,
+   "y": 1945.5,
+   "h": 1.7,
+   "yaw": 318,
+   "pitch": 4,
+   "fov": 72,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "gantt-front": {
+   "note": "From the parking lot",
+   "x": -38,
+   "y": 1978,
+   "h": 1.7,
+   "yaw": 245,
+   "pitch": 4,
+   "fov": 78,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "gantt-air": {
+   "note": "From above",
+   "x": -62,
+   "y": 1935,
+   "h": 34,
+   "yaw": 308,
+   "pitch": -28,
+   "fov": 66,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

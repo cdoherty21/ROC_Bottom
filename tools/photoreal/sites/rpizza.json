@@ -1,0 +1,118 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-31",
+  "use": "Pizza shop",
+  "address": "695 North Street",
+  "built": "",
+  "about": "A neighborhood pizza shop for pizza, wings and subs, painted lime green. RSF is next door.",
+  "tenants": [
+   {
+    "name": "R Pizzeria",
+    "kind": "Pizza, wings and subs",
+    "where": "ground floor",
+    "status": "open"
+   }
+  ],
+  "evidence": "Storefront from a 2009 photograph, when it was blue; today's lime green from the owner of this game. Upper floor, sides and roof are estimates. No emblem.",
+  "sources": [
+   "https://rpizzeria.com/",
+   "http://rochesternypizza.blogspot.com/2009/09/r-pizzeria-north.html"
+  ],
+  "signs": {
+   "name": {
+    "text": "R PIZZERIA",
+    "style": "letters",
+    "fg": "#c22a26",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "sub": {
+    "text": "TAKEOUT · DELIVERY",
+    "style": "letters",
+    "fg": "#2a2a2a",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "open": {
+    "text": "OPEN",
+    "style": "letters",
+    "fg": "#ff4a3a",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "http://rochesternypizza.blogspot.com/2009/09/r-pizzeria-north.html",
+   "credit": "The Rochester NY Pizza Blog (looked at only)",
+   "shows": "Storefront in 2009"
+  },
+  {
+   "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer",
+   "credit": "NYS ITS Geospatial Services (looked at only)",
+   "shows": "Roofs from the air"
+  }
+ ],
+ "evidence": "One photograph, State aerial, what the owner knows.",
+ "views": {
+  "rpizza-front": {
+   "note": "Across North Street, as in the photograph",
+   "x": -68.5,
+   "y": 1981.5,
+   "h": 1.7,
+   "yaw": 70,
+   "pitch": 7,
+   "fov": 74,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "rpizza-corner": {
+   "note": "From the corner, RSF behind",
+   "x": -76,
+   "y": 1970,
+   "h": 1.7,
+   "yaw": 18,
+   "pitch": 8,
+   "fov": 72,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "rpizza-air": {
+   "note": "From above with RSF",
+   "x": -62,
+   "y": 1972,
+   "h": 20,
+   "yaw": 52,
+   "pitch": -24,
+   "fov": 70,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

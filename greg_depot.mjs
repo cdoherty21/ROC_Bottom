@@ -11,11 +11,11 @@ export const contains=(r,x,y)=>x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3];
 export const depotCleared=(x,y)=>contains(GREG_DEPOT.yard,x,y)||contains(GREG_DEPOT.drive,x,y);
 export const gregDoorNear=(x,y)=>Math.hypot(x-GREG_DEPOT.entrance[0],y-GREG_DEPOT.entrance[1])<2.6;
 const rect=(x,y,w,d)=>[[x-w/2,y-d/2],[x+w/2,y-d/2],[x+w/2,y+d/2],[x-w/2,y+d/2]];
-export function buildGregDepot(T,{bounds,ground,group,addSupport,disposables,colliders,roadMaterial,snowify,low}){
+export function buildGregDepot(T,{bounds,ground,group,addSupport,disposables,colliders,roadMaterial,snowify,low,makePlow}){
  const p=GREG_DEPOT,[a,b,c,d]=bounds;
  if(p.yard[0]>c||p.yard[2]<a||p.yard[1]>d||p.yard[3]<b)return;
  const owns=(x,y)=>x>=a&&x<c&&y>=b&&y<d;
- const bags=new Map(),mat=(color)=>{let m=bags.get(color);if(!m){m={boxes:[],cyl:[],material:new T.MeshStandardMaterial({color,roughness:.87})};bags.set(color,m);disposables.push(m.material);}return m;};
+ const bags=new Map(),mat=(color)=>{let m=bags.get(color);if(!m){m={boxes:[],cyl:[],material:new T.MeshStandardMaterial({color,roughness:.87})};if(color===0x323c44)snowify?.(m.material,.95);bags.set(color,m);disposables.push(m.material);}return m;};
  const box=(x,y,z,w,h,l,color,rot=0)=>mat(color).boxes.push([x,y,z,w,h,l,rot]);
  const cylinder=(x,y,z,w,h,l,color)=>mat(color).cyl.push([x,y,z,w,h,l,0]);
  const slab=(x,y,w,l,h)=>{const r=rect(x,y,w,l),base=ground(x,y);colliders.push({f:{id:'greg-depot',kind:'building',tags:{}},rings:[r],box:[x-w/2,y-l/2,x+w/2,y+l/2],base:base-.1,top:base+h});};
@@ -56,27 +56,34 @@ export function buildGregDepot(T,{bounds,ground,group,addSupport,disposables,col
  const tex=new T.CanvasTexture(sign);tex.colorSpace=T.SRGBColorSpace;const sm=new T.MeshBasicMaterial({map:tex}),sg=new T.PlaneGeometry(8,1.5),so=new T.Mesh(sg,sm);so.rotation.y=Math.PI;so.position.set(wx,z+5.1,-n-.23);group.add(so);disposables.push(tex,sm,sg);
  for(const x of [11219,11241]){box(x,wy,z+6.5,2.1,.8,1.7,0x9a9d99);box(x,wy,z+6.95,2.2,.12,1.8,0x444a4d);}
  }
- // Original robust fleet geometry assembled into material/shape batches. Each
- // cab, blade, beacon, chassis, tyres and dump box is distinguishable at street level.
+ // The existing detailed snowplow model includes real cab glass, mirrors,
+ // wheel arches, tyres, amber beacons, steel dump body, curved blade and
+ // push arms. Reuse shared mesh/material buffers instead of toy block trucks.
+ // Each parked rig is seated on the actual rendered wheel-support grade.
+ const fleetBatches=new Map();group.userData.gregRigs=[];
  for(const [i,[x,y]] of p.rigs.entries())if(owns(x,y)){
- const z=g0(x,y),paint=i%2?0xc48c28:0xd0d2ce;
- box(x,y,z+.68,2.36,.48,5.65,0x383a38);
- box(x,y+1.1,z+1.58,2.17,1.65,2.25,paint);
- box(x,y+2.18,z+1.91,1.82,.72,.12,0x263c47);
- box(x,y+.68,z+1.92,1.82,.66,.12,0x263c47);
- for(const dx of [-1.1,1.1])box(x+dx,y+1.2,z+1.9,.055,.65,1.16,0x344e5a);
- box(x,y-1.32,z+1.25,2.15,1.12,2.9,0x79868c);
- for(let k=0;k<5;k++)for(const dx of [-1.09,1.09])box(x+dx,y-2.5+k*.53,z+1.25,.085,.94,.12,0x444d51);
- box(x,y-1.32,z+1.86,2,.11,2.72,0x99998c);
- box(x,y+2.4,z+.88,2.12,.43,.16,0x343a3e);
- for(const dx of [-.74,.74])box(x+dx,y+2.5,z+1.08,.42,.15,.07,0xe1e4db);
- box(x,y+1.1,z+2.53,.85,.18,.22,0xfab42b);
- for(const yy of [-1.83,1.72])for(const dx of [-1.05,1.05]){cylinder(x+dx,y+yy,z+.49,.43,1.02,1.02,0x24282a);cylinder(x+1.22*Math.sign(dx),y+yy,z+.49,.08,.51,.51,0x9da5a6);}
- // Broad curved plow face represented by 3 overlapping steel sections.
- box(x,y+3.05,z+.45,2.9,.14,.19,0x40474a);
- for(let k=0;k<3;k++)box(x,y+3.08+k*.11,z+.53+k*.24,2.9,.28,.14,0xe0a526);
- box(x,y+2.82,z+.65,.18,.64,.8,0x40474a);
- slab(x,y+.25,2.95,6.5,2.8);
+  const paint=i%2?0xcb972f:0xd8dcde,rig=makePlow(paint,i),radius=rig.userData.dims.wheelR;
+  const samples=rig.userData.wheels.map(w=>({lx:w.position.x,lz:w.position.z,h:g0(x-w.position.x,y+w.position.z)}));
+  const mean=(v,k)=>v.reduce((sum,o)=>sum+o[k],0)/v.length;
+  const ahead=samples.filter(w=>w.lz>0),rear=samples.filter(w=>w.lz<0),left=samples.filter(w=>w.lx>0),right=samples.filter(w=>w.lx<0);
+  const front=mean(ahead,'h'),back=mean(rear,'h'),sx=(mean(left,'h')-mean(right,'h'))/(mean(left,'lx')-mean(right,'lx')),sz=(front-back)/(mean(ahead,'lz')-mean(rear,'lz'));
+  const z=mean(samples,'h')-sx*mean(samples,'lx')-sz*mean(samples,'lz');
+  const roll=Math.atan(sx),pitch=-Math.atan(sz),q=new T.Quaternion().setFromEuler(new T.Euler(pitch,Math.PI,roll,'YXZ'));
+  const world=new T.Matrix4().compose(new T.Vector3(x,z,-y),q,new T.Vector3(1,1,1));
+  rig.updateMatrixWorld(true);const contacts=rig.userData.wheels.map(w=>{const v=w.position.clone();v.y-=radius;v.applyMatrix4(world);return v.y-g0(v.x,-v.z);});
+  group.userData.gregRigs.push({x,y,contacts});
+  rig.traverse(o=>{if(!o.isMesh||Array.isArray(o.material))return;
+   const key=o.geometry.uuid+'|'+o.material.uuid;
+   if(!fleetBatches.has(key))fleetBatches.set(key,{geometry:o.geometry,material:o.material,matrices:[]});
+   fleetBatches.get(key).matrices.push(new T.Matrix4().multiplyMatrices(world,o.matrixWorld));
+  });
+  const box=rect(x,y+.53,3.55,8.2),base=Math.min(front,back)-.26;
+  colliders.push({f:{id:'greg-plow-rig-'+i,kind:'barrier',tags:{}},rings:[box],box:[x-1.775,y+.53-4.1,x+1.775,y+.53+4.1],base,top:Math.max(front,back)+3.2});
+ }
+ for(const {geometry,material,matrices} of fleetBatches.values()){
+  const mesh=new T.InstancedMesh(geometry,material,matrices.length);
+  matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.computeBoundingSphere();mesh.receiveShadow=true;mesh.castShadow=!low;mesh.name='greg-depot-fleet';group.add(mesh);
+  // Car geometry and materials belong to the existing vehicle cache, not to this streamed chunk.
  }
  for(const [x,y] of p.bins)if(owns(x,y)){
  const z=g0(x,y);box(x,y-2.7,z+1.15,10,2.3,.45,0xa9a098);
