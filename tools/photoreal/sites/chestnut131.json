@@ -1,0 +1,100 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-31",
+  "use": "Office building",
+  "address": "131 Chestnut Street",
+  "built": "",
+  "about": "An office building of pale panels with tall slits for windows, at the corner of East Broad Street.",
+  "tenants": [
+   {
+    "name": "131 Chestnut Street",
+    "kind": "Office building",
+    "where": "whole building",
+    "status": "tenants not listed"
+   }
+  ],
+  "evidence": "South and east sides from a photograph by the owner of this game, December 31, 2026; roof from the State aerial. North and west sides are estimates.",
+  "sources": [
+   "https://www.propertyshark.com/mason/Property/138715695/131-Chestnut-St-Rochester-NY-14614/"
+  ],
+  "signs": {
+   "name": {
+    "text": "131 CHESTNUT ST.",
+    "style": "letters",
+    "fg": "#2a2d30",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "credit": "Owner of this game, December 31, 2026",
+   "shows": "South and east sides from Broad and Chestnut"
+  },
+  {
+   "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer",
+   "credit": "NYS ITS Geospatial Services (looked at only)",
+   "shows": "Roofs from the air"
+  }
+ ],
+ "evidence": "One photograph, OSM outline, LiDAR height, State aerial.",
+ "views": {
+  "chestnut131-corner": {
+   "note": "From Broad and Chestnut, as in the photograph",
+   "x": -578,
+   "y": 150,
+   "h": 1.7,
+   "yaw": 38,
+   "pitch": 8,
+   "fov": 56,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "chestnut131-broad": {
+   "note": "Along Broad Street",
+   "x": -640,
+   "y": 150,
+   "h": 1.7,
+   "yaw": 325,
+   "pitch": 10,
+   "fov": 70,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "chestnut131-air": {
+   "note": "From the air",
+   "x": -570,
+   "y": 130,
+   "h": 45,
+   "yaw": 50,
+   "pitch": -30,
+   "fov": 60,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}
