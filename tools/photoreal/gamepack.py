@@ -266,6 +266,9 @@ def lettering(key):
     return dict(signs=out)
 
 CELL = 1024                                                                     # metres; the game loads the list of buildings one square at a time
+SKYLINE = {'xerox', 'metropolitan', 'legacy', 'firstfed', 'fivestar', 'hyatt', 'timessq', 'casino'}   # the towers that make the city recognizable from the river and the highways
+
+
 def cells():
     """photoreal/cells/<i>_<j>.json: everything the game must know about a building before it draws one, by map square."""
     C = {}; paved = paving() if (MAP/'chunks').exists() else {}; (OUT/'cells').mkdir(exist_ok=True); [f.unlink() for f in (OUT/'cells').glob('*.json')]
@@ -276,11 +279,12 @@ def cells():
         if q.get('clear') and k not in HOMES: m['clear'] = [[[round(q['origin'][0]+x*e-y*g, 2), round(q['origin'][1]+x*g+y*e, 2)] for x, y in [*c, c[0]]] for c in q['clear']]   # porches and drive-throughs: open to walk in, but no tree may stand there
         for s, z in zip(m['solids'], q.get('feet', ())): s['foot'] = z                       # homes on a slope each start at their own ground, not at the first home's
         if q.get('unmapped'): m['unmapped'] = True                                    # not in OpenStreetMap: the game adds the outline itself
+        if q.get('landmark') or k in SKYLINE: m['landmark'] = True                                    # part of the skyline: its plain version is drawn much farther out
         own = PLACES.get(k)
         if own is None: raise SystemExit(f'{k}: write what is in this building in places.json first')
         m['place'] = {n: v for n, v in own.items() if n != 'signs'}; xs, ys = zip(*[p for q in m['solids'] for p in q['ring']]); C.setdefault((math.floor(sum(xs)/len(xs)/CELL), math.floor(sum(ys)/len(ys)/CELL)), []).append(m)
     for (i, j), v in C.items(): json.dump(v, open(OUT/f'cells/{i}_{j}.json', 'w'), separators=(',', ':'))
-    json.dump(dict(format=2, cell=CELL, cells=[f'{i}_{j}' for i, j in sorted(C)], count=sum(map(len, C.values()))), open(OUT/'index.json', 'w'), separators=(',', ':')); print('cells', len(C), 'buildings', sum(map(len, C.values())))
+    json.dump(dict(format=2, cell=CELL, cells=[f'{i}_{j}' for i, j in sorted(C)], landmarks=[f'{i}_{j}' for i, j in sorted(C) if any(m.get('landmark') for m in C[i, j])], count=sum(map(len, C.values()))), open(OUT/'index.json', 'w'), separators=(',', ':')); print('cells', len(C), 'buildings', sum(map(len, C.values())))
 
 if __name__ == '__main__':
     names = [a for a in sys.argv[1:] if a in SITES]; force = bool(names) or QUICK

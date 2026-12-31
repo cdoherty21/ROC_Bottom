@@ -1,0 +1,268 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-31",
+  "use": "College and training center",
+  "address": "161 Chestnut Street",
+  "built": "",
+  "about": "An office block remade for the Rochester Educational Opportunity Center, which offers free classes and job training and is run by SUNY Brockport.",
+  "tenants": [
+   {
+    "name": "SUNY Rochester Educational Opportunity Center",
+    "kind": "Free classes and job training",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "Lot side and corner from two photographs by the owner of this game, December 31, 2026, and three more; roof and the low curved front from the State aerial. South and west sides are estimates. The crest and the advertising screen are left out.",
+  "sources": [
+   "https://www.liro.com/projects/rochester-educational-opportunity-center/",
+   "https://rbj.net/2023/02/23/rochester-eoc-expands-tuition-free-programs-for-underserved-area-students/"
+  ],
+  "signs": {
+   "eoc": {
+    "text": "SUNY Rochester EOC",
+    "style": "letters",
+    "fg": "#ffffff",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "port": {
+    "text": "SUNY BROCKPORT",
+    "style": "letters",
+    "fg": "#2c5a41",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "n1": {
+    "text": "ROCHE",
+    "style": "letters",
+    "fg": "#ffffff",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "n2": {
+    "text": "STER",
+    "style": "letters",
+    "fg": "#ffffff",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "n3": {
+    "text": "EDUCA",
+    "style": "letters",
+    "fg": "#ffffff",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "n4": {
+    "text": "TIONAL",
+    "style": "letters",
+    "fg": "#ffffff",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "n5": {
+    "text": "OPPOR",
+    "style": "letters",
+    "fg": "#ffffff",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "n6": {
+    "text": "TUNITY",
+    "style": "letters",
+    "fg": "#ffffff",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "n7": {
+    "text": "CENTER",
+    "style": "letters",
+    "fg": "#ffffff",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "w1": {
+    "text": "LIFE LONG LEARNING",
+    "style": "letters",
+    "fg": "#ffffff",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "w2": {
+    "text": "HONESTY",
+    "style": "letters",
+    "fg": "#ffffff",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "w3": {
+    "text": "INTEGRITY",
+    "style": "letters",
+    "fg": "#ffffff",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "w4": {
+    "text": "INNOVATION",
+    "style": "letters",
+    "fg": "#ffffff",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "w5": {
+    "text": "COMMUNITY",
+    "style": "letters",
+    "fg": "#ffffff",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "w6": {
+    "text": "PRIDE",
+    "style": "letters",
+    "fg": "#ffffff",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "credit": "Owner of this game, December 31, 2026",
+   "shows": "Corner and lot side from Court Street"
+  },
+  {
+   "credit": "Owner of this game, December 31, 2026",
+   "shows": "Name signs, planter wall and pole signs"
+  },
+  {
+   "url": "https://www.liro.com/wp-content/uploads/2019/09/09_65_106_N4-1000x750.jpg",
+   "credit": "LiRo (looked at only)",
+   "shows": "Curved wall and entrance"
+  },
+  {
+   "url": "https://www.liro.com/wp-content/uploads/2019/09/09_65_106-1000x750.jpg",
+   "credit": "LiRo (looked at only)",
+   "shows": "Channel-glass pavilion"
+  },
+  {
+   "url": "https://rbj.net/files/2023/02/Rochester-EOC.jpg",
+   "credit": "Rochester Business Journal (looked at only)",
+   "shows": "Corner, column and canopy"
+  },
+  {
+   "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer",
+   "credit": "NYS ITS Geospatial Services (looked at only)",
+   "shows": "Roofs from the air"
+  }
+ ],
+ "evidence": "Five photographs, OSM outline, LiDAR height, State aerial.",
+ "views": {
+  "eoc-corner": {
+   "note": "From Court and Chestnut, as in the photograph",
+   "x": -579,
+   "y": 152,
+   "h": 1.7,
+   "yaw": 163,
+   "pitch": 9,
+   "fov": 62,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "eoc-front": {
+   "note": "From the parking lot",
+   "x": -603,
+   "y": 128,
+   "h": 1.7,
+   "yaw": 178,
+   "pitch": 14,
+   "fov": 80,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "eoc-entrance": {
+   "note": "At the entrance, as in the photograph",
+   "x": -572,
+   "y": 100,
+   "h": 1.7,
+   "yaw": 110,
+   "pitch": 17,
+   "fov": 80,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "eoc-pavilion": {
+   "note": "Glass pavilion",
+   "x": -655,
+   "y": 108,
+   "h": 1.7,
+   "yaw": 223,
+   "pitch": 14,
+   "fov": 80,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "eoc-air": {
+   "note": "From the air",
+   "x": -565,
+   "y": 150,
+   "h": 50,
+   "yaw": 150,
+   "pitch": -34,
+   "fov": 62,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

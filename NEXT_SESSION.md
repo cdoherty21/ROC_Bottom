@@ -63,6 +63,7 @@ December 31: `rooftop_core.mjs` puts estimated equipment and edges on every gene
 December 30, late night: `bauschlib` (Bausch & Lomb library). Before building, check `tools/photoreal/sites/` for an existing key: `villagehall` was rebuilt by mistake and had to be merged.
 
 December 31, morning: `geva`, `welcome` (the arch over South Clinton Avenue, asked for by the owner), `planetarium`, `bonnieclyde` (58 South Main Street, Fairport, from the owner's photograph). Still waiting for photographs in Fairport: 41 and 70 South Main Street. Good references already exist for the Auditorium Theatre (885 East Main Street) and the Main Street Armory (900 East Main Street).
+December 31, afternoon: `esl`, `eoc` (owner's photographs), `jail` (a busted player now wakes at its door) and `dsbridge` (the Douglass-Anthony arches). Skyline: towers named in `SKYLINE` (`gamepack.py`) and sites with `landmark=True` show their finished models far beyond the streamed streets, and the haze now follows the longer sightline. Bridge decks: humps, mid-air dips and barriers inside a merging deck are repaired in `road_grade_core.mjs`. Next from the owner's photographs: 131 Chestnut Street and the Martin Luther King Jr. Park space frame.
 
 The rest of this file is about the older local game.
 

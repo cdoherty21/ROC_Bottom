@@ -4,7 +4,7 @@ Made by `python3 tools/photoreal/status.py`; do not edit by hand. The same mark 
 
 | Mark | Meaning | Count |
 |---|---|---|
-| Built from real pictures | At least the main front follows photographs or video of that building | 119 buildings, 0 homes |
+| Built from real pictures | At least the main front follows photographs or video of that building | 123 buildings, 0 homes |
 | Estimate | Real outline, style, year and size from public records; no picture was used for its looks | 8435 homes |
 | Invented | Made for the story | 1 |
 | Plain map shape | Not built yet | everything else |
@@ -891,6 +891,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Connor's House (`crescent`) | The back, the east end and the depth of the side porch are estimates. |
 | Court Street Garage (`courtgarage`) | Bays west of the skyway repeat the photographed ones. The skyway is missing and the back is an estimate. |
 | Crossroads Building (`crossroads`) | The north and east sides and the roof are estimates. |
+| ESL Federal Credit Union (`esl`) | South and west walls are estimates. |
 | East End Garage (`eastendgarage`) | Where the entrances sit along Scio Street is worked out from the stair heads and is an estimate, like the Swan Street side and the south end. |
 | East Main Street, Stone to Clinton (`mainblock`) | The fence round the cleared lot is an estimate. |
 | Eastman Theatre and School of Music (`eastman`) | its street doors are estimates. The rear, the alley side, the stage house and the roofs are estimates from laser heights. Carving is simplified and the poster cases are empty. |
@@ -907,6 +908,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | First National Bank Building (`firstnational`) | The parts behind the hall are estimates. The gable eagle is simplified and the tablet over the door is blank because its words cannot be read. |
 | Fitch Building (Murphy's Law) (`murphys`) | The northern half of the Alexander Street side repeats the pattern and is an estimate, as is the back. |
 | Five Star Bank Plaza (`fivestar`) | north and east repeat them. The number and depth of pale precast ribs, recessed louvred crown backing and the ground-floor glass are estimates. The sign is plain illuminated sans-serif lettering with a narrow dark return, estimated; |
+| Frederick Douglass-Susan B. Anthony Memorial Bridge (`dsbridge`) | Member sizes, foundations and the underside are estimates. |
 | Gateway Apartments (`gateway`) | The wording over the main door, rear, west wall and roof are estimates. |
 | Geva Theatre Center (`geva`) | The west wall is an estimate. |
 | Gibbs Place, 35 Chestnut Street (`chestnut35`) | South and west walls are estimates. |
@@ -927,6 +929,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | M. Dolores Denman Courthouse (`appellate`) | The Cutler Building front is only seen at a steep angle, so its window spacing and shop fronts are estimates. The rear is an estimate. |
 | Monroe Building (`monroe`) | the west side and roof are estimates. |
 | Monroe County Crime Laboratory (`crimelab`) | The south and east sides, the roof and small sizes are estimates. |
+| Monroe County Jail and Public Safety Building (`jail`) | Court, south and plaza sides, and the exact place of the door along Plymouth Avenue, are estimates. |
 | Monroe County Office Building (`county`) | The Irving Place side repeats Fitzhugh Street; it, the back and the roof are estimates. |
 | National Company Building (`national`) | Sign places are estimates. |
 | Old City Hall (`cityhall`) | the north side, chimney positions and roof deck are estimates. |
@@ -944,6 +947,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Rochester Savings Bank (`savingsbank`) | Carving, medallions and the bronze scrollwork are simplified. The far bays, the west side beyond the bend, the back and the roof are estimates. |
 | Royal Cafe (`royalcafe`) | Sides and back are estimates. |
 | Rundel Memorial Library (`rundel`) | South side, roof parts, planting and steps are estimates. |
+| SUNY Rochester Educational Opportunity Center (`eoc`) | South and west sides are estimates. |
 | Seneca Building (`seneca`) | Lettering is plain and its place is an estimate. |
 | Shorts Bar & Grill (`shorts`) | The door's place, the gable above the porch and the side and back walls are estimates. |
 | Sibley Square (`sibley`) | Which bay the banks, the gallery and the grocery use is an estimate. |

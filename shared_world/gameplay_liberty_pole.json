@@ -412,13 +412,19 @@
   }
  ],
  "facilities": {
-  "evidence": "Positions are OpenStreetMap feature centroids from the local snapshot (game metres); the player wakes on the nearest street to each. Hospitals are those tagged emergency=yes.",
+  "evidence": "Positions are OpenStreetMap feature centroids from the local snapshot (game metres); the player wakes on the nearest street to each, or at its door where one is given. Hospitals are those tagged emergency=yes.",
   "jail": {
    "name": "Monroe County Jail",
    "x": -1454,
    "y": -14,
    "osm": "osm-node-1243480558",
-   "address": "130 South Plymouth Avenue"
+   "address": "130 South Plymouth Avenue",
+   "door": {
+    "x": -1470.53,
+    "y": -29.66,
+    "heading": -2.853,
+    "note": "Landing outside the jail door (tools/photoreal/sites/jail.py), facing the street"
+   }
   },
   "hospitals": [
    {

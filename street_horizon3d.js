@@ -6,7 +6,7 @@ import {CELL,TILE,cellId,tileKey,streetHorizonProfile,streetHorizonPlan,decodeSt
 // detail, collision and region limits do not change. Fetch existing lightweight
 // far bundles only near the player's cell, and retain a bounded number.
 const palette=[0x77726a,0x696f73,0x8c8170,0x544c42,0x745348,0x555f65].map(c=>new THREE.Color(c));
-export function createStreetHorizon({scene,world,low,workstation=false,grass,nearTerrain=()=>null}){
+export function createStreetHorizon({scene,world,low,workstation=false,grass,nearTerrain=()=>null,covered}){
   const root=new THREE.Group();root.name='street-horizon';root.visible=false;scene.add(root);
   const profile=streetHorizonProfile(low,workstation),valid=new Set((world?.chunks||[]).map(c=>typeof c==='string'?c:c.id).filter(id=>id?.startsWith('256:')));
   const tiles=new Map(),listed=new Set(),boxGeo=new THREE.BoxGeometry(1,1,1).translate(0,.5,0);
@@ -139,7 +139,7 @@ export function createStreetHorizon({scene,world,low,workstation=false,grass,nea
       else if(t.data){clearMeshes(t);t.signature='';t.group.visible=false;}
     }
     const near=(i,j)=>loaded.has(cellId(i,j))?nearTerrain(cellId(i,j)):null;
-    const selected=chooseHorizonBuildings(new Map([...tiles].filter(([k])=>wantSet.has(k))),plan,profile),groundByTile=new Map();
+    const selected=chooseHorizonBuildings(new Map([...tiles].filter(([k])=>wantSet.has(k))),plan,profile,covered),groundByTile=new Map();
     for(const c of plan.cells){if(!groundByTile.has(c.tile))groundByTile.set(c.tile,[]);groundByTile.get(c.tile).push(c);}
     for(const t of tiles.values())if(t.data)updateTile(t,groundByTile.get(t.key)||[],selected.groups.get(t.key),near);
     let triangles=0,draws=0,bytes=0,tall=0,small=0,cells=0,trees=0;
@@ -157,5 +157,5 @@ export function createStreetHorizon({scene,world,low,workstation=false,grass,nea
   // Start the tiny catalog request without blocking normal startup; tile
   // payloads are only requested after the player is actually in the world.
   if(valid.size)begin();
-  return {root,profile,tick,get ready(){return !!index&&counters.cells>0},get failed(){return failed},stats:()=>({...counters,loading,enabled,visible:root.visible}),setEnabled(v){enabled=!!v;root.visible=enabled;signature='';}};
+  return {root,profile,tick,get ready(){return !!index&&counters.cells>0},get failed(){return failed},stats:()=>({...counters,loading,enabled,visible:root.visible}),setEnabled(v){enabled=!!v;root.visible=enabled;signature='';},refresh(){signature='';}};
 }

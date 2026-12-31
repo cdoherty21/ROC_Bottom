@@ -287,6 +287,29 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `bonnieclyde` | [South side and patio](https://assets.simpleviewinc.com/simpleview/image/upload/crm/rochester/1-1-_F57B6192-2D84-42DD-9E5E4301DD00B607_6a6644b6-606b-40f6-9c6cfd950f9e10b0.jpg) | Visit Rochester, looked at only |
 | `bonnieclyde` | [Stepped south parapet](https://s3-media0.fl.yelpcdn.com/bphoto/DXDegC9HGxtUe4ZLi4JZMQ/l.jpg) | Yelp, looked at only |
 | `bonnieclyde` | [Roofs from the air](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only |
+| `esl` | Curved front along Chestnut Street | Owner of this game, December 31, 2026, looked at only |
+| `esl` | North end with the glass bay and brick wall | Owner of this game, December 31, 2026, looked at only |
+| `esl` | [Entrance slot](https://www.istockphoto.com/photo/esl-federal-credit-union-headquarters-building-in-rochester-ny-usa-gm1214370327-353287314) | iStock, JHVEPhoto, looked at only |
+| `esl` | [Roofs from the air](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only |
+| `eoc` | Corner and lot side from Court Street | Owner of this game, December 31, 2026, looked at only |
+| `eoc` | Name signs, planter wall and pole signs | Owner of this game, December 31, 2026, looked at only |
+| `eoc` | [Curved wall and entrance](https://www.liro.com/wp-content/uploads/2019/09/09_65_106_N4-1000x750.jpg) | LiRo, looked at only |
+| `eoc` | [Channel-glass pavilion](https://www.liro.com/wp-content/uploads/2019/09/09_65_106-1000x750.jpg) | LiRo, looked at only |
+| `eoc` | [Corner, column and canopy](https://rbj.net/files/2023/02/Rochester-EOC.jpg) | Rochester Business Journal, looked at only |
+| `eoc` | [Roofs from the air](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only |
+| `jail` | [Slab, tower and wing from Broad and Plymouth](https://13wham.com/resources/media/3521ec31-8ad0-4c84-8cb2-4e4ecc1145b3-jumbo16x9_MonroeCountyJailgeneric.jpg) | 13WHAM, looked at only |
+| `jail` | [Gate, fence and tower from Plymouth Avenue](https://www.whec.com/wp-content/uploads/2025/03/Monroe-County-Jail-WHEC-file-photo-1024x575.png) | WHEC, looked at only |
+| `jail` | [Window grid and cornice](https://www.whec.com/wp-content/uploads/2024/11/Jail.png) | WHEC, looked at only |
+| `jail` | [Corner, yard wall and gate](https://dehayf5mhw1h7.cloudfront.net/wp-content/uploads/sites/1350/2020/12/09093020/mc_jail_png-1024x576.jpg) | The Beat 105.5, looked at only |
+| `jail` | [The jail door](https://i0.wp.com/rochesterbeacon.com/wp-content/uploads/2026/12/MonroeCountyJail-1-scaled.jpg) | Rochester Beacon, looked at only |
+| `jail` | [North side and the Public Safety Building](https://monroecountysheriff-ny.gov/our-bureaus/jail-bureau) | Monroe County Sheriff's Office, looked at only |
+| `jail` | [Roofs from the air](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only |
+| `dsbridge` | [Arches from the south river walk](https://www.erdmananthony.com/wp-content/uploads/2024/08/Douglass-Anthony-Memorial-Bridge_1-e1736436136867-1714x1400.jpg) | Erdman Anthony, looked at only |
+| `dsbridge` | [Whole span from the river](https://www.highsteel.com/globalassets/migratedresources/hssl/frederick-douglass-susan-b.-anthony-memorial-bridge_resize_1536x2048_resize_1318x2048.jpg) | High Steel, looked at only |
+| `dsbridge` | [Arches, beams and cables from above](https://www.useudi.com/sites/default/files/ROCHESTER%20ARCH%202_0.jpg) | UDI, looked at only |
+| `dsbridge` | [Arches from the air during construction](https://www.useudi.com/sites/default/files/ROCHESTER%20ARCH%201.jpg) | UDI, looked at only |
+| `dsbridge` | [The skyline with the arches](https://commons.wikimedia.org/wiki/File:Rochester1.jpg) | Wikimedia Commons, looked at only |
+| `dsbridge` | [Plan from the air](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only |
 | `welcome` | [Whole sign](https://c8.alamy.com/comp/P1NY42/rochester-ny-may-14-2018-welcome-to-rochester-sign-along-south-clinton-avenue-in-downtown-rochester-new-york-P1NY42.jpg) | Alamy, 2018, looked at only |
 | `welcome` | [Sign, posts and Geva Theatre](https://c8.alamy.com/comp/3GCXFPY/rochester-ny-apr-14-2026-welcome-to-rochester-center-city-gateway-archway-over-south-clinton-avenue-in-downtown-rochester-new-york-3GCXFPY.jpg) | Alamy, April 14, 2026, looked at only |
 | `welcome` | [The avenue from the expressway](https://thumbs.dreamstime.com/b/rochester-new-york-united-states-april-traffic-passes-beneath-ornate-welcome-to-rochester-center-city-gateway-arch-leading-478556697.jpg) | Dreamstime, looked at only |

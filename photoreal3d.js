@@ -246,7 +246,7 @@ function blockOf(meta) {                                          // plain prism
 function register(meta) {
   if (state.has(meta.id)) return; const xs = meta.solids.flatMap(s => s.ring.map(p => p[0])), ys = meta.solids.flatMap(s => s.ring.map(p => p[1])), x = (Math.min(...xs)+Math.max(...xs))/2, y = (Math.min(...ys)+Math.max(...ys))/2;
   const e = {key: meta.key, meta, x, y, r: Math.max(...xs.map((v, i) => Math.hypot(v-x, ys[i]-y))), names: [...new Set([...meta.far.groups, ...meta.near.groups].map(g => g[0]))].filter(n => n !== 'glass'), level: 0, busy: false, fails: 0, materials: {}, bytes: {}, root: new THREE.Group(), body: new THREE.Group(), block: blockOf(meta)};
-  e.body.position.set(meta.origin[0], meta.base, -meta.origin[1]); e.body.rotation.y = meta.deg*Math.PI/180; e.root.name = 'photoreal '+meta.name; e.root.add(e.block, e.body); e.root.visible = false; scene.add(e.root); entries.add(e); for (const id of [meta.id, ...meta.also]) state.set(id, e); changed(e);
+  e.body.position.set(meta.origin[0], meta.base, -meta.origin[1]); e.body.rotation.y = meta.deg*Math.PI/180; e.root.name = 'photoreal '+meta.name; e.root.add(e.block, e.body); e.root.visible = !!meta.landmark; /* part of the skyline: shown before its own streets are loaded */ scene.add(e.root); entries.add(e); for (const id of [meta.id, ...meta.also]) state.set(id, e); changed(e);
 }
 function cell(k) { if (!index?.has(k)) return null; if (!cells.has(k)) cells.set(k, (async () => { const r = await fetch(`${BASE}cells/${k}.json${V}`); if (!r.ok) throw Error('Buildings of '+k+' unavailable'); (await r.json()).forEach(register); })().catch(e => { console.warn(e.message); cells.delete(k); })); return cells.get(k); }
 // Streets call this before they build a square of map, so they know which buildings to leave out.
@@ -259,22 +259,23 @@ async function trusted(format) {
     g.linkProgram(p); g.useProgram(p); g.viewport(0, 0, n, n); g.drawArrays(g.TRIANGLES, 0, 3); const r = new Uint8Array(n*n*4); g.readPixels(0, 0, n, n, g.RGBA, g.UNSIGNED_BYTE, r); let d = 0; for (let i = 0; i < r.length; i++) d += Math.abs(r[i]-px[i]); const good = g.getError() === 0 && d/r.length < 14; g.getExtension('WEBGL_lose_context')?.loseContext(); return good; } catch { return false; }
 }
 export async function initPhotoreal(s, {low: l = false, changed: c = () => {}, viewDistance = 500, at = null, extensions = null} = {}) {
-  gpu = extensions?.has('WEBGL_compressed_texture_s3tc_srgb') && extensions.has('WEBGL_compressed_texture_s3tc') ? 's3tc' : extensions?.has('WEBGL_compressed_texture_etc') ? 'etc' : ''; if (new URLSearchParams(location.search).has('pack')) gpu = new URLSearchParams(location.search).get('pack'); if (gpu && !await trusted(gpu)) { console.info('Packed pictures not trusted here:', gpu); gpu = ''; } scene = s; low = l; changed = c; view = viewDistance; try { const r = await fetch(BASE+'index.json'+V), d = r.ok ? await r.json() : null; if (d?.format !== 2) return; index = new Set(d.cells); index.cell = d.cell; } catch { return; }
+  gpu = extensions?.has('WEBGL_compressed_texture_s3tc_srgb') && extensions.has('WEBGL_compressed_texture_s3tc') ? 's3tc' : extensions?.has('WEBGL_compressed_texture_etc') ? 'etc' : ''; if (new URLSearchParams(location.search).has('pack')) gpu = new URLSearchParams(location.search).get('pack'); if (gpu && !await trusted(gpu)) { console.info('Packed pictures not trusted here:', gpu); gpu = ''; } scene = s; low = l; changed = c; view = viewDistance; try { const r = await fetch(BASE+'index.json'+V), d = r.ok ? await r.json() : null; if (d?.format !== 2) return; index = new Set(d.cells); index.cell = d.cell; index.landmarks = d.landmarks || []; } catch { return; }
   if (at) await photorealAround(at[0], at[1], view);
 }
 // Which outlines the loaded streets contain: only those buildings are drawn.
 export function photorealActive(ids) {
-  active=ids;for(const e of entries){const on=ids.has(e.meta.id);if(on&&!e.root.visible){e.fails=0;e.retryAt=0;}e.root.visible=on;}
+  active=ids;for(const e of entries){const on=ids.has(e.meta.id)||!!e.meta.landmark;if(on&&!e.root.visible){e.fails=0;e.retryAt=0;}e.root.visible=on;}
 }
 
 let last = 0, running = 0;
 export function tickPhotoreal(camera) {
   const now = performance.now(); if (!still) clock.value = now/1000%4200; if (!index || now-last < 200) return; last = now; const x = camera.position.x, y = -camera.position.z, up = camera.position.y, near = REACH(), jobs = [];
+  for (const k of index.landmarks) { const [i, j] = k.split('_').map(Number); if (Math.hypot((i+.5)*index.cell-x, (j+.5)*index.cell-y) < view*2.4+index.cell) cell(k); }
   const homes = []; for (const e of entries) if (e.meta.place?.basis === 'records' && e.root.visible) homes.push(Math.max(0, Math.hypot(e.x-x, e.y-y)-e.r)); homes.sort((a, b) => a-b); const most = low ? 24 : 60, crowd = homes.length > most ? Math.max(90, homes[most]) : Infinity;   // dense city streets: detail for the nearest blocks, plain shapes behind them
   for (const e of entries) {
     const d = Math.max(0, Math.hypot(e.x-x, e.y-y)-e.r, up-e.meta.base-Math.max(...e.meta.solids.map(s => s.top))); e.d = d; if (e.busy) continue;
-    const on = e.root.visible, reach = e.meta.place?.basis === 'records' ? Math.min(view, low ? 300 : view, crowd) : view; // whole neighborhoods: phones keep only the nearer streets in memory
-    if (e.level && (d > reach+(reach < view ? 90 : 240) || !on && d > view*.5)) { release(e); continue; }
+    const on = e.root.visible, reach = e.meta.place?.basis === 'records' ? Math.min(view, low ? 300 : view, crowd) : e.meta.landmark ? view*2.4 : view; // whole neighborhoods: phones keep only the nearer streets in memory
+    if (e.level && (d > reach+(reach < view ? 90 : 240) || !on && d > view*.5 && !e.meta.landmark)) { release(e); continue; }
     if (e.level === 2 && d > near*1.4+25) { drop(e, 'near'); e.level = 1; setShrubs(e,false); }
     if(e.fails>=RETRY_LIMIT||now<(e.retryAt||0))continue;
     if(on&&e.level===0&&d<reach+(reach<view?0:60)&&now>=(shared.retryAt||0))jobs.push([d,e,loadFar]);else if(e.level===1&&d<near)jobs.push([d*.5,e,loadNear]);
@@ -286,6 +287,8 @@ export function tickPhotoreal(camera) {
 export const photoreal = id => state.get(id) || null;
 // Finished buildings the street map does not know, as map buildings of one square, so collision, names and drawing work as for any other.
 export function photorealUnmapped(id) { const [size, i, j] = id.split(':').map(Number); return [...entries].filter(e => e.meta.unmapped && Math.floor(e.x/size) === i && Math.floor(e.y/size) === j).map(e => ({id: e.meta.id, asset_key: e.meta.id, kind: 'building', name: e.meta.name, points: e.meta.solids[0].ring, height_m: e.meta.solids[0].top, tags: {building: 'yes'}})); }
+// Skyline landmarks are drawn from far off, so the plain distant city leaves their place free.
+export function photorealLandmark(x, y) { for (const e of entries) if (e.meta.landmark && Math.hypot(e.x-x, e.y-y) < e.r) for (const {ring: r} of e.meta.solids) { let q = false; for (let i = 0, j = r.length-1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0]-r[i][0])*(y-r[i][1])/(r[j][1]-r[i][1])+r[i][0]) q = !q; if (q) return true; } return false; }
 // Paved forecourts round finished buildings, as sidewalk outlines of one map square.
 export function photorealPaving(id) { return [...entries].flatMap(e => (e.meta.paved?.[id] || []).map(rings => ({kind: 'sidewalk', rings, forecourt: true}))); }
 // Does (x, y) lie in a finished building, or closer to its wall than the margin? The LiDAR counts some roofs the map does not know as trees.

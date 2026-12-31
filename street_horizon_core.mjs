@@ -99,14 +99,14 @@ export function stitchHorizonCell(t,c,step,near){
 
 // Global budget is applied once to the actual active cells. Tall outlines
 // are prioritized by apparent prominence; small houses nearest first.
-export function chooseHorizonBuildings(tiles,plan,profile){
+export function chooseHorizonBuildings(tiles,plan,profile,covered=()=>false){ // covered: a finished model already stands there
   const small=[],tall=[],trees=[];
   for(const [key,t] of tiles){
     for(const o of t.data?.trees||[])if(plan.active.has(o.cell))trees.push({key,o,d:Math.hypot(o.x-plan.cx,o.y-plan.cy)});
-    for(const o of t.data?.small||[])if(plan.active.has(o.cell)){
+    for(const o of t.data?.small||[])if(plan.active.has(o.cell)&&!covered(o.x,o.y)){
       const d=Math.hypot(o.x-plan.cx,o.y-plan.cy);if(d<=profile.smallRange+CELL*.72)small.push({key,o,d});
     }
-    for(const o of t.data?.tall||[])if(plan.active.has(o.cell)){
+    for(const o of t.data?.tall||[])if(plan.active.has(o.cell)&&!covered(o.x,o.y)){
       const d=Math.hypot(o.x-plan.cx,o.y-plan.cy);tall.push({key,o,d:d-Math.min(o.h,150)*1.6});
     }
   }

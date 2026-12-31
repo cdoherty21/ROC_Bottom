@@ -1,0 +1,154 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-31",
+  "use": "Offices and a bank branch",
+  "address": "225 Chestnut Street",
+  "built": "2010",
+  "about": "Headquarters of ESL Federal Credit Union, designed by LaBella Associates with a curved front that faces the museum across the street.",
+  "tenants": [
+   {
+    "name": "ESL Federal Credit Union",
+    "kind": "Credit union: branch and offices",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "Curved front and Woodbury end from two photographs by the owner of this game, December 31, 2026, and one more of the entrance; roofs, fins and beds from the State aerial. South and west walls are estimates. Plain lettering, without the emblem.",
+  "sources": [
+   "https://labellapc.com/projects/esl-federal-credit-union-corporate-headquarters/",
+   "https://rbj.net/2010/05/21/esl-federal-credit-union-corporate-headquarters-and-parking-garage/"
+  ],
+  "signs": {
+   "esl": {
+    "text": "ESL",
+    "style": "letters",
+    "fg": "#d5dadc",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "fcu": {
+    "text": "Federal Credit Union",
+    "style": "letters",
+    "fg": "#d5dadc",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "credit": "Owner of this game, December 31, 2026",
+   "shows": "Curved front along Chestnut Street"
+  },
+  {
+   "credit": "Owner of this game, December 31, 2026",
+   "shows": "North end with the glass bay and brick wall"
+  },
+  {
+   "url": "https://www.istockphoto.com/photo/esl-federal-credit-union-headquarters-building-in-rochester-ny-usa-gm1214370327-353287314",
+   "credit": "iStock, JHVEPhoto (looked at only)",
+   "shows": "Entrance slot"
+  },
+  {
+   "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer",
+   "credit": "NYS ITS Geospatial Services (looked at only)",
+   "shows": "Roofs from the air"
+  }
+ ],
+ "evidence": "Three photographs, OSM outline, LiDAR height, State aerial.",
+ "views": {
+  "esl-front": {
+   "note": "Along the curved front, as in the photograph",
+   "x": -554,
+   "y": 0,
+   "h": 1.7,
+   "yaw": 140,
+   "pitch": 14,
+   "fov": 76,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "esl-corner": {
+   "note": "North end, as in the photograph",
+   "x": -563,
+   "y": 46,
+   "h": 1.7,
+   "yaw": 166,
+   "pitch": 14,
+   "fov": 72,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "esl-door": {
+   "note": "At the entrance",
+   "x": -548,
+   "y": -20,
+   "h": 1.7,
+   "yaw": 92,
+   "pitch": 14,
+   "fov": 76,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "esl-south": {
+   "note": "From the south",
+   "x": -560,
+   "y": -92,
+   "h": 1.7,
+   "yaw": 16,
+   "pitch": 13,
+   "fov": 74,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "esl-air": {
+   "note": "From the air",
+   "x": -535,
+   "y": 30,
+   "h": 52,
+   "yaw": 130,
+   "pitch": -34,
+   "fov": 62,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

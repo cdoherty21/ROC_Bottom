@@ -1,0 +1,148 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-31",
+  "use": "Highway bridge",
+  "address": "Interstate 490 over the Genesee River",
+  "built": "2007",
+  "about": "Three white arches that carry the highway across the river. Named for Frederick Douglass and Susan B. Anthony, who both lived in Rochester.",
+  "tenants": [
+   {
+    "name": "Interstate 490",
+    "kind": "Highway",
+    "where": "both decks",
+    "status": "open"
+   }
+  ],
+  "evidence": "Curve of the arches fitted to County LiDAR points on the steel; place, spacing and cross beams from the State aerial; ribs, cables, beam ends and edge rail from five photographs. Member sizes, foundations and the underside are estimates.",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Frederick_Douglass%E2%80%93Susan_B._Anthony_Memorial_Bridge"
+  ],
+  "signs": {}
+ },
+ "photos": [
+  {
+   "url": "https://www.erdmananthony.com/wp-content/uploads/2024/08/Douglass-Anthony-Memorial-Bridge_1-e1736436136867-1714x1400.jpg",
+   "credit": "Erdman Anthony (looked at only)",
+   "shows": "Arches from the south river walk"
+  },
+  {
+   "url": "https://www.highsteel.com/globalassets/migratedresources/hssl/frederick-douglass-susan-b.-anthony-memorial-bridge_resize_1536x2048_resize_1318x2048.jpg",
+   "credit": "High Steel (looked at only)",
+   "shows": "Whole span from the river"
+  },
+  {
+   "url": "https://www.useudi.com/sites/default/files/ROCHESTER%20ARCH%202_0.jpg",
+   "credit": "UDI (looked at only)",
+   "shows": "Arches, beams and cables from above"
+  },
+  {
+   "url": "https://www.useudi.com/sites/default/files/ROCHESTER%20ARCH%201.jpg",
+   "credit": "UDI (looked at only)",
+   "shows": "Arches from the air during construction"
+  },
+  {
+   "url": "https://commons.wikimedia.org/wiki/File:Rochester1.jpg",
+   "credit": "Wikimedia Commons (looked at only)",
+   "shows": "The skyline with the arches"
+  },
+  {
+   "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer",
+   "credit": "NYS ITS Geospatial Services (looked at only)",
+   "shows": "Plan from the air"
+  }
+ ],
+ "evidence": "Five photographs, LiDAR points on the arches, State aerial.",
+ "views": {
+  "dsbridge-walk": {
+   "note": "From the river walk, as in the photograph",
+   "x": -1012,
+   "y": -246,
+   "h": 2.5,
+   "yaw": 33,
+   "pitch": 10,
+   "fov": 72,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "dsbridge-river": {
+   "note": "The whole span from the south",
+   "x": -1062,
+   "y": -330,
+   "h": 10,
+   "yaw": 358,
+   "pitch": 8,
+   "fov": 62,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "dsbridge-drive": {
+   "note": "Driving under the arches",
+   "x": -1008,
+   "y": -194,
+   "h": 7.8,
+   "yaw": 84,
+   "pitch": 12,
+   "fov": 78,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "dsbridge-air": {
+   "note": "From above, with downtown behind",
+   "x": -1130,
+   "y": -262,
+   "h": 48,
+   "yaw": 318,
+   "pitch": -22,
+   "fov": 72,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "dsbridge-skyline": {
+   "note": "The skyline up the river",
+   "x": -1182,
+   "y": -560,
+   "h": 9,
+   "yaw": 344,
+   "pitch": 5,
+   "fov": 48,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

@@ -1,0 +1,265 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-31",
+  "use": "County jail and public safety offices",
+  "address": "130-150 South Plymouth Avenue",
+  "built": "",
+  "about": "The county jail. In the game, everyone who gets busted is released from the door on Plymouth Avenue.",
+  "tenants": [
+   {
+    "name": "Monroe County Jail",
+    "kind": "Jail, run by the Sheriff",
+    "where": "slab and eight-sided tower on Plymouth Avenue",
+    "status": "open"
+   },
+   {
+    "name": "Monroe County Public Safety Building",
+    "kind": "Public offices",
+    "where": "building on the plaza",
+    "status": "open"
+   }
+  ],
+  "evidence": "Plymouth side, slab, tower and the jail door from photographs; roofs from the State aerial; the sunken landing by the door from LiDAR. Court, south and plaza sides, and the exact place of the door along Plymouth Avenue, are estimates. No badges, memorials or names of people.",
+  "sources": [
+   "https://monroecountysheriff-ny.gov/our-bureaus/jail-bureau",
+   "https://13wham.com/news/local/monroe-county-jail-deputies-suspended-amid-misconduct-investigation"
+  ],
+  "signs": {
+   "county": {
+    "text": "MONROE COUNTY",
+    "style": "letters",
+    "fg": "#d9a441",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "jail": {
+    "text": "JAIL",
+    "style": "letters",
+    "fg": "#d9a441",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "office": {
+    "text": "SHERIFF'S OFFICE",
+    "style": "letters",
+    "fg": "#d9a441",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "monroe": {
+    "text": "COUNTY OF MONROE",
+    "style": "letters",
+    "fg": "#d9a441",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "records": {
+    "text": "JAIL RECORDS",
+    "style": "letters",
+    "fg": "#d9a441",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "property": {
+    "text": "INMATE PROPERTY",
+    "style": "letters",
+    "fg": "#d9a441",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "release": {
+    "text": "PRISONER RELEASE",
+    "style": "letters",
+    "fg": "#d9a441",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "no": {
+    "text": "NO",
+    "style": "letters",
+    "fg": "#b3282d",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "tres": {
+    "text": "TRESPASSING",
+    "style": "letters",
+    "fg": "#b3282d",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "allv": {
+    "text": "ALL VIOLATORS",
+    "style": "letters",
+    "fg": "#b3282d",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "will": {
+    "text": "WILL BE",
+    "style": "letters",
+    "fg": "#b3282d",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "pros": {
+    "text": "PROSECUTED",
+    "style": "letters",
+    "fg": "#b3282d",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "notice": {
+    "text": "NOTICE",
+    "style": "letters",
+    "fg": "#1a1a1a",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://13wham.com/resources/media/3521ec31-8ad0-4c84-8cb2-4e4ecc1145b3-jumbo16x9_MonroeCountyJailgeneric.jpg",
+   "credit": "13WHAM (looked at only)",
+   "shows": "Slab, tower and wing from Broad and Plymouth"
+  },
+  {
+   "url": "https://www.whec.com/wp-content/uploads/2025/03/Monroe-County-Jail-WHEC-file-photo-1024x575.png",
+   "credit": "WHEC (looked at only)",
+   "shows": "Gate, fence and tower from Plymouth Avenue"
+  },
+  {
+   "url": "https://www.whec.com/wp-content/uploads/2024/11/Jail.png",
+   "credit": "WHEC (looked at only)",
+   "shows": "Window grid and cornice"
+  },
+  {
+   "url": "https://dehayf5mhw1h7.cloudfront.net/wp-content/uploads/sites/1350/2020/12/09093020/mc_jail_png-1024x576.jpg",
+   "credit": "The Beat 105.5 (looked at only)",
+   "shows": "Corner, yard wall and gate"
+  },
+  {
+   "url": "https://i0.wp.com/rochesterbeacon.com/wp-content/uploads/2026/12/MonroeCountyJail-1-scaled.jpg",
+   "credit": "Rochester Beacon (looked at only)",
+   "shows": "The jail door"
+  },
+  {
+   "url": "https://monroecountysheriff-ny.gov/our-bureaus/jail-bureau",
+   "credit": "Monroe County Sheriff's Office (looked at only)",
+   "shows": "North side and the Public Safety Building"
+  },
+  {
+   "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer",
+   "credit": "NYS ITS Geospatial Services (looked at only)",
+   "shows": "Roofs from the air"
+  }
+ ],
+ "evidence": "Six photographs, OSM outline, LiDAR height, State aerial.",
+ "views": {
+  "jail-corner": {
+   "note": "From Broad and Plymouth, as in the photograph",
+   "x": -1520,
+   "y": 82,
+   "h": 1.7,
+   "yaw": 218,
+   "pitch": 13,
+   "fov": 72,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "jail-gate": {
+   "note": "Across Plymouth Avenue, as in the photograph",
+   "x": -1510,
+   "y": 3,
+   "h": 1.7,
+   "yaw": 291,
+   "pitch": 15,
+   "fov": 84,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "jail-door": {
+   "note": "The jail door, where a busted player is released",
+   "x": -1476.9,
+   "y": -31.5,
+   "h": 1.7,
+   "yaw": 286,
+   "pitch": -5,
+   "fov": 66,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "jail-south": {
+   "note": "From the south on Plymouth Avenue",
+   "x": -1490,
+   "y": -75,
+   "h": 1.7,
+   "yaw": 325,
+   "pitch": 14,
+   "fov": 76,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "jail-air": {
+   "note": "From the air",
+   "x": -1530,
+   "y": -70,
+   "h": 75,
+   "yaw": 310,
+   "pitch": -34,
+   "fov": 66,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

@@ -22,7 +22,7 @@ const physics=new RapierWorld(RAPIER,rings=>THREE.ShapeUtils.triangulateShape(ri
 import {decodeHDR} from '/roc_hdr.js';
 import {EffectComposer, RenderPass, UnrealBloomPass, OutputPass, ShaderPass, GTAOPass, SMAAPass} from '/vendor/three_addons.js';
 import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, paintMask, lookKey, AUTO_BLANK, FITTED, CROWNS} from '/reference_looks.js';
-import {initPhotoreal, photoreal, photorealAround, photorealActive, photorealCovers, photorealPaving, photorealUnmapped, tickPhotoreal, photorealStats} from '/photoreal3d.js';
+import {initPhotoreal, photoreal, photorealAround, photorealActive, photorealCovers, photorealPaving, photorealUnmapped, photorealLandmark, tickPhotoreal, photorealStats} from '/photoreal3d.js';
 import {signMesh} from '/signs3d.js';
 import {BASIS, boards, describe, inside, isBusiness, sameAddress} from '/city_places.mjs';
 import {makeCrown, updateCrowns, eastmanHQ, sibleySquare, sibleyClock, plazaMast} from '/landmarks3d.js';
@@ -401,6 +401,10 @@ function prepareStreaming() {
   const target=streetHorizon?.ready?1:0;
   streetHorizonBlend+=(target-streetHorizonBlend)*Math.min(1,camDt*3);
   if(Math.abs(target-streetHorizonBlend)<.002)streetHorizonBlend=target;
+  // The haze follows the longer sightline, or the distant skyline stays a white silhouette. In steps: each one relights the scene.
+  if(WEATHER&&me.ready&&!FLIGHT?.active&&!(FLIGHT?.wide>0)&&!scene.userData.under){
+    const d=streetFogRange();if(Math.abs(d-WEATHER.api.viewDistance)>60||streetHorizonBlend===target&&d!==WEATHER.api.viewDistance){WEATHER.api.viewDistance=d;WEATHER.apply();}
+  }
   if (QUALITY.trees) tickTrees(scene, camera, {woodMat: TRUNK, leafMat: CROWN, low: LOW, shadows: !LOW,winter:WEATHER?.season==='winter'});
   tickGrass(scene,camera,{low:LOW,dt:camDt,season:WEATHER?.season,enabled:QUALITY.trees});
   tickCrops(scene,camera,{low:LOW,season:WEATHER?.season,enabled:QUALITY.trees});
@@ -3080,7 +3084,8 @@ function respawnAt(site, lines = [], done = null, options = {}) {
   finishImpact();
   if(regionMap&&!regionMap.contains(site.x,site.y)){if(options.strict)return false;site={x:spawnPoint[0],y:spawnPoint[1],name:'Liberty Pole'};lines=['Liberty Pole','Destination outside the story region; returned to the city.'];}
   OW?.cancelInteraction?.();
-  TRAVEL = {x: site.x, y: site.y, name: site.name, lines, done, t: 0,serial:++travelSerial,strict:!!options.strict,spot:options.spot||null,origin:options.strict?{x:me.x,y:me.y,z:me.z,heading:me.heading}:null};
+  const door=!options.strict&&Number.isFinite(site.door?.x)&&Number.isFinite(site.door?.y)?site.door:null; // the jail lets you out at its own door
+  TRAVEL = {x: door?.x??site.x, y: door?.y??site.y, name: site.name, lines, done, t: 0,serial:++travelSerial,strict:!!options.strict,spot:options.spot||null,door,origin:options.strict?{x:me.x,y:me.y,z:me.z,heading:me.heading}:null};
   me.ready = false; me.action = null; me.vz = 0; me.speed = 0; keys.clear();
   // Every streamed travel uses the shared seven-second art/tip rotation.
   window.rocLoading?.stop?.(travelEl);
@@ -3107,10 +3112,11 @@ function travelTick(dt) {
       p=T.origin;
     }
   }else{
-    const s=findSpawn([T.x,T.y]);if(!s&&T.t<25)return;
-    p=s&&s.d<250?s:{x:T.x,y:T.y};
+    const free=T.door&&built&&[.4,.9,1.65].every(h=>!colliderHit(T.x,T.y,walkGroundAt(T.x,T.y)+h,.3));
+    const s=free?null:findSpawn([T.x,T.y]);if(!free&&!s&&T.t<25)return;
+    p=free?{x:T.x,y:T.y,heading:T.door.heading}:s&&s.d<250?s:{x:T.x,y:T.y};if(!free)T.door=null;
   }
-  me.x=p.x;me.y=p.y;me.z=T.strict?p.z+(T.returning?0:.12):(p.z??walkGroundAt(p.x,p.y)+.5);me.vz=0;if(T.strict){me.vx=me.vy=0;me.drawZ=null;me.speed=0;me.grounded=true;}me.heading=T.strict?p.heading:Math.atan2(T.y-p.y,T.x-p.x)+Math.PI;me.ready=true;
+  me.x=p.x;me.y=p.y;me.z=T.strict?p.z+(T.returning?0:.12):(p.z??walkGroundAt(p.x,p.y)+.5);me.vz=0;if(T.strict){me.vx=me.vy=0;me.drawZ=null;me.speed=0;me.grounded=true;}me.heading=T.strict||T.door?p.heading:Math.atan2(T.y-p.y,T.x-p.x)+Math.PI;me.ready=true;
   if(typeof OW!=='undefined'&&OW?.driving&&!T.returning)OW.releaseAt?.({x:me.x,y:me.y,z:me.z,heading:me.heading});
   TRAVEL = null;
   window.rocLoading?.stop?.(travelEl);travelEl.classList.remove('roc-loading-view');
@@ -3365,7 +3371,7 @@ async function start() {
   const d = await fetch('/api/snapshot').then(r => r.json());
   if (!d.world) { if(SHELL)SHELL.bootFailed?.('World unavailable. Try again when the next game update is published.');else $('loading').textContent='World unavailable. Try again when the next game update is published.';return; }
   world = d.world; detail = d.detail; reliefInfo = d.relief || null; defectsInfo = d.defects || null;
-  streetHorizon=createStreetHorizon({scene,world,low:LOW,workstation:profileName==='Workstation',grass:GROUND_PLAIN.color,nearTerrain:id=>terrains.get(id)});
+  streetHorizon=createStreetHorizon({scene,world,low:LOW,workstation:profileName==='Workstation',covered:photorealLandmark,grass:GROUND_PLAIN.color,nearTerrain:id=>terrains.get(id)});
   detailSet = new Set(detail?.chunks || []);
   spawnPoint = d.spawn3d || world.spawn;
   if(sibleyTour && !REVIEW){
@@ -3400,6 +3406,7 @@ async function start() {
   // Saved/review positions are validated against the exact region first.
   if(!SAVE&&!REVIEW)primeStream(spawnPoint);
   const modelIndex=initPhotoreal(scene, {low: LOW, extensions: renderer.extensions, viewDistance, changed: e => {
+    if (e.meta.landmark) streetHorizon?.refresh();
     if (e.key === 'sibley') { const clock = SHARED?.items?.find(it => it.p.id === 'lp.sibley-clock-tower'); if (clock) { clock.obj?.removeFromParent?.(); clock.obj = new THREE.Object3D(); } } // the model has its own
     placeCrowns(); renderer.shadowMap.needsUpdate = true; }});
   const buildReady=loadBuild(d);

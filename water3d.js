@@ -5,7 +5,7 @@
 // a low rumble near the falls. Physics: swimming with buoyancy, drag and river current
 // (strong enough on falling water to carry you over High Falls), walkable bridge decks with
 // railings. Bridge looks keyed in world_water.BRIDGE_LOOKS are approximations from photos.
-import {spanProjection, reachableDeck, bridgeNormal, densifyBridge as densify, BridgeSpatialIndex} from '/road_grade_core.mjs';
+import {spanProjection, reachableDeck, bridgeNormal, densifyBridge as densify, BridgeSpatialIndex, levelDeck, joinDecks, insideOtherDeck} from '/road_grade_core.mjs';
 import {bridgeVisualJoints} from '/highway_visual_core.mjs';
 import * as THREE from '/vendor/three.module.min.js';
 import {FX} from '/facade_fx.js';
@@ -219,6 +219,8 @@ function mat(color, rough = .6, metal = 0) {
 }
 // Deck surfaces reuse the street materials, drawn from both sides (seen from the gorge below).
 function double(m) { if (!m.userData.doubleSided) { m.userData.doubleSided = m.clone(); m.userData.doubleSided.side = THREE.DoubleSide; } return m.userData.doubleSided; }
+// Interstate 490 over the Genesee hangs from its arches (tools/photoreal/sites/dsbridge.py): no piers in the river there.
+const underArches = (x, y) => { const dx = x + 1140.27, dy = y + 170.27, u = dx * .99521 - dy * .09774, v = dx * .09774 + dy * .99521; return u > -6 && u < 148 && Math.abs(v) < 26; };
 class Members { // instanced boxes between two points
   constructor() { this.list = []; }
   add(a, b, w, h = w) { this.list.push([a, b, w, h]); }
@@ -252,6 +254,8 @@ export function buildBridges(hydro, chunkBox, deckMaterials) {
     const pts = densify(spans.get(b.id)?.pts || b.points, 3), top = [], sides = [], lines = [], windows=[], metal=[], roof=[], joints=[], jointEdges=[];
     const posts = new Members(), rails = new Members(), truss = new Members(), bents = new Members();
     const thick = path || skyway ? .45 : .9;
+    // Interstate 490 is one way on each deck: dashed lane lines, 3 m long every 12 m.
+    const lanes = b.kind === 'road' && w > 10 && (b.name === 'Eastern Expressway' || b.points.some(p => underArches(p[0], p[1]))) ? Math.round((w - 1.6) / 3.8) : 0;
     for (let i = 1; i < pts.length; i++) {
       const [ax, ay, az] = pts[i - 1], [bx, by, bz] = pts[i];
       if (!owns((ax + bx) / 2, (ay + by) / 2)) continue;
@@ -276,8 +280,13 @@ export function buildBridges(hydro, chunkBox, deckMaterials) {
         continue; // no road paint, barriers or faux street-light fixtures inside an enclosed skyway
       }
 
+      const merged = sgn => b.kind === 'road' && [.15, .85].every(t => { const x = ax + (bx - ax) * t + nx * (half - .3) * sgn, y = ay + (by - ay) * t + ny * (half - .3) * sgn; return insideOtherDeck(spans.get(b.id), spanIndex.around(x, y), x, y, az + (bz - az) * t); });
+      if (lanes > 1 && Math.floor((pts[i - 1][3] + .01) / 3) % 4 === 0) for (let k = 1; k < lanes; k++) {
+        const o = -half + .8 + (w - 1.6) * k / lanes; lines.push([edge(pts[i-1],na,o+.06,.025),edge(pts[i-1],na,o-.06,.025),edge(pts[i],nb,o-.06,.025),edge(pts[i],nb,o+.06,.025)]);
+      }
       if (b.kind === 'road' && w > 6) { // painted edge lines, 0.12 m wide, 0.4 m in from each parapet
         for (const sgn of [1, -1]) {
+          if (merged(sgn)) continue;
           const lift = .025;
           lines.push([edge(pts[i-1],na,(half-.4)*sgn,lift),edge(pts[i-1],na,(half-.52)*sgn,lift),edge(pts[i],nb,(half-.52)*sgn,lift),edge(pts[i],nb,(half-.4)*sgn,lift)]);
         }
@@ -286,7 +295,8 @@ export function buildBridges(hydro, chunkBox, deckMaterials) {
         sides.push([c(ax, ay, az, sgn), c(bx, by, bz, sgn), c(bx, by, bz, sgn, -thick), c(ax, ay, az, sgn, -thick)]);
         const r = half - .08;
         const pa = [ax + nx * r * sgn, az, -(ay + ny * r * sgn)], pb = [bx + nx * r * sgn, bz, -(by + ny * r * sgn)];
-        if (look.bare) { /* a hand-made model brings its own railings (tools/photoreal/sites); walkers are still kept on the deck */ }
+        if (merged(sgn)) { /* another deck carries on here: the road is one surface */ }
+        else if (look.bare) { /* a hand-made model brings its own railings (tools/photoreal/sites); walkers are still kept on the deck */ }
         else if (path || look.rail) {
           posts.add(pa, [pa[0], pa[1] + 1.12, pa[2]], .07);
           rails.add([pa[0], pa[1] + 1.1, pa[2]], [pb[0], pb[1] + 1.1, pb[2]], .07);
@@ -327,7 +337,7 @@ export function buildBridges(hydro, chunkBox, deckMaterials) {
     }
     // Piers / trestle bents owned by the chunk that contains them.
     for (const [px, py, ground, s] of b.piers || []) {
-      if (!owns(px, py)) continue;
+      if (!owns(px, py) || underArches(px, py)) continue;
       const at = pts.reduce((best, p) => Math.abs(p[3] - s) < Math.abs(best[3] - s) ? p : best, pts[0]);
       const i = Math.max(1, pts.indexOf(at)), [ax, ay] = pts[i - 1], [bx, by] = pts[i], L = Math.hypot(bx - ax, by - ay) || 1;
       const tx = (bx - ax) / L, ty = (by - ay) / L, nx = -ty, ny = tx, deck = at[2] - thick - (b.style === 'truss_trestle' ? 3.6 : 0);
@@ -403,9 +413,16 @@ export function nearDeck(x, y, margin = 2) {
 // Highest bridge deck under (x, y) reachable from height z (walking onto it, not from far below).
 const spans = new Map(),spanIndex=new BridgeSpatialIndex(); // stable physical bridge profiles + local query index
 export function registerBridges(hydro) {
+ const added=[];
  for(const b of hydro?.bridges||[])if(!spans.has(b.id)){
-  const sp={half:b.width/2,pts:b.points,kind:b.kind,ids:b.id.split('+'),rail:b.kind==='path'||!!b.look?.rail};
-  spans.set(b.id,sp);spanIndex.add(sp);
+  const level=b.kind==='road'?levelDeck(b.points):b.points;
+  const sp={half:b.width/2,pts:level,level,kind:b.kind,ids:b.id.split('+'),rail:b.kind==='path'||!!b.look?.rail};
+  spans.set(b.id,sp);spanIndex.add(sp);added.push(sp);
+ }
+ for(const sp of added)if(sp.kind==='road')for(const end of [0,1]){ // decks that meet in mid-air share one height
+  const q=sp.level[end?sp.level.length-1:0],group=[];
+  for(const o of spanIndex.around(q[0],q[1],1))if(o.kind==='road')for(const e of [0,1]){const p=o.level[e?o.level.length-1:0];if(Math.hypot(p[0]-q[0],p[1]-q[1])<.6)group.push({sp:o,end:e});}
+  if(group.length>1)joinDecks(group);
  }
 }
 const onSpan=spanProjection;

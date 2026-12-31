@@ -184,3 +184,28 @@ export function spatialCells(items,boxOf,cell=16,margin=0){
  return bins;
 }
 export function cellItems(bins,x,y,cell=16){return bins?.get(Math.floor(x/cell)+':'+Math.floor(y/cell))||[];}
+
+// Road decks are measured from LiDAR one mapped piece at a time. Two flaws follow, both repaired from the same
+// measurements: a narrow hump where the survey caught a sign gantry or a ramp overhead, and a dip where one piece
+// ends and the next begins in mid-air (the outer cells there mix deck and water).
+export function levelDeck(points,reach=4){
+ const z=points.map(p=>p[2]),pick=(a,i,f)=>f(...a.slice(Math.max(0,i-reach),i+reach+1));
+ const low=z.map((_,i)=>pick(z,i,Math.min)),open=z.map((_,i)=>pick(low,i,Math.max)); // opening: keeps slopes and wide crests
+ return points.map((p,i)=>z[i]-open[i]>.35?[p[0],p[1],open[i]]:p);
+}
+// Where a ramp runs into the main road the two decks overlap: no barrier or edge line belongs inside the other deck.
+export function insideOtherDeck(sp,others,x,y,z){
+ for(const o of others){if(o===sp||o.kind!=='road')continue;const h=deckStripHeight(o,x,y);if(h!==null&&Math.abs(h-z)<1.3)return true;}
+ return false;
+}
+export function joinDecks(group,reach=3){ // [{sp, end: 0 or 1}] whose ends share one point
+ const inner=({sp,end})=>{const p=sp.level;return p[end?Math.max(0,p.length-1-reach):Math.min(p.length-1,reach)][2];};
+ const z=group.reduce((t,g)=>t+inner(g),0)/group.length,changed=[];
+ for(const g of group){
+  const n=g.sp.pts.length,at=k=>g.end?n-1-k:k,m=Math.min(reach,n-1),far=inner(g);
+  if(g.sp.level[at(0)][2]>z-.15)continue; // no dip here
+  g.sp.pts=g.sp.pts.slice();for(let k=0;k<m;k++){const p=g.sp.pts[at(k)];g.sp.pts[at(k)]=[p[0],p[1],z+(far-z)*k/m];}
+  strips.delete(g.sp);changed.push(g.sp);
+ }
+ return changed;
+}

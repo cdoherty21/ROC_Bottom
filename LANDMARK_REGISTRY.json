@@ -2511,6 +2511,77 @@
    ],
    "next_step": "Owner review. Photographs of the north side and back.",
    "owner_reviewed": false
+  },
+  {
+   "id": "esl",
+   "name": "ESL Federal Credit Union headquarters",
+   "district": "downtown-core",
+   "osm_id": "osm-way-108356313",
+   "map_names": [
+    "ESL Federal Credit Union"
+   ],
+   "model": "photographic model (photoreal/esl)",
+   "published_height_m": null,
+   "current_status": "Offices and a bank branch, open.",
+   "sources": [
+    "https://labellapc.com/projects/esl-federal-credit-union-corporate-headquarters/",
+    "https://rbj.net/2010/05/21/esl-federal-credit-union-corporate-headquarters-and-parking-garage/"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "eoc",
+   "name": "SUNY Rochester Educational Opportunity Center",
+   "district": "downtown-core",
+   "osm_id": "osm-way-108356296",
+   "map_names": [
+    "One City Centre"
+   ],
+   "model": "photographic model (photoreal/eoc)",
+   "published_height_m": null,
+   "current_status": "College and training center, open.",
+   "sources": [
+    "https://www.liro.com/projects/rochester-educational-opportunity-center/",
+    "https://rbj.net/2023/02/23/rochester-eoc-expands-tuition-free-programs-for-underserved-area-students/"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "jail",
+   "name": "Monroe County Jail and Public Safety Building",
+   "district": "downtown-core",
+   "osm_id": "osm-way-108352072",
+   "map_names": [
+    "Monroe County Public Safety Building"
+   ],
+   "model": "photographic model (photoreal/jail)",
+   "published_height_m": null,
+   "current_status": "County jail and public offices.",
+   "sources": [
+    "https://monroecountysheriff-ny.gov/our-bureaus/jail-bureau",
+    "https://13wham.com/news/local/monroe-county-jail-deputies-suspended-amid-misconduct-investigation"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "dsbridge",
+   "name": "Frederick Douglass-Susan B. Anthony Memorial Bridge",
+   "district": "downtown-core",
+   "osm_id": "roc-douglass-anthony-bridge",
+   "map_names": [
+    "Eastern Expressway"
+   ],
+   "model": "photographic model (photoreal/dsbridge)",
+   "published_height_m": null,
+   "current_status": "Highway bridge, open.",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Frederick_Douglass%E2%80%93Susan_B._Anthony_Memorial_Bridge"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
   }
  ]
 }

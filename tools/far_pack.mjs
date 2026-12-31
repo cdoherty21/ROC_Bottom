@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import {spanProjection} from '../road_grade_core.mjs';
 export const TILE = 2048, CELL = 256, HN = 65, CN = 512, MAGIC = 0x46415231;
 const PER = TILE / CELL, SS = 2, W = CN * SS, PX = TILE / W;
 const gz = f => { try { return JSON.parse(zlib.gunzipSync(fs.readFileSync(f))); } catch { return null; } };
@@ -45,10 +46,15 @@ export function packFar(map, airportFile) {
   // Heights first: every 32 m over the region, so tiles meet and gaps take the nearest known height.
   const t0 = [Math.floor(i0 / PER), Math.floor(j0 / PER)], t1 = [Math.floor(i1 / PER), Math.floor(j1 / PER)], nx = (t1[0] - t0[0] + 1) * 64 + 1, ny = (t1[1] - t0[1] + 1) * 64 + 1, H = new Int16Array(nx * ny).fill(-32768), known = new Uint8Array(nx * ny), top = new Map(), X0 = t0[0] * TILE, Y0 = t0[1] * TILE;
   for (const k of have.keys()) { const [i, j] = k.split(':').map(Number); top.set(i, Math.max(top.get(i) ?? -1e9, j)); }
-  const trees = new Map(), landcover = new Map(), lidar = new Map(), big = gz(path.join(map, 'massing.json.gz'));
+  const decks = new Map(), trees = new Map(), landcover = new Map(), lidar = new Map(), big = gz(path.join(map, 'massing.json.gz'));
   for (const [k, f] of have) { const d = gz(path.join(map, 'detail', f)); if (!d?.terrain_cm) continue; const b = Buffer.from(d.terrain_cm, 'base64'), cm = new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), st = 32 / d.grid, ox = (d.origin[0] - X0) / 32, oy = (d.origin[1] - Y0) / 32;
     for (let v = 0; v <= 8; v++) for (let u = 0; u <= 8; u++) { const q = (oy + v) * nx + ox + u; H[q] = cm[Math.min(d.n - 1, v * st) * d.n + Math.min(d.n - 1, u * st)]; known[q] = 1; }
+    for (const b of d.hydro?.bridges || []) if (b.kind === 'road') { const xs = b.points.map(p => p[0]), ys = b.points.map(p => p[1]), m = b.width / 2 + 7; decks.set(b.id, {pts: b.points, half: m, box: [Math.min(...xs) - m, Math.min(...ys) - m, Math.max(...xs) + m, Math.max(...ys) + m]}); }
     if (d.trees?.length) trees.set(k, d.trees); if(d.landcover?.schema===1||d.landcover?.schema===2)landcover.set(k,{raw:Buffer.from(d.landcover.cells,"base64"),schema:d.landcover.schema}); if (!d.coarseTerrain && d.heights) lidar.set(k, d.heights); }
+  for (const [k, list] of trees) { // laser points on the arches or railings of a road bridge are not trees
+    const [i, j] = k.split(':').map(n => n * CELL), near = [...decks.values()].filter(b => b.box[0] < i + CELL + 8 && b.box[2] > i - 8 && b.box[1] < j + CELL + 8 && b.box[3] > j - 8);
+    if (near.length) trees.set(k, list.filter(([x, y]) => !near.some(b => x > b.box[0] && x < b.box[2] && y > b.box[1] && y < b.box[3] && spanProjection(b, x, y).d < b.half)));
+  }
   if (air) for (let v = 0; v < ny; v++) for (let u = 0; u < nx; u++) { const h = air(X0 + u * 32, Y0 + v * 32); if (h != null) { H[v * nx + u] = h; known[v * nx + u] = 1; } }
   const north = (x, y) => { const t = top.get(Math.floor(x / CELL)); return y > 12000 && (t === undefined || y > (t + 1) * CELL - 1); };
   for (let v = 0; v < ny; v++) for (let u = 0; u < nx; u++) if (!known[v * nx + u] && north(X0 + u * 32, Y0 + v * 32)) H[v * nx + u] = LAKE * 100;

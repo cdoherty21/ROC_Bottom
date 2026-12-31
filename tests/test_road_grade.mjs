@@ -168,3 +168,17 @@ console.log('Bridge spatial index preserves exact local deck and near-bridge res
  }finally{fs.rmSync(root,{recursive:true,force:true});}
  console.log('Pinned native 8m terrain source, fine seams and fail-closed retained coverage passed');
 }
+
+// Bridge decks: a hump from an overhead gantry goes, a real crest stays, and two pieces that meet in mid-air share one height.
+{
+ const {levelDeck,joinDecks,insideOtherDeck}=await import('../road_grade_core.mjs');
+ const line=(x0,step,z)=>z.map((h,i)=>[x0+step*i,0,h]);
+ const hump=levelDeck(line(0,4,[8,8,8,8,8,8,12,12,8,8,8,8,8,8]));assert(hump.every(p=>p[2]<=8.01),'gantry hump removed');
+ const crest=line(0,4,Array.from({length:41},(_,i)=>8+3*(1-((i-20)/20)**2)));levelDeck(crest).forEach((p,i)=>assert(Math.abs(p[2]-crest[i][2])<=.35,'wide crest kept'));
+ const span=(pts)=>({pts,level:pts,half:7}),a=span(line(0,4,[11,11,11,11,11,9])),b=span(line(20,4,[9,11,11,11,11]));
+ joinDecks([{sp:a,end:1},{sp:b,end:0}]);
+ assert.equal(a.pts.at(-1)[2],11);assert.equal(b.pts[0][2],11);assert.equal(a.pts[0][2],11);
+ const main={...span(line(0,4,[11,11,11,11,11,11])),kind:'road'},ramp={...span(line(0,4,[11,11,11,11,11,11]).map(p=>[p[0],6,p[2]])),kind:'road',half:3};
+ assert(insideOtherDeck(ramp,[main,ramp],10,3.3,11),'ramp barrier inside the main road goes');assert(!insideOtherDeck(ramp,[main,ramp],10,8.7,11),'outer barrier stays');assert(!insideOtherDeck(ramp,[main,ramp],10,3.3,17),'a deck passing over keeps its barriers');
+ console.log('Bridge humps and mid-air joints passed');
+}
