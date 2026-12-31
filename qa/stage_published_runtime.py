@@ -15,4 +15,10 @@ for u,f in files.items():
   catalog=subprocess.check_output(['node','--input-type=module','-e',"import fs from 'node:fs';import {parseStoryBible} from './story_menu.mjs';console.log(JSON.stringify(parseStoryBible(fs.readFileSync('docs/STORY_BIBLE.md','utf8'))));"],text=True).strip()
   s=re.sub(r'/\* CATALOG_START \*/.*?/\* CATALOG_END \*/',lambda _: '/* CATALOG_START */ '+catalog+' /* CATALOG_END */',s,flags=re.S)
  p.write_text(s)
+# The static routing core is copied separately by tools/cloud.mjs, not in
+# game_files.json. Stage it exactly when it changed.
+if 'cloud/gps_core.js' in changed:
+ p=out/'gps_core.js'
+ if p.is_symlink():p.unlink()
+ p.write_bytes((root/'cloud/gps_core.js').read_bytes())
 print('exact source overlay',subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),len(files),list(files.values()))
