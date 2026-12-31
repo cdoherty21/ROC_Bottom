@@ -1508,11 +1508,11 @@ function buildChunk(id, features, d, streets) {
     // surfaces/clear mapped margins. Never add collision or routing records.
     if(features.some(f=>f.kind==='road'&&/^(motorway|trunk)(_link)?$/.test(f.tags?.highway||''))){
       const waterRings=features.filter(f=>f.kind==='water'&&f.geometry?.type==='Polygon').map(rings),visualRoad=roadVisualIndex(roadRings);
+      const pavedIndex=roadVisualIndex(borders.map(s=>s.rings.map(r=>r.map(([x,y])=>[x+x0,y+y0]))));
+      const buildingIndex=roadVisualIndex(plots.map(p=>[p.ring])),waterIndex=roadVisualIndex(waterRings);
       const safeSupport=(x,y)=>[[0,0],[.36,0],[-.36,0],[0,.36],[0,-.36]].every(([u,v])=>{
         const X=x+u,Y=y+v;if(!Number.isFinite(meshHeight(X,Y))||visualRoad(X,Y)||Water.waterAt(X,Y)||Water.nearDeck(X,Y,.8)!==null||photorealCovers(X,Y))return false;
-        if(borders.some(s=>insideSurface(X-x0,Y-y0,s.rings)))return false;
-        if(waterRings.some(rs=>rs.length&&insideSurface(X,Y,rs)))return false;
-        return !plots.some(p=>insideRing(X,Y,p.ring));
+        return !pavedIndex(X,Y)&&!waterIndex(X,Y)&&!buildingIndex(X,Y);
       });
       const highwayVisuals=buildHighwayVisuals({features,bounds:[x0,y0,x1,y1],ground:meshHeight,onRoad:visualRoad,safeSupport,low:LOW});
       if(highwayVisuals.group.children.length){group.add(highwayVisuals.group);disposables.push(...highwayVisuals.disposables);}
@@ -2422,6 +2422,7 @@ function disposeChunk(id) {
   const c = chunks.get(id); if (!c) return;
   if (c.group) { unregisterCrops(c.group); scene.remove(c.group); c.group.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); for (const d of c.disposables) d.dispose(); }
   terrains.delete(id); chunks.delete(id);physicsSceneRevision++;
+  prunePlacedProps();
   refreshGroundLightTiles(c.group?.userData.groundLightSources);
   if(c.colliders?.some(b=>b.civic)) placeCrowns();
   Water.unregister(id); detachRelief(id); detachPavement(id);
@@ -2729,12 +2730,32 @@ function renderedSupport(built){
  if(!built?.group||!built.supportLayers?.length)return null;
  return built.supportIndex??=new RenderedGround(built.supportLayers);
 }
+// Clipping a rendered mesh to 8m contact cells is expensive on tile/layer
+// transitions. Its input is immutable for the life of this built chunk.
+// Keep a bounded cache attached to each support index; rebuilding a chunk
+// naturally invalidates it and releases its triangles. No resampling/LOD change.
+const renderedFaceCache = new WeakMap();
+function supportFaces(support,i,j){
+  let entry=renderedFaceCache.get(support);
+  if(!entry)renderedFaceCache.set(support,entry={cells:new Map(),count:0});
+  const key=i+':'+j,old=entry.cells.get(key);
+  if(old){entry.cells.delete(key);entry.cells.set(key,old);return old;}
+  const faces=support.faces(i,j);
+  if(faces.length<=4096){
+    while(entry.cells.size>=128||entry.count+faces.length>4096){
+      const k=entry.cells.keys().next().value;
+      entry.count-=entry.cells.get(k).length;entry.cells.delete(k);
+    }
+    entry.cells.set(key,faces);entry.count+=faces.length;
+  }
+  return faces;
+}
 function renderedGroundFaces(i,j,z,mode){
  const x=i*8+4,y=j*8+4;
  if(!world||!loaded(x,y)||Water.nearDeck(x,y,7)!==null||FLIGHT?.near(x,y,7)||sibleyHall.height(x,y,z)!==null)return null;
  const size=world.size,ids=new Set();
  for(const dx of [-4,3.99999])for(const dy of [-4,3.99999])ids.add(size+':'+Math.floor((x+dx)/size)+':'+Math.floor((y+dy)/size));
- const faces=[];for(const id of ids){const r=renderedSupport(chunks.get(id));if(!r)return null;faces.push(...r.faces(i,j));}
+ const faces=[];for(const id of ids){const r=renderedSupport(chunks.get(id));if(!r)return null;faces.push(...supportFaces(r,i,j));}
  return faces;
 }
 // One small, temporary sampler around the authored road oddity. Reuse
@@ -3309,7 +3330,21 @@ function loop(now) {
   if (rooms.draw(dt)) { reviewControls?.frame(now); requestAnimationFrame(loop); return; }
   if(REVIEW){reviewFrame(now,dt);return;}
   const start = TRAVEL ? [TRAVEL.x, TRAVEL.y] : SAVE ? [SAVE.player.x, SAVE.player.y] : spawnPoint;
-  if (stream) { if (TRAVEL || !FLIGHT || FLIGHT.streaming) stream.tick(me.ready ? me.x : start[0], me.ready ? me.y : start[1]); syncChunks(); }
+  if (stream) {
+    // Rank the existing target tiles ahead of actual movement. This uses
+    // ChunkStream's existing look-ahead without enlarging radius/cache or
+    // delaying the always-first current tile. Travel starts without velocity.
+    let vx=0,vy=0;
+    if(me.ready&&!TRAVEL){
+      if(OW?.driving&&OW.car){
+        const c=OW.car,h=c.heading;
+        vx=(c.vx||0)*Math.cos(h)-(c.vy||0)*Math.sin(h);
+        vy=(c.vx||0)*Math.sin(h)+(c.vy||0)*Math.cos(h);
+      }else{vx=me.vx||0;vy=me.vy||0;}
+    }
+    if (TRAVEL || !FLIGHT || FLIGHT.streaming) stream.tick(me.ready ? me.x : start[0], me.ready ? me.y : start[1],vx,vy);
+    syncChunks();
+  }
   if (TRAVEL) travelTick(dt);
   else if (!me.ready && stream && [...chunks.values()].filter(c => c.group).length >= 3 && respawn(false)) $('loading').hidden = true;
   // A save somewhere the map has no data (or no road nearby) would keep loading forever: after 20 s, wake
@@ -3468,7 +3503,7 @@ async function start() {
   const gameplayRequest=fetch('/gameplay.json').then(r=>r.ok?r.json():null).catch(()=>null);
   const quickStart=LOW&&!HOLD&&!REVIEW;
   function primeStream(point){
-    stream = new ChunkStream(world,{radius:QUALITY.radius,max_chunks:QUALITY.max_chunks,ram_mb:QUALITY.ram_mb,publish_ms:200,streets:true},()=>{});
+    stream = new ChunkStream(world,{radius:QUALITY.radius,max_chunks:QUALITY.max_chunks,ram_mb:QUALITY.ram_mb,publish_ms:200,streets:true},null);
     stream.tick(...point);
   }
   // Default spawn is part of the published snapshot; start it immediately.
@@ -3783,28 +3818,41 @@ function makeStreetSign(p) {
 const propsGroup = new THREE.Group(); scene.add(propsGroup);
 // The plaza is rebuilt when streamed chunks change. Keep a single mast
 // and its batched bulbs across those updates.
-const plazaPoles = new WeakMap();
+const plazaPoles = new WeakMap(), placedProps = new Map();
 function makeLibertyPole(p) {
   if (!plazaPoles.has(p)) plazaPoles.set(p,plazaMast(p,LOW));
   return plazaPoles.get(p);
 }
+function discardPlacedProp(p,o){
+  propsGroup.remove(o);placedProps.delete(p);
+  if(!o.userData.plazaMast)o.traverse(m=>{if(m.geometry!==signPoleGeo)m.geometry?.dispose();});
+}
+function prunePlacedProps(){
+  for(const [p,o] of placedProps)if(p.kind!=='i_love_roc'&&!loaded(p.x,p.y))discardPlacedProp(p,o);
+}
 function placeProps() {
-  for (const o of [...propsGroup.children]) { propsGroup.remove(o); if(o.userData.plazaMast) continue; o.traverse(m => m.geometry?.dispose()); }
+  // Only create/destroy authored props when their eligibility changes.
+  // Re-ground retained objects as the newest terrain arrives, preserving the
+  // same positions and appearance without re-uploading their geometry.
+  const desired = new Set();
   for (const p of [...PROPS, ...localLooks.props]) {
-    // heading: the prop's +x (letters' reading direction / one-way arrow) points along game (cos h, sin h).
-    if (p.kind === 'i_love_roc') {
-      const sign = makeSign(); sign.position.set(p.x, groundAt(p.x, p.y), -p.y); sign.rotation.y = p.heading || 0; propsGroup.add(sign);
-    } else if (p.kind === 'liberty_pole') {
-      if (!loaded(p.x, p.y)) continue;
-      const pole = makeLibertyPole(p); pole.userData.plazaMast=true; pole.position.set(p.x, groundAt(p.x, p.y), -p.y); propsGroup.add(pole);
-    } else if (p.kind === 'street_sign' && p.name) {
-      if (!loaded(p.x, p.y)) continue;
-      const sign = makeStreetSign(p); sign.position.set(p.x, walkGroundAt(p.x, p.y), -p.y); sign.rotation.y = p.heading || 0; propsGroup.add(sign);
+    if (p.kind !== 'i_love_roc' && !(loaded(p.x,p.y) &&
+      (p.kind === 'liberty_pole' || p.kind === 'street_sign' && p.name))) continue;
+    desired.add(p);
+    let o=placedProps.get(p);
+    if(!o){
+      o=p.kind==='i_love_roc'?makeSign():p.kind==='liberty_pole'?makeLibertyPole(p):makeStreetSign(p);
+      if(p.kind==='liberty_pole')o.userData.plazaMast=true;
+      placedProps.set(p,o);propsGroup.add(o);coatScene(o,LOW,true);
     }
+    o.position.set(p.x,p.kind==='street_sign'?walkGroundAt(p.x,p.y):groundAt(p.x,p.y),-p.y);
+    if(p.kind!=='liberty_pole')o.rotation.y=p.heading||0;
+  }
+  for(const [p,o] of placedProps) if(!desired.has(p)){
+    discardPlacedProp(p,o);
   }
   placeCrowns();
   placeKits();
-  coatScene(propsGroup,LOW,true);
   renderer.shadowMap.needsUpdate = true;
 }
 // Landmark rooftops (landmarks3d.js) on the highest part of each listed building once its chunk is built.

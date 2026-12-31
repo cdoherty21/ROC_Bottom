@@ -1,15 +1,19 @@
 """Matched in-engine Low WebGL views, using published map and scoped source overlay.
 No changes to live game, saved player, or route graph data."""
-import base64,json,math,os,re,shutil
+import base64,json,math,os,re,shutil,time,urllib.request
 from pathlib import Path
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright
 out=Path('qa-highway-control-output');out.mkdir(exist_ok=True)
 base=os.environ.get('ROC_QA_SITE','https://cdoherty21.github.io/ROC_Bottom/').rstrip('/')+'/'
+version=json.load(urllib.request.urlopen(base+'release.json?qa='+str(time.time_ns()),timeout=60))['version']
 paths=['play3d.js','gameplay.js','junctions3d.js','highway_visual_core.mjs','highway_visuals3d.js','osm_junction_controls.mjs']
 def rewrite(s):
     s=re.sub(r"(['\"])(/[\w./-]+\.(?:js|mjs|json|css|jpg))(?=['\"?])",lambda m:m[1]+'.'+m[2].replace('.mjs','.js'),s)
-    return re.sub(r"(['\"])\./([\w-]+)\.mjs\1",r"\1./\2.js\1",s)
+    s=re.sub(r"(['\"])\./([\w-]+)\.mjs\1",r"\1./\2.js\1",s)
+    # Use the release's exact module identity so renderer and dependency
+    # singletons (Three, signal phases, weather, scene materials) are shared.
+    return re.sub(r"(['\"])(\./[\w./-]+\.js)\1",lambda m:m[1]+m[2]+'?v='+version+m[1],s)
 modules={p.replace('.mjs','.js'):rewrite(Path(p).read_text()) for p in paths}
 def overlay(route):
     name=urlparse(route.request.url).path.rsplit('/',1)[-1]

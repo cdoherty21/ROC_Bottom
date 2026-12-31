@@ -109,7 +109,7 @@ function planSigns(lines,bounds,safe,limits){
  for(const l of sorted){const label=routeShield(l.f.tags.ref);if(!label||l.length<100)continue;
   const step=750,phase=60+(hash(l.f.id||l.f.points[0].join(','))%550);
   for(let s=phase;s<l.length-30;s+=step){const a=at(l,s);if(!own([a.x,a.y],bounds)||signs.some(v=>near([v.x,v.y],[a.x,a.y],110)))continue;
-   const right=[a.x+a.dy*(l.half+1.2),a.y-a.dx*(l.half+1.2)];
+   const right=[a.x+a.dy*(l.half+2.10),a.y-a.dx*(l.half+2.10)];
    if(!safeSupport(right,bounds,safe))continue;
    signs.push({...a,kind:'route',label,right,half:l.half});
    if(signs.length>=limits.signs)return signs;
@@ -164,6 +164,7 @@ export function planHighwayVisuals(features,bounds,{onRoad=()=>false,safeSupport
    for(let k=Math.max(q.start,Math.ceil(q.start/3)*3);k<q.start+q.len&&markings.length<limits.markings;k+=3){
     const a=at(l,k),b=at(l,Math.min(q.start+q.len,k+3));if(!a||!b||b.s-a.s<.35)continue;
     if(k<5||b.s>l.length-5)continue;
+    if(Math.max(a.x,b.x)+l.half+2<bounds[0]||Math.min(a.x,b.x)-l.half-2>bounds[2]||Math.max(a.y,b.y)+l.half+2<bounds[1]||Math.min(a.y,b.y)-l.half-2>bounds[3])continue;
     for(const side of [-1,1]){
       // Shoulders are representative widths where pavement tags give no
       // dimensions. Keep the original lane polygon intact; only extend a
