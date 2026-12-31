@@ -1,0 +1,35 @@
+name: One-shot exact game performance profile
+on:
+  push:
+    branches: [dot/performance-quality-profile]
+permissions:
+  contents: read
+concurrency:
+  group: roc-perf-profile
+  cancel-in-progress: true
+jobs:
+  profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install browser harness
+        run: python -m pip install playwright
+      - name: Fetch exact previously published site
+        run: |
+          git init live
+          cd live
+          git fetch --depth=1 https://github.com/cdoherty21/ROC_Bottom.git f9d4544834727d1d2c5f5b8b4b49c812af53cea8
+          git checkout FETCH_HEAD
+          cat release.json
+      - name: Profile actual baseline unchanged
+        run: ROC_CHROME="$(command -v google-chrome || command -v chromium)" python -u qa/profile_quality_browser.py live perf-profile
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: roc-perf-profile
+          path: perf-profile
+          retention-days: 1

@@ -1,7 +1,0 @@
-# Visual near/far terrain handoff
-
-The Low street horizon previously used 64 m ground triangles until they met the native streamed ground mesh. With no common edge vertices, this left gaps at steep slopes despite every source tile being present. At the western relief test in the Town of Gates the old detail/far edge differences were up to 17.32 m and the new source-verified 8 m data exposes up to 22.775 m where the coarse horizon omits real relief.
-
-The visual horizon now takes exact drawn edge vertices from the current loaded terrain (`terrain.h`, `grid`, `meshStep`). Only its perimeter quads are retessellated; the distant interior stays at existing 64 m Low or 32 m Auto/Workstation. Shared corner vertices also propagate to diagonally adjacent far cells. Far proxy bases/crowns in the new strip sample its actual drawn triangles. The near ground, physics, map source and boundaries stay unchanged, as do streaming tile and object budgets. No new draw call or runtime data request.
-
-Focused regression tests check every native 8 m edge sample on a steep synthetic ridge, positive triangle orientation and complete projected cell area, matching diagonal corners, and bounded extra triangles. Real retained 8 m terrain and published far-pack QA at Gates (60 cells, four far bundles, nine loaded detailed tiles): 396 native boundary vertices, maximum mismatch 0 m; 1,920 → 2,352 horizon-ground triangles (+432). This is a visual handoff correction, not a claim of new surveyed elevation data. Fine/water/bridge collision and underlying source remain unchanged.
