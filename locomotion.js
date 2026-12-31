@@ -236,3 +236,10 @@ export function knockDown(m, fromX, fromY, strength = 4) {
   const dx = m.x - fromX, dy = m.y - fromY, L = Math.hypot(dx, dy) || 1;
   m.vx = dx / L * strength; m.vy = dy / L * strength; m.action = {kind: 'knockdown', t: 0, dur: .9 + strength * .05}; return true;
 }
+
+// Full keyboard direction is a normal walk; analog tilt continues to
+// determine gait independently. Scripted approaches retain authored intent.
+export function keyboardWalkIntent(keys,autoMove=null){
+  if(autoMove)return !!autoMove.walk;
+  return !keys.has('alt')&&['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].some(k=>keys.has(k));
+}

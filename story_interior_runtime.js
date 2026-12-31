@@ -1,6 +1,7 @@
 import {STORY_INTERIORS,interiorFloor,interiorBlocked,interiorCanStand,moveInterior,interiorNear,safeInteriorSave,homeWakePose,HOME_WAKE_DURATION} from './story_interior_core.mjs';
 import {createStoryInteriorArt} from './story_interior_art.mjs';
 import {Footsteps,soundCue} from './sfx.js';
+import {keyboardWalkIntent} from './locomotion.js';
 // Dedicated mission room scene is rendered only while occupied. The exterior
 // avatar remains parked at the verified public approach; indoor local position
 // is saved separately and does not contaminate map/vehicle coordinates.
@@ -158,7 +159,7 @@ export function createStoryInteriorRuntime(T,api){
     const f=Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown'))+val('forward')-val('backward');
     const side=Number(keys.has('d'))-Number(keys.has('a'))+val('right')-val('left');
     p.yaw+=(Number(keys.has('arrowright'))-Number(keys.has('arrowleft')))*dt*1.9;
-    const norm=Math.max(1,Math.hypot(f,side)),mag=Math.min(1,Math.hypot(f,side)),want=mag*(keys.has('shift')||val('sprint')>.55?3.5:2.05);
+    const norm=Math.max(1,Math.hypot(f,side)),mag=Math.min(1,Math.hypot(f,side)),want=mag*(keys.has('shift')||val('sprint')>.55?3.5:keyboardWalkIntent(keys)?1.55:2.05);
     p.speed+=(want-p.speed)*Math.min(1,dt*12);
     if(mag>.001){const dx=(Math.sin(p.yaw)*f+Math.cos(p.yaw)*side)/norm, dz=(Math.cos(p.yaw)*f-Math.sin(p.yaw)*side)/norm;
      const move=moveInterior(a.layout,p,dx*p.speed*Math.min(.1,dt),dz*p.speed*Math.min(.1,dt),{hidden:a.hidden});

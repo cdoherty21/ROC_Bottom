@@ -44,7 +44,7 @@ Filled in phase by phase below; each phase lists what its tests cover.
 | Item | Status | Notes / test |
 | --- | --- | --- |
 | Acceleration, deceleration, momentum, turn weight (slower turning at speed) | done | `locomotion.js` `MOVE`; `tests/test_locomotion.mjs` |
-| Walk (Alt), jog, sprint (Shift / pad), crouch (Ctrl toggle / pad) | done | walk 1.55, jog 3.6, sprint 6.6, crouch 1.3 m/s; checked in game |
+| Walk (WASD), jog (Alt), sprint (Shift / pad), crouch (Ctrl toggle / pad) | done | walk 1.55, jog 3.6, sprint 6.6, crouch 1.3 m/s; checked in game |
 | Jump with coyote time and input buffer, air control, landing recovery | done | locomotion test |
 | Hard landings stagger, big falls knock down and hurt | done | falls feed `OW.hurt` (health, Phase 3) |
 | Vault low obstacles, climb chest-high ledges, step up kerbs/stairs | done | locomotion test (vault, climb, stand on crate, stairs) |

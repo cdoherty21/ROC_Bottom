@@ -77,7 +77,7 @@ import {KIT, KIT_SPECS, buildKit, MAIN_STREET, mainStreetSpec, streetHeight} fro
 import {loadHumanoid, loadNativeHumanoids, humanoidReady, makeSkinned, ClipAnimator} from '/humanoid.js';
 import {demoCar,BODIES} from '/car_core.mjs';
 import {setCarQuality, tickCars, releaseShowroomCar} from '/car3d.js';
-import {createMover, stepMover, knockDown} from '/locomotion.js';
+import {createMover, stepMover, knockDown, keyboardWalkIntent} from '/locomotion.js';
 import {CameraRig} from '/camera_rig.js';
 import {createFlight, RAMP} from '/flight3d.js';
 import {createStreetHorizon} from '/street_horizon3d.js';
@@ -2957,13 +2957,15 @@ function update(dt) {
       const pushMove=moveEnv.physicsMove(me,nx-me.x,ny-me.y,0)||sweepMove(me,nx-me.x,ny-me.y,(x,y)=>!loaded(x,y)||characterSolid(x,y,me.z));me.x=pushMove.x;me.y=pushMove.y;
     }
     const aiming = !OW?.wheelOpen && !!OW?.aiming && (cam.aimHeld || pad('aim') > .4 || (input?.current?.b6 || 0) > .4);
-    if(!riding) events = stepMover(me, {dx, dy, sprint: run, walk: keys.has('alt'), crouch: me.crouchOn, jump, aim: aiming, aimHeading: cam.yaw + Math.PI / 2}, dt, moveEnv);
+    if(!riding) events = stepMover(me, {dx, dy, sprint: run, walk: keyboardWalkIntent(keys,OW?.autoMove), crouch: me.crouchOn, jump, aim: aiming, aimHeading: cam.yaw + Math.PI / 2}, dt, moveEnv);
     me.aimZoom = aiming;
   }
   if(me.swimming){if(!previousSwim){soundCue('water-entry',{gain:.8});swimDistance=0;swimXY=null;}if(swimXY)swimDistance+=Math.min(.2,Math.hypot(me.x-swimXY[0],me.y-swimXY[1]));if(swimDistance>.75){swimDistance%=.75;soundCue('swim',{gain:.6,cooldown:.3});}swimXY=[me.x,me.y];}else{swimXY=null;if(previousSwim)soundCue('swim',{gain:.4});}previousSwim=me.swimming;
   physics.syncCharacter(me,true);physics.stepWalking(dt);
+  const syncSteps=heroAnim?.rig?.stockGait&&me.grounded&&!me.swimming&&!me.action&&!me.crouchOn&&!OW?.aiming&&!heroAnim.shot&&hero.root.visible;
+  const stepGain=me.gait==='sprint'?1:me.gait==='crouch'?.25:me.gait==='walk'?.5:.75;
   for (const e of events) {
-    if (e === 'footstep') steps.play(surfaceAt(me.x, me.y), me.gait === 'sprint' ? 1 : me.gait === 'crouch' ? .25 : me.gait === 'walk' ? .5 : .75);
+    if (e === 'footstep') {if(!syncSteps)steps.play(surfaceAt(me.x,me.y),stepGain);}
     else if (e === 'land' || e === 'step') { if (e === 'land' && (me.lastFall ?? 0) < -4) { steps.land(surfaceAt(me.x,me.y),.48); rig.shake(.12); } }
     else if (e === 'hardland') { steps.land(surfaceAt(me.x,me.y),.85);rig.shake(.4); input?.rumble('walk', .6, .3, 180); }
     else if (e === 'knockdown') { rig.shake(.7); steps.thud(); input?.rumble('walk', 1, .5, 300); OW?.hurt?.(Math.min(40, -(me.lastFall ?? -12) * 2.2), 'fall'); }
@@ -2996,9 +2998,10 @@ function update(dt) {
   }
   // Animation: gait, crouch, air, landing, vault/climb, knockdown, swimming, aiming, plus head look and lean.
   const moved = Math.hypot(me.x - x0, me.y - y0);
-  heroAnim.update(dt, {speed: me.speed, grounded: me.grounded, vz: me.vz, swimming: me.swimming, heading: me.heading,
+  heroAnim.update(dt, {speed: me.speed, travelled:moved, grounded: me.grounded, vz: me.vz, swimming: me.swimming, heading: me.heading,
     blocked: false, aiming: !!OW?.aiming && (OW.pistolStance ?? 'aim') === 'aim', crouch: me.gait === 'crouch' || (me.crouchOn && me.speed < .2), action: me.action?.kind, actionT: me.action ? me.action.t / me.action.dur : 0,
     turnRate: me.turnRate, look: lookTarget, events,equipProgress:OW?.equipProgress});
+  if(syncSteps&&heroAnim.footfall&&moved>.003&&!events.some(e=>e==='land'||e==='hardland'))steps.play(surfaceAt(me.x,me.y),stepGain);
   // Rendered height eases over steps (the physics snaps; the body should not).
   me.drawZ = me.swimming || !me.grounded || me.drawZ == null || Math.abs(me.drawZ - me.z) > .6 ? me.z : Math.max(me.z, me.drawZ + (me.z - me.drawZ) * Math.min(1, dt * 14));
   hero.root.position.set(me.x, me.swimming ? water.level - .25 : me.drawZ, -me.y);

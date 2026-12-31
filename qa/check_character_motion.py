@@ -5,7 +5,8 @@ import base64, json, os, socket, subprocess, sys, time, math, shutil
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 site=Path(sys.argv[1]).resolve()
-out=Path(sys.argv[2]);out.mkdir(exist_ok=True)
+out=Path(sys.argv[2]);out.mkdir(parents=True,exist_ok=True)
+baseline="--baseline" in sys.argv
 with socket.socket() as s:s.bind(("127.0.0.1",0));port=s.getsockname()[1]
 server=subprocess.Popen([sys.executable,"-m","http.server",str(port),"--bind","127.0.0.1","--directory",str(site)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 try:
@@ -33,15 +34,21 @@ try:
         if(s)for(const j of s.idx){s.mesh.getVertexPosition(j,v).applyMatrix4(s.mesh.matrixWorld);const g=r.walkGround(v.x,-v.z,v.y+.6);if(Number.isFinite(g))sole=Math.min(sole,v.y-g);}
         return {toe,gap:toe[1]-h,sole:Number.isFinite(sole)?sole:null};});
        const head=a.bones.head.getWorldPosition(v).toArray(),calls=r.renderer.info.render.calls,triangles=r.renderer.info.render.triangles;
-       qaSamples.push({t:qaTime,x:m.x,y:m.y,z:m.z,speed:m.speed,gait:m.gait,heading:m.heading,phase:a.phase,weights:{...a.w},pitch:a.pitchLean??0,feet,head,calls,triangles});
+       qaSamples.push({t:qaTime,x:m.x,y:m.y,z:m.z,speed:m.speed,gait:m.gait,heading:m.heading,phase:a.phase,footfall:!!a.footfall,weights:{...a.w},pitch:a.pitchLean??0,feet,head,calls,triangles});
        // Actual simulation time, not wall time, keeps before/after comparable.
-       if(!qaShot&&qaTime>1.18&&m.speed>1){r.renderer.render(r.scene,r.camera);qaShot=r.renderer.domElement.toDataURL('image/png').split(',')[1];}
+       if(!qaShot&&qaTime>1.18&&m.speed>1){
+        const c=r.camera,old=c.position.clone(),rot=c.quaternion.clone(),fov=c.fov;
+        c.position.set(m.x+Math.sin(m.heading)*3.6,m.z+1.05,-m.y+Math.cos(m.heading)*3.6);
+        c.lookAt(m.x,m.z+.95,-m.y);c.fov=43;c.updateProjectionMatrix();
+        r.renderer.render(r.scene,c);qaShot=r.renderer.domElement.toDataURL('image/png').split(',')[1];
+        c.position.copy(old);c.quaternion.copy(rot);c.fov=fov;c.updateProjectionMatrix();
+       }
        if(qaTime>2.6){r.keys.clear();qaName='';}
        return ret;};
       window.qaStart=n=>{qaStage();qaSamples=[];qaTime=0;qaShot=null;qaName=n;};
     }""")
-    result={"fixture":fixture,"native":True,"gaits":{}}
-    for name,keys in [("walk",["Alt","w"]),("jog",["w"]),("sprint",["Shift","w"]),("turn",["w"])]:
+    result={"fixture":fixture,"native":True,"gaits":{},"clips":page.evaluate("Object.fromEntries(['Walk_Loop','Jog_Fwd_Loop','Sprint_Loop'].map(n=>[n,roc3d.anim().a[n]?.getClip()?.userData||{}]))")}
+    for name,keys in [("walk",["Alt","w"] if baseline else ["w"]),("jog",["w"] if baseline else ["Alt","w"]),("sprint",["Shift","w"]),("turn",["w"] if baseline else ["Alt","w"])]:
       page.evaluate("n=>qaStart(n)",name)
       for k in keys:page.keyboard.down(k)
       if name=="turn":
