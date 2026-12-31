@@ -70,7 +70,21 @@ A predatory, cut-rate junk-removal enterprise dominating Monroe County. Clad in 
 * **Location:** 160 Crescent Rd (Fairport) to 707 North St (RSF Restaurant Supply) to Delivery Route (Route 104 / Greece)  
 * **Overview: Day One, morning. Connor starts at home in Fairport with Lauren and Wilkie, puts on his oversized hoodie and sweatpants, and drives his sedan to RSF on North Street. The player clocks in, prepares commercial restaurant equipment for delivery and performs the workday driving and freight objectives. During the shift, Pete calls Connor: he has awarded a Pittsford cleanout to Garbage Gladiators instead of the Waste Ninjas. Pete asks Connor to coordinate with DiLeo after work. The call sets up the next mission and establishes the rivalry before anyone confronts the crew.**  
 * **Pete (phone): "Connor, I got a good one for you guys after work. Waste Ninjas wanted it, but I gave it to you and DiLeo. You guys good for tonight?"**  
-* **Connor: "Yeah, I’ll call Anthony when I’m fucking done here."**
+* **Connor: "Yeah, I’ll call Anthony when I’m fucking done here."**  
+* **Extended screenplay — "The ordinary morning"**  
+* **INT. CONNOR’S BEDROOM, 160 CRESCENT ROAD — MORNING. Fade up from black on Connor waking in his bed. Morning light touches the room. He rolls over, silences the alarm, sits on the edge of the mattress and gets to his feet. Keep the scene short, naturally animated and automatically timed; return control inside the fictionalized bedroom once he is standing. The player proceeds to the dressing/breakfast objectives. This is the initial Story Mode opening (or intentional mission replay), not an automatic reset of existing campaign progress. The home exterior and playable entry remain anchored to the canonical location; the interior is an authored fictional set. All cinematics across the campaign advance automatically when their dialogue and action beats finish, with optional skip/pause only; mission unlocks still wait for the player to choose the next mission.**  
+* **INT. FAIRPORT KITCHEN — MORNING. Hold on the coffee cooling beside Connor's keys. Lauren is packing her bag. Wilkie comes in, still tired from a closing shift.**  
+* **Lauren: "You got home late again."**  
+* **Connor: "Yeah. We had a fucking refrigerator that wouldn't fit through the door."**  
+* **Lauren: "You know you can say no to a job."**  
+* **Connor: "Tell that to the guy who pays my bills."**  
+* **Wilkie: "Tell him to pay mine while you're at it."**  
+* **Lauren laughs, but she doesn't let the subject go.**  
+* **Lauren: "Just save me a night this week. No work calls. No truck."**  
+* **Connor: "Deal. Joey's. You pick."**  
+* **PLAYER: Finish getting ready and leave for work. Lauren's farewell follows Connor to the front door; let the quiet street and the commute breathe. At RSF, play the normal freight shift with short workplace banter between objectives. When the last delivery is finished, hold Pete's existing call until the player is safely parked or let it play hands-free. Connor smiles, then looks at the time.**  
+* **Connor (to himself): "So much for getting home early."**  
+* **End on an affectionate text from Lauren: "Drive safe." The domestic promise, not a flashy crime teaser, is the emotional hook.**
 
 ### **Mission 02: After Hours: Garbage Gladiators**
 
@@ -82,7 +96,24 @@ A predatory, cut-rate junk-removal enterprise dominating Monroe County. Clad in 
 * **DiLeo: "We're working, and now we've got some idiots trying to fight us over a hot tub."**  
 * **Pete: "Boys, boys, are you all right? Seriously, I'm sorry. I didn't think they'd make it your problem. But listen, tomorrow I got another one for you. Irondequoit. Easy money."**  
 * **DiLeo: "Pete, you said that about this one."**  
-* **Pete: "Yeah, well. Can't win 'em all. I'll text you the details."**
+* **Pete: "Yeah, well. Can't win 'em all. I'll text you the details."**  
+* **Extended screenplay — "Just a hot tub"**  
+* **EXT. CRESCENT — AFTER WORK. Anthony checks the job list as Connor arrives.**  
+* **Anthony: "You said five o'clock."**  
+* **Connor: "I said around five. There's a difference."**  
+* **Anthony: "There is. It's thirty-eight minutes."**  
+* **They laugh. During the existing loading objectives, let them joke about the terrible hot tub, the cost of repairs to the truck, and what a good night of honest work could mean.**  
+* **Connor: "Couple more jobs like this, maybe we can actually take a weekend off."**  
+* **Anthony: "With you? It'll be a weekend and a job."**  
+* **At the fictional cleanout, the Waste Ninjas interrupt; the scripted argument grows from their resentment about Pete's decision, not a random fight. After the encounter, the sound of the street returns. Anthony checks Connor's face.**  
+* **Anthony: "You all right?"**  
+* **Connor: "Yeah. You?"**  
+* **Anthony: "Fine. This is supposed to be a side business, remember?"**  
+* **Connor: "I know. This is fucking ridiculous."**  
+* **Resume the existing task and call Pete. After Pete's apology and tomorrow's promise, Connor and Anthony share a quiet moment beside the truck.**  
+* **Anthony: "If we weren't friends, I'd have quit by now."**  
+* **Connor: "If we weren't friends, you would've figured out how to get paid double."**  
+* **They laugh, finish the job, and release to free roam. Do not portray the fight as an automatic path to wealth.**
 
 ### **Mission 03: The Irondequoit Estate**
 
@@ -93,7 +124,23 @@ A predatory, cut-rate junk-removal enterprise dominating Monroe County. Clad in 
 * **Connor: "Pete. Look what we fucking found. What are we supposed to do with this?"**  
 * **Pete: "Holy shit, boys. Two hundred and fifty grand? If it were me, I'd be tempted to keep it. But somebody's gonna come looking for that. I'm telling you right now. Be ready to give it back if they do. Go see Mario. He might be able to help you figure this out."**  
 * **DiLeo: "Mario? That's your answer?"**  
-* **Pete: "Well, that's the guy I'd call."**
+* **Pete: "Well, that's the guy I'd call."**  
+* **Extended screenplay — "Something we can't unsee"**  
+* **INT. IRONDEQUOIT BASEMENT — DAY TWO. The ordinary clutter task becomes quiet when the cash is discovered. Do not announce the amount immediately; allow the boys to exchange stunned looks.**  
+* **Connor: "Anthony. Come here."**  
+* **Anthony: "What is it?"**  
+* **Connor: "Just look."**  
+* **Anthony: "That can't be real."**  
+* **Connor: "Don't fucking say that. Look at it."**  
+* **A long beat. Anthony begins to imagine being free of bills and the constant grind; Connor sees the ledger and stops smiling.**  
+* **Anthony: "Think of how many years we'd have to work for this."**  
+* **Connor: "Think of who the fuck has this much money sitting in a basement."**  
+* **PLAYER: Complete the already-authored discovery and proceed to Pete. At Pete's meeting, hold the moment after his existing warning. The big-talking salesman finally sounds uneasy.**  
+* **Pete: "Boys, listen to me for once. This isn't a free houseplant somebody forgot."**  
+* **Anthony: "So what, we just pretend we never saw it?"**  
+* **Pete: "I wish it was that simple."**  
+* **Connor: "We wanted one fucking cleanout."**  
+* **The drive home is quieter than normal. Connor gets Lauren's text asking when he'll be back. He starts composing an answer, then deletes it. The next day at Mario's remains player-triggered, not immediate.**
 
 ### **Mission 04: The Front Yard Dealership**
 
@@ -107,7 +154,26 @@ A predatory, cut-rate junk-removal enterprise dominating Monroe County. Clad in 
 * **Connor: "Yeah. Why?"**  
 * **Ryan: "That's Buffalo Brass money. Boys, you have no idea what you just walked into. Listen, I'll try to keep it quiet. Don't make me regret it."**  
 * **Mario: "Oh, this just got a lot more complicated. Or you could go to the Genesee Crown and try to double it. Worst case, come help me with a couple of cars first. I'll pay you a little cash in case your luck goes sideways."**  
-* **DiLeo: "That's probably the worst advice I've ever heard. What time does the casino open?"**
+* **DiLeo: "That's probably the worst advice I've ever heard. What time does the casino open?"**  
+* **Extended screenplay — "Mario's impeccable advice"**  
+* **EXT. MARIO'S FRONT LAWN — DAY THREE. Mario proudly wipes a car with a rag; Ryan is there as usual. Anthony surveys the cars.**  
+* **Anthony: "Is this a dealership or a yard sale?"**  
+* **Mario: "It's a dealership with no unnecessary overhead."**  
+* **Connor: "It's your lawn, Mario."**  
+* **Mario: "Exactly. Think of the savings."**  
+* **The joke dies when Ryan recognizes the Irondequoit estate and ledger. Cut away from the cash and onto Ryan's expression.**  
+* **Ryan: "How long have you had this?"**  
+* **Connor: "Since yesterday."**  
+* **Ryan: "Then listen before you do anything stupid."**  
+* **After Ryan's existing warning, make him visibly torn. He takes Connor aside.**  
+* **Ryan: "I've known you a long time. I don't want to see you get hurt."**  
+* **Connor: "Then help me understand what the fuck I got myself into."**  
+* **Ryan: "I can try to keep it quiet. That's all I can promise."**  
+* **Mario's outrageous casino suggestion lands after this silence. Anthony initially pushes back; Mario offers the paid car-recovery favor. During the existing fictional vehicle objectives, add dialogue about the difference between a job and the escalating trouble.**  
+* **Anthony (after they return): "You heard Ryan. We can still walk away."**  
+* **Connor: "I know. I just want this whole fucking thing over."**  
+* **Mario: "Well, let's hope your luck is better than your judgment."**  
+* **End with the original casino invitation. The dramatic irony: their desire to fix a mistake is about to make it worse.**
 
 ### **Mission 05: Always Double Your 11s**
 
@@ -116,7 +182,23 @@ A predatory, cut-rate junk-removal enterprise dominating Monroe County. Clad in 
 * **Overview: Day Three, later. Acting on Mario's reckless suggestion after completing his vehicle-recovery job, Connor and Anthony (DiLeo) drive to the Genesee Crown, where Wilkie is working. They convince themselves they can double the \$250,000 and return the original amount to the Buffalo Brass. At the blackjack table, the final hand comes up with a total of eleven. Connor and DiLeo share their familiar inside joke, "Always double your 11s." They double down in the scripted scene, convinced it will work. The dealer slowly turns over the last card, bringing the dealer's hand to twenty-one and beating theirs. The remaining money is gone; the entire \$250,000 has been lost. Let the table go quiet for a beat before the punchline. This fixed story outcome makes the title ironic; it is not gambling advice. They exit the casino with nothing to return to the Brass. This is the crisis that leaves Connor desperate for a way to repay the money. Zach has not been introduced yet. The final double consumes the remaining story chips after the earlier losing hands; the dealer's twenty-one beats them. Wilkie knows the boys had a bad gambling night, but he does not know where their stake came from.**  
 * **Closing dialogue:**  
 * **DiLeo (seeing the eleven): "Always double your 11s\!"**  
-* **Connor (after the dealer makes twenty-one): "Never say that to me again."**
+* **Connor (after the dealer makes twenty-one): "Never say that to me again."**  
+* **Extended screenplay — "The silence after twenty-one"**  
+* **INT. GENESEE CROWN — EVENING. Wilkie greets them warmly. Do not tell him the origin or value of the stake.**  
+* **Wilkie: "What the fuck are you two doing here on a work night?"**  
+* **Connor: "We're having a little fun, Wilkie."**  
+* **Wilkie: "I've seen your little fun. It usually ends in a phone call."**  
+* **The boys laugh. During the scripted blackjack sequence, let the earlier excitement drain into uneasy glances as the balance declines. No extra player wager or progression-changing outcome. The final eleven and the existing inside-joke dialogue play exactly as written. The dealer reaches twenty-one. Mute the celebratory ambience for a beat; the only thing heard is a chair moving. Anthony waits for Connor to speak.**  
+* **Anthony: "Tell me that's not..."**  
+* **Connor: "It's gone."**  
+* **Anthony: "All of it?"**  
+* **Connor doesn't answer. The earlier punchline lands, but after it, don't immediately cut to jokes.**  
+* **EXT. DOWNTOWN — NIGHT. The boys sit in the parked car. Anthony tries to calculate what they owe and gives up.**  
+* **Anthony: "I'm going to have to tell Lex something."**  
+* **Connor: "I'm not telling Lauren that."**  
+* **Anthony: "Connor. What the hell are we gonna do?"**  
+* **Connor: "I don't fucking know."**  
+* **Hold on the windshield and the city beyond. No mention of Zach yet. End Act I on fear rather than triumph. Return free roam with a clear Act II marker; don't turn the loss into a repeating playable gambling challenge.**
 
 ## **Act II: The Southern Corridor**
 
@@ -134,7 +216,23 @@ Connor: "Jimmy, I need a favor. Can you talk to Zach for me?"
 Jimmy: "Zach? Are you fucking kidding me, Connor? That fucking guy? You know I can't stand him."  
 Connor: "I know, but I'm in a bad spot. I'll give you a cut."  
 Jimmy: "For you? Fine. But if that asshole gives me any more shit, I'm throwing my fucking phone out the window."  
-Connor hangs up. Cut to black. Mission complete.
+Connor hangs up. Cut to black. Mission complete.  
+Extended screenplay — "Back to work"  
+INT. FAIRPORT KITCHEN — MORNING. Return to the same angle as the opening. This time Connor doesn't touch his breakfast. Lauren notices.  
+Lauren: "You're up early."  
+Connor: "Couldn't sleep."  
+Lauren: "Still thinking about the casino?"  
+Connor: "Not worth thinking about."  
+Lauren: "Then why are you doing it?"  
+He forces a smile and leaves. PLAYER: Complete an ordinary RSF equipment job; the noisy warehouse should contrast with his distraction. The existing unexpected call from Zach arrives during the shift.  
+Zach (before the offer): "Man, I miss the garbage plates. Florida doesn't know what it's doing."  
+Connor: "You miss Rochester? What the fuck happened to you?"  
+Zach: "Nothing. I just miss my people."  
+When the offer changes the mood, let Connor look at his hands rather than immediately accept. After the call, return to work; the player can see that the regular shift is still real and respectable. End with the established Jimmy call.  
+Jimmy: "You've got me worried. You never call me sounding like this."  
+Connor: "I'm asking you because I trust you. That's it."  
+Jimmy: "All right. You're my guy. Just don't make this worse."  
+Hold Connor's silence a second too long before the mission-complete cue. He knows he is asking a friend to carry a burden he created.
 
 ### **Mission 07: Veneers & Floor Plans**
 
@@ -143,7 +241,23 @@ Location: Fictional suburban sales appointment in the Rochester region
 Overview: Christian approaches Connor for the first time in the campaign after hearing about the casino loss through Mario. Knowing Connor is desperate for cash, Christian invites him to help with his cosmetic-veneer sales calls. Connor collects Christian and drives to an authored fictional customer appointment. Christian's polished pitch quickly reveals his sleazy side: he pressures Connor into participating in a fictional theft during the sales visit. The scene uses a scripted, authored interaction at a fictional set and reveals Christian's dishonesty through the fallout, not through practical theft, distraction or real home-access techniques. Afterwards, Connor tells Christian about the predicament he's gotten into with Zach. Christian mentions his Canadian cousin as a potential buyer in the fictional storyline and offers to make the introduction. Connor initially assumes he may have to travel to Canada himself. He has not yet had the fryer idea. The mission introduces Christian as a Canadian-American friend and establishes the Canadian connection before Jimmy arrives. Connor has arranged to obtain the fictional cargo but it has not yet arrived; Christian only connects the characters and does not arrange the preceding Florida trip.  
 Christian: "Mario told me you had a bit of a rough night. Come out with me today. We'll make a couple bucks."  
 Connor (later): "I've got a bigger problem than veneers. Do you know anybody up in Canada?"  
-Christian: "My cousin. Leave the introduction to me."
+Christian: "My cousin. Leave the introduction to me."  
+Extended screenplay — "Smile for the customer"  
+EXT. FICTIONAL APPOINTMENT — DAY. Christian straightens his jacket in the truck mirror while Connor looks exhausted.  
+Christian: "Look at me. Beautiful smile. Beautiful business. What's not to love?"  
+Connor: "Your fucking confidence is unbelievable."  
+Christian: "You say that like it's a bad thing."  
+At the fictional appointment, his pitch becomes a comedy of embarrassing overpromises. The existing abstract scripted incident reveals that his charm masks dishonesty. In the aftermath, a customer's disappointment makes Connor uneasy.  
+Connor: "That's somebody's home, Christian."  
+Christian: "Relax, bro. I got it."  
+Connor: "That's what everybody keeps telling me."  
+PLAYER: Complete the ordinary driving/conversation objectives. Outside, Christian notices Connor's uncharacteristic silence.  
+Christian: "Mario said it was a bad night. I didn't know you were this worried."  
+Connor: "It's not just a bad night. If I don't make it right, I'm fucked."  
+Christian's grin fades, and the existing conversation about his cousin follows. He doesn't suddenly become an honorable businessman or give Connor procedural advice.  
+Christian: "Hey. You're not the first guy who needed a favor."  
+Connor: "I feel like I've been living on fucking favors."  
+End on the offer of a possible solution rather than a guaranteed payment.
 
 ### **Mission 08: Garbage Plate or Bust**
 
@@ -158,80 +272,344 @@ Connor: "We can't leave any of this at the house. Lauren would freak out. We'll 
 Jimmy: "Fine. Just get this shit out of my car and get me a fucking plate."   
 At the depot, Connor pauses at the fryer, recognizing a possible connection to Christian's cousin.  
 Connor: "Wait a second. I think I just figured something out."  
-Jimmy: "Good. I'm going the fuck to sleep."
+Jimmy: "Good. I'm going the fuck to sleep."  
+Extended screenplay — "Extra hot sauce"  
+EXT. CRESCENT — AFTER A FEW DAYS. Let the reunion feel lived-in: Jimmy stretches, Nina smiles in spite of herself, Sammy is excited, Lola looks unimpressed. Jimmy's established profanity-heavy entrance follows.  
+Connor: "You look like shit."  
+Jimmy: "I feel like shit\! You try spending that long in a fucking car."  
+Nina: "He complained to the GPS. The GPS."  
+Jimmy: "And it deserved it."  
+Lauren welcomes them while Connor tries to act normal. Nina looks between the friends, sensing more than they are saying. Keep her and the pets out of the later depot scene.  
+PLAYER: Complete the existing fictional handoff and drive to the garbage-plate stop. Give Jimmy a brief respite, and let the player choose a plate order from fictional game options.  
+Jimmy (first bite): "Oh, thank Christ. I missed this fucking city."  
+Connor: "You know I appreciate you coming all this way, right?"  
+Jimmy: "Yeah. Well, don't get used to me being nice."  
+Nina: "That won't be a problem."  
+At RSF, the existing fryer realization is conveyed through a silent close-up, not an instructional sequence. Jimmy sees Connor's expression.  
+Jimmy: "Whatever you're thinking, it better not become another favor."  
+Connor: "I'm trying to get us all out of this."  
+End with Jimmy looking unconvinced. The Canada deal remains an off-screen narrative event.
 
 ### **Mission 09: Oh, Canada\!**
 
-Overview: Connor arrives at the Rochester airport, expecting someone else to handle the Canada trip. A surprising reveal leaves him in the pilot's seat. Connor reacts in disbelief, then the camera follows the plane over the playable portion of Lake Ontario, with Canada in the distance. Fade to black before the actual map boundary. Toronto and Canada happen entirely off-screen. If a tested aircraft controller becomes available, allow a short bounded scenic flight within the mapped region; otherwise the sequence remains a cutscene. The next mission reveals that this fictional trip was a remarkable success. Christian's cousin's agreement is confirmed in an earlier phone beat. Connor had expected to accompany a fictional contact, not lead the journey; the solo surprise is an authored game scene with simplified controls, not a claim that he has real piloting experience.
+Overview: Connor arrives at the Rochester airport, expecting someone else to handle the Canada trip. A surprising reveal leaves him in the pilot's seat. Connor reacts in disbelief, then the camera follows the plane over the playable portion of Lake Ontario, with Canada in the distance. Fade to black before the actual map boundary. Toronto and Canada happen entirely off-screen. If a tested aircraft controller becomes available, allow a short bounded scenic flight within the mapped region; otherwise the sequence remains a cutscene. The next mission reveals that this fictional trip was a remarkable success. Christian's cousin's agreement is confirmed in an earlier phone beat. Connor had expected to accompany a fictional contact, not lead the journey; the solo surprise is an authored game scene with simplified controls, not a claim that he has real piloting experience.  
+Extended screenplay — "The water below"  
+EXT. FICTIONAL AIRPORT SET — DAY. Connor believes he's accompanying someone else. When the surprise lands, linger on his face rather than explaining aircraft procedures.  
+Connor: "No. No, you've got to be fucking kidding me."  
+He calls Anthony.  
+Anthony: "What's going on?"  
+Connor: "This isn't what I thought I was agreeing to."  
+Anthony: "Then don't do anything stupid."  
+Connor: "Great. Fantastic timing for that advice."  
+PLAYER: Where the aircraft controller is tested, the unique activity is a simple scenic flight within the mapped lake corridor; otherwise use the bounded cinematic. No operational cargo or cross-border objectives. On the climb, the view opens over the city and Lake Ontario. Connor's nervous breath slows. He realizes how small the familiar place looks from above.  
+Connor (to himself): "All this time, I wanted to get out of here."  
+A missed-call notification from Lauren is shown in a transition shot; he cannot respond during the scene. Keep the flight geographically within the playable area. Fade well before the map boundary. The arrival and transaction are off-screen; do not show a travel route, landing technique or Toronto map. Hold the lake image long enough for the player to wonder if Connor has gotten in over his head.
 
 ### **Mission 10: We're Even, Right?**
 
 Overview: Connor returns to Rochester after the off-screen Toronto trip. It was a huge success, and Connor and DiLeo finally have enough to make the Buffalo Brass whole. They sit down to count the story money and debate whether to return it. Their fear has faded because the Brass has not yet come looking. They convince themselves nobody will ever find out and decide to keep going rather than stop. This is the moral turning point: for the first time they are doing it because they want the money, not because they have to pay off the debt. Act Two ends with their confidence and greed setting up the rise of Act Three. Continuity: the successful fictional deal covers Zach's and Jimmy's promised shares and leaves Connor and DiLeo at least \$250,000 net. They keep enough of this story balance for the original debt and spend only additional surplus; the player-visible free-roam wallet is distinct from the canonical debt.  
 DiLeo: "We could give it all back and be done. Or we could keep going. Nobody's come looking for us."  
-Connor: "You know what? Fuck it. Let's see how far this goes."
+Connor: "You know what? Fuck it. Let's see how far this goes."  
+Extended screenplay — "Enough"  
+INT. QUIET ROOM — EVENING, AFTER THE SUCCESSFUL TRIP. Connor and Anthony sit with the fictional story balance. The scale of their relief is palpable. No practical financial handling mechanics.  
+Anthony: "Two hundred and fifty grand. It's there."  
+Connor: "We can finally fucking breathe."  
+Anthony: "We can give it back and forget this ever happened."  
+Connor imagines dinner with Lauren, normal work and no excuses. Anthony is already talking about the life the extra money could buy.  
+Anthony: "But nobody's asked about it. Not once."  
+Connor: "Ryan was scared out of his fucking mind."  
+Anthony: "And he kept his word."  
+Both are silent. Anthony looks at the table; Connor looks at the keys to his battered sedan. This is their chance to stop, and the choice must feel tempting rather than inevitable.  
+Connor: "We could actually get ahead for once."  
+Anthony: "We said the same thing at the casino."  
+Connor: "Yeah. But this time it worked."  
+Play the canonical decision to continue. Optionally allow the player to choose whether Connor admits he's afraid or pretends to be confident, with later dialogue reflecting that tone; both converge on the fixed decision. Reserve is distinct from the free-roam wallet.  
+Cut to an ordinary Rochester street. They have the same friends and suddenly a very different idea of themselves. Finish Act II and unlock the rise.
 
 ## **Act III: Turf War & Hostile Takeovers**
 
 ### **Mission 11: Mine's Faster**
 
-Act Three, Mission One. Connor and Anthony DiLeo have returned from Toronto with a windfall and decided to keep earning. They visit Mario the Greek at his Webster used-car business and choose two flashy cars. Each insists his choice is superior. Mario eggs them on, and Connor challenges Anthony to a friendly race on a fictional closed course. The player chooses a car, learns its handling, races Anthony through driving checkpoints, and finishes with a funny winner/loser exchange. Both keep their cars, and the campaign continues regardless of the result. The mission lets players enjoy the rewards of their success before the arrogance catches up with them. The race takes place on December 30 in story time. Afterwards, Pete calls to announce his big New Year's Eve party tomorrow. He has forgotten the beer. End the mission on the call, unlock the next story marker for the following narrative morning, and release Connor to free roam. A short, non-operational time-passage montage establishes that the crew's continued success produced additional disposable income. The two new cars are bought from that surplus, not from the \$250,000 story repayment balance. The duration is flexible; the free-roam clock is not the narrative clock.
+Act Three, Mission One. Connor and Anthony DiLeo have returned from Toronto with a windfall and decided to keep earning. They visit Mario the Greek at his Webster used-car business and choose two flashy cars. Each insists his choice is superior. Mario eggs them on, and Connor challenges Anthony to a friendly race on a fictional closed course. The player chooses a car, learns its handling, races Anthony through driving checkpoints, and finishes with a funny winner/loser exchange. Both keep their cars, and the campaign continues regardless of the result. The mission lets players enjoy the rewards of their success before the arrogance catches up with them. The race takes place on December 30 in story time. Afterwards, Pete calls to announce his big New Year's Eve party tomorrow. He has forgotten the beer. End the mission on the call, unlock the next story marker for the following narrative morning, and release Connor to free roam. A short, non-operational time-passage montage establishes that the crew's continued success produced additional disposable income. The two new cars are bought from that surplus, not from the \$250,000 story repayment balance. The duration is flexible; the free-roam clock is not the narrative clock.  
+Extended screenplay — "Two terrible investments"  
+EXT. MARIO'S FRONT LAWN — DECEMBER 30\. Two cars shine against a very ordinary suburban lawn. Mario is beside himself with pride.  
+Mario: "Look at this\! Beautiful vehicles. People come here from all over."  
+Connor: "People come here because you won't stop calling them."  
+Anthony: "I'm taking that one. It's obviously better."  
+Connor: "Obviously? What the fuck have you been smoking?"  
+Mario: "Gentlemen, I love a healthy academic debate."  
+PLAYER: Choose a car and compete in the fictional closed-course race. At the finish, play a different short comic exchange for winner or loser.  
+Anthony (if Connor wins): "Enjoy it. You're going to hear about the corners I missed for the rest of your life."  
+Connor (if Anthony wins): "Congratulations. You can put it on your fucking business card."  
+Mario: "I knew both were beautiful\!"  
+After the win or loss, Connor looks at the two cars, genuinely happy. Anthony reminds him of the old truck.  
+Anthony: "Remember when that thing was all we had?"  
+Connor: "That thing got us here."  
+Pete's party call follows. Let the player drive the new car freely after the mission, with no forced transition. This is the most optimistic image of Connor's success; later damaged cars and lost peace should echo it.
 
 ### **Mission 12: Merry Kegmas and a Happy New Year**
 
-December 31, New Year's Eve. Connor and DiLeo wake up and meet Mario the Greek, who points out the comically oversized Kegmas tree at a fictionalized Genesee Brew House set now that Christmas has passed. Pete needs beer for his New Year's party, and Mario insists his boat will make the caper easy. The boys collect their Garbage Gladiators work rig, and Mario joins the absurd fictional brewery heist with his boat. The central set-piece is a stylized cinematic at a fictional pedestrian bridge: oversized Kegmas prop barrels tumble toward Mario's boat in an exaggerated arcade sequence. The player's unique gameplay is the comedic timing and balancing of virtual rolling kegs in the authored fictional environment, rather than reproducing an actual bridge, waterway access, brewery security or theft procedure. The group arrives at Pete's party with the fictional party beer and the work rig; the Kegmas display, its remaining contents and the boat scene are story props rather than assertions about the real brewery. Mario's boating hobby is established as foreshadowing for his later Irondequoit Bay rescue. At the party, friends celebrate their newfound wealth; the crew still believes the Brass will never find them. Greg the Plower finally arrives ridiculously late. Pete: "Jesus Christ, Greg. The party started three hours ago." Greg: "Yeah, well, you guys aren't the only people with jobs." Greg explains that his truck broke down just before a major snowstorm. He asks if Connor can lend a hand with the Garbage Gladiators truck at 6:00 AM on New Year's Day. Connor agrees. The party concludes, unlocks Greg's mission, and releases the player into free roam. The party is a natural gathering of established friends and also makes their conspicuous new wealth public. This is dramatic foreshadowing, not a requirement for any particular witness to survive or appear in the later snowball scene. During the celebration, the friends joke about using their eventual success to take a Caribbean cruise together out of Fort Lauderdale. It becomes their shared dream of getting away from work, Rochester winter and their troubles. The dream is a recurring emotional thread, not an extra mandatory mission.
+December 31, New Year's Eve. Connor and DiLeo wake up and meet Mario the Greek, who points out the comically oversized Kegmas tree at a fictionalized Genesee Brew House set now that Christmas has passed. Pete needs beer for his New Year's party, and Mario insists his boat will make the caper easy. The boys collect their Garbage Gladiators work rig, and Mario joins the absurd fictional brewery heist with his boat. The central set-piece is a stylized cinematic at a fictional pedestrian bridge: oversized Kegmas prop barrels tumble toward Mario's boat in an exaggerated arcade sequence. The player's unique gameplay is the comedic timing and balancing of virtual rolling kegs in the authored fictional environment, rather than reproducing an actual bridge, waterway access, brewery security or theft procedure. The group arrives at Pete's party with the fictional party beer and the work rig; the Kegmas display, its remaining contents and the boat scene are story props rather than assertions about the real brewery. Mario's boating hobby is established as foreshadowing for his later Irondequoit Bay rescue. At the party, friends celebrate their newfound wealth; the crew still believes the Brass will never find them. Greg the Plower finally arrives ridiculously late. Pete: "Jesus Christ, Greg. The party started three hours ago." Greg: "Yeah, well, you guys aren't the only people with jobs." Greg explains that his truck broke down just before a major snowstorm. He asks if Connor can lend a hand with the Garbage Gladiators truck at 6:00 AM on New Year's Day. Connor agrees. The party concludes, unlocks Greg's mission, and releases the player into free roam. The party is a natural gathering of established friends and also makes their conspicuous new wealth public. This is dramatic foreshadowing, not a requirement for any particular witness to survive or appear in the later snowball scene. During the celebration, the friends joke about using their eventual success to take a Caribbean cruise together out of Fort Lauderdale. It becomes their shared dream of getting away from work, Rochester winter and their troubles. The dream is a recurring emotional thread, not an extra mandatory mission.  
+Extended screenplay — "Auld Lang Syne, Rochester style"  
+EXT. FICTIONAL BREWERY SET — NEW YEAR'S EVE. Mario presents the oversized Kegmas display with ridiculous confidence. Connor looks at the barrels and then at Mario's boat.  
+Connor: "You have a boat for everything, don't you?"  
+Mario: "A man should have options."  
+Anthony: "A man should also have normal friends."  
+The existing fictional arcade keg set-piece plays. Keep the environment stylized and non-instructional, with ridiculous virtual physics and no real-world access details. Let their friendship carry the humor.  
+INT. PETE'S PARTY — EVENING. Friends gather; Pete can't finish a toast without promising something even bigger.  
+Pete: "This is just the beginning, boys. Next New Year's, we're on a cruise\!"  
+Jimmy: "Somewhere with fucking sun. I am not spending another winter here."  
+Nina: "You say that every time we visit."  
+Lauren: "I'd like one vacation where nobody's working."  
+Connor: "I'm in."  
+Anthony: "All of us. Fort Lauderdale, Caribbean, the whole thing."  
+Optional toast dialogue lets Connor thank Anthony or joke about the truck. The camera catches Lex rolling her eyes and laughing; Wilkie raises his glass. Greg arrives late and gives the broken-truck favor as already written.  
+Greg: "I hate to ask, honestly. I'd really appreciate the help."  
+Connor: "Yeah, of course. Six? Fuck me."  
+End at midnight with everyone together, the happiest group image of the campaign. There is no countdown forcing the next mission after free roam resumes.
 
 ### **Mission 13: Yard Annihilation**
 
-Act Three, Mission Three opens at 6:00 AM on New Year's Day, after the player accepts Greg's unlocked mission. Connor wakes up and meets Greg. Greg's truck is broken, so they use the Garbage Gladiators truck for his scheduled plow shift. During the opening, the player learns the plow's winter handling and clears a few fictional driveway objectives. The Waste Ninjas spot the recognizable Gladiators truck, remember the Pittsford cleanout and start shoveling snow back onto the freshly cleared driveways purely to spite Connor. Greg is furious; instead of immediately fighting, Connor has to re-clear a driveway while the rivals heckle them. The escalating argument turns into a playable snowball fight. The default, comic route is to defeat the rivals using snowballs and finish plowing. Connor may instead choose to escalate by drawing and firing his in-game weapon; the game responds through its existing wanted/police system, Greg is furious at Connor, and the scene becomes a serious consequence rather than a joke. After the encounter, the mission resolves through a last driveway and payment when the situation permits; arrest or death use the existing failure and checkpoint system. Record the player's choice and resulting Greg reaction, without changing the later canonical revelation. The Brass still does not know their identities. The action set-piece is the comic interruption of an ordinary job, not a real-world combat or sabotage procedure. Greg provides the fictional compatible plow attachment, staged as a short cinematic; the player still uses the same recognizable pickup. If the player chooses violence and the law intervenes, Greg's reaction and the payout are settled after the checkpoint/failure or encounter resolution; later plot events do not depend on harming a named rival.
+Act Three, Mission Three opens at 6:00 AM on New Year's Day, after the player accepts Greg's unlocked mission. Connor wakes up and meets Greg. Greg's truck is broken, so they use the Garbage Gladiators truck for his scheduled plow shift. During the opening, the player learns the plow's winter handling and clears a few fictional driveway objectives. The Waste Ninjas spot the recognizable Gladiators truck, remember the Pittsford cleanout and start shoveling snow back onto the freshly cleared driveways purely to spite Connor. Greg is furious; instead of immediately fighting, Connor has to re-clear a driveway while the rivals heckle them. The escalating argument turns into a playable snowball fight. The default, comic route is to defeat the rivals using snowballs and finish plowing. Connor may instead choose to escalate by drawing and firing his in-game weapon; the game responds through its existing wanted/police system, Greg is furious at Connor, and the scene becomes a serious consequence rather than a joke. After the encounter, the mission resolves through a last driveway and payment when the situation permits; arrest or death use the existing failure and checkpoint system. Record the player's choice and resulting Greg reaction, without changing the later canonical revelation. The Brass still does not know their identities. The action set-piece is the comic interruption of an ordinary job, not a real-world combat or sabotage procedure. Greg provides the fictional compatible plow attachment, staged as a short cinematic; the player still uses the same recognizable pickup. If the player chooses violence and the law intervenes, Greg's reaction and the payout are settled after the checkpoint/failure or encounter resolution; later plot events do not depend on harming a named rival.  
+Extended screenplay — "The world's stupidest rivalry"  
+EXT. CRESCENT — 6:00 A.M., NEW YEAR'S DAY. Connor is painfully tired. Greg is alert and grateful.  
+Greg: "Good morning."  
+Connor: "It is not a good fucking morning, Greg."  
+Greg: "You look like you had a nice party."  
+Connor: "I look like I got hit by one."  
+PLAYER: Learn the plow and clear the first driveways. Greg talks about doing reliable work and how frustrating it is to let people down.  
+Greg: "When I tell somebody I'll be there, I want to be there."  
+Connor: "Wish everybody was like that."  
+When the Waste Ninjas recognize the truck and undo the work, Greg is embarrassed rather than looking for revenge.  
+Greg: "Connor. We can finish this. Let them be idiots."  
+Connor: "They've been idiots since Pittsford\!"  
+The snowball or weapon choice remains the established branch. Keep the harmless snowball path comically satisfying; if the player escalates, remove the comic tone and use the game's broad consequences. Greg should not cheer or swear.  
+Greg (snowball path): "Well. That was the least professional thing I've done today."  
+Greg (escalation): "I asked you for help. I didn't ask for this."  
+On completion, Greg offers payment; Connor can graciously accept or make a joke, with story balance unchanged. The contrast between Greg's decent intentions and Connor's increasingly careless reactions sets up the next act.
 
 ### **Mission 14: Pasta the Point of No Return**
 
-Act Three, Mission Four: Connor wants to treat Lauren to a date after the recent windfall. Pick Lauren up in the new car, optionally choose a gift and outfit, and drive to Joey's Pasta House. Dinner is an interactive relationship scene: choose food and conversation, tip, and let Lauren tease Connor about his sudden expensive tastes. After dinner they visit the fictional Genesee Crown casino because they know Wilkie is managing that night. Connor promises Lauren he won't gamble after the disaster at the beginning of the story. The player may keep the promise or play a short optional virtual-chip blackjack or slot minigame; Lauren's reaction and a small fictional entertainment budget reflect the choice. Wilkie welcomes them and trades jokes with the couple. Include a playful photo-stop challenge and a casino-floor conversation, not actual security reconnaissance. During the visit Connor has an unsettling creative realization about a future fictional casino heist; show it only through character reaction and a brief cutscene, without real-world robbery instructions, layouts or vulnerabilities. Connor reluctantly turns his attention back to Lauren and takes her home. The mission appears to be a fun date, but foreshadows the later casino set-piece and illustrates how money has changed his thinking. Release the player back to free roam. Lauren already knows Connor had an ugly night at blackjack, but not the amount, origin of the cash or the Brass connection. Connor's promise matters because she believes he is celebrating business success, not because she knows the whole operation. Wilkie is their friend and roommate, not automatically complicit in Connor's future idea.
+Act Three, Mission Four: Connor wants to treat Lauren to a date after the recent windfall. Pick Lauren up in the new car, optionally choose a gift and outfit, and drive to Joey's Pasta House. Dinner is an interactive relationship scene: choose food and conversation, tip, and let Lauren tease Connor about his sudden expensive tastes. After dinner they visit the fictional Genesee Crown casino because they know Wilkie is managing that night. Connor promises Lauren he won't gamble after the disaster at the beginning of the story. The player may keep the promise or play a short optional virtual-chip blackjack or slot minigame; Lauren's reaction and a small fictional entertainment budget reflect the choice. Wilkie welcomes them and trades jokes with the couple. Include a playful photo-stop challenge and a casino-floor conversation, not actual security reconnaissance. During the visit Connor has an unsettling creative realization about a future fictional casino heist; show it only through character reaction and a brief cutscene, without real-world robbery instructions, layouts or vulnerabilities. Connor reluctantly turns his attention back to Lauren and takes her home. The mission appears to be a fun date, but foreshadows the later casino set-piece and illustrates how money has changed his thinking. Release the player back to free roam. Lauren already knows Connor had an ugly night at blackjack, but not the amount, origin of the cash or the Brass connection. Connor's promise matters because she believes he is celebrating business success, not because she knows the whole operation. Wilkie is their friend and roommate, not automatically complicit in Connor's future idea.  
+Extended screenplay — "One night that belongs to us"  
+INT. JOEY'S PASTA HOUSE — EVENING. Connor takes a moment to watch Lauren laugh. Let the player choose the existing gift, meal and conversation options rather than narrating them.  
+Lauren: "You've been trying so hard to make everything nice lately."  
+Connor: "Is that a problem?"  
+Lauren: "No. I just hope you know you don't have to impress me."  
+Connor: "I know. I wanted to do something nice for you."  
+Lauren: "Then be here. Really here."  
+Optional response: Connor puts the phone away or dismisses the concern; a later short line acknowledges the choice. At the photo stop, make the shared moment feel real, with an imperfect pose and laughter.  
+INT. GENESEE CROWN. Wilkie is genuinely happy to see them.  
+Wilkie: "Holy shit, a date night. I didn't know you guys still did those."  
+Lauren: "We're practicing."  
+Connor: "I'm not fucking gambling, before you say anything."  
+The existing promise choice occurs. If Connor keeps it, Lauren squeezes his hand. If he breaks it, she doesn't make a spectacle; she gets quiet.  
+Lauren (kept): "Thank you."  
+Lauren (broken): "It's not the chips. It's that you said one thing and did another."  
+The later casino idea is purely a cinematic thought, not security reconnaissance. Connor catches himself watching the room instead of Lauren. On the drive home, she asks for more nights like this.  
+Connor: "Yeah. We'll do it again."  
+Hold his expression; he is already thinking about something else.
 
 ### **Mission 15: Headlocked**
 
-Act Three finale. Ryan calls Connor and Anthony asking them to help with a seemingly ordinary paid job connected to his illicit business. Connor trusts his childhood friend and agrees. The playable opening is a staged work-truck drive and abstract fictional cargo objective, with dialogue exposing Ryan's unusual tension. Arrive at an authored industrial venue inspired by Rochester's High Falls landscape, not an actual secluded real-world drop location. The Buffalo Brass is waiting. Ryan admits the story was a pretext: rumors of the crew's sudden spending reached the Brass, and when they questioned him he could no longer keep the Irondequoit secret. He was pressured into bringing Connor and Anthony to the meeting. He is ashamed and frightened, not a willing betrayer. Ryan: "I tried, Connor. I swear to God, I tried." The Brass confirm they know who took the \$250,000, creating the first definitive reveal for Connor and Anthony. The player can react with anger or hear Ryan out; save the relationship consequence. The Brass let them leave with an ominous warning that this isn't over. No major final showdown or repayment occurs here. Cut to silence, end Act Three, and unlock Act Four's paranoia phase without forcing the player into the next mission. The Brass had discovered the missing stash soon after the bookmaker's death but nobody could identify its takers. Ryan stayed silent out of friendship until escalating rumors and the obvious public spending gave the Brass enough reason to question him. Their leader lets Connor and Anthony leave because he sees greater value in their profitable operation than an immediate confrontation. They expect the full missing sum back and have an ulterior interest in controlling the crew, but do not yet impose the final demand. The debt remains \$250,000; the next act concerns the growing cost of not settling it. In the confrontation, Callahan reveals what Ryan admitted under pressure: Connor and Anthony met Mario at the dealership after finding the cash, Mario proposed the casino, and later sold the pair their flashy cars. To Callahan, Mario profited from money that belonged to the Brass, even though Mario did not take the original stash.
+Act Three finale. Ryan calls Connor and Anthony asking them to help with a seemingly ordinary paid job connected to his illicit business. Connor trusts his childhood friend and agrees. The playable opening is a staged work-truck drive and abstract fictional cargo objective, with dialogue exposing Ryan's unusual tension. Arrive at an authored industrial venue inspired by Rochester's High Falls landscape, not an actual secluded real-world drop location. The Buffalo Brass is waiting. Ryan admits the story was a pretext: rumors of the crew's sudden spending reached the Brass, and when they questioned him he could no longer keep the Irondequoit secret. He was pressured into bringing Connor and Anthony to the meeting. He is ashamed and frightened, not a willing betrayer. Ryan: "I tried, Connor. I swear to God, I tried." The Brass confirm they know who took the \$250,000, creating the first definitive reveal for Connor and Anthony. The player can react with anger or hear Ryan out; save the relationship consequence. The Brass let them leave with an ominous warning that this isn't over. No major final showdown or repayment occurs here. Cut to silence, end Act Three, and unlock Act Four's paranoia phase without forcing the player into the next mission. The Brass had discovered the missing stash soon after the bookmaker's death but nobody could identify its takers. Ryan stayed silent out of friendship until escalating rumors and the obvious public spending gave the Brass enough reason to question him. Their leader lets Connor and Anthony leave because he sees greater value in their profitable operation than an immediate confrontation. They expect the full missing sum back and have an ulterior interest in controlling the crew, but do not yet impose the final demand. The debt remains \$250,000; the next act concerns the growing cost of not settling it. In the confrontation, Callahan reveals what Ryan admitted under pressure: Connor and Anthony met Mario at the dealership after finding the cash, Mario proposed the casino, and later sold the pair their flashy cars. To Callahan, Mario profited from money that belonged to the Brass, even though Mario did not take the original stash.  
+Extended screenplay — "Headlocked"  
+EXT. WORK TRUCK — DAY. Ryan is unusually distant on what seems like a normal favor.  
+Connor: "You good?"  
+Ryan: "Yeah."  
+Anthony: "You said that twice."  
+Ryan looks away. PLAYER: Use the established fictional work-truck drive and abstract objective. No route or cargo concealment details.  
+INT. FICTIONAL INDUSTRIAL VENUE. When the Brass appears, the familiar voice of Ryan becomes the focus. Callahan addresses them with cold, controlled anger.  
+Callahan: "So these are the lads who've been enjoying my money."  
+Connor looks at Ryan.  
+Connor: "Ryan. What the fuck is this?"  
+Ryan: "I'm sorry."  
+Connor: "No, don't fucking apologize. What is this?"  
+Ryan: "They knew enough. They asked me. I didn't know what else to do."  
+Callahan references Mario, the casino, and the cars in the existing revelation. Anthony's fear becomes anger.  
+Anthony: "This was between us. Leave our friends out of it."  
+Callahan: "A bit late for that now, isn't it?"  
+The player may express betrayal or listen to Ryan's explanation. Neither option removes the threat. Ryan tries to speak as they leave.  
+Ryan: "I really thought I could keep you safe."  
+Connor: "You could've told me."  
+The drive away should be nearly silent, interrupted only by Anthony.  
+Anthony: "We had the money, Connor."  
+Connor doesn't answer. End Act III with the shared cruise dream now feeling impossibly far away.
 
 ## **Act IV: The Buffalo Incursion**
 
 ### **Mission 16: Callahan's Notice**
 
-Overview: Act Four opens after the definitive discovery at the end of Act Three. Connor receives a distraught call from Mario the Greek. Callahan sent his fictional enforcers to vandalize the dealership, smashing the windshields of Mario's cars. Callahan had learned about Mario's casino advice and recent car sales through Ryan's coerced disclosure in the prior scene; he treats Mario as an accomplice who benefited from the stolen money. The damage is an ominous narrative warning to Connor and Anthony, not a depiction of how to carry out a real attack. Connor goes to Mario, examines the damaged cars and records the models on an in-game parts checklist. Because he feels responsible, Connor agrees to pay for the replacements himself. He takes the work truck to Wilbert's Premium Auto Parts at 1272 Salt Road (Penfield, Webster mailing address), a verified real automotive recycling site inside the defined map region. The actual branch is full-service; the walk-through parts-matching yard is an authored fictional game interaction, not a claim of public self-service access. The player walks the rows of scrap vehicles, identifies the correct matching windshields by model and visual shape, selects the corresponding game parts, and purchases them at checkout with fictional money. Wrong matches can be returned before paying; no time limit or forced purchases outside the mission. Bring the matched parts back to Mario and let the game show the repairs as a staged montage. Connor sees how his decision is hurting other people. Mario is furious and frightened, and his business disruption contributes to the crew's shrinking story reserve. Connor wants to resolve the debt but cannot assume a payment will end the conflict; trust in Ryan is fractured.
+Overview: Act Four opens after the definitive discovery at the end of Act Three. Connor receives a distraught call from Mario the Greek. Callahan sent his fictional enforcers to vandalize the dealership, smashing the windshields of Mario's cars. Callahan had learned about Mario's casino advice and recent car sales through Ryan's coerced disclosure in the prior scene; he treats Mario as an accomplice who benefited from the stolen money. The damage is an ominous narrative warning to Connor and Anthony, not a depiction of how to carry out a real attack. Connor goes to Mario, examines the damaged cars and records the models on an in-game parts checklist. Because he feels responsible, Connor agrees to pay for the replacements himself. He takes the work truck to Wilbert's Premium Auto Parts at 1272 Salt Road (Penfield, Webster mailing address), a verified real automotive recycling site inside the defined map region. The actual branch is full-service; the walk-through parts-matching yard is an authored fictional game interaction, not a claim of public self-service access. The player walks the rows of scrap vehicles, identifies the correct matching windshields by model and visual shape, selects the corresponding game parts, and purchases them at checkout with fictional money. Wrong matches can be returned before paying; no time limit or forced purchases outside the mission. Bring the matched parts back to Mario and let the game show the repairs as a staged montage. Connor sees how his decision is hurting other people. Mario is furious and frightened, and his business disruption contributes to the crew's shrinking story reserve. Connor wants to resolve the debt but cannot assume a payment will end the conflict; trust in Ryan is fractured.  
+Extended screenplay — "Glass everywhere"  
+EXT. MARIO'S FRONT LAWN — MORNING. The camera repeats the wide shot from the happy car-purchase scene. Now the windshields are shattered. Mario normally has a joke for everything; today his voice is strained.  
+Mario: "Look at this. Look what they've done."  
+Connor: "Mario, I'll make it right."  
+Mario: "These aren't just cars, Connor. This is my livelihood."  
+Anthony: "We know."  
+Mario: "I didn't take their money. I sold you a couple of cars."  
+A painful beat. Connor recognizes that his friend is right.  
+Connor: "I'm sorry. I don't know what else to fucking say."  
+PLAYER: Inspect the car models, use the existing matching/checklist interaction at the fictionalized parts yard, and pay for the correct windshields. No forced time limit; make the hunt a satisfying change of pace. During the return/repair montage, Mario eventually retrieves his sense of humor.  
+Mario: "At least now nobody will complain about the original glass."  
+Connor laughs despite himself.  
+Mario (quieter): "Just promise me this isn't going to happen again."  
+Connor: "I wish I could."  
+End with the damaged business still visibly affected. The cost cannot be erased with one repair montage.
 
 ### **Mission 17: Million Dollar Smile**
 
-Act Four, Mission Two. Christian returns as the established Canadian contact and slick cosmetic-veneer salesman, not a new introduction. He calls both Connor and Anthony to borrow the Garbage Gladiators truck and ask them to help haul equipment for his booth at a fictional dental sales convention staged at Rochester's downtown Riverside Convention Center. Anthony complains: "Everybody fucking loves us when they need a truck." Connor replies: "Yeah, what the fuck else is new?" Christian promises this is a quick favor. Drive the work vehicle to the authored venue, unload and assemble display props, then help Christian with an interactive pitch-and-customer challenge. His overconfident promises unravel in front of an increasingly skeptical crowd; the player can back him up in a comic dialogue scene or call him out, affecting their relationship and the booth's fictional reputation. Do not simulate real medical advice or deceptive sales techniques. Afterwards, Christian drops the serious news: his Canadian cousin's fictional business arrangement has stalled under the Brass pressure, the former income is drying up, and Connor's debt reserve is taking another hit. The mission balances Christian's humor against the growing financial squeeze and returns control to free roam.
+Act Four, Mission Two. Christian returns as the established Canadian contact and slick cosmetic-veneer salesman, not a new introduction. He calls both Connor and Anthony to borrow the Garbage Gladiators truck and ask them to help haul equipment for his booth at a fictional dental sales convention staged at Rochester's downtown Riverside Convention Center. Anthony complains: "Everybody fucking loves us when they need a truck." Connor replies: "Yeah, what the fuck else is new?" Christian promises this is a quick favor. Drive the work vehicle to the authored venue, unload and assemble display props, then help Christian with an interactive pitch-and-customer challenge. His overconfident promises unravel in front of an increasingly skeptical crowd; the player can back him up in a comic dialogue scene or call him out, affecting their relationship and the booth's fictional reputation. Do not simulate real medical advice or deceptive sales techniques. Afterwards, Christian drops the serious news: his Canadian cousin's fictional business arrangement has stalled under the Brass pressure, the former income is drying up, and Connor's debt reserve is taking another hit. The mission balances Christian's humor against the growing financial squeeze and returns control to free roam.  
+Extended screenplay — "Everybody needs a truck"  
+EXT. TRUCK — MORNING. Christian calls Connor and Anthony together.  
+Christian: "Fellas\! I need a tiny favor."  
+Connor: "Does the favor involve the fucking truck?"  
+Anthony: "Of course it does."  
+Christian: "Ah, you guys already know me. I love you."  
+At the Riverside Convention Center's fictional convention, complete the setup and pitch challenge. The comedy comes from Christian's enthusiasm, exaggerated sales claims and the growing disbelief of visitors, not deceptive instruction.  
+Christian: "A smile is an investment in yourself, my friend\!"  
+Connor: "Then why the fuck are we the ones carrying everything?"  
+When the player backs Christian or calls him out, let him react with genuine wounded pride.  
+Christian (called out): "In front of everybody, bro?"  
+Connor: "You were doing it to yourself."  
+After the booth closes, the noise fades and Christian breaks the bad news about his cousin and the dried-up arrangement.  
+Christian: "I'm not gonna lie to you, things aren't looking good."  
+Anthony: "What happened to all that confidence?"  
+Christian: "A smile doesn't fix everything."  
+Connor: "Great. Another fucking thing going wrong."  
+Keep the legitimate event gameplay light and the final scene sober. Let Christian offer empathy without pretending he can solve the financial pressure.
 
 ### **Mission 18: Lake Effect (working title)**
 
-Mario the Greek's boating hobby was established during the New Year's Eve Kegmas caper; he owns a second boat as well. After a later seasonal time jump, when Irondequoit Bay is navigable again, Jimmy and Nina are back visiting Rochester and he invites them out for a day on Irondequoit Bay to take their minds off the mounting Brass pressure. Mario's boat breaks down and he calls Connor in a panic. Connor takes the Garbage Gladiators work truck to Mario's established in-game property at 40 Rossman Drive, Webster, collects his spare boat on a trailer, drives it to the fictionalized Irondequoit Fish and Game Club launch area, detaches and launches it using a simple in-game interaction, and navigates across the playable bay to the stranded trio. Jimmy swears about Mario's supposedly reliable boat while Nina tries to keep everyone calm. Use a fictional, bounded water-rescue set-piece with boat handling, wave and weather feedback, and a rescue/return objective. Connor gets all three friends safely to shore. Sammy and Lola stay with a trusted friend during the excursion. The respite shows the crew's genuine friendship and lets Connor do something good for them despite the looming debt. The mission ends in free roam, with the later Brass confrontation still in Rochester.
+Mario the Greek's boating hobby was established during the New Year's Eve Kegmas caper; he owns a second boat as well. After a later seasonal time jump, when Irondequoit Bay is navigable again, Jimmy and Nina are back visiting Rochester and he invites them out for a day on Irondequoit Bay to take their minds off the mounting Brass pressure. Mario's boat breaks down and he calls Connor in a panic. Connor takes the Garbage Gladiators work truck to Mario's established in-game property at 40 Rossman Drive, Webster, collects his spare boat on a trailer, drives it to the fictionalized Irondequoit Fish and Game Club launch area, detaches and launches it using a simple in-game interaction, and navigates across the playable bay to the stranded trio. Jimmy swears about Mario's supposedly reliable boat while Nina tries to keep everyone calm. Use a fictional, bounded water-rescue set-piece with boat handling, wave and weather feedback, and a rescue/return objective. Connor gets all three friends safely to shore. Sammy and Lola stay with a trusted friend during the excursion. The respite shows the crew's genuine friendship and lets Connor do something good for them despite the looming debt. The mission ends in free roam, with the later Brass confrontation still in Rochester.  
+Extended screenplay — "Mario's other boat"  
+INT. TRUCK — LATER SEASON. Connor gets Mario's frantic call.  
+Mario: "Connor, my boat isn't working."  
+Connor: "What do you mean it isn't working?"  
+Jimmy (in the background): "IT MEANS THE FUCKING BOAT ISN'T WORKING\!"  
+Nina: "Please stop yelling. We're going to be fine."  
+PLAYER: Collect the spare boat and launch at the agreed game markers. Use the bounded rescue activity with safe fictional water handling and visible objectives. The weather and water provide tension, not a new threat from the Brass. As they approach the stranded friends, Jimmy manages to joke.  
+Jimmy: "I am never trusting this fucking man with a boat again\!"  
+Mario: "I have two boats\! Statistically one is excellent."  
+Nina: "We can discuss his statistics when we're on land."  
+After the rescue, let the engine noise fall away and the group sit for a moment safely ashore. Jimmy stops joking.  
+Jimmy: "Seriously, Connor. Thanks."  
+Connor: "I'd do it again."  
+Nina: "We know."  
+Mario: "Next time, we take a nice quiet drive."  
+Jimmy: "Next time, I'm fucking walking."  
+The warmth matters: Connor is still capable of showing up for his friends. Return to free roam. The scene doubles as a subtle reminder of the cruise they all still want, but do not turn it into another debt exposition.
 
 ### **Mission 19: The Irondequoit Reckoning**
 
-Connor and DiLeo return to the fictional Irondequoit estate set to confront the origin of the debt. They already possess the ledger, so the mission's new discovery is a separate authored story clue and conversation about the deceased bookmaker, not finding the same cash or ledger again. An unsettling cutscene makes it clear that Declan Callahan orchestrates the threats. Avoid tactical ambush detail; the story moves toward resolving the original obligation.
+Connor and DiLeo return to the fictional Irondequoit estate set to confront the origin of the debt. They already possess the ledger, so the mission's new discovery is a separate authored story clue and conversation about the deceased bookmaker, not finding the same cash or ledger again. An unsettling cutscene makes it clear that Declan Callahan orchestrates the threats. Avoid tactical ambush detail; the story moves toward resolving the original obligation.  
+Extended screenplay — "The house again" (working dialogue; preserve provisional mission status)  
+INT. FICTIONAL IRONDEQUOIT HOUSE — DAY. Return to a visual echo of the discovery. The same basement that looked like a miracle now feels oppressive. Anthony doesn't want to look at the old corner.  
+Anthony: "This place used to make me think we were lucky."  
+Connor: "I wish we'd just fucking left."  
+The existing separate authored clue prompts a conversation about the deceased bookmaker and Callahan. Do not depict real hiding places, disclosures or investigative tactics. PLAYER: Walk through the authored environment and examine the story clue; then return to Anthony.  
+Anthony: "We can spend the rest of our lives saying 'if we'd just' and it won't change anything."  
+Connor: "Mario's paying for it. Ryan's paying for it. Lauren doesn't even know what she's paying for."  
+Anthony: "And Lex knows something's wrong. She isn't stupid."  
+Connor: "Neither is Lauren."  
+Play a short optional choice: Connor admits his role in choosing to continue or still blames the situation. Anthony can acknowledge anger while reminding him that they made the decision together. The existing ominous scene identifies Callahan's involvement; no new betrayals are made canon.  
+Outside, the neighborhood is ordinary and quiet. The world hasn't changed nearly as much as the pair have. Their original mistake becomes a source of grief, not another treasure hunt.
 
 ### **Mission 20: Cold Storage**
 
 The mounting pressure reaches the fictional RSF facility. Connor has to protect legitimate work and help the crew after a staged emergency. The crisis opens a communication channel with Declan Callahan, who makes clear that simply hiding from the problem is no longer an option. The couple's personal and business losses have eaten into the reserve; the crew can no longer guarantee the complete repayment. The mission closes with Connor remembering the casino idea from his date with Lauren, setting up one last desperate fictional caper in Act Five.  
+Extended screenplay — "The line between work and life" (working dialogue)  
+INT. FICTIONAL RSF — AFTER THE STAGED EMERGENCY. Return to the same warehouse and delivery equipment we saw at the beginning. PLAYER: Help with the already-authored safe emergency/recovery objectives; prioritize people and legitimate work rather than depicting a method of attack. Connor sees the ordinary job that used to provide stability disrupted by his choices.  
+Connor: "This was supposed to stay separate."  
+Anthony: "Nothing's separate anymore."  
+Connor receives Callahan's existing communication. Keep the threats broad and fictional.  
+Callahan: "You've made a lovely mess of your own life, lad."  
+Connor: "Leave everybody else the fuck out of it."  
+Callahan: "Then settle what you owe."  
+Afterward, return home to a short scene with Lauren, who demands honesty about the pressure but has not yet been told every detail.  
+Lauren: "I'm not asking you for more money. I'm asking why you're never here, even when you're sitting next to me."  
+Connor: "I don't know how to fix this."  
+Lauren: "Then start by telling me something true."  
+Let the player choose whether he admits fear or avoids the subject. Lauren responds accordingly without learning details the canon has not revealed. Anthony confirms the reduced story reserve. End with Connor remembering the casino idea, horrified that it now seems like his last option. Unlock Act V; don't automatically start it.  
 Act IV direction: The airport and Toronto sequence now takes place in Act Two (Mission 09). Act IV focuses on the consequences of the crew's decision to keep going once they had enough to repay the original debt. Do not repeat the solo flight unnecessarily. The crew's shortfall in its story repayment balance, the damage to its relationships and the pressure from Callahan motivate Act Five. The Act IV missions are working drafts; no actual crime or real locations' vulnerabilities need to be modelled.
 
 ## **Act V: ROC Bottom**
 
 ### **Mission 21: The House Always Wins (working draft)**
 
-Act Five opener, working continuity bridge. The crew's money and friendships have suffered since the Brass discovered them. Connor reluctantly revisits the casino idea planted during his date with Lauren, reasoning that one final fictional caper could restore the missing portion of the repayment reserve. He and DiLeo agree on the goal of ending their debt, not growing the operation again. Wilkie is their friend and manages the casino, but he refuses to participate in any wrongdoing; avoid turning his employee role or the actual layout into an exploit. The mission presents a fictional, authored cinematic caper, abstract arcade puzzle objectives and character choices, not real casino security, access or robbery methods. Its fixed narrative outcome restores the full \$250,000 reserve; the human cost is that Connor has once again risked his relationship with Lauren and Wilkie. The next mission is the explicit decision to repay the Brass. End with the player returned to free roam. This is the provisional placement of the casino heist discussed in Act Three, to refine with Connor in the later-act writing pass.
+Act Five opener, working continuity bridge. The crew's money and friendships have suffered since the Brass discovered them. Connor reluctantly revisits the casino idea planted during his date with Lauren, reasoning that one final fictional caper could restore the missing portion of the repayment reserve. He and DiLeo agree on the goal of ending their debt, not growing the operation again. Wilkie is their friend and manages the casino, but he refuses to participate in any wrongdoing; avoid turning his employee role or the actual layout into an exploit. The mission presents a fictional, authored cinematic caper, abstract arcade puzzle objectives and character choices, not real casino security, access or robbery methods. Its fixed narrative outcome restores the full \$250,000 reserve; the human cost is that Connor has once again risked his relationship with Lauren and Wilkie. The next mission is the explicit decision to repay the Brass. End with the player returned to free roam. This is the provisional placement of the casino heist discussed in Act Three, to refine with Connor in the later-act writing pass.  
+Extended screenplay — "The last bad idea" (working dialogue)  
+INT. QUIET ROOM — DAY. Anthony and Connor stare at what remains of the fictional repayment balance.  
+Anthony: "This is what we get for thinking we were smarter than everybody."  
+Connor: "I know."  
+Anthony: "No, I need you to actually fucking hear me."  
+Connor: "I do. We get the money back, we give it back, and this is over."  
+Anthony: "You said that before."  
+The silence acknowledges that the casino idea isn't wise; it's desperation. Before the caper, a brief scene with Wilkie clarifies that he is not part of it.  
+Wilkie: "You're my friend. That doesn't mean I owe you every stupid fucking thing you ask."  
+Connor: "I know. I shouldn't have brought it up."  
+Wilkie: "Then stop putting me in this position."  
+PLAYER: Complete only the existing planned fictional abstract puzzle/cinematic objectives, not real-world robbery mechanics, security or route details. The story reserve is restored on the fixed ending; the emotional damage remains. Connor sees his missed calls and hesitates to answer.  
+Anthony: "Don't look at that number like we won."  
+Connor: "I'm not."  
+Anthony: "Good. Because this time we're stopping."  
+End on the number \$250,000, exactly as in the basement, but without the sense of wonder.
 
 ### **Mission 22: High Roller Protocol**
 
-Overview: After the Act V fictional casino caper, Connor and DiLeo once again have enough to return the full \$250,000. They revisit the choice made after Toronto: keeping the windfall led to the destruction of their peace, so this time they decide to repay it. Meet Wilkie in a public fictional scene near the Genesee Crown, where the original loss happened. He is unsettled by Connor's conduct; the friendship matters regardless of earlier player choices. The familiar location forces them to confront what has changed. The fixed repayment reserve is ready and distinct from optional spending. Connor hopes payment will end the threat even though he knows the Brass may still want control.
+Overview: After the Act V fictional casino caper, Connor and DiLeo once again have enough to return the full \$250,000. They revisit the choice made after Toronto: keeping the windfall led to the destruction of their peace, so this time they decide to repay it. Meet Wilkie in a public fictional scene near the Genesee Crown, where the original loss happened. He is unsettled by Connor's conduct; the friendship matters regardless of earlier player choices. The familiar location forces them to confront what has changed. The fixed repayment reserve is ready and distinct from optional spending. Connor hopes payment will end the threat even though he knows the Brass may still want control.  
+Extended screenplay — "This time we give it back"  
+EXT. FICTIONAL PUBLIC CASINO PLAZA — DAY. Wilkie is still hurt and doesn't want excuses. Connor doesn't approach him for another favor.  
+Connor: "I'm sorry, Wilkie."  
+Wilkie: "For which part?"  
+Connor: "For making my shit your problem."  
+Wilkie: "I get that you're scared. I don't get why you keep making it everyone else's problem."  
+Let the player choose a sincere apology or a defensive response. Wilkie's reaction carries forward; neither grants a criminal opportunity or forces forgiveness. Anthony joins Connor after the conversation.  
+Anthony: "We could've been here months ago. Remember after Toronto?"  
+Connor: "Yeah."  
+Anthony: "We had a way out."  
+Connor: "I know. I wanted more."  
+Anthony: "So did I."  
+They accept their shared responsibility. Unlike the Act II scene, the fixed decision is to repay the full original sum, not keep it. Use ordinary driving and dialogue to return the player to free roam with the next meeting unlocked. Connor calls Lauren with a simple request.  
+Connor: "Can we talk when I get home?"  
+Lauren: "Of course. Just come home."  
+Do not reveal the meeting location or imply that an apology erases the harm.
 
 ### **Mission 23: The Subterranean Vault**
 
-Overview: Connor and DiLeo put the decision into motion through a fictional meeting-arrangement scene. They gather the story records and confirm that the Buffalo Brass will come to Rochester to meet them; Connor and the crew do not travel to Buffalo. The anticipation builds because Pete warned that the owner would eventually come looking. The final settlement remains a later objective. Ryan admits the full emotional cost of his coerced Act Three meeting: he feared hurting Connor and believed bringing him in would keep him alive, but he made a choice without Connor's consent. He now helps the friends face the consequence, and the player may forgive him or remain angry; neither choice rewrites the fixed debt or the final meeting.
+Overview: Connor and DiLeo put the decision into motion through a fictional meeting-arrangement scene. They gather the story records and confirm that the Buffalo Brass will come to Rochester to meet them; Connor and the crew do not travel to Buffalo. The anticipation builds because Pete warned that the owner would eventually come looking. The final settlement remains a later objective. Ryan admits the full emotional cost of his coerced Act Three meeting: he feared hurting Connor and believed bringing him in would keep him alive, but he made a choice without Connor's consent. He now helps the friends face the consequence, and the player may forgive him or remain angry; neither choice rewrites the fixed debt or the final meeting.  
+Extended screenplay — "What Ryan couldn't say"  
+INT. FICTIONAL MEETING ROOM — DAY. Ryan waits for Connor and Anthony. The atmosphere is nothing like Mario's lawn when they were younger, easier friends.  
+Ryan: "I should've told you everything the first day."  
+Connor: "Yeah. You should've."  
+Ryan: "I thought if I kept quiet, you'd have time to figure it out. Then they knew too much."  
+Anthony: "You brought us there without telling us."  
+Ryan: "I did. I was scared. I thought I was keeping you alive."  
+Connor: "You made the fucking decision for us."  
+Ryan: "I know."  
+PLAYER: Choose whether Connor acknowledges Ryan tried to help or tells him trust isn't repaired yet. Let Ryan own his choice without demanding forgiveness.  
+Ryan (if heard): "Thank you. I don't deserve that yet."  
+Ryan (if rejected): "I understand."  
+The fictional meeting arrangement is conveyed through a brief non-operational scene; no tactical planning. Pete's early warning is recalled in Connor's own words rather than an invented flashback.  
+Connor: "Pete fucking told us. Somebody was gonna come looking."  
+Anthony: "We heard him. We just didn't want to listen."  
+The crew commits to repayment on the agreed narrative terms. End on Ryan's quiet offer to stay with them emotionally, whether or not Connor is ready for reconciliation.
 
 ### **Mission 24: The Inner Loop Run**
 
-Overview: Connor and DiLeo prepare for their final meeting with the Brass in Rochester. A driving sequence through the existing Rochester map takes them to the authored meeting area, with character banter, mounting tension and a moment to reflect on the original cleanout. The final confrontation is not an intercity trip; the Buffalo Brass comes to them.
+Overview: Connor and DiLeo prepare for their final meeting with the Brass in Rochester. A driving sequence through the existing Rochester map takes them to the authored meeting area, with character banter, mounting tension and a moment to reflect on the original cleanout. The final confrontation is not an intercity trip; the Buffalo Brass comes to them.  
+Extended screenplay — "One more ride"  
+EXT. ROCHESTER — LATE AFTERNOON. Connor and Anthony ride through familiar streets to the authored meeting area. Use the existing driving objectives; do not show an approach optimized for crime. Let the drive revisit the mood of the first shift.  
+Anthony: "Remember that hot tub?"  
+Connor: "That fucking thing."  
+Anthony: "We almost ruined the whole night over it."  
+Connor: "That was a good night compared to this."  
+A laugh slips out, then disappears. Show Rochester passing by: ordinary houses, shops, people returning from work. This sequence should have room for quiet and the engine, not constant speech.  
+Anthony: "You know, I miss just being pissed off at you because you were late."  
+Connor: "I miss you bitching about the trailer."  
+Anthony: "What are we gonna do if this doesn't end it?"  
+Connor: "We'll figure it out together. Just like we always have."  
+After the last arrival checkpoint, allow a pause or a conversation choice before the final meeting is available. Their relationship should feel like the central stake, not a pretext for another set piece. Do not automatically trigger the next mission during free roam.
 
 ### **Mission 25: Clear Deed, Clean Slate**
 
@@ -240,12 +618,34 @@ Final exchange:
 DiLeo: "Here's your money. Every fucking dollar. We're done."  
 Callahan: "That's not how this works. You're going to keep doing what you've been doing."  
 Connor: "No. We're done."  
-The refusal ends the conversation. The final fictional action sequence begins. Cut to the Rochester aftermath and ROC Bottom crew identity, then a time-jump cinematic aboard the Caribbean cruise departing Fort Lauderdale. Jimmy and the boys exchange one last joke; a wide shot of the ship and the group together ends the campaign. Credits roll, then return to Rochester free roam.
+The refusal ends the conversation. The final fictional action sequence begins. Cut to the Rochester aftermath and ROC Bottom crew identity, then a time-jump cinematic aboard the Caribbean cruise departing Fort Lauderdale. Jimmy and the boys exchange one last joke; a wide shot of the ship and the group together ends the campaign. Credits roll, then return to Rochester free roam.  
+Extended screenplay — "All of us"  
+INT. FICTIONAL ROCHESTER VENUE. Play the agreed repayment exchange exactly. Callahan's demand and Connor's refusal come slowly enough for the player to understand the trap.  
+Callahan: "Money's money. But you two have proved useful."  
+Anthony: "We didn't come here to negotiate."  
+Connor: "We came here to be done."  
+Callahan: "That's a bold fucking assumption."  
+The fixed refusal triggers the already-planned fictional game action encounter. Keep it authored, non-tactical and focused on survival. After resolution, allow the noise to subside into the quiet of Rochester again. Connor and Anthony look at the blue work truck.  
+Anthony: "After all that, this fucking truck's still here."  
+Connor: "So are we."  
+Show the ROC Bottom identity as the complicated outcome of their choices, not consequence-free glory. A later reconciliation montage acknowledges individual relationships; if trust choices were harsh, leave a little distance rather than forcing full forgiveness.  
+EPILOGUE — OFF-SCREEN FORT LAUDERDALE DEPARTURE, CARIBBEAN CRUISE. A wide shot of the sea echoes the Lake Ontario flight. This time Connor isn't alone. Finally meet Zach in person.  
+Zach: "Look who actually made it out of Rochester."  
+Jimmy: "Don't start with me, you fucking asshole."  
+Nina smiles. Mario insists he could have brought his boat. Greg quietly laughs. Pete makes another huge toast. Wilkie and Lex trade a knowing look; Lauren takes Connor's hand.  
+Lauren: "You're here."  
+Connor: "Yeah. I'm here."  
+Anthony raises his glass.  
+Anthony: "Always double your elevens."  
+Everyone groans; Connor laughs.  
+Connor: "Shut the fuck up, Anthony."  
+Hold the group together, then the open water. Credits roll. Rochester free roam remains available afterward.
 
 # **Section 6: Playable Campaign Direction**
 
 This section is the playable interpretation of the campaign above. The agreed plot and cast remain canon. The following display order is the sole canonical mission list; working titles and unapproved later-act connective beats may still be refined. Every playable objective must use an implemented, tested mechanic and a reachable in-world location. Where the story requires something not implemented, keep it as a clearly marked future scene or a short dialogue/cinematic beat rather than presenting a fake playable objective. The entire campaign is fictional; private homes, workplaces and details of unlawful conduct should use fictionalized sets and non-instructional storytelling.  
 Current build baseline: the browser game supports waypoint drives (including arrival, time and vehicle-condition checks), walking to markers, acquiring prototype vehicles, conversations, phone prompts, counted object interactions and two-option dialogue. The earlier build contained sixteen isolated staging previews and nine unavailable missions. Mission 05 has been replaced with Always Double Your 11s, so its old veneers preview is no longer canonical and requires a new matching mission definition. None of the previews is yet a completed canonical campaign mission. Full cutscenes, casino interior/blackjack scene, mission-specific interiors, physical equipment loading, trailer controls, scripted escorts and campaign progression still need implementation or verification before their objectives become mandatory. Mission numbers 01–05 are Act I; Act II consists of 06 Interstate Logistics, 07 Veneers & Floor Plans, 08 Garbage Plate or Bust, 09 Oh, Canada\!, and 10 We're Even, Right? IDs 06–10 are revised or replaced and need explicit runtime catalog/staging updates before their canonical play; older progress must not be silently reassigned. Continuity audit: the campaign has exactly five missions per act. Canonical display numbers 11–20 (previously 12–21) are renumbered to match story order; new canonical mission 21 fills the missing Act V slot. Do not reuse or silently reassign previously saved runtime IDs. Preserve old scenes as legacy previews and explicitly migrate the catalog and saved progression by verified story identity when implementing the updated campaign. No code or save migration is implied by this document change.  
+Implementation status update (December 31, 2026): Act I's five missions are now playable, with six authored interiors, 25 in-engine cinematic pages and 62 original synthesized dialogue clips. The expanded screenplay above adds dialogue and staging for a future iterative recording and cinematic pass; new lines, gestures, relationship variants, and scenes must not be advertised as implemented until tested in the live build. Preserve existing mission IDs, saves, reward logic, free-roam timing, and currently supported interaction systems. Acts II–V remain in design/staging, and later working drafts remain provisional.  
 Mission structure: introduce a character's immediate goal with a brief conversation or phone message; return control to the player; give one clear waypoint or interaction at a time; finish with a consequence that motivates the next mission. Keep ordinary trips untimed; reserve timers and vehicle-health requirements for dramatic escapes where route length and conditions have been tested. Let the player pause or resume safely between objectives. Dialogue choices may change the tone of an exchange, but must not create divergent endings until the game can persist those outcomes. Campaign-wide free-roam and pacing rule (applies to every completed or planned mission from Act I through Act V): completing a mission always returns control to the open world, saves progress and unlocks a persistent next-story marker. An invitation or phone call is a story hook, not automatic mission activation. The player may drive, explore, shop, or play other activities for as long as desired, then explicitly accept the next mission at its marker or through the story menu. No countdown, forced travel, forced sleep, automatic mission chain or penalty for delaying an unlocked mission. For a story that requires 'later that day', 'tomorrow', or a later morning, advance the narrative time only when the player chooses the next mission (offer a sleep/time-skip option or a brief establishing transition); the free-roam clock does not invalidate the story. Act endings obey the same rule. Preserve the established sequence, times of day, relationships and canon, and allow pause/resume/checkpoint on active missions. This is a required runtime feature to implement and test, not a claim that the current build already supports it. Player-choice principle: meaningful choices within missions can change local dialogue, rewards, relationships, wanted level and the immediate encounter aftermath. Keep major canon beats fixed unless separately approved; persist the chosen consequences in the save and avoid presenting a choice whose consequences aren't implemented. Financial continuity: keep the original debt at \$250,000 through all acts; track narrative net earnings and reserves with authored story flags, not spendable free-roam wallet totals. Act II returns enough net after promised shares, Act III uses surplus, Act IV losses create the shortfall, Act V restores the reserve and pays it back. No optional gambling, purchases, deaths or retries can silently alter these fixed narrative milestones. Dialogue direction: Connor, Jimmy and Wilkie swear very frequently and naturally in casual banter, frustration and disbelief. Anthony swears less often, Ryan only sometimes, Lex swears in her own direct, sharp voice, and neither Lauren nor Greg swears at all. Christian swears occasionally and has his own energetic Italian-American slang, quick sales patter and exaggerated self-confidence; keep this grounded in his established character rather than a generic accent. Mario seldom swears, is goofy and occasionally makes socially inappropriate or prejudiced remarks; portray these as his character flaw and let the other characters react, rather than endorsing them or relying on slurs. Declan Callahan is an intimidating Irish mobster with frequent profanity and Irish turns of phrase, without caricaturing his nationality. Pete the Gambler is a high-rolling, larger-than-life real estate agent, an ambitious big talker who sells every opportunity as the deal of the century. He swears occasionally, remains funny and enthusiastic, and provides comic relief even when his promises create trouble. Zach is a laid-back, sociable former Rochester resident who likes partying and boxing, speaks casually, and swears only occasionally. Nina loves Jimmy and shares her life with him, but his hyperactive, obnoxiously loud personality regularly drives her crazy. Her humor is affectionate exasperation and dry one-liners, not contempt; their bond stays genuine. Nina rarely swears herself, but doesn't mind other characters swearing. Use profanity for character-specific comic rhythm and emotional escalation, not on every line. Preserve serious moments with contrast; Lauren's and Greg's reactions stay expressive without profanity.
 
 ## **Act I — Establish the routine before things go wrong**

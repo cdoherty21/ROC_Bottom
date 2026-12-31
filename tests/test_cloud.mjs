@@ -95,7 +95,9 @@ assert(shell.includes('for="gs-field-') && shell.includes('aria-pressed') && she
 
 const slides = [...html.matchAll(/src="\.\/artwork\/(loading-[a-f0-9]+\.[a-z]+)\?v=[a-f0-9]+" data-art="([^"]+)"/g)];
 const sourceSlides = fs.readdirSync('cloud/artwork/loading').filter(f=>/^\d+-[a-z0-9-]+\.(?:jpg|jpeg|webp|png)$/.test(f)).sort();
-assert.equal(slides.length, sourceSlides.length); assert(slides.length >= 4);
+assert.equal(slides.length, sourceSlides.length); assert(slides.length >= 8);
+assert.equal((html.match(/<img[^>]+\ssrc="\.\/artwork\/loading-/g)||[]).length,1,'one fallback poster is requested eagerly');
+assert.equal((html.match(/data-src="\.\/artwork\/loading-/g)||[]).length,sourceSlides.length-1,'all other artwork is deferred');
 slides.forEach((slide,i)=>{assert.equal(slide[2],sourceSlides[i].replace(/^\d+-/,'').replace(/\.[^.]+$/,''));assert.deepEqual(fs.readFileSync(path.join(site,'artwork',slide[1])),fs.readFileSync(path.join('cloud/artwork/loading',sourceSlides[i])));});
 const loadingCSS=fs.readFileSync(path.join(site,'game_theme.css'),'utf8');
 assert(loadingCSS.includes('transition:opacity 1s ease-in-out') && loadingCSS.includes('roc-current'));
@@ -176,8 +178,8 @@ for(const [name,site] of Object.entries({...STORY_SITES,...ACT_ONE_SITES}))for(c
 // the same seven-second callback. Reopen, respawn, no artwork and reduced motion.
 const store = new Map(), sessionStorage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)};
 function classes(){const s=new Set();return {add:k=>s.add(k),contains:k=>s.has(k),toggle:(k,b)=>b?s.add(k):s.delete(k)};}
-const image=(file,subject)=>({classList:classes(),getAttribute:k=>k==='src'?file:k==='data-art'?subject:''});
-function mkLayer(){return {classList:classes(),children:slides.map(a=>image(a[1],a[2])),querySelectorAll(){return this.children;},cloneNode:mkLayer};}
+const image=(file,subject,i)=>{const attrs=new Map([['data-art',subject],[i===0?'src':'data-src',file]]);return {classList:classes(),complete:true,naturalWidth:1,getAttribute:k=>attrs.get(k)||'',setAttribute:(k,v)=>attrs.set(k,v)};};
+function mkLayer(){return {classList:classes(),children:slides.map((a,i)=>image(a[1],a[2],i)),querySelectorAll(){return this.children;},cloneNode:mkLayer};}
 function mkScreen(withArt=true){return {layer:withArt?mkLayer():null,tip:{textContent:'',isConnected:true},hidden:false,isConnected:true,classList:classes(),querySelector(s){return s==='.roc-art-layer'?this.layer:s==='[data-roc-tip]'?this.tip:null;},prepend(l){this.layer=l;},append(t){this.tip=t;}};}
 const boot=mkScreen(),timers=new Map();let seq=0,reduced=false;
 const ctx=vm.createContext({document:{querySelector:()=>boot},window:{},sessionStorage,Math:Object.create(Math),
@@ -188,9 +190,19 @@ vm.runInContext(fs.readFileSync(path.join(site,'loading_art.js'),'utf8'),ctx);
 const api=ctx.window.rocLoading,photo=screen=>screen.layer.children.find(i=>i.classList.contains('roc-current'));
 assert.equal(api.period,7000);
 let first=photo(boot),firstTip=boot.tip.textContent;
+
 assert(first && firstTip);assert(api.byArt[first.getAttribute('data-art')].includes(firstTip),'initial tip matches art');
-const tick=()=>[...timers.values()].forEach(f=>f());
-tick();assert.notEqual(photo(boot),first);assert.notEqual(boot.tip.textContent,firstTip);assert(api.byArt[photo(boot).getAttribute('data-art')].includes(boot.tip.textContent));
+assert.equal(boot.layer.children.filter(i=>i.getAttribute('src')).length,1,'boot requests only the selected eager fallback');
+const tick=()=>[...timers.values()].forEach(f=>f()), seen=new Set([first.getAttribute('data-art')]);
+for(let n=1;n<sourceSlides.length;n++){
+  const prev=photo(boot),prevTip=boot.tip.textContent;tick();
+  assert.notEqual(photo(boot),prev);assert.notEqual(boot.tip.textContent,prevTip);
+  assert(api.byArt[photo(boot).getAttribute('data-art')].includes(boot.tip.textContent));
+  assert(photo(boot).getAttribute('src'),'active deferred image is requested');
+  seen.add(photo(boot).getAttribute('data-art'));
+  assert.equal(boot.layer.children.filter(i=>i.getAttribute('src')).length,n+1,'hydrate only reached slide, not the whole library');
+}
+assert.equal(seen.size,sourceSlides.length,'every approved image appears once per cycle');
 api.stop(boot);assert.equal(timers.size,0);
 const respawn=mkScreen(false);api.start(respawn);assert(photo(respawn),'shared respawn loads approved art');assert.notEqual(photo(respawn).getAttribute('src'),first.getAttribute('src'),'avoid repeated first image on next start');
 const before=respawn.tip.textContent;respawn.hidden=true;tick();assert.equal(timers.size,0);assert.equal(respawn.tip.textContent,before);
