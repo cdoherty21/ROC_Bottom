@@ -5,7 +5,7 @@ import {Traffic,roadGraph,along,greenLeft} from '../gameplay.js';
 const g=roadGraph([
   {id:'Main',highway:'primary',oneway:true,points:[[-80,0],[0,0],[80,0]]},
   {id:'Cross',highway:'primary',points:[[0,-80],[0,0],[0,80]]},
-]);
+],{controlPoints:[{x:0,y:0,kind:'signal'}]});
 const east=g.edges.find(e=>e.from.x===-80),west=g.edges.find(e=>e.from.x===0&&e.to.x===-80);
 assert.equal(west,undefined,'one-way still applies to cars');
 const t=new Traffic(g,{maxPeds:1,maxCars:0,seed:14});

@@ -2,8 +2,8 @@
 // modest number of tagged representative signs. No physics or routing hooks.
 import * as THREE from '/vendor/three.module.min.js';
 import {planHighwayVisuals} from '/highway_visual_core.mjs';
-let wearMat,rumbleMat,steelMat,concreteMat;
-const palette={salt:new THREE.Color('#a49d89'),wheel:new THREE.Color('#494743'),seam:new THREE.Color('#292a28'),patch:new THREE.Color('#3b3b39')};
+let wearMat,rumbleMat,paintMat,steelMat,concreteMat;
+const palette={salt:new THREE.Color('#a49d89'),wheel:new THREE.Color('#494743'),seam:new THREE.Color('#292a28'),patch:new THREE.Color('#3b3b39'),yellow:new THREE.Color('#dfb746'),white:new THREE.Color('#f0eee7')};
 function texture(kind){
  const width=32,height=16,data=new Uint8Array(width*height*4);
  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
@@ -28,13 +28,14 @@ export function weatherHighwayBarrier(material){
 function materials(){
  wearMat??=new THREE.MeshStandardMaterial({color:0xffffff,map:texture('wear'),vertexColors:true,transparent:true,depthWrite:false,roughness:.97,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
  rumbleMat??=new THREE.MeshStandardMaterial({map:texture('rumble'),color:0xffffff,transparent:true,depthWrite:false,roughness:.92,opacity:.7,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
+ paintMat??=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.88,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
  steelMat??=new THREE.MeshStandardMaterial({color:0x929697,roughness:.52,metalness:.55});
  concreteMat??=new THREE.MeshStandardMaterial({color:0xaea79a,roughness:.88});
 }
-function surface(records,ground,rumble){
+function surface(records,ground,rumble,paint=false){
  const positions=[],uvs=[],colors=[];
  for(const row of records){
-  const p=row.pts.map(([x,y,s,t])=>[x,ground(x,y)+(rumble?.013:.009)+.16,-y,s,t]);
+  const p=row.pts.map(([x,y,s,t])=>[x,ground(x,y)+(paint?.043:rumble?.013:.009)+.16,-y,s,t]);
   if(p.some(q=>!q.every(Number.isFinite))||Math.max(...p.map(q=>q[1]))-Math.min(...p.map(q=>q[1]))>1.3)continue;
   for(let i=1;i<p.length-1;i++)for(const q of [p[0],p[i],p[i+1]]){positions.push(q[0],q[1],q[2]);uvs.push(q[3]/(rumble?.32:4.2),q[4]);if(!rumble){const c=palette[row.kind];colors.push(c.r,c.g,c.b,row.alpha);}}
  }
@@ -68,10 +69,10 @@ function panelTexture(sign){
 }
 export function buildHighwayVisuals({features,bounds,onRoad,safeSupport,ground,low=false}){
  const plan=planHighwayVisuals(features,bounds,{onRoad,safeSupport,low});const group=new THREE.Group(),disposables=[];group.name='highway-visual-dressing';
- if(!plan.wear.length&&!plan.rumble.length&&!plan.signs.length)return {group,disposables,plan};
+ if(!plan.wear.length&&!plan.rumble.length&&!plan.markings.length&&!plan.signs.length)return {group,disposables,plan};
  materials();
- for(const [list,mat,kind] of [[plan.wear,wearMat,false],[plan.rumble,rumbleMat,true]]){
-  const geo=surface(list,ground,kind);if(!geo)continue;const m=new THREE.Mesh(geo,mat);m.renderOrder=-4;m.castShadow=false;m.receiveShadow=true;group.add(m);disposables.push(geo);
+ for(const [list,mat,kind,paint] of [[plan.wear,wearMat,false],[plan.rumble,rumbleMat,true],[plan.markings,paintMat,false,true]]){
+  const geo=surface(list,ground,kind,paint);if(!geo)continue;const m=new THREE.Mesh(geo,mat);m.renderOrder=-4;m.castShadow=false;m.receiveShadow=true;group.add(m);disposables.push(geo);
  }
  const members=[],feet=[];
  const V=(x,y,z)=>new THREE.Vector3(x,z,-y);

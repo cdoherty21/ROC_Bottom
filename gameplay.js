@@ -5,7 +5,9 @@ import {personaFor, paceFor, PERSONAS} from './world_sim.js';
 import {TRAFFIC_COUNTS} from './traffic_counts.mjs';
 import {TRAFFIC_MIX} from './car_core.mjs';
 import {initialFuel,initializeFuel,consumeFuel} from './vehicle_fuel.mjs';
-import {matchCountySignals,polePlan,verifiedVehicleSite} from './street_asset_core.mjs';
+import {matchCountySignals,polePlan,verifiedVehicleSite,observedAt} from './street_asset_core.mjs';
+import {MAPILLARY_SIGNAL_HEADS} from './mapillary_signal_heads.mjs';
+import {OSM_JUNCTION_CONTROLS} from './osm_junction_controls.mjs';
 // ROC Bottom gameplay rules for the browser build: Ringo the companion cat, missions, the drivable car,
 // traffic, pedestrians and the weapon wheel. Pure logic: no three.js, no DOM, no network. Positions are game
 // metres (x east, y north). Mission and spot data live in shared_world/gameplay_liberty_pole.json so another
@@ -350,7 +352,11 @@ export const ROAD_HALF = {primary: 7, secondary: 6.5, tertiary: 5.5, residential
   primary_link: 4, secondary_link: 4, tertiary_link: 4};
 
 // roads: [{id, points:[[x,y],...], highway, oneway}] -> graph of edges joined at shared (rounded) end points.
-export function roadGraph(roads) {
+const controlCells=new Map(),controlKey=(x,y)=>Math.floor(x/64)+':'+Math.floor(y/64);
+for(const p of [...OSM_JUNCTION_CONTROLS,...MAPILLARY_SIGNAL_HEADS.map(p=>({...p,kind:'head'}))]){
+ const k=controlKey(p.x,p.y);if(!controlCells.has(k))controlCells.set(k,[]);controlCells.get(k).push(p);
+}
+export function roadGraph(roads,{controlPoints=[]}={}) {
   const key = ([x, y]) => `${Math.round(x)}:${Math.round(y)}`, nodes = new Map(), edges = [];
   const node = p => { const k = key(p); if (!nodes.has(k)) nodes.set(k, {k, x: p[0], y: p[1], out: [], in: []}); return nodes.get(k); };
   // Split ways where they share a vertex with another way (OSM intersections), so cars can turn there.
@@ -372,19 +378,62 @@ export function roadGraph(roads) {
     if (!r.oneway) { const e2 = {...base, id: edges.length, from: b, to: a, pts: pts.slice().reverse(),reversed:true}; edges.push(e2); b.out.push(e2); a.in.push(e2); }
   }
   const graph={nodes,edges};
-  // Match the municipal records against real junctions, not merely the old
-  // road-class signal heuristic. Cache complete geometry on the graph node so
-  // renderer and game traffic cannot disagree about an inventory-backed light.
+  // Source evidence, not road class, determines the presence of a signal.
+  // Preserve surveyed support positions where every approach can be aligned.
+  // Incomplete but explicit multi-direction inventory still warrants a generic
+  // signal representation; pedestrian-only or ambiguous records do not.
   const matched=matchCountySignals(graph,n=>junction(n)?{kind:'signal'}:null);
   for(const [k,site] of matched){
     const n=nodes.get(k),plan=polePlan(site,n);
-    if(!plan)continue;
-    const ctl=junction(n);
-    if(ctl.kind==='signal'||verifiedVehicleSite(plan)){
-      n.signalPlan=plan;
-      if(ctl.kind==='stop')n.ctl={...ctl,kind:'signal'};
+    const dirs=new Set(site.poles.flatMap(p=>p.dirs||[]));
+    const hasVehicle=!/\b(PED|SCHOOL|RRFB|FLASHER)\b/i.test(site.name||'')&&site.poles.some(p=>Number(p.heads)>0)&&
+       (dirs.has('NB')||dirs.has('SB'))&&(dirs.has('EB')||dirs.has('WB'));
+    if(verifiedVehicleSite(plan)||hasVehicle){
+      n.ctl={...junction(n),kind:'signal',source:'county'};
+      if(plan)n.signalPlan=plan;
     }
   }
+  // Existing Mapillary triangulated head evidence must uniquely match an
+  // at-grade junction; multiple nearby observations avoid one noisy detection.
+  const claims=new Map(),nearPoints=new Set(controlPoints),nodeCells=new Map();
+  for(const n of nodes.values()){
+    if(!junction(n))continue;
+    const k=controlKey(n.x,n.y);if(!nodeCells.has(k))nodeCells.set(k,[]);nodeCells.get(k).push(n);
+    for(let x=Math.floor((n.x-32)/64);x<=Math.floor((n.x+32)/64);x++)for(let y=Math.floor((n.y-32)/64);y<=Math.floor((n.y+32)/64);y++)for(const p of controlCells.get(x+':'+y)||[])nearPoints.add(p);
+  }
+  const approachMarks=new Map();
+  for(const p of nearPoints){
+    const range=p.kind==='signal'?24:p.kind==='head'?22:p.all?6:32;
+    const eligible=[];
+    for(let x=Math.floor((p.x-range)/64);x<=Math.floor((p.x+range)/64);x++)for(let y=Math.floor((p.y-range)/64);y<=Math.floor((p.y+range)/64);y++)for(const n of nodeCells.get(x+':'+y)||[]){
+      const d=Math.hypot(n.x-p.x,n.y-p.y);if(d<=range)eligible.push([d,n]);
+    }
+    eligible.sort((a,b)=>a[0]-b[0]);
+    if(!eligible.length||eligible[1]&&eligible[1][0]-eligible[0][0]<4)continue;
+    const n=eligible[0][1];if(n.ctl?.source==='county')continue;
+    if(p.kind==='signal')n.ctl={...junction(n),kind:'signal',source:p.source||'mapped'};
+    else if(p.kind==='head')claims.set(n,(claims.get(n)||0)+1);
+    else if(p.kind==='stop'||p.kind==='yield'){
+      const marks=approachMarks.get(n)||new Map();
+      if(p.all&&p.kind==='stop')for(const e of n.in)marks.set(e.id,'stop');
+      else if(eligible[0][0]>=3){
+        // A stop/yield node generally lies on the approach centreline, behind
+        // the actual junction. Assign only a unique compatible incoming edge.
+        const hits=[];for(const e of n.in){
+          let walked=0,best=Infinity;for(let i=e.pts.length-1;i>0&&walked<34;i--){
+            const a=e.pts[i],b=e.pts[i-1],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy);if(L<.01)continue;
+            const u=Math.min(L,Math.max(0,((p.x-a[0])*dx+(p.y-a[1])*dy)/L));if(walked+u<=34)best=Math.min(best,Math.hypot(p.x-a[0]-dx*u/L,p.y-a[1]-dy*u/L));walked+=L;
+          }
+          if(best<=3)hits.push([best,e]);
+        }
+        hits.sort((a,b)=>a[0]-b[0]);
+        if(hits.length&&(!hits[1]||hits[1][0]-hits[0][0]>1))marks.set(hits[0][1].id,p.kind);
+      }
+      if(marks.size)approachMarks.set(n,marks);
+    }
+  }
+  for(const [n,count] of claims)if(count>=2&&n.ctl?.kind!=='signal')n.ctl={...n.ctl,kind:'signal',source:'mapillary-heads'};
+  for(const [n,marks] of approachMarks)if(n.ctl?.kind!=='signal')n.ctl={...n.ctl,kind:'stop',source:'osm-priority',approaches:new Set(marks.keys()),marks};
   return graph;
 }
 // Public mapped ground-level footpaths are a separate graph: never drivable.
@@ -446,8 +495,8 @@ export function along(e, s, off = 0) {
   }
   return {x: e.pts[0][0], y: e.pts[0][1], heading: 0};
 }
-// Junction control. Where three or more streets meet: traffic signals if any of them is a main road
-// (primary/secondary), otherwise an all-way stop. Signals alternate between two axes, grouping approaches by
+// Junction control. Where three or more streets meet: explicit source evidence grants signals,
+// otherwise use observed stops or estimated minor-road priority. Signals alternate between two axes, grouping approaches by
 // bearing: green, yellow, all-red, then the other axis. Each junction's cycle is offset (from its position)
 // so neighbouring lights are not all in step. Pedestrians cross with the green of the street they walk along,
 // only while enough green is left.
@@ -458,13 +507,23 @@ export function junction(node) {
   if (!node || node.ctl !== undefined) return node?.ctl ?? null;
   const inn = node.in || [], streets = new Set([...node.out.map(e => e.to.k), ...inn.map(e => e.from.k)]);
   if (streets.size < 3 || !inn.length) return node.ctl = null;
-  const major = [...node.out, ...inn].some(e => e.speed >= 11);
+  const rank=e=>({primary:4,secondary:3,tertiary:2,primary_link:2,secondary_link:2,tertiary_link:1,residential:1,unclassified:1,living_street:1,service:0})[e.highway]??1;
+  const max=Math.max(...[...node.out,...inn].map(rank)), observed=new Set();
+  for(const e of inn){
+    const a=e.pts.at(-2),b=e.pts.at(-1),L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,fx=(b[0]-a[0])/L,fy=(b[1]-a[1])/L;
+    const back=Math.max(...node.out.map(o=>o.half),e.half)+.8,side=e.half+.6;
+    if(observedAt(b[0]-fx*back+fy*side,b[1]-fy*back-fx*side,7,'stop_sign').length)observed.add(e.id);
+  }
+  const approaches=observed.size?observed:new Set(inn.filter(e=>rank(e)<max).map(e=>e.id));
+
   const offset = Math.abs(Math.round(node.x * 7.3 + node.y * 3.1)) % CYCLE;
-  return node.ctl = {kind: major ? 'signal' : 'stop', ref: bearingIn(inn[0]), offset};
+  return node.ctl = {kind:observed.size?'stop':'priority',approaches,source:observed.size?'observed-stop':'estimated-priority',ref:bearingIn(inn[0]),offset};
 }
 // Pedestrian signal shown to people crossing parallel to axis `axis` (0/1, see axisOf) at a signal junction:
 // {state: 'walk' | 'flash' | 'dont', count}. WALK while pedestrians start to cross (more than 5 s of green left, the
 // rule Traffic's pedestrians follow), then a flashing hand counting down to the end of yellow, then a steady hand.
+export function stopsApproach(ctl,e){return (ctl?.kind==='stop'||ctl?.kind==='priority')&&(!ctl.approaches||ctl.approaches.has(e.id));}
+export function approachControl(ctl,e){return stopsApproach(ctl,e)?ctl.marks?.get(e.id)||(ctl.kind==='priority'?'yield':'stop'):null;}
 export const PED_CLEAR = 5;
 export function walkSignal(node, axis, t) {
   const ctl = junction(node); if (!ctl || ctl.kind !== 'signal') return null;
@@ -1227,11 +1286,13 @@ export class Traffic {
       if (!c.turning&&ctl && line > -1 && line < 60) {
         let stop = false;
         if (ctl.kind === 'signal') { const st = signalFor(c.e, this.t); stop = st === 'red' || (st === 'yellow' && c.speed * c.speed / 10 < line - 1); }
-        else if (!c.stopDone) {
-          stop = true;
+        else if (stopsApproach(ctl,c.e)&&!c.stopDone) {
+          const yieldOnly=approachControl(ctl,c.e)==='yield';
+          const busy = this.cars.some(o => o !== c && o.speed > 1 && Math.hypot(o.x - c.e.to.x, o.y - c.e.to.y) < 13);
+          stop = !yieldOnly||busy;
+          if(yieldOnly&&!busy&&line<4)c.stopDone=true;
           if (line < 2.5 && c.speed < .4) {
             c.stopWait = (c.stopWait || 0) + dt;
-            const busy = this.cars.some(o => o !== c && o.speed > 1 && Math.hypot(o.x - c.e.to.x, o.y - c.e.to.y) < 13);
             if (c.stopWait > .9 && !busy) { c.stopDone = true; stop = false; }
           }
         }

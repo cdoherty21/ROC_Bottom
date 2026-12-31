@@ -704,8 +704,8 @@ function paverMaterial() {
 }
 const CURB = kerbFinish(new THREE.MeshStandardMaterial({map:WALK.map,color:0xcdc9bf,roughness:.78,side:THREE.DoubleSide}));
 // Highway roadside: cast-concrete median barrier and galvanised W-beam guardrail (generic NY-style, estimated).
-const BARRIER = weatherHighwayBarrier(new THREE.MeshStandardMaterial({color: 0xb9b4a9, roughness: .86}));
-const GUARDRAIL = new THREE.MeshStandardMaterial({color: 0xa9adb0, roughness: .38, metalness: .65});
+const BARRIER = weatherHighwayBarrier(new THREE.MeshStandardMaterial({color: 0xb9b4a9, roughness: .86,side:THREE.DoubleSide}));
+const GUARDRAIL = new THREE.MeshStandardMaterial({color: 0xa9adb0, roughness: .38, metalness: .65,side:THREE.DoubleSide});
 // Cross-sections as [offset from the road edge (m, outward), height (m)], bottom inner edge first.
 const JERSEY = [[-.3, 0], [-.25, .08], [-.1, .33], [-.08, .82], [.08, .82], [.1, .33], [.25, .08], [.3, 0]];
 const WBEAM = [[0, .5], [.06, .55], [0, .62], [.06, .7], [0, .76]];
@@ -1450,8 +1450,12 @@ function buildChunk(id, features, d, streets) {
     // Motorways and ramps: a concrete barrier on the inner (left) edge of each one-way carriageway and a
     // guardrail on the outer edge; ramps get guardrails both sides. Ends of each way (30 m) stay open where
     // ramps merge. Widths follow world_streets.py (lanes x 3.3 m). Placement is estimated, not surveyed.
-    if (!LOW) {
+    // The Low profile used to hide all median and ramp guardrails. Batch
+    // the same compact meshes on both profiles, limiting posts/shadows on Low.
+    if(features.some(f=>f.kind==='road'&&/^(motorway|trunk)(_link)?$/.test(f.tags?.highway||''))){
+      const barrierRoad=roadVisualIndex(roadRings);
       const conc = new Builder(), steel = new Builder(), posts = [];
+      const safeRail=(x,y)=>x>=x0&&x<=x1&&y>=y0&&y<=y1&&!barrierRoad(x,y)&&!Water.waterAt(x,y)&&Water.nearDeck(x,y,.8)===null&&!plots.some(p=>insideRing(x,y,p.ring));
       const sweep = (b, pts, side, half, prof) => {
         for (let i = 1; i < pts.length; i++) {
           const [ax, ay, sa] = pts[i - 1], [bx, by, sb] = pts[i], dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy);
@@ -1460,20 +1464,25 @@ function buildChunk(id, features, d, streets) {
           const at = (x, y, k) => { const o = half + prof[k][0]; return V(x + nx * o, y + ny * o, meshHeight(x + nx * half, y + ny * half) + .16 + prof[k][1]); };
           const ring=barrierRing([ax,ay],[bx,by],nx,ny,half,prof);
           const h0=meshHeight(ax+nx*half,ay+ny*half)+.16,h1=meshHeight(bx+nx*half,by+ny*half)+.16;
+          // Avoid blocking an adjacent ramp, opposite motorway or intersecting
+          // local pavement. Reject the full barrier footprint, not just its centre.
+          if(!ring.every(([x,y],j)=>{const z=ring[(j+1)%ring.length];return safeRail(x,y)&&safeRail((x+z[0])/2,(y+z[1])/2);})||!Number.isFinite(h0)||!Number.isFinite(h1)||Math.abs(h0-h1)>1.3)continue;
           barrierSolids.push({rings:[ring],box:bbox(ring),base:Math.min(h0,h1),top:Math.max(h0,h1)+Math.max(...prof.map(p=>p[1])),barrier:true});
+          if(b===steel&&(!LOW||i%2===0)){const x=ax+nx*half,y=ay+ny*half;posts.push([x,y,h0]);}
           for (let k = 1; k < prof.length; k++) {
             const A = at(ax, ay, k - 1), B = at(bx, by, k - 1), C = at(bx, by, k), D = at(ax, ay, k);
             const e = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], f = [D[0] - A[0], D[1] - A[1], D[2] - A[2]];
             let n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]; const nl = Math.hypot(...n) || 1; n = n.map(v => v / nl);
             b.tri(A, B, C, n, [sa, 0], [sb, 0], [sb, 1]); b.tri(A, C, D, n, [sa, 0], [sb, 1], [sa, 1]);
-            b.tri(A, C, B, n.map(v => -v), [sa, 0], [sb, 1], [sb, 0]); b.tri(A, D, C, n.map(v => -v), [sa, 0], [sa, 1], [sb, 1]);
+            // Opaque double-sided material renders the reverse side without
+            // duplicate triangles (same profile and lighting, half the rail mesh).
           }
         }
       };
       for (const f of features) {
         const t = f.tags || {}, hw = t.highway;
-        if (f.kind !== 'road' || !['motorway', 'motorway_link', 'trunk_link'].includes(hw) || t.bridge && t.bridge !== 'no' || t.tunnel && t.tunnel !== 'no') continue;
-        const P = f.points || []; if (P.length < 2) continue;
+        if (f.kind !== 'road' || !['motorway', 'motorway_link', 'trunk_link'].includes(hw) || t.bridge && t.bridge !== 'no' || t.tunnel && t.tunnel !== 'no'||Number(t.layer)) continue;
+        const P = t.oneway==='-1'?[...(f.points||[])].reverse():f.points||[]; if (P.length < 2) continue;
         let total = 0; for (let i = 1; i < P.length; i++) total += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
         if (total < 70) continue;
         // Resample every 3 m between 30 m from each end; keep the running length for UVs.
@@ -1485,34 +1494,41 @@ function buildChunk(id, features, d, streets) {
         }
         if (pts.length < 2) continue;
         const lanes = Math.max(1, Math.min(10, Number(t.lanes) || 2)), half = (Number(t.width) > 0 && Number(t.width) < 20 ? Number(t.width) : lanes * 3.3) / 2;
-        const oneway = t.oneway === 'yes' || t.oneway === '1' || hw !== 'motorway';
-        if (hw === 'motorway' && oneway) sweep(conc, pts, 1, half + .55, JERSEY); else sweep(steel, pts, 1, half + .9, WBEAM);
-        sweep(steel, pts, -1, half + .9, WBEAM);
-        for (const side of hw === 'motorway' && oneway ? [-1] : [1, -1]) for (let i = 1; i < pts.length; i += 1) {
-          const [ax, ay] = pts[i - 1], [bx, by] = pts[i], L = Math.hypot(bx - ax, by - ay) || 1, o = half + .95;
-          const px = ax - (by - ay) / L * o * side, py = ay + (bx - ax) / L * o * side;
-          if (px >= x0 && px < x1 && py >= y0 && py < y1) posts.push([px, py, meshHeight(ax - (by - ay) / L * half * side, ay + (bx - ax) / L * half * side) + .16]);
-        }
+        const oneway = ['yes','1','true','-1'].includes(t.oneway) || hw !== 'motorway';
+        if (hw === 'motorway' && oneway) sweep(conc, pts, 1, half + 1.10, JERSEY); else sweep(steel, pts, 1, half + .9, WBEAM);
+        sweep(steel, pts, -1, half + (hw==='motorway'?1.85:.9), WBEAM);
       }
-      add(conc.geometry(), BARRIER, true, true); add(steel.geometry(), GUARDRAIL, true, true);
+      const medianMesh=add(conc.geometry(), BARRIER, !LOW, true),railMesh=add(steel.geometry(), GUARDRAIL, !LOW, true);
+      if(medianMesh)medianMesh.name='highway-batched-median';if(railMesh)railMesh.name='highway-batched-guardrail';
       if (posts.length) {
         const im = new THREE.InstancedMesh(new THREE.BoxGeometry(.1, .78, .14).translate(0, .39, 0), GUARDRAIL, posts.length), m = new THREE.Matrix4();
         posts.forEach(([x, y, h], i) => { m.makeTranslation(x, h, -y); im.setMatrixAt(i, m); });
-        im.computeBoundingSphere(); im.castShadow = true; group.add(im); disposables.push(im.geometry);
+        im.computeBoundingSphere(); im.castShadow = !LOW; im.name='highway-instanced-posts'; group.add(im); disposables.push(im.geometry);
       }
     }
     // Optical wear and representative guide panels only on verified road
     // surfaces/clear mapped margins. Never add collision or routing records.
     if(features.some(f=>f.kind==='road'&&/^(motorway|trunk)(_link)?$/.test(f.tags?.highway||''))){
       const waterRings=features.filter(f=>f.kind==='water'&&f.geometry?.type==='Polygon').map(rings),visualRoad=roadVisualIndex(roadRings);
+      const pavedIndex=roadVisualIndex(borders.map(s=>s.rings.map(r=>r.map(([x,y])=>[x+x0,y+y0]))));
+      const buildingIndex=roadVisualIndex(plots.map(p=>[p.ring])),waterIndex=roadVisualIndex(waterRings);
       const safeSupport=(x,y)=>[[0,0],[.36,0],[-.36,0],[0,.36],[0,-.36]].every(([u,v])=>{
         const X=x+u,Y=y+v;if(!Number.isFinite(meshHeight(X,Y))||visualRoad(X,Y)||Water.waterAt(X,Y)||Water.nearDeck(X,Y,.8)!==null||photorealCovers(X,Y))return false;
-        if(borders.some(s=>insideSurface(X-x0,Y-y0,s.rings)))return false;
-        if(waterRings.some(rs=>rs.length&&insideSurface(X,Y,rs)))return false;
-        return !plots.some(p=>insideRing(X,Y,p.ring));
+        return !pavedIndex(X,Y)&&!waterIndex(X,Y)&&!buildingIndex(X,Y);
       });
       const highwayVisuals=buildHighwayVisuals({features,bounds:[x0,y0,x1,y1],ground:meshHeight,onRoad:visualRoad,safeSupport,low:LOW});
       if(highwayVisuals.group.children.length){group.add(highwayVisuals.group);disposables.push(...highwayVisuals.disposables);}
+      // Shoulders share the actual road support/physics layer and existing asphalt
+      // material; never float above a terrain triangle or widen routing centre lines.
+      for(const poly of highwayVisuals.plan.shoulders){
+        const p=poly.map(v=>v.slice(0,2));
+        for(let i=1;i<p.length-1;i++){
+          let tri=[p[0],p[i],p[i+1]];
+          if((tri[1][0]-tri[0][0])*(tri[2][1]-tri[0][1])-(tri[1][1]-tri[0][1])*(tri[2][0]-tri[0][0])<0)tri=[tri[0],tri[2],tri[1]];
+          const pieces=terrain?conformTerrainTriangle(tri,x0,y0,terrain.grid*terrain.meshStep,terrain):[tri];
+          for(const [a,b,c] of pieces)roads.tri(...[a,b,c].map(q=>V(...q,meshHeight(...q)+.158)),up,...[a,b,c].map(q=>q.map(v=>v/4)));
+        }
+      }
     }
     roadDetailLayers.push({mesh:support(add(parking.geometry(),ROAD,false,true,true),'parking'),kind:'parking'}); bikePaint=bike.geometry(); support(add(grass.geometry(),GRASS,false,true,true),'grass'); support(add(plaza.geometry(),PLAZA,false,true,true),'plaza');
   } else for (const f of features) {

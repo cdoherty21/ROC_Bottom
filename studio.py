@@ -123,6 +123,7 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/county_signals.mjs":("county_signals.mjs","application/javascript; charset=utf-8"),
           "/mapillary_street_points.mjs":("mapillary_street_points.mjs","application/javascript; charset=utf-8"),
           "/mapillary_signal_heads.mjs":("mapillary_signal_heads.mjs","application/javascript; charset=utf-8"),
+          "/osm_junction_controls.mjs":("osm_junction_controls.mjs","application/javascript; charset=utf-8"),
           "/road_surface_core.mjs":("road_surface_core.mjs","application/javascript; charset=utf-8"),
           "/road_surface3d.js":("road_surface3d.js","application/javascript; charset=utf-8"),
           "/survey_objects3d.js":("survey_objects3d.js","application/javascript; charset=utf-8"),
