@@ -21,6 +21,7 @@ const ctx=vm.createContext({soundCue:n=>sounds.push(n),archiveOwnedRide:()=>{},s
   const {vehiclePrism,capsuleHitsPrism,vehicleContactEnabled}=await import('../collision_core.mjs');
   let externalBlock=false;
   ctx.characterSolid=(x,y,z,{ignoreVehicle=null,includeOccupied=false}={})=>externalBlock||car.placed&&vehicleContactEnabled({own:true,seated:ctx.driving,boarding:!!ctx.boarding,ignore:ignoreVehicle===car,includeOccupied})&&capsuleHitsPrism(x,y,z,vehiclePrism(car,ctx.carDims,car.z));
+  Object.assign(ctx,await import('../action_core.mjs'));
   vm.runInContext(fn('interact','command')+fn('enterCar','stopCar')+fn('stopCar','fire'),ctx);
 // A marked campaign interaction must get first refusal before borrowing a
 // nearby vehicle; free roam still uses exactly the original car path.
@@ -42,7 +43,6 @@ assert.ok(Math.abs(car.z-borrowed.z)<1e-6,'borrowed vehicle preserves the new ro
 assert.equal(car.fuelLitres,17.25,'adopted car keeps its existing tank');
 assert.equal(ctx.pendingCar,null,'a remote pending restore must not overwrite the new vehicle');
 assert.equal(ctx.occupant.model,actor);assert.equal(traffic.peds.length,0);
-  Object.assign(ctx,await import('../action_core.mjs'));
   let door=0; ctx.carBody.userData.setDoor=x=>door=x;
   // Complete the collision-aware approach, then exercise the actual timed
   // player transfer (not just the direct emergency/test helper).
