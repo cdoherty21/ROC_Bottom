@@ -11,7 +11,7 @@ const car={placed:false,x:5,y:5,z:90,health:100};
 const carMesh={visible:false,userData:{name:'Sedan'}};
 const me={x:borrowed.x,y:borrowed.y,z:4};
 const hero={root:{visible:true}},traffic={cars:[borrowed],peds:[],nextId:1,knock:p=>p.state='down'},crimes=[],pedPool=new Map();
-const actor={position:{copy(){}},rotation:{},userData:{anim:{update(){}}}};
+const actor={position:{copy(v){[this.x,this.y,this.z]=v;}},updateMatrixWorld(){},rotation:{},userData:{anim:{update(){}}}};
 const storyLayer={interact:()=>false},sideLayer={interact:()=>false},explorer={interact:()=>false};const sounds=[];
 const ctx=vm.createContext({soundCue:n=>sounds.push(n),archiveOwnedRide:()=>{},storyLayer,sideLayer,explorer,car,carMesh,me,hero,traffic,driving:false,entering:null,boarding:null,occupant:null,pedPool,police:{crime:k=>crimes.push(k)},root:{add(){}},pedModel:()=>actor,V3:(...v)=>v,pendingCar:{x:5,y:5},carColor:0,carColors:[0x112233],wreckSaid:false,
   setCarBody:()=>{},carBody:{userData:{setDoor:()=>{}}},carDims:{len:4.6,width:1.8},ow:{},equipMotion:0,hornHeld:false,TRAFFIC_MIX:['sedan'],idNum:Number,fleetVariant:()=>0,say:()=>{},vehicleGroundAt:(_x,_y,z)=>z-.6,

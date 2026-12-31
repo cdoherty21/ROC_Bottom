@@ -55,12 +55,13 @@ try:
       if(q.active&&q.progress>.48&&q.progress<.74&&!qaTrace.prelude)qaTrace.prelude={progress:q.progress,png:pic(),calls:r.renderer.info.render.calls,triangles:r.renderer.info.render.triangles};
       if(q.active&&q.progress>.10&&q.progress<.28&&!qaTrace.seat)qaTrace.seat={progress:q.progress,png:pic()};
       const ped=o.traffic.peds.find(p=>p.fromVehicle&&p.state==='down');
-      if(ped&&!qaTrace.down&&!q.active)qaTrace.down={x:ped.x,y:ped.y,png:pic()};
+      if(ped&&ped.downT<3.0&&!qaTrace.down&&!q.active)qaTrace.down={x:ped.x,y:ped.y,png:pic()};
       if(!qaTrace.down||!o.driving)requestAnimationFrame(read);
     };requestAnimationFrame(read);}""")
     page.keyboard.press("e")
     page.wait_for_function("roc3d.ow().driving&&!roc3d.ow().occupiedEntry.seated",timeout=120000)
     assert page.evaluate("roc3d.ow().traffic.peds.length===1")
+    page.wait_for_function("qaTrace.down&&qaTrace.prelude&&qaTrace.seat",timeout=90000)
     trace=page.evaluate("qaTrace")
     for label in ['seat','prelude','down']:
       assert trace[label],label

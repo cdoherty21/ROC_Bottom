@@ -945,10 +945,11 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     const local=vehiclePoint(car,eye[0],eye[2]);
     local.z=rideZ(car)+Math.max(.08,eye[1]-1.10);local.heading=car.heading;
     const end=stand||local, m=occupant.model;
-    m.position.copy(V3(local.x+(end.x-local.x)*emerge,local.y+(end.y-local.y)*emerge,local.z+(end.z-local.z)*emerge));
+    m.position.copy(V3(local.x+(end.x-local.x)*emerge,local.y+(end.y-local.y)*emerge,local.z+(end.z-local.z)*ease(emerge/.6)));
     const da=Math.atan2(Math.sin((end.heading??local.heading)-local.heading),Math.cos((end.heading??local.heading)-local.heading));
     m.rotation.y=local.heading+da*emerge-Math.PI/2;m.visible=Math.hypot(me.x-car.x,me.y-car.y)<55;
     m.userData.anim.update(dt,{speed:0,heading:local.heading+da*emerge,grounded:true,vz:0,carAction:pose||{seat:1,bend:0,reach:0,pull:0,step:0}});
+    if(stand&&emerge>.72&&pose?.seat<.10){m.updateMatrixWorld(true);m.userData.anim.plant?.(dt,(x,z)=>walkGroundAt(x,-z),{moving:0});}
   }
   function occupantLanding(stand) {
     // Keep the animated character on a valid open patch separate from the player.
@@ -991,14 +992,23 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     if(b.occupied){
       b.preT=Math.min(OCCUPIED_ACTION_SECONDS,b.preT+dt);
       const phase=occupiedActionPose(b.preT/OCCUPIED_ACTION_SECONDS);b.pose=phase.actor;
-      const eye=carBody.userData.eye||[.37,1.3,.2],target=vehiclePoint(car,eye[0],eye[2]);
-      b.pose.handle={x:target.x,y:rideZ(car)+eye[1]-.22,z:-target.y};
+      
       carBody.userData.setDoor?.(phase.door);
       if(!b.soundOpen&&phase.door>.16){b.soundOpen=true;soundCue('door-open',{gain:.85});}
       const safe=safeOutside(b.landing);
       if(!safe){finishOutside(b.safe,b.safe.heading);drawOccupant(0);return true;}
       drawOccupant(dt,b.landing,phase.emerge,phase.driver);
-      if(b.preT>=OCCUPIED_ACTION_SECONDS){releaseOccupant(b.landing);b.occupied=false;b.t=.32*CAR_ACTION_SECONDS;}
+      // The game rig tracks the animated counterpart's shoulder rather than
+      // reaching into an empty cabin. Existing IK limits the arm extension.
+      const target=occupant.model.position;
+      b.pose.handle={x:target.x,y:target.y+1.20-.46*phase.driver.seat,z:target.z};
+      const baseFace=b.stand.p.heading,lookFace=Math.atan2(-target.z-me.y,target.x-me.x),lookTurn=Math.atan2(Math.sin(lookFace-baseFace),Math.cos(lookFace-baseFace));
+      const face=baseFace+Math.max(-.85,Math.min(.85,lookTurn))*phase.emerge,turn=Math.atan2(Math.sin(face-me.heading),Math.cos(face-me.heading));
+      me.heading+=turn*(1-Math.exp(-dt*12));
+      const leanBack=vehiclePoint(car,b.stand.side*(carDims.width*.5+.62+.16*phase.emerge),b.stand.forward);
+      const settled=safeOutside(leanBack);
+      if(settled){const f=1-Math.exp(-dt*10);me.x+=(settled.x-me.x)*f;me.y+=(settled.y-me.y)*f;me.z=walkGroundAt(me.x,me.y,me.z+.6);me.drawZ=me.z;}
+      if(b.preT>=OCCUPIED_ACTION_SECONDS){releaseOccupant(b.landing);b.occupied=false;b.stand.p={...b.stand.p,x:me.x,y:me.y,z:me.z};b.t=.32*CAR_ACTION_SECONDS;}
       return true;
     }
     b.t=Math.min(CAR_ACTION_SECONDS,b.t+dt);
@@ -1468,7 +1478,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       me.speed=me.vx=me.vy=me.vz=0;me.crouchOn=false;
       if(carBody.userData.driver)carBody.userData.driver.visible=false;
     },
-    get occupiedEntry(){return {seated:!!occupant,active:!!boarding?.occupied,progress:boarding?.occupied?boarding.preT/OCCUPIED_ACTION_SECONDS:0};}, get driving() { return driving; }, get carLinearSpeed(){return chassisSpeed(car);}, get carCenterZ(){return (car.chassisZ??car.z??me.z)+(carDims.tune?.h??CLASSES[car.kind]?.h??.55);}, get carAction(){return boarding?.pose||storyLayer.workPose()||sideLayer.workPose()||null;}, get boardingView(){return boarding?{kind:boarding.kind,side:boarding.stand.side,x:car.x,y:car.y,z:car.z,heading:car.heading,progress:boarding.t/CAR_ACTION_SECONDS}:null;}, get equipProgress(){return equipMotion>0?1-equipMotion/.52:null;}, cancelInteraction, get seat() { const e = carBody?.userData.eye; return e && [e[0], e[1] - .3, e[2]]; }, get aiming() { return !driving && !boarding && arsenal.current !== 'unarmed'; }, get timeScale() { return wheelOpen && slowmo ? .25 : 1; },
+    get occupiedEntry(){return {seated:!!occupant,active:!!boarding?.occupied,progress:boarding?.occupied?boarding.preT/OCCUPIED_ACTION_SECONDS:0};}, get driving() { return driving; }, get carLinearSpeed(){return chassisSpeed(car);}, get carCenterZ(){return (car.chassisZ??car.z??me.z)+(carDims.tune?.h??CLASSES[car.kind]?.h??.55);}, get carAction(){return boarding?.pose||storyLayer.workPose()||sideLayer.workPose()||null;}, get boardingView(){return boarding?{kind:boarding.kind,side:boarding.stand.side,x:car.x,y:car.y,z:car.z,heading:car.heading,progress:boarding.t/CAR_ACTION_SECONDS,occupantScene:boarding.landing||null}:null;}, get equipProgress(){return equipMotion>0?1-equipMotion/.52:null;}, cancelInteraction, get seat() { const e = carBody?.userData.eye; return e && [e[0], e[1] - .3, e[2]]; }, get aiming() { return !driving && !boarding && arsenal.current !== 'unarmed'; }, get timeScale() { return wheelOpen && slowmo ? .25 : 1; },
     weaponPose, viewWeapon, get sights(){return sights;}, get wheelOpen(){return wheelOpen;}, pistol, get pistolStance() { return pistol.stance; },
     ringo, missions, story:storyLayer, personalProgression, sideMissions:sideLayer, explorer, car, traffic, cyclists, arsenal, nav, targets, command, enterCar, exitCar, releaseAt, vehicleCollisionShapes, interact, fire, items, openWheel, closeWheel, police, junctions3d, graph: () => graph, punch, inReach, strike,
     hurt: (amount, why) => police.hurt(amount, why),

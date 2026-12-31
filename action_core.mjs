@@ -20,9 +20,9 @@ export function carActionPose(kind, progress){
 export const OCCUPIED_ACTION_SECONDS=1.16;
 export function occupiedActionPose(progress){
   const p=Math.max(0,Math.min(1,progress));
-  const door=ease(p/.25), emerge=ease((p-.30)/.54), react=ease((p-.14)/.23)*(1-ease((p-.78)/.22));
-  return {door,emerge,actor:{door,reach:react,seat:0,bend:.35*react,step:0,pull:.25*react},
-    driver:{door,reach:0,seat:1-emerge,bend:.35*Math.sin(Math.PI*emerge),step:Math.sin(Math.PI*emerge),pull:0}};
+  const door=ease(p/.25), emerge=ease((p-.30)/.54), react=ease((p-.12)/.23)*(1-ease((p-.86)/.14));
+  return {door,emerge,actor:{door,reach:react,seat:0,bend:.38*react,step:0,pull:.65*react},
+    driver:{door,reach:0,seat:1-ease(emerge/.60),bend:.38*Math.sin(Math.PI*emerge),step:.30*Math.sin(Math.PI*emerge),pull:0}};
 }
 export function vehiclePoint(car, side, forward){
   const c=Math.cos(car.heading),s=Math.sin(car.heading);
