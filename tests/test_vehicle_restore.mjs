@@ -15,7 +15,7 @@ const dims={len:4.5,width:1.85,height:1.53};
 let blocked=false,streaming=true,liveBlock=false;
 const car={kind:'hatch',variant:0,placed:false},me={x:pc.x,y:pc.y,z:116.8,heading:0,speed:0};
 const hero={root:{visible:true}},carMesh={visible:false},resets=[];
-const c=vm.createContext({readGarage,garage:readGarage(null),car,me,hero,carMesh,carBody:{userData:{setDoor:()=>{}}},carColor:0,pendingCar:null,driving:false,boarding:null,entering:null,equipMotion:0,ow:{},
+const c=vm.createContext({readGarage,garage:readGarage(null),car,me,hero,carMesh,carBody:{userData:{setDoor:()=>{}}},carColor:0,pendingCar:null,driving:false,boarding:null,entering:null,occupant:null,graph:{edges:[]},seatOccupant:(look,source)=>{c.occupant={look,source}},equipMotion:0,ow:{},
  loaded:()=>!streaming,vehicleGroundAt:()=>116.5,bodyDims:()=>dims,CLASSES,footprint,vehicleGroundContact,capsuleHitsPrism,vehiclePrism,hullRing,polygonHitsPrism,normalizedFuel,
  contactEnv:{loaded:()=>!streaming,vehicleGroundAt:()=>116.5,railBlocks:()=>false,waterAt:()=>null,colliderHit:()=>blocked},
  vehicleHullHit:()=>false,vehicleCollisionShapes:()=>liveBlock?[vehiclePrism({...pc},dims,116.5)]:[],
@@ -56,3 +56,9 @@ assert.equal(resets.length,1,'parked restore is not forced seating');
 assert.equal(c.pendingCar,null);
 assert.equal(readSave(JSON.stringify({...save,car:null}),{x:0,y:0}).driving,false,'no car cannot be saved as seated');
 console.log('Delayed restore, blocked parked overlap, walking clearance and malformed driving flag passed.');
+
+// Canceled occupied transfer persists without ever auto-seating on reload.
+c.driving=false;c.pendingCar=null;c.save={...save,driving:false,car:{...save.car,occupantLook:43}};
+Object.assign(me,{x:pc.x+3,y:pc.y});vm.runInContext('restore(save)',c);assert.equal(vm.runInContext('restorePendingVehicle()',c),true);
+assert.equal(c.occupant.look,43);assert.equal(c.driving,false);assert.equal(car.fuelLitres,17.5);assert.equal(resets.length,1);
+console.log('Canceled occupied transfer restores without seating player.');
