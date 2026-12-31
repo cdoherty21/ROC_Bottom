@@ -51,9 +51,12 @@ try:
     page.evaluate("()=>{roc3d.rig.mode='near';roc3d.rig.pivot=null;}")
     # Capture the exact rendered frame, not a delayed screenshot after the
     # short prelude. No animation timing is altered.
-    page.evaluate("""()=>{window.qaTrace={prelude:null,seat:null,down:null};const r=roc3d,o=r.ow();const pic=()=>{r.renderer.render(r.scene,r.camera);return r.renderer.domElement.toDataURL('image/png').split(',')[1];};const read=()=>{const q=o.occupiedEntry;
+    page.evaluate("""()=>{window.qaTrace={prelude:null,seat:null,down:null,contact:null};const r=roc3d,o=r.ow();
+      const soles=anim=>{const v=r.camera.position.clone(),results=[];for(const s of anim?.soles||[]){if(!s)continue;let min=Infinity,max=-Infinity;for(const j of s.idx){s.mesh.getVertexPosition(j,v).applyMatrix4(s.mesh.matrixWorld);const g=r.walkGround(v.x,-v.z,v.y+.6);if(Number.isFinite(g)){min=Math.min(min,v.y-g);max=Math.max(max,v.y-g);}}if(Number.isFinite(min))results.push({min,max});}return results;};
+      const pic=()=>{r.renderer.render(r.scene,r.camera);return r.renderer.domElement.toDataURL('image/png').split(',')[1];};const read=()=>{const q=o.occupiedEntry;
       if(q.active&&q.progress>.48&&q.progress<.74&&!qaTrace.prelude)qaTrace.prelude={progress:q.progress,png:pic(),calls:r.renderer.info.render.calls,triangles:r.renderer.info.render.triangles};
       if(q.active&&q.progress>.10&&q.progress<.28&&!qaTrace.seat)qaTrace.seat={progress:q.progress,png:pic()};
+      if(q.active&&q.progress>.94&&!qaTrace.contact){let driver=null;r.scene.traverse(m=>{if(m.userData?.pedRig&&Math.hypot(m.position.x-o.car.x,-m.position.z-o.car.y)<7)driver=m;});if(driver)qaTrace.contact={progress:q.progress,player:soles(r.anim()),driver:soles(driver.userData.anim),playerRootGap:r.me.z-r.walkGround(r.me.x,r.me.y,r.me.z+.6),driverRootGap:driver.position.y-r.walkGround(driver.position.x,-driver.position.z,driver.position.y+.6)};}
       const ped=o.traffic.peds.find(p=>p.fromVehicle&&p.state==='down');
       if(ped&&ped.downT<3.0&&!qaTrace.down&&!q.active)qaTrace.down={x:ped.x,y:ped.y,png:pic()};
       if(!qaTrace.down||!o.driving)requestAnimationFrame(read);
@@ -66,6 +69,9 @@ try:
     for label in ['seat','prelude','down']:
       assert trace[label],label
       (out/(label+'.png')).write_bytes(base64.b64decode(trace[label].pop('png')))
+    assert trace["contact"] and len(trace["contact"]["player"])==2 and len(trace["contact"]["driver"])==2,trace["contact"]
+    assert abs(trace["contact"]["playerRootGap"])<.05 and abs(trace["contact"]["driverRootGap"])<.08,trace["contact"]
+    assert min(a["min"] for a in trace["contact"]["player"]+trace["contact"]["driver"])>-.12,trace["contact"]
     print("Exact occupied sequence",json.dumps(trace),flush=True)
     print("Driver released",page.evaluate("roc3d.ow().traffic.peds.map(p=>({id:p.id,state:p.state,x:p.x,y:p.y}))"),flush=True)
     page.keyboard.press("e");page.wait_for_function("!roc3d.ow().driving&&!roc3d.ow().carAction")

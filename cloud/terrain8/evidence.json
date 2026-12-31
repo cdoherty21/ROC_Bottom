@@ -1,0 +1,463 @@
+{
+  "schema": "roc-whole-map-elevation-audit/1",
+  "baseline_release": {
+    "version": "fd302803eb",
+    "built_at": "2026-12-31T05:22:28.742Z",
+    "commit": "1650596082c3705778a4ca182301229c48488f06",
+    "map_commit": "fd6358e",
+    "map_data_git_sha": "4a4e9c9760679f3a4427bca13e901c977b0c3495",
+    "region_extension_sha": "4a6745dcf6fe4c4bec7ea5773569ab8fe1d8479a"
+  },
+  "original16": {
+    "release": {
+      "version": "fd302803eb",
+      "built_at": "2026-12-31T05:22:28.742Z",
+      "commit": "1650596082c3705778a4ca182301229c48488f06",
+      "map_commit": "fd6358e",
+      "map_data_git_sha": "4a4e9c9760679f3a4427bca13e901c977b0c3495",
+      "region_extension_sha": "4a6745dcf6fe4c4bec7ea5773569ab8fe1d8479a"
+    },
+    "source_sha_original": "5a23ac24af7355762cf1fed04457a8b8fab547841fab427970e6e19ba289b327",
+    "fresh_tiff_sha": "5a23ac24af7355762cf1fed04457a8b8fab547841fab427970e6e19ba289b327",
+    "tile_counts": [
+      8531,
+      910
+    ],
+    "unique_native_coarse_coordinates": 2189744,
+    "coarse_sample_count": 2465459,
+    "agreement_counts": {
+      "reference": {
+        "count": 2461373,
+        "rms_m": 0.0028563371601980033,
+        "max_abs_m": 0.005006103515626137,
+        "mean_m": 5.825374122145734e-06
+      },
+      "fine-aligned": {
+        "count": 4086,
+        "rms_m": 0.36334334890490905,
+        "max_abs_m": 3.28778076171875,
+        "mean_m": 0.007861990459514934
+      }
+    },
+    "unexplained_top": [],
+    "coarse_shared_points_mismatched": 0
+  },
+  "fine2": {
+    "fine_tiles": 910,
+    "samples": 15143310,
+    "unique_native_coords": 14925313,
+    "source_exports": [
+      {
+        "file": "fine2_-4096_-4096_4096_4096.tiff",
+        "sha256": "a0dc1cf4b8f361d646d3adcfd6d783d024bc4f19aacaee182759a964442102a5",
+        "grid_m": 2,
+        "size": [
+          2049,
+          2049
+        ],
+        "tie": [
+          0.0,
+          0.0,
+          0.0,
+          284828.3201323707,
+          4781078.059462476,
+          0.0
+        ]
+      },
+      {
+        "file": "fine2_-4096_0_4096_4096.tiff",
+        "sha256": "866f1eb42a4438475108a3aacbd9bdb954c8408d4215c27dfe8ce0cfb31a6949",
+        "grid_m": 2,
+        "size": [
+          2049,
+          2049
+        ],
+        "tie": [
+          0.0,
+          0.0,
+          0.0,
+          284828.3201323707,
+          4785174.059462476,
+          0.0
+        ]
+      },
+      {
+        "file": "fine2_0_-4096_4096_4096.tiff",
+        "sha256": "78169dd2b63a18318b250fe22f667c6e6516c44674eeaee3033d623db1dfc6eb",
+        "grid_m": 2,
+        "size": [
+          2049,
+          2049
+        ],
+        "tie": [
+          0.0,
+          0.0,
+          0.0,
+          288924.3201323707,
+          4781078.059462476,
+          0.0
+        ]
+      },
+      {
+        "file": "fine2_0_0_4096_4096.tiff",
+        "sha256": "400f998867ce6f740b56d103c99f91f5c3a74f98ff8c884a208230aec5b8b5ad",
+        "grid_m": 2,
+        "size": [
+          2049,
+          2049
+        ],
+        "tie": [
+          0.0,
+          0.0,
+          0.0,
+          288924.3201323707,
+          4785174.059462476,
+          0.0
+        ]
+      },
+      {
+        "file": "fine2_12288_-8192_4096_4096.tiff",
+        "sha256": "186a4ba1cd64297d985945845616d3e985cd5ba1bf6f19079966f40a537b6ffd",
+        "grid_m": 2,
+        "size": [
+          2049,
+          2049
+        ],
+        "tie": [
+          0.0,
+          0.0,
+          0.0,
+          301212.3201323707,
+          4776982.059462476,
+          0.0
+        ]
+      },
+      {
+        "file": "fine2_4096_-4096_4096_4096.tiff",
+        "sha256": "0ecddf0eb836e5b2e00f0938db4d86784d90534f74a156b8e7a01fbf115bbb53",
+        "grid_m": 2,
+        "size": [
+          2049,
+          2049
+        ],
+        "tie": [
+          0.0,
+          0.0,
+          0.0,
+          293020.3201323707,
+          4781078.059462476,
+          0.0
+        ]
+      },
+      {
+        "file": "fine2_4096_-8192_4096_4096.tiff",
+        "sha256": "b286073e8159b2b7a0f0725aaf0cf4df1ba1b62e45b8b15ecfd7d81ac0980fdd",
+        "grid_m": 2,
+        "size": [
+          2049,
+          2049
+        ],
+        "tie": [
+          0.0,
+          0.0,
+          0.0,
+          293020.3201323707,
+          4776982.059462476,
+          0.0
+        ]
+      },
+      {
+        "file": "fine2_8192_-8192_4096_4096.tiff",
+        "sha256": "e7c686bb3ad5dcabe3d4de83d2470d733a0f711fa0e243bfa2125ae31296783f",
+        "grid_m": 2,
+        "size": [
+          2049,
+          2049
+        ],
+        "tie": [
+          0.0,
+          0.0,
+          0.0,
+          297116.3201323707,
+          4776982.059462476,
+          0.0
+        ]
+      }
+    ],
+    "errors_m": {
+      "mean": 0.006280966568738222,
+      "median": -0.002685546875,
+      "rms": 0.3121146857738495,
+      "mae": 0.08131113648414612,
+      "q_abs": {
+        "50": 0.033203125,
+        "90": 0.1511383056640625,
+        "95": 0.2613372802734375,
+        "99": 0.788543701171875,
+        "99.9": 2.871063232421875
+      },
+      "max_abs": 31.593826293945312,
+      "fraction_le_1m": 0.9926418332583827,
+      "fraction_le_0.5m": 0.9785022561117748,
+      "fraction_gt_2m": 0.0036173729521485065,
+      "count_gt5m": 6408,
+      "count_gt10m": 1437
+    },
+    "neighbor_delta_error_m": {
+      "rms": 0.16187834739685059,
+      "q95": 0.1903533935546875,
+      "max_abs": 31.596099853515625
+    }
+  },
+  "fine_outliers_gt5m": {
+    "counts": {
+      "wet node": 4010,
+      "within 10m water node": 1171,
+      "within bridge/deck corridor": 735,
+      "near reference steep slope": 306,
+      "unresolved dry point": 186
+    },
+    "worst_public_cliff_m": 31.593826293945312,
+    "unresolved_dry_count": 186,
+    "note": "Concentrated at mapped complex gorge/cliff, water, bridge, elevated public structures and older-vs-current source treatments. Not proof the current older LiDAR is wrong; preserve original fine samples."
+  },
+  "regional8": {
+    "coarse_tiles": 8531,
+    "current16_to_fresh8_native_common_points": {
+      "count": 1919475,
+      "rms_m": 0.454299658536911,
+      "max_abs_m": 20.323150634765625,
+      "q95_m": 0.8263473510742188,
+      "q99_m": 2.036649703979492,
+      "count_gt0_5m": 195521,
+      "count_gt1m": 71713,
+      "count_gt2m": 20050
+    },
+    "current16_mesh_to_fresh8_interiors": {
+      "count": 8198291,
+      "rms_m": 0.501511245252647,
+      "max_abs_m": 20.50666046142578,
+      "q95_m": 0.924285888671875,
+      "q99_m": 2.2189083099365163,
+      "count_gt0_5m": 979001,
+      "count_gt1m": 363396,
+      "count_gt2m": 104819
+    },
+    "slope_neighbor_error": {
+      "count": 18017472,
+      "rms_m": 0.38979268873312334,
+      "max_abs_m": 27.82353973388672,
+      "q95_m": 0.7210845947265625,
+      "q99_m": 1.6678946685790947,
+      "count_gt0_5m": 1531853,
+      "count_gt1m": 522983,
+      "count_gt2m": 112607
+    },
+    "tile_count_error_gt1m": 6137,
+    "tiles_gt2m": 2661,
+    "payload_old": 22882191,
+    "payload_new": 34855670,
+    "payload_delta": 11973479,
+    "standalone_tile_source_gzip_bytes": 13045171
+  },
+  "independent2m_holdouts": {
+    "holdout_samples": 2851584,
+    "tiles": 188,
+    "old_rms": 1.762812636741514,
+    "new_rms": 0.292191422743012,
+    "old_q95": 3.89900286865237,
+    "new_q95": 0.319816303253174,
+    "old_max": 22.00766540527343,
+    "new_max": 19.58040428161621,
+    "old_slope_error_rms": 0.2588227200213151,
+    "new_slope_error_rms": 0.19463453342665207,
+    "new_better_fraction": 0.8472031684846036,
+    "blocks": [
+      {
+        "block": [
+          -2560,
+          3840
+        ],
+        "tiles": 16,
+        "old_rmse": 1.476351576896209,
+        "new_rmse": 0.22525220011583225
+      },
+      {
+        "block": [
+          -3072,
+          2560
+        ],
+        "tiles": 12,
+        "old_rmse": 1.4876798772571072,
+        "new_rmse": 0.5823364640052824
+      },
+      {
+        "block": [
+          -6656,
+          -8960
+        ],
+        "tiles": 16,
+        "old_rmse": 0.29928632308497594,
+        "new_rmse": 0.09709871722696452
+      },
+      {
+        "block": [
+          -7680,
+          -768
+        ],
+        "tiles": 16,
+        "old_rmse": 2.0177544576948745,
+        "new_rmse": 0.6635565948799058
+      },
+      {
+        "block": [
+          -7936,
+          4096
+        ],
+        "tiles": 16,
+        "old_rmse": 0.5208058349319734,
+        "new_rmse": 0.12088006073469847
+      },
+      {
+        "block": [
+          -8704,
+          10240
+        ],
+        "tiles": 16,
+        "old_rmse": 0.24804694743383948,
+        "new_rmse": 0.10728364477948961
+      },
+      {
+        "block": [
+          12800,
+          -10752
+        ],
+        "tiles": 16,
+        "old_rmse": 0.6661544545614785,
+        "new_rmse": 0.1479709898552979
+      },
+      {
+        "block": [
+          13824,
+          6400
+        ],
+        "tiles": 16,
+        "old_rmse": 0.32378184544272326,
+        "new_rmse": 0.1085753713849219
+      },
+      {
+        "block": [
+          15616,
+          -9728
+        ],
+        "tiles": 16,
+        "old_rmse": 0.30542427668751115,
+        "new_rmse": 0.10557179900072909
+      },
+      {
+        "block": [
+          16000,
+          -1280
+        ],
+        "tiles": 16,
+        "old_rmse": 5.117435023198104,
+        "new_rmse": 0.07317491588798995
+      },
+      {
+        "block": [
+          768,
+          -10496
+        ],
+        "tiles": 16,
+        "old_rmse": 0.3453201067906461,
+        "new_rmse": 0.0963568367654576
+      },
+      {
+        "block": [
+          9216,
+          -1536
+        ],
+        "tiles": 16,
+        "old_rmse": 1.1094039321047842,
+        "new_rmse": 0.40344104723869145
+      }
+    ],
+    "source_files": [
+      {
+        "file": "holdout2_-2560_3840_1024_1024.tiff",
+        "sha256": "3618e837384f398360ad6767d22aac10ec96dde74e28ce753930aff90db90c14"
+      },
+      {
+        "file": "holdout2_-3072_2560_1024_1024.tiff",
+        "sha256": "46bf2f57f17858a5f454db0d01f9f4737f3c59740323cd8d16f286223add6f25"
+      },
+      {
+        "file": "holdout2_-6656_-8960_1024_1024.tiff",
+        "sha256": "141a57897c9a09802f469b6eda7478565f2e13136826949c96ada5fd5808ea5d"
+      },
+      {
+        "file": "holdout2_-7680_-768_1024_1024.tiff",
+        "sha256": "85e149220d68d7f62509677343cd89c8bf9dac7fc49e375f27e1e3f80f21b6c2"
+      },
+      {
+        "file": "holdout2_-7936_4096_1024_1024.tiff",
+        "sha256": "6d7448074222a90ba6129a064ee7331d8980771818d975ad2005e210698c3000"
+      },
+      {
+        "file": "holdout2_-8704_10240_1024_1024.tiff",
+        "sha256": "37885927853a198dfdf61eb5483425112d0633ceada42a055f396014d3e68541"
+      },
+      {
+        "file": "holdout2_12800_-10752_1024_1024.tiff",
+        "sha256": "369ee6a6ab6241da19371dc528be5dacbea91bc2e629f91763a1d1e120bf82eb"
+      },
+      {
+        "file": "holdout2_13824_6400_1024_1024.tiff",
+        "sha256": "0c46aa112e99e383ceddb4560a243ba34188f1e52b78c1604b68b03e5c4a9f68"
+      },
+      {
+        "file": "holdout2_15616_-9728_1024_1024.tiff",
+        "sha256": "4ddf4aa470a70550f415a3385576ca6d9dbc1e26e802bc85c126c7b1ee952866"
+      },
+      {
+        "file": "holdout2_16000_-1280_1024_1024.tiff",
+        "sha256": "c1c8a777cf88cbaedf9b3eb01043618a90fda77e9852e232f3dd0c6c829759d5"
+      },
+      {
+        "file": "holdout2_768_-10496_1024_1024.tiff",
+        "sha256": "7cc9cef9d8801d69677b3c163cfb9b0abee2dc547e9e5d3c9215b9b37d36e6c0"
+      },
+      {
+        "file": "holdout2_9216_-1536_1024_1024.tiff",
+        "sha256": "8b474242273c7eb8d382bdb468e34ff75d24b2f79c5e1016eb1298cf96b5d2ed"
+      }
+    ]
+  },
+  "candidate": {
+    "refined_count": 8531,
+    "fine_identical_count": 910,
+    "source_sample_count": 9282754,
+    "fine_seam_sample_count": 7505,
+    "total_native_samples": 9290259,
+    "unique_native_coarse_coords": 8747360,
+    "coarse_seams": "all exact",
+    "shared_fine_8m_anchors": "all exact",
+    "old_mixed_intermediate_rmse_m": 0.22495419829869379,
+    "new_mixed_intermediate_rmse_m": 0.11974068696261339,
+    "old_mixed_intermediate_max_m": 6.91875,
+    "new_mixed_intermediate_max_m": 2.995,
+    "payload_old_bytes": 22882191,
+    "payload_new_bytes": 35863705,
+    "payload_delta_bytes": 12981514
+  },
+  "archive": {
+    "sha": "fc63b0d674c08e3cbce1cec03b2524dd20fcb057",
+    "manifest_sha256": "7a8c24df03e2aa4c654b15749aa49572d628e272e019a179bf0b40c6b96f60d6",
+    "blocks": 16
+  },
+  "limitations": [
+    "All stored/native elevation coordinates were checked, not every mathematically continuous point. 8m/2m grids interpolate between sampled points. Dynamic DEM source resolution and vintage may vary; no survey-grade accuracy claim.",
+    "Fine source has localized discrepancies near steep cliff, water and grade-separated structures; do not replace higher-quality original LiDAR without physical evidence.",
+    "Water bathymetry, manmade grade-separated road decks, curb/surface offsets and airport objects are separate physical contracts."
+  ]
+}

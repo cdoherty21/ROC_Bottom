@@ -1644,7 +1644,8 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
         carMesh.position.copy(V3(car.x, car.y, driving?car.z:rideZ(car))); carMesh.rotation.y = car.heading + Math.PI / 2;
         // Body on its springs (pitch under braking/acceleration, roll in corners), wheels spin and steer.
         const pose=driving?playerDrive.pose(car):null;
-        carBody.rotation.x = pose?.pitch??car.pitch; carBody.rotation.z = pose?.roll??car.roll; carBody.position.y = pose?.heave??(-Math.abs(car.pitch) * .3);
+        if(pose?.localRotation){const q=pose.localRotation,p=pose.localPosition;carBody.quaternion.set(q.x,q.y,q.z,q.w);carBody.position.set(p.x,p.y,p.z);}
+        else {carBody.rotation.set(car.pitch,0,car.roll);carBody.position.set(0,-Math.abs(car.pitch)*.3,0);}
         for (const [i,w] of carMesh.userData.wheels.entries()) { w.position.y=pose?.wheelHeights[i]??w.userData.driveBaseY; w.rotation.x += car.speed * dt / (carDims.wheelR || .34); if (w.position.z > 0) w.rotation.y = car.wheelAngle || 0; }
         // Lamps: headlights at night (L forces them on), brake, reverse, indicators blink.
         if (carLights) {
