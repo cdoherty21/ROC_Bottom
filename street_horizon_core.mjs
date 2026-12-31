@@ -4,9 +4,9 @@ export const CELL=256,TILE=2048,HN=65,CN=512,MAGIC=0x46415231;
 export const cellId=(i,j)=>CELL+':'+i+':'+j;
 export const tileKey=(i,j)=>i+'_'+j;
 export function streetHorizonProfile(low,workstation=false){
-  return low?{range:1152,smallRange:900,maxCells:72,maxTiles:6,cacheTiles:8,maxSmall:3000,maxTallTriangles:18000,groundStep:64,cover:256}:
-    workstation?{range:2304,smallRange:1800,maxCells:250,maxTiles:16,cacheTiles:18,maxSmall:9000,maxTallTriangles:55000,groundStep:32,cover:512}:
-    {range:1664,smallRange:1350,maxCells:140,maxTiles:10,cacheTiles:12,maxSmall:6000,maxTallTriangles:35000,groundStep:32,cover:512};
+  return low?{range:1152,smallRange:900,maxCells:72,maxTiles:6,cacheTiles:8,maxSmall:3000,maxTrees:850,maxTallTriangles:18000,groundStep:64,cover:256}:
+    workstation?{range:2304,smallRange:1800,maxCells:250,maxTiles:16,cacheTiles:18,maxSmall:9000,maxTrees:2200,maxTallTriangles:55000,groundStep:32,cover:512}:
+    {range:1664,smallRange:1350,maxCells:140,maxTiles:10,cacheTiles:12,maxSmall:6000,maxTrees:2200,maxTallTriangles:35000,groundStep:32,cover:512};
 }
 export function streetHorizonPlan(x,y,valid,loaded,profile){
   const i=Math.floor(x/CELL),j=Math.floor(y/CELL),cx=(i+.5)*CELL,cy=(j+.5)*CELL,n=Math.ceil(profile.range/CELL),cells=[];
@@ -76,7 +76,7 @@ export function chooseHorizonBuildings(tiles,plan,profile){
   small.sort((a,b)=>a.d-b.d||a.o.x-b.o.x||a.o.y-b.o.y);tall.sort((a,b)=>a.d-b.d||a.o.x-b.o.x||a.o.y-b.o.y);
   const groups=new Map();const add=(key,kind,o)=>{if(!groups.has(key))groups.set(key,{small:[],tall:[],trees:[]});groups.get(key)[kind].push(o);};
   for(const {key,o} of small.slice(0,profile.maxSmall))add(key,'small',o);
-  trees.sort((a,b)=>a.d-b.d||a.o.x-b.o.x||a.o.y-b.o.y);for(const {key,o} of trees.slice(0,profile.cover===256?850:2200))add(key,'trees',o);
+  trees.sort((a,b)=>a.d-b.d||a.o.x-b.o.x||a.o.y-b.o.y);for(const {key,o} of trees.slice(0,profile.maxTrees))add(key,'trees',o);
   let cost=0;for(const {key,o} of tall){if(cost+o.cost>profile.maxTallTriangles)continue;cost+=o.cost;add(key,'tall',o);}
   return {groups,small:Math.min(small.length,profile.maxSmall),tallTriangles:cost};
 }

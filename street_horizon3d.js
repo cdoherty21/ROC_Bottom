@@ -10,7 +10,7 @@ export function createStreetHorizon({scene,world,low,workstation=false,grass}){
   const root=new THREE.Group();root.name='street-horizon';root.visible=false;scene.add(root);
   const profile=streetHorizonProfile(low,workstation),valid=new Set((world?.chunks||[]).map(c=>typeof c==='string'?c:c.id).filter(id=>id?.startsWith('256:')));
   const tiles=new Map(),listed=new Set(),boxGeo=new THREE.BoxGeometry(1,1,1).translate(0,.5,0);
-  const treeGeo=new THREE.IcosahedronGeometry(1,0),treeMat=new THREE.MeshStandardMaterial({roughness:1,color:0x526e39});treeMat.userData.clean=true;
+  const treeGeo=new THREE.IcosahedronGeometry(1,0),treeMat=new THREE.MeshStandardMaterial({roughness:1,color:0x526e39});treeMat.userData.clean=true;const fallTree=new THREE.Color(0x886039),snowTree=new THREE.Color(0xb2b0a7);
   const smallMat=new THREE.MeshStandardMaterial({roughness:.95,metalness:0});
   const tallMat=new THREE.MeshStandardMaterial({roughness:.95,metalness:0,vertexColors:true});
   for(const m of [smallMat,tallMat])m.userData.clean=true;
@@ -125,7 +125,7 @@ export function createStreetHorizon({scene,world,low,workstation=false,grass}){
   function tick(x,y,chunks,show=true){
     root.visible=enabled&&show&&!failed;
     if(!root.visible||!valid.size)return;
-    treeMat.color.set(0x526e39).lerp(new THREE.Color(0x886039),SEASON.fall.value).lerp(new THREE.Color(0xb2b0a7),SNOW.value*.6);
+    treeMat.color.set(0x526e39).lerp(fallTree,SEASON.fall.value).lerp(snowTree,SNOW.value*.6);
     if(!asked)begin();if(!index)return;
     const loaded=new Set([...chunks].filter(([,c])=>!!c.group).map(([id])=>id));
     const key=cellId(Math.floor(x/CELL),Math.floor(y/CELL))+'|'+[...loaded].sort().join(',')+'|'+revision;
@@ -142,17 +142,17 @@ export function createStreetHorizon({scene,world,low,workstation=false,grass}){
     const selected=chooseHorizonBuildings(new Map([...tiles].filter(([k])=>wantSet.has(k))),plan,profile),groundByTile=new Map();
     for(const c of plan.cells){if(!groundByTile.has(c.tile))groundByTile.set(c.tile,[]);groundByTile.get(c.tile).push(c);}
     for(const t of tiles.values())if(t.data)updateTile(t,groundByTile.get(t.key)||[],selected.groups.get(t.key));
-    let triangles=0,draws=0,bytes=0,tall=0,small=0,cells=0;
+    let triangles=0,draws=0,bytes=0,tall=0,small=0,cells=0,trees=0;
     for(const t of tiles.values()){
       if(!t.data)continue;bytes+=t.data.cover.byteLength+t.data.heights.byteLength;
       cells+=groundByTile.get(t.key)?.length||0;
       for(const o of t.group.children){
         draws++;const tris=(o.geometry.index?.count||o.geometry.attributes.position.count)/3;
         triangles+=tris*(o.isInstancedMesh?o.count:1);
-        if(o.isInstancedMesh&&o.name==='street-horizon-buildings')small+=o.count;else if(o.name==='street-horizon-tall-buildings')tall+=tris;
+        if(o.isInstancedMesh&&o.name==='street-horizon-buildings')small+=o.count;else if(o.isInstancedMesh&&o.name==='street-horizon-trees')trees+=o.count;else if(o.name==='street-horizon-tall-buildings')tall+=tris;
       }
     }
-    counters={cells,small,tallTriangles:tall,triangles,draws,textureBytes:bytes,wantedTiles:wanted.length,pendingTiles:wanted.filter(k=>!tiles.get(k)?.data&&!tiles.get(k)?.bad).length,loadedTiles:[...tiles.values()].filter(t=>t.data).length,activeCells:plan.cells.filter(c=>tiles.get(c.tile)?.data).map(c=>c.id)};
+    counters={cells,small,trees,tallTriangles:tall,triangles,draws,textureBytes:bytes,wantedTiles:wanted.length,pendingTiles:wanted.filter(k=>!tiles.get(k)?.data&&!tiles.get(k)?.bad).length,loadedTiles:[...tiles.values()].filter(t=>t.data).length,activeCells:plan.cells.filter(c=>tiles.get(c.tile)?.data).map(c=>c.id)};
   }
   // Start the tiny catalog request without blocking normal startup; tile
   // payloads are only requested after the player is actually in the world.
