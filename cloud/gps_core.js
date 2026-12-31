@@ -38,7 +38,7 @@
           if(bounds&&(Math.min(a[0],b[0])<bounds[0]||Math.max(a[0],b[0])>bounds[2]||Math.min(a[1],b[1])<bounds[1]||Math.max(a[1],b[1])>bounds[3])){if(run.length)finish();continue;}
           if (same || ![0, .25, .5, .75, 1].every(s => {const x=a[0]+(b[0]-a[0])*s,y=a[1]+(b[1]-a[1])*s;return covered(x,y)&&(!airportInside([x,y],airport)||PUBLIC_AIRPORT.has(name));})) { if (run.length && !same) finish(); continue; }
           if (collect) { if (!run.length) run.push(a); run.push(b); }
-          const u = node(a), v = node(b), len = dist(a, b), id = this.edges.length; this.edges.push([u,v,len,fwd,rev,name,kind,!(FOOT.has(kind)||/^(motorway|trunk)|_link$/.test(kind)||t.bridge&&t.bridge!=='no'||t.tunnel&&t.tunnel!=='no'||Number(t.layer)||t.indoor==='yes')]);
+          const u = node(a), v = node(b), len = dist(a, b), id = this.edges.length; this.edges.push([u,v,len,fwd,rev,name,kind,openRoad(t,'drive')&&!(FOOT.has(kind)||/^(motorway|trunk)|_link$/.test(kind)||t.bridge&&t.bridge!=='no'||t.tunnel&&t.tunnel!=='no'||Number(t.layer)||t.indoor==='yes')]);
           if (fwd) this.adj[u].push([v, len]); if (rev) this.adj[v].push([u, len]);
           for (let x = cell(Math.min(a[0], b[0])); x <= cell(Math.max(a[0], b[0])); x++) for (let y = cell(Math.min(a[1], b[1])); y <= cell(Math.max(a[1], b[1])); y++) { const k = key(x, y); (this.grid.get(k) || this.grid.set(k, []).get(k)).push(id); }
           if (name) (this.names.get(name) || this.names.set(name, []).get(name)).push(id);
@@ -79,6 +79,20 @@
       for(const snap of snaps){if(snap[0]>limit||out.length>=(arrival?512:8))break;if(out.some(o=>dist(o[3],snap[3])<8))continue;out.push(snap);}
       return out;
     }
+    // Route mode and fast-travel arrival are distinct. A short walking path
+    // may win the walking route to a pin on an ordinary public street. Only a
+    // separately verified safe road within 20m of that pin can host a landing.
+    nearbySafeArrival(p){
+      if(airportInside(p,this.airport))return null;
+      let best=null;
+      for(const e of this.near([p[0]-20,p[1]-20,p[0]+20,p[1]+20])){
+        const edge=this.edges[e];if(!edge[7])continue;
+        const [d,,point]=project(p,this.nodes[edge[0]],this.nodes[edge[1]]);
+        if(d>20||airportInside(point,this.airport)||best&&(d>best.d||d===best.d&&e>best.e))continue;
+        best={d,e,point,name:edge[5]||'Nearby public road'};
+      }
+      return best;
+    }
     approach(start,end){
       const airport=airportInside(end,this.airport);
       const goals=this.candidates(end,airport);
@@ -103,7 +117,8 @@
       if(final!==null){for(let n=final;;n=prev.get(n)){pts.push(this.nodes[n]);if(!prev.has(n))break;}}
       pts.push(a[3]);pts.reverse();
       const points=pts.filter((p,i)=>!i||p[0]!==pts[i-1][0]||p[1]!==pts[i-1][1]);
-      return {points,distance_m:Math.round(best-weights*(a[0]+b[0])),destination:b[3],fast_travel:edge[7],mode:this.mode,pin:[...end],approach:airport?'airport-public':b[0]>15?'mapped-approach':'exact-road',offset_m:Math.round(b[0]),start_offset_m:Math.round(a[0]),destination_name:airport?'Airport public approach':edge[5]||(this.mode==='walk'?'Mapped path':'Selected road')};
+      const arrival=!edge[7]&&!airport?this.nearbySafeArrival(end):null;
+      return {points,distance_m:Math.round(best-weights*(a[0]+b[0])),destination:b[3],fast_travel:edge[7],...(arrival?{fast_travel_destination:arrival.point,fast_travel_name:arrival.name}:{}),mode:this.mode,pin:[...end],approach:airport?'airport-public':b[0]>15?'mapped-approach':'exact-road',offset_m:Math.round(b[0]),start_offset_m:Math.round(a[0]),destination_name:airport?'Airport public approach':edge[5]||(this.mode==='walk'?'Mapped path':'Selected road')};
     }
 
     search(q) { q = q.toLowerCase().trim(); if (!q) return []; return [...this.names.keys()].filter(k => k.toLowerCase().includes(q)).map(k => [k.toLowerCase().startsWith(q) ? 0 : 1, k.toLowerCase(), k]).sort((a, b) => a[0]-b[0] || (a[1] < b[1] ? -1 : 1)).slice(0, 20).map(([, , k]) => { const e = this.names.get(k); return {name: k, point: this.nodes[this.edges[e[e.length >> 1]][0]]}; }); }

@@ -3037,7 +3037,7 @@ function safeWaypointSpawn(tx,ty) {
   let best=null;
   for(const chunk of stream.cache.values())for(const f of chunk.features){
     const t=f.tags||{};
-    if(f.kind!=='road'||!t.highway||/motorway|trunk|_link|steps|path|track|footway|cycleway/.test(t.highway)||t.bridge&&t.bridge!=='no'||t.tunnel&&t.tunnel!=='no'||Number(t.layer)||t.indoor==='yes'||t.access==='private')continue;
+    if(f.kind!=='road'||!t.highway||/motorway|trunk|_link|steps|path|track|footway|cycleway/.test(t.highway)||t.bridge&&t.bridge!=='no'||t.tunnel&&t.tunnel!=='no'||Number(t.layer)||t.indoor==='yes'||[t.access,t.motor_vehicle,t.vehicle,t.foot].some(v=>['no','private','military','permit','restricted'].includes(v)))continue;
     for(let i=1;i<f.points.length;i++){
       const a=f.points[i-1],b=f.points[i],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);if(len<.1)continue;
       const nx=-dy/len,ny=dx/len,along=Math.max(0,Math.min(len,((tx-a[0])*dx+(ty-a[1])*dy)/len));

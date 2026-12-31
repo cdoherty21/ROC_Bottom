@@ -70,6 +70,19 @@ class GPSTests(unittest.TestCase):
         self.assertTrue(RoadGraph(roads).approach((10,0),(194,152))['fast_travel'])
         with self.assertRaises(ValueError):g.approach((10,0),(9000,9000))
 
+    def test_nearby_safe_fast_travel_arrival(self):
+        public=road([(0,0),(100,0),(200,0)],'Public Road')
+        path=road([(0,0),(100,10),(200,10)],highway='footway')
+        r=RoadGraph([public,path],mode='walk').approach((0,0),(194,10))
+        self.assertFalse(r['fast_travel']); self.assertEqual(r['destination'],(194,10))
+        self.assertEqual(r['fast_travel_destination'],(194,0)); self.assertEqual(r['fast_travel_name'],'Public Road')
+        for tags in ({'motor_vehicle':'private'},{'access':'permit'},{'bridge':'yes'},{'tunnel':'yes'},{'layer':'1'}):
+            q=RoadGraph([road([(0,0),(100,0),(200,0)],'Restricted',**tags),path],mode='walk').approach((0,0),(194,10))
+            self.assertFalse(q['fast_travel']);self.assertNotIn('fast_travel_destination',q)
+        for candidate in (road([(0,0),(200,0)],highway='motorway'),road([(0,0),(200,-40)])):
+            q=RoadGraph([candidate,path],mode='walk').approach((0,0),(194,10))
+            self.assertNotIn('fast_travel_destination',q)
+
     def test_airport_public_approach(self):
         airport={'bounds':[0,0,1000,1000],'perimeter':[[200,200],[800,200],[800,800],[200,800]]}
         roads=[road([(-50,0),(100,0),(100,190)],'Brooks Avenue'),road([(100,190),(500,500)],'Private service',highway='service'),road([(100,190),(300,190)],'Airport Road')]

@@ -120,7 +120,7 @@ class RoadGraph:
                 length=distance(a,b)
                 eid=len(self.edges)
                 self.edges.append((u,v,length,forward,reverse,name,kind))
-                self.safe.append(not (kind in FOOT or kind.startswith(('motorway','trunk')) or kind.endswith('_link') or tags.get('bridge','no')!='no' or tags.get('tunnel','no')!='no' or tags.get('layer','0') not in ('0',0,None,'') or tags.get('indoor')=='yes'))
+                self.safe.append(open_road(tags,'drive') and not (kind in FOOT or kind.startswith(('motorway','trunk')) or kind.endswith('_link') or tags.get('bridge','no')!='no' or tags.get('tunnel','no')!='no' or tags.get('layer','0') not in ('0',0,None,'') or tags.get('indoor')=='yes'))
                 if forward: self.adj[u].append((v,length,eid))
                 if reverse: self.adj[v].append((u,length,eid))
                 x0,y0=cell((min(a[0],b[0]),min(a[1],b[1])))
@@ -218,6 +218,19 @@ class RoadGraph:
             if not any(distance(o[3],snap[3])<8 for o in out):out.append(snap)
         return out
 
+    def nearby_safe_arrival(self,p):
+        # Separate the walking route destination from a real, safe public-road
+        # landing. A distant or restricted road never becomes a waypoint.
+        if airport_inside(p,self.airport): return None
+        best=None
+        for e in self.nearby(p,20):
+            if not self.safe[e]: continue
+            u,v,*_=self.edges[e]
+            d,_,q=project(p,self.nodes[u],self.nodes[v])
+            if d>20 or airport_inside(q,self.airport) or best is not None and (d,e)>=(best[0],best[1]): continue
+            best=(d,e,q,self.edges[e][5] or 'Nearby public road')
+        return best
+
     def approach(self,start,end):
         airport=airport_inside(end,self.airport)
         starts,goals=self.candidates(start),self.candidates(end,airport)
@@ -264,8 +277,9 @@ class RoadGraph:
                 n=prev[n]
         points.append(a[3]);points.reverse()
         points=[p for i,p in enumerate(points) if not i or p!=points[i-1]]
+        arrival=self.nearby_safe_arrival(end) if not self.safe[b[1]] and not airport else None
         return {'points':points,'distance_m':round(best-3*(a[0]+b[0])),'destination':b[3],
-                'fast_travel':self.safe[b[1]],'mode':self.mode,'pin':end,'approach':'airport-public' if airport else 'mapped-approach' if b[0]>15 else 'exact-road',
+                'fast_travel':self.safe[b[1]],**({'fast_travel_destination':arrival[2],'fast_travel_name':arrival[3]} if arrival else {}),'mode':self.mode,'pin':end,'approach':'airport-public' if airport else 'mapped-approach' if b[0]>15 else 'exact-road',
                 'offset_m':round(b[0]),'start_offset_m':round(a[0]),
                 'destination_name':'Airport public approach' if airport else self.edges[b[1]][5] or ('Mapped path' if self.mode=='walk' else 'Selected road')}
 
