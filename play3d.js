@@ -2727,6 +2727,11 @@ function supportFaces(support,i,j){
   const key=i+':'+j,old=entry.cells.get(key);
   if(old){entry.cells.delete(key);entry.cells.set(key,old);return old;}
   const faces=support.faces(i,j);
+  // Explicit immutable identity contract: Rapier can retain an unchanged
+  // collider across unrelated world revisions/actor height bands only when
+  // all clipped triangle positions are frozen, not arbitrary sampled arrays.
+  for(const triangle of faces){for(const vertex of triangle)Object.freeze(vertex);Object.freeze(triangle);}
+  Object.freeze(faces);
   if(faces.length<=4096){
     while(entry.cells.size>=128||entry.count+faces.length>4096){
       const k=entry.cells.keys().next().value;
@@ -2741,6 +2746,7 @@ function renderedGroundFaces(i,j,z,mode){
  if(!world||!loaded(x,y)||Water.nearDeck(x,y,7)!==null||FLIGHT?.near(x,y,7)||sibleyHall.height(x,y,z)!==null)return null;
  const size=world.size,ids=new Set();
  for(const dx of [-4,3.99999])for(const dy of [-4,3.99999])ids.add(size+':'+Math.floor((x+dx)/size)+':'+Math.floor((y+dy)/size));
+ if(ids.size===1){const r=renderedSupport(chunks.get(ids.values().next().value));return r?supportFaces(r,i,j):null;}
  const faces=[];for(const id of ids){const r=renderedSupport(chunks.get(id));if(!r)return null;faces.push(...supportFaces(r,i,j));}
  return faces;
 }

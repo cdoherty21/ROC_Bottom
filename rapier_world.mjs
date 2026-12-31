@@ -137,7 +137,7 @@ export class RenderedGround {
 export class RapierWorld{
  constructor(R,triangulate){
   this.R=R;this.triangulate=triangulate;this.world=new R.World(vec(0,-9.81,0));this.world.timestep=DT;
-  this.static=new Map();this.mobile=new Map();this.ground=new Map();this.props=new Map();this.propMemory=new Map();this.stepCount=0;this.car=null;
+  this.static=new Map();this.mobile=new Map();this.ground=new Map();this.groundFaceIdentity=new Map();this.groundStats={created:0,reused:0,removed:0};this.props=new Map();this.propMemory=new Map();this.stepCount=0;this.car=null;
   this.controller=this.world.createCharacterController(SKIN);
   this.controller.setUp(vec(0,1,0));this.controller.setSlideEnabled(true);this.controller.setApplyImpulsesToDynamicBodies(true);this.controller.setCharacterMass(75);
   this.controller.enableAutostep(CHARACTER.stepHeight+SKIN,CHARACTER.stepWidth,false);
@@ -209,10 +209,23 @@ export class RapierWorld{
    x=(cx+.5)*size;y=(cy+.5)*size;
    for(let i=cx-range;i<=cx+range;i++)for(let j=cy-range;j<=cy+range;j++){
      if(Math.hypot((i+.5)*size-x,(j+.5)*size-y)>radius+size)continue;
-     const key=mode+':'+layer+':'+i+':'+j+':'+revision;
+     // Legacy sampled-height cells depend on the active height band and
+     // scene revision: decks, airport and authored interiors stay on that
+     // path. A frozen, exact rendered triangle list is an explicit opt-in to
+     // stable identity; retaining that collider does not change any support.
+     const legacyKey=mode+':'+layer+':'+i+':'+j+':'+revision;
      if(!loaded((i+.5)*size,(j+.5)*size))continue;
-     keys.add(key);if(this.ground.has(key))continue;
-     const vertices=[],indices=[],heights=[],faces=renderedFaces?.(i,j,z,mode);
+     if(this.ground.has(legacyKey)){keys.add(legacyKey);continue;}
+     const faces=renderedFaces?.(i,j,z,mode);
+     const immutable=faces?.length>0&&Object.isFrozen(faces);
+     const key=immutable?mode+':rendered:'+i+':'+j:legacyKey;
+     keys.add(key);
+     if(immutable&&this.ground.has(key)&&this.groundFaceIdentity.get(key)===faces){this.groundStats.reused++;continue;}
+     if(this.ground.has(key)){
+       this.world.removeCollider(this.ground.get(key),false);this.ground.delete(key);
+       this.groundFaceIdentity.delete(key);this.groundStats.removed++;this.dirty=true;
+     }
+     const vertices=[],indices=[],heights=[];
      if(faces?.length){
        for(const t of faces)for(const [a,b,h] of t){indices.push(vertices.length/3);vertices.push(a-i*size,h-z,-(b-j*size));}
      }else{
@@ -227,9 +240,14 @@ export class RapierWorld{
      }
      if(!indices.length)continue;
      const desc=this.R.ColliderDesc.trimesh(new Float32Array(vertices),new Uint32Array(indices)).setTranslation(i*size,z,-j*size).setCollisionGroups(groundGroup).setFriction(.8);
-     this.ground.set(key,this.world.createCollider(desc));this.dirty=true;
+     this.ground.set(key,this.world.createCollider(desc));this.groundStats.created++;
+     if(immutable)this.groundFaceIdentity.set(key,faces);
+     this.dirty=true;
    }
-   for(const [key,c] of this.ground)if(!keys.has(key)){this.world.removeCollider(c,false);this.ground.delete(key);this.dirty=true;}
+   for(const [key,c] of this.ground)if(!keys.has(key)){
+     this.world.removeCollider(c,false);this.ground.delete(key);this.groundFaceIdentity.delete(key);
+     this.groundStats.removed++;this.dirty=true;
+   }
  }
  // Only explicitly moveable scene objects receive dynamic bodies. Anchored
  // city fixtures stay where the survey placed them. Unload and retain the last pose.
@@ -388,7 +406,7 @@ export class RapierWorld{
   });
   return {heave:(v.chassisZ??v.z)-v.z,pitch:v.pitch,roll:v.roll,localRotation:local,localPosition:vec(-c.offset*U.x,p.y-v.z-c.offset*U.y,-c.offset*U.z),wheelHeights};
  }
- stats(){return {engine:'Rapier '+this.R.version(),steps:this.stepCount,static:this.static.size,liveVehicles:this.mobile.size,ground:this.ground.size,dynamicProps:this.props.size,activeChassis:!!this.car,characterController:true};}
+ stats(){return {engine:'Rapier '+this.R.version(),steps:this.stepCount,static:this.static.size,liveVehicles:this.mobile.size,ground:this.ground.size,groundCreated:this.groundStats.created,groundReused:this.groundStats.reused,groundRemoved:this.groundStats.removed,dynamicProps:this.props.size,activeChassis:!!this.car,characterController:true};}
 }
 
 // Interface matches the existing player driving lifecycle; game data stays owned by its save.
