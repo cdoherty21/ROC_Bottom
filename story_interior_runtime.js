@@ -83,7 +83,7 @@ export function createStoryInteriorRuntime(T,api){
   if(story()?.working)return true;
   // Objective action takes priority when within reach; the exit has its own
   // separate clear foyer and never advances a mission.
-  if(story()?.interact())return true;
+  if(active.layout.id!=='greg'&&story()?.interact())return true;
   if(atExit())return exit();
   toast('Walk to the marked objective or the entrance door.');return true;
  }
@@ -105,7 +105,7 @@ export function createStoryInteriorRuntime(T,api){
  // isolated mission replays never replay the morning intro.
  function requestWake(){if(!active&&!pending)pendingWake=true;}
  function maybeRestore(){
-  if(active||!api.canEnter?.()||!story()?.enabled)return;
+  if(active||!api.canEnter?.()||(!story()?.enabled&&pending?.id!=='greg'))return;
   if(pending){
    const raw=pending;pending=null;pendingWake=false;const layout=STORY_INTERIORS[raw.id],anchor=api.outdoorAnchor?.(raw.id);
    // Preserve a valid saved room even if the mission's next objective is outdoors.

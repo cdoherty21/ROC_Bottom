@@ -795,6 +795,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     if (driving) { startExit(); return true; }
     if (entering) { entering = null; ow.autoMove=null; return true; }
     if(storyLayer?.interact())return true;
+    if(api.gregEntry?.())return true;
     if(sideLayer?.interact())return true;
     if(explorer.interact())return true;
     if (!me.swimming && !me.action && car.placed && Math.hypot(me.x - car.x, me.y - car.y) < Math.max(3.6,carDims.len/2+1.2)) { startApproach(); return true; }
