@@ -6,6 +6,7 @@ import {CAMPAIGN,CAST,CANONICAL_ROSTER,STORY_SITES} from '../story_campaign.mjs'
 const headings='## **Act I: Fiction**\n# **Section 5: Master Campaign Outline**\n## **Prologue & Act I: Sample**\n### **Mission 01: Example**\nIgnore body content & personal data\n### **Mission 02: Future**\n# Section 6: Other\n### Mission 99: Ignore';
 assert.deepEqual(parseStoryBible(headings),[{label:'Prologue & Act I',title:'Sample',missions:[{id:1,title:'Example'},{id:2,title:'Future'}]}]);
 assert.throws(()=>parseStoryBible('No outline'));
+assert.equal(parseStoryBible('# Section 5: Master Campaign Outline\n## Act I: Notes\n### Mission 01: Oh, Canada\\!')[0].missions[0].title,'Oh, Canada!');
 const fresh=missionMenu(STORY_CATALOG,{index:0});
 assert.equal(fresh.length,5);
 const rows=fresh.flatMap(a=>a.missions),titles=rows.map(m=>m.title);

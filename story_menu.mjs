@@ -1,5 +1,7 @@
 // The Story Bible is the only outline. Reviewed staging previews test mechanics, not a completed narrative.
 import {CAMPAIGN,STORY_SITES} from './story_campaign.mjs';
+// Markdown backslash escapes belong to the document markup, not the displayed title.
+const headingText=value=>String(value).trim().replace(/\\([!"#$%&'()*+,\-./:;<=>?@\[\\\]\^_`{|}~])/g,'$1');
 export function parseStoryBible(markdown) {
   const acts=[],seen=new Set();let inOutline=false,act=null;
   for(const raw of String(markdown).split(/\r?\n/)){
@@ -8,9 +10,9 @@ export function parseStoryBible(markdown) {
     if(!inOutline)continue;
     if(/^#\s+/.test(line))break;
     const a=line.match(/^##\s+((?:Prologue\s*&\s*)?Act\s+([IVXLCDM]+))\s*:\s*(.+)$/i);
-    if(a){act={label:a[1],title:a[3].trim(),missions:[]};acts.push(act);continue;}
+    if(a){act={label:headingText(a[1]),title:headingText(a[3]),missions:[]};acts.push(act);continue;}
     const m=line.match(/^###\s+Mission\s+(\d+)\s*:\s*(.+)$/i);
-    if(m&&act){const id=Number(m[1]);if(!Number.isSafeInteger(id)||id<1||seen.has(id))throw Error('Duplicate or invalid Story Bible mission heading');seen.add(id);act.missions.push({id,title:m[2].trim()});}
+    if(m&&act){const id=Number(m[1]);if(!Number.isSafeInteger(id)||id<1||seen.has(id))throw Error('Duplicate or invalid Story Bible mission heading');seen.add(id);act.missions.push({id,title:headingText(m[2])});}
   }
   if(!acts.length||!seen.size||acts.some(a=>!a.missions.length))throw Error('No valid Story Bible campaign outline');
   return acts;

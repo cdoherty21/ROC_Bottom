@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const test=require('node:test');
-global.window={ROCUnits:require('../units.js')};
+global.window={ROCUnits:require('../units.js'),addEventListener(){}};
 global.RegionMap=require('../region_map.js');
 global.MapViewport=class {};
 global.ResizeObserver=class {observe(){}};
@@ -211,4 +211,38 @@ test('regional route corridor retains mapped connectivity and excludes distant g
 test('selected waypoint targeting remains lavender, not a separate yellow cursor',()=>{
  const css=require('node:fs').readFileSync(require('node:path').join(__dirname,'../gps.css'),'utf8');
  assert.match(css,/#gps-reticle\.on-pin\{color:#c6a5ff/);
+});
+
+// A visible map gets first refusal on Escape regardless of the focused element.
+// It closes once, keeps the selected route, and never forwards to Pause.
+test('Escape closes visible map from focused search without leaking to gameplay or pause',()=>{
+ const gps=Object.create(window.GPS.prototype),search={blur(){this.blurred=true;}};
+ const pin=[10,20];let dismissed=0,closed=0;
+ global.document={activeElement:search};
+ Object.assign(gps,{box:{hidden:false,contains:e=>e===search},pin,dismissSearch(){dismissed++},drag:{},close(silent){closed++;window.GPS.prototype.close.call(this,silent);}});
+ const event={key:'Escape',target:search,repeat:false,preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.consumed=true;}};
+ const ordinary={...event,key:'a'};assert.equal(gps.handleEscape(ordinary),false);assert(!ordinary.consumed);
+ const repeat={...event,repeat:true};assert.equal(gps.handleEscape(repeat),true);assert(repeat.consumed);assert.equal(closed,0);
+ assert.equal(gps.handleEscape(event),true);assert(event.prevented&&event.consumed);assert.equal(gps.opened,false);assert(search.blurred);assert.equal(closed,1);assert.equal(dismissed,1);assert.equal(gps.drag,null);assert.deepEqual(gps.pin,pin);
+ const hidden={...event,consumed:false,prevented:false};assert.equal(gps.handleEscape(hidden),false);assert(!hidden.consumed);
+});
+
+test('walking route stays pedestrian while a separately verified nearby road enables fast travel',async()=>{
+ await import('../cloud/gps_core.js');
+ const road=(points,highway='residential',name='',tags={})=>({points,name,tags:{highway,...tags}});
+ const publicRoad=road([[0,0],[100,0],[200,0]],'residential','Public Road');
+ const walk=road([[0,0],[100,10],[200,10]],'footway');
+ const r=new window.ROCGps.RoadGraph([publicRoad,walk],()=>true,{mode:'walk'}).approach([0,0],[194,10]);
+ assert.equal(r.fast_travel,false);assert.deepEqual(r.destination,[194,10]);assert.deepEqual(r.fast_travel_destination,[194,0]);assert.equal(r.fast_travel_name,'Public Road');
+ const gps=Object.create(window.GPS.prototype),original=structuredClone(r.points),called=[];
+ Object.assign(gps,{onFastTravel:(point,name)=>{called.push([point,name]);return true;},map:{contains:()=>true},route:r,pin:r.pin,target:r.destination,clear(){this.route=null;},close(){this.closed=true;}});
+ assert(gps.canFastTravel());assert.deepEqual(r.points,original);assert(gps.fastTravel());assert.deepEqual(called,[[[194,0],'Public Road']]);assert(gps.closed);
+ for(const tags of [{motor_vehicle:'private'},{access:'permit'},{bridge:'yes'},{tunnel:'yes'},{layer:'1'}]){
+  const candidate=road([[0,0],[100,0],[200,0]],'residential','Restricted',tags);
+  const q=new window.ROCGps.RoadGraph([candidate,walk],()=>true,{mode:'walk'}).approach([0,0],[194,10]);assert.equal(q.fast_travel,false);assert.equal(q.fast_travel_destination,undefined,JSON.stringify(tags));
+ }
+ const highway=road([[0,0],[200,0]],'motorway');assert.equal(new window.ROCGps.RoadGraph([highway,walk],()=>true,{mode:'walk'}).approach([0,0],[194,10]).fast_travel_destination,undefined);
+ const far=road([[0,0],[200,-40]],'residential');assert.equal(new window.ROCGps.RoadGraph([far,walk],()=>true,{mode:'walk'}).approach([0,0],[194,10]).fast_travel_destination,undefined);
+ Object.assign(gps,{route:{...r,fast_travel_destination:[194,-20]},pin:r.pin,target:r.destination});assert.equal(gps.canFastTravel(),false);
+ gps.route={...r,approach:'airport-public'};assert.equal(gps.canFastTravel(),false);
 });

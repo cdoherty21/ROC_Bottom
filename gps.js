@@ -73,6 +73,10 @@ class GPS {
     });
     this.canvas.addEventListener('lostpointercapture',()=>{this.drag=null;});
     this.canvas.addEventListener('pointerleave',e=>{if(!this.drag&&e.pointerType!=='touch')this.cursor();});
+    // The map owns Escape while visible, including when its search input is
+    // focused. Capture before the gameplay and pause-menu window handlers:
+    // closing here must not also open Pause or leak the key into gameplay.
+    window.addEventListener('keydown',e=>this.handleEscape(e),true);
     this.box.addEventListener('keydown',e=>{
       if(e.target.tagName==='INPUT')return;
       const delta={ArrowLeft:[-90,0],ArrowRight:[90,0],ArrowUp:[0,90],ArrowDown:[0,-90]}[e.key];
@@ -119,7 +123,16 @@ class GPS {
   dismissSearch(){
     clearTimeout(this.searchTimer);++this.searchRequest;this.results.replaceChildren();
   }
-  close(silent=false){if(this.opened&&!silent)window.rocUISound?.('ui-close');this.dismissSearch();this.drag=null;this.box.hidden=true;}
+  handleEscape(e){
+    if(!this.opened||e.key!=='Escape')return false;
+    e.preventDefault();e.stopImmediatePropagation();
+    if(!e.repeat)this.close();
+    return true;
+  }
+  close(silent=false){if(this.opened&&!silent)window.rocUISound?.('ui-close');this.dismissSearch();this.drag=null;
+    if(this.box.contains?.(document.activeElement))document.activeElement?.blur?.();
+    this.box.hidden=true;
+  }
   toggle(){this.opened?this.close():this.open();}
   recenter(refresh=true){const p=this.position();if(p){this.center=[p.x,p.y];this.scale=.12;}if(refresh)this.changed();}
   fit(){
@@ -155,10 +168,18 @@ class GPS {
     try{const route=await this.api('route',{start:JSON.stringify([p.x,p.y]),end:JSON.stringify(point),mode});if(request!==this.request)return;this.target=route.destination;this.route=route;this.name=route.approach==='airport-public'?route.destination_name:name||route.destination_name;this.lastReroute=performance.now();this.progress=0;this.guide();this.draw();}
     catch(e){if(request===this.request){this.target=null;this.route=null;this.hud.hidden=true;this.status.textContent='Waypoint marked. '+e.message;this.draw();}}finally{if(this.routing===request)this.routing=null;}
   }
-  canFastTravel(){return !!(this.onFastTravel&&this.pin&&this.route&&this.route.fast_travel!==false&&Array.isArray(this.target)&&this.target.length===2&&this.target.every(Number.isFinite)&&(!this.map||this.map.contains(...this.target)));}
+  fastTravelPoint(){
+    if(!this.onFastTravel||!this.pin||!this.route)return null;
+    const separate=this.route.fast_travel===false;
+    const point=separate?this.route.fast_travel_destination:this.target;
+    if(!Array.isArray(point)||point.length!==2||!point.every(Number.isFinite)||this.map&&!this.map.contains(...point))return null;
+    if(separate&&(this.route.approach==='airport-public'||Math.hypot(point[0]-this.pin[0],point[1]-this.pin[1])>20.000001))return null;
+    return {point,name:separate?this.route.fast_travel_name||'Nearby public road':this.name,separate};
+  }
+  canFastTravel(){return !!this.fastTravelPoint();}
   fastTravel(){
-    if(!this.canFastTravel())return false;
-    const accepted=this.onFastTravel([...this.target],this.name);
+    const arrival=this.fastTravelPoint();if(!arrival)return false;
+    const accepted=this.onFastTravel([...arrival.point],arrival.name);
     if(!accepted){this.status.textContent="Fast travel unavailable here. Choose a developed street and try again.";return false;}
     this.clear(true);this.close(true);return true;
   }
@@ -188,7 +209,7 @@ class GPS {
     if(full)RegionMap.chrome(ctx,w,h,scale);
   }
   draw(){if(!this.opened)return;
-    this.travelButton.hidden=!this.canFastTravel();
+    const arrival=this.fastTravelPoint();this.travelButton.hidden=!arrival;this.travelButton.title=arrival?.separate?"Travel to nearby mapped public road; walking route is unchanged":"Fast travel to waypoint";
     if(this.pointer)this.cursor(this.pointer);
     const source=this.box.querySelector('.gps-source');
     if(this.viewport.key)source.textContent=this.viewport.referenceRoads?'Census TIGER 2026 · Routes follow mapped public roads and paths.':'Showing developed streets only.';
