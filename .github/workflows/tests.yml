@@ -90,6 +90,7 @@ jobs:
       - run: node tests/test_fixture_detail.mjs
       - run: node tests/test_road_grade.mjs
       - run: node tests/test_parking_layout.mjs
+      - run: node tests/test_city_services.mjs
       - run: node tests/test_surface_pack.mjs
       - run: node tests/test_families.mjs
       - run: node --test tests/test_light.mjs
