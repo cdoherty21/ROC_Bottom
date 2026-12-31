@@ -11,6 +11,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),lambda *a,**kw:Handler(*a,directory=str(site),**kw))
 threading.Thread(target=server.serve_forever,daemon=True).start()
 errors=[]; report={'shots':[], 'errors':errors}
+APPROVED_CAST={'connor','nico','lena','wes','broker','mick','brick','rae','jules','cal','zeke','hank','noa','callahan'}
 def save(): (out/'report.json').write_text(json.dumps(report,indent=2))
 def check(page,expr,timeout=150000,**kw):return page.wait_for_function(expr,timeout=timeout,polling=100,**kw)
 def walk_room(page,target):
@@ -122,8 +123,10 @@ try:
             assert perf['calls']>0 and perf['triangles']>0
             if os.environ.get('ROC_QA_CAST_V7')=='1':
                 actors=page.evaluate('window.qaActors')
-                named=[a for a in actors if a["id"]!="dealer"]
-                assert set(debug["actors"])-{"dealer"}=={a["id"] for a in named},(debug,actors)
+                named=[a for a in actors if a["id"] in APPROVED_CAST]
+                generic=[a for a in actors if a["id"] not in APPROVED_CAST]
+                assert set(debug["actors"])=={a["id"] for a in actors},(debug,actors)
+                assert all(a["bones"]==65 and a["clips"]==43 for a in generic),generic
                 assert named and all(a["realistic"] and a["bones"]==65 and a["clips"]==43 and a["expressions"]>=1 and (a["id"]=="connor" or a["cloth"]) for a in named),(v,actors)
                 if v['art'] in ('cards21','loss'):assert all(a['seat']>.7 for a in named),actors
                 perf["cast"]=actors
