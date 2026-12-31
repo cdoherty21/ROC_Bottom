@@ -1,0 +1,51 @@
+name: One-shot isolated Act I replay from verified completed campaign
+on:
+  push:
+    branches: [dot/act-one-isolated-replay-qa]
+permissions:
+  contents: read
+concurrency:
+  group: roc-act-one-isolated-replay-qa
+  cancel-in-progress: true
+jobs:
+  actual-replay:
+    if: github.ref_name == 'dot/act-one-isolated-replay-qa'
+    strategy:
+      fail-fast: false
+      matrix:
+        mission: [5, 2]
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    env:
+      ROC_QA_RESUME: qa/act-one-completed-replay-fixture.json
+      ROC_QA_RESUME_SOURCE: 'Actual completed campaign run 53027214929 artifact 18356307480 save-after-m5.json'
+      ROC_QA_REPLAY_ONLY: '${{ matrix.mission }}'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Assert genuine previous QA save and stage exact runtime
+        run: |
+          echo '4222152305aee63c5950abab35c697d70c703e2fe5b8f7d3a3bf5102c291f08e  qa/act-one-completed-replay-fixture.json' | sha256sum -c -
+          python -m pip install playwright
+          if ! command -v google-chrome && ! command -v chromium; then python -m playwright install chromium; fi
+          git fetch --depth 1 origin 59ae8df565d5ea88a2c7ed9c642c5668559ed464
+          mkdir -p work/live
+          git -C work/live init -q
+          git -C work/live remote add origin https://github.com/cdoherty21/ROC_Bottom.git
+          git -C work/live fetch --depth 1 origin a1452c3b017af76ae81fa54c8a18b891b5685645
+          git -C work/live checkout --detach FETCH_HEAD
+          python qa/stage_published_runtime.py
+      - name: Actual complete isolated mission replay with no save or wallet mutations
+        run: python -u qa/check_act_one_browser.py work/main-fixture qa-replay-${{ matrix.mission }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-replay-${{ matrix.mission }}
+          path: qa-replay-${{ matrix.mission }}
+          retention-days: 1
+          if-no-files-found: ignore
