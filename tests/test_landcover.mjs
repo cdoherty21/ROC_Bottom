@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {classifyTile,landcoverMask,cropClass,sourceReader,hedgerowEvidence} from '../tools/landcover_pack.mjs';
+import {inferredLandscapeTree} from '../vegetation_core.mjs';
 import fs from 'node:fs';import zlib from 'node:zlib';
 const shape=(kind,ring)=>({kind,tags:{},geometry:{type:'Polygon',coordinates:[ring]}});
 const ring=(a,b,c,d)=>[[a,b],[c,b],[c,d],[a,d],[a,b]];
@@ -18,6 +19,9 @@ const margin=(x,y)=>x>=100?[41,55]:[82,0];
 assert.equal(hedgerowEvidence(margin,95,80,12,3),true);
 assert.equal(hedgerowEvidence(margin,95,80,6,3),false);
 const hedge=classifyTile(c,d,margin,Buffer.from([95,75,15,40,20,100,20,40,60,60,20,40]));
+assert(inferredLandscapeTree(hedge.trees[0]));assert(inferredLandscapeTree(a.trees[0]));
+assert.equal(inferredLandscapeTree([10,10,12,4,'lidar']),false);
+assert.equal(inferredLandscapeTree([10,10,12,4,'inventory',[0,'A123','Acer']]),false);
 assert.equal(hedge.sourceHedges,1);assert.equal(hedge.trees.length,1);
 assert.equal(cropClass(21),0);assert.equal(cropClass(82),6);assert.equal(classifyTile(c,d,()=>[255,255]),null);
 const source=JSON.parse(zlib.gunzipSync(fs.readFileSync(new URL('../cloud/landcover/rochester-2025.json.gz',import.meta.url))));assert.doesNotThrow(()=>sourceReader(source));assert.throws(()=>sourceReader({...source,dataSha256:'bad'}),/Invalid/);

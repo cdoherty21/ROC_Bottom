@@ -26,7 +26,7 @@ export function createFar({scene, low, grass}) {
           vec3 leaf=mix(vec3(.045,.072,.024),mix(vec3(.22,.105,.028),vec3(.13,.115,.03),mid),fFall);leaf=mix(leaf,vec3(.10,.085,.065),fWinter);
           vec3 snow=vec3(.86,.89,.93);g=mix(g,snow,fSnow*.93);leaf=mix(leaf,snow,fSnow*.38);
           vec3 road=mix(vec3(.135,.133,.130)*(.88+.24*mid),snow,fSnow*.22);
-          vec3 field=mix(vec3(.085,.16,.035),vec3(.21,.145,.072),smoothstep(.53,.97,cv.a))*(.87+.24*mid);g=mix(g,mix(field,snow,fSnow*.86),smoothstep(.12,.56,cv.a));vec3 c=mix(g,leaf*(.7+.6*fine),smoothstep(.15,.7,cv.g));fPave=smoothstep(.08,.8,cv.r);c=mix(c,road,fPave);fWet=smoothstep(.3,.75,cv.b);
+          vec3 field=mix(vec3(.09,.135,.05),vec3(.16,.115,.045),smoothstep(.53,.97,cv.a))*(.87+.24*mid);g=mix(g,mix(field,snow,fSnow*.86),smoothstep(.12,.56,cv.a));vec3 c=mix(g,leaf*(.7+.6*fine),smoothstep(.15,.7,cv.g));fPave=smoothstep(.08,.8,cv.r);c=mix(c,road,fPave);fWet=smoothstep(.3,.75,cv.b);
           diffuseColor.rgb=mix(c,vec3(.022,.034,.036)+fSky*.10,fWet);`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.16,fWet);')
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n{vec2 q=vP/41.,c=floor(q)+.5+(vec2(fHash(floor(q)),fHash(floor(q)+9.))-.5)*.5;float d=length(q-c);float far=${overview ? '1.' : '0.'};totalEmissiveRadiance+=vec3(1.,.66,.32)*fNight*fPave*(1.-fWet)*(mix(exp(-d*d*26.)*.42,.05,far)+.012);}`); }, overview ? 'over' : 'ground');

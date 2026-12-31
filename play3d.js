@@ -54,7 +54,7 @@ import {touchesLight,POOL_RADIUS} from '/lamp_receiver_core.mjs';
 import {tickProps, loadProps, hasProp, placeProps as placeScanned} from '/props3d.js';
 import {addSurveyObjects,tickSurveyObjects,surveyDetailStats,loadSurveyArt} from '/survey_objects3d.js';
 import {streetFixtureStyle,fixtureLampHeads} from '/street_fixture_style.mjs';
-import {treeTrunkRadius} from '/vegetation_core.mjs';
+import {treeTrunkRadius,inferredLandscapeTree} from '/vegetation_core.mjs';
 import {mergedPoints, observedAt, candidates as signalCandidates} from '/street_asset_core.mjs';
 import {regionalPoleCandidates, ordinaryRoadType} from '/regional_poles.mjs';
 import {registerTurf,tickGrass,setGrassScan,groundGrass} from '/foliage3d.js';
@@ -597,7 +597,7 @@ function lawnMaterial(features, trees, x0, y0, size, disposables, landcover) {
       if(crop){
         const t=landcover.schema===2?(crop>=128?(crop-128)/127:Math.max(0,(crop-64)/63)):(crop===2?.22:.65);
         // Source-derived green/brown reflectance, with no fabricated row direction.
-        const tint=[176+79*t,236-48*t,116-4*t].map(Math.round);
+        const tint=[195+60*t,215-26*t,164-28*t].map(Math.round);
         g.fillStyle='rgb('+tint.join(',')+')';g.fillRect(px,py,p,p);
       }else if(q!==255&&canopy){
         const amount=canopy/100;
@@ -2262,7 +2262,7 @@ function buildChunk(id, features, d, streets) {
     plantTrees(trees, group, {groundAt, woodMat: TRUNK, leafMat: CROWN, seed: hash(id) % 4, shadows: !LOW}); // 3D trees (tree3d.js)
     // Conservative trunk only, never the canopy radius. Include only trees actually rendered.
     for(const [x,y,h,,,record] of trees){const r=treeTrunkRadius(h,record),z=groundAt(x,y)-.02;colliders.push({group:COLLISION_GROUPS.WORLD,x,y,r,box:[x-r,y-r,x+r,y+r],base:z,top:z+Math.max(1.8,h*.22)});}
-    treePits(trees.filter(([x, y]) => walkGroundAt(x, y, groundAt(x, y) + 1) - groundAt(x, y) > .15), group, {groundAt: (x, y) => walkGroundAt(x, y, groundAt(x, y) + 1)});
+    treePits(trees.filter(t => !inferredLandscapeTree(t) && walkGroundAt(t[0], t[1], groundAt(t[0], t[1]) + 1) - groundAt(t[0], t[1]) > .15), group, {groundAt: (x, y) => walkGroundAt(x, y, groundAt(x, y) + 1)});
     if (!LOW) leafLitter(trees, group, {groundAt: (x, y) => walkGroundAt(x, y, groundAt(x, y) + 1) + .015, material: LITTER, seed: hash(id)});
   }
   // Remove only superseded geometry once the replacement has been built.
