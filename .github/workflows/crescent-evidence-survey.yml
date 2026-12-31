@@ -1,12 +1,12 @@
 name: Crescent evidence-only survey
 on:
-  push:
-    branches: [dot/crescent-evidence-pilot]
-    paths: [".github/workflows/crescent-evidence-survey.yml","tools/street_assets/crescent_survey.py"]
+  pull_request:
+    types: [opened, synchronize, reopened]
 permissions:
   contents: read
 jobs:
   survey:
+    if: github.head_ref == 'dot/crescent-evidence-pilot'
     runs-on: ubuntu-latest
     timeout-minutes: 7
     steps:
