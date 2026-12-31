@@ -43,7 +43,20 @@ with sync_playwright() as p:
   (out/'winter-plowing.png').write_bytes(base64.b64decode(r.pop('png')))
   done=page.evaluate("""()=>{const R=roc3d,T=R.ow().traffic;const c=T.cars.find(c=>c.gregJob),id=c.id,initial=c.gregJob.s;let reverse=false;for(let i=0;i<1800;i++){R.step(1/30);R.ow().postUpdate(1/30);const q=T.cars.find(c=>c.id===id);if(!q)break;if(q.gregJob.phase==='reverse')reverse=true;if(q.gregJob.phase==='done')break;}return{reverse,completed:[...T.gregDone||[]],saved:JSON.parse(localStorage.getItem('roc.greg.plow.v1')||'null')};}""")
   assert done['reverse'] and done['completed'] and done['saved'],done
-  assert not errs,errs;(out/'results.json').write_text(json.dumps({'summer':summer,'winter':r,'completed':done},indent=2))
+  # Check real mapped driveway jobs in ordinary residential context,
+  # not the authored depot apron. These are source points near existing public
+  # roads, not invented drives or a claim of permission to enter real homes.
+  attempts=[];neighborhood=None
+  for anchor,road in [([10699,-6720],'Jefferson Avenue'),([10709,-6505],'Jefferson Avenue'),([12764,-6421],'East Church Street')]:
+   page.evaluate("s=>roc3d.respawnAt({x:s[0],y:s[1],name:s[2]},[])",[*anchor,road])
+   page.wait_for_function("roc3d.me.ready&&!roc3d.travel()",timeout=120000);page.wait_for_timeout(1200)
+   q=page.evaluate("""()=>{const R=roc3d,T=R.ow().traffic,m=R.me,z=R.walkGround(m.x,m.y);R.camera.position.set(m.x,z+2,-m.y+3);R.camera.lookAt(m.x,z+1,-m.y-25);R.camera.updateMatrixWorld(true);T.cars=[];T.gregNext=0;R.weather().set({...R.shell().settings,time:'day',weather:'snow',season:'winter',clock:'frozen'});for(let k=0;k<25;k++)R.weather().tick(.25);let c;for(let i=0;i<300;i++){R.step(1/30);T===R.ow().traffic&&R.ow().postUpdate(1/30);c=T.cars.find(c=>c.gregJob&&!c.gregJob.authored&&c.gregJob.e.driveTags?.service==='driveway');if(c&&c.gregJob.s>2)break;}if(!c||c.gregJob.s<=2)return{eligible:T.gregDebug,player:[m.x,m.y],ids:T.cars.filter(c=>c.gregJob).map(c=>c.gregJob.key)};const C=R.camera;C.position.set(c.x-7,R.groundAt(c.x-7,c.y+8)+3.5,-c.y-8);C.lookAt(c.x,R.groundAt(c.x,c.y)+1.2,-c.y);C.updateMatrixWorld(true);R.renderer.render(R.scene,C);return {road:c.gregJob.e.road,tag:c.gregJob.e.driveTags.service,access:c.gregJob.e.driveTags.access??null,travel:c.gregJob.s,marks:R.scene.getObjectByName('greg-cleared-driveway')?.geometry.drawRange.count,png:R.renderer.domElement.toDataURL('image/png').split(',')[1]};}""")
+   if 'png' in q:
+    (out/'mapped-driveway-worker.png').write_bytes(base64.b64decode(q.pop('png')));neighborhood=q;break
+   attempts.append({'anchor':anchor,**q})
+  print('mapped driveway evidence',neighborhood,attempts,flush=True)
+  assert neighborhood and neighborhood['travel']>2 and neighborhood['tag']=='driveway' and neighborhood['marks']>0,attempts
+  assert not errs,errs;(out/'results.json').write_text(json.dumps({'summer':summer,'winter':r,'completed':done,'mappedDriveway':neighborhood,'attempts':attempts},indent=2))
  except BaseException:
   try:page.screenshot(path=str(out/'failure.png'))
   except:pass
