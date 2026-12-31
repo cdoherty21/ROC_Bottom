@@ -5,7 +5,7 @@
   "use": "Village offices and police department",
   "address": "31 South Main Street, Fairport",
   "built": "1906",
-  "about": "Built in 1906 as the Town of Perinton's hall. The fire hall beside it dates from the early 1930s; the police moved into it in the 1980s.",
+  "about": "Built in 1906 as the Town of Perinton's hall, with a jail in the basement. The village bought it in 1931 and replaced the tower; the old fire hall beside it has housed the police since the 1980s.",
   "tenants": [
    {
     "name": "Village of Fairport",
@@ -20,10 +20,11 @@
     "status": "open"
    }
   ],
-  "evidence": "Front, clock tower, porch and south side from three photographs; fire hall front from a 1965 photograph and a glimpse of today's doors. Tower heights read by eye. Back, north window spacing and fire hall sides are estimates. A painted horse by the parking wall is an artist's work and is left out.",
+  "evidence": "Front, clock tower, porch and south side from three photographs; fire hall front from a 1965 photograph and a glimpse of today's doors. Tower heights read by eye. Back, annex walls, north window spacing and fire hall sides are estimates. A painted horse by the parking wall is an artist's work and is left out.",
   "sources": [
    "https://www.hmdb.org/m.asp?m=115454",
-   "https://perinton.gov/wp-content/uploads/Law-Enforcement-two.pdf"
+   "https://perinton.gov/wp-content/uploads/Law-Enforcement-two.pdf",
+   "https://ecode360.com/FA0327/document/753202056.pdf"
   ],
   "signs": {
    "fairport": {
@@ -184,6 +185,24 @@
    "h": 30,
    "yaw": 304,
    "pitch": -20,
+   "fov": 58,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "villagehall-back": {
+   "note": "From the air, from the back",
+   "x": 12428,
+   "y": -6172,
+   "h": 26,
+   "yaw": 120,
+   "pitch": -22,
    "fov": 58,
    "hour": 11,
    "time": "day",

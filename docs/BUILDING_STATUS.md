@@ -897,7 +897,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Excellus BlueCross BlueShield (`excellus`) | The curved entrance pavilion is simplified to a canopy. The ground floor on the river and the south end are estimates; |
 | Executive Building (`executive`) | The back, the court and the doors on Fitzhugh Street are estimates. |
 | Fairport Lift Bridge (`liftbridge`) | Member sizes, the number of panels, the tower's plan and the gates are estimates. |
-| Fairport Village Hall (`villagehall`) | Back, north window spacing and fire hall sides are estimates. |
+| Fairport Village Hall (`villagehall`) | Back, annex walls, north window spacing and fire hall sides are estimates. |
 | Fairport Village Landing (`landing`) | The west block, south wall and canal-side wall are estimates, as is where some shops sit. |
 | Farash Place (`farash`) | Its south side and the south side of the brick building are estimates. |
 | First Baptist Church of Fairport (`firstbaptist`) | The south side, transept ends and back repeat the same pattern and are estimates. |

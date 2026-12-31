@@ -2407,24 +2407,6 @@
    "owner_reviewed": false
   },
   {
-   "id": "villagehall",
-   "name": "Fairport Village Hall",
-   "district": "fairport",
-   "map_names": [
-    "fairport village hall"
-   ],
-   "published_height_m": null,
-   "owner_reviewed": false,
-   "sources": [
-    "https://www.hmdb.org/m.asp?m=115454",
-    "https://perinton.gov/wp-content/uploads/Law-Enforcement-two.pdf"
-   ],
-   "osm_id": "osm-way-266546793",
-   "model": "photographic model (photoreal/villagehall)",
-   "current_status": "Village offices and police department, open.",
-   "next_step": "Owner review. Back, north window spacing and fire hall sides are estimates."
-  },
-  {
    "id": "shorts",
    "name": "Shorts Bar & Grill",
    "district": "fairport",

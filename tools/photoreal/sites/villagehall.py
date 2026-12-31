@@ -1,7 +1,7 @@
 """Fairport Village Hall, 31 South Main Street, and the old fire hall behind its driveway (now the police department).
 
 Front, tower, porch and south side follow a 2008-era photograph on Wikimedia Commons, one on Flickr and a winter one at City-Data; the fire hall's front a 1965 photograph of the Perinton Historical Society (all looked at
-only). Outlines: OpenStreetMap; ridge heights: LiDAR; roof vents: State aerial. Tower heights are read off the photographs. The back, the north windows' spacing and the fire hall's sides are estimates. The painted horse by the
+only). Outlines: OpenStreetMap; ridge heights: LiDAR; roof vents: State aerial. Tower heights are read off the photographs. The flat annex keeps its mapped outline. The back, the annex's walls, the north windows' spacing and the fire hall's sides are estimates. The painted horse by the
 parking wall is an artist's work and is left out.
 """
 import math
@@ -74,7 +74,9 @@ def porch(s, w):
     # steps and their railings
     u0, u1, n, t = 5.95, 10.2, 7, .31; [w.box(u0, u1, G, z-(i+1)*z/(n+1), d1, d1+.08+(i+1)*t, BU, 'flrt', dens=.15) for i in range(n)]; e = d1+.08+n*t
     for u in (u0+.08, 7.75, u1-.08): lattice(s, w.pt(u, z, d1+.05), w.pt(u, .1, e-.05), 4); lattice(s, w.pt(u, z, d1-.75), w.pt(u, z, d1+.05), 1)
-    [lattice(s, w.pt(u, z, d0+.2), w.pt(u, z, d1-.6)) for u in (a+.1, b-.1)]
+    lattice(s, w.pt(b-.1, z, d0+.2), w.pt(b-.1, z, d1-.6)); q = dict(**K)
+    # ramp along the front, down to the north corner
+    x1 = .25; ge = HT(x1, -1.4)+.03; y0, y1 = .3, 2.05; s.quad([w.pt(x1, ge, y1), w.pt(a, z, y1), w.pt(a, z, y0), w.pt(x1, ge, y0)], 'concrete', dens=.1); out(w, [w.pt(x1, G, y1), w.pt(a, G, y1), w.pt(a, z, y1), w.pt(x1, ge, y1)], WT, **q); lattice(s, w.pt(x1, ge, y1-.06), w.pt(a, z, y1-.06), 6)
 
 
 def tower(s):
@@ -134,27 +136,41 @@ def firehall(s):
     v = edge(s, (L, 15.3), (a, 15.3), 350); cut(v, 0, a-L, G, 6.9, [(.2, 1.02, 0, 2.2)], BR, .15); door(v, .2, 1.02, 0, 2.2, GR, -.1, .3); flat_roof(s, box(L, a, 15.3, 18.8), 6.8, 'roofdark')      # the link to the hall
 
 
+ANNEX = [(12395.64, -6202.287), (12408.337, -6202.868), (12408.951, -6191.571), (12398.159, -6191.012), (12397.741, -6198.936), (12395.814, -6198.836), (12395.7, -6201.078)]
+_t = math.radians(DEG); ANNEX = [((x-P0[0])*math.cos(_t)+(y-P0[1])*math.sin(_t), -(x-P0[0])*math.sin(_t)+(y-P0[1])*math.cos(_t)) for x, y in ANNEX]
+
+
+def annex(s):
+    """Flat-roofed wing behind the hall; its outline and height are mapped, its plain brick walls and windows are estimates."""
+    t = 7.75; P = ANNEX if sum(a[0]*b[1]-b[0]*a[1] for a, b in zip(ANNEX, ANNEX[1:]+ANNEX[:1])) > 0 else ANNEX[::-1]; flat_roof(s, P, t-.35, 'roofdark')
+    for i, (p, q) in enumerate(zip(P, P[1:]+P[:1])):
+        l = math.dist(p, q); w = edge(s, p, q, 600+i*14); o = [(u-.55, u+.55, lo, lo+1.6) for u in np.arange(2., l-1.2, 3.1) for lo in (1.1, 4.6)] if l > 9 and min(p[1], q[1]) > 19 else []; cut(w, 0, l, G, t, o, BR, .15)
+        for k in o: sc.sash(w, *k, -.1, (k[0]-.8, k[2]-.9), True, .3, None, .06, WH); w.box(k[0]-.08, k[1]+.08, k[2]-.12, k[2], 0, .05, BU, 'flrtb', **K)
+        w.box(0, l, t, t+.12, -.25, .05, BU, 'flrtb', **K); edge(s, q, p).face(0, l, t-.35, t, .25, BR, **K)
+
+
 def grounds(s):
     """Bench, lamps with flags and baskets, spruce, shrubs, rack and the brick parking wall."""
     z = HT; g = sl.GREEN
-    for x, y, r, h, k in ((3.3, -1.3, .75, 1.9, 1), (13.0, -1.4, .8, 2.1, 2), (1.0, -1.1, .5, .9, 3), (15.2, -1.1, .5, .9, 4), (12.0, -4.1, .4, .5, 5), (14.2, -1.0, .45, .7, 6)): sl.bush(s, x, y, z(x, y), r, h, g, 1200+k, 150)
+    for x, y, r, h, k in ((2.7, -2.75, .7, 1.7, 1), (13.0, -1.4, .8, 2.1, 2), (1.0, -2.6, .55, .9, 3), (15.2, -1.1, .5, .9, 4), (12.0, -4.1, .4, .5, 5), (14.2, -1.0, .45, .7, 6)): sl.bush(s, x, y, z(x, y), r, h, g, 1200+k, 150)
     x, y = 11.3, -4.9; h = z(x, y); lathe(s, (x, y, h), [(.55, .05), (.62, .2), (.42, .8), (.2, 1.4), (0, 1.8)], SP, 9, .2); q = np.random.default_rng(9); t, a = q.uniform(0, 1, 260), q.uniform(0, 2*math.pi, 260); sl.leaves(s, np.c_[x+(.7-.66*t)*np.cos(a), y+(.7-.66*t)*np.sin(a), h+.1+1.65*t], [SP], 10, .1)
     x, y = 10.6, -7.3; sl.bench(s, x, y, z(x, y), 180, 'black', 'black', 1.9); x, y = 13.6, -5.6; sl.hoop(s, x, y, z(x, y), 90, 'black', .7, .9)
     for i, (x, y, k) in enumerate(((3.6, -8.9, 'us'), (-3.4, -9.2, 'us'), (19.0, -8.9, None))):
         h = z(x, y); sl.lamp(s, x, y, h, 4.2); tube(s, [(x, y, h+2.55), (x+.5, y, h+2.62)], .016, 'black', 4); sl.basket(s, x+.5, y, h+2.62, 1300+i*11, ('pinkbloom' if 'pinkbloom' in sc.MATS else 'flagred', 'white'), .4)
         if k: sl.flag(Wall(s, (x, y, 0), (0, 1, 0)), 0, h+3.0, k, 0, 1.4)
+    x, y = C+4.4, -6.2; h = z(x, y); tube(s, [(x, y, h), (x, y, h+7.5)], .05, 'steel', 8, .035); lathe(s, (x, y, h+7.5), [(.02, 0), (.09, .06), (.09, .14), (0, .2)], 'villagehall_gold', 8); sl.flag(Wall(s, (x, y, 0), (0, 1, 0)), 0, h+5.6, 'us', 0, 1.5)
     x, y = 2.4, -8.6; sl.bin_(s, x, y, z(x, y), 'black', .55, .95)
     a, b, y = 19.6, 28.6, -5.2; h = min(z(a, y), z(b, y))-.1; t = h+1.25; prism(s, box(a, b, y-.14, y+.14), h-.3, t, BR, .12, BU)
     for x in (a, b): prism(s, box(x-.32, x+.32, y-.32, y+.32), h-.3, t+.22, BR, .15, BU); prism(s, box(x-.38, x+.38, y-.38, y+.38), t+.22, t+.32, BU, .2, BU)
     w = edge(s, (a, y-.14), (b, y-.14), 380); w.box(2.8, 5.2, t-.55, t-.22, 0, .05, 'villagehall_signgreen', 'flrtb', **K); w.sign('parking', 4., t-.385, .06, 2., .22)
 
 
-def build(s): front(s); sides(s); tower(s); firehall(s); grounds(s)
+def build(s): front(s); sides(s); tower(s); firehall(s); annex(s); grounds(s)
 
 
 PAVE = 1
 TINT = {BR: '8a4a38', SI: '94503a', BU: 'b7ab93', TR: '2f2826', WH: 'd9d9d5', RF: '5d605f', GN: '6f9b8c', WT: '4d4a46', WD: '5a3521', GR: '6d6b62', NV: '1c2a55', LE: '8d887a', SP: '43554f', 'villagehall_gold': 'c0904a', 'villagehall_louvre': '5b3a33', 'villagehall_tan': 'a8946c', 'villagehall_arch': '7c4032', 'villagehall_signgreen': '1f3f33'}
 PAINT = {BR: ('common', 4.2, .9, .7), SI: ('common', 4.4, .9, .7), 'villagehall_arch': ('common', 3.7, .9, .7)}
 ROUGH = {RF: .95, GN: .55, NV: .5, LE: .6, 'villagehall_gold': .4, TR: .6}
-SITE = dict(forecourt=[(5., -4.9), (11., -4.9), (11., -9.), (16.4, -9.), (16.4, 14.), (30., 14.), (30., 9.), (19.4, 9.), (19.4, -12.), (5., -12.)], id='osm-way-266546793', also=['osm-way-266546802'], name='Fairport Village Hall', origin=P0, deg=DEG, base=BASE, build=build, seed=1906,
-            solids=[(EV+1.4, box(0, L, 0, D)), (6.9, box(3.42, 14.09, D, 21.42)), (18.3, box(C-2.15, C+2.15, 1.3, 5.6)), (8.9, box(FX0, FX1, FY, 32.2)), (6.9, box(L, FX0, 15.3, 18.8)), (2.2, box(19.5, 28.7, -5.4, -5.))], clear=[box(-1, L+1, -5.2, 0), box(16, 30, 3, 14), box(19, 29, -6.5, -4)])
+SITE = dict(forecourt=[(-.4, -2.), (4.9, -2.), (4.9, -4.9), (11., -4.9), (11., -9.), (16.4, -9.), (16.4, 14.), (30., 14.), (30., 9.), (19.4, 9.), (19.4, -12.), (3.9, -12.), (3.9, -3.4), (-.4, -3.4)], id='osm-way-266546793', also=['osm-way-266546802', 'osm-way-266546806'], name='Fairport Village Hall', origin=P0, deg=DEG, base=BASE, build=build, seed=1906,
+            solids=[(EV+1.4, box(0, L, 0, D)), (6.9, box(3.42, 14.09, D, 21.42)), (18.3, box(C-2.15, C+2.15, 1.3, 5.6)), (8.9, box(FX0, FX1, FY, 32.2)), (6.9, box(L, FX0, 15.3, 18.8)), (7.75, ANNEX), (2.2, box(19.5, 28.7, -5.4, -5.))], clear=[box(-1, L+1, -5.2, 0), box(16, 30, 3, 14), box(19, 29, -6.5, -4)])
