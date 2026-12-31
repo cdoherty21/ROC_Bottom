@@ -61,12 +61,12 @@ def walk_room(target):
   for t in path:
    before=room_position();axis='x' if t['dir'] in ('a','d') else 'z';direction=1 if t['dir'] in ('d','w') else -1
    if direction*(t[axis]-before[axis])<.12:continue
-   page.keyboard.down(t['dir'])
+   k=({'w':'s','s':'w','a':'d','d':'a'} if abs(math.cos(before.get('yaw',0))+1)<.01 else {}).get(t['dir'],t['dir']);page.keyboard.down(k)
    try:
     wait('v=>{const p=roc3d.storyInterior().position;return p&&v.direction*(v.target-p[v.axis])<.14}',max(6000,int(abs(t[axis]-before[axis])*1650+3500)),arg={'direction':direction,'axis':axis,'target':t[axis]})
    except Exception:
     print('indoor leg retry',t,room_position(),flush=True)
-   finally:page.keyboard.up(t['dir'])
+   finally:page.keyboard.up(k)
    after=room_position();travelled+=math.hypot(after['x']-before['x'],after['z']-before['z'])
   start=room_position()
  else:raise AssertionError(('Indoor objective did not become reachable',target,start))
@@ -187,13 +187,13 @@ def isolated_replay(mid):
    at_target();key('e')
    if q['type']=='talk':
     page.wait_for_selector('#story-phone.roc-cutscene-ui:not([hidden])');voiced(mid,old['step']);shot(f'replay-{mid}-talk-{old["step"]}')
-    page.locator('[data-action=talk-next]').click()
+    advanced(old)
    elif q['type']=='call':
-    page.get_by_role('button',name='Answer message',exact=True).click();page.wait_for_selector('#story-phone.roc-cutscene-ui:not([hidden])');voiced(mid,old['step']);shot(f'replay-{mid}-call-{old["step"]}');page.locator('[data-action=call-next]').click()
+    page.wait_for_selector('#story-phone.roc-cutscene-ui:not([hidden])');voiced(mid,old['step']);shot(f'replay-{mid}-call-{old["step"]}');advanced(old)
    elif q['type']=='scene':
     page.wait_for_selector('#story-phone.roc-cutscene-ui:not([hidden])');i=0
-    while page.locator('#story-phone:not([hidden]) [data-action=scene-next]').is_visible():
-     voiced(mid,old['step'],i);shot(f'replay-{mid}-scene-{i}');page.locator('#story-phone:not([hidden]) [data-action=scene-next]').click();i+=1
+    while page.evaluate('roc3d.ow().story.cinematic.active'):
+     voiced(mid,old['step'],i);shot(f'replay-{mid}-scene-{i}');ck=page.evaluate('roc3d.ow().story.cinematic.debug.key');wait('k=>!roc3d.ow().story.cinematic.active||roc3d.ow().story.cinematic.debug.key!==k',90000,arg=ck);i+=1
     assert i in (2,3)
    elif q['type']=='vehicle':
     for attempt in range(5):
@@ -219,6 +219,10 @@ try:
   page.wait_for_selector(f'[data-mission="{first_mission}"][data-state=current]');shot('act-one-menu');assert page.locator(f'[data-mission="{first_mission+1}"]').is_disabled();page.locator(f'[data-mission="{first_mission}"]').click();ready();
   baseline=page.evaluate('()=>({cash:roc3d.ow().police.cash,earned:roc3d.ow().story.story.state.earned,legacy:localStorage.getItem("roc.story.v1"),side:localStorage.getItem("roc.side.missions.v1")})');record('baseline',baseline)
   mission_phone();page.get_by_role('button',name='Accept mission',exact=True).click();wait('roc3d.ow().story.story.state.active');wait('roc3d.me.ready&&!roc3d.travel()',180000)
+  if first_mission==1:
+   wait('roc3d.storyInterior().stats()?.waking===true||roc3d.storyInterior().stats()?.woke===true',240000)
+   shot('wake-in-bed');wait('roc3d.storyInterior().stats()?.woke===true&&!roc3d.storyInterior().stats()?.waking',45000)
+   assert info()['state']['step']==0 and indoor_active();shot('wakeup-handed-back');record('freshWake',page.evaluate('roc3d.storyInterior().stats()'))
   for mid in range(first_mission,6):
    assert info()['mission']==mid,(mid,info());checkpoint_done=False
    while info()['mission']==mid and info()['stage']:
@@ -233,16 +237,16 @@ try:
       page.wait_for_selector('#story-phone.roc-cutscene-ui:not([hidden])');voiced(mid,old['step']);shot(f'm{mid}-talk-{old["step"]}')
       if mid==1 and old['step']==0:
        before=info()['state'];pos=room_position();page.locator('[data-action=cut-pause]').click();tm=page.evaluate('roc3d.ow().story.cinematic.debug.voiceTime');page.wait_for_timeout(200);assert abs(page.evaluate('roc3d.ow().story.cinematic.debug.voiceTime')-tm)<.05
-       page.locator('[data-action=cut-replay]').click();voiced(mid,old['step']);page.locator('#story-content [data-action=close]').click();assert before==info()['state'];assert math.dist([room_position()[k] for k in ['x','y','z']],[pos[k] for k in ['x','y','z']])<.04
+       page.locator('[data-action=cut-replay]').click();voiced(mid,old['step']);key('Escape');assert before==info()['state'];assert math.dist([room_position()[k] for k in ['x','y','z']],[pos[k] for k in ['x','y','z']])<.04
        key('e');page.wait_for_selector('#story-phone.roc-cutscene-ui:not([hidden])');voiced(mid,old['step']);record('cinematicPauseReplayExit','restored room and checkpoint unchanged')
-      page.locator('[data-action=talk-next]').click()
+      advanced(old)
      elif typ=='call':
-      page.wait_for_selector('#story-phone:not([hidden])');page.get_by_role('button',name='Answer message',exact=True).click()
-      page.wait_for_selector('#story-phone.roc-cutscene-ui:not([hidden])');voiced(mid,old['step']);shot(f'm{mid}-call');page.locator('[data-action=call-next]').click()
+      page.wait_for_selector('#story-phone:not([hidden])');
+      page.wait_for_selector('#story-phone.roc-cutscene-ui:not([hidden])');voiced(mid,old['step']);shot(f'm{mid}-call');advanced(old)
      elif typ=='scene':page.wait_for_selector('#story-phone.roc-cutscene-ui:not([hidden])');i=0
      if typ=='scene':
-      while page.locator('#story-phone:not([hidden]) [data-action=scene-next]').is_visible():
-       voiced(mid,old['step'],i);shot(f'm{mid}-scene-{i}');page.locator('#story-phone:not([hidden]) [data-action=scene-next]').click();i+=1
+      while page.evaluate('roc3d.ow().story.cinematic.active'):
+       voiced(mid,old['step'],i);shot(f'm{mid}-scene-{i}');ck=page.evaluate('roc3d.ow().story.cinematic.debug.key');wait('k=>!roc3d.ow().story.cinematic.active||roc3d.ow().story.cinematic.debug.key!==k',90000,arg=ck);i+=1
       assert i in (2,3),f'Unexpected cinematic page count: {i}'
      if typ=='vehicle':
       # AssignStoryVehicle is the real gate; if it refuses, this is a real bug.
