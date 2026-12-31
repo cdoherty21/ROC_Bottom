@@ -1,7 +1,12 @@
 // Deterministic, metre-based landscaping. Placement is constrained by the mapped
 // grass mask in the renderer; unmeasured blade/colour variation is illustrative.
 // Crown/density source additions are natural landscape estimates, never urban tree-pit inventory.
-export const inferredLandscapeTree=t=>['CHM v2 crown estimate','TCC density inference'].includes(t?.[5]?.[1]);
+export const inferredLandscapeRecord=r=>['CHM v2 crown estimate','TCC density inference'].includes(r?.[1]);
+export const inferredLandscapeTree=t=>inferredLandscapeRecord(t?.[5]);
+// Newly inferred landscape trees must sit on the actual rendered terrain
+// triangle, not the finer bilinear underlying grid. Preserve old authored
+// and inventory tree elevations.
+export const landscapeTreeGround=(record,x,y,rawHeight,meshHeight)=>inferredLandscapeRecord(record)?meshHeight(x,y):rawHeight(x,y);
 export const treeKey=(x,y)=>Math.floor(x*10+.5)+','+Math.floor(y*10+.5);
 export function vegetationHash(x,y,s=0) {
   let h=Math.imul(x|0,374761393)^Math.imul(y|0,668265263)^Math.imul(s|0,1442695041);

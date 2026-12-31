@@ -60,6 +60,14 @@ export function horizonHeight(t,x,y){
   const u=Math.max(0,Math.min(64,(x-t.x0)/32)),v=Math.max(0,Math.min(64,(y-t.y0)/32)),i=Math.min(63,Math.floor(u)),j=Math.min(63,Math.floor(v)),p=u-i,q=v-j,k=j*HN+i,H=t.heights;
   return (p>q?H[k]+(H[k+1]-H[k])*p+(H[k+HN+1]-H[k+1])*q:H[k]+(H[k+HN]-H[k])*q+(H[k+HN+1]-H[k+HN])*p)/100;
 }
+// Match the actual rendered horizon mesh (64m Low, 32m Auto) instead of
+// the finer far height interpolation, which can float crowns on hills.
+export function horizonMeshHeight(t,x,y,step=32){
+ if(step===32)return horizonHeight(t,x,y);
+ const a=Math.floor(x/step)*step,b=Math.floor(y/step)*step,u=(x-a)/step,v=(y-b)/step;
+ const h0=horizonHeight(t,a,b),h1=horizonHeight(t,a+step,b),h2=horizonHeight(t,a,b+step),h3=horizonHeight(t,a+step,b+step);
+ return u>v?h0+(h1-h0)*u+(h3-h1)*v:h0+(h3-h2)*u+(h2-h0)*v;
+}
 // Global budget is applied once to the actual active cells. Tall outlines
 // are prioritized by apparent prominence; small houses nearest first.
 export function chooseHorizonBuildings(tiles,plan,profile){

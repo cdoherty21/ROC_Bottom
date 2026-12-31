@@ -1,6 +1,6 @@
 import * as THREE from '/vendor/three.module.min.js';
 import {NIGHT,SNOW,SEASON} from '/weather.js';
-import {CELL,TILE,cellId,tileKey,streetHorizonProfile,streetHorizonPlan,decodeStreetFar,horizonHeight,chooseHorizonBuildings} from '/street_horizon_core.mjs';
+import {CELL,TILE,cellId,tileKey,streetHorizonProfile,streetHorizonPlan,decodeStreetFar,horizonHeight,horizonMeshHeight,chooseHorizonBuildings} from '/street_horizon_core.mjs';
 
 // Separate visual-only street horizon. The flight far landscape, streamed
 // detail, collision and region limits do not change. Fetch existing lightweight
@@ -92,7 +92,7 @@ export function createStreetHorizon({scene,world,low,workstation=false,grass}){
   function treeMesh(t,objects){
     if(!objects.length)return null;
     const m=new THREE.InstancedMesh(treeGeo,treeMat,objects.length),matrix=new THREE.Matrix4(),p=new THREE.Vector3(),q=new THREE.Quaternion(),scale=new THREE.Vector3();
-    objects.forEach((o,i)=>{p.set(o.x,horizonHeight(t.data,o.x,o.y)+o.h*.57,-o.y);scale.set(o.r,o.h*.43,o.r);matrix.compose(p,q,scale);m.setMatrixAt(i,matrix);});m.name='street-horizon-trees';m.computeBoundingSphere();return m;
+    objects.forEach((o,i)=>{p.set(o.x,horizonMeshHeight(t.data,o.x,o.y,profile.groundStep)+o.h*.57,-o.y);scale.set(o.r,o.h*.43,o.r);matrix.compose(p,q,scale);m.setMatrixAt(i,matrix);});m.name='street-horizon-trees';m.computeBoundingSphere();return m;
   }
   function tallMesh(t,objects){
     if(!objects.length)return null;
