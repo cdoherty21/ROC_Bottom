@@ -47,6 +47,7 @@ export function streetLook(index, persona) {
   const base = CIVILIANS[index % CIVILIANS.length];
   const variant = Math.floor(index / CIVILIANS.length);
   const outfit = {...base.outfit};
+  if(persona==='cityWorker'||persona==='gardenWorker'||persona==='parcelCarrier')return {...base,hoodie:persona==='gardenWorker'?0x6a8f50:persona==='parcelCarrier'?0x47555d:0xe2a929,jeans:0x35424a,shoe:0x282829,hat:0x404c52,outfit:{top:persona==='cityWorker'?'vest':'crew',bottom:'slacks',feet:'boots',hat:'cap'}};
   if(persona==='mailCarrier')return {...base,hoodie:0x6b8da8,jeans:0x2b4055,shoe:0x22262c,hat:0x304e6b,outfit:{top:'crew',bottom:'slacks',feet:'boots',hat:'cap'}};
   if (persona === 'jogger') Object.assign(outfit,{top:'tee',bottom:'sweats',feet:'sneakers',hat:null});
   if (persona === 'commuter' && variant%2) Object.assign(outfit,{top:'crew',bottom:'chinos',hat:null});

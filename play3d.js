@@ -1665,6 +1665,15 @@ function buildChunk(id, features, d, streets) {
     }
   }
   addSurveyObjects(group,estimatedMail,(x,y)=>meshHeight(x,y));
+  const curbBins=[];
+  for(const m of estimatedMail){
+    if(hash2(m.x,m.y)>.38)continue;
+    const x=m.x+Math.cos(m.rot)*1.1,y=m.y+Math.sin(m.rot)*1.1;
+    if(x<x0+.5||x>x1-.5||y<y0+.5||y>y1-.5||furniture.some(q=>Math.hypot(q.x-x,q.y-y)<1.3)||photorealCovers(x,y))continue;
+    if([[0,0],[.35,0],[-.35,0],[0,.35],[0,-.35]].some(([dx,dy])=>nearBlocks(x+dx,y+dy)||Water.waterAt(x+dx,y+dy)||borders.some(q=>insideSurface(x+dx-x0,y+dy-y0,q.rings))))continue;
+    curbBins.push({x,y,k:'bin',src:'estimated-driveway-bin',rot:m.rot});
+  }
+  addSurveyObjects(group,curbBins,(x,y)=>meshHeight(x,y));
   if (furniture.length) {
     const built=new Set(['bench','bin','hydrant','power_pole','bike_rack','utility_box','post_box','stop_sign','meter']);
     const mapped=furniture.filter(f=>built.has(f.k)).map(f=>({...f,style:streetFixtureStyle(f,streetInfo(f.x,f.y)),rot:(f.k==='power_pole'?(streetAngle(f.x,f.y)??turn(f.k,f)):turn(f.k,f))+(f.k==='stop_sign'?Math.PI/2:0),...(f.k==='power_pole'?{streetNormal:streetAngle(f.x,f.y)}:{})}));
