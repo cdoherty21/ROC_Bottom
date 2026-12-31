@@ -7,6 +7,8 @@ import {coat,air,coatScene,wear,setSunlight} from '/surface.js';
 import {ShaftPass} from '/shafts.js';
 import {mountSibley,mercantileDoor} from './sibley.js';
 import {interiors} from '/interiors.js';
+import {createStoryInteriorRuntime} from '/story_interior_runtime.js';
+import {ACT_ONE_SITES} from '/story_act_one.mjs';
 import {createSubway} from '/subway3d.js';
 import {createFictionalSewers} from '/sewer_scene.js';
 import {UtilityStreetscape} from '/utility3d.js';
@@ -2786,6 +2788,7 @@ let WEATHER = null, RADIO = null, LIFE = null, SHELL = null;
 function writeSave() { if(REVIEW||sibleyTour||driveDemo||storyPreview||failure.active||TRAVEL||FLIGHT?.active)return false; try { const s = OW?.save?.(CLOCK); if (s) {
     const floor=sibleyHall.height(me.x,me.y,me.z);
     if(!s.driving && floor!==null && floor>12) s.player.sibleyZ=floor;
+    if(storyInterior.active)s.storyInterior=storyInterior.save();
     localStorage.setItem(SAVE_KEY, JSON.stringify(s));return true;
   } } catch {} return false; }
 addEventListener('pagehide', () => { if (me.ready && SHELL?.playing) writeSave(); });
@@ -3045,6 +3048,7 @@ const hydroFx = new Water.Hydro(scene);
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => hydroFx.enableAudio(), {once: true});
 // home: Liberty Pole (R, busted, out cold); otherwise the saved position when there is one (first load).
 function respawn(home = true) {
+  if(home&&storyInterior.active){storyInterior.exit({force:true,saveNow:false,silent:true});storyInterior.clearPending();}
   finishImpact();
   if(!home && !REVIEW && sibleyTour){
     const {px,py,nx,ny}=mercantileDoor(),x=px+nx*2.35,y=py+ny*2.35;
@@ -3081,6 +3085,7 @@ document.body.append(travelEl);
 // Fast travel uses the same fade/stream path as emergency travel, but never
 // falls back to an unvalidated coordinate when the target fails to load.
 function fastTravelWaypoint(point,name) {
+  if(storyInterior.active){toast('Return outside before fast travel.');return false;}
   if(!me.ready||!stream||controlsLocked()||REVIEW||SHELL?.paused||!Array.isArray(point)||point.length!==2||!point.every(Number.isFinite))return false;
   const [x,y]=point;
   if(regionMap&&!regionMap.contains(x,y))return false;
@@ -3110,6 +3115,7 @@ function safeWaypointSpawn(tx,ty) {
   return best;
 }
 function respawnAt(site, lines = [], done = null, options = {}) {
+  if(storyInterior.active){storyInterior.exit({force:true,saveNow:false,silent:true});storyInterior.clearPending();}
   finishImpact();
   if(regionMap&&!regionMap.contains(site.x,site.y)){if(options.strict)return false;site={x:spawnPoint[0],y:spawnPoint[1],name:'Liberty Pole'};lines=['Liberty Pole','Destination outside the story region; returned to the city.'];}
   OW?.cancelInteraction?.();
@@ -3258,11 +3264,29 @@ function reviewFrame(now,dt){
   requestAnimationFrame(loop);
 }
 const sibleyHall = mountSibley(THREE,scene,LOW);
+const missionInteriorSites={home:'a1Home',depot:'a1Depot',freight:'a1Freight',pittsford:'a1Pittsford',estate:'a1Irondequoit',casino:'a1Casino'};
+const storyInterior=createStoryInteriorRuntime(THREE,{canvas,renderer,keys,hero:()=>hero,anim:()=>heroAnim,world:scene,story:()=>OW?.story,toast,
+  saveNow:writeSave,input:()=>input,paused:()=>!SHELL?.playing||!!SHELL?.paused,
+  canEnter:()=>!!(me.ready&&actorStartup.ready&&SHELL?.playing&&!SHELL?.paused&&!REVIEW&&!TRAVEL&&!FLIGHT?.active&&!subway.active&&!OW?.driving&&!OW?.carAction&&!OW?.story?.phoneOpen&&!OW?.wheelOpen&&!canvas.dataset.interior&&!gps.opened),
+  validAnchor:p=>loaded(p.x,p.y)&&Math.hypot(me.x-p.x,me.y-p.y)<.7&&Number.isFinite(p.z)&&!characterSolid(p.x,p.y,p.z,{includeOccupied:true})&&groundSurfaceAt(p.x,p.y,true)!=='vehicle',
+  outdoorAnchor:id=>{const site=ACT_ONE_SITES[missionInteriorSites[id]];return site&&Math.hypot(me.x-site.walk[0],me.y-site.walk[1])<12?{x:me.x,y:me.y,z:me.z,heading:me.heading}:null;},
+  restoreAnchor:p=>{for(const r of [0,.5,1,1.5,2,2.5])for(let i=0;i<16;i++){const x=p.x+r*Math.cos(i*Math.PI/8),y=p.y+r*Math.sin(i*Math.PI/8),z=walkGroundAt(x,y,p.z+.5);if(loaded(x,y)&&Number.isFinite(z)&&Math.abs(z-p.z)<.9&&groundSurfaceAt(x,y,true)!=='vehicle'&&!characterSolid(x,y,z,{includeOccupied:true})){Object.assign(me,{x,y,z,drawZ:z,heading:p.heading,vx:0,vy:0,vz:0,speed:0,grounded:true});return true;}}return false;},
+  reset:()=>{keys.clear();tapped.clear();cam.aimHeld=false;},
+  resetExterior:()=>{hero.root.position.set(me.x,me.z,-me.y);hero.root.rotation.set(0,me.heading-Math.PI/2,0);hero.root.visible=true;rig.pivot=null;renderDirty=true;}
+});
+
 const rooms = interiors(THREE, scene, renderer, canvas, insideRing,
   (x,y) => !colliderHit(x,y,walkGroundAt(x,y)), walkGroundAt, () => {keys.clear(); tapped.clear(); reviewControls?.clearMotion();}, room=>coatScene(room,LOW,true));
-const sewers=createFictionalSewers(THREE,{R:RAPIER,renderer,canvas,low:LOW,reset:()=>{keys.clear();tapped.clear();reviewControls?.clearMotion();},canEnter:()=>!!(me.ready&&SHELL?.playing&&!subway.active&&!OW?.driving&&!OW?.carAction&&!controlsLocked()&&!gps.opened&&!REVIEW)});
+const sewers=createFictionalSewers(THREE,{R:RAPIER,renderer,canvas,low:LOW,reset:()=>{keys.clear();tapped.clear();reviewControls?.clearMotion();},canEnter:()=>!!(me.ready&&SHELL?.playing&&!storyInterior.active&&!subway.active&&!OW?.driving&&!OW?.carAction&&!controlsLocked()&&!gps.opened&&!REVIEW)});
 function loop(now) {
   const realDt=Math.max(0,(now-last)/1000),dt=Math.min(.25,realDt); last=now;
+  if(OW?.story?.cinematic?.draw(renderer,canvas,realDt)){quietWorld(true);hydroFx.quietAudio();renderDirty=true;requestAnimationFrame(loop);return;}
+  storyInterior.maybeRestore();
+  if(storyInterior.active){
+    quietWorld(false);hydroFx.quietAudio();sceneAudio(dt,{active:!!SHELL?.playing&&!SHELL?.paused,indoor:true,rain:WEATHER?.kind==='rain'?1:0});
+    input?.poll(navigator.getGamepads?.(),'walk');if(!OW?.story?.phoneOpen)SHELL?.controller(input);SHELL?.tick(dt);
+    storyInterior.draw(dt);input?.end();requestAnimationFrame(loop);return;
+  }
   if (subway.active)quietWorld(false);
   if (subway.draw(realDt)) { hydroFx.quietAudio();requestAnimationFrame(loop); return; }
   if (sewers.active)quietWorld(false);
@@ -3294,7 +3318,7 @@ function loop(now) {
   quietWorld(audioBlocked&&!failing);
   if(paused||controlsLocked()){keys.clear();tapped.clear();}
   const sdt=dt*(failing?failure.timeScale:(OW?.timeScale??1)),ambientDt=failing?sdt:dt;
-  rooms.street(now,me,chunks,me.ready && !paused && !controlsLocked() && !OW?.driving && !FLIGHT?.active && me.grounded);
+  rooms.street(now,me,chunks,me.ready && !paused && !controlsLocked() && !OW?.story?.interiorPlan && !OW?.driving && !FLIGHT?.active && me.grounded);
   SHELL?.tick(dt); if (!paused) { WEATHER?.tick(ambientDt); LIFE?.tick(ambientDt); }
   if (!paused && CLOCK) { CLOCK.tick(ambientDt); if (CLOCK.running && (skyT -= ambientDt) <= 0) { skyT = 2; WEATHER?.setSky(skyAt(CLOCK.hour)); } }
   if (!paused && !controlsLocked() && me.ready && OW && (saveT += dt) > 20) { saveT = 0; writeSave(); }
@@ -3384,8 +3408,10 @@ async function start() {
   let selectedMode=null;
   const initShell=()=>SHELL = createShell({ready: () => me.ready&&actorStartup.ready, coverDirect:!REVIEW, respawn: (...a) => { FLIGHT?.abort(); return respawn(...a); },
     airport: () => { if (!FLIGHT?.airport || OW?.driving || !me.ready || controlsLocked()) { toast(OW?.driving ? 'Get out of the car first.' : 'The airport is not available right now.'); return; } FLIGHT.abort(); respawnAt(RAMP, ['Rochester airport', 'The club planes on the ramp are yours to fly. Walk up to any parked aircraft and press E.'], () => { cam.yaw = RAMP.heading - Math.PI / 2; writeSave(); }, {strict: true, spot: RAMP}); },
-    sewer:()=>{if(!sewers.enter())toast('The fictional underground area is available on foot during normal play.');}, onStart: mode => { selectedMode=mode; OW?.story?.enable(mode==='story'); if (SHELL?.settings.radio && OW?.driving) RADIO.toggle(true); },
-    onTitle: () => { selectedMode=null; if(storyPreview){location.replace(normalStoryURL(location.href).href);return;} if (me.ready) writeSave(); OW?.story?.enable(false); },
+    sewer:()=>{if(!sewers.enter())toast('The fictional underground area is available on foot during normal play.');}, onStart: mode => { selectedMode=mode; OW?.story?.enable(mode==='story');
+      if(mode==='story'&&!storyPreview){try{const raw=JSON.parse(localStorage.getItem(SAVE_KEY));if(raw?.storyInterior&&!raw.driving)storyInterior.restore(raw.storyInterior);}catch{}}else storyInterior.clearPending();
+      if (SHELL?.settings.radio && OW?.driving) RADIO.toggle(true); },
+    onTitle: () => { selectedMode=null; if(storyPreview){location.replace(normalStoryURL(location.href).href);return;} if (me.ready) writeSave(); if(storyInterior.active)storyInterior.exit({force:true,saveNow:false,silent:true}); OW?.story?.enable(false); },
     onPause: p => { keys.clear(); if (p && RADIO?.on) RADIO.ctx?.suspend?.(); else if (RADIO?.on) RADIO.ctx?.resume?.(); },
     canPause: () => me.ready&&actorStartup.ready&&!controlsLocked()&&!gps.opened&&!OW?.story?.phoneOpen,
     progress: () => Math.min(actorStartup.ready?1:.95, [...chunks.values()].filter(c => c.group).length / 3), loadNote: () => me.ready&&!actorStartup.ready?'Preparing character…':`Streaming Rochester… ${[...chunks.values()].filter(c => c.group).length} blocks ready`,
@@ -3478,7 +3504,7 @@ async function start() {
   try {
     const data = gameplayData;
     if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, renderer, physics, physicsDrive:new RapierDriveAdapter(physics,preparePhysics), me, cam, keys, input, colliderHit, characterSolid, vehicleHullHit, walkGroundAt, vehicleGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
-      saveNow:writeSave, wardrobeReady:()=>actorWardrobeSettled, stream: () => stream, sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), audioSurfaceAt:(x,y,z)=>surfaceAt(x,y,z), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, storyPreview, busy: () => controlsLocked()||!!impactBody||inspector.open||!!SHELL?.paused||!!FLIGHT?.active, playing:()=>!!SHELL?.playing&&!SHELL?.paused&&!controlsLocked(), failureActive:()=>failure.active, failure:(kind,reset)=>kind==='flatlined'?failure.TriggerFlatlined(reset):failure.TriggerCuffed(reset), storyStart:site=>{if(!site?.road)return false;return respawnAt({x:site.road[0],y:site.road[1],name:site.label},['DAY ONE','Morning Shift & Commercial Freight'],()=>{OW?.story?.route();writeSave();},{strict:true});}, storyTime:(day,hour)=>{if(CLOCK&&Number.isFinite(hour)){CLOCK.hour=hour;CLOCK.day=Math.max(CLOCK.day,day-1);WEATHER?.setSky(skyAt(hour));skyT=2;}}, storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock:physicalKnock,
+      saveNow:writeSave, storyInterior, wardrobeReady:()=>actorWardrobeSettled, stream: () => stream, sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), audioSurfaceAt:(x,y,z)=>surfaceAt(x,y,z), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, storyPreview, busy: () => controlsLocked()||!!impactBody||inspector.open||!!SHELL?.paused||!!FLIGHT?.active, playing:()=>!!SHELL?.playing&&!SHELL?.paused&&!controlsLocked(), failureActive:()=>failure.active, failure:(kind,reset)=>kind==='flatlined'?failure.TriggerFlatlined(reset):failure.TriggerCuffed(reset), storyStart:site=>{if(!site?.road)return false;return respawnAt({x:site.road[0],y:site.road[1],name:site.label},['DAY ONE','Morning Shift & Commercial Freight'],()=>{OW?.story?.route();writeSave();},{strict:true});}, storyTime:(day,hour)=>{if(CLOCK&&Number.isFinite(hour)){CLOCK.hour=hour;CLOCK.day=Math.max(CLOCK.day,day-1);WEATHER?.setSky(skyAt(hour));skyT=2;}}, storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock:physicalKnock,
       world: () => ({day: CLOCK?.day ?? 0, hour: CLOCK?.hour ?? 19, rain: WEATHER?.kind === 'rain', weather: WEATHER?.kind, season: WEATHER?.season, night: NIGHT.value, density: density(CLOCK?.hour ?? 19)})});
   } catch (e) { console.warn('Open-world layer unavailable', e); }
   try {
@@ -4024,6 +4050,6 @@ function setView(v) {
   if (v?.hero) { [me.x, me.y] = v.hero; me.z = groundAt(me.x, me.y); hero.root.visible = true; } // pictures with the player in them
 }
 let lowCeiling = 9;
-window.roc3d = {crops:cropStats,setCropsEnabled,get flight(){return FLIGHT;},audio:audioDiagnostics,audioSurfaceAt:surfaceAt,streetDetailStats:surveyDetailStats,utilityStreetscape:()=>utilityStreetscape.stats(),sewer:()=>sewers,physics:()=>physics.stats(),failure:()=>failure.sample(),failureAudio,buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, renderReview:present, horizon:()=>streetHorizon, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, vehicleGroundAt, characterSolid, vehicleHullHit, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; return {ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
+window.roc3d = {storyInterior:()=>storyInterior,crops:cropStats,setCropsEnabled,get flight(){return FLIGHT;},audio:audioDiagnostics,audioSurfaceAt:surfaceAt,streetDetailStats:surveyDetailStats,utilityStreetscape:()=>utilityStreetscape.stats(),sewer:()=>sewers,physics:()=>physics.stats(),failure:()=>failure.sample(),failureAudio,buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, renderReview:present, horizon:()=>streetHorizon, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, vehicleGroundAt, characterSolid, vehicleHullHit, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; return {ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
 start().catch(e => { if(SHELL)SHELL.bootFailed?.(String(e.message||e));else $('loading').textContent='3D view failed to start: '+String(e.message||e);console.error(e); });
 
