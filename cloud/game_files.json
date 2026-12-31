@@ -206,6 +206,8 @@
   "/story_sites.mjs": "story_sites.mjs",
   "/phone_ui.mjs": "phone_ui.mjs",
   "/story3d.js": "story3d.js",
+  "/story_cinematics.js": "story_cinematics.js",
+  "/story_cinematic_core.mjs": "story_cinematic_core.mjs",
   "/social_world.mjs": "social_world.mjs",
   "/social_world_ui.mjs": "social_world_ui.mjs",
   "/side_mission3d.js": "side_mission3d.js",
