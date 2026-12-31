@@ -18,6 +18,7 @@ import {PistolPresenter, pullTrigger, weaponIcon, weaponPhoto} from '/pistol3d.j
 import {carActionPose, CAR_ACTION_SECONDS, OCCUPIED_ACTION_SECONDS, OCCUPIED_REACTION_SECONDS, occupiedActionPose, vehiclePoint, ease} from '/action_core.mjs';
 import {NIGHT} from '/weather.js';
 import {BikeTraffic,bikeRoutes} from './cyclist_core.mjs';
+import {mappedAmbientVenue} from './ambient_stops.mjs';
 import {makeBike,poseBike} from './cyclist3d.js';
 import {Nav, Companion, Missions, roadGraph, footGraph, CrowdBudget, Traffic, Arsenal, wheelPick, Loadout, WHEEL, DRIVABLE, ROAD_HALF, LANE} from '/gameplay.js';
 import {createPolice} from '/police_world.js';
@@ -199,8 +200,9 @@ export function createOpenWorld(api) {
     const sig=[...chunks.keys()].sort().join('|');
     if(sig===roadSig)return;
     roadSig=sig;
-    const roads = [], footpaths=[], highways=[], bikeFeatures=[], seen = new Set(),stations=new Map();
+    const roads = [], footpaths=[], highways=[], bikeFeatures=[], seen = new Set(),stations=new Map(),venues=new Map();
     for (const c of chunks.values()) for (const f of c.features) {
+      if(f.tags?.opening_hours&&!venues.has(f.id)){const venue=mappedAmbientVenue(f);if(venue)venues.set(f.id,venue);}
       if(f.tags?.amenity==='fuel'&&!stations.has(f.id)){const spot=mappedFuelStation(f);if(spot)stations.set(f.id,spot);}
       if(f.kind!=='road'||seen.has(f.id))continue;
       bikeFeatures.push(f);
@@ -226,7 +228,7 @@ export function createOpenWorld(api) {
           const k = gx + ':' + gy; if (!segGrid.has(k)) segGrid.set(k, []); segGrid.get(k).push([a, b, half, r]);
         }
     }
-    traffic.g = graph;traffic.footPaths=footGraph(footpaths);cyclists.setRoutes(bikeRoutes(bikeFeatures));
+    traffic.g = graph;traffic.footPaths=footGraph(footpaths);traffic.ambientVenues=[...venues.values()];cyclists.setRoutes(bikeRoutes(bikeFeatures));
   }
   const roadAt = (x, y, z=groundAt(x,y)) => { // nearest carriageway at the vehicle's grade, not merely XY overlap
     let best = null;
