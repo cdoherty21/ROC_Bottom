@@ -42,11 +42,36 @@
       'Rochester’s subway closed in 1956. The city has spent far longer discussing the tunnel than you will spend in this loading screen.',
       'Rochester is the Flower City and was once the Flour City. One letter, two industries, and years of autocorrect trouble.',
     ],
+    'reservoir-skyline': [
+      'Rochester’s hills and reservoirs give the skyline some spectacular views. Your virtual road trip has no parking meter.',
+      'The city looks different from every hill in winter. Change the weather and time of day in Settings for a new view.',
+      'Set a waypoint before a long drive. The purple route beats arguing over which Rochester hill you meant.',
+    ],
+    'high-falls-winter': [
+      'High Falls helped power Rochester’s flour mills. Even in winter, the Genesee refuses to take a snow day.',
+      'The Genesee runs north through Rochester to Lake Ontario. Look at the falls from the mapped public streets and paths.',
+      'The changing weather and time of day make High Falls a very different scene on each visit.',
+    ],
+    'subway-arches': [
+      'Rochester’s original subway closed in 1956. The game’s heritage service lets you revisit its history in fictional stations.',
+      'Ride the fictional heritage subway from its marked entrances. Getting around town can be a lot more fun than being stuck in traffic.',
+      'Use the map to find the heritage subway. Some of the most interesting parts of Rochester are beneath its streets.',
+    ],
+    'kodak-winter': [
+      'Kodak is part of Rochester’s photography heritage. A good view of the tower still deserves a picture.',
+      'The Kodak Tower is a signature part of the Rochester skyline. Try looking for it on a downtown drive.',
+      'Use the camera view to take in the Flower City after dark. Rochester can make even a snowy street look cinematic.',
+    ],
   };
   const artKey = 'roc.loading.first.v1', tipKey = 'roc.loading.tip.v1';
   const remember = (k,v) => { try { sessionStorage.setItem(k,v); } catch { /* private mode */ } };
   const saved = k => { try { return sessionStorage.getItem(k) || ''; } catch { return ''; } };
-  const id = img => (img?.getAttribute('src') || '').split('?')[0];
+  // Every URL is available for shuffle before the browser requests the bytes.
+  const id = img => (img?.getAttribute('data-src') || img?.getAttribute('src') || '').split('?')[0];
+  const requestArt = img => {
+    const url=img?.getAttribute('data-src');
+    if(url&&!img.getAttribute('src'))img.setAttribute('src',url);
+  };
   let previousFirst=saved(artKey), previousTip=saved(tipKey), template=null;
   const current = new WeakMap(), lastByArt = new Map();
   const shuffled = values => { const a=[...values];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a; };
@@ -71,6 +96,7 @@
   function stop(screen) {
     const c=current.get(screen);if(!c)return;
     if(c.timer!==null)clearInterval(c.timer);
+    if(c.preload!==null&&typeof clearTimeout==='function')clearTimeout(c.preload);
     c.observer?.disconnect();current.delete(screen);
   }
   function start(screen) {
@@ -85,14 +111,32 @@
     const images=rotate(layer);
     if(layer)layer.classList.add('roc-controlled');
     const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let n=0, timer=null;
+
+    let n=0;
+    const c={timer:null,preload:null,observer:null,serial:0};current.set(screen,c);
     const show = () => {
-      const img=images.length?images[n%images.length]:null;
-      for(const i of images)i.classList.toggle('roc-current',i===img);
-      tip.textContent=pickTip(img,images.length?Math.floor(n/images.length):n);
+      const img=images.length?images[n%images.length]:null, turn=images.length?Math.floor(n/images.length):n, serial=++c.serial;
+      const previous=images.find(i=>i.classList.contains('roc-current'));
+      const commit = () => {
+        if(current.get(screen)!==c||c.serial!==serial)return;
+        for(const i of images)i.classList.toggle('roc-current',i===img);
+        tip.textContent=pickTip(img,turn);
+      };
+      requestArt(img);
+      // Preserve the last visible artwork AND its tip if a slow next image
+      // has not loaded at its nominal tick. Never show a blank transition.
+      if(previous&&previous!==img&&img?.complete===false&&typeof img.addEventListener==='function')img.addEventListener('load',commit,{once:true});
+      else commit();
       n++;
+      // One low-priority lookahead only, late in the current seven-second
+      // window. Fast loads do not request the rest of the new illustrations.
+      if(c.preload!==null&&typeof clearTimeout==='function')clearTimeout(c.preload);
+      c.preload=null;
+      if(!reduced&&images.length>1&&typeof setTimeout==='function')c.preload=setTimeout(()=>{
+        if(current.get(screen)===c&&!screen.hidden&&!screen.classList.contains('gs-hide')&&screen.isConnected!==false)requestArt(images[n%images.length]);
+      },PERIOD-1500);
     };
-    const c={timer,observer:null};current.set(screen,c);show();
+    show();
     // Keep the picture perfectly still for reduced-motion users. Without art,
     // new text can still be read on each seven-second tick.
     if(!reduced||!images.length)c.timer=setInterval(()=>{
