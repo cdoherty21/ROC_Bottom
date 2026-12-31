@@ -4,6 +4,7 @@ import {packSurfaces} from './surface_pack.mjs';
 import {packRegion} from './region_pack.mjs';
 import {packFar} from './far_pack.mjs';
 import {packTerrainCorners} from './terrain_corners.mjs';
+import {packTerrain8,validatePublishedTerrain8} from './terrain8_pack.mjs';
 import {packLandcover} from './landcover_pack.mjs';
 import {packDataROC} from './dataroc/pack_overlays.mjs';
 import {applyRegionExtension,extensionBase,mapTreeSha,recordPreparedMap,verifyPreparedMap} from './region_extension.mjs';
@@ -23,6 +24,7 @@ export const mapDir = () => process.env.ROC_MAP || path.join(WORK, 'map');
 // implicitly consumes the compatible release pair; explicit extensions still
 // require their own verified base SHA.
 function regionPin(map=mapDir()){if(path.resolve(map)!==path.resolve(WORK,'map'))return null;const f=path.join(ROOT,'cloud/regional-release.json');if(!fs.existsSync(f))return null;const p=JSON.parse(fs.readFileSync(f));if(!['map_data_sha','extension_sha'].every(k=>/^[a-f0-9]{40}$/.test(p[k]||'')))throw Error('Invalid regional release pin');return p;}
+function terrain8Pin(region){if(!region)return null;const f=path.join(ROOT,'cloud/terrain8-release.json');if(!fs.existsSync(f))return null;const p=JSON.parse(fs.readFileSync(f));if(p.schema!=='roc-terrain8-release/1'||!/^([a-f0-9]{40})$/.test(p.archive_sha)||!/^([a-f0-9]{64})$/.test(p.manifest_sha256)||p.extension_sha!==region.extension_sha)throw Error('Invalid/incompatible regional terrain8 pin');return p;}
 // The game owns its deployment manifest. Desktop tooling is not part of the public build.
 export function routes() { return new Map(Object.entries(JSON.parse(read('cloud/game_files.json')))); }
 
@@ -87,7 +89,7 @@ export function preparePublicationMap(map=mapDir()){
 
 export function build(out = path.join(WORK, 'site'), map = mapDir()) {
   if (!fs.existsSync(path.join(map, 'snapshot.json.gz'))) throw Error(`No map in ${map}. Run: node tools/cloud.mjs map`);
-  const regionRelease=regionPin(map),ext=process.env.ROC_REGION_EXTENSION||(regionRelease&&path.join(WORK,'region-extension'));
+  const regionRelease=regionPin(map),terrain8=terrain8Pin(regionRelease),ext=process.env.ROC_REGION_EXTENSION||(regionRelease&&path.join(WORK,'region-extension'));
   let publishedSource=map,extBase=null;
   if(process.env.ROC_REQUIRE_PREPARED_MAP==='1'&&!process.env.ROC_PREPARED_MAP)throw Error('Publication requires a verified prepared map');
   if(process.env.ROC_PREPARED_MAP){
@@ -119,11 +121,11 @@ export function build(out = path.join(WORK, 'site'), map = mapDir()) {
     .replace('Streaming local chunks — no internet needed.', 'Loading the streets around the Liberty Pole.').replace('<script src="./world.js">', '<script src="./gps_core.js"></script><script src="./static_api.js"></script><script src="./world.js">').replace('</body>', '<script type="module" src="./touch.js"></script></body>');
   if (!h.includes('loading_art.js')) h = h.replace('<script src="./gps_core.js"></script>', '<script src="./loading_art.js"></script><script src="./gps_core.js"></script>');
   if (!h.includes('static_api.js')) throw Error('play3d.html changed: could not add static_api.js'); fs.writeFileSync(path.join(out, 'index.html'), h);
-  copyPublishedMap(publishedSource, path.join(out, 'map')); console.log('DataROC:',packDataROC(path.join(out,'map'),path.join(ROOT,'cloud','dataroc'),path.join(ROOT,'mapillary_street_points.mjs'))); console.log('story region:',packRegion(path.join(out,'map'),path.join(ROOT,'cloud','roc_region.json'))); const regionFile=path.join(out,'map','regions.json.gz');if(fs.existsSync(regionFile)&&JSON.parse(zlib.gunzipSync(fs.readFileSync(regionFile))).label==='ROC Bottom — Rochester story region')fs.cpSync(path.join(ROOT,'cloud','road_chart'),path.join(out,'map','cartography'),{recursive:true}); console.log('parking paint:', packParking(path.join(out, 'map'))); console.log('measured surface data:',packSurfaces(path.join(out,'map'),path.join(ROOT,'cloud','surface'),process.env.ROC_REVIEWED_DEFECTS || null)); if(ext) console.log('Verified regional extension:',applyRegionExtension(path.join(out,'map'),path.resolve(ext),process.env.ROC_REGION_BASE_MAP_SHA||extBase?.sha,extBase?.commit)); console.log('official landcover:',packLandcover(path.join(out,'map'),path.join(ROOT,'cloud/landcover/rochester-2025.json.gz'))); console.log('measured terrain corner alignment:',packTerrainCorners(path.join(out,'map'))); console.log('far landscape:', packFar(path.join(out, 'map'), path.join(ROOT, 'shared_world/airport_roc.json'))); if (fs.existsSync(path.join(ROOT, 'photoreal'))) fs.cpSync(path.join(ROOT, 'photoreal'), path.join(out, 'photoreal'), {recursive: true}); else console.warn('No photoreal/ folder: buildings will be plain. Run: node tools/cloud.mjs buildings');
+  copyPublishedMap(publishedSource, path.join(out, 'map')); console.log('DataROC:',packDataROC(path.join(out,'map'),path.join(ROOT,'cloud','dataroc'),path.join(ROOT,'mapillary_street_points.mjs'))); console.log('story region:',packRegion(path.join(out,'map'),path.join(ROOT,'cloud','roc_region.json'))); const regionFile=path.join(out,'map','regions.json.gz');if(fs.existsSync(regionFile)&&JSON.parse(zlib.gunzipSync(fs.readFileSync(regionFile))).label==='ROC Bottom — Rochester story region')fs.cpSync(path.join(ROOT,'cloud','road_chart'),path.join(out,'map','cartography'),{recursive:true}); console.log('parking paint:', packParking(path.join(out, 'map'))); console.log('measured surface data:',packSurfaces(path.join(out,'map'),path.join(ROOT,'cloud','surface'),process.env.ROC_REVIEWED_DEFECTS || null)); if(ext) console.log('Verified regional extension:',applyRegionExtension(path.join(out,'map'),path.resolve(ext),process.env.ROC_REGION_BASE_MAP_SHA||extBase?.sha,extBase?.commit)); console.log('official landcover:',packLandcover(path.join(out,'map'),path.join(ROOT,'cloud/landcover/rochester-2025.json.gz'))); console.log('measured terrain corner alignment:',packTerrainCorners(path.join(out,'map'))); if(terrain8)console.log('verified native 8m regional terrain:',packTerrain8(path.join(out,'map'),path.join(WORK,'terrain8-source'),terrain8)); console.log('far landscape:', packFar(path.join(out, 'map'), path.join(ROOT, 'shared_world/airport_roc.json'))); if (fs.existsSync(path.join(ROOT, 'photoreal'))) fs.cpSync(path.join(ROOT, 'photoreal'), path.join(out, 'photoreal'), {recursive: true}); else console.warn('No photoreal/ folder: buildings will be plain. Run: node tools/cloud.mjs buildings');
   // Apply the owner-approved trim only after the immutable full source pair and
   // original regional expansion have been verified; preserve coarse edge scenery.
   const trimPlan=path.join(ROOT,'cloud/trimmed-release.json');
-  if(regionRelease&&fs.existsSync(trimPlan))execFileSync(process.platform==='win32'?'python':'python3',[path.join(ROOT,'tools/trim_region.py'),out,trimPlan,path.join(ROOT,'cloud/regional-release.json')],{stdio:'inherit'}); fs.cpSync(path.join(ROOT, 'web'), path.join(out, 'sibley-square'), {recursive: true}); fs.writeFileSync(path.join(out, '.nojekyll'), '');
+  if(regionRelease&&fs.existsSync(trimPlan))execFileSync(process.platform==='win32'?'python':'python3',[path.join(ROOT,'tools/trim_region.py'),out,trimPlan,path.join(ROOT,'cloud/regional-release.json')],{stdio:'inherit'}); if(terrain8)console.log('verified retained terrain8 coverage:',validatePublishedTerrain8(path.join(out,'map'),terrain8)); fs.cpSync(path.join(ROOT, 'web'), path.join(out, 'sibley-square'), {recursive: true}); fs.writeFileSync(path.join(out, '.nojekyll'), '');
   fs.copyFileSync(path.join(ROOT, "cloud/mercantile.html"), path.join(out, "mercantile.html"));
   const left = []; for (const f of fs.readdirSync(out)) if (/\.(js|html)$/.test(f)) for (const m of fs.readFileSync(path.join(out, f), 'utf8').matchAll(/(?:from |import\(|src=|href=)['"]\/(?!api)[^'"]*/g)) left.push(f+': '+m[0]);
   if (left.length) throw Error('Addresses that need the desktop server:\n'+left.join('\n'));
@@ -171,7 +173,7 @@ export function build(out = path.join(WORK, 'site'), map = mapDir()) {
     fs.writeFileSync(index,fs.readFileSync(index,'utf8').replace('id="loading" class="roc-boot" role="status">','id="loading" class="roc-boot" role="status">'+layer));
   }
   const version = sum.digest('hex').slice(0,10), tag = '?v='+version, builtAt = new Date().toISOString();
-  fs.writeFileSync(path.join(out,'release.json'), JSON.stringify({version, built_at: builtAt, commit: process.env.ROC_SOURCE_SHA || process.env.GITHUB_SHA || null, map_commit: fs.existsSync(path.join(map,'about.json')) ? JSON.parse(fs.readFileSync(path.join(map,'about.json'),'utf8')).commit || null : null, ...(regionRelease?{map_data_git_sha:regionRelease.map_data_sha,region_extension_sha:regionRelease.extension_sha}:{})}));
+  fs.writeFileSync(path.join(out,'release.json'), JSON.stringify({version, built_at: builtAt, commit: process.env.ROC_SOURCE_SHA || process.env.GITHUB_SHA || null, map_commit: fs.existsSync(path.join(map,'about.json')) ? JSON.parse(fs.readFileSync(path.join(map,'about.json'),'utf8')).commit || null : null, ...(regionRelease?{map_data_git_sha:regionRelease.map_data_sha,region_extension_sha:regionRelease.extension_sha}:{}), ...(terrain8?{terrain8_archive_sha:terrain8.archive_sha,terrain8_manifest_sha256:terrain8.manifest_sha256}:{})}));
   const index = path.join(out,'index.html'); fs.writeFileSync(index, fs.readFileSync(index,'utf8').replace('</head>', '<meta name="roc-release" content="'+version+'"><meta name="roc-release-time" content="'+builtAt+'"></head>'));
   for (const f of code) if (!f.endsWith('.css')) { const s = fs.readFileSync(f, 'utf8'), t = s.replace(/((?:\bfrom|\bimport)\s*\(?\s*|\b(?:src|href)=)(["'])(\.\.?\/[\w./-]+\.(?:js|css|jpg|jpeg|webp|png))\2/g, `$1$2$3${tag}$2`); if (t !== s) fs.writeFileSync(f, t); }
   let n = 0, b = 0; const walk = d => fs.readdirSync(d, {withFileTypes: true}).forEach(e => { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else { n++; b += fs.statSync(p).size; } }); walk(out);
@@ -191,7 +193,7 @@ async function proving() {
 function fetchMap() {
   const out=mapDir(),pin=regionPin(),url=execFileSync('git',['-C',ROOT,'remote','get-url','origin']).toString().trim();
   const exact=(dir,sha)=>{fs.rmSync(dir,{recursive:true,force:true});fs.mkdirSync(dir,{recursive:true});execFileSync('git',['init','-q',dir]);execFileSync('git',['-C',dir,'fetch','--depth','1',url,sha],{stdio:'inherit'});execFileSync('git',['-C',dir,'checkout','-q','--detach','FETCH_HEAD']);if(execFileSync('git',['-C',dir,'rev-parse','HEAD']).toString().trim()!==sha)throw Error('Pinned regional data revision mismatch');fs.rmSync(path.join(dir,'.git'),{recursive:true,force:true});};
-  if(pin){exact(out,pin.map_data_sha);exact(path.join(WORK,'region-extension'),pin.extension_sha);}
+  if(pin){exact(out,pin.map_data_sha);exact(path.join(WORK,'region-extension'),pin.extension_sha);const terrain8=terrain8Pin(pin);if(terrain8)exact(path.join(WORK,'terrain8-source'),terrain8.archive_sha);}
   else{fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(path.dirname(out),{recursive:true});execFileSync('git',['clone','-q','--depth','1','--branch','map-data',url,out],{stdio:'inherit'});fs.rmSync(path.join(out,'.git'),{recursive:true,force:true});}
   console.log(fs.readFileSync(path.join(out,'about.json'),'utf8'));
 }
