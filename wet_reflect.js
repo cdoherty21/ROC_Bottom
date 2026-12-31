@@ -5,7 +5,7 @@
 // everywhere else. Puddles stand only where the 2017 County LiDAR measured a dip that holds water, and the
 // measured relief tilts the shading (relief3d.js, world_relief.py); unmeasured chunks stay evenly damp.
 import * as THREE from '/vendor/three.module.min.js';
-import {WET} from '/weather.js';
+import {WET,WET_SKY_TOP,WET_SKY_HORIZON} from '/weather.js';
 import {RELIEF, RELIEF_GLSL} from '/relief3d.js';
 
 const BLANK = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); BLANK.needsUpdate = true;
@@ -92,17 +92,29 @@ export function addLowRelief(m,amount=1){
   const prev=m.onBeforeCompile,key=m.customProgramCacheKey?.bind(m);
   m.onBeforeCompile=(shader,r)=>{
     prev?.call(m,shader,r);
-    Object.assign(shader.uniforms,{rocReliefTex:RELIEF.atlas,rocReliefTab:RELIEF.table,rocLowRain:WET,rocLowAmt:{value:amount}});
+    Object.assign(shader.uniforms,{rocReliefTex:RELIEF.atlas,rocReliefTab:RELIEF.table,rocLowRain:WET,rocLowAmt:{value:amount},rocLowSky:WET_SKY_TOP,rocLowHorizon:WET_SKY_HORIZON});
     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 rocLowXY;').replace('#include <begin_vertex>','#include <begin_vertex>\n{vec4 wp=modelMatrix*vec4(transformed,1.);rocLowXY=vec2(wp.x,-wp.z);}');
-    shader.fragmentShader=shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 rocLowXY; uniform float rocLowRain,rocLowAmt; float rocPool,rocRim;\n'+RELIEF_GLSL)
+    shader.fragmentShader=shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 rocLowXY; uniform float rocLowRain,rocLowAmt; uniform vec3 rocLowSky,rocLowHorizon; float rocPool,rocRim;\n'+RELIEF_GLSL)
       .replace('#include <map_fragment>',`#include <map_fragment>
        {vec3 rel=rocRelief(rocLowXY);float th=mix(.007,.003,rocLowAmt);
        rocPool=smoothstep(th,th+.003,rel.y)*rocLowRain*rel.z;
        rocRim=smoothstep(th*.2,th,rel.y)*(1.-rocPool)*rocLowRain*rel.z;
        // Subtle measured relative relief: low spots shade slightly darker.
        diffuseColor.rgb *= (1.+clamp(rel.x*2.,-.10,.10))*(1.-.30*rocPool)*(1.-.22*rocRim);}`)
-      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.12,rocPool);roughnessFactor=min(roughnessFactor,mix(1.,.55,rocRim));');
+      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.12,rocPool);roughnessFactor=min(roughnessFactor,mix(1.,.55,rocRim));')
+      .replace('#include <opaque_fragment>',`// Sky-only Fresnel for Low wet film/verified puddles: no invented mirror buildings,
+      // no extra pass or texture lookup; dry surfaces are bit-identical.
+      if(rocLowRain>.001){
+        // The actual view-space surface normal captures terrain slope.
+        float facing=max(0.,dot(normalize(vViewPosition),normal));
+        float fresnel=.04+.96*pow(1.-clamp(facing,0.,1.),5.);
+        vec3 skyRadiance=mix(rocLowHorizon,rocLowSky,clamp(facing*1.4,0.,1.));
+        // Unmeasured chunks are simply damp: no synthetic standing water.
+        float film=rocLowRain*clamp(rocLowAmt,0.,1.)*.16;
+        outgoingLight=mix(outgoingLight,skyRadiance,max(film,rocPool*.38)*fresnel);
+      }
+      #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey=()=> (key?key():'')+'|measuredLowRelief1:'+amount;
+  m.customProgramCacheKey=()=> (key?key():'')+'|measuredLowRelief2:'+amount;
   m.needsUpdate=true;
 }

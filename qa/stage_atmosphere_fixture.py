@@ -1,0 +1,14 @@
+import json,pathlib,subprocess,re,sys
+root=pathlib.Path.cwd();live=(root/'work/live').resolve();out=(root/'work/main-fixture').resolve();out.mkdir(exist_ok=True)
+manifest=json.load(open(root/'cloud/game_files.json'));known=set(manifest);version=json.load(open(live/'release.json'))['version'];base=json.load(open(live/'release.json'))['commit'];changed=set(subprocess.check_output(['git','diff','--name-only',base,'HEAD'],text=True).splitlines());files={u:f for u,f in manifest.items() if f in changed and f.endswith(('.js','.mjs','.json','.css'))}
+for p in live.iterdir():
+ if p.name=='.git':continue
+ q=out/p.name
+ if not q.exists():q.symlink_to(p,target_is_directory=p.is_dir())
+for u,f in files.items():
+ p=out/u[1:].replace('.mjs','.js');p.parent.mkdir(exist_ok=True,parents=True)
+ if p.is_symlink():p.unlink()
+ s=(root/f).read_text();s=re.sub(r'''(['"`])(/[\w./-]+\.(?:js|mjs|json|css|jpg))(?=['"`?])''',lambda a:a[1]+('../' if u.startswith('/vendor/') else './')+a[2][1:].replace('.mjs','.js') if a[2] in known else a[0],s);s=re.sub(r'''(['"`])\./([\w-]+)\.mjs\1''',r'\1./\2.js\1',s);s=re.sub(r'''((?:\bfrom|\bimport)\s*\(?\s*|\b(?:src|href)=)(["'])(\.\.?/[\w./-]+\.(?:js|css|jpg|jpeg|webp|png))\2''',lambda m:m[1]+m[2]+m[3]+'?v='+version+m[2],s)
+ if f=='play3d.js':s=s.replace(' · Aerial photos: ${detail.ortho.credit} (local reference copy) ','')
+ p.write_text(s)
+print('exact source overlay',subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),len(files),list(files.values()))

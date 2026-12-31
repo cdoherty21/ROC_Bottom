@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {cueNames,recordedFiles,vehicleMix,vehicleSoundProfile,birdActivity,nearTrafficDensity,BirdAmbience} from '../sfx.js';
+import {cueNames,recordedFiles,vehicleMix,vehicleSoundProfile,birdActivity,nearTrafficDensity,trafficSoundField,BirdAmbience} from '../sfx.js';
 const manifest=JSON.parse(fs.readFileSync(new URL('../audio/field/sources.json',import.meta.url)));
 for(const n of recordedFiles){const entry=manifest[n];assert.ok(entry,n);assert.ok(['CC0-1.0','PD-self'].includes(entry.license),n);if(entry.license==='PD-self'){assert.ok(entry.page.includes('commons.wikimedia.org')&&entry.source_sha1&&entry.license_url.endsWith('#Licensing'),n);}assert.ok(entry.seconds>0);const bytes=fs.readFileSync(new URL('../audio/field/'+n+'.mp3',import.meta.url));assert.ok(bytes.length>1000,n);}
 assert.ok(recordedFiles.length>=40);
@@ -12,6 +12,13 @@ assert.ok(birdActivity({hour:12,traffic:1})>0.4,'busy streets still have intermi
 assert.equal(nearTrafficDensity([{x:300,y:300,speed:15}],{x:0,y:0}),0);
 assert.ok(nearTrafficDensity([{x:3,y:3,speed:12}],{x:0,y:0})>.1);
 assert.ok(nearTrafficDensity(Array(140).fill({x:1,y:1,speed:10}),{x:0,y:0})<=1);
+const right=[{x:12,y:0,speed:12}];
+const open=trafficSoundField(right,{x:0,y:0,z:0},{x:1,y:0},()=>false);
+const closed=trafficSoundField(right,{x:0,y:0,z:0},{x:1,y:0},()=>true);
+assert.ok(open.pan>.6&&closed.pan>.6&&closed.density<open.density*.25&&closed.screened===1);
+assert.equal(open.probes,3);assert.equal(closed.probes,1);
+assert.equal(trafficSoundField(right,{x:0,y:0},{x:-1,y:0}).pan,-open.pan);
+assert.equal(trafficSoundField(Array(20).fill(right[0]),{x:0,y:0},{x:1,y:0},()=>false).probes,12);
 const calls=[],cadence=new BirdAmbience(()=>.22),env={hour:7};
 assert.equal(cadence.tick(0,env,p=>calls.push(p),[0,1,2]),false);
 assert.equal(cadence.tick(.8,env,p=>calls.push(p),[0,1,2]),false);

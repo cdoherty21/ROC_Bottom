@@ -53,3 +53,15 @@ for(let i=0;i<400;i++){
 }
 assert.ok(rush>lunch+40,'morning commute vs lunch activity');
 console.log('pedestrian density: mapped neighborhood footprint and time-dependent activity estimates');
+
+// One-way roads remain one-way for cars, while walking approaches can originate
+// from both ends. A stopped occupied car is still a physical crossing obstacle.
+const slots=t.localPedSlots({x:-20,y:0}).filter(q=>q.e.road==='Main'&&q.e.from.x===0&&q.e.to.x===-80);
+assert.ok(slots.length,'reverse approach slots for pedestrians only');
+assert.ok(!g.edges.some(q=>q.road==='Main'&&q.from.x===0&&q.to.x===-80));
+const crossing={x:0,y:0,heading:0,cross:{x:5,y:0},motion:0};
+t.cars=[{x:2.5,y:0,speed:0,heading:0}];
+assert.equal(t.pedMove(crossing,crossing.cross,1.3,.1,{}),false);
+assert.equal(crossing.x,0);
+t.cars=[];t.pedMove(crossing,crossing.cross,1.3,.1,{});assert.ok(crossing.x>0);
+console.log('pedestrian-only opposite approaches, crossing checks against stopped cars');
