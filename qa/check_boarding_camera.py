@@ -46,7 +46,7 @@ def capture(page,label,action):
           const charSide=s*(-Math.sin(h)*(r.me.x-b.x)+Math.cos(h)*(r.me.y-b.y));
           r.renderer.render(r.scene,r.camera);
           resolve({image:r.renderer.domElement.toDataURL('image/png'),side,charSide,pose:{door:p.door,seat:p.seat},yaw:r.cam.yaw,carHeading:h,
-                   native:!!r.anim()?.rig?.nativeAnatomy,position:{x:r.me.x,y:r.me.y,z:r.me.z},camera:{x:c.x,y:c.y,z:c.z},mode:r.rig.mode,cameraDistance:r.rig.boom});
+                   native:!!r.anim()?.rig?.nativeAnatomy,realisticFace:!!r.anim()?.rig?.realisticFace,position:{x:r.me.x,y:r.me.y,z:r.me.z},camera:{x:c.x,y:c.y,z:c.z},mode:r.rig.mode,cameraDistance:r.rig.boom});
           return;
         }requestAnimationFrame(read);
       };requestAnimationFrame(read);
@@ -66,6 +66,7 @@ def run(browser,label,before=False):
         page.wait_for_function("window.roc3d?.me?.ready && roc3d.ow()?.car?.placed && document.getElementById('gs-loading').classList.contains('gs-hide')",timeout=240_000)
         if args.native:
             page.wait_for_function("window.roc3d?.anim()?.rig?.nativeAnatomy===true",timeout=180_000)
+            if os.environ.get("ROC_QA_CAST_V7")=="1":assert page.evaluate("roc3d.anim()?.rig?.realisticFace===true"),"approved V7 head missing"
             print(label,"native character safely loaded before interaction",flush=True)
         if before:
             page.evaluate("""async()=>{const old=await import('./qa-before-camera.js');Object.setPrototypeOf(roc3d.rig,old.CameraRig.prototype)}""")

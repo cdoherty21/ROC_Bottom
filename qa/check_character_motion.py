@@ -17,6 +17,10 @@ try:
     page.goto(f"http://127.0.0.1:{port}/?quality=low&fresh=1",wait_until="domcontentloaded")
     page.wait_for_selector("#gs-start:not(.gs-hide)",timeout=240000);page.locator("#gs-free-roam").click()
     page.wait_for_function("roc3d?.me?.ready&&!roc3d.shell()?.opaqueMenu&&roc3d.anim()?.rig?.nativeAnatomy",timeout=240000);print("Native game ready",flush=True)
+    if os.environ.get("ROC_QA_CAST_V7")=="1":
+      player=page.evaluate("""()=>{const a=roc3d.anim(),rig=a.rig,bones=[],parts=[];rig.model.traverse(o=>{if(o.isBone)bones.push(o.name);if(o.isMesh)parts.push(o.name)});return {realistic:rig.realisticFace,clips:Object.keys(rig.clips).length,bones:new Set(bones).size,stock:rig.stockGait,face:parts.includes('native_skin'),beard:parts.some(n=>/beard|facial_hair/.test(n)),walk:a.a.Walk_Loop.getClip().userData}}""")
+      assert player['realistic'] and player['face'] and not player['beard'] and player['bones']==65 and player['clips']==43 and player['stock'] and player['walk']['sourceName']=='Walk_Formal_Loop',player
+      print('Approved V7 player and current relaxed walk',player,flush=True)
     fixture=page.evaluate("""async()=>{const r=roc3d,o=r.ow(),m=r.me,v=(await fetch('release.json').then(x=>x.json())).version,{along,LANE}=await import('./gameplay.js?v='+v);
       const edges=o.graph().edges.filter(e=>e.len>36);
       o.traffic.cars=[];o.traffic.peds=[];o.traffic.nextCarSpawn=1e9;o.traffic.maxPeds=0;Object.assign(o.car,{x:m.x+100,y:m.y+100});

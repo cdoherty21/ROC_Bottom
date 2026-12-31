@@ -1,0 +1,79 @@
+name: Approved V7 cast in regional game
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: roc-approved-cast-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  actual-browser:
+    if: github.head_ref == 'dot/character-v7-release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 38
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [gait, boarding, wardrobe, cinema]
+    env:
+      ROC_NO_LOGON_RESUME: '1'
+      ROC_QA_CAST_V7: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/checkout@v4
+        with:
+          ref: 566ffa484138edbf174a5183c1ed1ce5dc649ded
+          path: work/live
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Stage exact candidate source and named binary assets over pinned regional map
+        run: |
+          python -m pip install playwright
+          if ! command -v google-chrome && ! command -v chromium; then python -m playwright install chromium; fi
+          python qa/stage_published_runtime.py
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          q=json.loads(Path('work/main-fixture/qa-candidate.json').read_text())
+          import subprocess
+          assert q['candidate']==subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
+          for path in ('/models/cast/human-head-male.glb','/models/cast/human-head-female.glb','/models/cast/wardrobe/wardrobe-male.glb.gz','/models/cast/wardrobe/wardrobe-female.glb.gz'):
+           assert path in q['binaries'] and q['binaries'][path]['bytes']>100000
+          PY
+      - name: Actual mapped keyboard walking, jogging, sprinting and yaw
+        if: matrix.suite == 'gait'
+        run: |
+          python -u qa/check_character_motion.py work/main-fixture qa-character-v7-output
+          python qa/compare_character_motion.py qa-character-v7-output/trace.json qa-character-v7-output/trace.json --assert | tee qa-character-v7-output/gait-measurements.json
+      - name: Actual native boarding and exit
+        if: matrix.suite == 'boarding'
+        run: |
+          python qa/check_boarding_camera.py --native --site work/main-fixture
+          mv qa-boarding-output qa-character-v7-output
+      - name: Actual wardrobe purchase, free reselection and save reload
+        if: matrix.suite == 'wardrobe'
+        run: |
+          python qa/check_personal_wardrobe_browser.py work/main-fixture
+          mv qa-personal-wardrobe-output qa-character-v7-output
+      - name: Actual first bedroom wake, automatic story dialogue, named cast and casino seating
+        if: matrix.suite == 'cinema'
+        run: python qa/check_act_one_cinematic.py work/main-fixture qa-character-v7-output
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: approved-v7-${{ matrix.suite }}
+          path: |
+            qa-character-v7-output
+            qa-boarding-output
+            qa-personal-wardrobe-output
+            work/main-fixture/qa-candidate.json
+          retention-days: 1
+          if-no-files-found: ignore
