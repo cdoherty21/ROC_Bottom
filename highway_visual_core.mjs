@@ -9,7 +9,7 @@ const hash=s=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCod
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const own=(p,b)=>p[0]>=b[0]&&p[0]<b[2]&&p[1]>=b[1]&&p[1]<b[3];
 const near=(a,b,d)=>Math.hypot(a[0]-b[0],a[1]-b[1])<d;
-export const HIGHWAY_VISUAL_LIMITS=Object.freeze({low:{wear:320,rumble:150,signs:2},high:{wear:740,rumble:360,signs:3}});
+export const HIGHWAY_VISUAL_LIMITS=Object.freeze({low:{wear:320,rumble:150,signs:2,markings:320,shoulders:200},high:{wear:740,rumble:360,signs:3,markings:640,shoulders:440}});
 // Identical width assumption to world_streets.py road_width for these roads,
 // not vehicle_physics or any change to the baked surfaces.
 // Y-binned ray tests for already mapped, clipped road polygons. The renderer
@@ -49,7 +49,7 @@ function nearest(line,p){
  let best=null;for(const q of line.segments){const u=clamp((p[0]-q.a[0])*q.dx+(p[1]-q.a[1])*q.dy,0,q.len),x=q.a[0]+q.dx*u,y=q.a[1]+q.dy*u,d=Math.hypot(x-p[0],y-p[1]);
   if(!best||d<best.d)best={d,s:q.start+u};}return best;
 }
-function side(p,offset,t){return [p.x-p.dy*offset,p.y+p.dx*offset,p.s,t];}
+function offsetPoint(p,offset,t){return [p.x-p.dy*offset,p.y+p.dx*offset,p.s,t];}
 function clipped(poly,b){
  const lerp=(a,c,t)=>a.map((v,i)=>v+(c[i]-v)*t);
  for(const [dim,v,lower] of [[0,b[0],true],[0,b[2],false],[1,b[1],true],[1,b[3],false]]){
@@ -59,7 +59,7 @@ function clipped(poly,b){
  }return poly;
 }
 function strip(a,b,o,w,bounds,onRoad){
- const pts=clipped([side(a,o+w/2,1),side(a,o-w/2,0),side(b,o-w/2,0),side(b,o+w/2,1)],bounds);if(pts.length<3)return null;
+ const pts=clipped([offsetPoint(a,o+w/2,1),offsetPoint(a,o-w/2,0),offsetPoint(b,o-w/2,0),offsetPoint(b,o+w/2,1)],bounds);if(pts.length<3)return null;
  // Points just inside each clipped polygon avoid the undefined exact border of
  // the source polygon, but a patch may never leak across a shoulder or ramp.
  const c=pts.reduce((p,q)=>[p[0]+q[0]/pts.length,p[1]+q[1]/pts.length],[0,0]);
@@ -120,7 +120,7 @@ function planSigns(lines,bounds,safe,limits){
 export function planHighwayVisuals(features,bounds,{onRoad=()=>false,safeSupport=()=>false,low=false}={}){
  const limits=HIGHWAY_VISUAL_LIMITS[low?'low':'high'],roads=[],seen=new Set();
  for(const f of features||[]){if(!highwayRoad(f))continue;const id=f.id||f.points.map(p=>p.slice(0,2).join(',')).join(';');if(seen.has(id))continue;seen.add(id);const line=measured(f);if(line.length>4)roads.push(line);}
- const wear=[],rumble=[];
+ const wear=[],rumble=[],markings=[],shoulders=[];
  const add=(out,limit,shape,kind,alpha)=>{if(shape&&out.length<limit)out.push({pts:shape,kind,alpha});};
  for(const l of roads){if(wear.length>=limits.wear&&rumble.length>=limits.rumble)break;const n=hash(l.f.id||l.f.points[0].join(',')),step=low?5:3;
   // Intersect actual segment envelopes first, so long off-screen source ways
@@ -152,7 +152,39 @@ export function planHighwayVisuals(features,bounds,{onRoad=()=>false,safeSupport
    if(wear.length>=limits.wear&&rumble.length>=limits.rumble)break;
   }
  }
- return {wear,rumble,signs:planSigns(roads,bounds,safeSupport,limits)};
+ // OSM links have source pavement, but the older streets bake omitted all
+ // painted ramp edges. Add only paint supported by the mapped pavement.
+ // No paint across merge mouths: skip where another carriageway overlaps the stripe.
+ const overlap=(line,p)=>roads.some(other=>other!==line&&nearest(other,p)?.d<other.half+.18);
+ for(const l of [...roads].sort((a,b)=>Number(b.f.tags.highway.endsWith('_link'))-Number(a.f.tags.highway.endsWith('_link')))){
+  const tag=l.f.tags,link=tag.highway.endsWith('_link'),one=['yes','1','true','-1'].includes(tag.oneway);
+  if(!one)continue;
+  for(const q of l.segments){
+   if(Math.max(q.a[0],q.b[0])+l.half<bounds[0]||Math.min(q.a[0],q.b[0])-l.half>bounds[2]||Math.max(q.a[1],q.b[1])+l.half<bounds[1]||Math.min(q.a[1],q.b[1])-l.half>bounds[3])continue;
+   for(let k=Math.max(q.start,Math.ceil(q.start/3)*3);k<q.start+q.len&&markings.length<limits.markings;k+=3){
+    const a=at(l,k),b=at(l,Math.min(q.start+q.len,k+3));if(!a||!b||b.s-a.s<.35)continue;
+    if(k<5||b.s>l.length-5)continue;
+    for(const side of [-1,1]){
+      // Shoulders are representative widths where pavement tags give no
+      // dimensions. Keep the original lane polygon intact; only extend a
+      // narrow clear verge and never extend through other paved surfaces.
+      const ext=link?.62:side===1?.72:1.50,point=(v,o)=>[v.x-v.dy*o,v.y+v.dx*o];
+      if(shoulders.length<limits.shoulders&&k>12&&b.s<l.length-12&&
+         [a,at(l,(a.s+b.s)/2),b].every(v=>safeSupport(...point(v,side*(l.half+ext)))&&safeSupport(...point(v,side*(l.half+ext*.65+.25))))){
+        const inner=side*(l.half-.045),outer=side*(l.half+ext);
+        const edge=clipped([offsetPoint(a,inner,0),offsetPoint(a,outer,1),offsetPoint(b,outer,1),offsetPoint(b,inner,0)],bounds);
+        if(edge.length>=3)shoulders.push(edge);
+      }
+      if(!link&&side===-1)continue;
+      const o=side*(l.half-.2),p=[a.x-a.dy*o,a.y+a.dx*o],r=[b.x-b.dy*o,b.y+b.dx*o];
+      if(overlap(l,p)||overlap(l,r))continue;
+      const pts=strip(a,b,o,.14,bounds,onRoad);
+      if(pts&&markings.length<limits.markings)markings.push({pts,kind:side===1?'yellow':'white',alpha:1,way:l.f.id});
+    }
+   }
+  }
+ }
+ return {wear,rumble,markings,shoulders,signs:planSigns(roads,bounds,safeSupport,limits)};
 }
 // End-joint render positions for mapped road bridge extent only. Expansion
 // joints themselves are representative; do not assert measured locations.

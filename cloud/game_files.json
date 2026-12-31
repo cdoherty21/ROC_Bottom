@@ -97,6 +97,7 @@
   "/vendor/rapier.LICENSE.txt": "vendor/rapier.LICENSE.txt",
   "/mapillary_street_points.mjs": "mapillary_street_points.mjs",
   "/mapillary_signal_heads.mjs": "mapillary_signal_heads.mjs",
+  "/osm_junction_controls.mjs": "osm_junction_controls.mjs",
   "/tire_fx3d.js": "tire_fx3d.js",
   "/tire_fx_core.mjs": "tire_fx_core.mjs",
   "/open_world.js": "open_world.js",
