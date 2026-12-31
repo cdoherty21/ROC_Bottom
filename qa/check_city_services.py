@@ -29,7 +29,7 @@ try:
      T.cars=[];T.peds=[];T.nextCarSpawn=0;T.nextRetire=0;
      let found=null,counts={peakCars:0,peakPeds:0};
      for(let i=0;i<3200;i++){svcQA.old(.1,{...C,hour});counts.peakCars=Math.max(counts.peakCars,T.cars.length);counts.peakPeds=Math.max(counts.peakPeds,T.peds.length);found=T.cars.find(c=>c.service===role);if(found)break;}
-     if(!found)throw Error('No source-eligible service arrival: '+role);
+     if(!found)throw Error('No source-eligible service arrival: '+role+' '+JSON.stringify({player:C.player,target:T.populationTarget,carSlots:T.localCarDemand(C.player).slots.length,sites:T.serviceSites.length,carCount:T.cars.length,eligible:T.localCarDemand(C.player).slots.filter(s=>s.e.highway==='residential'&&s.e.len>40).length}));
      R.setView({x:found.x-8*Math.cos(found.heading)-5*Math.sin(found.heading),y:found.y-8*Math.sin(found.heading)+5*Math.cos(found.heading),altitude:R.vehicleGroundAt(found.x,found.y)+2.6,yaw:Math.atan2(-Math.cos(found.heading),Math.sin(found.heading)),pitch:.04,fov:67});
      return {...counts,role,hour,sites:T.serviceSites.length,car:{id:found.id,x:found.x,y:found.y,kind:found.kind,heading:found.heading},target:T.populationTarget};}""",{'role':role,'hour':hour})
    report['scenes'].append(result);print(result,flush=True)

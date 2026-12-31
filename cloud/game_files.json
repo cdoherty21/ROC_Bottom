@@ -467,5 +467,6 @@
   "/audio/field/crumple-2.mp3": "audio/field/crumple-2.mp3",
   "/audio/field/crumple-3.mp3": "audio/field/crumple-3.mp3",
   "/audio/field/sapling-snap.mp3": "audio/field/sapling-snap.mp3",
-  "/audio/field/meter-fall.mp3": "audio/field/meter-fall.mp3"
+  "/audio/field/meter-fall.mp3": "audio/field/meter-fall.mp3",
+  "/greg_depot.mjs": "greg_depot.mjs"
 }

@@ -820,6 +820,24 @@ export class Traffic {
     }
     return fallback;
   }
+  // Service arrivals use a bounded shortlist of the same public-road slots,
+  // rather than hoping a regular AADT-weighted arterial arrival is suitable.
+  pickServiceSpot(P,ctx){
+    if(!this.regional||this.cars.filter(c=>c.service).length>=2)return null;
+    const active=this.cars.map(c=>c.service),{slots}=this.localCarDemand(P);
+    let best=null;
+    for(const slot of slots){
+      const {p,e,s}=slot,d=Math.hypot(p.x-P.x,p.y-P.y);
+      if(d<32||d>119||s<9||s>e.len-9)continue;
+      const role=serviceRoleAt(e,p,this.hour,this.serviceSites,active);
+      if(!role||!this.carSpawnClear(p,ctx,role==='school'?15:12))continue;
+      const half=role==='school'?6.2:3.1;
+      if(![-half,half].every(offset=>{const x=p.x+Math.cos(p.heading)*offset,y=p.y+Math.sin(p.heading)*offset;return ctx.hidden(x,y)&&ctx.carSpawnAllowed?.(x,y)!==false&&ctx.carPathAllowed?.(x,y,p.heading,role==='school')!==false;}))continue;
+      const ahead=lanePoint(e,Math.min(e.len,s+25),laneFor(e,slot.laneIndex),along),score=(ctx.hidden(ahead.x,ahead.y)?0:30)-Math.abs(d-65);
+      if(!best||score>best.score)best={...slot,role,score};
+    }
+    return best;
+  }
   // Through routes favour the same street and main roads. Service alleys are
   // occasional destinations, not the default path. Existing pedestrian routing is separate.
   nextCarEdge(e) {
@@ -1150,10 +1168,10 @@ export class Traffic {
       if (retiring) { this.cars.splice(this.cars.indexOf(retiring), 1); this.nextRetire = this.t + 1.2; }
     } else if (carCount < maxCars && this.t >= (this.nextCarSpawn || 0)) {
       this.nextCarSpawn = this.t + .35;
-      const spot = this.pickCarSpot(P, ctx);
+      const spot = this.pickServiceSpot(P,ctx)||this.pickCarSpot(P, ctx);
       if (spot) {
         const {e, s, p, laneIndex} = spot;
-        const serial=this.nextId++,id='car'+serial,service=this.regional?serviceRoleAt(e,p,this.hour,this.serviceSites,this.cars.map(c=>c.service)):null,kind=service==='mail'?'van':service==='school'?'bus':TRAFFIC_MIX[serial%TRAFFIC_MIX.length];
+        const serial=this.nextId++,id='car'+serial,service=spot.role||null,kind=service==='mail'?'van':service==='school'?'bus':TRAFFIC_MIX[serial%TRAFFIC_MIX.length];
         this.cars.push({id,kind,service,serviceNext:this.t+8,fuelLitres:initialFuel(kind,this.fuelSeed+':'+id),e,s,laneIndex,speed:Math.min(5,e.speed*.5),
           pace: .85 + this.carRand() * .15, wait: 0, ...p, color: Math.floor(this.carRand() * 20)});
       }
