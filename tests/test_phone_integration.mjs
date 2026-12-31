@@ -6,11 +6,12 @@ import fs from 'node:fs';
 import {Story,canReach,STORY_KEY} from '../story_core.mjs';
 import {CAST,STORY_SITES,CAMPAIGN} from '../story_campaign.mjs';
 import {STORY_CATALOG,missionMenu,selectableMission} from '../story_menu.mjs';
+import {ACT_ONE,ACT_ONE_KEY,ACT_ONE_SITES,ACT_ONE_CINEMATICS,actOneBalance} from '../story_act_one.mjs';
 import {SocialWorld,SOCIAL_CONTACTS,socialAvailable,SOCIAL_KEY} from '../social_world.mjs';
 import {PhoneApps,PHONE_SHELL,PHONE_CSS,phoneTitle} from '../phone_ui.mjs';
 const events={},all={};
 function el(){
- const callbacks={};return {innerHTML:'',hidden:false,scrollTop:0,attributes:{},classList:{toggle(){}},focus(){},blur(){},
+ const callbacks={};return {innerHTML:'',hidden:false,scrollTop:0,attributes:{},classList:{toggle(){},remove(){}},focus(){},blur(){},
   setAttribute(k,v){this.attributes[k]=v},append(){},querySelector(sel){return all[sel]??=el()},querySelectorAll(){return []},
   addEventListener(k,cb){callbacks[k]=cb},emit(k,e){callbacks[k](e)}};
 }
@@ -20,7 +21,7 @@ class Mesh {constructor(){this.rotation={};this.position={set(){}};this.userData
 class Group extends Mesh {}
 class Geo {rotateX(){return this}}
 const THREE={Group,Mesh,RingGeometry:Geo,ConeGeometry:Geo,CylinderGeometry:Geo,MeshBasicMaterial:Geo,MeshStandardMaterial:Geo};
-const ctx=vm.createContext({Story,canReach,CAST,STORY_SITES,STORY_CATALOG,missionMenu,selectableMission,PhoneApps,PHONE_SHELL,PHONE_CSS,phoneTitle,SocialWorld,SOCIAL_CONTACTS,socialAvailable,THREE,document,
+const ctx=vm.createContext({Story,canReach,CAST,STORY_SITES,ACT_ONE,ACT_ONE_KEY,ACT_ONE_SITES,ACT_ONE_CINEMATICS,actOneBalance,STORY_CATALOG,missionMenu,selectableMission,PhoneApps,PHONE_SHELL,PHONE_CSS,phoneTitle,SocialWorld,SOCIAL_CONTACTS,socialAvailable,THREE,document,
  addEventListener:(n,cb)=>events[n]=cb,console,Math,Date});
 const code=fs.readFileSync(new URL('../story3d.js',import.meta.url),'utf8').replace(/^import .*;$/gm,'').replace('export function createStory','function createStory');
 const socialCode=fs.readFileSync(new URL('../social_world_ui.mjs',import.meta.url),'utf8').replace(/^import .*;$/gm,'').replace('export function createSocialLayer','function createSocialLayer');
@@ -37,12 +38,12 @@ assert.equal(layer.phoneOpen,false);shortcut();assert.equal(layer.phoneOpen,true
 shortcut();assert.equal(layer.phoneOpen,false,'K closes the phone as well as opens it');
 assert(layer.open());assert.match(content.innerHTML,/Messages/);assert.match(content.innerHTML,/16:30/);assert.match(content.innerHTML,/My Garage/);
 const trigger=(action,arg='',tab='')=>layer.phone.emit('click',{target:{closest:()=>({dataset:{tab,action,arg}})}});
-trigger('tab','mission');assert.match(content.innerHTML,/Story Bible campaign is being built/);trigger('accept');assert.equal(memory.has(STORY_KEY),false);
+trigger('tab','mission');assert.match(content.innerHTML,/Start or resume Act I/);trigger('accept');assert.equal(memory.has(STORY_KEY),false);
 trigger('home');trigger('tab','inbox');trigger('thread','nico');assert.match(content.innerHTML,/Text message/);
 let prevented=false,stopped=false;events.keydown({key:'k',repeat:false,target:{matches:()=>true},preventDefault(){prevented=true},stopImmediatePropagation(){stopped=true}});
 assert.equal(layer.phoneOpen,true);assert.equal(prevented,false);assert.equal(stopped,true);
 events.keydown({key:'Escape',repeat:false,target:{matches:()=>true},preventDefault(){},stopImmediatePropagation(){}});assert.equal(layer.phoneOpen,false);
-layer.enable(true);assert.equal(layer.enabled,false);assert.equal(memory.has(STORY_KEY),false);
+layer.enable(true);assert.equal(layer.enabled,true);assert.match(content.innerHTML,/Morning Shift/);assert.equal(memory.has(STORY_KEY),false);
 layer.open();trigger('tab','maps');trigger('place-route','dispatch');assert.equal(layer.phoneOpen,false);assert.equal(routes.at(-1).name,STORY_SITES.dispatch.label);
 layer.enable(false);assert(layer.open());assert.match(content.innerHTML,/Browser/);assert.equal(layer.story.state.active,false);
 playing=false;layer.close();assert(!layer.open());console.log('Story phone event wiring: free roam, mission accept, keypad typing, GPS, close and title guard passed.');
@@ -51,7 +52,7 @@ playing=false;layer.close();assert(!layer.open());console.log('Story phone event
 // the normal checkpoint or awarding its campaign reward.
 playing=true;const oldSave=JSON.stringify({v:1,index:2,step:1,active:true,work:0});memory.set(STORY_KEY,oldSave);const normalSave=memory.get(STORY_KEY);
 const hiddenLegacy=ctx.createStory({root:new Group(),store,player:()=>({ready:true,x:0,y:0,driving:false}),gps:{navigate(){},clear(){}},say(){},toast(){},loaded:()=>false,groundAt:()=>0,keys:new Set(),canOpen:()=>true,isPlaying:()=>playing});
-hiddenLegacy.enable(true);assert.equal(hiddenLegacy.enabled,false);hiddenLegacy.save();assert.equal(memory.get(STORY_KEY),normalSave);
+hiddenLegacy.enable(true);assert.equal(hiddenLegacy.enabled,true);hiddenLegacy.save();assert.equal(memory.get(STORY_KEY),normalSave);assert.equal(hiddenLegacy.story.mission.id,1);assert.equal(hiddenLegacy.story.state.index,0);assert(memory.has(ACT_ONE_KEY));
 const replay=ctx.createStory({root:new Group(),store,previewMission:CAMPAIGN[2],player:()=>({ready:true,x:0,y:0,driving:false}),gps:{navigate(){},clear(){}},say(){},toast(){},loaded:()=>false,groundAt:()=>0,keys:new Set(),canOpen:()=>true,isPlaying:()=>playing});
 replay.enable(true);assert.match(content.innerHTML,/The Irondequoit Estate/);
 assert.match(content.innerHTML,/Progress and rewards are not saved/);assert.match(content.innerHTML,/staging preview/i);

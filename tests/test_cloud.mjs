@@ -153,8 +153,9 @@ const chartRoute=async(end)=>chartWindow.fetch('/api/gps/route?start='+encodeURI
 assert.equal((await chartRoute([90,0])).status,200);
 assert.equal((await chartRoute([12166,-6557])).status,400);
 const {STORY_SITES}=await import('../story_sites.mjs');
+const {ACT_ONE_SITES}=await import('../story_act_one.mjs');
 const scopeMap=new guardWindow.RegionMap(JSON.parse(fs.readFileSync('cloud/roc_region.json','utf8')));
-for(const [name,site] of Object.entries(STORY_SITES))for(const point of [site.road,site.walk])assert(scopeMap.contains(...point),'story staging remains in bounds: '+name);
+for(const [name,site] of Object.entries({...STORY_SITES,...ACT_ONE_SITES}))for(const point of [site.road,site.walk])assert(scopeMap.contains(...point),'story staging remains in bounds: '+name);
 // Fake clock + real shipped controller: both art and caption advance inside
 // the same seven-second callback. Reopen, respawn, no artwork and reduced motion.
 const store = new Map(), sessionStorage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)};
