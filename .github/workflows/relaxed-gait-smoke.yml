@@ -1,0 +1,51 @@
+name: Actual relaxed walk, jog and sprint
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: roc-relaxed-gait-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  actual-browser:
+    if: github.head_ref == 'dot/relaxed-walk'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 20
+      - uses: actions/checkout@v4
+        with:
+          ref: 566ffa484138edbf174a5183c1ed1ce5dc649ded
+          path: work/live
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Stage candidate and identical pre-change runtime on pinned regional map
+        run: |
+          python -m pip install playwright
+          if ! command -v google-chrome && ! command -v chromium; then python -m playwright install chromium; fi
+          git fetch origin 4793a02834bae5f957d0fab4e85dd8a29d2fcdaf --depth=1
+          git fetch origin 8cc3c8ef95c2264d233eee97dbf2318ebef4c3f9 --depth=1
+          git worktree add --detach work/baseline 8cc3c8ef95c2264d233eee97dbf2318ebef4c3f9
+          mkdir -p work/baseline/work
+          ln -s "$PWD/work/live" work/baseline/work/live
+          (cd work/baseline && python qa/stage_published_runtime.py)
+          python qa/stage_published_runtime.py
+      - name: Compare actual keyboard gaits and rendered foot contact
+        run: |
+          python -u qa/check_character_motion.py work/baseline/work/main-fixture qa-gait-output/before --baseline
+          python -u qa/check_character_motion.py work/main-fixture qa-gait-output/after
+          python qa/compare_character_motion.py qa-gait-output/before/trace.json qa-gait-output/after/trace.json --assert | tee qa-gait-output/measurements.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: actual-relaxed-gait
+          path: qa-gait-output
+          retention-days: 1
+          if-no-files-found: ignore
