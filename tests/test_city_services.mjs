@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {roadGraph,Traffic,along,serviceRoleAt,serviceStopAt} from '../gameplay.js';
+import {roadGraph,Traffic,along,serviceRoleAt,serviceStopAt,CITY_SERVICE,serviceOnDuty} from '../gameplay.js';
 import {lanePoint} from '../traffic_motion.mjs';
 const g=roadGraph([{id:'r',points:[[0,0],[240,0]],highway:'residential',oneway:true,driveTags:{lanes:'1'}}]),e=g.edges[0];
 const sites=[{kind:'school',x:80,y:8},{kind:'home',x:60,y:20}];
@@ -25,3 +25,36 @@ for(let i=0;i<1000;i++){
 assert.ok(stopped&&walked&&returned&&resumed,JSON.stringify({stopped,walked,returned,resumed,cars:t.cars,peds:t.peds.length},(k,v)=>k==='e'?undefined:v));
 assert.ok(maxPeds<=3&&maxCars<=1);
 console.log({stopped,walked,returned,resumed,maxPeds,maxCars});
+
+// Role variety is proven over deterministic fictional arrival serials and
+// seasons, not real municipal routes. All share the original ambient cap.
+const seen=new Set(),seasons=['spring','summer','fall','winter'];
+for(const season of seasons)for(let serial=3;serial<300;serial+=3){
+ const role=serviceRoleAt(e,{x:65,y:0},11,[...sites,{kind:'commerce',x:65,y:9},{kind:'park',x:66,y:10}],['mail'],{serial,season,weather:season==='winter'?'snow':'sun'});
+ if(role)seen.add(role);
+}
+for(const role of ['refuse','parcel','supply','construction','utility','landscaping','parks','tow','ambulance','fire','sweeper','leaf','salt'])assert.ok(seen.has(role),'Missing role '+role);
+assert.equal(serviceRoleAt(e,{x:65,y:0},11,sites,['mail','school'],{serial:3,season:'summer'}),null);
+console.log('Fictional service role variety', [...seen].sort().join(', '));
+
+const roleRuns={};
+for(const [role,config] of Object.entries(CITY_SERVICE)){
+ const season=role==='salt'?'winter':role==='sweeper'?'spring':role==='leaf'?'fall':'summer',hour=role==='school'?8:11,weather=role==='salt'?'snow':'sun';
+ const tt=new Traffic(g,{maxCars:1,maxPeds:3,regional:true,seed:19});
+ tt.serviceSites=sites;const c={...lanePoint(e,30,0,along),id:'car1',kind:config.kind,service:role,serviceNext:0,e,s:30,speed:5,pace:1,fuelLitres:30,wait:0};
+ tt.cars=[c];const cctx={...ctx,hour,season,weather};let dwell=false,walk=false,returned=false,resumed=false,workers=0,max=0;
+ for(let i=0;i<1000;i++){
+  tt.update(.05,cctx);workers=Math.max(workers,tt.peds.filter(p=>p.state==='service').length);max=Math.max(max,tt.peds.length);
+  if(c.serviceDwell>0)dwell=true;if(tt.peds.some(p=>p.state==='service'&&p.motion>0))walk=true;
+  if(walk&&tt.peds.every(p=>p.state!=='service'))returned=true;
+  if(dwell&&c.serviceDwell<=0&&c.speed>1){resumed=true;break;}
+  if(!config.dwell&&c.s>60){resumed=true;break;}
+ }
+ assert.ok(resumed,role+' vehicle did not travel');
+ if(config.dwell)assert.ok(dwell,role+' did not stop');
+ if(config.worker)assert.ok(walk&&returned,role+' worker did not finish');
+ assert.ok(max<=3&&workers<=1,role+' actor cap exceeded');roleRuns[role]={dwell,walk,returned,resumed,max,workers};
+ assert.ok(serviceOnDuty(role,hour,season,weather));
+}
+assert.ok(!serviceOnDuty('school',12,'summer','sun'));assert.ok(!serviceOnDuty('salt',11,'summer','snow'));assert.ok(!serviceOnDuty('leaf',11,'winter','snow'));
+console.log('All service role motion/duty tests',JSON.stringify(roleRuns));

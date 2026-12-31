@@ -20,7 +20,7 @@ import {NIGHT} from '/weather.js';
 import {BikeTraffic,bikeRoutes} from './cyclist_core.mjs';
 import {mappedAmbientVenue} from './ambient_stops.mjs';
 import {makeBike,poseBike} from './cyclist3d.js';
-import {Nav, Companion, Missions, roadGraph, footGraph, CrowdBudget, Traffic, Arsenal, wheelPick, Loadout, WHEEL, DRIVABLE, ROAD_HALF, LANE} from '/gameplay.js';
+import {Nav, Companion, Missions, roadGraph, footGraph, CrowdBudget, Traffic, CITY_SERVICE, serviceGreeting, Arsenal, wheelPick, Loadout, WHEEL, DRIVABLE, ROAD_HALF, LANE} from '/gameplay.js';
 import {createPolice} from '/police_world.js';
 import {wantedHUD} from '/police.js';
 import {Junctions3D} from '/junctions3d.js';
@@ -118,7 +118,7 @@ function pedModel(i, actorId, persona) {
 // after locomotion, so leaving the activity smoothly returns to the base pose.
 const pedPhoneGeo=new THREE.BoxGeometry(.066,.124,.012),pedPhoneCase=mat(0x25272a),pedPhoneScreen=mat(0x6b8a9d,{emissive:0x223345,emissiveIntensity:.4});
 function pedGesture(g,p,d,dt) {
-  const u=g.userData, r=u.pedRig, active=p.act==='phone' && d<35;
+  const u=g.userData, r=u.pedRig, phone=p.act==='phone'&&d<35, working=p.state==='service'&&p.serviceTask&&d<35,active=phone||working;
   u.phoneBlend=(u.phoneBlend||0)+((active?1:0)-(u.phoneBlend||0))*(1-Math.exp(-dt*7));
   if(!r||u.phoneBlend<.02){if(u.phone)u.phone.visible=false;return;}
   if(!u.arm) {
@@ -134,7 +134,8 @@ function pedGesture(g,p,d,dt) {
   const S=upper.getWorldPosition(new THREE.Vector3()),E=fore.getWorldPosition(new THREE.Vector3()),H=hand.getWorldPosition(new THREE.Vector3());
   const a=S.distanceTo(E),b=E.distanceTo(H);
   if(a<.05||b<.05)return;
-  const target=g.localToWorld(new THREE.Vector3(.15,1.32,-.32)), axis=target.clone().sub(S),len=Math.min(a+b-.01,Math.max(Math.abs(a-b)+.01,axis.length()));
+  const workY=working?(p.serviceTask.phase==='wait'?1.03+.08*Math.sin(p.serviceTask.left*5):.88):1.32;
+  const target=g.localToWorld(new THREE.Vector3(working?.28:.15,workY,working?-.21:-.32)), axis=target.clone().sub(S),len=Math.min(a+b-.01,Math.max(Math.abs(a-b)+.01,axis.length()));
   axis.normalize();target.copy(S).addScaledVector(axis,len);
   const bend=new THREE.Vector3(.5,-1,.1).transformDirection(g.matrixWorld); bend.addScaledVector(axis,-bend.dot(axis)).normalize();
   const along=(a*a-b*b+len*len)/(2*len), height=Math.sqrt(Math.max(0,a*a-along*along));
@@ -148,7 +149,8 @@ function pedGesture(g,p,d,dt) {
   };
   aim(upper,fore,elbow);aim(fore,hand,target);
   if(!u.phone){const phone=new THREE.Mesh(pedPhoneGeo,[pedPhoneCase,pedPhoneCase,pedPhoneCase,pedPhoneCase,pedPhoneScreen,pedPhoneCase]);g.add(phone);u.phone=phone;}
-  u.phone.visible=active||blend>.25;
+  u.phone.visible=phone||(blend>.25&&!working);
+  if(working&&u.serviceTool){u.serviceTool.position.copy(g.worldToLocal(hand.getWorldPosition(new THREE.Vector3())));u.serviceTool.position.z-=.09;}
   u.phone.position.copy(g.worldToLocal(hand.getWorldPosition(new THREE.Vector3())));u.phone.position.z-=.056;u.phone.position.y+=.018;u.phone.rotation.x=-.88;
 }
 // Police officers: the same rig in a navy uniform (generic, no real department's insignia).
@@ -202,8 +204,8 @@ export function createOpenWorld(api) {
     roadSig=sig;
     const roads = [], footpaths=[], highways=[], bikeFeatures=[], seen = new Set(),stations=new Map(),venues=new Map(),serviceSites=new Map();
     for (const c of chunks.values()) for (const f of c.features) {
-      if(!serviceSites.has(f.id)&&f.points?.length&&(['school','house','detached','residential','semidetached_house'].includes(f.tags?.building)||f.tags?.amenity==='school')){
-        const pp=f.points; const kind=f.tags?.building==='school'||f.tags?.amenity==='school'?'school':'home';
+      if(!serviceSites.has(f.id)&&f.points?.length&&(['school','house','detached','residential','semidetached_house'].includes(f.tags?.building)||f.tags?.amenity==='school'||f.tags?.leisure==='park'||f.tags?.shop||['restaurant','cafe','fast_food'].includes(f.tags?.amenity))){
+        const pp=f.points; const kind=f.tags?.building==='school'||f.tags?.amenity==='school'?'school':f.tags?.leisure==='park'?'park':f.tags?.shop||['restaurant','cafe','fast_food'].includes(f.tags?.amenity)?'commerce':'home';
         const x=pp.reduce((a,q)=>a+q[0],0)/pp.length,y=pp.reduce((a,q)=>a+q[1],0)/pp.length;
         if(Number.isFinite(x)&&Number.isFinite(y))serviceSites.set(f.id,{kind,x,y});
       }
@@ -806,7 +808,11 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     if (!me.swimming && !me.action && car.placed && Math.hypot(me.x - car.x, me.y - car.y) < Math.max(3.6,carDims.len/2+1.2)) { startApproach(); return true; }
     // The selected traffic driver remains visible until the fictional occupied-entry animation completes.
     const tc = traffic.cars.filter(c => Math.hypot(me.x - c.x, me.y - c.y) < 3.6).sort((a, b) => Math.hypot(me.x - a.x, me.y - a.y) - Math.hypot(me.x - b.x, me.y - b.y))[0];
-    if(tc?.service&&!me.swimming&&!me.action){say([tc.service==='mail'?'Postal carrier: Just making my rounds.':'School bus driver: Everyone stay safe out there.'],5);return true;}
+    if(tc?.service&&!me.swimming&&!me.action){
+      if(tc.speed<.4&&me.grounded){if((tc.lastGreeting??-1000)+9>traffic.t)return true;tc.lastGreeting=traffic.t;if(!sideLayer.offerFromWorker?.(tc.service,{x:tc.x,y:tc.y,z:tc.z}))say([CITY_SERVICE[tc.service].label+': '+serviceGreeting(tc.service)],5);}
+      else toast('Wait for the service vehicle to stop before talking.');
+      return true;
+    }
     if (tc && !me.swimming && !me.action) {
       archiveOwnedRide();traffic.cars.splice(traffic.cars.indexOf(tc), 1);
       Object.assign(car, {x: tc.x, y: tc.y, z: tc.z ?? vehicleGroundAt(tc.x, tc.y, me.z + .6), heading: tc.heading, speed: 0, steer: 0, vx: 0, vy: 0, r: 0, health: 100, placed: true}); wreckSaid = false;
@@ -821,7 +827,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     const shop = shopAt(SHOPS, me.x, me.y, 3.5); if (shop) { openShop(shop); return true; }
     // Talk to the pedestrian in front (what they say depends on who they are, the weather, and what they saw).
     const pt = inReach(me.x, me.y, me.heading, 2.4, .3).find(t => t.kind === 'ped');
-    if (pt && traffic.talkTo(pt.p, me)) { say([pt.p.persona==='mailCarrier'?'Postal carrier: Morning! Just making my rounds.':greeting(pt.p, {rain: api.world?.().rain, hour: api.world?.().hour, seed: idNum(pt.p.id) + Math.floor(performance.now() / 9000)})], 5); return true; }
+    if (pt && traffic.talkTo(pt.p, me)) { if(pt.p.serviceRole&&sideLayer.offerFromWorker?.(pt.p.serviceRole,{x:pt.p.x,y:pt.p.y,z:walkGroundAt(pt.p.x,pt.p.y)}))return true; say([pt.p.serviceRole?CITY_SERVICE[pt.p.serviceRole].label+': '+serviceGreeting(pt.p.serviceRole):greeting(pt.p, {rain: api.world?.().rain, hour: api.world?.().hour, seed: idNum(pt.p.id) + Math.floor(performance.now() / 9000)})], 5); return true; }
     const lore = (DATA.lore || []).map(l => ({...l, d: Math.hypot(me.x - l.x, me.y - l.y)})).filter(l => l.d < 3).sort((a, b) => a.d - b.d)[0];
     if (lore) {
       const key = 'lore:' + lore.id, first = !missions.state.collected.includes(key);
@@ -1811,14 +1817,14 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       traffic.update(dt, {player: {x: me.x, y: me.y}, viewer:{...viewDir(),aspect:camera.aspect,fov:camera.fov}, pedCap:Math.max(LOW?12:26,basePeds-reduction*2)-cyclists.actors.length, carCap:Math.max(LOW?9:22,baseCars-reduction), obstacles, hidden, carMotionAllowed:trafficMotionAllowed, carPathAllowed:(x,y,h=0,bus=false)=>{
         const clear=(a,b)=>{const surface=api.sidewalkAt?.(a,b);return loaded(a,b)&&(surface==='vehicle'||surface==null&&!!roadAt(a,b))&&!colliderHit(a,b,groundAt(a,b)+.6);};
         const w=bus?1.2:.85,s=Math.sin(h)*w,c=Math.cos(h)*w;return clear(x,y)&&clear(x+s,y-c)&&clear(x-s,y+c);
-      }, carSpawnAllowed: (x,y) => loaded(x,y) && !colliderHit(x,y,groundAt(x,y)+.7), commotion: [...commotion, ...scared], blocked: (x,y)=>walkBlocked(x,y)||cyclists.actors.some(b=>Math.hypot(x-b.x,y-b.y)<.9), sidewalk:pedSidewalk, ambientShops:plaquesPlaced?SHOPS.filter(sh=>sh.kind!=='courier'&&sh.lit):[], sirens: police.sirens, ...(api.world ? {density: api.world().density, rain: api.world().rain, hour:api.world().hour, day:api.world().day} : {})});
+      }, carSpawnAllowed: (x,y) => loaded(x,y) && !colliderHit(x,y,groundAt(x,y)+.7), commotion: [...commotion, ...scared], blocked: (x,y)=>walkBlocked(x,y)||cyclists.actors.some(b=>Math.hypot(x-b.x,y-b.y)<.9), sidewalk:pedSidewalk, ambientShops:plaquesPlaced?SHOPS.filter(sh=>sh.kind!=='courier'&&sh.lit):[], sirens: police.sirens, ...(api.world ? {density: api.world().density, rain: api.world().rain, hour:api.world().hour, day:api.world().day,season:api.world().season,weather:api.world().weather} : {})});
       for (const ev of traffic.events.splice(0)) if (ev.type === 'honk') { const d = camera.position, f = viewDir(), dx = ev.x - d.x, dy = ev.y + d.z, L = Math.hypot(f.x, f.y) || 1; blip('horn', {x: dx * f.y / L - dy * f.x / L, y: dx * f.x / L + dy * f.y / L}); }
       npcAudioTick(dt);
       police.update(dt);
       junctions3d.update(dt, graph, traffic.t, me);
       const live = new Set();let closeContactBudget=3;
       for (const c of traffic.cars) {
-        live.add(c.id); const m = meshFor(carPool, c.id, () => c.service?serviceVehicleModel(c.service):trafficModel(c.kind || TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length], carColors[c.color], fleetVariant(c.kind || TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length],idNum(c.id)), LOW));
+        live.add(c.id); const m = meshFor(carPool, c.id, () => c.service?serviceVehicleModel(c.service,c.kind,fleetVariant(c.kind,idNum(c.id))):trafficModel(c.kind || TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length], carColors[c.color], fleetVariant(c.kind || TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length],idNum(c.id)), LOW));
         m.position.copy(V3(c.x, c.y, rideZ(c))); m.rotation.y = c.heading + Math.PI / 2; m.visible = true;
         const d2=m.position.distanceToSquared(camera.position);
         const close=m.userData.updateRange ? m.userData.updateRange(d2) : m;
@@ -1844,6 +1850,14 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
         live.add(p.id); const m = meshFor(pedPool, p.id, () => pedModel(p.look, null, p.persona));
         const d = Math.hypot(p.x - me.x, p.y - me.y);
         m.position.copy(V3(p.x, p.y, walkGroundAt(p.x, p.y)));
+        if(p.serviceRole&&!m.userData.serviceTool){
+          const role=p.serviceRole,parcel=['mail','parcel','supply','refuse'].includes(role);
+          const tool=new THREE.Group(),material=new THREE.MeshStandardMaterial({color:parcel?0xa58968:0xefaa2d,roughness:.9});
+          if(parcel){const b=new THREE.Mesh(new THREE.BoxGeometry(.27,.20,.21),material);tool.add(b);}
+          else {const b=new THREE.Mesh(new THREE.BoxGeometry(.17,.23,.10),material);tool.add(b);}
+          tool.position.set(.25,.91,-.22);m.userData.serviceTool=tool;m.add(tool);
+        }
+        if(m.userData.serviceTool)m.userData.serviceTool.visible=p.state==='service';
         // Skinned actor meshes deliberately disable per-mesh frustum culling.
         // A padded root sphere safely skips the entire *offscreen* rig while
         // retaining its simulation and assets; visible detail is untouched.
@@ -1880,7 +1894,12 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       else if (api.gregNear?.()) bits.push('<kbd>E</kbd> Greg’s Plow Palace workshop');
       else if (nearCar) bits.push('<kbd>E</kbd> drive');
       else if (!storyLayer.enabled && wh === 'available' && Math.hypot(me.x - S.stand.x, me.y - S.stand.y) < 6) bits.push('<kbd>E</kbd> talk to the white-hot stand');
-      else if (!shopOpen) { const sh = shopAt(SHOPS, me.x, me.y, 3.5); if (sh) bits.push(`<kbd>E</kbd> ${esc(sh.label)}${sh.lit ? '' : ' (closed)'}`); }
+      else if(!storyLayer.working&&!sideLayer.working){
+        const worker=traffic.peds.find(p=>p.serviceRole&&Math.hypot(p.x-me.x,p.y-me.y)<2.4&&p.state==='service');
+        const service=traffic.cars.find(c=>c.service&&c.speed<.4&&Math.hypot(c.x-me.x,c.y-me.y)<3.6);
+        if(worker||service){const role=worker?.serviceRole||service.service;bits.push('<kbd>E</kbd> talk · '+esc(CITY_SERVICE[role].label));}
+      }
+      if (!driving&&!nearCar&&!shopOpen) { const sh = shopAt(SHOPS, me.x, me.y, 3.5); if (sh) bits.push(`<kbd>E</kbd> ${esc(sh.label)}${sh.lit ? '' : ' (closed)'}`); }
       if (job) bits.push(`<b>Delivery</b> · ${esc(job.offer.to.address)} · ${jobClock(job.remaining)}${job.remaining < 0 ? ' late' : ''} · $${job.value}`);
       if (w.mag) bits.push(`${esc(w.label)} ${arsenal.reloading ? 'reloading…' : arsenal.ammo[w.id] + '/' + w.mag}`);
       const html = bits.join(' · ') + (heat != null ? `<div id="ow-heat"><i style="width:${heat.toFixed(0)}%"></i></div>` : '');

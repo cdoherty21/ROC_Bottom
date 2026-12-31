@@ -7,8 +7,8 @@ const transactions=new Map();
 const wallet=(id,cash)=>{const already=transactions.has(id);if(!already)transactions.set(id,cash);return {ok:true,already}};
 const activities=new Set(['SM06','SM07','SM08','SM10','SM11','SM12','SM13','SM14']);
 let core=new SideMissions(store,{activities,claimReward:wallet});
-assert.equal(SIDE_MISSIONS.length,18);
-assert.equal(new Set(SIDE_MISSIONS.map(x=>x.id)).size,18);
+assert.equal(SIDE_MISSIONS.length,23);
+assert.equal(new Set(SIDE_MISSIONS.map(x=>x.id)).size,23);
 assert.deepEqual(SIDE_MISSIONS.filter(m=>!sideAvailable(m,activities)).map(m=>m.id),[]);
 assert(!sideAvailable(sideById('SM12')));
 assert(!sideAvailable(sideById('SM06')));
@@ -40,18 +40,18 @@ function proofFor(s){return s.type==='choice'?{choice:s.correct??0}:s.type==='ac
 function runSteps(){let n=0;while(core.mission&&n++<50){const s=core.step,m=core.mission,view=s.look?{x:s.look[0]-s.at[0],y:s.look[1]-s.at[1]}:{x:1,y:0};assert(core.advance(context(s.at,{view}),pos(s.at),{id:m.id,step:core.progress,...proofFor(s)}));}assert(!core.mission,'run must terminate');}
 runSteps();
 for(const m of SIDE_MISSIONS.filter(m=>sideAvailable(m,activities)&&core.status(m.id)==='undiscovered')){
- assert(core.discover(m.id,context(m.at),pos(m.at)));
+ if(m.workerRoles){assert(!core.discoverFromWorker(m.id,context(m.at),pos(m.at),'school'));assert(!core.discoverFromWorker(m.id,context(m.at,{driving:true}),pos(m.at),m.workerRoles[0]));assert(core.discoverFromWorker(m.id,context(m.at),pos(m.at),m.workerRoles[0]));}else assert(core.discover(m.id,context(m.at),pos(m.at)));
  assert(core.defer(m.id));assert(core.accept(m.id));
  if(m.id==='SM06'){s=core.step;assert.equal(core.advance(context(s.at),pos(s.at),{id:m.id,step:0,success:false}).kind,'failedActivity');assert(core.fail());assert(!core.advance(context(s.at),pos(s.at),{id:m.id,step:0,success:true}));assert(core.retry());}
  runSteps();
 }
-assert.equal(core.totals().completed,18);assert.equal(transactions.size,18);
+assert.equal(core.totals().completed,23);assert.equal(transactions.size,23);
 assert.equal(memory.get('roc.story.v1'),'story-save');assert.equal(memory.get('roc.save.v1'),'player-save');
-assert.equal(new SideMissions(store,{activities,claimReward:wallet}).totals().completed,18);
+assert.equal(new SideMissions(store,{activities,claimReward:wallet}).totals().completed,23);
 assert.deepEqual(readSide('{bad'),{v:1,active:null,records:{}});
 assert(!nearSide({ready:true,x:0,y:0,z:10},{x:0,y:0,z:0}));
 assert(!frameAligned({x:0,y:0,view:{x:0,y:0}},{look:[1,0]}));
 const failedStore=new Map(), fs={getItem:k=>failedStore.get(k),setItem:(k,v)=>failedStore.set(k,v)};
 m=sideById('SM06');core=new SideMissions(fs,{activities,claimReward:()=>({ok:false})});core.discover(m.id,context(m.at),pos(m.at));core.accept(m.id);runSteps();assert.equal(core.status(m.id),'completed');assert.equal(core.totals().cash,0);
 core=new SideMissions(fs,{activities,claimReward:wallet});assert(core.claim(m.id));assert(!core.claim(m.id));assert.equal(core.totals().cash,m.reward);
-console.log('18 authored missions, 18 progression paths with supplied supported-activity registry, save separation, discovery, decline/reaccept, carried items, camera direction, minigame retry, idempotent wallet transaction and post-reload persistence passed.');
+console.log('23 authored missions, 23 progression paths with supplied supported-activity registry, save separation, discovery, decline/reaccept, carried items, camera direction, minigame retry, idempotent wallet transaction and post-reload persistence passed.');

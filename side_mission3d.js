@@ -41,7 +41,7 @@ export function createSideMissions(api){
  }
  function updateContact(ctx){
   contact=null;if(core.mission)return;
-  const candidates=SIDE_MISSIONS.filter(m=>core.available(m)&&core.status(m.id)!=='completed'&&distance(ctx,m.at)<35).sort((a,b)=>distance(ctx,a.at)-distance(ctx,b.at));
+  const candidates=SIDE_MISSIONS.filter(m=>!m.workerRoles&&core.available(m)&&core.status(m.id)!=='completed'&&distance(ctx,m.at)<35).sort((a,b)=>distance(ctx,a.at)-distance(ctx,b.at));
   for(const m of candidates){const t=resolve(m.at,'contact:'+m.id);if(!t)continue;contact=m;if(core.discover(m.id,ctx,t)){toast(m.title+' discovered · Talk to the local contact (E)',3200);selected=m.id;}break;}
  }
  function changed(ev){
@@ -59,6 +59,12 @@ export function createSideMissions(api){
   return true;
  }
  const complete=(ctx,t,extra={})=>changed(core.advance(ctx,t,{id:core.mission?.id,step:core.progress,...extra}));
+ function offerFromWorker(role,worker){
+  if(!isAllowed()||core.mission||!worker)return false;
+  const ctx=player(),offers=SIDE_MISSIONS.filter(m=>m.workerRoles?.includes(role)&&core.status(m.id)==='undiscovered').sort((a,b)=>distance(ctx,a.at)-distance(ctx,b.at));
+  for(const m of offers)if(core.discoverFromWorker(m.id,ctx,worker,role)){selected=m.id;toast(m.title+' discovered · Optional side activity',3500);openPhone?.();return true;}
+  return false;
+ }
  function interact(){
   if(!isAllowed()||!player().ready)return false;
   if(work)return true;
@@ -177,5 +183,5 @@ export function createSideMissions(api){
   }
   return true;
  }
- return {core,tick,interact,advanceWork,workPose,get working(){return !!work},hud,drawMap,render,act,closeView,setOpen(fn){openPhone=fn},cancel(){work=null;group.visible=false;if(actor)actor.visible=false;closeView()}};
+ return {core,tick,interact,offerFromWorker,advanceWork,workPose,get working(){return !!work},hud,drawMap,render,act,closeView,setOpen(fn){openPhone=fn},cancel(){work=null;group.visible=false;if(actor)actor.visible=false;closeView()}};
 }
