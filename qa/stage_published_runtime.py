@@ -21,4 +21,8 @@ if 'cloud/gps_core.js' in changed:
  p=out/'gps_core.js'
  if p.is_symlink():p.unlink()
  p.write_bytes((root/'cloud/gps_core.js').read_bytes())
+if 'cloud/touch.js' in changed:
+ p=out/'touch.js'
+ if p.is_symlink():p.unlink()
+ p.write_bytes((root/'cloud/touch.js').read_bytes())
 print('exact source overlay',subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),len(files),list(files.values()))

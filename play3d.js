@@ -38,7 +38,7 @@ import {SharedWorld} from '/shared3d.js';
 import * as Water from '/water3d.js';
 import {createOpenWorld} from '/open_world.js';
 import {parkingMarkings} from '/parking_layout.mjs';
-import {conformTerrainTriangle, terrainMeshHeight, barrierRing, spatialCells, cellItems} from '/road_grade_core.mjs';
+import {conformTerrainTriangle, terrainMeshHeight,seamCellTriangles,terrainNeedsSeamConform, barrierRing, spatialCells, cellItems} from '/road_grade_core.mjs';
 import {CHARACTER,COLLISION_GROUPS,capsuleHitsPrism,pointHitsPrism,polygonHitsPrism,ringBounds,hullRing,fixturePrism,sweepMove} from '/collision_core.mjs';
 import {createShell, worldFrameMode, createActorStartupGate} from '/game_shell.js';
 import {previewMissionFromQuery,normalStoryURL} from '/story_menu.mjs';
@@ -428,6 +428,8 @@ function present() {
   }
   KIT.night.value = NIGHT.value; tickForms(NIGHT.value);
   updateCrowns(WEATHER ? (WEATHER.targetNight ?? NIGHT.value) : 0); LITTER.visible = (WEATHER?.season || 'fall') === 'fall'; if (!LOW && me.ready) updateReflection(renderer, scene, camera, groundAt(me.x, me.y), REFLECT_ON); if (composer) { if (bloom) bloom.strength = .055 + .055 * NIGHT.value; composer.render(); } else renderer.render(scene, camera); }
+const rendererSize = new THREE.Vector2();
+let composerSizing=null;
 function resize() {
   renderDirty = true;
   const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -436,8 +438,18 @@ function resize() {
     const ratio=Math.min(cap,Math.max(cap*.7,currentPixelRatio));
     if(ratio!==currentPixelRatio){currentPixelRatio=ratio;renderer.setPixelRatio(ratio);}
   }
-  renderer.setSize(w, h, false);
-  if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); }
+  // ResizeObserver, startup and quality scaling can report the same size.
+  // Three's setSize writes canvas.width/height even at identical dimensions,
+  // which resets the drawing buffer. Never recreate it unless either the
+  // renderer's logical size or the real pixel dimensions changed.
+  const pr=renderer.getPixelRatio();renderer.getSize(rendererSize);
+  if(rendererSize.x!==w||rendererSize.y!==h||canvas.width!==Math.floor(w*pr)||canvas.height!==Math.floor(h*pr))renderer.setSize(w,h,false);
+  if(composer){
+    const old=composerSizing?.composer===composer?composerSizing:null;
+    if(!old||old.pr!==pr)composer.setPixelRatio(pr);
+    if(!old||old.w!==w||old.h!==h)composer.setSize(w,h);
+    composerSizing={composer,pr,w,h};
+  }
   camera.aspect = w / Math.max(1, h);
   camera.updateProjectionMatrix();
 }
@@ -897,7 +909,11 @@ function decodeTerrain(d) {
   for (let i = 0; i < cm.length; i++) h[i] = cm[i] / 100;
   // Regional DEM is sampled at 8m (legacy 16m): preserve every source sample even on Low.
   const coarse=!!d.coarseTerrain;
-  return {x0: d.origin[0], y0: d.origin[1], grid: d.grid, n: d.n, h, coarse, meshStep:coarse?1:QUALITY.terrainStep};
+  const fineEdges=coarse&&d.fine_edge_samples?{stride:QUALITY.terrainStep}:null;
+  if(fineEdges)for(const side of ['bottom','top','left','right']){
+    const edge=d.fine_edge_samples[side];if(edge?.grid===2&&edge.cm?.length===129)fineEdges[side]={grid:edge.grid,h:edge.cm.map(v=>v/100)};
+  }
+  return {x0: d.origin[0], y0: d.origin[1], grid: d.grid, n: d.n, h, coarse, meshStep:coarse?1:QUALITY.terrainStep,fineEdges};
 }
 // The 2 m LiDAR ground keeps lumps where buildings, cars and planters were filtered out of the point cloud;
 // the aerial photo stretched over them made flat lots and plazas look rough. A 3x3 median removes single-cell
@@ -1225,11 +1241,24 @@ function buildChunk(id, features, d, streets) {
   if (terrain) {
     // Keep native regional elevations on every profile; fine LiDAR keeps its existing stride.
     const step = terrain.meshStep, n = Math.floor((terrain.n - 1) / step) + 1, g = terrain.grid * step, H = terrain.h, N = terrain.n;
-    const pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2), idx = [];
+    const pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2), idx = [], extra=[],extraUV=[];
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i, x = x0 + i * g, y = y0 + j * g; pos.set(V(x, y, H[j * step * N + i * step]), k * 3); uv.set(uvOf(x, y), k * 2); }
-    for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; idx.push(a, a + 1, a + n + 1, a, a + n + 1, a + n); }
+    const fineVertices=terrain.fineEdges?new Map():null;
+    for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
+      const seam=fineVertices&&seamCellTriangles(terrain,i,j);
+      if(!seam){const a=j*n+i;idx.push(a,a+1,a+n+1,a,a+n+1,a+n);continue;}
+      for(const tri of seam)for(const [x,y,z] of tri){
+        const X=(x-x0)/g,Y=(y-y0)/g;
+        if(Number.isInteger(X)&&Number.isInteger(Y)){idx.push(Y*n+X);continue;}
+        const key=x+':'+y+':'+z;
+        if(!fineVertices.has(key)){fineVertices.set(key,n*n+extra.length/3);extra.push(...V(x,y,z));extraUV.push(...uvOf(x,y));}
+        idx.push(fineVertices.get(key));
+      }
+    }
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    const merged=(original,tail)=>{if(!tail.length)return original;const arr=new Float32Array(original.length+tail.length);arr.set(original);arr.set(tail,original.length);return arr;};
+    geo.setAttribute('position', new THREE.BufferAttribute(merged(pos,extra), 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(merged(uv,extraUV), 2));
     geo.setIndex(idx); geo.computeVertexNormals(); geo.computeBoundingSphere();
     support(add(geo, surface, false, true,true),'terrain');
   } else {
@@ -1399,11 +1428,11 @@ function buildChunk(id, features, d, streets) {
         let pieces=[[a,b,c]];
         if(terrain&&['road','sidewalk','parking','white','yellow','bike','crosswalk'].includes(surface.kind)){
           const heights=[a,b,c].map(pt=>meshHeight(...pt)),grid=terrain.grid*terrain.meshStep;
-          if(Math.max(...heights)-Math.min(...heights)>.32)pieces=conformTerrainTriangle([a,b,c],x0,y0,grid);
-        }else if(terrain&&surface.kind==='grass'&&turfNeedsConform([a,b,c],meshHeight,surface.lift??lift.grass)){
+          if(Math.max(...heights)-Math.min(...heights)>.32||terrainNeedsSeamConform(terrain,[a,b,c]))pieces=conformTerrainTriangle([a,b,c],x0,y0,grid,terrain);
+        }else if(terrain&&surface.kind==='grass'&&(turfNeedsConform([a,b,c],meshHeight,surface.lift??lift.grass)||terrainNeedsSeamConform(terrain,[a,b,c]))){
           // Existing turf overlays cut through the LiDAR diagonal on the
           // gorge bank, exposing dark facets. Split only risky grass triangles.
-          pieces=conformTerrainTriangle([a,b,c],x0,y0,terrain.grid*terrain.meshStep);
+          pieces=conformTerrainTriangle([a,b,c],x0,y0,terrain.grid*terrain.meshStep,terrain);
         }
         for(const [p,q,r] of pieces)builders[surface.kind]?.tri(xyz(p),xyz(q),xyz(r),up,uv(p),uv(q),uv(r));
       };
@@ -3371,7 +3400,7 @@ async function start() {
   const d = await fetch('/api/snapshot').then(r => r.json());
   if (!d.world) { if(SHELL)SHELL.bootFailed?.('World unavailable. Try again when the next game update is published.');else $('loading').textContent='World unavailable. Try again when the next game update is published.';return; }
   world = d.world; detail = d.detail; reliefInfo = d.relief || null; defectsInfo = d.defects || null;
-  streetHorizon=createStreetHorizon({scene,world,low:LOW,workstation:profileName==='Workstation',covered:photorealLandmark,grass:GROUND_PLAIN.color,nearTerrain:id=>terrains.get(id)});
+  streetHorizon=createStreetHorizon({scene,world,low:LOW,workstation:profileName==='Workstation',covered:(x,y)=>photorealLandmark(x,y),grass:GROUND_PLAIN.color,nearTerrain:id=>terrains.get(id)});
   detailSet = new Set(detail?.chunks || []);
   spawnPoint = d.spawn3d || world.spawn;
   if(sibleyTour && !REVIEW){
@@ -3405,7 +3434,7 @@ async function start() {
   // Default spawn is part of the published snapshot; start it immediately.
   // Saved/review positions are validated against the exact region first.
   if(!SAVE&&!REVIEW)primeStream(spawnPoint);
-  const modelIndex=initPhotoreal(scene, {low: LOW, extensions: renderer.extensions, viewDistance, changed: e => {
+  const modelIndex=initPhotoreal(scene, {low: LOW, extensions: renderer.extensions, context:renderer.getContext?.(), viewDistance, changed: e => {
     if (e.meta.landmark) streetHorizon?.refresh();
     if (e.key === 'sibley') { const clock = SHARED?.items?.find(it => it.p.id === 'lp.sibley-clock-tower'); if (clock) { clock.obj?.removeFromParent?.(); clock.obj = new THREE.Object3D(); } } // the model has its own
     placeCrowns(); renderer.shadowMap.needsUpdate = true; }});
@@ -3449,7 +3478,7 @@ async function start() {
   try {
     const data = gameplayData;
     if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, renderer, physics, physicsDrive:new RapierDriveAdapter(physics,preparePhysics), me, cam, keys, input, colliderHit, characterSolid, vehicleHullHit, walkGroundAt, vehicleGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
-      saveNow:writeSave, wardrobeReady:()=>actorWardrobeSettled, stream: () => stream, sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), audioSurfaceAt:(x,y,z)=>surfaceAt(x,y,z), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, storyPreview, busy: () => controlsLocked()||!!impactBody||inspector.open||!!SHELL?.paused||!!FLIGHT?.active, playing:()=>!!SHELL?.playing&&!SHELL?.paused&&!controlsLocked(), failureActive:()=>failure.active, failure:(kind,reset)=>kind==='flatlined'?failure.TriggerFlatlined(reset):failure.TriggerCuffed(reset), storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock:physicalKnock,
+      saveNow:writeSave, wardrobeReady:()=>actorWardrobeSettled, stream: () => stream, sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), audioSurfaceAt:(x,y,z)=>surfaceAt(x,y,z), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, storyPreview, busy: () => controlsLocked()||!!impactBody||inspector.open||!!SHELL?.paused||!!FLIGHT?.active, playing:()=>!!SHELL?.playing&&!SHELL?.paused&&!controlsLocked(), failureActive:()=>failure.active, failure:(kind,reset)=>kind==='flatlined'?failure.TriggerFlatlined(reset):failure.TriggerCuffed(reset), storyStart:site=>{if(!site?.road)return false;return respawnAt({x:site.road[0],y:site.road[1],name:site.label},['DAY ONE','Morning Shift & Commercial Freight'],()=>{OW?.story?.route();writeSave();},{strict:true});}, storyTime:(day,hour)=>{if(CLOCK&&Number.isFinite(hour)){CLOCK.hour=hour;CLOCK.day=Math.max(CLOCK.day,day-1);WEATHER?.setSky(skyAt(hour));skyT=2;}}, storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock:physicalKnock,
       world: () => ({day: CLOCK?.day ?? 0, hour: CLOCK?.hour ?? 19, rain: WEATHER?.kind === 'rain', weather: WEATHER?.kind, season: WEATHER?.season, night: NIGHT.value, density: density(CLOCK?.hour ?? 19)})});
   } catch (e) { console.warn('Open-world layer unavailable', e); }
   try {

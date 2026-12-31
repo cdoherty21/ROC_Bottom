@@ -757,6 +757,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     }
     if (k === 'tab') { if(!driving && !boarding&&!entering&&!shopOpen&&menu.hidden){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)openWheel('key');} return; }
     if (k === 'c' && !e.repeat && !driving) { menu.hidden = false; e.stopImmediatePropagation(); return; }
+    if(k==='j'&&!e.repeat&&storyLayer?.fighting&&!driving){if(arsenal.current!=='unarmed')arsenal.equip('unarmed');punch();e.preventDefault();e.stopImmediatePropagation();return;}
     if (k === 'q' && !e.repeat && arsenal.reload()) {if(!pistol.models.has(arsenal.current))soundCue('cloth');toast('Reloading…');}
     if (k === 'e' && !e.repeat && interact()) { e.stopImmediatePropagation(); e.preventDefault(); }
     if (driving && ['w', 'a', 's', 'd', ' ', 'h', 'arrowup','arrowdown','arrowleft','arrowright'].includes(k)) { e.preventDefault(); keys.add(k); e.stopImmediatePropagation(); }
@@ -957,6 +958,18 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     m.userData.anim.update(dt,{speed:0,heading:local.heading+da*emerge,grounded:true,vz:0,carAction:pose||{seat:1,bend:0,reach:0,pull:0,step:0}});
     if(stand&&emerge>.72&&pose?.seat<.10){m.updateMatrixWorld(true);m.userData.anim.plant?.(dt,(x,z)=>walkGroundAt(x,-z),{moving:0});}
   }
+  let storyPassenger=null;
+  function drawStoryPassenger(dt){
+    const who=storyLayer?.companion||(storyPassenger?.visible&&driving?'nico':null);
+    if(!who||!car.placed||(!driving&&!boarding)||api.failureActive?.()) {if(storyPassenger)storyPassenger.visible=false;return;}
+    if(!storyPassenger||(!storyPassenger.userData.pedRig?.skinned&&humanoidReady())){
+      if(storyPassenger){root.remove(storyPassenger);storyPassenger.traverse(o=>o.skeleton?.dispose());}
+      storyPassenger=pedModel(3,who);storyPassenger.name='story-passenger-'+who;storyPassenger.userData.anim?.setCharacterId?.(who);root.add(storyPassenger);
+    }
+    const eye=carBody.userData.eye||[.37,1.3,.2],p=vehiclePoint(car,-eye[0],eye[2]);
+    storyPassenger.position.copy(V3(p.x,p.y,car.z+Math.max(.08,eye[1]-1.10)));storyPassenger.rotation.y=car.heading-Math.PI/2;storyPassenger.visible=true;
+    storyPassenger.userData.anim?.update(dt,{speed:0,heading:car.heading,grounded:true,vz:0,carAction:{seat:1,bend:0,reach:0,pull:0,step:0}});
+  }
   function occupantLanding(stand) {
     // Keep the animated character on a valid open patch separate from the player.
     for(const f of [-1.8,1.8,-2.6,2.6]){
@@ -1058,7 +1071,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     entering=null;ow.autoMove=null;equipMotion=0;carBody.userData.setDoor?.(0);
   }
   function fire() {
-    if(api.failureActive?.() || boarding || driving || wheelOpen || me.swimming)return;equipMotion=0;
+    if(api.failureActive?.() || boarding || driving || wheelOpen || me.swimming)return;if(storyLayer?.fighting&&arsenal.current!=='unarmed'){toast('This scripted encounter is unarmed.');return;}equipMotion=0;
     if (arsenal.weapon.kind === 'melee') { punch(); return; }
     const pull = pullTrigger(arsenal), w = pull.fired;
     if (!w) { if (pull.result === 'dry') {if(pistol.models.has(arsenal.current))pistol.dry();else pistolSound('dry');} if (arsenal.reloading) toast('Reloading…'); return; }
@@ -1220,26 +1233,39 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     }});
   // Story loans reuse the same player vehicle holder/entry animation. Find a
   // real free street footprint before changing the current vehicle.
-  function assignStoryVehicle(kind){
+  function assignStoryVehicle(kind,token=null){
     if(driving||boarding||entering||me.swimming||!CLASSES[kind])return false;
     const dims=bodyDims(kind,0);let best=null;
-    for(const e of graph.edges)for(let i=1;i<e.pts.length;i++){
-      const [x,y]=e.pts[i-1],[u,v]=e.pts[i],len=Math.hypot(u-x,v-y);
-      if(len<dims.len+8||e.half<3.2)continue;
-      const dx=(u-x)/len,dy=(v-y)/len,offset=e.oneway?0:Math.min(LANE,e.half*.48);
-      for(const f of [.28,.5,.72]){
-        const a=x+dx*len*f+dy*offset,b=y+dy*len*f-dx*offset,d=Math.hypot(a-me.x,b-me.y);
-        if(d<5||d>65||!loaded(a,b))continue;
-        const heading=Math.atan2(dy,dx),score=d+Math.abs(len*f-len/2)*.15;
-        if(best&&score>=best.score)continue;
-        const origin={x:a,y:b,z:vehicleGroundAt(a,b)};
-        if(footprint(a,b,heading,dims,.20).some(([px,py])=>carSolid(px,py,origin)))continue;
-        best={x:a,y:b,z:origin.z,heading,score};
+    // Work from loaded public road segments. Test nearest segment fraction as
+    // well as midpoints, with full footprint, terrain and door-side clearance.
+    // Do not spawn into a building, active traffic, a private road or the player.
+    for(const e of graph.edges){
+      const tags=e.driveTags||{};
+      if(!['residential','tertiary','secondary','unclassified','service','living_street'].includes(e.highway)||e.half<3.2||[tags.access,tags.motor_vehicle,tags.vehicle].some(v=>['private','no','permit','restricted','military','customers'].includes(v))||['driveway','parking_aisle'].includes(tags.service))continue;
+      for(let i=1;i<e.pts.length;i++){
+        const [x,y]=e.pts[i-1],[u,v]=e.pts[i],len=Math.hypot(u-x,v-y),margin=(dims.len/2+1)/len;
+        if(len<dims.len+3||Math.min(Math.hypot(x-me.x,y-me.y),Math.hypot(u-me.x,v-me.y))>len+120)continue;
+        const dx=(u-x)/len,dy=(v-y)/len,t=Math.max(margin,Math.min(1-margin,((me.x-x)*dx+(me.y-y)*dy)/len));
+        const offset=e.oneway?Math.min(.5,e.half-dims.width/2):Math.min(LANE,e.half-dims.width/2-.3);
+        for(const f of [t,.5,.25,.75]){
+          if(f<margin||f>1-margin)continue;
+          const a=x+dx*len*f+dy*offset,b=y+dy*len*f-dx*offset,d=Math.hypot(a-me.x,b-me.y);
+          if(d<4||d>105||!loaded(a,b))continue;
+          const heading=Math.atan2(dy,dx),score=d+Math.abs(len*f-len/2)*.04;
+          if(best&&score>=best.score)continue;
+          const origin={x:a,y:b,z:vehicleGroundAt(a,b)};if(!Number.isFinite(origin.z))continue;
+          const hull=hullRing(a,b,heading,dims,.08),top=origin.z+(dims.height||1.53);
+          if(footprint(a,b,heading,dims,.16).some(([px,py])=>carSolid(px,py,origin))||vehicleHullHit(hull,origin.z+.05,top)||vehicleCollisionShapes(a,b,origin.z,car,true).some(q=>polygonHitsPrism(hull,origin.z+.05,top,q))||capsuleHitsPrism(me.x,me.y,me.z,vehiclePrism({...origin,heading},dims,origin.z)))continue;
+          // Either door must have a real clear walk-up point before placing the loan.
+          const room=dims.width/2+1.05;
+          if(![-1,1].some(side=>{const px=a-dy*room*side,py=b+dx*room*side;return nav.walkable(px,py)&&Math.abs(walkGroundAt(px,py)-origin.z)<.8;}))continue;
+          best={x:a,y:b,z:origin.z,heading,score};
+        }
       }
     }
     if(!best)return false;
     archiveOwnedRide();stopCar();pendingCar=null;carColor=kind==='pickup'?0x79c7d0:kind==='van'?0xf3f0e9:kind==='plow'?0xd9641a:0x5e6872;
-    setCarBody(kind,carColor,0);Object.assign(car,createVehicle(kind,best.x,best.y,best.heading),{z:best.z,placed:true,engine:false,lights:false,signal:0,fuelLitres:initialFuel(kind,'assigned:'+best.x+':'+best.y,.65,.98),fuelEmptyNotified:false});carMesh.visible=true;wreckSaid=false;return true;
+    setCarBody(kind,carColor,0);Object.assign(car,createVehicle(kind,best.x,best.y,best.heading),{z:best.z,storyToken:token,placed:true,engine:false,lights:false,signal:0,fuelLitres:initialFuel(kind,'assigned:'+best.x+':'+best.y,.65,.98),fuelEmptyNotified:false});carMesh.visible=true;wreckSaid=false;return true;
   }
   const sideSafeWalk=(x,y)=>loaded(x,y)&&nav.walkable(x,y)&&api.sidewalkAt?.(x,y)!=='vehicle';
   const sideLayer=createSideMissions({root,store,gps,say,toast,loaded,groundAt:walkGroundAt,makeActor:pedModel,
@@ -1265,7 +1291,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   // single live holder. An unregistered temporary ride never becomes a slot.
   function archiveOwnedRide(){
     garage=garageWithCurrent(garage,car.placed?garageCurrent():pendingCar);
-    car.garageId=null;
+    car.garageId=null;car.storyToken=null;
   }
   function garageParking(v){
     if(api.sidewalkAt&&api.sidewalkAt(car.x,car.y)!=='vehicle')return null;
@@ -1414,7 +1440,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     if(kind!==car.kind||variant!==car.variant||(pc.color??carColor)!==carColor){
       carColor=pc.color??carColor;setCarBody(kind,carColor,variant);
     }
-    Object.assign(car,{x:pc.x,y:pc.y,z:origin.z,heading,garageId:pc.garageId??null,health:pc.health??100,vx:0,vy:0,vz:0,r:0,speed:0,steer:0,pitch:0,roll:0,engine:false,placed:true,fuelLitres:normalizedFuel(kind,pc.fuelLitres,'saved:'+pc.x+':'+pc.y),fuelEmptyNotified:false});
+    Object.assign(car,{x:pc.x,y:pc.y,z:origin.z,heading,garageId:pc.garageId??null,storyToken:pc.storyToken??null,health:pc.health??100,vx:0,vy:0,vz:0,r:0,speed:0,steer:0,pitch:0,roll:0,engine:false,placed:true,fuelLitres:normalizedFuel(kind,pc.fuelLitres,'saved:'+pc.x+':'+pc.y),fuelEmptyNotified:false});
     carMesh.visible=true;
     if(Number.isInteger(pc.occupantLook)&&pc.occupantLook>=0&&pc.occupantLook<128){
       // Saved occupied vehicles are restored as such, never as an empty seat.
@@ -1427,7 +1453,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     }
     return true;
   }
-  const storyLayer=createStory({root,store,gps,personalProgression,explorer,say,toast,keys,loaded,sideMissions:sideLayer,previewMission:api.storyPreview,groundAt:walkGroundAt,makeActor:pedModel,humanoidReady,assignVehicle:assignStoryVehicle,vehicleLocation:()=>car.placed?{x:car.x,y:car.y}:null,storyWeather:api.storyWeather,phoneHour:()=>api.world?.().hour,phoneWorld:()=>api.world?.(),socialBlocked:()=>!!(api.review||api.demoCar||api.busy?.()||api.failureActive?.()||!!sideLayer.core.mission||!!job),faceWork:t=>{if(Math.hypot(me.x-t.x,me.y-t.y)>.1)me.heading=Math.atan2(t.y-me.y,t.x-me.x);me.speed=0;me.vx=me.vy=0;},
+  const storyLayer=createStory({root,store,gps,personalProgression,explorer,say,toast,keys,loaded,sideMissions:sideLayer,previewMission:api.storyPreview,groundAt:walkGroundAt,makeActor:pedModel,humanoidReady,assignVehicle:assignStoryVehicle,vehicleLocation:()=>car.placed?{x:car.x,y:car.y}:null,storyWeather:api.storyWeather,storyTime:api.storyTime,storyStart:api.storyStart,saveNow:api.saveNow,claimReward:(id,amount)=>police.claimReward(id,amount),fightWalkable:(x,y)=>nav.walkable(x,y)&&api.sidewalkAt?.(x,y)!=='vehicle',encounterHurt:amount=>police.hurt(amount,'story encounter'),encounterHit:()=>{api.shake?.(.12);thump.thud(.3);},phoneHour:()=>api.world?.().hour,phoneWorld:()=>api.world?.(),socialBlocked:()=>!!(api.review||api.demoCar||api.busy?.()||api.failureActive?.()||!!sideLayer.core.mission||!!job),faceWork:t=>{if(Math.hypot(me.x-t.x,me.y-t.y)>.1)me.heading=Math.atan2(t.y-me.y,t.x-me.x);me.speed=0;me.vx=me.vy=0;},
     resolveWalk:(x,y)=>{
       if(!loaded(x,y))return null;
       const a=nav.nearestWalkable(x,y,5);
@@ -1437,7 +1463,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
         if(nav.walkable(xx,yy)&&api.sidewalkAt?.(xx,yy)!=='vehicle')return{x:xx,y:yy};
       }return null;
     },
-    player:()=>({ready:me.ready,x:driving?car.x:me.x,y:driving?car.y:me.y,driving,kind:car.kind,z:driving?car.z:me.z,speed:driving?car.speed:me.speed,health:car.health,busy:!!(boarding||entering||me.action||me.swimming)}),
+    player:()=>({ready:me.ready,x:driving?car.x:me.x,y:driving?car.y:me.y,driving,kind:car.kind,vehicleToken:car.storyToken,heading:me.heading,z:driving?car.z:me.z,speed:driving?chassisSpeed(car):me.speed,health:car.health,busy:!!(boarding||entering||me.action||me.swimming)}),
     canOpen:()=>!gps?.opened&&!api.busy?.()&&!shopOpen&&!boarding&&!entering&&!wheelOpen&&menu.hidden&&!storyLayer?.working&&!sideLayer.working,
     isPlaying:()=>api.playing?.()!==false});
   sideLayer.setOpen(()=>storyLayer.open('side-missions'));
@@ -1460,10 +1486,10 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   }
   let punchT = 0, punchSide = 0;
   function punch() {
-    if (api.failureActive?.() || punchT > 0 || driving || boarding || me.action) return; equipMotion=0; punchT = .5; punchSide ^= 1;soundCue('cloth',{gain:.7});
+    if (api.failureActive?.() || punchT > 0 || driving || boarding || me.action) return;if(storyLayer?.fighting&&arsenal.current!=='unarmed'){toast('This scripted encounter is unarmed.');return;} equipMotion=0; punchT = .5; punchSide ^= 1;soundCue('cloth',{gain:.7});
     anim()?.play?.(punchSide ? 'Punch_Cross' : 'Punch_Jab', .5);
     const reach = arsenal.weapon.reach || 1.5;
-    setTimeout(() => { if(api.failureActive?.())return;const t = inReach(me.x, me.y, me.heading, reach, .5)[0]; if (t) { strike(t, me.x, me.y, 4); api.shake?.(.15); thump.thud(.4); } }, 180);
+    setTimeout(() => { if(api.failureActive?.())return;if(storyLayer?.attack())return;const t = inReach(me.x, me.y, me.heading, reach, .5)[0]; if (t) { strike(t, me.x, me.y, 4); api.shake?.(.15); thump.thud(.4); } }, 180);
   }
 
   // Engine smoke once the car is badly damaged (grey, then black when nearly wrecked).
@@ -1643,6 +1669,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       }
       ringoMesh.visible = ringo.mode !== 'riding'; ringoSeat.visible = ringo.mode === 'riding' && (driving || boarding?.kind==='exit');
       if(occupant&&!boarding?.occupied)drawOccupant(dt);
+      drawStoryPassenger(dt);
       if (carBody.userData.driver) carBody.userData.driver.visible = driving && !boarding && !api.firstPerson?.(); // Connor at the wheel, out of the way of their own eyes
       ringoMesh.position.copy(V3(ringo.x, ringo.y, walkGroundAt(ringo.x, ringo.y)));
       ringoMesh.rotation.y = ringo.heading + Math.PI / 2; // models face +z

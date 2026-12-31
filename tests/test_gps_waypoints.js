@@ -246,3 +246,16 @@ test('walking route stays pedestrian while a separately verified nearby road ena
  Object.assign(gps,{route:{...r,fast_travel_destination:[194,-20]},pin:r.pin,target:r.destination});assert.equal(gps.canFastTravel(),false);
  gps.route={...r,approach:'airport-public'};assert.equal(gps.canFastTravel(),false);
 });
+
+test('unresolved source bridge stays visible but cannot be routed or snapped across',()=>{
+ require('../cloud/gps_core.js');
+ const road=(points,tags={})=>({points,tags:{highway:'residential',...tags}});
+ const features=[road([[0,0],[100,0]]),road([[100,0],[200,0]],{bridge:'yes',roc_deck_unresolved:'yes'}),road([[200,0],[300,0]])];
+ const g=new window.ROCGps.RoadGraph(features);
+ assert.equal(g.edges.length,3);
+ assert.equal(g.map([-20,-20,320,20],false).length,3);
+ assert.throws(()=>g.route([0,0],[300,0]),/No connected/);
+ assert.notEqual(g.snap([150,0])[1],1);
+ const detour=new window.ROCGps.RoadGraph([...features,road([[100,0],[100,50],[200,50],[200,0]])]);
+ assert.equal(detour.route([0,0],[300,0]).distance_m,400);
+});

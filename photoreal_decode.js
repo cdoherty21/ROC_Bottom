@@ -63,9 +63,29 @@ export function encodeETC(px, w, h) {
 }
 const half = (p, w, h) => { const W = Math.max(1, w >> 1), H = Math.max(1, h >> 1), o = new Uint8ClampedArray(W*H*4); for (let y = 0; y < H; y++) { const a = Math.min(h-1, y*2)*w, b = Math.min(h-1, y*2+1)*w; for (let x = 0; x < W; x++) { const l = Math.min(w-1, x*2), r = Math.min(w-1, x*2+1), i = (y*W+x)*4; for (let c = 0; c < 3; c++) o[i+c] = (p[(a+l)*4+c]+p[(a+r)*4+c]+p[(b+l)*4+c]+p[(b+r)*4+c]+2) >> 2; o[i+3] = 255; } } return [o, W, H]; };
 export function packPicture(p, w, h, format) { const enc = format === 'etc' ? encodeETC : encodeBC1, mips = []; for (;;) { mips.push({data: enc(p, w, h), width: w, height: h}); if (w <= 4 && h <= 4) break; [p, w, h] = half(p, w, h); } return mips; }
+// Same driver round-trip diagnostic that previously ran only on the page.
+// A worker may operate on a different GPU; callers must compare the fingerprint
+// and fall back to the original canvas path if they cannot verify equivalence.
+export function textureProbeFingerprint(g){
+  try{const e=g.getExtension('WEBGL_debug_renderer_info');if(!e)return null;
+    const vendor=g.getParameter(e.UNMASKED_VENDOR_WEBGL),renderer=g.getParameter(e.UNMASKED_RENDERER_WEBGL),version=g.getParameter(g.VERSION),shader=g.getParameter(g.SHADING_LANGUAGE_VERSION);
+    if(!vendor||!renderer||!version||!shader)return null;return JSON.stringify([vendor,renderer,version,shader]);
+  }catch{return null;}
+}
+export function probePackedPicture(format,includePixels=false){
+  let g=null;try{
+    const n=16,px=new Uint8ClampedArray(n*n*4);for(let y=0;y<n;y++)for(let x=0;x<n;x++)px.set([x*16,y*16,255-x*8,255],(y*n+x)*4);
+    const c=typeof document==='undefined'?new OffscreenCanvas(n,n):Object.assign(document.createElement('canvas'),{width:n,height:n});
+    g=c.getContext('webgl2');const e=g.getExtension(format==='etc'?'WEBGL_compressed_texture_etc':'WEBGL_compressed_texture_s3tc'),f=format==='etc'?e.COMPRESSED_RGB8_ETC2:e.COMPRESSED_RGB_S3TC_DXT1_EXT;
+    const fingerprint=textureProbeFingerprint(g);g.bindTexture(g.TEXTURE_2D,g.createTexture());g.compressedTexImage2D(g.TEXTURE_2D,0,f,n,n,0,packPicture(px,n,n,format)[0].data);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.NEAREST);
+    const p=g.createProgram();for(const [k,t] of [[g.VERTEX_SHADER,'#version 300 es\nvoid main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1.; gl_Position = vec4(p, 0., 1.); }'],[g.FRAGMENT_SHADER,'#version 300 es\nprecision highp float; uniform sampler2D t; out vec4 o; void main() { o = texelFetch(t, ivec2(gl_FragCoord.xy), 0); }']]){const q=g.createShader(k);g.shaderSource(q,t);g.compileShader(q);g.attachShader(p,q);}
+    g.linkProgram(p);g.useProgram(p);g.viewport(0,0,n,n);g.drawArrays(g.TRIANGLES,0,3);const r=new Uint8Array(n*n*4);g.readPixels(0,0,n,n,g.RGBA,g.UNSIGNED_BYTE,r);let d=0;for(let i=0;i<r.length;i++)d+=Math.abs(r[i]-px[i]);
+    const error=g.getError(),meanError=d/r.length;return {good:error===0&&meanError<14,fingerprint,meanError,error,...(includePixels?{pixels:Array.from(r)}:{})};
+  }catch{return {good:false,fingerprint:null};}finally{try{g?.getExtension('WEBGL_lose_context')?.loseContext();}catch{}}
+}
 export async function loadPicture(url, width, format) {
   const r = await fetch(url); if (!r.ok) throw Error(url+' '+r.status); const blob = await r.blob(), opt = {imageOrientation: 'flipY', colorSpaceConversion: 'none', premultiplyAlpha: 'none'}; let bmp = await createImageBitmap(blob, opt); if (width && bmp.width > width) { const h = Math.round(bmp.height*width/bmp.width/4)*4; bmp.close(); bmp = await createImageBitmap(blob, {...opt, resizeWidth: width, resizeHeight: h, resizeQuality: 'high'}); }
   const w = bmp.width & ~3, h = bmp.height & ~3, g = new OffscreenCanvas(w, h).getContext('2d', {willReadFrequently: true}); g.drawImage(bmp, 0, 0, w, h); bmp.close(); return {mips: packPicture(g.getImageData(0, 0, w, h).data, w, h, format), width: w, height: h};
 }
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) self.onmessage = async ({data: {n, kind, args}}) => {
-  try { const r = await ({part: loadPart, shade: loadShade, picture: loadPicture})[kind](...args); self.postMessage({n, r}, [...Object.values(r).filter(v => v?.buffer), ...(r.mips || []).map(m => m.data)].map(v => v.buffer)); } catch (e) { self.postMessage({n, error: e.message}); } };
+  try { const r = await ({part: loadPart, shade: loadShade, picture: loadPicture, trust: probePackedPicture})[kind](...args); self.postMessage({n, r}, [...Object.values(r).filter(v => v?.buffer), ...(r.mips || []).map(m => m.data)].map(v => v.buffer)); } catch (e) { self.postMessage({n, error: e.message}); } };

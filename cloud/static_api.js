@@ -141,13 +141,20 @@
     if(q.length!==s*s)return json({error:'Invalid pavement measurement'},404);
     const coarse=Uint8Array.from(q,v=>v.charCodeAt(0)||128),bytes=new Uint8Array(n*n+2*m*m);
     bytes.fill(128,n*n,n*n+m*m);bytes.fill(179,n*n+m*m);
-    const indices=Array.from({length:n},(_,i)=>Math.max(0,Math.min(s-1,(i+.5)/16-.5)));
+    // Exact same separable bilinear arithmetic and final rounding as before.
+    // A 4m source row feeds ~16 output rows. Reuse its horizontal interpolation
+    // instead of doing both horizontal blends for every output pixel.
+    const cols=new Uint8Array(n),next=new Uint8Array(n),frac=new Float64Array(n),a=new Float64Array(n),b=new Float64Array(n);
+    for(let x=0;x<n;x++){
+      const u=Math.max(0,Math.min(s-1,(x+.5)/16-.5)),i=Math.floor(u);
+      cols[x]=i;next[x]=Math.min(s-1,i+1);frac[x]=u-i;
+    }
+    function row(out,j){for(let x=0;x<n;x++){const fx=frac[x];out[x]=coarse[j*s+cols[x]]*(1-fx)+coarse[j*s+next[x]]*fx;}}
+    let old=-1;
     for(let y=0;y<n;y++){
-      const v=indices[y],j=Math.floor(v),j1=Math.min(s-1,j+1),fy=v-j;
-      for(let x=0;x<n;x++){
-        const u=indices[x],i=Math.floor(u),i1=Math.min(s-1,i+1),fx=u-i;
-        bytes[y*n+x]=Math.round((1-fy)*(coarse[j*s+i]*(1-fx)+coarse[j*s+i1]*fx)+fy*(coarse[j1*s+i]*(1-fx)+coarse[j1*s+i1]*fx));
-      }
+      const j=cols[y],j1=next[y],fy=frac[y];
+      if(j!==old){row(a,j);row(b,j1);old=j;}
+      for(let x=0;x<n;x++)bytes[y*n+x]=Math.round((1-fy)*a[x]+fy*b[x]);
     }
     return new Response(bytes,{headers:{'Content-Type':'application/octet-stream'}});
   }

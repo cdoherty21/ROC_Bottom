@@ -30,7 +30,7 @@
       const node = p => { const k = p[0]+','+p[1]; let i = ids.get(k); if (i === undefined) { i = this.nodes.length; ids.set(k, i); this.nodes.push(p); this.adj.push([]); } return i; };
       for (const f of features) {
         const t = f.tags || {}, kind = t.highway; if (!openRoad(t,mode)) continue;
-        const dir = t.oneway ?? (kind === 'motorway' || t.junction === 'roundabout' ? 'yes' : 'no'), fwd = mode==='walk'||dir !== '-1', rev = mode==='walk'||!['yes', '1', 'true'].includes(dir), name = f.name || t.ref || '';
+        const dir = t.oneway ?? (kind === 'motorway' || t.junction === 'roundabout' ? 'yes' : 'no'), blocked=t.roc_deck_unresolved==='yes', fwd = !blocked&&(mode==='walk'||dir !== '-1'), rev = !blocked&&(mode==='walk'||!['yes', '1', 'true'].includes(dir)), name = f.name || t.ref || '';
         const pts = (f.points || []).map(p => [Math.round(p[0]*1000)/1000, Math.round(p[1]*1000)/1000]), collect = MAJOR.has(kind) && !kind.endsWith('_link'); let run = [];
         const finish = () => { if (run.length > 1) this.ways.push({bb: [Math.min(...run.map(p => p[0])), Math.min(...run.map(p => p[1])), Math.max(...run.map(p => p[0])), Math.max(...run.map(p => p[1]))], pts: run, name, kind}); run = []; };
         for (let i = 0; i+1 < pts.length; i++) {
@@ -38,7 +38,7 @@
           if(bounds&&(Math.min(a[0],b[0])<bounds[0]||Math.max(a[0],b[0])>bounds[2]||Math.min(a[1],b[1])<bounds[1]||Math.max(a[1],b[1])>bounds[3])){if(run.length)finish();continue;}
           if (same || ![0, .25, .5, .75, 1].every(s => {const x=a[0]+(b[0]-a[0])*s,y=a[1]+(b[1]-a[1])*s;return covered(x,y)&&(!airportInside([x,y],airport)||PUBLIC_AIRPORT.has(name));})) { if (run.length && !same) finish(); continue; }
           if (collect) { if (!run.length) run.push(a); run.push(b); }
-          const u = node(a), v = node(b), len = dist(a, b), id = this.edges.length; this.edges.push([u,v,len,fwd,rev,name,kind,openRoad(t,'drive')&&!(FOOT.has(kind)||/^(motorway|trunk)|_link$/.test(kind)||t.bridge&&t.bridge!=='no'||t.tunnel&&t.tunnel!=='no'||Number(t.layer)||t.indoor==='yes')]);
+          const u = node(a), v = node(b), len = dist(a, b), id = this.edges.length; this.edges.push([u,v,len,fwd,rev,name,kind,!blocked&&openRoad(t,'drive')&&!(FOOT.has(kind)||/^(motorway|trunk)|_link$/.test(kind)||t.bridge&&t.bridge!=='no'||t.tunnel&&t.tunnel!=='no'||Number(t.layer)||t.indoor==='yes')]);
           if (fwd) this.adj[u].push([v, len]); if (rev) this.adj[v].push([u, len]);
           for (let x = cell(Math.min(a[0], b[0])); x <= cell(Math.max(a[0], b[0])); x++) for (let y = cell(Math.min(a[1], b[1])); y <= cell(Math.max(a[1], b[1])); y++) { const k = key(x, y); (this.grid.get(k) || this.grid.set(k, []).get(k)).push(id); }
           if (name) (this.names.get(name) || this.names.set(name, []).get(name)).push(id);
@@ -47,7 +47,7 @@
       }
     }
     near(b) { const s = new Set(); for (let x = cell(b[0]); x <= cell(b[2]); x++) for (let y = cell(b[1]); y <= cell(b[3]); y++) for (const e of this.grid.get(key(x, y)) || []) s.add(e); return s; }
-    snap(p) { let best = null; for (const e of this.near([p[0]-600, p[1]-600, p[0]+600, p[1]+600])) { const [u, v] = this.edges[e], [d, t, q] = project(p, this.nodes[u], this.nodes[v]); if (d <= 600 && (!best || d < best[0])) best = [d, e, t, q]; } if (!best) throw Error('No playable road within 600 m of that location'); return best; }
+    snap(p) { let best = null; for (const e of this.near([p[0]-600, p[1]-600, p[0]+600, p[1]+600])) { const [u,v,,forward,reverse]=this.edges[e];if(!forward&&!reverse)continue;const [d,t,q]=project(p,this.nodes[u],this.nodes[v]); if (d <= 600 && (!best || d < best[0])) best = [d, e, t, q]; } if (!best) throw Error('No playable road within 600 m of that location'); return best; }
     route(start, end) {return this.path(this.snap(start),this.snap(end));}
     path(startSnap,endSnap) {
       const [, s, st, sp] = startSnap, [, e, et, ep] = endSnap, [u, v, l, f, r] = this.edges[s], [a, b, m, ef, er] = this.edges[e], starts = [], goals = new Map(), cost = new Map(), prev = new Map(), q = new Heap();
@@ -66,7 +66,7 @@
       let ids=arrival?[...ARRIVAL].flatMap(n=>this.names.get(n)||[]):[...this.near([p[0]-600,p[1]-600,p[0]+600,p[1]+600])];
       const b=this.airport?.bounds;
       const snaps=[];
-      for(const e of ids){const [u,v,,,,,,safe]=this.edges[e], [d,t,q]=project(p,this.nodes[u],this.nodes[v]);
+      for(const e of ids){const [u,v,,forward,reverse,,,safe]=this.edges[e];if(!forward&&!reverse)continue;const [d,t,q]=project(p,this.nodes[u],this.nodes[v]);
         if(arrival?(!safe||!b||q[0]<b[0]||q[0]>b[2]||q[1]<b[1]||q[1]>b[3]):d>600)continue;
         snaps.push([d,e,t,q]);
       }

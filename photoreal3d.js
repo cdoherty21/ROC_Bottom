@@ -243,24 +243,66 @@ function blockOf(meta) {                                          // plain prism
   const g = new THREE.BufferGeometry(); for (const [k, v] of [['position', P], ['normal', N], ['color', C]]) g.setAttribute(k, new THREE.Float32BufferAttribute(v, 3)); white ||= new THREE.MeshStandardMaterial({vertexColors: true, roughness: .9, side: THREE.DoubleSide});
   const o = new THREE.Mesh(g, white); o.name = 'block'; o.castShadow = !low; o.receiveShadow = true; return o;
 }
+// Registered photographic solids are immutable. A conservative cell index
+// removes distant buildings from every tree/lamppost/foliage query while
+// preserving the circle gate, polygon test, clear rings and exact margin.
+const COVERAGE_CELL=128,COVERAGE_MARGIN=.8,coverageBins=new Map(),coverageOverflow=[];
+function addCoverage(e){
+  e.reach=Math.max(e.r,...(e.meta.clear||[]).flat().map(([u,v])=>Math.hypot(u-e.x,v-e.y)));
+  const reach=e.reach+COVERAGE_MARGIN+1e-7;
+  if(!Number.isFinite(reach)||!Number.isFinite(e.x)||!Number.isFinite(e.y)||reach>4096){coverageOverflow.push(e);return;}
+  for(let i=Math.floor((e.x-reach)/COVERAGE_CELL);i<=Math.floor((e.x+reach)/COVERAGE_CELL);i++)for(let j=Math.floor((e.y-reach)/COVERAGE_CELL);j<=Math.floor((e.y+reach)/COVERAGE_CELL);j++){
+    const key=i+':'+j;let bin=coverageBins.get(key);if(!bin)coverageBins.set(key,bin=[]);bin.push(e);
+  }
+}
+function coverageCandidates(x,y,margin){
+  if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(margin)||margin<0||margin>COVERAGE_MARGIN)return entries;
+  const bin=coverageBins.get(Math.floor(x/COVERAGE_CELL)+':'+Math.floor(y/COVERAGE_CELL))||[];
+  return coverageOverflow.length?bin.concat(coverageOverflow):bin;
+}
 function register(meta) {
   if (state.has(meta.id)) return; const xs = meta.solids.flatMap(s => s.ring.map(p => p[0])), ys = meta.solids.flatMap(s => s.ring.map(p => p[1])), x = (Math.min(...xs)+Math.max(...xs))/2, y = (Math.min(...ys)+Math.max(...ys))/2;
   const e = {key: meta.key, meta, x, y, r: Math.max(...xs.map((v, i) => Math.hypot(v-x, ys[i]-y))), names: [...new Set([...meta.far.groups, ...meta.near.groups].map(g => g[0]))].filter(n => n !== 'glass'), level: 0, busy: false, fails: 0, materials: {}, bytes: {}, root: new THREE.Group(), body: new THREE.Group(), block: blockOf(meta)};
-  e.body.position.set(meta.origin[0], meta.base, -meta.origin[1]); e.body.rotation.y = meta.deg*Math.PI/180; e.root.name = 'photoreal '+meta.name; e.root.add(e.block, e.body); e.root.visible = !!meta.landmark; /* part of the skyline: shown before its own streets are loaded */ scene.add(e.root); entries.add(e); for (const id of [meta.id, ...meta.also]) state.set(id, e); changed(e);
+  e.body.position.set(meta.origin[0], meta.base, -meta.origin[1]); e.body.rotation.y = meta.deg*Math.PI/180; e.root.name = 'photoreal '+meta.name; e.root.add(e.block, e.body); e.root.visible = !!meta.landmark; /* part of the skyline: shown before its own streets are loaded */ scene.add(e.root); entries.add(e);addCoverage(e); for (const id of [meta.id, ...meta.also]) state.set(id, e); changed(e);
 }
 function cell(k) { if (!index?.has(k)) return null; if (!cells.has(k)) cells.set(k, (async () => { const r = await fetch(`${BASE}cells/${k}.json${V}`); if (!r.ok) throw Error('Buildings of '+k+' unavailable'); (await r.json()).forEach(register); })().catch(e => { console.warn(e.message); cells.delete(k); })); return cells.get(k); }
 // Streets call this before they build a square of map, so they know which buildings to leave out.
 export async function photorealAround(x, y, reach = 200) { if (!index) return; const C = index.cell, all = []; for (let i = Math.floor((x-reach)/C); i <= Math.floor((x+reach)/C); i++) for (let j = Math.floor((y-reach)/C); j <= Math.floor((y+reach)/C); j++) all.push(cell(i+'_'+j)); await Promise.all(all); }
-// A packed picture that this device draws wrongly would turn walls black. Ask it to draw a small one first and compare.
-async function trusted(format) {
-  try { const D = await (plain ||= import('/photoreal_decode.js')), n = 16, px = new Uint8ClampedArray(n*n*4); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) px.set([x*16, y*16, 255-x*8, 255], (y*n+x)*4);
-    const c = Object.assign(document.createElement('canvas'), {width: n, height: n}), g = c.getContext('webgl2'), e = g.getExtension(format === 'etc' ? 'WEBGL_compressed_texture_etc' : 'WEBGL_compressed_texture_s3tc'), f = format === 'etc' ? e.COMPRESSED_RGB8_ETC2 : e.COMPRESSED_RGB_S3TC_DXT1_EXT; g.bindTexture(g.TEXTURE_2D, g.createTexture()); g.compressedTexImage2D(g.TEXTURE_2D, 0, f, n, n, 0, D.packPicture(px, n, n, format)[0].data); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.NEAREST);
-    const p = g.createProgram(); for (const [k, t] of [[g.VERTEX_SHADER, '#version 300 es\nvoid main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1.; gl_Position = vec4(p, 0., 1.); }'], [g.FRAGMENT_SHADER, '#version 300 es\nprecision highp float; uniform sampler2D t; out vec4 o; void main() { o = texelFetch(t, ivec2(gl_FragCoord.xy), 0); }']]) { const q = g.createShader(k); g.shaderSource(q, t); g.compileShader(q); g.attachShader(p, q); }
-    g.linkProgram(p); g.useProgram(p); g.viewport(0, 0, n, n); g.drawArrays(g.TRIANGLES, 0, 3); const r = new Uint8Array(n*n*4); g.readPixels(0, 0, n, n, g.RGBA, g.UNSIGNED_BYTE, r); let d = 0; for (let i = 0; i < r.length; i++) d += Math.abs(r[i]-px[i]); const good = g.getError() === 0 && d/r.length < 14; g.getExtension('WEBGL_lose_context')?.loseContext(); return good; } catch { return false; }
+// A packed picture that this device draws wrongly would turn walls black.
+// The same probe runs off the main thread if (and only if) its reported GPU
+// matches the game renderer. Fail closed onto the original direct test.
+function workerTrust(format){
+  // A separate short-lived worker uses the same decode module. On timeout,
+  // retire it before the original direct fallback so two probes never compete.
+  return new Promise((resolve,reject)=>{
+    const w=new Worker(new URL('./photoreal_decode.js',import.meta.url).href+V,{type:'module'});
+    const finish=(err,result)=>{clearTimeout(timer);w.terminate();err?reject(err):resolve(result);};
+    const timer=setTimeout(()=>finish(Error('GPU probe timed out')),30000);
+    w.onmessage=({data})=>{if(data.n===1)finish(data.error?Error(data.error):null,data.r);};
+    w.onerror=e=>{e.preventDefault?.();finish(Error('GPU probe worker unavailable'));};
+    w.postMessage({n:1,kind:'trust',args:[format]});
+  });
 }
-export async function initPhotoreal(s, {low: l = false, changed: c = () => {}, viewDistance = 500, at = null, extensions = null} = {}) {
-  gpu = extensions?.has('WEBGL_compressed_texture_s3tc_srgb') && extensions.has('WEBGL_compressed_texture_s3tc') ? 's3tc' : extensions?.has('WEBGL_compressed_texture_etc') ? 'etc' : ''; if (new URLSearchParams(location.search).has('pack')) gpu = new URLSearchParams(location.search).get('pack'); if (gpu && !await trusted(gpu)) { console.info('Packed pictures not trusted here:', gpu); gpu = ''; } scene = s; low = l; changed = c; view = viewDistance; try { const r = await fetch(BASE+'index.json'+V), d = r.ok ? await r.json() : null; if (d?.format !== 2) return; index = new Set(d.cells); index.cell = d.cell; index.landmarks = d.landmarks || []; } catch { return; }
-  if (at) await photorealAround(at[0], at[1], view);
+export async function trusted(format, context, probe=workerTrust){
+  try{
+    const D=await (plain ||= import('/photoreal_decode.js'));
+    const fingerprint=context?D.textureProbeFingerprint(context):null;
+    if(fingerprint&&typeof Worker!=='undefined'&&typeof OffscreenCanvas!=='undefined'){
+      try{const result=await probe(format);if(result?.good===true&&result.fingerprint===fingerprint)return true;}catch{}
+    }
+    return D.probePackedPicture(format).good;
+  }catch{return false;}
+}
+export async function initPhotoreal(s,{low:l=false,changed:c=()=>{},viewDistance=500,at=null,extensions=null,context=null}={}){
+  gpu=extensions?.has('WEBGL_compressed_texture_s3tc_srgb')&&extensions.has('WEBGL_compressed_texture_s3tc')?'s3tc':extensions?.has('WEBGL_compressed_texture_etc')?'etc':'';
+  if(new URLSearchParams(location.search).has('pack'))gpu=new URLSearchParams(location.search).get('pack');
+  // The registry read is independent of the GPU probe. Neither permits early
+  // chunk construction: callers await this entire method as before.
+  const indexReady=fetch(BASE+'index.json'+V).then(r=>r.ok?r.json():null).catch(()=>null);
+  if(gpu&&!await trusted(gpu,context)){console.info('Packed pictures not trusted here:',gpu);gpu='';}
+  scene=s;low=l;changed=c;view=viewDistance;const d=await indexReady;
+  if(d?.format!==2)return;index=new Set(d.cells);index.cell=d.cell;index.landmarks=d.landmarks||[];
+  if(at)await photorealAround(at[0],at[1],view);
 }
 // Which outlines the loaded streets contain: only those buildings are drawn.
 export function photorealActive(ids) {
@@ -293,7 +335,7 @@ export function photorealLandmark(x, y) { for (const e of entries) if (e.meta.la
 export function photorealPaving(id) { return [...entries].flatMap(e => (e.meta.paved?.[id] || []).map(rings => ({kind: 'sidewalk', rings, forecourt: true}))); }
 // Does (x, y) lie in a finished building, or closer to its wall than the margin? The LiDAR counts some roofs the map does not know as trees.
 export function photorealCovers(x, y, margin = .8) {
-  for (const e of entries) {
+  for (const e of coverageCandidates(x,y,margin)) {
     e.reach ??= Math.max(e.r, ...(e.meta.clear || []).flat().map(([u, v]) => Math.hypot(u-e.x, v-e.y))); if (Math.hypot(e.x-x, e.y-y) > e.reach+margin) continue;
     for (const ring of [...e.meta.solids.map(s => s.ring), ...(e.meta.clear || [])]) { let inside = false; for (let i = 1; i < ring.length; i++) { const [ax, ay] = ring[i-1], [bx, by] = ring[i], dx = bx-ax, dy = by-ay, t = Math.max(0, Math.min(1, ((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy || 1))); if (Math.hypot(ax+t*dx-x, ay+t*dy-y) < margin) return true; if (ay > y !== by > y && x < ax+(y-ay)*dx/dy) inside = !inside; } if (inside) return true; }
   }

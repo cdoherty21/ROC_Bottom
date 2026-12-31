@@ -116,12 +116,8 @@ def entrance(s, w):
     w.sign('office', (m0+XD)/2, z0+1.62, d+.012, .52, .1); w.sign('monroe', (m0+XD)/2, z0+1.5, d+.012, .48, .07); [w.sign(k, (XD+m1)/2, z0+1.66-.11*i, d+.012, x, .075) for i, (k, x) in enumerate((('records', .42), ('property', .54), ('release', .58)))]; w.box(XD+.03, XD+.07, z0+.95, z0+1.25, d+.02, d+.07, MT, 'flrtb', **K)
     for u, z, wd, h, f in ((XD-2.05, z0+1.72, .66, .98, 'jail_red'), (XD+2.2, z0+1.62, .9, .62, DK)): w.box(u-wd/2, u+wd/2, z-h/2, z+h/2, 0, .015, f, 'flrtb', **K); w.box(u-wd/2+.025, u+wd/2-.025, z-h/2+.025, z+h/2-.025, .015, .019, SW, 'f', **K)
     [w.sign(k, XD-2.05, z0+1.98-.15*i, .022, x, h) for i, (k, x, h) in enumerate((('no', .24, .13), ('tres', .56, .1), ('allv', .42, .085), ('will', .44, .085), ('pros', .56, .085)))]; w.sign('notice', XD+2.2, z0+1.84, .022, .36, .08); [w.box(XD+1.85+.03*(i % 2), XD+2.55-.05*(i % 3), z0+1.70-.07*i, z0+1.725-.07*i, .019, .021, DK, 'f', dens=.4) for i in range(5)]
-    # landing, steps up to the sidewalk, rails, planter wall
-    g = lambda u, d: max(ZD if d < 4 else -9, HT(*w.pt(u, 0, d)[:2])); slabs = [0, 1.45, 2.9, 4.35]
-    for i in range(3):
-        for u0, u1 in ((XD-2.4, XD-1.02), (XD-1., XD+1.), (XD+1.02, XD+2.4)): w.box(u0, u1, ZD-.3, max(ZD+.02, min(ZD+.24, max(HT(*w.pt(u, 0, d_)[:2]) for u in (u0, (u0+u1)/2, u1) for d_ in (slabs[i], (slabs[i]+slabs[i+1])/2, slabs[i+1]))+.02)), slabs[i]+.01, slabs[i+1]-.01, PC, 'flrt', dens=.1)
-    n = 9; z1_ = HT(*w.pt(XD, 0, 7.4)[:2])
-    for i in range(n): w.box(XD-2.4, XD+2.4, ZD-.4, max(ZD+.02+(z1_-ZD)*(i+1)/n, max(HT(*w.pt(XD+a, 0, 4.35+3.05*(i+b)/n)[:2]) for a in (-2.3, -1, 0, 1, 2.3) for b in (0, .5, 1))+.03), 4.35+3.05*i/n, 4.35+3.05*(i+1)/n+(.02 if i < n-1 else .5), PC, 'flrt', dens=.1)
+    # rails and planter walls beside the way up to the sidewalk
+    z1_ = HT(*w.pt(XD, 0, 7.4)[:2])                                        # the game's own paving follows the measured slope up to the sidewalk; the real one has steps
     for u in (XD-2.3, XD, XD+2.3):
         a0, a1 = w.pt(u, ZD+.93, 4.), w.pt(u, z1_+.93, 7.6); tube(s, [a0, w.pt(u, ZD+.93, 4.3), a1, w.pt(u, z1_+.93, 7.95)], .032, AL, 8, dens=.25); tube(s, [w.pt(u, ZD+.5, 4.), w.pt(u, ZD+.5, 4.3), w.pt(u, z1_+.5, 7.6), w.pt(u, z1_+.5, 7.95)], .026, AL, 6, dens=.25); [tube(s, [w.pt(u, z-.05, d_), w.pt(u, z+.93, d_)], .032, AL, 8, dens=.25) for d_, z in ((4., ZD), (5.8, ZD+(z1_-ZD)*.45), (7.95, z1_))]
     for sd in (-1, 1):                                                   # planter beds beside the doors, held by rock-faced walls toward the steps
@@ -211,4 +207,4 @@ _w = lambda u, d: (lambda p, q: (lambda l, t: (p[0]+t[0]*u+t[1]*d, p[1]+t[1]*u-t
 _cc = lambda P: P if area(P) > 0 else P[::-1]
 SITE = dict(id='osm-way-108352072', name='Monroe County Jail and Public Safety Building', origin=P0, deg=DEG, base=BASE, build=build, seed=130,
             solids=[(ST, box(0, L, 0, D)), (TT, _cc(TW)), (MZ, _cc(MID)), (KZ, _cc(LINK)), (BT, PSB), (WZ, _cc(WING)), (4., _cc(YARD)), (4.1, _cc(TRI))]+[(3.2, _cc([_w(XD+a, 3.5), _w(XD+b, 3.5), _w(XD+b, 8.), _w(XD+a, 8.)])) for a, b in ((-3., -2.45), (2.45, 3.))],
-            forecourt=_cc([_w(XD-2.4, 0), _w(XD+2.4, 0), _w(XD+2.4, 14), _w(XD-2.4, 14)]), clear=[_cc([_w(2, 0), _w(41, 0), _w(41, 10.5), _w(2, 10.5)]), box(-20, 0, -14, 18)])
+            forecourt=_cc([_w(XD-2.9, 0), _w(XD+2.9, 0), _w(XD+2.9, 14), _w(XD-2.9, 14)]), clear=[_cc([_w(2, 0), _w(41, 0), _w(41, 10.5), _w(2, 10.5)]), box(-20, 0, -14, 18)])

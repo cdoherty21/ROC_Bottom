@@ -98,7 +98,8 @@ class RoadGraph:
             if not open_road(tags,mode):
                 continue
             direction = tags.get('oneway', 'yes' if kind=='motorway' or tags.get('junction')=='roundabout' else 'no')
-            forward, reverse = mode=='walk' or direction!='-1', mode=='walk' or direction not in ('yes','1','true')
+            blocked=tags.get('roc_deck_unresolved')=='yes'
+            forward, reverse = not blocked and (mode=='walk' or direction!='-1'), not blocked and (mode=='walk' or direction not in ('yes','1','true'))
             name = f.get('name') or tags.get('ref') or ''
             points = [tuple(round(float(v), 3) for v in p[:2]) for p in f.get('points', [])]
             # Retain each continuous map way, rather than sending thousands of short ramp segments.
@@ -120,7 +121,7 @@ class RoadGraph:
                 length=distance(a,b)
                 eid=len(self.edges)
                 self.edges.append((u,v,length,forward,reverse,name,kind))
-                self.safe.append(open_road(tags,'drive') and not (kind in FOOT or kind.startswith(('motorway','trunk')) or kind.endswith('_link') or tags.get('bridge','no')!='no' or tags.get('tunnel','no')!='no' or tags.get('layer','0') not in ('0',0,None,'') or tags.get('indoor')=='yes'))
+                self.safe.append(not blocked and open_road(tags,'drive') and not (kind in FOOT or kind.startswith(('motorway','trunk')) or kind.endswith('_link') or tags.get('bridge','no')!='no' or tags.get('tunnel','no')!='no' or tags.get('layer','0') not in ('0',0,None,'') or tags.get('indoor')=='yes'))
                 if forward: self.adj[u].append((v,length,eid))
                 if reverse: self.adj[v].append((u,length,eid))
                 x0,y0=cell((min(a[0],b[0]),min(a[1],b[1])))
@@ -144,7 +145,8 @@ class RoadGraph:
     def snap(self,p):
         best=None
         for eid in self.nearby(p):
-            u,v,*_=self.edges[eid]
+            u,v,_,forward,reverse,*_=self.edges[eid]
+            if not forward and not reverse: continue
             d,t,q=project(p,self.nodes[u],self.nodes[v])
             if d<=600 and (best is None or d<best[0]): best=(d,eid,t,q)
         if best is None: raise ValueError('No playable road within 600 m of that location')
@@ -202,7 +204,8 @@ class RoadGraph:
         ids=sorted({e for name in ARRIVAL for e in self.names.get(name,())}) if arrival else self.nearby(p)
         snaps=[]
         for e in ids:
-            u,v,*_=self.edges[e]
+            u,v,_,forward,reverse,*_=self.edges[e]
+            if not forward and not reverse: continue
             d,t,q=project(p,self.nodes[u],self.nodes[v])
             if arrival:
                 x0,y0,x1,y1=self.airport['bounds']
