@@ -1,0 +1,39 @@
+name: One-shot city routines browser review
+on:
+  push:
+    branches: [dot/city-routines-browser-qa]
+permissions:
+  contents: read
+jobs:
+  matched-city-life:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      ROC_NO_LOGON_RESUME: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Prepare actual regional game, map, and browser
+        run: |
+          git fetch --depth 1 origin 3b0eef9cc09eb797026575a3a9163522d22f32d5
+          pip install playwright shapely pyproj
+          python tools/vendor_rapier.py
+          if ! command -v google-chrome && ! command -v chromium; then python -m playwright install chromium; fi
+          node tools/cloud.mjs map
+          node tools/cloud.mjs buildings
+          node tools/cloud.mjs build
+      - name: Matched live game morning and overnight movement
+        run: python qa/check_city_routines_browser.py
+      - name: Save actual browser measurements and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: city-life-browser-review
+          path: qa-city-life-output
+          retention-days: 1
+          if-no-files-found: ignore
