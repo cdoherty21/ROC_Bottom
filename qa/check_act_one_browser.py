@@ -10,10 +10,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
  def log_message(self,*a):pass
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),lambda *a,**kw:Handler(*a,directory=str(site),**kw));threading.Thread(target=server.serve_forever,daemon=True).start();url=f'http://127.0.0.1:{server.server_address[1]}/?quality=low'
 report={'voices':[], 'missions':[],'drives':[],'interactions':[],'rooms':[],'indoorWalks':[],'screens':[],'errors':[]};errors=report['errors']
-resume_file=os.environ.get('ROC_QA_RESUME');resume=json.loads(pathlib.Path(resume_file).read_text()) if resume_file else None
+replay_only=int(os.environ.get('ROC_QA_REPLAY_ONLY','0'));resume_file=os.environ.get('ROC_QA_RESUME');resume=json.loads(pathlib.Path(resume_file).read_text()) if resume_file else None
 first_mission=1 if not resume else json.loads(resume['roc.story.act1.v1'])['index']+1
 if resume:
- assert 2<=first_mission<=5 and all('story:act1:'+str(i) in json.loads(resume['roc.wallet.v1'])['rewards'] for i in range(1,first_mission));report['resumedFrom']={'source':os.environ.get('ROC_QA_RESUME_SOURCE','prior actual synthetic QA save'),'completed':first_mission-1,'state':json.loads(resume['roc.story.act1.v1'])}
+ assert (first_mission==6 and replay_only in (2,5) or 2<=first_mission<=5 and not replay_only) and all('story:act1:'+str(i) in json.loads(resume['roc.wallet.v1'])['rewards'] for i in range(1,min(5,first_mission)));report['resumedFrom']={'source':os.environ.get('ROC_QA_RESUME_SOURCE','prior actual synthetic QA save'),'completed':first_mission-1,'state':json.loads(resume['roc.story.act1.v1'])}
 def record(k,v):report[k]=v; (out/'report.json').write_text(json.dumps(report,indent=2));print(k,str(v)[:280],flush=True)
 def progress(v):report['interactions'].append(v);(out/'report.json').write_text(json.dumps(report,indent=2));print('objective',v,flush=True)
 def wait(expr,timeout=65000,arg=None):return page.wait_for_function(expr,arg=arg,timeout=timeout,polling=100)
@@ -172,12 +172,51 @@ def fight(t,old):
  if page.evaluate('!!document.pointerLockElement'):page.evaluate('document.exitPointerLock()')
  advanced(old)
 
+def isolated_replay(mid):
+ assert page.locator('[data-state=complete]').count()==5
+ history=page.evaluate('()=>Object.fromEntries(["roc.story.act1.v1","roc.wallet.v1","roc.save.v1","roc.side.missions.v1","roc.story.v1","roc.social.v1"].map(k=>[k,localStorage.getItem(k)]))')
+ if replay_only:assert history=={k:resume.get(k) for k in history},'The completed campaign must load byte-for-byte from its genuine previous QA save'
+ page.locator(f'[data-mission="{mid}"]').click();ready();wait('roc3d.ow().story.enabled');mission_phone();assert page.get_by_role('button',name='Accept mission').count();page.get_by_role('button',name='Accept mission').click();wait('roc3d.ow().story.story.state.active');assert info()['mission']==mid;assert page.evaluate('roc3d.ow().story.story.mission.reward')==0;shot(f'isolated-replay-{mid}-start')
+ while info()['stage']:
+  a=info();q=a['stage'];old=a['state'];close_phone()
+  if indoor_active() and not a['target']:exit_room();a=info()
+  print('replay begin',mid,old['step'],old['work'],q['type'],q['text'],flush=True)
+  if q['type']=='drive':drive_target(a['target'])
+  elif q['type']=='fight':fight(a['target'],old)
+  else:
+   at_target();key('e')
+   if q['type']=='talk':
+    page.wait_for_selector('#story-phone.roc-cutscene-ui:not([hidden])');voiced(mid,old['step']);shot(f'replay-{mid}-talk-{old["step"]}')
+    page.locator('[data-action=talk-next]').click()
+   elif q['type']=='call':
+    page.get_by_role('button',name='Answer message',exact=True).click();page.wait_for_selector('#story-phone.roc-cutscene-ui:not([hidden])');voiced(mid,old['step']);shot(f'replay-{mid}-call-{old["step"]}');page.locator('[data-action=call-next]').click()
+   elif q['type']=='scene':
+    page.wait_for_selector('#story-phone.roc-cutscene-ui:not([hidden])');i=0
+    while page.locator('#story-phone:not([hidden]) [data-action=scene-next]').is_visible():
+     voiced(mid,old['step'],i);shot(f'replay-{mid}-scene-{i}');page.locator('#story-phone:not([hidden]) [data-action=scene-next]').click();i+=1
+    assert i in (2,3)
+   elif q['type']=='vehicle':
+    for attempt in range(5):
+     try:wait('p=>roc3d.ow().story.story.state.step>p.step',4000,arg=old);break
+     except Exception:at_target();key('e')
+    else:raise AssertionError('Isolated replay vehicle assignment refused five ordinary attempts')
+   advanced(old)
+  assert not page.evaluate('roc3d.ow().story.cinematic.active')
+  progress({'replay':mid,'step':old['step'],'work':old['work'],'type':q['type'],'next':info()['state']['step']})
+ assert info()['state']['index']==1;exit_room()
+ now=page.evaluate('()=>Object.fromEntries(["roc.story.act1.v1","roc.wallet.v1","roc.save.v1","roc.side.missions.v1","roc.story.v1","roc.social.v1"].map(k=>[k,localStorage.getItem(k)]))')
+ assert now==history,'Isolated replay modified a persisted game save'
+ record('replayIsolation',{'mission':mid,'pass':True,'savedKeys':list(history),'byteIdentical':True});shot(f'isolated-replay-{mid}-complete')
+
 try:
  with sync_playwright() as pw:
   chrome=os.environ.get('ROC_CHROME') or shutil.which('chromium') or shutil.which('google-chrome');browser=pw.chromium.launch(executable_path=chrome,headless=True,args=['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']);page=browser.new_page(viewport={'width':1024,'height':700},device_scale_factor=1);page.set_default_timeout(65000);page.on('pageerror',lambda e:(errors.append(str(e)),print('PAGE ERROR',e,flush=True)))
   print('browser launched',flush=True);
   if resume:page.add_init_script(script='if (!localStorage.getItem("roc.story.act1.v1")) { for (const [k,v] of Object.entries('+json.dumps(resume)+')) localStorage.setItem(k,v); }')
-  page.goto(url,wait_until='commit',timeout=120000);print('page committed',flush=True);wait('window.roc3d?.renderer',180000);page.evaluate('()=>{const r=roc3d.renderer;if(!r.__qaDraw){r.__qaDraw=r.render.bind(r);r.render=()=>{}}}');page.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);print('title ready',flush=True);page.locator('#gs-play').click();page.wait_for_selector(f'[data-mission="{first_mission}"][data-state=current]');shot('act-one-menu');assert page.locator(f'[data-mission="{first_mission+1}"]').is_disabled();page.locator(f'[data-mission="{first_mission}"]').click();ready();
+  page.goto(url,wait_until='commit',timeout=120000);print('page committed',flush=True);wait('window.roc3d?.renderer',180000);page.evaluate('()=>{const r=roc3d.renderer;if(!r.__qaDraw){r.__qaDraw=r.render.bind(r);r.render=()=>{}}}');page.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);print('title ready',flush=True);page.locator('#gs-play').click()
+  if replay_only:
+   page.wait_for_selector('[data-mission="5"][data-state=complete]');isolated_replay(replay_only);assert not errors,errors;record('result','PASS');browser.close();sys.exit(0)
+  page.wait_for_selector(f'[data-mission="{first_mission}"][data-state=current]');shot('act-one-menu');assert page.locator(f'[data-mission="{first_mission+1}"]').is_disabled();page.locator(f'[data-mission="{first_mission}"]').click();ready();
   baseline=page.evaluate('()=>({cash:roc3d.ow().police.cash,earned:roc3d.ow().story.story.state.earned,legacy:localStorage.getItem("roc.story.v1"),side:localStorage.getItem("roc.side.missions.v1")})');record('baseline',baseline)
   mission_phone();page.get_by_role('button',name='Accept mission',exact=True).click();wait('roc3d.ow().story.story.state.active');wait('roc3d.me.ready&&!roc3d.travel()',180000)
   for mid in range(first_mission,6):
@@ -235,21 +274,9 @@ try:
   assert info()['state']['index']==5;assert info()['state']['earned']==1320;assert set(report['rooms'])=={'home','depot','freight','pittsford','estate','casino'} or resume;assert any(w['room']=='estate' and w['end']['y']<-2.5 for w in report['indoorWalks']);assert page.evaluate('roc3d.ow().police.cash')>=baseline['cash']+1320-baseline['earned'];assert page.evaluate('localStorage.getItem("roc.story.v1")')==baseline['legacy'];key('k');mission_phone();shot('act-one-finished-ledger');close_phone();
   wallet=page.evaluate('JSON.parse(localStorage.getItem("roc.wallet.v1"))');assert all(wallet['rewards'].count('story:act1:'+str(i))==1 for i in range(1,5));record('walletReceipts',[r for r in wallet['rewards'] if r.startswith('story:act1:')]);
   page.evaluate('roc3d.writeSave()');page.reload(wait_until='domcontentloaded',timeout=120000);page.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);page.locator('#gs-play').click();assert page.locator('[data-state=complete]').count()==5;shot('completed-title-menu');
-  history=page.evaluate('()=>Object.fromEntries(["roc.story.act1.v1","roc.wallet.v1","roc.save.v1","roc.side.missions.v1","roc.story.v1"].map(k=>[k,localStorage.getItem(k)]))');
-  page.locator('[data-mission="5"]').click();ready();wait('roc3d.ow().story.enabled');mission_phone();assert page.get_by_role('button',name='Accept mission').count();page.get_by_role('button',name='Accept mission').click();wait('roc3d.ow().story.story.state.active');assert info()['mission']==5;assert page.evaluate('roc3d.ow().story.story.mission.reward')==0;shot('isolated-mission-replay');
-  while info()['stage']:
-   a=info();q=a['stage'];old=a['state'];close_phone()
-   if indoor_active() and not a['target']:exit_room();a=info()
-   if q['type']=='drive':drive_target(a['target'])
-   else:
-    at_target();key('e')
-    if q['type']=='talk':page.get_by_role('button',name='Continue',exact=True).click()
-    elif q['type']=='scene':
-     page.wait_for_selector('#story-phone.act-cinematic:not([hidden])')
-     while page.locator('#story-phone:not([hidden]) [data-action=scene-next]').is_visible():page.locator('#story-phone:not([hidden]) [data-action=scene-next]').click()
-    advanced(old)
-  assert info()['state']['index']==1;exit_room()
-  now=page.evaluate('()=>Object.fromEntries(["roc.story.act1.v1","roc.wallet.v1","roc.save.v1","roc.side.missions.v1","roc.story.v1"].map(k=>[k,localStorage.getItem(k)]))');assert history==now;record('replayIsolation','passed');assert not errors,errors;assert len(report['voices'])>=25 if not resume else len(report['voices'])>=1;record('result','PASS')
+  isolated_replay(5);assert not errors,errors;assert len(report['voices'])>=25 if not resume else len(report['voices'])>=1;record('result','PASS')
+except SystemExit:
+ raise
 except BaseException as e:
  record('failure',str(e));shot('FAILURE');raise
 finally:server.shutdown()
