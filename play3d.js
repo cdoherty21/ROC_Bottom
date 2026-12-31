@@ -3341,7 +3341,7 @@ async function start() {
   const d = await fetch('/api/snapshot').then(r => r.json());
   if (!d.world) { if(SHELL)SHELL.bootFailed?.('World unavailable. Try again when the next game update is published.');else $('loading').textContent='World unavailable. Try again when the next game update is published.';return; }
   world = d.world; detail = d.detail; reliefInfo = d.relief || null; defectsInfo = d.defects || null;
-  streetHorizon=createStreetHorizon({scene,world,low:LOW,workstation:profileName==='Workstation',grass:GROUND_PLAIN.color});
+  streetHorizon=createStreetHorizon({scene,world,low:LOW,workstation:profileName==='Workstation',grass:GROUND_PLAIN.color,nearTerrain:id=>terrains.get(id)});
   detailSet = new Set(detail?.chunks || []);
   spawnPoint = d.spawn3d || world.spawn;
   if(sibleyTour && !REVIEW){

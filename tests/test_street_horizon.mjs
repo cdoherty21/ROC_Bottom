@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {CELL,TILE,HN,CN,MAGIC,cellId,tileKey,streetHorizonProfile,streetHorizonPlan,decodeStreetFar,horizonHeight,horizonMeshHeight,chooseHorizonBuildings} from '../street_horizon_core.mjs';
+import {CELL,TILE,HN,CN,MAGIC,cellId,tileKey,streetHorizonProfile,streetHorizonPlan,decodeStreetFar,horizonHeight,horizonMeshHeight,stitchHorizonCell,chooseHorizonBuildings} from '../street_horizon_core.mjs';
 const text=new TextEncoder().encode(JSON.stringify([[200,9,[[100,100],[200,100],[200,200],[100,200]]]])),nb=2,nt=3;
 const buffer=new ArrayBuffer(16+HN*HN*2+nb*14+nt*8+CN*CN*3+text.length),v=new DataView(buffer);
 [MAGIC,nb,nt,text.length].forEach((x,i)=>v.setInt32(i*4,x,true));
@@ -35,3 +35,16 @@ const active={...plan,active:new Set([cellId(-7,0),cellId(-6,0)]),cx:-1790,cy:0}
 const selectedTrees=chooseHorizonBuildings(new Map([[tileKey(-1,0),{data:newTile}]]),active,{...profile,maxTrees:1});
 assert.equal(selectedTrees.groups.get(tileKey(-1,0)).trees.length,1);
 console.log('Street horizon: real far binary layout, terrain, source-only cells, atomic near handoff, bounded tile/geometry profile PASS.');
+
+// Native near edge with a steep measured intermediate ridge; far 64m interior
+// has no samples for it. The visual transition must share every drawn vertex.
+const ng={x0:-2048,y0:0,n:33,grid:8,meshStep:1,h:new Float32Array(33*33)};
+for(let j=0;j<33;j++)for(let i=0;i<33;i++)ng.h[j*33+i]=5+Math.sin(j*.23)*18;
+const near=(i,j)=>i===-8&&j===0?ng:null;
+const c={i:-7,j:0},stitched=stitchHorizonCell(tile,c,64,near),plain=stitchHorizonCell(tile,c,64,()=>null);
+assert.equal(plain.indices.length/3,32);assert.equal(plain.adjusted,false);assert(stitched.adjusted);
+for(let j=0;j<33;j++){const x=-1792,y=j*8,z=ng.h[j*33+32];assert(stitched.verts.some(v=>v[0]===x&&v[1]===y&&v[2]===z));assert(Math.abs(stitched.heightAt(x,y)-z)<1e-6);}
+let area=0;for(let i=0;i<stitched.indices.length;i+=3){const [a,b,c]=stitched.indices.slice(i,i+3).map(k=>stitched.verts[k]);const A=((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]))/2;assert(A>0);area+=A;}assert.equal(area,256*256);
+const diagonal=stitchHorizonCell(tile,{i:-7,j:1},64,near);assert.equal(diagonal.verts[0][2],ng.h[32*33+32]);assert.equal(stitched.verts[20][2],diagonal.verts[0][2]);
+assert(stitched.indices.length/3<80); // only perimeter strip, unchanged draws
+console.log('Street horizon: exact native near-edge vertices, shared corner, complete coverage, bounded transition strip PASS.');
