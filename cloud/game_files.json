@@ -18,6 +18,7 @@
   "/flight_core.mjs": "flight_core.mjs",
   "/aircraft_core.mjs": "aircraft_core.mjs",
   "/aircraft3d.js": "aircraft3d.js",
+  "/wheel_contact3d.js": "wheel_contact3d.js",
   "/airport_core.mjs": "airport_core.mjs",
   "/airport3d.js": "airport3d.js",
   "/far3d.js": "far3d.js",

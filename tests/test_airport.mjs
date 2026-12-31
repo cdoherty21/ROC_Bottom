@@ -30,3 +30,8 @@ console.log('airport ok: movements ' + line.join(', '));
     for (const [u, v] of [[T.nose, 0], [T.main[0], T.main[1]], [T.main[0], -T.main[1]]]) { const z = q.z + u * Math.tan(q.pitch) + v * Math.tan(q.bank), g = A.top(x + c * u - k * v, y + k * u + c * v); off = Math.max(off, Math.abs(z - g)); n++; } }
   if (!n || off > .03) throw Error(`wheels off the paving by ${off} m in ${n} checks`); console.log(`wheels on the paving: ${n} checks, worst ${(off * 100).toFixed(1)} cm`);
 }
+
+// Drawn asphalt extends beyond nominal runway classification: the real
+// tire contact surface is the uppermost visible paving, not bare ground.
+for(const r of A.runways)for(const sign of [-1,1]){const s=r.length*.42,o=sign*(r.width/2+C.RUNWAY_RENDER_MARGIN*.5),x=r.a[0]+r.dir[0]*s-r.dir[1]*o,y=r.a[1]+r.dir[1]*s+r.dir[0]*o;assert.equal(A.lift(x,y),C.LIFT.runway,'visible edge supports tires');}
+{const x=data.helipad.reduce((a,p)=>a+p[0],0)/data.helipad.length,y=data.helipad.reduce((a,p)=>a+p[1],0)/data.helipad.length;assert.ok(A.lift(x,y)>=C.HELIPAD_LIFT,'drawn pad supports wheels');}
