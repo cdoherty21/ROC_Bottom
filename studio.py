@@ -183,6 +183,8 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/gameplay.js":("gameplay.js","application/javascript; charset=utf-8"),
           "/cyclist_core.mjs":("cyclist_core.mjs","application/javascript; charset=utf-8"),"/cyclist3d.js":("cyclist3d.js","application/javascript; charset=utf-8"),
           "/traffic_motion.mjs":("traffic_motion.mjs","application/javascript; charset=utf-8"),
+          "/tire_fx3d.js":("tire_fx3d.js","application/javascript; charset=utf-8"),
+          "/tire_fx_core.mjs":("tire_fx_core.mjs","application/javascript; charset=utf-8"),
           "/open_world.js":("open_world.js","application/javascript; charset=utf-8"),
           "/highway_visual_core.mjs":("highway_visual_core.mjs","application/javascript; charset=utf-8"),"/highway_visuals3d.js":("highway_visuals3d.js","application/javascript; charset=utf-8"),
           "/collectibles3d.js":("collectibles3d.js","application/javascript; charset=utf-8"),"/collectibles_core.mjs":("collectibles_core.mjs","application/javascript; charset=utf-8"),"/collectibles_data.mjs":("collectibles_data.mjs","application/javascript; charset=utf-8"),

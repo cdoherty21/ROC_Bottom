@@ -14,8 +14,8 @@ const pc={x:100,y:25,z:116.5,heading:0,kind:'sedan',variant:2,color:0x334455,hea
 const dims={len:4.5,width:1.85,height:1.53};
 let blocked=false,streaming=true,liveBlock=false;
 const car={kind:'hatch',variant:0,placed:false},me={x:pc.x,y:pc.y,z:116.8,heading:0,speed:0};
-const hero={root:{visible:true}},carMesh={visible:false},resets=[];
-const c=vm.createContext({readGarage,garage:readGarage(null),car,me,hero,carMesh,carBody:{userData:{setDoor:()=>{}}},carColor:0,pendingCar:null,driving:false,boarding:null,entering:null,occupant:null,graph:{edges:[]},seatOccupant:(look,source)=>{c.occupant={look,source}},equipMotion:0,ow:{},
+const hero={root:{visible:true}},carMesh={visible:false},resets=[],trailBreaks=[];
+const c=vm.createContext({tireFX:{breakTrail:()=>trailBreaks.push(true)},readGarage,garage:readGarage(null),car,me,hero,carMesh,carBody:{userData:{setDoor:()=>{}}},carColor:0,pendingCar:null,driving:false,boarding:null,entering:null,occupant:null,graph:{edges:[]},seatOccupant:(look,source)=>{c.occupant={look,source}},equipMotion:0,ow:{},
  loaded:()=>!streaming,vehicleGroundAt:()=>116.5,bodyDims:()=>dims,CLASSES,footprint,vehicleGroundContact,capsuleHitsPrism,vehiclePrism,hullRing,polygonHitsPrism,normalizedFuel,
  contactEnv:{loaded:()=>!streaming,vehicleGroundAt:()=>116.5,railBlocks:()=>false,waterAt:()=>null,colliderHit:()=>blocked},
  vehicleHullHit:()=>false,vehicleCollisionShapes:()=>liveBlock?[vehiclePrism({...pc},dims,116.5)]:[],
@@ -40,7 +40,7 @@ assert.equal(hero.root.visible,false);
 assert.equal(carMesh.visible,true);assert.equal(c.pendingCar,null);
 assert.equal(car.kind,pc.kind);assert.equal(car.variant,pc.variant);assert.equal(car.health,63);assert.equal(car.fuelLitres,17.5);
 assert.deepEqual([me.x,me.y,me.z,me.speed],[100,25,116.8,0]);
-assert.equal(resets.length,1);
+assert.equal(resets.length,1);assert.equal(trailBreaks.length,1);
 console.log('Saved occupied vehicle resumes atomically, exact grade/health/fuel preserved and chassis reinitialised.');
 // If loading was delayed and the player walked away, no forced seating upon
 // returning to the vicinity. A parked restore cannot enclose that player.
