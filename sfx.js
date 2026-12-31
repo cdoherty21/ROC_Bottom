@@ -1,3 +1,4 @@
+import {tireEffect} from './tire_fx_core.mjs';
 // Sample-based game sound mixer. CC0 real field/foley recordings; see audio/field/sources.json.
 // One AudioContext for the game, started on the first click or key press (browsers require a gesture).
 // - Footsteps: recorded sole contact selected by surface, gait and wet conditions.
@@ -50,10 +51,11 @@ const BIRD_FILES=[
 ];
 const RECORDINGS={
  'step-hard':Array.from({length:9},(_,i)=>'hard-'+i),
+ 'step-snow':Array.from({length:8},(_,i)=>'snow-'+i),'step-wood':['wood'],
  'step-grass':Array.from({length:9},(_,i)=>'grass-'+i),
  'step-damp':Array.from({length:11},(_,i)=>'damp-'+i),
  'step-gravel':Array.from({length:8},(_,i)=>'gravel-'+i), 'step-metal':Array.from({length:8},(_,i)=>'grate-'+i),'step-asphalt':Array.from({length:12},(_,i)=>'asphalt-'+i),'step-wet':Array.from({length:8},(_,i)=>'wet-'+i),'step-mud':Array.from({length:8},(_,i)=>'mud-'+i),'step-run':Array.from({length:10},(_,i)=>'run-'+i),
- 'swim':['splash'],'water-entry':['splash'],'land':['land'],'landing-hard':['landing-hard'],'soft-body-impact':Array.from({length:3},(_,i)=>'soft-impact-'+i),'body-impact':['body-impact'],'car-impact':['body-impact'],
+ 'swim':['splash'],'water-entry':['splash'],'land':['land'],'landing-hard':['landing-hard'],'soft-body-impact':Array.from({length:3},(_,i)=>'soft-impact-'+i),'body-impact':['body-impact'],'car-impact':Array.from({length:4},(_,i)=>'crumple-'+i),'meter-fall':['meter-fall'],'sapling-snap':['sapling-snap'],
  'door-open':['door-open'],'door-close':['door-close'],'room-door':['room-door'],
  'signal-tick':Array.from({length:6},(_,i)=>'indicator-'+i),'gear-shift':['gear'],'engine-stop':['engine-stop'],
  'traffic-pass':['pass'],'cat':['cat'],'ui-select':['click-0','click-1','click-2'],'ui-open':['click-1'],'ui-close':['click-2'],
@@ -62,6 +64,25 @@ const RECORDINGS={
  'engine-idle':['engine-idle'],'engine-heavy':['engine-heavy'],'engine-load':['engine-load'],'road':['road-hiss'],'engine-sport-idle':['engine-sport-idle'],'engine-sport-load':['engine-sport-load'],'engine-heavy-load':['engine-heavy-load'],'engine-rev':['engine-rev'],'engine-sport-rev':['engine-sport-rev'],'tire-slip':['tire-slip'],
  'city':['city'],'wind':['wind'],'rain':['rain'],'bin':['bin'],'bird-flap':['flap'],'seat':['cloth-1','cloth-2'],'cloth':['cloth-0','cloth-1','cloth-2'],'siren':['siren'],'underground':['train'],'train-open':['room-door'],'train-close':['room-door'],'bird':BIRD_FILES,'drip':Array.from({length:6},(_,i)=>'drip-'+i),'river-flow':['river-flow'],'waterfall':['waterfall']
 };
+// Only sustained recordings are looped. Crossfade their original PCM once at
+// decode time so the wrap is adjacent samples, not a click/pause on every cycle.
+const LOOP_FILES=new Set(['engine-idle','engine-heavy','engine-load','engine-sport-idle','engine-sport-load','engine-heavy-load','road-hiss','tire-slip','city','wind','rain','siren','train','river-flow','waterfall']);
+export function circularCrossfade(samples,fade){
+ const n=samples.length,k=Math.min(Math.floor(fade),Math.floor(n/4));
+ if(k<2)return samples.slice();
+ const out=new Float32Array(n-k),start=n-2*k;
+ out.set(samples.subarray(k,n-k));
+ for(let i=0;i<k;i++){const t=i/(k-1);out[start+i]=samples[n-k+i]*(1-t)+samples[i]*t;}
+ return out;
+}
+function seamlessRecording(name,buffer){
+ if(!LOOP_FILES.has(name)||!buffer.getChannelData||!buffer.length||!buffer.sampleRate)return buffer;
+ const k=Math.min(Math.round(buffer.sampleRate*(name==='tire-slip'?.035:.09)),Math.floor(buffer.length/4));
+ if(k<2)return buffer;
+ const b=ctx.createBuffer(buffer.numberOfChannels,buffer.length-k,buffer.sampleRate);
+ for(let i=0;i<buffer.numberOfChannels;i++)b.getChannelData(i).set(circularCrossfade(buffer.getChannelData(i),k));
+ return b;
+}
 const decoded=new Map(),loading=new Map(),unavailable=new Set();
 const recordingURL=name=>{const u=new URL('./audio/field/'+name+'.mp3',import.meta.url);u.search=new URL(import.meta.url).search;return u;};
 function loadRecording(name){
@@ -70,7 +91,7 @@ function loadRecording(name){
  if(loading.has(name))return loading.get(name);
  if(!ctx||!ctx.decodeAudioData)return Promise.resolve(null);
  const p=fetch(recordingURL(name)).then(r=>{if(!r.ok)throw Error('Audio HTTP '+r.status);return r.arrayBuffer();})
-  .then(b=>ctx.decodeAudioData(b)).then(b=>{decoded.set(name,b);return b;})
+  .then(b=>ctx.decodeAudioData(b)).then(b=>{const ready=seamlessRecording(name,b);decoded.set(name,ready);return ready;})
   .catch(()=>{unavailable.add(name);return null;}).finally(()=>loading.delete(name));loading.set(name,p);return p;
 }
 let preloadPromise=null;
@@ -90,9 +111,19 @@ function recordedLoop(name,bus=master){
 function finishLoop(v){if(!v||!ctx)return;const a=ctx;v.g.gain.setTargetAtTime(0,a.currentTime,.05);try{v.src.stop(a.currentTime+.25);}catch{}v.src.onended=()=>{v.src.disconnect();v.g.disconnect();};}
 // A rain-soaked street is not standing water, and damp grass is not mud.
 // Gait affects impact/stride, not the type of substrate.
+// Match the renderer's snow cover, not merely a snow weather particle. Grass
+// is largely covered first; the plowed asphalt material never becomes deep snow.
+export function snowFootstepSurface(surface,cover=0){
+ const base=surface.replace(/-wet$/,'');
+ if(['grass','gravel','dirt','mud'].includes(base)&&cover>=.54)return 'snow';
+ if(base==='concrete'&&cover>=.90)return 'snow';
+ return surface;
+}
 export function footstepCue(surface='concrete',strength=.7){
  const wet=surface.endsWith('-wet'),base=surface.replace(/-wet$/,'');
  if(base==='water')return 'step-wet';
+ if(base==='snow')return 'step-snow';
+ if(base==='wood')return 'step-wood';
  if(base==='mud')return 'step-mud';
  if(base==='grass')return 'step-grass';
  if(base==='metal')return 'step-metal';
@@ -105,13 +136,14 @@ export function landingCue(surface='concrete'){
  const base=surface.replace(/-wet$/,'');return base==='water'?'water-entry':['concrete','asphalt','metal'].includes(base)?'landing-hard':'land';
 }
 export class Footsteps {
- constructor(){this.step=0;}
+ constructor(random=Math.random){this.step=0;this.random=random;this.bags=new Map();}
+ nextVariant(name){const count=RECORDINGS[name].length;let bag=this.bags.get(name);if(!bag||!bag.queue.length){const previous=bag?.last??-1,queue=Array.from({length:count},(_,i)=>i);for(let i=count-1;i>0;i--){const j=Math.floor(this.random()*(i+1));[queue[i],queue[j]]=[queue[j],queue[i]];}if(count>1&&queue[0]===previous)[queue[0],queue[1]]=[queue[1],queue[0]];bag={queue,last:previous};this.bags.set(name,bag);}return bag.last=bag.queue.shift();}
  play(surface='concrete',strength=.7,rel=null){
-  const name=footstepCue(surface,strength), variant=this.step++;
+  const name=footstepCue(surface,strength), variant=this.nextVariant(name),step=this.step++;
   // Tiny alternating contact weight (not a second sound) avoids an identical
   // repeated heel strike. No extra liquid cue on damp ground.
-  const gain=strength*.68*(variant%2?.93:1.04);
-  if(soundCue(name,{gain,cooldown:.05,rel,variation:variant})){cueCounts['legacy-footstep']=(cueCounts['legacy-footstep']||0)+1;return true;}
+  const gain=strength*.68*(step%2?.93:1.04);
+  if(soundCue(name,{gain,cooldown:.05,rel,variation:variant,rate:.95+strength*.10+(variant%3)*.012})){cueCounts['legacy-footstep']=(cueCounts['legacy-footstep']||0)+1;return true;}
   return false;
  }
  splash(strength){soundCue('swim',{gain:strength*.45});}
@@ -124,32 +156,43 @@ export function vehicleSoundProfile(kind,spec={}){
  if(spec.tune?.power>=265000||/^(seneca|strada)/.test(spec.base||''))return 'sport';
  return kind==='hatch'?'small':'car';
 }
-export function vehicleMix(kind,v,throttle){
+export function vehicleMix(kind,v,throttle,contacts=null,surface='asphalt'){
  const r=clamp(v.rpm),load=clamp(throttle),sp=Math.hypot(v.vx||0,v.vy||0),running=v.engine&&kind!=='electric'?1:0;
- const effort=clamp((r-.15)*.92+load*.45),sport=kind==='sport',heavy=kind==='heavy';
+ // Load (not RPM alone) distinguishes an opening throttle from overrunning
+ // on a lifted accelerator. Wheel contacts are authoritative when available.
+ const effort=clamp((r-.15)*.45+load*.68),sport=kind==='sport',heavy=kind==='heavy';
+ const contactSlip=Array.isArray(contacts)?contacts.reduce((m,c)=>Math.max(m,tireEffect(c)?.intensity||0),0):null;
+ const legacySlip=sp>3.5?clamp((Math.abs(v.slip||0)-.045)*3.8):0;
+ const skid=contactSlip===null?legacySlip:contactSlip;
+ const paved=['concrete','asphalt'].includes(surface.replace(/-wet$/,''));
+ const wet=surface.endsWith('-wet');
+
  return {idle:{key:sport?'engine-sport-idle':heavy?'engine-heavy':'engine-idle',gain:running*(.45*(1-effort)+.08),rate:(heavy?.78:kind==='small'?1.04:.90)+r*(heavy?.45:.68)},
  load:{key:sport?'engine-sport-load':heavy?'engine-heavy-load':'engine-load',gain:running*effort*(sport?.48:heavy?.38:.32),rate:(heavy?.72:.83)+r*(heavy?.8:.67)},
  road:{key:'road',gain:Math.min(.4,sp*.0105)*(kind==='electric'?1.15:1),rate:.82+Math.min(.55,sp*.016)},
- skid:{key:'tire-slip',gain:sp>3.5?clamp((Math.abs(v.slip||0)-.045)*3.8)*Math.min(.27,sp*.018):0,rate:.83+Math.min(.40,sp*.012)}};
+ skid:{key:'tire-slip',gain:paved?skid*(wet?.12:.26):0,rate:.83+Math.min(.40,sp*.012)}};
 }
+let activeVehicleMix=null;
 export class VehicleAudio {
  constructor(){this.on=false;this.kind='car';this.loops={};this.hornNodes=null;this.hornHeld=false;this.lastLoad=0;this.lastUpdate=-Infinity;}
  start(kind='car'){this.stop();this.kind=kind;this.on=true;this.lastLoad=0;this.lastUpdate=-Infinity;cueCounts['legacy-engine-start']=(cueCounts['legacy-engine-start']||0)+1;}
- update(v,throttle){
-  if(!this.on&&v.engine&&ctx?.state==='running')this.start(this.kind);
+ update(v,throttle,contacts=null,surfaceAt=null){
+  if(!this.on&&(v.engine||Math.hypot(v.vx||0,v.vy||0)>.2)&&ctx?.state==='running')this.start(this.kind);
   if(!this.on||!ctx||ctx.state!=='running')return;
   const t=ctx.currentTime;if(t-this.lastUpdate<.055)return;this.lastUpdate=t;
-  const mix=vehicleMix(this.kind,v,throttle),load=clamp(throttle);
+  const surface=contacts?.some(c=>tireEffect(c))?surfaceAt?.()||'asphalt':'asphalt';
+  const mix=vehicleMix(this.kind,v,throttle,contacts,surface),load=clamp(throttle);
+  activeVehicleMix={profile:this.kind,surface,...Object.fromEntries(Object.entries(mix).map(([key,value])=>[key,{...value}]))};
   const apply=(slot,{key,gain,rate})=>{let n=this.loops[slot];if(!n&&gain>.001)n=this.loops[slot]=recordedLoop(key);if(!n)return;n.g.gain.setTargetAtTime(gain,t,.14);n.src.playbackRate.setTargetAtTime(rate,t,.12);};
   for(const [slot,params] of Object.entries(mix))apply(slot,params);
   // Short actual acceleration transient only at a new strong throttle input;
   // the loop continues to track RPM after it. No repeating full pass-by loop.
   if(v.engine&&this.kind!=='electric'&&load>.8&&this.lastLoad<.45){
-   soundCue(this.kind==='sport'?'engine-sport-rev':'engine-rev',{gain:this.kind==='heavy'?.08:this.kind==='sport'?.3:.16,cooldown:2.2});
+   soundCue(this.kind==='sport'?'engine-sport-rev':'engine-rev',{gain:this.kind==='heavy'?.055:this.kind==='sport'?.16:.09,cooldown:2.2});
   }
   this.lastLoad=load;
  }
- stop(){this.horn(false);this.on=false;for(const n of Object.values(this.loops))finishLoop(n);this.loops={};}
+ stop(){this.horn(false);this.on=false;activeVehicleMix=null;for(const n of Object.values(this.loops))finishLoop(n);this.loops={};}
  horn(down){if(down&&!this.hornHeld){this.hornHeld=true;cueCounts['legacy-horn']=(cueCounts['legacy-horn']||0)+1;soundCue(this.kind==='heavy'?'horn-heavy':'horn',{gain:.65,cooldown:.2});}if(!down)this.hornHeld=false;}
  crank(ok=true){if(ok&&this.kind!=='electric')soundCue('engine-start',{gain:.6});else if(!ok)soundCue('gear',{gain:.4});cueCounts['legacy-ignition']=(cueCounts['legacy-ignition']||0)+1;}
  crash(strength){soundCue('car-impact',{gain:Math.min(.85,.16+strength*.035),cooldown:.18});}
@@ -168,15 +211,19 @@ export const cueNames=Object.freeze(Object.keys(RECORDINGS));
 export const recordedFiles=Object.freeze([...new Set(Object.values(RECORDINGS).flat())]);
 const voices=new Set(),cueCounts=Object.create(null),lastCue=new Map();
 let maximumVoices=20, loopVoices=new Map(),ambientClock=0,dripTimer=2;
-export function soundCue(name,{gain=1,rel=null,bus='world',cooldown=.035,variation=null}={}){
+const FOOTSTEP_LEVEL=Object.freeze({'step-hard':1.55,'step-damp':1.25,'step-asphalt':.82,'step-grass':.92,'step-gravel':.92,'step-metal':.81,'step-run':.92,'step-snow':.92});
+export function soundCue(name,{gain=1,rel=null,bus='world',cooldown=.035,variation=null,rate=null,emitter=null}={}){
   const a=audio();if(!a||a.state!=='running'||!RECORDINGS[name]||(worldQuiet&&bus!=='ui'))return false;
-  const t=a.currentTime;if((lastCue.get(name)??-Infinity)+cooldown>t||voices.size>=maximumVoices)return false;
+  const t=a.currentTime,key=emitter==null?name:name+':'+emitter;if((lastCue.get(key)??-Infinity)+cooldown>t||voices.size>=maximumVoices)return false;
   const d=rel?Math.hypot(rel.x,rel.y):0;if(d>85)return false;
-  const attenuation=rel?1/(1+(d/9)**2):1,level=clamp(gain,0,1.5)*attenuation;
+  const attenuation=rel?1/(1+(d/9)**2):1;
+  // Recorded family RMS differs >2.7x between concrete and asphalt. Preserve
+  // each contact envelope, gently align families rather than compressing them.
+  const level=clamp(gain*(FOOTSTEP_LEVEL[name]||1),0,1.5)*attenuation;
   if(level<.008)return false;
-  const count=cueCounts[name]||0,variant=Number.isInteger(variation)&&variation>=0?variation:count;const buffer=recordingFor(name,variant);if(!buffer)return false;lastCue.set(name,t);cueCounts[name]=count+1;
+  const count=cueCounts[name]||0,variant=Number.isInteger(variation)&&variation>=0?variation:count;const buffer=recordingFor(name,variant);if(!buffer)return false;lastCue.set(key,t);if(lastCue.size>192)lastCue.delete(lastCue.keys().next().value);cueCounts[name]=count+1;
   const src=a.createBufferSource(),g=a.createGain();
-  src.buffer=buffer;src.playbackRate.value=.98+(variant%3)*.02;g.gain.value=level*(bus==='ui'?.15:1);src.connect(g);
+  src.buffer=buffer;src.playbackRate.value=rate==null?.98+(variant%3)*.02:clamp(rate,.85,1.2);g.gain.value=level*(bus==='ui'?.15:1);src.connect(g);
   const pan=rel&&a.createStereoPanner?a.createStereoPanner():null;
   if(pan){pan.pan.value=clamp(rel.x/Math.max(3,d),-1,1);g.connect(pan);}
   (pan||g).connect(bus==='ui'?uiBus:bus==='ambience'?ambientBus:master);
@@ -294,4 +341,4 @@ export function waterAudio(fall=0,river=0){
  }
 }
 
-export function audioDiagnostics(){return {state:ctx?.state||'locked',unlocked,worldQuiet,lowpass:failureFilter,settings:{...settings},recorded:true,ambienceMix:{...ambienceMix},birdCalls:birds.played,unavailableRecordings:unavailable.size,activeVoices:voices.size,maxVoices:maximumVoices,bufferCount:decoded.size,bufferBytes:[...decoded.values()].reduce((n,b)=>n+(b.length||0)*(b.numberOfChannels||1)*4,0),loopCount:loopVoices.size,cues:{...cueCounts}};}
+export function audioDiagnostics(){return {state:ctx?.state||'locked',unlocked,worldQuiet,lowpass:failureFilter,settings:{...settings},recorded:true,vehicleMix:activeVehicleMix,ambienceMix:{...ambienceMix},birdCalls:birds.played,unavailableRecordings:unavailable.size,activeVoices:voices.size,maxVoices:maximumVoices,bufferCount:decoded.size,bufferBytes:[...decoded.values()].reduce((n,b)=>n+(b.length||0)*(b.numberOfChannels||1)*4,0),loopCount:loopVoices.size,cues:{...cueCounts}};}

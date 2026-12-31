@@ -82,7 +82,7 @@ import {CameraRig} from '/camera_rig.js';
 import {createFlight, RAMP} from '/flight3d.js';
 import {createStreetHorizon} from '/street_horizon3d.js';
 import {streetHorizonProfile} from '/street_horizon_core.mjs';
-import {Footsteps,configureSound,quietWorld,failureLowPass,soundCue,uiSound,sceneAudio,setAudioQuality,audioDiagnostics} from '/sfx.js';
+import {Footsteps,snowFootstepSurface,configureSound,quietWorld,failureLowPass,soundCue,uiSound,sceneAudio,setAudioQuality,audioDiagnostics} from '/sfx.js';
 import {makeHuman, Animator, CONNOR} from '/connor.js';
 
 const $ = id => document.getElementById(id);
@@ -2506,7 +2506,7 @@ function settleStartupActor(now){
 }
 
 const RADIUS = 0.35;
-physics.onBreakaway=(b,angle)=>{if(b.breakawayKind==='sapling')tipTree(b.x,b.y,angle);else if(b.breakawayKind==='meter')tipMeter(b.x,b.y,angle);physicsSceneRevision++;};
+physics.onBreakaway=(b,angle)=>{if(b.breakawayKind==='sapling'){tipTree(b.x,b.y,angle);soundCue('sapling-snap',{gain:.48,cooldown:.13});}else if(b.breakawayKind==='meter'){tipMeter(b.x,b.y,angle);soundCue('meter-fall',{gain:.55,cooldown:.13});}physicsSceneRevision++;};
 
 function colliderHit(x, y, z, radius=RADIUS) {
   if (SHARED?.hit(x, y, z, radius)) return true;
@@ -2864,14 +2864,14 @@ let lookTarget = null; // where Connor's head turns (play3d sets it from points 
 function surfaceAt(x,y,z=me.z){
   const w=Water.waterAt(x,y),deck=Water.deckAt(x,y,z+.35);
   if(sibleyHall.height(x,y,z)!==null)return 'concrete';
-  const damp=WEATHER&&WET.value>.4?'-wet':'';
+  const damp=WEATHER&&WET.value>.4?'-wet':'',covered=base=>snowFootstepSurface(base+damp,SNOW.value);
   if(deck!==null&&Math.abs(z-deck)<.45){const rd=Water.roadDeckAt(x,y,z+.35);return (rd!==null&&Math.abs(z-rd)<.45?'asphalt':'concrete')+damp;}
   if(w&&z<w.level+.15)return 'water';
-  if(!world||!stream)return 'grass'+damp;
+  if(!world||!stream)return covered('grass');
   const size=world.size,cx=Math.floor(x/size),cy=Math.floor(y/size),tile=stream.cache.get(`${size}:${cx}:${cy}`),local=[x-cx*size,y-cy*size];
   if(tile?.streets){
-    const kind=groundSurfaceAt(x,y,true);if(kind==='sidewalk')return 'concrete'+damp;if(kind==='vehicle')return 'asphalt'+damp;
-    for(const q of tile.streets){if(!['bike','plaza'].includes(q.kind)||!q.rings?.length)continue;if(insideRing(...local,q.rings[0])&&!q.rings.slice(1).some(h=>insideRing(...local,h)))return (q.kind==='plaza'?'concrete':'asphalt')+damp;}
+    const kind=groundSurfaceAt(x,y,true);if(kind==='sidewalk')return covered('concrete');if(kind==='vehicle')return covered('asphalt');
+    for(const q of tile.streets){if(!['bike','plaza'].includes(q.kind)||!q.rings?.length)continue;if(insideRing(...local,q.rings[0])&&!q.rings.slice(1).some(h=>insideRing(...local,h)))return covered(q.kind==='plaza'?'concrete':'asphalt');}
   }else{
     let sidewalk=false;
     for(const f of tile?.features||[]){
@@ -2882,12 +2882,12 @@ function surfaceAt(x,y,z=me.z){
       for(let i=1;i<(f.points?.length||0);i++){
         const [ax,ay]=f.points[i-1],[bx,by]=f.points[i],dx=bx-ax,dy=by-ay,len=Math.hypot(dx,dy);if(len<.01)continue;
         const u=((x-ax)*dx+(y-ay)*dy)/len,v=((y-ay)*dx-(x-ax)*dy)/len;if(u<0||u>len||Math.abs(v)>half+1.8)continue;
-        if(Math.abs(v)<=half){if(!path)return 'asphalt'+damp;sidewalk=true;}
+        if(Math.abs(v)<=half){if(!path)return covered('asphalt');if(['gravel','fine_gravel','compacted','pebblestone'].includes(t.surface))return covered('gravel');if(['earth','dirt','ground','sand'].includes(t.surface))return covered('dirt');sidewalk=true;}
         else if(hasWalk&&(v>0?t.sidewalk!=='right':t.sidewalk!=='left'))sidewalk=true;
       }
-    }if(sidewalk)return 'concrete'+damp;
+    }if(sidewalk)return covered('concrete');
   }
-  return 'grass'+damp;
+  return covered('grass');
 }
 function update(dt) {
   if (!me.ready || failure.active || TRAVEL) return;

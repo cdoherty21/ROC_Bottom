@@ -783,11 +783,11 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     const f=viewDir(),L=Math.hypot(f.x,f.y)||1,px=camera.position.x,py=-camera.position.z;
     const nearby=traffic.peds.map(p=>({p,d:Math.hypot(p.x-px,p.y-py)})).filter(o=>o.d<18).sort((a,b)=>a.d-b.d).slice(0,LOW?3:6),next=new Map();
     for(const {p} of nearby){const old=npcStepPositions.get(p.id),distance=old?Math.hypot(p.x-old.x,p.y-old.y):0,walked=(old?.walked||0)+Math.min(distance,1);let stride=walked;
-      if(walked>.7){stride=walked%.7;const dx=p.x-px,dy=p.y-py;soundCue(footstepCue(api.audioSurfaceAt?.(p.x,p.y,p.z??walkGroundAt(p.x,p.y))||'concrete',.5),{gain:.27,rel:{x:dx*f.y/L-dy*f.x/L,y:dx*f.x/L+dy*f.y/L}});}
+      if(walked>.7){stride=walked%.7;const dx=p.x-px,dy=p.y-py;soundCue(footstepCue(api.audioSurfaceAt?.(p.x,p.y,p.z??walkGroundAt(p.x,p.y))||'concrete',.5),{gain:.27,emitter:'ped-'+p.id,rel:{x:dx*f.y/L-dy*f.x/L,y:dx*f.x/L+dy*f.y/L}});}
       next.set(p.id,{x:p.x,y:p.y,walked:stride});
     }npcStepPositions=next;
     const approaching=traffic.cars.map(c=>({c,d:Math.hypot(c.x-px,c.y-py)})).filter(o=>o.d<35).sort((a,b)=>a.d-b.d).slice(0,LOW?3:5),nextCars=new Map();
-    for(const {c,d} of approaching){const old=passingCars.get(c.id),dx=c.x-px,dy=c.y-py;let played=old?.played||false;if(!played&&d<14&&old&&old.d-d>.35){played=true;soundCue('traffic-pass',{gain:.48,rel:{x:dx*f.y/L-dy*f.x/L,y:dx*f.x/L+dy*f.y/L},cooldown:.5});}nextCars.set(c.id,{d,played});}passingCars=nextCars;
+    for(const {c,d} of approaching){const old=passingCars.get(c.id),dx=c.x-px,dy=c.y-py;let played=old?.played||false;if(!played&&d<14&&old&&old.d-d>.35){played=true;soundCue('traffic-pass',{gain:.48,emitter:'car-'+c.id,rel:{x:dx*f.y/L-dy*f.x/L,y:dx*f.x/L+dy*f.y/L},cooldown:.5});}nextCars.set(c.id,{d,played});}passingCars=nextCars;
   }
   function interact() {
     const P = driving ? car : me;
@@ -1618,14 +1618,14 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       const hb = ai ? ai.handbrake : keys.has(' ') || pad('drive', 'brake') > .5;
       const {impact,tireContacts,trailReset,broken=0} = playerDrive.advance(car, {throttle: thr, brake: brk, steer: Math.max(-1, Math.min(1, steer)), handbrake: hb,rain:!!api.world?.().rain}, dt, carSolid, carDims,vehicleGroundAt,loaded);
       if(trailReset)tireFX.breakTrail();
-      if(broken){carAudio.crash(1.5);api.shake?.(.10);input?.rumble('drive',.12,.18,110);}
+      if(broken){api.shake?.(.10);input?.rumble('drive',.12,.18,110);}
       // Once per overturn, no modal or permanent HUD clutter.
       if(Math.cos(car.roll)<.38&&chassisSpeed(car)<2.4){
         if(!recoveryHint){recoveryHint=true;toast('Rock left and right to roll the car upright.',3500);}
       }else if(Math.cos(car.roll)>.75)recoveryHint=false;
       tireFX.ingest(tireContacts);
-      if(car.fuelLitres<=0&&!car.fuelEmptyNotified){car.fuelEmptyNotified=true;car.engine=false;carAudio.stop();soundCue('engine-stop',{gain:.85});uiSound('low-fuel');toast('Out of fuel. Coast to a safe stop; refill at a mapped gas station or find another ride.',5000);}
-      carAudio.update(car,car.engine?thr:0);
+      if(car.fuelLitres<=0&&!car.fuelEmptyNotified){car.fuelEmptyNotified=true;car.engine=false;soundCue('engine-stop',{gain:.85});uiSound('low-fuel');toast('Out of fuel. Coast to a safe stop; refill at a mapped gas station or find another ride.',5000);}
+      carAudio.update(car,car.engine?thr:0,tireContacts,()=>api.audioSurfaceAt?.(car.x,car.y,car.z));
       if(!car.signal){signalOn=false;signalClock=0;}else{if(!signalOn||((signalClock+=dt)>=.78)){signalOn=true;signalClock=0;soundCue('signal-tick',{gain:.65,cooldown:.3});}}
       if(car.engine&&lastGear&&car.gear!==lastGear)soundCue('gear-shift',{gain:.48,cooldown:.2});lastGear=car.gear;
       if (impact > 2.5) {
@@ -1644,10 +1644,10 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
         for (const t of [...traffic.peds.map(p => ({p, kind: 'ped'})), ...police.foot.map(f => ({p: f, kind: 'officer'}))]) {
           if (t.p.state === 'down') continue;
           const dx = t.p.x - car.x, dy = t.p.y - car.y, f = dx * fx + dy * fy, sd = -dx * fy + dy * fx;
-          if (Math.abs(f) < carDims.len / 2 + .3 && Math.abs(sd) < carDims.width / 2 + .3 && strike(t, car.x, car.y, sp, 'hit_pedestrian')) { carAudio.crash(sp * .6); api.shake?.(.25); car.vx *= .93; }
+          if (Math.abs(f) < carDims.len / 2 + .3 && Math.abs(sd) < carDims.width / 2 + .3 && strike(t, car.x, car.y, sp, 'hit_pedestrian')) { soundCue('soft-body-impact',{gain:Math.min(.85,.20+sp*.032),cooldown:.18}); api.shake?.(.25); car.vx *= .93; }
         }
       }
-      if (car.health <= 0 && !wreckSaid) { wreckSaid = true; car.engine = false; carAudio.stop(); toast(`The ${carMesh.userData.name} is wrecked. Find another ride.`, 5000); }
+      if (car.health <= 0 && !wreckSaid) { wreckSaid = true; car.engine = false; toast(`The ${carMesh.userData.name} is wrecked. Find another ride.`, 5000); }
       const hornNow = keys.has('h') || pad('drive', 'horn') > .5;
       if (hornNow !== hornHeld) { hornHeld = hornNow; carAudio.horn(hornNow); if (hornNow) commotion.push({x: car.x, y: car.y, r: 10, t: 1}); }
       if (input?.takePressed('drive', 'cinematic')) api.cinematic?.();
