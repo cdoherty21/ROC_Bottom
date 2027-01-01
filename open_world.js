@@ -34,6 +34,7 @@ import {readGarage,garageWithCurrent,validGarageId,garagePlan,garageLabel,render
 import {createSideMissions} from '/side_mission3d.js';
 import {createExplorer,captureExplorerPhoto} from '/collectibles3d.js';
 import {offers as jobOffers, Delivery, clock as jobClock} from '/jobs.js';
+import {createNpcVoices} from './npc_voice_runtime.js';
 import {ROUTE_VISUAL, routeRibbonData} from '/route_visual.mjs';
 
 const $ = id => document.getElementById(id);
@@ -764,9 +765,15 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   addEventListener('mousedown', e => { if (e.button === 0 && !wheelOpen && !driving && document.pointerLockElement && !api.busy?.() && !storyLayer?.phoneOpen && !gps?.opened && !shopOpen && menu.hidden) { held = true; if (arsenal.current !== 'unarmed') fire(); else punch(); } });
 
   // E: the car, the stand, the plate shack (otherwise the shared world's own E handling runs).
+  const voicedPeds=createNpcVoices({caption:say});
+  const spokenPed=p=>({...p,female:!!streetLook(p.look??0,p.persona).female});
+  const spokenService=c=>({...c,id:'service:'+c.id,look:idNum(c.id)%128,state:'walk',serviceVehicle:true,female:!!streetLook(idNum(c.id)%128).female});
+  const voicedPeople=()=>[...traffic.peds.map(spokenPed),...traffic.cars.filter(c=>c.service&&Math.hypot(c.x-me.x,c.y-me.y)<50).slice(0,8).map(spokenService)];
+  function pedRelative(p){const f=viewDir(),L=Math.hypot(f.x,f.y)||1,dx=p.x-camera.position.x,dy=p.y+camera.position.z;return {x:dx*f.y/L-dy*f.x/L,y:dx*f.x/L+dy*f.y/L};}
   let npcAudioClock=0,npcStepPositions=new Map(),passingCars=new Map();
   function npcAudioTick(dt){
     npcAudioClock+=dt;if(npcAudioClock<.25)return;npcAudioClock=0;
+    if(voicedPeds.ready)voicedPeds.sync(voicedPeople(),pedRelative,.25,!driving&&!api.busy?.()&&!storyLayer?.phoneOpen&&!gps?.opened&&!shopOpen&&menu.hidden);
     const f=viewDir(),L=Math.hypot(f.x,f.y)||1,px=camera.position.x,py=-camera.position.z;
     const nearby=traffic.peds.map(p=>({p,d:Math.hypot(p.x-px,p.y-py)})).filter(o=>o.d<18).sort((a,b)=>a.d-b.d).slice(0,LOW?3:6),next=new Map();
     for(const {p} of nearby){const old=npcStepPositions.get(p.id),distance=old?Math.hypot(p.x-old.x,p.y-old.y):0,walked=(old?.walked||0)+Math.min(distance,1);let stride=walked;
@@ -789,7 +796,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     // The selected traffic driver remains visible until the fictional occupied-entry animation completes.
     const tc = traffic.cars.filter(c => Math.hypot(me.x - c.x, me.y - c.y) < 3.6).sort((a, b) => Math.hypot(me.x - a.x, me.y - a.y) - Math.hypot(me.x - b.x, me.y - b.y))[0];
     if(tc?.service&&!me.swimming&&!me.action){
-      if(tc.speed<.4&&me.grounded){if((tc.lastGreeting??-1000)+9>traffic.t)return true;tc.lastGreeting=traffic.t;if(!sideLayer.offerFromWorker?.(tc.service,{x:tc.x,y:tc.y,z:tc.z}))say([CITY_SERVICE[tc.service].label+': '+serviceGreeting(tc.service)],5);}
+      if(tc.speed<.4&&me.grounded){if((tc.lastGreeting??-1000)+9>traffic.t)return true;tc.lastGreeting=traffic.t;if(!sideLayer.offerFromWorker?.(tc.service,{x:tc.x,y:tc.y,z:tc.z})&&!voicedPeds.say(spokenService(tc),pedRelative(tc)))say([CITY_SERVICE[tc.service].label+': '+serviceGreeting(tc.service)],5);}
       else toast('Wait for the service vehicle to stop before talking.');
       return true;
     }
@@ -807,7 +814,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     const shop = shopAt(SHOPS, me.x, me.y, 3.5); if (shop) { openShop(shop); return true; }
     // Talk to the pedestrian in front (what they say depends on who they are, the weather, and what they saw).
     const pt = inReach(me.x, me.y, me.heading, 2.4, .3).find(t => t.kind === 'ped');
-    if (pt && traffic.talkTo(pt.p, me)) { if(pt.p.serviceRole&&sideLayer.offerFromWorker?.(pt.p.serviceRole,{x:pt.p.x,y:pt.p.y,z:walkGroundAt(pt.p.x,pt.p.y)}))return true; say([pt.p.serviceRole?CITY_SERVICE[pt.p.serviceRole].label+': '+serviceGreeting(pt.p.serviceRole):greeting(pt.p, {rain: api.world?.().rain, hour: api.world?.().hour, seed: idNum(pt.p.id) + Math.floor(performance.now() / 9000)})], 5); return true; }
+    if (pt && traffic.talkTo(pt.p, me)) { if(pt.p.serviceRole&&sideLayer.offerFromWorker?.(pt.p.serviceRole,{x:pt.p.x,y:pt.p.y,z:walkGroundAt(pt.p.x,pt.p.y)}))return true; if(voicedPeds.say(spokenPed(pt.p),pedRelative(pt.p)))return true; say([pt.p.serviceRole?CITY_SERVICE[pt.p.serviceRole].label+': '+serviceGreeting(pt.p.serviceRole):greeting(pt.p, {rain: api.world?.().rain, hour: api.world?.().hour, seed: idNum(pt.p.id) + Math.floor(performance.now() / 9000)})], 5); return true; }
     const lore = (DATA.lore || []).map(l => ({...l, d: Math.hypot(me.x - l.x, me.y - l.y)})).filter(l => l.d < 3).sort((a, b) => a.d - b.d)[0];
     if (lore) {
       const key = 'lore:' + lore.id, first = !missions.state.collected.includes(key);
@@ -1531,7 +1538,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     get tireFX(){return tireFX.stats();},
     get occupiedOnFoot(){return !!(boarding?.occupied||boarding?.reactionLeft>0);}, get occupiedEntry(){return {seated:!!occupant,active:!!boarding?.occupied,progress:boarding?.occupied?boarding.preT/OCCUPIED_ACTION_SECONDS:0};}, get driving() { return driving; }, get carLinearSpeed(){return chassisSpeed(car);}, get carCenterZ(){return (car.chassisZ??car.z??me.z)+(carDims.tune?.h??CLASSES[car.kind]?.h??.55);}, get carAction(){return boarding?.pose||storyLayer.workPose()||sideLayer.workPose()||null;}, get boardingView(){return boarding?{kind:boarding.kind,side:boarding.stand.side,x:car.x,y:car.y,z:car.z,heading:car.heading,progress:boarding.t/CAR_ACTION_SECONDS,occupantScene:boarding.landing||null}:null;}, get equipProgress(){return equipMotion>0?1-equipMotion/.52:null;}, cancelInteraction, get seat() { const e = carBody?.userData.eye; return e && [e[0], e[1] - .3, e[2]]; }, get aiming() { return !driving && !boarding && arsenal.current !== 'unarmed'; }, get timeScale() { return wheelOpen && slowmo ? .25 : 1; },
     weaponPose, viewWeapon, get sights(){return sights;}, get wheelOpen(){return wheelOpen;}, pistol, get pistolStance() { return pistol.stance; },
-    ringo, missions, story:storyLayer, personalProgression, sideMissions:sideLayer, explorer, car, traffic, cyclists, arsenal, nav, targets, command, enterCar, exitCar, releaseAt, vehicleCollisionShapes, interact, fire, items, openWheel, closeWheel, police, junctions3d, graph: () => graph, punch, inReach, strike,
+    ringo, missions, story:storyLayer, npcVoices:voicedPeds, personalProgression, sideMissions:sideLayer, explorer, car, traffic, cyclists, arsenal, nav, targets, command, enterCar, exitCar, releaseAt, vehicleCollisionShapes, interact, fire, items, openWheel, closeWheel, police, junctions3d, graph: () => graph, punch, inReach, strike,
     hurt: (amount, why) => police.hurt(amount, why),
     save: clock => {ringo.persist();return makeSave({me:boarding?{...me,...boarding.safe}:me, car:car.placed?garageCurrent():pendingCar?{...pendingCar,placed:true}:garageCurrent(), driving:driving||(!car.placed&&pendingCar?.resumeDriving===true), clock, health:police.health, garage});},
     // Restore a save (play3d calls this once the world around the saved spot has loaded).

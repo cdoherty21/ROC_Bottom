@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import crypto from 'node:crypto';
+import {NPC_PROFILES,NpcVoiceAllocator,personaKey,nextPhrase,bankReady} from '../npc_voice_core.mjs';
+import {NPC_VOICE_BANK} from '../npc_voice_bank.mjs';
+import {ACT_ONE_VOICE_V2} from '../act_one_voice_v2.mjs';
+import {SpeechArbiter} from '../speech_arbiter.mjs';
+assert.equal(new Set(NPC_PROFILES.map(p=>p.id)).size,48);
+assert.equal(new Set(NPC_PROFILES.map(p=>p.prompt)).size,48);
+const people=Array.from({length:44},(_,i)=>({id:'ped'+i,look:i%7,female:i%2===0})),a=new NpcVoiceAllocator();
+const first=new Map(a.sync(people));assert.equal(new Set(first.values()).size,44);assert.deepEqual(a.sync([...people].reverse()),first);
+a.sync(people.slice(1));assert.equal(a.active.size,43);assert.equal(a.active.get(personaKey(people[1])),first.get(personaKey(people[1])));
+a.sync(people);assert.equal(a.active.get(personaKey(people[0])),first.get(personaKey(people[0])));
+const restored=new NpcVoiceAllocator(a.snapshot());assert.deepEqual(restored.sync(people),first);
+a.sync(Array.from({length:50},(_,i)=>({id:'p'+i,look:0})));assert.equal(a.active.size,48);assert.equal(new Set(a.active.values()).size,48);
+const state={last:-1,count:0};assert.notEqual(nextPhrase(NPC_PROFILES[0],state).index,nextPhrase(NPC_PROFILES[0],state).index);assert.notEqual(nextPhrase(NPC_PROFILES[0],state,'pass').index,nextPhrase(NPC_PROFILES[0],state,'pass').index);
+assert.equal(bankReady({}),false);
+const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
+const fake=Object.fromEntries(NPC_PROFILES.map(p=>[p.id,p.lines.map((text,i)=>({text,voiceId:p.id,url:'/audio/npc-v1/'+p.id+'-'+i+'.mp3',duration:2,sha256:hash(p.id+'-'+i),reference_sha256:hash(p.id),identity_qc:'matched'}))]));assert.ok(bankReady(fake));assert.ok(!bankReady({...fake,[NPC_PROFILES[0].id]:[]}));
+const d=structuredClone(fake);d['npc-02'].forEach(v=>v.reference_sha256=d['npc-01'][0].reference_sha256);assert.equal(bankReady(d),false,'Duplicate identity must never activate');
+d['npc-02'].forEach(v=>v.reference_sha256=hash('npc-02'));d['npc-02'][0].sha256=d['npc-01'][0].sha256;assert.equal(bankReady(d),false,'Duplicate clip must never activate');
+const named=new Set(Object.values(ACT_ONE_VOICE_V2).map(v=>v.sha256)),manifest=JSON.parse(fs.readFileSync(new URL('../cloud/game_files.json',import.meta.url),'utf8'));
+if(Object.keys(NPC_VOICE_BANK).length){assert.ok(bankReady(NPC_VOICE_BANK));for(const v of Object.values(NPC_VOICE_BANK).flat()){assert.equal(manifest[v.url],v.url.slice(1));assert.equal(hash(fs.readFileSync(new URL('..'+v.url,import.meta.url))),v.sha256);assert.equal(named.has(v.sha256),false,'Never borrow named actor dialogue');}}
+const arb=new SpeechArbiter();let cancelled=0;const npc={},scene={};assert.ok(arb.claim(npc,10,()=>cancelled++));assert.ok(arb.claim(scene,100,()=>cancelled++));assert.equal(cancelled,1);assert.ok(!arb.claim(npc,10,()=>{}));arb.release(scene);assert.equal(arb.current,null);
+console.log('48 distinct verified NPC voice identities; unique allocation across 44 co-present persons; stable reload, no duplicate clip/identity or overlap. Bank ready:',bankReady(NPC_VOICE_BANK));

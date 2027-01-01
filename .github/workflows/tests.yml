@@ -67,6 +67,7 @@ jobs:
       - run: node --test tests/test_startup_overlap.mjs
       - run: node tests/test_story.mjs
       - run: node tests/test_expanded_named_voice.mjs
+      - run: node tests/test_npc_voice.mjs
       - run: node tests/test_story_menu.mjs
       - run: node tests/test_minigames.mjs
       - run: node tests/test_phone.mjs
