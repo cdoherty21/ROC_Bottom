@@ -125,10 +125,11 @@ def drive_target(t):
  # The depicted player vehicle exists with its production token. Find a clear
  # mapped road approach 18–26m from objective, not inside its 14m arrival radius.
  skipped=[]
+ inline=os.environ.get('ROC_QA_EXPANDED')=='1' and state['index']==2 and state['step']==7
  for attempt in range(6):
-  park=page.evaluate('''async ({t,skip})=>{const r=roc3d,o=r.ow(),c=o.car,m=r.me,{hullRing}=await import('./collision_core.js'),{footprint,vehicleGroundContact}=await import('./vehicle_physics.js');const shape=o.vehicleCollisionShapes(c.x,c.y,c.z??m.z,null,true).find(v=>v.physicsKey==='own');const dims=shape?.physicsPose?.dims;if(!dims)throw Error('Holder dimensions unavailable');const z0=m.z;
+  park=page.evaluate('''async ({t,skip,inline})=>{const r=roc3d,o=r.ow(),c=o.car,m=r.me,{hullRing}=await import('./collision_core.js'),{footprint,vehicleGroundContact}=await import('./vehicle_physics.js');const shape=o.vehicleCollisionShapes(c.x,c.y,c.z??m.z,null,true).find(v=>v.physicsKey==='own');const dims=shape?.physicsPose?.dims;if(!dims)throw Error('Holder dimensions unavailable');const z0=m.z;
   const env={loaded:(a,b)=>r.chunks.get('256:'+Math.floor(a/256)+':'+Math.floor(b/256))?.group!=null,vehicleGroundAt:r.vehicleGroundAt,railBlocks:r.water.railBlocks,waterAt:r.water.waterAt,colliderHit:r.colliderHit};const ok=(x,y,h,span)=>{let z=r.vehicleGroundAt(x,y,z0+.6);if(!Number.isFinite(z)||r.water.waterAt(x,y))return false;for(let i=0;i<=span;i+=1){const X=x+Math.cos(h)*i,Y=y+Math.sin(h)*i,g=r.vehicleGroundAt(X,Y,z+.6),origin={x:X,y:Y,z:g};if(!Number.isFinite(g)||Math.abs(g-z)>.6||footprint(X,Y,h,dims,.06).some(([a,b])=>vehicleGroundContact(a,b,origin,env))||r.vehicleHullHit(hullRing(X,Y,h,dims),g+.05,g+(dims.height||1.53)))return false;z=g;}return true;};
-  for(const reverse of [0,Math.PI])for(const d of [22,20,24,18,26])for(const off of [0,1.8,-1.8,2.8,-2.8]){const h=t.site.heading+reverse,x=t.x-Math.cos(h)*d+Math.sin(h)*off,y=t.y-Math.sin(h)*d-Math.cos(h)*off,z=r.vehicleGroundAt(x,y,z0+.6);if(!ok(x,y,h,d-8))continue;for(const side of [1,-1]){if(skip.some(q=>Math.hypot(q.x-x,q.y-y)<.1&&Math.abs(q.h-h)<.01&&q.side===side))continue;const q=dims.width/2+1.25,a=x-Math.sin(h)*q*side,b=y+Math.cos(h)*q*side,g=r.walkGround(a,b,z+.6);if(!Number.isFinite(g)||Math.abs(g-z)>.6||r.characterSolid(a,b,g,{includeOccupied:true}))continue;Object.assign(c,{x,y,z,heading:h,speed:0,vx:0,vy:0,r:0});Object.assign(m,{x:a,y:b,z:g,drawZ:g,vx:0,vy:0,vz:0,speed:0,grounded:true,heading:h-side*Math.PI/2});r.cam.yaw=m.heading-Math.PI/2;r.rig.touched(performance.now());r.keys.clear();return {d:Math.hypot(x-t.x,y-t.y),x,y,z,h,player:[a,b],side,token:c.storyToken};}}throw Error('No collision-safe short drive fixture near authored road: '+t.site.label); }''',{'t':t,'skip':skipped})
+  for(const reverse of [0,Math.PI])for(const d of (inline?[75,65,55,45,35,26,22]:[22,20,24,18,26]))for(const off of (inline?[1.8,0,-1.8,2.8,-2.8]:[0,1.8,-1.8,2.8,-2.8])){const h=t.site.heading+reverse,x=t.x-Math.cos(h)*d+Math.sin(h)*off,y=t.y-Math.sin(h)*d-Math.cos(h)*off,z=r.vehicleGroundAt(x,y,z0+.6);if(!ok(x,y,h,d-8))continue;for(const side of [1,-1]){if(skip.some(q=>Math.hypot(q.x-x,q.y-y)<.1&&Math.abs(q.h-h)<.01&&q.side===side))continue;const q=dims.width/2+1.25,a=x-Math.sin(h)*q*side,b=y+Math.cos(h)*q*side,g=r.walkGround(a,b,z+.6);if(!Number.isFinite(g)||Math.abs(g-z)>.6||r.characterSolid(a,b,g,{includeOccupied:true}))continue;Object.assign(c,{x,y,z,heading:h,speed:0,vx:0,vy:0,r:0});Object.assign(m,{x:a,y:b,z:g,drawZ:g,vx:0,vy:0,vz:0,speed:0,grounded:true,heading:h-side*Math.PI/2});r.cam.yaw=m.heading-Math.PI/2;r.rig.touched(performance.now());r.keys.clear();return {d:Math.hypot(x-t.x,y-t.y),x,y,z,h,player:[a,b],side,token:c.storyToken};}}throw Error('No collision-safe short drive fixture near authored road: '+t.site.label); }''',{'t':t,'skip':skipped,'inline':inline})
   page.wait_for_timeout(350);close_phone();key('e')
   try:
    wait('roc3d.ow().driving&&roc3d.ow().car.engine',25000);break
@@ -141,11 +142,24 @@ def drive_target(t):
  else:raise AssertionError('No normal door entry across six safe short-drive approaches')
  assert info()['stage']['type']=='drive','entry must not complete the actual drive objective'
  before=info()['state'];
- if os.environ.get('ROC_QA_EXPANDED')=='1' and before['index']==2 and before['step']==7:
-  wait('roc3d.ow().story.inlineVoice?.voiceTime>.04',45000);wait('roc3d.ow().story.story.state.voiceProgress?.drive===4',150000);record('canonicalReturnVoice',page.evaluate('roc3d.ow().story.story.state.voiceProgress'))
+ if inline:
+  # Start the actual short transfer while speech is playing. Waiting parked
+  # on a centerline creates an artificial traffic jam. Keep deliberate low
+  # rolling speed via real key presses, and do not reach the 14m goal before
+  # the four optional voice cues have naturally ended.
+  wait('roc3d.ow().story.inlineVoice?.voiceTime>.04',45000);voice_start=page.evaluate('()=>({x:roc3d.ow().car.x,y:roc3d.ow().car.y})');deadline=time.monotonic()+150
+  while page.evaluate('roc3d.ow().story.story.state.voiceProgress?.drive||0')<4:
+   assert time.monotonic()<deadline,'Optional return dialogue did not complete'
+   progress_now=page.evaluate('t=>({distance:Math.hypot(roc3d.ow().car.x-t.x,roc3d.ow().car.y-t.y),speed:roc3d.ow().carLinearSpeed})',t);distance,speed=progress_now['distance'],progress_now['speed']
+   k='w' if distance>20 and speed<3.2 else ' ' if distance<18 and speed>.4 else None
+   if k:page.keyboard.down(k)
+   try:page.wait_for_timeout(300)
+   finally:
+    if k:page.keyboard.up(k)
+  voice_end=page.evaluate('()=>({x:roc3d.ow().car.x,y:roc3d.ow().car.y})');assert math.dist([voice_start['x'],voice_start['y']],[voice_end['x'],voice_end['y']])>2,'Optional dialogue must play while actually traversing the road';record('canonicalReturnVoice',{**page.evaluate('roc3d.ow().story.story.state.voiceProgress'),'metersDuringDialogue':math.dist([voice_start['x'],voice_start['y']],[voice_end['x'],voice_end['y']]),'fixtureDistance':park['d']})
  if before['index']>=1 and not (before['index']==1 and before['step']==0):
   wait('roc3d.scene.getObjectByName("story-passenger-nico")?.visible===true',10000)
- start=page.evaluate('()=>({x:roc3d.ow().car.x,y:roc3d.ow().car.y,z:roc3d.ow().car.z})');progress({'driveStart':park,'position':start})
+ start=voice_start if inline else page.evaluate('()=>({x:roc3d.ow().car.x,y:roc3d.ow().car.y,z:roc3d.ow().car.z})');progress({'driveStart':park,'position':start})
  page.keyboard.down('w')
  try:wait('t=>Math.hypot(roc3d.ow().car.x-t.x,roc3d.ow().car.y-t.y)<13.0||roc3d.ow().story.story.stage?.type!=="drive"',45000,arg=t)
  except Exception:

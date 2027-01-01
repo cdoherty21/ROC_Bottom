@@ -63,7 +63,7 @@ jobs:
           python tools/check_named_voice_audio.py
       - name: Actual entire campaign, save/replay, automatic wake and optional return dialogue
         if: matrix.suite == 'campaign'
-        run: ROC_QA_EXPANDED=1 ROC_QA_RESUME=qa/expanded-act-one-completed-m1-synthetic-save.json ROC_QA_RESUME_SOURCE='Exact actual V3 M1 save; same production runtime and 321 clips' python -u qa/check_act_one_browser.py work/main-fixture qa-expanded-output
+        run: ROC_QA_EXPANDED=1 ROC_QA_RESUME=qa/expanded-act-one-completed-m2-synthetic-save.json ROC_QA_RESUME_SOURCE='Exact actual V5 M2 save; same production runtime and 321 clips' python -u qa/check_act_one_browser.py work/main-fixture qa-expanded-output
       - name: Every exact named cue naturally played through real production director
         if: startsWith(matrix.suite, 'scene-')
         run: |
