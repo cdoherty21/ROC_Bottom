@@ -5,7 +5,7 @@ import * as THREE from '/vendor/three.module.min.js';
 import {TRAFFIC_MIX, bodyFor, BODIES} from '/car_core.mjs';
 import {carModel,distantCar,requestBody} from '/car3d.js';
 import {serviceVisualPose} from '/traffic_motion.mjs';
-import {handcraftedCivicVehicle} from '/civic_fleet_art.js';
+import {handcraftedCivicVehicle,farCivicVehicle} from '/civic_fleet_art.js';
 import {createWheelContact} from '/wheel_contact3d.js';
 
 const M = {};
@@ -98,6 +98,26 @@ export function trafficModel(kind,color,variant,low){
 export function serviceVehicleModel(role,kind=role==='school'?'bus':'van',variant=0){
   const art=handcraftedCivicVehicle(role,kind,variant,bodyDims(kind,variant));
   return art?grounded(art,'handcrafted-service:'+role+':'+kind+':'+variant):legacyServiceVehicleModel(role,kind,variant);
+}
+// Ordinary AI service vehicles share the same bounded distance upgrade pattern
+// as the civilian fleet. The low-detail body retains authored role silhouette,
+// wheels, markings and flashing service lamps; fine geometry appears nearby.
+export function serviceTrafficModel(role,kind,variant=0,low=true){
+  const dims=bodyDims(kind,variant),proxy=farCivicVehicle(role,kind,variant,dims);
+  if(!proxy)return legacyServiceVehicleModel(role,kind,variant);
+  const root=new THREE.Group(),far=grounded(proxy,'far-civic:'+role+':'+kind+':'+variant),limit=low?39:62;
+  root.add(far);let near=null,last=null,wasNear=false;
+  root.userData={dims,kind,civicLOD:'far',servicePose:(state,dt,t)=>{
+    last={state,dt,t};far.userData.servicePose(state,dt,t);near?.userData.servicePose(state,dt,t);
+    root.userData.serviceVisual=(near?.visible?near:far).userData.serviceVisual;
+  },updateRange:(d2)=>{
+    const close=d2<(limit+(wasNear?8:0))**2;
+    if(close&&!near){near=serviceVehicleModel(role,kind,variant);root.add(near);
+      if(last)for(let j=0;j<6;j++)near.userData.servicePose(last.state,.16,last.t);}
+    if(near)near.visible=close;far.visible=!close;wasNear=close;root.userData.civicLOD=close?'near':'far';
+    return close?near:null;
+  }};
+  return root;
 }
 // Keep the exact preceding art available for matched-camera QA and other
 // service roles until their independent hand-authored variants are ready.

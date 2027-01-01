@@ -50,6 +50,10 @@ try:
     q.look(x,y,c.x,c.y,R.vehicleGroundAt(c.x,c.y)+2.2);
     return {id:c.id,dwell:c.serviceDwell,stop:!!c.serviceStop,speed:c.speed};}""")
   wait(p,'svcQA.model(svcQA.school)?.userData.serviceVisual?.open>.94',90000)
+  # Hand-crafted fleet's camera-distance LOD switches on the actual nearby actor.
+  if p.evaluate('!!svcQA.model(svcQA.school)?.userData.civicLOD'):
+   wait(p,'svcQA.model(svcQA.school)?.userData.civicLOD==="near"',90000)
+   report['school']['lod']=p.evaluate('svcQA.model(svcQA.school).userData.civicLOD')
   report['school']['visual']=p.evaluate('()=>svcQA.model(svcQA.school).userData.serviceVisual')
   assert report['school']['visual']['red'] and not report['school']['visual']['amber'];capture(p,'school-door-open');print('actual school stop + door',report['school'],flush=True)
   report['schoolResume']=p.evaluate("""()=>{const q=svcQA,T=q.T,C=q.last,R=roc3d,id=q.school.id;let c=T.cars.find(x=>x.id===id);

@@ -24,7 +24,7 @@ try:
     const ground=new T.Mesh(new T.PlaneGeometry(80,80),new T.MeshStandardMaterial({color:0x606569,roughness:.95}));ground.rotation.x=-Math.PI/2;scene.add(ground);
     window.civicReview={V,A,G,T,scene};}""")
   roles=p.evaluate('()=>civicReview.A.HANDCRAFTED_CIVIC_ROLES')
-  assert len(roles)>=4,roles
+  assert len(roles)==15,roles
   for role in roles:
    info=p.evaluate("""role=>{const {V,G,T,scene}=civicReview,kind=G.CITY_SERVICE[role].kind,old=V.legacyServiceVehicleModel(role,kind,0),fresh=V.serviceVehicleModel(role,kind,0);scene.add(old,fresh);old.visible=false;fresh.visible=false;
      const metric=m=>{m.updateMatrixWorld(true);const bounds=new T.Box3().setFromObject(m),wheels=m.userData.wheels.map(w=>{w.updateMatrixWorld(true);const b=new T.Box3().setFromObject(w);return {x:w.position.x,y:w.position.y,z:w.position.z,minY:b.min.y,maxY:b.max.y};});
@@ -40,7 +40,7 @@ try:
    for index,version in enumerate(['before','after']):
     for angle in ['front','rear']:
      data=p.evaluate("""({index,angle})=>{const {T,scene,models}=civicReview,m=models[index],L=m.userData.dims.len;models.forEach((o,j)=>o.visible=index===j);
-       const r=roc3d,aspect=r.renderer.domElement.width/r.renderer.domElement.height,k=L*.64;
+       const r=roc3d;r.renderer.setPixelRatio(1);r.renderer.setSize(1280,800,false);const aspect=1280/800,k=L*.64;
        const cam=new T.OrthographicCamera(-k,k,k/aspect,-k/aspect,.1,150);
        cam.position.set(L*.76,Math.max(2.8,L*.38),L*(angle==='front'?.94:-.94));cam.lookAt(0,1.32,0);r.renderer.__qaDraw(scene,cam);
        return {raw:r.renderer.domElement.toDataURL('image/png').split(',')[1],calls:r.renderer.info.render.calls,triangles:r.renderer.info.render.triangles};}""",{'index':index,'angle':angle})
@@ -53,6 +53,13 @@ try:
    for item in info['renders']:
     if item['version']=='after':
      assert item['calls']<=85 and item['triangles']<=45000,(role,item)
+   info['distanceLOD']=p.evaluate("""role=>{const {V,G,T,scene}=civicReview,kind=G.CITY_SERVICE[role].kind,r=roc3d;
+     civicReview.models.forEach(m=>m.visible=false);const m=V.serviceTrafficModel(role,kind,0,true);scene.add(m);const L=V.bodyDims(kind,0).len,k=L*.64,cam=new T.OrthographicCamera(-k,k,k/1.6,-k/1.6,.1,150);cam.position.set(L*.76,L*.4,L);cam.lookAt(0,1.32,0);
+     m.userData.servicePose({speed:3,serviceDwell:0},.05,0);m.userData.updateRange(10000);r.renderer.__qaDraw(scene,cam);const far={calls:r.renderer.info.render.calls,triangles:r.renderer.info.render.triangles,lod:m.userData.civicLOD};
+     const near=m.userData.updateRange(100);r.renderer.__qaDraw(scene,cam);const close={calls:r.renderer.info.render.calls,triangles:r.renderer.info.render.triangles,lod:m.userData.civicLOD,wheels:near?.userData.wheels.length};
+     const retained=!!m.userData.updateRange(43**2);m.userData.updateRange(10000);const returned=m.userData.civicLOD;scene.remove(m);m.traverse(o=>{o.userData.disposeService?.();o.userData.disposeGroundContact?.();});return {far,close,retained,returned};}""",role)
+   lod=info['distanceLOD'];assert lod['far']['lod']=='far' and lod['close']['lod']=='near' and lod['close']['wheels']==4 and lod['retained'] and lod['returned']=='far',lod
+   assert lod['far']['calls']<lod['close']['calls'] and lod['far']['triangles']<lod['close']['triangles'] and lod['far']['triangles']<=6500,(role,lod)
    p.evaluate('()=>{for(const m of civicReview.models){civicReview.scene.remove(m);m.userData.disposeService?.();}civicReview.models=[]}')
    report['models'].append(info);print('actual matched geometry:',json.dumps(info),flush=True)
   assert not report['errors'];b.close()
