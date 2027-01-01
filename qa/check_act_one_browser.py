@@ -13,7 +13,7 @@ report={'voices':[], 'missions':[],'drives':[],'interactions':[],'rooms':[],'ind
 replay_only=int(os.environ.get('ROC_QA_REPLAY_ONLY','0'));resume_file=os.environ.get('ROC_QA_RESUME');resume=json.loads(pathlib.Path(resume_file).read_text()) if resume_file else None
 first_mission=1 if not resume else json.loads(resume['roc.story.act1.v1'])['index']+1
 if resume:
- assert (first_mission==6 and replay_only in (2,5) or 2<=first_mission<=5 and not replay_only) and all('story:act1:'+str(i) in json.loads(resume['roc.wallet.v1'])['rewards'] for i in range(1,min(5,first_mission)));report['resumedFrom']={'source':os.environ.get('ROC_QA_RESUME_SOURCE','prior actual synthetic QA save'),'completed':first_mission-1,'state':json.loads(resume['roc.story.act1.v1'])}
+ assert (first_mission==6 and replay_only in (2,4,5) or 2<=first_mission<=5 and not replay_only) and all('story:act1:'+str(i) in json.loads(resume['roc.wallet.v1'])['rewards'] for i in range(1,min(5,first_mission)));report['resumedFrom']={'source':os.environ.get('ROC_QA_RESUME_SOURCE','prior actual synthetic QA save'),'completed':first_mission-1,'state':json.loads(resume['roc.story.act1.v1'])}
 def record(k,v):report[k]=v; (out/'report.json').write_text(json.dumps(report,indent=2));print(k,str(v)[:280],flush=True)
 def progress(v):report['interactions'].append(v);(out/'report.json').write_text(json.dumps(report,indent=2));print('objective',v,flush=True)
 def wait(expr,timeout=65000,arg=None):return page.wait_for_function(expr,arg=arg,timeout=timeout,polling=100)
@@ -199,6 +199,22 @@ def drive_target(t):
    if not page.evaluate('roc3d.ow().driving'):continue
    page.keyboard.down('w');page.wait_for_timeout(800);page.keyboard.up('w');page.keyboard.down(' ');wait('roc3d.ow().carLinearSpeed<.25',30000);page.keyboard.up(' ')
  else:raise AssertionError('No successful normal vehicle exit after stopping and repositioning')
+ # Rossman Drive is a true outdoor lot. From the real vehicle door,
+ # walk to the interaction point without repositioning the actor.
+ if os.environ.get('ROC_QA_MARIO')=='1' and 'Rossman Drive' in t['site']['street'] and not report.get('marioLawnWalk'):
+  lawn=page.evaluate('''()=>{const r=roc3d,c=r.chunks.get('256:27:12'),cars=c?.group?.userData?.marioLawnCars||[];return {cars,solid:cars.map(o=>r.characterSolid(o.x,o.y,r.walkGround(o.x,o.y),{includeOccupied:true})),house:c?.colliders?.some(c=>c.f?.id==='msft-global-6083fb436a5d35d46cb1')}}''')
+  assert lawn['house'] and len(lawn['cars'])==2 and all(lawn['solid']),lawn
+  q=info()['target'];assert q and 'Rossman Drive' in q['site']['street'],q
+  start=loc();before=math.dist([start['x'],start['y']],[q['x'],q['y']]);deadline=time.monotonic()+55
+  while math.dist([loc()['x'],loc()['y']],[q['x'],q['y']])>2.4:
+   assert time.monotonic()<deadline,('Real walking to Mario stalled',loc(),q,lawn)
+   # Camera direction only, no player position/velocity or state changes.
+   page.evaluate('''t=>{const r=roc3d,h=Math.atan2(t.y-r.me.y,t.x-r.me.x);r.cam.yaw=h-Math.PI/2;r.rig.touched(performance.now())}''',q)
+   page.keyboard.down('w');page.wait_for_timeout(500);page.keyboard.up('w')
+  end=loc();dist=math.dist([end['x'],end['y']],[start['x'],start['y']])
+  assert before<=3.6 or dist>1,('No real walk movement',start,end,q)
+  record('marioLawnWalk',{'meters':dist,'start':start,'end':end,'lawn':lawn})
+  page.evaluate('''()=>{const r=roc3d,h=Math.atan2(3214.33-r.me.y,7029.46-r.me.x);r.cam.yaw=h-Math.PI/2;r.rig.touched(performance.now())}''');page.wait_for_timeout(350);shot('mario-rossman-lawn')
 
 # Keep all gameplay input via the actual key/mouse binding and wait for core
 # changes. Arrange only the QA camera/player position on collision-free ground.
