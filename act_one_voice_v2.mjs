@@ -17,8 +17,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "I know.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/a92ec526bc78a5ae.mp3",
-    "duration": 0.648,
-    "sha256": "b01486cb7500d542984a377a2ad1aab8ca9472dc9ddc7cd9e22d160a33f60a7f"
+    "duration": 0.72,
+    "sha256": "4c8b7f1164632d531450da34c5ac6d2c8f6211992404158ce5f2f259fb8ba062"
   },
   "eaed7a77b99ae5a0": {
     "id": "eaed7a77b99ae5a0",
@@ -37,8 +37,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "I know that one too.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/aef08c7fcea1d144.mp3",
-    "duration": 1.272,
-    "sha256": "31c7aaa06067dbc1251a076ca587cbd5df5b35ca9a682c4150db80d1c0951272"
+    "duration": 1.368,
+    "sha256": "7644ff2aa21a52ea3363fd526f805ea69cf7c335f53fd624532f7a53b4b52b1d"
   },
   "bbc9318646872e43": {
     "id": "bbc9318646872e43",
@@ -57,8 +57,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "I was. Technically.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/0c8b49d7cab3df6f.mp3",
-    "duration": 1.848,
-    "sha256": "34c8bb2a60303d8c6ca0233a8b73f1aafcd0f188eccfc89a0f2aa43f7628573a"
+    "duration": 1.824,
+    "sha256": "5b973a787cff8318adc0a17b2e04181b008636c407817dad3f8396b038d15dfd"
   },
   "6b1bf7c18eb51e49": {
     "id": "6b1bf7c18eb51e49",
@@ -87,8 +87,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "It was a really nice refrigerator.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/3b83399b3f7ee8b2.mp3",
-    "duration": 1.776,
-    "sha256": "17bc7b09bafaea84e210aa17eef7420aba4be48a5b0d945e839bc997ed22760b"
+    "duration": 2.016,
+    "sha256": "5d49a26b9aa4e061bce04c2e5a46df4a1f48894dbc0e0d7ea64ecbfa4a09076a"
   },
   "530384dffda476a8": {
     "id": "530384dffda476a8",
@@ -107,8 +107,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Not like that one.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/9836af1d12fb08bf.mp3",
-    "duration": 1.104,
-    "sha256": "05cc7ad69c674403c9ba5131dce51f6a6132323145e037576367b07edcfa0f8e"
+    "duration": 1.296,
+    "sha256": "324fc09a73860fdd76ed0f01d6b4fefad74961d21c95de07d179197519105d44"
   },
   "821c4199fc6415e9": {
     "id": "821c4199fc6415e9",
@@ -127,8 +127,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "What happens?",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/21ba0c751529cfd1.mp3",
-    "duration": 0.84,
-    "sha256": "30c9ccabc3394c01e10881fbb224368262a77381740656ba139102817addfbbc"
+    "duration": 0.864,
+    "sha256": "aec3c9eb064c9c45867a8ffbebc601f190c3aba0391ccbc7a6e38eae727b3b4f"
   },
   "72788cbfff86062f": {
     "id": "72788cbfff86062f",
@@ -147,8 +147,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "That's a fair assessment.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/0cd47c5a741cf129.mp3",
-    "duration": 1.224,
-    "sha256": "87d2c6853b6cc81590a397ee933eb492bbcef488ab86b9025e42cffd06464ae7"
+    "duration": 1.488,
+    "sha256": "efaeb66f63f0cdd76d0f71ce1a826070ee3d7e00c9f91ca80649a5c2c3fa8f63"
   },
   "60f344f02857c917": {
     "id": "60f344f02857c917",
@@ -167,8 +167,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "You manage a casino for a living. You literally spend eight hours listening to people complain about money.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/3b2e1acd4a6bfbcd.mp3",
-    "duration": 5.904,
-    "sha256": "1796fd2cea26fae7dbf048fff6fdfb2627221965801af2645fb5a7e0378243d7"
+    "duration": 5.016,
+    "sha256": "362d1b58c7bdb36c6e18dd03f9b1dbfe14ec1e965047f232e04460a82010ff30"
   },
   "5e12f775a6791e46": {
     "id": "5e12f775a6791e46",
@@ -197,8 +197,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Yeah. For real. I'll make time.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/0cd6aa8c66716375.mp3",
-    "duration": 2.784,
-    "sha256": "306041539d1b11ea707153b4a33b3ac44c0f7847f93af98337509578b84c767b"
+    "duration": 2.112,
+    "sha256": "3b3a457060166163bb27ef5788a27d175ec6da7044da687271771b23d844bff4"
   },
   "17e90386ba0d3bc9": {
     "id": "17e90386ba0d3bc9",
@@ -217,8 +217,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "No truck.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/a84dcd7733faf92d.mp3",
-    "duration": 0.72,
-    "sha256": "03c13f0765b53c2abb92bf8b3cb52630b18ff2b1409956a7357a010565766cff"
+    "duration": 0.792,
+    "sha256": "3122145b243259c0a8af6d65ff9b8320b8980df473d4699e1d1ddf567a1e327e"
   },
   "ece098b98fbdb2a7": {
     "id": "ece098b98fbdb2a7",
@@ -247,8 +247,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "I won't. See you tonight.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/109e8c74d8b07fb8.mp3",
-    "duration": 2.088,
-    "sha256": "e9b24b8c2b2e84cd37b49e5c5608bcdc640a09145589798a3f1ea535d068d6f4"
+    "duration": 1.728,
+    "sha256": "d33b821b3c6746cd2e987a22da8ed8b71f61343e84266a434422990012bed49d"
   },
   "52516ff50a790ab6": {
     "id": "52516ff50a790ab6",
@@ -267,8 +267,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Two nice, small things, right?",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/b496a337ca885bf3.mp3",
-    "duration": 1.728,
-    "sha256": "3d0902d467c12ef310f7661fa8b18e796ca55af918ac1a13a698f4859e8c97b6"
+    "duration": 1.704,
+    "sha256": "448355335ef939006bc280c0edff8bb436ad63f91b3698168414fb996e7992a8"
   },
   "ab448226280198b0": {
     "id": "ab448226280198b0",
@@ -287,8 +287,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "You fucking asshole.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/eaa5c0bc3cbc8261.mp3",
-    "duration": 1.368,
-    "sha256": "7f657bc229853ca723406bcf9b9cc3a5a5f12b5881aaf3ad522808e4d1608ee4"
+    "duration": 1.416,
+    "sha256": "63ce8a5e494f4823558d0c9d101c02091ae7ecf709de2d6f280feecbabf2a534"
   },
   "ff902879eafffeb1": {
     "id": "ff902879eafffeb1",
@@ -307,8 +307,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "This thing weighs more than my car.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/6ca2a806ed235f49.mp3",
-    "duration": 1.776,
-    "sha256": "8050440de95d1e439a3ad7d291627176ae8ac371e18b77f72fc9a1bf87cc1098"
+    "duration": 1.872,
+    "sha256": "a95bfb4bce0e48f928ebd4ce6dbe3977c27ec1b702efa17cf7630edbebba6dab"
   },
   "2a46ba58a2ab2306": {
     "id": "2a46ba58a2ab2306",
@@ -327,8 +327,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "That's what everybody says when they're not helping.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/ad7f36f4e256ef8f.mp3",
-    "duration": 2.304,
-    "sha256": "593f9fd9c499bb2b5b02309531e1ace5e38c668ec061459e54b2d8397469cde0"
+    "duration": 2.424,
+    "sha256": "b5cc662308a1911519e94b358cd2baf0a67f97de194da1901d28698caa09df86"
   },
   "2a17260d30f99a51": {
     "id": "2a17260d30f99a51",
@@ -347,8 +347,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Don't tell anybody.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/ea572c80fbbb3f27.mp3",
-    "duration": 1.128,
-    "sha256": "9425fdc67ba6dfa4873bd21bb4625b66fc72976d1fcb7d0ec830e52dee6f0c90"
+    "duration": 1.152,
+    "sha256": "4a9159d52ddcaaa9778b27af5d325baecb9a49b0567b752f1f5334d79af4b696"
   },
   "141c9f7377710aee": {
     "id": "141c9f7377710aee",
@@ -367,8 +367,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Believe me, I am more thankful than you are.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/87493ccecdc531aa.mp3",
-    "duration": 2.448,
-    "sha256": "6a4c34a3c51c3493e290ead1cd66ed9aaedbe3f953415f90cd8577f958c437da"
+    "duration": 2.736,
+    "sha256": "1a98591ccfce32c673d643bc58485015d86b08778a5746e23557e4f991a9be32"
   },
   "9919e49fc8fee190": {
     "id": "9919e49fc8fee190",
@@ -387,8 +387,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Not if I have anything to do with it.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/a908d1c57b7e7596.mp3",
-    "duration": 1.704,
-    "sha256": "e2b19deee107fb4d22848ded3458432b7989d6214d7d2c7ba6b8d36d30b10d2f"
+    "duration": 1.848,
+    "sha256": "e41e326e3694d449e1aa465e244e5500d99447b470774c97dba7d2a6cfe86ee1"
   },
   "e1a93af1598fe605": {
     "id": "e1a93af1598fe605",
@@ -408,7 +408,7 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/18ceec0d2ce7b16f.mp3",
     "duration": 1.008,
-    "sha256": "d086dcb882df1b3af2ee50e19c2efd043518f9c1c0b47c672e68bd2e2130e88f"
+    "sha256": "4a090d46a238563dd8fac0ab56b3faaa56ab28a2c1836663906d813ec636d34d"
   },
   "a85ced8cdef5d0c5": {
     "id": "a85ced8cdef5d0c5",
@@ -427,8 +427,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "I'm not moving another fuckin' piano.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/1afa33fb50f2ec80.mp3",
-    "duration": 2.112,
-    "sha256": "461c2c0df5cbd0a1cc3a56be81621da7364de207f4dbb7b207c1346c0661bd8f"
+    "duration": 2.472,
+    "sha256": "adaaa1735849cbe8bb71e20a40282a7f0523c4a6a7261d46fdfac24a22683c5d"
   },
   "11edb821ed27edf6": {
     "id": "11edb821ed27edf6",
@@ -447,8 +447,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Pete.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/6c0afee0f0cce18c.mp3",
-    "duration": 0.456,
-    "sha256": "aa8f1c5a12455c1d6f137c1cfdde69257687c1c210bd9181ab2e588725e9052a"
+    "duration": 0.6,
+    "sha256": "4f0335e28f4c5f393918d86100a87249e501c3a74dbaee6655022da517d9e301"
   },
   "6c05608b8486b622": {
     "id": "6c05608b8486b622",
@@ -467,8 +467,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "If it's beautiful, why is it garbage?",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/f5e44bc3bd4288a2.mp3",
-    "duration": 2.04,
-    "sha256": "779a7c2ee505c3de1fb6e11d5755432f0bad6c2ea389ac11362f1500b0ad9ca3"
+    "duration": 2.352,
+    "sha256": "39b0817fd2fc4c36b4b6a7db9944d972e19dbfe471cc01277c46a3bf288c24fd"
   },
   "b91b4ed7fc3cd7b6": {
     "id": "b91b4ed7fc3cd7b6",
@@ -477,8 +477,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "That's not my department. Waste Ninjas wanted it, but I gave it to you and DiLeo. You guys good for tonight?",
     "voiceId": "cast-pete",
     "url": "/audio/act1-v2/b91b4ed7fc3cd7b6.mp3",
-    "duration": 5.496,
-    "sha256": "599ddba0833e5d0c97c15feed5ce35ded9e121167b7f8487c4e599b3b7dec242"
+    "duration": 5.664,
+    "sha256": "fb386d1f2e07bca4f7f24ca2f99c3f915e4777e991efc5493e65fe903923dd58"
   },
   "b716fd11658583e9": {
     "id": "b716fd11658583e9",
@@ -487,8 +487,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Yeah, I'll call Anthony when I'm fucking done here.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/b716fd11658583e9.mp3",
-    "duration": 2.928,
-    "sha256": "c76875a00137f7bbbc20eb526d223cbbecccd478f0442f7240827c111dad588f"
+    "duration": 2.592,
+    "sha256": "78c95d3f2be581d2bb66bc2b836cbb645cdd4d646412a595c5417770af46ea95"
   },
   "384c1aba52febc6c": {
     "id": "384c1aba52febc6c",
@@ -507,8 +507,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "You said that about the last one.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/2d8b5bb3055e6f9a.mp3",
-    "duration": 1.776,
-    "sha256": "b7764148021f7374fb27d5d665551302ea4429c870163c4383784c360889a798"
+    "duration": 1.656,
+    "sha256": "c576fcc7292a03226fd7315633c8360f7762302f25da2b84d031aa39b8f7bb8c"
   },
   "6e05e5b51b072408": {
     "id": "6e05e5b51b072408",
@@ -527,8 +527,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Guess what Pete got us.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/7b713b8fa363867f.mp3",
-    "duration": 1.248,
-    "sha256": "850b036659572c3d257d104d0629c0c3ccea6060f958dbafced8620ef44cfafb"
+    "duration": 1.536,
+    "sha256": "c504884965f9bebb9c4a056d32157d90a98ac1a5d12ebfa93f9d3af93deea2c0"
   },
   "6a9651acfc85058c": {
     "id": "6a9651acfc85058c",
@@ -547,8 +547,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "We're gonna have a great fucking night.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/95a64f7e01097f46.mp3",
-    "duration": 1.752,
-    "sha256": "17dfa342d97751c1de3dd98e1d19fe08d8a2a25deb68a14c1bb18bb4250b3c7d"
+    "duration": 1.632,
+    "sha256": "549f7d7c1a53b8dfbe2b5b4c322918ee09b83b6f6e19c4d071345ee6e8b93c45"
   },
   "35eb7e64b5d86bc9": {
     "id": "35eb7e64b5d86bc9",
@@ -567,8 +567,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "I said around five.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/24fa50c843ab7955.mp3",
-    "duration": 1.464,
-    "sha256": "891f8ea85aacae2c39bfbc32c4a11ab5bd642ba823fc3f6042667dcf2f758b2b"
+    "duration": 1.344,
+    "sha256": "843d3f11bf82b530880fe11fb1767594eb2b2b4290cc39c28809b0993d241a9e"
   },
   "2e826a8ded2c5011": {
     "id": "2e826a8ded2c5011",
@@ -587,8 +587,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "You've got a very impressive concept of time.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/a1dc7af1f59ebd62.mp3",
-    "duration": 2.424,
-    "sha256": "7298905ab758db15ce64bfb91a92012af9c8dbf9749d98cc0e015aed370909c1"
+    "duration": 2.592,
+    "sha256": "63597a54dec7644879cb24f0b172cf5f663f340100016a8e67303bf99f918632"
   },
   "3a2fdc8d9e245e2a": {
     "id": "3a2fdc8d9e245e2a",
@@ -617,8 +617,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Yeah. Of course it's a fucking hot tub.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/b6316ad0986573ee.mp3",
-    "duration": 2.688,
-    "sha256": "5859e9a792049f23780cecabcb37dd1c1546168f071380c41fac0f15018f27b4"
+    "duration": 2.616,
+    "sha256": "f0cc3d3ed90827cd1d17c8defad7a99a821069da8ca75753349151ef5900f9e9"
   },
   "f51a75c9c52037b6": {
     "id": "f51a75c9c52037b6",
@@ -637,8 +637,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "That's why we're entrepreneurs.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/da5bda8f61ea8368.mp3",
-    "duration": 1.536,
-    "sha256": "448a57d6d31775a9e9003e3b00240da2f6865588813230297c69282795811c95"
+    "duration": 1.296,
+    "sha256": "78a656c4556892693766d560ed71092d9559c9688e92fe3ab81595281bafdae7"
   },
   "03981d73c5216e52": {
     "id": "03981d73c5216e52",
@@ -657,8 +657,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Two idiots who own a trailer. Big difference.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/4f5aec9cd62bba8f.mp3",
-    "duration": 3.336,
-    "sha256": "ead8196fa66eb4a6fc3e91fb3211c817a9d230e44dc45cfa487d8b1277a02166"
+    "duration": 2.544,
+    "sha256": "c146ffbcb0f2a2fed9f57f09ce871e08424b9030928f78165b5d1a02a89a77b7"
   },
   "d64cade91d895062": {
     "id": "d64cade91d895062",
@@ -677,8 +677,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Lauren said the same thing.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/ef58e09538a316cd.mp3",
-    "duration": 1.392,
-    "sha256": "b964692b734c4f09ec7c53633c54d6ae1d34bda3ce1c44bb464b6359fe5d5134"
+    "duration": 1.536,
+    "sha256": "bfc5d9ea1f71b72d61a467e401f8cea63904b9eb66fdc751f623d0ae7c3fc55e"
   },
   "47c4c61a5191aa75": {
     "id": "47c4c61a5191aa75",
@@ -697,8 +697,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Yeah, we're fucking profitable.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/359021d7cc2efbe9.mp3",
-    "duration": 1.536,
-    "sha256": "212bf3b96ff135c334e2ee0f38b5dfbdbf610e91265f42862b75563117ce7e6c"
+    "duration": 2.088,
+    "sha256": "69d63e0e66ec8b254efd9efd2bc8c96a3d6e4bd5090f4f19df2c3b0ce7b3948d"
   },
   "ec5c96f9ce41dd04": {
     "id": "ec5c96f9ce41dd04",
@@ -727,8 +727,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "People got more money than sense.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/5b9f2daa16ac0726.mp3",
-    "duration": 1.656,
-    "sha256": "b303b54ce9f08e7bd230de3c17e0472f699c83623b7d3d858c03d0fd3caff220"
+    "duration": 2.064,
+    "sha256": "ff3340365491698c6372e3a25ef5d2421abe09f3efd8ff3a9e082fbea478d1b2"
   },
   "c04fe5cfc16c08f9": {
     "id": "c04fe5cfc16c08f9",
@@ -747,8 +747,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Exactly. And you know how happy we are.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/0ee0696c876b105e.mp3",
-    "duration": 2.736,
-    "sha256": "fcdbe8173cf0d077f9a83c13fb820aa5774ddccd6389689f9383deaf54908af2"
+    "duration": 2.64,
+    "sha256": "48606dc9f8916ee16a733c445d923ac0057552b5d292f2f311c9c496addaa180"
   },
   "2e4972d1cd8283a3": {
     "id": "2e4972d1cd8283a3",
@@ -767,8 +767,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Say what?",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/6263fc6ef4e7f43a.mp3",
-    "duration": 0.696,
-    "sha256": "5239eb70e87585f01c3e5bd99347c31fdce68ec3f1e7310408c06cbf999cfae2"
+    "duration": 0.648,
+    "sha256": "c03167e8e204a1b4e4adbbfe906d1e47fd105d20612f35d8ebc06ea0ac428136"
   },
   "9f01b18982025257": {
     "id": "9f01b18982025257",
@@ -787,8 +787,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "It's lighter than it fucking looks.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/300984dcb18a69b3.mp3",
-    "duration": 1.8,
-    "sha256": "e1772cdba969e64633c262bfeae4e273b259cde77a3d5121e7120365b4f05d99"
+    "duration": 2.016,
+    "sha256": "7f24c687e87d0ab48c54d007f1db323b1e017e244af72b13c3b0686fd8dae9f5"
   },
   "4fd8d5d46d3d88a4": {
     "id": "4fd8d5d46d3d88a4",
@@ -807,8 +807,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "You wanna fucking help me or commentate?",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/96df5b3bed595c7b.mp3",
-    "duration": 1.944,
-    "sha256": "51b2b74a443037ac1bccc3097c79c587f088082269ac439de928f1c7a9c03bea"
+    "duration": 2.28,
+    "sha256": "cf79f6b5458dffaaf001cb13bbf8047c191d63ab38d3507aeaf1c172fbaac97b"
   },
   "1e8ed248cd49018e": {
     "id": "1e8ed248cd49018e",
@@ -857,8 +857,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Great. You can have a fucking conversation with Pete.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/c6788ecc659a5dad.mp3",
-    "duration": 3.36,
-    "sha256": "c440d7ceef68d49217003a457139b2cddc2aff88fc219d6827a28b5eb27ec0cd"
+    "duration": 2.472,
+    "sha256": "8d69012f0a32ea6ef6eacf1d32547bc3f3f800ce9179e9394dce8e28efd0fc08"
   },
   "06811c5e76fbe046": {
     "id": "06811c5e76fbe046",
@@ -897,8 +897,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "We're here to work. What's your fucking problem?",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/97a0fc21faf2ff19.mp3",
-    "duration": 1.944,
-    "sha256": "3491d78ee95d14d15070d64e226a1f4d2df7a50bdf1a98b3ad523d371c115dd7"
+    "duration": 2.712,
+    "sha256": "a7f0178cc851a486cd7d4ef315f3079165196d73070c07fdb1c8cceaae4f786e"
   },
   "1ace3d542cf45834": {
     "id": "1ace3d542cf45834",
@@ -907,8 +907,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "You good?",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/1ace3d542cf45834.mp3",
-    "duration": 0.576,
-    "sha256": "cb1130869086a4d093d7cf09afaaa287608d697d5784292ad3fd5418048531da"
+    "duration": 0.696,
+    "sha256": "9fb2d71692c4951072c87e5cda8f8f2c520c1ab505e0fc1a392a8e185e58148c"
   },
   "54e233ca5009192f": {
     "id": "54e233ca5009192f",
@@ -927,8 +927,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Those guys are fucking insane.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/7f71d447f5ae9147.mp3",
-    "duration": 1.68,
-    "sha256": "a7d80c151de34768b580bf5b8c507cdb1d94c5af70efe27d7f0b9e4f8fad85a7"
+    "duration": 1.8,
+    "sha256": "216fdff49e234fb4bd0c1a6da5dc9d476e99b7ed119f1520c505372d55f3405b"
   },
   "bf6fa3f09433320d": {
     "id": "bf6fa3f09433320d",
@@ -947,8 +947,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "I'm aware of the hot tub.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/fab560fb8d03bbb4.mp3",
-    "duration": 1.416,
-    "sha256": "a832b80108481687a01391b397a00b8c227df8af4698117283309e468845445a"
+    "duration": 1.512,
+    "sha256": "bf6c28f4e3d6b1e9eecba6f2d5757fe0698b8af52ed1f392a4941a52cd955352"
   },
   "fdc165934598362a": {
     "id": "fdc165934598362a",
@@ -967,8 +967,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Pete, what the fuck was that? The Waste Ninjas just showed up at our job.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/76f5e411f84a19c7.mp3",
-    "duration": 4.608,
-    "sha256": "6605e2b30d7d05801dd07f4f4074e6e3c80e7d6c1ea2199d632d51e866900229"
+    "duration": 4.128,
+    "sha256": "33eb572f38b1992a129dca7802054ba5be437a58d77421789f69ffcc22f778c5"
   },
   "4ab5a8e2b217f1a2": {
     "id": "4ab5a8e2b217f1a2",
@@ -997,8 +997,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "What did you think they'd fucking do? Send us flowers?",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/44e50d9bfe47c3f4.mp3",
-    "duration": 3.096,
-    "sha256": "7d56c2eb6a55dabd9ead227e80ca4b33cd6080d19c7caab151dce2709847bfb3"
+    "duration": 3.072,
+    "sha256": "4eb9bf5b8ffe0b2f8024e57b6712066a2956b2c451c627c88ba1b147e1917fbf"
   },
   "b2eed8c37d0402cb": {
     "id": "b2eed8c37d0402cb",
@@ -1067,8 +1067,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Does it have a hot tub?",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/f8adafe4b6665f06.mp3",
-    "duration": 1.248,
-    "sha256": "3c90087ce8e04d58c2c3ac57f8b0f7a905363247f4f9dec88b8e34f2d5ab88bf"
+    "duration": 1.32,
+    "sha256": "e81c28aada740ab432591c0db96974267b69cb7c6b2cc90811646060fd83abc2"
   },
   "d25bcc078b5d7a00": {
     "id": "d25bcc078b5d7a00",
@@ -1087,8 +1087,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "That's not a no.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/66a81e550b15ec32.mp3",
-    "duration": 1.056,
-    "sha256": "2cfde2af2d213dcb78a8a876fcd1c4dfb4fdd4aad467e4e20fa1596ba99cf271"
+    "duration": 1.032,
+    "sha256": "16090b0794f8215344858b7d1050e8d98793b47c71d33f720b19cfd1699ff432"
   },
   "4dffd48971e3b174": {
     "id": "4dffd48971e3b174",
@@ -1117,8 +1117,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "He'd call it an open floor plan.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/4bf88de58eab2f46.mp3",
-    "duration": 2.064,
-    "sha256": "e3348c2e4287152e3ed8e4114f645301e627c20e75b73b952f07f70beabf67de"
+    "duration": 2.136,
+    "sha256": "b5f941780da0c0e142454a3259caeac008afa2ce8ea28dc640dd79cfdb6a6645"
   },
   "e55bef757644c744": {
     "id": "e55bef757644c744",
@@ -1137,8 +1137,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Tomorrow. Irondequoit. Let's hope Pete's right.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/1f4550f9c2511f66.mp3",
-    "duration": 3.6,
-    "sha256": "1423fe60410a1727d70e46ab4424b389db79be07e060cc01832b6b07b498223e"
+    "duration": 3.48,
+    "sha256": "d7210199eb1adc7aaf190bf1d0dafb079d358e734eba6c265878cea70b0915e2"
   },
   "1dc3a297c34b77df": {
     "id": "1dc3a297c34b77df",
@@ -1157,8 +1157,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Yeah. Same.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/117179dfdc59a6a1.mp3",
-    "duration": 1.584,
-    "sha256": "01c0991a0372c94244adbc685d96946bc22b0fa6059ec7dcc14dd53b8963fd30"
+    "duration": 1.176,
+    "sha256": "6b4ecdf9a245ea9ea8ee1b7b7390e1ff68fb4e1bf8d4756b15017c68c832a4fa"
   },
   "672ee58ca06db3a6": {
     "id": "672ee58ca06db3a6",
@@ -1177,8 +1177,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Don't get emotional on me, DiLeo.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/c5392a750d8a13ec.mp3",
-    "duration": 2.664,
-    "sha256": "f92a2dcb47bdeb1b0f250afd51f1c3a26519960439356ed8fc39ae72b131e37e"
+    "duration": 2.256,
+    "sha256": "1abdd6e4db384ac86b4b5be656260c74889cba77d42bff43940ab6aea6d14637"
   },
   "aa0263a2fb96243a": {
     "id": "aa0263a2fb96243a",
@@ -1197,8 +1197,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Hopefully fewer fuckin' ninjas.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/c2612c3eedfcbf44.mp3",
-    "duration": 1.944,
-    "sha256": "70dc2c00dc9bc80c329e0021b297e88ffffc224045d680c1b35eb1d02777cd15"
+    "duration": 1.776,
+    "sha256": "dc12495a3620bdb68cf4e62162b5d1afc8cde5576e55b9f61891cbfd1a3c6ba2"
   },
   "e452cd30717899de": {
     "id": "e452cd30717899de",
@@ -1207,8 +1207,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "You got me one?",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/e452cd30717899de.mp3",
-    "duration": 0.864,
-    "sha256": "ca5858dd0e721808642ee76491ef68ad7535128c15a8bcc13bcb2a5f8724c219"
+    "duration": 1.056,
+    "sha256": "0094391013d931ab688f7f5d658c920ad20ede89fc7603e73fa222698bb2eef3"
   },
   "35b4255801ddb80b": {
     "id": "35b4255801ddb80b",
@@ -1237,8 +1237,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Lauren put the leftovers away so aggressively I thought she was gonna break the fridge.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/7ae0c2372113642c.mp3",
-    "duration": 4.392,
-    "sha256": "2b5f30a39de9cc7a6f9e8e9cb70b23c1f8716804095bdfd2fa93b8c81c88af15"
+    "duration": 4.416,
+    "sha256": "e7091d0cd5d32077d35c7aa97ab1f8dbc0289d1e2664bb21f532c3d1f8345be6"
   },
   "afcedefb4e03dcda": {
     "id": "afcedefb4e03dcda",
@@ -1257,8 +1257,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "That's the dream.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/b250151e45bdb39a.mp3",
-    "duration": 0.888,
-    "sha256": "4dc0e409e3b3fa32c281efbb8580a78ce4fa2750d245694c7ced07bc9446ace8"
+    "duration": 1.224,
+    "sha256": "e65b4d8f7bfac64fccf6df89d9a164afdaef63d3f3d18088903811029942c4de"
   },
   "c64a346851b8a3d3": {
     "id": "c64a346851b8a3d3",
@@ -1278,8 +1278,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Pete, how are you awake?",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/4e05d4ff52d36031.mp3",
-    "duration": 1.728,
-    "sha256": "4ca537fa72e4dd67ca8e4575f4d7ced24631c0b56d7ba846394ebda30824fe89"
+    "duration": 1.416,
+    "sha256": "6b610f1690845a7f63278b6aab3c1551a99e087924566de2072453a682694a0f"
   },
   "96dda76c5891047a": {
     "id": "96dda76c5891047a",
@@ -1319,8 +1319,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "What the fuck even is it?",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/24d4aa8e4127391b.mp3",
-    "duration": 1.344,
-    "sha256": "66dfb3bb47f81b1867a6a663cac00bebfa201675ef15a1d9b88be356f87cac92"
+    "duration": 1.32,
+    "sha256": "b86f99d38d8b937043c98ba7e24acd47f56d60d343d5d027e46ac2f6692c3674"
   },
   "6550f3b6e2b68f88": {
     "id": "6550f3b6e2b68f88",
@@ -1339,8 +1339,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Mario would sell it.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/794a1d10b71b6e76.mp3",
-    "duration": 1.272,
-    "sha256": "a9741d3d20caa9a0840d98e8a506db257aa8d06311a14bb2fccf85e1bc26a010"
+    "duration": 1.104,
+    "sha256": "fd7d7b882e54fb5f6380394c38b5529c87409525831f20aedf7af630fe87c96d"
   },
   "79a601c83d1896ab": {
     "id": "79a601c83d1896ab",
@@ -1359,8 +1359,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Pete would call it an investment.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/61d6d33185e23833.mp3",
-    "duration": 1.68,
-    "sha256": "44a5c3223a65cea117aaf6bb5407bf7ea3cb387e770c7147cf1272bd9b024013"
+    "duration": 1.824,
+    "sha256": "e1bcaf91eba2e3ff2247b5b1a8dfa609e607be600a6d576cb8c68ff9427f7190"
   },
   "19fddc2b0d618285": {
     "id": "19fddc2b0d618285",
@@ -1379,8 +1379,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "What?",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/909bcb70a1676411.mp3",
-    "duration": 0.552,
-    "sha256": "0e8d058348411c371d43fdbebdf9c4a86868ea49eb044cb8ace5592e3fb8acea"
+    "duration": 0.624,
+    "sha256": "84714044d25f3cd7e9abaa3ac7576705985b460bf641820bf96d944c28e23af9"
   },
   "6e13be8ca354e115": {
     "id": "6e13be8ca354e115",
@@ -1399,8 +1399,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "What the fuck?",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/d00f0f4ea582769d.mp3",
-    "duration": 0.864,
-    "sha256": "9571ecd2ca9392cff5b05f2591a55ecd9007f4649ff5ec19d9f1b627acf7437b"
+    "duration": 0.912,
+    "sha256": "a35c11afdfc5018b90b1b51473d5f3b2d8024dcca6d297d66cf7488607538bc7"
   },
   "bf2506464f24a8d2": {
     "id": "bf2506464f24a8d2",
@@ -1419,8 +1419,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "I think so.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/ac18bd4275e33720.mp3",
-    "duration": 0.816,
-    "sha256": "52fea0d019f65f6fb2cbf80c1554abafa09e2b4645fea15cbed0cc5c33246ae3"
+    "duration": 1.08,
+    "sha256": "360d3a49a77dedb3f99ea846cc3c729d14be9d866c2506c416c2d740387ec991"
   },
   "a9d8cf3a51d944df": {
     "id": "a9d8cf3a51d944df",
@@ -1439,8 +1439,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "No shit.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/d91862df62f0412a.mp3",
-    "duration": 0.936,
-    "sha256": "ac72ffea3cb4157c208132c38ea3b9e340ae6a9b63cb5b82d594901b19456d7e"
+    "duration": 0.84,
+    "sha256": "7042f8ce841e22c815a95a3624264dead2773507ca58f40f08c03c363dea996a"
   },
   "c37a059500217a1e": {
     "id": "c37a059500217a1e",
@@ -1459,8 +1459,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Say it again.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/a9a27f249dea3eb5.mp3",
-    "duration": 0.792,
-    "sha256": "7ab23083e205784f18ea74756431c1dbb1d9f53cffec0a7ad31456560667bfdb"
+    "duration": 1.008,
+    "sha256": "32209655a4b67a13ccca57d3c9b06ddde09dd76759c374ff8e2eb19666e342d9"
   },
   "0de229cb2c25a364": {
     "id": "0de229cb2c25a364",
@@ -1479,8 +1479,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "That's years of work, DiLeo.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/cb1b959d268a47ed.mp3",
-    "duration": 1.608,
-    "sha256": "71764ab9ff468760dc59462da8e7bf73e8d9591e591aa66b3c626bc19686e786"
+    "duration": 2.328,
+    "sha256": "1f2f847b8a81178080e673247f88aa0cdbf8d4da61a5d906d5bcea9d4030a7d8"
   },
   "bb7f62b358daa358": {
     "id": "bb7f62b358daa358",
@@ -1499,8 +1499,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Who the fuck leaves that much money in a basement?",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/d760f5c99ada0ad9.mp3",
-    "duration": 2.4,
-    "sha256": "67db75cb0b00f5afec39a086cf17902b34391560aa69d47404d202751d5fc8fa"
+    "duration": 3.048,
+    "sha256": "d65a8ed1cf581b648dbb0ead8cc3c4d660cd75abf777f1ab893d6ca079eecc1c"
   },
   "957e958faadca689": {
     "id": "957e958faadca689",
@@ -1519,8 +1519,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "You forget your keys. You don't forget a quarter million dollars.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/760ed1b6ef870398.mp3",
-    "duration": 3.312,
-    "sha256": "5da25e748898d007fc49b95283f7c730a8db8dc331fee90f008747b429321404"
+    "duration": 3.528,
+    "sha256": "2da37288087458957963024e9f012e3ca30364b3ec6a7da2be445a89dadf25e4"
   },
   "41c2b00adcfb4969": {
     "id": "41c2b00adcfb4969",
@@ -1539,8 +1539,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "So am I.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/dda3f8419ea7298e.mp3",
-    "duration": 0.696,
-    "sha256": "f1c44036c45b6d5cab1e56919e01288f71d4d2a511870f9de628a4da617c94f1"
+    "duration": 0.84,
+    "sha256": "1683e4ae02409a4f28ad3adc573794c7660fcae76412dd8efc974055634e38b9"
   },
   "8604a81bd58ec1c3": {
     "id": "8604a81bd58ec1c3",
@@ -1559,8 +1559,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "I could take Lauren somewhere without worrying about the fucking cost.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/e11b6cd9f19ad200.mp3",
-    "duration": 3.048,
-    "sha256": "8df0bd70fb3e6f6b1db59fa004c65c961ef0f277d0bc11bf67f5307ead09753a"
+    "duration": 3.168,
+    "sha256": "10fba973bbec99243c960f2cbe07a55a3eb3ba311f7ba38dac8d25fdbaa8c0bf"
   },
   "5157ff691317991b": {
     "id": "5157ff691317991b",
@@ -1579,8 +1579,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Or somebody could be looking for it.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/9c7be236319dd94f.mp3",
-    "duration": 1.68,
-    "sha256": "91269a3386de5a87d8ab33d9fc025317701aa893b4aa397ee46d431db059837f"
+    "duration": 1.728,
+    "sha256": "824ed6ae4c6d807b4a4d14e47f9b0f09be1f2aaae7ed55f6188f1291785e3209"
   },
   "f04d07ba3ffc352f": {
     "id": "f04d07ba3ffc352f",
@@ -1589,8 +1589,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Pete. Look what we fucking found. What are we supposed to do with this?",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/f04d07ba3ffc352f.mp3",
-    "duration": 5.016,
-    "sha256": "46838d0571e743ca41f38bc9b34236cbcdcddc8596a71003411a6607cb73df31"
+    "duration": 4.08,
+    "sha256": "95d8b315ea44c9c26e1caad8fdd0f25f4aa08bb7d3c04a42d364e40acddd138e"
   },
   "cb407ff4d324db59": {
     "id": "cb407ff4d324db59",
@@ -1629,8 +1629,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "We're not buying a scratch-off ticket, Pete. What the fuck do we do?",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/c405dac422111d80.mp3",
-    "duration": 3.408,
-    "sha256": "c394336131dfe83f3a9bb87fd63cbb8dff2e11bd4015336f3daba37517afe978"
+    "duration": 3.504,
+    "sha256": "15a05ea8b27d9ebfd11d514430e674ea492ba398bdc731448140b4574167441b"
   },
   "85bfa42d0257a709": {
     "id": "85bfa42d0257a709",
@@ -1670,7 +1670,7 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/18643a9ab86efdf1.mp3",
     "duration": 1.488,
-    "sha256": "9759d2a70244fdb7a0049619c03991a34527eced612816f7ffdfd0274f4f195f"
+    "sha256": "b12cd113131b26f3e9d1e54252e87397ea6985d8acfe1526d981b01c9b480e94"
   },
   "489c6aaf2180dd17": {
     "id": "489c6aaf2180dd17",
@@ -1709,8 +1709,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "So what are we supposed to do?",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/4c077e65e8c16863.mp3",
-    "duration": 1.392,
-    "sha256": "91c4c4ea9c5167549d938c9b6b1216b339e80b45a469d375e5e5539227dd274f"
+    "duration": 1.584,
+    "sha256": "247057306d2a53482fb46dff1f7761f067a375c185801677b6c473b760984a51"
   },
   "c6de40585c3f1353": {
     "id": "c6de40585c3f1353",
@@ -1739,8 +1739,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "The guy who sells cars off his lawn?",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/9328a7c5e3ee401a.mp3",
-    "duration": 2.16,
-    "sha256": "4a37c1feb67937efacf4a573f2b6c1460703072a5a263c546a8dac952739062a"
+    "duration": 2.28,
+    "sha256": "2082dbcfee74e522dbf87537903211b53194ee1bb2575fc4da2a56ca2a9fb619"
   },
   "e3888dcb9ed92d64": {
     "id": "e3888dcb9ed92d64",
@@ -1789,8 +1789,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Yeah. Of course.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/1501805babce57cc.mp3",
-    "duration": 1.32,
-    "sha256": "83948040bf7664bf93ef5dff7ec3e3d820c2d7e0f0650e12ef9991766a1050db"
+    "duration": 1.56,
+    "sha256": "20c80937f3deedc7ceb2dfc5519d2d94a534a6f321a3df3811d62ccf83674c57"
   },
   "4f26b37735359f2d": {
     "id": "4f26b37735359f2d",
@@ -1839,8 +1839,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "We haven't even said what the fucking question is.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/5da810d94e0ec894.mp3",
-    "duration": 2.16,
-    "sha256": "170bcf5805f3af33d69d685452776284c1ef00d4c282acc520e88a3297e7b9d2"
+    "duration": 2.496,
+    "sha256": "28da3de6bca9a203704ff577f95c0c0eeac89119d67aaea9c649398555f433ca"
   },
   "887ae3d537859fef": {
     "id": "887ae3d537859fef",
@@ -1879,8 +1879,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "And here I thought you'd opened an actual dealership.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/05ed955c330806c3.mp3",
-    "duration": 2.544,
-    "sha256": "1b2a5c270d290dedc5f5e15d0d917561a1633a6f5b6872311ff2e67c1cf2b619"
+    "duration": 2.64,
+    "sha256": "8e56a629c25cea74881c076fd524ef226930cf557d57b0ce21bb23a333170633"
   },
   "65fe465d337f85cf": {
     "id": "65fe465d337f85cf",
@@ -1929,8 +1929,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "What are you doing over here?",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/8df3df39e6e6d0a2.mp3",
-    "duration": 1.224,
-    "sha256": "c5da1fe041e20b84cb9726fc0133e908c3ac83fe72a662d30050187c2c75e180"
+    "duration": 1.56,
+    "sha256": "a3523d69491d2a8505a1fc703249e6c130d3e9bdf533aeb121d2af94167049e5"
   },
   "6343db0140e2c417": {
     "id": "6343db0140e2c417",
@@ -1979,8 +1979,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Yeah. Why?",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/616f007a29fcaee2.mp3",
-    "duration": 1.584,
-    "sha256": "9528953953d18891dce3f0ecad0867c8c4a7c7e62f911c5687f52226b487b47e"
+    "duration": 1.32,
+    "sha256": "f4ef13af850acfcf1632fa643b87f422d458f3c4f89ff727cae4b085a4dcf7b6"
   },
   "a070cc565e3078ef": {
     "id": "a070cc565e3078ef",
@@ -2019,8 +2019,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "What the fuck is the Buffalo Brass?",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/830cab0a84f2be85.mp3",
-    "duration": 1.824,
-    "sha256": "310ff6a0074cdde93838302cf4bbd7c4e35d379c41fd8386155fcbf1dbcfb650"
+    "duration": 2.112,
+    "sha256": "807ff0af2c499969f827c5600efaabb71329d9dd7bb9421e0df3536d3196b3b6"
   },
   "0b835d4bd210c823": {
     "id": "0b835d4bd210c823",
@@ -2059,8 +2059,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "How?",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/682e2a25842c1f19.mp3",
-    "duration": 0.576,
-    "sha256": "c904304fed22a1e666e693149dee3d5646b580e635ace6d4bc24950bb954ee39"
+    "duration": 0.648,
+    "sha256": "0b7bb9dd24b7c54b28f65932b36df205b7c1771584b496bd110e91d3710534b2"
   },
   "d4f2a91307fae396": {
     "id": "d4f2a91307fae396",
@@ -2080,7 +2080,7 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/c610f861bc640ab8.mp3",
     "duration": 1.056,
-    "sha256": "032b6301d1f1042baeced9d2915b31fc30368488bf9b2c41b9617906c4660ef1"
+    "sha256": "134b12c97d94ceb2c3a20167c08ea561b2e08496734bbd3fef50b83a9dc8f8ea"
   },
   "166c62b822a5d233": {
     "id": "166c62b822a5d233",
@@ -2109,8 +2109,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Then tell me what the fuck I should do.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/2dad7dc0e27ae91f.mp3",
-    "duration": 1.704,
-    "sha256": "8229e364be177768428d80a924bde55ac2c67b9e4b3928713ce9b50fe34cc390"
+    "duration": 2.16,
+    "sha256": "3f97ebb53f45753c400525d8ce5a4157a628680b9308cae8edfc3f5b617cb9fc"
   },
   "ebf2d002e9d43427": {
     "id": "ebf2d002e9d43427",
@@ -2129,8 +2129,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Thanks, man.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/28e91085516a472d.mp3",
-    "duration": 0.744,
-    "sha256": "23ff9197345e1add062c6233da59da03b431a1f55c9498a4bd16e529ac71c817"
+    "duration": 0.816,
+    "sha256": "b549596bab677399c19bc2c2a576aa3f17cf176b3a84b05e0d142b093092e9c2"
   },
   "fda2211a133faa2c": {
     "id": "fda2211a133faa2c",
@@ -2149,8 +2149,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Yeah.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/4e772db13770d9ec.mp3",
-    "duration": 0.36,
-    "sha256": "59cb4fd46b556bec8e6bc3560c19416fa8bdc1406ef75bcc7208e79f61fc5237"
+    "duration": 0.696,
+    "sha256": "f8674b6721dad3aac946b8570f8bb5bd2b9c81ba570cd13bb95695de3a54a43c"
   },
   "ce01d758b4397f93": {
     "id": "ce01d758b4397f93",
@@ -2189,8 +2189,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "What?",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/5afa2c717cd980bf.mp3",
-    "duration": 0.576,
-    "sha256": "fe8323eac3ecf322ba1e8b53188aea5e23deee66ce73617588287779281eb3d4"
+    "duration": 0.312,
+    "sha256": "13ffd31ada5851f708ac5e968a0a6aff43d4a78cb950c1b81491a23a215f9316"
   },
   "13802f7b9a712b28": {
     "id": "13802f7b9a712b28",
@@ -2249,8 +2249,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "So your big idea is gambling with money that isn't fucking ours.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/ee61815e19bb92f8.mp3",
-    "duration": 3.48,
-    "sha256": "1838650c114f110de4b14751dbd73b644ac7973f1d5696150242aa1ff7bbaac3"
+    "duration": 4.392,
+    "sha256": "a79510e5fecbcc9376383839bf2487fc6871ee538c6e62635e0fde15bcd064e3"
   },
   "07ff5f7e9d636535": {
     "id": "07ff5f7e9d636535",
@@ -2309,8 +2309,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Why does everybody with a fucking business know we have a truck?",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/42069d42c31f255d.mp3",
-    "duration": 3.192,
-    "sha256": "09785ff95ad2b0a1da7c8438aa363514eeb1d5916043459f9097b940ecb37887"
+    "duration": 3.048,
+    "sha256": "67292a2d02a008d7105b473fa5ca4f838414dc67a8dbc42afc3195d0a677caf7"
   },
   "77a279e79aa60d09": {
     "id": "77a279e79aa60d09",
@@ -2350,7 +2350,7 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/26e331e972afd373.mp3",
     "duration": 2.208,
-    "sha256": "16dc2466698ef87ffb478123f8964f2462469cab4d13375633ee3c9dbb4a37a9"
+    "sha256": "fd0cba48bda82dd4ba8b32481b2a951498b36f1e715872e60934222d75baa20c"
   },
   "f8f57c31c148e5db": {
     "id": "f8f57c31c148e5db",
@@ -2389,8 +2389,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "That's the fuckin' luxury package.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/37c92a70c37b5dc2.mp3",
-    "duration": 1.728,
-    "sha256": "6a8114ecb84fb275171a2463981142519933561a4fae6193577c225727712b49"
+    "duration": 2.136,
+    "sha256": "13ac9857e46979d690fa77078ed2cd6bd5431aa9650c4b1c54e20d4a04643a2a"
   },
   "d917213d88fcd288": {
     "id": "d917213d88fcd288",
@@ -2429,8 +2429,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "So is every fucking person we've met this week.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/e4c3c61423c860a3.mp3",
-    "duration": 2.544,
-    "sha256": "a25a71ddeeddaa70e7708f376700ea780ad6fc91470cf8e56d132a79fe94a962"
+    "duration": 2.616,
+    "sha256": "14c16422b1539ba11c10aeccb7835413ded54eb8ff7f20ad7b11046ade5f30dd"
   },
   "fb0da45d7e42997e": {
     "id": "fb0da45d7e42997e",
@@ -2449,8 +2449,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "It's always been a little out of hand.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/1b21f000924c92c3.mp3",
-    "duration": 1.776,
-    "sha256": "7dce190894733ae9c181afae243fbf8b804edc6c2d47e91fd739425dc7beda6b"
+    "duration": 1.824,
+    "sha256": "6f6ec7219b3141b75710444f4540035f226cc960c852246f8548bbd828f74573"
   },
   "61ebde46a28d23e8": {
     "id": "61ebde46a28d23e8",
@@ -2479,8 +2479,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Yeah, about that.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/ff5801d75369de57.mp3",
-    "duration": 1.2,
-    "sha256": "97220b8a46ebced997be973ccaa4ebbea22a847ec21d87458c4ee89f4c6cf0cd"
+    "duration": 0.984,
+    "sha256": "6d88e935f6b83f138d64635b889a0fc032aa1aa79cec1a74274fcb553efc2664"
   },
   "06631082ca2e05a1": {
     "id": "06631082ca2e05a1",
@@ -2529,8 +2529,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "With what? Our fucking personalities?",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/e1e7a307866d3380.mp3",
-    "duration": 2.616,
-    "sha256": "55460806a77faea59670cf47b0e63342707ceafc67ebb9d0dc29e7f13b489749"
+    "duration": 2.208,
+    "sha256": "5c85cc868322dea983b0060212889a91f0d2bd61454d5183c2a7ea360ee43c97"
   },
   "9f790430babeea6d": {
     "id": "9f790430babeea6d",
@@ -2549,8 +2549,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "I know. I just want this whole thing over.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/15ed07de8e0e0d91.mp3",
-    "duration": 2.64,
-    "sha256": "582c385c091bc6f6bc790292c3c8b3b3ac3961574b027050e2ffb39b50d6faec"
+    "duration": 2.76,
+    "sha256": "d5e910ecb1040d2165e06345cd458d2ad64ef5aa8d7d212dc343664080aeba4e"
   },
   "f3fa938f7694dae5": {
     "id": "f3fa938f7694dae5",
@@ -2589,8 +2589,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Apparently this is our plan. I know.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/4ed4e0a06f86aef4.mp3",
-    "duration": 2.136,
-    "sha256": "715fe0798937509f58eaa03fc680f63dbf0f39a28f3f837763c20288cd447b55"
+    "duration": 2.376,
+    "sha256": "152af4dc3a2f136898315b1020cf44692d67bb2be60fabff322c6a13bc851eb1"
   },
   "f64342aacccc4387": {
     "id": "f64342aacccc4387",
@@ -2609,8 +2609,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Everything?",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/786f08b65a75090f.mp3",
-    "duration": 0.648,
-    "sha256": "3f085ce874f69788e654a66281f4550e83f1cc147c5f59d64d84dab5ba1d922a"
+    "duration": 0.864,
+    "sha256": "aa7de457acfb222c7909fc542d09eb5ace9f1fefef1c99acbb846a6820022f55"
   },
   "69e5e3f55f807756": {
     "id": "69e5e3f55f807756",
@@ -2639,8 +2639,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "It's fucking Rochester in winter.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/e46ca81001ba0a5f.mp3",
-    "duration": 1.824,
-    "sha256": "06d69e29a676f7138c37020937666f9ae7218819886dd05192de9219ad4af4dd"
+    "duration": 1.872,
+    "sha256": "53921a42082717f6bb70f423d5672d2b8a1292c0b9106d168220036f132f23ba"
   },
   "5bf6dd2652a0bc11": {
     "id": "5bf6dd2652a0bc11",
@@ -2679,8 +2679,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "The lawn's not gonna mow itself.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/dd2428b76f4e997b.mp3",
-    "duration": 1.92,
-    "sha256": "0a8ca4475a301fda6c6563ecc85fc9aaf8140a2e0a7d5fa10c0c7297d6701c9e"
+    "duration": 1.68,
+    "sha256": "fd87bdc7a54a25bd9ff6c75d3535a6f35026510bb296ecc424de959be59c65ab"
   },
   "57583072e59dd59b": {
     "id": "57583072e59dd59b",
@@ -2709,8 +2709,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Yeah. We can.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/4d19eb430e67f385.mp3",
-    "duration": 1.32,
-    "sha256": "234caf944ff5089eebf76b8c2300e6f45060dfba4b411ef5460b6cee3b930b95"
+    "duration": 1.464,
+    "sha256": "31a8f0ab9769fc3c07ec5c73b9970df46652195722fb9b513aa46925fc30deb5"
   },
   "e981652c45d91694": {
     "id": "e981652c45d91694",
@@ -2729,8 +2729,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Yeah.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/0f4ca40f19ae48ec.mp3",
-    "duration": 0.624,
-    "sha256": "d38b784e3d549a6bf8a173eedea29aecdc70eb14d3de6567b2f6544e4d8a5462"
+    "duration": 0.648,
+    "sha256": "af6b7345574752d219f22d22f4d3bdd51183caf01edbbb7c42d373be0b211a1a"
   },
   "357261799bc14cf4": {
     "id": "357261799bc14cf4",
@@ -2750,7 +2750,7 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/d6486cd4f422fa5e.mp3",
     "duration": 2.472,
-    "sha256": "e76cecacfa1f8d0ee8f3a8ed21694b2dcb141cd2d93f6727bd76e90eae334e07"
+    "sha256": "9f21f9c3739dbd6dfe5e2e7c6c12dbb5e304e477575ffccaa4e96efd09131c7e"
   },
   "bd94a89db8e601ac": {
     "id": "bd94a89db8e601ac",
@@ -2779,8 +2779,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Just dropping in.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/ec3ebab508fecbd7.mp3",
-    "duration": 1.152,
-    "sha256": "a8fec740a64ff2d985031df323ab9e02fffa0f9e64f8380125832c8abde5cb50"
+    "duration": 0.984,
+    "sha256": "b1082ce1553e7efcbd92fd4eb13b7193d5230ff9a4eccfb66a01c16d0bf6a81f"
   },
   "d6d653214e04a33f": {
     "id": "d6d653214e04a33f",
@@ -2819,8 +2819,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "The kind where you don't ask me seventeen questions.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/686b6f5ba7c8f91f.mp3",
-    "duration": 2.592,
-    "sha256": "477d24b88decf2a8e949e4f85a6b440665b07d29d4b7049ef6a600b3ccb3d3a7"
+    "duration": 2.736,
+    "sha256": "e02ace0a71f0f7324948c53e96a920fe11db55eb23dd74977ecbc5aac667b00d"
   },
   "b544086e7a0566f2": {
     "id": "b544086e7a0566f2",
@@ -2859,8 +2859,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Wish us luck.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/b686738f45ca1b36.mp3",
-    "duration": 0.912,
-    "sha256": "530a445e85e6aa2d3c49a57614d92ea292d2fe1ba39add01f85ccd7bd8ca83ac"
+    "duration": 0.984,
+    "sha256": "0b28d9f4adf3566af65ab60631c7e92237dfc67d83dd1c058a80363786934829"
   },
   "b61a3e33fd64d8f8": {
     "id": "b61a3e33fd64d8f8",
@@ -2889,8 +2889,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "It's not. You just have to be an idiot with absolute fucking confidence.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/ce4ffac943db9ea9.mp3",
-    "duration": 3.672,
-    "sha256": "148d4437f15941686085070e28cb8de020dd9667f430027020d256aa1c7394d4"
+    "duration": 4.296,
+    "sha256": "e5b4424ab1c7f5a9f7fa7077f965eb734744b064f237b2781806925f77d4400b"
   },
   "ac2374dacb9792e7": {
     "id": "ac2374dacb9792e7",
@@ -2909,8 +2909,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Finally, our fucking skill set.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/c7bb544f7ca46598.mp3",
-    "duration": 2.304,
-    "sha256": "13a7a540ae48d8ee0f040a8f27416cdcecc3243f4f0865e4263beab56d35b722"
+    "duration": 2.016,
+    "sha256": "4da3c9e6ab78039504e66c4da907a0c5ba5d7db0cdef7a9097cfad7baaed7c4c"
   },
   "6dd015c3189ae8c5": {
     "id": "6dd015c3189ae8c5",
@@ -2929,8 +2929,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "That's an interesting way to put it.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/39fa65fbf0d301a3.mp3",
-    "duration": 1.512,
-    "sha256": "d6d90ad665644a367c575f7cdb68452237a33f11b3e2c49319ade6d5ad80a9a4"
+    "duration": 1.392,
+    "sha256": "1bdc2d553ff4ceee9339e436105babbf9fc81ed27c912f5e10251f6c354ae7bf"
   },
   "593a65fd211b5905": {
     "id": "593a65fd211b5905",
@@ -2949,8 +2949,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Yeah.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/97c2baf31c146801.mp3",
-    "duration": 0.48,
-    "sha256": "10eddf3829263f6a08ab3ac56ddc4927333ddee7c7f3026f792f08d395e0130f"
+    "duration": 0.672,
+    "sha256": "6e7803fa00077391a3e15480384fc96a0377cfbba93835c0a8cab4f7f2926f35"
   },
   "2d5e47636832cb40": {
     "id": "2d5e47636832cb40",
@@ -2989,8 +2989,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Never say that to me again.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/23d76819feb0999b.mp3",
-    "duration": 1.392,
-    "sha256": "662922cad30d65cce5a5994d5b89a42ef4628e570ed0b48ae9d7594d9e182312"
+    "duration": 1.512,
+    "sha256": "f52b835d1109baaa36a9b9c4279ff4bc2e0b2b88521aae299430d288e549db0b"
   },
   "495de293c32f1fab": {
     "id": "495de293c32f1fab",
@@ -3009,8 +3009,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Two hundred and fifty fucking grand.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/2d000586a38ccf43.mp3",
-    "duration": 2.016,
-    "sha256": "bba34da56ea0c3944391ae33d94320e86add9263275dbc4e5d29728142b1f879"
+    "duration": 2.064,
+    "sha256": "8238329c80bd28eb581b8701304ecbdef67f3b342c98ee9a35ba3feb9190892c"
   },
   "0e3226eccf5e976d": {
     "id": "0e3226eccf5e976d",
@@ -3029,8 +3029,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Say it.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/f0f08a8e07bc37df.mp3",
-    "duration": 0.696,
-    "sha256": "bd263e10d9c55489097c4594b5639a0ece68e8ec94a9305bc1f9bbb4544ace73"
+    "duration": 0.624,
+    "sha256": "4533cc54cbb5c19e4e685aaef646eed7166e2fb7b420ea2b50988bd22464710e"
   },
   "485a5164c5e17d41": {
     "id": "485a5164c5e17d41",
@@ -3049,8 +3049,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "We lost two hundred and fifty fucking grand.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/ae75e395c830f389.mp3",
-    "duration": 2.4,
-    "sha256": "f8c3858fe44ebfa1d0746bac7ff9664c988550942c915e0014be3520e42600e0"
+    "duration": 2.232,
+    "sha256": "dc65f0da5ca978a91c5c5b9cc7c1fd2ca568b091f63796ec2fd94955ebb8fc11"
   },
   "3c566f03399433ec": {
     "id": "3c566f03399433ec",
@@ -3079,8 +3079,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "No. I'm sorry too.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/9cc649acec5fc878.mp3",
-    "duration": 1.464,
-    "sha256": "296903d2d4cd06031814f6a575c8647ccb9044a711ea6eb838fb65192e21360d"
+    "duration": 1.872,
+    "sha256": "c1fc9b45b91d951508459d1e3a6664ee194dcb89a29757d9be83c0354490249b"
   },
   "19044093679f8a50": {
     "id": "19044093679f8a50",
@@ -3099,8 +3099,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "Yeah.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/21378c48a9d40a7b.mp3",
-    "duration": 0.528,
-    "sha256": "82ba9e8b8f1d5957738805d5479092d55cf3f89542a6c6db2d4f67dea21df92a"
+    "duration": 0.576,
+    "sha256": "9ae2490ae963e92e8d2f10a0cbd73a13087b3516933b37ec640cd4183dcde954"
   },
   "34040a609bb0a0ab": {
     "id": "34040a609bb0a0ab",
@@ -3119,8 +3119,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "I can't tell Lauren this.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/9f0d793a170ad42e.mp3",
-    "duration": 1.536,
-    "sha256": "cc46397223c4fcb526e98c5f3203cbef33bd16c99166b50d9172f1bba032d415"
+    "duration": 1.752,
+    "sha256": "ad54ee43e705bd192ecb2f5da1ebeee3681f35c45281ad37cbb1d2d1ce319c77"
   },
   "dc0aacc575b2e5c5": {
     "id": "dc0aacc575b2e5c5",
@@ -3139,8 +3139,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "What do you want me to fucking say? That I did the dumbest thing I've ever done?",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/b49ce6a9feea026a.mp3",
-    "duration": 4.104,
-    "sha256": "6ed1c84ec7ff0c243eb10b0edd530ead2d52b59f66ce3bddb25ce6538b99f29c"
+    "duration": 4.296,
+    "sha256": "1eb8fece8f053c80985711ada0463707b30393b9c02c65b18baadfdfb92fa2d6"
   },
   "85ed0b17fced87e8": {
     "id": "85ed0b17fced87e8",
@@ -3169,8 +3169,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "I don't know.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/044d8fb4302f86ba.mp3",
-    "duration": 0.744,
-    "sha256": "2b8442a7741b697b3dadc2852f90b96aaa57522a8ddafb04aa97a0917504397c"
+    "duration": 0.84,
+    "sha256": "bb30a08aba3e503faea89aaa167b2076aff4691c7d14f8df44776b9542a455a4"
   },
   "a4995396778d96a3": {
     "id": "a4995396778d96a3",
@@ -3189,8 +3189,8 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "I don't know.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/5668239d16283a3d.mp3",
-    "duration": 0.84,
-    "sha256": "419899b65e1ae02a8e5d4503632f57fcf9dcb241d653f5a8f16e0d54cca66d31"
+    "duration": 0.696,
+    "sha256": "94cc3b5bd654c76172234bf39c2f71c7db8ba21f8ecb6f5b670d7038ece8a08c"
   },
   "4d367ca56f1a1e31": {
     "id": "4d367ca56f1a1e31",
@@ -3209,7 +3209,7 @@ export const ACT_ONE_VOICE_V2=Object.freeze({
     "text": "I think both can be true.",
     "voiceId": "cast-connor",
     "url": "/audio/act1-v2/e078fed58c6e7c44.mp3",
-    "duration": 1.32,
-    "sha256": "2dc1d7b58a75505f7dfa96e4b505687139a3d00fb560000f1dac2e4c800de318"
+    "duration": 1.392,
+    "sha256": "b3720cd8e8b7228c0a1228c279edbc1f7bb68ff3a13a6599e24c016768032b18"
   }
 });
