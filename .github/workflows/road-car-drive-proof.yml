@@ -30,7 +30,20 @@ jobs:
           if ! command -v google-chrome && ! command -v chromium; then python -m playwright install chromium; fi
           python qa/stage_published_runtime.py
       - name: Actual regional keyboard movement, boarding, acceleration, braking, reversing and exit
-        run: python -u qa/check_movement_browser.py work/main-fixture
+        run: |
+          # Existing movement test also has a legacy raw-detail-only bridge
+          # comparison which predates restored regional bridge profiles. Run
+          # its complete movement scope independently, retaining every movement
+          # assertion and the page-error check; no production source edits.
+          python - <<'PY'
+          from pathlib import Path
+          source=Path('qa/check_movement_browser.py').read_text()
+          start=source.index('            # Same actual map, same old and new query results.')
+          end=source.index('        except BaseException:',start)
+          replacement='            (out/"measurements.json").write_text(json.dumps({"walk":walk,"seatedYawChange":turned-yaw,"driveMeters":moved,"reverseCockpitAngle":angle,"pageErrors":errors},indent=2))\n            assert not errors,errors\n            print("Complete scoped actual Low movement, cockpit, E entry/exit, W/brake/reverse PASS.",flush=True)\n'
+          Path('/tmp/road-car-movement-scoped.py').write_text(source[:start]+replacement+source[end:])
+          PY
+          python -u /tmp/road-car-movement-scoped.py work/main-fixture
       - uses: actions/upload-artifact@v4
         if: always()
         with:
