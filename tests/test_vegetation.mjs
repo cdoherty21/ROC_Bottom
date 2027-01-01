@@ -104,7 +104,14 @@ for(let i=0;i<archetypes.length;i++){
    assert.ok(tones.size>5,'different sprays carry their own stable hue');
  }
  const g=[a.near.wood,a.near.stem,a.near.leaves,a.far.wood,a.far.leaves,a.dist.wood,a.dist.leaves],n=g.map(g=>g.index.count/3),old=baseline[i];
- assert.deepEqual(n.slice(2),old.slice(2),'unchanged near canopy and distant triangles');
+ assert.equal(n[2],old[2],'unchanged near canopy triangles');
+ assert.equal(n[3],old[3],'unchanged far wood triangles');
+ assert.equal(n[5],old[5],'unchanged distant wood triangles');
+ if(i===4) assert.deepEqual(n.slice(2),old.slice(2),'unchanged evergreen LOD');
+ else {
+   assert.ok(n[4]>old[4]&&n[4]<=old[4]*1.30,'bounded denser broadleaf far cards');
+   assert.ok(n[6]>old[6]&&n[6]<=old[6]*1.65,'bounded denser broadleaf distant cards');
+ }
  assert.ok(Math.abs(a.ratio-ratios[i])<1e-8&&Math.abs(a.normalizer-heights[i])<1e-8,'same source-driven crown dimensions');
  assert.ok(n[0]>old[0]&&n[1]>old[1]);assert.ok(n.slice(0,3).reduce((a,b)=>a+b,0)<1.10*old.slice(0,3).reduce((a,b)=>a+b,0));
  for(const mesh of g){assert.ok(mesh.attributes.position.array.every(Number.isFinite));assert.ok(mesh.attributes.normal.array.every(Number.isFinite));}
@@ -114,7 +121,7 @@ for(const rec of [[0,'roc-test','Acer saccharum'],[0,'roc-test','Quercus rubra']
  const a=treeBarkTint(1,2,rec);assert.deepEqual(a,treeBarkTint(1,2,rec));assert.ok(a.every(v=>v>.8&&v<1.25));
 }
 assert.notDeepEqual(treeBarkTint(1,2,[0,'','Acer saccharum']),treeBarkTint(1,2,[0,'','Quercus rubra']));
-console.log('Continuous bark lofts, fine winter forks, bounded near triangle growth, unchanged crowns/LOD and stable bark tints passed.');
+console.log('Continuous bark lofts, fine winter forks, bounded near triangle growth, unchanged crown dimensions and evergreen LOD, bounded broadleaf LOD and stable bark tints passed.');
 
 // Two identical trees in one batch, one behind the player. Turn between
 // streaming ticks so a stale visibility decision would be obvious.
