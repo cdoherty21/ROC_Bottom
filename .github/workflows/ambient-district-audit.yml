@@ -1,0 +1,49 @@
+name: Actual ambient Rochester district audit
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: roc-ambient-audit-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  actual-browser:
+    if: github.head_ref == 'dot/ambient-district-audit'
+    strategy:
+      fail-fast: false
+      matrix:
+        district: [downtown-day, downtown-evening, market-day, park-avenue-day]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: |
+          python -m pip install playwright
+          if ! command -v google-chrome && ! command -v chromium; then
+            python -m playwright install chromium
+          fi
+      - name: Overlay current source on complete published map
+        run: |
+          mkdir -p work
+          git clone --single-branch --branch gh-pages --depth 1 https://github.com/cdoherty21/ROC_Bottom.git work/live
+          git -C work/live fetch --depth=1 origin 566ffa484138edbf174a5183c1ed1ce5dc649ded
+          git -C work/live checkout --detach 566ffa484138edbf174a5183c1ed1ce5dc649ded
+          python qa/stage_published_runtime.py
+      - name: Measure real district street activity
+        run: python qa/check_ambient_districts.py work/main-fixture ambient-audit-output ${{ matrix.district }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ambient-audit-${{ matrix.district }}
+          path: ambient-audit-output
+          retention-days: 1
+          if-no-files-found: ignore
