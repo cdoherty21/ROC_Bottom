@@ -10,13 +10,14 @@ version=json.load(open(live/'release.json'))['version']
 # controlled A/B (the production packaging rewrites these same imports).
 candidate.mkdir(exist_ok=True)
 for p in live.iterdir():
- if p.name in ['.git','weather.js']:continue
+ if p.name in ['.git','weather.js','lens.js']:continue
  q=candidate/p.name
  if not q.exists():q.symlink_to(p,target_is_directory=p.is_dir())
-s=(root/'weather.js').read_text()
-s=re.sub(r"""(['"])(/[\w./-]+\.(?:js|mjs))\1""",lambda m:m[1]+'.'+m[2].replace('.mjs','.js')+m[1],s)
-s=re.sub(r"""(\bfrom\s*)(['"])(\.\.?/[\w./-]+\.(?:js))\2""",lambda m:m[1]+m[2]+m[3]+'?v='+version+m[2],s)
-(candidate/'weather.js').write_text(s)
+for name in ('weather.js','lens.js'):
+ s=(root/name).read_text()
+ s=re.sub(r"""(['"])(/[\w./-]+\.(?:js|mjs))\1""",lambda m:m[1]+'.'+m[2].replace('.mjs','.js')+m[1],s)
+ s=re.sub(r"""(\bfrom\s*)(['"])(\.\.?/[\w./-]+\.(?:js))\2""",lambda m:m[1]+m[2]+m[3]+'?v='+version+m[2],s)
+ (candidate/name).write_text(s)
 class Handler(http.server.SimpleHTTPRequestHandler):
  def log_message(self,*args):pass
 def serve(path):
@@ -87,6 +88,18 @@ for case in before:
  else:
   assert c['pixels_gt8']<120 and a['pixels_gt8']<120,(case,log)
  log['post_ab']=difference(pix('before',case,'post'),pix('after',case,'post'))
+ # The fully presented sky/world is opaque. Intermediate MSAA coverage
+ # must not escape into browser alpha and unpremultiply the final RGB.
+ alpha_b=np.asarray(Image.open(out/f'before-{case}-post.png').convert('RGBA'))[:,:,3]
+ alpha_a=np.asarray(Image.open(out/f'after-{case}-post.png').convert('RGBA'))[:,:,3]
+ log['post_alpha']={'before_partial':int((alpha_b<255).sum()),'after_partial':int((alpha_a<255).sum())}
+ if quality=='auto':
+  assert log['post_alpha']['before_partial']>1000 and log['post_alpha']['after_partial']==0,(case,log)
+  # Compare the published raw sky/road regions that had opaque alpha before.
+  # Lighting and traffic may change a few pixels across independent pages.
+  rgb_b=pix('before',case,'post');rgb_a=pix('after',case,'post');mask=alpha_b==255
+  log['previously_opaque_mean_rgb_change']=float(np.abs(rgb_b[mask]-rgb_a[mask]).mean())
+  assert log['previously_opaque_mean_rgb_change']<2.,(case,log)
  report['comparisons'][case]=log;print(case,'comparison',log,flush=True)
  for k in ['raw','post']:
   ims=[Image.open(out/f'{label}-{case}-{k}.png').convert('RGB') for label in ['before','after']]

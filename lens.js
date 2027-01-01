@@ -50,5 +50,8 @@ export const grain = {uniforms:{tDiffuse:{value:null}},vertexShader,
       vec4 c=texture2D(tDiffuse,vUv);
       float l=dot(c.rgb,vec3(.2126,.7152,.0722));
       float n=hash(gl_FragCoord.xy)-hash(gl_FragCoord.yx+vec2(19.,37.));
-      gl_FragColor=vec4(c.rgb+n*(.002+.005*sqrt(max(0.,l*(1.-l)))),c.a);
+      // Last pass presents a fully composed opaque world (including its sky).
+      // MSAA foliage has meaningful coverage alpha in intermediate targets,
+      // not canvas transparency. Preserve final RGB and don't expose that alpha.
+      gl_FragColor=vec4(c.rgb+n*(.002+.005*sqrt(max(0.,l*(1.-l)))),1.0);
     }`};
