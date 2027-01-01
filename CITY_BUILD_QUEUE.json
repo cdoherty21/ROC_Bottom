@@ -1,5 +1,6 @@
 {
  "version": 1,
+ "foliage_followup": "On UHD 620 check Low camera turns and windy curbside trees at Liberty Pole and Main Street. Compare with 10ba02d at the same resolution.",
  "_note": "Work order for the whole city. District circles are approximate and only used to count progress; they are not neighborhood boundaries. Districts without a circle are not counted yet. Status is what is true today.",
  "updated": "2026-12-28",
  "driving_followup": "Check Lambardini Aventador SV-X and Forde F-155 high-speed streaming and deck transitions on I-490 and its ramps on Intel UHD 620 hardware.",

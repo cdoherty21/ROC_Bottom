@@ -76,25 +76,26 @@ export function signedGroundSpeed(a){
   return (a.v[0]*f[0]+a.v[1]*f[1])/l;
 }
 export const PUSHBACK_SPEED=2.0;
-export function groundPower(a,{forward=0,backward=0,brake=0,steer=0}={},dt){
+export function groundPower(a,{forward=0,backward=0,reverse=false,brake=0,steer=0}={},dt){
   forward=clamp(forward,0,1);backward=clamp(backward,0,1);
   const speed=signedGroundSpeed(a),grounded=a.onGround&&a.gear>.9;
   const taxi=grounded&&Math.hypot(a.v[0],a.v[1])<8;
   let throttle=clamp(a.throttle+(forward-backward)*dt*.6,0,1);
   if(grounded&&forward<.03)throttle=Math.max(0,throttle-dt*.95);
-  if(grounded&&brake>.05)throttle=0;
+  const backing=grounded&&forward<.03&&(reverse||backward>.3);
+  if(backing||grounded&&brake>.05)throttle=0;
   // Avoid applying full power against sharply steered wheels during taxi.
   // At a straight takeoff roll the standard engine spool is unchanged.
   if(taxi&&Math.abs(steer)>.18&&forward>.03){
     const cap=TYPES[a.type].kind==='prop'?.35:.42;
     throttle=Math.min(throttle,cap+(1-cap)*Math.max(0,1-Math.abs(steer)*2));
   }
-  const stopped=grounded&&backward>.3&&forward<.03&&brake<.05&&throttle<.02&&Math.abs(speed)<.5;
-  a.pushbackHold=stopped?Math.min(.35,(a.pushbackHold||0)+dt):a.pushback&&grounded&&backward>.3&&forward<.03&&brake<.05?.35:0;
-  const pushback=grounded&&backward>.3&&forward<.03&&brake<.05&&throttle<.02&&a.pushbackHold>=.35&&(a.pushback||Math.abs(speed)<.5);
-  if(grounded&&backward>.3&&!pushback&&throttle<.02)brake=1;
+  // S doubles as the brake. Only the dedicated reverse key skips its hold delay.
+  const ready=backing&&brake<.05&&(a.pushback||Math.hypot(a.v[0],a.v[1])<.5);
+  a.pushbackHold=ready?Math.min(.35,(a.pushbackHold||0)+dt):0;
+  const pushback=!!ready&&(reverse||a.pushbackHold>=.35);
+  if(backing&&!pushback)brake=1;
   if(grounded&&speed<-.12&&!pushback)brake=1;
-  if(pushback)throttle=0;
   return {throttle,brake,pushback,taxi};
 }
 // inp: {pitch (+ = pull), roll (+ = right), yaw (+ = right), throttle (0..1), brake 0..1, flaps 0..1, gear bool, assist (default on)}
