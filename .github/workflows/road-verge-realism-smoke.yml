@@ -36,9 +36,9 @@ jobs:
           node-version: '20'
       - run: |
           git fetch origin c3f42ed197aba67eaf052d5c4cc457a7b0797a14 --depth=1
-          git fetch origin 529f679cb5bd27b4dffa03acd030d49bcc5ec7fc --depth=1
+          git fetch origin 45eba7bfa77566b2e52d16f4c02c235efad82e88 --depth=1
           node --input-type=module -e "import {packGround} from './tools/ground_pack.mjs';console.log('Pinned measured ground for both comparison variants:',packGround('work/live/map','work/ground-source'));"
-          git worktree add --detach work/baseline 529f679cb5bd27b4dffa03acd030d49bcc5ec7fc
+          git worktree add --detach work/baseline 45eba7bfa77566b2e52d16f4c02c235efad82e88
           mkdir -p work/baseline/work
           ln -s "$PWD/work/live" work/baseline/work/live
           (cd work/baseline && python qa/stage_published_runtime.py)

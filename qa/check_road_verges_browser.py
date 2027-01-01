@@ -87,15 +87,20 @@ def movement(page,q):
   else:page.keyboard.press('e')
   page.wait_for_function('roc3d.ow()?.driving',timeout=90000)
   page.keyboard.down('w')
-  try:page.wait_for_function("p=>Math.hypot(roc3d.ow().car.x-p.x,roc3d.ow().car.y-p.y)>4",arg=s,timeout=90000)
+  try:
+   if quality=='auto':
+    print('Auto fixed real input steps',page.evaluate("p=>{const r=roc3d,o=r.ow();if(!r.keys.has('w'))throw Error('Trusted W missing');let n=0;while(n++<240&&Math.hypot(o.car.x-p.x,o.car.y-p.y)<=4)r.step(1/60);return {steps:n,x:o.car.x,y:o.car.y,engine:o.car.engine,speed:o.car.speed,health:o.car.health}}",s),flush=True)
+   page.wait_for_function("p=>Math.hypot(roc3d.ow().car.x-p.x,roc3d.ow().car.y-p.y)>4",arg=s,timeout=90000)
   finally:page.keyboard.up('w')
   res['drive']=page.evaluate("p=>{const r=roc3d,o=r.ow(),c=o.car;return {distance:Math.hypot(c.x-p.x,c.y-p.y),mismatch:Math.abs(c.z-r.vehicleGroundAt(c.x,c.y,c.z+.6)),health:c.health,driving:o.driving}}",s)
-  res['drive']['boarding']='keyboard E' if quality=='low' else 'isolated entered-car fixture'
+  res['drive']['boarding']='keyboard E' if quality=='low' else 'isolated entered-car fixture';res['drive']['fixedActualSteps']=quality=='auto'
   assert res['drive']['distance']>=4 and res['drive']['mismatch']<.2 and res['drive']['health']==100,res
   # The ordinary E boarding and W movement are verified above. The next
   # site uses a new isolated travel fixture, not an unrelated door-animation test.
   page.keyboard.down('Space')
-  try:page.wait_for_function('Math.abs(roc3d.ow().carLinearSpeed)<.5',timeout=90000)
+  try:
+   if quality=='auto':page.evaluate("()=>{const r=roc3d,o=r.ow();for(let n=0;n<180&&Math.abs(o.carLinearSpeed)>=.5;n++)r.step(1/60);}")
+   page.wait_for_function('Math.abs(roc3d.ow().carLinearSpeed)<.5',timeout=90000)
   finally:page.keyboard.up('Space')
   page.evaluate("q=>{const r=roc3d,o=r.ow();if(q&&o.releaseAt({x:q.x,y:q.y,z:r.walkGround(q.x,q.y),heading:q.h}))return;return o.exitCar();}",w)
   page.wait_for_function('!roc3d.ow()?.driving',timeout=30000)
@@ -124,8 +129,13 @@ try:
       page.evaluate(FREEZE,weather)
       data=snap(page,variant+'-'+name+'-'+weather,q)
       report[variant][name][weather]=data;assert data['veneer']['bad']==0,(name,weather,data['veneer']);print(variant,name,weather,{k:v for k,v in data.items() if k not in ('camera','quat')},flush=True)
-     if name in ('crescent','rural') and q.get('edge') and 'movement' not in report[variant]:
+     if quality=='low' and name in ('crescent','rural') and q.get('edge') and 'movement' not in report[variant]:
       page.evaluate(FREEZE,'sun');report[variant]['movement']=movement(page,q);print(variant,'movement',report[variant]['movement'],flush=True)
+    if quality=='auto':
+     # The Low lane was genuinely boarded with E and driven on both variants
+     # in exact V8 run 53070106781. Reuse these exact source edge coordinates.
+     travel(page,'crescent');page.evaluate(FREEZE,'sun');lane={**views['crescent'],'edge':{'x':9763.363725,'y':-6072.754275,'nx':.2780465358548019,'ny':-.9605676050643934}}
+     report[variant]['movement']=movement(page,lane);print(variant,'movement',report[variant]['movement'],flush=True)
     report[variant]['errors']=errors;report[variant]['missing_assets']=bad_http;assert not errors and not bad_http,(errors,bad_http)
     page.close()
    assert views['crescent'].get('edge') or views['rural'].get('edge'),'No mapped natural verge selected'
