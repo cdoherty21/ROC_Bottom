@@ -171,6 +171,10 @@ def main(src):
         nx, ny = (b.y - a.y) / d, -(b.x - a.x) / d
         if ring.contains(Point(q.x + nx, q.y + ny)):
             nx, ny = -nx, -ny
+        # A6's short jetway footprint gives an oblique normal that clips large game airframes into Concourse A.
+        # Use the reviewed stand heading, keeping the measured wall point and apron geometry unchanged.
+        if ref == 'A6':
+            nx, ny = 0.899, 0.438
         gates.append({'ref': ref, 'wall': [round(q.x, 1), round(q.y, 1)], 'out': [round(nx, 3), round(ny, 3)]})
     gates.sort(key=lambda g: (g['ref'][0], int(g['ref'][1:])))
 

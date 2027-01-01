@@ -11,6 +11,33 @@ for(const [type,,x,y,h,reg] of C.PARKED){
  for(let i=0;i<150;i++)stepAircraft(a,groundPower(a,{backward:1},1/30),1/30,env);
  assert.ok((x-a.x)*Math.cos(h)+(y-a.y)*Math.sin(h)>7.5&&a.pushback&&a.health===100,reg+' has clear pushback space');
 }
+// Every compatible gate/airframe must have clear low-speed pushback space.
+// Boarding deletes the AI aircraft immediately, not one simulation tick later:
+{
+  const t=C.createTraffic(A), p=t.planes.find(p=>p.state==='parked');
+  assert.ok(p,'a parked AI aircraft exists');
+  t.remove(p);
+  assert.equal(p.state,'gone');
+  assert.equal(p.gone,true,'removed aircraft cannot still collide with the boarder');
+  t.step(.5,12);
+  assert.ok(!t.planes.includes(p),'deferred traffic bookkeeping cleans the removed aircraft');
+}
+const gateTraffic=C.createTraffic(A);
+let gateCases=0;
+for(const stand of A.stands.filter(s=>s.kind==='gate')){
+  for(const [type,T] of Object.entries(TYPES)){
+    if(T.kind!=='jet'||T.mass<=10000||T.cargo||T.b>stand.big)continue;
+    const {x,y,h}=gateTraffic.parkPose(stand,T),a=createAircraft(type,x,y,A.top(x,y),h);
+    const env={ground:A.top,solid:(px,py)=>data.buildings.some(b=>C.inRing(px,py,b.ring)),rough:(px,py)=>A.surface(px,py)==='grass'};
+    for(let i=0;i<60;i++)stepAircraft(a,groundPower(a,{},1/60),1/60,env);
+    for(let i=0;i<240;i++)stepAircraft(a,groundPower(a,{backward:1},1/60),1/60,env);
+    const back=-(a.x-x)*Math.cos(h)-(a.y-y)*Math.sin(h);
+    assert.ok(back>4&&a.pushback&&!a.pushbackBlocked&&a.health===100&&a.onGround,stand.id+' '+type+' gate pushback '+back);
+    gateCases++;
+  }
+}
+assert.ok(gateCases>=36,'all compatible terminal combinations exercised');
+console.log('Terminal pushback: '+gateCases+' gate/airframe pairs clear');
 for(const stand of A.stands.filter(s=>s.kind==='gate')){
  const [c,s]=stand.out, plane={state:'parked',T:TYPES.narrow738};
  const start=C.stepBaggageCart(stand,null,null,0,A.top);
