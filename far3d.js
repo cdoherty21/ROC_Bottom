@@ -4,6 +4,7 @@
 import * as THREE from '/vendor/three.module.min.js';
 import {NIGHT, SNOW, SEASON} from '/weather.js';
 import {FX} from '/facade_fx.js';
+import {SEEN, loadSeenFar, seenFar} from '/ground_far.js';
 const CELL = 256, HN = 65, CN = 512;
 const NOISE = `float fHash(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float fNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(fHash(i),fHash(i+vec2(1,0)),f.x),mix(fHash(i+vec2(0,1)),fHash(i+1.),f.x),f.y);}`;
@@ -15,18 +16,18 @@ export function createFar({scene, low, grass}) {
   let index = null, mask = null, loading = 0, on = false, asked = false, wait = 0, over = null, failed = false;
   const listed = new Set(), key = (i, j) => i + '_' + j;
   const MASK = `uniform sampler2D fMask;uniform vec4 fBox;vec2 fCell(vec2 p){return texture2D(fMask,(p/256.-fBox.xy)/fBox.zw).rg;}`;
-  const std = (o, vs, fs, name) => { const m = new THREE.MeshStandardMaterial({roughness: .95, ...o}); m.userData.clean = true; m.onBeforeCompile = s => { Object.assign(s.uniforms, {fMask: U.mask, fBox: U.box, fGrass: U.grass, fNight: U.night, fSnow: U.snow, fFall: U.fall, fWinter: U.winter, fSky: U.sky, fTime: U.time, ...(m.userData.u || {})}); vs(s); fs(s); }; m.customProgramCacheKey = () => 'far-2' + name; return m; };
+  const std = (o, vs, fs, name) => { const m = new THREE.MeshStandardMaterial({roughness: .95, ...o}); m.userData.clean = true; m.onBeforeCompile = s => { Object.assign(s.uniforms, {fMask: U.mask, fBox: U.box, fGrass: U.grass, fNight: U.night, fSnow: U.snow, fFall: U.fall, fWinter: U.winter, fSky: U.sky, fTime: U.time, ...seenFar, ...(m.userData.u || {})}); vs(s); fs(s); }; m.customProgramCacheKey = () => 'far-3' + name; return m; };
 
   // ---- Ground: grass, pavement, woods and water by coverage; lamps glow along the streets after dark.
   const groundMat = (cover, x0, y0, span, overview) => { const m = std({}, s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vP;varying float vH;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=vec2(position.x,-position.z);vH=position.y;'); }, s => {
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vP;varying float vH;uniform sampler2D fCover;uniform vec3 fAt,fGrass,fSky;uniform float fNight,fSnow,fFall,fWinter;float fWet=0.,fPave=0.;${MASK}${NOISE}`)
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vP;varying float vH;uniform sampler2D fCover;uniform vec3 fAt,fGrass,fSky;uniform float fNight,fSnow,fFall,fWinter;float fWet=0.,fPave=0.;${MASK}${NOISE}${SEEN}`)
         .replace('#include <color_fragment>', `${overview ? 'if(fCell(vP).g>.5)discard;' : 'if(min(min(fCell(vP+vec2(3.,3.)).r,fCell(vP+vec2(-3.,3.)).r),min(fCell(vP+vec2(3.,-3.)).r,fCell(vP-3.).r))>.5)discard;'}
           vec4 cv=texture2D(fCover,(vP-fAt.xy)/fAt.z);float big=fNoise(vP/310.),mid=fNoise(vP/47.),fine=fNoise(vP/6.);
           vec3 g=fGrass*(.80+.22*big+.16*mid+.10*fine);g=mix(g,g*vec3(1.18,1.04,.72),smoothstep(.55,.85,fNoise(vP/520.+7.))*.6);
           vec3 leaf=mix(vec3(.045,.072,.024),mix(vec3(.22,.105,.028),vec3(.13,.115,.03),mid),fFall);leaf=mix(leaf,vec3(.10,.085,.065),fWinter);
           vec3 snow=vec3(.86,.89,.93);g=mix(g,snow,fSnow*.93);leaf=mix(leaf,snow,fSnow*.38);
           vec3 road=mix(vec3(.135,.133,.130)*(.88+.24*mid),snow,fSnow*.22);
-          vec3 field=mix(vec3(.09,.135,.05),vec3(.16,.115,.045),smoothstep(.53,.97,cv.a))*(.87+.24*mid);g=mix(g,mix(field,snow,fSnow*.86),smoothstep(.12,.56,cv.a));vec3 c=mix(g,leaf*(.7+.6*fine),smoothstep(.15,.7,cv.g));fPave=smoothstep(.08,.8,cv.r);c=mix(c,road,fPave);fWet=smoothstep(.3,.75,cv.b);
+          vec3 field=mix(vec3(.09,.135,.05),vec3(.16,.115,.045),smoothstep(.53,.97,cv.a))*(.87+.24*mid);g=mix(g,mix(field,snow,fSnow*.86),smoothstep(.12,.56,cv.a));g=seenGround(g,seenAt(vP),fSnow);vec3 c=mix(g,leaf*(.7+.6*fine),smoothstep(.15,.7,cv.g));fPave=smoothstep(.08,.8,cv.r);c=mix(c,road,fPave);fWet=smoothstep(.3,.75,cv.b);
           diffuseColor.rgb=mix(c,vec3(.022,.034,.036)+fSky*.10,fWet);`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.16,fWet);')
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n{vec2 q=vP/41.,c=floor(q)+.5+(vec2(fHash(floor(q)),fHash(floor(q)+9.))-.5)*.5;float d=length(q-c);float far=${overview ? '1.' : '0.'};totalEmissiveRadiance+=vec3(1.,.66,.32)*fNight*fPave*(1.-fWet)*(mix(exp(-d*d*26.)*.42,.05,far)+.012);}`); }, overview ? 'over' : 'ground');
@@ -62,7 +63,7 @@ export function createFar({scene, low, grass}) {
 
   const get = async f => { const r = await fetch('/api/far?file=' + f); if (!r.ok) throw Error(f); return r; };
   async function begin() {
-    asked = true; try { index = await (await get('index.json')).json(); if (index.schema !== 'roc-far/1') throw Error('version'); } catch { failed = true; return; }
+    asked = true; loadSeenFar(); try { index = await (await get('index.json')).json(); if (index.schema !== 'roc-far/1') throw Error('version'); } catch { failed = true; return; }
     const [i0, j0, i1, j1] = index.cells, w = i1 - i0 + 1, h = j1 - j0 + 1; mask = new THREE.DataTexture(new Uint8Array(w * h * 4), w, h); mask.magFilter = mask.minFilter = THREE.NearestFilter; mask.wrapS = mask.wrapT = THREE.ClampToEdgeWrapping; mask.needsUpdate = true; U.mask.value = mask; U.box.value.set(i0, j0, w, h); for (const [i, j] of index.tiles) listed.add(key(i, j));
     try { const b = await (await get('overview.bin')).arrayBuffer(), o = index.overview, hh = new Int16Array(b, 0, o.n * o.n), t = coverTexture(new Uint8Array(b), o.n * o.n * 2, o.c), m = new THREE.Mesh(plane(o.n, o.span / (o.n - 1), o.x0, o.y0, k => hh[k] / 100, 5), groundMat(t, o.x0, o.y0, o.span, true)); m.frustumCulled = false; root.add(m); over = {h: hh, ...o}; } catch (e) { console.warn('Far overview unavailable', e); }
   }

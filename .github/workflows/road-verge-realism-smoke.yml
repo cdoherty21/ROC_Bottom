@@ -22,8 +22,12 @@ jobs:
           fetch-depth: 20
       - uses: actions/checkout@v4
         with:
-          ref: 8ba94345993843e15328f7bac251cd9c88bbd17e
+          ref: b83ba5a5d07ff7f4072413ca5ef964875524895c
           path: work/live
+      - uses: actions/checkout@v4
+        with:
+          ref: f80043aada4937d816a5f3efc12c896f8225b1e6
+          path: work/ground-source
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -31,9 +35,10 @@ jobs:
         with:
           node-version: '20'
       - run: |
-          git fetch origin 674c5ab6e9178059292cdb17ebcb832e0a924c87 --depth=1
-          git fetch origin 478cc01101715b398fe33150fa4db0dbc68aab70 --depth=1
-          git worktree add --detach work/baseline 478cc01101715b398fe33150fa4db0dbc68aab70
+          git fetch origin c3f42ed197aba67eaf052d5c4cc457a7b0797a14 --depth=1
+          git fetch origin 529f679cb5bd27b4dffa03acd030d49bcc5ec7fc --depth=1
+          node --input-type=module -e "import {packGround} from './tools/ground_pack.mjs';console.log('Pinned measured ground for both comparison variants:',packGround('work/live/map','work/ground-source'));"
+          git worktree add --detach work/baseline 529f679cb5bd27b4dffa03acd030d49bcc5ec7fc
           mkdir -p work/baseline/work
           ln -s "$PWD/work/live" work/baseline/work/live
           (cd work/baseline && python qa/stage_published_runtime.py)

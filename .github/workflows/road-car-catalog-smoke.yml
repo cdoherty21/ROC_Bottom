@@ -1,0 +1,48 @@
+name: All road car models in actual regional renderer
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: roc-road-car-catalog-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  actual-catalog:
+    if: github.head_ref == 'dot/road-car-catalog'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/checkout@v4
+        with:
+          ref: 065fa537c965a84093a83d455f60208c2e136ae0
+          path: work/live
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Stage exact candidate over published regional world
+        run: |
+          python -m pip install playwright pillow
+          if ! command -v google-chrome && ! command -v chromium; then python -m playwright install chromium; fi
+          python qa/stage_published_runtime.py
+      - name: Actual regional close vehicle, front/rear and articulated doors
+        run: python -u qa/check_full_road_catalog.py ${{ matrix.shard }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: road-car-catalog-${{ matrix.shard }}
+          path: |
+            qa-full-road-catalog-output
+            work/main-fixture/qa-candidate.json
+          retention-days: 1

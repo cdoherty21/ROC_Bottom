@@ -67,7 +67,7 @@ async function init() {
     if (!/glass|asphalt|paint|green|yellow/.test(g.mat)) { const c = new THREE.Mesh(geo, depth); c.frustumCulled = false; casters.add(c); }
   }
   { // the game's own car bodies, merged into one mesh
-    const ps = [], ns = [], cs = [], role = {paint: 0, gloss: 1, glass: 2, privacy: 2, trim: 3, metal: 4, head: 5, tail: 5, plate: 1}, to = c => Math.round(255*Math.pow(Math.max(0, Math.min(1, c)), 1/2.2));
+    const ps = [], ns = [], cs = [], role = {paint: 0, gloss: 1, glass: 2, privacy: 2, trim: 3, interior: 3, metal: 4, head: 5, tail: 5, plate: 1}, to = c => Math.round(255*Math.pow(Math.max(0, Math.min(1, c)), 1/2.2));
     const put = (g, r, paint, M, flip) => { const nq = g.position.length/3; for (let i = 0; i < nq; i++) { const j = flip ? i-i%3+[0, 2, 1][i%3] : i, X = g.position[j*3]*(flip ? -1 : 1), Y = g.position[j*3+1], Z = g.position[j*3+2], A = g.normal[j*3]*(flip ? -1 : 1), B = g.normal[j*3+1], C = g.normal[j*3+2];
       const [ox, oy, c, s, wx, wy, wz] = M, x = X+wx, y = Y+wy, z = Z+wz; ps.push(ox+z*c+(x)*-s*1, oy+z*s+x*c, y); ns.push(C*c-A*s, C*s+A*c, B);
       const k = role[r]; let col = k === 0 ? paint : k === 5 ? (r === 'head' ? [225, 228, 226] : [150, 16, 20]) : r === 'plate' ? [214, 206, 176] : k === 2 ? [10, 12, 12] : [to(g.color[j*3]), to(g.color[j*3+1]), to(g.color[j*3+2])]; cs.push(col[0], col[1], col[2], k*32); } };

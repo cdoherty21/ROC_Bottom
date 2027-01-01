@@ -61,12 +61,12 @@ export function detachPavement(id) {
 const GLSL = `
   varying vec3 vPaveW;
   uniform float rocPaveWet; uniform sampler2D rocPaveTex, rocPaveLow, rocPaveTab, rocGrainTex; uniform float rocPaveSlots;
-  float rocPaveNoise(vec2 p);float rocPaveMeasured=0.;
+  float rocPaveNoise(vec2 p); float gPaveKnown = 0.; // 1 where the street's own tone was measured
   vec3 rocPave(vec2 xy) { // ln tone, ln warmth (0 where nothing was measured), share of lane paint left
     vec2 c = floor(xy / ${CHUNK}.);
     float s = floor(texture2D(rocPaveTab, (mod(c, ${TAB}.) + .5) / ${TAB}.).r * 255. + .5) - 1.;
-    if (s < 0.) return vec3(.16*(rocPaveNoise(xy*.18)-.5), .035*(rocPaveNoise(xy*.066+8.)-.5), .7);
-    rocPaveMeasured=1.;vec2 l = (xy - c * ${CHUNK}.) / ${CHUNK}., o = vec2(mod(s, rocPaveSlots), floor(s / rocPaveSlots));
+    gPaveKnown = step(0., s); if (s < 0.) return vec3(.16*(rocPaveNoise(xy*.18)-.5), .035*(rocPaveNoise(xy*.066+8.)-.5), .7);
+    vec2 l = (xy - c * ${CHUNK}.) / ${CHUNK}., o = vec2(mod(s, rocPaveSlots), floor(s / rocPaveSlots));
     vec2 q = texture2D(rocPaveLow, (o + clamp(l, .5 / ${M}., 1. - .5 / ${M}.)) / rocPaveSlots).rg;
     return vec3((vec2(texture2D(rocPaveTex, (o + clamp(l, .5 / ${N}., 1. - .5 / ${N}.)) / rocPaveSlots).r, q.r) * 255. - ${REST}.) / 160., q.g);
   }
@@ -119,7 +119,7 @@ export function pave(m, kind = 'asphalt', low = false) {
           // Worn-off paint is see-through, so the real road (its tone, puddles and wetness) shows there.
           float bare = max(1. - smoothstep(0., .16, left * 1.12 - .06 - (flake - .5) * 1.5 - ${low ? '.42' : '.36'} + .12 * (1. - lum)), 1. - smoothstep(0., .05, left));
           diffuseColor.rgb *= mix(1., lum, .2) * mix(.74, .95, left); diffuseColor.a *= 1. - bare;`
-          : `diffuseColor.rgb *= tone * stone * mix(rocWearSurface(xy),vec3(1.),rocPaveMeasured*.58);
+          : `diffuseColor.rgb *= tone * stone * mix(rocWearSurface(xy),vec3(1.),gPaveKnown*.58);
           // Rain fills the pores: asphalt goes much darker (with weather.js about half as bright as dry), a new dark overlay less so.
           diffuseColor.rgb *= mix(1., .62 - .12 * clamp(gPave.x, -.5, .5), rocPaveWet);`} }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>

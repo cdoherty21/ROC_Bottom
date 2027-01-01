@@ -20,7 +20,9 @@ road polygons, routes and colliders remain unchanged.
 - Previously dense ground-level blades appeared only in explicit mapped lawn
   polygons. The globally capped fixed-position blade pool now also serves verified
   unpaved verge bands in existing procedural green terrain, excluding building,
-  crop, road, parking, true curb, photo and water masks. Unmapped individual grass
+  crop, road, parking, true curb, photo and water masks. Newly pinned public-domain USDA NAIP
+  ground-cover evidence also takes priority: cells classified as pavement are
+  excluded from the added verge clumps and films. Unmapped individual grass
   plants or species are illustrative, not claimed as surveyed. Existing agricultural
   tile pigment is preserved. Near grass now has an original 256×128 tapered-leaf alpha atlas on three bent cross-cards (12 triangles instead of 18 per previous instance), with stable clump height and muted colors; no extra render pass. Ground grass visual tint uses the existing licensed scan,
   nonperiodic local variation and seasonal fades; no new imported textures or

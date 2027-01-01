@@ -6,7 +6,7 @@ import {waterAt} from '/water3d.js';
 
 export const FOLIAGE_TIME={value:0};
 const neutralTurf=new THREE.DataTexture(new Uint8Array([128,128,128,255]),1,1);neutralTurf.needsUpdate=true;
-const turfScan={value:neutralTurf},turfReady={value:0},turfMaterials=new WeakSet();
+export const turfScan={value:neutralTurf};const turfReady={value:0},turfMaterials=new WeakSet();
 export function setGrassScan(texture){turfScan.value=texture;turfReady.value=1;}
 // One existing photographic scan, nonperiodic world-space pigment and
 // gentle scale variation. Install before async scan arrival so already
