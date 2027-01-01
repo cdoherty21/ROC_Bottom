@@ -51,7 +51,11 @@ def capture(browser,path,label):
   page.evaluate("()=>roc3d.respawnAt({x:7045.47,y:3181.513,name:'Foliage render QA'},[])")
   page.wait_for_function("roc3d.me.ready&&!roc3d.travel()&&['256:27:11','256:27:12','256:28:11','256:28:12'].every(id=>roc3d.chunks.get(id)?.group)",timeout=240000)
   page.evaluate("v=>roc3d.setView(v)",VIEW)
+  # Both pages must finish the same streaming radius, not merely four
+  # central chunks. Otherwise a late tree/building can change the comparison.
+  page.wait_for_function("""()=>{const R=roc3d,S=R.stream();return S.target.size===R.QUALITY.max_chunks&&[...S.target].every(id=>S.cache.has(id)&&R.chunks.get(id)?.group)&&S.pending.size===0}""",timeout=420000)
   page.wait_for_timeout(1500)
+  tile_ids=page.evaluate("()=>[...roc3d.stream().target].sort()")
   results={}
   for name,weather,season in [('dry','sun','summer')]+([('wet','wet','fall')] if quality=='auto' else []):
    d=page.evaluate(CAPTURE,dict(view=VIEW,weather=weather,season=season,version=version))
@@ -59,6 +63,7 @@ def capture(browser,path,label):
     image=d[k] if isinstance(d[k],str) else d[k].pop('image')
     (out/f'{label}-{name}-{k}.png').write_bytes(base64.b64decode(image))
     if isinstance(d[k],str):d[k]=None
+   d['tileIds']=tile_ids
    print(label,name,d,flush=True);results[name]=d
   assert not errors,(label,errors)
   return results
@@ -73,6 +78,7 @@ with sync_playwright() as p:
 report={'quality':quality,'before':before,'after':after,'comparisons':{}}
 for case in before:
  log={}
+ assert before[case]['tileIds']==after[case]['tileIds'],(case,'unmatched loaded tiles')
  for label in ['before','after']:
   raw,hard,restored=[pix(label,case,k) for k in ('raw','hard','restored')]
   log[label]={'raw_vs_hard':difference(raw,hard),'raw_restored':difference(raw,restored)}
