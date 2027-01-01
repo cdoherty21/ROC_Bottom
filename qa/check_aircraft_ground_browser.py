@@ -65,7 +65,7 @@ try:
  with sync_playwright() as p:
   browser=p.chromium.launch(executable_path=os.environ.get('ROC_CHROME') or shutil.which('google-chrome') or shutil.which('chromium'),headless=True,args=['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
   try:
-   page=browser.new_page(viewport={'width':1080,'height':700});errors=[];page.on('pageerror',lambda e:(errors.append(str(e)),print('PAGE ERROR',e,flush=True)))
+   page=browser.new_page(viewport={'width':1080,'height':700});errors=[];page.on('pageerror',lambda e:(errors.append(str(e)),print('PAGE ERROR',e,flush=True)));page.on('console',lambda m:print('FLIGHT CONSOLE',m.text,flush=True) if 'Flying unavailable' in m.text else None)
    start=enter(page);back=keys(page,['s'],3.2);page.screenshot(path=str(out/'ramp-pushback.png'))
    assert signed_delta(start,back)<-2 and back['pushback'] and back['ground'] and back['health']==100,(start,back)
    stopped=keys(page,['Space'],2.2);assert abs(stopped['speed'])<.35 and not stopped['pushback'],stopped
