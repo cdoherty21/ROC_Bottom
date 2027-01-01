@@ -160,15 +160,32 @@ def drive_target(t):
  if before['index']>=1 and not (before['index']==1 and before['step']==0):
   wait('roc3d.scene.getObjectByName("story-passenger-nico")?.visible===true',10000)
  start=voice_start if inline else page.evaluate('()=>({x:roc3d.ow().car.x,y:roc3d.ow().car.y,z:roc3d.ow().car.z})');progress({'driveStart':park,'position':start})
- page.keyboard.down('w')
- try:wait('t=>Math.hypot(roc3d.ow().car.x-t.x,roc3d.ow().car.y-t.y)<13.0||roc3d.ow().story.story.stage?.type!=="drive"',45000,arg=t)
+ # Closed-loop real keyboard throttle/coast/brake. The former full-W
+ # shortcut overshot the arrival ring when extended for optional dialogue.
+ deadline=time.monotonic()+90;last=None;best=float('inf');stall=0
+ try:
+  while info()['state']['index']==before['index'] and info()['state']['step']==before['step']:
+   pos=page.evaluate('''t=>{const o=roc3d.ow(),c=o.car,dx=t.x-c.x,dy=t.y-c.y;return {distance:Math.hypot(dx,dy),speed:o.carLinearSpeed,heading:c.heading,x:c.x,y:c.y,forward:dx*Math.cos(c.heading)+dy*Math.sin(c.heading),turn:Math.atan2(dy,dx)-c.heading}}''',t)
+   if pos['distance']<best-.2:best=pos['distance'];stall=time.monotonic()
+   if time.monotonic()>deadline or stall and time.monotonic()-stall>25:raise AssertionError(('Slow physical approach stalled',pos))
+   if pos['distance']<=11.5:keys=[' ']
+   elif pos['forward']<0:keys=['s'] if pos['speed']<3 else [' ']
+   else:
+    # Moderate speed prevents overshooting; mild steering only if the actual
+    # vehicle heading has deflected from its verified authored road approach.
+    keys=['w'] if pos['speed']<3.2 else []
+    turn=math.atan2(math.sin(pos['turn']),math.cos(pos['turn']))
+    if pos['speed']>0.5 and abs(turn)>.14:keys.append('a' if turn>0 else 'd')
+   for k in keys:page.keyboard.down(k)
+   try:page.wait_for_timeout(250)
+   finally:
+    for k in keys:page.keyboard.up(k)
+  page.keyboard.down(' ')
+  try:wait('roc3d.ow().carLinearSpeed<.25',30000)
+  finally:page.keyboard.up(' ')
+  progress({'actualArrival':page.evaluate('t=>({x:roc3d.ow().car.x,y:roc3d.ow().car.y,z:roc3d.ow().car.z,speed:roc3d.ow().carLinearSpeed,distance:Math.hypot(roc3d.ow().car.x-t.x,roc3d.ow().car.y-t.y)})',t)})
  except Exception:
   detail=page.evaluate('''t=>{const r=roc3d,o=r.ow(),c=o.car;return {target:[t.x,t.y],car:{x:c.x,y:c.y,z:c.z,heading:c.heading,speed:c.speed,health:c.health,engine:c.engine},distance:Math.hypot(c.x-t.x,c.y-t.y),ground:r.vehicleGroundAt(c.x,c.y,c.z+.6),surface:r.audioSurfaceAt(c.x,c.y,c.z),keys:[...r.keys],state:o.story.story.state,phone:o.story.phoneOpen,driving:o.driving,colliders:o.vehicleCollisionShapes(c.x,c.y,c.z,null,true).filter(q=>q.physicsKey!=='own').map(q=>({key:q.physicsKey,pose:q.physicsPose})).slice(0,8)}}''',t);progress({'driveFailure':detail});shot('drive-failure');raise
- finally:page.keyboard.up('w')
- page.keyboard.down(' ')
- try:
-  advanced(before);wait('roc3d.ow().carLinearSpeed<.25',30000)
- finally:page.keyboard.up(' ')
  end=page.evaluate('()=>({x:roc3d.ow().car.x,y:roc3d.ow().car.y,token:roc3d.ow().car.storyToken})');moved=math.dist([start['x'],start['y']],[end['x'],end['y']]);assert moved>3,moved
  report['drives'].append({'mission':before['index']+1,'step':before['step'],'meters':moved,'token':end['token'],'fixture':park});print('drive meters',moved,flush=True)
  if len(report['drives']) in (1,3,5,8,12,15):shot('drive-'+str(len(report['drives'])))
